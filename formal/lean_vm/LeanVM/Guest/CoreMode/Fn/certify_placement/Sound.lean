@@ -62,22 +62,23 @@ public section
 /-- **What `certify_placement`'s body gives** on a memory of at most `2^32` words with the
 exponent tables at `g_squares`: each group's key word nonzero at `group_key[g^gi]`, each rank's
 facts, and each rank's group read from `group_order[g^r]`. -/
-theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} (hrd : rd.read = Lm.read) {C : CallRel}
+theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} (hrd : rd = Lm.read) {C : CallRel}
     {σ : Core.Val} {kret : List E → Prop} (hpre : Stmt.HoldsList C rd σ cpPre True kret) (ht : B1.ExpTables Lm.read (σ (.n (val% «certify_placement» "g_squares")))) :
     (∀ gi < 9, ∃ K, K ≠ 0 ∧ LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_key"))) gi K) ∧ (∀ r < 9, CpFacts Lm.read σ r) ∧
       ∀ r < 9, LoadHolds Lm.read (σ (.n (val% «certify_placement» "group_order"))) r (σ (.n (cpRB r))) := by
+  subst hrd
   simp only [cpPre, holdsList_append,
     tb_holdsList_range_flatten 8 (fun i ↦ [Stmt.atom (.load (.n (2 + i)) (.n (val% «certify_placement» "kappa_base")) i)]) (fun _ ↦ rfl),
     tb_holdsList_range_flatten 9 cpGroup cpGroup_noRet,
     tb_holdsList_range_flatten 8 (fun r ↦ cpRank (r + 1)) (fun _ ↦ rfl),
     tb_holdsList_range_flatten 9 cpCols cpCols_noRet, holds_cpRank, cpRank0,
-    Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, true_and, hrd] at hpre
+    Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, true_and] at hpre
   obtain ⟨-, hgroups, l138, c139, rc138, m143, l144, c145, m146, l145, m147, l148, hranks, -⟩ := hpre
-  have hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * 196)) := fun k hk ↦ by
+  have hrk : ∀ k < 34, LoadHolds Lm.read (σ (.n (val% «certify_placement» "g_squares"))) (178 + k) (gen ^ (k * 264)) := fun k hk ↦ by
     have := ht.2.2.1 k hk
     simpa only [B1.rankKeysAt, B1.rankStride] using this
   refine ⟨fun gi hgi ↦ ?_, fun r hr ↦ ?_, fun r hr ↦ ?_⟩
-  · obtain ⟨-, hq, hrc, hload, hkey, hkeyL, -⟩ := hrd ▸ holds_cpGroup hgi (hgroups gi hgi)
+  · obtain ⟨-, hq, hrc, hload, hkey, hkeyL, -⟩ := holds_cpGroup hgi (hgroups gi hgi)
     obtain ⟨x, hx, ex⟩ := cp_rc34 hμ Lm hq hrc
     rw [ex, LeanVM.Guest.B1.loadHolds_mul_gen_pow] at hload
     have e5 := LeanVM.Guest.B1.loadHolds_unique hload (by rw [add_comm]; exact hrk x hx)
@@ -106,10 +107,10 @@ theorem cp_keys {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
 
 /-! ## The order -/
 
-/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < 6664`, so an earlier
+/-- **Strictly descending keys**: each key `g^(e+1)` times the next, `e < 8976`, so an earlier
 key is `g^D` times a later one, `1 ≤ D`. -/
-theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 6664, k r = gen ^ (e + 1) * k (r + 1)) :
-    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ 6664 * s ∧ k r = gen ^ D * k s := by
+theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 8976, k r = gen ^ (e + 1) * k (r + 1)) :
+    ∀ r s, r < s → s < 9 → ∃ D, 1 ≤ D ∧ D ≤ 8976 * s ∧ k r = gen ^ D * k s := by
   intro r s hrs hs
   induction s with
   | zero => omega
@@ -123,7 +124,7 @@ theorem cp_desc {k : ℕ → E} (hd : ∀ r, r + 1 < 9 → ∃ e < 6664, k r = g
 
 /-- **The keys are distinct**: nonzero and strictly descending. -/
 theorem cp_distinct {k : ℕ → E} (hnz : ∀ r < 9, k r ≠ 0)
-    (hd : ∀ r, r + 1 < 9 → ∃ e < 6664, k r = gen ^ (e + 1) * k (r + 1)) :
+    (hd : ∀ r, r + 1 < 9 → ∃ e < 8976, k r = gen ^ (e + 1) * k (r + 1)) :
     ∀ r < 9, ∀ s < 9, k r = k s → r = s := by
   have key : ∀ r s, r < s → s < 9 → k r ≠ k s := fun r s hrs hs he ↦ by
     obtain ⟨D, hD1, hD2, hD⟩ := cp_desc hd r s hrs hs
@@ -176,7 +177,7 @@ theorem nzVal_cpKey2 : NzVal fn_idx% «certify_placement» (.n (val% «certify_p
       (by rw [hps]; rfl)).1
   obtain ⟨hK, hf, -⟩ := cp_keys (by omega) r.img rfl hb.1 htab
   obtain ⟨⟨gi, hgi, hg⟩, hld, -⟩ := hf 1 (by omega)
-  have eK : cpRK 1 = 153 := rfl
+  have eK : cpRK 1 = 155 := rfl
   rw [eK, hg, LeanVM.Guest.B1.loadHolds_mul_gen_pow, Nat.add_zero] at hld
   obtain ⟨K, hK0, hKl⟩ := hK gi hgi
   rw [LeanVM.Guest.B1.loadHolds_unique hld hKl]

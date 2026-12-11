@@ -30,7 +30,7 @@ open LeanVM.Guest.Mode (Names written_of_get written_mono names_inj Reads ZNz op
 
 @[expose] public section
 
-variable {κ : ℕ} {img : MemoryImage κ} {free : Registers K → Vector UInt8 18}
+variable {κ : ℕ} {img : MemoryImage κ}
 
 /-! ## Words of the reference -/
 
@@ -45,7 +45,7 @@ theorem symNz_val {o : Option Exec.Sym} (h : FSt.symNz o = true) (fp : K) (hfp :
 theorem gpow_ne_zero' (n : ℕ) : (g : K) ^ n ≠ 0 := pow_ne_zero _ g_ne_zero
 
 /-- A cell the state knows nonzero is, in the reference. -/
-theorem nzOf_sound {fp : ℕ} {A : FSt} (hv : FVal img free fp A) {o : ℕ} (h : A.nzOf o = true) :
+theorem nzOf_sound {fp : ℕ} {A : FSt} (hv : FVal img fp A) {o : ℕ} (h : A.nzOf o = true) :
     ∃ v, Rd img fp o = some v ∧ v ≠ 0 := by
   unfold FSt.nzOf at h
   rcases Bool.or_eq_true_iff.mp h with h | h
@@ -54,7 +54,7 @@ theorem nzOf_sound {fp : ℕ} {A : FSt} (hv : FVal img free fp A) {o : ℕ} (h :
     exact ⟨_, hv.st.1 o v hv', hne⟩
 
 /-- `[b] = 0` makes `[x] = 0`, in the reference. -/
-theorem zImp_sound {fp : ℕ} {A : FSt} (hv : FVal img free fp A) {b x : ℕ} (h : A.zImp b x = true)
+theorem zImp_sound {fp : ℕ} {A : FSt} (hv : FVal img fp A) {b x : ℕ} (h : A.zImp b x = true)
     {vb vx : E} (hb : Rd img fp b = some vb) (hx : Rd img fp x = some vx) (h0 : vb = 0) : vx = 0 := by
   unfold FSt.zImp at h
   rcases Bool.or_eq_true_iff.mp h with h | h
@@ -91,7 +91,7 @@ theorem zImp_sound {fp : ℕ} {A : FSt} (hv : FVal img free fp A) {b x : ℕ} (h
 
 /-- **A back-solve's divisor** the state accepts is nonzero in the reference, where its product
 with the other operand is `[c]`. -/
-theorem divOk_sound {fp : ℕ} {A : FSt} (hv : FVal img free fp A) {b c : ℕ} (h : A.divOk b c = true)
+theorem divOk_sound {fp : ℕ} {A : FSt} (hv : FVal img fp A) {b c : ℕ} (h : A.divOk b c = true)
     {vb vc : E} (hb : Rd img fp b = some vb) (hc : Rd img fp c = some vc) (hp : vb = 0 → vc = 0) :
     vb ≠ 0 := by
   intro h0
@@ -122,7 +122,7 @@ theorem rd_get (hκ : κ ≤ 28) {s : Prover.Exec.St} (hs : Fine (refMem img) s)
 
 /-- A pointer the reference dereferences is nonzero. -/
 theorem deref_ptr_nz {fp : K} {o1 o2 o3 pc : ℕ} {mode : DerefMode}
-    (hh : Guest.Holds img free pc fp (.deref o1 o2 o3 mode)) :
+    (hh : Guest.Holds img pc fp (.deref o1 o2 o3 mode)) :
     ∃ v, img.read (fp * addressOfIndex o1) = some v ∧ v ≠ 0 := by
   obtain ⟨p, v3, hp, -, -, hr⟩ := hh
   refine ⟨p, hp, fun h0 ↦ ?_⟩
@@ -163,9 +163,9 @@ theorem ownW_spec {A : FSt} {a o : ℕ} (h : ownW A a o = true) :
   · cases h
 
 /-- A copy into frame cell `t` of `c`'s word. -/
-theorem FVal.setCp {fp : ℕ} {B : FSt} (hB : FVal img free fp B) {t c : ℕ}
+theorem FVal.setCp {fp : ℕ} {B : FSt} (hB : FVal img fp B) {t c : ℕ}
     (h : ∃ v, Rd img fp t = some v ∧ Rd img fp c = some v) :
-    FVal img free fp { B with cp := B.cp.set c Exec.envDepth t } := by
+    FVal img fp { B with cp := B.cp.set c Exec.envDepth t } := by
   refine ⟨hB.st, hB.nz, hB.hs, fun t' c' ht ↦ ?_, hB.one⟩
   replace ht : (B.cp.set c Exec.envDepth t).get t' = some c' := ht
   rcases Exec.Trie.get_set ht with ⟨rfl, rfl⟩ | ht
@@ -173,8 +173,8 @@ theorem FVal.setCp {fp : ℕ} {B : FSt} (hB : FVal img free fp B) {t c : ℕ}
   · exact hB.cp t' c' ht
 
 /-- A `DEREF` of mode `cell` through a next frame's pointer: the own cell it names holds `[c]`. -/
-theorem fval_nextF {fp pc : ℕ} {A B : FSt} {a o c : ℕ} (hv : FVal img free fp A) (hB : FVal img free fp B)
-    (hh : Guest.Holds img free pc (g ^ fp) (.deref a o c .cell)) : FVal img free fp (nextF A B a o c) := by
+theorem fval_nextF {fp pc : ℕ} {A B : FSt} {a o c : ℕ} (hv : FVal img fp A) (hB : FVal img fp B)
+    (hh : Guest.Holds img pc (g ^ fp) (.deref a o c .cell)) : FVal img fp (nextF A B a o c) := by
   unfold nextF
   rcases he : A.st.env.get a with _ | (_ | _ | e)
   · exact hB
@@ -229,8 +229,8 @@ theorem fwr_nextF {s : Prover.Exec.St} {A B : FSt} {a o c : ℕ} (hB : FWr s B)
 theorem isOne_eq' {o : Option Exec.Sym} (h : Exec.isOne o = true) : o = some (.gp 0) := by
   rcases o with _ | (_ | (_ | _) | _) <;> simp_all [Exec.isOne]
 
-theorem fval_one {fp : ℕ} {A : FSt} (hv : FVal img free fp A) {a b c pc : ℕ}
-    (hh : Guest.Holds img free pc (g ^ fp) (.xor a b c)) : FVal img free fp { A.addW c with one := oneOf A a b c } := by
+theorem fval_one {fp : ℕ} {A : FSt} (hv : FVal img fp A) {a b c pc : ℕ}
+    (hh : Guest.Holds img pc (g ^ fp) (.xor a b c)) : FVal img fp { A.addW c with one := oneOf A a b c } := by
   refine ⟨hv.st, hv.nz, hv.hs, hv.cp, fun c' x hx ↦ ?_⟩
   obtain ⟨vA, vB, hA, hB, hC⟩ := hh
   replace hA : Rd img fp a = some vA := hA
@@ -261,21 +261,20 @@ theorem fval_one {fp : ℕ} {A : FSt} (hv : FVal img free fp A) {a b c pc : ℕ}
     rw [he] at hx
     exact hv.one c' x hx
 
-theorem has_keccakMask {m0 m1 m2 m3 m4 m5 run b8 cap out j : ℕ} {f : KeccakFlags}
-    (hj : j ∈ keccakReads m0 m1 m2 m3 m4 m5 run b8 cap f ++ keccakSw out f) :
-    Bits.has (keccakMask m0 m1 m2 m3 m4 m5 run b8 cap out f) j = true :=
-  Bits.has_ofNats_of_mem hj
-
-theorem fval_foldl_addW {fp : ℕ} : ∀ (l : List ℕ) {A : FSt}, FVal img free fp A →
-    FVal img free fp (l.foldl (fun A o ↦ A.addW o) A)
-  | [], _, h => h
-  | o :: l, _, h => fval_foldl_addW l (h.addW o)
+theorem has_keccakMask {m0 m1 m2 m3 tail b8 cap x0 x1 j : ℕ} (hj : j ∈ keccakIns m0 m1 m2 m3 tail b8 cap x0 x1) :
+    Bits.has (keccakMask m0 m1 m2 m3 tail b8 cap x0 x1) j = true := by
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hj
+  have hc : c < 17 := List.mem_range.mp hc
+  have h15 : ∀ k < 4, Nat.testBit 15 k = true := by decide
+  have h3 : ∀ k < 2, Nat.testBit 3 k = true := by decide
+  interval_cases c <;>
+    simp [keccakInOff, keccakMask, Bits.has, Nat.testBit_or, Nat.testBit_two_pow, Nat.testBit_shiftLeft, h15, h3]
 
 /-- **The value facts after a non-`JUMP`** the frame rule accepts, the instruction holding of the
 reference. -/
 theorem stepF_val {O : ℕ} {S : Exec.Trie Unit} {i pc fp : ℕ} {A A' : FSt} {ins : OffsetInstruction}
-    (hv : FVal img free fp A) (hh : Guest.Holds img free pc (g ^ fp) ins) (h : stepF O S i A ins = some A') :
-    FVal img free fp A' := by
+    (hv : FVal img fp A) (hh : Guest.Holds img pc (g ^ fp) ins) (h : stepF O S i A ins = some A') :
+    FVal img fp A' := by
   cases ins with
   | xor a b c =>
     simp only [stepF] at h
@@ -312,7 +311,7 @@ theorem stepF_val {O : ℕ} {S : Exec.Trie Unit} {i pc fp : ℕ} {A A' : FSt} {i
   | deref a o c mode =>
     have hnz := deref_ptr_nz hh
     obtain ⟨-, -, rfl⟩ := stepF_deref h
-    have hB : FVal img free fp (cellF O i A a o c) := by
+    have hB : FVal img fp (cellF O i A a o c) := by
       unfold cellF
       split_ifs
       · exact (hv.addNz hnz).addQ a o
@@ -331,21 +330,21 @@ theorem stepF_val {O : ℕ} {S : Exec.Trie Unit} {i pc fp : ℕ} {A A' : FSt} {i
       · exact hB
     | pc => exact (hv.addNz hnz).addQ a o
     | fp => exact (hv.addNz hnz).addQ a o
-  | keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm f =>
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
     simp only [stepF] at h
     split_ifs at h
     cases h
-    exact fval_foldl_addW _ hv
+    exact ⟨hv.st, hv.nz, hv.hs, hv.cp, hv.one⟩
   | jump => simp [stepF] at h
 
-theorem fval_addCopies {fp : ℕ} : ∀ {A : FSt} {fs : List Exec.Atom}, FVal img free fp A →
-    (∀ x ∈ fs, x.Holds img free (g ^ fp)) → FVal img free fp (addCopies A fs)
+theorem fval_addCopies {fp : ℕ} : ∀ {A : FSt} {fs : List Exec.Atom}, FVal img fp A →
+    (∀ x ∈ fs, x.Holds img (g ^ fp)) → FVal img fp (addCopies A fs)
   | _, [], hv, _ => hv
   | A, x :: fs, hv, hf => by
-    have hf' : ∀ y ∈ fs, y.Holds img free (g ^ fp) := fun y hy ↦ hf y (List.mem_cons_of_mem _ hy)
+    have hf' : ∀ y ∈ fs, y.Holds img (g ^ fp) := fun y hy ↦ hf y (List.mem_cons_of_mem _ hy)
     cases x with
     | copy d src =>
-      show FVal img free fp (addCopies { A with cp := A.cp.set src Exec.envDepth d } fs)
+      show FVal img fp (addCopies { A with cp := A.cp.set src Exec.envDepth d } fs)
       refine fval_addCopies ⟨hv.st, hv.nz, hv.hs, fun t c ht ↦ ?_, hv.one⟩ hf'
       replace ht : (A.cp.set src Exec.envDepth d).get t = some c := ht
       rcases Exec.Trie.get_set ht with ⟨rfl, rfl⟩ | ht
@@ -353,13 +352,13 @@ theorem fval_addCopies {fp : ℕ} : ∀ {A : FSt} {fs : List Exec.Atom}, FVal im
         exact ⟨v, h2, h1⟩
       · exact hv.cp t c ht
     | instr | jump | eq | nz | ne | bool | range | powPair =>
-      show FVal img free fp (addCopies A fs)
+      show FVal img fp (addCopies A fs)
       exact fval_addCopies hv hf'
 
 /-- **`Exec`'s step** keeps the value facts, the instruction holding of the reference. -/
 theorem execF_val (hκ : κ ≤ 32) {F : Exec.Facts} (hp : F.pows.Ok) {fp pc : ℕ} {A : FSt}
-    {ins : OffsetInstruction} (hv : FVal img free fp A) (hh : Guest.Holds img free pc (g ^ fp) ins) :
-    FVal img free fp (execF F pc A ins) := by
+    {ins : OffsetInstruction} (hv : FVal img fp A) (hh : Guest.Holds img pc (g ^ fp) ins) :
+    FVal img fp (execF F pc A ins) := by
   unfold execF
   obtain ⟨hfs, he, hm⟩ := Exec.nonJump_holds hκ hp hv.st hh
   exact fval_addCopies ⟨hv.st.push he hm hh, hv.nz, hv.hs, hv.cp, hv.one⟩ hfs
@@ -383,46 +382,11 @@ theorem execF_wr {F : Exec.Facts} {pc : ℕ} {s : Prover.Exec.St} {A : FSt} {ins
 
 /-! ## Written cells after an instruction -/
 
-theorem fwr_foldl_addW {s : Prover.Exec.St} : ∀ (l : List ℕ) {A : FSt}, FWr s A →
-    (∀ o ∈ l, s.mem.written (s.fp + o) = true) → FWr s (l.foldl (fun A o ↦ A.addW o) A)
-  | [], _, hw, _ => hw
-  | o :: l, _, hw, hl => fwr_foldl_addW l (hw.addW (hl o List.mem_cons_self))
-      fun o' ho' ↦ hl o' (List.mem_cons_of_mem _ ho')
-
-/-- The cells `keccakWr` lists are those the executor's `KECCAK` writes (`Mode.keccak_writes`). -/
-theorem written_of_keccakWr {s : Prover.Exec.St} {out : ℕ} {f : KeccakFlags}
-    (hst : f.st = true → ∀ j < 13, s.mem.written (s.fp + (out + j)) = true)
-    (h0 : (f.sw.isSome || f.w0) = true → s.mem.written (s.fp + out) = true)
-    (h1 : (f.sw.isSome || f.w1) = true → s.mem.written (s.fp + (out + 1)) = true) :
-    ∀ o ∈ keccakWr out f, s.mem.written (s.fp + o) = true := by
-  intro o ho
-  unfold keccakWr at ho
-  by_cases hs : f.st = true
-  · simp only [hs, ↓reduceIte, keccakOuts, List.mem_map, List.mem_range] at ho
-    obtain ⟨j, hj, rfl⟩ := ho
-    exact hst hs j hj
-  · simp only [hs, Bool.false_eq_true, ↓reduceIte, List.mem_append] at ho
-    rcases ho with ho | ho
-    · by_cases hc : (f.sw.isSome || f.w0) = true
-      · simp only [hc, ↓reduceIte, List.mem_singleton] at ho
-        subst ho; exact h0 hc
-      · simp [hc] at ho
-    · by_cases hc : (f.sw.isSome || f.w1) = true
-      · simp only [hc, ↓reduceIte, List.mem_singleton] at ho
-        subst ho; exact h1 hc
-      · simp [hc] at ho
-
-/-- **A `KECCAK`'s stream-write cells written** where the frame rule accepts it (`keccakSw` in `keccakMask`). -/
-theorem stepF_swW {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} {s : Prover.Exec.St} {A A' : FSt} {ins : OffsetInstruction}
-    (hw : FWr s A) (h : stepF O S i A ins = some A') : Mode.SwW s (opOfOff ins) := by
-  cases ins with
-  | keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm f =>
-    simp only [stepF] at h
-    split_ifs at h with hall
-    intro hsw
-    exact ⟨hw.w _ (Bits.has_of_sub hall (has_keccakMask (List.mem_append_right _ (by simp [keccakSw, hsw])))),
-      hw.w _ (Bits.has_of_sub hall (has_keccakMask (List.mem_append_right _ (by simp [keccakSw, hsw]))))⟩
-  | _ => trivial
+theorem fwr_addRun {s : Prover.Exec.St} {A : FSt} (hw : FWr s A) {out n : ℕ}
+    (hn : ∀ j < n, s.mem.written (s.fp + (out + j)) = true) : FWr s { A with w := Bits.addRun A.w out n } where
+  w o ho := (Bits.has_addRun ho).elim (hw.w o) fun ⟨h1, h2, _⟩ ↦
+    Nat.add_sub_cancel' h1 ▸ hn (o - out) (by omega)
+  hq := hw.hq
 
 /-- **The written cells after a non-`JUMP`** the frame rule accepts. -/
 theorem stepF_wr {C : Prover.Exec.Ctx} {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} {s s' : Prover.Exec.St} {A A' : FSt}
@@ -434,24 +398,22 @@ theorem stepF_wr {C : Prover.Exec.Ctx} {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} 
     FWr s' A' ∧ s'.fp = s.fp ∧ s'.pc = s.pc + 1 ∧ s.mem ≤ s'.mem := by
   cases ins with
   | jump => simp [stepF] at h
-  | keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm f =>
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
     simp only [stepF] at h
     split_ifs at h
     cases h
-    obtain ⟨hle, hf, hp, hst, h0, h1⟩ := Mode.keccak_writes hs e
-    refine ⟨fwr_foldl_addW _ (hw.mono hle hf) (written_of_keccakWr (s := s') ?_ ?_ ?_), hf, hp, hle⟩
-    · intro h j hj; rw [hf]; exact hst h j hj
-    · intro h; rw [hf]; exact h0 h
-    · intro h; rw [hf]; exact h1 h
+    obtain ⟨hle, hf, hp, hk⟩ := Mode.keccak_writes hs e
+    refine ⟨fwr_addRun (hw.mono hle hf) fun j hj ↦ ?_, hf, hp, hle⟩
+    rw [hf]; exact hk j hj
   | xor a b c =>
-    obtain ⟨h1, h2, h3⟩ := Mode.runOp_next hs hfp hpc e (fun _ _ _ ↦ nofun) (fun _ _ _ _ ↦ nofun)
+    obtain ⟨h1, h2, h3⟩ := Mode.runOp_next hs hfp hpc e (fun _ _ _ ↦ nofun) (fun _ _ _ ↦ nofun)
     simp only [stepF] at h
     split_ifs at h
     cases h
     have hc := Mode.runOp_writes (k := 0) hs (Or.inl rfl) e
     exact ⟨⟨((hw.mono h3 h2).addW (by rw [h2]; exact hc)).w, (hw.mono h3 h2).hq⟩, h2, h1, h3⟩
   | mul a b c =>
-    obtain ⟨h1, h2, h3⟩ := Mode.runOp_next hs hfp hpc e (fun _ _ _ ↦ nofun) (fun _ _ _ _ ↦ nofun)
+    obtain ⟨h1, h2, h3⟩ := Mode.runOp_next hs hfp hpc e (fun _ _ _ ↦ nofun) (fun _ _ _ ↦ nofun)
     obtain ⟨va, vb, ha, hb, hc⟩ := Mode.mul_vals hs e
     rw [← h2] at ha hb hc
     have hm := hw.mono h3 h2
@@ -463,7 +425,7 @@ theorem stepF_wr {C : Prover.Exec.Ctx} {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} 
     · cases h; exact (hm.addW (written_of_get hb)).addNz a
     · cases h; exact (hm.addW (written_of_get ha)).addNz b
   | set o k0 k1 =>
-    obtain ⟨h1, h2, h3⟩ := Mode.runOp_next hs hfp hpc e (fun _ _ _ ↦ nofun) (fun _ _ _ _ ↦ nofun)
+    obtain ⟨h1, h2, h3⟩ := Mode.runOp_next hs hfp hpc e (fun _ _ _ ↦ nofun) (fun _ _ _ ↦ nofun)
     have hv := Mode.set_vals hs e
     rw [← h2] at hv
     have hm := (hw.mono h3 h2).addW (written_of_get hv)
@@ -474,7 +436,7 @@ theorem stepF_wr {C : Prover.Exec.Ctx} {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} 
     · exact hm.addNz o
     · exact hm
   | deref a o c mode =>
-    obtain ⟨h1, h2, h3⟩ := Mode.runOp_next hs hfp hpc e (fun _ _ _ ↦ nofun) (fun _ _ _ _ ↦ nofun)
+    obtain ⟨h1, h2, h3⟩ := Mode.runOp_next hs hfp hpc e (fun _ _ _ ↦ nofun) (fun _ _ _ ↦ nofun)
     obtain ⟨p, x, hp, -, hx, hpcm, hfpm, hcell⟩ := Mode.deref_vals hs e
     have hm := hw.mono h3 h2
     have hp' : s'.mem.get (s'.fp + a) = some p := by rw [h2]; exact h3.get _ _ hp
@@ -526,8 +488,8 @@ theorem stepF_wr {C : Prover.Exec.Ctx} {O : ℕ} {S : Exec.Trie Unit} {i : ℕ} 
 
 /-- **What a non-`JUMP` the frame rule accepts reads is written**, a back-solve's divisor nonzero. -/
 theorem stepF_reads (hκ : κ ≤ 28) {O : ℕ} {S : Exec.Trie Unit} {i pc : ℕ} {s : Prover.Exec.St} {A A' : FSt}
-    {ins : OffsetInstruction} (hs : Fine (refMem img) s) (hA : FHolds img free s A)
-    (hh : Guest.Holds img free pc (g ^ s.fp) ins)
+    {ins : OffsetInstruction} (hs : Fine (refMem img) s) (hA : FHolds img s A)
+    (hh : Guest.Holds img pc (g ^ s.fp) ins)
     (hsm : ∀ a b c, ins = .mul a b c → a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28)
     (h : stepF O S i A ins = some A') : Reads s (opOfOff ins) := by
   have hW : ∀ o, A.hasW o = true → s.mem.written (s.fp + o) = true := fun o ho ↦ hA.2.w o ho
@@ -540,13 +502,13 @@ theorem stepF_reads (hκ : κ ≤ 28) {O : ℕ} {S : Exec.Trie Unit} {i pc : ℕ
     simp only [Bool.and_eq_true] at hc
     exact ⟨hW a hc.1, hW b hc.2⟩
   | deref a o c mode => exact hW a (stepF_deref h).1
-  | keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm f =>
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
     simp only [stepF] at h
     split_ifs at h with hall
-    intro c hc
-    have hj : keccakInOff m0 m1 m2 m3 m4 m5 run b8 cap c.val ∈ keccakReads m0 m1 m2 m3 m4 m5 run b8 cap f :=
-      List.mem_map.mpr ⟨c, List.mem_filter.mpr ⟨List.mem_finRange c, by simp [hc]⟩, rfl⟩
-    have := hW _ (Bits.has_of_sub hall (has_keccakMask (List.mem_append_left _ hj)))
+    intro c
+    have hj : keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val ∈ keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 :=
+      List.mem_map.mpr ⟨c.val, List.mem_range.mpr c.isLt, rfl⟩
+    have := hW _ (Bits.has_of_sub hall (has_keccakMask hj))
     simpa [Mode.opOfOff, Prover.Exec.kCell, keccakIns, c.isLt] using this
   | mul a b c =>
     obtain ⟨sa, sb, sc⟩ := hsm a b c rfl

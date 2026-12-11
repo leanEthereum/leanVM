@@ -39,10 +39,9 @@ theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       Moves (refMem r.img) s s1 → HintIn s1 h → HintOk C (refMem r.img) s1 h)
     (resTop : ResTop Ks A) (termNode : TermNode Ks)
     (progAl : ProgAl guestProgram coreProgram A) (mainAt : entOf A fn_idx% «main» = End.mainEntry) (layout : AlLayout A)
-    (jumpCells : JumpCellsAt A) (entries : ∀ K ∈ Ks, K.F.entry ≠ 0) (outLt : OutLt Y)
-    (hYF : ∀ r s, Y r s → YFree r s)
+    (jumpCells : JumpCellsAt A) (entries : ∀ K ∈ Ks, K.F.entry ≠ 0)
     (hintsUsed : HintsUsed Y) (keepY : KeepY Y) (initY : InitY Y)
-    (core : CoreHonAll Ks (XOf Y)) :
+    (core : CoreHonAll Ks (XOf Y)) (placed : PlacedZAll Ks (XOf Y)) :
     ExecGaps Ks Km E0 (XOf Y) (fun _ ↦ ProAt) where
   certs := certs
   mainExact := mainExact
@@ -52,7 +51,7 @@ theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   hintComputed := hintComputed
   res := res_of_top certs entries progAl mainAt jumpCells layout resTop
   term := termRef_of_node certs entries progAl mainAt jumpCells layout termNode
-  ref _ hr _ hC _ _ hon hop _ e1 hm hsw := refOk_X progAl mainAt jumpCells outLt hYF hr hC hon hop e1 hm hsw
+  ref _ hr _ hC _ _ hon hop _ _ hm := refOk_X progAl mainAt jumpCells hr hC hon hop hm
   keepOp _ hr _ hC _ _ _ _ hon hop e1 hm hmo e := keep_X hintsUsed keepY hr hC hon hop e1 hm hmo e
   usedOp _ hr _ hC _ _ _ _ hon hop e1 hm e := used_X hintsUsed hr hC hon hop e1 hm e
   pro _ _ _ hC _ _ hon hP hop :=
@@ -61,6 +60,7 @@ theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   init _ hr _ _ hC hm := ⟨init_X initY hr hC hm, pro_init hm⟩
   used _ _ _ hX := hX.2.1
   core := core
+  placed := placed
 
 end
 

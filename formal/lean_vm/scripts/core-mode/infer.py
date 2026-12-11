@@ -1003,7 +1003,7 @@ class Pass:
             ci = (('val', x), ('num', mk_[1] + 1)) if mk_ is not None and not mk_[0] and 0 <= mk_[1] < 2 ** 40 else None
             self.fact(st, self.mono(st, x), shift(mk_, 1), 'rangeCheck', cidx=ci)
         elif k == 'keccak':
-            for v in coreir.BD.keccak_written(a[2], a[4]):
+            for v in a[2]:
                 self.define(st, v, None, 'keccak')
         elif k == 'frameAddr':
             p, run = a[1], a[2]

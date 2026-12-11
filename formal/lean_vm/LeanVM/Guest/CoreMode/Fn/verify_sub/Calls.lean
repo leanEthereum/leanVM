@@ -42,14 +42,14 @@ public section
 /-- **`verify_sub` calls `verify_tables` at one site.** -/
 theorem vs_vt_sites :
     Res.sitesB (fun f args rets ↦ f != fn_idx% «verify_tables» ||
-      (args == [341, 342, 0, 1, 193, 192, 49, 14, 4, 290, 336, 6, 344, 345, 343, 382, 380, 13].map V.n &&
-        rets == [383, 384, 385, 386, 387, 388].map V.n)) VerifySub.vsT = true := by
+      (args == [605, 606, 0, 1, 266, 265, 71, 26, 4, 388, 589, 6, 608, 609, 607, 646, 644, 25].map V.n &&
+        rets == [647, 648, 649, 650, 651, 652].map V.n)) VerifySub.vsT = true := by
   decide +kernel
 
 /-- **`verify_sub` calls `verify_keccak` at one site.** -/
 theorem vs_vk_sites :
     Res.sitesB (fun f args _ ↦ f != fn_idx% «verify_keccak» ||
-      args == [398, 399, 389, 392, 393, 400, 401, 390, 391, 403, 13].map V.n) VerifySub.vsT = true := by
+      args == [663, 648, 653, 656, 660, 664, 665, 654, 655, 667, 25].map V.n) VerifySub.vsT = true := by
   decide +kernel
 
 theorem vk_params' : (fn% «verify_keccak»).params = (List.range 11).map V.n := by decide +kernel
@@ -106,10 +106,10 @@ theorem vtQ_step (hr : r.Ok) :
   have e1 := params_get hpar (k := 1) (by decide) rfl
   have e17 := params_get hpar (k := 17) (by decide) rfl
   rw [hrt] at hrJ
-  have e2 : σ (.n (val% «verify_tables» "s86#0[2]")) = σI (.n 385) := by
+  have e2 : σ (.n (val% «verify_tables» "s85#0[2]")) = σI (.n 649) := by
     have := congrArg (·[2]?) hrJ
     simpa [Tables.vtRets] using this
-  have hz := hJ.atomAt 4966 (.copy (.n (val% «verify_tables» "s86#0[2]")) (.n (val% «verify_tables» "g_zc_n")))
+  have hz := hJ.atomAt (pos% «verify_tables» "s85#0[2]") (.copy (.n (val% «verify_tables» "s85#0[2]")) (.n (val% «verify_tables» "g_zc_n")))
     (by decide +kernel)
   simp only [Atom.Holds] at hz
   -- `verify_sub`'s values
@@ -160,7 +160,7 @@ theorem vtPQ_step (hr : r.Ok) :
   obtain ⟨pi, lm, w, p, v, h⟩ := W.hTP
   refine ⟨pi, lm, w, p, v, ?_⟩
   have e : (List.range 18).map (fun k ↦ σ (.n k)) =
-      [341, 342, 0, 1, 193, 192, 49, 14, 4, 290, 336, 6, 344, 345, 343, 382, 380, 13].map fun i ↦ σI (.n i) := by
+      [605, 606, 0, 1, 266, 265, 71, 26, 4, 388, 589, 6, 608, 609, 607, 646, 644, 25].map fun i ↦ σI (.n i) := by
     simpa [Function.comp_def] using hpar
   rw [e]
   exact h
@@ -209,8 +209,8 @@ theorem vkQ_step (hr : r.Ok) :
   obtain ⟨W⟩ := vs_valsI hr hI hIt
   have := W.hτ9
   have := W.hτ24
-  refine ⟨W.gS, W.hs.getD 5 0, ?_, ?_, W.hτ9, by show _ ≤ 28; omega, W.hroomK⟩
-  · rw [e1, e10]; exact W.hc4
+  refine ⟨W.gT, W.hs.getD 5 0, ?_, ?_, W.hτ9, by show _ ≤ 28; omega, W.hroomK⟩
+  · rw [e1, e10]; exact W.hc3
   · rw [e2]; exact W.hτg
 
 /-- **`verify_keccak`'s cursor and table height at every honest instance.** -/

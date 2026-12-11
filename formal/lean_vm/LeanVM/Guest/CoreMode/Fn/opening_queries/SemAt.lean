@@ -210,7 +210,7 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
     (hfind : coreProgram.find? p.2.1 = some Cf.fn) (hsm : Cf.sm p.2.1 = some (oqLoopSem p.2.2.2.base p.2.2.2.pd))
     (hsmR : ∀ f ∈ level0RowsFns, Cf.sm f = some l0RowsSem) (hvk : vgK Cf.fn = some (oqLoopVg p))
     (hxpre : ∀ q ∈ Cf.xpre, oqXpre 10 p.2.2.2.pd q = true) (hxpost : ∀ q ∈ Cf.xpost, false = true)
-    (hwo : Cf.H.wordOnly = true) {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
+    {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
     (hvg : ∀ vs, vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
     (hB : HonB r.img Cf I.fp σ') : SemF Cf r.img.read σ' := by
@@ -237,7 +237,7 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
     have hbody : Cf.fn.body = oqLoop0T p.2.2.2.oq Cf.fn.id := by
       have h := htail; unfold OqTail at h; rw [hb0] at h; rw [hid]; exact h
     simp only [hne1, ↓reduceIte] at hg0 hg1 hR
-    refine oqLoop0_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb0]; rfl) hxpre hxpost' hwo
+    refine oqLoop0_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb0]; rfl) hxpre hxpost'
       (by rw [hgh]; rfl) hg0
       hg1 ⟨es0, vs0, hw0⟩ hB.holds hN hn hn1 hnl' hNv' hx' hi fun j hj hm hge ↦ ?_
     rw [hQ'] at hm hge ⊢

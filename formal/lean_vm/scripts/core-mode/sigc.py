@@ -87,6 +87,9 @@ def signatures(fresh=()):
         sp = SPONGE.get(f['ns'])
         if sp is not None:
             out[n] = with_sponge(out[n], sp, D['fsig'][f['entry']][2])
+        pp = PTRS.get(f['ns'])
+        if pp is not None:
+            out[n] = with_ptrs(out[n], pp)
     return out, kept
 
 
@@ -107,7 +110,25 @@ def with_sponge(fields, sp, rets):
         new = ['⟨0, %d, [((.fr %d), 1)]⟩' % (k, cell) for k in SPONGE_CELLS]
         new = [c for c in new if c not in parts[i]]
         if new:
-            parts[i] = '(%s ++ [%s])' % (parts[i], ', '.join(new)) if parts[i] != '[]' else '[%s]' % ', '.join(new)
+            parts[i] = ('(List.flatten [%s, [%s]])' % (parts[i], ', '.join(new)) if parts[i] != '[]' else
+                        '[%s]' % ', '.join(new))
+    return ', '.join(parts)
+
+
+# each function's pointer runs, added to its signature as written (its rule file's `PTRS`: `(preP, postP)` or, a loop's,
+# `(preP, postP, postLP)`, lists of `sigseed.prun` literals), each entry one's run among its entry runs
+PTRS = fnrules.table('PTRS') or {}
+
+
+def with_ptrs(fields, pp):
+    """The signature's fields with the pointer runs `pp` added (`PTRS`; `preP`'s runs to `preR` too), each once."""
+    parts = C.split_top(fields)
+    runs = [p[1:p.rindex(', [')] for p in pp[0]]
+    for i, new in zip((3, 9, 10, 11), (runs,) + tuple(pp)):
+        new = [x for x in new if x not in parts[i]]
+        if new:
+            parts[i] = ('(List.flatten [%s, [%s]])' % (parts[i], ', '.join(new)) if parts[i] != '[]' else
+                        '[%s]' % ', '.join(new))
     return ', '.join(parts)
 
 

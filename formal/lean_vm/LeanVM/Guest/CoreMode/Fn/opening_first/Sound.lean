@@ -92,7 +92,7 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   obtain ⟨p, hp', rfl⟩ := List.mem_map.mp hc
   obtain ⟨hp, hb⟩ := List.mem_filter.mp hp'
   have hb1 : p.2.2.2.base = 1 := by simpa using hb
-  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost hfa _ _ σ' hag hvg hB
+  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost hfa _ σ' hag hvg hB
   exact oqFirst_semAt hr (oqM_all hr I hI) hp hb1 hIt hfind
     (by rw [hsm]; exact CoreMode.Own.opening_queries.sems_first hp hb1)
     (fun f hf ↦ by rw [hsm]; exact CoreMode.Own.opening_queries.sems_rows.1 f hf)

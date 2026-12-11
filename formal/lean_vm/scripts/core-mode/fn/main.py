@@ -16,14 +16,22 @@ def _dup(o_tab, o_cov):
     return sig(range(6), 6, [], term=['(%s, %s)' % (ex(2), ex(3))],
                postL=[run(cell(0, [(o_tab, 1), (o_cov, _CC)]), ex(2), ex(3), _CC, d) for d in range(_CC)])
 
-# `main_loop2(xi, bound, lx_slots_g, cover, lx_table)`: from `xi` to `bound`, the claims below `lx_slots_g` in
+
+def _bytes(o):
+    """`tabs[g^v] = v` for each byte `v`, read at hinted bytes' exponents (`byte_value`), `tabs` the parameter at `o`."""
+    return run(cell(0, [(o, 1)]), num(0), num(guest_const('BYTE_VALUES')), 1, 0)
+
+
+# `main_loop2(xi, bound, lx_slots_g, cover, lx_table, tabs)`: from `xi` to `bound`, the claims below `lx_slots_g` in
 # `lx_table`, `CLAIM_CELLS` cells each
 CONTRACTS = {'main_loop0': _dup(4, 5), 'main_loop1': _dup(4, 5),
-             'main_loop2': sig(range(7), 7, [], preR=[run(cell(0, [(6, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)],
+             'main_loop2': sig(range(8), 8, [],
+                               preR=[run(cell(0, [(6, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)] + [_bytes(7)],
                                term=['(%s, %s)' % (ex(2), ex(3))]),
-             # `main_loop3(xj, bound, lean_sphincs_slots_g, sp_cover, n_raw_x, lean_sphincs_table)`: the same over the
-             # leanSPHINCS table
-             'main_loop3': sig(range(8), 8, [], preR=[run(cell(0, [(7, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)],
+             # `main_loop3(xj, bound, lean_sphincs_slots_g, sp_cover, n_raw_x, lean_sphincs_table, tabs)`: the same
+             # over the leanSPHINCS table
+             'main_loop3': sig(range(9), 9, [],
+                               preR=[run(cell(0, [(7, 1)]), num(0), ex(4), _CC, d) for d in range(_CC)] + [_bytes(8)],
                                term=['(%s, %s)' % (ex(2), ex(3))])}
 
 
@@ -141,9 +149,9 @@ def _deployed(W):
     import fnrules
     L, fs, SB, SKt, v = W.L, W.fs, W.SB, W.SKt, W.v
     lp = [L('main_loop%d' % i) for i in range(5)]
-    # `main`'s frame and buffers (`283` words), `exponent_tables`' (its table's size its own, `B1.expTabN`) and each
+    # `main`'s frame and buffers (`27` words), `exponent_tables`' (its table's size its own, `B1.expTabN`) and each
     # callee's frame and bound
-    base = (fs('main') + 283 + fs('exponent_tables') + fnrules.lean_def_at('B1/Bits/Tables.lean', 'expTabN')
+    base = (fs('main') + 27 + fs('exponent_tables') + fnrules.lean_def_at('B1/Bits/Tables.lean', 'expTabN')
             + 2 * (v('clC') + fs('claim_list_digest')) + fs(lp[0]) + fs(lp[1]) + fs(lp[2]) + fs(lp[3])
             + (v('l5A0') + fs(lp[4])) + (v('agA0') + fs('aggregate_claims'))
             + SB('statement_digest') + fs('statement_digest'))

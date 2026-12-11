@@ -74,7 +74,7 @@ theorem flat_no_dispatch {A : List Stmt} (hA : Flat A) {x : V} {fs : List FnId} 
 /-! ## The tie -/
 
 /-- **A tie past arm `0` reads the run before**, so its pointer is not `0`. -/
-theorem tie_prev_ne_zero {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd.read = L.read) {s : Oq}
+theorem tie_prev_ne_zero {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd = L.read) {s : Oq}
     {query link prev tie tabs cap flags : V} {ld : Bool} {lo d0 pr A : ℕ} {pad : Bool}
     (hW : B1.BlockOk rd σ (oqWalkT s query link prev tie tabs cap flags ld lo d0 pr A pad)) {c : ℕ}
     (hc : σ tie = ofK (addressOfIndex c)) (hc0 : c ≠ 0) (hcE : c < capE) (hpd : s.pd ≤ 24) : σ prev ≠ 0 := by
@@ -114,7 +114,7 @@ theorem callIf_mem {c : V} {f : FnId} {args : List V} (hc : σ c ≠ 0) :
 /-! ## The loop deeper -/
 
 theorem oqLoop0A_mem_frameAddr {s : Oq} :
-    Stmt.atom (.frameAddr (.n (oqA0 s)) (oqRun s (oqA0 s) (oqDig s oqB0))) ∈ oqLoop0A s :=
+    Stmt.atom (.frameAddr (.n (oqA0 s)) (oqRun s (oqA0 s) (oqDig s oqB0 true))) ∈ oqLoop0A s :=
   oqLoop0A_mem_walk (by simp [oqWalkT])
 
 theorem oqLoop0A_mem_fold {s : Oq} : Stmt.atom (.load (.n (oqV0 s)) (.n 16) qFold) ∈ oqLoop0A s := by
@@ -133,11 +133,11 @@ theorem slotW_ghost {Cf : CFun} (hpar : Cf.fn.params = oqLoopParams) (hgh : Cf.H
 body is the template, whose contract is `oqLoopSem 0 pd`, whose runs exempt at entry are the run before's windows at
 its two ghost words (the run before, the tie), none at return; given that a marked query among the top `N - i` by
 position is among the top `N - i - 1` or is the iteration's own (`hR`). -/
-theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd.read = L.read) {s : Oq}
+theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) {s : Oq}
     (hpd : s.pd ≤ 24) {Cf : CFun}
     (hbody : Cf.fn.body = oqLoop0T s Cf.fn.id) (hpar : Cf.fn.params = oqLoopParams)
     (hsm : Cf.sm Cf.fn.id = some (oqLoopSem 0 s.pd)) (hxpre : ∀ q ∈ Cf.xpre, oqXpre 10 s.pd q = true)
-    (hxpost : Cf.xpost = []) (hwo : Cf.H.wordOnly = true) (hgh : Cf.H.sig.ghosts = 2) (hg0 : σ (.n GB) = σ (oqPv s (oqA0 s)))
+    (hxpost : Cf.xpost = []) (hgh : Cf.H.sig.ghosts = 2) (hg0 : σ (.n GB) = σ (oqPv s (oqA0 s)))
     (hg1 : σ (.n (GB + 1)) = σ (.n 12)) (hpath : ∃ es vs, walk σ Cf.fn.body = .ret es vs)
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
     {n N i : ℕ} (hN : N < 2 ^ 32) (hn : n ≤ 2 ^ 32) (hn1 : 1 ≤ n) (hnl : σ (.n oqNLast) = gen ^ (n - 1))
@@ -145,7 +145,7 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd.rea
     (hR : ∀ j < n, Mk rd (σ (.n oqQueries)) j → geCnt rd (σ (.n oqQueries)) n j ≤ N - i →
       geCnt rd (σ (.n oqQueries)) n j ≤ N - (i + 1) ∨ σ (.n 16) = σ (.n oqQueries) * gen ^ j) :
     SemF Cf rd σ := by
-  set g := oqEnd s (oqA0 s) true with hg
+  set g := oqEnd s (oqA0 s) false with hg
   have hb : Cf.fn.body = oqLoop0A s ⧺ oqNextT g Cf.fn.id := hbody
   have hF := oqLoop0A_flat s
   have hFC := flatC_of_flat hF
@@ -159,7 +159,7 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd.rea
       fun _ _ _ ↦ trivial
   have hA : B1.BlockOk rd σ (oqLoop0A s) := hAC.blockOk hF
   have hW : B1.BlockOk rd σ (oqWalkT s (.n 16) (.n 10) (oqPv s (oqA0 s)) (.n 12) (.n oqTabs) (.n oqCap)
-      (.n oqFlags) true 0 (oqDig s oqB0) (oqBd s (oqA0 s) + 4) (oqA0 s) true) :=
+      (.n oqFlags) true 0 (oqDig s oqB0 true) (oqK1 s oqB0) (oqA0 s) false) :=
     hA.mono fun a ha ↦ oqLoop0A_mem_walk ha
   have h10 : σ (.n 10) = σ (.n oqLinks) * σ (.n oqX) := hA.atom oqLoop0A_mem_link
   have hstore : LoadHolds rd (σ (.n 10)) 1 (σ (.n (oqA0 s))) := hW.atom oqWalkT_mem_store
@@ -208,7 +208,7 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd.rea
     rw [show σ (.n 2) * (σ (.n 0) * gen) = σ (.n 10) * gen ^ 1 by rw [h10, pow_one, mul_assoc],
       loadHolds_mul_gen_pow] at hlw
     obtain rfl := loadHolds_unique hlw hstore
-    refine ⟨.n (oqA0 s), oqRun s (oqA0 s) (oqDig s oqB0), 4 * s.pd + 2 + o,
+    refine ⟨.n (oqA0 s), oqRun s (oqA0 s) (oqDig s oqB0 true), 4 * s.pd + 2 + o,
       hpre _ (atom_mem_walk hA' oqLoop0A_mem_frameAddr), ?_, rfl⟩
     rw [oqRun_length, oqNpw]
     omega
@@ -240,7 +240,7 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd.rea
       exact hlt
     · -- the own query: its fold store's cell
       refine .inl (.inr ⟨.atom (.load (.n (oqV0 s)) (.n 16) qFold),
-        List.mem_append_left _ (atom_mem_walk hA' oqLoop0A_mem_fold), HCert.kindOk_of_wordOnly hwo _, ?_⟩)
+        List.mem_append_left _ (atom_mem_walk hA' oqLoop0A_mem_fold), ?_⟩)
       show foldAddr _ j = cellAt σ (.n 16) qFold
       rw [cellAt, hown, limb_mul_gen_pow, foldAddr, Nat.add_comm]
   · -- the exempt runs: the run before's windows, read through `prev`, not `0`
@@ -323,7 +323,7 @@ theorem oqLoop1A_mem_walkB {s : Oq} {rows : List FnId} {a : Stmt}
 
 /-- **The loop's obligations at level 0**, two paths an iteration, the rows' folds left by `level0_rows` (whose
 contract is `l0RowsSem`): as `oqLoop0_semF`, the iteration's own queries those of its records `17` and `24`. -/
-theorem oqLoop1_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd.read = L.read) {s : Oq}
+theorem oqLoop1_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) {s : Oq}
     (hpd : s.pd ≤ 24) {rows : List FnId} {Cf : CFun}
     (hbody : Cf.fn.body = oqLoop1T s rows Cf.fn.id) (hpar : Cf.fn.params = oqLoopParams)
     (hsm : Cf.sm Cf.fn.id = some (oqLoopSem 1 s.pd)) (hrows : ∀ f ∈ rows, Cf.sm f = some l0RowsSem)

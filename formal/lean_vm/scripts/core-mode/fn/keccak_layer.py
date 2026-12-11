@@ -52,7 +52,7 @@ def _loop(bound, rounds, prev, point, step):
         range(8), 8, [],
         pre=[cell(KR_CAP * s, [(2, 1), (rounds, 1)]) for s in range(KR_SLOTS)],
         preR=[run(cell(0, [(prev, 1)]), x, b, step, q) for q in range(step)] +
-        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + STREAM)],
+        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + STREAM), fs],
         term=['(%s, %s)' % (x, b)],
         postL=[run(cell(0, [(rounds, 1)]), x, b, 1, KR_CAP * s + 1) for s in range(KR_SLOTS)] +
         [run(cell(0, [(point, 1)]), x, b, step, q) for q in range(step)],

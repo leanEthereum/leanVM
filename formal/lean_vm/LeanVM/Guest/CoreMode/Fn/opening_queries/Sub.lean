@@ -211,11 +211,11 @@ theorem oq_iters {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
     have hc1 : CoreMode.oqC p.2.2.2.base = 1 := by
       unfold CoreMode.oqC; rw [ite_neg' (show ¬p.2.2.2.base = 1 by omega)]
     have hflat := oqLoop0A_flat p.2.2.2.oq
-    have hsub : ∀ a, a ∈ oqGuardA (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) true) → a ∈ oqLoop0A p.2.2.2.oq :=
+    have hsub : ∀ a, a ∈ oqGuardA (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false) → a ∈ oqLoop0A p.2.2.2.oq :=
       fun a h ↦ by unfold oqLoop0A; exact List.mem_append_right _ h
     have hfr := loopV_frames_from hU hfl (A := oqLoop0A p.2.2.2.oq)
-      (c := oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) true + 2)
-      (args := oqNextArgs (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) true)) (by rw [hbl]; rfl) (flatC_of_flat hflat)
+      (c := oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false + 2)
+      (args := oqNextArgs (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false)) (by rw [hbl]; rfl) (flatC_of_flat hflat)
       (fun τ x hp hA ↦ oqGuard_hc hpl hp hA hsub) rfl hNo hc
     intro k hik hkN t ht
     rw [hc1] at ht ⊢

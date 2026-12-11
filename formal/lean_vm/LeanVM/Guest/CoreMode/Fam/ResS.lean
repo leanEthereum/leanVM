@@ -48,7 +48,7 @@ theorem TopAt.events (t : TopAt A r K i e j) (hr : r.Ok) : ∃ vs, walk e.σ (co
   rw [← t.fn] at hw
   refine ⟨vs, hw, hF, ?_⟩
   obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Tree.Valid.toFree _ (Covers.valid hH.toHonest hXh.covers)
+  have hv := Covers.valid hH.toHonest hXh.covers
   obtain ⟨f, bufs, kids, hn⟩ := t.node
   rcases insts_good r.T _ r.hdr hv e.I t.inst with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
   · rw [hn] at hval

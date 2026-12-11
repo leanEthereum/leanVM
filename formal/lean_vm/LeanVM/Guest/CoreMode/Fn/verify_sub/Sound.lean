@@ -32,15 +32,16 @@ open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC base
 public section
 
 /-- `verify_sub`'s exponents by value, from its values (`vs_valsI`). -/
-def vsE (hs : List ℕ) (d n sl : ℕ) (v : ℕ) : ℕ :=
+def vsE (hs : List ℕ) (lm d n sl : ℕ) (v : ℕ) : ℕ :=
   if v = val% «verify_sub» "kb[2]" then hs.getD 0 0 else if v = val% «verify_sub» "kb[3]" then hs.getD 1 0
   else if v = val% «verify_sub» "kb[4]" then hs.getD 2 0 else if v = val% «verify_sub» "kb[5]" then hs.getD 3 0
   else if v = val% «verify_sub» "kb[6]" then hs.getD 4 0 else if v = val% «verify_sub» "kb[7]" then hs.getD 5 0
   else if v = val% «verify_sub» "tau_keccak_g" then hs.getD 5 0 else if v = val% «verify_sub» "g_bus_mu" then d
-  else if v = val% «verify_sub» "g_zc_n" then n else if v = val% «verify_sub» "gmv" then sl else sl - 20
+  else if v = val% «verify_sub» "g_zc_n" then n else if v = val% «verify_sub» "gmv" then sl
+  else if v = val% «verify_sub» "size_sel" then sl - 20 else lm - 1
 
 /-- **`verify_sub`'s exponents** (`vsPows`, `vsLes`): each listed value `g^(E v)` within its bounds, the orders, the
-cursors. -/
+cursors. The memory's log less one, `s17#2`, is `g_log_mem = g^lm` (`dims_g[0]`) over the constant `g`. -/
 theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «verify_sub» σ bufs kids)
     (hall : ∀ a ∈ Res.topAtoms (fn% «verify_sub»).body, a.Holds r.img.read σ) :
@@ -71,12 +72,38 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
       (val% «verify_sub» "kb[7]", 5), (val% «verify_sub» "tau_keccak_g", 5)] : List (ℕ × ℕ)) →
       t < 6 → σ (.n v) = Protocol.Verifier.gen ^ W.hs.getD t 0 := fun v t hvt ht6 ↦
     hld v t (List.contains_iff_mem.mp (List.all_eq_true.mp hm (v, t) hvt)) ht6
+  -- `g_log_mem = s17#2·g`, `g_log_mem = dims_g[0] = g^lm`
+  have hs17 : σ (.n (val% «verify_sub» "s17#2")) = Protocol.Verifier.gen ^ (W.lm - 1) := by
+    have ha : ([Atom.load (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "dims_g")) 0,
+        Atom.mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1")),
+        Atom.const (.n (val% «verify_sub» "s17#1")) (word 2 0)] : List Atom).all
+        (fun a ↦ (Res.topAtoms (fn% «verify_sub»).body).contains a) = true := by
+      decide +kernel
+    have hat : ∀ a ∈ ([Atom.load (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "dims_g")) 0,
+        Atom.mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1")),
+        Atom.const (.n (val% «verify_sub» "s17#1")) (word 2 0)] : List Atom), a.Holds r.img.read σ :=
+      fun a h ↦ hall a (List.contains_iff_mem.mp (List.all_eq_true.mp ha a h))
+    have hx : (Atom.load (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "dims_g")) 0).Holds r.img.read σ :=
+      hat _ List.mem_cons_self
+    have hmul : σ (.n (val% «verify_sub» "g_log_mem")) =
+        σ (.n (val% «verify_sub» "s17#2")) * σ (.n (val% «verify_sub» "s17#1")) :=
+      hat (.mul (.n (val% «verify_sub» "g_log_mem")) (.n (val% «verify_sub» "s17#2")) (.n (val% «verify_sub» "s17#1")))
+        (by simp)
+    have hg : σ (.n (val% «verify_sub» "s17#1")) = word 2 0 :=
+      hat (.const (.n (val% «verify_sub» "s17#1")) (word 2 0)) (by simp)
+    have hy : LoadHolds r.img.read (σ (.n (val% «verify_sub» "dims_g"))) 0 (Protocol.Verifier.gen ^ W.lm) :=
+      W.hdims 0 (by simp)
+    rw [loadHolds_det hx hy, hg, B1.word_gen] at hmul
+    have hlm : Protocol.Verifier.gen ^ W.lm = Protocol.Verifier.gen ^ (W.lm - 1) * Protocol.Verifier.gen := by
+      rw [← pow_succ]; congr 1; have := W.hlm1; omega
+    exact mul_right_cancel₀ Value.gen_ne_zero (hmul.symm.trans hlm)
   have h31 : ∀ t < 6, W.hs.getD t 0 < 31 := fun t ht ↦
     W.hs31 _ (by rw [List.getD_eq_getElem _ _ (by omega)]; exact List.getElem_mem _)
-  refine ⟨vsE W.hs W.d W.n W.sl, fun v lo hi hv ↦ ?_, fun x y c hl ↦ ?_, W.gK, fun x hx ↦ ?_, hroom⟩
+  refine ⟨vsE W.hs W.lm W.d W.n W.sl, fun v lo hi hv ↦ ?_, fun x y c hl ↦ ?_, W.gK, fun x hx ↦ ?_, hroom⟩
   · simp only [CoreMode.vsPows, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hv
     rcases hv with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-      ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
+      ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
+      ⟨rfl, rfl, rfl⟩
     · exact ⟨Nat.zero_le _, by have := h31 0 (by omega); show W.hs.getD 0 0 ≤ 30; omega,
         hm' (val% «verify_sub» "kb[2]") 0 (by simp) (by omega)⟩
     · exact ⟨Nat.zero_le _, by have := h31 1 (by omega); show W.hs.getD 1 0 ≤ 30; omega,
@@ -94,18 +121,18 @@ theorem vs_exps {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
         by have := W.hnd; have := W.hd34; show W.n ≤ 33; omega, W.hzc⟩
     · exact ⟨W.hsl20, W.hsl30, W.hgmv⟩
     · exact ⟨Nat.zero_le _, by have := W.hsl30; show W.sl - 20 ≤ 10; omega, W.hsize⟩
+    · exact ⟨Nat.zero_le _, by have := W.hlm30; show W.lm - 1 ≤ 29; omega, hs17⟩
   · simp only [CoreMode.vsLes, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hl
     rcases hl with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩
     · show W.hs.getD 5 0 ≤ W.n + 0; have := W.hτn; omega
     · show W.hs.getD 5 0 ≤ W.n + 0; have := W.hτn; omega
     · show W.sl ≤ W.sl - 20 + 20; have := W.hsl20; omega
   · simp only [CoreMode.vsCurs, List.mem_cons, List.not_mem_nil, or_false] at hx
-    have := W.hGT; have := W.hTS; have := W.hSK
-    rcases hx with rfl | rfl | rfl | rfl
+    have := W.hGT; have := W.hTK
+    rcases hx with rfl | rfl | rfl
     · exact ⟨W.gG, by omega, W.hc2⟩
     · exact ⟨W.gT, by omega, W.hc3⟩
-    · exact ⟨W.gS, by omega, W.hc4⟩
-    · exact ⟨W.gK, le_rfl, W.hc5⟩
+    · exact ⟨W.gK, le_rfl, W.hc4⟩
 
 /-- `verify_sub`'s index as its value times `g^c` (`vsBase`): its word's exponent plus `c`. -/
 theorem vsBase_rep {σ : Val} (hM : σ (.n (val% «verify_sub» "size_sel")) = σ (.n (val% «verify_sub» "gmv")) * σ (.n (val% «verify_sub» "size_sel~0"))) {i : CIdx} {x c : ℕ}

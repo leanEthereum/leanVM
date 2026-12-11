@@ -7,7 +7,7 @@ a pass run `(base, stride, lo, hi)`, bounds cells; a signature run `(base, strid
 (`('num', n)`, `('val', v)`, `('mono', cell)`); residuals `('lt', a, b)`, `('sub', cell, run)`, `('subR', run, run)`;
 witnesses `('ev', n)`, `('pre', k)`, `('run', r, res)`, `('pf', n)`, `('pfr', r, res)`, `('word', m)`, `('pts',)`,
 `('empty',)`, `('skip', res)`, `('cat', k)`, `('mrg', S, res)`, `('perm', k, ns)`, `('evs', n, k, res)`, `('back', r, ns, res)`, `('prep', r, q, res)`,
-`('prep2', r, q, q2, res)`, `('vp', j, offs)`; residuals also `('subP', cell, cells)`, `('under', conds, r)`. Round 4's last rules (`eqs`/`retEq`,
+`('prep2', r, q, q2, res)`, `('vp', j, offs)`, `('pfp', r, res)`, `('rdp', ws)`; residuals also `('subP', cell, cells)`, `('under', conds, r)`. Round 4's last rules (`eqs`/`retEq`,
 `ptBack`, `perm`, `prep`, `vp`, `baseFacts`, `log2Ceil` bits, words at return of a dispatch) included.
 """
 import collections
@@ -118,6 +118,8 @@ class HCert:
         self.gargs = []
         self.eqs = []
         self.fas = []            # frame run cells guaranteed at return: `(kp, i)`, cell `i` of `frameAddr kp run`
+        self.fac = []            # frame run cells at calls: `(ks, kp, k)`, at a call on `ks`, cell `k` of `frameAddr kp run`
+        self.far = []            # frame run cells at reads: `(d, kp, k)`, at a read into `d`, cell `k` of `frameAddr kp run`
         self.ders = []           # words at cells: value `DB + k` is the word at the cell `ders[k]`
         self.dups = []           # `ite`s (by guard) whose continuation is checked in each branch (`dupB`)
 
@@ -671,10 +673,13 @@ def ptOk(X, st, c, w):
 
 def ptOkD(X, st, c, w):
     """`ptOkD`: `ptOk`, or `der Q res ws`: the cell in the run `Q` (`ptRun`, these residuals' facts), `Q` witnessed by
-    `ws` (`runOk`)."""
+    `ws` (`runOk`), or `rdp ws`: the word read through has its pointer fact at the read's offset by `ws` (`ptrOk`)."""
     if w[0] == 'der':
         _, Q, res, ws = w
         return ptRun(X.facts(st.env, res), Q, c) and runOk(X, st, Q, list(ws), 0) == len(ws)
+    if w[0] == 'rdp':
+        a = srcOf(st, c)
+        return a is not None and ptrOk(X, st, a, [c[1]], list(w[1]), 0) == len(w[1])
     return ptOk(X, st, c, w)
 
 
@@ -730,6 +735,10 @@ def ptrOk(X, st, c, offs, ws, i):
     if w[0] == 'word':
         p = st.sv.get(w[1])
         return ptsWR(X, st, p[1], offs, ws, i + 1) if p is not None and p[0] == c else None
+    if w[0] == 'pfp':
+        p = st.pr.get(w[1])
+        return ptrOk(X, st, prepQ(p[0]), offs, ws, i + 1) if p is not None and \
+            prepIdx(X.facts(st.env, w[2]), p[0], c) and subL(offs, p[1]) else None
     return None
 
 
@@ -951,10 +960,51 @@ def derSt(X, ks, st):
     return st
 
 
+def facCells(env, fac, args):
+    """`facCells`: the frame run cells at a call on `args` (`HCert.fac`)."""
+    return [cshift(mono(env, kp), k) for ks, kp, k in fac if list(ks) == list(args)]
+
+
+def fac_st(X, st, args):
+    """`st` with the call's frame run cells pushed (a copy, for its preconditions' check only), and their serials."""
+    cs = facCells(st.env, X.H.fac, args)
+    if not cs:
+        return st, []
+    st = st.copy()
+    n0 = st.n
+    for c in cs:
+        st.push(c)
+    return st, list(range(n0, st.n))
+
+
+def farCells(env, far, d):
+    """`farCells`: the frame run cells at a read into `d` (`HCert.far`)."""
+    return [cshift(mono(env, kp), k) for dd, kp, k in far if dd == d]
+
+
+def pfaKs(far, d):
+    """`pfaKs`: the cells `k` of the frame run whose address is the value `d` itself among the frame run cells at a
+    `load` of `d` (`HCert.far`, `(d, d, k)`)."""
+    return [k for dd, kp, k in far if dd == d and kp == d]
+
+
+def far_st(X, st, d):
+    """`st` with the read's frame run cells pushed (a copy, for its witness's check only), and their serials."""
+    cs = farCells(st.env, getattr(X.H, 'far', ()), d)
+    if not cs:
+        return st, []
+    st = st.copy()
+    n0 = st.n
+    for c in cs:
+        st.push(c)
+    return st, list(range(n0, st.n))
+
+
 def reqG(X, st, ma, g, args, ws, i):
     ga = gargsOf(X.H.gargs, g, args)
     if len(ga) != X.sigOf(g).ghosts:
         return None
+    st, _ = fac_st(X, st, args)
     ks = derKs(ga)
     i = derWs(X, st, ks, ws, i)
     if i is None:
@@ -1107,14 +1157,18 @@ class Pass:
             c = cshift(mono(st.env, p), off)
             key = (d, p, off)
             S = X.solver
+            # the read's frame run cells pushed, for its witness only (`farCells`)
+            stF, ns = far_st(X, st, d)
             if S is not None and S.is_read(key):
-                w = S.read(self, st, c, d, key)
+                w = S.read(self, stF, c, d, key)
                 if w is None:
                     self.fail('read', key, c)
+                elif hasattr(S, 'far_used'):
+                    S.far_used(d, ns, w)
             else:
                 w = X.H.reads.get(key)
             if w is not None and w[0] != 'fail':
-                if not ptOkD(X, st, c, w):
+                if not ptOkD(X, stF, c, w):
                     self.fail('read-check', key, c, w)
                 elif w[0] == 'ev' and d in X.hv:
                     p2 = st.sv.get(w[1])
@@ -1126,6 +1180,13 @@ class Pass:
             if d not in st.src:
                 st.src[d] = c
             promoteQ(st, c, mono(st.env, d))
+            # a frame run's address at the cell: a pointer fact, the run's cells those the frame walk has written at
+            # the `load`'s `DEREF` (`pfaPush`)
+            ks = pfaKs(getattr(X.H, 'far', ()), d)
+            if ks:
+                st.pushP((c, tuple(ks)))
+                if S is not None and hasattr(S, 'pfa_pushed'):
+                    S.pfa_pushed(st.n - 1, d, (c, tuple(ks)))
         elif k == 'mul':
             d, x, y = a[1:]
             S = X.solver
@@ -1277,6 +1338,7 @@ class Pass:
         kept = []
         vps, i = vpHead(ws) if ws is not None else ([], 0)
         abs_, i = abHead(ws, i) if ws is not None else ([], 0)
+        aps, i = apHead(ws, i) if ws is not None else ([], 0)
         if ws is not None:
             for j, g in enumerate(fs):
                 i2 = armSkip(X, st, mx, j, ws, i)
@@ -1288,7 +1350,7 @@ class Pass:
                 if i2 is not None:
                     i2 = self.under(('arm', x, j), lambda: vpArm(X, sj, ma, g, rets, vps, ws, i2))
                 if i2 is not None:
-                    i2 = self.under(('arm', x, j), lambda: abArm(X, sj, ma, g, rets, j, abs_, ws, i2))
+                    i2 = self.under(('arm', x, j), lambda: abArm(X, sj, ma, g, rets, j, abs_, ws, i2, aps))
                 if i2 is None:
                     self.fail('dispatch-check', fs, j, ws)
                     i = None
@@ -1350,6 +1412,8 @@ class Pass:
                     st.push(cshift(m, o))
         for q, a, S, hi, b in abs_:
             st.pushR((abBase(mx, q, a), S, ((), 0), abBase(mx, hi, b)))
+        for (q, a, S, hi, b), offs in aps:
+            st.pushPR(((abBase(mx, q, a), S, ((), 0), abBase(mx, hi, b)), offs))
         if len(fs) < CAPE:
             new = tuple(condE(X.sigOf, ms, mx, fs))
             st.cd = tuple(e for e in st.cd if e not in new) + new
@@ -1432,6 +1496,14 @@ class Pass:
 
     # -- a loop's tail
     def tail(self, st, args, ei):
+        """`tailC`: the frame run cells (`fas`) pushed first, as at a return (`ret`)."""
+        st0, st = st, st.copy()
+        for kp, i in self.X.H.fas:
+            st.push(cshift(mono(st.env, kp), i))
+        self.tail1(st, args, ei)
+        st0.nt = st.nt
+
+    def tail1(self, st, args, ei):
         X = self.X
         G = X.sig
         mp = monos(st.env, X.params)
@@ -1489,6 +1561,15 @@ def abHead(ws, i):
     return abs_, i
 
 
+def apHead(ws, i):
+    """`apHead`: the pointer blocks `((q, a, S, hi, b), offs)` (`abp`, after the `ab`s and `abx`s)."""
+    aps = []
+    while i < len(ws) and ws[i][0] == 'abp':
+        aps.append((tuple(ws[i][1:6]), tuple(ws[i][6])))
+        i += 1
+    return aps, i
+
+
 def abArmR(j, e):
     """`abArmR`: arm `j`'s run of a block."""
     q, a, S, hi, b = e
@@ -1499,10 +1580,10 @@ def abBase(mx, c, a):
     return c if a == 0 else cmul(c, cpow(mx, a))
 
 
-def abArm(X, st, ma, g, rets, j, abs_, ws, i):
-    """A dispatch arm `j`'s blocks: the runs `abArmR j e`, witnessed with the callee's guarantees pushed
-    (`abArm`)."""
-    if not abs_:
+def abArm(X, st, ma, g, rets, j, abs_, ws, i, aps=()):
+    """A dispatch arm `j`'s blocks: the runs `abArmR j e`, then the pointer runs of its pointer blocks, witnessed with
+    the callee's guarantees pushed (`abArm`)."""
+    if not abs_ and not aps:
         return i
     G = X.sigOf(g)
     mr = setRM(monos(st.env, rets), instRM(ma, G.retM))
@@ -1511,6 +1592,10 @@ def abArm(X, st, ma, g, rets, j, abs_, ws, i):
         return None
     for e in abs_:
         i = runOk(X, S_, abArmR(j, e), ws, i)
+        if i is None:
+            return None
+    for e, offs in aps:
+        i = ptrROk(X, S_, abArmR(j, e), offs, ws, i)
         if i is None:
             return None
     return i
@@ -1720,6 +1805,8 @@ def atomDst(a):
     """The values an atom defines in its frame (`atomDst`)."""
     if a[0] in ('const', 'add', 'mul', 'copy', 'load'):
         return [a[1]]
+    if a[0] == 'keccak':
+        return list(a[2])
     if a[0] == 'hint':
         h = a[1]
         if h[0] in ('witness', 'bits', 'bitsExp', 'digitsExp', 'windowsExp'):
@@ -1737,6 +1824,12 @@ def fa_past_ok(body, kp, i):
         if s[0] == 'a' and s[1][0] == 'frameAddr' and s[1][1] == kp and s[1][2] and len(s[1][2]) <= i:
             return True
     return False
+
+
+def fa_in(body, fas):
+    """`CoreMode.faIn`: each `(kp, i)` of `fas` below the length of every `frameAddr kp run` of the body."""
+    return all(i < len(s[1][2]) for s in stmts(body) if s[0] == 'a' and s[1][0] == 'frameAddr'
+               for kp, i in fas if s[1][1] == kp)
 
 
 def fa_pairs(body):

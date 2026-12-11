@@ -1,7 +1,7 @@
 """`verify_sub`'s rules: its exponent family (`CoreMode.Own.verify_sub.vsExp`, its soundness `vsExp_inst`)."""
 import fnrules
 from fnrules import val, lean_def, lean_def_at
-from sigseed import sig, cell, num, run
+from sigseed import sig, cell, num, run, ex, lt
 
 CAPE = 2 ** 62
 
@@ -21,7 +21,11 @@ CONTRACTS = {'verify_sub': sig(
     range(8), None, [], pre=[cell(0, [(6, 1)])],
     preR=[run(_G, num(0), num(_EXP_N), 1, 0), run(_G, num(1), num(34), 1, 2 ** 64 - 2)],
     postR=[run(_G, num(0), num(_EXP_N), 1, 0), run(_G, num(2 ** 64 - 1), num(2 ** 64 + 32), 1, 0),
-           run(cell(0, [(7, 1)]), num(0), num(24), 1, 0)])}
+           run(cell(0, [(7, 1)]), num(0), num(24), 1, 0)]),
+    # its loop (`xk, tau_keccak_g, rho, chi`): the table's point `chi` read and copied into `rho` from `xk` to
+    # `tau_keccak_g`
+    'verify_sub_loop0': sig(range(6), 6, [], preR=[run(cell(0, [(5, 1)]), ex(2), ex(3), 1, 0)],
+                            term=[lt(ex(2), ex(3))], postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 0)])}
 
 
 def vs_iv(i):
@@ -120,6 +124,10 @@ def res_filter(k, r):
 
 # counted by its tree's shape in the `V` family; its frame weight in `VsCountData`: module, order
 COUNT_SHAPE = {'verify_sub': 'V'}
+# its point-copy loop within a ratio of its words bound, `vsBsWith`'s slot `32 · Krho + fs`, `Krho = 15` its words
+# per iteration (`Count/RatioV`): order, Lean name
+RATIO_WORDS = {'verify_sub_loop0': lambda C, n: 32 * 15 + C.fs(n)}
+RATIOV = {'verify_sub_loop0': (5, 'Vlp')}
 COUNT_OM = {'verify_sub': ('VsCountData', 0)}
 
 
@@ -140,10 +148,17 @@ def vs_st(g):
 
 
 def vs_counts(C, k):
-    """Its instructions at each opening arm, at the opcode index `k`, from the `V` counts."""
+    """Its instructions at each opening arm, at the opcode index `k`, from the `V` counts: its point-copy loop within
+    its ratio of `32 · 15` words and its frame (the `KECCAK` table's log-height, at most `28`, bounds its iterations)."""
     import vscount
     n, osN = vscount.L('verify_sub'), C.g.os_names()
-    return [C.walk(k, n, dispatch=lambda fs: C.weight(k, osN[c]) if fs == osN else None) for c in range(len(osN))]
+    lp = vscount.L('verify_sub_loop0')
+
+    def call_if(f):
+        assert f == lp, f
+        return C.weight(k, f)
+    return [C.walk(k, n, call_if, dispatch=lambda fs: C.weight(k, osN[c]) if fs == osN else None)
+            for c in range(len(osN))]
 
 
 def count_parts(g, OPS):
@@ -153,7 +168,9 @@ def count_parts(g, OPS):
     osN, VS_ST = g.os_names(), vs_st(g)
     A = len(osN)
     rw = vscount.ratio_words()
-    rb = [rw[st[1]] for st in g.fns[g.by[vscount.L('verify_sub')]]['body'] if st[0] == 'call' and st[1] in rw]
+    rb = [st[1] if st[0] == 'call' else st[2] for st in g.fns[g.by[vscount.L('verify_sub')]]['body']
+          if (st[0] == 'call' and st[1] in rw) or (st[0] == 'callIf' and st[2] in rw)]
+    rb = [rw[f](C, f) if callable(rw[f]) else rw[f] for f in rb]
     assert len(rb) == 3, rb
     T = [vs_counts(C, k) for k in range(len(OPS))]
 
@@ -171,8 +188,9 @@ def count_parts(g, OPS):
              check=['  (List.range %d).all (fun i => kvOkB op (vsStJ.getD i 0) (vsStNames.getD i 0) &&\n'
                     '    kvSBJ op (vsStJ.getD i 0) == (kcVsStT op).getD i 0)' % len(VS_ST)]),
         dict(mod='VsCountData', key=5, out=out,
-             names=['/-- `verify_sub`\'s three ratio-bounded callees\' words (their rule files\' `RATIO_WORDS`), in its body\'s '
-                    'order: `verify_bus_gkr`, `verify_shift`, `verify_keccak`. -/\ndef vsRatioWords : List ℕ := %s\n' % lst(rb)],
+             names=['/-- `verify_sub`\'s three ratio-bounded callees\' words (their rule files\' `RATIO_WORDS`), in its '
+                    'body\'s order: `verify_bus_gkr`, the point-copy loop `verify_sub_loop0`, `verify_keccak`. -/\n'
+                    'def vsRatioWords : List ℕ := %s\n' % lst(rb)],
              tables=[opdefl(OPS, 'vsCountT', '`verify_sub`\'s instructions at the arm `c`, its three ratio-bounded callees '
                             'within `%d`, `%d`, `%d` words.' % tuple(rb), lambda k: T[k])])]
 

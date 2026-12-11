@@ -246,7 +246,6 @@ noncomputable def hintDK (kv : List V) (spN : List Ev) (h : Hint) : Bool :=
     (fun _ _ ↦ true)
     (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
     (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ ↦ true) (fun d sz ↦ nzAtom kv spN (.hint (.allocDyn d sz)))
-    (fun _ ↦ true)
 
 theorem hintDK_eq (kv : List V) (spN : List Ev) (h : Hint) : hintDK kv spN h = nzAtom kv spN (.hint h) := by
   cases h <;> simp [hintDK, nzAtom]
@@ -257,12 +256,12 @@ noncomputable def witSK (fn : Fn) (spA : List Atom) (ctx : List Ev) (s : Stmt) :
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
     (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
       (fun h ↦ Hint.casesOn (motive := fun _ ↦ Bool) h
         (fun st d ↦ Dest.casesOn (motive := fun _ ↦ Bool) d (fun _ ↦ true)
           (fun p off len ↦ witAtomC fn spA ctx (.hint (.witness st (.heap p off len)))))
         (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
-        (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ ↦ true) (fun _ ↦ true))
+        (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ ↦ true))
       (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ true)
 
@@ -285,7 +284,7 @@ noncomputable def stmtDK (A : List (List (List Ev))) (C : List (FnId × List V �
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
     (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
       (hintDK kv spN) (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun f args _ ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args))
     (fun _ f args ↦ natSeq f (siteDA A C D fn spA kv spN spX k f args))

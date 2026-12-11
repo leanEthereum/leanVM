@@ -19,8 +19,8 @@ import Clean.Circuit.Explicit
 `runsTo_reads`: a run of a program of `n` reads (`Child.Reads`) from a carried sponge reads at most
 `n` words (`runId_reads`) and leaves a carried sponge. The front (`B1.VerifySub.vs_front`) runs
 the bus's GKR walk and the tables' segment from carried sponges (`front_carried`), so their words are
-at most their reads (`reads_gkrPhase`, `reads_tablesSeg`), and with the shift sumcheck's and
-`verify_keccak`'s (`vkWords`) they fit the stream (`vk_room`).
+at most their reads (`reads_gkrPhase`, `reads_tablesSeg`), and with `verify_keccak`'s (`vkWords`) they
+fit the stream (`vk_room`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -165,14 +165,13 @@ theorem reads_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
         (fun _ _ ↦ trivial) (Nat.zero_le _)) (by omega)) (by omega)
 
 /-- **The room**: the front's `14` words, the bus's GKR walk over fewer than `34` levels, the
-tables' segment, the shift sumcheck and `verify_keccak`'s layers at `τ ≤ vkTauMax` fit the stream. -/
-theorem vk_room {d g t h τ : ℕ} (hd : d < 34) (hg : g ≤ 2 + Child.gkrReads d 0)
-    (ht : t ≤ busRestReads + Child.tableReads) (hh : h ≤ Child.shiftReads 30)
-    (hτ : τ ≤ CoreMode.Own.verify_keccak.vkTauMax) :
-    14 + g + t + h + vkWords τ ≤ 8192 := by
+tables' segment and `verify_keccak`'s layers at `τ ≤ vkTauMax` fit the stream. -/
+theorem vk_room {d g t τ : ℕ} (hd : d < 34) (hg : g ≤ 2 + Child.gkrReads d 0)
+    (ht : t ≤ busRestReads + Child.tableReads) (hτ : τ ≤ CoreMode.Own.verify_keccak.vkTauMax) :
+    14 + g + t + vkWords τ ≤ 8192 := by
   have h1 := Child.gkrReads_le d (by omega)
   have h2 : vkWords τ ≤ vkWords CoreMode.Own.verify_keccak.vkTauMax := by unfold vkWords; omega
-  have h3 : 14 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) + Child.shiftReads 30 +
+  have h3 : 14 + (2 + Child.gkrReadsBound) + (busRestReads + Child.tableReads) +
       vkWords CoreMode.Own.verify_keccak.vkTauMax ≤ 8192 := by
     decide +kernel
   omega
