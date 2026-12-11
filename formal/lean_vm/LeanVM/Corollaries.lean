@@ -18,7 +18,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 /-- The execution the guest's prover proves on a choice: `guestExecution`'s, or any where the
 executor stops. -/
 def GuestChoice.execution (c : GuestChoice) : Execution guestProgram :=
-  (guestExecution guestProgram c.statement c.witness).toOption.getD ⟨0, fun _ ↦ 0, 0, []⟩
+  (guestExecution guestProgram c.statement c.witness).toOption.getD ⟨0, fun _ ↦ 0, 0⟩
 
 /-- The completeness choice of a guest choice: the guest program on the statement's digest, at
 the choice's execution and rate. -/

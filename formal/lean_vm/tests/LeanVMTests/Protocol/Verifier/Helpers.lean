@@ -78,7 +78,7 @@ example : ¬ (VerifierProgram.queryOpenings 0 [0, 1]).CostLE 3 31 := fun h ↦ a
 
 /-! ### The leanVM constants -/
 
-example : leanVmQueryBound = 13780 := leanVmQueryBound_eq
+example : leanVmQueryBound = 13776 := leanVmQueryBound_eq
 
 /-- The WHIR bound is attained, by the ladder at `μ = 28`, rate `1`. -/
 example : whirCost costHeight 28 ((Whir.ladder 28 1).getD []) = whirBound := by
@@ -1188,9 +1188,9 @@ def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
      0xbfc73c4740cd253e], 0)
 
 /- The stack root is commitment `0`, of `2^(18 - 6 + 4)` leaves of `2^6` words, the proof carrying
-the `59` lanes of `2^12` words up to the last placed one, the bytecode's two words at `237732`. -/
+the `61` lanes of `2^12` words up to the last placed one, the bytecode's two words at `246436`. -/
 #guard ((prefixRun (stream 4 0)).map fun r ↦ r.2.roots.map fun c ↦ (c.2.1, c.2.2.1, c.2.2.2)) =
-    some [(16, 64, 60)]
+    some [(16, 64, 61)]
 
 /-! ### Garbage is rejected -/
 

@@ -73,7 +73,7 @@ example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ :
 
 example (prog : LeanIsaProgram) (s : Sizes) : (LeanVM.Protocol.LeanIsa.blocks prog s).total =
     3 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 13 * 2 ^ s.τ 0 + 13 * 2 ^ s.τ 1 +
-      7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 29 * 2 ^ s.τ 5 :=
+      7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 33 * 2 ^ s.τ 5 :=
   blocks_total_eq prog s
 
 /--
@@ -97,7 +97,7 @@ end Locks
 
 /-- A table's height is at most `2^n` when the run has at most `2^n` steps. -/
 theorem height_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K} {n : ℕ}
-    (h : run prog t.memory t.keccakFreeAt t.stepCount Registers.initial = some rf)
+    (h : run prog t.memory t.stepCount Registers.initial = some rf)
     (hn : t.stepCount ≤ 2 ^ n) (op : Opcode) :
     2 ^ Nat.clog 2 (t.opcodeCount op) ≤ 2 ^ n := by
   refine Nat.pow_le_pow_right (by norm_num) (Nat.clog_le_of_le_pow ?_)
@@ -107,7 +107,7 @@ theorem height_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K
 /-- The `KECCAK` table's height, at least `2^9`, is at most `2^n + 2^9` with at most `2^n`
 steps. -/
 theorem keccakHeight_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K} {n : ℕ}
-    (h : run prog t.memory t.keccakFreeAt t.stepCount Registers.initial = some rf) (hn : t.stepCount ≤ 2 ^ n) :
+    (h : run prog t.memory t.stepCount Registers.initial = some rf) (hn : t.stepCount ≤ 2 ^ n) :
     2 ^ max (Nat.clog 2 (t.opcodeCount .keccak)) 9 ≤ 2 ^ n + 512 := by
   have h5 := height_le h hn .keccak
   rcases le_total (Nat.clog 2 (t.opcodeCount .keccak)) 9 with hle | hle
@@ -115,10 +115,10 @@ theorem keccakHeight_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Regis
   · rw [max_eq_left hle]; omega
 
 /-- With at most `2^n` steps, the committed size is at most
-`3·2^κ + 2^logSize + 154·2^n + 47616`. -/
+`3·2^κ + 2^logSize + 158·2^n + 49664`. -/
 theorem committedSize_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K} {n : ℕ}
-    (h : run prog t.memory t.keccakFreeAt t.stepCount Registers.initial = some rf) (hn : t.stepCount ≤ 2 ^ n) :
-    t.committedSize ≤ 3 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 154 * 2 ^ n + 47616 := by
+    (h : run prog t.memory t.stepCount Registers.initial = some rf) (hn : t.stepCount ≤ 2 ^ n) :
+    t.committedSize ≤ 3 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 158 * 2 ^ n + 49664 := by
   have h0 := height_le h hn .xor
   have h1 := height_le h hn .mulNative
   have h2 := height_le h hn .setConstant
@@ -133,7 +133,7 @@ instructions. -/
 theorem committedSize_le_of_caps {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     (hv : ValidExecution prog input t) (hsteps : t.stepCount ≤ 2 ^ 19) (hmem : t.logMemorySize ≤ 23)
     (hcode : prog.logSize ≤ 23) : t.committedSize ≤ 2 ^ 30 := by
-  have := committedSize_le hv.2.1 hsteps
+  have := committedSize_le hv.2 hsteps
   have hm : 2 ^ t.logMemorySize ≤ 2 ^ 23 := Nat.pow_le_pow_right (by norm_num) hmem
   have hc : 2 ^ prog.logSize ≤ 2 ^ 23 := Nat.pow_le_pow_right (by norm_num) hcode
   omega
@@ -174,8 +174,8 @@ def loopImage : MemoryImage 22 := fun n ↦
   else if (n : ℕ) % 2 = 0 then (if (n : ℕ) / 2 - 1 = J - 1 then ofK g else ofK 1)
   else if (n : ℕ) / 2 - 1 = J - 1 then ofK 1 else ofK (addressOfIndex (2 * ((n : ℕ) / 2)))
 
-/-- The execution: `J` steps on `loopImage`, its `KECCAK` table empty. -/
-def longTrace : Execution loopProg := ⟨22, loopImage, J, []⟩
+/-- The execution: `J` steps on `loopImage`. -/
+def longTrace : Execution loopProg := ⟨22, loopImage, J⟩
 
 theorem two_pow_22 : (2 : ℕ) ^ 22 = 4 * J := by norm_num [J]
 
@@ -207,7 +207,7 @@ theorem read_frame (j : ℕ) (hj : j < J) :
 
 /-- The `JUMP` of a frame before the last goes to slot `0` in the next frame. -/
 theorem step_loop {j : ℕ} (hj : j + 1 < J) :
-    run loopProg loopImage longTrace.keccakFreeAt 1 ⟨1, addressOfIndex (2 * j)⟩ =
+    run loopProg loopImage 1 ⟨1, addressOfIndex (2 * j)⟩ =
       some ⟨1, addressOfIndex (2 * (j + 1))⟩ := by
   obtain ⟨hc, hf⟩ := read_frame j (by omega)
   have hne : j ≠ J - 1 := by omega
@@ -218,7 +218,7 @@ theorem step_loop {j : ℕ} (hj : j + 1 < J) :
 
 /-- The `JUMP` of the last frame goes to the sentinel with frame pointer `1`. -/
 theorem step_last :
-    run loopProg loopImage longTrace.keccakFreeAt 1 ⟨1, addressOfIndex (2 * (J - 1))⟩ = some (Registers.final
+    run loopProg loopImage 1 ⟨1, addressOfIndex (2 * (J - 1))⟩ = some (Registers.final
         loopProg) := by
   obtain ⟨hc, hf⟩ := read_frame (J - 1) (by unfold J; omega)
   simp only [↓reduceIte] at hc hf
@@ -230,7 +230,7 @@ theorem step_last :
     g_ne_zero
 
 theorem run_frames : ∀ m, m < J →
-    run loopProg loopImage longTrace.keccakFreeAt m Registers.initial = some ⟨1, addressOfIndex (2 * m)⟩ := by
+    run loopProg loopImage m Registers.initial = some ⟨1, addressOfIndex (2 * m)⟩ := by
   intro m
   induction m with
   | zero => intro _; simp [Registers.initial, addressOfIndex]
@@ -238,14 +238,14 @@ theorem run_frames : ∀ m, m < J →
 
 /-- The run reaches the final state. -/
 theorem longTrace_run :
-    run loopProg longTrace.memory longTrace.keccakFreeAt longTrace.stepCount Registers.initial =
+    run loopProg longTrace.memory longTrace.stepCount Registers.initial =
       some (Registers.final loopProg) := by
   have h := run_trans (run_frames (J - 1) (by unfold J; omega)) step_last
   rwa [show J - 1 + 1 = J by unfold J; omega] at h
 
 /-- **The long run is a valid execution.** -/
 theorem longTrace_valid : ValidExecution loopProg loopInput longTrace := by
-  refine ⟨⟨by decide, by decide, ?_, ?_⟩, longTrace_run, Nat.zero_le _⟩
+  refine ⟨⟨by decide, by decide, ?_, ?_⟩, longTrace_run⟩
   · exact (MemoryImage.read_gpow (by decide) loopImage ⟨0, by decide⟩).trans (by simp [loopImage])
   · exact (MemoryImage.read_gpow (by decide) loopImage ⟨1, by decide⟩).trans (by simp [loopImage])
 
@@ -270,7 +270,7 @@ kernel would evaluate its counts, a run of `2^20` steps, when comparing the sums
 theorem committedSize_le_of_jumps {prog : LeanIsaProgram} (t : Execution prog)
     (h0 : ∀ op, op ≠ .jump → t.opcodeCount op = 0) {a : ℕ} (hj : 2 ^ Nat.clog 2 (t.opcodeCount
         .jump) ≤ a) :
-    t.committedSize ≤ 3 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 47663 := by
+    t.committedSize ≤ 3 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 49711 := by
   simp only [Execution.committedSize_eq_clog, h0 .xor (by decide), h0 .mulNative (by decide),
     h0 .setConstant (by decide), h0 .deref (by decide), h0 .keccak (by decide),
     Nat.clog_zero_right, pow_zero, show max 0 9 = 9 from rfl, Nat.reducePow]

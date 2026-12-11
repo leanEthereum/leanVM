@@ -68,17 +68,17 @@ challenges `a` are the reduction's precondition. -/
 theorem claimsTrueAt_of (col : ℕ → K) {tau out input a : List E}
     (hout : out.length = keccakOutputWords) (hin : input.length = keccakInputWords)
     (ho : outClaimsTrueMid n col tau out) (hi : inClaimsTrue n col tau input)
-    (hreg : RegionValid n col) (ha7 : a.length = 7) :
+    (hreg : RegionValid n col) (ha : a.length = keccakWordBits) :
     ClaimsTrueAt n col tau ((keccakOutputWeights (outWeights a), dot (outWeights a) out),
       (inWeights a, dot (inWeights a) input)) := by
-  obtain ⟨c1, c2, c4, -⟩ := claims_consts
+  obtain ⟨-, -, c3, c4⟩ := claims_consts
   dsimp only [ClaimsTrueAt]
   refine ⟨keccakOutputWeights_length (outWeights a), ?_, ?_, ?_⟩
   · unfold OutTrue
     dsimp only
-    rw [wSum_outputWeights, dot_window ha7 (by rw [c1]; decide) hout]
+    rw [wSum_outputWeights, dot_window ha (by omega) hout]
     refine Finset.sum_congr rfl fun w hw ↦ ?_
-    rw [getD_window ha7 (by rw [c1]; decide) (Finset.mem_range.1 hw), ← ho w (Finset.mem_range.1 hw)]
+    rw [getD_window ha (by omega) (Finset.mem_range.1 hw), ← ho w (Finset.mem_range.1 hw)]
     rfl
   · unfold MidTrue wSum
     refine Finset.sum_congr rfl fun x hx ↦ ?_
@@ -86,9 +86,9 @@ theorem claimsTrueAt_of (col : ℕ → K) {tau out input a : List E}
     rfl
   · unfold InTrue InComb
     dsimp only
-    rw [dot_window ha7 (by rw [c2, c4]; decide) hin]
+    rw [dot_window ha (by omega) hin]
     refine Finset.sum_congr rfl fun v hv ↦ ?_
-    rw [getD_window ha7 (by rw [c2, c4]; decide) (Finset.mem_range.1 hv), ← hi v (Finset.mem_range.1 hv)]
+    rw [getD_window ha (by omega) (Finset.mem_range.1 hv), ← hi v (Finset.mem_range.1 hv)]
 
 /-- **Completeness of the batch**: on true output and input words' claims at `tau` and a column
 whose committed middle state is twelve rounds of its input, the honest prover follows
@@ -119,7 +119,7 @@ theorem regionValid_honest {input : PublicInput} (hq : M3Holds (inst prog s) inp
   rwa [qkOf_fromI] at h
 
 /-- The honest virtual claims' values: virtual column `j`'s extension over the steps. -/
-theorem honestVirt_value (z : Vector E (s.τ 5)) {j : ℕ} (hj : j < 76) :
+theorem honestVirt_value (z : Vector E (s.τ 5)) {j : ℕ} (hj : j < 56) :
     ((honestVirt prog s q z).map (·.value)).getD j 0 =
       KeccakGkr.stepMle (s.τ 5) z.toList (virtCell prog s (fromI prog s q) j) := by
   have hget : ((honestVirt prog s q z).map (·.value)).getD j 0 =
@@ -156,7 +156,7 @@ theorem claimsTrue_honest (z : Vector E (s.τ 5)) :
     rw [KeccakGkr.outOf, hm _ hw, hv, honestVirt_value prog s q z (by omega)]
     refine congrArg (KeccakGkr.stepMle (s.τ 5) z.toList) (funext fun x ↦ ?_)
     simp only [virtCell, hw', ↓reduceIte, outQ, hq]
-  · have hv41 : v < 41 := hv'
+  · have hv21 : v < 21 := hv'
     rw [KeccakGkr.inOf, hm _ hv', hv, KeccakGkr.keccakInw_sub,
       honestVirt_value prog s q z (by omega)]
     refine congrArg (KeccakGkr.stepMle (s.τ 5) z.toList) (funext fun x ↦ ?_)

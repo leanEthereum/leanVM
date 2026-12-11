@@ -146,9 +146,9 @@ def pairsAt (bus : BusResult) (r : List E) : List ((Table × ℕ × List Form ×
   [tableRow prog s q bus r 0, tableRow prog s q bus r 1, tableRow prog s q bus r 2,
     tableRow prog s q bus r 3, tableRow prog s q bus r 4, tableRow prog s q bus r 5]
 
-/-- The tables' claims are one per column, `205` of them. -/
+/-- The tables' claims are one per column, `189` of them. -/
 theorem length_termsPure_pairsAt (bus : BusResult) (cp fp r : List E) :
-    (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).2.length = 205 := by
+    (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).2.length = 189 := by
   rw [termsPure_snd]
   simp only [pairsAt, tableRow, evalsAt, List.flatMap_cons, List.flatMap_nil, List.length_append,
     List.length_map, List.length_zipIdx, List.length_finRange, List.nil_append, List.append_nil]
@@ -619,21 +619,21 @@ theorem consPart_rowEvals {input : PublicInput} (hq : M3Holds (inst prog s) inpu
 
 /-! ## The virtual columns' claims -/
 
-/-- `KECCAK`'s virtual column `j` (`j < 76`: the output words, then the input words): its column
+/-- `KECCAK`'s virtual column `j` (`j < 56`: the output words, then the input words): its column
 `41 + j`. -/
-def virtIdx (j : Fin 76) : Fin (width (opIdx 5)) := ⟨41 + j, by rw [width_keccak]; omega⟩
+def virtIdx (j : Fin 56) : Fin (width (opIdx 5)) := ⟨41 + j, by rw [width_keccak]; omega⟩
 
 /-- **The honest claims on the virtual columns**: column `41 + j` of `KECCAK` on its global
 column, at the point `z` of the table's coordinates, with its true value. -/
 def honestVirt (z : Vector E (s.τ 5)) : List Verifier.ColumnClaim :=
-  (List.finRange 76).map fun j ↦
+  (List.finRange 56).map fun j ↦
     ⟨globalColumnBases.getD 5 0 + 41 + j.val, z.toList, colEval prog s q ⟨opIdx 5, virtIdx j⟩ z⟩
 
-/-- The virtual columns are, among the `KECCAK` table's columns, its `41`st to `116`th. -/
+/-- The virtual columns are, among the `KECCAK` table's columns, its `41`st to `96`th. -/
 theorem finRange_filter_virt :
     (List.finRange (width (opIdx 5))).filter
         (fun i ↦ globalColumnBases.getD 5 0 + i.val ∈ keccakVirtualColumns) =
-      (List.finRange 76).map virtIdx := by
+      (List.finRange 56).map virtIdx := by
   decide +kernel
 
 /-- The indexed entries of a list over `Fin n`. -/
@@ -704,7 +704,7 @@ bus result, every check of `tablePhase` passes and every claim it returns is tru
 theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) input q)
     (bus : BusResult) (hb : BusGood prog s q bus) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
-        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 205 ∧ ∃ z : Vector E (s.τ 5),
+        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 189 ∧ ∃ z : Vector E (s.τ 5),
           tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z)
       (hTable prog s q bus) (tablePhaseClaims (verifierLayout prog s) bus) cs := by
   unfold tablePhaseClaims tableSumcheckClaims hTable
@@ -741,7 +741,7 @@ theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) inp
         (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2) ∧
         ∃ tc, bus.claims ++
           (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2 =
-            bus.claims ++ tc ∧ tc.length = 205 ∧ ∃ z : Vector E (s.τ 5),
+            bus.claims ++ tc ∧ tc.length = 189 ∧ ∃ z : Vector E (s.τ 5),
               tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z :=
       ⟨trueClaims_append hb.claims
         (trueClaims_termsPure prog s q bus (cpOf xi) (fpOf xi) r.1.reverse

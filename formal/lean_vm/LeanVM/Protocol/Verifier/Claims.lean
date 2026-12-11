@@ -221,20 +221,20 @@ theorem allRet_liftOption {α : Type} (o : Option α) : AllRet (liftOption o) fu
 `KECCAK` virtual columns. -/
 def LayoutOk (layout : Layout) : Prop :=
   layout.tableLogHeights.length = tables.length ∧
-    ∀ c < 210, (layout.placements.getD c none).isSome = decide (c ∉ keccakVirtualColumns)
+    ∀ c < 194, (layout.placements.getD c none).isSome = decide (c ∉ keccakVirtualColumns)
 
 theorem columnKappas_length (logMemory logBytecode : ℕ) (heights : List ℕ) :
-    (columnKappas logMemory logBytecode heights).length = 210 := by
+    (columnKappas logMemory logBytecode heights).length = 194 := by
   simp only [columnKappas, List.length_append, List.length_cons, List.length_nil,
     List.length_flatMap, List.length_replicate]
   decide +kernel
 
 theorem slotted_not_lane_all :
-    (List.range 210).all (fun c ↦ !(keccakSlot c).isSome || decide (c ∉ keccakVirtualColumns)) =
+    (List.range 194).all (fun c ↦ !(keccakSlot c).isSome || decide (c ∉ keccakVirtualColumns)) =
       true := by
   decide +kernel
 
-theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 210) {c : ℕ} (hc : c < 210) :
+theorem placementsOf_isSome {kappas : List ℕ} (hl : kappas.length = 194) {c : ℕ} (hc : c < 194) :
     ((placementsOf kappas).1.getD c none).isSome = decide (c ∉ keccakVirtualColumns) := by
   have hs := List.all_eq_true.mp slotted_not_lane_all c (List.mem_range.mpr hc)
   unfold placementsOf
@@ -475,11 +475,11 @@ theorem zipIdx_map_eq {β : Type} (base : ℕ) (pt : List E) (vals : List E)
 theorem lanes_filter : ∀ i < tables.length,
     (List.range (tables.getD i default).width).filter
         (fun j ↦ decide (globalColumnBases.getD i 0 + j ∈ keccakVirtualColumns)) =
-      if i = opKeccak then (List.range 76).map (keccakOut + ·) else [] := by
+      if i = opKeccak then (List.range 56).map (keccakOut + ·) else [] := by
   decide +kernel
 
 theorem columns_lt : ∀ i < tables.length,
-    globalColumnBases.getD i 0 + (tables.getD i default).width ≤ 210 := by
+    globalColumnBases.getD i 0 + (tables.getD i default).width ≤ 194 := by
   decide +kernel
 
 theorem rowsOk_iff {rows : List (List E × List E)} (hr : RowsOk rows) :
@@ -498,7 +498,7 @@ theorem tableClaims_range {rows : List (List E × List E)} (hlen : rows.length =
 
 /-- The virtual columns' claims of the `KECCAK` row, by column. -/
 abbrev laneClaims (row : List E × List E) : List ColumnClaim :=
-  (List.range 76).map fun lane ↦
+  (List.range 56).map fun lane ↦
     ⟨globalColumnBases.getD opKeccak 0 + (keccakOut + lane), row.1, row.2.getD (keccakOut + lane) 0⟩
 
 theorem rowClaims_filter {i : ℕ} (hi : i < tables.length) {row : List E × List E}
@@ -554,7 +554,7 @@ theorem keccakVirtual_cols : keccakOut = 41 ∧ keccakInw = 76 := by
   decide +kernel
 
 /-- The virtual columns' values, read off the claims, are the `KECCAK` row's. -/
-theorem laneClaims_values (row : List E × List E) {j : ℕ} (hj : j < 76) :
+theorem laneClaims_values (row : List E × List E) {j : ℕ} (hj : j < 56) :
     ((laneClaims row).map (·.value)).getD j 0 = row.2.getD (keccakOut + j) 0 := by
   rw [List.getD_eq_getElem _ _ (by simpa using hj)]
   simp
@@ -588,7 +588,7 @@ theorem keccakPhaseClaims_eq {layout : Layout} {busClaims publicClaims : List Co
       ((laneClaims (rows.getD opKeccak ([], []))).map (·.value)).getD (keccakInw - keccakOut + v) 0) =
       (List.range keccakInputWords).map fun v ↦ (rows.getD opKeccak ([], [])).2.getD (keccakInw + v) 0 :=
     List.map_congr_left fun v hv ↦ by
-      have hv' : v < 41 := List.mem_range.mp hv
+      have hv' : v < 21 := List.mem_range.mp hv
       rw [laneClaims_values _ (by rw [h1, h3]; omega), h1, h3,
         show 41 + (76 - 41 + v) = 76 + v by omega]
   unfold VerifierProgram.require
@@ -602,7 +602,7 @@ theorem keccakPhaseClaims_eq {layout : Layout} {busClaims publicClaims : List Co
 
 theorem qkeccak_not_virtual : qkeccak ∉ keccakVirtualColumns := by decide +kernel
 
-theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (hc : c.column < 210) :
+theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (hc : c.column < 194) :
     c.onStack layout =
       if c.column ∈ keccakVirtualColumns then none else some (c.stackClaim layout) := by
   have h := hl.2 c.column hc
@@ -618,7 +618,7 @@ theorem onStack_eq {layout : Layout} (hl : LayoutOk layout) {c : ColumnClaim} (h
     simp [hn]
 
 theorem filterMap_onStack {layout : Layout} (hl : LayoutOk layout) :
-    ∀ claims : List ColumnClaim, (∀ c ∈ claims, c.column < 210) →
+    ∀ claims : List ColumnClaim, (∀ c ∈ claims, c.column < 194) →
       claims.filterMap (·.onStack layout) =
         (claims.filter fun c ↦ c.column ∉ keccakVirtualColumns).map (·.stackClaim layout)
   | [], _ => rfl
@@ -628,7 +628,7 @@ theorem filterMap_onStack {layout : Layout} (hl : LayoutOk layout) :
     by_cases hm : c.column ∈ keccakVirtualColumns <;> simp [hm]
 
 theorem tableClaims_lt {rows : List (List E × List E)} (hr : RowsOk rows) :
-    ∀ c ∈ tableColumnClaims rows, c.column < 210 := by
+    ∀ c ∈ tableColumnClaims rows, c.column < 194 := by
   obtain ⟨hlen, hrow⟩ := rowsOk_iff hr
   intro c hc
   rw [tableClaims_range hlen, List.mem_flatMap] at hc
@@ -672,7 +672,7 @@ theorem verifyExecution_claims (ev : List K → List E → E → VerifierProgram
   refine bind_congr (Q := fun _ ↦ True) (fun r _ ↦ ?_) _ (allRet_true _)
   rw [VerifierProgram.ret_bind]
   refine bind_congr (Q := fun _ ↦ True) (fun rs _ ↦ ?_) _ (allRet_true _)
-  have hlt : ∀ c ∈ bus.claims ++ tableColumnClaims rows ++ pc, c.column < 210 := by
+  have hlt : ∀ c ∈ bus.claims ++ tableColumnClaims rows ++ pc, c.column < 194 := by
     intro c hc
     simp only [List.mem_append] at hc
     rcases hc with (hc | hc) | hc

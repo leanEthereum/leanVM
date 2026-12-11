@@ -303,14 +303,6 @@ def FormC.col (index : ℕ) (exponent : ℕ := 0) : FormC := ⟨[([index], .gpow
 def FormC.prod (a b : ℕ) (exponent : ℕ := 0) : FormC :=
   ⟨[([min a b, max a b], .gpow exponent)]⟩
 
-/-- `Form.times`. -/
-def FormC.times (flag : ℕ) (f : FormC) : FormC :=
-  FormC.sum (f.terms.map fun (m, c) ↦
-    ⟨[((match m with
-      | [] => [flag]
-      | [a] => [min flag a, max flag a]
-      | _ => flag :: m), c)]⟩)
-
 /-- The form the symbolic one stands for. -/
 def FormC.toForm (f : FormC) : Form := ⟨f.terms.map fun t ↦ (t.1, t.2.ev)⟩
 
@@ -363,13 +355,6 @@ def memoryIfAny (f : FlushesC) (flags : List ℕ) (address : FormC) (count : ℕ
   f.counted [FormC.const .gen, address]
     (FormC.sum (FormC.col count :: flags.flatMap fun flag ↦
       [FormC.prod flag count 1, FormC.prod flag count])) count values
-
-/-- `Flushes.memoryUnless`. -/
-def memoryUnless (f : FlushesC) (gates : List ℕ) (address : FormC) (count : ℕ)
-    (values : List FormC) : FlushesC :=
-  f.counted [FormC.const .gen, address]
-    (FormC.sum (FormC.col count 1 :: gates.flatMap fun gate ↦
-      [FormC.prod gate count 1, FormC.prod gate count])) count values
 
 /-- `Flushes.memory_cols`. -/
 def memoryCols (f : FlushesC) (address : FormC) (count : ℕ) (columns : List ℕ) : FlushesC :=
@@ -463,97 +448,57 @@ def layoutLimbC (even odd : Option ℕ) (flag : ℕ) (missing : Option ℕ) : Fo
 /-- `flushes_keccak()`, symbolically. -/
 def flushesKeccakC : FlushesC :=
   let c := columnIndexByName keccakColumns
-  let oM := ["o_m0", "o_m1", "o_m2", "o_m3", "o_m4", "o_m5"].map c
+  let oM := ["o_m0", "o_m1", "o_m2", "o_m3"].map c
+  let oX := ["o_x0", "o_x1"].map c
   let fp := c "fp"
-  let fill0 := c "fill0"
-  let fill1 := c "fill1"
   let flag := fun (k : ℕ) ↦ keccakInw + k
-  let iw := fun (v : ℕ) ↦ keccakInw + v
+  let val := flag keccakFlagVal
+  let place := (List.range 8).map fun j ↦ flag (keccakFlagPlace + j)
   let input := fun (lane : ℕ) ↦ keccakIn + lane
   let out := fun (w : ℕ) ↦ keccakOut + w
-  let sw := (List.range 8).map fun c ↦ flag (keccakFlagSw + c)
   let f : FlushesC := {}
   let f := f.stateStep (c "pc") fp
   let f := f.bytecode (c "pc") (c "cnt_bc") opKeccak
-    ((oM ++ ["o_run", "o_b8", "o_cap", "o_out"].map c).map (FormC.col ·) ++
-      [FormC.col (c "F"), FormC.col (c "imm")])
+    ((oM ++ ["o_tail", "o_b8", "o_cap", "o_out"].map c ++ oX).map (FormC.col ·) ++
+      [FormC.col (c "F")])
   let address := fun (cell : ℕ) ↦
-    if cell < 6 then FormC.prod fp (oM.getD cell 0)
-    else if cell < 8 then FormC.prod fp (c "o_run") (cell - 6)
-    else FormC.prod fp (c "o_b8")
-  let lane := fun (l : Option ℕ) ↦ l.map input
-  let nodeL := flag keccakFlagNodeL
-  let nodeR := flag keccakFlagNodeR
-  let f := (List.range keccakReads).foldl (fun f cell ↦
-    let values := ([0, 1] : List ℕ).map (fun h ↦
-      let pick := fun (p : Option ℕ × Option ℕ) ↦ if h = 0 then p.1 else p.2
-      let base := layoutLimbC (lane (pick (LeanVM.Semantics.cellLanes false cell)))
-        (lane (pick (LeanVM.Semantics.cellLanes true cell))) (flag keccakFlagOdd) (some fill0)
-      let terms : List FormC :=
-        if cell = 0 ∧ h = 0 then sw.map fun s ↦ FormC.prod s fill0
-        else if cell = 1 ∧ h = 0 then [FormC.prod (flag keccakFlagDig) (iw iwLo16In2)]
-        else if cell = 2 ∧ h = 0 then
-          [FormC.prod (flag keccakFlagKp) (input 3), FormC.prod (flag keccakFlagKp) (iw iwUswIn3)]
-        else if cell = 2 ∧ h = 1 then
-          FormC.col (c "imm") :: (List.range 8).flatMap fun s ↦
-            [FormC.prod (flag (keccakFlagSh + s)) (input 4),
-              FormC.prod (flag (keccakFlagSh + s)) (iw iwVswIn4) (8 - s)]
-        else if cell = 3 ∧ h = 0 then [FormC.prod nodeR (input 5), FormC.prod nodeR (iw iwR58)]
-        else if cell = 3 ∧ h = 1 then
-          [FormC.prod nodeR (input 6), FormC.prod nodeR (iw (iwR58 + 1))]
-        else if cell = 4 ∧ h = 0 then
-          [FormC.prod (flag keccakFlagStart) (iw iwLo16In7),
-            FormC.col (flag keccakFlagChain) 16,
-            FormC.prod (flag keccakFlagEnc) (iw iwMidIn7),
-            FormC.col (flag keccakFlagEnc) 48,
-            FormC.prod nodeL (input 7), FormC.prod nodeL (iw iwLo16In7),
-            FormC.prod nodeR (input 7), FormC.prod nodeR (iw (iwR58 + 2))]
-        else if cell = 4 ∧ h = 1 then [FormC.prod nodeL (input 8), FormC.prod nodeR (input 8)]
-        else if cell = 5 ∧ h = 0 then
-          [FormC.prod nodeL (iw iwLo32In9), FormC.prod nodeR (iw iwLo32In9)]
-        else []
-      FormC.sum (base :: terms))
-    let gates : List ℕ :=
-      if cell = 0 then [flag keccakFlagDig]
-      else if cell = 3 then [flag keccakFlagStart]
-      else []
-    f.memoryUnless gates (address cell) (keccakCnt + cell) values) f
-  let f := (List.range keccakCapCells).foldl (fun f cell ↦
-    f.memoryCols (FormC.prod fp (c "o_cap") cell) (keccakCnt + keccakReads + cell)
-      [input (17 + 2 * cell), input (18 + 2 * cell)]) f
-  let lo := fun (b : ℕ) ↦ if b = 0 then ({} : FormC) else FormC.col (iw (iwFillLo + b / 2 - 1))
-  let hi := fun (b : ℕ) ↦ if b = 8 then ({} : FormC) else (FormC.col fill1).add (lo b)
-  let w := fun (s : ℤ) ↦ FormC.col (out (windowWord s))
-  let streamLimbs := fun (sc : ℕ) ↦
-    let o : ℤ := 2 * (sc % 4)
-    let limbs := [(w (-o)).add (lo (2 * (sc % 4))), w (8 - o),
-      (w (16 - o)).add (hi (2 * (sc % 4) + 2)), FormC.col fill0]
-    if sc < 4 then limbs else FormC.col fill0 :: limbs.take 3
-  let gated := fun (base : FormC) (k : ℕ) ↦
-    FormC.sum (base :: (List.range 8).map fun sc ↦
-      ((streamLimbs sc).getD k {} |>.add (FormC.col (out k))).times (sw.getD sc 0))
-  let trunc := flag keccakFlagTrunc
-  let outOdd := flag keccakFlagOutOdd
-  let st := flag keccakFlagSt
-  let outLane := fun (l : Option ℕ) ↦ l.map out
-  let base := keccakCnt + keccakReads + keccakCapCells
+    if cell < 4 then FormC.prod fp (oM.getD cell 0)
+    else if cell < 8 then FormC.prod fp (c "o_tail") (cell - 4)
+    else if cell = 8 then FormC.prod fp (c "o_b8")
+    else FormC.prod fp (c "o_cap") (cell - keccakReads)
+  let pick := fun (h : ℕ) (p : Option ℕ × Option ℕ) ↦ if h = 0 then p.1 else p.2
+  let f := (List.range keccakStateCells).foldl (fun f cell ↦
+    let lane := fun (l : Option ℕ) ↦ l.map input
+    let values := ([0, 1] : List ℕ).map fun h ↦
+      FormC.sum (layoutLimbC (lane (pick h (LeanVM.Semantics.cellLanes false cell)))
+          (lane (pick h (LeanVM.Semantics.cellLanes true cell))) (flag keccakFlagOdd)
+          (some (c "fill")) ::
+        (keccakLimbTerms cell (h = 1)).map fun (fl, col) ↦ FormC.prod fl col)
+    f.memory (address cell) (keccakCnt + cell) values) f
+  let f := (List.range keccakSlotCells).foldl (fun f k ↦
+    let (lo, hi) := keccakSlotLimbs k
+    let values := [FormC.prod val lo, match hi with
+      | some hi => FormC.prod val hi
+      | none => FormC.const .zero]
+    f.memory (FormC.prod fp (oX.getD (k / 2) 0) (k % 2)) (keccakCnt + keccakStateCells + k)
+      values) f
+  let placed := fun (base : FormC) (k : ℕ) ↦
+    place.zipIdx.foldl (fun form (fl, j) ↦
+      (form.add (FormC.prod fl (out k))).add
+        (FormC.sum ((keccakPlaceLimb j k).map fun col ↦ FormC.prod fl col))) base
+  let base := keccakCnt + keccakReadCells
   (List.range keccakStateCells).foldl (fun f cell ↦
-    let limbs : FormC × FormC :=
-      if cell < keccakReads then
-        (layoutLimbC (outLane (LeanVM.Semantics.cellLanes false cell).1)
-            (outLane (LeanVM.Semantics.cellLanes true cell).1) outOdd none,
-          layoutLimbC (outLane (LeanVM.Semantics.cellLanes false cell).2)
-            (outLane (LeanVM.Semantics.cellLanes true cell).2) outOdd none)
-      else
-        (FormC.col (out (17 + 2 * (cell - keccakReads))),
-          FormC.col (out (18 + 2 * (cell - keccakReads))))
-    let written : List FormC × List ℕ :=
-      if cell = 0 then ([gated limbs.1 0, gated limbs.2 1], [flag keccakFlagW0, st])
-      else if cell = 1 then
-        ([gated (FormC.sum [limbs.1, FormC.prod trunc (out 2), FormC.prod trunc (out 25)]) 2,
-          gated (limbs.2.add (FormC.prod trunc (out 3))) 3], [flag keccakFlagW1, st])
-      else ([limbs.1, limbs.2], [st])
-    f.memoryIfAny written.2 (FormC.prod fp (c "o_out") cell) (base + cell) written.1) f
+    let lane := fun (l : Option ℕ) ↦ l.map out
+    let lo := layoutLimbC (lane (LeanVM.Semantics.cellLanes false cell).1)
+      (lane (LeanVM.Semantics.cellLanes true cell).1) (flag keccakFlagOutOdd) none
+    let hi := layoutLimbC (lane (LeanVM.Semantics.cellLanes false cell).2)
+      (lane (LeanVM.Semantics.cellLanes true cell).2) (flag keccakFlagOutOdd) none
+    let address := FormC.prod fp (c "o_out") cell
+    if cell = 0 then f.memory address (base + cell) [placed lo 0, placed hi 1]
+    else if cell = 1 then
+      f.memoryIfAny [flag keccakFlagOutTwo, flag keccakFlagOutAll] address (base + cell)
+        [placed lo 2, placed hi 3]
+    else f.memoryIfAny [flag keccakFlagOutAll] address (base + cell) [lo, hi]) f
 
 /-- The tables' flushes, symbolically, in opcode order. -/
 def flushesC : Fin 6 → FlushesC

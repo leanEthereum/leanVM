@@ -233,7 +233,7 @@ theorem pub_not_virtual (layout : Verifier.Layout) (publicInput : Digest256) :
 
 /-- **The Keccak phase on a held doom**: when no candidate meets the public claims `pc`, which
 the phase keeps, no challenge of it escapes, and it ends in `FrontPost`. -/
-noncomputable def keccakHeld (cl pc : List Verifier.ColumnClaim) (hcl : cl.length ≤ 209)
+noncomputable def keccakHeld (cl pc : List Verifier.ColumnClaim) (hcl : cl.length ≤ 193)
     (hpc : pc.length ≤ 2 ∧ ∀ c ∈ pc, c.column ∉ keccakVirtualColumns) :
     Spec (keccakPhaseClaims (verifierLayout prog s) (cl ++ pc))
       (fun _ ↦ ∀ q ∈ S, ¬ ClaimsHoldBy (WireHolds prog s) pc q) (FrontPost prog s S) εmsg 0 0 :=
@@ -263,14 +263,14 @@ noncomputable def keccakHeld (cl pc : List Verifier.ColumnClaim) (hcl : cl.lengt
     le_rfl le_rfl le_rfl
 
 open Classical in
-/-- **The public input, then the Keccak phase**, after at most `209` claims of the table phase,
+/-- **The public input, then the Keccak phase**, after at most `193` claims of the table phase,
 holding the virtual claims at the low coordinates of the point `pt`. Lead `8/|E|`, for the one
 candidate of `S`: if it meets the claims so far and the Keccak predicate at `pt`, only the public
 challenge can save it (`1/|E|`), and the Keccak phase holds its doom (`keccakHeld`); otherwise
 the public challenge cannot, the public phase holds its doom, and the Keccak phase's lead is
 `8/|E|`. -/
 noncomputable def pubPart (hS : S.Finite) (hS1 : S.ncard ≤ 1)
-    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 209)
+    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 193)
     (pt : Vector E (leanIsaInstance prog s).τmax) :
     Spec ((Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
         fun pc ↦ keccakPhaseClaims (verifierLayout prog s) (cl ++ pc))
@@ -373,14 +373,14 @@ noncomputable def frontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hS1 : S.
         (candsS prog s S) (candsS_finite hS) (candsS_ncard hS hS1) he.1 he.2.1 he.2.2.1
         he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1
         he.2.2.2.2.2.2.2.2)
-      (fun cl ↦ cl.length ≤ 209) (fun l a h ↦ retOK_busTable _ _ l a h)).mono
+      (fun cl ↦ cl.length ≤ 193) (fun l a h ↦ retOK_busTable _ _ l a h)).mono
       (Pre' := fun h ↦ (∃ W, firstWord h = some W) ∧
         ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
       (fun _ hp ↦ by
         obtain ⟨⟨W, hW⟩, hd⟩ := hp
         exact ⟨W, hW, by rintro _ ⟨q, hq, rfl⟩ hin; exact hd q hq hin⟩)
       (fun _ _ h ↦ h) le_rfl (grindLead_le_of_discount he.2.1) le_rfl).bind' fun cl ↦
-    if hcl : cl.length ≤ 209 then
+    if hcl : cl.length ≤ 193 then
       (Spec.exPre fun pt ↦ pubPart input hS hS1 cl hcl pt).mono
         (fun h hp ↦ tablePost_pubPre prog s (candsS prog s S) input (CS prog s S)
           (fun _ q hq _ _ ↦ ⟨q, hq, rfl⟩) cl h hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl

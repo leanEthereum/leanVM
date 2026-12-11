@@ -213,7 +213,7 @@ def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [13, 13, 7, 14, 14, 144, 4, 15] := by decide +kernel
+example : components.map Component.width = [13, 13, 7, 14, 14, 128, 4, 15] := by decide +kernel
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
 -- widths, read counts); their constraints' widths are checked below. The memory and bytecode
@@ -256,13 +256,13 @@ example : [opcodeComponent xorTable, opcodeComponent mulTable, opcodeComponent s
     bytecodeComponent prog0].all fun c ↦ decide (UnitMultiplicities c) := by
   decide +kernel
 
--- `KECCAK`'s are too, but for the fifteen gated pulls (Clean's `pullIf`, multiplicity the gate):
--- the message cells `0` and `3` unless their gates (gate `1 + gate`) and the thirteen writes. The
--- M3 table flushes them unconditionally, as the Rust does. Fifty-six interactions in all. Compiled:
--- the kernel does not unfold the `KECCAK` table's interactions.
+-- `KECCAK`'s are too, but for the twelve gated pulls (Clean's `pullIf`, multiplicity the gate): the
+-- writes of output cells `1` to `12`. The M3 table flushes them unconditionally, as the Rust does.
+-- Sixty-four interactions in all: the state step, the bytecode, seventeen reads and thirteen
+-- writes, each a pair. Compiled: the kernel does not unfold the `KECCAK` table's interactions.
 #guard ((opcodeComponent keccakTable).rowOperations.interactions.filter fun i ↦
-    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 15
-#guard (opcodeComponent keccakTable).rowOperations.interactions.length = 56
+    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 12
+#guard (opcodeComponent keccakTable).rowOperations.interactions.length = 64
 example : (opcodeComponent xorTable).rowOperations.interactions.all fun i ↦
     decide (i.mult.constValue = some 1) := by
   decide +kernel
@@ -481,14 +481,14 @@ def verifierOffsets (s : Sizes) : List (Option ℕ) :=
 #guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 18 - 1) / 2 ^ 18
 #guard offsets prog4 s₁ = verifierOffsets s₁
 #guard (offsets prog4 s₁).take 6 =
-  [some 4194304, some 4259840, some 4325376, some 8520008, some 0, some 4390912]
+  [some 4194304, some 4259840, some 4325376, some 8782152, some 0, some 4390912]
 
 #guard leanIsaμ prog4 s₂ = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.1 = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.2 = ((blocks prog4 s₂).total + 2 ^ 17 - 1) / 2 ^ 17
 #guard offsets prog4 s₂ = verifierOffsets s₂
 #guard (offsets prog4 s₂).take 6 =
-  [some 0, some 262144, some 524288, some 4243936, some 4194304, some 4243940]
+  [some 0, some 262144, some 524288, some 4245984, some 4194304, some 4245988]
 
 /-! ### Admissible sizes -/
 
@@ -520,7 +520,7 @@ example : (boundary prog4 s₁).map (fun b ↦ (b.κ, b.side)) =
 #guard (keccakRegion prog4 s₂).col == keccakCol
 
 -- The instance's count columns are the opcode tables' read counts.
-#guard (List.finRange 9).map (fun j ↦ (counts j).length) = [0, 0, 0, 4, 4, 2, 4, 4, 27]
+#guard (List.finRange 9).map (fun j ↦ (counts j).length) = [0, 0, 0, 4, 4, 2, 4, 4, 31]
 
 /-- The instance meets the bus phase's conditions and the degree bound at every size. -/
 example (prog : LeanIsaProgram) (s : Sizes) :
@@ -666,10 +666,10 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
         5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 256 :=
   knowledgeSoundness_holds_vcv A Q hA
 
-/-- The numbers: `13780 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `13776 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 13780 * 2 ^ 30 := rfl
+example : verifierPermCalls = 13776 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 
@@ -1495,17 +1495,17 @@ def sphincs : List LeanSphincsClaim :=
 
 -- The first leanXMSS claim as a statement carries it: the digest of its cells.
 #guard xmss.head?.map LeanXmssClaim.toClaim =
-  some #v[0x475fc9af182b0e27, 0xfdd95ad9b5e0dee7, 0x83949002497909d2, 0x69d7cb5420cb0d56]
+  some #v[0xf9d5e31ebd18f690, 0x4cf12cf6a92c185d, 0x81e8fe4aa5b5979c, 0x4cf4adb0243baa52]
 
 #guard claimListDigest (xmss.map LeanXmssClaim.toClaim) =
-  #v[0x090de8cd8beb701e, 0x2be951fbf5a5b36a, 0xeddb8584c1e224f8, 0xa10e49341b3660d4]
+  #v[0x30c6ee7161f033f5, 0xb127b9b4d3088396, 0x40d64435e04a7e72, 0xff73387e65dc09d9]
 
 #guard claimListDigest (sphincs.map LeanSphincsClaim.toClaim) =
-  #v[0x2f6e382a9bd38d8c, 0xb9dcf706f8483c07, 0xdc3315ccd471da36, 0x535dd3ada327720b]
+  #v[0xb8384edf3c216b26, 0xa97cffe3e6c6fbcd, 0x0620e0c69435fb01, 0x6ccf1d89edfb8a00]
 
 -- Mutation: the two leanXMSS claims swapped.
 #guard claimListDigest (xmss.reverse.map LeanXmssClaim.toClaim) ≠
-  #v[0x090de8cd8beb701e, 0x2be951fbf5a5b36a, 0xeddb8584c1e224f8, 0xa10e49341b3660d4]
+  #v[0x30c6ee7161f033f5, 0xb127b9b4d3088396, 0x40d64435e04a7e72, 0xff73387e65dc09d9]
 
 /- An empty list hashes the empty string. -/
 #guard claimListDigest [] =
