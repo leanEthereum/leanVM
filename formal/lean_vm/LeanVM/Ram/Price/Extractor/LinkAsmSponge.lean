@@ -434,9 +434,10 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
   | deref o1 o2 o3 mode => have := hd mode; dsimp only; price_omega
-  | keccak om orun ob8 ocap oout imm flags =>
+  | keccak om otail ob8 ocap oout ox flags =>
     have := flagBitsNat_price_le flags.toKeccakFlagBits
-    have := op_le_word (o := .bitwiseAnd) (LeanVM.Ram.Extractor.flagBitsNat_lt flags.toKeccakFlagBits)
+    have := op_le_word (o := .bitwiseAnd)
+      ((LeanVM.Ram.Extractor.flagBitsNat_lt flags.toKeccakFlagBits).trans (by norm_num))
       (b := 18446744073709551615) (by norm_num)
     dsimp only; price_omega
   | _ => dsimp only; price_omega

@@ -46,16 +46,15 @@ open LeanVM.Parameters LeanVM.Ram in
 theorem LeanVM.Semantics.ValidExecution.stepCount_lt {program : LeanIsaProgram}
     {input : PublicInput} {t : Execution program} (h : ValidExecution program input t) :
     t.stepCount < 2 ^ 128 := by
-  have hrun := h.2.1
+  have hrun := h.2
   have hsplit (i : ℕ) (hi : i ≤ t.stepCount) :
-      run program t.memory t.keccakFreeAt i Registers.initial >>=
-          run program t.memory t.keccakFreeAt (t.stepCount - i) =
+      run program t.memory i Registers.initial >>= run program t.memory (t.stepCount - i) =
         some (Registers.final program) := by
     rw [← run_add, Nat.add_sub_cancel' hi, hrun]
   have hex (i : Fin (t.stepCount + 1)) :
-      ∃ r, run program t.memory t.keccakFreeAt i Registers.initial = some r := by
+      ∃ r, run program t.memory i Registers.initial = some r := by
     have := hsplit i (Nat.lt_succ_iff.1 i.2)
-    cases hi : run program t.memory t.keccakFreeAt i Registers.initial with
+    cases hi : run program t.memory i Registers.initial with
     | none => simp [hi] at this
     | some r => exact ⟨r, rfl⟩
   choose s hs using hex

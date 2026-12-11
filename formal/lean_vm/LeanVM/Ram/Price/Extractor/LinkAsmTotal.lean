@@ -29,7 +29,7 @@ import LeanVM.Protocol.Whir.Fast.SubsetsCheck
   `2^34 + 2^32 + C₀ + (cDesc + cStack)·μ·2^μ + 5451724·2^μ + (cFwd + cRep + cIdx + 51000)·N`,
 
 `C₀` and the `c*` the transcript's and the descent's bounds (`LinkParts`). It assembles the
-parts' links (`LinkAsm*.lean`): the input read (`3000`, `1000`, `600` per number of the program,
+parts' links (`LinkAsm*.lean`): the input read (`3250`, `1000`, `600` per number of the program,
 the queries, the proof), the hash's index, the replay with its bookings, the bytecode's words and
 the seed (`2^19` per instruction), the replay up to the stuck point (`skelOpM`, about `2^17.3`,
 per operation; the body's at most `64` commitments and six openings besides, `dropByteM` a byte
@@ -141,43 +141,6 @@ theorem extractFDL_logMemory_lt {d : Ram.Dict} {prog : LeanIsaProgram} {input : 
   simp only [Option.some.injEq] at ht
   subst ht
   exact ⟨hκ, h30⟩
-
-/-- The extracted execution's `KECCAK` table: at most the announced stack's words. -/
-theorem extractFDL_keccakFree_le {d : Ram.Dict} {prog : LeanIsaProgram} {input : PublicInput}
-    {qs : List (PermutationQuery KeccakState × KeccakState)} {π : Proof} {t : Execution prog}
-    (ht : (extractFDL d prog input qs π).2 = some t) :
-    t.keccakFree.length ≤ 2 ^ CostMachine.announcedStackLog prog π := by
-  unfold extractFDL at ht
-  dsimp only at ht
-  split at ht
-  · simp at ht
-  split at ht
-  · simp at ht
-  rename_i u hu
-  split at ht
-  · simp at ht
-  obtain ⟨h, -, hd⟩ := upToF_sizes hu
-  obtain ⟨lm, rows, hb, -, h30⟩ := built_of_decSizesL (lay := u.1.1) (ρ := u.1.2) hd
-  rw [announced_of_upToF rfl hu]
-  have hS := stepCapLite_le_stack hb
-  have hs : RunShape u.1.1 :=
-    ⟨(buildLayoutLite_facts hb).1, hS.trans (Nat.pow_le_pow_right (by omega) h30)⟩
-  have hR := hs.keccakRows_le
-  unfold finishFL at ht
-  split_ifs at ht
-  dsimp only at ht
-  split at ht
-  swap
-  · simp at ht
-  split_ifs at ht
-  unfold candidateD at ht
-  split_ifs at ht
-  dsimp only at ht
-  split at ht <;> try (simp at ht; done)
-  simp only [Option.some.injEq] at ht
-  subst ht
-  simp only [keccakRowsD, List.length_map, List.length_range]
-  omega
 
 /-- The partial replay leaves at most the bytes it was given. -/
 theorem skelReplayUpToD_proof_le {d : Ram.Dict} (sk : List Op) (cs : List E) (s : ReplayState) :
@@ -498,14 +461,13 @@ theorem finishFL_price_le_path {cFwd cFwd₀ cRep cRep₀ cIdx cIdx₀ cDesc cDe
       (by simp))
   have hW := wordsGoD_total_le (fun dg len ↦ P.preimage qs _ dg len hN hL) hd' hroots
   have h := finishFL_price_le P (cLv := 455177) (cCap := 22838) (cW := 2 ^ 21) (cW₀ := 0)
-    (cRun := 2707000) (cRun₀ := 8924223) prog input qs hN hkn u.1.1 u.1.2 tr u.2.2.2
+    (cRun := 2665000) (cRun₀ := 535377) prog input qs hN hkn u.1.1 u.1.2 tr u.2.2.2
     ⟨h16, h30, hr1, hr4⟩ (decBodyL_shaped hd' ht)
     (wordsGoD_shaped hd' hroots _) (lvC_price_le ⟨h16, h30⟩ ⟨hr1, hr4⟩ (by omega))
     (capOf_total_le hd' hroots) hL (by rw [Nat.mul_comm]; simpa using hW)
     (fun q ↦ candidateD_price_le_of_decSizesL hd'
       (hk.fresh (by decide) (by decide) (fresh_empty tagMem))
-      (hk.fresh (by decide) (by decide) (fresh_empty tagCode))
-      (hk.fresh (by decide) (by decide) (fresh_empty tagFree)) input q)
+      (hk.fresh (by decide) (by decide) (fresh_empty tagCode)) input q)
   omega
 
 /-! ## The extractor -/
@@ -533,14 +495,15 @@ theorem extractFDL_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
       finishFLC.price prog input Prover.hatTable Whir.Fast.derivConsts KConsts.std
         (replayedD qs).1 (replayedD qs).2 u.2.2.1 u.1.1 u.1.2 tr u.2.2.2 ≤ cFin) :
     extractFDLC.price Ram.Dict.empty prog input qs π ≤
-      cTab + cFwd + cRep + cBc + cSeed + cUp + cDb + cFin + 400000 := by
+      cTab + cFwd + cRep + cBc + cSeed + cUp + cDb + cFin + 420000 := by
   have hRC : LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price ≤ 1000 := by
     rw [LeanVM.Ram.Auto.LeanVM.Parameters.keccakRC.c0.price_eq]; decide
   have := piTable_price_le
   have := rhoTable_price_le
   have hFR := finRangeFrom_le (n := 13) (by decide) 13 0 rfl
+  have hFR17 := finRangeFrom_le (n := 17) (by decide) 17 0 rfl
   have hPub := publicInputDigest_price_le input
-  simp only [loop] at hFR
+  simp only [loop] at hFR hFR17
   rw [extractFDLC.price_eq]
   dsimp only
   rw [show replayF0D qs (replayInitD (fwdHIndexD qs Ram.Dict.empty)).1
@@ -637,8 +600,7 @@ theorem extractorFlatD_price_le {cFwd cFwd₀ cRep cRep₀ cIdx cIdx₀ cDesc cD
       exact finishFL_price_le_path P prog input (permutationQueriesVcv T) hN π seed u tr hu ht)
   have hE := extractorFlatD_price_le_of prog input T π hA hX (μ := μ) (fun t ht ↦ by
     have h1 := extractFDL_logMemory_lt ht
-    have h2 := extractFDL_keccakFree_le ht
-    simp only [← hμdef] at h1 h2
+    simp only [← hμdef] at h1
     omega)
   have p1 := pow_le_mul μ
   have e1 : bcPerM = 33677 ∧ seedPerM = 516416 ∧ bcBaseM = 30152 ∧ seedBaseM = 670787 :=

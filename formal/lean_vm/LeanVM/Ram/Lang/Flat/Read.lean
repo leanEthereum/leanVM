@@ -156,16 +156,16 @@ def readK3 (a : Array ℕ) (i : ℕ) : Option (((K × K) × K) × ℕ) :=
 
 /-- A `KECCAK` instruction's operands. -/
 def readKeccak (a : Array ℕ) (i : ℕ) : Option (LeanIsaInstruction × ℕ) :=
-  match readKVec 6 a i with
+  match readKVec 4 a i with
   | some (om, i₁) =>
     match readK3 a i₁ with
-    | some (((r, b), t), i₂) =>
+    | some (((t, b), c), i₂) =>
       match readK a i₂ with
       | some (o, i₃) =>
-        match readK a i₃ with
-        | some (imm, i₄) =>
+        match readKVec 2 a i₃ with
+        | some (x, i₄) =>
           match readKFlags a i₄ with
-          | some (f, i₅) => some (.keccak om r b t o imm f, i₅)
+          | some (f, i₅) => some (.keccak om t b c o x f, i₅)
           | none => none
         | none => none
       | none => none
@@ -303,46 +303,14 @@ def readExtractorInput (a : Array ℕ) :
 
 /-! ## The decoder's input -/
 
-/-- A hinted value: its step's registers, then its `18` bytes. -/
-def readRow (a : Array ℕ) (i : ℕ) : Option ((Registers K × Vector UInt8 18) × ℕ) :=
-  match readK a i with
-  | some (pc, j) =>
-    match readK a j with
-    | some (fp, k) =>
-      match readBytes a 18 k with
-      | some (r, l) =>
-        let v := r.toArray
-        if h : v.size = 18 then some ((⟨pc, fp⟩, ⟨v, h⟩), l) else none
-      | none => none
-    | none => none
-  | none => none
-
-/-- `n` hinted values. -/
-def readRows (a : Array ℕ) : ℕ → ℕ → Option (List (Registers K × Vector UInt8 18) × ℕ)
-  | 0, i => some ([], i)
-  | n + 1, i =>
-    match readRow a i with
-    | some (x, j) =>
-      match readRows a n j with
-      | some (r, k) => some (x :: r, k)
-      | none => none
-    | none => none
-
-/-- An execution as the decoder reads it: `κ`, the memory's `2^κ` words, the steps, the hinted
-values. -/
+/-- An execution as the decoder reads it: `κ`, the memory's `2^κ` words, the steps. -/
 def readExecution (prog : LeanIsaProgram) (a : Array ℕ) (i : ℕ) : Option (Execution prog × ℕ) :=
   match a[i]? with
   | some κ =>
     match readMemory κ a (i + 1) with
     | some (m, j) =>
       match a[j]? with
-      | some s =>
-        match a[j + 1]? with
-        | some n =>
-          match readRows a n (j + 2) with
-          | some (rows, k) => some (⟨κ, m, s, rows⟩, k)
-          | none => none
-        | none => none
+      | some s => some (⟨κ, m, s⟩, j + 1)
       | none => none
     | none => none
   | none => none
@@ -382,11 +350,6 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_k4 (x : Fin 4 → K) : (CostMachine.encode x).length = 4 := rfl
 @[simp] theorem len_k3 (x : (K × K) × K) : (CostMachine.encode x).length = 3 := rfl
 @[simp] theorem len_state (x : KeccakState) : (CostMachine.encode x).length = 25 := by
-  rw [CostMachine.encode_vector]
-  simp [List.length_flatMap]
-@[simp] theorem len_row (x : Registers K × Vector UInt8 18) : (CostMachine.encode x).length = 20 := by
-  obtain ⟨⟨pc, fp⟩, v⟩ := x
-  change (CostMachine.encode pc ++ CostMachine.encode fp ++ CostMachine.encode v).length = 20
   rw [CostMachine.encode_vector]
   simp [List.length_flatMap]
 /-- A read's cursor is its start plus the encoding's length. -/
@@ -523,23 +486,25 @@ theorem readK3_at {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.encode 
     Nat.reduceAdd]
   rfl
 
-theorem readKeccak_at {i : ℕ} {om : Vector K 6} {r b t o imm : K} {f : KeccakFlags}
-    (h : At A i (CostMachine.encode om ++ (CostMachine.encode r ++ (CostMachine.encode b ++
-      (CostMachine.encode t ++ (CostMachine.encode o ++ (CostMachine.encode imm ++
+theorem readKeccak_at {i : ℕ} {om : Vector K 4} {t b c o : K} {x : Vector K 2} {f : KeccakFlags}
+    (h : At A i (CostMachine.encode om ++ (CostMachine.encode t ++ (CostMachine.encode b ++
+      (CostMachine.encode c ++ (CostMachine.encode o ++ (CostMachine.encode x ++
         CostMachine.encode f))))))) :
-    readKeccak A i = some (.keccak om r b t o imm f, i + (CostMachine.encode om ++
-      (CostMachine.encode r ++ (CostMachine.encode b ++ (CostMachine.encode t ++
-        (CostMachine.encode o ++ (CostMachine.encode imm ++ CostMachine.encode f)))))).length) := by
-  have hv : (CostMachine.encode om).length = 6 := by
+    readKeccak A i = some (.keccak om t b c o x f, i + (CostMachine.encode om ++
+      (CostMachine.encode t ++ (CostMachine.encode b ++ (CostMachine.encode c ++
+        (CostMachine.encode o ++ (CostMachine.encode x ++ CostMachine.encode f)))))).length) := by
+  have hv : (CostMachine.encode om).length = 4 := by
     rw [CostMachine.encode_vector]; simp [List.length_flatMap]
-  simp only [At.append, len_k, hv] at h
+  have hx : (CostMachine.encode x).length = 2 := by
+    rw [CostMachine.encode_vector]; simp [List.length_flatMap]
+  simp only [At.append, len_k, hv, hx] at h
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
-  have hrbt : At A (i + 6) (CostMachine.encode (((r, b), t) : (K × K) × K)) := by
-    change At _ _ ((CostMachine.encode r ++ CostMachine.encode b) ++ CostMachine.encode t)
+  have htbc : At A (i + 4) (CostMachine.encode (((t, b), c) : (K × K) × K)) := by
+    change At _ _ ((CostMachine.encode t ++ CostMachine.encode b) ++ CostMachine.encode c)
     simp only [At.append, List.length_append, len_k, Nat.add_assoc, Nat.reduceAdd]
     exact ⟨⟨h2, h3⟩, h4⟩
-  simp only [readKeccak, readKVec_at h1, hv, readK3_at hrbt, len_k3, Nat.add_assoc, Nat.reduceAdd,
-    readK_at h5, len_k, readK_at h6, readKFlags_at h7, List.length_append]
+  simp only [readKeccak, readKVec_at h1, hv, readK3_at htbc, len_k3, Nat.add_assoc, Nat.reduceAdd,
+    readK_at h5, len_k, readKVec_at h6, hx, readKFlags_at h7, List.length_append]
   simp only [Option.some.injEq, Prod.mk.injEq, true_and]
   omega
 
@@ -571,9 +536,9 @@ theorem readInstr_at {i : ℕ} {x : LeanIsaInstruction} (h : At A i (CostMachine
     rw [At.cons] at h
     simp only [readInstr, h.1, readK3_at h.2]
     rfl
-  | keccak om r b t o imm f =>
-    change At A i (5 :: (CostMachine.encode om ++ (CostMachine.encode r ++ (CostMachine.encode b ++
-      (CostMachine.encode t ++ (CostMachine.encode o ++ (CostMachine.encode imm ++
+  | keccak om t b c o x f =>
+    change At A i (5 :: (CostMachine.encode om ++ (CostMachine.encode t ++ (CostMachine.encode b ++
+      (CostMachine.encode c ++ (CostMachine.encode o ++ (CostMachine.encode x ++
         CostMachine.encode f))))))) at h
     rw [At.cons] at h
     simp only [readInstr, h.1, readKeccak_at h.2]
@@ -667,72 +632,27 @@ theorem readExtractorInput_encode (prog : LeanIsaProgram) (input : PublicInput)
     readQueries_at h3]
   rw [show ∀ a b : ℕ, a + 4 + 1 + b = a + 4 + (b + 1) from fun _ _ ↦ by omega, readProof_at h4]
 
-theorem readRow_at {i : ℕ} {x : Registers K × Vector UInt8 18} (h : At A i (CostMachine.encode x)) :
-    readRow A i = some (x, i + (CostMachine.encode x).length) := by
-  obtain ⟨⟨pc, fp⟩, v⟩ := x
-  change At A i ((CostMachine.encode pc ++ CostMachine.encode fp) ++ CostMachine.encode v) at h
-  rw [CostMachine.encode_vector] at h
-  simp only [At.append, List.length_append, len_k, Nat.reduceAdd] at h
-  have hr := readBytes_at h.2
-  rw [Vector.length_toList] at hr
-  simp only [readRow, readK_at h.1.1, len_k, readK_at h.1.2, Nat.add_assoc, Nat.reduceAdd, hr,
-    List.size_toArray, Vector.length_toList, dite_true]
-  change _ = some (_, i + ((CostMachine.encode pc ++ CostMachine.encode fp) ++
-    CostMachine.encode v).length)
-  rw [CostMachine.encode_vector]
-  simp only [List.length_append, len_k, Option.some.injEq, Prod.mk.injEq]
-  exact ⟨⟨trivial, rfl⟩, trivial⟩
-
-theorem readRows_at {l : List (Registers K × Vector UInt8 18)} {i : ℕ}
-    (h : At A i (l.flatMap CostMachine.encode)) :
-    readRows A l.length i = some (l, i + (l.flatMap CostMachine.encode).length) :=
-  many_at _ _ (fun _ ↦ rfl)
-    (fun n _ _ j hx ↦ by rw [readRows, hx]; dsimp only; cases readRows A n j <;> rfl)
-    (fun _ _ h ↦ readRow_at h) l i h
-
-/-- An execution's encoding, its parts. -/
-theorem encode_execution {prog : LeanIsaProgram} (t : Execution prog) :
-    CostMachine.encode t = (t.logMemorySize :: CostMachine.encode t.memory) ++
-      (t.stepCount :: t.keccakFree.length :: t.keccakFree.flatMap CostMachine.encode) := by
-  change (([t.logMemorySize] ++ CostMachine.encode t.memory) ++ [t.stepCount]) ++
-    (t.keccakFree.length :: t.keccakFree.flatMap CostMachine.encode) = _
-  simp
-
 theorem readExecution_at {prog : LeanIsaProgram} {i : ℕ} {t : Execution prog}
     (h : At A i (CostMachine.encode t)) :
     readExecution prog A i = some (t, i + (CostMachine.encode t).length) := by
-  obtain ⟨κ, m, st, rows⟩ := t
-  rw [encode_execution] at h ⊢
-  simp only [At.append, At.cons, List.length_cons] at h
-  obtain ⟨⟨h0, h1⟩, h2, h3, h4⟩ := h
-  have h2' : A[i + 1 + (CostMachine.encode m).length]? = some st := by
-    simpa only [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using h2
-  have h3' : A[i + 1 + (CostMachine.encode m).length + 1]? = some rows.length := by
-    simpa only [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using h3
-  have h4' : At A (i + 1 + (CostMachine.encode m).length + 2)
-      (rows.flatMap CostMachine.encode) := by
-    have h4' : At A (i + 1 + (CostMachine.encode m).length + 1 + 1)
-        (rows.flatMap CostMachine.encode) := by
-      simpa only [Nat.add_assoc, Nat.add_comm, Nat.add_left_comm] using h4
-    exact h4'
-  simp only [readExecution, h0, readMemory_at h1, h2', h3', readRows_at h4', List.length_append,
-    List.length_cons, Option.some.injEq, Prod.mk.injEq, true_and]
-  omega
-
-/-- The decoder's input: the program's encoding, then the execution's. -/
-theorem encodeGuestWitnessDecoderInput_eq (prog : LeanIsaProgram) (t : Execution prog) :
-    CostMachine.encodeGuestWitnessDecoderInput prog t =
-      CostMachine.encode prog ++ CostMachine.encode t := by
-  change _ = _ ++ (CostMachine.encode t.logMemorySize ++ CostMachine.encode t.memory ++
-    CostMachine.encode t.stepCount ++ CostMachine.encode t.keccakFree)
-  simp only [CostMachine.encodeGuestWitnessDecoderInput, List.append_assoc]
+  obtain ⟨κ, m, st⟩ := t
+  change At A i ((κ :: CostMachine.encode m) ++ [st]) at h
+  rw [At.append, At.cons] at h
+  obtain ⟨⟨h0, h1⟩, h2⟩ := h
+  simp only [readExecution, h0, readMemory_at h1]
+  simp only [List.length_cons] at h2
+  rw [show i + 1 + (CostMachine.encode m).length = i + ((CostMachine.encode m).length + 1) by omega,
+    get_at (l := []) h2]
+  change _ = some (_, i + ((κ :: CostMachine.encode m) ++ [st]).length)
+  simp only [List.length_cons, List.length_append, List.length_nil]
+  congr 2
 
 /-- **The decoder's input reads back.** -/
 theorem readDecoderInput_encode (prog : LeanIsaProgram) (t : Execution prog) :
     readDecoderInput (CostMachine.encodeGuestWitnessDecoderInput prog t).toArray =
       some ⟨prog, t⟩ := by
-  rw [encodeGuestWitnessDecoderInput_eq]
-  have h := at_whole (CostMachine.encode prog ++ CostMachine.encode t)
+  have h := at_whole (CostMachine.encodeGuestWitnessDecoderInput prog t)
+  change At _ 0 (CostMachine.encode prog ++ CostMachine.encode t) at h
   rw [At.append, Nat.zero_add] at h
   simp only [readDecoderInput, readProgram_at h.1, Nat.zero_add, readExecution_at h.2]
 

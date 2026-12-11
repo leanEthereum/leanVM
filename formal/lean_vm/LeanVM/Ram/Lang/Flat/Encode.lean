@@ -15,7 +15,7 @@ from index `i` on, by recursion on `n - i`; a vector of bytes (a key, a message,
 list's; no type class.
 
 * `flatExecution t = CostMachine.encode t` (`flatExecution_eq`): the memory's log-size, its words'
-  limbs, the steps, the `KECCAK` steps' hinted values;
+  limbs, the steps;
 * `flatDecoding d = CostMachine.encode d` (`flatDecoding_eq`): the IV, the statement, the
   witness.
 -/
@@ -97,45 +97,14 @@ theorem flatDigest_eq (d : Digest256) (tail : List ℕ) : flatDigest d tail = en
 
 /-! ## The execution -/
 
-/-- Bytes, then `tail`. -/
-def flatBytes : List UInt8 → List ℕ → List ℕ
-  | [], tail => tail
-  | b :: bs, tail => b.toNat :: flatBytes bs tail
-
-theorem flatBytes_eq (l : List UInt8) (tail : List ℕ) :
-    l.length :: flatBytes l tail = encode l ++ tail :=
-  listLoop_eq flatBytes (fun b t ↦ b.toNat :: t) (fun _ _ ↦ rfl)
-    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
-/-- A vector of bytes, then `tail`. -/
-theorem flatBytes_vector {n : ℕ} (v : Vector UInt8 n) (tail : List ℕ) :
-    flatBytes v.toList tail = encode v ++ tail := by
-  rw [encode_vector]
-  exact (List.cons.inj (flatBytes_eq v.toList tail)).2
-
-/-- Hinted values, each its step's `pc` and `fp` lanes then its bytes, then `tail`. -/
-def flatKeccakRows : List (Registers K × Vector UInt8 18) → List ℕ → List ℕ
-  | [], tail => tail
-  | r :: rs, tail =>
-    r.1.pc.lane.toNat :: r.1.fp.lane.toNat :: flatBytes r.2.toList (flatKeccakRows rs tail)
-
-theorem flatKeccakRows_eq (l : List (Registers K × Vector UInt8 18)) (tail : List ℕ) :
-    l.length :: flatKeccakRows l tail = encode l ++ tail :=
-  listLoop_eq flatKeccakRows
-    (fun r t ↦ r.1.pc.lane.toNat :: r.1.fp.lane.toNat :: flatBytes r.2.toList t)
-    (fun r t ↦ by rw [flatBytes_vector]; rfl) (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
-
-/-- **An execution, flat**: its memory's log-size `κ`, its `2^κ` words' limbs, its steps, the
-number of its hinted values and the values. -/
+/-- **An execution, flat**: its memory's log-size `κ`, its `2^κ` words' limbs, its steps. -/
 def flatExecution {prog : LeanIsaProgram} (t : Execution prog) : List ℕ :=
-  t.logMemorySize :: flatMemoryFrom t.memory 0
-    (t.stepCount :: t.keccakFree.length :: flatKeccakRows t.keccakFree [])
+  t.logMemorySize :: flatMemoryFrom t.memory 0 [t.stepCount]
 
 theorem flatExecution_eq {prog : LeanIsaProgram} (t : Execution prog) :
     flatExecution t = encode t := by
-  rw [flatExecution, flatKeccakRows_eq, List.append_nil, flatMemory_eq]
-  show _ = [t.logMemorySize] ++ encode t.memory ++ [t.stepCount] ++ encode t.keccakFree
-  simp only [List.append_assoc, List.cons_append, List.nil_append]
+  rw [flatExecution, flatMemory_eq]
+  rfl
 
 /-! ## Lists -/
 
@@ -167,6 +136,24 @@ theorem flatRows_eq (l : List (List E)) (tail : List ℕ) :
     l.length :: flatRows l tail = encode l ++ tail :=
   listLoop_eq flatRows (fun r t ↦ r.length :: flatEs r t) flatEs_eq
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
+
+/-! ## Bytes -/
+
+/-- Bytes, then `tail`. -/
+def flatBytes : List UInt8 → List ℕ → List ℕ
+  | [], tail => tail
+  | b :: bs, tail => b.toNat :: flatBytes bs tail
+
+theorem flatBytes_eq (l : List UInt8) (tail : List ℕ) :
+    l.length :: flatBytes l tail = encode l ++ tail :=
+  listLoop_eq flatBytes (fun b t ↦ b.toNat :: t) (fun _ _ ↦ rfl)
+    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
+
+/-- A vector of bytes, then `tail`. -/
+theorem flatBytes_vector {n : ℕ} (v : Vector UInt8 n) (tail : List ℕ) :
+    flatBytes v.toList tail = encode v ++ tail := by
+  rw [encode_vector]
+  exact (List.cons.inj (flatBytes_eq v.toList tail)).2
 
 /-! ## Claims and statements -/
 
