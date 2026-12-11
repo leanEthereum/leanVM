@@ -18,8 +18,8 @@ READ_WRITE = 6
 STUB = (0x4002F0, 0x40051B)
 STUB_OFFSET = 0x2F0
 STUB_SHA256 = "a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e"
-# The other byte ranges that the Lean modules model (README.md, "Linked byte ranges"): name, virtual address,
-# length, segment flags and SHA-256. Each lies at file offset `address - 0x400000`.
+# The other byte ranges that the Lean modules model, and `memcpy` (README.md, "Linked byte ranges"): name, virtual
+# address, length, segment flags and SHA-256. Each lies at file offset `address - 0x400000`.
 LINKED_RANGES = (
     ("body", 0x400120, 452, READ_EXECUTE, "45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061"),
     ("case selector", 0x4003BE, 19, READ_EXECUTE, "e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b"),
@@ -30,6 +30,7 @@ LINKED_RANGES = (
     ("rust_begin_unwind ud2", 0x400580, 2, READ_EXECUTE, "54468dbf4fa476a33fda462613e3906e78c91c71147953fd83a2a92b2fcc2e32"),
     ("__rust_alloc_zeroed", 0x400590, 72, READ_EXECUTE,
      "fffa51b996e64b84f50506b28cdf1249c5690f6509e5cbb4c6b501f32892f39e"),
+    ("memcpy", 0x4005E0, 82, READ_EXECUTE, "9ef211901226fb82c3fc38513cc6f5a8c19233b5dc42c1cd6bd66d094c50e708"),
     ("memset", 0x400640, 94, READ_EXECUTE, "703be714605af6c304f59d9124ceaf62968ccffbc6432ecb0aed07ae2cb812b7"),
     ("capacity_overflow", 0x4006A0, 9, READ_EXECUTE, "7a0d1cdf254f021b81a6392ccfdeac111314abdcacc010589398b642f5955d22"),
     ("slice_index_fail and panic_bounds_check", 0x4006B0, 18, READ_EXECUTE, "24cc60f22e9d1ac85b13d6e6ab1c9db535fbf6cb894bf214664c6e8cbb667e82"),
@@ -37,6 +38,7 @@ LINKED_RANGES = (
     ("driftsort_main prefix", 0x4006E0, 100, READ_EXECUTE, "5b06bdd6d443aeda0bf88336b88bb1cbf319589d81de8ab3210ff66d1e946cfa"),
     ("drift::sort prefix", 0x4007D0, 53, READ_EXECUTE, "1ec6375c8805ffb84a81baa579606736381096bd52002ca3a057471cebb94c48"),
     ("sort divq", 0x400802, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
+    ("stack table", 0x4049F8, 784, READ_ONLY, "84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037"),
 )
 # The first 16 bytes (pointer and length) of each of the 11 case records at 0x403000, concatenated.
 CASE_RECORDS = 0x403000
@@ -51,6 +53,19 @@ GOT_SITES = (
     (QUICKSORT, 0x48E, b"\xff\x15", "memcpy"),
     (QUICKSORT, 0x81E, b"\xff\x15", "memcpy"),
 )
+# The four `call *disp(%rip)` of the sort at their fixed addresses, which all read the GOT slot `0x404d08`. It holds
+# the entry of `memcpy`, the start of the pinned `memcpy` range. `check_memcpy_calls` checks this from the bytes, not
+# from the symbol addresses that `nm` reports.
+DRIFT_SORT_ENTRY = 0x4007D0
+QUICKSORT_ENTRY = 0x400F80
+MEMCPY_CALLS = tuple(
+    {DRIFT_SORT: DRIFT_SORT_ENTRY, QUICKSORT: QUICKSORT_ENTRY}[source] + relative
+    for source, relative, _, target in GOT_SITES
+    if target == "memcpy"
+)
+MEMCPY_SLOT = 0x404D08
+MEMCPY_ENTRY = next(start for name, start, *_ in LINKED_RANGES if name == "memcpy")
+RIP_RELATIVE_FORMS = {b"\xff\x15": "call *disp(%rip)", b"\xff\x25": "jmp *disp(%rip)"}
 # Two facts of the stock image about the allocator (`StackOffsetsX64.Allocator`). The tail jump of
 # `__rust_alloc_zeroed`, `jmp *disp(%rip)` at its fixed address, reads the GOT slot `0x404d10`, which holds `memset`'s
 # entry `0x400640`, the start of the pinned `memset` range: `rustAllocZeroedReachesMemsetOrReturnsNull` takes that
@@ -139,6 +154,73 @@ def check_got_targets(data, symbols, loads):
         if slots.setdefault(target, slot_location) != slot_location:
             raise ValueError(f"inconsistent GOT slots for {target}")
     return slots
+
+
+def symbol_address(symbols, name):
+    if name not in symbols:
+        raise ValueError(f"the image has no symbol {name}")
+    return symbols[name]
+
+
+def check_got_transfer(data, loads, site, opcode, transfer, slot, target, entry):
+    """Check, from the bytes, that the six-byte instruction at `site` (`transfer` in the error messages) is `opcode`
+    with a 32-bit displacement, that it reads the GOT slot `slot`, and that the read-only load segment maps the word
+    `entry` at `slot`, the entry of `target`."""
+    instruction = load_offset(loads, site, 6, READ_EXECUTE, transfer)
+    actual_opcode, displacement = struct.unpack_from("<2si", data, instruction)
+    if actual_opcode != opcode:
+        raise ValueError(f"the instruction at {site:#x} is not {RIP_RELATIVE_FORMS[opcode]}")
+    if site + 6 + displacement != slot:
+        raise ValueError(f"the {transfer} does not read {slot:#x}")
+    word = load_offset(loads, slot, 8, READ_ONLY, f"{target} GOT slot")
+    if struct.unpack_from("<Q", data, word)[0] != entry:
+        raise ValueError(f"the GOT slot {slot:#x} does not hold {entry:#x}")
+
+
+def check_memcpy_calls(data, symbols, layout):
+    """Check, from the bytes, that each of the four calls in `MEMCPY_CALLS` reads the GOT slot `0x404d08`, which
+    holds `memcpy`'s entry `0x4005e0`, the start of the pinned `memcpy` range."""
+    _, _, loads = layout
+    if symbol_address(symbols, DRIFT_SORT) != DRIFT_SORT_ENTRY:
+        raise ValueError("drift::sort is not at its fixed address")
+    if symbol_address(symbols, QUICKSORT) != QUICKSORT_ENTRY:
+        raise ValueError("stable::quicksort is not at its fixed address")
+    for site in MEMCPY_CALLS:
+        check_got_transfer(data, loads, site, b"\xff\x15", f"GOT call at {site:#x}", MEMCPY_SLOT, "memcpy",
+                           MEMCPY_ENTRY)
+    if symbol_address(symbols, "memcpy") != MEMCPY_ENTRY:
+        raise ValueError("memcpy's symbol is not at 0x4005e0")
+
+
+def check_memcpy_call_controls(data, symbols, image, layout):
+    # The first control moves `memcpy`'s symbol and its GOT word together by one byte, to 0x4005e1: the GOT check of
+    # `check_image`, which takes the target from `nm`, accepts that pair, and the check from the bytes must reject it.
+    # Each of the others flips one bit of one call's displacement, which moves the slot that the call reads.
+    _, _, loads = layout
+    slot = load_offset(loads, MEMCPY_SLOT, 8, READ_ONLY, "memcpy GOT slot")
+    moved = bytearray(data)
+    struct.pack_into("<Q", moved, slot, MEMCPY_ENTRY + 1)
+    moved_symbols = dict(symbols, memcpy=MEMCPY_ENTRY + 1)
+    check_got_targets(moved, moved_symbols, loads)
+    controls = [("memcpy symbol and GOT word, both moved to 0x4005e1", moved, moved_symbols,
+                 "the GOT slot 0x404d08 does not hold 0x4005e0")]
+    for site in MEMCPY_CALLS:
+        changed = bytearray(data)
+        changed[load_offset(loads, site, 6, READ_EXECUTE, f"GOT call at {site:#x}") + 2] ^= 1
+        controls.append((f"displacement of the call at {site:#x}", changed, symbols,
+                         f"the GOT call at {site:#x} does not read 0x404d08"))
+    check_memcpy_calls(data, symbols, layout)
+    for description, changed, changed_symbols, expected_error in controls:
+        try:
+            check_memcpy_calls(changed, changed_symbols, layout)
+        except ValueError as error:
+            if str(error) != expected_error:
+                raise RuntimeError(
+                    f"unexpected memcpy call control failure in {image} for the {description}"
+                ) from error
+        else:
+            raise RuntimeError(f"memcpy call check accepted a changed {description} in {image}")
+        print(f"{image}: rejected the changed {description}: {expected_error}")
 
 
 def image_layout(data, stack_size):
@@ -237,6 +319,7 @@ def check_linked_range_controls(data, image, layout):
         ("allocator divl", 0x53E + 1),
         ("rust_begin_unwind ud2", 0x580 + 1),
         ("__rust_alloc_zeroed", 0x590 + 3),
+        ("memcpy", 0x5E0 + 0x20),
         ("memset", 0x690),
         ("capacity_overflow", 0x6A0 + 5),
         ("slice_index_fail and panic_bounds_check", 0x6B9),
@@ -244,6 +327,7 @@ def check_linked_range_controls(data, image, layout):
         ("driftsort_main prefix", 0x6E0 + 0x5F),
         ("drift::sort prefix", 0x7D0 + 0x11),
         ("sort divq", 0x802),
+        ("stack table", 0x49F8 + 8 * 95),
         ("case records", 0x3000 + 8),
     )
     ranges = {name: (start - 0x400000, size) for name, start, size, _, _ in LINKED_RANGES}
@@ -268,15 +352,28 @@ def check_linked_range_controls(data, image, layout):
             raise RuntimeError(f"unexpected linked range control failures in {image} for {target}: {failures}")
     print(
         f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
-        " divides, __rust_alloc, __rust_alloc_zeroed, memset, the four panic ranges, the sort entry prefixes and the"
-        " case records"
+        " divides, __rust_alloc, __rust_alloc_zeroed, memcpy, memset, the four panic ranges, the sort entry"
+        " prefixes, the stack table and the case records"
     )
 
 
-def symbol_address(symbols, name):
-    if name not in symbols:
-        raise ValueError(f"the image has no symbol {name}")
-    return symbols[name]
+def check_table_pin_control(data, symbols, expected_table, table_offset, image, layout):
+    # The entry for n = 95 set to zero both in the expected table and in the image: the two copies still agree, so
+    # `check_image` passes, and only the table's pinned digest must reject the change.
+    changed_table = bytearray(expected_table)
+    struct.pack_into("<Q", changed_table, 8 * 95, 0)
+    changed = bytearray(data)
+    changed[table_offset : table_offset + len(changed_table)] = changed_table
+    check_image(changed, symbols, bytes(changed_table), STACK_SIZE, layout=layout)
+    expected_error = "linked stack table does not match the pinned digest"
+    try:
+        check_linked_ranges(changed, layout)
+    except ValueError as error:
+        if str(error) != expected_error:
+            raise RuntimeError(f"unexpected stack table pin control failure in {image}") from error
+    else:
+        raise RuntimeError(f"linked range check accepted a stack table changed in both copies in {image}")
+    print(f"{image}: rejected the table entry for n=95 set to zero in both the expected table and the image")
 
 
 def check_allocator_got_and_cursor(data, symbols, layout):
@@ -285,15 +382,8 @@ def check_allocator_got_and_cursor(data, symbols, layout):
     _, _, loads = layout
     if symbol_address(symbols, ALLOC_ZEROED) != ALLOC_ZEROED_ENTRY:
         raise ValueError("__rust_alloc_zeroed is not at its fixed address")
-    jump = load_offset(loads, MEMSET_JUMP, 6, READ_EXECUTE, "GOT jump of __rust_alloc_zeroed")
-    opcode, displacement = struct.unpack_from("<2si", data, jump)
-    if opcode != b"\xff\x25":
-        raise ValueError("the instruction at 0x4005cf is not jmp *disp(%rip)")
-    if MEMSET_JUMP + 6 + displacement != MEMSET_SLOT:
-        raise ValueError("the GOT jump of __rust_alloc_zeroed does not read 0x404d10")
-    slot = load_offset(loads, MEMSET_SLOT, 8, READ_ONLY, "memset GOT slot")
-    if struct.unpack_from("<Q", data, slot)[0] != MEMSET_ENTRY:
-        raise ValueError("the GOT slot 0x404d10 does not hold 0x400640")
+    check_got_transfer(data, loads, MEMSET_JUMP, b"\xff\x25", "GOT jump of __rust_alloc_zeroed", MEMSET_SLOT, "memset",
+                       MEMSET_ENTRY)
     if symbol_address(symbols, "memset") != MEMSET_ENTRY:
         raise ValueError("memset's symbol is not at 0x400640")
     if symbol_address(symbols, NEXT_SYMBOL) != NEXT:
@@ -496,10 +586,17 @@ def main():
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
             print(
-                f"{name}: body, case selector, admission bytes, divides, allocator functions, panic ranges, sort entry"
-                " prefixes and case records match their pinned digests"
+                f"{name}: body, case selector, admission bytes, divides, allocator functions, memcpy, panic ranges,"
+                " sort entry prefixes, stack table and case records match their pinned digests"
             )
             check_linked_range_controls(data, name, layout)
+            check_table_pin_control(data, symbols, expected, table_offset, name, layout)
+            check_memcpy_calls(data, symbols, layout)
+            print(
+                f"{name}: the four call *disp(%rip) of the sort read the GOT slot 0x404d08, which holds memcpy's entry"
+                " 0x4005e0"
+            )
+            check_memcpy_call_controls(data, symbols, name, layout)
             check_allocator_got_and_cursor(data, symbols, layout)
             print(
                 f"{name}: the jmp *disp(%rip) at 0x4005cf reads the GOT slot 0x404d10, which holds memset's entry"

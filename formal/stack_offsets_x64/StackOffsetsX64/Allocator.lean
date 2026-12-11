@@ -38,8 +38,9 @@ allocation advances it only up to `HEAP_END`, `0x78000000`.
 * `allocatorTextAt` and `allocatorPremisesSatisfiable`: one executable places the body and the three functions
   together, and one machine state with it meets every premise of the three run theorems at once.
 
-Not proved here: the composition of `__rust_alloc_zeroed` with `memset`, whose run would need `memsetFills` for
-any size; `__rust_alloc` with a cursor of `2 ^ 32` or more (its `div %rsi` path) or another alignment; `memset`'s
+Not proved here: the composition of `__rust_alloc_zeroed` with `memset` through the GOT jump, although the body's
+only call of `__rust_alloc_zeroed`, at `0x40021e`, passes `8 * n` (`lea r12,[rbx*8]` at `0x40013b`) and gets an
+aligned block, which meets `memsetFills`'s length and alignment premises. Also not proved: `__rust_alloc` with a cursor of `2 ^ 32` or more (its `div %rsi` path) or another alignment; `memset`'s
 byte path for an unaligned destination or length; any statement over every prefix of a run; and the page
 permissions of the image.
 -/

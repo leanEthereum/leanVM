@@ -91,12 +91,9 @@ def main(out):
     check(
         admitted == list(range(97)), "unexpected lengths within the 16 KiB budget"
     )
-    for n in admitted[21:]:
-        scratch = max(min(n, 1_000_000), n - n // 2)
-        check(scratch == n and scratch < 513, f"heap scratch needed at length {n}")
 
     print(
-        "Entry object hash and prefixes match. Lengths 21 through 96 use the stack scratch path."
+        "Entry object hash and prefixes match. The table admits the lengths 0 through 96."
     )
     for name in ("ld.bfd.elf", "ld.lld.elf"):
         check_path(out / name, linked=True)

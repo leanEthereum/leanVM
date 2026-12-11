@@ -66,7 +66,9 @@ the addresses wrap modulo `2^64`.
 
 These theorems do not state that a run of the body reaches its call rows, that the stack below the body's frame
 holds these bytes on the fixture's path, or anything about the `ud2` itself or the code after it. They do not
-cover the other callers of these functions (in `driftsort_main` and the insertion sort). No Lean theorem derives
+cover the 22 other calls of `capacity_overflow`, `panic_bounds_check`, `panic_nounwind_fmt` and `slice_index_fail`
+that the disassembly of both linked images shows, in `driftsort_main`, `drift::sort`, `stable::quicksort`,
+`insertion_sort_shift_left`, `bidirectional_merge`, `sort4_stable` and `median3_rec`. No Lean theorem derives
 the rows from file bytes: the correspondence rests on the encoding replay (`replay/replay-panic.sh`, which runs
 `cli/PanicEncodingReplay.lean`) and on the digests of the four linked ranges (`replay/README.md`).
 -/
