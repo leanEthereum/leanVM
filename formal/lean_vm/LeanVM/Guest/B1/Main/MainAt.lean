@@ -62,14 +62,14 @@ theorem walk_ite_straight (σ : Val) (c : V) (z n rest : List Stmt) (hz : z.all 
 
 /-- `main`'s events under `σ`. -/
 noncomputable def mEvs (σ : Val) : List Ev :=
-  mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s48#1")) :: (if σ (.n (val% «main» "s48#1")) = 0 then mDa else mDaZ).flatMap
-    (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s61#1")) :: (if σ (.n (val% «main» "s61#1")) = 0 then mLeaf
+  mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) :: (if σ (.n (val% «main» "s47#1")) = 0 then mDa else mDaZ).flatMap
+    (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s60#1")) :: (if σ (.n (val% «main» "s60#1")) = 0 then mLeaf
       else mAgg).flatMap (Main.slEvs σ) ++ mPost.flatMap (Main.slEvs σ))))
 
 theorem walk_main (σ : Val) : walk σ (Fn.body fn% «main») = .ret (mEvs σ) [] := by
   obtain ⟨s1, s2, s2', s3, s4, s5, s6⟩ := mBlocks_straight
-  rw [main_shape, show mPre ⧺ [.ite (.n (val% «main» "s48#1")) mDa mDaZ] ⧺ mMid ⧺ [.ite (.n (val% «main» "s61#1")) mLeaf mAgg] ⧺
-      mPost ⧺ [.ret []] = mPre ++ (.ite (.n (val% «main» "s48#1")) mDa mDaZ :: (mMid ++ (.ite (.n (val% «main» "s61#1")) mLeaf mAgg ::
+  rw [main_shape, show mPre ⧺ [.ite (.n (val% «main» "s47#1")) mDa mDaZ] ⧺ mMid ⧺ [.ite (.n (val% «main» "s60#1")) mLeaf mAgg] ⧺
+      mPost ⧺ [.ret []] = mPre ++ (.ite (.n (val% «main» "s47#1")) mDa mDaZ :: (mMid ++ (.ite (.n (val% «main» "s60#1")) mLeaf mAgg ::
         (mPost ⧺ [.ret []])))) by simp,
     B1.walk_pre_straight σ _ mPre s1, walk_ite_straight σ _ _ _ _ s2 s2',
     B1.walk_pre_straight σ _ mMid s3, walk_ite_straight σ _ _ _ _ s4 s5,
@@ -152,15 +152,15 @@ def mCalls (σ : Val) (m : MainIn) : List Call :=
       ⟨fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")], true⟩,
       ⟨fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩,
       ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩,
-      ⟨fn_idx% «main_loop2», [.n (val% «main» "s44#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")], [],
-          decide (σ (.n (val% «main» "s44#1")) ≠ 0)⟩,
-      ⟨fn_idx% «main_loop3», [.n (val% «main» "s45#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")], [],
-        decide (σ (.n (val% «main» "s45#1")) ≠ 0)⟩] ++
-    (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
+      ⟨fn_idx% «main_loop2», [.n (val% «main» "s43#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table"), .n (val% «main» "s43#4")], [],
+          decide (σ (.n (val% «main» "s43#1")) ≠ 0)⟩,
+      ⟨fn_idx% «main_loop3», [.n (val% «main» "s44#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s44#4")], [],
+        decide (σ (.n (val% «main» "s44#1")) ≠ 0)⟩] ++
+    (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "s47.t.s0#4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
       else []) ++
-    [(⟨fn_idx% «main_loop4», [.n (val% «main» "s54#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"),
-      .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s54#1")) ≠ 0)⟩ : Call)] ++
-    (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s61.e.s0#1")], [],
+    [(⟨fn_idx% «main_loop4», [.n (val% «main» "s53#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "child_carried"),
+      .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s53#1")) ≠ 0)⟩ : Call)] ++
+    (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s60.e.s0#1")], [],
       true⟩ : Call)]) ++
     [(⟨fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
       [.n (val% «main» "own_0"), .n (val% «main» "own_1")], true⟩ : Call)])
@@ -229,18 +229,18 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
   -- the branches
   have hnc : m.nc ≤ 16 := hb.nc
   have hnd : m.nd ≤ 1 := hb.nd
-  have h338 : σ (.n (val% «main» "s48#1")) = 0 ↔ m.nd = 1 := by
+  have h338 : σ (.n (val% «main» "s47#1")) = 0 ↔ m.nd = 1 := by
     rw [hv.v389, e_add_eq_zero_iff]
     constructor
     · intro h
       exact gen_pow_inj' (a := m.nd) (b := 1) (by omega) (by norm_num) (by rw [h, pow_one])
     · intro h; rw [h, pow_one]
-  have h404 : σ (.n (val% «main» "s61#1")) = 0 ↔ m.nc = 0 := by
+  have h404 : σ (.n (val% «main» "s60#1")) = 0 ↔ m.nc = 0 := by
     rw [hv.v451, add_comm, e_add_eq_zero_iff, eq_comm, gen_pow_eq_one_iff (by omega)]
   have hw := walk_main σ
-  have hes : mEvs σ = (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s48#1")) ::
+  have hes : mEvs σ = (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) ::
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
-        (.inK (.n (val% «main» "s61#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
+        (.inK (.n (val% «main» "s60#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ))))) := by
     unfold mEvs
     by_cases a : m.nd = 1 <;> by_cases b : m.nc = 0
@@ -254,9 +254,9 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
   have sDa : (if m.nd = 1 then mDa else mDaZ).all Main.Stmt.straight = true := by split <;> assumption
   have sBr : (if m.nc = 0 then mLeaf else mAgg).all Main.Stmt.straight = true := by split <;> assumption
   -- the events hold
-  have hev : ∀ x ∈ (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s48#1")) ::
+  have hev : ∀ x ∈ (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) ::
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
-        (.inK (.n (val% «main» "s61#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
+        (.inK (.n (val% «main» "s60#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ))))), x.Holds rd σ := by
     intro x hx
     simp only [List.mem_append, List.mem_cons] at hx
@@ -268,7 +268,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       · rw [hv.g64]; exact one_add_isInK _
       · rw [hv.g377]; exact one_add_isInK _
       · rw [hv.g380]; exact one_add_isInK _
-    · show IsInK (σ (.n (val% «main» "s48#1")))
+    · show IsInK (σ (.n (val% «main» "s47#1")))
       rw [hv.v389]
       exact isInK_add (gen_pow_isInK _) (by simpa using gen_pow_isInK 1)
     · split at hx
@@ -279,7 +279,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     · refine blk_holds k3 hv.mid (fun j hj => ?_) x hx
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hj
       subst hj; rw [hv.g434]; exact one_add_isInK _
-    · show IsInK (σ (.n (val% «main» "s61#1")))
+    · show IsInK (σ (.n (val% «main» "s60#1")))
       rw [hv.v451, add_comm]; exact one_add_isInK _
     · split at hx
       · rename_i h0'
@@ -300,17 +300,17 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
   have hX : m.nlx + m.nxd < 2 ^ 23 := by have := hb.total; simp only [MainIn.total] at this; omega
   have hY : m.nls + m.nsd < 2 ^ 23 := by have := hb.total; simp only [MainIn.total] at this; omega
   have hT : m.total < 2 ^ 23 := hb.total
-  have hal : allocs σ (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s48#1")) ::
+  have hal : allocs σ (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) ::
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
-        (.inK (.n (val% «main» "s61#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
+        (.inK (.n (val% «main» "s60#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ))))) = mSizes d := by
     rw [allocs_append, allocs_append, allocs_inK, allocs_append, allocs_append, allocs_inK, pa1, pa2,
       pa3, pa4, pa5, a1, aDa, a3, aBr, a6]
     simp only [List.map_cons, List.map_nil, Sum.elim_inr, Sum.elim_inl, id, List.append_nil,
       List.nil_append, List.cons_append, hv.v51, hv.v54, hv.v42, hv.v384, hv.v415, hv.v421,
       hv.v427, hv.v430,
-      logG_gen_pow (show 4 * (m.nlx + m.nxd) < 2 ^ 64 - 1 by omega),
-      logG_gen_pow (show 4 * (m.nls + m.nsd) < 2 ^ 64 - 1 by omega),
+      logG_gen_pow (show claimCells * (m.nlx + m.nxd) < 2 ^ 64 - 1 by simp only [claimCells]; omega),
+      logG_gen_pow (show claimCells * (m.nls + m.nsd) < 2 ^ 64 - 1 by simp only [claimCells]; omega),
       logG_gen_pow (show m.total < 2 ^ 64 - 1 by omega), logG_gen_pow (show 2 * (m.nc + 1) < 2 ^ 64 - 1 by omega),
       logG_gen_pow (show 2 * m.nc < 2 ^ 64 - 1 by omega),
       logG_gen_pow (show 24 * m.nc < 2 ^ 64 - 1 by omega), logG_gen_pow (show m.nc + 1 < 2 ^ 64 - 1 by omega)]
@@ -319,52 +319,51 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
   have o53 : σ (.n (val% «main» "lx_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 0 0 := by rw [hO (by decide)]; rfl
   have o56 : σ (.n (val% «main» "lean_sphincs_table")) = gen ^ (Memory.bases b0 (mSizes d)).getD 1 0 := by rw [hO (by decide)]; rfl
   have o67 : σ (.n (val% «main» "cover")) = gen ^ (Memory.bases b0 (mSizes d)).getD 2 0 := by rw [hO (by decide)]; rfl
-  have o68 : σ (.n (val% «main» "byte_bits")) = gen ^ (Memory.bases b0 (mSizes d)).getD 3 0 := by rw [hO (by decide)]; rfl
-  have o334 : σ (.n (val% «main» "da_digests")) = gen ^ (Memory.bases b0 (mSizes d)).getD 4 0 := by rw [hO (by decide)]; rfl
-  have o365 : σ (.n (val% «main» "child_pi")) = gen ^ (Memory.bases b0 (mSizes d)).getD 5 0 := by rw [hO (by decide)]; rfl
-  have o371 : σ (.n (val% «main» "child_fresh")) = gen ^ (Memory.bases b0 (mSizes d)).getD 6 0 := by rw [hO (by decide)]; rfl
-  have o377 : σ (.n (val% «main» "child_carried")) = gen ^ (Memory.bases b0 (mSizes d)).getD 7 0 := by rw [hO (by decide)]; rfl
-  have o380 : σ (.n (val% «main» "written")) = gen ^ (Memory.bases b0 (mSizes d)).getD 8 0 := by rw [hO (by decide)]; rfl
-  have o402 : σ (.n (val% «main» "defer_stmt")) = gen ^ (Memory.bases b0 (mSizes d)).getD 9 0 := by rw [hO (by decide)]; rfl
-  have hbuf : (allocDsts (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s48#1")) ::
+  have o334 : σ (.n (val% «main» "da_digests")) = gen ^ (Memory.bases b0 (mSizes d)).getD 3 0 := by rw [hO (by decide)]; rfl
+  have o365 : σ (.n (val% «main» "child_pi")) = gen ^ (Memory.bases b0 (mSizes d)).getD 4 0 := by rw [hO (by decide)]; rfl
+  have o371 : σ (.n (val% «main» "child_fresh")) = gen ^ (Memory.bases b0 (mSizes d)).getD 5 0 := by rw [hO (by decide)]; rfl
+  have o377 : σ (.n (val% «main» "child_carried")) = gen ^ (Memory.bases b0 (mSizes d)).getD 6 0 := by rw [hO (by decide)]; rfl
+  have o380 : σ (.n (val% «main» "written")) = gen ^ (Memory.bases b0 (mSizes d)).getD 7 0 := by rw [hO (by decide)]; rfl
+  have o402 : σ (.n (val% «main» "defer_stmt")) = gen ^ (Memory.bases b0 (mSizes d)).getD 8 0 := by rw [hO (by decide)]; rfl
+  have hbuf : (allocDsts (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) ::
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
-        (.inK (.n (val% «main» "s61#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
+        (.inK (.n (val% «main» "s60#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ)))))).map σ = (Memory.bases b0 (mSizes d)).map fun b => ofK (addressOfIndex b) := by
     rw [allocDsts_append, allocDsts_append, allocDsts_inK, allocDsts_append, allocDsts_append,
       allocDsts_inK, pd1, pd2, pd3, pd4, pd5, a1, aDa, a3, aBr, a6]
     simp only [List.map_cons, List.map_nil, List.append_nil, List.nil_append, List.cons_append,
-      o53, o56, o67, o68, o334, o365, o371, o377, o380, o402, gen_pow_eq_ofK]
+      o53, o56, o67, o334, o365, o371, o377, o380, o402, gen_pow_eq_ofK]
     rfl
   -- the calls
   have cDa : (if m.nd = 1 then mDa else mDaZ).filterMap Main.Stmt.callS =
-      if m.nd = 1 then [(none, fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])]
+      if m.nd = 1 then [(none, fn_idx% «da_verify», [.n (val% «main» "s47.t.s0#4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])]
       else [] := by
     split
     · exact mDa_calls
     · exact mDaZ_calls
   have cBr : (if m.nc = 0 then mLeaf else mAgg).filterMap Main.Stmt.callS =
-      if m.nc = 0 then [] else [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s61.e.s0#1")], [])] := by
+      if m.nc = 0 then [] else [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s60.e.s0#1")], [])] := by
     split
     · exact mLeaf_calls
     · exact mAgg_calls
-  have hcalls : calls (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s48#1")) ::
+  have hcalls : calls (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) ::
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
-        (.inK (.n (val% «main» "s61#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
+        (.inK (.n (val% «main» "s60#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ))))) = mCalls σ m := by
     unfold mCalls
     rw [calls_append, calls_append, calls_inK, calls_append, calls_append, calls_inK, pc1, pc2, pc3, pc4,
       pc5, mPre_calls, cDa, mMid_calls, cBr, mPost_calls]
     split <;> split <;> simp [Main.mkCall]
   -- the own data
-  have hzip : ∀ j < 10, ((mSizes d).getD j 0, (Memory.bases b0 (mSizes d)).getD j 0) ∈
+  have hzip : ∀ j < 9, ((mSizes d).getD j 0, (Memory.bases b0 (mSizes d)).getD j 0) ∈
       (mSizes d).zip (Memory.bases b0 (mSizes d)) := by
     intro j hj
     interval_cases j <;> simp [mSizes, Memory.bases]
-  set es := (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s48#1")) ::
+  set es := (mPre.flatMap (Main.slEvs σ) ++ (.inK (.n (val% «main» "s47#1")) ::
       (if m.nd = 1 then mDa else mDaZ).flatMap (Main.slEvs σ) ++ (mMid.flatMap (Main.slEvs σ) ++
-        (.inK (.n (val% «main» "s61#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
+        (.inK (.n (val% «main» "s60#1")) :: (if m.nc = 0 then mLeaf else mAgg).flatMap (Main.slEvs σ) ++
           mPost.flatMap (Main.slEvs σ))))) with hesd
-  have hown : ∀ j < 10, ∀ k < (mSizes d).getD j 0,
+  have hown : ∀ j < 9, ∀ k < (mSizes d).getD j 0,
       ownData cert fp b0 fn_idx% «main» (mSizes d) es ((Memory.bases b0 (mSizes d)).getD j 0 + k) :=
     fun j hj k hk => Or.inl ⟨_, hzip j hj, by simp only; omega, by simp only; omega⟩
   -- the callees
@@ -401,16 +400,16 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
           ⟨fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")], true⟩,
           ⟨fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩,
           ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩,
-          ⟨fn_idx% «main_loop2», [.n (val% «main» "s44#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")], [],
-              decide (σ (.n (val% «main» "s44#1")) ≠ 0)⟩,
-          ⟨fn_idx% «main_loop3», [.n (val% «main» "s45#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")], [],
-            decide (σ (.n (val% «main» "s45#1")) ≠ 0)⟩] ++
-        (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
+          ⟨fn_idx% «main_loop2», [.n (val% «main» "s43#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table"), .n (val% «main» "s43#4")], [],
+              decide (σ (.n (val% «main» "s43#1")) ≠ 0)⟩,
+          ⟨fn_idx% «main_loop3», [.n (val% «main» "s44#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s44#4")], [],
+            decide (σ (.n (val% «main» "s44#1")) ≠ 0)⟩] ++
+        (if m.nd = 1 then [(⟨fn_idx% «da_verify», [.n (val% «main» "s47.t.s0#4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")], true⟩ : Call)]
           else []) ++
-        [(⟨fn_idx% «main_loop4», [.n (val% «main» "s54#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
+        [(⟨fn_idx% «main_loop4», [.n (val% «main» "s53#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
             .n (val% «main» "child_carried"),
-          .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s54#1")) ≠ 0)⟩ : Call)] ++
-        (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s61.e.s0#1")], [],
+          .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s53#1")) ≠ 0)⟩ : Call)] ++
+        (if m.nc = 0 then [] else [(⟨fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s60.e.s0#1")], [],
           true⟩ : Call)]) ++
         [(⟨fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
           [.n (val% «main» "own_0"), .n (val% «main» "own_1")], true⟩ : Call)])
@@ -436,12 +435,11 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
       · show [σ (.n (val% «main» "s39#2")), σ (.n (val% «main» "meta[4]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "meta[3]"))] = _
         rw [hv.g65, hO (by decide), hO (by decide), hO (by decide)]; rfl
       · rw [(q4 (by assumption)).1]; rfl
-      · show [σ (.n (val% «main» "s44#2")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))] = _
-        rw [hv.g378, hO (by decide), hv.v40, hO (by decide), hO (by decide)]; rfl
+      · show [σ (.n (val% «main» "s43#2")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "s43#4"))] = _
+        rw [hv.g378, hO (by decide), hv.v40, hO (by decide), hO (by decide), hv.w43]; rfl
       · rw [(q5 (by assumption)).1]; rfl
-      · show [σ (.n (val% «main» "s45#2")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "byte_bits"))] = _
-        rw [hv.g381, hO (by decide), hv.v41, hv.v67, hO (by decide), hO (by decide),
-          hO (by decide)]; rfl
+      · show [σ (.n (val% «main» "s44#2")), σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")), σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "s44#4"))] = _
+        rw [hv.g381, hO (by decide), hv.v41, hv.v67, hO (by decide), hO (by decide), hv.w44]; rfl
       · rw [(q6 (by assumption)).1]; rfl
     · split
       · rename_i hnd1
@@ -451,8 +449,8 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         obtain rfl := List.eq_nil_of_length_eq_zero lB1
         obtain ⟨r1, -⟩ := hoB
         refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩, trivial⟩
-        · show [σ (.n (val% «main» "byte_bits"))] = _
-          rw [hO (by decide)]; rfl
+        · show [σ (.n (val% «main» "s47.t.s0#4"))] = _
+          rw [hv.wDa]
         · rw [(r1 rfl).1]; show [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))] = _
           rw [hO (by decide), hO (by decide), hO (by decide)]
           have hl4 := hb.daR hnd1
@@ -468,7 +466,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         trivial
     · obtain ⟨r5, -⟩ := hoC
       refine ⟨rfl, taken_eq (by omega) hv.g434, fun _ => ⟨?_, ?_⟩, trivial⟩
-      · show [σ (.n (val% «main» "s54#2")), σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "sp_cover")),
+      · show [σ (.n (val% «main» "s53#2")), σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "written")), σ (.n (val% «main» "lx_table")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "sp_cover")),
           σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "da_digests")), σ (.n (val% «main» "fiat_shamir_iv[0]")), σ (.n (val% «main» "fiat_shamir_iv[1]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "g_squares")),
           σ (.n (val% «main» "child_fresh"))] = _
         rw [hv.g435, hO (by decide), hO (by decide), hO (by decide), hO (by decide), hv.v40,
@@ -488,7 +486,7 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
         obtain rfl := List.eq_nil_of_length_eq_zero lD1
         obtain ⟨r6, -⟩ := hoD
         refine ⟨rfl, rfl, fun _ => ⟨?_, ?_⟩, trivial⟩
-        · show [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "defer_stmt")), σ (.n (val% «main» "s61.e.s0#1"))] = _
+        · show [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")), σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")), σ (.n (val% «main» "defer_stmt")), σ (.n (val% «main» "s60.e.s0#1"))] = _
           rw [hO (by decide), hO (by decide), hO (by decide), hO (by decide), hO (by decide),
             hv.v465]; rfl
         · rw [(r6 rfl).1]; rfl
@@ -567,44 +565,41 @@ theorem main_relAtInT_core (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp :
     have hpk : d.pick ≤ d.nc := hb.pick
     have hmn : m.nc = d.nc := rfl
     have hmp : m.pick = d.pick := rfl
-    have h336 : σ (.n (val% «main» "own_da")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 4 0 + 2 * m.nc) := by
+    have h336 : σ (.n (val% «main» "own_da")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 3 0 + 2 * m.nc) := by
       rw [hv.v387, pow_add]; rfl
-    have h401 : σ (.n (val% «main» "da")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 4 0 + 2 * m.pick) := by
+    have h401 : σ (.n (val% «main» "da")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 3 0 + 2 * m.pick) := by
       rw [hv.v448, pow_add]; rfl
     simp only [List.mem_append] at hA
     rcases hA with h | h | h | h | h
-    · rw [l1] at h
-      simp only [List.map_map, List.mem_map, List.mem_range, Function.comp] at h
-      obtain ⟨v, hv', rfl⟩ := h
-      exact ⟨_, by rw [o68, limb0_gen_pow_mul], Or.inl (hown 3 (by norm_num) v (by simp [mSizes]; omega))⟩
+    · rw [l1] at h; simp at h
     · rw [lDa] at h
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl
       · exact ⟨_, by rw [h336, limb0_gen_pow_mul, Nat.add_assoc],
-          Or.inl (hown 4 (by norm_num) (2 * m.nc + 0) (by simp [mSizes]; omega))⟩
+          Or.inl (hown 3 (by norm_num) (2 * m.nc + 0) (by simp [mSizes]; omega))⟩
       · exact ⟨_, by rw [h336, limb0_gen_pow_mul, Nat.add_assoc],
-          Or.inl (hown 4 (by norm_num) (2 * m.nc + 1) (by simp [mSizes]; omega))⟩
+          Or.inl (hown 3 (by norm_num) (2 * m.nc + 1) (by simp [mSizes]; omega))⟩
     · rw [l3] at h
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl
-      · exact ⟨_, by rw [o380, limb0_gen_pow_mul], Or.inl (hown 8 (by norm_num) 0 (by simp [mSizes]))⟩
-      · have h385 : σ (.n (val% «main» "s55#0")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 8 0 + m.nc) := by
+      · exact ⟨_, by rw [o380, limb0_gen_pow_mul], Or.inl (hown 7 (by norm_num) 0 (by simp [mSizes]))⟩
+      · have h385 : σ (.n (val% «main» "s54#0")) = gen ^ ((Memory.bases b0 (mSizes d)).getD 7 0 + m.nc) := by
           rw [hv.v436, pow_add]; rfl
         refine ⟨_, by rw [h385, limb0_gen_pow_mul]; rfl,
-          Or.inl (hown 8 (by norm_num) m.nc (by simp [mSizes]; rfl))⟩
+          Or.inl (hown 7 (by norm_num) m.nc (by simp [mSizes]; rfl))⟩
     · split at h
       · rw [l4] at h
         simp only [List.map_map, List.mem_map, List.mem_range, Function.comp] at h
         obtain ⟨k, hk, rfl⟩ := h
-        exact ⟨_, by rw [o402, limb0_gen_pow_mul], Or.inl (hown 9 (by norm_num) k (by simp [mSizes]; omega))⟩
+        exact ⟨_, by rw [o402, limb0_gen_pow_mul], Or.inl (hown 8 (by norm_num) k (by simp [mSizes]; omega))⟩
       · rw [l5] at h; simp at h
     · rw [l6] at h
       simp only [List.map_cons, List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at h
       rcases h with rfl | rfl | rfl | rfl
       · exact ⟨_, by rw [h401, limb0_gen_pow_mul, Nat.add_assoc],
-          Or.inl (hown 4 (by norm_num) (2 * m.pick + 0) (by simp [mSizes]; omega))⟩
+          Or.inl (hown 3 (by norm_num) (2 * m.pick + 0) (by simp [mSizes]; omega))⟩
       · exact ⟨_, by rw [h401, limb0_gen_pow_mul, Nat.add_assoc],
-          Or.inl (hown 4 (by norm_num) (2 * m.pick + 1) (by simp [mSizes]; omega))⟩
+          Or.inl (hown 3 (by norm_num) (2 * m.pick + 1) (by simp [mSizes]; omega))⟩
       · refine ⟨0, ?_, Or.inr (Or.inl (by norm_num))⟩
         rw [hv.v480, ← pow_zero gen, limb0_gen_pow_mul]
       · refine ⟨1, ?_, Or.inr (Or.inl (by norm_num))⟩

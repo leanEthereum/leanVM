@@ -180,6 +180,8 @@ fn build_guest() -> Result<(), Error> {
 
 #[cfg(all(
     target_os = "linux",
+    target_pointer_width = "64",
+    target_endian = "little",
     any(target_arch = "x86_64", target_arch = "aarch64")
 ))]
 /// The aggregation guest's program, prepared once for the proved verifier (`proved_vm::prepare`).
@@ -334,6 +336,8 @@ impl Aggregate {
         // proof; elsewhere `crates/verifier` does.
         #[cfg(all(
             target_os = "linux",
+            target_pointer_width = "64",
+            target_endian = "little",
             any(target_arch = "x86_64", target_arch = "aarch64")
         ))]
         let accepted = proof.__verify_with(&claims, |_, public_input, bytes| {
@@ -341,6 +345,8 @@ impl Aggregate {
         });
         #[cfg(not(all(
             target_os = "linux",
+            target_pointer_width = "64",
+            target_endian = "little",
             any(target_arch = "x86_64", target_arch = "aarch64")
         )))]
         let accepted = proof.verify(&claims);

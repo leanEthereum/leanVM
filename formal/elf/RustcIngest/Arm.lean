@@ -36,6 +36,7 @@ public meta def arm : Arch Instr ConstExpr where
 
 elab "ingest_arm " ns:str path:str : command =>
   Ingest.elaborateModule arm ns.getString path.getString "rustc/asm/signatures-aarch64.s" #["xmss", "sphincs"] none
+    (zeroAlignsFile := some "rustc/asm/signatures-aarch64.aligns")
 
 elab "ingest_arm_vm " ns:str path:str : command =>
   Ingest.elaborateModule arm ns.getString path.getString "rustc/vm/asm/vm-aarch64.s" #["leanvm"]

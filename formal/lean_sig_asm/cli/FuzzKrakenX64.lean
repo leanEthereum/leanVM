@@ -9,14 +9,17 @@ import NativeRustcX64.Code.Common.Memset
 import NativeRustcX64.Code.Common.KeccakF
 import NativeRustcX64.Code.Common.Update
 import NativeRustcX64.Code.Common.Finalize
+import NativeRustcX64.Code.Common.Hash
 import NativeRustcX64.Code.Sphincs.SphincsVerify
+import NativeRustcX64.Code.Sphincs.WotsLeaf
+import NativeRustcX64.Code.Sphincs.TreeFold
 import NativeRustcX64.Wrapper.Code.Bool
 import NativeRustcX64.Wrapper.Code.Checked
 
 /-!
 # Instruction-Level x86-64 Kraken vs Physical Silicon Deterministic Boundary Sweep
 
-Lists every instruction form of the eight proved `NativeRustcX64` programs (the six cores and the
+Lists every instruction form of the eleven proved `NativeRustcX64` programs (the nine cores and the
 two wrappers): its operation, its width and the shape of its operands (registers only, an
 immediate, a memory operand, a `%rip`-relative operand). Evaluates Kraken's `Instr.interp` on each
 fuzzed form across a deterministic boundary operand and flag matrix under dual `Effects.undefined`
@@ -75,6 +78,7 @@ def opKey : Instr → Option String
     | .movzx (w' := w') _ _ => some s!"movzx_{w'.bits}_{ws}"
     | .movsx (w' := w') _ _ => some s!"movsx_{w'.bits}_{ws}"
     | .lea _ _ => some s!"lea_{ws}"
+    | .movs _ => some s!"movs_{ws}"
     | .cmovcc cc _ _ => some s!"cmov_{ccTag cc}_{ws}"
     | .setcc cc _ => some s!"set_{ccTag cc}_{ws}"
     -- `jcc` uses the exact same `CondCode.interp` as `setcc`; map both to `cc_<cond>`.
@@ -359,7 +363,10 @@ def forms : List String × List String := Id.run do
     Common.KeccakF.code,
     Common.Update.code,
     Common.Finalize.code,
+    Common.Hash.code,
     Sphincs.SphincsVerify.code,
+    Sphincs.WotsLeaf.code,
+    Sphincs.TreeFold.code,
     Wrapper.Bool.code,
     Wrapper.Checked.code
   ]

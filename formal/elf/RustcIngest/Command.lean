@@ -67,12 +67,17 @@ def packageFile (rel : System.FilePath) : CommandElabM System.FilePath := do
       return dir / rel
   throwError "no Lake package above {file}"
 
-/-- The assembly `asm` and optional `names` and `emptyAligns` files are package-relative,
+/-- The assembly `asm` and optional naming and alignment files are package-relative,
 Lake-tracked inputs of every reader module. Each scheme is ingested from `asm`. -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (ns path : String) (asm : String) (schemes : Array String) (names : Option String)
-    (emptyAligns : Option String := none) : CommandElabM Unit := do
-  let arch := { base with ns, labels := labelsFor schemes }
+    (emptyAligns : Option String := none) (zeroAlignsFile : Option String := none) : CommandElabM Unit := do
+  let zeroAligns ← match zeroAlignsFile with
+    | some file => do
+      let text ← IO.FS.readFile (← packageFile file)
+      some <$> IO.ofExcept (parseZeroAligns text)
+    | none => pure base.zeroAligns
+  let arch := { base with ns, labels := labelsFor schemes, zeroAligns }
   let assembly ← readAssembly (← packageFile asm) (← emptyAligns.mapM fun file => packageFile file)
   let inputs := schemes.map fun scheme => (scheme, assembly)
   let names ← match names with
@@ -86,8 +91,9 @@ def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
 /-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/
 def elaborateSingleFn {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (stem target ns dir fnSym short : String) : CommandElabM Unit := do
-  let arch := { base with ns, labels := true }
   let assembly ← IO.FS.readFile (← packageFile s!"rustc/asm/{stem}-{target}.s")
+  let zeros ← IO.FS.readFile (← packageFile s!"rustc/asm/{stem}-{target}.aligns")
+  let arch := { base with ns, labels := true, zeroAligns := some (← IO.ofExcept (parseZeroAligns zeros)) }
   let fns ← IO.ofExcept (functions (assembly.splitOn "\n").toArray)
   let some rawFn := fns.find? (fun f => f.name == fnSym)
     | throwError "{stem}-{target}.s: missing function {fnSym}"

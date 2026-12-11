@@ -1,0 +1,533 @@
+module
+
+public import LeanSphincs.Proof.ScanSigner.LazySigner
+public import LeanSphincs.Proof.CoverPotential.Price
+
+@[expose] public section
+
+/-! The signer's view of the message-digest blocks. A pair is a message with a randomizer; its
+blocks are the inputs of its digest calls (`pblk`). A trial reads only the block that carries the
+index (`blk`); the encoding search and the reveals never query a message-digest input. -/
+
+open OracleComp OracleSpec ENNReal
+
+namespace leanSphincs.Security.ForsSigner
+
+variable [Params]
+
+open Concrete HiddenCost HiddenDebt GraphView
+
+set_option backward.isDefEq.respectTransparency false
+set_option maxRecDepth 10000
+attribute [local instance] Classical.propDecidable
+
+/-- A message-digest input, for any key, message and randomizer. -/
+def IsMsgInput (input : HashInput) : Prop :=
+  ∃ parameter root message randomness,
+    input = messageDigestInput parameter root message randomness
+
+def NoMsg {α : Type} (computation : OracleComp HashSpec α) : Prop :=
+  computation.IsQueryBoundP IsMsgInput 0
+
+theorem NoMsg.pure' {α : Type} (value : α) : NoMsg (pure value : OracleComp HashSpec α) := trivial
+
+theorem NoMsg.bind {α β : Type} {oa : OracleComp HashSpec α} {next : α → OracleComp HashSpec β}
+    (h : NoMsg oa) (hnext : ∀ value, NoMsg (next value)) : NoMsg (oa >>= next) := by
+  have := isQueryBoundP_bind (n := 0) (m := 0) h (fun value _ => hnext value)
+  simpa [NoMsg] using this
+
+theorem NoMsg.query {input : HashInput} (h : ¬IsMsgInput input) :
+    NoMsg (oracleHash input : OracleComp HashSpec HashOutput) := by
+  simp only [NoMsg, oracleHash, HasQuery.query]
+  rw [isQueryBoundP_query_iff]
+  exact fun hm => absurd hm h
+
+/-- A tweakable input whose payload is not `2 n + 56` bytes is no digest input (`3 n + 78` bytes). -/
+theorem not_msg_tweakable (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
+    (hlen : payload.length ≠ 2 * hashBytes + 56) : ¬IsMsgInput (tweakableHashInput parameter domain payload) := by
+  rintro ⟨parameter', root, message, randomness, heq⟩
+  exact messageDigestInput_ne_tweakable _ _ _ _ _ _ _ hlen heq.symm
+
+theorem NoMsg.tweakableHash (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
+    (hlen : payload.length ≠ 2 * hashBytes + 56) :
+    NoMsg (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) := by
+  unfold Concrete.tweakableHash
+  exact NoMsg.bind (NoMsg.query (not_msg_tweakable parameter domain payload hlen)) fun _ => NoMsg.pure' _
+
+theorem NoMsg.encode (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
+    (message : HashInput) (hmsg : message.length = hashBytes) (counter : Counter) :
+    NoMsg (Concrete.encode parameter lay tree leaf message counter : OracleComp HashSpec (Option Encoding)) := by
+  unfold Concrete.encode
+  exact NoMsg.bind (NoMsg.tweakableHash _ _ _ (by rw [List.length_append, hmsg, bytesBE_length]; have := hashBytes_eq; omega)) fun _ => NoMsg.pure' _
+
+theorem NoMsg.search (parameter : PublicParameter) (lay : Layer) (tree : TreeIndex) (leaf : LeafIndex)
+    (message : HashInput) (hmsg : message.length = hashBytes) : ∀ attempts start,
+    NoMsg (ReferenceChoice.search parameter lay tree leaf message attempts start)
+  | 0, _ => NoMsg.pure' _
+  | attempts + 1, start => by
+      rw [ReferenceChoice.search]
+      refine NoMsg.bind (NoMsg.encode _ _ _ _ _ hmsg _) fun found => ?_
+      cases found with
+      | none => exact NoMsg.search parameter lay tree leaf message hmsg attempts (start + 1)
+      | some _ => exact NoMsg.pure' _
+
+end leanSphincs.Security.ForsSigner
+
+namespace leanSphincs.Security.HiddenDebt
+
+variable [Params]
+
+open HiddenCost HiddenBridge HiddenOutside HiddenReveal
+
+variable {D R A ι : Type} [Fintype ι] [SampleableType R]
+attribute [local instance] saturationDecEqCoordinate
+variable (tg : Targeting D R ι) (initial : Cache D R) (model : HiddenRows.Model D R A ι)
+
+omit [Fintype ι] [SampleableType R] in
+theorem avoids_read (avoid : D → Prop) (y : D) (h : ¬avoid y) :
+    Avoids avoid (liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl y)))) :
+      OracleComp (SourceCostSpec D R ι) R) := by
+  rw [← bind_pure (liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl y)))) :
+    OracleComp (SourceCostSpec D R ι) R)]
+  exact (avoids_query_bind avoid _ _).2 ⟨fun _ hb => by cases hb; exact h, fun _ => avoids_pure _ _⟩
+
+theorem allSome_cons {n : Nat} {α : Type} (values : Fin (n + 1) → Option α) {head : α}
+    (h0 : values 0 = some head) :
+    Completeness.allSome (α := fun _ => α) values =
+      (Completeness.allSome (α := fun _ => α) fun index : Fin n => values index.succ).map
+        fun tail => Fin.cases head tail := by
+  unfold Completeness.allSome
+  by_cases hall : ∀ index : Fin n, (values index.succ).isSome
+  · rw [dite_eq_left hall, dite_eq_left (fun index => Fin.cases (by rw [h0]; rfl) hall index),
+      Option.map_some]
+    refine congrArg some (funext fun index => ?_)
+    induction index using Fin.cases with
+    | zero => simp [h0]
+    | succ index => rfl
+  · rw [dite_eq_right hall, dite_eq_right fun h => hall fun index => h index.succ, Option.map_none]
+
+omit [Fintype ι] in
+theorem elim_map {α β : Type} (values : Option α) (step : α → β) (g : β → ℝ≥0∞) :
+    ((values.map step).elim 0 g : ℝ≥0∞) = values.elim 0 fun value => g (step value) := by
+  cases values <;> rfl
+
+omit [Fintype ι] in
+theorem all_read_bound {β : Type} : ∀ {n : Nat} (x : Fin n → D), Function.Injective x →
+    (∀ index, model.Plain (x index)) → ∀ (state : DebtState D R ι) (u : Fin n → R),
+    (∀ index, state.cache (x index) = some (u index)) →
+    ∀ rest : (Fin n → R) → OracleComp (SourceCostSpec D R ι) β,
+    (∀ values, Avoids (fun y => ∃ index, y = x index) (rest values)) →
+    ∀ (g : (Fin n → R) → ℝ≥0∞) (budget : Nat),
+    ∑' out, Pr{let z ← (interp tg initial model (Concrete.sequenceFin (fun index =>
+          (liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl (x index))))) :
+            OracleComp (SourceCostSpec D R ι) R)) >>= rest) budget state)}[z = out] *
+        (if out.1.1.isSome then (Completeness.allSome (α := fun _ => R) fun index =>
+          out.2.cache (x index)).elim 0 g else 0) ≤ g u
+  | 0, x, _, _, state, u, _, rest, _, g, budget => by
+      have hvalue : ∀ values : Fin 0 → Option R,
+          ((Completeness.allSome (α := fun _ => R) values).elim 0 g : ℝ≥0∞) = g u := by
+        intro values
+        rw [Completeness.allSome, dite_eq_left fun index => index.elim0]
+        exact congrArg g (funext fun index => index.elim0)
+      rw [Concrete.sequenceFin, pure_bind]
+      calc _ ≤ ∑' out, Pr{let z ← interp tg initial model (rest Fin.elim0) budget state}[z = out] * g u := by
+            refine tsum_le_tsum fun out => mul_le_mul_right ?_ _
+            split_ifs
+            · rw [hvalue]
+            · exact bot_le
+        _ ≤ g u := by
+            rw [ENNReal.tsum_mul_right]
+            exact mul_le_of_le_one_left' (OracleComp.tsum_prEvent_le_one _)
+  | n + 1, x, hx, hp, state, u, hc, rest, havoid, g, budget => by
+      set tail : (Fin n → R) → OracleComp (SourceCostSpec D R ι) β := fun values =>
+        rest (Fin.cases (u 0) values) with htail
+      set reads : OracleComp (SourceCostSpec D R ι) (Fin n → R) := Concrete.sequenceFin fun index =>
+        (liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl (x index.succ))))) :
+          OracleComp (SourceCostSpec D R ι) R) with hreads
+      have hsucc : ∀ index : Fin n, ¬x index.succ = x 0 := fun index heq =>
+        Fin.succ_ne_zero index (hx heq)
+      have havoid0 : Avoids (fun y => y = x 0) (reads >>= tail) :=
+        avoids_bind _ (avoids_sequenceFin _ _ fun index => avoids_read _ _ (hsucc index))
+          fun values => avoids_mono (fun y hy => ⟨0, hy⟩) (havoid _)
+      have hstep : (Concrete.sequenceFin (fun index =>
+          (liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl (x index))))) :
+            OracleComp (SourceCostSpec D R ι) R)) >>= rest) =
+          liftM ((SourceCostSpec D R ι).query (.inl (.inr (.inl (x 0))))) >>= fun head =>
+            reads >>= fun values => rest (Fin.cases head values) := by
+        rw [hreads, Concrete.sequenceFin]
+        simp only [bind_assoc, pure_bind]
+        rfl
+      rw [hstep, interp_ordinary]
+      split_ifs with hbudget
+      · rw [ordinaryStep_plain _ _ _ _ (hp 0)]
+        rw [readOutside_cached (x 0) state (u 0) (hc 0), pure_bind, OracleComp.tsum_prEvent_map_mul]
+        simp only
+        have hcons : (Fin.cases (u 0) fun index : Fin n => u index.succ : Fin (n + 1) → R) = u := by
+          funext index
+          induction index using Fin.cases with
+          | zero => rfl
+          | succ index => rfl
+        have hsub : ∀ values : Fin n → R,
+            Avoids (fun y => ∃ index : Fin n, y = x index.succ) (tail values) := by
+          intro values
+          simp only [htail]
+          refine avoids_mono (fun y hy => ?_) (havoid (Fin.cases (u 0) values))
+          obtain ⟨index, hy⟩ := hy
+          exact ⟨index.succ, hy⟩
+        refine le_trans (tsum_le_tsum fun out => ?_) (le_of_le_of_eq
+          (all_read_bound (fun index : Fin n => x index.succ)
+            (fun a b heq => Fin.succ_injective n (hx heq)) (fun index => hp index.succ) state
+            (fun index => u index.succ) (fun index => hc index.succ) tail hsub
+            (fun values => g (Fin.cases (u 0) values)) (budget - 1)) (congrArg g hcons))
+        by_cases hout : out ∈ support (interp tg initial model (reads >>= tail) (budget - 1) state)
+        · have h0 := interp_avoids_cache tg initial model _ _ havoid0 (budget - 1) state out hout
+            (x 0) rfl
+          refine mul_le_mul_right ?_ _
+          split_ifs
+          · rw [allSome_cons _ (by rw [h0]; exact hc 0), elim_map]
+          · exact le_rfl
+        · rw [prEvent_eq_zero_of_not_mem_support _ hout, zero_mul, zero_mul]
+      · rw [OracleComp.tsum_prEvent_pure_mul]
+        simp
+
+end leanSphincs.Security.HiddenDebt
+
+namespace leanSphincs.Security.GraphView
+
+variable [Params]
+
+open leanSphincs.Base
+open Concrete Completeness Prefix HiddenGraph HiddenCost HiddenDebt ForsSigner
+
+attribute [local instance] Classical.propDecidable
+
+/-- The final assembly after its digest call. -/
+noncomputable def finishRest (parameter : PublicParameter) (data : PublicData) (_message : Message)
+    (randomness : Randomness) (digest : MessageDigest) : OracleComp CostSpec (Option Signature) := do
+  HiddenCost.tick (forsTrees * treeOpenCost)
+  let index := digestIndex digest
+  let some found ← sequenceDep (α := fun _ => Counter × Encoding) (layerCostSearch parameter data index)
+    | return none
+  let values ← sequenceFin fun lay : Layer => sequenceFin fun chain => HiddenCost.reveal
+    (.chain lay (treeIndexAt index lay) (leafIndexAt index lay) chain ((found lay).2 chain))
+  let opening ← sequenceFin fun κ => treeCostSource data index κ (digestLeaves digest κ)
+  return some ⟨randomness, opening, layerSignatures data index found values⟩
+
+theorem liftM_sequenceFin {α : Type} : ∀ {n : Nat} (computation : Fin n → OracleComp HashSpec α),
+    (liftM (sequenceFin computation) : OracleComp CostSpec (Fin n → α)) =
+      sequenceFin fun index => (liftM (computation index) : OracleComp CostSpec α)
+  | 0, _ => by rw [sequenceFin, sequenceFin, liftM_pure]
+  | _ + 1, computation => by
+      rw [sequenceFin, sequenceFin]
+      simp only [liftM_bind, liftM_pure, liftM_sequenceFin fun index => computation index.succ]
+
+theorem finishCostSource_eq (parameter : PublicParameter) (data : PublicData) (message : Message)
+    (randomness : Randomness) :
+    finishCostSource parameter data message randomness =
+      sequenceFin (fun call => (liftM (CostSpec.query (.inl (.inr (.inl
+        (Security.digestInput parameter data.root message randomness call))))) :
+          OracleComp CostSpec HashOutput)) >>=
+        fun outputs => finishRest parameter data message randomness (truncateMessageDigest outputs) := by
+  unfold finishCostSource finishRest messageDigest messageDigestCall
+  simp only [liftM_bind, bind_assoc, liftM_pure, pure_bind, liftM_sequenceFin]
+  rfl
+
+theorem msgInput_digestInput (parameter : PublicParameter) (root : Digest) (message : Message)
+    (randomness : Randomness) (call : DigestCall) :
+    IsMsgInput (Security.digestInput parameter root message randomness call) :=
+  ⟨parameter, root, message, randomness, rfl⟩
+
+theorem avoids_treeCostSource (avoid : HashInput → Prop) (data : PublicData) (index : Index)
+    (κ : FTree) (leaf : FLeaf) : Avoids avoid (treeCostSource data index κ leaf) := by
+  unfold treeCostSource
+  exact avoids_bind _ (avoids_sequenceFin _ _ fun _ => avoids_reveal _ _) fun _ => avoids_pure _ _
+
+theorem avoids_sequenceDep (avoid : HashInput → Prop) : ∀ {n : Nat} {α : Fin n → Type}
+    {computation : (i : Fin n) → OracleComp CostSpec (Option (α i))},
+    (∀ i, Avoids avoid (computation i)) → Avoids avoid (sequenceDep computation)
+  | 0, _, _, _ => avoids_pure _ _
+  | _ + 1, α, computation, h => by
+      unfold sequenceDep
+      refine avoids_bind _ (h 0) fun head => ?_
+      rcases head with _ | head
+      · exact avoids_pure _ _
+      · refine avoids_bind _ (avoids_sequenceDep avoid (α := fun i => α i.succ) fun i => h i.succ)
+          fun tail => ?_
+        rcases tail with _ | tail <;> exact avoids_pure _ _
+
+theorem avoids_layerCostSearch (parameter : PublicParameter) (data : PublicData) (index : Index)
+    (lay : Layer) : Avoids IsMsgInput (layerCostSearch parameter data index lay) := by
+  unfold layerCostSearch layerSearch
+  refine avoids_bind _ (avoids_tick _ _) fun _ => ?_
+  refine avoids_bind _ (avoids_liftHash _ _ (NoMsg.search _ _ _ _ _
+    (by unfold PublicData.keyMessage; split <;> exact bytesLE_length _ _) _ _)) fun found => ?_
+  rcases found with _ | pair
+  · exact avoids_pure _ _
+  · exact avoids_bind _ (avoids_tick _ _) fun _ => avoids_pure _ _
+
+theorem avoids_finishRest (parameter : PublicParameter) (data : PublicData) (message : Message)
+    (randomness : Randomness) (digest : MessageDigest) :
+    Avoids IsMsgInput (finishRest parameter data message randomness digest) := by
+  unfold finishRest
+  refine avoids_bind _ (avoids_tick _ _) fun _ => ?_
+  refine avoids_bind _ (avoids_sequenceDep _ fun lay => avoids_layerCostSearch _ _ _ lay) fun found => ?_
+  rcases found with _ | found
+  · exact avoids_pure _ _
+  · refine avoids_bind _ (avoids_sequenceFin _ _ fun _ => avoids_sequenceFin _ _ fun _ => avoids_reveal _ _)
+      fun _ => ?_
+    refine avoids_bind _ (avoids_sequenceFin _ _ fun _ => avoids_treeCostSource _ _ _ _ _) fun _ => ?_
+    exact avoids_pure _ _
+
+theorem post_bind {ι : Type} {spec : OracleSpec ι} {α β : Type} (P : β → Prop) (first : OracleComp spec α)
+    {next : α → OracleComp spec β} (h : ∀ a, ∀ v ∈ support (next a), P v) :
+    ∀ v ∈ support (first >>= next), P v := by
+  intro v hv
+  rw [support_bind] at hv
+  obtain ⟨a, _, hva⟩ := Set.mem_iUnion₂.1 hv
+  exact h a v hva
+
+theorem finish_randomness (parameter : PublicParameter) (data : PublicData) (message : Message)
+    (randomness : Randomness) :
+    ∀ v ∈ support (finishCostSource parameter data message randomness), ∀ sig, v = some sig →
+      sig.randomness = randomness := by
+  rw [finishCostSource_eq]
+  refine post_bind _ _ fun a => ?_
+  unfold finishRest
+  refine post_bind _ _ fun _ => post_bind _ _ fun found => ?_
+  rcases found with _ | found
+  · intro v hv sig hsig
+    rw [support_pure, Set.mem_singleton_iff] at hv
+    rw [hv] at hsig
+    cases hsig
+  · refine post_bind _ _ fun _ => post_bind _ _ fun _ => ?_
+    intro v hv sig hsig
+    rw [support_pure, Set.mem_singleton_iff] at hv
+    rw [hv] at hsig
+    cases hsig
+    rfl
+
+/-- The digest blocks of a message with a randomizer: one input per digest call. -/
+abbrev pblk (parameter : PublicParameter) (data : PublicData) (message : Message)
+    (randomness : Randomness) (call : DigestCall) : HashInput :=
+  Security.digestInput parameter data.root message randomness call
+
+theorem pblk_injective (parameter : PublicParameter) (data : PublicData) (message : Message)
+    (randomness : Randomness) : Function.Injective (pblk parameter data message randomness) := by
+  intro call call' _
+  exact (digestCall_eq_first call).trans (digestCall_eq_first call').symm
+
+/-- The blocks of a pair, once the run has cached them all. -/
+noncomputable def pcache (parameter : PublicParameter) (data : PublicData) (message : Message)
+    (state : DebtState HashInput HashOutput Coordinate) (randomness : Randomness) :
+    Option (DigestCall → HashOutput) :=
+  Completeness.allSome (α := fun _ => HashOutput) fun call =>
+    state.cache (pblk parameter data message randomness call)
+
+/-- The kept view of a digest, read from its blocks. -/
+def viewOf (u : DigestCall → HashOutput) : Lifetime.KeptDigestView :=
+  Lifetime.localDigestView (truncateMessageDigest u)
+
+section FinishOne
+
+variable {A : Type} (tg : Targeting HashInput HashOutput Coordinate) (initial : HiddenOutside.Cache HashInput HashOutput)
+  (model : HiddenRows.Model HashInput HashOutput A Coordinate)
+
+theorem finish_boundAll (parameter : PublicParameter) (data : PublicData) (message : Message)
+    (randomness : Randomness)
+    (hparse : ∀ call, model.Plain (pblk parameter data message randomness call))
+    (state : DebtState HashInput HashOutput Coordinate) (u : DigestCall → HashOutput)
+    (hc : ∀ call, state.cache (pblk parameter data message randomness call) = some (u call))
+    (g : (DigestCall → HashOutput) → ℝ≥0∞) (budget : ℕ) :
+    ∑' out, Pr{let x ← interp tg initial model (finishCostSource parameter data message randomness) budget state}[x = out] *
+        (if out.1.1.isSome then (pcache parameter data message out.2 randomness).elim 0 g else 0) ≤ g u := by
+  simp only [pcache]
+  rw [finishCostSource_eq]
+  exact all_read_bound tg initial model _ (pblk_injective parameter data message randomness) hparse
+    state u hc (fun outputs => finishRest parameter data message randomness (truncateMessageDigest outputs))
+    (fun _ => avoids_mono (fun x hx => by
+        obtain ⟨call, rfl⟩ := hx
+        exact msgInput_digestInput parameter data.root message randomness call)
+      (avoids_finishRest parameter data message randomness _)) g budget
+
+end FinishOne
+
+theorem fresh_view_mean (gf : Lifetime.KeptDigestView → ℝ≥0∞) :
+    (∑' u, Pr{let x ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[x = u] *
+      (if Landed (blockIndex (u firstCall)) then gf (viewOf u) else 0)) =
+      ForsPrice.landing * Domination.freshAvg Finset.univ gf := by
+  classical
+  set φ : MessageDigest → ℝ≥0∞ := fun digest =>
+    if Landed (digestIndex digest) then gf (Lifetime.localDigestView digest) else 0
+  have hsplit : (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+      (if Landed (blockIndex (u firstCall)) then gf (viewOf u) else 0)) =
+      ∑' digest, Pr{let z ← (truncateMessageDigest <$>
+        ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput)))}[z = digest] * φ digest := by
+    rw [OracleComp.tsum_prEvent_map_mul]
+    refine tsum_congr fun u => ?_
+    simp only [φ, viewOf, digestIndex_truncate]
+  rw [hsplit]
+  have huni : ∀ digest, Pr{let z ← (truncateMessageDigest <$>
+      ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput)))}[z = digest] =
+      Pr{let z ← ($ᵗ MessageDigest : ProbComp MessageDigest)}[z = digest] := by
+    intro digest
+    exact Security.evalDist_digestBlock_uniform.prEvent_eq _
+  simp only [huni]
+  have hview : ∀ digest, φ digest = ∑ view, gf view *
+      (if Landed (digestIndex digest) ∧ Lifetime.localDigestView digest = view then 1 else 0) := by
+    intro digest
+    simp only [φ]
+    split_ifs with hl
+    · rw [Finset.sum_eq_single (Lifetime.localDigestView digest)]
+      · simp [hl]
+      · intro b _ hb
+        simp [hl, Ne.symm hb]
+      · simp
+    · simp [hl]
+  simp only [hview, Finset.mul_sum]
+  rw [Summable.tsum_finsetSum (fun _ _ => CompleteLattice.summable)]
+  have hterm : ∀ view : Lifetime.KeptDigestView,
+      (∑' digest, Pr{let x ← ($ᵗ MessageDigest : ProbComp MessageDigest)}[x = digest] *
+        (gf view * if Landed (digestIndex digest) ∧ Lifetime.localDigestView digest = view then 1 else 0)) =
+      gf view * (ForsPrice.landing * (Fintype.card Lifetime.KeptDigestView : ℝ≥0∞)⁻¹) := by
+    intro view
+    have hp := Lifetime.probEvent_landed_localDigest (fun v => v = view)
+    rw [OracleComp.prEvent_eq_tsum_ite] at hp
+    rw [SampleableType.prEvent_uniformSample_eq_singleton] at hp
+    calc _ = gf view * ∑' digest, (if Landed (digestIndex digest) ∧
+            Lifetime.localDigestView digest = view then Pr{let x ← ($ᵗ MessageDigest : ProbComp MessageDigest)}[x = digest]
+            else 0) := by
+          rw [← ENNReal.tsum_mul_left]
+          refine tsum_congr fun digest => ?_
+          split_ifs <;> ring
+      _ = _ := by rw [hp]; rfl
+  simp only [hterm]
+  rw [← Finset.sum_mul, Domination.freshAvg, Finset.card_univ]
+  ring
+
+section Loop
+
+variable {A : Type} (tg : Targeting HashInput HashOutput Coordinate)
+  (initial : HiddenOutside.Cache HashInput HashOutput) (model : HiddenRows.Model HashInput HashOutput A Coordinate)
+  (parameter : PublicParameter) (data : PublicData) (message : Message)
+
+/-- The block of the signed message that carries the index; a trial reads it alone. -/
+abbrev blk (randomness : Randomness) : HashInput :=
+  pblk parameter data message randomness firstCall
+
+/-- Weight of a selected pair with known blocks: `gf` for a landed pair that is fresh relative to
+the reference state, `gp` for a pool pair. -/
+noncomputable def pairWeight (reference : DebtState HashInput HashOutput Coordinate)
+    (gf : Lifetime.KeptDigestView → ℝ≥0∞) (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞)
+    (randomness : Randomness) (u : DigestCall → HashOutput) : ℝ≥0∞ :=
+  if reference.cache (blk parameter data message randomness) = none then
+    (if Landed (blockIndex (u firstCall)) then gf (viewOf u) else 0)
+  else gp randomness (viewOf u)
+
+/-- Weight of a signing outcome: the weight of the pair it signed. -/
+noncomputable def outWeight (reference : DebtState HashInput HashOutput Coordinate)
+    (gf : Lifetime.KeptDigestView → ℝ≥0∞) (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞)
+    (out : Run HashInput Coordinate (Option Signature) × DebtState HashInput HashOutput Coordinate) : ℝ≥0∞ :=
+  match out.1.1 with
+  | some (some sig) => (pcache parameter data message out.2 sig.randomness).elim 0
+      (pairWeight parameter data message reference gf gp sig.randomness)
+  | _ => 0
+
+/-- Forecast weight of a cached landed pair of the reference state. -/
+noncomputable def poolValue (reference : DebtState HashInput HashOutput Coordinate)
+    (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞) (randomness : Randomness) : ℝ≥0∞ :=
+  (pcache parameter data message reference randomness).elim 0 fun u =>
+    if Landed (blockIndex (u firstCall)) then gp randomness (viewOf u) else 0
+
+/-- The state differs from the reference only by rejected trial blocks. -/
+def Related (reference state : DebtState HashInput HashOutput Coordinate) : Prop :=
+  ∀ ρ, state.cache (blk parameter data message ρ) = reference.cache (blk parameter data message ρ) ∨
+    (reference.cache (blk parameter data message ρ) = none ∧ ∃ u,
+      state.cache (blk parameter data message ρ) = some u ∧ ¬Landed (blockIndex u))
+
+/-- The state differs from the reference only by rejected trial blocks, except at one randomizer. -/
+def RelatedOff (reference state : DebtState HashInput HashOutput Coordinate) (ρ : Randomness) : Prop :=
+  ∀ ρ', ρ' ≠ ρ → (state.cache (blk parameter data message ρ') = reference.cache (blk parameter data message ρ') ∨
+    (reference.cache (blk parameter data message ρ') = none ∧ ∃ u,
+      state.cache (blk parameter data message ρ') = some u ∧ ¬Landed (blockIndex u)))
+
+noncomputable def cachedCount (state : DebtState HashInput HashOutput Coordinate) : ℕ :=
+  (Finset.univ.filter fun ρ : Randomness => state.cache (blk parameter data message ρ) ≠ none).card
+
+/-- Randomizers whose block is cached and lands: the pool of the message. -/
+noncomputable def landedCount (state : DebtState HashInput HashOutput Coordinate) : ℕ :=
+  (Finset.univ.filter fun ρ : Randomness => ∃ u0, state.cache (blk parameter data message ρ) = some u0 ∧
+    Landed (blockIndex u0)).card
+
+theorem blk_ne_of_ne {ρ ρ' : Randomness} (h : ρ ≠ ρ') :
+    blk parameter data message ρ ≠ blk parameter data message ρ' := fun heq =>
+  h (messageDigestInput_injective heq).2.2.2
+
+theorem outWeight_finish_le (reference : DebtState HashInput HashOutput Coordinate)
+    (gf : Lifetime.KeptDigestView → ℝ≥0∞) (gp : Randomness → Lifetime.KeptDigestView → ℝ≥0∞)
+    (ρ : Randomness) (budget : ℕ) (state : DebtState HashInput HashOutput Coordinate)
+    (out : Run HashInput Coordinate (Option Signature) × DebtState HashInput HashOutput Coordinate)
+    (hout : out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) budget state)) :
+    outWeight parameter data message reference gf gp out ≤
+      (if out.1.1.isSome then (pcache parameter data message out.2 ρ).elim 0
+        (pairWeight parameter data message reference gf gp ρ) else 0) := by
+  unfold outWeight
+  rcases hres : out.1.1 with _ | (_ | sig)
+  · exact le_rfl
+  · exact bot_le
+  · have hmem := interp_result_mem tg initial model _ budget state out hout _ hres
+    have hrand := finish_randomness parameter data message ρ _ hmem sig rfl
+    simp only [Option.isSome_some, ite_true]
+    subst hrand
+    exact le_rfl
+
+theorem card_randomness : Fintype.card Randomness = 2 ^ digestBits := HiddenDebt.card_digest
+
+theorem landed_mass :
+    ∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+      (if Landed (blockIndex (u firstCall)) then (1 : ℝ≥0∞) else 0) = ForsPrice.landing := by
+  have h := fresh_view_mean (fun _ => 1)
+  rw [Domination.freshAvg_const _ Finset.univ_nonempty, mul_one] at h
+  exact h
+
+theorem unlanded_mass :
+    ∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+      (if Landed (blockIndex (u firstCall)) then (0 : ℝ≥0∞) else 1) = 1 - ForsPrice.landing := by
+  have htot : (∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+      (if Landed (blockIndex (u firstCall)) then (1 : ℝ≥0∞) else 0)) +
+    ∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] *
+      (if Landed (blockIndex (u firstCall)) then (0 : ℝ≥0∞) else 1) = 1 := by
+    rw [← tsum_add]
+    calc _ = ∑' u, Pr{let z ← ($ᵗ (DigestCall → HashOutput) : ProbComp (DigestCall → HashOutput))}[z = u] := by
+          refine tsum_congr fun u => ?_
+          split_ifs <;> simp
+      _ = 1 := OracleComp.tsum_prEvent_eq_one _
+  rw [landed_mass] at htot
+  exact ENNReal.eq_sub_of_add_eq' ENNReal.one_ne_top (by rw [add_comm]; exact htot)
+
+/-- Weight of the reference-fresh landed pairs that a non-aborted signing call cached. -/
+noncomputable def freshNewWeight (reference : DebtState HashInput HashOutput Coordinate)
+    (gf : Lifetime.KeptDigestView → ℝ≥0∞)
+    (out : Run HashInput Coordinate (Option Signature) × DebtState HashInput HashOutput Coordinate) : ℝ≥0∞ :=
+  if out.1.1.isSome then ∑ ρ : Randomness,
+    (if reference.cache (blk parameter data message ρ) = none then
+      (pcache parameter data message out.2 ρ).elim 0 fun u =>
+        if Landed (blockIndex (u firstCall)) then gf (viewOf u) else 0
+    else 0)
+  else 0
+
+theorem finish_keeps_msg (ρ : Randomness) (b : ℕ) (s' : DebtState HashInput HashOutput Coordinate)
+    (out : Run HashInput Coordinate (Option Signature) × DebtState HashInput HashOutput Coordinate)
+    (hout : out ∈ support (interp tg initial model (finishCostSource parameter data message ρ) b s')) :
+    ∀ x, IsMsgInput x → (∀ call, x ≠ pblk parameter data message ρ call) →
+      out.2.cache x = s'.cache x := by
+  intro x hmsg hne
+  refine interp_avoids_cache tg initial model
+    (fun x => IsMsgInput x ∧ ∀ call, x ≠ pblk parameter data message ρ call) _ ?_ b s' out hout x
+    ⟨hmsg, hne⟩
+  rw [finishCostSource_eq]
+  exact avoids_bind _ (avoids_sequenceFin _ _ fun call => avoids_read _ _ fun h => h.2 call rfl)
+    fun _ => avoids_mono (fun _ hx => hx.1) (avoids_finishRest parameter data message ρ _)
+
+end Loop
+
+end leanSphincs.Security.GraphView

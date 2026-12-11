@@ -22,11 +22,15 @@ on:
       - formal/elf/lake-manifest.json
       - formal/elf/lean-toolchain
       - formal/elf/Elf/**
+      - formal/elf/RustcIngest/**
       - formal/lean_sig_asm/lakefile.toml
       - formal/lean_sig_asm/lake-manifest.json
       - formal/lean_sig_asm/lean-toolchain
       - formal/lean_sig_asm/SphincsAsm/Statement/**
+      - formal/lean_sig_asm/Native/**
       - formal/lean_sig_asm/NativeRustc*/Code/**
+      - formal/lean_sig_asm/NativeRustc*/Rodata/**
+      - formal/lean_sig_asm/NativeRustc*/Wrapper/Code/**
       - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
       - formal/lean_sig_asm/run/assert-proved-entry.sh
       - formal/lean_sig_asm/run/capture_live_snapshot.py
@@ -50,11 +54,15 @@ on:
       - formal/elf/lake-manifest.json
       - formal/elf/lean-toolchain
       - formal/elf/Elf/**
+      - formal/elf/RustcIngest/**
       - formal/lean_sig_asm/lakefile.toml
       - formal/lean_sig_asm/lake-manifest.json
       - formal/lean_sig_asm/lean-toolchain
       - formal/lean_sig_asm/SphincsAsm/Statement/**
+      - formal/lean_sig_asm/Native/**
       - formal/lean_sig_asm/NativeRustc*/Code/**
+      - formal/lean_sig_asm/NativeRustc*/Rodata/**
+      - formal/lean_sig_asm/NativeRustc*/Wrapper/Code/**
       - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
       - formal/lean_sig_asm/run/assert-proved-entry.sh
       - formal/lean_sig_asm/run/capture_live_snapshot.py
@@ -84,8 +92,10 @@ env:
   CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
 
+# A new push cancels a pull request's run. Each push to main has a group of its own, so it neither waits for nor
+# replaces another push's run; cancel one by hand to save runners.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Only `main` saves the cargo and Zig caches (`save-if`, `use-cache`): a pull request's cache serves only that pull
@@ -144,8 +154,9 @@ jobs:
             formal/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-arm
           if-no-files-found: error
 
-  # A pull request runs the Linux x86-64 platform of each binding; main, the nightly and the release pull request run
-  # every platform (each matrix's `pull_request: false` entries, and the Windows jobs).
+  # A pull request runs the Linux x86-64 platform of each binding; main runs every platform but macOS (each matrix's
+  # `pull_request: false` entries, and the Windows jobs), so that a push does not wait for a macOS runner; the nightly,
+  # a manual run and the release pull request run macOS too.
   elf-verifier-aarch64:
     name: Build Lean ELF verifiers for AArch64 hosts
     if: github.event_name != 'pull_request'
@@ -215,12 +226,12 @@ jobs:
           class Buffer(ctypes.Structure):
               _fields_ = [("data", ctypes.POINTER(ctypes.c_uint8)), ("len", ctypes.c_size_t)]
           key, public_key, signature = ctypes.c_void_p(), Buffer(), Buffer()
-          message = bytes([0x42]) * 32
+          message = bytes([0x42]) * 36
           assert lib.lpq_sphincs_secret_key_from_seed(bytes(32), 32, ctypes.byref(key)) == 0
           assert lib.lpq_sphincs_secret_key_public_key(key, ctypes.byref(public_key)) == 0
-          assert lib.lpq_sphincs_secret_key_sign(key, message, 32, ctypes.byref(signature)) == 0
-          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, message, 32, signature.data, signature.len) == 0
-          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, bytes(32), 32, signature.data, signature.len) == 1
+          assert lib.lpq_sphincs_secret_key_sign(key, message, 36, ctypes.byref(signature)) == 0
+          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, message, 36, signature.data, signature.len) == 0
+          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, bytes(36), 36, signature.data, signature.len) == 1
           EOF
           so="$PWD/target/release/liblean_pq_native.so"
           "$ASSERT_PROVED_ENTRY" "$so" -- python3 "$RUNNER_TEMP/native-smoke.py" "$so"
@@ -266,6 +277,8 @@ jobs:
           - { event: pull_request, os: windows-11-arm }
           - { event: pull_request, python: "3.12" }
           - { event: pull_request, python: "3.13" }
+          # A push to main: no macOS.
+          - { event: push, os: macos-15 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -309,7 +322,7 @@ jobs:
         run: |
           so=$(.venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
           "$CHECKERS/check-linked-elf-x64" --wrappers bool "$so"
-          "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(32); l.sphincs_verify(k.public_key, m, k.sign(m))'
+          "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(36); l.sphincs_verify(k.public_key, m, k.sign(m))'
           "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-x64" "$so" -- \
             .venv/bin/python scripts/aggregate-smoke.py
         working-directory: bindings/python
@@ -521,7 +534,7 @@ jobs:
             const lpq = require("./index.js")
             ;(async () => {
               const key = await lpq.sphincsSecretKeyFromSeed(Buffer.alloc(32))
-              const message = Buffer.alloc(32)
+              const message = Buffer.alloc(36)
               lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
             })().catch((error) => { console.error(error); process.exit(1) })'
           addon=lean_pq_node.linux-x64-gnu.node
@@ -582,6 +595,7 @@ jobs:
             pull_request: false
         exclude:
           - { event: pull_request, platform: { pull_request: false } }
+          - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -600,7 +614,9 @@ jobs:
         run: cargo install cargo-zigbuild --version 0.24.1 --locked
 
       - name: Add Rust target support
-        run: rustup target add ${{ matrix.platform.rust_targets }}
+        run: rustup target add $RUST_TARGETS
+        env:
+          RUST_TARGETS: ${{ matrix.platform.rust_targets }}
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -608,7 +624,10 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Stage static native bridge
-        run: sh bindings/native/scripts/stage-static.sh ${{ matrix.platform.target }} native/${{ matrix.platform.bundle_dir }}
+        run: sh bindings/native/scripts/stage-static.sh "$PLATFORM_TARGET" "native/$BUNDLE_DIR"
+        env:
+          PLATFORM_TARGET: ${{ matrix.platform.target }}
+          BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
 
       - name: Check the CPU tiers are built in
         if: matrix.platform.target == 'x86_64-unknown-linux-gnu'
@@ -618,9 +637,11 @@ jobs:
       - name: Check proved leanSPHINCS object in Linux static archive
         if: contains(matrix.platform.target, '-linux-')
         run: |
-          arch=${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
-          sh bindings/native/scripts/test-check-proved-objects.sh "$arch"
-          sh bindings/native/scripts/check-proved-objects.sh native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a "$arch"
+          sh bindings/native/scripts/test-check-proved-objects.sh "$ARCH"
+          sh bindings/native/scripts/check-proved-objects.sh "native/$BUNDLE_DIR/liblean_pq_native.a" "$ARCH"
+        env:
+          ARCH: ${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
+          BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
 
       - name: Check universal macOS archive slices
         if: matrix.platform.target == 'universal2-apple-darwin'
@@ -659,6 +680,7 @@ jobs:
             pull_request: false
         exclude:
           - { event: pull_request, platform: { pull_request: false } }
+          - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -674,7 +696,9 @@ jobs:
           use-cache: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Test Zig bindings
-        run: zig build test -Dnative-dir="$GITHUB_WORKSPACE/native/${{ matrix.platform.bundle_dir }}"
+        run: zig build test -Dnative-dir="$GITHUB_WORKSPACE/native/$BUNDLE_DIR"
+        env:
+          BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
         working-directory: bindings/zig
 
       - if: runner.os == 'Linux'
@@ -693,13 +717,16 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           cache="$RUNNER_TEMP/zig-release-test"
-          zig build test -Doptimize=ReleaseSafe --cache-dir "$cache" -Dnative-dir="$GITHUB_WORKSPACE/native/${{ matrix.platform.bundle_dir }}"
+          zig build test -Doptimize=ReleaseSafe --cache-dir "$cache" -Dnative-dir="$GITHUB_WORKSPACE/native/$BUNDLE_DIR"
           find "$cache/o" -type f -name test -perm -u+x > "$RUNNER_TEMP/zig-tests"
           test "$(wc -l < "$RUNNER_TEMP/zig-tests")" -eq 1
           test_binary=$(cat "$RUNNER_TEMP/zig-tests")
-          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$test_binary"
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$test_binary"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$test_binary" -- "$test_binary"
-          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-${{ matrix.platform.checker }}" "$test_binary" -- "$test_binary"
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$test_binary" -- "$test_binary"
+        env:
+          BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
+          CHECKER: ${{ matrix.platform.checker }}
         working-directory: bindings/zig
 
       - name: Package and consume the Zig release tarball
@@ -710,9 +737,11 @@ jobs:
       - name: Check the consumer holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
-          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$RUNNER_TEMP/zig-consumer"
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/zig-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
-          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-${{ matrix.platform.checker }}" "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
+        env:
+          CHECKER: ${{ matrix.platform.checker }}
 
   nim:
     name: Nim / ${{ matrix.platform.name }}
@@ -739,6 +768,7 @@ jobs:
             pull_request: false
         exclude:
           - { event: pull_request, platform: { pull_request: false } }
+          - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     env:
       NIM_VERSION: "2.2.12"
@@ -791,9 +821,11 @@ jobs:
       - name: Check the test binary holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
-          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked nimcache/test_lean_pq
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked nimcache/test_lean_pq
           "$ASSERT_PROVED_ENTRY" --wrappers checked nimcache/test_lean_pq -- nimcache/test_lean_pq
-          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-${{ matrix.platform.checker }}" nimcache/test_lean_pq -- nimcache/test_lean_pq
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" nimcache/test_lean_pq -- nimcache/test_lean_pq
+        env:
+          CHECKER: ${{ matrix.platform.checker }}
         working-directory: bindings/nim
 
       - name: Package and consume the Nimble package
@@ -809,9 +841,11 @@ jobs:
       - name: Check the consumer holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
-          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$RUNNER_TEMP/nim-consumer"
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
-          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-${{ matrix.platform.checker }}" "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
+        env:
+          CHECKER: ${{ matrix.platform.checker }}
 
   go:
     name: Go cgo / ${{ matrix.platform.name }}
@@ -828,7 +862,6 @@ jobs:
             go_dir: linux_amd64
             checker: x64
             test_binary: /tmp/leanpq-amd64.test
-            go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-amd64.test . && /tmp/leanpq-amd64.test
             pull_request: true
           # go.mod's version is the oldest supported; the newest Go checks cgo linker inputs further.
           - name: Linux amd64 / latest Go
@@ -838,7 +871,6 @@ jobs:
             go_version: stable
             checker: x64
             test_binary: /tmp/leanpq-amd64.test
-            go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-amd64.test . && /tmp/leanpq-amd64.test
             pull_request: false
           # cgo links with the runner's gcc.
           - name: Linux arm64
@@ -847,23 +879,21 @@ jobs:
             go_dir: linux_arm64
             checker: arm
             test_binary: /tmp/leanpq-arm64.test
-            go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64.test . && /tmp/leanpq-arm64.test
             pull_request: false
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
             go_dir: darwin_universal
-            go_test_command: go test ./...
             pull_request: false
           # cgo links with the runner's MinGW-w64 gcc.
           - name: Windows amd64
             runner: windows-latest
             bundle_dir: x86_64-windows-gnu
             go_dir: windows_amd64
-            go_test_command: go test ./...
             pull_request: false
         exclude:
           - { event: pull_request, platform: { pull_request: false } }
+          - { event: push, platform: { runner: macos-15 } }
     runs-on: ${{ matrix.platform.runner }}
     defaults:
       run:
@@ -877,7 +907,10 @@ jobs:
           path: bindings/go/internal/native
 
       - name: Place the archive
-        run: mv bindings/go/internal/native/${{ matrix.platform.bundle_dir }} bindings/go/internal/native/${{ matrix.platform.go_dir }}
+        run: mv "bindings/go/internal/native/$BUNDLE_DIR" "bindings/go/internal/native/$GO_DIR"
+        env:
+          BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
+          GO_DIR: ${{ matrix.platform.go_dir }}
 
       # A row's go_version, when set, takes precedence over go.mod's.
       - uses: actions/setup-go@v7
@@ -887,7 +920,15 @@ jobs:
           cache-dependency-path: bindings/go/go.mod
 
       - name: Test Go bindings
-        run: ${{ matrix.platform.go_test_command }}
+        run: |
+          if [ -n "$TEST_BINARY" ]; then
+            go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o "$TEST_BINARY" .
+            "$TEST_BINARY"
+          else
+            go test ./...
+          fi
+        env:
+          TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
 
       - if: runner.os == 'Linux'
@@ -902,10 +943,11 @@ jobs:
       - name: Check the test binary holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
-          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers checked "$TEST_BINARY"
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$TEST_BINARY"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$TEST_BINARY" -- "$TEST_BINARY" -test.run Sphincs
-          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-${{ matrix.platform.checker }}" "$TEST_BINARY" -- "$TEST_BINARY" -test.run '^TestAggregateRecursively$'
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$TEST_BINARY" -- "$TEST_BINARY" -test.run '^TestAggregateRecursively$'
         env:
+          CHECKER: ${{ matrix.platform.checker }}
           TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
 

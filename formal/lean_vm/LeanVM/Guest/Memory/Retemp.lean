@@ -68,7 +68,7 @@ theorem atom_holds_congr : ∀ (a : Atom), (∀ v ∈ atomUses a ++ atomTmps a, 
       simp only [Atom.Holds, LoadHolds, h x (by simp [atomUses]), h y (by simp [atomUses]),
         h t1 (by simp [atomTmps]), h t2 (by simp [atomTmps]), h k (by simp [atomUses])]
   | .assertInK x y, h => by simp only [Atom.Holds, h x (by simp [atomUses]), h y (by simp [atomUses])]
-  | .keccak ins outs inOdd outOdd, h => by
+  | .keccak ins outs flags, h => by
       have hi : ins.map σ' = ins.map σ :=
         List.map_congr_left fun v hv => h v (by simp [atomUses, hv])
       have ho : outs.map σ' = outs.map σ :=
@@ -740,7 +740,7 @@ theorem readsAs_nuRead (hF : P.Fresh) (hdef : ∀ A, (rd0 A).isSome → (rd A).i
         | assertEq _ _ => exact (List.not_mem_nil hq).elim
         | assertNe _ _ _ => exact (List.not_mem_nil hq).elim
         | assertInK _ _ => exact (List.not_mem_nil hq).elim
-        | keccak _ _ _ _ => exact (List.not_mem_nil hq).elim
+        | keccak _ _ _ => exact (List.not_mem_nil hq).elim
         | hint _ => exact (List.not_mem_nil hq).elim
       · have hmem : Ev.atom a ∈ (Tree.node f σ [] []).events P := by
           show Ev.atom _ ∈ (Tree.node f σ bufs kids).events P
@@ -780,7 +780,8 @@ end
 
 /-- **A tree moves to another reader** agreeing with its own on its region and data and defined
 wherever it is: its temporaries re-read, it keeps everything else. -/
-theorem transfer (hF : P.Fresh) (hdef : ∀ A, (rd0 A).isSome → (rd A).isSome) {t : Tree}
+theorem transfer (hF : P.Fresh)
+    (hdef : ∀ A, (rd0 A).isSome → (rd A).isSome) {t : Tree}
     {R : ℕ → Prop} {pos : ℕ × ℕ} {args rets : List E} (hv : t.Valid P rd0 args rets)
     (hp : t.Placed P fs cert pos) (hl : t.LoadsIn P fs cert R pos)
     (hag : ∀ i, R i ∨ t.Data P fs cert pos i → rd (addressOfIndex i) = rd0 (addressOfIndex i)) :
@@ -801,6 +802,7 @@ theorem relAtIn_transfer (hF : P.Fresh) {t : Tree} {R D : ℕ → Prop} {fp : �
     (hp : t.Placed P fs cert (fp, fp + t.block fs P.loop))
     (hl : t.LoadsIn P fs cert R (fp, fp + t.block fs P.loop))
     (hD : ∀ i, D i → t.Data P fs cert (fp, fp + t.block fs P.loop) i) (rd : Reader)
+   
     (hag : ∀ i, R i ∨ t.Data P fs cert (fp, fp + t.block fs P.loop) i →
       rd (addressOfIndex i) = rd0 (addressOfIndex i))
     (hdef : ∀ A, (rd0 A).isSome → (rd A).isSome) :

@@ -11,7 +11,7 @@ use super::guest::{fiat_shamir_iv_scalars, unified_guest};
 use super::hints::{FORGE, REFUSAL};
 use super::hints::{Hints, lean_sphincs_hints, lean_xmss_hints};
 use super::proof::{AggregateProof, is_sorted};
-use super::statement::{lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
+use super::statement::{CLAIM_CELLS, lean_sphincs_claim_cells, lean_xmss_claim_cells, list_split, statement_digest};
 use super::{AggregateClaims, MAX_LOG_INV_RATE, MAX_RECURSIONS, MIN_LOG_INV_RATE, OutputClaims};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use isa::{Prover, Stats};
@@ -152,14 +152,16 @@ pub fn aggregate<P: Prover>(
     );
     hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
     // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
-    let lean_xmss_cells: Vec<[F128; 4]> = cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect();
-    let lean_sphincs_cells: Vec<[F128; 4]> = cover
-        .lean_sphincs
-        .signers
-        .iter()
-        .map(lean_sphincs_claim_cells)
-        .collect();
-    for cells in [&lean_xmss_cells, &lean_sphincs_cells] {
+    let lists: [Vec<[F128; CLAIM_CELLS]>; 2] = [
+        cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect(),
+        cover
+            .lean_sphincs
+            .signers
+            .iter()
+            .map(lean_sphincs_claim_cells)
+            .collect(),
+    ];
+    for cells in lists {
         if !cells.is_empty() {
             hints.push("signers_split", list_split(cells.len()));
         }
@@ -301,7 +303,7 @@ pub fn aggregate<P: Prover>(
 
 /// Sort raw signatures on their claims and drop repeats: on the whole (pubkey, message) pair, so a signer may appear
 /// once per message, and one claim needs one signature, whatever leaf index a leanXMSS one carries. Returns the claims.
-fn sorted_claims<K: Ord + Copy, S>(raw: &mut Vec<(K, [u8; 32], S)>) -> Vec<(K, [u8; 32])> {
+fn sorted_claims<K: Ord + Copy, S, const M: usize>(raw: &mut Vec<(K, [u8; M], S)>) -> Vec<(K, [u8; M])> {
     raw.sort_by_key(|(pk, message, _)| (*pk, *message));
     raw.dedup_by_key(|(pk, message, _)| (*pk, *message));
     raw.iter().map(|(pk, message, _)| (*pk, *message)).collect()

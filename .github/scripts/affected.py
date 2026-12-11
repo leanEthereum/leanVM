@@ -8,8 +8,8 @@
 selects every group on any event but a pull request, when the diff cannot be computed, for a file that no rule below
 recognizes, and for a change to itself, its test or `changes.yml`. A workflow, a local action or a script of `.github`
 selects the groups of the jobs that it holds or that use it, through reusable workflows, composite actions and scripts
-(`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run
-replaced in the queue (`concurrency`) may have held a change that the next push's diff does not show.
+(`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run cancelled by
+hand may have held a change that the next push's diff does not show.
 """
 
 import os
@@ -18,10 +18,9 @@ import subprocess
 import sys
 import tomllib
 
-# One group per gated job: `lean.yml`'s Lean jobs, `rust.yml`'s jobs (`macos` for `Clippy (apple-m1)`),
-# and `bench.yml`'s.
+# The gated Lean jobs, the Rust jobs that run on pull requests, and the bench jobs.
 LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "vm_asm"})
-GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "vm_asm", "rust", "macos", "bench")
+GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "vm_asm", "rust", "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -74,12 +73,9 @@ RULES = [
     (r"formal/(?P<project>[^/]+)/.*", NONE, "project"),
     # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
-    # The code that `target_os = "macos"` selects, the allocator, which jemalloc's build script compiles for macOS,
-    # and the dependencies: what only the macOS build of `Clippy (apple-m1)` can break.
-    (r"crates/(experimental_prover/(parallel/(Cargo\.toml|src/topology\.rs)|pcs/src/ntt/plan\.rs"
-     r"|primitives/src/lib\.rs)|bench_harness/src/lib\.rs|allocator/.*)|Cargo\.(toml|lock)|\.cargo/config\.toml",
-     RUST_READERS | {"macos"}, None),
-    (r"(crates|guests)/.*", RUST_READERS, None),
+    # `lean_sig_asm`'s empirical check runs the proved verifier on them.
+    (r"crates/lean_sphincs/tests/lean_sphincs/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
+    (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | {"lean_vm"}, None),

@@ -4,6 +4,11 @@ name: Linked-ELF checkers for AArch64 hosts
 # cannot run there. This workflow builds the executables only, not the proofs.
 on:
   workflow_call:
+    inputs:
+      cold:
+        description: Build without restoring or saving the Lake build
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -14,6 +19,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Restore the Lake build
+        if: '!inputs.cold'
         id: lake-cache
         uses: actions/cache/restore@v4
         with:
@@ -23,13 +29,13 @@ jobs:
             formal/lean_vm_asm/.lake/build
             !formal/lean_sig_asm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: lake-bindings-elf-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_vm_asm/**/*.lean', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-bindings-elf-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/*/lean-toolchain', 'formal/*/lake-manifest.json', 'formal/*/lakefile.toml') }}-
+          key: lake-linked-elf-checkers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/lean_vm_asm/lean-toolchain', 'formal/lean_vm_asm/lake-manifest.json', 'formal/lean_vm_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/lean_vm_asm/**/*.lean', 'formal/lean_vm_asm/rustc/vm/asm/**', 'formal/lean_vm_asm/rustc/ingest/*.txt', 'formal/lean_vm/**/*.lean', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-linked-elf-checkers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/lean_vm_asm/lean-toolchain', 'formal/lean_vm_asm/lake-manifest.json', 'formal/lean_vm_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_sig_asm
           use-github-cache: false
+          use-mathlib-cache: ${{ inputs.cold && 'false' || 'auto' }}
           build: false
       - name: Build pure Lean linked-ELF verifiers
         run: |
@@ -51,7 +57,7 @@ jobs:
             formal/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-arm
           if-no-files-found: error
       - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && !inputs.cold
         uses: actions/cache/save@v4
         with:
           path: |
@@ -60,5 +66,4 @@ jobs:
             formal/lean_vm_asm/.lake/build
             !formal/lean_sig_asm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}

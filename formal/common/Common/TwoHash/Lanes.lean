@@ -1,0 +1,905 @@
+module
+
+public import Mathlib.Data.List.GetD
+public import Common.TwoHash.Keccak
+public import Common.TwoHash.HashOracle
+public import Common.TwoHash.Lemmas
+
+@[expose] public section
+
+/-!
+# Lanes and bytes
+
+The statement holds a Keccak state as 25 lanes (`KeccakState`), the transfer's proofs as 200
+bytes (`TwoHash.KState`): byte `8i + k` is byte `k` of lane `i`. A game on lanes is the game on
+bytes (`runK_relabel`).
+-/
+
+open OracleComp OracleSpec
+open scoped ENNReal
+
+namespace Common.TwoHash.Lanes
+
+open Common.TwoHash.Lane LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Semantics.Keccak (lane)
+open LeanVM.Protocol.KeccakHash
+  (rate padFirst padLast littleEndianLane absorbBlockWith wordBytes digestBytes keccak256With)
+
+/-- The 200 bytes of a Keccak state: byte `8i + k` is byte `k` of lane `i`, little-endian. -/
+def KState.toRpm (s : KeccakState) : TwoHash.KState :=
+  TwoHash.KState.ofBytes (s.toList.flatMap wordBytes)
+
+def Digest256.ofRpm (d : DigestBytes) : Digest256 :=
+  #v[littleEndianLane d.toList 0, littleEndianLane d.toList 1, littleEndianLane d.toList 2,
+      littleEndianLane d.toList 3]
+
+def permQueryToRpm : PermutationQuery KeccakState → PermutationQuery TwoHash.KState
+  | .forward x => .forward (KState.toRpm x)
+  | .inverse y => .inverse (KState.toRpm y)
+
+end Common.TwoHash.Lanes
+
+namespace Common.TwoHash.Lanes
+
+open Common.TwoHash.Lane LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Semantics.Keccak (lane)
+open LeanVM.Protocol.KeccakHash
+  (rate padFirst padLast littleEndianLane absorbBlockWith wordBytes digestBytes keccak256With)
+
+/-! ## A lane and its bytes -/
+
+theorem or_mul_two_pow {a n : ℕ} (b : ℕ) (ha : a < 2 ^ n) : a ||| b * 2 ^ n = a + b * 2 ^ n := by
+  rw [Nat.or_comm, Nat.mul_comm, ← Nat.two_pow_add_eq_or_of_lt ha]; ring
+
+theorem bytes8_or {x0 x1 x2 x3 x4 x5 x6 x7 : ℕ} (h0 : x0 < 256) (h1 : x1 < 256) (h2 : x2 < 256)
+    (h3 : x3 < 256) (h4 : x4 < 256) (h5 : x5 < 256) (h6 : x6 < 256) (h7 : x7 < 256) :
+    (x0 % 18446744073709551616 ||| x1 * 256 % 18446744073709551616 |||
+      x2 * 65536 % 18446744073709551616 ||| x3 * 16777216 % 18446744073709551616 |||
+      x4 * 4294967296 % 18446744073709551616 ||| x5 * 1099511627776 % 18446744073709551616 |||
+      x6 * 281474976710656 % 18446744073709551616 |||
+      x7 * 72057594037927936 % 18446744073709551616) =
+    (x0 + 256 * (x1 + 256 * (x2 + 256 * (x3 + 256 * (x4 + 256 * (x5 + 256 * (x6 + 256 * x7))))))) %
+      18446744073709551616 := by
+  rw [Nat.mod_eq_of_lt (by omega : x0 < _), Nat.mod_eq_of_lt (by omega : x1 * 256 < _),
+    Nat.mod_eq_of_lt (by omega : x2 * 65536 < _), Nat.mod_eq_of_lt (by omega : x3 * 16777216 < _),
+    Nat.mod_eq_of_lt (by omega : x4 * 4294967296 < _),
+    Nat.mod_eq_of_lt (by omega : x5 * 1099511627776 < _),
+    Nat.mod_eq_of_lt (by omega : x6 * 281474976710656 < _),
+    Nat.mod_eq_of_lt (by omega : x7 * 72057594037927936 < _), Nat.mod_eq_of_lt (by omega)]
+  rw [show (256 : ℕ) = 2 ^ 8 by rfl, or_mul_two_pow _ (by omega)]
+  rw [show (65536 : ℕ) = 2 ^ 16 by rfl, or_mul_two_pow _ (by omega)]
+  rw [show (16777216 : ℕ) = 2 ^ 24 by rfl, or_mul_two_pow _ (by omega)]
+  rw [show (4294967296 : ℕ) = 2 ^ 32 by rfl, or_mul_two_pow _ (by omega)]
+  rw [show (1099511627776 : ℕ) = 2 ^ 40 by rfl, or_mul_two_pow _ (by omega)]
+  rw [show (281474976710656 : ℕ) = 2 ^ 48 by rfl, or_mul_two_pow _ (by omega)]
+  rw [show (72057594037927936 : ℕ) = 2 ^ 56 by rfl, or_mul_two_pow _ (by omega)]
+  ring
+
+def bytesLane (b : List UInt8) : UInt64 :=
+  UInt64.ofNat ((List.range 8).foldr (fun i acc ↦ (b.getD i 0).toNat + 256 * acc) 0)
+
+theorem wordBytes_len (w : UInt64) : (wordBytes w).length = 8 := rfl
+
+theorem bytesLane_wordBytes_append (w : UInt64) (rest : List UInt8) :
+    bytesLane (wordBytes w ++ rest) = w := by
+  apply UInt64.toNat_inj.mp
+  have hw := w.toNat_lt
+  simp only [bytesLane, wordBytes, List.range_succ, List.range_zero, List.nil_append,
+    List.map_cons, List.map_nil, List.cons_append, List.foldr_cons,
+    List.foldr_nil, List.getD_eq_getElem?_getD, List.getElem?_cons_zero, List.getElem?_cons_succ,
+    Option.getD_some, UInt64.toNat_toUInt8, UInt64.toNat_shiftRight,
+    Nat.shiftRight_eq_div_pow]
+  norm_num
+  omega
+
+theorem leLane_eq_bytesLane (bs : List UInt8) (i : ℕ) :
+    littleEndianLane bs i = bytesLane (bs.drop (8 * i)) := by
+  apply UInt64.toNat_inj.mp
+  have hb : ∀ k, (bs[8 * i + k]?.getD 0).toNat < 256 := fun k ↦ UInt8.toNat_lt _
+  have e : ∀ k, (bs.drop (8 * i)).getD k 0 = bs.getD (8 * i + k) 0 := fun k ↦ by
+    simp [List.getD_eq_getElem?_getD]
+  simp only [littleEndianLane, bytesLane, e, List.range_succ, List.range_zero, List.nil_append,
+    List.foldl_append, List.foldr_append, List.foldl_cons, List.foldl_nil, List.foldr_cons,
+    List.foldr_nil, UInt64.toNat_or, UInt64.toNat_shiftLeft, UInt8.toNat_toUInt64,
+    List.getD_eq_getElem?_getD, UInt64.zero_or]
+  have h0 := hb 0
+  simp only [Nat.add_zero] at h0
+  have h1 := hb 1; have h2 := hb 2; have h3 := hb 3; have h4 := hb 4; have h5 := hb 5
+  have h6 := hb 6; have h7 := hb 7
+  generalize (bs[8 * i]?.getD 0).toNat = x0 at *
+  generalize (bs[8 * i + 1]?.getD 0).toNat = x1 at *
+  generalize (bs[8 * i + 2]?.getD 0).toNat = x2 at *
+  generalize (bs[8 * i + 3]?.getD 0).toNat = x3 at *
+  generalize (bs[8 * i + 4]?.getD 0).toNat = x4 at *
+  generalize (bs[8 * i + 5]?.getD 0).toNat = x5 at *
+  generalize (bs[8 * i + 6]?.getD 0).toNat = x6 at *
+  generalize (bs[8 * i + 7]?.getD 0).toNat = x7 at *
+  simp only [Nat.shiftLeft_eq, Nat.mul_zero, Nat.add_zero]
+  norm_num
+  exact bytes8_or h0 h1 h2 h3 h4 h5 h6 h7
+
+theorem wordBytes_bytesLane (b : List UInt8) :
+    wordBytes (bytesLane b) = (List.range 8).map fun k ↦ b.getD k 0 := by
+  have hb : ∀ k, (b.getD k 0).toNat < 256 := fun k ↦ UInt8.toNat_lt _
+  have h0 := hb 0; have h1 := hb 1; have h2 := hb 2; have h3 := hb 3; have h4 := hb 4
+  have h5 := hb 5; have h6 := hb 6; have h7 := hb 7
+  simp only [wordBytes, bytesLane, List.range_succ, List.range_zero, List.nil_append,
+    List.map_cons, List.map_nil, List.foldr_cons, List.foldr_nil, List.cons_append, List.nil_append,
+    List.cons.injEq, and_true]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
+    simp only [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow] <;>
+    generalize (b.getD 0 0).toNat = x0 at * <;>
+    generalize (b.getD 1 0).toNat = x1 at * <;>
+    generalize (b.getD 2 0).toNat = x2 at * <;>
+    generalize (b.getD 3 0).toNat = x3 at * <;>
+    generalize (b.getD 4 0).toNat = x4 at * <;>
+    generalize (b.getD 5 0).toNat = x5 at * <;>
+    generalize (b.getD 6 0).toNat = x6 at * <;>
+    generalize (b.getD 7 0).toNat = x7 at * <;>
+    norm_num <;> omega
+
+theorem wordBytes_leLane (bs : List UInt8) (i : ℕ) :
+    wordBytes (littleEndianLane bs i) = (List.range 8).map fun k ↦ bs.getD (8 * i + k) 0 := by
+  rw [leLane_eq_bytesLane, wordBytes_bytesLane]
+  refine List.map_congr_left fun k _ ↦ ?_
+  simp [List.getD_eq_getElem?_getD]
+
+/-! ## Lists of lanes and their bytes -/
+
+def lanesBytes (l : List UInt64) : List UInt8 := l.flatMap wordBytes
+
+@[simp] theorem lanesBytes_nil : lanesBytes [] = [] := rfl
+
+@[simp] theorem lanesBytes_cons (a : UInt64) (l : List UInt64) :
+    lanesBytes (a :: l) = wordBytes a ++ lanesBytes l := rfl
+
+@[simp] theorem length_lanesBytes (l : List UInt64) : (lanesBytes l).length = 8 * l.length := by
+  induction l with
+  | nil => rfl
+  | cons a l ih => simp [ih, wordBytes_len]; ring
+
+theorem drop_lanesBytes (l : List UInt64) (i : ℕ) :
+    (lanesBytes l).drop (8 * i) = lanesBytes (l.drop i) := by
+  induction l generalizing i with
+  | nil => simp
+  | cons a l ih =>
+    cases i with
+    | zero => simp
+    | succ i =>
+      rw [lanesBytes_cons, show 8 * (i + 1) = 8 + 8 * i by ring, ← List.drop_drop,
+        List.drop_left' (wordBytes_len a), ih, List.drop_succ_cons]
+
+theorem leLane_lanesBytes (l : List UInt64) (i : ℕ) (hi : i < l.length) :
+    littleEndianLane (lanesBytes l) i = l[i] := by
+  rw [leLane_eq_bytesLane, drop_lanesBytes, List.drop_eq_getElem_cons hi, lanesBytes_cons,
+    bytesLane_wordBytes_append]
+
+theorem getD_lanesBytes (l : List UInt64) (j : ℕ) (hj : j < 8 * l.length) :
+    (lanesBytes l).getD j 0 = (wordBytes (l[j / 8]'(by omega))).getD (j % 8) 0 := by
+  have hj' : j / 8 < l.length := by omega
+  conv_lhs => rw [show j = 8 * (j / 8) + j % 8 by omega]
+  rw [List.getD_eq_getElem?_getD, ← List.getElem?_drop, drop_lanesBytes,
+    List.drop_eq_getElem_cons hj', lanesBytes_cons,
+    List.getElem?_append_left (by rw [wordBytes_len]; omega), ← List.getD_eq_getElem?_getD]
+
+theorem lanesBytes_ofFn_leLane (bs : List UInt8) (n : ℕ) (h : bs.length = 8 * n) :
+    lanesBytes (List.ofFn fun i : Fin n ↦ littleEndianLane bs i) = bs := by
+  refine List.ext_getElem (by simp [h]) fun j h1 h2 ↦ ?_
+  have hj : j < 8 * (List.ofFn fun i : Fin n ↦ littleEndianLane bs i).length :=
+      by simp [h] at h2 ⊢; omega
+  have e := getD_lanesBytes _ j hj
+  rw [List.getD_eq_getElem _ _ h1] at e
+  rw [e, List.getElem_ofFn, wordBytes_leLane, List.getD_eq_getElem _ _ (by simp; omega)]
+  simp only [List.getElem_map, List.getElem_range]
+  rw [List.getD_eq_getElem _ _ (by omega)]
+  congr 1
+  omega
+
+/-! ## The state -/
+
+@[simp] theorem length_toBytes (x : TwoHash.KState) : x.toBytes.length = 200 := by
+  simp [TwoHash.KState.toBytes]
+
+/-- Lengths of byte lists, for `omega`. -/
+macro "len_omega" : tactic =>
+  `(tactic| (simp only [List.length_append, List.length_ofFn, Vector.length_toList,
+    TwoHash.KState.toBytes] at *; omega))
+
+theorem ofBytes_toBytes (x : TwoHash.KState) : TwoHash.KState.ofBytes x.toBytes = x := by
+  obtain ⟨⟨a, b⟩, c⟩ := x
+  simp only [TwoHash.KState.ofBytes, TwoHash.KState.toBytes, Prod.mk.injEq]
+  refine ⟨⟨Vector.ext fun i hi ↦ ?_, Vector.ext fun i hi ↦ absurd hi (Nat.not_lt_zero _)⟩,
+    Vector.ext fun i hi ↦ ?_⟩ <;>
+    simp only [Vector.getElem_ofFn] <;>
+    rw [List.getD_eq_getElem _ _ (by len_omega)]
+  · rw [List.getElem_append_left (by len_omega), List.getElem_append_left (by len_omega),
+      Vector.getElem_toList]
+  · rw [List.getElem_append_right (by len_omega), Vector.getElem_toList]
+    simp only [List.length_append, Vector.length_toList, Nat.add_sub_cancel_left]
+
+theorem toBytes_ofBytes (bs : List UInt8) (h : bs.length = 200) :
+    (TwoHash.KState.ofBytes bs).toBytes = bs := by
+  refine List.ext_getElem (by len_omega) fun j h1 h2 ↦ ?_
+  simp only [TwoHash.KState.ofBytes, TwoHash.KState.toBytes, Vector.toList_ofFn]
+  by_cases j1 : j < 136
+  · rw [List.getElem_append_left (by len_omega), List.getElem_append_left (by len_omega),
+      List.getElem_ofFn, List.getD_eq_getElem _ _ (by omega)]
+  · rw [List.getElem_append_right (by len_omega), List.getElem_ofFn,
+      List.getD_eq_getElem _ _ (by len_omega)]
+    simp only [List.length_append, List.length_ofFn]
+    have e : 136 + (j - (136 + 0)) = j := by omega
+    simp only [e]
+
+def KState.ofRpm (x : TwoHash.KState) : KeccakState := Vector.ofFn fun i : Fin 25 ↦ littleEndianLane x.toBytes i
+
+theorem toBytes_toRpm (s : KeccakState) : (KState.toRpm s).toBytes = lanesBytes s.toList :=
+  toBytes_ofBytes (lanesBytes s.toList) (by simp)
+
+theorem ofRpm_toRpm (s : KeccakState) : KState.ofRpm (KState.toRpm s) = s := by
+  refine Vector.ext fun i hi ↦ ?_
+  rw [KState.ofRpm, Vector.getElem_ofFn, toBytes_toRpm, leLane_lanesBytes _ _ (by simpa)]
+  simp
+
+theorem toRpm_ofRpm (x : TwoHash.KState) : KState.toRpm (KState.ofRpm x) = x := by
+  show TwoHash.KState.ofBytes (lanesBytes (KState.ofRpm x).toList) = x
+  rw [KState.ofRpm, Vector.toList_ofFn, lanesBytes_ofFn_leLane _ 25 (by simp), ofBytes_toBytes]
+
+def stateEquiv : KeccakState ≃ TwoHash.KState where
+  toFun := KState.toRpm
+  invFun := KState.ofRpm
+  left_inv := ofRpm_toRpm
+  right_inv := toRpm_ofRpm
+
+@[simp] theorem stateEquiv_apply (s : KeccakState) : stateEquiv s = KState.toRpm s := rfl
+
+@[simp] theorem stateEquiv_symm_apply (x : TwoHash.KState) :
+    stateEquiv.symm x = KState.ofRpm x := rfl
+
+theorem toBytes_toRpm_getElem (s : KeccakState) (j : ℕ) (hj : j < 200) :
+    (KState.toRpm s).toBytes[j]'(by simp; omega) =
+      (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 := by
+  have h := getD_lanesBytes s.toList j (by simp; omega)
+  rw [← toBytes_toRpm, List.getD_eq_getElem _ _ (by simp; omega)] at h
+  rw [h]
+  simp
+
+theorem lanesBytes_replicate_zero (n : ℕ) :
+    lanesBytes (List.replicate n 0) = List.replicate (8 * n) 0 := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [List.replicate_succ, lanesBytes_cons, ih, show 8 * (n + 1) = 8 + 8 * n by ring,
+      ← List.replicate_append_replicate]
+    rfl
+
+theorem toRpm_zero : KState.toRpm (Vector.replicate 25 0) = TwoHash.KState.zero := by
+  rw [← ofBytes_toBytes TwoHash.KState.zero]
+  show TwoHash.KState.ofBytes (lanesBytes (Vector.replicate 25 0).toList) = _
+  rw [Vector.toList_replicate, lanesBytes_replicate_zero]
+  simp only [TwoHash.KState.zero, TwoHash.KState.toBytes, Vector.toList_replicate,
+    List.replicate_append_replicate]
+
+/-! ## The digest -/
+
+def Digest256.toRpm (d : Digest256) : DigestBytes :=
+  Vector.ofFn fun i : Fin 32 ↦ (lanesBytes d.toList).getD i 0
+
+theorem toList_digestToRpm (d : Digest256) : (Digest256.toRpm d).toList = lanesBytes d.toList := by
+  refine List.ext_getElem (by simp) fun j h1 h2 ↦ ?_
+  simp only [Digest256.toRpm, Vector.toList_ofFn, List.getElem_ofFn]
+  rw [List.getD_eq_getElem _ _ h2]
+
+theorem digestOfRpm_toRpm (d : Digest256) : Digest256.ofRpm (Digest256.toRpm d) = d := by
+  have e : ∀ k (hk : k < 4), littleEndianLane (Digest256.toRpm d).toList k = d[k] := fun k hk ↦ by
+    rw [toList_digestToRpm, leLane_lanesBytes _ _ (by simpa)]
+    simp
+  refine Vector.ext fun i hi ↦ ?_
+  interval_cases i
+  · exact e 0 (by norm_num)
+  · exact e 1 (by norm_num)
+  · exact e 2 (by norm_num)
+  · exact e 3 (by norm_num)
+
+theorem digestToRpm_ofRpm (d : DigestBytes) : Digest256.toRpm (Digest256.ofRpm d) = d := by
+  apply Vector.toList_inj.mp
+  rw [toList_digestToRpm]
+  have e : (Digest256.ofRpm d).toList = List.ofFn fun i : Fin 4 ↦ littleEndianLane d.toList i := by
+    simp [Digest256.ofRpm, List.ofFn_succ]
+  rw [e, lanesBytes_ofFn_leLane _ 4 (by simp)]
+
+def digestEquiv : Digest256 ≃ DigestBytes where
+  toFun := Digest256.toRpm
+  invFun := Digest256.ofRpm
+  left_inv := digestOfRpm_toRpm
+  right_inv := digestToRpm_ofRpm
+
+@[simp] theorem digestEquiv_apply (d : Digest256) : digestEquiv d = Digest256.toRpm d := rfl
+
+@[simp] theorem digestEquiv_symm_apply (d : DigestBytes) :
+    digestEquiv.symm d = Digest256.ofRpm d := rfl
+
+/-! ## Absorbing a block -/
+
+theorem wordBytes_getD (w : UInt64) (k : ℕ) (hk : k < 8) :
+    (wordBytes w).getD k 0 = (w >>> (8 * k).toUInt64).toUInt8 := by
+  rw [wordBytes, List.getD_eq_getElem _ _ (by simpa using hk)]
+  simp
+
+theorem wordBytes_xor_getD (a b : UInt64) (k : ℕ) (hk : k < 8) :
+    (wordBytes (a ^^^ b)).getD k 0 = (wordBytes a).getD k 0 ^^^ (wordBytes b).getD k 0 := by
+  rw [wordBytes_getD _ _ hk, wordBytes_getD _ _ hk, wordBytes_getD _ _ hk, UInt64.shiftRight_xor,
+    UInt64.toUInt8_xor]
+
+theorem wordBytes_leLane_getD (bs : List UInt8) (i k : ℕ) (hk : k < 8) :
+    (wordBytes (littleEndianLane bs i)).getD k 0 = bs.getD (8 * i + k) 0 := by
+  rw [wordBytes_leLane, List.getD_eq_getElem _ _ (by simpa using hk)]
+  simp
+
+theorem lane_eq_getElem (s : KeccakState) (i : ℕ) (hi : i < 25) : Keccak.lane s i = s[i] := by
+  simp [Keccak.lane, Array.getD_eq_getD_getElem?, hi]
+
+theorem lanesBytes_getD (s : KeccakState) (j : ℕ) (hj : j < 200) :
+    (lanesBytes s.toList).getD j 0 = (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 := by
+  rw [getD_lanesBytes _ _ (by simp; omega)]
+  simp
+
+theorem toRpm_fst_fst (s : KeccakState) (j : ℕ) (hj : j < 136) :
+    (KState.toRpm s).1.1[j] = (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 := by
+  rw [← lanesBytes_getD s j (by omega)]
+  simp [KState.toRpm, TwoHash.KState.ofBytes, lanesBytes]
+
+theorem toRpm_snd (s : KeccakState) (j : ℕ) (hj : j < 64) :
+    (KState.toRpm s).2[j] =
+      (wordBytes (s[(136 + j) / 8]'(by omega))).getD ((136 + j) % 8) 0 := by
+  rw [← lanesBytes_getD s (136 + j) (by omega)]
+  simp [KState.toRpm, TwoHash.KState.ofBytes, lanesBytes]
+
+theorem toRpm_absorbInput (s : KeccakState) (block : List UInt8) :
+    KState.toRpm (Vector.ofFn fun i : Fin 25 ↦
+        if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i) =
+      absorb (KState.toRpm s) (TwoHash.KBlock.ofBytes block) := by
+  set v : KeccakState := Vector.ofFn fun i : Fin 25 ↦
+    if i.val < 17 then Keccak.lane s i ^^^ littleEndianLane block i else Keccak.lane s i with hv
+  have hin : ∀ i (hi : i < 17), v[i]'(by omega) = s[i]'(by omega) ^^^ littleEndianLane block i := by
+    intro i hi
+    rw [hv, Vector.getElem_ofFn]
+    simp only [hi, ↓reduceIte, lane_eq_getElem s i (by omega)]
+  have hout : ∀ i (hi : 17 ≤ i) (hi' : i < 25), v[i] = s[i] := by
+    intro i hi hi'
+    rw [hv, Vector.getElem_ofFn]
+    simp only [show ¬ i < 17 by omega, ↓reduceIte, lane_eq_getElem s i hi']
+  have hblk : ∀ j (hj : j < 136), (wordBytes (v[j / 8]'(by omega))).getD (j % 8) 0 =
+      (wordBytes (s[j / 8]'(by omega))).getD (j % 8) 0 ^^^ block.getD j 0 := by
+    intro j hj
+    rw [hin (j / 8) (by omega), wordBytes_xor_getD _ _ _ (by omega),
+      wordBytes_leLane_getD _ _ _ (by omega)]
+    congr 2
+    omega
+  refine Prod.ext (Prod.ext (Vector.ext fun j hj ↦ ?_)
+    (Vector.ext fun j hj ↦ absurd hj (Nat.not_lt_zero _))) (Vector.ext fun j hj ↦ ?_)
+  · change _ = (Vector.zipWith (· ^^^ ·) (KState.toRpm s).1.1 _)[j]
+    rw [Vector.getElem_zipWith, toRpm_fst_fst _ _ hj, toRpm_fst_fst _ _ hj, hblk j (by omega),
+      TwoHash.KBlock.ofBytes, Vector.getElem_ofFn]
+  · change (KState.toRpm v).2[j] = (KState.toRpm s).2[j]
+    rw [toRpm_snd _ _ hj, toRpm_snd _ _ hj, hout _ (by omega) (by omega)]
+
+/-! ## The padding -/
+
+theorem length_padBlock (first : UInt8) (data : List UInt8) (h : data.length < 136) :
+    (padBlock first data).length = 136 := by
+  simp only [padBlock, List.length_modify, List.length_append, List.length_replicate, rate]
+  omega
+
+theorem padBytes_eq_padBlock (first : UInt8) (data : List UInt8) (h : data.length < 136) :
+    TwoHash.padBytes first data = padBlock first data := by
+  have hm : data.length % 136 = data.length := Nat.mod_eq_of_lt h
+  unfold TwoHash.padBytes
+  simp only [hm]
+  apply List.ext_getElem?
+  intro j
+  simp only [padBlock, rate, padLast, List.getElem?_modify]
+  rcases Nat.lt_or_ge j data.length with hj | hj
+  · have h1 : ¬ data.length = j := by omega
+    have h2 : ¬ 136 - 1 = j := by omega
+    rw [apply_ite (fun l : List UInt8 ↦ l[j]?)]
+    simp [List.getElem?_append_left hj, h1, h2]
+  obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_le hj
+  rw [apply_ite (fun l : List UInt8 ↦ l[data.length + k]?)]
+  simp only [List.append_assoc, List.getElem?_append_right hj, Nat.add_sub_cancel_left,
+    List.getElem?_replicate]
+  by_cases h135 : data.length = 135
+  · rcases k with _ | k <;> simp [h135]
+  · rcases k with _ | k
+    · simp [h, h135]
+      omega
+    · have e1 : (136 - 1 = data.length + (k + 1)) = (k = 134 - data.length) := propext (by omega)
+      have e2 : (data.length = data.length + (k + 1)) = False := eq_false (by omega)
+      simp only [h135, e1, e2, ↓reduceIte, List.singleton_append, List.getElem?_cons_succ,
+        List.getElem?_append, List.length_replicate, List.getElem?_replicate]
+      rcases Nat.lt_trichotomy k (134 - data.length) with hk | rfl | hk
+      · simp [hk, show k + 1 < 136 - data.length by omega]
+        omega
+      · simp [show 134 - data.length + 1 < 136 - data.length by omega]
+      · simp only [show ¬ k < 134 - data.length by omega,
+          show ¬ k + 1 < 136 - data.length by omega, ↓reduceIte]
+        exact List.getElem?_eq_none (by simp only [List.length_singleton]; omega)
+
+theorem padBytes_of_le (first : UInt8) (data : List UInt8) (h : 136 ≤ data.length) :
+    TwoHash.padBytes first data = data.take 136 ++ TwoHash.padBytes first (data.drop 136) := by
+  have hm : (data.drop 136).length % 136 = data.length % 136 := by
+    rw [List.length_drop]; omega
+  unfold TwoHash.padBytes
+  rw [hm]
+  split_ifs <;> simp only [List.append_assoc, ← List.append_assoc (data.take 136),
+    List.take_append_drop]
+
+theorem toBlocks_of_le (l : List UInt8) (h : 136 ≤ l.length) :
+    TwoHash.toBlocks l = TwoHash.KBlock.ofBytes (l.take 136) :: TwoHash.toBlocks (l.drop 136) := by
+  match l, h with
+  | b :: bs, _ => rw [TwoHash.toBlocks]
+
+/-! ## The hash over a permutation -/
+
+section Sponge
+
+variable {m : Type → Type} [Monad m] [LawfulMonad m] (π : TwoHash.KState → m TwoHash.KState)
+
+/-- A permutation of the byte states, read on lane states. -/
+def lanePerm : KeccakState → m KeccakState := fun s ↦ KState.ofRpm <$> π (KState.toRpm s)
+
+omit [LawfulMonad m] in
+theorem absorbBlockWith_lanePerm (s : KeccakState) (block : List UInt8) :
+    absorbBlockWith (lanePerm π) s block =
+      KState.ofRpm <$> π (absorb (KState.toRpm s) (TwoHash.KBlock.ofBytes block)) := by
+  rw [absorbBlockWith, lanePerm, toRpm_absorbInput]
+
+theorem absorbWith_lanePerm (first : UInt8) :
+    ∀ (n : ℕ) (s : KeccakState) (data : List UInt8), data.length / 136 = n →
+    absorbWith (lanePerm π) first n s data =
+      KState.ofRpm <$> absorbAll π (KState.toRpm s)
+        (TwoHash.toBlocks (TwoHash.padBytes first data))
+  | 0, s, data, h => by
+    have hl : data.length < 136 := by omega
+    rw [padBytes_eq_padBlock first data hl,
+      toBlocks_of_le _ (by rw [length_padBlock _ _ hl]),
+      List.take_of_length_le (by rw [length_padBlock _ _ hl]),
+      List.drop_of_length_le (by rw [length_padBlock _ _ hl])]
+    simp only [absorbWith, absorbBlockWith_lanePerm, absorbAll_cons, TwoHash.toBlocks,
+      absorbAll_nil, bind_pure]
+  | n + 1, s, data, h => by
+    have hl : 136 ≤ data.length := by omega
+    have hd : (data.drop 136).length / 136 = n := by rw [List.length_drop]; omega
+    have h136 : (data.take 136).length = 136 := by rw [List.length_take]; omega
+    rw [padBytes_of_le first data hl,
+      toBlocks_of_le _ (by rw [List.length_append, h136]; omega),
+      List.take_append_of_le_length (by rw [h136]), List.take_take, Nat.min_self,
+      List.drop_append_of_le_length (by rw [h136]),
+      List.drop_of_length_le (by rw [h136]), List.nil_append]
+    simp only [absorbWith, absorbBlockWith_lanePerm, absorbAll_cons, bind_map_left,
+      map_bind, rate]
+    refine bind_congr fun y ↦ ?_
+    rw [absorbWith_lanePerm first n _ _ hd, toRpm_ofRpm]
+
+theorem leLane_append_left (l r : List UInt8) (i : ℕ) (h : 8 * i + 8 ≤ l.length) :
+    littleEndianLane (l ++ r) i = littleEndianLane l i := by
+  unfold littleEndianLane
+  refine List.foldl_ext _ _ _ fun a k hk ↦ ?_
+  simp only [List.mem_range] at hk
+  rw [List.getD_append _ _ _ _ (by omega)]
+
+omit [LawfulMonad m] in
+theorem rateBytes_eq (s : KeccakState) : rateBytes s = (KState.toRpm s).1.1 := by
+  refine Vector.ext fun j hj ↦ ?_
+  rw [toRpm_fst_fst _ _ hj, rateBytes, Vector.getElem_ofFn, lane_eq_getElem _ _ (by omega)]
+
+omit [LawfulMonad m] in
+theorem rateBytes_ofRpm (y : TwoHash.KState) : rateBytes (KState.ofRpm y) = y.1.1 := by
+  rw [rateBytes_eq, toRpm_ofRpm]
+
+omit [LawfulMonad m] in
+theorem cons_getD (a d : TwoHash.RateBytes) (l : List TwoHash.RateBytes) (i : ℕ) :
+    (Fin.cons a (fun j : Fin (i + 1) ↦ l.getD j.val d) : Fin (i + 1 + 1) → TwoHash.RateBytes) =
+      fun j : Fin (i + 1 + 1) ↦ (a :: l).getD j.val d := by
+  funext j
+  refine Fin.cases ?_ (fun j ↦ ?_) j
+  · simp
+  · simp
+
+theorem squeezeV_lanePerm : ∀ (i : ℕ) (y : TwoHash.KState),
+    TwoHash.squeezeV (lanePerm π) i (KState.ofRpm y) =
+      (fun (l : List TwoHash.RateBytes) (j : Fin (i + 1)) ↦
+          l.getD j.val (Vector.replicate 136 0)) <$>
+        TwoHash.squeezeB π i y
+  | 0, y => by
+    simp only [TwoHash.squeezeV, TwoHash.squeezeB, rateBytes_ofRpm, map_pure]
+    congr 1
+    funext j
+    simp [Fin.eq_zero j]
+  | i + 1, y => by
+    simp only [TwoHash.squeezeV, TwoHash.squeezeB, lanePerm, toRpm_ofRpm, bind_map_left,
+      rateBytes_ofRpm, map_bind, map_pure]
+    refine bind_congr fun y' ↦ ?_
+    rw [squeezeV_lanePerm i y', bind_map_left]
+    refine bind_congr fun l ↦ ?_
+    rw [cons_getD]
+
+/-- The hash over a permutation of the lane states is the transfer's sponge over it, on bytes. -/
+theorem xofHashLanes_rpm (msg : TwoHash.XofInput) :
+    TwoHash.xofHashLanes (lanePerm π) msg =
+      TwoHash.XofAnswer.ofList msg <$> TwoHash.xofHashWith π msg := by
+  rcases msg with msg | ⟨msg, i⟩
+  · rw [TwoHash.spongeWith_xof_inl, TwoHash.xofHashLanes,
+      absorbWith_lanePerm π padFirst (msg.length / rate) _ msg rfl, toRpm_zero, bind_map_left,
+      Functor.map_map, map_eq_bind_pure_comp]
+    refine bind_congr fun y ↦ ?_
+    simp only [rateBytes_ofRpm, TwoHash.XofAnswer.ofList, List.headD_cons]
+    rfl
+  · rw [TwoHash.spongeWith_xof_inr, TwoHash.xofHashLanes,
+      absorbWith_lanePerm π shakePadFirst (msg.length / rate) _ msg rfl, toRpm_zero,
+      bind_map_left, map_bind]
+    refine bind_congr fun y ↦ ?_
+    exact squeezeV_lanePerm π i y
+
+omit [LawfulMonad m] in
+theorem digestLanes_eq (s : KeccakState) :
+    (#v[Keccak.lane s 0, Keccak.lane s 1, Keccak.lane s 2, Keccak.lane s 3] : Digest256) =
+      Digest256.ofRpm (TwoHash.RateBytes.digest (rateBytes s)) := by
+  have hd : (TwoHash.RateBytes.digest (rateBytes s)).toList = (lanesBytes s.toList).take 32 := by
+    have hlen : (lanesBytes s.toList).length = 200 := by
+      rw [length_lanesBytes, Vector.length_toList]
+    refine List.ext_getElem (by rw [Vector.length_toList, List.length_take, hlen]; omega)
+      fun j h1 h2 ↦ ?_
+    have hj : j < 32 := by rwa [Vector.length_toList] at h1
+    simp only [TwoHash.RateBytes.digest, Vector.toList_ofFn, List.getElem_ofFn, List.getElem_take,
+      rateBytes_eq]
+    rw [toRpm_fst_fst _ _ (by omega), ← lanesBytes_getD s j (by omega),
+      List.getD_eq_getElem _ _ (by omega)]
+  have e : ∀ i (hi : i < 4), littleEndianLane (TwoHash.RateBytes.digest (rateBytes s)).toList i =
+      Keccak.lane s i := by
+    intro i hi
+    rw [hd, lane_eq_getElem _ _ (by omega),
+      ← leLane_append_left _ ((lanesBytes s.toList).drop 32) _
+        (by rw [List.length_take, length_lanesBytes, Vector.length_toList]; omega),
+      List.take_append_drop, leLane_lanesBytes _ _ (by rw [Vector.length_toList]; omega)]
+    simp
+  simp only [Digest256.ofRpm, e 0 (by norm_num), e 1 (by norm_num), e 2 (by norm_num),
+    e 3 (by norm_num)]
+
+/-- The statement's Keccak-256 is the first 32 bytes of the hash's block on a Keccak-256 input. -/
+theorem keccak256With_eq_xof (π' : KeccakState → m KeccakState) (data : List UInt8) :
+    KeccakHash.keccak256With π' data =
+      (fun block : TwoHash.RateBytes ↦ Digest256.ofRpm block.digest) <$>
+        TwoHash.xofHashLanes π' (.inl data) := by
+  simp only [KeccakHash.keccak256With, Lane.keccakAbsorbWith_eq, digestLanes_eq]
+  show _ = (fun block : TwoHash.RateBytes ↦ Digest256.ofRpm block.digest) <$>
+    (absorbWith π' padFirst (data.length / rate) (Vector.replicate 25 0) data >>= fun state ↦
+      (pure (rateBytes state) : m TwoHash.RateBytes))
+  rw [map_bind]
+  refine bind_congr fun state ↦ ?_
+  rw [map_pure]
+
+/-- The statement's SHAKE256 read to `L` bytes is the first `L` bytes of the hash's
+`⌊(L - 1) / 136⌋ + 1` blocks on a SHAKE256 input. -/
+theorem shake256With_eq_xof (π' : KeccakState → m KeccakState) (data : List UInt8) (L : ℕ) :
+    shake256With π' data L =
+      (fun blocks : Fin ((L - 1) / 136 + 1) → TwoHash.RateBytes ↦
+          TwoHash.readBlocks L (List.ofFn blocks)) <$>
+        TwoHash.xofHashLanes π' (.inr (data, (L - 1) / 136)) := by
+  simp only [shake256With, TwoHash.xofHashLanes, rate, TwoHash.readBlocks, TwoHash.squeezeWith_eq,
+    map_eq_bind_pure_comp, Function.comp_def, bind_assoc, pure_bind]
+
+end Sponge
+
+/-! ## A fresh answer through a bijection -/
+
+section Avoiding
+
+variable {S₁ S₂ : Type} [Fintype S₁] [DecidableEq S₁] [SampleableType S₁]
+  [Fintype S₂] [DecidableEq S₂] [SampleableType S₂]
+
+omit [Fintype S₁] [DecidableEq S₁] [SampleableType S₁] [Fintype S₂] [DecidableEq S₂]
+  [SampleableType S₂] in
+theorem mem_map_equiv (e : S₁ ≃ S₂) (l : List S₁) (y : S₂) : y ∈ l.map e ↔ e.symm y ∈ l := by
+  constructor
+  · rintro hm
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hm
+    simpa using ha
+  · intro hm
+    exact List.mem_map.mpr ⟨e.symm y, hm, by simp⟩
+
+theorem uniformAvoiding_map (e : S₁ ≃ S₂) (l : List S₁) :
+    e <$> uniformAvoiding l =ᵈ uniformAvoiding (l.map e) := by
+  by_cases h : ∃ y, y ∉ l
+  · have h' : ∃ y, y ∉ l.map e := by
+      obtain ⟨y, hy⟩ := h
+      exact ⟨e y, fun hm ↦ hy (by simpa using hm)⟩
+    have hcard : (Finset.univ.filter fun y ↦ y ∉ l.map e).card =
+        (Finset.univ.filter fun y ↦ y ∉ l).card := by
+      refine Finset.card_bij (fun y _ ↦ e.symm y) (fun y hy ↦ ?_) (fun _ _ _ _ h ↦ by simpa using h)
+        (fun y hy ↦ ⟨e y, ?_, by simp⟩)
+      · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hy ⊢
+        exact fun hm ↦ hy (by simpa using List.mem_map_of_mem (f := e) hm)
+      · simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hy ⊢
+        simpa using hy
+    refine evalDistEq_iff_forall_prEvent_eq_output.mpr fun y ↦ ?_
+    rw [prEvent_map]
+    have e1 := prEvent_uniformAvoiding h (fun x ↦ e x = y)
+    have e2 := prEvent_uniformAvoiding h' (fun x ↦ x = y)
+    rw [e1, e2, hcard]
+    congr 2
+    by_cases hy : y ∈ l.map e
+    · have hy' : e.symm y ∈ l := (mem_map_equiv e l y).mp hy
+      rw [Finset.card_eq_zero.mpr, Finset.card_eq_zero.mpr] <;>
+        refine Finset.eq_empty_of_forall_notMem fun x hx ↦ ?_ <;>
+        simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx
+      · exact hx.1 (hx.2 ▸ hy)
+      · exact hx.1 (by rw [← e.symm_apply_apply x, hx.2]; exact hy')
+    · have hy' : e.symm y ∉ l := fun hm ↦ hy ((mem_map_equiv e l y).mpr hm)
+      rw [Finset.card_eq_one.mpr ⟨y, ?_⟩, Finset.card_eq_one.mpr ⟨e.symm y, ?_⟩]
+      · ext x
+        simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+        constructor
+        · rintro ⟨-, rfl⟩; simp
+        · rintro rfl; exact ⟨hy', by simp⟩
+      · ext x
+        simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+        constructor
+        · rintro ⟨-, rfl⟩; rfl
+        · rintro rfl; exact ⟨hy, rfl⟩
+  · have h' : ¬ ∃ y, y ∉ l.map e := by
+      rintro ⟨y, hy⟩
+      exact h ⟨e.symm y, fun hm ↦ hy (by simpa using List.mem_map_of_mem (f := e) hm)⟩
+    simp only [uniformAvoiding, h, h', ↓reduceDIte]
+    exact SampleableType.map_uniformSample_evalDistEq_of_bijective e.bijective
+
+end Avoiding
+
+/-! ## The lazily sampled permutation through a bijection -/
+
+section Perm
+
+variable {S₁ S₂ : Type} [Fintype S₁] [DecidableEq S₁] [SampleableType S₁]
+  [Fintype S₂] [DecidableEq S₂] [SampleableType S₂]
+
+def logMap (f : S₂ → S₁) (E : PermutationEdges S₂) : PermutationEdges S₁ :=
+  E.map fun p ↦ (f p.1, f p.2)
+
+def mapQ (e : S₁ ≃ S₂) : PermutationQuery S₁ → PermutationQuery S₂
+  | .forward x => .forward (e x)
+  | .inverse y => .inverse (e y)
+
+omit [Fintype S₁] [SampleableType S₁] [Fintype S₂] [SampleableType S₂] in
+theorem fwdLookup_logMap (e : S₁ ≃ S₂) (E : PermutationEdges S₂) (x : S₁) :
+    forwardLookup (logMap e.symm E) x = (forwardLookup E (e x)).map e.symm := by
+  induction E with
+  | nil => rfl
+  | cons p E ih =>
+    obtain ⟨a, b⟩ := p
+    by_cases h : a = e x
+    · subst h; simp [logMap, forwardLookup]
+    · have h' : ¬ e.symm a = x := fun h' ↦ h (by rw [← h']; simp)
+      simp only [logMap, List.map_cons, forwardLookup, h, h', ↓reduceIte] at ih ⊢
+      exact ih
+
+omit [Fintype S₁] [SampleableType S₁] [Fintype S₂] [SampleableType S₂] in
+theorem invLookup_logMap (e : S₁ ≃ S₂) (E : PermutationEdges S₂) (y : S₁) :
+    inverseLookup (logMap e.symm E) y = (inverseLookup E (e y)).map e.symm := by
+  induction E with
+  | nil => rfl
+  | cons p E ih =>
+    obtain ⟨a, b⟩ := p
+    by_cases h : b = e y
+    · subst h; simp [logMap, inverseLookup]
+    · have h' : ¬ e.symm b = y := fun h' ↦ h (by rw [← h']; simp)
+      simp only [logMap, List.map_cons, inverseLookup, h, h', ↓reduceIte] at ih ⊢
+      exact ih
+
+theorem lazyPerm_relabel (e : S₁ ≃ S₂) (q : PermutationQuery S₁) (E : PermutationEdges S₂) :
+    Prod.map e.symm (logMap e.symm) <$> (lazyRandomPermutation (mapQ e q)).run E =ᵈ
+      (lazyRandomPermutation q).run (logMap e.symm E) := by
+  cases q with
+  | forward x =>
+    simp only [mapQ, lazyRandomPermutation, StateT.run_mk, fwdLookup_logMap]
+    rcases h : forwardLookup E (e x) with _ | y
+    · simp only [Option.map_none, Functor.map_map]
+      have hl : (logMap e.symm E).map Prod.snd = (E.map Prod.snd).map e.symm := by
+        simp [logMap, Function.comp_def]
+      rw [hl]
+      refine EvalDistEq.trans ?_ ((uniformAvoiding_map e.symm _).map
+        fun y ↦ (y, (x, y) :: logMap e.symm E))
+      rw [Functor.map_map]
+      simp [logMap]
+    · simp
+  | inverse y =>
+    simp only [mapQ, lazyRandomPermutation, StateT.run_mk, invLookup_logMap]
+    rcases h : inverseLookup E (e y) with _ | x
+    · simp only [Option.map_none, Functor.map_map]
+      have hl : (logMap e.symm E).map Prod.fst = (E.map Prod.fst).map e.symm := by
+        simp [logMap, Function.comp_def]
+      rw [hl]
+      refine EvalDistEq.trans ?_ ((uniformAvoiding_map e.symm _).map
+        fun x ↦ (x, (x, y) :: logMap e.symm E))
+      rw [Functor.map_map]
+      simp [logMap]
+    · simp
+
+end Perm
+
+/-! ## Stateful computations related through a projection of the state -/
+
+section StRel
+
+variable {σ₁ σ₂ α β : Type}
+
+/-- Two stateful computations that agree in distribution through a projection of their states. -/
+def StRel (proj : σ₁ → σ₂) (m₁ : StateT σ₁ ProbComp α) (m₂ : StateT σ₂ ProbComp α) : Prop :=
+  ∀ s, Prod.map id proj <$> m₁.run s =ᵈ m₂.run (proj s)
+
+theorem StRel.pure (proj : σ₁ → σ₂) (a : α) :
+    StRel proj (pure a : StateT σ₁ ProbComp α) (pure a) := fun s ↦ by
+  simp only [StateT.run_pure, map_pure, Prod.map_apply, id_eq]
+  exact EvalDistEq.rfl
+
+theorem StRel.bind {proj : σ₁ → σ₂} {m₁ : StateT σ₁ ProbComp α} {m₂ : StateT σ₂ ProbComp α}
+    {k₁ : α → StateT σ₁ ProbComp β} {k₂ : α → StateT σ₂ ProbComp β} (h : StRel proj m₁ m₂)
+    (hk : ∀ a, StRel proj (k₁ a) (k₂ a)) : StRel proj (m₁ >>= k₁) (m₂ >>= k₂) := fun s ↦ by
+  simp only [StateT.run_bind, map_bind]
+  calc (m₁.run s >>= fun z ↦ Prod.map id proj <$> (k₁ z.1).run z.2)
+      =ᵈ (m₁.run s >>= fun z ↦ (k₂ z.1).run (proj z.2)) :=
+        EvalDistEq.bind_right _ fun z ↦ hk z.1 z.2
+    _ = ((Prod.map id proj <$> m₁.run s) >>= fun z ↦ (k₂ z.1).run z.2) := by
+        rw [bind_map_left]; rfl
+    _ =ᵈ (m₂.run (proj s) >>= fun z ↦ (k₂ z.1).run z.2) := EvalDistEq.bind_left (h s) _
+
+theorem StRel.map {proj : σ₁ → σ₂} {m₁ : StateT σ₁ ProbComp α} {m₂ : StateT σ₂ ProbComp α}
+    (h : StRel proj m₁ m₂) (f : α → β) : StRel proj (f <$> m₁) (f <$> m₂) := fun s ↦ by
+  simp only [StateT.run_map, Functor.map_map]
+  have := (h s).map (Prod.map f id)
+  simp only [Functor.map_map] at this
+  exact this
+
+theorem absorbAll_rel {proj : σ₁ → σ₂} (π₁ : TwoHash.KState → StateT σ₁ ProbComp TwoHash.KState)
+    (π₂ : TwoHash.KState → StateT σ₂ ProbComp TwoHash.KState) (h : ∀ x, StRel proj (π₁ x) (π₂ x)) :
+    ∀ (st : TwoHash.KState) (bs : List TwoHash.KBlock),
+      StRel proj (absorbAll π₁ st bs) (absorbAll π₂ st bs)
+  | st, [] => StRel.pure proj st
+  | st, B :: bs => by
+    rw [absorbAll_cons, absorbAll_cons]
+    exact StRel.bind (h _) fun y ↦ absorbAll_rel π₁ π₂ h y bs
+
+theorem absorbStates_rel {proj : σ₁ → σ₂} (π₁ : TwoHash.KState → StateT σ₁ ProbComp TwoHash.KState)
+    (π₂ : TwoHash.KState → StateT σ₂ ProbComp TwoHash.KState)
+    (h : ∀ x, StRel proj (π₁ x) (π₂ x)) :
+    ∀ (st : TwoHash.KState) (bs : List TwoHash.KBlock),
+      StRel proj (TwoHash.absorbStates π₁ st bs) (TwoHash.absorbStates π₂ st bs)
+  | st, [] => StRel.pure proj []
+  | st, B :: bs => by
+    rw [TwoHash.absorbStates_cons, TwoHash.absorbStates_cons]
+    exact StRel.bind (h _) fun y ↦ StRel.bind (absorbStates_rel π₁ π₂ h y bs) fun ys ↦
+      StRel.pure proj (y :: ys)
+
+end StRel
+
+theorem ofRpm_zero : KState.ofRpm TwoHash.KState.zero = Vector.replicate 25 0 := by
+  rw [← toRpm_zero, ofRpm_toRpm]
+
+/-! ## The model on lanes and on bytes -/
+
+abbrev projLog : PermutationEdges TwoHash.KState → PermutationEdges KeccakState := logMap stateEquiv.symm
+
+theorem fwd_rel (x : TwoHash.KState) :
+    StRel projLog (lazyRandomPermutation (.forward x))
+      (KState.toRpm <$> lazyRandomPermutation (S := KeccakState) (.forward (KState.ofRpm x))) := by
+  intro s
+  have h := (lazyPerm_relabel stateEquiv (.forward (KState.ofRpm x)) s).map (Prod.map KState.toRpm id)
+  simp only [mapQ, stateEquiv_apply, Functor.map_map] at h
+  rw [toRpm_ofRpm] at h
+  have e : (fun a ↦ Prod.map KState.toRpm id (Prod.map (⇑stateEquiv.symm)
+      (logMap ⇑stateEquiv.symm) a)) = Prod.map id projLog := by
+    funext p
+    obtain ⟨a, b⟩ := p
+    simp only [Prod.map_apply, stateEquiv_symm_apply, toRpm_ofRpm, id_eq]
+  rw [e] at h
+  rw [StateT.run_map]
+  exact h
+
+theorem toBytes_eq_toRpm (d : Digest256) : d.toBytes = Digest256.toRpm d := by
+  apply Vector.toList_inj.mp
+  rw [toList_digestToRpm]
+  simp [Digest256.toBytes, digestBytes, lanesBytes]
+
+theorem toBytes_ofRpm (d : DigestBytes) : (Digest256.ofRpm d).toBytes = d := by
+  rw [toBytes_eq_toRpm, digestToRpm_ofRpm]
+
+end Common.TwoHash.Lanes
+
+namespace Common.TwoHash
+
+
+open Common.TwoHash.Lanes Common.TwoHash.Lane LeanVM.Semantics LeanVM.Protocol
+open LeanVM.Semantics.Keccak (lane)
+open LeanVM.Protocol.KeccakHash
+  (rate padFirst padLast littleEndianLane absorbBlockWith wordBytes digestBytes keccak256With)
+
+/-- A game of the model with its permutation queries read on bytes. -/
+def relabel : QueryImpl KSpecH (OracleComp KSpecB)
+  | .inl n => liftM (KSpecB.query (.inl n))
+  | .inr (.inl m) => XofAnswer.ofList m <$> liftM (KSpecB.query (.inr (.inl m)))
+  | .inr (.inr q) => KState.ofRpm <$> liftM (KSpecB.query (.inr (.inr (mapQ stateEquiv q))))
+
+theorem lazyPerm_eq_lanePerm :
+    (fun x ↦ lazyRandomPermutation (.forward x) : KeccakState →
+        StateT (PermutationEdges KeccakState) ProbComp KeccakState) =
+      lanePerm (fun x ↦ KState.toRpm <$> lazyRandomPermutation (S := KeccakState)
+        (.forward (KState.ofRpm x))) := by
+  funext s
+  simp only [lanePerm, Functor.map_map]
+  rw [ofRpm_toRpm]
+  simp only [ofRpm_toRpm, id_map']
+
+theorem relabel_step (t : KSpecH.Domain) (s : PermutationEdges KState) :
+    Prod.map id projLog <$> ((realImpl xofPadding KState.zero ∘ₛ relabel) t).run s =ᵈ
+      (kImplH t).run (projLog s) := by
+  rcases t with n | m | q
+  · simp only [QueryImpl.apply_compose, relabel, simulateQ_spec_query, realImpl, kImplH]
+    simp only [liftM, monadLift, MonadLift.monadLift, StateT.run_lift, map_bind, map_pure,
+      Prod.map_apply, id_eq]
+    exact EvalDistEq.rfl
+  · simp only [QueryImpl.apply_compose, relabel, simulateQ_map, simulateQ_spec_query, realImpl,
+      kImplH]
+    rw [lazyPerm_eq_lanePerm, xofHashLanes_rpm]
+    exact (StRel.map (StRel.map (absorbStates_rel _ _ fwd_rel _ _) _) _) s
+  · simp only [QueryImpl.apply_compose, relabel, simulateQ_map, simulateQ_spec_query, realImpl,
+      kImplH]
+    have h := lazyPerm_relabel stateEquiv q s
+    rw [StateT.run_map, Functor.map_map]
+    exact h
+
+/-- A game of the model on lanes and the game read on bytes have one distribution. -/
+theorem runK_relabel {α : Type} (G : OracleComp KSpecH α) :
+    runKH G =ᵈ runKB (simulateQ relabel G) := by
+  have h := map_run_simulateQ_evalDistEq_of_inv (realImpl xofPadding KState.zero ∘ₛ relabel)
+    kImplH (fun _ ↦ True) projLog (fun _ _ _ _ _ ↦ trivial) (fun t s _ ↦ relabel_step t s) G []
+    trivial
+  have h2 := h.map Prod.fst
+  simp only [Functor.map_map] at h2
+  rw [runKH, runKB, realGame, StateT.run'_eq, StateT.run'_eq, ← QueryImpl.simulateQ_compose]
+  exact h2.symm
+
+theorem isWeightBound_relabel' (w : KSpecH.Domain → ℕ) (w' : KSpecB.Domain → ℕ)
+    (h0 : ∀ n, w' (.inl n) ≤ w (.inl n)) (h1 : ∀ m, w' (.inr (.inl m)) ≤ w (.inr (.inl m)))
+    (h2 : ∀ q, w' (.inr (.inr (mapQ stateEquiv q))) ≤ w (.inr (.inr q))) {α : Type}
+    {G : OracleComp KSpecH α} {Q : ℕ} (h : QueryCostAtMost G w Q) :
+    QueryCostAtMost (simulateQ relabel G) w' Q := by
+  induction G using OracleComp.inductionOn generalizing Q with
+  | pure a => trivial
+  | query_bind t k ih =>
+    rw [isWeightBound_query_bind_iff] at h
+    rw [simulateQ_query_bind]
+    rcases t with n | m | q
+    · change QueryCostAtMost (liftM (KSpecB.query (.inl n)) >>= fun u ↦ simulateQ relabel (k u))
+        w' Q
+      exact (isWeightBound_query_bind_iff _ _ _ _).mpr
+        ⟨(h0 n).trans h.1, fun u ↦ (ih u (h.2 u)).mono (by have := h0 n; omega)⟩
+    · change QueryCostAtMost ((XofAnswer.ofList m <$>
+        liftM (KSpecB.query (.inr (.inl m)))) >>= fun u ↦ simulateQ relabel (k u)) w' Q
+      rw [bind_map_left]
+      exact (isWeightBound_query_bind_iff _ _ _ _).mpr
+        ⟨(h1 m).trans h.1, fun u ↦ (ih _ (h.2 _)).mono (by have := h1 m; omega)⟩
+    · change QueryCostAtMost ((KState.ofRpm <$>
+        liftM (KSpecB.query (.inr (.inr (mapQ stateEquiv q))))) >>= fun u ↦
+          simulateQ relabel (k u)) w' Q
+      rw [bind_map_left]
+      exact (isWeightBound_query_bind_iff _ _ _ _).mpr
+        ⟨(h2 q).trans h.1, fun u ↦ (ih _ (h.2 _)).mono (by have := h2 q; omega)⟩
+
+/-- A game on bytes makes the permutation calls of the game on lanes. -/
+theorem isWeightBound_relabel {α : Type} {G : OracleComp KSpecH α} {Q : ℕ}
+    (h : QueryCostAtMost G permCallsH Q) : QueryCostAtMost (simulateQ relabel G) permCallsB Q :=
+  isWeightBound_relabel' permCallsH permCallsB (fun _ ↦ le_rfl) (fun _ ↦ le_rfl)
+    (fun q ↦ by cases q <;> exact le_rfl) h
+
+def relabelAdv {X β : Type} (A : X → OracleComp KSpecH β) : X → OracleComp KSpecB β :=
+  fun x ↦ simulateQ relabel (A x)
+
+end Common.TwoHash

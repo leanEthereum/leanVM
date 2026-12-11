@@ -21,7 +21,11 @@ ROOT = os.path.normpath(os.path.join(HERE, '..', '..', 'LeanVM', 'Guest'))
 OUT = os.path.join(ROOT, 'CoreMode', 'Gen')
 # the caller: its stable name, its entries and bound parameters
 import fnrules  # noqa: E402
-ORIGIN, = fnrules.table('ANY_ORIGIN')
+_ORIGINS = sorted(fnrules.table('ANY_ORIGIN') or ())
+if len(_ORIGINS) != 1:
+    genfiles.keep_going('anylink: not one caller (ANY_ORIGIN) but %r' % _ORIGINS)
+    sys.exit(0)
+ORIGIN, = _ORIGINS
 UE, UL = (fnrules.param(ORIGIN, p) for p in fnrules.table('ANY_PARAMS')[ORIGIN])
 
 

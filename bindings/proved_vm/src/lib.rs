@@ -1,9 +1,9 @@
 //! Internal bridge to the formally verified leanVM verifier assembly (`leanvm_verify`).
-//! It builds only for Linux `x86_64` and `aarch64`: on other targets `lean-pq` does not depend on it
-//! and runs `crates/verifier`.
+//! It builds only for 64-bit little-endian Linux `x86_64` and `aarch64`: on other targets
+//! `lean-pq` does not depend on it and runs `crates/verifier`.
 
 #[cfg(not(proved_vm_asm))]
-compile_error!("proved-vm builds only for Linux x86_64 and aarch64");
+compile_error!("proved-vm builds only for 64-bit little-endian Linux x86_64 and aarch64");
 
 /// Whether this target links and runs the formally verified `leanvm_verify` assembly.
 pub const USING_PROVED_ASM: bool = cfg!(proved_vm_asm);

@@ -718,7 +718,7 @@ version = "0.1.0"
 
 [[package]]
 name = "lean-pq"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "aggregation",
  "allocator",
@@ -735,7 +735,7 @@ dependencies = [
 
 [[package]]
 name = "lean-pq-native"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "lean-pq",
  "proved-sphincs",
@@ -743,7 +743,7 @@ dependencies = [
 
 [[package]]
 name = "lean-pq-node"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "lean-pq",
  "napi",
@@ -963,7 +963,7 @@ dependencies = [
 
 [[package]]
 name = "py-lean-pq"
-version = "0.22.0"
+version = "0.23.0"
 dependencies = [
  "lean-pq",
  "pyo3",

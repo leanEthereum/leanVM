@@ -6,15 +6,11 @@ namespace Ingest
 
 open Lean
 
-/-- The bytes of a data label's items, or `none` if an item is a data word. -/
-meta def datumBytes (items : Array Datum) : Option (List UInt8) :=
-  items.foldl (fun acc d => match acc, d with
-    | some bs, .bytes b => some (bs ++ b.toList)
-    | _, _ => none) (some [])
-
-/-- The 24 bytes of the layer heights table: the 64-bit words 8, 8 and 10, little-endian. -/
-meta def layerHeightsBytes : List UInt8 :=
-  [8, 8, 10].flatMap fun (v : Nat) => (List.range 8).map fun i => (v >>> (8 * i)).toUInt8
+/-- The length of a byte-only data label, or `none` if an item is a data word. -/
+meta def datumByteCount (items : Array Datum) : Option Nat :=
+  items.foldlM (fun n d => match d with
+    | .bytes bs => some (n + bs.size)
+    | .word .. => none) 0
 
 /-- A scheme's data labels by use. A block (`blockStarts`) whose last directive refers to a panic entry is
 a panic path. The first component holds the data labels the core functions refer to outside panic paths,
@@ -59,28 +55,29 @@ meta def deadLabelsSrc {I C : Type} (s : Scheme I C) (tables : String) (live pan
       entry) refer to. A linked ELF may place them anywhere. -/\n" ++
     s!"@[expose] public def deadLabels : List String :=\n  [ {deadSrc} ]\n\n"
 
-/-- The source of `<ns>/Rodata/Names.lean` for the leanSPHINCS scheme `s`: the labels of its two
-tables and its dead labels (`dataLabelUses`, `deadLabelsSrc`).
-
-The two data labels referred to outside panic paths are the tables: the layer heights table is the one
-whose bytes are `layerHeightsBytes`, the round constants table the other one (`Common.rc_data` and
-`Sphincs.lh_data` check both contents). -/
+/-- The source of `<ns>/Rodata/Names.lean` for the leanSPHINCS scheme `s`: the labels of its
+round constants (192 bytes), optional framed context (`Sphincs.frame`), and dead labels. These
+tables are the only data labels the core functions refer to outside panic paths. -/
 meta def rodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (arch : Arch I C) (s : Scheme I C) : Except String String := do
   let (live, panicOnly) := dataLabelUses arch s
   let tables := s.rodata.filter fun (l, _) => live.contains l
-  let (lh, rc) ← match tables.toList.partition fun (_, items) => datumBytes items == some layerHeightsBytes with
-    | ([(lh, _)], [(rc, _)]) => pure (lh, rc)
-    | _ => throw s!"{s.name}: expected the round constants and layer heights tables outside panic paths, found {live}"
+  let (rcs, others) := tables.toList.partition fun (_, items) => datumByteCount items == some 192
+  let [(rc, _)] := rcs
+    | throw s!"{s.name}: expected one 192-byte table outside panic paths, the round constants, found {rcs.map (·.1)}"
+  let frameSrc ← match others with
+    | [] => pure ""
+    | [(f, _)] => pure (s!"/-- The label of the framed context in rustc's assembly. -/\n" ++
+        s!"@[expose] public def frameLabel : String := {← symbolOf s f}\n\n")
+    | _ => throw s!"{s.name}: expected at most one further table outside panic paths, found {others.map (·.1)}"
+  let deadSrc ← deadLabelsSrc s "tables" live panicOnly
   return header "# The leanSPHINCS program's `.rodata` tables and dead labels\n\n\
       Written by `rustc/ingest/wrappers.sh` from committed rustc assembly. `wrappers.sh --check` fails\n\
       when this file is stale." [s!"{arch.ns}.Code.Sphincs.Names"] ++
     s!"namespace {arch.ns}\n\n" ++
     s!"/-- The label of the Keccak round constants in rustc's assembly. `Common.rc_data` checks that the table at it holds them. -/\n" ++
     s!"@[expose] public def roundConstantsLabel : String := {← symbolOf s rc}\n\n" ++
-    s!"/-- The label of the layer heights in rustc's assembly. `Sphincs.lh_data` checks that the table at it holds them. -/\n" ++
-    s!"@[expose] public def layerHeightsLabel : String := {← symbolOf s lh}\n\n" ++
-    (← deadLabelsSrc s "two tables" live panicOnly) ++
+    frameSrc ++ deadSrc ++
     s!"end {arch.ns}\n"
 
 /-- The source of `<ns>/Rodata/Names.lean` for the leanVM scheme `s`: the labels of the tables its
@@ -100,17 +97,23 @@ meta def vmRodataNamesSource {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (← deadLabelsSrc s "tables" live panicOnly) ++
     s!"end {arch.ns}\n"
 
-/-- Write the committed wrapper of each module ingested from the assembly `asm` (relative to the working
-directory, a package's) for `schemes`, named by the table `names`, and `<ns>/Rodata/Names.lean` for the
-last scheme. -/
+/-- Write the committed wrapper of each module ingested from the assembly `asm` (relative to the
+package directory), using the given schemes, naming table and measured alignments. Write
+`<ns>/Rodata/Names.lean` for the last scheme. -/
 public meta def writeWrappers {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (adapter command : String) (asm : String) (schemes : Array String)
-    (names : Option String) (args : List String) (emptyAligns : Option System.FilePath := none) : IO UInt32 := do
+    (names : Option String) (args : List String) (emptyAligns : Option System.FilePath := none)
+    (zeroAlignsFile : Option System.FilePath := none) : IO UInt32 := do
   let [out] := args | throw <| IO.userError "expected an output directory"
   initSearchPath (← findSysroot)
   let env ← importModules #[{ module := base.syntaxModule.toName }] {}
   let ns := base.ns
-  let arch := { base with labels := labelsFor schemes }
+  let zeroAligns ← match zeroAlignsFile with
+    | some file => do
+      let text ← IO.FS.readFile file
+      some <$> IO.ofExcept (parseZeroAligns text)
+    | none => pure base.zeroAligns
+  let arch := { base with labels := labelsFor schemes, zeroAligns }
   let assembly ← readAssembly asm emptyAligns
   let names ← match names with
     | some file => readNames file

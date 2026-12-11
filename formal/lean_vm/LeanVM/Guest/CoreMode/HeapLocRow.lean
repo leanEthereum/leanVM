@@ -78,7 +78,7 @@ theorem runsL_stop : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {t : ℕ} {s : Stm
 theorem runsS_stop : ∀ {p : ℕ} {s0 : Stmt} {t : ℕ} {s : Stmt} {c' : Ctx},
     AtS p s0 t s c' → RunsS σ p s0 t → ¬ Falls (walk1 σ s) →
       (∀ q, RunsS σ p s0 q → q < t + size s) ∧ ¬ Falls (walk1 σ s0)
-  | p, .ite x z n, t, s, c', .zero h, hr, hs => by
+  | p, _, t, s, c', @AtS.zero _ x z n _ _ _ h, hr, hs => by
       have := atL_range h
       simp only [RunsS] at hr
       rcases hr with rfl | ⟨h0, hr⟩ | ⟨-, hr⟩
@@ -91,7 +91,7 @@ theorem runsS_stop : ∀ {p : ℕ} {s0 : Stmt} {t : ℕ} {s : Stmt} {c' : Ctx},
         · exact hq q hq'
         · exact absurd h0 h1
       · have := runsL_range hr; omega
-  | p, .ite x z n, t, s, c', .nonzero h, hr, hs => by
+  | p, _, t, s, c', @AtS.nonzero _ x z n _ _ _ h, hr, hs => by
       have := atL_range h
       simp only [RunsS] at hr
       rcases hr with rfl | ⟨-, hr⟩ | ⟨h0, hr⟩
@@ -104,7 +104,7 @@ theorem runsS_stop : ∀ {p : ℕ} {s0 : Stmt} {t : ℕ} {s : Stmt} {c' : Ctx},
         · omega
         · exact absurd h1 h0
         · exact hq q hq'
-  | p, .match_ x arms, t, s, c', .arm h, hr, hs => by
+  | p, _, t, s, c', @AtS.arm _ x arms _ _ _ h, hr, hs => by
       have := atA_range h
       simp only [RunsS] at hr
       rcases hr with rfl | hr

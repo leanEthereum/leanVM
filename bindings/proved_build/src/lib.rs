@@ -23,8 +23,8 @@ pub struct Build {
 }
 
 impl Build {
-    /// The build of the crate whose assembly sets `cfg(<cfg>)`, or `None` when the target is not
-    /// Linux on `x86_64` or `aarch64`, which link no assembly.
+    /// The build of the crate whose assembly sets `cfg(<cfg>)`, or `None` outside 64-bit
+    /// little-endian Linux on `x86_64` or `aarch64`.
     ///
     /// # Panics
     ///
@@ -39,6 +39,8 @@ impl Build {
 
         let arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
         if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("linux")
+            || env::var("CARGO_CFG_TARGET_POINTER_WIDTH").as_deref() != Ok("64")
+            || env::var("CARGO_CFG_TARGET_ENDIAN").as_deref() != Ok("little")
             || !matches!(arch.as_str(), "x86_64" | "aarch64")
         {
             return None;

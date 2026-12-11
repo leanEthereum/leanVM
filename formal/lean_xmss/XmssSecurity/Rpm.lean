@@ -8,12 +8,14 @@ public import XmssSecurity.Proof.ConsistentQueryBound
 public import XmssSecurity.Proof.ForgeryCases
 public import XmssSecurity.Proof.OwnSecondLane
 public import XmssSecurity.Proof.Bridge.Seed
-public import Common.Signature
+public import XmssSecurity.Proof.Bridge.Budget
 public import Statement.LeanXmss
 public import Common.WithHash
 public import Common.AdvBudget
 public import Common.XmssCost
-public import Common.StaticSwap
+public import Common.Rerun
+public import Common.TwoHash.AdvBudget
+public import Common.TwoHash.KeptKey
 public import Common.Transport
 public import LeanXmss.Codec
 public import LeanXmss.Vcv
@@ -58,7 +60,7 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity.CappedChain
 
 variable (table : GlobalChainValueIndex → Digest) (keyView : ProgrammedGlobalChainKeygenView)
-  (edgeHigh : GlobalChainEdgeIndex → Digest)
+  (edgeHigh : GlobalChainEdgeIndex → HighPart)
 
 namespace GlobalHighDirectTracedState
 
@@ -164,7 +166,7 @@ noncomputable def globalFirstLaneExactTracedVerifierImpl :
 noncomputable def globalHighDirectTracedDetailedExecution
     (adversary : Adversary)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+    (edgeHigh : GlobalChainEdgeIndex → HighPart) :
     StateT GlobalHighDirectTracedState
       (OracleComp
         (RevealProbeOracleSimulation.World GlobalChainValueIndex))
@@ -181,7 +183,7 @@ noncomputable def globalHighDirectTracedDetailedExecution
 noncomputable def globalFirstLaneExactTracedDetailedExecution
     (adversary : Adversary)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+    (edgeHigh : GlobalChainEdgeIndex → HighPart) :
     StateT GlobalHighDirectTracedState
       (OracleComp GlobalFirstLaneWorld) (Forgery × Bool) :=
   StateT.mk fun initial => do
@@ -306,7 +308,7 @@ theorem globalFirstLaneErase_exactTracedVerifierImpl
 theorem globalFirstLaneErase_exactTracedDetailedExecution
     (adversary : Adversary)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (state : GlobalHighDirectTracedState) :
     GlobalFirstLaneErases
       ((globalFirstLaneExactTracedDetailedExecution adversary keyView edgeHigh
@@ -343,13 +345,13 @@ theorem globalFirstLaneEncodingHashQuery_validTrace
           state)).run)) :
     firstLaneValidEncodingActions result.2 =
       CappedEncodingMonitor.validActions
-        (if state.cache (Concrete.CacheView.encodingInput secretKey.parameter
+        (if state.cache (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root
             leafIndex (message, randomness)) = none then
           [.sign leafIndex result.1.1]
         else []) := by
   unfold globalFirstLaneEncodingHashQuery at hresult
   cases hcache : state.cache
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex
         (message, randomness)) with
   | some output =>
       simp [hcache, firstLaneValidEncodingActions] at hresult ⊢
@@ -378,14 +380,14 @@ theorem globalFirstLaneEncodingHashQuery_cacheGrowth
         (globalFirstLaneEncodingHashQuery secretKey leafIndex message randomness
           state)).run)) :
     CacheGrowthRepresented
-      (fun payload => Concrete.CacheView.encodingInput secretKey.parameter
+      (fun payload => Concrete.CacheView.encodingInput secretKey.parameter secretKey.root
         leafIndex payload)
       (fun _ output => EncodingMonitor.ObservedAction.sign leafIndex output)
       state.cache result.1.2.cache result.2.encodingActions ∧
     result.1.2.cache
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex
         (message, randomness)) = some result.1.1 := by
-  let sampledInput := Concrete.CacheView.encodingInput secretKey.parameter
+  let sampledInput := Concrete.CacheView.encodingInput secretKey.parameter secretKey.root
     leafIndex (message, randomness)
   unfold globalFirstLaneEncodingHashQuery at hresult
   cases hcache : state.cache sampledInput with
@@ -658,7 +660,7 @@ def GlobalFirstLaneSigningSummary
       FirstLaneOracleSimulation.ActionTrace GlobalChainValueIndex) : Prop :=
   CacheGrowthRepresented
       (fun payload => Concrete.CacheView.encodingInput
-        keyView.secretKey.parameter request.leafIndex payload)
+        keyView.secretKey.parameter keyView.secretKey.root request.leafIndex payload)
       (fun _ output => EncodingMonitor.ObservedAction.sign
         request.leafIndex output)
       state.cache result.1.2.cache result.2.encodingActions ∧
@@ -689,7 +691,7 @@ theorem globalFirstLaneSigningAttempt_summary
       encodedHead.2.encodingActions =
         CappedEncodingMonitor.validActions
           (if state.cache
-              (Concrete.CacheView.encodingInput keyView.secretKey.parameter
+              (Concrete.CacheView.encodingInput keyView.secretKey.parameter keyView.secretKey.root
                 request.leafIndex (request.message, randomness)) = none then
             [.sign request.leafIndex encodedHead.1.1]
           else []) := by
@@ -707,7 +709,7 @@ theorem globalFirstLaneSigningAttempt_summary
       unfold CappedEncodingMonitor.validObservedSignLeafIndices
       rw [htrace']
       by_cases hcache : state.cache
-          (Concrete.CacheView.encodingInput keyView.secretKey.parameter
+          (Concrete.CacheView.encodingInput keyView.secretKey.parameter keyView.secretKey.root
             request.leafIndex (request.message, randomness)) = none
       · simp [hcache, CappedEncodingMonitor.validActions,
           CappedEncodingMonitor.ActionValid, hinvalidDigest,
@@ -740,7 +742,7 @@ theorem globalFirstLaneSigningAttempt_summary
       rw [FirstLaneOracleSimulation.ActionTrace.encodingActions_append,
         hrevealTrace, List.append_nil, htrace']
       by_cases hcache : state.cache
-          (Concrete.CacheView.encodingInput keyView.secretKey.parameter
+          (Concrete.CacheView.encodingInput keyView.secretKey.parameter keyView.secretKey.root
             request.leafIndex (request.message, randomness)) = none
       · simp only [hcache, ite_eq_left]
         change List.Sublist
@@ -822,7 +824,7 @@ theorem globalFirstLaneSigningQuery_cacheGrowth
         (globalFirstLaneSigningQuery keyView request state)).run)) :
     CacheGrowthRepresented
       (fun payload => Concrete.CacheView.encodingInput
-        keyView.secretKey.parameter request.leafIndex payload)
+        keyView.secretKey.parameter keyView.secretKey.root request.leafIndex payload)
       (fun _ output => EncodingMonitor.ObservedAction.sign
         request.leafIndex output)
       state.cache result.1.2.cache result.2.encodingActions := by
@@ -879,7 +881,7 @@ theorem globalFirstLaneHashQuery_observation_mem (hashInput : HashInput)
       (.inl (.inr hashInput) : (OracleWorld + SigningSpec).Domain)
       (state.cache, []) result.1.1 (result.1.2.cache, []) = some observation) :
     observation ∈ result.2.encodingActions := by
-  cases hleafIndex : encodingInputLeafIndex? keyView.secretKey.parameter hashInput with
+  cases hleafIndex : encodingInputLeafIndex? keyView.secretKey.parameter keyView.secretKey.root hashInput with
   | none =>
       by_cases hfresh : state.cache hashInput = none
       <;> simp [encodingObservation?, hfresh, hleafIndex] at hobservation
@@ -915,7 +917,7 @@ theorem globalFirstLaneSigningQuery_observation_mem (request : SignRequest)
   | none => simp [encodingObservation?, houtput] at hobservation
   | some signature =>
       let signedInput := Concrete.CacheView.encodingInput
-        keyView.secretKey.parameter request.leafIndex
+        keyView.secretKey.parameter keyView.secretKey.root request.leafIndex
           (request.message, signature.randomness)
       by_cases hfresh : state.cache signedInput = none
       · cases hfinal : result.1.2.cache signedInput with
@@ -1142,7 +1144,7 @@ theorem globalFirstLaneHashQuery_cache_le (hashInput : HashInput)
           (globalChainValueHighTableOfEdges edgeHigh) keyView.secretKey
             hashInput state)).run)) :
     state.cache ≤ result.1.2.cache := by
-  cases hleafIndex : encodingInputLeafIndex? keyView.secretKey.parameter hashInput with
+  cases hleafIndex : encodingInputLeafIndex? keyView.secretKey.parameter keyView.secretKey.root hashInput with
   | some leafIndex =>
       rw [globalFirstLaneAttackerHashQueryFromHighRun_eq_some _ _ _ _ leafIndex
         hleafIndex] at hresult
@@ -1215,7 +1217,7 @@ theorem simulateQ_eagerTrace_state_cache_le {ι : Type _} {α : Type _}
 theorem globalFirstLaneVerifierHashExecution_simulateQ_cache_le {α : Type _}
     (table : GlobalChainValueIndex → Digest)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp HashSpec α)
     (initialState : GlobalCausalHashState)
     (result : (α × GlobalCausalHashState) ×
@@ -1250,7 +1252,7 @@ theorem concreteVerify_eq_encodingHash_bind_afterDigest
     (signature : Signature) :
     (Concrete.verify publicKey leafIndex message signature :
         OracleComp HashSpec Bool) = (do
-      let digest ← Concrete.encodingHash publicKey.parameter leafIndex message
+      let digest ← Concrete.encodingHash publicKey.parameter publicKey.root leafIndex message
         signature.randomness
       concreteVerificationAfterDigest publicKey leafIndex signature digest) := by
   unfold Concrete.verify concreteVerificationAfterDigest
@@ -1282,15 +1284,14 @@ theorem globalFirstLaneVerifier_eq_hashExecution (forgery : Forgery) :
     rfl
 
 theorem concreteEncodingHash_eq_query
-    (parameter : PublicParameter) (leafIndex : LeafIndex) (message : Message)
+    (parameter : PublicParameter) (root : Digest) (leafIndex : LeafIndex) (message : Message)
     (randomness : Randomness) :
-    (Concrete.encodingHash parameter leafIndex message randomness :
+    (Concrete.encodingHash parameter root leafIndex message randomness :
         OracleComp HashSpec Digest) = (do
       let output ← HasQuery.query (spec := HashSpec)
-        (tweakableHashInput parameter (.encoding leafIndex)
-          (Concrete.encodingPayload message randomness))
+        (Concrete.encodingHashInput parameter root leafIndex message randomness)
       pure (truncateHash output)) := by
-  unfold Concrete.encodingHash Concrete.tweakableHash Concrete.oracleHash
+  unfold Concrete.encodingHash Concrete.oracleHash
   rfl
 
 theorem simulateQ_eagerTrace_query_pure_support_decompose {ι : Type _}
@@ -1337,7 +1338,7 @@ theorem globalFirstLaneEncodingHash_support_decompose
       ((simulateQ (FirstLaneOracleSimulation.eagerTraceImpl table)
         ((simulateQ (fun hashInput => StateT.mk
           (globalFirstLaneVerifierHashExecution keyView edgeHigh hashInput))
-            (Concrete.encodingHash keyView.publicKey.parameter leafIndex message
+            (Concrete.encodingHash keyView.publicKey.parameter keyView.publicKey.root leafIndex message
               randomness : OracleComp HashSpec Digest)).run initialState)
                 ).run)) :
     ∃ queryHead : (HashOutput × GlobalCausalHashState) ×
@@ -1345,14 +1346,14 @@ theorem globalFirstLaneEncodingHash_support_decompose
       queryHead ∈ support
         ((simulateQ (FirstLaneOracleSimulation.eagerTraceImpl table)
           (globalFirstLaneVerifierHashExecution keyView edgeHigh
-            (tweakableHashInput keyView.publicKey.parameter (.encoding leafIndex)
-              (Concrete.encodingPayload message randomness)) initialState)).run) ∧
+            (Concrete.encodingHashInput keyView.publicKey.parameter keyView.publicKey.root leafIndex message
+        randomness) initialState)).run) ∧
       result = ((truncateHash queryHead.1.1, queryHead.1.2), queryHead.2) := by
   rw [concreteEncodingHash_eq_query] at hresult
   obtain ⟨queryHead, hquery, hresultEq⟩ := simulateQ_eagerTrace_query_pure_support_decompose table
     (globalFirstLaneVerifierHashExecution keyView edgeHigh)
-      (tweakableHashInput keyView.publicKey.parameter (.encoding leafIndex)
-        (Concrete.encodingPayload message randomness)) truncateHash
+      (Concrete.encodingHashInput keyView.publicKey.parameter keyView.publicKey.root leafIndex message
+        randomness) truncateHash
       initialState result (mem_of_heq_set hresult rfl HEq.rfl HEq.rfl)
   exact ⟨queryHead, mem_of_heq_set hquery rfl HEq.rfl HEq.rfl, hresultEq⟩
 
@@ -1404,10 +1405,8 @@ theorem globalFirstLaneVerifier_support_decompose_raw
       queryHead ∈ support
         ((simulateQ (FirstLaneOracleSimulation.eagerTraceImpl table)
           (globalFirstLaneVerifierHashExecution keyView edgeHigh
-            (tweakableHashInput keyView.publicKey.parameter
-              (.encoding forgery.leafIndex)
-              (Concrete.encodingPayload forgery.message
-                forgery.signature.randomness)) initialState)).run) ∧
+            (Concrete.encodingHashInput keyView.publicKey.parameter keyView.publicKey.root forgery.leafIndex forgery.message
+        forgery.signature.randomness) initialState)).run) ∧
       tail ∈ support
         ((simulateQ (FirstLaneOracleSimulation.eagerTraceImpl table)
           ((simulateQ (fun hashInput => StateT.mk
@@ -1431,6 +1430,7 @@ theorem globalFirstLaneVerifier_support_decompose_raw
 theorem globalFirstLaneVerifier_support_decompose
     (forgery : Forgery) (initialState : GlobalCausalHashState)
     (hparameter : keyView.publicKey.parameter = keyView.secretKey.parameter)
+    (hroot : keyView.publicKey.root = keyView.secretKey.root)
     (result : (Bool × GlobalCausalHashState) ×
       FirstLaneOracleSimulation.ActionTrace GlobalChainValueIndex)
     (hresult : result ∈ support
@@ -1445,7 +1445,7 @@ theorem globalFirstLaneVerifier_support_decompose
       queryHead ∈ support
         ((simulateQ (FirstLaneOracleSimulation.eagerTraceImpl table)
           (globalFirstLaneAttackerHashQueryAtLeafIndex keyView.secretKey
-            (Concrete.CacheView.encodingInput keyView.secretKey.parameter
+            (Concrete.CacheView.encodingInput keyView.secretKey.parameter keyView.secretKey.root
               forgery.leafIndex
                 (forgery.message, forgery.signature.randomness))
             initialState forgery.leafIndex)).run) ∧
@@ -1461,20 +1461,18 @@ theorem globalFirstLaneVerifier_support_decompose
     globalFirstLaneVerifier_support_decompose_raw table keyView edgeHigh
       forgery initialState result hresult
   let targetInput := Concrete.CacheView.encodingInput
-    keyView.secretKey.parameter forgery.leafIndex
+    keyView.secretKey.parameter keyView.secretKey.root forgery.leafIndex
       (forgery.message, forgery.signature.randomness)
   have hqueryInput :
-      tweakableHashInput keyView.publicKey.parameter
-          (.encoding forgery.leafIndex)
-          (Concrete.encodingPayload forgery.message
-            forgery.signature.randomness) = targetInput := by
-    simp [targetInput, Concrete.CacheView.encodingInput, hparameter]
-  have hleafIndex : encodingInputLeafIndex? keyView.secretKey.parameter targetInput =
+      Concrete.encodingHashInput keyView.publicKey.parameter keyView.publicKey.root forgery.leafIndex forgery.message
+        forgery.signature.randomness = targetInput := by
+    simp [targetInput, Concrete.CacheView.encodingInput, hparameter, hroot]
+  have hleafIndex : encodingInputLeafIndex? keyView.secretKey.parameter keyView.secretKey.root targetInput =
       some forgery.leafIndex := by
     simp [targetInput]
   have hexecution : globalFirstLaneVerifierHashExecution keyView edgeHigh
-      (tweakableHashInput keyView.publicKey.parameter (.encoding forgery.leafIndex)
-        (Concrete.encodingPayload forgery.message forgery.signature.randomness)) initialState =
+      (Concrete.encodingHashInput keyView.publicKey.parameter keyView.publicKey.root forgery.leafIndex forgery.message
+        forgery.signature.randomness) initialState =
       globalFirstLaneAttackerHashQueryAtLeafIndex keyView.secretKey targetInput initialState
         forgery.leafIndex := by
     rw [hqueryInput]
@@ -1485,14 +1483,15 @@ theorem globalFirstLaneVerifier_support_decompose
 theorem globalFirstLaneVerifier_freshEncoding_mem_trace
     (forgery : Forgery) (initialState : GlobalCausalHashState)
     (hparameter : keyView.publicKey.parameter = keyView.secretKey.parameter)
+    (hroot : keyView.publicKey.root = keyView.secretKey.root)
     (result : (Bool × GlobalCausalHashState) ×
       FirstLaneOracleSimulation.ActionTrace GlobalChainValueIndex)
     (targetOutput : HashOutput)
     (hfresh : initialState.cache
-      (Concrete.CacheView.encodingInput keyView.secretKey.parameter
+      (Concrete.CacheView.encodingInput keyView.secretKey.parameter keyView.secretKey.root
         forgery.leafIndex (forgery.message, forgery.signature.randomness)) = none)
     (hfinal : result.1.2.cache
-      (Concrete.CacheView.encodingInput keyView.secretKey.parameter
+      (Concrete.CacheView.encodingInput keyView.secretKey.parameter keyView.secretKey.root
         forgery.leafIndex (forgery.message, forgery.signature.randomness)) =
           some targetOutput)
     (hresult : result ∈ support
@@ -1503,9 +1502,9 @@ theorem globalFirstLaneVerifier_freshEncoding_mem_trace
     .query forgery.leafIndex targetOutput ∈ result.2.encodingActions := by
   obtain ⟨queryHead, tail, hquery, htail, rfl⟩ :=
     globalFirstLaneVerifier_support_decompose table keyView edgeHigh forgery
-      initialState hparameter result hresult
+      initialState hparameter hroot result hresult
   let targetInput := Concrete.CacheView.encodingInput
-    keyView.secretKey.parameter forgery.leafIndex
+    keyView.secretKey.parameter keyView.secretKey.root forgery.leafIndex
       (forgery.message, forgery.signature.randomness)
   have hhead := globalFirstLaneAttackerHashQueryAtLeafIndex_cacheGrowth table
     keyView.secretKey targetInput initialState forgery.leafIndex queryHead hquery
@@ -1544,7 +1543,7 @@ theorem globalFirstLaneExactTracedVerifierImpl_run_eq_map
 
 theorem globalFirstLaneExactTracedVerifier_simulateQ_run_eq_map {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (state : GlobalHighDirectTracedState) :
     (simulateQ (globalFirstLaneExactTracedVerifierImpl keyView edgeHigh)
@@ -1561,7 +1560,7 @@ theorem globalFirstLaneExactTracedVerifier_simulateQ_run_eq_map {α : Type _}
 theorem globalFirstLaneExactTracedVerifier_eager_support_decompose {α : Type _}
     (table : GlobalChainValueIndex → Digest)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (state : GlobalHighDirectTracedState)
     (result : (α × GlobalHighDirectTracedState) ×
@@ -1589,6 +1588,7 @@ theorem globalFirstLaneExactTracedVerifier_append_trace_sublist
     (state : GlobalHighDirectTracedState)
     (initialTrace : EncodingActionTrace)
     (hparameter : keyView.publicKey.parameter = keyView.secretKey.parameter)
+    (hroot : keyView.publicKey.root = keyView.secretKey.root)
     (result : (Bool × GlobalHighDirectTracedState) ×
       FirstLaneOracleSimulation.ActionTrace GlobalChainValueIndex)
     (hresult : result ∈ support
@@ -1609,7 +1609,7 @@ theorem globalFirstLaneExactTracedVerifier_append_trace_sublist
       state result hresult
   subst result
   let forgedInput := Concrete.CacheView.encodingInput
-    keyView.secretKey.parameter forgery.leafIndex
+    keyView.secretKey.parameter keyView.secretKey.root forgery.leafIndex
       (forgery.message, forgery.signature.randomness)
   by_cases hfresh : state.causalState.cache forgedInput = none
   · cases houtput : baseResult.1.2.cache forgedInput with
@@ -1618,7 +1618,7 @@ theorem globalFirstLaneExactTracedVerifier_append_trace_sublist
           houtput]
     | some output =>
         have haction := globalFirstLaneVerifier_freshEncoding_mem_trace table
-          keyView edgeHigh forgery state.causalState hparameter baseResult
+          keyView edgeHigh forgery state.causalState hparameter hroot baseResult
             output (by simpa [forgedInput] using hfresh)
               (by simpa [forgedInput] using houtput) hbase
         simpa [appendVerificationEncodingObservation, forgedInput, hfresh,
@@ -1661,7 +1661,7 @@ theorem globalFirstLaneUniformImpl_validSignLeafIndices_eq_nil (n : Nat)
     EncodingMonitor.observedSignLeafIndices]
 
 theorem globalFirstLaneHashRun_validSignLeafIndices_eq_nil
-    (high : GlobalChainValueIndex → Digest) (secretKey : SecretKey)
+    (high : GlobalChainValueIndex → HighPart) (secretKey : SecretKey)
     (input : HashInput) (state : GlobalCausalHashState)
     (result : (HashOutput × GlobalCausalHashState) ×
       FirstLaneOracleSimulation.ActionTrace GlobalChainValueIndex)
@@ -1671,7 +1671,7 @@ theorem globalFirstLaneHashRun_validSignLeafIndices_eq_nil
         ).run)) :
     CappedEncodingMonitor.validObservedSignLeafIndices
       result.2.encodingActions = [] := by
-  cases hleafIndex : encodingInputLeafIndex? secretKey.parameter input with
+  cases hleafIndex : encodingInputLeafIndex? secretKey.parameter secretKey.root input with
   | none =>
       rw [globalFirstLaneAttackerHashQueryFromHighRun_eq_none high secretKey
         input state hleafIndex] at hresult
@@ -1952,7 +1952,7 @@ theorem globalFirstLaneExactTracedMappedAdversaryImpl_signing_validSignLeafIndic
 theorem globalFirstLaneExactTracedMappedAdversary_validSignLeafIndices_sublist_of_hashRun {α : Type _}
     (table : GlobalChainValueIndex → Digest)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (hashRun : HashInput → GlobalCausalHashState →
       OracleComp GlobalFirstLaneWorld (HashOutput × GlobalCausalHashState))
     (hhashEq : ∀ input,
@@ -2022,7 +2022,7 @@ theorem globalFirstLaneExactTracedMappedAdversary_validSignLeafIndices_sublist_o
 theorem globalFirstLaneExactTracedMappedAdversary_validSignLeafIndices_sublist {α : Type _}
     (table : GlobalChainValueIndex → Digest)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp (OracleWorld + SigningSpec) α)
     (initialState : GlobalHighDirectTracedState)
     (result : (α × GlobalHighDirectTracedState) ×
@@ -2059,7 +2059,7 @@ theorem globalFirstLaneVerifierImpl_hash_eq_run (input : HashInput) :
 theorem globalFirstLaneVerifier_validSignLeafIndices_eq_nil_of_hashRun {α : Type _}
     (table : GlobalChainValueIndex → Digest)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (hashRun : HashInput → GlobalCausalHashState →
       OracleComp GlobalFirstLaneWorld (HashOutput × GlobalCausalHashState))
     (hhashEq : ∀ input,
@@ -2108,7 +2108,7 @@ theorem globalFirstLaneVerifier_validSignLeafIndices_eq_nil_of_hashRun {α : Typ
 theorem globalFirstLaneVerifier_validSignLeafIndices_eq_nil {α : Type _}
     (table : GlobalChainValueIndex → Digest)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (state : GlobalCausalHashState)
     (result : (α × GlobalCausalHashState) ×
@@ -2131,7 +2131,7 @@ theorem globalFirstLaneVerifier_validSignLeafIndices_eq_nil {α : Type _}
 theorem globalFirstLaneExactTracedVerifier_validSignLeafIndices_eq_nil {α : Type _}
     (table : GlobalChainValueIndex → Digest)
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (state : GlobalHighDirectTracedState)
     (result : (α × GlobalHighDirectTracedState) ×
@@ -2231,7 +2231,7 @@ theorem globalFirstLaneExactTracedVerifierImpl_hazardBound
 
 theorem map_globalHighMonitored_adversary_exact_query
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (input : (OracleWorld + SigningSpec).Domain)
     (state : GlobalMonitoredTracedState) :
     (fun result => ((result.1, GlobalHighDirectTracedState.mk
@@ -2312,7 +2312,7 @@ theorem map_simulate_globalHighMonitored_exact_of_query {ι : Type _} {α : Type
 theorem map_simulate_globalHighMonitored_adversary_exact {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp (OracleWorld + SigningSpec) α)
     (state : GlobalMonitoredTracedState) :
     (fun result : α × GlobalMonitoredTracedState =>
@@ -2334,7 +2334,7 @@ theorem map_simulate_globalHighMonitored_adversary_exact {α : Type _}
 theorem map_simulate_globalHighMonitored_verifier_exact {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (state : GlobalMonitoredTracedState) :
     (fun result : α × GlobalMonitoredTracedState =>
@@ -2357,7 +2357,7 @@ theorem map_globalHighMonitoredDetailedExecution_full_projection
     (adversary : Adversary)
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+    (edgeHigh : GlobalChainEdgeIndex → HighPart) :
     (fun result : (Forgery × Bool) × GlobalMonitoredTracedState =>
       ((result.1, GlobalHighDirectTracedState.mk result.2.1.causal result.2.2),
         result.2.1.trace)) <$>
@@ -2585,7 +2585,7 @@ theorem map_eagerTrace_erasure_eq {α : Type}
 theorem map_globalHighMonitored_action_eq_firstLane
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (input : (OracleWorld + SigningSpec).Domain)
     (highState : GlobalMonitoredTracedState) :
     (fun result => ((result.1, GlobalHighDirectTracedState.mk
@@ -2608,7 +2608,7 @@ theorem map_globalHighMonitored_action_eq_firstLane
 theorem relTriple_globalHighMonitored_firstLane_action
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (input : (OracleWorld + SigningSpec).Domain)
     (highState : GlobalMonitoredTracedState) :
     RelTriple
@@ -2946,7 +2946,7 @@ theorem relTriple_programmed_globalHighMonitored_sourceExact_verifier_action
 theorem map_globalHighMonitored_verifier_action_eq_firstLane
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (input : OracleWorld.Domain)
     (highState : GlobalMonitoredTracedState) :
     (fun result => ((result.1, GlobalHighDirectTracedState.mk
@@ -2969,7 +2969,7 @@ theorem map_globalHighMonitored_verifier_action_eq_firstLane
 theorem relTriple_globalHighMonitored_firstLane_verifier_action
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (input : OracleWorld.Domain)
     (highState : GlobalMonitoredTracedState) :
     RelTriple
@@ -3248,11 +3248,14 @@ theorem SourceFirstLaneExactGoodStateRelation.appendVerification
     Concrete.materializePrecomputation left.cache left.secretKey
   have hparameter := programmedGlobal_secretKey_parameter_eq left right hrel
     hleftSupport hrightSupport
+  have hroot := programmedGlobal_secretKey_root_eq left right hrel hleftSupport hrightSupport
   have happend :=
     appendVerificationEncodingObservation_eq_of_globalSigningCachesAgree
       leftSecret right.1.1.secretKey
       (by simpa [leftSecret, Concrete.materializePrecomputation,
         Concrete.precomputedSecretKey] using hparameter.symm)
+      (by simpa [leftSecret, Concrete.materializePrecomputation,
+        Concrete.precomputedSecretKey] using hroot.symm)
       forgery leftInitial.1.1.1 highInitial.1.causal.cache
         leftFinal.1.1.1 highFinal.1.causal.cache
       (by simpa [leftSecret, Concrete.materializePrecomputation,
@@ -4228,6 +4231,9 @@ theorem relTriple_sourceExact_firstLane_detailedExecution_boundedHit
                                 right.1.1 hrightSupport
                             exact keygen_parameter_eq right.1.1.keyResult
                               hkeyResult)
+                          (keygen_root_eq right.1.1.keyResult
+                            (trajectoryProgrammedGlobalChainKeygen_support_keyResult
+                              right.1.1 hrightSupport))
                           firstVerified hfirstVerifiedSupport
                     have hleftEncoding : leftVerified.2.1.2 = state.1.2 := by
                       rw [sourceExactTracedVerifierImpl_run_eq, support_map]
@@ -4333,7 +4339,7 @@ end
 ## The model at the adversary's own count
 
 Both lanes charge the adversary's own hash calls once each, the verification's and lane 1's probes:
-the model's forgery probability is at most two units per own call plus a constant, over `2^128`. No
+the model's forgery probability is at most two units per own call plus a constant, over `2^144`. No
 bound on the whole game's calls is needed: the signer's calls are never charged.
 -/
 
@@ -4344,19 +4350,19 @@ namespace XmssSecurity
 /-- The model's constant: the verification's calls in each lane and lane 1's forgery probes. -/
 def ownModelSlack : Nat := 2 * verifyHashCalls + CappedChain.forgeryProbeCount
 
-theorem ownModelSlack_eq : ownModelSlack = 516 := by
+theorem ownModelSlack_eq : ownModelSlack = 572 := by
   simp [ownModelSlack, verifyHashCalls, CappedChain.forgeryProbeCount, numChains, chainLength,
     winternitzBits, treeHeight]
 
 /-- **The model at the adversary's own count.** -/
 theorem concreteScheme_security (q : Nat) (adversary : Adversary) (hown : OwnHashBound adversary q)
-    (hq : q < 2 ^ 127) :
+    (hq : q < 2 ^ 143) :
     forgeAdvantage Concrete.scheme adversary ≤
-      ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 128 : Nat) : ℝ≥0∞) := by
+      ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) := by
   refine (capped_forgeAdvantage_le_exactFirstLane_add_secondLane adversary).trans ?_
   refine (add_le_add (CappedChain.exactFirstLane_probability_le q adversary hown)
     (hasSecondLaneBound q adversary hown hq)).trans ?_
-  rw [← ENNReal.add_div, show digestBits = 128 from rfl]
+  rw [← ENNReal.add_div, show digestBits = 144 from rfl]
   refine ENNReal.div_le_div ?_ le_rfl
   exact_mod_cast (show q + verifyHashCalls + CappedChain.forgeryProbeCount + (q + verifyHashCalls) ≤
     2 * q + ownModelSlack by simp only [ownModelSlack]; omega)
@@ -4367,10 +4373,11 @@ end
 @[expose] public section
 
 /-!
-## The adversary's own count, from the statement to the model
+## The adversary's own count, from the one-hash adversary to the model
 
-The translated, memoized adversary makes no more hash calls of its own than the statement's: the
-translation forwards each hash query once, and memoization forwards every base query once.
+The translated, memoized adversary makes no more hash calls of its own than the one-hash
+adversary: the translation forwards each hash query once, and memoization forwards every base
+query once.
 -/
 
 open OracleComp OracleSpec ENNReal
@@ -4379,15 +4386,15 @@ namespace XmssSecurity.Bridge
 
 open Seeded DeterministicSigning
 
-/-- At most `2^128` guesses of a 256-bit seed cost one unit. -/
-theorem guesses_le {n : Nat} (hn : n ≤ 2 ^ 128) :
-    (n : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) ≤ 1 / ((2 ^ 128 : Nat) : ℝ≥0∞) :=
+/-- At most `2^143 + 2^112` guesses of a 256-bit seed cost `2^31 + 1` units `2^-144`. -/
+theorem guesses_le {n : Nat} (hn : n ≤ 2 ^ 143 + 2 ^ 112) :
+    (n : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) ≤ ((2 ^ 31 + 1 : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) :=
   calc
-    _ ≤ ((2 ^ 128 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := ENNReal.div_le_div (by exact_mod_cast hn) le_rfl
-    _ = ((2 ^ 128 : Nat) : ℝ≥0∞) / (((2 ^ 128 : Nat) : ℝ≥0∞) * ((2 ^ 128 : Nat) : ℝ≥0∞)) := by norm_num
+    _ ≤ (((2 ^ 31 + 1) * 2 ^ 112 : Nat) : ℝ≥0∞) / ((2 ^ 144 * 2 ^ 112 : Nat) : ℝ≥0∞) :=
+      ENNReal.div_le_div (by exact_mod_cast hn.trans (by norm_num)) (le_of_eq (by norm_num))
     _ = _ := by
-      simpa only [mul_one] using ENNReal.mul_div_mul_left 1 ((2 ^ 128 : Nat) : ℝ≥0∞)
-        (c := ((2 ^ 128 : Nat) : ℝ≥0∞)) (by norm_num) (ENNReal.natCast_ne_top _)
+      rw [Nat.cast_mul, Nat.cast_mul]
+      exact ENNReal.mul_div_mul_right _ _ (by positivity) (ENNReal.natCast_ne_top _)
 
 /-- Memoization forwards each base query once and adds none. -/
 theorem memoize_own {ι : Type} {base : OracleSpec ι} {Request Answer : Type} [DecidableEq Request]
@@ -4441,106 +4448,121 @@ theorem adversaryImpl_own {α : Type}
           exact ⟨Or.inl (not_onWorld_inr _ _), fun answer => by
             simpa only [Function.comp_apply, pure_bind] using ih _ n (hnext _)⟩
 
-/-- The model adversary's own hash calls are at most the statement adversary's. -/
-theorem modelAdversary_own (adversary : LeanXmss.Security.Adversary) (q : Nat)
-    (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q) :
+/-- The model adversary's own hash calls are at most the one-hash adversary's. -/
+theorem modelAdversary_own (adversary : Adversary1) (q : Nat) (hadv : OwnBound1 adversary q) :
     OwnHashBound (modelAdversary adversary) q := by
   intro publicKey
   refine (isQueryBoundP_congr_pred isAdvHashAction_iff).mpr ?_
   refine memoize_own IsWorldHashQuery _ q ∅ ?_
-  change IsQueryBoundP (toModelForgery <$> simulateQ adversaryImpl (adversary.main (toRealPk publicKey))) _ q
+  change IsQueryBoundP (toModelForgery <$> simulateQ adversaryImpl (adversary (toRealPk publicKey))) _ q
   rw [isQueryBoundP_map_iff]
   exact adversaryImpl_own _ q ((isQueryBoundP_congr_pred realOwn_iff).mp (hadv _))
 
 /-! ## The bound -/
 
 /-- The constant of the bound at the adversary's own count: half the model's (the verification's
-calls in each lane and lane 1's forgery probes) plus the two seed guesses. -/
-def romAdversaryConstant : Nat := 259
+calls in each lane and lane 1's forgery probes) plus the guesses of the secret key `S` and of
+`SK.prf`, each at most `2^31 + 1` units `2^-144` (`guesses_le`). -/
+def romAdversaryConstant : Nat := 2 ^ 31 + 287
 
-theorem romAdversaryConstant_eq : 2 * romAdversaryConstant = ownModelSlack + 2 := by
+theorem romAdversaryConstant_eq : 2 * romAdversaryConstant = ownModelSlack + 2 * (2 ^ 31 + 1) := by
   rw [ownModelSlack_eq]; rfl
 
-/-- The real game's whole budget at own count `q` and a request per leaf index. -/
-def realGameCalls (q : Nat) : Nat := keygenQueries + (q + LeanXmss.lifetime * realSignCalls) + realVerifyCalls
+/-- The one-hash game's whole budget at own count `q` and a request per leaf index. -/
+def realGameCalls (q : Nat) : Nat :=
+  keygenQueries + (q + LeanXmss.lifetime * realSignCalls) + realVerifyCalls
 
-theorem realGameCalls_le (q : Nat) (hq : q < 2 ^ 127) : realGameCalls q ≤ 2 ^ 128 := by
-  have h : keygenQueries + LeanXmss.lifetime * realSignCalls + realVerifyCalls < 2 ^ 127 := by
+theorem realGameCalls_le (q : Nat) (hq : q < 2 ^ 143) : realGameCalls q ≤ 2 ^ 143 + 2 ^ 112 := by
+  have h : keygenQueries + LeanXmss.lifetime * realSignCalls + realVerifyCalls < 2 ^ 112 := by
     norm_num [keygenQueries, realSignCalls, nodeQueries, realVerifyCalls, LeanXmss.lifetime,
       LeanXmss.logLifetime]
   simp only [realGameCalls]
   omega
 
-theorem final_arithmetic (q Q : Nat) (hQ : Q ≤ 2 ^ 128) :
-    ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 128 : Nat) : ℝ≥0∞) +
+theorem final_arithmetic (q Q : Nat) (hq : q < 2 ^ 143) (hQ : Q ≤ 2 ^ 143 + 2 ^ 112) :
+    ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
       ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-        ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) ≤
-      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 127 : Nat) : ℝ≥0∞) := by
-  have hhalf : ((2 * (q + romAdversaryConstant) : Nat) : ℝ≥0∞) / ((2 ^ 128 : Nat) : ℝ≥0∞) =
-      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 127 : Nat) : ℝ≥0∞) := by
-    rw [show (2 ^ 128 : Nat) = 2 * 2 ^ 127 by norm_num, Nat.cast_mul, Nat.cast_mul]
+        ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) ≤
+      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
+  have hhalf : ((2 * (q + romAdversaryConstant) : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) =
+      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
+    rw [show (2 ^ 144 : Nat) = 2 * 2 ^ 143 by norm_num, Nat.cast_mul, Nat.cast_mul]
     exact ENNReal.mul_div_mul_left _ _ (by norm_num) (by norm_num)
   calc
-    _ ≤ ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 128 : Nat) : ℝ≥0∞) +
-        1 / ((2 ^ 128 : Nat) : ℝ≥0∞) + 1 / ((2 ^ 128 : Nat) : ℝ≥0∞) :=
+    _ ≤ ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
+        ((2 ^ 31 + 1 : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
+          ((2 ^ 31 + 1 : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) :=
       add_le_add (add_le_add le_rfl (guesses_le (by omega))) (guesses_le (by omega))
-    _ = ((2 * q + ownModelSlack + 1 + 1 : Nat) : ℝ≥0∞) / ((2 ^ 128 : Nat) : ℝ≥0∞) := by
-      rw [← ENNReal.add_div, ← ENNReal.add_div, Nat.cast_succ, Nat.cast_succ]
-    _ = ((2 * (q + romAdversaryConstant) : Nat) : ℝ≥0∞) / ((2 ^ 128 : Nat) : ℝ≥0∞) := by
-      rw [show 2 * q + ownModelSlack + 1 + 1 = 2 * (q + romAdversaryConstant) by
+    _ = ((2 * q + ownModelSlack + (2 ^ 31 + 1) + (2 ^ 31 + 1) : Nat) : ℝ≥0∞) /
+        ((2 ^ 144 : Nat) : ℝ≥0∞) := by
+      rw [← ENNReal.add_div, ← ENNReal.add_div]
+      norm_cast
+    _ = ((2 * (q + romAdversaryConstant) : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) := by
+      rw [show 2 * q + ownModelSlack + (2 ^ 31 + 1) + (2 ^ 31 + 1) = 2 * (q + romAdversaryConstant) by
         have := romAdversaryConstant_eq
         omega]
     _ = _ := hhalf
 
-theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 127) (adversary : LeanXmss.Security.Adversary)
-    (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
-    (hsign : LeanXmss.Security.SigningRequestBound adversary LeanXmss.lifetime) :
-    LeanXmss.Security.forgeAdvantage adversary ≤
-      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 127 : Nat) : ℝ≥0∞) := by
+/-- The adversary of the ROM game with both hashes. -/
+abbrev Adversary2 := LeanXmss.PublicKeyFields → OracleComp (Common.TwoHash.World HashSig.HashOutput
+  LeanXmss.ShakeOutput + LeanXmss.SigningOracleSpecFields) LeanXmss.ForgeryFields
+
+theorem leanXmss_security_lt (q : Nat) (hq : q < 2 ^ 143) (main : Adversary2)
+    (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q)
+    (hsign : ∀ pk, IsQueryBoundP (main pk) Request2 LeanXmss.lifetime) :
+    Pr{let r ← Common.TwoHash.romExperiment LeanXmss.cut
+        LeanXmss.RandomPermutationModel.schemeWithHash main}[r.1 = true] ≤
+      ((q + romAdversaryConstant : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
   have hQ := realGameCalls_le q hq
   set Q := realGameCalls q
-  have hreal : LeanXmss.Security.HasHashQueryBound adversary Q :=
-    realGame_hasHashQueryBound adversary q LeanXmss.lifetime hadv hsign
-  have hseeded := seededBudget adversary Q (by omega) hreal
-  have hlanes := concreteScheme_security q (modelAdversary adversary) (modelAdversary_own adversary q hadv) hq
-  calc LeanXmss.Security.forgeAdvantage adversary
-      ≤ Pr{let x ← (simulateQ romImpl (innerGame adversary)).run' ∅}[x = true] +
-        ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := forgeAdvantage_le_inner adversary Q hseeded
-    _ = Pr{let x ← sampleSchemeSeed >>= tableGame adversary}[x = true] +
-        ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by rw [innerGame_eq_tableGame]
-    _ ≤ Pr{let x ← cleanGame adversary}[x = true] +
+  have hown := adv1_own main q hadv
+  have hbound : SeededBudget (ShakeBridge.adv1 main) Q :=
+    seededBudget (ShakeBridge.adv1 main) q LeanXmss.lifetime hown
+      (adv1_requests main LeanXmss.lifetime hsign)
+  have hshake : ∀ pk, IsQueryBoundP (main pk) (ShakeBridge.OnW ShakeBridge.AdvShake) q :=
+    fun pk => (hadv pk).of_imp fun t ht => by
+      rcases t with (_ | _ | _) | _ <;> simp_all [ShakeBridge.OnW, ShakeBridge.AdvShake]
+  have hlanes := concreteScheme_security q (modelAdversary (ShakeBridge.adv1 main))
+    (modelAdversary_own (ShakeBridge.adv1 main) q hown) hq
+  have hguess : (q : ℝ≥0∞) * ((2 ^ 256 : ℕ) : ℝ≥0∞)⁻¹ =
+      ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := (div_eq_mul_inv _ _).symm
+  calc _ ≤ _ := ShakeBridge.real_le_game1 main q hshake
+    _ ≤ Pr{let x ← cleanGame (ShakeBridge.adv1 main)}[x = true] +
         ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-          ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
-      add_le_add (tableGame_le_clean adversary Q (by omega) hseeded) le_rfl
-    _ ≤ Pr{let x ← refGame adversary}[x = true] +
+          ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
+      rw [← hguess]
+      exact add_le_add (game1_le_clean (ShakeBridge.adv1 main) Q (by omega) hbound) le_rfl
+    _ ≤ Pr{let x ← refGame (ShakeBridge.adv1 main)}[x = true] +
         ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-          ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
-      add_le_add (add_le_add (cleanGame_le_ref adversary) le_rfl) le_rfl
-    _ = forgeAdvantage Concrete.scheme (modelAdversary adversary) +
+          ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
+      add_le_add (add_le_add (cleanGame_le_ref _) le_rfl) le_rfl
+    _ = forgeAdvantage Concrete.scheme (modelAdversary (ShakeBridge.adv1 main)) +
         ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-          ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by rw [refGame_eq]
-    _ ≤ ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 128 : Nat) : ℝ≥0∞) +
+          ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by rw [refGame_eq]
+    _ ≤ ((2 * q + ownModelSlack : Nat) : ℝ≥0∞) / ((2 ^ 144 : Nat) : ℝ≥0∞) +
         ((Q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) +
-          ((Q - 1 : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := add_le_add (add_le_add hlanes le_rfl) le_rfl
-    _ ≤ _ := final_arithmetic q Q hQ
+          ((q : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
+      add_le_add (add_le_add hlanes le_rfl) le_rfl
+    _ ≤ _ := final_arithmetic q Q hq hQ
 
-/-- The published slack, `2^10 - 1`: room above the proof's `259`, so that the slack plus the
-sponge's one unit in the random-permutation model is `2^10` (`LeanXmss.RandomPermutationModel.securitySlack`). -/
-def romAdversarySlack : Nat := 2 ^ 10 - 1
+/-- The published slack, `2^32 - 1`: room above the proof's `2^31 + 287`, so that the slack plus the
+sponge's one unit in the random-permutation model is `2^32` (`LeanXmss.RandomPermutationModel.securitySlack`). -/
+def romAdversarySlack : Nat := 2 ^ 32 - 1
 
-/-- **leanXMSS at the adversary's own hash calls**, for every own count `q`. -/
-theorem leanXmss_security (q : Nat) (adversary : LeanXmss.Security.Adversary)
-    (hadv : LeanXmss.Security.AdversaryHashQueryBound adversary q)
-    (hsign : LeanXmss.Security.SigningRequestBound adversary LeanXmss.lifetime) :
-    LeanXmss.Security.forgeAdvantage adversary ≤
-      ((q : ℝ≥0∞) + romAdversarySlack) / ((2 ^ 127 : Nat) : ℝ≥0∞) := by
-  by_cases hq : q < 2 ^ 127
-  · refine (leanXmss_security_lt q hq adversary hadv hsign).trans (ENNReal.div_le_div ?_ le_rfl)
+/-- **leanXMSS at the adversary's own hash calls**, of either hash, for every own count `q`. -/
+theorem leanXmss_security (q : Nat) (main : Adversary2)
+    (hadv : ∀ pk, IsQueryBoundP (main pk) OwnQuery2 q)
+    (hsign : ∀ pk, IsQueryBoundP (main pk) Request2 LeanXmss.lifetime) :
+    Pr{let r ← Common.TwoHash.romExperiment LeanXmss.cut
+        LeanXmss.RandomPermutationModel.schemeWithHash main}[r.1 = true] ≤
+      ((q : ℝ≥0∞) + romAdversarySlack) / ((2 ^ 143 : Nat) : ℝ≥0∞) := by
+  by_cases hq : q < 2 ^ 143
+  · refine (leanXmss_security_lt q hq main hadv hsign).trans (ENNReal.div_le_div ?_ le_rfl)
     rw [Nat.cast_add]
     exact add_le_add le_rfl (by simp only [romAdversaryConstant, romAdversarySlack]; norm_num)
   · calc
-      LeanXmss.Security.forgeAdvantage adversary ≤ 1 := prEvent_le_one _
-      _ = ((2 ^ 127 : Nat) : ℝ≥0∞) / ((2 ^ 127 : Nat) : ℝ≥0∞) :=
+      _ ≤ 1 := prEvent_le_one _
+      _ = ((2 ^ 143 : Nat) : ℝ≥0∞) / ((2 ^ 143 : Nat) : ℝ≥0∞) :=
         (ENNReal.div_self (by norm_num) (ENNReal.natCast_ne_top _)).symm
       _ ≤ _ := ENNReal.div_le_div ((Nat.cast_le.2 (Nat.le_of_not_gt hq)).trans le_self_add) le_rfl
 
@@ -4552,16 +4574,13 @@ end
 /-!
 ## leanXMSS in the random-permutation model
 
-The ROM theorem at the adversary's own count (`Bridge.leanXmss_security`: at most `q` hash
-calls of the adversary itself and `lifetime` signing requests, success at most
-`(q + (2^10 - 1)) / 2^127`) is `Common.SufCma.RomBoundAdv` for the hash-query scheme
-(`romBoundAdv`), passes to the secret key `S_0` kept (`romBoundAdvFromSeed`), and moves
-to the random-permutation model by `Common.SufCma.stronglyUnforgeable_of_romBoundAdv`, whose
-indifferentiability term the worst-case costs of key generation, the signer and the verifier
-(`Common.XmssCost`) keep below one unit `2^-127`. The scheme in VCVio's game, on bytes, is the
-hash-query scheme through the codecs
-(`LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation`), and the
-statement's game is VCVio's once read in VCVio (`XmssSecurity/Natural.lean`).
+The ROM theorem at the adversary's own count (`Bridge.leanXmss_security`) is
+`Common.TwoHash.RomBoundAdv` for the scheme with both hashes (`romBoundAdv`), passes to the secret
+key `S` kept (`romBoundAdvFromSeed`), and moves to the random-permutation model by
+`Common.TwoHash.stronglyUnforgeable_of_romBoundAdv`, whose indifferentiability term the worst-case
+costs of key generation, the signer and the verifier (`Common.XmssCost`) keep below one unit
+`2^-143`. The scheme in VCVio's game, on bytes, is the two-hash scheme over `π` through the codecs
+(`LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation`).
 -/
 open OracleComp OracleSpec ENNReal Common Common.SufCma
 
@@ -4577,25 +4596,25 @@ namespace RandomPermutationModel
 theorem win_eq (log : QueryLog SigningOracleSpecFields) (forgery : Forgery) :
     sufCmaSchemeVcv.winningCondition
         (Transport.mapLog (Option.map SignatureFields.toSignature) log) forgery =
-      schemeWithHash.win log forgery.fields := by
-  simp only [sufCmaSchemeVcv, schemeWithHash, Forgery.fields,
+      schemeOverPermutation.winningCondition log forgery.fields := by
+  simp only [sufCmaSchemeVcv, schemeOverPermutation, Common.TwoHash.SchemeWithTwoHashes.overPermutation,
+    schemeWithHashFromSeed, Common.TwoHash.KeptKey.scheme, schemeWithHash, Forgery.fields,
     Transport.signerReturnedForgery_mapLog (φ := SignatureFields.toSignature)
       SignatureFields.toSignature_fields Signature.fields_toSignature]
   simp only [SigningTranscript.NoLeafIndexReusedVcv, SigningTranscript.NoLeafIndexReusedFields,
     Transport.mapLog, List.map_map, Function.comp_def]
 
-/-- **leanXMSS in the random-permutation model, from the hash-query scheme over `π`**: the
-statement's game is the hash-query scheme's against the adversary read through the codecs, which
+/-- **leanXMSS in the random-permutation model, from the two-hash scheme over `π`**: the
+statement's game is the two-hash scheme's against the adversary read through the codecs, which
 makes the same queries. -/
 theorem leanXmssStronglyUnforgeable_of_overPermutation
-    (h : StronglyUnforgeable schemeWithHashFromSeed.overPermutation lifetime securitySlack 127) :
+    (h : StronglyUnforgeable schemeOverPermutation lifetime securitySlack 143) :
     LeanXmssStronglyUnforgeableVcv := by
   intro q main hq hn
-  have hgame := Transport.forgeryGame_eq schemeWithHashFromSeed sufCmaSchemeVcv id
+  have hgame := Transport.forgeryGame_eq_of_scheme schemeOverPermutation sufCmaSchemeVcv id
     LeanXmss.PublicKeyFields.toPublicKey id (Option.map SignatureFields.toSignature)
     Forgery.fields (id_map _).symm
     (fun secretKey ↦ by
-      change _ = _ <$> schemeWithHashFromSeed.overPermutation.generateKeys secretKey
       rw [overPermutation_generateKeys]
       simp only [sufCmaSchemeVcv, KeyGenerationAndSigning.keygen, Functor.map_map, id])
     (fun secretKey request ↦ by
@@ -4611,7 +4630,7 @@ theorem leanXmssStronglyUnforgeable_of_overPermutation
       (Option.map SignatureFields.toSignature) Forgery.fields main)
     (fun pk ↦ Transport.mapAdversary_cost _ _ Forgery.fields main _ pk (hq _))
     (fun pk ↦ Transport.mapAdversary_cost _ _ Forgery.fields main _ pk (hn _))
-  rw [forgeryGame_overPermutation, ← hgame] at key
+  rw [← hgame] at key
   exact key
 
 end RandomPermutationModel
@@ -4623,63 +4642,84 @@ namespace XmssSecurity
 /- A weight bound of a concrete game must not be unfolded: it recurses through the whole game. -/
 attribute [local irreducible] QueryCostAtMost
 
-/-- The leanXMSS ROM experiment is the generic one. -/
-theorem experiment_eq_romExperiment
-    (main : LeanXmss.PublicKeyFields →
-      OracleComp (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields) LeanXmss.ForgeryFields) :
-    LeanXmss.Security.experiment ⟨main⟩ = romExperiment
-        LeanXmss.RandomPermutationModel.schemeWithHash main := by
-  have h : LeanXmss.Security.countedOracle = countedImpl := by
-    unfold LeanXmss.Security.countedOracle countedImpl
-    congr 1
-  unfold LeanXmss.Security.experiment romExperiment
-  rw [h]
-  rfl
+open Common.TwoHash
 
 /-- **The ROM theorem at the adversary's own count, in the form of
-`Common.SufCma.RomBoundAdv`.** -/
-theorem romBoundAdv : RomBoundAdv LeanXmss.RandomPermutationModel.schemeWithHash 127
+`Common.TwoHash.RomBoundAdv`.** -/
+theorem romBoundAdv : RomBoundAdv LeanXmss.cut LeanXmss.RandomPermutationModel.schemeWithHash 143
     Bridge.romAdversarySlack LeanXmss.lifetime := by
   intro q main hq hr
-  rw [← experiment_eq_romExperiment]
-  exact Bridge.leanXmss_security q ⟨main⟩
-    (fun pk ↦ isQueryBoundP_of_costAtMost _ advHashCalls (by rintro ((_ | _) | _) <;> rfl) (hq pk))
-    (fun pk ↦ isQueryBoundP_of_costAtMost _ requestCalls (by rintro (_ | _) <;> rfl) (hr pk))
+  exact Bridge.leanXmss_security q main
+    (fun pk ↦ isQueryBoundP_of_costAtMost _ Common.TwoHash.advHashCalls
+      (by rintro ((_ | _ | _) | _) <;> rfl) (hq pk))
+    (fun pk ↦ isQueryBoundP_of_costAtMost _ Common.TwoHash.requestCalls
+      (by rintro (_ | _) <;> rfl) (hr pk))
 
-/-- leanXMSS's signer derives `S` and `P` again from the secret key `S_0`: in the random-oracle
-model, after key generation's derivation, cache hits that return them. -/
-theorem keptKey_reruns : LeanXmss.RandomPermutationModel.keptKey.Reruns :=
-  fun _ c _ hz c' hc' ↦ run_rerun _ (noCoins_liftM _) c hz c' hc'
+/-- A computation of the two hashes, answered by the random oracles, flips no coin. -/
+theorem noCoins_hashW {α : Type} (X : OracleComp LeanXmss.TwoHash α) :
+    Common.NoCoins (simulateQ (hashW LeanXmss.cut) X :
+      OracleComp (World HashSig.HashOutput LeanXmss.ShakeOutput) α) := by
+  induction X using OracleComp.inductionOn with
+  | pure a => simpa using Common.noCoins_pure (hs := RoSpec HashSig.HashOutput LeanXmss.ShakeOutput) a
+  | query_bind t k ih =>
+    rw [simulateQ_query_bind]
+    rcases t with m | ⟨m, read⟩
+    · exact (Common.noCoins_hq_bind (hs := RoSpec HashSig.HashOutput LeanXmss.ShakeOutput)
+        (.inl m) _).mpr ih
+    · change Common.NoCoins ((LeanXmss.cut read <$> (liftM ((World HashSig.HashOutput
+          LeanXmss.ShakeOutput).query (.inr (.inr m))) : OracleComp _ LeanXmss.ShakeOutput)) >>=
+            fun u ↦ simulateQ (hashW LeanXmss.cut) (k u))
+      rw [bind_map_left]
+      exact (Common.noCoins_hq_bind (hs := RoSpec HashSig.HashOutput LeanXmss.ShakeOutput)
+        (.inr m) _).mpr fun u ↦ ih _
 
-/-- The ROM theorem at the adversary's own count for the statement's secret key, the seed `S_0`,
-whose signer derives `S` and `P` again at each signature: those calls hit the random oracle's
-cache (`Common.SufCma.KeptKey`). -/
-theorem romBoundAdvFromSeed : RomBoundAdv LeanXmss.RandomPermutationModel.schemeWithHashFromSeed 127
-    Bridge.romAdversarySlack LeanXmss.lifetime :=
-  LeanXmss.RandomPermutationModel.keptKey.romBoundAdv keptKey_reruns romBoundAdv
+/-- leanXMSS's signer derives `P`, `SK.prf` and the root again from the secret key `S`: in the
+random-oracle model, after key generation's derivation, cache hits that return them. -/
+theorem keptKey_reruns : LeanXmss.RandomPermutationModel.keptKey.Reruns LeanXmss.cut :=
+  fun _ c _ hz c' hc' ↦ Common.run_rerun _ (noCoins_hashW _) c hz c' hc'
+
+/-- The ROM theorem at the adversary's own count for the statement's secret key `S`, whose signer
+derives `P`, `SK.prf` and the root again at each signature. -/
+theorem romBoundAdvFromSeed : RomBoundAdv LeanXmss.cut
+    LeanXmss.RandomPermutationModel.schemeWithHashFromSeed 143 Bridge.romAdversarySlack
+      LeanXmss.lifetime :=
+  LeanXmss.RandomPermutationModel.keptKey.romBoundAdv LeanXmss.cut keptKey_reruns romBoundAdv
+
+/-- How leanXMSS's SHAKE256 calls read its long answer: the first `len k` bytes of the
+`18 * 72`-byte answer, within ten blocks of `136` bytes. -/
+def xofReading : XofReading LeanXmss.ShakeOutput LeanXmss.ShakeRead 136 10 (18 * LeanXmss.chainCount) where
+  e₂ := Equiv.refl _
+  len := LeanXmss.ShakeRead.bytes
+  cut := LeanXmss.cut
+  rd := LeanXmss.shakeOutputOf
+  len_le k := by cases k <;> simp [LeanXmss.ShakeRead.bytes, LeanXmss.chainCount]
+  le_blocks := by simp [LeanXmss.chainCount]
+  rate_pos := by norm_num
+  long_pos := by simp [LeanXmss.chainCount]
+  cut_eq _ _ := rfl
 
 /-- **leanXMSS in the random-permutation model, in VCVio**: an adversary that itself makes at most
 `q` calls of `π` and `π⁻¹` and at most `lifetime` signing requests forges with probability at most
-`(q + 2^10) · 2^-127`. The scheme is the hash-query scheme over `π` through the codecs
-(`LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation`), whose key
+`(q + 2^32) / 2^143`. The scheme is the two-hash scheme over `π` through the codecs, whose key
 generation, signer and verifier make at most `Common.XmssCost.keygenCost`, `signCost` and
 `verifyCost` permutation calls. -/
 theorem leanXmss_rpm_security_vcv :
     LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeableVcv := by
   apply LeanXmss.RandomPermutationModel.leanXmssStronglyUnforgeable_of_overPermutation
-  have h := stronglyUnforgeable_of_romBoundAdv LeanXmss.RandomPermutationModel.schemeWithHashFromSeed
-    (by norm_num) romBoundAdvFromSeed
+  exact stronglyUnforgeable_of_romBoundAdv digestBytesEquivBitVec xofReading
+    LeanXmss.RandomPermutationModel.schemeWithHashFromSeed (by norm_num) romBoundAdvFromSeed
     (fun seed ↦ by
+      change QueryCostAtMost (LeanXmss.RandomPermutationModel.schemeOverPermutation.generateKeys seed) _ _
       rw [LeanXmss.RandomPermutationModel.overPermutation_generateKeys]
       exact isWeightBound_map _ (Common.XmssCost.KeyGenerationAndSigning.keygenFields_cost seed))
     (fun sk r ↦ by
+      change QueryCostAtMost (LeanXmss.RandomPermutationModel.schemeOverPermutation.sign sk r) _ _
       rw [LeanXmss.RandomPermutationModel.overPermutation_sign]
       exact Common.XmssCost.KeyGenerationAndSigning.signFields_cost sk r.leafIndex r.message)
     (fun pk f ↦ by
+      change QueryCostAtMost (LeanXmss.RandomPermutationModel.schemeOverPermutation.verify pk f) _ _
       rw [LeanXmss.RandomPermutationModel.overPermutation_verify]
       exact Common.XmssCost.Verification.verifyFields_cost pk f.message f.signature)
     Common.XmssCost.total_le
-  exact h
 
 end XmssSecurity
-end

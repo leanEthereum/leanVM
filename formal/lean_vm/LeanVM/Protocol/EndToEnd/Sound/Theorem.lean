@@ -13,6 +13,7 @@ import LeanVM.Protocol.Whir.Complete.Opening
 public import LeanVM.Protocol.Verifier.Cost
 public import LeanVM.Protocol.WithHash
 import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Complete.KeccakVirt
 
 /-!
 # Knowledge soundness of the leanVM verifier in the random-oracle model
@@ -32,33 +33,20 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 @[expose] public section
 
 /-!
-## The bus depth and the table sumcheck's sizes of the leanISA instance
+## The bus depth of the leanISA instance
 
-The bus and table phases' specification (`Front.busTableSpec`) is stated over an abstract
-instance and a verifier layout, and asks size facts of them. For the leanISA instance
-`leanIsaInstance prog s`, at every size:
-
-* `pushLeaves_leanIsa`: the push side's leaves are the three seeds' (state, memory and bytecode,
-  of log-heights `0`, `log_mem` and the program's) and each opcode table's push flushes, which are
-  Clean's (`length_pySide_push`, through `refFlush_eval`).
-* `B_leanIsa`: the sumcheck tables have two constraints, `JUMP`'s.
-
-No hypothesis on the sizes is needed: the facts hold of the instance as built.
+The bus phase's specification (`Front.busTableSpec`) is stated over an abstract instance and a
+verifier layout, and asks size facts of them. For the leanISA instance `leanIsaInstance prog s`,
+at every size, `pushLeaves_leanIsa`: the push side's leaves are the three seeds' (state, memory
+and bytecode, of log-heights `0`, `log_mem` and the program's) and each opcode table's push
+flushes. No hypothesis on the sizes is needed: the fact holds of the instance as
+built.
 -/
 
 section
 
 open LeanVM.Semantics LeanVM.Protocol.Verifier LeanVM.Protocol.LeanIsa
 open LeanVM.Protocol.EndToEnd.Front LeanVM.Protocol.EndToEnd.Complete
-
-/-! ### The push side's leaves -/
-
-/-- Each opcode table pushes as often in the verifier's tables as in the instance. -/
-theorem length_pySide_push (t : Fin 6) :
-    (refSide t .push).length =
-      ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = Side.push)).length := by
-  have h := congrArg List.length (refFlush_eval t .push fun _ ↦ 0)
-  simpa only [List.length_map] using h
 
 /-- The instance's push leaves: the three seeds' (state, memory, bytecode), then each opcode
 table's push flushes. -/
@@ -67,7 +55,7 @@ theorem pushLeaves_leanIsa (prog : LeanIsaProgram) (s : Sizes) :
       ∑ t : Fin 6, ((LeanIsa.flushes (opIdx t)).filter fun f ↦ decide (f.1 = Side.push)).length *
         2 ^ s.τ t := by
   rw [M3Instance.pushLeaves, ← List.ofFn_eq_map, List.sum_ofFn]
-  congr 1
+  refine congrArg₂ (· + ·) ?_ ?_
   · show (((boundary prog s).filter fun b ↦ decide (b.side = .push)).map fun b ↦ 2 ^ b.κ).sum = _
     simp only [boundary, List.filter_cons, List.filter_nil, decide_true, decide_false,
       reduceCtorEq, ite_true, ite_false, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
@@ -81,27 +69,6 @@ theorem pushLeaves_leanIsa (prog : LeanIsaProgram) (s : Sizes) :
     have h2 : LeanIsa.flushes ((Fin.succ 0).succ : Fin 9) = [] := rfl
     simp only [h0, h1, h2, List.filter_nil, List.length_nil, zero_mul, zero_add]
     rfl
-
-/-! ### The constraint count -/
-
-/-- The instance's constraint counts: `JUMP` (table `7`) has two, the others none. -/
-theorem length_constraints : ∀ j : Fin 9,
-    (LeanIsa.constraints j).length = if j = opIdx 4 then 2 else 0 := by
-  decide +kernel
-
-/-- The sumcheck tables have two constraints, `JUMP`'s. -/
-theorem B_leanIsa (prog : LeanIsaProgram) (s : Sizes) :
-    (leanIsaInstance prog s).B = 2 := by
-  let I := leanIsaInstance prog s
-  have hsub : I.B = ∑ j ∈ Finset.univ.filter I.SumcheckTable, (I.constraints j).length :=
-    (Finset.sum_subtype _ (by simp) (fun j ↦ (I.constraints j).length)).symm
-  have hfil : ∑ j ∈ Finset.univ.filter I.SumcheckTable, (I.constraints j).length =
-      ∑ j : Fin 9, (LeanIsa.constraints j).length :=
-    Finset.sum_filter_of_ne fun _ _ hj ↦
-      Or.inl (List.ne_nil_of_length_pos (Nat.pos_of_ne_zero hj))
-  rw [show (leanIsaInstance prog s).B = I.B from rfl, hsub, hfil,
-    Finset.sum_congr rfl fun j _ ↦ length_constraints j, Finset.sum_ite_eq']
-  simp
 
 end
 
@@ -117,9 +84,12 @@ composes W3's phase specifications on a constant candidate set `S` of at most on
 3. the Keccak reduction (`keccakPhaseSpec`), ending in `KeccakOut`: no candidate meets the claims
    left with true slices, which is `FrontPost`.
 
-The public input's challenge and the Keccak reduction's six first challenges are one group, of
-error `7/|E|`; the table sumcheck's final values are read before it (`TableFid.rows`), so it is
-the bus and table phases' follower lead alone. Every other group's error, at `L₀ = 1`, is at most
+The public input's challenge, the Keccak phase's seven batching challenges and the reduction's
+segment challenge are one group, read after the table sumcheck's final values (`TableFid.rows`):
+the bus and table phases' follower lead. It is `8/|E|`, not `9/|E|`: the one candidate either
+fails a claim the public challenge can fix, the earlier claims and the Keccak predicate at the
+table's point holding, and then the Keccak phase can fix nothing (`Spec.hold`), or it fails one
+the public challenge cannot fix, and then the public phase holds its doom (`pubPart`). Every other group's error, at `L₀ = 1`, is at most
 `8/|E| = 2^-125` after its grind (`frontErrors`); the bus's fingerprint group, of error
 `2^μ_bus/|E|`, is ground by `μ_bus − 3` bits, and is the lead when it grinds none.
 -/
@@ -167,15 +137,20 @@ theorem mul_errE_one (d : ℕ) :
     ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE d = (d : ℝ≥0∞) / Fintype.card E := by
   rw [KeccakGkr.errE, Nat.cast_one, one_mul, ENNReal.div_eq_inv_mul, mul_comm]
 
-/-- The Keccak reduction's lead at `L₀ = 1`: its segment and lane challenges. -/
-noncomputable abbrev keccakLead : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE 6
+/-- The Keccak phase's lead at `L₀ = 1`: the batching challenges and the segment challenge. -/
+noncomputable abbrev keccakLead : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * KeccakGkr.errE 8
 
-/-- The public input's lead at `L₀ = 1`: its challenge, then the Keccak reduction's lead. -/
-noncomputable abbrev pubLead : ℝ≥0∞ := ((1 : ℕ) : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞) + keccakLead
+/-- The public input's lead at `L₀ = 1`: the Keccak phase's, which covers the public challenge's
+(`pubPart`). -/
+noncomputable abbrev pubLead : ℝ≥0∞ := keccakLead
 
-theorem pubLead_eq : pubLead = ((7 : ℕ) : ℝ≥0∞) / Fintype.card E := by
-  rw [pubLead, keccakLead, mul_errE_one, coe_overE_E, Nat.cast_one, one_mul,
-    ENNReal.div_add_div_same]
+theorem pubLead_eq : pubLead = ((8 : ℕ) : ℝ≥0∞) / Fintype.card E := by
+  rw [pubLead, keccakLead, mul_errE_one]
+
+/-- The public challenge's error is within the Keccak phase's lead. -/
+theorem pubChallenge_le : ((1 : ℕ) : ℝ≥0∞) * ((overE 1 : ℝ≥0) : ℝ≥0∞) + 0 ≤ keccakLead := by
+  rw [add_zero, keccakLead, mul_errE_one, coe_overE_E, Nat.cast_one, one_mul]
+  gcongr
   norm_num
 
 /-! ### The bus's depth -/
@@ -225,17 +200,20 @@ theorem candsS_ncard (hS : S.Finite) (h1 : S.ncard ≤ 1) (W : Word) :
     (candsS prog s S W).ncard ≤ 1 :=
   (Set.ncard_image_le hS).trans h1
 
-/-- **The Keccak reduction, to `FrontPost`**, for at most `159` claims. -/
-noncomputable def keccakPart (hS1 : S.ncard ≤ 1) {T : ℝ≥0∞} (hT : T ≤ εmsg)
-    (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ 159) :
+/-- **The Keccak phase, to `FrontPost`**, for at most `211` claims. -/
+noncomputable def keccakPart (hS1 : S.ncard ≤ 1)
+    (claims : List Verifier.ColumnClaim) (hcl : claims.length ≤ 211) :
     Spec (keccakPhaseClaims (verifierLayout prog s) claims) (KeccakPre prog s (CS prog s S) claims)
-      (FrontPost prog s S) εmsg keccakLead T :=
-  (Spec.retInv (keccakPhaseSpec prog s (CS prog s S) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1) hT
+      (FrontPost prog s S) εmsg keccakLead 0 :=
+  (Spec.retInv (keccakPhaseSpec prog s (CS prog s S) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1)
+      zero_le
       (by
         rw [KeccakGkr.grindingBits_product, mul_errE_one]
         exact discount_le 3 46 (by norm_num))
-      (le_εmsg (mul_errE_one 3) (by norm_num)) claims)
-    (fun r ↦ r.1.length ≤ claims.length + 1) (retOK_keccakPhase _ claims)).mono (fun _ h ↦ h)
+      (le_εmsg (mul_errE_one 3) (by norm_num))
+      (le_εmsg (by rw [mul_errE_one, ENNReal.div_add_div_same]; norm_num) (N := 4) (by norm_num))
+      claims)
+    (fun r ↦ r.1.length ≤ claims.length) (retOK_keccakPhase _ claims)).mono (fun _ h ↦ h)
     (fun r h ⟨⟨⟨hpl, hsl⟩, hD⟩, hlen⟩ ↦ by
       refine ⟨hpl, hsl, by simp only [maxStackedClaims]; omega, fun q hq hG ↦ hD q hq ⟨hG.1, ?_⟩⟩
       refine ⟨hpl, hsl, fun i hi ↦ ?_⟩
@@ -244,34 +222,102 @@ noncomputable def keccakPart (hS1 : S.ncard ≤ 1) {T : ℝ≥0∞} (hT : T ≤ 
       exact this)
     le_rfl le_rfl le_rfl
 
+/-- The public input's claims are on the memory columns, so on no virtual column. -/
+theorem pub_not_virtual (layout : Verifier.Layout) (publicInput : Digest256) :
+    RetOK (fun pc : List Verifier.ColumnClaim ↦ pc.length ≤ 2 ∧
+      ∀ c ∈ pc, c.column ∉ keccakVirtualColumns) (publicInputPhase layout publicInput) :=
+  fun l a h ↦ ⟨retOK_publicInputPhase _ _ l a h, fun c hc hm ↦ by
+    have := Complete.retOK_publicColumns _ _ l a h c hc
+    have hv : ∀ v ∈ keccakVirtualColumns, 107 ≤ v := by decide +kernel
+    exact absurd (hv _ hm) (by omega)⟩
+
+/-- **The Keccak phase on a held doom**: when no candidate meets the public claims `pc`, which
+the phase keeps, no challenge of it escapes, and it ends in `FrontPost`. -/
+noncomputable def keccakHeld (cl pc : List Verifier.ColumnClaim) (hcl : cl.length ≤ 193)
+    (hpc : pc.length ≤ 2 ∧ ∀ c ∈ pc, c.column ∉ keccakVirtualColumns) :
+    Spec (keccakPhaseClaims (verifierLayout prog s) (cl ++ pc))
+      (fun _ ↦ ∀ q ∈ S, ¬ ClaimsHoldBy (WireHolds prog s) pc q) (FrontPost prog s S) εmsg 0 0 :=
+  have hk : (verifierLayout prog s).tableLogHeights.getD opKeccak 0 = s.τ 5 :=
+    tableLogHeights_keccak prog s
+  have hret : RetOK (fun r : List Verifier.ColumnClaim × List E × List E ↦
+      r.1 = (cl ++ pc).filter (fun c ↦ c.column ∉ keccakVirtualColumns) ∧
+        r.2.1.length = s.τ 5 + 6 ∧ r.2.2.length = 64)
+      (keccakPhaseClaims (verifierLayout prog s) (cl ++ pc)) := by
+    rw [KeccakGkr.keccakPhaseClaims_split, hk]
+    exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
+      (KeccakGkr.retOK_verifyKeccak _ _ _ _).bind fun r hr ↦ RetOK.ret ⟨rfl, hr⟩
+  (Spec.retInv (Spec.hold (Inv := ∀ q ∈ S, ¬ ClaimsHoldBy (WireHolds prog s) pc q)
+      (Post := fun _ _ ↦ ∀ q ∈ S, ¬ ClaimsHoldBy (WireHolds prog s) pc q)
+      (fun h _ _ ↦ h) zero_le) _ hret).mono (fun _ h ↦ h)
+    (fun r _ ⟨hinv, hr1, hl1, hl2⟩ ↦ by
+      refine ⟨hl1, hl2, ?_, fun q hq hG ↦ hinv q hq fun c hc ↦ ?_⟩
+      · rw [hr1]
+        have := List.length_filter_le (fun c ↦ decide (c.column ∉ keccakVirtualColumns)) (cl ++ pc)
+        rw [List.length_append] at this
+        simp only [maxStackedClaims]
+        omega
+      · have hm : c ∈ r.1 := by
+          rw [hr1]
+          exact List.mem_filter.mpr ⟨List.mem_append_right _ hc, by simpa using hpc.2 c hc⟩
+        exact (wireHolds_of_not_mem prog s (hpc.2 c hc) q).mpr (hG.1 c hm))
+    le_rfl le_rfl le_rfl
+
 open Classical in
-/-- **The public input at the table sumcheck's point `pt`, then the Keccak reduction**, after at
-most `157` claims of the table phase. -/
-noncomputable def pubPart (hS1 : S.ncard ≤ 1) {T : ℝ≥0∞} (hT : T ≤ εmsg)
-    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 157)
+/-- **The public input, then the Keccak phase**, after at most `193` claims of the table phase,
+holding the virtual claims at the low coordinates of the point `pt`. Lead `8/|E|`, for the one
+candidate of `S`: if it meets the claims so far and the Keccak predicate at `pt`, only the public
+challenge can save it (`1/|E|`), and the Keccak phase holds its doom (`keccakHeld`); otherwise
+the public challenge cannot, the public phase holds its doom, and the Keccak phase's lead is
+`8/|E|`. -/
+noncomputable def pubPart (hS : S.Finite) (hS1 : S.ncard ≤ 1)
+    (cl : List Verifier.ColumnClaim) (hcl : cl.length ≤ 193)
     (pt : Vector E (leanIsaInstance prog s).τmax) :
     Spec ((Verifier.publicInputPhase (verifierLayout prog s) (publicInputDigest input)).bind
         fun pc ↦ keccakPhaseClaims (verifierLayout prog s) (cl ++ pc))
-      (fun h ↦ OutLanesAt s cl pt.toList ∧
+      (fun h ↦ VirtAt s cl pt.toList ∧
         PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
           input pt h)
-      (FrontPost prog s S) εmsg pubLead T :=
-  if hout : OutLanesAt s cl pt.toList then
-    ((Spec.retInv (pubPhaseSpec prog s (verifierLayout prog s) (CS prog s S) (toI prog s)
-        (WireHolds prog s) cl input pt (pubLayoutHyp_verifierLayout prog s)
-        (Complete.digestScalars_publicDigest input) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1)
-        (εmax := εmsg) (T := keccakLead))
-      (fun pc ↦ pc.length ≤ 2) (retOK_publicInputPhase _ _)).mono
-      (Pre' := fun h ↦ OutLanesAt s cl pt.toList ∧
-        PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
-          input pt h)
-      (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun pc ↦
-      if hpc : pc.length ≤ 2 then
-        (keccakPart hS1 hT (cl ++ pc) (by rw [List.length_append]; omega)).mono
-          (fun _ hp ↦ ⟨pt, fun l ↦ (hout l).imp fun _ hv ↦ List.mem_append_left _ hv, hp.1⟩)
-          (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-      else Spec.dead.mono (fun _ hp ↦ hpc hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
-  else Spec.dead.mono (fun _ hp ↦ hout hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+      (FrontPost prog s S) εmsg pubLead 0 :=
+  if hv : VirtAt s cl pt.toList then
+    if hg : ∃ q ∈ S, ClaimsHoldBy (WireHolds prog s) cl q ∧
+        (leanIsaInstance prog s).auxAt pt.toList (toI prog s q) then
+      ((Spec.retInv (pubPhaseSpec prog s (verifierLayout prog s) (CS prog s S) (toI prog s)
+          (WireHolds prog s) cl input pt (pubLayoutHyp_verifierLayout prog s)
+          (Complete.digestScalars_publicDigest input) (fun _ _ _ ↦ rfl) (L₀ := 1) (fun _ ↦ hS1)
+          (εmax := εmsg) (T := 0))
+        _ (pub_not_virtual _ _)).mono
+        (Pre' := fun h ↦ VirtAt s cl pt.toList ∧
+          PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
+            input pt h)
+        (fun _ hp ↦ hp.2) (fun _ _ h ↦ h) le_rfl pubChallenge_le le_rfl).bind' fun pc ↦
+        if hpc : pc.length ≤ 2 ∧ ∀ c ∈ pc, c.column ∉ keccakVirtualColumns then
+          (keccakHeld cl pc hcl hpc).mono (fun _ hp q hq hpcq ↦ by
+            obtain ⟨q₀, hq₀, hcl₀, haux₀⟩ := hg
+            obtain rfl : q = q₀ := (Set.ncard_le_one hS).mp hS1 q hq q₀ hq₀
+            exact hp.1 q hq ⟨fun c hc ↦ (List.mem_append.mp hc).elim (hcl₀ c) (hpcq c), haux₀⟩)
+            (fun _ _ h ↦ h) le_rfl zero_le le_rfl
+        else Spec.dead.mono (fun _ hp ↦ hpc hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+    else
+      ((Spec.retInv (Spec.hold (p := Verifier.publicInputPhase (verifierLayout prog s)
+            (publicInputDigest input))
+          (Inv := ∀ q ∈ S, ¬ (ClaimsHoldBy (WireHolds prog s) cl q ∧
+            (leanIsaInstance prog s).auxAt pt.toList (toI prog s q)))
+          (Post := fun pc h ↦ PubPost prog s (verifierLayout prog s) (CS prog s S) (toI prog s)
+            (WireHolds prog s) cl pt pc h)
+          (fun hi _ _ q hq ⟨hc, ha⟩ ↦ hi q hq ⟨fun c hc' ↦ hc c (List.mem_append_left _ hc'), ha⟩)
+          (le_εmsg pubLead_eq le_rfl) (T := keccakLead))
+        _ (pub_not_virtual _ _)).mono
+        (Pre' := fun h ↦ VirtAt s cl pt.toList ∧
+          PubPre prog s (verifierLayout prog s) (CS prog s S) (toI prog s) (WireHolds prog s) cl
+            input pt h)
+        (fun _ _ q hq hqg ↦ hg ⟨q, hq, hqg⟩) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl).bind' fun pc ↦
+        if hpc : pc.length ≤ 2 ∧ ∀ c ∈ pc, c.column ∉ keccakVirtualColumns then
+          (keccakPart hS1 (cl ++ pc) (by rw [List.length_append]; have := hpc.1; omega)).mono
+            (fun _ hp ↦ keccakPre_of prog s (CS prog s S) (by simp)
+              (fun j hj ↦ (hv j hj).imp fun _ h ↦ List.mem_append_left _ h) hp.1)
+            (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+        else Spec.dead.mono (fun _ hp ↦ hpc hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
+  else Spec.dead.mono (fun _ hp ↦ hv hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
 
 /-- **The front phases' errors at `L₀ = 1`**, each at most `2^-125` after its grind. -/
 theorem frontErrors (hs : s.Admissible prog) :
@@ -310,34 +356,32 @@ theorem frontErrors (hs : s.Admissible prog) :
     obtain ⟨n, hn'⟩ := Nat.exists_eq_succ_of_ne_zero hn
     rw [hn', List.replicate_succ]
     simp only [sumcheckLead]
-    rw [add_zero, show xiGrindBits = 0 by decide +kernel, pow_zero, one_mul, xiError,
-      coe_div_natCard_E, Nat.cast_one, one_mul]
-    refine le_εmsg rfl ?_
-    have := B_leanIsa prog s
-    omega
+    rw [add_zero, show xiGrindBits = 0 by decide +kernel, xiError, coe_div_natCard_E, Nat.cast_one,
+      one_mul, show (leanIsaInstance prog s).B = 2 from sumcheckB_leanIsa prog s]
+    exact discount_le 0 _ (by norm_num)
 
+open Classical in
 /-- **The front phases**, from the commitment's doom on `S` to `FrontPost`. -/
-noncomputable def frontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hS1 : S.ncard ≤ 1)
-    {T : ℝ≥0∞} (hT : T ≤ εmsg) :
+noncomputable def frontSpecAt (hs : s.Admissible prog) (hS : S.Finite) (hS1 : S.ncard ≤ 1) :
     Spec (frontProg computedBytecodeValue (verifierLayout prog s) (publicInputDigest input))
       (fun h ↦ (∃ W, firstWord h = some W) ∧
         ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
-      (FrontPost prog s S) εmsg εmsg T :=
+      (FrontPost prog s S) εmsg εmsg 0 :=
   have he := frontErrors (prog := prog) (s := s) hs
   Spec.congr (by simp only [frontProg, VerifierProgram.bind_eq, VerifierProgram.bind_assoc]) <|
     ((Spec.retInv (busTableSpec_leanIsa prog s input (fl := some (keccakRegion prog s))
         (candsS prog s S) (candsS_finite hS) (candsS_ncard hS hS1) he.1 he.2.1 he.2.2.1
         he.2.2.2.1 he.2.2.2.2.1 he.2.2.2.2.2.1 he.2.2.2.2.2.2.1 he.2.2.2.2.2.2.2.1
         he.2.2.2.2.2.2.2.2)
-      (fun cl ↦ cl.length ≤ 157) (retOK_busTable _ _)).mono
+      (fun cl ↦ cl.length ≤ 193) (fun l a h ↦ retOK_busTable _ _ l a h)).mono
       (Pre' := fun h ↦ (∃ W, firstWord h = some W) ∧
         ∀ q ∈ S, ¬ M3Holds (leanIsaInstance prog s) input (toI prog s q))
       (fun _ hp ↦ by
         obtain ⟨⟨W, hW⟩, hd⟩ := hp
         exact ⟨W, hW, by rintro _ ⟨q, hq, rfl⟩ hin; exact hd q hq hin⟩)
       (fun _ _ h ↦ h) le_rfl (grindLead_le_of_discount he.2.1) le_rfl).bind' fun cl ↦
-    if hcl : cl.length ≤ 157 then
-      (Spec.exPre fun pt ↦ pubPart input hS1 hT cl hcl pt).mono
+    if hcl : cl.length ≤ 193 then
+      (Spec.exPre fun pt ↦ pubPart input hS hS1 cl hcl pt).mono
         (fun h hp ↦ tablePost_pubPre prog s (candsS prog s S) input (CS prog s S)
           (fun _ q hq _ _ ↦ ⟨q, hq, rfl⟩) cl h hp.1) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
     else Spec.dead.mono (fun _ hp ↦ hcl hp.2) (fun _ _ h ↦ h) le_rfl le_rfl le_rfl
@@ -347,7 +391,7 @@ end Front
 /-- **The front phases' interface**, built. -/
 noncomputable def frontIface (prog : LeanIsaProgram) (input : PublicInput) :
     FrontIface computedBytecodeValue prog input (publicInputDigest input) where
-  frontSpec _ _ hs _ _ hS hS1 _ hT := frontSpecAt input hs hS hS1 hT
+  frontSpec _ _ hs _ _ hS hS1 := frontSpecAt input hs hS hS1
 
 end
 

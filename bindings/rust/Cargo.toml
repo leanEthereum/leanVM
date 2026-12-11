@@ -28,7 +28,7 @@ thiserror = "2.0.21"
 allocator = { workspace = true, optional = true }
 
 # The proved leanVM verifier, linked where its assembly is: elsewhere `Aggregate::from_bytes` runs `crates/verifier`.
-[target.'cfg(all(target_os = "linux", any(target_arch = "x86_64", target_arch = "aarch64")))'.dependencies]
+[target.'cfg(all(target_os = "linux", target_pointer_width = "64", target_endian = "little", any(target_arch = "x86_64", target_arch = "aarch64")))'.dependencies]
 proved-vm = { workspace = true, optional = true }
 
 [dev-dependencies]

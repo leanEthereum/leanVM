@@ -30,7 +30,8 @@ dominating `SET` wrote, and a constant `SET` into a destination (`set_const`) is
   `add` an `XOR a b d`, `mul` a `MUL a b d` (`form 1`: interned, nothing, an identical one
   dominating; filed only where it writes `d` or checks its booleanity, a division's back-solve never); each of the
   three `form 4`: emitted but not filed, where no later statement reads it from the scope (`fileUnless`);
-  `copy` nothing on one cell, else `MUL s one d`; `load` a `DEREF p off d` (`form 1`: shared, nothing, a `DEREF` of
+  `copy` nothing on one cell, else `MUL s one d` (`form 2`: `DEREF fpc s d`, `fpc` holding the frame
+  pointer, a frame cell read through the frame's own address, `FnLower::heap_base` on an `addr()` run); `load` a `DEREF p off d` (`form 1`: shared, nothing, a `DEREF` of
   `(p, off)` into `d` dominating, `Scope::load_cells`; `form 2`: `p` a frame address `base·g^e`,
   folded into `DEREF base (e + off) d`); `touch` a `DEREF`; `assertEq` `MUL a one b`
   (`StmtKind::AssertEq` is `copy(a, b)`); `assertNe` `MUL x inv p` and `SET p 1`, the assertion, a check of the
@@ -116,13 +117,22 @@ theorem beqN_eq : ∀ (a b : List ℕ), beqN a b = (a == b)
     rw [beqN_eq a b, List.cons_beq_cons]
     rfl
 
-/-- The cells a `KECCAK` reads (`keccakIns`), listed: four message cells, the tail's run of four, the
-padding cell, the capacity's run of four. -/
-def kIns (m0 m1 m2 m3 t b8 c : ℕ) : List ℕ :=
-  [m0, m1, m2, m3, t, Nat.succ t, Nat.add t 2, Nat.add t 3, b8, c, Nat.succ c, Nat.add c 2, Nat.add c 3]
+/-- The seventeen cells a `KECCAK` reads (`keccakIns`), listed: four message cells, the tail's run of
+four, the padding cell, the capacity's run of four, the two value slots' two cells each. -/
+def kIns (m0 m1 m2 m3 t b8 c x0 x1 : ℕ) : List ℕ :=
+  [m0, m1, m2, m3, t, Nat.succ t, Nat.add t 2, Nat.add t 3, b8, c, Nat.succ c, Nat.add c 2, Nat.add c 3,
+    x0, Nat.succ x0, x1, Nat.succ x1]
 
-theorem kIns_eq (m0 m1 m2 m3 t b8 c : ℕ) : kIns m0 m1 m2 m3 t b8 c = keccakIns m0 m1 m2 m3 t b8 c := by
-  simp [kIns, keccakIns, keccakInOff, List.range_succ]
+theorem kIns_eq (m0 m1 m2 m3 t b8 c x0 x1 : ℕ) :
+    kIns m0 m1 m2 m3 t b8 c x0 x1 = keccakIns m0 m1 m2 m3 t b8 c x0 x1 := by
+  rw [keccakIns_eq]; rfl
+
+/-- The cells of a `KECCAK`'s output run (`Core.keccakOutCount`), on `Bool` conditions. -/
+def keccakCount (f : LeanVM.Semantics.KeccakFlags) : ℕ := bif f.outAll then 13 else bif f.outTwo then 2 else 1
+
+theorem keccakCount_eq (f : LeanVM.Semantics.KeccakFlags) : keccakCount f = Core.keccakOutCount f := by
+  unfold keccakCount Core.keccakOutCount LeanVM.Semantics.KeccakFlagBits.written
+  cases f.outAll <;> cases f.outTwo <;> rfl
 
 /-- The `n` cells a `KECCAK` writes from `out` (`keccakOuts`), listed. -/
 def kOuts (out n : ℕ) : List ℕ :=
@@ -511,8 +521,8 @@ noncomputable def eff : EInstr → St → St
   | .deref o1 _ _ .pc, st => rdC o1 st
   | .slot x _ d, st => freshW d (rdC x st)
   | .jump oc od of, st => rdC of (rdC od (rdC oc st))
-  | .keccak m0 m1 m2 m3 t b8 cap out _ _ oc, st =>
-      wDerefL (kOuts out oc.cellCount) (rdL (kIns m0 m1 m2 m3 t b8 cap) st)
+  | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 f, st =>
+      wDerefL (kOuts out (keccakCount f)) (rdL (kIns m0 m1 m2 m3 t b8 cap x0 x1) st)
   | .fail _, st => st
 
 /-- File a `DEREF` of mode `cell` under its frame side (`FnLower::deref`, `Scope::load_cells`). -/
@@ -577,20 +587,15 @@ def cell0 (s : Site) : ℕ := s.cells.headD 0
 
 /-! ## Atoms -/
 
-/-- The `KECCAK` output cells of `n` written cells. -/
-def outCellsOf (n : ℕ) : Option KeccakOutputCells :=
-  bif Nat.beq n 1 then some .one else bif Nat.beq n 2 then some .two else
-    bif Nat.beq n 13 then some .all else none
-
-/-- `KECCAK` over the cells of its thirteen inputs and its outputs: the tail and capacity runs and
-the outputs consecutive. -/
-noncomputable def emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : St) : St :=
+/-- `KECCAK` over the cells of its seventeen inputs and its outputs, with the flags `f`: the tail,
+capacity and value slot runs and the outputs consecutive, as many outputs as `f` writes
+(`keccakCount`). -/
+noncomputable def emitKeccak (ins outs : List ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : St) : St :=
   match ins, outs with
-  | [m0, m1, m2, m3, t, _, _, _, b8, c, _, _, _], o :: os =>
-      bif beqN ins (kIns m0 m1 m2 m3 t b8 c) && beqN outs (kOuts o (Nat.succ os.length)) then
-        match outCellsOf (Nat.succ os.length) with
-        | some oc => put (.keccak m0 m1 m2 m3 t b8 c o iO oO oc) st
-        | none => push (.fail 21) st
+  | [m0, m1, m2, m3, t, _, _, _, b8, c, _, _, _, x0, _, x1, _], o :: os =>
+      bif beqN ins (kIns m0 m1 m2 m3 t b8 c x0 x1) && beqN outs (kOuts o (Nat.succ os.length)) &&
+          Nat.beq (Nat.succ os.length) (keccakCount f) then
+        put (.keccak m0 m1 m2 m3 t b8 c o x0 x1 f) st
       else push (.fail 20) st
   | _, _ => push (.fail 20) st
 
@@ -652,7 +657,9 @@ noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom →
   | .copy d s', st =>
       bif Nat.beq (cellOf loc d) (cellOf loc s') then st
       else copyBnd (cellOf loc d) (cellOf loc s')
-        (put (.mul (cellOf loc s') (cell0 s) (cellOf loc d)) (need (holds st.sc (cell0 s) 1) 13 st))
+        (bif Nat.beq s.form 2 then
+          put (.deref (cell0 s) (cellOf loc s') (cellOf loc d) .cell) (need (fpOk X st.sc (cell0 s)) 55 st)
+        else put (.mul (cellOf loc s') (cell0 s) (cellOf loc d)) (need (holds st.sc (cell0 s) 1) 13 st))
   | .load d p off, st =>
       bif Nat.beq s.form 1 then need (availLoad st.sc (cellOf loc d) (cellOf loc p) off) 18 st
       else bif Nat.beq s.form 2 then
@@ -675,7 +682,7 @@ noncomputable def emitAtom (X : Ctx) (loc : Trie ℕ) (s : Site) : Core.Atom →
               (put (.deref (cellOf loc x) 0 (cellOf loc t1) .cell) st))))
   | .assertInK a b, st =>
       put (.jump (cell0 s) (cellOf loc a) (cellOf loc b)) (need (holds st.sc (cell0 s) 0) 15 st)
-  | .keccak ins outs iO oO, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) iO oO st
+  | .keccak ins outs f, st => emitKeccak (cellsOf loc ins) (cellsOf loc outs) f st
   | .frameAddr p run, st =>
       match cellsOf loc run with
       | r0 :: rs =>

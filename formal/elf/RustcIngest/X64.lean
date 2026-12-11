@@ -29,6 +29,14 @@ public meta def x64 : Arch Instr ConstExpr where
         | some k => pure (some s!".align {2 ^ k}")
         | none => throw s!"unexpected directive {l}"
       | _ => throw s!"unexpected directive {l}"
+  -- LLVM writes a `rep` string move with its prefix and implicit operands spelled out; Kraken's
+  -- parser reads the bare mnemonic.
+  instrLine l :=
+    if l.startsWith "rep;" then
+      match ["b", "w", "l", "q"].find? fun s => l == s!"rep;movs{s} (%rsi), %es:(%rdi)" with
+      | some s => pure s!"rep movs{s}"
+      | none => throw s!"unexpected prefixed instruction {l}"
+    else pure l
   trap := #[0x0f, 0x0b]
   trapAsm := "ud2"
   dataSize d := match d with
@@ -38,6 +46,7 @@ public meta def x64 : Arch Instr ConstExpr where
 
 elab "ingest_x64 " ns:str path:str : command =>
   Ingest.elaborateModule x64 ns.getString path.getString "rustc/asm/signatures-x86_64.s" #["xmss", "sphincs"] none
+    (zeroAlignsFile := some "rustc/asm/signatures-x86_64.aligns")
 
 /-- Assembler-measured empty alignments in the pinned VM assembly. -/
 public meta def vmEmptyAligns : String := "rustc/ingest/vm-x86_64-empty-aligns.txt"

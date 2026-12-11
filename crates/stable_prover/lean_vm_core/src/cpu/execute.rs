@@ -81,6 +81,12 @@ impl Memory {
         self.cell(i).word
     }
 
+    /// Cell `i`, to change, for a test's cheating trace.
+    #[cfg(test)]
+    pub(crate) fn cell_mut(&mut self, i: usize) -> &mut Cell {
+        &mut self.pages[i >> PAGE_LOG][i & ((1 << PAGE_LOG) - 1)]
+    }
+
     /// Cell `i`.
     pub(crate) fn cell(&self, i: usize) -> Cell {
         self.pages
@@ -130,13 +136,17 @@ pub enum Fault {
     HaltOutsideMain { fp: u32 },
     /// Too many instructions: runaway recursion, or a loop that never ends.
     StepLimit,
+    /// A `KECCAK` cell holds bits its read form pins otherwise.
+    KeccakInput { cell: u32 },
 }
 
-/// The longest run the interpreter executes, the longest a stack can commit: every step is a row
-/// of at least `MIN_COMMITTED_COLUMNS` committed columns.
-const MAX_STEPS: usize = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
-// A row touches at most a `KECCAK` row's cells, so every access count fits the `u32` exponent.
-const _: () = assert!(crate::keccak::ROW_CELLS * MAX_STEPS < u32::MAX as usize);
+/// The longest run the interpreter executes: at most the longest a stack can commit, every step a row of at least
+/// `MIN_COMMITTED_COLUMNS` committed columns, and short enough for every access count to fit the `u32` exponent.
+const MAX_STEPS: usize = {
+    let commit = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
+    let counts = (u32::MAX as usize - 1) / crate::keccak::ROW_CELLS;
+    if commit < counts { commit } else { counts }
+};
 
 impl ExecError {
     #[cold]
@@ -194,6 +204,7 @@ impl std::fmt::Display for Fault {
             ),
             Self::HaltOutsideMain { fp } => write!(f, "the halt pc reached in frame {fp}, not main's"),
             Self::StepLimit => write!(f, "step limit of {MAX_STEPS} exceeded (runaway recursion?)"),
+            Self::KeccakInput { cell } => write!(f, "KECCAK: cell {cell} holds bits its form pins otherwise"),
         }
     }
 }
@@ -342,10 +353,9 @@ impl Mem {
         let c = self.at(cell);
         let state = c.state;
         if state == State::Written && c.word != v {
-            let had = c.word;
             return Err(Fault::Conflict {
                 cell,
-                had,
+                had: c.word,
                 new: v,
                 hint: None,
             });
@@ -499,6 +509,8 @@ pub fn execute(
     let mut bytecode_count: Vec<u32> = vec![0; program.prog.len()];
     let (mut xor, mut mul, mut set, mut deref, mut jump, mut keccak) =
         (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    // Each KECCAK row's input lanes.
+    let mut keccak_inputs = Vec::new();
     let (mut pc, mut fp) = (0u32, 0u32);
     let mut steps = 0usize;
     loop {
@@ -556,7 +568,8 @@ pub fn execute(
                     }
                 }
                 let (va, vb) = (m.read(aa), m.read(ab));
-                m.put(ac, if is_xor { va + vb } else { va * vb }).map_err(fail)?;
+                let vc = if is_xor { va + vb } else { va * vb };
+                m.put(ac, vc).map_err(fail)?;
                 let row = Xrow {
                     pc,
                     fp,
@@ -634,9 +647,10 @@ pub fn execute(
                 // The three cells are `K`-valued on every row, taken or not: the table commits one lane each
                 // and their memory flushes carry zeros above it (§sec:tab-jump). A guest branches on g-powers,
                 // and `assert a != b` takes an inverse hint instead (§sec:prog-div-ne).
-                let c = in_k("JUMP condition", m.read(ac)).map_err(fail)?;
-                let d = in_k("JUMP target", m.read(ad)).map_err(fail)?;
-                let f = in_k("JUMP fp", m.read(af)).map_err(fail)?;
+                let mut read = |what, cell| in_k(what, m.read(cell));
+                let c = read("JUMP condition", ac).map_err(fail)?;
+                let d = read("JUMP target", ad).map_err(fail)?;
+                let f = read("JUMP fp", af).map_err(fail)?;
                 jump.push(Jrow {
                     pc,
                     fp,
@@ -654,34 +668,55 @@ pub fn execute(
                 }
             }
             Op::Keccak { .. } => {
-                use crate::keccak::{ROW_CELLS, STATE_CELLS};
-                let k = crate::tables::KeccakOp::of(&op);
-                // Only the cells accessed need an address: the input and those `out` holds.
-                let written = STATE_CELLS + k.out_cells.cells();
-                let mut cells = [0; ROW_CELLS];
-                for (c, cell) in cells[..written].iter_mut().enumerate() {
+                let k = isa::KeccakOp::of(&op);
+                let fl = k.flags;
+                // The message cells, then the capacity cells, then the value slots' cells.
+                let mut cells = [0; verifier::layout::KECCAK_READ_CELLS];
+                for (c, cell) in cells.iter_mut().enumerate() {
                     let (offset, step) = k.cell_parts(c);
                     *cell = at(at(fp, offset)?, step)?;
                 }
+                let reads = cells.map(|cell| m.read(cell).to_limbs());
+                let (mut lanes, fill) =
+                    isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
+                keccak_inputs.push(lanes);
                 // The Keccak reduction proves the output; the run computes it for the later reads.
-                let input: [F128; STATE_CELLS] = std::array::from_fn(|c| m.read(cells[c]));
-                let mut lanes = crate::keccak::state_of_cells(k.in_odd, |c| input[c]);
                 primitives::hash::keccak_f(&mut lanes);
-                let output = crate::keccak::cells_of_state(&lanes, k.out_odd);
-                for (&cell, &v) in cells[STATE_CELLS..written].iter().zip(&output) {
-                    m.put(cell, v).map_err(fail)?;
+                let base = at(fp, k.out())?;
+                let mut written = [None; isa::STATE_CELLS];
+                // A placed write's `fill0` and `fill1`.
+                let mut placed = [0; 2];
+                let words = match fl.place {
+                    Some(o) => {
+                        let prior = [m.get(base).to_limbs(), m.get(at(base, 1)?).to_limbs()];
+                        let (words, fills) = isa::place_value(prior, &lanes, usize::from(o));
+                        placed = fills;
+                        words.to_vec()
+                    }
+                    None => isa::cells_of_state(fl.out_odd, &lanes)[..fl.written()].to_vec(),
+                };
+                for (c, (slot, word)) in written.iter_mut().zip(words).enumerate() {
+                    let cell = at(base, c as u32)?;
+                    m.put(cell, F128::from_limbs(word)).map_err(fail)?;
+                    *slot = Some(cell);
                 }
-                // In flush order, so a cell two operands alias pairs each read with its own count. A cell not
+                // In flush order, so a cell two operands alias pairs each access with its own count. A cell not
                 // written keeps count 0.
-                let mut r = [0; ROW_CELLS];
-                for (count, &cell) in r.iter_mut().zip(&cells[..written]) {
+                let mut r = [0; crate::keccak::ROW_CELLS];
+                for (count, &cell) in r.iter_mut().zip(&cells) {
                     *count = m.bump_access_count(cell);
+                }
+                for (w, cell) in written.iter().enumerate() {
+                    if let Some(cell) = cell {
+                        r[cells.len() + w] = m.bump_access_count(*cell);
+                    }
                 }
                 keccak.push(Krow {
                     pc,
                     fp,
                     r,
                     bytecode_read,
+                    fill: [fill, placed[0], placed[1]],
                 });
                 pc += 1;
             }
@@ -700,6 +735,7 @@ pub fn execute(
         deref,
         jump,
         keccak,
+        keccak_inputs,
         bytecode_count,
         counts,
     };

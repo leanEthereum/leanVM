@@ -82,22 +82,16 @@ abbrev statementGameImpl (S : Scheme Seed PK₂ SK₂ Req Resp₂ F₂) (sk : SK
       (WriterT (QueryLog (Req →ₒ Resp₂)) (OracleComp RandomPermutationOracles)) +
     QueryImpl.withLogging (spec := Req →ₒ Resp₂) (S.sign sk)
 
-/-- The hash-query game's oracles. -/
-abbrev hashGameImpl (S : SchemeWithHash Seed PK₁ SK₁ Req Resp₁ F₁) (sk : SK₁) :=
-  QueryImpl.ofLift RandomPermutationOracles
-      (WriterT (QueryLog (Req →ₒ Resp₁)) (OracleComp RandomPermutationOracles)) +
-    loggedSigningOracleWithHash S sk
-
 /-- **The adversary's run, through the map**: run against the scheme with the key
 `skMap sk`, an adversary's run is its run against the hash-query scheme with the key `sk`, the
 signing answers read through `φ`, the log read through `φ`. -/
-theorem run_gameImpl (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F₁)
+theorem run_gameImpl (S₁ : Scheme Seed₁ PK₁ SK₁ Req Resp₁ F₁)
     (S₂ : Scheme Seed₂ PK₂ SK₂ Req Resp₂ F₂) (skMap : SK₁ → SK₂) (φ : Resp₁ → Resp₂)
-    (hsign : ∀ sk r, S₂.sign (skMap sk) r = φ <$> simulateQ σ (S₁.sign sk r)) (sk : SK₁)
+    (hsign : ∀ sk r, S₂.sign (skMap sk) r = φ <$> S₁.sign sk r) (sk : SK₁)
     {α : Type} (oa : OracleComp (RandomPermutationOracles + (Req →ₒ Resp₂)) α) :
     (simulateQ (statementGameImpl S₂ (skMap sk)) oa).run =
       (fun z ↦ (z.1, mapLog φ z.2)) <$>
-        (simulateQ (hashGameImpl S₁ sk) (simulateQ (mapAnswers φ) oa)).run := by
+        (simulateQ (statementGameImpl S₁ sk) (simulateQ (mapAnswers φ) oa)).run := by
   induction oa using OracleComp.inductionOn with
   | pure a => simp [mapLog]
   | query_bind t k ih =>
@@ -105,7 +99,7 @@ theorem run_gameImpl (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F₁
     · have h₂ : (statementGameImpl S₂ (skMap sk) (.inl t)).run =
           (·, ∅) <$> (liftM (RandomPermutationOracles.query t) :
             OracleComp RandomPermutationOracles _) := rfl
-      have h₁ : (simulateQ (hashGameImpl S₁ sk) (mapAnswers φ (.inl t))).run =
+      have h₁ : (simulateQ (statementGameImpl S₁ sk) (mapAnswers φ (.inl t))).run =
           (·, ∅) <$> (liftM (RandomPermutationOracles.query t) :
             OracleComp RandomPermutationOracles _) := by
         simp only [mapAnswers, simulateQ_spec_query]
@@ -118,11 +112,11 @@ theorem run_gameImpl (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F₁
     · have h₂ : (statementGameImpl S₂ (skMap sk) (.inr r)).run = (fun u ↦ (u, [⟨r, u⟩])) <$>
           S₂.sign (skMap sk) r := by
         simp [statementGameImpl]
-      have h₁ : (simulateQ (hashGameImpl S₁ sk) (mapAnswers φ (.inr r))).run =
-          (fun u ↦ (φ u, [⟨r, u⟩])) <$> simulateQ σ (S₁.sign sk r) := by
-        have hs : (hashGameImpl S₁ sk (.inr r)).run =
-            (fun u ↦ (u, [⟨r, u⟩])) <$> simulateQ σ (S₁.sign sk r) := by
-          simp [hashGameImpl, loggedSigningOracleWithHash]
+      have h₁ : (simulateQ (statementGameImpl S₁ sk) (mapAnswers φ (.inr r))).run =
+          (fun u ↦ (φ u, [⟨r, u⟩])) <$> S₁.sign sk r := by
+        have hs : (statementGameImpl S₁ sk (.inr r)).run =
+            (fun u ↦ (u, [⟨r, u⟩])) <$> S₁.sign sk r := by
+          simp [statementGameImpl]
         simp only [mapAnswers, simulateQ_map, simulateQ_spec_query, WriterT.run_map']
         rw [hs, Functor.map_map]
         rfl
@@ -151,12 +145,38 @@ theorem mapAdversary_cost (pkMap : PK₁ → PK₂) (φ : Resp₁ → Resp₂) (
   · exact (isWeightBound_query _ _).mono le_rfl
   · exact isWeightBound_map _ ((isWeightBound_query _ _).mono le_rfl)
 
-/-- **The same game**: when the scheme samples the hash-query scheme's seeds through
-`seedMap`, generates the keys of `seedMap seed` as the hash-query scheme does of `seed` through
-`pkMap` and `skMap`, signs with `skMap sk` as it signs with `sk` through
-`φ`, verifies a forgery under `pkMap pk` as it verifies the forgery through `ψ` under `pk`, and
-wins on a log read through `φ` as it wins on the log with the forgery through `ψ`, the scheme's
-game against `main` is the hash-query game against `mapAdversary pkMap φ ψ main`. -/
+/-- **The same game**: when one scheme samples another's seeds through `seedMap`, generates
+the keys of `seedMap seed` as the other does of `seed` through `pkMap` and `skMap`, signs with
+`skMap sk` as the other signs with `sk` through `φ`, verifies a forgery under `pkMap pk` as the
+other verifies the forgery through `ψ` under `pk`, and wins on a log read through `φ` as the other
+wins on the log with the forgery through `ψ`, its game against `main` is the other's against
+`mapAdversary pkMap φ ψ main`. -/
+theorem forgeryGame_eq_of_scheme (S₁ : Scheme Seed₁ PK₁ SK₁ Req Resp₁ F₁)
+    (S₂ : Scheme Seed₂ PK₂ SK₂ Req Resp₂ F₂) (seedMap : Seed₁ → Seed₂) (pkMap : PK₁ → PK₂)
+    (skMap : SK₁ → SK₂) (φ : Resp₁ → Resp₂) (ψ : F₂ → F₁)
+    (hsample : S₂.sampleSeed = seedMap <$> S₁.sampleSeed)
+    (hkeygen : ∀ seed, S₂.generateKeys (seedMap seed) =
+      (fun keys ↦ (pkMap keys.1, skMap keys.2)) <$> S₁.generateKeys seed)
+    (hsign : ∀ sk r, S₂.sign (skMap sk) r = φ <$> S₁.sign sk r)
+    (hverify : ∀ pk f, S₂.verify (pkMap pk) f = S₁.verify pk (ψ f))
+    (hwin : ∀ log f, S₂.winningCondition (mapLog φ log) f = S₁.winningCondition log (ψ f))
+    (main : PK₂ → OracleComp (RandomPermutationOracles + (Req →ₒ Resp₂)) F₂) :
+    forgeryGame S₂ main = forgeryGame S₁ (mapAdversary pkMap φ ψ main) := by
+  unfold forgeryGame mapAdversary
+  rw [hsample, liftM_map, bind_map_left]
+  refine bind_congr fun seed ↦ ?_
+  rw [hkeygen, bind_map_left]
+  refine bind_congr fun keys ↦ ?_
+  rcases keys with ⟨pk, sk⟩
+  dsimp only
+  have h := run_gameImpl S₁ S₂ skMap φ hsign sk (main (pkMap pk))
+  simp only [statementGameImpl] at h
+  rw [h, simulateQ_map, WriterT.run_map', bind_map_left, bind_map_left]
+  refine bind_congr fun z ↦ ?_
+  simp only [Prod.map, id, hverify, hwin]
+
+/-- **The same game**, the other scheme a hash-query scheme with its queries answered by
+Keccak-256 over `π` (`forgeryGame_eq_of_scheme`). -/
 theorem forgeryGame_eq (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F₁)
     (S₂ : Scheme Seed₂ PK₂ SK₂ Req Resp₂ F₂) (seedMap : Seed₁ → Seed₂) (pkMap : PK₁ → PK₂)
     (skMap : SK₁ → SK₂) (φ : Resp₁ → Resp₂) (ψ : F₂ → F₁)
@@ -167,19 +187,12 @@ theorem forgeryGame_eq (S₁ : SchemeWithHash Seed₁ PK₁ SK₁ Req Resp₁ F�
     (hverify : ∀ pk f, S₂.verify (pkMap pk) f = simulateQ σ (S₁.verify pk (ψ f)))
     (hwin : ∀ log f, S₂.winningCondition (mapLog φ log) f = S₁.win log (ψ f))
     (main : PK₂ → OracleComp (RandomPermutationOracles + (Req →ₒ Resp₂)) F₂) :
-    forgeryGame S₂ main = forgeryGameWithHash S₁ (mapAdversary pkMap φ ψ main) := by
-  unfold forgeryGame forgeryGameWithHash mapAdversary
-  rw [hsample, liftM_map, bind_map_left]
-  refine bind_congr fun seed ↦ ?_
-  rw [hkeygen, bind_map_left]
-  refine bind_congr fun keys ↦ ?_
-  rcases keys with ⟨pk, sk⟩
-  dsimp only
-  have h := run_gameImpl S₁ S₂ skMap φ hsign sk (main (pkMap pk))
-  simp only [statementGameImpl, hashGameImpl] at h
-  rw [h, simulateQ_map, WriterT.run_map', bind_map_left, bind_map_left]
-  refine bind_congr fun z ↦ ?_
-  simp only [Prod.map, id, hverify, hwin]
+    forgeryGame S₂ main = forgeryGameWithHash S₁ (mapAdversary pkMap φ ψ main) :=
+  forgeryGame_eq_of_scheme
+    { sampleSeed := S₁.sample, generateKeys := fun seed ↦ simulateQ σ (S₁.keygen seed),
+      sign := fun sk r ↦ simulateQ σ (S₁.sign sk r), verify := fun pk f ↦ simulateQ σ (S₁.verify pk f),
+      winningCondition := S₁.win }
+    S₂ seedMap pkMap skMap φ ψ hsample hkeygen hsign hverify hwin main
 
 /-! ## A winning condition read on short logs -/
 

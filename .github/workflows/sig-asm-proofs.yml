@@ -107,8 +107,8 @@ jobs:
         run: |
           (cd formal/elf && lake build)
           # One Lake run for every target, so that their modules share the cores: the package's default targets
-          # (`@lean-sig-asm`), the AArch64 axioms, the witnesses and the executables.
-          (cd formal/lean_sig_asm && lake build @lean-sig-asm +NativeRustcArm.SphincsVerify.Axioms SphincsAsmWitness \
+          # (`@lean-sig-asm`), the witnesses and the executables.
+          (cd formal/lean_sig_asm && lake build @lean-sig-asm SphincsAsmWitness \
             check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm \
             fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
       # Every declaration of every module of the trees `Elf`, `RustcIngest`, `Native`, `NativeRustc` and
@@ -131,6 +131,7 @@ jobs:
               NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
               NativeRustcX64.Mem.Memcpy.memcpy_spec NativeRustcX64.Mem.Memset.memset_spec NativeRustcX64.keccakF_spec \
               NativeRustcX64.Hasher.Update.update_spec NativeRustcX64.Hasher.Finalize.finalize_spec \
+              NativeRustcX64.Hasher.Hash.hash_spec NativeRustcX64.Common.Hash.code_noZmmsDf \
               NativeRustcX64.Common.Memcpy.code_noZmmsDf NativeRustcX64.Common.Memset.code_noZmmsDf \
               NativeRustcX64.Common.KeccakF.code_noZmmsDf NativeRustcX64.Common.Update.code_noZmmsDf \
               NativeRustcX64.Common.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
@@ -140,7 +141,8 @@ jobs:
               'Native.*' 'NativeRustc.*' 'NativeRustcArm.*' \
               NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
               NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
-              NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec
+              NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec \
+              NativeRustcArm.Hasher.Hash.hash_spec
           } 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       # Again with the packages that the build fetched (Kraken's checkout among them).
       - name: Forbid kernel-skipping options in the fetched lakefiles
@@ -151,32 +153,20 @@ jobs:
           ./rustc/ingest/wrappers.sh --check
           ./rustc/ingest/faithful.sh
       # `linkedElfVerifyConfined` takes the wrapper mode as its argument, so one footprint covers every mode.
-      - name: Check the axiom footprint of the leanSPHINCS end theorems
+      - name: Check the axiom footprint of the leanSPHINCS end theorems and the witnesses
         working-directory: formal/lean_sig_asm
         run: |
-          {
-            echo 'import SphincsAsm.X64'
-            echo '#print axioms SphincsAsm.X64.theorems_hold'
-            echo '#print axioms SphincsAsm.X64.linkedElfVerifyConfined'
-            echo '#print axioms SphincsAsm.X64.verifyConfined_iff_verifyCorrect'
-            echo '#print axioms NativeRustcX64.SphincsVerifier.verify_correct'
-            echo '#print axioms NativeRustcX64.SphincsVerifier.verify_confined'
-          } > "$RUNNER_TEMP/axioms_x64.lean"
-          lake env lean "$RUNNER_TEMP/axioms_x64.lean" | tee "$RUNNER_TEMP/axioms_x64.txt"
-          for t in SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined SphincsAsm.X64.verifyConfined_iff_verifyCorrect NativeRustcX64.SphincsVerifier.verify_correct NativeRustcX64.SphincsVerifier.verify_confined; do
-            grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_x64.txt"
-          done
-          {
-            echo 'import SphincsAsm.Arm'
-            echo '#print axioms SphincsAsm.Arm.theorems_hold'
-            echo '#print axioms SphincsAsm.Arm.linkedElfVerifyConfined'
-            echo '#print axioms SphincsAsm.Arm.verifyConfined_iff_verifyCorrect'
-            echo '#print axioms NativeRustcArm.SphincsVerifier.verify_correct'
-            echo '#print axioms NativeRustcArm.SphincsVerifier.verify_confined'
-          } > "$RUNNER_TEMP/axioms_arm.lean"
-          lake env lean "$RUNNER_TEMP/axioms_arm.lean" | tee "$RUNNER_TEMP/axioms_arm.txt"
-          for t in SphincsAsm.Arm.theorems_hold SphincsAsm.Arm.linkedElfVerifyConfined SphincsAsm.Arm.verifyConfined_iff_verifyCorrect NativeRustcArm.SphincsVerifier.verify_correct NativeRustcArm.SphincsVerifier.verify_confined; do
-            grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$RUNNER_TEMP/axioms_arm.txt"
+          for arch in X64 Arm; do
+            names=(SphincsAsm.$arch.theorems_hold SphincsAsm.$arch.linkedElfVerifyConfined
+              SphincsAsm.$arch.verifyConfined_iff_verifyCorrect NativeRustc$arch.SphincsVerifier.verify_correct
+              NativeRustc$arch.SphincsVerifier.verify_confined SphincsAsm.Witness.$arch.hypotheses_hold_together)
+            out="$RUNNER_TEMP/axioms_${arch,,}"
+            { printf 'import %s\n' SphincsAsm.$arch SphincsAsm.Witness.$arch; printf '#print axioms %s\n' "${names[@]}"; } \
+              > "$out.lean"
+            lake env lean "$out.lean" | tee "$out.txt"
+            for t in "${names[@]}"; do
+              grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$out.txt"
+            done
           done
       # Every module that the two projects build, and those of their Kraken closure, added again through the kernel:
       # a declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom

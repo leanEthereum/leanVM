@@ -1,6 +1,7 @@
 module
 
 public import Elf.X64.BinaryBridge
+import Kraken.X64.Parser
 
 /-!
 # Kernel-checked ELF64 binary bridge tests for x86-64
@@ -99,6 +100,19 @@ theorem miniElf_layout :
   have ⟨hP, hR, _⟩ := verifyX64Elf_layout miniSpec miniElf miniLay miniElf_verified
   exact ⟨hP 0 (by decide), hR 0 (by decide)⟩
 
+private def retSpec : X64ElfSpec :=
+  { miniSpec with codeFns := [("mini_fn", [.label "mini_fn", .instr (.regular .W64 .W64 .ret)])] }
+
+private def retLay (addr : Nat) : X64ElfLayout :=
+  { miniLay with codeAddrs := [addr], instrSizes := [[1]] }
+
+/-- The function `retq` at an aligned entry is accepted, and at an entry that is not
+`functionAlign`-aligned rejected, the bytes being the same. -/
+theorem retElf_entry_alignment :
+    (verifyX64Elf retSpec (mkMiniX64Elf [0xc3] miniRoBytes) (retLay 0x10100)).isOk = true ∧
+    (verifyX64Elf retSpec (mkMiniX64Elf [0x90, 0xc3] miniRoBytes) (retLay 0x10101)).isOk = false := by
+  decide +kernel
+
 /-- Negative kernel test: flipping 1 displacement byte in `leaq` is rejected. -/
 theorem miniElf_rejects_code_flip :
     (verifyX64Elf miniSpec
@@ -145,6 +159,62 @@ example :
     NativeRustc.Binary.X64.decodeX64Instr ⟨#[0x68, 0, 0, 0, 0x80]⟩ 0 0x1000 =
       .ok (.regular .W64 .W64 (.push (.imm (.int64 (-2147483648)))), 5) := by
   rfl
+
+/-- The decoder's instruction and length for the bytes at `0x1000`. -/
+private def decodesTo (bs : List UInt8) (i : Instr) (n : Nat) : Bool :=
+  match NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk bs.toArray) 0 0x1000 with
+  | .ok (d, m) => d == i && m == n
+  | .error _ => false
+
+/-- The `0x66` form `mov m16, r16` decodes to the instruction Kraken parses from its text. -/
+theorem decodeX64_mov16_store :
+    decodesTo [0x66, 0x89, 0x44, 0x24, 0x32] ⸨instr| movw %ax, 0x32(%rsp) ⸩ 5 = true := by
+  decide +kernel
+
+/-- `mov m16, r16` with a REX prefix and an extended register. -/
+theorem decodeX64_mov16_store_rex :
+    decodesTo [0x66, 0x44, 0x89, 0x7c, 0x24, 0x20] ⸨instr| movw %r15w, 0x20(%rsp) ⸩ 6 = true := by
+  decide +kernel
+
+/-- `mov m16, r16` with a base and a SIB index. -/
+theorem decodeX64_mov16_store_index :
+    decodesTo [0x66, 0x89, 0x4c, 0x04, 0x08] ⸨instr| movw %cx, 0x8(%rsp,%rax) ⸩ 5 = true := by
+  decide +kernel
+
+/-- `mov m16, imm16`. -/
+theorem decodeX64_mov16_store_imm :
+    decodesTo [0x66, 0xc7, 0x84, 0x24, 0x26, 0x0d, 0x00, 0x00, 0x34, 0x32]
+      ⸨instr| movw $12852, 3366(%rsp) ⸩ 10 = true := by
+  decide +kernel
+
+/-- `mov m16, imm16` with an immediate of `0x8000` or more, read signed as LLVM prints it. -/
+theorem decodeX64_mov16_store_imm_negative :
+    decodesTo [0x66, 0xc7, 0x44, 0x24, 0x08, 0xff, 0xff] ⸨instr| movw $-1, 8(%rsp) ⸩ 7 = true ∧
+    decodesTo [0x66, 0xc7, 0x44, 0x24, 0x08, 0x00, 0x80] ⸨instr| movw $-32768, 8(%rsp) ⸩ 7 = true := by
+  decide +kernel
+
+/-- `rep movsq`, `rep movsl` and `rep movsb` decode to the instructions Kraken parses from their
+text; every other `0xF3` form stays rejected. -/
+theorem decodeX64_rep_movs :
+    decodesTo [0xf3, 0x48, 0xa5] ⸨instr| rep movsq ⸩ 3 = true ∧
+    decodesTo [0xf3, 0xa5] ⸨instr| rep movsl ⸩ 2 = true ∧
+    decodesTo [0xf3, 0xa4] ⸨instr| rep movsb ⸩ 2 = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x48, 0xAB]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF3, 0x0F, 0xB8, 0xC0]) 0 0x1000).isOk = false := by
+  decide +kernel
+
+/-- Negative kernel regression: every other `0x66`-prefixed form stays rejected: with `REX.W`, the
+load `mov r16, r/m16`, a repeated prefix, `add r/m16, r16`, and a register destination (the
+third-last test shows the memory `mov m16, imm16` accepted). -/
+theorem decodeX64_rejects_other_0x66 :
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x48, 0x89, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x8B, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x66, 0x89, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x01, 0xC0]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x89, 0xC8]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xC7, 0x44, 0x24, 0x08, 0x34, 0x12]) 0 0x1000).isOk = true ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xC7, 0xC0, 0x34, 0x12]) 0 0x1000).isOk = false := by
+  decide +kernel
 
 /-- Negative kernel regression (Attack B): two `PT_LOAD` segments sharing a 4 KiB virtual page
 (non-overlapping byte ranges `[0x10100, 0x10108)` and `[0x10200, 0x10208)` on page `0x10000`) are

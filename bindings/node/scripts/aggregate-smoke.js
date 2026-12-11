@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const lpq = require(require('node:path').resolve(process.argv[2]))
 
 async function main() {
-  const message = Buffer.alloc(32, 0x42)
+  const message = Buffer.alloc(36, 0x42)
   const key = await lpq.xmssSecretKeyFromSeedPruned(Buffer.alloc(32), 0, 15)
   const claim = { publicKey: key.publicKey, message }
   const signature = await key.sign(message, 7)

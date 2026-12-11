@@ -5,8 +5,8 @@ The Lean values are `sphincsStackSize` and `wrapperStackSize` of `SphincsAsm.Sta
 `SphincsAsm.Statement.Arm`, evaluated by `lake env lean` in the built project. The copies are
 `COPIES`: the four `lean_pq_native.h` headers, `bindings/README.md`, `bindings/rust/src/sphincs.rs`,
 `bindings/proved_sphincs/src/lib.rs` and `formal/lean_sig_asm/TCB.md`. A copy passes when every
-five-digit number in it (`22320` or `22,320`) is one of the four Lean values, and both
-`wrapperStackSize` values appear in it.
+five-digit number in it (`22320` or `22,320`) other than a size (`10002-byte`) is one of the four
+Lean values, and both `wrapperStackSize` values appear in it.
 In the bindings README, only the signature `wrapperStackSize` paragraph is checked.
 
 Before the check, a self-test plants a stale budget and a missing one in a temporary copy and
@@ -31,7 +31,7 @@ COPIES = [
     "bindings/proved_sphincs/src/lib.rs",
     "formal/lean_sig_asm/TCB.md",
 ]
-FIVE_DIGITS = re.compile(r"\b\d{2},?\d{3}\b")
+FIVE_DIGITS = re.compile(r"\b\d{2},?\d{3}\b(?!-byte)")
 
 
 def lean_values(arch: str) -> tuple[int, int]:
@@ -74,6 +74,8 @@ def copy_problems(rel: str, text: str, allowed: set[int], wrappers: tuple[int, i
 def self_test(allowed: set[int], wrappers: tuple[int, int]) -> None:
     good = f"{wrappers[0]:,} on x86-64 and {wrappers[1]} on AArch64"
     assert problems(good, allowed, wrappers) == [], good
+    sized = f"{good}, and 10002-byte records"
+    assert problems(sized, allowed, wrappers) == [], sized
     stale = f"{wrappers[0] + 16} on x86-64 and {wrappers[1]} on AArch64"
     assert problems(stale, allowed, wrappers), stale
     missing = f"{wrappers[0]} on x86-64"

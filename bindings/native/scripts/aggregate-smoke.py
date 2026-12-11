@@ -26,7 +26,7 @@ lib.lpq_aggregate_from_bytes.argtypes = [
 lib.lpq_buffer_free.argtypes = [Buffer]
 lib.lpq_buffer_free.restype = None
 
-message = bytes([0x42]) * 32
+message = bytes([0x42]) * 36
 key, aggregate, received = c.c_void_p(), c.c_void_p(), c.c_void_p()
 public_key, signature, proof = Buffer(), Buffer(), Buffer()
 assert lib.lpq_xmss_secret_key_from_seed_pruned(bytes(32), 32, 0, 15, c.byref(key)) == 0
