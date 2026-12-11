@@ -1,7 +1,7 @@
 module
 
 import StackOffsetsX64.SortEntry
-import Kraken.X64.PrintATT
+import StackOffsetsX64.EncodingReplay
 
 /-!
 # The encoding replay of the sort entry rows
@@ -25,9 +25,7 @@ different bytes.
 
 namespace StackOffsetsX64.SortEntry
 
-private def rowStart (index : Nat) : String := s!".Lrow_{index}"
-private def rowEnd (index : Nat) : String := s!".Lafter_{index}"
-private def sectionOffset (pc : Int64) : Nat := pc.toBitVec.toNat - 0x400000
+open EncodingReplay
 
 private def textStart : Nat := 0x6e0
 private def textStop : Nat := 0x805
@@ -43,50 +41,12 @@ private def inPrefix (offset : Nat) : Bool :=
 private def renderRow (instruction : Kraken.Sized Directive) (index : Nat) : String :=
   match instruction.directive with
   | .byteArray bytes => ".byte " ++ ", ".intercalate (bytes.toList.map toString)
-  | directive =>
-    let printed := Kraken.X64.ATT.directive directive
-    if printed.startsWith "call " then s!"call {rowEnd index}+({(printed.drop 5).toString})"
-    else printed
+  | directive => renderCall (Kraken.X64.ATT.directive directive) index
 
 private def renderAssembly (rows : List (Int64 × Kraken.Sized Directive)) : String :=
   let lines := rows.zipIdx.flatMap fun ((_, instruction), index) =>
     [s!"{rowStart index}:", renderRow instruction index, s!"{rowEnd index}:"]
   "\n".intercalate ([".text", s!".org {textStart}"] ++ lines) ++ "\n"
-
-private def runTool (directory : System.FilePath) (cmd : String) (args : Array String) :
-    IO String := do
-  let result ← IO.Process.output { cmd, args, cwd := some directory, env := #[("LC_ALL", some "C")] }
-  unless result.exitCode == 0 do
-    throw (IO.userError s!"{cmd} exited {result.exitCode}\n{result.stderr}")
-  return result.stdout
-
-private def symbolOffset (symbols : String) (name : String) : IO Nat := do
-  for line in symbols.splitOn "\n" do
-    match (line.splitOn " ").filter (· != "") with
-    | symbol :: _ :: value :: _ =>
-      if symbol == name then
-        let some offset := value.toNat? | throw (IO.userError s!"Invalid offset for {name}")
-        return offset
-    | _ => pure ()
-  throw (IO.userError s!"Missing assembly symbol {name}")
-
-private def hexValue (text : String) : Option Nat :=
-  text.foldl (fun value c => value.bind fun n =>
-    if '0' ≤ c && c ≤ '9' then some (16 * n + (c.toNat - '0'.toNat))
-    else if 'a' ≤ c && c ≤ 'f' then some (16 * n + (c.toNat - 'a'.toNat + 10))
-    else none) (some 0)
-
-private def disassembledStarts (listing : String) : IO (List Nat) := do
-  let mut starts := []
-  for line in listing.splitOn "\n" do
-    if line.startsWith " " then
-      match line.splitOn ":\t" with
-      | address :: _ :: _ =>
-        let some offset := hexValue address.trimAscii.toString
-          | throw (IO.userError s!"Unexpected disassembly line: {line}")
-        starts := starts ++ [offset]
-      | _ => pure ()
-  return starts
 
 private def isInstruction (instruction : Kraken.Sized Directive) : Bool :=
   match instruction.directive with
@@ -97,28 +57,13 @@ private def isInstruction (instruction : Kraken.Sized Directive) : Bool :=
 the label's address, the end of the bytes and the instruction starts in the two prefixes. -/
 private def assembleRows (directory : System.FilePath) (rows : List (Int64 × Kraken.Sized Directive)) :
     IO (List UInt8) := do
-  IO.FS.writeFile (directory / "sort-entry.s") (renderAssembly rows)
-  let _ ← runTool directory "as" #["--64", "--keep-locals", "--fatal-warnings", "-o", "sort-entry.o",
-    "sort-entry.s"]
-  let relocations ← runTool directory "readelf" #["-rW", "sort-entry.o"]
-  unless relocations.trimAscii.toString == "There are no relocations in this file." do
-    throw (IO.userError s!"Unexpected assembly relocations\n{relocations}")
-  let _ ← runTool directory "objcopy" #["-O", "binary", "-j", ".text", "sort-entry.o", "sort-entry.bin"]
-  let bytes := (← IO.FS.readBinFile (directory / "sort-entry.bin")).toList
-  let symbols ← runTool directory "nm" #["--format=posix", "--radix=d", "sort-entry.o"]
-  for ((pc, instruction), index) in rows.zipIdx do
-    let start ← symbolOffset symbols (rowStart index)
-    let stop ← symbolOffset symbols (rowEnd index)
-    unless start == sectionOffset pc && stop == start + instruction.size do
-      throw (IO.userError s!"Assembly row {index} has a different start or size")
-  for (name, addr) in sortEntryLabels do
-    unless (← symbolOffset symbols name) == sectionOffset addr do
-      throw (IO.userError s!"Assembly label {name} has a different address")
+  let bytes ← assemble directory "sort-entry" (renderAssembly rows)
+  let symbols ← symbols directory "sort-entry"
+  checkRows symbols rows
+  checkLabels symbols sortEntryLabels
   unless bytes.length == textStop do
     throw (IO.userError "Assembly bytes do not end at the end of drift::sort's prefix")
-  let listing ← runTool directory "objdump" #["-d", "--no-show-raw-insn",
-    s!"--start-address={textStart}", "sort-entry.o"]
-  let starts := (← disassembledStarts listing).filter inPrefix
+  let starts := (← decodedStarts directory "sort-entry" textStart).filter inPrefix
   let expected := (rows.filter (isInstruction ·.2)).map (sectionOffset ·.1)
   unless starts == expected do
     throw (IO.userError "Disassembled instruction starts differ from the directive rows")
@@ -128,16 +73,10 @@ private def assembleRows (directory : System.FilePath) (rows : List (Int64 × Kr
 private def matchesDigests (directory : System.FilePath) (bytes : List UInt8) : IO Bool := do
   let mut all := bytes.length == textStop - textStart
   for (name, start, length, digest) in prefixes do
-    let file := s!"{name.replace ":" "_"}.text"
-    IO.FS.writeBinFile (directory / file) ⟨((bytes.drop (start - textStart)).take length).toArray⟩
-    let output ← runTool directory "sha256sum" #[file]
-    all := all && output == s!"{digest}  {file}\n"
+    let same ← matchesDigest directory s!"{name.replace ":" "_"}.text"
+      ((bytes.drop (start - textStart)).take length) digest
+    all := all && same
   return all
-
-private def changedOnlyRow (changed assembled : List UInt8) (pc : Int64) (size : Nat) : Bool :=
-  let start := sectionOffset pc - textStart
-  changed != assembled && changed.take start == assembled.take start &&
-    changed.drop (start + size) == assembled.drop (start + size)
 
 private def replaceRow (rows : List (Int64 × Kraken.Sized Directive)) (pc : Int64)
     (instruction : Kraken.Sized Directive) : IO (List (Int64 × Kraken.Sized Directive)) := do
@@ -149,7 +88,7 @@ private def checkControl (directory : System.FilePath) (rows : List (Int64 × Kr
     (assembled : List UInt8) (pc : Int64) (instruction : Kraken.Sized Directive) (description : String) :
     IO (List UInt8) := do
   let changed ← assembleRows directory (← replaceRow rows pc instruction)
-  unless changedOnlyRow changed assembled pc instruction.size do
+  unless changedOnlyRow changed assembled (sectionOffset pc - textStart) instruction.size do
     throw (IO.userError s!"The {description} must change only its own row")
   if ← matchesDigests directory changed then
     throw (IO.userError s!"The {description} must not match the pinned digests")
