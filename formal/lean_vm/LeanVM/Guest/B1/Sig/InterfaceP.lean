@@ -24,9 +24,10 @@ loop's statements. Each hashes eight hinted claim cells `cs` into the two cells 
 (`keccak_cells`) and checks one signature of the claim those cells hold.
 
 **What a check establishes** (`XmssOut rd p bb cs sig`, `SphincsOut rd p bb cs sig`): the two words at
-`p` are the digest of the cells `cs` (`Node.cellsDigest`), and when `cs` are the cells of a claim
-`(pk, m)` (`Node.LeanXmssClaim.cells`), `sig` verifies `m` under `pk` with Keccak-256. The cells
-and the signature are read off the check's valuation, so a decoder names them.
+`p` are the digest of the cells `cs` (`Node.cellsDigest`), `cs` are the cells of a claim
+(`Node.LeanXmssClaim.cells`, `canonical_claim`), and when they are the cells of `(pk, m)`, `sig`
+verifies `m` under `pk` with Keccak-256. The cells and the signature are read off the check's
+valuation, so a decoder names them.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -52,16 +53,18 @@ def ImageReader (rd : K → Option E) : Prop :=
   ∃ κ, 1 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
 
 /-- **What `verify_lean_xmss(p, bb)` establishes for the cells `cs` and the signature `sig`**: the
-two words at `p` are the digest of `cs`, and, on a memory image's reader and the window table `bb`, `sig` verifies the claim whose
-cells `cs` are, if any. -/
+two words at `p` are the digest of `cs`, `cs` are a claim's cells, and, on a memory image's reader
+and the window table `bb`, `sig` verifies that claim. -/
 def XmssOut (rd : K → Option E) (p bb : E) (cs : List E) (sig : LeanXmss.SignatureFields) : Prop :=
-  ClaimAt rd p (Node.cellsDigest cs) ∧ ∀ pk m, cs = Node.LeanXmssClaim.cells (pk, m) →
+  ClaimAt rd p (Node.cellsDigest cs) ∧ (∃ c : Node.LeanXmssClaim, c.cells = cs) ∧
+    ∀ pk m, cs = Node.LeanXmssClaim.cells (pk, m) →
     ImageReader rd → ByteBits rd bb → LeanXmss.verifyWithKeccak pk m sig.toSignature = true
 
 /-- **What `verify_lean_sphincs(p, bb)` establishes for the cells `cs` and the signature `sig`**: as
 `XmssOut`. -/
 def SphincsOut (rd : K → Option E) (p bb : E) (cs : List E) (sig : Sphincs.Signature) : Prop :=
-  ClaimAt rd p (Node.cellsDigest cs) ∧ ∀ pk m, cs = Node.LeanSphincsClaim.cells (pk, m) →
+  ClaimAt rd p (Node.cellsDigest cs) ∧ (∃ c : Node.LeanSphincsClaim, c.cells = cs) ∧
+    ∀ pk m, cs = Node.LeanSphincsClaim.cells (pk, m) →
     ImageReader rd → ByteBits rd bb → Sphincs.verifyWithKeccak pk m sig = true
 
 /-! ## Preconditions -/
