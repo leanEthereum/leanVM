@@ -1,0 +1,57 @@
+name: Linked-ELF checkers for AArch64 hosts
+
+# The two linked-ELF checkers (`check-linked-elf-x64`, `check-linked-elf-arm`) built on an AArch64
+# runner, as the artifact `check-linked-elf-bins-aarch64`: the artifact `check-linked-elf-bins`
+# holds x86-64 programs, which an `ubuntu-24.04-arm` job cannot run. It builds the two executables
+# only, not the proofs: the jobs that build `check-linked-elf-bins` check the proofs and scan the
+# sources. `bindings-ci.yml` and `bindings-release.yml` call it.
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore the Lake build
+        id: lake-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            formal/elf/.lake
+            formal/lean_sig_asm/.lake
+            !formal/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: lake-linked-elf-checkers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-linked-elf-checkers-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-
+      - uses: leanprover/lean-action@v1
+        with:
+          lake-package-directory: formal/lean_sig_asm
+          use-github-cache: false
+          build: false
+      - name: Build pure Lean linked-ELF verifiers
+        run: |
+          (cd formal/elf && lake build Elf.Binary.Elf64 Elf.Binary.DecodeX64 Elf.Binary.DecodeArm Elf.X64.BinaryBridge Elf.Arm.BinaryBridge)
+          (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-linked-elf-bins-aarch64
+          path: |
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
+            formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+          if-no-files-found: error
+      - name: Save the Lake build
+        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            formal/elf/.lake
+            formal/lean_sig_asm/.lake
+            !formal/lean_sig_asm/.lake/packages/mathlib/.lake
+            formal/Statement/.lake/build
+            formal/fast_fields/.lake/build
+          key: ${{ steps.lake-cache.outputs.cache-primary-key }}

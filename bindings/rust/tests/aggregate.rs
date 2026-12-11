@@ -4,7 +4,8 @@
 use std::sync::LazyLock;
 
 use lean_pq::{
-    aggregate, aggregate_only, setup, sphincs, xmss, Aggregate, Error, Message, MAX_CHILDREN,
+    aggregate, aggregate_only, setup, sphincs, warm_memory, xmss, Aggregate, Error, Message,
+    MAX_CHILDREN,
 };
 
 /// Two signers, shared by every test so each key is generated once.
@@ -211,6 +212,18 @@ fn rejects_tampered_and_truncated_bytes() {
         assert!(
             matches!(error, Error::MalformedAggregate | Error::AggregateRejected),
             "{error:?}"
+        );
+    }
+}
+
+#[test]
+fn warms_memory() {
+    warm_memory(1 << 20).unwrap();
+    warm_memory(0).unwrap();
+    if cfg!(unix) {
+        assert_eq!(
+            warm_memory(usize::MAX),
+            Err(Error::WarmMemory { bytes: usize::MAX })
         );
     }
 }

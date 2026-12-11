@@ -65,6 +65,8 @@ jobs:
           formal/stack_offsets_x64/replay/replay-admission.sh --encoding
           formal/stack_offsets_x64/replay/replay-body.sh
           formal/stack_offsets_x64/replay/replay-div.sh
+          formal/stack_offsets_x64/replay/replay-panic.sh
+          formal/stack_offsets_x64/replay/replay-sort-entry.sh
           formal/stack_offsets_x64/replay/replay-allocator-encoding.sh
       # Every declaration of the project (`StackOffsetsX64.*`) depends on Lean's three standard axioms at most, and
       # each result that its README presents exists, as `check-all.sh` checks it.
@@ -84,6 +86,13 @@ jobs:
             StackOffsetsX64.DivSteps.divlEsiStep StackOffsetsX64.DivSteps.divlEsiFault StackOffsetsX64.DivSteps.divqRsiStep \
             StackOffsetsX64.DivSteps.divqRsiFault StackOffsetsX64.DivSteps.allocatorDivlCursor \
             StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62 \
+            StackOffsetsX64.PanicPaths.panicTextAt StackOffsetsX64.PanicPaths.panicCallTargets \
+            StackOffsetsX64.PanicPaths.panicNounwindFmtReachesUd2 StackOffsetsX64.PanicPaths.panicBoundsCheckReachesUd2 \
+            StackOffsetsX64.PanicPaths.capacityOverflowReachesUd2 StackOffsetsX64.PanicPaths.bodyBoundsCheckCallReachesUd2 \
+            StackOffsetsX64.PanicPaths.bodyNounwindFmtCallReachesUd2 StackOffsetsX64.PanicPaths.bodyPanicTextAt \
+            StackOffsetsX64.SortEntry.sortEntryTextAt StackOffsetsX64.SortEntry.sortEntryCallTargets \
+            StackOffsetsX64.SortEntry.sortEntryBranchTargets StackOffsetsX64.SortEntry.driftsortMainEntersDriftSort \
+            StackOffsetsX64.SortEntry.driftSortRunsDivide StackOffsetsX64.SortEntry.sortEntryRunsDivide \
             StackOffsetsX64.Allocator.rustAllocTextAt StackOffsetsX64.Allocator.rustAllocZeroedTextAt \
             StackOffsetsX64.Allocator.memsetTextAt StackOffsetsX64.Allocator.allocatorBranchTargets \
             StackOffsetsX64.Allocator.allocatorRipTargets StackOffsetsX64.Allocator.rustAllocReturns \

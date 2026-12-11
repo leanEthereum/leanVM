@@ -1,0 +1,13 @@
+# Instruction forms of the proved x86-64 programs that `fuzz_kraken_x64.py` does not execute on silicon:
+# memory and %rip-relative operands (the harness holds operands in rax to rdx only). The run fails if
+# the forms differ; `--update-forms` rewrites this list.
+add_64_mem
+cmp_64_mem
+lea_64_rip
+mov_32_mem
+mov_64_mem
+mov_64_rip
+mov_8_mem
+movzx_8_32_mem
+xor_64_mem
+xor_8_mem
