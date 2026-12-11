@@ -32,8 +32,9 @@ execute the row. The runs below therefore stop by reaching `0x400580`, not by ex
 `panicText` is an executable at `0x400580` that places each row at its address, with zero bytes (`panicGap`) in
 place of the bytes between the ranges: other functions and padding, which the rows do not model and which differ
 between the linkers (GNU ld pads with NOPs, LLD with `int3`). `PanicAt e`, `TextLookup.DirectivesAt` of the rows,
-requires each row alone at its address, and `panicTextAt` proves it for `panicText`. `bodyPanicTextAt` shows that `Body.BodyAt e` and `PanicAt e` hold
-together, for the executable `bodyPanicText` that holds the body and the panic rows.
+requires each row alone at its address, and `panicTextAt` proves it for `panicText`. `bodyPanicTextAt` shows that
+`Body.BodyAt e` and `PanicAt e` hold together, for the executable `bodyPanicText` that holds the body and the panic
+rows, from those two placements.
 
 ## The runs
 
@@ -366,9 +367,18 @@ def bodyPanicText : Executable :=
   ⟨0x400120, Body.bodyText.program ++ panicGap 0x4002e4 0x400580 ++ panicText.program⟩
 
 /-- The premises `Body.BodyAt e` and `PanicAt e` of `bodyBoundsCheckCallReachesUd2` and
-`bodyNounwindFmtCallReachesUd2` hold together: `bodyPanicText` satisfies both. -/
-theorem bodyPanicTextAt : Body.BodyAt bodyPanicText ∧ PanicAt bodyPanicText :=
-  ⟨TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel),
-   TextLookup.DirectivesAt.of_check (by decide +kernel)⟩
+`bodyNounwindFmtCallReachesUd2` hold together: `bodyPanicText` satisfies both. The placements follow from
+`Body.bodyTextAt` and `panicTextAt` by `TextLookup.RowsAt.append` and `TextLookup.DirectivesAt.append`, which check
+the addresses of the parts, not the rows again. -/
+theorem bodyPanicTextAt : Body.BodyAt bodyPanicText ∧ PanicAt bodyPanicText := by
+  constructor
+  · have placed := TextLookup.RowsAt.append (start := 0x400120) (mid := 0x400120) (stop := 0x4002e4) (ds₁ := [])
+      (ds₂ := Body.bodyText.program) (ds₃ := panicGap 0x4002e4 0x400580 ++ panicText.program) Body.bodyTextAt
+      (by decide +kernel)
+    simpa only [bodyPanicText, List.nil_append, List.append_assoc] using placed
+  · have placed := TextLookup.DirectivesAt.append (start := 0x400120) (mid := 0x400580) (stop := 0x4006d9)
+      (ds₁ := Body.bodyText.program ++ panicGap 0x4002e4 0x400580) (ds₂ := panicText.program) (ds₃ := [])
+      panicTextAt (by decide +kernel)
+    simpa only [bodyPanicText, List.append_nil] using placed
 
 end StackOffsetsX64.PanicPaths

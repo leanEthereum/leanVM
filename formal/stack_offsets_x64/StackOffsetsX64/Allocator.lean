@@ -1106,14 +1106,36 @@ def allocatorText : Executable :=
     memsetText.program⟩
 
 /-- The placement premises of the body's lemmas and of the three run theorems hold together: `allocatorText`
-places the body and `__rust_alloc`, `__rust_alloc_zeroed` and `memset`. -/
+places the body and `__rust_alloc`, `__rust_alloc_zeroed` and `memset`. Each placement follows from the part's own
+(`Body.bodyTextAt`, `rustAllocTextAt`, `rustAllocZeroedTextAt`, `memsetTextAt`) by `TextLookup.RowsAt.append`, which
+checks the addresses of the parts, not the rows again. -/
 theorem allocatorTextAt :
     Body.BodyAt allocatorText ∧ RustAllocAt allocatorText ∧ RustAllocZeroedAt allocatorText ∧
-      MemsetAt allocatorText :=
-  ⟨TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel),
-   TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel),
-   TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel),
-   TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel)⟩
+      MemsetAt allocatorText := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · have placed := RowsAt.append (start := 0x400120) (mid := 0x400120) (stop := 0x4002e4) (ds₁ := [])
+      (ds₂ := Body.bodyText.program)
+      (ds₃ := allocatorGap 0x4002e4 0x400520 ++ rustAllocText.program ++ allocatorGap 0x400575 0x400590 ++
+        rustAllocZeroedText.program ++ allocatorGap 0x4005d8 0x400640 ++ memsetText.program)
+      Body.bodyTextAt (by decide +kernel)
+    simpa only [allocatorText, List.nil_append, List.append_assoc] using placed
+  · have placed := RowsAt.append (start := 0x400120) (mid := 0x400520) (stop := 0x400575)
+      (ds₁ := Body.bodyText.program ++ allocatorGap 0x4002e4 0x400520) (ds₂ := rustAllocText.program)
+      (ds₃ := allocatorGap 0x400575 0x400590 ++ rustAllocZeroedText.program ++ allocatorGap 0x4005d8 0x400640 ++
+        memsetText.program)
+      rustAllocTextAt (by decide +kernel)
+    simpa only [allocatorText, List.append_assoc] using placed
+  · have placed := RowsAt.append (start := 0x400120) (mid := 0x400590) (stop := 0x4005d8)
+      (ds₁ := Body.bodyText.program ++ allocatorGap 0x4002e4 0x400520 ++ rustAllocText.program ++
+        allocatorGap 0x400575 0x400590)
+      (ds₂ := rustAllocZeroedText.program) (ds₃ := allocatorGap 0x4005d8 0x400640 ++ memsetText.program)
+      rustAllocZeroedTextAt (by decide +kernel)
+    simpa only [allocatorText, List.append_assoc] using placed
+  · have placed := RowsAt.append (start := 0x400120) (mid := 0x400640) (stop := 0x40069e)
+      (ds₁ := Body.bodyText.program ++ allocatorGap 0x4002e4 0x400520 ++ rustAllocText.program ++
+        allocatorGap 0x400575 0x400590 ++ rustAllocZeroedText.program ++ allocatorGap 0x4005d8 0x400640)
+      (ds₂ := memsetText.program) (ds₃ := []) memsetTextAt (by decide +kernel)
+    simpa only [allocatorText, List.append_nil] using placed
 
 private theorem loadStoreSame (m : DataMem) (a : BitVec 64) (v : Int) :
     (m.storeInt a 8 v).loadInt a 8 =
