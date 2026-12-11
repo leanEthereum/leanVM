@@ -1,6 +1,6 @@
 # The native replay
 
-The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the Lean replay, `replay-body.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
+The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the Lean replays, `replay-body.sh` and `replay-stack-table.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
 
 ## Build and replay
 
@@ -53,7 +53,7 @@ Each linker builds three static non-PIE images from the same object: the stock i
 In every image it checks:
 
 - the ELF header and load segments: a little-endian x86-64 `ET_EXEC` image, one writable non-executable stack header, and no load segment that overlaps the stack or the arena. It rejects a header table that is malformed or a `PT_LOAD` whose file size exceeds its memory size, as Linux's `binfmt_elf` does.
-- the stack table: the linked bytes are the output of `lake exe stack-table` (`StackTable.lean`).
+- the stack table: the linked bytes are those of the file that `replay.sh` writes with `lake exe stack-table` (`cli/StackTable.lean`).
 - five RIP-relative transfers through the GOT: the tail jump in `__rust_alloc_zeroed` reaches the image's `memset`, and two calls each in `drift::sort` and `stable::quicksort` reach its `memcpy`. The instructions and their targets lie in read-only executable pages, and both slots in read-only pages. The check takes the symbol addresses from `nm`.
 
 In the stock image only, it checks:
@@ -62,14 +62,14 @@ In the stock image only, it checks:
 - the stub: the ELF entry and `_start` are `0x4002f0`, one readable, executable, non-writable `PT_LOAD` maps `[0x4002f0, 0x40051b)` from file offset `0x2f0`, and those 555 bytes have the digest of the table in "Linked byte ranges", below.
 - the admission instructions: the 16 instructions in `[0x4003d1, 0x400449)` have the bytes that `check-image.py` lists, their relative branches, data references and call reach the checked addresses, and they lie in a file-backed read-execute segment. The guard's table reference is the checked table, and `selected_case` lies in the writable zero-fill range.
 - the case records: the pointer and length of each of the 11 records at `0x403000` are those that `check-image.py` lists. The other two words of a record give the expected offsets and depth, which the stub compares after the call.
-- the other ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)`, the admission bytes `[0x4003d1, 0x400449)` and `memcpy` `[0x4005e0, 0x400632)` lie in a file-backed read-execute segment at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below.
+- the other ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)`, the admission bytes `[0x4003d1, 0x400449)` and `memcpy` `[0x4005e0, 0x400632)` lie in a file-backed read-execute segment, and the stack table `[0x4049f8, 0x404d08)` in a file-backed read-only one, at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below. With the check of every image above, this pins the file that `replay.sh` writes, and `replay-stack-table.sh` checks in the gate that `lake exe stack-table` writes the pinned bytes. A change to the table in both the file and the image fails here.
 - the calls of `memcpy`: `drift::sort` and `stable::quicksort` are at `0x4007d0` and `0x400f80` by their symbols, and the six bytes at each of their four calls of `memcpy`, at `0x400c10`, `0x400dd3`, `0x40140e` and `0x40179e`, are `call *disp(%rip)` (`ff 15`). Each call's end plus its displacement is `0x404d08`, and the eight-byte little-endian word that the read-only load segment maps there is `0x4005e0`, the start of the pinned `memcpy` range and the address of `memcpy`'s symbol. This check reads the slot at its decoded address, not at the symbol addresses from `nm`.
 
 The load segment, admission and case record checks of the stock image run under `--stock-admission`, which `replay.sh` passes.
 
 In the inspection image only, it runs the image on case 4 until the stub stops itself, and checks in `/proc/<pid>/maps` that the guard page `[0x10000000, 0x10001000)` is mapped inaccessible and the 64 KiB above it readable and writable, then resumes it, and the run must exit with status 0.
 
-Each check has controls that change one value in a copy of the image, and each control must fail at the expected condition. In every image, the controls change the table entry for `n = 94` and each GOT slot. In the stock image, they change the range immediate, a branch displacement, a case pointer, a stub byte, a byte of the body, of the selector, of the admission bytes, of `memcpy` and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages and a zero-fill range that ends before `selected_case`. Five more check the calls of `memcpy`: one moves `memcpy`'s symbol and its GOT word together to `0x4005e1`, a change that the GOT check from `nm` accepts, and four flip one bit of the displacement of one call each; each must fail the check from the bytes.
+Each check has controls that change one value in a copy of the image, and each control must fail at the expected condition. In every image, the controls change the table entry for `n = 94` and each GOT slot. In the stock image, they change the range immediate, a branch displacement, a case pointer, a stub byte, a byte of the body, of the selector, of the admission bytes, of `memcpy`, of the stack table and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages and a zero-fill range that ends before `selected_case`. Five more check the calls of `memcpy`: one moves `memcpy`'s symbol and its GOT word together to `0x4005e1`, a change that the GOT check from `nm` accepts, and four flip one bit of the displacement of one call each; each must fail the check from the bytes. One more sets the table entry for `n = 95` to zero in both the expected table and the image: the comparison of the two passes, and the table's digest must reject it.
 
 GNU and LLVM disassembly agree on the instruction boundaries and operands of both images. Both linked images have no relocations left.
 
@@ -210,6 +210,7 @@ Not proved: a contract of the sort, and any proof about its linked code.
 | `[0x4003be, 0x4003d1)`, the case selector | `0x3be` | 19 | `e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b` |  |
 | `[0x4003d1, 0x400449)`, the admission guards and call setup | `0x3d1` | 120 | `91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4` |  |
 | `[0x4005e0, 0x400632)`, `memcpy`, which the sort calls through the GOT | `0x5e0` | 82 | `9ef211901226fb82c3fc38513cc6f5a8c19233b5dc42c1cd6bd66d094c50e708` |  |
+| `[0x4049f8, 0x404d08)`, the stack table | `0x49f8` | 784 | `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037` | `stackRequired`, through `lake exe stack-table` |
 
 To compute a digest by hand, give its offset and length:
 

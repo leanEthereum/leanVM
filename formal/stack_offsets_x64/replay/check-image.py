@@ -25,6 +25,7 @@ LINKED_RANGES = (
     ("case selector", 0x4003BE, 19, READ_EXECUTE, "e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b"),
     ("admission", 0x4003D1, 120, READ_EXECUTE, "91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4"),
     ("memcpy", 0x4005E0, 82, READ_EXECUTE, "9ef211901226fb82c3fc38513cc6f5a8c19233b5dc42c1cd6bd66d094c50e708"),
+    ("stack table", 0x4049F8, 784, READ_ONLY, "84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037"),
 )
 # The first 16 bytes (pointer and length) of each of the 11 case records at 0x403000, concatenated.
 CASE_RECORDS = 0x403000
@@ -276,6 +277,7 @@ def check_linked_range_controls(data, image, layout):
         (0x3BE + 3, "linked case selector does not match the pinned digest"),
         (0x3D1 + 3, "linked admission does not match the pinned digest"),
         (0x5E0 + 0x20, "linked memcpy does not match the pinned digest"),
+        (0x49F8 + 8 * 95, "linked stack table does not match the pinned digest"),
         (0x3000 + 8, "linked case records do not match the pinned digest"),
     )
     for offset, expected_error in controls:
@@ -289,9 +291,28 @@ def check_linked_range_controls(data, image, layout):
         else:
             raise RuntimeError(f"linked range check accepted a mutation in {image}: {expected_error}")
     print(
-        f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, memcpy and the case"
-        " records"
+        f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, memcpy, the stack"
+        " table and the case records"
     )
+
+
+def check_table_pin_control(data, symbols, expected_table, table_offset, image, layout):
+    # The entry for n = 95 set to zero both in the expected table and in the image: the two copies still agree, so
+    # `check_image` passes, and only the table's pinned digest must reject the change.
+    changed_table = bytearray(expected_table)
+    struct.pack_into("<Q", changed_table, 8 * 95, 0)
+    changed = bytearray(data)
+    changed[table_offset : table_offset + len(changed_table)] = changed_table
+    check_image(changed, symbols, bytes(changed_table), STACK_SIZE, layout=layout)
+    expected_error = "linked stack table does not match the pinned digest"
+    try:
+        check_linked_ranges(changed, layout)
+    except ValueError as error:
+        if str(error) != expected_error:
+            raise RuntimeError(f"unexpected stack table pin control failure in {image}") from error
+    else:
+        raise RuntimeError(f"linked range check accepted a stack table changed in both copies in {image}")
+    print(f"{image}: rejected the table entry for n=95 set to zero in both the expected table and the image")
 
 
 def check_stock_admission(data, table_offset, layout):
@@ -449,8 +470,12 @@ def main():
             print(f"{name}: executable load segment maps file offset 0x2f0 at _start, stub matches pinned digest")
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
-            print(f"{name}: body, case selector, admission bytes, memcpy and case records match their pinned digests")
+            print(
+                f"{name}: body, case selector, admission bytes, memcpy, stack table and case records match their pinned"
+                " digests"
+            )
             check_linked_range_controls(data, name, layout)
+            check_table_pin_control(data, symbols, expected, table_offset, name, layout)
             check_memcpy_calls(data, symbols, layout)
             print(
                 f"{name}: the four call *disp(%rip) of the sort read the GOT slot 0x404d08, which holds memcpy's entry"

@@ -35,10 +35,12 @@ From the repository's root:
 (cd formal && ./check-all.sh stack_offsets_x64)          # all of the below, the axiom footprint and the kernel replay
 (cd formal/stack_offsets_x64 && lake build)
 formal/stack_offsets_x64/replay/replay-body.sh
+formal/stack_offsets_x64/replay/replay-stack-table.sh
 ```
 
 - `replay-body.sh` runs `lake exe body-encoding` (`cli/BodyEncodingReplay.lean`), which assembles the printed body rows with GNU as and compares their bytes, boundaries and labels with the linked ones, with mutation controls, and compares the digest of the 452 reassembled bytes with that of the linked body, `45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061`, which `check-image.py` also checks in both linked images.
 - It needs GNU binutils for x86-64. GNU as 2.42 passes it.
+- `replay-stack-table.sh` runs `lake exe stack-table` (`cli/StackTable.lean`) and compares the SHA-256 of the 784 bytes it writes with the pinned digest of the stack table, `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037`, which `check-image.py` checks in both linked images (`replay/README.md`, "Linked byte ranges"). A change to `stackRequired` fails here, and a change to the table in both the writer's output and the linked image fails `check-image.py`. As a control, the entry for `n = 95` set to zero in a copy of the output must fail the comparison.
 
 `check-all.sh` also checks that every `StackOffsetsX64` declaration depends on no axiom beyond Lean's three standard ones, names in that check each result that this README presents (whose axioms the root module `StackOffsetsX64.lean` also pins), so that a deleted or renamed result fails the gate, and replays every module of the project and of its Kraken closure through the kernel (`tools/kernel-replay.sh`).
 
