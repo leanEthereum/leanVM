@@ -189,10 +189,10 @@ python3 -I formal/stack_offsets_x64/replay/check-sort-path.py "$scratch/replay"
 
 It checks the object's hash, pins the instruction prefixes in the object and both images, and resolves the call on the stack path to the linked `drift::sort`. The table holds stack requirements within the 16 KiB budget for the lengths 0 to 96 exactly.
 
-Take a valid entry of `driftsort_main` with RSI a length `n` from 21 to 96 and a writable stack. Its prefix computes `max(min(n, 1_000_000), n - floor(n/2)) = n`. The compare at offset `0x3e` and the unsigned branch at `0x45` test whether the request is at least 513 elements, so these lengths use the 512-element stack scratch and reach the call at offset `0x5f` without the heap branch. The call passes `n` in RSI. In `drift::sort` the prefix up to offset `0x32` has no branch or call, sets `RDX:RAX` to `2^62`, leaves RSI unchanged and runs `48 f7 f6` (`div rsi`): the divisor is nonzero and the quotient fits in 64 bits. The check prints:
+Take a valid entry of `driftsort_main` with RSI a length `n` from 21 to 96 and a writable stack. Its prefix computes `max(min(n, 1_000_000), n - floor(n/2)) = n`. The compare at offset `0x3e` and the unsigned branch at `0x45` test whether the request is at least 513 elements, so these lengths use the 512-element stack scratch and reach the call at offset `0x5f` without the heap branch. The call passes `n` in RSI. In `drift::sort` the prefix up to offset `0x32` has no branch or call, sets `RDX:RAX` to `2^62`, leaves RSI unchanged and runs `48 f7 f6` (`div rsi`): the divisor is nonzero and the quotient fits in 64 bits. This paragraph reads the pinned prefixes: the check does not evaluate them. It prints:
 
 ```text
-Entry object hash and prefixes match. Lengths 21 through 96 use the stack scratch path.
+Entry object hash and prefixes match. The table admits the lengths 0 through 96.
 ld.bfd.elf: stack-path call to 0x4007d0, DIV RSI at 0x400802 (48 f7 f6)
 ld.lld.elf: stack-path call to 0x4007d0, DIV RSI at 0x400802 (48 f7 f6)
 ```
