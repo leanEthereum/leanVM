@@ -16,17 +16,21 @@ open Common.TwoHash (SchemeWithTwoHashes)
 /-- Range-key computations with separate SHAKE and Keccak-256 queries. -/
 abbrev RangeHashComp := OracleComp LeanXmss.TwoHash
 
-/-- The packed range's public parameter and secret PRF key in the two-hash game. -/
-@[expose] def rangeKeys (r : LeafRange) (sk : SecretKey) : OracleComp LeanXmss.TwoHash (PublicParameter × List UInt8) :=
+/-- The range's public parameter and secret PRF key in the two-hash model. -/
+@[expose] def rangeKeys (r : LeafRange)
+    (sk : SecretKey) : OracleComp LeanXmss.TwoHash (PublicParameter × List UInt8) :=
   keysOfOutput <$> shakeWithHash (rangeKeyInput sk r.first r.last) .keys
 
 /-- The surrogate takes the first 18 SHAKE bytes. The 50-byte key read fits in the
 same rate block and exposes only that prefix to the tree computation. -/
-@[expose] def surrogateWithHash (p : PublicParameter) (sk : SecretKey) (l j : Nat) : RangeHashComp Digest :=
-  Prod.fst <$> (keysOfOutput <$> shakeWithHash (thInput p (addressFields 8 0 l j) sk.bytes.toList) .keys)
+@[expose] def surrogateWithHash (p : PublicParameter) (sk : SecretKey)
+    (l j : Nat) : RangeHashComp Digest :=
+  Prod.fst <$>
+      (keysOfOutput <$> shakeWithHash (thInput p (addressFields 8 0 l j) sk.bytes.toList) .keys)
 
 /-- Evaluate the range tree with SHAKE derivations and Keccak-256 compression. -/
-@[expose] def nodeWithHashes (r : LeafRange) (p : PublicParameter) (sk : SecretKey) : Nat → Nat → RangeHashComp Digest :=
+@[expose] def nodeWithHashes (r : LeafRange) (p : PublicParameter)
+    (sk : SecretKey) : Nat → Nat → RangeHashComp Digest :=
   rangeTree r.first r.last (fun j => do
     let k : LeafIndex := ⟨j % lifetime, Nat.mod_lt _ (by decide)⟩
     leafHashWithHash p k (← oneTimePublicKeyWithHash p k sk))
@@ -75,25 +79,31 @@ private theorem shake256_take (input : HashInput) (n length : Nat) (le : n ≤ l
 
 private theorem missing_sim (p : PublicParameter) (sk : SecretKey) (l j : Nat) :
     simulateQ σ (surrogateWithHash p sk l j) = surrogate queryPermutation p sk l j := by
+  let input := thInput p (addressFields 8 0 l j) sk.bytes.toList
+  have project := congrArg (Functor.map (f := OracleComp RandomPermutationOracles)
+    (Prod.fst : PublicParameter × List UInt8 → PublicParameter)) (simulateQ_keyRead input)
+  have take18 := congrArg (Functor.map (f := OracleComp RandomPermutationOracles)
+    (ofLittleEndianBytes 18)) (shake256_take input 18 (18 + prfKeyByteCount) (by decide)
+        (by decide))
   unfold surrogateWithHash surrogate
   rw [simulateQ_map]
-  erw [simulateQ_keyRead]
-  simp only [bind_pure_comp]
-  rw [← shake256_take _ 18 (18 + prfKeyByteCount) (by decide) (by decide), Functor.map_map]
-  erw [Functor.map_map]
-  rfl
+  exact project.trans (by simpa only [bind_pure_comp, Functor.map_map,
+      Function.comp_def] using take18)
 
 private theorem node_sim (r : LeafRange) (p : PublicParameter) (sk : SecretKey) (l j : Nat) :
-    simulateQ σ (nodeWithHashes r p sk l j) = prunedNode queryPermutation p sk r.first r.last l j := by
+    simulateQ σ (nodeWithHashes r p sk l j) =
+        prunedNode queryPermutation p sk r.first r.last l j := by
   apply rangeTree_map _ (fun _ _ => simulateQ_bind ..)
   · intro j
-    simp only [leafNode, simulateQ_bind, simulateQ_leafHashWithHash, simulateQ_oneTimePublicKeyWithHash]
+    simp only [leafNode, simulateQ_bind, simulateQ_leafHashWithHash,
+        simulateQ_oneTimePublicKeyWithHash]
   · intro l j x y
     exact simulateQ_tweakableHashWithHash ..
   · exact missing_sim p sk
 
 private theorem sign_sim (r : LeafRange) (sk : SecretKey) (req : SigningRequest) :
-    simulateQ σ (signHashes r sk req) = prunedSign queryPermutation sk r.first r.last req.leafIndex req.message := by
+    simulateQ σ (signHashes r sk req) =
+        prunedSign queryPermutation sk r.first r.last req.leafIndex req.message := by
   unfold signHashes prunedSign prunedSignFields
   split
   · simp only [simulateQ_bind, rangeKeys, simulateQ_keyRead, deriveRangeKeys, prunedSignWithKeys,
@@ -107,7 +117,8 @@ private theorem sign_sim (r : LeafRange) (sk : SecretKey) (req : SigningRequest)
 
 /-- Computing both hash algorithms with the same permutation gives exactly the packed
 scheme on bytes, including the signing failures and the supplied transcript predicate. -/
-theorem twoHashScheme_overPermutation (r : LeafRange) (win : QueryLog SigningOracleSpec → Forgery → Bool) :
+theorem twoHashScheme_overPermutation (r : LeafRange)
+    (win : QueryLog SigningOracleSpec → Forgery → Bool) :
     (twoHashScheme r win).overPermutation digestBytesEquivBitVec ShakeRead.bytes shakeOutputOf =
       { schemeVcv r with winningCondition := win } := by
   unfold SchemeWithTwoHashes.overPermutation twoHashScheme schemeVcv
@@ -116,7 +127,8 @@ theorem twoHashScheme_overPermutation (r : LeafRange) (win : QueryLog SigningOra
     simp only [prunedKeygen, prunedKeygenFields, deriveRangeKeys, rangeKeys, simulateQ_bind,
       simulateQ_pure, simulateQ_keyRead, node_sim, map_bind, map_pure, bind_assoc, pure_bind]
   · exact funext fun sk ↦ funext (sign_sim r sk)
-  · exact funext fun pk ↦ funext fun f ↦ simulateQ_verifyWithHash pk.fields f.message f.signature.fields
+  · exact funext fun pk ↦ funext fun f ↦ simulateQ_verifyWithHash pk.fields f.message
+      f.signature.fields
 
 /-- The submitted leaf index lies outside the inclusive range. -/
 @[expose] def outsideRange (r : LeafRange) (f : Forgery) : Bool :=
@@ -131,15 +143,18 @@ theorem verified_event_le_rom (r : LeafRange)
     (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q)
     (requests : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.signingRequestCost n) :
     let Q := Common.XmssCost.KeyGenerationAndSigning.keygenCost +
-      (q + Common.XmssCost.KeyGenerationAndSigning.signCost * n) + Common.XmssCost.Verification.verifyCost
+      (q + Common.XmssCost.KeyGenerationAndSigning.signCost * n) +
+          Common.XmssCost.Verification.verifyCost
     let ideal := Common.TwoHash.romAdvOf digestBytesEquivBitVec XmssSecurity.xofReading
       fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)
     ENNReal.ofReal (Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame
       { scheme r with winningCondition := event } a)) (· = true)) ≤
-      Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun log f => event (log.map Rpm.SufCma.logEntry) f)) ideal}[z.1 = true]
+      Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r
+          (fun log f => event (log.map Rpm.SufCma.logEntry) f)) ideal}[z.1 = true]
         + (Q : ENNReal)^2 / 2^509 := by
   intro Q ideal
-  let win : QueryLog SigningOracleSpec → Forgery → Bool := fun log f => event (log.map Rpm.SufCma.logEntry) f
+  let win : QueryLog SigningOracleSpec → Forgery →
+      Bool := fun log f => event (log.map Rpm.SufCma.logEntry) f
   let main := fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)
   have cost := game_cost_for_event r sampleSecretKeyVcv win main q n
     (fun pk ↦ by
@@ -169,12 +184,14 @@ theorem exterior_le_rom (r : LeafRange)
     (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q)
     (requests : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.signingRequestCost n) :
     let Q := Common.XmssCost.KeyGenerationAndSigning.keygenCost +
-      (q + Common.XmssCost.KeyGenerationAndSigning.signCost * n) + Common.XmssCost.Verification.verifyCost
+      (q + Common.XmssCost.KeyGenerationAndSigning.signCost * n) +
+          Common.XmssCost.Verification.verifyCost
     let ideal := Common.TwoHash.romAdvOf digestBytesEquivBitVec XmssSecurity.xofReading
       fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)
     ENNReal.ofReal (Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame
       { scheme r with winningCondition := fun _ ↦ outsideRange r } a)) (· = true)) ≤
-      Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun _ ↦ outsideRange r)) ideal}[z.1 = true]
+      Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r
+          (fun _ ↦ outsideRange r)) ideal}[z.1 = true]
         + (Q : ENNReal)^2 / 2^509 :=
   verified_event_le_rom r (fun _ => outsideRange r) a q n direct requests
 
@@ -185,12 +202,15 @@ theorem romExterior_le_of_fixed_shake (r : LeafRange)
       (Common.TwoHash.World HashOutput ShakeOutput + SigningOracleSpec) Forgery) (b : ENNReal)
     (fixed : ∀ g : HashInput → ShakeOutput,
       let P := Common.TwoHash.romGame cut (twoHashScheme r (fun _ ↦ outsideRange r)) main
-      Pr{let z ← (simulateQ HashSpec.romImpl (simulateQ (Common.TwoHash.fixSecond g) P)).run' ∅}[z = true] ≤ b) :
-    Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun _ ↦ outsideRange r)) main}[z.1 = true] ≤ b := by
+      Pr{let z ← (simulateQ HashSpec.romImpl (simulateQ (Common.TwoHash.fixSecond g) P)).run' ∅}[z =
+          true] ≤ b) :
+    Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r
+        (fun _ ↦ outsideRange r)) main}[z.1 = true] ≤ b := by
   rw [Common.TwoHash.prob_romExperiment]
   exact Common.TwoHash.pr_le_of_fixed_second _ _ b fixed
 
-/-- info: 'LeanXmss.Pruned.exterior_le_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanXmss.Pruned.exterior_le_rom' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms exterior_le_rom
 

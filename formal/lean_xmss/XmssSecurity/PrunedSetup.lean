@@ -61,7 +61,8 @@ theorem openings_free (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
 
 /-- Hash the real leaves and parents of the range. Missing subtrees use their
 supplied digest. A reachable real leaf uses the packed hash of its 72 endpoints. -/
-@[expose] def setupNode (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
+@[expose] def setupNode (r : LeafRange) (p : PublicParameter)
+    (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) : Nat → Nat → OracleComp HashSpec Digest :=
   rangeTree r.first r.last (fun j => do
     let k : LeafIndex := ⟨j % lifetime, Nat.mod_lt _ (by decide)⟩
@@ -71,7 +72,8 @@ supplied digest. A reachable real leaf uses the packed hash of its 72 endpoints.
     (fun l j => pure (missing l j))
 
 /-- The range tree at a leaf position. -/
-theorem setupNode_zero (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
+theorem setupNode_zero (r : LeafRange) (p : PublicParameter)
+    (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) (j : Nat) :
     setupNode r p starts missing 0 j =
     if IsReal r.first r.last 0 j then
@@ -82,7 +84,8 @@ theorem setupNode_zero (r : LeafRange) (p : PublicParameter) (starts : LeafIndex
     else pure (missing 0 j) := rfl
 
 /-- The range tree at a parent position. -/
-theorem setupNode_succ (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
+theorem setupNode_succ (r : LeafRange) (p : PublicParameter)
+    (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) (l j : Nat) :
     setupNode r p starts missing (l + 1) j =
     if IsReal r.first r.last (l+1) j then do
@@ -114,7 +117,8 @@ theorem setupNode_eq_prunedNode (π : LeanVM.Semantics.KeccakState → LeanVM.Se
   · intros; rfl
 
 /-- Fix the tree and honest chains by replaying key generation with a completed hash. -/
-@[expose] def setupReference (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
+@[expose] def setupReference (r : LeafRange) (p : PublicParameter)
+    (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) (h : Hash) : RangeReference where
   nodes l j := simulateQ h (setupNode r p starts missing l j)
   chains k i n := walk h p k i 0 n (starts k i)
@@ -151,7 +155,8 @@ private theorem of_chain_read (h : Hash) (p : PublicParameter) (k : LeafIndex) (
     change x = chainInput p k i ⟨0+n,lt⟩ (simulateQ h (chainWalkWithHash p k i 0 n v)) at step
     simpa only [eval_walk,Nat.zero_add] using step
 
-private theorem setup_read (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
+private theorem setup_read (r : LeafRange) (p : PublicParameter)
+    (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) (h : Hash) (n j : Nat) (hn : n ≤ logLifetime) (hj : j < 2^(logLifetime-n))
     (x : HashInput) (s : StructuralSite) (site : AtSite p s x)
     (read : Read h x (setupNode r p starts missing n j)) :
@@ -202,9 +207,11 @@ private theorem setup_read (r : LeafRange) (p : PublicParameter) (starts : LeafI
 set_option backward.isDefEq.respectTransparency false in
 /-- The cache of any supported setup run has no eligible structural entry. Every hash used for
 an honest chain, real leaf or real parent is at the canonical input for that site. -/
-theorem setup_structural_clean (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
+theorem setup_structural_clean (r : LeafRange) (p : PublicParameter)
+    (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) (z : Digest × HashSpec.QueryCache)
-    (run : z ∈ support ((simulateQ HashSpec.romImpl (liftM (setupNode r p starts missing logLifetime 0) :
+    (run : z ∈ support
+        ((simulateQ HashSpec.romImpl (liftM (setupNode r p starts missing logLifetime 0) :
       OracleComp (unifSpec + HashSpec) Digest)).run ∅)) :
     let ref := setupReference r p starts missing (fun x => (z.2 x).getD 0)
     ¬ SiteMatch p (ref.eligibleInput r p) ref.digest z.2 := by
@@ -223,7 +230,8 @@ key and the reference trajectories are computed from that same setup run. -/
   let (root,c) ← (simulateQ HashSpec.romImpl (liftM (setupNode r p starts missing logLifetime 0) :
     OracleComp (unifSpec + HashSpec) Digest)).run ∅
   let ref := setupReference r p starts missing (fun x => (c x).getD 0)
-  let result ← (simulateQ HashSpec.romImpl (caller ref (PublicKeyFields.toPublicKey ⟨root,p⟩))).run c
+  let result ← (simulateQ HashSpec.romImpl (caller ref (PublicKeyFields.toPublicKey ⟨root,p⟩))).run
+      c
   return (ref,result)
 
 /-- A supported experiment records the reference from a supported setup and the
@@ -246,20 +254,23 @@ theorem mem_support_structuralExperiment {α : Type} (r : LeafRange) (p : Public
 eligible parent. Its entries arise only from real leaves and canonical parents. -/
 theorem setup_clean (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) (z : Digest × HashSpec.QueryCache)
-    (run : z ∈ support ((simulateQ HashSpec.romImpl (liftM (setupNode r p starts missing logLifetime 0) :
+    (run : z ∈ support
+        ((simulateQ HashSpec.romImpl (liftM (setupNode r p starts missing logLifetime 0) :
       OracleComp (unifSpec + HashSpec) Digest)).run ∅)) :
     ¬ CachedPathHit r p (fun n j => simulateQ (r := Id) ((fun x => (z.2 x).getD 0) : Hash)
       (setupNode r p starts missing n j)) z.2 := by
   intro hit
   obtain ⟨x,s,w,loc,ok,stored,eq⟩ := hit
-  have joint := RangeReference.of_pathHit (setupReference r p starts missing (fun x => (z.2 x).getD 0))
+  have joint := RangeReference.of_pathHit (setupReference r p starts missing
+      (fun x => (z.2 x).getD 0))
     r p x w ⟨0,by decide⟩ ⟨s,loc,ok,eq⟩
   obtain ⟨t,addr,⟨active,_⟩,matchVal⟩ := joint
   exact setup_structural_clean r p starts missing z run ⟨x,t,w,addr,active,stored,matchVal⟩
 
 /-- Key generation passes the range public key and reference nodes to the adversary.
 The game verifies its submission against the setup cache unless `skip nodes f` holds. -/
-def setupCheckedPathGame (r : LeafRange) (p : PublicParameter) (starts : LeafIndex → ChainIndex → Digest)
+def setupCheckedPathGame (r : LeafRange) (p : PublicParameter)
+    (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) (skip : NodeTable → Forgery → Prop) [∀ nodes, DecidablePred (skip nodes)]
     (caller : NodeTable → PublicKey → OracleComp (unifSpec + HashSpec) Forgery) :
     ProbComp (Bool × HashSpec.QueryCache) := do

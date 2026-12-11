@@ -45,20 +45,23 @@ abbrev NodeTable := Nat → Nat → Digest
   | .node l j => ¬ IsReal r.first r.last (l.val+1) j.val ∨ x ≠ canonical p nodes l.val j.val
 
 /-- A hash reply matches the designated digest at an eligible addressed input. -/
-@[expose] def PathHit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (x : HashInput) (w : HashOutput) : Prop :=
+@[expose] def PathHit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (x : HashInput)
+    (w : HashOutput) : Prop :=
   ∃ s, AtSite p s x ∧ eligible r p nodes s x ∧ w.extractLsb' 0 144 = target nodes s
 
 -- Identify the concrete byte fields used by the verifier and the reference tree.
 set_option backward.isDefEq.respectTransparency false in
 /-- Acceptance without a path hit fixes the physical leaf digest as well as its
 index and every authentication sibling. -/
-theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (h : Hash)
-    (m : Message) (sig : SignatureFields)
+theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
+    (h : Hash) (m : Message) (sig : SignatureFields)
     (ok : simulateQ h (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) = true) :
-    (∃ d, Codeword.decode (output h (messageInput p (nodes logLifetime 0) sig.leafIndex m sig.randomizer)) = some d ∧
+    (∃ d, Codeword.decode (output h
+        (messageInput p (nodes logLifetime 0) sig.leafIndex m sig.randomizer)) = some d ∧
       output h (leafInput p sig.leafIndex (recovered h p sig d)) = nodes 0 sig.leafIndex.val ∧
       (r.Contains sig.leafIndex) ∧
-      (∀ l : Fin logLifetime, sig.authenticationPath l = nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1))) ∨
+      (∀ l : Fin logLifetime,
+          sig.authenticationPath l = nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1))) ∨
     ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) ∧ PathHit r p nodes x (h x) := by
   let k := sig.leafIndex
   let path := sibling sig.authenticationPath
@@ -67,10 +70,12 @@ theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes :
   let leaf := leafInput p k (recovered h p sig digits)
   let value := fun n ↦ fold h p k path n (output h leaf)
   let idx := fun n ↦ k.val / 2^n
-  by_cases hit : ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) ∧ PathHit r p nodes x (h x)
+  by_cases hit : ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) ∧
+      PathHit r p nodes x (h x)
   · exact Or.inr hit
   left
-  have miss (x) (read : Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig)) (matchVal : PathHit r p nodes x (h x)) :
+  have miss (x) (read : Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig))
+      (matchVal : PathHit r p nodes x (h x)) :
       False := hit ⟨x,read,matchVal⟩
   have descend (n : Nat) (bound : n ≤ logLifetime) (agree : value n = nodes n (idx n)) :
       (r.Contains k) ∧
@@ -80,7 +85,8 @@ theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes :
       refine ⟨?_, by simpa [idx] using agree, by omega⟩
       by_contra outside
       apply miss leaf leafRead
-      exact ⟨.leaf k,leaf_atSite ..,outside,by simpa only [value,fold,output,target,idx,Nat.pow_zero,Nat.div_one] using agree⟩
+      exact ⟨.leaf k,leaf_atSite ..,
+          outside,by simpa only [value,fold,output,target,idx,Nat.pow_zero,Nat.div_one] using agree⟩
     | succ l ih =>
       have lt : l < logLifetime := bound
       let j : LeafIndex := ⟨idx (l+1), lt_of_le_of_lt (Nat.div_le_self ..) k.isLt⟩
@@ -93,7 +99,8 @@ theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes :
         exact miss x (pathRead l lt) ⟨.node ⟨l,lt⟩ j,loc,Or.inr ne,agree⟩
       have children := List.append_cancel_left (show
           (littleEndianBytes 18 p ++ addressBytes (hashDomainFields (.node (l+1) j.val))) ++
-            (if k.val.testBit l then nodePayload (path l) (value l) else nodePayload (value l) (path l)) =
+            (if k.val.testBit l then nodePayload (path l) (value l)
+             else nodePayload (value l) (path l)) =
           _ ++ nodePayload (nodes l (2*j.val)) (nodes l (2*j.val+1)) from same)
       have parent : j.val = idx l / 2 := by simp [j, idx, Nat.pow_succ, Nat.div_div_eq_div_mul]
       rw [Nat.testBit_eq_decide_div_mod_eq] at children
@@ -103,11 +110,13 @@ theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes :
         · simp only [odd,decide_true,ite_true] at children
           obtain ⟨siblingEq,curEq⟩ := eq_children_of_nodePayload_eq children
           rw [Nat.xor_one_of_odd (Nat.odd_iff.mpr odd)]
-          exact ⟨curEq.trans (congrArg (nodes l) (by omega)), siblingEq.trans (congrArg (nodes l) (by omega))⟩
+          exact ⟨curEq.trans (congrArg (nodes l) (by omega)),
+            siblingEq.trans (congrArg (nodes l) (by omega))⟩
         · simp only [odd,Bool.false_eq_true,decide_false,ite_false] at children
           obtain ⟨curEq,siblingEq⟩ := eq_children_of_nodePayload_eq children
           rw [Nat.xor_one_of_even (Nat.even_iff.mpr (show idx l % 2 = 0 by omega))]
-          exact ⟨curEq.trans (congrArg (nodes l) (by omega)), siblingEq.trans (congrArg (nodes l) (by omega))⟩
+          exact ⟨curEq.trans (congrArg (nodes l) (by omega)),
+            siblingEq.trans (congrArg (nodes l) (by omega))⟩
       have prev := ih (Nat.le_of_lt lt) both.1
       refine ⟨prev.1, prev.2.1, fun m hm => ?_⟩
       rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hm) with before | rfl
@@ -115,7 +124,8 @@ theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes :
       · exact both.2
   have finish := descend logLifetime le_rfl (by
     simpa only [idx,Nat.div_eq_of_lt (show k.val < 2^logLifetime from k.isLt)] using root)
-  exact ⟨digits,dec,finish.2.1,finish.1, fun l => by simpa [path,sibling,l.isLt,idx] using finish.2.2 l.val l.isLt⟩
+  exact ⟨digits,dec,finish.2.1,finish.1,
+      fun l => by simpa [path,sibling,l.isLt,idx] using finish.2.2 l.val l.isLt⟩
 
 /-- Every accepted path either hits an eligible cached target or uses a real leaf and all
 its canonical siblings. This implication holds for any reference table. -/
@@ -123,7 +133,8 @@ theorem accepted_path_or_hit (r : LeafRange) (p : PublicParameter) (nodes : Node
     (m : Message) (sig : SignatureFields)
     (ok : simulateQ h (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) = true) :
     (r.Contains sig.leafIndex) ∧
-      (∀ l : Fin logLifetime, sig.authenticationPath l = nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1)) ∨
+      (∀ l : Fin logLifetime,
+          sig.authenticationPath l = nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1)) ∨
     ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) ∧ PathHit r p nodes x (h x) := by
   exact (accepted_leaf_or_path_hit r p nodes h m sig ok).imp_left
     (fun ⟨_,_,_,inside,path⟩ => ⟨inside,path⟩)
@@ -155,7 +166,8 @@ private theorem verifier_cost (r : LeafRange) (p : PublicParameter) (nodes : Nod
     dsimp only [weight,pathFee,siteFee]
     split <;> decide
   apply verify_by_role _ _ _ _ 0 0 1 1
-  · have free : weight (digestInput sig.randomizer p (nodes logLifetime 0) m sig.leafIndex) = 0 := by
+  · have free :
+        weight (digestInput sig.randomizer p (nodes logLifetime 0) m sig.leafIndex) = 0 := by
       apply ite_eq_right
       rintro ⟨s,loc,_⟩
       exact atSite_ne_digest loc _ _ _ _ _ rfl
@@ -190,7 +202,8 @@ theorem resolves_of_hash_run {α : Type} (x : OracleComp HashSpec α) (c : HashS
 Every input along that execution has its reply in the final cache. -/
 theorem replay_reads {α : Type} (h : Hash) (x : OracleComp HashSpec α)
     (c : HashSpec.QueryCache) {z : α × HashSpec.QueryCache}
-    (run : z ∈ support ((simulateQ HashSpec.romImpl (liftM x : OracleComp (unifSpec + HashSpec) α)).run c))
+    (run : z ∈ support
+        ((simulateQ HashSpec.romImpl (liftM x : OracleComp (unifSpec + HashSpec) α)).run c))
     (agrees : ∀ t w, z.2 t = some w → h t = w) :
     simulateQ h x = z.1 ∧ ∀ t, Read h t x → z.2 t = some (h t) := by
   obtain ⟨value, last⟩ := z
@@ -210,9 +223,11 @@ theorem replay_reads {α : Type} (h : Hash) (x : OracleComp HashSpec α)
         exact ih _ later
   exact ⟨known.eval h agrees, reads known⟩
 
-/-- The verifier checks the submission unless `skip f` holds, in which case the game returns false. -/
+/-- The verifier checks the submission unless `skip f` holds, in which case the game returns false.
+-/
 @[expose] def checkedPathGame (pk : PublicKeyFields)
-    (caller : OracleComp (unifSpec + HashSpec) Forgery) (skip : Forgery → Prop) [DecidablePred skip] :
+    (caller : OracleComp (unifSpec + HashSpec) Forgery)
+        (skip : Forgery → Prop) [DecidablePred skip] :
     OracleComp (unifSpec + HashSpec) Bool := do
   let f ← caller
   if skip f then return false
@@ -234,14 +249,17 @@ theorem pr_checkedPathGame_le (r : LeafRange) (p : PublicParameter) (nodes : Nod
       simulateQ h (verifyWithHash ⟨nodes logLifetime 0,p⟩ f.message f.signature.fields) = true →
       ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ f.message f.signature.fields) ∧
         PathHit r p nodes x (h x)) :
-    Pr{let z ← (simulateQ HashSpec.romImpl (checkedPathGame ⟨nodes logLifetime 0,p⟩ caller skip)).run c}[z.1 = true] ≤
+    Pr{let z ← (simulateQ HashSpec.romImpl
+        (checkedPathGame ⟨nodes logLifetime 0, p⟩ caller skip)).run c}[z.1 = true] ≤
       ((q+33 : Nat) : ℝ≥0∞)/2^144 := by
-  have cost : QueryCostAtMost (checkedPathGame ⟨nodes logLifetime 0,p⟩ caller skip) (pathFee r p nodes) (q+33) := by
+  have cost : QueryCostAtMost (checkedPathGame ⟨nodes logLifetime 0,p⟩ caller skip)
+      (pathFee r p nodes) (q+33) := by
     apply budget.bind
     intro f
     split
     · exact isWeightBound_pure ..
-    · exact isWeightBound_simulateQ _ _ _ (fun x => isWeightBound_query (spec := unifSpec + HashSpec) _ (.inr x))
+    · exact isWeightBound_simulateQ _ _ _
+        (fun x => isWeightBound_query (spec := unifSpec + HashSpec) _ (.inr x))
         (verifier_cost r p nodes _ _)
   refine (prEvent_mono_of_support _ _ _ ?_).trans
     (pr_site_match_le p _ (target nodes) _ c _ clean cost)
@@ -264,7 +282,8 @@ any clean starting cache may be public. -/
 theorem pr_outside_verify_le (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
     (caller : OracleComp (unifSpec + HashSpec) Forgery) (c : HashSpec.QueryCache) (q : Nat)
     (clean : ¬ CachedPathHit r p nodes c) (budget : QueryCostAtMost caller (pathFee r p nodes) q) :
-    Pr{let z ← (simulateQ HashSpec.romImpl (outsideGame r ⟨nodes logLifetime 0,p⟩ caller)).run c}[z.1 = true] ≤
+    Pr{let z ← (simulateQ HashSpec.romImpl
+        (outsideGame r ⟨nodes logLifetime 0, p⟩ caller)).run c}[z.1 = true] ≤
       ((q+33 : Nat) : ℝ≥0∞)/2^144 := by
   apply pr_checkedPathGame_le r p nodes caller c q clean budget
     (fun f => r.Contains f.signature.fields.leafIndex)

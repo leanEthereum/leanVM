@@ -32,7 +32,8 @@ theorem pr_family_site_match_le {α : Type} (distinct : Function.Injective p)
     (caller : OracleComp (unifSpec + HashSpec) α) (c : HashSpec.QueryCache) (n : Nat)
     (clean : ¬∃ i, SiteMatch (p i) (allow i) (target i) c)
     (budget : QueryCostAtMost caller (familySiteFee p allow) n) :
-    Pr{let z ← (simulateQ HashSpec.romImpl caller).run c}[∃ i, SiteMatch (p i) (allow i) (target i) z.2] ≤
+    Pr{let z ← (simulateQ HashSpec.romImpl caller).run c}[∃ i, SiteMatch (p i) (allow i)
+        (target i) z.2] ≤
       (n : ℝ≥0∞)/2^144 :=
   pr_site_match_family_le p allow target
     (fun hs ht => distinct (parameter_eq_of_site hs ht)) caller c n clean budget
@@ -40,8 +41,8 @@ theorem pr_family_site_match_le {α : Type} (distinct : Function.Injective p)
 section
 open Common.TwoHash
 
-/-- For distinct ranges on fresh SHAKE labels, a parameter collision or an eligible match
-in an independent Keccak-256 random oracle has probability at most
+/-- In the two-hash model, for distinct ranges on fresh SHAKE256 inputs, a parameter collision
+or an eligible Keccak-256 match has probability at most
 `(choose(m, 2) + n)/2^144`, for `m` ranges and `n` eligible queries. The adversary and
 targets may depend on all derived keys. The search starts with an empty Keccak-256 cache
 and runs neither tree generation nor signing. -/
@@ -53,10 +54,12 @@ theorem pr_derived_family_site_match_le {α : Type} (sk : SecretKey) (rs : List 
     (targets : (ks : List (PublicParameter × List UInt8)) →
       Fin (ks.map Prod.fst).length → StructuralSite → Digest)
     (caller : List (PublicParameter × List UInt8) → OracleComp (unifSpec + HashSpec) α) (n : Nat)
-    (budget : ∀ ks, QueryCostAtMost (caller ks) (familySiteFee (ks.map Prod.fst).get (policy ks)) n) :
+    (budget : ∀ ks, QueryCostAtMost (caller ks)
+        (familySiteFee (ks.map Prod.fst).get (policy ks)) n) :
     Pr{let z ← (do
       let ks ← (simulateQ (RoSpec HashOutput ShakeOutput).romImpl
-        (simulateQ (hashW cut) (rs.mapM (fun r => rangeKeys r sk)))).run' (QueryCache.addEquiv _ _ (∅,d))
+        (simulateQ (hashW cut)
+            (rs.mapM (fun r => rangeKeys r sk)))).run' (QueryCache.addEquiv _ _ (∅,d))
       let (_,c) ← (simulateQ HashSpec.romImpl (caller ks)).run ∅
       return (ks,c) : ProbComp _)}[
         ¬(z.1.map Prod.fst).Nodup ∨ ∃ i, SiteMatch ((z.1.map Prod.fst).get i)

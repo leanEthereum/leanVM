@@ -23,7 +23,8 @@ private theorem treeNode_eq_buildTree (parameter : PublicParameter) (seed : Secr
   rfl
 
 /-- A node of the full key that lies within the `2^32` leaves is real. -/
-private theorem real_full {l j : Nat} (hj : (j + 1) * 2 ^ l ≤ lifetime) : IsReal fullFirst fullLast l j := by
+private theorem real_full {l j : Nat} (hj : (j + 1) * 2 ^ l ≤
+    lifetime) : IsReal fullFirst fullLast l j := by
   have hpos := Nat.two_pow_pos l
   refine ⟨by simp [fullFirst], (Nat.le_div_iff_mul_le hpos).mpr ?_⟩
   show j * 2 ^ l ≤ lifetime - 1
@@ -35,7 +36,8 @@ private theorem prunedNode_full (parameter : PublicParameter) (seed : SecretKey)
     ∀ l j, (j + 1) * 2 ^ l ≤ lifetime →
       prunedNode π parameter seed fullFirst fullLast l j = treeNode π parameter seed l j
   | 0, j, hj => by
-    rw [prunedNode_zero, ite_eq_left_of_eq_true _ _ (eq_true (real_full hj)), treeNode_eq_buildTree, buildTree]
+    rw [prunedNode_zero, ite_eq_left_of_eq_true _ _ (eq_true (real_full hj)), treeNode_eq_buildTree,
+        buildTree]
   | l + 1, j, hj => by
     have key : (2 * j + 1 + 1) * 2 ^ l = (j + 1) * 2 ^ (l + 1) := by
       rw [Nat.pow_succ, show 2 * j + 1 + 1 = (j + 1) * 2 by omega, Nat.mul_assoc,
@@ -57,7 +59,8 @@ private theorem deriveRangeKeys_full (sk : SecretKey) :
 /-- Generating a full key runs the same queries as the full-key generator. -/
 theorem prunedKeygen_full (sk : SecretKey) :
     prunedKeygen π sk fullFirst fullLast = keygen π sk := by
-  simp only [prunedKeygen, prunedKeygenFields, deriveRangeKeys_full, prunedRoot_full, keygen, keygenFields]
+  simp only [prunedKeygen, prunedKeygenFields, deriveRangeKeys_full, prunedRoot_full, keygen,
+      keygenFields]
 
 /-- The path of every leaf in the full key is the specification's. -/
 private theorem prunedPath_full (parameter : PublicParameter) (seed : SecretKey) (key : LeafIndex) :
@@ -77,7 +80,8 @@ private theorem prunedPath_full (parameter : PublicParameter) (seed : SecretKey)
 
 private theorem prunedSignWithKeys_full (sk : SecretKey) (p : PublicParameter) (prf : List UInt8)
     (root : Digest) (key : LeafIndex) (msg : Message) :
-    prunedSignWithKeys π sk p prf root fullFirst fullLast key msg = signWithKeys π sk p prf root key msg := by
+    prunedSignWithKeys π sk p prf root fullFirst fullLast key msg =
+        signWithKeys π sk p prf root key msg := by
   simp only [prunedSignWithKeys, signWithKeys, prunedPath_full]
   rfl
 

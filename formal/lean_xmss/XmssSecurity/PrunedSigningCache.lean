@@ -26,7 +26,8 @@ private def signCached (r : LeafRange) (p root : Digest) (key : List UInt8)
   let k := req.leafIndex
   if r.Contains k then
     let base ← randomizerBaseWithHash key p req.message k
-    let some (rho,d) ← packedSelection p root k req.message base randomizerAttemptLimit 0 | return none
+    let some (rho,
+        d) ← packedSelection p root k req.message base randomizerAttemptLimit 0 | return none
     let path := fun l : Fin logLifetime => ref.nodes l.val ((k.val / 2^l.val) ^^^ 1)
     return some (SignatureFields.toSignature ⟨k,rho,fun i => ref.chains k i (d i).val,path⟩)
   else return none
@@ -35,9 +36,11 @@ private def signCached (r : LeafRange) (p root : Digest) (key : List UInt8)
 set_option backward.isDefEq.respectTransparency false in
 private theorem erase_openings (r : LeafRange) (p root : Digest) (key : List UInt8)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (req : SigningRequest)
-    (c : HashSpec.QueryCache) (resolved : Resolves c (setupNode r p starts missing logLifetime 0) root) :
+    (c : HashSpec.QueryCache)
+        (resolved : Resolves c (setupNode r p starts missing logLifetime 0) root) :
     let ref := setupReference r p starts missing (fun x => (c x).getD 0)
-    Erases c (rangeSignWithHash r p root key starts ref.nodes req) (signCached r p root key ref req) := by
+    Erases c (rangeSignWithHash r p root key starts ref.nodes req)
+        (signCached r p root key ref req) := by
   intro ref
   unfold rangeSignWithHash signCached
   dsimp only
@@ -51,14 +54,16 @@ private theorem erase_openings (r : LeafRange) (p root : Digest) (key : List UIn
     · simp only [pure_bind]; exact .refl _ _
     · simp only [bind_assoc]
       apply (erases_pure_of_resolves (setup_resolves_openings r p starts missing c root resolved
-        req.leafIndex inside (fun i => (d i).val) (fun i => by have b : (d i).val < 4 := (d i).isLt; omega))).bind_known
+        req.leafIndex inside (fun i => (d i).val)
+            (fun i => by have b : (d i).val < 4 := (d i).isLt; omega))).bind_known
       simp only [pure_bind]
       exact .refl _ _
   · exact .refl _ _
 
 private theorem cached_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
     (size : key.length = prfKeyByteCount) (ref : RangeReference) (req : SigningRequest) :
-    QueryCostAtMost (signCached r p root key ref req) (fun x => siteFee p (ref.eligibleInput r p) (.inr x)) 0 := by
+    QueryCostAtMost (signCached r p root key ref req)
+        (fun x => siteFee p (ref.eligibleInput r p) (.inr x)) 0 := by
   unfold signCached
   dsimp only
   split
@@ -80,7 +85,8 @@ digests, PRF inputs, private coins and honest signing have weight zero. -/
   | _ => 0
 
 /-- Each physical direct query contributes at most one structural charge. -/
-theorem rangeStructuralCost_le (p : PublicParameter) (t) : rangeStructuralCost p t ≤ rangeDirectCost t := by
+theorem rangeStructuralCost_le (p : PublicParameter)
+    (t) : rangeStructuralCost p t ≤ rangeDirectCost t := by
   rcases t with (n|x)|req
   · exact le_rfl
   · classical
@@ -137,7 +143,8 @@ theorem pr_signed_structural_le {α : Type} (r : LeafRange) (p : PublicParameter
       | inl => exact .refl _ _
       | inr req => exact (erase_openings r p root key starts missing req c resolved).lift_hash
   simp only [bind_pure_comp,prEvent_map]
-  change Pr{let z ← (simulateQ HashSpec.romImpl (serveRange r p pk.fields.root key starts ref.nodes (a pk) >>=
+  change Pr{let z ← (simulateQ HashSpec.romImpl (serveRange r p pk.fields.root key starts ref.nodes
+      (a pk) >>=
     finish ref pk)).run c}[SiteMatch p (ref.eligibleInput r p) ref.digest z.2] ≤ _
   rw [fields]
   have eq := (same (a pk)).bind (finish ref pk) (finish ref pk) fun f => Erases.refl _ _
@@ -154,10 +161,12 @@ private theorem verifier_site_cost (p : PublicParameter) (allow : StructuralSite
   classical
   have tweak (d : HashDomain) (v : HashInput) : QueryCostAtMost (spec := HashSpec)
       (tweakableHashWithHash pk.parameter d v) (fun x => siteFee p allow (.inr x)) 1 := by
-    apply ((isWeightBound_query (spec := HashSpec) _ _).bind (b := 0) (fun _ => isWeightBound_pure _ _ 0)).mono
+    apply ((isWeightBound_query (spec := HashSpec) _ _).bind (b := 0)
+        (fun _ => isWeightBound_pure _ _ 0)).mono
     exact siteFee_le_one ..
   apply verify_by_role pk f.message f.signature.fields _ 0 1 1 1
-  · apply ((isWeightBound_query (spec := HashSpec) _ _).bind (b := 0) (fun _ => isWeightBound_pure _ _ 0)).mono
+  · apply ((isWeightBound_query (spec := HashSpec) _ _).bind (b := 0)
+      (fun _ => isWeightBound_pure _ _ 0)).mono
     exact (siteFee_digest ..).le
   · exact fun _ _ _ => tweak ..
   · intro ends; unfold leafHashWithHash; exact tweak ..
@@ -165,10 +174,13 @@ private theorem verifier_site_cost (p : PublicParameter) (allow : StructuralSite
 
 /-- The setup reference, submitted forgery, verifier decision and final shared cache. -/
 @[expose] def observedSubmission (r : LeafRange) (p : PublicParameter) (key : List UInt8)
-    (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (a : PublicKey → RangeClient) :=
+    (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
+        (a : PublicKey → RangeClient) :=
   structuralExperiment r p starts missing (fun ref pk => do
       let f ← serveRange r p pk.fields.root key starts ref.nodes (a pk)
-      let ok ← (liftM (verifyWithHash (m := OracleComp HashSpec) pk.fields f.message f.signature.fields) : OracleComp (unifSpec + HashSpec) Bool)
+      let ok ← (liftM
+          (verifyWithHash (m := OracleComp HashSpec) pk.fields f.message f.signature.fields)
+          : OracleComp (unifSpec + HashSpec) Bool)
       pure (f,ok))
 
 /-- With the parameter, PRF key, chain starts and surrogates fixed, the probability of an
@@ -177,13 +189,16 @@ eligible structural match in the final Keccak-256 random-oracle cache is at most
 theorem pr_verified_structural_le (r : LeafRange) (p : PublicParameter)
     (key : List UInt8) (size : key.length = prfKeyByteCount)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
-    (a : PublicKey → RangeClient) (q : Nat) (direct : ∀ pk, QueryCostAtMost (a pk) rangeDirectCost q) :
+    (a : PublicKey → RangeClient) (q : Nat)
+        (direct : ∀ pk, QueryCostAtMost (a pk) rangeDirectCost q) :
     Pr{let z ← observedSubmission r p key starts missing a}[
       SiteMatch p (z.1.eligibleInput r p) z.1.digest z.2.2] ≤ ((q+102 : Nat) : ℝ≥0∞)/2^144 := by
-  apply pr_signed_structural_le r p key size starts missing a q 102 _ (fun pk => (direct pk).mono_weight (rangeStructuralCost_le p))
+  apply pr_signed_structural_le r p key size starts missing a q 102 _
+      (fun pk => (direct pk).mono_weight (rangeStructuralCost_le p))
   intro ref pk f
   apply QueryCostAtMost.bind (a := 102) (b := 0)
-  · exact isWeightBound_simulateQ _ _ _ (fun x => isWeightBound_query (spec := unifSpec + HashSpec) _ (.inr x))
+  · exact isWeightBound_simulateQ _ _ _
+      (fun x => isWeightBound_query (spec := unifSpec + HashSpec) _ (.inr x))
       (verifier_site_cost p (ref.eligibleInput r p) pk.fields f)
   · intro _; trivial
 

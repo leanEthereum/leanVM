@@ -25,7 +25,8 @@ open scoped ENNReal
 @[expose] def signedOpenings (p root : Digest) (starts : LeafIndex → ChainIndex → Digest)
     (req : SigningRequest) (base : Randomizer) (attempts trial : Nat) :
     OracleComp HashSpec (Option (Randomizer × (ChainIndex → Digest))) := do
-  let some (rho,d) ← packedSelection p root req.leafIndex req.message base attempts trial | return none
+  let some (rho,
+      d) ← packedSelection p root req.leafIndex req.message base attempts trial | return none
   let values ← openings p starts req.leafIndex (fun i => (d i).val)
   return some (rho,values)
 
@@ -36,7 +37,8 @@ open scoped ENNReal
   let k := req.leafIndex
   if r.Contains k then
     let base ← randomizerBaseWithHash key p req.message k
-    let some (rho,values) ← signedOpenings p root starts req base randomizerAttemptLimit 0 | return none
+    let some (rho,
+        values) ← signedOpenings p root starts req base randomizerAttemptLimit 0 | return none
     let path := fun l : Fin logLifetime => nodes l.val ((k.val / 2^l.val) ^^^ 1)
     return some (SignatureFields.toSignature ⟨k,rho,values,path⟩)
   else return none
@@ -46,7 +48,8 @@ set_option backward.isDefEq.respectTransparency false in
 /-- Message-digest trials incur zero structural query cost. -/
 theorem selection_free (p root : Digest) (allow : StructuralSite → HashInput → Prop) (k : LeafIndex)
     (m : Message) (base : Randomizer) (n t : Nat) :
-    QueryCostAtMost (packedSelection p root k m base n t) (fun x => siteFee p allow (.inr x)) 0 := by
+    QueryCostAtMost (packedSelection p root k m base n t)
+        (fun x => siteFee p allow (.inr x)) 0 := by
   induction n generalizing t with
   | zero => trivial
   | succ n ih =>
@@ -63,7 +66,8 @@ theorem selection_free (p root : Digest) (allow : StructuralSite → HashInput �
 /-- Reading the initial randomizer incurs zero structural fee. -/
 theorem base_free (p : PublicParameter) (allow : StructuralSite → HashInput → Prop)
     (key : List UInt8) (keyLength : key.length = prfKeyByteCount) (m : Message) (k : LeafIndex) :
-    QueryCostAtMost (randomizerBaseWithHash (m := OracleComp HashSpec) key p m k) (fun x => siteFee p allow (.inr x)) 0 := by
+    QueryCostAtMost (randomizerBaseWithHash (m := OracleComp HashSpec) key p m k)
+        (fun x => siteFee p allow (.inr x)) 0 := by
   classical
   have zero : siteFee p allow (.inr (randomizerInput key p m k)) = 0 := by
     apply siteFee_eq_zero
@@ -94,7 +98,8 @@ theorem sign_free (r : LeafRange) (p root : Digest) (key : List UInt8)
   · trivial
 
 /-- An adaptive adversary with private coins, direct hashes, and range-signing requests. -/
-abbrev RangeClient := OracleComp ((unifSpec + HashSpec) + (SigningRequest →ₒ Option Signature)) Forgery
+abbrev RangeClient := OracleComp ((unifSpec + HashSpec) +
+    (SigningRequest →ₒ Option Signature)) Forgery
 
 /-- Run a signing interface against the adversary's own coins and direct hash queries. -/
 @[expose] def serveWith (sign : SigningRequest → OracleComp HashSpec (Option Signature))
@@ -115,7 +120,8 @@ theorem serveWith_cost (sign : SigningRequest → OracleComp HashSpec (Option Si
   rintro (t | r)
   · exact (isWeightBound_query ..).mono (direct t)
   · exact (isWeightBound_simulateQ _ _ _
-      (fun x => isWeightBound_query (spec := unifSpec + HashSpec) _ (.inr x)) (free r)).mono (Nat.zero_le _)
+      (fun x => isWeightBound_query (spec := unifSpec + HashSpec) _ (.inr x))
+          (free r)).mono (Nat.zero_le _)
 
 /-- Run the range signer on its real randomizer and chain hash inputs. Private
 coins and the adversary's direct hash queries share the underlying oracle world. -/
@@ -126,13 +132,15 @@ coins and the adversary's direct hash queries share the underlying oracle world.
 
 /-- The adversary's own Keccak-256 queries consume the budget. Signing requests and
 private randomness have weight zero. -/
-@[expose] def rangeDirectCost : ((unifSpec + HashSpec) + (SigningRequest →ₒ Option Signature)).Domain → Nat
+@[expose] def rangeDirectCost : ((unifSpec + HashSpec) +
+    (SigningRequest →ₒ Option Signature)).Domain → Nat
   | .inl (.inr _) => 1
   | _ => 0
 
 private theorem serveRange_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
     (keyLength : key.length = prfKeyByteCount) (starts : LeafIndex → ChainIndex → Digest)
-    (nodes : NodeTable) (client : RangeClient) (q : Nat) (budget : QueryCostAtMost client rangeDirectCost q) :
+    (nodes : NodeTable) (client : RangeClient) (q : Nat)
+        (budget : QueryCostAtMost client rangeDirectCost q) :
     QueryCostAtMost (serveRange r p root key starts nodes client) (pathFee r p nodes) q := by
   apply serveWith_cost _ _ _ _ _ (sign_free r p _ key keyLength starts nodes) budget
   rintro (n | x)
@@ -158,7 +166,8 @@ theorem pr_signed_badPath_le (r : LeafRange) (p : PublicParameter) (key : List U
       serveRange r p pk.fields.root key starts nodes (adversary pk))}[z.1 = true] ≤
       ((q+33 : Nat) : ℝ≥0∞)/2^144 := by
   apply pr_setup_checkedPath_le r p starts missing _ (fun _ _ inside path => ⟨inside,path⟩)
-  exact fun nodes pk => serveRange_cost r p pk.fields.root key keyLength starts nodes (adversary pk) q (budget pk)
+  exact fun nodes pk => serveRange_cost r p pk.fields.root key keyLength starts nodes
+      (adversary pk) q (budget pk)
 
 end LeanXmss.Pruned
 end

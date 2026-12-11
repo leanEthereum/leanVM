@@ -45,7 +45,8 @@ and its 32 parents. For an out-of-range strong forgery,
 `LeanXmss.Pruned.inside_byte_witness` classifies accepted in-range openings and
 `LeanXmss.Pruned.pr_signed_badPath_le` bounds altered paths in the hash-oracle game.
 `LeanXmss.Pruned.rangeKeys_independent` gives the joint distribution of range key
-material derived from distinct fresh inputs in the two-hash model.
+material derived from distinct fresh inputs in the two-hash model, which treats Keccak-256 and
+SHAKE256 as independent random oracles.
 `LeanXmss.Pruned.pr_noncanonical_accept_le` bounds acceptance outside the range or
 with any altered sibling or WOTS opening by `(q+36)/2^144` after adaptive range signing
 in the Keccak-256 random oracle. The adversary may depend on the fixed public parameter,
@@ -58,10 +59,9 @@ example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
 
 namespace XmssSecurity
 
-/-- leanXMSS at the adversary's own hash calls, in the random-oracle model with Keccak-256 and
-SHAKE256 two independent random oracles: an adversary making at most `q` calls of either hash of its
-own on every path (the signing oracle's, key generation's and the final verification's not counted)
-and at most `lifetime` signing requests forges with probability at most `(q + (2^32 - 1)) / 2^143`.
+/-- In the two-hash model, an adversary making at most `q` direct calls to Keccak-256 or SHAKE256
+and at most `lifetime` signing requests on every path forges with probability at most
+`(q + (2^32 - 1)) / 2^143`. The direct budget counts calls to the two oracles together.
 The proof gives `2^31 + 104` in place of `2^32 - 1`: the hash-game bound contributes
 103, and the two secret-guess terms together contribute at most `2^31 + 1` units of `2^-143`. -/
 public theorem leanXmss_rom_adversary_bound (q : Nat) (adversary : LeanXmss.Security.Adversary)

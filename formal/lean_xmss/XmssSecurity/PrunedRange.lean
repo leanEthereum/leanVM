@@ -27,12 +27,15 @@ abbrev LeafRange.Contains (r : LeafRange) (k : LeafIndex) : Prop :=
   r.first.val ≤ k.val ∧ k.val ≤ r.last.val
 
 /-- The signature game uses a range signer and the ordinary packed verifier.
-Every request is logged. The submitted forgery may name any leaf, including one outside the range. -/
-@[expose] def scheme (r : LeafRange) : Rpm.SufCma.Scheme SecretKey PublicKey SecretKey SigningRequest
+Every request is logged. The submitted forgery may name any leaf, including one outside the range.
+-/
+@[expose] def scheme (r : LeafRange) : Rpm.SufCma.Scheme SecretKey PublicKey SecretKey
+    SigningRequest
     (Option Signature) Forgery :=
   { sufCmaScheme with
     generateKeys := fun sk ↦ (·, sk) <$> prunedKeygen Rpm.queryPermutation sk r.first r.last
-    sign := fun sk req ↦ prunedSign Rpm.queryPermutation sk r.first r.last req.leafIndex req.message }
+    sign := fun sk req ↦ prunedSign Rpm.queryPermutation sk r.first r.last req.leafIndex req.message
+        }
 
 /-- Full-range specialization preserves the entire interactive game, including oracle requests. -/
 theorem scheme_full : scheme ⟨fullFirst, fullLast, Nat.zero_le _⟩ = sufCmaScheme := by

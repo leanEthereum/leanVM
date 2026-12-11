@@ -19,7 +19,8 @@ open RandomPermutationModel
     Common.SufCma.Scheme SecretKey PublicKey SecretKey SigningRequest (Option Signature) Forgery :=
   { sufCmaSchemeVcv with
     generateKeys := fun sk ↦ (·, sk) <$> prunedKeygen Common.queryPermutation sk r.first r.last
-    sign := fun sk req ↦ prunedSign Common.queryPermutation sk r.first r.last req.leafIndex req.message }
+    sign := fun sk req ↦ prunedSign Common.queryPermutation sk r.first r.last req.leafIndex
+        req.message }
 
 open Rpm
 
@@ -36,7 +37,8 @@ include hpure hbind
 
 omit [LawfulMonad m] [LawfulMonad n] in
 private theorem deriveRangeKeys_natural (sk : SecretKey) (r : LeafRange) :
-    φ (deriveRangeKeys π sk r.first r.last) = deriveRangeKeys (fun x ↦ φ (π x)) sk r.first r.last := by
+    φ (deriveRangeKeys π sk r.first r.last) =
+        deriveRangeKeys (fun x ↦ φ (π x)) sk r.first r.last := by
   simp only [deriveRangeKeys, hbind, hpure, shake256_natural φ hpure hbind]
 
 /-- Interpreting the range tree commutes with its leaf, parent and surrogate operations. -/
@@ -45,7 +47,8 @@ theorem prunedNode_natural (r : LeafRange) (p : PublicParameter) (sk : SecretKey
       prunedNode (fun x ↦ φ (π x)) p sk r.first r.last l j := by
   apply rangeTree_map _ (fun _ _ => hbind ..)
   · intro j
-    simp only [leafNode, hbind, oneTimePublicKey_natural φ hpure hbind, leafHash_natural φ hpure hbind]
+    simp only [leafNode, hbind, oneTimePublicKey_natural φ hpure hbind,
+        leafHash_natural φ hpure hbind]
   · intro l j x y
     simp only [tweakableHash, th_natural φ hpure hbind]
   · intro l j

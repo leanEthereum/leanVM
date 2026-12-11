@@ -38,15 +38,18 @@ canonical chain input, leaf payload, or child pair is exempt. -/
 
 /-- A WOTS opening differing at the submitted digits. Any index suffices
 when decoding fails or all openings agree. -/
-@[expose] noncomputable def selectedChain (ref : RangeReference) (sig : SignatureFields) (d : Digest) : ChainIndex :=
+@[expose] noncomputable def selectedChain (ref : RangeReference) (sig : SignatureFields)
+    (d : Digest) : ChainIndex :=
   match Codeword.decode d with
   | none => ⟨0,by decide⟩
   | some w => mismatchIndex sig.chainValues (fun i => ref.chains sig.leafIndex i (w i).val)
 
-/-- A differing authentication path yields an eligible structural target for every selected chain. -/
+/-- A differing authentication path yields an eligible structural target for every selected chain.
+-/
 theorem of_pathHit (ref : RangeReference) (r : LeafRange) (p : PublicParameter)
     (x : HashInput) (w : HashOutput) (i : ChainIndex) (hit : PathHit r p ref.nodes x w) :
-    ∃ s, AtSite p s x ∧ (ref.eligibleInput r p s x ∧ XmssSecurity.Bridge.selectedSite i s) ∧ w.extractLsb' 0 144 = ref.digest s := by
+    ∃ s, AtSite p s x ∧ (ref.eligibleInput r p s x ∧ XmssSecurity.Bridge.selectedSite i s) ∧
+        w.extractLsb' 0 144 = ref.digest s := by
   obtain ⟨s,loc,ok,eq⟩ := hit
   cases s with
   | chain k i t => exact False.elim ok
@@ -62,15 +65,19 @@ theorem accepted_or_match (ref : RangeReference) (r : LeafRange) (p : PublicPara
     (trajectory : ∀ k, (r.Contains k) → ∀ i n, n ≤ 3 →
       walk h p k i 0 n (ref.chains k i 0) = ref.chains k i n)
     (accept : simulateQ h (verifyWithHash ⟨ref.nodes logLifetime 0,p⟩ m sig) = true) :
-    (∃ d, Codeword.decode (output h (messageInput p (ref.nodes logLifetime 0) sig.leafIndex m sig.randomizer)) = some d ∧
+    (∃ d, Codeword.decode (output h
+        (messageInput p (ref.nodes logLifetime 0) sig.leafIndex m sig.randomizer)) = some d ∧
       (r.Contains sig.leafIndex) ∧
-      (∀ l : Fin logLifetime, sig.authenticationPath l = ref.nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1)) ∧
+      (∀ l : Fin logLifetime,
+          sig.authenticationPath l = ref.nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1)) ∧
       ∀ i, sig.chainValues i = ref.chains sig.leafIndex i (d i).val) ∨
     ∃ x, Read h x (verifyWithHash ⟨ref.nodes logLifetime 0,p⟩ m sig) ∧
       ∃ s, AtSite p s x ∧ (ref.eligibleInput r p s x ∧ XmssSecurity.Bridge.selectedSite
-        (ref.selectedChain sig (output h (messageInput p (ref.nodes logLifetime 0) sig.leafIndex m sig.randomizer))) s) ∧
+        (ref.selectedChain sig (output h
+            (messageInput p (ref.nodes logLifetime 0) sig.leafIndex m sig.randomizer))) s) ∧
         output h x = ref.digest s := by
-  rcases accepted_leaf_or_path_hit r p ref.nodes h m sig accept with ⟨d,dec,leaf,inside,path⟩ | ⟨x,read,hit⟩
+  rcases accepted_leaf_or_path_hit r p ref.nodes h m sig accept with ⟨d,dec,leaf,inside,path⟩ | ⟨x,
+      read,hit⟩
   · let k := sig.leafIndex
     obtain ⟨leafRead,chainRead,_⟩ := packed_verify_reads h ⟨ref.nodes logLifetime 0,p⟩ m sig d dec
     by_cases same : leafInput p k (recovered h p sig d) = leafInput p k (fun i => ref.chains k i 3)
@@ -83,13 +90,16 @@ theorem accepted_or_match (ref : RangeReference) (r : LeafRange) (p : PublicPara
         obtain ⟨j,lt,ne,coll⟩ := chain_hit_of_mismatch h p k i (d i) _ (ref.chains k i)
           (trajectory k inside i) different (congrFun ends i)
         let t : ChainStep := ⟨_,lt⟩
-        have chosen : ref.selectedChain sig (output h (messageInput p (ref.nodes logLifetime 0) sig.leafIndex m sig.randomizer)) = i := by
+        have chosen : ref.selectedChain sig (output h
+            (messageInput p (ref.nodes logLifetime 0) sig.leafIndex m sig.randomizer)) = i := by
           unfold selectedChain
           rw [dec]
-        refine ⟨_,chainRead i j j.isLt lt,.chain k i t,chain_atSite ..,⟨⟨inside,ne⟩,by rw [chosen]; exact rfl⟩,coll.trans ?_⟩
+        refine ⟨_,chainRead i j j.isLt lt,.chain k i t,chain_atSite ..,
+            ⟨⟨inside,ne⟩,by rw [chosen]; exact rfl⟩,coll.trans ?_⟩
         change output h (chainInput p k i t (ref.chains k i t.val)) = ref.chains k i (t.val+1)
         rw [← trajectory k inside i (t.val+1) (by have b : t.val < 3 := t.isLt; omega),
-          walk_succ h p k i 0 t.val _ (by rw [Nat.zero_add]; exact lt), trajectory k inside i t.val t.isLt.le]
+          walk_succ h p k i 0 t.val _ (by rw [Nat.zero_add]; exact lt),
+              trajectory k inside i t.val t.isLt.le]
         simp only [Nat.zero_add]
     · exact Or.inr ⟨_,leafRead,.leaf k,leaf_atSite ..,⟨Or.inr same,trivial⟩,leaf⟩
   · exact Or.inr ⟨x,read,by simpa only [output] using ref.of_pathHit r p x (h x) _ hit⟩

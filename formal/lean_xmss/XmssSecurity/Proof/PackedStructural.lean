@@ -3,6 +3,7 @@ module
 public import XmssSecurity.Proof.ChainSampling
 public import Common.RomComm
 import XmssSecurity.Proof.PackedDigest
+import Common.XmssCost
 import Common.Codec
 import all XmssSecurity.Proof.VerifierWitness
 
@@ -84,27 +85,32 @@ theorem node_atSite (p : PublicParameter) (l : Fin logLifetime) (j : LeafIndex) 
       (thInput p (hashDomainFields (.node (l.val+1) j.val)) (nodePayload u v)) := by
   exact ⟨_,by simp [nodePayload, littleEndianBytes, payloadSize],rfl⟩
 
+private theorem length_atSite {p : PublicParameter} {s : StructuralSite} {x : HashInput}
+    (atSite : AtSite p s x) : x.length = 40 + payloadSize s := by
+  obtain ⟨payload, size, rfl⟩ := atSite
+  rw [XmssCost.thInput_length, size]
+
 /-- No structural query can also be a packed message digest, including one with a
 different public parameter or root. -/
 theorem atSite_ne_digest {p : PublicParameter} {s : StructuralSite} {x : HashInput}
     (h : AtSite p s x) (r p' root : Digest) (m : Message) (k : LeafIndex) :
     x ≠ digestInput r p' root m k := by
-  obtain ⟨payload,size,rfl⟩ := h
-  intro eq
-  have len := congrArg List.length eq
-  cases s <;> simp [thInput,hasherInput,digestInput,framedMessage,context,addressBytes,
-    littleEndianBytes,bigEndianBytes,size,payloadSize,chainCount] at len
+  intro same
+  have width := (length_atSite h).symm.trans
+    ((congrArg List.length same).trans (XmssCost.Verification.digestInput_length ..))
+  cases s <;> simp [payloadSize, chainCount] at width
 
 open KeyGenerationAndSigning in
 /-- A correctly sized randomizer PRF input has a different length from every structural input. -/
 theorem atSite_ne_randomizerInput {p : PublicParameter} {s : StructuralSite} {x : HashInput}
     (loc : AtSite p s x) (key : List UInt8) (size : key.length = prfKeyByteCount)
     (m : Message) (k : LeafIndex) : x ≠ randomizerInput key p m k := by
-  obtain ⟨payload, len, rfl⟩ := loc
-  intro eq
-  have lengths := congrArg List.length eq
-  cases s <;> simp [randomizerInput, framedMessage, context, thInput, hasherInput, addressBytes,
-    littleEndianBytes, bigEndianBytes, len, payloadSize, chainCount, size, prfKeyByteCount] at lengths
+  have len : (randomizerInput key p m k).length = 118 := by
+    simp [randomizerInput, framedMessage, context, littleEndianBytes, bigEndianBytes,
+      size, prfKeyByteCount]
+  intro same
+  have width := (length_atSite loc).symm.trans ((congrArg List.length same).trans len)
+  cases s <;> simp [payloadSize, chainCount] at width
 
 theorem fresh_structural_rate (p : PublicParameter) (x : HashInput) (target : StructuralSite → Digest) :
     Pr{let w ← $ᵗ HashOutput}[∃ site, AtSite p site x ∧ w.extractLsb' 0 144 = target site] ≤ 1/2^144 := by

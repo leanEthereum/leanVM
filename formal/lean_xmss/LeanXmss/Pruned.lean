@@ -82,7 +82,8 @@ def rangeKeyInput (sk : SecretKey) (first last : LeafIndex) : HashInput :=
   tag ++ addressBytes (keygenDomainFields .keys) ++ sk.bytes.toList
 
 /-- The public parameter and signing PRF key for the inclusive leaf range. -/
-def deriveRangeKeys (sk : SecretKey) (first last : LeafIndex) : m (PublicParameter × List UInt8) := do
+def deriveRangeKeys (sk : SecretKey)
+    (first last : LeafIndex) : m (PublicParameter × List UInt8) := do
   let bytes ← shake256 π (rangeKeyInput sk first last) (18 + prfKeyByteCount)
   return (ofLittleEndianBytes 18 (bytes.take 18), bytes.drop 18)
 
@@ -105,13 +106,15 @@ def prunedNode (parameter : PublicParameter) (seed : SecretKey) (first last : Le
     (surrogate π parameter seed)
 
 /-- The range tree at a leaf position. -/
-theorem prunedNode_zero (parameter : PublicParameter) (seed : SecretKey) (first last : LeafIndex) (j : Nat) :
+theorem prunedNode_zero (parameter : PublicParameter) (seed : SecretKey) (first last : LeafIndex)
+    (j : Nat) :
     prunedNode π parameter seed first last 0 j =
     if IsReal first last 0 j then leafNode π parameter seed j
       else surrogate π parameter seed 0 j := rfl
 
 /-- The range tree at a parent position. -/
-theorem prunedNode_succ (parameter : PublicParameter) (seed : SecretKey) (first last : LeafIndex) (l j : Nat) :
+theorem prunedNode_succ (parameter : PublicParameter) (seed : SecretKey) (first last : LeafIndex)
+    (l j : Nat) :
     prunedNode π parameter seed first last (l + 1) j =
     if IsReal first last (l + 1) j then do
         let left ← prunedNode π parameter seed first last l (2 * j)
@@ -155,7 +158,8 @@ def prunedSignFields (sk : SecretKey) (first last leafIndex : LeafIndex)
 /-- The signature of `message` at `leafIndex` with the key over `[first, last]`. -/
 def prunedSign (secretKey : SecretKey) (first last leafIndex : LeafIndex) (message : Message) :
     m (Option Signature) :=
-  Option.map SignatureFields.toSignature <$> prunedSignFields π secretKey first last leafIndex message
+  Option.map SignatureFields.toSignature <$>
+      prunedSignFields π secretKey first last leafIndex message
 
 end Algorithms
 

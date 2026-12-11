@@ -18,7 +18,8 @@ open DeterministicSigning
 /-- Key generation has already made every Keccak-256 query needed to recompute a subtree
 at a valid position. This includes every sibling returned by an in-range signing request. -/
 theorem setup_resolves_nodes (r : LeafRange) (p : PublicParameter)
-    (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (c : HashSpec.QueryCache) (root : Digest)
+    (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (c : HashSpec.QueryCache)
+        (root : Digest)
     (resolved : Resolves c (setupNode r p starts missing logLifetime 0) root)
     (l j : Nat) (height : l ≤ logLifetime) (index : j < 2^(logLifetime-l)) :
     Resolves c (setupNode r p starts missing l j)
@@ -87,23 +88,28 @@ private theorem resolves_prefix {c : HashSpec.QueryCache} (p : PublicParameter) 
 /-- At any real leaf the setup cache resolves every requested WOTS prefix. An
 honest signing request can return the selected openings without further oracle reads. -/
 theorem setup_resolves_openings (r : LeafRange) (p : PublicParameter)
-    (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (c : HashSpec.QueryCache) (root : Digest)
+    (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (c : HashSpec.QueryCache)
+        (root : Digest)
     (resolved : Resolves c (setupNode r p starts missing logLifetime 0) root)
     (k : LeafIndex) (inside : r.Contains k)
     (steps : ChainIndex → Nat) (depth : ∀ i, steps i ≤ 3) :
     Resolves c (sequenceFin fun i => Verification.chainWalkWithHash p k i 0 (steps i) (starts k i))
-      (fun i => (setupReference r p starts missing (fun x => (c x).getD 0)).chains k i (steps i)) := by
+      (fun i => (setupReference r p starts missing (fun x => (c x).getD 0)).chains k i
+          (steps i)) := by
   have leaf := setup_resolves_nodes _ _ _ _ _ _ resolved 0 k.val (by decide) (by exact k.isLt)
   have real : IsReal r.first r.last 0 k.val := by simpa [IsReal, LeafRange.Contains] using inside
   simp only [setupNode_zero,ite_eq_left real,Nat.mod_eq_of_lt k.isLt] at leaf
   obtain ⟨ends,walks,_⟩ := leaf.of_bind
-  change Resolves c (sequenceFin fun i => Verification.chainWalkWithHash p k i 0 (chainLength-1) (starts k i)) _ at walks
+  change Resolves c (sequenceFin fun i => Verification.chainWalkWithHash p k i 0 (chainLength-1)
+      (starts k i)) _ at walks
   rw [XmssSecurity.Bridge.sequenceFin_eq] at walks ⊢
   apply Resolves.sequenceFin
   intro i
   obtain ⟨y,hy⟩ := resolves_prefix p k i (starts k i) 3 (steps i) (depth i) (walks.of_sequenceFin i)
   have eq := hy.eval (fun x => (c x).getD 0) (fun x w hw => by simp [hw])
-  change simulateQ (r := Id) (fun x => (c x).getD 0) (Verification.chainWalkWithHash p k i 0 (steps i) (starts k i)) = y at eq
+  change simulateQ (r := Id)
+      (fun x => (c x).getD 0) (Verification.chainWalkWithHash p k i 0 (steps i)
+      (starts k i)) = y at eq
   rw [eval_walk] at eq
   change Resolves c _ (walk (fun x => (c x).getD 0) p k i 0 (steps i) (starts k i))
   rw [eq]

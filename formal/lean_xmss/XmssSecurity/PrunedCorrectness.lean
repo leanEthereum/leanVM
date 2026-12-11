@@ -25,7 +25,8 @@ private theorem range_path_root (p : PublicParameter) (sk : SecretKey) (first la
     ⟨Nat.div_le_div_right hk.1, Nat.div_le_div_right hk.2⟩
   have leaf : nodes 0 key.val =
       leafHash (m := Id) π p key (oneTimePublicKey (m := Id) π p key sk) := by
-    have h0 : IsReal first last 0 key.val := by simpa only [Nat.pow_zero, Nat.div_one] using active 0
+    have h0 : IsReal first last 0 key.val := by
+      simpa only [Nat.pow_zero, Nat.div_one] using active 0
     simp only [nodes, prunedNode_zero, ite_eq_left h0, leafNode, bind_id, Nat.mod_eq_of_lt key.isLt]
   rw [← leaf]
   unfold treeFold
@@ -66,7 +67,8 @@ theorem verify_of_prunedSign (sk : SecretKey) (first last key : LeafIndex)
   · simp only [prunedSign, prunedSignFields, ite_eq_right hk] at hs
     exact nomatch hs
 
-/-- info: 'LeanXmss.Pruned.verify_of_prunedSign' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanXmss.Pruned.verify_of_prunedSign' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms verify_of_prunedSign
 

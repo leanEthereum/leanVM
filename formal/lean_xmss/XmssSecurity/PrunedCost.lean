@@ -59,7 +59,8 @@ private theorem prunedNode_cost_le (p : PublicParameter) (sk : SecretKey) (first
 
 /-- Any inclusive range fits the full-key setup budget on every execution path. -/
 theorem prunedKeygen_cost (sk : SecretKey) (first last : LeafIndex) :
-    QueryCostAtMost (prunedKeygen queryPermutation sk first last) permutationCallCost keygenCost := by
+    QueryCostAtMost (prunedKeygen queryPermutation sk first last) permutationCallCost
+        keygenCost := by
   unfold prunedKeygen prunedKeygenFields
   apply isWeightBound_map
   rw [deriveRangeKeys, split_key_read, bind_map_left]
@@ -70,13 +71,15 @@ theorem prunedKeygen_cost (sk : SecretKey) (first last : LeafIndex) :
 /-- One byte-level signing request fits the full-key signing budget, including root
 recomputation, authentication-path computation, and an exhausted randomizer search. -/
 theorem prunedSign_cost (sk : SecretKey) (first last k : LeafIndex) (m : Message) :
-    QueryCostAtMost (prunedSign queryPermutation sk first last k m) permutationCallCost signCost := by
+    QueryCostAtMost (prunedSign queryPermutation sk first last k m) permutationCallCost
+        signCost := by
   unfold prunedSign prunedSignFields
   apply isWeightBound_map
   split
   · rw [deriveRangeKeys, split_key_read, bind_map_left]
     refine ((TwoHash.shake256_cost _ _).bind fun b ↦
-      (prunedNode_cost_le _ _ _ _ _ _ le_rfl).bind (b := otsSignCost + treePathCost) fun root ↦ ?_).mono ?_
+      (prunedNode_cost_le _ _ _ _ _ _ le_rfl).bind (b := otsSignCost +
+          treePathCost) fun root ↦ ?_).mono ?_
     · unfold prunedSignWithKeys
       refine (otsSign_cost _ _ root _ _ _ (by simp [prfKeyByteCount])).bind fun o ↦ ?_
       rcases o with _ | ⟨_, _⟩
@@ -94,8 +97,10 @@ theorem game_cost_for_event (r : LeafRange) (seed : ProbComp SecretKey)
     (a : PublicKey → OracleComp (RandomPermutationOracles + SigningOracleSpec) Forgery) (q n : Nat)
     (direct : ∀ pk, QueryCostAtMost (a pk) SufCma.adversaryPermutationCost q)
     (requests : ∀ pk, QueryCostAtMost (a pk) SufCma.signingRequestCost n) :
-    QueryCostAtMost (SufCma.forgeryGame { schemeVcv r with sampleSeed := seed, winningCondition := win } a)
-      permutationCallCost (keygenCost + (q + signCost * n) + Common.XmssCost.Verification.verifyCost) := by
+    QueryCostAtMost (SufCma.forgeryGame
+      { schemeVcv r with sampleSeed := seed, winningCondition := win } a)
+      permutationCallCost (keygenCost +
+          (q + signCost * n) + Common.XmssCost.Verification.verifyCost) := by
   apply TwoHash.forgeryGame_cost
   · intro sk
     exact isWeightBound_map _ (prunedKeygen_cost sk r.first r.last)

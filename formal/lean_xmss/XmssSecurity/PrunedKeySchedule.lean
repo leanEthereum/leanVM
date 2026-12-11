@@ -41,7 +41,8 @@ theorem thInput_ne_of_parameter_ne {p t : PublicParameter} (different : p ≠ t)
   simp only [thInput,hasherInput,List.append_assoc] at same
   obtain ⟨eq,_⟩ := List.append_inj same (by simp only [length_littleEndianBytes])
   apply different
-  simpa only [ofLittleEndianBytes_littleEndianBytes_digest] using congrArg (ofLittleEndianBytes 18) eq
+  simpa only [ofLittleEndianBytes_littleEndianBytes_digest]
+      using congrArg (ofLittleEndianBytes 18) eq
 
 /-- SHAKE outputs cached by their exact byte inputs. -/
 abbrev ShakeCache := (HashInput →ₒ ShakeOutput).QueryCache
@@ -56,22 +57,27 @@ def rangeKeySchedule (sk : SecretKey) (rs : List LeafRange) :
 
 open Common.TwoHash (RoSpec hashW)
 
-private theorem rangeKeys_step (sk : SecretKey) (r : LeafRange) (c : HashSpec.QueryCache) (d : ShakeCache) :
+private theorem rangeKeys_step (sk : SecretKey) (r : LeafRange) (c : HashSpec.QueryCache)
+    (d : ShakeCache) :
     (simulateQ (RoSpec HashOutput ShakeOutput).romImpl (simulateQ (hashW cut) (rangeKeys r sk))).run
         (QueryCache.addEquiv _ _ (c,d)) =
       (fun z => (keysOfOutput (cut .keys z.1),QueryCache.addEquiv _ _ (c,z.2))) <$>
         roStep (hs := HashInput →ₒ ShakeOutput) (rangeKeyInput sk r.first r.last) d := by
   rw [rangeKeys, simulateQ_map, shakeWithHash, simulateQ_shakeQuery]
-  change (simulateQ (RoSpec HashOutput ShakeOutput).romImpl (keysOfOutput <$> (cut .keys <$> (liftM ((Common.TwoHash.World HashOutput ShakeOutput).query
-    (.inr (.inr (rangeKeyInput sk r.first r.last)))) : OracleComp (Common.TwoHash.World HashOutput ShakeOutput) ShakeOutput)))).run _ = _
+  change (simulateQ (RoSpec HashOutput ShakeOutput).romImpl (keysOfOutput <$>
+      (cut .keys <$> (liftM ((Common.TwoHash.World HashOutput ShakeOutput).query
+    (.inr (.inr (rangeKeyInput sk r.first r.last)))) : OracleComp
+        (Common.TwoHash.World HashOutput ShakeOutput) ShakeOutput)))).run _ = _
   rw [simulateQ_map,simulateQ_map, simulateQ_spec_query,StateT.run_map,StateT.run_map,
     romImpl_inr_run,Common.TwoHash.roStep_addEquiv_inr]
   simp only [Functor.map_map]
 
 /-- Evaluate the same SHAKE reads as the packed signer's and key generator's key
 derivations. Both final caches are preserved for subsequent interactive queries. -/
-theorem rangeKeys_run (sk : SecretKey) (rs : List LeafRange) (c : HashSpec.QueryCache) (d : ShakeCache) :
-    (simulateQ (RoSpec HashOutput ShakeOutput).romImpl (simulateQ (hashW cut) (rs.mapM (fun r => rangeKeys r sk)))).run
+theorem rangeKeys_run (sk : SecretKey) (rs : List LeafRange) (c : HashSpec.QueryCache)
+    (d : ShakeCache) :
+    (simulateQ (RoSpec HashOutput ShakeOutput).romImpl (simulateQ (hashW cut)
+        (rs.mapM (fun r => rangeKeys r sk)))).run
       (QueryCache.addEquiv _ _ (c,d)) =
     (fun z => (z.1,QueryCache.addEquiv _ _ (c,z.2))) <$> (rangeKeySchedule sk rs).run d := by
   induction rs generalizing d with
@@ -82,7 +88,8 @@ theorem rangeKeys_run (sk : SecretKey) (rs : List LeafRange) (c : HashSpec.Query
     rw [rangeKeys_step,bind_map_left]
     have cons_run : (rangeKeySchedule sk (r :: rs)).run d =
         (roStep (rangeKeyInput sk r.first r.last) d >>= fun (v,d') =>
-          (fun z => (keysOfOutput (cut .keys v) :: z.1,z.2)) <$> (rangeKeySchedule sk rs).run d') := by
+          (fun z => (keysOfOutput (cut .keys v) :: z.1,z.2)) <$>
+              (rangeKeySchedule sk rs).run d') := by
       simp [rangeKeySchedule,List.mapM_cons,StateT.run_bind]
       rfl
     rw [cons_run,map_bind]
@@ -120,7 +127,8 @@ theorem rangeKeySchedule_independent (sk : SecretKey) (rs : List LeafRange) (c :
     have hmiss : c x = none := fresh r List.mem_cons_self
     have tail (v : ShakeOutput) := ih (c.cacheQuery x v) rest (by
       intro t ht
-      have ne : rangeKeyInput sk t.first t.last ≠ x := fun eq => absent (rangeKeyInput_injective sk eq ▸ ht)
+      have ne : rangeKeyInput sk t.first t.last ≠ x := fun eq => absent
+          (rangeKeyInput_injective sk eq ▸ ht)
       simpa [ne,Ne.symm ne] using fresh t (List.mem_cons_of_mem _ ht))
     rw [rangeKeySchedule_cons,roStep_of_none hmiss,List.mapM_cons]
     simp only [bind_assoc,pure_bind]
@@ -161,14 +169,16 @@ private theorem pr_parameter (p : PublicParameter) :
   simp only [prEvent_norm,id] at eq
   simp only [bind_pure_comp,prEvent_norm]
   rw [eq]
-  let : SampleableType XmssSecurity.PublicParameter := XmssSecurity.Concrete.instSampleableTypePublicParameter
+  let : SampleableType
+      XmssSecurity.PublicParameter := XmssSecurity.Concrete.instSampleableTypePublicParameter
   unfold XmssSecurity.Concrete.samplePublicParameter
   rw [SampleableType.prEvent_uniformSample_eq_singleton']
   change ((Fintype.card (BitVec 144) : Nat) : ENNReal)⁻¹ = _
   rw [Fintype.card_bitVec,Nat.cast_pow,Nat.cast_ofNat]
   rw [one_div]
 
-private noncomputable abbrev independentKeys (rs : List LeafRange) := rs.mapM fun _ => independentRangeKey
+private noncomputable abbrev independentKeys (rs : List LeafRange) := rs.mapM fun _ =>
+    independentRangeKey
 
 private theorem pr_parameter_mem (rs : List LeafRange) (p : PublicParameter) :
     Pr{let keys ← independentKeys rs}[p ∈ keys.map Prod.fst] ≤ rs.length / (2:ENNReal)^144 := by
@@ -190,7 +200,8 @@ private theorem pr_parameter_mem (rs : List LeafRange) (p : PublicParameter) :
       by_cases eq : p = k.1 <;> simp [eq,prEvent_true_eq_one]
     simp only [bind_pure_comp] at head
     rw [head]
-    have tail := prEvent_bind_le_of_forall_le independentRangeKey (fun k => Prod.mk k <$> independentKeys rs)
+    have tail := prEvent_bind_le_of_forall_le independentRangeKey (fun k => Prod.mk k <$>
+        independentKeys rs)
       (fun x => p ∈ x.2.map Prod.fst) (fun _ => by simpa using ih)
     apply (add_le_add le_rfl tail).trans_eq
     simp [div_eq_mul_inv,add_mul,add_comm]
@@ -207,9 +218,11 @@ private theorem pr_repeated (rs : List LeafRange) :
           simp [independentKeys,List.mapM_cons]]
     simp only [bind_pure_comp,prEvent_map,List.map_cons,List.nodup_cons,not_and_or,not_not]
     refine (prEvent_or_le _ _ _).trans ?_
-    have head := prEvent_bind_le_of_forall_le independentRangeKey (fun k => Prod.mk k <$> independentKeys rs)
+    have head := prEvent_bind_le_of_forall_le independentRangeKey (fun k => Prod.mk k <$>
+        independentKeys rs)
       (fun x => x.1.1 ∈ x.2.map Prod.fst) (fun k => by simpa using pr_parameter_mem rs k.1)
-    have tail := prEvent_bind_le_of_forall_le independentRangeKey (fun k => Prod.mk k <$> independentKeys rs)
+    have tail := prEvent_bind_le_of_forall_le independentRangeKey (fun k => Prod.mk k <$>
+        independentKeys rs)
       (fun x => ¬(x.2.map Prod.fst).Nodup) (fun _ => by simpa using ih)
     apply (add_le_add head tail).trans_eq
     simp [Nat.choose_succ_succ,div_eq_mul_inv,add_mul]
@@ -217,10 +230,13 @@ private theorem pr_repeated (rs : List LeafRange) :
 /-- Among a fixed family of distinct ranges derived from one seed, the probability
 that any public parameter repeats is at most one 144-bit collision per pair of ranges.
 All SHAKE labels are relative to the same cache. -/
-theorem pr_range_parameter_collision_le (sk : SecretKey) (rs : List LeafRange) (c : HashSpec.QueryCache)
-    (d : ShakeCache) (distinct : rs.Nodup) (fresh : ∀ r ∈ rs, d (rangeKeyInput sk r.first r.last) = none) :
+theorem pr_range_parameter_collision_le (sk : SecretKey) (rs : List LeafRange)
+    (c : HashSpec.QueryCache)
+    (d : ShakeCache) (distinct : rs.Nodup)
+        (fresh : ∀ r ∈ rs, d (rangeKeyInput sk r.first r.last) = none) :
     Pr{let keys ← (simulateQ (RoSpec HashOutput ShakeOutput).romImpl
-      (simulateQ (hashW cut) (rs.mapM (fun r => rangeKeys r sk)))).run' (QueryCache.addEquiv _ _ (c,d))}[
+      (simulateQ (hashW cut) (rs.mapM (fun r => rangeKeys r sk)))).run' (QueryCache.addEquiv _ _ (c,
+          d))}[
         ¬(keys.map Prod.fst).Nodup] ≤ (rs.length.choose 2 : Nat) / (2:ENNReal)^144 := by
   rw [(rangeKeys_independent sk rs c d distinct fresh).prEvent_eq]
   exact pr_repeated rs
@@ -228,9 +244,11 @@ theorem pr_range_parameter_collision_le (sk : SecretKey) (rs : List LeafRange) (
 /-- In the two-hash model the same bound covers a shared addressed input at any
 two range keys. Addresses and payloads can be chosen after the parameters are seen. -/
 theorem pr_range_shared_input_le (sk : SecretKey) (rs : List LeafRange) (c : HashSpec.QueryCache)
-    (d : ShakeCache) (distinct : rs.Nodup) (fresh : ∀ r ∈ rs, d (rangeKeyInput sk r.first r.last) = none) :
+    (d : ShakeCache) (distinct : rs.Nodup)
+        (fresh : ∀ r ∈ rs, d (rangeKeyInput sk r.first r.last) = none) :
     Pr{let keys ← (simulateQ (RoSpec HashOutput ShakeOutput).romImpl
-      (simulateQ (hashW cut) (rs.mapM (fun r => rangeKeys r sk)))).run' (QueryCache.addEquiv _ _ (c,d))}[
+      (simulateQ (hashW cut) (rs.mapM (fun r => rangeKeys r sk)))).run' (QueryCache.addEquiv _ _ (c,
+          d))}[
         ¬keys.Pairwise (fun k t => ∀ a b u v, thInput k.1 a u ≠ thInput t.1 b v)] ≤
           (rs.length.choose 2 : Nat) / (2:ENNReal)^144 := by
   refine (prEvent_mono _ _ _ ?_).trans (pr_range_parameter_collision_le sk rs c d distinct fresh)

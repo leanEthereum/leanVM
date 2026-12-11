@@ -66,7 +66,8 @@ private theorem message_frozen (p root : Digest) (k : LeafIndex) (m : Message) (
   rfl
 
 private theorem starts_frozen (p : PublicParameter) (sk : SecretKey) (k : LeafIndex) :
-    simulateQ (frozen g) (otsSecretsWithHash (m := RangeHashComp) p k sk) = pure (frozenStarts g p sk k) := by
+    simulateQ (frozen g)
+        (otsSecretsWithHash (m := RangeHashComp) p k sk) = pure (frozenStarts g p sk k) := by
   simp only [otsSecretsWithHash,simulateQ_map,shake_frozen,map_pure,frozenStarts]
 
 private theorem keys_frozen (r : LeafRange) (sk : SecretKey) :
@@ -81,7 +82,8 @@ private theorem node_frozen (r : LeafRange) (p : PublicParameter) (sk : SecretKe
   apply rangeTree_map _ (fun _ _ => simulateQ_bind ..)
   · intro j
     simp only [oneTimePublicKeyWithHash, simulateQ_bind, starts_frozen, pure_bind,
-      LeanXmss.simulateQ_sequenceFin, walk_frozen, leafHashWithHash, tweakableHashWithHash, tweak_frozen]
+      LeanXmss.simulateQ_sequenceFin, walk_frozen, leafHashWithHash, tweakableHashWithHash,
+          tweak_frozen]
     rfl
   · intros
     simp only [tweakableHashWithHash, tweak_frozen]
@@ -92,19 +94,23 @@ private theorem node_frozen (r : LeafRange) (p : PublicParameter) (sk : SecretKe
 set_option backward.isDefEq.respectTransparency false in
 private theorem openings_frozen (p root : Digest) (sk : SecretKey) (req : SigningRequest)
     (base : Randomizer) (n t : Nat) :
-    simulateQ (frozen g) (otsSignFromWithHash (m := RangeHashComp) p root req.leafIndex sk req.message base n t) =
+    simulateQ (frozen g)
+        (otsSignFromWithHash (m := RangeHashComp) p root req.leafIndex sk req.message base n t) =
       signedOpenings p root (frozenStarts g p sk) req base n t := by
   induction n generalizing t with
-  | zero => rw [otsSignFromWithHash_zero, simulateQ_pure, signedOpenings, packedSelection, pure_bind]
+  | zero => rw [otsSignFromWithHash_zero, simulateQ_pure, signedOpenings, packedSelection,
+      pure_bind]
   | succ n ih =>
-    simp only [otsSignFromWithHash_succ,simulateQ_bind,message_frozen,signedOpenings,packedSelection,bind_assoc,
+    simp only [otsSignFromWithHash_succ,simulateQ_bind,message_frozen,signedOpenings,
+        packedSelection,bind_assoc,
       ← XmssSecurity.Bridge.messageDigest_eq, ← XmssSecurity.Bridge.decode_eq]
     apply bind_congr
     intro d
     cases hd : Codeword.decode d with
     | none => exact ih _
     | some digits =>
-      simp only [simulateQ_bind,starts_frozen,pure_bind,LeanXmss.simulateQ_sequenceFin,walk_frozen,simulateQ_pure]
+      simp only [simulateQ_bind,starts_frozen,pure_bind,LeanXmss.simulateQ_sequenceFin,walk_frozen,
+          simulateQ_pure]
       rfl
 
 set_option backward.isDefEq.respectTransparency false in
@@ -114,7 +120,8 @@ private theorem sign_erases (r : LeafRange) (sk : SecretKey) (c : HashSpec.Query
     let p := keys.1
     let starts := frozenStarts g p sk
     let missing := frozenMissing g p sk
-    let nodes := fun l j => simulateQ (r := Id) (fun x => (c x).getD 0) (setupNode r p starts missing l j)
+    let nodes := fun l j => simulateQ (r := Id)
+        (fun x => (c x).getD 0) (setupNode r p starts missing l j)
     Resolves c (setupNode r p starts missing logLifetime 0) root →
       Erases c (simulateQ (frozen g) (signHashes r sk req))
         (rangeSignWithHash r p root keys.2 starts nodes req) := by
@@ -133,7 +140,8 @@ private theorem sign_erases (r : LeafRange) (sk : SecretKey) (c : HashSpec.Query
     rintro (_|⟨rho,opens⟩)
     · exact .refl _ _
     · simp only [simulateQ_bind,LeanXmss.simulateQ_sequenceFin,node_frozen,simulateQ_pure]
-      apply (erases_pure_of_resolves (setup_resolves_path r p starts missing c root resolved req.leafIndex)).bind_known
+      apply (erases_pure_of_resolves
+          (setup_resolves_path r p starts missing c root resolved req.leafIndex)).bind_known
       exact .refl _ _
   · simp only [simulateQ_pure]
     exact .refl _ _
@@ -177,7 +185,8 @@ private theorem freeze_verify (pk : PublicKeyFields) (f : Forgery) :
 
 private abbrev clientStep (sign : SigningRequest → OracleComp HashSpec (Option Signature)) :
     QueryImpl S (OracleComp W) :=
-  Common.TwoHash.fixSecond (A := HashOutput) g + fun (r : SigningRequest) ↦ (liftM (sign r) : OracleComp W _)
+  Common.TwoHash.fixSecond (A := HashOutput) g +
+      fun (r : SigningRequest) ↦ (liftM (sign r) : OracleComp W _)
 
 private theorem freeze_caller (r : LeafRange) (sk : SecretKey) (a : OracleComp S Forgery) :
     let scheme := twoHashScheme r (fun _ ↦ outsideRange r)
@@ -192,10 +201,12 @@ private theorem freeze_caller (r : LeafRange) (sk : SecretKey) (a : OracleComp S
   have each (t : S.Domain) :
       Prod.fst <$> simulateQ (Common.TwoHash.fixSecond g) (logger t).run = step t := by
     rcases t with w | req
-    · change Prod.fst <$> simulateQ _ ((fun a ↦ (a,([] : QueryLog SigningOracleSpec))) <$> (liftM (Both.query w) : OracleComp Both _)) = _
+    · change Prod.fst <$> simulateQ _ ((fun a ↦ (a,([] : QueryLog SigningOracleSpec))) <$>
+        (liftM (Both.query w) : OracleComp Both _)) = _
       simp only [simulateQ_map,Functor.map_map,simulateQ_spec_query]
       exact id_map _
-    · simp only [logger,QueryImpl.add_apply_inr,Common.TwoHash.signingOracle,QueryImpl.run_withLogging_apply,
+    · simp only [logger,QueryImpl.add_apply_inr,Common.TwoHash.signingOracle,
+        QueryImpl.run_withLogging_apply,
         simulateQ_bind,simulateQ_pure,map_bind,map_pure,twoHashScheme,freeze_honest,bind_pure]
       rfl
   change simulateQ _ (Prod.fst <$> (simulateQ logger a).run) = simulateQ step a
@@ -214,7 +225,8 @@ private theorem caller_erases (r : LeafRange) (sk : SecretKey) (c : HashSpec.Que
     let p := keys.1
     let starts := frozenStarts g p sk
     let missing := frozenMissing g p sk
-    let nodes := fun l j => simulateQ (r := Id) (fun x => (c x).getD 0) (setupNode r p starts missing l j)
+    let nodes := fun l j => simulateQ (r := Id)
+        (fun x => (c x).getD 0) (setupNode r p starts missing l j)
     Resolves c (setupNode r p starts missing logLifetime 0) root →
       Erases (worldKnown c)
         (simulateQ (clientStep g fun req ↦ simulateQ (frozen g) (signHashes r sk req)) a)
@@ -230,7 +242,9 @@ private theorem caller_erases (r : LeafRange) (sk : SecretKey) (c : HashSpec.Que
     | inr req => exact (sign_erases g r sk c root req res).lift_hash
 
 private def finish (r : LeafRange) (pk : PublicKey) (f : Forgery) : OracleComp W Bool := do
-  let b ← (liftM (verifyWithHash (m := OracleComp HashSpec) pk.fields f.message f.signature.fields) : OracleComp W Bool)
+  let b ← (liftM
+      (verifyWithHash (m := OracleComp HashSpec) pk.fields f.message f.signature.fields)
+      : OracleComp W Bool)
   return outsideRange r f && b
 
 private def seededGame (r : LeafRange) (a : PublicKey → OracleComp S Forgery) (sk : SecretKey) :
@@ -268,10 +282,13 @@ private theorem freeze_game (r : LeafRange) (a : PublicKey → OracleComp S Forg
   simp only [simulateQ_map,bind_map_left,freeze_verify,finish]
   rfl
 
-private theorem finish_probability (r : LeafRange) (p : PublicParameter) (root : Digest) (caller : OracleComp W Forgery)
+private theorem finish_probability (r : LeafRange) (p : PublicParameter) (root : Digest)
+    (caller : OracleComp W Forgery)
     (c : HashSpec.QueryCache) :
-    Pr{let z ← (simulateQ HashSpec.romImpl (caller >>= finish r (PublicKeyFields.toPublicKey ⟨root,p⟩))).run c}[z.1 = true] =
-      Pr{let z ← (simulateQ HashSpec.romImpl (outsideGame r ⟨root,p⟩ caller)).run c}[z.1 = true] := by
+    Pr{let z ← (simulateQ HashSpec.romImpl
+        (caller >>= finish r (PublicKeyFields.toPublicKey ⟨root, p⟩))).run c}[z.1 = true] =
+      Pr{let z ← (simulateQ HashSpec.romImpl (outsideGame r ⟨root,p⟩ caller)).run c}[z.1 =
+          true] := by
   simp only [outsideGame,checkedPathGame,simulateQ_bind,StateT.run_bind]
   rw [OracleComp.prEvent_bind_eq_tsum,OracleComp.prEvent_bind_eq_tsum]
   congr 1
@@ -280,7 +297,8 @@ private theorem finish_probability (r : LeafRange) (p : PublicParameter) (root :
   by_cases inside : r.Contains z.1.signature.fields.leafIndex
   · rw [ite_eq_left inside]
     simp [finish, outsideRange, inside]
-  · simp only [finish,outsideRange,ite_eq_right inside,decide_eq_false inside,Bool.not_false,Bool.true_and,bind_pure]
+  · simp only [finish,outsideRange,ite_eq_right inside,decide_eq_false inside,Bool.not_false,
+      Bool.true_and,bind_pure]
     simp only [PublicKeyFields.toPublicKey_fields]
 
 private theorem masked_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
@@ -302,7 +320,8 @@ private theorem masked_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
 
 set_option backward.isDefEq.respectTransparency false in
 private theorem per_seed (r : LeafRange) (a : PublicKey → OracleComp S Forgery)
-    (sk : SecretKey) (q : Nat) (budget : ∀ pk, QueryCostAtMost (a pk) Common.TwoHash.advHashCalls q) :
+    (sk : SecretKey) (q : Nat)
+        (budget : ∀ pk, QueryCostAtMost (a pk) Common.TwoHash.advHashCalls q) :
     Pr{let z ← (simulateQ HashSpec.romImpl (seededGame g r a sk)).run ∅}[z.1 = true] ≤
       ((q+33 : Nat) : ENNReal)/2^144 := by
   let keys := frozenKeys g r sk
@@ -316,7 +335,8 @@ private theorem per_seed (r : LeafRange) (a : PublicKey → OracleComp S Forgery
   let h : Hash := fun x => (c x).getD 0
   let nodes := fun n j => simulateQ h (setupNode r p starts missing n j)
   let pk := PublicKeyFields.toPublicKey ⟨root,p⟩
-  let actual := simulateQ (clientStep g (fun req ↦ simulateQ (frozen g) (signHashes r sk req))) (a pk)
+  let actual := simulateQ (clientStep g (fun req ↦ simulateQ (frozen g) (signHashes r sk req)))
+      (a pk)
   let caller := simulateQ (clientStep g (rangeSignWithHash r p root keys.2 starts nodes)) (a pk)
   have supported : (root,c) ∈ support ((simulateQ randomOracle
       (setupNode r p starts missing logLifetime 0)).run ∅) := by
@@ -336,17 +356,20 @@ private theorem per_seed (r : LeafRange) (a : PublicKey → OracleComp S Forgery
   have rootEq : nodes logLifetime 0 = root := resolved.eval h fun x w hw => by
     change c x = some w at hw
     simp [h,hw]
-  have bound := pr_outside_verify_le r p nodes caller c q (setup_clean r p starts missing (root,c) hc)
+  have bound := pr_outside_verify_le r p nodes caller c q (setup_clean r p starts missing (root,
+      c) hc)
     (masked_cost g r p root keys.2 size starts nodes (a pk) q (budget pk))
   rwa [rootEq] at bound
 
-/-- In the two-hash game any accepted signature outside the key's inclusive range
+/-- In the two-hash model, any accepted signature outside the key's inclusive range
 costs at most one 144-bit digest match per direct query, plus the final leaf and its
 32 parents. Adaptive signing and private coins share both oracles with the verifier. -/
 theorem rom_exterior_bound (r : LeafRange)
-    (a : PublicKey → OracleComp (Common.TwoHash.World HashOutput ShakeOutput + SigningOracleSpec) Forgery)
+    (a : PublicKey → OracleComp (Common.TwoHash.World HashOutput ShakeOutput +
+        SigningOracleSpec) Forgery)
     (q : Nat) (budget : ∀ pk, QueryCostAtMost (a pk) Common.TwoHash.advHashCalls q) :
-    Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun _ ↦ outsideRange r)) a}[z.1 = true] ≤
+    Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun _ ↦ outsideRange r)) a}[z.1 =
+        true] ≤
       ((q+33 : Nat) : ENNReal)/2^144 := by
   apply romExterior_le_of_fixed_shake
   intro g
@@ -365,7 +388,8 @@ theorem exterior_bound (r : LeafRange)
     (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q)
     (requests : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.signingRequestCost n) :
     let Q := Common.XmssCost.KeyGenerationAndSigning.keygenCost +
-      (q + Common.XmssCost.KeyGenerationAndSigning.signCost * n) + Common.XmssCost.Verification.verifyCost
+      (q + Common.XmssCost.KeyGenerationAndSigning.signCost * n) +
+          Common.XmssCost.Verification.verifyCost
     Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame
       { scheme r with winningCondition := fun _ ↦ outsideRange r } a)) (· = true) ≤
       ((q+33 : Nat) : Rat)/2^144 + (Q : Rat)^2/2^509 := by
@@ -382,7 +406,8 @@ theorem exterior_bound (r : LeafRange)
   rw [← Rpm.SufCma.queryCostAtMost_adversary_iff, ← Rpm.SufCma.adversaryPermutationCost_eq]
   exact direct pk
 
-/-- info: 'LeanXmss.Pruned.exterior_bound' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'LeanXmss.Pruned.exterior_bound' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms exterior_bound
 
