@@ -36,8 +36,6 @@ inductive XName where
   | signer
   /-- `tabs`, the window table's pointer (`exponent_tables`), whose entry at `g^v` is `v`. -/
   | bb
-  /-- `claim[j]`, the claim's two words read at the pointer. -/
-  | sk (j : ℕ)
   /-- `c[i]`, the claim's hint (`lx_claim`): its cells, the third plus `c[15]`, then the pieces the
   rows of `canonical_claim` and the two value reads read. -/
   | c (i : ℕ)
@@ -109,8 +107,6 @@ inductive SphName where
   | signer
   /-- `tabs`, the window table's pointer (`exponent_tables`), whose entry at `g^v` is `v`. -/
   | bb
-  /-- `claim[j]`, the claim's two words read at the pointer. -/
-  | sk (j : ℕ)
   /-- `c[i]`, the claim's hint (`sp_claim`): its cells, the third plus `c[15]`, then the pieces the
   rows of `canonical_claim` and the value read read. -/
   | c (i : ℕ)

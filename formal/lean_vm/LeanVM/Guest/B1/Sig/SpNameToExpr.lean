@@ -65,7 +65,6 @@ instance : Coded SphName where
   code
     | .signer => 0
     | .bb => 1
-    | .sk j => 2 + j
     | .c i => 4 + i
     | .hx j => 22 + j
     | .win j => 27 + j

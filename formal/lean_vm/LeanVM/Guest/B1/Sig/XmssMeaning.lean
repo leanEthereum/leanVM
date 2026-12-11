@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.XmssMeaning
 
-  What `verify_lean_xmss`'s claim cells and T cells mean: the claim's digest at the pointer, `P`
+  What `verify_lean_xmss`'s claim cells and T cells mean: the claim at the pointer, `P`
   and the root in the cells, and every row's prefix `P ‖ A`.
 -/
 
@@ -26,7 +26,7 @@ public import LeanVM.Guest.B1.Sig.ClaimCanon
 /-!
 # The claim's cells and the rows' prefixes
 
-* `xClaim_sound`: the two words at the pointer are the digest of the eight cells the check hashes.
+* `xClaim_sound`: the five words at the pointer are the claim written from the eight claim cells.
 * `xCanon_claim`: `canonical_claim`'s rows and the value reads make those cells a claim's.
 * A key's and a message's cells (`LeanXmssClaim.cells`) hold `P` in cells `0` and `1`, the even
   layout's `EP0` and `EP1` (`xCells_P`), and the root at byte `4` of cells `3` and `4`
@@ -47,25 +47,12 @@ variable {rd : Reader} {ρ : XName → E}
 
 /-! ## The claim -/
 
-/-- **The claim at the pointer is the digest of the cells the check hashes.** -/
-theorem xClaim_sound (hs : Cmd.SatList rd ρ xClaim) :
-    ClaimAt rd (ρ .signer) (Node.cellsDigest (xCs ρ)) := by
-  rw [xClaim, Cmd.satList_append] at hs
-  obtain ⟨⟨hl0, hl1, -⟩, hk⟩ := hs
-  have hd := sponge_digest (fun _ => .const 0) xClaimCells (m := 8) (by simp [xClaimCells])
-    [.v (.sk 0), .v (.sk 1)] (Or.inr rfl) hk
-  have hcs : xClaimCells.map (Tm.eval ρ) = xCs ρ := by simp [xClaimCells, xCs, Tm.eval]
-  have hb : cellsBytes (xCs ρ) = (xCs ρ).flatMap E.toBytes := rfl
-  rw [hcs, hb] at hd
-  simp only [List.map_cons, List.map_nil, Tm.eval, List.length_cons, List.length_nil, List.take_succ_cons,
-    List.take_zero, List.cons.injEq, and_true] at hd
-  change LoadHolds rd (ρ .signer) 0 (ρ (.sk 0)) at hl0
-  change LoadHolds rd (ρ .signer) 1 (ρ (.sk 1)) at hl1
-  refine ⟨?_, ?_⟩
-  · simp only [digestCells, Node.cellsDigest, List.getD_cons_zero]
-    rw [← hd.1]; exact hl0
-  · simp only [digestCells, Node.cellsDigest, List.getD_cons_succ, List.getD_cons_zero]
-    rw [← hd.2]; exact hl1
+/-- **The claim at the pointer is the one written from the claim's cells** (`lxRaw`). -/
+theorem xClaim_sound (hs : Cmd.SatList rd ρ xClaim) : ClaimAt rd (ρ .signer) (lxRaw (xCs ρ)) := by
+  obtain ⟨h0, h1, h2, h3, h4, -⟩ := hs
+  intro i hi
+  interval_cases i
+  exacts [h0, h1, h2, h3, h4]
 
 /-- **The cells the check hashes are a claim's**: rows `V1` and `Q1` write the same output, the value
 reads range check the pieces, and cells `4`, `5`, `7` are rebuilt from them (`lx_canon_claim`). -/
@@ -483,8 +470,8 @@ theorem le18_inj {a b : HashSig.Digest}
   rw [← HashSig.ofLittleEndianBytes_littleEndianBytes_digest a, h,
     HashSig.ofLittleEndianBytes_littleEndianBytes_digest]
 
-/-- **`verify_lean_xmss`'s commands establish `XmssOut`**: the claim at the pointer is the digest of
-the cells the check hashes, those cells are a claim's and, when they are a key's and a message's cells, on a memory image's reader and
+/-- **`verify_lean_xmss`'s commands establish `XmssOut`**: the claim at the pointer is the one
+written from the claim's cells, those cells are a claim's and, when they are a key's and a message's cells, on a memory image's reader and
 main's window table, the signature read off the names verifies. -/
 theorem xmssRef_out (hs : Cmd.SatList rd ρ xmssRef) :
     XmssOut rd (ρ .signer) (ρ .bb) (xCs ρ) (xSigOf ρ) := by

@@ -26,8 +26,9 @@ import LeanVM.Guest.Data.Consts
 bytes, the T cells, the grid's edges, `d1`, the digest's cell `7`, a key block's XORed cells, the
 sums `p`, a node's address word) is a term, as the compiler's definitions are invisible to the
 link; a store into a cell already written (the digest's cells, a pinned `q`, `his[w]` in its
-window's arm, a group's product and encoding in every arm) is a `Cmd.eq`. Each `keccak_row` is one
-`Cmd.keccak`, `keccak_cells` the sponge (`Ref.sponge`). Terms follow the compiled operand order.
+window's arm, a group's product and encoding in every arm) is a `Cmd.eq`, a store into memory (the
+claim's cells at `signer`) a `Cmd.load`. Each `keccak_row` is one `Cmd.keccak`. Terms follow the
+compiled operand order.
 
 The commands are not trusted: the link (`B1/Sig/XmssLinks*.lean`) ties `main_loop2`'s statements
 to them.
@@ -44,41 +45,40 @@ instance : Coded XName where
   code
     | .signer => 0
     | .bb => 1
-    | .sk j => 2 + j
-    | .c i => 4 + i
-    | .cst j => 25 + j
-    | .spare j => 38 + j
-    | .his w => 40 + w
-    | .win w => 44 + w
-    | .edge j => 48 + j
-    | .rand j => 50 + j
-    | .rcr j k => 53 + 3 * j + k
-    | .rbyte j => 59 + j
-    | .dig j => 61 + j
-    | .grp g => 63 + g
-    | .rc g j => 81 + 3 * g + j
-    | .st k => 135 + k
-    | .prod g => 218 + g
-    | .encd g => 236 + g
-    | .cv i v u => 254 + 6 * (4 * (256 * (i / 4) + v) + i % 4) + u
-    | .state j => 110846 + j
-    | .cur k => 110963 + k
-    | .sib k => 111027 + k
-    | .q k => 111091 + k
-    | .rcw w j => 111115 + 3 * w + j
-    | .kn j => 111127 + j
-    | .b k => 111131 + k
-    | .keypair => 111135
-    | .tc => 111136
-    | .tpk => 111137
-    | .tt => 111138
-    | .d1 => 111139
-    | .leafBytes => 111140
-    | .c7 => 111141
-    | .xs j => 111142 + j
-    | .p k => 111223 + k
-    | .pow s => 111247 + s
-    | .tmp k => 111260 + k
+    | .c i => 2 + i
+    | .cst j => 23 + j
+    | .spare j => 36 + j
+    | .his w => 38 + w
+    | .win w => 42 + w
+    | .edge j => 46 + j
+    | .rand j => 48 + j
+    | .rcr j k => 51 + 3 * j + k
+    | .rbyte j => 57 + j
+    | .dig j => 59 + j
+    | .grp g => 61 + g
+    | .rc g j => 79 + 3 * g + j
+    | .st k => 133 + k
+    | .prod g => 216 + g
+    | .encd g => 234 + g
+    | .cv i v u => 252 + 6 * (4 * (256 * (i / 4) + v) + i % 4) + u
+    | .state j => 110844 + j
+    | .cur k => 110961 + k
+    | .sib k => 111025 + k
+    | .q k => 111089 + k
+    | .rcw w j => 111113 + 3 * w + j
+    | .kn j => 111125 + j
+    | .b k => 111129 + k
+    | .keypair => 111133
+    | .tc => 111134
+    | .tpk => 111135
+    | .tt => 111136
+    | .d1 => 111137
+    | .leafBytes => 111138
+    | .c7 => 111139
+    | .xs j => 111140 + j
+    | .p k => 111221 + k
+    | .pow s => 111245 + s
+    | .tmp k => 111258 + k
 
 /-! ## Constants -/
 
@@ -167,11 +167,14 @@ def xPieces : List (Cmd XName) :=
     .eq (xC 7) (.add (.add (.add (xC 17) (.mul (xC 18) (xPow 16))) (.mul (xC 19) (xPow 32)))
       (.const (wordN (guest_const% LX_PAD7))))]
 
-/-- The claim's two words read at `signer`, and `keccak_cells` asserting they are the hash of the
-claim's cells. -/
+/-- The claim's five cells written at `signer` (`lean_xmss_raw_cells`): `D1`, `D2`, cell `4` with
+FRAME's bytes plus `y` times cell `7` with the padding's, cell `5` with FRAME's bytes, cell `6`. -/
 def xClaim : List (Cmd XName) :=
-  [.load (.v (.sk 0)) (.v .signer) 0, .load (.v (.sk 1)) (.v .signer) 1] ++
-    sponge (fun _ => .const 0) xClaimCells 8 [.v (.sk 0), .v (.sk 1)]
+  [.load xC2 (.v .signer) 0, .load (xC 3) (.v .signer) 1,
+    .load (.add (.add (xC 4) (.const (wordN (guest_const% LX_D3_FRAME))))
+      (.mul xY (.add (xC 7) (.const (wordN (guest_const% LX_PAD7)))))) (.v .signer) 2,
+    .load (.add (xC 5) (.const (wordN (guest_const% LX_M0_FRAME)))) (.v .signer) 3,
+    .load (xC 6) (.v .signer) 4]
 
 /-- `byte_value(tabs, rand[1 + j])`: the range check, then the window table's word. -/
 def xRandByte (j : ℕ) : List (Cmd XName) :=

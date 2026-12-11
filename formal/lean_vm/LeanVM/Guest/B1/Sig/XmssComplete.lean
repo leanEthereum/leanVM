@@ -25,12 +25,12 @@ import LeanVM.Guest.Value.Bits
 # `verify_lean_xmss`, completely
 
 On a memory holding its first `256` words, `main`'s byte table and, at the claim's pointer, the
-claim of a key and a message, a signature that verifies makes `xmssRef` hold at the honest words
+claim of a key and a message (`lxRaw` of its cells), a signature that verifies makes `xmssRef` hold at the honest words
 (`xmssRef_honest`): the rows' prefixes are the key's parameter and the scheme's addresses
 (`xTt_pre`, `xTc_pre`, `xTpk_pre` at the honest claim cells, `xh_cs`), `canonical_claim`'s rows
 (`xh_canon`), the root the path
 writes is the claim's (`xCells_root`), the grid holds the chains' ends (`xh_gridValue`), the claim's
-sponge and the digest's row hold (`xh_claimSponge`, `xh_digest`).
+cells at the pointer and the digest's row hold (`xh_claim`, `xh_digest`).
 
 The statements `xSeg` name the two pointers and the values they define, `xLo ..< xHi`
 (`XmssFrame.x_frame`), so names satisfying the commands make them hold of `xPatch σ ρ`
@@ -56,10 +56,9 @@ theorem xh_xCs : xCs (xHonest rd bb p pk m sig) = Node.LeanXmssClaim.cells (pk.t
 
 /-- **`verify_lean_xmss`'s commands hold at the honest words** of a verifying signature. -/
 theorem xmssRef_honest (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true) (hb : ByteBits rd bb)
-    (hc : ClaimAt rd p (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
+    (hc : ClaimAt rd p (lxRaw (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
     (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     Cmd.SatList rd (xHonest rd bb p pk m sig) xmssRef := by
-  have hsp := xh_claimSponge (bb := bb) (sig := sig) hc
   have hdig := xh_digest (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (sig := sig)
   have hcs := xh_xCs (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (sig := sig)
   have hidx : sig.leafIndex.val < 2 ^ 32 := sig.leafIndex.isLt
@@ -84,9 +83,9 @@ theorem xmssRef_honest (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
     rw [Cmd.satList_unroll]
     exact fun g _ _ => ⟨xh_groupRange hm g, trivial⟩
   have hpro : Cmd.SatList rd (xHonest rd bb p pk m sig) xPrologue := by
-    rw [xPrologue, xClaim]
+    rw [xPrologue]
     simp only [Cmd.satList_append]
-    exact ⟨⟨⟨⟨⟨⟨⟨xh_canon.1, xh_canon.2⟩, (xh_claimLoads (bb := bb) (sig := sig) hc).1, hsp⟩,
+    exact ⟨⟨⟨⟨⟨⟨⟨xh_canon.1, xh_canon.2⟩, xh_claim hc⟩,
       ⟨xh_edges_inK, trivial⟩⟩,
       xh_randByte (p := p) (pk := pk) (m := m) (sig := sig) hm hb (j := 0) (by decide)⟩,
       xh_randByte (p := p) (pk := pk) (m := m) (sig := sig) hm hb (j := 1) (by decide)⟩, ⟨hdig, trivial⟩⟩, hranges⟩
@@ -241,7 +240,7 @@ valuation agreeing with it below `xHi` they pop exactly `xmssPops pk m sig`, the
 stream by stream (`xmssPops_sameStreams`). -/
 theorem verify_lean_xmss_complete {C : CallRel} {read : K → Option E} {σ : Val}
     (hm : ∀ i < 256, (read (addressOfIndex i)).isSome = true) (hb : ByteBits read (σ xBb))
-    (hc : ClaimAt read (σ xSigner) (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
+    (hc : ClaimAt read (σ xSigner) (lxRaw (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
     (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     Completes C read xLo xHi xSeg σ fun σ' =>
       σ' = xPatch σ (xHonest read (σ xBb) (σ xSigner) pk m sig) ∧

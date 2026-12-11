@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.main_loop2
 /-!
 # `verify_lean_xmss`'s values
 
-The statements `xSeg` name the claim's pointer (`s3#1`), the window table's (`tabs`) and the values
+The statements `xSeg` name the claim's pointer (`s3#3`), the window table's (`tabs`) and the values
 from the claim's first hinted cell to the counter's step, the ones they define (`x_frame`). The check runs a piece of
 `xSeg` at a time (`xSP`, the link's pieces), each a kernel evaluation of its own.
 -/
@@ -31,7 +31,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 step. -/
 def xValOkN (v : V) : Bool :=
   v.path.isEmpty && Nat.beq v.tag 0 &&
-    (Nat.beq v.idx (val% «main_loop2» "s3#1") || Nat.beq v.idx (val% «main_loop2» "tabs") ||
+    (Nat.beq v.idx (val% «main_loop2» "s3#3") || Nat.beq v.idx (val% «main_loop2» "tabs") ||
       (Nat.ble (val% «main_loop2» "c[0]") v.idx && Nat.blt v.idx (val% «main_loop2» "s5#0")))
 
 theorem x_frame0 : (Stmt.valsList (xSP 0)).all xValOkN = true := by decide +kernel
