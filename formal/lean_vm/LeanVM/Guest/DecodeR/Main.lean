@@ -190,7 +190,8 @@ is `End.mainValWith`'s value `k` (`mw_eq`). Off them and the memory, the diction
 argument:
 
 * `decIvR`, `decStmtR`: the IV and the statement (`B1.Main.decIv`, `decStmt`), a table's
-  claims read slot by slot (`claimRunR`, a claim five cells);
+  claims read slot by slot (`claimRunR`, five cells a slot), each read as a key and a message
+  (`LeanXmssClaim.ofClaim`, `LeanSphincsClaim.ofClaim`);
 * the coverage table's marks read once (`marksR`), each region's sorted (`regionR`,
   `Fast.coverTable`): a child's statement (`kidStmtR`, `B1.Main.kidStmt`);
 * the raw checks (`rawXmssR`, `rawSphincsR`: each iteration's cells and signature), the direct DA
@@ -323,10 +324,10 @@ def decIvR (T : CellTabs) (d : Dict) (L : MemoryImage κ) : Digest256 :=
 /-- **The statement** (`decStmt`). -/
 def decStmtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
     NodeStatement :=
-  ⟨⟨claimRunR d L ((mw T d L (val% «main» "lx_table")).limb 0)
-      (gLogR d dl₀ (mw T d L (val% «main» "meta[0]"))),
-    claimRunR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
-      (gLogR d dl₀ (mw T d L (val% «main» "meta[3]"))),
+  ⟨⟨(claimRunR d L ((mw T d L (val% «main» "lx_table")).limb 0)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[0]")))).map LeanXmssClaim.ofClaim,
+    (claimRunR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[3]")))).map LeanSphincsClaim.ofClaim,
     daDigestR d L (mw T d L (val% «main» "da_digests"))
       (gLogR d dl₀ (mw T d L (val% «main» "da_pick")))⟩,
    deferOfCells (wordsFromR d L ((mw T d L (val% «main» "defer_stmt")).limb 0) 24)⟩
@@ -339,7 +340,7 @@ theorem decStmtR_eq {d : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec
     (L : MemoryImage κ) :
     decStmtR cellTabs d L dl₀ = decStmt (End.mainValWith (rdR d L)) (rdR d L) := by
   simp only [decStmtR, decStmt, mw_eq d L, gLogR_eq hdl, claimRunR_range d L,
-    readCells_eq d L]
+    readCells_eq d L, List.map_map]
   rfl
 
 /-! ## The coverage table -/
@@ -397,9 +398,10 @@ def kidStmtR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Optio
   let w := (mw T d L (val% «main» "written")).limb 0
   let a := gLogR d dl₀ (wordR d L (w * addressOfIndex c))
   let b := gLogR d dl₀ (wordR d L (w * addressOfIndex (c + 1)))
-  ⟨⟨claimsR d L ((mw T d L (val% «main» "lx_table")).limb 0) (kidSlotsIn tx.1 tx.2 a b),
-    claimsR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
-      (kidSlotsIn ts.1 ts.2 (a + countIn tx.1 a b) b),
+  ⟨⟨(claimsR d L ((mw T d L (val% «main» "lx_table")).limb 0) (kidSlotsIn tx.1 tx.2 a b)).map
+      LeanXmssClaim.ofClaim,
+    (claimsR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
+      (kidSlotsIn ts.1 ts.2 (a + countIn tx.1 a b) b)).map LeanSphincsClaim.ofClaim,
     daDigestR d L (mw T d L (val% «main» "da_digests")) c⟩,
    deferOfCells (wordsFromR d L
      ((mw T d L (val% «main» "child_carried")).limb 0 * addressOfIndex (24 * c)) 24)⟩
@@ -447,7 +449,7 @@ theorem kidStmtR_eq (c : ℕ) :
   rw [regionsR_eq hdl L]
   simp only [kidStmtR, kidStmt, kidSlotsIn_regionR (regionsR_fst hdl L),
     kidSlotsIn_regionR (regionsR_snd hdl L), countIn_regionR (regionsR_fst hdl L), mw_eq,
-    gLogR_eq hdl, claimsR_eq d L, readCells_eq d L, limb0_mul_gen_pow]
+    gLogR_eq hdl, claimsR_eq d L, readCells_eq d L, limb0_mul_gen_pow, List.map_map]
   rfl
 
 end Kids

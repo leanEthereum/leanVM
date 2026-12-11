@@ -175,23 +175,25 @@ theorem flatSphincsClaim_eq (c : LeanSphincsClaim) (tail : List ℕ) :
   rw [flatSphincsClaim, flatBytes_vector, flatBytes_vector, ← List.append_assoc]
   rfl
 
-/-- A statement's claim: its five cells. -/
-def flatClaim (c : Claim) (tail : List ℕ) : List ℕ :=
-  flatE c[0] (flatE c[1] (flatE c[2] (flatE c[3] (flatE c[4] tail))))
-
-theorem flatClaim_eq (c : Claim) (tail : List ℕ) : flatClaim c tail = encode c ++ tail := by
-  obtain ⟨⟨l⟩, hl⟩ := c
-  match l, hl with
-  | [a, b, c, d, e], _ => rfl
-
-/-- A statement's claims, then `tail`. -/
-def flatClaims : List Claim → List ℕ → List ℕ
+/-- leanXMSS claims, then `tail`. -/
+def flatXmssClaims : List LeanXmssClaim → List ℕ → List ℕ
   | [], tail => tail
-  | c :: cs, tail => flatClaim c (flatClaims cs tail)
+  | c :: cs, tail => flatXmssClaim c (flatXmssClaims cs tail)
 
-theorem flatClaims_eq (l : List Claim) (tail : List ℕ) :
-    l.length :: flatClaims l tail = encode l ++ tail :=
-  listLoop_eq flatClaims flatClaim flatClaim_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
+theorem flatXmssClaims_eq (l : List LeanXmssClaim) (tail : List ℕ) :
+    l.length :: flatXmssClaims l tail = encode l ++ tail :=
+  listLoop_eq flatXmssClaims flatXmssClaim flatXmssClaim_eq
+    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
+
+/-- leanSPHINCS claims, then `tail`. -/
+def flatSphincsClaims : List LeanSphincsClaim → List ℕ → List ℕ
+  | [], tail => tail
+  | c :: cs, tail => flatSphincsClaim c (flatSphincsClaims cs tail)
+
+theorem flatSphincsClaims_eq (l : List LeanSphincsClaim) (tail : List ℕ) :
+    l.length :: flatSphincsClaims l tail = encode l ++ tail :=
+  listLoop_eq flatSphincsClaims flatSphincsClaim flatSphincsClaim_eq
+    (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-- A claim on the bytecode: its point, its value. -/
 def flatBytecodeClaim (c : BytecodeClaim) (tail : List ℕ) : List ℕ :=
@@ -205,13 +207,14 @@ theorem flatBytecodeClaim_eq (c : BytecodeClaim) (tail : List ℕ) :
 
 /-- A node statement: its claims' lists, its DA digest, its deferred claim. -/
 def flatStatement (s : NodeStatement) (tail : List ℕ) : List ℕ :=
-  s.claims.xmss.length :: flatClaims s.claims.xmss
-    (s.claims.sphincs.length :: flatClaims s.claims.sphincs
+  s.claims.xmss.length :: flatXmssClaims s.claims.xmss
+    (s.claims.sphincs.length :: flatSphincsClaims s.claims.sphincs
       (flatDigest s.claims.daDigest (flatBytecodeClaim s.deferredClaim tail)))
 
 theorem flatStatement_eq (s : NodeStatement) (tail : List ℕ) :
     flatStatement s tail = encode s ++ tail := by
-  rw [flatStatement, flatBytecodeClaim_eq, flatDigest_eq, flatClaims_eq, flatClaims_eq]
+  rw [flatStatement, flatBytecodeClaim_eq, flatDigest_eq, flatSphincsClaims_eq,
+    flatXmssClaims_eq]
   rw [encode_nodeStatement, encode_nodeClaims]
   simp only [List.append_assoc]
 

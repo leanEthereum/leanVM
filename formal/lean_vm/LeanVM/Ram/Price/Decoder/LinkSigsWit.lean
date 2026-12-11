@@ -390,7 +390,7 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (outs : List (List UInt8)) (ho : outs.length ≤ 2 ^ 34)
     (hrg : regionsRC.price T d L dl₀ pdl₀ ≤ Rg) :
     decWitRC.price T d L dl₀ pdl₀ outs ≤
-      Rg + kidClaims (decWitR T d L dl₀ outs).children * 78300 +
+      Rg + kidClaims (decWitR T d L dl₀ outs).children * kidClaim +
         outs.length * (903000 + 2 * Dl) + gLogR d dl₀ (mw T d L 2) * 2850000 +
         gLogR d dl₀ (mw T d L 5) * 7000000 + 1592200000 + 5 * Dl := by
   obtain ⟨hrx, hrs⟩ := regionsR_region (d := d) (dl₀ := dl₀) T L
