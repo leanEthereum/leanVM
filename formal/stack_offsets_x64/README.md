@@ -19,8 +19,8 @@ Under them, from `_start` at `0x4002f0`, every run of the stub reaches its failu
 | `stockStubFileEntryOutcome` | `EntrySetup` | the outcome above, from `0x4002f0`, for the executable that `stockStubOfSlice` accepts from the 555 bytes at file offset `0x2f0` |
 | `stockEntryOutcome` | `EntrySetup` | the same outcome for any executable with the typed placements of the stub's rows |
 | `stockStubFileAdmissionOutcome`, `stockAdmissionRunOutcome` | `StubFileBinding`, `AdmissionRun` | the three-way outcome from the stack-window check at `0x400393`, under `StockHostAt` |
-| `stockStubFilePlacements` | `StubFileBinding` | an accepted file slice gives every placement that the admission run needs, and the admission bytes come from the same file |
-| `stockStubTextAdmissionAvoidsFixture` | `AdmissionRun` | a rejected run of `stockStubText` never executes `0x400120`, and an admitted run reaches it only as its last state |
+| `stockStubFilePlacements` | `StubFileBinding` | an accepted file slice gives every placement that the admission run needs, and `StockAdmissionPlacement`'s reader `readStockAdmissionFile file` returns each admission row's bytes from the same file; no run theorem reads those bytes, and the run theorems take the placement for any reader |
+| `stockStubTextAdmissionAvoidsFixture` | `AdmissionRun` | under `StockHostAt`, a run of `stockStubText` from `0x400393` that is rejected never executes `0x400120`, and one that is admitted reaches it only as its last state |
 | `bodyTextAt`, `bodyStep` | `Body` | the 116 rows of the linked body, `0x400120` to `0x4002e4`, are where `bodyText` places them, and a step at a row's address is that row's step |
 | `bodyBranchTargets`, `bodyCallTargets` | `Body` | the body's 15 jumps and 6 calls go to the linked targets |
 | `bodyBsrNonzero`, `bodyBsrZero` | `Body` | the step of the body's `bsr %rdx,%rcx`, for a nonzero and for a zero source |
@@ -82,6 +82,7 @@ formal/stack_offsets_x64/replay/replay-div.sh
 formal/stack_offsets_x64/replay/replay-panic.sh
 formal/stack_offsets_x64/replay/replay-sort-entry.sh
 formal/stack_offsets_x64/replay/replay-allocator-encoding.sh
+formal/stack_offsets_x64/replay/replay-stack-table.sh
 ```
 
 - `replay-admission.sh` writes `stockStubBytes` to a file and compares its SHA-256 with the digest of the linked stub, `a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e`, which `check-image.py` also checks in both linked images. With `--encoding` it runs `lake exe admission-encoding` (`cli/AdmissionEncodingReplay.lean`), which assembles the printed stub, selector and admission directives with GNU as and compares their bytes, boundaries and labels with the linked ones, with mutation controls.
@@ -91,6 +92,7 @@ formal/stack_offsets_x64/replay/replay-allocator-encoding.sh
 - `replay-sort-entry.sh` runs `lake exe sort-entry-encoding` (`cli/SortEntryEncodingReplay.lean`), which assembles `sortEntryText` and compares the digests of the reassembled prefixes, 100 bytes at `0x4006e0` and 53 at `0x4007d0`, with those of the linked prefixes, `5b06bdd6d443aeda0bf88336b88bb1cbf319589d81de8ab3210ff66d1e946cfa` and `1ec6375c8805ffb84a81baa579606736381096bd52002ca3a057471cebb94c48`, which `check-image.py` also checks in both linked images, with three mutation controls (the call's displacement plus one, `jb` for `jae`, and the displacement `0x48` for `0x4c` in the store of R8D).
 - `replay-allocator-encoding.sh` runs `lake exe allocator-encoding` (`cli/AllocatorEncodingReplay.lean`), which assembles the rows of `__rust_alloc`, `__rust_alloc_zeroed` and `memset` and compares each function's bytes, boundaries and labels with the linked ones, by the digests that `check-image.py` also checks in both linked images, with four mutation controls that each must fail the digest and change only their own row: the displacement of the load of `NEXT`, the arena bound `0x78000001`, the displacement of the GOT jump and the scale of `memset`'s qword store.
 - All six need GNU binutils for x86-64. GNU as 2.42 passes them.
+- `replay-stack-table.sh` runs `lake exe stack-table` (`cli/StackTable.lean`) and compares the SHA-256 of the 784 bytes it writes with the pinned digest of the stack table, `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037`, which `check-image.py` checks in both linked images (`replay/README.md`, "Linked byte ranges"). `lake exe stack-table` writes `stockTableBytes`, the table that the admission theorems take in the file (`tableFile`), so a change to `stackRequired` or to `stockTableBytes` fails here, and a change to the table in both the writer's output and the linked image fails `check-image.py`. As a control, the entry for `n = 95` set to zero in a copy of the output must fail the comparison.
 
 `check-all.sh` also checks that every `StackOffsetsX64` declaration depends on no axiom beyond Lean's three standard ones, names in that check each result that this README presents (whose axioms the root module `StackOffsetsX64.lean` also pins), so that a deleted or renamed result fails the gate, and replays every module of the project and of its Kraken closure through the kernel (`tools/kernel-replay.sh`).
 
