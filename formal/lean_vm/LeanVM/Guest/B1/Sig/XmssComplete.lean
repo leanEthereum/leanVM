@@ -100,10 +100,6 @@ def xLo : ℕ := val% «main_loop2» "c[0]"
 /-- The first value after it, the counter's step. -/
 def xHi : ℕ := val% «main_loop2» "s5#0"
 
-theorem xLo_eq : xLo = 15 := rfl
-
-theorem xHi_eq : xHi = 140192 := rfl
-
 /-- The valuation taking `xMap.sig ρ` on `xLo ..< xHi` and `σ` elsewhere. -/
 noncomputable def xPatch (σ : Val) (ρ : XName → E) : Val := fun v =>
   if v.path = [] ∧ v.tag = 0 ∧ xLo ≤ v.idx ∧ v.idx < xHi then xMap.sig ρ v else σ v
@@ -131,11 +127,11 @@ theorem xmss_complete_of_sat {C : CallRel} {rd : Reader} {σ : Val} {ρ : XName 
     simp only [xValOkN, Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff, Nat.beq_eq, Nat.ble_eq,
       Nat.blt_eq] at hok
     obtain ⟨⟨rfl, rfl⟩, (rfl | rfl) | ⟨h3, h4⟩⟩ := hok
-    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by rw [xLo_eq]; decide), ← hsg]
+    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by decide), ← hsg]
       exact xmss_sig_pre _ x_signer_mem
-    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by rw [xLo_eq]; decide), ← hbb]
+    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by decide), ← hbb]
       exact xmss_sig_pre _ x_bb_mem
-    · rw [xPatch, ite_eq_left ⟨rfl, rfl, by rw [xLo_eq]; exact h3, by rw [xHi_eq]; exact h4⟩]
+    · rw [xPatch, ite_eq_left ⟨rfl, rfl, h3, h4⟩]
 
 /-! ## The segment's pops -/
 

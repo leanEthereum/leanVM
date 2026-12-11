@@ -46,37 +46,39 @@ instance : Coded XName where
     | .bb => 1
     | .sk j => 2 + j
     | .c i => 4 + i
-    | .his w => 12 + w
-    | .win w => 16 + w
-    | .edge j => 20 + j
-    | .rand j => 22 + j
-    | .rcr j k => 25 + 3 * j + k
-    | .rbyte j => 31 + j
-    | .dig j => 33 + j
-    | .grp g => 35 + g
-    | .rc g j => 53 + 3 * g + j
-    | .st k => 107 + k
-    | .prod g => 190 + g
-    | .encd g => 208 + g
-    | .cv i v u => 226 + 6 * (4 * (256 * (i / 4) + v) + i % 4) + u
-    | .state j => 110818 + j
-    | .cur k => 110935 + k
-    | .sib k => 110999 + k
-    | .q k => 111063 + k
-    | .rcw w j => 111087 + 3 * w + j
-    | .kn j => 111099 + j
-    | .b k => 111103 + k
-    | .keypair => 111107
-    | .tc => 111108
-    | .tpk => 111109
-    | .tt => 111110
-    | .d1 => 111111
-    | .leafBytes => 111112
-    | .c7 => 111113
-    | .xs j => 111114 + j
-    | .p k => 111195 + k
-    | .pow s => 111219 + s
-    | .tmp k => 111232 + k
+    | .cst j => 25 + j
+    | .spare j => 38 + j
+    | .his w => 40 + w
+    | .win w => 44 + w
+    | .edge j => 48 + j
+    | .rand j => 50 + j
+    | .rcr j k => 53 + 3 * j + k
+    | .rbyte j => 59 + j
+    | .dig j => 61 + j
+    | .grp g => 63 + g
+    | .rc g j => 81 + 3 * g + j
+    | .st k => 135 + k
+    | .prod g => 218 + g
+    | .encd g => 236 + g
+    | .cv i v u => 254 + 6 * (4 * (256 * (i / 4) + v) + i % 4) + u
+    | .state j => 110846 + j
+    | .cur k => 110963 + k
+    | .sib k => 111027 + k
+    | .q k => 111091 + k
+    | .rcw w j => 111115 + 3 * w + j
+    | .kn j => 111127 + j
+    | .b k => 111131 + k
+    | .keypair => 111135
+    | .tc => 111136
+    | .tpk => 111137
+    | .tt => 111138
+    | .d1 => 111139
+    | .leafBytes => 111140
+    | .c7 => 111141
+    | .xs j => 111142 + j
+    | .p k => 111223 + k
+    | .pow s => 111247 + s
+    | .tmp k => 111260 + k
 
 /-! ## Constants -/
 
@@ -130,11 +132,43 @@ def xGrid (k : ℕ) : Tm XName :=
 
 /-! ## The prologue -/
 
-/-- The claim's eight hinted cells. -/
-def xClaimCells : List (Tm XName) := (List.range 8).map fun i => .v (.c i)
+/-- `c[i]`. -/
+abbrev xC (i : ℕ) : Tm XName := .v (.c i)
 
-/-- The claim's two words read at `signer`, and `keccak_cells(c, claim)` asserting they are the
-hash of the hinted cells. -/
+/-- `canonical_claim`'s output cell `state[j]`. -/
+abbrev xCst (j : ℕ) : Tm XName := .v (.cst j)
+
+/-- The claim's cell `c[2]`: the hinted cell less `c[15]` (`canonical_claim`'s return). -/
+def xC2 : Tm XName := .add (xC 2) (xC 15)
+
+/-- The claim's eight cells the check hashes. -/
+def xClaimCells : List (Tm XName) := [xC 0, xC 1, xC2, xC 3, xC 4, xC 5, xC 6, xC 7]
+
+/-- `canonical_claim(c, LX_D3_FRAME)`: row `V1` (even, `val`, its cells `4` to `7` `c[8..12]`, the
+slots `c[14..16]` and `c[0..2]`) and row `Q1` (odd, its cells `4` to `7` `c[2..6]`) both writing
+`state`, then `c[4]` rebuilt from `c[15]`, `c[12]`'s piece and FRAME. -/
+def xCanon : List (Cmd XName) :=
+  [.keccak ([kn 0, kn 0, kn 0, kn 0, xC 8, xC 9, xC 10, xC 11, kn 0] ++ zeroRun ++ [xC 14, xC 15, xC 0, xC 1])
+      ((List.range 13).map xCst) (.ofBits { val := true, outAll := true }),
+    .keccak ([kn 0, kn 0, kn 0, kn 0, xC 2, xC 3, xC 4, xC 5, kn 0] ++ zeroRun ++ zeroRun)
+      ((List.range 13).map xCst) (.ofBits { odd := true, outAll := true }),
+    .eq (xC 4) (.add (.add (xC 15) (.mul (xC 12) (.const (wordN (guest_const% HI32_X16)))))
+      (.const (wordN (guest_const% LX_D3_FRAME))))]
+
+/-- The two value reads `A` and `B`, into `spare`, then `c[5]` and `c[7]` rebuilt from their
+pieces. -/
+def xPieces : List (Cmd XName) :=
+  [.keccak ([kn 0, kn 0, xC 20, kn 0, xC 12, xC 13, xC 14, xC 15, kn 0] ++ zeroRun ++ [xC 15, xC 16, xC 16, xC 17])
+      [.v (.spare 0)] (.ofBits { val := true }),
+    .keccak ([kn 0, kn 0, kn 0, kn 0, xC 13, xC 14, xC 15, xC 16, kn 0] ++ zeroRun ++ [xC 17, xC 18, xC 18, xC 19])
+      [.v (.spare 1)] (.ofBits { val := true }),
+    .eq (xC 5) (.add (.add (.add (.const (wordN (guest_const% LX_M0_FRAME))) (.mul (xC 16) (xPow 16)))
+      (.mul (xC 13) (.const (wordN (guest_const% Y_INV))))) (.mul (xC 20) xY)),
+    .eq (xC 7) (.add (.add (.add (xC 17) (.mul (xC 18) (xPow 16))) (.mul (xC 19) (xPow 32)))
+      (.const (wordN (guest_const% LX_PAD7))))]
+
+/-- The claim's two words read at `signer`, and `keccak_cells` asserting they are the hash of the
+claim's cells. -/
 def xClaim : List (Cmd XName) :=
   [.load (.v (.sk 0)) (.v .signer) 0, .load (.v (.sk 1)) (.v .signer) 1] ++
     sponge (fun _ => .const 0) xClaimCells 8 [.v (.sk 0), .v (.sk 1)]
@@ -145,7 +179,7 @@ def xRandByte (j : ℕ) : List (Cmd XName) :=
     .load (.v (.rbyte j)) (.mul (.v .bb) (.v (.rand (1 + j)))) 0]
 
 /-- `d1`: the claim's cell `D1` plus `R`'s last two bytes. -/
-def xD1 : Tm XName := .add (.add (.v (.c 2)) (.v (.rbyte 0))) (.mul (.v (.rbyte 1)) (xPow 8))
+def xD1 : Tm XName := .add (.add xC2 (.v (.rbyte 0))) (.mul (.v (.rbyte 1)) (xPow 8))
 
 /-- `leaf_bytes`: the leaf index's bytes, most significant first, at the input's bytes `118` to
 `121` (lane `14`'s top two, lane `15`'s bottom two through `y`). -/
@@ -164,10 +198,10 @@ def xDigCmd : Cmd XName :=
 def xGroupRange (g : ℕ) : Cmd XName :=
   .range (.v (.grp g)) (.v (.rc g 0)) (.v (.rc g 1)) (.v (.rc g 2)) (.const xBound)
 
-/-- The prologue: the claim, the grid's edges in `K`, `R`'s bytes, the digest's row, the groups'
-range checks. -/
+/-- The prologue: the claim's cells pinned, the claim, the grid's edges in `K`, `R`'s bytes, the
+digest's row, the groups' range checks. -/
 def xPrologue : List (Cmd XName) :=
-  xClaim ++ [.inK (.v (.edge 0)) (.v (.edge 1))] ++ xRandByte 0 ++ xRandByte 1 ++ [xDigCmd] ++
+  xCanon ++ xPieces ++ xClaim ++ [.inK (.v (.edge 0)) (.v (.edge 1))] ++ xRandByte 0 ++ xRandByte 1 ++ [xDigCmd] ++
     unroll 0 18 fun g => [xGroupRange g]
 
 /-! ## The codeword -/
@@ -270,9 +304,9 @@ def xWindow (w : ℕ) : List (Cmd XName) :=
 /-! ## The function -/
 
 /-- The names the commands start from: the pointers, and the hints a definition reads before any
-command names them (the index's `his`, the windows' `q`). -/
+command names them (the index's `his`, the windows' `q`, `c[12]` in `c[4]`'s rebuild). -/
 def xPreNames : List XName :=
-  [.signer, .bb] ++ (List.range 4).map .his ++ (List.range 24).map .q
+  [.signer, .bb] ++ (List.range 4).map .his ++ (List.range 24).map .q ++ [.c 12]
 
 /-- **`verify_lean_xmss(signer, tabs)`'s commands.** -/
 def xmssRef : List (Cmd XName) :=

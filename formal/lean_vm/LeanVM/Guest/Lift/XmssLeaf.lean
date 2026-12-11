@@ -35,8 +35,8 @@ open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Memory
 
 /-- The window table's two pointers in the check, `tabs · e` of its two `byte_value`s. -/
 def l2TabPtrs : List ℕ :=
-  [val% «main_loop2» "s3.i2:verify_lean_xmss.s33.i0:byte_value.s1#0",
-    val% «main_loop2» "s3.i2:verify_lean_xmss.s33.i2:byte_value.s1#0"]
+  [val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i0:byte_value.s1#0",
+    val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i2:byte_value.s1#0"]
 
 /-- A load of the claim's pointer (`s3#1`) at an offset below `CLAIM_CELLS`, or of a window table
 pointer at offset `0`; no other load. -/

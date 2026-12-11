@@ -11,6 +11,9 @@ public import LeanVM.Guest.B1.Sig.XmssLinks
 public import LeanVM.Guest.B1.Sig.TopPops
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 
 /-!
 # `verify_lean_xmss`'s pops, decided
@@ -43,15 +46,15 @@ abbrev xvQ : ℕ := val% «main_loop2» "q[0]"
 
 /-- The window table's two reads, `tabs · rand[1]` and `tabs · rand[2]`. -/
 def xTabPtrs : List ℕ :=
-  [val% «main_loop2» "s3.i2:verify_lean_xmss.s33.i0:byte_value.s1#0",
-    val% «main_loop2» "s3.i2:verify_lean_xmss.s33.i2:byte_value.s1#0"]
+  [val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i0:byte_value.s1#0",
+    val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i2:byte_value.s1#0"]
 
 /-- A run of `n` frame cells from `base`. -/
 def xRun (base n : ℕ) : Dest := .stack ((List.range n).map fun i => .n (base + i))
 
 /-- The hints before the groups' dispatches. -/
 def xPreItems : List (String × Dest) :=
-  [("lx_claim", xRun xvC 8), ("lx_index", xRun xvHis 4), ("lx_windows", xRun xvWin 4),
+  [("lx_claim", xRun xvC (guest_const% LX_CLAIM_HINT)), ("lx_index", xRun xvHis 4), ("lx_windows", xRun xvWin 4),
     ("lx_stream", xRun xvSt 80), ("lx_stream_edges", xRun xvEdge 2), ("lx_rand", xRun xvRand 3),
     ("lx_digits", xRun xvGrp 18)]
 
@@ -65,7 +68,7 @@ def xShape : List ((String × Dest) ⊕ V) :=
 
 /-- The names the runs before the dispatches hold. -/
 def xPreExp : List (String × List (Tm XName)) :=
-  [("lx_claim", (List.range 8).map fun i => .v (.c i)), ("lx_index", (List.range 4).map fun w => .v (.his w)),
+  [("lx_claim", (List.range (guest_const% LX_CLAIM_HINT)).map fun i => .v (.c i)), ("lx_index", (List.range 4).map fun w => .v (.his w)),
     ("lx_windows", (List.range 4).map fun w => .v (.win w)),
     ("lx_stream", (List.range 80).map fun k => .v (.st (k + 1))),
     ("lx_stream_edges", (List.range 2).map fun j => .v (.edge j)),
@@ -111,11 +114,11 @@ theorem x_selOk : ((List.range 18).all fun g => valOk xMap (val% «main_loop2» 
   decide +kernel
 
 theorem x_tabOk0 : valOk xMap (val% «main_loop2» "c[0]") (val% «main_loop2» "s5#0")
-    (.n (val% «main_loop2» "s3.i2:verify_lean_xmss.s33.i0:byte_value.s1#0")) (.mul (.v .bb) (.v (.rand 1))) = true := by
+    (.n (val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i0:byte_value.s1#0")) (.mul (.v .bb) (.v (.rand 1))) = true := by
   decide +kernel
 
 theorem x_tabOk1 : valOk xMap (val% «main_loop2» "c[0]") (val% «main_loop2» "s5#0")
-    (.n (val% «main_loop2» "s3.i2:verify_lean_xmss.s33.i2:byte_value.s1#0")) (.mul (.v .bb) (.v (.rand 2))) = true := by
+    (.n (val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i2:byte_value.s1#0")) (.mul (.v .bb) (.v (.rand 2))) = true := by
   decide +kernel
 
 theorem x_winOk : (List.range 4).all (fun w => (armsAt (topItemsS xSeg) (.n (xvWin + w))).all

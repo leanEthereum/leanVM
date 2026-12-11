@@ -38,8 +38,13 @@ inductive XName where
   | bb
   /-- `claim[j]`, the claim's two words read at the pointer. -/
   | sk (j : ℕ)
-  /-- `c[i]`, the claim's eight hinted cells (`lx_claim`). -/
+  /-- `c[i]`, the claim's hint (`lx_claim`): its cells, the third plus `c[15]`, then the pieces the
+  rows of `canonical_claim` and the two value reads read. -/
   | c (i : ℕ)
+  /-- `canonical_claim`'s `state[j]`, the output both its rows write, and `spare[j]`, the value
+  reads' output cells. -/
+  | cst (j : ℕ)
+  | spare (j : ℕ)
   /-- `kn[j]`, a node's tail run. -/
   | kn (j : ℕ)
   /-- `his[w]`, the index above window `w` (`lx_index`). -/
@@ -106,7 +111,8 @@ inductive SphName where
   | bb
   /-- `claim[j]`, the claim's two words read at the pointer. -/
   | sk (j : ℕ)
-  /-- `c[i]`, the claim's eight hinted cells (`sp_claim`). -/
+  /-- `c[i]`, the claim's hint (`sp_claim`): its cells, the third plus `c[15]`, then the pieces the
+  rows of `canonical_claim` and the value read read. -/
   | c (i : ℕ)
   /-- `kn[j]`, a node's tail run. -/
   | kn (j : ℕ)
