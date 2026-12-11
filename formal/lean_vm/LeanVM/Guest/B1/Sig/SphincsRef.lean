@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.Sig.SpLayerRef
 public import LeanVM.Guest.B1.Sig.SpValues
 public import LeanVM.Guest.B1.Sig.SphincsSig
+public import LeanVM.Guest.B1.Sig.ClaimCanonDefs
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.CoreRef
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
@@ -68,12 +69,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 /-- `g^31` and `g^7`, the bounds of range checks below `32` and `8`. -/
 def bound32W : E := word (2 ^ 31) 0
 def bound8W : E := word (2 ^ 7) 0
-
-/-- `HI32_X16`, a value read's cell `4` to its piece; `canonical_claim`'s frame bytes in `c[4]`
-(`SP_D3_FRAME`); `c[7]`'s constant bytes (`SP_PAD7`). -/
-def hi32x16W : E := wordN (guest_const% HI32_X16)
-def spD3Frame : E := wordN (guest_const% SP_D3_FRAME)
-def spPad7 : E := wordN (guest_const% SP_PAD7)
 
 /-- `H_msg`'s frame cells (`SP_FRAME_0`, `SP_FRAME_1`). -/
 def spFrame0 : E := wordN (guest_const% SP_FRAME_0)
@@ -326,9 +321,9 @@ def spMsg4 (a b c d : ℕ) : List (Tm SphName) :=
 
 /-- **`canonical_claim(c, SP_D3_FRAME)`, then the check row A and `c[7]`'s rebuild**: V1, even and
 `val`, over `c[8..12]`, the slots `x0 = c[14..16]` and `x1 = c[0..2]` (`P`), and Q1, odd, over
-`c[2..6]`, both writing the state's thirteen cells; `c[4] = c[15] + c[12] HI32_X16 + SP_D3_FRAME`;
-A, `val`, over `c[12..16]`, the slots `c[15..17]` and `c[16..18]`, into `spare`;
-`c[7] = c[16] + c[17] g^16 + SP_PAD7`. -/
+`c[2..6]`, both writing the state's thirteen cells; `c[4] = c[15] + c[12] HI32_X16 + SP_D3_FRAME`; A,
+`val`, over `c[12..16]`, the slots `c[15..17]` and `c[16..18]`, into `spare`;
+`c[7] = c[16] + c[17] g^16 + SP_PAD7`. The constants are `ClaimCanonDefs`'. -/
 def spCanon : List (Cmd SphName) :=
   [.keccak (spMsg4 8 9 10 11 ++ zeroRun ++ [sv (.c 14), sv (.c 15), sv (.c 0), sv (.c 1)])
       ((List.range 13).map spSt) (.ofBits { val := true, outAll := true }),

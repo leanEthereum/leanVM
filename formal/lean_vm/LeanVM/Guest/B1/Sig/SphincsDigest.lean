@@ -84,7 +84,8 @@ abbrev spB0 (pk : Sphincs.PublicKey) (m : HashSig.Message) : List UInt8 :=
 theorem spCell_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
     (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) :
     ρ (.c 0) = lanePair (spP pk) 0 ∧ ρ (.c 1) = E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2)) 0 ∧
-      ρ (.c 2) + ρ (.c 15) = lanePair (spB0 pk m) 1 ∧ ρ (.c 3) = lanePair (spB0 pk m) 2 ∧ ρ (.c 4) = lanePair (spB0 pk m) 3 ∧
+      ρ (.c 2) + ρ (.c 15) = lanePair (spB0 pk m) 1 ∧ ρ (.c 3) = lanePair (spB0 pk m) 2 ∧
+      ρ (.c 4) = lanePair (spB0 pk m) 3 ∧
       ρ (.c 5) = lanePair (spB0 pk m) 6 ∧ ρ (.c 6) = lanePair (spB0 pk m) 7 ∧ ρ (.c 7) = lanePair (spB0 pk m) 8 := by
   have hl : (Sphincs.messageDigestInput (List.replicate 18 0) (spP pk) (spPkRoot pk) m.bytes.toList).length < rate := by
     simp [Sphincs.messageDigestInput, length_messageFrame, rate]
@@ -231,8 +232,8 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader r
   have hR := length_spPkRoot pk
   have hM : m.bytes.toList.length = 36 := by simp
   have h : KeccakHolds (.ofBits { outTwo := true })
-      ([ρ (.rand 0), ρ (.c 2) + ρ (.c 15) + word (b0 + 256 * b1) 0, ρ (.c 3), ρ (.c 4), spFrame0, spFrame1, ρ (.c 5),
-        ρ (.c 6), ρ (.c 7)] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [ρ (.d 0), ρ (.d 1)] := by
+      ([ρ (.rand 0), ρ (.c 2) + ρ (.c 15) + word (b0 + 256 * b1) 0, ρ (.c 3), ρ (.c 4), spFrame0, spFrame1,
+        ρ (.c 5), ρ (.c 6), ρ (.c 7)] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [ρ (.d 0), ρ (.d 1)] := by
     rw [← rand_bytes_word hb0 hb1, ← hr0, ← hr1]
     exact hdig.2.2
   have hd := sphincsDigest_row hP hR hM hb0 hb1 hc2 hc3 hc4 (sphincs_frame0 hP hR hM) (sphincs_frame1 hP hR hM)

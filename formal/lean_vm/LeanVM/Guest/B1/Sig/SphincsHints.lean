@@ -18,7 +18,7 @@ import Mathlib.Tactic.IntervalCases
 # A leanSPHINCS signature's hints, in the guest's order
 
 `Prover.sphincsHints` pushes a signature's hints stream by stream; `verify_lean_sphincs` pops them
-in its own order, each layer's call popping that layer's (`slHints`): the claim's cells, the
+in its own order, each layer's call popping that layer's (`slHints`): the claim's hint, the
 index's pieces and windows, the randomizer, the top windows' parts, the FORS windows, the FORS key's
 grid and edges, the FORS trees, then each layer's path siblings before the layer's own entries, the
 top layer's `Q` cells and the digest's unused lane (`sphSegPops`). Each entry is written as the
@@ -126,9 +126,9 @@ variable (pk : Sphincs.PublicKey) (m : HashSig.Message) (σ : Sphincs.Signature)
 /-- Layer `l`'s entries. -/
 def spLayerPops (l : ℕ) : List Pop := slHints (shD pk m σ l)
 
-/-- The first entries: the claim's cells, the index's pieces and windows, the randomizer, the top
+/-- The first entries: the claim's hint, the index's pieces and windows, the randomizer, the top
 windows' parts, the FORS windows, the FORS key's grid and edges. -/
-def eClaim : Pop := ("sp_claim", (List.range 8).map fun i => (shCells pk m).getD i 0)
+def eClaim : Pop := ("sp_claim", (List.range 18).map fun i => (Prover.spClaimHint (shCells pk m)).getD i 0)
 def eIndex : Pop := ("sp_index", (List.range 5).map fun j => Prover.lowWord (shHx pk m σ j))
 def eWins : Pop := ("sp_index_windows", (List.range 5).map fun j => Prover.count (shWin pk m σ j))
 def eRand : Pop := ("sp_rand", (List.range 3).map fun j => (Prover.randomizerHint (shR σ)).getD j 0)
@@ -291,7 +291,7 @@ theorem index_entry : [shIndex pk m σ % 2 ^ 5, shIndex pk m σ / 2 ^ 5 % 2 ^ 5,
 theorem wins_entry : [shByte pk m σ 23, shByte pk m σ 22 % 2 ^ 5, shByte pk m σ 22 / 2 ^ 5, shByte pk m σ 21,
     shByte pk m σ 20].map Prover.count = (eWins pk m σ).2 := rfl
 
-theorem claim_entry : Node.LeanSphincsClaim.cells (pk, m) = (eClaim pk m).2 := rfl
+theorem claim_entry : Prover.spClaimHint (Node.LeanSphincsClaim.cells (pk, m)) = (eClaim pk m).2 := rfl
 
 theorem rand_entry : Prover.randomizerHint (shR σ) = (eRand σ).2 := rfl
 
@@ -303,7 +303,7 @@ theorem junk_entry : [ofK (K.ofLane (littleEndianLane (shDigest pk m σ) 3))] = 
 /-- **The signature's hints**, in the entries of `sphSegPops`. -/
 theorem sphincsHints_eq : Prover.sphincsHints pk m σ = sphHintsNF pk m σ := by
   have e : Prover.sphincsHints pk m σ =
-      [("sp_claim", Node.LeanSphincsClaim.cells (pk, m)),
+      [("sp_claim", Prover.spClaimHint (Node.LeanSphincsClaim.cells (pk, m))),
         ("sp_index", [shIndex pk m σ % 2 ^ 5, shIndex pk m σ / 2 ^ 5 % 2 ^ 5, shIndex pk m σ / 2 ^ 10,
           shIndex pk m σ / 2 ^ 10 / 2 ^ 3, shIndex pk m σ / 2 ^ 10 / 2 ^ 11].map Prover.lowWord),
         ("sp_index_windows", [shByte pk m σ 23, shByte pk m σ 22 % 2 ^ 5, shByte pk m σ 22 / 2 ^ 5, shByte pk m σ 21,
