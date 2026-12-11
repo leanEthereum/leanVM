@@ -10,26 +10,27 @@ module
 /-!
 # The Keccak library
 
-The core IR keeps one `Atom.keccak msgs tok outs imm flags` per `KECCAK` instruction, its meaning
-`KeccakAt` at a position of the `KECCAK` table: Keccak-f[1600] of its message's state (`imm`
-added) plus what it carries from the state its token names (`Core.lean`, `CoreKeccak.lean`). What a
-call of `keccak` or `keccak_cells` computes is recovered here, one block at a time, on the states
-the atoms output. Namespace `LeanVM.Guest.Value.Keccak` (`KeccakEval` for the evaluator).
+The core IR keeps one `Atom.keccak ins outs flags` per `KECCAK` instruction, its meaning
+`KeccakHolds` (`Core.lean`): its output cells hold Keccak-f[1600] of the input its read cells form
+(`keccakInput`). What a call of `keccak` or `keccak_cells` computes is recovered here, one block
+at a time, on the states the atoms output. Namespace `LeanVM.Guest.Value.Keccak` (`KeccakEval` for
+the evaluator).
 
 ## API
 
 **Bytes and layouts** (`KeccakLayout`)
 * `cellBytes c`, `cellsBytes cs`: a cell's sixteen bytes, limb `0` then limb `1`, little-endian;
   `leLane_cellsBytes`: lane `l` of the bytes of cells is limb `l % 2` of cell `l / 2`.
-* `lane_messageState`: where rate lane `l` sits among the nine message cells;
-  `messageState_blockMsg`: a block's message state is the block XORed into the zero state's rate.
-* `keccak_cont`, `keccak_fresh`: a sponge block continuing `S` outputs
-  `absorbBlock S (blockBytes odd blk)`, a fresh one `absorbBlock zeroState …`.
+* `blockBytes`, `leLane_blockBytes`: a block's bytes from its nine cells, in the even or the odd
+  layout; `stateOfCells_xor`, `keccak_block`: a state's cells plus a block's nine permute to
+  `absorbBlock S (blockBytes odd blk)`.
 
 **Atoms** (`KeccakChain`, namespace `LeanVM.Guest.Core`)
-* `KeccakAt.out_cont`, `KeccakAt.out_fresh`, `KeccakAt.out_duplex`: a `KECCAK` atom whose message
-  cells are a block's (or a sponge's waiting scalars) as a sponge step;
-* `KeccakAt.first`, `KeccakAt.second_full`, `KeccakAt.second_trunc`: its output cells.
+* `KeccakHolds.out_plain`, `KeccakHolds.out_val`, `KeccakHolds.out_block`,
+  `KeccakHolds.out_duplex`: a `KECCAK` atom as Keccak-f[1600] of its state cells, of its value
+  reads, as a block's absorption and as the duplex step;
+* `KeccakWrites.cell`, `KeccakWrites.first`, `KeccakWrites.second`, `KeccakWrites.placed`: its
+  output cells.
 
 **Chains** (`KeccakSponge`)
 * `absorbChunks n S bytes`; `keccak256_eq_absorbChunks`: Keccak-256 is `absorbChunks` of the
@@ -42,7 +43,7 @@ the atoms output. Namespace `LeanVM.Guest.Value.Keccak` (`KeccakEval` for the ev
 * `absorbChunks_seed`: the Fiat-Shamir seed block; `digestHalves_digestOf`: a digest's cells.
 
 **The duplex** (`KeccakDuplex`)
-* `messageState_duplex`: the duplex step's input is `duplexInput ⟨S, pending⟩`;
+* `stateOfCells_duplex`: the duplex step's input is `duplexInput ⟨S, pending⟩`;
 * `squeeze_id`, `absorb_id_full`, `challengeOf_cells`, `powLane_cells`, `rateCell_scalar`,
   `rateCell_past`.
 

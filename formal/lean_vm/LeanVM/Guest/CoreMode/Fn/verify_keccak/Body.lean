@@ -284,7 +284,7 @@ theorem vk_getD_map {l : List V} {k : ℕ} {v : V} (hk : k < l.length) (h : l.ge
     (pos% «verify_keccak» "fs0@11", fn_idx% «keccak_layer__L0», val% «verify_keccak» "cursor@11", val% «verify_keccak» "cursor@12"),
     (pos% «verify_keccak» "fs0@12", fn_idx% «keccak_layer__L0», val% «verify_keccak» "cursor@12", val% «verify_keccak» "cursor@13")]
 
-/-- Step `s`'s layer call's arguments, then its returned token's value. -/
+/-- Step `s`'s layer call's arguments, then the value it returns. -/
 @[expose] def vkLayerArgs : List (List V × ℕ) :=
   [([.n 248, .n 82, .n 83, .n 250, .n 252, .n 28, .n 42, .n 84, .n 254, .n 247, .n 9, .n 10], 255),
     ([.n 255, .n 278, .n 279, .n 256, .n 281, .n 28, .n 42, .n 283, .n 285, .n 277, .n 9, .n 10], 286),

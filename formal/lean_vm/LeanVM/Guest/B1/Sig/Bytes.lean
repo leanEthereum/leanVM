@@ -1,8 +1,8 @@
 /-
   LeanVM.Guest.B1.Sig.Bytes
 
-  The schemes' bit vectors as the guest's cells: a 128-bit value is the cell of its two
-  64-bit halves, and its bytes are the cell's bytes.
+  The guest's cells as 128-bit values and as bytes: a cell is its two 64-bit halves, and its bytes
+  are its limbs'.
 -/
 
 module
@@ -21,7 +21,7 @@ import Mathlib.Tactic.Ring
 # Cells as the schemes' values
 
 The schemes hash byte strings `P || A || payload` (`HashSig.littleEndianBytes`), the guest hashes
-cells (`Value.Keccak.cellBytes`). A field `v : BitVec 128` is the cell `cellOf128 v`, and a cell
+cells (`Value.Keccak.cellBytes`). A 128-bit value `v` is the cell `cellOf128 v`, and a cell
 `x` reads back as `cellVal x`, whose bytes are `x`'s (`bytesLE_cellVal`).
 
 Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`.

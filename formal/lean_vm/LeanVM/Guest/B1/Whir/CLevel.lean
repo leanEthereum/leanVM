@@ -26,7 +26,7 @@ non-final level's glue (`osGlue`); `BlkA.seqK` composes them.
   out-of-domain values, the nonces, the cap's root cells, the pointers of `sent` and the
   squeeze run); its honest values from the sponge's state `S` entering the level (`S1`, `cl1`,
   `cur1`, `S2`, `S3`, `SL`, `lam`, `claimOut`). `lpArgsV`: `level_positions`' honest arguments.
-* `MidC C rd σ …`: the level's calls (their tokens any words) and memory at those values
+* `MidC C rd σ …`: the level's calls (their states' pointers any words) and memory at those values
   on the grinds' table; `osLevelMid_complete`: the level's outcome, the positions' and queries'
   dispatches' values, its calls' values (`cvMid`) and its permutations' words (`osLevelSites` at
   any data `d` with the guest's values, `MidW.SpOf`).
