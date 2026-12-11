@@ -87,9 +87,11 @@ pub fn file() -> File {
         .collect();
     let xmss_digest = claim_list_digest(xmss_typed.iter().map(lean_xmss_claim_cells));
     let sphincs_digest = claim_list_digest(sphincs_typed.iter().map(lean_sphincs_claim_cells));
-    // The first claim's cells in each list, the hash's input.
+    // The first claim's cells in each list, and the five cells the list hashes for it.
     let xmss_cells = lean_xmss_claim_input(&xmss_typed[0]);
     let sphincs_cells = lean_sphincs_claim_input(&sphincs_typed[0]);
+    let xmss_claim = lean_xmss_claim_cells(&xmss_typed[0]);
+    let sphincs_claim = lean_sphincs_claim_cells(&sphincs_typed[0]);
     let root: [u8; 32] = bytes(&mut rng);
     let challenge = from_scalar(verifier::da::membership_challenge(&root));
     let da = verifier::da::digest(Some(root));
@@ -157,6 +159,8 @@ pub fn file() -> File {
     writeln!(out, "def xmssListDigest : Digest256 := {}\n", cells_digest(&xmss_digest)).unwrap();
     writeln!(out, "/-- The first claim's cells (`lean_xmss_claim_input`). -/\ndef xmssCells : List E :=\n  {}\n", es(&xmss_cells))
         .unwrap();
+    writeln!(out, "/-- The first claim as a statement carries it (`lean_xmss_claim_cells`). -/\ndef xmssClaim : List E :=\n  {}\n", es(&xmss_claim))
+        .unwrap();
     writeln!(
         out,
         "/-- leanSPHINCS claims. -/\ndef sphincs : List LeanSphincsClaim :=\n  {}\n",
@@ -165,6 +169,8 @@ pub fn file() -> File {
     .unwrap();
     writeln!(out, "def sphincsListDigest : Digest256 := {}\n", cells_digest(&sphincs_digest)).unwrap();
     writeln!(out, "/-- The first claim's cells (`lean_sphincs_claim_input`). -/\ndef sphincsCells : List E :=\n  {}\n", es(&sphincs_cells))
+        .unwrap();
+    writeln!(out, "/-- The first claim as a statement carries it (`lean_sphincs_claim_cells`). -/\ndef sphincsClaim : List E :=\n  {}\n", es(&sphincs_claim))
         .unwrap();
     writeln!(
         out,
