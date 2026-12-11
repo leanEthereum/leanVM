@@ -162,6 +162,7 @@ def undefined_targets(target):
 def main():
     args = sys.argv[1:]
     entries = []
+    allow_extern = set()
     pos = []
     i = 0
     while i < len(args):
@@ -170,6 +171,12 @@ def main():
             i += 2
         elif args[i].startswith("--entry="):
             entries.append(args[i].split("=", 1)[1])
+            i += 1
+        elif args[i] == "--allow-extern" and i + 1 < len(args):
+            allow_extern.add(args[i + 1])
+            i += 2
+        elif args[i].startswith("--allow-extern="):
+            allow_extern.add(args[i].split("=", 1)[1])
             i += 1
         elif args[i].startswith("-"):
             raise SystemExit(__doc__)
@@ -214,7 +221,8 @@ def main():
         for o, rel_list in mrels.items():
             for _, t in rel_list:
                 for undef in undefined_targets(t):
-                    errors.append(f"{name}+{o:#x}: {undef} is not in the ingested program")
+                    if undef not in allow_extern:
+                        errors.append(f"{name}+{o:#x}: {undef} is not in the ingested program")
         compared += 1
     for i, s in enumerate(mine.secs):
         if s["name"].startswith(".rodata") and s["size"] and i not in reached:

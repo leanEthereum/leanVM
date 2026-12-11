@@ -1,8 +1,47 @@
 use lean_pq_native::*;
 use std::ptr;
+use std::time::{Duration, Instant};
 
 const OK: i32 = 0;
 const ERROR: i32 = 1;
+
+/// More than twice what stays resident after an aggregation here, so that the release shows.
+const WARM: usize = 512 << 20;
+
+/// Resident memory in bytes, on Linux.
+fn resident() -> Option<usize> {
+    let status = std::fs::read_to_string("/proc/self/status").ok()?;
+    let line = status
+        .lines()
+        .find_map(|line| line.strip_prefix("VmRSS:"))?;
+    let kib: usize = line.trim().strip_suffix("kB")?.trim().parse().ok()?;
+    Some(kib << 10)
+}
+
+/// Longer than memory stays after the last aggregation.
+const IDLE: Duration = Duration::from_secs(20);
+
+/// Checks that memory stays for a while after the last aggregation, then returns to the kernel.
+fn assert_kept_then_released(warmed: Option<usize>) {
+    let Some(warmed) = warmed else {
+        return;
+    };
+    // Well within the delay, and long after an immediate release would have ended.
+    std::thread::sleep(Duration::from_secs(1));
+    let kept = resident().unwrap();
+    assert!(
+        kept + WARM / 4 >= warmed,
+        "memory stays for the next aggregation: {warmed} -> {kept} bytes resident"
+    );
+    let idle = Instant::now();
+    while let Some(after) = resident().filter(|after| after + WARM / 2 > warmed) {
+        assert!(
+            idle.elapsed() < IDLE,
+            "an idle process releases its memory: {warmed} -> {after} bytes resident"
+        );
+        std::thread::sleep(Duration::from_millis(100));
+    }
+}
 
 unsafe fn take(buffer: LpqBuffer) -> Vec<u8> {
     let bytes = std::slice::from_raw_parts(buffer.data, buffer.len).to_vec();
@@ -193,6 +232,23 @@ fn native_abi_signs_verifies_and_aggregates() {
             );
             lpq_sphincs_secret_key_destroy(sphincs_key);
 
+            // Warming maps memory, which stays until the next aggregation.
+            let before = resident();
+            assert_eq!(lpq_warm_memory(WARM), OK);
+            let warmed = resident();
+            if let (Some(before), Some(warmed)) = (before, warmed) {
+                assert!(
+                    warmed >= before + WARM * 3 / 4,
+                    "warming maps its memory: {before} -> {warmed} bytes resident"
+                );
+                std::thread::sleep(IDLE);
+                let kept = resident().unwrap();
+                assert!(
+                    kept + WARM / 4 >= warmed,
+                    "warmed memory stays: {warmed} -> {kept} bytes resident"
+                );
+            }
+
             // Aggregate one record of each scheme.
             let xmss_record = [&xmss_pk[..], &message, &xmss_sig].concat();
             let sphincs_record = [&sphincs_pk[..], &message, &sphincs_sig].concat();
@@ -213,6 +269,7 @@ fn native_abi_signs_verifies_and_aggregates() {
             assert_eq!(lpq_aggregate_to_bytes(aggregate, &mut buffer), OK);
             let aggregate_bytes = take(buffer);
             lpq_aggregate_destroy(aggregate);
+            assert_kept_then_released(warmed);
 
             // Decoding takes the claims the proof must prove, as 64-byte records.
             let xmss_claim = [&xmss_pk[..], &message].concat();
@@ -440,5 +497,149 @@ fn native_abi_reveals_and_verifies_vrf_proofs() {
             lpq_vrf_verify(root.as_ptr(), 32, 150, proof.as_ptr(), 32),
             ERROR
         );
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn lpq_sphincs_verify_respects_guard_pages_on_all_three_inputs() {
+    use std::ffi::c_void;
+
+    const PROT_NONE: i32 = 0;
+    const PROT_READ: i32 = 1;
+    const PROT_WRITE: i32 = 2;
+    const MAP_PRIVATE: i32 = 0x02;
+    const MAP_ANONYMOUS: i32 = 0x20;
+    const SC_PAGESIZE: i32 = 30;
+
+    extern "C" {
+        fn mmap(
+            addr: *mut c_void,
+            length: usize,
+            prot: i32,
+            flags: i32,
+            fd: i32,
+            offset: isize,
+        ) -> *mut c_void;
+        fn mprotect(addr: *mut c_void, len: usize, prot: i32) -> i32;
+        fn munmap(addr: *mut c_void, length: usize) -> i32;
+        fn sysconf(name: i32) -> isize;
+    }
+
+    struct GuardedBuf {
+        base: *mut u8,
+        total: usize,
+        ptr: *const u8,
+    }
+
+    impl GuardedBuf {
+        unsafe fn new(data: &[u8], flush_right: bool) -> Self {
+            let page = usize::try_from(sysconf(SC_PAGESIZE)).expect("positive page size");
+            let data_pages = data.len().div_ceil(page).max(1);
+            let total = (data_pages + 2) * page;
+            let raw = mmap(
+                ptr::null_mut(),
+                total,
+                PROT_NONE,
+                MAP_PRIVATE | MAP_ANONYMOUS,
+                -1,
+                0,
+            );
+            assert_ne!(raw, usize::MAX as *mut c_void, "mmap failed");
+            let base = raw.cast::<u8>();
+            let usable = base.add(page);
+            let usable_len = data_pages * page;
+            assert_eq!(
+                mprotect(usable.cast(), usable_len, PROT_READ | PROT_WRITE),
+                0,
+                "mprotect RW failed"
+            );
+            let offset = if flush_right {
+                usable_len - data.len()
+            } else {
+                0
+            };
+            let dst = usable.add(offset);
+            ptr::copy_nonoverlapping(data.as_ptr(), dst, data.len());
+            assert_eq!(
+                mprotect(usable.cast(), usable_len, PROT_READ),
+                0,
+                "mprotect RO failed"
+            );
+            Self {
+                base,
+                total,
+                ptr: dst,
+            }
+        }
+    }
+
+    impl Drop for GuardedBuf {
+        fn drop(&mut self) {
+            // SAFETY: `GuardedBuf::new` mapped `total` bytes at `base` with `mmap`, nothing else
+            // unmaps them, and no pointer into the mapping outlives `self`.
+            unsafe {
+                let _ = munmap(self.base.cast(), self.total);
+            }
+        }
+    }
+
+    // SAFETY: each `GuardedBuf::new` copies `data` into a fresh mapping it checked succeeded, and
+    // keeps the copy within the mapping's read-write pages. The FFI calls get pointers to live
+    // local arrays or to `GuardedBuf` copies of their stated lengths, which stay mapped and
+    // unchanged until the guards drop at the end of each iteration; `take` gets buffers the
+    // library filled, and the key is destroyed once.
+    unsafe {
+        let message = [0x42u8; 32];
+        let mut bad_message = message;
+        bad_message[31] ^= 1;
+
+        let mut key = ptr::null_mut();
+        assert_eq!(
+            lpq_sphincs_secret_key_from_seed([0x19; 32].as_ptr(), 32, &mut key),
+            OK
+        );
+        let mut buf = LpqBuffer::default();
+        assert_eq!(lpq_sphincs_secret_key_public_key(key, &mut buf), OK);
+        let pk = take(buf);
+        let mut buf = LpqBuffer::default();
+        assert_eq!(
+            lpq_sphincs_secret_key_sign(key, message.as_ptr(), message.len(), &mut buf),
+            OK
+        );
+        let sig = take(buf);
+        lpq_sphincs_secret_key_destroy(key);
+
+        // Test both flush-left (immediately after a PROT_NONE page) and flush-right
+        // (ending immediately before a PROT_NONE page; also unaligned for 7740-byte sig).
+        for flush_right in [false, true] {
+            let g_pk = GuardedBuf::new(&pk, flush_right);
+            let g_msg = GuardedBuf::new(&message, flush_right);
+            let g_bad = GuardedBuf::new(&bad_message, flush_right);
+            let g_sig = GuardedBuf::new(&sig, flush_right);
+
+            assert_eq!(
+                lpq_sphincs_verify(
+                    g_pk.ptr,
+                    pk.len(),
+                    g_msg.ptr,
+                    message.len(),
+                    g_sig.ptr,
+                    sig.len()
+                ),
+                OK
+            );
+            assert_eq!(
+                lpq_sphincs_verify(
+                    g_pk.ptr,
+                    pk.len(),
+                    g_bad.ptr,
+                    bad_message.len(),
+                    g_sig.ptr,
+                    sig.len()
+                ),
+                ERROR
+            );
+        }
     }
 }

@@ -718,6 +718,7 @@ module.exports.vrfKeyFromCacheBytes = nativeBinding.vrfKeyFromCacheBytes
 module.exports.vrfKeyFromSeed = nativeBinding.vrfKeyFromSeed
 module.exports.vrfKeyFromSeedPruned = nativeBinding.vrfKeyFromSeedPruned
 module.exports.vrfVerify = nativeBinding.vrfVerify
+module.exports.warmMemory = nativeBinding.warmMemory
 module.exports.xmssSecretKeyFromBytes = nativeBinding.xmssSecretKeyFromBytes
 module.exports.xmssSecretKeyFromCacheBytes = nativeBinding.xmssSecretKeyFromCacheBytes
 module.exports.xmssSecretKeyFromSeed = nativeBinding.xmssSecretKeyFromSeed

@@ -4,6 +4,11 @@
     doc = "leanXMSS and leanSPHINCS signatures and the consensus VRF tree."
 )]
 
+// Idle memory returns to the kernel (`aggregate::KEEP`). Windows keeps the system allocator.
+#[cfg(all(unix, feature = "aggregation"))]
+#[global_allocator]
+static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
+
 #[cfg(feature = "aggregation")]
 mod aggregate;
 mod error;
@@ -13,7 +18,8 @@ pub mod xmss;
 
 #[cfg(feature = "aggregation")]
 pub use aggregate::{
-    aggregate, aggregate_only, set_low_memory, setup, Aggregate, MAX_CHILDREN, PROTOCOL_VERSION,
+    aggregate, aggregate_only, set_low_memory, setup, warm_memory, Aggregate, MAX_CHILDREN,
+    PROTOCOL_VERSION,
 };
 pub use error::{Encoding, Error};
 

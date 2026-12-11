@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""Lockstep of Kraken's AArch64 `step1` against the Unicorn emulator on a linked ELF.
+
+Usage:
+  lockstep_arm.py --elf ELF --unexecuted FILE [--update-sites] [--kat-hex PATH]
+
+`ELF` must hold the proved `sphincs_verify` without wrappers (`check-linked-elf-arm --no-wrappers`
+accepts it). For each input (the valid known answer, the signature with one bit flipped, the public
+key with one bit flipped), runs `lockstep-arm`, which executes the proved programs with Kraken's
+`Directives.interp` at the ELF's addresses, and Unicorn on the ELF's bytes from the same entry
+state, and compares, after every instruction, the PC, `X0` to `X30`, `SP` and `NZCV`; then, at
+return, the stack region. Fails on the first difference. The instruction sites of the six proved
+functions that no input executes must be exactly the committed list `--unexecuted`
+(`symbol+0xoffset` per line); `--update-sites` rewrites it.
+"""
+
+import argparse
+import json
+import os
+import pathlib
+import struct
+import subprocess
+import sys
+import tempfile
+
+from unicorn import UC_ARCH_ARM64, UC_HOOK_CODE, UC_MODE_ARM, Uc
+from unicorn import arm64_const as A64
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import linked_layout  # noqa: E402
+
+# The entry state of `cli/LockstepArm.lean`.
+STACK_TOP = 0x70000000
+STACK_REGION = 0x10000
+PK, MSG, SIG = 0x10000000, 0x10001000, 0x10002000
+RET = 0x12345000
+CALLEE_SAVED = [0x1919191919191919 + k for k in range(11)]
+
+REGS = [getattr(A64, f"UC_ARM64_REG_X{i}") for i in range(29)] + [
+    A64.UC_ARM64_REG_X29, A64.UC_ARM64_REG_X30, A64.UC_ARM64_REG_SP, A64.UC_ARM64_REG_NZCV]
+NAMES = ["pc"] + [f"x{i}" for i in range(31)] + ["sp", "nzcv"]
+RECORD = struct.Struct("<34Q")
+PAGE = 0x1000
+
+
+def new_emulator(elf_bytes, pk, msg, sig):
+    """Unicorn with the ELF's `PT_LOAD` segments mapped and the entry state of `lockstep-arm`."""
+    mu = Uc(UC_ARCH_ARM64, UC_MODE_ARM)
+    _, _, _, _, phoff, _, _, _, phentsize, phnum = struct.unpack_from("<HHIQQQIHHH", elf_bytes, 16)
+    segs = []
+    for i in range(phnum):
+        p_type, _, p_offset, p_vaddr, _, p_filesz, p_memsz, _ = struct.unpack_from(
+            "<IIQQQQQQ", elf_bytes, phoff + i * phentsize)
+        if p_type == 1:
+            segs.append((p_vaddr, p_offset, p_filesz, p_memsz))
+    mapped_end = 0
+    for vaddr, _, _, memsz in sorted(segs):
+        lo = max(vaddr & ~(PAGE - 1), mapped_end)
+        hi = (vaddr + memsz + PAGE - 1) & ~(PAGE - 1)
+        if hi > lo:
+            mu.mem_map(lo, hi - lo)
+            mapped_end = hi
+    for vaddr, offset, filesz, _ in segs:
+        mu.mem_write(vaddr, elf_bytes[offset:offset + filesz])
+    mu.mem_map(STACK_TOP - STACK_REGION, 2 * STACK_REGION)
+    mu.mem_write(STACK_TOP - STACK_REGION, b"\xa5" * STACK_REGION)
+    mu.mem_map(RET, PAGE)
+    mu.mem_map(PK, 0x5000)
+    mu.mem_write(PK, pk)
+    mu.mem_write(MSG, msg)
+    mu.mem_write(SIG, sig)
+    for i in range(31):
+        mu.reg_write(getattr(A64, f"UC_ARM64_REG_X{i}"), 0)
+    for k, v in enumerate(CALLEE_SAVED):
+        mu.reg_write(getattr(A64, f"UC_ARM64_REG_X{19 + k}"), v)
+    mu.reg_write(A64.UC_ARM64_REG_SP, STACK_TOP)
+    mu.reg_write(A64.UC_ARM64_REG_X0, PK)
+    mu.reg_write(A64.UC_ARM64_REG_X1, MSG)
+    mu.reg_write(A64.UC_ARM64_REG_X2, SIG)
+    mu.reg_write(A64.UC_ARM64_REG_X30, RET)
+    mu.reg_write(A64.UC_ARM64_REG_NZCV, 0)
+    return mu
+
+
+def unicorn_state(mu, pc):
+    vals = mu.reg_read_batch(REGS)
+    return (pc, *vals[:-1], (vals[-1] >> 28) & 0xF)
+
+
+def describe(step, kraken, emu):
+    diffs = [f"{n}: kraken={k:#x} unicorn={u:#x}" for n, k, u in zip(NAMES, kraken, emu) if k != u]
+    return f"state differs after step {step}: " + ", ".join(diffs)
+
+
+def lockstep(lockstep_bin, layout_json, elf_bytes, entry, label, pk, msg, sig, expected, tmp, executed):
+    """Runs one input in lockstep. Returns the number of steps."""
+    paths = []
+    for name, data in (("pk", pk), ("msg", msg), ("sig", sig)):
+        p = tmp / f"{label}.{name}"
+        p.write_bytes(data)
+        paths.append(str(p))
+    proc = subprocess.Popen(
+        [str(lockstep_bin), "--layout", str(layout_json), "--pk", paths[0], "--msg", paths[1],
+         "--sig", paths[2], "--expect", str(expected)],
+        stdout=subprocess.PIPE, stderr=subprocess.PIPE, bufsize=1 << 20,
+    )
+    out = proc.stdout
+    state = {"step": 0, "error": None}
+
+    def next_record():
+        raw = out.read(RECORD.size)
+        if len(raw) != RECORD.size:
+            return None
+        return RECORD.unpack(raw)
+
+    def compare(mu, pc):
+        kraken = next_record()
+        if kraken is None:
+            state["error"] = f"Kraken trace ended before step {state['step']}"
+            mu.emu_stop()
+            return
+        emu = unicorn_state(mu, pc)
+        if kraken != emu:
+            state["error"] = describe(state["step"], kraken, emu)
+            mu.emu_stop()
+            return
+        executed.add(pc)
+        state["step"] += 1
+
+    mu = new_emulator(elf_bytes, pk, msg, sig)
+    mu.hook_add(UC_HOOK_CODE, lambda uc, addr, size, ud: compare(uc, addr))
+    mu.emu_start(entry, RET, count=6_000_000)
+    if state["error"] is None:
+        pc = mu.reg_read(A64.UC_ARM64_REG_PC)
+        if pc != RET:
+            state["error"] = f"Unicorn stopped at {pc:#x}, not at the return address"
+        else:
+            compare(mu, RET)
+            executed.discard(RET)
+    if state["error"] is None:
+        tail = out.read(STACK_REGION)
+        if tail != bytes(mu.mem_read(STACK_TOP - STACK_REGION, STACK_REGION)):
+            state["error"] = "stack region differs at return"
+        elif out.read(1):
+            state["error"] = "Kraken trace continues after the return"
+    proc.stdout.close()
+    if state["error"]:
+        proc.kill()
+    rc = proc.wait()
+    err = proc.stderr.read().decode()
+    if state["error"] is not None:
+        raise SystemExit(f"{label}: {state['error']}\n{err}")
+    if rc != 0:
+        raise SystemExit(f"{label}: lockstep-arm exited {rc}\n{err}")
+    x0 = mu.reg_read(A64.UC_ARM64_REG_X0)
+    if x0 != expected:
+        raise SystemExit(f"{label}: Unicorn returned X0={x0}, expected {expected}")
+    steps = state["step"] - 1
+    print(f"{label}: steps={steps} X0={x0} (Kraken and Unicorn agree at every step)", flush=True)
+    return steps
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Kraken AArch64 step1 vs Unicorn lockstep")
+    parser.add_argument("--elf", required=True, help="Linked AArch64 ELF with the proved sphincs_verify")
+    parser.add_argument("--unexecuted", required=True, help="Committed list of the sites no input executes")
+    parser.add_argument("--update-sites", action="store_true", help="Rewrite --unexecuted instead of checking it")
+    parser.add_argument("--kat-hex", help="Path to known_answer.hex")
+    parser.add_argument("--clang", default=os.environ.get("CLANG", "clang"))
+    parser.add_argument("--objdump", default=os.environ.get("OBJDUMP", "llvm-objdump"))
+    args = parser.parse_args()
+
+    pkg = pathlib.Path(__file__).resolve().parents[1]
+    kat = pathlib.Path(args.kat_hex) if args.kat_hex else pkg.parents[1] / "crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"
+    lockstep_bin = pkg / ".lake/build/bin/lockstep-arm"
+    elf_path = pathlib.Path(args.elf)
+    funcs, rodata, _, _, _, _ = linked_layout.inspect_elf(
+        "aarch64", elf_path, args.clang, args.objdump, ["--no-wrappers"]
+    )
+    lines = [l.strip() for l in kat.read_text().splitlines() if l.strip()]
+    pk, sig = bytes.fromhex(lines[0]), bytes.fromhex(lines[1])
+    msg = bytes((7 * i + 3) & 0xFF for i in range(32))
+
+    def flip(data, i):
+        out = bytearray(data)
+        out[i] ^= 1
+        return bytes(out)
+
+    # The last byte of the public key is in its root: verification runs in full and fails at the end.
+    inputs = [
+        ("valid", pk, sig, 1),
+        ("tampered-sig-3000", pk, flip(sig, 3000), 0),
+        ("tampered-pk-31", flip(pk, 31), sig, 0),
+    ]
+    elf_bytes = elf_path.read_bytes()
+    executed = set()
+    total = 0
+    with tempfile.TemporaryDirectory() as td:
+        tmp = pathlib.Path(td)
+        layout_json = tmp / "layout.json"
+        layout_json.write_text(json.dumps({
+            "funcs": {name: {"vaddr": va} for name, (va, _) in funcs.items()},
+            "rodata": rodata,
+        }))
+        for label, p, s, expected in inputs:
+            total += lockstep(lockstep_bin, layout_json, elf_bytes, funcs["sphincs_verify"][0], label,
+                              p, msg, s, expected, tmp, executed)
+    sites = linked_layout.site_names(funcs, {}, "aarch64")
+    linked_layout.check_sites(args.unexecuted, sites, executed, args.update_sites)
+    print(f"OK aarch64 Kraken vs Unicorn lockstep: inputs={len(inputs)} steps={total} mismatches=0")
+
+
+if __name__ == "__main__":
+    main()
