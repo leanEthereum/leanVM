@@ -87,6 +87,20 @@ theorem game_read (r : LeafRange)
   Rpm.SufCma.toOracleComp_forgeryGame _ _ (keys_read r) (sign_read r)
     toOracleComp_verify sufCmaScheme_winningCondition a
 
+/-- The shared-permutation interpretation also preserves events that distinguish the
+submitted leaf, with failed requests present in the transcript in both models. -/
+theorem game_evalDistEq_for_event (r : LeafRange)
+    (event : Rpm.SufCma.SigningLog SigningRequest (Option Signature) → Forgery → Bool)
+    (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) :
+    Common.runWithRandomPermutation (toOracleComp
+      (Rpm.SufCma.forgeryGame { scheme r with winningCondition := event } a)) =ᵈ
+      Common.runWithRandomPermutation (Common.SufCma.forgeryGame
+        { schemeVcv r with winningCondition := fun log f ↦ event (log.map Rpm.SufCma.logEntry) f }
+        fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)) :=
+  Rpm.SufCma.run_forgeryGame_evalDistEq { scheme r with winningCondition := event }
+    { schemeVcv r with winningCondition := fun log f ↦ event (log.map Rpm.SufCma.logEntry) f }
+    toProbComp_sampleSecretKey (keys_read r) (sign_read r) toOracleComp_verify (fun _ _ ↦ rfl) a
+
 /-- Running the range-key game of the byte specification gives the same distribution as
 its VCVio interpretation, for every interactive caller, including inverse queries. -/
 theorem game_evalDistEq (r : LeafRange)

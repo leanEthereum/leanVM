@@ -77,7 +77,7 @@ theorem prunedKeygen_cost (sk : SecretKey) (first last : LeafIndex) :
   rw [deriveRangeKeys, readKeys_eq, bind_map_left]
   refine ((TwoHash.shake256_cost _ _).bind fun _ ↦
     (prunedNode_cost_le _ _ _ _ _ _ le_rfl).bind fun _ ↦ isWeightBound_pure _ _ 0).mono ?_
-  simp [keygenCost, bigEndianBytes, addressBytes, prfKeyByteCount]
+  simp [keygenCost, rangeKeyInput, bigEndianBytes, addressBytes, prfKeyByteCount]
 
 /-- One byte-level signing request fits the full-key signing budget, including root
 recomputation, authentication-path computation, and an exhausted randomizer search. -/
@@ -96,8 +96,27 @@ theorem prunedSign_cost (sk : SecretKey) (first last k : LeafIndex) (m : Message
       · exact ((sequenceFin_cost treeNodeCost _ fun i ↦
           prunedNode_cost_le _ _ _ _ _ _ i.isLt.le).bind fun _ ↦ isWeightBound_pure _ _ 0).mono
             (by simp [treePathCost])
-    · simp [signCost, bigEndianBytes, addressBytes, prfKeyByteCount]
+    · simp [signCost, rangeKeyInput, bigEndianBytes, addressBytes, prfKeyByteCount]
   · exact (isWeightBound_pure _ _ _).mono (Nat.zero_le signCost)
+
+/-- Honest work has the same budget for every terminal transcript event and every private
+seed sampler. The verifier always runs on the submitted forgery. -/
+theorem game_cost_for_event (r : LeafRange) (seed : ProbComp SecretKey)
+    (win : QueryLog SigningOracleSpec → Forgery → Bool)
+    (a : PublicKey → OracleComp (RandomPermutationOracles + SigningOracleSpec) Forgery) (q n : Nat)
+    (direct : ∀ pk, QueryCostAtMost (a pk) SufCma.adversaryPermutationCost q)
+    (requests : ∀ pk, QueryCostAtMost (a pk) SufCma.signingRequestCost n) :
+    QueryCostAtMost (SufCma.forgeryGame { schemeVcv r with sampleSeed := seed, winningCondition := win } a)
+      permutationCallCost (keygenCost + (q + signCost * n) + Common.XmssCost.Verification.verifyCost) := by
+  apply TwoHash.forgeryGame_cost
+  · intro sk
+    exact isWeightBound_map _ (prunedKeygen_cost sk r.first r.last)
+  · intro sk req
+    exact prunedSign_cost sk r.first r.last req.leafIndex req.message
+  · intro pk f
+    exact Common.XmssCost.Verification.verifyFields_cost pk.fields f.message f.signature.fields
+  · exact direct
+  · exact requests
 
 /-- All forward and inverse permutation calls of the byte-level game, including the
 honest work, fit the full-key budget for the same number of signing requests. -/
@@ -108,13 +127,7 @@ theorem forgeryGame_cost (r : LeafRange)
     QueryCostAtMost (Rpm.toOracleComp (Rpm.SufCma.forgeryGame (scheme r) a)) permutationCallCost
       (keygenCost + (q + signCost * n) + Common.XmssCost.Verification.verifyCost) := by
   rw [game_read]
-  apply TwoHash.forgeryGame_cost
-  · intro sk
-    exact isWeightBound_map _ (prunedKeygen_cost sk r.first r.last)
-  · intro sk req
-    exact prunedSign_cost sk r.first r.last req.leafIndex req.message
-  · intro pk f
-    exact Common.XmssCost.Verification.verifyFields_cost pk.fields f.message f.signature.fields
+  apply game_cost_for_event
   · intro pk
     rw [← Rpm.SufCma.queryCostAtMost_adversary_iff, ← Rpm.SufCma.adversaryPermutationCost_eq]
     exact direct pk
