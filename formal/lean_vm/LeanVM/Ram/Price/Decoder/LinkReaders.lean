@@ -24,9 +24,9 @@ import LeanVM.Ram.Price.Decoder.LinkBytes
 # The decoder's readers within their bounds: the statement
 
 `main`'s statement (`decStmtR`, `Guest/DecodeR/Main.lean`) compiled, under `ReadOK`: a claim is
-two words read and their digest (`claimRunR_le`), the DA digest two words (`daDigestR_le`), the
-deferred claim `24` words (`deferOfCells_le`). **`decStmtR_le`**: at most
-`(nx + ns)·(2·cW + 2000) + 40·cW + 3·cL + 300000`, `nx`, `ns` the claims read (the `gLogR`s of
+five words read (`claimRunR_le`), the DA digest two words (`daDigestR_le`), the deferred claim `24`
+words (`deferOfCells_le`). **`decStmtR_le`**: at most
+`(nx + ns)·(5·cW + 4000) + 40·cW + 3·cL + 300000`, `nx`, `ns` the claims read (the `gLogR`s of
 `main`'s words `0` and `3`).
 -/
 
@@ -43,9 +43,9 @@ variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {
 variable (h : ReadOK d L dl₀ pdl₀ cW cL)
 include h
 
-/-- **`n` claims from the cell at `a`**: two words and their digest a claim. -/
+/-- **`n` claims from the cell at `a`**: five words a claim. -/
 theorem claimRunR_le : ∀ (n : ℕ) (a : K), n < 2 ^ 64 →
-    Auto.LeanVM.Guest.DecodeR.claimRunR.c0.price d L a n ≤ n * (2 * cW + 2000) + 100
+    Auto.LeanVM.Guest.DecodeR.claimRunR.c0.price d L a n ≤ n * (5 * cW + 4000) + 100
   | 0, a, _ => by
     rw [Auto.LeanVM.Guest.DecodeR.claimRunR.c0.price_eq]
     bound_ops
@@ -53,10 +53,9 @@ theorem claimRunR_le : ∀ (n : ℕ) (a : K), n < 2 ^ 64 →
     link_norm
     link_omega
   | n + 1, a, hn => by
-    have ih := claimRunR_le n (a * Parameters.g * Parameters.g) (by omega)
-    have h1 := h.word a
-    have h2 := h.word (a * Parameters.g)
-    have h3 := digestOfCells_le (wordR d L a) (wordR d L (a * Parameters.g))
+    have ih := claimRunR_le n
+      (a * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g) (by omega)
+    have h1 := claimFromR_le h a
     rw [Auto.LeanVM.Guest.DecodeR.claimRunR.c0.price_eq]
     simp only [show n < n + 1 by omega, ↓reduceIte]
     bound_ops
@@ -82,7 +81,7 @@ theorem daDigestR_le (p : E) {k : ℕ} (hk : k < 2 ^ 34) :
 `main`'s words `0` and `3`), the DA digest, the deferred claim. -/
 theorem decStmtR_le {T : CellTabs} (hT : Small T.main) :
     decStmtRC.price T d L dl₀ pdl₀ ≤ (gLogR d dl₀ (mw T d L 0) + gLogR d dl₀ (mw T d L 3)) *
-      (2 * cW + 2000) + 40 * cW + 3 * cL + 300000 := by
+      (5 * cW + 4000) + 40 * cW + 3 * cL + 300000 := by
   have n0 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 0)
   have n3 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 3)
   have n405 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L (val% «main» "da_pick"))
@@ -361,7 +360,7 @@ theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : 
 
 /-- The readers' price per memory word: a raw leanSPHINCS check and its split, a region's slot,
 a child's claim, a statement's claim. -/
-abbrev readersWord : ℕ := 7146000
+abbrev readersWord : ℕ := 7160000
 
 /-- The readers' constant price. -/
 abbrev readersConst : ℕ := 33900000000

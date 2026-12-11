@@ -171,7 +171,7 @@ end LeanVM.Ram.Price.Dec
 /-!
 # Compiled prices: a child's statement and claims
 
-A table's claim (`claimAtR`, `Guest/DecodeR/Main.lean`) is `2` words read and their digest; a child's statement (`kidStmtR`) its slots found by search (`kidSlotsIn`) and a
+A table's claim (`claimAtR`, `Guest/DecodeR/Main.lean`) is `5` words read (`claimFromR_le`); a child's statement (`kidStmtR`) its slots found by search (`kidSlotsIn`) and a
 claim per slot, its DA digest, its deferred claim: **`kidStmt_le`**, linear in its claims.
 -/
 
@@ -188,15 +188,24 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 
 /-! ## A table's claims -/
 
-/-- **A table's claim**: its two cells, at slot `s < 2^40`, read, their digest. -/
+/-- **A claim's five cells from the cell at `x`**, read. -/
+theorem claimFromR_le {L : MemoryImage κ} {cW cL : ℕ} (h : ReadOK d L dl₀ pdl₀ cW cL) (x : K) :
+    claimFromR.c0.price d L x ≤ 5 * cW + 2000 := by
+  have := h.word x
+  have := h.word (x * Parameters.g)
+  have := h.word (x * Parameters.g * Parameters.g)
+  have := h.word (x * Parameters.g * Parameters.g * Parameters.g)
+  have := h.word (x * Parameters.g * Parameters.g * Parameters.g * Parameters.g)
+  rw [claimFromR.c0.price_eq]
+  bound_ops
+  link_norm
+  omega
+
+/-- **A table's claim**: its five cells, at slot `s < 2^40`, read. -/
 theorem claimAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) {s : ℕ} (hs : s < 2 ^ 40) :
     claimAtR.c0.price d L a s ≤ 60000 := by
-  have := cellPow_le (c := 2 * s) (k := 42) (by omega) (by omega)
-  have := cellPow_le (c := 2 * s + 1) (k := 42) (by omega) (by omega)
-  have := (h L).word (a * addressOfIndex (2 * s))
-  have := (h L).word (a * addressOfIndex (2 * s + 1))
-  have := digestOfCells_le (wordR d L (a * addressOfIndex (2 * s)))
-    (wordR d L (a * addressOfIndex (2 * s + 1)))
+  have := cellPow_le (c := 5 * s) (k := 43) (by omega) (by omega)
+  have := claimFromR_le (h L) (a * addressOfIndex (5 * s))
   rw [claimAtR.c0.price_eq]
   bound_ops
   link_norm
