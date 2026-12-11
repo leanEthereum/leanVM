@@ -285,7 +285,7 @@ def Decodable : LeanIsaInstruction → Prop
   | .deref o1 o2 o3 _ => IsOff o1 ∧ IsOff o2 ∧ IsOff o3
   | .jump c d f => IsOff c ∧ IsOff d ∧ IsOff f
   | .keccak om otail ob8 ocap oout ox _ =>
-    (∀ c, IsOff (keccakCellOffset om otail ob8 ocap ox c)) ∧ IsOff oout
+    (∀ c, IsOff (keccakInputCellOffset om otail ob8 ocap ox c)) ∧ IsOff oout
 
 /-- Every offset of an `Op` is below `2^28`. -/
 def OpSmall : Op → Prop
@@ -345,7 +345,7 @@ theorem decode_complete {ins : LeanIsaInstruction} (h : Decodable ins) :
   | keccak om otail ob8 ocap oout ox flags =>
     obtain ⟨hin, hout⟩ := h
     obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (optMapM_isSome
-      (fun c ↦ offOf (keccakCellOffset om otail ob8 ocap ox c)) (List.finRange 17)
+      (fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap ox c)) (List.finRange 17)
       fun c _ ↦ Option.isSome_iff_exists.mpr (offOf_complete (hin c)))
     obtain ⟨k, hk⟩ := offOf_complete hout
     exact ⟨_, by

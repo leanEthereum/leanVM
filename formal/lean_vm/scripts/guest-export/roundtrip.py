@@ -21,8 +21,8 @@ def offset_form(line):
     """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1)`,
     ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ...; a `KECCAK` as `.keccak m0 … m3 tail b8 cap out x0 x1 f`,
     `f` the flags set, comma-separated, as the exporter names them (`odd`, `place=c`, ...; `-` for none)."""
-    m = re.fullmatch(r"LeanIsaInstruction\.keccak #v\[a (\d+), a (\d+), a (\d+), a (\d+)\] "
-                     r"\(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) #v\[a (\d+), a (\d+)\] "
+    m = re.fullmatch(r"LeanIsaInstruction\.keccak \(quad \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\)\) "
+                     r"\(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(pair \(a (\d+)\) \(a (\d+)\)\) "
                      r"\(KeccakFlags\.mk \{ ?(.*?) ?\} rfl\)", line)
     if m:
         g = m.groups()

@@ -99,12 +99,12 @@ def readK4 (a : Array ℕ) (i : ℕ) : Option ((Fin 4 → K) × ℕ) :=
     if h : v.size = 4 then some ((⟨v, h⟩ : Vector K 4).get, j) else none
   | none => none
 
-/-- `n` `K` words, as a vector. -/
-def readKVec (n : ℕ) (a : Array ℕ) (i : ℕ) : Option (Vector K n × ℕ) :=
+/-- `n` `K` words, as a function of `Fin n`. -/
+def readKFn (n : ℕ) (a : Array ℕ) (i : ℕ) : Option ((Fin n → K) × ℕ) :=
   match readKs a n i with
   | some (r, j) =>
     let v := r.toArray
-    if h : v.size = n then some (⟨v, h⟩, j) else none
+    if h : v.size = n then some ((⟨v, h⟩ : Vector K n).get, j) else none
   | none => none
 
 /-- A Keccak state: `25` lanes. -/
@@ -156,13 +156,13 @@ def readK3 (a : Array ℕ) (i : ℕ) : Option (((K × K) × K) × ℕ) :=
 
 /-- A `KECCAK` instruction's operands. -/
 def readKeccak (a : Array ℕ) (i : ℕ) : Option (LeanIsaInstruction × ℕ) :=
-  match readKVec 4 a i with
+  match readKFn 4 a i with
   | some (om, i₁) =>
     match readK3 a i₁ with
     | some (((t, b), c), i₂) =>
       match readK a i₂ with
       | some (o, i₃) =>
-        match readKVec 2 a i₃ with
+        match readKFn 2 a i₃ with
         | some (x, i₄) =>
           match readKFlags a i₄ with
           | some (f, i₅) => some (.keccak om t b c o x f, i₅)
@@ -348,6 +348,7 @@ theorem get_at {i n : ℕ} {l : List ℕ} (h : At A i (n :: l)) : A[i]? = some n
 @[simp] theorem len_deref (x : DerefMode) : (CostMachine.encode x).length = 1 := by cases x <;> rfl
 @[simp] theorem len_kflags (x : KeccakFlags) : (CostMachine.encode x).length = 1 := rfl
 @[simp] theorem len_k4 (x : Fin 4 → K) : (CostMachine.encode x).length = 4 := rfl
+@[simp] theorem len_k2 (x : Fin 2 → K) : (CostMachine.encode x).length = 2 := rfl
 @[simp] theorem len_k3 (x : (K × K) × K) : (CostMachine.encode x).length = 3 := rfl
 @[simp] theorem len_state (x : KeccakState) : (CostMachine.encode x).length = 25 := by
   rw [CostMachine.encode_vector]
@@ -461,12 +462,12 @@ theorem readDeref_at {i : ℕ} {x : DerefMode} (h : At A i (CostMachine.encode x
     simp only [readDeref, get_at h]
     rfl
 
-theorem readKVec_at {n : ℕ} {v : Vector K n} {i : ℕ} (h : At A i (CostMachine.encode v)) :
-    readKVec n A i = some (v, i + (CostMachine.encode v).length) := by
-  rw [CostMachine.encode_vector] at h ⊢
+theorem readKFn_at {n : ℕ} {f : Fin n → K} {i : ℕ} (h : At A i (CostMachine.encode f)) :
+    readKFn n A i = some (f, i + (CostMachine.encode f).length) := by
+  change At A i ((List.ofFn f).flatMap CostMachine.encode) at h
   have hr := readKs_at h
-  rw [Vector.length_toList] at hr
-  simp only [readKVec, hr, List.size_toArray, Vector.length_toList, dite_true]
+  rw [List.length_ofFn] at hr
+  simp only [readKFn, hr, List.size_toArray, List.length_ofFn, dite_true, vector_get_ofFn]
   rfl
 
 theorem readKFlags_at {i : ℕ} {x : KeccakFlags} (h : At A i (CostMachine.encode x)) :
@@ -486,25 +487,23 @@ theorem readK3_at {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.encode 
     Nat.reduceAdd]
   rfl
 
-theorem readKeccak_at {i : ℕ} {om : Vector K 4} {t b c o : K} {x : Vector K 2} {f : KeccakFlags}
+theorem readKeccak_at {i : ℕ} {om : Fin 4 → K} {t b c o : K} {x : Fin 2 → K} {f : KeccakFlags}
     (h : At A i (CostMachine.encode om ++ (CostMachine.encode t ++ (CostMachine.encode b ++
       (CostMachine.encode c ++ (CostMachine.encode o ++ (CostMachine.encode x ++
         CostMachine.encode f))))))) :
     readKeccak A i = some (.keccak om t b c o x f, i + (CostMachine.encode om ++
       (CostMachine.encode t ++ (CostMachine.encode b ++ (CostMachine.encode c ++
         (CostMachine.encode o ++ (CostMachine.encode x ++ CostMachine.encode f)))))).length) := by
-  have hv : (CostMachine.encode om).length = 4 := by
-    rw [CostMachine.encode_vector]; simp [List.length_flatMap]
-  have hx : (CostMachine.encode x).length = 2 := by
-    rw [CostMachine.encode_vector]; simp [List.length_flatMap]
+  have hv : (CostMachine.encode om).length = 4 := len_k4 om
+  have hx : (CostMachine.encode x).length = 2 := len_k2 x
   simp only [At.append, len_k, hv, hx] at h
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
   have htbc : At A (i + 4) (CostMachine.encode (((t, b), c) : (K × K) × K)) := by
     change At _ _ ((CostMachine.encode t ++ CostMachine.encode b) ++ CostMachine.encode c)
     simp only [At.append, List.length_append, len_k, Nat.add_assoc, Nat.reduceAdd]
     exact ⟨⟨h2, h3⟩, h4⟩
-  simp only [readKeccak, readKVec_at h1, hv, readK3_at htbc, len_k3, Nat.add_assoc, Nat.reduceAdd,
-    readK_at h5, len_k, readKVec_at h6, hx, readKFlags_at h7, List.length_append]
+  simp only [readKeccak, readKFn_at h1, hv, readK3_at htbc, len_k3, Nat.add_assoc, Nat.reduceAdd,
+    readK_at h5, len_k, readKFn_at h6, hx, readKFlags_at h7, List.length_append]
   simp only [Option.some.injEq, Prod.mk.injEq, true_and]
   omega
 

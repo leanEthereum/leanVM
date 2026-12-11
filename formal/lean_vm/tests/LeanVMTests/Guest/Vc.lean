@@ -316,10 +316,12 @@ example : keccakIns 2 14 61 61 61 59 61 5 54 =
 /-- The instruction's read cell `c` is at the offset `keccakIns` lists, its written cell `k` at
 `out + k`. -/
 example (c : Fin 17) :
-    keccakCellOffset #v[addressOfIndex 2, addressOfIndex 14, addressOfIndex 61, addressOfIndex 61]
-        (addressOfIndex 61) (addressOfIndex 59) (addressOfIndex 61) #v[addressOfIndex 5, addressOfIndex 54] c =
+    keccakInputCellOffset
+        (quad (addressOfIndex 2) (addressOfIndex 14) (addressOfIndex 61) (addressOfIndex 61))
+        (addressOfIndex 61) (addressOfIndex 59) (addressOfIndex 61)
+        (pair (addressOfIndex 5) (addressOfIndex 54)) c =
       addressOfIndex ((keccakIns 2 14 61 61 61 59 61 5 54).getD c 0) := by
-  rw [keccakCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
+  rw [keccakInputCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
 
 example (k : ℕ) : g ^ k * addressOfIndex 57 = addressOfIndex (57 + k) := keccakOutOffset_gpow 57 k
 

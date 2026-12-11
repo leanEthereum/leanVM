@@ -308,16 +308,16 @@ theorem limbsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) :
 
 /-- The cells a `KECCAK` reads, in the circuit's order: its seventeen cells, then the first
 `written` cells from `[o_out]`, those it writes. -/
-theorem readAddrs_keccak (img : MemoryImage κ) (fp : K) (om : Vector K 4)
-    (otail ob8 ocap oout : K) (ox : Vector K 2) (f : KeccakFlags) :
+theorem readAddrs_keccak (img : MemoryImage κ) (fp : K) (om : Fin 4 → K)
+    (otail ob8 ocap oout : K) (ox : Fin 2 → K) (f : KeccakFlags) :
     readAddrs img fp (.keccak om otail ob8 ocap oout ox f) =
-      (List.finRange 17).map (fun c ↦ fp * keccakCellOffset om otail ob8 ocap ox c) ++
+      (List.finRange 17).map (fun c ↦ fp * keccakInputCellOffset om otail ob8 ocap ox c) ++
         (List.range f.written).map fun k ↦ fp * (g ^ k * oout) := by
   obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
   simp only [readAddrs, keccakGates, keccakAddrs]
   cases outTwo <;> cases outAll <;>
     simp [KeccakFlagBits.writes, KeccakFlagBits.written, List.finRange, List.ofFn_succ,
-      keccakCellOffset, List.range_succ]
+      keccakInputCellOffset, List.range_succ]
 
 /-- The cells an instruction reads, through the index, are `readAddrs`. -/
 theorem addrsIn_powIndex (hκ : κ < 64) (img : MemoryImage κ) (fp : K) (ins : LeanIsaInstruction) :
@@ -341,20 +341,6 @@ theorem ofFn_getD_toArray {n : ℕ} (v : Vector K n) (d : K) :
   intro i h1 h2
   simp [Array.getD_eq_getD_getElem?]
 
-/-- A vector of four is the array of its entries. -/
-theorem vec4_toArray {F : Type} (v : Vector F 4) : v.toArray = #[v[0], v[1], v[2], v[3]] := by
-  apply Array.ext (by simp)
-  intro i h1 h2
-  have : i < 4 := by simpa using h1
-  interval_cases i <;> rfl
-
-/-- A vector of two is the array of its entries. -/
-theorem vec2_toArray {F : Type} (v : Vector F 2) : v.toArray = #[v[0], v[1]] := by
-  apply Array.ext (by simp)
-  intro i h1 h2
-  have : i < 2 := by simpa using h1
-  interval_cases i <;> rfl
-
 /-- A state's output words, as `keccakRowOf` lists them, are `outputWordsK`. -/
 theorem ofFn_outputWordK (S : KeccakState) :
     (Vector.ofFn fun w : Fin 35 ↦ outputWordK S w).toArray = outputWordsK S := by
@@ -376,11 +362,11 @@ theorem ofFn_inputWordK (L : KeccakState) (F fill1 : K) :
 
 /-- **A `KECCAK`'s row through the index** is `keccakRowOf`'s, its counts `c 0, …, c 29`. -/
 theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ → K) (rbc : K)
-    (om : Vector K 4) (otail ob8 ocap oout : K) (ox : Vector K 2) (f : KeccakFlags) :
+    (om : Fin 4 → K) (otail ob8 ocap oout : K) (ox : Fin 2 → K) (f : KeccakFlags) :
     rowIn (powIndex κ) img pc fp c rbc (.keccak om otail ob8 ocap oout ox f) =
       rawRow (keccakRowOf img pc fp om otail ob8 ocap oout ox f (Vector.ofFn fun j ↦ c j) rbc) := by
   have hcells : (readCells (readIn (powIndex κ) img) fp
-      (keccakCellOffset om otail ob8 ocap ox)).getD (fun _ ↦ 0) =
+      (keccakInputCellOffset om otail ob8 ocap ox)).getD (fun _ ↦ 0) =
         keccakCellsAt img fp om otail ob8 ocap ox := by
     rw [readIn_powIndex hκ]
     rfl
@@ -396,7 +382,7 @@ theorem rowIn_keccak (hκ : κ < 64) (img : MemoryImage κ) (pc fp : K) (c : ℕ
   obtain ⟨fill, fill0, fill1⟩ := F
   rw [rawRow, keccakRow_toArray, keccakRowOf]
   simp only [hI, hF]
-  rw [ofFn_outputWordK, ofFn_inputWordK, vec4_toArray, vec2_toArray, Vector.toArray_ofFn]
+  rw [ofFn_outputWordK, ofFn_inputWordK, Vector.toArray_ofFn]
   simp only [rowIn, hcells, hcell, hI', hF']
   apply Array.toList_inj.mp
   simp only [Array.toList_append, List.append_assoc]

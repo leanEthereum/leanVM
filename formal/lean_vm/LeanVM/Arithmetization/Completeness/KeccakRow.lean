@@ -33,33 +33,33 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 
 /-- The seventeen cells of a `KECCAK` with these operands at `fp` over the image, all `0` where a
 read fails. -/
-noncomputable def keccakCellsAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Vector K 4)
-    (otail ob8 ocap : K) (ox : Vector K 2) : Fin 17 → E :=
-  (readCells mem.read fp (keccakCellOffset om otail ob8 ocap ox)).getD fun _ ↦ 0
+noncomputable def keccakCellsAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Fin 4 → K)
+    (otail ob8 ocap : K) (ox : Fin 2 → K) : Fin 17 → E :=
+  (readCells mem.read fp (keccakInputCellOffset om otail ob8 ocap ox)).getD fun _ ↦ 0
 
 /-- The word at an address, as its limbs read back, `0` where there is none. -/
 noncomputable def cellAt {κ : ℕ} (mem : MemoryImage κ) (a : K) : E :=
   E.ofLimbs (mem.limbsAt a)[0] (mem.limbsAt a)[1]
 
 /-- The input state of a `KECCAK` step (`keccakInput`), the zero state where it fails. -/
-noncomputable def keccakInputAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Vector K 4)
-    (otail ob8 ocap : K) (ox : Vector K 2) (f : KeccakFlags) : KeccakState :=
+noncomputable def keccakInputAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Fin 4 → K)
+    (otail ob8 ocap : K) (ox : Fin 2 → K) (f : KeccakFlags) : KeccakState :=
   (keccakInput f (keccakCellsAt mem fp om otail ob8 ocap ox)).getD (Vector.replicate 25 0)
 
 /-- The fill limbs `(fill, fill0, fill1)` of a `KECCAK` row (`keccakFills`), off its cells and its
 output cells. -/
-noncomputable def keccakFillsAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Vector K 4)
-    (otail ob8 ocap oout : K) (ox : Vector K 2) (f : KeccakFlags) : K × K × K :=
+noncomputable def keccakFillsAt {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Fin 4 → K)
+    (otail ob8 ocap oout : K) (ox : Fin 2 → K) (f : KeccakFlags) : K × K × K :=
   LeanVM.Prover.keccakFills f (keccakCellsAt mem fp om otail ob8 ocap ox) (cellAt mem (fp * oout))
     (cellAt mem (fp * (g * oout)))
 
 /-- **The `KECCAK` row** of the step at `(pc, fp)` over the image with these operands and flags,
 the read counts `cnt` and the bytecode count `rbc`. -/
-noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om : Vector K 4)
-    (otail ob8 ocap oout : K) (ox : Vector K 2) (f : KeccakFlags) (cnt : Vector K 30) (rbc : K) :
+noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om : Fin 4 → K)
+    (otail ob8 ocap oout : K) (ox : Fin 2 → K) (f : KeccakFlags) (cnt : Vector K 30) (rbc : K) :
     KeccakRow K :=
-  ⟨pc, fp, keccakFlagWord f, (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2, om, otail,
-    ob8, ocap, oout, ox, (keccakFillsAt mem fp om otail ob8 ocap oout ox f).1,
+  ⟨pc, fp, keccakFlagWord f, (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2,
+    #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout, #v[ox 0, ox 1], (keccakFillsAt mem fp om otail ob8 ocap oout ox f).1,
     (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.1,
     Vector.ofFn fun l : Fin 25 ↦ laneK (keccakInputAt mem fp om otail ob8 ocap ox f) l,
     Vector.ofFn fun w : Fin 35 ↦
@@ -92,8 +92,8 @@ theorem KeccakRow.lanes_of_lin {r : KeccakRow K} {X : KeccakState}
 
 section Row
 
-variable {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om : Vector K 4) (otail ob8 ocap oout : K)
-  (ox : Vector K 2) (f : KeccakFlags) (cnt : Vector K 30) (rbc : K)
+variable {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om : Fin 4 → K) (otail ob8 ocap oout : K)
+  (ox : Fin 2 → K) (f : KeccakFlags) (cnt : Vector K 30) (rbc : K)
 
 /-- The row's input lanes are its input state. -/
 theorem keccakRowOf_lanes :
@@ -133,10 +133,10 @@ end Row
 /-- **What a `KECCAK` step that executes reads and writes**: its cells, its input, and the output
 cells its flags name: under a placed write the two cells holding the output's value at its byte,
 otherwise the first `written` cells of the output. -/
-theorem keccak_exec_facts {read : K → Option E} {pc fp : K} {om : Vector K 4}
-    {otail ob8 ocap oout : K} {ox : Vector K 2} {f : KeccakFlags} {r' : Registers K}
+theorem keccak_exec_facts {read : K → Option E} {pc fp : K} {om : Fin 4 → K}
+    {otail ob8 ocap oout : K} {ox : Fin 2 → K} {f : KeccakFlags} {r' : Registers K}
     (h : executeWith read ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout ox f) = some r') :
-    ∃ cells input, readCells read fp (keccakCellOffset om otail ob8 ocap ox) = some cells ∧
+    ∃ cells input, readCells read fp (keccakInputCellOffset om otail ob8 ocap ox) = some cells ∧
       keccakInput f cells = some input ∧ r' = Registers.next ⟨pc, fp⟩ ∧
       (∀ c, f.place = some c → ∃ a b, read (fp * oout) = some a ∧
         read (fp * (g * oout)) = some b ∧ placedBytes c a b = outputValue (keccakF1600 input)) ∧
@@ -179,8 +179,8 @@ theorem inputWordK_fill (L : KeccakState) (F fill1 : K) {i : ℕ} (hi : i < 3) :
 /-- **The row of a step that executes is bound to the image**: if the `KECCAK` at `(pc, fp)`
 executes, its row's flag word is its flags' and every read and write the row names holds of the
 image. -/
-theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Vector K 4}
-    {otail ob8 ocap oout : K} {ox : Vector K 2} {f : KeccakFlags} {r' : Registers K}
+theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fin 4 → K}
+    {otail ob8 ocap oout : K} {ox : Fin 2 → K} {f : KeccakFlags} {r' : Registers K}
     (h : executeWith mem.read ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout ox f) = some r')
     (cnt : Vector K 30) (rbc : K) :
     KeccakBound mem (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc) := by
@@ -197,12 +197,12 @@ theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Ve
   have hO := keccakRowOf_outCol mem pc fp om otail ob8 ocap oout ox f cnt rbc
   rw [hin] at hlanes hW hO
   have e : (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fp = fp ∧
-      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).om = om ∧
+      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).om.get = om ∧
       (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).otail = otail ∧
       (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).ob8 = ob8 ∧
       (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).ocap = ocap ∧
       (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).oout = oout ∧
-      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).ox = ox ∧
+      (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).ox.get = ox ∧
       (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fword = keccakFlagWord f ∧
       (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fill =
         (keccakFillsAt mem fp om otail ob8 ocap oout ox f).1 ∧
@@ -210,7 +210,8 @@ theorem keccakRowOf_bound {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Ve
         (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.1 ∧
       (keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc).fill1 =
         (keccakFillsAt mem fp om otail ob8 ocap oout ox f).2.2 :=
-    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    ⟨rfl, funext fun i ↦ by fin_cases i <;> rfl, rfl, rfl, rfl, rfl,
+      funext fun i ↦ by fin_cases i <;> rfl, rfl, rfl, rfl, rfl⟩
   generalize keccakFillsAt mem fp om otail ob8 ocap oout ox f = F at hF hW e
   generalize keccakRowOf mem pc fp om otail ob8 ocap oout ox f cnt rbc = r at *
   obtain ⟨fl, fl0, fl1⟩ := F

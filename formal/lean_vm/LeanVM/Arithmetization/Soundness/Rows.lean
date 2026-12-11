@@ -476,7 +476,7 @@ theorem keccak_opRow_gates (env : Environment K)
 
 /-- A `KECCAK` row's bytecode coordinates are its instruction's entry. -/
 theorem keccakRecOf_e (r : KeccakRow K) (f : KeccakFlags) (hf : r.fword = keccakFlagWord f) :
-    (keccakRecOf r).e = busEntry (.keccak r.om r.otail r.ob8 r.ocap r.oout r.ox f) := by
+    (keccakRecOf r).e = busEntry (.keccak r.om.get r.otail r.ob8 r.ocap r.oout r.ox.get f) := by
   show #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2], r.om[3], r.otail, r.ob8, r.ocap,
       r.oout, r.ox[0], r.ox[1], r.fword, 0] = #v[Opcode.keccak.busCode, r.om[0], r.om[1], r.om[2],
       r.om[3], r.otail, r.ob8, r.ocap, r.oout, r.ox[0], r.ox[1], keccakFlagWord f, 0]
@@ -498,7 +498,7 @@ theorem keccak_opRow_step (env : Environment K)
   obtain ⟨f, hf, hb⟩ := keccak_row_bound env ha hc hg
   have hv : KeccakRowValid ((opcodeComponent keccakTable).rowInput env) := ha
   generalize (opcodeComponent keccakTable).rowInput env = r at hf hb hv ⊢
-  exact ⟨.keccak r.om r.otail r.ob8 r.ocap r.oout r.ox f, keccakRecOf_e r f hf,
+  exact ⟨.keccak r.om.get r.otail r.ob8 r.ocap r.oout r.ox.get f, keccakRecOf_e r f hf,
     executeWith_keccak_of_row hb hf hv, fun _ ↦ rfl⟩
 
 /-- **A `KECCAK` row has the shape and, under the guarantees, steps**: it moves to the

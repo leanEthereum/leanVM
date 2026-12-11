@@ -145,8 +145,8 @@ def walkProg : LeanIsaProgram :=
     | 5 => .jump g (addressOfIndex 2) (addressOfIndex 6)
     | 6 => .deref (addressOfIndex 6) 1 1 .cell
     | 7 => .jump g (addressOfIndex 3) (addressOfIndex 6)
-    | 8 => .keccak #v[1, g, 1, g] (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
-        (addressOfIndex 11) #v[addressOfIndex 13, addressOfIndex 15] kFlags
+    | 8 => .keccak (quad 1 g 1 g) (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
+        (addressOfIndex 11) (pair (addressOfIndex 13) (addressOfIndex 15)) kFlags
     | 9 => .jump (addressOfIndex 24) (addressOfIndex 25) (addressOfIndex 26)
     | _ => .xor 1 1 1⟩
 
@@ -555,15 +555,15 @@ theorem g14_mul (k : ℕ) : addressOfIndex 14 * addressOfIndex k = addressOfInde
   (pow_add g 14 k).symm
 
 /-- The row's cell `c` is at `g^(14 + kOff c)`. -/
-theorem kOffset_eq (c : Fin 17) : addressOfIndex 14 * keccakCellOffset #v[1, g, 1, g]
+theorem kOffset_eq (c : Fin 17) : addressOfIndex 14 * keccakInputCellOffset #v[1, g, 1, g].get
     (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
-      #v[addressOfIndex 13, addressOfIndex 15] c = addressOfIndex (14 + kOff c) := by
-  fin_cases c <;> simp [keccakCellOffset, kOff, addressOfIndex, ← pow_add, ← pow_succ, ← pow_succ']
+      #v[addressOfIndex 13, addressOfIndex 15].get c = addressOfIndex (14 + kOff c) := by
+  fin_cases c <;> simp [keccakInputCellOffset, Vector.get, kOff, addressOfIndex, ← pow_add, ← pow_succ, ← pow_succ']
 
 /-- The row's seventeen reads are the image's cells. -/
 theorem walk_kReads (c : Fin 17) : (walkImage kOut).read (addressOfIndex 14 *
-    keccakCellOffset #v[1, g, 1, g] (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
-      #v[addressOfIndex 13, addressOfIndex 15] c) = some (kCells c) := by
+    keccakInputCellOffset #v[1, g, 1, g].get (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
+      #v[addressOfIndex 13, addressOfIndex 15].get c) = some (kCells c) := by
   rw [kOffset_eq]
   fin_cases c <;> exact read_at kOut _ _
 
@@ -600,8 +600,8 @@ theorem kRow_bindings : KeccakBindings (walkImage kOut) (kRow kOut) kFlags where
 /-- The closed walk's `KECCAK` is a step: the row is bound and valid. -/
 theorem walk_keccakStep :
     executeWith (walkImage kOut).read ⟨(kRow kOut).pc, (kRow kOut).fp⟩
-        (.keccak (kRow kOut).om (kRow kOut).otail (kRow kOut).ob8 (kRow kOut).ocap (kRow kOut).oout
-          (kRow kOut).ox kFlags) = some (Registers.next ⟨(kRow kOut).pc, (kRow kOut).fp⟩) :=
+        (.keccak (kRow kOut).om.get (kRow kOut).otail (kRow kOut).ob8 (kRow kOut).ocap
+          (kRow kOut).oout (kRow kOut).ox.get kFlags) = some (Registers.next ⟨(kRow kOut).pc, (kRow kOut).fp⟩) :=
   executeWith_keccak_of_row kRow_bindings rfl kRow_valid
 
 /-- The extended program is a valid execution of the executor's on the same input. -/

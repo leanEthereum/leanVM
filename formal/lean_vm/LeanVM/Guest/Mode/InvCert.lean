@@ -87,7 +87,7 @@ theorem opOf_eq {ins : OffsetInstruction} {op : Op} (hs : offSmall ins = true)
       have hc : c < 17 := by omega
       have hR := hl.get (show c < (List.finRange 17).length by simp; omega) h1
       simp only [List.get_eq_getElem, List.getElem_finRange] at hR
-      have hk := keccakCellOffset_gpow m0 m1 m2 m3 tail b8 cap x0 x1 ⟨c, hc⟩
+      have hk := keccakInputCellOffset_gpow m0 m1 m2 m3 tail b8 cap x0 x1 ⟨c, hc⟩
       have he : (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1)[c]'h2 =
           keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c := by
         simp [keccakIns]

@@ -68,7 +68,7 @@ the fall-through. -/
 theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
     {f : KeccakFlags} (hb : KeccakBindings mem r f) (hF : r.fword = keccakFlagWord f)
     (hv : KeccakRowValid r) :
-    executeWith mem.read ⟨r.pc, r.fp⟩ (.keccak r.om r.otail r.ob8 r.ocap r.oout r.ox f) =
+    executeWith mem.read ⟨r.pc, r.fp⟩ (.keccak r.om.get r.otail r.ob8 r.ocap r.oout r.ox.get f) =
       some (Registers.next ⟨r.pc, r.fp⟩) := by
   have hWc : ∀ v < 21, r.inwCol v = inputWordK r.lanes (keccakFlagWord f) r.fill1 v :=
     fun v hv' ↦ by
@@ -78,7 +78,7 @@ theorem executeWith_keccak_of_row {κ : ℕ} {mem : MemoryImage κ} {r : KeccakR
   have hOc : ∀ w < 35, r.outCol w = outputWordK (keccakF1600 r.lanes) w := fun w hw ↦ by
     simp only [KeccakRow.outCol, hw, ↓reduceDIte]
     exact hv.1 ⟨w, hw⟩
-  have hcells : readCells mem.read r.fp (keccakCellOffset r.om r.otail r.ob8 r.ocap r.ox) =
+  have hcells : readCells mem.read r.fp (keccakInputCellOffset r.om.get r.otail r.ob8 r.ocap r.ox.get) =
       some (rowCells f.toKeccakFlagBits r.lanes
         (inputWordK r.lanes (keccakFlagWord f) r.fill1) r.fill) := by
     rw [readCells_eq_some_iff]

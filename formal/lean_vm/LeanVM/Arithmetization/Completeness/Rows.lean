@@ -63,12 +63,12 @@ def keccakGates (f : KeccakFlags) : List Bool :=
     f.outAll, f.outAll, f.outAll, f.outAll]
 
 /-- The addresses of a `KECCAK`'s thirty reads, in the circuit's order: its seventeen cells
-(`keccakCellOffset`), then the thirteen cells from `[o_out]`. -/
-def keccakAddrs (fp : K) (om : Vector K 4) (otail ob8 ocap oout : K) (ox : Vector K 2) : List K :=
-  [fp * om[0], fp * om[1], fp * om[2], fp * om[3], fp * (g ^ 0 * otail), fp * (g ^ 1 * otail),
+(`keccakInputCellOffset`), then the thirteen cells from `[o_out]`. -/
+def keccakAddrs (fp : K) (om : Fin 4 → K) (otail ob8 ocap oout : K) (ox : Fin 2 → K) : List K :=
+  [fp * om 0, fp * om 1, fp * om 2, fp * om 3, fp * (g ^ 0 * otail), fp * (g ^ 1 * otail),
     fp * (g ^ 2 * otail), fp * (g ^ 3 * otail), fp * ob8, fp * (g ^ 0 * ocap),
-    fp * (g ^ 1 * ocap), fp * (g ^ 2 * ocap), fp * (g ^ 3 * ocap), fp * (g ^ 0 * ox[0]),
-    fp * (g ^ 1 * ox[0]), fp * (g ^ 0 * ox[1]), fp * (g ^ 1 * ox[1]), fp * (g ^ 0 * oout),
+    fp * (g ^ 1 * ocap), fp * (g ^ 2 * ocap), fp * (g ^ 3 * ocap), fp * (g ^ 0 * ox 0),
+    fp * (g ^ 1 * ox 0), fp * (g ^ 0 * ox 1), fp * (g ^ 1 * ox 1), fp * (g ^ 0 * oout),
     fp * (g ^ 1 * oout), fp * (g ^ 2 * oout), fp * (g ^ 3 * oout), fp * (g ^ 4 * oout),
     fp * (g ^ 5 * oout), fp * (g ^ 6 * oout), fp * (g ^ 7 * oout), fp * (g ^ 8 * oout),
     fp * (g ^ 9 * oout), fp * (g ^ 10 * oout), fp * (g ^ 11 * oout), fp * (g ^ 12 * oout)]
@@ -145,8 +145,8 @@ def withCnts (cnt : ℕ → K) : ℕ → List (Bool × K × Vector K 2) → List
   | n, (b, a, v) :: L => (b, a, if b then cnt n else 1, v) :: withCnts cnt (if b then n + 1 else n) L
 
 /-- The `KECCAK` row of a skeleton, with the read counts `cnt` and the bytecode count `rbc`. -/
-noncomputable def keccakRowOfSk {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (om : Vector K 4)
-    (otail ob8 ocap oout : K) (ox : Vector K 2) (f : KeccakFlags) (cnt : ℕ → K) (rbc : K) :
+noncomputable def keccakRowOfSk {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (om : Fin 4 → K)
+    (otail ob8 ocap oout : K) (ox : Fin 2 → K) (f : KeccakFlags) (cnt : ℕ → K) (rbc : K) :
     KeccakRow K :=
   keccakRowOf mem sk.pc sk.fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc
 
@@ -382,7 +382,7 @@ theorem withCnts_off (cnt : ℕ → K) : ∀ (n : ℕ) (L : List (Bool × K × V
 /-- A `KECCAK` row's reads are made as its gates say, at its addresses. -/
 theorem keccakItems_gates (r : KeccakRow K) (f : KeccakFlags) :
     (keccakItems r f).map (fun x ↦ (x.1, x.2.1)) =
-      (keccakGates f).zip (keccakAddrs r.fp r.om r.otail r.ob8 r.ocap r.oout r.ox) := rfl
+      (keccakGates f).zip (keccakAddrs r.fp r.om.get r.otail r.ob8 r.ocap r.oout r.ox.get) := rfl
 
 theorem bitK_true : bitK true = 1 := rfl
 
@@ -398,16 +398,18 @@ theorem keccak_gates' (f : KeccakFlags) (W : Vector K 21)
 /-- The sends of a `KECCAK` row whose flag word and counts are the flags `f`'s, and whose gates are
 its flags' bits: its state step and bytecode read, then its thirty reads, each gated by whether its
 flags make it. -/
-theorem keccak_sends_gated (pc fp fill1 : K) (om : Vector K 4) (otail ob8 ocap oout : K)
-    (ox : Vector K 2) (fill fill0 : K) (L : Vector K 25) (O : Vector K 35) (W : Vector K 21)
+theorem keccak_sends_gated (pc fp fill1 : K) (om : Fin 4 → K) (otail ob8 ocap oout : K)
+    (ox : Fin 2 → K) (fill fill0 : K) (L : Vector K 25) (O : Vector K 35) (W : Vector K 21)
     (rbc : K) (f : KeccakFlags) (cnt : ℕ → K) (data : ProverData K)
     (g1 : W[2] + W[3] = bitK (f.writes 1)) (g3 : W[3] = bitK f.outAll) :
-    rowSends (opcodeComponent keccakTable) (Environment.fromArray (rawRow (⟨pc, fp, keccakFlagWord f, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W,
+    rowSends (opcodeComponent keccakTable) (Environment.fromArray (rawRow (⟨pc, fp, keccakFlagWord f, fill1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+          #v[ox 0, ox 1], fill, fill0, L, O, W,
           keccakCnt f cnt, rbc⟩ : KeccakRow K))
         data) =
       sendsOf pc fp (Registers.next ⟨pc, fp⟩) rbc (busEntry (.keccak om otail ob8 ocap oout ox f))
           [] ++
-        gatedSends ((withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W,
+        gatedSends ((withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+          #v[ox 0, ox 1], fill, fill0, L, O, W,
           keccakCnt f cnt, rbc⟩ f)).map fun x ↦ (bitK x.1, x.2)) := by
   rw [rowSends_mk, keccak_sends_gen _ _ _ _ (eval_rowVar _ data)]
   simp only [g1]
@@ -452,8 +454,8 @@ theorem keccakItems_read {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f 
 
 /-- **The `KECCAK` row of a step that executes** sends, up to order on every channel, the reads its
 flags make and the others as cancelled pairs. -/
-theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Vector K 4}
-    {otail ob8 ocap oout : K} {ox : Vector K 2} {f : KeccakFlags} {next : Registers K}
+theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fin 4 → K}
+    {otail ob8 ocap oout : K} {ox : Fin 2 → K} {f : KeccakFlags} {next : Registers K}
     (hexec : execute mem ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout ox f) = some next)
     (cnt : ℕ → K) (rbc : K) (data : ProverData K) (n : String) :
     (chanOf n (rowSends (opcodeComponent keccakTable) (Environment.fromArray
@@ -471,12 +473,13 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Ve
   have hfields :
       pc = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).pc ∧
       fp = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).fp ∧
-      om = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).om ∧
+      #v[om 0, om 1, om 2, om 3] =
+        (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).om ∧
       otail = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).otail ∧
       ob8 = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).ob8 ∧
       ocap = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).ocap ∧
       oout = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).oout ∧
-      ox = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).ox ∧
+      #v[ox 0, ox 1] = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).ox ∧
       rbc = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).rbc ∧
       keccakFlagWord f =
         (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).fword ∧
@@ -494,21 +497,24 @@ theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Ve
   have hvals := keccakItems_read hv hb rfl
   have hP := sendsOf_gated_perm pc fp (Registers.next ⟨pc, fp⟩) rbc
     (busEntry (.keccak om otail ob8 ocap oout ox f)) []
-    (withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W,
+    (withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout,
+          #v[ox 0, ox 1], fill, fill0, L, O, W,
           keccakCnt f cnt, rbc⟩ f))
   refine (chanOf_perm n ((List.Perm.of_eq (keccak_sends_gated pc fp fill1 om otail ob8 ocap oout
     ox fill fill0 L O W rbc f cnt data g1 g3)).trans hP)).trans (List.Perm.of_eq ?_)
   rw [List.nil_append, withCnts_on cnt mem.limbsAt 0 _ fun x hx h1 ↦ (hvals x hx h1).1,
     withCnts_off]
   simp only [readsOf, readAddrs, Nat.zero_add]
-  rw [← keccakItems_gates ⟨pc, fp, keccakFlagWord f, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W,
-          keccakCnt f cnt, rbc⟩ f, List.filter_map, List.map_map]
+  rw [show (keccakGates f).zip (keccakAddrs fp om otail ob8 ocap oout ox) =
+      (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap,
+        oout, #v[ox 0, ox 1], fill, fill0, L, O, W, keccakCnt f cnt, rbc⟩ f).map
+        (fun x ↦ (x.1, x.2.1)) from rfl, List.filter_map, List.map_map]
   rfl
 
 /-- **Every cell a `KECCAK` that executes reads is an address of the image**: the cells its row's
 gates make it read, which the bound row reads. -/
-theorem keccak_readAddrs_valid {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Vector K 4}
-    {otail ob8 ocap oout : K} {ox : Vector K 2} {f : KeccakFlags} {next : Registers K}
+theorem keccak_readAddrs_valid {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fin 4 → K}
+    {otail ob8 ocap oout : K} {ox : Fin 2 → K} {f : KeccakFlags} {next : Registers K}
     (hexec : execute mem ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout ox f) = some next) :
     ∀ a ∈ readAddrs mem fp (.keccak om otail ob8 ocap oout ox f), ∃ w, mem.read a = some w := by
   have hvals := keccakItems_read (keccakRowOf_valid mem pc fp om otail ob8 ocap oout ox f 0 1)

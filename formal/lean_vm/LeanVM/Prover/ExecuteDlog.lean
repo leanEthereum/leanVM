@@ -159,7 +159,7 @@ def OpOf : LeanIsaInstruction → Op → Prop
   | .keccak om otail ob8 ocap oout ox flags, .keccak ins out flags' =>
     flags' = flags ∧ g ^ out = oout ∧
       ∃ l : List ℕ, ins = l.toArray ∧
-        List.Forall₂ (fun c k ↦ g ^ k = keccakCellOffset om otail ob8 ocap ox c) (List.finRange 17) l
+        List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap ox c) (List.finRange 17) l
   | _, _ => False
 
 theorem decode_ok {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op) :

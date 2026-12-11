@@ -315,7 +315,7 @@ def Mem.link (m : Mem) (a b : Nat) : Mem :=
 /-! ## The run -/
 
 /-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s seventeen read cells
-(`keccakCellOffset`) and its first output cell, from `fp`. -/
+(`keccakInputCellOffset`) and its first output cell, from `fp`. -/
 inductive Op where
   | xor (a b c : Nat)
   | mul (a b c : Nat)
@@ -336,7 +336,7 @@ def decode : LeanIsaInstruction → Option Op
   | .deref o1 o2 o3 mode => return .deref (← offOf o1) (← offOf o2) (← offOf o3) mode
   | .jump c d f => return .jump (← offOf c) (← offOf d) (← offOf f)
   | .keccak om otail ob8 ocap oout ox flags => do
-    let ins ← (List.finRange 17).mapM fun c ↦ offOf (keccakCellOffset om otail ob8 ocap ox c)
+    let ins ← (List.finRange 17).mapM fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap ox c)
     return .keccak ins.toArray (← offOf oout) flags
 
 /-- The program and advice, tabulated. -/

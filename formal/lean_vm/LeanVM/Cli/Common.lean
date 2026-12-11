@@ -117,7 +117,7 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do
     let flags ← keccakFlagsOf? (x 11)
-    some (.keccak #v[x 1, x 2, x 3, x 4] (x 5) (x 6) (x 7) (x 8) #v[x 9, x 10] flags)
+    some (.keccak (quad (x 1) (x 2) (x 3) (x 4)) (x 5) (x 6) (x 7) (x 8) (pair (x 9) (x 10)) flags)
 
 /-- The program a bytecode table encodes: `16 · 2^logSize` words, word `i + 2^logSize · s` slot
 `s` of instruction `i`; checked to re-encode to the same words. -/

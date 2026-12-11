@@ -61,9 +61,10 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
   | .deref o1 o2 o3 mode => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3) mode
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
-      .keccak #v[addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex m3]
+      .keccak
+        (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
         (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) (addressOfIndex out)
-        #v[addressOfIndex x0, addressOfIndex x1] flags
+        (pair (addressOfIndex x0) (addressOfIndex x1)) flags
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :

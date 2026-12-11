@@ -134,7 +134,7 @@ def addrsIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) 
   | .setConstant o _ => [fp * o]
   | .deref o1 o2 o3 _ => [fp * o1, (limbsIn memIdx img (fp * o1))[0] * o2, fp * o3]
   | .keccak om otail ob8 ocap oout ox flags =>
-      (List.finRange 17).map (fun c ↦ fp * keccakCellOffset om otail ob8 ocap ox c) ++
+      (List.finRange 17).map (fun c ↦ fp * keccakInputCellOffset om otail ob8 ocap ox c) ++
         (List.range flags.written).map fun k ↦ fp * (g ^ k * oout)
 
 /-- The counts of a sequence of reads: each read gets its cell's counter, which then steps by
@@ -194,13 +194,13 @@ def rowIn (memIdx : Std.HashMap UInt64 Nat) {κ : Nat} (img : MemoryImage κ) (p
       (limbsIn memIdx img (fp * of))[0], c 0, c 1, c 2, rbc,
       if vc = 0 then 0 else vc⁻¹, if vc = 0 then 0 else 1]
   | .keccak om otail ob8 ocap oout ox f =>
-    let cells := (readCells (readIn memIdx img) fp (keccakCellOffset om otail ob8 ocap ox)).getD
-      fun _ ↦ 0
+    let cells :=
+      (readCells (readIn memIdx img) fp (keccakInputCellOffset om otail ob8 ocap ox)).getD fun _ ↦ 0
     let input := (keccakInput f cells).getD (Vector.replicate 25 0)
     let (fill, fill0, fill1) := keccakFills f cells ((readIn memIdx img (fp * oout)).getD 0)
       ((readIn memIdx img (fp * (g * oout))).getD 0)
-    #[pc, fp, keccakFlagWord f, fill1, om[0], om[1], om[2], om[3], otail, ob8, ocap, oout, ox[0],
-        ox[1], fill, fill0] ++ Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
+    #[pc, fp, keccakFlagWord f, fill1, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0, ox 1,
+        fill, fill0] ++ Array.ofFn (fun l : Fin 25 ↦ laneK input l) ++
       outputWordsK (keccakF1600 input) ++
       ((inputWords input (keccakFlagWord f).lane fill1.lane).map K.ofLane).toArray ++
       Array.ofFn (fun j : Fin keccakCounts ↦ c j) ++ #[rbc]

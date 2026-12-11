@@ -289,9 +289,9 @@ theorem readCells_eq {read : K → Option E} {fp : K} {offset : Fin 17 → K} {f
 
 /-- **A `KECCAK` is a step of the ISA** on a reader that reads its cells' words `cells`, which
 form an input, and that reads its output back. -/
-theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Vector K 4} {otail ob8 ocap : K}
-    {ox : Vector K 2} {f : KeccakFlags} {cells : Fin 17 → E} {output : KeccakState}
-    (hc : readCells rd (g ^ fp) (keccakCellOffset om otail ob8 ocap ox) = some cells)
+theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Fin 4 → K} {otail ob8 ocap : K}
+    {ox : Fin 2 → K} {f : KeccakFlags} {cells : Fin 17 → E} {output : KeccakState}
+    (hc : readCells rd (g ^ fp) (keccakInputCellOffset om otail ob8 ocap ox) = some cells)
     (hin : kOutput cells f = some output) (hout : KOut rd fp out f output) :
     executeWith rd ⟨g ^ pc, g ^ fp⟩ (.keccak om otail ob8 ocap (g ^ out) ox f) =
       some ⟨g ^ (pc + 1), g ^ fp⟩ := by
@@ -314,8 +314,8 @@ theorem keccak_exec {rd : K → Option E} {pc fp out : ℕ} {om : Vector K 4} {o
     simp only [guard_some h, Option.bind_some, Option.pure_def]
 
 /-- A `KECCAK` step moves to the next instruction. -/
-theorem executeWith_keccak_next {rd : K → Option E} {r r' : Registers K} {om : Vector K 4}
-    {otail ob8 ocap oout : K} {ox : Vector K 2} {f : KeccakFlags}
+theorem executeWith_keccak_next {rd : K → Option E} {r r' : Registers K} {om : Fin 4 → K}
+    {otail ob8 ocap oout : K} {ox : Fin 2 → K} {f : KeccakFlags}
     (h : executeWith rd r (.keccak om otail ob8 ocap oout ox f) = some r') : r' = r.next := by
   unfold executeWith at h
   simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def] at h
@@ -346,9 +346,9 @@ theorem keccak_mem {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {f : Kecc
     fun x hx ↦ hle2.get _ _ (hW.2.2 x hx), rfl, rfl, rfl⟩
 
 /-- **A successful `KECCAK` is a step of the ISA.** -/
-theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {om : Vector K 4}
-    {otail ob8 ocap : K} {ox : Vector K 2} {l : List ℕ}
-    (hl : List.Forall₂ (fun c k ↦ g ^ k = keccakCellOffset om otail ob8 ocap ox c)
+theorem keccak_spec {C : Ctx} {s s' : St} {out : ℕ} {f : KeccakFlags} {om : Fin 4 → K}
+    {otail ob8 ocap : K} {ox : Fin 2 → K} {l : List ℕ}
+    (hl : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap ox c)
       (List.finRange 17) l)
     (hs : s.Good) (hfp : s.fp < maxCells) (hpc : s.pc < C.ops.size)
     (e : runOp C s (.keccak l.toArray out f) = .ok s') :

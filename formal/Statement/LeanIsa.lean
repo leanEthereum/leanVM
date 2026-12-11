@@ -135,6 +135,13 @@ structure KeccakFlags extends KeccakFlagBits where
   valid : toKeccakFlagBits.valid = true := by decide
   deriving DecidableEq
 
+/-- The four values `a, b, c, d` on `Fin 4`: a `KECCAK` instruction's offsets. -/
+def quad {α : Type} (a b c d : α) : Fin 4 → α := fun i ↦
+  if i.val = 0 then a else if i.val = 1 then b else if i.val = 2 then c else d
+
+/-- The two values `a, b` on `Fin 2`: a `KECCAK` instruction's value-slot offsets. -/
+def pair {α : Type} (a b : α) : Fin 2 → α := fun i ↦ if i.val = 0 then a else b
+
 inductive LeanIsaInstruction
   /-- `[o_C] = [o_A] + [o_B]`. -/
   | xor (oA oB oC : K)
@@ -147,9 +154,10 @@ inductive LeanIsaInstruction
   | deref (o1 o2 o3 : K) (mode : DerefMode)
   /-- `[o_c]`, `[o_d]`, `[o_f]` are in `K`; jump to `([o_d], [o_f])` if `[o_c] ≠ 0`. -/
   | jump (oc od of : K)
-  /-- One Keccak-f[1600] permutation of the input its seventeen cells form (`keccakCellOffset`,
-  `keccakInput`); its output's cells from `[o_out]` are those `flags` name (`executeWith`). -/
-  | keccak (om : Vector K 4) (otail ob8 ocap oout : K) (ox : Vector K 2) (flags : KeccakFlags)
+  /-- One Keccak-f[1600] permutation of the input its seventeen cells form
+  (`keccakInputCellOffset`, `keccakInput`); its output's cells from `[o_out]` are those `flags`
+  name (`executeWith`). -/
+  | keccak (om : Fin 4 → K) (otail ob8 ocap oout : K) (ox : Fin 2 → K) (flags : KeccakFlags)
   deriving DecidableEq
 
 def LeanIsaInstruction.opcode : LeanIsaInstruction → Opcode
@@ -219,10 +227,14 @@ def outputValue (output : KeccakState) : List UInt8 :=
 /-- The offset of cell `c`: `o_m₀, …, o_m₃`, then `g^k · o_tail` for the message cell
 `4 + k`, then `o_b8`, then `g^k · o_cap` for the capacity cell `9 + k`, then `g^k · o_x₀` for the
 slot cell `13 + k` and `g^k · o_x₁` for the slot cell `15 + k`. -/
-def keccakCellOffset (om : Vector K 4) (otail ob8 ocap : K) (ox : Vector K 2) (c : Fin 17) : K :=
-  if h : c.val < 4 then om[c.val] else if c.val < 8 then g ^ (c.val - 4) * otail
-  else if c.val = 8 then ob8 else if c.val < 13 then g ^ (c.val - 9) * ocap
-  else if c.val < 15 then g ^ (c.val - 13) * ox[0] else g ^ (c.val - 15) * ox[1]
+def keccakInputCellOffset (om : Fin 4 → K) (otail ob8 ocap : K) (ox : Fin 2 → K)
+    (c : Fin 17) : K :=
+  if h : c.val < 4 then om ⟨c.val, h⟩
+  else if c.val < 8 then g ^ (c.val - 4) * otail
+  else if c.val = 8 then ob8
+  else if c.val < 13 then g ^ (c.val - 9) * ocap
+  else if c.val < 15 then g ^ (c.val - 13) * ox 0
+  else g ^ (c.val - 15) * ox 1
 
 /-- Read the seventeen words at the frame-relative offsets `offset c`; `none` if a read fails. -/
 def readCells (read : K → Option E) (fp : K) (offset : Fin 17 → K) : Option (Fin 17 → E) :=
@@ -317,7 +329,7 @@ def executeWith (read : K → Option E) (registers : Registers K) :
     guard (IsInK c ∧ IsInK d ∧ IsInK f)
     pure (if c = 0 then registers.next else ⟨d.limb 0, f.limb 0⟩)
   | .keccak om otail ob8 ocap oout ox f => do
-    let cells ← readCells read registers.fp (keccakCellOffset om otail ob8 ocap ox)
+    let cells ← readCells read registers.fp (keccakInputCellOffset om otail ob8 ocap ox)
     let input ← keccakInput f cells
     let output := keccakF1600 input
     match f.place with
@@ -439,7 +451,7 @@ def busEntry : LeanIsaInstruction → Vector K 13
         0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .keccak om otail ob8 ocap oout ox flags =>
-      #v[Opcode.keccak.busCode, om[0], om[1], om[2], om[3], otail, ob8, ocap, oout, ox[0], ox[1],
+      #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0, ox 1,
         keccakFlagWord flags, 0]
 
 /-- The sixteen slots of an instruction (specification §8.1): the entry at slots 3 to 15, zero

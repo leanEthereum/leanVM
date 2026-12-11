@@ -106,7 +106,7 @@ theorem decodable_of_offSmall {ins : OffsetInstruction} (h : offSmall ins = true
   | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
     simp only [offSmall, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
     refine ⟨fun c ↦ ?_, isOff_of h.2⟩
-    rw [keccakCellOffset_gpow]
+    rw [keccakInputCellOffset_gpow]
     refine isOff_of (h.1 _ ?_)
     rw [keccakIns]
     exact List.mem_map.mpr ⟨c.val, List.mem_range.mpr c.isLt, rfl⟩

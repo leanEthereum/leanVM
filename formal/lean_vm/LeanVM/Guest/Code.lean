@@ -33,7 +33,7 @@ of every function, by a proof that evaluates nothing but the one instruction ask
 
 A `KECCAK`'s seventeen read cells are at the offsets `keccakIns` (`m0..m3`, the run from `tail`,
 `b8`, the runs from `cap`, `x0` and `x1`) and the cells of its output run at `keccakOuts` (`out + k`,
-`k` below `keccakOutCount`); `keccakCellOffset_gpow` and `keccakOutOffset_gpow` turn the instruction's
+`k` below `keccakOutCount`); `keccakInputCellOffset_gpow` and `keccakOutOffset_gpow` turn the instruction's
 addresses into these offsets.
 -/
 
@@ -47,7 +47,7 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-- The frame offset of read cell `c < 17` of `OffsetInstruction.keccak m0 m1 m2 m3 tail b8 cap _ x0 x1`:
 `m0, …, m3`, then `tail + k` (`k < 4`), `b8`, then `cap + k` (`k < 4`), then `x0 + k` and `x1 + k`
-(`k < 2`) (`keccakCellOffset` in offset form, `keccakCellOffset_gpow`). -/
+(`k < 2`) (`keccakInputCellOffset` in offset form, `keccakInputCellOffset_gpow`). -/
 def keccakInOff (m0 m1 m2 m3 tail b8 cap x0 x1 c : ℕ) : ℕ :=
   if c = 0 then m0 else if c = 1 then m1 else if c = 2 then m2 else if c = 3 then m3
   else if c < 8 then tail + (c - 4) else if c = 8 then b8 else if c < 13 then cap + (c - 9)
@@ -91,13 +91,14 @@ def consecutive : ℕ → List CompiledFunction → ℕ → Bool
 
 /-- `KECCAK`'s read offsets in offset form: read cell `c` of the instruction
 `toLeanIsaInstruction` gives is at the frame offset `keccakInOff … c`. -/
-theorem keccakCellOffset_gpow (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) (c : Fin 17) :
-    keccakCellOffset #v[addressOfIndex m0, addressOfIndex m1, addressOfIndex m2,
-        addressOfIndex m3] (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap)
-        #v[addressOfIndex x0, addressOfIndex x1] c =
+theorem keccakInputCellOffset_gpow (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) (c : Fin 17) :
+    keccakInputCellOffset
+        (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
+        (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap)
+        (pair (addressOfIndex x0) (addressOfIndex x1)) c =
       addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val) := by
-  fin_cases c <;> simp [keccakCellOffset, keccakInOff, addressOfIndex, ← pow_succ', ← pow_add,
-    Nat.add_comm]
+  fin_cases c <;> simp [keccakInputCellOffset, quad, pair, keccakInOff, addressOfIndex, ← pow_succ',
+    ← pow_add, Nat.add_comm]
 
 /-- `KECCAK`'s write offsets in offset form: written cell `k` is at `out + k`. -/
 theorem keccakOutOffset_gpow (out k : ℕ) : g ^ k * addressOfIndex out = addressOfIndex (out +

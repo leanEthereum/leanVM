@@ -221,10 +221,21 @@ theorem vectorSet_price_le (s : KeccakState) (i : ℕ) (x : UInt64) (h : i < 25)
 
 /-! ### The cells -/
 
-/-- Cell `c`'s offset (`keccakCellOffset`): an operand, or a power of `g` times one. -/
-theorem cellOffset_price_le (om : Vector K 4) (otail ob8 ocap : K) (ox : Vector K 2) (c : Fin 17) :
-    keccakCellOffset.c0.price om otail ob8 ocap ox c ≤ 3500 := by
+/-- A value slot's index, `a < 2`. -/
+theorem finOfNat2_price_le {a : ℕ} (ha : a < 2) : Fin.ofNat.c1.price a ≤ 47 := by
+  have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by decide)
+  rw [Fin.ofNat.c1.price_eq]
+  price_omega
+
+/-- Cell `c`'s offset (`keccakInputCellOffset`): an operand, or a power of `g` times one, each
+operand read at a price `pom i` or `pox i` of at most `100`. -/
+theorem cellOffset_price_le (om : Fin 4 → K) {pom : Fin 4 → ℕ} (otail ob8 ocap : K)
+    (ox : Fin 2 → K) {pox : Fin 2 → ℕ} (hm : ∀ i, pom i ≤ 100) (hx : ∀ i, pox i ≤ 100)
+    (c : Fin 17) : keccakInputCellOffset.c0.price om pom otail ob8 ocap ox pox c ≤ 3600 := by
   have hc := c.isLt
+  have := hx 0; have := hx 1
+  have := finOfNat2_price_le (a := 0) (by decide)
+  have := finOfNat2_price_le (a := 1) (by decide)
   have h1 := powSq_price_le g 4 (c.val - 4) (by omega) (by omega)
   have h2 := powSq_price_le g 4 (c.val - 9) (by omega) (by omega)
   have h3 := powSq_price_le g 4 (c.val - 13) (by omega) (by omega)
@@ -239,8 +250,8 @@ theorem cellOffset_price_le (om : Vector K 4) (otail ob8 ocap : K) (ox : Vector 
   have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 9) (by omega) (by decide)
   have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 13) (by omega) (by decide)
   have := op_le_word (o := .truncatedSubtract) (a := c.val) (b := 15) (by omega) (by decide)
-  rw [keccakCellOffset.c0.price_eq]
-  split_ifs <;> kit_omega [run_atoms]
+  rw [keccakInputCellOffset.c0.price_eq]
+  split_ifs with h0 <;> (try have := hm ⟨c.val, h0⟩) <;> kit_omega [run_atoms]
 
 /-- **A `KECCAK` step's cells** over `cs`: each read, the cells rebuilt as an array. -/
 theorem readCellsD_price_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
@@ -306,9 +317,9 @@ theorem stateOfCells_price_le (cells : Fin 13 → E) {pcells : Fin 13 → ℕ} {
   kit_omega [run_atoms]
 
 /-- A slot cell's index, `c < 17`. -/
-theorem finOfNat17_price_le {a : ℕ} (ha : a < 17) : Fin.ofNat.c1.price a ≤ 100 := by
+theorem finOfNat17_price_le {a : ℕ} (ha : a < 17) : Fin.ofNat.c2.price a ≤ 100 := by
   have := op_le_word (o := .modulo) (a := a) (b := 17) (by omega) (by decide)
-  rw [Fin.ofNat.c1.price_eq]
+  rw [Fin.ofNat.c2.price_eq]
   kit_omega [run_atoms]
 
 /-- Under `val`, the value slots' stage: eight slot limbs (each cell read twice), five lanes
@@ -512,9 +523,9 @@ theorem derefSource_price_le (mode : DerefMode) (r : Registers K) (v : E) :
 /-- A `KECCAK` step: its cells read, its input, Keccak-f, its output checked. -/
 theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : TableBelow d tagMem B)
     (hκ : κ < 64) (mem : Vector E (2 ^ κ)) (r : Registers K)
-    (om : Vector K 4) (otail ob8 ocap oout : K) (ox : Vector K 2) (flags : KeccakFlags)
+    (om : Fin 4 → K) (otail ob8 ocap oout : K) (ox : Fin 2 → K) (flags : KeccakFlags)
     (cells : Fin 17 → E) (s : KeccakState) :
-    readCellsD.c0.price d κ mem r.fp (keccakCellOffset om otail ob8 ocap ox)
+    readCellsD.c0.price d κ mem r.fp (keccakInputCellOffset om otail ob8 ocap ox)
           (fun c ↦ execDC.lam0.price om otail ob8 ocap ox c + capture 5) KConsts.std.cells ≤
         320000 ∧
       keccakInputD.c0.price flags cells (fun a ↦ execDC.lam1.price cells a + capture 1) ≤
@@ -523,10 +534,14 @@ theorem execKeccak_parts_le {d : Dict} {κ B : ℕ} (hB : B < 2 ^ 64) (hd : Tabl
       keccakOutD.c0.price d KConsts.std κ mem r.fp oout flags
           (keccakFD KConsts.std.pi KConsts.std.rho KConsts.std.rc s) ≤ 135000 := by
   refine ⟨?_, ?_, ?_, keccakOutD_price_le hB hd hκ mem r.fp oout flags _⟩
-  · have h := readCellsD_price_le hB hd hκ mem r.fp (keccakCellOffset om otail ob8 ocap ox)
-      (poffset := fun c ↦ execDC.lam0.price om otail ob8 ocap ox c + capture 5) (P := 3800)
+  · have h := readCellsD_price_le hB hd hκ mem r.fp (keccakInputCellOffset om otail ob8 ocap ox)
+      (poffset := fun c ↦ execDC.lam0.price om otail ob8 ocap ox c + capture 5) (P := 3900)
       (fun c ↦ by
-        have := cellOffset_price_le om otail ob8 ocap ox c
+        have := cellOffset_price_le om otail ob8 ocap ox
+          (pom := fun a ↦ execDC.lam0.lam0.price om a + capture 1)
+          (pox := fun a ↦ execDC.lam0.lam1.price ox a + capture 1)
+          (fun i ↦ by simp only [execDC.lam0.lam0.price_eq]; kit_omega [run_atoms])
+          (fun i ↦ by simp only [execDC.lam0.lam1.price_eq]; kit_omega [run_atoms]) c
         simp only [execDC.lam0.price_eq]; kit_omega [run_atoms]) (List.finRange 17)
     simp only [List.length_finRange] at h
     exact h.trans (by norm_num)
@@ -674,7 +689,7 @@ theorem memoryImage_price_le {lay : LayoutLite} (hs : RunShape lay) {μ : ℕ}
 theorem word01_price_le (p : PublicInput) :
     PublicInput.word0.c0.price p ≤ 400 ∧ PublicInput.word1.c0.price p ≤ 400 := by
   rw [PublicInput.word0.c0.price_eq, PublicInput.word1.c0.price_eq]
-  simp only [Fin.ofNat.c2.price_eq]
+  simp only [Fin.ofNat.c0.price_eq]
   bound_ops
   constructor <;> kit_omega [run_atoms]
 

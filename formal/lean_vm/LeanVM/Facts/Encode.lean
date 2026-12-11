@@ -89,7 +89,7 @@ theorem encode_keccakFlags (f : KeccakFlags) :
 @[simp] theorem encode_jump (c d f : K) :
     encode (LeanIsaInstruction.jump c d f) = 4 :: encode (c, d, f) := rfl
 
-@[simp] theorem encode_keccak (om : Vector K 4) (t b c o : K) (x : Vector K 2)
+@[simp] theorem encode_keccak (om : Fin 4 → K) (t b c o : K) (x : Fin 2 → K)
     (f : KeccakFlags) :
     encode (LeanIsaInstruction.keccak om t b c o x f) = 5 :: encode (om, t, b, c, o, x, f) :=
   rfl

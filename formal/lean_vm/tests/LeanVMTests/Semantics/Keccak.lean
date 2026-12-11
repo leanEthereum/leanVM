@@ -62,8 +62,8 @@ def memoryOf (words : List (Nat × E)) (a : K) : Option E :=
 
 /-- The `KECCAK` with the flags `f`. -/
 def ins (f : KeccakFlags) : LeanIsaInstruction :=
-  .keccak (Vector.ofFn fun i ↦ addressOfIndex (2 + i.val)) (addressOfIndex 6) (addressOfIndex 10)
-    (addressOfIndex 11) (addressOfIndex 20) #v[addressOfIndex 15, addressOfIndex 17] f
+  .keccak (fun i ↦ addressOfIndex (2 + i.val)) (addressOfIndex 6) (addressOfIndex 10)
+    (addressOfIndex 11) (addressOfIndex 20) (pair (addressOfIndex 15) (addressOfIndex 17)) f
 
 /-- The seventeen cells: thirteen state cells, then the slots' four cells, zero past `slots`'s
 end. -/

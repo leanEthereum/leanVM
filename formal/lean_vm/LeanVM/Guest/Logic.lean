@@ -225,7 +225,7 @@ theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : in
     simp only [execute, executeWith, OffsetInstruction.toLeanIsaInstruction, Holds, KeccakWritesAt]
     cases f.place <;>
       simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some_iff,
-        readCells_eq_some_iff, keccakCellOffset_gpow, keccakOutOffset_gpow, hg, hnext, Option.pure_def,
+        readCells_eq_some_iff, keccakInputCellOffset_gpow, keccakOutOffset_gpow, hg, hnext, Option.pure_def,
         Option.some.injEq, exists_const]
     all_goals
       simp only [exists_and_right, ← and_assoc]
