@@ -5,6 +5,7 @@ public import XmssSecurity.PackedBounds
 public import XmssSecurity.Correctness
 public import LeanXmss.PrunedCorrectness
 public import XmssSecurity.PrunedWitness
+public import XmssSecurity.PrunedHashReplay
 public import XmssSecurity.SigningFailure.Adaptive
 public import Common.WithHash
 
@@ -28,7 +29,11 @@ and the authentication path.
 `packed_setup_bound` counts key generation together with direct queries.
 `LeanXmss.Correctness.verify_of_sign` covers successful signatures for every permutation function.
 `LeanXmss.SigningFailure.pr_adaptive_sign_none_le` bounds signing failure after a randomized,
-adaptive choice of key, leaf and message on the shared permutation. -/
+adaptive choice of key, leaf and message on the shared permutation.
+
+For a contiguous range key, `LeanXmss.Pruned.pr_exteriorGameOfKey_le` bounds acceptance outside
+the range by `(q + 33)/2^144` after adaptive signing. Its SHAKE derivations are fixed before
+the independent Keccak-256 random oracle. -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security

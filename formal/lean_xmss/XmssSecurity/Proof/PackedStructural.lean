@@ -105,6 +105,17 @@ theorem fresh_structural_rate (p : PublicParameter) (x : HashInput) (target : St
   · simp only [show ∀ w : HashOutput, (∃ site, AtSite p site x ∧ w.extractLsb' 0 144 = target site) ↔ False from
       fun _ ↦ ⟨fun ⟨s,hs,_⟩ ↦ present ⟨s,hs⟩, False.elim⟩,prEvent_false,zero_le]
 
+/-- A cached answer at an eligible input matches the reference digest for its site. -/
+def SiteMatch (p : PublicParameter) (allow : StructuralSite → HashInput → Prop)
+    (target : StructuralSite → Digest) (c : HashSpec.QueryCache) : Prop :=
+  ∃ x site w, AtSite p site x ∧ allow site x ∧ c x = some w ∧ w.extractLsb' 0 144 = target site
+
+/-- Only inputs at eligible sites incur a query charge. -/
+noncomputable def siteFee (p : PublicParameter) (allow : StructuralSite → HashInput → Prop) :
+    (unifSpec + HashSpec).Domain → Nat
+  | .inl _ => 0
+  | .inr x => by classical exact if ∃ site, AtSite p site x ∧ allow site x then 1 else 0
+
 /-- A distinct input at a structural site with a cached reply matching the
 designated digest for that site. -/
 def CacheHit (p : PublicParameter) (honest : StructuralSite → HashInput)
@@ -124,10 +135,10 @@ theorem collisionFee_honest (p : PublicParameter) (honest : StructuralSite → H
   rintro ⟨b,atB,ne⟩
   exact ne (congrArg honest (structuralSite_unique addr atB))
 
-private theorem cache_update {p : PublicParameter} {honest : StructuralSite → HashInput}
-    {target : StructuralSite → Digest} {c : HashSpec.QueryCache} (clean : ¬ CacheHit p honest target c)
-    {x : HashInput} {w : HashOutput} (hit : CacheHit p honest target (c.cacheQuery x w)) :
-    ∃ site, AtSite p site x ∧ x ≠ honest site ∧ w.extractLsb' 0 144 = target site := by
+private theorem site_update {p : PublicParameter} {allow : StructuralSite → HashInput → Prop}
+    {target : StructuralSite → Digest} {c : HashSpec.QueryCache} (clean : ¬ SiteMatch p allow target c)
+    {x : HashInput} {w : HashOutput} (hit : SiteMatch p allow target (c.cacheQuery x w)) :
+    ∃ site, AtSite p site x ∧ allow site x ∧ w.extractLsb' 0 144 = target site := by
   obtain ⟨y,s,v,addr,ne,has,matchVal⟩ := hit
   by_cases same : y = x
   · subst y
@@ -135,11 +146,11 @@ private theorem cache_update {p : PublicParameter} {honest : StructuralSite → 
     exact ⟨s,addr,ne,eq ▸ matchVal⟩
   · exact (clean ⟨y,s,v,addr,ne,by simpa [same] using has,matchVal⟩).elim
 
-private theorem step_hit (p : PublicParameter) (honest : StructuralSite → HashInput)
-    (target : StructuralSite → Digest) (c : HashSpec.QueryCache) (clean : ¬ CacheHit p honest target c)
+private theorem step_match (p : PublicParameter) (allow : StructuralSite → HashInput → Prop)
+    (target : StructuralSite → Digest) (c : HashSpec.QueryCache) (clean : ¬ SiteMatch p allow target c)
     (t : (unifSpec + HashSpec).Domain) :
-    Pr{let z ← (HashSpec.romImpl t).run c}[CacheHit p honest target z.2] ≤
-      (collisionFee p honest t : ℝ≥0∞) / 2^144 := by
+    Pr{let z ← (HashSpec.romImpl t).run c}[SiteMatch p allow target z.2] ≤
+      (siteFee p allow t : ℝ≥0∞) / 2^144 := by
   classical
   cases t with
   | inl n =>
@@ -151,17 +162,42 @@ private theorem step_hit (p : PublicParameter) (honest : StructuralSite → Hash
     | some v => rw [roStep_of_some hx]; simp [clean]
     | none =>
       rw [roStep_of_none hx,bind_pure_comp,prEvent_map]
-      by_cases eligible : ∃ site, AtSite p site x ∧ x ≠ honest site
-      · simp only [collisionFee,ite_eq_left eligible,Nat.cast_one]
+      by_cases eligible : ∃ site, AtSite p site x ∧ allow site x
+      · simp only [siteFee,ite_eq_left eligible,Nat.cast_one]
         refine (prEvent_mono _ _ _ ?_).trans (fresh_structural_rate p x target)
         intro w hit
-        obtain ⟨s,loc,_,eq⟩ := cache_update clean hit
+        obtain ⟨s,loc,_,eq⟩ := site_update clean hit
         exact ⟨s,loc,eq⟩
-      · have misses (w : HashOutput) : ¬ CacheHit p honest target (c.cacheQuery x w) := by
+      · have misses (w : HashOutput) : ¬ SiteMatch p allow target (c.cacheQuery x w) := by
           intro hit
-          obtain ⟨s,loc,ne,_⟩ := cache_update clean hit
+          obtain ⟨s,loc,ne,_⟩ := site_update clean hit
           exact eligible ⟨s,loc,ne⟩
         simp [misses]
+
+/-- With fixed reference data and a clean initial cache, an adaptive caller
+paying at most `n` site fees over its whole run creates a match with
+probability at most `n/2^144`. Repeated queries share the same cache. -/
+theorem pr_site_match_le {α : Type} (p : PublicParameter) (allow : StructuralSite → HashInput → Prop)
+    (target : StructuralSite → Digest) (caller : OracleComp (unifSpec + HashSpec) α) (c : HashSpec.QueryCache)
+    (n : Nat) (clean : ¬ SiteMatch p allow target c) (budget : QueryCostAtMost caller (siteFee p allow) n) :
+    Pr{let z ← (simulateQ HashSpec.romImpl caller).run c}[SiteMatch p allow target z.2] ≤
+      (n : ℝ≥0∞)/2^144 := by
+  induction caller using OracleComp.inductionOn generalizing n c with
+  | pure v => simp [clean]
+  | query_bind t k ih =>
+    obtain ⟨enough,tail⟩ := (isWeightBound_query_bind_iff ..).mp budget
+    rw [simulateQ_bind,simulateQ_spec_query,StateT.run_bind]
+    refine (prEvent_bind_le_prEvent_add _ _ (fun z ↦ SiteMatch p allow target z.2) _
+      (ε := ((n-siteFee p allow t : Nat) : ℝ≥0∞)/2^144)
+      (fun z hz ↦ ih z.1 z.2 _ hz (tail z.1))).trans ?_
+    refine (add_le_add (step_match p allow target c clean t) le_rfl).trans_eq ?_
+    rw [← ENNReal.add_div,← Nat.cast_add,Nat.add_sub_of_le enough]
+
+private theorem cache_update {p : PublicParameter} {honest : StructuralSite → HashInput}
+    {target : StructuralSite → Digest} {c : HashSpec.QueryCache} (clean : ¬ CacheHit p honest target c)
+    {x : HashInput} {w : HashOutput} (hit : CacheHit p honest target (c.cacheQuery x w)) :
+    ∃ site, AtSite p site x ∧ x ≠ honest site ∧ w.extractLsb' 0 144 = target site :=
+  site_update clean hit
 
 /-- With fixed reference data and a clean initial cache, an adaptive caller
 paying at most `n` structural fees over its whole run creates a collision with
@@ -170,17 +206,8 @@ theorem pr_structural_cache_hit_le {α : Type} (p : PublicParameter) (honest : S
     (target : StructuralSite → Digest) (caller : OracleComp (unifSpec + HashSpec) α) (c : HashSpec.QueryCache)
     (n : Nat) (clean : ¬ CacheHit p honest target c) (budget : QueryCostAtMost caller (collisionFee p honest) n) :
     Pr{let z ← (simulateQ HashSpec.romImpl caller).run c}[CacheHit p honest target z.2] ≤
-      (n : ℝ≥0∞)/2^144 := by
-  induction caller using OracleComp.inductionOn generalizing n c with
-  | pure v => simp [clean]
-  | query_bind t k ih =>
-    obtain ⟨enough,tail⟩ := (isWeightBound_query_bind_iff ..).mp budget
-    rw [simulateQ_bind,simulateQ_spec_query,StateT.run_bind]
-    refine (prEvent_bind_le_prEvent_add _ _ (fun z ↦ CacheHit p honest target z.2) _
-      (ε := ((n-collisionFee p honest t : Nat) : ℝ≥0∞)/2^144)
-      (fun z hz ↦ ih z.1 z.2 _ hz (tail z.1))).trans ?_
-    refine (add_le_add (step_hit p honest target c clean t) le_rfl).trans_eq ?_
-    rw [← ENNReal.add_div,← Nat.cast_add,Nat.add_sub_of_le enough]
+      (n : ℝ≥0∞)/2^144 :=
+  pr_site_match_le p _ target caller c n clean budget
 
 end LeanXmss.VerifierWitness
 end
