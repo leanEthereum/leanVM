@@ -13,8 +13,10 @@ row's address: `48 f7 f6` at `0x400535` and `0x400802`, `f7 f6` at `0x40053e`. E
 row's `Sized` size, and `objdump` must decode the reassembled bytes into one instruction per row.
 `replay/check-image.py` checks the same linked bytes, by their SHA-256, in the GNU ld and LLD images.
 
-Two controls each change one row: `div %ecx` in place of `div %esi` at `0x40053e`, and the 32-bit `div %esi`
-in place of `div %rsi` at `0x400802`. Each must fail the comparison and change only its own row's bytes. The
+Three controls each change one row and fail the comparison for one reason. Two change the bytes and keep the
+size check passing: `div %ecx` in place of `div %esi` at `0x40053e`, and the 32-bit `div %esi`, of size two,
+in place of `div %rsi` at `0x400802`. Each must change only its own row's bytes. The third gives the row
+`div %esi` at `0x40053e` the size three: the bytes stay the linked ones, and only the size check fails. The
 replay does not check the binutils version: a different assembler can make the comparison fail, not pass with
 different bytes.
 -/
@@ -88,15 +90,20 @@ private def replaceRow (rows : List (Int64 × Kraken.Sized Directive)) (pc : Int
   let some index := rows.findIdx? (·.1 == pc) | throw (IO.userError s!"Missing row at {pc}")
   return (rows.set index (pc, instruction), index)
 
+/-- Replaces one row, and checks that the comparison rejects it and that the bytes change in that row only
+(`sameBytes = false`) or not at all (`sameBytes = true`). -/
 private def checkControl (directory : System.FilePath) (assembled : List (List UInt8)) (pc : Int64)
-    (instruction : Kraken.Sized Directive) (description : String) : IO Unit := do
+    (instruction : Kraken.Sized Directive) (sameBytes : Bool) (description : String) : IO Unit := do
   let (rows, index) ← replaceRow divRows pc instruction
   let (changed, _) ← assembleRows directory rows
-  unless changedOnlyRow changed assembled index do
+  if sameBytes then
+    unless changed == assembled do
+      throw (IO.userError s!"The {description} must leave the bytes unchanged")
+  else unless changedOnlyRow changed assembled index do
     throw (IO.userError s!"The {description} must change only its own row")
   if matchesLinked rows changed then
     throw (IO.userError s!"The {description} must not match the linked bytes")
-  IO.println s!"The {description} is rejected and changes only its own row."
+  IO.println s!"The {description} is rejected."
 
 private def replayDivEncoding : IO Unit := IO.FS.withTempDir fun directory => do
   let (assembled, count) ← assembleRows directory divRows
@@ -105,10 +112,14 @@ private def replayDivEncoding : IO Unit := IO.FS.withTempDir fun directory => do
   unless matchesLinked divRows assembled do
     throw (IO.userError "Reassembled divide rows differ from the linked bytes")
   IO.println s!"All {divRows.length} printed divide rows match the linked bytes at their addresses."
-  checkControl directory assembled 0x40053e ⟨⸨dir| divl %ecx⸩, 2⟩ "divisor ECX in place of ESI"
-  checkControl directory assembled 0x400802 ⟨⸨dir| divl %esi⸩, 3⟩ "32-bit divide in place of the 64-bit one"
+  checkControl directory assembled 0x40053e ⟨⸨dir| divl %ecx⸩, 2⟩ false
+    "divisor ECX in place of ESI, which changes only its row's bytes,"
+  checkControl directory assembled 0x400802 ⟨⸨dir| divl %esi⸩, 2⟩ false
+    "32-bit divide in place of the 64-bit one, which changes only its row's bytes,"
+  checkControl directory assembled 0x40053e ⟨⸨dir| divl %esi⸩, 3⟩ true
+    "size three for `div %esi`, with the linked bytes,"
 
 end StackOffsetsX64.DivSteps
 
-/-- Runs the divide rows' encoding comparison and its two controls, and fails on the first mismatch. -/
+/-- Runs the divide rows' encoding comparison and its three controls, and fails on the first mismatch. -/
 public def main : IO Unit := StackOffsetsX64.DivSteps.replayDivEncoding
