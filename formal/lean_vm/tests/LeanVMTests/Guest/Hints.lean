@@ -56,7 +56,7 @@ test_runs runs := [
     get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]] &&
     get "fiat_shamir_iv" == [digestCells iv] &&
     get "signers_split" == [[count 0, count 0, count 1]] &&
-    get "claims" == [digestCells (LeanXmssClaim.toClaim (key, message))] &&
+    get "claims" == [(LeanXmssClaim.toClaim (key, message)).toList] &&
     get "raw_index" == [[count 0]] &&
     get "leaf_defer" == [[5]] &&
     -- No blob matrix and no child: the node publishes its own slot, zeros.

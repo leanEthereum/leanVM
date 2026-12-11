@@ -281,11 +281,11 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
     (by decide +kernel)
 
 /-- `main`'s `KECCAK`, a plain digest in the even layout: the DA claim it checks directly
-(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[78]`. -/
-example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 115)) =
-    some (OffsetInstruction.keccak 73 74 75 81 80 85 81 78 81 81
+(`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[82]`. -/
+example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 119)) =
+    some (OffsetInstruction.keccak 77 78 79 85 84 89 85 82 85 85
         (.ofBits { outTwo := true })).toLeanIsaInstruction :=
-  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 115) (by decide +kernel) rfl
+  guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 119) (by decide +kernel) rfl
     (by decide +kernel)
 
 /-- The first instruction of the program, in `__jump_tables`: `SET fp[Data.mainCells]`, the jump
@@ -1465,7 +1465,7 @@ end LeanVMTests.Guest.Value
   `chain_absorb` and `final_chain` describe them (block `k` reading the padded cells from `17k / 2`
   in the layout `inLayout k`, added to the state before it) on messages of every shape the guest
   hashes: lengths `0`, `48`, `64`, `80`, `128` (one block), `136`, `272`, `292` (ending four bytes
-  into a cell), `1088` (a claim group, whole blocks) and `2000`; its output cells are
+  into a cell), `1360` (a claim group, whole blocks) and `2000`; its output cells are
   `digestHalves (keccak256 message)`. A nonzero byte past `len` in the last cell breaks it (the
   hypothesis `hz` is needed).
 * `padCells_bytes` on the same shapes; the `state=` continuation after a whole-block prefix.
@@ -1527,7 +1527,7 @@ def msgCells (len : ℕ) : List E :=
 def msg (len : ℕ) : List UInt8 := (cellsBytes (msgCells len)).take len
 
 /-- The lengths the guest hashes. -/
-def lens : List ℕ := [0, 48, 64, 80, 128, 136, 272, 292, 1088, 2000]
+def lens : List ℕ := [0, 48, 64, 80, 128, 136, 272, 292, 1360, 2000]
 
 -- The bytes past `len` are zero, and `len` fits.
 #guard lens.all fun len ↦ (cellsBytes (msgCells len)).drop len |>.all (· = 0)
@@ -1550,16 +1550,16 @@ def lens : List ℕ := [0, 48, 64, 80, 128, 136, 272, 292, 1088, 2000]
 
 /-! ### `state=` after a whole-block prefix (`claim_list_digest`) -/
 
--- A claim group of `68` cells (`1088` bytes, eight blocks) absorbed with `final=0`, then the
+-- A claim group of `85` cells (`1360` bytes, ten blocks) absorbed with `final=0`, then the
 -- rest with the default `final`: the digest of the concatenation.
 #guard
-  let pre := msgCells 1088
-  let st := chain pre zeroState 8
+  let pre := msgCells 1360
+  let st := chain pre zeroState 10
   outCells (chain (padCells (msgCells 80) 80) st 1) = digestHalves (keccak256 (cellsBytes pre ++ msg 80))
 -- `keccak_cells([0], digest, state=, len=0)`: the padding alone.
 #guard
-  let pre := msgCells 1088
-  let st := chain pre zeroState 8
+  let pre := msgCells 1360
+  let st := chain pre zeroState 10
   outCells (chain (padCells [0] 0) st 1) = digestHalves (keccak256 (cellsBytes pre))
 
 /-! ### The seed and the duplex -/
