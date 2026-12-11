@@ -122,44 +122,6 @@ theorem _root_.LeanVM.Node.SignatureClaimsHeld.sphincs_count_le
   have h := List.Subperm.count_le held.2.2.2 x
   simpa [List.count_append, List.count_flatten, Function.comp_def] using h
 
-/-- **What a declared leanXMSS claim says of its key and message**: a declared `claim.toClaim` is
-held by a raw signature on a claim with the same cells, which verifies, or by a child's entry, or
-by a raw signature on a claim with other cells and the same digest, a Keccak-256 collision. -/
-theorem _root_.LeanVM.Node.SignatureClaimsHeld.xmss_claim
-    (held : SignatureClaimsHeld statement witness) {claim : LeanXmssClaim}
-    (hmem : claim.toClaim ∈ statement.claims.xmss) :
-    (∃ raw ∈ witness.xmssSignatures, raw.1.cells = claim.cells ∧
-        LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∨
-      (∃ child ∈ witness.children, claim.toClaim ∈ child.statement.claims.xmss) ∨
-      ∃ raw ∈ witness.xmssSignatures,
-        raw.1.cells ≠ claim.cells ∧ cellsDigest raw.1.cells = cellsDigest claim.cells := by
-  obtain ⟨l, hperm, hsub⟩ := held.2.2.1
-  have h := hsub.subset (hperm.mem_iff.mpr hmem)
-  simp only [List.mem_append, List.mem_map, List.mem_flatten] at h
-  rcases h with ⟨raw, hraw, heq⟩ | ⟨_, ⟨child, hchild, rfl⟩, hin⟩
-  · by_cases hc : raw.1.cells = claim.cells
-    · exact .inl ⟨raw, hraw, hc, held.1 raw hraw⟩
-    · exact .inr (.inr ⟨raw, hraw, hc, heq⟩)
-  · exact .inr (.inl ⟨child, hchild, hin⟩)
-
-/-- Likewise for a declared leanSPHINCS claim. -/
-theorem _root_.LeanVM.Node.SignatureClaimsHeld.sphincs_claim
-    (held : SignatureClaimsHeld statement witness) {claim : LeanSphincsClaim}
-    (hmem : claim.toClaim ∈ statement.claims.sphincs) :
-    (∃ raw ∈ witness.sphincsSignatures, raw.1.cells = claim.cells ∧
-        Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∨
-      (∃ child ∈ witness.children, claim.toClaim ∈ child.statement.claims.sphincs) ∨
-      ∃ raw ∈ witness.sphincsSignatures,
-        raw.1.cells ≠ claim.cells ∧ cellsDigest raw.1.cells = cellsDigest claim.cells := by
-  obtain ⟨l, hperm, hsub⟩ := held.2.2.2
-  have h := hsub.subset (hperm.mem_iff.mpr hmem)
-  simp only [List.mem_append, List.mem_map, List.mem_flatten] at h
-  rcases h with ⟨raw, hraw, heq⟩ | ⟨_, ⟨child, hchild, rfl⟩, hin⟩
-  · by_cases hc : raw.1.cells = claim.cells
-    · exact .inl ⟨raw, hraw, hc, held.2.1 raw hraw⟩
-    · exact .inr (.inr ⟨raw, hraw, hc, heq⟩)
-  · exact .inr (.inl ⟨child, hchild, hin⟩)
-
 end Held
 
 end LeanVM.Guest
