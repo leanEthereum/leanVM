@@ -87,8 +87,10 @@ env:
   CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
 
+# A new push cancels a pull request's run. Each push to main has a group of its own, so it neither waits for nor
+# replaces another push's run; cancel one by hand to save runners.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Only `main` saves the cargo and Zig caches (`save-if`, `use-cache`): a pull request's cache serves only that pull
