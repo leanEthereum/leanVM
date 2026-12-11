@@ -11,7 +11,8 @@ Provides:
 - Authoritative `PT_DYNAMIC` parsing (`DT_SYMTAB`, `DT_STRTAB`, `DT_STRSZ`, `DT_HASH`,
   `DT_GNU_HASH`, `DT_RELA`/`DT_RELASZ`, `DT_JMPREL`/`DT_PLTRELSZ`), matching Linux `ld.so` even
   when section headers are stripped (`e_shnum == 0`), while rejecting `DT_TEXTREL`, `DF_TEXTREL`,
-  `DT_REL`, `DT_RELR`, and PLT relocations without `DT_PLTREL = DT_RELA`.
+  `DT_REL`, `DT_RELR`, PLT relocations without `DT_PLTREL = DT_RELA`, and a `PT_DYNAMIC` that ends
+  before its `DT_NULL`.
 - Optional section header parsing for `.symtab` discovery hints.
 - Virtual-address segment mapping (`vaddrToSlice`, `vaddrFlags`) with pairwise-disjoint `PT_LOAD`
   validation (`loadSegmentsDisjoint`).
@@ -395,10 +396,12 @@ def vaddrToFileOff (bs : ByteArray) (phdrs : List Phdr) (vaddr size : Nat) : Opt
   | some p => some (p.pOffset + (vaddr - p.pVaddr))
   | none => none
 
-/-- Parse `Elf64_Dyn` `(d_tag, d_val)` pairs from `PT_DYNAMIC`, stopping at `DT_NULL`. -/
+/-- Parse `Elf64_Dyn` `(d_tag, d_val)` pairs from `PT_DYNAMIC`, stopping at `DT_NULL`, which must
+lie inside the segment: the loader reads entries up to the first `DT_NULL`, whatever the segment's
+size. -/
 def parseDynEntriesAux (bs : ByteArray) (base : Nat) :
     Nat → Nat → List (UInt64 × UInt64) → Except String (List (UInt64 × UInt64))
-  | 0, _, acc => pure acc.reverse
+  | 0, _, _ => throw "PT_DYNAMIC has no DT_NULL"
   | rem + 1, idx, acc => do
     let off := base + idx * 16
     let some tag := readU64LE bs off | throw "truncated Elf64_Dyn d_tag"
@@ -458,9 +461,9 @@ def parseGnuHashCount (bs : ByteArray) (phdrs : List Phdr) (gnuHashVa : Nat) : E
       scanGnuChainAux bs startOff (maxRemBytes / 4) maxBucket
 
 /-- Parse `.dynsym` and all dynamic `Rela` tables authoritatively from `PT_DYNAMIC` (matching Linux
-`ld.so`), rejecting `DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`, and PLT entries without
+`ld.so`), rejecting `DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`, PLT entries without
 `DT_PLTREL = DT_RELA` (glibc skips `DT_JMPREL` without `DT_PLTREL`, musl takes the record size
-from it). -/
+from it), and a segment that ends before its `DT_NULL` (`parseDynEntriesAux`). -/
 def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : List Shdr) :
     Except String (List Sym × List Rela) := do
   let dynPhdrs := phdrs.filter (fun p => p.pType == PT_DYNAMIC)
