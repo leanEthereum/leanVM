@@ -1,10 +1,10 @@
-import Statement.LeanVmGuest
+import Statement.LeanVmGuestProver
 import LeanVMTests.Spec.NodeVectors
 
 /-!
 # Tests: a claim's cells and the guest decoder's input
 
-Witnesses for `Statement/LeanVmGuest.lean`:
+Witnesses for `Statement/LeanVmGuest.lean` and `Statement/LeanVmGuestProver.lean`:
 
 * `LeanXmssClaim.cells` and `LeanSphincsClaim.cells` of the first claim of each list of the Rust
   vectors (`Spec/NodeVectors.lean`) are the Rust's (`lean_xmss_claim_input`,

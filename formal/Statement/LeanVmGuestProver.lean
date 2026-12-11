@@ -195,6 +195,57 @@ def windowQ (index mask nodes : Nat) : Entry :=
 
 /-! ## A raw signature's claim -/
 
+end LeanVM.Guest.Prover
+
+/-- The bytes an aggregate's claim of `(pk, m)` is built from: the digest's input with the
+randomizer and the leaf index zero. -/
+def LeanXmss.claimDigestInput (publicKey : LeanXmss.PublicKeyFields) (message : HashSig.Message) :
+    HashSig.HashInput :=
+  LeanXmss.digestInput 0 publicKey.parameter publicKey.root message ⟨0, by decide⟩
+
+namespace LeanVM.Node
+
+open LeanVM.Parameters LeanVM.Protocol.KeccakHash
+
+/-- **A claim's eight cells**, either scheme's, from its public parameter `p` (`18` bytes), its
+message digest's input `x` (at most a block, the randomizer zero) and the first of its message's
+three lane pairs `m`: `p` as the cells `(p[0…8), p[8…16))` and `(p[16…18), 0)`, the limbs a
+hash input's even layout reads it in, then `x`'s first block (`padBlock`ed if shorter than a block)
+as its lanes `2` to `7` and `m` to `m + 5`, two a cell, a lane past the block zero; the other lanes
+are the same for every claim of a scheme, and the guest program reads them as constants
+(`lean_ethereum.py`). -/
+def packedClaimCells (p x : List UInt8) (m : Nat) : List E :=
+  let block := if x.length < rate then padBlock x else x
+  let lane (l : Nat) : K := K.ofLane (littleEndianLane block l)
+  let pLane (l : Nat) : K := K.ofLane (littleEndianLane p l)
+  [E.ofLimbs (pLane 0) (pLane 1), E.ofLimbs (pLane 2) 0, E.ofLimbs (lane 2) (lane 3),
+    E.ofLimbs (lane 4) (lane 5), E.ofLimbs (lane 6) (lane 7), E.ofLimbs (lane m) (lane (m + 1)),
+    E.ofLimbs (lane (m + 2)) (lane (m + 3)), E.ofLimbs (lane (m + 4)) (lane (m + 5))]
+
+/-- A leanXMSS claim's cells: from the key's public parameter and the message digest's input
+`R ‖ P ‖ root ‖ M' ‖ BE_32(e)` with `R` and the leaf index `e` zero (`LeanXmss.claimDigestInput`),
+its message's lanes from `10`: a claim holds no leaf index. -/
+def LeanXmssClaim.cells (claim : LeanXmssClaim) : List E :=
+  let f := claim.1.fields
+  packedClaimCells (HashSig.littleEndianBytes 18 f.parameter)
+    (LeanXmss.claimDigestInput f claim.2) 10
+
+/-- A leanSPHINCS claim's cells: from the key's `P` (its first 18 bytes, the root the rest) and the
+message digest's input with the randomizer zero (`Sphincs.messageDigestInput`), its message's lanes
+from `12`. -/
+def LeanSphincsClaim.cells (claim : LeanSphincsClaim) : List E :=
+  let pk := claim.1.bytes.toList
+  packedClaimCells (pk.take 18)
+    (Sphincs.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18)
+      claim.2.bytes.toList) 12
+
+end LeanVM.Node
+
+namespace LeanVM.Guest.Prover
+
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
+open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
+
 /-- A limb's low 16 bits as a value slot's second cell holds them: `(u, 0)`. -/
 def piece16 (limb : UInt64) : E := ofK (K.ofLane (limb &&& 0xffff))
 

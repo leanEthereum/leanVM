@@ -7,7 +7,7 @@
 
 module
 
-public import Statement.LeanVmGuest
+public import Statement.LeanVmGuestProver
 import Common.Codec
 import Common.Lanes
 

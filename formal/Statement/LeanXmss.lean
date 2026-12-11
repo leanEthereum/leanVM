@@ -225,11 +225,6 @@ def digestInput (randomizer : Randomizer) (parameter : PublicParameter) (root : 
   littleEndianBytes 18 randomizer ++ littleEndianBytes 18 parameter ++ littleEndianBytes 18 root ++
     framedMessage message ++ bigEndianBytes 4 (BitVec.ofNat 32 key.val)
 
-/-- The bytes an aggregate's claim of `(pk, m)` is built from: the digest's input with the
-randomizer and the leaf index zero. -/
-def claimDigestInput (publicKey : PublicKeyFields) (message : Message) : HashInput :=
-  digestInput 0 publicKey.parameter publicKey.root message ⟨0, by decide⟩
-
 section TweakableHash
 
 open LeanVM.Semantics (KeccakState)
