@@ -16,7 +16,8 @@ cells `c 0..7` (entries `0` to `7`), the windows `win 0..3` (`8` to `11`), the g
 (`31` to `110`), the grid's terms read through them (`xGrid`, `xNameA`), the randomizer's words
 `rand 0..2` (`112` to `114`), the siblings' cells `sib 0..63` (`115` to `178`), and the hinted start's two
 cells `cv i v 0`, `cv i v 1` of chain `i` in arm `v` of its group's dispatch, for each arm whose
-digit for the chain is not its top (`179 + 512 i + 2 v + u`). `xmssSigOfA T σ` is `xSigOf` of the
+digit for the chain is not its top (`179 + 512 i + 2 v + u`), then the claim's hinted `c 15`
+(`xC15Idx`), which the claim's third cell adds to `c 2`. `xmssSigOfA T σ` is `xSigOf` of the
 map's names (`xmssSigOfA_eq`).
 -/
 
@@ -35,14 +36,18 @@ structure XmssTabs where
 /-- The entry of chain `i`'s start cell `u` in arm `v`. -/
 def xCvIdx (i v u : ℕ) : ℕ := 179 + 512 * i + 2 * v + u
 
+/-- The entry of the claim's hinted `c 15`, after the chains'. -/
+def xC15Idx : ℕ := xCvIdx 72 0 0
+
 /-- The number of entries. -/
-def xWordsSize : ℕ := xCvIdx 72 0 0
+def xWordsSize : ℕ := xCvIdx 72 0 0 + 1
 
 /-- The word at the value `T.words[j]`. -/
 def xWordA (T : XmssTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
 
-/-- The claim's eight cells. -/
-def xCsA (T : XmssTabs) (σ : Val) : List E := (List.range 8).map (xWordA T σ)
+/-- The claim's eight cells, the third `c 2 + c 15`. -/
+def xCsA (T : XmssTabs) (σ : Val) : List E :=
+  (List.range 8).map fun i => if i = 2 then xWordA T σ 2 + xWordA T σ xC15Idx else xWordA T σ i
 
 /-- Window `w`'s bits. -/
 def xWinA (T : XmssTabs) (σ : Val) (w : ℕ) : ℕ := logGTWith T.lanes (xWordA T σ (8 + w)) 256
@@ -103,6 +108,7 @@ def xWordName (j : ℕ) : Option XName :=
   else if j < 30 then some (.grp (j - 12)) else if j = 30 then some (.edge 0)
   else if j < 111 then some (.st (j - 30)) else if j = 111 then some (.edge 1)
   else if j < 115 then some (.rand (j - 112)) else if j < 179 then some (.sib (j - 115))
+  else if j = xC15Idx then some (.c 15)
   else if j < xWordsSize then
     let i := (j - 179) / 512
     let v := (j - 179) % 512 / 2
@@ -151,10 +157,14 @@ theorem xLogA_eq {j : ℕ} (hj : j < xWordsSize) {x : XName} (hx : xWordName j =
 
 /-- **The cells reader is the names'.** -/
 theorem xCsA_eq : xCsA T σ = xCs (m.rho σ) := by
-  unfold xCsA xCs
-  refine List.map_congr_left fun i hi => ?_
-  have hi : i < 8 := List.mem_range.mp hi
-  exact xWordA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega) (by simp [xWordName, hi])
+  have hw : ∀ j < 8, xWordA T σ j = m.rho σ (.c j) := fun j hj =>
+    xWordA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega) (by simp [xWordName, hj])
+  have h15 : xWordA T σ xC15Idx = m.rho σ (.c 15) :=
+    xWordA_eq hd hT σ (by unfold xWordsSize xC15Idx; omega) (by decide)
+  simp only [xCsA, xCs, xClaimCells, xC2, List.range_succ, List.range_zero, List.nil_append, List.map_cons,
+    List.map_nil, List.cons_append, Tm.eval, hw 0 (by omega), hw 1 (by omega), hw 2 (by omega), hw 3 (by omega),
+    hw 4 (by omega), hw 5 (by omega), hw 6 (by omega), hw 7 (by omega), h15,
+    Nat.reduceEqDiff, ↓reduceIte]
 
 theorem xWinA_eq {w : ℕ} (hw : w < 4) : xWinA T σ w = xWin (m.rho σ) w :=
   xLogA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega)
@@ -200,7 +210,8 @@ theorem xCvA_eq {i v u : ℕ} (hi : i < 72) (hv : v < 256) (hu : u < 2) (h3 : by
   simp only [xWordName, show ¬ xCvIdx i v u < 8 by omega, show ¬ xCvIdx i v u < 12 by omega,
     show ¬ xCvIdx i v u < 30 by omega, show xCvIdx i v u ≠ 30 by omega,
     show ¬ xCvIdx i v u < 111 by omega, show xCvIdx i v u ≠ 111 by omega,
-    show ¬ xCvIdx i v u < 115 by omega, show ¬ xCvIdx i v u < 179 by omega, hlt, ite_false, ite_true,
+    show ¬ xCvIdx i v u < 115 by omega, show ¬ xCvIdx i v u < 179 by omega,
+    show xCvIdx i v u ≠ xC15Idx by unfold xC15Idx xCvIdx; omega, hlt, ite_false, ite_true,
     h1, h2, h4, h3]
 
 theorem xChainValueA_eq {i : ℕ} (hi : i < 72) : xChainValueA T σ i = xChainValue (m.rho σ) i := by
