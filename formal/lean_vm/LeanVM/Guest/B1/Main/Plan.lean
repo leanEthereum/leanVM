@@ -535,32 +535,29 @@ theorem made_count {α : Type} [BEq α] {R : List α} {Cs : List (List α)} (x :
 
 variable {bytecode : List K} {s w}
 
-/-- No other cells: an honest witness's (`DeployedLimits.noOtherCells`). -/
-abbrev NoOther (w : NodeWitness) : Prop := w.xmssOtherCells = [] ∧ w.sphincsOtherCells = []
-
-theorem xPlan_held (held : SignatureClaimsHeld s w) (hno : NoOther w) : ∀ x, s.claims.xmss.count x ≤
+theorem xPlan_held (held : SignatureClaimsHeld s w) : ∀ x, s.claims.xmss.count x ≤
     (made (w.xmssSignatures.map (·.1.toClaim)) (w.children.map (·.statement.claims.xmss))).count x :=
-  fun x => by simpa [made_count, hno.1, List.map_map, Function.comp_def] using held.xmss_count_le x
+  fun x => by simpa [made_count, List.map_map, Function.comp_def] using held.xmss_count_le x
 
-theorem sPlan_held (held : SignatureClaimsHeld s w) (hno : NoOther w) : ∀ x, s.claims.sphincs.count x ≤
+theorem sPlan_held (held : SignatureClaimsHeld s w) : ∀ x, s.claims.sphincs.count x ≤
     (made (w.sphincsSignatures.map (·.1.toClaim))
       (w.children.map (·.statement.claims.sphincs))).count x :=
-  fun x => by simpa [made_count, hno.2, List.map_map, Function.comp_def] using held.sphincs_count_le x
+  fun x => by simpa [made_count, List.map_map, Function.comp_def] using held.sphincs_count_le x
 
 /-- **Under `SignatureClaimsHeld`, the coverage table has one slot per claim made**, raw or by a
 child. -/
-theorem coverage_made (held : SignatureClaimsHeld s w) (hno : NoOther w) : planSlots s w =
+theorem coverage_made (held : SignatureClaimsHeld s w) : planSlots s w =
     (made (w.xmssSignatures.map (·.1.toClaim)) (w.children.map (·.statement.claims.xmss))).length +
     (made (w.sphincsSignatures.map (·.1.toClaim))
       (w.children.map (·.statement.claims.sphincs))).length := by
-  rw [coverage_eq, xPlan, sPlan, plan_table_length _ _ _ (xPlan_held held hno),
-    plan_table_length _ _ _ (sPlan_held held hno)]
+  rw [coverage_eq, xPlan, sPlan, plan_table_length _ _ _ (xPlan_held held),
+    plan_table_length _ _ _ (sPlan_held held)]
 
 /-- **Under `SignatureClaimsHeld`, the honest run's coverage table is `coverageSlots`**: one slot
 per claim made. -/
-theorem planSlots_eq (held : SignatureClaimsHeld s w) (hno : NoOther w) :
+theorem planSlots_eq (held : SignatureClaimsHeld s w) :
     planSlots s w = coverageSlots w := by
-  rw [coverage_made held hno]
+  rw [coverage_made held]
   simp only [made, coverageSlots, List.length_append, List.length_map, List.length_flatten,
     List.map_map, List.sum_map_add]
   simp only [Function.comp_def]
@@ -569,22 +566,22 @@ theorem planSlots_eq (held : SignatureClaimsHeld s w) (hno : NoOther w) :
 /-- The honest run's coverage table below `2^23`. -/
 theorem _root_.LeanVM.Guest.GuestLimits.planSlotsBelow2Pow23 (hl : GuestLimits s w) :
     planSlots s w < 2 ^ 23 := by
-  rw [planSlots_eq hl.signatureClaimsHeld hl.noOtherCells]; exact hl.coverageSlotsBelow2Pow23
+  rw [planSlots_eq hl.signatureClaimsHeld]; exact hl.coverageSlotsBelow2Pow23
 
 /-- **The raw leanXMSS signatures are at most the leanXMSS region's slots.** -/
-theorem xRaw_le (held : SignatureClaimsHeld s w) (hno : NoOther w) :
+theorem xRaw_le (held : SignatureClaimsHeld s w) :
     w.xmssSignatures.length ≤ s.claims.xmss.length + (xPlan s w).duplicates.length := by
   have h := plan_table_length s.claims.xmss (w.xmssSignatures.map (·.1.toClaim))
-    (w.children.map (·.statement.claims.xmss)) (xPlan_held held hno)
+    (w.children.map (·.statement.claims.xmss)) (xPlan_held held)
   simp only [List.length_append, made, List.length_map] at h
   simp only [xPlan]
   omega
 
 /-- **The raw leanSPHINCS signatures are at most the leanSPHINCS region's slots.** -/
-theorem sRaw_le (held : SignatureClaimsHeld s w) (hno : NoOther w) :
+theorem sRaw_le (held : SignatureClaimsHeld s w) :
     w.sphincsSignatures.length ≤ s.claims.sphincs.length + (sPlan s w).duplicates.length := by
   have h := plan_table_length s.claims.sphincs (w.sphincsSignatures.map (·.1.toClaim))
-    (w.children.map (·.statement.claims.sphincs)) (sPlan_held held hno)
+    (w.children.map (·.statement.claims.sphincs)) (sPlan_held held)
   simp only [List.length_append, made, List.length_map] at h
   simp only [sPlan]
   omega

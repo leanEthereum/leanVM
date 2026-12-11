@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.ClaimParse
 
   A claim read back from its eight cells: the key and the message where `packedClaimCells` puts
-  them, so that cells are a claim's exactly when they are the cells of the claim read from them.
+  them, so that a claim's cells are the cells of the claim read from them.
 -/
 
 module
@@ -24,8 +24,8 @@ leanXMSS's input bytes `82` to `118` (`m = 10`) at bytes `82` to `118`, leanSPHI
 * `LeanXmssClaim.ofCells`, `LeanSphincsClaim.ofCells`: the claim read from cells;
 * `LeanXmssClaim.ofCells_cells`, `LeanSphincsClaim.ofCells_cells`: a claim's cells read back give
   the claim;
-* `LeanXmssClaim.noneHas_of_ne`, `LeanSphincsClaim.noneHas_of_ne`: cells that are not the cells of
-  the claim read from them are no claim's (`NoneHas`).
+* `LeanXmssClaim.cells_ofCells`, `LeanSphincsClaim.cells_ofCells`: a claim's cells are the cells of
+  the claim read from them.
 -/
 
 namespace LeanVM.Node
@@ -199,15 +199,15 @@ theorem LeanSphincsClaim.ofCells_cells (c : LeanSphincsClaim) :
     range_map_getD (show (pk.toList.take 18).length = 18 by simp), List.take_append_drop, bytesVector_toList,
     bytesVector_toList]
 
-/-- Cells that are not the cells of the leanXMSS claim read from them are no leanXMSS claim's. -/
-theorem LeanXmssClaim.noneHas_of_ne {cells : List E} (h : (LeanXmssClaim.ofCells cells).cells ≠ cells) :
-    LeanXmssClaim.NoneHas cells := fun c hc ↦ h (by rw [← hc, LeanXmssClaim.ofCells_cells])
+/-- A leanXMSS claim's cells are the cells of the claim read from them. -/
+theorem LeanXmssClaim.cells_ofCells {cells : List E} (h : ∃ c : LeanXmssClaim, c.cells = cells) :
+    (LeanXmssClaim.ofCells cells).cells = cells := by
+  obtain ⟨c, rfl⟩ := h; rw [LeanXmssClaim.ofCells_cells]
 
-/-- Cells that are not the cells of the leanSPHINCS claim read from them are no leanSPHINCS
-claim's. -/
-theorem LeanSphincsClaim.noneHas_of_ne {cells : List E}
-    (h : (LeanSphincsClaim.ofCells cells).cells ≠ cells) : LeanSphincsClaim.NoneHas cells :=
-  fun c hc ↦ h (by rw [← hc, LeanSphincsClaim.ofCells_cells])
+/-- A leanSPHINCS claim's cells are the cells of the claim read from them. -/
+theorem LeanSphincsClaim.cells_ofCells {cells : List E} (h : ∃ c : LeanSphincsClaim, c.cells = cells) :
+    (LeanSphincsClaim.ofCells cells).cells = cells := by
+  obtain ⟨c, rfl⟩ := h; rw [LeanSphincsClaim.ofCells_cells]
 
 end
 

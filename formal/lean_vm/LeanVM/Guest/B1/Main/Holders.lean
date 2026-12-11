@@ -443,11 +443,11 @@ theorem xmss_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).xmssSignatures,
       LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
-  obtain ⟨r, hr, rfl, hcs⟩ := mem_splitXmss_sigs hraw
+  obtain ⟨r, hr, rfl⟩ := mem_sigsXmss hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
   rw [List.mem_range, nRawX_eq] at hj
   obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ _ rfl
-  exact hout.2 _ _ hcs.symm hm MF.bytes
+  exact hout.2.2 _ _ (LeanXmssClaim.cells_ofCells hout.2.1).symm hm MF.bytes
 
 omit MF hW in
 /-- **Every raw leanSPHINCS signature verifies its claim.** -/
@@ -456,7 +456,7 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).sphincsSignatures,
       Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
-  obtain ⟨r, hr, rfl, hcs⟩ := mem_splitSphincs_sigs hraw
+  obtain ⟨r, hr, rfl⟩ := mem_sigsSphincs hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
   rw [List.mem_range, nRawS_eq] at hj
   have hc := cw.sphincs _ (MF.raws j hj).1
@@ -464,8 +464,35 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   generalize wS (gen ^ j :: l3Args σ) = r at hc e
   rw [l3Args, MF.spcov] at hc
   obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
-  rw [e] at hcs ⊢
-  exact hout.2 _ _ hcs.symm hm MF.bytes
+  rw [e]
+  exact hout.2.2 _ _ (LeanSphincsClaim.cells_ofCells hout.2.1).symm hm MF.bytes
+
+omit MF hW in
+/-- **A raw leanXMSS check's cells are a claim's.** -/
+theorem xmss_raw_cells (hm : MemOk rd) (MF : MainFacts C rd σ)
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
+    ∀ r ∈ (List.range (nRawX σ)).map (rawXmss σ wX), ∃ c : LeanXmssClaim, c.cells = r.1 := by
+  intro r hr
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+  rw [List.mem_range, nRawX_eq] at hj
+  obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ _ rfl
+  exact hout.2.1
+
+omit MF hW in
+/-- **A raw leanSPHINCS check's cells are a claim's.** -/
+theorem sphincs_raw_cells (hm : MemOk rd) (MF : MainFacts C rd σ)
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
+    ∀ r ∈ (List.range (nRawS σ)).map (rawSphincs σ wS), ∃ c : LeanSphincsClaim, c.cells = r.1 := by
+  intro r hr
+  obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
+  rw [List.mem_range, nRawS_eq] at hj
+  have hc := cw.sphincs _ (MF.raws j hj).1
+  have e : rawSphincs σ wS j = wS (gen ^ j :: l3Args σ) := rfl
+  generalize wS (gen ^ j :: l3Args σ) = r at hc e
+  rw [l3Args, MF.spcov] at hc
+  obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
+  rw [e]
+  exact hout.2.1
 
 include hK
 
@@ -575,14 +602,15 @@ theorem sphincs_covered (hm : MemOk rd)
     omega
 
 /-- **The decoded witness holds the decoded signature claims** (`SignatureClaimsHeld`): the raw
-checks' claims are their cells' digests, split into signatures and other cells
-(`splitXmss_perm`). -/
+signatures' claims are their checks' cells' digests (`sigsXmss_claims`). -/
 theorem signatures_held (hm : MemOk rd)
     (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     SignatureClaimsHeld (decStmt σ rd) (decWit σ rd wX wS wD wV wA) :=
-  ⟨xmss_raw_verify hm MF cw, sphincs_raw_verify hm MF cw, noneHas_splitXmss, noneHas_splitSphincs,
-    (xmss_covered MF hK hW hm cw).trans ((splitXmss_perm _).append_right _).symm.subperm,
-    (sphincs_covered MF hK hW hm cw).trans ((splitSphincs_perm _).append_right _).symm.subperm⟩
+  ⟨xmss_raw_verify hm MF cw, sphincs_raw_verify hm MF cw,
+    (xmss_covered MF hK hW hm cw).trans
+      (by rw [← sigsXmss_claims (xmss_raw_cells hm MF cw)]; exact .refl _),
+    (sphincs_covered MF hK hW hm cw).trans
+      (by rw [← sigsSphincs_claims (sphincs_raw_cells hm MF cw)]; exact .refl _)⟩
 
 omit hK hW in
 /-- **The DA digest**: with the direct DA check, the digest of the claim it returns, which the

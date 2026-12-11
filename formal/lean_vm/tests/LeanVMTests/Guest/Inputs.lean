@@ -12,9 +12,6 @@ Witnesses for `Statement/LeanVmGuest.lean`:
   digests;
 * the cells determine the claim: both schemes' claims of the vectors are read back from their cells
   (`recoverXmss`, `recoverSphincs`);
-* `SignatureClaimsHeld`'s other cells: no claim's cells are other cells (`NoneHas`), and a
-  leanXMSS claim's cells with the second cell's high limb set are, holding a declared claim with no
-  signature;
 * `encodeGuestWitnessDecoderInput` on an execution of one step: its numbers, and
   `CostMachine.decodeExecution` reading the execution back from the input after the program.
 -/
@@ -78,43 +75,6 @@ theorem xmss_recover : NodeVectors.xmss.all (fun c ↦ recoverXmss c.cells == c)
 theorem sphincs_recover :
     NodeVectors.sphincs.all (fun c ↦ recoverSphincs c.cells == c) = true := by
   decide +kernel
-
-/-! ## Other cells -/
-
-/-- Guards `LeanXmssClaim.NoneHas`: a claim's own cells are never other cells. -/
-theorem xmss_claim_cells_not_other (claim : LeanXmssClaim) : ¬ LeanXmssClaim.NoneHas claim.cells :=
-  fun h ↦ h claim rfl
-
-/-- Guards `LeanSphincsClaim.NoneHas`: a claim's own cells are never other cells. -/
-theorem sphincs_claim_cells_not_other (claim : LeanSphincsClaim) :
-    ¬ LeanSphincsClaim.NoneHas claim.cells :=
-  fun h ↦ h claim rfl
-
-/-- A leanXMSS claim's cells with its second cell's high limb, zero in every claim's, set to `1`. -/
-def otherXmssCells : List E :=
-  NodeVectors.xmssCells.take 1 ++
-    ⟨(NodeVectors.xmssCells.getD 1 0).c0, 1⟩ :: NodeVectors.xmssCells.drop 2
-
-theorem otherXmssCells_second : (otherXmssCells.getD 1 0).c1 = 1 := by decide +kernel
-
-/-- Guards `LeanXmssClaim.NoneHas` against vacuity: cells a guest run may hash that no claim has. -/
-theorem otherXmssCells_none : LeanXmssClaim.NoneHas otherXmssCells := by
-  intro claim h
-  have second : (claim.cells.getD 1 0).c1 = 0 := by
-    simp [LeanXmssClaim.cells, packedClaimCells]
-  rw [h, otherXmssCells_second] at second
-  exact absurd second (by decide +kernel)
-
-/-- Guards `SignatureClaimsHeld` against vacuity: a declared leanXMSS claim held by other cells
-alone, the witness's other hypotheses holding too. -/
-theorem other_cells_hold (deferred : LeanVM.Protocol.Verifier.BytecodeClaim)
-    (hints : BatchingHints) :
-    SignatureClaimsHeld ⟨⟨[cellsDigest otherXmssCells], [], zeroDigest⟩, deferred⟩
-      { children := [], xmssSignatures := [], sphincsSignatures := [], daMatrix := none,
-        batchingHints := hints, xmssOtherCells := [otherXmssCells] } := by
-  refine ⟨by simp, by simp, by simpa using otherXmssCells_none, by simp, ?_, ?_⟩
-  · exact ⟨_, List.Perm.refl _, by simp⟩
-  · exact ⟨[], List.Perm.refl _, by simp⟩
 
 /-! ## The decoder's input -/
 

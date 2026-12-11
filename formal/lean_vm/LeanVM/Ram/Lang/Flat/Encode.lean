@@ -292,19 +292,16 @@ theorem flatHints_eq (h : BatchingHints) (tail : List ℕ) :
     encode h.finalBytecodeValue) ++ tail
   simp only [List.append_assoc]
 
-/-- A node's witness: its children, its raw signatures, its DA matrix, its hints, the raw checks'
-other cells. -/
+/-- A node's witness: its children, its raw signatures, its DA matrix, its hints. -/
 def flatWitness (w : NodeWitness) (tail : List ℕ) : List ℕ :=
   w.children.length :: flatChildren w.children
     (w.xmssSignatures.length :: flatXmssRaws w.xmssSignatures
       (w.sphincsSignatures.length :: flatSphincsRaws w.sphincsSignatures
-        (flatDaMatrix w.daMatrix (flatHints w.batchingHints
-          (w.xmssOtherCells.length :: flatRows w.xmssOtherCells
-            (w.sphincsOtherCells.length :: flatRows w.sphincsOtherCells tail))))))
+        (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))))
 
 theorem flatWitness_eq (w : NodeWitness) (tail : List ℕ) :
     flatWitness w tail = encode w ++ tail := by
-  rw [flatWitness, flatRows_eq, flatRows_eq, flatHints_eq, flatDaMatrix_eq, flatSphincsRaws_eq,
+  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatSphincsRaws_eq,
     flatXmssRaws_eq, flatChildren_eq]
   rw [encode_nodeWitness w]
   simp only [List.append_assoc]

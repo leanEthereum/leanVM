@@ -91,7 +91,7 @@ theorem loop3Out_of_body {C : CallRel} {rd : Reader} {csOf : Val → List E}
     Loop3Out C rd args (csOf σ) (sigOf σ ρl) := by
   obtain ⟨h0, hs'⟩ := l3_holds_split hb
   obtain ⟨h1, h2, h3⟩ := hs C rd hlay σ l3Post False _ hs'
-  exact ⟨σ, hp, l3Fn_holds h0 h1, h2, fun pk m h hi hb => h3 pk m h hi hb ρl (hL _ _ _ hs')⟩
+  exact ⟨σ, hp, l3Fn_holds h0 h1, h2, h3.1, fun pk m h hi hb => h3.2 pk m h hi hb ρl (hL _ _ _ hs')⟩
 
 /-- **The callees' contracts with witness functions**, on the calls of `C`. -/
 structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
