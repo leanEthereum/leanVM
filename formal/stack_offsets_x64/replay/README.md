@@ -1,6 +1,6 @@
 # The native replay
 
-The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the two Lean replays, `replay-admission.sh` and `replay-body.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
+The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the three Lean replays, `replay-admission.sh`, `replay-body.sh` and `replay-panic.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
 
 ## Build and replay
 
@@ -55,10 +55,10 @@ Each linker builds a static non-PIE image with a read-only stack table and GOT, 
 - the stub: the ELF entry and `_start` are `0x4002f0`, one readable, executable, non-writable `PT_LOAD` maps `[0x4002f0, 0x40051b)` from file offset `0x2f0`, and those 555 bytes have the digest that `replay-admission.sh` checks for `stockStubBytes`. It rejects a header table that is malformed or a `PT_LOAD` whose file size exceeds its memory size, as Linux's `binfmt_elf` does.
 - the admission instructions: the 16 instructions in `[0x4003d1, 0x400449)` have the bytes of `stockAdmissionRows`, their relative branches, data references and call reach the checked addresses, and they lie in a file-backed read-execute segment. The guard's table reference is the checked table, and `selected_case` lies in the writable zero-fill range.
 - the case records: the pointer and length of each of the 11 records at `0x403000` are those of `stockCaseArguments`. The other two words of a record give the expected offsets and depth, which the stub compares after the call.
-- the other modeled ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)` and the admission bytes `[0x4003d1, 0x400449)` lie in a file-backed read-execute segment at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below.
+- the other modeled ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)`, the admission bytes `[0x4003d1, 0x400449)` and the four panic ranges lie in a file-backed read-execute segment at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below.
 - five RIP-relative transfers through the GOT: the tail jump in `__rust_alloc_zeroed` reaches the image's `memset`, and two calls each in `drift::sort` and `stable::quicksort` reach its `memcpy`. The instructions and their targets lie in read-only executable pages, and both slots in read-only pages. The check takes the symbol addresses from `nm`.
 
-Each check has controls that change one value in a copy of the image (the range immediate, a branch displacement, a case pointer, a GOT slot, a stub byte, a byte of the body, of the selector, of the admission bytes and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages, a zero-fill range that ends before `selected_case`), and each control must fail at the expected condition. The small-stack and inspection images run the table, GOT and layout checks.
+Each check has controls that change one value in a copy of the image (the range immediate, a branch displacement, a case pointer, a GOT slot, a stub byte, a byte of the body, of the selector, of the admission bytes, of each panic range and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages, a zero-fill range that ends before `selected_case`), and each control must fail at the expected condition. The small-stack and inspection images run the table, GOT and layout checks.
 
 GNU and LLVM disassembly agree on the instruction boundaries and operands of both images. Both linked images have no relocations left.
 
@@ -144,7 +144,7 @@ The handler's bytes are `0f 0b 0f 0b`. With writable stack for the calls and pus
 
 The image installs no SIGILL handler, and Linux v6.6 resets caught dispositions on `exec` ([`fs/exec.c`](https://github.com/torvalds/linux/blob/v6.6/fs/exec.c): `begin_new_exec` calls `flush_signal_handlers`, in [`kernel/signal.c`](https://github.com/torvalds/linux/blob/v6.6/kernel/signal.c)). A `ud2` in user mode enters the invalid-opcode handler, which forces a SIGILL ([`arch/x86/kernel/traps.c`](https://github.com/torvalds/linux/blob/v6.6/arch/x86/kernel/traps.c): `exc_invalid_op` calls `handle_invalid_op`, which calls `do_error_trap` with `SIGILL`, and `do_trap` forces it with `force_sig_fault`). A forced signal restores the default disposition when SIGILL was ignored or blocked, and clears its mask bit. The default action terminates the untraced process, and this path adds no signal frame to its stack ([`kernel/signal.c`](https://github.com/torvalds/linux/blob/v6.6/kernel/signal.c): `force_sig_info_to_task` for the forced delivery, and the `fatal` path of `get_signal`, which ends in `do_group_exit`, for the default action).
 
-Not proved: that each panic path reaches the handler's first `ud2` with its stack writes covered, and that the `ud2` at `0x401aed` in `stable::quicksort`, reached by the conditional branches at `0x4011f5` and `0x401575`, is unreachable. The evidence here is the disassembly and the cited kernel source.
+`PanicPaths.lean` proves, over Kraken, that the runs from the body's calls at `0x4002da` and `0x4002df` and from the entries of `capacity_overflow`, `panic_bounds_check` and `panic_nounwind_fmt` reach the first `ud2` with exactly these stack writes, when memory holds the written bytes. Not proved: that the other callers reach their panic calls with those bytes present, and that the `ud2` at `0x401aed` in `stable::quicksort`, reached by the conditional branches at `0x4011f5` and `0x401575`, is unreachable. The evidence here is the disassembly and the cited kernel source.
 
 ## The allocator
 
@@ -198,6 +198,10 @@ The Lean modules model these ranges of the stock images. Each has the same bytes
 | `[0x4002f0, 0x40051b)`, the stub | `0x2f0` | 555 | `a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e` | `stockStubBytes` |
 | `[0x4003be, 0x4003d1)`, the case selector | `0x3be` | 19 | `e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b` | `selectCaseLea` to `selectCaseLength` |
 | `[0x4003d1, 0x400449)`, the admission guards and call setup | `0x3d1` | 120 | `91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4` | `stockAdmissionBytes` |
+| `[0x400580, 0x400582)`, the first `ud2` of `rust_begin_unwind` | `0x580` | 2 | `54468dbf4fa476a33fda462613e3906e78c91c71147953fd83a2a92b2fcc2e32` | `panicCode` |
+| `[0x4006a0, 0x4006a9)`, `capacity_overflow` | `0x6a0` | 9 | `7a0d1cdf254f021b81a6392ccfdeac111314abdcacc010589398b642f5955d22` | `panicCode` |
+| `[0x4006b0, 0x4006c2)`, `slice_index_fail` and `panic_bounds_check` | `0x6b0` | 18 | `24cc60f22e9d1ac85b13d6e6ab1c9db535fbf6cb894bf214664c6e8cbb667e82` | `panicCode` |
+| `[0x4006d0, 0x4006d9)`, `panic_nounwind_fmt` | `0x6d0` | 9 | `18cd367778b8636fc83bf0471b48089a140d23f8e8cf1fc734f1666e15dfa880` | `panicCode` |
 
 To compute a digest by hand, give its offset and length:
 

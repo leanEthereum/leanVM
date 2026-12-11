@@ -24,6 +24,10 @@ LINKED_RANGES = (
     ("body", 0x400120, 452, READ_EXECUTE, "45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061"),
     ("case selector", 0x4003BE, 19, READ_EXECUTE, "e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b"),
     ("admission", 0x4003D1, 120, READ_EXECUTE, "91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4"),
+    ("rust_begin_unwind ud2", 0x400580, 2, READ_EXECUTE, "54468dbf4fa476a33fda462613e3906e78c91c71147953fd83a2a92b2fcc2e32"),
+    ("capacity_overflow", 0x4006A0, 9, READ_EXECUTE, "7a0d1cdf254f021b81a6392ccfdeac111314abdcacc010589398b642f5955d22"),
+    ("slice_index_fail and panic_bounds_check", 0x4006B0, 18, READ_EXECUTE, "24cc60f22e9d1ac85b13d6e6ab1c9db535fbf6cb894bf214664c6e8cbb667e82"),
+    ("panic_nounwind_fmt", 0x4006D0, 9, READ_EXECUTE, "18cd367778b8636fc83bf0471b48089a140d23f8e8cf1fc734f1666e15dfa880"),
 )
 # The first 16 bytes (pointer and length) of each of the 11 case records at 0x403000, concatenated.
 CASE_RECORDS = 0x403000
@@ -194,6 +198,10 @@ def check_linked_range_controls(data, image, layout):
         (0x120 + 0x10, "linked body does not match the pinned digest"),
         (0x3BE + 3, "linked case selector does not match the pinned digest"),
         (0x3D1 + 3, "linked admission does not match the pinned digest"),
+        (0x580 + 1, "linked rust_begin_unwind ud2 does not match the pinned digest"),
+        (0x6A0 + 5, "linked capacity_overflow does not match the pinned digest"),
+        (0x6B9, "linked slice_index_fail and panic_bounds_check does not match the pinned digest"),
+        (0x6D0 + 5, "linked panic_nounwind_fmt does not match the pinned digest"),
         (0x3000 + 8, "linked case records do not match the pinned digest"),
     )
     for offset, expected_error in controls:
@@ -206,7 +214,7 @@ def check_linked_range_controls(data, image, layout):
                 raise RuntimeError(f"unexpected linked range control failure in {image}") from error
         else:
             raise RuntimeError(f"linked range check accepted a mutation in {image}: {expected_error}")
-    print(f"{image}: rejected a changed byte in the body, the case selector, the admission bytes and the case records")
+    print(f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, the four panic ranges and the case records")
 
 
 def check_stock_admission(data, table_offset, layout):
@@ -364,7 +372,7 @@ def main():
             print(f"{name}: executable load segment maps file offset 0x2f0 at _start, stub matches pinned digest")
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
-            print(f"{name}: body, case selector, admission bytes and case records match their pinned digests")
+            print(f"{name}: body, case selector, admission bytes, panic ranges and case records match their pinned digests")
             check_linked_range_controls(data, name, layout)
         phoff, headers, _ = layout
         header_end = phoff + len(headers) * PROGRAM_HEADER.size
