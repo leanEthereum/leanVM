@@ -25,6 +25,13 @@ theorem fileVerifyConfined : FileVerifyConfined := by
   intro f lay hst _ hcode
   exact SphincsAsm.BytesArm.loadedVerifyConfined lay hst (loadMem f) (loaded_of_strictCodeOk hcode)
 
+/-- **The contract of `sphincs_verify` on the bytes of a file**: `FileBytesVerifyConfined`, from
+`fileVerifyConfined`. The witness of `SphincsAsm.Witness.FileArm` is of `FileVerifyConfined`: the
+Lean kernel cannot run `parse`, so no kernel-checked file meets the parse hypothesis here, and
+`run-bytes-arm` checks it on a file when it runs. -/
+theorem fileBytesVerifyConfined : FileBytesVerifyConfined :=
+  fun _ f lay hst _ hstatic hcode => fileVerifyConfined f lay hst hstatic hcode
+
 /-- `FileVerifyConfined` for the bytes of a file that `checkLinkedElfArm` also accepts for the
 shipping specification: the form in which a caller that has run both checks uses it. -/
 theorem fileVerifyConfined_of_checks {elfBytes : ByteArray} {f : File} {lay0 lay : ArmElfLayout}
@@ -41,3 +48,7 @@ end SphincsAsm.FileArm
 /-- info: 'SphincsAsm.FileArm.fileVerifyConfined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in
 #print axioms SphincsAsm.FileArm.fileVerifyConfined
+
+/-- info: 'SphincsAsm.FileArm.fileBytesVerifyConfined' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms SphincsAsm.FileArm.fileBytesVerifyConfined
