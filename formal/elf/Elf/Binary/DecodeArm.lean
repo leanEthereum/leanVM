@@ -158,9 +158,12 @@ def decodeLogicalImm (w : RegWidth) (immN : Bool) (immr imms : Nat) : Option Int
 /-- Decode a single 32-bit AArch64 scalar instruction word at virtual address `pc`.
 Rejects all FP, NEON/ASIMD, SVE, system, and unknown encodings.
 
-This function is trusted as the decode specification: the byte-level machine of
-`Elf.Arm.ByteMachine` runs whatever instruction it returns, and nothing proves it against the Arm
-architecture reference. The decoded branch and `ADR`/`ADRP` targets are absolute addresses. -/
+The byte-level machine of `Elf.Arm.ByteMachine` runs whatever instruction this function returns,
+so its theorems trust it as the decode specification. `decodeArmWord_sound`
+(`Elf.Arm.Encoding.Sound`) proves that the word encodes each instruction it returns, under the
+encoding relation `Encodes` (`Elf.Arm.Encoding`), and the machine of `Elf.Arm.EncMachine` decodes
+by that relation, so its theorems do not trust this function. The decoded branch and `ADR`/`ADRP`
+targets are absolute addresses. -/
 def decodeArmWord (pc : Nat) (word : UInt32) : Except String Instr := do
   let err {α : Type} (msg : String) : Except String α :=
     throw s!"AArch64 decode error at {hexNat pc} (word {hexNat word.toNat}): {msg}"
