@@ -48,17 +48,27 @@ Both linkers discard that section when they link the changed stub directly with 
 
 ## The linked images
 
-Each linker builds a static non-PIE image with a read-only stack table and GOT, a non-executable stack, and a 4 KiB guard page directly below the 64 KiB writable stack. `check-image.py` checks, in each image:
+Each linker builds three static non-PIE images from the same object: the stock image, a small-stack image whose stub maps a 4 KiB stack, and an inspection image whose stub stops itself after protecting the guard page. Each has a read-only stack table and GOT, a non-executable stack, and a 4 KiB guard page directly below its writable stack, of 64 KiB in the stock and inspection images. `check-image.py` runs some checks in all three images and others in one of them.
 
-- the load segments: no two load segments share a page, and none overlaps the stack or the arena. A running image's guard page is mapped and inaccessible.
+In every image it checks:
+
+- the ELF header and load segments: a little-endian x86-64 `ET_EXEC` image, one writable non-executable stack header, and no load segment that overlaps the stack or the arena. It rejects a header table that is malformed or a `PT_LOAD` whose file size exceeds its memory size, as Linux's `binfmt_elf` does.
 - the stack table: the linked bytes are the output of `lake exe stack-table` (`StackTable.lean`).
-- the stub: the ELF entry and `_start` are `0x4002f0`, one readable, executable, non-writable `PT_LOAD` maps `[0x4002f0, 0x40051b)` from file offset `0x2f0`, and those 555 bytes have the digest of the table in "Linked byte ranges", below. It rejects a header table that is malformed or a `PT_LOAD` whose file size exceeds its memory size, as Linux's `binfmt_elf` does.
+- five RIP-relative transfers through the GOT: the tail jump in `__rust_alloc_zeroed` reaches the image's `memset`, and two calls each in `drift::sort` and `stable::quicksort` reach its `memcpy`. The instructions and their targets lie in read-only executable pages, and both slots in read-only pages. The check takes the symbol addresses from `nm`.
+
+In the stock image only, it checks:
+
+- the load segments: no `PT_DYNAMIC` or `PT_INTERP` header, and no two load segments share a page.
+- the stub: the ELF entry and `_start` are `0x4002f0`, one readable, executable, non-writable `PT_LOAD` maps `[0x4002f0, 0x40051b)` from file offset `0x2f0`, and those 555 bytes have the digest of the table in "Linked byte ranges", below.
 - the admission instructions: the 16 instructions in `[0x4003d1, 0x400449)` have the bytes that `check-image.py` lists, their relative branches, data references and call reach the checked addresses, and they lie in a file-backed read-execute segment. The guard's table reference is the checked table, and `selected_case` lies in the writable zero-fill range.
 - the case records: the pointer and length of each of the 11 records at `0x403000` are those that `check-image.py` lists. The other two words of a record give the expected offsets and depth, which the stub compares after the call.
 - the other ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)` and the admission bytes `[0x4003d1, 0x400449)` lie in a file-backed read-execute segment at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below.
-- five RIP-relative transfers through the GOT: the tail jump in `__rust_alloc_zeroed` reaches the image's `memset`, and two calls each in `drift::sort` and `stable::quicksort` reach its `memcpy`. The instructions and their targets lie in read-only executable pages, and both slots in read-only pages. The check takes the symbol addresses from `nm`.
 
-Each check has controls that change one value in a copy of the image (the range immediate, a branch displacement, a case pointer, a GOT slot, a stub byte, a byte of the body, of the selector, of the admission bytes and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages, a zero-fill range that ends before `selected_case`), and each control must fail at the expected condition. The small-stack and inspection images run the table, GOT and layout checks.
+The load segment, admission and case record checks of the stock image run under `--stock-admission`, which `replay.sh` passes.
+
+In the inspection image only, it runs the image on case 4 until the stub stops itself, and checks in `/proc/<pid>/maps` that the guard page `[0x10000000, 0x10001000)` is mapped inaccessible and the 64 KiB above it readable and writable, then resumes it, and the run must exit with status 0.
+
+Each check has controls that change one value in a copy of the image, and each control must fail at the expected condition. In every image, the controls change the table entry for `n = 94` and each GOT slot. In the stock image, they change the range immediate, a branch displacement, a case pointer, a stub byte, a byte of the body, of the selector, of the admission bytes and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages and a zero-fill range that ends before `selected_case`.
 
 GNU and LLVM disassembly agree on the instruction boundaries and operands of both images. Both linked images have no relocations left.
 
