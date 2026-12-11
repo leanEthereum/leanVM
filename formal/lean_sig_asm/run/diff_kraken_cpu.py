@@ -400,11 +400,12 @@ int main(int argc, char **argv) {
 
 
 # What differs between the schemes in the tracer: the exported function that reaches the proved
-# entry, and the stack above the proved frame that its frames get. leanXMSS's 4 KiB are an
-# allowance, not a measured bound.
+# entry, and the stack above the proved frame that its frames get. leanXMSS's 8 KiB are an
+# allowance, not a measured bound: `lpq_xmss_verify`'s frame holds a decoded signature, more than
+# 4 KiB.
 TRACER = {
     "sphincs": {"export": "lpq_sphincs_verify", "slack": 1024},
-    "xmss": {"export": "lpq_xmss_verify", "slack": 4096},
+    "xmss": {"export": "lpq_xmss_verify", "slack": 8192},
 }
 
 
