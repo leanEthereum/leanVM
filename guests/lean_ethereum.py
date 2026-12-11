@@ -449,7 +449,7 @@ KECCAK_STATE = KECCAK_STATE_PLACEHOLDER
 # CLAIM_GROUP a frame, then a `match` on the last group's count.
 CLAIM_GROUP = CLAIM_GROUP_PLACEHOLDER
 BIG_GROUPS = BIG_GROUPS_PLACEHOLDER
-# A claim's cells in a list: the Keccak-256 of its CLAIM_INPUT cells (`verify_lean_xmss`, `verify_lean_sphincs`).
+# A claim's cells in a list: its raw key and message bytes (`verify_lean_xmss`, `verify_lean_sphincs`).
 CLAIM_CELLS = CLAIM_CELLS_PLACEHOLDER
 CLAIM_BIG = CLAIM_GROUP * BIG_GROUPS
 # A child list's walk record: the sponge state, then a coverage slot and a table entry.
@@ -4321,10 +4321,12 @@ def verify_lean_xmss(signer, tabs):
     keccak_row([0, 0, 0, 0, c[13], c[14], c[15], c[16], 0], spare[1:2], x0=c[17:19], x1=c[18:20], val=1)
     c[5] = LX_M0_FRAME + c[16] * GEN ** 16 + c[13] * Y_INV + c[20] * Y_TOWER
     c[7] = c[17] + c[18] * GEN ** 16 + c[19] * GEN ** 32 + LX_PAD7
-    claim = StackBuf(CLAIM_CELLS)
-    claim[0] = signer[GEN ** 0]
-    claim[1] = signer[GEN]
-    keccak_cells([c[0], c[1], c2, c[3], c[4], c[5], c[6], c[7]], claim)
+    # The claim's raw cells (`lean_xmss_raw_cells`): D1, D2, (root[12..18], M[30..36]), M0 less FRAME, M1.
+    signer[GEN ** 0] = c2
+    signer[GEN] = c[3]
+    signer[GEN ** 2] = c[4] + LX_D3_FRAME + Y_TOWER * (c[7] + LX_PAD7)
+    signer[GEN ** 3] = c[5] + LX_M0_FRAME
+    signer[GEN ** 4] = c[6]
     # A node's message cells 4 to 7: the padding past its values, then zeros.
     kn = StackBuf(4)
     kn[0] = PAD_NODE
@@ -4637,10 +4639,12 @@ def verify_lean_sphincs(signer, tabs):
     spare = StackBuf(1)
     keccak_row([0, 0, 0, 0, c[12], c[13], c[14], c[15], 0], spare, x0=c[15:17], x1=c[16:18], val=1)
     c[7] = c[16] + c[17] * GEN ** 16 + SP_PAD7
-    claim = StackBuf(CLAIM_CELLS)
-    claim[0] = signer[GEN ** 0]
-    claim[1] = signer[GEN]
-    keccak_cells([c[0], c[1], c2, c[3], c[4], c[5], c[6], c[7]], claim)
+    # The claim's raw cells (`lean_sphincs_raw_cells`): D1, D2, (root[12..18], M[32..36]), M[0..16], M[16..32].
+    signer[GEN ** 0] = c2
+    signer[GEN] = c[3]
+    signer[GEN ** 2] = c[4] + SP_D3_FRAME + Y_TOWER * (c[7] + SP_PAD7)
+    signer[GEN ** 3] = c[5]
+    signer[GEN ** 4] = c[6]
     kn = StackBuf(4)
     kn[0] = PAD_NODE
     kn[1] = 0

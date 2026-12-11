@@ -11,10 +11,10 @@ use super::hints::{
 use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
-    BIG_GROUPS, CLAIM_GROUP, CLAIM_INPUT, claim_list_digest, frame_cells, lean_sphincs_cells_hint,
+    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, claim_list_digest, frame_cells, lean_sphincs_cells_hint,
     lean_sphincs_claim_cells, lean_sphincs_claim_hint, lean_sphincs_claim_input, lean_xmss_cells_hint,
-    lean_xmss_claim_cells, lean_xmss_claim_hint, lean_xmss_claim_input, lean_xmss_frame_cell, list_split,
-    statement_digest,
+    lean_sphincs_raw_cells, lean_xmss_claim_cells, lean_xmss_claim_hint, lean_xmss_claim_input, lean_xmss_frame_cell,
+    lean_xmss_raw_cells, list_split, statement_digest,
 };
 use super::*;
 use fiat_shamir_prover::merkle::{hash_to_scalars, hash_words};
@@ -233,7 +233,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "71ee47b10d7ba79a9c50097cbe76d6b36b1ade968957afc8e3a3fabdb058ff80"),
+        (6, "0770d7e38317b1640d866e5a27edaf496ed4fd9553e3d1404af9c5dcd2728aed"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -287,13 +287,25 @@ fn lean_xmss_witness_is_the_native_verification() {
     let (pk, message, sig) = get_signers::<StableProver>(1).remove(0);
     let hints = lean_xmss_hints(&pk, &sig, &message).unwrap();
     let stream = |name: &str| stream_entries(&hints, name);
-    // The claim is the hash of the hinted cells, one block of 128 bytes.
+    // The claim is its raw bytes, laid out as the hinted cells hold them.
     let cells = hinted_claim_cells(&stream("lx_claim")[0]);
     assert_eq!(cells, lean_xmss_claim_input(&(pk, message)));
-    let input = cell_bytes(cells.iter().copied());
-    assert_eq!(input.len(), 128);
-    assert_eq!(lean_xmss_claim_cells(&(pk, message)), hash_to_scalars(&hash(&input)));
     let pp = pk_public_param(&pk);
+    let (root, m) = (pk_root(&pk), &message);
+    let raw = [
+        &[0, 0][..],
+        &pp[..14],
+        &pp[14..],
+        &root[..12],
+        &root[12..],
+        &[0, 0],
+        &m[30..],
+        &[0, 0, 0, 0],
+        &m[..14],
+        &m[14..30],
+    ]
+    .concat();
+    assert_eq!(cell_bytes(lean_xmss_claim_cells(&(pk, message))), raw);
     assert_eq!(claim_p(&cells), pp);
     // The digest's block, then lane 16, the guest's constant: the padding's last byte.
     let mut block = digest_block(&stream("lx_rand")[0], &cells, &[lean_xmss_frame_cell()]);
@@ -316,14 +328,24 @@ fn lean_sphincs_witness_is_the_native_verification() {
     let (pk, message, sig) = get_lean_sphincs_signers::<StableProver>(1).remove(0);
     let hints = lean_sphincs_hints(&pk, &sig, &message).unwrap();
     let stream = |name: &str| stream_entries(&hints, name);
-    // The claim is the hash of the hinted cells.
+    // The claim is its raw bytes.
     let cells = &hinted_claim_cells(&stream("sp_claim")[0]);
     assert_eq!(*cells, lean_sphincs_claim_input(&(pk, message)));
-    assert_eq!(
-        hash_to_scalars::<F128>(&hash(&cell_bytes(cells.iter().copied()))),
-        lean_sphincs_claim_cells(&(pk, message))
-    );
     let seed = pk_seed(&pk);
+    let (root, m) = (pk_root(&pk), &message);
+    let raw = [
+        &[0, 0][..],
+        &seed[..14],
+        &seed[14..],
+        &root[..12],
+        &root[12..],
+        &[0, 0],
+        &m[32..],
+        &[0, 0, 0, 0],
+        &m[..32],
+    ]
+    .concat();
+    assert_eq!(cell_bytes(lean_sphincs_claim_cells(&(pk, message))), raw);
     assert_eq!(claim_p(cells), seed);
     // H_msg's block: R from its free value, then the claim's cells and FRAME's, then the padding.
     let block = digest_block(&stream("sp_rand")[0], cells, &frame_cells(&FRAME));
@@ -535,9 +557,10 @@ fn refused_at_line(refused: &str, check: &str) -> bool {
     at.contains(&format!("(line {})", guest_line(check)))
 }
 
-/// Hints `hint` for the node's first raw signature of `scheme` and declares the claim `cells` hash to.
+/// Hints `hint` for the node's first raw signature of `scheme` and declares the claim `cells` hold.
 fn forge_claim_cells(scheme: &'static str, hint: Vec<F128>, cells: [F128; CLAIM_INPUT]) -> Forgery {
-    let claim = hash_to_scalars::<F128>(&hash(&cell_bytes(cells))).to_vec();
+    let raw = if scheme == "lx_claim" { lean_xmss_raw_cells } else { lean_sphincs_raw_cells };
+    let claim = raw(cells).to_vec();
     Box::new(move |hints: &mut Hints| {
         *hints.entry_mut(scheme, 0) = hint;
         *hints.entry_mut("claims", 0) = claim;
@@ -2494,8 +2517,8 @@ fn aggregate_two_messages() {
 fn a_child_walk_cannot_step_back() {
     let guest = guest_snippet(
         r#"    n_c = hint_witness("n")
-    table = HeapBuf(GEN ** 8)
-    hint_witness(table[0:4], "claims")
+    table = HeapBuf(GEN ** 16)
+    hint_witness(table[0:10], "claims")
     cover = HeapBuf(GEN ** 2)
     d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, GEN ** 2, n_c)
     public = GEN ** 0
@@ -2505,9 +2528,9 @@ fn a_child_walk_cannot_step_back() {
 "#,
         20,
     );
-    let claim = |i: u64| [1, 2].map(|k| F128::new(i * 7919 + k, k));
+    let claim = |i: u64| -> [F128; CLAIM_CELLS] { std::array::from_fn(|k| F128::new(i * 7919 + k as u64 + 1, k as u64)) };
     let table: Vec<F128> = [claim(0), claim(1)].concat();
-    let walk = |child: &[[F128; 2]], gaps: &[F128]| {
+    let walk = |child: &[[F128; CLAIM_CELLS]], gaps: &[F128]| {
         let mut hints = Hints::default();
         hints.push("n", vec![count(child.len())]);
         hints.push("claims", table.clone());
@@ -2542,7 +2565,7 @@ fn claim_lists_hash_as_the_host_at_every_split() {
     assert public[GEN] == d1
     return
 "#,
-                cells = 2 * SLOTS
+                cells = CLAIM_CELLS * SLOTS
             ),
             20,
         )
@@ -2550,9 +2573,10 @@ fn claim_lists_hash_as_the_host_at_every_split() {
     let own = checked("    d0, d1 = claim_list_digest(table, n_g)");
     let child = checked(&format!(
         "    hint_witness(table[0:{}], \"claims\")\n    cover = HeapBuf(GEN ** {SLOTS})\n    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g)",
-        2 * SLOTS
+        CLAIM_CELLS * SLOTS
     ));
-    let claim = |i: usize| [1, 2].map(|k| F128::new(i as u64 * 7919 + k, k));
+    let claim =
+        |i: usize| -> [F128; CLAIM_CELLS] { std::array::from_fn(|k| F128::new(i as u64 * 7919 + k as u64 + 1, k as u64)) };
     let big = CLAIM_GROUP * BIG_GROUPS;
     for n in [
         0,
