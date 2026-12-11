@@ -21,9 +21,10 @@ Provides:
   relocations overlapping verified code or `.rodata` ranges (`noRelasInRange`, each relocation
   type taking its own write width, `relaWidth`), `PT_GNU_RELRO` coverage of writable GOT slots,
   apart from the words that lazy binding writes (`lazyBindWords`), in a file that a dynamic loader
-  starts (read-only GOT slots in one that may run without one, `runsWithoutLoader`), absence of
-  internal verifier symbols from `PT_DYNAMIC` `.dynsym`, and hardened `R_X86_64_RELATIVE`
-  (`symIdx == 0`, non-negative `addend`) or local static GOT slot resolution.
+  starts (read-only GOT slots in one that may run without one, `runsWithoutLoader`), GOT slots
+  outside `PT_DYNAMIC`, absence of internal verifier symbols from `PT_DYNAMIC` `.dynsym`, and
+  hardened `R_X86_64_RELATIVE` (`symIdx == 0`, non-negative `addend`) or local static GOT slot
+  resolution.
 - Rejection of dynamic relocation types outside a per-machine allow list, and of a static
   `ET_EXEC` whose relocation sections it cannot rule out.
 -/
@@ -854,7 +855,8 @@ def File.lazyBindWords (f : File) : List Nat :=
       else acc
     | none => []
 
-/-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, enforcing
+/-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, outside
+`PT_DYNAMIC` (which glibc's loader writes with no relocation record, `DT_DEBUG` for one), enforcing
 `PT_GNU_RELRO` (with `page`-sized pages) on writable segments, where the slot must not overlap a
 word that lazy binding writes (`lazyBindWords`), and `relativeType`-only (`symIdx == 0`,
 `addend ≥ 0`) relocations: exactly one on `ET_DYN`, at most one on `ET_EXEC`, whose slot without a
@@ -866,6 +868,10 @@ def File.resolveGotSlot (f : File) (slotVaddr : Nat) (relativeType : UInt32 := R
     (page : Nat := PAGE_SIZE) : Except String Nat := do
   let some flags := f.vaddrFlags slotVaddr 8
     | throw s!"GOT slot {hexNat slotVaddr} not in any PT_LOAD segment"
+  if f.phdrs.any fun p =>
+      p.pType == PT_DYNAMIC && !decide (p.pVaddr + p.pMemsz ≤ slotVaddr ∨ slotVaddr + 8 ≤ p.pVaddr) then
+    throw s!"GOT slot {hexNat slotVaddr} overlaps PT_DYNAMIC, which the loader writes with no \
+      relocation"
   if (flags &&& PF_W) != 0 then
     if f.runsWithoutLoader page then
       throw s!"GOT slot {hexNat slotVaddr} of an executable without PT_INTERP is in a writable \
