@@ -270,6 +270,13 @@ jobs:
           lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs LeanSphincs' \
             Sphincs.leanSphincsStronglyUnforgeable Sphincs.leanSphincsStronglyUnforgeable_iff_vcv \
             leanSphincs.Rpm.standardUsers 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+      # The statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer, on the crates'
+      # known answers: the only check of the Rust signers against a source the code under test did not write.
+      - name: The crates' known answers on the statement's schemes (signature-kat)
+        working-directory: formal/lean_sphincs
+        run: |
+          lake build signature-kat
+          .lake/build/bin/signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
         timeout-minutes: 60
