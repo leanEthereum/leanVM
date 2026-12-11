@@ -58,10 +58,15 @@ def packedClaimCells (p x : List UInt8) (m : Nat) : List E :=
     E.ofLimbs (lane 4) (lane 5), E.ofLimbs (lane 6) (lane 7), E.ofLimbs (lane m) (lane (m + 1)),
     E.ofLimbs (lane (m + 2)) (lane (m + 3)), E.ofLimbs (lane (m + 4)) (lane (m + 5))]
 
-/-- **A claim as a statement carries it**: the Keccak-256 digest of its eight cells' bytes
-(`packedClaimCells`), two cells. A statement names a key and a message up to a Keccak-256 collision
-of the cells. -/
-abbrev Claim : Type := Digest256
+/-- **A claim as a statement carries it**: five cells of bytes (`claimOfBytes`) holding a key's
+`36` bytes and a message's `36` (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`), so a list
+of one scheme's claims names keys and messages. -/
+abbrev Claim : Type := Vector E 5
+
+/-- `80` bytes as five cells, sixteen bytes a cell, limb `0` the first eight, little-endian. -/
+def claimOfBytes (bytes : List UInt8) : Claim :=
+  Vector.ofFn fun i ↦ E.ofLimbs (K.ofLane (littleEndianLane bytes (2 * i.val)))
+    (K.ofLane (littleEndianLane bytes (2 * i.val + 1)))
 
 /-- A leanXMSS claim's cells: from the key's public parameter and the message digest's input
 `R ‖ P ‖ root ‖ M' ‖ BE_32(e)` with `R` and the leaf index `e` zero (`LeanXmss.claimDigestInput`),
@@ -80,18 +85,25 @@ def LeanSphincsClaim.cells (claim : LeanSphincsClaim) : List E :=
     (Sphincs.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18)
       claim.2.bytes.toList) 12
 
-/-- The digest of cells' bytes, as the guest program hashes a claim's cells (`keccak_cells`,
-`lean_ethereum.py`). -/
-def cellsDigest (cells : List E) : Claim :=
-  keccak256 (cells.flatMap E.toBytes)
+/-- **A claim's cells from its bytes**, `P` and `root` `18` bytes each, the message `m` `36`: two
+zero bytes, `P`, `root`, two zero bytes, `m` from byte `s`, four zero bytes, `m` up to byte `s`
+(`claimOfBytes`). Cells `0` and `1` are a claim's cells `2` and `3` (`packedClaimCells`), the
+message digest's block from its byte `16` on, the randomizer's last two bytes zero; the guest
+program writes the others from its cells `4` to `7`, FRAME's and the padding's bytes cleared
+(`verify_lean_xmss`, `verify_lean_sphincs`, `lean_ethereum.py`). -/
+def rawClaim (p root m : List UInt8) (s : Nat) : Claim :=
+  claimOfBytes ([0, 0] ++ p ++ root ++ [0, 0] ++ m.drop s ++ List.replicate 4 0 ++ m.take s)
 
-/-- A raw leanXMSS claim as a statement carries it: the digest of its cells. -/
+/-- A raw leanXMSS claim as a statement carries it: its key's `P` and root and its message, the
+message split at byte `30`. -/
 def LeanXmssClaim.toClaim (claim : LeanXmssClaim) : Claim :=
-  cellsDigest claim.cells
+  rawClaim (HashSig.littleEndianBytes 18 claim.1.fields.parameter)
+    (HashSig.littleEndianBytes 18 claim.1.fields.root) claim.2.bytes.toList 30
 
-/-- A raw leanSPHINCS claim as a statement carries it: the digest of its cells. -/
+/-- A raw leanSPHINCS claim as a statement carries it: its key `P ‖ root` and its message, the
+message split at byte `32`. -/
 def LeanSphincsClaim.toClaim (claim : LeanSphincsClaim) : Claim :=
-  cellsDigest claim.cells
+  rawClaim (claim.1.bytes.toList.take 18) (claim.1.bytes.toList.drop 18) claim.2.bytes.toList 32
 
 /-- **A DA claim**: a blob matrix's commitment and the membership challenge whose dual codeword
 its rows are orthogonal to. A statement carries the claim's digest (`daClaimDigest`). -/
@@ -120,8 +132,8 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- A claim as the `32` bytes its list hashes: its digest's. -/
-def claimBytes (claim : Claim) : List UInt8 := digestBytes claim
+/-- A claim as the `80` bytes its list hashes: its cells'. -/
+def claimBytes (claim : Claim) : List UInt8 := claim.toList.flatMap E.toBytes
 
 def claimListPreimage (claims : List Claim) : List UInt8 :=
   claims.flatMap claimBytes
@@ -234,12 +246,8 @@ signatures' claims (`LeanXmssClaim.toClaim`) and the entries of the children's s
 a claim declared `n` times is held `n` times, each raw signature or child's entry holding one
 (`main`, `child_claims`, `child_claims_mono`, `lean_ethereum.py`: each declared claim has a
 coverage slot of its own, written once, and each holder writes one slot); likewise for
-leanSPHINCS. The guest program hashes exactly a claim's cells for a raw signature
-(`canonical_claim`, `verify_lean_xmss`, `verify_lean_sphincs`, `lean_ethereum.py`).
-
-A declared claim `(pk, m).toClaim` is so held by a signature verifying `(pk, m)`, or by a raw
-signature of another claim with the same digest, a Keccak-256 collision of the claims' cells, or by
-a child's entry. -/
+leanSPHINCS. A declared claim `(pk, m).toClaim` is so held by a signature verifying `(pk, m)`
+(`toClaim` keeps every byte of the key and the message), or by a child's entry. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ raw ∈ witness.xmssSignatures, LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
   (∀ raw ∈ witness.sphincsSignatures, Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
