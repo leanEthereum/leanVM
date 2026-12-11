@@ -190,7 +190,7 @@ is `End.mainValWith`'s value `k` (`mw_eq`). Off them and the memory, the diction
 argument:
 
 * `decIvR`, `decStmtR`: the IV and the statement (`B1.Main.decIv`, `decStmt`), a table's
-  claims read slot by slot (`claimRunR`, a claim two cells);
+  claims read slot by slot (`claimRunR`, a claim five cells);
 * the coverage table's marks read once (`marksR`), each region's sorted (`regionR`,
   `Fast.coverTable`): a child's statement (`kidStmtR`, `B1.Main.kidStmt`);
 * the raw checks (`rawXmssR`, `rawSphincsR`: each iteration's cells and signature), the direct DA
@@ -243,18 +243,42 @@ theorem readCells_eq (d : Dict) (L : MemoryImage κ) (p : E) (n : ℕ) :
 theorem cellAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (k : ℕ) :
     cellAt (rdR d L) p k = wordR d L (p.limb 0 * addressOfIndex k) := rfl
 
-/-- The claim of slot `s` of the table at `a` (`claimAt`): the digest of its two cells. -/
+/-- The claim of the five cells from the cell at `x`. -/
+def claimFromR (d : Dict) (L : MemoryImage κ) (x : K) : Claim :=
+  let x1 := x * Parameters.g
+  let x2 := x1 * Parameters.g
+  let x3 := x2 * Parameters.g
+  let x4 := x3 * Parameters.g
+  #v[wordR d L x, wordR d L x1, wordR d L x2, wordR d L x3, wordR d L x4]
+
+theorem mul_addressOfIndex_g (a : K) (m : ℕ) :
+    a * addressOfIndex m * Parameters.g = a * addressOfIndex (m + 1) := by
+  rw [mul_assoc]
+  exact congrArg (a * ·) (pow_succ _ _).symm
+
+theorem claimFromR_eq (d : Dict) (L : MemoryImage κ) (a : K) (m : ℕ) :
+    claimFromR d L (a * addressOfIndex m) =
+      Vector.ofFn fun i : Fin 5 ↦ wordR d L (a * addressOfIndex (m + i)) := by
+  simp only [claimFromR, mul_addressOfIndex_g]
+  apply Vector.ext
+  intro i hi
+  rw [Vector.getElem_ofFn]
+  rcases i with _ | _ | _ | _ | _ | i <;> first | omega | rfl
+
+/-- The claim of slot `s` of the table at `a` (`claimAt`): its five cells. -/
 def claimAtR (d : Dict) (L : MemoryImage κ) (a : K) (s : ℕ) : Claim :=
-  Main.digestOfCells (wordR d L (a * addressOfIndex (2 * s))) (wordR d L (a * addressOfIndex (2 * s + 1)))
+  claimFromR d L (a * addressOfIndex (5 * s))
 
 theorem claimAt_eq (d : Dict) (L : MemoryImage κ) (p : E) (s : ℕ) :
-    claimAt (rdR d L) p s = claimAtR d L (p.limb 0) s := rfl
+    claimAt (rdR d L) p s = claimAtR d L (p.limb 0) s := by
+  rw [claimAtR, claimFromR_eq]
+  rfl
 
-/-- The claims of `n` consecutive slots from the cell at `x`, a slot two cells. -/
+/-- The claims of `n` consecutive slots from the cell at `x`, a slot five cells. -/
 def claimRunR (d : Dict) (L : MemoryImage κ) : K → ℕ → List Claim
   | _, 0 => []
-  | x, n + 1 => Main.digestOfCells (wordR d L x) (wordR d L (x * Parameters.g)) ::
-    claimRunR d L (x * Parameters.g * Parameters.g) n
+  | x, n + 1 => claimFromR d L x ::
+    claimRunR d L (x * Parameters.g * Parameters.g * Parameters.g * Parameters.g * Parameters.g) n
 
 /-- The claims of the slots `ss` of the table at `a`. -/
 def claimsR (d : Dict) (L : MemoryImage κ) (a : K) : List ℕ → List Claim
@@ -262,27 +286,23 @@ def claimsR (d : Dict) (L : MemoryImage κ) (a : K) : List ℕ → List Claim
   | s :: ss => claimAtR d L a s :: claimsR d L a ss
 
 theorem claimRunR_eq (d : Dict) (L : MemoryImage κ) (a : K) : ∀ n s,
-    claimRunR d L (a * addressOfIndex (2 * s)) n = (List.range' s n).map (claimAtR d L a)
+    claimRunR d L (a * addressOfIndex (5 * s)) n = (List.range' s n).map (claimAtR d L a)
   | 0, _ => rfl
   | n + 1, s => by
-    have h1 : a * addressOfIndex (2 * s) * Parameters.g = a * addressOfIndex (2 * s + 1) := by
-      rw [mul_assoc]
-      exact congrArg (a * ·) (pow_succ _ _).symm
-    have h2 : a * addressOfIndex (2 * s) * Parameters.g * Parameters.g =
-        a * addressOfIndex (2 * (s + 1)) := by
-      rw [h1, mul_assoc, show 2 * (s + 1) = 2 * s + 1 + 1 by omega]
-      exact congrArg (a * ·) (pow_succ _ _).symm
-    rw [claimRunR, h2, claimRunR_eq d L a n (s + 1), List.range'_succ, List.map_cons, h1]
+    rw [claimRunR]
+    simp only [mul_addressOfIndex_g]
+    rw [show 5 * s + 1 + 1 + 1 + 1 + 1 = 5 * (s + 1) by omega, claimRunR_eq d L a n (s + 1),
+      List.range'_succ, List.map_cons]
     rfl
 
 theorem claimRunR_range (d : Dict) (L : MemoryImage κ) (p : E) (n : ℕ) :
     claimRunR d L (p.limb 0) n = (List.range n).map (claimAt (rdR d L) p) := by
   have h := claimRunR_eq d L (p.limb 0) n 0
-  rw [show p.limb 0 * addressOfIndex (2 * 0) = p.limb 0 from by
-    show p.limb 0 * Parameters.g ^ (2 * 0) = _
+  rw [show p.limb 0 * addressOfIndex (5 * 0) = p.limb 0 from by
+    show p.limb 0 * Parameters.g ^ (5 * 0) = _
     rw [Nat.mul_zero, pow_zero, mul_one], ← List.range_eq_range'] at h
   rw [h]
-  rfl
+  exact List.map_congr_left fun s _ ↦ (claimAt_eq d L p s).symm
 
 theorem claimsR_eq (d : Dict) (L : MemoryImage κ) (p : E) :
     ∀ ss, claimsR d L (p.limb 0) ss = ss.map (claimAt (rdR d L) p)
