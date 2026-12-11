@@ -169,7 +169,6 @@ noncomputable def sphHonest (rd : Reader) (bb p : E) (pk : Sphincs.PublicKey) (m
     (σ : Sphincs.Signature) : SphName → E
   | .signer => p
   | .bb => bb
-  | .sk j => (rd (p.limb 0 * addressOfIndex j)).getD 0
   | .c i => shHint pk m i
   | .hx j => Prover.lowWord (shHx pk m σ j)
   | .win j => Prover.count (shWin pk m σ j)

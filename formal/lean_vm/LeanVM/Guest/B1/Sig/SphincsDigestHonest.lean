@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsDigestHonest
 
-  `verify_lean_sphincs`'s claim sponge, `H_msg`'s row, the accumulators and the digest's cells at
+  `verify_lean_sphincs`'s claim stores, `H_msg`'s row, the accumulators and the digest's cells at
   the honest words: `SphincsDigest` and `SphincsMdBits` back.
 -/
 
@@ -22,8 +22,8 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The claim and `H_msg`, honestly
 
-* The prologue's loads and the claim's sponge hold when `sk` holds the digest of the claim's cells
-  at the pointer (`sp_claim_honest`, core's `sponge_honest`).
+* The prologue's stores hold when the pointer holds the raw claim of the claim's cells
+  (`sp_claim_honest`).
 * `H_msg`'s row holds when `rand[0]` is the randomizer's first sixteen bytes, `rbyte` its last two
   and `d` the halves of Keccak-256 of `R ‖ P ‖ root ‖ M'` (`sphincsDigest_holds`, `sp_dig_honest`).
 * The accumulators: when step `s`'s accumulator of cell `q` is the sum of the steps' constants up to
@@ -46,25 +46,16 @@ variable {rd : Reader} {ρ : SphName → E}
 
 /-! ## The claim -/
 
-/-- **The claim's loads and sponge at the honest words**: the two words at the pointer are the
-digest of the cells, and `sk` holds them. -/
-theorem sp_claim_honest {cs : List E} (hcs : spCs ρ = cs) (hc : ClaimAt rd (ρ .signer) (Node.cellsDigest cs))
-    (hsk0 : ρ (.sk 0) = (digestCells (Node.cellsDigest cs)).getD 0 0)
-    (hsk1 : ρ (.sk 1) = (digestCells (Node.cellsDigest cs)).getD 1 0) :
-    Cmd.SatList rd ρ ([.load (sv (.sk 0)) (sv .signer) 0, .load (sv (.sk 1)) (sv .signer) 1] ++
-      sponge (fun _ => kn 0) spCellTms 8 [sv (.sk 0), sv (.sk 1)]) := by
-  obtain ⟨h0, h1⟩ := hc
-  rw [Cmd.satList_append]
-  refine ⟨⟨?_, ?_, trivial⟩, ?_⟩
-  · show LoadHolds rd (ρ .signer) 0 (ρ (.sk 0))
-    rw [hsk0]; exact h0
-  · show LoadHolds rd (ρ .signer) 1 (ρ (.sk 1))
-    rw [hsk1]; exact h1
-  · have hm : spCellTms.map (Tm.eval ρ) = cs := by rw [← hcs, spCs_eq]; rfl
-    refine sponge_honest _ _ rfl _ (Or.inr rfl) (fun b hb => by simp [blocks, rate, spCellTms] at hb) ?_
-    rw [hm]
-    simp only [List.map_cons, List.map_nil, Tm.eval, hsk0, hsk1]
-    rfl
+/-- **The claim's stores at the honest words**: the five words at the pointer are the raw claim of
+the cells. -/
+theorem sp_claim_honest {cs : List E} (hcs : spCs ρ = cs) (hc : ClaimAt rd (ρ .signer) (spRaw cs)) :
+    Cmd.SatList rd ρ (unroll 0 5 fun k => [.load (spRawTms.getD k (kn 0)) (sv .signer) k]) := by
+  rw [Cmd.satList_unroll]
+  intro i _ hi
+  refine ⟨?_, trivial⟩
+  show LoadHolds rd (ρ .signer) i ((spRawTms.getD i (kn 0)).eval ρ)
+  rw [spRawTms_eval ρ hi, hcs]
+  exact hc i hi
 
 /-! ## `H_msg` -/
 

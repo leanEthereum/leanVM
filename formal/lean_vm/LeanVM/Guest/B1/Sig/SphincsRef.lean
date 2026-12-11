@@ -26,8 +26,8 @@ as commands on named words (`LeanVM.Guest.Ref.Lang`).
 
 * `canonical_claim` (`spCanon`): rows V1 and Q1 write the same state from `P` as a value slot and
   from the claim's cells `2` to `5` in the odd layout, `c[4]` is rebuilt from its pieces; the check
-  row A range checks the pieces of `c[7]`, which is rebuilt from them. The claim's cells, `c[2]` plus
-  `c[15]` third (`spC2`), hash to the two words at `signer` (`keccak_cells`, `sponge`).
+  row A range checks the pieces of `c[7]`, which is rebuilt from them. The claim's five raw cells
+  (`spRaw` of the cells, `c[2]` plus `c[15]` third, `spC2`) are stored at `signer` (`spRawTms`).
 * `H_msg` is one even row over `R ‖ claim ‖ frame` (`R`'s last two bytes, range checked and read in
   the window table, added to `D1`), writing `d` (`out_two`).
 * FORS tree `ch` (`spForsTree`): its leaf index's two halves dispatched in turn. The low arm hashes
@@ -312,8 +312,12 @@ abbrev spSpare : Tm SphName := sv (.tmp 13)
 /-- The claim's cell `2`, `c[2] + c[15]`, which `canonical_claim` returns. -/
 def spC2 : Tm SphName := .add (sv (.c 2)) (sv (.c 15))
 
-/-- The hashed cells: the hinted cells `0` to `7`, the third `spC2`. -/
-def spCellTms : List (Tm SphName) := (List.range 8).map fun i => if i = 2 then spC2 else sv (.c i)
+/-- The claim's raw cells (`spRaw`): `spC2`, `c[3]`, `c[4] + SP_D3_FRAME + Y_TOWER (c[7] + SP_PAD7)`,
+`c[5]`, `c[6]`. -/
+def spRawTms : List (Tm SphName) :=
+  [spC2, sv (.c 3),
+    .add (.add (sv (.c 4)) (.const spD3Frame)) (.mul (.const yTowerW) (.add (sv (.c 7)) (.const spPad7))),
+    sv (.c 5), sv (.c 6)]
 
 /-- Four zero cells, then the cells `a`, `b`, `c`, `d`, then a zero cell: a check row's message. -/
 def spMsg4 (a b c d : ℕ) : List (Tm SphName) :=
@@ -352,12 +356,11 @@ def spDigCmd : Cmd SphName :=
 /-- The index windows' range checks' bounds: a byte, `32`, `8`, then bytes. -/
 def spWinBound (j : ℕ) : E := if j = 1 then bound32W else if j = 2 then bound8W else bound256W
 
-/-- The prologue: the claim's cells pinned (`spCanon`), its words read and its cells hashed, the
-index windows' range checks, `R`'s bytes, `H_msg`, the FORS windows' range checks, the FORS grid's
-edges in `K`. -/
+/-- The prologue: the claim's cells pinned (`spCanon`), its raw cells stored at `signer`, the index
+windows' range checks, `R`'s bytes, `H_msg`, the FORS windows' range checks, the FORS grid's edges in
+`K`. -/
 def spPrologue : List (Cmd SphName) :=
-  spCanon ++ [.load (sv (.sk 0)) (sv .signer) 0, .load (sv (.sk 1)) (sv .signer) 1] ++
-  sponge (fun _ => kn 0) spCellTms 8 [sv (.sk 0), sv (.sk 1)] ++
+  spCanon ++ unroll 0 5 (fun k => [.load (spRawTms.getD k (kn 0)) (sv .signer) k]) ++
   unroll 0 5 (fun j =>
     [.range (sv (.win j)) (sv (.rcw j 0)) (sv (.rcw j 1)) (sv (.rcw j 2)) (.const (spWinBound j))]) ++
   unroll 0 2 spByte ++ [spDigCmd] ++

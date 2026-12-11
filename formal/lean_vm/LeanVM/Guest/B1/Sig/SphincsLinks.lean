@@ -54,13 +54,20 @@ def sphSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
 
 /-- Each FORS tree's first `fq` value (`sphFq0`). -/
 def sphFq0M : List Nat :=
-  [361, 1338, 2348, 3358, 4368, 5378, 6388, 7398, 8408, 9418, 10428, 11438, 12448, 13456, 14466, 15476]
+  [val% «main_loop3» "fq[0]@1", val% «main_loop3» "fq[0]@2", val% «main_loop3» "fq[0]@3",
+    val% «main_loop3» "fq[0]@4", val% «main_loop3» "fq[0]@5", val% «main_loop3» "fq[0]@6",
+    val% «main_loop3» "fq[0]@7", val% «main_loop3» "fq[0]@8", val% «main_loop3» "fq[0]@9",
+    val% «main_loop3» "fq[0]@10", val% «main_loop3» "fq[0]@11", val% «main_loop3» "fq[0]@12",
+    val% «main_loop3» "fq[0]@13", val% «main_loop3» "fq[0]@14", val% «main_loop3» "fq[0]@15",
+    val% «main_loop3» "fq[0]@16"]
 
 /-- The values the segment's names start from (`sphPre`). -/
 def sphPreM : List V :=
-  [.n 16, .n 6] ++ (List.range 5).map (fun j => .n (70 + j)) ++ (List.range 3).map (fun j => .n (140 + j)) ++
+  [.n (val% «main_loop3» "s3#3"), .n (val% «main_loop3» "tabs")] ++
+    (List.range 5).map (fun j => .n (val% «main_loop3» "hx[0]" + j)) ++
+    (List.range 3).map (fun j => .n (val% «main_loop3» "g[0]" + j)) ++
     ((List.range 16).flatMap fun ch => (List.range 6).map fun z => .n (sphFq0M.getD ch 0 + z)) ++
-    (List.range 14).map (fun k => .n (19788 + k)) ++ [.n 29]
+    (List.range 14).map (fun k => .n (val% «main_loop3» "qt[0]" + k)) ++ [.n (val% «main_loop3» "c[12]")]
 
 /-- The function of the segment: the values it starts from its parameters. -/
 def sphFnOf (ss : List Stmt) : Fn := ⟨43, sphPreM, ss ++ [.ret []]⟩
@@ -87,10 +94,10 @@ def elabSphincsMap : TermElab := fun stx _ => do
   return Ref.Elab.mapE (inferA (sphFnOf (← sphSegOfM a b)) sphFuncM)
 
 /-- The statements' cuts (`sphCuts`). -/
-def sphCutsM : List Nat := 166 :: List.replicate 5 21 ++ [34, 13, 16, 2]
+def sphCutsM : List Nat := 174 :: List.replicate 5 21 ++ [34, 13, 16, 2]
 
 /-- The commands' cuts (`sphRefCuts`). -/
-def sphRefCutsM : List Nat := 53 :: List.replicate 5 6 ++ [5, 2, 2, 1]
+def sphRefCutsM : List Nat := 55 :: List.replicate 5 6 ++ [5, 2, 2, 1]
 
 /-- `sphincs_ref_pieces%`: `sphincsRef`'s commands cut at `sphRefCutsM`, as a literal. -/
 syntax (name := sphincsRefPiecesStx) "sphincs_ref_pieces%" : term
@@ -126,8 +133,8 @@ attribute [local term_elab sphincsKsStx] elabSphincsKs
 
 @[expose] public section
 
-/-- Where the check starts: the claim's hint, after `main_loop3`'s nine statements of prelude. -/
-def sphPP : ℕ := 9
+/-- Where the check starts: the claim's hint, after `main_loop3`'s eleven statements of prelude. -/
+def sphPP : ℕ := 11
 
 /-- Where it ends: the counter's step. -/
 def sphEndPos : ℕ := pos% «main_loop3» "s5#0"
@@ -136,31 +143,31 @@ def sphEndPos : ℕ := pos% «main_loop3» "s5#0"
 noncomputable def sphSeg : List Stmt := ((Fn.«main_loop3».core).body.drop sphPP).take (sphEndPos - sphPP)
 
 /-- The claim's pointer, an entry of the coverage table. -/
-abbrev sphSigner : V := .n (val% «main_loop3» "s3#1")
+abbrev sphSigner : V := .n (val% «main_loop3» "s3#3")
 
 /-- The window table `tabs`, `main`'s. -/
 abbrev sphBb : V := .n (val% «main_loop3» "tabs")
 
 /-- The positions the elaborators below read the statements at. -/
-theorem sphPP_eq : sphPP = pos% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0" ∧ sphEndPos = 353 :=
+theorem sphPP_eq : sphPP = pos% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0" ∧ sphEndPos = 363 :=
   ⟨rfl, rfl⟩
 
 /-- The map, computed at elaboration. -/
-noncomputable def sphMap : Map SphName := sphincs_map% 9 353
+noncomputable def sphMap : Map SphName := sphincs_map% 11 363
 
 /-- The statements' pieces: the prologue with the first FORS tree, three trees a piece, the FORS key
 with the bottom layer, the middle layer, the top layer's call with its first window, its second
 window, its third with the digest's cells. -/
-def sphCuts : List ℕ := 166 :: List.replicate 5 21 ++ [34, 13, 16, 2]
+def sphCuts : List ℕ := 174 :: List.replicate 5 21 ++ [34, 13, 16, 2]
 
 /-- The commands' pieces, likewise. -/
-def sphRefCuts : List ℕ := 53 :: List.replicate 5 6 ++ [5, 2, 2, 1]
+def sphRefCuts : List ℕ := 55 :: List.replicate 5 6 ++ [5, 2, 2, 1]
 
 /-- The number of pieces. -/
 abbrev sphN : ℕ := 11
 
 /-- The values known before each piece and after the last, computed at elaboration. -/
-def sphKs : List ℕ := sphincs_ks% 9 353
+def sphKs : List ℕ := sphincs_ks% 11 363
 
 /-- Each FORS tree's first `fq` value. -/
 def sphFq0 : List ℕ :=

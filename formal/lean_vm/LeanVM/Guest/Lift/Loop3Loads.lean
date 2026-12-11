@@ -19,7 +19,7 @@ import LeanVM.Guest.Data.Consts
 
 `lokListT t ss`: every atom of `ss`, in every branch and arm, passes `t`; calls are allowed.
 `walk_lok`: a walk of such statements has only atoms passing `t`. `l3Load`: a load of the cover
-word (`s2#1`), of the claim's cells (`s3#1`, below `CLAIM_CELLS`), or of the window table at one of
+word (`s2#1`), of the claim's cells (`s3#3`, below `CLAIM_CELLS`), or of the window table at one of
 the two pointers the leanSPHINCS check's `byte_value`s compute; `loop3_lok`: `main_loop3`'s body
 passes it.
 A module of its own: it imports only the data.
@@ -132,20 +132,20 @@ def l3TabPtrs : List ℕ :=
   [val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i0:byte_value.s1#0",
     val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i2:byte_value.s1#0"]
 
-/-- **`main_loop3`'s loads**: the cover word at `s2#1`, the claim's cells at `s3#1`, the window table at
+/-- **`main_loop3`'s loads**: the cover word at `s2#1`, the claim's cells at `s3#3`, the window table at
 its two pointers; the pointer's fields compared by `Nat.beq`. -/
 def l3Load : Atom → Bool
   | .load _ ⟨path, tag, idx⟩ off =>
     path.isEmpty && Nat.beq tag 0 &&
       ((Nat.beq idx (val% «main_loop3» "s2#1") && Nat.beq off 0) ||
-        (Nat.beq idx (val% «main_loop3» "s3#1") && Nat.blt off (guest_const% CLAIM_CELLS)) ||
+        (Nat.beq idx (val% «main_loop3» "s3#3") && Nat.blt off (guest_const% CLAIM_CELLS)) ||
         (l3TabPtrs.any (Nat.beq idx) && Nat.beq off 0))
   | _ => true
 
 /-- What `l3Load` admits. -/
 theorem l3Load_load {d p : V} {off : ℕ} (h : l3Load (.load d p off) = true) :
     (p = .n (val% «main_loop3» "s2#1") ∧ off = 0) ∨
-      (p = .n (val% «main_loop3» "s3#1") ∧ off < guest_const% CLAIM_CELLS) ∨
+      (p = .n (val% «main_loop3» "s3#3") ∧ off < guest_const% CLAIM_CELLS) ∨
       (∃ k ∈ l3TabPtrs, p = .n k ∧ off = 0) := by
   obtain ⟨path, tag, idx⟩ := p
   have hb (a b : ℕ) : Nat.beq a b = decide (a = b) := Bool.eq_iff_iff.mpr (by simp)

@@ -20,7 +20,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The claim's cells and `H_msg`
 
-The two words at `signer` are the digest of the claim's cells (`sp_claim_sound`). A
+The five words at `signer` are the raw claim of the claim's cells (`sp_claim_sound`). A
 canonical claim's cells (`Node.LeanSphincsClaim.cells`) hold `P`'s lanes `0` to `2` in cells `0`
 and `1`, and the lane pairs of the claim's block, the padded `0^18 ‖ P ‖ root ‖ M'`
 (`KDigest.spBlock`), in cells `2` to `7` (`spCell_canon`). So `EP0` holds `P`'s first sixteen bytes
@@ -44,27 +44,21 @@ variable {rd : Reader} {ρ : SphName → E}
 
 /-! ## The claim -/
 
-/-- **The claim at the pointer is the digest of the claim's cells**: the prologue's two loads and the
-cells' sponge. -/
-theorem sp_claim_sound (hs : Cmd.SatList rd ρ sphincsRef) : ClaimAt rd (ρ .signer) (Node.cellsDigest (spCs ρ)) := by
+/-- The stored terms are the claim's raw cells (`spRaw`) of the claim's cells. -/
+theorem spRawTms_eval (ρ : SphName → E) {i : ℕ} (hi : i < 5) :
+    (spRawTms.getD i (kn 0)).eval ρ = (spRaw (spCs ρ)).toList.getD i 0 := by
+  interval_cases i <;> rfl
+
+/-- **The claim at the pointer is the raw claim of the claim's cells**: the prologue's five stores. -/
+theorem sp_claim_sound (hs : Cmd.SatList rd ρ sphincsRef) : ClaimAt rd (ρ .signer) (spRaw (spCs ρ)) := by
   obtain ⟨hpro, -⟩ := sp_ref_parts hs
-  simp only [spPrologue, Cmd.satList_append] at hpro
-  obtain ⟨⟨⟨⟨⟨⟨⟨-, hl⟩, hk⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
-  simp only [Cmd.satList_cons, Cmd.satList_nil, and_true] at hl
-  obtain ⟨hl0, hl1⟩ := hl
-  have hd := sponge_digest (fun _ => kn 0) spCellTms (m := 8) rfl [sv (.sk 0), sv (.sk 1)] (Or.inr rfl) hk
-  have hcs : spCellTms.map (Tm.eval ρ) = spCs ρ := by rw [spCs_eq]; rfl
-  have hb : cellsBytes (spCs ρ) = (spCs ρ).flatMap E.toBytes := rfl
-  rw [hcs, hb] at hd
-  simp only [List.map_cons, List.map_nil, Tm.eval, List.length_cons, List.length_nil, List.take_succ_cons,
-    List.take_zero, List.cons.injEq, and_true] at hd
-  change LoadHolds rd (ρ .signer) 0 (ρ (.sk 0)) at hl0
-  change LoadHolds rd (ρ .signer) 1 (ρ (.sk 1)) at hl1
-  refine ⟨?_, ?_⟩
-  · simp only [digestCells, Node.cellsDigest, List.getD_cons_zero]
-    rw [← hd.1]; exact hl0
-  · simp only [digestCells, Node.cellsDigest, List.getD_cons_succ, List.getD_cons_zero]
-    rw [← hd.2]; exact hl1
+  simp only [spPrologue, Cmd.satList_append, Cmd.satList_unroll] at hpro
+  obtain ⟨⟨⟨⟨⟨⟨-, hl⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
+  intro i hi
+  have h := hl i (Nat.zero_le _) hi
+  simp only [Cmd.satList_cons, Cmd.satList_nil, and_true] at h
+  rw [← spRawTms_eval ρ hi]
+  exact h
 
 /-! ## The canonical claim's cells -/
 
@@ -205,7 +199,7 @@ theorem sp_prologue_dig (hs : Cmd.SatList rd ρ sphincsRef) :
   obtain ⟨hpro, -⟩ := sp_ref_parts hs
   simp only [spPrologue, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil,
     and_true] at hpro
-  obtain ⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, hD⟩, hdig⟩, -⟩, -⟩ := hpro
+  obtain ⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, hD⟩, hdig⟩, -⟩, -⟩ := hpro
   exact ⟨fun j hj => hD j (Nat.zero_le _) hj, hdig⟩
 
 /-- **The message digest of the signature's `R` is the windows' index and the FORS leaf

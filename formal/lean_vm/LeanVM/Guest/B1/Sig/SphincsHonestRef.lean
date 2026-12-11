@@ -18,7 +18,7 @@ import Mathlib.Data.List.GetD
 /-!
 # `verify_lean_sphincs`, honestly
 
-On a memory holding its first `256` words, the byte table at `bb` and the claim's digest at `p`,
+On a memory holding its first `256` words, the byte table at `bb` and the claim's raw cells at `p`,
 a signature that verifies (`Sphincs.verifyWithKeccak`) gives `verify_lean_sphincs`'s names words
 (`sphHonest`) at which every command holds (`sphincsRef_honest`), and each layer's call its callee's
 (`sph_layer_honest`):
@@ -264,18 +264,15 @@ theorem sph_canon : Cmd.SatList rd (sphHonest rd bb p pk m σ) spCanon := by
   rfl
 
 theorem sph_prologue (hm : MemOK rd 256) (hbb : ByteBits rd bb)
-    (hc : ClaimAt rd p (Node.cellsDigest (Node.LeanSphincsClaim.cells (pk, m)))) :
+    (hc : ClaimAt rd p (spRaw (Node.LeanSphincsClaim.cells (pk, m)))) :
     Cmd.SatList rd (sphHonest rd bb p pk m σ) spPrologue := by
   have hR : (shR σ).length = 18 := by
     simp only [shR, List.length_take, length_shSig]; rfl
   have hr := fun j (_ : j < 2) => UInt8.toNat_lt ((shR σ).getD (16 + j) 0)
   have hcl := sp_claim_honest (rd := rd) (ρ := sphHonest rd bb p pk m σ) sph_cs hc
-    (by show (rd (p.limb 0 * addressOfIndex 0)).getD 0 = _; rw [hc.1.2, Option.getD_some])
-    (by show (rd (p.limb 0 * addressOfIndex 1)).getD 0 = _; rw [hc.2.2, Option.getD_some])
-  rw [Cmd.satList_append] at hcl
   unfold spPrologue
   simp only [Cmd.satList_append]
-  refine ⟨⟨⟨⟨⟨⟨⟨sph_canon, hcl.1⟩, hcl.2⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
+  refine ⟨⟨⟨⟨⟨⟨sph_canon, hcl⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩
   · exact sph_win_ranges hm (fun j hj => shWin_le hj) (fun _ _ => rfl) (fun _ _ _ _ => rfl)
   · refine sph_rand hm hbb hr (fun j hj => ?_) (fun _ _ _ _ => rfl) (fun _ _ => rfl)
     interval_cases j <;> rfl
@@ -512,9 +509,9 @@ theorem sph_digest : Cmd.SatList rd (sphHonest rd bb p pk m σ) spDigest := by
 /-! ## `verify_lean_sphincs` -/
 
 /-- **`verify_lean_sphincs`'s commands hold at the honest words** of a verifying signature, on a
-memory holding its first `256` words, the byte table at `bb` and the claim's digest at `p`. -/
+memory holding its first `256` words, the byte table at `bb` and the claim's raw cells at `p`. -/
 theorem sphincsRef_honest (hm : MemOK rd 256) (hbb : ByteBits rd bb)
-    (hc : ClaimAt rd p (Node.cellsDigest (Node.LeanSphincsClaim.cells (pk, m))))
+    (hc : ClaimAt rd p (spRaw (Node.LeanSphincsClaim.cells (pk, m))))
     (hv : Sphincs.verifyWithKeccak pk m σ = true) :
     Cmd.SatList rd (sphHonest rd bb p pk m σ) sphincsRef := by
   obtain ⟨hsum, hroot⟩ := sph_verify_parts hv

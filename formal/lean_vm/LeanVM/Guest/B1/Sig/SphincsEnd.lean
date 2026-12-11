@@ -324,7 +324,7 @@ rebuilds of `c[4]` and `c[7]` (`sp_canon_claim`). -/
 theorem sp_cells_claim (hs : Cmd.SatList rd ρ sphincsRef) : ∃ cl : Node.LeanSphincsClaim, cl.cells = spCs ρ := by
   obtain ⟨hpro, -⟩ := sp_ref_parts hs
   simp only [spPrologue, Cmd.satList_append] at hpro
-  obtain ⟨⟨⟨⟨⟨⟨⟨hc, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
+  obtain ⟨⟨⟨⟨⟨⟨hc, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
   simp only [spCanon, Cmd.satList_cons, Cmd.satList_nil, and_true] at hc
   obtain ⟨hV, hQ, h4, hA, h7⟩ := hc
   rw [show spCs ρ = canonCells (fun i => ρ (.c i)) from (canonCells_eq_map _).symm]

@@ -15,9 +15,9 @@ public import LeanVM.Guest.B1.Sig.SpLayerRef
 /-!
 # The signature of `verify_lean_sphincs`
 
-The check hashes its claim's cells (`spCs`): the hinted cells `0` to `7`, the third plus the hinted
-`c[15]`. Its rows pin them to a claim's cells (`Node.LeanSphincsClaim.cells`), which carry the key
-and the message.
+The check's claim cells (`spCs`) are the hinted cells `0` to `7`, the third plus the hinted
+`c[15]`; it stores their raw claim (`spRaw`) at the pointer. Its rows pin them to a claim's cells
+(`Node.LeanSphincsClaim.cells`), which carry the key and the message.
 
 Every byte of the signature is a hinted word's (`spSigBytes`), in the statement's layout
 (`Sphincs.verifyBytes`): `R` (`rand[0]`'s sixteen bytes, then `rand[1]` and `rand[2]` in the
@@ -89,8 +89,8 @@ noncomputable def spSigOf (ρ : SphName → E) (ρl : ℕ → LName → E) : Sph
 
 /-- **`verify_lean_sphincs(signer)` is sound, inline in its loop as the statements `seg`**: with its
 calls of `sp_layer` (the function `layerFn`) in the relation `layerR`, whenever `seg` holds of `σ`
-before `rest`, `rest` holds, the claim at the pointer `σ signer` is the Keccak-256 of the eight
-cells `csOf σ`, those cells are a claim's, and when they are a key's and a message's (`Node.LeanSphincsClaim.cells`),
+before `rest`, `rest` holds, the five words at the pointer `σ signer` are the raw claim (`spRaw`) of
+the eight cells `csOf σ`, those cells are a claim's, and when they are a key's and a message's (`Node.LeanSphincsClaim.cells`),
 the reader is a memory image's (`ImageReader`) and the window table at `σ bb` is `main`'s
 (`ByteBits`), the signature `sigOf σ ρl` verifies the message under the key for every valuation `ρl` of the three calls that
 `Layers` accepts. -/
@@ -101,7 +101,7 @@ def verify_lean_sphincs_sound_Spec (seg : List Stmt) (signer bb : V) (csOf : Val
   ∀ (C : CallRel) (rd : Reader), (∀ args rets, C layerFn args rets → layerR rd args rets) →
     ∀ (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
       Stmt.HoldsList C rd σ (seg ++ rest) next kret →
-      Stmt.HoldsList C rd σ rest next kret ∧ ClaimAt rd (σ signer) (Node.cellsDigest (csOf σ)) ∧
+      Stmt.HoldsList C rd σ rest next kret ∧ ClaimAt rd (σ signer) (spRaw (csOf σ)) ∧
         (∃ c : Node.LeanSphincsClaim, c.cells = csOf σ) ∧
         ∀ (pk : Sphincs.PublicKey) (m : HashSig.Message), csOf σ = Node.LeanSphincsClaim.cells (pk, m) →
           ImageReader rd → ByteBits rd (σ bb) → ∀ ρl, Layers rd σ ρl → Sphincs.verifyWithKeccak pk m (sigOf σ ρl) = true
