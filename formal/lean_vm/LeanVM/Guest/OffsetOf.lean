@@ -9,8 +9,8 @@ public meta import Lean.Compiler.NoncomputableAttr
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
 statement (`Statement/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
 the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1)`
-becomes `.set o k0 k1`, a `KECCAK`'s and a `RANGE`'s vector literals `#v[a i, …]` their offsets
-and a `KECCAK`'s immediate `kw n` its `n`, and so on, with the statement's own argument terms, so that
+becomes `.set o k0 k1`, a `KECCAK`'s and a `RANGE`'s vector literals `#v[a i, …]` their offsets,
+and so on, with the statement's own argument terms, so that
 `toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and
 `Data.k`, which the kernel checks (`LeanVM.Guest.blocks_eq`) without evaluating a power of `g`.
 Nothing here is trusted: a wrong block fails that check. The blocks are noncomputable, data for the
@@ -68,9 +68,8 @@ def toOffset (e : Expr) : Except String Expr := do
     return off `deref ((← xs[0:3].toArray.mapM operand).push xs[3]!)
   if n == isa ++ `keccak then
     let xs ← argsOf n 7 e
-    let imm := (← argsOf `LeanVM.Guest.Data.kw 1 xs[5]!)[0]!
     return off `keccak ((← vectorOperands xs[0]!) ++ (← xs[1:5].toArray.mapM operand) ++
-      #[imm, xs[6]!])
+      (← vectorOperands xs[5]!) ++ #[xs[6]!])
   if n == isa ++ `range then
     return off `range (← vectorOperands (← argsOf n 1 e)[0]!)
   throw s!"not an instruction of the guest's code: {e}"

@@ -88,7 +88,7 @@ parts_cert=(cert cert_run emit_k) targets_cert=(guest-cert)
 parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue
   core_mode_callc core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
 targets_core_mode=()
-parts_bridge=(bridge_align bridge_checks decoder_pcs) targets_bridge=()
+parts_bridge=(bridge_align bridge_checks) targets_bridge=()
 parts_memory=(memory) targets_memory=(guest-memory)
 parts_res=(res) targets_res=()
 parts_whir=(whir_data whir_mat_plan walk_known whir_queries) targets_whir=(guest-core)
@@ -255,13 +255,6 @@ part_bridge_checks() {
   python3 -I scripts/bridge-cert/checks.py ${check[@]+"${check[@]}"}
 }
 
-# The positions of the signature checks' hinted `KECCAK`s (`Data/DecoderPcs.lean`), from the core IR and the code at
-# the emitter's choices: it reads what `cert` wrote.
-part_decoder_pcs() {
-  step "bridge: the decoders' KECCAK positions (scripts/decoder-pcs)"
-  python3 -I scripts/decoder-pcs ${check[@]+"${check[@]}"}
-}
-
 part_memory() {
   step "memory: the memory layer's checks (guest-memory)"
   gen guest-memory
@@ -343,7 +336,7 @@ part_decoder() {
 
 # Each scheme's owners, printed by its own script once its links are built: `scheme|script|targets`. Under
 # `--keep-going` one scheme's failure is listed and the other's tables are still written.
-owner_schemes=("leanXMSS|decoder-owners.lean|LeanVM.Guest.B1.Sig.XmssLinks LeanVM.Guest.B1.Sig.XmssInfer LeanVM.Guest.Fast.Xmss"
+owner_schemes=("leanXMSS|decoder-owners.lean|LeanVM.Guest.B1.Sig.XmssLinks LeanVM.Guest.Fast.Xmss"
   "leanSPHINCS|decoder-owners-sphincs.lean|LeanVM.Guest.B1.Sig.SphincsLinks LeanVM.Guest.B1.Sig.SpLayerLinks LeanVM.Guest.Fast.Sphincs")
 decoder_owners() {
   local s scheme script targets ok=1
@@ -398,7 +391,7 @@ after_changes=(core_ir)
 after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
 after_memory=(exes2 core_ir core_valnames)
 after_emit_k=()
-after_bridge_align=(cert) after_bridge_checks=(bridge_align) after_decoder_pcs=(cert)
+after_bridge_align=(cert) after_bridge_checks=(bridge_align)
 after_core_mode_fnreg=(cert) after_core_mode_anylink=(cert) after_core_mode_sigc=(cert) after_core_mode_pows=(cert)
 after_core_mode_glue=(bridge_align)
 after_core_mode_callc=(core_mode_fnreg core_mode_anylink core_mode_sigc) after_core_mode_loopcc=(core_mode_fnreg
