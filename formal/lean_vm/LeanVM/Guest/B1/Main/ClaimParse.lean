@@ -149,9 +149,9 @@ private theorem padBlock_getD {x : List UInt8} (hx : x.length < rate - 1) {i : N
 theorem LeanXmssClaim.ofCells_cells (c : LeanXmssClaim) : LeanXmssClaim.ofCells c.cells = c := by
   obtain ⟨⟨pk⟩, ⟨m⟩⟩ := c
   set f := LeanXmss.PublicKey.fields ⟨pk⟩
-  set x := LeanXmss.claimDigestInput f ⟨m⟩
+  set x := LeanXmss.digestInput 0 f.parameter f.root ⟨m⟩ ⟨0, by decide⟩
   have hl : x.length = 122 := by
-    simp [x, LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context,
+    simp [x, LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context,
       length_le18, HashSig.length_littleEndianBytes_digest, HashSig.bigEndian]
   have hx : ∀ a n, a + n ≤ 122 → (List.range n).map (fun k ↦ (claimBlock x).getD (a + k) 0) =
       (List.range n).map (fun k ↦ x.getD (a + k) 0) := fun a n h ↦ by
@@ -160,12 +160,12 @@ theorem LeanXmssClaim.ofCells_cells (c : LeanXmssClaim) : LeanXmssClaim.ofCells 
     rw [hb, padBlock_getD (by rw [hl]; decide) (by simp at hk; omega)]
   have hroot : (List.range 18).map (fun k ↦ x.getD (36 + k) 0) = HashSig.littleEndianBytes 18 f.root :=
     range_map_mid (pre := HashSig.littleEndianBytes 18 0 ++ HashSig.littleEndianBytes 18 f.parameter)
-      (by simp only [x, LeanXmss.claimDigestInput, LeanXmss.digestInput, List.append_assoc]; exact rfl)
+      (by simp only [x, LeanXmss.digestInput, List.append_assoc]; exact rfl)
       (by simp [length_le18]) (HashSig.length_littleEndianBytes_digest _)
   have hmsg : (List.range 36).map (fun k ↦ x.getD (82 + k) 0) = m.toList :=
     range_map_mid (pre := HashSig.littleEndianBytes 18 0 ++ HashSig.littleEndianBytes 18 f.parameter ++
         HashSig.littleEndianBytes 18 f.root ++ ([0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context))
-      (by simp only [x, LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage,
+      (by simp only [x, LeanXmss.digestInput, LeanXmss.framedMessage,
         List.append_assoc]; exact rfl)
       (by simp [length_le18, HashSig.length_littleEndianBytes_digest, LeanXmss.context])
       (by simp)

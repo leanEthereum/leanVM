@@ -133,24 +133,24 @@ theorem toBytes_lanes (B : List UInt8) {a : ℕ} (ha : a = 4 ∨ a = 6) (h : 8 *
 theorem xCells_root {pk : LeanXmss.PublicKey} {m : HashSig.Message}
     (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) :
     placedBytes 2 (ρ (.c 3)) (ρ (.c 4)) = HashSig.littleEndianBytes 18 pk.fields.root := by
-  set x := LeanXmss.claimDigestInput pk.fields m with hx
-  have hxl : x.length = 122 := by
-    simp [hx, LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage,
-      HashSig.littleEndianBytes, HashSig.bigEndian, LeanXmss.context]
+  set x := LeanXmss.digestInput 0 pk.fields.parameter pk.fields.root m ⟨0, by decide⟩ with hx
+  have hxl : x.length = 122 := by rw [hx, length_digestInput]
   set B := padBlock x with hB
   have hBl : B.length = 136 := by rw [hB, padBlock_short (by omega)]; simp [hxl]
   have c3 : ρ (.c 3) = E.ofLimbs (K.ofLane (littleEndianLane B 4)) (K.ofLane (littleEndianLane B (4 + 1))) := by
     rw [xCells_eq h (by omega) (by omega)]
-    simp [Node.LeanXmssClaim.cells, Node.packedClaimCells, ← hx, hxl, rate, ← hB]
+    simp only [Node.LeanXmssClaim.cells, Node.packedClaimCells, ← hx]
+    simp [hxl, rate, ← hB]
   have c4 : ρ (.c 4) = E.ofLimbs (K.ofLane (littleEndianLane B 6)) (K.ofLane (littleEndianLane B (6 + 1))) := by
     rw [xCells_eq h (by omega) (by omega)]
-    simp [Node.LeanXmssClaim.cells, Node.packedClaimCells, ← hx, hxl, rate, ← hB]
+    simp only [Node.LeanXmssClaim.cells, Node.packedClaimCells, ← hx]
+    simp [hxl, rate, ← hB]
   rw [placedBytes, c3, c4, toBytes_lanes B (Or.inl rfl) (by omega), toBytes_lanes B (Or.inr rfl) (by omega),
     show 8 * 6 = 32 + 16 by rfl, ← List.drop_drop, ← List.take_add, List.drop_take, List.take_take,
     List.drop_drop, hB, padBlock_short (by omega), List.append_assoc,
     List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by simp; omega)]
   simp only [Fin.val_two, Nat.reduceMul, Nat.reduceAdd, Nat.reduceSub, Nat.min_def]
-  rw [hx, LeanXmss.claimDigestInput, LeanXmss.digestInput]
+  rw [hx, LeanXmss.digestInput]
   simp [HashSig.littleEndianBytes, List.take_append_of_le_length]
 
 /-! ## The T cells -/
@@ -402,10 +402,12 @@ theorem xCells_lanes (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) :
     xC2.eval ρ = lanePair (xBlock pk.fields m) 1 ∧ ρ (.c 3) = lanePair (xBlock pk.fields m) 2 ∧
       ρ (.c 4) = lanePair (xBlock pk.fields m) 3 ∧ ρ (.c 5) = lanePair (xBlock pk.fields m) 5 ∧
       ρ (.c 6) = lanePair (xBlock pk.fields m) 6 ∧ ρ (.c 7) = lanePair (xBlock pk.fields m) 7 := by
-  have hl : (LeanXmss.claimDigestInput pk.fields m).length < rate := by
-    rw [length_claimDigestInput]; decide
+  have hl : (LeanXmss.digestInput 0 pk.fields.parameter pk.fields.root m ⟨0, by decide⟩).length <
+      rate := by
+    rw [length_digestInput]; decide
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (first | rw [xCells_c2 h] | rw [xCells_eq h (by omega) (by omega)]) <;>
-    simp [Node.LeanXmssClaim.cells, Node.packedClaimCells, hl, xBlock, lanePair]
+    simp only [Node.LeanXmssClaim.cells, Node.packedClaimCells, hl, ↓reduceIte] <;>
+    simp [xBlock, lanePair]
 
 theorem wordN_y : wordN 18446744073709551616 = y := by
   rw [wordN, y_eq, show 18446744073709551616 % 2 ^ 64 = 0 by norm_num,

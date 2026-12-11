@@ -279,18 +279,18 @@ private theorem length_spFrame : spFrame.length = 42 := by decide
 
 set_option linter.unusedSimpArgs false in
 theorem lx_block (f : LeanXmss.PublicKeyFields) (M : HashSig.Message) (j : ℕ) :
-    (padBlock (LeanXmss.claimDigestInput f M)).getD j 0 =
+    (padBlock (LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩)).getD j 0 =
       lxBlk (fun k ↦ (HashSig.littleEndianBytes 18 f.parameter).getD k 0)
         (fun k ↦ (HashSig.littleEndianBytes 18 f.root).getD k 0) (fun k ↦ M.bytes.toList.getD k 0) j := by
-  have hx : LeanXmss.claimDigestInput f M = List.replicate 18 0 ++ (HashSig.littleEndianBytes 18 f.parameter ++
-      (HashSig.littleEndianBytes 18 f.root ++ (lxFrame ++ (M.bytes.toList ++ List.replicate 4 0)))) := by
-    simp only [LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage, lxFrame,
-      List.append_assoc]
+  have hx : LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩ =
+      List.replicate 18 0 ++ (HashSig.littleEndianBytes 18 f.parameter ++
+        (HashSig.littleEndianBytes 18 f.root ++ (lxFrame ++ (M.bytes.toList ++ List.replicate 4 0)))) := by
+    simp only [LeanXmss.digestInput, LeanXmss.framedMessage, lxFrame, List.append_assoc]
     rfl
   have l1 : (HashSig.littleEndianBytes 18 f.parameter).length = 18 := HashSig.length_littleEndianBytes _ _
   have l2 : (HashSig.littleEndianBytes 18 f.root).length = 18 := HashSig.length_littleEndianBytes _ _
   have l3 : M.bytes.toList.length = 36 := by simp
-  have hl : (LeanXmss.claimDigestInput f M).length = 122 := by
+  have hl : (LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩).length = 122 := by
     rw [hx]; simp [length_lxFrame, l1, l2]
   by_cases hj : j < 136
   · rw [getD_padBlock _ (by rw [hl]; decide) (by rw [rate]; exact hj), hl, hx]
@@ -365,10 +365,10 @@ def spTpl (P R M : ℕ → UInt8) (i : ℕ) : UInt8 :=
   if i < 18 then P i else if i < 32 then 0 else if i < 80 then spBlk P R M (i - 16) else spBlk P R M (i + 16)
 
 theorem length_lxIn (f : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
-    (LeanXmss.claimDigestInput f M).length = 122 := by
+    (LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩).length = 122 := by
   have l18 : ∀ v : BitVec (8 * 18), (HashSig.littleEndianBytes 18 v).length = 18 :=
     fun v ↦ HashSig.length_littleEndianBytes 18 v
-  simp [LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, l18,
+  simp [LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, l18,
     HashSig.length_littleEndianBytes_digest, HashSig.bigEndian]
 
 theorem lx_cellByte (cl : Node.LeanXmssClaim) {a r : ℕ} (ha : a < 8) (hr : r < 16) :

@@ -908,7 +908,8 @@ pairs `1` to `3`, cells `5` to `7` its message's, `5` to `7`. -/
 theorem xCells_lanePair (i : ℕ) (h2 : 2 ≤ i) (h8 : i < 8) :
     (Node.LeanXmssClaim.cells (pk.toPublicKey, m)).getD i 0 =
       lanePair (xBlock pk m) (if i < 5 then i - 1 else i) := by
-  have hl : (LeanXmss.claimDigestInput pk m).length < rate := by rw [length_claimDigestInput]; decide
+  have hl : (LeanXmss.digestInput 0 pk.parameter pk.root m ⟨0, by decide⟩).length < rate := by
+    rw [length_digestInput]; decide
   simp only [Node.LeanXmssClaim.cells, LeanXmss.PublicKeyFields.toPublicKey_fields, Node.packedClaimCells, hl,
     ↓reduceIte]
   interval_cases i <;> rfl

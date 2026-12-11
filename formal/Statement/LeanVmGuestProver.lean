@@ -186,12 +186,6 @@ def windowQ (index mask nodes : Nat) : Entry :=
 
 end LeanVM.Guest.Prover
 
-/-- The bytes an aggregate's claim of `(pk, m)` is built from: the digest's input with the
-randomizer and the leaf index zero. -/
-def LeanXmss.claimDigestInput (publicKey : LeanXmss.PublicKeyFields) (message : HashSig.Message) :
-    HashSig.HashInput :=
-  LeanXmss.digestInput 0 publicKey.parameter publicKey.root message ⟨0, by decide⟩
-
 namespace LeanVM.Node
 
 open LeanVM.Parameters LeanVM.Protocol.KeccakHash
@@ -212,12 +206,12 @@ def packedClaimCells (p x : List UInt8) (m : Nat) : List E :=
     E.ofLimbs (lane (m + 2)) (lane (m + 3)), E.ofLimbs (lane (m + 4)) (lane (m + 5))]
 
 /-- A leanXMSS claim's cells: from the key's public parameter and the message digest's input
-`R ‖ P ‖ root ‖ M' ‖ BE_32(e)` with `R` and the leaf index `e` zero (`LeanXmss.claimDigestInput`),
-its message's lanes from `10`: a claim holds no leaf index. -/
+`R ‖ P ‖ root ‖ M' ‖ BE_32(e)` with `R` and the leaf index `e` zero (`LeanXmss.digestInput`), its
+message's lanes from `10`: a claim holds no leaf index. -/
 def LeanXmssClaim.cells (claim : LeanXmssClaim) : List E :=
   let f := claim.1.fields
   packedClaimCells (HashSig.littleEndianBytes 18 f.parameter)
-    (LeanXmss.claimDigestInput f claim.2) 10
+    (LeanXmss.digestInput 0 f.parameter f.root claim.2 ⟨0, by decide⟩) 10
 
 /-- A leanSPHINCS claim's cells: from the key's `P` (its first 18 bytes, the root the rest) and the
 message digest's input with the randomizer zero (`Sphincs.messageDigestInput`), its message's lanes

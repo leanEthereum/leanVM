@@ -155,7 +155,7 @@ theorem length_be4 (n : ℕ) : (HashSig.bigEndian 4 n).length = 4 := by
 
 /-- The leanXMSS claim's block: the digest input with `R` and the index zero, padded. -/
 def xBlock (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) : List UInt8 :=
-  padBlock (LeanXmss.claimDigestInput pk M)
+  padBlock (LeanXmss.digestInput 0 pk.parameter pk.root M ⟨0, by decide⟩)
 
 /-- **leanXMSS's digest row's block**: cells `0` to `8` the claim's block's lane pairs, cell `0`
 plus `R`'s first sixteen bytes `r0`, cell `1` plus its last two `r1`, cell `7` plus the index's four
@@ -178,8 +178,7 @@ theorem xmssDigest_block (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
     rw [digestInput_split]; exact hlenD
   have hle18 : (HashSig.littleEndianBytes 18 R).length = 18 := by simp [HashSig.littleEndianBytes]
   refine block_of_pairs hlen hc (by rw [length_padBlock _ (by rw [hD]; decide)]; rfl) fun j hj ↦ ?_
-  rw [digestInput_split, padBlock_xor (by rw [hlenD]; omega) hj, xBlock, LeanXmss.claimDigestInput,
-    digestInput_split]
+  rw [digestInput_split, padBlock_xor (by rw [hlenD]; omega) hj, xBlock, digestInput_split]
   rw [le18_zero, be4_zero, hle18, length_be4]
   congr 1
   have e : cellsBytes [r0, r1, 0, 0, 0, 0, 0, lb, 0] = HashSig.littleEndianBytes 18 R ++
@@ -287,22 +286,22 @@ theorem lanePair_padBlock_zero {d : List UInt8} (hd : d.length < 135) (hz : ∀ 
     hl 1 (by omega)]
   rfl
 
-theorem length_claimDigestInput (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
-    (LeanXmss.claimDigestInput pk M).length = 122 := by
-  simp [LeanXmss.claimDigestInput, LeanXmss.digestInput, length_framedMessage, HashSig.littleEndianBytes,
-    HashSig.bigEndian]
+theorem length_digestInput (R : HashSig.Randomizer) (P : HashSig.PublicParameter)
+    (root : HashSig.Digest) (M : HashSig.Message) (k : LeanXmss.LeafIndex) :
+    (LeanXmss.digestInput R P root M k).length = 122 := by
+  simp [LeanXmss.digestInput, length_framedMessage, HashSig.littleEndianBytes, HashSig.bigEndian]
 
 theorem xBlock_zero (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
     lanePair (xBlock pk M) 0 = 0 := by
-  refine lanePair_padBlock_zero (by rw [length_claimDigestInput]; omega) (fun j hj ↦ ?_)
-    (by rw [length_claimDigestInput]; omega)
-  rw [LeanXmss.claimDigestInput, digestInput_split, le18_zero, List.append_assoc,
+  refine lanePair_padBlock_zero (by rw [length_digestInput]; omega) (fun j hj ↦ ?_)
+    (by rw [length_digestInput]; omega)
+  rw [digestInput_split, le18_zero, List.append_assoc,
     getD_append_left' (by simp; omega)]
   exact getD_replicate_zero _ _
 
 theorem xBlock_close (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
     lanePair (xBlock pk M) 8 = word (2 ^ 63) 0 :=
-  lanePair_padBlock_close (by rw [length_claimDigestInput]; omega)
+  lanePair_padBlock_close (by rw [length_digestInput]; omega)
 
 /-- Bytes `56` to `81` of the leanXMSS claim's block: the context's, inside `M'`. -/
 theorem xBlock_getD_ctx (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) {j : ℕ} (h1 : 56 ≤ j)
@@ -314,8 +313,8 @@ theorem xBlock_getD_ctx (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) {j
   have hCm : (HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.littleEndianBytes 18 pk.root ++
       LeanXmss.framedMessage M).length = 100 := by simp [hP, hr, length_framedMessage]
   have hc : LeanXmss.context.length = 26 := rfl
-  rw [xBlock, padBlock_getD _ (by rw [length_claimDigestInput]; omega) (by omega),
-    length_claimDigestInput, ite_eq_left (by omega), LeanXmss.claimDigestInput, digestInput_split,
+  rw [xBlock, padBlock_getD _ (by rw [length_digestInput]; omega) (by omega),
+    length_digestInput, ite_eq_left (by omega), digestInput_split,
     getD_append3, ite_eq_right (by rw [h0]; omega), ite_eq_left (by rw [h0, hCm]; omega), h0,
     getD_append3, ite_eq_right (by rw [hP]; omega), ite_eq_right (by rw [hP, hr]; omega), hP, hr,
     LeanXmss.framedMessage, getD_append3]
