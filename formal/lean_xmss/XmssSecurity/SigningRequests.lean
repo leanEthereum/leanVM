@@ -54,11 +54,11 @@ private theorem budgets (d : Forgery) (p : OracleComp Inputs Forgery) :
       exact ⟨⟨ht, fun u => (ih u _ _ (h.2 u)).1⟩, h.1, fun u => (ih u _ _ (h.2 u)).2⟩
     next => simp [QueryCostAtMost]
 
-private noncomputable abbrev play (sk : SecretKey) (p : OracleComp Inputs Forgery)
+private noncomputable abbrev play (sign : SigningRequest → OracleComp RandomPermutationOracles (Option Signature)) (p : OracleComp Inputs Forgery)
     (k : Forgery → Log → OracleComp RandomPermutationOracles Bool) :=
   (simulateQ (QueryImpl.ofLift RandomPermutationOracles
     (WriterT Log (OracleComp RandomPermutationOracles)) +
-    QueryImpl.withLogging (spec := SigningOracleSpec) (sufCmaSchemeVcv.sign sk)) p).run >>=
+    QueryImpl.withLogging (spec := SigningOracleSpec) sign) p).run >>=
       fun z => k z.1 z.2
 
 private def fragment (t : Inputs.Domain) (r : Inputs.Range t) : Log :=
@@ -66,17 +66,17 @@ private def fragment (t : Inputs.Domain) (r : Inputs.Range t) : Log :=
   | .inl _ => []
   | .inr s => [⟨s, r⟩]
 
-private noncomputable def step (sk : SecretKey) (t : Inputs.Domain) :
+private noncomputable def step (sign : SigningRequest → OracleComp RandomPermutationOracles (Option Signature)) (t : Inputs.Domain) :
     OracleComp RandomPermutationOracles (Inputs.Range t) :=
   match t with
   | .inl w => liftM (RandomPermutationOracles.query w)
-  | .inr s => sufCmaSchemeVcv.sign sk s
+  | .inr s => sign s
 
-private theorem play_step (sk : SecretKey) (t : Inputs.Domain)
+private theorem play_step (sign : SigningRequest → OracleComp RandomPermutationOracles (Option Signature)) (t : Inputs.Domain)
     (p : Inputs.Range t → OracleComp Inputs Forgery)
     (k : Forgery → Log → OracleComp RandomPermutationOracles Bool) :
-    play sk (liftM (Inputs.query t) >>= p) k = step sk t >>= fun r =>
-      play sk (p r) (fun f tail => k f (fragment t r ++ tail)) := by
+    play sign (liftM (Inputs.query t) >>= p) k = step sign t >>= fun r =>
+      play sign (p r) (fun f tail => k f (fragment t r ++ tail)) := by
   unfold play
   rw [simulateQ_bind, simulateQ_spec_query, WriterT.run_bind']
   cases t with
@@ -101,10 +101,10 @@ private theorem win_bind_zero {α : Type} (p : OracleComp RandomPermutationOracl
   rw [run'_simulateQ_bind]
   exact prEvent_bind_le_of_forall_le _ _ _ fun x => (h x.1 x.2).le
 
-private theorem win_clip (sk : SecretKey) (d : Forgery) (p : OracleComp Inputs Forgery) :
+private theorem win_clip (sign : SigningRequest → OracleComp RandomPermutationOracles (Option Signature)) (d : Forgery) (p : OracleComp Inputs Forgery) :
     ∀ n (k : Forgery → Log → OracleComp RandomPermutationOracles Bool) e,
     (∀ f log, n < log.length → ∀ s, win (k f log) s = 0) →
-    win (play sk p k) e ≤ win (play sk (clip d n p) k) e := by
+    win (play sign p k) e ≤ win (play sign (clip d n p) k) e := by
   induction p using OracleComp.inductionOn with
   | pure f => intro n k e _; rw [clip_pure]
   | query_bind t next ih =>
@@ -132,25 +132,27 @@ private theorem win_clip (sk : SecretKey) (d : Forgery) (p : OracleComp Inputs F
         rw [List.length_append, hf]
         omega
 
-private noncomputable abbrev finish (pk : PublicKey) (f : Forgery) (l : Log) :
-    OracleComp RandomPermutationOracles Bool := do
-  let b ← sufCmaSchemeVcv.verify pk f
-  return sufCmaSchemeVcv.winningCondition l f && b
-
-private theorem finish_zero (pk : PublicKey) (f : Forgery) (l : Log)
-    (h : lifetime < l.length) (e : Edges) : win (finish pk f l) e = 0 := by
-  have invalid : ¬ SigningTranscript.NoLeafIndexReusedVcv l := by
-    intro hn
-    have bound := hn.length_le_card
-    simp only [List.length_map, Fintype.card_fin] at bound
-    omega
-  have loses : sufCmaSchemeVcv.winningCondition l f = false := by
-    change decide (SigningTranscript.NoLeafIndexReusedVcv l ∧ _) = false
-    simp [invalid]
-  apply win_bind_zero
-  intro b s
-  simp [loses, win, StateT.run'_eq]
-
+/-- Weakening a transcript condition can only increase the probability of winning.
+The key generator, signer, adversary, and verifier run against the same permutation. -/
+theorem forgeryGame_event_mono
+    (V : Common.SufCma.Scheme SecretKey PublicKey SecretKey SigningRequest (Option Signature) Forgery)
+    (left right : QueryLog SigningOracleSpec → Forgery → Bool)
+    (implies : ∀ log f, left log f = true → right log f = true)
+    (main : PublicKey → OracleComp (RandomPermutationOracles + SigningOracleSpec) Forgery) :
+    Pr{let b ← Common.runWithRandomPermutation (forgeryGame { V with winningCondition := left } main)}[b = true] ≤
+      Pr{let b ← Common.runWithRandomPermutation (forgeryGame { V with winningCondition := right } main)}[b = true] := by
+  unfold forgeryGame
+  apply win_bind_le
+  intro seed _
+  apply win_bind_le
+  rintro ⟨pk,sk⟩ _
+  apply win_bind_le
+  rintro ⟨f,log⟩ _
+  apply win_bind_le
+  intro b edges
+  by_cases ok : left log f = true
+  · simp only [ok,implies log f ok,le_refl]
+  · simp [Bool.eq_false_iff.mpr ok,win,StateT.run'_eq]
 
 private theorem vcv_win (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) :
     ENNReal.ofReal (Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true)) =
@@ -160,15 +162,22 @@ private theorem vcv_win (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Opti
     toProbComp_sampleSecretKey toOracleComp_generateKeys toOracleComp_sign toOracleComp_verify
     sufCmaScheme_winningCondition a).prEvent_eq _
 
-/-- Every adversary with a direct-query bound has a lifetime-capped adversary with the same
-direct-query bound and at least as much probability of winning the real byte-level game. -/
-theorem exists_capped (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q : Nat)
+/-- An XMSS scheme with any signer and key generator admits lifetime truncation
+whenever every transcript longer than the lifetime loses. The comparison preserves
+the adversary's direct-call bound and uses the same shared permutation. -/
+theorem exists_capped_for_event
+    (C : Rpm.SufCma.Scheme SecretKey PublicKey SecretKey SigningRequest (Option Signature) Forgery)
+    (V : Common.SufCma.Scheme SecretKey PublicKey SecretKey SigningRequest (Option Signature) Forgery)
+    (read : ∀ a, ENNReal.ofReal (Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame C a)) (· = true)) =
+      Pr{let b ← Common.runWithRandomPermutation (forgeryGame V fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk))}[b = true])
+    (loses : ∀ (log : QueryLog SigningOracleSpec) f, lifetime < log.length → V.winningCondition log f = false)
+    (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q : Nat)
     (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
     ∃ b : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery,
       (∀ pk, (b pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) ∧
       (∀ pk, (b pk).QueryCostAtMost Rpm.SufCma.signingRequestCost lifetime) ∧
-      Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤
-        Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme b)) (· = true) := by
+      Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame C a)) (· = true) ≤
+        Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame C b)) (· = true) := by
   let d : Forgery := ⟨⟨Vector.replicate 36 0⟩, ⟨Vector.replicate signatureByteCount 0⟩⟩
   let b := fun pk ↦ Rpm.SufCma.ofAdversaryOracleComp
     (clip d lifetime (Rpm.SufCma.adversaryToOracleComp (a pk)))
@@ -189,14 +198,40 @@ theorem exists_capped (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option
     exact (budgets d _ _ _ (direct pk)).1
   apply (Rat.cast_le (K := ℝ)).mp
   apply (ENNReal.ofReal_le_ofReal_iff (Rat.cast_nonneg.mpr (Rpm.Pr_nonneg _ _))).mp
-  rw [vcv_win, vcv_win]
+  rw [read, read]
   simp only [clip_eq]
   unfold forgeryGame
   apply win_bind_le
   intro seed e
   apply win_bind_le
   rintro ⟨pk, sk⟩ s
-  exact win_clip sk d _ lifetime (finish pk) s (finish_zero pk)
+  let finish := fun (f : Forgery) (log : Log) => do
+    let verified ← V.verify pk f
+    pure (V.winningCondition log f && verified)
+  apply win_clip (V.sign sk) d (Rpm.SufCma.adversaryToOracleComp (a pk)) lifetime finish s
+  intro f log h edges
+  apply win_bind_zero
+  intro b s
+  simp [loses log f h, win, StateT.run'_eq]
+
+/-- Every adversary with a direct-query bound has a lifetime-capped adversary with the same
+direct-query bound and at least as much probability of winning the real byte-level game. -/
+theorem exists_capped (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q : Nat)
+    (hd : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) :
+    ∃ b : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery,
+      (∀ pk, (b pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q) ∧
+      (∀ pk, (b pk).QueryCostAtMost Rpm.SufCma.signingRequestCost lifetime) ∧
+      Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme a)) (· = true) ≤
+        Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame sufCmaScheme b)) (· = true) := by
+  apply exists_capped_for_event sufCmaScheme sufCmaSchemeVcv vcv_win _ a q hd
+  intro log f h
+  have invalid : ¬ SigningTranscript.NoLeafIndexReusedVcv log := by
+    intro hn
+    have bound := hn.length_le_card
+    simp only [List.length_map, Fintype.card_fin] at bound
+    omega
+  change decide (SigningTranscript.NoLeafIndexReusedVcv log ∧ _) = false
+  simp [invalid]
 
 end LeanXmss.RequestLimit
 

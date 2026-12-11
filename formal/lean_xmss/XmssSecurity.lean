@@ -4,7 +4,7 @@ public import XmssSecurity.EndRpm
 public import XmssSecurity.PackedBounds
 public import XmssSecurity.Correctness
 public import LeanXmss.PrunedCorrectness
-public import XmssSecurity.PrunedExterior
+public import XmssSecurity.PrunedExteriorForgery
 public import XmssSecurity.PrunedWitness
 public import XmssSecurity.PrunedHashReplay
 public import XmssSecurity.SigningFailure.Adaptive
@@ -37,8 +37,9 @@ that the byte verifier accepts a signature outside the interval after adaptive s
 For at most `q` direct permutation queries and `n` signing requests on each path, the
 bound is `(q + 33)/2^144 + Q²/2^509`, where `Q` includes setup, the work of `n` honest
 signatures, direct queries, and verification. The 33 digest comparisons are the leaf
-and its 32 parents. In the independent two-hash game `rom_exterior_bound` gives
-`(q + 33)/2^144` with arbitrary signing requests. -/
+and its 32 parents. For an out-of-range strong forgery,
+`LeanXmss.Pruned.exterior_forgery_bound` requires only the direct-query budget.
+The winning condition bounds the number of distinct signing leaves by the lifetime. -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security
