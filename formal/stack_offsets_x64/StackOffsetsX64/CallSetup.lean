@@ -93,7 +93,7 @@ theorem caseInputReadStep (e : Executable) (code : callSetupAt e) (s : MachineDa
     (input : BitVec 64) (read : s.dmem.loadInt s.regs.r12.toBitVec 8 = some input.unsigned) :
     e.step ⟨s, 0x4003fa⟩ .done =
       .require_exec_access ⟨0x4003fa, 0x4003fe⟩ (fun () =>
-        require_access .require_read_access s.regs.r12.toBitVec 8 (fun () =>
+        Kraken.require_access .require_read_access s.regs.r12.toBitVec 8 (fun () =>
           .done ⟨{ s with regs := { s.regs with rsi := UInt64.ofBitVec input } }, 0x4003fe⟩)) := by
   change e.step ⟨s, callSetupCode[1].1⟩ .done = _
   rw [knownStepEffects code 1 (by decide) s]
@@ -198,7 +198,7 @@ theorem callSetupEventually (e : Executable) (code : callSetupAt e)
   refine advance (t := ⟨args, 0x4003fe⟩) ?_ ?_
   · unfold step1
     rw [caseInputReadStep e code rd input caseRead]
-    simp only [Effects.All, Effects.All_require_read_access]
+    simp only [Kraken.Effects.All, Kraken.Effects.All_require_read_access]
     rfl
   let selected := {args with dmem := s.dmem.storeInt 0x405028#64 8 s.regs.r12.toBitVec.toInt}
   refine advance (t := ⟨selected, 0x400405⟩) ?_ ?_
@@ -211,7 +211,7 @@ theorem callSetupEventually (e : Executable) (code : callSetupAt e)
     have top : selected.regs.r13 = 0x10011000 := stackTop
     simp only [callSetupCode, List.getElem_cons_succ, List.getElem_cons_zero,
       Directives.interp, Directive.interp, Instr.interp, Operation.interp, Operand.interp,
-      RegOrMem.interp, Effects.All, Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, top]
+      RegOrMem.interp, Kraken.Effects.All, Reg64s.get, Reg64s.get64, Reg.base, Reg.offset, top]
     rfl
   let saveBX := {switched with regs := { switched.regs with rbx := 0x1122334455667788 } }
   refine advance (t := ⟨saveBX, 0x400412⟩) ?_ ?_

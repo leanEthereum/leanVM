@@ -386,7 +386,7 @@ private theorem trappedStuck (t : MachineState) (q : MachineState → Prop)
   rw [first]
   have filled : (⟨Array.replicate 0x1d0 0⟩ : ByteArray).isEmpty = false := by
     simp [ByteArray.isEmpty, ByteArray.size]
-  simp [Directives.interp, Directive.interp, fixtureGap, filled, Effects.All]
+  simp [Directives.interp, Directive.interp, fixtureGap, filled, Kraken.Effects.All]
 
 private theorem trappedPlacements :
     StockStackWindowAt trappedStubText ∧ StockCaseSelectionAt trappedStubText ∧
