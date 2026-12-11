@@ -8,7 +8,7 @@
 //!
 //! ```text
 //!     hash         Keccak-256, truncated to n = 18 bytes
-//!     one-time     WOTS+C: w = 2, v = 72 chains, digit sum T = 147
+//!     one-time     WOTS+C: w = 4, v = 72 chains, digit sum T = 147
 //!     tree         one XMSS tree of height 32, each leaf signing one message
 //!     lifetime     2^32 leaf indices
 //!     verify       112 Keccak permutations

@@ -87,7 +87,7 @@ pub fn input_bytes(a: &[u64; 25]) -> [u8; 200] {
 }
 
 /// The limb on `lane` of a message cell that a row of `fl` with input `a` reads. A limb with no lane is the fill limb
-/// `fill`. Under `val` the input's bytes 40 to 76 are the slots', zero in the message cells.
+/// `fill`. Under `val` the input's bytes 40 to 75 are the slots', zero in the message cells.
 pub fn message_limb(fl: Flags, a: &[u64; 25], lane: Option<usize>, fill: u64) -> u64 {
     let Some(l) = lane else {
         return fill;
