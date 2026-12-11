@@ -107,13 +107,15 @@ jobs:
   # The stable prover's x86 lanes, which need VPCLMULQDQ: the test job's haswell selects the portable ones. Intel's
   # Software Development Emulator (SDE) runs the stable tree's tests on each chip, whatever CPU the runner has, and
   # stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a. On a runner without an
-  # extension of the chip that the code uses (`sde-host.py`), SDE runs far slower: there, a pull request skips the two
-  # end-to-end suites, which every other run runs.
+  # extension of the chip that the code uses (`sde-host.py`), SDE emulates it and runs far slower. So the job runs on
+  # EF DevOps' self-hosted runners (`self-hosted-ghr`, one of the smaller sizes), whose CPU has the extensions. A pull
+  # request from a fork stays on GitHub's, where the CPU varies: there it skips the two end-to-end suites if one is
+  # missing.
   test-x86-lanes:
     name: Test (stable lanes, ${{ matrix.lane.name }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted-ghr", "size-m-x64"]') || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
