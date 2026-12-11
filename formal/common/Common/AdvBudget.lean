@@ -197,15 +197,21 @@ theorem simulateQ_shakeWithHash (input : HashInput) (read : ShakeRead) :
   rw [shakeWithHash, simulateQ_shakeQuery]
   rfl
 
+/-- A key read at any SHAKE input yields the public parameter and the remaining PRF bytes. -/
+theorem simulateQ_keyRead (input : HashInput) :
+    simulateQ σ (keysOfOutput <$> shakeWithHash (m := OracleComp TwoHash) input .keys) =
+      (do let b ← shake256 queryPermutation input (18 + 32)
+          pure (ofLittleEndianBytes 18 (b.take 18), b.drop 18)) := by
+  simp only [simulateQ_map, simulateQ_shakeWithHash, Functor.map_map, bind_pure_comp]
+  refine shake256_map_congr _ _ _ _ _ fun b hb ↦ ?_
+  have len := take_toList_shakeOutputOf ShakeRead.keys b (by
+    rw [hb]; simp [ShakeRead.bytes, chainCount])
+  simp only [keysOfOutput, ← hb, len]
+
 theorem simulateQ_deriveKeysWithHash (secretKey : SecretKey) :
     simulateQ σ (deriveKeysWithHash (m := OracleComp TwoHash) secretKey) =
-      deriveKeys queryPermutation secretKey := by
-  simp only [deriveKeysWithHash, deriveKeys, simulateQ_map, simulateQ_shakeWithHash,
-    Functor.map_map, bind_pure_comp]
-  refine shake256_map_congr _ _ _ _ _ fun bytes hbytes ↦ ?_
-  have h := take_toList_shakeOutputOf ShakeRead.keys bytes (by
-    rw [hbytes]; simp [ShakeRead.bytes, chainCount])
-  simp only [keysOfOutput, ← hbytes, h]
+      deriveKeys queryPermutation secretKey :=
+  simulateQ_keyRead _
 
 theorem simulateQ_otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex)
     (secretKey : SecretKey) :

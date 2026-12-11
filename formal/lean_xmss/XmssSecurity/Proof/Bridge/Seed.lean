@@ -2,47 +2,16 @@ module
 
 public import XmssSecurity.Proof.ForgeryCases
 public import XmssSecurity.Proof.ConsistentQueryBound
-public import XmssSecurity.Proof.CappedEncodingGameTrace
-public import XmssSecurity.Proof.Deterministic.Inputs
+public import XmssSecurity.Proof.Bridge.Verify
 public import VCVio.OracleComp.EvalDist.Sum
 public import VCVio.OracleComp.SimSemantics.StateT.Measure
-public import XmssSecurity.Proof.Bridge.Naturality
 public import LeanXmss.Statement
 public import Common.UniformBytes
 
-/-!
-# Seed
+/-! # The seeded packed hash game
 
-In parts:
-
-* The signer with a table of randomizer bases
-* Handlers of the oracle world
-* A uniform table entry is a fresh randomizer
-* The randomizer's key
-* Guessing a uniform seed
-* Runs stopped before a bad query
-* Changing the cache outside the bad inputs
-* The trace of hash inputs
-* Guessing a uniform seed adaptively
-* A hash budget for every unguessed seed bounds the plain cache
-* Erasing queries whose answers are known
-* Running a preparation first
-* Deterministic executions, query counts and query domains
-* The programmed randomizer bases
-* The honest preparation
-* What the prepared cache resolves
-* The prepared key is the model's key
-* Memoization erases known signing queries
-* Signing with a request log
-* Preparing every signature in advance
-* Memoization keeps a win
-* Memoizing the adversary can only help it
-* The source game with the reference signer
-* The table signer is the reference signer on fresh requests
-* From the table signer to the model's signer
-* The adversary as the model's
-* The clean table game
--/
+The game prepares the public key and chain tables, and supplies the signer with independent
+randomizer bases. A query that names a hidden seed is charged to the game's hash budget. -/
 
 @[expose] public section
 
@@ -1778,7 +1747,8 @@ variable {prf : PrfKey} {d : Derivations}
   {result : Digest × QueryLog HashSpec}
   {cache : QueryCache HashSpec}
 
-theorem tree_res (h : Prepared prf d result cache) (m : Nat) (hm : m ≤ 32) (j : Nat)
+/-- A cache that resolves key generation resolves each subtree reached from its root. -/
+theorem subtree_of_root (root : Res cache (honestRun d)) (m : Nat) (hm : m ≤ 32) (j : Nat)
     (hj : j < 2 ^ m) :
     Res cache (Concrete.treeNode d.parameter d.secret (32 - m) (Concrete.merkleNodeOfNat j) :
       OracleComp HashSpec Digest) := by
@@ -1786,7 +1756,7 @@ theorem tree_res (h : Prepared prf d result cache) (m : Nat) (hm : m ≤ 32) (j 
   | zero =>
       have hj0 : j = 0 := by simpa using hj
       subst hj0
-      exact ⟨_, h.resolves⟩
+      exact root
   | succ m ih =>
       have hparent := ih (by omega) (j / 2) (Nat.div_lt_of_lt_mul (by
         rw [pow_succ] at hj
@@ -1794,6 +1764,12 @@ theorem tree_res (h : Prepared prf d result cache) (m : Nat) (hm : m ≤ 32) (j 
       rw [show 32 - m = 32 - (m + 1) + 1 by omega] at hparent
       rw [merkleNodeOfNat_child j]
       exact treeNode_children hparent _
+
+theorem tree_res (h : Prepared prf d result cache) (m : Nat) (hm : m ≤ 32) (j : Nat)
+    (hj : j < 2 ^ m) :
+    Res cache (Concrete.treeNode d.parameter d.secret (32 - m) (Concrete.merkleNodeOfNat j) :
+      OracleComp HashSpec Digest) :=
+  subtree_of_root ⟨_,h.resolves⟩ m hm j hj
 
 /-! ## Values -/
 
@@ -1809,6 +1785,25 @@ theorem tree (h : Prepared prf d result cache) (level : Nat) (hlevel : level ≤
   rw [hval]
   exact hv
 
+/-- Resolving an honest leaf covers every prefix of each chain below it. -/
+theorem prefix_of_leaf {parameter : PublicParameter} {secret : LeafIndex → ChainIndex → Digest}
+    (index : LeafIndex) (chain : ChainIndex) (digit : Digit)
+    (leaf : Res cache (Concrete.leafAt parameter secret index : OracleComp HashSpec Digest)) :
+    Res cache (Concrete.chainWalk parameter index chain 0 digit.val (secret index chain)) := by
+  obtain ⟨_, hleaf⟩ := leaf
+  obtain ⟨endpoints, hendpoints, -⟩ := hleaf.of_bind
+  have hfull := hendpoints.of_sequenceFin chain
+  have hsplit := chainWalk_split parameter index chain 0 digit.val (chainLength - 1 - digit.val)
+    (secret index chain)
+  have hd : digit.val + (chainLength - 1 - digit.val) = chainLength - 1 := by
+    have := digit.isLt
+    simp only [chainLength, winternitzBits] at this ⊢
+    omega
+  rw [hd] at hsplit
+  rw [hsplit] at hfull
+  obtain ⟨v, hv, -⟩ := hfull.of_bind
+  exact ⟨v,hv⟩
+
 theorem chain (h : Prepared prf d result cache) (index : LeafIndex) (chain : ChainIndex) (digit : Digit) :
     Resolves cache (Concrete.chainWalk d.parameter index chain 0 digit.val (d.secret index chain))
       ((modelSecretKey d result).chainValue index chain digit) := by
@@ -1817,17 +1812,7 @@ theorem chain (h : Prepared prf d result cache) (index : LeafIndex) (chain : Cha
     apply Fin.ext
     simp [Concrete.merkleNodeOfNat, Nat.mod_eq_of_lt index.isLt]
   rw [hnode, Concrete.treeNode_zero_eq] at hleaf
-  obtain ⟨endpoints, hendpoints, -⟩ := hleaf.of_bind
-  have hfull := hendpoints.of_sequenceFin chain
-  have hsplit := chainWalk_split d.parameter index chain 0 digit.val (chainLength - 1 - digit.val)
-    (d.secret index chain)
-  have hd : digit.val + (chainLength - 1 - digit.val) = chainLength - 1 := by
-    have := digit.isLt
-    simp only [chainLength, winternitzBits] at this ⊢
-    omega
-  rw [hd] at hsplit
-  rw [hsplit] at hfull
-  obtain ⟨v, hv, -⟩ := hfull.of_bind
+  obtain ⟨v, hv⟩ := prefix_of_leaf index chain digit ⟨_,hleaf⟩
   have hval := h.replay_eq (chainWalk_tweakable _ _ _ _ _ _) hv
   simp only [modelSecretKey, Concrete.precomputedSecretKey]
   rw [hval]
@@ -1848,88 +1833,13 @@ end
 
 @[expose] public section
 
-/-!
-## The prepared key is the model's key
-
-Over a uniform derivation table, the parameter and the chain starts are uniform and independent,
-and the model key built from the run equals the model's key generation.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Bridge
-
-open Seeded DeterministicSigning
-
-theorem evalDist_drop_randomizers {γ : Type} (X : ProbComp γ) :
-    (sampleRandomizerOutputs >>= fun _ => X) =ᵈ (X) :=
-  OracleComp.EvalDistEq.bind_const _ _
-
-/-! ## Logged runs from the empty cache -/
-
-theorem evalDist_logged {α β : Type} (c : OracleComp HashSpec α)
-    (G : α → QueryCache HashSpec → QueryCache HashSpec → ProbComp β) :
-    ((simulateQ randomOracle c.withQueryLog).run ∅ >>= fun p => G p.1.1 (hashCacheOfLog p.1.2) p.2) =ᵈ
-      ((simulateQ randomOracle c).run ∅ >>= fun p => G p.1 p.2 p.2) := by
-  rw [← withQueryLog_run_forget c ∅, bind_map_left]
-  apply OracleComp.EvalDistEq.bind_congr_of_support
-  intro p hp
-  have hfinal := withQueryLog_finalCache c ∅ p hp
-  rw [hashCacheOfLog, ← hfinal]
-
-theorem run_lift_sample_bind {α β : Type} (c : ProbComp α) (next : α → OracleComp OracleWorld β)
-    (cache : QueryCache HashSpec) :
-    (simulateQ romImpl ((liftM c : OracleComp OracleWorld α) >>= next)).run cache =
-      c >>= fun a => (simulateQ romImpl (next a)).run cache := by
-  rw [simulateQ_bind, StateT.run_bind]
-  have h : simulateQ romImpl (liftM c : OracleComp OracleWorld α) = simulateQ (unifFwdImpl HashSpec) c :=
-    QueryImpl.simulateQ_add_liftM_left _ _ c
-  rw [h, unifFwdImpl.simulateQ_run, bind_map_left]
-
-theorem run_lift_hash_bind {α β : Type} (c : OracleComp HashSpec α) (next : α → OracleComp OracleWorld β)
-    (cache : QueryCache HashSpec) :
-    (simulateQ romImpl ((liftM c : OracleComp OracleWorld α) >>= next)).run cache =
-      (simulateQ randomOracle c).run cache >>= fun r => (simulateQ romImpl (next r.1)).run r.2 := by
-  rw [simulateQ_bind, StateT.run_bind, simulate_lift_hash]
-
-/-! ## The key distribution -/
-
-/-- The prepared model key over a uniform table has the model's key distribution. -/
-theorem evalDist_keygen {β : Type} (H : PublicKey → XmssSecurity.SecretKey → QueryCache HashSpec → ProbComp β) :
-    (drawDerivations >>= fun d => (simulateQ randomOracle (honestRun d).withQueryLog).run ∅ >>= fun p =>
-        H (modelPublicKey d p.1) (modelSecretKey d p.1) p.2) =ᵈ
-      ((simulateQ romImpl Concrete.precomputedKeygen).run ∅ >>= fun k => H k.1.1 k.1.2 k.2) := by
-  unfold Concrete.precomputedKeygen drawDerivations
-  simp only [run_lift_sample_bind, run_lift_hash_bind, bind_assoc, simulateQ_pure, StateT.run_pure,
-    pure_bind]
-  exact EvalDistEq.bind_right _ fun parameter => EvalDistEq.bind_right _ fun secret =>
-    evalDist_drop_randomizers
-      ((simulateQ randomOracle (Concrete.honestKeygen parameter secret :
-        OracleComp HashSpec Digest).withQueryLog).run ∅ >>=
-        fun x : (Digest × QueryLog HashSpec) × QueryCache HashSpec => H ⟨x.1.1, parameter⟩
-          (Concrete.precomputedSecretKey parameter x.1.1 secret (hashCacheOfLog x.1.2)) x.2)
-
-end XmssSecurity.Bridge
-end
-
-@[expose] public section
-
-/-!
-## Memoization erases known signing queries
-
-`runSigning` answers a computation's requests with a hash computation `sign`. When a cache fixes the
-result of `sign` at every request (`Resolves`), the memoized run is the plain run with only queries
-that cache answers removed (`erases_memoize`), so `Erases.evalDist_run` gives both the same
-distribution.
--/
+/-! ## Hash computations resolved by the prepared cache -/
 
 open OracleComp OracleSpec
 
 namespace XmssSecurity.Seeded
 
 open DeterministicSigning
-
-variable {Request Answer : Type} [DecidableEq Request]
 
 theorem erases_pure_of_resolves {α : Type} {known : QueryCache HashSpec}
     {computation : OracleComp HashSpec α} {value : α} (h : Resolves known computation value) :
@@ -1937,612 +1847,6 @@ theorem erases_pure_of_resolves {α : Type} {known : QueryCache HashSpec}
   induction h with
   | pure value => exact .pure value
   | query input answer hanswer next value _ ih => exact Erases.skip (known := known) input answer hanswer next _ ih
-
-theorem keeps_bind_of_resolves {α β : Type} {known : QueryCache HashSpec}
-    {computation : OracleComp HashSpec α} {value : α} (h : Resolves known computation value)
-    (left right : α → OracleComp OracleWorld β)
-    (htail : Erases (worldKnown known) (left value) (right value)) :
-    Erases (worldKnown known) ((liftM computation : OracleComp OracleWorld α) >>= left)
-      (liftM computation >>= right) := by
-  induction h with
-  | pure value => simpa only [liftM_pure, pure_bind] using htail
-  | query input answer hanswer next value _ ih =>
-      simp only [liftM_bind, bind_assoc]
-      change Erases _ (liftM (OracleWorld.query (.inr input)) >>= _)
-        (liftM (OracleWorld.query (.inr input)) >>= _)
-      exact Erases.cached (known := worldKnown known) (Sum.inr input) answer hanswer _ _ (ih htail)
-
-def runSigning {α : Type} (sign : Request → OracleComp HashSpec Answer)
-    (computation : OracleComp (OracleWorld + (Request →ₒ Answer)) α) : OracleComp OracleWorld α :=
-  simulateQ ((QueryImpl.ofLift OracleWorld (OracleComp OracleWorld)) +
-    (fun request => (liftM (sign request) : OracleComp OracleWorld Answer))) computation
-
-theorem erases_memoize {α : Type} (known : QueryCache HashSpec)
-    (sign : Request → OracleComp HashSpec Answer) (replies : Request → Answer)
-    (hknown : ∀ request, Resolves known (sign request) (replies request))
-    (computation : OracleComp (OracleWorld + (Request →ₒ Answer)) α)
-    (cache : QueryCache (Request →ₒ Answer))
-    (hcache : ∀ request answer, cache request = some answer → answer = replies request) :
-    Erases (worldKnown known) (runSigning sign computation)
-      (runSigning sign (memoize computation cache)) := by
-  induction computation using OracleComp.inductionOn generalizing cache with
-  | pure value => exact .pure value
-  | query_bind input next ih =>
-      cases input with
-      | inl input =>
-          rw [memoize_base]
-          change Erases _ (liftM (OracleWorld.query input) >>= fun answer => runSigning sign (next answer))
-            (liftM (OracleWorld.query input) >>= fun answer => runSigning sign (memoize (next answer) cache))
-          exact .query input _ _ (fun answer => ih answer cache hcache)
-      | inr input =>
-          rw [memoize_request]
-          cases hc : cache input with
-          | some answer =>
-              have ha := hcache input answer hc
-              subst answer
-              change Erases _ ((liftM (sign input) : OracleComp OracleWorld Answer) >>=
-                fun answer => runSigning sign (next answer)) _
-              exact (erases_pure_of_resolves (hknown input)).lift_hash.bind_known _ _
-                (ih (replies input) cache hcache)
-          | none =>
-              change Erases _ ((liftM (sign input) : OracleComp OracleWorld Answer) >>=
-                fun answer => runSigning sign (next answer))
-                  (liftM (sign input) >>= fun answer => runSigning sign
-                    (memoize (next answer) (cache.cacheQuery input answer)))
-              apply keeps_bind_of_resolves (hknown input)
-              apply ih
-              intro request answer hanswer
-              by_cases heq : request = input
-              · subst request
-                rw [QueryCache.cacheQuery_self] at hanswer
-                exact (Option.some.inj hanswer).symm
-              · rw [QueryCache.cacheQuery_of_ne _ _ heq] at hanswer
-                exact hcache request answer hanswer
-
-end XmssSecurity.Seeded
-end
-
-@[expose] public section
-
-/-!
-## Signing with a request log
-
-`loggedRun` answers a computation's signing requests with a signer, forwards its oracle-world
-queries, and returns the log of requests and answers. Running `withRequestLog` with a
-hash-computation signer (`runSigning`) is `loggedRun` (`runSigning_withRequestLog`).
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-open DeterministicSigning
-
-variable {Request Answer : Type} [DecidableEq Request]
-
-def loggedRun {α : Type} (sign : Request → OracleComp OracleWorld Answer)
-    (computation : OracleComp (OracleWorld + (Request →ₒ Answer)) α) :
-    OracleComp OracleWorld (α × QueryLog (Request →ₒ Answer)) :=
-  (simulateQ ((fun input => liftM (liftM (OracleWorld.query input) : OracleComp OracleWorld _)) + QueryImpl.withLogging sign) computation).run
-
-omit [DecidableEq Request] in
-theorem runSigning_withRequestLog {α : Type} (sign : Request → OracleComp HashSpec Answer)
-    (computation : OracleComp (OracleWorld + (Request →ₒ Answer)) α) :
-    runSigning sign (withRequestLog computation) = loggedRun (fun request => liftM (sign request)) computation := by
-  induction computation using OracleComp.inductionOn with
-  | pure value => rfl
-  | query_bind input next ih =>
-      cases input with
-      | inl input =>
-          simp only [withRequestLog_base, runSigning, simulateQ_bind, simulateQ_spec_query,
-            QueryImpl.add_apply_inl, loggedRun, WriterT.run_bind, WriterT.run_liftM, bind_map_left]
-          change ((liftM (OracleWorld.query input) : OracleComp OracleWorld _) >>= _) =
-            ((liftM (OracleWorld.query input) : OracleComp OracleWorld _) >>= _)
-          apply bind_congr
-          intro answer
-          simpa [loggedRun, runSigning] using ih answer
-      | inr input =>
-          simp only [withRequestLog_request, runSigning, simulateQ_bind, simulateQ_spec_query,
-            QueryImpl.add_apply_inr, simulateQ_map, loggedRun, WriterT.run_bind,
-            QueryImpl.run_withLogging_apply, bind_assoc, pure_bind]
-          change (liftM (sign input) >>= _) = (liftM (sign input) >>= _)
-          apply bind_congr
-          intro answer
-          simpa only [runSigning, loggedRun, List.singleton_append] using
-            congrArg (fun computation : OracleComp OracleWorld (α × QueryLog (Request →ₒ Answer)) =>
-              (fun result => (result.1, ⟨input, answer⟩ :: result.2)) <$> computation) (ih answer)
-
-end XmssSecurity.Seeded
-end
-
-@[expose] public section
-
-/-!
-## Preparing every signature in advance
-
-`prepareSigning` runs a signer on every request of a finite type through the random oracle, after
-which the cache resolves each request to the prepared answer (`resolves_prepareSigning`).
-Presampling it and erasing the queries it fixes shows that memoization keeps the output distribution
-of a signing run (`evalDist_runSigning_memoize`).
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-open DeterministicSigning
-
-/-- Preparing finitely many deterministic computations fixes every result in the final cache. -/
-theorem resolves_sequenceFin {α : Type} {n : Nat} (computations : Fin n → OracleComp HashSpec α)
-    (before : QueryCache HashSpec) (result : (Fin n → α) × QueryCache HashSpec)
-    (h : result ∈ support ((simulateQ randomOracle (Concrete.sequenceFin computations)).run before)) :
-    ∀ i, Resolves result.2 (computations i) (result.1 i) := by
-  induction n generalizing before with
-  | zero => intro i; exact i.elim0
-  | succ n ih =>
-      simp only [Concrete.sequenceFin, simulateQ_bind, StateT.run_bind,
-        simulateQ_pure, StateT.run_pure, mem_support_bind_iff, mem_support_pure_iff] at h
-      obtain ⟨head, hhead, tail, htail, rfl⟩ := h
-      intro i
-      cases i using Fin.cases with
-      | zero =>
-          exact (resolves_of_run (computations 0) before head hhead).mono
-            (cache_le_of_run (Concrete.sequenceFin fun i => computations i.succ) head.2 tail htail)
-      | succ i => exact ih (fun i => computations i.succ) head.2 tail htail i
-
-variable {Request Answer : Type} [Fintype Request] [DecidableEq Request]
-
-noncomputable def prepareSigning (sign : Request → OracleComp HashSpec Answer) :
-    OracleComp HashSpec (Request → Answer) :=
-  (fun values request => values (Fintype.equivFin Request request)) <$>
-    Concrete.sequenceFin (fun i => sign ((Fintype.equivFin Request).symm i))
-
-omit [DecidableEq Request] in
-theorem resolves_prepareSigning (sign : Request → OracleComp HashSpec Answer)
-    (before : QueryCache HashSpec) (result : (Request → Answer) × QueryCache HashSpec)
-    (h : result ∈ support ((simulateQ randomOracle (prepareSigning sign)).run before)) :
-    ∀ request, Resolves result.2 (sign request) (result.1 request) := by
-  simp only [prepareSigning, simulateQ_map, StateT.run_map, support_map, Set.mem_image] at h
-  obtain ⟨raw, hraw, rfl⟩ := h
-  intro request
-  have h := resolves_sequenceFin (fun i => sign ((Fintype.equivFin Request).symm i)) before raw hraw
-    (Fintype.equivFin Request request)
-  simpa only [Equiv.symm_apply_apply] using h
-
-/-- Memoization preserves the output distribution of any complete continuation. -/
-theorem evalDist_runSigning_memoize {α : Type} (sign : Request → OracleComp HashSpec Answer)
-    (computation : OracleComp (OracleWorld + (Request →ₒ Answer)) α) (cache : QueryCache HashSpec) :
-    ((simulateQ romImpl (runSigning sign computation)).run' cache) =ᵈ ((simulateQ romImpl (runSigning sign (memoize computation ∅))).run' cache) := by
-  let preparation : OracleComp OracleWorld (Request → Answer) := liftM (prepareSigning sign)
-  refine (evalDist_presample_computation _ preparation cache).trans (EvalDistEq.trans ?_
-    (evalDist_presample_computation (runSigning sign (memoize computation ∅)) preparation cache).symm)
-  apply OracleComp.EvalDistEq.bind_congr_of_support
-  intro prepared hprepared
-  have hrun : simulateQ romImpl preparation = simulateQ randomOracle (prepareSigning sign) :=
-    QueryImpl.simulateQ_add_liftM_right _ _ _
-  rw [hrun] at hprepared
-  have hknown := resolves_prepareSigning sign cache prepared hprepared
-  have herases := erases_memoize prepared.2 sign prepared.1 hknown computation ∅
-    (fun request answer h => by simp at h)
-  rw [StateT.run'_eq, StateT.run'_eq]
-  exact (herases.evalDist_run prepared.2 le_rfl).map _
-
-end XmssSecurity.Seeded
-end
-
-@[expose] public section
-
-/-!
-## Memoization keeps a win
-
-`sourceGame` runs the adversary with its signing requests logged, then checks the forgery against
-the log (`transcriptWin`). `transcriptReduction` runs two games at once: its first output is the
-memoized source game (`fst_transcriptReduction`), its second the source game of `memoAdversary`
-(`snd_transcriptReduction`), and a win of the first is a win of the second, the forwarded log being
-a sublist of the full one (`transcriptReduction_win`). With the table signer, the source game is the
-rest of the security game (`runSigning_sourceGame`).
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-open DeterministicSigning
-
-noncomputable def memoAdversary (adversary : Adversary) : Adversary where
-  main := fun publicKey => memoize (adversary.main publicKey) ∅
-
-def transcriptWin (forgery : Forgery) (log : QueryLog SigningSpec) (verified : Bool) : Bool :=
-  decide (SigningTranscript.Valid log ∧ ¬SigningTranscript.Contains log forgery) && verified
-
-theorem transcriptWin_mono (forgery : Forgery) (original forwarded : QueryLog SigningSpec)
-    (h : forwarded.Sublist original) (verified : Bool) (hwin : transcriptWin forgery original verified = true) :
-    transcriptWin forgery forwarded verified = true := by
-  simp only [transcriptWin, Bool.and_eq_true, decide_eq_true_eq] at hwin ⊢
-  refine ⟨⟨List.Nodup.sublist (h.map _) hwin.1.1, ?_⟩, hwin.2⟩
-  rintro ⟨entry, hentry, heq⟩
-  exact hwin.1.2 ⟨entry, h.subset hentry, heq⟩
-
-noncomputable def finishGame (publicKey : PublicKey) (result : Forgery × QueryLog SigningSpec) :
-    OracleComp OracleWorld Bool := do
-  let verified ← liftM (Concrete.verify publicKey result.1.leafIndex result.1.message result.1.signature : OracleComp HashSpec Bool)
-  return transcriptWin result.1 result.2 verified
-
-noncomputable def sourceGame (publicKey : PublicKey) (adversary : Adversary) :
-    OracleComp (OracleWorld + SigningSpec) Bool :=
-  withRequestLog (adversary.main publicKey) >>= fun result => baseLift (finishGame publicKey result)
-
-noncomputable def transcriptReduction (publicKey : PublicKey) (adversary : Adversary) :
-    OracleComp (OracleWorld + SigningSpec) (Bool × Bool) := do
-  let result ← withRequestLog (memoize (withRequestLog (adversary.main publicKey)) ∅)
-  let verified ← baseLift (liftM
-    (Concrete.verify publicKey result.1.1.leafIndex result.1.1.message result.1.1.signature : OracleComp HashSpec Bool) :
-      OracleComp OracleWorld Bool)
-  return (transcriptWin result.1.1 result.1.2 verified, transcriptWin result.1.1 result.2 verified)
-
-theorem runSigning_sourceGame (randomizers : RandomizerOutputs) (secretKey : XmssSecurity.SecretKey)
-    (publicKey : PublicKey) (adversary : Adversary) :
-    runSigning (fun (request : SignRequest) => tableSign randomizers secretKey request.leafIndex request.message) (sourceGame publicKey adversary) =
-      gameRest (tableScheme randomizers) adversary publicKey secretKey := by
-  simp only [sourceGame, runSigning, simulateQ_bind, simulateQ_baseLift, simulateQ_ofLift_eq_self]
-  rw [show simulateQ (QueryImpl.ofLift OracleWorld (OracleComp OracleWorld) +
-      fun (request : SignRequest) => liftM (tableSign randomizers secretKey request.leafIndex request.message : OracleComp HashSpec (Option Signature)))
-      (withRequestLog (adversary.main publicKey)) =
-        loggedRun (fun (request : SignRequest) => liftM (tableSign randomizers secretKey request.leafIndex request.message : OracleComp HashSpec (Option Signature)))
-          (adversary.main publicKey) from runSigning_withRequestLog _ _]
-  unfold loggedRun gameRest finishGame transcriptWin
-  rfl
-
-theorem fst_transcriptReduction (publicKey : PublicKey) (adversary : Adversary) :
-    Prod.fst <$> transcriptReduction publicKey adversary = memoize (sourceGame publicKey adversary) ∅ := by
-  unfold transcriptReduction sourceGame
-  rw [memoize_baseLift_bind]
-  conv_rhs => rw [← fst_withRequestLog (memoize (withRequestLog (adversary.main publicKey)) ∅)]
-  simp only [map_bind, bind_map_left, map_pure, finishGame, baseLift, simulateQ_bind, simulateQ_pure]
-
-theorem snd_transcriptReduction (publicKey : PublicKey) (adversary : Adversary) :
-    Prod.snd <$> transcriptReduction publicKey adversary = sourceGame publicKey (memoAdversary adversary) := by
-  unfold transcriptReduction sourceGame memoAdversary
-  rw [← withRequestLog_memoize_forget (adversary.main publicKey) ∅]
-  simp only [map_bind, bind_map_left, map_pure, finishGame, baseLift, simulateQ_bind, simulateQ_pure]
-
-theorem transcriptReduction_win (publicKey : PublicKey) (adversary : Adversary)
-    (result : Bool × Bool) (hresult : result ∈ support (transcriptReduction publicKey adversary)) :
-    result.1 = true → result.2 = true := by
-  simp only [transcriptReduction, mem_support_bind_iff, mem_support_pure_iff] at hresult
-  obtain ⟨logs, hlogs, verified, _, rfl⟩ := hresult
-  exact transcriptWin_mono _ _ _ (memoize_log_sublist _ ∅ logs hlogs) verified
-
-end XmssSecurity.Seeded
-end
-
-@[expose] public section
-
-/-!
-## Memoizing the adversary can only help it
-
-`evaluateSource` runs a computation with a signer under the lazy random oracle from a given cache.
-In the source game, the memoized adversary (`memoAdversary`) wins at least as often as the original
-(`prob_sourceGame_le_memo`): memoizing the whole game keeps its distribution
-(`evalDist_runSigning_memoize`), and a win against the full request log stays a win against the
-forwarded one (`transcriptReduction_win`).
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-open DeterministicSigning
-
-noncomputable def evaluateSource {α : Type} (sign : SignRequest → OracleComp HashSpec (Option Signature))
-    (computation : OracleComp (OracleWorld + SigningSpec) α) (cache : QueryCache HashSpec) : ProbComp α :=
-  (simulateQ romImpl (runSigning sign computation)).run' cache
-
-theorem evaluateSource_map {α β : Type} (sign : SignRequest → OracleComp HashSpec (Option Signature))
-    (computation : OracleComp (OracleWorld + SigningSpec) α) (cache : QueryCache HashSpec) (f : α → β) :
-    evaluateSource sign (f <$> computation) cache = f <$> evaluateSource sign computation cache := by
-  simp only [evaluateSource, runSigning, simulateQ_map, StateT.run'_eq, StateT.run_map, Functor.map_map]
-
-theorem evaluateSource_support {α : Type} (sign : SignRequest → OracleComp HashSpec (Option Signature))
-    (computation : OracleComp (OracleWorld + SigningSpec) α) (cache : QueryCache HashSpec) :
-    support (evaluateSource sign computation cache) ⊆ support computation := by
-  unfold evaluateSource runSigning
-  rw [← QueryImpl.simulateQ_compose]
-  exact support_simulateQ_run'_subset _ _ _
-
-theorem prob_sourceGame_le_memo (sign : SignRequest → OracleComp HashSpec (Option Signature))
-    (publicKey : PublicKey) (adversary : Adversary) (cache : QueryCache HashSpec) :
-    Pr{let x ← evaluateSource sign (sourceGame publicKey adversary) cache}[x = true] ≤
-      Pr{let x ← evaluateSource sign (sourceGame publicKey (memoAdversary adversary)) cache}[x = true] := by
-  unfold evaluateSource
-  refine le_of_eq_of_le ((evalDist_runSigning_memoize sign (sourceGame publicKey adversary)
-    cache).prEvent_eq (· = true)) ?_
-  change Pr{let x ← evaluateSource sign (memoize (sourceGame publicKey adversary) ∅) cache}[x = true] ≤
-    Pr{let x ← evaluateSource sign (sourceGame publicKey (memoAdversary adversary)) cache}[x = true]
-  rw [← fst_transcriptReduction, ← snd_transcriptReduction, evaluateSource_map, evaluateSource_map]
-  simp only [prEvent_map]
-
-  apply prEvent_mono_of_support
-  intro result hresult hwin
-  exact transcriptReduction_win publicKey adversary result (evaluateSource_support sign _ cache hresult) hwin
-
-end XmssSecurity.Seeded
-end
-
-@[expose] public section
-
-/-!
-## The source game with the reference signer
-
-`runWorldSigning` answers signing requests with an oracle-world computation. With
-`Concrete.precomputedCappedSign` as the signer, the source game is the rest of the security game
-after key generation (`runWorldSigning_sourceGame`), and simulating such a run with a handler
-simulates the computation with the handler and the simulated signer (`simulateQ_runWorldSigning`).
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-open DeterministicSigning
-
-def runWorldSigning {α : Type} (sign : SignRequest → OracleComp OracleWorld (Option Signature))
-    (computation : OracleComp (OracleWorld + SigningSpec) α) : OracleComp OracleWorld α :=
-  simulateQ (QueryImpl.ofLift OracleWorld (OracleComp OracleWorld) + sign) computation
-
-theorem runWorldSigning_withRequestLog {α : Type} (sign : SignRequest → OracleComp OracleWorld (Option Signature))
-    (computation : OracleComp (OracleWorld + SigningSpec) α) :
-    runWorldSigning sign (withRequestLog computation) = loggedRun sign computation := by
-  induction computation using OracleComp.inductionOn with
-  | pure value => rfl
-  | query_bind input next ih =>
-      cases input with
-      | inl input =>
-          simp only [withRequestLog_base, runWorldSigning, simulateQ_bind, simulateQ_spec_query,
-            QueryImpl.add_apply_inl, loggedRun, WriterT.run_bind, WriterT.run_liftM, bind_map_left]
-          change ((liftM (OracleWorld.query input) : OracleComp OracleWorld _) >>= _) =
-            ((liftM (OracleWorld.query input) : OracleComp OracleWorld _) >>= _)
-          apply bind_congr
-          intro answer
-          simpa [loggedRun, runWorldSigning] using ih answer
-      | inr input =>
-          simp only [withRequestLog_request, runWorldSigning, simulateQ_bind, simulateQ_spec_query,
-            QueryImpl.add_apply_inr, simulateQ_map, loggedRun, WriterT.run_bind,
-            QueryImpl.run_withLogging_apply, bind_assoc, pure_bind]
-          apply bind_congr
-          intro answer
-          simpa only [runWorldSigning, loggedRun, List.singleton_append] using
-            congrArg (fun computation : OracleComp OracleWorld (α × QueryLog SigningSpec) =>
-              (fun result => (result.1, ⟨input, answer⟩ :: result.2)) <$> computation) (ih answer)
-
-theorem runWorldSigning_sourceGame (secretKey : XmssSecurity.SecretKey)
-    (publicKey : PublicKey) (adversary : Adversary) :
-    runWorldSigning (fun (request : SignRequest) => Concrete.precomputedCappedSign secretKey request.leafIndex request.message) (sourceGame publicKey adversary) =
-      gameRest Concrete.scheme adversary publicKey secretKey := by
-  unfold sourceGame
-  rw [runWorldSigning, simulateQ_bind]
-  change (runWorldSigning (fun (request : SignRequest) => Concrete.precomputedCappedSign secretKey request.leafIndex request.message) (withRequestLog (adversary.main publicKey)) >>=
-    fun result => runWorldSigning (fun (request : SignRequest) => Concrete.precomputedCappedSign secretKey request.leafIndex request.message) (baseLift (finishGame publicKey result))) = _
-  rw [runWorldSigning_withRequestLog]
-  have hlift (result) : runWorldSigning (fun (request : SignRequest) => Concrete.precomputedCappedSign secretKey request.leafIndex request.message) (baseLift (finishGame publicKey result)) =
-      finishGame publicKey result := by
-    rw [runWorldSigning, simulateQ_baseLift, simulateQ_ofLift_eq_self]
-  simp_rw [hlift]
-  unfold loggedRun gameRest finishGame transcriptWin
-  rfl
-
-theorem simulateQ_runWorldSigning {α State : Type}
-    (handler : QueryImpl OracleWorld (StateT State ProbComp))
-    (sign : SignRequest → OracleComp OracleWorld (Option Signature))
-    (computation : OracleComp (OracleWorld + SigningSpec) α) :
-    simulateQ handler (runWorldSigning sign computation) =
-      simulateQ (handler + fun message => simulateQ handler (sign message)) computation := by
-  rw [runWorldSigning, ← QueryImpl.simulateQ_compose]
-  apply congrArg (fun implementation => simulateQ implementation computation)
-  funext input
-  cases input with
-  | inl input =>
-      change simulateQ handler (liftM (OracleWorld.query input) : OracleComp OracleWorld _) = handler input
-      exact simulateQ_spec_query handler input
-  | inr input => rfl
-
-end XmssSecurity.Seeded
-end
-
-@[expose] public section
-
-/-!
-## The table signer is the reference signer on fresh requests
-
-`tableSign` reads its randomizer base from a table of derivation answers, one entry per request
-(`tableSign_own`). On a computation whose signing requests are fresh, a uniform table makes it
-the reference signer `Concrete.precomputedCappedSign`, which samples its base afresh at each request
-(`evalDist_tableRequests`, through `FreshRequests.evalDist_tableRun` and `evalDist_tableSign`). The
-memoized adversary's source game has fresh requests (`freshRequests_sourceGame_memo`).
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-open DeterministicSigning
-
-noncomputable local instance : SampleableType RandomizerOutputs := randomizerOutputsSampleableType
-
-variable {m : Type → Type} [Monad m] [HasQuery HashSpec m]
-
-/-- A request reads only its own entry of the table. -/
-theorem tableSign_own (randomizers : RandomizerOutputs) (secretKey : XmssSecurity.SecretKey) (message : SignRequest) :
-    (tableSign randomizers secretKey message.leafIndex message.message : m (Option Signature)) =
-      tableSign (fun _ => randomizers message) secretKey message.leafIndex message.message := rfl
-
-attribute [local irreducible] tableSign
-
-variable {State : Type}
-
-noncomputable def requestKernel (hash : QueryImpl HashSpec (StateT State ProbComp))
-    (secretKey : XmssSecurity.SecretKey) (message : SignRequest) (tape : HashOutput) :
-    StateT State ProbComp (Option Signature) :=
-  simulateQ (worldHandler hash) (liftM (tableSign (fun _ => tape) secretKey message.leafIndex message.message :
-    OracleComp HashSpec (Option Signature)) : OracleComp OracleWorld (Option Signature))
-
-theorem simulateQ_runSigning {α : Type} (handler : QueryImpl OracleWorld (StateT State ProbComp))
-    (sign : SignRequest → OracleComp HashSpec (Option Signature))
-    (computation : OracleComp (OracleWorld + SigningSpec) α) :
-    simulateQ handler (runSigning sign computation) =
-      simulateQ (handler + fun (message : SignRequest) => simulateQ handler (liftM (sign message) : OracleComp OracleWorld _)) computation := by
-  rw [runSigning, ← QueryImpl.simulateQ_compose]
-  apply congrArg (fun implementation => simulateQ implementation computation)
-  funext input
-  cases input with
-  | inl input =>
-      change simulateQ handler (liftM (OracleWorld.query input) : OracleComp OracleWorld _) = handler input
-      exact simulateQ_spec_query handler input
-  | inr input => rfl
-
-theorem tableRun_lift_requests {α Tape : Type}
-    (handler : QueryImpl OracleWorld (StateT State ProbComp))
-    (kernel : SignRequest → Tape → OracleComp HashSpec (Option Signature))
-    (sign : SignRequest → OracleComp HashSpec (Option Signature))
-    (tapes : SignRequest → Tape)
-    (hsign : ∀ message, kernel message (tapes message) = sign message)
-    (computation : OracleComp (OracleWorld + SigningSpec) α) :
-    tableRun handler (fun (message : SignRequest) tape => simulateQ handler
-      (liftM (kernel message tape) : OracleComp OracleWorld (Option Signature))) tapes computation =
-      simulateQ handler (runSigning sign computation) := by
-  rw [simulateQ_runSigning]
-  unfold tableRun
-  apply congrArg (fun implementation => simulateQ implementation computation)
-  funext input
-  cases input with
-  | inl input => rfl
-  | inr message =>
-      exact congrArg (fun signing : OracleComp HashSpec (Option Signature) =>
-        simulateQ handler (liftM signing : OracleComp OracleWorld (Option Signature))) (hsign message)
-
-theorem tableRun_requests {α : Type} (hash : QueryImpl HashSpec (StateT State ProbComp))
-    (secretKey : XmssSecurity.SecretKey) (tapes : RandomizerOutputs)
-    (computation : OracleComp (OracleWorld + SigningSpec) α) :
-    tableRun (worldHandler hash) (requestKernel hash secretKey) tapes computation =
-      simulateQ (worldHandler hash) (runSigning (fun (message : SignRequest) => tableSign tapes secretKey message.leafIndex message.message) computation) :=
-  tableRun_lift_requests (worldHandler hash)
-    (fun (message : SignRequest) tape => tableSign (fun _ => tape) secretKey message.leafIndex message.message)
-    (fun (message : SignRequest) => tableSign tapes secretKey message.leafIndex message.message) tapes
-    (fun (message : SignRequest) => (tableSign_own (m := OracleComp HashSpec) tapes secretKey message).symm)
-    computation
-
-theorem evalDist_freshRun_of_kernel {α Tape : Type} [SampleableType Tape]
-    (handler : QueryImpl OracleWorld (StateT State ProbComp))
-    (kernel : SignRequest → Tape → StateT State ProbComp (Option Signature))
-    (sign : SignRequest → StateT State ProbComp (Option Signature))
-    (hkernel : ∀ message state, (do
-      let tape ← ($ᵗ Tape : ProbComp Tape)
-      (kernel message tape).run state) =ᵈ ((sign message).run state))
-    (computation : OracleComp (OracleWorld + SigningSpec) α) (state : State) :
-    ((freshRun handler kernel computation).run state) =ᵈ ((simulateQ (handler + sign) computation).run state) := by
-  unfold freshRun
-  apply evalDistEq_simulateQ_run
-  intro input state
-  cases input with
-  | inl input => rfl
-  | inr message =>
-      change (((do
-        let tape ← liftM ($ᵗ Tape : ProbComp Tape)
-        kernel message tape) : StateT State ProbComp (Option Signature)).run state) =ᵈ _
-      simp only [StateT.run_bind, StateT.run_liftM, bind_assoc, pure_bind]
-      exact hkernel message state
-
-theorem evalDist_freshRequests {α : Type} (hash : QueryImpl HashSpec (StateT State ProbComp))
-    (secretKey : XmssSecurity.SecretKey) (computation : OracleComp (OracleWorld + SigningSpec) α) (state : State) :
-    ((freshRun (worldHandler hash) (requestKernel hash secretKey) computation).run state) =ᵈ ((simulateQ ((worldHandler hash) + fun (message : SignRequest) => simulateQ (worldHandler hash)
-        (Concrete.precomputedCappedSign secretKey message.leafIndex message.message)) computation).run state) :=
-  evalDist_freshRun_of_kernel (worldHandler hash) (requestKernel hash secretKey)
-    (fun (message : SignRequest) => simulateQ (worldHandler hash)
-      (Concrete.precomputedCappedSign secretKey message.leafIndex message.message))
-    (fun message state => evalDist_tableSign hash secretKey message.leafIndex message.message state)
-    computation state
-
-theorem evalDist_tableRequests {α : Type} {used : Set SignRequest}
-    (hash : QueryImpl HashSpec (StateT State ProbComp)) (secretKey : XmssSecurity.SecretKey)
-    (computation : OracleComp (OracleWorld + SigningSpec) α) (hfresh : FreshRequests used computation) (state : State) :
-    (do
-      let randomizers ← sampleRandomizerOutputs
-      (simulateQ (worldHandler hash) (runSigning (fun (message : SignRequest) => tableSign randomizers secretKey message.leafIndex message.message) computation)).run state) =ᵈ
-      ((simulateQ ((worldHandler hash) + fun (message : SignRequest) => simulateQ (worldHandler hash)
-        (Concrete.precomputedCappedSign secretKey message.leafIndex message.message)) computation).run state) := by
-  simp_rw [← tableRun_requests]
-  exact (hfresh.evalDist_tableRun (worldHandler hash) (requestKernel hash secretKey) state).trans
-    (evalDist_freshRequests hash secretKey computation state)
-
-theorem freshRequests_sourceGame_memo (publicKey : PublicKey) (adversary : Adversary) :
-    FreshRequests ∅ (sourceGame publicKey (memoAdversary adversary)) := by
-  have h : FreshRequests ∅ (memoize (adversary.main publicKey) ∅) := by
-    simpa only [QueryCache.empty_apply, ne_eq, not_true_eq_false, Set.ofPred_false] using
-      freshRequests_memoize (adversary.main publicKey) ∅
-  unfold sourceGame memoAdversary
-  apply h.withRequestLog.bind
-  intro result used
-  rw [← bind_pure (baseLift (finishGame publicKey result))]
-  exact freshRequests_base_bind used (finishGame publicKey result) _ (fun value => .pure value)
-
-end XmssSecurity.Seeded
-end
-
-@[expose] public section
-
-/-!
-## From the table signer to the model's signer
-
-For a fixed key and cache: memoizing the adversary's repeated requests can only help it, and then
-every request is fresh, so a uniform table of randomizer bases is a fresh uniform base per request,
-the model's signer. The budget transfers the same way.
--/
-
-open OracleComp OracleSpec
-
-namespace XmssSecurity.Seeded
-
-open DeterministicSigning
-
-theorem worldHandler_randomOracle : worldHandler randomOracle = romImpl := rfl
-
-theorem prob_table_le_memo (adversary : Adversary) (randomizers : RandomizerOutputs)
-    (publicKey : PublicKey) (secretKey : XmssSecurity.SecretKey) (cache : QueryCache HashSpec) :
-    Pr{let x ← (simulateQ romImpl (gameRest (tableScheme randomizers) adversary publicKey secretKey)).run' cache}[x = true] ≤
-      Pr{let x ← ((simulateQ romImpl
-        (gameRest (tableScheme randomizers) (memoAdversary adversary) publicKey secretKey)).run' cache)}[x = true] := by
-  rw [← runSigning_sourceGame, ← runSigning_sourceGame]
-  exact prob_sourceGame_le_memo _ _ _ _
-
-variable {State : Type}
-
-/-- A uniform table of randomizer bases is the model's signer, once requests are memoized. -/
-theorem evalDist_table_memo_run (hash : QueryImpl HashSpec (StateT State ProbComp)) (adversary : Adversary)
-    (publicKey : PublicKey) (secretKey : XmssSecurity.SecretKey) (state : State) :
-    (do
-      let randomizers ← sampleRandomizerOutputs
-      (simulateQ (worldHandler hash)
-        (gameRest (tableScheme randomizers) (memoAdversary adversary) publicKey secretKey)).run state) =ᵈ
-      ((simulateQ (worldHandler hash)
-        (gameRest Concrete.scheme (memoAdversary adversary) publicKey secretKey)).run state) := by
-  have hleft (randomizers : RandomizerOutputs) := runSigning_sourceGame randomizers secretKey publicKey
-    (memoAdversary adversary)
-  simp_rw [← hleft]
-  rw [← runWorldSigning_sourceGame, simulateQ_runWorldSigning]
-  exact evalDist_tableRequests hash secretKey (sourceGame publicKey (memoAdversary adversary))
-    (freshRequests_sourceGame_memo _ _) state
-
-theorem evalDist_table_memo (adversary : Adversary) (publicKey : PublicKey)
-    (secretKey : XmssSecurity.SecretKey) (cache : QueryCache HashSpec) :
-    (do
-      let randomizers ← sampleRandomizerOutputs
-      (simulateQ romImpl
-        (gameRest (tableScheme randomizers) (memoAdversary adversary) publicKey secretKey)).run' cache) =ᵈ
-      ((simulateQ romImpl (gameRest Concrete.scheme (memoAdversary adversary) publicKey secretKey)).run' cache) := by
-  have h := evalDist_table_memo_run randomOracle adversary publicKey secretKey cache
-  rw [worldHandler_randomOracle] at h
-  have heq := h.map Prod.fst
-  simpa only [StateT.run'_eq, map_bind] using heq
 
 end XmssSecurity.Seeded
 end

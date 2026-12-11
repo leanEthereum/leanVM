@@ -4,13 +4,14 @@ import LeanVMTests.Guest.Hints
 import LeanVMTests.Guest.OpcodeCounts
 import LeanVMTests.Protocol.EndToEnd.Front.Layout
 import LeanVMTests.Prover.Whir
+import LeanVMTests.Xmss.PrunedKeys
 
 /-!
 # `test-runs`: the tests' runs, compiled
 
 `lake exe test-runs` evaluates the checks too slow for the interpreter (`LeanVMTests/Runs.lean`):
 toy protocol and prover runs, the discrete logarithm, the honest hint generator, the guest's opcode
-counts, the guest's core data against its expansion.
+counts, the guest's core data against its expansion and the leanXMSS range-key vectors.
 Their inputs and expected values stay in their test modules; this lists them. They run on a few
 threads, each printed with its time; `test-runs NAME…` runs those whose name contains a `NAME`.
 Run it under `lake env` (as `lake exe` does): the core data is read from its `.olean`. The exit
@@ -26,7 +27,8 @@ def modules : List (String × Runs) := [
   ("Guest.OpcodeCounts", Guest.OpcodeCounts.runs),
   ("Protocol.EndToEnd.Front.Layout", Protocol.EndToEnd.Front.Layout.runs),
   ("Prover.Keccak", Prover.Keccak.runs),
-  ("Prover.Whir", Prover.Whir.runs)]
+  ("Prover.Whir", Prover.Whir.runs),
+  ("Xmss.PrunedKeys", Xmss.PrunedKeys.runs)]
 
 /-- `Guest/CoreDataCheck.lean`'s check, on the environment of `LeanVM.Guest.CoreData`. -/
 def coreData : IO Bool := do

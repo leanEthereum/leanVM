@@ -260,7 +260,16 @@ lean_xmss() {
   cache_get lean_xmss
   build lean_xmss '(LeanXmss|XmssSecurity)'
   axioms lean_xmss XmssSecurity XmssSecurity.leanXmss_rom_adversary_bound \
-    XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv
+    XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
+    XmssSecurity.packed_direct_selected_bound XmssSecurity.packed_direct_bits_138 XmssSecurity.directQuerySecurity_iff_vcv XmssSecurity.packed_direct_min_bound XmssSecurity.packed_direct_bits_137 XmssSecurity.packed_direct_weighted_bound \
+    XmssSecurity.packed_direct_bound_103 XmssSecurity.packed_direct_bits_136 XmssSecurity.packed_direct_bound XmssSecurity.packed_direct_bits XmssSecurity.packed_setup_bound \
+    LeanXmss.Pruned.verify_of_prunedSign LeanXmss.Pruned.exterior_bound LeanXmss.Pruned.exterior_forgery_bound \
+    LeanXmss.Pruned.inside_byte_witness LeanXmss.Pruned.pr_signed_badPath_le LeanXmss.Pruned.range_forgery_le_rom \
+    LeanXmss.Pruned.RangeReference.accepted_or_match LeanXmss.Pruned.pr_verified_structural_le LeanXmss.Pruned.pr_family_site_match_le \
+    LeanXmss.Pruned.pr_noncanonical_accept_le LeanXmss.Pruned.pr_noncanonical_accept_le_of_structural_cost LeanXmss.Pruned.pr_derived_family_site_match_le \
+    LeanXmss.Pruned.familyGame_single LeanXmss.Pruned.familyWin_length_le LeanXmss.Pruned.family_full_direct_bits \
+    LeanXmss.Pruned.rangeKeys_independent LeanXmss.Pruned.pr_range_parameter_collision_le LeanXmss.Pruned.pr_range_shared_input_le \
+    LeanXmss.Correctness.verify_of_sign LeanXmss.SigningFailure.pr_adaptive_sign_none_le
 }
 
 lean_sphincs() {

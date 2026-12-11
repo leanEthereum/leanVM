@@ -410,6 +410,18 @@ def sign (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message) :
 
 end KeyGenerationAndSigning
 
+open LeanVM.Semantics (KeccakState) in
+/-- **leanXMSS is correct**: for every function `π` on Keccak states, Keccak-f[1600] among them,
+every signature the signer returns for a secret key, a leaf index and a message verifies for that
+message under the public key that key generation gives for the same secret key. The signer may
+return `none`, when all its randomizer trials miss a codeword. -/
+abbrev LeanXmssCorrect : Prop :=
+  ∀ (π : KeccakState → KeccakState) (secretKey : SecretKey) (leafIndex : LeafIndex)
+    (message : Message) (signature : Signature),
+    KeyGenerationAndSigning.sign (m := Id) π secretKey leafIndex message = some signature →
+      Verification.verify (m := Id) π (KeyGenerationAndSigning.keygen (m := Id) π secretKey)
+        message signature = true
+
 /-! ## Signing requests, forgeries and transcripts -/
 
 structure SigningRequest where
@@ -464,6 +476,18 @@ signatures are bytes, the secret key uniform: a forgery may be any `signatureByt
 bytes the signer did not return for its message. -/
 abbrev LeanXmssStronglyUnforgeable : Prop :=
   StronglyUnforgeable sufCmaScheme lifetime securitySlack 143
+
+/-- The full-key forgery bound at a budget of direct permutation queries, including zero. -/
+def directForgeryBound (q : Nat) : Rat :=
+  ((2 * q + min 173 (2 * q + 38) : Nat) : Rat) / 2 ^ 144 + (q : Rat) / 2 ^ 255 + 1 / 2 ^ 179
+
+/-- Classical strong unforgeability of one full key. Only the adversary's forward and inverse
+permutation calls count towards the budget on each path. The game records every signing request
+and a repeated leaf loses, including when a signing request failed. -/
+abbrev DirectQuerySecurity : Prop :=
+  ∀ (q : Nat) (a : Adversary PublicKey SigningRequest (Option Signature) Forgery),
+    (∀ pk, (a pk).QueryCostAtMost adversaryPermutationCost q) →
+      Pr (run (forgeryGame sufCmaScheme a)) (· = true) ≤ directForgeryBound q
 
 end RandomPermutationModel
 

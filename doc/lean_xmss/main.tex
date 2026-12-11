@@ -194,6 +194,10 @@ Model Keccak-f[1600] as a random permutation that the adversary queries forward 
 
 \paragraph{Using a key.} The bound covers a signer that uses each leaf index at most once, which the signer's state must enforce. The game counts no run that repeats a leaf index as a win, so the bound does not cover such a signer, even on the same message.
 
+\paragraph{Counting queries.} In the same game, the probability of a strong forgery is at most $(q+103)/2^{143}+q/2^{255}+2^{-175}$ with no limit on the number of signing requests: a transcript that uses a leaf twice loses, even if signing failed. At every direct-query budget $q\ge1$ this gives $q/2^{136}$. If $s$ also budgets the work of full public-key generation on every path, the bound is $(q+s)/2^{143}$ (\texttt{XmssSecurity.packed\_setup\_bound}).
+
+\paragraph{Correctness and signing failure.} For any fixed function on Keccak states, every signature returned by the full-key signer verifies under the corresponding generated public key. For a uniformly random permutation the probability of a failed signature is at most $2^{-46927}$ even if the secret key, leaf and message are chosen after adaptive forward and inverse permutation queries. A single search window has $2^{32}$ distinct inputs. The bound accounts for all windows indexed by the public parameter, root, leaf index, message and initial randomizer.
+
 \paragraph{Tightness.} A classical attack forges with about $2^{143.2}$ calls. Given a signature at $e$ with codeword $x$, it tries $2^{136}$ randomizers for a new message, seeking a codeword that lowers one digit $x_i$ by one and raises another: at least $49\cdot22=1078$ such codewords exist, so it succeeds with probability about $0.985$. It then tries $2^{140}$ values for a preimage of $y_i$ under the step from position $x_i-1$ of chain $i$, which succeeds with probability about $1/16+(15/16)(1-\exp(-1/16))\approx0.1193$, and forges by replacing $y_i$ and stepping $y_j$ once. The cost is $(2^{136}+2^{140})/(0.985\cdot0.1193)\approx2^{143.2}$. Only the classical bound is proved: about 72 bits against a quantum adversary is a target.
 
 \begin{thebibliography}{9}

@@ -232,6 +232,18 @@ theorem leanXmssStronglyUnforgeable_iff_vcv :
   Rpm.SufCma.stronglyUnforgeable_iff_vcv _ _ toProbComp_sampleSecretKey toOracleComp_generateKeys
     toOracleComp_sign toOracleComp_verify sufCmaScheme_winningCondition _ _ _
 
+open LeanXmss.RandomPermutationModel in
+/-- Reading the concrete direct-query bound in VCVio preserves both the game and its budget. -/
+theorem directQuerySecurity_iff_vcv : DirectQuerySecurity ↔ DirectQuerySecurityVcv := by
+  refine forall_congr' fun q ↦ ?_
+  rw [← Rpm.SufCma.forall_adversaryToOracleComp]
+  refine forall_congr' fun a ↦ ?_
+  rw [Rpm.SufCma.adversaryPermutationCost_eq (SigningResponse := Option LeanXmss.Signature)]
+  simp only [Rpm.SufCma.queryCostAtMost_adversary_iff]
+  rw [Rpm.Pr_run_le_iff _ _ (show 0 ≤ directForgeryBound q by unfold directForgeryBound; positivity),
+    (Rpm.SufCma.run_forgeryGame_evalDistEq _ _ toProbComp_sampleSecretKey toOracleComp_generateKeys
+      toOracleComp_sign toOracleComp_verify sufCmaScheme_winningCondition a).prEvent_eq]
+
 end XmssSecurity
 
 end
