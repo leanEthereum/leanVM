@@ -7,7 +7,7 @@ use super::{AggregateClaims, LeanSphincsClaim, LeanXmssClaim};
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use primitives::field::F128;
 
-/// Claims the guest hashes a loop frame: 34 cells, two whole block pairs.
+/// Claims the guest hashes a loop frame: 85 cells, five whole block pairs.
 pub(super) const CLAIM_GROUP: usize = 17;
 const _: () = assert!((CLAIM_GROUP * CLAIM_CELLS * 16).is_multiple_of(2 * keccak256::RATE));
 /// Groups of [`CLAIM_GROUP`] the guest's main list loop hashes a frame.
@@ -35,8 +35,8 @@ pub(super) fn claim_list_digest(claims: impl IntoIterator<Item = [F128; CLAIM_CE
     cell_hash(claims.into_iter().flatten())
 }
 
-/// A claim's cells, either scheme's: `P` as `EP0 = (P[0..8], P[8..16])` and `EP1 = (P[16..18], 0)`, the lanes a hash
-/// input's even layout reads it in, then six cells of the message digest's padded block, `R` zero: cell `k` lanes
+/// A claim's claim cells, either scheme's: `P` as `EP0 = (P[0..8], P[8..16])` and `EP1 = (P[16..18], 0)`, the lanes a
+/// hash input's even layout reads it in, then six cells of the message digest's padded block, `R` zero: cell `k` lanes
 /// `first[k]` and `first[k] + 1`, the second zero past lane 16. The guest hints `R` and reads the block's other lanes,
 /// the same for every claim of a scheme, as constants.
 fn packed_claim_cells(p: &[u8; 18], input: &[u8], first: [usize; 6]) -> [F128; CLAIM_INPUT] {
@@ -60,9 +60,10 @@ fn packed_claim_cells(p: &[u8; 18], input: &[u8], first: [usize; 6]) -> [F128; C
     ]
 }
 
-/// The cells a claim of either scheme has in a list: its raw key and message bytes (`lean_xmss_raw_cells`), and the
-/// cells the guest hints for a raw signature's check.
+/// The cells a claim of either scheme has in a list: its 72 bytes `P | root | M` ([`lean_xmss_raw_cells`],
+/// [`lean_sphincs_raw_cells`]).
 pub(super) const CLAIM_CELLS: usize = 5;
+/// The claim cells a raw signature's check hints and pins ([`lean_xmss_claim_input`], [`lean_sphincs_claim_input`]).
 pub(super) const CLAIM_INPUT: usize = 8;
 /// The cells the guest hints for a raw signature's claim ([`lean_xmss_claim_hint`], [`lean_sphincs_claim_hint`]).
 pub(super) const LX_CLAIM_HINT: usize = 21;
@@ -165,15 +166,16 @@ pub(super) fn lean_xmss_frame_cell() -> F128 {
     pack_16_bytes(&lean_xmss::internals::FRAME[10..])
 }
 
-/// A leanXMSS claim's cells: its 72 raw bytes `P | root | M`, as the claim input's data bytes ([`lean_xmss_raw_cells`]).
+/// A leanXMSS claim's cells in a list: its 72 bytes `P | root | M` ([`lean_xmss_raw_cells`]).
 pub(super) fn lean_xmss_claim_cells(claim: &LeanXmssClaim) -> [F128; CLAIM_CELLS] {
     lean_xmss_raw_cells(lean_xmss_claim_input(claim))
 }
 
 const LOW48: u64 = (1 << 48) - 1;
 
-/// The raw cells of leanXMSS claim cells `c`: `D1 = (0, P[0..14])`, `D2 = (P[14..18], root[0..12])`,
-/// `(root[12..18], 0, M[30..36], 0)`, `M0` less FRAME's bytes `(0, M[0..14])`, `M1 = M[14..30]`.
+/// The list cells of leanXMSS claim cells `c`, as the guest writes them from the pinned cells: `D1`, two zero bytes
+/// then `P[0..14]`; `D2`, `P[14..18] | root[0..12]`; `root[12..18]` from `D3` and `M[30..36]` from `M2` at bytes 0 and
+/// 8; `M0` less FRAME's bytes, two zero bytes then `M[0..14]`; `M1`, `M[14..30]`. Every other byte is zero.
 pub(super) fn lean_xmss_raw_cells(c: [F128; CLAIM_INPUT]) -> [F128; CLAIM_CELLS] {
     [
         c[2],
@@ -184,8 +186,8 @@ pub(super) fn lean_xmss_raw_cells(c: [F128; CLAIM_INPUT]) -> [F128; CLAIM_CELLS]
     ]
 }
 
-/// The raw cells of leanSPHINCS claim cells `c`: `D1`, `D2`, `(root[12..18], 0, M[32..36], 0)`, `M[0..16]`,
-/// `M[16..32]`.
+/// The list cells of leanSPHINCS claim cells `c`, as [`lean_xmss_raw_cells`]: `D1`, `D2`, `root[12..18]` and
+/// `M[32..36]` at bytes 0 and 8, `M0 = M[0..16]`, `M1 = M[16..32]`.
 pub(super) fn lean_sphincs_raw_cells(c: [F128; CLAIM_INPUT]) -> [F128; CLAIM_CELLS] {
     [
         c[2],
@@ -196,7 +198,7 @@ pub(super) fn lean_sphincs_raw_cells(c: [F128; CLAIM_INPUT]) -> [F128; CLAIM_CEL
     ]
 }
 
-/// The cells a leanXMSS claim is the hash of ([`packed_claim_cells`]), what the guest hints and hashes: lanes 2 to 7
+/// A leanXMSS claim's claim cells ([`packed_claim_cells`]), what the guest hints and pins: lanes 2 to 7
 /// and 10 to 15 of the message digest's block, the leaf index zero, as a claim holds none. The guest reads lanes 8 and
 /// 9 ([`lean_xmss_frame_cell`]) and 16, the padding's last byte, as constants and adds the leaf index to the last cell.
 pub(super) fn lean_xmss_claim_input((pk, message): &LeanXmssClaim) -> [F128; CLAIM_INPUT] {
@@ -214,13 +216,13 @@ const _: () = {
     assert!(DIGEST_INPUT_LEN == 122 && keccak256::RATE == 136);
 };
 
-/// A leanSPHINCS claim's cells: its raw bytes ([`lean_sphincs_raw_cells`]).
+/// A leanSPHINCS claim's cells in a list: its 72 bytes `P | root | M` ([`lean_sphincs_raw_cells`]).
 pub(super) fn lean_sphincs_claim_cells(claim: &LeanSphincsClaim) -> [F128; CLAIM_CELLS] {
     lean_sphincs_raw_cells(lean_sphincs_claim_input(claim))
 }
 
-/// The cells a leanSPHINCS claim is the hash of ([`packed_claim_cells`]), `P` being `PK.seed`, what the guest hints
-/// and hashes: lanes 2 to 7 and 12 to 16 of the message digest's block, FRAME's lanes 8 to 11 the guest's constants
+/// A leanSPHINCS claim's claim cells ([`packed_claim_cells`]), `P` being `PK.seed`, what the guest hints and pins:
+/// lanes 2 to 7 and 12 to 16 of the message digest's block, FRAME's lanes 8 to 11 the guest's constants
 /// ([`frame_cells`]).
 pub(super) fn lean_sphincs_claim_input((pk, message): &LeanSphincsClaim) -> [F128; CLAIM_INPUT] {
     use lean_sphincs::internals::{N, digest_input, pk_root, pk_seed};

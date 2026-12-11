@@ -12,8 +12,8 @@ use super::placeholders::placeholder_map;
 use super::proof::{AggregateProof, decode, encode};
 use super::statement::{
     BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, claim_list_digest, frame_cells, lean_sphincs_cells_hint,
-    lean_sphincs_claim_cells, lean_sphincs_claim_hint, lean_sphincs_claim_input, lean_xmss_cells_hint,
-    lean_sphincs_raw_cells, lean_xmss_claim_cells, lean_xmss_claim_hint, lean_xmss_claim_input, lean_xmss_frame_cell,
+    lean_sphincs_claim_cells, lean_sphincs_claim_hint, lean_sphincs_claim_input, lean_sphincs_raw_cells,
+    lean_xmss_cells_hint, lean_xmss_claim_cells, lean_xmss_claim_hint, lean_xmss_claim_input, lean_xmss_frame_cell,
     lean_xmss_raw_cells, list_split, statement_digest,
 };
 use super::*;
@@ -278,9 +278,9 @@ fn digest_block(rand: &[F128], cells: &[F128], frame: &[F128]) -> Vec<u8> {
 }
 
 /// A leanXMSS claim's cells and a signature's witness are the native verification's inputs as the guest's rows read
-/// them: the claim the hash of its hinted cells, which with the hinted randomizer, FRAME's cell, the padding's last
-/// byte and the leaf index spell the digest's block, their first two `P`. Honest runs and the forgery tests cover the
-/// rest of the witness.
+/// them: the claim its 72 bytes, laid out in the hinted cells, which with the hinted randomizer, FRAME's cell, the
+/// padding's last byte and the leaf index spell the digest's block, their first two `P`. Honest runs and the forgery
+/// tests cover the rest of the witness.
 #[test]
 fn lean_xmss_witness_is_the_native_verification() {
     use lean_xmss::internals::*;
@@ -320,8 +320,8 @@ fn lean_xmss_witness_is_the_native_verification() {
 }
 
 /// A leanSPHINCS claim and a signature's witness are the native verification's inputs as the guest's rows read them:
-/// the claim is the hash of the hinted cells, their first two `P`, which with the hinted randomizer and FRAME's cells
-/// spell `H_msg`'s block. Honest runs and the forgery tests cover the rest of the witness.
+/// the claim is its 72 bytes, laid out in the hinted cells, their first two `P`, which with the hinted randomizer and
+/// FRAME's cells spell `H_msg`'s block. Honest runs and the forgery tests cover the rest of the witness.
 #[test]
 fn lean_sphincs_witness_is_the_native_verification() {
     use lean_sphincs::internals::*;
@@ -535,8 +535,8 @@ fn forged_lean_xmss_hints_are_rejected() {
     }
 }
 
-/// A signature's hinted claim cells must hash to the claim it covers: the cells of another message, or of another key,
-/// fail the guest's run.
+/// A signature's hinted claim cells must be the claim it covers: the cells of another message, or of another key, fail
+/// the guest's run.
 #[test]
 fn forged_lean_xmss_claims_are_rejected() {
     let signers = get_signers::<StableProver>(2);
@@ -559,7 +559,11 @@ fn refused_at_line(refused: &str, check: &str) -> bool {
 
 /// Hints `hint` for the node's first raw signature of `scheme` and declares the claim `cells` hold.
 fn forge_claim_cells(scheme: &'static str, hint: Vec<F128>, cells: [F128; CLAIM_INPUT]) -> Forgery {
-    let raw = if scheme == "lx_claim" { lean_xmss_raw_cells } else { lean_sphincs_raw_cells };
+    let raw = if scheme == "lx_claim" {
+        lean_xmss_raw_cells
+    } else {
+        lean_sphincs_raw_cells
+    };
     let claim = raw(cells).to_vec();
     Box::new(move |hints: &mut Hints| {
         *hints.entry_mut(scheme, 0) = hint;
@@ -567,9 +571,17 @@ fn forge_claim_cells(scheme: &'static str, hint: Vec<F128>, cells: [F128; CLAIM_
     })
 }
 
+/// Bit `b` of a cell, its low limb's bits first.
+fn bit(b: u32) -> F128 {
+    match b {
+        0..64 => F128::new(1 << b, 0),
+        _ => F128::new(0, 1 << (b - 64)),
+    }
+}
+
 /// A raw signature's hinted claim cells are its claim's: cells that differ in a byte a claim holds zero or constant, or
-/// in a copy of `P`, declared as their own hash and hinted as the host hints a claim's cells, fail the guest's run where
-/// it pins that byte, before any of the signature's hashes.
+/// in a copy of `P`, declared as the claim they hold and hinted as the host hints a claim's cells, fail the guest's run
+/// where it pins that byte, before any of the signature's hashes.
 #[test]
 fn forged_claim_cells_are_rejected() {
     const V1: &str =
@@ -579,10 +591,6 @@ fn forged_claim_cells_are_rejected() {
     const LX_C5: &str = "c[5] = LX_M0_FRAME + c[16] * GEN ** 16 + c[13] * Y_INV + c[20] * Y_TOWER";
     const LX_C7: &str = "c[7] = c[17] + c[18] * GEN ** 16 + c[19] * GEN ** 32 + LX_PAD7";
     const SP_C7: &str = "c[7] = c[16] + c[17] * GEN ** 16 + SP_PAD7";
-    let bit = |b: u32| match b {
-        0..64 => F128::new(1 << b, 0),
-        _ => F128::new(0, 1 << (b - 64)),
-    };
     // Cell, bit and the check refusing the flip: P's zero tail, R's bytes, P's second copy in the third and fourth
     // cells, FRAME's bytes beside the root, then the scheme's own.
     let shared = [
@@ -637,6 +645,85 @@ fn forged_claim_cells_are_rejected() {
             "leanSPHINCS claim cells",
         );
         assert!(refused_at_line(&refused, check), "cell {cell}, bit {b}: {refused}");
+    }
+}
+
+/// The guest's function and trimmed line at which its run `refused`.
+fn refused_source(refused: &str) -> (&'static str, &'static str) {
+    let at = refused.split(" (in ").last().unwrap_or_default();
+    let line: usize = at
+        .rsplit("(line ")
+        .next()
+        .and_then(|rest| rest.split(')').next()?.parse().ok())
+        .expect("the refusal's line");
+    let source: Vec<&'static str> = GUEST_SOURCE.lines().take(line).collect();
+    let def = source
+        .iter()
+        .rev()
+        .find_map(|l| l.strip_prefix("def "))
+        .expect("a function");
+    (def.split('(').next().unwrap(), source[line - 1].trim())
+}
+
+/// A declared claim is the bytes its signature's check writes: a declared claim one bit off, in a byte of `P`, of the
+/// root or of the message, or in a byte every claim holds zero, fails the guest's run at the check's write of that
+/// cell.
+#[test]
+fn declared_claims_are_the_checked_bytes() {
+    // Cell and bit: the zero bytes before `P`, `P`, `P` and the root, the root, the zero bytes after it, the message's
+    // bytes in the third cell and the zero bytes after them, then the message cells, leanXMSS's from two zero bytes.
+    let flips = [
+        (0, 0),
+        (0, 16),
+        (1, 0),
+        (1, 127),
+        (2, 0),
+        (2, 48),
+        (2, 64),
+        (2, 120),
+        (3, 0),
+        (3, 127),
+        (4, 0),
+        (4, 127),
+    ];
+    let writes = [
+        "signer[GEN ** 0] = ",
+        "signer[GEN] = ",
+        "signer[GEN ** 2] = ",
+        "signer[GEN ** 3] = ",
+        "signer[GEN ** 4] = ",
+    ];
+    let (lean_xmss, lean_sphincs) = (
+        get_signers::<StableProver>(1),
+        get_lean_sphincs_signers::<StableProver>(1),
+    );
+    let schemes = [
+        (
+            "verify_lean_xmss",
+            lean_xmss_claim_cells(&(lean_xmss[0].0, lean_xmss[0].1)),
+            (lean_xmss, vec![]),
+        ),
+        (
+            "verify_lean_sphincs",
+            lean_sphincs_claim_cells(&(lean_sphincs[0].0, lean_sphincs[0].1)),
+            (vec![], lean_sphincs),
+        ),
+    ];
+    for (check, claim, (raw, sphincs)) in schemes {
+        for (cell, b) in flips {
+            let mut declared = claim;
+            declared[cell] += bit(b);
+            let forgery: Forgery = Box::new(move |hints: &mut Hints| *hints.entry_mut("claims", 0) = declared.to_vec());
+            let refused = refusal(
+                aggregate_forged(forgery, &[], raw.clone(), sphincs.clone(), &[]),
+                "a declared claim one bit off",
+            );
+            let (function, line) = refused_source(&refused);
+            assert!(
+                function == check && line.starts_with(writes[cell]),
+                "{check}, cell {cell}, bit {b}: {refused}"
+            );
+        }
     }
 }
 
@@ -2528,7 +2615,8 @@ fn a_child_walk_cannot_step_back() {
 "#,
         20,
     );
-    let claim = |i: u64| -> [F128; CLAIM_CELLS] { std::array::from_fn(|k| F128::new(i * 7919 + k as u64 + 1, k as u64)) };
+    let claim =
+        |i: u64| -> [F128; CLAIM_CELLS] { std::array::from_fn(|k| F128::new(i * 7919 + k as u64 + 1, k as u64)) };
     let table: Vec<F128> = [claim(0), claim(1)].concat();
     let walk = |child: &[[F128; CLAIM_CELLS]], gaps: &[F128]| {
         let mut hints = Hints::default();
@@ -2575,8 +2663,9 @@ fn claim_lists_hash_as_the_host_at_every_split() {
         "    hint_witness(table[0:{}], \"claims\")\n    cover = HeapBuf(GEN ** {SLOTS})\n    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g)",
         CLAIM_CELLS * SLOTS
     ));
-    let claim =
-        |i: usize| -> [F128; CLAIM_CELLS] { std::array::from_fn(|k| F128::new(i as u64 * 7919 + k as u64 + 1, k as u64)) };
+    let claim = |i: usize| -> [F128; CLAIM_CELLS] {
+        std::array::from_fn(|k| F128::new(i as u64 * 7919 + k as u64 + 1, k as u64))
+    };
     let big = CLAIM_GROUP * BIG_GROUPS;
     for n in [
         0,
