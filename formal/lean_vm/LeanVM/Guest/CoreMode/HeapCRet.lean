@@ -200,30 +200,36 @@ theorem out_seq_nilC : ∀ (o : Out), o.seq (.fall []) = o
   | .ret _ _ => rfl
   | .stuck => rfl
 
-/-- **The body the pass reads walks as the body**: an `ite`'s continuation in each branch is one walk. -/
-theorem walk_dupB (σ : Val) (ds : List ℕ) : ∀ ss : List Stmt, walk σ (dupB ds ss) = walk σ ss
+/-- **The body the pass reads walks as the body**: an `ite`'s continuation in each branch is one walk, the branches'
+own `k` walking as what it is given. -/
+theorem walk_dupB (σ : Val) (ds : List ℕ) {k : List Stmt → List Stmt} (hk : ∀ ss, walk σ (k ss) = walk σ ss) :
+    ∀ ss : List Stmt, walk σ (dupB ds k ss) = walk σ ss
   | [] => rfl
   | s :: ss => by
     cases s with
     | ite c z n =>
       simp only [dupB]
       cases dupC ds c with
-      | false => simp only [Bool.cond_false, walk, walk_dupB σ ds ss]
+      | false => simp only [Bool.cond_false, walk, walk_dupB σ ds hk ss]
       | true =>
-        simp only [Bool.cond_true, walk, walk1, walk_append, out_seq_nilC]
+        simp only [Bool.cond_true, walk, walk1, hk, walk_append, out_seq_nilC]
         rw [out_pre_seqC]
         split_ifs <;> rfl
-    | atom a => simp only [dupB, walk, walk_dupB σ ds ss]
-    | match_ x arms => simp only [dupB, walk, walk_dupB σ ds ss]
-    | call g args rets => simp only [dupB, walk, walk_dupB σ ds ss]
-    | callIf c g args => simp only [dupB, walk, walk_dupB σ ds ss]
-    | dispatch x fs args rets => simp only [dupB, walk, walk_dupB σ ds ss]
-    | ret vs => simp only [dupB, walk, walk_dupB σ ds ss]
+    | atom a => simp only [dupB, walk, walk_dupB σ ds hk ss]
+    | match_ x arms => simp only [dupB, walk, walk_dupB σ ds hk ss]
+    | call g args rets => simp only [dupB, walk, walk_dupB σ ds hk ss]
+    | callIf c g args => simp only [dupB, walk, walk_dupB σ ds hk ss]
+    | dispatch x fs args rets => simp only [dupB, walk, walk_dupB σ ds hk ss]
+    | ret vs => simp only [dupB, walk, walk_dupB σ ds hk ss]
+
+theorem walk_dupN (σ : Val) (ds : List ℕ) : ∀ (n : ℕ) (ss : List Stmt), walk σ (dupN ds n ss) = walk σ ss
+  | 0, _ => rfl
+  | n + 1, ss => walk_dupB σ ds (walk_dupN σ ds n) ss
 
 theorem walk_bodyC (σ : Val) (ds : List ℕ) (ss : List Stmt) : walk σ (bodyC ds ss) = walk σ ss := by
   unfold bodyC
   cases ds.isEmpty
-  · exact walk_dupB σ ds ss
+  · exact walk_dupN σ ds _ ss
   · rfl
 
 end

@@ -6,9 +6,12 @@ import LeanVMTests.Runs
 
 A leaf holding one leanXMSS claim by a signature: the streams it pops and the number of entries
 of each, the node's own entries in full, and the signature's entries as `lean_xmss_hints` lays
-them out (its leaf index shifted by each multiple of 8 and those windows, then the 32 siblings on
-its path, the randomizer, its 16 digit groups in one push and 64 chain values). The signature is
-not a valid one: the generator computes what an honest run pops, whatever it is given. And the
+them out (its claim's hint, 21 cells, its leaf index shifted by each multiple of 8 and
+those windows, the windows' parts of the nodes' address words, the one-time public key's grid and
+edges, the path's 32 siblings in one push, the randomizer, its 18 digit groups in one push, then
+the starts of the chains it walks, a push each). The signature is not a valid one: the generator
+computes what an honest run pops, whatever it is given. The address and tree words and the key
+grids' shapes, against the values `lean_xmss_q`, `tree_word` and `key_grid` give. And the
 coverage planner on claims held twice: by a raw signature and two children, and by both children.
 Compiled (`lake exe test-runs`); `lake exe guest-diff` checks the generator against Rust
 aggregations.
@@ -19,19 +22,20 @@ namespace LeanVMTests.Guest.Hints
 open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Node LeanVM.Guest
 open LeanVM.Guest.Hints LeanVM.Guest.Coverage
 
-def keyFields : LeanXmss.PublicKeyFields := ⟨BitVec.ofNat 128 0x1234, BitVec.ofNat 128 0x5678⟩
+def keyFields : LeanXmss.PublicKeyFields := ⟨BitVec.ofNat 144 0x1234, BitVec.ofNat 144 0x5678⟩
 
 def key : LeanXmss.PublicKey := keyFields.toPublicKey
 
-def message : HashSig.Message := HashSig.Message.ofValue (BitVec.ofNat 256 0x9abc)
+def message : HashSig.Message := ⟨Vector.ofFn fun i ↦ i.val.toUInt8⟩
 
 def signature : LeanXmss.SignatureFields :=
-  ⟨⟨0x10002, by decide⟩, BitVec.ofNat 128 7, fun i ↦ BitVec.ofNat 128 i.val,
-    fun l ↦ BitVec.ofNat 128 (100 + l.val)⟩
+  ⟨⟨0x10002, by decide⟩, BitVec.ofNat 144 7, fun i ↦ BitVec.ofNat 144 i.val,
+    fun l ↦ BitVec.ofNat 144 (100 + l.val)⟩
 
 def iv : Digest256 := keccak256 [1, 2, 3]
 
-def leaf : NodeStatement := ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
+def leaf : NodeStatement :=
+  ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
 def witness : NodeWitness :=
   ⟨[], [((key, message), signature.toSignature)], [], none, ⟨0, [], 0⟩⟩
@@ -44,36 +48,64 @@ test_runs runs := [
   ("the streams in the order of their first push, and their entry counts", fun _ ↦
     streams.map (fun s ↦ (s.1, s.2.length)) ==
       [("meta", 1), ("fiat_shamir_iv", 1), ("signers_split", 1), ("claims", 1), ("raw_index", 1),
-        ("lx_index", 1), ("lx_windows", 1), ("lx_path", 32), ("randomizer", 1), ("lx_digits", 1),
-        ("chain_starts", 64), ("leaf_defer", 1), ("da_pick", 1)]),
+        ("lx_claim", 1), ("lx_index", 1), ("lx_windows", 1), ("lx_q", 1), ("lx_stream", 1),
+        ("lx_stream_edges", 1), ("lx_sibs", 1), ("lx_rand", 1), ("lx_digits", 1),
+        ("wots_chain", (get "wots_chain").length), ("leaf_defer", 1), ("da_pick", 1)] &&
+    0 < (get "wots_chain").length),
   ("the node's own entries", fun _ ↦
     get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]] &&
     get "fiat_shamir_iv" == [digestCells iv] &&
     get "signers_split" == [[count 0, count 0, count 1]] &&
-    get "claims" == [claimCells keyFields.root keyFields.parameter (BitVec.ofNat 256 0x9abc)] &&
+    get "claims" == [Prover.cellsOfBytes (LeanXmssClaim.bytes (key, message))] &&
     get "raw_index" == [[count 0]] &&
     get "leaf_defer" == [[5]] &&
     -- No blob matrix and no child: the node publishes its own slot, zeros.
     get "da_pick" == [[count 0]]),
   -- The leaf index `2^16 + 2` shifted right by `0, 8, 16, 24`, and those shifts' low bytes in the
-  -- exponent.
-  ("the leaf index and its windows", fun _ ↦
-    get "lx_index" == [[word 0x10002 0, word 0x100 0, word 1 0, word 0 0]] &&
-    get "lx_windows" == [[count 2, count 0, count 1, count 0]]),
-  ("the randomizer and the chain values", fun _ ↦
-    get "randomizer" == [[cell128 (BitVec.ofNat 128 7)]] &&
-    get "chain_starts" == (List.range 64).map fun i ↦ [cell128 (BitVec.ofNat 128 i)]),
-  -- The sibling of every node on the path, bottom first: at level `l`, `100 + l` (the guest orders
-  -- each pair by the index's bit, which its window's dispatch arm fixes).
+  -- exponent; of the windows above the first, only the third has a bit, `2^16`, so its part of
+  -- node `s`'s address word is `BE32(2^(16 - s))` at lane bit 32.
+  ("the claim, the leaf index, its windows and their address words", fun _ ↦
+    get "lx_claim" == [Prover.lxClaimHint (LeanXmssClaim.cells (key, message))] &&
+    (get "lx_claim").map List.length == [21] &&
+    get "lx_index" == [[lowWord 0x10002, lowWord 0x100, lowWord 1, lowWord 0]] &&
+    get "lx_windows" == [[count 2, count 0, count 1, count 0]] &&
+    get "lx_q" == [List.replicate 8 0 ++ (List.range 8).map (fun s ↦ indexWord (2 ^ (15 - s))) ++
+      List.replicate 8 0]),
+  -- `BE32(0x8000) << 32` and `BE24(0x123456)`, as `swap_bytes` and `tree_word` write them.
+  ("an address word and a tree word", fun _ ↦
+    indexWord 0x8000 == ofK (K.ofLane 0x0080000000000000) && indexWord 0 == 0 &&
+    treeWord 0x123456 == ofK (K.ofLane 0x563412)),
+  -- The randomizer `7`: its first 16 bytes, then bytes 16 and 17 in the exponent. Each walked
+  -- chain's start is a chain's value, in chain order.
+  ("the randomizer and the chain starts", fun _ ↦
+    get "lx_rand" == [[cellOfBytes [7], count 0, count 0]] &&
+    (get "wots_chain").isSublist ((List.range 72).map fun i ↦
+      bytesCells (HashSig.littleEndianBytes 18 (BitVec.ofNat 144 i)))),
+  -- The sibling of every node on the path, from the leaf up, `100 + l` at level `l`, one push.
   ("the path", fun _ ↦
-    (get "lx_path").zipIdx.all fun (e, l) ↦ e == [cell128 (BitVec.ofNat 128 (100 + l))]),
-  -- The digits in one push, 16 groups of 4 (64 digits): an entry of 16 cells.
-  ("the digits", fun _ ↦ (get "lx_digits").map List.length == [16]),
-  -- A digit group's index: its digits little endian in base 4, in the exponent; leanXMSS's groups
-  -- of 4, leanSPHINCS's of 3, one push each.
+    get "lx_sibs" == [(List.range 32).flatMap fun l ↦
+      bytesCells (HashSig.littleEndianBytes 18 (BitVec.ofNat 144 (100 + l)))]),
+  -- The digits in one push, 18 groups of 4 (72 digits): an entry of 18 cells; the one-time public
+  -- key's grid cells `1` to `80` and its two edges.
+  ("the digits and the grid", fun _ ↦
+    (get "lx_digits").map List.length == [18] && (get "lx_stream").map List.length == [80] &&
+    (get "lx_stream_edges").map List.length == [2]),
+  -- A key grid's cells and edges: grid cell `k` holds value bytes `16k - 8` to `16k + 7`, the
+  -- edges the values' first 8 bytes and, for leanXMSS's and the FORS key's grids, the last cell's
+  -- low limb, the values' last 8 bytes; leanSPHINCS's one-time key's ends at a cell's end.
+  ("the key grids", fun _ ↦
+    let values := (List.range 1296).map Nat.toUInt8
+    let grid := keyGrid values
+    grid.1.length == 80 && grid.1.head? == some (cellOfBytes (values.drop 8)) &&
+      grid.2 == [ofK (K.ofLane (littleEndianLane values 0)),
+        ofK (K.ofLane (littleEndianLane (values.drop 1288) 0))] &&
+      ((keyGrid (List.replicate 648 0)).1.length, (keyGrid (List.replicate 648 0)).2.length) ==
+        (40, 1) &&
+      ((keyGrid (List.replicate 288 0)).1.length, (keyGrid (List.replicate 288 0)).2.length) ==
+        (17, 2)),
+  -- A digit group's index: its digits in base 4, the first most significant, in the exponent.
   ("a digit group's index", fun _ ↦
-    digitHints lxDigitGroup [1, 2, 3, 0, 1] == [[count 57], [count 1]] &&
-    digitGroups [1, 2, 3, 0] == [("digits", [count 57]), ("digits", [count 0])]),
+    digitHints [1, 2, 3, 0, 1] == [count 108, count 1]),
   -- A list of `n` claims splits into `n / 136` whole frames of eight groups, then the rest's whole
   -- groups of 17 and the claims after them; `exponent_bytes` puts each byte in the exponent.
   ("the list split and the exponent bytes", fun _ ↦

@@ -159,7 +159,8 @@ theorem output_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIs
       rw [extractorOutput, length_encode_execution]
       omega
   have hc := extractor_total_le (P := P) (by have := F.layout; omega)
-    (hS.stackLog_ge prog input π hacc) (F.price_le prog input T π hacc hN) hn ho
+    (hS.stackLog_ge prog input π hacc) (F.price_le prog input T π hacc hN) hn
+    (ho.trans (by omega))
   exact output_of_runsBody F.supported hrun F.size_le
     (extractor_heap_le F.layout hμ hN hn (Nat.le_of_add_right_le hc)) hc
 

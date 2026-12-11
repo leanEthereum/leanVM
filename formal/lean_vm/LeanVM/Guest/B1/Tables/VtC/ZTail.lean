@@ -1,18 +1,19 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.ZTail
 
-  `verify_tables`' statements `nxt[0]@42 ..< ret`, completely: the public input's binding and the
-  return.
+  `verify_tables`' statements `nxt[0]@51 ..< ret` (positions `5714 ..< 5742`), completely: the
+  last permutation, the public input's binding, the `frameAddr` of the last run and the returns.
 -/
 
 module
 
-import LeanVM.Guest.B1.Tables.VtC.ZSetup
+public import LeanVM.Guest.B1.Tables.VtC.ZSetup
+public import LeanVM.Guest.B1.Tables.VtC.Hon
+import LeanVM.Guest.B1.Tables.VtC.BGlue
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
-public import LeanVM.Guest.B1.Tables.VtC.ZBase
-public import LeanVM.Guest.B1.Tables.VtC.Hon
 import LeanVM.Guest.B1.Tables.Vt.Pi
+public import LeanVM.Guest.B1.Tables.Vt.EvalsT
 import LeanVM.Guest.Value.Tower
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.NormNum
@@ -21,10 +22,11 @@ import Mathlib.Tactic.Ring
 /-!
 # The public input's binding, completely
 
-`vtZt_complete`: from the sponge `S2` after the table evaluations (its waiting word's two cells,
-evaluation `152`, and its capacity), on a pool holding the two binding claims at `157`, `158`, the
-statements hold; `rm` is `S2`'s squeeze and the function returns the sponge after it, the cursor
-`153` words past the rounds', `g^n`, the bytecode value and `rm`.
+`vtZt_complete`: when the memory holds the last permutation's run at its address (`hfa`) and the
+pool holds the two binding claims at `193`, `194` (the public words' limbs at the challenge
+`rm`, the last permutation's cell `6261`), the statements hold; the function returns the run's
+address, the cursor `N_COL_EVALS` words past the rounds', `g^n`, the bytecode value, `rm` and the
+rounds' cursor (`ZtOut`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -37,109 +39,106 @@ open LeanVM.Guest.B1.Fwd
 
 /-- The tail's statements evaluation alone does not settle. -/
 noncomputable def zTRest : List Stmt := [
-    .atom (.keccak [.n (val% «verify_tables» "rate[0]@42"), .n (val% «verify_tables» "rate[1]@42"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[2]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[3]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[4]"), .n (val% «verify_tables» "nxt[8]@41"), .n (val% «verify_tables» "nxt[9]@41"), .n (val% «verify_tables» "nxt[10]@41"), .n (val% «verify_tables» "nxt[11]@41"), .n (val% «verify_tables» "nxt[12]@41")] [.n (val% «verify_tables» "nxt[0]@42"), .n (val% «verify_tables» "nxt[1]@42"), .n (val% «verify_tables» "nxt[2]@42"), .n (val% «verify_tables» "nxt[3]@42"), .n (val% «verify_tables» "nxt[4]@42"), .n (val% «verify_tables» "nxt[5]@42"), .n (val% «verify_tables» "nxt[6]@42"), .n (val% «verify_tables» "nxt[7]@42"), .n (val% «verify_tables» "nxt[8]@42"), .n (val% «verify_tables» "nxt[9]@42"), .n (val% «verify_tables» "nxt[10]@42"), .n (val% «verify_tables» "nxt[11]@42"), .n (val% «verify_tables» "nxt[12]@42")] false false),
-    .atom (.assertInK (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "hi@1"))),
-    .atom (.assertInK (.n (val% «verify_tables» "lo[0]@2")) (.n (val% «verify_tables» "hi@2"))),
-    .atom (.load (.n (val% «verify_tables» "s88#2")) (.n (val% «verify_tables» "claim_pool")) 157),
-    .atom (.load (.n (val% «verify_tables» "s90#2")) (.n (val% «verify_tables» "claim_pool")) 158)]
+    .atom (.keccak ([.n 4671, .n 4672, .n 1543, .n 1543, .n 1543, .n 1544, .n 1545, .n 1546, .n 4665, .n 4666,
+      .n 4667, .n 4668, .n 4669] ++ zeroSlots 1543) (vRun 6261 13) fsFlags),
+    .atom (.assertInK (.n 6274) (.n 6277)),
+    .atom (.assertInK (.n 6278) (.n 6281)),
+    .atom (.load (.n 6284) (.n 11) 193),
+    .atom (.load (.n 6287) (.n 11) 194),
+    .atom (.frameAddr (.n 6288) (vRun 6261 13))]
 
-/-- What the tail gives: `rm`, the returned capacity, cursor, `g^n`, bytecode value, `rm` and
-`col_eval_words` (the rounds' cursor). -/
-def ZtOut (σ : Val) (S2 : Fs) : Prop :=
-  σ (.n (val% «verify_tables» "nxt[0]@42")) = S2.squeeze.1 ∧
-    [σ (.n (val% «verify_tables» "s92#0")), σ (.n (val% «verify_tables» "s92#0[1]")), σ (.n (val% «verify_tables» "s92#0[2]")), σ (.n (val% «verify_tables» "s92#0[3]")), σ (.n (val% «verify_tables» "s92#0[4]"))] = S2.squeeze.2.cap ∧
-    σ (.n (val% «verify_tables» "s92#0[5]")) = σ (.n (val% «verify_tables» "cursor@5")) * gen ^ 153 ∧ σ (.n (val% «verify_tables» "s92#0[6]")) = σ (.n (val% «verify_tables» "g_zc_n")) ∧
-    σ (.n (val% «verify_tables» "s92#0[7]")) = σ (.n (val% «verify_tables» "x@8")) ∧ σ (.n (val% «verify_tables» "s92#0[8]")) = S2.squeeze.1 ∧ σ (.n (val% «verify_tables» "s92#0[9]")) = σ (.n (val% «verify_tables» "cursor@5"))
+theorem zTail_rest : stmtsEqb (((vtAt 5714).take 28).filter (fun s ↦ !autoB s)) zTRest = true := by
+  decide +kernel
 
-/-- **Statements `nxt[0]@42 ..< ret`, completely.** -/
-theorem vtZt_complete {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 21) {S2 : Fs}
-    (hSr : rateOf S2.pend =
-      [vtσ rd w args (.n (val% «verify_tables» "rate[0]@42")), vtσ rd w args (.n (val% «verify_tables» "rate[1]@42")), 0, 0, 0, 0, 0, 0])
-    (hSc : S2.cap = [vtσ rd w args (.n (val% «verify_tables» "nxt[8]@41")), vtσ rd w args (.n (val% «verify_tables» "nxt[9]@41")), vtσ rd w args (.n (val% «verify_tables» "nxt[10]@41")),
-      vtσ rd w args (.n (val% «verify_tables» "nxt[11]@41")), vtσ rd w args (.n (val% «verify_tables» "nxt[12]@41"))])
-    (hp0 : LoadHolds rd (vtσ rd w args (.n (val% «verify_tables» "claim_pool"))) 157 (multilinearEval
-      [ofK ((vtσ rd w args (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((vtσ rd w args (.n (val% «verify_tables» "pi_1"))).limb 0)] [S2.squeeze.1]))
-    (hp1 : LoadHolds rd (vtσ rd w args (.n (val% «verify_tables» "claim_pool"))) 158 (multilinearEval
-      [ofK ((vtσ rd w args (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((vtσ rd w args (.n (val% «verify_tables» "pi_1"))).limb 1)] [S2.squeeze.1])) :
-    (∀ s ∈ (vtPre.drop (pos% «verify_tables» "nxt[0]@42")).take (span% «verify_tables» "nxt[0]@42" "ret"), VSH (coreProgram.Rel rd) rd (vtσ rd w args) s) ∧
-      ZtOut (vtσ rd w args) S2 := by
-  have g : GoodL rd w (vtσ rd w args) zTail := vt_goodL hl 5209 zTail zTail_at
-  have gz : GoodL rd w (vtσ rd w args) [.atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]")) (word 0 0)),
-      .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[2]")) (word 0 0)), .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[3]")) (word 0 0)),
-      .atom (.const (.n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[4]")) (word 0 0))] := vt_goodL hl 2322 _ (by decide +kernel)
-  have gk : Good rd vtSL w (vtσ rd w args) (.keccak [.n (val% «verify_tables» "rate[0]@42"), .n (val% «verify_tables» "rate[1]@42"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"),
-      .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[2]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[3]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[4]"), .n (val% «verify_tables» "nxt[8]@41"), .n (val% «verify_tables» "nxt[9]@41"), .n (val% «verify_tables» "nxt[10]@41"), .n (val% «verify_tables» "nxt[11]@41"), .n (val% «verify_tables» "nxt[12]@41")] (lyOuts (val% «verify_tables» "nxt[0]@42")) false
-      false) := (vt_goodL (rd := rd) (w := w) hl 5209 [.atom (.keccak [.n (val% «verify_tables» "rate[0]@42"), .n (val% «verify_tables» "rate[1]@42"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"),
-      .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[2]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[3]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[4]"), .n (val% «verify_tables» "nxt[8]@41"), .n (val% «verify_tables» "nxt[9]@41"), .n (val% «verify_tables» "nxt[10]@41"), .n (val% «verify_tables» "nxt[11]@41"), .n (val% «verify_tables» "nxt[12]@41")]
-      (lyOuts (val% «verify_tables» "nxt[0]@42")) false false)] (by decide +kernel)).1
-  have e := stmtsEqb_sound zTail_at
-  have hlen31 : zTail.length = 31 := rfl
-  suffices H : (∀ s ∈ zTRest, VSH (coreProgram.Rel rd) rd (vtσ rd w args) s) ∧
-      ZtOut (vtσ rd w args) S2 by
-    refine ⟨fun s hs => ?_, H.2⟩
-    rw [← hlen31, ← e] at hs
-    exact vt_block hl 5209 zTail zTail_at zTRest (by decide +kernel) H.1 s hs
-  generalize vtσ rd w args = σ at *
-  simp only [zTail, GoodL, GoodS, Good, fixNe, Nat.reduceLT, and_true, ↓reduceIte] at g
-  simp only [GoodL, GoodS, Good, fixNe, and_true] at gz
-  obtain ⟨z0, z1, z2, z3⟩ := gz
-  rw [word_zero] at z0 z1 z2 z3
-  obtain ⟨g5523, g5524, g5525, g5526, g5527, g5528, g5529, g5530, g5531, g5532, g5533, g5534, g5535,
-    g5536, g5537, g5538, g5539, g5540, g5541, g5542, g5543, g5544, g5545, g5546, g5547, g5548,
-    g5549, g5550, g5551, g5552, g5553⟩ := g
-  -- the squeeze
-  have hin : ([.n (val% «verify_tables» "rate[0]@42"), .n (val% «verify_tables» "rate[1]@42"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[2]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[3]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[4]"), .n (val% «verify_tables» "nxt[8]@41"),
-      .n (val% «verify_tables» "nxt[9]@41"), .n (val% «verify_tables» "nxt[10]@41"), .n (val% «verify_tables» "nxt[11]@41"), .n (val% «verify_tables» "nxt[12]@41")] : List V).map σ = rateOf S2.pend ++ S2.cap := by
-    rw [hSr, hSc]; simp [z0, z1, z2, z3]
-  have k5523 : (Atom.keccak [.n (val% «verify_tables» "rate[0]@42"), .n (val% «verify_tables» "rate[1]@42"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[1]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[2]"), .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[3]"),
-      .n (val% «verify_tables» "s60.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s2.t.s0#0[4]"), .n (val% «verify_tables» "nxt[8]@41"), .n (val% «verify_tables» "nxt[9]@41"), .n (val% «verify_tables» "nxt[10]@41"), .n (val% «verify_tables» "nxt[11]@41"), .n (val% «verify_tables» "nxt[12]@41")] (lyOuts (val% «verify_tables» "nxt[0]@42")) false false).Holds rd σ :=
-    z_keccak gk
-  obtain ⟨hPk, -⟩ := ly_keccak k5523
-  rw [hin] at hPk
-  have vrm : σ (.n (val% «verify_tables» "nxt[0]@42")) = S2.squeeze.1 := challengeT_value (s0 := .n (val% «verify_tables» "nxt[0]@42")) (b := 5633) rfl (hPk 0 (by norm_num))
+/-- What the tail gives: the returned values `6289, 6292 .. 6296`, the run's address, the cursor
+past the evaluations, `g^n`, the bytecode value, `rm` and the rounds' cursor. -/
+def ZtOut (σ : Val) : Prop :=
+  σ (.n 6289) = σ (.n 6288) ∧ σ (.n 6292) = σ (.n 2367) * gen ^ vtNEv ∧ σ (.n 6293) = σ (.n 2277) ∧
+    σ (.n 6294) = σ (.n 1610) ∧ σ (.n 6295) = σ (.n 6261) ∧ σ (.n 6296) = σ (.n 2367)
+
+section
+variable {rd : Reader} {w : ℕ → E} {args : List E}
+
+local notation "σv" => vtσ rd w args
+
+/-- **Statements `5714 ..< 5742`, completely.** -/
+theorem vtZt_complete (hl : args.length = 18)
+    (hfa : ∀ k < 13, LoadHolds rd (σv (.n 6288)) k (σv (.n (6261 + k))))
+    (hp0 : LoadHolds rd (σv (.n 11)) 193 (multilinearEval
+      [ofK ((σv (.n 2)).limb 0), ofK ((σv (.n 3)).limb 0)] [σv (.n 6261)]))
+    (hp1 : LoadHolds rd (σv (.n 11)) 194 (multilinearEval
+      [ofK ((σv (.n 2)).limb 1), ofK ((σv (.n 3)).limb 1)] [σv (.n 6261)])) :
+    (∀ s ∈ (vtPre.drop 5714).take 28, VSH (coreProgram.Rel rd) rd σv s) ∧ ZtOut σv := by
   -- the public words' limbs
-  have l6 : σ (.n (val% «verify_tables» "lo[0]@1")) = ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0) := by
-    have := g5524 0 (by simp); simpa [limbAt] using this
-  have l7 : σ (.n (val% «verify_tables» "lo[0]@2")) = ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0) := by
-    have := g5529 0 (by simp); simpa [limbAt] using this
-  have h6 : σ (.n (val% «verify_tables» "hi@1")) = ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1) := by
-    rw [g5527, g5525, g5526, word_y_inv, l6]; exact split_hi _
-  have h7 : σ (.n (val% «verify_tables» "hi@2")) = ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1) := by
-    rw [g5532, g5530, g5531, word_y_inv, l7]; exact split_hi _
-  have i5528 : (Atom.assertInK (.n (val% «verify_tables» "lo[0]@1")) (.n (val% «verify_tables» "hi@1"))).Holds rd σ := by
-    rw [Atom.Holds, l6, h6]; exact ⟨ofK_isInK _, ofK_isInK _⟩
-  have i5533 : (Atom.assertInK (.n (val% «verify_tables» "lo[0]@2")) (.n (val% «verify_tables» "hi@2"))).Holds rd σ := by
-    rw [Atom.Holds, l7, h7]; exact ⟨ofK_isInK _, ofK_isInK _⟩
-  have s5537 : (Atom.load (.n (val% «verify_tables» "s88#2")) (.n (val% «verify_tables» "claim_pool")) 157).Holds rd σ := by
+  have limb : ∀ (p v d : ℕ), stmtsEqb [.atom (.hint (.limbs (.n v) [.n d]))] ((vtAt p).take 1) = true →
+      σv (.n d) = ofK ((σv (.n v)).limb 0) := fun p v d heq ↦ by
+    have h := vt_goodAt (rd := rd) (w := w) hl p _ heq
+    simp only [GoodS, fixNe, Good] at h
+    simpa [limbAt] using h 0 (by simp)
+  have l1 := limb 5715 2 6274 (by decide +kernel)
+  have l2 := limb 5720 3 6278 (by decide +kernel)
+  have h1 : σv (.n 6277) = ofK ((σv (.n 2)).limb 1) := by
+    rw [zM hl 5718 6277 6275 6276 (by omega) (by omega) (by decide +kernel),
+      zA hl 5716 6275 2 6274 (by decide +kernel), zK hl 5717 6276 (word 2 1) (by decide +kernel), word_y_inv, l1]
+    exact split_hi _
+  have h2 : σv (.n 6281) = ofK ((σv (.n 3)).limb 1) := by
+    rw [zM hl 5723 6281 6279 6280 (by omega) (by omega) (by decide +kernel),
+      zA hl 5721 6279 3 6278 (by decide +kernel), zK hl 5722 6280 (word 2 1) (by decide +kernel), word_y_inv, l2]
+    exact split_hi _
+  have i1 : VSH (coreProgram.Rel rd) rd σv (.atom (.assertInK (.n 6274) (.n 6277))) := by
+    show IsInK _ ∧ IsInK _
+    rw [l1, h1]; exact ⟨ofK_isInK _, ofK_isInK _⟩
+  have i2 : VSH (coreProgram.Rel rd) rd σv (.atom (.assertInK (.n 6278) (.n 6281))) := by
+    show IsInK _ ∧ IsInK _
+    rw [l2, h2]; exact ⟨ofK_isInK _, ofK_isInK _⟩
+  have s1 : VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n 6284) (.n 11) 193)) := by
     show LoadHolds rd _ _ _
-    have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 0), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 0)] [S2.squeeze.1] =
-        σ (.n (val% «verify_tables» "s88#2")) := by
-      rw [g5536, g5535, g5534, l6, l7, vrm]
+    have e : multilinearEval [ofK ((σv (.n 2)).limb 0), ofK ((σv (.n 3)).limb 0)] [σv (.n 6261)] =
+        σv (.n 6284) := by
+      rw [zA hl 5727 6284 6274 6283 (by decide +kernel),
+        zM hl 5726 6283 6261 6282 (by omega) (by omega) (by decide +kernel),
+        zA hl 5725 6282 6274 6278 (by decide +kernel), l1, l2]
       simp only [multilinearEval, List.foldl, foldPairs, List.headD]
       ring
     rw [← e]; exact hp0
-  have s5541 : (Atom.load (.n (val% «verify_tables» "s90#2")) (.n (val% «verify_tables» "claim_pool")) 158).Holds rd σ := by
+  have s2 : VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n 6287) (.n 11) 194)) := by
     show LoadHolds rd _ _ _
-    have e : multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [S2.squeeze.1] =
-        σ (.n (val% «verify_tables» "s90#2")) := by
-      rw [g5540, g5539, g5538, h6, h7, vrm]
+    have e : multilinearEval [ofK ((σv (.n 2)).limb 1), ofK ((σv (.n 3)).limb 1)] [σv (.n 6261)] =
+        σv (.n 6287) := by
+      rw [zA hl 5731 6287 6277 6286 (by decide +kernel),
+        zM hl 5730 6286 6261 6285 (by omega) (by omega) (by decide +kernel),
+        zA hl 5729 6285 6277 6281 (by decide +kernel), h1, h2]
       simp only [multilinearEval, List.foldl, foldPairs, List.headD]
       ring
     rw [← e]; exact hp1
-  have hrest : ∀ s ∈ zTRest, VSH (coreProgram.Rel rd) rd σ s := by
-    intro s hs
-    simp only [zTRest, List.mem_cons, List.not_mem_nil, or_false] at hs
-    obtain rfl | rfl | rfl | rfl | rfl := hs
-    · exact k5523
-    · exact i5528
-    · exact i5533
-    · exact s5537
-    · exact s5541
-  refine ⟨hrest, vrm, ?_, ?_, g5550, g5551, by rw [g5552, vrm], g5553⟩
-  · rw [g5542, g5543, g5544, g5545, g5546, hPk 8 (by norm_num), hPk 9 (by norm_num),
-      hPk 10 (by norm_num), hPk 11 (by norm_num), hPk 12 (by norm_num)]
-    rfl
-  · rw [g5549, g5548, g5547, vtW153]
+  have kk := vtB_keccakAt (rd := rd) (wo := w) (ins := [.n 4671, .n 4672, .n 1543, .n 1543, .n 1543, .n 1544,
+    .n 1545, .n 1546, .n 4665, .n 4666, .n 4667, .n 4668, .n 4669]) (outs := vRun 6261 13) (z := 1543) hl 5714
+    (by decide +kernel) rfl (by simp)
+    ⟨(vt_constAt hl 1606 (by decide +kernel)).trans word_zero, (vt_constAt hl 1607 (by decide +kernel)).trans word_zero⟩
+  have hfa' : VSH (coreProgram.Rel rd) rd σv (.atom (.frameAddr (.n 6288) (vRun 6261 13))) := by
+    refine ⟨(hfa 0 (by norm_num)).1, fun k hk v hv ↦ ?_⟩
+    simp only [length_vRun] at hk
+    rw [(hfa k hk).2] at hv
+    simp only [Option.some.injEq] at hv
+    simp [vRun, ← hv]
+  have cp : ∀ (p d x : ℕ), stmtsEqb [.atom (.copy (.n d) (.n x))] ((vtAt p).take 1) = true →
+      σv (.n d) = σv (.n x) := fun p d x heq ↦ vt_goodAt (rd := rd) (w := w) hl p _ heq
+  refine ⟨vt_blockR hl 5714 28 zTRest zTail_rest fun s hs _ ↦ ?_, cp 5734 6289 6288 (by decide +kernel),
+    ?_, cp 5738 6293 2277 (by decide +kernel), cp 5739 6294 1610 (by decide +kernel),
+    cp 5740 6295 6261 (by decide +kernel), cp 5741 6296 2367 (by decide +kernel)⟩
+  · simp only [zTRest, List.mem_cons, List.not_mem_nil, or_false] at hs
+    obtain rfl | rfl | rfl | rfl | rfl | rfl := hs
+    · exact kk
+    · exact i1
+    · exact i2
+    · exact s1
+    · exact s2
+    · exact hfa'
+  · rw [cp 5737 6292 6291 (by decide +kernel),
+      zM hl 5736 6291 2367 6290 (by omega) (by omega) (by decide +kernel),
+      zK hl 5735 6290 (word 11529215046068470712 0) (by decide +kernel), vtWNEv]
+
+end
 
 end
 end LeanVM.Guest.B1.Tables

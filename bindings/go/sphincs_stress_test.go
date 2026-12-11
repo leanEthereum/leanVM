@@ -16,13 +16,13 @@ func TestSphincsConcurrentVerifyStress(t *testing.T) {
 	}
 
 	const keyCount = 4
-	pks := make([][32]byte, keyCount)
-	msgs := make([][32]byte, keyCount)
+	pks := make([][36]byte, keyCount)
+	msgs := make([][36]byte, keyCount)
 	sigs := make([]SphincsSignature, keyCount)
 	for i := range keyCount {
 		key := mustSphincsKey(t, bytes32(byte(0x20+i)))
 		pks[i] = mustSphincsPublicKey(t, key)
-		msgs[i] = bytes32(byte(0x80 + i))
+		msgs[i] = bytes36(byte(0x80 + i))
 		sig, err := key.Sign(msgs[i])
 		if err != nil {
 			t.Fatal(err)
@@ -61,7 +61,7 @@ func TestSphincsConcurrentVerifyStress(t *testing.T) {
 func TestSphincsBitFlipRegionsRejected(t *testing.T) {
 	key := mustSphincsKey(t, bytes32(0x31))
 	pk := mustSphincsPublicKey(t, key)
-	msg := bytes32(0x62)
+	msg := bytes36(0x62)
 	sig, err := key.Sign(msg)
 	if err != nil {
 		t.Fatal(err)
@@ -70,9 +70,9 @@ func TestSphincsBitFlipRegionsRejected(t *testing.T) {
 		t.Fatalf("valid signature failed: %v", err)
 	}
 
-	// Probe every structural region of the 7740-byte signature:
-	// randomizer (0..16), FORS openings (16..4240), layer 0 (4240..5396), layer 1 (5396..6552), layer 2 (6552..7740).
-	offsets := []int{0, 15, 16, 31, 32, 1000, 4239, 4240, 4243, 4244, 5395, 5396, 5399, 6551, 6552, 6555, 7739}
+	// Probe every structural region of the 5646-byte signature:
+	// randomizer (0..18), FORS openings (18..3186), layer 0 (3186..3928), layer 1 (3928..4670), layer 2 (4670..5646).
+	offsets := []int{0, 17, 18, 35, 36, 1000, 3185, 3186, 3189, 3190, 3927, 3928, 3931, 4669, 4670, 4673, 5645}
 	for _, off := range offsets {
 		mutated := sig
 		mutated[off] ^= 0x80
@@ -93,21 +93,21 @@ func FuzzSphincsVerify(f *testing.F) {
 	if err != nil {
 		f.Fatal(err)
 	}
-	msg := bytes32(0x91)
+	msg := bytes36(0x91)
 	sig, err := key.Sign(msg)
 	if err != nil {
 		f.Fatal(err)
 	}
 	valid := append(append(append([]byte{}, pk[:]...), msg[:]...), sig[:]...)
 	f.Add(valid)
-	f.Add(append(bytes.Clone(valid[:64]), make([]byte, len(sig))...))
+	f.Add(append(bytes.Clone(valid[:72]), make([]byte, len(sig))...))
 	f.Fuzz(func(t *testing.T, data []byte) {
 		if len(data) != len(valid) {
 			return
 		}
 		var candidate SphincsSignature
-		copy(candidate[:], data[64:])
-		if SphincsVerify([32]byte(data[:32]), [32]byte(data[32:64]), candidate) == nil && !bytes.Equal(data, valid) {
+		copy(candidate[:], data[72:])
+		if SphincsVerify([36]byte(data[:36]), [36]byte(data[36:72]), candidate) == nil && !bytes.Equal(data, valid) {
 			t.Fatal("an edited leanSPHINCS signature verified")
 		}
 	})

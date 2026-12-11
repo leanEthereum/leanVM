@@ -1,10 +1,10 @@
-/** A `(publicKey, message)` pair an aggregate proves. Both are 32 bytes. */
+/** A `(publicKey, message)` pair an aggregate proves. A public key and a message are 36 bytes each. */
 export interface Claim {
   publicKey: Buffer
   message: Buffer
 }
 
-/** A raw signature to aggregate: a 32-byte public key, a 32-byte message, and its signature. */
+/** A raw signature to aggregate: a 36-byte public key, a 36-byte message, and its signature. */
 export interface SignedMessage {
   publicKey: Buffer
   message: Buffer
@@ -24,9 +24,9 @@ export declare function setup(threads?: number): Promise<void>
 export declare function setLowMemory(on: boolean): void
 
 /**
- * Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
- * until that aggregation ends. Call `setup` first to choose the thread count. Does nothing on
- * Windows.
+ * Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+ * seconds after that aggregation ends. Call `setup` first to choose the thread count. Does nothing
+ * on Windows.
  */
 export declare function warmMemory(bytes: number): Promise<void>
 
@@ -38,7 +38,7 @@ export declare class XmssSecretKey {
   private constructor()
   /**
    * Builds the specification's key, as `fromSeed` and `fromBytes` do. It hashes all `2^32` one-time
-   * keys, about `233 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
+   * keys, about `237 * 2^32` Keccak permutations: keep its cache (`cacheToBytes`) to load it with
    * `fromCacheBytes`.
    */
   static generate(): Promise<XmssSecretKey>
@@ -55,7 +55,7 @@ export declare class XmssSecretKey {
    */
   static fromBytes(data: Buffer): Promise<XmssSecretKey>
   /**
-   * Loads a key, pruned or not, from its 32-byte seed, its 32-byte public key and the bytes of `cacheToBytes()`,
+   * Loads a key, pruned or not, from its 32-byte seed, its 36-byte public key and the bytes of `cacheToBytes()`,
    * building no tree. The cache is checked against the public key; any other bytes reject.
    */
   static fromCacheBytes(seed: Buffer, publicKey: Buffer, cache: Buffer): Promise<XmssSecretKey>
@@ -63,7 +63,7 @@ export declare class XmssSecretKey {
   toBytes(): Buffer
   /**
    * The key's cache, without any secret: its range, then the lowest level of its tree it stores
-   * (64 MiB for the specification's key).
+   * (72 MiB for the specification's key).
    */
   cacheToBytes(): Buffer
   get publicKey(): Buffer
@@ -71,14 +71,18 @@ export declare class XmssSecretKey {
   get firstLeafIndex(): number
   /** The last leaf index the key signs at: `2^32 - 1` unless pruned. */
   get lastLeafIndex(): number
-  /** Resolves to a 1556-byte signature. Rejects if `leafIndex` is outside the key's range. */
+  /** Resolves to a 1894-byte signature. Rejects if `leafIndex` is outside the key's range. */
   sign(message: Buffer, leafIndex: number): Promise<Buffer>
 }
 
 /** Throws if `signature` is not a valid leanXMSS signature of `message` under `publicKey`. */
 export declare function xmssVerify(publicKey: Buffer, message: Buffer, signature: Buffer): void
 
-/** A stateless leanSPHINCS secret key. It signs at most `2^30` messages, deterministically. */
+/**
+ * A stateless leanSPHINCS secret key. It signs at most 340,000 messages, deterministically. Building
+ * a key, and each signature, hashes the first `2^10` one-time keys of the top tree, about 565
+ * thousand Keccak permutations.
+ */
 export declare class SphincsSecretKey {
   private constructor()
   static generate(): Promise<SphincsSecretKey>
@@ -87,7 +91,7 @@ export declare class SphincsSecretKey {
   /** SECRET KEY MATERIAL: the 32-byte seed. */
   toBytes(): Buffer
   get publicKey(): Buffer
-  /** Resolves to a 7740-byte signature. */
+  /** Resolves to a 5646-byte signature. */
   sign(message: Buffer): Promise<Buffer>
 }
 
@@ -98,26 +102,28 @@ export declare function sphincsVerify(publicKey: Buffer, message: Buffer, signat
 export declare class VrfKey {
   private constructor()
   /**
-   * Builds the `pq` specification's key, over the whole tree. It hashes all `2^31` slots, which is slow: keep its
+   * Builds the key over the full tree. It hashes all `2^32` slots, which is slow: keep its
    * cache (`cacheToBytes()`) to rebuild it with `fromCacheBytes`. Rejects a bad seed or a range.
    */
   static fromSeed(seed: Buffer): Promise<VrfKey>
   /**
-   * Builds a key over the slots `[start, end)` only, for testnets: its root is not the `pq` specification's, so
-   * keep the range with the seed. Hashes every slot of the range. Rejects a bad seed, an empty range or one past
-   * `2^31`.
+   * Builds a key over the slots `first` to `last` only, both included, for testnets: its root is not the full
+   * tree's, so keep the range with the seed. Hashes every slot of the range. Rejects a bad seed or an empty range.
    */
-  static fromSeedPruned(seed: Buffer, start: number, end: number): Promise<VrfKey>
+  static fromSeedPruned(seed: Buffer, first: number, last: number): Promise<VrfKey>
   /**
    * Rebuilds a key from its seed and a cache from `cacheToBytes()`, without hashing the range.
    * Rejects a malformed cache or one that does not lead to `root`.
    */
   static fromCacheBytes(seed: Buffer, root: Buffer, cache: Buffer): Promise<VrfKey>
-  /** The 32-byte root, which the validator registers. */
+  /** The 36-byte root of the key's tree. */
   root(): Buffer
   /** Encodes the key's cache: its range and cached layer, no secret. */
   cacheToBytes(): Buffer
-  /** The 1024-byte proof of `slot`: its secret, then its leaf's 31 siblings. Throws outside the range. */
+  /**
+   * The 1188-byte proof of `slot`: its 36-byte secret, then its leaf's 32 36-byte siblings. Throws outside the
+   * range.
+   */
   proof(slot: number): Buffer
 }
 

@@ -103,7 +103,7 @@ theorem oqFirst_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId 
     obtain ⟨hA, -⟩ := first_walk (hbf ▸ hw0)
     have hAC : BlockOkC (fun _ _ _ ↦ True) r.img.read σ' (oqFirstA p.2.2.2.oq level0RowFns) :=
       blockOkC_of_walk (oqFirstA_flatC _ _) hA (hB.holds _ _ hw0) fun _ _ _ ↦ trivial
-    obtain ⟨s, hs, h13, hms⟩ := oqSlot_sound (L := r.img) (k := 8) (by omega) hn1 (by omega)
+    obtain ⟨s, hs, h13, hms⟩ := oqSlot_sound (L := r.img) (k := 8) (by omega) rfl hn1 (by omega)
       (fun a ha ↦ hAC.atom (by unfold oqFirstA; simp only [List.mem_append]; tauto)) hnl'
     rw [hQ'] at hm hlt hms h13 ⊢
     have hle := hmin s hs (by rw [← hag' 13 (by decide)]; exact h13) j hj hm
@@ -113,7 +113,7 @@ theorem oqFirst_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hM : OqM r I) {p : FnId 
       omega
     obtain rfl := hU j hj s hs hm hms (le_antisymm hge hle)
     exact h13
-  exact oqFirst_semF r.img hpd24 hbf hpf (by rw [hid]; exact hsm) hsmR (by rw [hid]; exact hnrow) hxpre hxpost'
+  exact oqFirst_semF r.img rfl hpd24 hbf hpf (by rw [hid]; exact hsm) hsmR (by rw [hid]; exact hnrow) hxpre hxpost'
     hfa' (by rw [hgh]; rfl) hg0 hg1 ⟨es0, vs0, hw0⟩ hB.holds (by omega) hn1 hnl' hF
 
 end

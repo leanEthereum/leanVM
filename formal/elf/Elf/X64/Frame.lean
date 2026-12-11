@@ -332,7 +332,6 @@ private theorem choice_frame {c : Prop} [Decidable c] {α : Type} [NondetSupport
     intro x
     exact hk x (h x)
 
-set_option maxHeartbeats 800000 in
 private theorem operation_interp_frame [Labels] [AddressSize] {d₀ d₂₀ : DataMem} {w : Width}
     (op : Operation w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
     (hf : MemFrame d₀ d₂₀ m.dmem d₂)
@@ -1245,7 +1244,6 @@ private theorem repString_preserves_zmms_df [address_size : AddressSize]
   · simp only [hc, Bool.false_eq_true, ↓reduceIte] at h ⊢
     exact repeatString_preserves_zmms_df step hstep _ hnext h
 
-set_option maxHeartbeats 800000 in
 private theorem operation_preserves_zmms_df [Labels] [AddressSize] {w : Width}
     (op : Operation w) (hno : noZmmsDf (.instr (.regular AddressSize.address_size w op)) = true)
     (p : Std.Rco Int64) {m : MachineData}
@@ -1520,6 +1518,45 @@ theorem Eventually.lift_stripZmmsDf [h : Host] {s : MachineState} {Q : MachineSt
     exact step1_lift_stripZmmsDf hstep fun st' hz hd hmid =>
       Eventually.mono (ih st' hmid) fun st ⟨hq, hz', hd'⟩ =>
         ⟨hq, hz'.trans hz, hd'.trans hd⟩
+
+/-- Every step keeps the direction flag. -/
+def DfKept [Host] : Prop := ∀ (s : MachineState) (Q : MachineState → Prop),
+  step1 Host.exe s Q → step1 Host.exe s (fun s' ↦ Q s' ∧ s'.data.df = s.data.df)
+
+private theorem stripZmmsDf_idem (d : Directive) : stripZmmsDf (stripZmmsDf d) = stripZmmsDf d := by
+  unfold stripZmmsDf
+  split
+  · simp [*]
+  · simp [unimplInstr, noZmmsDf]
+
+/-- In `stripZmmsDfHost h` every step keeps the direction flag: no directive writes it. -/
+theorem dfKept_stripZmmsDf (h : Host) : @DfKept (stripZmmsDfHost h) := by
+  letI : Host := stripZmmsDfHost h
+  intro s Q hstep
+  unfold step1 Executable.step at hstep ⊢
+  rw [directivesAtAddress_strip h] at hstep ⊢
+  have hid : ∀ ds : List (Kraken.Sized Directive),
+      (ds.map fun sd => { directive := stripZmmsDf sd.directive, size := sd.size :
+        Kraken.Sized Directive }).map (fun sd => { directive := stripZmmsDf sd.directive, size := sd.size :
+        Kraken.Sized Directive }) =
+      ds.map fun sd => { directive := stripZmmsDf sd.directive, size := sd.size } := by
+    intro ds
+    simp [List.map_map, Function.comp_def, stripZmmsDf_idem]
+  rw [← hid] at hstep
+  exact directives_strip_lift _ s.pc
+    (ret₁ := fun pc s => .done ⟨s, pc⟩) (ret₂ := fun pc s => .done ⟨s, pc⟩) (P := Q)
+    (Q := fun s' ↦ Q s' ∧ s'.data.df = s.data.df)
+    (fun a m₁ _ hd h' => ⟨h', hd⟩) hstep
+
+/-- An execution of a host that keeps the direction flag keeps it throughout. -/
+theorem Eventually.dfKept [Host] (hk : DfKept) {Q : MachineState → Prop} {s : MachineState}
+    (h : Eventually (step1 Host.exe) Q s) :
+    Eventually (step1 Host.exe) (fun st ↦ Q st ∧ st.data.df = s.data.df) s := by
+  induction h with
+  | done s' hq => exact Eventually.done _ ⟨hq, rfl⟩
+  | step s' mid hstep _ ih =>
+    refine Eventually.step _ (fun st => mid st ∧ st.data.df = s'.data.df) (hk _ _ hstep)
+      fun st h₁ => Eventually.mono (ih st h₁.1) fun st₂ h₂ => ⟨h₂.1, h₂.2.trans h₁.2⟩
 
 end
 

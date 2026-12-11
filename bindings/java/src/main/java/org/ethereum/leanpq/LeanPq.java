@@ -26,9 +26,9 @@ public final class LeanPq {
     }
 
     /**
-     * Prepares {@code bytes} of memory so that the next aggregation runs faster. The memory stays in
-     * use until that aggregation ends. Call {@link #setup} first to choose the thread count. Does
-     * nothing on Windows.
+     * Prepares {@code bytes} of memory so that the next aggregation runs faster. The memory stays
+     * until 12 seconds after that aggregation ends. Call {@link #setup} first to choose the thread
+     * count. Does nothing on Windows.
      */
     public static void warmMemory(long bytes) {
         if (bytes < 0) {
@@ -42,7 +42,7 @@ public final class LeanPq {
         return Native.protocolVersion();
     }
 
-    /** Returns whether the 1556-byte leanXMSS signature is valid for the public key and message. */
+    /** Returns whether the 1894-byte leanXMSS signature is valid for the public key and message. */
     public static boolean xmssVerify(byte[] publicKey, byte[] message, byte[] signature) {
         return Native.xmssVerify(
             Native.requireLength(publicKey, Native.PUBLIC_KEY_LENGTH, "publicKey"),
@@ -50,7 +50,7 @@ public final class LeanPq {
             Objects.requireNonNull(signature, "signature"));
     }
 
-    /** Returns whether the 7740-byte leanSPHINCS signature is valid for the public key and message. */
+    /** Returns whether the 5646-byte leanSPHINCS signature is valid for the public key and message. */
     public static boolean sphincsVerify(byte[] publicKey, byte[] message, byte[] signature) {
         return Native.sphincsVerify(
             Native.requireLength(publicKey, Native.PUBLIC_KEY_LENGTH, "publicKey"),
@@ -59,8 +59,7 @@ public final class LeanPq {
     }
 
     /**
-     * Returns whether a 1024-byte VRF proof opens the slot under a 32-byte root, as
-     * {@code is_valid_vrf_proof}.
+     * Returns whether a 1188-byte VRF proof opens the slot under a 36-byte root.
      */
     public static boolean vrfVerify(byte[] root, long slot, byte[] proof) {
         return Native.vrfVerify(

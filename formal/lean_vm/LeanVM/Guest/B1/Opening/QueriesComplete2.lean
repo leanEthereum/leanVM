@@ -189,7 +189,8 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
     simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
     subst ha
     have eI : cells13 ((((List.range 9).map fun c ↦ V.n (d.b + c)) ++
-        [V.n (d.prV + 1), V.n (d.prV + 2), V.n (d.prV + 3), V.n (d.prV + 4)]).map σ) = d.leafI 0 := by
+        [V.n (d.prV + 1), V.n (d.prV + 2), V.n (d.prV + 3), V.n (d.prV + 4)] ++
+        oqZeroSlots d.prV).map σ) = d.leafI 0 := by
       funext c
       rw [show ([.n (d.prV + 1), .n (d.prV + 2), .n (d.prV + 3), .n (d.prV + 4)] : List V) =
           (List.range 4).map fun c ↦ V.n (d.prV + 1 + c) by simp [List.range_succ],
@@ -198,12 +199,13 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
       · simp only [hc, ↓reduceIte, leafI]
         rw [sP _ (by rcases hnums with h | h <;> omega)]
       · simp only [hc, ↓reduceIte, leafI]; rw [hz' _ (by omega)]
-    refine keccak_holds_of (O := d.leafO 1) (oc := if 0 + 1 = d.s.B then .two else .all) (by simp)
-      ?_ (fun c _ => ?_) fun c hc => ?_
-    · simp only [List.length_map, List.length_range, oqOutN]; split <;> rfl
-    · rw [eI]; rfl
-    · simp only [List.getElem_map, List.getElem_range]
-      exact sout 0 (by omega) c.val c.isLt (hoN 0 (by omega) c.val (by simpa using hc))
+    refine keccak_holds_plain (by simp [plainB, oqBlockFlags_val, oqBlockFlags_place])
+      (by simp [oqZeroSlots]) (slots_zero hz') (by simp [keccakOutCount_oqBlockFlags]) fun c hc => ?_
+    simp only [List.length_map, List.length_range] at hc
+    rw [eI, oqBlockFlags_odd]
+    simp only [List.getElem_map, List.getElem_range]
+    have hc13 : c < 13 := by unfold oqOutN at hc; split_ifs at hc <;> omega
+    exact sout 0 (by omega) c hc13 (hoN 0 (by omega) c hc)
   · rename_i hk0
     simp only [List.mem_append, List.mem_flatten, List.mem_map, List.mem_range] at ha
     rcases ha with ⟨_, ⟨c, hc, rfl⟩, ha⟩ | ha
@@ -269,7 +271,8 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
       simp only [List.mem_cons, List.not_mem_nil, or_false, Stmt.atom.injEq] at ha
       subst ha
       have eI : cells13 ((((List.range 9).map fun c ↦ V.n (oqIn d.s d.kL k c)) ++
-          ((List.range 4).map fun c ↦ V.n (oqOut d.s d.kL (k - 1) (9 + c)))).map σ) = d.leafI k := by
+          ((List.range 4).map fun c ↦ V.n (oqOut d.s d.kL (k - 1) (9 + c))) ++
+          oqZeroSlots d.prV).map σ) = d.leafI k := by
         funext c
         rw [cells13_block]
         split
@@ -278,12 +281,13 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
           rw [sout (k - 1) (by omega) _ (by omega) (by omega), show k - 1 + 1 = k by omega, leafI]
           simp only [hk0, hc, ↓reduceIte]
           congr 1; ext; simp; omega
-      refine keccak_holds_of (O := d.leafO (k + 1)) (oc := if k + 1 = d.s.B then .two else .all)
-        (by simp) ?_ (fun c _ => ?_) fun c hc => ?_
-      · simp only [List.length_map, List.length_range, oqOutN]; split <;> rfl
-      · rw [eI]; rfl
-      · simp only [List.getElem_map, List.getElem_range]
-        exact sout k hk c.val c.isLt (hoN k hk c.val (by simpa using hc))
+      refine keccak_holds_plain (by simp [plainB, oqBlockFlags_val, oqBlockFlags_place])
+        (by simp [oqZeroSlots]) (slots_zero hz') (by simp [keccakOutCount_oqBlockFlags]) fun c hc => ?_
+      simp only [List.length_map, List.length_range] at hc
+      rw [eI, oqBlockFlags_odd]
+      simp only [List.getElem_map, List.getElem_range]
+      have hc13 : c < 13 := by unfold oqOutN at hc; split_ifs at hc <;> omega
+      exact sout k hk c hc13 (hoN k hk c hc)
 
 theorem oqXorT_quiet (s : Oq) (pk : ℕ → ℕ) (pr kL k c : ℕ) :
     quietB (oqXorT s pk pr kL k c) = true := by
