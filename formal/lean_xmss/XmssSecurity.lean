@@ -2,6 +2,7 @@ module
 
 public import XmssSecurity.EndRpm
 public import Common.WithHash
+public import LeanXmss.PrunedCorrectness
 
 /-! # The end theorem of leanXMSS
 
@@ -49,5 +50,25 @@ example : Bridge.romAdversarySlack + 1 = LeanXmss.RandomPermutationModel.securit
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms leanXmssStronglyUnforgeable_iff_vcv
+
+/-! leanXMSS correctness, no end statement: the public key verifies every signature signing returns,
+for the specification's key and for a pruned key at a leaf of its range, over Keccak-f[1600]. The
+pruned key over every leaf has the specification's public key. -/
+
+example (secretKey : LeanXmss.SecretKey) :
+    LeanXmss.Pruned.prunedKeygen (m := Id) LeanVM.Semantics.keccakF1600 secretKey
+      LeanXmss.Pruned.fullFirst LeanXmss.Pruned.fullLast =
+    LeanXmss.KeyGenerationAndSigning.keygen LeanVM.Semantics.keccakF1600 secretKey :=
+  LeanXmss.Pruned.prunedKeygen_full _ secretKey
+
+/-- info: 'LeanXmss.Correctness.verifyWithKeccak_keygen_sign' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanXmss.Correctness.verifyWithKeccak_keygen_sign
+
+/-- info: 'LeanXmss.Pruned.verifyWithKeccak_prunedKeygen_prunedSign' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms LeanXmss.Pruned.verifyWithKeccak_prunedKeygen_prunedSign
 
 end XmssSecurity
