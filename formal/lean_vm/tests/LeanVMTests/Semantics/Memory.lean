@@ -63,31 +63,30 @@ example : prog.fetch 0 = none := prog.fetch_zero
 
 /-! ### Equality -/
 
-/-- The message cells of a `KECCAK`. -/
-def msg : Vector K 6 :=
-  #v[1, g, addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, addressOfIndex 5]
+/-- The four message cells `o_m` of a `KECCAK`. -/
+def msg : Vector K 4 := #v[1, g, addressOfIndex 2, addressOfIndex 3]
 
-/-- A fresh block in the even layout, writing both output cells. -/
-def flagsA : KeccakFlags := KeccakFlags.ofBits { w0 := true, w1 := true }
+/-- A block in the even layout, writing two output cells. -/
+def flagsA : KeccakFlags := { outTwo := true }
 
-/-- A `KECCAK` with fixed run, byte, capacity and output cells. -/
-def kc (om : Vector K 6) (flags : KeccakFlags) : LeanIsaInstruction :=
-  .keccak om (addressOfIndex 6) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) 0 flags
+/-- A `KECCAK` with fixed tail, byte, capacity, output and slot cells. -/
+def kc (om : Vector K 4) (flags : KeccakFlags) : LeanIsaInstruction :=
+  .keccak om (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13)
+    #v[addressOfIndex 17, addressOfIndex 19] flags
 
 #guard (kc msg flagsA).opcode = .keccak
 #guard kc msg flagsA = kc msg flagsA
-#guard kc msg flagsA ≠ kc (msg.set 5 (addressOfIndex 7)) flagsA
-#guard flagsA.toKeccakFlagBits ≠ {}
-#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { odd := true, w0 := true, w1 := true })
-#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { w0 := true, w1 := true, trunc := true })
-#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { w0 := true })
-#guard kc msg flagsA ≠ kc msg (KeccakFlags.ofBits { st := true })
-#guard kc msg flagsA ≠
-  kc msg (KeccakFlags.ofBits { odd := true, w0 := true, w1 := true, chain := true })
-#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 6) (addressOfIndex 8)
-  (addressOfIndex 9) (addressOfIndex 13) 1 flagsA
-#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 6) (addressOfIndex 8)
-  (addressOfIndex 10) (addressOfIndex 13) 0 flagsA
+#guard kc msg flagsA ≠ kc (msg.set 3 (addressOfIndex 7)) flagsA
+#guard kc msg flagsA ≠ kc msg { odd := true, outTwo := true }
+#guard kc msg flagsA ≠ kc msg {}
+#guard kc msg flagsA ≠ kc msg { outAll := true }
+#guard kc msg flagsA ≠ kc msg { val := true, outTwo := true }
+#guard kc msg flagsA ≠ kc msg { outTwo := true, place := some 0 }
+#guard kc msg { outTwo := true, place := some 0 } ≠ kc msg { outTwo := true, place := some 1 }
+#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
+  (addressOfIndex 10) (addressOfIndex 13) #v[addressOfIndex 17, addressOfIndex 19] flagsA
+#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
+  (addressOfIndex 9) (addressOfIndex 13) #v[addressOfIndex 19, addressOfIndex 17] flagsA
 #guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) .pc ≠ LeanIsaInstruction.deref 1 g
     (addressOfIndex 2) .fp
 #guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3)) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4))

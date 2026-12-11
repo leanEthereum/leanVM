@@ -155,14 +155,14 @@ theorem environment_data {w : EnsembleWitness (leanIsaEnsemble prog κ)} {t : Ai
 
 /-! ## The records of the rows -/
 
-/-- What the rows of the six tables are: each sends its record, reads at most twenty-six cells,
+/-- What the rows of the six tables are: each sends its record, reads at most thirty cells,
 has gates that are bits under its table's assumptions and an instruction's entry, emits on the six
 channels only, and is a step under its table's assumptions, constraints and pull guarantees. -/
 def OpRecs (w : EnsembleWitness (leanIsaEnsemble prog κ)) (f : Air.Flat.Table K × Array K → RowRec) :
     Prop :=
   ∀ p ∈ opPairs w,
     (∀ n, chanOf n (rowSends p.1.component (p.1.environment p.2)) = chanOf n (f p).sends) ∧
-      (f p).reads.length + (f p).gated.length ≤ 26 ∧
+      (f p).reads.length + (f p).gated.length ≤ 30 ∧
       (∀ i ∈ p.1.component.rowOperations.interactions.map
           (AbstractInteraction.eval (p.1.environment p.2)),
         i.channel.name = MemPull.name → i.mult = 1 →
@@ -174,47 +174,28 @@ def OpRecs (w : EnsembleWitness (leanIsaEnsemble prog κ)) (f : Air.Flat.Table K
         p.1.component.operations.ConstraintsHold (p.1.environment p.2) →
         p.1.component.operations.FullGuarantees (p.1.environment p.2) →
         ∃ ins, (f p).e = busEntry ins ∧
-          (ins.opcode ≠ .keccak → execute (imageOf w.data).2 noHint (f p).src ins = some (f p).next) ∧
-          (ins.opcode ≠ .jump → (f p).next = ⟨g * (f p).pc, (f p).fp⟩)) ∧
-      ((f p).e[0] = Opcode.keccak.busCode → p.1 = tableAt w 5)
+          execute (imageOf w.data).2 (f p).src ins = some (f p).next ∧
+          (ins.opcode ≠ .jump → (f p).next = ⟨g * (f p).pc, (f p).fp⟩))
 
 /-- Every witness has records for its rows. -/
 theorem exists_opRecs (w : EnsembleWitness (leanIsaEnsemble prog κ)) : ∃ f, OpRecs w f := by
   classical
-  have hrow : ∀ p ∈ opPairs w, ∃ j : Fin 8, (j : ℕ) < 6 ∧ p.1 = tableAt w j ∧
-      OpRow (tableOp j) p.1.component (p.1.environment p.2) ∧
+  have hrow : ∀ p ∈ opPairs w, OpRow p.1.component (p.1.environment p.2) ∧
       ∀ a ∈ p.1.component.operations.interactions, ChannelOk a.channel := by
     intro p hp
     obtain ⟨ht, -⟩ := mem_opPairs hp
     obtain ⟨j, hj, hjt⟩ := mem_take_six ht
     rw [← hjt]
-    exact ⟨j, hj, rfl, (tableAt_opRow w j hj).1 _, (tableAt_opRow w j hj).2⟩
-  refine ⟨fun p ↦ if h : ∃ op, OpRow op p.1.component (p.1.environment p.2) then
-    (Classical.choose_spec h).choose else default, fun p hp ↦ ?_⟩
-  obtain ⟨j, hj, hpj, h, hch⟩ := hrow p hp
+    exact ⟨(tableAt_opRow w j hj).1 _, (tableAt_opRow w j hj).2⟩
+  refine ⟨fun p ↦ if h : OpRow p.1.component (p.1.environment p.2) then h.choose else default,
+    fun p hp ↦ ?_⟩
+  obtain ⟨h, hch⟩ := hrow p hp
   have hdata := environment_data (List.mem_of_mem_take (mem_opPairs hp).1) p.2
-  have hex : ∃ op, OpRow op p.1.component (p.1.environment p.2) := ⟨_, h⟩
-  simp only [hex, ↓reduceDIte]
-  obtain ⟨hs, hl, hgu, hbits, hstep, he⟩ := (Classical.choose_spec hex).choose_spec
-  refine ⟨hs, hl, hgu, hbits, hch, fun ha hc hg ↦ ?_, fun hk ↦ ?_⟩
-  · rw [← hdata]
-    exact hstep ha hc hg
-  · -- The row's bytecode pull fixes its entry, whichever record names it: the table's opcode is
-    -- `KECCAK`, so the table is.
-    obtain ⟨x, hxs, -, -, -, -, hxe⟩ := h
-    have hb := (hs BytecodePull.name).symm.trans (hxs BytecodePull.name)
-    rw [RowRec.chanOf_bcPull, RowRec.chanOf_bcPull, List.singleton_inj] at hb
-    have h0 := congrArg (fun a : Array K ↦ a.getD 2 0) hb
-    simp only [bcMsgOf] at h0
-    have hop : tableOp j = .keccak := by
-      have := opcode?_code (tableOp j)
-      rw [← hxe, ← show (Classical.choose_spec hex).choose.e[0] = x.e[0] from by simpa using h0, hk,
-        opcode?_code] at this
-      exact (Option.some.inj this).symm
-    rw [hpj]
-    congr 1
-    revert hop hj
-    fin_cases j <;> simp [tableOp]
+  simp only [h, ↓reduceDIte]
+  obtain ⟨hs, hl, hgu, hbits, hstep⟩ := h.choose_spec
+  refine ⟨hs, hl, hgu, hbits, hch, fun ha hc hg ↦ ?_⟩
+  rw [← hdata]
+  exact hstep ha hc hg
 
 /-! ## The statement without the `KECCAK` validity -/
 
@@ -510,13 +491,13 @@ theorem opPairs_length_le {input : PublicInput} {w : EnsembleWitness (leanIsaEns
   calc _ ≤ (w.tables.take 6).length * 2 ^ 30 := hsum
     _ ≤ 6 * 2 ^ 30 := Nat.mul_le_mul_right _ h6
 
-/-- The rows of the six tables read at most `26 · 6 · 2^30` cells, fewer than `2^64 - 1`: the
+/-- The rows of the six tables read at most `30 · 6 · 2^30` cells, fewer than `2^64 - 1`: the
 read bound of specification Lemma 6.3, derived from the caps. -/
 theorem opReads_length_lt {input : PublicInput} {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec} (hf : OpRecs w f) :
     ((opPairs w).flatMap fun p ↦ (f p).real).length < 2 ^ 64 - 1 := by
   rw [List.length_flatMap]
-  have hb : ∀ x ∈ (opPairs w).map fun p ↦ (f p).real.length, x ≤ 26 := by
+  have hb : ∀ x ∈ (opPairs w).map fun p ↦ (f p).real.length, x ≤ 30 := by
     intro x hx
     obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hx
     have h1 : (((f p).gated.filter fun y ↦ y.1 = 1).map (·.2)).length ≤ (f p).gated.length := by

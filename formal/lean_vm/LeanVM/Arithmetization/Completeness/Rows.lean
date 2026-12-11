@@ -19,20 +19,21 @@ import Mathlib.Tactic.IntervalCases
 # The row of an executed instruction
 
 The witness of `constraintCompleteness` writes one row per executed state, in the table of the
-opcode the program holds there. `rowOf mem sk cnt rbc` is that row for the skeleton `sk` (a
-state, the instruction fetched there and the hinted value) over the image `mem`: the typed row of `Arithmetization.Tables` (`xorRowOf` and its siblings, with the `JUMP`
-table's honest local witnesses appended), as a raw row. Its memory reads carry the counts
-`cnt 0, cnt 1, …` in the order the circuit reads them, and its bytecode read the count `rbc`.
+opcode the program holds there. `rowOf mem sk cnt rbc` is that row for the skeleton `sk` (a state
+and the instruction fetched there) over the image `mem`: the typed row of
+`Arithmetization.Tables` (`xorRowOf` and its siblings, with the `JUMP` table's honest local
+witnesses appended), as a raw row. Its memory reads carry the counts `cnt 0, cnt 1, …` in the order
+the circuit reads them, and its bytecode read the count `rbc`.
 
 `canonSends` is what any such row sends, up to the order on each channel: the state pull and push,
 the bytecode pull and push of `busEntry ins` at `pc`, per read a memory pull of `(addr, count, v)`
 and a push of `(addr, g·count, v)` (`sendsOf`), the cancelled pairs of the reads the row does not
-make (`skipsOf`: a `KECCAK`'s gated cells its flags neither read nor write, pulled and pushed as one
-tuple at count `1`). `readAddrs` lists the cells an instruction reads, and the memory reads of the row
-are those cells with the limbs the image holds there. The master lemma `rowOf_sends` says that if
-the instruction executes from the skeleton's state to `next` with the skeleton's hinted value, then
-on every channel the row sends a permutation of `canonSends`; the permutation is only for a
-`KECCAK`, whose circuit interleaves its gated reads with its cancelled pairs.
+make (`skipsOf`: a `KECCAK`'s gated writes its flags do not make, pulled and pushed as one tuple at
+count `1`). `readAddrs` lists the cells an instruction reads, and the memory reads of the row are
+those cells with the limbs the image holds there. The master lemma `rowOf_sends` says that if the
+instruction executes from the skeleton's state to `next`, then on every channel the row sends a
+permutation of `canonSends`; the permutation is only for a `KECCAK`, whose circuit interleaves its
+gated reads with its cancelled pairs.
 
 ## Wrong readings excluded
 
@@ -42,7 +43,7 @@ on every channel the row sends a permutation of `canonSends`; the permutation is
   something else, and the bus rejects it.
 * The `DEREF` target cell is `p·o_2` for the pointer `p` the image holds at `fp·o_1`, not
   `fp·o_2`: its address is the one read that depends on another.
-* A `KECCAK`'s gated cell its flags neither read nor write is no read: its pull and push carry one tuple, at
+* A `KECCAK`'s gated write its flags do not make is no read: its pull and push carry one tuple, at
   count `1`, and cancel; it neither needs the image to hold the cell nor bumps its count.
 -/
 
@@ -53,23 +54,24 @@ open Air.Flat (Component)
 
 /-! ## The cells an instruction reads -/
 
-/-- Whether a `KECCAK` with the flags `f` makes each of its twenty-six reads, in the circuit's order:
-the thirteen cells it reads (cell `0` but under `dig`, cell `3` but under `start`), then the
-thirteen cells from `[o_out]` it writes (`KeccakFlagBits.writes`: all under `st`, the first under
-`w0`, the second under `w1`). -/
+/-- Whether a `KECCAK` with the flags `f` makes each of its thirty reads, in the circuit's order:
+the seventeen cells it reads, then the thirteen cells from `[o_out]` it writes (the first always,
+the second under `outTwo` or `outAll`, the rest under `outAll`). -/
 def keccakGates (f : KeccakFlags) : List Bool :=
-  [!f.dig, true, true, !f.start, true, true, true, true, true, true, true, true, true,
-    f.writes 0, f.writes 1, f.st, f.st, f.st, f.st, f.st, f.st, f.st, f.st, f.st, f.st, f.st]
+  [true, true, true, true, true, true, true, true, true, true, true, true, true, true, true, true,
+    true, true, f.writes 1, f.outAll, f.outAll, f.outAll, f.outAll, f.outAll, f.outAll, f.outAll,
+    f.outAll, f.outAll, f.outAll, f.outAll]
 
-/-- The addresses of a `KECCAK`'s twenty-six reads, in the circuit's order: its thirteen cells
+/-- The addresses of a `KECCAK`'s thirty reads, in the circuit's order: its seventeen cells
 (`keccakCellOffset`), then the thirteen cells from `[o_out]`. -/
-def keccakAddrs (fp : K) (om : Vector K 6) (orun ob8 ocap oout : K) : List K :=
-  [fp * om[0], fp * om[1], fp * om[2], fp * om[3], fp * om[4], fp * om[5], fp * (g ^ 0 * orun),
-    fp * (g ^ 1 * orun), fp * ob8, fp * (g ^ 0 * ocap), fp * (g ^ 1 * ocap), fp * (g ^ 2 * ocap),
-    fp * (g ^ 3 * ocap), fp * (g ^ 0 * oout), fp * (g ^ 1 * oout), fp * (g ^ 2 * oout),
-    fp * (g ^ 3 * oout), fp * (g ^ 4 * oout), fp * (g ^ 5 * oout), fp * (g ^ 6 * oout),
-    fp * (g ^ 7 * oout), fp * (g ^ 8 * oout), fp * (g ^ 9 * oout), fp * (g ^ 10 * oout),
-    fp * (g ^ 11 * oout), fp * (g ^ 12 * oout)]
+def keccakAddrs (fp : K) (om : Vector K 4) (otail ob8 ocap oout : K) (ox : Vector K 2) : List K :=
+  [fp * om[0], fp * om[1], fp * om[2], fp * om[3], fp * (g ^ 0 * otail), fp * (g ^ 1 * otail),
+    fp * (g ^ 2 * otail), fp * (g ^ 3 * otail), fp * ob8, fp * (g ^ 0 * ocap),
+    fp * (g ^ 1 * ocap), fp * (g ^ 2 * ocap), fp * (g ^ 3 * ocap), fp * (g ^ 0 * ox[0]),
+    fp * (g ^ 1 * ox[0]), fp * (g ^ 0 * ox[1]), fp * (g ^ 1 * ox[1]), fp * (g ^ 0 * oout),
+    fp * (g ^ 1 * oout), fp * (g ^ 2 * oout), fp * (g ^ 3 * oout), fp * (g ^ 4 * oout),
+    fp * (g ^ 5 * oout), fp * (g ^ 6 * oout), fp * (g ^ 7 * oout), fp * (g ^ 8 * oout),
+    fp * (g ^ 9 * oout), fp * (g ^ 10 * oout), fp * (g ^ 11 * oout), fp * (g ^ 12 * oout)]
 
 /-- The cells an instruction reads, in the order its row's reads carry them (the circuits'
 order): the operand cells; for `DEREF` the pointer cell `fp·o₁`, the pointer's target `p·o₂`
@@ -81,8 +83,8 @@ noncomputable def readAddrs {κ : ℕ} (mem : MemoryImage κ) (fp : K) : LeanIsa
   | .setConstant o _ => [fp * o]
   | .deref o1 o2 o3 _ => [fp * o1, (mem.limbsAt (fp * o1))[0] * o2, fp * o3]
   | .jump oc od of => [fp * oc, fp * od, fp * of]
-  | .keccak om orun ob8 ocap oout _ f =>
-      (((keccakGates f).zip (keccakAddrs fp om orun ob8 ocap oout)).filter (·.1)).map (·.2)
+  | .keccak om otail ob8 ocap oout ox f =>
+      (((keccakGates f).zip (keccakAddrs fp om otail ob8 ocap oout ox)).filter (·.1)).map (·.2)
 
 /-- The reads of an instruction's row: each cell it reads, with its count (`cnt` at its position)
 and the limbs the image holds there. -/
@@ -98,39 +100,43 @@ def gatedCnts (cnt : ℕ → K) : ℕ → List Bool → List K
   | _, [] => []
   | n, b :: bs => (if b then cnt n else 1) :: gatedCnts cnt (if b then n + 1 else n) bs
 
-/-- A `KECCAK` row's twenty-six read counts in the circuit's order (`gatedCnts`). -/
-noncomputable def keccakCnt (f : KeccakFlags) (cnt : ℕ → K) : Vector K 26 :=
+/-- A `KECCAK` row's thirty read counts in the circuit's order (`gatedCnts`). -/
+noncomputable def keccakCnt (f : KeccakFlags) (cnt : ℕ → K) : Vector K 30 :=
   Vector.ofFn fun j ↦ (gatedCnts cnt 0 (keccakGates f)).getD j 1
 
-/-- A `KECCAK` row's twenty-six reads in the circuit's order: whether its flags make each, the
-address, and the limbs the circuit carries (the row's own formulas, `keccak_sends_gen`). -/
+/-- A `KECCAK` row's thirty reads in the circuit's order: whether its flags make each, the address,
+and the limbs the circuit carries (the row's own formulas, `keccak_sends_gen`). -/
 def keccakItems (r : KeccakRow K) (f : KeccakFlags) : List (Bool × K × Vector K 2) :=
-  [(!f.dig, r.fp * r.om[0], #v[r.lin[0] + r.inw[0] * r.lin[0] + r.inw[0] * r.fill0 + r.inw[20] * r.fill0 + r.inw[21] * r.fill0 + r.inw[22] * r.fill0 + r.inw[23] * r.fill0 + r.inw[24] * r.fill0 + r.inw[25] * r.fill0 + r.inw[26] * r.fill0 + r.inw[27] * r.fill0, r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0]]),
-   (true, r.fp * r.om[1], #v[r.lin[2] + r.inw[0] * r.lin[2] + r.inw[0] * r.lin[1] + r.inw[19] * r.inw[29], r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2]]),
-   (true, r.fp * r.om[2], #v[r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3] + r.inw[6] * r.lin[3] + r.inw[6] * r.inw[32], r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.imm + r.inw[11] * r.lin[4] + (g ^ 8) * (r.inw[11] * r.inw[33]) + r.inw[12] * r.lin[4] + (g ^ 7) * (r.inw[12] * r.inw[33]) + r.inw[13] * r.lin[4] + (g ^ 6) * (r.inw[13] * r.inw[33]) + r.inw[14] * r.lin[4] + (g ^ 5) * (r.inw[14] * r.inw[33]) + r.inw[15] * r.lin[4] + (g ^ 4) * (r.inw[15] * r.inw[33]) + r.inw[16] * r.lin[4] + (g ^ 3) * (r.inw[16] * r.inw[33]) + r.inw[17] * r.lin[4] + (g ^ 2) * (r.inw[17] * r.inw[33]) + r.inw[18] * r.lin[4] + (g ^ 1) * (r.inw[18] * r.inw[33])]),
-   (!f.start, r.fp * r.om[3], #v[r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[10] * r.lin[5] + r.inw[10] * r.inw[38], r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[10] * r.lin[6] + r.inw[10] * r.inw[39]]),
-   (true, r.fp * r.om[4], #v[r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[7] * r.inw[30] + (g ^ 16) * r.inw[8] + r.inw[28] * r.inw[37] + (g ^ 48) * r.inw[28] + r.inw[9] * r.lin[7] + r.inw[9] * r.inw[30] + r.inw[10] * r.lin[7] + r.inw[10] * r.inw[40], r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[9] * r.lin[8] + r.inw[10] * r.lin[8]]),
-   (true, r.fp * r.om[5], #v[r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9] + r.inw[9] * r.inw[31] + r.inw[10] * r.inw[31], r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10]]),
-   (true, r.fp * ((g ^ 0) * r.orun), #v[r.lin[12] + r.inw[0] * r.lin[12] + r.inw[0] * r.lin[11], r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12]]),
-   (true, r.fp * ((g ^ 1) * r.orun), #v[r.lin[14] + r.inw[0] * r.lin[14] + r.inw[0] * r.lin[13], r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14]]),
-   (true, r.fp * r.ob8, #v[r.lin[16] + r.inw[0] * r.lin[16] + r.inw[0] * r.lin[15], r.fill0 + r.inw[0] * r.fill0 + r.inw[0] * r.lin[16]]),
+  [(true, r.fp * r.om[0], #v[r.lin[0] + r.inw[0] * r.lin[0] + r.inw[0] * r.fill, r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0]]),
+   (true, r.fp * r.om[1], #v[r.lin[2] + r.inw[0] * r.lin[2] + r.inw[0] * r.lin[1], r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2]]),
+   (true, r.fp * r.om[2], #v[r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3], r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[4] * r.lin[5]]),
+   (true, r.fp * r.om[3], #v[r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[4] * r.lin[6], r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[4] * r.lin[7]]),
+   (true, r.fp * ((g ^ 0) * r.otail), #v[r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[4] * r.lin[8], r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[4] * r.inw[14]]),
+   (true, r.fp * ((g ^ 1) * r.otail), #v[r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9], r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10]]),
+   (true, r.fp * ((g ^ 2) * r.otail), #v[r.lin[12] + r.inw[0] * r.lin[12] + r.inw[0] * r.lin[11], r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12]]),
+   (true, r.fp * ((g ^ 3) * r.otail), #v[r.lin[14] + r.inw[0] * r.lin[14] + r.inw[0] * r.lin[13], r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14]]),
+   (true, r.fp * r.ob8, #v[r.lin[16] + r.inw[0] * r.lin[16] + r.inw[0] * r.lin[15], r.fill + r.inw[0] * r.fill + r.inw[0] * r.lin[16]]),
    (true, r.fp * ((g ^ 0) * r.ocap), #v[r.lin[17], r.lin[18]]),
    (true, r.fp * ((g ^ 1) * r.ocap), #v[r.lin[19], r.lin[20]]),
    (true, r.fp * ((g ^ 2) * r.ocap), #v[r.lin[21], r.lin[22]]),
    (true, r.fp * ((g ^ 3) * r.ocap), #v[r.lin[23], r.lin[24]]),
-   (f.writes 0, r.fp * ((g ^ 0) * r.oout), #v[r.out[0] + r.inw[5] * r.out[0] + r.inw[20] * (r.out[0] + r.out[0]) + r.inw[21] * (r.out[28] + r.inw[34] + r.out[0]) + r.inw[22] * (r.out[27] + r.inw[35] + r.out[0]) + r.inw[23] * (r.out[26] + r.inw[36] + r.out[0]) + r.inw[24] * (r.fill0 + r.out[0]) + r.inw[25] * (r.fill0 + r.out[0]) + r.inw[26] * (r.fill0 + r.out[0]) + r.inw[27] * (r.fill0 + r.out[0]), r.out[1] + r.inw[5] * r.out[1] + r.inw[5] * r.out[0] + r.inw[20] * (r.out[1] + r.out[1]) + r.inw[21] * (r.out[31] + r.out[1]) + r.inw[22] * (r.out[30] + r.out[1]) + r.inw[23] * (r.out[29] + r.out[1]) + r.inw[24] * (r.out[0] + r.out[1]) + r.inw[25] * (r.out[28] + r.inw[34] + r.out[1]) + r.inw[26] * (r.out[27] + r.inw[35] + r.out[1]) + r.inw[27] * (r.out[26] + r.inw[36] + r.out[1])]),
-   (f.writes 1, r.fp * ((g ^ 1) * r.oout), #v[r.out[2] + r.inw[5] * r.out[2] + r.inw[5] * r.out[1] + r.inw[3] * r.out[2] + r.inw[3] * r.out[25] + r.inw[20] * (r.out[25] + r.fill1 + r.inw[34] + r.out[2]) + r.inw[21] * (r.out[34] + r.fill1 + r.inw[35] + r.out[2]) + r.inw[22] * (r.out[33] + r.fill1 + r.inw[36] + r.out[2]) + r.inw[23] * (r.out[32] + r.out[2]) + r.inw[24] * (r.out[1] + r.out[2]) + r.inw[25] * (r.out[31] + r.out[2]) + r.inw[26] * (r.out[30] + r.out[2]) + r.inw[27] * (r.out[29] + r.out[2]), r.out[3] + r.inw[5] * r.out[3] + r.inw[5] * r.out[2] + r.inw[3] * r.out[3] + r.inw[20] * (r.fill0 + r.out[3]) + r.inw[21] * (r.fill0 + r.out[3]) + r.inw[22] * (r.fill0 + r.out[3]) + r.inw[23] * (r.fill0 + r.out[3]) + r.inw[24] * (r.out[25] + r.fill1 + r.inw[34] + r.out[3]) + r.inw[25] * (r.out[34] + r.fill1 + r.inw[35] + r.out[3]) + r.inw[26] * (r.out[33] + r.fill1 + r.inw[36] + r.out[3]) + r.inw[27] * (r.out[32] + r.out[3])]),
-   (f.st, r.fp * ((g ^ 2) * r.oout), #v[r.out[4] + r.inw[5] * r.out[4] + r.inw[5] * r.out[3], r.out[5] + r.inw[5] * r.out[5] + r.inw[5] * r.out[4]]),
-   (f.st, r.fp * ((g ^ 3) * r.oout), #v[r.out[6] + r.inw[5] * r.out[6] + r.inw[5] * r.out[5], r.out[7] + r.inw[5] * r.out[7] + r.inw[5] * r.out[6]]),
-   (f.st, r.fp * ((g ^ 4) * r.oout), #v[r.out[8] + r.inw[5] * r.out[8] + r.inw[5] * r.out[7], r.out[9] + r.inw[5] * r.out[9] + r.inw[5] * r.out[8]]),
-   (f.st, r.fp * ((g ^ 5) * r.oout), #v[r.out[10] + r.inw[5] * r.out[10] + r.inw[5] * r.out[9], r.out[11] + r.inw[5] * r.out[11] + r.inw[5] * r.out[10]]),
-   (f.st, r.fp * ((g ^ 6) * r.oout), #v[r.out[12] + r.inw[5] * r.out[12] + r.inw[5] * r.out[11], r.out[13] + r.inw[5] * r.out[13] + r.inw[5] * r.out[12]]),
-   (f.st, r.fp * ((g ^ 7) * r.oout), #v[r.out[14] + r.inw[5] * r.out[14] + r.inw[5] * r.out[13], r.out[15] + r.inw[5] * r.out[15] + r.inw[5] * r.out[14]]),
-   (f.st, r.fp * ((g ^ 8) * r.oout), #v[r.out[16] + r.inw[5] * r.out[16] + r.inw[5] * r.out[15], r.inw[5] * r.out[16]]),
-   (f.st, r.fp * ((g ^ 9) * r.oout), #v[r.out[17], r.out[18]]),
-   (f.st, r.fp * ((g ^ 10) * r.oout), #v[r.out[19], r.out[20]]),
-   (f.st, r.fp * ((g ^ 11) * r.oout), #v[r.out[21], r.out[22]]),
-   (f.st, r.fp * ((g ^ 12) * r.oout), #v[r.out[23], r.out[24]])]
+   (true, r.fp * ((g ^ 0) * r.ox[0]), #v[r.inw[4] * r.lin[5], r.inw[4] * r.lin[6]]),
+   (true, r.fp * ((g ^ 1) * r.ox[0]), #v[r.inw[4] * r.inw[13], 0]),
+   (true, r.fp * ((g ^ 0) * r.ox[1]), #v[r.inw[4] * r.inw[15], r.inw[4] * r.inw[16]]),
+   (true, r.fp * ((g ^ 1) * r.ox[1]), #v[r.inw[4] * r.inw[17], 0]),
+   (true, r.fp * ((g ^ 0) * r.oout), #v[r.out[0] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[0] + r.out[0]) + r.inw[6] * (r.out[28] + r.inw[18] + r.out[0]) + r.inw[7] * (r.out[27] + r.inw[19] + r.out[0]) + r.inw[8] * (r.out[26] + r.inw[20] + r.out[0]) + r.inw[9] * (r.fill0 + r.out[0]) + r.inw[10] * (r.fill0 + r.out[0]) + r.inw[11] * (r.fill0 + r.out[0]) + r.inw[12] * (r.fill0 + r.out[0]), r.out[1] + r.inw[1] * r.out[1] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[1] + r.out[1]) + r.inw[6] * (r.out[31] + r.out[1]) + r.inw[7] * (r.out[30] + r.out[1]) + r.inw[8] * (r.out[29] + r.out[1]) + r.inw[9] * (r.out[0] + r.out[1]) + r.inw[10] * (r.out[28] + r.inw[18] + r.out[1]) + r.inw[11] * (r.out[27] + r.inw[19] + r.out[1]) + r.inw[12] * (r.out[26] + r.inw[20] + r.out[1])]),
+   (f.writes 1, r.fp * ((g ^ 1) * r.oout), #v[r.out[2] + r.inw[1] * r.out[2] + r.inw[1] * r.out[1] + r.inw[5] * (r.out[25] + r.fill1 + r.inw[18] + r.out[2]) + r.inw[6] * (r.out[34] + r.fill1 + r.inw[19] + r.out[2]) + r.inw[7] * (r.out[33] + r.fill1 + r.inw[20] + r.out[2]) + r.inw[8] * (r.out[32] + r.out[2]) + r.inw[9] * (r.out[1] + r.out[2]) + r.inw[10] * (r.out[31] + r.out[2]) + r.inw[11] * (r.out[30] + r.out[2]) + r.inw[12] * (r.out[29] + r.out[2]), r.out[3] + r.inw[1] * r.out[3] + r.inw[1] * r.out[2] + r.inw[5] * (r.fill0 + r.out[3]) + r.inw[6] * (r.fill0 + r.out[3]) + r.inw[7] * (r.fill0 + r.out[3]) + r.inw[8] * (r.fill0 + r.out[3]) + r.inw[9] * (r.out[25] + r.fill1 + r.inw[18] + r.out[3]) + r.inw[10] * (r.out[34] + r.fill1 + r.inw[19] + r.out[3]) + r.inw[11] * (r.out[33] + r.fill1 + r.inw[20] + r.out[3]) + r.inw[12] * (r.out[32] + r.out[3])]),
+   (f.outAll, r.fp * ((g ^ 2) * r.oout), #v[r.out[4] + r.inw[1] * r.out[4] + r.inw[1] * r.out[3], r.out[5] + r.inw[1] * r.out[5] + r.inw[1] * r.out[4]]),
+   (f.outAll, r.fp * ((g ^ 3) * r.oout), #v[r.out[6] + r.inw[1] * r.out[6] + r.inw[1] * r.out[5], r.out[7] + r.inw[1] * r.out[7] + r.inw[1] * r.out[6]]),
+   (f.outAll, r.fp * ((g ^ 4) * r.oout), #v[r.out[8] + r.inw[1] * r.out[8] + r.inw[1] * r.out[7], r.out[9] + r.inw[1] * r.out[9] + r.inw[1] * r.out[8]]),
+   (f.outAll, r.fp * ((g ^ 5) * r.oout), #v[r.out[10] + r.inw[1] * r.out[10] + r.inw[1] * r.out[9], r.out[11] + r.inw[1] * r.out[11] + r.inw[1] * r.out[10]]),
+   (f.outAll, r.fp * ((g ^ 6) * r.oout), #v[r.out[12] + r.inw[1] * r.out[12] + r.inw[1] * r.out[11], r.out[13] + r.inw[1] * r.out[13] + r.inw[1] * r.out[12]]),
+   (f.outAll, r.fp * ((g ^ 7) * r.oout), #v[r.out[14] + r.inw[1] * r.out[14] + r.inw[1] * r.out[13], r.out[15] + r.inw[1] * r.out[15] + r.inw[1] * r.out[14]]),
+   (f.outAll, r.fp * ((g ^ 8) * r.oout), #v[r.out[16] + r.inw[1] * r.out[16] + r.inw[1] * r.out[15], r.inw[1] * r.out[16]]),
+   (f.outAll, r.fp * ((g ^ 9) * r.oout), #v[r.out[17], r.out[18]]),
+   (f.outAll, r.fp * ((g ^ 10) * r.oout), #v[r.out[19], r.out[20]]),
+   (f.outAll, r.fp * ((g ^ 11) * r.oout), #v[r.out[21], r.out[22]]),
+   (f.outAll, r.fp * ((g ^ 12) * r.oout), #v[r.out[23], r.out[24]])]
 
 /-- Gated reads `(made, addr, v)` with their counts: a read made takes the next count, `cnt n`, one
 not made `1`. -/
@@ -138,11 +144,11 @@ def withCnts (cnt : ℕ → K) : ℕ → List (Bool × K × Vector K 2) → List
   | _, [] => []
   | n, (b, a, v) :: L => (b, a, if b then cnt n else 1, v) :: withCnts cnt (if b then n + 1 else n) L
 
-/-- The `KECCAK` row of a skeleton, with its hinted value, the read counts `cnt` and the bytecode
-count `rbc`. -/
-noncomputable def keccakRowOfSk {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (om : Vector K 6)
-    (orun ob8 ocap oout imm : K) (f : KeccakFlags) (cnt : ℕ → K) (rbc : K) : KeccakRow K :=
-  keccakRowOf mem sk.pc sk.fp om orun ob8 ocap oout imm f sk.hint (keccakCnt f cnt) rbc
+/-- The `KECCAK` row of a skeleton, with the read counts `cnt` and the bytecode count `rbc`. -/
+noncomputable def keccakRowOfSk {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (om : Vector K 4)
+    (otail ob8 ocap oout : K) (ox : Vector K 2) (f : KeccakFlags) (cnt : ℕ → K) (rbc : K) :
+    KeccakRow K :=
+  keccakRowOf mem sk.pc sk.fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc
 
 /-- The cancelled pairs of a skeleton's row with the read counts `cnt`: a `KECCAK`'s reads its flags
 do not make, each at its address, at count `1`, with the limbs the circuit carries there; none for
@@ -150,8 +156,8 @@ any other instruction. -/
 noncomputable def skipsOf {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : ℕ → K) :
     List (K × K × Vector K 2) :=
   match sk.ins with
-  | .keccak om orun ob8 ocap oout imm f =>
-      ((keccakItems (keccakRowOfSk mem sk om orun ob8 ocap oout imm f cnt 1) f).filter
+  | .keccak om otail ob8 ocap oout ox f =>
+      ((keccakItems (keccakRowOfSk mem sk om otail ob8 ocap oout ox f cnt 1) f).filter
         (!·.1)).map fun x ↦ (x.2.1, 1, x.2.2)
   | _ => []
 
@@ -172,7 +178,7 @@ theorem chanOf_perm (n : String) {l l' : List (String × Array K)} (h : l.Perm l
 /-- The `XOR` row of an execution sends the `XOR` messages: the third read carries the limbs of
 the word at `fp·o_C`, which the execution makes the sum. -/
 theorem xor_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {next : Registers K}
-    (hexec : execute mem noHint ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K)
+    (hexec : execute mem ⟨pc, fp⟩ (.xor oA oB oC) = some next) (rA rB rC rbc : K)
     (data : ProverData K) :
     rowSends (opcodeComponent xorTable)
         (Environment.fromArray (rawRow (xorRowOf mem pc fp oA oB oC rA rB rC rbc)) data) =
@@ -191,7 +197,7 @@ theorem xor_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {n
 /-- The `MUL_NATIVE` row of an execution sends the `MUL_NATIVE` messages: the third read carries
 the limbs of the word at `fp·o_C`, which the execution makes the product. -/
 theorem mul_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {next : Registers K}
-    (hexec : execute mem noHint ⟨pc, fp⟩ (.mulNative oA oB oC) = some next) (rA rB rC rbc : K)
+    (hexec : execute mem ⟨pc, fp⟩ (.mulNative oA oB oC) = some next) (rA rB rC rbc : K)
     (data : ProverData K) :
     rowSends (opcodeComponent mulTable)
         (Environment.fromArray (rawRow (mulRowOf mem pc fp oA oB oC rA rB rC rbc)) data) =
@@ -210,7 +216,7 @@ theorem mul_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oA oB oC : K} {n
 /-- The `SET_CONSTANT` row of an execution sends the `SET_CONSTANT` messages: its one read carries
 the limbs of the immediate. -/
 theorem set_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o : K} {k : E} {next : Registers K}
-    (hexec : execute mem noHint ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K)
+    (hexec : execute mem ⟨pc, fp⟩ (.setConstant o k) = some next) (rc rbc : K)
     (data : ProverData K) :
     rowSends (opcodeComponent setTable) (Environment.fromArray (rawRow (setRowOf pc fp o k rc rbc)) data) =
       sendsOf pc fp next rbc (busEntry (.setConstant o k)) [(fp * o, rc, mem.limbsAt (fp *
@@ -226,7 +232,7 @@ theorem set_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o : K} {k : E} {
 /-- The `DEREF` row of an execution sends the `DEREF` messages: the pointer cell carries
 `(p, 0)`, the target `p·o₂` the limbs of the mode's source, and the local cell its word. -/
 theorem deref_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp o1 o2 o3 : K} {mode : DerefMode}
-    {next : Registers K} (hexec : execute mem noHint ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
+    {next : Registers K} (hexec : execute mem ⟨pc, fp⟩ (.deref o1 o2 o3 mode) = some next)
     (r1 r2 r3 rbc : K) (data : ProverData K) :
     rowSends (opcodeComponent derefTable)
         (Environment.fromArray (rawRow (derefRowOf mem pc fp o1 o2 o3 mode r1 r2 r3 rbc)) data) =
@@ -279,7 +285,7 @@ the condition, destination and frame cells carry `(v, 0)` for the words in `K` t
 the pushed successor is the destination and frame when the condition is nonzero and the
 fall-through otherwise. -/
 theorem jump_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp oc od of : K} {next : Registers K}
-    (hexec : execute mem noHint ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K)
+    (hexec : execute mem ⟨pc, fp⟩ (.jump oc od of) = some next) (rc rd rf rbc : K)
     (data : ProverData K) :
     rowSends (opcodeComponent jumpTable)
         (Environment.fromArray
@@ -376,30 +382,36 @@ theorem withCnts_off (cnt : ℕ → K) : ∀ (n : ℕ) (L : List (Bool × K × V
 /-- A `KECCAK` row's reads are made as its gates say, at its addresses. -/
 theorem keccakItems_gates (r : KeccakRow K) (f : KeccakFlags) :
     (keccakItems r f).map (fun x ↦ (x.1, x.2.1)) =
-      (keccakGates f).zip (keccakAddrs r.fp r.om r.orun r.ob8 r.ocap r.oout) := rfl
+      (keccakGates f).zip (keccakAddrs r.fp r.om r.otail r.ob8 r.ocap r.oout r.ox) := rfl
 
 theorem bitK_true : bitK true = 1 := rfl
 
+/-- The write gates of a row whose input words carry the flags `f`: `outTwo + outAll` is
+`writes 1`, `outAll` is itself. -/
+theorem keccak_gates' (f : KeccakFlags) (W : Vector K 21)
+    (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k)) :
+    W[2] + W[3] = bitK (f.writes 1) ∧ W[3] = bitK f.outAll := by
+  obtain ⟨g1, g⟩ := keccak_gates f W hW
+  refine ⟨g1, (g 2 (by decide)).trans ?_⟩
+  simp [KeccakFlagBits.writes]
+
 /-- The sends of a `KECCAK` row whose flag word and counts are the flags `f`'s, and whose gates are
-its flags' bits: its state step and bytecode read, then its twenty-six reads, each gated by whether
-its flags make it. -/
-theorem keccak_sends_gated (pc fp fill1 : K) (om : Vector K 6) (orun ob8 ocap oout imm fill0 : K)
-    (L : Vector K 25) (O : Vector K 35) (W : Vector K 41) (rbc : K)
-    (f : KeccakFlags) (cnt : ℕ → K) (data : ProverData K)
-    (g0 : 1 + W[19] = bitK !f.dig) (g3 : 1 + W[7] = bitK !f.start)
-    (gw0 : W[1] + W[4] = bitK (f.writes 0)) (gw1 : W[2] + W[4] = bitK (f.writes 1))
-    (gw : W[4] = bitK f.st) :
-    rowSends (opcodeComponent keccakTable) (Environment.fromArray (rawRow (⟨pc, fp,
-        keccakFlagWord f, fill1, om, orun, ob8, ocap, oout, imm, fill0, L, O, W,
-        keccakCnt f cnt, rbc⟩ : KeccakRow K)) data) =
-      sendsOf pc fp (Registers.next ⟨pc, fp⟩) rbc (busEntry (.keccak om orun ob8 ocap oout imm f))
+its flags' bits: its state step and bytecode read, then its thirty reads, each gated by whether its
+flags make it. -/
+theorem keccak_sends_gated (pc fp fill1 : K) (om : Vector K 4) (otail ob8 ocap oout : K)
+    (ox : Vector K 2) (fill fill0 : K) (L : Vector K 25) (O : Vector K 35) (W : Vector K 21)
+    (rbc : K) (f : KeccakFlags) (cnt : ℕ → K) (data : ProverData K)
+    (g1 : W[2] + W[3] = bitK (f.writes 1)) (g3 : W[3] = bitK f.outAll) :
+    rowSends (opcodeComponent keccakTable) (Environment.fromArray (rawRow (⟨pc, fp, keccakFlagWord f, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W,
+          keccakCnt f cnt, rbc⟩ : KeccakRow K))
+        data) =
+      sendsOf pc fp (Registers.next ⟨pc, fp⟩) rbc (busEntry (.keccak om otail ob8 ocap oout ox f))
           [] ++
-        gatedSends ((withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, om, orun, ob8,
-          ocap, oout, imm, fill0, L, O, W, keccakCnt f cnt, rbc⟩ f)).map
-            fun x ↦ (bitK x.1, x.2)) := by
+        gatedSends ((withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W,
+          keccakCnt f cnt, rbc⟩ f)).map fun x ↦ (bitK x.1, x.2)) := by
   rw [rowSends_mk, keccak_sends_gen _ _ _ _ (eval_rowVar _ data)]
-  simp only [g0, g3, gw0, gw1]
-  simp only [gw]
+  simp only [g1]
+  simp only [g3]
   simp only [keccakItems, withCnts, sendsOf, gatedSends, List.map_cons, List.map_nil,
     List.flatMap_cons, List.flatMap_nil, List.append_nil, List.cons_append, List.nil_append,
     memMsgOf, bcMsgOf, busEntry, Registers.next, keccakCnt, Vector.getElem_ofFn, keccakGates,
@@ -412,14 +424,14 @@ theorem keccakItems_read {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f 
     (hv : KeccakRowValid r) (hb : KeccakBound mem r) (hw : r.fword = keccakFlagWord f) :
     ∀ x ∈ keccakItems r f, x.1 = true →
       x.2.2 = mem.limbsAt x.2.1 ∧ ∃ w, mem.read x.2.1 = some w := by
-  obtain ⟨pc, fp, F, fill1, om, orun, ob8, ocap, oout, imm, fill0, L, O, W, cn, rbc⟩ := r
+  obtain ⟨pc, fp, F, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W, cn, rbc⟩ := r
   simp only at hw
   subst hw
-  have hW : ∀ k (hk : k < 29), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
+  have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
     (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ hk)
-  obtain ⟨g0, g3, gw0, gw1, gw⟩ := keccak_gates f W hW
-  obtain ⟨-, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, w0, w1, w2, w3, w4, w5, w6, w7,
-    w8, w9, w10, w11, w12⟩ := keccak_holds_of hv hb
+  obtain ⟨g1, g3⟩ := keccak_gates' f W hW
+  obtain ⟨-, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, w0, w1,
+    w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12⟩ := keccak_holds_of hv hb
   have bit1 : ∀ {b : Bool}, b = true → bitK b = 1 := fun h ↦ by simp [h, bitK]
   have lim : ∀ {a v0 v1 : K}, mem.read a = some ⟨v0, v1⟩ →
       #v[v0, v1] = mem.limbsAt a ∧ ∃ w, mem.read a = some w :=
@@ -427,101 +439,84 @@ theorem keccakItems_read {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K} {f 
   intro x hx hx1
   simp only [keccakItems, List.mem_cons, List.not_mem_nil, or_false] at hx
   rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact lim (m0 (g0.trans (bit1 hx1)))
-  · exact lim m1
-  · exact lim m2
-  · exact lim (m3 (g3.trans (bit1 hx1)))
-  · exact lim m4
-  · exact lim m5
-  · exact lim m6
-  · exact lim m7
-  · exact lim m8
-  · exact lim m9
-  · exact lim m10
-  · exact lim m11
-  · exact lim m12
-  · exact lim (w0 (gw0.trans (bit1 hx1)))
-  · exact lim (w1 (gw1.trans (bit1 hx1)))
-  · exact lim (w2 (gw.trans (bit1 hx1)))
-  · exact lim (w3 (gw.trans (bit1 hx1)))
-  · exact lim (w4 (gw.trans (bit1 hx1)))
-  · exact lim (w5 (gw.trans (bit1 hx1)))
-  · exact lim (w6 (gw.trans (bit1 hx1)))
-  · exact lim (w7 (gw.trans (bit1 hx1)))
-  · exact lim (w8 (gw.trans (bit1 hx1)))
-  · exact lim (w9 (gw.trans (bit1 hx1)))
-  · exact lim (w10 (gw.trans (bit1 hx1)))
-  · exact lim (w11 (gw.trans (bit1 hx1)))
-  · exact lim (w12 (gw.trans (bit1 hx1)))
+    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
+    rfl
+  exacts [lim m0, lim m1, lim m2, lim m3, lim m4, lim m5, lim m6, lim m7, lim m8, lim m9, lim m10,
+    lim m11, lim m12, lim m13, lim m14, lim m15, lim m16, lim w0, lim (w1 (g1.trans (bit1 hx1))),
+    lim (w2 (g3.trans (bit1 hx1))), lim (w3 (g3.trans (bit1 hx1))),
+    lim (w4 (g3.trans (bit1 hx1))), lim (w5 (g3.trans (bit1 hx1))),
+    lim (w6 (g3.trans (bit1 hx1))), lim (w7 (g3.trans (bit1 hx1))),
+    lim (w8 (g3.trans (bit1 hx1))), lim (w9 (g3.trans (bit1 hx1))),
+    lim (w10 (g3.trans (bit1 hx1))), lim (w11 (g3.trans (bit1 hx1))),
+    lim (w12 (g3.trans (bit1 hx1)))]
 
-/-- **The `KECCAK` row of a step that executes** with its hinted value sends, up to order on every
-channel, the reads its flags make and the others as cancelled pairs. -/
-theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Vector K 6}
-    {orun ob8 ocap oout imm : K} {f : KeccakFlags} {v : Vector UInt8 18} {next : Registers K}
-    (hexec : execute mem (fun _ ↦ v) ⟨pc, fp⟩ (.keccak om orun ob8 ocap oout imm f) = some next)
+/-- **The `KECCAK` row of a step that executes** sends, up to order on every channel, the reads its
+flags make and the others as cancelled pairs. -/
+theorem keccak_exec_sends {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Vector K 4}
+    {otail ob8 ocap oout : K} {ox : Vector K 2} {f : KeccakFlags} {next : Registers K}
+    (hexec : execute mem ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout ox f) = some next)
     (cnt : ℕ → K) (rbc : K) (data : ProverData K) (n : String) :
     (chanOf n (rowSends (opcodeComponent keccakTable) (Environment.fromArray
-        (rawRow (keccakRowOfSk mem ⟨pc, fp, .keccak om orun ob8 ocap oout imm f, v⟩ om orun
-          ob8 ocap oout imm f cnt rbc)) data))).Perm
-      (chanOf n (canonSends mem ⟨pc, fp, .keccak om orun ob8 ocap oout imm f, v⟩
+        (rawRow (keccakRowOfSk mem ⟨pc, fp, .keccak om otail ob8 ocap oout ox f⟩ om otail
+          ob8 ocap oout ox f cnt rbc)) data))).Perm
+      (chanOf n (canonSends mem ⟨pc, fp, .keccak om otail ob8 ocap oout ox f⟩
         (Registers.next ⟨pc, fp⟩) cnt rbc)) := by
-  have hb := keccakRowOf_bound (v := v) hexec rfl (keccakCnt f cnt) rbc
-  have hv := keccakRowOf_valid mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc
+  have hb := keccakRowOf_bound hexec (keccakCnt f cnt) rbc
+  have hv := keccakRowOf_valid mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc
   simp only [keccakRowOfSk, canonSends, skipsOf]
-  have he : keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) 1 =
-      { keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc with
+  have he : keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) 1 =
+      { keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc with
         rbc := 1 } := rfl
   rw [he]
   have hfields :
-      pc = (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).pc ∧
-      fp = (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).fp ∧
-      om = (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).om ∧
-      orun = (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).orun ∧
-      ob8 = (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).ob8 ∧
-      ocap = (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).ocap ∧
-      oout = (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).oout ∧
-      imm = (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).imm ∧
-      rbc = (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).rbc ∧
+      pc = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).pc ∧
+      fp = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).fp ∧
+      om = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).om ∧
+      otail = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).otail ∧
+      ob8 = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).ob8 ∧
+      ocap = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).ocap ∧
+      oout = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).oout ∧
+      ox = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).ox ∧
+      rbc = (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).rbc ∧
       keccakFlagWord f =
-        (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).fword ∧
+        (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).fword ∧
       keccakCnt f cnt =
-        (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc).cnt :=
+        (keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc).cnt :=
     ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  generalize keccakRowOf mem pc fp om orun ob8 ocap oout imm f v (keccakCnt f cnt) rbc = r
+  generalize keccakRowOf mem pc fp om otail ob8 ocap oout ox f (keccakCnt f cnt) rbc = r
     at hb hv hfields ⊢
-  obtain ⟨pc', fp', F, fill1, om', orun', ob8', ocap', oout', imm', fill0, L, O, W, cn,
+  obtain ⟨pc', fp', F, fill1, om', otail', ob8', ocap', oout', ox', fill, fill0, L, O, W, cn,
     rbc'⟩ := r
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hfields
-  have hW : ∀ k (hk : k < 29), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
+  have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
     (hv.2 ⟨k, by omega⟩).trans (inputWordK_flag _ f _ hk)
-  obtain ⟨g0, g3, gw0, gw1, gw⟩ := keccak_gates f W hW
+  obtain ⟨g1, g3⟩ := keccak_gates' f W hW
   have hvals := keccakItems_read hv hb rfl
   have hP := sendsOf_gated_perm pc fp (Registers.next ⟨pc, fp⟩) rbc
-    (busEntry (.keccak om orun ob8 ocap oout imm f)) []
-    (withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, om, orun, ob8, ocap, oout, imm,
-      fill0, L, O, W, keccakCnt f cnt, rbc⟩ f))
-  refine (chanOf_perm n ((List.Perm.of_eq (keccak_sends_gated pc fp fill1 om orun ob8 ocap oout imm
-    fill0 L O W rbc f cnt data g0 g3 gw0 gw1 gw)).trans hP)).trans (List.Perm.of_eq ?_)
+    (busEntry (.keccak om otail ob8 ocap oout ox f)) []
+    (withCnts cnt 0 (keccakItems ⟨pc, fp, keccakFlagWord f, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W,
+          keccakCnt f cnt, rbc⟩ f))
+  refine (chanOf_perm n ((List.Perm.of_eq (keccak_sends_gated pc fp fill1 om otail ob8 ocap oout
+    ox fill fill0 L O W rbc f cnt data g1 g3)).trans hP)).trans (List.Perm.of_eq ?_)
   rw [List.nil_append, withCnts_on cnt mem.limbsAt 0 _ fun x hx h1 ↦ (hvals x hx h1).1,
     withCnts_off]
   simp only [readsOf, readAddrs, Nat.zero_add]
-  rw [← keccakItems_gates ⟨pc, fp, keccakFlagWord f, fill1, om, orun, ob8, ocap, oout, imm, fill0,
-    L, O, W, keccakCnt f cnt, rbc⟩ f, List.filter_map, List.map_map]
+  rw [← keccakItems_gates ⟨pc, fp, keccakFlagWord f, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W,
+          keccakCnt f cnt, rbc⟩ f, List.filter_map, List.map_map]
   rfl
 
 /-- **Every cell a `KECCAK` that executes reads is an address of the image**: the cells its row's
 gates make it read, which the bound row reads. -/
-theorem keccak_readAddrs_valid {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Vector K 6}
-    {orun ob8 ocap oout imm : K} {f : KeccakFlags} {v : Vector UInt8 18} {next : Registers K}
-    (hexec : execute mem (fun _ ↦ v) ⟨pc, fp⟩ (.keccak om orun ob8 ocap oout imm f) = some next) :
-    ∀ a ∈ readAddrs mem fp (.keccak om orun ob8 ocap oout imm f), ∃ w, mem.read a = some w := by
-  have hvals := keccakItems_read (keccakRowOf_valid mem pc fp om orun ob8 ocap oout imm f v 0 1)
-    (keccakRowOf_bound (v := v) hexec rfl 0 1) rfl
+theorem keccak_readAddrs_valid {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Vector K 4}
+    {otail ob8 ocap oout : K} {ox : Vector K 2} {f : KeccakFlags} {next : Registers K}
+    (hexec : execute mem ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout ox f) = some next) :
+    ∀ a ∈ readAddrs mem fp (.keccak om otail ob8 ocap oout ox f), ∃ w, mem.read a = some w := by
+  have hvals := keccakItems_read (keccakRowOf_valid mem pc fp om otail ob8 ocap oout ox f 0 1)
+    (keccakRowOf_bound hexec 0 1) rfl
   intro a ha
   obtain ⟨⟨b, a'⟩, hm, rfl⟩ := List.mem_map.mp ha
   obtain ⟨hz, hb⟩ := List.mem_filter.mp hm
-  have hz' : (b, a') ∈ (keccakItems (keccakRowOf mem pc fp om orun ob8 ocap oout imm f v 0 1)
+  have hz' : (b, a') ∈ (keccakItems (keccakRowOf mem pc fp om otail ob8 ocap oout ox f 0 1)
       f).map (fun x ↦ (x.1, x.2.1)) := by
     rw [keccakItems_gates]
     exact hz
@@ -531,11 +526,12 @@ theorem keccak_readAddrs_valid {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om
 
 /-! ## Every cell an instruction reads is an address -/
 
-/-- Every cell an executing instruction other than `KECCAK` reads is an address of the image: the
-execution reads it (`*_refines_iff`, the bindings and the result cell). -/
+/-- Every cell an executing instruction reads is an address of the image: the execution reads it
+(`*_refines_iff`, the bindings and the result cell; for a `KECCAK`, the cells its flags make it
+read or write, which its row reads). -/
 theorem readAddrs_valid_of_exec {κ : ℕ} {mem : MemoryImage κ} {pc fp : K}
-    {ins : LeanIsaInstruction} {next : Registers K} (hk : ins.opcode ≠ .keccak)
-    (hexec : execute mem noHint ⟨pc, fp⟩ ins = some next) :
+    {ins : LeanIsaInstruction} {next : Registers K}
+    (hexec : execute mem ⟨pc, fp⟩ ins = some next) :
     ∀ a ∈ readAddrs mem fp ins, ∃ w, mem.read a = some w := by
   cases ins with
   | xor oA oB oC =>
@@ -564,7 +560,7 @@ theorem readAddrs_valid_of_exec {κ : ℕ} {mem : MemoryImage κ} {pc fp : K}
     simp only [readAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro a (rfl | rfl | rfl)
     exacts [⟨_, hc⟩, ⟨_, hd⟩, ⟨_, hf⟩]
-  | keccak => exact absurd rfl hk
+  | keccak => exact keccak_readAddrs_valid hexec
 /-! ## The row of an instruction -/
 
 /-- The table of each opcode, in the ensemble's order (`leanIsaEnsemble`). -/
@@ -588,8 +584,7 @@ def opWidth : Opcode → ℕ
 
 /-- The raw row of a skeleton over the image `mem`: the typed row of its instruction's table with
 the read counts `cnt` (positionally, in the order the circuit reads; a `KECCAK`'s by `keccakCnt`)
-and the bytecode count `rbc`; for `JUMP` the honest inverse and indicator of the condition, for
-`KECCAK` its hinted value. -/
+and the bytecode count `rbc`; for `JUMP` the honest inverse and indicator of the condition. -/
 noncomputable def rowOf {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : ℕ → K) (rbc : K) :
     Array K :=
   match sk.ins with
@@ -602,8 +597,8 @@ noncomputable def rowOf {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : ℕ
       jumpRaw (jumpRowOf mem sk.pc sk.fp oc od of (cnt 0) (cnt 1) (cnt 2) rbc)
         (if (mem.limbsAt (sk.fp * oc))[0] = 0 then 0 else ((mem.limbsAt (sk.fp * oc))[0])⁻¹)
         (if (mem.limbsAt (sk.fp * oc))[0] = 0 then 0 else 1)
-  | .keccak om orun ob8 ocap oout imm f =>
-      rawRow (keccakRowOfSk mem sk om orun ob8 ocap oout imm f cnt rbc)
+  | .keccak om otail ob8 ocap oout ox f =>
+      rawRow (keccakRowOfSk mem sk om otail ob8 ocap oout ox f cnt rbc)
 
 /-- The raw row of a skeleton has the width of its table. -/
 theorem rowOf_size {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : ℕ → K) (rbc : K) :
@@ -611,58 +606,47 @@ theorem rowOf_size {κ : ℕ} (mem : MemoryImage κ) (sk : Skel) (cnt : ℕ → 
   unfold rowOf
   split <;> simp_all [opWidth, LeanIsaInstruction.opcode, rawRow_size, jumpRaw]
 
-/-- A step but a `KECCAK` reads no hinted value: it executes as with none. -/
-theorem execute_noHint {κ : ℕ} {mem : MemoryImage κ} {free : Registers K → Vector UInt8 18}
-    {r : Registers K} {ins : LeanIsaInstruction} (h : ins.opcode ≠ .keccak) :
-    execute mem free r ins = execute mem noHint r ins :=
-  executeWith_free_irrel _ _ _ _ h
-
 /-- **The row of an executing instruction sends `canonSends`**, on every channel up to order: if
 the program fetches its instruction at its counter and the instruction executes from its state to
-`next` with the skeleton's hinted value, its row, in its table, sends the state step to `next`, the
+`next`, its row, in its table, sends the state step to `next`, the
 bytecode read of its entry, the reads of the cells it reads with the counts `cnt` and its
 cancelled pairs. -/
 theorem rowOf_sends {κ : ℕ} {mem : MemoryImage κ} {sk : Skel} {next : Registers K}
-    (hexec : execute mem (fun _ ↦ sk.hint) sk.regs sk.ins = some next)
+    (hexec : execute mem sk.regs sk.ins = some next)
     (cnt : ℕ → K) (rbc : K) (data : ProverData K) (n : String) :
     (chanOf n (rowSends (opComponent sk.ins.opcode)
         (Environment.fromArray (rowOf mem sk cnt rbc) data))).Perm
       (chanOf n (canonSends mem sk next cnt rbc)) := by
-  obtain ⟨pc, fp, ins, v⟩ := sk
+  obtain ⟨pc, fp, ins⟩ := sk
   simp only [Skel.regs] at hexec
   cases ins with
   | xor oA oB oC =>
-    rw [execute_noHint (by simp [LeanIsaInstruction.opcode])] at hexec
     refine List.Perm.of_eq (congrArg _ ?_)
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [xor_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]
   | mulNative oA oB oC =>
-    rw [execute_noHint (by simp [LeanIsaInstruction.opcode])] at hexec
     refine List.Perm.of_eq (congrArg _ ?_)
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [mul_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]
   | setConstant o k =>
-    rw [execute_noHint (by simp [LeanIsaInstruction.opcode])] at hexec
     refine List.Perm.of_eq (congrArg _ ?_)
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [set_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]
   | deref o1 o2 o3 mode =>
-    rw [execute_noHint (by simp [LeanIsaInstruction.opcode])] at hexec
     refine List.Perm.of_eq (congrArg _ ?_)
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [deref_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]
   | jump oc od of =>
-    rw [execute_noHint (by simp [LeanIsaInstruction.opcode])] at hexec
     refine List.Perm.of_eq (congrArg _ ?_)
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     rw [jump_exec_sends hexec]
     simp [canonSends, readsOf, readAddrs, skipsOf, skipSends]
-  | keccak om orun ob8 ocap oout imm f =>
-    obtain ⟨-, -, -, -, rfl, -⟩ := keccak_exec_facts hexec
+  | keccak om otail ob8 ocap oout ox f =>
+    obtain ⟨-, -, -, -, rfl, -, -⟩ := keccak_exec_facts hexec
     simp only [LeanIsaInstruction.opcode, opComponent, rowOf]
     exact keccak_exec_sends hexec cnt rbc data n
 

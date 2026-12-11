@@ -15,8 +15,8 @@ import Mathlib.Data.Nat.Notation
 /-!
 # The skeletons of a run
 
-A row of an arithmetization table is a state and the instruction fetched at it, with the hinted
-value the step takes. `Skel` is that triple, before any column is built from it: the witness of `Completeness.Witness` builds each table's rows
+A row of an arithmetization table is a state and the instruction fetched at it. `Skel` is that pair,
+before any column is built from it: the witness of `Completeness.Witness` builds each table's rows
 from the skeletons of its opcode. The skeletons of a run are its states stepped from, the final
 state dropped (`Execution.runSkels`), and a table's rows are those of its opcode (`Skel.count`,
 `Execution.runRows`). The witness has no other rows: the rows of a table past its count are the
@@ -27,8 +27,8 @@ namespace LeanVM.Semantics
 
 open LeanVM.Parameters
 
-/-- The skeleton of a table row: the program counter and frame pointer it is stepped from, the
-instruction fetched there, and the hinted value the step takes (read by a `KECCAK` alone). -/
+/-- The skeleton of a table row: the program counter and frame pointer it is stepped from, and the
+instruction fetched there. -/
 structure Skel where
   /-- The program counter of the state. -/
   pc : K
@@ -36,22 +36,14 @@ structure Skel where
   fp : K
   /-- The instruction fetched at `pc`. -/
   ins : LeanIsaInstruction
-  /-- The hinted value of the step. -/
-  hint : Vector UInt8 18 := Vector.replicate 18 0
 
 /-- The state a skeleton is stepped from. -/
 def Skel.regs (s : Skel) : Registers K := ⟨s.pc, s.fp⟩
 
-/-- The skeleton of the state `r` with the instruction `ins` fetched there, with the trace's hinted
-value at `r`. -/
-def Execution.skelOf {prog : LeanIsaProgram} (t : Execution prog) (r : Registers K)
-    (ins : LeanIsaInstruction) : Skel :=
-  ⟨r.pc, r.fp, ins, t.keccakFreeAt r⟩
-
 /-- The skeletons of the run: the states stepped from, the final state dropped, each with the
-instruction fetched there and the trace's hinted value. -/
+instruction fetched there. -/
 noncomputable def Execution.runSkels {prog : LeanIsaProgram} (t : Execution prog) : List Skel :=
-  t.regs.dropLast.filterMap fun r ↦ (prog.fetch r.pc).map (t.skelOf r)
+  t.regs.dropLast.filterMap fun r ↦ (prog.fetch r.pc).map fun ins ↦ ⟨r.pc, r.fp, ins⟩
 
 /-- The rows of table `op` among the skeletons: those whose instruction has its opcode. -/
 def Skel.onTable (op : Opcode) (l : List Skel) : List Skel :=
@@ -77,11 +69,11 @@ theorem Execution.count_runSkels {prog : LeanIsaProgram} (t : Execution prog) (o
     cases hf : prog.fetch r.pc with
     | none => simpa [List.filterMap_cons, List.filter_cons, hf] using ih
     | some ins =>
-      by_cases ho : ins.opcode = op <;> simp [hf, ho, ih, Execution.skelOf]
+      by_cases ho : ins.opcode = op <;> simp [hf, ho, ih]
 
 /-- No table has more rows than the run has steps. -/
 theorem Execution.runRows_le_steps {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K}
-    (h : run prog t.memory t.keccakFreeAt t.stepCount Registers.initial = some rf) (op : Opcode) :
+    (h : run prog t.memory t.stepCount Registers.initial = some rf) (op : Opcode) :
     t.runRows op ≤ t.stepCount := by
   unfold Execution.runRows
   refine Nat.le_trans (List.length_filter_le _ _) ?_
@@ -90,11 +82,9 @@ theorem Execution.runRows_le_steps {prog : LeanIsaProgram} {t : Execution prog} 
 
 /-- Along a run that succeeds, `opcodeCountInRun` counts the states stepped from whose fetched instruction
 has opcode `op`. -/
-theorem runCount_eq_length {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} (op : Opcode) {n : ℕ} {r rf : Registers K}
-    (h : run prog L free n r = some rf) :
-    opcodeCountInRun prog L free op n r =
-      (((List.range n).filterMap fun m ↦ run prog L free m r).filter
+theorem runCount_eq_length {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} (op : Opcode) {n : ℕ}
+    {r rf : Registers K} (h : run prog L n r = some rf) :
+    opcodeCountInRun prog L op n r = (((List.range n).filterMap fun m ↦ run prog L m r).filter
       fun r₁ ↦ (prog.fetch r₁.pc).map LeanIsaInstruction.opcode = some op).length := by
   induction n generalizing r with
   | zero => rfl
@@ -106,8 +96,8 @@ theorem runCount_eq_length {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage �
       cases hf : prog.fetch r.pc with
       | none => rw [step_eq_none_of_fetch_eq_none hf] at hs; exact absurd hs (by simp)
       | some ins => exact ⟨ins, rfl⟩
-    have htail : ((List.range n).map Nat.succ).filterMap (fun m ↦ run prog L free m r) =
-        (List.range n).filterMap fun m ↦ run prog L free m r' := by
+    have htail : ((List.range n).map Nat.succ).filterMap (fun m ↦ run prog L m r) =
+        (List.range n).filterMap fun m ↦ run prog L m r' := by
       rw [List.filterMap_map]
       congr 1
       funext m
@@ -118,7 +108,7 @@ theorem runCount_eq_length {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage �
 
 /-- The instructions of an opcode an execution executes are the rows of its table. -/
 theorem Execution.count_eq_runRows {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K}
-    (h : run prog t.memory t.keccakFreeAt t.stepCount Registers.initial = some rf) (op : Opcode) :
+    (h : run prog t.memory t.stepCount Registers.initial = some rf) (op : Opcode) :
     t.opcodeCount op = t.runRows op := by
   unfold Execution.opcodeCount Execution.runRows Execution.regs
   rw [List.range_succ, List.filterMap_append]

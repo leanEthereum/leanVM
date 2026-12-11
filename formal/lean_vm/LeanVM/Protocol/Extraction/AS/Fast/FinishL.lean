@@ -13,10 +13,9 @@ The fast form of the finish with the trace's first `kn` rounds known (`finishLL`
 `AS/FinishL.lean`), every table in one dictionary holding the transcript's replay: its preimage
 index (`preIndexD`, table `tagPre`), the words read from it (`wordsGoD`), the descent with
 erasure decoding (`descTraceFL (erasureDecWith ht dc)`, its tables `ht`, `dc` built once), and the
-candidate run on the address tables `tagMem`, `tagCode` and the hinted values' index `tagFree`
-(`candidateD`) (`finishFL`).
+candidate run on the address tables `tagMem`, `tagCode` (`candidateD`) (`finishFL`).
 **`finishFL_eq`**: on a dictionary simulating the transcript's replay (`Sim`, `WF`) whose
-preimage, address and hinted values' tables are empty, the fast finish is `finishLL`. The descent's equality needs an admissible shape (`descTraceFL_eq`), which the
+preimage and address tables are empty, the fast finish is `finishLL`. The descent's equality needs an admissible shape (`descTraceFL_eq`), which the
 sizes' check gives wherever the descent runs (`admissible_of_decSizesL`).
 -/
 
@@ -74,8 +73,7 @@ theorem wordsGoD_preIndexD (qs : List (PermutationQuery KeccakState × KeccakSta
 theorem finishFL_eq (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) {d : Dict} {n : ℕ}
     (hS : ∀ B, Sim B (qs.foldl (ReplayFast.step B) ReplayFast.init) d n) (hW : WF d n)
-    (hp : Fresh d tagPre) (hm : Fresh d tagMem) (hc : Fresh d tagCode) (hf : Fresh d tagFree)
-    (kn : ℕ) (lay : LayoutLite)
+    (hp : Fresh d tagPre) (hm : Fresh d tagMem) (hc : Fresh d tagCode) (kn : ℕ) (lay : LayoutLite)
     (ρ : ℕ) (tr : WhirTrace) (roots : List (Digest256 × ℕ × ℕ × ℕ))
     (hadm : Whir.Admissible lay.stackLog ρ) :
     (finishFL prog input hatTable derivConsts KConsts.std d n kn lay ρ tr roots).2 =
@@ -92,7 +90,7 @@ theorem finishFL_eq (prog : LeanIsaProgram) (input : PublicInput)
       simp only [Option.bind_some]
       split_ifs
       · exact candidateD_eq (hk.fresh (by decide) (by decide) hm)
-          (hk.fresh (by decide) (by decide) hc) (hk.fresh (by decide) (by decide) hf) _ _ _ _
+          (hk.fresh (by decide) (by decide) hc) _ _ _ _
       · rfl
   · rfl
 

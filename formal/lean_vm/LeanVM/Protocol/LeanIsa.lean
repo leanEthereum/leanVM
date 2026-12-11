@@ -51,10 +51,10 @@ parties, `Coord.known`; `Program::stacked_bytecode`, `crates/isa/src/program.rs`
 verifier's (`idxColumn`), as the Rust's `Coord::Index` is.
 
 **The stack** (`crates/lean_vm_core/src/witness.rs`). Every committed column has a
-log-size, its table's; the `KECCAK` table's columns `0 … 13` and `16 … 116` have none
+log-size, its table's; the `KECCAK` table's columns `0 … 13` and `16 … 96` have none
 (`IsVirtual`: the fourteen columns riding `QKECCAK`'s spare slots, the twenty-five input lanes, and
-the derived columns; `keccakCommitted`, `Statement/Verifier/Layout.lean`), so `43` of its `144`
-columns are committed, `29` of them in blocks of their own. The committed columns, in global order,
+the derived columns; `keccakCommitted`, `Statement/Verifier/Layout.lean`), so `47` of its `128`
+columns are committed, `33` of them in blocks of their own. The committed columns, in global order,
 are sorted by log-size, largest first, ties in global order (`stackOffsets`), and laid end to end
 at aligned offsets (`Blocks.layout`); the stack has `μ = max(⌈log₂ total⌉, 16)` variables. Input
 lane `l` of the `KECCAK` table is read at slot `l` of `QKECCAK`, and its columns `0 … 13` at slots
@@ -261,7 +261,7 @@ def bfcntCol : Col := ⟨⟨1, by decide⟩, ⟨0, by decide⟩⟩
 def keccakCol : Col := ⟨⟨2, by decide⟩, ⟨0, by decide⟩⟩
 
 /-- The `KECCAK` table has a hundred and forty-four columns. -/
-theorem width_keccak : width (opIdx 5) = 144 := by decide +kernel
+theorem width_keccak : width (opIdx 5) = 128 := by decide +kernel
 
 /-- Input lane `l` of the `KECCAK` table: its column `16 + l`. -/
 def inCol (l : Fin 25) : Col := ⟨opIdx 5, ⟨16 + l, by rw [width_keccak]; omega⟩⟩
@@ -272,7 +272,7 @@ def outCol (w : Fin 35) : Col := ⟨opIdx 5, ⟨41 + w, by rw [width_keccak]; om
 
 /-- Input word `v` (`inputWords`: the flag bits, then the bit-level words of the input lanes and
 `fill1`): the `KECCAK` table's column `76 + v`. -/
-def inwCol (v : Fin 41) : Col := ⟨opIdx 5, ⟨76 + v, by rw [width_keccak]; omega⟩⟩
+def inwCol (v : Fin 21) : Col := ⟨opIdx 5, ⟨76 + v, by rw [width_keccak]; omega⟩⟩
 
 /-- The column is a `KECCAK` input lane, one of `QKECCAK`'s slots (`KECCAK_IN`,
 `crates/verifier/src/layout.rs`). -/
@@ -289,14 +289,14 @@ instance (c : Col) : Decidable (IsSpare c) := inferInstanceAs (Decidable (_ ∧ 
 
 /-- The column has no block of its own: a column riding a spare slot of `QKECCAK` (`0 … 13`), an
 input lane (`16 … 40`), or a column derived from the stack, the output words and the input words
-(`41 … 116`). -/
+(`41 … 96`). -/
 def IsVirtual (c : Col) : Prop :=
-  c.1 = opIdx 5 ∧ (c.2.val < 14 ∨ 16 ≤ c.2.val ∧ c.2.val < 117)
+  c.1 = opIdx 5 ∧ (c.2.val < 14 ∨ 16 ≤ c.2.val ∧ c.2.val < 97)
 
 instance (c : Col) : Decidable (IsVirtual c) := inferInstanceAs (Decidable (_ ∧ _))
 
 /-- The column is derived from the stack: a `KECCAK` output word or input word. -/
-def IsDerived (c : Col) : Prop := c.1 = opIdx 5 ∧ 41 ≤ c.2.val ∧ c.2.val < 117
+def IsDerived (c : Col) : Prop := c.1 = opIdx 5 ∧ 41 ≤ c.2.val ∧ c.2.val < 97
 
 instance (c : Col) : Decidable (IsDerived c) := inferInstanceAs (Decidable (_ ∧ _))
 
@@ -471,7 +471,7 @@ def outWordsOf (S : KeccakState) : Vector K 35 :=
 
 /-- The input words of a row (`inputWords`: the flag bits of `F`, then the bit-level words of its
 input lanes and `fill1`), as `K` words. -/
-def inWordsOf (S : KeccakState) (F fill1 : K) : Vector K 41 :=
+def inWordsOf (S : KeccakState) (F fill1 : K) : Vector K 21 :=
   Vector.ofFn fun v ↦ K.ofBits ((Verifier.inputWords S F.lane fill1.lane).getD v 0).toNat
 
 /-- The output words of step `x`: those of the last twelve rounds of Keccak-f[1600]
@@ -483,7 +483,7 @@ def outWords (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : Vector K 3
 
 /-- The input words of step `x`: of its input lanes (slots `0 … 24`), `F` (slot `52`) and `fill1`
 (slot `53`). -/
-def inWords (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : Vector K 41 :=
+def inWords (q : Column (leanIsaμ prog s)) (x : Fin (2 ^ s.τ 5)) : Vector K 21 :=
   inWordsOf (inState prog s q x) (slotWord prog s q Verifier.flagSlot x)
     (slotWord prog s q Verifier.fillSlot x)
 
@@ -569,12 +569,12 @@ theorem laneState_zero : laneState (fun _ ↦ 0) = Vector.replicate 25 0 := by
 
 /-- The `KECCAK` padding row, column by column: the output words hold those of Keccak-f[1600] of
 the zero state, every other column zero. -/
-theorem padRowK_keccak_getD (i : ℕ) (hi : i < 144) :
+theorem padRowK_keccak_getD (i : ℕ) (hi : i < 128) :
     (padRowK (Verifier.tables.getD 5 default)).getD i 0 =
       if h : 41 ≤ i ∧ i < 76 then
         (outWordsOf (keccakF1600 (laneState fun _ ↦ 0)))[i - 41]'(by omega)
       else 0 := by
-  have hw : (Verifier.tables.getD 5 default).width = 144 := by decide +kernel
+  have hw : (Verifier.tables.getD 5 default).width = 128 := by decide +kernel
   have ho : (Verifier.tables.getD 5 default).opcode = Verifier.opKeccak := rfl
   have hn : Verifier.keccakOutputWords = 35 := rfl
   rw [padRowK, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega),

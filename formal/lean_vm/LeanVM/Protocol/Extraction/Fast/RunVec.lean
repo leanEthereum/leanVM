@@ -13,7 +13,7 @@ registers with `Registers.final prog` at every step. Here the same search for a 
 * `memoryVec`: the `2^κ` memory words as a vector, the three placement offsets computed once
   (`memoryVec_get`: its entries are `memoryImage`'s);
 * `stepVec`, `haltLoopVec`: `stepTable`, `haltLoopTable` reading the vector, with the final
-  registers `fin` an argument, computed once (`haltLoopVec_eq`), and the hinted values `free`;
+  registers `fin` an argument, computed once (`haltLoopVec_eq`);
 * `candidateExecutionVec`: the public boundary checked first, on the two words it reads
   (`boundaryOfStack`), the memory vector built and the halting loop run only when it holds
   (`candidateExecutionVec_eq`, through `filter_boundaryOK_map`);
@@ -57,15 +57,6 @@ theorem memoryImageLite_layoutLite (layout : Verifier.Layout) {μ : ℕ} (q : Ve
     memoryImageLite (layoutLite layout) q = memoryImage layout q :=
   rfl
 
-/-- `keccakFreeOf` on the lighter layout. -/
-@[expose] def keccakFreeLite (layout : LayoutLite) {μ : ℕ} (q : Vector K (2 ^ μ)) :
-    List (Registers K × Vector UInt8 18) :=
-  (List.range layout.keccakRows).map (keccakStackRow q fun c ↦ (layout.placement c).index)
-
-theorem keccakFreeLite_layoutLite (layout : Verifier.Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) :
-    keccakFreeLite (layoutLite layout) q = keccakFreeOf layout q :=
-  rfl
-
 /-- `stepCap` on the lighter layout. -/
 @[expose] def stepCapLite (layout : LayoutLite) : ℕ :=
   (layout.tableLogHeights.map (2 ^ ·)).sum + 2 ^ layout.logMemory + 2 ^ layout.logBytecode
@@ -94,40 +85,38 @@ theorem memoryVec_get_eq (layout : LayoutLite) {μ : ℕ} (q : Vector K (2 ^ μ)
 
 /-- `stepTable`, reading the memory vector. -/
 @[expose] def stepVec (memT codeT : Array (ℕ × ℕ)) (prog : LeanIsaProgram) {κ : ℕ}
-    (mem : Vector E (2 ^ κ)) (free : Registers K → Vector UInt8 18) (r : Registers K) :
-    Option (Registers K) :=
+    (mem : Vector E (2 ^ κ)) (r : Registers K) : Option (Registers K) :=
   (gLogTable codeT prog.logSize r.pc).map prog.instructions >>=
-    executeWith (fun a ↦ (gLogTable memT κ a).map mem.get) free r
+    executeWith (fun a ↦ (gLogTable memT κ a).map mem.get) r
 
 theorem stepVec_eq (memT codeT : Array (ℕ × ℕ)) (prog : LeanIsaProgram) {κ : ℕ}
-    (mem : Vector E (2 ^ κ)) (free : Registers K → Vector UInt8 18) (r : Registers K) :
-    stepVec memT codeT prog mem free r = stepTable memT codeT prog mem.get free r :=
+    (mem : Vector E (2 ^ κ)) (r : Registers K) :
+    stepVec memT codeT prog mem r = stepTable memT codeT prog mem.get r :=
   rfl
 
 /-- `haltLoopTable`, reading the memory vector, with the final registers `fin` given. -/
 @[expose] def haltLoopVec (memT codeT : Array (ℕ × ℕ)) (prog : LeanIsaProgram) {κ : ℕ}
-    (mem : Vector E (2 ^ κ)) (free : Registers K → Vector UInt8 18) (fin : Registers K) :
-    ℕ → ℕ → Registers K → Option ℕ
+    (mem : Vector E (2 ^ κ)) (fin : Registers K) : ℕ → ℕ → Registers K → Option ℕ
   | 0, n, r => if r = fin then some n else none
   | fuel + 1, n, r =>
     if r = fin then some n
     else
-      match stepVec memT codeT prog mem free r with
+      match stepVec memT codeT prog mem r with
       | none => none
-      | some r' => haltLoopVec memT codeT prog mem free fin fuel (n + 1) r'
+      | some r' => haltLoopVec memT codeT prog mem fin fuel (n + 1) r'
 
 theorem haltLoopVec_eq (memT codeT : Array (ℕ × ℕ)) (prog : LeanIsaProgram) {κ : ℕ}
-    (mem : Vector E (2 ^ κ)) (free : Registers K → Vector UInt8 18) :
-    ∀ fuel n r, haltLoopVec memT codeT prog mem free (Registers.final prog) fuel n r =
-      haltLoopTable memT codeT prog mem.get free fuel n r
+    (mem : Vector E (2 ^ κ)) :
+    ∀ fuel n r, haltLoopVec memT codeT prog mem (Registers.final prog) fuel n r =
+      haltLoopTable memT codeT prog mem.get fuel n r
   | 0, n, r => rfl
   | fuel + 1, n, r => by
     rw [haltLoopVec, haltLoopTable, stepVec_eq]
     split
     · rfl
-    · cases stepTable memT codeT prog mem.get free r with
+    · cases stepTable memT codeT prog mem.get r with
       | none => rfl
-      | some r' => exact haltLoopVec_eq memT codeT prog mem free fuel (n + 1) r'
+      | some r' => exact haltLoopVec_eq memT codeT prog mem fuel (n + 1) r'
 
 /-! ## The public boundary, first -/
 
@@ -145,11 +134,11 @@ words `0` and `1`, not the number of steps. -/
 boundary of the stack, then running. -/
 theorem filter_boundaryOK_map {prog : LeanIsaProgram} (input : PublicInput) (layout :
     Verifier.Layout)
-    {μ : ℕ} (q : Vector K (2 ^ μ)) (o : Option ℕ) (rows : List (Registers K × Vector UInt8 18)) :
-    (o.map fun n ↦ (⟨layout.logMemory, memoryImage layout q, n, rows⟩ : Execution prog)).filter
+    {μ : ℕ} (q : Vector K (2 ^ μ)) (o : Option ℕ) :
+    (o.map fun n ↦ (⟨layout.logMemory, memoryImage layout q, n⟩ : Execution prog)).filter
         (boundaryOK input) =
       if boundaryOfStack input (layoutLite layout) q then
-        o.map fun n ↦ (⟨layout.logMemory, memoryImage layout q, n, rows⟩ : Execution prog)
+        o.map fun n ↦ (⟨layout.logMemory, memoryImage layout q, n⟩ : Execution prog)
       else none := by
   cases o with
   | none =>
@@ -183,9 +172,8 @@ vector built and the halting loop run, from the final registers `fin` and the st
     (q : Vector K (2 ^ μ)) : Option (Execution prog) :=
   if boundaryOfStack input layout q then
     let mem := memoryVec layout q
-    let rows := keccakFreeLite layout q
-    (haltLoopVec memT codeT prog mem (freeAt rows) fin cap 0 Registers.initial).map
-      fun n ↦ ⟨layout.logMemory, mem.get, n, rows⟩
+    (haltLoopVec memT codeT prog mem fin cap 0 Registers.initial).map
+      fun n ↦ ⟨layout.logMemory, mem.get, n⟩
   else none
 
 theorem candidateExecutionVec_eq (memT codeT : Array (ℕ × ℕ)) (prog : LeanIsaProgram)
@@ -194,8 +182,7 @@ theorem candidateExecutionVec_eq (memT codeT : Array (ℕ × ℕ)) (prog : LeanI
         (stepCap layout) q =
       candidateExecutionTable memT codeT prog input layout q := by
   rewrite [candidateExecutionTable, filter_boundaryOK_map, candidateExecutionVec]
-  simp only [haltLoopVec_eq, memoryVec_get_eq, memoryImageLite_layoutLite,
-    keccakFreeLite_layoutLite]
+  simp only [haltLoopVec_eq, memoryVec_get_eq, memoryImageLite_layoutLite]
   rfl
 
 /-- **The search over the stacks**: the address tables, the final registers and the step cap

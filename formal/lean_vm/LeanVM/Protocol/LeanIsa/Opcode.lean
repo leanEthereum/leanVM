@@ -92,7 +92,7 @@ def countCols : Fin 6 → List ℕ
   | 2 => [5, 6]
   | 3 => [10, 11, 12, 13]
   | 4 => [8, 9, 10, 11]
-  | 5 => (List.range 27).map (117 + ·)
+  | 5 => (List.range 31).map (97 + ·)
 
 /-- What the kernel decides of opcode table `t`: its constraints and its messages have degree at
 most two, its messages read within its width, it has no more count columns than push flushes and

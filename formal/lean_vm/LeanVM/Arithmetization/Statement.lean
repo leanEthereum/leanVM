@@ -246,7 +246,7 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
     · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 3 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw] ⊆ _
       simp [List.subset_def]
-    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 26 MemPull.toRaw ++
+    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 30 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw, MemPull.toRaw] ⊆ _
       simp [List.subset_def]
     · show [MemPull.toRaw] ++ [MemPush.toRaw] ⊆ _
@@ -485,7 +485,7 @@ pairs. -/
 theorem assignmentRepresents_image {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     {t : Execution prog} (h : AssignmentRepresents w t) :
     imageOf w.data = ⟨t.logMemorySize, t.memory⟩ := by
-  obtain ⟨κ, image, steps, rows⟩ := t
+  obtain ⟨κ, image, steps⟩ := t
   obtain ⟨hκ, himage, -⟩ := h
   revert hκ himage
   generalize imageOf w.data = s

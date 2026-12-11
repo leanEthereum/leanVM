@@ -254,7 +254,7 @@ theorem column_outCol (w : Fin 35) (x : Fin (2 ^ s.τ 5)) :
 /-- **The input words are words of the input slots, `F` and `fill1`**: cell `x` of input word `v`
 is word `v` of the state the region's slots `0 … 24` hold at step `x`, its slot `52` and its slot
 `53`. -/
-theorem column_inwCol (v : Fin 41) (x : Fin (2 ^ s.τ 5)) :
+theorem column_inwCol (v : Fin 21) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (inwCol v)).values.get x =
       (inWordsOf ((keccakRegion prog s).state
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 0 x)
