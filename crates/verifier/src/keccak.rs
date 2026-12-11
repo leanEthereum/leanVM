@@ -479,7 +479,8 @@ pub(crate) fn verify_keccak(
             && shape.log_steps >= PACK_BITS,
         VerifierError::AnnouncedTableSizes,
     )?;
-    // The first claim, at a random segment, is multilinear in it.
+    // The first claim, at a random segment, is multilinear in it. In `verify_execution` the segment challenge
+    // closes the verifier message of the word challenges, whose grind `lib.rs`'s const assert bounds.
     let segment_bits = log2_ceil(shape.segments() as u64);
     transcript.grind_check(grinding_bits(segment_bits as u128))?;
     let segment = transcript.samples(segment_bits);

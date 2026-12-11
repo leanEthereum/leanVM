@@ -184,11 +184,11 @@ impl LeanXmssExpandedSecretKey {
         out
     }
 
-    /// Loads a key from its seed, its public key and the bytes of [`Self::cache_to_bytes`].
-    /// `None` if the bytes do not match the key.
+    /// Loads a key from its seed, its public key and the bytes of [`Self::cache_to_bytes`]: `None` on a mismatch.
     ///
-    /// The stored level must hash to the public key's root, and the range must give its public
-    /// parameter. The levels below are recomputed from the seed, so a loaded key signs as a built one.
+    /// The stored level must hash to the public key's root and the range must give its public parameter; the levels
+    /// below are recomputed from the seed. `public_key` must be authentic, never a copy beside the cache: nothing
+    /// ties its root to the seed, and a forged root and cache make the key sign again at a one-time key it used.
     pub fn from_cache_bytes(key_seed: &SecretKey, public_key: &LeanXmssPublicKey, bytes: &[u8]) -> Option<Self> {
         let (first, rest) = bytes.split_first_chunk()?;
         let (last, cached) = rest.split_first_chunk()?;

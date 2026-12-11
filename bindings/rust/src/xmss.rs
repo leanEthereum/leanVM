@@ -202,8 +202,9 @@ impl SecretKey {
     /// Loads a key, pruned or not, from its seed, its public key and the bytes of
     /// [`Self::cache_to_bytes`], building no tree.
     ///
-    /// The cache is checked against the public key, cheaply: a loaded key signs exactly as a
-    /// built one, whatever the bytes' source.
+    /// The cache is checked against the public key, cheaply. `public_key` must be authentic, never
+    /// a copy stored beside the cache: nothing ties its root to the seed, and a forged root and cache
+    /// make the key sign again at a one-time key it already used.
     ///
     /// # Errors
     ///

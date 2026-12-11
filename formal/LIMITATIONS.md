@@ -13,6 +13,7 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 - leanXMSS's theorem is about the specification's key, one tree over all `2^32` one-time keys. A pruned key (a range of leaf indices, the subtrees outside it replaced by random surrogate nodes) is not the statement's scheme.
 - Each signature scheme's unforgeability game has one key (`Statement/SufCma.lean`, `forgeryGame`). Several keys of one seed, as pruned leanXMSS keys allow, are not covered.
 - Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
+- leanSPHINCS's end statement covers a key's first 340,000 signatures (`Sphincs.signatureLimit`), and nothing counts them: past the limit the signer keeps signing and the theorem says nothing.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
 - Guest completeness is proved only within the deployed capacities (16 children, `2^16` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
