@@ -1,6 +1,5 @@
 import Statement.LeanVmGuest
 import LeanVMTests.Spec.NodeVectors
-import LeanVMTests.Semantics.KeccakRows
 
 /-!
 # Tests: a claim's cells and the guest decoder's input
@@ -14,17 +13,16 @@ Witnesses for `Statement/LeanVmGuest.lean`:
 * the cells determine the claim: both schemes' claims of the vectors are read back from their cells
   (`recoverXmss`, `recoverSphincs`);
 * `SignatureClaimsHeld`'s other cells: no claim's cells are other cells (`NoneHas`), and a
-  leanXMSS claim's cells with the first cell's low limb set are, holding a declared claim with no
+  leanXMSS claim's cells with the second cell's high limb set are, holding a declared claim with no
   signature;
-* `encodeGuestWitnessDecoderInput` on an execution of one `KECCAK` row: its table as twenty numbers
-  a row, and `CostMachine.decodeExecution` reading the execution back from the input after the
-  program.
+* `encodeGuestWitnessDecoderInput` on an execution of one step: its numbers, and
+  `CostMachine.decodeExecution` reading the execution back from the input after the program.
 -/
 
 namespace LeanVMTests.Guest.Inputs
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Node LeanVM.CostMachine
-open LeanVMTests.Spec LeanVMTests.Semantics.KeccakRows
+open LeanVMTests.Spec
 
 /-! ## The claims' cells -/
 
@@ -92,19 +90,20 @@ theorem sphincs_claim_cells_not_other (claim : LeanSphincsClaim) :
     ¬ LeanSphincsClaim.NoneHas claim.cells :=
   fun h ↦ h claim rfl
 
-/-- A leanXMSS claim's cells with its first cell's low limb, zero in every claim's, set to `1`. -/
+/-- A leanXMSS claim's cells with its second cell's high limb, zero in every claim's, set to `1`. -/
 def otherXmssCells : List E :=
-  ⟨1, (NodeVectors.xmssCells.getD 0 0).c1⟩ :: NodeVectors.xmssCells.drop 1
+  NodeVectors.xmssCells.take 1 ++
+    ⟨(NodeVectors.xmssCells.getD 1 0).c0, 1⟩ :: NodeVectors.xmssCells.drop 2
 
-theorem otherXmssCells_first : (otherXmssCells.getD 0 0).c0 = 1 := by decide +kernel
+theorem otherXmssCells_second : (otherXmssCells.getD 1 0).c1 = 1 := by decide +kernel
 
 /-- Guards `LeanXmssClaim.NoneHas` against vacuity: cells a guest run may hash that no claim has. -/
 theorem otherXmssCells_none : LeanXmssClaim.NoneHas otherXmssCells := by
   intro claim h
-  have first : (claim.cells.getD 0 0).c0 = 0 := by
+  have second : (claim.cells.getD 1 0).c1 = 0 := by
     simp [LeanXmssClaim.cells, packedClaimCells]
-  rw [h, otherXmssCells_first] at first
-  exact absurd first (by decide +kernel)
+  rw [h, otherXmssCells_second] at second
+  exact absurd second (by decide +kernel)
 
 /-- Guards `SignatureClaimsHeld` against vacuity: a declared leanXMSS claim held by other cells
 alone, the witness's other hypotheses holding too. -/
@@ -119,34 +118,30 @@ theorem other_cells_hold (deferred : LeanVM.Protocol.Verifier.BytecodeClaim)
 
 /-! ## The decoder's input -/
 
-def tinyProgram : LeanIsaProgram :=
-  single (keccakAt 0 9 0 { odd := true, more := true, kp := true, start := true })
+def tinyProgram : LeanIsaProgram := ⟨0, by decide, ![.xor 1 1 1]⟩
 
-/-- Two words of memory, one step, one `KECCAK` row. -/
+/-- The word of limbs `lo`, `hi`. -/
+def w (lo hi : UInt64) : E := E.ofLimbs (K.ofLane lo) (K.ofLane hi)
+
+/-- Two words of memory, one step. -/
 def tinyExecution : Execution tinyProgram :=
-  ⟨1, fun i ↦ if i.val = 0 then w 1 2 else w 3 4, 1,
-    [(⟨addressOfIndex 0, addr 7⟩, sampleValue 0)]⟩
-
-/-- Guards `encodeGuestWitnessDecoderInput`'s table: its length, then a row's `pc`, `fp` and the
-hinted value's `18` bytes. -/
-theorem rows_encoded :
-    encode tinyExecution.keccakRows =
-      [1, 1, 128, 3, 20, 37, 54, 71, 88, 105, 122, 139, 156, 173, 190, 207, 224, 241, 2, 19,
-        36] := by
-  decide +kernel
+  ⟨1, fun i ↦ if i.val = 0 then w 1 2 else w 3 4, 1⟩
 
 /-- The decoder's input after the program. -/
 def executionInput : List Nat :=
   (encodeGuestWitnessDecoderInput tinyProgram tinyExecution).drop (encode tinyProgram).length
 
+/-- Guards `encodeGuestWitnessDecoderInput`'s execution: the memory's log-size, its words' limbs,
+the steps. -/
+theorem input_encoded : executionInput = [1, 1, 2, 3, 4, 1] := by
+  decide +kernel
+
 /-- Guards `decodeExecution` against `encodeGuestWitnessDecoderInput`: the input after the
-program decodes to the execution, its sizes, memory and table. -/
+program decodes to the execution, its sizes and memory. -/
 theorem decode_input :
-    (decodeExecution tinyProgram executionInput).map (fun t ↦ (t.logMemorySize, t.stepCount)) =
-        some (1, 1) ∧
-      (decodeExecution tinyProgram executionInput).map
-          (fun t ↦ (List.ofFn t.memory, t.keccakRows)) =
-        some (List.ofFn tinyExecution.memory, tinyExecution.keccakRows) := by
+    (decodeExecution tinyProgram executionInput).map
+        (fun t ↦ (t.logMemorySize, List.ofFn t.memory, t.stepCount)) =
+      some (1, List.ofFn tinyExecution.memory, 1) := by
   decide +kernel
 
 end LeanVMTests.Guest.Inputs

@@ -195,8 +195,12 @@ def loopPad : Fn where
     .callIf (.n 12) Fid.«__loop0_da_pad» [.n 14, .n 1, .n 2, .n 3],
     .ret []]
 
-/-- The flags of `openingRound`'s `KECCAK`s. -/
-def kf : LeanVM.Semantics.KeccakFlags := .ofBits { w0 := true, w1 := true }
+/-- The flags of `openingRound`'s `KECCAK`s: all thirteen cells written. -/
+def kf : LeanVM.Semantics.KeccakFlags := .ofBits { outAll := true }
+
+/-- A `KECCAK`'s seventeen read values: the nine message values, then `c` for the others (the heap
+check reads only its outputs). -/
+def kIns (m : List V) (c : V) : List V := m ++ List.replicate 8 c
 
 /-- `opening_round` as the guest had it, frozen: no guest edit changes the test. -/
 def openingRound : Fn where
@@ -220,7 +224,7 @@ def openingRound : Fn where
     .atom (.load (.n 24) (.n 5) 3) ::
     .atom (.copy (.n 25) (.n 24)) ::
     .atom (.const (.n 26) (word 0 1)) ::
-    .atom (.keccak [.n 16, .n 17, .n 19, .n 20, .n 22, .n 23, .n 25, .n 26, .n 10] (.n 11) [.n 27, .n 28, .n 29, .n 30, .n 31, .n 32, .n 33, .n 34, .n 35, .n 36, .n 37, .n 38, .n 39] 0 kf) ::
+    .atom (.keccak (kIns [.n 16, .n 17, .n 19, .n 20, .n 22, .n 23, .n 25, .n 26, .n 10] (.n 11)) [.n 27, .n 28, .n 29, .n 30, .n 31, .n 32, .n 33, .n 34, .n 35, .n 36, .n 37, .n 38, .n 39] kf) ::
     .atom (.load (.n 40) (.n 5) 4) ::
     .atom (.copy (.n 41) (.n 40)) ::
     .atom (.const (.n 42) (word 0 4)) ::
@@ -229,10 +233,10 @@ def openingRound : Fn where
     .atom (.const (.n 45) (word 0 0)) ::
     .atom (.const (.n 46) (word 0 0)) ::
     .atom (.const (.n 47) (word 0 0)) ::
-    .atom (.keccak [.n 41, .n 42, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 35] (.n 36) [.n 48, .n 49, .n 50, .n 51, .n 52, .n 53, .n 54, .n 55, .n 56, .n 57, .n 58, .n 59, .n 60] 0 kf) ::
+    .atom (.keccak (kIns [.n 41, .n 42, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 35] (.n 36)) [.n 48, .n 49, .n 50, .n 51, .n 52, .n 53, .n 54, .n 55, .n 56, .n 57, .n 58, .n 59, .n 60] kf) ::
     .call Fid.grind_check__L7 [.n 49, .n 7] [] ::
     .atom (.copy (.n 61) (.n 48)) ::
-    .atom (.keccak [.n 44, .n 44, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 56] (.n 57) [.n 62, .n 63, .n 64, .n 65, .n 66, .n 67, .n 68, .n 69, .n 70, .n 71, .n 72, .n 73, .n 74] 0 kf) ::
+    .atom (.keccak (kIns [.n 44, .n 44, .n 44, .n 44, .n 44, .n 45, .n 46, .n 47, .n 56] (.n 57)) [.n 62, .n 63, .n 64, .n 65, .n 66, .n 67, .n 68, .n 69, .n 70, .n 71, .n 72, .n 73, .n 74] kf) ::
     .atom (.copy (.n 75) (.n 62)) ::
     .atom (.load (.n 61) (.n 8) 0) ::
     .atom (.load (.n 61) (.n 9) 0) ::
