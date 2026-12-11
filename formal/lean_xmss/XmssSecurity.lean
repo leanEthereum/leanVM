@@ -4,7 +4,7 @@ public import XmssSecurity.EndRpm
 public import XmssSecurity.PackedBounds
 public import XmssSecurity.Correctness
 public import LeanXmss.PrunedCorrectness
-public import XmssSecurity.PrunedTwoHash
+public import XmssSecurity.PrunedExterior
 public import XmssSecurity.PrunedWitness
 public import XmssSecurity.PrunedHashReplay
 public import XmssSecurity.SigningFailure.Adaptive
@@ -32,13 +32,13 @@ and the authentication path.
 `LeanXmss.SigningFailure.pr_adaptive_sign_none_le` bounds signing failure after a randomized,
 adaptive choice of key, leaf and message on the shared permutation.
 
-For a contiguous range key, `LeanXmss.Pruned.pr_exteriorGameOfKey_le` bounds acceptance outside
-the range by `(q + 33)/2^144` after adaptive signing. Its SHAKE derivations are fixed before
-the independent Keccak-256 random oracle. In the shared-permutation game,
-`LeanXmss.Pruned.forgeryGame_cost` bounds the honest work of every range by the full-key
-budget for the same number of signing requests. `LeanXmss.Pruned.exterior_le_rom` transfers
-out-of-range acceptance to the two-hash game with additive cost `Q² / 2^509` for total
-permutation budget `Q`. -/
+For a contiguous range key, `LeanXmss.Pruned.exterior_bound` bounds the probability
+that the byte verifier accepts a signature outside the interval after adaptive signing.
+For at most `q` direct permutation queries and `n` signing requests on each path, the
+bound is `(q + 33)/2^144 + Q²/2^509`, where `Q` includes setup, the work of `n` honest
+signatures, direct queries, and verification. The 33 digest comparisons are the leaf
+and its 32 parents. In the independent two-hash game `rom_exterior_bound` gives
+`(q + 33)/2^144` with arbitrary signing requests. -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security
