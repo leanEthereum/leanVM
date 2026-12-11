@@ -24,6 +24,8 @@ on:
         value: ${{ jobs.affected.outputs.stack_offsets_x64 }}
       rust:
         value: ${{ jobs.affected.outputs.rust }}
+      macos:
+        value: ${{ jobs.affected.outputs.macos }}
       bench:
         value: ${{ jobs.affected.outputs.bench }}
 
@@ -45,6 +47,7 @@ jobs:
       sig_asm: ${{ steps.affected.outputs.sig_asm }}
       stack_offsets_x64: ${{ steps.affected.outputs.stack_offsets_x64 }}
       rust: ${{ steps.affected.outputs.rust }}
+      macos: ${{ steps.affected.outputs.macos }}
       bench: ${{ steps.affected.outputs.bench }}
     steps:
       - uses: actions/checkout@v4

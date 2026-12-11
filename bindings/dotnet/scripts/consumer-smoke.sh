@@ -32,7 +32,12 @@ package=$(ls "$feed" | grep '^Ethereum\.LeanPq\..*\.nupkg$')
 version=${package#Ethereum.LeanPq.}
 version=${version%.nupkg}
 echo "Ethereum.LeanPq $version; bundled natives:"
-unzip -Z1 "$feed/$package" | grep -E '^runtimes/[^/]+/native/(lib)?lean_pq_native\.'
+# A Windows runner may have no `unzip`: Windows' own tar (bsdtar) reads a zip, Git Bash's GNU tar does not.
+if command -v unzip >/dev/null 2>&1; then
+    unzip -Z1 "$feed/$package"
+else
+    "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -tf "$feed/$package"
+fi | grep -E '^runtimes/[^/]+/native/(lib)?lean_pq_native\.'
 
 mkdir -p "$consumer"
 cat > "$consumer/nuget.config" <<NUGET

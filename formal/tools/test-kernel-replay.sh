@@ -1,9 +1,6 @@
 #!/usr/bin/env bash
-# Tests `kernel-replay.sh` on two small Lake projects: a clean one, which it must accept, and one
-# whose modules add a false theorem with `debug.skipKernelTC` set from text built at elaboration
-# time, which `#print axioms` does not show and the replay must reject. Each project has a module
-# whose name is a prefix of another's, which `KernelReplay.lean` replays, and modules that
-# `leanchecker` replays.
+# Tests the kernel replay's import visibility, unchecked declarations and split module data
+# on small Lake projects.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 work=$(mktemp -d)
@@ -59,19 +56,50 @@ expect() {
 }
 
 # `Clean` is a prefix of `Clean.Sub`.
-project clean Clean
+project clean Clean Legacy
 
-printf 'module\npublic theorem two : (1 : Nat) + 1 = 2 := by decide\n' > "$work/clean/Clean/Sub.lean"
+printf 'module\npublic def hiddenReplayValue : Nat := 7\n' > "$work/clean/Clean/Sub.lean"
+printf 'module\nimport all Clean.Sub\ntheorem allReadsHidden : hiddenReplayValue = 7 := rfl\n' \
+  > "$work/clean/Clean/All.lean"
 printf 'module\npublic import Clean.Sub\npublic theorem three : (1 : Nat) + 2 = 3 := by decide\n' \
   > "$work/clean/Clean.lean"
+printf 'allowNonModules = true\n' >> "$work/clean/lakefile.toml"
+printf 'import Clean.Sub\ntheorem legacyReadsHidden : hiddenReplayValue = 7 := rfl\n' \
+  > "$work/clean/Legacy.lean"
 (cd "$work/clean" && lake build -q)
 expect 0 clean
-grep -Fx "replayed 2 modules" "$work/clean.out"
-grep -F "replayed 2 modules (1 of them alone, by KernelReplay.lean)" "$work/clean.out"
+grep -Fx "replayed 4 modules" "$work/clean.out"
+[ "$(grep -c $'^replay\t' "$work/clean.out")" = 4 ]
+for module in Clean Clean.Sub Clean.All Legacy; do
+  awk -F '\t' -v project="$work/clean" -v module="$module" '
+    $1 == "replay" && $2 == project && $3 == module && $4 ~ /^[0-9]+$/ && $5 == "ok" { count++ }
+    END { exit count != 1 }
+  ' "$work/clean.out"
+done
 
-# `Skip` is replayed by `leanchecker`; `Prefix` is a prefix of `Prefix.Sub` and is replayed by
-# `KernelReplay.lean`.
+# Prefix.Sub must pass independently of Prefix. The ordinary importer cannot unfold Clean.Sub's definition.
 project skip Skip Prefix
+printf '\n[[require]]\nname = "clean"\npath = "../clean"\n' >> "$work/skip/lakefile.toml"
+cat > "$work/skip/Skip/Ordinary.lean" <<'LEAN'
+module
+import Clean.Sub
+public meta import Lean.Elab.Command
+
+open Lean Elab Command in
+set_option debug.skipKernelTC true in
+run_cmd liftCoreM do
+  let name := `mustNotUnfoldHidden
+  let nat := mkConst ``Nat
+  let x := mkConst ``hiddenReplayValue
+  let u := [Level.succ Level.zero]
+  addDecl <| .thmDecl {
+    name := name
+    levelParams := []
+    all := [name]
+    type := mkApp3 (mkConst ``Eq u) nat x (mkNatLit 7)
+    value := mkApp2 (mkConst ``Eq.refl u) nat x
+  }
+LEAN
 
 skip_module "$work/skip/Skip.lean" Skip
 skip_module "$work/skip/Prefix.lean" Prefix
@@ -80,21 +108,63 @@ printf 'module\npublic theorem one : (1 : Nat) = 1 := rfl\n' > "$work/skip/Prefi
 expect 1 skip
 grep -F "the kernel replay rejects Skip:" "$work/skip.out"
 grep -F "the kernel replay rejects Prefix:" "$work/skip.out"
-grep -F "leanchecker found a problem in Skip" "$work/skip.out"
+grep -F "the kernel replay rejects Skip.Ordinary:" "$work/skip.out"
+grep -F "error: Skip: while replaying declaration '_private.Skip.0.Skip.bad._proof_1_1'" "$work/skip.out"
 grep -F "error: Prefix: while replaying declaration '_private.Prefix.0.Prefix.bad._proof_1_1'" "$work/skip.out"
+grep -F "error: Skip.Ordinary: while replaying declaration 'mustNotUnfoldHidden'" "$work/skip.out"
 [ "$(grep -c '^(kernel) application type mismatch' "$work/skip.out")" = 2 ]
-grep -Fx "error: 2 of 3 modules fail the kernel replay" "$work/skip.out"
-if grep -F "rejects Prefix.Sub" "$work/skip.out"; then
-  echo "skip: the replay rejects the clean module Prefix.Sub" >&2
-  exit 1
-fi
+grep -E $'^replay\t.*\tPrefix\\.Sub\t[0-9]+\tok$' "$work/skip.out"
+grep -Fx "error: 3 of 4 modules fail the kernel replay" "$work/skip.out"
 
 # Both projects in one run: each failure counts once, and the clean project still passes.
 actual=0
 "$here/kernel-replay.sh" --jobs 2 "$work/skip" "$work/clean" > "$work/both.out" 2>&1 || actual=$?
 [ "$actual" = 1 ] || { cat "$work/both.out"; echo "both: expected exit 1, got $actual" >&2; exit 1; }
-grep -F "$work/clean: replayed 2 modules" "$work/both.out"
-grep -Fx "error: 2 of 5 modules fail the kernel replay" "$work/both.out"
+grep -F "$work/clean: replayed 4 modules" "$work/both.out"
+grep -Fx "error: 3 of 8 modules fail the kernel replay" "$work/both.out"
+
+# Both exported values typecheck. The replay must reject the one that differs from the private value.
+project damaged Damaged
+printf 'module\n@[expose] public def exportedReplayValue : Nat := 7\n' > "$work/damaged/Damaged.lean"
+(cd "$work/damaged" && lake build -q)
+expect 0 damaged
+grep -Fx "replayed 1 modules" "$work/damaged.out"
+olean="$work/damaged/.lake/build/lib/lean/Damaged.olean"
+mv "$olean.private" "$work/original.private"
+expect 1 damaged
+grep -F "object file '$olean.private' does not exist" "$work/damaged.out"
+mv "$work/original.private" "$olean.private"
+
+cat > "$work/damage.lean" <<'LEAN'
+import Lean
+
+open Lean System
+
+def main : List String → IO Unit
+  | [original, replacement] => do
+    let parts ← readModuleDataParts #[⟨original⟩, ⟨original ++ ".server"⟩, ⟨original ++ ".private"⟩]
+    let #[(exported, _), (server, _), (full, _)] := parts
+      | throw <| IO.userError "expected three module parts"
+    let some i := exported.constNames.findIdx? (· == `exportedReplayValue)
+      | throw <| IO.userError "missing exportedReplayValue"
+    let .defnInfo d := exported.constants[i]!
+      | throw <| IO.userError "expected an exposed definition"
+    let exported := { exported with constants := exported.constants.set! i (.defnInfo { d with value := mkNatLit 8 }) }
+    saveModuleDataParts `Damaged #[
+      (⟨replacement⟩, exported),
+      (⟨replacement ++ ".server"⟩, server),
+      (⟨replacement ++ ".private"⟩, full)]
+  | _ => throw <| IO.userError "expected original and replacement paths"
+LEAN
+(cd "$work/damaged" && LEAN_PATH= lean --run "$work/damage.lean" "$olean" "$work/Damaged.olean")
+for suffix in "" .server .private; do
+  mv "$work/Damaged.olean$suffix" "$olean$suffix"
+done
+expect 1 damaged
+grep -F "exported constant 'exportedReplayValue' does not match its private counterpart" "$work/damaged.out"
+[ "$(grep -c $'^replay\t' "$work/damaged.out")" = 1 ]
+grep -E $'^replay\t.*\tDamaged\t[0-9]+\tfailed$' "$work/damaged.out"
+grep -Fx "error: 1 of 1 modules fail the kernel replay" "$work/damaged.out"
 
 # `needs` requires a package named `Kraken`, so its replay must replay Kraken's modules: it fails when
 # `.lake/packages/Kraken` is missing, and when no module the project imports lies there.
