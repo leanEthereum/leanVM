@@ -13,10 +13,10 @@ public import LeanVM.Guest.Core
 public import Statement.LeanVmGuestProver
 public import LeanVM.Guest.B1.Main.ClaimParse
 import LeanVM.Guest.Value.KeccakLayout
-import LeanVM.Guest.Value.KeccakSponge
+public import LeanVM.Guest.Value.KeccakSponge
 import LeanVM.Guest.Value.KeccakInj
 import LeanVM.Guest.Value.FieldBits
-import LeanVM.Semantics.KeccakBytes
+public import LeanVM.Semantics.KeccakBytes
 import LeanVM.Parameters.Field
 import Common.Codec
 import Common.Lanes
@@ -44,6 +44,8 @@ namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
+
+@[expose] public section
 
 /-! ## Bytes -/
 
@@ -562,5 +564,201 @@ theorem sp_shape_of_cells {cl : Node.LeanSphincsClaim} {h0 h1 h2 h3 h4 h5 h6 h7 
   · intro r h4 hr; interval_cases r <;> simp [T7, spTpl, spBlk, spBlk0]
 
 end Claims
+
+/-! ## The rows make the hashed cells a claim's -/
+
+section Sound
+
+theorem toNat_lt_of_shr16 {w : UInt64} (h : w >>> 16 = 0) : w.toNat < 2 ^ 16 := by
+  have := congrArg UInt64.toNat h
+  rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow] at this
+  simp only [UInt64.toNat_zero] at this
+  have e : (16 : UInt64).toNat % 64 = 16 := by decide
+  rw [e] at this
+  exact (Nat.div_eq_zero_iff_lt (by positivity)).mp this
+
+theorem toNat_mod_of_lo32 {w : UInt64} (h : w &&& 0xFFFFFFFF = 0) : w.toNat % 2 ^ 16 = 0 := by
+  have := congrArg UInt64.toNat h
+  rw [UInt64.toNat_and, show (0xFFFFFFFF : UInt64).toNat = 2 ^ 32 - 1 by decide, Nat.and_two_pow_sub_one_eq_mod]
+    at this
+  simp only [UInt64.toNat_zero] at this
+  rw [← Nat.mod_mod_of_dvd w.toNat (show 2 ^ 16 ∣ 2 ^ 32 by decide), this, Nat.zero_mod]
+
+/-- A slot's second cell, `(u, 0)` with `u` of 16 bits, times `x^16`. -/
+theorem mul_x16W {a : E} (h1 : a.c1 = 0) (h0 : a.c0.lane >>> 16 = 0) :
+    a * x16W = E.ofLimbs (K.ofLane (a.c0.lane <<< 16)) 0 :=
+  mul_x_pow (s := 16) (by omega) h1 (lt_of_lt_of_le (toNat_lt_of_shr16 h0) (by decide))
+
+/-- A slot's second cell times `x^32`. -/
+theorem mul_x32W {a : E} (h1 : a.c1 = 0) (h0 : a.c0.lane >>> 16 = 0) :
+    a * x32W = E.ofLimbs (K.ofLane (a.c0.lane <<< 32)) 0 :=
+  mul_x_pow (s := 32) (by omega) h1 (lt_of_lt_of_le (toNat_lt_of_shr16 h0) (by decide))
+
+private theorem val_of_odd {f : KeccakFlags} (h : f.odd = true) : f.val = false := by
+  have := f.valid
+  cases hv : f.val <;> simp_all [KeccakFlagBits.valid]
+
+/-- **What rows V1 and Q1 give**: V1's slots' second cells `c[15]` and `c[1]` are 16 bits, its cell 4
+`c[8]` is `(0, x^32 u)`, and the equal inputs' lanes 7 to 9 are `c[2]` and `c[3]`'s low limb from
+`P` (V1's slot `x1` at byte 58) and `c[15]`, `c[8]`. -/
+theorem canon_rows {c : ℕ → E} {fV fQ : KeccakFlags} {s : KeccakState} (hfV : fV.val = true)
+    (hfQ : fQ.odd = true) (hV : keccakInput fV (cellsOf (canonV1 c)) = some s)
+    (hQ : keccakInput fQ (cellsOf (canonQ1 c)) = some s) :
+    (c 15).c0.lane >>> 16 = 0 ∧ (c 15).c1 = 0 ∧ (c 1).c0.lane >>> 16 = 0 ∧ (c 1).c1 = 0 ∧
+      (c 8).c1.lane &&& 0xFFFFFFFF = 0 ∧
+      (c 2).c0.lane = (c 15).c0.lane ||| (c 0).c0.lane <<< 16 ∧
+      (c 2).c1.lane = (c 0).c0.lane >>> 48 ||| (c 0).c1.lane <<< 16 ∧
+      (c 3).c0.lane = (c 8).c1.lane ||| (c 0).c1.lane >>> 48 ||| (c 1).c0.lane <<< 16 := by
+  obtain ⟨⟨-, -, -, r9, ⟨t1, t1'⟩, ⟨t3, t3'⟩⟩, rfl⟩ := (keccakInput_val hfV _ _).mp hV
+  obtain ⟨-, hs⟩ := (keccakInput_noVal (val_of_odd hfQ) _ _).mp hQ
+  rw [hfQ] at hs
+  have hl : ∀ l (hl : l < 25),
+      ((valCells (cellsOf (canonV1 c)) ⟨laneCellIdx false l, laneCellIdx_lt false hl⟩).limb (laneLimb false l)).lane =
+        ((Value.Keccak.stateCells (cellsOf (canonQ1 c)) ⟨laneCellIdx true l, laneCellIdx_lt true hl⟩).limb
+          (laneLimb true l)).lane := fun l hl ↦ by
+    have := congrArg (Keccak.lane · l) hs
+    simpa only [lane_stateOfCells_nat _ _ l hl] using this
+  have e7 : (c 15).c0.lane ||| (c 0).c0.lane <<< 16 = (c 2).c0.lane := hl 7 (by omega)
+  have e8 : (c 0).c0.lane >>> 48 ||| (c 0).c1.lane <<< 16 = (c 2).c1.lane := hl 8 (by omega)
+  have e9 : (c 8).c1.lane ||| (c 0).c1.lane >>> 48 ||| (c 1).c0.lane <<< 16 = (c 3).c0.lane := hl 9 (by omega)
+  exact ⟨t1, t1', t3, t3', r9, e7.symm, e8.symm, e9.symm⟩
+
+/-- **What a check row gives**: its cell 4 is `(0, x^32 u)`, its slots' second cells are 16 bits. -/
+theorem check_row {f : KeccakFlags} {s : KeccakState} {c2 c4 c5 c6 c7 x0 x1 x2 x3 : E} (hf : f.val = true)
+    (h : keccakInput f (cellsOf [word 0 0, word 0 0, c2, word 0 0, c4, c5, c6, c7, word 0 0, word 0 0, word 0 0,
+      word 0 0, word 0 0, x0, x1, x2, x3]) = some s) :
+    c2.c1 = 0 ∧ c4.c0 = 0 ∧ c4.c1.lane &&& 0xFFFFFFFF = 0 ∧ x1.c0.lane >>> 16 = 0 ∧ x1.c1 = 0 ∧
+      x3.c0.lane >>> 16 = 0 ∧ x3.c1 = 0 := by
+  obtain ⟨⟨r2, -, r4, r9, ⟨t1, t1'⟩, ⟨t3, t3'⟩⟩, -⟩ := (keccakInput_val hf _ _).mp h
+  exact ⟨r2, r4, r9, t1, t1', t3, t3'⟩
+
+private theorem byte_tail {w : UInt64} (h : w >>> 16 = 0) : ∀ k, 2 ≤ k → k < 8 → byteOf w k = 0 :=
+  fun _ h2 hk ↦ byteOf_tail h h2 hk
+
+private theorem byte_lo32 {w : UInt64} (h : w &&& 0xFFFFFFFF = 0) : ∀ k < 4, byteOf w k = 0 :=
+  fun _ hk ↦ byteOf_lo32 h hk
+
+/-- **`P`'s copies**: rows V1 and Q1 give the hashed cells' `PShape`. -/
+theorem canon_pshape {c : ℕ → E} {fV fQ : KeccakFlags} {s : KeccakState} (hfV : fV.val = true)
+    (hfQ : fQ.odd = true) (hV : keccakInput fV (cellsOf (canonV1 c)) = some s)
+    (hQ : keccakInput fQ (cellsOf (canonQ1 c)) = some s) : PShape (c 0) (c 1) (c 2 + c 15) (c 3) := by
+  obtain ⟨t15, t15', t1, t1', r8, e7, e8, e9⟩ := canon_rows hfV hfQ hV hQ
+  have b15 := byte_tail t15
+  have b1 := byte_tail t1
+  have b8 := byte_lo32 r8
+  refine ⟨?_, ?_, ?_⟩
+  · intro r h2 hr
+    interval_cases r <;> simp [cellByte_lo, cellByte_hi, b1, t1']
+  · intro r hr
+    interval_cases r <;>
+      simp [cellByte_lo, cellByte_hi, e7, e8, t15', b15, byteOf_shl16, byteOf_shr48]
+  · intro r hr
+    interval_cases r <;> simp [cellByte_lo, cellByte_hi, e9, b8, byteOf_shl16, byteOf_shr48]
+
+/-- **Cell 4's constant bytes**: its rebuild from `c[15]`, `c[12]` (a value read's cell 4) and FRAME. -/
+theorem canon_cell4 {c : ℕ → E} {d : E} {B : ℕ → UInt8} (hd : ∀ r < 16, cellByte d r = if r < 6 then 0 else B r)
+    (t15 : (c 15).c0.lane >>> 16 = 0) (t15' : (c 15).c1 = 0) (r12 : (c 12).c0 = 0)
+    (r12' : (c 12).c1.lane &&& 0xFFFFFFFF = 0) (h4 : c 4 = c 15 + c 12 * hi32x16W + d) :
+    ∀ r, 6 ≤ r → r < 16 → cellByte (c 4) r = B r := by
+  have b15 := byte_tail t15
+  intro r h6 hr
+  rw [h4, cellByte_add, cellByte_add, mul_hi32x16W r12 (toNat_mod_of_lo32 r12'), hd r hr]
+  interval_cases r <;> simp [cellByte_lo, cellByte_hi, t15', b15, byteOf_shr16]
+
+theorem lx_shape_rows {c : ℕ → E} {fV fQ fA fB : KeccakFlags} {s sA sB : KeccakState}
+    (hfV : fV.val = true) (hfQ : fQ.odd = true) (hfA : fA.val = true) (hfB : fB.val = true)
+    (hV : keccakInput fV (cellsOf (canonV1 c)) = some s) (hQ : keccakInput fQ (cellsOf (canonQ1 c)) = some s)
+    (hA : keccakInput fA (cellsOf (lxCanonA c)) = some sA) (hB : keccakInput fB (cellsOf (lxCanonB c)) = some sB)
+    (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
+    (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
+    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
+    LxShape (c 0) (c 1) (c 2 + c 15) (c 3) (c 4) (c 5) (c 7) := by
+  obtain ⟨t15, t15', -, -, -, -, -, -⟩ := canon_rows hfV hfQ hV hQ
+  obtain ⟨r20, r12, r12', t16, t16', t17, t17'⟩ := check_row hfA hA
+  obtain ⟨-, r13, r13', t18, t18', t19, t19'⟩ := check_row hfB hB
+  have b17 := byte_tail t17
+  have b18 := byte_tail t18
+  have b19 := byte_tail t19
+  have b13 := byte_lo32 r13'
+  refine ⟨canon_pshape hfV hfQ hV hQ, canon_cell4 lxD3Frame_byte t15 t15' r12 r12' h4, ?_, ?_⟩
+  · intro r hr
+    rw [h5, cellByte_add, cellByte_add, cellByte_add, mul_x16W t16' t16, mul_yInvW r13, mul_yTowerW r20,
+      lxM0Frame_byte r (by omega)]
+    interval_cases r <;> simp [cellByte_lo, byteOf_shl16, b13]
+  · intro r h6 hr
+    rw [h7, cellByte_add, cellByte_add, cellByte_add, mul_x16W t18' t18, mul_x32W t19' t19, lxPad7_byte r hr]
+    interval_cases r <;> simp [cellByte_lo, cellByte_hi, byteOf_shl16, byteOf_shl32, t17', b17, b18, b19]
+
+theorem sp_shape_rows {c : ℕ → E} {fV fQ fA : KeccakFlags} {s sA : KeccakState}
+    (hfV : fV.val = true) (hfQ : fQ.odd = true) (hfA : fA.val = true)
+    (hV : keccakInput fV (cellsOf (canonV1 c)) = some s) (hQ : keccakInput fQ (cellsOf (canonQ1 c)) = some s)
+    (hA : keccakInput fA (cellsOf (spCanonA c)) = some sA)
+    (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame) (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
+    SpShape (c 0) (c 1) (c 2 + c 15) (c 3) (c 4) (c 7) := by
+  obtain ⟨t15, t15', -, -, -, -, -, -⟩ := canon_rows hfV hfQ hV hQ
+  obtain ⟨-, r12, r12', t16, t16', t17, t17'⟩ := check_row hfA hA
+  have b16 := byte_tail t16
+  have b17 := byte_tail t17
+  refine ⟨canon_pshape hfV hfQ hV hQ, canon_cell4 spD3Frame_byte t15 t15' r12 r12' h4, ?_⟩
+  intro r h4' hr
+  rw [h7, cellByte_add, cellByte_add, mul_x16W t17' t17, spPad7_byte r hr]
+  interval_cases r <;> simp [cellByte_lo, cellByte_hi, byteOf_shl16, t16', b16, b17]
+
+/-- **The canonical rows make the hashed cells a leanXMSS claim's** (`verify_lean_xmss`): the claim
+read from them has them as its cells. -/
+theorem lx_canon_sound {c : ℕ → E} {outs oA oB : List E}
+    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.ofBits {val := true}) (lxCanonA c) oA)
+    (hB : KeccakHolds (.ofBits {val := true}) (lxCanonB c) oB)
+    (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
+    (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
+    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
+    (Node.LeanXmssClaim.ofCells (canonCells c)).cells = canonCells c := by
+  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .ofBits {val := true, outAll := true})
+    (f' := .ofBits {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
+  obtain ⟨sA, hA', -⟩ := hA
+  obtain ⟨sB, hB', -⟩ := hB
+  exact lx_of_shape (h6 := c 6) (lx_shape_rows (fV := .ofBits {val := true, outAll := true})
+    (fQ := .ofBits {odd := true, outAll := true}) (fA := .ofBits {val := true}) (fB := .ofBits {val := true})
+    rfl rfl rfl rfl hV' hQ' hA' hB' h4 h5 h7)
+
+theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
+    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.ofBits {val := true}) (lxCanonA c) oA)
+    (hB : KeccakHolds (.ofBits {val := true}) (lxCanonB c) oB)
+    (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
+    (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
+    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
+    ∃ cl : Node.LeanXmssClaim, cl.cells = canonCells c :=
+  ⟨_, lx_canon_sound hV hQ hA hB h4 h5 h7⟩
+
+/-- **The canonical rows make the hashed cells a leanSPHINCS claim's** (`verify_lean_sphincs`). -/
+theorem sp_canon_sound {c : ℕ → E} {outs oA : List E}
+    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.ofBits {val := true}) (spCanonA c) oA)
+    (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
+    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
+    (Node.LeanSphincsClaim.ofCells (canonCells c)).cells = canonCells c := by
+  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .ofBits {val := true, outAll := true})
+    (f' := .ofBits {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
+  obtain ⟨sA, hA', -⟩ := hA
+  exact sp_of_shape (h5 := c 5) (h6 := c 6) (sp_shape_rows (fV := .ofBits {val := true, outAll := true})
+    (fQ := .ofBits {odd := true, outAll := true}) (fA := .ofBits {val := true}) rfl rfl rfl hV' hQ' hA' h4 h7)
+
+theorem sp_canon_claim {c : ℕ → E} {outs oA : List E}
+    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.ofBits {val := true}) (spCanonA c) oA)
+    (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
+    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
+    ∃ cl : Node.LeanSphincsClaim, cl.cells = canonCells c :=
+  ⟨_, sp_canon_sound hV hQ hA h4 h7⟩
+
+end Sound
+
+end
 
 end LeanVM.Guest.B1.Sig
