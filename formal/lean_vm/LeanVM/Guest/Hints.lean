@@ -144,17 +144,18 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
     List (String × Entry) :=
   let rawX := w.xmssSignatures
   let rawS := w.sphincsSignatures
-  let xr := coveragePlan s.claims.xmss (rawX.map (·.1.toClaim))
-    (w.children.map (·.statement.claims.xmss))
-  let sr := coveragePlan s.claims.sphincs (rawS.map (·.1.toClaim))
+  let xr := coveragePlan s.claims.xmss (rawX.map (·.1)) (w.children.map (·.statement.claims.xmss))
+  let sr := coveragePlan s.claims.sphincs (rawS.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
+  let xCells := fun (c : LeanXmssClaim) ↦ cellsOfBytes c.bytes
+  let sCells := fun (c : LeanSphincsClaim) ↦ cellsOfBytes c.bytes
   [("meta", [count s.claims.xmss.length, count xr.duplicates.length, count rawX.length,
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
     ("fiat_shamir_iv", digestCells iv)] ++
-  listPushes "claims" (s.claims.xmss.map (·.toList)) ++
-  listPushes "claims" (s.claims.sphincs.map (·.toList)) ++
-  (xr.duplicates.map (·.toList) ++ sr.duplicates.map (·.toList)).map ("dup_claims", ·) ++
+  listPushes "claims" (s.claims.xmss.map xCells) ++
+  listPushes "claims" (s.claims.sphincs.map sCells) ++
+  (xr.duplicates.map xCells ++ sr.duplicates.map sCells).map ("dup_claims", ·) ++
   (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
     ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.1.2 c.2.fields) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦
