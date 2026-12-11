@@ -27,9 +27,10 @@ import sys
 
 
 FIXTURE = Path(__file__).resolve().parent.parent
-# The pinned ranges that no Lean replay compares: `memcpy`, which no Lean module models, and the stack table,
-# whose digest `replay-stack-table.sh` compares with the output of `lake exe stack-table`.
-NOT_REPLAYED = {"memcpy", "stack table"}
+# The pinned ranges that no Lean replay compares: `memcpy` and the whole of `drift::sort` and `stable::quicksort`,
+# which hold its four GOT calls and which no Lean module models (`check-image.py` checks them by digest only), and
+# the stack table, whose digest `replay-stack-table.sh` compares with the output of `lake exe stack-table`.
+NOT_REPLAYED = {"memcpy", "drift::sort", "stable::quicksort", "stack table"}
 SOURCES = {
     "check-image.py": "replay/check-image.py",
     "README.md": "replay/README.md",
