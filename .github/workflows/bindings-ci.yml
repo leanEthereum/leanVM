@@ -184,7 +184,7 @@ jobs:
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       - name: Check verified leanSPHINCS ELF (native .so, pure Lean)
         run: |
@@ -288,7 +288,7 @@ jobs:
 
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       - name: Check verified leanSPHINCS ELF (Python .so, pure Lean)
         if: runner.os == 'Linux'
@@ -500,7 +500,7 @@ jobs:
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       - name: Check verified leanSPHINCS ELF (Node .node, pure Lean)
         run: |
@@ -671,7 +671,7 @@ jobs:
 
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       # Checks and runs the ReleaseSafe test binary, the mode consumer-smoke.sh builds in. On x86_64
       # the Debug one links with Zig's own linker, whose GOT has no PT_GNU_RELRO, so the checker
@@ -772,7 +772,7 @@ jobs:
 
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       # The test task builds tests/test_lean_pq.nim into nimcache/, under --mm:orc last.
       - name: Check the test binary holds and enters the proved code
@@ -884,7 +884,7 @@ jobs:
 
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       - name: Check the test binary holds and enters the proved code
         if: runner.os == 'Linux'
