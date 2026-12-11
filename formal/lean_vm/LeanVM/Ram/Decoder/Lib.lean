@@ -225,16 +225,16 @@ theorem beOnto_eq : ∀ (k n : ℕ) (tl : List UInt8),
       Nat.shiftRight_eq_div_pow, pow_one]
     simp
 
-/-- A bit vector's big-endian bytes, off its number (`beOnto`). -/
-theorem bigEndianBytes_eq (k : ℕ) (v : BitVec (8 * k)) :
-    HashSig.bigEndianBytes k v = beOnto k v.toNat [] := by
-  rw [beOnto_eq, List.append_nil, ← B1.Sig.bytesLE_eq]
-  apply List.ext_getElem (by simp [HashSig.bigEndianBytes, HashSig.littleEndianBytes])
+/-- A number's big-endian bytes, off the number (`beOnto`). -/
+theorem bigEndian_eq (k x : ℕ) : HashSig.bigEndian k x = beOnto k x [] := by
+  rw [beOnto_eq, List.append_nil]
+  apply List.ext_getElem (by simp [HashSig.bigEndian])
   intro i h1 h2
-  simp only [HashSig.bigEndianBytes, HashSig.littleEndianBytes, List.getElem_ofFn,
-    List.getElem_reverse, List.length_ofFn]
+  simp only [HashSig.bigEndian, List.length_map, List.length_reverse, List.length_range] at h1
+  simp only [HashSig.bigEndian, List.getElem_map, List.getElem_reverse, List.getElem_range,
+    List.length_range, B1.Sig.getElem_leBytes, B1.Sig.length_leBytes]
 
-ram_rewrite bigEndianBytes_eq
+ram_rewrite bigEndian_eq
 
 /-- A value's bytes at byte `2c` of two cells, off the cells' numbers (`bytesOnto`). -/
 theorem placedBytes_eq (c : Fin 8) (a b : E) :

@@ -69,7 +69,7 @@ theorem sph_path_node_holds {l z bit : ℕ} (hz : 1 ≤ z) {T A : Tm SphName}
     {v : List UInt8} (hv : v.length = 18) {sib : ℕ → List UInt8}
     (hS : PathSlots ρ l n P tree idx v sib) (hzn : z ≤ n)
     (hpre : thPre (ρ (.c 0)) (T.eval ρ) (A.eval ρ) =
-      P ++ Sphincs.address l tree Sphincs.AddressType.tree 0 z (idx / 2 ^ z))
+      P ++ HashSig.address l tree Sphincs.AddressType.tree 0 z (idx / 2 ^ z))
     (ha : (A.eval ρ).limb 1 = 0) (hbit : bit = idx / 2 ^ (z - 1) % 2)
     (hout : placedBytes c (o0.eval ρ) (o1.eval ρ) = pathAt P l tree idx v sib z) :
     (spThNode T A (spCur l) (fun k => sv (.sib l k)) z bit out).Sat rd ρ := by
@@ -167,7 +167,7 @@ theorem sph_top_arm_holds {w : ℕ} (hw : w < 3) {b : ℕ} (hb : b < spTopArms w
   have hL : L < 2 ^ 18 := by simp only [hLd, topLeaf]; omega
   have hpre : ∀ {z : ℕ} {A : Tm SphName}, z < 256 → A.eval ρ = word (z * 2 ^ 24 + beWordN (L / 2 ^ z) 0 0) 0 →
       thPre (ρ (.c 0)) ((spTl 2).eval ρ) (A.eval ρ) =
-        P ++ Sphincs.address 2 tree Sphincs.AddressType.tree 0 z (L / 2 ^ z) := fun hz hA => by
+        P ++ HashSig.address 2 tree Sphincs.AddressType.tree 0 z (L / 2 ^ z) := fun hz hA => by
     rw [hA]
     exact hc.node hz (lt_of_le_of_lt (Nat.div_le_self _ _) (by omega))
   have hnone : ∀ {z bit : ℕ} {A : Tm SphName}, 1 ≤ z → z < 18 →

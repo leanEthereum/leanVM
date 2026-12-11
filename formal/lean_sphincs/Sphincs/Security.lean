@@ -74,17 +74,22 @@ theorem keygen_eq (p : Spec.Profile) (hp : keptHeight = p.b) (secretKey : Secret
     keygen Common.queryPermutation secretKey =
       (fun keys ↦ (PublicKey.ofBytes keys.1, SpecEq.ofSpec keys.2)) <$>
         Spec.keygen secretKey.bytes.toList p.b := by
-  have h : keygenBytes Common.queryPermutation secretKey.bytes.toList p.b =
+  have h : keygenBytes Common.queryPermutation secretKey.bytes.toList =
       (fun keys ↦ (keys.1, SpecEq.ofSpec keys.2)) <$>
         Spec.keygen secretKey.bytes.toList p.b := by
-    rw [← SpecEq.keygenBytes_eq, Functor.map_map]
+    rw [← hp, ← SpecEq.keygenBytes_eq, Functor.map_map]
     simp [SpecEq.ofSpec_toSpec]
-  simp only [keygen, hp, h, map_eq_bind_pure_comp, bind_assoc]
+  simp only [keygen, h, map_eq_bind_pure_comp, bind_assoc]
   rfl
 
 /-- Under a fixed permutation, what the statement's key generation builds from a secret key. -/
 def keysAt (p : Spec.Profile) (σ : Equiv.Perm KeccakState) (secretKey : SecretKey) : Bytes × Spec.SecretKey :=
   Id.run (Gen.keygen (hashesOf σ) secretKey.bytes.toList p.b)
+
+theorem keysAt_b (p : Spec.Profile) (σ : Equiv.Perm KeccakState) (secretKey : SecretKey) :
+    (keysAt p σ secretKey).2.b = p.b := by
+  unfold keysAt Gen.keygen
+  split <;> rfl
 
 theorem simulateQ_keygen_eq (p : Spec.Profile) (hp : keptHeight = p.b) (σ : Equiv.Perm KeccakState)
     (secretKey : SecretKey) :
@@ -132,7 +137,8 @@ noncomputable def statementEncoding (p : Spec.Profile) (hp : keptHeight = p.b) :
     simp only [schemeModel, simulateQ_map, simulateQ_keygen_eq p hp, map_pure]
   signNew_eq σ secretKey message := by
     simp only [schemeModel, sign, simulateQ_bind, simulateQ_keygen_eq p hp, pure_bind, signWithKey,
-      SpecEq.signBytes_eq, SpecEq.toSpec_ofSpec, simulateQ_map, simulateQ_sign, map_pure]
+      SpecEq.signBytes_eq, SpecEq.toSpec_ofSpec _ ((keysAt_b p σ secretKey).trans hp.symm),
+      simulateQ_map, simulateQ_sign, map_pure]
   verifyNew_eq σ publicKey message signature := by
     simp only [schemeModel, verify, SpecEq.verifyBytes_eq, simulateQ_verify]
   publicKey_eq σ secretKey := by

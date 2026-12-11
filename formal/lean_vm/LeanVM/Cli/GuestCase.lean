@@ -116,7 +116,7 @@ def sphincsSigR : R (List UInt8) := do
   let fors ← (List.range Sphincs.forsTreeCount).mapM fun _ => do
     return (← bytesR) ++ (← many bytesR).flatten
   let layers ← Sphincs.layerHeights.mapM fun _ => do
-    return Sphincs.bigEndian 4 (← nat) ++ (← many bytesR).flatten ++ (← many bytesR).flatten
+    return HashSig.bigEndian 4 (← nat) ++ (← many bytesR).flatten ++ (← many bytesR).flatten
   return randomizer ++ fors.flatten ++ layers.flatten
 
 /-- `fields.toSignature`, its bytes computed once. -/

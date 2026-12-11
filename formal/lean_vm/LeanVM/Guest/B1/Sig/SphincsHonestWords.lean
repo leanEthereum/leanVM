@@ -97,7 +97,7 @@ def shFors (ch z : ℕ) : List UInt8 :=
 /-- The FORS trees' roots and the FORS key. -/
 def shRoots : List UInt8 := (List.range Sphincs.forsTreeCount).flatMap fun ch => shFors pk m σ ch 10
 def shForsKey : List UInt8 :=
-  kHash (shP pk ++ Sphincs.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ) ++
+  kHash (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ) ++
     shRoots pk m σ)
 
 /-! ## The hypertree -/
@@ -303,7 +303,7 @@ theorem sph_tcell_path {l : ℕ} (hl : l < 3) :
   have hi := shIndex_lt (pk := pk) (m := m) (σ := σ)
   obtain ⟨hep, hep1⟩ := sp_ep_bytes (sph_cs (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ)) hl
   have hkl : ∀ tree : ℕ, K.toBytes ((Prover.treeWord tree).limb 0 + K.ofBits spTreeType) =
-      Sphincs.bigEndian 3 tree ++ Sphincs.bigEndian 1 Sphincs.AddressType.tree ++ Sphincs.bigEndian 4 0 := by
+      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 Sphincs.AddressType.tree ++ HashSig.bigEndian 4 0 := by
     intro tree
     have e := keyLane_bytes tree (t := 2) (by norm_num) 0
     rwa [show Prover.indexWord 0 = 0 by simp [indexWord_eq, word_zero], add_zero] at e

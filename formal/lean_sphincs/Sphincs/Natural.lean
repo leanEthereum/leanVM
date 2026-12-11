@@ -51,7 +51,7 @@ theorem tweakableHash_natural (P address x : Bytes) :
 
 theorem secrets_natural (P S : Bytes) (count : Nat) (address : Bytes) :
     φ (secrets π P S count address) = secrets (fun x ↦ φ (π x)) P S count address := by
-  rw [secrets, map_natural φ hpure hbind, shake, shake256_natural φ hpure hbind, secrets, shake]
+  rw [secrets, map_natural φ hpure hbind, shake256_natural φ hpure hbind, secrets]
 
 theorem merkleLevels_natural (node : Nat → Nat → Bytes → m Bytes) :
     ∀ (height : Nat) (leaves : List Bytes),
@@ -141,15 +141,10 @@ theorem messageDigest_natural (R P root message : Bytes) :
 
 theorem keygen_natural (secretKey : SecretKey) :
     φ (keygen π secretKey) = keygen (fun x ↦ φ (π x)) secretKey := by
-  simp only [keygen, keygenBytes, hbind, hpure, shake, shake256_natural φ hpure hbind,
+  simp only [keygen, keygenBytes, hbind, hpure, shake256_natural φ hpure hbind,
     mapM_natural φ hpure hbind, wotsPublicKey_natural φ hpure hbind,
-    merkleLevels_natural φ hpure hbind, treeNode_natural φ hpure hbind, bind_assoc]
-  refine bind_congr fun o ↦ bind_congr fun leaves ↦ bind_congr fun kept ↦ ?_
-  split
-  · simp only [hbind, hpure, secrets_natural φ hpure hbind, foldlM_natural φ hpure hbind,
-      treeNode_natural φ hpure hbind, bind_assoc]
-  · simp only [hbind, hpure, foldlM_natural φ hpure hbind, treeNode_natural φ hpure hbind,
-      bind_assoc]
+    merkleLevels_natural φ hpure hbind, treeNode_natural φ hpure hbind,
+    secrets_natural φ hpure hbind, foldlM_natural φ hpure hbind, bind_assoc]
 
 theorem randomizer_natural (key : SigningKey) (message : Bytes) :
     ∀ (attempts R : Nat),

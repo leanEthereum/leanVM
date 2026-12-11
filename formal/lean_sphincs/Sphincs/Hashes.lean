@@ -159,9 +159,9 @@ private theorem squeeze_take : ∀ (more : Nat) (state : KeccakState) (length : 
 
 /-- **SHAKE256** over `π`, read to `length` bytes, is the proof's. -/
 theorem shake_eq (data : List UInt8) (length : Nat) :
-    shake π data length =
+    HashSig.OverPermutation.shake256 π data length =
       Vector.toList <$> leanSphincs.Keccak.shake256With π data length := by
-  simp only [shake, HashSig.OverPermutation.shake256, leanSphincs.Keccak.shake256With,
+  simp only [HashSig.OverPermutation.shake256, leanSphincs.Keccak.shake256With,
     shakeAbsorbWith_eq, map_bind, map_pure]
   refine bind_congr fun state ↦ ?_
   have h := squeeze_take π ((length - 1) / 136) state length (by omega)

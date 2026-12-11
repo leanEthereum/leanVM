@@ -26,7 +26,7 @@ def IsKey (key : OtsKey) (layer tree leaf : Nat) : Prop :=
 /-- **A key's address** is the statement's. -/
 theorem key_adrs {key : OtsKey} {layer tree leaf : Nat} (hk : IsKey key layer tree leaf)
     (type word2 word3 : Nat) :
-    _root_.Sphincs.address layer tree type leaf word2 word3 =
+    _root_.HashSig.address layer tree type leaf word2 word3 =
       key.adrs type.toUInt8 word2.toUInt32 word3.toUInt32 := by
   obtain ⟨hl, ht, hf⟩ := hk
   rw [address_eq, OtsKey.adrs, hl, ← ht, ← hf]
@@ -62,7 +62,7 @@ theorem chain_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
 theorem run_digits (P : List UInt8) (layer tree leaf : Nat) (M counter : List UInt8) :
     Id.run (_root_.Sphincs.digits (m := Id) LeanVM.Semantics.keccakF1600 P layer tree leaf M counter) =
       (List.range 36).map fun i ↦ _root_.Sphincs.toNat (hashBytes (P ++
-        _root_.Sphincs.address layer tree _root_.Sphincs.AddressType.encoding leaf ++ M ++ counter)) /
+        _root_.HashSig.address layer tree _root_.Sphincs.AddressType.encoding leaf ++ M ++ counter)) /
         2 ^ (256 - 4 * (i + 1)) % 16 :=
   rfl
 
@@ -77,7 +77,7 @@ theorem wotsLeaf_eq (P : List UInt8) {key : OtsKey} {layer tree leaf : Nat}
   have hc : be32 (be32Of (sig.take 4)) = sig.take 4 :=
     be32_be32Of _ (by simp; omega)
   have hh : encoding P key M (be32Of (sig.take 4)) =
-      hashBytes (P ++ _root_.Sphincs.address layer tree _root_.Sphincs.AddressType.encoding leaf ++
+      hashBytes (P ++ _root_.HashSig.address layer tree _root_.Sphincs.AddressType.encoding leaf ++
         M ++ sig.take 4) := by
     rw [encoding, encodeInput, hc, key_adrs hk]
     rfl

@@ -60,7 +60,7 @@ theorem path_node_step {t : E} {P : List UInt8} {l tree n : ℕ} {top : List UIn
       if z + 1 = n then ([o0, o1], c) else ([spCur l (2 * (z + 1)), spCur l (2 * (z + 1) + 1)], 0))
     (htop : placedBytes c (o0.eval ρ) (o1.eval ρ) = top)
     (hn : (spThNode T A (spCur l) (fun k => sv (.sib l k)) z' bit out).Sat rd ρ) :
-    pCur ρ l n top (z + 1) = kstep (P ++ Sphincs.address l tree Sphincs.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
+    pCur ρ l n top (z + 1) = kstep (P ++ HashSig.address l tree Sphincs.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
       (if idx / 2 ^ z % 2 = 0 then pCur ρ l n top z ++ lSib ρ l z else lSib ρ l z ++ pCur ρ l n top z) := by
   subst hz'
   have e2 : 2 * (z + 1) - 2 = 2 * z := by omega
@@ -83,7 +83,7 @@ theorem treeNode_step {P : List UInt8} (hP : P.length = 18) (l tree z idx : ℕ)
     (hu : u.length = 18) (hv : v.length = 18) :
     Id.run (Sphincs.treeNode (m := Id) keccakF1600 P l tree (z + 1) (idx / 2 ^ (z + 1))
         (if idx / 2 ^ z % 2 = 0 then u ++ v else v ++ u)) =
-      kstep (P ++ Sphincs.address l tree Sphincs.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
+      kstep (P ++ HashSig.address l tree Sphincs.AddressType.tree 0 (z + 1) (idx / 2 ^ (z + 1)))
         (if idx / 2 ^ z % 2 = 0 then u ++ v else v ++ u) :=
   sp_treeNode_kstep hP l tree (z + 1) _ (by split <;> simp [hu, hv])
 

@@ -197,7 +197,7 @@ theorem sp_tcell_path {pk : Sphincs.PublicKey} {m : HashSig.Message}
   obtain ⟨pos0, pos1, pos2⟩ := position_eq hi
   obtain ⟨hep, hep1⟩ := sp_ep_bytes hc hl
   have hkl : ∀ tree : ℕ, K.toBytes ((treeWord tree).limb 0 + K.ofBits spTreeType) =
-      Sphincs.bigEndian 3 tree ++ Sphincs.bigEndian 1 Sphincs.AddressType.tree ++ Sphincs.bigEndian 4 0 := by
+      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 Sphincs.AddressType.tree ++ HashSig.bigEndian 4 0 := by
     intro tree
     have e := keyLane_bytes tree (t := 2) (by norm_num) 0
     rw [indexWord_zero, add_zero] at e

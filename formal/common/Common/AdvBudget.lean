@@ -121,10 +121,9 @@ theorem simulateQ_oracleHashWithHash (input : HashInput) :
   simp only [digestBytesEquivBitVec_apply, LeanVM.Protocol.Digest256.toBytes,
     Vector.toList]
 
-theorem simulateQ_thWithHash (parameter : PublicParameter) (fields : AddressFields)
-    (payload : HashInput) :
-    simulateQ σ (thWithHash (m := OracleComp TwoHash) parameter fields payload) =
-      th queryPermutation parameter fields payload := by
+theorem simulateQ_thWithHash (parameter : PublicParameter) (address payload : HashInput) :
+    simulateQ σ (thWithHash (m := OracleComp TwoHash) parameter address payload) =
+      th queryPermutation parameter address payload := by
   simp only [thWithHash, th, simulateQ_bind, simulateQ_pure, simulateQ_oracleHashWithHash]
 
 theorem simulateQ_tweakableHashWithHash (parameter : PublicParameter) (domain : HashDomain)

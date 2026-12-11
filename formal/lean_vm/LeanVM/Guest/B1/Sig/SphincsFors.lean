@@ -46,19 +46,19 @@ last two, the layer and zeros, its high limb the tree's three bytes, the type an
 structure SpTCell (c0 t : E) (P : List UInt8) (layer tree type keyPair : ℕ) : Prop where
   treeLt : tree < 2 ^ 24
   c0 : cellBytes c0 = P.take 16
-  lo : K.toBytes (t.limb 0) = P.drop 16 ++ Sphincs.bigEndian 1 layer ++ List.replicate 5 0
-  hi : K.toBytes (t.limb 1) = Sphincs.bigEndian 3 tree ++ Sphincs.bigEndian 1 type ++ Sphincs.bigEndian 4 keyPair
+  lo : K.toBytes (t.limb 0) = P.drop 16 ++ HashSig.bigEndian 1 layer ++ List.replicate 5 0
+  hi : K.toBytes (t.limb 1) = HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 type ++ HashSig.bigEndian 4 keyPair
 
 /-- A node's prefix, its address word `z x^24 + BE32(j) x^32`. -/
 theorem SpTCell.node {c0 t : E} {P : List UInt8} {layer tree type keyPair : ℕ}
     (h : SpTCell c0 t P layer tree type keyPair) {z j : ℕ} (hz : z < 256) (hj : j < 2 ^ 32) :
-    thPre c0 t (word (z * 2 ^ 24 + beWordN j 0 0) 0) = P ++ Sphincs.address layer tree type keyPair z j :=
+    thPre c0 t (word (z * 2 ^ 24 + beWordN j 0 0) 0) = P ++ HashSig.address layer tree type keyPair z j :=
   thPre_address h.treeLt h.c0 h.lo h.hi (toBytes_nodeAddr hz hj)
 
 /-- A key row's prefix, its address word zero. -/
 theorem SpTCell.zero {c0 t : E} {P : List UInt8} {layer tree type keyPair : ℕ}
     (h : SpTCell c0 t P layer tree type keyPair) :
-    thPre c0 t (word 0 0) = P ++ Sphincs.address layer tree type keyPair 0 0 := by
+    thPre c0 t (word 0 0) = P ++ HashSig.address layer tree type keyPair 0 0 := by
   rw [show word 0 0 = word (0 * 2 ^ 24 + beWordN 0 0 0) 0 by simp [beWordN]]
   exact h.node (by norm_num) (by norm_num)
 
@@ -92,7 +92,7 @@ theorem length_fCur (ch z : ℕ) : (fCur ρ ch z).length = 18 := by
 
 /-- FORS tree `ch`'s node `z`'s prefix at the leaf index `s`. -/
 def forsPre (P : List UInt8) (tree leaf ch s z : ℕ) : List UInt8 :=
-  P ++ Sphincs.address 0 tree Sphincs.AddressType.forsTree leaf z
+  P ++ HashSig.address 0 tree Sphincs.AddressType.forsTree leaf z
     (ch * 2 ^ (Sphincs.forsTreeHeight - z) + s / 2 ^ z)
 
 /-- A FORS node is a step over its prefix. -/

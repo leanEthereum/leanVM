@@ -27,6 +27,7 @@ encoding's digits are the nibbles of the encoding row's output value (`sp_digits
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest Sphincs
+open HashSig (bigEndian address)
 
 @[expose] public section
 

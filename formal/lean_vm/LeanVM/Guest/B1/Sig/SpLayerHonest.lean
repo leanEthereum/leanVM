@@ -274,11 +274,11 @@ the grid's value `i` its end, every step's prefix `P` and the chain step's addre
 theorem sl_chain {rd : Reader} {ρ : LName → E} (D : SlData) {i : ℕ} (hP : D.P.length = 18)
     (hv : (D.values.getD i []).length = 18)
     (hpre : ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
-      D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
+      D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
     (hcv : ∀ u, ρ (.cv i (D.d i) u) = (Prover.bytesCells (D.chainAt i (u / 2))).getD (u % 2) 0)
     (hend : D.d i < spSteps → gridAt slSt ρ i = D.chainAt i (spSteps - D.d i)) :
     Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (D.d i) u)) slSt i (D.d i) spSteps) := by
-  have hw : ∀ k, D.chainAt i k = kWalk (fun j => D.P ++ Sphincs.address D.layer D.tree
+  have hw : ∀ k, D.chainAt i k = kWalk (fun j => D.P ++ HashSig.address D.layer D.tree
       Sphincs.AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) := fun k =>
     sp_chain_kWalk hP _ _ _ _ k _ _ hv
   have hlen : ∀ k, (D.chainAt i k).length = 18 := by
@@ -293,7 +293,7 @@ theorem sl_chain {rd : Reader} {ρ : LName → E} (D : SlData) {i : ℕ} (hP : D
       show 2 * k % 2 = 0 by omega, show (2 * k + 1) % 2 = 1 by omega]
     exact bytesCells_slot (hlen k)
   refine wotsChain_honest (fun k _ => (hslot k).2) fun k hk => ?_
-  have hs := kWalk_succ (fun j => D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
+  have hs := kWalk_succ (fun j => D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
     (D.d i) k (D.values.getD i [])
   rw [(hslot k).1, show (lv LName.c0 : Tm LName).eval ρ = ρ .c0 from rfl, hpre _ hk, hw, ← hs, ← hw]
   split_ifs with hl
@@ -414,7 +414,7 @@ def lane : E := (Prover.keyGrid D.ends).2.getD 0 0
 
 /-- The key the layer reaches: the truncated hash of `P`, the key's address and the ends. -/
 def key : List UInt8 :=
-  kHash (D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.wotsPublicKey D.leaf ++ D.ends)
+  kHash (D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.wotsPublicKey D.leaf ++ D.ends)
 
 end SlData
 
@@ -468,7 +468,7 @@ theorem value_length (hsig : 652 ≤ D.sig.length) {i : ℕ} (hi : i < 36) : (D.
 
 theorem digits_eq : D.digits = (List.range 36).map fun i =>
     Sphincs.toNat (Id.run (Sphincs.keccak (m := Id) keccakF1600 (D.P ++
-      Sphincs.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
+      HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
       2 ^ (256 - 4 * (i + 1)) % 16 := rfl
 
 theorem d_lt (i : ℕ) : D.d i < 16 := by
@@ -561,10 +561,10 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   set o := kHash (thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ D.ctr)
     with ho
   have hX : thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ D.ctr =
-      D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr := by
+      D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr := by
     rw [hpreE, show slotValue (ρ (.m 0)) (ρ (.m 1)) = D.signed from hM]
-  have hXlen : (D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++
-      D.ctr).length < 136 := by simp [hP, hsl, hctr, Sphincs.address, Sphincs.bigEndian]
+  have hXlen : (D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++
+      D.ctr).length < 136 := by simp [hP, hsl, hctr, HashSig.address, HashSig.bigEndian]
   have hdig : ∀ i < spV, D.d i = nibble o i := by
     intro i hi
     have hn := sp_digits_nibbles (P := D.P) D.layer D.tree D.leaf (M := D.signed) (counter := D.ctr) hXlen

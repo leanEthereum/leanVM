@@ -117,7 +117,7 @@ theorem sp_c0_bytes {pk : Sphincs.PublicKey} {m : HashSig.Message}
 zero. -/
 theorem sp_ep_bytes {pk : Sphincs.PublicKey} {m : HashSig.Message}
     (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) {l : ℕ} (hl : l < 3) :
-    K.toBytes (((spEpTm l).eval ρ).limb 0) = (spP pk).drop 16 ++ Sphincs.bigEndian 1 l ++ List.replicate 5 0 ∧
+    K.toBytes (((spEpTm l).eval ρ).limb 0) = (spP pk).drop 16 ++ HashSig.bigEndian 1 l ++ List.replicate 5 0 ∧
       ((spEpTm l).eval ρ).limb 1 = 0 := by
   have h1 := (spCell_canon hc).2.1
   have e : (spEpTm l).eval ρ = E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2) + K.ofBits (l * 2 ^ 16)) 0 := by
@@ -136,13 +136,13 @@ theorem sp_ep_bytes {pk : Sphincs.PublicKey} {m : HashSig.Message}
   refine ⟨?_, rfl⟩
   show (List.range 8).map (byteOf ((littleEndianLane (spP pk) 2) ^^^ UInt64.ofNat (l * 2 ^ 16))) = _
   have hP := length_spP pk
-  refine List.ext_getElem (by simp [Sphincs.bigEndian, hP]) fun k h1 h2 => ?_
+  refine List.ext_getElem (by simp [HashSig.bigEndian, hP]) fun k h1 h2 => ?_
   have hk : k < 8 := by simpa using h1
   rw [List.getElem_map, List.getElem_range, byteOf_xor, byteOf_lane _ _ hk]
   have hb := byteOf_ofNat_eq (n := l * 2 ^ 16) (m := if k = 2 then l else 0) hk (by
     interval_cases k <;> simp <;> omega)
   rw [hb, ← List.getD_eq_getElem _ 0 h2]
-  interval_cases k <;> simp [Sphincs.bigEndian, List.getD_eq_getElem?_getD, hP]
+  interval_cases k <;> simp [HashSig.bigEndian, List.getD_eq_getElem?_getD, hP]
 
 /-- **A canonical claim's root**: its cells `3` and `4` hold the key's root at byte `4`. -/
 theorem sp_root_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}

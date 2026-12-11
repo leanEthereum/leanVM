@@ -9,7 +9,7 @@ The SUF-CMA game of a hash-based signature scheme in the random-permutation mode
 the model's computations (`Probability.lean`): a scheme over `π`, the forgery game, and
 `securityBits` bits of security (`StronglyUnforgeable`): the adversary's own calls of `π` and `π⁻¹`
 bound its winning probability; the honest parties' hashing is not charged to it. The game has one
-key and 36-byte messages. leanXMSS and leanSPHINCS are stated with it.
+key. leanXMSS and leanSPHINCS are stated with it.
 -/
 
 @[expose] public section
@@ -40,9 +40,7 @@ abbrev SigningLog (SigningRequest SigningResponse : Type) := List (SigningReques
 /-- **A signature scheme** over the model: a seed sampler, which flips coins only, key generation
 from a seed, the signer answering a request `SigningRequest` with `SigningResponse`, the verifier of
 a claimed forgery `Forgery`, and the winning condition on the signing transcript and the forgery.
-Key generation, the signer and the verifier hash with Keccak-256 over `π`
-(`keccak256With queryPermutation`), and key generation and the signer derive secrets with SHAKE256
-over the same `π`. -/
+Key generation, the signer and the verifier hash over the adversary's `π` (`queryPermutation`). -/
 structure Scheme (Seed PublicKey SecretKey SigningRequest SigningResponse Forgery : Type) where
   sampleSeed : Coins Seed
   generateKeys : Seed → Comp (PublicKey × SecretKey)

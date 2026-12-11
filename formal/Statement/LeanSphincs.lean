@@ -8,7 +8,7 @@ public import Statement.HashSignatures
 The scheme specified in `doc/lean_sphincs`: SLH-DSA (FIPS 205) on Keccak-256, with WOTS+C as its
 one-time signature, a hypertree of layers of different heights, and a key that keeps a part of its
 top tree. Every value is a byte string (`Bytes`) and every hash is Keccak-256 (`keccak`) or SHAKE256
-(`shake`) over a permutation `π` of the Keccak state, in any monad.
+(`shake256`) over a permutation `π` of the Keccak state, in any monad.
 
 * `n = 18`: every hash value (`P`, a node, a chain value, a secret, `R`) has 18 bytes. The tweakable
   hash `Th(P, ADRS, x)` is the first 18 bytes of Keccak-256 of `P ‖ ADRS ‖ x` (`tweakableHash`),
@@ -34,11 +34,11 @@ top tree. Every value is a byte string (`Bytes`) and every hash is Keccak-256 (`
 **The signer** makes the deployed signer's hash calls, call for call, from the secret key at each
 signature (`sign`): key generation (`keygen`: the key derivation, the kept part of the top tree, the
 surrogates), then the randomizer search, the digest, each FORS tree in tree order (its SHAKE256
-secrets, its leaves, its levels), the FORS key, then per layer from the bottom up the counter search,
-the chain starts, the chains, and for the two lower layers the tree rebuilt (its leaves' keys in leaf
-order, then its levels); the top layer's path is read from the kept levels and the surrogates. The
-deployed signer may compute independent calls in parallel: here they run in that order, with the
-same calls and inputs.
+secrets, its leaves, its levels), the FORS key, then per layer from the bottom up the counter
+search, the chain starts, the chains, and for the two lower layers the tree rebuilt (its leaves'
+keys in leaf order, then its levels); the top layer's path is read from the kept levels and the
+surrogates. The deployed signer may compute independent calls in parallel: here they run in that
+order, with the same calls and inputs.
 
 Then the SUF-CMA game of `Statement/SufCma.lean`, and the end statement
 `Sphincs.LeanSphincsStronglyUnforgeable`, proved by `Sphincs.leanSphincsStronglyUnforgeable`
@@ -49,7 +49,8 @@ Then the SUF-CMA game of `Statement/SufCma.lean`, and the end statement
 
 namespace Sphincs
 
-open HashSig (Message)
+open HashSig (Message bigEndian address)
+open HashSig.OverPermutation (shake256)
 open LeanVM.Semantics (KeccakState)
 
 /-- A byte string. -/
@@ -61,9 +62,10 @@ abbrev Bytes := List UInt8
 def valueBytes : Nat := 18
 /-- The heights of the three layers' trees, the bottom layer first: 28 in all. -/
 def layerHeights : List Nat := [5, 5, 18]
-/-- The top layer, `2`, and its height, `18`. -/
+/-- The top layer, `2`. -/
 def topLayer : Nat := 2
-def topHeight : Nat := 18
+/-- The top layer's height. -/
+def topHeight : Nat := layerHeights.getD topLayer 0
 /-- `k`, the FORS trees. -/
 def forsTreeCount : Nat := 16
 /-- `a`, the height of a FORS tree. -/
@@ -102,7 +104,7 @@ def contextString : Bytes :=
 
 /-- FIPS 205's pure framing of a message under the context: `0x00 ‖ len(ctx) ‖ ctx`, the bytes
 before the message in `M'`. -/
-def messageFrame : Bytes := [0x00, 0x28] ++ contextString
+def messageFrame : Bytes := [0x00, contextString.length.toUInt8] ++ contextString
 
 /-! ### Address types: `0` to `6` are FIPS 205's -/
 
@@ -133,10 +135,6 @@ end AddressType
 
 /-! ### Bytes -/
 
-/-- `x` on `width` bytes, big-endian (FIPS 205's `toByte`). -/
-def bigEndian (width x : Nat) : Bytes :=
-  (List.range width).reverse.map fun i ↦ (x / 256 ^ i).toUInt8
-
 /-- The number of a byte string, big-endian (FIPS 205's `toInt`). -/
 def toNat (x : Bytes) : Nat := x.foldl (fun value byte ↦ 256 * value + byte.toNat) 0
 
@@ -144,12 +142,6 @@ def toNat (x : Bytes) : Nat := x.foldl (fun value byte ↦ 256 * value + byte.to
 length: chunk `i` is bytes `size i` to `size i + size - 1`. -/
 def chunks (x : Bytes) (size : Nat) : List Bytes :=
   (List.range ((x.length + size - 1) / size)).map fun i ↦ (x.drop (size * i)).take size
-
-/-- FIPS 205's compressed address `ADRSc`, 22 bytes: the layer (1 byte, counted from the bottom), the
-tree (8), the type (1), then the key pair and two words (4 each), big-endian. -/
-def address (layer tree type : Nat) (keyPair word2 word3 : Nat := 0) : Bytes :=
-  bigEndian 1 layer ++ bigEndian 8 tree ++ bigEndian 1 type ++ bigEndian 4 keyPair ++
-    bigEndian 4 word2 ++ bigEndian 4 word3
 
 /-! ### The algorithms, over a permutation `π` of the Keccak state in any monad -/
 
@@ -161,17 +153,13 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 def keccak (data : Bytes) : m Bytes :=
   LeanVM.Protocol.KeccakHash.digestBytes <$> LeanVM.Protocol.KeccakHash.keccak256With π data
 
-/-- **SHAKE256** over `π`, read to `length` bytes. -/
-def shake (data : Bytes) (length : Nat) : m Bytes :=
-  HashSig.OverPermutation.shake256 π data length
-
 /-- `Th(P, ADRS, x)`: the first `n` bytes of Keccak-256 of `P ‖ ADRS ‖ x`. -/
 def tweakableHash (P address x : Bytes) : m Bytes :=
   (·.take valueBytes) <$> keccak π (P ++ address ++ x)
 
 /-- `count` secrets from one SHAKE256 call on `P ‖ ADRS ‖ S`, `n` bytes each, in order. -/
 def secrets (P S : Bytes) (count : Nat) (address : Bytes) : m (List Bytes) :=
-  (chunks · valueBytes) <$> shake π (P ++ address ++ S) (count * valueBytes)
+  (chunks · valueBytes) <$> shake256 π (P ++ address ++ S) (count * valueBytes)
 
 /-- The levels of a tree of height `height`, the leaves first, each level hashed left to right
 before the next: `node z i x` hashes the two children `x` of node `i` at height `z`. -/
@@ -193,16 +181,20 @@ def climb (node : Nat → Nat → Bytes → m Bytes) (value : Bytes) (index : Na
     node (z + 1) (index / 2 ^ (z + 1))
       (if index / 2 ^ z % 2 = 0 then value ++ sibling else sibling ++ value)) value
 
+/-- Node `i` at height `z` of tree `tree` of layer `layer`. -/
+def treeNode (P : Bytes) (layer tree : Nat) : Nat → Nat → Bytes → m Bytes :=
+  fun z i x ↦ tweakableHash π P (address layer tree AddressType.tree 0 z i) x
+
 /-! #### WOTS+C: a key of `v` chains, at `(layer, tree, leaf)` -/
 
-/-- Chain `i` of the key from position `start` to `stop`: the step leaving position `j` hashes at the
-address carrying the chain `i` and the position `j`. -/
+/-- Chain `i` of the key from position `start` to `stop`: the step leaving position `j` hashes at
+the address carrying the chain `i` and the position `j`. -/
 def chain (P : Bytes) (layer tree leaf i : Nat) (value : Bytes) (start stop : Nat) : m Bytes :=
   (List.range' start (stop - start)).foldlM
     (fun value j ↦ tweakableHash π P (address layer tree AddressType.chain leaf i j) value) value
 
-/-- The `v` digits of what the key signs under a counter, 4 bits each, the most significant first, of
-Keccak-256 of `P ‖ ADRS ‖ M ‖ counter`. -/
+/-- The `v` digits of what the key signs under a counter, 4 bits each, the most significant first,
+of Keccak-256 of `P ‖ ADRS ‖ M ‖ counter`. -/
 def digits (P : Bytes) (layer tree leaf : Nat) (M counter : Bytes) : m (List Nat) := do
   let h ← toNat <$> keccak π (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter)
   pure ((List.range chainCount).map fun i ↦ h / 2 ^ (256 - 4 * (i + 1)) % 16)
@@ -242,18 +234,13 @@ def wotsPublicKeyFromSignature (P : Bytes) (layer tree leaf : Nat) (M sig : Byte
       chain π P layer tree leaf i value (x.getD i 0) (chainLength - 1)
     some <$> tweakableHash π P (address layer tree AddressType.wotsPublicKey leaf) ends.flatten
 
-/-- Node `i` at height `z` of tree `tree` of layer `layer`. -/
-def treeNode (P : Bytes) (layer tree : Nat) : Nat → Nat → Bytes → m Bytes :=
-  fun z i x ↦ tweakableHash π P (address layer tree AddressType.tree 0 z i) x
-
 /-! #### FORS: `k` trees of `2^a` secrets under the leaf `(tree, leaf)` of the bottom layer -/
 
 /-- Node `i` at height `z` of FORS tree `c`, height `0` its leaves: the height in `word2`, the
 node's index among the instance's nodes of its height, `2^(a - z) c + i`, in `word3`. -/
 def forsNode (P : Bytes) (tree leaf c : Nat) : Nat → Nat → Bytes → m Bytes :=
-  fun z i x ↦
-    tweakableHash π P (address 0 tree AddressType.forsTree leaf z (c * 2 ^ (forsTreeHeight - z) + i))
-      x
+  fun z i x ↦ tweakableHash π P
+    (address 0 tree AddressType.forsTree leaf z (c * 2 ^ (forsTreeHeight - z) + i)) x
 
 /-- The FORS key and its signature: each tree built once, in tree order (its secrets, one SHAKE256
 call, its leaves, its levels), opening its secret `indices[c]` with its path; then the hash of the
@@ -323,7 +310,7 @@ structure PublicKey where
   bytes : Vector UInt8 36
 deriving DecidableEq
 
-/-- The public key of 36 bytes (zeros past their end). -/
+/-- The public key whose bytes are `bytes`, zeros past their end. -/
 def PublicKey.ofBytes (bytes : Bytes) : PublicKey :=
   ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
 
@@ -332,13 +319,12 @@ structure Signature where
   bytes : Vector UInt8 signatureByteCount
 deriving DecidableEq
 
-/-- The signature of `signatureByteCount` bytes (zeros past their end). -/
+/-- The signature whose bytes are `bytes`, zeros past their end. -/
 def Signature.ofBytes (bytes : Bytes) : Signature :=
   ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
 
-/-- **The signing key** key generation builds once: the seed, `P`, `SK.prf`, the root, the kept
-height `b`, the levels of the top tree's first `2^b` leaves (the leaves first), and the surrogates
-above them. -/
+/-- **The signing key** key generation builds once: the seed, `P`, `SK.prf`, the root, the levels of
+the top tree's first `2^b` leaves (the leaves first), and the surrogates above them. -/
 structure SigningKey where
   /-- `S`, the seed. -/
   seed : Bytes
@@ -348,8 +334,6 @@ structure SigningKey where
   prfKey : Bytes
   /-- The root of the top tree. -/
   root : Bytes
-  /-- `b`. -/
-  keptHeight : Nat
   kept : List (List Bytes)
   surrogates : List Bytes
 
@@ -359,29 +343,27 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-! ### Key generation, signing, verification -/
 
-/-- **Key generation** of `S` for the kept height `b`: `P ‖ SK.prf`, SHAKE256 of
-`leanSPHINCS ‖ 0^6 ‖ b ‖ ADRS_keys ‖ S` read to `n + 32` bytes; the levels of the top tree's first
-`2^b` leaves; the `18 - b` surrogates above them, one SHAKE256 call; and the root, the kept part's
-top node folded with the surrogates. The public key `P ‖ root` depends on `b`. -/
-def keygenBytes (S : Bytes) (b : Nat) : m (Bytes × SigningKey) := do
-  let o ← shake π (schemeTag ++ List.replicate 6 0 ++ bigEndian 1 b ++ address 0 0 AddressType.keys ++ S)
-    (valueBytes + 32)
+/-- **Key generation** of `S`: `P ‖ SK.prf`, SHAKE256 of `leanSPHINCS ‖ 0^6 ‖ b ‖ ADRS_keys ‖ S`
+read to `n + 32` bytes; the levels of the top tree's first `2^b` leaves; the `18 - b` surrogates
+above them, one SHAKE256 call; and the root, the kept part's top node folded with the surrogates. -/
+def keygenBytes (S : Bytes) : m (Bytes × SigningKey) := do
+  let o ← shake256 π (schemeTag ++ List.replicate 6 0 ++ bigEndian 1 keptHeight ++
+    address 0 0 AddressType.keys ++ S) (valueBytes + 32)
   let P := o.take valueBytes
   let prf := o.drop valueBytes
   let node := treeNode π P topLayer 0
-  let leaves ← (List.range (2 ^ b)).mapM fun j ↦ wotsPublicKey π P S topLayer 0 j
-  let kept ← merkleLevels node b leaves
-  let surrogates ← if b < topHeight then
-      secrets π P S (topHeight - b) (address topLayer 0 AddressType.surrogate)
-    else pure []
+  let leaves ← (List.range (2 ^ keptHeight)).mapM fun j ↦ wotsPublicKey π P S topLayer 0 j
+  let kept ← merkleLevels node keptHeight leaves
+  let surrogates ←
+    secrets π P S (topHeight - keptHeight) (address topLayer 0 AddressType.surrogate)
   let root ← surrogates.zipIdx.foldlM
-    (fun root (surrogate, j) ↦ node (b + j + 1) 0 (root ++ surrogate))
-    ((kept.getD b []).getD 0 [])
-  pure (P ++ root, ⟨S, P, prf, root, b, kept, surrogates⟩)
+    (fun root (surrogate, j) ↦ node (keptHeight + j + 1) 0 (root ++ surrogate))
+    ((kept.getD keptHeight []).getD 0 [])
+  pure (P ++ root, ⟨S, P, prf, root, kept, surrogates⟩)
 
 /-- **`Gen`**: the public key of a secret key, with what signing reads. -/
 def keygen (secretKey : SecretKey) : m (PublicKey × SigningKey) := do
-  let (publicKey, signingKey) ← keygenBytes π secretKey.bytes.toList keptHeight
+  let (publicKey, signingKey) ← keygenBytes π secretKey.bytes.toList
   pure (PublicKey.ofBytes publicKey, signingKey)
 
 /-- The first randomizer from `R` on (big-endian, modulo `2^(8 n)`) whose index lands in the kept
@@ -390,8 +372,9 @@ def randomizer (key : SigningKey) (message : Bytes) :
     (attempts R : Nat) → m (Option (Bytes × Nat × List Nat))
   | 0, _ => pure none
   | attempts + 1, R => do
-      let (index, indices) ← messageDigest π (bigEndian valueBytes R) key.publicSeed key.root message
-      if (position index topLayer).2 < 2 ^ key.keptHeight then
+      let (index, indices) ←
+        messageDigest π (bigEndian valueBytes R) key.publicSeed key.root message
+      if (position index topLayer).2 < 2 ^ keptHeight then
         pure (some (bigEndian valueBytes R, index, indices))
       else randomizer key message attempts ((R + 1) % 2 ^ (8 * valueBytes))
 
@@ -408,7 +391,7 @@ def signLayer (key : SigningKey) (index layer : Nat) (M : Bytes) : m (Option (By
     let path := (List.range height).map fun z ↦ (levels.getD z []).getD ((leaf / 2 ^ z).xor 1) []
     pure (some (wots ++ path.flatten, (levels.getD height []).getD 0 []))
   else
-    let path := (List.range key.keptHeight).map fun z ↦
+    let path := (List.range keptHeight).map fun z ↦
       (key.kept.getD z []).getD ((leaf / 2 ^ z).xor 1) []
     pure (some (wots ++ path.flatten ++ key.surrogates.flatten, key.root))
 
@@ -489,9 +472,9 @@ namespace RandomPermutationModel
 
 open Rpm Rpm.SufCma
 
-/-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key, its
-public key, the signer from the secret key, the verifier, and the winning condition: a forgery the
-signer did not return (`SignerReturnedForgery`). -/
+/-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key,
+its public key, the signer from the secret key, the verifier, and the winning condition: a forgery
+the signer did not return (`SignerReturnedForgery`). -/
 def sufCmaScheme : Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
   sampleSeed := sampleSecretKey
   generateKeys secretKey := (fun keys ↦ (keys.1, secretKey)) <$> keygen queryPermutation secretKey

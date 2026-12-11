@@ -220,7 +220,7 @@ end Group
 theorem kWalk_chain {pre : ℕ → List UInt8} {P : HashSig.PublicParameter} {key : LeanXmss.LeafIndex}
     {i : LeanXmss.ChainIndex}
     (hpre : ∀ j < 3, pre j = HashSig.littleEndianBytes 18 P ++
-      LeanXmss.addressBytes (LeanXmss.addressFields 0 key.val i.val j)) (d : ℕ) :
+      HashSig.address 0 0 0 key.val i.val j) (d : ℕ) :
     ∀ n, d + n ≤ 3 → ∀ x : HashSig.Digest, kWalk pre d n (HashSig.littleEndianBytes 18 x) =
       HashSig.littleEndianBytes 18 (Id.run (LeanXmss.Verification.chainWalk (m := Id) keccakF1600 P key i d n x))
   | 0, _, x => rfl
@@ -229,7 +229,7 @@ theorem kWalk_chain {pre : ℕ → List UInt8} {P : HashSig.PublicParameter} {ke
     have hl : (pre (d + n) ++ HashSig.littleEndianBytes 18
         (Id.run (LeanXmss.Verification.chainWalk (m := Id) keccakF1600 P key i d n x))).length < 136 := by
       rw [hpre (d + n) (by omega)]
-      simp [HashSig.littleEndianBytes, LeanXmss.addressBytes, HashSig.bigEndianBytes]
+      simp [HashSig.littleEndianBytes, HashSig.address, HashSig.bigEndian]
     rw [kWalk_succ, kWalk_chain hpre d n (by omega) x, kstep_th P _ _ (hpre (d + n) (by omega)) hl]
     exact congrArg (HashSig.littleEndianBytes 18) hs.symm
 
@@ -238,7 +238,7 @@ the scheme's chain recovered from its hinted start, given its steps' prefixes. -
 theorem xChain_end {i v d : ℕ} (hd : d < 3) (h : Cmd.SatList rd ρ (xChain i v d))
     {P : HashSig.PublicParameter} {key : LeanXmss.LeafIndex} {ci : LeanXmss.ChainIndex} (hci : ci.val = i)
     (hpre : ∀ j < 3, chainPre (ρ (.c 0)) (xTc.eval ρ) i j = HashSig.littleEndianBytes 18 P ++
-      LeanXmss.addressBytes (LeanXmss.addressFields 0 key.val i j)) :
+      HashSig.address 0 0 0 key.val i j) :
     gridAt xGrid ρ i = HashSig.littleEndianBytes 18
       (Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600 P key ci
         ⟨d, Nat.lt_of_lt_of_le hd (by decide)⟩

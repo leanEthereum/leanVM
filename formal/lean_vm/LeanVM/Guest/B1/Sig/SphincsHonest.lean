@@ -206,15 +206,15 @@ end Words
 /-- **Layer `l`'s `ep` cell**: the claim's `EP1` (`P`'s last two bytes, layer `0`) plus `l` at byte
 `2`. -/
 theorem ep_bytes {c1 : E} {P : List UInt8} (hP : (P.drop 16).length = 2)
-    (h1 : K.toBytes (c1.limb 0) = P.drop 16 ++ Sphincs.bigEndian 1 0 ++ List.replicate 5 0) {l : ℕ}
+    (h1 : K.toBytes (c1.limb 0) = P.drop 16 ++ HashSig.bigEndian 1 0 ++ List.replicate 5 0) {l : ℕ}
     (hl : l < 2 ^ 8) :
-    K.toBytes ((c1 + word (l * 2 ^ 16) 0).limb 0) = P.drop 16 ++ Sphincs.bigEndian 1 l ++ List.replicate 5 0 := by
+    K.toBytes ((c1 + word (l * 2 ^ 16) 0).limb 0) = P.drop 16 ++ HashSig.bigEndian 1 l ++ List.replicate 5 0 := by
   obtain ⟨p0, p1, hp⟩ : ∃ p0 p1, P.drop 16 = [p0, p1] := by
     match h : P.drop 16, hP with
     | [a, b], _ => exact ⟨a, b, rfl⟩
   rw [hp] at h1 ⊢
   rw [limb_add]
-  refine List.ext_getElem (by simp [K.toBytes, wordBytes, Sphincs.bigEndian]) fun k h1' h2 => ?_
+  refine List.ext_getElem (by simp [K.toBytes, wordBytes, HashSig.bigEndian]) fun k h1' h2 => ?_
   have hk : k < 8 := by simpa [K.toBytes, wordBytes] using h1'
   simp only [K.toBytes, wordBytes_eq_map, List.getElem_map, List.getElem_range]
   show byteOf ((c1.limb 0).lane ^^^ (K.ofBits (l * 2 ^ 16)).lane) k = _
@@ -232,12 +232,12 @@ theorem ep_bytes {c1 : E} {P : List UInt8} (hP : (P.drop 16).length = 2)
     · simp only [UInt8.toNat_zero]
       interval_cases k <;> first | exact absurd rfl h2 | (simp only [Nat.reducePow, Nat.reduceMul]; omega)
   rw [hb]
-  interval_cases k <;> simp [Sphincs.bigEndian]
+  interval_cases k <;> simp [HashSig.bigEndian]
 
 /-- **A layer's call's cells** `[c0, ep, key, m0, m1, bb]`, the key word `treeWord tree +
 indexWord leaf`, are layer `l`'s at `(tree, leaf)` under `P` (`SpLayerCells`). -/
 theorem spLayerCells_honest {rd : Reader} {D : SlData} {c0 ep m0 m1 bb : E} {P : List UInt8} {l tree leaf : ℕ}
-    (hc0 : cellBytes c0 = P.take 16) (hep : K.toBytes (ep.limb 0) = P.drop 16 ++ Sphincs.bigEndian 1 l ++
+    (hc0 : cellBytes c0 = P.take 16) (hep : K.toBytes (ep.limb 0) = P.drop 16 ++ HashSig.bigEndian 1 l ++
       List.replicate 5 0) (hepHi : ep.limb 1 = 0) (htr : tree < 2 ^ 24) :
     SpLayerCells (slHonest rd D [c0, ep, Prover.treeWord tree + Prover.indexWord leaf, m0, m1, bb]) P l tree leaf where
   c0 := hc0
@@ -254,7 +254,7 @@ call's arguments: those of `sph_call_holds`. -/
 theorem sph_call_body {rd : Reader} {ρ : SphName → E} {l : ℕ} (D : SlData) (hl : D.layer = l)
     (hm : MemOK rd 256) (hbb : ByteBits rd (ρ .bb)) (hP : D.P.length = 18) (hsig : 652 ≤ D.sig.length)
     (hsl : D.signed.length = 18) (hc0 : cellBytes (ρ (.c 0)) = D.P.take 16)
-    (hep : K.toBytes (((spEpTm l).eval ρ).limb 0) = D.P.drop 16 ++ Sphincs.bigEndian 1 l ++ List.replicate 5 0)
+    (hep : K.toBytes (((spEpTm l).eval ρ).limb 0) = D.P.drop 16 ++ HashSig.bigEndian 1 l ++ List.replicate 5 0)
     (hepHi : ((spEpTm l).eval ρ).limb 1 = 0)
     (hkey : (spKeyTm l).eval ρ = Prover.treeWord D.tree + Prover.indexWord D.leaf) (htr : D.tree < 2 ^ 24)
     (hM : slotValue (ρ (.signed l 0)) (ρ (.signed l 1)) = D.signed) (hMt : SlotTail (ρ (.signed l 1)))
@@ -274,7 +274,7 @@ summing to the target, and its returned slot the layer's key (`sl_honest`). -/
 theorem sph_call_holds {rd : Reader} {ρ : SphName → E} {l : ℕ} (D : SlData) (hl : D.layer = l)
     (hm : MemOK rd 256) (hbb : ByteBits rd (ρ .bb)) (hP : D.P.length = 18) (hsig : 652 ≤ D.sig.length)
     (hsl : D.signed.length = 18) (hc0 : cellBytes (ρ (.c 0)) = D.P.take 16)
-    (hep : K.toBytes (((spEpTm l).eval ρ).limb 0) = D.P.drop 16 ++ Sphincs.bigEndian 1 l ++ List.replicate 5 0)
+    (hep : K.toBytes (((spEpTm l).eval ρ).limb 0) = D.P.drop 16 ++ HashSig.bigEndian 1 l ++ List.replicate 5 0)
     (hepHi : ((spEpTm l).eval ρ).limb 1 = 0)
     (hkey : (spKeyTm l).eval ρ = Prover.treeWord D.tree + Prover.indexWord D.leaf) (htr : D.tree < 2 ^ 24)
     (hM : slotValue (ρ (.signed l 0)) (ρ (.signed l 1)) = D.signed) (hMt : SlotTail (ρ (.signed l 1)))

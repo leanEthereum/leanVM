@@ -193,15 +193,14 @@ def oracleHashWithHash (input : HashInput) : m HashOutput :=
   HasQuery.query (spec := HashSpec) (m := m) input
 
 /-- `Th(P, A, M) = Truncate_n(H(P || A || M))` (`th`, `lean_xmss/hash.rs`). -/
-def thWithHash (parameter : PublicParameter) (fields : AddressFields) (payload : HashInput) :
-    m Digest := do
-  return truncateHash (← oracleHashWithHash (thInput parameter fields payload))
+def thWithHash (parameter : PublicParameter) (address payload : HashInput) : m Digest := do
+  return truncateHash (← oracleHashWithHash (hasherInput parameter address payload))
 
 /-- The tweakable hash at a hash domain's address. -/
 abbrev tweakableHashWithHash (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) :
     m Digest :=
-  thWithHash parameter (hashDomainFields domain) payload
+  thWithHash parameter (hashDomainAddress domain) payload
 
 /-- Chain `i` of a one-time key; the step leaving position `s` hashes at chain `i`'s address of
 step `s`. -/
@@ -346,11 +345,11 @@ def shakeWithHash (input : HashInput) (read : ShakeRead) : m ShakeOutput :=
 
 /-- The keys' SHAKE256 input `keysTag || A_keys || S`. -/
 def keysInput (secretKey : SecretKey) : HashInput :=
-  keysTag ++ addressBytes (keygenDomainFields .keys) ++ secretKey.bytes.toList
+  keysTag ++ keygenDomainAddress .keys ++ secretKey.bytes.toList
 
 /-- One-time key `e`'s SHAKE256 input `P || A_prf(e) || S`. -/
 def otsInput (parameter : PublicParameter) (key : LeafIndex) (secretKey : SecretKey) : HashInput :=
-  thInput parameter (keygenDomainFields (.oneTimeKey key)) secretKey.bytes.toList
+  hasherInput parameter (keygenDomainAddress (.oneTimeKey key)) secretKey.bytes.toList
 
 /-- `P || SK.prf`, the first `18 + 32` bytes of `SHAKE256(keysTag || A_keys || S)`. -/
 def keysOfOutput (output : ShakeOutput) : PublicParameter × List UInt8 :=
@@ -394,8 +393,7 @@ def otsSignFromWithHash (parameter : PublicParameter) (root : Digest) (key : Lea
 /-- `R0`'s Keccak-256 input `SK.prf || P || M' || BE_32(e)`, 118 bytes. -/
 def randomizerInput (prfKey : List UInt8) (parameter : PublicParameter) (message : Message)
     (key : LeafIndex) : HashInput :=
-  prfKey ++ littleEndianBytes 18 parameter ++ framedMessage message ++
-    bigEndianBytes 4 (BitVec.ofNat 32 key.val)
+  prfKey ++ littleEndianBytes 18 parameter ++ framedMessage message ++ bigEndian 4 key.val
 
 /-- `R0 = Truncate_18(H(SK.prf || P || M' || BE_32(e)))` (`randomizerBaseOf`). -/
 def randomizerBaseWithHash (prfKey : List UInt8) (parameter : PublicParameter) (message : Message)

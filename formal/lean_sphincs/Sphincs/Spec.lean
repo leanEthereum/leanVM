@@ -24,22 +24,26 @@ local notation "qP" => Common.queryPermutation
 
 /-- The signing key as the proof's. -/
 def _root_.Sphincs.SigningKey.toSpec (key : SigningKey) : Spec.SecretKey :=
-  ⟨key.seed, key.publicSeed, key.prfKey, key.root, key.keptHeight, key.kept, key.surrogates⟩
+  ⟨key.seed, key.publicSeed, key.prfKey, key.root, keptHeight, key.kept, key.surrogates⟩
 
 /-- The proof's secret key as the statement's signing key. -/
 def ofSpec (key : Spec.SecretKey) : SigningKey :=
-  ⟨key.S, key.P, key.prf, key.root, key.b, key.kept, key.surrogates⟩
+  ⟨key.S, key.P, key.prf, key.root, key.kept, key.surrogates⟩
 
 theorem ofSpec_toSpec (key : SigningKey) : ofSpec key.toSpec = key := rfl
 
-theorem toSpec_ofSpec (key : Spec.SecretKey) : (ofSpec key).toSpec = key := rfl
+theorem toSpec_ofSpec (key : Spec.SecretKey) (hb : key.b = keptHeight) :
+    (ofSpec key).toSpec = key := by
+  cases key
+  subst hb
+  rfl
 
 /-! ## The hashes and the bytes -/
 
 theorem keccak_qP : keccak qP = Spec.keccak256 :=
   funext fun data ↦ Hashes.keccak_eq _ data
 
-theorem shake_qP : shake qP = Spec.shake256 :=
+theorem shake_qP : HashSig.OverPermutation.shake256 qP = Spec.shake256 :=
   funext fun data ↦ funext fun length ↦ Hashes.shake_eq _ data length
 
 theorem chunks_valueBytes (x : Bytes) : chunks x valueBytes = Spec.chunks x Spec.N :=
@@ -149,16 +153,13 @@ theorem position_eq (index layer : Nat) : position index layer = Spec.position i
 /-! ## Key generation, signing, verification -/
 
 /-- **Key generation** is the proof's, the signing key read as the proof's. -/
-theorem keygenBytes_eq (S : Bytes) (b : Nat) :
-    (fun keys ↦ (keys.1, keys.2.toSpec)) <$> keygenBytes qP S b = Spec.keygen S b := by
+theorem keygenBytes_eq (S : Bytes) :
+    (fun keys ↦ (keys.1, keys.2.toSpec)) <$> keygenBytes qP S = Spec.keygen S keptHeight := by
   simp only [keygenBytes, Spec.keygen, shake_qP, schemeTag_eq, treeNode_eq, wotsPublicKey_eq,
     merkleLevels_eq, map_bind, show topHeight = 18 from rfl]
   refine bind_congr fun o ↦ bind_congr fun leaves ↦ bind_congr fun kept ↦ ?_
-  by_cases hb : b < 18
-  · simp only [hb, ↓reduceIte, secrets_eq, map_bind, map_pure]
-    rfl
-  · simp only [hb, ↓reduceIte, map_bind, map_pure, pure_bind]
-    rfl
+  simp only [show keptHeight < 18 from by decide, ↓reduceIte, secrets_eq, map_pure]
+  rfl
 
 theorem randomizer_eq (key : SigningKey) (message : Bytes) :
     ∀ (attempts R : Nat),

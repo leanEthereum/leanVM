@@ -231,7 +231,7 @@ theorem fors_eq : ((shIndices pk m σ).zip (shOpenings σ)).flatMap (fun (q : �
 
 /-- The FORS key, as the hints compute it, signed by the bottom layer. -/
 theorem forsKey_eq : Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 (shP pk)
-    (Sphincs.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) (shRoots pk m σ)) =
+    (HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) (shRoots pk m σ)) =
     shSigned pk m σ 0 := rfl
 
 theorem length_shPart_drop {l : ℕ} (hl : l < 3) :
@@ -283,7 +283,7 @@ def rawLayer (l : ℕ) (s : List UInt8) : List Pop × List UInt8 :=
 /-- The FORS key from the roots `r`. -/
 def rawKey (r : List UInt8) : List UInt8 :=
   Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 (shP pk)
-    (Sphincs.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) r)
+    (HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) r)
 
 theorem index_entry : [shIndex pk m σ % 2 ^ 5, shIndex pk m σ / 2 ^ 5 % 2 ^ 5, shIndex pk m σ / 2 ^ 10,
     shIndex pk m σ / 2 ^ 10 / 2 ^ 3, shIndex pk m σ / 2 ^ 10 / 2 ^ 11].map Prover.lowWord = (eIndex pk m σ).2 := rfl

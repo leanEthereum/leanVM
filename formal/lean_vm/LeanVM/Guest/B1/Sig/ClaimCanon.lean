@@ -273,7 +273,7 @@ def spBlk (P R M : ℕ → UInt8) (j : ℕ) : UInt8 :=
     (if j = 132 then 1 else 0) ^^^ (if j = 135 then 0x80 else 0)
 
 private theorem le18_zero : HashSig.littleEndianBytes 18 0 = List.replicate 18 0 := by decide
-private theorem be4_zero : HashSig.bigEndianBytes 4 (BitVec.ofNat 32 0) = List.replicate 4 0 := by decide
+private theorem be4_zero : HashSig.bigEndian 4 0 = List.replicate 4 0 := by decide
 private theorem length_lxFrame : lxFrame.length = 28 := by decide
 private theorem length_spFrame : spFrame.length = 42 := by decide
 
@@ -369,7 +369,7 @@ theorem length_lxIn (f : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
   have l18 : ∀ v : BitVec (8 * 18), (HashSig.littleEndianBytes 18 v).length = 18 :=
     fun v ↦ HashSig.length_littleEndianBytes 18 v
   simp [LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, l18,
-    HashSig.length_littleEndianBytes_digest, HashSig.bigEndianBytes]
+    HashSig.length_littleEndianBytes_digest, HashSig.bigEndian]
 
 theorem lx_cellByte (cl : Node.LeanXmssClaim) {a r : ℕ} (ha : a < 8) (hr : r < 16) :
     cellByte (cl.cells.getD a 0) r =

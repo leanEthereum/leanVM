@@ -158,12 +158,12 @@ def randomizerHint (r : List UInt8) : Entry :=
 /-- `v`'s low 32 bits, big-endian, at a lane's bytes `4` to `7`, as a word: the part of a node's
 address word, its hash input's lane `4` (`w2 ‖ w3`, `w3` a node's index), that `v`'s bits give. -/
 def indexWord (v : Nat) : E :=
-  ofK (K.ofLane (littleEndianLane (List.replicate 4 0 ++ Sphincs.bigEndian 4 v) 0))
+  ofK (K.ofLane (littleEndianLane (List.replicate 4 0 ++ HashSig.bigEndian 4 v) 0))
 
 /-- `v`'s low 24 bits, big-endian, at a lane's bytes `0` to `2`, as a word: the part of an
 address's lane `3` that a tree number `v` gives. -/
 def treeWord (v : Nat) : E :=
-  ofK (K.ofLane (littleEndianLane (Sphincs.bigEndian 3 v) 0))
+  ofK (K.ofLane (littleEndianLane (HashSig.bigEndian 3 v) 0))
 
 /-- **A key's grid** as the guest hints it, from the `values` its hash input `P ‖ ADRSc ‖ values`
 holds (`values` a multiple of 8 bytes long): grid cell `k` is the input's cell
@@ -327,7 +327,7 @@ def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) 
   let ends := values.zipIdx.map fun (v, i) ↦ Id.run (Sphincs.chain (m := Id) keccakF1600 P layer
     tree leaf i v (digits.getD i 0) (Sphincs.chainLength - 1))
   let key := Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P
-    (Sphincs.address layer tree Sphincs.AddressType.wotsPublicKey leaf) ends.flatten)
+    (HashSig.address layer tree Sphincs.AddressType.wotsPublicKey leaf) ends.flatten)
   let path := Sphincs.chunks (sig.drop (4 + Sphincs.chainCount * Sphincs.valueBytes))
     Sphincs.valueBytes
   let grid := keyGrid ends.flatten
@@ -377,7 +377,7 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
     Id.run (Sphincs.climb node (Id.run (node 0 s (opening.take Sphincs.valueBytes))) s
       (Sphincs.chunks (opening.drop Sphincs.valueBytes) Sphincs.valueBytes))
   let forsKey := Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P
-    (Sphincs.address 0 tree Sphincs.AddressType.forsRoots leaf) roots.flatten)
+    (HashSig.address 0 tree Sphincs.AddressType.forsRoots leaf) roots.flatten)
   let grid := keyGrid roots.flatten
   let lower := 4 + Sphincs.chainCount * Sphincs.valueBytes + 5 * Sphincs.valueBytes
   let layers := sig.drop (Sphincs.valueBytes + Sphincs.forsTreeCount * openingBytes)

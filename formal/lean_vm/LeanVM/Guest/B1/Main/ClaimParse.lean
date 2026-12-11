@@ -152,7 +152,7 @@ theorem LeanXmssClaim.ofCells_cells (c : LeanXmssClaim) : LeanXmssClaim.ofCells 
   set x := LeanXmss.claimDigestInput f ⟨m⟩
   have hl : x.length = 122 := by
     simp [x, LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context,
-      length_le18, HashSig.length_littleEndianBytes_digest, HashSig.bigEndianBytes]
+      length_le18, HashSig.length_littleEndianBytes_digest, HashSig.bigEndian]
   have hx : ∀ a n, a + n ≤ 122 → (List.range n).map (fun k ↦ (claimBlock x).getD (a + k) 0) =
       (List.range n).map (fun k ↦ x.getD (a + k) 0) := fun a n h ↦ by
     have hb : claimBlock x = padBlock x := by simp [claimBlock, hl, rate]

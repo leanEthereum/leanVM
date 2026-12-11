@@ -33,7 +33,7 @@ public import LeanVM.Guest.B1.Sig.ClaimCanon
   (`xCells_root`).
 * The T cells `tc`, `tpk`, `tt` are `EP1` plus `y` times their lane `3`'s high half: the type, then
   `BE32` of the keypair (`xTc_limbs`, …), so each row's prefix is `P ‖ A`, `A` its
-  `LeanXmss.addressFields` (`xTc_pre`, `xTpk_pre`, `xTt_pre`).
+  `HashSig.address` (`xTc_pre`, `xTpk_pre`, `xTt_pre`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -88,7 +88,7 @@ theorem xCells_P {pk : LeanXmss.PublicKey} {m : HashSig.Message}
     (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) :
     cellBytes (ρ (.c 0)) = (HashSig.littleEndianBytes 18 pk.fields.parameter).take 16 ∧
     K.toBytes ((ρ (.c 1)).limb 0) = (HashSig.littleEndianBytes 18 pk.fields.parameter).drop 16 ++
-      Sphincs.bigEndian 1 0 ++ List.replicate 5 0 ∧
+      HashSig.bigEndian 1 0 ++ List.replicate 5 0 ∧
     (ρ (.c 1)).limb 1 = 0 := by
   set p := HashSig.littleEndianBytes 18 pk.fields.parameter with hp
   have hl : p.length = 18 := by simp [hp, HashSig.littleEndianBytes]
@@ -103,10 +103,10 @@ theorem xCells_P {pk : LeanXmss.PublicKey} {m : HashSig.Message}
     simp only [List.length_append, List.length_map, List.length_range] at hj
     interval_cases j <;> simp [List.getD_eq_getElem?_getD, hl]
   · rw [c1, ofLimbs_limb0, toBytes_ofLane_leLane]
-    apply ext_getD (by simp [hl, Sphincs.bigEndian])
+    apply ext_getD (by simp [hl, HashSig.bigEndian])
     intro j hj
     simp only [List.length_map, List.length_range] at hj
-    interval_cases j <;> simp [List.getD_eq_getElem?_getD, hl, Sphincs.bigEndian]
+    interval_cases j <;> simp [List.getD_eq_getElem?_getD, hl, HashSig.bigEndian]
   · rw [c1, ofLimbs_limb1]
 
 /-- Two lanes of bytes as a cell: the bytes from `8 a`, sixteen of them. -/
@@ -127,7 +127,7 @@ theorem xCells_root {pk : LeanXmss.PublicKey} {m : HashSig.Message}
   set x := LeanXmss.claimDigestInput pk.fields m with hx
   have hxl : x.length = 122 := by
     simp [hx, LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage,
-      HashSig.littleEndianBytes, HashSig.bigEndianBytes, LeanXmss.context]
+      HashSig.littleEndianBytes, HashSig.bigEndian, LeanXmss.context]
   set B := padBlock x with hB
   have hBl : B.length = 136 := by rw [hB, padBlock_short (by omega)]; simp [hxl]
   have c3 : ρ (.c 3) = E.ofLimbs (K.ofLane (littleEndianLane B 4)) (K.ofLane (littleEndianLane B (4 + 1))) := by
@@ -166,15 +166,15 @@ theorem xTcell_limbs {c1 : E} (h1 : c1.limb 1 = 0) (n : ℕ) :
 /-- **A T cell's prefix**: `EP0`, a T cell whose limbs are `EP1`'s and `type x^24 + BE32(kp) x^32`,
 and an address word `w2 ‖ w3` are `P ‖ A`. -/
 theorem tcell_pre {c0 t a : E} {P : HashSig.PublicParameter} {type kp w2 w3 : ℕ}
-    (hty : type < 256) (hkp : kp < 2 ^ 32) (hw2 : w2 < 2 ^ 32) (hw3 : w3 < 2 ^ 32)
+    (hty : type < 256) (hkp : kp < 2 ^ 32)
     (h0 : cellBytes c0 = (HashSig.littleEndianBytes 18 P).take 16)
     (h1 : K.toBytes (t.limb 0) =
-      (HashSig.littleEndianBytes 18 P).drop 16 ++ Sphincs.bigEndian 1 0 ++ List.replicate 5 0)
+      (HashSig.littleEndianBytes 18 P).drop 16 ++ HashSig.bigEndian 1 0 ++ List.replicate 5 0)
     (ht : t.limb 1 = K.ofBits (type * 2 ^ 24 + be32 kp))
-    (ha : K.toBytes (a.limb 0) = Sphincs.bigEndian 4 w2 ++ Sphincs.bigEndian 4 w3) :
+    (ha : K.toBytes (a.limb 0) = HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3) :
     thPre c0 t a = HashSig.littleEndianBytes 18 P ++
-      LeanXmss.addressBytes (LeanXmss.addressFields type kp w2 w3) := by
-  refine thPre_xmss (by omega) hkp hw2 hw3 h0 h1 ?_ ha
+      HashSig.address 0 0 type kp w2 w3 := by
+  refine thPre_xmss h0 h1 ?_ ha
   have e := toBytes_nodeAddr hty hkp
   rw [show (word (type * 2 ^ 24 + beWordN kp 0 0) 0).limb 0 = K.ofBits (type * 2 ^ 24 + be32 kp) from rfl,
     ← ht] at e
@@ -190,12 +190,12 @@ theorem xTc_pre (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m))
     (hi : i < 256) (hj : j < 256) :
     thPre (ρ (.c 0)) (xTc.eval ρ) (word (chainAddr i j) 0) =
       HashSig.littleEndianBytes 18 pk.fields.parameter ++
-        LeanXmss.addressBytes (LeanXmss.addressFields 0 idx i j) := by
+        HashSig.address 0 0 0 idx i j := by
   obtain ⟨h0, h1, h1h⟩ := xCells_P h
   have hl := xTcell_limbs h1h (be32 idx)
   have ht : xTc.eval ρ = ρ (.c 1) + wordN 18446744073709551616 * eOfNat (be32 idx) := by
     simp only [xTc, Tm.eval, xKeypair_eval hh hidx]
-  refine tcell_pre (type := 0) (by omega) hidx (by omega) (by omega) h0 ?_ ?_ (toBytes_chainAddr hi hj)
+  refine tcell_pre (type := 0) (by omega) hidx h0 ?_ ?_ (toBytes_chainAddr hi hj)
   · rw [ht, hl.1]; exact h1
   · rw [ht, hl.2, Nat.zero_mul, Nat.zero_add]
 
@@ -206,7 +206,7 @@ theorem xTpk_pre (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m))
     (ha : a.limb 0 = 0) :
     thPre (ρ (.c 0)) (xTpk.eval ρ) a =
       HashSig.littleEndianBytes 18 pk.fields.parameter ++
-        LeanXmss.addressBytes (LeanXmss.addressFields 1 idx 0 0) := by
+        HashSig.address 0 0 1 idx 0 0 := by
   obtain ⟨h0, h1, h1h⟩ := xCells_P h
   have e : eOfNat (be32 idx) + word 16777216 0 = eOfNat (1 * 2 ^ 24 + be32 idx) := by
     rw [word_eOfNat, ← eOfNat_xor, node_const_xor 1 (by omega)]
@@ -214,7 +214,7 @@ theorem xTpk_pre (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m))
   have hl := xTcell_limbs h1h (1 * 2 ^ 24 + be32 idx)
   have ht : xTpk.eval ρ = ρ (.c 1) + wordN 18446744073709551616 * eOfNat (1 * 2 ^ 24 + be32 idx) := by
     simp only [xTpk, Tm.eval, xKeypair_eval hh hidx, e]
-  refine tcell_pre (by omega) hidx (by omega) (by omega) h0 ?_ ?_ (by rw [ha]; rfl)
+  refine tcell_pre (by omega) hidx h0 ?_ ?_ (by rw [ha]; rfl)
   · rw [ht, hl.1]; exact h1
   · rw [ht, hl.2]
 
@@ -222,7 +222,7 @@ theorem xTpk_pre (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m))
 theorem xTt_pre (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {z j : ℕ} (hz : z < 256) (hj : j < 2 ^ 32) :
     thPre (ρ (.c 0)) (xTt.eval ρ) (word (z * 2 ^ 24 + be32 j) 0) =
       HashSig.littleEndianBytes 18 pk.fields.parameter ++
-        LeanXmss.addressBytes (LeanXmss.addressFields 2 0 z j) := by
+        HashSig.address 0 0 2 0 z j := by
   obtain ⟨h0, h1, h1h⟩ := xCells_P h
   have ht0 : (xTt.eval ρ).limb 0 = (ρ (.c 1)).limb 0 := by
     simp only [xTt, Tm.eval, limb_add]
@@ -231,7 +231,7 @@ theorem xTt_pre (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {z j : ℕ} (hz 
   have ht1 : (xTt.eval ρ).limb 1 = K.ofBits (2 * 2 ^ 24 + be32 0) := by
     simp only [xTt, Tm.eval, limb_add, h1h, zero_add]
     rfl
-  refine tcell_pre (by omega) (by omega) (by omega) hj h0 (by rw [ht0]; exact h1) ht1 (toBytes_nodeAddr hz hj)
+  refine tcell_pre (by omega) (by omega) h0 (by rw [ht0]; exact h1) ht1 (toBytes_nodeAddr hz hj)
 
 /-! ## The one-time key -/
 
@@ -268,8 +268,8 @@ theorem xKey_sound (hs : Cmd.SatList rd ρ xKey) (he : IsInK (ρ (.edge 1))) :
   exact h
 
 /-- **`Th`, truncated, is `kHash` of its input.** -/
-theorem kHash_th (P : HashSig.PublicParameter) (A : LeanXmss.AddressFields) (payload : List UInt8) :
-    kHash (HashSig.littleEndianBytes 18 P ++ LeanXmss.addressBytes A ++ payload) =
+theorem kHash_th (P : HashSig.PublicParameter) (A payload : List UInt8) :
+    kHash (HashSig.littleEndianBytes 18 P ++ A ++ payload) =
       HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A payload)) :=
   (le18_keccakHash _).symm
 
@@ -338,8 +338,8 @@ theorem xNode_step (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {k : ℕ → 
   have hbit : k (z / 8) / 2 ^ (z % 8) % 2 = 0 ↔ idx.testBit z = false := by
     rw [← idx_window hk hw, hidx, windowBit (by omega), show 8 * (z / 8) + z % 8 = z by omega]
   have hl : ∀ x : List UInt8, x.length = 36 → (HashSig.littleEndianBytes 18 pk.fields.parameter ++
-      LeanXmss.addressBytes (LeanXmss.addressFields 2 0 (z + 1) (idx / 2 ^ (z + 1))) ++ x).length < 136 :=
-    fun x hx => by simp [hx, HashSig.littleEndianBytes, LeanXmss.addressBytes, HashSig.bigEndianBytes]
+      HashSig.address 0 0 2 0 (z + 1) (idx / 2 ^ (z + 1)) ++ x).length < 136 :=
+    fun x hx => by simp [hx, HashSig.littleEndianBytes, HashSig.address, HashSig.bigEndian]
   by_cases hb : idx.testBit z
   · have hb' : ¬ (k (z / 8) / 2 ^ (z % 8) % 2 = 0) := by rw [hbit]; simp [hb]
     simp only [hb, hb', ↓reduceIte]
@@ -414,7 +414,7 @@ recovered from the signature's value at `D`'s digit. -/
 theorem xGrid_tip (hgrp : ∀ g < 18, Cmd.SatList rd ρ (lxGroup g (xArm ρ g))) {D : HashSig.Digest}
     (hD : ∀ g < 18, D.toNat / 2 ^ (8 * g) % 256 = xArm ρ g) {P : HashSig.PublicParameter}
     (hpre : ∀ i < 72, ∀ j < 3, chainPre (ρ (.c 0)) (xTc.eval ρ) i j = HashSig.littleEndianBytes 18 P ++
-      LeanXmss.addressBytes (LeanXmss.addressFields 0 (xSigOf ρ).leafIndex.val i j))
+      HashSig.address 0 0 0 (xSigOf ρ).leafIndex.val i j)
     (i : LeanXmss.ChainIndex) :
     gridAt xGrid ρ i = HashSig.littleEndianBytes 18 (xmssTip P (xSigOf ρ) D i) := by
   have hi : i.val < 72 := i.isLt
@@ -549,7 +549,7 @@ theorem xmssRef_out (hs : Cmd.SatList rd ρ xmssRef) :
   -- the chains, the leaf and the path
   have hpre : ∀ i < 72, ∀ j < 3, chainPre (ρ (.c 0)) (xTc.eval ρ) i j =
       HashSig.littleEndianBytes 18 pk.fields.parameter ++
-        LeanXmss.addressBytes (LeanXmss.addressFields 0 (xSigOf ρ).leafIndex.val i j) := by
+        HashSig.address 0 0 0 (xSigOf ρ).leafIndex.val i j := by
     intro i hi j hj
     rw [hkv]
     exact xTc_pre h hh hidx (by omega) (by omega)
