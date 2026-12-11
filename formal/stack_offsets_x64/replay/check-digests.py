@@ -84,12 +84,15 @@ def lean_nat(literal):
 
 
 def lean_code(source):
-    """`source` without its comments: line comments and nested block comments, docstrings included."""
+    """`source` without its comments: line comments and nested block comments, docstrings included. Each block comment
+    becomes one space, so that it still separates the tokens around it."""
     code = []
     depth = 0
     index = 0
     while index < len(source):
         if source.startswith("/-", index):
+            if depth == 0:
+                code.append(" ")
             depth += 1
             index += 2
         elif depth and source.startswith("-/", index):
@@ -330,6 +333,11 @@ def check_controls(sources, pinned):
         ("entry setup", "the stub's file offset written in decimal in stockStubFileEntryOutcome",
          "(file.drop 0x2f0).take 555) = some e) (s : MachineData)",
          "(file.drop 753).take 555) = some e) (s : MachineData)",
+         f"{SOURCES['entry setup']} reads a file from offset 0x2f1, which check-digests.py does not place;"
+         " STUB_OFFSET is 0x2f0"),
+        ("entry setup", "the stub's file offset adjacent to a block comment in stockStubFileEntryOutcome",
+         "(file.drop 0x2f0).take 555) = some e) (s : MachineData)",
+         "(file.drop/- offset -/753).take 555) = some e) (s : MachineData)",
          f"{SOURCES['entry setup']} reads a file from offset 0x2f1, which check-digests.py does not place;"
          " STUB_OFFSET is 0x2f0"),
         ("stub binding", "the stub's file offset and length written in parentheses in StubFileBinding.lean",
