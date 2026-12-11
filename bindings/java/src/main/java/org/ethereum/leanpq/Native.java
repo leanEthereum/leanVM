@@ -49,6 +49,7 @@ final class Native {
 
     private static final MethodHandle SETUP = downcall("lpq_setup", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle SET_LOW_MEMORY = downcall("lpq_set_low_memory", FunctionDescriptor.ofVoid(ValueLayout.JAVA_INT));
+    private static final MethodHandle WARM_MEMORY = downcall("lpq_warm_memory", FunctionDescriptor.of(ValueLayout.JAVA_INT, SIZE));
     private static final MethodHandle PROTOCOL_VERSION = downcall("lpq_protocol_version", FunctionDescriptor.of(ValueLayout.JAVA_INT));
     private static final MethodHandle LAST_ERROR = downcall("lpq_last_error", FunctionDescriptor.of(ValueLayout.JAVA_INT, ValueLayout.ADDRESS));
     private static final MethodHandle BUFFER_FREE = downcall("lpq_buffer_free", FunctionDescriptor.ofVoid(ValueLayout.ADDRESS, SIZE));
@@ -99,6 +100,10 @@ final class Native {
 
     static void setLowMemory(boolean on) {
         invoke(SET_LOW_MEMORY, on ? 1 : 0);
+    }
+
+    static void warmMemory(long bytes) {
+        check(status(WARM_MEMORY, bytes));
     }
 
     static int protocolVersion() {
