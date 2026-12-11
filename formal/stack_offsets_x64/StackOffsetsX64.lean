@@ -35,11 +35,11 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   bytes below RSP present, a run reaches `drift::sort` and runs through its divide, with RAX `2^62 / n` and RDX
   `2^62 % n` (`sortEntryRunsDivide`).
 - The allocator (`StackOffsetsX64.Allocator`): for an arena cursor at most `0x78000000` in `NEXT`, `__rust_alloc`
-  with alignment 8 returns the cursor rounded up to 8 and advances `NEXT`, or returns zero; for a nonzero such
-  cursor, a size that does not wrap past the rounded cursor (`noWrap`) and, when the block fits, `memset`'s address
-  in the GOT slot, `__rust_alloc_zeroed` advances `NEXT` and reaches `memset` with the block, zero and the size, or
-  returns zero; `memset` fills an eight-byte aligned destination whose length is a multiple of 8; and one state
-  meets the premises of all three.
+  with alignment 8 returns the cursor rounded up to 8 and sets `NEXT` to that plus the size, or returns zero; for a
+  nonzero such cursor, a size that does not wrap past the rounded cursor (`noWrap`) and, when the block fits,
+  `memset`'s address in the GOT slot, `__rust_alloc_zeroed` sets `NEXT` to the rounded cursor plus the size and
+  reaches `memset` with the block, zero and the size, or returns zero; `memset` fills an eight-byte aligned
+  destination whose length is a multiple of 8; and one state meets the premises of all three.
 
 ## What is trusted
 
