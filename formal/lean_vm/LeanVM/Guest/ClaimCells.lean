@@ -91,9 +91,10 @@ public section
 
 private theorem getD_app (l l' : List UInt8) (j : Nat) :
     (l ++ l').getD j 0 = if j < l.length then l.getD j 0 else l'.getD (j - l.length) 0 := by
+  simp only [List.getD_eq_getElem?_getD]
   split_ifs with h
-  · exact List.getD_append _ _ _ _ h
-  · exact List.getD_append_right _ _ _ _ (by omega)
+  · rw [List.getElem?_append_left h]
+  · rw [List.getElem?_append_right (by omega)]
 
 private theorem getD_drop (l : List UInt8) (s k : Nat) : (l.drop s).getD k 0 = l.getD (s + k) 0 := by
   simp only [List.getD_eq_getElem?_getD, List.getElem?_drop]
@@ -126,6 +127,31 @@ private theorem length_claimBytes {P R : List UInt8} (hP : P.length = 18) (hR : 
     Vector.length_toList, hP, hR]
   omega
 
+/-- Three ranges of `k`, split without `omega` on a disjunction, which would use choice. -/
+private theorem split3 (k a b : Nat) : k < a ∨ a ≤ k ∧ k < b ∨ b ≤ k := by
+  rcases Nat.lt_or_ge k a with h1 | h1
+  · exact Or.inl h1
+  rcases Nat.lt_or_ge k b with h2 | h2
+  · exact Or.inr (Or.inl ⟨h1, h2⟩)
+  · exact Or.inr (Or.inr h2)
+
+/-- Eight ranges of `j`, likewise. -/
+private theorem split8 (j a1 a2 a3 a4 a5 a6 a7 : Nat) :
+    j < a1 ∨ a1 ≤ j ∧ j < a2 ∨ a2 ≤ j ∧ j < a3 ∨ a3 ≤ j ∧ j < a4 ∨ a4 ≤ j ∧ j < a5 ∨ a5 ≤ j ∧ j < a6 ∨
+      a6 ≤ j ∧ j < a7 ∨ a7 ≤ j := by
+  rcases Nat.lt_or_ge j a1 with h1 | h1
+  · exact Or.inl h1
+  rcases split3 j a2 a3 with h | h | h
+  · exact Or.inr (Or.inl ⟨h1, h⟩)
+  · exact Or.inr (Or.inr (Or.inl h))
+  rcases split3 j a4 a5 with h' | h' | h'
+  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨h, h'⟩)))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h'))))
+  rcases split3 j a6 a7 with h'' | h'' | h''
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨h', h''⟩)))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl h''))))))
+  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr h''))))))
+
 /-- Byte `j` of `claimBytes`, `claimByte`. -/
 theorem getD_claimBytes {P R : List UInt8} (hP : P.length = 18) (hR : R.length = 18) {s : Nat}
     (hs : s ≤ 32) (m : HashSig.Message) (j : Nat) :
@@ -133,8 +159,7 @@ theorem getD_claimBytes {P R : List UInt8} (hP : P.length = 18) (hR : R.length =
       claimByte (P.getD · 0) (R.getD · 0) (m.bytes.toList.getD · 0) s j := by
   simp only [claimBytes, getD_app, List.length_append, List.length_take, List.length_drop,
     Vector.length_toList, hP, hR, getD_drop, getD_take, getD_zeros, claimByte]
-  rcases (show j < 2 ∨ 2 ≤ j ∧ j < 20 ∨ 20 ≤ j ∧ j < 32 ∨ 32 ≤ j ∧ j < 64 - s ∨ 64 - s ≤ j ∧ j < 64 ∨
-      64 ≤ j ∧ j < 68 ∨ 68 ≤ j ∧ j < 72 ∨ 72 ≤ j by omega) with h | h | h | h | h | h | h | h <;>
+  rcases split8 j 2 20 32 (64 - s) 64 68 72 with h | h | h | h | h | h | h | h <;>
     simp (disch := omega) only [ite_eq_left, ite_eq_right] <;> exact congrArg (List.getD _ · 0) (by omega)
 
 /-- `littleEndianLane` reads only its eight bytes. -/
@@ -207,7 +232,7 @@ private theorem claimBytes_root {P R : List UInt8} (hP : P.length = 18) (hR : R.
     (hs : s ≤ 32) (m : HashSig.Message) {k : Nat} (hk : k < 18) :
     (claimBytes P R s m).getD (claimRootAt k) 0 = R.getD k 0 := by
   rw [getD_claimBytes hP hR hs, claimByte, claimRootAt]
-  rcases (show k < 12 ∨ 12 ≤ k ∧ k < 14 ∨ 14 ≤ k by omega) with h | h | h <;>
+  rcases split3 k 12 14 with h | h | h <;>
     simp (disch := omega) only [ite_eq_left, ite_eq_right] <;> exact congrArg (List.getD _ · 0) (by omega)
 
 private theorem claimBytes_p {P R : List UInt8} (hP : P.length = 18) (hR : R.length = 18) {s : Nat}
@@ -221,7 +246,7 @@ private theorem claimBytes_msg {P R : List UInt8} (hP : P.length = 18) (hR : R.l
     (hs : s ≤ 32) (m : HashSig.Message) {k : Nat} (hk : k < 36) :
     (claimBytes P R s m).getD (claimMsgAt s k) 0 = m.bytes.toList.getD k 0 := by
   rw [getD_claimBytes hP hR hs, claimByte, claimMsgAt]
-  rcases (show k < s ∨ s ≤ k ∧ k < 32 ∨ 32 ≤ k by omega) with h | h | h <;>
+  rcases split3 k s 32 with h | h | h <;>
     simp (disch := omega) only [ite_eq_left, ite_eq_right] <;> exact congrArg (List.getD _ · 0) (by omega)
 
 /-- `80` bytes whose last eight are zero are `claimBytes` of the pieces read from them. -/
@@ -234,8 +259,7 @@ private theorem claimBytes_read {b : List UInt8} (hb : b.length = 80) (hz : ∀ 
   refine ext_getD (length_claimBytes hP hR hs m) hb fun j hj ↦ ?_
   rw [getD_claimBytes hP hR hs]
   unfold claimByte
-  rcases (show j < 2 ∨ 2 ≤ j ∧ j < 20 ∨ 20 ≤ j ∧ j < 32 ∨ 32 ≤ j ∧ j < 64 - s ∨ 64 - s ≤ j ∧ j < 64 ∨
-      64 ≤ j ∧ j < 68 ∨ 68 ≤ j ∧ j < 72 ∨ 72 ≤ j by omega) with h | h | h | h | h | h | h | h <;>
+  rcases split8 j 2 20 32 (64 - s) 64 68 72 with h | h | h | h | h | h | h | h <;>
     simp (disch := omega) only [ite_eq_left, ite_eq_right, hPb, hRb, hmb, claimRootAt, claimMsgAt] <;>
     first | exact (hz j h).symm | exact congrArg (List.getD _ · 0) (by omega)
 
@@ -262,7 +286,27 @@ theorem LeanXmssClaim.ofBytes_bytes (c : LeanXmssClaim) : LeanXmssClaim.ofBytes 
       rw [Vector.getElem_ofFn, xmss_bytes, claimBytes_msg (by simp) (by simp) (by omega) _ hk, getD_toList _ hk]
 
 theorem LeanXmssClaim.bytes_injective : Function.Injective LeanXmssClaim.bytes := fun c c' h ↦ by
-  rw [← LeanXmssClaim.ofBytes_bytes c, h, LeanXmssClaim.ofBytes_bytes]
+  have hb : ∀ j, (claimBytes (c.1.bytes.toList.drop 18) (c.1.bytes.toList.take 18) 30 c.2).getD j 0 =
+      (claimBytes (c'.1.bytes.toList.drop 18) (c'.1.bytes.toList.take 18) 30 c'.2).getD j 0 := fun j ↦ by
+    rw [← xmss_bytes, ← xmss_bytes, h]
+  have hk : c.1.bytes = c'.1.bytes := Vector.ext fun k hk ↦ by
+    by_cases h18 : k < 18
+    · have e := hb (claimRootAt k)
+      rwa [claimBytes_root (by simp) (by simp) (by omega) _ h18, claimBytes_root (by simp) (by simp) (by omega) _ h18,
+        getD_take, getD_take, ite_eq_left h18, ite_eq_left h18, getD_toList _ hk, getD_toList _ hk] at e
+    · have e := hb (k - 18 + 2)
+      rwa [claimBytes_p (by simp) (by simp) (by omega) _ (by omega),
+        claimBytes_p (by simp) (by simp) (by omega) _ (by omega), getD_drop, getD_drop,
+        show 18 + (k - 18) = k by omega, getD_toList _ hk, getD_toList _ hk] at e
+  have hm : c.2.bytes = c'.2.bytes := Vector.ext fun k hk ↦ by
+    have e := hb (claimMsgAt 30 k)
+    rwa [claimBytes_msg (by simp) (by simp) (by omega) _ hk, claimBytes_msg (by simp) (by simp) (by omega) _ hk,
+      getD_toList _ hk, getD_toList _ hk] at e
+  obtain ⟨⟨k⟩, ⟨m⟩⟩ := c
+  obtain ⟨⟨k'⟩, ⟨m'⟩⟩ := c'
+  dsimp only at hk hm
+  subst hk hm
+  rfl
 
 theorem LeanXmssClaim.cellBytes_toClaim (c : LeanXmssClaim) : cellBytes c.toClaim = c.bytes :=
   cellBytes_claimOfBytes c.length_bytes
@@ -323,7 +367,27 @@ theorem LeanSphincsClaim.ofBytes_bytes (c : LeanSphincsClaim) : LeanSphincsClaim
         getD_toList _ hk]
 
 theorem LeanSphincsClaim.bytes_injective : Function.Injective LeanSphincsClaim.bytes := fun c c' h ↦ by
-  rw [← LeanSphincsClaim.ofBytes_bytes c, h, LeanSphincsClaim.ofBytes_bytes]
+  have hb : ∀ j, (claimBytes (c.1.bytes.toList.take 18) (c.1.bytes.toList.drop 18) 32 c.2).getD j 0 =
+      (claimBytes (c'.1.bytes.toList.take 18) (c'.1.bytes.toList.drop 18) 32 c'.2).getD j 0 := fun j ↦ by
+    rw [← sphincs_bytes, ← sphincs_bytes, h]
+  have hk : c.1.bytes = c'.1.bytes := Vector.ext fun k hk ↦ by
+    by_cases h18 : k < 18
+    · have e := hb (k + 2)
+      rwa [claimBytes_p (by simp) (by simp) (by omega) _ h18, claimBytes_p (by simp) (by simp) (by omega) _ h18,
+        getD_take, getD_take, ite_eq_left h18, ite_eq_left h18, getD_toList _ hk, getD_toList _ hk] at e
+    · have e := hb (claimRootAt (k - 18))
+      rwa [claimBytes_root (by simp) (by simp) (by omega) _ (by omega),
+        claimBytes_root (by simp) (by simp) (by omega) _ (by omega), getD_drop, getD_drop,
+        show 18 + (k - 18) = k by omega, getD_toList _ hk, getD_toList _ hk] at e
+  have hm : c.2.bytes = c'.2.bytes := Vector.ext fun k hk ↦ by
+    have e := hb (claimMsgAt 32 k)
+    rwa [claimBytes_msg (by simp) (by simp) (by omega) _ hk, claimBytes_msg (by simp) (by simp) (by omega) _ hk,
+      getD_toList _ hk, getD_toList _ hk] at e
+  obtain ⟨⟨k⟩, ⟨m⟩⟩ := c
+  obtain ⟨⟨k'⟩, ⟨m'⟩⟩ := c'
+  dsimp only at hk hm
+  subst hk hm
+  rfl
 
 theorem LeanSphincsClaim.cellBytes_toClaim (c : LeanSphincsClaim) : cellBytes c.toClaim = c.bytes :=
   cellBytes_claimOfBytes c.length_bytes
