@@ -11,7 +11,6 @@ module
 public import LeanVM.Guest.B1.Sig.SpIndex
 public import LeanVM.Guest.B1.Sig.SpRows
 public import LeanVM.Semantics.KeccakBytes
-import LeanVM.Guest.B1.Sig.KDigest
 import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Field
 import Mathlib.Data.List.GetD
@@ -104,6 +103,12 @@ theorem wordN_add (a b : ℕ) : wordN a + wordN b = wordN (a ^^^ b) := by
   simp only [← Nat.shiftRight_eq_div_pow, Nat.shiftRight_xor_distrib]
 
 theorem wordN_zero : wordN 0 = 0 := by simp [wordN, word_zero]
+
+/-- `y` times a word of `K`: the word in the high limb. -/
+theorem sp_y_mul_low (t : K) : LeanVM.Guest.word 0 1 * E.ofLimbs t 0 = E.ofLimbs 0 t := by
+  show E.ofLimbs (K.ofBits 0 * t + K.ofBits 1 * 0) (K.ofBits 0 * 0 + K.ofBits 1 * t + K.ofBits 1 * 0 * g) = _
+  rw [show K.ofBits 0 = 0 from rfl, show K.ofBits 1 = 1 from rfl]
+  simp
 
 /-! ## The fields -/
 
@@ -218,12 +223,11 @@ theorem sp_ref_parts (hs : Cmd.SatList rd ρ sphincsRef) :
   exact ⟨h1, fun ch hch => h2 ch (Nat.zero_le _) hch, h3, h4, h5⟩
 
 /-- **A FORS tree's dispatches**: their arms, the low half's rows and accumulators, the high half's
-rows, its pin of `fh[ch]` and its accumulator. -/
+rows and pins, and its accumulator. -/
 theorem sp_fors_arms {ch : ℕ} (h : Cmd.SatList rd ρ (spForsTree ch)) :
     spFwArm ρ (2 * ch) < 32 ∧ spFwArm ρ (2 * ch + 1) < 32 ∧
       Cmd.SatList rd ρ (spForsLow ch (spFwArm ρ (2 * ch))) ∧
       Cmd.SatList rd ρ (spForsHigh ch (spFwArm ρ (2 * ch + 1))) ∧
-      ρ (.fh ch) = word (spFwArm ρ (2 * ch + 1)) 0 ∧
       ρ (.acc (spCellOf ch) (2 * ch)) =
         (spAccTerm (spCellOf ch) (2 * ch) (spMdBits ch 0 (spFwArm ρ (2 * ch)) (spCellOf ch))).eval ρ ∧
       (spCrosses ch = true → ρ (.acc (spCellOf ch + 1) (2 * ch)) =
@@ -237,7 +241,7 @@ theorem sp_fors_arms {ch : ℕ} (h : Cmd.SatList rd ρ (spForsTree ch)) :
     Cmd.Sat, Tm.eval] at hl
   simp only [spForsHighArm, spAccEq, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true,
     Cmd.Sat, Tm.eval] at hh
-  refine ⟨hlo, hho, hl.1.1, hh.1, hh.2.1, hl.1.2, fun hc => ?_, hh.2.2⟩
+  refine ⟨hlo, hho, hl.1.1, hh.1, hl.1.2, fun hc => ?_, hh.2⟩
   have h2 := hl.2
   rw [ite_eq_left hc] at h2
   simp only [Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval] at h2
@@ -282,11 +286,11 @@ theorem sp_acc_eqs (hs : Cmd.SatList rd ρ sphincsRef) :
       · simp only [Nat.add_zero] at hw ⊢
         simp only [beq_self_eq_true, Bool.true_and, Bool.or_eq_true, beq_iff_eq, Bool.and_eq_true] at hw
         rcases hw with rfl | ⟨hc, rfl⟩
-        · exact A.2.2.2.2.2.1
-        · exact A.2.2.2.2.2.2.1 hc
+        · exact A.2.2.2.2.1
+        · exact A.2.2.2.2.2.1 hc
       · have hq' : q = spCellOf ch := by simpa using hw
         subst hq'
-        exact A.2.2.2.2.2.2.2
+        exact A.2.2.2.2.2.2
     · simp only [spWrites, h32, ↓reduceIte, beq_iff_eq] at hw
       subst hw
       simp only [spCst, spKv, h32, ↓reduceIte]
@@ -336,7 +340,7 @@ theorem sp_digest_cells (hs : Cmd.SatList rd ρ sphincsRef) :
   have hN1 : spCellN ρ 1 < 2 ^ 64 := spCellN_lt hk (q := 1) (by omega)
   obtain ⟨a, ha⟩ := (isInK_iff _).mp hj
   have hy : yW = word 0 1 := rfl
-  rw [hd1, c1, ← spCellN, ha, hy, mul_comm, show ofK a = E.ofLimbs a 0 from rfl, y_mul_low, limb_add,
+  rw [hd1, c1, ← spCellN, ha, hy, mul_comm, show ofK a = E.ofLimbs a 0 from rfl, sp_y_mul_low, limb_add,
     wordN, word, ofLimbs_limb0, ofLimbs_limb0, add_zero, Nat.mod_eq_of_lt hN1]
 
 /-! ## From the cells to `T` -/

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SpLayerLinks2
 
-  `sp_layer`'s link, pieces `8` to `11`.
+  `sp_layer`'s link, pieces `6` to `8`.
 -/
 
 module
@@ -16,13 +16,11 @@ open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
 
 public section
 
+theorem sl_piece_6 : slPiece 6 = true :=
+  slPiece_of (by kernel_rfl) (by decide +kernel)
+theorem sl_piece_7 : slPiece 7 = true :=
+  slPiece_of (by kernel_rfl) (by decide +kernel)
 theorem sl_piece_8 : slPiece 8 = true :=
-  slPiece_of (by kernel_rfl) (by decide +kernel)
-theorem sl_piece_9 : slPiece 9 = true :=
-  slPiece_of (by kernel_rfl) (by decide +kernel)
-theorem sl_piece_10 : slPiece 10 = true :=
-  slPiece_of (by kernel_rfl) (by decide +kernel)
-theorem sl_piece_11 : slPiece 11 = true :=
   slPiece_of (by kernel_rfl) (by decide +kernel)
 
 end

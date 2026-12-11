@@ -94,8 +94,8 @@ def AccA.atom (a : AccA X) : Atom → List (Cmd X) → AccA X × List (Cmd X)
   | .mul d x y, rs => a.assign d (.mul (a.h x) (a.h y)) rs
   | .load d _ _, .load td _ _ :: rs => (a.name d td, rs)
   | .touch t p, .load td tp _ :: rs => ((a.name t td).name p tp, rs)
-  | .keccak _ [o0, o1] _ _, .hash2 _ _ _ _ t0 t1 :: rs => ((a.name o0 t0).name o1 t1, rs)
-  | .keccak ins outs _ _, .keccak tins touts _ _ :: rs => ((a.names ins tins).names outs touts, rs)
+  | .keccak _ [o0, o1] _, .hash2 _ _ _ _ t0 t1 :: rs => ((a.name o0 t0).name o1 t1, rs)
+  | .keccak ins outs _, .keccak tins touts _ :: rs => ((a.names ins tins).names outs touts, rs)
   | .assertEq x y, .eq tx ty :: rs => (a.names [x, y] [tx, ty], rs)
   | .rangeCheck x y t1 t2 k, .range tx ty tt1 tt2 tk :: rs =>
       (a.names [x, y, t1, t2, k] [tx, ty, tt1, tt2, tk], rs)
@@ -186,12 +186,12 @@ def atomA (K : Nat) : Atom → List (Cmd X) → Option (Nat × List (Cmd X))
       assignA A K d (.mul (hA A a) (hA A b)) rs
   | .load d p off, .load td tp off' :: rs => if off == off' then answerA A K [p, d] [tp, td] rs else none
   | .touch t p, .load td tp off :: rs => if off == 0 then answerA A K [p, t] [tp, td] rs else none
-  | .keccak ins [o0, o1] imm flags, .hash2 l0 l1 r0 r1 t0 t1 :: rs =>
-      if imm == 0 && flags == hash2Flags then
+  | .keccak ins [o0, o1] flags, .hash2 l0 l1 r0 r1 t0 t1 :: rs =>
+      if flags == hash2Flags then
         answerA A K (ins ++ [o0, o1]) ([l0, l1, r0, r1] ++ pad64 ++ [t0, t1]) rs
       else none
-  | .keccak ins outs imm flags, .keccak tins touts imm' flags' :: rs =>
-      if ins.length == tins.length && imm == imm' && flags == flags' then
+  | .keccak ins outs flags, .keccak tins touts flags' :: rs =>
+      if ins.length == tins.length && flags == flags' then
         answerA A K (ins ++ outs) (tins ++ touts) rs
       else none
   | .assertEq a b, .eq ta tb :: rs => answerA A K [a, b] [ta, tb] rs

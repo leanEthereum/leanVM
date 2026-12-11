@@ -1,149 +1,38 @@
 /-
   LeanVM.Guest.B1.Sig.XmssPops
 
-  `verify_lean_xmss` inline in `main_loop2`, completely: its statements hold of the honest words and
-  pop the signature's witness pushes.
+  What `verify_lean_xmss` pops at the honest words: each hinted run's words are its hint's entry.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.XmssHonest
-public import LeanVM.Guest.B1.Sig.XmssComplete
-public import LeanVM.Guest.B1.Sig.TopPops
-import LeanVM.Guest.B1.Sig.XmssLinks
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop2
-import LeanVM.Guest.Value.Bits
+public import LeanVM.Guest.Pops
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
--- Read by the decided facts; it also keeps `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
-public import LeanVM.Guest.Pack.main_loop2.Core
+import Mathlib.Tactic.Ring
 
 /-!
-# `verify_lean_xmss`, its pops
+# `verify_lean_xmss`'s pushes, honestly
 
-`xSeg`'s top level is atoms and `match`es whose arms pop alike (`x_topOk`, decided: each group's arm
-pops its four chains' hinted values, each window's arm its eight siblings'), so under a valuation
-taking an arm at each dispatch it falls through popping its items (`topOkC_splicePops`): the claim's
-cells, the index's shifts, the windows, the stream, `R`'s hinted value, the digit groups, then the
-chains' and the siblings' hinted values (`x_topItems`), whose words are the names' (`x_terms`,
-`xmss_fallPops`). The honest words pop the signature's hints, each hinted value with no words
-(`xh_pops`: `xmssPops`), which match them (`xmssPops_match`), and with `xmssRef_honest`,
-`verify_lean_xmss_complete`.
+The honest words of each run a hint fills are the entry the signature's hints push
+(`Prover.xmssHints`): the claim's cells (`xh_claimHint`), the index's shifts and windows
+(`xh_indexHint`, `xh_windowsHint`), the Q cells (`xh_qHint`), the grid and its edges
+(`xh_gridHint`, `xh_edgesHint`), the siblings (`xh_sibsHint`), the randomizer (`xh_randHint`), the
+digit groups (`xh_digitsHint`), and a walked chain's start (`xh_chainHint`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Guest.Memory LeanVM.Protocol.Verifier
+open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-! ## `verify_lean_xmss`'s pops -/
-
-/-- The first values of the witness hints' runs in `main_loop2`: the claim's cells, the index's
-shifts, the windows, the stream, the digit groups. -/
-abbrev xvC : ℕ := val% «main_loop2» "c[0]"
-abbrev xvHis : ℕ := val% «main_loop2» "his[0]"
-abbrev xvWin : ℕ := val% «main_loop2» "windows[0]"
-abbrev xvSt : ℕ := val% «main_loop2» "stream[0]"
-abbrev xvGrp : ℕ := val% «main_loop2» "groups[0]"
-
-/-- A run of `n` frame cells from `base`. -/
-def xRun (base n : ℕ) : Dest := .stack ((List.range n).map fun i => .n (base + i))
-
-/-- The items `verify_lean_xmss` pops, at top level: the claim's cells, the index's shifts, the
-windows, the stream, `R`'s hinted value, the digit groups, then each group's four chains' and each
-window's eight siblings' hinted values. -/
-def xItems : List (String × Dest) :=
-  [("lx_claim", xRun xvC 8), ("lx_index", xRun xvHis 4), ("lx_windows", xRun xvWin 4),
-    ("lx_stream", xRun xvSt 83), ("lx_rand", .stack []), ("lx_digits", xRun xvGrp 18)] ++
-    List.replicate 72 ("wots_chain", .stack []) ++ List.replicate 32 ("lx_sib", .stack [])
-
-/-- The dispatches: the groups', then the windows'. -/
-def xMatchVals : List (V × ℕ) :=
-  (List.range 18).map (fun g => (.n (xvGrp + g), 256)) ++ (List.range 4).map fun w => (.n (xvWin + w), 256)
-
-/-- The words those values take, as the names' terms. -/
-def xWitTerms : List (ℕ × Tm XName) :=
-  (List.range 8).map (fun i => (xvC + i, .v (.c i))) ++
-    (List.range 4).map (fun w => (xvHis + w, .v (.his w))) ++
-    (List.range 4).map (fun w => (xvWin + w, .v (.win w))) ++
-    (List.range 83).map (fun m => (xvSt + m, .v (.st m))) ++
-    (List.range 18).map (fun g => (xvGrp + g, .v (.grp g)))
-
-theorem x_topOk : topOkC xSeg = true := by decide +kernel
-
-theorem x_topItems : topItems xSeg = xItems.map some := by decide +kernel
-
-theorem x_topMatches : topMatchesC xSeg = xMatchVals := by decide +kernel
-
-theorem x_terms : termsOk xMap xWitTerms = true := by decide +kernel
-
-/-- **The entries `verify_lean_xmss` pops**, from the names' words, each hinted value's with none. -/
-def xSegPops (ρ : XName → E) : List Pop :=
-  [("lx_claim", (List.range 8).map fun i => ρ (.c i)),
-    ("lx_index", (List.range 4).map fun w => ρ (.his w)),
-    ("lx_windows", (List.range 4).map fun w => ρ (.win w)),
-    ("lx_stream", (List.range 83).map fun m => ρ (.st m)), ("lx_rand", []),
-    ("lx_digits", (List.range 18).map fun g => ρ (.grp g))] ++
-    List.replicate 72 ("wots_chain", []) ++ List.replicate 32 ("lx_sib", [])
-
-theorem x_terms_range : (xWitTerms.all fun p => xLo ≤ p.1 && p.1 < xHi) = true := by decide
-
-section Mem
-open List
-theorem mem_c {i : ℕ} (h : i < 8) : (xvC + i, .v (.c i)) ∈ xWitTerms :=
-  mem_append_left _ (mem_append_left _ (mem_append_left _ (mem_append_left _
-    (mem_map.mpr ⟨i, mem_range.mpr h, rfl⟩))))
-theorem mem_his {w : ℕ} (h : w < 4) : (xvHis + w, .v (.his w)) ∈ xWitTerms :=
-  mem_append_left _ (mem_append_left _ (mem_append_left _ (mem_append_right _
-    (mem_map.mpr ⟨w, mem_range.mpr h, rfl⟩))))
-theorem mem_win {w : ℕ} (h : w < 4) : (xvWin + w, .v (.win w)) ∈ xWitTerms :=
-  mem_append_left _ (mem_append_left _ (mem_append_right _ (mem_map.mpr ⟨w, mem_range.mpr h, rfl⟩)))
-theorem mem_st {k : ℕ} (h : k < 83) : (xvSt + k, .v (.st k)) ∈ xWitTerms :=
-  mem_append_left _ (mem_append_right _ (mem_map.mpr ⟨k, mem_range.mpr h, rfl⟩))
-theorem mem_grp {g : ℕ} (h : g < 18) : (xvGrp + g, .v (.grp g)) ∈ xWitTerms :=
-  mem_append_right _ (mem_map.mpr ⟨g, mem_range.mpr h, rfl⟩)
-end Mem
-
-/-- **`verify_lean_xmss` pops its items**: under a valuation agreeing below `xHi` with
-`xPatch σ ρ`, the dispatches each taking an arm, the statements fall through popping `xSegPops ρ`. -/
-theorem xmss_fallPops {rd : Reader} {σ σ'' : Val} {ρ : XName → E}
-    (hag : AgreeBelow xHi (xPatch σ ρ) σ'')
-    (hgrp : ∀ g < 18, ∃ k < 256, ρ (.grp g) = ofK (addressOfIndex k))
-    (hwin : ∀ w < 4, ∃ k < 256, ρ (.win w) = ofK (addressOfIndex k)) :
-    FallPops rd σ'' xSeg (xSegPops ρ) := by
-  have hv : ∀ k t, (k, t) ∈ xWitTerms → σ'' (.n k) = t.eval ρ := by
-    intro k t hk
-    have hb : xLo ≤ k ∧ k < xHi := by
-      simpa using List.all_eq_true.mp x_terms_range _ hk
-    rw [← hag k hb.2, xPatch, ite_eq_left ⟨rfl, rfl, hb.1, hb.2⟩]
-    exact termsOk_sound x_terms ρ hk
-  have h := topOkC_splicePops (rd := rd) (σ := σ'') xSeg [] x_topOk
-    (by rw [x_topItems, ← List.append_nil (xItems.map some), nCalls_some_append]; rfl) (by
-      rw [x_topMatches]
-      intro p hp
-      simp only [xMatchVals, List.mem_append, List.mem_map, List.mem_range] at hp
-      rcases hp with ⟨g, hg, rfl⟩ | ⟨w, hw, rfl⟩
-      · obtain ⟨k, hk, e⟩ := hgrp g hg
-        exact ⟨k, hk, by omega, by rw [hv _ _ (mem_grp hg)]; exact e⟩
-      · obtain ⟨k, hk, e⟩ := hwin w hw
-        exact ⟨k, hk, by omega, by rw [hv _ _ (mem_win hw)]; exact e⟩)
-  rw [x_topItems, itemPops_some] at h
-  refine fallPops_of_splicePops (h.congr_pops ?_)
-  have hrun : ∀ (base n : ℕ) (f : ℕ → Tm XName), (∀ i < n, (base + i, f i) ∈ xWitTerms) →
-      (xRun base n).words rd σ'' = (List.range n).map fun i => (f i).eval ρ := by
-    intro base n f hf
-    simp only [xRun, Dest.words, List.map_map]
-    exact List.map_congr_left fun i hi => hv _ _ (hf i (List.mem_range.mp hi))
-  simp only [xItems, xSegPops, List.map_append, List.map_cons, List.map_nil, List.map_replicate, itemPop,
-    hrun _ _ _ fun _ h => mem_c h, hrun _ _ _ fun _ h => mem_his h, hrun _ _ _ fun _ h => mem_win h,
-    hrun _ _ _ fun _ h => mem_st h, hrun _ _ _ fun _ h => mem_grp h]
-  rfl
-
-/-! ## The digit groups -/
+/-- A value's two cells. -/
+theorem length_valueCells (v : HashSig.Digest) : (Prover.valueCells v).length = 2 := by
+  simp [Prover.valueCells, Prover.cellsOfBytes, HashSig.littleEndianBytes]
 
 /-- Four digits, most significant first, folded back into their byte. -/
 theorem fold4_digits {v : ℕ} (hv : v < 256) :
@@ -153,13 +42,13 @@ theorem fold4_digits {v : ℕ} (hv : v < 256) :
   omega
 
 /-- **A digest's digit groups**, as the guest hints them, are its bytes in the exponent. -/
-theorem digits_groups {n : ℕ} (hn : n = 72) (D : HashSig.Digest) :
+theorem digits_groups (D : HashSig.Digest) :
     (List.range 18).map (fun g => gen ^ (D.toNat / 2 ^ (8 * g) % 256)) =
-      (Prover.digitHints Prover.digitGroup ((List.finRange n).map fun i ↦
+      (Prover.digitHints Prover.digitGroup ((List.finRange LeanXmss.chainCount).map fun i ↦
         (HashSig.digestDigits D i : HashSig.WinternitzDigit).val)).flatten := by
-  subst hn
-  set ds := (List.finRange 72).map fun i ↦ (HashSig.digestDigits D i : HashSig.WinternitzDigit).val with hds
-  have hlen : ds.length = 72 := by simp [hds]
+  set ds := (List.finRange LeanXmss.chainCount).map fun i ↦
+    (HashSig.digestDigits D i : HashSig.WinternitzDigit).val with hds
+  have hlen : ds.length = 72 := by simp [hds, LeanXmss.chainCount]
   have hget : ∀ k (hk : k < 72), ds[k]'(by omega) = byteDigit (D.toNat / 2 ^ (8 * (k / 4)) % 256) (k % 4) := by
     intro k hk
     simp only [hds, List.getElem_map, List.getElem_finRange]
@@ -185,84 +74,217 @@ theorem digits_groups {n : ℕ} (hn : n = 72) (D : HashSig.Digest) :
 
 /-! ## The honest pushes -/
 
-/-- The streams of a leanXMSS signature's `KECCAK` hinted values. -/
-def xFreeStreams : List String := ["lx_rand", "wots_chain", "lx_sib"]
+section Pushes
 
-/-- **A leanXMSS signature's hints as the guest pops them**: each hinted value's with no words. -/
-def xmssPops (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message) (sig : LeanXmss.SignatureFields) : List Pop :=
-  freeMute xFreeStreams (Prover.xmssHints pk m sig)
+variable {rd : Reader} {bb p : E} {pk : LeanXmss.PublicKeyFields} {m : HashSig.Message}
+  {sig : LeanXmss.SignatureFields}
 
-/-- **They match the hints**, entry by entry. -/
-theorem xmssPops_match (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message) (sig : LeanXmss.SignatureFields) :
-    PopsMatch (xmssPops pk m sig) (Prover.xmssHints pk m sig) := by
-  refine freeMute_match fun q hq hc => ?_
-  unfold Prover.xmssHints at hq
-  simp only [List.mem_append, List.mem_cons, List.mem_map, List.mem_nil_iff, or_false] at hq
-  rcases hq with ((rfl | rfl | rfl | rfl | rfl | rfl) | ⟨i, -, rfl⟩) | ⟨l, -, rfl⟩
-  rotate_left 4
-  · exact valueCells_length _
-  rotate_left 1
-  · exact valueCells_length _
-  · exact valueCells_length _
-  all_goals simp (config := { decide := true }) only [xFreeStreams, List.contains_cons, List.contains_nil] at hc
+theorem xh_claimHint :
+    (List.range 8).map (fun i => xHonest rd bb p pk m sig (.c i)) = Node.LeanXmssClaim.cells (pk.toPublicKey, m) :=
+  map_getD_range _ 0 rfl
 
-theorem xmssPops_sameStreams (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message) (sig : LeanXmss.SignatureFields) :
-    SameStreams (xmssPops pk m sig) (Prover.xmssHints pk m sig) :=
-  (xmssPops_match pk m sig).sameStreams
-
-section HonestPushes
-
-variable {read : K → Option E} {pk : LeanXmss.PublicKeyFields} {m : HashSig.Message}
-  {sig : LeanXmss.SignatureFields} {p : E}
-
-theorem xh_claim_cells : (List.range 8).map (fun i => xHonest read pk m sig p (.c i)) =
-    Node.LeanXmssClaim.cells (pk.toPublicKey, m) := by
-  simp only [xHonest]
+theorem xh_indexHint :
+    (List.range 4).map (fun w => xHonest rd bb p pk m sig (.his w)) =
+      ((List.range (LeanXmss.logLifetime / Prover.lxWindow)).map fun v ↦
+        sig.leafIndex.val / 2 ^ (Prover.lxWindow * v)).map fun x ↦ ofK (K.ofBits x) := by
+  rw [List.map_map]
   rfl
 
-theorem xh_stream : (List.range 83).map (fun k => xHonest read pk m sig p (.st k)) =
-    Prover.wotsStream (xhEnds pk m sig) :=
-  xh_streamCells
-
-theorem xh_digits : (List.range 18).map (fun g => xHonest read pk m sig p (.grp g)) =
-    (Prover.digitHints Prover.digitGroup ((List.finRange LeanXmss.chainCount).map fun i ↦
-      (HashSig.digestDigits (xhD pk m sig) i : HashSig.WinternitzDigit).val)).flatten := by
-  rw [← digits_groups (n := LeanXmss.chainCount) rfl]
+theorem xh_windowsHint :
+    (List.range 4).map (fun w => xHonest rd bb p pk m sig (.win w)) =
+      ((List.range (LeanXmss.logLifetime / Prover.lxWindow)).map fun v ↦
+        sig.leafIndex.val / 2 ^ (Prover.lxWindow * v)).map fun x ↦ Prover.count (x % 2 ^ Prover.lxWindow) := by
+  rw [List.map_map]
   rfl
 
-/-- **The honest words pop the signature's hints**, each hinted value's with no words. -/
-theorem xh_pops : xSegPops (xHonest read pk m sig p) = xmssPops pk m sig := by
-  rw [xSegPops, xh_claim_cells, xh_stream, xh_digits]
-  simp only [xmssPops, freeMute, Prover.xmssHints, List.map_append, List.map_cons, List.map_nil, List.map_map,
-    xFreeStreams]
-  simp (config := { decide := true }) only [List.contains_cons, List.contains_nil, ↓reduceIte, Function.comp_def]
-  rw [List.map_const', List.map_const', List.length_finRange, List.length_finRange]
+theorem xh_qHint : (List.range 24).map (fun k => xHonest rd bb p pk m sig (.q k)) = Prover.lxQ sig.leafIndex.val :=
+  map_getD_range _ 0 (by simp [Prover.lxQ, Prover.windowQ, Prover.lxWindow, LeanXmss.logLifetime])
+
+theorem xh_gridHint :
+    (List.range 80).map (fun k => xHonest rd bb p pk m sig (.st (k + 1))) = (xhGrid pk m sig).1 := by
+  refine map_getD_range _ 0 ?_
+  simp only [xhGrid, Prover.keyGrid, List.length_map, List.length_range, length_xhValues]
+
+theorem xh_edgesHint :
+    (List.range 2).map (fun j => xHonest rd bb p pk m sig (.edge j)) = (xhGrid pk m sig).2 := by
+  refine map_getD_range _ 0 ?_
+  simp only [xhGrid, Prover.keyGrid, length_xhValues]
   rfl
 
-end HonestPushes
+theorem xh_sibsHint :
+    (List.range 64).map (fun k => xHonest rd bb p pk m sig (.sib k)) =
+      (List.finRange LeanXmss.logLifetime).flatMap fun l ↦ Prover.valueCells (sig.authenticationPath l) := by
+  have e : (List.finRange LeanXmss.logLifetime).flatMap (fun l ↦ Prover.valueCells (sig.authenticationPath l)) =
+      (List.range 32).flatMap fun l ↦ Prover.valueCells (xhSib sig l) := by
+    show (List.finRange 32).flatMap _ = _
+    have hr : (List.finRange 32).map Fin.val = List.range 32 :=
+      List.ext_getElem (by simp) fun i _ _ => by simp
+    rw [← hr, List.flatMap_map]
+    congr 1
+    funext l
+    have hl : l.val < LeanXmss.logLifetime := l.isLt
+    show _ = Prover.valueCells (xhSib sig l.val)
+    simp only [xhSib, hl, ↓reduceDIte]
+  rw [e]
+  refine List.ext_getElem (by rw [length_flatMap_chunks _ (fun _ => length_valueCells _)]; simp) fun k h1 h2 => ?_
+  have hk : k < 64 := by simpa using h1
+  rw [List.getElem_map, List.getElem_range, ← List.getD_eq_getElem _ (0 : E) h2]
+  have h := getD_flatMap_range (fun l => Prover.valueCells (xhSib sig l)) (fun _ => length_valueCells _) (0 : E)
+    (n := 32) (m := k / 2) (z := k % 2) (by omega) (Nat.mod_lt _ (by norm_num))
+  rw [show 2 * (k / 2) + k % 2 = k by omega] at h
+  rw [h]
+  rfl
 
-/-! ## `verify_lean_xmss`, complete -/
+theorem xh_randHint :
+    (List.range 3).map (fun j => xHonest rd bb p pk m sig (.rand j)) =
+      Prover.randomizerHint (HashSig.littleEndianBytes 18 sig.randomizer) :=
+  map_getD_range _ 0 rfl
 
-/-- **`verify_lean_xmss` is complete**: on a memory holding its first `256` words and, at the
-pointer, the claim of `(pk, m)`, when `sig` verifies `m` under `pk`, its statements hold of
-`xPatch σ (xHonest ..)`, which changes `σ` only on `xLo ..< xHi`; the signature's values fit their
-rows (`XFits` at `xhVals`); and under any valuation agreeing with it below `xHi` the statements pop
-exactly `xmssPops pk m sig` (`xmssPops_match`: the signature's hints). -/
-theorem verify_lean_xmss_complete {C : CallRel} {read : K → Option E} {σ : Val}
-    {pk : LeanXmss.PublicKeyFields} {m : HashSig.Message} {sig : LeanXmss.SignatureFields}
-    (hm : ∀ i < 256, (read (addressOfIndex i)).isSome = true)
-    (hc : XClaimAt read (σ xSigner) (Node.LeanXmssClaim.toClaim (pk.toPublicKey, m)))
-    (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
-    Completes C read xLo xHi xSeg σ fun σ' =>
-      σ' = xPatch σ (xHonest read pk m sig (σ xSigner)) ∧
-        XFits (xHonest read pk m sig (σ xSigner)) (xhVals sig) ∧
-        ∀ σ'', AgreeBelow xHi σ' σ'' → FallPops read σ'' xSeg (xmssPops pk m sig) := by
-  obtain ⟨hs, hfit⟩ := xmssRef_honest hm hc hv
-  refine (xmss_complete_of_sat hs rfl).mono le_rfl le_rfl fun σ' h => ⟨h, hfit, fun σ'' hag => ?_⟩
-  subst h
-  rw [← xh_pops (read := read) (p := σ xSigner)]
-  exact xmss_fallPops hag (fun g _ => ⟨_, xhByte_lt g, LeanVM.Guest.Value.gen_pow_eq_ofK _⟩)
-    (fun w _ => ⟨_, xhWin_lt w, LeanVM.Guest.Value.gen_pow_eq_ofK _⟩)
+theorem xh_digitsHint :
+    (List.range 18).map (fun g => xHonest rd bb p pk m sig (.grp g)) =
+      (Prover.digitHints Prover.digitGroup ((List.finRange LeanXmss.chainCount).map fun i ↦
+        (HashSig.digestDigits (xhD pk m sig) i : HashSig.WinternitzDigit).val)).flatten :=
+  digits_groups _
+
+/-- **A walked chain's start** is its hint, on the arm its group takes. -/
+theorem xh_chainHint {i : ℕ} (hi : i < LeanXmss.chainCount) :
+    [xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) 0),
+      xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) 1)] =
+      Prover.valueCells (sig.chainValues ⟨i, hi⟩) := by
+  have e : xhChainAt pk m sig i 0 = sig.chainValues ⟨i, hi⟩ := by
+    simp only [xhChainAt, hi, ↓reduceDIte]
+    rfl
+  have h0 : xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) 0) =
+      (Prover.valueCells (xhChainAt pk m sig i 0)).getD 0 0 := by simp [xHonest]
+  have h1 : xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) 1) =
+      (Prover.valueCells (xhChainAt pk m sig i 0)).getD 1 0 := by simp [xHonest]
+  rw [h0, h1, e]
+  exact map_getD_range _ 0 (length_valueCells _)
+
+end Pushes
+
+/-! ## The pops in the guest's order -/
+
+section Order
+
+variable (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message) (sig : LeanXmss.SignatureFields)
+
+/-- Chain `i`'s value, `0` past the chains. -/
+def xhChainVal (i : ℕ) : HashSig.Digest :=
+  if h : i < LeanXmss.chainCount then sig.chainValues ⟨i, h⟩ else 0
+
+/-- Group `g`'s arm's pops: the starts of its walked chains, the digit below `3`. -/
+noncomputable def chainPops (g : ℕ) : List Pop :=
+  (List.range 4).filterMap fun r =>
+    if byteDigit (xhByte pk m sig g) r < 3 then some ("wots_chain", Prover.valueCells (xhChainVal sig (4 * g + r)))
+    else none
+
+/-- The walked chains' starts as the hints push them, in chain order. -/
+noncomputable def chainHints : List Pop :=
+  ((List.finRange LeanXmss.chainCount).filter fun i ↦
+      (HashSig.digestDigits (xhD pk m sig) i : HashSig.WinternitzDigit).val < HashSig.chainLength - 1).map fun i ↦
+    ("wots_chain", Prover.valueCells (sig.chainValues i))
+
+/-- The hints' first nine entries. -/
+noncomputable def hClaim : Pop := ("lx_claim", Node.LeanXmssClaim.cells (pk.toPublicKey, m))
+noncomputable def hIndex : Pop := ("lx_index", ((List.range (LeanXmss.logLifetime / Prover.lxWindow)).map fun v ↦
+  sig.leafIndex.val / 2 ^ (Prover.lxWindow * v)).map fun x ↦ ofK (K.ofBits x))
+noncomputable def hWindows : Pop := ("lx_windows", ((List.range (LeanXmss.logLifetime / Prover.lxWindow)).map fun v ↦
+  sig.leafIndex.val / 2 ^ (Prover.lxWindow * v)).map fun x ↦ Prover.count (x % 2 ^ Prover.lxWindow))
+noncomputable def hQ : Pop := ("lx_q", Prover.lxQ sig.leafIndex.val)
+noncomputable def hStream : Pop := ("lx_stream", (xhGrid pk m sig).1)
+noncomputable def hEdges : Pop := ("lx_stream_edges", (xhGrid pk m sig).2)
+noncomputable def hSibs : Pop := ("lx_sibs", (List.finRange LeanXmss.logLifetime).flatMap fun l ↦
+  Prover.valueCells (sig.authenticationPath l))
+noncomputable def hRand : Pop := ("lx_rand", Prover.randomizerHint (HashSig.littleEndianBytes 18 sig.randomizer))
+noncomputable def hDigits : Pop := ("lx_digits", (Prover.digitHints Prover.digitGroup
+  ((List.finRange LeanXmss.chainCount).map fun i ↦
+    (HashSig.digestDigits (xhD pk m sig) i : HashSig.WinternitzDigit).val)).flatten)
+
+/-- The hints, entry by entry. -/
+theorem xmssHints_eq : Prover.xmssHints pk m sig =
+    [hClaim pk m, hIndex sig, hWindows sig, hQ sig, hStream pk m sig, hEdges pk m sig, hSibs sig, hRand sig,
+      hDigits pk m sig] ++ chainHints pk m sig := rfl
+
+/-- **A leanXMSS signature's hints as the guest pops them**: the claim's cells, the index, the
+windows, the grid and its edges, the randomizer, the digit groups, each group's walked chains'
+starts, the siblings, the Q cells. -/
+noncomputable def xmssPops : List Pop :=
+  [hClaim pk m, hIndex sig, hWindows sig, hStream pk m sig, hEdges pk m sig, hRand sig, hDigits pk m sig] ++
+    (List.range 18).flatMap (chainPops pk m sig) ++ [hSibs sig, hQ sig]
+
+theorem map_filter_eq {α β : Type} (p : α → Bool) (f : α → β) :
+    ∀ l : List α, (l.filter p).map f = l.filterMap fun x => if p x then some (f x) else none
+  | [] => rfl
+  | a :: l => by
+    rw [List.filter_cons, List.filterMap_cons]
+    cases p a <;> simp [map_filter_eq p f l]
+
+theorem finRange_val (n : ℕ) : (List.finRange n).map Fin.val = List.range n :=
+  List.ext_getElem (by simp) fun _ _ _ => by simp
+
+theorem range_four_mul : ∀ n : ℕ, List.range (4 * n) = (List.range n).flatMap fun g => (List.range 4).map (4 * g + ·)
+  | 0 => rfl
+  | n + 1 => by
+    rw [show 4 * (n + 1) = 4 * n + 4 by ring, List.range_add, range_four_mul n, List.range_succ (n := n),
+      List.flatMap_append, List.flatMap_singleton]
+
+/-- **The walked chains' starts, group by group, are the hints' in chain order.** -/
+theorem chainPops_eq : (List.range 18).flatMap (chainPops pk m sig) = chainHints pk m sig := by
+  set F : ℕ → Option Pop := fun i => if h : i < LeanXmss.chainCount then
+    (if (HashSig.digestDigits (xhD pk m sig) (⟨i, h⟩ : Fin LeanXmss.chainCount) : HashSig.WinternitzDigit).val <
+      HashSig.chainLength - 1 then some ("wots_chain", Prover.valueCells (sig.chainValues ⟨i, h⟩)) else none)
+    else none with hF
+  have e1 : chainHints pk m sig = (List.range 72).filterMap F := by
+    rw [chainHints, map_filter_eq, ← finRange_val, List.filterMap_map]
+    refine List.filterMap_congr fun i _ => ?_
+    simp only [Function.comp_def, hF, i.isLt, ↓reduceDIte]
+    split <;> simp_all
+  rw [e1, show (72 : ℕ) = 4 * 18 from rfl, range_four_mul, List.filterMap_flatMap]
+  refine List.flatMap_congr fun g hg => ?_
+  have hg := List.mem_range.mp hg
+  rw [chainPops, List.filterMap_map]
+  refine List.filterMap_congr fun r hr => ?_
+  have hr := List.mem_range.mp hr
+  have hi : 4 * g + r < LeanXmss.chainCount := by show 4 * g + r < 72; omega
+  have hd : (HashSig.digestDigits (xhD pk m sig) (⟨4 * g + r, hi⟩ : Fin LeanXmss.chainCount)).val =
+      byteDigit ((xhD pk m sig).toNat / 2 ^ (8 * ((4 * g + r) / 4)) % 256) ((4 * g + r) % 4) :=
+    digestDigits_val (xhD pk m sig) hi
+  simp only [Function.comp_def, hF, hi, ↓reduceDIte]
+  rw [hd, show (4 * g + r) / 4 = g by omega, show (4 * g + r) % 4 = r by omega]
+  simp only [xhChainVal, hi, ↓reduceDIte]
+  rfl
+
+/-- **The guest's pops are the hints, stream by stream.** -/
+theorem xmssPops_sameStreams : SameStreams (xmssPops pk m sig) (Prover.xmssHints pk m sig) := by
+  rw [xmssHints_eq, xmssPops, chainPops_eq]
+  have hW : ∀ s, (chainHints pk m sig).filter (·.1 == s) =
+      if "wots_chain" = s then chainHints pk m sig else [] := by
+    intro s
+    split
+    · rename_i h
+      subst h
+      exact List.filter_eq_self.mpr fun p hp => by simp [chainHints] at hp; obtain ⟨_, _, rfl⟩ := hp; rfl
+    · rename_i h
+      exact List.filter_eq_nil_iff.mpr fun p hp => by
+        simp [chainHints] at hp; obtain ⟨_, _, rfl⟩ := hp; simpa using h
+  intro s
+  simp only [List.filter_append, hW, List.filter_cons, List.filter_nil, hClaim, hIndex, hWindows, hQ, hStream,
+    hEdges, hSibs, hRand, hDigits]
+  by_cases h1 : s = "lx_claim"; · subst h1; simp
+  by_cases h2 : s = "lx_index"; · subst h2; simp
+  by_cases h3 : s = "lx_windows"; · subst h3; simp
+  by_cases h4 : s = "lx_q"; · subst h4; simp
+  by_cases h5 : s = "lx_stream"; · subst h5; simp
+  by_cases h6 : s = "lx_stream_edges"; · subst h6; simp
+  by_cases h7 : s = "lx_sibs"; · subst h7; simp
+  by_cases h8 : s = "lx_rand"; · subst h8; simp
+  by_cases h9 : s = "lx_digits"; · subst h9; simp
+  by_cases h10 : s = "wots_chain"; · subst h10; simp
+  simp [Ne.symm h1, Ne.symm h2, Ne.symm h3, Ne.symm h4, Ne.symm h5, Ne.symm h6, Ne.symm h7, Ne.symm h8,
+    Ne.symm h9, Ne.symm h10]
+
+end Order
 
 end
 end LeanVM.Guest.B1.Sig

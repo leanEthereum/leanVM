@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsLinks2
 
-  `verify_lean_sphincs`'s link, piece `6`, and its owners.
+  `verify_lean_sphincs`'s link, piece `6`.
 -/
 
 module
@@ -18,15 +18,6 @@ public section
 
 theorem sph_piece_6 : sphPiece 6 = true :=
   sphPiece_of (by kernel_rfl) (by decide +kernel)
-
-/-- No two values own one name. -/
-theorem sph_distinct : distinct sphMap.ent 0 = true := by
-  rw [Map.ent, ← Core.flatR_eq]
-  decide +kernel
-
-/-- The starting values own the starting names. -/
-theorem sph_pre : sphMap.uses 0 sphPre = some sphK0 ∧ ownersAt sphMap sphPreOwners = true := by
-  decide +kernel
 
 end
 end LeanVM.Guest.B1.Sig

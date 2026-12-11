@@ -1,373 +1,380 @@
 /-
   LeanVM.Guest.B1.Sig.SpLayerMeaning
 
-  `sp_layer`'s meaning: its key slot holds the WOTS+C key the layer's signature reaches from the
-  slot it signs.
+  `sp_layer`'s meaning: its digits' dispatches spell the encoding and sum to the target.
 -/
 
 module
 
+public import LeanVM.Guest.B1.Sig.SpLayerRef
 public import LeanVM.Guest.B1.Sig.SphincsSig
-public import LeanVM.Guest.B1.Sig.WotsChain
-public import LeanVM.Guest.B1.Sig.SpRows
-public import LeanVM.Guest.B1.Sig.SphincsVerify
-public import LeanVM.Guest.B1.Sig.SpAddr
-public import LeanVM.Guest.B1.Sig.KStream
 public import LeanVM.Semantics.KeccakBytes
-import LeanVM.Guest.Value.Tower
-import Mathlib.Data.List.GetD
-import LeanVM.ToMathlib.List
+public import LeanVM.Guest.B1.Sig.ByteValue
+public import LeanVM.Guest.B1.Sig.SpRows
+public import LeanVM.Guest.B1.Sig.SpValues
+public import LeanVM.Guest.B1.Sig.WotsChain
+public import LeanVM.Guest.B1.Sig.ThPre
+public import LeanVM.Guest.B1.Sig.KeyGrid
+public import LeanVM.Guest.B1.Sig.SphincsVerify
 import LeanVM.Parameters.Field
 import LeanVM.Parameters.Generator
+import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.CoreLemmas
 import Mathlib.Tactic.IntervalCases
-import Mathlib.Tactic.FinCases
 import Mathlib.Tactic.Ring
+import Mathlib.Tactic.FinCases
+import Mathlib.Data.List.GetD
 
 /-!
 # `sp_layer`, its meaning
 
-`sp_layer(c0, c1, kc, m0, m1)` checks one WOTS+C signature of the value `M` in the slot `(m0, m1)`
-and returns its key's slot. Its encoding row hashes `P ‖ ADRS ‖ M ‖ counter` into the encoding's two
-cells. Each of the 18 digit groups dispatches on one byte (`sp_group_arm`): the arm's constants
-rebuild the encoding's cells byte by byte (`sp_enc_bytes`), so the groups' bytes are the encoding's,
-and multiply the digits' powers of `g` (`sp_prod_eval`), so the digits sum to the target
-(`sp_digit_sum`). Each arm walks its two chains from their digits to their ends in the packed
-stream (`sp_wots_sound`), and the key's six blocks hash the stream (`sp_key_sound`): the prefix,
-the 40 hinted cells and the lane, closed by the padding.
+`sp_layer` dispatches its 36 digits one at a time. Digit `i`'s dispatch takes the arm of its
+hinted exponent (`sl_digit_arm`): the arm walks chain `i` from the digit, multiplies the product by
+`g^v` (`sl_prod_eval`, so the digits sum to the target, `sl_digit_sum`) and adds the digit's
+nibble to the encoding's cell, its byte `i / 2`, the high nibble at an even `i` (`sl_enc_bytes`: the
+encoding's 18 bytes are the digits' pairs).
 
-The rows read `P` and their addresses from the call's words (`SpLayerCells`: the QP cells with the
-layer, the chain cell `x^40 τ + e`; `sp_chainPre`, `sp_encPre`, `sp_keyPre`), so the returned slot
-holds the key the layer's signature reaches (`sp_layer_sound`).
+The counter's four bytes go through the window table (`sl_counter`), so the encoding row hashes the
+signed value and the counter the signature carries, and its output's nibbles, the encoding's, are
+the digits leanSPHINCS derives (`sl_digits_sound`). From its digit each chain reaches its end in
+the key's grid (`sl_chain_end`, over `wotsChain_sound`), so the layer's WOTS+C signature reaches
+the tweakable hash of the grid's 36 values (`sl_wots_ends`). The rows' prefixes are `P` and the
+addresses when the call's cells are the layer's (`SpLayerCells`, `sl_preE`, `sl_preC`, `sl_prePk`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
+open LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
 variable {rd : Reader} {ρ : LName → E}
 
-/-! ## A group's dispatch -/
+/-! ## A digit's dispatch -/
 
-/-- **A group's dispatch takes the arm of its byte**, below `256`. -/
-theorem sp_group_arm {g : ℕ}
-    (h : Cmd.Sat rd ρ (.match_ (.v (.grp g)) ((List.range 256).map (spGroup g)))) :
-    spGrpArm ρ g < 256 ∧ Cmd.SatList rd ρ (spGroup g (spGrpArm ρ g)) := by
-  obtain ⟨i, hi, e, hs⟩ := (Cmd.satArms_iff 0 _).mp h
-  simp only [List.length_map, List.length_range] at hi
+/-- **A digit's dispatch takes the arm of its digit**, below `16`. -/
+theorem sl_digit_arm {i : ℕ}
+    (h : Cmd.Sat rd ρ (.match_ (lv (.dig i)) ((List.range 16).map (slDigit i)))) :
+    spDigit ρ i < 16 ∧ Cmd.SatList rd ρ (slDigit i (spDigit ρ i)) := by
+  obtain ⟨j, hj, e, hs⟩ := (Cmd.satArms_iff 0 _).mp h
+  simp only [List.length_map, List.length_range] at hj
   simp only [Tm.eval, Nat.zero_add] at e
-  have hk : spGrpArm ρ g = i := logG_eq hi (by norm_num) e
+  have hk : spDigit ρ i = j := logG_eq hj (by norm_num) e
   rw [hk]
-  exact ⟨hi, by simpa using hs⟩
+  exact ⟨hj, by simpa using hs⟩
 
-/-- An arm's commands: its two chains, its encoding and its product. -/
-theorem sp_group_eqs {g v : ℕ} (h : Cmd.SatList rd ρ (spGroup g v)) :
-    Cmd.SatList rd ρ (spChain (2 * g) v (v / 16)) ∧ Cmd.SatList rd ρ (spChain (2 * g + 1) v (v % 16)) ∧
-      ρ (.encd g) = (spEncTerm g v).eval ρ ∧ ρ (.prod g) = (spProdTerm g v).eval ρ := by
-  simp only [spGroup, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat,
+/-- An arm's commands: its chain, its encoding and its product. -/
+theorem sl_digit_eqs {i v : ℕ} (h : Cmd.SatList rd ρ (slDigit i v)) :
+    Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i v u)) slSt i v spSteps) ∧
+      ρ (.prod i) = (slProdTerm i v).eval ρ ∧ ρ (.encd i) = (slEncTerm i v).eval ρ := by
+  simp only [slDigit, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true, Cmd.Sat,
     Tm.eval] at h
-  exact ⟨h.1.1, h.1.2, h.2.1, h.2.2⟩
+  exact ⟨h.1, h.2.2, h.2.1⟩
 
-/-! ## The digit sum -/
+/-! ## The digit sum
 
-theorem spDigitSum_le (v : ℕ) (hv : v < 256) : spDigitSum v ≤ 30 := by
-  unfold spDigitSum; omega
+The digits `d i` below are any numbers below `16` the arms' equations hold at: the dispatches' arms
+(`spDigit`) for soundness, the honest digits for completeness. -/
 
-/-- `g^s` for a byte's digit sum `s ≤ 30`. -/
-theorem sp_word_pow (s : ℕ) (hs : s ≤ 30) : word (2 ^ s) 0 = ofK (addressOfIndex s) := by
+/-- `g^s` for a digit `s`. -/
+theorem sl_word_pow (s : ℕ) (hs : s < 16) : word (2 ^ s) 0 = ofK (addressOfIndex s) := by
   interval_cases s <;> decide +kernel
 
 /-- The target sum in the exponent. -/
 theorem spTargetW_eq_addr : spTargetW = ofK (addressOfIndex 340) := by decide +kernel
 
-/-- **The products**: after group `g`, `g` to the digit sums of the groups so far. -/
-theorem sp_prod_eval (hk : ∀ g < 18, spGrpArm ρ g < 256)
-    (hp : ∀ g < 18, ρ (.prod g) = (spProdTerm g (spGrpArm ρ g)).eval ρ) :
-    ∀ g < 18, ρ (.prod g) =
-      ofK (addressOfIndex ((Finset.range (g + 1)).sum fun g' => spDigitSum (spGrpArm ρ g'))) := by
-  intro g hg
-  induction g with
+/-- **The products**: after digit `i`, `g` to the sum of the digits so far. -/
+theorem sl_prod_eval {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
+    (hp : ∀ i < spV, ρ (.prod i) = (slProdTerm i (d i)).eval ρ) :
+    ∀ i < spV, ρ (.prod i) = ofK (addressOfIndex ((List.range (i + 1)).map d).sum) := by
+  intro i hi
+  induction i with
   | zero =>
-    rw [hp 0 (by omega)]
-    simp only [spProdTerm, ↓reduceIte, Tm.eval]
-    exact sp_word_pow _ (spDigitSum_le _ (hk 0 (by omega)))
-  | succ g ih =>
-    rw [hp (g + 1) hg, Finset.sum_range_succ _ (g + 1)]
-    simp only [spProdTerm, Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel]
+    rw [hp 0 hi, show ((List.range (0 + 1)).map d).sum = d 0 by simp]
+    exact sl_word_pow _ (hk 0 hi)
+  | succ i ih =>
+    rw [hp (i + 1) hi, List.range_succ, List.map_append, List.sum_append]
+    simp only [slProdTerm, Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel, List.map_cons,
+      List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
     split
     · rename_i h0
       rw [h0, Nat.add_zero]
       exact ih (by omega)
     · simp only [Tm.eval]
-      rw [ih (by omega), sp_word_pow _ (spDigitSum_le _ (hk (g + 1) hg)), ← ofK_mul, ← pow_add]
+      rw [ih (by omega), sl_word_pow _ (hk (i + 1) hi), ← ofK_mul, ← pow_add]
+
+/-- A sum of `n` digits below `16` is at most `15 n`. -/
+theorem sum_digits_le {d : ℕ → ℕ} (hd : ∀ i < spV, d i < 16) :
+    ∀ n ≤ spV, ((List.range n).map d).sum ≤ 15 * n
+  | 0, _ => by simp
+  | n + 1, hn => by
+    rw [List.range_succ, List.map_append, List.sum_append]
+    simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, Nat.add_zero]
+    have := sum_digits_le hd n (by omega)
+    have := hd n (by omega)
+    omega
 
 /-- **The digits sum to the target**, `340`. -/
-theorem sp_digit_sum (hk : ∀ g < 18, spGrpArm ρ g < 256)
-    (hp : ∀ g < 18, ρ (.prod g) = (spProdTerm g (spGrpArm ρ g)).eval ρ) (ht : ρ (.prod 17) = spTargetW) :
-    (Finset.range 18).sum (fun g => spDigitSum (spGrpArm ρ g)) = 340 := by
-  have h := (sp_prod_eval hk hp 17 (by norm_num)).symm.trans (ht.trans spTargetW_eq_addr)
-  have hle : (Finset.range 18).sum (fun g => spDigitSum (spGrpArm ρ g)) ≤ 18 * 30 := by
-    calc (Finset.range 18).sum (fun g => spDigitSum (spGrpArm ρ g))
-        ≤ (Finset.range 18).sum (fun _ => 30) :=
-          Finset.sum_le_sum fun g hg => spDigitSum_le _ (hk g (Finset.mem_range.mp hg))
-      _ = 18 * 30 := by simp
-  exact gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
+theorem sl_digit_sum {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
+    (hp : ∀ i < spV, ρ (.prod i) = (slProdTerm i (d i)).eval ρ)
+    (ht : ρ (.prod (spV - 1)) = spTargetW) :
+    ((List.range spV).map d).sum = Sphincs.targetSum := by
+  have h := (sl_prod_eval hk hp (spV - 1) (by decide)).symm.trans (ht.trans spTargetW_eq_addr)
+  rw [show spV - 1 + 1 = spV from rfl] at h
+  have hle := sum_digits_le hk spV le_rfl
+  have hV : 15 * spV ≤ 540 := by decide
+  have e := gpow_injOn (by simp only [Set.mem_Iio]; omega) (by simp only [Set.mem_Iio]; omega)
     (ofK_injective h)
+  rw [show Sphincs.targetSum = 340 from rfl]
+  exact e
 
 /-! ## The encoding's bytes -/
 
-theorem lane_kadd (a b : K) : (a + b).lane = a.lane ^^^ b.lane := rfl
+/-- Byte `t < 16` of a word: its limb `t / 8`'s byte `t mod 8`. -/
+def eB (w : E) (t : ℕ) : UInt8 := byteOf (w.limb (if t < 8 then 0 else 1)).lane (t % 8)
 
-theorem lane_kofBits (n : ℕ) : (K.ofBits n).lane = UInt64.ofNat n := rfl
+theorem toBytes_eB (w : E) : w.toBytes = (List.range 16).map (eB w) := rfl
 
-/-- Byte `k` of a number's word. -/
-theorem byteOf_uofNat (n : ℕ) {k : ℕ} (hk : k < 8) :
-    byteOf (UInt64.ofNat n) k = UInt8.ofNat (n / 256 ^ k) := by
+theorem eB_add (a b : E) (t : ℕ) : eB (a + b) t = eB a t ^^^ eB b t := by
+  unfold eB
+  rw [limb_add]
+  exact byteOf_xor _ _ _
+
+/-- **The bytes of a number's word** (`wordN`). -/
+theorem eB_wordN (n : ℕ) {t : ℕ} (ht : t < 16) : eB (wordN n) t = UInt8.ofNat (n / 256 ^ t) := by
   apply UInt8.toNat_inj.mp
-  rw [byteOf_toNat _ _ hk]
-  simp only [UInt64.toNat_ofNat', UInt8.toNat_ofNat']
-  interval_cases k <;> omega
+  unfold eB
+  rw [byteOf_toNat _ _ (Nat.mod_lt _ (by norm_num)), UInt8.toNat_ofNat']
+  simp only [wordN, word]
+  interval_cases t <;> simp <;> omega
 
-/-- Byte `j` of a byte `v` placed at byte `m`. -/
-theorem byte_place {v m j : ℕ} (hv : v < 256) (hm : m < 8) (hj : j < 8) :
-    byteOf (UInt64.ofNat (v * 2 ^ (8 * m))) j = if j = m then UInt8.ofNat v else 0 := by
-  rw [byteOf_uofNat _ hj]
+/-- Byte `t` of a byte `u` placed at byte `m`. -/
+theorem byte_place_nat {u m t : ℕ} (hu : u < 256) :
+    u * 256 ^ m / 256 ^ t % 256 = if t = m then u else 0 := by
+  rcases lt_trichotomy t m with h | h | h
+  · rw [ite_eq_right (by omega), show m = t + (m - t - 1) + 1 by omega, pow_succ, pow_add,
+      show u * (256 ^ t * 256 ^ (m - t - 1) * 256) = 256 ^ t * (u * 256 ^ (m - t - 1) * 256) by ring,
+      Nat.mul_div_cancel_left _ (by positivity), Nat.mul_mod_left]
+  · subst h
+    rw [ite_eq_left rfl, Nat.mul_div_cancel _ (by positivity), Nat.mod_eq_of_lt hu]
+  · rw [ite_eq_right (by omega), Nat.div_eq_of_lt, Nat.zero_mod]
+    calc u * 256 ^ m < 256 * 256 ^ m := Nat.mul_lt_mul_of_pos_right hu (by positivity)
+      _ = 256 ^ (m + 1) := by ring
+      _ ≤ 256 ^ t := Nat.pow_le_pow_right (by norm_num) (by omega)
+
+/-- The nibble of digit `i` at `v`: `16 v` at an even `i`, `v` at an odd one. -/
+def slNib (i v : ℕ) : ℕ := v * 2 ^ (4 * (1 - i % 2))
+
+theorem slNib_lt {i v : ℕ} (hv : v < 16) : slNib i v < 256 := by
+  unfold slNib
+  rcases Nat.mod_two_eq_zero_or_one i with h | h <;> rw [h] <;> omega
+
+theorem slEncConst_eq (i v : ℕ) : slEncConst i v = slNib i v * 256 ^ (i / 2 % 16) := by
+  rw [slEncConst, slNib, pow_add, show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul]
+  ring
+
+/-- **A digit's constant, byte by byte**: its nibble at byte `i / 2 mod 16`. -/
+theorem eB_slEncConst {i v t : ℕ} (hv : v < 16) (ht : t < 16) :
+    eB (wordN (slEncConst i v)) t = UInt8.ofNat (if t = i / 2 % 16 then slNib i v else 0) := by
+  rw [eB_wordN _ ht, slEncConst_eq, ← byte_place_nat (slNib_lt hv)]
   apply UInt8.toNat_inj.mp
-  interval_cases m <;> interval_cases j <;> simp <;> omega
+  simp only [UInt8.toNat_ofNat']
+  rw [show (2 : ℕ) ^ 8 = 256 from rfl, Nat.mod_mod]
 
-/-- The bytes of a group's encoding constant. -/
-theorem byteOf_spEncConst {g v j : ℕ} (hv : v < 256) (hj : j < 8) :
-    byteOf ((spEncConst g v).limb 0).lane j = (if g % 16 < 8 ∧ j = g % 16 then UInt8.ofNat v else 0) ∧
-      byteOf ((spEncConst g v).limb 1).lane j =
-        (if 8 ≤ g % 16 ∧ j = g % 16 - 8 then UInt8.ofNat v else 0) := by
-  have hm := Nat.mod_lt g (show 0 < 16 by decide)
-  have hz : byteOf (UInt64.ofNat 0) j = 0 := by rw [byteOf_uofNat _ hj, Nat.zero_div]; rfl
-  unfold spEncConst
-  by_cases h : g % 16 < 8
-  · rw [ite_eq_left h]
-    refine ⟨?_, ?_⟩
-    · simp only [word, E.limb, Fin.isValue, ↓reduceIte, lane_kofBits]
-      rw [byte_place hv h hj]
-      by_cases e : j = g % 16 <;> simp [e, h]
-    · simp only [word, E.limb, Fin.isValue, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte, lane_kofBits, hz]
-      rw [ite_eq_right (by omega)]
-  · rw [ite_eq_right h]
-    refine ⟨?_, ?_⟩
-    · simp only [word, E.limb, Fin.isValue, ↓reduceIte, lane_kofBits, hz]
-      rw [ite_eq_right (by omega)]
-    · simp only [word, E.limb, Fin.isValue, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte, lane_kofBits]
-      rw [byte_place hv (by omega) hj]
-      by_cases e : j = g % 16 - 8 <;> simp [e]; omega
+/-- Two nibbles' byte. -/
+theorem nibbles_xor : ∀ a < 16, ∀ b < 16, UInt8.ofNat (16 * a) ^^^ UInt8.ofNat b = UInt8.ofNat (16 * a + b) := by
+  decide +kernel
 
-theorem spEncConst_zero (g : ℕ) : spEncConst g 0 = 0 := by
-  unfold spEncConst; split <;> simp [word] <;> rfl
-
-/-- A group's encoding past its cell's first: the one before plus its constant. -/
-theorem spEncTerm_step {g v : ℕ} (h0 : g % 16 ≠ 0) :
-    (spEncTerm g v).eval ρ = ρ (.encd (g - 1)) + spEncConst g v := by
-  unfold spEncTerm
-  rw [ite_eq_right h0]
+/-- A digit's term past its cell's first: the cell before plus the digit's constant. -/
+theorem slEncTerm_step {i v : ℕ} (h0 : slEncFirst i = false) :
+    (slEncTerm i v).eval ρ = ρ (.encd (i - 1)) + wordN (slEncConst i v) := by
+  unfold slEncTerm
+  rw [ite_eq_right (by simp [h0])]
   by_cases hv : v = 0
-  · subst hv; rw [ite_eq_left rfl, spEncConst_zero, add_zero]; rfl
+  · subst hv
+    rw [ite_eq_left rfl]
+    show ρ (.encd (i - 1)) = ρ (.encd (i - 1)) + wordN (slEncConst i 0)
+    rw [show slEncConst i 0 = 0 by simp [slEncConst]]
+    exact (add_zero _).symm
   · rw [ite_eq_right hv]; rfl
 
-/-- **The low cell's encoding**: after group `g < 16`, byte `j` of the cell is group `j`'s byte for
-`j ≤ g`, zero past it. -/
-theorem sp_enc_low (henc : ∀ g < 18, ρ (.encd g) = (spEncTerm g (spGrpArm ρ g)).eval ρ)
-    (hk : ∀ g < 18, spGrpArm ρ g < 256) : ∀ g < 16, ∀ j < 8,
-      byteOf ((ρ (.encd g)).limb 0).lane j = (if j ≤ g then UInt8.ofNat (spGrpArm ρ j) else 0) ∧
-      byteOf ((ρ (.encd g)).limb 1).lane j =
-        (if 8 + j ≤ g then UInt8.ofNat (spGrpArm ρ (8 + j)) else 0) := by
-  intro g hg
-  induction g with
+/-- The byte `t` of an encoding cell from digit `s0` after digit `s0 + n`: the high nibble of digit
+`s0 + 2 t` and the low one of digit `s0 + 2 t + 1`, those met so far. -/
+def encByte (d : ℕ → ℕ) (s0 n t : ℕ) : ℕ :=
+  (if 2 * t ≤ n then 16 * d (s0 + 2 * t) else 0) + (if 2 * t + 1 ≤ n then d (s0 + 2 * t + 1) else 0)
+
+/-- **An encoding cell, byte by byte**: from its first digit `s0` (`0` or `2 SP_CELL_GROUPS`), after
+`n` more, each byte holds its two digits' nibbles. -/
+theorem sl_enc_cell {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
+    (henc : ∀ i < spV, ρ (.encd i) = (slEncTerm i (d i)).eval ρ)
+    {s0 : ℕ} (hs0 : s0 = 0 ∨ s0 = 32) {N : ℕ} (hN : s0 + N ≤ 36) (hN32 : N ≤ 32) :
+    ∀ n < N, ∀ t < 16, eB (ρ (.encd (s0 + n))) t = UInt8.ofNat (encByte d s0 n t) := by
+  have hV : spV = 36 := rfl
+  have hpos : ∀ n, n < 32 → (s0 + n) / 2 % 16 = n / 2 := by
+    intro n hn; rcases hs0 with rfl | rfl <;> omega
+  intro n hn
+  induction n with
   | zero =>
-    intro j hj
-    rw [henc 0 (by omega)]
-    simp only [spEncTerm, Nat.zero_mod, ↓reduceIte, Tm.eval]
-    obtain ⟨e0, e1⟩ := byteOf_spEncConst (g := 0) (hk 0 (by omega)) hj
-    rw [e0, e1]
-    constructor
-    · by_cases e : j = 0 <;> simp [e]
-    · simp
-  | succ g ih =>
-    intro j hj
-    rw [henc (g + 1) (by omega), spEncTerm_step (by omega), Nat.add_sub_cancel, limb_add,
-      limb_add, lane_kadd, lane_kadd, byteOf_xor, byteOf_xor]
-    obtain ⟨i0, i1⟩ := ih (by omega) j hj
-    obtain ⟨e0, e1⟩ := byteOf_spEncConst (g := g + 1) (hk (g + 1) (by omega)) hj
-    rw [i0, i1, e0, e1, Nat.mod_eq_of_lt (show g + 1 < 16 by omega)]
-    constructor
-    · by_cases a : j ≤ g
-      · rw [ite_eq_left a, ite_eq_right (by omega), ite_eq_left (by omega), UInt8.xor_zero]
-      · by_cases b : j = g + 1
-        · subst b; rw [ite_eq_right a, ite_eq_left ⟨by omega, rfl⟩, ite_eq_left le_rfl, UInt8.zero_xor]
-        · rw [ite_eq_right a, ite_eq_right (by omega), ite_eq_right (by omega), UInt8.xor_zero]
-    · by_cases a : 8 + j ≤ g
-      · rw [ite_eq_left a, ite_eq_right (by omega), ite_eq_left (by omega), UInt8.xor_zero]
-      · by_cases b : 8 + j = g + 1
-        · rw [ite_eq_right a, ite_eq_left ⟨by omega, by omega⟩, ite_eq_left (by omega), UInt8.zero_xor,
-            show g + 1 = 8 + j by omega]
-        · rw [ite_eq_right a, ite_eq_right (by omega), ite_eq_right (by omega), UInt8.xor_zero]
+    intro t ht
+    have hf : slEncFirst s0 = true := by rcases hs0 with rfl | rfl <;> rfl
+    have hs : s0 % 2 = 0 ∧ s0 / 2 % 16 = 0 := by rcases hs0 with rfl | rfl <;> decide
+    simp only [Nat.add_zero]
+    rw [henc s0 (by omega)]
+    simp only [slEncTerm, hf, ↓reduceIte, Tm.eval]
+    rw [eB_slEncConst (hk s0 (by omega)) ht, hs.2]
+    unfold encByte slNib
+    rw [hs.1]
+    by_cases e : t = 0
+    · subst e
+      rw [ite_eq_left rfl, ite_eq_left (by omega), ite_eq_right (by omega), Nat.mul_zero, Nat.add_zero,
+        Nat.add_zero]
+      congr 1
+      ring
+    · rw [ite_eq_right e, ite_eq_right (by omega), ite_eq_right (by omega)]
+  | succ n ih =>
+    intro t ht
+    have hf : slEncFirst (s0 + (n + 1)) = false := by
+      simp only [slEncFirst, spLoDigits, Bool.or_eq_false_iff, beq_eq_false_iff_ne]
+      rcases hs0 with rfl | rfl <;> constructor <;> omega
+    rw [henc (s0 + (n + 1)) (by omega), slEncTerm_step hf, show s0 + (n + 1) - 1 = s0 + n by omega,
+      eB_add, ih (by omega) t ht, eB_slEncConst (hk _ (by omega)) ht, hpos (n + 1) (by omega)]
+    have hd := hk (s0 + (n + 1)) (by omega)
+    unfold encByte slNib
+    by_cases e : t = (n + 1) / 2
+    · rcases Nat.even_or_odd (n + 1) with ⟨r, hr⟩ | ⟨r, hr⟩
+      · have hs : (s0 + (n + 1)) % 2 = 0 := by rcases hs0 with rfl | rfl <;> omega
+        rw [ite_eq_left e, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+          ite_eq_right (by omega), hs, show s0 + 2 * t = s0 + (n + 1) by omega, Nat.zero_add,
+          Nat.add_zero, show 4 * (1 - 0) = 4 from rfl, show d (s0 + (n + 1)) * 2 ^ 4 = 16 * d (s0 + (n + 1)) by ring]
+        exact UInt8.zero_xor
+      · have hs : (s0 + (n + 1)) % 2 = 1 := by rcases hs0 with rfl | rfl <;> omega
+        rw [ite_eq_left e, ite_eq_left (by omega), ite_eq_right (by omega), ite_eq_left (by omega),
+          ite_eq_left (by omega), hs, show s0 + 2 * t + 1 = s0 + (n + 1) by omega, Nat.add_zero,
+          show 4 * (1 - 1) = 0 from rfl, pow_zero, Nat.mul_one]
+        exact nibbles_xor _ (hk _ (by omega)) _ hd
+    · rw [ite_eq_right e, show UInt8.ofNat 0 = 0 from rfl, UInt8.xor_zero]
+      congr 2
+      · exact if_congr (by omega) rfl rfl
+      · exact if_congr (by omega) rfl rfl
 
-/-- **The high cell's encoding**: groups `16` and `17`'s bytes at its bytes `0` and `1`. -/
-theorem sp_enc_high (henc : ∀ g < 18, ρ (.encd g) = (spEncTerm g (spGrpArm ρ g)).eval ρ)
-    (hk : ∀ g < 18, spGrpArm ρ g < 256) : ∀ j < 8,
-      byteOf ((ρ (.encd 17)).limb 0).lane j = (if j = 0 then UInt8.ofNat (spGrpArm ρ 16)
-        else if j = 1 then UInt8.ofNat (spGrpArm ρ 17) else 0) := by
-  intro j hj
-  rw [henc 17 (by omega), spEncTerm_step (by omega), henc 16 (by omega), limb_add, lane_kadd,
-    byteOf_xor]
-  have e16 : (spEncTerm 16 (spGrpArm ρ 16)).eval ρ = spEncConst 16 (spGrpArm ρ 16) := by
-    simp [spEncTerm, Tm.eval]
-  rw [e16]
-  rw [(byteOf_spEncConst (g := 16) (hk 16 (by omega)) hj).1,
-    (byteOf_spEncConst (g := 17) (hk 17 (by omega)) hj).1]
-  by_cases e0 : j = 0
-  · subst e0; simp
-  · by_cases e1 : j = 1
-    · subst e1; simp
-    · simp [e0, e1]
+/-- **The encoding's 18 bytes are the digits' pairs**: the low cell after digit `31`, the high cell
+after digit `35`. -/
+theorem sl_enc_bytes {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
+    (henc : ∀ i < spV, ρ (.encd i) = (slEncTerm i (d i)).eval ρ) :
+    slotValue (ρ (.encd 31)) (ρ (.encd 35)) =
+      (List.range 18).map fun j => UInt8.ofNat (16 * d (2 * j) + d (2 * j + 1)) := by
+  have lo : ∀ t < 16, eB (ρ (.encd 31)) t = UInt8.ofNat (encByte d 0 31 t) :=
+    sl_enc_cell hk henc (s0 := 0) (.inl rfl) (N := 32) (by decide) le_rfl 31 (by omega)
+  have hi : ∀ t < 16, eB (ρ (.encd 35)) t = UInt8.ofNat (encByte d 32 3 t) :=
+    sl_enc_cell hk henc (s0 := 32) (.inr rfl) (N := 4) (by decide) (by omega) 3 (by omega)
+  rw [slotValue, placedBytes, toBytes_eB, toBytes_eB, Fin.val_zero, Nat.mul_zero, List.drop_zero,
+    show (18 : ℕ) = 16 + 2 from rfl, List.take_add, List.take_left' (by simp), List.drop_left' (by simp),
+    ← List.map_take, List.take_range, show min 2 16 = 2 from rfl, List.range_add, List.map_append,
+    List.map_map]
+  congr 1
+  · refine List.map_congr_left fun t ht => ?_
+    have ht := List.mem_range.mp ht
+    rw [lo t ht]
+    unfold encByte
+    rw [ite_eq_left (by omega), ite_eq_left (by omega), Nat.zero_add]
+  · refine List.map_congr_left fun t ht => ?_
+    have ht := List.mem_range.mp ht
+    simp only [Function.comp_apply]
+    rw [hi t (by omega)]
+    unfold encByte
+    rw [ite_eq_left (by omega), ite_eq_left (by omega), show 2 * (16 + t) = 32 + 2 * t by ring]
 
-/-- **The encoding's 18 bytes are the groups' bytes**, from `enc[0] = encoded_lo` and
-`enc[1] = encoded_hi`. -/
-theorem sp_enc_bytes (henc : ∀ g < 18, ρ (.encd g) = (spEncTerm g (spGrpArm ρ g)).eval ρ)
-    (hk : ∀ g < 18, spGrpArm ρ g < 256) (hd0 : ρ (.enc 0) = ρ (.encd 15))
-    (hd1 : ρ (.enc 1) = ρ (.encd 17)) :
-    (ρ (.enc 0)).toBytes ++ (ρ (.enc 1)).toBytes.take 2 =
-      (List.range 18).map fun g => UInt8.ofNat (spGrpArm ρ g) := by
-  have hl := fun j (hj : j < 8) => (sp_enc_low henc hk 15 (by omega) j hj).1
-  have hh := fun j (hj : j < 8) => (sp_enc_low henc hk 15 (by omega) j hj).2
-  have hx := sp_enc_high henc hk
-  rw [hd0, hd1]
-  simp only [E.toBytes, K.toBytes, wordBytes_eq_map, List.range_succ, List.range_zero, List.map_cons,
-    List.map_nil, List.nil_append, List.cons_append, List.take_succ_cons, List.take_zero]
-  simp [hl, hh, hx]
+/-! ## The counter and the encoding row -/
 
-/-- **The codeword**: each group's dispatch takes the arm of its byte, the encoding's 18 bytes are
-the groups' bytes, the digits sum to the target, and each arm's chains hold. -/
-theorem sp_groups_sound (hs : Cmd.SatList rd ρ spGroups) :
-    (∀ g < 18, spGrpArm ρ g < 256 ∧ Cmd.SatList rd ρ (spChain (2 * g) (spGrpArm ρ g) (spGrpArm ρ g / 16)) ∧
-      Cmd.SatList rd ρ (spChain (2 * g + 1) (spGrpArm ρ g) (spGrpArm ρ g % 16))) ∧
-    (ρ (.enc 0)).toBytes ++ (ρ (.enc 1)).toBytes.take 2 =
-      (List.range 18).map (fun g => UInt8.ofNat (spGrpArm ρ g)) ∧
-    (Finset.range 18).sum (fun g => spDigitSum (spGrpArm ρ g)) = 340 := by
-  simp only [spGroups, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.Sat, Tm.eval,
-    Cmd.satList_nil, and_true] at hs
-  obtain ⟨hg, hd0, hd1, ht⟩ := hs
-  have harm := fun g (h : g < 18) => sp_group_arm (rd := rd) (ρ := ρ) (g := g) (hg g (Nat.zero_le _) h)
-  have heqs := fun g (h : g < 18) => sp_group_eqs (harm g h).2
-  have hk := fun g (h : g < 18) => (harm g h).1
-  exact ⟨fun g h => ⟨hk g h, (heqs g h).1, (heqs g h).2.1⟩,
-    sp_enc_bytes (fun g h => (heqs g h).2.2.1) hk hd0 hd1,
-    sp_digit_sum hk (fun g h => (heqs g h).2.2.2) ht⟩
+/-- **The counter slot** holds the counter's four bytes, as the signature carries them, and the
+padding: each byte read through the window table is the one its exponent spells. -/
+theorem sl_counter (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
+    (hs : Cmd.SatList rd ρ (unroll 0 4 slByte)) :
+    slotValue (slCounter.eval ρ + word (2 ^ 32) 0) (word 0 0) = spCounterBytes ρ ++ 1 :: List.replicate 13 0 := by
+  rw [Cmd.satList_unroll] at hs
+  have hJ : ∀ j < 4, logG (ρ (.ctr j)) 256 < 256 ∧ ρ (.cbyte j) = word (logG (ρ (.ctr j)) 256) 0 :=
+    fun j hj => by
+      have h := hs j (Nat.zero_le _) hj
+      simp only [slByte, Cmd.satList_cons, Cmd.satList_nil, and_true] at h
+      exact byte_value_sound (bb := lv .bb) hr hb h.1 h.2
+  have hlen : (spCounterBytes ρ).length = 4 := by simp [spCounterBytes]
+  have hget : ∀ j < 4, logG (ρ (.ctr j)) 256 = ((spCounterBytes ρ).getD j 0).toNat := fun j hj => by
+    rw [spCounterBytes, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hj]
+    simp only [Option.map_some, Option.getD_some, Nat.toUInt8, UInt8.toNat_ofNat']
+    exact (Nat.mod_eq_of_lt (lt_of_lt_of_le (hJ j hj).1 (by norm_num))).symm
+  rw [← counter_slot _ hlen, word_zero]
+  simp only [slCounter, Tm.eval, (hJ 0 (by omega)).2, (hJ 1 (by omega)).2, (hJ 2 (by omega)).2,
+    (hJ 3 (by omega)).2, hget 0 (by omega), hget 1 (by omega), hget 2 (by omega), hget 3 (by omega)]
+  rfl
 
-/-! ## The encoding row -/
-
-/-- The encoding row's flags, read. -/
-theorem spEnc_flags :
-    let f : KeccakFlags := .ofBits { odd := true, w0 := true, w1 := true, trunc := true, kp := true, enc := true }
-    f.enc = true ∧ f.start = false ∧ f.dig = false ∧ f.st = false ∧ f.sw = none ∧ f.w0 = true ∧ f.w1 = true ∧
-      f.trunc = true := by
-  decide
-
-/-- **The encoding row**: with its prefix `pre` and the signed value `M` in its slot, the encoding's
-cells hold `kstep pre (M ‖ counter)`, the counter the hinted value's first four bytes. -/
-theorem sp_enc_out {pre M : List UInt8} (hp : CmdPre ρ spEncCmd pre) (hM : SlotOf (ρ (.m 0)) (ρ (.m 1)) M)
-    {v : Vector UInt8 18} (hfit : CmdFits ρ spEncCmd v) :
-    (ρ (.enc 0)).toBytes ++ (ρ (.enc 1)).toBytes.take 2 = kstep pre (M ++ v.toList.take 4) := by
-  obtain ⟨he, hst, hd, hst', hsw, hw0, hw1, htr⟩ := spEnc_flags
-  obtain ⟨input, hin, hw⟩ := hfit
-  have hcells : cellsOf (.ofBits { odd := true, w0 := true, w1 := true, trunc := true, kp := true, enc := true })
-      ((([.v (.c 0), .v (.c 1), .add (.v .kc) (kn spEncType), .v (.m 0), .v (.m 1), kn 0, kn 0, kn 0, kTop] ++
-        capZero) : List (Tm LName)).map (Tm.eval ρ)) =
-      cells13 ((([.v (.c 0), .v (.c 1), .add (.v .kc) (kn spEncType), .v (.m 0), .v (.m 1), kn 0, kn 0, kn 0,
-        kTop] ++ capZero) : List (Tm LName)).map (Tm.eval ρ)) := by
-    funext c
-    simp [cellsOf, KeccakFlagBits.unread, hst, hd]
-  have ht : OddTail (cells13 ((([.v (.c 0), .v (.c 1), .add (.v .kc) (kn spEncType), .v (.m 0), .v (.m 1), kn 0,
-      kn 0, kn 0, kTop] ++ capZero) : List (Tm LName)).map (Tm.eval ρ))) (ρ (.m 0)) (ρ (.m 1)) 0 := by
-    refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, fun c hc => ?_⟩
-    fin_cases c <;> first | rfl | (simp at hc)
-  rw [hcells, keccakInput_enc he hp hM ht (by simp)] at hin
-  rw [← Option.some.inj hin] at hw
-  exact slotOf_bytes (writes_slot hst' hsw hw0 hw1 htr hw)
-
-/-! ## The digits -/
-
-/-- **The digits are the groups' nibbles**: the encoding's bytes are the groups' bytes. -/
-theorem sp_nibbles {o : List UInt8} (ho : o = (List.range 18).map fun g => UInt8.ofNat (spGrpArm ρ g))
-    (hk : ∀ g < 18, spGrpArm ρ g < 256) :
-    (List.range Sphincs.chainCount).map (nibble o) = (List.range Sphincs.chainCount).map (spDigit ρ) := by
-  refine List.map_congr_left fun i hi => ?_
-  have hi : i < 36 := List.mem_range.mp hi
-  have hb : (o.getD (i / 2) 0).toNat = spGrpArm ρ (i / 2) := by
-    rw [ho, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega)]
+/-- Nibble `i` of the digits' pairs is digit `i`. -/
+theorem nibble_pairs {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16) {i : ℕ} (hi : i < 36) :
+    nibble ((List.range 18).map fun j => UInt8.ofNat (16 * d (2 * j) + d (2 * j + 1))) i = d i := by
+  have h0 := hk (2 * (i / 2)) (by simp only [spV]; omega)
+  have h1 := hk (2 * (i / 2) + 1) (by simp only [spV]; omega)
+  have hb : (((List.range 18).map fun j => UInt8.ofNat (16 * d (2 * j) + d (2 * j + 1))).getD (i / 2) 0).toNat =
+      16 * d (2 * (i / 2)) + d (2 * (i / 2) + 1) := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega)]
     simp only [Option.map_some, Option.getD_some, UInt8.toNat_ofNat']
-    exact Nat.mod_eq_of_lt (hk _ (by omega))
-  simp only [nibble, spDigit, hb]
+    omega
+  unfold nibble
+  rw [hb]
+  rcases Nat.mod_two_eq_zero_or_one i with h | h
+  · rw [ite_eq_left h]
+    have e : 2 * (i / 2) = i := by omega
+    rw [e] at h0 h1 ⊢
+    omega
+  · rw [ite_eq_right (by omega)]
+    have e : 2 * (i / 2) + 1 = i := by omega
+    rw [e] at h1 ⊢
+    omega
 
-theorem sum_range_pairs (F : ℕ → ℕ) : ∀ n, ((List.range (2 * n)).map F).sum =
-    (Finset.range n).sum fun g => F (2 * g) + F (2 * g + 1)
-  | 0 => rfl
-  | n + 1 => by
-    rw [show 2 * (n + 1) = 2 * n + 1 + 1 by ring, List.range_succ, List.range_succ, List.map_append,
-      List.map_append, List.sum_append, List.sum_append, sum_range_pairs F n, Finset.sum_range_succ]
-    simp
-    ring
-
-/-- **The digits sum to the target.** -/
-theorem sp_digits_sum (hsum : (Finset.range 18).sum (fun g => spDigitSum (spGrpArm ρ g)) = 340) :
-    ((List.range Sphincs.chainCount).map (spDigit ρ)).sum = Sphincs.targetSum := by
-  rw [show Sphincs.chainCount = 2 * 18 from rfl, sum_range_pairs, show Sphincs.targetSum = 340 from rfl, ← hsum]
-  refine Finset.sum_congr rfl fun g _ => ?_
-  simp only [spDigit, spDigitSum, show 2 * g % 2 = 0 by omega, show (2 * g + 1) % 2 = 1 by omega,
-    show 2 * g / 2 = g by omega, show (2 * g + 1) / 2 = g by omega, ite_true, one_ne_zero, ite_false]
+/-- **The digits are the dispatches'**: with the encoding row's prefix `P ‖ ADRS(encoding)`, the
+digits leanSPHINCS derives from the signed value `M` and the signature's counter are the arms the
+dispatches take, they sum to the target, and each arm's chain holds. -/
+theorem sl_digits_sound (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
+    (hs : Cmd.SatList rd ρ spLayerRef.body) {P : Sphincs.Bytes} (hP : P.length = 18) {l tree leaf : ℕ}
+    (hpre : thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) =
+      P ++ Sphincs.address l tree Sphincs.AddressType.encoding leaf) :
+    Id.run (Sphincs.digits (m := Id) keccakF1600 P l tree leaf (slotValue (ρ (.m 0)) (ρ (.m 1)))
+        (spCounterBytes ρ)) = (List.range spV).map (spDigit ρ) ∧
+      ((List.range spV).map (spDigit ρ)).sum = Sphincs.targetSum ∧
+      ∀ i < spV, spDigit ρ i < 16 ∧
+        Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (spDigit ρ i) u)) slSt i (spDigit ρ i)
+          spSteps) := by
+  simp only [spLayerRef, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true] at hs
+  obtain ⟨⟨⟨⟨hbytes, henc, -⟩, -⟩, hdig⟩, -⟩ := hs
+  simp only [slDigits, Cmd.satList_append, Cmd.satList_unroll, Cmd.satList_cons, Cmd.satList_nil,
+    and_true, Cmd.Sat, Tm.eval] at hdig
+  obtain ⟨harms, he0, he1, hprod⟩ := hdig
+  have harm := fun i (h : i < spV) => sl_digit_arm (rd := rd) (ρ := ρ) (harms i (Nat.zero_le _) h)
+  have heqs := fun i (h : i < spV) => sl_digit_eqs (harm i h).2
+  have hk := fun i (h : i < spV) => (harm i h).1
+  have hbytes' := sl_enc_bytes hk fun i h => (heqs i h).2.2
+  have hctr := sl_counter hr hb hbytes
+  have hlen : (spCounterBytes ρ).length = 4 := by simp [spCounterBytes]
+  have he0' : ρ (.enc 0) = ρ (.encd 31) := he0
+  have he1' : ρ (.enc 1) = ρ (.encd 35) := he1
+  have hrow : slotValue (ρ (.encd 31)) (ρ (.encd 35)) = kstep (P ++ Sphincs.address l tree
+      Sphincs.AddressType.encoding leaf) (slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ) := by
+    rw [← he0', ← he1', ← hpre]
+    exact th_enc_sat (c0 := lv .c0) (t := slT spEncType) (x0 := lv (.m 0)) (x1 := lv (.m 1))
+      (y0 := .add slCounter (kn (2 ^ 32))) (y1 := kn 0) (o0 := lv (.enc 0)) (o1 := lv (.enc 1)) (c := 0)
+      hlen hctr henc
+  have hlenM : (slotValue (ρ (.m 0)) (ρ (.m 1))).length = 18 := length_slotValue _ _
+  refine ⟨?_, sl_digit_sum hk (fun i h => (heqs i h).2.1) hprod, fun i h => ⟨hk i h, (heqs i h).1⟩⟩
+  rw [sp_digits_nibbles l tree leaf (by simp [hP, hlenM, hlen])]
+  have ho : outputValue (keccakF1600 (xorRate zeroState (padBlock (P ++ Sphincs.address l tree
+      Sphincs.AddressType.encoding leaf ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ spCounterBytes ρ)))) =
+      (List.range 18).map fun j => UInt8.ofNat (16 * spDigit ρ (2 * j) + spDigit ρ (2 * j + 1)) := by
+    rw [← hbytes', hrow, kstep]
+    simp only [List.append_assoc]
+  rw [ho]
+  show (List.range 36).map _ = (List.range 36).map _
+  exact List.map_congr_left fun i hi => nibble_pairs hk (List.mem_range.mp hi)
 
 /-! ## The chains -/
-
-theorem spDigit_lt (i : ℕ) (hk : spGrpArm ρ (i / 2) < 256) : spDigit ρ i < 16 := by
-  unfold spDigit; split <;> omega
-
-/-- **A chain's end**: from its value at its digit, chain `i` reaches the stream's window
-(`spEnd`): through its rows below digit `15`, as the value itself at it. -/
-theorem sp_chain_end {P : Sphincs.Bytes} (hP : P.length = 18) {l tree leaf : ℕ}
-    (hpre : ∀ i < 36, ChainPre (ρ (.c 0)) (ρ (.c 1)) (ρ .kc) i 15
-      (fun j => P ++ Sphincs.address l tree Sphincs.AddressType.chain leaf i j))
-    (hg : ∀ g < 18, spGrpArm ρ g < 256 ∧ Cmd.SatList rd ρ (spChain (2 * g) (spGrpArm ρ g) (spGrpArm ρ g / 16)) ∧
-      Cmd.SatList rd ρ (spChain (2 * g + 1) (spGrpArm ρ g) (spGrpArm ρ g % 16)))
-    {vals : SpSlot → Vector UInt8 18} (hfit : SpLayerFits ρ l vals) {i : ℕ} (hi : i < 36) :
-    Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree leaf i (vals (.chain l i)).toList (spDigit ρ i)
-      (Sphincs.chainLength - 1)) = spEnd ρ i := by
-  have hgi := hg (i / 2) (by omega)
-  have hd := spDigit_lt i hgi.1
-  have hf := hfit.2 i hi
-  by_cases h15 : spDigit ρ i = 15
-  · rw [ite_eq_left h15] at hf
-    rw [h15, ← hf]
-    simp [Sphincs.chain, Sphincs.chainLength]
-  · rw [ite_eq_right h15] at hf
-    have hs : Cmd.SatList rd ρ (spChain i (spGrpArm ρ (i / 2)) (spDigit ρ i)) := by
-      rcases Nat.mod_two_eq_zero_or_one i with h | h
-      · have e : i = 2 * (i / 2) := by omega
-        have := hgi.2.1
-        rwa [← e, show spGrpArm ρ (i / 2) / 16 = spDigit ρ i by simp [spDigit, h]] at this
-      · have e : i = 2 * (i / 2) + 1 := by omega
-        have := hgi.2.2
-        rwa [← e, show spGrpArm ρ (i / 2) % 16 = spDigit ρ i by simp [spDigit, h]] at this
-    have hlt : spDigit ρ i < 15 := by omega
-    unfold spChainCmd spChain at hf
-    unfold spChain at hs
-    rw [wotsChain_head hlt] at hf
-    have h := wotsChain_sound (ρ := ρ) (i := i) (steps := 15) (c0 := .v (.c 0)) (c1 := .v (.c 1)) (cell := .v .kc) hlt (hpre i hi) hs hf
-    have e := sp_chain_kWalk hP l tree leaf i (15 - spDigit ρ i) (spDigit ρ i) (vals (.chain l i)).toList
-      (by simp)
-    rw [show spDigit ρ i + (15 - spDigit ρ i) = Sphincs.chainLength - 1 by simp [Sphincs.chainLength]; omega] at e
-    rw [e, ← h]
-    rfl
-
-/-! ## The WOTS+C signature -/
 
 theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.mapM f) = l.map fun a => Id.run (f a)
   | [] => rfl
@@ -375,362 +382,241 @@ theorem mapM_id {α β : Type} (f : α → Id β) : ∀ l : List α, Id.run (l.m
     rw [List.mapM_cons, List.map_cons, ← mapM_id f l]
     rfl
 
-/-- **The layer's WOTS+C signature reaches the hash of the chains' ends**: with its encoding row's
-and chains' prefixes, the signed value `M` in its slot and the layer's values fitting its rows, the
-counter encodes `M` and each chain reaches its stream window from its value. -/
-theorem sp_wots_sound {P : Sphincs.Bytes} (hP : P.length = 18) {l tree leaf : ℕ}
-    (henc : CmdPre ρ spEncCmd (P ++ Sphincs.address l tree Sphincs.AddressType.encoding leaf))
-    (hpre : ∀ i < 36, ChainPre (ρ (.c 0)) (ρ (.c 1)) (ρ .kc) i 15
-      (fun j => P ++ Sphincs.address l tree Sphincs.AddressType.chain leaf i j))
-    (hs : Cmd.SatList rd ρ spLayerRef.body) {M : List UInt8} (hM : SlotOf (ρ (.m 0)) (ρ (.m 1)) M)
-    {vals : SpSlot → Vector UInt8 18} (hfit : SpLayerFits ρ l vals) :
-    Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf M
-      ((vals (.ctr l)).toList.take 4 ++ spChainBytes vals l)) =
+/-- A walk reads its prefixes only at the steps it takes. -/
+theorem kWalk_congr {f g : ℕ → List UInt8} :
+    ∀ (d n : ℕ) (x : List UInt8), (∀ j, d ≤ j → j < d + n → f j = g j) → kWalk f d n x = kWalk g d n x
+  | _, 0, _, _ => rfl
+  | d, n + 1, x, h => by
+    rw [kWalk, kWalk, h d le_rfl (by omega)]
+    exact kWalk_congr (d + 1) n _ fun j h1 h2 => h j (by omega) (by omega)
+
+/-- **A chain reaches its end in the grid**: from the value the signature carries at its digit,
+chain `i` (its steps' prefixes `P ‖ ADRS(chain i, step j)`) reaches grid value `i`, through its rows
+below digit `15`, as the value itself at it. -/
+theorem sl_chain_end {P : Sphincs.Bytes} (hP : P.length = 18) {l tree leaf i : ℕ}
+    (hpre : ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
+      P ++ Sphincs.address l tree Sphincs.AddressType.chain leaf i j)
+    (hk : spDigit ρ i < 16)
+    (hs : Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (spDigit ρ i) u)) slSt i
+      (spDigit ρ i) spSteps)) :
+    Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) (spDigit ρ i) 15) =
+      gridValue (fun k => (slSt k).eval ρ) i := by
+  unfold spChainValue
+  by_cases h15 : spDigit ρ i = 15
+  · rw [ite_eq_left h15, h15]
+    rfl
+  · rw [ite_eq_right h15]
+    have hd : spDigit ρ i < spSteps := by simp only [spSteps]; omega
+    have hw := wotsChain_sound hd hs
+    have e := sp_chain_kWalk hP l tree leaf i (15 - spDigit ρ i) (spDigit ρ i)
+      (slotValue (ρ (.cv i (spDigit ρ i) 0)) (ρ (.cv i (spDigit ρ i) 1))) (length_slotValue _ _)
+    rw [show spDigit ρ i + (15 - spDigit ρ i) = 15 by omega] at e
+    rw [e]
+    show _ = gridAt slSt ρ i
+    rw [hw]
+    exact kWalk_congr _ _ _ fun j _ h2 => (hpre j (by simp only [spSteps]; omega)).symm
+
+/-- **The layer's WOTS+C signature reaches the hash of the grid's values**: with the encoding's and
+the chains' prefixes, the counter encodes the signed value and each chain reaches its grid value. -/
+theorem sl_wots_ends (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb))
+    (hs : Cmd.SatList rd ρ spLayerRef.body) {P : Sphincs.Bytes} (hP : P.length = 18) {l tree leaf : ℕ}
+    (hpreE : thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) =
+      P ++ Sphincs.address l tree Sphincs.AddressType.encoding leaf)
+    (hpreC : ∀ i < spV, ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
+      P ++ Sphincs.address l tree Sphincs.AddressType.chain leaf i j) :
+    Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
+        (slotValue (ρ (.m 0)) (ρ (.m 1))) (spCounterBytes ρ ++ spChainBytes ρ)) =
       some (Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 P
         (Sphincs.address l tree Sphincs.AddressType.wotsPublicKey leaf)
-        ((List.range Sphincs.chainCount).flatMap (spEnd ρ)))) := by
-  rw [show spLayerRef.body = spEncCmd :: .inK (.v .lane) (.v .lane) :: (spRanges ++ spGroups ++ spKey) from rfl,
-    Cmd.satList_cons, Cmd.satList_cons, Cmd.satList_append, Cmd.satList_append] at hs
-  obtain ⟨-, -, ⟨-, hgr⟩, -⟩ := hs
-  obtain ⟨hg, hbytes, hsum⟩ := sp_groups_sound hgr
-  have hk : ∀ g < 18, spGrpArm ρ g < 256 := fun g h => (hg g h).1
-  have he := sp_enc_out henc hM hfit.1
-  rw [hbytes] at he
-  have hM18 := hM.length
-  have hdig : Id.run (Sphincs.digits (m := Id) keccakF1600 P l tree leaf M ((vals (.ctr l)).toList.take 4)) =
-      (List.range Sphincs.chainCount).map (spDigit ρ) := by
-    rw [sp_digits_nibbles l tree leaf (by simp [hP, hM18]), ← sp_nibbles he.symm hk, kstep,
-      List.append_assoc, List.append_assoc]
-  have h4 : ((vals (.ctr l)).toList.take 4).length = 4 := by simp
-  have hch : (spChainBytes vals l).length = Sphincs.chainCount * Sphincs.valueBytes := by
-    simp [spChainBytes, length_valsBytes, Sphincs.chainCount, Sphincs.valueBytes, Nat.mul_comm]
-  unfold Sphincs.wotsPublicKeyFromSignature
-  rw [List.take_left' h4, List.drop_left' h4, Id.run_bind, hdig, sp_digits_sum hsum,
-    ite_eq_right (by simp), Id.run_bind, spChainBytes, chunks_valsBytes, zipIdx_map_range,
-    mapM_id, List.map_map]
-  have hends : ((List.range Sphincs.chainCount).map fun i => Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree
-      leaf i (vals (.chain l i)).toList (((List.range Sphincs.chainCount).map (spDigit ρ)).getD i 0)
-      (Sphincs.chainLength - 1))) = (List.range Sphincs.chainCount).map (spEnd ρ) := by
+        ((List.range spV).flatMap fun i => gridValue (fun k => (slSt k).eval ρ) i))) := by
+  obtain ⟨hdig, hsum, harm⟩ := sl_digits_sound hr hb hs hP hpreE
+  have hlen : (spCounterBytes ρ).length = 4 := by simp [spCounterBytes]
+  have hchunks : Sphincs.chunks (spChainBytes ρ) Sphincs.valueBytes = (List.range spV).map (spChainValue ρ) :=
+    chunks_flatMap (by decide) (length_spChainValue ρ) _
+  have hends : Id.run (((List.range spV).map fun i => (spChainValue ρ i, i)).mapM fun (value, i) =>
+      Sphincs.chain (m := Id) keccakF1600 P l tree leaf i value (((List.range spV).map (spDigit ρ)).getD i 0)
+        (Sphincs.chainLength - 1)) = (List.range spV).map fun i => gridValue (fun k => (slSt k).eval ρ) i := by
+    rw [mapM_id, List.map_map]
     refine List.map_congr_left fun i hi => ?_
-    have hi : i < 36 := List.mem_range.mp hi
-    rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (show i < Sphincs.chainCount from hi), Option.map_some,
-      Option.getD_some]
-    exact sp_chain_end hP hpre hg hfit hi
-  simp only [Function.comp_def]
-  rw [hends, ← List.flatMap_def]
-  rfl
+    have hi := List.mem_range.mp hi
+    have hgd : ((List.range spV).map (spDigit ρ)).getD i 0 = spDigit ρ i := by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hi]; rfl
+    show Id.run (Sphincs.chain (m := Id) keccakF1600 P l tree leaf i (spChainValue ρ i) _ 15) = _
+    rw [hgd]
+    exact sl_chain_end hP (hpreC i hi) (harm i hi).1 (harm i hi).2
+  have hflat : ((List.range spV).map fun i => gridValue (fun k => (slSt k).eval ρ) i).flatten =
+      (List.range spV).flatMap fun i => gridValue (fun k => (slSt k).eval ρ) i := by
+    rw [List.flatMap_def]
+  rw [← hflat, ← hends, ← zipIdx_map_range, ← hchunks]
+  unfold Sphincs.wotsPublicKeyFromSignature
+  rw [List.take_left' hlen, List.drop_left' hlen]
+  simp only [Id.run_bind, Id.run_map, hdig, hsum, ne_eq, not_true_eq_false, ↓reduceIte]
 
 /-! ## The layer's cells -/
 
-/-- **The words a layer's call reads**: `P` in its QP cells, the layer at lane `2`'s byte `2`, and in
-its chain cell the key's tree at `x^40` and its leaf. -/
-structure SpLayerCells (ρ : LName → E) (P : List UInt8) (l tree leaf : ℕ) : Prop where
-  length : P.length = 18
-  low0 : (ρ (.c 0)).limb 0 = 0
-  lane0 : ((ρ (.c 0)).limb 1).lane = littleEndianLane P 0
-  lane1 : ((ρ (.c 1)).limb 0).lane = littleEndianLane P 1
-  lane2 : ((ρ (.c 1)).limb 1).lane = littleEndianLane P 2 ^^^ UInt64.ofNat (2 ^ 16 * l)
-  layer_lt : l < 256
-  tree_lt : tree < 2 ^ 24
-  leaf_lt : leaf < 2 ^ 32
-  kc : ρ .kc = word (2 ^ 40 * tree + leaf) 0
+/-- **A layer's cells**: `c0` is `EP0`, `P`'s first 16 bytes; `ep1`'s low limb holds `P`'s last two
+bytes and the layer, its high limb zero; `key` is a word of `K` whose low limb, with an address type
+`t` at byte `3`, spells the tree and the leaf. -/
+structure SpLayerCells (ρ : LName → E) (P : Sphincs.Bytes) (l tree leaf : ℕ) : Prop where
+  c0 : cellBytes (ρ .c0) = P.take 16
+  ep : K.toBytes ((ρ .ep1).limb 0) = P.drop 16 ++ Sphincs.bigEndian 1 l ++ List.replicate 5 0
+  epHi : (ρ .ep1).limb 1 = 0
+  key : IsInK (ρ .key)
+  treeLt : tree < 2 ^ 24
+  keyT : ∀ t < 256, K.toBytes ((ρ .key).limb 0 + K.ofBits (t * 2 ^ 24)) =
+    Sphincs.bigEndian 3 tree ++ Sphincs.bigEndian 1 t ++ Sphincs.bigEndian 4 leaf
 
-/-- An address type between the key's tree and its leaf. -/
-theorem xor_type {tree t leaf : ℕ} (ht : t < 256) (hl : leaf < 2 ^ 32) :
-    (2 ^ 40 * tree + leaf) ^^^ 2 ^ 32 * t = 2 ^ 40 * tree + 2 ^ 32 * t + leaf := by
-  have hm : ∀ a b : ℕ, 2 ^ 32 * a ^^^ 2 ^ 32 * b = 2 ^ 32 * (a ^^^ b) := fun a b => by
-    have e : ∀ x : ℕ, 2 ^ 32 * x = x <<< 32 := fun x => by rw [Nat.shiftLeft_eq, Nat.mul_comm]
-    rw [e, e, e, Nat.shiftLeft_xor_distrib]
-  rw [show 2 ^ 40 * tree + leaf = 2 ^ 32 * (2 ^ 8 * tree) + leaf by ring,
-    ← LeanVM.Guest.Value.two_pow_mul_xor hl, Nat.xor_assoc, Nat.xor_comm leaf, ← Nat.xor_assoc, hm,
-    LeanVM.Guest.Value.two_pow_mul_xor (s := 8) (show t < 2 ^ 8 by omega), LeanVM.Guest.Value.two_pow_mul_xor hl]
-  ring
+private theorem y_mul_ofLimbs (t : K) : word 0 1 * E.ofLimbs t 0 = E.ofLimbs 0 t := by
+  show E.ofLimbs (K.ofBits 0 * t + K.ofBits 1 * 0) (K.ofBits 0 * 0 + K.ofBits 1 * t + K.ofBits 1 * 0 * g) = _
+  rw [show K.ofBits 0 = 0 from rfl, show K.ofBits 1 = 1 from rfl]
+  simp
 
-/-- **The chain cell with a type**: `x^40 τ + e` plus the type `x^32 t` is `x^40 τ + x^32 t + e`. -/
-theorem kc_type {tree leaf t : ℕ} (ht : t < 256) (hl : leaf < 2 ^ 32) :
-    (word (2 ^ 40 * tree + leaf) 0 + word (2 ^ 32 * t) 0).limb 0 = K.ofBits (2 ^ 40 * tree + 2 ^ 32 * t + leaf) := by
-  rw [limb_add, show (word (2 ^ 40 * tree + leaf) 0).limb 0 = K.ofBits (2 ^ 40 * tree + leaf) from rfl,
-    show (word (2 ^ 32 * t) 0).limb 0 = K.ofBits (2 ^ 32 * t) from rfl, ← K.ofBits_xor, xor_type ht hl]
+/-- **A T cell's limbs**: `ep1`'s low limb, then the key's low limb with the type `T`. -/
+theorem slT_limbs {P : Sphincs.Bytes} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) (T : ℕ) :
+    ((slT T).eval ρ).limb 0 = (ρ .ep1).limb 0 ∧
+      ((slT T).eval ρ).limb 1 = (ρ .key).limb 0 + K.ofBits T := by
+  have hk : ρ .key = E.ofLimbs ((ρ .key).limb 0) 0 := by
+    rw [← ofK_eq_ofLimbs]; exact eq_ofK_limb hc.key
+  have hX : (if T = 0 then lv .key else .add (lv .key) (kn T) : Tm LName).eval ρ =
+      E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) 0 := by
+    split
+    · rename_i h
+      subst h
+      show ρ .key = _
+      rw [show K.ofBits 0 = 0 from rfl, add_zero]
+      exact hk
+    · show ρ .key + E.ofLimbs (K.ofBits T) (K.ofBits 0) = _
+      nth_rewrite 1 [hk]
+      show E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) (0 + K.ofBits 0) = _
+      rw [show K.ofBits 0 = 0 from rfl, add_zero]
+  have e : (slT T).eval ρ = ρ .ep1 + word 0 1 * (if T = 0 then lv .key else .add (lv .key) (kn T) : Tm LName).eval ρ :=
+    rfl
+  rw [e, hX, y_mul_ofLimbs, limb_add, limb_add]
+  simp [hc.epHi]
 
-/-- A chain cell's high limb is zero. -/
-theorem word_limb1_zero (n : ℕ) : (word n 0).limb 1 = 0 := K.ofBits_zero
+/-- The encoding row's prefix: `P ‖ ADRS(layer, tree, encoding, leaf)`. -/
+theorem sl_preE {P : Sphincs.Bytes} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
+    thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) =
+      P ++ Sphincs.address l tree Sphincs.AddressType.encoding leaf := by
+  obtain ⟨h0, h1⟩ := slT_limbs hc spEncType
+  exact thPre_address hc.treeLt hc.c0 (by rw [h0]; exact hc.ep)
+    (by rw [h1]; exact hc.keyT 7 (by norm_num)) (by decide)
 
-/-- **Chain `i`'s rows read `P` and the step's address.** -/
-theorem sp_chainPre {P : Sphincs.Bytes} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) {i : ℕ}
-    (hi : i < 36) : ChainPre (ρ (.c 0)) (ρ (.c 1)) (ρ .kc) i 15
-      (fun j => P ++ Sphincs.address l tree Sphincs.AddressType.chain leaf i j) := by
-  intro j hj f cells hk hsh e0 e1 e2
-  refine rowPrefix_sp hc.length (by rw [e0]; exact hc.low0) (by rw [e0]; exact hc.lane0)
-    (by rw [e1]; exact hc.lane1) (by rw [e1]; exact hc.lane2) hc.layer_lt hc.tree_lt (by decide) hc.leaf_lt
-    (by omega) (by omega) (lane3_kp hk ?_) (lane4_plain hsh ?_ (by omega) (by omega))
-  · rw [e2, hc.kc]
-    show K.ofBits _ = _
-    congr 1
-  · rw [e2, hc.kc, word_limb1_zero]
+/-- The key's first row's prefix: `P ‖ ADRS(layer, tree, WOTS_PK, leaf)`. -/
+theorem sl_prePk {P : Sphincs.Bytes} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
+    thPre (ρ .c0) ((slT spPkType).eval ρ) (word 0 0) =
+      P ++ Sphincs.address l tree Sphincs.AddressType.wotsPublicKey leaf := by
+  obtain ⟨h0, h1⟩ := slT_limbs hc spPkType
+  exact thPre_address hc.treeLt hc.c0 (by rw [h0]; exact hc.ep)
+    (by rw [h1]; exact hc.keyT 1 (by norm_num)) (by decide)
 
-/-- **A row over a typed address of the key**: the QP cells, the chain cell plus the type `x^32 t`,
-no shift and a zero immediate read `P` and the address of type `t`, its words zero. -/
-theorem sp_typePre {P : Sphincs.Bytes} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) {f : KeccakFlags}
-    (hk : f.kp = true) (hsh : f.shift = none) {cells : Fin 13 → E} (e0 : cells 0 = ρ (.c 0))
-    (e1 : cells 1 = ρ (.c 1)) {t : ℕ} (ht : t < 256) (e2 : cells 2 = ρ .kc + word (2 ^ 32 * t) 0) :
-    RowPrefix f cells (K.ofBits 0) (P ++ Sphincs.address l tree t leaf) := by
-  refine rowPrefix_sp (keyPair := leaf) (w2 := 0) (w3 := 0) hc.length (by rw [e0]; exact hc.low0)
-    (by rw [e0]; exact hc.lane0) (by rw [e1]; exact hc.lane1) (by rw [e1]; exact hc.lane2) hc.layer_lt hc.tree_lt
-    ht hc.leaf_lt (by decide) (by decide) (lane3_kp hk ?_) ?_
-  · rw [e2, hc.kc, kc_type ht hc.leaf_lt]
-  · simp only [lane4, hsh, e2, hc.kc, limb_add, word_limb1_zero]
-    decide
-
-/-- **The encoding row reads `P` and the encoding's address.** -/
-theorem sp_encPre {P : Sphincs.Bytes} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
-    CmdPre ρ spEncCmd (P ++ Sphincs.address l tree Sphincs.AddressType.encoding leaf) :=
-  sp_typePre hc (by decide) (by decide) rfl rfl (by decide) rfl
+/-- Chain `i`'s step `j`'s prefix: `P ‖ ADRS(layer, tree, chain, leaf, i, j)`. -/
+theorem sl_preC {P : Sphincs.Bytes} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) {i j : ℕ}
+    (hi : i < 256) (hj : j < 256) :
+    chainPre (ρ .c0) ((slT 0).eval ρ) i j = P ++ Sphincs.address l tree Sphincs.AddressType.chain leaf i j := by
+  obtain ⟨h0, h1⟩ := slT_limbs hc 0
+  have hk := hc.keyT 0 (by norm_num)
+  rw [Nat.zero_mul] at hk
+  exact thPre_address hc.treeLt hc.c0 (by rw [h0]; exact hc.ep) (by rw [h1]; exact hk)
+    (toBytes_chainAddr hi hj)
 
 /-! ## The key -/
 
-/-- The key's stream: the 41 cells, the last the hinted lane and the padding's first byte, then the
-padding's zeros and its last byte. -/
-def spStream (ρ : LName → E) : List E :=
-  (List.range 41).map (fun m => (spSt m).eval ρ) ++ [0, 0, 0, 0, 0, 0, 0, word (2 ^ 63) 0]
-
-theorem getD_spStream (ρ : LName → E) {m : ℕ} (hm : m < 41) : (spStream ρ).getD m 0 = (spSt m).eval ρ := by
-  rw [spStream, List.getD_append _ _ _ _ (by simpa using hm), List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range hm]
+/-- The key's rows are `key_blocks`' five blocks, then the last. -/
+theorem slKey_eq : slKey = keyBlocks (lv .c0) (slT spPkType) slSt slS (spBlocks - 1) ++ [slKeyLast] := by
   rfl
 
-/-- The stream's hinted cells. -/
-def spStreamT (ρ : LName → E) : List E := (List.range 40).map fun m => ρ (.st m)
+/-- `key_blocks`' `n` blocks read the grid below `17 (n - 1) / 2 + 7` only. -/
+theorem keyBlocks_congr {X : Type} {c0 t : Tm X} {grid grid' state : ℕ → Tm X} {n : ℕ}
+    (h : ∀ k < 17 * (n - 1) / 2 + 7, grid k = grid' k) :
+    keyBlocks c0 t grid state n = keyBlocks c0 t grid' state n := by
+  unfold keyBlocks
+  refine List.map_congr_left fun b hb => ?_
+  have hb := List.mem_range.mp hb
+  unfold keyBlock keyBlockIns
+  split
+  · rw [List.map_congr_left (g := grid') fun k hk => h k (by have := List.mem_range.mp hk; omega)]
+  · rw [List.map_congr_left (g := fun j => Tm.add (grid' (17 * b / 2 - 2 + j)) (state (13 * (b - 1) + j)))
+      fun j hj => by have := List.mem_range.mp hj; rw [h _ (by omega)]]
 
-theorem length_spStreamT (ρ : LName → E) : (spStreamT ρ).length = 40 := by simp [spStreamT]
+/-- The key's cells past `EP0` and `tpk` as terms (`otsKeyCells`): the grid's, then the padding. -/
+def slKeyGrid (k : ℕ) : Tm LName :=
+  if k < spStreamCells then slSt k else .const (otsPad.getD (k - spStreamCells) 0)
 
-/-- The stream's last cell: the lane, the padding's first byte at `y`. -/
-theorem spSt_last (ρ : LName → E) (hl : IsInK (ρ .lane)) :
-    (spSt 40).eval ρ = E.ofLimbs ((ρ .lane).limb 0) (K.ofBits 1) := by
-  show ρ .lane + yW = _
-  generalize ρ .lane = x at hl ⊢
-  obtain ⟨a, c⟩ := x
-  have hc : c = 0 := by simpa [IsInK, E.limb] using hl
-  subst hc
-  show E.ofLimbs (a + K.ofBits 0) (0 + K.ofBits 1) = E.ofLimbs a (K.ofBits 1)
-  rw [K.ofBits_zero, add_zero, zero_add]
+/-- `y` times a word of `K` has a zero low limb. -/
+theorem yW_mul_limb0 {x : E} (hx : IsInK x) : (yW * x).limb 0 = (word 0 0).limb 0 := by
+  rw [eq_ofK_limb hx, ofK_eq_ofLimbs, show yW = word 0 1 from rfl, y_mul_ofLimbs]
+  rfl
 
-theorem spStream_split (ρ : LName → E) :
-    spStream ρ = spStreamT ρ ++ (spSt 40).eval ρ :: [0, 0, 0, 0, 0, 0, 0, word (2 ^ 63) 0] := by
-  rw [spStream, show (41 : ℕ) = 40 + 1 from rfl, List.range_succ, List.map_append, List.map_singleton,
-    List.append_assoc, List.singleton_append, spStreamT]
-  congr 1
+/-- The grid's first cell `y·lane` with `lane` in `K` has a zero low limb. -/
+theorem slSt_zero_limb (hlane : IsInK (ρ .lane)) : ((slSt 0).eval ρ).limb 0 = (word 0 0).limb 0 :=
+  yW_mul_limb0 hlane
 
-/-- **The stream**: its hinted cells, the lane with the padding's first byte, the padding's rest. -/
-theorem spStream_eq (ρ : LName → E) (hl : IsInK (ρ .lane)) :
-    spStream ρ = spStreamT ρ ++ E.ofLimbs ((ρ .lane).limb 0) (K.ofBits 1) ::
-      [0, 0, 0, 0, 0, 0, 0, word (2 ^ 63) 0] := by
-  rw [spStream_split, spSt_last ρ hl]
-
-/-- **The chains' ends tile the stream**: the hinted cells' bytes, then the lane's. -/
-theorem spEnds_eq (ρ : LName → E) (hl : IsInK (ρ .lane)) :
-    (List.range 36).flatMap (spEnd ρ) = cellsBytes (spStreamT ρ) ++ K.toBytes ((ρ .lane).limb 0) := by
-  have hlen : (spStream ρ).length = 49 := by simp [spStream]
-  have h1 : (List.range 36).flatMap (spEnd ρ) = (cellsBytes (spStream ρ)).take (18 * 36) := by
-    rw [take_eq_flatMap_values]
-    refine List.flatMap_congr fun i hi => ?_
-    have hi := List.mem_range.mp hi
-    show streamWindow _ ((spSt ((48 + 18 * i) / 16 - 3)).eval ρ) ((spSt ((48 + 18 * i) / 16 - 3 + 1)).eval ρ) = _
-    rw [show (48 + 18 * i) / 16 - 3 = 18 * i / 16 by omega, ← getD_spStream ρ (m := 18 * i / 16) (by omega),
-      ← getD_spStream ρ (m := 18 * i / 16 + 1) (by omega), streamWindow_cellsBytes _ _ (by rw [hlen]; omega)]
-  have hT : (cellsBytes (spStreamT ρ)).length = 640 := by rw [length_cellsBytes, length_spStreamT]
-  have hK : (K.toBytes ((ρ .lane).limb 0)).length = 8 := by simp [K.toBytes, length_wordBytes]
-  rw [h1, spStream_eq ρ hl, cellsBytes_append, cellsBytes_cons,
-    show cellBytes (E.ofLimbs ((ρ .lane).limb 0) (K.ofBits 1)) =
-      K.toBytes ((ρ .lane).limb 0) ++ K.toBytes (K.ofBits 1) from rfl,
-    show 18 * 36 = 640 + 8 from rfl, List.take_add, List.take_left' hT, List.drop_left' hT, List.append_assoc,
-    List.take_left' hK]
-
-/-- The message the key's blocks absorb: the prefix, then the stream. -/
-def spKeyMsg (pre : List UInt8) (ρ : LName → E) : List UInt8 := pre ++ cellsBytes (spStream ρ)
-
-/-- **The blocks' message holds the padded key input.** -/
-theorem spKeyMsg_take {pre : List UInt8} (hpre : pre.length = 40) (ρ : LName → E) (hl : IsInK (ρ .lane)) :
-    (spKeyMsg pre ρ).take (rate * 6) = padBytes (pre ++ (List.range 36).flatMap (spEnd ρ)) := by
-  rw [spKeyMsg, spStream_eq ρ hl, spEnds_eq ρ hl, ← List.append_assoc]
-  exact stream_padLane hpre _ _ 6 (by rw [length_spStreamT]; rfl)
-
-theorem sp_parity_succ (b : ℕ) : (b % 2 == 1) = ((b + 1) % 2 == 0) :=
-  Bool.eq_iff_iff.mpr (by simp only [beq_iff_eq]; omega)
-
-/-- A row that reads no value nor digest reads its thirteen words as they are. -/
-theorem sp_cellsOf_eq {f : KeccakFlags} (hd : f.dig = false) (hs : f.start = false) (ws : List E) :
-    cellsOf f ws = cells13 ws := by
-  funext c
-  simp [cellsOf, KeccakFlagBits.unread, hd, hs]
-
-/-- The states the key's blocks compute over the message `M`: the first absorbs it into the zero
-state, block `b + 1` the message's bytes from `136 (b + 1)` into block `b`'s. -/
-def spKeyO (M : List UInt8) : ℕ → KeccakState
-  | 0 => keccakF1600 (xorRate zeroState M)
-  | b + 1 => absorbBlock (spKeyO M b) (M.drop (rate * (b + 1)))
-
-/-- The key's first block's flags. -/
-abbrev spKeyBits0 : KeccakFlagBits := { odd := true, kp := true, st := true }
-
-/-- A middle block's flags: its parity's layout, its state written in the next block's. -/
-abbrev spMidBits (b : ℕ) : KeccakFlagBits := { odd := b % 2 == 0, st := true, outOdd := b % 2 == 1 }
-
-theorem spMidBits_valid (b : ℕ) : (spMidBits b).valid = true := by
-  unfold spMidBits
-  cases (b % 2 == 0) <;> cases (b % 2 == 1) <;> rfl
-
-/-- The key's first block's read words. -/
-def spKeyIns0 : List (Tm LName) :=
-  [.v (.c 0), .v (.c 1), .add (.v .kc) (kn spPkType), spSt 0, spSt 1, spSt 2, spSt 3, spSt 4, spSt 5] ++ capZero
-
-/-- Block `b`'s read words: the stream's nine cells from `(17 b + 1) / 2 - 3` XORed into the state's
-rate cells, its capacity cells. -/
-def spBlockIns (b : ℕ) : List (Tm LName) :=
-  (List.range 9).map (fun j => .add (spSt ((17 * b + 1) / 2 - 3 + j)) (spS (13 * (b - 1) + j))) ++
-    (List.range 4).map (fun j => spS (13 * (b - 1) + 9 + j))
-
-theorem spKey_eq : spKey = .keccak spKeyIns0 (spStateRun 0) 0 (.ofBits spKeyBits0) ::
-    (List.range' 1 4).map (fun b => .keccak (spBlockIns b) (spStateRun b) 0 (.ofBits (spMidBits b))) ++
-    [spKeyLast] := rfl
-
-theorem spStateRun_getD (ρ : LName → E) (b : ℕ) (c : Fin 13) :
-    ((spStateRun b).map (Tm.eval ρ)).getD c.val 0 = ρ (.state (13 * b + c.val)) := by
-  obtain ⟨k, hk⟩ := c
-  simp [spStateRun, List.getD_eq_getElem?_getD, hk, Tm.eval]
-
-/-- **A continued block of the key**: a plain row in block `b`'s layout whose cells are the state
-block `b - 1` computed plus the stream's nine cells from `(17 b + 1) / 2 - 3` writes block `b`'s
-state. -/
-theorem sp_key_block {pre : List UInt8} (hpre : pre.length = 40) {b : ℕ} (hb : 1 ≤ b) {flags : KeccakFlags}
-    (hf : plainFlags flags = true) (hodd : flags.odd = (b % 2 == 0)) {ins outs : List E} {v : Vector UInt8 18}
-    (h : KeccakHolds flags ins outs 0 v)
-    (hI : ∀ c : Fin 13, cells13 ins c = cellsOfState (spKeyO (spKeyMsg pre ρ) (b - 1)) flags.odd c +
-      if c.val < 9 then (spStream ρ).getD ((17 * b + 1) / 2 - 3 + c.val) 0 else 0) :
-    KeccakWrites flags (spKeyO (spKeyMsg pre ρ) b) outs := by
-  obtain ⟨b', rfl⟩ : ∃ b', b = b' + 1 := ⟨b - 1, by omega⟩
-  simp only [Nat.add_sub_cancel] at hI
-  refine h.out_stream hf hb hodd hpre (S := spStream ρ) (O := spKeyO (spKeyMsg pre ρ) b') fun c => ?_
-  rw [withImmediate_zero, hI c, List.getD_drop]
-
-/-- **The key's six blocks over the stream**, the first reading the 40-byte prefix `pre`: the last
-writes into the key's slot the first 18 bytes of Keccak-256 of `pre` and the chains' ends. -/
-theorem sp_key_sound (hs : Cmd.SatList rd ρ spKey) {pre : List UInt8} (hpre : pre.length = 40)
-    (hl : IsInK (ρ .lane))
-    (hp0 : RowPrefix (.ofBits spKeyBits0) (cells13 (spKeyIns0.map (Tm.eval ρ))) (K.ofBits 0) pre) :
-    SlotOf (ρ (.key 0)) (ρ (.key 1))
-      ((digestBytes (keccak256 (pre ++ (List.range 36).flatMap (spEnd ρ)))).take 18) := by
-  rw [spKey_eq, Cmd.satList_append, Cmd.satList_cons] at hs
-  obtain ⟨⟨h0, hB⟩, hlast⟩ := hs
-  set M := spKeyMsg pre ρ
-  -- the first block
-  have hs0 : ∀ c : Fin 13, ρ (.state c.val) = cellsOfState (spKeyO M 0) false c := by
-    obtain ⟨-, -, v, input, hin, hwr⟩ := h0
-    rw [sp_cellsOf_eq (by decide) (by decide)] at hin
-    have hS : ∀ c : Fin 13, 3 ≤ c.val → c.val < 9 →
-        cells13 (spKeyIns0.map (Tm.eval ρ)) c = (spStream ρ).getD (c.val - 3) 0 := by
-      intro c h3 h9
-      obtain ⟨k, hk⟩ := c
-      simp only at h3 h9
-      interval_cases k <;> (rw [getD_spStream _ (by norm_num)]; rfl)
-    have hcap : ∀ c : Fin 13, 9 ≤ c.val → cells13 (spKeyIns0.map (Tm.eval ρ)) c = 0 := by
-      intro c h9
-      obtain ⟨k, hk⟩ := c
-      simp only at h9
-      interval_cases k <;> rfl
-    rw [keccakInput_streamHead (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) hp0 hS hcap] at hin
-    intro c
-    have e := hwr.cell (by decide) c
-    rw [← Option.some.inj hin, spStateRun_getD, show (KeccakFlags.ofBits spKeyBits0).outOdd = false by decide,
-      Nat.mul_zero, Nat.zero_add] at e
-    exact e
-  -- the middle blocks
-  have hmid : ∀ b ≤ 4, ∀ c : Fin 13, ρ (.state (13 * b + c.val)) =
-      cellsOfState (spKeyO M b) (b % 2 == 1) c := by
-    intro b
-    induction b with
-    | zero => intro _ c; simpa using hs0 c
-    | succ b ih =>
-      intro hb c
-      obtain ⟨-, -, v, hv⟩ := (satList_map.mp hB) (b + 1) (List.mem_range'_1.mpr ⟨by omega, by omega⟩)
-      have e := ofBits_bits (spMidBits_valid (b + 1))
-      have hw := sp_key_block (ρ := ρ) (flags := .ofBits (spMidBits (b + 1))) hpre (b := b + 1) (by omega)
-        (by simp [plainFlags, e]) (by simp [e]) hv (fun c => by
-          rw [Nat.add_sub_cancel]
-          have hI : cells13 ((spBlockIns (b + 1)).map (Tm.eval ρ)) c =
-              if c.val < 9 then (spSt ((17 * (b + 1) + 1) / 2 - 3 + c.val)).eval ρ + ρ (.state (13 * b + c.val))
-              else ρ (.state (13 * b + c.val)) := by
-            fin_cases c <;> rfl
-          rw [hI, ih (by omega) c]
-          rw [show (KeccakFlags.ofBits (spMidBits (b + 1))).odd = (b % 2 == 1) by simp [e, sp_parity_succ]]
-          by_cases h9 : c.val < 9
-          · rw [ite_eq_left h9, ite_eq_left h9, getD_spStream _ (by omega), add_comm]
-          · rw [ite_eq_right h9, ite_eq_right h9, add_zero])
-      have e2 := hw.cell (by simp [e]) c
-      rw [spStateRun_getD] at e2
-      rw [e2]
-      simp [e]
+/-- **The key's slot**: `key_blocks`' rows and the last, over the grid whose first cell is `y·lane`
+with `lane` in `K`, write the truncated hash of the key row's prefix and the grid's 36 values. -/
+theorem sl_key (hs : Cmd.SatList rd ρ slKey) (hlane : IsInK (ρ .lane)) :
+    slotValue (ρ (.leaf 0)) (ρ (.leaf 1)) =
+      kHash (thPre (ρ .c0) ((slT spPkType).eval ρ) (word 0 0) ++
+        (List.range spV).flatMap (gridValue fun k => (slSt k).eval ρ)) := by
+  have h6 : spBlocks = 6 := rfl
+  have h41 : spStreamCells = 41 := rfl
+  have e : keyBlocks (lv .c0) (slT spPkType) slSt slS (spBlocks - 1) =
+      keyBlocks (lv .c0) (slT spPkType) slKeyGrid slS (spBlocks - 1) :=
+    keyBlocks_congr fun k hk => by rw [slKeyGrid, ite_eq_left (by omega)]
+  rw [slKey_eq, e] at hs
+  simp only [Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true] at hs
+  obtain ⟨hblocks, hlast⟩ := hs
+  set st : ℕ → E := fun k => (slSt k).eval ρ with hst
+  have hG : ∀ k < 17 * (spBlocks - 1) / 2 + 7, (otsKeyCells st).getD k 0 = (slKeyGrid k).eval ρ := by
+    intro k hk
+    unfold slKeyGrid otsKeyCells
+    by_cases hk41 : k < spStreamCells
+    · rw [ite_eq_left hk41, List.getD_append _ _ _ _ (by simp; omega), getD_map_range st (by omega)]
+    · rw [ite_eq_right hk41, List.getD_append_right _ _ _ _ (by simp; omega)]
+      simp only [List.length_map, List.length_range, h41]
       rfl
-  -- the last block
-  have hS40 : ∀ c : Fin 13, (if c.val < 9 then (spStream ρ).getD ((17 * 5 + 1) / 2 - 3 + c.val) 0 else 0) =
-      [(spSt 40).eval ρ, 0, 0, 0, 0, 0, 0, 0, word (2 ^ 63) 0].getD c.val 0 := by
-    intro c
-    rw [spStream_split, show (17 * 5 + 1) / 2 - 3 = 40 from rfl]
-    split_ifs with h9
-    · rw [List.getD_append_right _ _ _ _ (by rw [length_spStreamT]; omega), length_spStreamT,
-        Nat.add_sub_cancel_left]
-    · rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by simp; omega)]
-      rfl
-  have hkey : SlotOf (ρ (.key 0)) (ρ (.key 1)) (outputValue (spKeyO M 5)) := by
-    obtain ⟨-, -, v, hv⟩ := (Cmd.satList_cons.mp hlast).1
-    have hw := sp_key_block (ρ := ρ) (flags := .ofBits { w0 := true, w1 := true, trunc := true }) hpre (b := 5)
-      (by omega) (by decide) (by decide) hv (fun c => by
-        have hp := hmid 4 le_rfl c
-        rw [show ((4 : ℕ) % 2 == 1) = false from rfl] at hp
-        show _ = cellsOfState (spKeyO M 4) false c + _
-        rw [← hp, hS40 c]
-        fin_cases c <;> first | exact add_comm _ _ | exact (add_zero _).symm)
-    unfold KeccakWrites at hw
-    rw [ite_eq_right (by decide)] at hw
-    obtain ⟨e0, e1⟩ := hw
-    have a0 := e0 (by decide)
-    have a1 := e1 (by decide)
-    simp only [List.map_cons, List.map_nil, Tm.eval, List.getD_cons_zero, List.getD_cons_succ] at a0 a1
-    rw [a0, a1]
-    exact slotOf_output _
-  -- the hash
-  have hlen : (pre ++ (List.range 36).flatMap (spEnd ρ)).length = 688 := by
-    rw [List.length_append, hpre, spEnds_eq ρ hl, List.length_append, length_cellsBytes, length_spStreamT]
-    simp [K.toBytes, length_wordBytes]
-  have hd := stream_digest (pre := pre) (S := spStream ρ) (B := 6) (O := spKeyO M)
-    (data := pre ++ (List.range 36).flatMap (spEnd ρ)) rfl
-    (fun b hb _ => by obtain ⟨b', rfl⟩ : ∃ b', b = b' + 1 := ⟨b - 1, by omega⟩; rfl)
-    (by rw [hlen]; rfl) (spKeyMsg_take hpre ρ hl)
-  rw [← hd]
-  exact hkey
+  have hLin : KeyIns ((lv .c0).eval ρ :: (slT spPkType).eval ρ :: otsKeyCells st)
+      (fun c => (slS (13 * (spBlocks - 1 - 1) + c)).eval ρ) (spBlocks - 1) (slKeyLastIns.map (Tm.eval ρ)) := by
+    refine ⟨fun c hc => ?_, fun c hc => ?_, fun j => ?_⟩
+    · rcases c with ⟨c, hc13⟩
+      simp only at hc
+      interval_cases c <;> first | rfl | exact add_comm _ _ | exact (zero_add _).symm
+    · rcases c with ⟨c, hc13⟩
+      simp only at hc
+      interval_cases c <;> rfl
+    · fin_cases j <;> rfl
+  have h := keyRows_sound (rd := rd) (ρ := ρ) (c0 := lv .c0) (t := slT spPkType) (grid := slKeyGrid)
+    (state := slS) (G := otsKeyCells st) (n := spBlocks - 1) (by decide) hG hblocks
+    (fl := .ofBits { odd := true, outTwo := true, place := some 0 }) (insL := slKeyLastIns.map (Tm.eval ρ))
+    (o0 := ρ (.leaf 0)) (o1 := ρ (.leaf 1)) rfl rfl rfl hlast.2.2 hLin
+  have hB : (thPre ((lv .c0).eval ρ) ((slT spPkType).eval ρ) (st 0) ++
+      (List.range 36).flatMap (gridValue st)).length / rate + 1 = 6 := by
+    rw [List.length_append, length_thPre, length_flatMap_range (length_gridValue st)]
+    rfl
+  rw [show spBlocks - 1 + 1 = 6 from rfl, keyHash (otsKey_input _ _ st) hB] at h
+  have hpre : thPre ((lv .c0).eval ρ) ((slT spPkType).eval ρ) (st 0) =
+      thPre (ρ .c0) ((slT spPkType).eval ρ) (word 0 0) := by
+    unfold thPre
+    rw [slSt_zero_limb hlane]
+    rfl
+  rw [hpre] at h
+  exact h
 
-/-! ## The layer -/
-
-/-- The key's first block reads `P` and the key's address. -/
-theorem sp_keyPre {P : Sphincs.Bytes} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
-    RowPrefix (.ofBits spKeyBits0) (cells13 (spKeyIns0.map (Tm.eval ρ))) (K.ofBits 0)
-      (P ++ Sphincs.address l tree Sphincs.AddressType.wotsPublicKey leaf) :=
-  sp_typePre hc (by decide) (by decide) rfl rfl (by decide) rfl
-
-/-- **`sp_layer`'s meaning**: with its cells reading `P`, the layer, the key's tree and its leaf, the
-signed value `M` in its slot and the layer's values fitting its rows, the layer's WOTS+C signature
-reaches the key its returned slot holds. -/
-theorem sp_layer_sound {P : Sphincs.Bytes} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf)
-    (hs : Cmd.SatList rd ρ spLayerRef.body) {M : List UInt8} (hM : SlotOf (ρ (.m 0)) (ρ (.m 1)) M)
-    {vals : SpSlot → Vector UInt8 18} (hfit : SpLayerFits ρ l vals) :
-    ∃ K, Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf M
-        ((vals (.ctr l)).toList.take 4 ++ spChainBytes vals l)) = some K ∧
-      SlotOf (ρ (.key 0)) (ρ (.key 1)) K := by
-  refine ⟨_, sp_wots_sound hc.length (sp_encPre hc) (fun i hi => sp_chainPre hc hi) hs hM hfit, ?_⟩
-  rw [show spLayerRef.body = spEncCmd :: .inK (.v .lane) (.v .lane) :: (spRanges ++ spGroups ++ spKey) from rfl,
-    Cmd.satList_cons, Cmd.satList_cons, Cmd.satList_append] at hs
-  obtain ⟨-, ⟨hl, -⟩, -, hk⟩ := hs
-  exact sp_key_sound hk (by simp [hc.length]) hl (sp_keyPre hc)
+/-- **`sp_layer` is sound**: when the call's cells are layer `l`'s at `(tree, leaf)` under `P`, the
+layer's WOTS+C signature (the counter and the chains' values the call reads) on the signed slot
+reaches the leaf's slot the call returns. -/
+theorem sl_sound (hr : ImageReader rd) (hb : ByteBits rd (ρ .bb)) (hs : Cmd.SatList rd ρ spLayerRef.body)
+    {P : Sphincs.Bytes} (hP : P.length = 18) {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) :
+    Id.run (Sphincs.wotsPublicKeyFromSignature (m := Id) keccakF1600 P l tree leaf
+        (slotValue (ρ (.m 0)) (ρ (.m 1))) (spCounterBytes ρ ++ spChainBytes ρ)) =
+      some (slotValue (ρ (.leaf 0)) (ρ (.leaf 1))) := by
+  have h36 : spV = 36 := rfl
+  have h15 : spSteps = 15 := rfl
+  rw [sl_wots_ends hr hb hs hP (sl_preE hc) fun i hi j hj => sl_preC hc (by omega) (by omega)]
+  simp only [spLayerRef, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true] at hs
+  obtain ⟨⟨⟨⟨-, -, hinK⟩, -⟩, -⟩, hkey⟩ := hs
+  rw [sl_key hkey hinK.1, sl_prePk hc]
+  rfl
 
 end
 end LeanVM.Guest.B1.Sig

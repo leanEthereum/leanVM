@@ -1,14 +1,14 @@
 /-
   LeanVM.Guest.B1.Sig.SpIndex
 
-  The hypertree index the check's windows spell: the dispatches' arms, the index's pieces they pin,
-  and a node row's address lane.
+  The hypertree index the check's windows spell: the dispatches' arms and the index's pieces they
+  pin.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSig
-public import LeanVM.Guest.B1.Sig.SpAddr
+public import LeanVM.Guest.B1.Sig.SphincsRef
+public import LeanVM.Guest.B1.Sig.SpValues
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Field
@@ -25,9 +25,6 @@ arm, the top leaf's bits `0` to `2`, `3` to `10` and `11` to `17` in windows `2`
 `spTopArm_eqs`), so the pieces are the numbers the arms spell (`sp_hx_pins`): `hx[0]`, `hx[1]`,
 `hx[2]` the three layers' leaves of the index `spIndexOf`, `hx[3]` and `hx[4]` the top leaf above
 its first and second windows.
-
-A node row's address lane `4` reads a window cell under a shift with the immediate
-`x^(8 - s) (z x^32 + y)` (`lane4_node`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -39,20 +36,16 @@ open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak
 
 variable {rd : Reader} {ρ : SphName → E}
 
-/-! ## Words -/
+/-! ## The windows' arms -/
 
-theorem word_add_word (a b c d : ℕ) : word a b + word c d = word (a ^^^ c) (b ^^^ d) := by
-  rw [word, word, word, K.ofBits_xor, K.ofBits_xor]; rfl
+/-- FORS window `i`'s arm, below `SP_FORS_ARMS`. -/
+noncomputable def spFwArm (ρ : SphName → E) (i : ℕ) : ℕ := logG (ρ (.fw i)) spArms
 
-theorem word_mul_two_pow {a s : ℕ} (h : 2 ^ s * a < 2 ^ 64) :
-    word a 0 * word (2 ^ s) 0 = word (2 ^ s * a) 0 := by
-  rw [show word a 0 = ofK (K.ofBits a) from rfl, show word (2 ^ s) 0 = ofK (K.ofBits (2 ^ s)) from rfl,
-    ← ofK_mul, mul_comm, Value.ofBits_two_pow_mul h]
-  rfl
+/-- The index windows' arms: a byte, `32`, `8`, then bytes. -/
+def spWinArms (j : ℕ) : ℕ := if j = 1 then 32 else if j = 2 then 8 else 256
 
-theorem word_add_low {a b s : ℕ} (hb : b < 2 ^ s) :
-    word (2 ^ s * a) 0 + word b 0 = word (2 ^ s * a + b) 0 := by
-  rw [word_add_word, Value.two_pow_mul_xor hb, Nat.xor_self]
+/-- Index window `j`'s arm. -/
+noncomputable def spWinArm (ρ : SphName → E) (j : ℕ) : ℕ := logG (ρ (.win j)) (spWinArms j)
 
 /-! ## A dispatch -/
 
@@ -86,17 +79,17 @@ theorem sp_layers_arms (h : Cmd.SatList rd ρ spLayers) :
 
 /-! ## The arms' equations -/
 
-/-- A lower layer's arm: its window, its leaf's pin, its accumulator. -/
+/-- A lower layer's arm: its path, its leaf's pin, its accumulator. -/
 theorem spLowArm_eqs {l b : ℕ} (h : Cmd.SatList rd ρ (spLowArm l b)) :
-    Cmd.SatList rd ρ (spWindow l (spLowCell l) 0 5 false (b % 32)) ∧ ρ (.hx l) = word (b % 32) 0 ∧
+    Cmd.SatList rd ρ (spLowPath l b) ∧ ρ (.hx l) = word (b % 32) 0 ∧
       ρ (.acc 1 (32 + l)) = (spAccTerm 1 (32 + l) (b * 2 ^ (8 * (7 - l)))).eval ρ := by
   simp only [spLowArm, spAccEq, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true,
     Cmd.Sat, Tm.eval] at h
   exact ⟨h.1, h.2.1, h.2.2⟩
 
-/-- A top window's arm: its window, the index piece it spells, its accumulator. -/
+/-- A top window's arm: its rows and pins, the index piece it spells, its accumulator. -/
 theorem spTopArm_eqs {w b : ℕ} (h : Cmd.SatList rd ρ (spTopArm w b)) :
-    Cmd.SatList rd ρ (spWindow 2 (spTopCell w) (spTopLo w) (spTopN w) (w == 2) (b % 2 ^ spTopN w)) ∧
+    Cmd.SatList rd ρ (spTopWindow w b) ∧
       ρ (.hx (w + 2)) = (spTopIdx w b).eval ρ ∧
       ρ (.acc 1 (34 + w)) = (spAccTerm 1 (34 + w) (b * 2 ^ spTopAt w)).eval ρ := by
   simp only [spTopArm, spAccEq, Cmd.satList_append, Cmd.satList_cons, Cmd.satList_nil, and_true,
@@ -154,39 +147,6 @@ theorem sp_hx_pins (h : Cmd.SatList rd ρ spLayers) :
   · rw [q3]; congr 1; unfold spIndexOf; omega
   · rw [q4]; congr 1; unfold spIndexOf; omega
   · unfold spIndexOf; omega
-
-/-! ## A node row's address -/
-
-/-- **Lane `4` of a node row** under the shift `s`: the window cell's high limb `x^8 w` and the
-immediate `x^(8 - s) (z x^32 + y)`, `y` below `2^s`, give the word `2^32 z + 2^s w + y`. -/
-theorem lane4_node {f : KeccakFlags} {s : Fin 8} (hsh : f.shift = some s) {cells : Fin 13 → E}
-    {imm : K} {w y z : ℕ} (hc : (cells 2).limb 1 = K.ofBits (2 ^ 8 * w))
-    (himm : imm = K.ofBits (2 ^ (8 - s.val) * (2 ^ 32 * z + y))) (hy : y < 2 ^ s.val)
-    (hwy : 2 ^ s.val * w + y < 2 ^ 32) (hz : z < 2 ^ 24) :
-    lane4 f cells imm = byteSwap (UInt64.ofNat (2 ^ 32 * z + (2 ^ s.val * w + y))) := by
-  have hsv := s.isLt
-  have hb : 8 - s.val < 64 := by omega
-  have hA : 2 ^ 32 * z + (2 ^ s.val * w + y) < 2 ^ 56 := by omega
-  have hP : ∀ A, A < 2 ^ 56 → 2 ^ (8 - s.val) * A < 2 ^ 64 := fun A hA' =>
-    calc 2 ^ (8 - s.val) * A < 2 ^ 8 * 2 ^ 56 :=
-          Nat.mul_lt_mul_of_le_of_lt (Nat.pow_le_pow_right (by decide) (by omega)) hA' (by positivity)
-      _ = 2 ^ 64 := by norm_num
-  have e8 : 2 ^ 8 * w = 2 ^ (8 - s.val) * (2 ^ s.val * w) := by
-    rw [← Nat.mul_assoc, ← Nat.pow_add, Nat.sub_add_cancel (by omega)]
-  have hx : 2 ^ s.val * w ^^^ (2 ^ 32 * z + y) = 2 ^ 32 * z + (2 ^ s.val * w + y) := by
-    have e1 : 2 ^ 32 * z + y = 2 ^ 32 * z ^^^ y := (Value.two_pow_mul_xor (by omega)).symm
-    have e2 : 2 ^ 32 * z ^^^ (2 ^ s.val * w + y) = 2 ^ 32 * z + (2 ^ s.val * w + y) :=
-      Value.two_pow_mul_xor hwy
-    have e3 : 2 ^ s.val * w ^^^ y = 2 ^ s.val * w + y := Value.two_pow_mul_xor hy
-    rw [e1, ← Nat.xor_assoc, Nat.xor_comm (2 ^ s.val * w), Nat.xor_assoc, e3, e2]
-  have e : (K.ofBits (2 ^ 8 * w) + imm) * K.inv (g ^ (8 - s.val)) =
-      K.ofBits (2 ^ 32 * z + (2 ^ s.val * w + y)) := by
-    rw [himm, e8, ← Value.ofBits_two_pow_mul (hP _ (by omega)), ← Value.ofBits_two_pow_mul (hP _ (by omega)),
-      ← mul_add, ← K.ofBits_xor, hx, ← Value.g_pow_eq_ofBits hb,
-      show K.inv (g ^ (8 - s.val)) = (g ^ (8 - s.val))⁻¹ from rfl, mul_comm, ← mul_assoc,
-      inv_mul_cancel₀ (pow_ne_zero _ g_ne_zero), one_mul]
-  simp only [lane4, hsh, hc, e]
-  rfl
 
 end
 end LeanVM.Guest.B1.Sig
