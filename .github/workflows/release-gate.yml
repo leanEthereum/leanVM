@@ -1,0 +1,44 @@
+name: Release gate
+
+# Merging the release pull request tags the bindings and publishes them (`bindings/RELEASING.md`), so it merges only once
+# its head commit passes Rust and Lean with every job (`changes.yml` selects them all on release-please's branch) and
+# the full Bindings CI that `bindings-release-please.yml` dispatches. `rules-main` requires this check; on any other pull
+# request it passes at once. After a failed run is fixed by a re-run, re-run this check too.
+on:
+  pull_request:
+
+permissions:
+  actions: read
+
+concurrency:
+  group: release-gate-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Release CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Wait for Rust, Lean and the full Bindings CI
+        if: startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # The latest run of a workflow on the head commit, for one event; it may not exist yet.
+          wait_for() {
+            while :; do
+              run=$(gh run list --commit "$SHA" --workflow "$1" --event "$2" --limit 1 \
+                --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"')
+              case $run in
+                "completed success "*) echo "$1: $run"; return 0 ;;
+                completed*) echo "::error::$1 did not pass: $run"; return 1 ;;
+              esac
+              sleep 60
+            done
+          }
+          wait_for rust.yml pull_request
+          wait_for lean.yml pull_request
+          wait_for bindings-ci.yml workflow_dispatch
