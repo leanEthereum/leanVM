@@ -52,7 +52,7 @@ theorem sp_claim_honest {cs : List E} (hcs : spCs ρ = cs) (hc : ClaimAt rd (ρ 
     (hsk0 : ρ (.sk 0) = (digestCells (Node.cellsDigest cs)).getD 0 0)
     (hsk1 : ρ (.sk 1) = (digestCells (Node.cellsDigest cs)).getD 1 0) :
     Cmd.SatList rd ρ ([.load (sv (.sk 0)) (sv .signer) 0, .load (sv (.sk 1)) (sv .signer) 1] ++
-      sponge (fun _ => kn 0) ((List.range 8).map fun i => sv (.c i)) 8 [sv (.sk 0), sv (.sk 1)]) := by
+      sponge (fun _ => kn 0) spCellTms 8 [sv (.sk 0), sv (.sk 1)]) := by
   obtain ⟨h0, h1⟩ := hc
   rw [Cmd.satList_append]
   refine ⟨⟨?_, ?_, trivial⟩, ?_⟩
@@ -60,9 +60,8 @@ theorem sp_claim_honest {cs : List E} (hcs : spCs ρ = cs) (hc : ClaimAt rd (ρ 
     rw [hsk0]; exact h0
   · show LoadHolds rd (ρ .signer) 1 (ρ (.sk 1))
     rw [hsk1]; exact h1
-  · have hm : ((List.range 8).map fun i => sv (.c i)).map (Tm.eval ρ) = cs := by
-      rw [← hcs]; simp [spCs, Tm.eval]
-    refine sponge_honest _ _ (by simp) _ (Or.inr rfl) (fun b hb => by simp [blocks, rate] at hb) ?_
+  · have hm : spCellTms.map (Tm.eval ρ) = cs := by rw [← hcs, spCs_eq]; rfl
+    refine sponge_honest _ _ rfl _ (Or.inr rfl) (fun b hb => by simp [blocks, rate, spCellTms] at hb) ?_
     rw [hm]
     simp only [List.map_cons, List.map_nil, Tm.eval, hsk0, hsk1]
     rfl
