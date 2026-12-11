@@ -60,23 +60,23 @@ def vtFwSelT (w b kv : ℕ) (prev : Option ℕ) : List Stmt :=
     .atom (.assertEq (.n (w + 11)) (.n (vtBoffV b)))] ⧺
   vtFwTail w prev
 
-theorem vtFw0_check : stmtsEqb (vtFwSelT 780 0 18 none)
-    ((vtAt 736).take (vtFwSelT 780 0 18 none).length) = true := by
+theorem vtFw0_check : stmtsEqb (vtFwSelT 788 0 18 none)
+    ((vtAt 744).take (vtFwSelT 788 0 18 none).length) = true := by
   decide +kernel
 
-theorem vtFw1_check : stmtsEqb (vtFwSelT 796 1 19 (some 790))
-    ((vtAt 751).take (vtFwSelT 796 1 19 (some 790)).length) = true := by
+theorem vtFw1_check : stmtsEqb (vtFwSelT 804 1 19 (some 798))
+    ((vtAt 759).take (vtFwSelT 804 1 19 (some 798)).length) = true := by
   decide +kernel
 
-theorem vtFw2_check : stmtsEqb (vtFwSelT 824 2 823 (some 808))
-    ((vtAt 781).take (vtFwSelT 824 2 823 (some 808)).length) = true := by
+theorem vtFw2_check : stmtsEqb (vtFwSelT 832 2 831 (some 816))
+    ((vtAt 789).take (vtFwSelT 832 2 831 (some 816)).length) = true := by
   decide +kernel
 
 /-- Block `2`'s `kappa_g = kb[0]·g^19` (the bytecode's). -/
 theorem vt_fw2_kappa {rd : Reader} {σ : Val} (h : VtH rd σ) :
     σ (.n (val% «verify_tables» "kappa_g@2")) = σ (.n (val% «verify_tables» "kb[0]")) * gen ^ 19 := by
-  have c := h.atomAt 779 (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)) (by decide +kernel)
-  have m := h.atomAt 780 (.mul (.n (val% «verify_tables» "kappa_g@2")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@2~0"))) (by decide +kernel)
+  have c := h.atomAt 787 (.const (.n (val% «verify_tables» "kappa_g@2~0")) (word 524288 0)) (by decide +kernel)
+  have m := h.atomAt 788 (.mul (.n (val% «verify_tables» "kappa_g@2")) (.n (val% «verify_tables» "kb[0]")) (.n (val% «verify_tables» "kappa_g@2~0"))) (by decide +kernel)
   simp only [Atom.Holds] at c m
   rw [m, c, show (524288 : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num)]
 

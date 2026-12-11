@@ -5,7 +5,6 @@ public import LeanVM.Protocol.KnowledgeSoundness
 public import LeanVM.Protocol.ExperimentVcv
 public import LeanVM.Ram.ExtractorVcv
 import LeanVM.Ram.Side
-import LeanVM.Facts.Encode
 
 /-!
 # The extractor's end theorem on the RAM
@@ -58,116 +57,36 @@ theorem length_flatMap_encode {n : ℕ} (mem : Fin n → E) :
   simp [List.length_flatMap, CostMachine.encode, Function.comp_def, List.ofFn_const,
     List.sum_replicate, Nat.mul_comm]
 
-/-- A hinted value's entry's encoding: its step's `pc` and `fp`, its `18` bytes. -/
-theorem encode_keccakRow (r : Registers K × Vector UInt8 18) :
-    CostMachine.encode r = r.1.pc.lane.toNat :: r.1.fp.lane.toNat :: r.2.toList.map (·.toNat) := by
-  show [r.1.pc.lane.toNat, r.1.fp.lane.toNat] ++ CostMachine.encode r.2 = _
-  rw [CostMachine.encode_vector]
-  have e : ∀ l : List UInt8, l.flatMap CostMachine.encode = l.map (·.toNat) := fun l ↦ by
-    induction l with
-    | nil => rfl
-    | cons a l ih => simp [ih]
-  rw [e]
-  rfl
-
-theorem length_encode_keccakRow (r : Registers K × Vector UInt8 18) :
-    (CostMachine.encode r).length = 20 := by
-  rw [encode_keccakRow]
-  simp
-
-/-- The entries' encodings: twenty numbers each. -/
-theorem length_flatMap_encode_rows (l : List (Registers K × Vector UInt8 18)) :
-    (l.flatMap CostMachine.encode).length = 20 * l.length := by
-  rw [List.length_flatMap]
-  simp only [length_encode_keccakRow, List.map_const', List.sum_replicate, smul_eq_mul]
-  ring
-
-/-- Number `c` of entry `j`'s encoding, in the entries' encodings. -/
-theorem getD_flatMap_encode_rows (l : List (Registers K × Vector UInt8 18)) (j c : ℕ)
-    (hj : j < l.length) (hc : c < 20) :
-    (l.flatMap CostMachine.encode).getD (20 * j + c) 0 = (CostMachine.encode l[j]).getD c 0 := by
-  induction l generalizing j with
-  | nil => simp at hj
-  | cons r l ih =>
-    simp only [List.flatMap_cons, List.getD_eq_getElem?_getD]
-    cases j with
-    | zero => rw [List.getElem?_append_left (by rw [length_encode_keccakRow]; omega)]; simp
-    | succ j =>
-      have := ih j (by simpa using hj)
-      simp only [List.getD_eq_getElem?_getD] at this
-      rw [List.getElem?_append_right (by rw [length_encode_keccakRow]; omega),
-        length_encode_keccakRow, show 20 * (j + 1) + c - 20 = 20 * j + c by omega]
-      exact this
-
-/-- An execution's encoding: `κ`, the `2^κ` words' two limbs, the steps, the number of hinted
-values and their entries' twenty numbers. -/
+/-- An execution's encoding: `κ`, the `2^κ` words' two limbs, the steps. -/
 theorem length_encode_execution {prog : LeanIsaProgram} (t : Execution prog) :
-    (CostMachine.encode t).length = 2 * 2 ^ t.logMemorySize + 3 + 20 * t.keccakFree.length := by
+    (CostMachine.encode t).length = 2 * 2 ^ t.logMemorySize + 2 := by
   change ((t.logMemorySize :: (List.ofFn t.memory).flatMap CostMachine.encode) ++
-    [t.stepCount] ++ (t.keccakFree.length :: t.keccakFree.flatMap CostMachine.encode)).length = _
+    [t.stepCount]).length = _
   simp only [List.length_append, List.length_cons, List.length_nil,
-    length_flatMap_encode, length_flatMap_encode_rows]
-  omega
+    length_flatMap_encode]
 
 /-- **The statement's decoding inverts the encoding.** -/
 theorem decodeExecution_encode (prog : LeanIsaProgram) (t : Execution prog) :
     CostMachine.decodeExecution prog (CostMachine.encode t) = some t := by
-  obtain ⟨κ, mem, steps, rows⟩ := t
+  obtain ⟨κ, mem, steps⟩ := t
   have hl := length_flatMap_encode mem
-  have hr := length_flatMap_encode_rows rows
-  generalize hX : (List.ofFn mem).flatMap CostMachine.encode = X at hl
-  have hR0 := getD_flatMap_encode_rows rows
-  generalize hR : rows.flatMap CostMachine.encode = R at hr hR0
-  have hrest : CostMachine.encode (⟨κ, mem, steps, rows⟩ : Execution prog) =
-      κ :: ((X ++ [steps, rows.length]) ++ R) := by
-    subst hX hR
-    change κ :: ((List.ofFn mem).flatMap CostMachine.encode ++ [steps] ++
-      (rows.length :: rows.flatMap CostMachine.encode)) = _
-    simp
-  rw [hrest]
-  have hlen : (X ++ [steps, rows.length]).length = 2 * 2 ^ κ + 2 := by simp [hl]
-  have hdrop : ((X ++ [steps, rows.length]) ++ R).drop (2 * 2 ^ κ + 2) = R := by
-    rw [← hlen, List.drop_left]
-  have hget : ((X ++ [steps, rows.length]) ++ R).getD (2 * 2 ^ κ + 1) 0 = rows.length := by
-    rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega),
-      List.getElem?_append_right (by omega)]
-    simp [hl]
+  change CostMachine.decodeExecution prog (κ :: ((List.ofFn mem).flatMap CostMachine.encode ++ [steps])) =
+    _
   unfold CostMachine.decodeExecution
   dsimp only
   split
   swap
-  · next h => exact absurd ⟨by simp [hl, hr], by rw [hdrop, hget, hr]⟩ h
-  simp only [hdrop, Option.some.injEq, Execution.mk.injEq, heq_eq_eq, true_and]
-  refine ⟨funext fun i ↦ ?_, ?_, ?_⟩
+  · next h => exact absurd (by simp [hl]) h
+  simp only [Option.some.injEq, Execution.mk.injEq, heq_eq_eq, true_and]
+  refine ⟨funext fun i ↦ ?_, ?_⟩
   · obtain ⟨h0, h1⟩ := getElem_flatMap_encode_two (List.ofFn mem) i (by simp)
-    rw [hX] at h0 h1
-    rw [List.getElem_append_left (by simp; omega), List.getElem_append_left (by omega),
-      List.getElem_append_left (by simp; omega), List.getElem_append_left (by omega)]
+    rw [List.getElem_append_left (by omega), List.getElem_append_left (by omega)]
     obtain ⟨_, e0⟩ := List.getElem?_eq_some_iff.1 h0
     obtain ⟨_, e1⟩ := List.getElem?_eq_some_iff.1 h1
     simp only [e0, e1, List.getElem_ofFn]
-    cases mem i
-    simp [E.limb]
-  · rw [List.getElem_append_left (by simp; omega), List.getElem_append_right (by omega)]
+    simp [ofLimbs_limb]
+  · rw [List.getElem_append_right (by omega)]
     simp [hl]
-  · apply List.ext_getElem (by simp [hr])
-    intro j hj _
-    simp only [List.length_map, List.length_range] at hj
-    rw [hr] at hj
-    have hj' : j < rows.length := by omega
-    have e : ∀ c < 20, R.getD (20 * j + c) 0 = (CostMachine.encode rows[j]).getD c 0 :=
-      fun c hc ↦ hR0 j c hj' hc
-    simp only [List.getElem_map, List.getElem_range]
-    generalize rows[j] = r at e ⊢
-    obtain ⟨⟨pc, fp⟩, v⟩ := r
-    have e0 := e 0 (by norm_num)
-    have e1 := e 1 (by norm_num)
-    rw [Nat.add_zero] at e0
-    rw [e0, e1, encode_keccakRow]
-    refine Prod.ext (by simp) (Vector.ext fun b hb ↦ ?_)
-    rw [Vector.getElem_ofFn, show 20 * j + 2 + b = 20 * j + (2 + b) by omega, e (2 + b) (by omega),
-      encode_keccakRow, show 2 + b = b + 1 + 1 by omega]
-    simp [List.getD_eq_getElem?_getD, hb]
 
 theorem decodeExecution_extractorOutput {prog : LeanIsaProgram} (x : Option (Execution prog)) :
     CostMachine.decodeExecution prog (extractorOutput x) = x := by
@@ -179,7 +98,7 @@ theorem decodeExecution_extractorOutput {prog : LeanIsaProgram} (x : Option (Exe
 
 /-- **The stack's facts** (the layout: the program, the memory and the stack's columns): where
 the verifier accepts, the announced stack is from `2^16` to `2^30`, the program and an extracted
-execution's memory and hinted values fit in it. -/
+execution's memory fit in it. -/
 structure StackFacts : Prop where
   stackLog_le : ∀ prog input π, Accepts prog input π →
     CostMachine.announcedStackLog prog π ≤ Whir.maxLogStack
@@ -190,9 +109,6 @@ structure StackFacts : Prop where
   logMemory_le : ∀ prog input T π t, Accepts prog input π →
     transcriptExtractor prog input T π = some t →
     t.logMemorySize ≤ CostMachine.announcedStackLog prog π
-  keccakFree_le : ∀ prog input T π t, Accepts prog input π →
-    transcriptExtractor prog input T π = some t →
-    t.keccakFree.length ≤ 2 ^ CostMachine.announcedStackLog prog π
 
 /-- **What the compiled extractor `P` must provide**: the compilation covers it, its size within
 `maxProgramSize`, its static cells and frames below `2^24`; its function `0` runs from the input
@@ -234,17 +150,17 @@ theorem output_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIs
     unfold inputBoundAt at *
     omega
   have ho : (extractorOutput (transcriptExtractor prog input T π)).length ≤
-      22 * 2 ^ CostMachine.announcedStackLog prog π + 3 := by
+      2 * 2 ^ CostMachine.announcedStackLog prog π + 2 := by
     cases ht : transcriptExtractor prog input T π with
     | none => simp [extractorOutput]
     | some t =>
       have := Nat.pow_le_pow_right (show 0 < 2 by norm_num)
         (hS.logMemory_le prog input T π t hacc ht)
-      have := hS.keccakFree_le prog input T π t hacc ht
       rw [extractorOutput, length_encode_execution]
       omega
   have hc := extractor_total_le (P := P) (by have := F.layout; omega)
-    (hS.stackLog_ge prog input π hacc) (F.price_le prog input T π hacc hN) hn ho
+    (hS.stackLog_ge prog input π hacc) (F.price_le prog input T π hacc hN) hn
+    (ho.trans (by omega))
   exact output_of_runsBody F.supported hrun F.size_le
     (extractor_heap_le F.layout hμ hN hn (Nat.le_of_add_right_le hc)) hc
 

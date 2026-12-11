@@ -34,13 +34,13 @@ open LeanVM.Extraction.Fast
 /-- A child's read off the sites, at a dictionary whose lane table holds the powers and whose
 frame map is the replayed one. -/
 theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀)
-    {P : End.DecoderPcs} (hD : End.DecoderObligations P) {input : PublicInput}
+    (hD : End.DecoderObligations) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t)
     (hd : PowsOK d' tagLanes (2 ^ max t.logMemorySize guestProgram.logSize))
     (hframes : framesR d' t.memory =
       frameVFastN (preTest (readTable (powTable t.logMemorySize) t.memory))
         (statesTable (powTable t.logMemorySize) (powTable guestProgram.logSize) guestProgram
-          t.memory (Extraction.freeAt t.keccakFree) replayFuel ⟨addressOfIndex 0, 1⟩)
+          t.memory replayFuel ⟨addressOfIndex 0, 1⟩)
         (readTable (powTable t.logMemorySize) t.memory)) {c : ℕ}
     (hc : c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[6]"))) {r : Read}
     (hr : r = vsPiR cellTabs whirTabs d' t.memory dl₀
@@ -66,7 +66,7 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
     unfold End.mainValWith Check.valG
     generalize (certOf 1).locs.getD v.idx 0 = o
     rfl
-  have hV : framesR d' t.memory = fun k ↦ replayFrameV t.memory t.keccakFreeAt (canonIndex k) := by
+  have hV : framesR d' t.memory = fun k ↦ replayFrameV t.memory (canonIndex k) := by
     rw [hframes, readTable_powTable hκ64, statesTable_eq hκ64]
     funext k
     rw [frameVFastN_eq, replayFrameV, readIn_powIndex hκ64]
@@ -99,8 +99,8 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
 the replay's dictionary: at most `8192` scalars and `362` openings, each leaf of at most `128`
 words at a position below `2^64`. -/
 theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
-    {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) {P : End.DecoderPcs}
-    (hD : End.DecoderObligations P) {input : PublicInput} {t : Execution guestProgram}
+    {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀)
+    (hD : End.DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) {c : ℕ} :
     let d' := replayR dl₀ guestProgram t.memory genPows t.stepCount
       (tablesR d t.logMemorySize guestProgram) Registers.initial
@@ -110,7 +110,7 @@ theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntrie
     r.scalars.length ≤ 8192 ∧ (r.openings.map List.length).sum ≤ 362 ∧
       ∀ phase ∈ r.openings, ∀ o ∈ phase, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := by
   intro d' hc r
-  obtain ⟨hd, -, hframes⟩ := framesR_replay hl he hdl hv
+  obtain ⟨hd, hframes⟩ := framesR_replay hl he hdl hv
   exact kidRead_valid_of hdl hD hv hd hframes hc rfl
 
 end

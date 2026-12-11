@@ -108,42 +108,39 @@ theorem capOf_ofCap_capOf (S : KeccakState) : capOf (ofCap (capOf S)) = capOf S 
   kernel_rfl
 
 /-- The flags of the guest's Fiat-Shamir permutation (`keccak(..., state=sp)`, `fs_perm`): the
-state written whole, both layouts even. -/
-abbrev fsFlags : KeccakFlags := ⟨{ st := true }, by decide⟩
+state written whole, both layouts even, no value slot. -/
+abbrev fsFlags : KeccakFlags := ⟨{ outAll := true }, by decide⟩
 
-theorem keccakInput_fs (cells : Fin 13 → E) (v : List UInt8) :
-    keccakInput fsFlags cells (K.ofBits 0) v = some (stateOfCells cells false) := by
-  have hw : withImmediate cells (K.ofBits 0) = cells := by
-    funext c
-    unfold withImmediate
-    split
-    · rw [show E.ofLimbs 0 (K.ofBits 0) = 0 from rfl, add_zero]
-    · rfl
-  rw [show keccakInput fsFlags cells (K.ofBits 0) v =
-    some (stateOfCells (withImmediate cells (K.ofBits 0)) false) from rfl, hw]
-
-/-- **The Fiat-Shamir permutation's relation**: its output run holds the thirteen cells, in the
-even layout, of `permOf` of the thirteen words it reads, with any hinted value. -/
-theorem keccakHolds_fs {ins outs : List E} {v : Vector UInt8 18} :
-    KeccakHolds fsFlags ins outs 0 v ↔
+/-- **The Fiat-Shamir permutation's relation**: its four slot words are zero and its output run
+holds the thirteen cells, in the even layout, of `permOf` of the first thirteen words it reads. -/
+theorem keccakHolds_fs {ins outs : List E} :
+    KeccakHolds fsFlags ins outs ↔ (∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0) ∧
       ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (permOf ins) false c := by
-  have hc : cellsOf fsFlags ins = cells13 ins := by
-    funext c
-    simp [cellsOf, KeccakFlagBits.unread]
-  unfold KeccakHolds KeccakWrites
-  rw [hc, keccakInput_fs]
-  simp [permOf]
+  unfold KeccakHolds KeccakWrites keccakInput
+  simp only [Bool.false_eq_true, ite_false, KeccakFlagBits.written, ite_true]
+  by_cases h : ∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0
+  · have h' : ∀ k : Fin 4, cellsOf ins (Fin.natAdd 13 k) = 0 := fun k ↦ h k
+    have hs : (fun c : Fin 13 ↦ cellsOf ins (c.castLE (by decide))) = cells13 ins := rfl
+    simp [h', hs, permOf]
+    exact fun _ k ↦ by simpa [List.getD_eq_getElem?_getD] using h k
+  · have h' : ¬∀ k : Fin 4, cellsOf ins (Fin.natAdd 13 k) = 0 := fun h' ↦ h fun k ↦ h' k
+    simp [h']
+    exact fun hk ↦ absurd (fun k ↦ by simpa [List.getD_eq_getElem?_getD] using hk k) h
 
-/-- **`fs_perm`'s atom holds** exactly when its thirteen output values are the cells of `permOf`
-of its thirteen input words. -/
-theorem holds_keccak_fs {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.length = 13)
+/-- **`fs_perm`'s atom holds** exactly when its four slot values are zero and its thirteen output
+values are the cells of `permOf` of its first thirteen input words. -/
+theorem holds_keccak_fs {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.length = 17)
     (ho : outs.length = 13) :
-    (Atom.keccak ins outs 0 fsFlags).Holds rd σ ↔
-      ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c := by
-  simp only [Atom.Holds, hi, ho, keccakOutCount, ite_true, true_and, keccakHolds_fs, exists_const]
-  refine forall_congr' fun c ↦ ?_
-  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]
-  rfl
+    (Atom.keccak ins outs fsFlags).Holds rd σ ↔
+      (∀ k : Fin 4, σ (ins[13 + k.val]'(by omega)) = 0) ∧
+        ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c := by
+  simp only [Atom.Holds, hi, ho, keccakOutCount, KeccakFlagBits.written, ite_true, true_and,
+    keccakHolds_fs]
+  refine and_congr (forall_congr' fun k ↦ ?_) (forall_congr' fun c ↦ ?_)
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]
+    rfl
+  · rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]
+    rfl
 
 /-- **`Fs.absorb` is `absorb`.** -/
 theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : ℕ) :
@@ -453,22 +450,20 @@ theorem runsTo_grindSample (bits : ℕ) (s : Fs) (n : E) (hok : s.GrindOk bits n
 def pendCells (pend : List (E × ℕ)) : List E :=
   pend.flatMap fun p => [(Keccak.scalarCells p.1 p.2).1, (Keccak.scalarCells p.1 p.2).2]
 
-private theorem kZero : ({ lane := 0 } : K) = 0 := rfl
-
 /-- The rate cells of up to four waiting scalars: their cells, then zeros. -/
 theorem rateOf_eq_cells (pend : List (E × ℕ)) (h : pend.length ≤ 4) :
     rateOf pend = pendCells pend ++ List.replicate (8 - 2 * pend.length) 0 := by
   match pend, h with
   | [], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
-      zero_eq_ofLimbs, kZero]
+      zero_eq_ofLimbs]
   | [a], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
-      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb, kZero]
+      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
   | [a, b], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
-      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb, kZero]
+      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
   | [a, b, c], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
-      pendCells, Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb, kZero]
+      pendCells, Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
   | [a, b, c, d], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
-      pendCells, Keccak.scalarCells, ofLimbs_limb, kZero]
+      pendCells, Keccak.scalarCells, ofLimbs_limb]
 
 /-- Absorbing below a full queue appends. -/
 theorem absorbAll_short (s : Fs) (xs : List E) (t : ℕ) (h : s.pend.length + xs.length ≤ 4) :

@@ -22,8 +22,8 @@ import Std.Tactic.BVDecide.Normalize.Prop
 
 B2 locates every call of `main`'s body at a frame the run from `(g^0, 1)` entered the callee at,
 its precondition holding there and its argument and return cells holding the call's words
-(`Check.EnteredAt`). The frame map `replayFrameV L free` finds such a frame by replaying the run: it
-steps the machine from `(g^0, 1)` with the hinted values `free` (`statesIn`, reading the memory and
+(`Check.EnteredAt`). The frame map `replayFrameV L` finds such a frame by replaying the run: it
+steps the machine from `(g^0, 1)` (`statesIn`, reading the memory and
 the bytecode through the indices of their addresses, `Extraction.powIndex`), and gives a call `f args rets` the valuation
 of the first state that is the entry of function `f`, whose precondition holds at the
 state's frame (`preTest`, decided) and whose frame's argument and return cells hold `args` and
@@ -71,22 +71,21 @@ def wordsWith (rd : K → Option E) (fp : K) (o n : ℕ) : List E := (List.range
 section Replay
 
 variable {memIdx codeIdx : Std.HashMap UInt64 ℕ} {prog : Semantics.LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ}
-  {free : Registers K → Vector UInt8 18}
 
 /-- **The states of the run from `r`**, stepped through the indices: `r`, then, unless `r` is the
 final state, the states from its step, for `fuel` steps at most. -/
 def statesIn (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : Semantics.LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ)
-    (free : Registers K → Vector UInt8 18) : ℕ → Registers K → List (Registers K)
+    : ℕ → Registers K → List (Registers K)
   | 0, r => [r]
   | n + 1, r => r :: if r = Registers.final prog then [] else
-      match stepIn memIdx codeIdx prog L free r with
-      | some r' => statesIn memIdx codeIdx prog L free n r'
+      match stepIn memIdx codeIdx prog L r with
+      | some r' => statesIn memIdx codeIdx prog L n r'
       | none => []
 
 /-- A state the run reaches within the fuel is replayed. -/
-theorem mem_statesIn (hS : ∀ r, stepIn memIdx codeIdx prog L free r = step prog L free r) :
-    ∀ {n fuel : ℕ} {r s : Registers K}, run prog L free n r = some s → n ≤ fuel →
-      s ∈ statesIn memIdx codeIdx prog L free fuel r
+theorem mem_statesIn (hS : ∀ r, stepIn memIdx codeIdx prog L r = step prog L r) :
+    ∀ {n fuel : ℕ} {r s : Registers K}, run prog L n r = some s → n ≤ fuel →
+      s ∈ statesIn memIdx codeIdx prog L fuel r
   | 0, fuel, r, s, h, _ => by
     obtain rfl : r = s := Option.some.inj h
     cases fuel <;> simp [statesIn]
@@ -99,9 +98,9 @@ theorem mem_statesIn (hS : ∀ r, stepIn memIdx codeIdx prog L free r = step pro
     exact List.mem_cons_of_mem _ (mem_statesIn hS h' (by omega))
 
 /-- A replayed state is one the run reaches. -/
-theorem run_of_mem_statesIn (hS : ∀ r, stepIn memIdx codeIdx prog L free r = step prog L free r) :
-    ∀ {fuel : ℕ} {r s : Registers K}, s ∈ statesIn memIdx codeIdx prog L free fuel r →
-      ∃ n, run prog L free n r = some s
+theorem run_of_mem_statesIn (hS : ∀ r, stepIn memIdx codeIdx prog L r = step prog L r) :
+    ∀ {fuel : ℕ} {r s : Registers K}, s ∈ statesIn memIdx codeIdx prog L fuel r →
+      ∃ n, run prog L n r = some s
   | 0, r, s, h => ⟨0, by simp [statesIn] at h; rw [h]; rfl⟩
   | fuel + 1, r, s, h => by
     rw [statesIn] at h
@@ -110,7 +109,7 @@ theorem run_of_mem_statesIn (hS : ∀ r, stepIn memIdx codeIdx prog L free r = s
     · by_cases hf : r = Registers.final prog
       · rw [ite_eq_left hf] at h; simp at h
       · rw [ite_eq_right hf, hS] at h
-        rcases hr : step prog L free r with _ | r'
+        rcases hr : step prog L r with _ | r'
         · rw [hr] at h; simp at h
         · rw [hr] at h
           obtain ⟨n, hn⟩ := run_of_mem_statesIn hS h
@@ -118,7 +117,7 @@ theorem run_of_mem_statesIn (hS : ∀ r, stepIn memIdx codeIdx prog L free r = s
 
 /-- A run halting after `T` steps reaches its states in at most `T`. -/
 theorem run_le_of_halts {T n : ℕ} {r s : Registers K}
-    (hT : run prog L free T r = some (Registers.final prog)) (hn : run prog L free n r = some s) : n ≤ T := by
+    (hT : run prog L T r = some (Registers.final prog)) (hn : run prog L n r = some s) : n ≤ T := by
   by_contra hlt
   obtain ⟨d, rfl⟩ : ∃ d, n = T + (d + 1) := ⟨n - T - 1, by omega⟩
   rw [run_add, hT] at hn
@@ -126,8 +125,8 @@ theorem run_le_of_halts {T n : ℕ} {r s : Registers K}
 
 /-- From a state the halting run reaches after `n` steps, it halts after `T - n` more. -/
 theorem safe_of_halts {T n : ℕ} {r s : Registers K}
-    (hT : run prog L free T r = some (Registers.final prog)) (hn : run prog L free n r = some s) :
-    Safe prog L free (T - n) s := by
+    (hT : run prog L T r = some (Registers.final prog)) (hn : run prog L n r = some s) :
+    Safe prog L (T - n) s := by
   have hle := run_le_of_halts hT hn
   have h := hT
   rw [show T = n + (T - n) by omega, run_add, hn] at h
@@ -159,16 +158,16 @@ theorem regsCode_injective : Function.Injective regsCode := by
 
 /-- **A halting run from `(g^0, 1)` takes fewer than `2^128` steps**: it never repeats a state
 (`run_injective`), and there are at most `2^128` states. -/
-theorem steps_lt_replayFuel {T : ℕ} (hv : run prog L free T Registers.initial = some (Registers.final prog)) :
+theorem steps_lt_replayFuel {T : ℕ} (hv : run prog L T Registers.initial = some (Registers.final prog)) :
     T < replayFuel := by
-  have hsome : ∀ i ≤ T, ∃ r, run prog L free i Registers.initial = some r := by
+  have hsome : ∀ i ≤ T, ∃ r, run prog L i Registers.initial = some r := by
     intro i hi
     rcases hi.lt_or_eq with hi | rfl
     · obtain ⟨r, hr, -⟩ := run_intermediate hv hi
       exact ⟨r, hr⟩
     · exact ⟨_, hv⟩
   let code : Fin (T + 1) → Fin replayFuel := fun i ↦
-    ⟨((run prog L free i Registers.initial).map regsCode).getD 0, by
+    ⟨((run prog L i Registers.initial).map regsCode).getD 0, by
       obtain ⟨r, hr⟩ := hsome i (by omega)
       rw [hr]
       exact regsCode_lt r⟩
@@ -242,7 +241,7 @@ theorem envOf_get_mem {env : List (ℕ × Sym)} {n : ℕ} {v : Sym} (h : (envOf 
 
 section Tests
 
-variable {κ : ℕ} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18} {fp : K}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
 
 theorem envTest_iff {env : List (ℕ × Sym)} : envTest L.read fp env = true ↔ EnvHolds L fp (envOf env) := by
   unfold envTest
@@ -326,12 +325,11 @@ noncomputable def frameVWith (states : List (Registers K)) (rd : K → Option E)
     | some fp => fun v ↦ wordWith rd fp ((certOf f).locs.getD v.idx 0)
     | none => fun _ ↦ 0
 
-/-- **The replayed frame map of the memory `L`**: the run from `(g^0, 1)` with the hinted values
-`free` replayed through the
+/-- **The replayed frame map of the memory `L`**: the run from `(g^0, 1)` replayed through the
 indices of the addresses, a call's valuation that of the first frame the run entered its callee
 at on the call's words. -/
-noncomputable def replayFrameV {κ : ℕ} (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) : FrameMap :=
-  frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L free replayFuel
+noncomputable def replayFrameV {κ : ℕ} (L : MemoryImage κ) : FrameMap :=
+  frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L replayFuel
     ⟨addressOfIndex 0, 1⟩) (readIn (powIndex κ) L)
 
 end

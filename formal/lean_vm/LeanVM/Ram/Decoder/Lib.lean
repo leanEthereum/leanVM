@@ -39,11 +39,9 @@ ram_enc LeanVM.Guest.Fast.WhirTabs
 ram_enc LeanVM.Guest.B1.Oq
 ram_enc LeanVM.Guest.B1.OqShape
 ram_enc LeanVM.Guest.DecodeR.CellTabs
-ram_enc LeanVM.Guest.End.DecoderPcs
-ram_enc LeanVM.Guest.B1.Sig.XSlot
-ram_enc LeanVM.Guest.B1.Sig.SpSlot
 ram_enc LeanVM.Guest.B1.Sig.XName
 ram_enc LeanVM.Guest.B1.Sig.SphName
+ram_enc LeanVM.Guest.B1.Sig.LName
 ram_enc LeanVM.Protocol.Compile.Read
 ram_enc LeanXmss.PublicKeyFields
 
@@ -70,35 +68,13 @@ ram_literal preTable_enc Fast.gLanes Fast.osWordsTab Fast.osCallsTab mainRowCell
   osWord9Cells osCallWordsCells lqWordsCells oqFnOddCells oqFnSibsCells oqFnArgsCells
   oqLoopL0Cells oqLoopHeadsCells oqLoopRowsCells oqLoopSibsCells l0RowCellsCells l0RowsCellsCells
 
-/-! ## The signature checks' tables
-
-The positions of their `KECCAK` instructions (`Fast.xmssPcs`, `Fast.sphincsPcs`), literals; the
-lengths of their owner tables, numbers. -/
-
-theorem xmssPcs_enc :
-    encodeValue Data.xmssPcs = .array (Data.xmssPcs.toList.map encodeValue).toArray :=
-  encodeValue_array _
-
-theorem sphincsPcs_enc :
-    encodeValue Data.sphincsPcs = .array (Data.sphincsPcs.toList.map encodeValue).toArray :=
-  encodeValue_array _
-
-ram_literal xmssPcs_enc sphincsPcs_enc
-
-theorem xmssWordsList_length : Fast.xmssWordsList.length = 111 := rfl
-
-theorem spWordsList_length : Fast.spWordsList.length = 62 := rfl
-
-theorem spLayerWordsList_length : Fast.spLayerWordsList.length = 59 := rfl
+/-! ## The signature checks' sizes -/
 
 /-- A leanSPHINCS signature's bytes, a number. -/
 theorem signatureByteCount_eq : Sphincs.signatureByteCount = 5646 := rfl
 
 ram_rewrite signatureByteCount_eq
 
-ram_rewrite xmssWordsList_length
-ram_rewrite spWordsList_length
-ram_rewrite spLayerWordsList_length
 
 /-! ## The powers of `g`, off two tables
 
@@ -260,14 +236,14 @@ theorem bigEndianBytes_eq (k : ℕ) (v : BitVec (8 * k)) :
 
 ram_rewrite bigEndianBytes_eq
 
-/-- A stream window's bytes, off the two cells' numbers (`bytesOnto`). -/
-theorem streamWindow_eq (c : Fin 8) (a b : E) :
-    streamWindow c a b = ((bytesOnto 16 (B1.Sig.cellNat a) (bytesOnto 16 (B1.Sig.cellNat b) [])).drop
+/-- A value's bytes at byte `2c` of two cells, off the cells' numbers (`bytesOnto`). -/
+theorem placedBytes_eq (c : Fin 8) (a b : E) :
+    placedBytes c a b = ((bytesOnto 16 (B1.Sig.cellNat a) (bytesOnto 16 (B1.Sig.cellNat b) [])).drop
       (2 * c.val)).take 18 := by
   rw [bytesOnto_cell, bytesOnto_cell, List.append_nil]
   rfl
 
-ram_rewrite streamWindow_eq
+ram_rewrite placedBytes_eq
 ram_rewrite xmssToSignature_eq
 ram_rewrite sphincsOfBytes_eq
 
@@ -310,16 +286,16 @@ theorem bytesVector_ranges {cells : List E} (h : 8 ≤ cells.length) {a b : ℕ}
 def xmssOfCells (cells : List E) : Node.LeanXmssClaim :=
   if 8 ≤ cells.length then
     let bs := (cells.flatMap E.toBytes).toArray
-    (⟨vec36Of bs 52 8⟩, ⟨vec36Of bs 82 100⟩)
-  else (⟨Node.bytesVector 36 (Node.cellsBytesRange cells 52 70 ++ Node.cellsBytesRange cells 8 26)⟩,
+    (⟨vec36Of bs 52 0⟩, ⟨vec36Of bs 82 100⟩)
+  else (⟨Node.bytesVector 36 (Node.cellsBytesRange cells 52 70 ++ Node.cellsBytesRange cells 0 18)⟩,
     ⟨Node.bytesVector 36 (Node.cellsBytesRange cells 82 118)⟩)
 
 /-- **A leanSPHINCS claim of cells**, their bytes read once (`sphincsOfCells_eq`). -/
 def sphincsOfCells (cells : List E) : Node.LeanSphincsClaim :=
   if 8 ≤ cells.length then
     let bs := (cells.flatMap E.toBytes).toArray
-    (⟨vec36Of bs 8 52⟩, ⟨vec36Of bs 80 98⟩)
-  else (⟨Node.bytesVector 36 (Node.cellsBytesRange cells 8 26 ++ Node.cellsBytesRange cells 52 70)⟩,
+    (⟨vec36Of bs 0 52⟩, ⟨vec36Of bs 80 98⟩)
+  else (⟨Node.bytesVector 36 (Node.cellsBytesRange cells 0 18 ++ Node.cellsBytesRange cells 52 70)⟩,
     ⟨Node.bytesVector 36 (Node.cellsBytesRange cells 80 116)⟩)
 
 theorem cellsBytesRange_split (cells : List E) (a : ℕ) :
@@ -333,7 +309,8 @@ theorem xmssOfCells_eq (cells : List E) : Node.LeanXmssClaim.ofCells cells = xms
   unfold Node.LeanXmssClaim.ofCells xmssOfCells
   split
   · rename_i h
-    rw [show (70 : ℕ) = 52 + 18 from rfl, show (26 : ℕ) = 8 + 18 from rfl, bytesVector_ranges h
+    rw [show (70 : ℕ) = 52 + 18 from rfl, show Node.cellsBytesRange cells 0 18 = Node.cellsBytesRange cells 0 (0 + 18) from rfl,
+      bytesVector_ranges h
       (by norm_num), show (118 : ℕ) = 82 + 36 from rfl, cellsBytesRange_split,
       bytesVector_ranges h (by norm_num)]
   · rfl
@@ -343,7 +320,8 @@ theorem sphincsOfCells_eq (cells : List E) :
   unfold Node.LeanSphincsClaim.ofCells sphincsOfCells
   split
   · rename_i h
-    rw [show (70 : ℕ) = 52 + 18 from rfl, show (26 : ℕ) = 8 + 18 from rfl, bytesVector_ranges h
+    rw [show (70 : ℕ) = 52 + 18 from rfl, show Node.cellsBytesRange cells 0 18 = Node.cellsBytesRange cells 0 (0 + 18) from rfl,
+      bytesVector_ranges h
       (by norm_num), show (116 : ℕ) = 80 + 36 from rfl, cellsBytesRange_split,
       bytesVector_ranges h (by norm_num)]
   · rfl

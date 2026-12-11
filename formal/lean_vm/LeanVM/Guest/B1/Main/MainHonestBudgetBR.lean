@@ -252,16 +252,19 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
   l3 : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) p.P2
+        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77, (hm fs fp iv s w).tabsW])
+      (Returns []) p.P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
   l4 : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).a119] (Returns []) p.P3
+        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW]
+      (Returns []) p.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   dv : (hm fs fp iv s w).nd = 1 →
-    CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).a119]
+    CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w)
+      [(hm fs fp iv s w).tabsW]
       (Returns (hm fs fp iv s w).daR) p.Pd b.Bd
   l5 : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
@@ -270,7 +273,7 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
         (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-          (hm fs fp iv s w).et * word 133823759239872512 0] (Returns []) p.Pa b.Ba
+          (hm fs fp iv s w).tabsW] (Returns []) p.Pa b.Ba
 
 end
 end LeanVM.Guest.B1.Main

@@ -38,7 +38,7 @@ it lays every column out from its group's base, `g_squares[g^κ]` apart.
 
 The expansion is `cpPre` (`cpFound`, by kernel evaluation): the eight loads, the groups
 (`cpGroup`), the order hint, rank `0` (`cpRank0`) and ranks `1 .. 8` (`cpRank`, from value
-`132 + 18·r`), the columns (`cpCols`) and the returns.
+`131 + 18·r`), the columns (`cpCols`) and the returns.
 
 The keys: with `K·g^c₀ = g^(κ·RANK_STRIDE)` per group, `K_prev = g^(e+1)·K` multiplies out to
 `κ_prev·RANK_STRIDE + c₀ = κ·RANK_STRIDE + c₀_prev + e + 1` over small naturals, so `κ` does not increase along the
@@ -61,8 +61,8 @@ abbrev w33 : E := word 8589934592 0
 /-- `g^8`, the range check against `N_COL_GROUPS = 9`. -/
 abbrev w8 : E := word 256 0
 
-/-- `g^8431`, the range check against `RANK_KEY_BOUND = 34·RANK_STRIDE`. -/
-abbrev wRankBound : E := word 10292976950639241773 0
+/-- `g^8975`, the range check against `RANK_KEY_BOUND = 34·RANK_STRIDE`. -/
+abbrev wRankBound : E := word 9414953302798063670 0
 
 /-- `INV_GEN`. -/
 abbrev wInvGen : E := word 9223372036854775821 0
@@ -72,10 +72,10 @@ theorem word_g8 : word 256 0 = ofK (Parameters.addressOfIndex 8) := by
   show ofK (K.ofBits 256) = ofK (Parameters.addressOfIndex 8)
   rw [show K.ofBits 256 = Parameters.addressOfIndex 8 by decide +kernel]
 
-theorem word_gRankBound : word 10292976950639241773 0 = ofK (Parameters.addressOfIndex 8431) := by
+theorem word_gRankBound : word 9414953302798063670 0 = ofK (Parameters.addressOfIndex 8975) := by
   rw [word_eOfNat]
-  show ofK (K.ofBits 10292976950639241773) = ofK (Parameters.addressOfIndex 8431)
-  rw [show K.ofBits 10292976950639241773 = Parameters.addressOfIndex 8431 by decide +kernel]
+  show ofK (K.ofBits 9414953302798063670) = ofK (Parameters.addressOfIndex 8975)
+  rw [show K.ofBits 9414953302798063670 = Parameters.addressOfIndex 8975 by decide +kernel]
 
 theorem wInvGen_mul_gen : wInvGen * gen = 1 := by
   rw [show gen = ofK (K.ofBits 2) from rfl,
@@ -125,7 +125,7 @@ def cpZ (gi : ℕ) : ℕ := if cpC0 gi = 0 then cpQ gi + 6 else cpQ gi + 8
 def cpCh (gi : ℕ) : List Bool :=
   [[true, false], [], [], [true, false, true, true, false], [true, false, true, true, false],
     [true, false, true, false], [true, false, true, false, true], [true, false, true, false, true],
-    [true, false, true, false, true, true, false]].getD gi []
+    [true, true, true, true, true, false]].getD gi []
 
 /-- An addition chain from value `v0`. -/
 def cpChain (v0 : ℕ) (bs : List Bool) : List Stmt :=
@@ -168,7 +168,7 @@ def cpSizeS (gi : ℕ) : List Stmt :=
 /-- Group `gi`: its `g^κ`, key and size. -/
 def cpGroup (gi : ℕ) : List Stmt := cpKapS gi ⧺ cpRcS gi ⧺ cpKeyS gi ⧺ cpSizeS gi
 
-/-- Rank `0`, values `139 .. 149`. -/
+/-- Rank `0`, values `138 .. 148`. -/
 def cpRank0 : List Stmt :=
   [.atom (.load (.n (val% «certify_placement» "gi@1")) (.n (val% «certify_placement» "group_order")) 0), .atom (.const (.n (val% «certify_placement» "s10.u0.s1#0")) w8),
     .atom (.rangeCheck (.n (val% «certify_placement» "gi@1")) (.n (val% «certify_placement» "s10.u0.s1#1")) (.n (val% «certify_placement» "s10.u0.s1#2")) (.n (val% «certify_placement» "s10.u0.s1#3")) (.n (val% «certify_placement» "s10.u0.s1#0"))),
@@ -178,14 +178,14 @@ def cpRank0 : List Stmt :=
     .atom (.load (.n (val% «certify_placement» "g_total@1")) (.n (val% «certify_placement» "g_total@1~0")) 0)]
 
 /-- Rank `r`'s group, key, base (the total before it) and total after it, by value number. -/
-def cpRB (r : ℕ) : ℕ := if r = 0 then 139 else 132 + 18 * r
-def cpRK (r : ℕ) : ℕ := if r = 0 then 145 else 138 + 18 * r
-def cpRP (r : ℕ) : ℕ := if r = 0 then 146 else 131 + 18 * r
-def cpRT (r : ℕ) : ℕ := 149 + 18 * r
+def cpRB (r : ℕ) : ℕ := if r = 0 then 138 else 131 + 18 * r
+def cpRK (r : ℕ) : ℕ := if r = 0 then 144 else 137 + 18 * r
+def cpRP (r : ℕ) : ℕ := if r = 0 then 145 else 130 + 18 * r
+def cpRT (r : ℕ) : ℕ := 148 + 18 * r
 
-/-- Rank `r ≥ 1`, from value `B = 132 + 18·r`. -/
+/-- Rank `r ≥ 1`, from value `B = 131 + 18·r`. -/
 def cpRank (r : ℕ) : List Stmt :=
-  let B := 132 + 18 * r
+  let B := 131 + 18 * r
   [.atom (.load (.n B) (.n (val% «certify_placement» "group_order")) r), .atom (.const (.n (B + 1)) w8),
     .atom (.rangeCheck (.n B) (.n (B + 2)) (.n (B + 3)) (.n (B + 4)) (.n (B + 1))),
     .atom (.mul (.n (B + 5)) (.n (val% «certify_placement» "group_key")) (.n B)), .atom (.load (.n (B + 6)) (.n (B + 5)) 0),
@@ -198,7 +198,7 @@ def cpRank (r : ℕ) : List Stmt :=
     .atom (.mul (.n (B + 17)) (.n (B - 1)) (.n (B + 16)))]
 
 /-- Group `gi`'s columns' first value. -/
-def cpD (gi : ℕ) : ℕ := 295 + 2 * gi + cpC0 gi
+def cpD (gi : ℕ) : ℕ := 294 + 2 * gi + cpC0 gi
 
 /-- Group `gi`'s columns: the step `g_squares[g^κ]`, the base, and each column's offset. -/
 def cpCols (gi : ℕ) : List Stmt :=
@@ -247,13 +247,13 @@ theorem cpC0_last : cpC0 9 = nCommittedCols := by decide +kernel
 
 theorem cpC0_mono : ∀ g < 9, cpC0 g ≤ cpC0 (g + 1) := by decide +kernel
 
-theorem cpC0_le : ∀ g < 9, cpC0 (g + 1) ≤ 95 := by decide +kernel
+theorem cpC0_le : ∀ g < 9, cpC0 (g + 1) ≤ 99 := by decide +kernel
 
 /-- `c₀` orders the groups. -/
 theorem cpC0_lt : ∀ a < 9, ∀ b < 9, cpC0 a < cpC0 b → a < b := by decide +kernel
 
 /-- A group's columns share its first column's source and adjustment. -/
-theorem cp_group_const : ∀ g < 9, ∀ c < 95, cpC0 g ≤ c → c < cpC0 (g + 1) →
+theorem cp_group_const : ∀ g < 9, ∀ c < 99, cpC0 g ≤ c → c < cpC0 (g + 1) →
     colKappaSrc c = cpSrc g ∧ colKappaAdj c = cpAdj g := by decide +kernel
 
 theorem cpSrc_lt : ∀ g < 9, cpSrc g < 8 := by decide +kernel
@@ -305,7 +305,7 @@ def CpGroupOk (rd : K → Option E) (σ : Val) (gi : ℕ) : Prop :=
 
 /-- What rank `r ≥ 1` asks of a valuation. -/
 def CpRankOk (rd : K → Option E) (σ : Val) (r : ℕ) : Prop :=
-  let B := 132 + 18 * r
+  let B := 131 + 18 * r
   LoadHolds rd (σ (.n (val% «certify_placement» "group_order"))) r (σ (.n B)) ∧ σ (.n (B + 1)) = w8 ∧
     TbRcHolds rd σ B (B + 2) (B + 3) (B + 4) (B + 1) ∧ σ (.n (B + 5)) = σ (.n (val% «certify_placement» "group_key")) * σ (.n B) ∧
     LoadHolds rd (σ (.n (B + 5))) 0 (σ (.n (B + 6))) ∧ σ (.n (B + 7)) = wRankBound ∧
@@ -415,7 +415,7 @@ def CpFacts (rd : K → Option E) (σ : Val) (r : ℕ) : Prop :=
     (∃ t, LoadHolds rd (σ (.n (val% «certify_placement» "group_size")) * σ (.n (cpRB r))) 0 t ∧
       σ (.n (cpRT r)) = σ (.n (cpRP r)) * t) ∧
     (r = 0 → σ (.n (cpRP r)) = 1) ∧ (1 ≤ r → σ (.n (cpRP r)) = σ (.n (cpRT (r - 1)))) ∧
-    (1 ≤ r → ∃ e < 8432, σ (.n (cpRK (r - 1))) = gen ^ (e + 1) * σ (.n (cpRK r)))
+    (1 ≤ r → ∃ e < 8976, σ (.n (cpRK (r - 1))) = gen ^ (e + 1) * σ (.n (cpRK r)))
 
 section
 variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
@@ -431,28 +431,28 @@ theorem cp_rc34 {σ : Val} {x y t1 t2 k : ℕ} (hk : σ (.n k) = w33)
     h.2.2
 
 theorem cp_rcKey {σ : Val} {x y t1 t2 k : ℕ} (hk : σ (.n k) = wRankBound)
-    (h : TbRcHolds Lm.read σ x y t1 t2 k) : ∃ e < 8432, σ (.n x) = gen ^ e :=
-  tb_rc_sound' hμ Lm (K := 8432) (by omega) (by decide) (by rw [hk]; exact word_gRankBound) h.1
+    (h : TbRcHolds Lm.read σ x y t1 t2 k) : ∃ e < 8976, σ (.n x) = gen ^ e :=
+  tb_rc_sound' hμ Lm (K := 8976) (by omega) (by decide) (by rw [hk]; exact word_gRankBound) h.1
     h.2.1 h.2.2
 
 theorem cpFacts_succ {σ : Val} {r : ℕ} (h : CpRankOk Lm.read σ (r + 1)) :
     CpFacts Lm.read σ (r + 1) := by
   obtain ⟨-, c1, rc0, m5, l6, c7, m8, c9, m10, rc10, m14, l14, m15, l16, m17⟩ := h
-  have eB : cpRB (r + 1) = 132 + 18 * (r + 1) := by
+  have eB : cpRB (r + 1) = 131 + 18 * (r + 1) := by
     simp only [cpRB, Nat.add_one_ne_zero, ↓reduceIte]
-  have eK : cpRK (r + 1) = 132 + 18 * (r + 1) + 6 := by
+  have eK : cpRK (r + 1) = 131 + 18 * (r + 1) + 6 := by
     simp only [cpRK, Nat.add_one_ne_zero, ↓reduceIte]; omega
-  have eP : cpRP (r + 1) = 132 + 18 * (r + 1) - 1 := by
+  have eP : cpRP (r + 1) = 131 + 18 * (r + 1) - 1 := by
     simp only [cpRP, Nat.add_one_ne_zero, ↓reduceIte]; omega
-  have eT : cpRT (r + 1) = 132 + 18 * (r + 1) + 17 := by unfold cpRT; omega
-  have eT' : cpRT (r + 1 - 1) = 132 + 18 * (r + 1) - 1 := by unfold cpRT; omega
+  have eT : cpRT (r + 1) = 131 + 18 * (r + 1) + 17 := by unfold cpRT; omega
+  have eT' : cpRT (r + 1 - 1) = 131 + 18 * (r + 1) - 1 := by unfold cpRT; omega
   unfold CpFacts
   rw [eB, eK, eP, eT, eT']
   refine ⟨cp_rc9 hμ Lm c1 rc0, by rw [← m5]; exact l6, by rw [← m14]; exact l14,
     ⟨_, by rw [← m15]; exact l16, m17⟩, fun h ↦ absurd h (by omega), fun _ ↦ rfl, fun _ ↦ ?_⟩
   obtain ⟨e, he, hq⟩ := cp_rcKey hμ Lm c7 rc10
   refine ⟨e, he, ?_⟩
-  have hy : σ (.n (132 + 18 * (r + 1) + 8)) = gen ^ (e + 1) := by
+  have hy : σ (.n (131 + 18 * (r + 1) + 8)) = gen ^ (e + 1) := by
     rw [pow_succ, ← hq, m10, c9, mul_assoc, wInvGen_mul_gen, mul_one]
   rw [m8, hy]
 
@@ -619,15 +619,15 @@ theorem certify_placement_holds {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage �
     have hb := hπ9 (r + 1) hr
     have k1 := (hKf _ ha).2
     have k2 := (hKf _ hb).2
-    rw [show rankStride = 248 from rfl] at k1 k2
+    rw [show rankStride = 264 from rfl] at k1 k2
     have b1 := (hG _ ha).1
     have b2 := (hG _ hb).1
     have c1 := cpC0_le _ ha
     have c2 := cpC0_le _ hb
     have c1' := cpC0_mono _ ha
     have c2' := cpC0_mono _ hb
-    have heq : gen ^ (κc (cpC0 (π r)) * 248 + cpC0 (π (r + 1))) =
-        gen ^ (e + 1 + κc (cpC0 (π (r + 1))) * 248 + cpC0 (π r)) := by
+    have heq : gen ^ (κc (cpC0 (π r)) * 264 + cpC0 (π (r + 1))) =
+        gen ^ (e + 1 + κc (cpC0 (π (r + 1))) * 264 + cpC0 (π r)) := by
       rw [pow_add, pow_add, pow_add, ← k1, ← k2, hrel]
       ring
     have := tb_gen_pow_inj' (by omega) (by omega) heq

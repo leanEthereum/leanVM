@@ -25,7 +25,7 @@ no_rate, 0)`: a permutation of the zero rate, the pad run's zeros), storing each
 and returns a pointer to the last state.
 
 `vc` computes each deployed function's condition with each permutation's thirteen output cells
-left as words the permutation writes (`KeccakWrites`, the rule `keccakWrites_st` erased), so that
+left as words the permutation writes (`KeccakWrites`, the rule `keccakWrites_all` erased), so that
 each permutation reads five words rather than the whole chain before it: `first` stored, the five
 words loaded through `fs0`, then round by round the permutation of the zero rate over the five
 cells `8..12` of the run before it (`runCap`) and its challenge stored, then the returned run.
@@ -48,12 +48,14 @@ def runCap (ys : List E) : List E := [ys.getD 8 0, ys.getD 9 0, ys.getD 10 0, ys
 theorem keccakWrites_fs (O : KeccakState) (y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 : E) :
     KeccakWrites fsFlags O [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ↔
       [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] = cellsList O := by
-  change (∀ c : Fin 13, _ = cellsOfState O false c) ↔ _
+  change (∀ c : Fin 13, c.val < 13 → _ = cellsOfState O false c) ↔ _
   constructor
   · intro h
     simp only [cellsList, List.cons.injEq, and_true]
-    exact ⟨h 0, h 1, h 2, h 3, h 4, h 5, h 6, h 7, h 8, h 9, h 10, h 11, h 12⟩
-  · intro h c
+    exact ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide),
+      h 5 (by decide), h 6 (by decide), h 7 (by decide), h 8 (by decide), h 9 (by decide),
+      h 10 (by decide), h 11 (by decide), h 12 (by decide)⟩
+  · intro h c _
     rw [h]
     fin_cases c <;> rfl
 
@@ -148,7 +150,7 @@ private theorem spf_holds_6 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 6) (j := idx% «squeeze_point_from__L6»)
     (f := Fn.«squeeze_point_from__L6».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 6 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_7 (rd : Reader) (args rets : List E) :
@@ -156,7 +158,7 @@ private theorem spf_holds_7 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 7) (j := idx% «squeeze_point_from__L7»)
     (f := Fn.«squeeze_point_from__L7».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 7 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_8 (rd : Reader) (args rets : List E) :
@@ -164,7 +166,7 @@ private theorem spf_holds_8 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 8) (j := idx% «squeeze_point_from__L8»)
     (f := Fn.«squeeze_point_from__L8».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 8 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_9 (rd : Reader) (args rets : List E) :
@@ -172,7 +174,7 @@ private theorem spf_holds_9 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 9) (j := idx% «squeeze_point_from__L9»)
     (f := Fn.«squeeze_point_from__L9».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 9 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_10 (rd : Reader) (args rets : List E) :
@@ -180,7 +182,7 @@ private theorem spf_holds_10 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 10) (j := idx% «squeeze_point_from__L10»)
     (f := Fn.«squeeze_point_from__L10».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 10 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_11 (rd : Reader) (args rets : List E) :
@@ -188,7 +190,7 @@ private theorem spf_holds_11 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 11) (j := idx% «squeeze_point_from__L11»)
     (f := Fn.«squeeze_point_from__L11».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 11 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_12 (rd : Reader) (args rets : List E) :
@@ -196,7 +198,7 @@ private theorem spf_holds_12 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 12) (j := idx% «squeeze_point_from__L12»)
     (f := Fn.«squeeze_point_from__L12».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 12 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_13 (rd : Reader) (args rets : List E) :
@@ -204,7 +206,7 @@ private theorem spf_holds_13 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 13) (j := idx% «squeeze_point_from__L13»)
     (f := Fn.«squeeze_point_from__L13».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 13 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_14 (rd : Reader) (args rets : List E) :
@@ -212,7 +214,7 @@ private theorem spf_holds_14 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 14) (j := idx% «squeeze_point_from__L14»)
     (f := Fn.«squeeze_point_from__L14».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 14 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_15 (rd : Reader) (args rets : List E) :
@@ -220,7 +222,7 @@ private theorem spf_holds_15 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 15) (j := idx% «squeeze_point_from__L15»)
     (f := Fn.«squeeze_point_from__L15».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 15 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_16 (rd : Reader) (args rets : List E) :
@@ -228,7 +230,7 @@ private theorem spf_holds_16 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 16) (j := idx% «squeeze_point_from__L16»)
     (f := Fn.«squeeze_point_from__L16».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 16 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_17 (rd : Reader) (args rets : List E) :
@@ -236,7 +238,7 @@ private theorem spf_holds_17 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 17) (j := idx% «squeeze_point_from__L17»)
     (f := Fn.«squeeze_point_from__L17».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 17 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_18 (rd : Reader) (args rets : List E) :
@@ -244,7 +246,7 @@ private theorem spf_holds_18 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 18) (j := idx% «squeeze_point_from__L18»)
     (f := Fn.«squeeze_point_from__L18».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 18 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_19 (rd : Reader) (args rets : List E) :
@@ -252,7 +254,7 @@ private theorem spf_holds_19 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 19) (j := idx% «squeeze_point_from__L19»)
     (f := Fn.«squeeze_point_from__L19».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 19 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_20 (rd : Reader) (args rets : List E) :
@@ -260,7 +262,7 @@ private theorem spf_holds_20 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 20) (j := idx% «squeeze_point_from__L20»)
     (f := Fn.«squeeze_point_from__L20».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 20 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_21 (rd : Reader) (args rets : List E) :
@@ -268,7 +270,7 @@ private theorem spf_holds_21 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 21) (j := idx% «squeeze_point_from__L21»)
     (f := Fn.«squeeze_point_from__L21».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 21 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_22 (rd : Reader) (args rets : List E) :
@@ -276,7 +278,7 @@ private theorem spf_holds_22 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 22) (j := idx% «squeeze_point_from__L22»)
     (f := Fn.«squeeze_point_from__L22».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 22 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_23 (rd : Reader) (args rets : List E) :
@@ -284,7 +286,7 @@ private theorem spf_holds_23 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 23) (j := idx% «squeeze_point_from__L23»)
     (f := Fn.«squeeze_point_from__L23».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 23 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_24 (rd : Reader) (args rets : List E) :
@@ -292,7 +294,7 @@ private theorem spf_holds_24 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 24) (j := idx% «squeeze_point_from__L24»)
     (f := Fn.«squeeze_point_from__L24».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 24 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_25 (rd : Reader) (args rets : List E) :
@@ -300,7 +302,7 @@ private theorem spf_holds_25 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 25) (j := idx% «squeeze_point_from__L25»)
     (f := Fn.«squeeze_point_from__L25».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 25 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_26 (rd : Reader) (args rets : List E) :
@@ -308,7 +310,7 @@ private theorem spf_holds_26 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 26) (j := idx% «squeeze_point_from__L26»)
     (f := Fn.«squeeze_point_from__L26».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 26 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_27 (rd : Reader) (args rets : List E) :
@@ -316,7 +318,7 @@ private theorem spf_holds_27 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 27) (j := idx% «squeeze_point_from__L27»)
     (f := Fn.«squeeze_point_from__L27».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 27 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_28 (rd : Reader) (args rets : List E) :
@@ -324,7 +326,7 @@ private theorem spf_holds_28 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 28) (j := idx% «squeeze_point_from__L28»)
     (f := Fn.«squeeze_point_from__L28».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 28 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_29 (rd : Reader) (args rets : List E) :
@@ -332,7 +334,7 @@ private theorem spf_holds_29 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 29) (j := idx% «squeeze_point_from__L29»)
     (f := Fn.«squeeze_point_from__L29».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 29 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 private theorem spf_holds_30 (rd : Reader) (args rets : List E) :
@@ -340,7 +342,7 @@ private theorem spf_holds_30 (rd : Reader) (args rets : List E) :
   rw [rel_iff_fnSem (coreProgram_find?_at (n := spfName 30) (j := idx% «squeeze_point_from__L30»)
     (f := Fn.«squeeze_point_from__L30».core) (by kernel_rfl) (by decide +kernel))]
   rcases args with _ | ⟨fs0, _ | ⟨first, _ | ⟨point, _ | ⟨_, _⟩⟩⟩⟩ <;>
-    vc [word_zero, word_one, -keccakWrites_st] <;>
+    vc [word_zero, word_one, -keccakWrites_all] <;>
     first | exact spf_iff 30 (by decide) rd rets (by kernel_rfl) | exact Iff.rfl
 
 /-- `squeeze_point_from__L{n}`'s core IR is its meaning, for every deployed `n`. -/

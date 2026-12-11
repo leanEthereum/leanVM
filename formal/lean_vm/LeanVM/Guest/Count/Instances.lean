@@ -137,13 +137,12 @@ theorem mainStatics : B1.Main.MainStatics B2C.fs wSB wSK where
     ls := wSB_totalLe (j := wIdx fn_idx% «list_split») (by decide +kernel)
     l0 := iterK_totalLeOn (j := idx% claim_list_chain_loop0) (by decide +kernel)
     l1 := iterK_totalLeOn (j := idx% claim_list_chain_loop1) (by decide +kernel)
-    l2 := iterK_totalLeOn (j := idx% claim_list_chain_loop2) (by decide +kernel)
-    t0 := wSB_totalLe (j := wIdx fn_idx% «claim_list_tail__L0») (by decide +kernel)
-    t1 := wSB_totalLe (j := wIdx fn_idx% «claim_list_tail__L1») (by decide +kernel) }
-  l25 := iterK_totalLeOn (j := idx% aggregate_claims_loop0) (by decide +kernel)
+    t := wSB_totalLe (j := wIdx fn_idx% «claim_list_tail») (by decide +kernel) }
   l26 := iterK_totalLeOn (j := idx% aggregate_claims_loop1) (by decide +kernel)
   l27 := iterK_totalLeOn (j := idx% aggregate_claims_loop2) (by decide +kernel)
-  bs := wSB_totalLe (j := wIdx fn_idx% «batch_sumcheck__L23») (by decide +kernel)
+  bs := by
+    rw [← fsFast_eq, ← wSBFast_eq]
+    decide +kernel
 
 end
 end LeanVM.Guest.Count

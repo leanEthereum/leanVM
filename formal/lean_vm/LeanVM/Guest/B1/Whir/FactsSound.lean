@@ -173,7 +173,8 @@ theorem open_generic {V : FrameMap}
     · rw [p6] at hr0; rw [← hroot]; exact hr0
     · rw [p7] at hr1; rw [← hroot]; exact hr1
   rw [hlv] at hL hT hLOk
-  have ht0 : PtrOf rd (σ (.n (osHead c).2.sp)) S := by rw [osHead_st]; simp only; rw [p1]; exact hfs
+  have ht0 : SpOf rd σ (osHead c).2 S := by
+    show PtrOf _ _ _; rw [osHead_st]; simp only; rw [p1]; exact hfs
   obtain ⟨xs, recs', gs, fold, T, R', S', hxl, hrd, hrun, -, hag, hrl, hrecs, -, hgl, hfch, hfm, hfl,
     hTr, hTl, hmT, es, hes, hesl, hesr⟩ :=
     osLevels_sound hU hwt' hst' lv0.folds 0 lv0 rest cfg _ _ [] _ root _ S hLOk hin ht0 hL hT

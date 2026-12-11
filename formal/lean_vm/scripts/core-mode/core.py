@@ -428,7 +428,7 @@ DKH = '(by rw [← CoreMode.heapOkC.kc_eq]; decide +kernel)'
 DKH1 = '(by rw [← CoreMode.heapOkC1.kc_eq]; decide +kernel)'
 # the route's checks the kernel decides on their copies (`CoreMode/FrameFast.lean`'s `kernel_copy`)
 KC_ROOTS = ('codeOkK', 'callsBK', 'callsBLK', 'ownOk', 'retVOk', 'bodyCoreK', 'shapeRestK', 'nzrOkK', 'faRetK',
-            'faTailK', 'loopCodeK', 'frameCoreK')
+            'faTailK', 'faCallK', 'loopCodeK', 'frameCoreK')
 
 
 def dk(stmt):
@@ -622,6 +622,14 @@ NZR_K = (f'CoreMode.trieNil cfun.frame.nzr || (CoreMode.keysAll cfun.frame.nzr (
 FARET = ('core_faret', 'CoreMode.faRetOk cfun code.chunks.flatten', 'CoreMode.faRetK cfun code.chunks',
          'CoreMode.faRetOk_of_K %s')
 
+# the frame run cells at calls (`CoreOk.facall`, `HCert.fac`): one walk of the code (`CoreMode.faCallK`)
+FACALL = ('core_facall', 'CoreMode.faCallOk cfun code.chunks.flatten', 'CoreMode.faCallK cfun code.chunks',
+          f'CoreMode.faCallOk_of_K {LEN} %s')
+
+
+# a loop helper's frame run cells guaranteed at return (`CoreMode.LoopOkC.fas`)
+LOOP_FAS = '(cfun.H.fas.isEmpty || !cfun.H.sig.postPR.isEmpty && CoreMode.faIn cfun.fn.body cfun.H.fas)'
+
 
 # set by `checks`: each function's proof of `bodyCore` (`core_body`), qualified
 BODY = {}
@@ -637,18 +645,19 @@ def checks(k, j, frame, heap, split=False, pre=()):
     parts = [*pre, *sigp, ('core_retv', '(cfun.hc || CoreMode.retVOk cfun funC.sig)'), *codep]
     if not whole:
         # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_preK`)
-        parts += [('core_nzrc', nzr, NZR_K, f'CoreMode.nzrOk_of_preK {NZR_N} %s'), FARET]
+        parts += [('core_nzrc', nzr, NZR_K, f'CoreMode.nzrOk_of_preK {NZR_N} %s'), FARET, FACALL]
     m, refs = merged(k, parts)
     if whole:
         m += thm(k, 'core_frame', f'{FRAME_K} = true')
-        refs = {**refs, 'core_nzrc': f'{FRAME_S}.2.1', 'core_faret': f'{FRAME_S}.2.2.1'}
+        refs = {**refs, 'core_nzrc': f'{FRAME_S}.2.1', 'core_faret': f'{FRAME_S}.2.2.1',
+                'core_facall': f'({FRAME_S}.2.2.2.2 {LEN})'}
     BODY[k] = re.sub(r'\bcore_all\b', f'Fn.«{k}».core_all', refs.get('core_body', f'Fn.«{k}».core_body'))
     return (m + sig + code +
             thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
                 f'Mode.fnSpecC_of\n  {{ heap := {heap}, pair := pair_ok, frame := {frame}, sig := core_sig, retv := core_retv, '
                 f'shape := core_shape, calls := core_calls, jtd := core_jtd, fsig := rfl, fsigs := rfl, fmain := {DK}, '
                 f'fhalt := {DK}, xhalt := {DK}, fentry := rfl, flen := {LEN}, xentry := {DK}, dhints := rfl, {common(k)}, '
-                f'faret := core_faret, nzrc := core_nzrc }}', {**shape, **refs})))
+                f'faret := core_faret, nzrc := core_nzrc, facall := core_facall }}', {**shape, **refs})))
 
 
 def dsp_arg(k):
@@ -697,7 +706,7 @@ def heap_proof(k):
         return 'heap_okW'
     sp = callc.split_of(k)
     if sp:
-        arms = 'CoreMode.selArmsOk_nil'
+        arms = 'rfl'
         for r in reversed(range(sp[1])):
             prf = f'Fn.«{k}».Arm{r}.heap_okW' if heap_win_arm(k, r) else DKH1
             arms = f'(CoreMode.selArmsOk_cons {prf}\n    {arms})'
@@ -743,16 +752,24 @@ def cfun_lc(k, j, frame):
               ('rdFree', 'loop_rd', '(cfun.H.sig.postPR.isEmpty || CoreMode.stmtsAll CoreMode.rdFree cfun.fn.body)'),
               ('cptr', 'loop_cptr', 'CoreMode.stmtsAll (CoreMode.calleePtrOk cfun) cfun.fn.body'),
               ('gtail', 'loop_gtail', 'CoreMode.tailG cfun'),
+              # frame run cells guaranteed at return only beside a pointer run, each within its run (`faIn`)
+              ('fas', 'loop_fas', LOOP_FAS),
               # its residual divisors' absence first, else their one walk over the code (`nzrOk_of_preK`)
               ('nzrc', 'loop_nzrc', 'CoreMode.nzrOk cfun funC.res code.chunks.flatten', f'({NZR_K})',
                f'CoreMode.nzrOk_of_preK {NZR_N} %s'),
+              # the frame run cells guaranteed at its return: one walk (`faRetK`)
+              ('fret', 'loop_fret', 'CoreMode.faRetOk cfun code.chunks.flatten', 'CoreMode.faRetK cfun code.chunks',
+               'CoreMode.faRetOk_of_K %s'),
               # its frame runs' cells at its tail call, where it has a semantic contract: one walk (`faTailK`)
               ('fat', 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten', 'CoreMode.faTailK cfun code.chunks',
-               f'CoreMode.faTailOk_of_K {LEN} %s')]
+               f'CoreMode.faTailOk_of_K {LEN} %s'),
+              # the frame run cells at its calls, its tail call's included: one walk (`faCallK`)
+              ('facall', 'loop_facall', 'CoreMode.faCallOk cfun code.chunks.flatten', 'CoreMode.faCallK cfun code.chunks',
+               f'CoreMode.faCallOk_of_K {LEN} %s')]
     inplace = k in BIG
     whole = frame_whole(frame)
     if whole:
-        fields = [f for f in fields if f[0] not in ('nzrc', 'fat')]
+        fields = [f for f in fields if f[0] not in ('nzrc', 'fret', 'fat', 'facall')]
     parts = [('loop_sig', 'CoreMode.sigOkLP funC.sig hcert.sig core.params.length (CoreMode.tailPass core.body) cfun.gl cfun.xpre'),
              # the code by one walk of its chunks (`CoreMode.loopCodeK`)
              ('loop_code', 'CoreMode.loopCodeC cfun code.chunks.flatten', 'CoreMode.loopCodeK cfun code.chunks',
@@ -766,14 +783,15 @@ def cfun_lc(k, j, frame):
     codek = thm(k, 'loop_codeK', f'{ck} = true') if inplace else ''
     m, refs = merged(k, parts, 'loop_all')
     if whole:
-        fld['nzrc'], fld['fat'] = f'{FRAME_S}.2.1', f'({FRAME_S}.2.2.2 {LEN})'
+        fld['nzrc'], fld['fret'], fld['fat'] = f'{FRAME_S}.2.1', f'{FRAME_S}.2.2.1', f'({FRAME_S}.2.2.2.1 {LEN})'
+        fld['facall'] = f'({FRAME_S}.2.2.2.2 {LEN})'
         codek += thm(k, 'core_frame', f'{FRAME_K} = true')
     return (cfun_def(k, j, f'[], csigs, {dsp_arg(k)}, false, [], {callc.gl_lean(k)}'),
             thm(k, 'heap_okC', HSPEC, heap_spec(k, DK)) + m + codek +
             (thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun', inline(
                  f'CoreMode.fnSpecC_of_loopC\n  {{ heap := heap_okC, body := {fld["body"]}, tgt := {fld["tgt"]}, '
                  f'jtd := {fld["jtd"]}, calls := {fld["calls"]}, top := {fld["top"]}, rdFree := {fld["rdFree"]}, '
-                 f'cptr := {fld["cptr"]}, ders := rfl, gw := rfl, fas := rfl, fat := {fld["fat"]}, code := loop_code, fsigs := rfl, '
+                 f'cptr := {fld["cptr"]}, ders := rfl, gw := rfl, fas := {fld["fas"]}, fret := {fld["fret"]}, fat := {fld["fat"]}, facall := {fld["facall"]}, code := loop_code, fsigs := rfl, '
                  f'gtail := {fld["gtail"]}, nzrc := {fld["nzrc"]}, {loop_tail(k, frame)} }}', refs))))
 
 
@@ -999,18 +1017,25 @@ def loop_long(k, j, frame):
                f'Exec.guest_fetches Fn.«{k}».code_mem')
     out += thm(k, 'loop_small', f'∀ i (hi : i < {code}.length), CoreMode.SmallOps {code}[i]',
                f'Mode.smallOps_of (CoreMode.offSmall_of_mem (f := code) Fn.«{k}».code_mem)')
+    out += thm(k, 'loop_fas', f'{LOOP_FAS} = true')
     f = '(CoreMode.loopFields_of_wins loop_wins)'
     if frame_whole(frame):
         out += thm(k, 'core_frame', f'{FRAME_K} = true')
-        out += thm(k, 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten = true', f'{FRAME_S}.2.2.2 {LEN}')
+        out += thm(k, 'loop_fret', 'CoreMode.faRetOk cfun code.chunks.flatten = true', f'{FRAME_S}.2.2.1')
+        out += thm(k, 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten = true', f'{FRAME_S}.2.2.2.1 {LEN}')
+        out += thm(k, 'loop_facall', 'CoreMode.faCallOk cfun code.chunks.flatten = true', f'{FRAME_S}.2.2.2.2 {LEN}')
     else:
+        out += thm(k, 'loop_fret', 'CoreMode.faRetOk cfun code.chunks.flatten = true',
+                   f"CoreMode.faRetOk_of_K {dk('CoreMode.faRetK')}")
         out += thm(k, 'loop_fat', 'CoreMode.faTailOk cfun code.chunks.flatten = true',
                    f"CoreMode.faTailOk_of_K {LEN} {dk('CoreMode.faTailK')}")
+        out += thm(k, 'loop_facall', 'CoreMode.faCallOk cfun code.chunks.flatten = true',
+                   f"CoreMode.faCallOk_of_K {LEN} {dk('CoreMode.faCallK')}")
     return out + thm(k, 'fnSpecC', f'Mode.FnSpecC {K} cfun',
                      'CoreMode.fnSpecC_of_loopC\n  { heap := heap_okC, '
                      f'body := {f}.1, calls := {f}.2.1, top := {f}.2.2.1, rdFree := {f}.2.2.2.1, cptr := {f}.2.2.2.2.1, '
                      f'tgt := {f}.2.2.2.2.2.2.1, jtd := {f}.2.2.2.2.2.2.2.1, shape := {f}.2.2.2.2.2.2.2.2, '
-                     'ders := rfl, gw := rfl, fas := rfl, fat := loop_fat, code := loop_code, fsigs := rfl, gtail := loop_gtail, nzrc := CoreMode.nzr_of_wins loop_wins, '
+                     'ders := rfl, gw := rfl, fas := loop_fas, fret := loop_fret, fat := loop_fat, facall := loop_facall, code := loop_code, fsigs := rfl, gtail := loop_gtail, nzrc := CoreMode.nzr_of_wins loop_wins, '
                      f'pair := {"pair_okP" if align_ctx(k)[1] == "alignCtxP" else "pair_ok"}, '
                      f'frame := {"⟨loop_env, loop_arms, frameAcc⟩" if frame.startswith("⟨") else frame}, sig := loop_sig, sigE := rfl, fsig := rfl, '
                      'fentry := rfl, flen := loop_flen, xentry := loop_xentry, xlen := loop_xlen, dhints := rfl, '
@@ -1233,6 +1258,7 @@ def main(check=False):
         base = 'LeanVM.Guest.CoreMode.Gen.«%s»' % p
         mod = f'{base}.Core'
         data = ('import all LeanVM.Guest.Data.Functions\nimport all Statement.Data.AdviceHints\n'
+                'import all LeanVM.Guest.CoreMode.Gen.FrameTab\n'
                 'meta import LeanVM.Guest.Packed.NatLit\nmeta import LeanVM.KernelRfl\n\nset_option Elab.async false\n')
         pub = lambda ms: ''.join('public import %s\n' % m for m in sorted(ms))
         tac = lambda t: 'import Mathlib.Tactic.IntervalCases\n' if 'interval_cases' in t else ''
@@ -1366,7 +1392,7 @@ def main(check=False):
             # each its own declaration, its own heartbeats
             hx = f'Fn.«{k}».alignCtxEq' if k in LONG and align_ctx(k)[1] == 'alignCtxP' else 'rfl'
             decls.append(f'theorem cfOk{i} : CoreMode.CfOk Fn.«{k}».cfun := CoreMode.cfOk_of_tie (by decide) Fn.«{k}».tie '
-                         f'rfl rfl {hx} {hb}\n')
+                         f'rfl rfl {hx} (by kernel_rfl) {hb}\n')
             oks.append(f'cfOk{i}')
         chain = 'List.forall_mem_nil _'
         for q in reversed(oks):

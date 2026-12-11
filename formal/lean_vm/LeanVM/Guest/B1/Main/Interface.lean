@@ -245,15 +245,20 @@ noncomputable def nDirect (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[
 noncomputable def dvClaim (σ : Val) : DaClaim :=
   ⟨digestOfCells (σ (.n (val% «main» "root_0"))) (σ (.n (val% «main» "root_1"))), σ (.n (val% «main» "z"))⟩
 
-/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`. -/
+/-- `main`'s window table `tabs = g_squares · g^WIN_TAB_AT` (`exponent_tables`' bit windows), which
+the compiler computes again at each of its uses. -/
+def tabsW (σ : Val) : E := σ (.n (val% «main» "g_squares")) * word 133823759239872512 0
+
+/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`, `tabs`. -/
 def l2Args (σ : Val) : List E :=
-  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))]
+  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table")),
+    tabsW σ]
 
 /-- `main_loop3`'s arguments after its counter: `n_raw_s`, `lean_sphincs_slots`, `sp_cover`,
-`n_raw_x`, `lean_sphincs_table`, `byte_bits`. -/
+`n_raw_x`, `lean_sphincs_table`, `tabs`. -/
 def l3Args (σ : Val) : List E :=
   [σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")),
-    σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table"))]
+    σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), tabsW σ]
 
 /-! ## The functions, found -/
 

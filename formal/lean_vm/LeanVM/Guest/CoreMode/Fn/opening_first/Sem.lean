@@ -83,7 +83,7 @@ template over the rows' functions `row` (contract `l0RowSem`, none of them itsel
 `oqFirstSem pd`, whose runs exempt at entry are the run before's windows at its two ghost words, none at return,
 whose frame run cells are guaranteed at return (`faNeed`); given that a marked query with none below it is its own
 (`hF`). -/
-theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd.read = L.read) {s : Oq} (hpd : s.pd ≤ 24)
+theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read) {s : Oq} (hpd : s.pd ≤ 24)
     {row : List FnId} {Cf : CFun}
     (hbody : Cf.fn.body = oqFirstT s row) (hpar : Cf.fn.params = oqFirstParams)
     (hsm : Cf.sm Cf.fn.id = some (oqFirstSem s.pd)) (hrow : ∀ f ∈ row, Cf.sm f = some l0RowSem)

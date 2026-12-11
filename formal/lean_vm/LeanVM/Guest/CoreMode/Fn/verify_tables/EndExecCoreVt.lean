@@ -115,7 +115,7 @@ theorem vt_addr_eq {σ : Core.Val} {B v e : ℕ} (h : σ (.n v) = gen ^ e) :
 
 /-- `verify_tables`' sides, as numbers. -/
 theorem vtSides_eq : CoreMode.vtSides =
-    [((List.range 9).map (CoreMode.vtRvC 104), 0, 9), ((List.range 6).map (CoreMode.vtRvC 386), 18, 24)] := by
+    [((List.range 9).map (CoreMode.vtRvC 103), 0, 9), ((List.range 6).map (CoreMode.vtRvC 405), 18, 24)] := by
   decide +kernel
 
 /-- **`verify_tables`' buffers through its hinted order** (`vtPerm`) at an honest instance, given its precondition

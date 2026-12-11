@@ -381,7 +381,7 @@ noncomputable def insK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC)
     (fun o k0 k1 ↦ iSet Fn run i c pend A o k0 k1)
     (fun a o d m ↦ iDeref Fn sb ob run i c pend A a o d m)
     (fun x d f ↦ iJump Fn run i c pend A x d f)
-    (fun _ _ _ _ _ _ _ _ _ _ _ _ ↦ iKeccak Fn run i c pend A ins)
+    (fun _ _ _ _ _ _ _ _ _ _ _ ↦ iKeccak Fn run i c pend A ins)
 
 /-- The residuals at offset `i`, then the instruction. -/
 noncomputable def nzrK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction)
@@ -389,12 +389,21 @@ noncomputable def nzrK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC)
   Option.casesOn (motive := fun _ ↦ FRes) (getF Fn.nzr i) (insK Fn sb ob run i c ins pend A)
     fun os ↦ forceK (addNzs A os) (insK Fn sb ob run i c ins pend)
 
-/-- The hints `hs` at offset `i`, then the rest. -/
+/-- `freshF`. -/
+noncomputable def freshK (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : Bool :=
+  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) fun _ _ _ _ _ _ _ out _ _ f ↦
+      Option.casesOn (motive := fun _ ↦ Bool) f.place true fun _ ↦
+        (bhas A.w out ||! bhas Fn.fresh out) &&! (bhas A.w (Nat.succ out) ||! bhas Fn.fresh (Nat.succ out))
+
+/-- A placed `KECCAK`'s fresh cells (`freshK`), the hints `hs` at offset `i`, then the rest. -/
 noncomputable def offK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction)
     (pend : FPend) (hs : List Hint) (A : FSt) : FRes :=
-  List.casesOn (motive := fun _ ↦ FRes) hs (nzrK Fn sb ob run i c ins pend A) fun h t ↦
-    Option.casesOn (motive := fun _ ↦ FRes) (stepHintsF A (h :: t)) none fun A ↦
-      forceK A (nzrK Fn sb ob run i c ins pend)
+  bif! freshK Fn A ins then
+    List.casesOn (motive := fun _ ↦ FRes) hs (nzrK Fn sb ob run i c ins pend A) fun h t ↦
+      Option.casesOn (motive := fun _ ↦ FRes) (stepHintsF A (h :: t)) none fun A ↦
+        forceK A (nzrK Fn sb ob run i c ins pend)
+  else none
 
 /-- `hintsC`. -/
 noncomputable def hintsK (c : HC) (pc : ℕ) : List Hint :=

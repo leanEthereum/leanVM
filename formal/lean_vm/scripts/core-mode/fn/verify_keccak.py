@@ -7,13 +7,16 @@ the stream (`ST_LOOPS`); its counts."""
 # its callees' runs (`der`)
 FEATURES = {'verify_keccak': [{'postQ', 'hv', 'der'}]}
 
-from sigseed import sig, cell, num, ex, run, stream
+from sigseed import sig, cell, num, ex, run, prun, stream
 import fnrules
 from fnrules import val, lean_def
 
 # the output and input words' weights `verify_shift` writes, a round record's words
 WEIGHTS = fnrules.guest_const('KECCAK_OUT_WORDS') + fnrules.guest_const('KECCAK_IN_WORDS')
 SLOTS = fnrules.guest_const('OPEN_SLOTS')
+# a round record's sponge slot (a pointer to the sponge), and the sponge's cells past it (`sigc.SPONGE_CELLS`)
+RFS, _SP = fnrules.guest_const('ROUND_FS'), range(8, fnrules.guest_const('KECCAK_STATE'))
+_FS = run(cell(RFS, [(2, SLOTS), (4, 1)]), num(0), num(1), 1, 0)
 # the pack coordinates of `rho` it reads, the slot coordinates it writes past `z_vals·tau_g`, the slices
 PACK_LOG = fnrules.guest_const('KECCAK_PACK_LOG')
 SLOT_LOG = fnrules.guest_const('QKECCAK_SLOT_LOG')
@@ -43,15 +46,16 @@ CONTRACTS = {
         postR=[run(cell(0, [(9, 1)]), num(0), ex(4, SLOT_LOG), 1, 0), run(cell(0, [(10, 1)]), num(0), num(SLICES), 1, 0)]),
     # its loop `(x, N, rounds, tabs, z_pack, last_point, point)` over the pack coordinates past the first `PACK_LOG`: the
     # round at `x` from the record `rounds·x^SLOTS`, up to `N = pack_g`, two words past the record's cursor (its caller's
-    # stream, `ST_LOOPS`); it writes `z_pack·x` and the next record
+    # stream, `ST_LOOPS`); it writes `z_pack·x` and the next record; each record's sponge slot has the sponge's cells past it
     'verify_keccak_loop0': sig(
         range(9), 9, [],
         pre=[cell(k, [(2, SLOTS), (4, 1)]) for k in range(SLOTS)],
         preR=[run(cell(0, [(7, 1)]), ex(2), ex(3), 1, 0), run(cell(0, [(8, 1)]), ex(2), ex(3), 1, 0),
-              '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + VK_STREAM)],
+              '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + VK_STREAM), _FS],
         term=['(%s, %s)' % (ex(2), ex(3))],
         postL=[run(cell(0, [(6, 1)]), ex(2), ex(3), 1, 0)] +
-        [run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + f) for f in range(SLOTS)]),
+        [run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + f) for f in range(SLOTS)],
+        preP=[prun(_FS, _SP)], postLP=[prun(run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + RFS), _SP)]),
 }
 
 CAPE = 2 ** 62
@@ -161,7 +165,7 @@ def arg_bound(k, x):
 # counted within a ratio of its subtree's words (`verify_sub`'s `vsCountT`) and its ratios checked (`Count/RatioV`):
 # order, Lean name. Its words bound at `τ <= 28` (`vkBound`, the most at `τ = 26`): its frame, its buffers, its
 # callees' words certificates (`Memory/GuestWords`), its loop's `τ - 3` frames
-RATIO_WORDS = {'verify_keccak': 36490}
+RATIO_WORDS = {'verify_keccak': lambda C, n: C.fs(n) + 431 + 45321}
 RATIOV = {'verify_keccak': (1, 'Vk')}
 
 # a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0) (`sigc.SPONGE`)

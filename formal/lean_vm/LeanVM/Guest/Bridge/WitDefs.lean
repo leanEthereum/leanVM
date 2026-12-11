@@ -89,13 +89,13 @@ noncomputable def witDestK (X : AlignCtx) (n : ℕ) (d : Dest) : Bool :=
 noncomputable def witHintK (X : AlignCtx) (n : ℕ) (h : Core.Hint) : Bool :=
   Core.Hint.rec (motive := fun _ ↦ Bool) (fun _ d ↦ witDestK X n d) (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true)
     (fun _ _ _ _ _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
-    (fun _ _ ↦ true) (fun _ _ ↦ true) (fun _ ↦ true) h
+    (fun _ _ ↦ true) (fun _ _ ↦ true) h
 
 /-- **`witAtomOk` by the recursor**, for the kernel. -/
 noncomputable def witAtomK (X : AlignCtx) (n : ℕ) (a : Atom) : Bool :=
   Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
-    (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true) (witHintK X n) (fun _ _ ↦ true) a
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (witHintK X n) (fun _ _ ↦ true) a
 
 /-- **Compiled function `j`'s witness hints pass the data check.** -/
 def WitJ (j : ℕ) : Prop := witChk (ctxOf j) (B2C.fsN j) (coreOf j).body = true

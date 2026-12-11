@@ -62,10 +62,11 @@ where generalizing would tell apart two terms that are one word of the body, `vc
 without generalizing (`trace.vc` says so).
 
 A `KECCAK`'s flags, `KeccakFlags.ofBits` of literal bits, are evaluated (`reduceKeccakFlags`),
-and its relation rewritten by `Vc.lean`'s rules: no hinted value where the flags hint none
-(`keccak_exists_of_free`), a plain block's input the state its cells hold (`keccakHolds_plain`),
-and its written cells' words substituted (`keccakWrites_st`, `keccakWrites_cells`,
-`keccakWrites_sw`), so a chain of permutations is a deep word.
+and its relation rewritten by `Vc.lean`'s rules: its input the state its state cells hold, both
+slots zero (`keccakHolds_plain`), or under `val` the state `valCells` hold (`keccakHolds_val`), and
+its written cells' words substituted (`keccakWrites_one`, `keccakWrites_two`, `keccakWrites_all`),
+so a chain of permutations is a deep word; a placed write stays an equation of bytes
+(`keccakWrites_placed`).
 
 The auxiliary declarations bind a cut's variables, the goal's let-variables with their values, so a
 let-variable may stand anywhere in the goal (the function, a statement, an argument, `rets`, a
@@ -79,14 +80,11 @@ public section
 namespace LeanVM.Guest.Core.VcTactic
 
 open Lean Meta LeanVM.Semantics in
-/-- `KeccakFlags.ofBits b` is `⟨b, rfl⟩` when `b` is a valid combination, by evaluation: the flags
-the generated code writes, whose fields then reduce. -/
-dsimproc reduceKeccakFlags (KeccakFlags.ofBits _) := fun e ↦ do
-  let_expr KeccakFlags.ofBits b := e | return .continue
-  let valid ← whnfD (mkApp (mkConst ``KeccakFlagBits.valid) b)
-  unless valid.isConstOf ``Bool.true do return .continue
-  return .done (mkApp2 (mkConst ``KeccakFlags.mk) b
-    (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true)))
+/-- `KeccakFlags.ofBits b h` is `⟨b, h⟩`: the flags the generated code writes, whose fields then
+reduce. -/
+dsimproc reduceKeccakFlags (KeccakFlags.ofBits _ _) := fun e ↦ do
+  let_expr KeccakFlags.ofBits b h := e | return .continue
+  return .done (mkApp2 (mkConst ``KeccakFlags.mk) b h)
 
 end LeanVM.Guest.Core.VcTactic
 
@@ -394,13 +392,20 @@ partial def assemble (ρ₀ ρ : Expr) (fvars values leaves : Array Expr) (rests
         return (.forallE n pd pb bi, mkAppN (mkConst ``imp_congr) #[inst d, inst b, pd, pb, hd, hb])
     | _ => throwError "vc: a block or the rest of the body under{indentExpr e}"
 
-/-- The terms of `e` that are words of the table and not variables in the body, outermost first;
-`none` if two of them are one term of the body. -/
+/-- The zero word, `0` or `word 0 0`: a word of the table `vc` keeps in place, so that a
+`KECCAK`'s zero slots read zero (`word_zero_eq_zero`). -/
+def isZeroWord (e : Expr) : Bool :=
+  (e.isAppOfArity ``OfNat.ofNat 3 && (e.getArg! 1).rawNatLit? == some 0) ||
+    (e.isAppOfArity ``LeanVM.Guest.word 2 && e.appFn!.appArg!.nat? == some 0 && e.appArg!.nat? == some 0)
+
+/-- The terms of `e` that are words of the table and not variables in the body, outermost first,
+the zero word apart (`isZeroWord`); `none` if two of them are one term of the body. -/
 partial def wordsIn (vals : Vals) (e : Expr)
     (acc : Array Expr × Std.HashMap Expr Expr := (#[], {})) :
     Option (Array Expr × Std.HashMap Expr Expr) :=
   let w := vals.inBody e
-  if vals.terms.contains w then
+  if isZeroWord e then some acc
+  else if vals.terms.contains w then
     match acc.2[w]? with
     | some e' => if e' == e then some acc else none
     | none => some (acc.1.push e, acc.2.insert w e)
@@ -595,9 +600,9 @@ syntax (name := vcTac) "vc"
     true_and, and_assoc, false_and, and_false, exists_false, false_implies, implies_true,
     true_implies, not_false_eq_true, or_false, List.cons.injEq, List.length_cons, List.length_nil,
     List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, reduceCtorEq,
-    Nat.reduceAdd, ↓reduceIte, reduceKeccakFlags, LeanVM.Semantics.KeccakFlagBits.free, Value.Keccak.plainFlags,
-    keccakOutCount, keccak_exists_of_free, keccakHolds_plain, keccakWrites_st, keccakWrites_cells,
-    keccakWrites_sw, Value.Keccak.withImmediate_zero, List.getD_cons_zero, List.getD_cons_succ,
+    Nat.reduceAdd, ↓reduceIte, reduceKeccakFlags, LeanVM.Semantics.KeccakFlagBits.written,
+    keccakOutCount, keccakHolds_plain, keccakHolds_val, keccakWrites_one, keccakWrites_two,
+    keccakWrites_all, keccakWrites_placed, word_zero_eq_zero, List.getD_cons_zero, List.getD_cons_succ,
     Bool.false_eq_true, Option.isNone_none, Option.isNone_some, Bool.not_false, Bool.not_true,
     Bool.and_true, Bool.true_and, Bool.or_false, Bool.false_or, exists_const, $rules,*])
   let { ctx, simprocs, .. } ← mkSimpContext simpStx (eraseLocal := false)

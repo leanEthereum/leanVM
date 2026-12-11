@@ -69,7 +69,6 @@ def compiles (loc : ℕ → ℕ) : Core.Hint → Prover.Exec.Hint → Bool
   | .alloc d n, .alloc p n' => loc d.idx == p && n == n'
   | .allocDyn d n, .allocDyn p n' => loc d.idx == p && loc n.idx == n'
   | .allocDyn d _, .alloc p _ => loc d.idx == p
-  | .keccakFree s, .keccakFree s' => s == s'
   | _, _ => false
 
 /-- The cells a function's frame holds beyond its core values: its fixed cells, its call sites'
@@ -85,7 +84,7 @@ def coreFlow : Core.Hint → Bool
 /-- An ISA hint the frame's flow carries: a witness or computed one. -/
 def isaFlowHint : Prover.Exec.Hint → Bool
   | .witnessStack .. | .witnessHeap .. | .log2Ceil .. | .bitDecompose .. | .bitDecomposeExp ..
-  | .windowsExp .. | .digitDecomposeExp .. | .fieldLimbs .. | .inverse .. | .keccakFree .. => true
+  | .windowsExp .. | .digitDecomposeExp .. | .fieldLimbs .. | .inverse .. => true
   | _ => false
 
 /-- A block's leading atoms, and the statements after them. -/

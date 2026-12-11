@@ -20,16 +20,16 @@ the sentinel after the three instructions, and three blocks run in frames disjoi
 program's own, each a loop ending in a `JUMP` back to its first instruction: one `XOR`, one
 `DEREF`, one `KECCAK`. The `KECCAK` row is a block in the even layout, the first permutation of
 the executor test `keccak_permutes_in_both_layouts` (`cpu/mod.rs` at leanVM `4af2cddd`): the nine
-message cells `a, b, a, b` (the first four `m` operands aliasing one another), the padding's first
+message cells `a, b, a, b` (the four `m` operands aliasing one another), the padding's first
 byte `0x01`, three zero cells, and `b8 = (0x8000000000000000, 0x5555)` whose high limb holds no lane
-in the even layout (the row's fill limb), and four zero capacity cells; it writes both output
-cells, the output words of the pinned verifier's `keccak_f` (computed outside Lean, as in
+in the even layout (the row's fill limb), four zero capacity cells and two zero value slots; it
+writes two output cells, the output words of the pinned verifier's `keccak_f` (computed outside Lean, as in
 the table and execution tests). The ensemble's eight tables are the witness's: the six opcode
 tables, the memory block and the bytecode block.
 The statement accepts rows that are not steps of the run as long as the state pair balances (Prop.
 6.1: one walk from the initial to the final registers, and closed walks), and the fixture exercises
 that. The thirty-two-slot program `walkProg` runs four steps from `(1, 1)` to `(g^31, 1)`
-(`walk_run`, a `ValidExecution` whose hinted values hold the closed walk's `KECCAK`), and its
+(`walk_run`, a `ValidExecution`), and its
 honest witness `walkW kOut 1 g memCnt` at the memory
 size `2^16` satisfies every conjunct of
 `SatisfiedBy` (`walk_satisfiedBy`) and represents the trace (`walk_represents`): the completeness
@@ -112,20 +112,14 @@ def kOut : Vector K 35 :=
     K.ofBits 0x3bf8b9358dbfafed, K.ofBits 0x63be3bf8b9358dbf, K.ofBits 0x2a5a30fd63be3bf8,
     K.ofBits 0x2a5a30fd63be, K.ofBits 0x2a5a30fd]
 
-/-- The `KECCAK` row's flags: the even layout, writing both output cells. -/
-def kFlags : KeccakFlags := { w0 := true, w1 := true }
+/-- The `KECCAK` row's flags: the even layout, writing two output cells. -/
+def kFlags : KeccakFlags := { outTwo := true }
 
 /-- The `KECCAK` row's input words (`inputWords`) under `kFlags`'s word: the flags' bits, then the
 lanes' windows. -/
-def kInw : Vector K 41 :=
-  #v[K.ofBits 0x0, K.ofBits 0x1, K.ofBits 0x1, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0xbabe,
-    K.ofBits 0xf00d, K.ofBits 0x0, K.ofBits 0xdf0ad0b0df0ad0b, K.ofBits 0xefcdab8967452301,
-    K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0xf00d0bad0000, K.ofBits 0x10badf00d0bad,
-    K.ofBits 0x0, K.ofBits 0x0]
+def kInw : Vector K 21 :=
+  #v[0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, K.ofBits 0xf00d, 0, K.ofBits 0x10badf00d0bad, 0, 0, 0,
+    0, 0]
 
 /-- The public input `[w(1), w(2)]`. -/
 def mulInput : PublicInput := ⟨![1, 0, K.ofBits 2, 0]⟩
@@ -138,8 +132,8 @@ sentinel (`3`), an `XOR` loop in frame `g^5` (`4`, `5`), a `DEREF` loop in the s
 (`6`, `7`), a `KECCAK` loop of one row in frame `g^14` (`8`, `9`), never-executed slots
 (`10..30`) and the sentinel (`31`, not a `JUMP`). Each block's `JUMP` reads `c = 1`, its
 block's first counter `d`, and its own frame `f`. The `KECCAK` operands are the executor
-test's layout moved into the frame: `m = [0, 1, 0, 1, 2, 3]`, `run = 4`, `b8 = 6`, `cap = 7`,
-`out = 11`, a block in the even layout writing both output cells. -/
+test's layout moved into the frame: `m = [0, 1, 0, 1]`, `tail = 2`, `b8 = 6`, `cap = 7`,
+`out = 11`, `x = [13, 15]`, a block in the even layout writing two output cells. -/
 def walkProg : LeanIsaProgram :=
   ⟨5, by decide, fun i ↦
     match (i : ℕ) with
@@ -151,8 +145,8 @@ def walkProg : LeanIsaProgram :=
     | 5 => .jump g (addressOfIndex 2) (addressOfIndex 6)
     | 6 => .deref (addressOfIndex 6) 1 1 .cell
     | 7 => .jump g (addressOfIndex 3) (addressOfIndex 6)
-    | 8 => .keccak #v[1, g, 1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
-        (addressOfIndex 6) (addressOfIndex 7) (addressOfIndex 11) 0 kFlags
+    | 8 => .keccak #v[1, g, 1, g] (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
+        (addressOfIndex 11) #v[addressOfIndex 13, addressOfIndex 15] kFlags
     | 9 => .jump (addressOfIndex 24) (addressOfIndex 25) (addressOfIndex 26)
     | _ => .xor 1 1 1⟩
 
@@ -161,8 +155,9 @@ the words `L`; every other cell of the image is `0`. Frame `1`: the public words
 operands and the product (`2..4`), the sentinel `JUMP`'s `c, d, f` (`41..43`). Frame `g^5`: the
 `XOR` and `DEREF` cell (`5`), `c` (`6`), the two blocks' `d` (`7`, `8`), the pointer and `f`
 (`11`). Frame `g^14`: the `KECCAK` cells in the executor's layout, `a, b` (`14`, `15`), the
-padding (`16`), two zero cells (`17`) and the run (`18`, `19`), `b8` (`20`), the zero capacity
-cells (`21..24`), the first and second output cells (`25`, `26`), and the block's `c, d, f` (`38..40`). -/
+padding and three zero cells, the tail (`16..19`), `b8` (`20`), the zero capacity cells
+(`21..24`), the first and second output cells (`25`, `26`), the zero value slots (`27..30`), and
+the block's `c, d, f` (`38..40`). -/
 def walkCells (L : Vector K 35) : Array E :=
   ([cellK 1, cellK (K.ofBits 2), mulX, mulY, mulXY,
     0, cellK 1, cellK (addressOfIndex 4), cellK (addressOfIndex 6), 0, 0, cellK (addressOfIndex
@@ -175,15 +170,12 @@ def walkCells (L : Vector K 35) : Array E :=
 /-- The image, of `2^16` cells. -/
 def walkImage (L : Vector K 35) : MemoryImage 16 := fun i ↦ ((walkCells L)[(i : ℕ)]?).getD 0
 
-/-- The registers of the `KECCAK` row: slot `8` in frame `g^14`. -/
-def kReg : Registers K := ⟨addressOfIndex 8, addressOfIndex 14⟩
-
 /-- The honest finalize counts `g^A[i]` of the touched cells; `1` elsewhere (`memCnt`). The
 `KECCAK` row reads `a` and `b` twice, every other cell it reads or writes once. -/
 def walkCounts : Array K :=
   #[1, 1, g ^ 2, g ^ 2, g, g ^ 5, g ^ 2, g, g, 1, 1, g ^ 3, 1, 1,
     g ^ 2, g ^ 2, g, g, g, g, g, g, g, g, g,
-    g, g, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+    g, g, g, g, g, g, 1, 1, 1, 1, 1, 1, 1,
     g, g, g, g, g, g]
 
 /-- The finalize count of cell `i`. -/
@@ -240,27 +232,21 @@ def jumpRow7 : JumpRow K := ⟨addressOfIndex 7, addressOfIndex 5, g, addressOfI
 /-- The `KECCAK` row's read counts: the first reads of `a, b`, their second reads (the aliased
 `m` operands), then the first read or write of every other cell; the gated writes that are off
 count `1`. -/
-def kCnt : Vector K 26 :=
-  #v[1, 1, g, g, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+def kCnt : Vector K 30 :=
+  #v[1, 1, g, g, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 /-- Slot `8`, the executor's `KECCAK` row in frame `g^14`, with output words `L` (`kOut` for the
 honest prover): a block in the even layout (flags `kFlags`), the fill limb `0x5555`. -/
 def kRow (L : Vector K 35) : KeccakRow K :=
-  ⟨addressOfIndex 8, addressOfIndex 14, keccakFlagWord kFlags, 0,
-      #v[1, g, 1, g, addressOfIndex 2, addressOfIndex 3],
-      addressOfIndex 4, addressOfIndex 6, addressOfIndex 7, addressOfIndex 11, 0, K.ofBits 0x5555,
-      kLin, L, kInw, kCnt, 1⟩
+  ⟨addressOfIndex 8, addressOfIndex 14, keccakFlagWord kFlags, 0, #v[1, g, 1, g],
+      addressOfIndex 2, addressOfIndex 6, addressOfIndex 7, addressOfIndex 11,
+      #v[addressOfIndex 13, addressOfIndex 15], K.ofBits 0x5555, 0, kLin, L, kInw, kCnt, 1⟩
 /-- Slot `9`, the `JUMP` back to slot `8`. -/
 def jumpRow9 : JumpRow K :=
   ⟨addressOfIndex 9, addressOfIndex 14, addressOfIndex 24, addressOfIndex 25, addressOfIndex 26, 1,
       addressOfIndex 8, addressOfIndex 14, 1, 1, 1, 1⟩
 
-/-- The `KECCAK` row's hinted value: its lanes' bytes at `hintOffset` (the row takes none). -/
-def kHint : Vector UInt8 18 := keccakHint kFlags.toKeccakFlagBits (kRow kOut).lanes
-
-/-- The trace: four steps, over the honest image, and the hinted value of the `KECCAK` step the
-closed walk of the loop takes. -/
-def walkTrace : Execution walkProg :=
-  ⟨16, walkImage kOut, 4, [(kReg, kHint)]⟩
+/-- The trace: four steps, over the honest image. -/
+def walkTrace : Execution walkProg := ⟨16, walkImage kOut, 4⟩
 
 /-- The `JUMP` rows as raw rows `jumpRaw r 1 1`, their two local witnesses `w = 1`, `b = 1`
 (every condition is `1`), have the table's width. -/
@@ -496,66 +482,70 @@ theorem read_at (L : Vector K 35) (k : ℕ) (v : E) (hk : k < 2 ^ 16 := by decid
   rw [show addressOfIndex k = addressOfIndex ((⟨k, hk⟩ : Fin (2 ^ 16)) : ℕ) from rfl,
     MemoryImage.read_gpow (by decide), hv]
 
-theorem walk_step0 : step walkProg (walkImage kOut) walkTrace.keccakFreeAt ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
+theorem walk_step0 : step walkProg (walkImage kOut) ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) fetch_one]
-  show execute (walkImage kOut) walkTrace.keccakFreeAt ⟨1, 1⟩ (.setConstant (addressOfIndex 2) mulX) = _
+  show execute (walkImage kOut) ⟨1, 1⟩ (.setConstant (addressOfIndex 2) mulX) = _
   simp only [execute, executeWith, one_mul, read_at kOut 2 mulX]
   decide +kernel
 
-theorem walk_step1 : step walkProg (walkImage kOut) walkTrace.keccakFreeAt ⟨addressOfIndex 1, 1⟩ = some ⟨addressOfIndex 2,
+theorem walk_step1 : step walkProg (walkImage kOut) ⟨addressOfIndex 1, 1⟩ = some ⟨addressOfIndex 2,
     1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_at 1 (.setConstant (addressOfIndex
       3) mulY))]
-  show execute (walkImage kOut) walkTrace.keccakFreeAt ⟨addressOfIndex 1, 1⟩ (.setConstant (addressOfIndex 3) mulY) = _
+  show execute (walkImage kOut) ⟨addressOfIndex 1, 1⟩ (.setConstant (addressOfIndex 3) mulY) = _
   simp only [execute, executeWith, one_mul, read_at kOut 3 mulY]
   decide +kernel
 
-theorem walk_step2 : step walkProg (walkImage kOut) walkTrace.keccakFreeAt ⟨addressOfIndex 2, 1⟩ = some ⟨addressOfIndex 3,
+theorem walk_step2 : step walkProg (walkImage kOut) ⟨addressOfIndex 2, 1⟩ = some ⟨addressOfIndex 3,
     1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_at 2 (.mulNative (addressOfIndex 2)
       (addressOfIndex 3) (addressOfIndex 4)))]
-  show execute (walkImage kOut) walkTrace.keccakFreeAt ⟨addressOfIndex 2, 1⟩ (.mulNative (addressOfIndex 2)
+  show execute (walkImage kOut) ⟨addressOfIndex 2, 1⟩ (.mulNative (addressOfIndex 2)
       (addressOfIndex 3) (addressOfIndex 4)) = _
   simp only [execute, executeWith, one_mul, read_at kOut 2 mulX, read_at kOut 3 mulY,
     read_at kOut 4 mulXY]
   decide +kernel
 
-theorem walk_step3 : step walkProg (walkImage kOut) walkTrace.keccakFreeAt ⟨addressOfIndex 3, 1⟩ = some ⟨addressOfIndex
+theorem walk_step3 : step walkProg (walkImage kOut) ⟨addressOfIndex 3, 1⟩ = some ⟨addressOfIndex
     31, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 3, 1⟩) (fetch_at 3 (.jump (addressOfIndex 41)
       (addressOfIndex 42) (addressOfIndex 43)))]
-  show execute (walkImage kOut) walkTrace.keccakFreeAt ⟨addressOfIndex 3, 1⟩ (.jump (addressOfIndex 41) (addressOfIndex
+  show execute (walkImage kOut) ⟨addressOfIndex 3, 1⟩ (.jump (addressOfIndex 41) (addressOfIndex
       42) (addressOfIndex 43)) = _
   simp only [execute, executeWith, one_mul, read_at kOut 41 (cellK 1),
     read_at kOut 42 (cellK (addressOfIndex 31)), read_at kOut 43 (cellK 1)]
   decide +kernel
 
-theorem walk_run1 : run walkProg (walkImage kOut) walkTrace.keccakFreeAt 1 ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
+theorem walk_run1 : run walkProg (walkImage kOut) 1 ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
   simp (disch := decide +kernel) only [run_succ_of_ne, walk_step0, Option.bind_eq_bind,
     Option.bind_some, run_zero]
 
-theorem walk_run2 : run walkProg (walkImage kOut) walkTrace.keccakFreeAt 2 ⟨1, 1⟩ = some ⟨addressOfIndex 2, 1⟩ := by
+theorem walk_run2 : run walkProg (walkImage kOut) 2 ⟨1, 1⟩ = some ⟨addressOfIndex 2, 1⟩ := by
   simp (disch := decide +kernel) only [run_succ_of_ne, walk_step0, walk_step1,
     Option.bind_eq_bind, Option.bind_some, run_zero]
 
-theorem walk_run3 : run walkProg (walkImage kOut) walkTrace.keccakFreeAt 3 ⟨1, 1⟩ = some ⟨addressOfIndex 3, 1⟩ := by
+theorem walk_run3 : run walkProg (walkImage kOut) 3 ⟨1, 1⟩ = some ⟨addressOfIndex 3, 1⟩ := by
   simp (disch := decide +kernel) only [run_succ_of_ne, walk_step0, walk_step1, walk_step2,
     Option.bind_eq_bind, Option.bind_some, run_zero]
 
-theorem walk_run4 : run walkProg (walkImage kOut) walkTrace.keccakFreeAt 4 ⟨1, 1⟩ = some ⟨addressOfIndex 31, 1⟩ := by
+theorem walk_run4 : run walkProg (walkImage kOut) 4 ⟨1, 1⟩ = some ⟨addressOfIndex 31, 1⟩ := by
   simp (disch := decide +kernel) only [run_succ_of_ne, walk_step0, walk_step1, walk_step2,
     walk_step3, Option.bind_eq_bind, Option.bind_some, run_zero]
 
 /-- The run: four steps from `(1, 1)` to the final registers `(g^31, 1)`. -/
-theorem walk_run : run walkProg (walkImage kOut) walkTrace.keccakFreeAt 4 Registers.initial = some (Registers.final walkProg) :=
+theorem walk_run : run walkProg (walkImage kOut) 4 Registers.initial = some (Registers.final walkProg) :=
   walk_run4
 
 /-- The public words are in place. -/
 theorem walk_boundary : HoldsPublicInput mulInput walkTrace :=
   ⟨(by decide : minLogMem ≤ 16), by decide, read_at kOut 0 (cellK 1), read_at kOut 1 (cellK (K.ofBits 2))⟩
 
-/-- The thirteen cells the `KECCAK` row reads. -/
-def kCells : Fin 13 → E := ![kA, kB, kA, kB, kPad, 0, 0, 0, kEnd, 0, 0, 0, 0]
+/-- The seventeen cells the `KECCAK` row reads. -/
+def kCells : Fin 17 → E := ![kA, kB, kA, kB, kPad, 0, 0, 0, kEnd, 0, 0, 0, 0, 0, 0, 0, 0]
+
+/-- The frame offset of the row's cell `c`: the aliased pairs, the tail, `b8`, the capacity, the
+slots. -/
+def kOff : Fin 17 → ℕ := ![0, 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16]
 
 /-- `g · g^k` is `g^(k + 1)`. -/
 theorem g_mul_gpow (k : ℕ) : g * addressOfIndex k = addressOfIndex (k + 1) := (gpow_succ k).symm
@@ -564,42 +554,18 @@ theorem g_mul_gpow (k : ℕ) : g * addressOfIndex k = addressOfIndex (k + 1) := 
 theorem g14_mul (k : ℕ) : addressOfIndex 14 * addressOfIndex k = addressOfIndex (14 + k) :=
   (pow_add g 14 k).symm
 
-/-- The row's thirteen reads are the image's cells. -/
-theorem walk_kReads (c : Fin 13) : (walkImage kOut).read (addressOfIndex 14 *
-    keccakCellOffset #v[1, g, 1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
-      (addressOfIndex 6) (addressOfIndex 7) c) = some (kCells c) := by
-  have h1 : addressOfIndex 14 * g = addressOfIndex 15 := by rw [mul_comm]; exact g_mul_gpow 14
-  have hc : ∀ k : ℕ, addressOfIndex 14 * (g ^ k * addressOfIndex 7) = addressOfIndex (21 + k) := by
-    intro k
-    simp only [addressOfIndex, ← pow_add]
-    ring_nf
-  fin_cases c
-  · show (walkImage kOut).read (addressOfIndex 14 * 1) = _
-    rw [mul_one]; exact read_at kOut 14 kA
-  · show (walkImage kOut).read (addressOfIndex 14 * g) = _
-    rw [h1]; exact read_at kOut 15 kB
-  · show (walkImage kOut).read (addressOfIndex 14 * 1) = _
-    rw [mul_one]; exact read_at kOut 14 kA
-  · show (walkImage kOut).read (addressOfIndex 14 * g) = _
-    rw [h1]; exact read_at kOut 15 kB
-  · show (walkImage kOut).read (addressOfIndex 14 * addressOfIndex 2) = _
-    rw [g14_mul]; exact read_at kOut 16 kPad
-  · show (walkImage kOut).read (addressOfIndex 14 * addressOfIndex 3) = _
-    rw [g14_mul]; exact read_at kOut 17 0
-  · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 0 * addressOfIndex 4)) = _
-    rw [pow_zero, one_mul, g14_mul]; exact read_at kOut 18 0
-  · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 1 * addressOfIndex 4)) = _
-    rw [pow_one, g_mul_gpow, g14_mul]; exact read_at kOut 19 0
-  · show (walkImage kOut).read (addressOfIndex 14 * addressOfIndex 6) = _
-    rw [g14_mul]; exact read_at kOut 20 kEnd
-  · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 0 * addressOfIndex 7)) = _
-    rw [hc]; exact read_at kOut 21 0
-  · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 1 * addressOfIndex 7)) = _
-    rw [hc]; exact read_at kOut 22 0
-  · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 2 * addressOfIndex 7)) = _
-    rw [hc]; exact read_at kOut 23 0
-  · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 3 * addressOfIndex 7)) = _
-    rw [hc]; exact read_at kOut 24 0
+/-- The row's cell `c` is at `g^(14 + kOff c)`. -/
+theorem kOffset_eq (c : Fin 17) : addressOfIndex 14 * keccakCellOffset #v[1, g, 1, g]
+    (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
+      #v[addressOfIndex 13, addressOfIndex 15] c = addressOfIndex (14 + kOff c) := by
+  fin_cases c <;> simp [keccakCellOffset, kOff, addressOfIndex, ← pow_add, ← pow_succ, ← pow_succ']
+
+/-- The row's seventeen reads are the image's cells. -/
+theorem walk_kReads (c : Fin 17) : (walkImage kOut).read (addressOfIndex 14 *
+    keccakCellOffset #v[1, g, 1, g] (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
+      #v[addressOfIndex 13, addressOfIndex 15] c) = some (kCells c) := by
+  rw [kOffset_eq]
+  fin_cases c <;> exact read_at kOut _ _
 
 /-- The executor's input lanes permute to its output words (the table tests' `keccak_golden`):
 one kernel evaluation of Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
@@ -617,13 +583,13 @@ theorem kRow_valid : KeccakRowValid (kRow kOut) := by
 
 /-- The honest row's cells are the image's. -/
 theorem kRow_cells : ∀ c, kCells c = rowCells kFlags.toKeccakFlagBits (kRow kOut).lanes
-    (kRow kOut).inwCol (K.ofBits 0x5555) 0 c := by
+    (kRow kOut).inwCol (K.ofBits 0x5555) c := by
   decide +kernel
 
 /-- The honest row is bound to the image under `kFlags`: its cells are the image's, its two output
 cells written. -/
 theorem kRow_bindings : KeccakBindings (walkImage kOut) (kRow kOut) kFlags where
-  cells c _ := (walk_kReads c).trans (congrArg some (kRow_cells c))
+  cells c := (walk_kReads c).trans (congrArg some (kRow_cells c))
   writes c hc := by
     obtain rfl | rfl : c = 0 ∨ c = 1 := by revert c; decide
     · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 0 * addressOfIndex 11)) = _
@@ -631,29 +597,23 @@ theorem kRow_bindings : KeccakBindings (walkImage kOut) (kRow kOut) kFlags where
     · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 1 * addressOfIndex 11)) = _
       rw [pow_one, g_mul_gpow, g14_mul]; exact read_at kOut 26 _ (hv := by decide +kernel)
 
-/-- The trace's hinted value at the `KECCAK` row's registers is the one its lanes carry. -/
-theorem walk_kHint : walkTrace.keccakFreeAt kReg =
-    keccakHint kFlags.toKeccakFlagBits (kRow kOut).lanes := by
-  simp [Execution.keccakFreeAt, walkTrace, kHint]
-
-/-- The closed walk's `KECCAK` is a step with the trace's hinted values: the row is bound and
-valid. -/
+/-- The closed walk's `KECCAK` is a step: the row is bound and valid. -/
 theorem walk_keccakStep :
-    executeWith (walkImage kOut).read walkTrace.keccakFreeAt kReg
-        (.keccak (kRow kOut).om (kRow kOut).orun (kRow kOut).ob8 (kRow kOut).ocap (kRow kOut).oout
-          (kRow kOut).imm kFlags) = some kReg.next :=
-  executeWith_keccak_of_row kRow_bindings rfl kRow_valid _ walk_kHint
+    executeWith (walkImage kOut).read ⟨(kRow kOut).pc, (kRow kOut).fp⟩
+        (.keccak (kRow kOut).om (kRow kOut).otail (kRow kOut).ob8 (kRow kOut).ocap (kRow kOut).oout
+          (kRow kOut).ox kFlags) = some (Registers.next ⟨(kRow kOut).pc, (kRow kOut).fp⟩) :=
+  executeWith_keccak_of_row kRow_bindings rfl kRow_valid
 
 /-- The extended program is a valid execution of the executor's on the same input. -/
 theorem walk_valid : ValidExecution walkProg mulInput walkTrace :=
-  ⟨walk_boundary, walk_run, by decide⟩
+  ⟨walk_boundary, walk_run⟩
 
 /-- Its register sequence. -/
 theorem walk_regs :
     walkTrace.regs = [⟨1, 1⟩, ⟨addressOfIndex 1, 1⟩, ⟨addressOfIndex 2, 1⟩, ⟨addressOfIndex 3, 1⟩,
         ⟨addressOfIndex 31, 1⟩] := by
   show (List.range 5).filterMap
-    (fun n ↦ run walkProg (walkImage kOut) walkTrace.keccakFreeAt n ⟨1, 1⟩) = _
+    (fun n ↦ run walkProg (walkImage kOut) n ⟨1, 1⟩) = _
   simp only [List.range_succ, List.range_zero, List.nil_append, List.filterMap_append,
     List.filterMap_cons, List.filterMap_nil, run_zero, walk_run1, walk_run2, walk_run3, walk_run4,
     List.singleton_append]

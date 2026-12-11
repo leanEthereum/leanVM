@@ -77,10 +77,10 @@ def lpBodyA (d cd : ℕ) (loop : FnId) : List Stmt :=
   [osCst 5 (gw 1), osMul 6 4 5, .atom (.hint (.allocDyn (.n 7) (.n 6))), osLd 1 7 1,
     .call (dqwName d cd) [.n 0, .n 2, .n 3] []] ⧺
     osLoopCallR loop 1 4 [7, 2, 3] 8 ⧺
-    [osMul 11 7 4, osLd 12 11 0, osCp 13 12]
+    [osMul 11 7 4, osLd 12 11 0]
 
 theorem lpBody_split (d cd : ℕ) (loop : FnId) :
-    lpBody d cd loop = lpBodyA d cd loop ⧺ [.ret [.n 13]] := by
+    lpBody d cd loop = lpBodyA d cd loop ⧺ [.ret [.n 12]] := by
   simp only [lpBody, lpBodyA, List.append_assoc]
   rfl
 
@@ -112,10 +112,10 @@ theorem lp_sound {name loop : FnId} {S d cd : ℕ}
     simp [osParams, List.getD_eq_getElem?_getD, hi]
   simp only [lpBodyA, allOk_append, and_assoc] at hok
   obtain ⟨hhead, hlp, hlast⟩ := hok
-  simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_load, holds_copy,
-    holds_mul, holds_const, osLd, osCp, osMul, osCst, List.map_cons, List.map_nil] at hhead hlast
+  simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_load,
+    holds_mul, holds_const, osLd, osMul, osCst, List.map_cons, List.map_nil] at hhead hlast
   obtain ⟨-, -, -, l1, hdc⟩ := hhead
-  obtain ⟨m11, l12, c13⟩ := hlast
+  obtain ⟨m11, l12⟩ := hlast
   have hwt' : WinTabs rd (σ (.n 3)) := by rw [ha 3 (by decide)]; exact hwt
   have hS4 : σ (.n 4) = gen ^ S := by rw [ha 4 (by decide)]; exact hSg
   -- the first word
@@ -146,14 +146,14 @@ theorem lp_sound {name loop : FnId} {S d cd : ℕ}
     · simpa using hD0
     · have := hdecs j (by omega)
       simpa [Nat.add_comm 1 j] using this
-  · rw [← hret, List.map_cons, List.map_nil, c13, loadHolds_unique l12 hlt]
+  · rw [← hret, List.map_cons, List.map_nil, loadHolds_unique l12 hlt]
 
 /-! ## The template's positions -/
 
 /-- **A level's positions, soundly**: the dispatch on the rate into
 `level_positions` (whose calls of `C` give `MeaningLevelPositions` at the rate's row `lv`), at the
-level's records `queries·g^posOff` and `g^squeezes` (`osRates`), from the pointer naming `S` the
-guest carries and the query grind's challenge `w0`. -/
+level's records `queries·g^posOff` and `g^squeezes` (`osRates`), from the sponge holding `S` the
+guest carries (its pointer materialized, `osPtr`) and the query grind's challenge `w0`. -/
 theorem osPositions_sound {C : CallRel}
     {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt}
     (hlp : ∀ a r, WinTabs rd (a.getD 3 0) → a.getD 4 0 = gen ^ lv.squeezes →
@@ -161,16 +161,19 @@ theorem osPositions_sound {C : CallRel}
     (hr : LvRate σ c lvl lv) (hwt : WinTabs rd (σ (.n osTabs)))
     (hlpv : σ (.n st.lp) = σ (.n (osQpos c)) * gen ^ lv.posOff)
     (hsq : σ (.n ((st.rts.getLast?.getD []).getD 1 0)) = gen ^ lv.squeezes)
-    {S : KeccakState} (ht : PtrOf rd (σ (.n st.sp)) S)
+    {S : KeccakState} (ht : SpOf rd σ st S)
     {w0 : E} (hw0 : σ (.n st.word0) = w0) (hok : AllOk C rd σ (osPositions c lvl st).1) :
     SqOut rd σ c lv st (osPositions c lvl st).2 w0 S := by
   unfold osPositions at hok ⊢
+  rw [allOk_append] at hok
+  obtain ⟨hpt, hok⟩ := hok
+  obtain ⟨hptr, -⟩ := osPtr_ptrOf hpt ht
   simp only [allOk_cons, allOk_nil, and_true] at hok
   have hc := hlp _ _ (by simpa using hwt) (by simpa using hsq) (dispatch_rate hr osPositionsName hok)
   simp only [List.map_cons, List.map_nil] at hc
-  obtain ⟨hdec, t', ht', hret⟩ := hc.sound ht
+  obtain ⟨hdec, t', ht', hret⟩ := hc.sound hptr
   simp only [List.cons.injEq, and_true] at hret
-  refine ⟨fun j hj ↦ ?_, by rw [hret]; exact ht', rfl, rfl, rfl, rfl, rfl⟩
+  refine ⟨fun j hj ↦ ?_, by show PtrOf _ _ _; rw [hret]; exact ht', rfl, rfl, rfl, rfl, rfl⟩
   have := hdec j hj
   rw [hw0, hlpv, mul_assoc, ← pow_add] at this
   exact this

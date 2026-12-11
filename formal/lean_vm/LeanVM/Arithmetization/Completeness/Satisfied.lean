@@ -464,7 +464,7 @@ theorem skelWitness_constraints (prog : LeanIsaProgram) (input : PublicInput) {�
   · exact mul_constraints _
   · exact set_constraints _
   · exact deref_constraints _
-  · obtain ⟨⟨⟨pc, fp, ins, v⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hrow
+  · obtain ⟨⟨⟨pc, fp, ins⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hrow
     have h := (List.mem_filter.mp hr).2
     simp only [decide_eq_true_eq] at h
     cases ins with
@@ -512,7 +512,7 @@ theorem PRow.sends_counts_ne_zero {κ : ℕ} (img : MemoryImage κ) (r : PRow) :
   · -- A cancelled pair's count is `1`.
     have hcnt : ∀ x ∈ skipsOf img r.sk r.cnt, x.2.1 = 1 := by
       intro x hx
-      obtain ⟨⟨pc, fp, ins, v⟩, exps, bc⟩ := r
+      obtain ⟨⟨pc, fp, ins⟩, exps, bc⟩ := r
       cases ins <;> simp only [skipsOf, List.not_mem_nil] at hx
       obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
       rfl
@@ -634,11 +634,11 @@ theorem skelWitness_keccakTableValid (prog : LeanIsaProgram) (input : PublicInpu
     rw [keccakRows, skelWitness_tableAt_table prog input img S hκ hrows 5]
     rfl
   rw [e] at hmem
-  obtain ⟨⟨⟨pc, fp, ins, v⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hmem
+  obtain ⟨⟨⟨pc, fp, ins⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hmem
   have h := (List.mem_filter.mp hr).2
   simp only [decide_eq_true_eq] at h
   cases ins with
-  | keccak om orun ob8 ocap oout imm f =>
+  | keccak om otail ob8 ocap oout ox f =>
     simp only [PRow.raw, rowOf, rawRow, keccakRowAt_toElements]
     exact keccakRowOf_valid ..
   | _ => simp [LeanIsaInstruction.opcode] at h

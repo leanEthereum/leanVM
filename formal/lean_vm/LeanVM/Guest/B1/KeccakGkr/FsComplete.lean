@@ -61,13 +61,28 @@ theorem fsNext_complete {cur : V} {off b : ℕ} (hg : ∀ s ∈ fsNextT cur off 
   · rw [← eb]; exact fsPackT_cells hok
   · exact (holds_fsNextT cur off b next kret).2 ⟨⟨by rw [eb]; exact hv, hok⟩, hn⟩
 
-/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once the oracle gives its thirteen
-outputs the cells of `permOf` of the words it reads. -/
-theorem permA_complete {ins outs : List V} (hi : ins.length = 13) (ho : outs.length = 13)
-    (hg : Good rd S w σ (.keccak ins outs 0 fsFlags))
-    (hw : ∀ c : Fin 13, w (outs[c.val]'(by omega)).idx = cellsOfState (permOf (ins.map σ)) false c) :
-    (Atom.keccak ins outs 0 fsFlags).Holds rd σ :=
-  (holds_keccak_fs hi ho).mpr fun c ↦ (hg.2.2 _ (List.getElem_mem _)).trans (hw c)
+/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once its value slots are zero:
+the evaluator computes its outputs from the cells it reads. -/
+theorem keccakA_complete {ins outs : List V} {z : ℕ} (hi : ins.length = 13) (ho : outs.length = 13)
+    (hg : Good rd S w σ (.keccak (ins ++ zeroSlots z) outs fsFlags))
+    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) :
+    (Atom.keccak (ins ++ zeroSlots z) outs fsFlags).Holds rd σ := by
+  have hl : ((ins ++ zeroSlots z).map σ).length = 17 := by simp [hi, zeroSlots]
+  have hz' : ∀ k : Fin 4, ((ins ++ zeroSlots z).map σ).getD (13 + k.val) 0 = 0 := by
+    intro k
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hl]; omega), Option.getD_some,
+      List.getElem_map, List.getElem_append_right (by omega)]
+    match k with
+    | 0 => simpa [hi, zeroSlots] using hz.1
+    | 1 => simpa [hi, zeroSlots] using hz.2
+    | 2 => simpa [hi, zeroSlots] using hz.1
+    | 3 => simpa [hi, zeroSlots] using hz.2
+  obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := (ins ++ zeroSlots z).map σ)
+    (outs := (List.finRange 13).map (cellsOfState (permOf ((ins ++ zeroSlots z).map σ)) false))).mpr
+    ⟨hz', fun c ↦ by simp [List.getD_eq_getElem?_getD]⟩
+  refine holds_of_good hg ?_
+  simp only [Side, hin]
+  simp [ho, keccakOutCount, KeccakFlagBits.written]
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -27,7 +27,6 @@ tie glcLastBody gkr_last_layers__L
 LeanVM/Guest/B1/VerifySub/Bus.lean verify_sub
 LeanVM/Guest/B1/VerifySub/C/Body.lean verify_sub
 LeanVM/Guest/B1/VerifySub/C/Vals.lean verify_sub
-LeanVM/Guest/B1/VerifySub/C/ValsB.lean verify_sub
 LeanVM/Guest/B1/VerifySub/CLoads.lean verify_sub
 LeanVM/Guest/B1/VerifySub/CMatch.lean verify_sub
 LeanVM/Guest/B1/VerifySub/ChildPopsHon.lean verify_sub
@@ -55,7 +54,6 @@ LeanVM/Guest/B1/VerifySub/NodeShapes.lean@cpOrdA certify_placement
 LeanVM/Guest/B1/VerifySub/NodeShapes.lean@vtOrdA verify_tables
 LeanVM/Guest/B1/VerifySub/NodeShapes.lean@vtZcA verify_tables
 LeanVM/Guest/B1/VerifySub/CompleteBP.lean@cpσ_136 certify_placement
-LeanVM/Guest/B1/VerifySub/C/ValsB.lean@vs_maps verify_sub
 # Opening: the loop's parameters and guard, the main function's frame (every specialization names them alike)
 LeanVM/Guest/B1/Opening/QueriesMain.lean@oqLoopParams opening_queries__L_loop0
 LeanVM/Guest/B1/Opening/QueriesMain.lean@oqGuard_hc opening_queries__L_loop0

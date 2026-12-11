@@ -883,24 +883,41 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
         raise No('own signature dropped')
     sigOf = lambda g: sigs.get(I.callee(g), EM.C.EMPTY)
     sp = sel or split_of(k)
-    certs = []
-    for r in (range(sp[1]) if sp else [None]):
-        with I.at_arm(k, (sp[0], r) if sp else None), \
-                (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
-            G0 = own.clone()
-            I.SIGS[k] = G0
-            P = I.Pass(k, G0).run()
-            # (the inference may want more own preconditions than the signature states: the solver below, at `own`,
-            # decides)
-            H, Sv, pas = EM.solve(k, P, sigs, sigOf)
-            if (pas.fails or Sv.miss) and has_fa(body) and fa_past(k):
-                # with frame run cells past their runs, which the frame walk has written at the returns
-                # (`CoreMode.FAW`)
-                H, Sv, pas = EM.solve(k, P, sigs, sigOf, fa_past(k))
-            if pas.fails or Sv.miss:
-                raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
-                         str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
-        certs.append(H)
+
+    def arms(keep):
+        certs, fac_hit, far_hit = [], set(), set()
+        for r in (range(sp[1]) if sp else [None]):
+            with I.at_arm(k, (sp[0], r) if sp else None), \
+                    (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
+                G0 = own.clone()
+                I.SIGS[k] = G0
+                P = I.Pass(k, G0).run()
+                # (the inference may want more own preconditions than the signature states: the solver below, at
+                # `own`, decides)
+                H, Sv, pas = EM.solve(k, P, sigs, sigOf, keep=keep)
+                if (pas.fails or Sv.miss) and has_fa(body) and fa_past(k):
+                    # with frame run cells past their runs, which the frame walk has written at the returns
+                    # (`CoreMode.FAW`)
+                    H, Sv, pas = EM.solve(k, P, sigs, sigOf, fa_past(k), keep=keep)
+                if pas.fails or Sv.miss:
+                    raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
+                             str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
+            certs.append(H)
+            fac_hit |= Sv.fac_hit
+            far_hit |= Sv.far_hit
+        return certs, fac_hit, far_hit
+    # a witness with a residual `allow` rejects tried last
+    EM.RES_OK[0] = (lambda k_, r: allow(k_, [r])) if allow else None
+    try:
+        certs, fac_hit, far_hit = arms(None)
+        if sp and not sel:
+            # the arms share `HCert.fac` and `far`: those some arm's witnesses cite, every arm again
+            fac = [q for q in EM.fac_cands(CORE[k][1]) if q in fac_hit]
+            far = [q for q in EM.far_cands(CORE[k][1]) if q in far_hit]
+            if (len(fac), len(far)) != (len(certs[0].fac), len(certs[0].far)):
+                certs = arms((fac, far))[0]
+    finally:
+        EM.RES_OK[0] = None
     if sel:
         return dict(certs=certs, cs=hs)
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
@@ -949,7 +966,7 @@ def arm_cert(H, r):
     out = _em().C.HCert(H.sig)
     out.reads, out.calls, out.rets, out.divs, out.hvs, out.eqs, out.dups = \
         A.reads, A.calls, A.rets, A.divs, A.hvs, A.eqs, A.dups
-    out.res, out.gargs, out.fas, out.ders = H.res, H.gargs, H.fas, H.ders
+    out.res, out.gargs, out.fas, out.ders, out.fac, out.far = H.res, H.gargs, H.fas, H.ders, H.fac, H.far
     return out
 
 
@@ -982,9 +999,9 @@ def split_merge(k, certs, x):
                 H.gargs.append(g)
             elif any(list(map(tuple, g2[2])) != list(map(tuple, g[2])) for g2 in same):
                 raise No('split: ghost words differ')
-        if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders:
+        if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders or Hr.fac != certs[0].fac or Hr.far != certs[0].far:
             raise No('split: frame run cells or words at cells differ')
-    H.fas, H.ders = certs[0].fas, certs[0].ders
+    H.fas, H.ders, H.fac, H.far = certs[0].fas, certs[0].ders, certs[0].fac, certs[0].far
     H.sel, H.arms = x, arms
     # `CoreMode.readsArms`: each arm's reads name every read of the certificate its body loads
     for r, A in enumerate(arms):

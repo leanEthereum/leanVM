@@ -45,7 +45,7 @@ structure BodyHyps (E : Env) (Kn : Prop) (ss : List Sig) (nret : ℕ) : Prop whe
   callee : ∀ f na nr, sigIs ss f na nr = true → CalleeOk E Kn f na nr
   ret : ∀ vs : List Core.V, vs.length = nret →
     (E.X.main = false → ∀ st k, RetFacts E st k vs → E.kret (vs.map E.σ)) ∧ (E.X.main = true → E.kret (vs.map E.σ))
-  tail : nret = 0 → ∀ k' < E.Kb, ∀ r, retRegs E.L E.fp = some r → SafeReached guestProgram E.L E.free k' r → E.kret []
+  tail : nret = 0 → ∀ k' < E.Kb, ∀ r, retRegs E.L E.fp = some r → SafeReached guestProgram E.L k' r → E.kret []
   cl : ∀ p : Core.V, cellOf E.loc p + 1 < 2 ^ indexDepth
 
 variable {Kn : Prop} {ss : List Sig} {nret : ℕ}

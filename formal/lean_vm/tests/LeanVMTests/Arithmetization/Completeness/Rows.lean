@@ -43,9 +43,9 @@ example {κ : ℕ} (mem : MemoryImage κ) (fp o1 o2 o3 : K) (m : DerefMode) :
 /-! ## The execution is load-bearing -/
 
 /-- On the sum-free image the `XOR` of the cell `g^0` with itself into itself does not execute. -/
-example : execute (badImage d₀) noHint ⟨addressOfIndex 5, 1⟩ (.xor (addressOfIndex 0)
+example : execute (badImage d₀) ⟨addressOfIndex 5, 1⟩ (.xor (addressOfIndex 0)
     (addressOfIndex 0) (addressOfIndex 0)) = none :=
-  badImage_no_xor _ _ _ _ _
+  badImage_no_xor _ _ _ _
 
 /-- The row `xor_exec_sends` would describe is not `sendsOf` there: the third read of the row
 carries `v_A + v_B`, the cell's limbs plus themselves, which in characteristic two is `0`, while
@@ -79,18 +79,17 @@ theorem xor_row_not_sendsOf (next : Registers K) (rA rB rC rbc : K) (data : Prov
 
 /-! ## The `KECCAK` gates -/
 
-/-- Writing the state reads all thirteen cells and writes all thirteen from `[o_out]`. -/
-example : (keccakGates ⟨{ st := true }, by decide⟩).count true = 26 := by decide
+/-- Writing the whole state reads the seventeen cells and writes all thirteen from `[o_out]`. -/
+example : (keccakGates ⟨{ outAll := true }, by decide⟩).count true = 30 := by decide
 
-/-- The digest leaves cell `0` unread and, with `w0` alone, writes the first output cell only. -/
-example : keccakGates ⟨{ dig := true, w0 := true }, by decide⟩ =
-    [false, true, true, true, true, true, true, true, true, true, true, true, true,
-      true, false, false, false, false, false, false, false, false, false, false, false, false] := by
+/-- A placed write reads the seventeen cells and writes two from `[o_out]`. -/
+example : keccakGates ⟨{ outTwo := true, place := some 3 }, by decide⟩ =
+    List.replicate 19 true ++ List.replicate 11 false := by
   decide
 
-/-- `start` leaves cell `3` unread, its lanes hinted. -/
-example : (keccakGates ⟨{ odd := true, start := true }, by decide⟩).take 4 =
-    [true, true, true, false] := by decide
+/-- With no output flag a row writes the first output cell only. -/
+example : (keccakGates ⟨{ odd := true }, by decide⟩).drop 17 =
+    true :: List.replicate 12 false := by decide
 
 /-! ## The `JUMP` witness -/
 

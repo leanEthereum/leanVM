@@ -24,11 +24,14 @@ frames when the selector's word is `g^r` (`selL_calls`), allocates, places and l
 top level (`selL_allocSz`, `selL_addrS`, `selL_loads`), and walks as the body where that returns
 (`walk_selRet`).
 
+`selL_runs`: the selected body's `frameAddr` runs are the body's top level's (`Stmt.runS`).
+
 `os_completeAt_placeR`: such a body complete placed at an optional words bound (`CompleteAtOT`), its node placed
-from some `fp` (`OsNodeAt`: its buffers, its loads, its returns), the callees' trees satisfying their predicates at
-`fp` (`FlatNodeT`), its valuation chosen per memory: the buffers, the returns and the callees' layout fixed, on every
-memory a valuation with the selector at `g^r` satisfying the body, setting up the fixed frames `cs`, allocating the
-buffers, its loads in the caller's words or the buffers, its callees `KidsFromInT`.
+from some `fp` (`OsNodeAt`: its buffers, its returns), the callees' trees satisfying their predicates at `fp`
+(`FlatNodeT`), its valuation chosen per memory: its frame runs (in its frame, covered by its runs), the buffers, the
+returns and the callees' layout fixed, on every memory a valuation with the selector at `g^r` satisfying the body,
+allocating the buffers, naming its runs at their frame cells, its loads in the
+caller's words, its frame runs, the buffers or the callees' data, its callees `KidsFromInT`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -253,17 +256,21 @@ theorem selL_loadS {x r n : ℕ} {ss : List Stmt} (h : ss.all (SelOk x r n) = tr
       | _ => rfl)
     (fun _ _ ↦ rfl) (fun _ _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl) ss h
 
+/-- The selected body has no conditional block. -/
+theorem selL_noIte {x r n : ℕ} {ss : List Stmt} (h : ss.all (SelOk x r n) = true) :
+    ∀ s ∈ selL x r ss, ∀ c z m, s ≠ .ite c z m := fun s hs c z m he ↦ by
+  obtain ⟨t, -, hok, -, h'⟩ := mem_selL h hs
+  subst he
+  rcases h' with rfl | ⟨_, _, _, h'⟩ | hq
+  · simp [SelOk] at hok
+  · cases h'
+  · simp [Stmt.quietS] at hq
+
 /-- The selected body's loads, as its events load: its top level's. -/
 theorem selL_loads {σ : Val} {x r n : ℕ} {ss : List Stmt} (h : ss.all (SelOk x r n) = true) :
     (selL x r ss).flatMap (loadsEv σ) = ss.filterMap Stmt.loadS := by
   rw [← selL_loadS h]
-  have hni : ∀ s ∈ selL x r ss, ∀ c z m, s ≠ .ite c z m := fun s hs c z m he ↦ by
-    obtain ⟨t, -, hok, -, h'⟩ := mem_selL h hs
-    subst he
-    rcases h' with rfl | ⟨_, _, _, h'⟩ | hq
-    · simp [SelOk] at hok
-    · cases h'
-    · simp [Stmt.quietS] at hq
+  have hni := selL_noIte h
   generalize selL x r ss = l at hni
   induction l with
   | nil => rfl
@@ -276,6 +283,45 @@ theorem selL_loads {σ : Val} {x r n : ℕ} {ss : List Stmt} (h : ss.all (SelOk 
       | _ => rfl
     rw [e]
     cases Stmt.loadS s <;> rfl
+
+/-- A `frameAddr`'s run: its first value and its length. -/
+def Stmt.runS : Stmt → Option (V × ℕ)
+  | .atom a => Ev.run? (.atom a)
+  | _ => none
+
+theorem runs_flEvs (σ : Val) : ∀ s : Stmt, (∀ c z m, s ≠ .ite c z m) → runs (flEvs σ s) = (Stmt.runS s).toList
+  | .ite c z m, h => absurd rfl (h c z m)
+  | .atom a, _ => by
+    show (([Ev.atom a] : List Ev).filterMap Ev.run?) = _
+    cases e : Ev.run? (.atom a) <;> simp [Stmt.runS, e]
+  | .call .., _ => rfl
+  | .callIf c f a, _ => by
+    show ([Ev.inK c, if σ c = 0 then .skip f a else .call f a []] : List Ev).filterMap Ev.run? = []
+    split <;> rfl
+  | .dispatch .., _ => rfl
+  | .match_ .., _ => rfl
+  | .ret _, _ => rfl
+
+/-- **The selected body's runs are the body's top level's.** -/
+theorem selL_runs {σ : Val} {x r n : ℕ} {ss : List Stmt} (h : ss.all (SelOk x r n) = true) :
+    runs ((selL x r ss).flatMap (flEvs σ)) = ss.filterMap Stmt.runS := by
+  have hni := selL_noIte h
+  have e : runs ((selL x r ss).flatMap (flEvs σ)) = (selL x r ss).filterMap Stmt.runS := by
+    generalize selL x r ss = l at hni
+    induction l with
+    | nil => rfl
+    | cons s l ih =>
+      have ih' := ih fun t ht ↦ hni t (List.mem_cons_of_mem _ ht)
+      have hs := runs_flEvs σ s (hni s List.mem_cons_self)
+      simp only [runs] at ih' hs ⊢
+      rw [List.flatMap_cons, List.filterMap_append, ih', hs, List.filterMap_cons]
+      cases Stmt.runS s <;> rfl
+  rw [e]
+  exact selL_filterMap (fun a ha ↦ by
+      cases a with
+      | frameAddr p run => simp [Atom.quiet, Atom.plain] at ha
+      | _ => rfl)
+    (fun _ _ ↦ rfl) (fun _ _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl) ss h
 
 /-- **The selected body sets up the body's frames** when the selector's word is `g^r`. -/
 theorem selL_calls {σ : Val} {x r n : ℕ} (hx : σ (V.n x) = ofK (addressOfIndex r)) (hr : r < 2 ^ 64 - 1) :
@@ -331,49 +377,52 @@ theorem walk_selRet {σ : Val} {C : CallRel} {rd : Reader} {x r n : ℕ} (hx : �
   · rw [e] at hsat
     exact hsat.elim
 
-/-- **A flat node of `f` placed from `fp`**: its buffers `sizes` from `fp + fs f`, its loads in the caller's words
-`Lin` or its buffers, its returns `Out` on its buffers `js`. -/
-def OsNodeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (f : FnId) (fn : Fn) (Lin : Layout)
-    (Out : List E → Layout → Prop) (sizes js : List ℕ) (fp : ℕ) (t : Tree) : Prop :=
+/-- **A flat node of `f` placed from `fp`**: its buffers `sizes` from `fp + fs f`, its returns `Out` on its buffers
+`js`. -/
+def OsNodeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (f : FnId) (fn : Fn) (Out : List E → Layout → Prop)
+    (sizes js : List ℕ) (fp : ℕ) (t : Tree) : Prop :=
   t.Placed coreProgram fs cert (fp, fp + t.block fs coreProgram.loop) ∧
     ∃ (σ : Val) (ks : List Tree) (es : List Ev) (vs : List V) (own : List (List E)),
       t = .node f σ sizes ks ∧ walk σ fn.body = .ret es vs ∧
-      (∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧
-        (RegionL Lin i ∨ ∃ q ∈ sizes.zip (bases (fp + fs f) sizes), q.2 ≤ i ∧ i < q.2 + q.1)) ∧
       List.Forall₂ (fun c s => c.length ≤ s) own sizes ∧ Out (vs.map σ) (osLoutJ (fp + fs f) sizes own js)
 
-/-- **An arm of a selector complete placed, its valuation chosen per memory**: the buffers,
-the returns, the callees' layout and frames `cs` fixed; on every memory holding the buffers and the
-caller's words, a valuation with the selector at `g^r` satisfying the body, setting up `cs`,
-allocating the buffers, its loads in the caller's words or the buffers, its callees `KidsFromInT`; its node placed
-from `fp` (`OsNodeAt`), its callees' predicates at `fp`. -/
+/-- **An arm of a selector complete placed, its valuation chosen per memory**: the frame runs `Lfr` (in the frame,
+covered by the body's runs), the buffers, the returns and the callees' layout fixed; on every memory
+holding the frame runs, the buffers, the callees' layout and the caller's words, a valuation with the selector at
+`g^r` satisfying the body, allocating the buffers, naming its runs at their frame cells, its loads in
+the caller's words, its frame runs, its buffers or its callees' data, its callees `KidsFromInT`; its node placed from
+`fp` (`OsNodeAt`), its callees' predicates at `fp`. -/
 theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args : List E)
     (Out : List E → Layout → Prop) (Bd : Option ℕ) {body : List Stmt} {vs : List V}
     (hb : fn.body = body ⧺ [.ret vs]) (x r n : ℕ) (hrn : r < n) (hn : n < 2 ^ 64 - 1)
-    (hsel : body.all (SelOk x r n) = true) (haddrs : body.filterMap Main.Stmt.addrS = [])
+    (hsel : body.all (SelOk x r n) = true)
     (sizes : List ℕ) (js : List ℕ) (hjs : js.Nodup) (hjl : ∀ j ∈ js, j < sizes.length)
-    {C : CallRel} (Q : Val → Prop) (Ts : ℕ → Val → Reader → List (Tree → Prop))
-    (h : ∀ fp, ∃ (own : List (List E)) (rets : List E) (N : ℕ) (L : Layout) (Dk : ℕ → Prop) (cs : List Call),
+    {C : CallRel} (Q : ℕ → Val → Prop) (Ts : ℕ → Val → Reader → List (Tree → Prop))
+    (h : ∀ fp, ∃ (own : List (List E)) (rets : List E) (Lfr : Layout) (N : ℕ) (L : Layout) (Dk : ℕ → Prop),
       List.Forall₂ (fun c s => c.length ≤ s) own sizes ∧
       Out rets (osLoutJ (fp + fs f) sizes own js) ∧
+      Within Lfr fp (fs f) ∧ DisjL Lfr ∧
+      (∀ i, RegionL Lfr i → ∃ q ∈ body.filterMap Stmt.runS, fp + cert f q.1 ≤ i ∧ i < fp + cert f q.1 + q.2) ∧
       Within L (fp + fs f + sizes.sum) N ∧ DisjL L ∧ (∀ B ∈ Bd, fs f + sizes.sum + N ≤ B) ∧
-      ∀ rd, LowDef κ rd → MemL rd (bufL (fp + fs f) sizes own) → MemL rd Lin → ∃ σ : Val,
-        σ (V.n x) = ofK (addressOfIndex r) ∧ Q σ ∧ fn.params.map σ = args ∧ (∀ s ∈ body, DispOk σ s) ∧
-        (body.filterMap (Stmt.callSF σ)).map (Main.mkCall σ) = cs ∧
+      ∀ rd, LowDef κ rd → MemL rd Lfr → MemL rd (bufL (fp + fs f) sizes own) → MemL rd L → MemL rd Lin →
+        ∃ σ : Val,
+        σ (V.n x) = ofK (addressOfIndex r) ∧ Q fp σ ∧ fn.params.map σ = args ∧ (∀ s ∈ body, DispOk σ s) ∧
         Stmt.HoldsList C rd σ fn.body False (fun r => r = rets) ∧
         (body.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = sizes ∧
         ((body.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
           (bases (fp + fs f) sizes).map (fun b => ofK (addressOfIndex b)) ∧
+        (∀ q ∈ body.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert f q.2))) ∧
         (∀ q ∈ body.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
-          (RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes own) i)) ∧
-        (MemL rd L → KidsFromInT coreProgram fs cert rd σ
-          (fun i => RegionL Lin i ∨ RegionL (bufL (fp + fs f) sizes own) i)
-          (fun _ => False) cs (Ts fp σ rd) (fp + fs f + sizes.sum) N Dk)) :
+          (RegionL Lin i ∨ RegionL Lfr i ∨ RegionL (bufL (fp + fs f) sizes own) i ∨ Dk i)) ∧
+        KidsFromInT coreProgram fs cert rd σ
+          (fun i => RegionL Lin i ∨ RegionL Lfr i ∨ RegionL (bufL (fp + fs f) sizes own) i)
+          (fun _ => False) ((body.filterMap (Stmt.callSF σ)).map (Main.mkCall σ)) (Ts fp σ rd)
+          (fp + fs f + sizes.sum) N Dk) :
     CompleteAtOT fs cert κ f Lin args Out Bd
-      (fun rd t => ∃ fp, OsNodeAt fs cert f fn Lin Out sizes js fp t ∧ FlatNodeT f fn body Q (Ts fp) rd t) := by
+      (fun rd t => ∃ fp, OsNodeAt fs cert f fn Out sizes js fp t ∧ FlatNodeT f fn body (Q fp) (Ts fp) rd t) := by
   intro fp
-  obtain ⟨own, rets, N, L, Dk, cs, hown, hout, hW, hD, hBd, hh⟩ := h fp
+  obtain ⟨own, rets, Lfr, N, L, Dk, hown, hout, hfw, hfd, hfr, hW, hD, hBd, hh⟩ := h fp
   set B := bufL (fp + fs f) sizes own with hB
   set pre := selL x r body with hpre
   have hst : pre.all Stmt.flat = true := selL_flat hsel
@@ -388,21 +437,26 @@ theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = so
     (fun j => B.getD j default)
   have hperm0 : (Lo ++ Lr).Perm B := by
     rw [hLo]; exact os_perm_pick B default js hjs fun j hj => hBlen ▸ hjl j hj
-  have hperm : (Lo ++ (Lr ++ L)).Perm (B ++ L) := by
+  have hperm : (Lo ++ (Lfr ++ (Lr ++ L))).Perm (Lfr ++ (B ++ L)) := by
+    refine (List.perm_append_comm_assoc Lo Lfr (Lr ++ L)).trans (List.Perm.append_left Lfr ?_)
     rw [← List.append_assoc]; exact hperm0.append_right L
-  have hmem : ∀ q, q ∈ Lo ++ (Lr ++ L) ↔ q ∈ B ++ L := fun q => hperm.mem_iff
+  have hmem : ∀ q, q ∈ Lo ++ (Lfr ++ (Lr ++ L)) ↔ q ∈ Lfr ++ (B ++ L) := fun q => hperm.mem_iff
   have hBW : Within B (fp + fs f) sizes.sum := bufL_within _ _ _ hown
   have hBD : DisjL B := bufL_disj _ _ _ hown
-  have hBL : DisjL (B ++ L) := disj_append hBD hD hBW hW le_rfl
-  refine ⟨fs f + sizes.sum + N, Lr ++ L, rets, Lo, hout, fun q hq => ?_, ?_, hBd, fun rd hlow hL => ?_⟩
+  have hBLW : Within (B ++ L) (fp + fs f) (sizes.sum + N) :=
+    within_append.mpr ⟨hBW.mono le_rfl (by omega), hW.mono (by omega) (by omega)⟩
+  have hBL : DisjL (Lfr ++ (B ++ L)) :=
+    disj_append hfd (disj_append hBD hD hBW hW le_rfl) hfw hBLW le_rfl
+  refine ⟨fs f + sizes.sum + N, Lfr ++ (Lr ++ L), rets, Lo, hout, fun q hq => ?_, ?_, hBd, fun rd hlow hL => ?_⟩
   · rcases List.mem_append.mp ((hmem q).mp hq) with hq | hq
-    · have := hBW q hq; omega
-    · have := hW q hq; omega
+    · have := hfw q hq; omega
+    · have := hBLW q hq; omega
   · exact hBL.perm hperm.symm fun h => Or.symm h
-  have hLm : MemL rd (B ++ L) := fun q hq => hL q (List.mem_append_left _ ((hmem q).mpr hq))
+  have hLm : MemL rd (Lfr ++ (B ++ L)) := fun q hq => hL q (List.mem_append_left _ ((hmem q).mpr hq))
   have hLin : MemL rd Lin := fun q hq => hL q (List.mem_append_right _ hq)
-  obtain ⟨hB1, hL1⟩ := Main.memL_append.mp hLm
-  obtain ⟨σ, hx, hQ, hp, hdo, hcs, hH, hsz, hbuf, hld, hK⟩ := hh rd hlow hB1 hLin
+  obtain ⟨hF1, hBL1⟩ := Main.memL_append.mp hLm
+  obtain ⟨hB1, hL1⟩ := Main.memL_append.mp hBL1
+  obtain ⟨σ, hx, hQ, hp, hdo, hH, hsz, hbuf, hadr, hld, hK⟩ := hh rd hlow hF1 hB1 hL1 hLin
   have hdo' := selL_dispOk hsel hdo
   have hsat := walk_sat (P := coreProgram) fn.body (coreProgram_wf fn (List.mem_of_find?_eq_some hf)) hH
   have hw : walk σ fn.body = .ret (pre.flatMap (flEvs σ)) vs := by
@@ -413,44 +467,45 @@ theorem os_completeAt_placeR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = so
   have hr : vs.map σ = rets := hsat.2
   obtain ⟨i1, i2, i3, i4, i5⟩ := flat_parts σ pre hst
   have hal : allocs σ (pre.flatMap (flEvs σ)) = sizes := by rw [i2, selL_allocSz hsel, hsz]
-  have hown' : ∀ i, RegionL B i →
+  have hown' : ∀ i, RegionL Lfr i ∨ RegionL B i →
       ownData cert fp (fp + fs f) f (allocs σ (pre.flatMap (flEvs σ)))
-        (pre.flatMap (flEvs σ)) i :=
-    fun i hi => Or.inl (by rw [hal]; exact bufL_region _ _ _ hown i hi)
-  have hcalls : calls (pre.flatMap (flEvs σ)) = cs := by
-    rw [i4, hpre, selL_calls hx (by omega) hsel, hcs]
+        (pre.flatMap (flEvs σ)) i := by
+    rintro i (hi | hi)
+    · obtain ⟨q, hq, h1, h2⟩ := hfr i hi
+      exact Or.inr ⟨q, by rw [hpre, selL_runs hsel]; exact hq, h1, h2⟩
+    · exact Or.inl (by rw [hal]; exact bufL_region _ _ _ hown i hi)
+  have hcalls : calls (pre.flatMap (flEvs σ)) = (body.filterMap (Stmt.callSF σ)).map (Main.mkCall σ) := by
+    rw [i4, hpre, selL_calls hx (by omega) hsel]
   have hk := os_kidsFromInT_rmono (fs := fs) (cert := cert)
     (R' := fun i => RegionL Lin i ∨
       ownData cert fp (fp + fs f) f (allocs σ (pre.flatMap (flEvs σ)))
         (pre.flatMap (flEvs σ)) i)
-    (fun i hi => hi.imp_right (hown' i)) _ _ _ _ _ _ (hK hL1)
+    (fun i hi => hi.imp_right (hown' i)) _ _ _ _ _ _ hK
   rw [← hcalls, show fp + fs f + sizes.sum =
     fp + fs f + (allocs σ (pre.flatMap (flEvs σ))).sum by rw [hal]] at hk
   have hrel := relAtInWT_of_walk (P := coreProgram) (fs := fs) (cert := cert)
     (R := RegionL Lin) (D := RegionL Lo) (Dk := Dk) (N := N) (fp := fp) coreProgram_wf hf (Or.inl hl) hp hw hr
-    hes (by rw [hal, i1, selL_allocSz hsel]; exact hbuf) (by rw [i3, selL_addrS hsel, haddrs]; simp) _ hk
+    hes (by rw [hal, i1, selL_allocSz hsel]; exact hbuf)
+    (fun q hq => hadr q (by rwa [i3, selL_addrS hsel] at hq)) _ hk
     (fun A hA => ?_) (fun i hi => ?_)
   · obtain ⟨t, ht, ks, rfl, hkT⟩ := hrel
     rw [hal] at ht
-    refine ⟨_, ht, fp, ⟨ht.2.2.2.1, σ, ks, _, vs, own, rfl, hw, fun A hA => ?_, hown, by rw [hr]; exact hout⟩,
+    refine ⟨_, ht, fp, ⟨ht.2.2.2.1, σ, ks, _, vs, own, rfl, hw, hown, by rw [hr]; exact hout⟩,
       σ, _, ks, _, vs, rfl, hw, ?_, hQ, ?_⟩
-    · -- the node's loads, in the caller's words or its buffers
-      rw [i5, selL_loads hsel] at hA
-      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
-      obtain ⟨i, hi, hreg⟩ := hld q hq
-      exact ⟨i, hi, hreg.imp_right fun h => bufL_region _ _ _ hown i h⟩
     · rw [i4, hpre, selL_calls hx (by omega) hsel]
     · exact hkT
   · rw [i5, selL_loads hsel] at hA
     obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hA
     obtain ⟨i, hi, hreg⟩ := hld q hq
     refine ⟨i, hi, ?_⟩
-    rcases hreg with hreg | hreg
+    rcases hreg with hreg | hreg | hreg | hreg
     · exact Or.inr (Or.inl hreg)
-    · exact Or.inl (hown' i hreg)
+    · exact Or.inl (hown' i (Or.inl hreg))
+    · exact Or.inl (hown' i (Or.inr hreg))
+    · exact Or.inr (Or.inr hreg)
   · obtain ⟨q, hq, h1, h2⟩ := hi
     have hqB : q ∈ B := hperm0.subset (List.mem_append_left _ hq)
-    exact Or.inl (hown' i ⟨q, hqB, h1, h2⟩)
+    exact Or.inl (hown' i (Or.inr ⟨q, hqB, h1, h2⟩))
 
 end
 end LeanVM.Guest.B1

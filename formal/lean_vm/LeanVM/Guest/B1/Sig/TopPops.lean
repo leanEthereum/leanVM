@@ -1,14 +1,13 @@
 /-
   LeanVM.Guest.B1.Sig.TopPops
 
-  What both schemes' completeness shares: blocks of atoms, `match`es whose arms pop alike and calls,
-  with their pops; the pushes as the guest pops them.
+  What both schemes' completeness shares: blocks of atoms, `match`es of atom arms and calls, with
+  their pops.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Sig.PopsKit
-public import Statement.LeanVmGuestProver
 public import LeanVM.Guest.Ref.Link
 import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.IntervalCases
@@ -18,42 +17,13 @@ import Mathlib.Data.List.GetD
 /-!
 # Blocks, their pops, and the signatures' pushes
 
-An atom pops an item (`atomItem`): a witness hint its stream and destination, a `KECCAK`'s hinted
-value its stream and no cells. A block of top-level atoms, `match`es whose arms are atoms popping the
-same items (`armsAlike`), and calls (`topOkC`) falls through, under a valuation taking an arm at each
-`match`, popping its items with each call's entries spliced in (`topOkC_splicePops`).
-
-The guest pops a `KECCAK`'s hinted value with no words, where the pushes hold its two cells:
-`freeMute fr qs` is the pushes `qs` with each entry of a stream of `fr` emptied, which they match
-(`freeMute_match`); `sameStreams_of_split` compares the two kinds of streams apart.
+An atom pops an item (`atomItem`): a witness hint its stream and destination. A block of top-level
+atoms, `match`es whose arms are atoms popping the same items (`armsAlike`), and calls (`topOkC`)
+falls through, under a valuation taking an arm at each `match`, popping its items with each call's
+entries spliced in (`topOkC_splicePops`). Where a `match`'s arms are atoms popping items of their
+own (`topOkV`), the block pops, at each `match`, the items of the arm it takes (`topPopsV`,
+`topOkV_splicePops`).
 -/
-
-namespace LeanVM.Guest.Memory
-
-open LeanVM.Guest.Core
-
-@[expose] public section
-
-theorem PopMatch.fst {p q : Pop} (h : PopMatch p q) : p.1 = q.1 := by
-  rcases h with rfl | ⟨h, -, -⟩
-  · rfl
-  · exact h
-
-theorem PopsMatch.filter (s : String) : ∀ {a b : List Pop}, PopsMatch a b →
-    PopsMatch (a.filter (·.1 == s)) (b.filter (·.1 == s))
-  | [], [], _ => trivial
-  | p :: a, q :: b, ⟨h, t⟩ => by
-    rw [List.filter_cons, List.filter_cons, PopMatch.fst h]
-    split
-    · exact ⟨h, PopsMatch.filter s t⟩
-    · exact PopsMatch.filter s t
-  | [], _ :: _, h | _ :: _, [], h => h.elim
-
-/-- **Pops matching pushes entry by entry match them stream by stream.** -/
-theorem PopsMatch.sameStreams {a b : List Pop} (h : PopsMatch a b) : SameStreams a b := fun s => h.filter s
-
-end
-end LeanVM.Guest.Memory
 
 namespace LeanVM.Guest.B1.Sig
 
@@ -64,11 +34,9 @@ open LeanVM.Guest.Memory LeanVM.Protocol.Verifier
 
 /-! ## Items -/
 
-/-- What an atom pops: a witness hint's stream and destination, a `KECCAK`'s hinted value's stream
-and no cells. -/
+/-- What an atom pops: a witness hint's stream and destination. -/
 def atomItem : Atom → Option (String × Dest)
   | .hint (.witness s d) => some (s, d)
-  | .hint (.keccakFree s) => some (s, .stack [])
   | _ => none
 
 /-- An item's entry: its stream and its destination's words. -/
@@ -224,65 +192,205 @@ theorem termsOk_sound {X : Type} [DecidableEq X] {m : Map X} {l : List (ℕ × T
   show (m.e k).1.eval ρ = _
   rw [this]
 
-/-! ## Pops against pushes -/
+/-! ## Arms popping items of their own -/
 
-section Match
+/-- Arms of atoms only. -/
+def armsAtoms (arms : List (List Stmt)) : Bool := arms.all fun a => (armItems a).isSome
 
-variable {a b : List Pop}
+/-- Top-level atoms, `match`es of arms of atoms, and calls. -/
+def topOkV : List Stmt → Bool
+  | [] => true
+  | .atom _ :: ss => topOkV ss
+  | .match_ _ arms :: ss => armsAtoms arms && topOkV ss
+  | .call .. :: ss => topOkV ss
+  | _ :: _ => false
 
-/-- **The pushes as the guest pops them**: each entry of a `KECCAK` hinted value's stream (`fr`) with no words. -/
-def freeMute (fr : List String) (qs : List Pop) : List Pop :=
-  qs.map fun q => if fr.contains q.1 then (q.1, []) else q
+/-- The top-level calls. -/
+def topCalls : List Stmt → Nat
+  | [] => 0
+  | .call .. :: ss => topCalls ss + 1
+  | _ :: ss => topCalls ss
 
-theorem freeMute_append (fr : List String) (qs qs' : List Pop) :
-    freeMute fr (qs ++ qs') = freeMute fr qs ++ freeMute fr qs' := List.map_append
+/-- The entries a top-level block pops, the `match` on `x` its arm `sel x`'s items, each call's
+entries from `ks` in turn. -/
+def topPopsV (rd : Reader) (σ : Val) (sel : V → Nat) : List Stmt → List (List Pop) → List Pop
+  | [], _ => []
+  | .atom a :: ss, ks => a.pops rd σ ++ topPopsV rd σ sel ss ks
+  | .match_ x arms :: ss, ks =>
+      ((armItems (arms.getD (sel x) [])).getD []).map (itemPop rd σ) ++ topPopsV rd σ sel ss ks
+  | .call .. :: ss, ks => ks.headD [] ++ topPopsV rd σ sel ss ks.tail
+  | _ :: ss, ks => topPopsV rd σ sel ss ks
 
-/-- An 18-byte value's two cells. -/
-theorem valueCells_length (v : HashSig.Digest) : (Prover.valueCells v).length = 2 := by
-  simp [Prover.valueCells, Prover.cellsOfBytes, HashSig.littleEndianBytes]
+/-- **A `match` of atom arms pops the items of the arm it takes.** -/
+theorem armsAtoms_fallPops {x : V} {arms : List (List Stmt)} (h : armsAtoms arms = true) {k : ℕ}
+    (hk : k < arms.length) (hk64 : k < 2 ^ 64 - 1) (hx : σ x = ofK (addressOfIndex k)) :
+    FallPops rd σ [.match_ x arms] (((armItems (arms.getD k [])).getD []).map (itemPop rd σ)) := by
+  have hs := List.all_eq_true.mp h _ (List.getElem_mem hk)
+  obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp hs
+  rw [List.getD_eq_getElem _ _ hk, hl, Option.getD_some]
+  exact FallPops.match_ hk hk64 hx (armItems_fallPops _ hl)
 
-/-- **The guest's pops match the pushes**, each hinted value's two cells. -/
-theorem freeMute_match {fr : List String} : ∀ {qs : List Pop},
-    (∀ q ∈ qs, fr.contains q.1 = true → q.2.length = 2) → PopsMatch (freeMute fr qs) qs
-  | [], _ => trivial
-  | q :: qs, h => by
-    refine ⟨?_, freeMute_match fun q' hq' => h q' (List.mem_cons_of_mem _ hq')⟩
-    show PopMatch (if fr.contains q.1 then (q.1, []) else q) q
-    split
-    · exact .inr ⟨rfl, rfl, h q (List.mem_cons_self ..) ‹_›⟩
-    · exact .inl rfl
+/-- **A block of atoms, `match`es of atom arms and calls pops, at each `match`, its arm's items**,
+each call's entries spliced in, when each `match` on `x` takes the arm `sel x`. -/
+theorem topOkV_splicePops (sel : V → Nat) : ∀ (ss : List Stmt) (ks : List (List Pop)), topOkV ss = true →
+    topCalls ss = ks.length →
+    (∀ p ∈ topMatchesC ss, sel p.1 < p.2 ∧ sel p.1 < 2 ^ 64 - 1 ∧ σ p.1 = ofK (addressOfIndex (sel p.1))) →
+    SplicePops rd σ ss ks (topPopsV rd σ sel ss ks)
+  | [], ks, _, hn, _ => by
+    obtain rfl : ks = [] := List.eq_nil_of_length_eq_zero hn.symm
+    exact ⟨[], rfl, rfl, rfl⟩
+  | .atom a :: ss, ks, h, hn, hm => by
+    have e := (SplicePops.of_fallPops (rd := rd) (σ := σ) (FallPops.atom a)).append
+      (topOkV_splicePops sel ss ks h hn fun p hp => hm p (by simpa [topMatchesC] using hp))
+    simpa [topPopsV] using e
+  | .match_ x arms :: ss, ks, h, hn, hm => by
+    simp only [topOkV, Bool.and_eq_true] at h
+    obtain ⟨hk, hk64, hx⟩ := hm (x, arms.length) (by simp [topMatchesC])
+    have e := (SplicePops.of_fallPops (armsAtoms_fallPops (rd := rd) h.1 hk hk64 hx)).append
+      (topOkV_splicePops sel ss ks h.2 hn fun p hp => hm p (by simp [topMatchesC, hp]))
+    simpa [topPopsV] using e
+  | .call f args rets :: ss, ks, h, hn, hm => by
+    obtain ⟨k, ks, rfl⟩ : ∃ k t, ks = k :: t := List.exists_cons_of_ne_nil (by
+      rintro rfl; simp [topCalls] at hn)
+    have e := (SplicePops.call (rd := rd) (σ := σ) f args rets k).append
+      (topOkV_splicePops sel ss ks h (by simpa [topCalls] using hn) fun p hp => hm p (by simpa [topMatchesC] using hp))
+    simpa [topPopsV] using e
+  | .ite .. :: _, _, h, _, _ | .callIf .. :: _, _, h, _, _ | .dispatch .. :: _, _, h, _, _
+  | .ret .. :: _, _, h, _, _ => by simp [topOkV] at h
 
-/-- The pushes of `fr`'s streams as the guest pops them: their streams, with no words. -/
-theorem freeMute_filter (fr : List String) (qs : List Pop) :
-    freeMute fr (qs.filter (fr.contains ·.1)) = ((qs.map Prod.fst).filter fr.contains).map fun s => (s, []) := by
-  induction qs with
-  | nil => rfl
-  | cons q qs ih =>
-    by_cases h : fr.contains q.1 = true
-    · simp only [List.filter_cons, List.map_cons, h, ↓reduceIte, freeMute, List.map_cons] at ih ⊢
-      exact congrArg _ ih
-    · simp only [List.filter_cons, List.map_cons, h, Bool.false_eq_true, ↓reduceIte] at ih ⊢
-      exact ih
+/-! ## Items as a list, the arms left to choose -/
 
-/-- Each stream of a list is in its part of `fr`'s streams or in the other. -/
-theorem filter_split (fr : List String) (a : List Pop) (s : String) :
-    a.filter (·.1 == s) =
-      if fr.contains s then (a.filter (fr.contains ·.1)).filter (·.1 == s)
-      else (a.filter (!fr.contains ·.1)).filter (·.1 == s) := by
-  split <;> rw [List.filter_filter] <;> refine List.filter_congr fun p _ => ?_ <;>
-    by_cases e : p.1 = s <;> simp_all
+/-- A block's top-level items in order, each `match` its scrutinee and arms. -/
+def topItemsS : List Stmt → List ((String × Dest) ⊕ (V × List (List Stmt)))
+  | [] => []
+  | .atom a :: ss => (atomItem a).toList.map Sum.inl ++ topItemsS ss
+  | .match_ x arms :: ss => Sum.inr (x, arms) :: topItemsS ss
+  | _ :: ss => topItemsS ss
 
-/-- **Two lists agree stream by stream** when the entries of `fr`'s streams do and the others do. -/
-theorem sameStreams_of_split (fr : List String)
-    (hk : SameStreams (a.filter (!fr.contains ·.1)) (b.filter (!fr.contains ·.1)))
-    (hf : SameStreams (a.filter (fr.contains ·.1)) (b.filter (fr.contains ·.1))) : SameStreams a b := by
-  intro s
-  rw [filter_split fr a s, filter_split fr b s]
-  split
-  · exact hf s
-  · exact hk s
+/-- An item's entries, a `match`'s the items of its arm `sel x`. -/
+def selItems (sel : V → Nat) : (String × Dest) ⊕ (V × List (List Stmt)) → List (String × Dest)
+  | .inl i => [i]
+  | .inr (x, arms) => (armItems (arms.getD (sel x) [])).getD []
 
-end Match
+/-- **A block without calls pops its items**, each `match` its chosen arm's. -/
+theorem topPopsV_eq (sel : V → Nat) : ∀ (ss : List Stmt) (ks : List (List Pop)), topCalls ss = 0 →
+    topPopsV rd σ sel ss ks = ((topItemsS ss).flatMap (selItems sel)).map (itemPop rd σ)
+  | [], _, _ => rfl
+  | .atom a :: ss, ks, h => by
+    simp only [topPopsV, topItemsS, Atom.pops_item, List.flatMap_append, List.map_append,
+      topPopsV_eq sel ss ks (by simpa [topCalls] using h)]
+    cases atomItem a <;> rfl
+  | .match_ x arms :: ss, ks, h => by
+    simp only [topPopsV, topItemsS, List.flatMap_cons, List.map_append, selItems,
+      topPopsV_eq sel ss ks (by simpa [topCalls] using h)]
+  | .call .. :: _, _, h => by simp [topCalls] at h
+  | .ite .. :: ss, ks, h | .callIf .. :: ss, ks, h | .dispatch .. :: ss, ks, h | .ret .. :: ss, ks, h => by
+    simp only [topPopsV, topItemsS]
+    exact topPopsV_eq sel ss ks (by simpa [topCalls] using h)
+
+/-! ## The items' shape, the arms by scrutinee -/
+
+/-- An item's shape: a `match` its scrutinee alone. -/
+def shapeOf : (String × Dest) ⊕ (V × List (List Stmt)) → (String × Dest) ⊕ V
+  | .inl i => .inl i
+  | .inr (x, _) => .inr x
+
+/-- The arms of the first `match` on `x`. -/
+def armsAt : List ((String × Dest) ⊕ (V × List (List Stmt))) → V → List (List Stmt)
+  | [], _ => []
+  | .inl _ :: L, x => armsAt L x
+  | .inr (y, arms) :: L, x => if y = x then arms else armsAt L x
+
+/-- A shape's entries, a `match` on `x` the items of its arm `sel x` among `A x`. -/
+def shapeItems (sel : V → Nat) (A : V → List (List Stmt)) : (String × Dest) ⊕ V → List (String × Dest)
+  | .inl i => [i]
+  | .inr x => (armItems ((A x).getD (sel x) [])).getD []
+
+/-- **Items by shape**: with distinct scrutinees, the chosen arms' items are each scrutinee's arms'. -/
+theorem flatMap_selItems (sel : V → Nat) : ∀ (L : List ((String × Dest) ⊕ (V × List (List Stmt)))),
+    ((L.map shapeOf).filterMap Sum.getRight?).Nodup →
+    L.flatMap (selItems sel) = (L.map shapeOf).flatMap (shapeItems sel (armsAt L))
+  | [], _ => rfl
+  | .inl i :: L, h => by
+    simp only [List.flatMap_cons, List.map_cons, shapeOf, selItems, shapeItems]
+    have h' : ((L.map shapeOf).filterMap Sum.getRight?).Nodup := by
+      simpa only [List.map_cons, shapeOf, List.filterMap_cons, Sum.getRight?] using h
+    rw [flatMap_selItems sel L h']
+    rfl
+  | .inr (x, arms) :: L, h => by
+    simp only [List.map_cons, shapeOf, List.filterMap_cons, Sum.getRight?, List.nodup_cons] at h
+    simp only [List.flatMap_cons, List.map_cons, shapeOf, selItems, shapeItems, armsAt, ↓reduceIte]
+    rw [flatMap_selItems sel L h.2]
+    refine congrArg _ (List.flatMap_congr fun e he => ?_)
+    rcases e with i | y
+    · rfl
+    · have hy : y ≠ x := fun e => h.1 (by
+        subst e
+        exact List.mem_filterMap.mpr ⟨.inr y, he, rfl⟩)
+      simp [shapeItems, Ne.symm hy]
+
+/-! ## Items read through a map -/
+
+variable {X : Type} [DecidableEq X]
+
+/-- A value is a top-level number in `lo ..< hi` whose map term is `t`. -/
+noncomputable def valOk (m : Map X) (lo hi : Nat) (v : V) (t : Tm X) : Bool :=
+  v.path == [] && v.tag == 0 && decide (lo ≤ v.idx) && decide (v.idx < hi) && (m.e v.idx).1.eqb t
+
+theorem valOk_sound {m : Map X} {lo hi : Nat} {v : V} {t : Tm X} (h : valOk m lo hi v t = true) (ρ : X → E)
+    {σ : Val} (hσ : ∀ k, lo ≤ k → k < hi → σ (.n k) = m.sig ρ (.n k)) : σ v = t.eval ρ := by
+  simp only [valOk, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
+  obtain ⟨⟨⟨⟨hp, ht⟩, hlo⟩, hhi⟩, he⟩ := h
+  obtain ⟨p, tg, k⟩ := v
+  simp only at hp ht hlo hhi he
+  subst hp ht
+  rw [hσ k hlo hhi]
+  show (m.e k).1.eval ρ = _
+  rw [Tm.eqb_sound he]
+
+/-- Items whose stack cells read through a map are the expected terms. -/
+noncomputable def itemsOk (m : Map X) (lo hi : Nat) : List (String × Dest) → List (String × List (Tm X)) → Bool
+  | [], [] => true
+  | (s, .stack vs) :: is, (s', ts) :: es =>
+      s == s' && vs.length == ts.length && (vs.zip ts).all (fun p => valOk m lo hi p.1 p.2) && itemsOk m lo hi is es
+  | _, _ => false
+
+/-- **Items read through a map pop their terms' words.** -/
+theorem itemsOk_pops {m : Map X} {lo hi : Nat} (ρ : X → E) {σ : Val}
+    (hσ : ∀ k, lo ≤ k → k < hi → σ (.n k) = m.sig ρ (.n k)) :
+    ∀ (is : List (String × Dest)) (es : List (String × List (Tm X))), itemsOk m lo hi is es = true →
+      is.map (itemPop rd σ) = es.map fun e => (e.1, e.2.map (Tm.eval ρ))
+  | [], [], _ => rfl
+  | (s, .stack vs) :: is, (s', ts) :: es, h => by
+    simp only [itemsOk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true] at h
+    obtain ⟨⟨⟨hs, hl⟩, hv⟩, hr⟩ := h
+    subst hs
+    rw [List.map_cons, List.map_cons, itemsOk_pops ρ hσ is es hr]
+    refine congrArg (· :: _) (Prod.ext rfl ?_)
+    show vs.map σ = ts.map (Tm.eval ρ)
+    refine List.ext_getElem (by simp [hl]) fun i h1 h2 => ?_
+    simp only [List.length_map] at h1
+    rw [List.getElem_map, List.getElem_map]
+    exact valOk_sound (hv (vs[i], ts[i]'(by omega)) (List.mem_iff_getElem.mpr
+      ⟨i, by simp [hl]; omega, by simp⟩)) ρ hσ
+  | [], _ :: _, h | _ :: _, [], h | (_, .heap ..) :: _, _ :: _, h => by simp [itemsOk] at h
+
+/-- An arm of atoms whose items read through a map are the expected terms. -/
+noncomputable def armOk (m : Map X) (lo hi : Nat) (arm : List Stmt) (es : List (String × List (Tm X))) : Bool :=
+  match armItems arm with
+  | some is => itemsOk m lo hi is es
+  | none => false
+
+theorem armOk_pops {m : Map X} {lo hi : Nat} (ρ : X → E) {σ : Val}
+    (hσ : ∀ k, lo ≤ k → k < hi → σ (.n k) = m.sig ρ (.n k)) {arm : List Stmt} {es : List (String × List (Tm X))}
+    (h : armOk m lo hi arm es = true) :
+    ((armItems arm).getD []).map (itemPop rd σ) = es.map fun e => (e.1, e.2.map (Tm.eval ρ)) := by
+  unfold armOk at h
+  split at h
+  · rename_i is he
+    rw [he, Option.getD_some]
+    exact itemsOk_pops ρ hσ is es h
+  · simp at h
 
 end
 end LeanVM.Guest.B1.Sig

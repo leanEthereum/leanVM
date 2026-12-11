@@ -29,16 +29,14 @@ public section
 
 section Fn
 
-variable {κ : ℕ} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18} {G : Glob} {f : CompiledFunction}
-  {cf : Fn} {C : Cert}
+variable {κ : ℕ} {L : MemoryImage κ} {G : Glob} {f : CompiledFunction} {cf : Fn} {C : Cert}
   {cert : FnId → Cert} {A : FnId → K → List E → List E → Prop} {Prog : Program}
 
 /-- The words a function returns and what its return does: the frame's return words, back to the
 caller with fewer than `k` steps left (but `main`), its post bounds after (`Check.RetWords`). -/
-@[expose] def RetW (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) (fp : K) (C : Cert) (nargs : ℕ)
-    (main : Bool) (k : ℕ) (rs : List E) : Prop :=
+@[expose] def RetW (L : MemoryImage κ) (fp : K) (C : Cert) (nargs : ℕ) (main : Bool) (k : ℕ) (rs : List E) : Prop :=
   rs = frameWords L fp (2 + nargs) C.nret ∧
-    (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L free k' r) ∧
+    (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
     BndHolds L fp C.post
 
 /-- **A function's run, from its body's semantics with the return words `RetW`**, given the
@@ -48,10 +46,10 @@ theorem run_of_body {main : Bool} (hfind : Prog.find? cf.id = some cf) (hκ : κ
     (hmain : main = C.facts.fpOne)
     (hparams : ∀ m (hm : m < cf.params.length), C.locs.getD cf.params[m].idx 0 = 2 + m)
     (hall : Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
-      (RetW L free fp C cf.params.length main k)) :
+      (RetW L fp C cf.params.length main k)) :
     BodyHoldsAt Prog L cert A cf.id fp (frameWords L fp 2 cf.params.length)
         (frameWords L fp (2 + cf.params.length) C.nret) ∧ BndHolds L fp C.post ∧
-      (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L free k' r) ∧
+      (main = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
       InMem κ fp ∧ cf.params.map (valG L fp C) = frameWords L fp 2 cf.params.length ∧
       Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp C) cf.body False
         (fun rs ↦ rs = frameWords L fp (2 + cf.params.length) C.nret) := by
@@ -84,8 +82,7 @@ end Fn
 @[expose] def CutKn {κ : ℕ} (G : Glob) (L : MemoryImage κ) (fp : K) (C : Cert) (i : ℕ) : Prop :=
   MemKnown L fp (C.cutAt i).known ∧ MemIf L fp (C.cutAt i).knownIf ∧ SemHolds G L fp (C.cutAt i).sems
 
-variable {κ : ℕ} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18} {fp : K} {code : List OffsetInstruction}
-  {entry : ℕ}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {code : List OffsetInstruction} {entry : ℕ}
 
 theorem gp_ne_zero (e : ℕ) (fp : K) : (Sym.gp e).val fp ≠ 0 := fun h ↦
   gpow_ne_zero e (ofK_injective (h.trans ofK_zero.symm))
@@ -94,10 +91,9 @@ theorem gp_ne_zero (e : ℕ) (fp : K) : (Sym.gp e).val fp ≠ 0 := fun h ↦
 `g^(entry + t)` in the frame. -/
 theorem jump_next (hf : Fetches guestProgram entry code) {w k oc od of t e0 : ℕ}
     (hw : code[w]? = some (.jump oc od of)) (hc : CellIs L fp oc (.gp e0)) (hd : CellIs L fp od (.gp (entry + t)))
-    (hfo : CellIs L fp of (.fpg 0))
-    (hk : SafeReached guestProgram L free k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k', k = k' + 1 ∧ OffHolds L free fp entry code w ∧
-      SafeReached guestProgram L free k' ⟨addressOfIndex (entry + t), fp⟩ := by
+    (hfo : CellIs L fp of (.fpg 0)) (hk : SafeReached guestProgram L k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k', k = k' + 1 ∧ OffHolds L fp entry code w ∧
+      SafeReached guestProgram L k' ⟨addressOfIndex (entry + t), fp⟩ := by
   obtain ⟨k', d, f, rfl, hh, hd', hf', -, -, hs⟩ := step_taken hf hw hc (gp_ne_zero e0 fp) hk
   have hr := regs_next hd hfo hd' hf'
   simp only [Exec.Kind.Regs] at hr

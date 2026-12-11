@@ -388,20 +388,20 @@ theorem mark_kid {m : ℕ} (h0 : (segsOf σ Kr).a 0 ≤ m) (hm : m < LXS σ + LS
   rwa [segsOf_NC] at this
 
 variable {bytecode : List K} {wX : List E → List E × LeanXmss.SignatureFields}
-  {wS : List E → List E × Sphincs.SignatureFields}
+  {wS : List E → List E × Sphincs.Signature}
   {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof}
   {wA : List E → BatchingHints}
 
 /-- **The claim at a raw leanXMSS check's slot is its cells' digest**, the slot the one holding its
 mark. -/
 theorem xmss_raw_claim (hm : MemOk rd)
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) {j : ℕ}
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) {j : ℕ}
     (hj : j < lg σ 2) :
     cellsDigest (rawXmss σ wX j).1 = claimAt rd (σ (.n (val% «main» "lx_table"))) (slotOf rd σ 0 (lxSlots σ) j) := by
   have hT := MF.total.2
   have eX : LXS σ = lg σ 0 + lg σ 1 := rfl
   have hRT := raw_le_total hW
-  obtain ⟨s, hbl, hl, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ rfl
+  obtain ⟨s, hbl, hl, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ _ rfl
   have hsLXS := belowLog_lt (by omega) MF.lxs hbl
   have hsj : s = slOf σ Kr rx rs j :=
     hW.uniq_raw (by omega) (by rw [segsOf_RX, segsOf_RS]; omega) hl
@@ -413,7 +413,7 @@ theorem xmss_raw_claim (hm : MemOk rd)
 /-- **The claim at a raw leanSPHINCS check's slot is its cells' digest**, the slot the one holding
 its mark `n_raw_x + j`. -/
 theorem sphincs_raw_claim (hm : MemOk rd)
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) {j : ℕ}
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) {j : ℕ}
     (hj : j < lg σ 5) :
     cellsDigest (rawSphincs σ wS j).1 =
       claimAt rd (σ (.n (val% «main» "lean_sphincs_table"))) (slotOf rd σ (lxSlots σ) (lsSlots σ) (nRawX σ + j)) := by
@@ -439,20 +439,20 @@ omit MF hW in
 /-- **Every raw leanXMSS signature verifies its claim**: its cells are the claim's, and its check
 verifies the claim of its cells. -/
 theorem xmss_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) :
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).xmssSignatures,
       LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
   obtain ⟨r, hr, rfl, hcs⟩ := mem_splitXmss_sigs hraw
   obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hr
   rw [List.mem_range, nRawX_eq] at hj
-  obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ rfl
-  exact hout.2 _ _ hcs.symm
+  obtain ⟨s, -, -, hout⟩ := rawX_of_out hm (cw.xmss _ (MF.rawx j hj).1) _ _ _ _ _ rfl
+  exact hout.2 _ _ hcs.symm hm MF.bytes
 
 omit MF hW in
 /-- **Every raw leanSPHINCS signature verifies its claim.** -/
 theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) :
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     ∀ raw ∈ (decWit σ rd wX wS wD wV wA).sphincsSignatures,
       Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true := by
   intro raw hraw
@@ -465,14 +465,14 @@ theorem sphincs_raw_verify (hm : MemOk rd) (MF : MainFacts C rd σ)
   rw [l3Args, MF.spcov] at hc
   obtain ⟨s, -, -, hout⟩ := rawS_of_out hm hc
   rw [e] at hcs ⊢
-  exact hout.2 _ _ hcs.symm
+  exact hout.2 _ _ hcs.symm hm MF.bytes
 
 include hK
 
 /-- **Every declared leanXMSS claim, with its multiplicity, is a raw check's cells' digest or in a
 child's list.** -/
 theorem xmss_covered (hm : MemOk rd)
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) :
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     (decStmt σ rd).claims.xmss.Subperm
       (((List.range (nRawX σ)).map (rawXmss σ wX)).map (cellsDigest ·.1) ++
         ((decWit σ rd wX wS wD wV wA).children.map (·.statement.claims.xmss)).flatten) := by
@@ -523,7 +523,7 @@ theorem xmss_covered (hm : MemOk rd)
 /-- **Every declared leanSPHINCS claim, with its multiplicity, is a raw check's cells' digest or
 in a child's list.** -/
 theorem sphincs_covered (hm : MemOk rd)
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) :
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     (decStmt σ rd).claims.sphincs.Subperm
       (((List.range (nRawS σ)).map (rawSphincs σ wS)).map (cellsDigest ·.1) ++
         ((decWit σ rd wX wS wD wV wA).children.map (·.statement.claims.sphincs)).flatten) := by
@@ -578,7 +578,7 @@ theorem sphincs_covered (hm : MemOk rd)
 checks' claims are their cells' digests, split into signatures and other cells
 (`splitXmss_perm`). -/
 theorem signatures_held (hm : MemOk rd)
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) :
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     SignatureClaimsHeld (decStmt σ rd) (decWit σ rd wX wS wD wV wA) :=
   ⟨xmss_raw_verify hm MF cw, sphincs_raw_verify hm MF cw, noneHas_splitXmss, noneHas_splitSphincs,
     (xmss_covered MF hK hW hm cw).trans ((splitXmss_perm _).append_right _).symm.subperm,
@@ -588,9 +588,9 @@ omit hK hW in
 /-- **The DA digest**: with the direct DA check, the digest of the claim it returns, which the
 decoded matrix opens; without it, zeros or a child's. -/
 theorem da_rel {bytecode : List K} {wX : List E → List E × LeanXmss.SignatureFields}
-    {wS : List E → List E × Sphincs.SignatureFields}
+    {wS : List E → List E × Sphincs.Signature}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) :
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) :
     (∀ c m, (decWit σ rd wX wS wD wV wA).daMatrix = some (c, m) →
       (decStmt σ rd).claims.daDigest = daClaimDigest c ∧ m.Opens c.daRoot c.membershipChallenge) ∧
     ((decWit σ rd wX wS wD wV wA).daMatrix = none → (decStmt σ rd).claims.daDigest = zeroDigest ∨
@@ -603,7 +603,7 @@ theorem da_rel {bytecode : List K} {wX : List E → List E × LeanXmss.Signature
   have hown := MF.own
   by_cases hd : lg σ 7 = 1
   · have hdec : (decWit σ rd wX wS wD wV wA).daMatrix =
-        some (dvClaim σ, wD [σ (.n (val% «main» "byte_bits"))] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))]) := by
+        some (dvClaim σ, wD [tabsW σ] [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))]) := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]
     refine ⟨fun c m h => ?_, fun h => (by rw [hdec] at h; cases h)⟩
     rw [hdec, Option.some.injEq, Prod.mk.injEq] at h
@@ -611,7 +611,7 @@ theorem da_rel {bytecode : List K} {wX : List E → List E × LeanXmss.Signature
     obtain ⟨hcall, l0, l1⟩ := MF.da hd
     rw [hown, loadHolds_gen_pow_iff, Nat.add_zero] at l0
     rw [hown, loadHolds_gen_pow_iff] at l1
-    have hcw : Da.CountWords rd (σ (.n (val% «main» "byte_bits"))) := fun v hv =>
+    have hcw : Da.CountWords rd (tabsW σ) := fun v hv =>
       MF.bytes v (lt_of_le_of_lt hv (by decide))
     obtain ⟨root, z, hop, hrets⟩ := cw.da _ hcall hcw
     simp only [digestCells, List.cons_append, List.nil_append, List.cons.injEq] at hrets

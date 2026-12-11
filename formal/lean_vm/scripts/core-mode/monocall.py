@@ -33,7 +33,7 @@ def render():
              '  have h := %s\n  rw [coreProgram_length]\n  exact h\n\n' % app)
     t.append('/-- **The gap walk\'s checks.** -/\ntheorem mono_ok : MonoOk where\n'
              '  idx := by decide +kernel\n  origin := by decide +kernel\n  loop0 := by decide +kernel\n'
-             '  loop1 := by decide +kernel\n  loop2 := by decide +kernel\n  ml := by decide +kernel\n  digest := by decide +kernel\n'
+             '  loop1 := by decide +kernel\n  ml := by decide +kernel\n  digest := by decide +kernel\n'
              '  callers := rangeOk_all monoCallers_all\n\nend\n\nend LeanVM.Guest.EndExec\n')
     files[mod] = ''.join(t)
     return {os.path.join(OUT, m.split('.')[-1] + '.lean'): v for m, v in files.items()}

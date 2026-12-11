@@ -24,7 +24,7 @@ its `q_keccak` words by `qkOf` (`qkOf_eq`). Word `x` of slot `slot` of the Kecca
 `q_keccak`'s word `x + 2^τ · slot` (`word_eq_qkOf`), so the region's states are the reduction's
 `inState` (`state_eq_inState`).
 
-The `76` virtual columns of `KECCAK` (`derivedCol k`, global column `107 + k`) hold, at step `x`
+The `56` virtual columns of `KECCAK` (`derivedCol k`, global column `107 + k`) hold, at step `x`
 (`virtCell`): output word `k` of twelve rounds from the committed middle state (`k < 35`), and
 input word `k - 35`, over the input lanes, `F` and `fill1` (`derived_getD`). So a virtual claim
 holds of a candidate exactly when the extension of `virtCell k` over the steps is its value
@@ -167,13 +167,13 @@ def virtCell (q : Column (verifierLayout prog s).stackLog) (k x : ℕ) : K :=
   else KeccakGkr.inWord (s.τ 5) (qkOf (verifierLayout prog s) q) x (k - 35)
 
 /-- The global column of virtual column `k` is `107 + k`. -/
-theorem refCol_derivedCol (k : Fin 76) : refCol (derivedCol k) = 107 + k.val := by
+theorem refCol_derivedCol (k : Fin 56) : refCol (derivedCol k) = 107 + k.val := by
   rw [derivedCol, refCol_opIdx 5, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 66 by decide]
   dsimp only
   omega
 
 /-- The input words of a candidate's reading at step `x` are the reduction's `inWord`. -/
-theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog) (v : Fin 41)
+theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog) (v : Fin 21)
     (x : Fin (2 ^ s.τ 5)) :
     (inWordsOf ((keccakRegion prog s).state
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) (toI prog s q)) 0 x)
@@ -204,7 +204,7 @@ theorem inWordsOf_getElem (q : Column (verifierLayout prog s).stackLog) (v : Fin
   · simp only [hf, show fillSlot ≠ flagSlot by decide, ↓reduceIte]
 
 /-- **The virtual columns of a candidate's reading** are its `virtCell`s. -/
-theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin 76) {x : ℕ}
+theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin 56) {x : ℕ}
     (hx : x < 2 ^ s.τ 5) :
     ((leanIsaInstance prog s).column (toI prog s q) (derivedCol k)).values.getD x 0 =
       virtCell prog s q k.val x := by
@@ -229,7 +229,7 @@ theorem derived_getD (q : Column (verifierLayout prog s).stackLog) (k : Fin 76) 
 /-- **A virtual claim is the extension of the candidate's cells**: the program's claim on virtual
 column `k` at `pt` (`τ_KECCAK` coordinates) holds of a candidate exactly when the extension over
 the steps of `virtCell k` is the claimed value. -/
-theorem virtHolds_iff (q : Column (verifierLayout prog s).stackLog) (k : Fin 76) (pt : List E)
+theorem virtHolds_iff (q : Column (verifierLayout prog s).stackLog) (k : Fin 56) (pt : List E)
     (hl : pt.length = s.τ 5) (v : E) :
     WireHolds prog s ⟨107 + k.val, pt, v⟩ q ↔
       KeccakGkr.stepMle (s.τ 5) pt (virtCell prog s q k.val) = v := by

@@ -16,7 +16,8 @@ a chain continuing that state reads on where it stopped. When the first chain's 
 number `B1`, its cells are `17 B1 / 2` and the second chain's block `k` lies at block `B1 + k` of
 the joined cells, in the same layout (`ChainR.append`), so frames hashed one after the other are one
 chain (`ChainR.frames`). Cells of whole blocks before a padded message leave its padding in place
-(`padCells_append`).
+(`padCells_append`). A chain continuing thirteen zero words is the fresh one
+(`ChainR.replicate_zero`).
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -47,7 +48,7 @@ theorem ChainR.append {init P1 P2 : List E} {B1 B2 : ℕ} {fin : Bool} {o1 o2 : 
   by_cases hk1 : k < B1
   · have e1 : blockIns init (P1 ++ P2) ws k = blockIns init P1 ws1 k := by
       unfold blockIns prevCell
-      refine List.map_congr_left fun c hc => ?_
+      refine congrArg (· ++ List.replicate 4 0) (List.map_congr_left fun c hc => ?_)
       rw [List.mem_range] at hc
       congr 1
       · by_cases hk0 : k = 0
@@ -76,7 +77,7 @@ theorem ChainR.append {init P1 P2 : List E} {B1 B2 : ℕ} {fin : Bool} {o1 o2 : 
     have hi : i < B2 := by omega
     have e1 : blockIns init (P1 ++ P2) ws (B1 + i) = blockIns o1 P2 ws2 i := by
       unfold blockIns prevCell
-      refine List.map_congr_left fun c hc => ?_
+      refine congrArg (· ++ List.replicate 4 0) (List.map_congr_left fun c hc => ?_)
       rw [List.mem_range] at hc
       congr 1
       · by_cases hi0 : i = 0
@@ -121,6 +122,15 @@ theorem ChainR.frames {Bf : ℕ} (hBf : 0 < Bf) (hev : Bf % 2 = 0) {P out : List
     rw [List.range_succ_eq_map, List.flatMap_cons, List.flatMap_map, List.append_assoc,
       show (N + 1) * Bf + B = Bf + (N * Bf + B) by rw [Nat.succ_mul]; omega]
     exact this
+
+/-- **A chain from thirteen zero words is the fresh chain**: both read the zero state. -/
+theorem ChainR.replicate_zero {P : List E} {B : ℕ} {fin : Bool} {out : List E} :
+    ChainR (List.replicate 13 0) P B fin out ↔ ChainR [] P B fin out := by
+  have h : ∀ ws k, blockIns (List.replicate 13 0) P ws k = blockIns [] P ws k := fun ws k => by
+    unfold blockIns prevCell
+    congr 1
+  unfold ChainR
+  simp only [h]
 
 private theorem modify_append_ge {α : Type} (r : List α) (f : α → α) :
     ∀ (l : List α) {i : ℕ}, l.length ≤ i → (l ++ r).modify i f = l ++ r.modify (i - l.length) f

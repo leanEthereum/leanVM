@@ -134,9 +134,9 @@ variable {r : Ref}
 
 theorem inst_valid' (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
-    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.rd0 args rets := by
+    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Tree.Valid.toFree _ (Covers.valid hH.toHonest hXh.covers)
+  have hv := Covers.valid hH.toHonest hXh.covers
   rcases insts_good r.T _ r.hdr hv I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
   · rw [ht] at hval; exact ⟨args, rets, hval⟩
   · rw [ht] at hph; cases hph
@@ -163,9 +163,9 @@ theorem inst_ctr (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.
 /-- **An atom on an honest instance's path pins in `K`.** -/
 theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids)
-    {es : List Ev} (hev : I.t.events coreProgram = es) (hh : ∀ e ∈ es, e.Holds r.rd0 σ)
+    {es : List Ev} (hev : I.t.events coreProgram = es) (hh : ∀ e ∈ es, e.Holds r.img.read σ)
     {a : Atom} (ha : Ev.atom a ∈ es) {v : V} (hp : pinK v a = true) : IsInK (σ v) := by
-  have hhold : a.Holds r.rd0 σ := hh _ ha
+  have hhold : a.Holds r.img.read σ := hh _ ha
   cases a with
   | hint h =>
     have hal : Bridge.allocOf (.hint h) = some v := by
@@ -205,7 +205,7 @@ theorem pinK_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2
 theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {es : List Ev} {vs : List V} (hw : walk σ fn.body = .ret es vs)
-    (hh : ∀ e ∈ es, e.Holds r.rd0 σ) (hQ : CarryQ r I) {kd : Kd} {a : V} (hp : pin fn kd a = true) :
+    (hh : ∀ e ∈ es, e.Holds r.img.read σ) (hQ : CarryQ r I) {kd : Kd} {a : V} (hp : pin fn kd a = true) :
     KH r kd (σ a) := by
   have hname : fn.id = f := Program.id_of_find? hf
   have hev : I.t.events coreProgram = es := by rw [hIt]; exact events_node hf hw
@@ -214,7 +214,7 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C
     rw [← h2]; exact hQ f σ bufs kids hIt fn hf c hc (by rw [h1, hname]) u h3
   cases kd with
   | inK =>
-    refine kOf_sound (rd := r.rd0) (fun u hu ↦ ?_) (fun b hb v hv ↦ ?_) (fun b hb ↦ ?_) _ _ hp
+    refine kOf_sound (rd := r.img.read) (fun u hu ↦ ?_) (fun b hb v hv ↦ ?_) (fun b hb ↦ ?_) _ _ hp
     · rcases cvars_mem hu with h | ⟨-, hl, hu'⟩
       · exact hcar .inK u hu h
       · obtain ⟨p0, prest, e', hps, hσ⟩ := inst_ctr hr hI hIt hf hl
@@ -243,7 +243,7 @@ theorem pin_sound (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C
 
 /-- **The carried facts pass down a call.** -/
 theorem carryQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CarryQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (CarryQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt fn hfn cc hcc hcf v hv
   have hct : c.taken = true := by

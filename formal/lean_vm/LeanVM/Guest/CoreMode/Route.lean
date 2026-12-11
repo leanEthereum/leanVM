@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreMode.CoreResG
 public import LeanVM.Guest.CoreMode.LoopBC
 public import LeanVM.Guest.Bridge.ProgAlDefs
 public import LeanVM.Guest.B2C.Cells
+public import LeanVM.Guest.CoreMode.Gen.FrameTab
 import LeanVM.Guest.Bridge.JumpCellsPack
 import LeanVM.Guest.Bridge.ProgAlKeys
 public meta import LeanVM.Guest.KernelLit
@@ -89,7 +90,7 @@ noncomputable def cellPRK (c : V → ℕ) (D : FnV) (s : Stmt) : Bool :=
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
     (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ p _ ↦ valCellK c D p) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
       (fun h ↦ Option.rec (motive := fun _ ↦ Bool) true (fun q ↦ valCellK c D q.1) (hintHeap h)) (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true)
     (fun vs ↦ vs.all (valCellK c D))
@@ -127,10 +128,9 @@ noncomputable def faCellB (j : ℕ) : Stmt → Bool
   | .atom (.frameAddr _ (r :: _)) => ((Bridge.extraOf j).lookup r.idx).isNone && decide (r.idx < 2 ^ 30)
   | _ => true
 
-/-- Where frame run cells are guaranteed (`faNeed`) or a semantic contract may name them (`faTail`), the frame runs'
-first values at their cells (`HonB.fa`). -/
+/-- Where frame run pointers are read (`faPtr`), the frame runs' first values at their cells (`HonB.fa`). -/
 noncomputable def faOkB (j : ℕ) (Cf : CFun) : Bool :=
-  !(faNeedK Cf || faTail Cf) || stmtsAll (faCellB j) Cf.fn.body
+  !faPtrK Cf || stmtsAll (faCellB j) Cf.fn.body
 
 /-- Not a `match`. -/
 def notMatch : Stmt → Bool
@@ -519,9 +519,13 @@ theorem semBK_eq (en : List (FnId × ℕ)) (Cf : CFun) : semBK en Cf = semB en C
     simp only [semB, hn, semOf_isNone]
   · rfl
 
-/-- **Core data of the deployed guest's function `j`.** -/
+/-- The frame walk's function the core route checks for compiled function `j` (`frameTab`), `none` off the route. -/
+noncomputable def frameOf (j : ℕ) : Option FFun := frameTab.getD j none
+
+/-- **Core data of the deployed guest's function `j`**, its frame walk's function the checked one. -/
 def CfOk (Cf : CFun) : Prop :=
-  ∃ j, j < nFns ∧ (fnOf j).entryPc = Cf.frame.entry ∧ coreOf j = Cf.fn ∧ Bridge.ctxOf j = Cf.X ∧
+  ∃ j, j < nFns ∧ (fnOf j).entryPc = Cf.frame.entry ∧ coreOf j = Cf.fn ∧ frameOf j = some Cf.frame ∧
+    Bridge.ctxOf j = Cf.X ∧
     (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true ∧ Cf.sm = FnReg.semOf ∧
     semB (Bridge.entsOf j) Cf = true
 
@@ -533,13 +537,14 @@ theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P :
     (hfn : cf = Cf.fn)
     (hX : Bridge.AlignCtx.ofData C.locs ex f.entryPc (j == 1) P Data.powTree Data.jtTrie en Bridge.alignHalt
       f.instructionCount = Cf.X)
+    (hfr : frameOf j = some Cf.frame)
     (hb : (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true)
     (hsm : Cf.sm = FnReg.semOf := by rfl)
     (hsb : semB en Cf = true := by rw [← LeanVM.Guest.CoreMode.semBK_eq]; decide +kernel) : CfOk Cf := by
   simp only [Prod.mk.injEq] at ht
   obtain ⟨hex, hen, -⟩ := ht
   have hl : (certOf j).locs = C.locs := by rw [hC]; cases C; rfl
-  refine ⟨j, hj, by rw [hf, he], by rw [hcf, hfn], ?_, hb, hsm, hen ▸ hsb⟩
+  refine ⟨j, hj, by rw [hf, he], by rw [hcf, hfn], hfr, ?_, hb, hsm, hen ▸ hsb⟩
   rw [← hX, Bridge.ctxOf, hl, hex, hen, hf, hP]
 
 /-- **A callee the context of function `j` names by entry** is a compiled function entered there, one of `j`'s
@@ -560,7 +565,7 @@ theorem ctxOf_callee {j t : ℕ} {g : FnId} (h : Check.getF (Bridge.ctxOf j).ent
 names, and no run of it is exempt from the static checks. -/
 theorem CfOk.semNone {Cf : CFun} (h : CfOk Cf) (hn : FnReg.semFns.lookup Cf.fn.id = none) :
     Cf.sm Cf.fn.id = none ∧ (∀ t g, Check.getF Cf.X.ents t = some g → Cf.sm g = none) ∧ Cf.xpre = [] ∧ Cf.xpost = [] := by
-  obtain ⟨j, -, -, -, hx, -, hsm, hsb⟩ := h
+  obtain ⟨j, -, -, -, -, hx, -, hsm, hsb⟩ := h
   simp only [semB, hn, Bool.and_eq_true, List.isEmpty_iff, Option.isNone_iff_eq_none, List.all_eq_true] at hsb
   obtain ⟨-, ⟨⟨h1, h2⟩, h3⟩, h4⟩ := hsb
   refine ⟨by rw [hsm]; exact h3, fun t g hg ↦ ?_, h1, h2⟩
@@ -575,7 +580,7 @@ theorem CfOk.semX {Cf : CFun} (h : CfOk Cf) {x : (CRun → Bool) × (CRun → Bo
     (hx : FnReg.semFns.lookup Cf.fn.id = some x) :
     (∀ q ∈ Cf.xpre, x.1 q = true) ∧ (∀ q ∈ Cf.xpost, x.2 q = true) ∧
       (Cf.fn.loop || !faTail Cf || faNeed Cf) = true ∧ (∀ q ∈ FnReg.semReqOf Cf.fn.id, q ∈ Cf.H.sig.preR) := by
-  obtain ⟨j, -, -, -, -, -, -, hsb⟩ := h
+  obtain ⟨j, -, -, -, -, -, -, -, hsb⟩ := h
   simp only [semB, hx, Bool.and_eq_true, List.all_eq_true, faNeedK_eq] at hsb
   refine ⟨hsb.2.1.1.1, hsb.2.1.1.2, hsb.2.1.2, fun q hq ↦ ?_⟩
   obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hsb.2.2 q hq)
@@ -583,7 +588,7 @@ theorem CfOk.semX {Cf : CFun} (h : CfOk Cf) {x : (CRun → Bool) × (CRun → Bo
 
 /-- `main` has no semantic contract. -/
 theorem CfOk.semMain {Cf : CFun} (h : CfOk Cf) (hm : Cf.X.main = true) : Cf.sm Cf.fn.id = none := by
-  obtain ⟨j, -, -, -, -, -, hsm, hsb⟩ := h
+  obtain ⟨j, -, -, -, -, -, -, hsm, hsb⟩ := h
   simp only [semB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', Option.isNone_iff_eq_none] at hsb
   rw [hsm]
   exact hsb.1.resolve_left (by simp [hm])
@@ -609,10 +614,11 @@ theorem cfOk_of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} 
     (hfn : cf = Cf.fn)
     (hX : Bridge.AlignCtx.ofData C.locs ex f.entryPc (j == 1) P Data.powTree Data.jtTrie en Bridge.alignHalt
       f.instructionCount = Cf.X)
+    (hfr : frameOf j = some Cf.frame)
     (hb : (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true)
     (hsm : Cf.sm = FnReg.semOf := by rfl)
     (hsb : semB en Cf = true := by rw [← LeanVM.Guest.CoreMode.semBK_eq]; decide +kernel) : CfOk Cf :=
-  cfOk_of hj ht.1 ht.2.1 ht.2.2.1 ht.2.2.2.1 ht.2.2.2.2 he hfn hX hb hsm hsb
+  cfOk_of hj ht.1 ht.2.1 ht.2.2.1 ht.2.2.2.1 ht.2.2.2.2 he hfn hX hfr hb hsm hsb
 
 end
 

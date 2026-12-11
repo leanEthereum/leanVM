@@ -16,10 +16,11 @@ import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Protocol.Verifier.Load
 public import LeanVM.Guest.Data.NameStrings
 import LeanXmss.Codec
-import Sphincs.Codec
 import LeanVM.Guest.Memory.Uniform
 import Mathlib.Data.List.GetD
 import LeanVM.Guest.B1.Da.Witness
+import LeanVM.Guest.B1.Main.Facts
+import LeanVM.Guest.B1.Main.ExpTablesAt
 
 /-!
 # Reading `main`'s honest words
@@ -117,12 +118,12 @@ variable (fs : FnId → ℕ) (fp : ℕ)
 /-- `main`'s buffer `i`'s first word. -/
 abbrev hPos (i : ℕ) : ℕ := (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0
 
-theorem hOwn_length : (hOwn iv s w).length = 10 := rfl
+theorem hOwn_length : (hOwn iv s w).length = 9 := rfl
 
-theorem hOwn_mem {i : ℕ} (hi : i < 10) :
+theorem hOwn_mem {i : ℕ} (hi : i < 9) :
     (hPos iv s w fs fp i, (hOwn iv s w).getD i []) ∈ hLmain fs fp iv s w := by
   refine List.mem_append_left _ ?_
-  have hb : (bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).length = 10 := by
+  have hb : (bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).length = 9 := by
     rw [length_bases]; rfl
   rw [bufL, List.mem_iff_getElem]
   refine ⟨i, by rw [List.length_zip, hb, hOwn_length]; omega, ?_⟩
@@ -133,11 +134,11 @@ theorem hOwn_mem {i : ℕ} (hi : i < 10) :
 
 variable {iv s w fs fp}
 
-theorem hOwn_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 10) :
+theorem hOwn_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 9) :
     ReadsAt rd (gen ^ hPos iv s w fs fp i) ((hOwn iv s w).getD i []) :=
   reads_of_memL h (hOwn_mem iv s w fs fp hi)
 
-theorem hOwn_region {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn iv s w).getD i []).length) :
+theorem hOwn_region {i k : ℕ} (hi : i < 9) (hk : k < ((hOwn iv s w).getD i []).length) :
     RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp i + k) :=
   regionL_of_mem (hOwn_mem iv s w fs fp hi) hk
 
@@ -206,15 +207,29 @@ theorem tableS_region {t k : ℕ} (ht : t < rY s w) (hk : k < claimCells) :
   rw [claimCells_two] at hk ⊢
   omega
 
-/-- The byte table. -/
+/-- The window table's first word: `exponent_tables`' table at `WIN_TAB_AT`. -/
+abbrev hTab (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) : ℕ :=
+  etB fs (mK0 (hData iv s w) fs fp) + winTabAt
+
+/-- `main`'s window table pointer `tabsW` is `g^hTab`. -/
+theorem hm_tabsW : (hm fs fp iv s w).tabsW = gen ^ hTab fs fp iv s w := by
+  rw [MainIn.tabsW, word_winTab, hTab, pow_add]; rfl
+
+theorem et_mem : (etB fs (mK0 (hData iv s w) fs fp), expTabAllWords) ∈ hLmain fs fp iv s w :=
+  List.mem_append_right _ List.mem_cons_self
+
+/-- **The window table's first `256` words** are their indices. -/
 theorem bytes_hold {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) :
-    Sig.ByteBits rd (gen ^ hPos iv s w fs fp 3) := fun v hv => by
-  have := hOwn_reads h (i := 3) (by omega) v (by simpa [hOwn] using hv)
-  simpa [hOwn] using this
+    Sig.ByteBits rd (gen ^ hTab fs fp iv s w) := fun v hv => by
+  have hw := (expTables_of_reads (reads_of_memL h et_mem)).2.1 v (lt_of_lt_of_le hv (by decide))
+  rw [hTab, pow_add, loadHolds_mul_gen_pow, word_eOfNat]
+  exact hw
 
 theorem bytes_region {v : ℕ} (hv : v < 256) :
-    RegionL (hLmain fs fp iv s w) (hPos iv s w fs fp 3 + v) :=
-  hOwn_region (i := 3) (by omega) (by simpa [hOwn] using hv)
+    RegionL (hLmain fs fp iv s w) (hTab fs fp iv s w + v) := by
+  rw [hTab, Nat.add_assoc]
+  exact regionL_of_mem et_mem
+    (lt_of_lt_of_le (Nat.add_lt_add_left hv _) (by rw [length_expTabAllWords]; decide))
 
 end
 end LeanVM.Guest.B1.Main
@@ -323,7 +338,7 @@ end
 /-- **The raw leanXMSS signatures' honest data.** -/
 def rawXD (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.Signature) :
     RawXData (hRawX s w).length (rX s w) (hPos iv s w fs fp 2) (hPos iv s w fs fp 0)
-      (hLmain fs fp iv s w) where
+      (hTab fs fp iv s w) (hLmain fs fp iv s w) where
   slot i := (slotsOf (xPlan s w)).getD i 0
   pk i := ((hRawX s w).getD i d0).1.1.fields
   msg i := ((hRawX s w).getD i d0).1.2
@@ -332,8 +347,10 @@ def rawXD (hn : NodeRelation bytecode iv s w) (d0 : LeanXmssClaim × LeanXmss.Si
   verify _ hi := xs_verify hn d0 hi
   cover _ _ hL _ hi := xs_cover hL hi
   claim _ _ hL _ hi := xs_claim hL d0 hi
+  bytes _ _ hL := bytes_hold hL
   regCover _ hi := xs_regCover hi
   regClaim _ hi _ hk := xs_regClaim hi hk
+  regBytes _ hv := bytes_region hv
 
 /-! ## The raw leanSPHINCS signatures -/
 
@@ -347,10 +364,9 @@ theorem ss_lt {j : ℕ} (hj : j < (hRawS s w).length) : (slotsOf (sPlan s w)).ge
 
 theorem ss_verify (hn : NodeRelation bytecode iv s w) (d0 : LeanSphincsClaim × Sphincs.Signature) {j : ℕ}
     (hj : j < (hRawS s w).length) :
-    Sphincs.verifyWithKeccak ((hRawS s w).getD j d0).1.1.fields.toPublicKey
-      ((hRawS s w).getD j d0).1.2 ((hRawS s w).getD j d0).2.fields.toSignature = true := by
-  rw [Sphincs.PublicKey.fields_toPublicKey, Sphincs.Signature.fields_toSignature,
-    List.getD_eq_getElem _ _ hj]
+    Sphincs.verifyWithKeccak ((hRawS s w).getD j d0).1.1 ((hRawS s w).getD j d0).1.2
+      ((hRawS s w).getD j d0).2 = true := by
+  rw [List.getD_eq_getElem _ _ hj]
   exact hn.1.2.1 _ (List.getElem_mem hj)
 
 theorem ss_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
@@ -366,9 +382,9 @@ theorem ss_cover {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w)) {j : ℕ}
 theorem ss_claim {rd : Reader} (hL : MemL rd (hLmain fs fp iv s w))
     (d0 : LeanSphincsClaim × Sphincs.Signature) {j : ℕ} (hj : j < (hRawS s w).length) :
     Sig.ClaimAt rd (gen ^ (hPos iv s w fs fp 1 + claimCells * (slotsOf (sPlan s w)).getD j 0))
-      (LeanSphincsClaim.toClaim (((hRawS s w).getD j d0).1.1.fields.toPublicKey, ((hRawS s w).getD j d0).1.2)) := by
+      (LeanSphincsClaim.toClaim (((hRawS s w).getD j d0).1.1, ((hRawS s w).getD j d0).1.2)) := by
   obtain ⟨hk, hc⟩ := sslot hj
-  rw [List.getD_eq_getElem _ _ hk, List.getD_eq_getElem _ _ hj, Sphincs.PublicKey.fields_toPublicKey]
+  rw [List.getD_eq_getElem _ _ hk, List.getD_eq_getElem _ _ hj]
   exact tableS_claim hL hc
 
 theorem ss_regCover {j : ℕ} (hj : j < (hRawS s w).length) :
@@ -385,11 +401,11 @@ end
 /-- **The raw leanSPHINCS signatures' honest data.** -/
 def rawSD (hn : NodeRelation bytecode iv s w) (d0 : LeanSphincsClaim × Sphincs.Signature) :
     RawSData (hRawS s w).length (rY s w) (rX s w) (hRawX s w).length (hPos iv s w fs fp 2)
-      (hPos iv s w fs fp 1) (hPos iv s w fs fp 3) (hLmain fs fp iv s w) where
+      (hPos iv s w fs fp 1) (hTab fs fp iv s w) (hLmain fs fp iv s w) where
   slot j := (slotsOf (sPlan s w)).getD j 0
-  pk j := ((hRawS s w).getD j d0).1.1.fields
+  pk j := ((hRawS s w).getD j d0).1.1
   msg j := ((hRawS s w).getD j d0).1.2
-  sig j := ((hRawS s w).getD j d0).2.fields
+  sig j := ((hRawS s w).getD j d0).2
   slot_lt _ hj := ss_lt hj
   verify _ hj := ss_verify hn d0 hj
   cover _ _ hL _ hj := ss_cover hL hj

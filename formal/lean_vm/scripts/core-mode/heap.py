@@ -71,7 +71,7 @@ def reads_of(params, body):
         elif k == 'rangeCheck':
             Dset.add(a[2])
         elif k == 'keccak':
-            Dset.update(coreir.BD.keccak_written(a[2], a[4]))
+            Dset.update(a[2])
         elif k == 'frameAddr':
             Dset.add(a[1])
         elif k == 'hint':
@@ -292,7 +292,7 @@ class Fn:
                         if a[0] in ('load', 'add', 'mul', 'const', 'copy'):
                             dk.setdefault(a[1], a[0])
                         elif a[0] == 'keccak':
-                            for v in coreir.BD.keccak_written(a[2], a[4]):
+                            for v in a[2]:
                                 dk.setdefault(v, 'keccak')
                         elif a[0] == 'frameAddr':
                             dk.setdefault(a[1], 'frameAddr')

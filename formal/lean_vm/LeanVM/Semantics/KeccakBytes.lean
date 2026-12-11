@@ -121,12 +121,6 @@ theorem byteOf_littleEndianLane (bs : List UInt8) {k : ℕ} (hk : k < 8) :
     at h
   simpa using h
 
-/-- The bytes of a word read big endian: its bytes reversed. -/
-theorem byteOf_byteSwap (w : UInt64) {k : ℕ} (hk : k < 8) : byteOf (byteSwap w) k = byteOf w (7 - k) := by
-  unfold byteSwap
-  rw [byteOf_littleEndianLane _ hk, wordBytes_eq_map, List.getD_eq_getElem _ _ (by simpa using hk)]
-  simp [List.getElem_reverse]
-
 /-- The bytes of a literal word, evaluated. -/
 @[simp] theorem byteOf_ofNat (n : ℕ) {k : ℕ} (hk : k < 8) :
     byteOf (no_index (OfNat.ofNat n : UInt64)) k = UInt8.ofNat (n % 2 ^ 64 / 2 ^ (8 * k) % 256) := by
@@ -137,14 +131,6 @@ theorem byteOf_byteSwap (w : UInt64) {k : ℕ} (hk : k < 8) : byteOf (byteSwap w
 @[simp] theorem UInt8.and_ff (x : UInt8) : x &&& 255 = x := by revert x; decide
 
 @[simp] theorem UInt8.ff_and (x : UInt8) : 255 &&& x = x := by revert x; decide
-
-/-- Reading big endian twice reads the word. -/
-theorem byteSwap_byteSwap (w : UInt64) : byteSwap (byteSwap w) = w := by
-  apply eq_of_bytes
-  intro k hk
-  rw [byteOf_byteSwap _ hk, byteOf_byteSwap _ (by omega)]
-  congr 1
-  omega
 
 theorem UInt8.xor_left_comm' (a b c : UInt8) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c) := by
   rw [← UInt8.xor_assoc, UInt8.xor_comm a b, UInt8.xor_assoc]

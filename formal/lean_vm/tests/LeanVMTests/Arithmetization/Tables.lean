@@ -835,7 +835,7 @@ theorem xor_bindings : XorBindings (imageOf tabData).2 xorRow := by
 `(g, 1)`. -/
 theorem xor_spec : XorSpec xorRow ⟨g * addressOfIndex 0, 1⟩ tabData :=
   ⟨xor_bindings, by
-    show execute (imageOf tabData).2 noHint ⟨addressOfIndex 0, 1⟩ (.xor (addressOfIndex 2) (addressOfIndex
+    show execute (imageOf tabData).2 ⟨addressOfIndex 0, 1⟩ (.xor (addressOfIndex 2) (addressOfIndex
         3) (addressOfIndex 4)) =
       some ⟨g * addressOfIndex 0, 1⟩
     simp only [execute, executeWith, one_mul, read_at 2 #v[x0, x1], read_at 3 #v[y0, y1],
@@ -858,7 +858,7 @@ def xorRow2 : XorRow K := { xorRow with pc := addressOfIndex 2 }
 
 example : XorSpec xorRow2 ⟨g * addressOfIndex 2, 1⟩ tabData :=
   ⟨⟨xor_bindings.readA_eq, xor_bindings.readB_eq⟩, by
-    show execute (imageOf tabData).2 noHint ⟨addressOfIndex 2, 1⟩ (.xor (addressOfIndex 2) (addressOfIndex
+    show execute (imageOf tabData).2 ⟨addressOfIndex 2, 1⟩ (.xor (addressOfIndex 2) (addressOfIndex
         3) (addressOfIndex 4)) =
       some ⟨g * addressOfIndex 2, 1⟩
     simp only [execute, executeWith, one_mul, read_at 2 #v[x0, x1], read_at 3 #v[y0, y1],
@@ -914,7 +914,7 @@ theorem mul_bindings : MulBindings (imageOf tabData).2 mulRow := by
 /-- `MulSpec` on the honest row, through the product of the Rust vectors. -/
 theorem mul_spec : MulSpec mulRow ⟨g * addressOfIndex 1, 1⟩ tabData :=
   ⟨mul_bindings, by
-    show execute (imageOf tabData).2 noHint ⟨addressOfIndex 1, 1⟩ (.mulNative (addressOfIndex 2)
+    show execute (imageOf tabData).2 ⟨addressOfIndex 1, 1⟩ (.mulNative (addressOfIndex 2)
         (addressOfIndex 3) (addressOfIndex 5)) =
       some ⟨g * addressOfIndex 1, 1⟩
     simp only [execute, executeWith, one_mul, read_at 2 #v[x0, x1], read_at 3 #v[y0, y1],
@@ -948,7 +948,7 @@ def setRow : SetRow K := ⟨addressOfIndex 2, 1, addressOfIndex 6, #v[K.ofBits 7
 the immediate. -/
 theorem set_spec : SetSpec setRow ⟨g * addressOfIndex 2, 1⟩ tabData :=
   ⟨by
-    show execute (imageOf tabData).2 noHint ⟨addressOfIndex 2, 1⟩ (.setConstant (addressOfIndex 6) (E.ofLimbs (K.ofBits 7) (K.ofBits 8))) =
+    show execute (imageOf tabData).2 ⟨addressOfIndex 2, 1⟩ (.setConstant (addressOfIndex 6) (E.ofLimbs (K.ofBits 7) (K.ofBits 8))) =
       some ⟨g * addressOfIndex 2, 1⟩
     simp only [execute, executeWith, one_mul, read_at 6 #v[K.ofBits 7, K.ofBits 8]]
     decide +kernel⟩
@@ -1019,7 +1019,7 @@ theorem derefFp_bindings : DerefBindings (imageOf tabData).2 derefFpRow .fp := b
 /-- `DEREF g^7 1 g^9` in `pc` mode executes from `(g^3, 1)`: the target holds the return address
 `g² · g^3`. -/
 theorem deref_exec :
-    execute (imageOf tabData).2 noHint ⟨addressOfIndex 3, 1⟩ (.deref (addressOfIndex 7) 1 (addressOfIndex
+    execute (imageOf tabData).2 ⟨addressOfIndex 3, 1⟩ (.deref (addressOfIndex 7) 1 (addressOfIndex
         9) .pc) =
       some ⟨g * addressOfIndex 3, 1⟩ := by
   simp only [execute, executeWith, one_mul, mul_one, read_lit 7 (addressOfIndex 8) 0,
@@ -1030,7 +1030,7 @@ theorem deref_exec :
 
 /-- In `cell` mode from `(g^6, 1)`: the target holds the local word. -/
 theorem derefCell_exec :
-    execute (imageOf tabData).2 noHint ⟨addressOfIndex 6, 1⟩ (.deref (addressOfIndex 25) 1 (addressOfIndex
+    execute (imageOf tabData).2 ⟨addressOfIndex 6, 1⟩ (.deref (addressOfIndex 25) 1 (addressOfIndex
         27) .cell) =
       some ⟨g * addressOfIndex 6, 1⟩ := by
   simp only [execute, executeWith, one_mul, mul_one, read_lit 25 (addressOfIndex 26) 0,
@@ -1042,7 +1042,7 @@ theorem derefCell_exec :
 /-- In `fp` mode from `(g^7, 1)`: the target holds `fp = 1`; the local cell is read all the
 same. -/
 theorem derefFp_exec :
-    execute (imageOf tabData).2 noHint ⟨addressOfIndex 7, 1⟩ (.deref (addressOfIndex 28) 1 (addressOfIndex
+    execute (imageOf tabData).2 ⟨addressOfIndex 7, 1⟩ (.deref (addressOfIndex 28) 1 (addressOfIndex
         30) .fp) =
       some ⟨g * addressOfIndex 7, 1⟩ := by
   simp only [execute, executeWith, one_mul, mul_one, read_lit 28 (addressOfIndex 29) 0,
@@ -1084,7 +1084,7 @@ example : ConstraintsHold.Completeness (rowEnv tabData)
 `execute`)… -/
 def invalidDeref : DerefRow K := { derefRow with fpc := 1, ffp := 1 }
 
-example : execute (imageOf tabData).2 noHint ⟨invalidDeref.pc, invalidDeref.fp⟩
+example : execute (imageOf tabData).2 ⟨invalidDeref.pc, invalidDeref.fp⟩
     (.deref (addressOfIndex 7) 1 (addressOfIndex 9) .pc) = some ⟨g * addressOfIndex 3, 1⟩ :=
   deref_exec
 
@@ -1136,7 +1136,7 @@ theorem jump0_bindings : JumpBindings (imageOf tabData).2 jumpRow0 := by
 /-- `JumpSpec` on the taken row: the branch is taken, to `(g^6, 1)`. -/
 theorem jump_spec : JumpSpec jumpRow ⟨addressOfIndex 6, 1⟩ tabData :=
   ⟨jump_bindings, by
-    show execute (imageOf tabData).2 noHint ⟨addressOfIndex 4, 1⟩ (.jump (addressOfIndex 10)
+    show execute (imageOf tabData).2 ⟨addressOfIndex 4, 1⟩ (.jump (addressOfIndex 10)
         (addressOfIndex 11) (addressOfIndex 12)) =
       some ⟨addressOfIndex 6, 1⟩
     simp only [execute, executeWith, one_mul, read_at 10 #v[1, 0], read_at 11 #v[addressOfIndex
@@ -1147,7 +1147,7 @@ theorem jump_spec : JumpSpec jumpRow ⟨addressOfIndex 6, 1⟩ tabData :=
 /-- `JumpSpec` on the untaken row: fall-through to `(g^9, 1)`. -/
 theorem jump0_spec : JumpSpec jumpRow0 ⟨g * addressOfIndex 8, 1⟩ tabData :=
   ⟨jump0_bindings, by
-    show execute (imageOf tabData).2 noHint ⟨addressOfIndex 8, 1⟩ (.jump (addressOfIndex 13)
+    show execute (imageOf tabData).2 ⟨addressOfIndex 8, 1⟩ (.jump (addressOfIndex 13)
         (addressOfIndex 11) (addressOfIndex 12)) =
       some ⟨g * addressOfIndex 8, 1⟩
     simp only [execute, executeWith, one_mul, read_at 13 #v[0, 0], read_at 11 #v[addressOfIndex
@@ -1218,41 +1218,44 @@ def kOut1 : Vector K 35 :=
     K.ofBits 0x3bf8b9358dbfafed, K.ofBits 0x63be3bf8b9358dbf, K.ofBits 0x2a5a30fd63be3bf8,
     K.ofBits 0x2a5a30fd63be, K.ofBits 0x2a5a30fd]
 
-/-- The row's flags: the even layout, writing both output cells. -/
-def kFlags1 : KeccakFlags := { w0 := true, w1 := true }
+/-- The row's flags: the even layout, writing two output cells. -/
+def kFlags1 : KeccakFlags := { outTwo := true }
 
 /-- The row's lanes, as a state. -/
 def kLanes : KeccakState := Vector.ofFn fun l : Fin 25 ↦ kLin[l].lane
 
 /-- The row's input words (`inputWords`) under `kFlags1`'s word and the fill limb `0`. -/
-def kInw1 : Vector K 41 :=
-  Vector.ofFn fun i : Fin 41 ↦ inputWordK kLanes (keccakFlagWord kFlags1) 0 i
+def kInw1 : Vector K 21 :=
+  Vector.ofFn fun i : Fin 21 ↦ inputWordK kLanes (keccakFlagWord kFlags1) 0 i
 
-/-- The operands: the six cells at `2..7`, the run at `8, 9`, `b8` at `10`. -/
-def kOm : Vector K 6 := #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, addressOfIndex 5,
-  addressOfIndex 6, addressOfIndex 7]
+/-- The operands: the four cells at `2..5`, the tail at `6..9`, `b8` at `10`. -/
+def kOm : Vector K 4 := #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, addressOfIndex 5]
+
+/-- The value slots' operands: the slots at `15, 16` and `17, 18`. -/
+def kOx : Vector K 2 := #v[addressOfIndex 15, addressOfIndex 17]
 
 /-- The `KECCAK` row at `pc = g^5`, `fp = 1` with the output words `O`, every count `1`, the fill
-limb `fill0 = 0x5555`: its capacity cells at `11..14`, its outputs at `15, 16`. -/
+limb `fill = 0x5555`: its capacity cells at `11..14`, its slots at `15..18`, its outputs at
+`19, 20`. -/
 def kRowOf (O : Vector K 35) : KeccakRow K :=
-  ⟨addressOfIndex 5, 1, keccakFlagWord kFlags1, 0, kOm, addressOfIndex 8, addressOfIndex 10,
-    addressOfIndex 11, addressOfIndex 15, 0, K.ofBits 0x5555, kLin, O, kInw1,
-    Vector.replicate 26 1, 1⟩
+  ⟨addressOfIndex 5, 1, keccakFlagWord kFlags1, 0, kOm, addressOfIndex 6, addressOfIndex 10,
+    addressOfIndex 11, addressOfIndex 19, kOx, K.ofBits 0x5555, 0, kLin, O, kInw1,
+    Vector.replicate 30 1, 1⟩
 
 /-- The honest row. -/
 def keccakRow : KeccakRow K := kRowOf kOut1
 
-/-- The thirteen cells the row reads. -/
-def kMsg : Fin 13 → E :=
-  rowCells kFlags1.toKeccakFlagBits keccakRow.lanes keccakRow.inwCol (K.ofBits 0x5555) 0
+/-- The seventeen cells the row reads. -/
+def kMsg : Fin 17 → E :=
+  rowCells kFlags1.toKeccakFlagBits keccakRow.lanes keccakRow.inwCol (K.ofBits 0x5555)
 
-/-- The image: the thirteen cells at `2..14` (the capacity zero), the two output cells at
-`15, 16`. -/
+/-- The image: the seventeen cells at `2..18` (the capacity and the slots zero), the two output
+cells at `19, 20`. -/
 def kMem : Array (Vector K 2) :=
   #[(#v[0, 0] : Vector K 2), #v[0, 0]] ++
-  ((List.finRange 13).map fun c ↦ (#v[(kMsg c).limb 0, (kMsg c).limb 1] : Vector K 2)).toArray ++
+  ((List.finRange 17).map fun c ↦ (#v[(kMsg c).limb 0, (kMsg c).limb 1] : Vector K 2)).toArray ++
   #[#v[kOut1[0], kOut1[1]], #v[kOut1[2], kOut1[3]]] ++
-    (List.replicate 15 (#v[0, 0] : Vector K 2)).toArray
+    (List.replicate 11 (#v[0, 0] : Vector K 2)).toArray
 
 /-- The word at `g^k` of a thirty-two-word image, as a value `e` of its limbs. -/
 theorem readMem (mem : Array (Vector K 2)) (hs : mem.size = 32) (k : ℕ) (hk : k < 32) (e : E)
@@ -1261,10 +1264,10 @@ theorem readMem (mem : Array (Vector K 2)) (hs : mem.size = 32) (k : ℕ) (hk : 
   (readAt (dataOf_logSize hs) (dataOf_wellShaped hs) k _ hk rfl).trans (congrArg some h)
 
 /-- Cell `c` is at the word `c + 2`. -/
-theorem kCellOffset (c : Fin 13) :
-    keccakCellOffset kOm (addressOfIndex 8) (addressOfIndex 10) (addressOfIndex 11) c =
+theorem kCellOffset (c : Fin 17) :
+    keccakCellOffset kOm (addressOfIndex 6) (addressOfIndex 10) (addressOfIndex 11) kOx c =
       addressOfIndex (c.val + 2) := by
-  fin_cases c <;> simp [keccakCellOffset, kOm, addressOfIndex, ← pow_add, ← pow_succ']
+  fin_cases c <;> simp [keccakCellOffset, kOm, kOx, addressOfIndex, ← pow_add, ← pow_succ']
 
 /-- The cells the row writes: the first two. -/
 theorem kWrites {c : Fin 13} (h : kFlags1.writes c = true) : c = 0 ∨ c = 1 := by
@@ -1285,28 +1288,28 @@ theorem keccak_valid : KeccakRowValid keccakRow := by
   rw [keccak_golden]
   decide +kernel
 
-/-- The row with the output words `O` is bound to an image holding its cells at `2..14` and its two
-output cells at `15, 16`. -/
+/-- The row with the output words `O` is bound to an image holding its cells at `2..18` and its two
+output cells at `19, 20`. -/
 theorem keccak_bindings_of (O : Vector K 35) (mem : Array (Vector K 2)) (hs : mem.size = 32)
-    (hc : ∀ c : Fin 13, E.ofLimbs (mem[c.val + 2]'(by rw [hs]; omega))[0]
+    (hc : ∀ c : Fin 17, E.ofLimbs (mem[c.val + 2]'(by rw [hs]; omega))[0]
       (mem[c.val + 2]'(by rw [hs]; omega))[1] = kMsg c)
-    (h15 : E.ofLimbs (mem[15]'(by rw [hs]; omega))[0] (mem[15]'(by rw [hs]; omega))[1] =
-      writeCell kFlags1.toKeccakFlagBits (kRowOf O).outCol keccakRow.inwCol (K.ofBits 0x5555) 0 0)
-    (h16 : E.ofLimbs (mem[16]'(by rw [hs]; omega))[0] (mem[16]'(by rw [hs]; omega))[1] =
-      writeCell kFlags1.toKeccakFlagBits (kRowOf O).outCol keccakRow.inwCol (K.ofBits 0x5555) 0 1) :
+    (h19 : E.ofLimbs (mem[19]'(by rw [hs]; omega))[0] (mem[19]'(by rw [hs]; omega))[1] =
+      writeCell kFlags1.toKeccakFlagBits (kRowOf O).outCol keccakRow.inwCol 0 0 0)
+    (h20 : E.ofLimbs (mem[20]'(by rw [hs]; omega))[0] (mem[20]'(by rw [hs]; omega))[1] =
+      writeCell kFlags1.toKeccakFlagBits (kRowOf O).outCol keccakRow.inwCol 0 0 1) :
     KeccakBindings (imageOf (dataOf mem)).2 (kRowOf O) kFlags1 where
-  cells c _ := by
-    show (imageOf (dataOf mem)).2.read (1 * keccakCellOffset kOm (addressOfIndex 8)
-      (addressOfIndex 10) (addressOfIndex 11) c) = some (kMsg c)
+  cells c := by
+    show (imageOf (dataOf mem)).2.read (1 * keccakCellOffset kOm (addressOfIndex 6)
+      (addressOfIndex 10) (addressOfIndex 11) kOx c) = some (kMsg c)
     rw [one_mul, kCellOffset]
     exact readMem _ hs _ (by omega) _ (hc c)
   writes c hc := by
-    show (imageOf (dataOf mem)).2.read (1 * (g ^ c.val * addressOfIndex 15)) = _
+    show (imageOf (dataOf mem)).2.read (1 * (g ^ c.val * addressOfIndex 19)) = _
     rcases kWrites hc with rfl | rfl
     · rw [one_mul, Fin.val_zero, pow_zero, one_mul]
-      exact readMem _ hs 15 (by omega) _ h15
+      exact readMem _ hs 19 (by omega) _ h19
     · rw [one_mul, Fin.val_one, pow_one, g_mul_gpow]
-      exact readMem _ hs 16 (by omega) _ h16
+      exact readMem _ hs 20 (by omega) _ h20
 
 /-- The row is bound to the image. -/
 theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow kFlags1 :=
@@ -1327,7 +1330,7 @@ example : ConstraintsHold.Completeness (rowEnv (dataOf kMem))
 /-- A changed output cell is rejected: an image whose first output cell holds a wrong word does
 not balance the row's write of it, so the constraints `main` emits on the honest row fail in every
 environment over that image. -/
-def badMem : Array (Vector K 2) := kMem.set! 15 #v[1, kOut1[1]]
+def badMem : Array (Vector K 2) := kMem.set! 19 #v[1, kOut1[1]]
 
 example (get : ℕ → K) :
     ¬ ConstraintsHold.Soundness ⟨get, dataOf badMem⟩
@@ -1340,28 +1343,28 @@ example (get : ℕ → K) :
   rw [← hf] at h1
   obtain rfl : kFlags1 = f := Option.some.inj ((keccakFlags?_word kFlags1).symm.trans h1)
   have h0 := hb.writes 0 (by decide)
-  change (imageOf (dataOf badMem)).2.read (1 * (g ^ 0 * addressOfIndex 15)) = _ at h0
-  rw [one_mul, pow_zero, one_mul, readMem badMem (by decide +kernel) 15 (by decide) _ rfl] at h0
+  change (imageOf (dataOf badMem)).2.read (1 * (g ^ 0 * addressOfIndex 19)) = _ at h0
+  rw [one_mul, pow_zero, one_mul, readMem badMem (by decide +kernel) 19 (by decide) _ rfl] at h0
   exact absurd (Option.some.inj h0) (by decide +kernel)
 
 /-- A changed capacity cell is rejected: the row's capacity lanes are the cells it reads. -/
 def badCap : Array (Vector K 2) := kMem.set! 11 #v[1, 0]
 
 example : ¬ KeccakBindings (imageOf (dataOf badCap)).2 keccakRow kFlags1 := fun h ↦ by
-  have h9 := h.cells 9 (by decide)
-  change (imageOf (dataOf badCap)).2.read (1 * keccakCellOffset kOm (addressOfIndex 8)
-    (addressOfIndex 10) (addressOfIndex 11) 9) = _ at h9
-  rw [one_mul, kCellOffset, show ((9 : Fin 13) : ℕ) + 2 = 11 from rfl,
+  have h9 := h.cells 9
+  change (imageOf (dataOf badCap)).2.read (1 * keccakCellOffset kOm (addressOfIndex 6)
+    (addressOfIndex 10) (addressOfIndex 11) kOx 9) = _ at h9
+  rw [one_mul, kCellOffset, show ((9 : Fin 17) : ℕ) + 2 = 11 from rfl,
     readMem badCap (by decide +kernel) 11 (by decide) _ rfl] at h9
   exact absurd (Option.some.inj h9) (by decide +kernel)
 
-/-- A flag word that is no valid combination binds the row under no flags: bit `3` alone,
-`trunc` without `w1`. -/
-example (m : MemoryImage 5) : ¬ KeccakBound m { keccakRow with fword := K.ofBits 8 } := by
+/-- A flag word that is no valid combination binds the row under no flags: bits `2` and `3`, both
+`outTwo` and `outAll`. -/
+example (m : MemoryImage 5) : ¬ KeccakBound m { keccakRow with fword := K.ofBits 12 } := by
   rintro ⟨f, hf, -⟩
   have h := keccakFlags?_word f
   rw [← hf] at h
-  exact Option.some_ne_none f (h.symm.trans (by decide +kernel : keccakFlags? (K.ofBits 8) = none))
+  exact Option.some_ne_none f (h.symm.trans (by decide +kernel : keccakFlags? (K.ofBits 12) = none))
 
 /-- The boundary with the Keccak reduction: an output word holding a wrong but canonical word,
 consistently in the row and in the image. The row is bound, and it fails `KeccakRowValid`, the
@@ -1370,7 +1373,7 @@ def wrongOut : Vector K 35 := kOut1.set 0 (kOut1[0] + 1)
 
 def keccakRow' : KeccakRow K := kRowOf wrongOut
 
-def kMem' : Array (Vector K 2) := kMem.set! 15 #v[wrongOut[0], wrongOut[1]]
+def kMem' : Array (Vector K 2) := kMem.set! 19 #v[wrongOut[0], wrongOut[1]]
 
 theorem keccak'_bindings : KeccakBindings (imageOf (dataOf kMem')).2 keccakRow' kFlags1 :=
   keccak_bindings_of wrongOut kMem' (by decide +kernel) (by decide +kernel) (by decide +kernel)

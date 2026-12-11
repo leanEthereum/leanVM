@@ -16,6 +16,7 @@ import LeanVM.Guest.Budget.Static
 public import LeanVM.Guest.B1.Main.MainHonestBudgetB
 public import LeanVM.Guest.Budget.Instrs
 import LeanVM.Guest.Count.VsMax
+import LeanVM.Guest.Count.VsBound
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.KeccakGkr.VkCW
 import LeanVM.Guest.B1.Main.MainWords
@@ -145,7 +146,8 @@ theorem vs_weight_le_deployed (op : Opcode) {μ r d : ℕ} (hμ1 : 20 ≤ μ) (h
       (B1.VerifySub.vsTs B2C.fs Count.vsWordsOs B1.VerifySub.vkBound μ r d) t)
     (hv : t.Valid coreProgram rd args rets) (hb : t.BufsOk coreProgram) :
     t.weight (B2C.ωArm B2C.xmssArmC op) ≤ vsCnt op μ r :=
-  vs_weight_le_vsTs op hμ1 hμ2 hd (vbgMax_eq.trans_le (by decide)) le_rfl (vkBound_eq.trans_le (by decide))
+  vs_weight_le_vsTs op hμ1 hμ2 hd (vbgMax_eq.trans_le (by decide))
+    (by rw [Count.vs_frames.2.2.2.2.2.2]; decide) (vkBound_eq.trans_le (by decide))
     h hv hb
 
 theorem iterSum_le {A B : ℕ → ℕ} (h : ∀ i, A i ≤ B i) : ∀ c m, iterSum A c m ≤ iterSum B c m

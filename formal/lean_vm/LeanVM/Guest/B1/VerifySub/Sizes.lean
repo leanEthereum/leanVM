@@ -86,10 +86,10 @@ def pushKappa (logMem : ℕ) (hs : List ℕ) (b : ℕ) : ℕ :=
 /-- The push side's blocks (`SIDE_BLOCK_START[1]`). -/
 abbrev nPush : ℕ := Tables.sideBlockStart.getD 1 0
 
-theorem nPush_eq : nPush = 54 := by decide +kernel
+theorem nPush_eq : nPush = 58 := by decide +kernel
 
 theorem tables_push_lengths :
-    tables.map (fun t ↦ t.flushes.push.length) = [5, 5, 3, 5, 5, 28] := by decide +kernel
+    tables.map (fun t ↦ t.flushes.push.length) = [5, 5, 3, 5, 5, 32] := by decide +kernel
 
 theorem busLayout_depth (fw : List ℕ) (blocks : List BusBlock) :
     (busLayout fw blocks).depth = log2Ceil (((fw ++ blocks.map (·.logRows)).map (2 ^ ·)).sum) := by
@@ -106,7 +106,7 @@ theorem layoutOf_push (bytecode : List K) (logMem : ℕ) (rowsN : List ℕ) :
 theorem push_logRows (h0 h1 h2 h3 h4 h5 r0 r1 r2 r3 r4 r5 : ℕ) :
     (busBlocks [h0, h1, h2, h3, h4, h5] [r0, r1, r2, r3, r4, r5]).1.map (·.logRows) =
       List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++ List.replicate 5 h3 ++
-        List.replicate 5 h4 ++ List.replicate 28 h5 := by
+        List.replicate 5 h4 ++ List.replicate 32 h5 := by
   have hl := tables_push_lengths
   simp only [tables, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hl
   obtain ⟨l0, l1, l2, l3, l4, l5⟩ := hl
@@ -117,7 +117,7 @@ theorem push_logRows (h0 h1 h2 h3 h4 h5 r0 r1 r2 r3 r4 r5 : ℕ) :
 theorem pushKappas_eq (logMem h0 h1 h2 h3 h4 h5 : ℕ) :
     (List.range nPush).map (pushKappa logMem [h0, h1, h2, h3, h4, h5]) =
       [0, logMem, 19] ++ (List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++
-        List.replicate 5 h3 ++ List.replicate 5 h4 ++ List.replicate 28 h5) := by
+        List.replicate 5 h3 ++ List.replicate 5 h4 ++ List.replicate 32 h5) := by
   rw [nPush_eq]; rfl
 
 /-- **The push side's cube**: its log-size is `log2Ceil` of the sum of `2^κ` over

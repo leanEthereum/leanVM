@@ -170,7 +170,7 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
     (hPC : PairOk A) (hXR : ExtraRef A) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s h, OnRun (XOf Y) r s →
       h ∈ (C.hints[s.pc]?).getD [] → isAllocHint h = false → isWitnessHint h = false → ∀ s1,
-      MovesW (refMem r.img) s s1 → HeapB (2 ^ r.κ) s1 h ∧ (HintIn s1 h → Mode.HintTok s1 h → HintOk C (refMem r.img) s1 h) := by
+      MovesW (refMem r.img) s s1 → HeapB (2 ^ r.κ) s1 h ∧ (HintIn s1 h → HintOk C (refMem r.img) s1 h) := by
   intro r hr C hC s h hon hmem hna hnw s1 hm
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hge : proLen ≤ s.steps := by
@@ -264,34 +264,23 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
   -- a destination the hint writes
   have hDest : ∀ (d : Dest) (bd : BitsDest) (pos n : ℕ), destOk loc d bd pos n = true →
       (∀ v ∈ Bridge.stackVals d, v ∈ Bridge.hintFrame hc) → (∀ q, destHeap? d = some q → Bridge.hintBuf hc = some q) →
-      Mode.DestIn s1 bd → Mode.DestTok s1 bd pos n → Bridge.DestR loc (refMem r.img) s1 r.rd0 e.σ d := by
-    intro d bd pos n hd hsv hhb hdi ht
+      Mode.DestIn s1 bd → Bridge.DestR loc (refMem r.img) s1 r.rd0 e.σ d := by
+    intro d bd pos n hd hsv hhb hdi
     cases d with
-    | stack ws =>
-      cases bd with
-      | heap _ => simp [destOk] at hd
-      | stack base =>
-        simp only [destOk, Bool.and_eq_true, beq_iff_eq] at hd
-        obtain ⟨rfl, hcons⟩ := hd
-        intro v hv
-        obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hv
-        refine ⟨(hF _ (hsv _ hv)).1, (hF _ (hsv _ hv)).2, ?_⟩
-        rw [Bridge.consecutive_get hcons k hk, ← Nat.add_assoc, ← Nat.add_assoc]
-        exact ht _ rfl k hk
+    | stack ws => exact fun v hv ↦ hF v (hsv v hv)
     | heap p off len =>
       cases bd with
       | stack _ => simp [destOk] at hd
       | heap ptr =>
         simp only [destOk, Bool.and_eq_true, beq_iff_eq] at hd
-        obtain ⟨⟨hptr, rfl⟩, rfl⟩ := hd
+        obtain ⟨⟨hptr, -⟩, -⟩ := hd
         have hwp : s1.mem.written (s1.fp + loc p.idx) = true := by rw [hptr]; exact hdi
         obtain ⟨rfl, b, hpt, hrun⟩ := hB p off len (hhb _ rfl) hwp
-        refine ⟨b, hpt, fun k hk ↦ ?_, fun k hk ↦ ?_⟩
-        · have hk' : k < len := by simpa [Dest.words] using hk
-          obtain ⟨h1, h2⟩ := hrun k hk'
-          refine ⟨by have := h2k; simp; omega, ?_⟩
-          rw [Nat.add_zero, h2, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-        · exact ht b ⟨b, by rw [← hptr]; exact hpt, rfl⟩ k (by simpa [Dest.words] using hk)
+        refine ⟨b, hpt, fun k hk ↦ ?_⟩
+        have hk' : k < len := by simpa [Dest.words] using hk
+        obtain ⟨h1, h2⟩ := hrun k hk'
+        refine ⟨by have := h2k; simp; omega, ?_⟩
+        rw [Nat.add_zero, h2, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
   -- a buffer destination's run below `2^κ`
   have hHeap : ∀ (d : Dest) (bd : BitsDest) (pos n : ℕ), destOk loc d bd pos n = true →
       (∀ q, destHeap? d = some q → Bridge.hintBuf hc = some q) →
@@ -315,16 +304,13 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
   | witness _ _ => exact absurd (compHint_of hcomp hna hnw) (by simp [Bridge.compHint])
   | alloc _ _ => exact absurd (compHint_of hcomp hna hnw) (by simp [Bridge.compHint])
   | allocDyn _ _ => exact absurd (compHint_of hcomp hna hnw) (by simp [Bridge.compHint])
-  | keccakFree _ =>
-    cases h <;> simp only [compiles, Bool.false_eq_true] at hcomp
-    simp [isWitnessHint] at hnw
   | bits v start nbits d =>
     cases h <;> simp only [compiles, Bool.false_eq_true] at hcomp
     rename_i x bd n
     have hc' := hcomp
     simp only [Bool.and_eq_true, beq_iff_eq] at hc'
     obtain ⟨⟨⟨-, rfl⟩, hnb⟩, hd⟩ := hc'
-    refine ⟨?_, fun hin htk ↦ ?_⟩
+    refine ⟨?_, fun hin ↦ ?_⟩
     · rw [← hnb]
       cases bd with
       | stack _ => trivial
@@ -333,14 +319,14 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
     exact Bridge.hintOkR_bits hcomp (hIn v (by simp [Bridge.hintFrame]) hwv)
       (hF v (by simp [Bridge.hintFrame])).1 (by simpa [posHintOk] using hposh)
       (hDest d bd 0 nbits hd (fun w hw ↦ by simp [Bridge.hintFrame, hw])
-        (fun q hq ↦ by simp [Bridge.hintBuf, hintDest?, hq]) hdi (by simpa [hnb, Mode.HintTok] using htk)) hxc
+        (fun q hq ↦ by simp [Bridge.hintBuf, hintDest?, hq]) hdi) hxc
   | bitsExp v nbits d =>
     cases h <;> simp only [compiles, Bool.false_eq_true] at hcomp
     rename_i x bd n
     have hc' := hcomp
     simp only [Bool.and_eq_true, beq_iff_eq] at hc'
     obtain ⟨⟨⟨rfl, hnb⟩, -⟩, hd⟩ := hc'
-    refine ⟨?_, fun hin htk ↦ ?_⟩
+    refine ⟨?_, fun hin ↦ ?_⟩
     · rw [← hnb]
       cases bd with
       | stack _ => trivial
@@ -349,14 +335,14 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
     exact Bridge.hintOkR_bitsExp hcomp (hIn v (by simp [Bridge.hintFrame]) hwv)
       (by simpa [posHintOk] using hposh)
       (hDest d bd 0 nbits hd (fun w hw ↦ by simp [Bridge.hintFrame, hw])
-        (fun q hq ↦ by simp [Bridge.hintBuf, hintDest?, hq]) hdi (by simpa [hnb, Mode.HintTok] using htk)) hxc
+        (fun q hq ↦ by simp [Bridge.hintBuf, hintDest?, hq]) hdi) hxc
   | digitsExp v nbits ndigits digitBits start sc d =>
     cases h <;> simp only [compiles, Bool.false_eq_true] at hcomp
     rename_i x bd nbits' ndigits' digitBits' start' sc'
     have hc' := hcomp
     simp only [Bool.and_eq_true, beq_iff_eq] at hc'
     obtain ⟨⟨⟨⟨⟨⟨⟨rfl, -⟩, hnd⟩, -⟩, -⟩, -⟩, hsc⟩, hd⟩ := hc'
-    refine ⟨?_, fun hin htk ↦ ?_⟩
+    refine ⟨?_, fun hin ↦ ?_⟩
     · rw [← hnd]
       cases bd with
       | stack _ => trivial
@@ -365,7 +351,7 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
     refine Bridge.hintOkR_digitsExp hcomp (hIn v (by simp [Bridge.hintFrame]) hwv) (fun c hcs ↦ ?_)
       (by simpa [posHintOk] using hposh)
       (hDest d bd 0 ndigits hd (fun w hw ↦ by simp [Bridge.hintFrame, hw])
-        (fun q hq ↦ by simp [Bridge.hintBuf, hintDest?, hq]) hdi (by simpa [hnd, Mode.HintTok] using htk)) hxc
+        (fun q hq ↦ by simp [Bridge.hintBuf, hintDest?, hq]) hdi) hxc
     subst hcs
     cases sc' with
     | none => simp [Bridge.startOk] at hsc
@@ -378,7 +364,7 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
     have hc' := hcomp
     simp only [Bool.and_eq_true, beq_iff_eq] at hc'
     obtain ⟨⟨⟨⟨rfl, -⟩, -⟩, hnc⟩, hd⟩ := hc'
-    refine ⟨?_, fun hin htk ↦ ?_⟩
+    refine ⟨?_, fun hin ↦ ?_⟩
     · rw [← hnc]
       cases bd with
       | stack _ => trivial
@@ -387,29 +373,26 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
     exact Bridge.hintOkR_windowsExp hcomp (hIn v (by simp [Bridge.hintFrame]) hwv)
       (hF v (by simp [Bridge.hintFrame])).1 (by simpa [posHintOk] using hposh)
       (hDest d bd pos count hd (fun w hw ↦ by simp [Bridge.hintFrame, hw])
-        (fun q hq ↦ by simp [Bridge.hintBuf, hintDest?, hq]) hdi (by simpa [hnc, Mode.HintTok] using htk)) hxc
+        (fun q hq ↦ by simp [Bridge.hintBuf, hintDest?, hq]) hdi) hxc
   | limbs v ds =>
     cases h <;> simp only [compiles, Bool.false_eq_true] at hcomp
     rename_i x base len
     have hc' := hcomp
     simp only [Bool.and_eq_true, beq_iff_eq] at hc'
-    obtain ⟨⟨rfl, rfl⟩, hcons⟩ := hc'
-    refine ⟨trivial, fun hin htk ↦ ?_⟩
-    refine Bridge.hintOkR_limbs hcomp (hIn v (by simp [Bridge.hintFrame]) hin)
+    obtain ⟨⟨rfl, -⟩, -⟩ := hc'
+    refine ⟨trivial, fun hin ↦ ?_⟩
+    exact Bridge.hintOkR_limbs hcomp (hIn v (by simp [Bridge.hintFrame]) hin)
       (hF v (by simp [Bridge.hintFrame])).1 (by simpa [posHintOk] using hposh)
-      (fun w hw ↦ ⟨(hF w (by simp [Bridge.hintFrame, hw])).1, (hF w (by simp [Bridge.hintFrame, hw])).2, ?_⟩) hxc
-    obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hw
-    rw [Bridge.consecutive_get hcons k hk, ← Nat.add_assoc]
-    simpa using htk _ rfl k hk
+      (fun w hw ↦ hF w (by simp [Bridge.hintFrame, hw])) hxc
   | log2Ceil b nbits floor dst =>
     cases h <;> simp only [compiles, Bool.false_eq_true] at hcomp
     rename_i bd dst' nbits' floor'
     have hc' := hcomp
     simp only [Bool.and_eq_true, beq_iff_eq] at hc'
-    obtain ⟨⟨⟨hd, hdst'⟩, rfl⟩, -⟩ := hc'
-    refine ⟨trivial, fun hin htk ↦ ?_⟩
+    obtain ⟨⟨⟨hd, -⟩, rfl⟩, -⟩ := hc'
+    refine ⟨trivial, fun hin ↦ ?_⟩
     have hdst := hF dst (by simp [Bridge.hintFrame])
-    refine Bridge.hintOkR_log2Ceil hcomp ?_ ?_ hdst.1 hdst.2 (by rw [hdst']; exact htk) hxc
+    refine Bridge.hintOkR_log2Ceil hcomp ?_ ?_ hdst.1 hdst.2 hxc
     swap
     · -- the bits' run ends below `maxCells`: its last cell is a frame value's, or a buffer's word's
       intro a ha
@@ -475,11 +458,11 @@ theorem hintComputed_X {Y : Ref → St → Prop} {A : FnId → FnAl} (hP : ProgA
     rename_i x' d'
     have hc' := hcomp
     simp only [Bool.and_eq_true, beq_iff_eq] at hc'
-    obtain ⟨rfl, rfl⟩ := hc'
-    refine ⟨trivial, fun hin htk ↦ ?_⟩
+    obtain ⟨rfl, -⟩ := hc'
+    refine ⟨trivial, fun hin ↦ ?_⟩
     have hd := hF d (by simp [Bridge.hintFrame])
     exact Bridge.hintOk_inverse hcomp (hIn x (by simp [Bridge.hintFrame]) hin)
-      (hF x (by simp [Bridge.hintFrame])).1 hd.2 hd.1 hxc htk
+      (hF x (by simp [Bridge.hintFrame])).1 hd.2 hd.1 hxc
 
 end
 

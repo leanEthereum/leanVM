@@ -169,5 +169,24 @@ theorem holds_read {d p : V} {off : ℕ} (hS : Atom.load d p off ∉ S)
 
 theorem idx_lt {a b : ℕ} (h : a < b) : (V.n a).idx < (V.n b).idx := h
 
+/-- An `fs_perm` `KECCAK` atom (`permA`): the flags `fsFlags`, thirteen values then the value slots at
+`z`, thirteen outputs. -/
+def fsKecB (z : ℕ) : Atom → Bool
+  | .keccak ins outs f => decide (f = fsFlags) && ins.length == 17 && outs.length == 13 &&
+      ins.drop 13 == zeroSlots z
+  | _ => false
+
+/-- **An `fs_perm` `KECCAK` atom on an evaluated valuation** holds once its value slots are zero. -/
+theorem fsKec_holds {z : ℕ} {a : Atom} (h : fsKecB z a = true) (hg : Good rd S w σ a)
+    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) : a.Holds rd σ := by
+  cases a with
+  | keccak ins outs f =>
+    simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+    obtain ⟨⟨⟨rfl, hl⟩, ho⟩, hd⟩ := h
+    have e : ins = ins.take 13 ++ zeroSlots z := by rw [← hd, List.take_append_drop]
+    rw [e] at hg ⊢
+    exact keccakA_complete (by simp [hl]) ho hg hz
+  | _ => simp [fsKecB] at h
+
 end
 end LeanVM.Guest.B1.VerifySub

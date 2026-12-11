@@ -10,6 +10,7 @@ import LeanVM.Ram.Price.Decoder.LinkWalk
 import LeanVM.Ram.Price.Extractor.LinkKit
 import LeanVM.Ram.Price.Extractor.LinkAsmBytes
 import LeanVM.Ram.Price.Extractor.LinkAsmSponge
+import LeanVM.Ram.Price.Extractor.LinkAsmRunner
 
 /-!
 # Compiled prices: the raw checks split
@@ -55,10 +56,10 @@ theorem cellsBytes_le {cells : List E} (hl : cells.length = 8) :
     closure 0 + List.map.c0.price E.toBytes
         (fun x ↦ Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.lam0.price x + capture 0) cells + call 2 +
       List.flatten.c0.price (cells.map E.toBytes) + call 1 +
-      arrOfList (cells.flatMap E.toBytes).length ≤ 97300 := by
+      arrOfList (cells.flatMap E.toBytes).length ≤ 260000 := by
   have hm := map_le E.toBytes (fun x ↦ Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.lam0.price x + capture 0)
-    (c := 3500) cells fun x _ ↦ by
-      have := eToBytes_price x
+    (c := 20100) cells fun x _ ↦ by
+      have := eToBytes_price_le x
       rw [Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.lam0.price_eq]
       link_norm
       omega
@@ -71,10 +72,10 @@ theorem cellsBytes_le {cells : List E} (hl : cells.length = 8) :
 
 /-- **Eight cells read as a leanXMSS claim**: their bytes, two ranges of `36`. -/
 theorem xmssOfCells_le {cells : List E} (hl : cells.length = 8) :
-    Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.price cells ≤ 160000 := by
+    Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.price cells ≤ 320000 := by
   have := cellsBytes_le hl
   have := length_le cells (by omega)
-  have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 52) (b := 8) (by norm_num) (by norm_num)
+  have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 52) (b := 0) (by norm_num) (by norm_num)
   have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 82) (b := 100) (by norm_num) (by norm_num)
   rw [Auto.LeanVM.Ram.Decoder.xmssOfCells.c0.price_eq]
   simp only [hl, le_refl, ↓reduceIte]
@@ -84,10 +85,10 @@ theorem xmssOfCells_le {cells : List E} (hl : cells.length = 8) :
 
 /-- **Eight cells read as a leanSPHINCS claim**. -/
 theorem sphincsOfCells_le {cells : List E} (hl : cells.length = 8) :
-    Auto.LeanVM.Ram.Decoder.sphincsOfCells.c0.price cells ≤ 160000 := by
+    Auto.LeanVM.Ram.Decoder.sphincsOfCells.c0.price cells ≤ 320000 := by
   have := cellsBytes_le hl
   have := length_le cells (by omega)
-  have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 8) (b := 52) (by norm_num) (by norm_num)
+  have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 0) (b := 52) (by norm_num) (by norm_num)
   have := vec36Of_le (cells.flatMap E.toBytes).toArray (a := 80) (b := 98) (by norm_num) (by norm_num)
   rw [Auto.LeanVM.Ram.Decoder.sphincsOfCells.c0.price_eq]
   simp only [hl, le_refl, ↓reduceIte]
@@ -95,19 +96,19 @@ theorem sphincsOfCells_le {cells : List E} (hl : cells.length = 8) :
   link_norm
   omega
 
-/-- **Cells compared**: `300` a cell of the first list. -/
-theorem beq_le : ∀ a b : List E, List.beq.c0.price a b ≤ 400 * a.length + 200
+/-- **Cells compared**: `400` a cell of the first list. -/
+theorem beq_le : ∀ a b : List E, List.beq.c1.price a b ≤ 400 * a.length + 200
   | [], b => by
-    rw [List.beq.c0.price_eq]
+    rw [List.beq.c1.price_eq]
     cases b <;> simp only [List.length_nil] <;> link_norm <;> omega
   | x :: a, [] => by
-    rw [List.beq.c0.price_eq]
+    rw [List.beq.c1.price_eq]
     simp only [List.length_cons]
     link_norm
     omega
   | x :: a, y :: b => by
     have ih := beq_le a b
-    rw [List.beq.c0.price_eq]
+    rw [List.beq.c1.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
     split_ifs <;> link_norm <;> omega
 
@@ -142,15 +143,6 @@ theorem xmssFields_le (pk : LeanXmss.PublicKey) :
   link_norm
   omega
 
-theorem sphincsFields_le (pk : Sphincs.PublicKey) :
-    Auto.Sphincs.PublicKey.fields.c0.price pk ≤ 30000 := by
-  obtain ⟨e1, e2, e3, e4, e5, e6⟩ := fields36_facts pk.bytes.toList (by simp)
-  have := op_shl_144_le
-  have := Ext.op_le_word (o := .multiply) (a := 8) (b := 18) (by norm_num) (by norm_num)
-  rw [Auto.Sphincs.PublicKey.fields.c0.price_eq]
-  link_norm
-  omega
-
 theorem length_littleEndianBytes (n : ℕ) (v : BitVec (8 * n)) :
     (HashSig.littleEndianBytes n v).length = n := by
   simp [HashSig.littleEndianBytes]
@@ -166,18 +158,6 @@ theorem framedXmss_le (m : HashSig.Message) : Auto.LeanXmss.framedMessage.c0.pri
   rw [Auto.LeanXmss.framedMessage.c0.price_eq, Auto.LeanXmss.context.c0.price_eq]
   simp only [List.length_append, List.length_cons, List.length_nil,
     show LeanXmss.context.length = 26 from rfl] at *
-  bound_ops
-  link_norm
-  omega
-
-theorem framedSphincs_le (m : HashSig.Message) : Auto.Sphincs.framedMessage.c0.price m ≤ 60000 := by
-  have := length_le Sphincs.contextString (by decide)
-  have := append_le Sphincs.contextString [0, UInt8.ofNat (List.length Sphincs.contextString)]
-  have := append_le m.bytes.toList
-    ([0, UInt8.ofNat (List.length Sphincs.contextString)] ++ Sphincs.contextString)
-  rw [Auto.Sphincs.framedMessage.c0.price_eq, Auto.Sphincs.contextString.c0.price_eq]
-  simp only [List.length_append, List.length_cons, List.length_nil,
-    show Sphincs.contextString.length = 40 from rfl] at *
   bound_ops
   link_norm
   omega
@@ -277,48 +257,52 @@ theorem xmssCells_le (c : Node.LeanXmssClaim) :
   link_norm
   omega
 
-/-- The leanSPHINCS message digest's input `R ‖ PK.seed ‖ root ‖ M'`. -/
-theorem messageDigestInput_le (r : Sphincs.Randomizer) (p : Sphincs.PublicParameter)
-    (root : Sphincs.Digest) (m : HashSig.Message) :
-    Auto.Sphincs.Verification.messageDigestInput.c0.price r p root m ≤ 170000 := by
-  have := bytes18_le r
-  have := bytes18_le p
-  have := bytes18_le root
-  have := framedSphincs_le m
-  have := length_littleEndianBytes 18 r
-  have := length_littleEndianBytes 18 p
-  have := length_littleEndianBytes 18 root
-  have := append_le (HashSig.littleEndianBytes 18 p) (HashSig.littleEndianBytes 18 r)
-  have := append_le (HashSig.littleEndianBytes 18 root)
-    (HashSig.littleEndianBytes 18 r ++ HashSig.littleEndianBytes 18 p)
-  have := append_le (Sphincs.framedMessage m)
-    (HashSig.littleEndianBytes 18 r ++ HashSig.littleEndianBytes 18 p ++ HashSig.littleEndianBytes 18 root)
-  rw [Auto.Sphincs.Verification.messageDigestInput.c0.price_eq]
-  simp only [List.length_append] at *
+/-- The leanSPHINCS frame `0 ‖ 40 ‖ context`. -/
+theorem messageFrame_le : Auto.Sphincs.messageFrame.c0.price ≤ 30000 := by
+  have := append_le Sphincs.contextString [0, 40]
+  rw [Auto.Sphincs.messageFrame.c0.price_eq, Auto.Sphincs.contextString.c0.price_eq]
+  simp only [List.length_cons, List.length_nil] at *
   link_norm
   omega
 
-theorem length_messageDigestInput (p : Sphincs.PublicParameter) (root : Sphincs.Digest)
-    (m : HashSig.Message) : (Sphincs.Verification.messageDigestInput 0 p root m).length = 132 := by
-  have := length_littleEndianBytes 18 (0 : Sphincs.Randomizer)
-  have := length_littleEndianBytes 18 p
-  have := length_littleEndianBytes 18 root
-  simp only [Sphincs.Verification.messageDigestInput, Sphincs.framedMessage, List.length_append,
-    List.length_cons, List.length_nil, Vector.length_toList,
-    show Sphincs.contextString.length = 40 from rfl] at *
+/-- The leanSPHINCS message digest's input `R ‖ P ‖ root ‖ M'`, each of `R`, `P`, `root` `18`
+bytes. -/
+theorem messageDigestInput_le (R P root message : List UInt8) (hR : R.length = 18) (hP : P.length = 18)
+    (hr : root.length = 18) :
+    Auto.Sphincs.messageDigestInput.c0.price R P root message ≤ 130000 := by
+  have := messageFrame_le
+  have := append_le P R
+  have := append_le root (R ++ P)
+  have := append_le Sphincs.messageFrame (R ++ P ++ root)
+  have := append_le message (R ++ P ++ root ++ Sphincs.messageFrame)
+  have hf : Sphincs.messageFrame.length = 42 := rfl
+  rw [Auto.Sphincs.messageDigestInput.c0.price_eq]
+  simp only [List.length_append, hR, hP, hr, hf] at *
+  link_norm
   omega
+
+theorem length_messageDigestInput (P root message : List UInt8) (hP : P.length = 18)
+    (hr : root.length = 18) (hm : message.length = 36) :
+    (Sphincs.messageDigestInput (List.replicate 18 0) P root message).length = 132 := by
+  have hf : Sphincs.messageFrame.length = 42 := rfl
+  simp only [Sphincs.messageDigestInput, List.length_append, List.length_replicate, hP, hr, hf, hm]
 
 /-- **A leanSPHINCS claim's cells**. -/
 theorem sphincsCells_le (c : Node.LeanSphincsClaim) :
     Auto.LeanVM.Node.LeanSphincsClaim.cells.c0.price c ≤ 1100000 := by
-  have := sphincsFields_le c.1
-  have := bytes18_le c.1.fields.publicSeed
-  have := messageDigestInput_le 0 c.1.fields.publicSeed c.1.fields.root c.2
-  have := packedClaimCells_le (HashSig.littleEndianBytes 18 c.1.fields.publicSeed)
-    (Sphincs.Verification.messageDigestInput 0 c.1.fields.publicSeed c.1.fields.root c.2)
-    (m := 12) (by norm_num) (by rw [length_messageDigestInput]; norm_num)
-  have := op_and_le_192 (a := 0) (b := 2 ^ Sphincs.digestBits - 1) (by norm_num)
-    (by unfold Sphincs.digestBits; norm_num)
+  have hl : c.1.bytes.toList.length = 36 := by simp
+  have h1 : (c.1.bytes.toList.take 18).length = 18 := by simp
+  have h2 : (c.1.bytes.toList.drop 18).length = 18 := by simp
+  have h3 : c.2.bytes.toList.length = 36 := by simp
+  have := take_le 18 c.1.bytes.toList (by norm_num)
+  have := drop_le 18 c.1.bytes.toList (by norm_num)
+  have := replicate_le (0 : UInt8) 18 (by norm_num)
+  have := messageDigestInput_le (List.replicate 18 0) (c.1.bytes.toList.take 18)
+    (c.1.bytes.toList.drop 18) c.2.bytes.toList (by simp) h1 h2
+  have := packedClaimCells_le (c.1.bytes.toList.take 18)
+    (Sphincs.messageDigestInput (List.replicate 18 0) (c.1.bytes.toList.take 18)
+      (c.1.bytes.toList.drop 18) c.2.bytes.toList)
+    (m := 12) (by norm_num) (by rw [length_messageDigestInput _ _ _ h1 h2 h3]; norm_num)
   rw [Auto.LeanVM.Node.LeanSphincsClaim.cells.c0.price_eq]
   link_norm
   omega
@@ -332,7 +316,7 @@ theorem length_packedClaimCells (p x : List UInt8) (m : ℕ) :
 compared, its signature's bytes. -/
 theorem splitXmssOne_le : ∀ raws : List (List E × LeanXmss.SignatureFields),
     (∀ r ∈ raws, r.1.length = 8) →
-      Auto.LeanVM.Ram.Decoder.splitXmssOne.c0.price raws ≤ raws.length * 1600000 + 100
+      Auto.LeanVM.Ram.Decoder.splitXmssOne.c0.price raws ≤ raws.length * 1750000 + 100
   | [], _ => by
     rw [Auto.LeanVM.Ram.Decoder.splitXmssOne.c0.price_eq]
     link_norm
@@ -352,7 +336,7 @@ theorem splitXmssOne_le : ∀ raws : List (List E × LeanXmss.SignatureFields),
 /-- **The raw leanSPHINCS checks split**, each of eight cells. -/
 theorem splitSphincsOne_le : ∀ raws : List (List E × Sphincs.Signature),
     (∀ r ∈ raws, r.1.length = 8) →
-      Auto.LeanVM.Ram.Decoder.splitSphincsOne.c0.price raws ≤ raws.length * 2850000 + 100
+      Auto.LeanVM.Ram.Decoder.splitSphincsOne.c0.price raws ≤ raws.length * 1450000 + 100
   | [], _ => by
     rw [Auto.LeanVM.Ram.Decoder.splitSphincsOne.c0.price_eq]
     link_norm
@@ -362,9 +346,9 @@ theorem splitSphincsOne_le : ∀ raws : List (List E × Sphincs.Signature),
     have := sphincsOfCells_le (h r List.mem_cons_self)
     have := sphincsCells_le (Node.LeanSphincsClaim.ofCells r.1)
     have := beq_le (Node.LeanSphincsClaim.ofCells r.1).cells r.1
+    have : (Node.LeanSphincsClaim.ofCells r.1).cells.length = 8 := length_packedClaimCells _ _ _
     rw [Auto.LeanVM.Ram.Decoder.splitSphincsOne.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte, Node.LeanSphincsClaim.cells,
-      length_packedClaimCells] at *
+    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte] at *
     split_ifs <;> link_norm <;> rw [Nat.succ_mul] <;> omega
 
 end

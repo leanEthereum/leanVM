@@ -22,7 +22,7 @@ import Mathlib.Tactic.Ring
 # The block certification, honestly
 
 The honest buffers, for the memory's log-size `lm` and the tables' heights `τ` (`vtKg`: a group's
-log-size, `vtGsz`: its size in the exponent): `vtGKeyW` (`group_key`: `g^(196 κ - b0)`),
+log-size, `vtGsz`: its size in the exponent): `vtGKeyW` (`group_key`: `g^(264 κ - b0)`),
 `vtGSizeW` (`group_size`), `vtGOrdW` (`group_order`: each side's groups sorted by `stackLe`,
 `vtOrd`, the push side's at `0 .. 8`, the pull side's at `9 .. 17` in the same order, the count side's at `18 .. 23`), `vtGBaseW` (`group_base`:
 the prefix sums of the sizes in that order, `vtGP`).
@@ -70,7 +70,7 @@ def vtGP (lm : ℕ) (τ : ℕ → ℕ) (s r : ℕ) : ℕ :=
 
 /-- `group_key`'s honest words. -/
 noncomputable def vtGKeyW (lm : ℕ) (τ : ℕ → ℕ) : List E := (List.range 24).map fun gi ↦
-  gen ^ (vtKg lm τ gi * 196) * (gen ^ blockGroupStart.getD gi 0)⁻¹
+  gen ^ (vtKg lm τ gi * 264) * (gen ^ blockGroupStart.getD gi 0)⁻¹
 
 /-- `group_size`'s honest words. -/
 noncomputable def vtGSizeW (lm : ℕ) (τ : ℕ → ℕ) : List E :=
@@ -192,7 +192,7 @@ theorem rank_ok (hlow : LowDefB 14 rd) {v R s pk gin gi d : ℕ} (hv : 30 ≤ v)
     {key sz : E} (hkey : LoadHolds rd (σ (.n (val% «verify_tables» "group_key")) * gen ^ gi) 0 key)
     (hbase : LoadHolds rd (σ (.n (val% «verify_tables» "group_base")) * gen ^ gi) 0 (σ (.n gin)))
     (hsz : LoadHolds rd (σ (.n (val% «verify_tables» "group_size")) * gen ^ gi) 0 sz)
-    (hpkv : σ (.n pk) = gen ^ (d + 1) * key) (hd : d ≤ 6663) (hk0 : key ≠ 0) :
+    (hpkv : σ (.n pk) = gen ^ (d + 1) * key) (hd : d ≤ 8975) (hk0 : key ≠ 0) :
     (∀ st ∈ vtRankT v R s pk gin, VSH C rd σ st) ∧ σ (.n v) = gen ^ gi ∧
       σ (.n (v + 8)) = key ∧ σ (.n (v + 18)) = sz ∧ σ (.n (v + 19)) = σ (.n gin) * sz := by
   simp only [vtRankT, GoodL, GoodS, fixNe, Good, and_true] at hg
@@ -292,7 +292,7 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd w args
 
 /-- **A side's ranks, honestly**: rank `r` reads group `g^(gi r)`, its key `key r` and size
-`g^(S r)`; the keys descend by `g^(d+1)`, `d ≤ 6663`; the bases hold the sizes' prefix sums. Every
+`g^(S r)`; the keys descend by `g^(d+1)`, `d ≤ 8975`; the bases hold the sizes' prefix sums. Every
 rank's statements hold and give `VtRankFacts`, the running offset the prefix sum. -/
 theorem side_ok (hl : args.length = 18) (hlow : LowDefB 14 rd) {v0 p0 R0 s m : ℕ}
     (hv : 30 ≤ v0) (hm : 1 ≤ m)
@@ -310,7 +310,7 @@ theorem side_ok (hl : args.length = 18) (hlow : LowDefB 14 rd) {v0 p0 R0 s m : �
     (hkey : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_key")) * gen ^ gi r) 0 (key r))
     (hsz : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_size")) * gen ^ gi r) 0 (gen ^ S r))
     (hbase : ∀ r < m, LoadHolds rd (σv (.n (val% «verify_tables» "group_base")) * gen ^ gi r) 0 (gen ^ ∑ r' ∈ range r, S r'))
-    (hstep : ∀ r, r + 1 < m → ∃ d ≤ 6663, key r = gen ^ (d + 1) * key (r + 1))
+    (hstep : ∀ r, r + 1 < m → ∃ d ≤ 8975, key r = gen ^ (d + 1) * key (r + 1))
     (hk0 : ∀ r < m, key r ≠ 0) :
     (∀ st ∈ (vtPre.drop p0).take (13 + 18 * (m - 1)), VSH (coreProgram.Rel rd) rd σv st) ∧
       ∀ r < m, VtRankFacts rd σv v0 s r ∧ σv (.n (vtGin v0 r)) = gen ^ ∑ r' ∈ range r, S r' := by

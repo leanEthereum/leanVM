@@ -67,7 +67,7 @@ def toI (q : Column (verifierLayout prog s).stackLog) : Column (leanIsaμ prog s
 
 /-- The `KECCAK` table's derived column `k`: the output words, the previous-row words, the index,
 the input words. -/
-def derivedCol (k : Fin 76) : Col := ⟨opIdx 5, ⟨41 + k, by rw [width_keccak]; omega⟩⟩
+def derivedCol (k : Fin 56) : Col := ⟨opIdx 5, ⟨41 + k, by rw [width_keccak]; omega⟩⟩
 
 /-- **A claim of the program, read on a candidate** (the wire's reading): a claim on a `KECCAK`
 derived column, which the layout does not place, is read as the claim on the instance's derived
@@ -77,7 +77,7 @@ def WireHolds (c : Verifier.ColumnClaim) (q : Column (verifierLayout prog s).sta
   if c.column ∈ keccakVirtualColumns then
     ∃ hl : c.point.length = s.τ 5,
       eval₂Mle ((leanIsaInstance prog s).column (toI prog s q)
-          (derivedCol ⟨(c.column - 107) % 76, Nat.mod_lt _ (by norm_num)⟩)).values
+          (derivedCol ⟨(c.column - 107) % 56, Nat.mod_lt _ (by norm_num)⟩)).values
         (algebraMap K E) (⟨c.point.toArray, by simpa using hl⟩ : Vector E (s.τ 5)) = c.value
   else StackClaim.Holds (verifierLayout prog s).stackLog (c.stackClaim (verifierLayout prog s)) q
 
@@ -91,7 +91,7 @@ theorem wireHolds_of_not_mem {c : Verifier.ColumnClaim} (hc : c.column ∉ kecca
 
 /-- A derived column is `derivedCol` of its index. -/
 theorem eq_derivedCol_of_isDerived {c : Col} (h : IsDerived c) :
-    c = derivedCol ⟨(refCol c - 107) % 76, Nat.mod_lt _ (by norm_num)⟩ := by
+    c = derivedCol ⟨(refCol c - 107) % 56, Nat.mod_lt _ (by norm_num)⟩ := by
   obtain ⟨-, -, -, hv⟩ := refCol_lanes c
   have hp := hv h.isVirtual
   obtain ⟨j, i⟩ := c
@@ -116,7 +116,7 @@ theorem wireHolds_iff (col : Col) (z : Vector E (kappa prog s col)) (v : E)
     unfold WireHolds
     rw [ite_eq_left hm]
     simp only
-    generalize hl : (⟨(refCol col - 107) % 76, Nat.mod_lt _ (by norm_num)⟩ : Fin 76) = l at he ⊢
+    generalize hl : (⟨(refCol col - 107) % 56, Nat.mod_lt _ (by norm_num)⟩ : Fin 56) = l at he ⊢
     subst he
     unfold LeanVM.Protocol.ColumnClaim.Holds
     constructor

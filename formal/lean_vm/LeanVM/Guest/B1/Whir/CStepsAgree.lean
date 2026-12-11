@@ -24,7 +24,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none
+open LeanVM.Guest.B1.Tables (TSt runT TCar runT_of_runId runId_of_runT tcar_none
   runT_bind)
 
 @[expose] public section
@@ -224,15 +224,18 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
           simp only [VerifierProgram.bind, qstT, hR, hop, List.cons_append]
           exact congrArg _ (qstT_bind f (k rows) _ a st' h)
 
-/-- The fold rounds of a level of the honest run, carried. -/
+/-- The fold rounds of a level of the honest run, carried, to a sponge `Sim` to theirs. -/
 theorem rounds_plain {n : ℕ} {s : WhirState} {S : KeccakState} {rw rest : List E} {os : List (List Opening)}
     {R : List (Digest256 × ℕ × ℕ × ℕ)} {p : WhirState × List FoldRound} {st1 : TSt}
     (hc : ∃ sp, (⟨S, []⟩ : Fs).Carries sp) (hrl : rw.length = 5 * n) (hok : RoundsOk n S rw)
     (h : runT (foldRounds n s) ⟨⟨S, []⟩, none, rw ++ rest, os, R⟩ = some (p, st1)) :
-    p = roundsSpec n s S rw ∧ st1 = ⟨⟨roundsCap n S rw, []⟩, none, rest, os, R⟩ := by
-  rw [runT_of_runsTo (foldRounds_run n s S rw hrl hok) hc rest os R] at h
+    p = roundsSpec n s S rw ∧ st1.sponge.Sim ⟨roundsCap n S rw, []⟩ ∧
+      st1 = ⟨st1.sponge, none, rest, os, R⟩ := by
+  obtain ⟨F'', hs, e⟩ := runT_of_runsTo (foldRounds_run n s S rw hrl hok) hc rest os R
+  rw [e] at h
   simp only [Option.some.injEq, Prod.mk.injEq] at h
-  exact ⟨h.1.symm, h.2.symm⟩
+  obtain ⟨rfl, rfl⟩ := h
+  exact ⟨rfl, hs, rfl⟩
 
 
 end

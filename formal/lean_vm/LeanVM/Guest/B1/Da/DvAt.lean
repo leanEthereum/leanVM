@@ -340,7 +340,7 @@ theorem dv_sholds {rd : Reader} (r L : ℕ) (z : E) (q : ℕ × ℕ × ℕ × �
   rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
     rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals first
-    | exact pair_holds rfl (by decide)
+    | exact pair_holds (rd := rd) rfl (by decide)
         (by simp only [List.map_cons, List.map_nil, ofArgs_n, dvVals, List.getD_cons_succ, List.getD_cons_zero,
           Ref.hash2Ins, Ref.hash2Msgs, word_zero, List.cons_append, List.nil_append])
         (by simp only [List.map_cons, List.map_nil, ofArgs_n, dvVals, List.getD_cons_succ, List.getD_cons_zero])

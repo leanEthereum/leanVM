@@ -253,7 +253,7 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) 
   have hsteps : Limits.queryStepsOf (whirOpen μ r target)
       ⟨⟨S, [], none⟩, xs, os, [(root, stackRow μ r lanes)]⟩ =
       lvSteps μ 0 (lvsAt μ 0 cfg ⟨target, [], []⟩ S [(root, stackRow μ r lanes)] xs os ds) := by
-    have e := runT_of_runsWith hrun (carries_state S) [] []
+    obtain ⟨_, -, e⟩ := runT_of_runsWith hrun (carries_state S) [] []
     simp only [List.append_nil] at e
     refine (qstT_eq _ ⟨⟨S, []⟩, none, xs, os, [(root, stackRow μ r lanes)]⟩ ⟨S, [], none⟩
       ⟨rfl, rfl, rfl⟩).trans ?_

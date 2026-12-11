@@ -92,10 +92,10 @@ theorem tailWords_length : ∀ pairs : List (E × E), (tailWords pairs).length =
 
 variable {C : CallRel} {rd : Reader} {σ : Val}
 
-/-- **One `opening_tail_round` call**, from the pointer naming `S`, its
+/-- **One `opening_tail_round` call**, from the sponge holding `S` (its pointer materialized), its
 challenge stored at `tch·g^j`. -/
 theorem osTailRound_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
-    {tch j : ℕ} {s : OsSt} {S : KeccakState} (ht : PtrOf rd (σ (.n s.sp)) S)
+    {tch j : ℕ} {s : OsSt} {S : KeccakState} (ht : SpOf rd σ s S)
     (hco : s.co < u128Bound) (hok : AllOk C rd σ (osTailRound tch j s).1) :
     ∃ c0 c2 : E, ReadsAt rd (s.cur σ) [c0, c2] ∧
       PtrOf rd (σ (.n (osTailRound tch j s).2.sp))
@@ -107,27 +107,28 @@ theorem osTailRound_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r �
       (osTailRound tch j s).2.cur σ = s.cur σ * gen ^ 2 ∧ (osTailRound tch j s).2.co = 0 := by
   unfold osTailRound at hok ⊢
   simp only [allOk_append] at hok
-  obtain ⟨hcu, hcall⟩ := hok
-  have ecu := osCurS_val hco hcu
+  obtain ⟨hpt, hcu, hcall⟩ := hok
+  obtain ⟨hptr, -⟩ := osPtr_ptrOf hpt ht
+  have ecu := osCurS_val (s := (osPtr s).2) hco hcu
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, stmtOk_atom, holds_load, osLd,
     List.map_cons, List.map_nil, osRun, List.range_succ, List.range_zero, List.nil_append,
     List.cons_append, Nat.add_zero] at hcall
   obtain ⟨hc, hl⟩ := hcall
-  obtain ⟨c0, c2, hrd, t', ht', -, hret⟩ := (hT _ _ hc).sound ht
+  obtain ⟨c0, c2, hrd, t', ht', -, hret⟩ := (hT _ _ hc).sound hptr
   simp only [List.cons.injEq, and_true] at hret
   obtain ⟨e0, e1, e2, e3⟩ := hret
-  rw [ecu] at hrd e1
+  rw [ecu, show OsSt.cur σ (osPtr s).2 = s.cur σ from rfl] at hrd e1
   refine ⟨c0, c2, hrd, e0 ▸ ht'.ptrOf, e2, e3 ▸ hl, ?_, rfl⟩
   simp only [OsSt.cur, pow_zero, mul_one]
   exact e1
 
 /-- **The closing rounds `j .. j + n - 1`**, run `tailRun` over their words from the
-state the pointer names and the guest's claim, the challenges stored from `tch·g^j`. -/
+state the sponge holds and the guest's claim, the challenges stored from `tch·g^j`. -/
 theorem osTailRounds_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
-    (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt) (S : KeccakState), PtrOf rd (σ (.n s.sp)) S →
+    (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt) (S : KeccakState), SpOf rd σ s S →
       s.co < u128Bound → AllOk C rd σ (osTailRounds tch j n s).1 →
       ∃ pairs : List (E × E), pairs.length = n ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
-        PtrOf rd (σ (.n (osTailRounds tch j n s).2.sp)) (tailRun pairs S (σ (.n s.claim))).2.2 ∧
+        SpOf rd σ (osTailRounds tch j n s).2 (tailRun pairs S (σ (.n s.claim))).2.2 ∧
         σ (.n (osTailRounds tch j n s).2.claim) = (tailRun pairs S (σ (.n s.claim))).2.1 ∧
         (∀ i < n, LoadHolds rd (σ (.n tch)) (j + i)
           ((tailRun pairs S (σ (.n s.claim))).1.getD i 0)) ∧
@@ -142,7 +143,8 @@ theorem osTailRounds_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r �
     rw [allOk_append] at hok
     obtain ⟨c0, c2, hrd0, ht0, hcl0, hl0, hcur0, hco0⟩ := osTailRound_sound hT ht hco hok.1
     obtain ⟨pairs, hpl, hrd, ht', hcl, hst, hTl, hcur, hco'⟩ :=
-      osTailRounds_sound hT tch n (j + 1) (osTailRound tch j s).2 _ ht0
+      osTailRounds_sound hT tch n (j + 1) (osTailRound tch j s).2 _
+        (show SpOf rd σ (osTailRound tch j s).2 _ from ht0)
         (by rw [hco0]; unfold u128Bound; positivity) hok.2
     rw [hcl0] at ht' hcl hst hTl
     refine ⟨(c0, c2) :: pairs, by simp [hpl], ?_, ht', hcl, ?_, ?_, ?_, hco'⟩
@@ -175,10 +177,10 @@ theorem osTail_rts (c : OsCfg) (s : OsSt) : (osTail c s).2.1.rts = s.rts :=
 
 /-- **The closing rounds** into `tail_challenges` at `tch`. -/
 theorem osTail_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
-    {c : OsCfg} {s : OsSt} {S : KeccakState} (ht : PtrOf rd (σ (.n s.sp)) S)
+    {c : OsCfg} {s : OsSt} {S : KeccakState} (ht : SpOf rd σ s S)
     (hco : s.co < u128Bound) (hok : AllOk C rd σ (osTail c s).1) :
     ∃ pairs : List (E × E), pairs.length = c.yrLog ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
-      PtrOf rd (σ (.n (osTail c s).2.1.sp)) (tailRun pairs S (σ (.n s.claim))).2.2 ∧
+      SpOf rd σ (osTail c s).2.1 (tailRun pairs S (σ (.n s.claim))).2.2 ∧
       σ (.n (osTail c s).2.1.claim) = (tailRun pairs S (σ (.n s.claim))).2.1 ∧
       ReadsAt rd (σ (.n (osTail c s).2.2)) (tailRun pairs S (σ (.n s.claim))).1 ∧
       (tailRun pairs S (σ (.n s.claim))).1.length = c.yrLog := by

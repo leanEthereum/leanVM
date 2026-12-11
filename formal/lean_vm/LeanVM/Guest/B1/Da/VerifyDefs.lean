@@ -23,13 +23,13 @@ public import LeanVM.Guest.B1.Da.Interface
 /-!
 # `da_verify`, checked
 
-`da_verify(byte_bits)`: the blob count and the padding rows' (`da_padding`), the hinted challenge
+`da_verify(tabs)`: the blob count and the padding rows' (`da_padding`), the hinted challenge
 `z`, the dual codeword's builders (`da_vector`), the columns' weights (`da_weights`, unrolled:
 `weights[h]` is `da_expand__L6_L7` from the column's leaf of the tree above, its factors shifted by
 the column's offsets), the blobs (`da_verify_loop0`: `da_verify_blob` on the weights, its root at
 `roots·x²`), the padding blobs (`da_pad`, whose loop `da_pad_loop0` writes `DA_PAD_BLOB` at
 `roots·n_blob²·x²`), the tree over the `DA_MAX_ROWS` blob roots (`dlTop`), and its root hashed with
-the count's word, read at `byte_bits·n_blob` (`pairHashVOk`).
+the count's word, read at `tabs·n_blob` (`pairHashVOk`).
 -/
 
 namespace LeanVM.Guest.B1.Da
@@ -152,7 +152,7 @@ noncomputable def dvP : List Stmt := (Fn.body fn% «da_verify»).dropLast
 noncomputable def dvOk : Bool :=
   let P := dvP
   let A := atomsIn P
-  decide ((fn% «da_verify»).params = [.n (val% «da_verify» "byte_bits")]) &&
+  decide ((fn% «da_verify»).params = [.n (val% «da_verify» "tabs")]) &&
   stmtsEqb (Fn.body fn% «da_verify») (P ⧺ [.ret [.n (val% «da_verify» "s11#0"), .n (val% «da_verify» "s11#0[1]"), .n (val% «da_verify» "s11#0[2]")]]) &&
   P.all Stmt.flat &&
   hasCall P fn_idx% «da_padding» [.n (val% «da_verify» "n_blob_g")] [.n (val% «da_verify» "gap_g")] &&
@@ -161,7 +161,7 @@ noncomputable def dvOk : Bool :=
   guardOk P (.n (val% «da_verify» "s6#1")) fn_idx% «da_verify_loop0» (.n (val% «da_verify» "s6#2")) (.n (val% «da_verify» "n_blob_g")) [.n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")] &&
   hasCall P fn_idx% «da_pad» [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")] [] &&
   hasCall P dlTop [.n (val% «da_verify» "roots")] [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1")] &&
-  isMul A (.n (val% «da_verify» "s10#0")) (.n (val% «da_verify» "byte_bits")) (.n (val% «da_verify» "n_blob_g")) && A.any (isLoadAt (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#0")) 0) &&
+  isMul A (.n (val% «da_verify» "s10#0")) (.n (val% «da_verify» "tabs")) (.n (val% «da_verify» "n_blob_g")) && A.any (isLoadAt (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#0")) 0) &&
   A.any (isConstAt (.n (val% «da_verify» "s10#2[1]")) 0 0) && pairHashVOk A (.n (val% «da_verify» "r0")) (.n (val% «da_verify» "r1")) (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#2[1]")) (.n (val% «da_verify» "commitment[0]")) (.n (val% «da_verify» "commitment[1]")) &&
   A.any (isCopyAt (.n (val% «da_verify» "s11#0")) (.n (val% «da_verify» "commitment[0]"))) && A.any (isCopyAt (.n (val% «da_verify» "s11#0[1]")) (.n (val% «da_verify» "commitment[1]"))) &&
   A.any (isCopyAt (.n (val% «da_verify» "s11#0[2]")) (.n (val% «da_verify» "z")))

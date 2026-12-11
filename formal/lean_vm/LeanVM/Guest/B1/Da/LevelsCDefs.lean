@@ -55,7 +55,7 @@ noncomputable def lvlSp (fn : Fn) (c0 : ℕ) : ChainSpec :=
 
 /-- The pair hash's `KECCAK`: its one block's. -/
 noncomputable def lvlK (fn : Fn) (c0 : ℕ) : Atom → Bool :=
-  isKeccakAt ((lvlSp fn c0).blk 0).1 ((lvlSp fn c0).outsV 0) 0 (chainFlags true 2 1 0)
+  isKeccakAt ((lvlSp fn c0).blk 0).1 ((lvlSp fn c0).outsV 0) (chainFlags true 2 1 0)
 
 /-- **A level loop, evaluated.** -/
 noncomputable def lvlCOk (fn : Fn) (offA offB : ℕ) : Bool :=
@@ -67,7 +67,7 @@ noncomputable def lvlCOk (fn : Fn) (offA offB : ℕ) : Bool :=
   (chk 3 fn.body).isSome &&
   (loopPre fn).all (fun s => match s with | .atom _ => true | _ => false) &&
   A.all (fun a => !needsSide a || lvlK fn c0 a || decide (a ∈ storesOf 3 fn.body) || isLoadVia (.n pa) c0 a) &&
-  decide (o.length = 2) && decide ((o.getD 0 default).idx ≠ (o.getD 1 default).idx) &&
+  decide (o.length = 2) &&
   decide (storesOf 3 fn.body = [.load (o.getD 0 default) (.n pb) 0, .load (o.getD 1 default) (.n pb) 1]) &&
   ptrOk (A.filter pureB) (.n pa) (.n 2) (.n 0) offA 4 &&
   ptrOk (A.filter pureB) (.n pb) (.n 2) (.n 0) offB 2 &&

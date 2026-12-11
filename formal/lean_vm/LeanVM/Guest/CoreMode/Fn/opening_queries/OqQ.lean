@@ -336,7 +336,7 @@ theorem oqQ_step (hr : r.Ok) :
       unfold OqTail at htail
       rcases hb01 with hb0 | hb1
       · rw [hb0] at htail
-        have hbl : fnI.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) true) p.2.1 := htail
+        have hbl : fnI.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false) p.2.1 := htail
         have hF := oqLoop0A_flat p.2.2.2.oq
         have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop0A p.2.2.2.oq) := by
           have h := hbI

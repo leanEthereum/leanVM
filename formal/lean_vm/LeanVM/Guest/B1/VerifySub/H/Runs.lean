@@ -11,16 +11,15 @@ module
 public import LeanVM.Guest.B1.VerifySub.H.Kids
 public import LeanVM.Guest.B1.VerifySub.Sizes
 import LeanVM.Guest.B1.Fs.Templates
-import LeanVM.Guest.B1.Gkr.VbgPlaced
+import LeanVM.Guest.B1.Gkr.Walk
 public import LeanVM.Guest.B1.Bits.BusGrind
 import LeanVM.Guest.B1.Placement.Kappas
 public import LeanVM.Guest.B1.Tables.Vt.SpecLayout
 import LeanVM.Facts.Layout
 
 /-!
-The push side's and the stack's totals at the tables' heights, and the sizes `verify_tables`
-  reads (`vtSizesP`, `vtSizesC`) against them: facts of the layout alone, apart from an honest
-  child's segments (`H/Runs`, `H/Vt`).
+The push side's and the stack's totals at the tables' heights: facts of the layout alone, apart
+  from an honest child's segments.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -42,7 +41,7 @@ theorem heights_length6 (rowsN : List ℕ) (h : rowsN.length = 6) :
 theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     Tables.stackTotal (columnKappas lm 19 [h0, h1, h2, h3, h4, h5]) =
       3 * 2 ^ lm + 2 ^ 19 + 64 * 2 ^ h5 + 13 * 2 ^ h0 + 13 * 2 ^ h1 + 7 * 2 ^ h2 +
-        14 * 2 ^ h3 + 14 * 2 ^ h4 + 16 * 2 ^ h5 := by
+        14 * 2 ^ h3 + 14 * 2 ^ h4 + 33 * 2 ^ h5 := by
   unfold Tables.stackTotal Tables.committedKappas
   rw [Tables.columnKappas_length]
   unfold Tables.committedCols
@@ -53,9 +52,9 @@ theorem stackTotal_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
 kernel then never meets the numeral `2 ^ 19` in a sum, which it adds in unary. -/
 private theorem pushSum_eq (lm t h0 h1 h2 h3 h4 h5 : ℕ) :
     (([0, lm, t] ++ (List.replicate 5 h0 ++ List.replicate 5 h1 ++ List.replicate 3 h2 ++
-        List.replicate 5 h3 ++ List.replicate 5 h4 ++ List.replicate 15 h5)).map (2 ^ ·)).sum =
+        List.replicate 5 h3 ++ List.replicate 5 h4 ++ List.replicate 32 h5)).map (2 ^ ·)).sum =
       1 + 2 ^ lm + 2 ^ t + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 5 * 2 ^ h4 +
-        15 * 2 ^ h5 := by
+        32 * 2 ^ h5 := by
   simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
     List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, smul_eq_mul]
   ring
@@ -64,7 +63,7 @@ private theorem pushSum_eq (lm t h0 h1 h2 h3 h4 h5 : ℕ) :
 theorem pushTot_eq (lm h0 h1 h2 h3 h4 h5 : ℕ) :
     pushTot lm [h0, h1, h2, h3, h4, h5] =
       1 + 2 ^ lm + 2 ^ 19 + 5 * 2 ^ h0 + 5 * 2 ^ h1 + 3 * 2 ^ h2 + 5 * 2 ^ h3 + 5 * 2 ^ h4 +
-        15 * 2 ^ h5 := by
+        32 * 2 ^ h5 := by
   unfold pushTot
   rw [show (List.range nPush).map (fun b ↦ 2 ^ pushKappa lm [h0, h1, h2, h3, h4, h5] b) =
     ((List.range nPush).map (pushKappa lm [h0, h1, h2, h3, h4, h5])).map (2 ^ ·) from
@@ -86,46 +85,6 @@ theorem pushTot_ge (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) :
     rw [pushTot_eq]
     omega
 
-theorem vtPushPad_tabs : Tables.vtPushPadData.map (·.2.1) =
-    List.replicate 5 0 ++ List.replicate 5 1 ++ List.replicate 3 2 ++ List.replicate 5 3 ++
-      List.replicate 5 4 ++ List.replicate 15 5 := by decide
-
-theorem vtCountPad_tabs : Tables.vtCountPadData.map (·.2.1) =
-    List.replicate 4 0 ++ List.replicate 4 1 ++ List.replicate 2 2 ++ List.replicate 4 3 ++
-      List.replicate 4 4 ++ List.replicate 14 5 := by decide
-
-/-- The push side's sizes total the push total. -/
-theorem vtSizesP_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :
-    ((Tables.vtSizesP lm (Tables.vtHt rows)).map (2 ^ ·)).sum =
-      pushTot lm (Tables.tableHeightsOf rows) := by
-  have hsl := heights_length6 rows hr
-  have e : Tables.vtSizesP lm (Tables.vtHt rows) = [0, lm, 19] ++
-      (Tables.vtPushPadData.map (·.2.1)).map (Tables.vtHt rows) := by
-    simp only [Tables.vtSizesP, List.map_map]; rfl
-  rw [e, vtPushPad_tabs]
-  match hh : Tables.tableHeightsOf rows, hsl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq, ← pushSum_eq]
-    simp only [List.map_append, List.map_replicate, Tables.vtHt, hh, List.getD_cons_succ,
-      List.getD_cons_zero]
-
-/-- The count side's sizes total at most the push total. -/
-theorem vtSizesC_sum (lm : ℕ) (rows : List ℕ) (hr : rows.length = 6) :
-    ((Tables.vtSizesC (Tables.vtHt rows)).map (2 ^ ·)).sum ≤
-      pushTot lm (Tables.tableHeightsOf rows) := by
-  have hsl := heights_length6 rows hr
-  have e : Tables.vtSizesC (Tables.vtHt rows) =
-      (Tables.vtCountPadData.map (·.2.1)).map (Tables.vtHt rows) := by
-    simp only [Tables.vtSizesC, List.map_map]; rfl
-  rw [e, vtCountPad_tabs]
-  match hh : Tables.tableHeightsOf rows, hsl with
-  | [h0, h1, h2, h3, h4, h5], _ =>
-    rw [pushTot_eq]
-    simp only [List.map_append, List.map_replicate, List.sum_append, List.sum_replicate,
-      smul_eq_mul, Tables.vtHt, hh, List.getD_cons_succ, List.getD_cons_zero]
-    have := Nat.two_pow_pos lm
-    omega
-
 /-- Each height is at most the push side's depth. -/
 theorem height_le_depth (lm : ℕ) {hs : List ℕ} (hl : hs.length = 6) {t : ℕ} (ht : t < 6) :
     hs.getD t 0 ≤ log2Ceil (pushTot lm hs) := by
@@ -143,11 +102,12 @@ end LeanVM.Guest.B1.VerifySub
 # The segments read back
 
 `vi_grind`, `vi_sampleNG`: a grind's nonce and proof of work, and the samples after it, from the
-carried run. On an honest child's segments `S`:
+carried run. On an honest child's segments `S`, each segment's end sponge known up to its capacity and
+queue (`Fs.Sim`):
 
 * `c1` .. `c7`, `cSR`: every segment starts from a carried sponge;
 * `ood_inv`: the out-of-domain sample reads the grind's nonce `oodN` and the value `oodV`, its
-  point is `oodZ` and the sponge after it `sZ` with the value absorbed;
+  point is `oodZ` and the sponge after it `spfFs` with the value absorbed;
 * `bus_inv`: the bus reads its grind's nonce `busN`, on the permutation `busSt`, and squeezes the
   sixteen weights and `β` from it;
 * `gkr_inv`: the GKR starts and ends with nothing waiting, its point of `d` coordinates, its three
@@ -203,11 +163,7 @@ theorem squeezeN_pend : ∀ (n : ℕ) (s : Fs), s.pend = [] → (s.squeezeN n).2
   | 0, _, h => h
   | n + 1, s, _ => squeezeN_pend n s.squeeze.2 rfl
 
-theorem squeezeN_length : ∀ (n : ℕ) (s : Fs), (s.squeezeN n).1.length = n
-  | 0, _ => rfl
-  | n + 1, s => by simp [Fs.squeezeN, squeezeN_length n]
-
-theorem fs_eta {s : Fs} (h : s.pend = []) : s = ⟨s.state, []⟩ := by
+theorem fs_eq_of_pend_nil {s : Fs} (h : s.pend = []) : s = ⟨s.state, []⟩ := by
   cases s; simp only at h; simp [h]
 
 /-- The iv's sponge is carried. -/
@@ -224,10 +180,9 @@ theorem c1 : ∃ sp, S.s1.Carries sp := Tables.RunsTo.carries S.runS (seedFs_car
 
 /-- **The announced sizes' run absorbs their words**: the sponge after it is the IV's with the
 eight words absorbed. -/
-theorem s1_eq : S.s1 = (seedFs iv (Node.statementDigest iv c.statement)).absorbAll
-    (sizeWords S.logMem S.rowsN S.rate) dsObserve := by
-  obtain ⟨sp, hsp⟩ := seedFs_carries iv (Node.statementDigest iv c.statement)
-  have h := Tables.RunsTo.toT S.runS hsp []
+theorem s1_eq : S.s1.Sim ((seedFs iv (Node.statementDigest iv c.statement)).absorbAll
+    (sizeWords S.logMem S.rowsN S.rate) dsObserve) := by
+  obtain ⟨s'', hsim, h⟩ := Tables.RunsTo.toT S.runS []
   rw [List.append_nil] at h
   generalize hp : readAnnouncedSizes bytecode = p at h
   unfold readAnnouncedSizes at hp
@@ -259,7 +214,8 @@ theorem s1_eq : S.s1 = (seedFs iv (Node.statementDigest iv c.statement)).absorbA
     obtain ⟨-, rfl⟩ := Tables.runT_require_some h9
     obtain ⟨-, e⟩ := Tables.runT_pure_some h10
     simp only [Tables.TSt.mk.injEq] at e
-    exact e.1
+    rw [← e.1]
+    exact hsim.symm
 
 theorem cSR : ∃ sp, S.sR.Carries sp := by
   obtain ⟨sp, h⟩ := S.c1
@@ -309,7 +265,7 @@ theorem pow_le_bound {a b k : ℕ} (hk : 0 < k) (h : k * 2 ^ a ≤ 2 ^ b) : a �
   have : 2 ^ a ≤ 2 ^ b := le_trans (Nat.le_mul_of_pos_left _ hk) h
   exact (Nat.pow_le_pow_iff_right (by norm_num)).mp this
 
-/-- **The tables' heights are below `29`, the `KECCAK` table's at most `22`.** -/
+/-- **The tables' heights are below `31`, the `KECCAK` table's at most `24`.** -/
 theorem hs_bounds (hbl : bytecode.length = 2 ^ 23) : (∀ h ∈ S.hs, h < 31) ∧ S.hs.getD 5 0 ≤ 24 := by
   have hst := S.stackTotal_le hbl
   have hh := heights_length6 S.rowsN S.hrowsL
@@ -335,17 +291,10 @@ theorem hs_lt33 (hbl : bytecode.length = 2 ^ 23) : ∀ h ∈ S.hs, h < 33 :=
 
 /-! ## The out-of-domain sample -/
 
-/-- The sponge after the out-of-domain point's challenges. -/
-def sZ : Fs := ((⟨S.oodSt, []⟩ : Fs).squeezeN (S.μs - 1)).2
-
-/-- The bus grind's permutation. -/
-def busSt : KeccakState := S.s2.nonceState S.busN
-
 /-- **The out-of-domain sample, read back.** -/
 theorem ood_inv : S.xsO = [S.oodN, S.oodV] ∧ S.sR.GrindOk Whir.oodGrindingBits S.oodN ∧
-    S.ood = (fun x ↦ eqEval S.oodZ x, S.oodV) ∧ S.s2 = S.sZ.absorb S.oodV dsObserve := by
-  obtain ⟨sp, hsp⟩ := S.cSR
-  have h := Tables.RunsTo.toT S.runO hsp []
+    S.ood = (fun x ↦ eqEval S.oodZ x, S.oodV) ∧ S.s2.Sim (S.spfFs.absorb S.oodV dsObserve) := by
+  obtain ⟨s'', hsim, h⟩ := Tables.RunsTo.toT S.runO []
   rw [List.append_nil] at h
   obtain ⟨m, hm⟩ : ∃ m, S.layout.stackLog = m + 1 :=
     ⟨S.layout.stackLog - 1, by have := S.hmu20; omega⟩
@@ -371,12 +320,13 @@ theorem ood_inv : S.xsO = [S.oodN, S.oodV] ∧ S.sR.GrindOk Whir.oodGrindingBits
       ((⟨(S.sR.nonceState n), []⟩ : Fs).squeezeN m).1 := by
     show challengeOf S.oodSt :: ((⟨S.oodSt, []⟩ : Fs).squeezeN (S.μs - 1)).1 = _
     rw [hμ, show S.oodSt = S.sR.nonceState n by show S.sR.nonceState S.oodN = _; rw [hN]]
-  have hZs : S.sZ = ((⟨(S.sR.nonceState n), []⟩ : Fs).squeezeN m).2 := by
+  have hZs : S.spfFs = ((⟨(S.sR.nonceState n), []⟩ : Fs).squeezeN m).2 := by
     show ((⟨S.oodSt, []⟩ : Fs).squeezeN (S.μs - 1)).2 = _
     rw [hμ, show S.oodSt = S.sR.nonceState n by show S.sR.nonceState S.oodN = _; rw [hN]]
-  refine ⟨by rw [hxs, hN, hV], by rw [hN]; exact hok, by rw [hZ, hV]; exact e1, by rw [hZs, hV]; exact e3⟩
+  refine ⟨by rw [hxs, hN, hV], by rw [hN]; exact hok, by rw [hZ, hV]; exact e1,
+    by rw [hZs, hV]; rw [e3] at hsim; exact hsim.symm⟩
 
-theorem sZ_pend : S.sZ.pend = [] := squeezeN_pend _ _ rfl
+theorem spfFs_pend : S.spfFs.pend = [] := squeezeN_pend _ _ rfl
 
 /-- The out-of-domain grind's proof of work, as the inlined `grind_check` reads it. -/
 theorem oodPow : ((powCell S.oodSt).limb 0).lane.toNat % 2 ^ 15 = 0 :=
@@ -392,17 +342,20 @@ theorem oodZ_length : S.oodZ.length = S.μs := by
 /-! ## The bus's challenges -/
 
 /-- The bus's grind's permutation is the nonce's on the sponge after the value. -/
-theorem busSt_eq : S.busSt = S.s2.nonceState S.busN := rfl
+theorem busSt_eq : S.busSt = S.s2.nonceState S.busN := by
+  rw [S.ood_inv.2.2.2.nonceState]
+  show omState ⟨S.spfFs.state, []⟩ [S.oodV] (some S.busN) = _
+  rw [← fs_eq_of_pend_nil S.spfFs_pend]
+  rfl
 
 /-- **The bus's challenges, read back.** -/
 theorem bus_inv (hbl : bytecode.length = 2 ^ 23) : S.xsB = [S.busN] ∧
     S.s2.GrindOk (busGrindingBits S.d) S.busN ∧
     S.wb = (challengeOf S.busSt :: ((⟨S.busSt, []⟩ : Fs).squeezeN 15).1,
       ((⟨S.busSt, []⟩ : Fs).squeezeN 15).2.squeeze.1) ∧
-    S.s3 = ((⟨S.busSt, []⟩ : Fs).squeezeN 15).2.squeeze.2 := by
+    S.s3.Sim ((⟨S.busSt, []⟩ : Fs).squeezeN 15).2.squeeze.2 := by
   have hd := S.d_bounds hbl
-  obtain ⟨sp, hsp⟩ := S.c2
-  have h := Tables.RunsTo.toT S.runB hsp []
+  obtain ⟨s'', hsim, h⟩ := Tables.RunsTo.toT S.runB []
   rw [List.append_nil] at h
   generalize hp : busChallenges (busDepth S.layout) = p at h
   unfold busChallenges at hp
@@ -426,7 +379,8 @@ theorem bus_inv (hbl : bytecode.length = 2 ^ 23) : S.xsB = [S.busN] ∧
   obtain ⟨e3, -, rfl, -, -⟩ := e2
   have hN : S.busN = n := by show S.xsB.getD 0 0 = n; rw [hxs]; rfl
   have hS : S.busSt = S.s2.nonceState n := by rw [S.busSt_eq, hN]
-  refine ⟨by rw [hxs, hN], by rw [hN]; exact hok, by rw [hS]; exact e1, by rw [hS]; exact e3⟩
+  refine ⟨by rw [hxs, hN], by rw [hN]; exact hok, by rw [hS]; exact e1,
+    by rw [hS, ← e3]; exact hsim.symm⟩
 
 /-- The bus grind's proof of work, as `bus_grind_check__L{d - 20}` reads it. -/
 theorem busPow (hbl : bytecode.length = 2 ^ 23) :
@@ -439,7 +393,7 @@ theorem busPow (hbl : bytecode.length = 2 ^ 23) :
   exact (grindOk_iff hb0 S.busN).1 (S.bus_inv hbl).2.1
 
 theorem s3_pend (hbl : bytecode.length = 2 ^ 23) : S.s3.pend = [] := by
-  rw [(S.bus_inv hbl).2.2.2]; rfl
+  exact (S.bus_inv hbl).2.2.2.2.trans rfl
 
 theorem wb_length (hbl : bytecode.length = 2 ^ 23) : S.wb.1.length = 16 := by
   rw [(S.bus_inv hbl).2.2.1]
@@ -452,12 +406,12 @@ and it has three leaves. -/
 theorem gkr_inv (hbl : bytecode.length = 2 ^ 23) : S.s3 = ⟨S.s3.state, []⟩ ∧
     S.s4 = ⟨S.s4.state, []⟩ ∧ S.rG.2.1.length = S.d ∧ S.rG.2.2.length = 3 := by
   have hd := S.d_bounds hbl
-  have h3 : S.s3 = ⟨S.s3.state, []⟩ := fs_eta (S.s3_pend hbl)
+  have h3 : S.s3 = ⟨S.s3.state, []⟩ := fs_eq_of_pend_nil (S.s3_pend hbl)
   have hrun : RunsTo (Tables.gkrPhase S.d) ⟨S.s3.state, []⟩ S.xsG S.rG S.s4 := by
     rw [← h3]; exact S.runG
   obtain ⟨-, -, -, -, -, hsF, hr, hpl⟩ := Tables.gk_walk hrun
   obtain ⟨hvl, hpe⟩ := Tables.gkSl_inv S.s3.state S.xsG (S.d % 2) (S.d / 2)
-  exact ⟨h3, fs_eta (by rw [hsF]; exact hpe (Or.inr (by omega))), by rw [hr]; exact hpl,
+  exact ⟨h3, fs_eq_of_pend_nil (hsF.2.symm.trans (hpe (Or.inr (by omega)))), by rw [hr]; exact hpl,
     by rw [hr]; exact hvl⟩
 
 /-! ## The ring map -/
@@ -465,11 +419,10 @@ theorem gkr_inv (hbl : bytecode.length = 2 ^ 23) : S.s3 = ⟨S.s3.state, []⟩ �
 /-- **The ring map, read back.** -/
 theorem ring_inv : S.xsR = [S.ringN] ∧ S.s6.GrindOk Whir.batchGrindingBits S.ringN ∧
     S.rs.1 = ringTarget S.kc.2.2 (S.rchs.take ringMapWidth) (S.rchs.drop ringMapWidth) ∧
-    S.s7 = ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2 ∧
+    S.s7.Sim ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).2 ∧
     S.rs.2 = fun r ↦ ringWeight S.kc.2.1 r
       (ringCoefficients (S.rchs.take ringMapWidth) (S.rchs.drop ringMapWidth)) := by
-  obtain ⟨sp, hsp⟩ := S.c6
-  have h := Tables.RunsTo.toT S.runR hsp []
+  obtain ⟨s'', hsim, h⟩ := Tables.RunsTo.toT S.runR []
   rw [List.append_nil] at h
   generalize hp : ringSwitch S.kc.2.1 S.kc.2.2 = p at h
   unfold ringSwitch at hp
@@ -489,7 +442,7 @@ theorem ring_inv : S.xsR = [S.ringN] ∧ S.s6.GrindOk Whir.batchGrindingBits S.r
       ((⟨(S.s6.nonceState n), []⟩ : Fs).squeezeN 15).1 := by
     show challengeOf S.ringSt :: ((⟨S.ringSt, []⟩ : Fs).squeezeN 15).1 = _
     rw [hS]
-  refine ⟨by rw [hxs, hN], by rw [hN]; exact hok, by rw [e1, hC], by rw [hS]; exact e3,
+  refine ⟨by rw [hxs, hN], by rw [hN]; exact hok, by rw [e1, hC], by rw [hS, ← e3]; exact hsim.symm,
     by rw [e1, hC]⟩
 
 /-- The ring map's grind's proof of work, as the inlined `grind_check` reads it. -/

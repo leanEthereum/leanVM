@@ -142,7 +142,7 @@ structure Cert where
 /-! ## The step -/
 
 theorem Moves.refl' {M : ℕ → E} {s : St} (hs : Fine M s) : Moves M s s :=
-  ⟨hs, Mem.le_refl _, rfl, rfl, rfl, rfl⟩
+  ⟨hs, Mem.le_refl _, rfl, rfl, rfl⟩
 
 theorem fine_steps {M : ℕ → E} {s : St} (h : Fine M s) (n : ℕ) : Fine M { s with steps := n } :=
   ⟨h.agree, h.dl, h.small, h.fp⟩

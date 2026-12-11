@@ -101,7 +101,7 @@ theorem resQ_inst (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C
     (hf : coreProgram.find? f = some fn) {x : CRes} (h : CoreMode.resQ fn x = true) : x.Holds σ := by
   obtain ⟨args, rets, fn', hf', -, es, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
-  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.rd0 σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
+  have hall : ∀ a ∈ Res.topAtoms fn.body, a.Holds r.img.read σ := fun a ha ↦ hh _ (topAtoms_on_path hw ha)
   exact resQ_sound (expVQ_all hr I hI) (expQ_all hr I hI) (dimQ_all hr I hI) ht hf hall x h
 
 /-- **The stream-cursor family at an honest instance**: its header names its caller's frame `a`, its reads past its
@@ -714,7 +714,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hcentry, heq, hentry]
   -- it is `Cf`'s function
   have hCfO : CoreMode.CfOk Cf := hCf
-  obtain ⟨j0, hj0, he0, hc0, hx0, hb0, hsm0, -⟩ := hCf
+  obtain ⟨j0, hj0, he0, hc0, -, hx0, hb0, hsm0, -⟩ := hCf
   obtain ⟨-, -, -, -, -, -, -, -, -, hjn⟩ := fn_of_idx hj
   have hjj : j = j0 := fnOf_entry_inj hjn hj0 (by rw [← B2C.entryOf_of hj, hentK, ← hent, he0])
   subst hjj
@@ -757,13 +757,13 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     have hsemOf : ∀ σ' : Val, (∀ v : V, v.idx < CoreMode.GB → σ' v = e.σ v) →
         (∀ vs, CoreMode.vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
           ∀ j v, vs[j]? = some v → σ' (.n (CoreMode.GB + j)) = e.σ (.n v)) →
-        CoreMode.HonB r.img Cf s.fp σ' → CoreMode.SemF Cf r.rd0 σ' := fun σ' hag hvg hB' ↦ by
+        CoreMode.HonB r.img Cf s.fp σ' → CoreMode.SemF Cf r.img.read σ' := fun σ' hag hvg hB' ↦ by
       cases hsf : CoreMode.FnReg.semFns.lookup Cf.fn.id with
       | some x =>
-        obtain ⟨hxpre, hxpost, hfa, hreq, hwo⟩ := hCfO.semX hsf
+        obtain ⟨hxpre, hxpost, hfa, hreq⟩ := hCfO.semX hsf
         exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
           (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0 hxpre hxpost hfa
-          (by simpa [Program.id_of_find? hfind] using hreq) hwo σ'
+          (by simpa [Program.id_of_find? hfind] using hreq) σ'
           hag hvg
           (by rw [hfpL]; exact hB')
       | none =>
@@ -954,7 +954,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hfn, hw, Memory.Out.ret.injEq] at hw0
     obtain ⟨rfl, rfl⟩ := hw0
     have hmem := Bridge.walk_atomS (σ := e.σ) Cf.fn.body (by rw [hfn, hw]; exact hl)
-    simp only [CoreMode.faOkB, CoreMode.faNeedK_eq, CoreMode.stmtsAll_eq, hneed, Bool.not_true, Bool.false_or,
+    simp only [CoreMode.faOkB, CoreMode.faPtrK_eq, CoreMode.stmtsAll_eq, hneed, Bool.not_true, Bool.false_or,
       List.all_eq_true] at hfa0
     have hc := hfa0 _ hmem
     simp only [CoreMode.faCellB, Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] at hc
@@ -982,11 +982,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   · -- its returned values after its parameters
     rw [hfn, hw, Memory.Out.ret.injEq] at hw0
     obtain ⟨rfl, rfl⟩ := hw0
-    obtain ⟨args, rets, hv⟩ : ∃ args rets, e.I.t.Valid coreProgram { rd with read := r.img.read } args rets := by
-      rcases insts_good (P := coreProgram) _ _ _ (hXh.covers.valid hH.toHonest) e.I hI with h | ⟨_, _, hph⟩
-      · exact h
-      · rw [hIt] at hph; cases hph
-    rw [hIt] at hv
+    obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
     have hv' := hv
     obtain ⟨fn', hfind, hargs, es', vs', hw', hrets, -, -⟩ := hv'
     have hfe : fn' = e.fn := Option.some.inj (hfind.symm.trans hE.find)
@@ -1085,7 +1081,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       subst hfind
       rw [hw, Memory.Out.ret.injEq] at hw'
       obtain ⟨rfl, -⟩ := hw'
-      exact Ev.Holds.toFree (hh' e0 he0)
+      exact hh' e0 he0
     · rw [hIt] at hph; cases hph
   · -- a loop's tail call, its next frame
     rw [hfn, hw, Memory.Out.ret.injEq] at hw0

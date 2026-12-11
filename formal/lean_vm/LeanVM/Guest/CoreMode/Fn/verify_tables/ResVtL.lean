@@ -40,7 +40,7 @@ round record `rounds·g^(3j)` holds the cursor `st·g^q` with room for its `3 (n
 
 `vtLQ_all_of`: at every honest instance, by `Res.insts_down`, given `verify_tables`' cursor (`VtQAll`). The loop's
 callers are `verify_tables` and the loop itself (`Res.termCallers_all`). `verify_tables` calls it at its site
-(`vt_l10_sites`), with the counter `1`, the bound `g_zc_n` (`VtQ`), and the first record's cursor `15` words past its
+(`vt_l10_sites`), with the counter `1`, the bound `g_zc_n` (`VtQ`), and the first record's cursor `14` words past its
 own (`vt_zc_front`); a tail call keeps the header and the rest of the parameters and steps the counter
 (`Res.loop_path`), and an iteration's round moves the cursor three words on (`l10_next`).
 -/
@@ -64,7 +64,7 @@ def VtLQ (r : Ref) (J : Inst) : Prop :=
         (refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q) ∧
       q + 3 * (n - j) ≤ 8192
 
-def l10ArgsV : List V := [.n (val% «verify_tables» "s67#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
+def l10ArgsV : List V := [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
 
 end
 
@@ -125,17 +125,17 @@ theorem vt_facts : (coreOf (fn_idx% «verify_tables»)).loop = false ∧
   decide +kernel
 
 /-- **The table sumcheck's rounds loop's setup**: its counter starts at `1`, and the first round record holds the
-cursor `15` words past `verify_tables`' cursor. -/
+cursor `14` words past `verify_tables`' cursor. -/
 theorem vt_zc_front {σ : Val} (h : Tables.VtH rd σ) :
-    σ (.n (val% «verify_tables» "s67#2")) = 1 ∧
-      LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds"))) 1 (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 15) := by
-  have a1933 := h.atomAt 1933 (.const (.n (val% «verify_tables» "s63#0")) (word 4 0)) (by decide +kernel)
-  have a1934 := h.atomAt 1934 (.mul (.n (val% «verify_tables» "s63#1")) (.n (val% «verify_tables» "cursor@4")) (.n (val% «verify_tables» "s63#0"))) (by decide +kernel)
-  have a1935 := h.atomAt 1935 (.load (.n (val% «verify_tables» "s63#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by decide +kernel)
-  have a1942 := h.atomAt 1942 (.const (.n (val% «verify_tables» "s67#2")) (word 1 0)) (by decide +kernel)
+    σ (.n (val% «verify_tables» "s66#2")) = 1 ∧
+      LoadHolds rd (σ (.n (val% «verify_tables» "zc_rounds"))) 1 (σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 14) := by
+  have a1933 := h.atomAt (pos% «verify_tables» "s62#0") (.const (.n (val% «verify_tables» "s62#0")) (word 2 0)) (by decide +kernel)
+  have a1934 := h.atomAt (pos% «verify_tables» "s62#1") (.mul (.n (val% «verify_tables» "s62#1")) (.n (val% «verify_tables» "cursor@4")) (.n (val% «verify_tables» "s62#0"))) (by decide +kernel)
+  have a1935 := h.atomAt (pos% «verify_tables» "s62#1+1") (.load (.n (val% «verify_tables» "s62#1")) (.n (val% «verify_tables» "zc_rounds")) 1) (by decide +kernel)
+  have a1942 := h.atomAt (pos% «verify_tables» "s66#2") (.const (.n (val% «verify_tables» "s66#2")) (word 1 0)) (by decide +kernel)
   simp only [Atom.Holds] at a1933 a1934 a1935 a1942
   refine ⟨by rw [a1942, LeanVM.Guest.B1.word_one], ?_⟩
-  rw [a1934, a1933, LeanVM.Guest.B1.word_four, vt_cur4 h, mul_assoc, ← pow_add] at a1935
+  rw [a1934, a1933, LeanVM.Guest.B1.word_gen, vt_cur4 h, mul_assoc, ← pow_succ] at a1935
   exact a1935
 
 /-- **`verify_tables` calls its loops only at their sites.** -/
@@ -223,8 +223,8 @@ theorem vtLQ_step_of (hQ : VtQAll) (hr : r.Ok) :
     rw [hargs] at hpar
     simp only [l10ArgsV, List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
-    have hcE : Tables.nColEvals = 219 := rfl
-    refine ⟨I.fp, 0, n, p + 15, hhd, hlt22, by rw [p0, e2638, pow_zero], by rw [p1, e2545],
+    have hcE : Tables.nColEvals = 189 := rfl
+    refine ⟨I.fp, 0, n, p + 14, hhd, hlt22, by rw [p0, e2638, pow_zero], by rw [p1, e2545],
       Nat.zero_le _, hn, ?_, by omega⟩
     rw [p2, p0, e2638, one_pow, mul_one, hm22]
     rw [e5, mul_assoc, ← pow_add] at hrec0

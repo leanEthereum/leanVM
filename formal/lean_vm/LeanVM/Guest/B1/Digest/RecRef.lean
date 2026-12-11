@@ -15,11 +15,11 @@ import Mathlib.Data.List.GetD
 # Chain records
 
 A claim list's hash carries its sponge state between frames through heap records of
-`KECCAK_STATE` cells (`chain_blocks`, `chain_last`, `chain_end`): a frame reads the record before
-it (`state=st[0:KECCAK_STATE]`), and writes the state its last block wrote into the next one.
+`KECCAK_STATE` cells, from the zero state (`zero_state`): a frame reads the record before it
+(`state=st[0:KECCAK_STATE]`), and writes the state its last block wrote into the next one.
 
 * `RecAt rd p ws`: the record at `p` holds the thirteen words `ws`;
-* `StOk rd f p init`: the state a hash continues, none when fresh (`f = 1`), else record `p`'s;
+* `zeroRec`: the zero state's thirteen words, which `zero_state` writes (`zeroLoads`);
 * `RecState rd p S`: the record at `p` holds the cells of the state `S` (`stateCells`);
 * `recLoads st p o`: the record's cells read from offset `o` into the names `st c` (or a written
   state's names stored there), `recTms st` those names; `recLoads_iff` is their meaning.
@@ -60,9 +60,14 @@ theorem RecState.initR {rd : Reader} {p : E} {S : KeccakState} {ws : List E} (hS
   rw [h.unique hS]
   exact InitR.stateCells S
 
-/-- The state a hash continues: none when fresh (`f = 1`), else the record at `p`'s. -/
-def StOk (rd : Reader) (f : ℕ) (p : E) (init : List E) : Prop :=
-  if f = 1 then init = [] else RecAt rd p init
+/-- The zero state's thirteen words. -/
+abbrev zeroRec : List E := List.replicate keccakState 0
+
+/-- Thirteen zero words hold the zero state. -/
+theorem InitR.zeroRec : InitR zeroRec zeroState := fun c => by
+  rw [cellsOfState_zero]
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_replicate, show c.val < keccakState from c.isLt,
+    ite_true, Option.getD_some]
 
 variable {X : Type} {rd : Reader}
 
@@ -97,6 +102,16 @@ theorem recTms_of {ρ : X → E} {st : ℕ → X} {ws : List E} (hl : ws.length 
 /-- A record at `p · g^0` is the record at `p`. -/
 theorem recAt_zero {p : E} {ws : List E} : RecAt rd (p * gen ^ 0) ws ↔ RecAt rd p ws := by
   rw [pow_zero, mul_one]
+
+/-- `zero_state(chain)`: the record's cells written zero. -/
+def zeroLoads (p : Tm X) : List (Cmd X) :=
+  unroll 0 keccakState fun c => [.load (.const 0) p c]
+
+/-- **`zero_state`'s loads**: the record at `p` holds the zero state. -/
+theorem zeroLoads_iff (ρ : X → E) (p : Tm X) : Cmd.SatList rd ρ (zeroLoads p) ↔ RecAt rd (p.eval ρ) zeroRec := by
+  rw [zeroLoads, Cmd.satList_unroll, RecAt]
+  simp only [List.length_replicate, true_and, ReadsAt, List.getElem_replicate, Cmd.satList_cons,
+    Cmd.satList_nil, and_true, Cmd.Sat, Tm.eval, Nat.zero_le, true_implies]
 
 end
 end LeanVM.Guest.B1.Digest

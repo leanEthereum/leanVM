@@ -27,7 +27,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 /-- An atom popping no witness stream. -/
 def atomMute : Atom → Bool
-  | .hint (.witness ..) | .hint (.keccakFree ..) => false
+  | .hint (.witness ..) => false
   | _ => true
 
 mutual

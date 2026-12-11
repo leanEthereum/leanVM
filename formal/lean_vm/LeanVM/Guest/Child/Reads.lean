@@ -252,9 +252,6 @@ over the step and the slot, and the slices. -/
 def keccakReads (L N : ℕ) : ℕ :=
   1 + 0 + 1 + keccakDepth * keccakLayerReads L + 1 + 0 + (N + qkeccakSlotBits) * roundReads 3 + kBits
 
-/-- The shift sumcheck over `L` rows' variables: the rounds and the input words' value. -/
-def shiftReads (L : ℕ) : ℕ := 0 + L * roundReads 3 + 1
-
 /-- The stack's out-of-domain sample: a proof of work and a read. -/
 def oodReads : ℕ := 1 + 0 + 1
 
@@ -263,7 +260,7 @@ def ringReads : ℕ := 1 + 0
 
 /-- **The reads of the leanVM verifier program**, phase by phase. -/
 def childReads : ℕ :=
-  8 + 2 + oodReads + busReads + tableReads + 0 + shiftReads 30 + keccakReads 27 30 + ringReads +
+  8 + 2 + oodReads + busReads + tableReads + 0 + keccakReads 27 30 + ringReads +
     (0 + whirReadsBound)
 
 section Phases
@@ -407,27 +404,6 @@ theorem reads_verifyBusBalance_le {layout : Layout} (h : LayoutBounds layout) :
     (by have := gkrReads_le _ (pushDepth_le h); unfold busReads; omega) fun _ h ↦ h
 
 
-/-- A list's `mapM` over calls of at most one read reads its length, and returns as many values. -/
-theorem reads_mapM {γ β : Type} (f : γ → VerifierProgram β)
-    (hf : ∀ a, Reads (f a) 1 fun _ ↦ True) :
-    ∀ l : List γ, Reads (l.mapM f) l.length fun r ↦ r.length = l.length
-  | [] => rfl
-  | a :: l => by
-    rw [List.mapM_cons]
-    refine Reads.seq (hf a) (fun b _ ↦ Reads.seq (reads_mapM f hf l) (fun r hr ↦ ?_) (by simp))
-      (by simp)
-    show (b :: r).length = (a :: l).length
-    simp [hr]
-
-/-- A table's evaluations: a read per sent column, one value per column. -/
-theorem reads_readTableEvaluations (table : Table) (point : List E) :
-    Reads (readTableEvaluations table point) table.width fun r ↦ r.length = table.width := by
-  unfold readTableEvaluations
-  refine (reads_mapM _ (fun l ↦ ?_) _).mono (by simp) fun _ h ↦ by simpa using h
-  split
-  · exact Reads.readE
-  · exact (Reads.pure0 _).mono (Nat.zero_le 1) fun _ h ↦ h
-
 theorem reads_tableTerms (constraintPowers formPowers point : List E) :
     ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
       (claims : List ColumnClaim), ClaimsShort claims → (∀ r ∈ rows, r.2.1 ≤ 30) →
@@ -437,7 +413,7 @@ theorem reads_tableTerms (constraintPowers formPowers point : List E) :
   | [], _, _, claims, hc, _ => hc
   | (table, h, forms, weight) :: rest, cursor, final, claims, hc, hh => by
     have h0 : h ≤ 30 := hh _ List.mem_cons_self
-    refine Reads.seq (reads_readTableEvaluations table _) (fun evals _ ↦
+    refine Reads.seq (Reads.readN table.width) (fun evals _ ↦
       (reads_tableTerms constraintPowers formPowers point rest _ _ _ ?_
         fun r hr ↦ hh r (List.mem_cons_of_mem _ hr)).mono ?_ fun _ h ↦ h) ?_
     · intro c hc' hcol
@@ -611,28 +587,21 @@ theorem reads_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : Lis
   all_goals generalize keccakDepth * keccakLayerReads 27 = B
   all_goals omega
 
-/-- **The shift sumcheck** over a point of at most `30` coordinates: it returns a point of as
-many. -/
-theorem reads_verifyShift (tau out input prev : List E) (ht : tau.length ≤ 30) :
-    Reads (verifyShift tau out input prev) (shiftReads 30) fun r ↦ r.1.length ≤ 30 := by
-  have hr3 : roundReads 3 = 3 := rfl
-  unfold verifyShift
-  refine Reads.seq (Reads.sampleN _) (fun _ _ ↦
-    Reads.seq (reads_sumcheck 3 _ _) (fun r hr ↦
-      Reads.seq Reads.readE (fun _ _ ↦ ?_) ?_) ?_) ?_
-  · exact (show r.1.length ≤ 30 by rw [hr, List.length_replicate]; exact ht)
-  all_goals simp only [shiftReads, List.length_replicate, hr3]
-  all_goals have := Nat.mul_le_mul_right 3 ht
-  all_goals omega
+/-- `keccakClaims` samples the word weights and reads nothing. -/
+theorem reads_keccakClaims (out input : List E) :
+    Reads (keccakClaims out input) 0 fun _ ↦ True := by
+  unfold keccakClaims
+  exact Reads.seq (Reads.sampleN _) (fun _ _ ↦ Reads.pure0 _) (by simp)
 
 theorem reads_keccakPhase (layout : Layout) (claims : List ColumnClaim)
     (hc : ClaimsShort claims) (hτ : layout.tableLogHeights.getD opKeccak 0 ≤ 30) :
-    Reads (keccakPhaseClaims layout claims) (shiftReads 30 + keccakReads 27 30) fun _ ↦ True := by
+    Reads (keccakPhaseClaims layout claims) (keccakReads 27 30) fun _ ↦ True := by
   unfold keccakPhaseClaims
   exact Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
-    Reads.seq (reads_verifyShift _ _ _ _ (headD_filter_short claims hc))
-      (fun s hs ↦ Reads.seq (reads_verifyKeccak _ _ _ _ hs hτ)
-        (fun _ _ ↦ trivial) (by omega)) (by omega)) (by omega)
+    Reads.seq (reads_keccakClaims _ _) (fun r _ ↦ by
+        obtain ⟨output, input⟩ := r
+        exact Reads.seq (reads_verifyKeccak _ _ _ _ (headD_filter_short claims hc) hτ)
+          (fun _ _ ↦ trivial) (by omega)) (by omega)) (by omega)
 
 /-- **Ring switching**: a proof of work and sixteen challenges. -/
 theorem reads_ringSwitch (point s : List E) :

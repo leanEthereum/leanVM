@@ -39,13 +39,8 @@ structure OpSpec (ins : LeanIsaInstruction) (nops : ℕ) (s s' : St) : Prop wher
   steps : s'.steps = s.steps
   pc : s'.pc ≤ nops
   fp : s'.fp < maxCells
-  /-- The hinted values taken: none, or the instruction's, with its registers. -/
-  keccakFree : s'.keccakFree = s.keccakFree ∨ ∃ v, s'.keccakFree = s.keccakFree.push (s.pc, s.fp, v)
-  /-- On every final memory extending the state after it, with hinted values giving the one it
-  took, the instruction is a step of the ISA. -/
-  exec : ∀ M rd (free : Registers K → Vector UInt8 18), s'.mem ≤ M → Final M rd →
-    (∀ v, s'.keccakFree = s.keccakFree.push (s.pc, s.fp, v) → free ⟨g ^ s.pc, g ^ s.fp⟩ = v) →
-    executeWith rd free ⟨g ^ s.pc, g ^ s.fp⟩ ins = some ⟨g ^ s'.pc, g ^ s'.fp⟩
+  exec : ∀ M rd, s'.mem ≤ M → Final M rd →
+    executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ ins = some ⟨g ^ s'.pc, g ^ s'.fp⟩
 
 theorem next_gpow (pc fp : ℕ) :
     (⟨g ^ pc, g ^ fp⟩ : Registers K).next = ⟨g ^ (pc + 1), g ^ fp⟩ := by
@@ -66,8 +61,8 @@ theorem xor_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good) (hfp : s.fp <
   obtain ⟨rfl, -⟩ := cellAt_ok hca
   obtain ⟨rfl, -⟩ := cellAt_ok hcb
   obtain ⟨rfl, -⟩ := cellAt_ok hcc
-  refine ⟨⟨(hwf1.ensure _).ensure _, hs.dl⟩, Mem.le_trans hle1 hle2, rfl, hpc, hfp, Or.inl rfl, ?_⟩
-  intro M rd _ hM hF _
+  refine ⟨⟨(hwf1.ensure _).ensure _, hs.dl⟩, Mem.le_trans hle1 hle2, rfl, hpc, hfp, ?_⟩
+  intro M rd hM hF
   have hleM : s.mem ≤ M := Mem.le_trans (Mem.le_trans hle1 hle2) hM
   have hra := hF.get hleM (Mem.read_ok hva)
   have hrb := hF.get hleM (Mem.read_ok hvb)
@@ -97,8 +92,8 @@ theorem mul_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good) (hfp : s.fp <
   obtain ⟨rfl, -⟩ := cellAt_ok hcb
   obtain ⟨rfl, -⟩ := cellAt_ok hcc
   refine ⟨⟨(hwf1.ensure _).ensure _, hs.dl⟩, Mem.le_trans hle0 (Mem.le_trans hle1 hle2), rfl, hpc,
-    hfp, Or.inl rfl, ?_⟩
-  intro M rd _ hM hF _
+    hfp, ?_⟩
+  intro M rd hM hF
   have hleM : m1 ≤ M := Mem.le_trans (Mem.le_trans hle1 hle2) hM
   have hra := hF.get hleM (Mem.read_ok hva)
   have hrb := hF.get hleM (Mem.read_ok hvb)
@@ -115,8 +110,8 @@ theorem set_spec {C : Ctx} {s s' : St} {a : ℕ} {k : E} (hs : s.Good) (hfp : s.
   obtain ⟨m, hm, rfl⟩ := St.withMem_ok hs1
   obtain ⟨hle1, hwf1, hput⟩ := Mem.put_ok hs.wf hm
   obtain ⟨rfl, -⟩ := cellAt_ok hca
-  refine ⟨⟨hwf1, hs.dl⟩, hle1, rfl, hpc, hfp, Or.inl rfl, ?_⟩
-  intro M rd _ hM hF _
+  refine ⟨⟨hwf1, hs.dl⟩, hle1, rfl, hpc, hfp, ?_⟩
+  intro M rd hM hF
   have hra := hF.get hM hput
   simp only [executeWith, ← pow_add, hra, guard, Option.pure_def, Option.failure_eq_none,
     next_gpow, Option.bind_eq_bind, Option.bind_some, ↓reduceIte]
@@ -130,11 +125,11 @@ theorem Mem.get_of_written {m : Mem} {c : ℕ} (h : m.written c = true) : ∃ v,
 theorem Mem.get_of_not_written {m : Mem} {c : ℕ} (h : ¬ m.written c = true) : m.get c = none :=
   Option.not_isSome_iff_eq_none.mp h
 
-theorem deref_exec {rd : K → Option E} {free : Registers K → Vector UInt8 18} {pc fp a b c a2 : ℕ} {mode : DerefMode} {p v2 v3 : E}
+theorem deref_exec {rd : K → Option E} {pc fp a b c a2 : ℕ} {mode : DerefMode} {p v2 v3 : E}
     (hp : rd (g ^ (fp + a)) = some p) (hpK : p.limb 1 = 0) (hgb : g ^ a2 = p.limb 0 * g ^ b)
     (h3 : rd (g ^ (fp + c)) = some v3) (h2 : rd (g ^ a2) = some v2)
     (hv : v2 = derefSource mode ⟨g ^ pc, g ^ fp⟩ v3) :
-    executeWith rd free ⟨g ^ pc, g ^ fp⟩ (.deref (g ^ a) (g ^ b) (g ^ c) mode) =
+    executeWith rd ⟨g ^ pc, g ^ fp⟩ (.deref (g ^ a) (g ^ b) (g ^ c) mode) =
       some ⟨g ^ (pc + 1), g ^ fp⟩ := by
   have hpK' : IsInK p := hpK
   simp only [executeWith, ← pow_add, hp, ← hgb, h3, h2, hv, hpK', guard, Option.pure_def,
@@ -207,8 +202,8 @@ theorem deref_spec {C : Ctx} {s s' : St} {a b c : ℕ} {mode : DerefMode} (hs : 
     Mem.le_trans (Mem.le_trans (Mem.le_ensure _ _) (Mem.le_ensure _ _)) (Mem.le_ensure _ _)
   refine ⟨⟨((hwf0.ensure _).ensure _).ensure _, f2.good.dl⟩,
     Mem.le_trans f2.le (Mem.le_trans hle0 hle1),
-    f2.steps, by rw [hpc2]; exact hpc, by rw [hfp2]; exact hfp, Or.inl f2.keccakFree, ?_⟩
-  intro M rd _ hM hF _
+    f2.steps, by rw [hpc2]; exact hpc, by rw [hfp2]; exact hfp, ?_⟩
+  intro M rd hM hF
   obtain ⟨v2, v3, h3, h2, hv⟩ := hval M rd (Mem.le_trans hle1 hM) hF
     (lt_of_lt_of_le (by simp) hM.used) (lt_of_lt_of_le (by simp) hM.used)
   rw [hfp2] at h3
@@ -244,7 +239,7 @@ theorem jump_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good) (hfp : s.fp 
   have hfK : IsInK wf := hf1
   split_ifs at e with h0
   · simp only [pure_ok] at e; subst e
-    refine ⟨⟨hwf1, hs.dl⟩, hle1, rfl, hpc, hfp, Or.inl rfl, fun M rd _ hM hF _ ↦ ?_⟩
+    refine ⟨⟨hwf1, hs.dl⟩, hle1, rfl, hpc, hfp, fun M rd hM hF ↦ ?_⟩
     obtain ⟨hra, hrb, hrc⟩ := hreads M rd (Mem.le_trans hle1 hM) hF
     have hz : wc = 0 := eq_zero_of_limbs h0 hc1
     subst hz
@@ -257,7 +252,7 @@ theorem jump_spec {C : Ctx} {s s' : St} {a b c : ℕ} (hs : s.Good) (hfp : s.fp 
     obtain ⟨f3, hg3, hlt3⟩ := St.logOr_ok f2.good h3
     refine ⟨⟨f3.good.wf, f3.good.dl⟩, Mem.le_trans hle1 (Mem.le_trans f2.le f3.le),
       f3.steps.trans f2.steps,
-      hlt2.le, hlt3, Or.inl (f3.keccakFree.trans f2.keccakFree), fun M rd _ hM hF _ ↦ ?_⟩
+      hlt2.le, hlt3, fun M rd hM hF ↦ ?_⟩
     obtain ⟨hra, hrb, hrc⟩ :=
       hreads M rd (Mem.le_trans hle1 (Mem.le_trans f2.le (Mem.le_trans f3.le hM))) hF
     have hnz : wc ≠ 0 := fun h ↦ h0 (by rw [h, limb_zero])

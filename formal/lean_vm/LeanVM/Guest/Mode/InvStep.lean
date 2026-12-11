@@ -24,15 +24,14 @@ open LeanVM.Prover.Exec
 
 /-! ## The reference -/
 
-theorem onRef_moves {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {M : ℕ → E} {s s1 : St}
-    (hm : Moves M s s1) (h : OnRef prog img free n s) : OnRef prog img free n s1 :=
-  ⟨by rw [hm.steps]; exact h.lt, by rw [hm.steps, hm.pc, hm.fp]; exact h.toFinal,
-    by rw [hm.steps, hm.pc, hm.fp]; exact h.fromInitial⟩
+theorem onRef_moves {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ} {M : ℕ → E} {s s1 : St}
+    (hm : Moves M s s1) (h : OnRef prog img n s) : OnRef prog img n s1 := by
+  unfold OnRef
+  rw [hm.steps, hm.pc, hm.fp]
+  exact h
 
-theorem onRef_not_halted {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {s : St}
-    (h : OnRef prog img free n s) : ¬Halted prog s := by
+theorem onRef_not_halted {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ} {s : St}
+    (h : OnRef prog img n s) : ¬Halted prog s := by
   intro hH
   obtain ⟨hlt, hrun⟩ := h
   obtain ⟨k, hk⟩ : ∃ k, n - s.steps = k + 1 := ⟨n - s.steps - 1, by omega⟩
@@ -47,15 +46,14 @@ theorem halted_of {prog : LeanIsaProgram} {s : St} (hpc : s.pc = 2 ^ prog.logSiz
 
 /-- **The next state is on the reference**, or final: an instruction the executor runs, moded,
 from a state on the reference. -/
-theorem onRef_next {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {C : Ctx}
+theorem onRef_next {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ} {C : Ctx}
     (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St} {op : Op} (hs : Fine (refMem img) s)
-    (hon : OnRef prog img free n s) (hop : C.ops[s.pc]? = some op) (hmo : OpModed (refMem img) s op)
+    (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op) (hmo : OpModed (refMem img) s op)
     (e : runOp C s op = .ok s') :
-    OnRef prog img free n { s' with steps := s'.steps + 1 } ∨ Halted prog s' := by
+    OnRef prog img n { s' with steps := s'.steps + 1 } ∨ Halted prog s' := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le
-  obtain ⟨hlt, hrun, hpre⟩ := hon
+  obtain ⟨hlt, hrun⟩ := hon
   obtain ⟨hpc, hop'⟩ := Array.getElem?_eq_some_iff.mp hop
   subst hop'
   have hpc2 : s.pc < 2 ^ prog.logSize := hsize ▸ hpc
@@ -65,7 +63,6 @@ theorem onRef_next {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : Me
     rw [run_succ, ite_eq_left h] at hrun; cases hrun
   rw [run_succ_of_ne_final hne, Option.bind_eq_bind, Option.bind_eq_some_iff] at hrun
   obtain ⟨r1, hstep, hrun1⟩ := hrun
-  have hstepR := hstep
   rw [step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩), LeanVM.Semantics.execute] at hstep
   obtain ⟨s2, e2, d2⟩ := runOp_complete hs (refRd_img hκ img) (hdecC s.pc hpc2 hpc) (ctx_small hC s.pc hpc)
     hpc hsz (nextOk_of_run hsize hrun1) hstep hmo
@@ -78,13 +75,10 @@ theorem onRef_next {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : Me
     exact d2.regs.trans hrun1
   | succ k =>
     left
-    refine ⟨by dsimp only; rw [d2.steps]; omega, ?_, ?_⟩
-    · dsimp only
-      rw [d2.steps, show n - (s.steps + 1) = k + 1 by omega, d2.regs]
-      exact hrun1
-    · dsimp only
-      rw [d2.steps, d2.regs]
-      exact run_succ_of_step hpre hne hstepR
+    refine ⟨by dsimp only; rw [d2.steps]; omega, ?_⟩
+    dsimp only
+    rw [d2.steps, show n - (s.steps + 1) = k + 1 by omega, d2.regs]
+    exact hrun1
 
 /-! ## A predicate the step preserves -/
 

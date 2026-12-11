@@ -46,8 +46,7 @@ a `keccak` whose output lands on it are assertions about one word.
   `Cmd.ifNz c [] [Cmd.call f R args []]`, a `match` of calls a `Cmd.match_` of one call per arm.
   A reference function with calls means its core function when every call's `R` is its callee's
   relation (`Cmd.CallsOk`).
-* One `KECCAK` instruction on cells: `Cmd.keccak`, its own relation (`KeccakWords`, with some
-  hinted value); the builtins that lower to chains of them are Lean functions of these
+* One `KECCAK` instruction on cells: `Cmd.keccak`, its own relation (`KeccakWords`); the builtins that lower to chains of them are Lean functions of these
   (`LeanVM.Guest.Ref.Keccak`).
 * A hint is a name: it emits no command, and the commands that read it constrain it.
 
@@ -90,23 +89,23 @@ def Tm.powF (t : Tm X) : Nat → Nat → Tm X
 bits from the top. -/
 def Tm.powC (t : Tm X) (k : Nat) : Tm X := t.powF k k
 
-/-- One `KECCAK` on words (`Atom.keccak`'s relation): thirteen read words, its output run of
-`keccakOutCount flags` words, holding with some hinted value (`KeccakHolds`). -/
-def KeccakWords (ins outs : List E) (imm : Nat) (flags : KeccakFlags) : Prop :=
-  ins.length = 13 ∧ outs.length = keccakOutCount flags ∧ ∃ v, KeccakHolds flags ins outs imm v
+/-- One `KECCAK` on words (`Atom.keccak`'s relation): seventeen read words, its output run of
+`keccakOutCount flags` words, holding (`KeccakHolds`). -/
+def KeccakWords (ins outs : List E) (flags : KeccakFlags) : Prop :=
+  ins.length = 17 ∧ outs.length = keccakOutCount flags ∧ KeccakHolds flags ins outs
 
 /-- The message words of `keccak(l, r, out)` on two-cell runs, the 64 bytes then their padding:
 the `0x01`, zeros, and the last rate byte's `0x80`. -/
 def hash2Msgs (l0 l1 r0 r1 : E) : List E :=
   [l0, l1, r0, r1, LeanVM.Guest.word 1 0, 0, 0, 0, LeanVM.Guest.word 9223372036854775808 0]
 
-/-- The thirteen words `keccak(l, r, out)` on two-cell runs reads: its message words, then the
-zero capacity. -/
-def hash2Ins (l0 l1 r0 r1 : E) : List E := hash2Msgs l0 l1 r0 r1 ++ [0, 0, 0, 0]
+/-- The seventeen words `keccak(l, r, out)` on two-cell runs reads: its message words, the zero
+capacity, then the zero slots. -/
+def hash2Ins (l0 l1 r0 r1 : E) : List E := hash2Msgs l0 l1 r0 r1 ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]
 
 /-- The flags of `keccak(l, r, out)`: a fresh block in the even layout, the digest's two cells
 written. -/
-def hash2Flags : KeccakFlags := { w0 := true, w1 := true }
+def hash2Flags : KeccakFlags := { outTwo := true }
 
 /-- A runtime command. -/
 inductive Cmd (X : Type) where
@@ -121,8 +120,8 @@ inductive Cmd (X : Type) where
   /-- `assert log x < n`, `k = g^(n-1)`: `x` and its complement `y`, `k = x·y`, are pointers to the
   words `t1` and `t2`. -/
   | range (x y t1 t2 k : Tm X)
-  /-- One `KECCAK`: its thirteen read cells, its output run, its immediate and flags. -/
-  | keccak (ins outs : List (Tm X)) (imm : Nat) (flags : KeccakFlags)
+  /-- One `KECCAK`: its seventeen read cells, its output run and its flags. -/
+  | keccak (ins outs : List (Tm X)) (flags : KeccakFlags)
   /-- `match log c`: arm `j` at `c = g^j`. -/
   | match_ (c : Tm X) (arms : List (List (Cmd X)))
   /-- A call of the function `f`, whose relation on the memory, the argument and the return words
@@ -136,13 +135,13 @@ mutual
 def Cmd.Sat (rd : Reader) (ρ : X → E) : Cmd X → Prop
   | .load d p off => LoadHolds rd (p.eval ρ) off (d.eval ρ)
   | .hash2 l0 l1 r0 r1 o0 o1 => KeccakWords
-      (hash2Ins (l0.eval ρ) (l1.eval ρ) (r0.eval ρ) (r1.eval ρ)) [o0.eval ρ, o1.eval ρ] 0 hash2Flags
+      (hash2Ins (l0.eval ρ) (l1.eval ρ) (r0.eval ρ) (r1.eval ρ)) [o0.eval ρ, o1.eval ρ] hash2Flags
   | .ifNz c z n =>
       IsInK (c.eval ρ) ∧ (c.eval ρ = 0 → Cmd.SatList rd ρ z) ∧ (c.eval ρ ≠ 0 → Cmd.SatList rd ρ n)
   | .eq a b => a.eval ρ = b.eval ρ
   | .range x y t1 t2 k => LoadHolds rd (x.eval ρ) 0 (t1.eval ρ) ∧ k.eval ρ = x.eval ρ * y.eval ρ ∧
       LoadHolds rd (y.eval ρ) 0 (t2.eval ρ)
-  | .keccak ins outs imm flags => KeccakWords (ins.map (Tm.eval ρ)) (outs.map (Tm.eval ρ)) imm flags
+  | .keccak ins outs flags => KeccakWords (ins.map (Tm.eval ρ)) (outs.map (Tm.eval ρ)) flags
   | .inK a b => IsInK (a.eval ρ) ∧ IsInK (b.eval ρ)
   | .match_ c arms => Cmd.SatArms rd ρ (c.eval ρ) 0 arms
   | .call _ R args rets => R rd (args.map (Tm.eval ρ)) (rets.map (Tm.eval ρ))

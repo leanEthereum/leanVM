@@ -145,25 +145,25 @@ theorem reads_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeState
     ReadsAt rd (gen ^ hP fs fp iv s w 1)
       ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap digestCells) ∧
     ReadsAt rd (gen ^ hP fs fp iv s w 2) (hCover s w) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 4)
+    ReadsAt rd (gen ^ hP fs fp iv s w 3)
       ((w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 5)
+    ReadsAt rd (gen ^ hP fs fp iv s w 4)
       (w.children.flatMap fun c => digestCells (statementDigest iv c.statement)) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 7) (w.children.flatMap fun c => c.statement.deferredClaim.toWords) ∧
-    ReadsAt rd (gen ^ hP fs fp iv s w 8)
+    ReadsAt rd (gen ^ hP fs fp iv s w 6) (w.children.flatMap fun c => c.statement.deferredClaim.toWords) ∧
+    ReadsAt rd (gen ^ hP fs fp iv s w 7)
       ((List.range (w.children.length + 1)).map fun c => gen ^ hW s w c) := by
   have r0 := reads_hLmain fs fp iv s w hM (i := 0) (by omega)
   have r1 := reads_hLmain fs fp iv s w hM (i := 1) (by omega)
   have r2 := reads_hLmain fs fp iv s w hM (i := 2) (by omega)
-  have r4 := reads_hLmain fs fp iv s w hM (i := 4) (by omega)
-  have r5 := reads_hLmain fs fp iv s w hM (i := 5) (by omega)
-  have r7 := reads_hLmain fs fp iv s w hM (i := 7) (by omega)
-  have r8 := reads_hLmain fs fp iv s w hM (i := 8) (by omega)
+  have r4 := reads_hLmain fs fp iv s w hM (i := 3) (by omega)
+  have r5 := reads_hLmain fs fp iv s w hM (i := 4) (by omega)
+  have r7 := reads_hLmain fs fp iv s w hM (i := 6) (by omega)
+  have r8 := reads_hLmain fs fp iv s w hM (i := 7) (by omega)
   simp only [hOwn, List.getD_cons_succ, List.getD_cons_zero] at r0 r1 r2 r4 r5 r7 r8
   exact ⟨r0, r1, r2, r4, r5, r7, r8⟩
 
 theorem region_buf (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
-    {i k : ℕ} (hi : i < 10) (hk : k < ((hOwn iv s w).getD i []).length) :
+    {i k : ℕ} (hi : i < 9) (hk : k < ((hOwn iv s w).getD i []).length) :
     B1.Main.RegionL (hLmain fs fp iv s w) (hP fs fp iv s w i + k) :=
   B1.Da.regionL_of_mem (mem_hLmain fs fp iv s w hi) hk
 
@@ -214,8 +214,8 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
         gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd), gen ^ (hKid s w c).es]
       (Returns [(hKid s w c).cs.1, (hKid s w c).cs.2]))
     (hc : c < w.children.length) :
-    KidOkC fs cert (hLmain fs fp iv s w) (hP fs fp iv s w 8) (hP fs fp iv s w 4)
-      (hP fs fp iv s w 5) (hP fs fp iv s w 7)
+    KidOkC fs cert (hLmain fs fp iv s w) (hP fs fp iv s w 7) (hP fs fp iv s w 3)
+      (hP fs fp iv s w 4) (hP fs fp iv s w 6)
       (hm fs fp iv s w).a77 (hm fs fp iv s w).a117
       (gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd)) (hm fs fp iv s w).a80
       ((hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd))
@@ -264,11 +264,11 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
       rw [hpi]; exact this
     · rw [pow_add, hKid_defer hc]; exact p7
   · -- the regions
-    have hlenW : ((hOwn iv s w).getD 8 []).length = w.children.length + 1 := by
+    have hlenW : ((hOwn iv s w).getD 7 []).length = w.children.length + 1 := by
       simp [hOwn]
-    have hlenD : ((hOwn iv s w).getD 4 []).length = 2 * (w.children.length + 1) :=
+    have hlenD : ((hOwn iv s w).getD 3 []).length = 2 * (w.children.length + 1) :=
       length_daDigests
-    have hlenPi : ((hOwn iv s w).getD 5 []).length = 2 * w.children.length := length_piCells
+    have hlenPi : ((hOwn iv s w).getD 4 []).length = 2 * w.children.length := length_piCells
     refine ⟨region_buf fs fp iv s w (by omega) (by rw [hlenW]; omega), ?_,
       region_buf fs fp iv s w (by omega) (by rw [hlenD]; omega), ?_,
       region_buf fs fp iv s w (by omega) (by rw [hlenPi]; omega), ?_⟩

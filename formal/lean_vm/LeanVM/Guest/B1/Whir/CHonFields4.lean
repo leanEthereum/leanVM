@@ -7,13 +7,15 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonInv
+public import LeanVM.Guest.B1.Whir.CHonStatic
+public import LeanVM.Guest.B1.Place.OsProtoSpec
 import LeanVM.Guest.B1.Whir.CHonFields0
 import LeanVM.Guest.B1.Whir.CHonStaticAll
 import LeanVM.Guest.B1.Whir.CHonMemFin
 public import LeanVM.Guest.B1.Whir.CCaps
 public import LeanVM.Guest.B1.Whir.CCapsHints
 import LeanVM.Guest.B1.Whir.CHonBodyRun0
-public import LeanVM.Guest.B1.Whir.CHonBodyRun
+import LeanVM.Guest.B1.Whir.CHonRes
 public import LeanVM.Facts.MerkleLeaf
 import LeanVM.Guest.B1.Whir.CHonMemLv
 import LeanVM.Guest.B1.Whir.CHonLvP
@@ -260,7 +262,7 @@ end LeanVM.Guest.B1.Whir
 /-!
 # The levels' openings, and OsHonest's memory fields
 
-`HonRun.roots`: level `l`'s commitment is the `l`-th root, at the level's depth and row width.
+`OsHD.rootA`: a level's root in `level_roots`. `HonRun.roots`: level `l`'s commitment is the `l`-th root, at the level's depth and row width.
 `HonRun.opens`: its phase opens its positions against it. `HonRun.capv`: its cap cells and flags
 (`capCellH`, `capFlH`) at its positions' nodes are the climbed digests and `1`.
 `HonRun.fld_caps`, `fld_qMem`, `fld_posW`: OsHonest's memory fields.
@@ -283,6 +285,18 @@ theorem sqPositions_lt {d : ℕ} {w : ℕ → E} {n q : ℕ} (h : q ∈ sqPositi
   simp only [sqPositions, List.mem_map, List.mem_range] at h
   obtain ⟨k, -, rfl⟩ := h
   exact Nat.mod_lt _ (by positivity)
+
+/-- **A level's root** in `level_roots`. -/
+theorem OsHD.rootA (h : OsHD) (hHS : HonStatic h.c) {l : ℕ} (hl : l < h.c.levels.length) :
+    osRootA h.own l = digestHalves (h.root l) := by
+  have h1 := hHS.head (j := 1) (by omega)
+  have hlt0 : 2 * l < (osSizesL h.c).getD 1 0 := by rw [h1]; show 2 * l < 2 * h.c.levels.length; omega
+  have hlt1 : 2 * l + 1 < (osSizesL h.c).getD 1 0 := by rw [h1]; show _ < 2 * h.c.levels.length; omega
+  unfold osRootA
+  rw [h.own_word (hHS.headLt (j := 1) (by omega)) hlt0, h.own_word (hHS.headLt (j := 1) (by omega)) hlt1,
+    OsHD.ownW_roots, OsHD.rootsC, getD_mapRange _ (by omega), getD_mapRange _ (by omega)]
+  simp only [show 2 * l % 2 = 0 by omega, show (2 * l + 1) % 2 = 1 by omega, show 2 * l / 2 = l by omega,
+    show (2 * l + 1) / 2 = l by omega, ↓reduceIte, one_ne_zero]
 
 namespace HonRun
 
@@ -696,20 +710,13 @@ theorem sqSample_word (L : LvAt) (logN j : ℕ) :
   · simp [sqSample]
   · simp [LvAt.word, sqSample]
 
-/-- **OsHonestA's `posW`.** -/
+/-- **OsHonestA's `posW`**, on the run's samples. -/
 theorem fld_posW : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
     ∀ j < (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).squeezes, ∀ i < osPerA (osCfgR (μ - minOpenLog) (r - 1)) l,
       (osOwnA (hdOf μ r lanes Ls).own osIxQposA).getD
           ((osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).posOff + j * osPerA (osCfgR (μ - minOpenLog) (r - 1)) l + i) 0 =
-        eOfNat (qwPosOf (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).depth
-          (sqSample ((hdOf μ r lanes Ls).D l).w0 ((hdOf μ r lanes Ls).D l).S j) i) := by
-  intro l hl j hj i hi
-  have hS : HonStatic (hdOf μ r lanes Ls).c := honStatic_all _ _ hR.m11 hR.r4
-  have := (hdOf μ r lanes Ls).posW_at hS hl hj hi
-  have ew : ((hdOf μ r lanes Ls).D l).w0 = (Ls.getD l default).word μ 0 := by simp [OsHD.D, OsHD.word]; rfl
-  have ec : ((hdOf μ r lanes Ls).D l).S = (Ls.getD l default).qS μ := rfl
-  rw [ew, ec, sqSample_word]
-  exact this
+        eOfNat (qwPosOf (osLvA (osCfgR (μ - minOpenLog) (r - 1)) l).depth ((Ls.getD l default).word μ j) i) :=
+  fun _ hl _ hj _ hi ↦ (hdOf μ r lanes Ls).posW_at (honStatic_all _ _ hR.m11 hR.r4) hl hj hi
 
 end HonRun
 

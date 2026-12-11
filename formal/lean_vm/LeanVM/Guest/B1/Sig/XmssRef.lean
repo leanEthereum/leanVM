@@ -6,7 +6,12 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsRef
+public import LeanVM.Guest.B1.Sig.Names
+public import LeanVM.Guest.B1.Sig.XmssVerify
+public import LeanVM.Guest.B1.Sig.KeyGrid
+public import LeanVM.Guest.B1.Sig.SpValues
+public import LeanVM.Guest.Ref.Keccak
+public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.GuestConst
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
@@ -14,19 +19,15 @@ import LeanVM.Guest.Data.Consts
 /-!
 # `verify_lean_xmss`, from its source
 
-`xmssRef` is `verify_lean_xmss(signer)` of `guests/lean_ethereum.py`, inline in `main_loop2`, with
-its `@inline` helpers (`lx_group`, `wots_chain`, `lx_window`, `lx_top_window`, `lx_nodes`) expanded,
-as commands on named words (`LeanVM.Guest.Ref.Lang`): a hint is a name (a `KeccakFree` hint none:
-it writes no cell); constants and the words computed from names (the digest's cell `7`, a window's
-address cell, the leaf's address cell, the key's XORed message cells) are terms; each `keccak_row`
-is one `Cmd.keccak`; each `match` arm assigns the words every arm writes (a digit group's product
-and encoding, a window's `his[w]`) by `Cmd.eq`, as does a store into a cell already written (the
-stream's padding cells, the digest's cells). What the compiler folds is folded here: `1 * powers[s]`,
-`0 + const(v)` and `x + const(0)`.
-
-A chain is `wotsChain` with three steps, its slots per arm (`cv`); the key's blocks write their
-states into one run (`state`), the last the leaf's slot, and the path's nodes their slots into
-another (`slot`), each node reading the one below it.
+`xmssRef` is `verify_lean_xmss(signer, tabs)` of `guests/lean_ethereum.py`, inline in
+`main_loop2`, with its `@inline` helpers (`byte_value`, `lx_group`, `wots_chain`, `lx_window`,
+`lx_top_window`, `lx_levels`, `th_node`) expanded, as commands on named words
+(`LeanVM.Guest.Ref.Lang`). A hint is a name. A word the guest computes into a fresh cell (the index
+bytes, the T cells, the grid's edges, `d1`, the digest's cell `7`, a key block's XORed cells, the
+sums `p`, a node's address word) is a term, as the compiler's definitions are invisible to the
+link; a store into a cell already written (the digest's cells, a pinned `q`, `his[w]` in its
+window's arm, a group's product and encoding in every arm) is a `Cmd.eq`. Each `keccak_row` is one
+`Cmd.keccak`, `keccak_cells` the sponge (`Ref.sponge`). Terms follow the compiled operand order.
 
 The commands are not trusted: the link (`B1/Sig/XmssLinks*.lean`) ties `main_loop2`'s statements
 to them.
@@ -38,271 +39,244 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 @[expose] public section
 
-/-! ## The names -/
-
-/-- The names of `verify_lean_xmss`. -/
-inductive XName where
-  /-- The claim's pointer. -/
-  | signer
-  /-- The claim's two cells, read at the pointer. -/
-  | sk (j : ℕ)
-  /-- The claim's eight hinted cells (`lx_claim`). -/
-  | c (i : ℕ)
-  /-- `his[w]`, the leaf index shifted by `8 w` bits (`lx_index`). -/
-  | his (w : ℕ)
-  /-- Window `w` in the exponent (`lx_windows`). -/
-  | win (w : ℕ)
-  /-- Window `w`'s range check: its complement (`j = 0`) and the two words it reads. -/
-  | rcw (w j : ℕ)
-  /-- `stream[m]`, `m < 83`: the one-time key's packed stream (`lx_stream`). -/
-  | st (m : ℕ)
-  /-- The message digest's two cells. -/
-  | dig (j : ℕ)
-  /-- Digit group `g` in the exponent (`lx_digits`). -/
-  | grp (g : ℕ)
-  /-- Group `g`'s range check. -/
-  | rc (g j : ℕ)
-  /-- Slot cell `u` of chain `i`'s `vals` in arm `v` of its group. -/
-  | cv (i v u : ℕ)
-  /-- `digit_product` after group `g`. -/
-  | prod (g : ℕ)
-  /-- The digest cell's encoding after group `g`. -/
-  | enc (g : ℕ)
-  /-- `states[j]`: the key's blocks' states. -/
-  | state (j : ℕ)
-  /-- `slots[j]`: the leaf's slot and the path's nodes'. -/
-  | slot (j : ℕ)
-
-/-- A name as numbers: its constructor and its fields. -/
-def XName.toKey : XName → ℕ × ℕ × ℕ × ℕ
-  | .signer => (0, 0, 0, 0)
-  | .sk j => (1, j, 0, 0)
-  | .c i => (2, i, 0, 0)
-  | .his w => (3, w, 0, 0)
-  | .win w => (4, w, 0, 0)
-  | .rcw w j => (5, w, j, 0)
-  | .st m => (6, m, 0, 0)
-  | .dig j => (7, j, 0, 0)
-  | .grp g => (8, g, 0, 0)
-  | .rc g j => (9, g, j, 0)
-  | .cv i v u => (10, i, v, u)
-  | .prod g => (11, g, 0, 0)
-  | .enc g => (12, g, 0, 0)
-  | .state j => (13, j, 0, 0)
-  | .slot j => (14, j, 0, 0)
-
-/-- The name of a key. -/
-def XName.ofKey : ℕ × ℕ × ℕ × ℕ → XName
-  | (0, _) => .signer
-  | (1, j, _) => .sk j
-  | (2, i, _) => .c i
-  | (3, w, _) => .his w
-  | (4, w, _) => .win w
-  | (5, w, j, _) => .rcw w j
-  | (6, m, _) => .st m
-  | (7, j, _) => .dig j
-  | (8, g, _) => .grp g
-  | (9, g, j, _) => .rc g j
-  | (10, i, v, u) => .cv i v u
-  | (11, g, _) => .prod g
-  | (12, g, _) => .enc g
-  | (13, j, _) => .state j
-  | (_, j, _) => .slot j
-
-theorem XName.ofKey_key (a : XName) : XName.ofKey a.toKey = a := by
-  cases a <;> rfl
-
-/-- Two names compared by their keys, by `Nat.beq`: the kernel's form of their equality. -/
-def XName.eqb (a b : XName) : Bool :=
-  Nat.beq a.toKey.1 b.toKey.1 && Nat.beq a.toKey.2.1 b.toKey.2.1 &&
-    Nat.beq a.toKey.2.2.1 b.toKey.2.2.1 && Nat.beq a.toKey.2.2.2 b.toKey.2.2.2
-
-theorem XName.eqb_iff (a b : XName) : a.eqb b = true ↔ a = b := by
-  constructor
-  · intro h
-    simp only [XName.eqb, Bool.and_eq_true] at h
-    obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
-    rw [← XName.ofKey_key a, ← XName.ofKey_key b, Prod.ext (Nat.eq_of_beq_eq_true h1)
-      (Prod.ext (Nat.eq_of_beq_eq_true h2) (Prod.ext (Nat.eq_of_beq_eq_true h3)
-        (Nat.eq_of_beq_eq_true h4)))]
-  · rintro rfl
-    simp only [XName.eqb, Nat.beq_refl, Bool.and_self]
-
-instance : DecidableEq XName := fun a b => decidable_of_iff _ (XName.eqb_iff a b)
-
-/-- Dense numbers, so that the link's bit sets stay small; distinct on the names the link owns. -/
+/-- Dense numbers for the link's bit sets, in the order the names first occur. -/
 instance : Coded XName where
   code
     | .signer => 0
-    | .sk j => 1 + j
-    | .c i => 3 + i
-    | .his w => 11 + w
-    | .win w => 15 + w
-    | .rcw w j => 19 + 3 * w + j
-    | .st m => 31 + m
-    | .dig j => 114 + j
-    | .grp g => 116 + g
-    | .rc g j => 134 + 3 * g + j
-    | .prod g => 188 + g
-    | .enc g => 206 + g
-    | .state j => 224 + j
-    | .slot j => 341 + j
-    | .cv i v u => 405 + 4 * (256 * i + v) + u
+    | .bb => 1
+    | .sk j => 2 + j
+    | .c i => 4 + i
+    | .his w => 12 + w
+    | .win w => 16 + w
+    | .edge j => 20 + j
+    | .rand j => 22 + j
+    | .rcr j k => 25 + 3 * j + k
+    | .rbyte j => 31 + j
+    | .dig j => 33 + j
+    | .grp g => 35 + g
+    | .rc g j => 53 + 3 * g + j
+    | .st k => 107 + k
+    | .prod g => 190 + g
+    | .encd g => 208 + g
+    | .cv i v u => 226 + 6 * (4 * (256 * (i / 4) + v) + i % 4) + u
+    | .state j => 110818 + j
+    | .cur k => 110935 + k
+    | .sib k => 110999 + k
+    | .q k => 111063 + k
+    | .rcw w j => 111087 + 3 * w + j
+    | .kn j => 111099 + j
+    | .b k => 111103 + k
+    | .keypair => 111107
+    | .tc => 111108
+    | .tpk => 111109
+    | .tt => 111110
+    | .d1 => 111111
+    | .leafBytes => 111112
+    | .c7 => 111113
+    | .xs j => 111114 + j
+    | .p k => 111195 + k
+    | .pow s => 111219 + s
+    | .tmp k => 111232 + k
 
 /-! ## Constants -/
 
-/-- A constant `K` word. -/
-abbrev kc (n : ℕ) : Tm XName := kn n
+/-- `GEN ** s`, `s < 64`, as a word: `x^s`. -/
+abbrev xPow (s : ℕ) : Tm XName := kn (2 ^ s)
 
-/-- `g^147`, the target sum in the exponent, as a word. -/
+/-- `g^147` (`GEN ** LX_TARGET_SUM`), the codeword's digit sum in the exponent. -/
 def xTargetW : E := word 170393600 0
 
 /-- The range checks' bound `g^255`, as a word. -/
 def xBound : E := word 9223372036854810629 0
 
-/-- The digest input's lanes `8` and `9` (`LX_FRAME`), the same for every claim. -/
+/-- `y`, the tower's generator (`Y_TOWER`). -/
+abbrev xY : Tm XName := .const (wordN (guest_const% Y_TOWER))
+
+/-- The digest input's lanes `8` and `9` (`LX_FRAME`). -/
 def xFrame : E := wordN (guest_const% LX_FRAME)
 
-/-- `y`, the tower's generator (`Y_TOWER`). -/
-def yTowerW : E := wordN (guest_const% Y_TOWER)
+/-! ## The index's words and the T cells -/
 
-/-- Node `r` of window `w` in arm `b`: `x^(r+1) ((8 w + r + 1) x^32 + b / 2^(r+1))`, a product
-without reduction. -/
-def nodeImm (w b r : ℕ) : ℕ := ((8 * w + r + 1) * 2 ^ 32 + b / 2 ^ (r + 1)) * 2 ^ (r + 1)
+/-- `his[w]`. -/
+abbrev xHis (w : ℕ) : Tm XName := .v (.his w)
 
-/-- Digit `j` of a byte, most significant first. -/
-def byteDigit (v j : ℕ) : ℕ := v / 4 ^ (3 - j) % 4
+/-- The index's byte `b_k = his[k] + x^8 his[k + 1]`, `b_3 = his[3]`. -/
+def xB (k : ℕ) : Tm XName :=
+  if k = 3 then xHis 3 else .add (xHis k) (.mul (xPow 8) (xHis (k + 1)))
 
-/-- A byte's digit sum (`DIGIT_SUMS`). -/
-def digitSum4 (v : ℕ) : ℕ := byteDigit v 0 + byteDigit v 1 + byteDigit v 2 + byteDigit v 3
+/-- `keypair`: `BE32(leaf)` at lane bits `32` to `64`. -/
+def xKeypair : Tm XName :=
+  .mul (xPow 32) (.add (xHis 3) (.mul (xPow 8) (.add (xB 2) (.mul (xPow 8)
+    (.add (xB 1) (.mul (xB 0) (xPow 8)))))))
 
-/-! ## The commands -/
+/-- The chain steps' T cell `tc`: type `CHAIN`, the keypair. -/
+def xTc : Tm XName := .add (.v (.c 1)) (.mul xY xKeypair)
 
-/-- Chain `i` in arm `v` of its group, from its digit `d` to its end (`wots_chain`, three steps):
-its slots `cv i v`, its end into the stream. -/
+/-- The one-time key's T cell `tpk`: type `WOTS_PK`, the keypair. -/
+def xTpk : Tm XName := .add (.v (.c 1)) (.mul xY (.add xKeypair (kn (guest_const% LX_LEAF_TYPE))))
+
+/-- The nodes' T cell `tt`: type `TREE`, keypair `0`. -/
+def xTt : Tm XName := .add (.v (.c 1)) (.const (word 0 (guest_const% LX_NODE_TYPE)))
+
+/-! ## The grid -/
+
+/-- `stream[k]`, the one-time key's grid: the hinted cells `1` to `80`, cell `0` the address word's
+edge `y·edges[0]`, cell `81` `edges[1] + y`, cell `82` the closing byte `CLOSE_HI`. -/
+def xGrid (k : ℕ) : Tm XName :=
+  if k = 0 then .mul xY (.v (.edge 0))
+  else if k = 81 then .add (.v (.edge 1)) xY
+  else if k = 82 then .const (wordN (guest_const% CLOSE_HI))
+  else .v (.st k)
+
+/-! ## The prologue -/
+
+/-- The claim's eight hinted cells. -/
+def xClaimCells : List (Tm XName) := (List.range 8).map fun i => .v (.c i)
+
+/-- The claim's two words read at `signer`, and `keccak_cells(c, claim)` asserting they are the
+hash of the hinted cells. -/
+def xClaim : List (Cmd XName) :=
+  [.load (.v (.sk 0)) (.v .signer) 0, .load (.v (.sk 1)) (.v .signer) 1] ++
+    sponge (fun _ => .const 0) xClaimCells 8 [.v (.sk 0), .v (.sk 1)]
+
+/-- `byte_value(tabs, rand[1 + j])`: the range check, then the window table's word. -/
+def xRandByte (j : ℕ) : List (Cmd XName) :=
+  [.range (.v (.rand (1 + j))) (.v (.rcr j 0)) (.v (.rcr j 1)) (.v (.rcr j 2)) (.const xBound),
+    .load (.v (.rbyte j)) (.mul (.v .bb) (.v (.rand (1 + j)))) 0]
+
+/-- `d1`: the claim's cell `D1` plus `R`'s last two bytes. -/
+def xD1 : Tm XName := .add (.add (.v (.c 2)) (.v (.rbyte 0))) (.mul (.v (.rbyte 1)) (xPow 8))
+
+/-- `leaf_bytes`: the leaf index's bytes, most significant first, at the input's bytes `118` to
+`121` (lane `14`'s top two, lane `15`'s bottom two through `y`). -/
+def xLeafBytes : Tm XName :=
+  .add (.add (.mul (xHis 3) (xPow 48)) (.mul (xB 2) (xPow 56)))
+    (.mul xY (.add (xB 1) (.mul (xB 0) (xPow 8))))
+
+/-- The digest's row: `R[0..16]`, `d1`, the claim's cells, `LX_FRAME`, cell `7` with the index's
+bytes, `CLOSE`; `place_0` into `digest`. -/
+def xDigCmd : Cmd XName :=
+  .keccak ([.v (.rand 0), xD1, .v (.c 3), .v (.c 4), .const xFrame, .v (.c 5), .v (.c 6),
+      .add (.v (.c 7)) xLeafBytes, kClose] ++ zeroRun ++ zeroRun)
+    [.v (.dig 0), .v (.dig 1)] (.ofBits { outTwo := true, place := some 0 })
+
+/-- `assert log groups[g] < 256`. -/
+def xGroupRange (g : ℕ) : Cmd XName :=
+  .range (.v (.grp g)) (.v (.rc g 0)) (.v (.rc g 1)) (.v (.rc g 2)) (.const xBound)
+
+/-- The prologue: the claim, the grid's edges in `K`, `R`'s bytes, the digest's row, the groups'
+range checks. -/
+def xPrologue : List (Cmd XName) :=
+  xClaim ++ [.inK (.v (.edge 0)) (.v (.edge 1))] ++ xRandByte 0 ++ xRandByte 1 ++ [xDigCmd] ++
+    unroll 0 18 fun g => [xGroupRange g]
+
+/-! ## The codeword -/
+
+/-- Chain `i` in arm `v` of its group, from its digit `d` (`wots_chain`, three steps): its slots
+`cv i v`, its end into the grid. -/
 def xChain (i v d : ℕ) : List (Cmd XName) :=
-  wotsChain (.v (.c 0)) (.v (.c 1)) (.v (.his 0)) (fun u => .v (.cv i v u)) (fun m => .v (.st m)) i d 3
+  wotsChain (.v (.c 0)) xTc (fun u => .v (.cv i v u)) xGrid i d 3
 
 /-- The encoding's constant for byte `v` of group `g`: `v` at byte `g mod 16` of its cell. -/
 def encConst (g v : ℕ) : E :=
   if g % 16 < 8 then word (v * 2 ^ (8 * (g % 16))) 0 else word 0 (v * 2 ^ (8 * (g % 16 - 8)))
 
-/-- The encoding after group `g` at the byte `v`: the cell's first group starts from `0`. -/
+/-- The encoding after group `g` at the byte `v`: a cell's first group starts from `0`. -/
 def encTerm (g v : ℕ) : Tm XName :=
   if g = 0 ∨ g = 16 then .const (encConst g v)
-  else if v = 0 then .v (.enc (g - 1))
-  else .add (.v (.enc (g - 1))) (.const (encConst g v))
+  else if v = 0 then .v (.encd (g - 1))
+  else .add (.v (.encd (g - 1))) (.const (encConst g v))
 
 /-- The product after group `g` at the byte `v`: the first group's is `powers[s]` alone. -/
 def prodTerm (g v : ℕ) : Tm XName :=
-  if g = 0 then kc (2 ^ digitSum4 v) else .mul (.v (.prod (g - 1))) (kc (2 ^ digitSum4 v))
+  if g = 0 then xPow (digitSum4 v) else .mul (.v (.prod (g - 1))) (xPow (digitSum4 v))
 
 /-- Arm `v` of group `g` (`lx_group`): the four chains of byte `v`'s digits, then the product and
 the encoding. -/
 def lxGroup (g v : ℕ) : List (Cmd XName) :=
   unroll 0 4 (fun j => xChain (4 * g + j) v (byteDigit v j)) ++
-    [.eq (.v (.prod g)) (prodTerm g v), .eq (.v (.enc g)) (encTerm g v)]
+    [.eq (.v (.prod g)) (prodTerm g v), .eq (.v (.encd g)) (encTerm g v)]
 
-/-- The leaf index's bytes in the digest's cell `7` (`leaf_bytes`), most significant first: byte
-`w` of the index is `his[w] + x^8 his[w + 1]`, at the input's byte `121 - w`, lane `14`'s bytes `6`
-and `7`, then lane `15`'s `0` and `1` (the high limb, through `y`). -/
-def leafBytes : Tm XName :=
-  let b (w : ℕ) : Tm XName := .add (.v (.his w)) (.mul (.v (.his (w + 1))) (kc 256))
-  .add (.add (.mul (.v (.his 3)) (kc (2 ^ 48))) (.mul (b 2) (kc (2 ^ 56))))
-    (.mul (.const yTowerW) (.add (b 1) (.mul (b 0) (kc 256))))
-
-/-- The digest's cell `7`: the claim's, plus the leaf index's bytes. -/
-def digCell : Tm XName := .add (.v (.c 7)) leafBytes
-
-/-- The digest's row: the even layout over `R` (its hinted value), the claim's cells `2` to `6`,
-`LX_FRAME`, cell `7` with the leaf index's bytes, and lane `16`'s closing byte. -/
-def xDigCmd : Cmd XName :=
-  .keccak ([kc 0, .v (.c 2), .v (.c 3), .v (.c 4), .const xFrame, .v (.c 5), .v (.c 6), digCell,
-      kc (2 ^ 63)] ++ capZero) [.v (.dig 0), .v (.dig 1)] 0
-    (.ofBits { dig := true, w0 := true, w1 := true, trunc := true })
-
-/-- The prologue: the claim's cells read and hashed, the stream's padding cells, the digest's row,
-the digits' range checks. -/
-def xPrologue : List (Cmd XName) :=
-  [.load (.v (.sk 0)) (.v .signer) 0, .load (.v (.sk 1)) (.v .signer) 1,
-    .keccak ((List.range 8).map (fun i => .v (.c i)) ++ [kc (2 ^ 63 + 1)] ++ capZero)
-      [.v (.sk 0), .v (.sk 1)] 0 (.ofBits { w0 := true, w1 := true }),
-    .eq (.v (.st 81)) (kc 1), .eq (.v (.st 82)) (kc (2 ^ 63)), xDigCmd] ++
-  unroll 0 18 fun g => [.range (.v (.grp g)) (.v (.rc g 0)) (.v (.rc g 1)) (.v (.rc g 2)) (.const xBound)]
-
-/-- The codeword's groups, then the digest's cells and the digit sum pinned. -/
+/-- The groups' dispatches, then the digest's cells and the digit sum pinned. -/
 def xGroups : List (Cmd XName) :=
   unroll 0 18 (fun g => [.match_ (.v (.grp g)) ((List.range 256).map (lxGroup g))]) ++
-  [.eq (.v (.dig 0)) (.v (.enc 15)), .eq (.v (.dig 1)) (.v (.enc 17)),
+  [.eq (.v (.dig 0)) (.v (.encd 15)), .eq (.v (.dig 1)) (.v (.encd 17)),
     .eq (.v (.prod 17)) (.const xTargetW)]
+
+/-! ## The one-time key -/
 
 /-- State cell `j`. -/
 abbrev xS (j : ℕ) : Tm XName := .v (.state j)
 
-/-- Block `b`'s state cells, `13` from `13 b`. -/
-def xStateRun (b : ℕ) : List (Tm XName) := (List.range 13).map fun j => xS (13 * b + j)
+/-- **The one-time key's ten blocks** over the grid (`key_blocks`, then the last): the first over
+`EP0`, `tpk` and the grid's first seven cells in the even layout; block `b` over its nine grid
+cells XORed into the state before, in the layout of `b`'s parity, a block but the last writing its
+state in the next block's layout, the last `place_0` into the leaf's slot `cur[0..2]`. -/
+def xKey : List (Cmd XName) :=
+  keyBlocks (.v (.c 0)) xTpk xGrid xS 9 ++
+    [.keccak (keyBlockIns (.v (.c 0)) xTpk xGrid xS 9) [.v (.cur 0), .v (.cur 1)]
+      (.ofBits { odd := true, outTwo := true, place := some 0 })]
 
-/-- Block `b ≥ 1`'s thirteen read cells: the stream's nine from `(17 b + 1) / 2 - 3` XORed into the
-rate of the state block `b - 1` wrote, then that state's capacity. -/
-def xBlockIns (b : ℕ) : List (Tm XName) :=
-  (List.range 9).map (fun j => .add (.v (.st ((17 * b + 1) / 2 - 3 + j))) (xS (13 * (b - 1) + j))) ++
-    (List.range 4).map fun j => xS (13 * (b - 1) + 9 + j)
+/-! ## The path -/
 
-/-- **The one-time key's ten blocks** over the stream: the first over the QP cells, the leaf's
-address and the stream's first six cells; block `b` over its nine stream cells XORed into the state
-of the block before, its capacity that state's, a block but the last writing its state in the next
-block's layout, the last the leaf's slot. -/
-def xLeaf : List (Cmd XName) :=
-  .keccak ([.v (.c 0), .v (.c 1), .add (.v (.his 0)) (kc (2 ^ 32)), .v (.st 0), .v (.st 1),
-      .v (.st 2), .v (.st 3), .v (.st 4), .v (.st 5)] ++ capZero) (xStateRun 0) 0
-    (.ofBits { odd := true, kp := true, st := true }) ::
-  (List.range' 1 8).map (fun b =>
-    .keccak (xBlockIns b) (xStateRun b) 0 (.ofBits { odd := b % 2 == 0, st := true, outOdd := b % 2 == 1 })) ++
-  [.keccak (xBlockIns 9) [.v (.slot 0), .v (.slot 1)] 0 (.ofBits { w0 := true, w1 := true, trunc := true })]
+/-- `q[16 + s] + q[8 + s]`, the windows above window `0`'s part at `s`. -/
+def xAbove (s : ℕ) : Tm XName := .add (.v (.q (16 + s))) (.v (.q (8 + s)))
 
-/-- A window's address cell: `(TREE, x^8 his[w + 1])`, the top window's `(TREE, 0)`. -/
-def winCell (w : ℕ) : Tm XName :=
-  if w = 3 then kc 33554432 else .add (kc 33554432) (.mul (.const (word 0 256)) (.v (.his (w + 1))))
+/-- `p[8 w + s]`: `x^(8 w)` times the `q` cells of the windows above `w`, at `s`. -/
+def xP (k : ℕ) : Tm XName :=
+  if k < 8 then .add (.v (.q k)) (xAbove k)
+  else if k < 16 then .mul (xPow 8) (xAbove (k - 8))
+  else .mul (xPow 16) (.v (.q k))
 
-/-- Node `r` of window `w` in arm `b` (`lx_nodes`), node `z = 8 w + r + 1` of the path: the parent
-of the slot the row below wrote and the hinted sibling, in the order of `b`'s bit `r`; it writes
-its slot, the top node the root into the claim's cells `3` and `4`. -/
-def xNode (w b r : ℕ) : Cmd XName :=
-  let z := 8 * w + r + 1
-  let sh : Option (Fin 8) := some ⟨7 - r, by omega⟩
-  let ins : List (Tm XName) :=
-    [.v (.c 0), .v (.c 1), winCell w, .v (.slot (2 * z - 2)), .v (.slot (2 * z - 1)), kc (2 ^ 32), kc 0,
-      kc 0, kTop] ++ capZero
-  let l : Bool := b / 2 ^ r % 2 == 0
-  if w = 3 ∧ r = 7 then
-    .keccak ins [.v (.c 3), .v (.c 4)] (nodeImm w b r)
-      (.ofBits { odd := true, w0 := true, w1 := true, nodeL := l, nodeR := !l, shift := sh, sw := some 2 })
-  else
-    .keccak ins [.v (.slot (2 * z)), .v (.slot (2 * z + 1))] (nodeImm w b r)
-      (.ofBits { odd := true, w0 := true, w1 := true, trunc := true, nodeL := l, nodeR := !l, shift := sh })
+/-- Node `z = 8 w + s`'s address word in arm `b` of window `w`: the arm's constant (`z` and `b`'s
+bits from `s`), plus `p`'s below the top window. -/
+def xNodeAddr (w b s : ℕ) : Tm XName :=
+  let k : Tm XName := kn ((8 * w + s) * 2 ^ 24 + beWordN b 0 s)
+  if w = 3 then k else .add k (xP (8 * w + s - 1))
+
+/-- `th_node`: node `z = 8 w + s` over `cur[2 z - 2..2 z]` and its sibling, the left by bit `s - 1`
+of `b`; `place_0` into `cur[2 z..2 z + 2]`, the root (`z = 32`) `place_4` into the claim's cells
+`c[3]`, `c[4]`. -/
+def xNode (w b s : ℕ) : Cmd XName :=
+  let z := 8 * w + s
+  let cur : List (Tm XName) := [.v (.cur (2 * z - 2)), .v (.cur (2 * z - 1))]
+  let sib : List (Tm XName) := [.v (.sib (2 * z - 2)), .v (.sib (2 * z - 1))]
+  let ins := if b / 2 ^ (s - 1) % 2 = 0 then thIns (.v (.c 0)) xTt (xNodeAddr w b s) ntTail cur sib
+    else thIns (.v (.c 0)) xTt (xNodeAddr w b s) ntTail sib cur
+  if z = 32 then .keccak ins [.v (.c 3), .v (.c 4)] (thFlags 2)
+  else .keccak ins [.v (.cur (2 * z)), .v (.cur (2 * z + 1))] (thFlags 0)
+
+/-- `lx_levels`: window `w`'s eight nodes in arm `b`, each but window `0`'s followed by the pin of
+its `q` cell, window `w`'s part of the address word of node `s` of the window below. -/
+def lxLevels (w b : ℕ) : List (Cmd XName) :=
+  unroll 1 9 fun s =>
+    xNode w b s :: if w = 0 then [] else
+      [.eq (.v (.q (8 * (w - 1) + s - 1))) (kn (beWordN b (8 * w) s))]
 
 /-- `his[w]` as arm `b` writes it: `his[w + 1] x^8 + b`, the top window's `b`. -/
 def hisTerm (w b : ℕ) : Tm XName :=
-  if w = 3 then kc b
-  else if b = 0 then .mul (.v (.his (w + 1))) (kc 256)
-  else .add (.mul (.v (.his (w + 1))) (kc 256)) (kc b)
+  if w = 3 then kn b
+  else if b = 0 then .mul (xHis (w + 1)) (xPow 8)
+  else .add (.mul (xHis (w + 1)) (xPow 8)) (kn b)
 
 /-- Arm `b` of window `w` (`lx_window`, `lx_top_window`). -/
-def xWindowArm (w b : ℕ) : List (Cmd XName) :=
-  unroll 0 8 (fun r => [xNode w b r]) ++ [.eq (.v (.his w)) (hisTerm w b)]
+def xWindowArm (w b : ℕ) : List (Cmd XName) := lxLevels w b ++ [.eq (xHis w) (hisTerm w b)]
 
 /-- Window `w`: its range check and its dispatch. -/
 def xWindow (w : ℕ) : List (Cmd XName) :=
   [.range (.v (.win w)) (.v (.rcw w 0)) (.v (.rcw w 1)) (.v (.rcw w 2)) (.const xBound),
     .match_ (.v (.win w)) ((List.range 256).map (xWindowArm w))]
 
-/-- The names the commands start from: the pointer and the index's shifts, which the digest's cell
-`7` reads before any command names them. -/
-def xPreNames : List XName := [.signer, .his 0, .his 1, .his 2, .his 3]
+/-! ## The function -/
 
-/-- **`verify_lean_xmss(signer)`'s commands.** -/
+/-- The names the commands start from: the pointers, and the hints a definition reads before any
+command names them (the index's `his`, the windows' `q`). -/
+def xPreNames : List XName :=
+  [.signer, .bb] ++ (List.range 4).map .his ++ (List.range 24).map .q
+
+/-- **`verify_lean_xmss(signer, tabs)`'s commands.** -/
 def xmssRef : List (Cmd XName) :=
-  xPrologue ++ xGroups ++ xLeaf ++ unroll 0 4 xWindow
+  xPrologue ++ xGroups ++ xKey ++ unroll 0 4 xWindow
 
 end
 end LeanVM.Guest.B1.Sig

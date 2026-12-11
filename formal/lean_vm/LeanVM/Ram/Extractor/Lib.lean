@@ -55,7 +55,6 @@ ram_rewrite LeanVM.Ram.Extractor.decideEqRegisters
 ram_rewrite LeanVM.Ram.Extractor.decideIsInK
 ram_rewrite LeanVM.Ram.Extractor.decideEqSome
 ram_rewrite LeanVM.Ram.Extractor.keccakFlagWordBits
-ram_rewrite LeanVM.Ram.Extractor.keccakFlagsValidSum
 ram_rewrite LeanVM.Ram.Extractor.keccakFlagsWritten
 ram_rewrite LeanVM.Ram.Extractor.kToNatLane
 ram_rewrite LeanVM.Ram.Extractor.takeBytes_eq_walk

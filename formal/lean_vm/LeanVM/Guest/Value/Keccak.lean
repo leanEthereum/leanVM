@@ -43,7 +43,7 @@ the atoms output. Namespace `LeanVM.Guest.Value.Keccak` (`KeccakEval` for the ev
 
 **The duplex** (`KeccakDuplex`)
 * `messageState_duplex`: the duplex step's input is `duplexInput ⟨S, pending⟩`;
-* `squeeze_id`, `absorb_id_full`, `challengeOf_eq`, `powLane_eq`, `rateCell_scalar`,
+* `squeeze_id`, `absorb_id_full`, `challengeOf_cells`, `powLane_cells`, `rateCell_scalar`,
   `rateCell_past`.
 
 **Constants** (`KeccakConst`)

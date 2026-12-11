@@ -176,7 +176,7 @@ def instVals (t : Fin 6) (side : Side) : List (List E) :=
 #guard refVals 3 .pull == instVals 3 .pull
 #guard refVals 4 .push == instVals 4 .push
 #guard refVals 4 .pull == instVals 4 .pull
-#guard (Complete.refSide 5 .push).length == 28 && (Complete.refSide 5 .pull).length == 28
+#guard (Complete.refSide 5 .push).length == 32 && (Complete.refSide 5 .pull).length == 32
 #guard refVals 5 .push == instVals 5 .push
 #guard refVals 5 .pull == instVals 5 .pull
 

@@ -332,7 +332,6 @@ theorem astep_hintWK (cl : Core.V → ℕ) (h : Core.Hint) (st : St) : AStep Ψ 
   | digitsExp _ _ _ _ _ _ d => cases d <;> first | exact astep_freshL _ _ | exact AStep.refl _
   | windowsExp _ _ _ _ d => cases d <;> first | exact astep_freshL _ _ | exact AStep.refl _
   | limbs _ ds => exact astep_freshL _ _
-  | keccakFree _ => exact AStep.refl _
   | _ => exact astep_freshW _ _
 
 theorem astep_cond {a x y : St} (b : Bool) (h1 : AStep Ψ Cl a x) (h2 : AStep Ψ Cl a y) :
@@ -347,8 +346,8 @@ theorem astep_filePost (r : ℕ) (cs : List ℕ) : ∀ (ps : List (ℕ × ℕ)) 
     rw [filePost_cons]
     exact (astep_cond _ (astep_fileBnd _ _ st) (AStep.refl st)).trans (astep_filePost r cs ps _)
 
-theorem astep_emitKeccak (msgs : List ℕ) (tok : ℕ) (outs : List ℕ) (imm : ℕ)
-    (f : LeanVM.Semantics.KeccakFlags) (st : St) : AStep Ψ Cl st (emitKeccak msgs tok outs imm f st) := by
+theorem astep_emitKeccak (ins outs : List ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : St) :
+    AStep Ψ Cl st (emitKeccak ins outs f st) := by
   unfold emitKeccak
   split
   · exact astep_cond _ (astep_put _ _) (astep_push _ _)
@@ -380,7 +379,7 @@ macro "astep" : tactic => `(tactic| first
   | refine AStep.trans ?_ (astep_fileRange _ _ _ _)
   | refine AStep.trans ?_ (astep_fileFa _ _ _ _)
   | refine AStep.trans ?_ (astep_hintWK _ _ _)
-  | refine AStep.trans ?_ (astep_emitKeccak _ _ _ _ _))
+  | refine AStep.trans ?_ (astep_emitKeccak _ _ _ _))
 
 theorem astep_derefsFrom (nfp : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : St), AStep Ψ Cl st (derefsFrom nfp o cs st)
   | _, [], _ => AStep.refl _
@@ -555,7 +554,8 @@ theorem astep_emitAtomK (X : Ctx) (s : Site) {a : Core.Atom} (hS : Seen cl σ Ψ
     exact ⟨cx, cy, cd, by rw [ed, ex, ey]; exact ha⟩
   | copy d s' =>
     show AStep Ψ Cl st (atCopy X cl s d s' st)
-    exact astep_cond _ (AStep.refl _) ((((astep_need _ _ _).trans (astep_put _ _))).trans (astep_copyBnd _ _ _))
+    exact astep_cond _ (AStep.refl _) ((astep_cond _ ((astep_need _ _ _).trans (astep_put _ _))
+      ((astep_need _ _ _).trans (astep_put _ _))).trans (astep_copyBnd _ _ _))
   | load d p off =>
     show AStep Ψ Cl st (atLoad X cl s d p off st)
     refine astep_cond _ (astep_need _ _ _) (astep_cond _ ?_ (astep_put _ _))
@@ -581,7 +581,7 @@ theorem astep_emitAtomK (X : Ctx) (s : Site) {a : Core.Atom} (hS : Seen cl σ Ψ
       obtain ⟨cy, ey⟩ := w y (by simp [atomUses]) hy
       exact ⟨cy, cx, ck, by rw [ek, ex, ey, ha.2.1, mul_comm]⟩
   | assertInK x y => exact (astep_need _ _ _).trans (astep_put _ _)
-  | keccak msgs tok outs imm f => exact astep_emitKeccak _ _ _ _ _ _
+  | keccak ins outs f => exact astep_emitKeccak _ _ _ _
   | frameAddr p run =>
     show AStep Ψ Cl st (atFrameAddr X cl s p run st)
     unfold atFrameAddr
@@ -893,7 +893,7 @@ theorem atomS_spec (X : Ctx) {s : Site} {st1 : St} {a : Core.Atom} {c : SC} {Ψ 
   | assertInK x y =>
     simp only [atomS] at hok ⊢
     exact fin (((NameOk.nil hI (nm_ok (nm_ok hok).1).1).nm_no (nm_ok hok).1).nm_no hok) (by simp [atomUses])
-  | keccak msgs tok outs imm f =>
+  | keccak ins outs f =>
     simp only [atomS] at hok ⊢
     exact fin (((NameOk.nil hI (nmL_ok (nmL_ok hok))).nmL (nmL_ok hok)).nmL hok) (by simp [atomUses])
   | frameAddr p run =>
@@ -1856,7 +1856,7 @@ theorem atomS_stat {s : Site} {st' : St} {a : Core.Atom} {c : SC} (hok : (atomS 
   | assertInK x y =>
     simp only [atomS] at hok ⊢
     exact fin ((NmK.nil.name (nm_ok hok).1).name hok) (by simp [atomUses]) rfl
-  | keccak msgs tok outs imm f =>
+  | keccak ins outs f =>
     simp only [atomS] at hok ⊢
     exact fin ((NmK.nil.names (nmL_ok hok)).names hok) (by simp [atomUses]) rfl
   | frameAddr p run =>

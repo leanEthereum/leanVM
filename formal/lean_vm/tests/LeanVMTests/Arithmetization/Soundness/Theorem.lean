@@ -60,47 +60,22 @@ info: 'LeanVM.Arithmetization.exists_run_of_balanced' depends on axioms:
 
 /-- Runs from one state that reach the final registers take the same number of steps: the machine
 halts there. -/
-theorem run_steps_unique {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {r : Registers K} {m n : ℕ}
-    (hm : run prog L free m r = some (Registers.final prog))
-    (hn : run prog L free n r = some (Registers.final prog)) : m = n := by
-  have key : ∀ a b, run prog L free a r = some (Registers.final prog) →
-      run prog L free b r = some (Registers.final prog) → a < b → False := by
+theorem run_steps_unique {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {r : Registers K}
+    {m n : ℕ}
+    (hm : run prog L m r = some (Registers.final prog)) (hn : run prog L n r = some (Registers.final prog)) :
+    m = n := by
+  have key : ∀ a b, run prog L a r = some (Registers.final prog) →
+      run prog L b r = some (Registers.final prog) → a < b → False := by
     intro a b ha hb hab
     obtain ⟨c, rfl⟩ : ∃ c, b = a + (c + 1) := ⟨b - a - 1, by omega⟩
     rw [run_add, ha] at hb
-    change run prog L free (c + 1) (Registers.final prog) = _ at hb
+    change run prog L (c + 1) (Registers.final prog) = _ at hb
     rw [run_succ_of_eq rfl] at hb
     simp at hb
   rcases Nat.lt_trichotomy m n with h | h | h
   · exact (key m n hm hn h).elim
   · exact h
   · exact (key n m hn hm h).elim
-
-/-- A program with no `KECCAK` runs alike under any hinted values. -/
-theorem run_free_irrel {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
-    (hp : ∀ i, (prog.instructions i).opcode ≠ .keccak) (free free' : Registers K → Vector UInt8 18) :
-    ∀ n r, run prog L free n r = run prog L free' n r
-  | 0, _ => rfl
-  | n + 1, r => by
-    have hs : step prog L free r = step prog L free' r := by
-      cases hf : prog.fetch r.pc with
-      | none => rw [step_eq_none_of_fetch_eq_none hf, step_eq_none_of_fetch_eq_none hf]
-      | some ins =>
-        rw [step_of_fetch_eq_some hf, step_of_fetch_eq_some hf]
-        obtain ⟨i, -, rfl⟩ := (prog.fetch_eq_some_iff).mp hf
-        exact executeWith_free_irrel _ _ _ _ (hp i)
-    rw [run, run, hs]
-    split
-    · rfl
-    · exact congrArg _ (funext fun r' ↦ run_free_irrel hp free free' n r')
-
-/-- `jumpProg` has no `KECCAK`. -/
-theorem jumpProg_no_keccak (i : Fin (2 ^ jumpProg.logSize)) :
-    (jumpProg.instructions i).opcode ≠ .keccak := by
-  show (if (i : ℕ) = 0 then LeanIsaInstruction.jump (addressOfIndex 2) (addressOfIndex 2)
-    (addressOfIndex 3) else .setConstant (addressOfIndex 0) 0).opcode ≠ .keccak
-  by_cases h : (i : ℕ) = 0 <;> simp [h, LeanIsaInstruction.opcode]
 
 /-- **Constraint soundness at an instance, after completeness.** The witness completeness builds
 for `badTrace` satisfies the statement, and soundness extracts from it a valid execution that the
@@ -110,15 +85,14 @@ theorem bad_roundtrip :
       SatisfiedBy jumpProg badInput w ∧
         ∃ t, AssignmentRepresents w t ∧ ValidExecution jumpProg badInput t ∧ t.stepCount = 1 := by
   obtain ⟨w, hs, hr'⟩ := constraintCompleteness badTrace_valid (by decide)
-  obtain ⟨t, hr, hv, -⟩ := constraintSoundness hs
+  obtain ⟨t, hr, hv⟩ := constraintSoundness hs
   refine ⟨w, hs, t, hr, hv, ?_⟩
   have himg := (assignmentRepresents_image hr).symm.trans (assignmentRepresents_image hr')
   show t.stepCount = badTrace.stepCount
-  obtain ⟨κ, img, n, rows⟩ := t
+  obtain ⟨κ, img, n⟩ := t
   obtain ⟨rfl, himg⟩ := Sigma.mk.inj himg
   obtain rfl := eq_of_heq himg
-  exact run_steps_unique hv.2.1 ((run_free_irrel jumpProg_no_keccak _ _ _ _).trans
-    badTrace_valid.2.1)
+  exact run_steps_unique hv.2 badTrace_valid.2
 
 /-! ## Lemma 6.3 needs its hypotheses -/
 

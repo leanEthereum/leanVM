@@ -30,27 +30,21 @@ open LeanVM.Prover.Exec
 /-- `x < 2^28`, on the kernel's own comparison. -/
 private noncomputable def lt28 (x : ℕ) : Bool := Nat.blt x (2 ^ 28)
 
-/-- `offSmall` on the kernel's own comparisons, a `KECCAK`'s run by its last cell. -/
+/-- `offSmall` on the kernel's own comparisons, a `KECCAK`'s runs by their last cell. -/
 private noncomputable def offSmallR : OffsetInstruction → Bool
   | .xor a b c => lt28 a && lt28 b && lt28 c
   | .mul a b c => lt28 a && lt28 b && lt28 c
   | .set o _ _ => lt28 o
   | .deref a b c _ => lt28 a && lt28 b && lt28 c
   | .jump a b c => lt28 a && lt28 b && lt28 c
-  | .keccak m0 m1 m2 m3 m4 m5 run b8 tok out _ _ =>
-    lt28 m0 && lt28 m1 && lt28 m2 && lt28 m3 && lt28 m4 && lt28 m5 && lt28 (Nat.add run 1) &&
-      lt28 b8 && lt28 tok && lt28 out
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 _ =>
+    lt28 m0 && lt28 m1 && lt28 m2 && lt28 m3 && lt28 (Nat.add tail 3) && lt28 b8 &&
+      lt28 (Nat.add cap 3) && lt28 out && lt28 (Nat.add x0 1) && lt28 (Nat.add x1 1)
 
 private theorem offSmall_of_offSmallR {ins : OffsetInstruction} (h : offSmallR ins = true) :
     offSmall ins = true := by
   cases ins
-  case keccak =>
-    simp only [offSmallR, offSmall, lt28, Nat.blt_eq, Bool.and_eq_true, decide_eq_true_eq,
-      List.all_eq_true, keccakMsgs, List.mem_map, List.mem_range, Nat.add_eq] at h ⊢
-    refine ⟨⟨?_, h.1.2⟩, h.2⟩
-    rintro _ ⟨c, hc, rfl⟩
-    simp only [keccakMsgOff]
-    split_ifs <;> omega
+  case keccak => simp_all [offSmallR, offSmall, lt28, keccakIns_eq]; omega
   all_goals simp_all [offSmallR, offSmall, lt28]
 
 /-- **Every instruction of every guest function has its operands below `2^28`**, by one kernel
@@ -109,11 +103,12 @@ theorem decodable_of_offSmall {ins : OffsetInstruction} (h : offSmall ins = true
   | jump a b c =>
     simp only [offSmall, Bool.and_eq_true, decide_eq_true_eq] at h
     exact ⟨isOff_of h.1.1, isOff_of h.1.2, isOff_of h.2⟩
-  | keccak m0 m1 m2 m3 m4 m5 run b8 tok out imm flags =>
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
     simp only [offSmall, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
-    refine ⟨fun c ↦ ?_, isOff_of h.1.2, isOff_of h.2⟩
-    rw [keccakMessageOffset_gpow]
-    refine isOff_of (h.1.1 _ ?_)
+    refine ⟨fun c ↦ ?_, isOff_of h.2⟩
+    rw [keccakCellOffset_gpow]
+    refine isOff_of (h.1 _ ?_)
+    rw [keccakIns]
     exact List.mem_map.mpr ⟨c.val, List.mem_range.mpr c.isLt, rfl⟩
 
 /-- **Every instruction of the guest program decodes.** -/

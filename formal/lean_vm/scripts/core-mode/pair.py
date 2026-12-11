@@ -1,7 +1,8 @@
 """The order-aware pairing of the core route (`formal/notes/core-mode.md`): inference and checks.
 
 The pass mirrors `CoreMode.pairOk` (`LeanVM/Guest/CoreMode/PairDefs.lean`), the alignment's pass with the heap events
-consumed in order: the normalization stops at every `load` atom besides the flow hints; a `DEREF` of mode `cell`
+consumed in order: the normalization stops at every `load` and `KECCAK` atom besides the flow hints; a `KECCAK`
+consumes its atom at the head (its flags, its outputs at the cells from its `out`); a `DEREF` of mode `cell`
 consumes the head `load` at its cells (pointer cell, offset, word cell), skipping reads before it (a read's cell is
 written, so a read the compiler shares with an earlier `load`'s `DEREF` needs none of its own), and records its offset
 as a read (the oracle `O`) or a store (`S`) by the heap certificate (`heapOk`'s reads, from `heap.py`); flow hints and
@@ -36,7 +37,8 @@ def view(body):
     for s in body:
         if s[0] == 'a':
             a = s[1]
-            out.append(('hint', a[1]) if a[0] == 'hint' else ('load',) + a[1:] if a[0] == 'load' else ('atom', a[0]))
+            out.append(('hint', a[1]) if a[0] == 'hint' else ('load',) + a[1:] if a[0] == 'load' else
+                       ('keccak', a[2], a[3]) if a[0] == 'keccak' else ('atom', a[0]))
         elif s[0] == 'ite':
             out.append(('ite', s[1], view(s[2]), view(s[3])))
         elif s[0] == 'match':
@@ -69,7 +71,7 @@ class Fail(Exception):
     pass
 
 
-def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
+def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=(), far=()):
     """The pass: the reads' and stores' `DEREF` offsets and the pass's state at each offset of `cuts`, or `Fail`."""
     entry, code, stat = F['entry'], F['code'], F['stat']
     main = F['name'] == 'main'
@@ -77,7 +79,9 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
     loc = lambda v: ex[v] if v in ex else (locs[v] if v < len(locs) else 0)
     is_read = lambda s: s[0] == 'load' and (s[1], s[2], s[3]) in reads
     stopL = lambda s: True
-    stopS = lambda s: not is_read(s)
+    # a read at frame run cells (`HCert.far`) is never passed (`CoreMode.isFarRead`)
+    passR = lambda s: is_read(s) and s[1] not in far
+    stopS = lambda s: not passR(s)
     nL = lambda z: norm(z, stopL)
     nS = lambda z: norm(z, stopS)
     st = lambda o: stat.get(o)
@@ -168,7 +172,7 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
                 return z, None
             if (loc(s[2]), s[3], loc(s[1])) == (o1, o2, o3):
                 return nL(AL.nxt(zz)), is_read(s)
-            if not is_read(s):
+            if not passR(s):
                 return z, None
             zz = nL(AL.nxt(zz))
 
@@ -223,6 +227,15 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
                 O.append(i)  # a read of the jump table (`CoreMode.jtd`), consuming nothing
             elif F['arms'].get(a[2]) is None and a[2] != 0 and any(s[4] == a[2] for s in F['sites'].values()):
                 O.append(i)  # a dispatch's read of the jump table (`CoreMode.jtd`, checked at its `JUMP`: `jtdGo`)
+        elif op == '.keccak':
+            # its atom at the head past the reads, consumed (`CoreMode.keccakStep`): its flags, its outputs at the cells
+            # from `out`
+            z = nS(z)
+            f, s = data.keccak_flags(a[10]), AL.zhead(z)
+            if s is None or s[0] != 'keccak' or s[2] != f or len(s[1]) != f.out_count() or \
+                    any(loc(v) != a[7] + j for j, v in enumerate(s[1])):
+                raise Fail(f'keccak at {i} without its atom')
+            cur, tg = nL(AL.nxt(z)), []
         else:
             cur, tg = z, []
         pend = AL.merge_p(tg, pend)
@@ -261,16 +274,19 @@ def _collect():
     res = dict(zip(scope, pmap(lambda k: heap.Fn(k).run(), scope)))
     ok = sorted(k for k, f in res.items() if f.fail is None)
     reads = {k: set(res[k].wit) for k in ok}
+    fars = {}
     # bodies with calls, by the check with calls (`callc.py`)
     import callc
     CR, _ = callc.results()
     for k, r in CR.items():
         reads[k] = set(r['cert'].reads)
+        fars[k] = {q[0] for q in getattr(r['cert'], 'far', ())}
     # loop helpers, by the check's loop rules at their callees' signatures (`loopcc.py`)
     import loopcc
     LCR, _ = loopcc.results()
     for k, r in LCR.items():
         reads[k] = set(r['cert'].reads)
+        fars[k] = {q[0] for q in getattr(r['cert'], 'far', ())}
     ok = sorted(set(ok) | set(CR) | set(LCR))
     only = sys.argv[sys.argv.index('--fn') + 1] if '--fn' in sys.argv else None
     if only:
@@ -297,11 +313,10 @@ def _collect():
         cuts = list(range(0, n, win)) + [n] if n > win else []
         try:
             extra, _ = AL.align(F, AL.body_of(texts[k]), A, B['locs'], B['plumb'], pows, jt, ents)
-            O, S, states = pair(F, body, A, B['locs'], extra, pows, jt, ents, reads[k], cuts)
+            O, S, states = pair(F, body, A, B['locs'], extra, pows, jt, ents, reads[k], cuts, fars.get(k, ()))
         except (Fail, AL.Fail) as e:
             return None, str(e)
-        return dict(key=k, entry=F['entry'], O=O, S=S, states=[states[c] for c in cuts], n=n, j=A['j'],
-                    jt0=jt0_of(F),
+        return dict(key=k, entry=F['entry'], O=O, S=S, states=[states[c] for c in cuts], n=n, j=A['j'], jt0=jt0_of(F),
                     parts=A['parts'],
                     bpack=B['pack'], loads=count_loads(body), reads=len(reads[k]), locs=B['locs'], extra=dict(extra),
                     kind='c' if k in CR else ('lc' if k in LCR else 'm1')), None
@@ -328,17 +343,6 @@ def offs_defs(k, f):
             f'noncomputable def pairO : Exec.Trie Unit :=\n  CoreMode.offsT {nums(f["O"])}\n\n'
             f'/-- `{k}`: the offsets of its stores\' `DEREF`s. -/\n'
             f'noncomputable def pairS : Exec.Trie Unit :=\n  CoreMode.offsT {nums(f["S"])}\n')
-
-
-_ADVICE = []
-
-
-def pinned(k):
-    """Whether `k`'s advice has a hinted value's hint (`keccakFree`, `Bridge.noKf`): its pairing's windows are pinned
-    (`winPinHS`)."""
-    if not _ADVICE:
-        _ADVICE.append(data.advice())
-    return any(h[0] == 'keccakFree' for _, hs in _ADVICE[0][AL.functions()[k]['entry']]['hints'] for h in hs)
 
 
 def args(k, f, ctx='alignCtx'):
@@ -381,24 +385,18 @@ def has_alit(f):
 def render_pack(pack, fs):
     mod = f'LeanVM.Guest.CoreMode.GenPair.«{pack}»'
     defs = ''.join(f'noncomputable def Fn.«{f["key"]}».pairO : Exec.Trie Unit := CoreMode.offsT {nums(f["O"])}\n'
-                   f'noncomputable def Fn.«{f["key"]}».pairS : Exec.Trie Unit := CoreMode.offsT {nums(f["S"])}\n'
-                   for f in fs)
+                   f'noncomputable def Fn.«{f["key"]}».pairS : Exec.Trie Unit := CoreMode.offsT {nums(f["S"])}\n' for f in fs)
     # a context with its tables written out (`alignLit`, `Bridge/Align/`) is read as that one
     lit = lambda f: '  rw [alignLit_eq]\n' if has_alit(f) else ''
-    # the advice's walk for a hinted value's hint decided with the pairing (`CoreMode.pairOkN_of_BC`)
-    ok = 'CoreMode.pairOk alignCtx hcert pairO pairS core.body code.code advice = true'
-    thms = ''.join(f'theorem Fn.«{f["key"]}».pair_okN : {ok} ∧ Bridge.noKf advice = true := by\n{lit(f)}'
-                   '  exact CoreMode.pairOkN_of_BC rfl rfl\n'
+    thms = ''.join(f'theorem Fn.«{f["key"]}».pair_ok : CoreMode.pairOk alignCtx hcert pairO pairS core.body code.code '
+                   f'advice = true := by\n{lit(f)}  exact CoreMode.pairOk_of_BC rfl rfl\n'
                    '    (by unfold CoreMode.pairOkB CoreMode.pairRunK; rw [← CoreMode.pairGoK.kc_eq]; decide +kernel)\n'
-                   f'theorem Fn.«{f["key"]}».pair_ok : {ok} :=\n  Fn.«{f["key"]}».pair_okN.1\n'
-                   f'theorem Fn.«{f["key"]}».no_kf : Bridge.noKf advice = true :=\n'
-                   f'  Fn.«{f["key"]}».pair_okN.2\n'
                    for f in fs)
     return {os.path.join(GUEST, 'CoreMode', 'GenPair', pack + '.lean'): ''.join([
         HEADER(mod=mod, what=f"The kernel's pairing checks of `{fs[0]['key']}` and {len(fs) - 1} more: each "
                       "function's `pairO`, the offsets of its reads' `DEREF`s (the oracle), and `pairS`, of its stores', "
                       "its `load`s paired with its `DEREF`s in order."),
-        imports(['LeanVM.Guest.CoreMode.PairNoFree', 'LeanVM.Guest.CoreMode.FrameFast', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
+        imports(['LeanVM.Guest.CoreMode.PairBits', 'LeanVM.Guest.CoreMode.FrameFast', genfiles.pack_module('CoreMode.GlueA', pack)] + [data_mod(pack, f) for f in fs]
                 + [ctx_mod(f) for f in fs]),
         'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\n'
         '@[expose] public section\n\n', defs,
@@ -481,27 +479,6 @@ def lit_mod(base, k, mod, kind, imps, lits, ctx, eq):
                  f'public section\n\ntheorem {eq}\n\nend\n'))
 
 
-def pin_thms(k, f, wctx, packed, clens, ks, hcut, chain):
-    """`k`'s pairing positions pin each hinted value's hint to its `KECCAK` (`CoreMode.pinOk_of_chainP`)."""
-    pos = lambda ctx: f'(CoreMode.pairAt (CoreMode.PairCtx.ofH {ctx} hcert pairO pairS) ' \
-        f'Fn.«{k}».core.body Fn.«{k}».code.code Fn.«{k}».advice)'
-    stmt = lambda ctx: f'Bridge.PinOk {ctx} Fn.«{k}».code.code Fn.«{k}».advice\n    {pos(ctx)}'
-    out = f'''
-/-- `{k}`: its pairing's positions pin each hinted value's hint to its `KECCAK`. -/
-theorem pin_ok{"P" if packed else ""} : {stmt(wctx)} :=
-  CoreMode.pinOk_of_chainP alignPreOk pairHints_eq
-    (ks := [{', '.join(f'({cut_of(clens, ks[n][0])}, {hcut[n]}, pairK{n})' for n in range(1, len(ks)))}])
-    {chain}
-'''
-    if packed:
-        out += f'''
-/-- `{k}`: its pairing's positions pin each hinted value's hint to its `KECCAK`. -/
-theorem pin_ok : {stmt('alignCtx')} :=
-  alignCtxEq ▸ pin_okP
-'''
-    return out
-
-
 def render_win(pack, f):
     k = f['key']
     # the windows over slices of the code's chunks (`CoreMode/PairSlice.lean`): none walks the code before it
@@ -544,25 +521,21 @@ end
             base, k, 'Lit', 'pairing', [f'{base}.Ctx', f'{base}.ALit'],
             [('litReads', 'Exec.Trie (List (ℕ × ℕ × CoreMode.Wit))', 'hcert.readT'), ('litO', 'ℕ', 'CoreMode.bitsT pairO 0 1'),
              ('litS', 'ℕ', 'CoreMode.bitsT pairS 0 1')],
-            'pairL : CoreMode.PairCtx := ⟨alignL, litReads, litO, litS⟩',
+            'pairL : CoreMode.PairCtx := ⟨alignL, litReads, hcert.farK, litO, litS⟩',
             f'pairL_eq : CoreMode.PairCtx.ofH {wctx} hcert pairO pairS = pairL :=\n'
             '  CoreMode.PairCtx.ofH_eq alignL_eq litReads_eq litO_eq litS_eq')
-    pin = pinned(k)
-    win = 'winPinHS' if pin else 'winOkHS'
-    rw = '  rw [CoreMode.%s, %s← CoreMode.%s.kc_eq]\n' % (win, 'pairL_eq, ' if lit else '',
-                                                    'pairGoP' if pin else 'pairGoK')
+    rw = '  rw [CoreMode.winOkHS, %s← CoreMode.pairGoK.kc_eq]\n' % ('pairL_eq, ' if lit else '')
     nw = len(ks) - 1
     for w in range(0, nw, WPM):
         files[os.path.join(GEN, pack, k, f'W{w // WPM}.lean')] = (
             HEADER(mod=f'{base}.W{w // WPM}', what=f"`{k}`'s pairing pass from offset {ks[w][0]} to "
                                                    f"{ks[min(nw, w + WPM)][0]}.")
-            + imports([f'{base}.Lit' if lit else f'{base}.Ctx',
-                       'LeanVM.Guest.CoreMode.PinFast' if pin else 'LeanVM.Guest.CoreMode.FrameFast'])
+            + imports([f'{base}.Lit' if lit else f'{base}.Ctx', 'LeanVM.Guest.CoreMode.FrameFast'])
             + 'set_option Elab.async false\n\n' + ''.join(
                 ns(k, f'''public section
 
 /-- `{k}`: the pairing from offset {ks[n][0]} to {ks[n + 1][0]}. -/
-theorem pairWin{n} : CoreMode.{win} {argsS(k, wctx)} {cut_of(clens, ks[n][0])} {cut_of(clens, ks[n + 1][0])}
+theorem pairWin{n} : CoreMode.winOkHS {argsS(k, wctx)} {cut_of(clens, ks[n][0])} {cut_of(clens, ks[n + 1][0])}
     {hcut[n]} {hcut[n + 1]} pairK{n} pairK{n + 1} = true := by
 {rw}  decide +kernel
 
@@ -573,8 +546,7 @@ end
         chain = f'(And.intro pairWin{n} {chain})'
     files[os.path.join(GEN, pack, k, 'Ok.lean')] = (
         HEADER(mod=f'{base}.Ok', what=f"`{k}`'s pairing check, by its windows.")
-        + imports(['LeanVM.Guest.CoreMode.PairPin' if pin else 'LeanVM.Guest.CoreMode.PairSlice',
-                   f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ok']
+        + imports(['LeanVM.Guest.CoreMode.PairSlice', f'LeanVM.Guest.Bridge.AlignCtx.«{k}».Ok']
                   + [f'{base}.W{w}' for w in range((len(ks) - 1 + WPM - 1) // WPM)])
         + ns(k, f'''public section
 
@@ -585,31 +557,26 @@ theorem pairEndOk : CoreMode.chainEndS Fn.«{k}».code.chunks pairHints ({len(cl
 
 /-- `{k}`: its `load`s pair with its `DEREF`s in order, the oracle naming its reads{" (its context " + wctx + ")" if packed else ""}. -/
 theorem pair_ok{"P" if packed else ""} : CoreMode.pairOk {args(k, f, wctx)} = true :=
-  CoreMode.{'pairOk_of_chainP' if pin else 'pairOk_of_chainS'} alignPreOk pairHints_eq
+  CoreMode.pairOk_of_chainS alignPreOk pairHints_eq
     (ks := [{', '.join(f'({cut_of(clens, ks[n][0])}, {hcut[n]}, pairK{n})' for n in range(1, len(ks)))}])
     {chain}
 {f'''
 /-- `{k}`: its `load`s pair with its `DEREF`s in order, the oracle naming its reads. -/
 theorem pair_ok : CoreMode.pairOk {args(k, f)} = true :=
   alignCtxEq ▸ pair_okP
-''' if packed else ''}{pin_thms(k, f, wctx, packed, clens, ks, hcut, chain) if pin else ''}
+''' if packed else ''}
 end
 '''))
     return files
 
 
 def render_align(name, fs):
-    """The alignments (`Bridge.Aligned`) of the functions `fs`, at their pairings' positions
-    (`CoreMode.aligned_of_pairOk`): a function whose advice has a hinted value's hint pinned by its pinned windows
-    (`pin_ok`), any other by the kernel's walk of its advice (`Bridge.pinOk_of_noKf`), decided with its pairing
-    (`no_kf`) where that is one decision."""
+    """The alignments (`Bridge.Aligned`) of the functions `fs`, at their pairings' positions (`CoreMode.aligned_of_pairOk`)."""
     mods = ['LeanVM.Guest.CoreMode.PairSpec'] + [
         f'LeanVM.Guest.CoreMode.Gen.«{p}».«{k}».Ok' if w else f'LeanVM.Guest.CoreMode.GenPair.«{p}»' for k, p, w in fs]
-    pin = lambda k, w: (f'Fn.«{k}».pin_ok' if pinned(k) else f'(Bridge.pinOk_of_noKf Fn.«{k}».no_kf)' if not w else
-                        '(Bridge.pinOk_of_noKf (by decide +kernel))')
     thms = ''.join(f'theorem Fn.«{k}».aligned :\n    Bridge.Aligned Fn.«{k}».alignCtx Fn.«{k}».core.body Fn.«{k}».code.code '
-                   f'Fn.«{k}».advice :=\n  CoreMode.aligned_of_pairOk Fn.«{k}».pair_ok {pin(k, w)}\n'
-                   for k, _, w in fs)
+                   f'Fn.«{k}».advice :=\n  CoreMode.aligned_of_pairOk Fn.«{k}».pair_ok\n'
+                   for k, _, _ in fs)
     return {os.path.join(GUEST, 'CoreMode', 'AlignOk', f'{name}.lean'): ''.join([
         HEADER(mod=f'LeanVM.Guest.CoreMode.AlignOk.«{name}»',
                what=(f"`{fs[0][0]}` and {len(fs) - 1} more align with their bodies" if len(fs) > 1 else
@@ -627,8 +594,6 @@ def emit(out, check):
         f = out[k]
         if f['states']:
             files.update(render_win(po[k][0], f))
-        elif pinned(k):
-            raise SystemExit(f'pair: {k} has a hinted value\'s hint but no pairing windows to pin it')
         else:
             packs[po[k][0]].append(f)
     for pack, fs in sorted(packs.items()):

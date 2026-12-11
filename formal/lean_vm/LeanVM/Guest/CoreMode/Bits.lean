@@ -55,6 +55,9 @@ def keys : Trie Unit → List ℕ
 /-- The keys a trie of units stores, as a set. -/
 def ofTrie (t : Trie Unit) : ℕ := ofList (keys t)
 
+/-- The set's keys, increasing. -/
+def toList (s : ℕ) : List ℕ := (List.range (s.log2 + 1)).filter (has s)
+
 end
 
 public section
@@ -99,19 +102,6 @@ theorem has_ofList {l : List ℕ} {n : ℕ} (h : has (ofList l) n = true) : n �
 theorem has_ofNats {l : List ℕ} {n : ℕ} (h : has (ofNats l) n = true) : n ∈ l :=
   (has_foldl _ has_or_pow l 0 h).resolve_right (by simp [has_zero])
 
-private theorem has_foldl_or_pow : ∀ (l : List ℕ) (s : ℕ) {n : ℕ}, (n ∈ l ∨ has s n = true) →
-    has (l.foldl (fun s o ↦ s ||| 2 ^ o) s) n = true
-  | [], _, _, h => h.resolve_left (by simp)
-  | o :: l, s, n, h => has_foldl_or_pow l _ <| by
-      rcases h with h | h
-      · rcases List.mem_cons.mp h with rfl | h
-        · exact .inr (by simp [has, Nat.testBit_or])
-        · exact .inl h
-      · exact .inr (by simp only [has, Nat.testBit_or] at h ⊢; simp [h])
-
-theorem has_ofNats_of_mem {l : List ℕ} {n : ℕ} (h : n ∈ l) : has (ofNats l) n = true :=
-  has_foldl_or_pow l 0 (.inl h)
-
 theorem get_of_mem_keys : ∀ {t : Trie Unit} {n : ℕ}, n ∈ keys t → t.get n = some ()
   | .nil, _, h => by simp [keys] at h
   | .node v l r, n, h => by
@@ -129,6 +119,12 @@ theorem get_of_mem_keys : ∀ {t : Trie Unit} {n : ℕ}, n ∈ keys t → t.get 
 
 theorem get_of_has_ofTrie {t : Trie Unit} {n : ℕ} (h : has (ofTrie t) n = true) : t.get n = some () :=
   get_of_mem_keys (has_ofList h)
+
+theorem mem_toList {s n : ℕ} (h : has s n = true) : n ∈ toList s := by
+  have h2 := Nat.ge_two_pow_of_testBit h
+  have hs : s ≠ 0 := by rintro rfl; simp [has] at h
+  simp only [toList, List.mem_filter, List.mem_range, h, and_true]
+  exact Nat.lt_succ_of_le ((Nat.le_log2 hs).mpr h2)
 
 end
 

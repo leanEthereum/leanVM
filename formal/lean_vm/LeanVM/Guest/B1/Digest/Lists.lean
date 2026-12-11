@@ -58,7 +58,7 @@ theorem splitBody_eq : ∀ {body : List Stmt} {as : List Atom} {vs : List V},
 noncomputable def keccakBlocks (atoms : List Atom) : List (List V × List V) :=
   List.rec (motive := fun _ => List (List V × List V)) []
     (fun a _ r => match a with
-      | .keccak i o _ _ => (i, o) :: r
+      | .keccak i o _ => (i, o) :: r
       | _ => r) atoms
 
 /-! ## Loads -/

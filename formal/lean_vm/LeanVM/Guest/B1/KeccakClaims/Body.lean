@@ -59,11 +59,11 @@ def KcW (rd : Reader) (words weights : E) (rs : List E) (k : List E → Prop) : 
 
 /-- **`keccak_claims`' condition**: the first squeeze from the words loaded through `fs0`, the
 `HeapBuf` `rw` its challenge's place, the six squeezes after it, the challenges read back, the
-`76` word places, then the returned run, the input sum and the output sum. -/
+`56` word places, then the returned run, the input sum and the output sum. -/
 def KcCond (rd : Reader) (fs0 words weights : E) (rets : List E) : Prop :=
   PermFrom rd fs0 (tagRate []) none fun S1 ↦ ∃ rw, LoadHolds rd rw 0 (cellsOfState S1 false 0) ∧
     KcSq rd fs0 rw (fun S ↦ KcLd rd rw (fun rs ↦ KcW rd words weights rs
-      (fun xs ↦ RetRun rd S fun x ↦ [x, kcIn rs xs, kcOut rs xs] = rets) 0 76 []) 0 7 []) 1 6 S1
+      (fun xs ↦ RetRun rd S fun x ↦ [x, kcIn rs xs, kcOut rs xs] = rets) 0 56 []) 0 7 []) 1 6 S1
 
 /-- **`keccak_claims`' relation is its condition.** -/
 theorem keccak_claims_cond (rd : Reader) (fs0 words weights : E) (rets : List E) :

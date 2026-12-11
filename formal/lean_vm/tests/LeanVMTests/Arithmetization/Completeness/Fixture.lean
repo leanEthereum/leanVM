@@ -25,23 +25,23 @@ local notation "d₀" => (addressOfIndex 2047 : K)
 /-! ## Arms and runs -/
 
 /-- `XOR` executes to the fall-through when its result cell holds the sum of its operands. -/
-theorem executeWith_xor_of_reads {read : K → Option E} {free : Registers K → Vector UInt8 18} {r : Registers K} {oA oB oC : K} {a b c : E}
+theorem executeWith_xor_of_reads {read : K → Option E} {r : Registers K} {oA oB oC : K} {a b c : E}
     (hA : read (r.fp * oA) = some a) (hB : read (r.fp * oB) = some b)
     (hC : read (r.fp * oC) = some c) (h : c = a + b) :
-    executeWith read free r (.xor oA oB oC) = some r.next := by
+    executeWith read r (.xor oA oB oC) = some r.next := by
   simp [executeWith, hA, hB, hC, h]
 
 /-- `SET_CONSTANT` executes to the fall-through when its cell holds its immediate. -/
-theorem executeWith_set_of_read {read : K → Option E} {free : Registers K → Vector UInt8 18} {r : Registers K} {o : K} {k : E}
-    (h : read (r.fp * o) = some k) : executeWith read free r (.setConstant o k) = some r.next := by
+theorem executeWith_set_of_read {read : K → Option E} {r : Registers K} {o : K} {k : E}
+    (h : read (r.fp * o) = some k) : executeWith read r (.setConstant o k) = some r.next := by
   simp [executeWith, h]
 
 /-- A `JUMP` whose three cells hold words of `K`, the condition nonzero, goes to the destination
 in the frame the third cell holds. -/
-theorem executeWith_jump_taken {read : K → Option E} {free : Registers K → Vector UInt8 18} {r : Registers K} {oc od of : K} {c d f : K}
+theorem executeWith_jump_taken {read : K → Option E} {r : Registers K} {oc od of : K} {c d f : K}
     (hc : read (r.fp * oc) = some (ofK c)) (hd : read (r.fp * od) = some (ofK d))
     (hf : read (r.fp * of) = some (ofK f)) (hc0 : c ≠ 0) :
-    executeWith read free r (.jump oc od of) = some ⟨d, f⟩ := by
+    executeWith read r (.jump oc od of) = some ⟨d, f⟩ := by
   have hin : ∀ a : K, IsInK (ofK a) := fun a ↦ (isInK_iff _).mpr ⟨a, rfl⟩
   have hne : ofK c ≠ 0 := by
     intro h
@@ -51,19 +51,17 @@ theorem executeWith_jump_taken {read : K → Option E} {free : Registers K → V
   simp [executeWith, hc, hd, hf, hin, hne, limb_ofK]
 
 /-- One step from a state away from the last slot is a run of one step. -/
-theorem run_one {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {r r' : Registers K}
-    (hpc : r.pc ≠ prog.pcFinal) (h : step prog L free r = some r') : run prog L free 1 r = some r' := by
+theorem run_one {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {r r' : Registers K}
+    (hpc : r.pc ≠ prog.pcFinal) (h : step prog L r = some r') : run prog L 1 r = some r' := by
   rw [run_succ_of_ne hpc, h]
   simp only [Option.bind_eq_bind, Option.bind_some]
   rfl
 
 /-- Runs compose. -/
-theorem run_trans {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {m n : ℕ} {r r₁ r₂ :
-    Registers K}
-    (h1 : run prog L free m r = some r₁) (h2 : run prog L free n r₁ = some r₂) :
-    run prog L free (m + n) r = some r₂ := by
+theorem run_trans {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {m n : ℕ}
+    {r r₁ r₂ : Registers K}
+    (h1 : run prog L m r = some r₁) (h2 : run prog L n r₁ = some r₂) :
+    run prog L (m + n) r = some r₂ := by
   rw [run_add, h1]
   simpa only [Option.bind_eq_bind, Option.bind_some] using h2
 
@@ -151,8 +149,8 @@ def badInput : PublicInput := ⟨![0, 1, 0, K.ofBits 2]⟩
 /-- On an image where no word is the sum of two words, no `XOR` executes, whatever the operands and
 registers. -/
 theorem no_xor_execute {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
-    (hL : ∀ i j k, L k ≠ L i + L j) (free : Registers K → Vector UInt8 18) (r : Registers K)
-    (oA oB oC : K) : execute L free r (.xor oA oB oC) = none := by
+    (hL : ∀ i j k, L k ≠ L i + L j) (r : Registers K)
+    (oA oB oC : K) : execute L r (.xor oA oB oC) = none := by
   unfold execute executeWith
   rcases hA : L.read (r.fp * oA) with _ | vA
   · simp [hA]
@@ -166,11 +164,11 @@ theorem no_xor_execute {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
   simp [hA, hB, hC, hL i j k]
 
 /-- No `XOR` executes on the image, at any registers and operands. -/
-theorem badImage_no_xor (free : Registers K → Vector UInt8 18) (r : Registers K) (oA oB oC : K) :
-    execute (badImage d₀) free r (.xor oA oB oC) = none :=
+theorem badImage_no_xor (r : Registers K) (oA oB oC : K) :
+    execute (badImage d₀) r (.xor oA oB oC) = none :=
   no_xor_execute (by decide) (badImage d₀)
     (fun i j k ↦ S_sumfree _ (badImage_mem d₀ i) _ (badImage_mem d₀ j) _ (badImage_mem d₀ k))
-    free r oA oB oC
+    r oA oB oC
 
 /-- The all-zero image. -/
 def zeroImage : MemoryImage 16 := fun _ ↦ 0
@@ -178,7 +176,7 @@ def zeroImage : MemoryImage 16 := fun _ ↦ 0
 /-- Control: the sum-free hypothesis is what blocks the step. On the all-zero image, where
 `0 = 0 + 0`, an `XOR` of three cells executes. -/
 theorem zeroImage_xor :
-    execute zeroImage noHint ⟨addressOfIndex 5, 1⟩ (.xor (addressOfIndex 0) (addressOfIndex 0)
+    execute zeroImage ⟨addressOfIndex 5, 1⟩ (.xor (addressOfIndex 0) (addressOfIndex 0)
         (addressOfIndex 0)) =
       some (Registers.next ⟨addressOfIndex 5, 1⟩) := by
   have h : zeroImage.read (((⟨addressOfIndex 5, 1⟩ : Registers K).fp) * addressOfIndex 0) = some
@@ -192,7 +190,7 @@ theorem zeroImage_xor :
 
 theorem bad_run (prog : LeanIsaProgram) (d : K) (hd : prog.pcFinal = d) (hd0 : d ≠ 0) (hd1 : d ≠ 1)
     (h0 : prog.fetch 1 = some (.jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3))) :
-    run prog (badImage d) noHint 1 Registers.initial = some (Registers.final prog) := by
+    run prog (badImage d) 1 Registers.initial = some (Registers.final prog) := by
   have hne : (Registers.initial : Registers K).pc ≠ prog.pcFinal := by
     rw [hd]; exact fun h ↦ hd1 h.symm
   have e2 : (badImage d).read (addressOfIndex 2) = some (ofK d) := by
@@ -207,7 +205,7 @@ theorem bad_run (prog : LeanIsaProgram) (d : K) (hd : prog.pcFinal = d) (hd0 : d
     simp only [limb_ofK, limb_zero] at this
     exact hd0 this
   rw [run_succ_of_ne hne, step_of_fetch_eq_some (r := Registers.initial) h0]
-  show (execute (badImage d) noHint ⟨1, 1⟩ (.jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex
+  show (execute (badImage d) ⟨1, 1⟩ (.jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex
       3))) >>= _ = _
   simp only [execute, executeWith, one_mul, e2, e3]
   have hin1' : IsInK (1 : E) := by simpa using hin1
@@ -216,7 +214,7 @@ theorem bad_run (prog : LeanIsaProgram) (d : K) (hd : prog.pcFinal = d) (hd0 : d
 
 /-- The image holds the public words at `g^0` and `g^1`. -/
 theorem bad_boundary {prog : LeanIsaProgram} (d : K) (steps : ℕ) :
-    HoldsPublicInput badInput (⟨16, badImage d, steps, []⟩ : Execution prog) := by
+    HoldsPublicInput badInput (⟨16, badImage d, steps⟩ : Execution prog) := by
   refine ⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩
   · rw [read_lit (badImage d) 0]; rfl
   · rw [read_lit (badImage d) 1]; rfl
@@ -225,12 +223,12 @@ theorem bad_boundary {prog : LeanIsaProgram} (d : K) (steps : ℕ) :
 the sentinel is a valid execution on `badImage d₀`. -/
 theorem bad_valid (prog : LeanIsaProgram) (hL : prog.logSize = 11)
     (h0 : prog.fetch 1 = some (.jump (addressOfIndex 2) (addressOfIndex 2) (addressOfIndex 3))) :
-    ValidExecution prog badInput (⟨16, badImage d₀, 1, []⟩ : Execution prog) := by
+    ValidExecution prog badInput (⟨16, badImage d₀, 1⟩ : Execution prog) := by
   have hfin : prog.pcFinal = d₀ := by
     have h : 2 ^ prog.logSize - 1 = 2047 := by rw [hL]; norm_num
     unfold LeanIsaProgram.pcFinal
     rw [h]
-  exact ⟨bad_boundary d₀ 1, bad_run prog d₀ hfin d₀_ne_zero d₀_ne_one h0, by simp⟩
+  exact ⟨bad_boundary d₀ 1, bad_run prog d₀ hfin d₀_ne_zero d₀_ne_one h0⟩
 
 /-! ## The program -/
 
@@ -250,7 +248,7 @@ theorem jumpProg_fetch_one : jumpProg.fetch 1 = some (.jump (addressOfIndex 2) (
   simp [jumpProg]
 
 /-- The trace: one step, `JUMP` to the sentinel. -/
-def badTrace : Execution jumpProg := ⟨16, badImage d₀, 1, []⟩
+def badTrace : Execution jumpProg := ⟨16, badImage d₀, 1⟩
 
 /-- It is a valid execution. -/
 theorem badTrace_valid : ValidExecution jumpProg badInput badTrace :=

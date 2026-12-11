@@ -75,9 +75,9 @@ def osRun (k n : ℕ) : List V := (List.range n).map fun j ↦ .n (k + j)
 
 /-- The sponge's permutation (`fs_perm`) writing `out .. out + 12`: the `k` waiting scalars' rate
 cells `xs`, the padding run's zeros from `z` past them (`rateIns`), then the state's five cells
-`cap .. cap + 4`. -/
+`cap .. cap + 4`, its value slots the zeros `z`, `z + 1`. -/
 def osPerm (k : ℕ) (xs : List ℕ) (z cap out : ℕ) : Stmt :=
-  permA (rateIns k (xs.map V.n) z ++ osRun cap 5) (osRun out 13)
+  permA (rateIns k (xs.map V.n) z ++ osRun cap 5) (osRun out 13) z
 
 /-- The padding run a frame's first permutation that reads a zero sets (`keccak_pad_run`), at its
 first use: the statements, its first cell (its zeros follow) and the next free value. -/
@@ -267,8 +267,10 @@ ones. -/
 structure OsSt where
   /-- The next free value. -/
   k : ℕ
-  /-- The sponge: a pointer to its last permutation's output run (`fs_ptr`). -/
+  /-- The sponge: a pointer to its last permutation's output run (`fs_ptr`), or under `run` the
+  run itself, its pointer not materialized. -/
   sp : ℕ
+  run : Bool := false
   /-- The cursor: a base value and a word offset. -/
   cb : ℕ
   co : ℕ
@@ -372,7 +374,7 @@ abbrev foldGrind : ℕ := guest_const% FOLD_GRIND_BITS
 
 /-- A fold round's nonce permutation's output run (`α` its first cell), from the round's first
 value `b`, past the padding run when the round sets it. -/
-abbrev osRoundP (pad : Option ℕ) (b : ℕ) : ℕ := (osPad pad (b + 33)).2.2
+abbrev osRoundP (pad : Option ℕ) (b : ℕ) : ℕ := (osPad pad (b + 17)).2.2 + 16
 
 /-- The round's last permutation's output run (`β` its first cell), from its nonce permutation's
 `P`. -/
@@ -424,41 +426,54 @@ def osHead (c : OsCfg) : List Stmt × OsSt :=
     osLanesChk c))))))))))))),
    { k := osHeadK c, sp := 1, cb := osCur, co := 0, claim := 2, pad := none, mats := [] })
 
-/-- One fold round (`opening_round`, inline) from the value `b`, the sponge's pointer `sp`, the
-cursor `cb·g^co`, the claim and the padding run: the four scalars read at the cursor (`fs_next`)
-and permuted from the state's cells loaded through `sp`, the nonce read and permuted from that
-output (`fs_grind_squeeze`), its grind (`grind_check`, inline), `β` squeezed, `α` stored at slot `i`
-of `fold_challenges` and `α, β` at slots `2i, 2i + 1` of `round_coefs`, the folded claim at
-`osRoundD P + 9`, the last output's pointer at `osRoundD P + 10` (`fs_ptr`). -/
-def osRoundCore (c : OsCfg) (b cb co claim i sp : ℕ) (pad : Option ℕ) : List Stmt :=
-  let pd := osPad pad (b + 33)
+/-- The sponge's state cells `8 .. 12` at `b .. b + 4`: under `run` copies of the run's cells, else
+loads through the pointer `sp`. -/
+def osStIn (run : Bool) (sp b : ℕ) : List Stmt :=
+  if run then (List.range 5).map fun j ↦ osCp (b + j) (sp + 8 + j) else stLoadT (.n sp) b
+
+/-- The sponge as a pointer value (`fs_ptr` materialized at a use): a run's address at the next free
+value, read through it from then on, or the pointer. -/
+def osPtr (s : OsSt) : List Stmt × OsSt :=
+  (if s.run then [addrT s.k (osRun s.sp 13)] else [],
+   { s with k := if s.run then s.k + 1 else s.k, sp := if s.run then s.k else s.sp, run := false })
+
+/-- One fold round (`opening_round`, inline) from the value `b`, the sponge `sp` (a run under
+`run`, else a pointer), the cursor `cb·g^co`, the claim and the padding run: the four scalars read
+at the cursor (`fs_next`) and permuted from the state's cells (`osStIn`; the padding run set before
+the first permutation, whose value slots read its zeros), the nonce read and permuted from that
+output (`fs_grind_squeeze`), its grind (`grind_check`, inline), `β` squeezed, `α` stored at slot
+`i` of `fold_challenges` and `α, β` at slots `2i, 2i + 1` of `round_coefs`, the folded claim at
+`osRoundD P + 9`; the sponge is then the last output's run, at `osRoundC P`. -/
+def osRoundCore (c : OsCfg) (b cb co claim i sp : ℕ) (run : Bool) (pad : Option ℕ) : List Stmt :=
+  let pd := osPad pad (b + 17)
   let z := pd.2.1 + 1
-  let P := pd.2.2
+  let q := pd.2.2
+  let P := q + 16
   let C := osRoundC P
   let D := osRoundD P
   ((List.range 4).map fun t ↦
       [osLd (b + 3 * t) cb (co + t), osCp (b + 1 + 3 * t) (b + 3 * t),
         osCst (b + 2 + 3 * t) (word 0 1)]).flatten ⧺
-    (stLoadT (.n sp) (b + 12) ⧺
-    ([osPerm 4 [b + 1, b + 2, b + 4, b + 5, b + 7, b + 8, b + 10, b + 11] z (b + 12) (b + 17),
-      osLd (b + 30) cb (co + 4), osCp (b + 31) (b + 30), osCst (b + 32) (word 0 4)] ⧺
+    (osStIn run sp (b + 12) ⧺
     (pd.1 ⧺
-    (osPerm 1 [b + 31, b + 32] z (b + 25) P ::
+    ([osPerm 4 [b + 1, b + 2, b + 4, b + 5, b + 7, b + 8, b + 10, b + 11] z (b + 12) q,
+      osLd (q + 13) cb (co + 4), osCp (q + 14) (q + 13), osCst (q + 15) (word 0 4)] ⧺
+    (osPerm 1 [q + 14, q + 15] z (q + 8) P ::
     (gcInlineT foldGrind (P + 13) (.n (P + 1)) (.n osTabs) ⧺
     [osPerm 0 [] z (P + 8) C,
       osLd P (osFch c) i, osLd P (osCoefs c) (2 * i), osLd C (osCoefs c) (2 * i + 1),
       osMul D C (b + 6), osAdd (D + 1) b D, osAdd (D + 2) b claim, osMul (D + 3) P (b + 3),
       osAdd (D + 4) (D + 2) (D + 3), osAdd (D + 5) (b + 6) (b + 9), osMul (D + 6) C (D + 5),
-      osAdd (D + 7) (D + 4) (D + 6), osMul (D + 8) P (D + 7), osAdd (D + 9) (D + 1) (D + 8),
-      addrT (D + 10) (osRun C 13)])))))
+      osAdd (D + 7) (D + 4) (D + 6), osMul (D + 8) P (D + 7), osAdd (D + 9) (D + 1) (D + 8)])))))
 
 /-- One fold round (`opening_round`, inline). -/
 def osRound (c : OsCfg) (i : ℕ) (s : OsSt) : List Stmt × OsSt :=
   let b := s.k
-  let pd := osPad s.pad (b + 33)
-  let D := osRoundD pd.2.2
-  (osRoundCore c b s.cb s.co s.claim i s.sp s.pad,
-   { s with k := D + 11, sp := D + 10, co := s.co + 5, claim := D + 9, pad := some pd.2.1 })
+  let pd := osPad s.pad (b + 17)
+  let P := pd.2.2 + 16
+  (osRoundCore c b s.cb s.co s.claim i s.sp s.run s.pad,
+   { s with k := osRoundD P + 10, sp := osRoundC P, run := true, co := s.co + 5,
+            claim := osRoundD P + 9, pad := some pd.2.1 })
 
 /-- The rounds `i .. i + n - 1`. -/
 def osRounds (c : OsCfg) : ℕ → ℕ → OsSt → List Stmt × OsSt
@@ -471,9 +486,10 @@ def osRounds (c : OsCfg) : ℕ → ℕ → OsSt → List Stmt × OsSt
 /-- The final level's message: the final lane and the query nonce, `opening_message`
 into `final_msg`. -/
 def osFinalMsg (c : OsCfg) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
-  let cu := osCurS s
+  let m := osPtr s
+  let cu := osCurS m.2
   let r := cu.2.2.k
-  (cu.1 ⧺ [.call (omName (c.yrLen + lv.folds, 1)) [.n s.sp, .n cu.2.1, .n (osFmsg c)] (osRun r 4)],
+  (m.1 ⧺ (cu.1 ⧺ [.call (omName (c.yrLen + lv.folds, 1)) [.n m.2.sp, .n cu.2.1, .n (osFmsg c)] (osRun r 4)]),
    { cu.2.2 with k := r + 4, sp := r + 2, cb := r + 3, co := 0, word0 := r, pow0 := r + 1 })
 
 /-- `OOD_GRIND_BITS`, every later level's too. -/
@@ -487,7 +503,8 @@ its output's pointer (`fs_ptr`). -/
 def osCommit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt :=
   let k := s.k
   let sent := k + 1
-  let cu := osCurS { s with k := k + 2 }
+  let m := osPtr { s with k := k + 2 }
+  let cu := osCurS m.2
   let r := cu.2.2.k
   let g := r + 4 + gcLen levelOodGrind - 2
   let s1 : OsSt := { cu.2.2 with k := g + 2 }
@@ -497,8 +514,8 @@ def osCommit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt 
   let cb := r + 3
   let pd := osPad o0.2.2.pad (b + 11)
   let j := pd.2.2
-  (osHeap (2 + lv.folds) k ++ (cu.1 ⧺
-    ([.call (omName (2 + lv.folds, 1)) [.n s.sp, .n cu.2.1, .n sent] (osRun r 4)] ⧺
+  (osHeap (2 + lv.folds) k ++ (m.1 ⧺ (cu.1 ⧺
+    ([.call (omName (2 + lv.folds, 1)) [.n m.2.sp, .n cu.2.1, .n sent] (osRun r 4)] ⧺
     (gcInlineT levelOodGrind (r + 4) (.n (r + 1)) (.n osTabs) ++
     ([osLd g sent 0, osLd g (osRoots c) (2 * lvl + 2), osLd (g + 1) sent 1, osLd (g + 1) (osRoots c) (2 * lvl + 3)] ++
     (o0.1 ⧺
@@ -506,9 +523,8 @@ def osCommit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List Stmt × OsSt 
       osLd b cb 0, osCp (b + 1) b, osCst (b + 2) (word 0 1),
       osLd (b + 3) cb 1, osCp (b + 4) (b + 3), osCst (b + 5) (word 0 4)] ⧺
     (stLoadT (.n q) (b + 6) ⧺ (pd.1 ⧺
-    [osPerm 2 [b + 1, b + 2, b + 4, b + 5] (pd.2.1 + 1) (b + 6) j,
-      addrT (j + 13) (osRun j 13)])))))))),
-   { o0.2.2 with k := j + 14, sp := j + 13, cb := cb, co := 2, pad := some pd.2.1,
+    [osPerm 2 [b + 1, b + 2, b + 4, b + 5] (pd.2.1 + 1) (b + 6) j]))))))))),
+   { o0.2.2 with k := j + 13, sp := j, run := true, cb := cb, co := 2, pad := some pd.2.1,
                  word0 := j, pow0 := j + 1, sent := sent, ys := [b] })
 
 /-- `QUERY_GRIND_BITS`. -/
@@ -520,31 +536,35 @@ def osPositionsName (lv : OsLv) : FnId := specId levelPositionsS [lv.depth, lv.c
 /-- `RES_BATCH`: the queries a residual loop iteration takes. -/
 abbrev resBatch : ℕ := guest_const% RES_BATCH
 
-/-- A level's `level_rate` values: the match on the rate, arm `r` setting `g^posOff`, `g^squeezes`,
-`g^(n / resBatch)`, `g^(n % resBatch)` of its row (the first arm's constants then the four targets
-interleaved, the other arms' constants after them), then the level's queries' cells
-`queries·g^posOff`. -/
+/-- A level's `level_rate` values: the padding run where the level sets it and the closing lane of a
+two-to-one hash (`0x80` at byte `7`), which a match of `@inline` arms sets above it, the match on the
+rate, arm `r` setting `g^posOff`, `g^squeezes`, `g^(n / resBatch)`, `g^(n % resBatch)` of its row
+(the first arm's constants then the four targets interleaved, the other arms' constants after
+them), then the level's queries' cells `queries·g^posOff`. -/
 def osRates (c : OsCfg) (lvl : ℕ) (s : OsSt) : List Stmt × OsSt :=
-  let k := s.k
+  let pd := osPad s.pad s.k
+  let k := pd.2.2 + 1
   let vals := fun (lv : OsLv) ↦ [lv.posOff, lv.squeezes, lv.queries / resBatch, lv.queries % resBatch]
   let arm := fun (r : ℕ) (lv : OsLv) ↦
     ((vals lv).zipIdx.map fun (e, i) ↦
       let a := if r = 0 then k + 2 * i else k + 8 + 4 * (r - 1) + i
       [osCst a (gw e), osCp (k + 2 * i + 1) a]).flatten
   let m := k + 8 + 4 * (ligNRates - 1)
-  (.match_ (.n osRate) ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ arm r lv) ::
-      [osMul m (osQpos c) (k + 1)],
-   { s with k := m + 1, lp := m,
+  (pd.1 ⧺ (osCst pd.2.2 (word (2 ^ 63) 0) ::
+      .match_ (.n osRate) ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ arm r lv) ::
+      [osMul m (osQpos c) (k + 1)]),
+   { s with k := m + 1, lp := m, pad := some pd.2.1,
             rts := s.rts ++ [[k + 1, k + 3, k + 5, k + 7]] })
 
 /-- The query positions: the dispatch on the rate into `level_positions` (the first word decoded,
 the other squeezes, `g^squeezes` the rate's, decoded), its returned pointer the sponge's. -/
 def osPositions (c : OsCfg) (lvl : ℕ) (s : OsSt) : List Stmt × OsSt :=
-  let j := s.k
+  let m := osPtr s
+  let j := m.2.k
   let sq := (s.rts.getLast?.getD []).getD 1 0
-  ([.dispatch (.n osRate) ((c.lvAt lvl).map osPositionsName)
-      ([s.word0, s.sp, s.lp, osTabs, sq].map V.n) [.n j]],
-   { s with k := j + 1, sp := j })
+  (m.1 ⧺ [.dispatch (.n osRate) ((c.lvAt lvl).map osPositionsName)
+      ([s.word0, m.2.sp, s.lp, osTabs, sq].map V.n) [.n j]],
+   { m.2 with k := j + 1, sp := j })
 
 /-- `QUERY_GRIND_BITS`'s grind of the proof of work (`grind_check`, inline). -/
 def osQGrind (s : OsSt) : List Stmt × OsSt :=
@@ -557,11 +577,11 @@ def osLam (s : OsSt) : List Stmt × OsSt :=
   let k := s.k
   let pd := osPad s.pad (k + 5)
   let j := pd.2.2
-  (stLoadT (.n s.sp) k ⧺ (pd.1 ⧺
+  (osStIn s.run s.sp k ⧺ (pd.1 ⧺
     [osPerm 0 [] (pd.2.1 + 1) k j,
       osCst (j + 13) (word 1 0), .call fn_idx% «is_zero» [.n j] [.n (j + 14)], osAdd (j + 15) j (j + 14),
-      osMul (j + 13) (j + 16) (j + 15), addrT (j + 17) (osRun j 13)]),
-   { s with k := j + 18, sp := j + 17, pad := some pd.2.1, lam := j, lamInv := j + 16 })
+      osMul (j + 13) (j + 16) (j + 15)]),
+   { s with k := j + 17, sp := j, run := true, pad := some pd.2.1, lam := j, lamInv := j + 16 })
 
 /-- A high-part coefficient scaled: loaded from `src·g^i`, times its normalizer
 `sc` (no product when it is `1`), stored at `dst·g^o`. -/
@@ -655,10 +675,11 @@ def osLevels (c : OsCfg) : ℕ → List OsLv → OsSt → List Stmt × OsSt
 
 /-- One closing round (`opening_tail_round`), its challenge stored at `tch·g^j`. -/
 def osTailRound (tch j : ℕ) (s : OsSt) : List Stmt × OsSt :=
-  let cu := osCurS s
+  let m := osPtr s
+  let cu := osCurS m.2
   let r := cu.2.2.k
-  (cu.1 ⧺ [.call fn_idx% «opening_tail_round» [.n s.sp, .n cu.2.1, .n s.claim, .n osTabs] (osRun r 4),
-      osLd (r + 3) tch j],
+  (m.1 ⧺ (cu.1 ⧺ [.call fn_idx% «opening_tail_round» [.n m.2.sp, .n cu.2.1, .n s.claim, .n osTabs] (osRun r 4),
+      osLd (r + 3) tch j]),
    { cu.2.2 with k := r + 4, sp := r, cb := r + 1, co := 0, claim := r + 2 })
 
 /-- The closing rounds `j ..`. -/

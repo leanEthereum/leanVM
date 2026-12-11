@@ -27,7 +27,7 @@ def _loop(depth, cap):
     rs, ps = records(depth, cap, 5, ex(2), ex(3), pw, range(pw))
     row = run(cell(0, [(2, 1), (4, 1)]), num(0), num(1), 1, 0)
     nxt = run(cell(0, [(4, 1)]), ex(2), ex(3), 1, 1)
-    return sig(range(7), 7, [], pre=[cell(0, [(2, 1), (4, 1)])], preR=tab_runs(depth, cap, 6),
+    return sig(range(7), 7, [], pre=[cell(0, [(2, 1), (4, 1)])], preR=tab_runs(depth, cap, 6) + [row],
                term=[lt(ex(2), ex(3))], preP=[prun(row, _SP)],
                postL=[nxt] + rs, postLP=[prun(nxt, _SP)] + ps)
 

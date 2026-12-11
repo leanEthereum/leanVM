@@ -37,7 +37,7 @@ padding and the cells are zero-extended to whole blocks.
 * `padCells_bytes`: the compiler's padded cells hold the padded message;
 * `final_chain`, `one_block`, `whole_chain`: a `final` chain (after a prefix of whole blocks, the
   `state=` continuation) computes the state, whose digest is `keccak256 (prefix ++ message)`;
-  `digestHalves_digestOf`: its two cells are the first output cell and the full second.
+  `digestHalves_digestOf`: its two cells are the state's cells `0` and `1` in the even layout.
 -/
 
 namespace LeanVM.Guest.Value.Keccak
@@ -464,12 +464,10 @@ theorem keccak256_append (pre data : List UInt8) (n : ℕ) (h : pre.length = rat
   rw [keccak256_eq_absorbChunks, hl, padBytes_append pre data n h, Nat.add_assoc,
     absorbChunks_append _ _ _ _ _ h]
 
-/-- **A digest's two cells are a state's two output cells**, the first (`w0`) and the full second
-(`w1`). -/
+/-- **A digest's two cells are a state's first two cells** in the even layout. -/
 theorem digestHalves_digestOf (S : KeccakState) :
-    digestHalves (digestOf S) =
-      (firstOutputCell S, E.ofLimbs (K.ofLane (Keccak.lane S 2)) (K.ofLane (Keccak.lane S 3))) :=
-  rfl
+    digestHalves (digestOf S) = (cellsOfState S false 0, cellsOfState S false 1) := by
+  simp [digestHalves, digestOf, cellsOfState, cellLanes]
 
 /-- **A `final` chain computes Keccak-256** (`keccak(...)` and `keccak_cells(...)` with the
 default `final`, `builtins.rs`). The message is the first `len` bytes of `cells`, its bytes past

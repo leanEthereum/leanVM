@@ -16,20 +16,21 @@ public import LeanVM.Arithmetization.Completeness.Skeletons
 /-!
 # Rows with their counts
 
-A row of the witness is a skeleton (`Completeness.Skeletons`: a state, the instruction fetched
-there and the hinted value) together with the numbers of its reads: `PRow`. The `j`-th memory read of a row has count
+A row of the witness is a skeleton (`Completeness.Skeletons`: a state and the instruction fetched
+there) together with the numbers of its reads: `PRow`. The `j`-th memory read of a row has count
 `g^(exps j)` and its bytecode read `g^bc`. `mkRows` writes the rows of a list of skeletons,
 threading two counters through it: how many times each memory cell and each bytecode slot has been
 read so far, so the numbers a cell's reads get are `0, 1, 2, …` in the order of the list
 (`Completeness.Balance`).
 
 `nextOf` is the state a skeleton steps to, `SkelOk` says a skeleton is the instruction fetched at
-its counter and executes with its hinted value, and for a row of such a skeleton `PRow.sends` is what it sends
+its counter and executes, and for a row of such a skeleton `PRow.sends` is what it sends
 (`Completeness.Rows`). Its memory pulls and pushes are the messages `memMsg a e` of the cells it
 reads, with the number `e` and `e + 1`, so that the pulls and pushes of all the rows are the
 sequences the chain lemma takes (`mkRows_memPulls`, `mkRows_memPushes`), and besides them a
-row's cancelled pairs (`skipsOf`: a `KECCAK`'s cells it neither reads nor writes, pulled and
-pushed as one tuple), the same on both sides; the same for the bytecode (`mkRows_bcPulls`, `mkRows_bcPushes`).
+row's cancelled pairs (`skipsOf`: a `KECCAK`'s gated writes its flags do not make, pulled and
+pushed as one tuple), the same on both sides; the same for the bytecode (`mkRows_bcPulls`,
+`mkRows_bcPushes`).
 
 ## Wrong readings excluded
 
@@ -59,22 +60,22 @@ structure PRow where
 /-- The count of the `j`-th memory read of a row. -/
 noncomputable def PRow.cnt (r : PRow) (j : ℕ) : K := g ^ r.exps.getD j 0
 
-/-- The state a skeleton steps to over the image `img`: the successor `execute` computes with the
-skeleton's hinted value, the state itself if the instruction fails. -/
+/-- The state a skeleton steps to over the image `img`: the successor `execute` computes, the state
+itself if the instruction fails. -/
 noncomputable def nextOf {κ : ℕ} (img : MemoryImage κ) (sk : Skel) : Registers K :=
-  (execute img (fun _ ↦ sk.hint) sk.regs sk.ins).getD sk.regs
+  (execute img sk.regs sk.ins).getD sk.regs
 
 /-- A skeleton is sound for the program and the image: the program fetches its instruction at its
-counter, and the instruction executes from its state with its hinted value. -/
+counter, and the instruction executes from its state. -/
 def SkelOk {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) (sk : Skel) : Prop :=
-  prog.fetch sk.pc = some sk.ins ∧ ∃ next, execute img (fun _ ↦ sk.hint) sk.regs sk.ins = some next
+  prog.fetch sk.pc = some sk.ins ∧ ∃ next, execute img sk.regs sk.ins = some next
 
 /-- The raw row of a row of the witness, in the table of its instruction's opcode. -/
 noncomputable def PRow.raw {κ : ℕ} (img : MemoryImage κ) (r : PRow) : Array K :=
   rowOf img r.sk r.cnt (g ^ r.bc)
 
 /-- What a row of the witness sends, up to the order on each channel (`canonSends`): its reads and
-its cancelled pairs (`skipsOf`, a `KECCAK`'s gated cells its flags neither read nor write). -/
+its cancelled pairs (`skipsOf`, a `KECCAK`'s gated writes its flags do not make). -/
 noncomputable def PRow.sends {κ : ℕ} (img : MemoryImage κ) (r : PRow) : List (String × Array K) :=
   canonSends img r.sk (nextOf img r.sk) r.cnt (g ^ r.bc)
 
@@ -296,18 +297,10 @@ theorem mkRows_statePushes {κ : ℕ} (img : MemoryImage κ) (sm sb : K → ℕ)
 
 /-! ## Every cell a sound skeleton reads is an address -/
 
-/-- Every cell a sound skeleton's instruction reads is an address of the image: for a `KECCAK`, the
-cells its flags make it read or write, which its row reads. -/
+/-- Every cell a sound skeleton's instruction reads is an address of the image. -/
 theorem readAddrs_valid_of_ok {κ : ℕ} {prog : LeanIsaProgram} {img : MemoryImage κ} {sk : Skel}
     (h : SkelOk prog img sk) : ∀ a ∈ readAddrs img sk.fp sk.ins, ∃ w, img.read a = some w := by
   obtain ⟨-, next, hn⟩ := h
-  obtain ⟨pc, fp, ins, v⟩ := sk
-  simp only [Skel.regs] at hn
-  by_cases hop : ins.opcode = .keccak
-  · cases ins with
-    | keccak om orun ob8 ocap oout imm f => exact keccak_readAddrs_valid hn
-    | _ => simp [LeanIsaInstruction.opcode] at hop
-  · rw [execute_noHint hop] at hn
-    exact readAddrs_valid_of_exec hop hn
+  exact readAddrs_valid_of_exec hn
 
 end LeanVM.Arithmetization

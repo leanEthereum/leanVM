@@ -3,7 +3,6 @@ module
 public import Common.RandomPermutation
 public import Common.FieldLaws
 public import Statement.Prover.Witness
-public import LeanVM.Protocol.Extraction.Hinted
 
 /-!
 # The knowledge extractor's pieces
@@ -25,12 +24,11 @@ deterministic.
 4. **Novel-basis coefficients from evaluations** (`novelInv`): the inverse additive NTT of
    Annex D (`doc/leanvm/body/d-novel-basis.tex`); `stackOf`, the stack of `2^μ` words of `64`
    lanes' low parts.
-5. **The execution** (`candidateExecutionIn`): a stack's hinted values (`keccakFreeOf`: each
-   announced `KECCAK` row's `pc`, `fp` and hinted value), and its memory image run with them
-   (`freeAt`, the first row's value at a step's registers) from the initial state for at most as
-   many steps as the announced tables have rows (`stepCap`; a halting run never repeats a state and
-   each of its steps takes a row of its own, so a valid execution a stack represents halts within
-   the cap, proved), kept if it halts with the public input at its boundary.
+5. **The execution** (`candidateExecutionIn`): a stack's memory image run from the initial state
+   for at most as many steps as the announced tables have rows (`stepCap`; a halting run never
+   repeats a state and each of its steps takes a row of its own, so a valid execution a stack
+   represents halts within the cap, proved), kept if it halts with the public input at its
+   boundary.
 6. **The transcript's evaluations** (`keccakEvaluationsOfTranscript`, `lookupEvaluation`): the
    byte strings whose whole padded sponge path the transcript holds as a chain of forward queries.
 
@@ -183,41 +181,32 @@ def memoryImage (layout : Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) : MemoryIma
     let limb (column : ℕ) : K := q.getD ((layout.placement column).index + i) 0
     E.ofLimbs (limb memory0) (limb memory1)
 
-/-- The hinted value of the registers `r` in the list `rows`: the first entry's for `r`, zeros if
-none (`Execution.keccakFreeAt` of an execution with these entries). -/
-def freeAt (rows : List (Registers K × Vector UInt8 18)) (r : Registers K) : Vector UInt8 18 :=
-  ((rows.find? (·.1 = r)).map (·.2)).getD (Vector.replicate 18 0)
-
-/-- One step (`step`, computed) with the memory index `memIdx`, the bytecode index `codeIdx` and
-the hinted values `free`: fetch the instruction at `pc`, then execute it (`executeWith`), reading
-the memory through `memIdx`. -/
+/-- One step (`step`, computed) with the memory index `memIdx` and the bytecode index `codeIdx`:
+fetch the instruction at `pc`, then execute it (`executeWith`), reading the memory through
+`memIdx`. -/
 def stepIn (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) (r : Registers K) :
-    Option (Registers K) :=
+    (L : MemoryImage κ) (r : Registers K) : Option (Registers K) :=
   (gLogIn codeIdx prog.logSize r.pc).map prog.instructions >>=
-    executeWith (fun a ↦ (gLogIn memIdx κ a).map L) free r
+    executeWith (fun a ↦ (gLogIn memIdx κ a).map L) r
 
 /-- The halting search from `r`, reached after `n` steps, with at most `fuel` more steps: `some m`
 when the run is in the final state after `m` steps in all; `none` if a step fails or the fuel runs
 out first. -/
 def haltLoop (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram) {κ : ℕ}
-    (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) : ℕ → ℕ → Registers K → Option ℕ
+    (L : MemoryImage κ) : ℕ → ℕ → Registers K → Option ℕ
   | 0, n, r => if r = Registers.final prog then some n else none
   | fuel + 1, n, r =>
     if r = Registers.final prog then some n
     else
-      match stepIn memIdx codeIdx prog L free r with
+      match stepIn memIdx codeIdx prog L r with
       | none => none
-      | some r' => haltLoop memIdx codeIdx prog L free fuel (n + 1) r'
+      | some r' => haltLoop memIdx codeIdx prog L fuel (n + 1) r'
 
-/-- The image, run with the hinted values `rows` (`freeAt`) from the initial state
-`(pcInitial, fpInitial)` for the least number `n ≤ cap` of steps after which it is in the final
-state `(pcFinal, fpFinal)`, if any. -/
+/-- The image, run from the initial state `(pcInitial, fpInitial)` for the least number `n ≤ cap`
+of steps after which it is in the final state `(pcFinal, fpFinal)`, if any. -/
 def haltingRunIn (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram) {κ : ℕ}
-    (image : MemoryImage κ) (cap : ℕ) (rows : List (Registers K × Vector UInt8 18)) :
-    Option (Execution prog) :=
-  (haltLoop memIdx codeIdx prog image (freeAt rows) cap 0 Registers.initial).map
-    fun n ↦ ⟨κ, image, n, rows⟩
+    (image : MemoryImage κ) (cap : ℕ) : Option (Execution prog) :=
+  (haltLoop memIdx codeIdx prog image cap 0 Registers.initial).map fun n ↦ ⟨κ, image, n⟩
 
 /-- **The step cap of a layout**: the rows its tables hold, `2^τ_j` for each opcode table's
 log-height `τ_j`, the `2^logMemory` words of the memory and the `2^logBytecode` slots of the
@@ -225,33 +214,14 @@ bytecode. -/
 def stepCap (layout : Layout) : ℕ :=
   (layout.tableLogHeights.map (2 ^ ·)).sum + 2 ^ layout.logMemory + 2 ^ layout.logBytecode
 
-/-- The `KECCAK` table's announced row count: its push blocks' rows. -/
-def keccakRowCount (layout : Layout) : ℕ :=
-  ((layout.push.find? (·.owner = opKeccak)).map (·.rows)).getD 0
-
-/-- Row `x` of the `KECCAK` table, its columns at the stack offsets `off c` of the global columns
-`c`: its `pc` and `fp`, and its hinted value (`hintedValueOf` of its flag word and input lanes). -/
-def keccakStackRow {μ : ℕ} (q : Vector K (2 ^ μ)) (off : ℕ → ℕ) (x : ℕ) :
-    Registers K × Vector UInt8 18 :=
-  let base := globalColumnBases.getD opKeccak 0
-  let cell (c : ℕ) : K := q.getD (off c + x) 0
-  (⟨cell base, cell (base + 1)⟩,
-    hintedValueOf (cell (base + keccakFlagColumn)).lane fun l ↦ (cell (base + keccakIn + l)).lane)
-
-/-- **The hinted values of a stack**: each announced `KECCAK` row's `pc`, `fp` and hinted value
-(`keccakStackRow`), in order, read at their columns' placements (`q_keccak`'s slots). -/
-def keccakFreeOf (layout : Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) :
-    List (Registers K × Vector UInt8 18) :=
-  (List.range (keccakRowCount layout)).map (keccakStackRow q fun c ↦ (layout.placement c).index)
-
-/-- **The execution of a stack**: the halting run of its memory image with its hinted values
-within the layout's step cap, if it has the public boundary of `input`; `memIdx` and `codeIdx`
-index the memory's and the bytecode's addresses. -/
+/-- **The execution of a stack**: the halting run of its memory image within the layout's step
+cap, if it has the public boundary of `input`; `memIdx` and `codeIdx` index the memory's and the
+bytecode's addresses. -/
 def candidateExecutionIn (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : LeanIsaProgram)
     (input : PublicInput) (layout : Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) :
       Option (Execution prog) :=
-  (haltingRunIn memIdx codeIdx prog (memoryImage layout q) (stepCap layout)
-    (keccakFreeOf layout q)).filter (boundaryOK input)
+  (haltingRunIn memIdx codeIdx prog (memoryImage layout q) (stepCap layout)).filter
+    (boundaryOK input)
 
 end LeanVM.Extraction
 

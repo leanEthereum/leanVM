@@ -132,18 +132,16 @@ where
 
 /-- **The residuals on the reference**: at each state of the run at an offset of a certificate's
 function, each residual there whose bases have words holds of the reference at the state's frame. -/
-def ResRef (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (free : Registers K → Vector UInt8 18) (n : ℕ)
-    (Ks : List Cert)
+def ResRef (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (n : ℕ) (Ks : List Cert)
     (X : St → Prop) : Prop :=
-  ∀ Kc ∈ Ks, ∀ s i, X s → Fine (refMem img) s → OnRef prog img free n s → i < Kc.code.length →
+  ∀ Kc ∈ Ks, ∀ s i, X s → Fine (refMem img) s → OnRef prog img n s → i < Kc.code.length →
     s.pc = Kc.F.entry + i → ∀ r ∈ (Kc.F.res.get i).getD [], RIn (refMem img) s.fp r →
       RRes (refMem img) s.fp r
 
 /-- **`Prem.res` from the reference.** -/
-theorem prem_res {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {n : ℕ} {Ks : List Cert}
-    {X : St → Prop} (h : ResRef prog img free n Ks X) :
-    ∀ Kc ∈ Ks, ∀ s i, X s → Fine (refMem img) s → OnRef prog img free n s → i < Kc.code.length →
+theorem prem_res {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {n : ℕ} {Ks : List Cert}
+    {X : St → Prop} (h : ResRef prog img n Ks X) :
+    ∀ Kc ∈ Ks, ∀ s i, X s → Fine (refMem img) s → OnRef prog img n s → i < Kc.code.length →
       s.pc = Kc.F.entry + i → ∀ s1, Moves (refMem img) s s1 → ∀ r ∈ (Kc.F.res.get i).getD [],
         ResIn s1 r → ResHolds s1 r :=
   fun Kc hK s i hX hs hon hi hpc s1 hm r hr hin ↦ by
@@ -157,10 +155,9 @@ theorem prem_res {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ}
 
 /-- **The reference's `MUL`**: at a state on the reference run whose instruction is `[c] = [a]·[b]`,
 the reference's words satisfy it. -/
-theorem ref_mul {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {C : Ctx}
+theorem ref_mul {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ} {C : Ctx}
     (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s : St} (hs : Fine (refMem img) s)
-    (hon : OnRef prog img free n s) {a b c : ℕ} (hop : C.ops[s.pc]? = some (.mul a b c)) :
+    (hon : OnRef prog img n s) {a b c : ℕ} (hop : C.ops[s.pc]? = some (.mul a b c)) :
     refMem img (s.fp + c) = refMem img (s.fp + a) * refMem img (s.fp + b) := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   obtain ⟨hlt, hrun⟩ := hon

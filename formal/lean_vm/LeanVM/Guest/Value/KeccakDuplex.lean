@@ -2,7 +2,7 @@
   LeanVM.Guest.Value.KeccakDuplex
 
   The guest's Fiat-Shamir duplex step, one continued `KECCAK`, is the Spec's `duplex`; its
-  challenge is the first output cell.
+  challenge is the output's cell `0`.
 -/
 
 module
@@ -27,8 +27,8 @@ of the state it continues.
 
 * `stateOfCells_duplex`: that `KECCAK`'s input is `duplexInput ⟨S, pending⟩`;
 * `squeeze_id`, `absorb_id_full`: the Spec's operations at `m = Id`, `F = keccakF1600`;
-* `challengeOf_eq`: `challenge_from_state` reads `challengeOf`, the first output cell;
-* `powLane_eq`: the proof of work, lane `2`, is the low limb of the second output cell.
+* `challengeOf_cells`: `challenge_from_state` reads `challengeOf`, the output's cell `0`;
+* `powLane_cells`: the proof of work, lane `2`, is the low limb of the output's cell `1`.
 -/
 
 namespace LeanVM.Guest.Value.Keccak
@@ -148,14 +148,14 @@ theorem absorb_id_full (sp : Compile.Sponge) (x : E) (t : ℕ) (h : sp.pending.l
 
 /-! ## Reading a challenge, packing a scalar -/
 
-/-- **`challenge_from_state`**: the challenge of a state is its first output cell. -/
-theorem challengeOf_eq (S : KeccakState) : Compile.challengeOf S = firstOutputCell S := rfl
+/-- **`challenge_from_state`**: the challenge of a state is its cell `0`. -/
+theorem challengeOf_cells (S : KeccakState) : Compile.challengeOf S = cellsOfState S false 0 := by
+  simp [Compile.challengeOf, cellsOfState, cellLanes]
 
-/-- **The proof of work** (`absorbNonce`'s lane `2`) is the low limb of the full second output
-cell (`grind_check`). -/
-theorem powLane_eq (S : KeccakState) :
-    Keccak.lane S 2 =
-      ((E.ofLimbs (K.ofLane (Keccak.lane S 2)) (K.ofLane (Keccak.lane S 3))).limb 0).lane := rfl
+/-- **The proof of work** (`absorbNonce`'s lane `2`) is the low limb of cell `1` (`grind_check`
+reads it from `nxt[1]`). -/
+theorem powLane_cells (S : KeccakState) : Keccak.lane S 2 = ((cellsOfState S false 1).limb 0).lane := by
+  simp [cellsOfState, cellLanes]
 
 /-- A `K` literal's lane. -/
 @[simp] theorem ofLane_toUInt64 (t : ℕ) : K.ofLane t.toUInt64 = K.ofBits t := rfl

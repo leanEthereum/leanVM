@@ -65,7 +65,7 @@ theorem l0RowsT_split (z : ℕ) : l0RowsT z = (l0RowsA z ++ (l0RowsE z).dropLast
 return set is its query's fold cell, the cell its store writes. -/
 theorem l0Row_semF {rd : Reader} {Cf : CFun} {σ : Val} {z : ℕ} (hbody : Cf.fn.body = l0RowT z)
     (hpar : Cf.fn.params = l0RowParams) (hsm : Cf.sm Cf.fn.id = some l0RowSem) (hxpre : Cf.xpre = [])
-    (hxpost : Cf.xpost = []) (hwo : Cf.H.wordOnly = true) : SemF Cf rd σ := by
+    (hxpost : Cf.xpost = []) : SemF Cf rd σ := by
   have hat : AllAtoms (l0RowA z ++ (l0RowE z).dropLast) :=
     allAtoms_append (l0RowA_atoms z) fun s hs ↦ by
       simp only [l0RowE, List.dropLast, List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -97,14 +97,14 @@ theorem l0Row_semF {rd : Reader} {Cf : CFun} {σ : Val} {z : ℕ} (hbody : Cf.fn
     obtain ⟨rfl, rfl⟩ := hev hwk
     rw [hpar] at hy
     refine .inl (.inr ⟨.atom (.load (.n (l0Val z 1 (l0F1 z) 0)) (.n 1) qFold),
-      atom_mem_slEvs (List.mem_append_right _ (by simp [l0RowE])), HCert.kindOk_of_wordOnly hwo _, ?_⟩)
+      atom_mem_slEvs (List.mem_append_right _ (by simp [l0RowE])), ?_⟩)
     exact hy
 
 /-- **`level0_rows`' obligations** at core data whose body is the template at `z`, whose contract is `l0RowsSem`: its
 return set is its queries' fold cells, the cells its stores write. -/
 theorem l0Rows_semF {rd : Reader} {Cf : CFun} {σ : Val} {z : ℕ} (hbody : Cf.fn.body = l0RowsT z)
     (hpar : Cf.fn.params = l0RowsParams) (hsm : Cf.sm Cf.fn.id = some l0RowsSem) (hxpre : Cf.xpre = [])
-    (hxpost : Cf.xpost = []) (hwo : Cf.H.wordOnly = true) : SemF Cf rd σ := by
+    (hxpost : Cf.xpost = []) : SemF Cf rd σ := by
   have hat : AllAtoms (l0RowsA z ++ (l0RowsE z).dropLast) :=
     allAtoms_append (l0RowsA_atoms z) fun s hs ↦ by
       simp only [l0RowsE, List.dropLast, List.mem_cons, List.not_mem_nil, or_false] at hs
@@ -139,9 +139,9 @@ theorem l0Rows_semF {rd : Reader} {Cf : CFun} {σ : Val} {z : ℕ} (hbody : Cf.f
     rw [hpar] at hy
     rcases hy with hy | hy
     · exact .inl (.inr ⟨.atom (.load (.n (l0Val z 2 (l0F2 z) 0)) (.n 1) qFold),
-        atom_mem_slEvs (List.mem_append_right _ (by simp [l0RowsE])), HCert.kindOk_of_wordOnly hwo _, hy⟩)
+        atom_mem_slEvs (List.mem_append_right _ (by simp [l0RowsE])), hy⟩)
     · exact .inl (.inr ⟨.atom (.load (.n (l0Val z 2 (l0F2 z) 1)) (.n 2) qFold),
-        atom_mem_slEvs (List.mem_append_right _ (by simp [l0RowsE])), HCert.kindOk_of_wordOnly hwo _, hy⟩)
+        atom_mem_slEvs (List.mem_append_right _ (by simp [l0RowsE])), hy⟩)
 
 /-! ## The deployed functions -/
 
@@ -150,27 +150,25 @@ contract and no exempt run. -/
 theorem l0Row_semAt {z : ℕ} (hz : z < 32) {Cf : CFun}
     (hfind : coreProgram.find? (B1.level0RowFns.getD z 1) = some Cf.fn)
     (hsm : Cf.sm (B1.level0RowFns.getD z 1) = some l0RowSem) (hxpre : ∀ q ∈ Cf.xpre, false = true)
-    (hxpost : ∀ q ∈ Cf.xpost, false = true) (hwo : Cf.H.wordOnly = true) {rd : Reader} {σ : Val} :
-    SemF Cf rd σ := by
+    (hxpost : ∀ q ∈ Cf.xpost, false = true) {rd : Reader} {σ : Val} : SemF Cf rd σ := by
   obtain ⟨fr, frs, hf, hp, hb, -⟩ := B1.l0All.fns z hz
   obtain rfl : fr = Cf.fn := Option.some.inj (hf.symm.trans hfind)
   have hid := Program.id_of_find? hfind
   exact l0Row_semF hb hp (by rw [hid]; exact hsm)
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq))
-    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)) hwo
+    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))
 
 /-- **`level0_rows`' obligations at its deployed specialization `z`.** -/
 theorem l0Rows_semAt {z : ℕ} (hz : z < 32) {Cf : CFun}
     (hfind : coreProgram.find? (B1.level0RowsFns.getD z 1) = some Cf.fn)
     (hsm : Cf.sm (B1.level0RowsFns.getD z 1) = some l0RowsSem) (hxpre : ∀ q ∈ Cf.xpre, false = true)
-    (hxpost : ∀ q ∈ Cf.xpost, false = true) (hwo : Cf.H.wordOnly = true) {rd : Reader} {σ : Val} :
-    SemF Cf rd σ := by
+    (hxpost : ∀ q ∈ Cf.xpost, false = true) {rd : Reader} {σ : Val} : SemF Cf rd σ := by
   obtain ⟨fr, frs, -, -, -, hf, hp, hb⟩ := B1.l0All.fns z hz
   obtain rfl : frs = Cf.fn := Option.some.inj (hf.symm.trans hfind)
   have hid := Program.id_of_find? hfind
   exact l0Rows_semF hb hp (by rw [hid]; exact hsm)
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpre q hq))
-    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)) hwo
+    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq))
 
 /-- A listed `level0_row` specialization is an entry `z < 32`. -/
 theorem level0RowFns_idx : ∀ f ∈ B1.level0RowFns, ∃ z < 32, B1.level0RowFns.getD z 1 = f := fun f hf ↦ by

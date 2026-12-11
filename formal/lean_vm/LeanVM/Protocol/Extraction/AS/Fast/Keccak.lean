@@ -18,8 +18,8 @@ The statement writes ρπ, ι and the cells' state (`stateOfCells`) as updates o
   (`keccakFD_eq`; the constant tables are arguments, built once by the caller);
 * a cell state's lane `l` reads limb `laneLimbD odd l` of cell `laneCellD odd l`
   (`stateOfCellsD_eq`);
-* the input is the cells' state, then one stage per flag, each a function of the state
-  (`keccakInputD_eq`).
+* the input is the state cells' state, then the value slots' stage under `val`, or the slots'
+  zero check without it (`keccakInputD_eq`).
 -/
 
 namespace LeanVM.Extraction.AS.Direct
@@ -143,137 +143,32 @@ theorem stateOfCellsD_eq (cells : Fin 13 → E) (odd : Bool) :
 
 /-! ## The input -/
 
-/-- `valueWindow v s` at `s ≥ 0`, after `z` zero bytes, for a value `v` of at most `18` bytes:
-the little-endian word of `z` zeros, then `v` from byte `s`, zero past it. -/
-def valueWindowD (v : List UInt8) (s z : ℕ) : UInt64 :=
-  Protocol.KeccakHash.littleEndianLane (List.replicate z 0 ++ v.drop s) 0
-
-private theorem foldl_bytes_congr {a b : List UInt8} (h : ∀ k < 8, a.getD k 0 = b.getD k 0) :
-    ∀ (l : List ℕ), (∀ k ∈ l, k < 8) → ∀ acc : UInt64,
-      l.foldl (fun acc k ↦ acc ||| ((a.getD (8 * 0 + k) 0).toUInt64 <<< (8 * k).toUInt64)) acc =
-        l.foldl (fun acc k ↦ acc ||| ((b.getD (8 * 0 + k) 0).toUInt64 <<< (8 * k).toUInt64)) acc
-  | [], _, _ => rfl
-  | k :: l, hl, acc => by
-    rw [List.foldl_cons, List.foldl_cons, Nat.mul_zero, Nat.zero_add,
-      h k (hl k List.mem_cons_self)]
-    exact foldl_bytes_congr h l (fun j hj ↦ hl j (List.mem_cons_of_mem k hj)) _
-
-/-- Two byte strings with the same first eight bytes have the same first word. -/
-theorem littleEndianLane_congr {a b : List UInt8} (h : ∀ k < 8, a.getD k 0 = b.getD k 0) :
-    Protocol.KeccakHash.littleEndianLane a 0 = Protocol.KeccakHash.littleEndianLane b 0 :=
-  foldl_bytes_congr h _ (fun _ hk ↦ List.mem_range.mp hk) 0
-
-theorem valueWindowD_zero {v : List UInt8} (hv : v.length ≤ 18) (s : ℕ) :
-    valueWindowD v s 0 = valueWindow v s := by
-  refine littleEndianLane_congr fun k hk ↦ ?_
-  simp only [List.replicate_zero, List.nil_append, List.getD_eq_getElem?_getD,
-    List.getElem?_drop, List.getElem?_map, List.getElem?_range hk, Option.map_some,
-    Option.getD_some]
-  split_ifs with h
-  · rw [show ((s : ℤ) + k).toNat = s + k by omega]
-  · rw [List.getElem?_eq_none (by omega)]
-    rfl
-
-theorem valueWindowD_two (v : List UInt8) :
-    valueWindowD v 0 2 = valueWindow v (-2) := by
-  refine littleEndianLane_congr fun k hk ↦ ?_
-  simp only [List.drop_zero, List.getD_eq_getElem?_getD, List.getElem?_map,
-    List.getElem?_range hk, Option.map_some, Option.getD_some]
-  interval_cases k <;> simp
-
-/-- Under `kp`, lane `3` the key pair word: cell `2`'s low limb read big endian. -/
-def keccakInKp (f : KeccakFlags) (cells : Fin 13 → E) (s : KeccakState) : KeccakState :=
-  if f.kp then s.set 3 (byteSwap ((cells 2).limb 0).lane) else s
-
-/-- Under `shift` (`sh`), lane `4` the word `w` read big endian where cell `2`'s high limb is
-`imm + x^(8 − sh) · w`. -/
-def keccakInShift (f : KeccakFlags) (cells : Fin 13 → E) (imm : K) (s : KeccakState) :
-    KeccakState :=
-  match f.shift with
-  | some sh => s.set 4 (byteSwap (((cells 2).limb 1 + imm) * K.inv (g ^ (8 - sh.val))).lane)
-  | none => s
-
-/-- Under `start`, the hinted value `v` at byte `40`, lane `7`'s low `16` bits zero. -/
-def keccakInStart (f : KeccakFlags) (v : List UInt8) (s : KeccakState) : Option KeccakState :=
-  if f.start then
-    if Keccak.lane s 7 &&& 0xFFFF = 0 then
-      some (((s.set 5 (valueWindowD v 0 0)).set 6 (valueWindowD v 8 0)).set 7
-        (Keccak.lane s 7 ||| valueWindowD v 16 0))
+/-- Under `val`, lanes `5` to `9` from the value slots, cells `13` to `16`: the state's bits there
+and the slots' bytes `18` to `31` zero, else `none` (`keccakInput`). -/
+def keccakInValD (cells : Fin 17 → E) (s : KeccakState) : Option KeccakState :=
+  let a0 := ((cells 13).limb 0).lane
+  let a1 := ((cells 13).limb 1).lane
+  let b0 := ((cells 14).limb 0).lane
+  let b1 := ((cells 14).limb 1).lane
+  let c0 := ((cells 15).limb 0).lane
+  let c1 := ((cells 15).limb 1).lane
+  let d0 := ((cells 16).limb 0).lane
+  let d1 := ((cells 16).limb 1).lane
+  let l9 := Keccak.lane s 9
+  if Keccak.lane s 5 = 0 ∧ Keccak.lane s 6 = 0 ∧ Keccak.lane s 7 = 0 ∧ Keccak.lane s 8 = 0 ∧
+      l9 &&& 0xFFFFFFFF = 0 then
+    if b0 >>> 16 = 0 ∧ b1 = 0 ∧ d0 >>> 16 = 0 ∧ d1 = 0 then
+      some (((((s.set 5 a0).set 6 a1).set 7 (b0 ||| c0 <<< 16)).set 8
+        (c0 >>> 48 ||| c1 <<< 16)).set 9 (l9 ||| c1 >>> 48 ||| d0 <<< 16))
     else none
-  else some s
+  else none
 
-/-- Under `chain`, the padding byte at lane `7`'s bit `16`. -/
-def keccakInChain (f : KeccakFlags) (s : KeccakState) : KeccakState :=
-  if f.chain then s.set 7 (Keccak.lane s 7 ^^^ (1 : UInt64) <<< 16) else s
-
-/-- Under `enc`, the padding byte at lane `7`'s bit `48` and the counter, `v`'s first four bytes,
-at bits `16` to `47`, those bits zero. -/
-def keccakInEnc (f : KeccakFlags) (v : List UInt8) (s : KeccakState) : Option KeccakState :=
-  if f.enc then
-    if (Keccak.lane s 7 ^^^ (1 : UInt64) <<< 48) &&& 0x0000FFFFFFFF0000 = 0 then
-      some (s.set 7 ((Keccak.lane s 7 ^^^ (1 : UInt64) <<< 48) |||
-        (valueWindowD v 0 0 &&& 0xFFFFFFFF) <<< 16))
-    else none
-  else some s
-
-/-- Under `nodeL` or `nodeR`, lane `8` and lane `9`'s low `32` bits zero. -/
-def keccakInNode (f : KeccakFlags) (s : KeccakState) : Option KeccakState :=
-  if f.nodeL || f.nodeR then
-    if Keccak.lane s 8 = 0 ∧ Keccak.lane s 9 &&& 0xFFFFFFFF = 0 then some s else none
-  else some s
-
-/-- Under `nodeL`, the sibling `v` at byte `58`, lane `7`'s bits from `16` zero. -/
-def keccakInNodeL (f : KeccakFlags) (v : List UInt8) (s : KeccakState) : Option KeccakState :=
-  if f.nodeL then
-    if Keccak.lane s 7 >>> 16 = 0 then
-      some (((s.set 7 (Keccak.lane s 7 ||| valueWindowD v 0 2)).set 8 (valueWindowD v 6 0)).set
-        9 (Keccak.lane s 9 ||| valueWindowD v 14 0))
-    else none
-  else some s
-
-/-- Under `nodeR`, `v` at byte `40` and the child, lanes `5` to `7`, at byte `58`, lane `7`'s bits
-from `16` zero. -/
-def keccakInNodeR (f : KeccakFlags) (v : List UInt8) (s : KeccakState) : Option KeccakState :=
-  if f.nodeR then
-    if Keccak.lane s 7 >>> 16 = 0 then
-      some (((((s.set 5 (valueWindowD v 0 0)).set 6 (valueWindowD v 8 0)).set 7
-        (Keccak.lane s 5 <<< 16 ||| valueWindowD v 16 0)).set 8
-          (Keccak.lane s 5 >>> 48 ||| Keccak.lane s 6 <<< 16)).set 9
-            (Keccak.lane s 9 ||| Keccak.lane s 6 >>> 48 ||| Keccak.lane s 7 <<< 16))
-    else none
-  else some s
-
-/-- Under `dig`, `v` at byte `0`, lane `2`'s low `16` bits zero. -/
-def keccakInDig (f : KeccakFlags) (v : List UInt8) (s : KeccakState) : Option KeccakState :=
-  if f.dig then
-    if Keccak.lane s 2 &&& 0xFFFF = 0 then
-      some (((s.set 0 (valueWindowD v 0 0)).set 1 (valueWindowD v 8 0)).set 2
-        (Keccak.lane s 2 ||| valueWindowD v 16 0))
-    else none
-  else some s
-
-/-- **`keccakInput`, stage by stage**: under a stream write cell `0`'s low limb zero, then the
-cells' state with `imm` (`stateOfCellsD`), then the flags' stages in `keccakInput`'s order. -/
-def keccakInputD (f : KeccakFlags) (cells : Fin 13 → E) (imm : K) (v : List UInt8) :
-    Option KeccakState :=
-  if f.sw.isSome && !decide ((cells 0).limb 0 = 0) then none
-  else
-    match keccakInStart f v (keccakInShift f cells imm (keccakInKp f cells
-        (stateOfCellsD (withImmediate cells imm) f.odd))) with
-    | none => none
-    | some s =>
-      match keccakInEnc f v (keccakInChain f s) with
-      | none => none
-      | some s =>
-        match keccakInNode f s with
-        | none => none
-        | some s =>
-          match keccakInNodeL f v s with
-          | none => none
-          | some s =>
-            match keccakInNodeR f v s with
-            | none => none
-            | some s => keccakInDig f v s
+/-- **`keccakInput`, stage by stage**: the state cells' state (`stateOfCellsD`), then under `val`
+the value slots' stage (`keccakInValD`), without it the slots zero. -/
+def keccakInputD (f : KeccakFlags) (cells : Fin 17 → E) : Option KeccakState :=
+  let s := stateOfCellsD (fun c ↦ cells (c.castLE (by decide))) f.odd
+  if f.val then keccakInValD cells s
+  else if cells 13 = 0 ∧ cells 14 = 0 ∧ cells 15 = 0 ∧ cells 16 = 0 then some s else none
 
 /-- A guard, then `x`: `x` if the guard holds. -/
 theorem guard_bind {p : Prop} [Decidable p] {α : Type} (x : Option α) :
@@ -281,58 +176,24 @@ theorem guard_bind {p : Prop} [Decidable p] {α : Type} (x : Option α) :
   unfold guard
   split <;> rfl
 
-/-- **`keccakInputD` is `keccakInput`**: each join point of `keccakInput`'s `do` block is the
-stages from its flag on. -/
-theorem keccakInputD_eq (f : KeccakFlags) (cells : Fin 13 → E) (imm : K) {v : List UInt8}
-    (hv : v.length ≤ 18) : keccakInputD f cells imm v = keccakInput f cells imm v := by
-  symm
-  unfold keccakInput
-  lift_lets
-  extract_lets lane freeW s0 j8 j7 j6 j5 j4 j3 j2 j1 s1 j0
-  have h7 : ∀ s, j7 () s = keccakInDig f v s := fun s ↦ by
-    simp only [j7, j8, keccakInDig, lane, freeW, valueWindowD_zero hv]
-    split <;> simp [guard_bind, Option.bind_eq_bind]
-  have h6 : ∀ s, j6 () s =
-      match keccakInNodeR f v s with | none => none | some s => keccakInDig f v s := fun s ↦ by
-    simp only [j6, h7, keccakInNodeR, lane, freeW, valueWindowD_zero hv]
-    split <;> simp [guard_bind, Option.bind_eq_bind]
-    split <;> rfl
-  have h5 : ∀ s, j5 () s =
-      match keccakInNode f s with
-      | none => none
-      | some s =>
-        match keccakInNodeL f v s with
-        | none => none
-        | some s => match keccakInNodeR f v s with | none => none | some s => keccakInDig f v s :=
-      fun s ↦ by
-    simp only [j5, h6, keccakInNode, keccakInNodeL, lane, freeW, valueWindowD_zero hv,
-      valueWindowD_two]
-    cases f.nodeL <;> cases f.nodeR <;> simp only [Bool.or_true, Bool.or_false, ite_true,
-      ite_false, Bool.false_eq_true, guard_bind, Option.bind_eq_bind] <;> split_ifs <;> simp_all
-  have h4 : ∀ s, j4 () s = match keccakInEnc f v s with | none => none | some s => j5 () s :=
-    fun s ↦ by
-      simp only [j4, keccakInEnc, lane, freeW, valueWindowD_zero hv]
-      split <;> simp only [guard_bind, Option.bind_eq_bind]
-      split_ifs <;> rfl
-  have h3 : ∀ s, j3 () s = j4 () (keccakInChain f s) := fun s ↦ by
-    simp only [j3, keccakInChain, lane]
-    split <;> rfl
-  have h2 : ∀ s, j2 () s = match keccakInStart f v s with | none => none | some s => j3 () s :=
-    fun s ↦ by
-      simp only [j2, keccakInStart, lane, freeW, valueWindowD_zero hv]
-      split <;> simp only [guard_bind, Option.bind_eq_bind]
-      split_ifs <;> rfl
-  have h1 : ∀ s, j1 () s = j2 () (keccakInShift f cells imm s) := fun s ↦ by
-    simp only [j1, keccakInShift]
-    cases f.shift <;> rfl
-  have h0 : j0 () = j1 () (keccakInKp f cells s0) := by
-    simp only [j0, s1, keccakInKp]
-    split <;> rfl
-  simp only [keccakInputD, stateOfCellsD_eq, guard_bind, Option.bind_eq_bind, h0, h1, h2, h3, h4,
-    h5]
-  cases f.sw.isSome
-  · rfl
-  · by_cases hc : (cells 0).limb 0 = 0 <;> simp [hc, s0]
+/-- **`keccakInputD` is `keccakInput`.** -/
+theorem keccakInputD_eq (f : KeccakFlags) (cells : Fin 17 → E) :
+    keccakInputD f cells = keccakInput f cells := by
+  unfold keccakInputD keccakInput keccakInValD
+  rw [stateOfCellsD_eq]
+  cases f.val
+  · have h : (∀ k : Fin 4, cells (Fin.natAdd 13 k) = 0) ↔
+        cells 13 = 0 ∧ cells 14 = 0 ∧ cells 15 = 0 ∧ cells 16 = 0 :=
+      ⟨fun h ↦ ⟨h 0, h 1, h 2, h 3⟩, fun h k ↦ match k with
+        | 0 => h.1 | 1 => h.2.1 | 2 => h.2.2.1 | 3 => h.2.2.2⟩
+    simp only [Bool.false_eq_true, ↓reduceIte, Option.bind_eq_bind, guard_bind, h]
+    rfl
+  · have e0 : Fin.natAdd 13 (0 : Fin 4) = (13 : Fin 17) := rfl
+    have e1 : Fin.natAdd 13 (1 : Fin 4) = (14 : Fin 17) := rfl
+    have e2 : Fin.natAdd 13 (2 : Fin 4) = (15 : Fin 17) := rfl
+    have e3 : Fin.natAdd 13 (3 : Fin 4) = (16 : Fin 17) := rfl
+    simp only [↓reduceIte, Option.bind_eq_bind, guard_bind, e0, e1, e2, e3]
+    split_ifs <;> rfl
 
 end
 

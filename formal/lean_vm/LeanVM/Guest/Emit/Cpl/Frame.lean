@@ -11,7 +11,6 @@ import LeanVM.Guest.Emit.Cpl.Env
 public import LeanVM.Guest.Emit.Cpl.Seg
 public import LeanVM.Guest.Emit.Spec
 public import LeanVM.Guest.B2C.CplSpec
-public import LeanVM.Guest.B2C.CplSpecT
 import LeanVM.Guest.B2C.CplPath
 
 /-!
@@ -59,19 +58,16 @@ structure SEnv (j : ℕ) (X : Ctx) (cl : V → ℕ) (q : Q) (fin : St) (σ : Val
   j1 : 1 ≤ j
   jn : j < nFns
 
-/-- **What `CplRunT` assumes of an instance's memory** at frame `fp`, its trace's predicate `P` and its
-callees' demands `Dk`. -/
+/-- **What `CplRun` assumes of an instance's memory** at frame `fp`. -/
 structure MEnv (j : ℕ) {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (σ : Val) (es : List Ev) (vs : List V) (kfps : List ℕ)
-    (hdr : E × E) (ck : List (Opcode → ℕ)) (P : Registers K → Prop) (Dk : ℕ → List (Registers K → Prop)) : Prop where
+    (hdr : E × E) (ck : List (Opcode → ℕ)) : Prop where
   κle : κ ≤ 32
   jt : JTHolds glob L
   tab : ∀ q ∈ tableCells, L.read (addressOfIndex q.1) = some q.2
   main : j = 1 → fp = 0
-  ev : ∀ e ∈ es, e.Holds (Reader.freeOf L.read) σ
+  ev : ∀ e ∈ es, e.Holds L.read σ
   frame : FrameHolds L j fp σ es vs kfps hdr
-  kids : KidsRunT L P Dk σ es kfps ck
-  /-- `P` at each offset of the function's code, at its frame. -/
-  own : ∀ p < (fnOf j).code.length, P ⟨addressOfIndex ((fnOf j).entryPc + p), addressOfIndex fp⟩
+  kids : KidsRun L σ es kfps ck
 
 /-- The run at the return registers, the returned values in place (`CplRun`'s end). -/
 def Done (j : ℕ) {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (σ : Val) (vs : List V) (r : Registers K) : Prop :=
@@ -82,40 +78,16 @@ section
 
 variable {j : ℕ} {X : Ctx} {cl : V → ℕ} {q : Q} {fin : St} {σ : Val} {es : List Ev} {vs : List V}
   {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {kfps : List ℕ} {hdr : E × E} {ck : List (Opcode → ℕ)}
-  {P : Registers K → Prop} {Dk : ℕ → List (Registers K → Prop)}
 
 theorem rd_add' (fp o : ℕ) : L.read (addressOfIndex fp * addressOfIndex o) = L.read (addressOfIndex (fp + o)) := by
   rw [gmul]
 
-theorem SEnv.hm (S : SEnv j X cl q fin σ es vs) (M : MEnv j L fp σ es vs kfps hdr ck P Dk) : X.main = true → fp = 0 :=
+theorem SEnv.hm (S : SEnv j X cl q fin σ es vs) (M : MEnv j L fp σ es vs kfps hdr ck) : X.main = true → fp = 0 :=
   fun h ↦ M.main (by have := S.ctx.2.1; rw [h] at this; exact (beq_iff_eq.mp this.symm))
-
-/-- **`P` at each offset the walk emits**, at the frame. -/
-theorem SEnv.ownAt (S : SEnv j X cl q fin σ es vs) (M : MEnv j L fp σ es vs kfps hdr ck P Dk) {p : ℕ}
-    (hp : p < fin.pc) : P (reg X fp p) := by
-  have hl := lockstep_length S.code.lock
-  have hs := S.sfx.1
-  rw [List.length_reverse] at hl
-  unfold reg
-  rw [S.ctx.1]
-  exact M.own p (by omega)
-
-/-- `P` at an emitted instruction's offset. -/
-theorem SEnv.ownPut (S : SEnv j X cl q fin σ es vs) (M : MEnv j L fp σ es vs kfps hdr ck P Dk) {e : EInstr} {st : St}
-    (h : Grows (put e st) fin) : P (reg X fp st.pc) := by
-  obtain ⟨l, -, hl⟩ := h
-  rw [put_pc] at hl
-  exact S.ownAt M (by omega)
-
-/-- `P` at the offsets of a segment ending before the walk's end. -/
-theorem SEnv.ownP (S : SEnv j X cl q fin σ es vs) (M : MEnv j L fp σ es vs kfps hdr ck P Dk) {a b : St}
-    (hb : Grows b fin) : OwnP X fp P a b := by
-  obtain ⟨l, -, hl⟩ := hb
-  exact fun p _ h2 ↦ S.ownAt M (by omega)
 
 /-- **A value the path names holds its word** at a cell `vOk` accepts: in the frame, or the next
 frame's argument cell of a loop's tail call. -/
-theorem vread (S : SEnv j X cl q fin σ es vs) (M : MEnv j L fp σ es vs kfps hdr ck P Dk) {v : V}
+theorem vread (S : SEnv j X cl q fin σ es vs) (M : MEnv j L fp σ es vs kfps hdr ck) {v : V}
     (hv : v ∈ namedOf (coreOf j).params es vs) (hok : vOk cl q v = true) :
     L.read (addressOfIndex fp * addressOfIndex (cl v)) = some (σ v) := by
   rw [rd_add', S.cl]

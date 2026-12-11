@@ -21,7 +21,8 @@ class, the run's address, the windows' pointer, the previous run's pointer, the 
 cap's and the flags' pointers, and the words its range checks read. `WV.val pad o` is its value
 `o` cells after the run's address, as `oqWalkT` numbers them: the address, the run's cells, the
 pointers, the tie's bound and range check, the padding run when emitted, the windows' dispatches
-(every constant `0x80`, each result the node its window reaches) and the tie's dispatch.
+(every constant `0x80`, each result the node its window reaches), the tie's `0x80` constant and
+the tie's dispatch.
 
 `WV.At W σ pad A At d0 pr prevV`: the valuation holds these, the run's cells and the windows'
 pointer from `A`, the previous run's pointer at `prevV`, the rest from `At`, the leaf's digest at
@@ -117,8 +118,8 @@ def mid : ℕ := 4 * W.s.pd + oqNpw W.s + 2
 /-- The hoisted constant before the windows' dispatches. -/
 def hoAt (pad : Bool) : ℕ := W.mid + 6 + padN pad
 
-/-- The windows' dispatches' last value, before the tie's dispatch. -/
-def tieAt (pad : Bool) : ℕ := W.hoAt pad + 385 * oqNpw W.s
+/-- The tie dispatch's `0x80` constant, after the windows' dispatches. -/
+def tieAt (pad : Bool) : ℕ := W.hoAt pad + 385 * oqNpw W.s + 1
 
 /-- The walk's cells. -/
 def len (pad : Bool) : ℕ := W.tieAt pad + 17 + 4 * W.s.pd
@@ -131,7 +132,8 @@ def valMid (k : ℕ) : E :=
   [W.bp, W.prev, word (2 ^ (W.s.pd + 1)) 0, gen ^ (W.s.pd + 1 - W.tie), W.t1, W.t2, word 1 0,
     word 0 0, word 0 0, word 0 0, word 0 0].getD k 0
 
-/-- The windows' dispatches: every constant `0x80`, a window's result the node it reaches. -/
+/-- The windows' dispatches and the tie's constant: every constant `0x80`, a window's result the
+node it reaches. -/
 def valWin (k : ℕ) : E :=
   if k % 385 = 7 then halfOf (qwNode W.w (6 * (k / 385 + 1))) 0 else word (2 ^ 63) 0
 
@@ -265,7 +267,7 @@ theorem At.bdv (hat : W.At σ pad A At d0 pr prevV) {k : ℕ} (hk : k < 4 + padN
     hat.tail _ (by omega) (by simp only [len, tieAt, hoAt]; omega), val, ite_neg' (by omega),
     ite_pos' (by simp only [hoAt]; omega), Nat.add_sub_cancel_left]
 
-theorem At.winv (hat : W.At σ pad A At d0 pr prevV) {k : ℕ} (hk : k < 1 + 385 * oqNpw W.s) :
+theorem At.winv (hat : W.At σ pad A At d0 pr prevV) {k : ℕ} (hk : k < 2 + 385 * oqNpw W.s) :
     σ (.n (oqHo W.s At pad + k)) = W.valWin k := by
   rw [show oqHo W.s At pad + k = At + (W.hoAt pad + k) by rw [oqHo_eq]; omega,
     hat.tail _ (by simp only [hoAt]; omega) (by simp only [len, tieAt]; omega), val,
@@ -294,7 +296,7 @@ theorem At.armC (hat : W.At σ pad A At d0 pr prevV) {i a r : ℕ} (hi : i < oqN
       · rw [Nat.mod_eq_of_lt h]; omega
       · rw [h]; decide
   obtain ⟨k, e, hk, h7⟩ := e
-  rw [e, hat.winv hk, valWin, ite_neg' h7]
+  rw [e, hat.winv (by omega), valWin, ite_neg' h7]
 
 /-- A window's result is the node it reaches. -/
 theorem At.res (hat : W.At σ pad A At d0 pr prevV) {i : ℕ} (hi : i < oqNpw W.s) :
@@ -306,6 +308,13 @@ theorem At.res (hat : W.At σ pad A At d0 pr prevV) {i : ℕ} (hi : i < oqNpw W.
 theorem At.ho (hat : W.At σ pad A At d0 pr prevV) : σ (.n (oqHo W.s At pad)) = word (2 ^ 63) 0 := by
   have := hat.winv (k := 0) (by omega)
   rwa [Nat.add_zero, valWin, ite_neg' (by omega)] at this
+
+/-- The tie dispatch's constant is `0x80`. -/
+theorem At.tic (hat : W.At σ pad A At d0 pr prevV) : σ (.n (oqTi W.s At pad)) = word (2 ^ 63) 0 := by
+  have := hat.winv (k := 385 * oqNpw W.s + 1) (by omega)
+  rwa [show oqHo W.s At pad + (385 * oqNpw W.s + 1) = oqTi W.s At pad by
+      rw [oqHo_eq, oqTi_eq, tieAt]; omega,
+    valWin, ite_neg' (by omega)] at this
 
 end WV
 

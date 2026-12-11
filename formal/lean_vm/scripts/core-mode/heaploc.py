@@ -61,14 +61,38 @@ HEAPC = {
 
 
 def in_heapc(k):
-    """Whether `k`'s heap check is `heapOkC`'s (`HEAPC`)."""
-    return k in HEAPC
+    """Whether `k`'s heap check is `heapOkC`'s (`HEAPC`, or a certificate naming frame run cells at calls, `HCert.fac`,
+    or a loop helper's guaranteed at return, `HCert.fas`, which the items do not read)."""
+    return k in HEAPC or k in fac_fns()
+
+
+_FAC = []
+
+
+def fac_fns():
+    """The functions whose certificate names frame run cells at calls or reads (`HCert.fac`, `far`), and the loop
+    helpers whose certificate names frame run cells at return (`HCert.fas`)."""
+    if not _FAC:
+        _FAC.append({k for R, loop in results() for k in R
+                     if getattr(R[k].get('cert'), 'fac', None) or getattr(R[k].get('cert'), 'far', None) or
+                     loop and getattr(R[k].get('cert'), 'fas', None)})
+    return _FAC[0]
 
 
 import fnrules  # noqa: E402
 # (`opening_first`'s specializations)
 HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`): its stored run's windows"
               for k in fnrules.shapes('opening_first')})
+# (`level_positions`' specializations: their squeeze rows' sponge cells, `8` on)
+HEAPC.update({k: "a pointer run's needed offsets not from `0` (`rngOf`): a squeeze row's sponge cells"
+              for k in fnrules.shapes('level_positions')})
+# (the records carrying a sponge pointer, the sponge's cells `8` on: the GKR layers', the Keccak layers' rounds',
+# `verify_keccak`'s rounds', `aggregate_claims`' pending records, and the functions passing them on)
+HEAPC.update({k + s: "a pointer run's needed offsets not from `0` (`rngOf`): a record's sponge cells"
+              for f, ss in (('gkr_layer', ('', '_loop0')), ('gkr_layers', ('', '_loop0')), ('gkr_last_layers', ('',)),
+                            ('keccak_layer', ('', '_loop0', '_loop1')), ('verify_keccak', ('_loop0',)),
+                            ('aggregate_claims', ('', '_loop0')))
+              for k in fnrules.names(f) for s in ss})
 
 # while a function of `DISPL` is walked: its top-level dispatches as matches
 DISP_ON = False
@@ -1258,6 +1282,8 @@ class Gen:
         if vps:
             raise Unsup('disp-vp')
         abs_, i = C.abHead(ws, i)
+        if C.apHead(ws, i)[0]:
+            raise Unsup('disp-abp')
         if any(b[1] != 0 or b[4] != 1 or b[3][0] or b[3][1] >= M20 for b in abs_):
             raise Unsup('disp-abx')
         blk_rows = {}                   # block index -> per arm (row, start, end)
@@ -2033,7 +2059,9 @@ def chunks_of(path, k, n):
     pack = os.path.basename(os.path.dirname(path))
     for m in re.findall(rf'^public import LeanVM\.Guest\.Pack\.«?{re.escape(pack)}»?\.(\w+)$', text, re.M):
         sec += section(os.path.join(os.path.dirname(path), m + '.lean'))[1]
-    cs = re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec)
+    # in the body's order, whatever the order of the modules that define them
+    cs = sorted(re.findall(r'statements (\d+) to (\d+) of the body\. -/\nnoncomputable def (c\d+) ', sec),
+                key=lambda c: int(c[0]))
     assert [c for _, _, c in cs] == body.group(1).split(', '), k
     assert int(cs[-1][1]) + 1 == n, k
     return [(f'core.{c}', int(lo), int(hi) - int(lo) + 1) for lo, hi, c in cs]

@@ -107,7 +107,7 @@ theorem runsG_of_runId {α : Type} {p : VerifierProgram α} (hp : NoCommit p) {s
     (h : runId p ⟨sp, T, O, R⟩ = some (a, t)) :
     ∃ xs, T = xs ++ t.stream ∧ t.openings = O ∧ t.roots = R ∧
       Tables.RunsG p s g xs a (Tables.fsOfT t.sponge) t.sponge.ground := by
-  have hT := Tables.runT_of_runId p ⟨s, g, T, O, R⟩ sp hs a t h
+  obtain ⟨s', hT, hcar⟩ := Tables.runT_of_runId p ⟨s, g, T, O, R⟩ sp hs a t h
   obtain ⟨hR, hO, hany⟩ := NoCommitA.runT_any p ((noCommit_iff _).1 hp) _ a _ hT
   obtain ⟨pre, opre, hs1, ho1, hf⟩ := Tables.runT_frame p _ a _ hT
   simp only at hR hO hs1 ho1
@@ -122,7 +122,7 @@ theorem runsG_of_runId {α : Type} {p : VerifierProgram α} (hp : NoCommit p) {s
   obtain ⟨-, -, e2⟩ := NoCommitA.runT_any p ((noCommit_iff _).1 hp) _ a _ e1
   have e3 := e2 os roots
   obtain ⟨sp', hc, hr⟩ := Tables.runId_of_runT p _ sp2 hs2 a _ e3
-  exact ⟨sp', hc, hr⟩
+  exact ⟨sp', ⟨hc.1.trans hcar.1.symm, hc.2.1.trans hcar.2.1.symm, hc.2.2⟩, hr⟩
 
 /-! ## The primitives -/
 
@@ -246,21 +246,6 @@ theorem noCommit_gkrPhase (depth : ℕ) : NoCommit (Tables.gkrPhase depth) := by
   refine NoCommit.bind (noCommit_gkrLayers _ _) fun _ ↦ ?_
   nc
 
-theorem noCommit_mapM {γ β : Type} (f : γ → VerifierProgram β) (hf : ∀ a, NoCommit (f a)) :
-    ∀ l : List γ, NoCommit (l.mapM f)
-  | [] => noCommit_ret _
-  | a :: l => by
-    rw [List.mapM_cons]
-    exact NoCommit.bind (hf a) fun _ ↦ NoCommit.bind (noCommit_mapM f hf l) fun _ ↦ noCommit_ret _
-
-theorem noCommit_readTableEvaluations (table : Table) (point : List E) :
-    NoCommit (readTableEvaluations table point) := by
-  unfold readTableEvaluations
-  refine noCommit_mapM _ (fun l ↦ ?_) _
-  split
-  · exact noCommit_readE
-  · exact noCommit_ret _
-
 theorem noCommit_tableTerms (cP fP point : List E) :
     ∀ (rows : List (Table × ℕ × List Form × E)) (cursor : ℕ) (final : E)
       (claims : List ColumnClaim), NoCommit (tableTermsClaims cP fP point rows cursor final claims)
@@ -268,7 +253,7 @@ theorem noCommit_tableTerms (cP fP point : List E) :
   | (table, height, forms, weight) :: rest, cursor, final, claims => by
     unfold tableTermsClaims
     simp only [VerifierProgram.bind_eq]
-    exact NoCommit.bind (noCommit_readTableEvaluations _ _) fun _ ↦
+    exact NoCommit.bind (noCommit_readN _) fun _ ↦
       noCommit_tableTerms cP fP point rest _ _ _
 
 theorem noCommit_tablePhase (layout : Layout) (bus : BusResult) :
@@ -370,13 +355,10 @@ theorem noCommit_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : 
   refine NoCommit.bind (noCommit_readN _) fun _ ↦ ?_
   nc
 
-theorem noCommit_verifyShift (tau out input prev : List E) :
-    NoCommit (verifyShift tau out input prev) := by
-  unfold verifyShift
+theorem noCommit_keccakClaims (out input : List E) : NoCommit (keccakClaims out input) := by
+  unfold keccakClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_sampleN _) fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_sumcheck _ _ _) fun _ ↦ ?_
-  refine NoCommit.bind noCommit_readE fun _ ↦ ?_
   nc
 
 theorem noCommit_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
@@ -384,7 +366,7 @@ theorem noCommit_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim)
   unfold keccakPhaseClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   refine NoCommit.bind (noCommit_require _) fun _ ↦ ?_
-  refine NoCommit.bind (noCommit_verifyShift _ _ _ _) fun _ ↦ ?_
+  refine NoCommit.bind (noCommit_keccakClaims _ _) fun _ ↦ ?_
   refine NoCommit.bind (noCommit_verifyKeccak _ _ _ _) fun _ ↦ ?_
   nc
 

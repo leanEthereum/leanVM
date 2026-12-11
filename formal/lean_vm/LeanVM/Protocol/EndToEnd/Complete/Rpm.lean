@@ -98,7 +98,7 @@ private theorem proveThenVerify_valid {c : CompletenessChoice}
           (stackOf c.program (traceSizes c.program c.input c.execution)
             (traceWitness c.program c.input c.execution))) (2 ^ 35) >>=
         verifierWithHash callKeccak256 callKeccakF1600 c.program c.input := by
-  rw [proveThenVerify, proverWithHash, prove_eq_honestComp hv.runsToFinal hcap hρ, ← honestComp_eq_getD]
+  rw [proveThenVerify, proverWithHash, prove_eq_honestComp hv hcap hρ, ← honestComp_eq_getD]
 
 /-- On every choice, the honest prover then the verifier: the verifier on the empty proof, or the
 specification's honest prover at a child's witness then the verifier. -/
@@ -141,7 +141,7 @@ private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
 private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
     IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 35)) := by
   have hV : ∀ proof, IsTotalQueryBound
-      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13780 := by
+      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13776 := by
     intro proof
     have h := isTotalQueryBound_leanVm (bytecodeWords c.program) (publicInputDigest c.input) proof
     rwa [leanVmQueryBound_eq, ← verifier_eq] at h
@@ -257,7 +257,7 @@ theorem completeness_holds_vcv : CompletenessVcv := by
       rw [proveThenVerify_valid hc.1 hc.2.1 hc.2.2, simulateQ_bind] at hrej
       obtain ⟨π, hπ, hrej⟩ := Option.bind_eq_some_iff.mp hrej
       rw [verifier_eq] at hrej
-      exact one_le_powPot_at (Prover.childFor_trace hc.1.runsToFinal hc.2.1 hc.2.2).1 (by norm_num)
+      exact one_le_powPot_at (Prover.childFor_trace hc.1 hc.2.1 hc.2.2).1 (by norm_num)
         (by norm_num) hπ hrej
   rw [← hE, ← prEvent_map, ← romStep_eq] at h3
   exact h1.trans (h2.trans ((add_le_add h3 le_rfl).trans (completenessErrors_le Q)))

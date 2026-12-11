@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreData
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Facts.Guest
+public import LeanVM.Guest.JumpTable
 public import LeanVM.Guest.Memory
 import LeanVM.Facts.CommittedSize
 import Mathlib.Tactic.NormNum
@@ -75,7 +76,7 @@ def sizeOf (words : ℕ) (instrs : Opcode → ℕ) : ℕ :=
   let keccakHeight : ℕ := 2 ^ max (Nat.clog 2 (instrs .keccak)) 9
   3 * 2 ^ Memory.logMem words + 2 ^ guestProgram.logSize +
     13 * height .xor + 13 * height .mulNative + 7 * height .setConstant + 14 * height .deref +
-    14 * height .jump + 29 * keccakHeight + 2 ^ 6 * keccakHeight
+    14 * height .jump + 33 * keccakHeight + 2 ^ 6 * keccakHeight
 
 /-- The committed size of a run within the budget at the work `u`. -/
 def Budget.size (b : Budget) (u : Work) : ℕ := sizeOf (b.words.eval u) fun op ↦ (b.instrs op).eval u
@@ -108,10 +109,9 @@ theorem words_le_of_size {b : Budget} {u : Work} (h : b.size u ≤ 2 ^ 30) :
   omega
 
 /-- The committed size of a run on `2^logMem n` words is `sizeOf n` at its counts. -/
-theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (steps : ℕ)
-    (vs : List (Registers K × Vector UInt8 18)) :
-    (⟨_, L, steps, vs⟩ : Execution guestProgram).committedSize =
-      sizeOf n (⟨_, L, steps, vs⟩ : Execution guestProgram).opcodeCount := by
+theorem committedSize_eq_sizeOf {n : ℕ} (L : MemoryImage (Memory.logMem n)) (steps : ℕ) :
+    (⟨_, L, steps⟩ : Execution guestProgram).committedSize =
+      sizeOf n (⟨_, L, steps⟩ : Execution guestProgram).opcodeCount := by
   simp only [Execution.committedSize_eq_clog, sizeOf]
 
 end

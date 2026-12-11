@@ -1,14 +1,17 @@
 module
 
 public import LeanVM.Prover.ExecuteCompleteOp
+public import LeanVM.Prover.ExecuteKeccak
 import Mathlib.Data.List.Forall2
+import Mathlib.Tactic.NormNum
 
 /-!
 # The executor's `KECCAK` is complete
 
-`keccak_complete`: a `KECCAK` meeting `KeccakModed` (the cells it reads written, its hinted value
-taken, its input formed, its writes `M`'s) succeeds and moves to the next instruction
-(`keccak_eq`, the converse of `keccak_ok`).
+`keccak_complete`: with its seventeen cells written, the executor's `KECCAK` reads the reference's
+cells, forms the reference's input, writes the reference's output cells, which the reference's
+reads fix (a placed write's other bytes by `KeccakPlacedOk`), and moves to the next instruction. The
+permutation's value is never evaluated.
 -/
 
 namespace LeanVM.Prover.Exec
@@ -36,140 +39,132 @@ theorem Agree.putList {M : ℕ → E} :
     obtain ⟨m2, e2, h2, le2⟩ := Agree.putList l m1 h1 fun y hy ↦ hl y (List.mem_cons_of_mem _ hy)
     exact ⟨m2, by rw [List.foldlM_cons, e1, ok_bind]; exact e2, h2, Mem.le_trans le1 le2⟩
 
-/-! ## `KECCAK` -/
-
-/-- A `KECCAK`'s memory step: its writes, then its cells covered. -/
-theorem withMem_keccak {s : St} {m0 : Mem} {W : List (ℕ × E)} {L : List ℕ} {m1 : Mem}
-    (h0 : s.mem = m0) (h1 : W.foldlM (fun m x ↦ m.put x.1 x.2) m0 = .ok m1) :
-    s.withMem (fun m ↦ do
-      let m ← W.foldlM (fun m x ↦ m.put x.1 x.2) m
-      pure (L.foldl Mem.ensure m)) = .ok { s with mem := L.foldl Mem.ensure m1 } := by
-  apply St.withMem_eq
-  rw [h0, h1, ok_bind]
-  rfl
-
-/-- **A `KECCAK` step succeeds** from its parts: the converse of `keccak_ok`. -/
-theorem keccak_eq {C : Ctx} {s : St} {ins : Array ℕ} {out : ℕ} {imm : K} {f : KeccakFlags}
-    {cells : Fin 13 → E} {output : KeccakState} {m1 : Mem}
-    (hcu : ∀ c, f.unread c = false → kCell s.fp ins c < maxCells)
-    (hget : ∀ c, f.unread c = false → s.mem.get (kCell s.fp ins c) = some (cells c))
-    (hskip : ∀ c, f.unread c = true → cells c = 0)
-    (hfree : f.free = true → (kHint f s.free).isSome = true)
-    (hout : kOutput cells imm f (kFree f s.free) = some output)
-    (hall : ∀ c ∈ (kWrites s.mem s.fp out f output).map (·.1), c < maxCells)
-    (hbase : s.fp + out < maxCells)
-    (hm1 : (kWrites s.mem s.fp out f output).foldlM (fun m x ↦ m.put x.1 x.2) s.mem = .ok m1) :
-    runOp C s (.keccak ins out imm f) = .ok { s with
-        mem := (kReads s.fp ins f ++ (kWrites s.mem s.fp out f output).map (·.1)).foldl Mem.ensure m1
-        pc := s.pc + 1
-        keccakFree := if f.free then s.keccakFree.push (s.pc, s.fp, kFree f s.free) else s.keccakFree
-        free := if f.free then none else s.free } := by
-  have hin : (List.finRange 13).mapM (fun c ↦
-      if f.unread c then pure (0, 0) else do
-        let cell ← cellAt s.fp (ins.getD c.val 0)
-        pure (cell, ← s.mem.read cell)) =
-      .ok ((List.finRange 13).map fun c ↦
-        if f.unread c then (0, 0) else (kCell s.fp ins c, cells c)) :=
-    exMapM_eq _ fun c _ ↦ by
-      cases hs : f.unread c
-      · simp only [Bool.false_eq_true, ↓reduceIte]
-        rw [cellAt_eq (hcu c hs), ok_bind]
-        have h := hget c hs
-        unfold kCell at h
-        unfold Mem.read; rw [h]; rfl
-      · rfl
-  have hcell : ∀ c : Fin 13,
-      (if f.unread c then ((0 : ℕ), (0 : E)) else (kCell s.fp ins c, cells c)).2 = cells c :=
-    fun c ↦ by
-      split
-      · rename_i h; exact (hskip c h).symm
-      · rfl
-  have hcf : (fun c : Fin 13 ↦ (((List.finRange 13).map fun c ↦
-      if f.unread c then ((0 : ℕ), (0 : E)) else (kCell s.fp ins c, cells c)).getD c.val
-        (0, 0)).2) = cells := funext fun c ↦ by simpa [List.getD_eq_getElem?_getD] using hcell c
-  have hno : ∀ c : Fin 13, f.unread c = false → (((List.finRange 13).map fun c ↦
-      if f.unread c then ((0 : ℕ), (0 : E)) else (kCell s.fp ins c, cells c)).getD c.val
-        (0, 0)).1 = kCell s.fp ins c := fun c hc ↦ by simp [List.getD_eq_getElem?_getD, hc]
-  obtain ⟨inp, hinp, rfl⟩ : ∃ inp, keccakInput f cells imm (kFree f s.free).toList = some inp ∧
-      keccakF1600 inp = output := by simpa [kOutput] using hout
-  have hn1 : f.st = false → f.sw.isSome = true ∨ f.w1 = true →
-      cellAt s.fp (out + 1) = .ok (s.fp + (out + 1)) :=
-    fun hst h ↦ cellAt_eq (hall _ (by
-      unfold kWrites
-      rcases hsw : f.sw with _ | c
-      · simp only [hsw, Option.isSome_none, Bool.false_eq_true, false_or] at h
-        simp [hst, h]
-      · simp [hst]))
-  have hstw : f.st = true → (List.finRange 13).mapM (fun c ↦ do
-      pure (← cellAt s.fp (out + c.val), cellsOfState (keccakF1600 inp) f.outOdd c)) =
-      .ok ((List.finRange 13).map fun c ↦
-        (s.fp + (out + c.val), cellsOfState (keccakF1600 inp) f.outOdd c)) :=
-    fun hst ↦ exMapM_eq _ fun c _ ↦ by
-      rw [cellAt_eq (hall _ (by simp [kWrites, hst])), ok_bind]
-      rfl
-  obtain ⟨a, b, v, hv1, hv2, hv4, hv3⟩ : ∃ a b v, kFree f s.free = v ∧
-      (f.free = true → s.free = some (a, b)) ∧
-      (f.free = true → hintedValue a b (if f.enc then 4 else 18) = some v) ∧
-      (f.free = false → v = Vector.replicate 18 0) := by
-    cases h : f.free
-    · exact ⟨0, 0, _, rfl, by simp, by simp, fun _ ↦ by simp [kFree, h]⟩
-    · obtain ⟨w, hw⟩ := Option.isSome_iff_exists.mp (hfree h)
-      obtain ⟨⟨a, b⟩, hab, hv⟩ := Option.bind_eq_some_iff.mp hw
-      exact ⟨a, b, w, by simp [kFree, h, hw], fun _ ↦ hab, fun _ ↦ hv, by simp⟩
-  rw [hv1] at hinp ⊢
-  cases hf : f.free <;> cases hst : f.st <;> rcases hsw : f.sw with _ | c <;> cases h1 : f.w1 <;>
-    simp only [kWrites, hst, hsw, h1, Bool.false_eq_true, ↓reduceIte] at hm1
-  all_goals try rw [hv3 hf] at hinp
-  all_goals
-    simp only [runOp, hf, hst, hsw, h1, Bool.false_eq_true, ↓reduceIte, ok_bind, hin, hcf,
-      hv2, hv4, pure_bind', cellAt_eq hbase, hn1, hstw, Option.isSome_some, true_or, or_true,
-      hinp]
-  all_goals
-    first
-      | erw [withMem_keccak (s := s) rfl hm1, ok_bind]
-      | erw [withMem_keccak (s := { s with free := none }) rfl hm1, ok_bind]
-    simp only [kReads_eq hno, kWrites, hst, hsw, h1, Bool.false_eq_true, ↓reduceIte,
-      List.append_nil]
-    rfl
+/-- Reading the seventeen cells reads each one. -/
+theorem readCells_some {read : K → Option E} {fp : K} {offset : Fin 17 → K} {f : Fin 17 → E}
+    (h : readCells read fp offset = some f) (c : Fin 17) : read (fp * offset c) = some (f c) := by
+  have key : ∀ (l : List (Fin 17)) (F : Fin 17 → E), l.foldr (fun (c : Fin 17)
+      (acc : Option (Fin 17 → E)) ↦ do
+        let v ← read (fp * offset c)
+        let rest ← acc
+        pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ (0 : E)) = some F →
+      ∀ c ∈ l, read (fp * offset c) = some (F c) := by
+    intro l
+    induction l with
+    | nil => simp
+    | cons c l ih =>
+      intro F hF c' hc'
+      simp only [List.foldr_cons, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
+        Option.some.injEq] at hF
+      obtain ⟨v, hv, rest, hrest, rfl⟩ := hF
+      by_cases hc : c' = c
+      · subst hc; simpa using hv
+      · simp only [hc, ↓reduceIte]
+        exact ih rest hrest c' (by simpa [hc] using hc')
+  exact key _ f h c (List.mem_finRange c)
 
 theorem Agree.written_lt {m : Mem} {M : ℕ → E} (h : Agree m M) {c : ℕ} (hw : m.written c = true) :
     c < maxCells :=
   lt_of_lt_of_le (h.wf.get_lt (Mem.get_of_written hw).choose_spec) h.used
 
-/-- **A `KECCAK` completes** where `KeccakModed` holds. -/
-theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
-    {fr : Registers K → Vector UInt8 18} {r' : Registers K}
-    {om : Vector K 6} {orun ob8 ocap oout : K} {ins : Array ℕ} {out : ℕ} {imm : K}
-    {f : KeccakFlags} (hs : Fine M s) (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30)
-    (hnext : NextOk C r')
-    (hex : executeWith rd fr ⟨g ^ s.pc, g ^ s.fp⟩ (.keccak om orun ob8 ocap oout imm f) = some r')
-    (hmo : OpModed M s (.keccak ins out imm f)) :
-    ∃ s', runOp C s (.keccak ins out imm f) = .ok s' ∧ OpDone C M s s' r' := by
+/-- **A `KECCAK` completes** where its cells are written and its placed write keeps `M`'s
+bytes. -/
+theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
+    {om : Vector K 4} {otail ob8 ocap : K} {ox : Vector K 2} {f : KeccakFlags} {L : List ℕ}
+    {out : ℕ} (hs : Fine M s) (hrd : RefRd rd M)
+    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakCellOffset om otail ob8 ocap ox c)
+      (List.finRange 17) L)
+    (hsm : OpSmall (.keccak L.toArray out f))
+    (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')
+    (hex : executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ (.keccak om otail ob8 ocap (g ^ out) ox f) = some r')
+    (hmo : OpModed M s (.keccak L.toArray out f)) :
+    ∃ s', runOp C s (.keccak L.toArray out f) = .ok s' ∧ OpDone C M s s' r' := by
   have hr := executeWith_keccak_next hex
-  simp only [OpModed, KeccakModed] at hmo
-  obtain ⟨hw, hfree, hbase, O, hout, hwr⟩ := hmo
-  have hget : ∀ c, f.unread c = false →
-      s.mem.get (kCell s.fp ins c) = some (kCells M s.fp ins f c) := fun c hc ↦ by
-    simp only [kCells, hc, Bool.false_eq_true, ↓reduceIte]
-    exact Mem.read_ok (hs.agree.read (hw c hc))
-  have hcu : ∀ c, f.unread c = false → kCell s.fp ins c < maxCells := fun c hc ↦
-    hs.agree.written_lt (hw c hc)
-  have hskip : ∀ c, f.unread c = true → kCells M s.fp ins f c = 0 := fun c hc ↦ by
-    simp [kCells, hc]
+  simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
+  obtain ⟨inp, hinp, input, hinput, hw⟩ := hex
+  generalize hO : keccakF1600 input = O at hw
+  obtain ⟨hsmI, hsmO⟩ := hsm
+  obtain ⟨hmoI, hplace⟩ := hmo
+  have hsmI' : ∀ i ∈ L, i < 2 ^ 28 := fun i hi ↦ hsmI i (by simpa using hi)
+  have hlL : L.length = 17 := by rw [← hL.length_eq, List.length_finRange]
+  have hmoI' : ∀ i ∈ L, s.mem.written (s.fp + i) = true := fun i hi ↦ by
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
+    have := hmoI ⟨j, by rw [← hlL]; exact hj⟩
+    simpa [kCell, Array.getD_eq_getD_getElem?, hj] using this
+  have hin : ∀ (j : ℕ) (hj : j < 17), s.fp + L[j]'(by rw [hlL]; exact hj) < maxCells ∧
+      M (s.fp + L[j]'(by rw [hlL]; exact hj)) = inp ⟨j, hj⟩ := by
+    intro j hj
+    have h1 := forall₂_getElem hL (i := j) (by simpa using hj) (by rw [hlL]; exact hj)
+    simp only [List.getElem_finRange, Fin.cast_mk] at h1
+    have h2 := readCells_some hinp ⟨j, hj⟩
+    rw [← h1] at h2
+    exact hrd.at hs.fp (hsmI' _ (List.getElem_mem _)) h2
+  have hcu : ∀ i ∈ L, s.fp + i < maxCells := fun i hi ↦ by
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
+    exact (hin j (by rw [← hlL]; exact hj)).1
+  -- The output cells the reference reads: `M`'s, below `maxCells`.
+  have hrdo : ∀ k v, k < 2 ^ 28 → rd (g ^ s.fp * (g ^ k * g ^ out)) = some v →
+      s.fp + (out + k) < maxCells ∧ M (s.fp + (out + k)) = v := fun k v hk h ↦ by
+    rw [← pow_add, ← pow_add, Nat.add_comm k out] at h
+    exact hrd _ _ (by have := hs.fp; unfold maxCells at this; omega) h
+  have guard_of {p : Prop} [Decidable p] {u : Unit} (h : guard p = some u) : p := by
+    by_contra hp; simp [guard, hp] at h
+  obtain ⟨hwr, hbase⟩ : (∀ x ∈ kWrites s.mem s.fp out f O, x.1 < maxCells ∧ M x.1 = x.2) ∧
+      s.fp + out < maxCells := by
+    unfold kWrites
+    rcases hc : f.place with _ | c <;> simp only [hc, Option.bind_eq_some_iff] at hw ⊢
+    · obtain ⟨u, hu, -⟩ := hw
+      have hall := guard_of hu
+      have hw1 : 0 < f.written := by unfold KeccakFlagBits.written; split_ifs <;> omega
+      refine ⟨fun x hx ↦ ?_, ?_⟩
+      · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hx
+        have hk' := List.mem_range.mp hk
+        have hk13 := lt_of_lt_of_le hk' (kWritten_le f)
+        have hfin : (⟨k % 13, Nat.mod_lt _ (by decide)⟩ : Fin 13) = ⟨k, hk13⟩ :=
+          Fin.ext (Nat.mod_eq_of_lt hk13)
+        rw [hfin]
+        exact hrdo k _ (by omega) (hall ⟨k, hk13⟩ hk')
+      · have := (hrdo 0 _ (by norm_num) (hall ⟨0, by decide⟩ hw1)).1
+        rwa [Nat.add_zero] at this
+    · obtain ⟨a, ha, b, hb, u, hu, -⟩ := hw
+      have hv := guard_of hu
+      obtain ⟨hla, hma⟩ := hrdo 0 a (by norm_num) (by rw [pow_zero, one_mul]; exact ha)
+      obtain ⟨hlb, hmb⟩ := hrdo 1 b (by norm_num) (by rw [pow_one]; exact hb)
+      rw [Nat.add_zero] at hla hma
+      have hp := hplace c hc
+      have hcells := placedCells_placedBytes c hp.1 hp.2
+      rw [hma, hmb, hv] at hcells
+      refine ⟨?_, hla⟩
+      simp only [List.mem_cons, List.not_mem_nil, or_false]
+      rintro x (rfl | rfl)
+      · exact ⟨hla, by rw [hma, hcells]⟩
+      · exact ⟨hlb, by rw [hmb, hcells]⟩
+  have hcells : L.toArray.toList.mapM (cellAt s.fp) = .ok (L.map (s.fp + ·)) := by
+    rw [List.toList_toArray]
+    exact exMapM_eq L fun i hi ↦ cellAt_eq (hcu i hi)
+  have hwords : (L.map (s.fp + ·)).mapM s.mem.read = .ok ((L.map (s.fp + ·)).map M) := by
+    refine exMapM_eq _ fun c hc ↦ ?_
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hc
+    exact hs.agree.read (hmoI' i hi)
+  have hcell : (fun c : Fin 17 ↦ ((L.map (s.fp + ·)).map M).getD c.val 0) = inp := by
+    funext c
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [hlL]), Option.getD_some]
+    simp only [List.getElem_map]
+    exact (hin c.val c.isLt).2
   obtain ⟨m1, e1, h1, le1⟩ := hs.agree.putList _ s.mem hwr
-  have hall : ∀ c ∈ kReads s.fp ins f ++ (kWrites s.mem s.fp out f O).map (·.1), c < maxCells := by
-    intro c hc
-    simp only [List.mem_append, List.mem_map] at hc
-    rcases hc with hc | ⟨x, hx, rfl⟩
-    · obtain ⟨d, hd, rfl⟩ := List.mem_map.mp hc
-      exact hcu d (by simpa using (List.mem_filter.mp hd).2)
-    · exact (hwr x hx).1
-  have h3 := h1.foldl_ensure _ m1 hall
-  obtain ⟨le3, -⟩ := Mem.foldl_ensure (kReads s.fp ins f ++
-    (kWrites s.mem s.fp out f O).map (·.1)) m1 h1.wf
-  refine ⟨_, keccak_eq hcu hget hskip hfree hout (fun c hc ↦ hall c (List.mem_append_right _ hc))
-      hbase e1,
-    next_done ⟨h3, hs.dl, hs.small, hs.fp⟩ (Mem.le_trans le1 le3) rfl rfl rfl hr hnext hpc hsz⟩
+  have hall : ∀ c ∈ L.map (s.fp + ·), c < maxCells := fun c hc ↦ by
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hc; exact hcu i hi
+  have h2 := h1.foldl_ensure _ m1 hall
+  obtain ⟨le2, -⟩ := Mem.foldl_ensure (L.map (s.fp + ·)) m1 h1.wf
+  have hwrites := keccakMem_eq (s := s) (f := f) (output := O) (cells := L.map (s.fp + ·)) rfl
+    fun c hc ↦ by obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hc; exact (hwr x hx).1
+  refine ⟨{ s with mem := (L.map (s.fp + ·)).foldl Mem.ensure m1, pc := s.pc + 1 }, ?_,
+    next_done ⟨h2, hs.dl, hs.small, hs.fp⟩ (Mem.le_trans le1 le2) rfl rfl rfl hr hnext hpc hsz⟩
+  simp only [runOp]
+  rw [hcells, ok_bind, hwords, ok_bind, hcell, hinput]
+  dsimp only
+  rw [hO, cellAt_eq hbase, ok_bind,
+    St.withMem_eq (hwrites.trans (by rw [e1, ok_bind]; rfl)), ok_bind]
+  rfl
 
 end
 

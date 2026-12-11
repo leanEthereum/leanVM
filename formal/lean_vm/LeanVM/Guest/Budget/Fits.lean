@@ -11,6 +11,7 @@ public import LeanVM.Guest.Budget.ClosedN
 public import LeanVM.Guest.Count.Deployed
 import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.GuestConst
+public import Statement.Prover.Execute
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.Bytecode
@@ -24,8 +25,9 @@ is linear in the counts of `work`, each child charged at most at the largest ope
 (`deployedBvAt_le`, `childShape_le_childMax`). `DeployedLimits` caps the children, their claims, the
 raw signatures and the blob matrix's rows; the coverage table is `coverageSlots`
 (`B1.Main.planSlots_eq`), and the declared claims are at most it (`declared_le`, the
-sub-multisets of `SignatureClaimsHeld`). At the caps, the words are at most `2^26` and each opcode's instructions at most
-`2^instrLog op` (`words_le`, `instrs_le`), so the size is at most `2^30` (`size_le`) and the coverage
+sub-multisets of `SignatureClaimsHeld`). At the caps, the words are at most `2^25` (so the memory is `2^25` words) and each opcode's instructions at most
+`2^instrLog op` (`words_le`, `instrs_le`), so the size is at most `2^30` (`size_le`), the instructions within the executor's step limit
+(`steps_le`), and the coverage
 table below `2^23` (`GuestLimits.of_limits`), what the executor's completeness on the guest needs (`EndExec.execute_guest_complete`).
 -/
 
@@ -64,7 +66,7 @@ theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
 
 /-- The log of the bound on each opcode's instructions at the deployed limits' caps. -/
 def instrLog : Opcode → ℕ
-  | .xor => 23 | .mulNative => 24 | .setConstant => 23 | .deref => 24 | .jump => 21 | .keccak => 21
+  | .xor => 23 | .mulNative => 23 | .setConstant => 23 | .deref => 24 | .jump => 21 | .keccak => 22
 
 section
 
@@ -116,7 +118,7 @@ theorem declared_le (held : SignatureClaimsHeld s w) (hno : B1.Main.NoOther w) :
 
 /-- **The deployed budget's words at the caps**, a child charged at the largest arm. -/
 theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
-    (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ 26 := by
+    (Count.deployedWords deployedBvAt).eval (work s w) ≤ 2 ^ 25 := by
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held hlim.noOtherCells
   obtain ⟨d1, d2, d3⟩ := da_le hlim
   have := declared_le held hlim.noOtherCells; have := coverageSlots_le hlim
@@ -151,6 +153,20 @@ theorem size_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
   refine (End.sizeOf_mono (words_le hlim held) (instrs_le hlim held)).trans ?_
   simp only [End.sizeOf, Memory.logMem, instrLog, guest_logSize, Nat.clog_pow 2 _ (by norm_num)]
   norm_num
+
+/-- **The deployed budget's instructions at the caps are at most the executor's step limit**
+(`Prover.Exec.maxSteps`), each opcode's within `2^instrLog op`. -/
+theorem steps_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
+    (Count.deployedInstrs .xor).eval (work s w) + (Count.deployedInstrs .mulNative).eval (work s w) +
+      (Count.deployedInstrs .setConstant).eval (work s w) + (Count.deployedInstrs .deref).eval (work s w) +
+      (Count.deployedInstrs .jump).eval (work s w) + (Count.deployedInstrs .keccak).eval (work s w) ≤
+      Prover.Exec.maxSteps := by
+  have h1 := instrs_le hlim held .xor; have h2 := instrs_le hlim held .mulNative
+  have h3 := instrs_le hlim held .setConstant; have h4 := instrs_le hlim held .deref
+  have h5 := instrs_le hlim held .jump; have h6 := instrs_le hlim held .keccak
+  simp only [instrLog] at h1 h2 h3 h4 h5 h6
+  have hm : 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 24 + 2 ^ 21 + 2 ^ 22 ≤ Prover.Exec.maxSteps := by decide
+  omega
 
 /-- **A node within the deployed limits has its coverage table below `2^23`.** -/
 theorem _root_.LeanVM.Guest.GuestLimits.of_limits (hlim : DeployedLimitsB s w)

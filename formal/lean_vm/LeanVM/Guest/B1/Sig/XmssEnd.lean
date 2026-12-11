@@ -14,10 +14,10 @@ import LeanVM.Guest.B1.Sig.XmssLinksAll
 /-!
 # `verify_lean_xmss`, sound
 
-`verify_lean_xmss_sound`: `xSeg`, `verify_lean_xmss(signer)`'s statements in `main_loop2`, is sound
-(`verify_lean_xmss_sound_Spec`) for the claim's cells `xCs`, the rows' fit `XFits` and the signature
-`xSigOf` of the names' words `xMap.rho σ`: the link (`xmss_fwd`) makes the words satisfy `xmssRef`,
-whose meaning is `xmss_out`.
+`verify_lean_xmss_sound`: `xSeg`, `verify_lean_xmss(signer, tabs)`'s statements in `main_loop2`, is
+sound (`verify_lean_xmss_sound_Spec`) for the claim's cells `xCs` and the signature `xSigOf` of the
+names' words `xMap.rho σ`: the link (`xmss_fwd`) makes the words satisfy `xmssRef`, whose meaning is
+`xmssRef_out`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -28,15 +28,15 @@ public section
 
 /-- **`verify_lean_xmss` is sound.** -/
 theorem verify_lean_xmss_sound :
-    verify_lean_xmss_sound_Spec xSeg xSigner (fun σ => xCs (xMap.rho σ))
-      (fun _ σ vals => XFits (xMap.rho σ) vals) (fun σ vals => xSigOf (xMap.rho σ) vals) := by
+    verify_lean_xmss_sound_Spec xSeg xSigner xBb (fun σ => xCs (xMap.rho σ))
+      (fun σ => xSigOf (xMap.rho σ)) := by
   intro C rd σ rest next kret hb
   obtain ⟨hr, hs, hp⟩ := xmss_fwd hb
   have he : xMap.rho σ .signer = σ xSigner := hp (xSigner.idx, .signer) (List.mem_cons_self ..)
-  obtain ⟨hc, hv⟩ := xmss_out hs
-  refine ⟨hr, ?_, hv⟩
-  rw [← he]
-  exact hc
+  have hbb : xMap.rho σ .bb = σ xBb :=
+    hp (xBb.idx, .bb) (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+  obtain ⟨hc, hv⟩ := xmssRef_out hs
+  refine ⟨hr, he ▸ hc, fun pk m h hi hB => hv pk m h hi (hbb ▸ hB)⟩
 
 end
 end LeanVM.Guest.B1.Sig

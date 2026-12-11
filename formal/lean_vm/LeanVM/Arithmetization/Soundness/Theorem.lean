@@ -9,8 +9,6 @@ module
 public import LeanVM.Arithmetization.Soundness.Bus
 import LeanVM.Arithmetization.Soundness.MemChannel
 import LeanVM.Arithmetization.Soundness.BytecodeChannel
-import LeanVM.Arithmetization.Soundness.KeccakRow
-public import LeanVM.Protocol.Extraction.Hinted
 public import LeanVM.Arithmetization.Runs
 import LeanVM.Parameters.Field
 import Mathlib.Data.Nat.Init
@@ -31,22 +29,13 @@ edge. The edges never used are closed walks, about which nothing is claimed.
 **The rows are steps** (`opRecs_step`). For a row of the six tables, its constraints are
 `SatisfiedBy.constraints`, its assumptions the `KECCAK` validity's (`assumptions_of_keccakValid`),
 and the guarantees of its pulls the two lookup theorems (`mem_channel_sound`,
-`bytecode_guarantee`): Clean's instantiated soundness
-theorem (`Soundness.Rows`) makes the row execute an instruction its bytecode read encodes, the
-program's at the row's counter (`opRecs_bc_sound`).
-
-**The `KECCAK` table** (`opRecs_step_free`). A `KECCAK` row is bound to the image under the flags
-its flag word is (`keccak_row_bound`), and the program holds that `KECCAK` at its counter, so the
-row is a step under the hinted value its lanes carry (`keccak_row_exec`), whatever the other rows.
-The run reads, at each registers, the value of the table's first row with these registers
-(`Execution.keccakFreeAt`), itself such a step; a step's successor does not depend on the value. So
-every row, closed walks' included, is a step under the table's hinted values, and the walk
-decomposition applies to all of them.
+`bytecode_guarantee`): Clean's instantiated soundness theorem (`Soundness.Rows`) makes the row
+execute an instruction its bytecode read encodes, the program's at the row's counter
+(`opRecs_bc_sound`). A `KECCAK` row is a step as any other: its input is a function of the cells it
+reads and of its flags (`Soundness.KeccakRow`).
 
 ## Wrong readings excluded
 
-* The trace's hinted values are the witness's `KECCAK` table, its every row, not only the run's
-  steps: a value is read by registers, and every row with those registers is a step.
 * The run is extracted, not assumed: no hypothesis names a run, a step count or a reachable state.
 -/
 
@@ -59,13 +48,13 @@ open Air.Flat (Component EnsembleWitness)
 run from `s` to the final registers, the walk from `s` cut at its first visit of them; each step
 of the run is an edge. -/
 theorem exists_run_of_perm {α : Type*} {prog : LeanIsaProgram} {κ : ℕ} {L :
-    MemoryImage κ} {free : Registers K → Vector UInt8 18}
+    MemoryImage κ}
     (src dst : α → Registers K) (E : List α)
-    (hE : ∀ e ∈ E, step prog L free (src e) = some (dst e))
+    (hE : ∀ e ∈ E, step prog L (src e) = some (dst e))
     (s : Registers K) (hbal : (s :: E.map dst).Perm (Registers.final prog :: E.map src)) :
-    ∃ n, run prog L free n s = some (Registers.final prog) ∧
-      ∀ k < n, ∃ e ∈ E, run prog L free k s = some (src e) ∧
-        run prog L free (k + 1) s = some (dst e) := by
+    ∃ n, run prog L n s = some (Registers.final prog) ∧
+      ∀ k < n, ∃ e ∈ E, run prog L k s = some (src e) ∧
+        run prog L (k + 1) s = some (dst e) := by
   induction hlen : E.length using Nat.strong_induction_on generalizing E s with
   | _ len ih =>
     by_cases hs : s = Registers.final prog
@@ -87,7 +76,7 @@ theorem exists_run_of_perm {α : Type*} {prog : LeanIsaProgram} {κ : ℕ} {L :
         rw [List.map_append, List.map_cons, hse, List.map_append]
         exact (List.Perm.cons _ List.perm_middle).trans (List.Perm.swap _ _ _)
       exact (h1.symm.trans (hbal.trans h2)).cons_inv
-    have hE' : ∀ e' ∈ l₁ ++ l₂, step prog L free (src e') = some (dst e') :=
+    have hE' : ∀ e' ∈ l₁ ++ l₂, step prog L (src e') = some (dst e') :=
       fun e' he' ↦ hE e' (by
         rcases List.mem_append.mp he' with h | h
         · exact List.mem_append_left _ h
@@ -96,7 +85,7 @@ theorem exists_run_of_perm {α : Type*} {prog : LeanIsaProgram} {κ : ℕ} {L :
       (dst e) hbal' rfl
     have hstep := hE e he
     rw [hse] at hstep
-    have hrun : ∀ k, run prog L free (k + 1) s = run prog L free k (dst e) := fun k ↦ by
+    have hrun : ∀ k, run prog L (k + 1) s = run prog L k (dst e) := fun k ↦ by
       rw [run_succ_of_ne_final hs, hstep]; rfl
     refine ⟨n + 1, by rw [hrun]; exact hn, fun k hk ↦ ?_⟩
     rcases k with _ | k
@@ -151,29 +140,26 @@ theorem opRecs_guarantees (h : SatisfiedByB prog input w) (hA : w.Assumptions)
   · exact fun _ ↦ hc _ _ _
 
 /-- **Every row of the six tables is a step of the program** over the image the data names, from
-its pulled state to its pushed state, whatever the hinted values, unless the program holds a
-`KECCAK` at its counter (`keccak_rows_step`); its counter is a slot `g^k` of the program, and
-unless the program holds a `JUMP` there the successor is the fall-through. -/
+its pulled state to its pushed state; its counter is a slot `g^k` of the program, and unless the
+program holds a `JUMP` there the successor is the fall-through. -/
 theorem opRecs_step (h : SatisfiedByB prog input w) (hA : w.Assumptions)
     {f : Air.Flat.Table K × Array K → RowRec}
     (hf : OpRecs w f) {p : Air.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
     ∃ k : Fin (2 ^ prog.logSize), (f p).pc = addressOfIndex k ∧
-      ((prog.instructions k).opcode ≠ .keccak → ∀ free,
-        step prog (imageOf w.data).2 free (f p).src = some (f p).next) ∧
+      step prog (imageOf w.data).2 (f p).src = some (f p).next ∧
       ((prog.instructions k).opcode ≠ .jump → (f p).next = ⟨g * (f p).pc, (f p).fp⟩) := by
   obtain ⟨ht, hrow⟩ := mem_opPairs hp
   have ht' := List.mem_of_mem_take ht
   have ha := p.1.circuitAssumptions_of_assumptions (hA p.1 ht') p.2 hrow
   have hc := h.constraints p.1 ht' p.2 hrow
-  obtain ⟨ins, he, hexec, hnj⟩ := (hf p hp).2.2.2.2.2.1 ha hc (opRecs_guarantees h hA hf hp)
+  obtain ⟨ins, he, hexec, hnj⟩ := (hf p hp).2.2.2.2.2 ha hc (opRecs_guarantees h hA hf hp)
   obtain ⟨k, hpc, hek⟩ := opRecs_bc_sound h hf hp
   have hins : prog.instructions k = ins := entry_injective (hek.symm.trans he)
-  refine ⟨k, hpc, fun hk free ↦ ?_, fun hj ↦ hnj (hins ▸ hj)⟩
+  refine ⟨k, hpc, ?_, fun hj ↦ hnj (hins ▸ hj)⟩
   have hfetch : prog.fetch (f p).src.pc = some ins := by
     rw [show (f p).src.pc = (f p).pc from rfl, hpc, LeanIsaProgram.fetch_gpow, hins]
-  rw [step_of_fetch_eq_some hfetch, execute,
-    executeWith_free_irrel _ free noHint _ (hins ▸ hk)]
-  exact hexec (hins ▸ hk)
+  rw [step_of_fetch_eq_some hfetch]
+  exact hexec
 
 /-! ## The state pair -/
 
@@ -226,198 +212,15 @@ theorem statePull_eq (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Ar
   simp only [RowRec.chanOf_statePull, List.append_nil, flatMap_singleton_eq_map']
   rfl
 
-/-! ## The `KECCAK` table -/
-
-/-- The `KECCAK` table is the fifth of the six. -/
-theorem keccak_mem_take : tableAt w 5 ∈ w.tables.take 6 := by
-  have hlen : w.tables.length = 8 := w.same_length.symm
-  rw [List.mem_iff_getElem]
-  exact ⟨5, by rw [List.length_take, hlen]; decide, by simp [tableAt]⟩
-
-/-- A row of the `KECCAK` table is a row of `opPairs`. -/
-theorem keccak_mem_opPairs {row : Array K} (hrow : row ∈ keccakRows w) :
-    (tableAt w 5, row) ∈ opPairs w :=
-  List.mem_flatMap.mpr ⟨_, keccak_mem_take, List.mem_map_of_mem hrow⟩
-
-/-- The typed reading of a `KECCAK` row is its component's row input. -/
-theorem keccakRowAt_eq_rowInput (row : Array K) :
-    (opcodeComponent keccakTable).rowInput ((tableAt w 5).environment row) = keccakRowAt w row := by
-  have hd : (tableAt w 5).data = w.data := w.same_data _ (List.mem_of_mem_take keccak_mem_take)
-  simp only [Air.Flat.Table.environment, hd]
-  rfl
-
-/-- **What a row of the `KECCAK` table binds**: its flag word is a combination `f`'s and it is
-bound to the image under it, and the program holds the `KECCAK` of its operands, immediate and
-flags at its counter `g^k`. -/
-theorem keccak_row_facts (h : SatisfiedByB prog input w) (hA : w.Assumptions) {row : Array K}
-    (hrow : row ∈ keccakRows w) :
-    ∃ (f : KeccakFlags) (k : Fin (2 ^ prog.logSize)),
-      KeccakBindings (imageOf w.data).2 (keccakRowAt w row) f ∧
-      (keccakRowAt w row).fword = keccakFlagWord f ∧
-      (keccakRowAt w row).pc = addressOfIndex k ∧
-      prog.instructions k = .keccak (keccakRowAt w row).om (keccakRowAt w row).orun
-        (keccakRowAt w row).ob8 (keccakRowAt w row).ocap (keccakRowAt w row).oout
-        (keccakRowAt w row).imm f := by
-  obtain ⟨F, hF⟩ := exists_opRecs w
-  have hp := keccak_mem_opPairs hrow
-  have hc5 : (tableAt w 5).component = opcodeComponent keccakTable := tableAt_component w 5
-  have hc := h.constraints _ (List.mem_of_mem_take keccak_mem_take) row hrow
-  have ha := (tableAt w 5).circuitAssumptions_of_assumptions
-    (hA _ (List.mem_of_mem_take keccak_mem_take)) row hrow
-  have hg := opRecs_guarantees h hA hF hp
-  simp only at hg
-  rw [hc5] at hc hg ha
-  have hb := keccak_row_bound _ ha hc hg
-  rw [keccakRowAt_eq_rowInput, environment_data (List.mem_of_mem_take keccak_mem_take) row] at hb
-  obtain ⟨f, hfl, hbind⟩ := hb
-  obtain ⟨k, hpc, he⟩ := opRecs_bc_sound h hF hp
-  -- The record's bytecode pull is the row's.
-  have hbc := ((hF _ hp).1 BytecodePull.name).symm
-  simp only [hc5] at hbc
-  rw [keccak_sends_eq, keccakRowAt_eq_rowInput, RowRec.chanOf_bcPull, RowRec.chanOf_bcPull,
-    List.singleton_inj] at hbc
-  have hbc' := bcMsgOfTriple_injective (a₁ := ((F _).pc, (F _).rbc, (F _).e))
-    (a₂ := ((keccakRecOf (keccakRowAt w row)).pc, (keccakRecOf (keccakRowAt w row)).rbc,
-      (keccakRecOf (keccakRowAt w row)).e)) hbc
-  simp only [Prod.mk.injEq] at hbc'
-  obtain ⟨hpc', -, he'⟩ := hbc'
-  have hent := keccakRecOf_e (keccakRowAt w row) f hfl
-  refine ⟨f, k, hbind, hfl, ?_, entry_injective (he.symm.trans (he'.trans hent))⟩
-  exact (show (keccakRowAt w row).pc = (keccakRecOf (keccakRowAt w row)).pc from rfl).trans
-    (hpc'.symm.trans hpc)
-
-/-- A bit of a flag word, read as `hintedOffset` reads it, is its `wordBit`. -/
-theorem shiftBit_eq_wordBit (x : UInt64) {k : ℕ} (hk : k < 64) :
-    ((x >>> k.toUInt64) &&& 1 == 1) = wordBit x.toNat k := by
-  have hk64 : (k.toUInt64).toNat = k := by
-    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
-  have hb : (x >>> k.toUInt64 &&& 1).toNat = x.toNat / 2 ^ k % 2 := by
-    rw [UInt64.toNat_and, UInt64.toNat_shiftRight, hk64, Nat.mod_eq_of_lt (by omega),
-      Nat.shiftRight_eq_div_pow, UInt64.toNat_one, Nat.and_one_is_mod]
-  unfold wordBit
-  rw [Bool.eq_iff_iff, beq_iff_eq, decide_eq_true_iff, ← UInt64.toNat_inj, hb, UInt64.toNat_one]
-
-/-- **The hinted value of a row** read off its flag word and lanes (`hintedValueOf`) is the one
-its flags name (`keccakHint`). -/
-theorem hintedValueOf_eq (f : KeccakFlags) (L : KeccakState) :
-    Extraction.hintedValueOf (keccakFlagWord f).lane (Keccak.lane L) = keccakHint f.toKeccakFlagBits L := by
-  have hoff : Extraction.hintedOffset (keccakFlagWord f).lane = hintOffset f.toKeccakFlagBits := by
-    simp only [Extraction.hintedOffset, hintOffset, keccakFlagDig, keccakFlagStart, keccakFlagNodeR,
-      shiftBit_eq_wordBit _ (show 19 < 64 by decide), shiftBit_eq_wordBit _ (show 7 < 64 by decide),
-      shiftBit_eq_wordBit _ (show 10 < 64 by decide), wordBit_keccakFlagWord f (show 19 < 29 by decide),
-      wordBit_keccakFlagWord f (show 7 < 29 by decide), wordBit_keccakFlagWord f (show 10 < 29 by decide),
-      keccakFlagBit]
-  unfold Extraction.hintedValueOf keccakHint stateBytesAt
-  rw [hoff]
-  rfl
-
-/-- The hinted value of a row of the witness's `KECCAK` table: the one its flag word names, read off
-its lanes. -/
-def rowHint (r : KeccakRow K) : Vector UInt8 18 :=
-  Extraction.hintedValueOf r.fword.lane (Keccak.lane r.lanes)
-
-/-- **The hinted values of the witness's `KECCAK` table**: each row's registers with the hinted
-value its flag word and lanes name. -/
-def keccakFreeOfW (w : EnsembleWitness (leanIsaEnsemble prog κ)) :
-    List (Registers K × Vector UInt8 18) :=
-  (keccakRows w).map fun row ↦
-    (⟨(keccakRowAt w row).pc, (keccakRowAt w row).fp⟩, rowHint (keccakRowAt w row))
-
-/-- The execution of the image with the table's hinted values and no steps: the hinted values the
-run reads are its (`Execution.keccakFreeAt`). -/
-noncomputable def tableExecution (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Execution prog :=
-  ⟨(imageOf w.data).1, (imageOf w.data).2, 0, keccakFreeOfW w⟩
-
-/-- **Every row of the `KECCAK` table is a step under its own hinted value**: the `KECCAK` the
-program holds at its counter executes from its registers to the fall-through. -/
-theorem keccak_row_exec (h : SatisfiedByB prog input w) (hA : w.Assumptions) {row : Array K}
-    (hrow : row ∈ keccakRows w) (free : Registers K → Vector UInt8 18)
-    (hfree : free ⟨(keccakRowAt w row).pc, (keccakRowAt w row).fp⟩ = rowHint (keccakRowAt w row)) :
-    step prog (imageOf w.data).2 free ⟨(keccakRowAt w row).pc, (keccakRowAt w row).fp⟩ =
-      some (Registers.next ⟨(keccakRowAt w row).pc, (keccakRowAt w row).fp⟩) := by
-  obtain ⟨f, k, hb, hfl, hpc, hins⟩ := keccak_row_facts h hA hrow
-  have hv : KeccakRowValid (keccakRowAt w row) := by
-    have ha := (tableAt w 5).circuitAssumptions_of_assumptions
-      (hA _ (List.mem_of_mem_take keccak_mem_take)) row hrow
-    rw [tableAt_component] at ha
-    have e := keccakRowAt_eq_rowInput (w := w) row
-    exact e ▸ ha
-  have hfetch : prog.fetch (keccakRowAt w row).pc = some (.keccak (keccakRowAt w row).om
-      (keccakRowAt w row).orun (keccakRowAt w row).ob8 (keccakRowAt w row).ocap
-      (keccakRowAt w row).oout (keccakRowAt w row).imm f) := by
-    rw [hpc, LeanIsaProgram.fetch_gpow, hins]
-  rw [step_of_fetch_eq_some hfetch]
-  exact executeWith_keccak_of_row hb hfl hv free
-    (by rw [hfree, rowHint, hfl, hintedValueOf_eq])
-
-/-! ## The run's `KECCAK` steps -/
-
-/-- The first coordinate of an instruction's bus entry is its opcode's code. -/
-theorem busEntry_zero (ins : LeanIsaInstruction) : (busEntry ins)[0] = ins.opcode.busCode := by
-  cases ins <;> rfl
-
-/-- A run step at which the program holds a `KECCAK` is a row of the `KECCAK` table, its registers
-the row's counter and frame pointer. -/
-theorem keccak_step_row (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
-    (hf : OpRecs w f) {p : Air.Flat.Table K × Array K} (hp : p ∈ opPairs w) {ins : LeanIsaInstruction}
-    (hfetch : prog.fetch (f p).src.pc = some ins) (hk : ins.opcode = .keccak) :
-    p.2 ∈ keccakRows w ∧ (f p).src = ⟨(keccakRowAt w p.2).pc, (keccakRowAt w p.2).fp⟩ := by
-  obtain ⟨k, hpc, he⟩ := opRecs_bc_sound h hf hp
-  have hins : prog.instructions k = ins := by
-    rw [show (f p).src.pc = (f p).pc from rfl, hpc, LeanIsaProgram.fetch_gpow] at hfetch
-    exact Option.some.inj hfetch
-  have h5 : p.1 = tableAt w 5 := (hf p hp).2.2.2.2.2.2 (by rw [he, hins, busEntry_zero, hk])
-  obtain ⟨t, row⟩ := p
-  simp only at h5 ⊢
-  subst h5
-  refine ⟨(mem_opPairs hp).2, ?_⟩
-  have hs := ((hf _ hp).1 StatePull.name).symm
-  simp only at hs
-  have hc5 : (tableAt w 5).component = opcodeComponent keccakTable := tableAt_component w 5
-  rw [hc5, keccak_sends_eq, keccakRowAt_eq_rowInput, RowRec.chanOf_statePull,
-    RowRec.chanOf_statePull, List.singleton_inj] at hs
-  have := congrArg arrRegs hs
-  simp only [arrRegs_regsArr] at this
-  exact this.trans rfl
-
-/-- **Every row is a step under the table's hinted values** (`tableExecution`). A `KECCAK` row's
-registers are some row's in the table's list; the first such row's value is the one the run reads
-(`Execution.keccakFreeAt_mem`), and that row is a step under it (`keccak_row_exec`): the step
-depends on the registers and their value only, and moves to the fall-through. -/
-theorem opRecs_step_free (h : SatisfiedByB prog input w) (hA : w.Assumptions)
-    {f : Air.Flat.Table K × Array K → RowRec}
-    (hf : OpRecs w f) {p : Air.Flat.Table K × Array K} (hp : p ∈ opPairs w) :
-    step prog (imageOf w.data).2 (tableExecution w).keccakFreeAt (f p).src = some (f p).next := by
-  obtain ⟨k, hpc, hstep, hnj⟩ := opRecs_step h hA hf hp
-  by_cases hk : (prog.instructions k).opcode = .keccak
-  · have hfetch : prog.fetch (f p).src.pc = some (prog.instructions k) := by
-      rw [show (f p).src.pc = (f p).pc from rfl, hpc, LeanIsaProgram.fetch_gpow]
-    obtain ⟨hrow, hsrc⟩ := keccak_step_row h hf hp hfetch hk
-    rw [hnj (by rw [hk]; decide), show (⟨g * (f p).pc, (f p).fp⟩ : Registers K) =
-      Registers.next (f p).src from rfl]
-    -- The first entry for these registers is a row of the table.
-    have hmem : ((f p).src, rowHint (keccakRowAt w p.2)) ∈ (tableExecution w).keccakFree := by
-      rw [hsrc]
-      exact List.mem_map_of_mem hrow
-    obtain ⟨row, hrow', he⟩ := List.mem_map.mp ((tableExecution w).keccakFreeAt_mem hmem)
-    simp only [Prod.mk.injEq] at he
-    obtain ⟨hregs, hval⟩ := he
-    rw [← hregs]
-    exact keccak_row_exec h hA hrow' _ (by rw [hregs]; exact hval.symm)
-  · exact hstep hk _
-
 /-! ## The run -/
 
 /-- **The walk of a satisfying witness**: records for its rows and a run from the initial to the
-final registers over the image the data names, under the table's hinted values, each of whose
-steps is a row. -/
+final registers over the image the data names, each of whose steps is a row. -/
 theorem exists_walk (h : SatisfiedByB prog input w) (hA : w.Assumptions) :
-    ∃ f, OpRecs w f ∧ ∃ n, run prog (imageOf w.data).2 (tableExecution w).keccakFreeAt n
-        Registers.initial = some (Registers.final prog) ∧
-      ∀ k < n, ∃ p ∈ opPairs w, run prog (imageOf w.data).2 (tableExecution w).keccakFreeAt k
-          Registers.initial = some (f p).src ∧
-        run prog (imageOf w.data).2 (tableExecution w).keccakFreeAt (k + 1) Registers.initial =
-          some (f p).next := by
+    ∃ f, OpRecs w f ∧ ∃ n, run prog (imageOf w.data).2 n Registers.initial =
+        some (Registers.final prog) ∧
+      ∀ k < n, ∃ p ∈ opPairs w, run prog (imageOf w.data).2 k Registers.initial = some (f p).src ∧
+        run prog (imageOf w.data).2 (k + 1) Registers.initial = some (f p).next := by
   obtain ⟨f, hf⟩ := exists_opRecs w
   refine ⟨f, hf, ?_⟩
   have hb := h.state_balanced
@@ -426,14 +229,13 @@ theorem exists_walk (h : SatisfiedByB prog input w) (hA : w.Assumptions) :
   have hperm := hb.map arrRegs
   simp only [List.map_cons, List.map_map, Function.comp_def, arrRegs_regsArr] at hperm
   exact exists_run_of_perm (fun p ↦ (f p).src) (fun p ↦ (f p).next) (opPairs w)
-    (fun p hp ↦ opRecs_step_free h hA hf hp) Registers.initial hperm
+    (fun p hp ↦ (opRecs_step h hA hf hp).choose_spec.2.1) Registers.initial hperm
 
 /-- **Specification Proposition 6.1**: a balanced state channel over rows that are steps contains a
 run from `(1, 1)` to `(g^(N_prog - 1), 1)`, cut at its first visit of the final state; the remaining
 rows are closed walks. -/
 theorem exists_run_of_balanced (h : SatisfiedBy prog input w) :
-    ∃ n, run prog (imageOf w.data).2 (tableExecution w).keccakFreeAt n Registers.initial =
-      some (Registers.final prog) := by
+    ∃ n, run prog (imageOf w.data).2 n Registers.initial = some (Registers.final prog) := by
   obtain ⟨-, -, n, hn, -⟩ := exists_walk h.toB (assumptions_of_keccakValid h.keccak_valid)
   exact ⟨n, hn⟩
 
@@ -441,36 +243,25 @@ theorem exists_run_of_balanced (h : SatisfiedBy prog input w) :
 
 /-- **Constraint soundness**. A witness satisfying the constraint statement on `input` represents a
 valid execution of the program on `input`: the trace is the image the data names, the run the
-state channel's balance contains, each of whose steps is a row of the witness, with the witness's
-`KECCAK` table's hinted values: its rows' counters and frame pointers in order, each with the
-hinted value its flag word and lanes name (`hintedValueOf`). -/
+state channel's balance contains, each of whose steps is a row of the witness. -/
 theorem constraintSoundness (h : SatisfiedBy prog input w) :
-    ∃ t, AssignmentRepresents w t ∧ ValidExecution prog input t ∧
-      t.keccakFree = (keccakRows w).map fun row ↦
-        (⟨(keccakRowAt w row).pc, (keccakRowAt w row).fp⟩,
-          Extraction.hintedValueOf (keccakRowAt w row).fword.lane
-            (Keccak.lane (keccakRowAt w row).lanes)) := by
+    ∃ t, AssignmentRepresents w t ∧ ValidExecution prog input t := by
   have hA := assumptions_of_keccakValid h.keccak_valid
   obtain ⟨f, hf, n, hn, hsteps⟩ := exists_walk h.toB hA
-  let t : Execution prog := ⟨(imageOf w.data).1, (imageOf w.data).2, n, keccakFreeOfW w⟩
-  have hv : run prog t.memory t.keccakFreeAt t.stepCount Registers.initial =
-      some (Registers.final prog) := hn
-  have hlen : t.keccakFree.length ≤ 2 ^ 30 := by
-    simp only [t, keccakFreeOfW, List.length_map]
-    exact h.caps.heights _ (List.mem_of_mem_take keccak_mem_take)
+  let t : Execution prog := ⟨(imageOf w.data).1, (imageOf w.data).2, n⟩
+  have hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog) := hn
   refine ⟨t, ⟨rfl, fun _ _ ↦ rfl, ?_⟩,
-    ⟨⟨h.caps.minLogMem_le, h.caps.le_maxLogMem, h.word0_eq, h.word1_eq⟩, hn, hlen⟩, rfl⟩
+    ⟨h.caps.minLogMem_le, h.caps.le_maxLogMem, h.word0_eq, h.word1_eq⟩, hn⟩
   intro k hk
   have hlen' : t.regs.length = n + 1 := Execution.regs_length hv
   have e : ∀ j (hj : j < t.regs.length), t.regs[j] = stateAt t j := fun j hj ↦ by
     rw [List.getElem_of_eq (regs_eq_map hv) hj]
     simp
   obtain ⟨p, hp, h1, h2⟩ := hsteps k (by omega)
-  have hfree : t.keccakFreeAt = (tableExecution w).keccakFreeAt := rfl
   have s1 : stateAt t k = (f p).src := by
-    rw [stateAt, hfree, show t.memory = (imageOf w.data).2 from rfl, h1, Option.getD_some]
+    rw [stateAt, show t.memory = (imageOf w.data).2 from rfl, h1, Option.getD_some]
   have s2 : stateAt t (k + 1) = (f p).next := by
-    rw [stateAt, hfree, show t.memory = (imageOf w.data).2 from rfl, h2, Option.getD_some]
+    rw [stateAt, show t.memory = (imageOf w.data).2 from rfl, h2, Option.getD_some]
   rw [e k (by omega), e (k + 1) hk, s1, s2]
   obtain ⟨ht, hrow⟩ := mem_opPairs hp
   refine ⟨p.1, List.mem_of_mem_take ht, p.2, hrow, ?_, ?_⟩

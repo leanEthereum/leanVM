@@ -422,14 +422,13 @@ theorem extractFL_eq (prog : LeanIsaProgram) (input : PublicInput)
   have hp := hk₁.fresh (t := tagPre) (by decide) (by decide) (hf₀ tagPre (by decide) (by decide))
   have hm := hk₁.fresh (t := tagMem) (by decide) (by decide) (hf₀ tagMem (by decide) (by decide))
   have hc := hk₁.fresh (t := tagCode) (by decide) (by decide) (hf₀ tagCode (by decide) (by decide))
-  have hf := hk₁.fresh (t := tagFree) (by decide) (by decide) (hf₀ tagFree (by decide) (by decide))
   have hs : ∀ seed, (⟨⟨seed, [], none⟩, π, []⟩ : ReplayState) = .of (startState π seed) :=
     fun _ ↦ rfl
   unfold extractFDL extractML
   simp only [fwdHIndexD_eq, ← hd₀]
-  generalize replayF0D qs (replayInitD d₀).1 (replayInitD d₀).2 = r at hF hS hW hH' hp hm hc hf
+  generalize replayF0D qs (replayInitD d₀).1 (replayInitD d₀).2 = r at hF hS hW hH' hp hm hc
   obtain ⟨d, n⟩ := r
-  dsimp only at hF hS hW hH' hp hm hc hf ⊢
+  dsimp only at hF hS hW hH' hp hm hc ⊢
   rw [seedHD_eq, hH', hF, bytecodeWordsF_eq]
   cases seedWithHash (keccak256With (m := Option) (fwdF (fwdIndex qs))) (RpmVcv.fwdF0 qs)
     (bytecodeWords prog) (publicInputDigest input) with
@@ -450,7 +449,7 @@ theorem extractFL_eq (prog : LeanIsaProgram) (input : PublicInput)
     | none => rfl
     | some tr =>
       simp only [Option.bind_some]
-      rw [finishFL_eq prog input qs hS hW hp hm hc hf _ _ _ _ _ hadm, finishLL_eq]
+      rw [finishFL_eq prog input qs hS hW hp hm hc _ _ _ _ _ hadm, finishLL_eq]
 
 end
 

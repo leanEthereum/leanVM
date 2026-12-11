@@ -1,34 +1,34 @@
 /-
   LeanVM.Guest.B1.Sig.XmssSig
 
-  What `verify_lean_xmss`'s soundness reads off its names: the claim's cells, the signature, and
-  the rows whose hinted values the signature takes.
+  What `verify_lean_xmss`'s soundness reads off its names: the claim's cells and the signature.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.XmssRef
+public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.Codeword
+public import LeanVM.Guest.B1.Sig.InterfaceP
 public import Statement.LeanVmGuest
+public import LeanVM.Guest.B1.Sig.XmssVerify
+public import LeanVM.Guest.B1.Sig.XmssRef
 
 /-!
 # The claim's cells and the signature of `verify_lean_xmss`
 
 The check reads its claim's eight hinted cells (`xCs`). A canonical claim's cells
 (`LeanXmssClaim.cells`) hold the key's parameter in cells `0` and `1` and the root in cells `3` and
-`4` at byte `4` (`xRootBytes`), where the path's top node writes it.
+`4` at byte `4`, where the path's top node writes it.
 
-A signature's values that the guest takes as `KeccakFree` hints are in no cell: each is the hinted
-value of one `KECCAK` row (`XSlot`: the randomizer, the start of each chain not at its top digit,
-each sibling of the path). Soundness holds for every value that fits its row (`CmdFits`: the row's
-command holds with that value), so a decoder may take each value from the step its instruction ran
-at (`Execution.keccakFreeAt`). A chain at digit `3` takes the stream's window, which the one-time key
-hashes.
+Every byte of the signature is a hinted word's (`xSigOf`): the leaf index the windows spell, the
+randomizer (`rand[0]`'s sixteen bytes, then `rand[1]` and `rand[2]` in the exponent), each chain's
+value (its hinted start in the arm its group's dispatch takes, or, at its top digit, its end in the
+key's grid), each sibling.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 open LeanVM.Protocol.KeccakHash
 
 @[expose] public section
@@ -44,87 +44,46 @@ noncomputable def xArm (ρ : XName → E) (g : ℕ) : ℕ := logG (ρ (.grp g)) 
 /-- Window `w`'s bits: the arm its dispatch takes. -/
 noncomputable def xWin (ρ : XName → E) (w : ℕ) : ℕ := logG (ρ (.win w)) 256
 
-/-- The leaf index the windows spell. -/
+/-- The leaf index the windows spell, window `w` its bits `8 w` to `8 w + 7`. -/
 noncomputable def xIdx (ρ : XName → E) : ℕ :=
   xWin ρ 0 + 2 ^ 8 * xWin ρ 1 + 2 ^ 16 * xWin ρ 2 + 2 ^ 24 * xWin ρ 3
 
-/-- Chain `i`'s digit: digit `i mod 4` of its group's byte, most significant first. -/
+/-- Chain `i`'s digit: digit `i mod 4` of its group's byte. -/
 noncomputable def xDigit (ρ : XName → E) (i : ℕ) : ℕ := byteDigit (xArm ρ (i / 4)) (i % 4)
 
-/-- Chain `i`'s first stream cell: its end lies at byte `40 + 18 i` of the stream, at byte
-`2 (i mod 8)` of the stream's cells `m` and `m + 1`. -/
-def xEndCell (i : ℕ) : ℕ := (48 + 18 * i) / 16 - 3
+/-- Chain `i`'s value: its end in the key's grid as the key's rows read it (`xGrid`: the hinted
+cells, and the edges the check builds) at its top digit, else its hinted start in its group's arm. -/
+noncomputable def xChainValue (ρ : XName → E) (i : ℕ) : List UInt8 :=
+  if xDigit ρ i = 3 then gridValue (fun k => (xGrid k).eval ρ) i
+  else slotValue (ρ (.cv i (xArm ρ (i / 4)) 0)) (ρ (.cv i (xArm ρ (i / 4)) 1))
 
-/-- Chain `i`'s end, the stream's window. -/
-def xEnd (ρ : XName → E) (i : ℕ) : List UInt8 :=
-  streamWindow ⟨i % 8, Nat.mod_lt _ (by decide)⟩ (ρ (.st (xEndCell i))) (ρ (.st (xEndCell i + 1)))
+/-- The randomizer's bytes: `rand[0]`'s sixteen, then the bytes `rand[1]` and `rand[2]` spell in
+the exponent. -/
+noncomputable def xRandBytes (ρ : XName → E) : List UInt8 :=
+  (ρ (.rand 0)).toBytes ++ [(logG (ρ (.rand 1)) 256).toUInt8, (logG (ρ (.rand 2)) 256).toUInt8]
 
-theorem byteDigit_lt (v j : ℕ) : byteDigit v j < 4 := Nat.mod_lt _ (by decide)
-
-theorem digitSum4_le (v : ℕ) : digitSum4 v ≤ 12 := by
-  unfold digitSum4 byteDigit; omega
-
-theorem length_xEnd (ρ : XName → E) (i : ℕ) : (xEnd ρ i).length = 18 := by
-  simp [xEnd, streamWindow, E.toBytes, K.toBytes, LeanVM.Protocol.KeccakHash.wordBytes]
-  omega
-
-/-- The key's root: cells `3` and `4` from byte `4`. -/
-def xRootBytes (ρ : XName → E) : List UInt8 := streamWindow 2 (ρ (.c 3)) (ρ (.c 4))
-
-/-! ## The rows of the hinted values -/
-
-/-- The signature's values the guest takes as `KeccakFree` hints. -/
-inductive XSlot where
-  | rand
-  | chain (i : ℕ)
-  | sib (z : ℕ)
-  deriving DecidableEq
-
-/-- The digest's row (its `dig` row): the randomizer's. -/
-abbrev xRandCmd : Cmd XName := xDigCmd
-
-/-- Chain `i`'s first row in its group's arm: the `start` row taking its value. -/
-noncomputable def xChainCmd (ρ : XName → E) (i : ℕ) : Cmd XName :=
-  (xChain i (xArm ρ (i / 4)) (xDigit ρ i)).headD (.eq (kc 0) (kc 0))
-
-/-- The path's node `z`, at level `z mod 8` of window `z / 8` in its arm: the row taking the
-sibling. -/
-noncomputable def xNodeCmd (ρ : XName → E) (z : ℕ) : Cmd XName := xNode (z / 8) (xWin ρ (z / 8)) (z % 8)
-
-/-- **The values fit their rows** (`CmdFits`): the randomizer, each chain below its top digit, each
-sibling. -/
-def XFits (ρ : XName → E) (vals : XSlot → Vector UInt8 18) : Prop :=
-  CmdFits ρ xRandCmd (vals .rand) ∧
-    (∀ i < LeanXmss.chainCount, xDigit ρ i ≠ 3 → CmdFits ρ (xChainCmd ρ i) (vals (.chain i))) ∧
-    ∀ z < LeanXmss.logLifetime, CmdFits ρ (xNodeCmd ρ z) (vals (.sib z))
-
-/-- **The signature the check reads**, from the names and the hinted values. -/
-noncomputable def xSigOf (ρ : XName → E) (vals : XSlot → Vector UInt8 18) : LeanXmss.SignatureFields :=
+/-- **The signature the check reads**, from its names. -/
+noncomputable def xSigOf (ρ : XName → E) : LeanXmss.SignatureFields :=
   ⟨⟨xIdx ρ % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
-    HashSig.ofLittleEndianBytes 18 (vals .rand).toList,
-    fun i => HashSig.ofLittleEndianBytes 18
-      (if xDigit ρ i.val = 3 then xEnd ρ i.val else (vals (.chain i.val)).toList),
-    fun z => HashSig.ofLittleEndianBytes 18 (vals (.sib z.val)).toList⟩
+    HashSig.ofLittleEndianBytes 18 (xRandBytes ρ),
+    fun i => HashSig.ofLittleEndianBytes 18 (xChainValue ρ i.val),
+    fun z => HashSig.ofLittleEndianBytes 18 (slotValue (ρ (.sib (2 * z.val))) (ρ (.sib (2 * z.val + 1))))⟩
 
 /-! ## What the check establishes -/
 
-/-- **The two words at `p` are the claim `c`'s cells.** -/
-def XClaimAt (rd : K → Option E) (p : E) (c : Node.Claim) : Prop :=
-  LoadHolds rd p 0 ((digestCells c).getD 0 0) ∧ LoadHolds rd p 1 ((digestCells c).getD 1 0)
-
-/-- **`verify_lean_xmss(signer)` is sound, inline in its loop as the statements `seg`**: whenever `seg` holds of `σ` before `rest`, `rest` holds, the claim at the pointer `σ signer` is
-the Keccak-256 of the eight cells `csOf σ`, and when those cells are a key's and a message's
-(`Node.LeanXmssClaim.cells`), every signature the check's rows fit (`Fits`) verifies the message under the
-key. -/
-def verify_lean_xmss_sound_Spec (seg : List Stmt) (signer : V) (csOf : Val → List E)
-    (Fits : Reader → Val → (XSlot → Vector UInt8 18) → Prop)
-    (sigOf : Val → (XSlot → Vector UInt8 18) → LeanXmss.SignatureFields) : Prop :=
+/-- **`verify_lean_xmss(signer)` is sound, inline in its loop as the statements `seg`**: whenever
+`seg` holds of `σ` before `rest`, `rest` holds, the claim at the pointer `σ signer` is the
+Keccak-256 of the eight cells `csOf σ`, and when those cells are a key's and a message's
+(`Node.LeanXmssClaim.cells`), the reader is a memory image's (`ImageReader`) and the window table at
+`σ bb` is `main`'s (`ByteBits`), the signature `sigOf σ` verifies the message under the key. -/
+def verify_lean_xmss_sound_Spec (seg : List Stmt) (signer bb : V) (csOf : Val → List E)
+    (sigOf : Val → LeanXmss.SignatureFields) : Prop :=
   ∀ (C : CallRel) (rd : Reader) (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
     Stmt.HoldsList C rd σ (seg ++ rest) next kret →
       Stmt.HoldsList C rd σ rest next kret ∧
-        XClaimAt rd (σ signer) (keccak256 ((csOf σ).flatMap E.toBytes)) ∧
+        ClaimAt rd (σ signer) (Node.cellsDigest (csOf σ)) ∧
         ∀ (pk : LeanXmss.PublicKey) (m : HashSig.Message), csOf σ = Node.LeanXmssClaim.cells (pk, m) →
-          ∀ vals, Fits rd σ vals → LeanXmss.verifyWithKeccak pk m (sigOf σ vals).toSignature = true
+          ImageReader rd → ByteBits rd (σ bb) → LeanXmss.verifyWithKeccak pk m (sigOf σ).toSignature = true
 
 end
 end LeanVM.Guest.B1.Sig

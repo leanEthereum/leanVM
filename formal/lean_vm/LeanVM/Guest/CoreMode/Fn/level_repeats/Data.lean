@@ -78,9 +78,6 @@ def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
   [(fn_idx% «level_repeats», (fun _ ↦ false), (· == lrpXpost)),
     (fn_idx% «level_repeats_loop0», (· == lrpLoopXpre), fun _ ↦ false)]
 
-/-- **Its loop's proofs take its certificate as a word's pass** (`CoreMode.semB`). -/
-def semWo : List FnId := [fn_idx% «level_repeats_loop0»]
-
 end
 
 end LeanVM.Guest.CoreMode.Own.level_repeats

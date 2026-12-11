@@ -60,7 +60,7 @@ public section
 /-- **The lowest digit**: `g^u`, `u < 16`, a multiple of `2^(3 - (w - 1))`, once the offset is
 aligned. -/
 theorem cs_digit {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
-    (hrd : rd.read = Lm.read) {C : CallRel}
+    (hrd : rd = Lm.read) {C : CallRel}
     {σ : Core.Val} {kret : List E → Prop} (hpre : Stmt.HoldsList C rd σ (csPre κ) True kret)
     (hG : GTabsAt Lm.read (σ (.n (valf% «column_selector» "sel_g")))) {o : ℕ} (ho : o < 2 ^ 32) (hal : 2 ^ κ ∣ o)
     (h0 : σ (.n (valf% «column_selector» "offset")) = gen ^ o) : ∃ u < 16, σ (.n (valf% «column_selector» "digits[0]")) = gen ^ u ∧ 2 ^ (3 - (csW κ 0 - 1)) ∣ u := by

@@ -8,7 +8,7 @@ import Mathlib.Tactic.Ring
 /-!
 # The transcript's dictionary: tables and keys
 
-The extractor's tables, `tagFwd` to `tagFree`, share one dictionary (`Ram/Tables/Keys.lean`). A
+The extractor's tables, `tagFwd` to `tagCode`, share one dictionary (`Ram/Tables/Keys.lean`). A
 table starts `Fresh` and is left alone by a function that `Keeps` it. The keys are numbers:
 
 * a state, its `25` lanes packed little-endian (`packState`, read back by `unpackState`:
@@ -43,8 +43,6 @@ abbrev tagMem : ℕ := 6
 abbrev tagCode : ℕ := 7
 /-- The first forward answers the bytecode's hash reads (`HashIndex.lean`). -/
 abbrev tagHash : ℕ := 8
-/-- The hinted values, by registers (`Runner.lean`). -/
-abbrev tagFree : ℕ := 9
 
 theorem get_set_tagKey (d : Dict) {t t' : ℕ} (ht : t < 256) (ht' : t' < 256) (k k' v : ℕ) :
     (d.set (tagKey t k) v).get (tagKey t' k') =

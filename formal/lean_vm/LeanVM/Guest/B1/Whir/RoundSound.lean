@@ -24,11 +24,12 @@ import Mathlib.Data.List.GetD
 where every deployed grind's expansion is sound). A permutation (`osPerm`) on the waiting scalars'
 rate cells, the padding run's zeros (`PadOk`, `osPad_ok`) and the five words of a state writes
 the run of the carried sponge's next state (`osPerm_run`); the words are loaded through a pointer
-naming it (`stLoadT_cap`) or read off the previous output run (`runOf_cap`), and `fs_ptr` of a run
-names its state (`addrT_ptrOf`). `osRoundCore_mean`: the round's statements at `σ`, its pointer
-naming `S`, give `MeaningOpeningRound rd S` on the words `[sp, cb·g^co, claim, tabs,
-fold_challenges·g^i, round_coefs·g^(2i)]` and the pointer after `β`, the cursor five words on and
-the folded claim.
+naming it (`stLoadT_cap`) or copied off the previous output run (`runOf_cap`, `osStIn_cap`), and
+`fs_ptr` of a run names its state where it is materialized (`addrT_ptrOf`, `osPtr_ptrOf`); `SpAt`
+says which. `osRoundCore_mean`: the round's statements at `σ`, its sponge holding `S`, give
+`MeaningOpeningRound rd S` on the words `[cb·g^co, claim, tabs, fold_challenges·g^i,
+round_coefs·g^(2i)]`, its output run holding the sponge after `β`, the cursor five words on and the
+folded claim.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -143,6 +144,14 @@ theorem runOf_cap {out : ℕ} {S : KeccakState} (h : RunOf σ (osRun out 13) S) 
   simp only [osRun, List.getElem_map, List.getElem_range]
   rw [e j h1, List.getD_eq_getElem _ _ (by simp [capOf]; omega)]
 
+/-- The padding run's zeros a permutation's value slots read. -/
+theorem padRunOk_zeros {z : ℕ} (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) :
+    σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0 := by
+  obtain ⟨-, h0, h1, -⟩ := hz
+  rw [Nat.sub_add_cancel hz1] at h0
+  rw [show z - 1 + 2 = z + 1 by omega] at h1
+  exact ⟨h0, h1⟩
+
 /-- **The sponge's permutation** on the rate cells `xs` of the `k` scalars `ps` waiting, over the
 padding run's zeros, and the five words `capOf S`: its output run holds the carried sponge's next
 state. -/
@@ -150,14 +159,14 @@ theorem osPerm_run {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {S : KeccakState}
     (hk : ps.length = k) (hk4 : k ≤ 4) (hxl : xs.length = 2 * k)
     (hx : xs.map (fun j ↦ σ (.n j)) = ps.flatMap fun p ↦ [p.1, word 0 p.2])
     (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (hc : (osRun cap 5).map σ = capOf S)
-    (h : StmtOk C rd σ (osPerm k xs z cap out)) :
+    (h : StmtOk C rd σ (osPerm k xs z cap out)) (hk3 : k ≠ 3 := by simp) :
     RunOf σ (osRun out 13) (⟨S, ps⟩ : Fs).perm := by
   subst hk
   have hl : (rateIns ps.length (xs.map V.n) z ++ osRun cap 5).length = 13 := by
     rw [List.length_append, length_rateIns hk4 (by simp [hxl]) z]; simp [osRun]
-  have ho := (holds_keccak_fs (rd := rd) (σ := σ) hl (by simp [osRun])).mp h
+  have ho := (holds_keccak_permA (rd := rd) (σ := σ) hl (by simp [osRun]) (padRunOk_zeros hz hz1)).mp h
   refine permA_carried (by simp [osRun]) ?_ ho
-  rw [List.map_append, hc, rateIns_words hk4 hz hz1]
+  rw [List.map_append, hc, rateIns_words hk4 hk3 hz hz1]
   rw [List.take_of_length_le (by simp [hxl]), List.map_map]
   exact hx
 
@@ -166,14 +175,15 @@ the sponge of those words (`ofCap`) with the scalars `ps` waiting. -/
 theorem osPerm_loaded {k : ℕ} {xs : List ℕ} {z cap out : ℕ} {ps : List (E × ℕ)}
     (hk : ps.length = k) (hk4 : k ≤ 4) (hxl : xs.length = 2 * k)
     (hx : xs.map (fun j ↦ σ (.n j)) = ps.flatMap fun p ↦ [p.1, word 0 p.2])
-    (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (h : StmtOk C rd σ (osPerm k xs z cap out)) :
+    (hz : PadRunOk σ (z - 1)) (hz1 : 1 ≤ z) (h : StmtOk C rd σ (osPerm k xs z cap out))
+    (hk3 : k ≠ 3 := by simp) :
     RunOf σ (osRun out 13) (⟨ofCap ((osRun cap 5).map σ), ps⟩ : Fs).perm := by
   subst hk
   have hl : (rateIns ps.length (xs.map V.n) z ++ osRun cap 5).length = 13 := by
     rw [List.length_append, length_rateIns hk4 (by simp [hxl]) z]; simp [osRun]
-  have ho := (holds_keccak_fs (rd := rd) (σ := σ) hl (by simp [osRun])).mp h
+  have ho := (holds_keccak_permA (rd := rd) (σ := σ) hl (by simp [osRun]) (padRunOk_zeros hz hz1)).mp h
   refine permA_loaded (by simp [osRun]) ?_ ho
-  rw [List.map_append, rateIns_words hk4 hz hz1]
+  rw [List.map_append, rateIns_words hk4 hk3 hz hz1]
   rw [List.take_of_length_le (by simp [hxl]), List.map_map]
   exact hx
 
@@ -182,28 +192,77 @@ theorem addrT_ptrOf {d out : ℕ} {S : KeccakState} (h : StmtOk C rd σ (addrT d
     (hr : RunOf σ (osRun out 13) S) : PtrOf rd (σ (.n d)) S :=
   (addrT_stateAt (by simp [osRun]) h hr).ptrOf
 
+/-- **The sponge holds `S`**: under `run` its run holds `S`'s cells, else its pointer names `S`. -/
+def SpAt (rd : Reader) (σ : Val) (run : Bool) (sp : ℕ) (S : KeccakState) : Prop :=
+  if run then RunOf σ (osRun sp 13) S else PtrOf rd (σ (.n sp)) S
+
+/-- `SpAt` at a template state's sponge. -/
+abbrev SpOf (rd : Reader) (σ : Val) (st : OsSt) (S : KeccakState) : Prop := SpAt rd σ st.run st.sp S
+
+/-- **The state cells `osStIn` reads** are the sponge's `capOf`. -/
+theorem osStIn_cap {run : Bool} {sp b : ℕ} {S : KeccakState} (hok : AllOk C rd σ (osStIn run sp b))
+    (h : SpAt rd σ run sp S) : (osRun b 5).map σ = capOf S := by
+  cases run with
+  | false => exact stLoadT_cap hok h
+  | true =>
+    simp only [osStIn, ↓reduceIte, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
+      List.nil_append, List.cons_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_copy,
+      osCp] at hok
+    obtain ⟨e0, e1, e2, e3, e4⟩ := hok
+    rw [Nat.add_zero, Nat.add_zero] at e0
+    rw [← runOf_cap (out := sp) h]
+    simp [osRun, List.range_succ, e0, e1, e2, e3, e4, Nat.add_assoc]
+
+/-- **The sponge as a pointer** (`osPtr`) names its state, the run's address materialized. -/
+theorem osPtr_ptrOf {st : OsSt} {S : KeccakState} (hok : AllOk C rd σ (osPtr st).1)
+    (h : SpOf rd σ st S) : PtrOf rd (σ (.n (osPtr st).2.sp)) S ∧ (osPtr st).2.run = false := by
+  unfold osPtr at hok ⊢
+  unfold SpOf SpAt at h
+  refine ⟨?_, rfl⟩
+  cases hr : st.run <;>
+    simp only [hr, Bool.false_eq_true, ↓reduceIte, allOk_cons, allOk_nil, and_true] at h hok ⊢
+  · exact h
+  · exact addrT_ptrOf hok h
+
+/-- `osPtr` changes only the next free value and the sponge. -/
+@[simp] theorem osPtr_cb (s : OsSt) : (osPtr s).2.cb = s.cb := rfl
+@[simp] theorem osPtr_co (s : OsSt) : (osPtr s).2.co = s.co := rfl
+@[simp] theorem osPtr_claim (s : OsSt) : (osPtr s).2.claim = s.claim := rfl
+@[simp] theorem osPtr_pad (s : OsSt) : (osPtr s).2.pad = s.pad := rfl
+@[simp] theorem osPtr_mats (s : OsSt) : (osPtr s).2.mats = s.mats := rfl
+@[simp] theorem osPtr_word0 (s : OsSt) : (osPtr s).2.word0 = s.word0 := rfl
+@[simp] theorem osPtr_pow0 (s : OsSt) : (osPtr s).2.pow0 = s.pow0 := rfl
+@[simp] theorem osPtr_sent (s : OsSt) : (osPtr s).2.sent = s.sent := rfl
+@[simp] theorem osPtr_ys (s : OsSt) : (osPtr s).2.ys = s.ys := rfl
+@[simp] theorem osPtr_lam (s : OsSt) : (osPtr s).2.lam = s.lam := rfl
+@[simp] theorem osPtr_lamInv (s : OsSt) : (osPtr s).2.lamInv = s.lamInv := rfl
+@[simp] theorem osPtr_hs (s : OsSt) : (osPtr s).2.hs = s.hs := rfl
+@[simp] theorem osPtr_lamPow (s : OsSt) : (osPtr s).2.lamPow = s.lamPow := rfl
+@[simp] theorem osPtr_lp (s : OsSt) : (osPtr s).2.lp = s.lp := rfl
+@[simp] theorem osPtr_rts (s : OsSt) : (osPtr s).2.rts = s.rts := rfl
+
 /-- **A fold round inline gives `opening_round`'s meaning**, on a table's reader, from the pointer
 naming `S`, the padding run holding its constants once set: its arguments the pointer, the cursor
 `cb·g^co`, the claim, the window table and the slots of `α` and of `α, β`; its returns the pointer
 after `β`, the cursor five words on and the folded claim; the padding run set after it. -/
 theorem osRoundCore_mean (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs)))
-    {b cb co claim i sp : ℕ} {pad : Option ℕ} (hp : PadOk σ pad) {S : KeccakState}
-    (ht : PtrOf rd (σ (.n sp)) S) (hok : AllOk C rd σ (osRoundCore c b cb co claim i sp pad)) :
-    PadRunOk σ (osPad pad (b + 33)).2.1 ∧
-    MeaningOpeningRound rd S
-      [σ (.n sp), σ (.n cb) * gen ^ co, σ (.n claim), σ (.n osTabs),
+    {b cb co claim i sp : ℕ} {run : Bool} {pad : Option ℕ} (hp : PadOk σ pad) {S : KeccakState}
+    (ht : SpAt rd σ run sp S) (hok : AllOk C rd σ (osRoundCore c b cb co claim i sp run pad)) :
+    PadRunOk σ (osPad pad (b + 17)).2.1 ∧
+    MeaningOpeningRound rd S (RunOf σ (osRun (osRoundC ((osPad pad (b + 17)).2.2 + 16)) 13))
+      [σ (.n cb) * gen ^ co, σ (.n claim), σ (.n osTabs),
         σ (.n (osFch c)) * gen ^ i, σ (.n (osCoefs c)) * gen ^ (2 * i)]
-      [σ (.n (osRoundD (osPad pad (b + 33)).2.2 + 10)), σ (.n cb) * gen ^ co * gen ^ 5,
-        σ (.n (osRoundD (osPad pad (b + 33)).2.2 + 9))] := by
+      [σ (.n cb) * gen ^ co * gen ^ 5, σ (.n (osRoundD ((osPad pad (b + 17)).2.2 + 16) + 9))] := by
   unfold osRoundCore at hok
   simp only [allOk_append] at hok
-  obtain ⟨hrd, hst, hka, hpd, hrest⟩ := hok
+  obtain ⟨hrd, hst, hpd, hka, hrest⟩ := hok
   rw [allOk_cons, allOk_append] at hrest
   obtain ⟨kB, hg, hkc⟩ := hrest
   have hz := osPad_ok hp hpd
   refine ⟨hz, ?_⟩
-  obtain ⟨ss, p, P, e⟩ : ∃ ss p P, osPad pad (b + 33) = (ss, p, P) := ⟨_, _, _, rfl⟩
+  obtain ⟨ss, p, q, e⟩ : ∃ ss p q, osPad pad (b + 17) = (ss, p, q) := ⟨_, _, _, rfl⟩
   simp only [e] at hz hka kB hg hkc ⊢
+  generalize hP : q + 16 = P at kB hg hkc ⊢
   have hz' : PadRunOk σ (p + 1 - 1) := by simpa using hz
   simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
     List.cons_append, List.flatten_cons, List.flatten_nil, List.append_nil, allOk_cons, allOk_nil,
@@ -215,17 +274,17 @@ theorem osRoundCore_mean (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))
   obtain ⟨kA, ln, cn, kn⟩ := hka
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_mul, holds_add,
     osLd, osMul, osAdd] at hkc
-  obtain ⟨kC, sα, sα', sβ, m0, a1, a2, m3, a4, a5, m6, a7, m8, a9, kD⟩ := hkc
+  obtain ⟨kC, sα, sα', sβ, m0, a1, a2, m3, a4, a5, m6, a7, m8, a9⟩ := hkc
   set u0 := σ (.n b)
   set w := σ (.n (b + 3))
   set x0 := σ (.n (b + 6))
   set x1 := σ (.n (b + 9))
-  set n2 := σ (.n (b + 30))
+  set n2 := σ (.n (q + 13))
   set ps : List (E × ℕ) := [(u0, dsObserve), (w, dsObserve), (x0, dsObserve), (x1, dsObserve)]
   -- the four scalars' permutation, from the words loaded through the pointer
   have rA := osPerm_run (ps := ps) rfl (by simp [ps]) rfl
     (by simp [ps, cu, ku, cw, kw, cc0, kc0, cc1, kc1, word_dsObserve]) hz' (by omega)
-    (stLoadT_cap hst ht) kA
+    (osStIn_cap hst ht) kA (by simp [ps])
   -- the nonce's permutation, from the first's output run
   have hN : (⟨(⟨S, ps⟩ : Fs).perm, [(n2, dsPowNonce)]⟩ : Fs).perm =
       (rdS2 S [u0, w, x0, x1]).nonceState n2 := by
@@ -255,7 +314,7 @@ theorem osRoundCore_mean (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))
     · simpa using lc1
     · simpa [Nat.add_assoc] using ln
   · simp only [rdG2, hfg, hα, hs3, Fs.squeeze]
-    refine ⟨hfg ▸ gok, ?_, ?_, ?_, σ (.n (osRoundD P + 10)), addrT_ptrOf kD rC, ?_⟩
+    refine ⟨hfg ▸ gok, ?_, ?_, ?_, rC, ?_⟩
     · rw [loadHolds_mul_gen_pow, Nat.add_zero]; simpa using sα
     · rw [loadHolds_mul_gen_pow, Nat.add_zero]; simpa using sα'
     · rw [loadHolds_mul_gen_pow, ← b1]; simpa using sβ

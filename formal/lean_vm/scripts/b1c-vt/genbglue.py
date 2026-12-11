@@ -93,8 +93,15 @@ for a, b in SLICES:
             used.add(nm)
             continue
         if s.startswith('.atom (.keccak '):
-            proofs.append(f'vtB_keccakAt hf hl {k} (by decide +kernel)')
-            used.add('hf')
+            # a Fiat-Shamir permutation: thirteen words, then the zero slots `z, z+1, z, z+1`, each a constant `0`
+            ins = re.findall(r'\.n (\d+)', s[:s.index('] [')])
+            z = int(ins[13])
+            assert [int(x) for x in ins[13:]] == [z, z + 1, z, z + 1], (k, s)
+            zc = [j for j in range(k) for v in (z, z + 1) if top[j] == f'.atom (.const (.n {v}) (word 0 0))']
+            assert len(zc) == 2, (k, zc)
+            i13 = ', '.join(f'.n {x}' for x in ins[:13])
+            proofs.append(f'vtB_keccakAt (ins := [{i13}]) (z := {z}) hl {k} (by decide +kernel) rfl rfl '
+                          f'⟨(vt_constAt hl {zc[0]} (by decide +kernel)).trans word_zero, (vt_constAt hl {zc[1]} (by decide +kernel)).trans word_zero⟩')
             continue
         specials.append(k)
         proofs.append(f'h{k}')
@@ -117,7 +124,7 @@ for a, b in SLICES:
             H += f'{{{f} : ℕ → E}}\n    ({nm} : ∀ i < {n}, LoadHolds rd (vtσ rd wo args (.n {p})) i ({f} i)) '
     sys.stderr.write(f'{name}: {sorted(used)} specials {specials}\n')
     out.append(f'''set_option maxRecDepth 100000 in
-theorem {name} {'(hf : rd.free = true) ' if 'hf' in used else ''}(hl : args.length = {len(P)}) {H}{hyps} :
+theorem {name} (hl : args.length = {len(P)}) {H}{hyps} :
     ∀ s ∈ (vtPre.drop {a}).take {b - a}, VSH (coreProgram.Rel rd) rd (vtσ rd wo args) s := by
 {body}''')
 print('''/-

@@ -57,7 +57,7 @@ def lpBody (d cd : ℕ) (loop : FnId) : List Stmt :=
   [osCst 5 (gw 1), osMul 6 4 5, .atom (.hint (.allocDyn (.n 7) (.n 6))), osLd 1 7 1,
     .call (dqwName d cd) [.n 0, .n 2, .n 3] []] ⧺
     osLoopCallR loop 1 4 [7, 2, 3] 8 ⧺
-    [osMul 11 7 4, osLd 12 11 0, osCp 13 12, .ret [.n 13]]
+    [osMul 11 7 4, osLd 12 11 0, .ret [.n 12]]
 
 /-- A row of tree depth `d` and cap depth `cd`: the row `level_positions`' loop reads. -/
 def lpLv (d cd : ℕ) : OsLv := { (default : OsLv) with depth := d, capDepth := cd }

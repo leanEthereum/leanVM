@@ -13,11 +13,11 @@ import Mathlib.Data.List.GetD
 /-!
 # A child's claim list's frame loop, from its source
 
-`child_claim_list_any` rebuilds a child's list in the frames of `claim_list_chain`: frame `x` after
-the first reads `G` claims (`child_claims`: each at a hinted offset range checked against `last_g`,
+`child_claim_list_any` rebuilds a child's list in the frames of `claim_list_chain` (`any_frame`):
+frame `x` reads `G` claims (`child_claims`: each at a hinted offset range checked against `last_g`,
 its coverage slot marked with `base · x^G · g^j`, its `CLAIM_CELLS` cells read at `entries ·
-o^CLAIM_CELLS`), then hashes their cells as `chain_blocks` does, continuing the state of the record
-`chain · x^KECCAK_STATE` (`recLoads`), the new state into the next record.
+o^CLAIM_CELLS`), then hashes their cells continuing the state of the record `chain ·
+x^KECCAK_STATE` (`recLoads`), the new state into the next record.
 
 `caRef G nb self R` is that body; `CaFrameM` the meaning of a frame; `caRef_semC` the body's
 relation with its self-call under any call relation.
@@ -97,10 +97,10 @@ def caNext : Tm CaName := .mul (.v .x) (.const (word 2 0))
 /-- **A `child_claim_list_any` loop's body**, `G` claims in `nb` blocks a frame, calling itself
 (`self`). -/
 def caRef (G nb : ℕ) (self : FnId) (R : Reader → List E → List E → Prop) : Func CaName where
-  params := [.x, .n, .chain, .ent, .reg, .base, .lastg]
+  params := [.x, .n, .ent, .reg, .base, .lastg, .chain]
   body := caFrame G nb ++
     [.ifNz (.add caNext (.v .n)) [] [.call self R
-      [caNext, .v .n, .v .chain, .v .ent, .v .reg, .v .base, .v .lastg] []]]
+      [caNext, .v .n, .v .ent, .v .reg, .v .base, .v .lastg, .v .chain] []]]
   rets := []
 
 /-- **Frame `x` of a `child_claim_list_any` loop**: `G` claims at offsets `offs` (`ChildClaimAt`,
@@ -221,10 +221,10 @@ private theorem caFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) {chain ent reg base last
 /-- **A `child_claim_list_any` loop's body, its self-call under `C`**: frame `x`, then the call at
 `x · g` unless `x · g = n`. -/
 theorem caRef_semC (G nb : ℕ) (hG : 1 ≤ G) (self : FnId) (R : Reader → List E → List E → Prop)
-    (x n c e r b l : E) :
-    (caRef G nb self R).SemC C rd [x, n, c, e, r, b, l] [] ↔
+    (x n e r b l c : E) :
+    (caRef G nb self R).SemC C rd [x, n, e, r, b, l, c] [] ↔
       CaFrameM G nb rd c e r b l x ∧ IsInK (x * gen + n) ∧
-        (x * gen + n ≠ 0 → C self [x * gen, n, c, e, r, b, l] []) := by
+        (x * gen + n ≠ 0 → C self [x * gen, n, e, r, b, l, c] []) := by
   constructor
   · rintro ⟨ρ, hp, hb, -⟩
     simp only [caRef, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp
@@ -248,7 +248,7 @@ theorem caRef_semC (G nb : ℕ) (hG : 1 ≤ G) (self : FnId) (R : Reader → Lis
     simp only [Cmd.satListC_cons, Cmd.satListC_nil, and_true, Cmd.SatC]
     refine ⟨?_, fun _ => trivial, fun h => ?_⟩
     · show IsInK (Tm.eval ρ caNext + ρ .n); rw [hnx, h2]; exact hK
-    · show C self [Tm.eval ρ caNext, ρ .n, ρ .chain, ρ .ent, ρ .reg, ρ .base, ρ .lastg] []
+    · show C self [Tm.eval ρ caNext, ρ .n, ρ .ent, ρ .reg, ρ .base, ρ .lastg, ρ .chain] []
       rw [hnx, h2, h3, h4, h5, h6, h7]
       exact hcall (by rw [← hnx, ← h2]; exact h)
 

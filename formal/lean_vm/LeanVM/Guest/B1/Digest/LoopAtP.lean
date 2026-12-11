@@ -72,7 +72,6 @@ theorem popS_atoms {ss : List Stmt} (h : ss.all isAtomS = true) : ∀ x ∈ ss.f
     | hint hh =>
       cases hh with
       | witness s d => simp only [Main.Stmt.popS, Option.some.injEq] at hx; rw [← hx]; rfl
-      | keccakFree s => simp only [Main.Stmt.popS, Option.some.injEq] at hx; rw [← hx]; rfl
       | _ => simp [Main.Stmt.popS] at hx
     | _ => simp [Main.Stmt.popS] at hx
   | _ => simp [isAtomS] at this
@@ -115,10 +114,6 @@ theorem blockPops_wit {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {
           simp only [Main.Stmt.popS, Option.some.injEq, Prod.mk.injEq] at hpop
           obtain ⟨rfl, rfl⟩ := hpop
           exact hg _ (Da.mem_atomsIn hst) v hv
-        | keccakFree s =>
-          simp [Main.Stmt.popS] at hpop
-          rw [hpop.2] at hv
-          cases hv
         | _ => simp [Main.Stmt.popS] at hpop
       | _ => simp [Main.Stmt.popS] at hpop
     | _ => simp [Main.Stmt.popS] at hpop

@@ -35,26 +35,23 @@ the replay finds for a call is one the run entered the callee at, its preconditi
 cells holding the call's words, so the callee's contract gives its body there. -/
 theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
-    UnfoldsV t.memory.read (RLg t.memory t.keccakFreeAt) (replayFrameV t.memory t.keccakFreeAt) := by
-  obtain ⟨κ, L, T, vs⟩ := t
-  set free := (⟨κ, L, T, vs⟩ : Execution guestProgram).keccakFreeAt
+    UnfoldsV t.memory.read (RLg t.memory) (replayFrameV t.memory) := by
+  obtain ⟨κ, L, T⟩ := t
   have h16 : minLogMem ≤ κ := hv.1.1
   have h32 : κ ≤ maxLogMem := hv.1.2.1
   have hκ : κ < 64 := by unfold maxLogMem at h32; omega
-  have hS : ∀ r, stepIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L free r =
-      step guestProgram L free r :=
-    stepIn_powIndex hκ L free
-  have hT : run guestProgram L free T ⟨addressOfIndex 0, 1⟩ = some (Registers.final guestProgram) :=
+  have hS : ∀ r, stepIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L r = step guestProgram L r :=
+    stepIn_powIndex hκ L
+  have hT : run guestProgram L T ⟨addressOfIndex 0, 1⟩ = some (Registers.final guestProgram) :=
     safe_of_validExecution hv
-  have hTi : run guestProgram L free T Registers.initial = some (Registers.final guestProgram) := hv.2.1
+  have hTi : run guestProgram L T Registers.initial = some (Registers.final guestProgram) := hv.2
   have hjt : JTHolds glob L := End.jtHolds_of (End.safe_jumpTables hT).1
   have hfuel : T ≤ replayFuel := (steps_lt_replayFuel hTi).le
-  have hV : replayFrameV L free = frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L
-      free replayFuel ⟨addressOfIndex 0, 1⟩) L.read := by
+  have hV : replayFrameV L = frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L
+      replayFuel ⟨addressOfIndex 0, 1⟩) L.read := by
     rw [replayFrameV, readIn_powIndex hκ]
-  set states := statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L free replayFuel
-    ⟨addressOfIndex 0, 1⟩
-  show UnfoldsV L.read (RLg L free) (replayFrameV L free)
+  set states := statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L replayFuel ⟨addressOfIndex 0, 1⟩
+  show UnfoldsV L.read (RLg L) (replayFrameV L)
   rw [hV]
   intro f args rets h
   obtain ⟨fn, fp, hfind, ⟨-, j, hname, hpre, ⟨n, hn⟩, hw1, hw2⟩, -, -⟩ :=

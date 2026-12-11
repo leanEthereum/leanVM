@@ -98,7 +98,6 @@ def pHint : Hint → String
   | .inverse x d => s!"(.inverse {pV x} {pV d})"
   | .alloc d n => s!"(.alloc {pV d} {n})"
   | .allocDyn d s => s!"(.allocDyn {pV d} {pV s})"
-  | .keccakFree n => s!"(.keccakFree \"{n}\")"
 
 def pAtom : Atom → String
   | .const d k => s!".const {pV d} {pE k}"
@@ -110,7 +109,7 @@ def pAtom : Atom → String
   | .assertNe x inv p => s!".assertNe {pV x} {pV inv} {pV p}"
   | .rangeCheck x y t1 t2 k => s!".rangeCheck {pV x} {pV y} {pV t1} {pV t2} {pV k}"
   | .assertInK a b => s!".assertInK {pV a} {pV b}"
-  | .keccak ins outs imm f => s!".keccak {pVs ins} {pVs outs} {imm} {keccakFlagsTerm f}"
+  | .keccak ins outs f => s!".keccak {pVs ins} {pVs outs} {keccakFlagsTerm f}"
   | .frameAddr p run => s!".frameAddr {pV p} {pVs run}"
   | .hint h => s!".hint {pHint h}"
   | .touch t p => s!".touch {pV t} {pV p}"

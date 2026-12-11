@@ -91,8 +91,8 @@ theorem keccak_claims_complete {rd : Reader} {fs0 words weights rw p : E} {S : K
   -- the word places
   have hW : KcW rd words weights rs (fun xs ↦ RetRun rd ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).2.state
       fun x ↦ [x, kcIn rs xs, kcOut rs xs] = [p, dot (((eqKernel rs).drop keccakInputBase).take keccakInputWords) ins,
-        dot ((eqKernel rs).take keccakOutputWords) outs]) 0 76 [] := by
-    have hl : (outs ++ ins).length = 76 := by rw [List.length_append, ho, hi]; rfl
+        dot ((eqKernel rs).take keccakOutputWords) outs]) 0 56 [] := by
+    have hl : (outs ++ ins).length = 56 := by rw [List.length_append, ho, hi]; rfl
     rw [← hl]
     refine kcW_complete _ 0 [] (by rwa [pow_zero, mul_one]) (fun j hj ↦ ?_) ?_
     · have hj' : j < keccakOutputWords + keccakInputWords := by rw [hl] at hj; exact hj
@@ -108,7 +108,7 @@ theorem keccak_claims_complete {rd : Reader} {fs0 words weights rw p : E} {S : K
   have hL := kcLd_complete (p := rw) (k := fun ys ↦ KcW rd words weights ys
       (fun xs ↦ RetRun rd ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).2.state
         fun x ↦ [x, kcIn ys xs, kcOut ys xs] = [p, dot (((eqKernel rs).drop keccakInputBase).take
-          keccakInputWords) ins, dot ((eqKernel rs).take keccakOutputWords) outs]) 0 76 [])
+          keccakInputWords) ins, dot ((eqKernel rs).take keccakOutputWords) outs]) 0 56 [])
     rs 0 [] (by rw [pow_zero, mul_one]; exact hrw) (by rw [List.nil_append]; exact hW)
   rw [hrsl] at hL
   obtain ⟨hl0, hr6⟩ := readsAt_cons_zero.mp hrw

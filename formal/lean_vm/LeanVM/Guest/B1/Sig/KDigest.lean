@@ -1,223 +1,202 @@
 /-
   LeanVM.Guest.B1.Sig.KDigest
 
-  leanXMSS's message digest as one `KECCAK` row: the digest input `R ‖ P ‖ root ‖ M' ‖ BE_32(e)`,
-  padded, from the claim's cells, the hinted randomizer and the leaf index's bytes.
+  The schemes' message digests as one fresh `KECCAK` row: the digest input's padded block from the
+  claim's cells, the hinted randomizer and, for leanXMSS, the leaf index's bytes.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.KBlock
-public import LeanVM.Guest.Core
+public import LeanVM.Guest.B1.Sig.ThPre
 public import Statement.LeanVmGuest
-public import LeanVM.Guest.Word
-import LeanVM.Parameters.MulN
-import LeanVM.Parameters.MulNPoly
-import LeanVM.Parameters.Field
-import Mathlib.Algebra.Polynomial.Coeff
+import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.Value.FieldBits
+import LeanVM.ToMathlib.List
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.FinCases
+import LeanVM.Semantics.KeccakBytes
 
 /-!
-# The message digest's row
+# The message digests' rows
 
-`verify_lean_xmss` (`lean_ethereum.py`) computes `D = Truncate_18(H(R ‖ P ‖ root ‖ M' ‖ BE_32(e)))`,
-a 122-byte input, in one even row (`dig`, `w0`, `w1`, `trunc`) over the claim's cells `2` to `6`
-(the claim's padded block `xBlock`, two lanes a cell, `xPair`), the frame's constant cell (the
-block's lanes `8` and `9`), cell `7` plus the leaf index's bytes (`digCell7`) and lane `16`'s
-closing byte, the capacity cells zero, taking `R` as its hinted value: its input is the digest
-input's padded block (`keccakInput_digest`), and its two written cells hold `D`'s 18 bytes
-(`digest_cells`). Any digest row, leanSPHINCS's `H_msg` too, reads the block its hinted value and
-its cells spell (`keccakInput_dig`).
+A digest row is one fresh `KECCAK` in the even layout, without `val`, its capacity and slots zero
+(`freshRow`): its output is one permutation of its nine message cells' first `136` bytes.
 
-A product by `x^k` of a word of degree below `64 - k` is the shifted word (`ofBits_mul_two_pow`).
+Its cells are the claim's block `B0` (the digest input with `R`, and for leanXMSS the leaf index,
+zero, padded, `Node.packedClaimCells`) two lanes a cell (`lanePair`), plus the hinted bytes the
+claim has as zeros: `R`'s first sixteen bytes in cell `0`, its last two at the low bytes of cell
+`1`, leanXMSS's `BE_32(e)` at bytes `6` to `9` of cell `7`. So its bytes are the padded block of the
+digest input itself (`block_of_pairs`, `padBlock_xor`): `xmssDigest_block`, `sphincsDigest_block`.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.Keccak Polynomial
+open LeanVM.Guest.Value.Keccak LeanVM.Guest.Core
 
 @[expose] public section
 
-/-! ## Products by a power of `x` -/
+/-! ## A fresh even row -/
 
-private theorem bitsPoly_two_pow {k : ℕ} (hk : k < 64) : bitsPoly (2 ^ k) = X ^ k := by
-  ext q
-  rw [coeff_bitsPoly, coeff_X_pow, Nat.testBit_two_pow]
-  by_cases h : q = k
-  · subst h; simp [hk]
-  · simp [h, Ne.symm h]
+/-- **A fresh even row**: without `val`, in the even layout, its capacity cells and slots zero, its
+output is one permutation of its nine message cells' bytes. -/
+theorem freshRow {f : KeccakFlags} {ws outs : List E} (hv : f.val = false) (hodd : f.odd = false)
+    (hz : ∀ c : Fin 13, 9 ≤ c.val → ws.getD c 0 = 0) :
+    KeccakHolds f ws outs ↔ (∀ k : Fin 4, ws.getD (13 + k) 0 = 0) ∧
+      KeccakWrites f (keccakF1600 (xorRate zeroState (cellsBytes (ws.take 9)))) outs := by
+  have hI : ∀ c : Fin 13, cells13 ws c =
+      cellsOfState zeroState false c + if c.val < 9 then (ws.take 9).getD c 0 else 0 := by
+    intro c
+    rw [cellsOfState_zero, zero_add]
+    by_cases hc : c.val < 9
+    · rw [ite_eq_left hc, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hc,
+        ← List.getD_eq_getElem?_getD]
+      rfl
+    · rw [ite_eq_right hc]; exact hz c (by omega)
+  rw [keccakHolds_noVal hv, hodd, stateOfCells_xor hI]
+  rfl
 
-private theorem clmulN_two_pow {a k : ℕ} (hk : k < 64) (ha : a < 2 ^ (64 - k)) :
-    clmulN a (2 ^ k) = a * 2 ^ k := by
-  apply Nat.eq_of_testBit_eq
-  intro i
-  have ha' : a % w64 = a := Nat.mod_eq_of_lt (by rw [w64_eq]; calc a < 2 ^ (64 - k) := ha
-    _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) (by omega))
-  have hk' : 2 ^ k % w64 = 2 ^ k :=
-    Nat.mod_eq_of_lt (by rw [w64_eq]; exact Nat.pow_lt_pow_right (by norm_num) hk)
-  rw [testBit_clmulN, ha', hk', bitsPoly_two_pow hk, coeff_mul_X_pow', Nat.testBit_mul_two_pow]
-  by_cases h : k ≤ i
-  · rw [ite_eq_left h, coeff_bitsPoly]
-    by_cases hb : a.testBit (i - k) = true
-    · have : i - k < 64 := by
-        by_contra hc
-        have := Nat.testBit_lt_two_pow (show a < 2 ^ (i - k) from lt_of_lt_of_le ha
-          (Nat.pow_le_pow_right (by norm_num) (by omega)))
-        rw [this] at hb; exact absurd hb (by simp)
-      simp [this, hb, h]
-    · simp [hb, h]
-  · simp [h]
+/-! ## Cells of a block's lanes, plus bytes -/
 
-/-- **A product by `x^k`, without reduction**: `a · x^k` for `a` of degree below `64 - k`. -/
-theorem ofBits_mul_two_pow {a k : ℕ} (hk : k < 64) (ha : a < 2 ^ (64 - k)) :
-    K.ofBits a * K.ofBits (2 ^ k) = K.ofBits (a * 2 ^ k) := by
-  rw [← ofBits_mulN, mulN, clmulN_two_pow hk ha]
-  have hlt : a * 2 ^ k < 2 ^ 64 := by
-    calc a * 2 ^ k < 2 ^ (64 - k) * 2 ^ k := Nat.mul_lt_mul_of_pos_right ha (by positivity)
-      _ = 2 ^ 64 := by rw [← pow_add]; congr 1; omega
-  have h0 : Nat.shiftRight (a * 2 ^ k) 64 = 0 := by
-    show (a * 2 ^ k) >>> 64 = 0
-    rw [Nat.shiftRight_eq_div_pow]; exact Nat.div_eq_of_lt hlt
-  have h1 : Nat.mod (a * 2 ^ k) w64 = a * 2 ^ k := Nat.mod_eq_of_lt (by rw [w64_eq]; exact hlt)
-  rw [h0, h1]
-  simp [reduceN, tailLowN, tailHighN]
+/-- Lanes `2 a` and `2 a + 1` of `B` as a cell. -/
+def lanePair (B : List UInt8) (a : ℕ) : E :=
+  E.ofLimbs (K.ofLane (littleEndianLane B (2 * a))) (K.ofLane (littleEndianLane B (2 * a + 1)))
 
-/-! ## The leaf index's bytes in cell `7` -/
+theorem cellByte_lanePair (B : List UInt8) (a : ℕ) {r : ℕ} (hr : r < 16) :
+    cellByte (lanePair B a) r = B.getD (16 * a + r) 0 := by
+  have hw : ∀ (l i : ℕ), i < 8 → (wordBytes (littleEndianLane B l)).getD i 0 = B.getD (8 * l + i) 0 :=
+    fun l i hi ↦ by rw [getD_wordBytes _ hi, ← byteOf_lane B l hi]; rfl
+  unfold cellByte lanePair
+  by_cases h8 : r < 8
+  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 2) = 0 from Fin.ext (by simp; omega)]
+    simp only [LeanVM.Guest.Value.ofLimbs_limb0, K.toBytes, lane_ofLane]
+    rw [hw _ _ (by omega)]; congr 1; omega
+  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 2) = 1 from Fin.ext (by simp; omega)]
+    simp only [LeanVM.Guest.Value.ofLimbs_limb1, K.toBytes, lane_ofLane]
+    rw [hw _ _ (by omega)]; congr 1; omega
 
-/-- The word `verify_lean_xmss` reads as the digest's cell `7`: the claim's cell `c7` plus the leaf
-index's bytes (`leaf_bytes`), `his[3] · x^48`, `(his[2] + his[3] · x^8) · x^56`, and through `y`
-`(his[1] + his[2] · x^8) + (his[0] + his[1] · x^8) · x^8`, in the program's order. -/
-def digCell7 (c7 h0 h1 h2 h3 : E) : E :=
-  c7 + (h3 * LeanVM.Guest.word (2 ^ 48) 0 +
-      (h2 + h3 * LeanVM.Guest.word 256 0) * LeanVM.Guest.word (2 ^ 56) 0 +
-    LeanVM.Guest.word 0 1 * ((h1 + h2 * LeanVM.Guest.word 256 0) +
-      (h0 + h1 * LeanVM.Guest.word 256 0) * LeanVM.Guest.word 256 0))
+/-- **A block from its lanes and bytes added**: nine cells, cell `i` the lanes `2 i`, `2 i + 1` of
+`B` plus the cell `deltas[i]`, hold the bytes of `B` XORed with those of `deltas`. -/
+theorem block_of_pairs {B B' : List UInt8} {cells deltas : List E} (hlen : cells.length = 9)
+    (hc : ∀ i < 9, cells.getD i 0 = lanePair B i + deltas.getD i 0) (hB' : B'.length = 136)
+    (hx : ∀ j < 136, B'.getD j 0 = B.getD j 0 ^^^ (cellsBytes deltas).getD j 0) :
+    (cellsBytes cells).take 136 = B' := by
+  refine ext_getD (by simp [hlen, hB']) fun j hj ↦ ?_
+  have hj' : j < 136 := by simpa [hlen] using hj
+  rw [List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left hj', ← List.getD_eq_getElem?_getD,
+    getD_cellsBytes, hc _ (by omega), cellByte_add, cellByte_lanePair _ _ (by omega), hx j hj',
+    getD_cellsBytes, show 16 * (j / 16) + j % 16 = j by omega]
 
-/-- `h + b + h = b` in `K`. -/
-theorem add_cancel_K (h b : K) : h + b + h = b := by
-  show K.ofLane ((h.lane ^^^ b.lane) ^^^ h.lane) = b
-  rw [UInt64.xor_comm, ← UInt64.xor_assoc, UInt64.xor_self, UInt64.zero_xor]
+theorem append_rep_rep (X : List UInt8) (a b : ℕ) :
+    X ++ List.replicate a 0 ++ List.replicate b 0 = X ++ List.replicate (a + b) 0 := by
+  rw [List.append_assoc, List.replicate_append_replicate]
 
-/-- `h + b + h = b` in `E`. -/
-theorem add_cancel_E (h b : E) : h + b + h = b := by
-  show E.ofLimbs (h.c0 + b.c0 + h.c0) (h.c1 + b.c1 + h.c1) = b
-  rw [add_cancel_K, add_cancel_K]
+theorem getD_replicate_zero (n i : ℕ) : (List.replicate n (0 : UInt8)).getD i 0 = 0 := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_replicate]
+  split <;> rfl
 
-/-- A window's pin, `his[w] = his[w + 1] · x^8 + b`: `his[w] + his[w + 1] · x^8` is `b`. -/
-theorem pin_byte {hw hn : E} {b : ℕ}
-    (h : hw = hn * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b 0) :
-    hw + hn * LeanVM.Guest.word 256 0 = LeanVM.Guest.word b 0 := by
-  rw [h]; exact add_cancel_E _ _
+/-- Byte `j` of three lists' bytes. -/
+theorem getD_append3 (X Y W : List UInt8) (j : ℕ) :
+    (X ++ Y ++ W).getD j 0 = if j < X.length then X.getD j 0
+      else if j < X.length + Y.length then Y.getD (j - X.length) 0
+      else W.getD (j - X.length - Y.length) 0 := by
+  split_ifs with h1 h2
+  · rw [List.append_assoc, getD_append_left' h1]
+  · rw [getD_append_left' (by simpa using h2), getD_append_right' (by omega)]
+  · rw [getD_append_right' (by simpa using h2), List.length_append, Nat.sub_add_eq]
 
-theorem word_mul_word (a c : ℕ) :
-    LeanVM.Guest.word a 0 * LeanVM.Guest.word c 0 = E.ofLimbs (K.ofBits a * K.ofBits c) 0 := by
-  show E.ofLimbs (K.ofBits a * K.ofBits c + K.ofBits 0 * K.ofBits 0)
-    (K.ofBits a * K.ofBits 0 + K.ofBits 0 * K.ofBits c + K.ofBits 0 * K.ofBits 0 * g) = _
-  rw [show K.ofBits 0 = 0 from rfl]
-  simp
+/-- **A padded block with bytes added**: the padded block of `A ‖ C ‖ Z` is that of
+`0 ‖ C ‖ 0` with `A` and `Z` XORed in. -/
+theorem padBlock_xor {A C Z : List UInt8} (h : (A ++ C ++ Z).length < 135) {j : ℕ} (hj : j < 136) :
+    (padBlock (A ++ C ++ Z)).getD j 0 =
+      (padBlock (List.replicate A.length 0 ++ C ++ List.replicate Z.length 0)).getD j 0 ^^^
+        (A ++ List.replicate C.length 0 ++ Z).getD j 0 := by
+  have hl : (List.replicate A.length 0 ++ C ++ List.replicate Z.length 0).length = (A ++ C ++ Z).length := by
+    simp
+  rw [padBlock_getD _ h hj, padBlock_getD _ (by rw [hl]; exact h) hj, hl, getD_append3, getD_append3,
+    getD_append3]
+  simp only [List.length_append, List.length_replicate, getD_replicate_zero] at h ⊢
+  by_cases h1 : j < A.length
+  · simp [h1, show j < A.length + C.length + Z.length by omega]
+  by_cases h2 : j < A.length + C.length
+  · simp [h1, h2, show j < A.length + C.length + Z.length by omega]
+  by_cases h3 : j < A.length + C.length + Z.length
+  · simp [h1, h2, h3]
+  · simp [h1, h2, h3, List.getElem?_eq_none (show Z.length ≤ j - A.length - C.length by omega)]
 
-theorem y_mul_low (t : K) : LeanVM.Guest.word 0 1 * E.ofLimbs t 0 = E.ofLimbs 0 t := by
-  show E.ofLimbs (K.ofBits 0 * t + K.ofBits 1 * 0) (K.ofBits 0 * 0 + K.ofBits 1 * t + K.ofBits 1 * 0 * g) = _
-  rw [show K.ofBits 0 = 0 from rfl, show K.ofBits 1 = 1 from rfl]
-  simp
-
-theorem ofLimbs_add (a b c d : K) : E.ofLimbs a b + E.ofLimbs c d = E.ofLimbs (a + c) (b + d) := rfl
-
-theorem word_low (c : ℕ) : LeanVM.Guest.word c 0 = E.ofLimbs (K.ofBits c) 0 := rfl
-
-/-- **Cell `7` with the windows' pins** (`his[w] = his[w + 1] · x^8 + b_w`, the top `his[3] = b_3`):
-the claim's cell plus the bytes `b_3`, `b_2` at bytes `6`, `7` of its low limb and `b_1`, `b_0` at
-bytes `0`, `1` of its high limb. -/
-theorem digCell7_eq {c7 h0 h1 h2 h3 : E} {b0 b1 b2 b3 : ℕ} (hb0 : b0 < 256) (hb2 : b2 < 256)
-    (hb3 : b3 < 256) (e3 : h3 = LeanVM.Guest.word b3 0)
-    (e2 : h2 = h3 * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b2 0)
-    (e1 : h1 = h2 * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b1 0)
-    (e0 : h0 = h1 * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b0 0) :
-    digCell7 c7 h0 h1 h2 h3 = c7 + E.ofLimbs (K.ofBits (b3 * 2 ^ 48) + K.ofBits (b2 * 2 ^ 56))
-      (K.ofBits b1 + K.ofBits (b0 * 2 ^ 8)) := by
-  unfold digCell7
-  rw [pin_byte e2, pin_byte e1, pin_byte e0, e3, word_mul_word, word_mul_word, word_mul_word,
-    word_low b1, show (256 : ℕ) = 2 ^ 8 from rfl,
-    ofBits_mul_two_pow (k := 48) (by norm_num) (by omega),
-    ofBits_mul_two_pow (k := 56) (by norm_num) (by omega),
-    ofBits_mul_two_pow (k := 8) (by norm_num) (by omega),
-    ofLimbs_add (K.ofBits (b3 * 2 ^ 48)), ofLimbs_add (K.ofBits b1), show (0 : K) + 0 = 0 from add_zero 0,
-    y_mul_low, ofLimbs_add (K.ofBits (b3 * 2 ^ 48) + K.ofBits (b2 * 2 ^ 56)) 0 0, add_zero, zero_add]
-
-/-! ## The digest input's bytes -/
-
-/-- The digest input between `R` and the index: `P ‖ root ‖ M'`, 100 bytes. -/
-def digestMid (P : HashSig.PublicParameter) (root : HashSig.Digest) (M : HashSig.Message) :
-    List UInt8 :=
-  HashSig.littleEndianBytes 18 P ++ HashSig.littleEndianBytes 18 root ++ LeanXmss.framedMessage M
+/-! ## Byte facts of the schemes' digest inputs -/
 
 @[simp] theorem length_le18 {n : ℕ} (x : BitVec (8 * n)) : (HashSig.littleEndianBytes n x).length = n := by
   simp [HashSig.littleEndianBytes]
 
+/-- The zero randomizer's bytes. -/
+theorem le18_zero : HashSig.littleEndianBytes 18 (0 : HashSig.Randomizer) = List.replicate 18 0 := by
+  decide
+
+/-- The zero index's big-endian bytes. -/
+theorem be4_zero : HashSig.bigEndianBytes 4 (BitVec.ofNat 32 0) = List.replicate 4 0 := by decide
+
+/-- leanXMSS's digest input: `R`, then `P ‖ root ‖ M'`, then `BE_32(e)`. -/
+theorem digestInput_split (R : HashSig.Randomizer) (P : HashSig.PublicParameter) (root : HashSig.Digest)
+    (M : HashSig.Message) (k : LeanXmss.LeafIndex) :
+    LeanXmss.digestInput R P root M k = HashSig.littleEndianBytes 18 R ++
+      (HashSig.littleEndianBytes 18 P ++ HashSig.littleEndianBytes 18 root ++ LeanXmss.framedMessage M) ++
+      HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val) := by
+  simp only [LeanXmss.digestInput, List.append_assoc]
+
 theorem length_framedMessage (M : HashSig.Message) : (LeanXmss.framedMessage M).length = 64 := by
   simp [LeanXmss.framedMessage, LeanXmss.context]
 
-theorem getD_digestMid (P : HashSig.PublicParameter) (root : HashSig.Digest) (M : HashSig.Message)
-    {j : ℕ} (hj : j < 100) :
-    (digestMid P root M).getD j 0 =
-      if j < 18 then (HashSig.littleEndianBytes 18 P).getD j 0
-      else if j < 36 then (HashSig.littleEndianBytes 18 root).getD (j - 18) 0
-      else (LeanXmss.framedMessage M).getD (j - 36) 0 := by
-  have hP : (HashSig.littleEndianBytes 18 P).length = 18 := by simp [HashSig.littleEndianBytes]
-  have hr : (HashSig.littleEndianBytes 18 root).length = 18 := by simp [HashSig.littleEndianBytes]
-  unfold digestMid
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_append, List.length_append, hP, hr]
-  by_cases h1 : j < 18
-  · simp [h1, show j < 36 by omega]
-  by_cases h2 : j < 36
-  · simp [h1, h2]
-  · simp [h1, h2]
+theorem length_be4 (n : ℕ) : (HashSig.bigEndianBytes 4 (BitVec.ofNat 32 n)).length = 4 := by
+  simp [HashSig.bigEndianBytes]
 
-theorem length_digestInput (R : HashSig.Randomizer) (P : HashSig.PublicParameter)
-    (root : HashSig.Digest) (M : HashSig.Message) (k : LeanXmss.LeafIndex) :
-    (LeanXmss.digestInput R P root M k).length = 122 := by
-  simp [LeanXmss.digestInput, length_framedMessage, HashSig.bigEndianBytes, HashSig.littleEndianBytes]
+/-! ## leanXMSS's message digest -/
 
-theorem getD_digestInput (R : HashSig.Randomizer) (P : HashSig.PublicParameter)
-    (root : HashSig.Digest) (M : HashSig.Message) (k : LeanXmss.LeafIndex) {j : ℕ} (hj : j < 122) :
-    (LeanXmss.digestInput R P root M k).getD j 0 =
-      if j < 18 then (HashSig.littleEndianBytes 18 R).getD j 0
-      else if j < 118 then (digestMid P root M).getD (j - 18) 0
-      else (HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val)).getD (j - 118) 0 := by
-  have e : LeanXmss.digestInput R P root M k = HashSig.littleEndianBytes 18 R ++ digestMid P root M ++
-      HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val) := by
-    simp only [LeanXmss.digestInput, digestMid, List.append_assoc]
-  have hm : (digestMid P root M).length = 100 := by
-    simp [digestMid, length_framedMessage, HashSig.littleEndianBytes]
-  have hR : (HashSig.littleEndianBytes 18 R).length = 18 := by simp [HashSig.littleEndianBytes]
-  rw [e]
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_append, List.length_append, hm, hR]
-  by_cases h1 : j < 18
-  · simp [h1, show j < 118 by omega]
-  by_cases h2 : j < 118
-  · simp [h1, h2]
-  · simp [h1, h2]
+/-- The leanXMSS claim's block: the digest input with `R` and the index zero, padded. -/
+def xBlock (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) : List UInt8 :=
+  padBlock (LeanXmss.claimDigestInput pk M)
 
-/-- **Byte `j` of the digest input's padded block.** -/
-theorem getD_padDigest (R : HashSig.Randomizer) (P : HashSig.PublicParameter)
-    (root : HashSig.Digest) (M : HashSig.Message) (k : LeanXmss.LeafIndex) {j : ℕ} (hj : j < 136) :
-    (padBlock (LeanXmss.digestInput R P root M k)).getD j 0 =
-      if j < 18 then (HashSig.littleEndianBytes 18 R).getD j 0
-      else if j < 118 then (digestMid P root M).getD (j - 18) 0
-      else if j < 122 then (HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val)).getD (j - 118) 0
-      else if j = 122 then 1 else if j = 135 then 128 else 0 := by
-  rw [padBlock_getD _ (by rw [length_digestInput]; omega) hj, length_digestInput]
-  by_cases h : j < 122
-  · rw [ite_eq_left h, getD_digestInput _ _ _ _ _ h]
-    by_cases h1 : j < 18
-    · simp [h1]
-    · by_cases h2 : j < 118
-      · simp [h1, h2]
-      · simp [h1, h2, h]
-  · rw [ite_eq_right h]
-    simp [show ¬ j < 18 by omega, show ¬ j < 118 by omega, h]
+/-- **leanXMSS's digest row's block**: cells `0` to `8` the claim's block's lane pairs, cell `0`
+plus `R`'s first sixteen bytes `r0`, cell `1` plus its last two `r1`, cell `7` plus the index's four
+big-endian bytes at bytes `6` to `9` (`lb`), hold the digest input's padded block. -/
+theorem xmssDigest_block (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (R : HashSig.Randomizer)
+    (k : LeanXmss.LeafIndex) {cells : List E} {r0 r1 lb : E} (hlen : cells.length = 9)
+    (hr0 : cellBytes r0 = (HashSig.littleEndianBytes 18 R).take 16)
+    (hr1 : cellBytes r1 = (HashSig.littleEndianBytes 18 R).drop 16 ++ List.replicate 14 0)
+    (hlb : cellBytes lb = List.replicate 6 0 ++ HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val) ++
+      List.replicate 6 0)
+    (hc : ∀ i < 9, cells.getD i 0 =
+      lanePair (xBlock pk M) i + [r0, r1, 0, 0, 0, 0, 0, lb, 0].getD i 0) :
+    (cellsBytes cells).take 136 = padBlock (LeanXmss.digestInput R pk.parameter pk.root M k) := by
+  set Cm := HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.littleEndianBytes 18 pk.root ++
+    LeanXmss.framedMessage M
+  have hCm : Cm.length = 100 := by simp [Cm, length_framedMessage, HashSig.littleEndianBytes]
+  have hlenD : (HashSig.littleEndianBytes 18 R ++ Cm ++ HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val)).length = 122 := by
+    simp [hCm, length_be4, HashSig.littleEndianBytes]
+  have hD : (LeanXmss.digestInput R pk.parameter pk.root M k).length = 122 := by
+    rw [digestInput_split]; exact hlenD
+  have hle18 : (HashSig.littleEndianBytes 18 R).length = 18 := by simp [HashSig.littleEndianBytes]
+  refine block_of_pairs hlen hc (by rw [length_padBlock _ (by rw [hD]; decide)]; rfl) fun j hj ↦ ?_
+  rw [digestInput_split, padBlock_xor (by rw [hlenD]; omega) hj, xBlock, LeanXmss.claimDigestInput,
+    digestInput_split]
+  rw [le18_zero, be4_zero, hle18, length_be4]
+  congr 1
+  have e : cellsBytes [r0, r1, 0, 0, 0, 0, 0, lb, 0] = HashSig.littleEndianBytes 18 R ++
+      List.replicate 100 0 ++ HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val) ++ List.replicate 22 0 := by
+    have z : cellBytes (0 : E) = List.replicate 16 0 := rfl
+    simp only [cellsBytes_cons, cellsBytes_nil, hr0, hr1, hlb, z, List.append_nil]
+    simp only [← List.append_assoc, List.take_append_drop, append_rep_rep]
+  rw [e, hCm]
+  set X := HashSig.littleEndianBytes 18 R ++ List.replicate 100 0 ++
+    HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val) with hX
+  have hXl : X.length = 122 := by simp [hX, hle18, length_be4]
+  by_cases h122 : j < 122
+  · rw [getD_append_left' (l := X) (by omega)]
+  · rw [getD_append_right' (l := X) (by omega), getD_of_length_le (l := X) (by omega),
+      getD_replicate_zero]
+
+/-! ## The randomizer and the index's bytes -/
 
 /-- Byte `i < 18` of a number's 18 bytes. -/
 theorem toNat_byte144 (N : Nat) {i : Nat} (hi : i < 18) :
@@ -227,322 +206,338 @@ theorem toNat_byte144 (N : Nat) {i : Nat} (hi : i < 18) :
     Nat.shiftRight_eq_div_pow]
   interval_cases i <;> omega
 
-/-- **18 bytes read as a value and written back** are the bytes. -/
-theorem le18_ofLE18 (v : List UInt8) (hv : v.length = 18) :
-    HashSig.littleEndianBytes 18 (HashSig.ofLittleEndianBytes 18 v) = v := by
-  apply List.ext_getElem (by simp [hv])
+/-- The randomizer 18 bytes spell. -/
+def rOf (v : List UInt8) : HashSig.Randomizer := HashSig.ofLittleEndianBytes 18 v
+
+/-- **18 bytes read as a randomizer and written back** are the bytes. -/
+theorem le18_rOf (v : List UInt8) (hv : v.length = 18) : HashSig.littleEndianBytes 18 (rOf v) = v := by
+  apply List.ext_getElem (by simp [HashSig.littleEndianBytes, hv])
   intro i h1 h2
-  simp only [length_le18] at h1
-  simp only [HashSig.littleEndianBytes, HashSig.ofLittleEndianBytes, List.getElem_ofFn]
+  simp only [HashSig.littleEndianBytes, List.length_ofFn] at h1
+  simp only [HashSig.littleEndianBytes, rOf, HashSig.ofLittleEndianBytes, List.getElem_ofFn]
   apply UInt8.toNat_inj.mp
   refine (toNat_byte144 _ h1).trans ?_
   rw [foldr_div_mod, List.getD_eq_getElem _ _ (by omega)]
 
-/-! ## The randomizer and the index -/
-
-/-- The randomizer a row's 18-byte hinted value spells. -/
-def rOf (v : List UInt8) : HashSig.Randomizer := HashSig.ofLittleEndianBytes 18 v
-
-/-- Byte `j` of a 32-bit number's big-endian bytes. -/
-theorem getD_be4 (n : ℕ) {j : ℕ} (hj : j < 4) :
-    (HashSig.bigEndianBytes 4 (BitVec.ofNat 32 n)).getD j 0 = UInt8.ofNat (n / 256 ^ (3 - j)) := by
-  rw [List.getD_eq_getElem _ _ (by simp [HashSig.bigEndianBytes, hj])]
-  simp only [HashSig.bigEndianBytes, List.getElem_ofFn]
-  apply UInt8.toNat_inj.mp
-  simp only [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, BitVec.toNat_ofNat,
-    Nat.shiftRight_eq_div_pow, UInt8.toNat_ofNat']
-  interval_cases j <;> omega
-
-/-- The zero randomizer's bytes are zero. -/
-theorem getD_le18_zero (j : ℕ) : (HashSig.littleEndianBytes 18 (0 : HashSig.Randomizer)).getD j 0 = 0 := by
-  by_cases h : j < 18
-  · interval_cases j <;> decide
-  · rw [List.getD_eq_default _ _ (by simp [HashSig.littleEndianBytes]; omega)]
-
-theorem getD_le18_zero' (j : ℕ) :
-    (HashSig.littleEndianBytes 18 (0#HashSig.digestBits)).getD j 0 = 0 :=
-  getD_le18_zero j
-
-theorem le18_rOf (v : List UInt8) (hv : v.length = 18) : HashSig.littleEndianBytes 18 (rOf v) = v :=
-  le18_ofLE18 v hv
-
-/-- Byte `k` of a value's window `W_s`: the value's byte `s + k`, zero outside it. -/
-theorem byteOf_valueWin (v : List UInt8) (s : Int) {k : ℕ} (hk : k < 8) :
-    byteOf (valueWindow v s) k = if 0 ≤ s + k ∧ s + k < 18 then v.getD (s + k).toNat 0 else 0 := by
-  unfold valueWindow
-  rw [byteOf_littleEndianLane _ hk]
-  simp [List.getD_eq_getElem?_getD, hk]
-
-/-- The leaf index the four window bytes spell, most significant `b3`. -/
+/-- The leaf index four bytes spell, `b0` the least significant. -/
 def idxOf (b0 b1 b2 b3 : ℕ) : ℕ := b0 + 256 * b1 + 65536 * b2 + 16777216 * b3
 
 theorem idxOf_lt {b0 b1 b2 b3 : ℕ} (hb0 : b0 < 256) (hb1 : b1 < 256) (hb2 : b2 < 256)
     (hb3 : b3 < 256) : idxOf b0 b1 b2 b3 < LeanXmss.lifetime := by
   simp only [idxOf, LeanXmss.lifetime, LeanXmss.logLifetime]; omega
 
-theorem limb0_ofLimbs (a b : K) : (E.ofLimbs a b).limb 0 = a := rfl
+/-- The bytes of a word of two low bytes: `R`'s last two at cell `1`'s bytes `0` and `1`. -/
+theorem cellBytes_word2 {b0 b1 : ℕ} (hb0 : b0 < 256) (hb1 : b1 < 256) :
+    cellBytes (word (b0 + 256 * b1) 0) = [UInt8.ofNat b0, UInt8.ofNat b1] ++ List.replicate 14 0 := by
+  have e := toBytes_byteNum (bs := [b0, b1, 0, 0, 0, 0, 0, 0]) rfl (by simp; omega)
+  have e0 := toBytes_byteNum (bs := [0, 0, 0, 0, 0, 0, 0, 0]) rfl (by simp)
+  simp only [byteNum] at e e0
+  show K.toBytes (K.ofBits (b0 + 256 * b1)) ++ K.toBytes (K.ofBits 0) = _
+  rw [show b0 + 256 * b1 = b0 + 256 * (b1 + 256 * (0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 *
+    (0 + 256 * (0 + 256 * 0))))))) by omega, e, show (0 : ℕ) = 0 + 256 * (0 + 256 * (0 + 256 *
+    (0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 * 0))))))) from rfl, e0]
+  rfl
 
-/-- Byte `k` of a byte placed at byte `m`. -/
-theorem byteOf_ofNat_mul_pow (b m : ℕ) (hb : b < 256) (hm : m < 8) {k : ℕ} (hk : k < 8) :
-    byteOf (UInt64.ofNat (b * 2 ^ (8 * m))) k = if k = m then UInt8.ofNat b else 0 := by
-  rw [byteOf_ofNat' _ hk]
-  apply UInt8.toNat_inj.mp
-  split_ifs with h
-  · subst h; simp only [UInt8.toNat_ofNat']
-    interval_cases k <;> omega
-  · simp only [UInt8.toNat_ofNat', UInt8.toNat_zero]
-    interval_cases m <;> interval_cases k <;> omega
+/-- **The leaf index's bytes in cell `7`**: `BE_32(e)` at bytes `6` to `9`, `e`'s bytes `b0` (least
+significant) to `b3`. -/
+theorem cellBytes_leafBytes {b0 b1 b2 b3 : ℕ} (hb0 : b0 < 256) (hb1 : b1 < 256) (hb2 : b2 < 256)
+    (hb3 : b3 < 256) :
+    cellBytes (word (2 ^ 56 * b2 + 2 ^ 48 * b3) (2 ^ 8 * b0 + b1)) =
+      List.replicate 6 0 ++ HashSig.bigEndianBytes 4 (BitVec.ofNat 32 (idxOf b0 b1 b2 b3)) ++
+        List.replicate 6 0 := by
+  have e := toBytes_byteNum (bs := [0, 0, 0, 0, 0, 0, b3, b2]) rfl (by simp; omega)
+  have e' := toBytes_byteNum (bs := [b1, b0, 0, 0, 0, 0, 0, 0]) rfl (by simp; omega)
+  simp only [byteNum] at e e'
+  show K.toBytes (K.ofBits (2 ^ 56 * b2 + 2 ^ 48 * b3)) ++ K.toBytes (K.ofBits (2 ^ 8 * b0 + b1)) = _
+  rw [show 2 ^ 56 * b2 + 2 ^ 48 * b3 = 0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 *
+    (0 + 256 * (b3 + 256 * (b2 + 256 * 0))))))) by omega, e,
+    show 2 ^ 8 * b0 + b1 = b1 + 256 * (b0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 *
+      (0 + 256 * (0 + 256 * 0))))))) by omega, e', bigEndianBytes_ofNat,
+    Nat.mod_eq_of_lt (show idxOf b0 b1 b2 b3 < 2 ^ (8 * 4) by simp only [idxOf]; omega), bigEndian_four]
+  simp only [List.map_cons, List.map_nil, List.replicate, List.cons_append, List.nil_append,
+    List.cons.injEq, and_true]
+  refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl⟩ <;>
+    apply UInt8.toNat_inj.mp <;> simp only [Nat.toUInt8, toNat_uint8_ofNat, idxOf] <;> omega
 
-/-! ## The claim's block -/
+/-- A lane of bytes, from its bytes. -/
+theorem leLane_eq_of_bytes (B : List UInt8) (l : ℕ) (w : UInt64)
+    (h : ∀ r < 8, B.getD (8 * l + r) 0 = byteOf w r) : littleEndianLane B l = w :=
+  eq_of_bytes fun r hr ↦ by rw [byteOf_lane B l hr, h r hr]
 
-/-- The claim's block: the digest input with `R` and the index zero, padded. -/
-def xBlock (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) : List UInt8 :=
-  padBlock (LeanXmss.claimDigestInput pk M)
+/-- **A short message's padded block ends with `CLOSE`**: its lanes `16`, `17` are `(2^63, 0)`. -/
+theorem lanePair_padBlock_close {d : List UInt8} (hd : d.length < 128) :
+    lanePair (padBlock d) 8 = word (2 ^ 63) 0 := by
+  have h16 : littleEndianLane (padBlock d) 16 = 0x8000000000000000 := by
+    refine leLane_eq_of_bytes _ _ _ fun r hr ↦ ?_
+    rw [padBlock_getD _ (by omega) (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
+    interval_cases r <;> decide
+  have h17 : littleEndianLane (padBlock d) 17 = 0 := by
+    refine leLane_eq_of_bytes _ _ _ fun r hr ↦ ?_
+    rw [getD_of_length_le (by rw [length_padBlock _ (by simp only [rate]; omega)]; simp only [rate]; omega),
+      byteOf_zero]
+  simp only [lanePair, show 2 * 8 = 16 from rfl, show 2 * 8 + 1 = 17 from rfl, h16, h17]
+  rfl
 
-/-- Lanes `a` and `a + 1` of the claim's block, as a cell. -/
-def xPair (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (a : ℕ) : E :=
-  E.ofLimbs (K.ofLane (littleEndianLane (xBlock pk M) a)) (K.ofLane (littleEndianLane (xBlock pk M) (a + 1)))
+/-- **A padded block whose first sixteen bytes are zero** has a zero first lane pair. -/
+theorem lanePair_padBlock_zero {d : List UInt8} (hd : d.length < 135) (hz : ∀ j < 16, d.getD j 0 = 0)
+    (h16 : 16 ≤ d.length) : lanePair (padBlock d) 0 = 0 := by
+  have hl : ∀ l < 2, littleEndianLane (padBlock d) l = 0 := fun l hl ↦
+    leLane_eq_of_bytes _ _ _ fun r hr ↦ by
+      rw [padBlock_getD _ hd (by omega), ite_eq_left (by omega), hz _ (by omega), byteOf_zero]
+  simp only [lanePair, show 2 * 0 = 0 from rfl, show 2 * 0 + 1 = 1 from rfl, hl 0 (by omega),
+    hl 1 (by omega)]
+  rfl
 
-/-- The claim's cell `i`, of the key's fields and the message. -/
-def xClaimCell (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (i : ℕ) : E :=
-  (Node.packedClaimCells (HashSig.littleEndianBytes 18 pk.parameter)
-    (LeanXmss.claimDigestInput pk M) 10).getD i 0
+theorem length_claimDigestInput (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
+    (LeanXmss.claimDigestInput pk M).length = 122 := by
+  simp [LeanXmss.claimDigestInput, LeanXmss.digestInput, length_framedMessage, HashSig.littleEndianBytes,
+    HashSig.bigEndianBytes]
 
-/-- **The claim's cells `2` to `7`** are its block's lanes `2` to `7` and `10` to `15`, two a cell. -/
-theorem xClaimCell_pair (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) {i : ℕ} (hi : 2 ≤ i)
-    (hi' : i < 8) : xClaimCell pk M i = xPair pk M (if i < 5 then 2 * i - 2 else 2 * i) := by
-  have hl : (LeanXmss.claimDigestInput pk M).length < rate := by
-    rw [LeanXmss.claimDigestInput, length_digestInput]; decide
-  interval_cases i <;> simp [xClaimCell, Node.packedClaimCells, hl, xPair, xBlock]
+theorem xBlock_zero (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
+    lanePair (xBlock pk M) 0 = 0 := by
+  refine lanePair_padBlock_zero (by rw [length_claimDigestInput]; omega) (fun j hj ↦ ?_)
+    (by rw [length_claimDigestInput]; omega)
+  rw [LeanXmss.claimDigestInput, digestInput_split, le18_zero, List.append_assoc,
+    getD_append_left' (by simp; omega)]
+  exact getD_replicate_zero _ _
 
-/-- Bytes of the claim's block and a digest input's padded block agree outside `R` and the index. -/
-theorem xBlock_getD (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (R : HashSig.Randomizer)
-    (k : LeanXmss.LeafIndex) {j : ℕ} (hj : j < 136) (h18 : 18 ≤ j) (he : j < 118 ∨ 122 ≤ j) :
-    (xBlock pk M).getD j 0 =
-      (padBlock (LeanXmss.digestInput R pk.parameter pk.root M k)).getD j 0 := by
-  rw [xBlock, LeanXmss.claimDigestInput, getD_padDigest _ _ _ _ _ hj, getD_padDigest _ _ _ _ _ hj]
-  rcases he with he | he
-  · simp [show ¬ j < 18 by omega, he]
-  · simp [show ¬ j < 18 by omega, show ¬ j < 118 by omega, show ¬ j < 122 by omega]
+theorem xBlock_close (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
+    lanePair (xBlock pk M) 8 = word (2 ^ 63) 0 :=
+  lanePair_padBlock_close (by rw [length_claimDigestInput]; omega)
 
-/-- Bytes `56` to `81` of the claim's block are the context's. -/
-theorem getD_xBlock_ctx (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) {j : ℕ} (h1 : 56 ≤ j)
+/-- Bytes `56` to `81` of the leanXMSS claim's block: the context's, inside `M'`. -/
+theorem xBlock_getD_ctx (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) {j : ℕ} (h1 : 56 ≤ j)
     (h2 : j < 82) : (xBlock pk M).getD j 0 = LeanXmss.context.getD (j - 56) 0 := by
-  rw [xBlock, LeanXmss.claimDigestInput, getD_padDigest _ _ _ _ _ (by omega), ite_eq_right (by omega),
-    ite_eq_left (by omega), getD_digestMid _ _ _ (by omega), ite_eq_right (by omega),
-    ite_eq_right (by omega)]
+  have h0 : (HashSig.littleEndianBytes 18 (0 : HashSig.Randomizer)).length = 18 := by
+    simp [HashSig.littleEndianBytes]
+  have hP : (HashSig.littleEndianBytes 18 pk.parameter).length = 18 := by simp [HashSig.littleEndianBytes]
+  have hr : (HashSig.littleEndianBytes 18 pk.root).length = 18 := by simp [HashSig.littleEndianBytes]
+  have hCm : (HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.littleEndianBytes 18 pk.root ++
+      LeanXmss.framedMessage M).length = 100 := by simp [hP, hr, length_framedMessage]
   have hc : LeanXmss.context.length = 26 := rfl
-  unfold LeanXmss.framedMessage
-  simp only [List.getD_eq_getElem?_getD, List.getElem?_append, List.length_append, hc,
-    List.length_cons, List.length_nil]
-  rw [ite_eq_left (by omega), ite_eq_right (by omega), show j - 18 - 36 - (0 + 1 + 1) = j - 56 by omega]
+  rw [xBlock, padBlock_getD _ (by rw [length_claimDigestInput]; omega) (by omega),
+    length_claimDigestInput, ite_eq_left (by omega), LeanXmss.claimDigestInput, digestInput_split,
+    getD_append3, ite_eq_right (by rw [h0]; omega), ite_eq_left (by rw [h0, hCm]; omega), h0,
+    getD_append3, ite_eq_right (by rw [hP]; omega), ite_eq_right (by rw [hP, hr]; omega), hP, hr,
+    LeanXmss.framedMessage, getD_append3]
+  simp only [List.length_cons, List.length_nil, hc]
+  rw [ite_eq_right (by omega), ite_eq_left (by omega), show j - 18 - 18 - 18 - (0 + 1 + 1) = j - 56 by omega]
 
-/-- Lanes `3` to `13` of the claim's block are the digest input's. -/
-theorem xBlock_lane (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (R : HashSig.Randomizer)
-    (k : LeanXmss.LeafIndex) {l : ℕ} (h3 : 3 ≤ l) (h13 : l ≤ 13) :
-    littleEndianLane (xBlock pk M) l =
-      littleEndianLane (padBlock (LeanXmss.digestInput R pk.parameter pk.root M k)) l := by
-  apply eq_of_bytes; intro t ht
-  rw [byteOf_lane _ _ ht, byteOf_lane _ _ ht, xBlock_getD pk M R k (by omega) (by omega) (by omega)]
+/-- **leanXMSS's frame cell**: the guest's constant `LX_FRAME` is the claim's block's lanes `8` and
+`9`, the context's bytes `8` to `23`, whatever the key and the message. -/
+theorem xmss_frame (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
+    wordN 65569343244189582497821518767385046586 = lanePair (xBlock pk M) 4 := by
+  have h8 : littleEndianLane (xBlock pk M) 8 =
+      UInt64.ofNat (65569343244189582497821518767385046586 % 2 ^ 64) :=
+    leLane_eq_of_bytes _ _ _ fun r hr ↦ by
+      rw [xBlock_getD_ctx pk M (by omega) (by omega)]
+      interval_cases r <;> decide
+  have h9 : littleEndianLane (xBlock pk M) 9 =
+      UInt64.ofNat (65569343244189582497821518767385046586 / 2 ^ 64) :=
+    leLane_eq_of_bytes _ _ _ fun r hr ↦ by
+      rw [xBlock_getD_ctx pk M (by omega) (by omega)]
+      interval_cases r <;> decide
+  simp only [lanePair, show 2 * 4 = 8 from rfl, show 2 * 4 + 1 = 9 from rfl, h8, h9]
+  rfl
 
-/-- **An output's value is its first cell's bytes and the truncated second cell's two.** -/
-theorem outputValue_cells (S : KeccakState) :
-    outputValue S = (firstOutputCell S).toBytes ++ ((secondOutputCell true S).toBytes).take 2 := by
-  simp only [outputValue, firstOutputCell, secondOutputCell, ite_true, E.toBytes, K.toBytes, ofK, E.limb]
-  simp [wordBytes, List.range_succ]
-  constructor
-  · generalize (Keccak.lane S 2).toUInt8 = y
-    revert y; decide
-  · have h := byteOf_and (Keccak.lane S 2) 65535 1
-    have e : (8 * 1 : ℕ).toUInt64 = 8 := rfl
-    simp only [byteOf, e] at h
-    rw [h]
-    generalize (Keccak.lane S 2 >>> 8).toUInt8 = y
-    revert y; decide
+/-! ## leanXMSS's digest row -/
 
-/-! ## The row -/
+/-- **leanXMSS's digest row** (`verify_lean_xmss`): one fresh even row over `rand[0]`, the claim's
+cell `2` plus `R`'s last two bytes, the claim's cells `3`, `4`, the frame cell, the claim's cells
+`5`, `6`, cell `7` plus the leaf index's bytes, and `CLOSE`, writing its value at byte `0`: the
+claim's cells and the frame cell the claim's block's lane pairs, the written value is the message
+digest of the randomizer `rand[0] ‖ b0 ‖ b1` at the index the bytes `B0..B3` spell. -/
+theorem xmssDigest_row (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
+    {o0 o1 r0 F c2 c3 c4 c5 c6 c7 : E} {b0 b1 B0 B1 B2 B3 : ℕ} (hb0 : b0 < 256) (hb1 : b1 < 256)
+    (hB0 : B0 < 256) (hB1 : B1 < 256) (hB2 : B2 < 256) (hB3 : B3 < 256)
+    (hc2 : c2 = lanePair (xBlock pk M) 1) (hc3 : c3 = lanePair (xBlock pk M) 2)
+    (hc4 : c4 = lanePair (xBlock pk M) 3) (hF : F = lanePair (xBlock pk M) 4)
+    (hc5 : c5 = lanePair (xBlock pk M) 5) (hc6 : c6 = lanePair (xBlock pk M) 6)
+    (hc7 : c7 = lanePair (xBlock pk M) 7)
+    (h : KeccakHolds (.ofBits { outTwo := true, place := some 0 })
+      ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F, c5, c6, c7 + word (2 ^ 56 * B2 + 2 ^ 48 * B3) (2 ^ 8 * B0 + B1),
+        word (2 ^ 63) 0] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [o0, o1]) :
+    slotValue o0 o1 = HashSig.littleEndianBytes 18
+      (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter pk.root
+        ⟨idxOf B0 B1 B2 B3, idxOf_lt hB0 hB1 hB2 hB3⟩ M
+        (rOf (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1])))) := by
+  have hw := ((freshRow (f := .ofBits { outTwo := true, place := some 0 }) (by decide) (by decide)
+    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2
+  have hp := (keccakWrites_placed (c := 0) (by decide)).mp hw
+  set R := rOf (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1])
+  have hR : HashSig.littleEndianBytes 18 R = cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1] :=
+    le18_rOf _ (by simp)
+  have hblk := xmssDigest_block pk M R ⟨idxOf B0 B1 B2 B3, idxOf_lt hB0 hB1 hB2 hB3⟩
+    (cells := [r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F, c5, c6,
+      c7 + word (2 ^ 56 * B2 + 2 ^ 48 * B3) (2 ^ 8 * B0 + B1), word (2 ^ 63) 0])
+    (r1 := word (b0 + 256 * b1) 0) (lb := word (2 ^ 56 * B2 + 2 ^ 48 * B3) (2 ^ 8 * B0 + B1)) rfl
+    (by rw [hR, List.take_left' (by simp)]) (by rw [hR, List.drop_left' (by simp), cellBytes_word2 hb0 hb1])
+    (cellBytes_leafBytes hB0 hB1 hB2 hB3) (by
+      intro i hi
+      interval_cases i
+      · show r0 = _; rw [xBlock_zero, zero_add]; rfl
+      · rw [hc2]; rfl
+      · rw [hc3]; exact (add_zero _).symm
+      · rw [hc4]; exact (add_zero _).symm
+      · rw [hF]; exact (add_zero _).symm
+      · rw [hc5]; exact (add_zero _).symm
+      · rw [hc6]; exact (add_zero _).symm
+      · rw [hc7]; rfl
+      · show word (2 ^ 63) 0 = _; rw [xBlock_close]; exact (add_zero _).symm)
+  show placedBytes 0 o0 o1 = _
+  rw [le18_messageDigest, ← hblk, show (136 : ℕ) = rate from rfl, xorRate_take]
+  exact hp
 
-theorem flags_of_dig {f : KeccakFlags} (h : f.dig = true) :
-    f.odd = false ∧ f.kp = false ∧ f.shift = none ∧ f.sw = none ∧ f.start = false ∧
-      f.chain = false ∧ f.nodeL = false ∧ f.nodeR = false ∧ f.enc = false := by
-  have hv := f.valid
-  simp only [KeccakFlagBits.valid, h, List.count_cons, List.count_nil] at hv
-  cases ho : f.odd <;> cases hk : f.kp <;> cases hs : f.start <;> cases hc : f.chain <;>
-    cases hl : f.nodeL <;> cases hr : f.nodeR <;> cases he : f.enc <;>
-    simp_all [Option.isNone_iff_eq_none]
+/-! ## leanSPHINCS's `H_msg` -/
 
-/-- **A digest row**: `dig`, with no immediate, reads the block `D` whose first 18 bytes are its
-hinted value, whose lane `2` past them is cell `1`'s low limb, whose lanes `3` to `16` are the
-cells' in the even layout, the capacity cells zero. -/
-theorem keccakInput_dig {f : KeccakFlags} (hd : f.dig = true) {cells : Fin 13 → E} {D v : List UInt8}
-    (hR : ∀ i < 18, v.getD i 0 = D.getD i 0)
-    (h2 : ∀ k < 8, byteOf ((cells 1).limb 0).lane k = if k < 2 then 0 else D.getD (16 + k) 0)
-    (hmid : ∀ l, 3 ≤ l → l < 17 → evenLane cells l = littleEndianLane D l)
-    (hcap : ∀ c : Fin 13, 9 ≤ c.val → cells c = 0) :
-    keccakInput f cells (K.ofBits 0) v = some (xorRate zeroState D) := by
-  obtain ⟨hodd, hkp, hsh, hsw, hs, hch, hl, hr, he⟩ := flags_of_dig hd
-  have hl2 : Keccak.lane (Vector.ofFn fun l => evenLane cells l.val) 2 = ((cells 1).limb 0).lane := by
-    simp [Keccak.lane, evenLane, laneCellIdx, laneLimb, laneLimbIdx]
-  have hz : ((cells 1).limb 0).lane &&& 65535 = 0 := by
-    apply eq_of_bytes; intro k hk
-    rw [byteOf_and, h2 k hk]
-    interval_cases k <;> simp
-  simp only [keccakInput, hodd, hkp, hsh, hsw, hch, hl, hs, hr, he, hd, withImmediate_zero,
-    stateOfCells_even, Bool.false_eq_true, Bool.or_false, Option.isSome_none, ↓reduceIte, hl2, hz]
-  simp only [guard, ite_true, Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq]
-  apply Vector.ext; intro l hl
-  simp only [Vector.getElem_set, Vector.getElem_ofFn, lane_xorRate_zero _ _ hl]
-  by_cases h3 : 3 ≤ l
-  · rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
-    by_cases h17 : l < 17
-    · rw [ite_eq_left h17, hmid l h3 h17]
-    · rw [ite_eq_right h17, evenLane, dite_eq_left hl,
-        hcap _ (nine_le_laneCellIdx false (by omega)), limb_zero]
-      rfl
-  have hR' : ∀ i < 18, v[i]?.getD 0 = D[i]?.getD 0 := by
-    simpa [List.getD_eq_getElem?_getD] using hR
-  interval_cases l <;> simp only [↓reduceIte, Nat.reduceEqDiff, Nat.reduceLT] <;>
-    apply eq_of_bytes <;> intro t ht
-  · rw [byteOf_valueWin _ _ ht, byteOf_lane _ _ ht]
-    interval_cases t <;> simp [hR']
-  · rw [byteOf_valueWin _ _ ht, byteOf_lane _ _ ht]
-    interval_cases t <;> simp [hR']
-  · rw [byteOf_or, byteOf_valueWin _ _ ht, byteOf_lane _ _ ht, h2 t ht]
-    interval_cases t <;> simp [hR']
+/-- The leanSPHINCS claim's block: `H_msg`'s input with `R` zero, padded. -/
+def spBlock (P root M : List UInt8) : List UInt8 :=
+  padBlock (Sphincs.messageDigestInput (List.replicate 18 0) P root M)
 
-/-- **The digest's row**: `dig` in the even layout over the claim's cells `2` to `6`, the frame's
-cell (the claim's block's lanes `8` and `9`), cell `7` with the windows' pins and lane `16`'s
-closing byte, the capacity cells zero, takes the randomizer `R` (its hinted value) and reads the
-padded block of `R ‖ P ‖ root ‖ M' ‖ BE_32(e)` for the index `e` the windows spell. -/
-theorem keccakInput_digest {f : KeccakFlags} (hd : f.dig = true)
-    (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (c0 h0 h1 h2 h3 : E) {b0 b1 b2 b3 : ℕ}
-    (hb0 : b0 < 256) (hb1 : b1 < 256) (hb2 : b2 < 256) (hb3 : b3 < 256)
-    (e3 : h3 = LeanVM.Guest.word b3 0)
-    (e2 : h2 = h3 * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b2 0)
-    (e1 : h1 = h2 * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b1 0)
-    (e0 : h0 = h1 * LeanVM.Guest.word 256 0 + LeanVM.Guest.word b0 0)
-    (v : List UInt8) (hv : v.length = 18) :
-    keccakInput f (Core.cellsOf f ([c0, xPair pk M 2, xPair pk M 4, xPair pk M 6, xPair pk M 8,
-        xPair pk M 10, xPair pk M 12, digCell7 (xPair pk M 14) h0 h1 h2 h3,
-        LeanVM.Guest.word (2 ^ 63) 0] ++ [0, 0, 0, 0])) (K.ofBits 0) v =
-      some (xorRate zeroState (padBlock (LeanXmss.digestInput (rOf v) pk.parameter
-        pk.root M ⟨idxOf b0 b1 b2 b3, idxOf_lt hb0 hb1 hb2 hb3⟩))) := by
-  obtain ⟨hodd, hkp, hsh, hsw, hs, hch, hl, hr, he⟩ := flags_of_dig hd
-  have hcells : ∀ L : List E, Core.cellsOf f (c0 :: L) = Core.cells13 (0 :: L) := by
-    intro L; funext ⟨n, hn⟩
-    rcases n with _ | n
-    · simp [Core.cellsOf, KeccakFlagBits.unread, hd, Core.cells13]
-    · simp [Core.cellsOf, KeccakFlagBits.unread, hs, Core.cells13]
-  rw [List.cons_append, hcells, digCell7_eq hb0 hb2 hb3 e3 e2 e1 e0,
-    show ∀ A B : K, xPair pk M 14 + E.ofLimbs A B =
-      E.ofLimbs (K.ofLane (littleEndianLane (xBlock pk M) 14) + A)
-        (K.ofLane (littleEndianLane (xBlock pk M) 15) + B) from fun _ _ => rfl]
-  generalize hL14 : littleEndianLane (xBlock pk M) 14 = L14
-  generalize hL15 : littleEndianLane (xBlock pk M) 15 = L15
-  generalize hD : LeanXmss.digestInput (rOf v) pk.parameter pk.root M
-    ⟨idxOf b0 b1 b2 b3, idxOf_lt hb0 hb1 hb2 hb3⟩ = D
-  have hB : ∀ j < 136, (padBlock D).getD j 0 = _ := fun j hj => hD ▸ getD_padDigest _ _ _ _ _ hj
-  have hsame : ∀ l, 3 ≤ l → l ≤ 13 → littleEndianLane (xBlock pk M) l = littleEndianLane (padBlock D) l :=
-    fun l h3 h13 => hD ▸ xBlock_lane pk M _ _ h3 h13
-  have hX : ∀ j, j < 136 → 18 ≤ j → (j < 118 ∨ 122 ≤ j) → (xBlock pk M).getD j 0 = (padBlock D).getD j 0 :=
-    fun j hj h18 he => hD ▸ xBlock_getD pk M _ _ hj h18 he
-  have hz : littleEndianLane (xBlock pk M) 2 &&& 65535 = 0 := by
-    apply eq_of_bytes; intro t ht
-    rw [byteOf_and, byteOf_lane _ _ ht, xBlock, LeanXmss.claimDigestInput,
-      getD_padDigest _ _ _ _ _ (by omega)]
-    interval_cases t <;> simp <;> decide
-  obtain ⟨W, hW⟩ : ∃ W, Core.cells13 (0 :: ([xPair pk M 2, xPair pk M 4, xPair pk M 6, xPair pk M 8,
-      xPair pk M 10, xPair pk M 12, E.ofLimbs
-        (K.ofLane L14 + (K.ofBits (b3 * 2 ^ 48) + K.ofBits (b2 * 2 ^ 56)))
-        (K.ofLane L15 + (K.ofBits b1 + K.ofBits (b0 * 2 ^ 8))),
-      LeanVM.Guest.word (2 ^ 63) 0] ++ [0, 0, 0, 0])) = W := ⟨_, rfl⟩
-  have h14 : evenLane W 14 = K.lane (K.ofLane L14 + (K.ofBits (b3 * 2 ^ 48) + K.ofBits (b2 * 2 ^ 56))) := by
-    rw [← hW]; rfl
-  have h15 : evenLane W 15 = K.lane (K.ofLane L15 + (K.ofBits b1 + K.ofBits (b0 * 2 ^ 8))) := by
-    rw [← hW]; rfl
-  have h16 : evenLane W 16 = UInt64.ofNat (2 ^ 63) := by rw [← hW]; rfl
-  have hg2 : evenLane W 2 = littleEndianLane (xBlock pk M) 2 := by
-    rw [← hW]; rfl
-  rw [hW]
-  simp only [keccakInput, hodd, hkp, hsh, hsw, hch, hl, hs, hr, he, hd, withImmediate_zero,
-    stateOfCells_even, Bool.false_eq_true, Bool.or_false, Option.isSome_none, ↓reduceIte]
-  have hg2' : Keccak.lane (Vector.ofFn fun l => evenLane W l.val) 2 = littleEndianLane (xBlock pk M) 2 := by
-    simp [Keccak.lane, hg2]
-  rw [hg2', hz]
-  simp only [guard, ite_true, Option.pure_def, Option.bind_eq_bind, Option.bind_some, Option.some.injEq]
-  apply Vector.ext; intro l hl
-  simp only [Vector.getElem_set, Vector.getElem_ofFn, lane_xorRate_zero _ _ hl]
-  have hR : ∀ t < 18, (padBlock D).getD t 0 = v.getD t 0 := by
-    intro t ht
-    rw [hB t (by omega), ite_eq_left ht, le18_rOf v hv]
-  interval_cases l <;> simp only [↓reduceIte, Nat.reduceEqDiff, Nat.reduceLT]
-  case «0» =>
-    apply eq_of_bytes; intro t ht
-    rw [byteOf_valueWin _ _ ht, byteOf_lane _ _ ht, hR (8 * 0 + t) (by omega)]
-    interval_cases t <;> simp
-  case «1» =>
-    apply eq_of_bytes; intro t ht
-    rw [byteOf_valueWin _ _ ht, byteOf_lane _ _ ht, hR (8 * 1 + t) (by omega)]
-    interval_cases t <;> simp
-  case «2» =>
-    apply eq_of_bytes; intro t ht
-    rw [byteOf_or, byteOf_valueWin _ _ ht, byteOf_lane _ _ ht, byteOf_lane _ _ ht]
-    interval_cases t
-    · rw [hR 16 (by omega), xBlock, LeanXmss.claimDigestInput, getD_padDigest _ _ _ _ _ (by omega),
-        ite_eq_left (by omega), getD_le18_zero]
-      simp
-    · rw [hR 17 (by omega), xBlock, LeanXmss.claimDigestInput, getD_padDigest _ _ _ _ _ (by omega),
-        ite_eq_left (by omega), getD_le18_zero]
-      simp
-    all_goals (rw [hX _ (by omega) (by omega) (by omega)]; simp)
-  case «14» =>
-    rw [h14, lane_add, lane_add, lane_ofLane, lane_ofBits, lane_ofBits,
-      show b3 * 2 ^ 48 = b3 * 2 ^ (8 * 6) by norm_num, show b2 * 2 ^ 56 = b2 * 2 ^ (8 * 7) by norm_num]
-    apply eq_of_bytes; intro t ht
-    rw [byteOf_xor, byteOf_xor, ← hL14, byteOf_lane _ _ ht, byteOf_lane _ _ ht,
-      byteOf_ofNat_mul_pow b3 6 hb3 (by norm_num) ht, byteOf_ofNat_mul_pow b2 7 hb2 (by norm_num) ht]
-    interval_cases t
-    all_goals first
-      | (rw [hX _ (by omega) (by omega) (by omega)]; simp)
-      | (rw [hB _ (by omega), xBlock, LeanXmss.claimDigestInput, getD_padDigest _ _ _ _ _ (by omega)]
-         simp [-List.getD_eq_getElem?_getD, getD_be4]
-         apply UInt8.toNat_inj.mp
-         simp only [UInt8.toNat_ofNat', idxOf]
-         omega)
-  case «15» =>
-    rw [h15, lane_add, lane_add, lane_ofLane, lane_ofBits, lane_ofBits,
-      show b1 = b1 * 2 ^ (8 * 0) by norm_num, show b0 * 2 ^ 8 = b0 * 2 ^ (8 * 1) by norm_num]
-    apply eq_of_bytes; intro t ht
-    rw [byteOf_xor, byteOf_xor, ← hL15, byteOf_lane _ _ ht, byteOf_lane _ _ ht,
-      byteOf_ofNat_mul_pow b1 0 hb1 (by norm_num) ht, byteOf_ofNat_mul_pow b0 1 hb0 (by norm_num) ht]
-    interval_cases t
-    all_goals first
-      | (rw [hX _ (by omega) (by omega) (by omega)]; simp)
-      | (rw [hB _ (by omega), xBlock, LeanXmss.claimDigestInput, getD_padDigest _ _ _ _ _ (by omega)]
-         simp [-List.getD_eq_getElem?_getD, getD_be4]
-         apply UInt8.toNat_inj.mp
-         simp only [UInt8.toNat_ofNat', idxOf]
-         omega)
-  case «16» =>
-    rw [h16]
-    apply eq_of_bytes; intro t ht
-    rw [byteOf_lane _ _ ht, hB _ (by omega), byteOf_ofNat' _ ht]
-    interval_cases t <;> simp
-  all_goals first
-    | (rw [← hW]; simp [evenLane]; done)
-    | (rw [← hW]; simp only [evenLane, Core.cells13, xPair, E.limb, laneLimb, laneLimbIdx, laneCellIdx]
-       simp; done)
-    | (rw [← hW]; simp only [evenLane, Core.cells13, xPair, E.limb, laneLimb, laneLimbIdx, laneCellIdx]
-       simp; exact hsame _ (by omega) (by omega))
+theorem length_messageFrame : Sphincs.messageFrame.length = 42 := rfl
 
-/-- **The digest's written cells hold the message digest's 18 bytes.** -/
-theorem digest_cells (P : HashSig.PublicParameter) (root : HashSig.Digest) (key : LeanXmss.LeafIndex)
-    (M : HashSig.Message) (R : HashSig.Randomizer) {S : KeccakState}
-    (h : S = keccakF1600 (xorRate zeroState (padBlock (LeanXmss.digestInput R P root M key)))) :
-    (firstOutputCell S).toBytes ++ ((secondOutputCell true S).toBytes).take 2 =
-      HashSig.littleEndianBytes 18
-        (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 P root key M R)) := by
-  rw [← outputValue_cells, le18_messageDigest, h]
+/-- **`H_msg`'s row block**: cells `0` to `8` the claim's block's lane pairs, cell `0` plus `R`'s
+first sixteen bytes `r0`, cell `1` plus its last two `r1`, hold `H_msg`'s input's padded block. -/
+theorem sphincsDigest_block {P root M R : List UInt8} (hP : P.length = 18) (hroot : root.length = 18)
+    (hM : M.length = 36) (hR : R.length = 18) {cells : List E} {r0 r1 : E} (hlen : cells.length = 9)
+    (hr0 : cellBytes r0 = R.take 16) (hr1 : cellBytes r1 = R.drop 16 ++ List.replicate 14 0)
+    (hc : ∀ i < 9, cells.getD i 0 = lanePair (spBlock P root M) i + [r0, r1, 0, 0, 0, 0, 0, 0, 0].getD i 0) :
+    (cellsBytes cells).take 136 = padBlock (Sphincs.messageDigestInput R P root M) := by
+  set Cm := P ++ root ++ Sphincs.messageFrame ++ M
+  have hCm : Cm.length = 114 := by simp [Cm, hP, hroot, hM, length_messageFrame]
+  have e1 : Sphincs.messageDigestInput R P root M = R ++ Cm ++ [] := by
+    simp [Sphincs.messageDigestInput, Cm, List.append_assoc]
+  have e0 : Sphincs.messageDigestInput (List.replicate 18 0) P root M =
+      List.replicate R.length 0 ++ Cm ++ List.replicate ([] : List UInt8).length 0 := by
+    simp [Sphincs.messageDigestInput, Cm, List.append_assoc, hR]
+  have hD : (R ++ Cm ++ []).length = 132 := by simp [hR, hCm]
+  refine block_of_pairs hlen hc (by rw [e1, length_padBlock _ (by rw [hD]; decide)]; rfl) fun j hj ↦ ?_
+  rw [e1, padBlock_xor (by rw [hD]; omega) hj, spBlock, e0]
+  congr 1
+  have e : cellsBytes [r0, r1, 0, 0, 0, 0, 0, 0, 0] = R ++ List.replicate 126 0 := by
+    have z : cellBytes (0 : E) = List.replicate 16 0 := rfl
+    simp only [cellsBytes_cons, cellsBytes_nil, hr0, hr1, z, List.append_nil]
+    simp only [← List.append_assoc, List.take_append_drop, append_rep_rep]
+  rw [e, hCm]
+  simp only [List.append_nil]
+  by_cases hj18 : j < R.length
+  · rw [getD_append_left' hj18, getD_append_left' hj18]
+  · rw [getD_append_right' (by omega), getD_append_right' (by omega), getD_replicate_zero,
+      getD_replicate_zero]
+
+/-- **leanSPHINCS's `H_msg` row** (`verify_lean_sphincs`): one fresh even row over `rand[0]`, the
+claim's cell `2` plus `R`'s last two bytes, the claim's cells `3`, `4`, the frame's two cells, the
+claim's cells `5` to `7`, writing its two digest cells: they hold Keccak-256 of `H_msg`'s input for
+the randomizer `rand[0] ‖ b0 ‖ b1`. -/
+theorem sphincsDigest_row {P root M : List UInt8} (hP : P.length = 18) (hroot : root.length = 18)
+    (hM : M.length = 36) {o0 o1 r0 c2 c3 c4 F0 F1 c5 c6 c7 : E} {b0 b1 : ℕ} (hb0 : b0 < 256)
+    (hb1 : b1 < 256)
+    (hc2 : c2 = lanePair (spBlock P root M) 1) (hc3 : c3 = lanePair (spBlock P root M) 2)
+    (hc4 : c4 = lanePair (spBlock P root M) 3) (hF0 : F0 = lanePair (spBlock P root M) 4)
+    (hF1 : F1 = lanePair (spBlock P root M) 5) (hc5 : c5 = lanePair (spBlock P root M) 6)
+    (hc6 : c6 = lanePair (spBlock P root M) 7) (hc7 : c7 = lanePair (spBlock P root M) 8)
+    (h : KeccakHolds (.ofBits { outTwo := true })
+      ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F0, F1, c5, c6, c7] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0])
+      [o0, o1]) :
+    (o0, o1) = digestHalves (keccak256
+      (Sphincs.messageDigestInput (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]) P root M)) := by
+  have hw := ((freshRow (f := .ofBits { outTwo := true }) (by decide) (by decide)
+    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2
+  set R := cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]
+  have hRl : R.length = 18 := by simp [R]
+  have hz : lanePair (spBlock P root M) 0 = 0 := by
+    refine lanePair_padBlock_zero (by simp [Sphincs.messageDigestInput, hP, hroot, hM, length_messageFrame])
+      (fun j hj ↦ ?_) (by simp [Sphincs.messageDigestInput, hP, hroot, hM, length_messageFrame])
+    simp only [Sphincs.messageDigestInput, List.append_assoc]
+    rw [getD_append_left' (by simp; omega)]
+    exact getD_replicate_zero _ _
+  have hblk := sphincsDigest_block hP hroot hM hRl
+    (cells := [r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F0, F1, c5, c6, c7])
+    (r1 := word (b0 + 256 * b1) 0) rfl (by rw [List.take_left' (by simp)])
+    (by rw [List.drop_left' (by simp), cellBytes_word2 hb0 hb1]) (by
+      intro i hi
+      interval_cases i
+      · show r0 = _; rw [hz, zero_add]; rfl
+      · rw [hc2]; rfl
+      · rw [hc3]; exact (add_zero _).symm
+      · rw [hc4]; exact (add_zero _).symm
+      · rw [hF0]; exact (add_zero _).symm
+      · rw [hF1]; exact (add_zero _).symm
+      · rw [hc5]; exact (add_zero _).symm
+      · rw [hc6]; exact (add_zero _).symm
+      · rw [hc7]; exact (add_zero _).symm)
+  have hlenI : (Sphincs.messageDigestInput R P root M).length < 136 := by
+    simp [Sphincs.messageDigestInput, hRl, hP, hroot, hM, length_messageFrame]
+  have hO : keccakF1600 (xorRate zeroState (cellsBytes ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F0, F1,
+      c5, c6, c7]))) = keccakF1600 (xorRate zeroState (padBlock (Sphincs.messageDigestInput R P root M))) := by
+    rw [← hblk, show (136 : ℕ) = rate from rfl, xorRate_take]
+  rw [keccak256_one _ hlenI, ← hO]
+  have h1 := hw.first (by decide) (by decide)
+  have h2 := hw.second (by decide) (by decide) (by decide)
+  exact Prod.ext h1 h2
+
+/-- Bytes `54` to `95` of the leanSPHINCS claim's block: the message's frame. -/
+theorem spBlock_getD_frame {P root M : List UInt8} (hP : P.length = 18) (hroot : root.length = 18)
+    (hM : M.length = 36) {j : ℕ} (h1 : 54 ≤ j) (h2 : j < 96) :
+    (spBlock P root M).getD j 0 = Sphincs.messageFrame.getD (j - 54) 0 := by
+  have hl : (Sphincs.messageDigestInput (List.replicate 18 0) P root M).length = 132 := by
+    simp [Sphincs.messageDigestInput, hP, hroot, hM, length_messageFrame]
+  rw [spBlock, padBlock_getD _ (by rw [hl]; omega) (by omega), hl, ite_eq_left (by omega),
+    Sphincs.messageDigestInput, getD_append3]
+  have hX : (List.replicate 18 (0 : UInt8) ++ P ++ root).length = 54 := by simp [hP, hroot]
+  rw [hX, ite_eq_right (by omega), ite_eq_left (by rw [length_messageFrame]; omega)]
+
+/-- **leanSPHINCS's first frame cell** `SP_FRAME_0`: the claim's block's lanes `8` and `9`. -/
+theorem sphincs_frame0 {P root M : List UInt8} (hP : P.length = 18) (hroot : root.length = 18)
+    (hM : M.length = 36) :
+    wordN 77386989878627693879942514752860930894 = lanePair (spBlock P root M) 4 := by
+  have h8 : littleEndianLane (spBlock P root M) 8 =
+      UInt64.ofNat (77386989878627693879942514752860930894 % 2 ^ 64) :=
+    leLane_eq_of_bytes _ _ _ fun r hr ↦ by
+      rw [spBlock_getD_frame hP hroot hM (by omega) (by omega)]
+      interval_cases r <;> decide
+  have h9 : littleEndianLane (spBlock P root M) 9 =
+      UInt64.ofNat (77386989878627693879942514752860930894 / 2 ^ 64) :=
+    leLane_eq_of_bytes _ _ _ fun r hr ↦ by
+      rw [spBlock_getD_frame hP hroot hM (by omega) (by omega)]
+      interval_cases r <;> decide
+  simp only [lanePair, show 2 * 4 = 8 from rfl, show 2 * 4 + 1 = 9 from rfl, h8, h9]
+  rfl
+
+/-- **leanSPHINCS's second frame cell** `SP_FRAME_1`: the claim's block's lanes `10` and `11`. -/
+theorem sphincs_frame1 {P root M : List UInt8} (hP : P.length = 18) (hroot : root.length = 18)
+    (hM : M.length = 36) :
+    wordN 64073984309149614355548812886312104299 = lanePair (spBlock P root M) 5 := by
+  have h10 : littleEndianLane (spBlock P root M) 10 =
+      UInt64.ofNat (64073984309149614355548812886312104299 % 2 ^ 64) :=
+    leLane_eq_of_bytes _ _ _ fun r hr ↦ by
+      rw [spBlock_getD_frame hP hroot hM (by omega) (by omega)]
+      interval_cases r <;> decide
+  have h11 : littleEndianLane (spBlock P root M) 11 =
+      UInt64.ofNat (64073984309149614355548812886312104299 / 2 ^ 64) :=
+    leLane_eq_of_bytes _ _ _ fun r hr ↦ by
+      rw [spBlock_getD_frame hP hroot hM (by omega) (by omega)]
+      interval_cases r <;> decide
+  simp only [lanePair, show 2 * 5 = 10 from rfl, show 2 * 5 + 1 = 11 from rfl, h10, h11]
+  rfl
+
+/-- **`R`'s last two bytes as the guest adds them**: `byte_value(b0) + byte_value(b1) · x^8` is the
+word of the two bytes. -/
+theorem rand_bytes_word {b0 b1 : ℕ} (hb0 : b0 < 256) (hb1 : b1 < 256) (c : E) :
+    c + word b0 0 + word b1 0 * word (2 ^ 8) 0 = c + word (b0 + 256 * b1) 0 := by
+  have hm : word b1 0 * word (2 ^ 8) 0 = word (2 ^ 8 * b1) 0 := by
+    show E.ofLimbs (K.ofBits b1 * K.ofBits (2 ^ 8) + K.ofBits 0 * K.ofBits 0)
+      (K.ofBits b1 * K.ofBits 0 + K.ofBits 0 * K.ofBits (2 ^ 8) + K.ofBits 0 * K.ofBits 0 * g) = _
+    rw [show K.ofBits 0 = 0 from rfl, mul_comm, LeanVM.Guest.Value.ofBits_two_pow_mul (by omega)]
+    simp
+    rfl
+  rw [add_assoc, hm]
+  congr 1
+  show E.ofLimbs (K.ofBits b0 + K.ofBits (2 ^ 8 * b1)) (K.ofBits 0 + K.ofBits 0) = _
+  rw [← K.ofBits_xor, Nat.xor_comm, LeanVM.Guest.Value.two_pow_mul_xor (by omega),
+    show K.ofBits 0 + K.ofBits 0 = K.ofBits 0 from by rw [show K.ofBits 0 = 0 from rfl, add_zero]]
+  congr 2
+  omega
 
 end
 end LeanVM.Guest.B1.Sig

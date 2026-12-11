@@ -79,7 +79,7 @@ theorem vsTabsT_holds {c d : ℕ} {X : Prop}
 /-! ## The seed -/
 
 /-- The seed's permutation's read values: the IV's and the public input's cells, zeros. -/
-abbrev vsSeedIns : List V := [.n 2, .n 3, .n 0, .n 1, .n 8, .n 8, .n 8, .n 9, .n 8, .n 8, .n 9, .n 10, .n 11]
+abbrev vsSeedIns : List V := [.n 2, .n 3, .n 0, .n 1, .n 8, .n 9, .n 10, .n 11, .n 8, .n 8, .n 9, .n 10, .n 11]
 
 /-- The head: the padding run, the seed's permutation. -/
 theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
@@ -93,14 +93,14 @@ theorem vsHeadT_holds (h : Stmt.HoldsList C rd σ vsHeadT next kret) :
 
 /-- Thirteen cells holding two digests' halves, then zeros, hold the seed input. -/
 theorem stateOfCells_seed (iv pi : Digest256) :
-    stateOfCells (cells13 [(digestHalves iv).1, (digestHalves iv).2, (digestHalves pi).1,
-      (digestHalves pi).2, 0, 0, 0, 0, 0, 0, 0, 0, 0]) false = Compile.seedInput iv pi := by
+    stateOfCells (fun c : Fin 13 ↦ [(digestHalves iv).1, (digestHalves iv).2, (digestHalves pi).1,
+      (digestHalves pi).2, 0, 0, 0, 0, 0, 0, 0, 0, 0].getD c.val 0) false = Compile.seedInput iv pi := by
   rw [stateOfCells_eq_ofFn, Keccak.seedInput_eq]
   apply Vector.ext
   intro i hi
   rw [Vector.getElem_ofFn]
-  interval_cases i <;> simp [cellLane, cells13, digestHalves, LeanVM.Semantics.laneCell,
-    LeanVM.Semantics.laneLimb, limb_zero, Keccak.lane_zero]
+  interval_cases i <;> simp [cellLane, digestHalves, LeanVM.Semantics.laneCell,
+    LeanVM.Semantics.laneLimb, limb_zero]
 
 /-- **The seed**: the four cells are two digests' halves, and the permutation's output run is a
 run of the seed state. -/
@@ -120,6 +120,7 @@ theorem vs_seed (hpad : PadRunOk σ 7) (hk : Tables.PermHolds σ vsSeedIns 12) :
   refine runOf_of_holds (by simp) fun c ↦ ?_
   rw [hk c, permOf, hins, ← stateOfCells_seed, digestScalars_digestOfScalars,
     digestScalars_digestOfScalars]
+  rfl
 
 /-! ## The announced words -/
 
@@ -207,7 +208,7 @@ theorem vs_reads (hw : ∀ k < 8, WordAt rd σ k (vsRB k))
 /-! ## The root -/
 
 theorem vsRootsT_holds (h : Stmt.HoldsList C rd σ vsRootsT next kret) :
-    Tables.PermHolds σ (vsRateOf 1 ++ vRun 47 5) 255 ∧ WordAt rd σ 8 268 ∧ WordAt rd σ 9 271 ∧ next := by
+    Tables.PermHolds σ (vsRateOf 1 ++ vRun 47 5) 267 ∧ WordAt rd σ 8 280 ∧ WordAt rd σ 9 283 ∧ next := by
   rw [vsRootsT, holdsList_append, holds_cons1] at h
   obtain ⟨p1, h⟩ := Tables.permHolds_of (by simp [vsRateOf]) h
   rw [holds_fsNextT, holds_fsNextT] at h

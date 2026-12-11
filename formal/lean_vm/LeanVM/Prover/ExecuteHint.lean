@@ -23,22 +23,20 @@ structure St.Good (s : St) : Prop where
   wf : s.mem.WF
   dl : s.dl.Ok
 
-/-- `s'` follows `s`: the same registers, count and hinted values taken, more memory, good. -/
+/-- `s'` follows `s`: the same registers and count, more memory, good. -/
 structure St.Follows (s s' : St) : Prop where
   good : s'.Good
   le : s.mem ≤ s'.mem
   pc : s'.pc = s.pc
   fp : s'.fp = s.fp
   steps : s'.steps = s.steps
-  keccakFree : s'.keccakFree = s.keccakFree
 
 theorem St.Follows.refl {s : St} (h : s.Good) : St.Follows s s :=
-  ⟨h, Mem.le_refl _, rfl, rfl, rfl, rfl⟩
+  ⟨h, Mem.le_refl _, rfl, rfl, rfl⟩
 
 theorem St.Follows.trans {a b c : St} (h1 : St.Follows a b) (h2 : St.Follows b c) :
     St.Follows a c :=
-  ⟨h2.good, Mem.le_trans h1.le h2.le, h2.pc.trans h1.pc, h2.fp.trans h1.fp, h2.steps.trans h1.steps,
-    h2.keccakFree.trans h1.keccakFree⟩
+  ⟨h2.good, Mem.le_trans h1.le h2.le, h2.pc.trans h1.pc, h2.fp.trans h1.fp, h2.steps.trans h1.steps⟩
 
 /-! ## The state's primitives -/
 
@@ -79,7 +77,7 @@ theorem St.withMem_follows {s s' : St} {f : Mem → Except Fault Mem} (hs : s.Go
     St.Follows s s' := by
   obtain ⟨m, hm, rfl⟩ := St.withMem_ok h
   obtain ⟨h1, h2⟩ := hf m hm
-  exact ⟨⟨h2, hs.dl⟩, h1, rfl, rfl, rfl, rfl⟩
+  exact ⟨⟨h2, hs.dl⟩, h1, rfl, rfl, rfl⟩
 
 theorem St.log_eq (s : St) (x : K) (b : ℕ) :
     s.log x b = ((s.dl.log x b).1, { s with dl := (s.dl.log x b).2 }) := by
@@ -97,7 +95,7 @@ theorem St.logOr_ok {s s' : St} {x : K} {b k : ℕ} {f : Fault} (hs : s.Good)
     obtain ⟨rfl, rfl⟩ := h
     simp only [Prod.mk.injEq] at hp
     obtain ⟨h1, rfl⟩ := hp
-    exact ⟨⟨⟨hs.wf, hok⟩, Mem.le_refl _, rfl, rfl, rfl, rfl⟩, hk k' h1⟩
+    exact ⟨⟨⟨hs.wf, hok⟩, Mem.le_refl _, rfl, rfl, rfl⟩, hk k' h1⟩
   · simp at h
 
 theorem St.logOr_dl {s s' : St} {x : K} {b k : ℕ} {f : Fault} (h : s.logOr x b f = .ok (k, s')) :
@@ -142,7 +140,7 @@ theorem St.derefCell_ok {s s' : St} {p : K} {o a : ℕ} {f : Fault} (hs : s.Good
     simp only [Prod.mk.injEq] at hp
     obtain ⟨hb, rfl⟩ := hp
     have f1 : St.Follows s { s with dl := (s.dl.log p maxCells).2 } :=
-      ⟨⟨hs.wf, hok⟩, Mem.le_refl _, rfl, rfl, rfl, rfl⟩
+      ⟨⟨hs.wf, hok⟩, Mem.le_refl _, rfl, rfl, rfl⟩
     split_ifs at h with hlt
     · simp only [pure_ok, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl⟩ := h
@@ -161,7 +159,7 @@ theorem pop_follows {C : Ctx} {s s' : St} {name : String} {len : ℕ} {v : List 
       · cases h
       · simp only [pure_ok, Prod.mk.injEq] at h
         obtain ⟨-, rfl⟩ := h
-        exact ⟨⟨hs.wf, hs.dl⟩, Mem.le_refl _, rfl, rfl, rfl, rfl⟩
+        exact ⟨⟨hs.wf, hs.dl⟩, Mem.le_refl _, rfl, rfl, rfl⟩
     · simp at h
   · simp at h
 
@@ -204,7 +202,7 @@ theorem allocate_follows {s s' : St} {ptr size : ℕ} (hs : s.Good)
       · exact put_le hs.wf hm) h1
     simp only [pure_ok] at h
     subst h
-    exact f1.trans ⟨⟨f1.good.wf, (f1.good.dl.grow _).note _⟩, Mem.le_refl _, rfl, rfl, rfl, rfl⟩
+    exact f1.trans ⟨⟨f1.good.wf, (f1.good.dl.grow _).note _⟩, Mem.le_refl _, rfl, rfl, rfl⟩
 
 theorem putRun_follows {s s' : St} {b : ℕ} {vs : List E} (hs : s.Good)
     (h : s.withMem (putRun b vs) = .ok s') : St.Follows s s' :=
@@ -221,7 +219,7 @@ theorem runHint_follows {C : Ctx} {s s' : St} {hint : Hint} (hs : s.Good)
   | frameAddress offset =>
     simp only [runHint, bind_ok, pure_ok] at h
     obtain ⟨c, -, rfl⟩ := h
-    exact ⟨⟨hs.wf, hs.dl.note c⟩, Mem.le_refl _, rfl, rfl, rfl, rfl⟩
+    exact ⟨⟨hs.wf, hs.dl.note c⟩, Mem.le_refl _, rfl, rfl, rfl⟩
   | alloc ptr size => exact allocate_follows hs h
   | allocDyn ptr size =>
     simp only [runHint, bind_ok] at h
@@ -299,11 +297,6 @@ theorem runHint_follows {C : Ctx} {s s' : St} {hint : Hint} (hs : s.Good)
     simp only [runHint, bind_ok] at h
     obtain ⟨c, -, d, -, h⟩ := h
     exact put_follows hs h
-  | keccakFree name =>
-    simp only [runHint, bind_ok, pure_ok] at h
-    obtain ⟨⟨v, s1⟩, h1, rfl⟩ := h
-    have f1 := pop_follows hs h1
-    exact ⟨⟨f1.good.wf, f1.good.dl⟩, f1.le, f1.pc, f1.fp, f1.steps, f1.keccakFree⟩
 
 /-- The hints at a `pc`, in order. -/
 theorem hints_follows {C : Ctx} :

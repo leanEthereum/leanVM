@@ -106,11 +106,11 @@ theorem lrpLoop_walk (σ : Val) (name : FnId) :
 /-- **The loop's obligations** at a frame of repeat `d < R` of a level of `n` queries with the level's marks: for core
 data whose body is the template, whose contract is `lrpLoopSem`, whose one run exempt at entry is `lrpLoopXpre` at the
 ghost word the hinted opener's slot, none at return. -/
-theorem lrpLoop_semF {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd.read = L.read)
+theorem lrpLoop_semF {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read)
     {Cf : CFun} {σ : Val} {n R d : ℕ}
     (hbody : Cf.fn.body = lrpLoopBody Cf.fn.id) (hpar : Cf.fn.params = osParams 4)
     (hsm : Cf.sm Cf.fn.id = some lrpLoopSem) (hxpre : ∀ q ∈ Cf.xpre, q = lrpLoopXpre)
-    (hxpost : Cf.xpost = []) (hwo : Cf.H.wordOnly = true) (hgh : Cf.H.sig.ghosts = 1) (hg : σ (.n GB) = σ (.n 5))
+    (hxpost : Cf.xpost = []) (hgh : Cf.H.sig.ghosts = 1) (hg : σ (.n GB) = σ (.n 5))
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
     (hn1 : 1 ≤ n) (hn : n ≤ 2 ^ κ) (hn32 : n ≤ 2 ^ 32) (hd : d < R) (hR : R < 2 ^ 32)
     (h0 : σ (.n 0) = gen ^ d) (h1 : σ (.n 1) = gen ^ R) (h2 : σ (.n 2) = gen ^ (n - 1))
@@ -193,7 +193,7 @@ theorem lrpLoop_semF {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Rea
     · -- this iteration's repeat: its last load's cell
       obtain rfl : j = r := hM.2 d hd j hj r hr hmj hmr
       refine .inl (.inr ⟨.atom (.load (.n 18) (.n 12) qFold), List.mem_append_left _
-        (atom_mem_slEvs (by simp [lrpAtoms, lrpLoopA, osLd])), HCert.kindOk_of_wordOnly hwo _, ?_⟩)
+        (atom_mem_slEvs (by simp [lrpAtoms, lrpLoopA, osLd])), ?_⟩)
       change foldAddr (σ (.n 3)) j = cellAt σ (.n 12) qFold
       rw [cellAt, e12, limb_mul_gen_pow, foldAddr, Nat.add_comm]
     · -- a later repeat: the tail call's return set, the call taken
@@ -398,8 +398,7 @@ theorem lrpLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hLm : LmQ r I) {σ : Val
     (hfind : coreProgram.find? (fn_idx% «level_repeats_loop0») = some Cf.fn)
     (hsm : Cf.sm (fn_idx% «level_repeats_loop0») = some lrpLoopSem)
     (hvk : vgK Cf.fn = some [val% «level_repeats_loop0» "pair[1]"])
-    (hxpre : ∀ q ∈ Cf.xpre, (q == lrpLoopXpre) = true) (hxpost : ∀ q ∈ Cf.xpost, false = true)
-    (hwo : Cf.H.wordOnly = true) {σ' : Val}
+    (hxpre : ∀ q ∈ Cf.xpre, (q == lrpLoopXpre) = true) (hxpost : ∀ q ∈ Cf.xpost, false = true) {σ' : Val}
     (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
     (hvg : ∀ vs, vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
@@ -415,7 +414,7 @@ theorem lrpLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hLm : LmQ r I) {σ : Val
   obtain ⟨hgh, hσg⟩ := hvg _ hvk
   refine lrpLoop_semF (n := n) (R := R) (d := d) (by omega) r.img rfl (by rw [hid]; exact hb) hps
     (by rw [hid]; exact hsm) (fun q hq ↦ beq_iff_eq.mp (hxpre q hq))
-    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)) hwo hgh
+    (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)) hgh
     ((hσg 0 _ rfl).trans (hag (.n 5) (by decide)).symm) hholds hn1 hnκ (by omega) hd (by omega)
     ((hag _ (by decide)).trans e0) ((hag _ (by decide)).trans e1) ((hag _ (by decide)).trans e2) ?_
   rw [hag (.n 3) (by decide)]
@@ -451,13 +450,12 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
     ⟨semOf_of_mem (FnReg.sems_of_level_repeats _ (by simp [sems])),
       semOf_of_mem (FnReg.sems_of_level_repeats _ (by simp [sems]))⟩
   rcases hc with rfl | rfl
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
     exact lrp_semAt (lmQ_all hr I hI) hIt hfind (by rw [hsm]; exact hs.1) (by rw [hsm]; exact hs.2) hxpre hxpost
       hag hB.holds
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hwo σ' hag hvg hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag hvg hB
     exact lrpLoop_semAt hr (lmQ_all hr I hI) hIt hfind (by rw [hsm]; exact hs.2)
-      (by rw [CoreMode.vgK, Program.id_of_find? hfind]; rfl) hxpre hxpost
-      (hwo (FnReg.semWo_of_level_repeats _ (by simp [semWo]))) hag hvg hB.holds
+      (by rw [CoreMode.vgK, Program.id_of_find? hfind]; rfl) hxpre hxpost hag hvg hB.holds
 
 end
 

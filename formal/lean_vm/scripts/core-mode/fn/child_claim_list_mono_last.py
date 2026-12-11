@@ -11,14 +11,14 @@ _ST, _GROUP = guest_const('KECCAK_STATE'), guest_const('CLAIM_GROUP')
 _TABLE = [run('⟨0, 0, [((.hp 1 2), 1)]⟩', num(0), '(.ex (.hp 1 5) 0)', _CC, d) for d in range(_CC)]
 
 
-def _last(k, f):
-    """`child_claim_list_mono_last__L{k}_L{f}(rec, cov, ent, region, mark, limit)`: the record's state unless fresh,
-    the caller's table read for `k` claims."""
-    st = [] if f else [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)]
-    return sig(range(8), None, [8, 9], preR=st + (_TABLE if k else []), postR=st)
+def _last(k):
+    """`child_claim_list_mono_last__L{k}(rec, region, mark, limit)`: the record's state and walk, the caller's table
+    read for `k` claims."""
+    st = [run(cell(0, [(2, 1)]), num(0), num(_ST + 2), 1, 0)]
+    return sig(range(6), None, [6, 7], preR=st + (_TABLE if k else []), postR=st)
 
 
-CONTRACTS = {'child_claim_list_mono_last__L%d_L%d' % (k, f): _last(k, f) for k in range(_GROUP) for f in range(2)}
+CONTRACTS = {'child_claim_list_mono_last__L%d' % k: _last(k) for k in range(_GROUP)}
 
 
 # its reads' shape (`CoreMode.mlSub`) and its links (`CoreMode.mlGl`), as its Lean data says: entry, first gap, the
@@ -27,8 +27,8 @@ ENT, GAP, STRIDE, LIMIT, GL = lean_def('child_claim_list_mono_last', 'Data', 'ml
 
 
 def ml_k(k):
-    """`CoreMode.mlK`: `k` for `child_claim_list_mono_last__L{k}_L{f}`, `1 ≤ k < 17`."""
-    m = re.fullmatch(r'child_claim_list_mono_last__L(\d+)_L[01]', k)
+    """`CoreMode.mlK`: `k` for `child_claim_list_mono_last__L{k}`, `1 ≤ k < 17`."""
+    m = re.fullmatch(r'child_claim_list_mono_last__L(\d+)', k)
     return int(m.group(1)) if m and 1 <= int(m.group(1)) < 17 else None
 
 

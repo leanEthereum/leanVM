@@ -183,13 +183,13 @@ step instantiates only the case it takes. -/
 noncomputable def topHintK (h : Core.Hint) : List Core.Hint → List Core.Hint :=
   Core.Hint.rec (motive := fun _ ↦ List Core.Hint → List Core.Hint) (fun _ _ r ↦ r) (fun _ _ _ _ r ↦ r)
     (fun _ _ _ r ↦ r) (fun _ _ _ _ _ _ _ r ↦ r) (fun _ _ _ _ _ r ↦ r) (fun _ _ r ↦ r) (fun _ _ _ _ r ↦ r)
-    (fun _ _ r ↦ r) (fun d n r ↦ .alloc d n :: r) (fun d n r ↦ .allocDyn d n :: r) (fun _ r ↦ r) h
+    (fun _ _ r ↦ r) (fun d n r ↦ .alloc d n :: r) (fun d n r ↦ .allocDyn d n :: r) h
 
 /-- `topAllocs`' step at an atom. -/
 noncomputable def topAtomK (a : Atom) : List Core.Hint → List Core.Hint :=
   Atom.rec (motive := fun _ ↦ List Core.Hint → List Core.Hint) (fun _ _ r ↦ r) (fun _ _ _ r ↦ r)
     (fun _ _ _ r ↦ r) (fun _ _ r ↦ r) (fun _ _ _ r ↦ r) (fun _ _ r ↦ r) (fun _ _ _ r ↦ r)
-    (fun _ _ _ _ _ r ↦ r) (fun _ _ r ↦ r) (fun _ _ _ _ r ↦ r) (fun _ _ r ↦ r)
+    (fun _ _ _ _ _ r ↦ r) (fun _ _ r ↦ r) (fun _ _ _ r ↦ r) (fun _ _ r ↦ r)
     topHintK (fun _ _ r ↦ r) a
 
 /-- `topAllocs`' step at a statement. -/
@@ -209,7 +209,7 @@ noncomputable def jumpStep (ins : OffsetInstruction) : (ℕ → List (ℕ × ℕ
     (fun _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) (fun _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r)
     (fun _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) (fun _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r)
     (fun oc od of r i ↦ (i, oc, od, of) :: Exec.natSeq (Nat.succ i) r)
-    (fun _ _ _ _ _ _ _ _ _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) ins
+    (fun _ _ _ _ _ _ _ _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) ins
 
 /-- **`jumpsFrom` by the recursors** (`jumpsK_eq`). -/
 noncomputable def jumpsK (code : List OffsetInstruction) : ℕ → List (ℕ × ℕ × ℕ × ℕ) :=
@@ -261,13 +261,13 @@ noncomputable def curBodyK (X : AlignCtx) (P : B2C.Plumb) (body : List Stmt) (co
 noncomputable def allocHintK (h : Core.Hint) : Bool :=
   Core.Hint.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ _ _ ↦ false)
     (fun _ _ _ _ _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ _ ↦ false)
-    (fun _ _ ↦ true) (fun _ _ ↦ true) (fun _ ↦ false) h
+    (fun _ _ ↦ true) (fun _ _ ↦ true) h
 
 /-- `allocAtom`, by the recursor. -/
 noncomputable def allocAtomK (a : Atom) : Bool :=
   Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ ↦ false)
     (fun _ _ _ ↦ false) (fun _ _ ↦ false) (fun _ _ _ ↦ false) (fun _ _ _ _ _ ↦ false) (fun _ _ ↦ false)
-    (fun _ _ _ _ ↦ false) (fun _ _ ↦ false) allocHintK (fun _ _ ↦ false) a
+    (fun _ _ _ ↦ false) (fun _ _ ↦ false) allocHintK (fun _ _ ↦ false) a
 
 /-- `Stmt.noAlloc`, by the recursor. -/
 noncomputable def noAllocS : Stmt → Bool :=

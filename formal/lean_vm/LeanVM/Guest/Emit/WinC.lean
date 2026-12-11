@@ -124,14 +124,14 @@ theorem CS.ap_ap (o o' : List EInstr) (t t' : List (ℕ × Imm)) (c : CS) : (c.a
   simp [CS.ap, St.app_app]
 
 /-- The counts of a list's first instructions never read past them. -/
-theorem outCnt_take : ∀ (l m m' : List EInstr) (c : OpCounts), outCnt (l ++ m) l.length c = outCnt (l ++ m') l.length c
+theorem outCnt_take : ∀ (l m m' : List EInstr) (c : C6), outCnt (l ++ m) l.length c = outCnt (l ++ m') l.length c
   | [], m, m', c => by rw [List.nil_append, List.nil_append, List.length_nil, outCnt_zero, outCnt_zero]
   | i :: l, m, m', c => by
     rw [List.cons_append, List.cons_append, List.length_cons, outCnt_cons, outCnt_cons]
     exact outCnt_take l m m' _
 
 /-- **A span never reads the output before it.** -/
-theorem spanAdd_app {b s : St} (h : Grows b s) (o : List EInstr) (t : List (ℕ × Imm)) (c : OpCounts) :
+theorem spanAdd_app {b s : St} (h : Grows b s) (o : List EInstr) (t : List (ℕ × Imm)) (c : C6) :
     spanAdd (b.app o t) (s.app o t) c = spanAdd b s c := by
   obtain ⟨l, hl, hp⟩ := h
   show outCnt (s.out ++ o) (Nat.sub s.pc b.pc) c = outCnt s.out (Nat.sub s.pc b.pc) c
@@ -171,8 +171,8 @@ theorem iteEnd1_ap (sA : St) (c2 cA : CS) (o' : List EInstr) (t' : List (ℕ × 
 theorem iteEnd_ap {sA sA' : St} (c2 cA cB : CS) (h : Grows sA sA') :
     (H).iteEnd (sA.app o tb) (sA'.app o tb) (c2.ap o tb) (cA.ap o tb) (cB.ap o tb) =
       ((H).iteEnd sA sA' c2 cA cB).ap o tb := by
-  show (⟨OpCounts.max (spanAdd (sA.app o tb) (sA'.app o tb) cA.cnt) cB.cnt, cB.base.app o tb, c2.nm, cB.ok, c2.ac, 0⟩ : CS) =
-    ⟨OpCounts.max (spanAdd sA sA' cA.cnt) cB.cnt, cB.base.app o tb, c2.nm, cB.ok, c2.ac, 0⟩
+  show (⟨C6.max (spanAdd (sA.app o tb) (sA'.app o tb) cA.cnt) cB.cnt, cB.base.app o tb, c2.nm, cB.ok, c2.ac, 0⟩ : CS) =
+    ⟨C6.max (spanAdd sA sA' cA.cnt) cB.cnt, cB.base.app o tb, c2.nm, cB.ok, c2.ac, 0⟩
   rw [spanAdd_app h]
 
 theorem matchIn_ap (x : Core.V) {st st2 : St} (c : CS) (hb : Grows c.base st2) :
@@ -381,7 +381,7 @@ theorem walkPH_ap : ∀ (ss : List Core.Stmt), ApW o tb (walkPH H X cl fs np ss)
     exact walkPH_ap ss _ _ (mono_walkSH X cl np q fs s (chainOk s st) c g0).1.base
 
 /-- `walkPH_ap` from a companion based at the state. -/
-theorem walkPH_ap₀ (ss : List Core.Stmt) (st : St) (k : OpCounts) (nm : ℕ) (ok : Bool) (p : ℕ) :
+theorem walkPH_ap₀ (ss : List Core.Stmt) (st : St) (k : C6) (nm : ℕ) (ok : Bool) (p : ℕ) :
     walkPH H X cl fs np ss ((st.app o tb), (⟨k, st, nm, ok, [], p⟩ : CS).ap o tb) =
       pap o tb (walkPH H X cl fs np ss (st, ⟨k, st, nm, ok, [], p⟩)) :=
   walkPH_ap X loc np q fs o tb ss st ⟨k, st, nm, ok, [], p⟩ (Grows.refl st)
@@ -417,7 +417,7 @@ theorem pap_pap (o o' : List EInstr) (t t' : List (ℕ × Imm)) (p : St × CS) :
   simp only [pap, St.app_app, CS.ap_ap]
 
 /-- The counts from a state to itself: none. -/
-theorem spanAdd_self (st : St) (c : OpCounts) : spanAdd st st c = c := by
+theorem spanAdd_self (st : St) (c : C6) : spanAdd st st c = c := by
   show outCnt st.out (Nat.sub st.pc st.pc) c = c
   rw [show Nat.sub st.pc st.pc = 0 from Nat.sub_self _, outCnt_zero]
 
@@ -426,20 +426,20 @@ end CplK
 /-! ## Windows on pairs -/
 
 /-- A window entry with its companion: the counts, the named values and the running `pend` at its state. -/
-abbrev WinEC := WinE × OpCounts × ℕ × ℕ
+abbrev WinEC := WinE × C6 × ℕ × ℕ
 
 /-- The sites of the windows from an entry on. -/
 def sitesOfC (ws : List WinEC) : List Site := sitesOf (ws.map (·.1))
 
 /-- The companion of counts `k`, named values `nm` and `pend` `p` based at `L`, the checks passing so far. -/
-abbrev cAt (L : St) (k : CplK.OpCounts) (nm p : ℕ) : CplK.CS := ⟨k, L, nm, true, [], p⟩
+abbrev cAt (L : St) (k : CplK.C6) (nm p : ℕ) : CplK.CS := ⟨k, L, nm, true, [], p⟩
 
 /-- **One window on pairs**: the walk of `b` with the completeness hooks, from `L` with its own sites `ch` before the
 rest `R` and the companion of counts `k`, named values `nm` and `pend` `p` based there, ends in `L'` with the rest
 `R`, its output `W` and its table obligations `T`, and, under `CS.norm`, the companion of counts `k'`, named values
 `nm'` and `pend` `p'` based there, the checks passing. -/
-def WinEqC (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (b : List Core.Stmt) (L : St) (k : CplK.OpCounts)
-    (nm p : ℕ) (ch R : List Site) (L' : St) (k' : CplK.OpCounts) (nm' p' : ℕ) (W : List EInstr) (T : List (ℕ × Imm)) :
+def WinEqC (X : Ctx) (cl : Core.V → ℕ) (fs np : ℕ) (q : CplK.Q) (b : List Core.Stmt) (L : St) (k : CplK.C6)
+    (nm p : ℕ) (ch R : List Site) (L' : St) (k' : CplK.C6) (nm' p' : ℕ) (W : List EInstr) (T : List (ℕ × Imm)) :
     Prop :=
   mapP CplK.CS.norm (walkPH (CplK.hooks X cl np q) X cl fs np b (L.setSites (ch ++ R), cAt (L.setSites (ch ++ R)) k nm p)) =
     mapP CplK.CS.norm ((L'.setSites R).app W T, cAt ((L'.setSites R).app W T) k' nm' p')
@@ -477,8 +477,8 @@ windows' outputs and obligations added. -/
 theorem winsRC_spec (X : Ctx) (jt : Trie ℕ) (loc : Trie ℕ) (fs np : ℕ) (q : Q) (body : List Core.Stmt)
     (C : List (List OffsetInstruction)) :
     ∀ (ws : List WinEC) (a : ℕ) (c : Bridge.PCut) (L : St) (ch : List Site) (W0 : List EInstr) (T0 : List (ℕ × Imm))
-      (k : OpCounts) (nm p : ℕ) (aE : ℕ) (cE : Bridge.PCut) (LE : St) (chE : List Site) (WE : List EInstr)
-      (TE : List (ℕ × Imm)) (kE : OpCounts) (nmE pE : ℕ),
+      (k : C6) (nm p : ℕ) (aE : ℕ) (cE : Bridge.PCut) (LE : St) (chE : List Site) (WE : List EInstr)
+      (TE : List (ℕ × Imm)) (kE : C6) (nmE pE : ℕ),
       WinsRC X jt (cellOf loc) fs np q body C (((a, c, L, ch, W0, T0), k, nm, p) :: ws) →
       (((a, c, L, ch, W0, T0), k, nm, p) :: ws).getLast? = some ((aE, cE, LE, chE, WE, TE), kE, nmE, pE) → ∀ o t, ∃ W T,
         mapP CS.norm (walkPH (hooks X (cellOf loc) np q) X (cellOf loc) fs np (seg body a aE)
@@ -520,7 +520,7 @@ theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choic
     {C : List (List OffsetInstruction)} {cl : Core.V → ℕ} {ck : Bool} {Cs : Cert} {ss : List Sig} {P : B2C.Plumb}
     {acs : List (ℕ × List (List ℕ))} {selfs : List (FnId × List ℕ)} {ch0 : List Site}
     {W0 : List EInstr} {T0 : List (ℕ × Imm)} {ws : List WinEC} {aE : ℕ} {LE : St} {chE : List Site}
-    {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : OpCounts} {nmE pE : ℕ}
+    {WE : List EInstr} {TE : List (ℕ × Imm)} {kE : C6} {nmE pE : ℕ}
     (hcode : code = C.flatten) (hT : ck = true) (hcl : CellsOk cl A.locs) (hX : X.cuts = [])
     (hs : A.sites = sitesOfC (((0, (0, 0), init cf.params.length X.main A.fp0 [], ch0, W0, T0), {},
       addN (qOf cf A P selfs acs) 0 cf.params, 0) :: ws))
@@ -532,7 +532,7 @@ theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choic
     (ha : aE = cf.body.length)
     (hE : ((lNil LE).out.isEmpty && (lNil LE).tbl.isEmpty) = true)
     (hr : (B2C.lastOkC cf.body && (bif has A.fp0 then statFpg (qOf cf A P selfs acs) A.fp0 0 else true) &&
-      retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A cl && OpCounts.le kE P.pmax) = true)
+      retOkK cf Cs && arityOkK cf ss && entryOkR cf Cs A cl && C6.le kE P.pmax) = true)
     (hB : Nat.beq (lNil LE).bad 0 = true) :
     emitOkK2CL X jt cf A code true Cs ss P acs selfs cl ck = true := by
   obtain ⟨-, -, rfl⟩ := hcl
@@ -568,7 +568,7 @@ theorem emitOkK2CL_of_winsRC {X : Ctx} {jt : Trie ℕ} {cf : Core.Fn} {A : Choic
   dsimp only
   rw [finalC_nil X (cellOf T) cf.params.length (qOf cf A P selfs acs) P _ h2]
   simp only [hlast, hfp, hT, hfin, hret, har, hent, Bool.and_true, Bool.true_and]
-  show (true && OpCounts.le (spanAdd ((LE.setSites chE).app W T') ((LE.setSites chE).app W T') kE) P.pmax) = true
+  show (true && C6.le (spanAdd ((LE.setSites chE).app W T') ((LE.setSites chE).app W T') kE) P.pmax) = true
   rw [spanAdd_self, hpm]
   rfl
 

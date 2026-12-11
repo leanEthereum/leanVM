@@ -169,21 +169,20 @@ reference run where `X` holds, before their instruction's hints: each hint's agr
 inputs are written, at the state its predecessors reach; each residual once its cells are; each
 function's termination facts at its entry, its entry cells written; the reference's part of each
 instruction's modedness, after its hints; and `X` after the hints and the instruction, the instruction moded. -/
-structure Prem (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (free : Registers K → Vector UInt8 18)
-    (n : ℕ) (C : Ctx)
+structure Prem (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (n : ℕ) (C : Ctx)
     (Ks : List Cert) (X : St → Prop) : Prop where
-  hint : ∀ s, X s → Fine (refMem img) s → OnRef prog img free n s → ∀ pre h post,
+  hint : ∀ s, X s → Fine (refMem img) s → OnRef prog img n s → ∀ pre h post,
     (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
     Moves (refMem img) s s1 → HintIn s1 h → HintOk C (refMem img) s1 h
-  res : ∀ K ∈ Ks, ∀ s i, X s → Fine (refMem img) s → OnRef prog img free n s → i < K.code.length →
+  res : ∀ K ∈ Ks, ∀ s i, X s → Fine (refMem img) s → OnRef prog img n s → i < K.code.length →
     s.pc = K.F.entry + i → ∀ s1, Moves (refMem img) s s1 → ∀ r ∈ (K.F.res.get i).getD [], ResIn s1 r →
     ResHolds s1 r
-  term : ∀ K ∈ Ks, ∀ s, X s → Fine (refMem img) s → OnRef prog img free n s → s.pc = K.F.entry →
+  term : ∀ K ∈ Ks, ∀ s, X s → Fine (refMem img) s → OnRef prog img n s → s.pc = K.F.entry →
     (∀ o ∈ K.F.sig.entry, s.mem.written (s.fp + o) = true) → ∀ p ∈ K.F.sig.term, LTF s p.1 p.2
-  ref : ∀ s op, X s → Fine (refMem img) s → OnRef prog img free n s → C.ops[s.pc]? = some op →
+  ref : ∀ s op, X s → Fine (refMem img) s → OnRef prog img n s → C.ops[s.pc]? = some op →
     ∀ s1, ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 → Moves (refMem img) s s1 →
-      SwW s1 op → RefOk (refMem img) s1 op
-  xo : ∀ s op s1 s', X s → Fine (refMem img) s → OnRef prog img free n s → C.ops[s.pc]? = some op →
+      RefOk (refMem img) s1 op
+  xo : ∀ s op s1 s', X s → Fine (refMem img) s → OnRef prog img n s → C.ops[s.pc]? = some op →
     ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 → Moves (refMem img) s s1 →
     OpModed (refMem img) s1 op → runOp C s1 op = .ok s' → X { s' with steps := s'.steps + 1 }
 
@@ -200,10 +199,9 @@ theorem start_stack {prog : LeanIsaProgram} {C : Ctx} {Ks : List Cert} {Km : Cer
 
 /-- Each callee of `K`'s environment has its termination facts at its entry, once its entry cells are
 written, at a state on the reference. -/
-theorem termEntry_of {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {C : Ctx} {Ks : List Cert}
-    {Km : Cert} {E0 : Env} {X : St → Prop} (P : ProgOk prog C Ks Km E0) (R : Prem prog img free n C Ks X)
-    {K : Cert} (hK : K ∈ Ks) {s : St} (hX : X s) (hs : Fine (refMem img) s) (hon : OnRef prog img free n s) :
+theorem termEntry_of {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ} {C : Ctx} {Ks : List Cert}
+    {Km : Cert} {E0 : Env} {X : St → Prop} (P : ProgOk prog C Ks Km E0) (R : Prem prog img n C Ks X)
+    {K : Cert} (hK : K ∈ Ks) {s : St} (hX : X s) (hs : Fine (refMem img) s) (hon : OnRef prog img n s) :
     TermEntry K s := by
   intro G hG hw p hp
   obtain ⟨K', hK', hent, rfl, -⟩ := P.sigs K hK _ G hG
@@ -213,13 +211,12 @@ theorem termEntry_of {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ}
 /-- **The invariant rule from each function's frame interface**: from a state of the invariant on the
 reference run, a step's obligations hold, the invariant after it among them. -/
 theorem inv_rule_of_specs {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18}
     {C : Ctx} {Ks : List Cert} {Km : Cert} {E0 : Env} {Ct : Cts} {Q : Cert → ℕ → St → Prop}
     {X Pro : St → Prop}
     (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) (P : ProgOk prog C Ks Km E0)
-    (hQ : ∀ K ∈ Ks, FrameSpec C (refMem img) (fun s ↦ X s ∧ Fine (refMem img) s ∧ OnRef prog img free n s) Ct K (Q K))
-    (hCm : Ct Km.F.entry = none) (R : Prem prog img free n C Ks X)
-    (hpro : ∀ s op, X s → Pro s → Fine (refMem img) s → OnRef prog img free n s → C.ops[s.pc]? = some op →
+    (hQ : ∀ K ∈ Ks, FrameSpec C (refMem img) (fun s ↦ X s ∧ Fine (refMem img) s ∧ OnRef prog img n s) Ct K (Q K))
+    (hCm : Ct Km.F.entry = none) (R : Prem prog img n C Ks X)
+    (hpro : ∀ s op, X s → Pro s → Fine (refMem img) s → OnRef prog img n s → C.ops[s.pc]? = some op →
       StepOk C (refMem img) (fun s' ↦ Pro s' ∨ StartMain Km E0 s') op ((C.hints[s.pc]?).getD []) s) :
     InvRule prog img n C (refMem img) (guestInv prog Ks Km E0 Ct Q X Pro) := by
   obtain ⟨hsize, -⟩ := ctx_of_spec hC
@@ -308,27 +305,23 @@ theorem inv_used {prog : LeanIsaProgram} {Ks : List Cert} {Km : Cert} {E0 : Env}
 `execute_completeX`'s hypotheses on the reference, given the certificates, each function's frame
 interface, the value facts and the prologue. -/
 theorem execute_complete_guest {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice} {κ n : ℕ}
-    {img : MemoryImage κ}
-    {rows : List (Registers K × Vector UInt8 18)} {Ks : List Cert} {Km : Cert} {E0 : Env}
-    {Ct : Cts} {Q : Cert → ℕ → St → Prop} {X Pro : St → Prop} (hκ : κ ≤ 28) (hn : n ≤ maxSteps)
-    (hval : ValidExecution prog input ⟨κ, img, n, rows⟩)
+    {img : MemoryImage κ} {Ks : List Cert} {Km : Cert} {E0 : Env} {Ct : Cts} {Q : Cert → ℕ → St → Prop}
+    {X Pro : St → Prop} (hκ : κ ≤ 28) (hn : n ≤ maxSteps) (hval : ValidExecution prog input ⟨κ, img, n⟩)
     (hdec : ∀ i, Decodable (prog.instructions i)) (hmain : adv.mainFrame < maxCells)
     (P : ∀ C, Ctx.of prog adv = .ok C → ProgOk prog C Ks Km E0)
     (hQ : ∀ C, Ctx.of prog adv = .ok C → ∀ K ∈ Ks,
-      FrameSpec C (refMem img)
-        (fun s ↦ X s ∧ Fine (refMem img) s ∧ OnRef prog img (⟨κ, img, n, rows⟩ : Execution prog).keccakFreeAt n s) Ct K (Q K))
-    (hCm : Ct Km.F.entry = none)
-    (R : ∀ C, Ctx.of prog adv = .ok C → Prem prog img (⟨κ, img, n, rows⟩ : Execution prog).keccakFreeAt n C Ks X)
+      FrameSpec C (refMem img) (fun s ↦ X s ∧ Fine (refMem img) s ∧ OnRef prog img n s) Ct K (Q K))
+    (hCm : Ct Km.F.entry = none) (R : ∀ C, Ctx.of prog adv = .ok C → Prem prog img n C Ks X)
     (hpro : ∀ C, Ctx.of prog adv = .ok C → ∀ s op, X s → Pro s → Fine (refMem img) s →
-      OnRef prog img (⟨κ, img, n, rows⟩ : Execution prog).keccakFreeAt n s →
-      C.ops[s.pc]? = some op →
+      OnRef prog img n s → C.ops[s.pc]? = some op →
       StepOk C (refMem img) (fun s' ↦ Pro s' ∨ StartMain Km E0 s') op ((C.hints[s.pc]?).getD []) s)
     (hinit : ∀ C m, Ctx.of prog adv = .ok C → initMem adv input = .ok m →
       X (initSt C adv m) ∧ Pro (initSt C adv m))
     (hu : ∀ s, X s → s.mem.used ≤ 2 ^ κ) :
     ∃ t, execute prog input adv = .ok t ∧ ValidExecution prog input t ∧ t.stepCount = n ∧
-      (∀ op, t.opcodeCount op = (⟨κ, img, n, rows⟩ : Execution prog).opcodeCount op) ∧
-      t.logMemorySize ≤ κ ∧ t.committedSize ≤ (⟨κ, img, n, rows⟩ : Execution prog).committedSize :=
+      (∀ i, t.memory i = 0 ∨ t.memory i = refMem img i.val) ∧
+      (∀ op, t.opcodeCount op = (⟨κ, img, n⟩ : Execution prog).opcodeCount op) ∧
+      t.logMemorySize ≤ κ ∧ t.committedSize ≤ (⟨κ, img, n⟩ : Execution prog).committedSize :=
   execute_completeX (Inv := guestInv prog Ks Km E0 Ct Q X Pro) hκ hn hval hdec hmain
     (fun C m hC hm ↦ inv_init (hinit C m hC hm).1 (hinit C m hC hm).2)
     (fun C hC ↦ inv_rule_of_specs hκ hC (P C hC) (hQ C hC) hCm (R C hC) (hpro C hC)) (inv_used hu)

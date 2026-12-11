@@ -35,8 +35,8 @@ certificates `Ks` (`main`'s `Km`, their program `E0`), the other tracks' invaria
 streams' cursor, the bump pointer, the frame-to-instance map) and the prologue's states `Pro`, each a
 function of the node's reference run. Each field names the track that discharges it, and
 `EndExecFinal.lean`'s `execGaps` proves every one. Proved there:
-the memory's log-size at most `28` and the steps at most `maxSteps` from the committed size
-(`logMemorySize_le_28`, `stepCount_le_maxSteps`) and `ProgOk` from the certificates (`progOk_of`);
+the memory's log-size at most `28` from the committed size (`logMemorySize_le_28`) and `ProgOk` from the
+certificates (`progOk_of`);
 here: the reference run (but `MainExactHyp`), every slot decoding (`guest_decodable`), `main`'s
 frame and the executor's tables.
 
@@ -67,21 +67,21 @@ variable {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {X Pro : Ref →
 
 /-- **The executor follows a node's reference run**: on the guest's advice it returns a valid
 execution committing no more cells than the reference. -/
-theorem execute_ref (G : ExecGaps Ks Km E0 X Pro) {r : Ref} (hr : r.Ok) :
+theorem execute_ref (G : ExecGaps Ks Km E0 X Pro) {r : Ref} (hr : r.Ok) (hn : r.n ≤ maxSteps) :
     ∃ t, execute guestProgram r.input r.adv = .ok t ∧ ValidExecution guestProgram r.input t ∧
       t.committedSize ≤ 2 ^ 30 := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  have hn : r.n ≤ maxSteps := stepCount_le_maxSteps (e := r.exec) hr.valid hr.size
   have hmain : r.adv.mainFrame < maxCells := by
     show Data.adviceMainFrame < maxCells
     decide
   obtain ⟨tab, T, hT, hspec, hmc, hms⟩ := G.certs.spec
-  obtain ⟨t, he, hv, -, -, -, hsz⟩ := execute_complete_guest (prog := guestProgram) (Ks := Ks) (Km := Km)
+  obtain ⟨t, he, hv, -, -, -, -, hsz⟩ := execute_complete_guest (prog := guestProgram) (Ks := Ks) (Km := Km)
     (E0 := E0)
     (Ct := CoreMode.ctOfS r.img tab E0 T) (Q := guestQ tab E0 T r.img) (X := X r) (Pro := Pro r) hκ hn hr.valid guest_decodable hmain
     (fun C hC ↦ progOk_of G.certs hC)
     (fun C hC K hK ↦ frameSpec_guest (hspec K hK) hC rfl ((progOk_of G.certs hC).ok K hK) r.img (OnRun X r)
-      hκ (fun s h ↦ ⟨r.free, r.n, h.2.2⟩) (fun Cf hCf he ↦ G.core r hr K hK Cf (hT Cf hCf) he)
+      hκ (fun s h ↦ ⟨r.n, h.2.2⟩) (fun Cf hCf he ↦ G.core r hr K hK Cf (hT Cf hCf) he)
+      (fun Cf hCf he ↦ G.placed r hr K hK Cf (hT Cf hCf) he)
       (fun s op s1 s' hY hop e1 hm e ↦ G.usedOp r hr C hC s op s1 s' hY hop e1 hm e))
     (ctOfS_none (hspec Km G.certs.main) hmc hms r.img)
     (fun C hC ↦
@@ -112,8 +112,8 @@ theorem execute_guest_complete (G : ExecGaps Ks Km E0 X Pro) :
       ∃ t, execute guestProgram (publicInputOf (statementDigest iv s)) (honestAdvice iv s w) = .ok t ∧
         ValidExecution guestProgram (publicInputOf (statementDigest iv s)) t ∧ t.committedSize ≤ 2 ^ 30 := by
   intro iv s w hrel hlim hok hbs
-  obtain ⟨r, rfl, rfl, rfl, hr⟩ := G.refRun iv s w hrel hlim hok hbs
-  exact execute_ref G hr
+  obtain ⟨r, rfl, rfl, rfl, hr, hn⟩ := G.refRun iv s w hrel hlim hok hbs
+  exact execute_ref G hr hn
 
 /-- **A node within the deployed limits is within the budget**, its children acceptable. -/
 theorem budget_of_limits {iv : Digest256} {s : NodeStatement} {w : NodeWitness}

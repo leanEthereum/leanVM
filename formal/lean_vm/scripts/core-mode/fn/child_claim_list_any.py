@@ -17,23 +17,23 @@ def _own(o, hi):
 
 
 def _loop():
-    """A frame loop `(x, n, chain, entries, region, base, last)`: record `x`'s state at entry, the caller's table
+    """A frame loop `(x, n, entries, region, base, last, chain)`: record `x`'s state at entry, the caller's table
     read, the next record's state written."""
-    return sig(range(9), 9, [], pre=[cell(d, [(2, _ST), (4, 1)]) for d in range(_ST)], preR=_TABLE,
-               term=['(%s, %s)' % (ex(2), ex(3))], postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), _ST, _ST + d)
+    return sig(range(9), 9, [], pre=[cell(d, [(2, _ST), (8, 1)]) for d in range(_ST)], preR=_TABLE,
+               term=['(%s, %s)' % (ex(2), ex(3))], postL=[run(cell(0, [(8, 1)]), ex(2), ex(3), _ST, _ST + d)
                                                          for d in range(_ST)])
 
 
-def _last(k, f):
-    """`child_claim_list_last__L{k}_L{f}(state, entries, region, marks, last)`: the record's state unless fresh, the
-    caller's table read for `k` claims."""
-    return sig(range(7), None, [7, 8], preR=([] if f else [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)])
-               + (_TABLE if k else []), postR=[] if f else [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)])
+def _last(k):
+    """`child_claim_list_last__L{k}(state, entries, region, marks, last)`: the record's state, the caller's table read
+    for `k` claims."""
+    st = [run(cell(0, [(2, 1)]), num(0), num(_ST), 1, 0)]
+    return sig(range(7), None, [7, 8], preR=st + (_TABLE if k else []), postR=st)
 
 
 # its walk and its loops (by their numbers, `claim_list_digest.LOOPS`)
 CONTRACTS = {'child_claim_list_any': sig(range(9), None, [9, 10], preR=_own(2, ex(5)), postR=_own(2, ex(5)))}
-CONTRACTS.update({'child_claim_list_any_loop%d' % i: _loop() for i in range(3)})
+CONTRACTS.update({'child_claim_list_any_loop%d' % i: _loop() for i in range(2)})
 
 ANY_ORIGIN = {'child_claim_list_any'}
 # its entries parameter and its bound parameter, `limit = w·g` (`Res.Link`'s `uE`, `uL`)

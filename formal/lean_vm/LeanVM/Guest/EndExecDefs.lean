@@ -31,62 +31,12 @@ open scoped ENNReal
 
 /-! ## From the committed size -/
 
-/-- **A run's steps are its instructions**, counted by opcode. -/
-theorem steps_le_counts {κ : ℕ} {prog : LeanIsaProgram} {M : MemoryImage κ} :
-    ∀ (n : ℕ) (r r' : Registers K), run prog M n r = some r' →
-      n ≤ opcodeCountInRun prog M .xor n r + opcodeCountInRun prog M .mulNative n r +
-        opcodeCountInRun prog M .setConstant n r + opcodeCountInRun prog M .deref n r +
-        opcodeCountInRun prog M .jump n r + opcodeCountInRun prog M .keccak n r
-  | 0, _, _, _ => Nat.zero_le _
-  | n + 1, r, r', h => by
-    rw [run] at h
-    split_ifs at h
-    cases hs : Semantics.step prog M r with
-    | none => rw [hs] at h; exact absurd h (by simp)
-    | some r1 =>
-      rw [hs] at h
-      have ih := steps_le_counts n r1 r' h
-      cases hf : prog.fetch r.pc with
-      | none => rw [Semantics.step, hf] at hs; exact absurd hs (by simp)
-      | some ins =>
-        simp only [opcodeCountInRun, hf, hs]
-        cases ins <;> simp only [LeanIsaInstruction.opcode] <;> simp <;> omega
-
-/-- **The committed size counts the memory thrice and each instruction at least seven times.** -/
+/-- **The committed size counts the memory thrice.** -/
 theorem committedSize_ge {prog : LeanIsaProgram} (e : Execution prog) :
-    3 * 2 ^ e.logMemorySize + 7 * (e.opcodeCount .xor + e.opcodeCount .mulNative +
-      e.opcodeCount .setConstant + e.opcodeCount .deref + e.opcodeCount .jump +
-      e.opcodeCount .keccak) ≤ e.committedSize := by
-  have hle : ∀ op, e.opcodeCount op ≤ 2 ^ Nat.clog 2 (e.opcodeCount op) := fun op ↦
-    Nat.le_pow_clog (by norm_num) _
-  have hk : 2 ^ Nat.clog 2 (e.opcodeCount .keccak) ≤ 2 ^ max (Nat.clog 2 (e.opcodeCount .keccak)) 9 :=
-    Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)
-  have h1 := hle .xor
-  have h2 := hle .mulNative
-  have h3 := hle .setConstant
-  have h4 := hle .deref
-  have h5 := hle .jump
-  have h6 := hle .keccak
-  simp only [Execution.committedSize_eq_clog]
-  generalize 2 ^ e.logMemorySize = a at *
-  generalize 2 ^ prog.logSize = b at *
-  generalize 2 ^ Nat.clog 2 (e.opcodeCount .xor) = c at *
-  generalize 2 ^ Nat.clog 2 (e.opcodeCount .mulNative) = d at *
-  generalize 2 ^ Nat.clog 2 (e.opcodeCount .setConstant) = f at *
-  generalize 2 ^ Nat.clog 2 (e.opcodeCount .deref) = i at *
-  generalize 2 ^ Nat.clog 2 (e.opcodeCount .jump) = j at *
-  generalize 2 ^ max (Nat.clog 2 (e.opcodeCount .keccak)) 9 = k at *
-  generalize 2 ^ Nat.clog 2 (e.opcodeCount .keccak) = q at *
-  omega
-
-/-- **An execution within `2^30` committed cells has at most `maxSteps` steps.** -/
-theorem stepCount_le_maxSteps {prog : LeanIsaProgram} {input : PublicInput} {e : Execution prog}
-    (hv : ValidExecution prog input e) (hs : e.committedSize ≤ 2 ^ 30) : e.stepCount ≤ maxSteps := by
-  have h : e.stepCount ≤ e.opcodeCount .xor + e.opcodeCount .mulNative + e.opcodeCount .setConstant +
-      e.opcodeCount .deref + e.opcodeCount .jump + e.opcodeCount .keccak :=
-    steps_le_counts _ _ _ hv.2.1
-  have := committedSize_ge e
-  unfold maxSteps
+    3 * 2 ^ e.logMemorySize ≤ e.committedSize := by
+  rw [Execution.committedSize_eq_clog]
+  generalize 2 ^ e.logMemorySize = a
+  generalize 2 ^ prog.logSize = b
   omega
 
 /-- **An execution within `2^30` committed cells has at most `2^28` words.** -/
@@ -148,15 +98,15 @@ def isAllocHint : Prover.Exec.Hint → Bool
   | .frameAddress .. | .allocFrames .. | .alloc .. | .allocDyn .. | .allocArm .. | .cellAddress .. => true
   | _ => false
 
-/-- A witness hint: an entry popped from a stream, a `KECCAK`'s hinted value's included. -/
+/-- A witness hint: an entry popped from a stream. -/
 def isWitnessHint : Prover.Exec.Hint → Bool
-  | .witnessStack .. | .witnessHeap .. | .keccakFree .. => true
+  | .witnessStack .. | .witnessHeap .. => true
   | _ => false
 
 /-- **A step's premises on the reference**: at a state of the node's run on its reference with `X`,
 fine against the reference memory, the executor's tables `C` for the guest's advice. -/
 abbrev OnRun (X : Ref → St → Prop) (r : Ref) (s : St) : Prop :=
-  X r s ∧ Fine (refMem r.img) s ∧ OnRef guestProgram r.img r.free r.n s
+  X r s ∧ Fine (refMem r.img) s ∧ OnRef guestProgram r.img r.n s
 
 /-- **The termination facts on the reference**: at each function's entry on the reference run, each
 termination fact holds of the reference memory at the frame. -/
@@ -190,6 +140,14 @@ deployed guest at a function's entry, at each state of its run on a reference ru
 def CoreHonAll (Ks : List Mode.Cert) (X : Ref → St → Prop) : Prop :=
   ∀ r, r.Ok → ∀ K ∈ Ks, ∀ Cf, CoreMode.CfOk Cf → Cf.frame.entry = K.F.entry →
     CoreMode.CoreHon r.img (OnRun X r) K Cf
+
+/-- **A placed write's fresh cells hold zero past its value on the reference**: for core data of the
+deployed guest at a function's entry, at each state of its run on a reference run, a placed
+`KECCAK`'s cells the frame walk does not know written hold, outside the value's bytes, zero
+(`CoreMode.PlacedZ`). -/
+def PlacedZAll (Ks : List Mode.Cert) (X : Ref → St → Prop) : Prop :=
+  ∀ r, r.Ok → ∀ K ∈ Ks, ∀ Cf, CoreMode.CfOk Cf → Cf.frame.entry = K.F.entry →
+    CoreMode.PlacedZ r.img (OnRun X r) K Cf
 
 end
 

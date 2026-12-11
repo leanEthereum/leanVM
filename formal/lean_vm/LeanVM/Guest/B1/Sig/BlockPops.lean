@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.BlockPops
 
-  The witness-stream entries blocks of atoms pop: their hints', none for a block without witness hints or `KECCAK` hinted values.
+  The witness-stream entries blocks of atoms pop: their hints', none for a block without witness hints.
 -/
 
 module
@@ -14,7 +14,7 @@ public import LeanVM.Guest.CoreLemmas
 
 * `atomsOnly`: a block of atoms;
 * `atomsPops`, `fallPops_atoms`: a block of atoms pops its hints' entries;
-* `quiet`, `fallPops_quiet`: a block of atoms without witness hints or `KECCAK` hinted values pops nothing;
+* `quiet`, `fallPops_quiet`: a block of atoms without witness hints pops nothing;
 * `fallPops_map`: statements in turn pop their entries in turn.
 -/
 
@@ -74,9 +74,9 @@ theorem FallPops.congr_pops {σ : Val} {ss : List Stmt} {p q : List Pop} (h : Fa
 
 /-! ## Blocks without witness hints -/
 
-/-- An atom that pops nothing: no witness hint, no `KECCAK`'s hinted value. -/
+/-- An atom that pops nothing: no witness hint. -/
 def atomQuiet : Atom → Bool
-  | .hint (.witness ..) | .hint (.keccakFree ..) => false
+  | .hint (.witness ..) => false
   | _ => true
 
 /-- All statements are atoms, none a witness hint. -/

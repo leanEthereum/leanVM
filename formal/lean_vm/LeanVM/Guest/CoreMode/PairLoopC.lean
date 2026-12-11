@@ -126,7 +126,7 @@ theorem pair_retL {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
   rcases hW x (by simpa using hx) with h | ⟨a, ha, hwa⟩
   · exact Or.inl h
   · rw [List.mem_filter] at ha
-    exact Or.inr ⟨a, ha.1, ha.2, by simp [ha.1], hwa⟩
+    exact Or.inr ⟨a, ha.1, ha.2, by simp [ha.1], writes_of_flow ha.2 hwa⟩
 
 end
 

@@ -32,27 +32,24 @@ structure Fine (M : ℕ → E) (s : St) : Prop where
   small : s.dl.Small
   fp : s.fp < maxCells
 
-/-- `s'` follows `s` through a hint: still fine, the same registers, count and hinted values
-taken, more memory. -/
+/-- `s'` follows `s` through a hint: still fine, the same registers and count, more memory. -/
 structure Moves (M : ℕ → E) (s s' : St) : Prop where
   fine : Fine M s'
   le : s.mem ≤ s'.mem
   pc : s'.pc = s.pc
   fp : s'.fp = s.fp
   steps : s'.steps = s.steps
-  keccakFree : s'.keccakFree = s.keccakFree
 
 theorem Moves.trans {M : ℕ → E} {a b c : St} (h1 : Moves M a b) (h2 : Moves M b c) : Moves M a c :=
-  ⟨h2.fine, Mem.le_trans h1.le h2.le, h2.pc.trans h1.pc, h2.fp.trans h1.fp, h2.steps.trans h1.steps,
-    h2.keccakFree.trans h1.keccakFree⟩
+  ⟨h2.fine, Mem.le_trans h1.le h2.le, h2.pc.trans h1.pc, h2.fp.trans h1.fp, h2.steps.trans h1.steps⟩
 
 theorem Moves.dl {M : ℕ → E} {s : St} (hs : Fine M s) {D : Dlog} (h1 : D.Ok) (h2 : D.Small) :
     Moves M s { s with dl := D } :=
-  ⟨⟨hs.agree, h1, h2, hs.fp⟩, Mem.le_refl _, rfl, rfl, rfl, rfl⟩
+  ⟨⟨hs.agree, h1, h2, hs.fp⟩, Mem.le_refl _, rfl, rfl, rfl⟩
 
 theorem Moves.mem {M : ℕ → E} {s : St} (hs : Fine M s) {m : Mem} (h1 : Agree m M) (h2 : s.mem ≤ m) :
     Moves M s { s with mem := m } :=
-  ⟨⟨h1, hs.dl, hs.small, hs.fp⟩, h2, rfl, rfl, rfl, rfl⟩
+  ⟨⟨h1, hs.dl, hs.small, hs.fp⟩, h2, rfl, rfl, rfl⟩
 
 /-! ## Primitives -/
 
@@ -124,7 +121,7 @@ theorem bitsBase_complete {M : ℕ → E} {s : St} (hs : Fine M s) {P : ℕ → 
     ∃ b s', bitsBase s d len what = .ok (b, s') ∧ P b ∧ Moves M s s' ∧ s'.mem = s.mem := by
   cases d with
   | stack base =>
-    refine ⟨_, s, ?_, h, ⟨hs, Mem.le_refl _, rfl, rfl, rfl, rfl⟩, rfl⟩
+    refine ⟨_, s, ?_, h, ⟨hs, Mem.le_refl _, rfl, rfl, rfl⟩, rfl⟩
     simp only [bitsBase]
     rw [runAt_eq (hl _ h)]
     rfl
@@ -154,7 +151,7 @@ theorem pop_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {name : 
     ∃ s', pop C s name len = .ok (e, s') ∧ Moves M s s' ∧ s'.mem = s.mem := by
   obtain ⟨entries, h1, h2⟩ := h
   refine ⟨{ s with cursor := s.cursor.insert name (s.cursor.getD name 0 + 1) }, ?_,
-    ⟨⟨hs.agree, hs.dl, hs.small, hs.fp⟩, Mem.le_refl _, rfl, rfl, rfl, rfl⟩, rfl⟩
+    ⟨⟨hs.agree, hs.dl, hs.small, hs.fp⟩, Mem.le_refl _, rfl, rfl, rfl⟩, rfl⟩
   unfold pop
   simp only [h1, h2, hl, ne_eq, not_true_eq_false, ↓reduceIte]
   rfl
@@ -195,7 +192,7 @@ theorem allocate_complete {M : ℕ → E} {s : St} (hs : Fine M s) {ptr size : �
     mem := m', nextFree := s.nextFree + size,
     dl := (s.dl.grow (s.nextFree + size)).note s.nextFree },
     ?_,
-    ⟨⟨h', hD, hS, hs.fp⟩, Mem.le_trans hle0 le', rfl, rfl, rfl, rfl⟩⟩
+    ⟨⟨h', hD, hS, hs.fp⟩, Mem.le_trans hle0 le', rfl, rfl, rfl⟩⟩
   unfold allocate
   rw [hcell, ok_bind]
   simp only [show ¬maxCells < s.nextFree + size by omega, ↓reduceIte]
@@ -247,19 +244,6 @@ def HintOk (C : Ctx) (M : ℕ → E) (s : St) : Hint → Prop
     ofK (if j = 0 then (s.mem.peek (s.fp + value)).limb 0 else (s.mem.peek (s.fp + value)).limb 1))
   | .inverse value dst => s.fp + value < maxCells ∧ s.fp + dst < maxCells ∧
     M (s.fp + dst) = if s.mem.peek (s.fp + value) = 0 then 0 else (s.mem.peek (s.fp + value))⁻¹
-  | .keccakFree name => ∃ e, StreamNext C s name e ∧ e.length = 2
-
-/-- A `keccakFree` hint on a stream whose next entry is `e`, of two words, takes `e`'s words. -/
-theorem keccakFree_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {name : String}
-    {e : List E} (hn : StreamNext C s name e) (hl : e.length = 2) :
-    ∃ s', runHint C s (.keccakFree name) = .ok s' ∧ Moves M s s' ∧
-      s'.free = some (e.getD 0 0, e.getD 1 0) := by
-  obtain ⟨s1, e1, hm, -⟩ := pop_complete hs hn hl
-  refine ⟨{ s1 with free := some (e.getD 0 0, e.getD 1 0) }, ?_, ⟨⟨hm.fine.agree, hm.fine.dl,
-    hm.fine.small, hm.fine.fp⟩, hm.le, hm.pc, hm.fp, hm.steps, hm.keccakFree⟩, rfl⟩
-  simp only [runHint]
-  rw [e1, ok_bind]
-  rfl
 
 theorem putRun_moves {M : ℕ → E} {s : St} (hs : Fine M s) {b : ℕ} {vs : List E}
     (h : RunOk M b vs) : ∃ s', s.withMem (putRun b vs) = .ok s' ∧ Moves M s s' := by
@@ -437,10 +421,6 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
     simp only [runHint]
     rw [cellAt_eq hv, ok_bind, cellAt_eq hd, ok_bind]
     exact e
-  | keccakFree name =>
-    obtain ⟨e, hn, hl⟩ := hh
-    obtain ⟨s', e', hm, -⟩ := keccakFree_complete hs hn hl
-    exact ⟨s', e', hm⟩
 
 end
 

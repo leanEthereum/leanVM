@@ -100,7 +100,7 @@ theorem osLevelLast_sound {V : FrameMap}
     (hF : FinFacts c logN lvl lv level) (hcal : FinCalls rd C σ c lvl lv)
     {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
     {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
-    (ht : PtrOf rd (σ (.n st.sp)) S)
+    (ht : SpOf rd σ st S)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1)
     (hokT : AllOk C rd σ (osTail c (osLevel c lvl lv st).2).1) (lane : ℕ) :
     ∃ (xs gs fold T : List E) (S' : KeccakState),
@@ -116,7 +116,7 @@ theorem osLevelLast_sound {V : FrameMap}
           σ (.n (osTail c (osLevel c lvl lv st).2).2.1.claim) +
             T.prod * (gs.prod * recsDeficit recs ws.alphas)⟩
         ⟨S', []⟩ R ∧
-      PtrOf rd (σ (.n (osTail c (osLevel c lvl lv st).2).2.1.sp)) S' ∧
+      SpOf rd σ (osTail c (osLevel c lvl lv st).2).2.1 S' ∧
       ReadsAt rd (σ (.n (osFmsg c))) fold ∧
       ReadsAt rd (σ (.n (osTail c (osLevel c lvl lv st).2).2.2)) T ∧
       (∀ j < lv.folds, LoadHolds rd (σ (.n (osFch c))) (lv.foldsOff + j) gs[j]!) ∧
@@ -155,15 +155,15 @@ theorem osLevelLast_sound {V : FrameMap}
   obtain ⟨⟨⟨⟨⟨⟨hoR, hoF⟩, hoM⟩, hoG⟩, hoS⟩, hoH⟩, hoQ⟩ := hok
   set D := recsDeficit recs ws.alphas with hD
   -- the rates
-  obtain ⟨hrv, hlpv⟩ := osRates_sound hcal.rate hoR
+  obtain ⟨hrv, hlpv, hrpd⟩ := osRates_sound hcal.rate hoR
   have hpo : lv.posOff < u128Bound := hF.posOff
-  obtain ⟨_, _, _, _, _, hfe⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds rt.2
+  obtain ⟨_, _, _, _, _, _, hfe⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds rt.2
   have hflp : f.2.lp = rt.2.lp := by rw [hfe]
   have hfrts : f.2.rts = rt.2.rts := by rw [hfe]
   -- the folds
   obtain ⟨xs0, gs, rounds, S0, hx0, hgl, hrl, hrd0, hrun0, ht0, -, hcur0, hm0, hco0, -, lg, lc⟩ :=
     osRounds_sound hcal.gc hwt lv.folds lv.foldsOff rt.2 ws D S
-      (show PadOk σ st.pad from hin.pad) (show PtrOf rd (σ (.n st.sp)) S from ht) hin.claim hoF
+      (osPad_some hin.pad hrpd) ht hin.claim hoF
   replace hcur0 : f.2.cur σ = st.cur σ * gen ^ (5 * lv.folds) := hcur0
   replace hrd0 : ReadsAt rd (st.cur σ) xs0 := hrd0
   have hmF : MatsOk σ f.2.mats := by rw [hm0]; exact hin.mats
@@ -185,8 +185,8 @@ theorem osLevelLast_sound {V : FrameMap}
   -- the positions, the normalized lane
   have hsq5 := hF.sq5
   have hsqv : σ (.n ((gr.2.rts.getLast?.getD []).getD 1 0)) = gen ^ lv.squeezes := by
-    have e : gr.2.rts = st.rts ++ [[st.k + 2 * 0 + 1, st.k + 2 * 1 + 1,
-        st.k + 2 * 2 + 1, st.k + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
+    have e : gr.2.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
+        osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
     rw [e, List.getLast?_append, List.getLast?_singleton, Option.some_or]
     have := hrv 1 (by decide)
     simp only [Option.getD_some, List.getD_cons_succ, List.getD_cons_zero]
@@ -194,7 +194,7 @@ theorem osLevelLast_sound {V : FrameMap}
     exact gw_eq (by simp [osRateVals]; unfold u128Bound at *; omega)
   have hSq := osPositions_sound hcal.lp hcal.rate hwt
     (st := gr.2) (by rw [show gr.2.lp = rt.2.lp from hflp, hlpv, gw_eq hpo]) hsqv
-    (S := S') (show PtrOf rd (σ (.n m.2.sp)) S' from hM.sp) (w0 := challengeOf S')
+    (S := S') (show SpOf rd σ m.2 S' from hM.sp) (w0 := challengeOf S')
     (show σ (.n m.2.word0) = challengeOf S' from hM.word0) hoS
   obtain ⟨hhs, hhse⟩ := osHsFinal_sound hoH
   have hmh : MatsOk σ h.2.mats := by rw [hhse, hSq.mats]; exact hM.mats
@@ -291,8 +291,10 @@ theorem osLevelLast_sound {V : FrameMap}
       (by simp [hsv]) hhsv
   -- the closing rounds
   set F3 : Fs := ((⟨S', []⟩ : Fs).squeezeN (sqCount P lv.queries - 1)).2 with hF3
-  have htq : PtrOf rd (σ (.n q.2.sp)) F3.state := by
-    have := hSq.sp; rw [hF.sq] at this; rw [eqtok]; exact this
+  have htq : SpOf rd σ q.2 F3.state := by
+    have := hSq.sp; rw [hF.sq] at this
+    have er : q.2.run = sq.2.run := by rw [hqe, hhse]
+    unfold SpOf; rw [eqtok, er]; exact this
   have hcoq : q.2.co < u128Bound := by
     rw [eqco, hSq.co, show gr.2.co = m.2.co from rfl, hM.co]; unfold u128Bound; positivity
   obtain ⟨pairs, hpl, hrdT, htT, hclT, hT, hTl⟩ :=
@@ -320,8 +322,8 @@ theorem osLevelLast_sound {V : FrameMap}
   rw [hmu] at hrun1
   have hws1c : ws1.claim = σ (.n f.2.claim) + gs.prod * D := rfl
   rw [hws1c, tadd1, tadd2, tadd3] at hrun1
-  have hrts' : (osTail c q.2).2.1.rts = st.rts ++ [[st.k + 2 * 0 + 1, st.k + 2 * 1 + 1,
-      st.k + 2 * 2 + 1, st.k + 2 * 3 + 1]] :=
+  have hrts' : (osTail c q.2).2.1.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
+      osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] :=
     ((osTail_rts c q.2).trans (hqrts.trans hfrts)).trans (osRates_rts c lvl st)
   refine ⟨xs0 ++ (fold ++ [nn] ++ tailWords pairs), gs, fold, T,
     (tailRun pairs F3.state (σ (.n f.2.claim))).2.2, ?_, ?_, hgl, hfl, ?_,

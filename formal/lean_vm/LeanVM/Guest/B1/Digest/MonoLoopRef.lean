@@ -13,8 +13,8 @@ import Mathlib.Data.List.GetD
 /-!
 # A gap walk's frame loop, from its source
 
-`child_claim_list_mono` walks a list's frames after its first in `mul_range` loops of `G` claims a
-frame (`CLAIM_BIG`, or `CLAIM_GROUP`). Frame `x` reads the record `rec = chain · x^MONO_REC`: its
+`child_claim_list_mono` walks a list's frames in `mul_range` loops of `G` claims a frame
+(`mono_frame`) (`CLAIM_BIG`, or `CLAIM_GROUP`). Frame `x` reads the record `rec = chain · x^MONO_REC`: its
 coverage slot `cov0` and table entry `ent0` (cells `g^KECCAK_STATE`, `g^(KECCAK_STATE + 1)`); walks
 `G` claims by hinted gaps (`child_claims_mono`, as `cmlClaim`); writes the walk's next slot and
 entry, `covW G · g^G` and `entW G · g^(CLAIM_CELLS G)` (the constants `cG`, `cE`), into the next

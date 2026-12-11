@@ -69,40 +69,31 @@ pub fn lean_op(op: &Op) -> String {
         }
         Op::Jump { oc, od, of } => format!("LeanIsaInstruction.jump (a {oc}) (a {od}) (a {of})"),
         Op::Keccak {
-            m: [m0, m1, m2, m3, m4, m5],
-            run,
+            m: [m0, m1, m2, m3],
+            tail,
             b8,
             cap,
             out,
-            imm,
+            x: [x0, x1],
             flags,
         } => {
-            // The flags set, by their `KeccakFlagBits` names.
+            // The flags set, by their `KeccakFlagBits` names; a placed write at byte `o` is `place := some (o / 2)`.
+            // Their validity is `rfl`, which the kernel checks.
             let bits = [
                 (flags.in_odd, "odd"),
-                (flags.w0, "w0"),
-                (flags.w1, "w1"),
-                (flags.trunc, "trunc"),
-                (flags.st, "st"),
                 (flags.out_odd, "outOdd"),
-                (flags.kp, "kp"),
-                (flags.start, "start"),
-                (flags.chain, "chain"),
-                (flags.node_l, "nodeL"),
-                (flags.node_r, "nodeR"),
-                (flags.dig, "dig"),
-                (flags.enc, "enc"),
+                (flags.out_two, "outTwo"),
+                (flags.out_all, "outAll"),
+                (flags.val, "val"),
             ];
             let mut fields: Vec<String> =
                 bits.iter().filter(|(b, _)| *b).map(|(_, n)| format!("{n} := true")).collect();
-            if let Some(s) = flags.shift {
-                fields.push(format!("shift := some {s}"));
-            }
-            if let Some(c) = flags.sw {
-                fields.push(format!("sw := some {c}"));
+            if let Some(o) = flags.place {
+                assert!(o % 2 == 0 && o < 16, "a placed write at byte {o}");
+                fields.push(format!("place := some {}", o / 2));
             }
             format!(
-                "LeanIsaInstruction.keccak #v[a {m0}, a {m1}, a {m2}, a {m3}, a {m4}, a {m5}] (a {run}) (a {b8}) (a {cap}) (a {out}) (kw {imm}) (KeccakFlags.ofBits {{ {} }})",
+                "LeanIsaInstruction.keccak #v[a {m0}, a {m1}, a {m2}, a {m3}] (a {tail}) (a {b8}) (a {cap}) (a {out}) #v[a {x0}, a {x1}] (KeccakFlags.ofBits {{ {} }} rfl)",
                 fields.join(", ")
             )
         }

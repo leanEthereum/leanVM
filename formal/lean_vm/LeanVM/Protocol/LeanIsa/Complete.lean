@@ -164,7 +164,7 @@ theorem outCol_stackOf (o : Fin 35) (x : Fin (2 ^ s.τ 5)) :
 
 /-- Input word `v` of the stack of a witness at step `x`: the word of the row's input lanes, its
 `F` and its `fill1` (the `KECCAK` table's columns `2` and `3`). -/
-theorem inwCol_stackOf (v : Fin 41) (x : Fin (2 ^ s.τ 5)) :
+theorem inwCol_stackOf (v : Fin 21) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column (stackOf prog s w) (inwCol v)).values.get x =
       (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x 2)
         (cellOf (tableAt w 5) x 3))[v] := by
@@ -265,7 +265,7 @@ theorem outWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (o : Fin 35) :
 
 /-- Input word `v` of an executed `KECCAK` row of a witness satisfying the constraint system: the
 word of its input lanes, its `F` and its `fill1`. -/
-theorem inWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (v : Fin 41) :
+theorem inWord_of_satisfiedBy (x : ℕ) (hx : x < s.rows 5) (v : Fin 21) :
     cellOf (tableAt w 5) x (76 + v) =
       (inWordsOf (laneState (inLaneOf prog s w x)) (cellOf (tableAt w 5) x 2)
         (cellOf (tableAt w 5) x 3))[v] := by
@@ -298,7 +298,7 @@ private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input 
     exact Vector.getElem_ofFn _
   have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hv.1; simp [opIdx] at this; omega)
   subst hj
-  have hw : (opcodeComponent 5).width = 144 := width_keccak
+  have hw : (opcodeComponent 5).width = 128 := width_keccak
   have hx : x.val < 2 ^ (witnessSizes w hp).τ 5 :=
     lt_of_lt_of_le x.isLt ((witnessSizes w hp).rows_le 5)
   rcases hv.cases with hl | hsp | hd
@@ -320,14 +320,14 @@ private theorem cells_stackOf {input : PublicInput} (h : SatisfiedBy prog input 
     rw [dite_eq_right (by omega), dite_eq_right (by omega), hcol]
     rfl
   · have h41 : 41 ≤ i.val := hd.2.1
-    have h117 : i.val < 117 := hd.2.2
+    have h97 : i.val < 97 := hd.2.2
     by_cases h76 : i.val < 76
     · obtain ⟨o, hio⟩ : ∃ o : Fin 35, i = ⟨41 + o.val, by have := o.isLt; rw [hw]; omega⟩ :=
         ⟨⟨i.val - 41, by omega⟩, Fin.ext (by simp only; omega)⟩
       rw [hio]
       refine Eq.trans ?_ (outCol_stackOf prog _ w o _).symm
       exact outWord_of_satisfiedBy h hs x x.isLt o
-    obtain ⟨v, hiv⟩ : ∃ v : Fin 41, i = ⟨76 + v.val, by have := v.isLt; rw [hw]; omega⟩ :=
+    obtain ⟨v, hiv⟩ : ∃ v : Fin 21, i = ⟨76 + v.val, by have := v.isLt; rw [hw]; omega⟩ :=
       ⟨⟨i.val - 76, by omega⟩, Fin.ext (by simp only; omega)⟩
     rw [hiv]
     refine Eq.trans ?_ (inwCol_stackOf prog _ w v _).symm
@@ -460,7 +460,7 @@ theorem padRow_of_not_isDerived (j : Fin 6) (i : Fin (width (opIdx j)))
   by_cases hj : j = 5
   · subst hj
     rw [padRow_keccak, dite_eq_right]
-    exact fun h' ↦ h ⟨rfl, h'.1, show i.val < 117 by omega⟩
+    exact fun h' ↦ h ⟨rfl, h'.1, show i.val < 97 by omega⟩
   · exact padRow_of_ne_keccak j hj i
 
 variable (hp : 0 < (imageOf w.data).1)
@@ -479,7 +479,7 @@ theorem padCell_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ j))
   by_cases hv : IsVirtual ⟨opIdx j, i⟩
   · have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hv.1; simp [opIdx] at this; omega)
     subst hj
-    have hw : width (opIdx 5) = 144 := width_keccak
+    have hw : width (opIdx 5) = 128 := width_keccak
     rcases hv.cases with hl | hsp | hd'
     · have hl1 : 16 ≤ i.val := hl.2.1
       have hl2 : i.val < 41 := hl.2.2
@@ -534,7 +534,7 @@ private theorem wordOf_zeros (ws : List Verifier.Window) : Verifier.wordOf ws (f
 /-- Past its rows, the stack's `KECCAK` input words are zero: words of zero lanes, a zero `F` and a
 zero `fill1`. -/
 private theorem padInw_stackOf (x : Fin (2 ^ (witnessSizes w hp).τ 5))
-    (hx : (witnessSizes w hp).rows 5 ≤ x.val) (v : Fin 41) :
+    (hx : (witnessSizes w hp).rows 5 ≤ x.val) (v : Fin 21) :
     ((leanIsaInstance prog (witnessSizes w hp)).column (stackOf prog (witnessSizes w hp) w)
       (inwCol v)).values.get x = 0 := by
   have hnone : (tableAt w 5).table[x.val]? = none := List.getElem?_eq_none hx
@@ -566,16 +566,16 @@ theorem padRow_stackOf (j : Fin 6) (x : Fin (2 ^ (witnessSizes w hp).τ j))
   · exact padCell_stackOf hp j x hx i hd
   have hj : j = 5 := Fin.ext (by have := congrArg Fin.val hd.1; simp [opIdx] at this; omega)
   subst hj
-  have hw : width (opIdx 5) = 144 := width_keccak
+  have hw : width (opIdx 5) = 128 := width_keccak
   have h41 : 41 ≤ i.val := hd.2.1
-  have h117 : i.val < 117 := hd.2.2
+  have h97 : i.val < 97 := hd.2.2
   by_cases h76 : i.val < 76
   · obtain ⟨o, hio⟩ : ∃ o : Fin 35, i = ⟨41 + o.val, by
         have := o.isLt; show 41 + o.val < width (opIdx 5); rw [hw]; omega⟩ :=
       ⟨⟨i.val - 41, by omega⟩, Fin.ext (by simp only; omega)⟩
     rw [hio]
     exact padOut_stackOf hp x hx o
-  · obtain ⟨v, hiv⟩ : ∃ v : Fin 41, i = ⟨76 + v.val, by
+  · obtain ⟨v, hiv⟩ : ∃ v : Fin 21, i = ⟨76 + v.val, by
         have := v.isLt; show 76 + v.val < width (opIdx 5); rw [hw]; omega⟩ :=
       ⟨⟨i.val - 76, by omega⟩, Fin.ext (by simp only; omega)⟩
     rw [hiv]

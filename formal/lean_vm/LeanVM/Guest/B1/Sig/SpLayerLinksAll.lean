@@ -11,8 +11,6 @@ import LeanVM.Guest.B1.Sig.SpLayerLinks0
 import LeanVM.Guest.B1.Sig.SpLayerLinks1
 import LeanVM.Guest.B1.Sig.SpLayerLinks2
 import LeanVM.Guest.B1.Sig.SpLayerLinks3
-import LeanVM.Guest.B1.Sig.SpLayerLinks4
-import LeanVM.Guest.B1.Sig.SpLayerLinks5
 public import LeanVM.Guest.B1.Sig.SpLayerLinks
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.Data.NameStrings
@@ -22,7 +20,7 @@ import Mathlib.Tactic.IntervalCases
 # `sp_layer`, linked
 
 `sp_layer_fwd`, `sp_layer_bwd` and `sp_layer_sem_iff` are what the pieces of `SpLayerLinks0` to
-`SpLayerLinks5` give (`Map.pieces_fwd_at`, `Map.pieces_bwd_at`, `Map.pieces_sem_iff`), at any
+`SpLayerLinks3` give (`Map.pieces_fwd_at`, `Map.pieces_bwd_at`, `Map.pieces_sem_iff`), at any
 reader. `sp_layer_frame`: a call of `sp_layer` under a call relation that unfolds at a frame map
 `V` is its reference function at the names of its frame's valuation, `slMap.rho (V f args rets)`;
 `sp_layer_call`: so the call's words are in `spLayerR`.
@@ -34,16 +32,15 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 public section
 
-private theorem sl_piece {i : ℕ} (hi : i < 18) : slPiece i = true := by
+private theorem sl_piece {i : ℕ} (hi : i < 9) : slPiece i = true := by
   interval_cases i
   exacts [sl_piece_0, sl_piece_1, sl_piece_2, sl_piece_3, sl_piece_4, sl_piece_5, sl_piece_6,
-    sl_piece_7, sl_piece_8, sl_piece_9, sl_piece_10, sl_piece_11, sl_piece_12, sl_piece_13,
-    sl_piece_14, sl_piece_15, sl_piece_16, sl_piece_17]
+    sl_piece_7, sl_piece_8]
 
 /-- The pieces, together. -/
 theorem sl_pieces : slMap.Pieces slKc spLayerRef.rets slK0 (cutAt slCuts Fn.«sp_layer».core.body)
     (cutAt slRefCuts spLayerRef.body) :=
-  Map.pieces_of 18 _ _ _ (length_cutAt _ _) (length_cutAt _ _)
+  Map.pieces_of 9 _ _ _ (length_cutAt _ _) (length_cutAt _ _)
     (fun _ hi => (slPiece_parts (sl_piece hi)).1)
     (show slMap.body slKc _ _ _ = true from (slPieceLast_parts sl_piece_last).1)
 
@@ -61,9 +58,9 @@ theorem sl_calls {C : CallRel} {rd : Reader} : Cmd.CallsOk C rd spLayerRef.body 
   rw [← flatten_cutAt slRefCuts spLayerRef.body]
   refine callsOk_flatten _ fun i hi => ?_
   rw [length_cutAt] at hi
-  by_cases h : i < 18
+  by_cases h : i < 9
   · exact (slPiece_parts (sl_piece h)).2
-  · obtain rfl : i = 18 := by have : slRefCuts.length = 18 := rfl; omega
+  · obtain rfl : i = 9 := by have : slRefCuts.length = 9 := rfl; omega
     exact (slPieceLast_parts sl_piece_last).2
 
 /-- **A valuation of `sp_layer`'s body is one of its reference function's names.** -/

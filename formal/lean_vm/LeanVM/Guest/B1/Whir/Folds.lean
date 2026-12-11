@@ -16,7 +16,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 # The fold rounds
 
 The guest's cursor read through a valuation `σ` (`OsSt.cur`, `cb·g^co`); the sponge it carries
-is the state its pointer names, nothing waiting; the padding run holds its constants once set
+is the state it holds (`SpOf`: its run's cells or its pointer's), nothing waiting; the padding run holds its constants once set
 (`PadOk`). `osRound_sound`: one round inline (its meaning,
 `MeaningOpeningRound`, `osRoundCore_mean`) runs `foldRound` (`opening_round_run`);
 `osRounds_sound`: `n` of them run `foldRounds n` from a Spec state whose claim is the guest's plus
@@ -73,12 +73,12 @@ theorem roundClaim_add (claim D alpha beta u0 w c0 c1 : E) :
   unfold roundClaim; ring
 
 /-- **One round, inline,** runs `foldRound` from a Spec state whose claim is the guest's plus `D`,
-from the pointer naming `S`: the five words at the cursor; the new claim the guest's plus `α·D`;
-the pointer after it naming the sponge left, the padding run set; `α` stored at
+from the sponge holding `S`: the five words at the cursor; the new claim the guest's plus `α·D`;
+the round's output run holding the sponge left, the padding run set; `α` stored at
 `fold_challenges·g^i`, `α, β` at `round_coefs·g^(2i)`. -/
 theorem osRound_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) {i : ℕ} {st : OsSt}
     (hz : PadOk σ st.pad) (ws : WhirState) (D : E)
-    {S : KeccakState} (ht : PtrOf rd (σ (.n st.sp)) S) (hc : ws.claim = σ (.n st.claim) + D)
+    {S : KeccakState} (ht : SpOf rd σ st S) (hc : ws.claim = σ (.n st.claim) + D)
     (hok : AllOk C rd σ (osRound c i st).1) :
     ∃ (xs : List E) (alpha : E) (round : FoldRound) (S' : KeccakState), xs.length = 5 ∧
       ReadsAt rd (st.cur σ) xs ∧
@@ -86,7 +86,7 @@ theorem osRound_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) {
         ({ ws with
             claim := σ (.n (osRound c i st).2.claim) + alpha * D
             alphas := ws.alphas ++ [alpha] }, round) ⟨S', []⟩ ∧
-      PtrOf rd (σ (.n (osRound c i st).2.sp)) S' ∧ PadOk σ (osRound c i st).2.pad ∧
+      SpOf rd σ (osRound c i st).2 S' ∧ PadOk σ (osRound c i st).2.pad ∧
       (osRound c i st).2.cur σ = st.cur σ * gen ^ 5 ∧ (osRound c i st).2.mats = st.mats ∧
       (osRound c i st).2.co = st.co + 5 ∧ (osRound c i st).2.cb = st.cb ∧
       LoadHolds rd (σ (.n (osFch c))) i alpha ∧
@@ -95,11 +95,11 @@ theorem osRound_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) {
   have hM := osRoundCore_mean hgc hwt hz ht hok
   obtain ⟨hpad, hM⟩ := hM
   simp only [MeaningOpeningRound] at hM
-  obtain ⟨u0, w, c0, c1, n2, hrd, g2, lg, la, lb, t', ht', hret⟩ := hM
+  obtain ⟨u0, w, c0, c1, n2, hrd, g2, lg, la, lb, hout, hret⟩ := hM
   rw [loadHolds_mul_gen_pow, Nat.add_zero] at lg la
   rw [loadHolds_mul_gen_pow] at lb
   simp only [List.cons.injEq, and_true] at hret
-  obtain ⟨et, -, ecl⟩ := hret
+  obtain ⟨-, ecl⟩ := hret
   have hrun := opening_round_run ws S u0 w c0 c1 n2 g2
   refine ⟨[u0, w, c0, c1, n2], (rdG2 S [u0, w, c0, c1] n2).1,
     ⟨(rdG2 S [u0, w, c0, c1] n2).1, (rdG2 S [u0, w, c0, c1] n2).2.squeeze.1⟩,
@@ -108,22 +108,21 @@ theorem osRound_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) {
     by simp [osRound, OsSt.cur, mul_assoc, ← pow_add], rfl, rfl, rfl, lg, la, lb⟩
   · refine RunsTo.of_eq hrun rfl rfl ?_ rfl
     have e : σ (.n (osRound c i st).2.claim) =
-        σ (.n (osRoundD (osPad st.pad (st.k + 33)).2.2 + 9)) := rfl
+        σ (.n (osRoundD ((osPad st.pad (st.k + 17)).2.2 + 16) + 9)) := rfl
     rw [e, hc, roundClaim_add, ecl]
-  · show PtrOf rd (σ (.n (osRoundD (osPad st.pad (st.k + 33)).2.2 + 10))) _
-    rw [et]; exact ht'
+  · exact hout
 
 /-! ## The rounds -/
 
 instance : Inhabited FoldRound := ⟨⟨0, 0⟩⟩
 
 /-- **The template's `n` rounds run `foldRounds n`** from a Spec state whose claim is the guest's
-plus `D`, from the pointer naming `S`: the `5n` words at the cursor; the Spec's claim after them
-the guest's plus `D` times the `α`s; the pointer after them naming the sponge left;
+plus `D`, from the sponge holding `S`: the `5n` words at the cursor; the Spec's claim after them
+the guest's plus `D` times the `α`s; the sponge after them holding the sponge left;
 the `α`s stored from `fold_challenges·g^i`, the rounds' `α, β` from `round_coefs·g^(2i)`. -/
 theorem osRounds_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) :
     ∀ (n i : ℕ) (st : OsSt) (ws : WhirState) (D : E) (S : KeccakState), PadOk σ st.pad →
-      PtrOf rd (σ (.n st.sp)) S → ws.claim = σ (.n st.claim) + D →
+      SpOf rd σ st S → ws.claim = σ (.n st.claim) + D →
       AllOk C rd σ (osRounds c i n st).1 →
       ∃ (xs gs : List E) (rounds : List FoldRound) (S' : KeccakState), xs.length = 5 * n ∧
         gs.length = n ∧ rounds.length = n ∧ ReadsAt rd (st.cur σ) xs ∧
@@ -131,7 +130,7 @@ theorem osRounds_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) 
           ({ ws with
               claim := σ (.n (osRounds c i n st).2.claim) + gs.prod * D
               alphas := ws.alphas ++ gs }, rounds) ⟨S', []⟩ ∧
-        PtrOf rd (σ (.n (osRounds c i n st).2.sp)) S' ∧ PadOk σ (osRounds c i n st).2.pad ∧
+        SpOf rd σ (osRounds c i n st).2 S' ∧ PadOk σ (osRounds c i n st).2.pad ∧
         (osRounds c i n st).2.cur σ = st.cur σ * gen ^ (5 * n) ∧
         (osRounds c i n st).2.mats = st.mats ∧
         (osRounds c i n st).2.co = st.co + 5 * n ∧ (osRounds c i n st).2.cb = st.cb ∧
@@ -181,14 +180,15 @@ theorem osRounds_sound (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs))) 
         rw [show i + 1 + j = i + (j + 1) by ring] at this
         simpa using this
 
-/-- A run of rounds changes the state's next value, pointer, cursor offset, claim and padding
-run alone. -/
-theorem osRounds_snd : ∀ (i n : ℕ) (st : OsSt), ∃ k sp co claim pad,
-    (osRounds c i n st).2 = { st with k := k, sp := sp, co := co, claim := claim, pad := pad }
-  | _, 0, st => ⟨st.k, st.sp, st.co, st.claim, st.pad, rfl⟩
+/-- A run of rounds changes the state's next value, sponge, cursor offset, claim and padding run
+alone. -/
+theorem osRounds_snd : ∀ (i n : ℕ) (st : OsSt), ∃ k sp run co claim pad,
+    (osRounds c i n st).2 =
+      { st with k := k, sp := sp, run := run, co := co, claim := claim, pad := pad }
+  | _, 0, st => ⟨st.k, st.sp, st.run, st.co, st.claim, st.pad, rfl⟩
   | i, n + 1, st => by
-    obtain ⟨k, sp, co, cl, pd, h⟩ := osRounds_snd (i + 1) n (osRound c i st).2
-    exact ⟨k, sp, co, cl, pd, by simp only [osRounds, h]; rfl⟩
+    obtain ⟨k, sp, r, co, cl, pd, h⟩ := osRounds_snd (i + 1) n (osRound c i st).2
+    exact ⟨k, sp, r, co, cl, pd, by simp only [osRounds, h]; rfl⟩
 
 end
 end LeanVM.Guest.B1.Whir

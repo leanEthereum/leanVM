@@ -80,23 +80,23 @@ def l10Atoms : List Stmt :=
     .atom (.load (.n 12) (.n 9) 0), .atom (.copy (.n 13) (.n 12)), .atom (.const (.n 14) (word 0 1)),
     .atom (.load (.n 15) (.n 9) 1), .atom (.copy (.n 16) (.n 15)), .atom (.const (.n 17) (word 0 1)),
     .atom (.load (.n 18) (.n 9) 2), .atom (.copy (.n 19) (.n 18)), .atom (.const (.n 20) (word 0 1))] ⧺
-  stLoadT (.n 11) 21 ⧺ padRunT 26 ⧺
-  [permA (rateIns 3 [.n 13, .n 14, .n 16, .n 17, .n 19, .n 20] 27 ++ vRun 21 5) (vRun 31 13),
-    addrT 44 (vRun 31 13), .atom (.load (.n 44) (.n 8) 3),
-    .atom (.const (.n 45) (word 1 0)), .atom (.add (.n 46) (.n 45) (.n 31)), .atom (.mul (.n 47) (.n 46) (.n 18)),
-    .atom (.add (.n 48) (.n 15) (.n 47)), .atom (.mul (.n 49) (.n 46) (.n 48)), .atom (.add (.n 50) (.n 10) (.n 49)),
-    .atom (.mul (.n 51) (.n 31) (.n 50)), .atom (.add (.n 52) (.n 12) (.n 51)),
-    .atom (.mul (.n 53) (.n 4) (.n 0)), .atom (.load (.n 31) (.n 53) 0),
-    .atom (.const (.n 54) (word 8 0)), .atom (.mul (.n 55) (.n 9) (.n 54)),
-    .atom (.load (.n 55) (.n 8) 4), .atom (.load (.n 52) (.n 8) 5),
-    .atom (.mul (.n 56) (.n 5) (.n 0)), .atom (.load (.n 57) (.n 56) 0), .atom (.mul (.n 58) (.n 57) (.n 31)),
-    .atom (.mul (.n 59) (.n 5) (.n 0)), .atom (.load (.n 58) (.n 59) 1),
-    .atom (.const (.n 60) (word 2 0)), .atom (.mul (.n 61) (.n 0) (.n 60)), .atom (.add (.n 62) (.n 61) (.n 1)),
-    .atom (.const (.n 63) (word 2 0)), .atom (.mul (.n 64) (.n 0) (.n 63))]
+  stLoadT (.n 11) 21 ⧺ tail3T (.n 19) (.n 20) 26 ⧺ padRunT 30 ⧺
+  [permA (rateIns 3 [.n 13, .n 14, .n 16, .n 17, .n 19, .n 20] 26 ++ vRun 21 5) (vRun 35 13) 31,
+    addrT 48 (vRun 35 13), .atom (.load (.n 48) (.n 8) 3),
+    .atom (.const (.n 49) (word 1 0)), .atom (.add (.n 50) (.n 49) (.n 35)), .atom (.mul (.n 51) (.n 50) (.n 18)),
+    .atom (.add (.n 52) (.n 15) (.n 51)), .atom (.mul (.n 53) (.n 50) (.n 52)), .atom (.add (.n 54) (.n 10) (.n 53)),
+    .atom (.mul (.n 55) (.n 35) (.n 54)), .atom (.add (.n 56) (.n 12) (.n 55)),
+    .atom (.mul (.n 57) (.n 4) (.n 0)), .atom (.load (.n 35) (.n 57) 0),
+    .atom (.const (.n 58) (word 8 0)), .atom (.mul (.n 59) (.n 9) (.n 58)),
+    .atom (.load (.n 59) (.n 8) 4), .atom (.load (.n 56) (.n 8) 5),
+    .atom (.mul (.n 60) (.n 5) (.n 0)), .atom (.load (.n 61) (.n 60) 0), .atom (.mul (.n 62) (.n 61) (.n 35)),
+    .atom (.mul (.n 63) (.n 5) (.n 0)), .atom (.load (.n 62) (.n 63) 1),
+    .atom (.const (.n 64) (word 2 0)), .atom (.mul (.n 65) (.n 0) (.n 64)), .atom (.add (.n 66) (.n 65) (.n 1)),
+    .atom (.const (.n 67) (word 2 0)), .atom (.mul (.n 68) (.n 0) (.n 67))]
 
 /-- `verify_tables_loop0`'s body: its atoms, the next iteration, the return. -/
 def l10Body : List Stmt :=
-  l10Atoms ⧺ [.callIf (.n 62) fn_idx% «verify_tables_loop0» [.n 64, .n 1, .n 2, .n 3, .n 4, .n 5], .ret []]
+  l10Atoms ⧺ [.callIf (.n 66) fn_idx% «verify_tables_loop0» [.n 68, .n 1, .n 2, .n 3, .n 4, .n 5], .ret []]
 
 theorem l10_atomsB : l10Atoms.all (fun s ↦ match s with | .atom _ => true | _ => false) = true := by
   decide +kernel

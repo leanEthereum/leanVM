@@ -62,7 +62,8 @@ def oqWalkR (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0
     [.atom (.const (.n (oqHo s (oqAt A ld) pad)) (word (2 ^ 63) 0))] ⧺
     ((List.range (oqNpw s)).map fun i ↦
       Stmt.match_ (.n (oqW s A + i)) ((List.range 64).map (oqArmT s A (oqAt A ld) pad d0 pr i))) ⧺
-    [.match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
+    [.atom (.const (.n (oqTi s (oqAt A ld) pad)) (word (2 ^ 63) 0)),
+      .match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
 
 theorem oqWalkT_eq (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0 pr A : ℕ)
     (pad : Bool) :
@@ -209,7 +210,7 @@ theorem At.step (hat : W.At σ pad A At d0 pr prevV) (hsl : W.w.2.2.length = W.s
       rw [Nat.testBit_eq_decide_div_mod_eq] at this
       have := of_decide_eq_false this
       omega
-    simp only [Bool.false_eq_true, ↓reduceIte, List.cons_append, List.nil_append]
+    simp only [Bool.false_eq_true, ↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append]
     refine (oqPair_holds_iff hat.pad1 hz hc).mpr ?_
     rw [n0, n1, s0, s1, m0, m1, hnext, ite_pos' hb]
     exact Whir.hashesPair_of _ _
@@ -218,7 +219,7 @@ theorem At.step (hat : W.At σ pad A At d0 pr prevV) (hsl : W.w.2.2.length = W.s
       rw [Nat.testBit_eq_decide_div_mod_eq] at this
       have := of_decide_eq_true this
       omega
-    simp only [↓reduceIte, List.cons_append, List.nil_append]
+    simp only [↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append]
     refine (oqPair_holds_iff hat.pad1 hz hc).mpr ?_
     rw [n0, n1, s0, s1, m0, m1, hnext, ite_neg' hb]
     exact Whir.hashesPair_of _ _
@@ -541,8 +542,9 @@ theorem At.walk_block {ld : Bool} (hat : W.At σ pad A (oqAt A ld) d0 pr prevV)
     · rw [List.getD_eq_getElem _ _ (by simpa using win_lt hi), List.getElem_map,
         List.getElem_range]
       exact hat.arm hpd hsl hi
-  · -- the tie's dispatch
-    refine blockOkQ_cons.mpr ⟨⟨W.tie, by simpa using htl, by omega, ?_, ?_⟩, blockOkQ_nil⟩
+  · -- the tie's constant and dispatch
+    refine blockOkQ_cons.mpr ⟨atomOkQ_of_quiet hat.tic rfl, blockOkQ_cons.mpr
+      ⟨⟨W.tie, by simpa using htl, by omega, ?_, ?_⟩, blockOkQ_nil⟩⟩
     · rw [htie, gen_pow_eq_ofK]
     · rw [List.getD_eq_getElem _ _ (by simpa using htl), List.getElem_map, List.getElem_range]
       exact hat.tieArm hpd htabs hcap hflags hq hself hT hQ

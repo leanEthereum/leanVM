@@ -23,11 +23,10 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- What a straight statement pops: a witness hint's stream and destination (a `KECCAK` hinted value's none), or
-(`none`) its frame's callee's entries. -/
+/-- What a straight statement pops: a witness hint's stream and destination, or (`none`) its frame's callee's
+entries. -/
 def Stmt.popS : Stmt → Option (Option (String × Dest))
   | .atom (.hint (.witness s d)) => some (some (s, d))
-  | .atom (.hint (.keccakFree s)) => some (some (s, .stack []))
   | .call .. => some none
   | .callIf .. => some none
   | _ => none

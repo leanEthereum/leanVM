@@ -12,23 +12,9 @@ class Fail(Exception):
     pass
 
 
-def keccakReads(m0, m1, m2, m3, m4, m5, run, b8, cap, f):
-    """The cells a `KECCAK` with the flags `f` reads (`CoreMode.keccakReads`): the thirteen, the capacity run's four
-    last, but those `f` leaves unread."""
-    cells = [m0, m1, m2, m3, m4, m5, run, run + 1, b8, cap, cap + 1, cap + 2, cap + 3]
-    return [o for c, o in enumerate(cells) if not f.unread(c)]
-
-
-def keccakWrites(out, f):
-    """The cells a `KECCAK` with the flags `f` writes in the executor (`CoreMode.keccakWr`): its output run's cells
-    `KF.writes` names."""
-    return [out + k for k, w in enumerate(f.writes()) if w]
-
-
-def keccakSw(out, f):
-    """The output cells a `KECCAK`'s stream write merges its value into (`CoreMode.keccakSw`), which the walk asks
-    written: the executor keeps their other bytes."""
-    return [out, out + 1] if f.sw is not None else []
+def keccakReads(m0, m1, m2, m3, tail, b8, cap, x0, x1):
+    """The seventeen cells a `KECCAK` reads (`Guest.keccakIns`, `CoreMode.keccakMask`)."""
+    return [m0, m1, m2, m3] + [tail + k for k in range(4)] + [b8] + [cap + k for k in range(4)] + [x0, x0 + 1, x1, x1 + 1]
 
 
 
@@ -198,6 +184,8 @@ class Walk:
         self.loads = collections.Counter()
         self.used = set()
         self.cutAt = set(); self.cutSt = {}; self.probe = None
+        # a placed `KECCAK`'s out cells the joined state, before the offset's hints, does not know written (`freshF`)
+        self.fresh = set()
 
     def fail(self, *why):
         raise Fail(why)
@@ -247,7 +235,7 @@ class Walk:
         """A hint as the bridge reads it (`data.isa_hint`: its constructor's name and arguments, a run's start
         `('stack', base)` or `('heap', ptr)`)."""
         t = h[0]
-        if t in ('frameAddress', 'keccakFree'): return
+        if t == 'frameAddress': return
         if t in ('alloc', 'allocDyn', 'allocArm', 'allocFrames'):
             if t in ('allocDyn', 'allocArm'): self.reqW(A, h[2], i)
             if t == 'allocFrames': self.reqW(A, h[3], i)
@@ -353,9 +341,9 @@ class Walk:
                 if c in A.w: self.addW(A, e)
                 elif ew: self.addW(A, c)
         elif op == 'keccak':
-            m0, m1, m2, m3, m4, m5, run, b8, cap, out, _, f = a
-            for o in keccakReads(m0, m1, m2, m3, m4, m5, run, b8, cap, f) + keccakSw(out, f): self.reqW(A, o, i)
-            for o in keccakWrites(out, f): self.addW(A, o)
+            m0, m1, m2, m3, tail, b8, cap, out, x0, x1, f = a
+            for o in keccakReads(m0, m1, m2, m3, tail, b8, cap, x0, x1): self.reqW(A, o, i)
+            for k in range(f.out_count()): self.addW(A, out + k)
         else:
             self.fail('op', i, op)
         facts, env, mem = nonJump(F, self.entry + i, A.st, op, a)
@@ -453,6 +441,8 @@ class Walk:
                 cur.st = XSt(cur.st.env)
             if cur is None: continue
             A = cur
+            if op == 'keccak' and a[10].place is not None:
+                self.fresh.update(o for o in (a[7], a[7] + 1) if o not in A.w)
             self.stepHints(i, A, self.hints.get(i, []))
             for o in self.nzr.get(i, []): self.addNz(A, o)
             if op != 'jump':

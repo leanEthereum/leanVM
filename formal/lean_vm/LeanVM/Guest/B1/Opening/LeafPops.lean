@@ -29,16 +29,16 @@ open LeanVM.Protocol.Verifier
 
 variable {rd : Reader} {σ : Val}
 
-/-- Every statement an atom popping nothing (no witness hint, no `KECCAK` hinted value). -/
+/-- Every statement an atom popping nothing (no witness hint). -/
 def noWit (ss : List Stmt) : Bool := ss.all fun s => match s with
-  | .atom (.hint (.witness ..)) | .atom (.hint (.keccakFree ..)) => false
+  | .atom (.hint (.witness ..)) => false
   | .atom _ => true
   | _ => false
 
 theorem noWit_append (xs ys : List Stmt) : noWit (xs ++ ys) = (noWit xs && noWit ys) := List.all_append
 
 theorem noWit_iff {ss : List Stmt} : noWit ss = true ↔ ∀ s ∈ ss, (match s with
-    | .atom (.hint (.witness ..)) | .atom (.hint (.keccakFree ..)) => false
+    | .atom (.hint (.witness ..)) => false
     | .atom _ => true
     | _ => false) = true := List.all_eq_true
 

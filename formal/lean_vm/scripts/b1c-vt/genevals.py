@@ -9,7 +9,7 @@ from vtanchor import CUR, EQP
 from vtconst import const
 N_EV = const('N_COL_EVALS')  # the evaluations read
 N_PERM = (N_EV - 1) // 4  # a permutation before each fourth evaluation but the first
-KECCAK = re.compile(r'\.atom \(\.keccak \[(.*?)\] \[(.*?)\] 0 \(\.ofBits \{ st := true \}\)\)$')
+KECCAK = re.compile(r'\.atom \(\.keccak \[(.*?)\] \[(.*?)\] \(\.ofBits \{ outAll := true \}(?: rfl)?\)\)$')
 
 
 def nums(s):
@@ -31,14 +31,14 @@ def main():
         assert outs == list(range(outs[0], outs[0] + 13)), (p, s)
         if ev and len(perm) < N_PERM and p > ev[-1][0] and len(ev) == 4 * (len(perm) + 1):
             perm.append((p, outs[0], ins))
-        elif len(ev) == N_EV and len(perm) == N_PERM and not last and ins[8:] == list(range(perm[-1][1] + 8,
-                                                                                            perm[-1][1] + 13)):
+        elif len(ev) == N_EV and len(perm) == N_PERM and not last and ins[8:13] == list(range(perm[-1][1] + 8,
+                                                                                              perm[-1][1] + 13)):
             last.append((p, outs[0], ins))
     assert len(ev) == N_EV and len(perm) == N_PERM and last, (len(ev), len(perm), last)
     # the first permutation's state cells: the five reads of the table sumcheck's sponge pointer right before it
     p0, _, ins0 = perm[0]
     cap = ins0[8]
-    assert ins0[8:] == list(range(cap, cap + 5)), ins0
+    assert ins0[8:13] == list(range(cap, cap + 5)), ins0
     m = re.match(r'\.atom \(\.load \(\.n %d\) \(\.n (\d+)\) 8\)$' % cap, IR[p0 - 5])
     assert m, IR[p0 - 5]
     sp = int(m.group(1))
@@ -46,7 +46,8 @@ def main():
         assert IR[p0 - 5 + i] == f'.atom (.load (.n {cap + i}) (.n {sp}) {8 + i})', IR[p0 - 5 + i]
     # the padding run's zero, which the last permutation reads past its message
     lp, lo, lins = last[0]
-    z = lins[6] if N_EV - 4 * N_PERM < 4 else 0
+    nl = N_EV - 4 * N_PERM
+    z = lins[2 * nl] if nl < 4 else 0
     # the returned pointer: the frame address of the last permutation's state
     run = ', '.join(f'.n {lo + i}' for i in range(13))
     ptr = [(p, int(m.group(1))) for p in sorted(IR) if p > lp

@@ -7,6 +7,9 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SpLayerRef
+public import LeanVM.Guest.B1.Sig.SpValues
+public import LeanVM.Guest.B1.Sig.SphincsSig
+public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.CoreRef
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
@@ -15,27 +18,40 @@ public import LeanVM.Guest.Data.NameStrings
 /-!
 # `verify_lean_sphincs`, from its source
 
-`sphincsRef` is `verify_lean_sphincs(signer)` of `guests/lean_ethereum.py`, inline in `main_loop3`,
-with its `@inline` helpers (`sp_md_bits`, `sp_fors_tree`, `sp_fors_low`, `sp_fors_low1`,
-`sp_fors_low2`, `sp_fors_high`, `sp_window`, `sp_low_path`, `sp_top_window`) expanded, as commands
-on named words (`LeanVM.Guest.Ref.Lang`): a hint is a name (a `KeccakFree` hint none: it writes no
-cell); constants and the words computed from names (the key cells `k0`, `k1`, a tree's cells, a
-window's cell, the layers' QP cells) are terms; each `keccak_row` is one `Cmd.keccak`; each `match`
-arm assigns the words every arm writes (a digest cell's accumulator, `fh[ch]`, an index piece
-`hx[j]`) by `Cmd.eq`, as does a store into a cell already written (`d[0]`, `d[1]`); `assert log x <
-n` is `Cmd.range`, `assert_in_k` `Cmd.inK`; each `sp_layer(...)` is `Cmd.call` of its reference
-function's relation (`spLayerR`).
+`sphincsRef` is `verify_lean_sphincs(signer, tabs)` of `guests/lean_ethereum.py`, inline in
+its loop, with its `@inline` helpers expanded, each a definition here (`spThNode` for `th_node`,
+`spMdBits` for `sp_md_bits`, `spForsLow`, `spForsHigh`, `spForsTree`, `spLowPath`, `spTopWindow`),
+as commands on named words (`LeanVM.Guest.Ref.Lang`).
 
-What the compiler folds is folded here: `fh[0] + const(0)`, `base + Y_TOWER GEN^8 const(0)`, an
-accumulator's `acc + 0` (`acc`) and its first `0 + v` (`v`), `0 * GEN^n + const(b)` (`b`), and
-`Y_TOWER GEN^k` and `GEN^k const(c)` (constants).
+* The claim's eight hinted cells hash to the two words at `signer` (`keccak_cells`, `sponge`).
+* `H_msg` is one even row over `R ‖ claim ‖ frame` (`R`'s last two bytes, range checked and read in
+  the window table, added to `D1`), writing `d` (`out_two`).
+* FORS tree `ch` (`spForsTree`): its leaf index's two halves dispatched in turn. The low arm hashes
+  the leaf over the hinted secret and nodes `1` to `5`, their address words the arm's constant plus
+  the hinted `fq[z]`; the high arm pins `fq`, hashes nodes `6` to `10` and writes the root into the
+  FORS key's grid. Each arm folds its bits into a digest cell's accumulator (`spMdBits`).
+* The FORS key's three blocks over the grid `roots` (`spForsKey`) write the bottom layer's signed
+  slot.
+* The hypertree: per layer the call of `sp_layer` (`spLayerArgs`), then its path: a lower layer's
+  one window of five nodes (`spLowPath`), the top layer's three windows (`spTopWindow`), their
+  address words the arms' constants plus, in the top layer, the hinted `qt` cells the higher
+  windows pin; each window's arm returns its index piece, written where the hinted one is, and its
+  bits in digest cell `1`. The top node writes the root into the claim's cells `c[3]`, `c[4]` at byte
+  `4`.
+* The digest's cells are the accumulators, its last lane hinted in `K`.
+
+A hint is a name; constants and the words computed from names (the T cells, the key cells, the
+grid's edge cells, the tail run `NT`, `pa`) are terms; each `match` arm assigns the words every arm
+writes (an accumulator, an index piece) by `Cmd.eq`, as does a store into a cell already written
+(`fq`, `g`, `qt`, `d`). What the compiler folds is folded here: `0 + c` and `0 * g^n + c` (`c`),
+`x + 0` (`x`).
 
 A digest cell's accumulator is named by the step that writes it (`spAccLast`): step `2 ch + w` for
-the window `w` of FORS tree `ch` (`0` the low half), `32 + l` for the lower layer `l`'s path, `34 +
-w` for the top layer's window `w`.
+the half `w` of FORS tree `ch` (`0` the low one), `32 + l` for the lower layer `l`'s path, `34 + w`
+for the top layer's window `w`.
 
-The commands are not trusted: the link (`B1/Sig/SphincsLinks*.lean`) ties `main_loop3`'s
-statements to them.
+The commands are not trusted: the link (`B1/Sig/SphincsLinks*.lean`) ties the loop's statements to
+them.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -44,137 +60,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 @[expose] public section
 
-/-! ## The names -/
-
-/-- The names of `verify_lean_sphincs`, each a variable of the guest's. -/
-inductive SphName where
-  /-- `signer`, the claim's pointer. -/
-  | signer
-  /-- `claim[j]`, the claim's two words read at the pointer. -/
-  | sk (j : ℕ)
-  /-- `c[i]`, the claim's eight hinted cells (`sp_claim`). -/
-  | c (i : ℕ)
-  /-- `hx[j]`, the index's pieces (`sp_index`, `SP_L0` to `SP_H11`). -/
-  | hx (j : ℕ)
-  /-- `wins[j]`, the index's windows in the exponent (`sp_index_windows`). -/
-  | win (j : ℕ)
-  /-- `wins[j]`'s range check: its complement (`i = 0`) and the two words it reads. -/
-  | rcw (j i : ℕ)
-  /-- `d[j]`, `H_msg`'s two output cells. -/
-  | d (j : ℕ)
-  /-- `fw[i]`, FORS window `i` in the exponent (`sp_fors_windows`): tree `i / 2`'s half `i % 2`. -/
-  | fw (i : ℕ)
-  /-- `fw[i]`'s range check. -/
-  | rcf (i j : ℕ)
-  /-- `fh[ch]`, FORS tree `ch`'s high half (`sp_fors_index`). -/
-  | fh (ch : ℕ)
-  /-- `roots[j]`, the FORS key's stream cells (`sp_roots`). -/
-  | root (j : ℕ)
-  /-- `slots[j]` of FORS tree `ch`. -/
-  | fs (ch j : ℕ)
-  /-- Digest cell `q`'s accumulator (`acc0`, `acc1`) as step `s` writes it. -/
-  | acc (q s : ℕ)
-  /-- `fk[j]`, the FORS key's states. -/
-  | fk (j : ℕ)
-  /-- `fkey[j]`, the FORS key's slot. -/
-  | fkey (j : ℕ)
-  /-- `t0`, `t1`, `t2`: layer `l`'s call's return `j`, its key's slot. -/
-  | t (l j : ℕ)
-  /-- `pt0`, `pt1`, `pt2`: layer `l`'s path slots. -/
-  | pt (l j : ℕ)
-  /-- `junk` (`sp_junk`): the digest's unused lane, in `K`. -/
-  | junk
-
-/-- A name as numbers: its constructor and its fields. -/
-def SphName.toKey : SphName → ℕ × ℕ × ℕ
-  | .signer => (0, 0, 0)
-  | .sk j => (1, j, 0)
-  | .c i => (2, i, 0)
-  | .hx j => (3, j, 0)
-  | .win j => (4, j, 0)
-  | .rcw j i => (5, j, i)
-  | .d j => (6, j, 0)
-  | .fw i => (7, i, 0)
-  | .rcf i j => (8, i, j)
-  | .fh ch => (9, ch, 0)
-  | .root j => (10, j, 0)
-  | .fs ch j => (11, ch, j)
-  | .acc q s => (12, q, s)
-  | .fk j => (13, j, 0)
-  | .fkey j => (14, j, 0)
-  | .t l j => (15, l, j)
-  | .pt l j => (16, l, j)
-  | .junk => (17, 0, 0)
-
-/-- The name of a key. -/
-def SphName.ofKey : ℕ × ℕ × ℕ → SphName
-  | (0, _) => .signer
-  | (1, j, _) => .sk j
-  | (2, i, _) => .c i
-  | (3, j, _) => .hx j
-  | (4, j, _) => .win j
-  | (5, j, i) => .rcw j i
-  | (6, j, _) => .d j
-  | (7, i, _) => .fw i
-  | (8, i, j) => .rcf i j
-  | (9, ch, _) => .fh ch
-  | (10, j, _) => .root j
-  | (11, ch, j) => .fs ch j
-  | (12, q, s) => .acc q s
-  | (13, j, _) => .fk j
-  | (14, j, _) => .fkey j
-  | (15, l, j) => .t l j
-  | (16, l, j) => .pt l j
-  | _ => .junk
-
-theorem SphName.ofKey_key (a : SphName) : SphName.ofKey a.toKey = a := by
-  cases a <;> rfl
-
-/-- Two names compared by their keys, by `Nat.beq`: the kernel's form of their equality. -/
-def SphName.eqb (a b : SphName) : Bool :=
-  Nat.beq a.toKey.1 b.toKey.1 && Nat.beq a.toKey.2.1 b.toKey.2.1 && Nat.beq a.toKey.2.2 b.toKey.2.2
-
-theorem SphName.eqb_iff (a b : SphName) : a.eqb b = true ↔ a = b := by
-  constructor
-  · intro h
-    simp only [SphName.eqb, Bool.and_eq_true] at h
-    obtain ⟨⟨h1, h2⟩, h3⟩ := h
-    rw [← SphName.ofKey_key a, ← SphName.ofKey_key b, Prod.ext (Nat.eq_of_beq_eq_true h1)
-      (Prod.ext (Nat.eq_of_beq_eq_true h2) (Nat.eq_of_beq_eq_true h3))]
-  · rintro rfl
-    simp only [SphName.eqb, Nat.beq_refl, Bool.and_self]
-
-instance : DecidableEq SphName := fun a b => decidable_of_iff _ (SphName.eqb_iff a b)
-
-/-- Dense numbers, so that the link's bit sets stay small; distinct on the names the link owns. -/
-instance : Coded SphName where
-  code
-    | .signer => 0
-    | .sk j => 1 + j
-    | .c i => 3 + i
-    | .hx j => 11 + j
-    | .win j => 16 + j
-    | .rcw j i => 21 + 3 * j + i
-    | .d j => 36 + j
-    | .fw i => 38 + i
-    | .rcf i j => 70 + 3 * i + j
-    | .fh ch => 166 + ch
-    | .root j => 182 + j
-    | .fs ch j => 200 + 20 * ch + j
-    | .acc q s => 520 + 37 * q + s
-    | .fk j => 594 + j
-    | .fkey j => 620 + j
-    | .t l j => 622 + 2 * l + j
-    | .pt l j => 628 + 34 * l + j
-    | .junk => 730
-
 /-! ## Constants -/
 
-/-- `g^31`, the bound of a range check below `32`. -/
-def bound32W : E := word 2147483648 0
-
-/-- `g^7`, the bound of a range check below `8`. -/
-def bound8W : E := word 128 0
+/-- `g^31` and `g^7`, the bounds of range checks below `32` and `8`. -/
+def bound32W : E := word (2 ^ 31) 0
+def bound8W : E := word (2 ^ 7) 0
 
 /-- `H_msg`'s frame cells (`SP_FRAME_0`, `SP_FRAME_1`). -/
 def spFrame0 : E := wordN (guest_const% SP_FRAME_0)
@@ -191,55 +81,35 @@ abbrev spHeight : ℕ := guest_const% SP_FORS_HEIGHT
 abbrev spHalf : ℕ := guest_const% SP_FORS_HALF
 abbrev spArms : ℕ := guest_const% SP_FORS_ARMS
 
-/-- `Y_TOWER GEN^8 c`, a constant. -/
-def yShl8 (c : ℕ) : E := word 0 (256 * c)
+/-- The FORS key's grid cells (`SP_ROOTS`). -/
+abbrev spRootCells : ℕ := guest_const% SP_ROOTS
 
-/-! ## The prologue -/
+/-- A node's tail run `NT`: byte `76`'s padding (`PAD_NODE`, `2^96`, the word `(0, 2^32)`), zeros. -/
+def spNT : List (Tm SphName) := [.const (word 0 (2 ^ 32)), kn 0, kn 0, kn 0]
 
-/-- A name. -/
-abbrev sv (x : SphName) : Tm SphName := .v x
+/-- `c + t`, the compiler's sum of a constant and a word: `t` alone at `c = 0`. -/
+def addK (c : ℕ) (t : Tm SphName) : Tm SphName := if c = 0 then t else .add (kn c) t
 
-/-- The constant message cells (`k`): two zeros, `PAD_CHAIN`, `PAD_LAST`, `PAD_NODE`, `1`. -/
-def spK : ℕ → Tm SphName
-  | 2 => kn 65536
-  | 3 => kTop
-  | 4 => kn (2 ^ 32)
-  | 5 => kn 1
-  | _ => kn 0
+/-! ## Nodes -/
 
-/-- `k0`: the bottom layer's tree at `x^40` (the middle leaf, the top leaf above it) and its leaf. -/
-def spK0 : Tm SphName :=
-  .add (.mul (.add (sv (.hx 1)) (.mul (sv (.hx 2)) (kn 32))) (kn (2 ^ 40))) (sv (.hx 0))
-
-/-- `k1`: the middle layer's tree at `x^40` (the top leaf) and its leaf. -/
-def spK1 : Tm SphName := .add (.mul (sv (.hx 2)) (kn (2 ^ 40))) (sv (.hx 1))
-
-/-- `H_msg`'s row: the even layout over `R` (its hinted value), the claim's cells `2` to `4`, the
-frame's two cells, the claim's cells `5` to `7` (`dig`). -/
-def spDigCmd : Cmd SphName :=
-  .keccak ([kn 0, sv (.c 2), sv (.c 3), sv (.c 4), .const spFrame0, .const spFrame1, sv (.c 5), sv (.c 6),
-      sv (.c 7)] ++ capZero) [sv (.d 0), sv (.d 1)] 0 (.ofBits { dig := true, w0 := true, w1 := true })
-
-/-- The windows' range checks' bounds: bytes, then `32`, `8`, then bytes. -/
-def spWinBound (j : ℕ) : E := if j = 1 then bound32W else if j = 2 then bound8W else bound256W
-
-/-- The prologue: the claim's words read and its cells hashed, the windows' range checks, `H_msg`,
-the FORS windows' range checks. -/
-def spPrologue : List (Cmd SphName) :=
-  [.load (sv (.sk 0)) (sv .signer) 0, .load (sv (.sk 1)) (sv .signer) 1,
-    .keccak ((List.range 8).map (fun i => sv (.c i)) ++ [kn (2 ^ 63 + 1)] ++ capZero) [sv (.sk 0), sv (.sk 1)] 0
-      (.ofBits { w0 := true, w1 := true })] ++
-  unroll 0 5 (fun j =>
-    [.range (sv (.win j)) (sv (.rcw j 0)) (sv (.rcw j 1)) (sv (.rcw j 2)) (.const (spWinBound j))]) ++
-  [spDigCmd] ++
-  unroll 0 32 fun i => [.range (sv (.fw i)) (sv (.rcf i 0)) (sv (.rcf i 1)) (sv (.rcf i 2)) (.const bound32W)]
+/-- **`th_node`**: node `z` over the slot `cur[2 z - 2..2 z]` and its sibling `sib[2 z - 2..2 z]`,
+the left one by `bit`, T cell `t`, address word `a`, the tail run `NT`; it writes the fresh slot
+`cur[2 z..2 z + 2]` (`place_0`), or the cells `out` at byte `2 c`. -/
+def spThNode (t a : Tm SphName) (cur sib : ℕ → Tm SphName) (z bit : ℕ)
+    (out : Option (List (Tm SphName) × Fin 8)) : Cmd SphName :=
+  let x : List (Tm SphName) := [cur (2 * z - 2), cur (2 * z - 1)]
+  let s : List (Tm SphName) := [sib (2 * z - 2), sib (2 * z - 1)]
+  let ins := if bit = 0 then thIns (sv (.c 0)) t a spNT x s else thIns (sv (.c 0)) t a spNT s x
+  match out with
+  | some (o, c) => .keccak ins o (thFlags c)
+  | none => .keccak ins [cur (2 * z), cur (2 * z + 1)] (thFlags 0)
 
 /-! ## The digest's bits -/
 
-/-- **`sp_md_bits`'s constant**: what digest cell `q` holds of FORS leaf `ch`'s half `w` at the value
-`k`. The leaf's bits run most significant first from digest bit `10 ch`, so the half's lowest is
-digest bit `p`, the others below it: in `p`'s byte from bit `7 - p mod 8` up, then in the byte before
-from bit `0` up. -/
+/-- **`sp_md_bits`'s constant**: what digest cell `q` holds of FORS leaf `ch`'s half `w` at the
+value `k`. The leaf's bits run most significant first from digest bit `10 ch`, so the half's lowest
+is digest bit `p`, the others below it: in `p`'s byte from bit `7 - p mod 8` up, then in the byte
+before from bit `0` up. -/
 def spMdBits (ch w k q : ℕ) : ℕ :=
   let p := spHeight * ch + spHeight - 1 - spHalf * w
   let n := p % 8 + 1
@@ -249,96 +119,78 @@ def spMdBits (ch w k q : ℕ) : ℕ :=
     (if p / 128 = q then k % 2 ^ n * 2 ^ (8 * (p / 8 % 16) + 7 - p % 8) else 0) +
       (if (p / 8 - 1) / 16 = q then k / 2 ^ n * 2 ^ (8 * ((p / 8 - 1) % 16)) else 0)
 
-/-- The step that last wrote digest cell `q`'s accumulator before step `s`, if any: cell `0` the FORS
-trees' `0` to `12` (steps `0` to `25`), cell `1` tree `12`'s low half (step `24`), then trees `13` to
-`15` and the paths (steps `26` on). -/
+/-- The step that last wrote digest cell `q`'s accumulator before step `s`, if any: cell `0` the
+FORS trees' `0` to `12` (steps `0` to `25`), cell `1` tree `12`'s low half (step `24`), then trees
+`13` to `15` and the paths (steps `26` on). -/
 def spAccLast (q s : ℕ) : Option ℕ :=
   if q = 0 then (if s = 0 then none else some (s - 1))
   else if s ≤ 24 then none else if s ≤ 26 then some 24 else some (s - 1)
 
-/-- Digest cell `q`'s accumulator before step `s`, plus the constant `v`: `v` alone first, `acc`
-alone at `v = 0`. -/
+/-- Digest cell `q`'s accumulator before step `s`, plus the constant `v`. -/
 def spAccTerm (q s v : ℕ) : Tm SphName :=
   match spAccLast q s with
   | none => .const (wordN v)
   | some s' => if v = 0 then sv (.acc q s') else .add (sv (.acc q s')) (.const (wordN v))
 
-/-- `acc = spAccTerm`: step `s` writes cell `q`'s accumulator. -/
+/-- Step `s` writes cell `q`'s accumulator. -/
 def spAccEq (q s v : ℕ) : Cmd SphName := .eq (sv (.acc q s)) (spAccTerm q s v)
 
 /-! ## FORS -/
 
-/-- The FORS base cell: `k0` with `SP_FORS_TYPE`. -/
-def spBase : Tm SphName := .add spK0 (kn spForsType)
+/-- `tf`, `tr`: `c[1] + y (key0 + t)`. -/
+def spT0 (t : ℕ) : Tm SphName := .add (sv (.c 1)) (.mul (.const yW) (.add (spKeyTm 0) (kn t)))
 
-/-- Tree `ch`'s window cell for its low half: the base, the tree and the high half at `y x^8`. -/
-def spForsCell (ch : ℕ) : Tm SphName :=
-  .add spBase (.mul (.const (yShl8 1)) (if ch = 0 then sv (.fh 0) else .add (sv (.fh ch)) (kn (spArms * ch))))
+/-- Grid cell `k` of the FORS key: `y·re[0]` at `0`, `re[1] + y` at the last, else hinted. -/
+def spRoot (k : ℕ) : Tm SphName :=
+  if k = 0 then .mul (.const yW) (sv (.re 0))
+  else if k = spRootCells - 1 then .add (sv (.re 1)) (.const yW)
+  else sv (.roots k)
 
-/-- Tree `ch`'s cell for its high half: the base and the tree at `y x^8`. -/
-def spForsTop (ch : ℕ) : Tm SphName := if ch = 0 then spBase else .add spBase (.const (yShl8 ch))
+/-- Tree `ch`'s node `z`'s constant: `z x^24`, `BE32` of the index bits `own` and of the tree. -/
+def spForsK (ch own z : ℕ) : ℕ := z * 2 ^ 24 + own + beWordN ch spHeight z
 
-/-- A node's message cells: the QP cells, the window cell, the child slot, `PAD_NODE`, zeros and
-lane `16`'s `0x80`. -/
-def nodeIns (c0 c1 cell a b : Tm SphName) : List (Tm SphName) :=
-  [c0, c1, cell, a, b, kn (2 ^ 32), kn 0, kn 0, kTop] ++ capZero
-
-/-- Slot cell `j` of tree `ch`. -/
-abbrev spFs (ch j : ℕ) : Tm SphName := sv (.fs ch j)
-
-/-- **Tree `ch`'s low half at the arm `b`** (`sp_fors_low`): the leaf, the `start` row over the
-hinted secret, then the nodes at heights `1` to `5`, node `z` the parent of the slot at `2 (z - 1)`
-and the hinted sibling, in the order of `b`'s bit `z - 1`. -/
+/-- **`sp_fors_low`**: tree `ch`'s leaf over its hinted secret and its nodes `1` to `5`, ordered by
+the bits of `b`, the leaf index's low half; node `z`'s address word the arm's constant plus `fq[z]`. -/
 def spForsLow (ch b : ℕ) : List (Cmd SphName) :=
-  let cell := spForsCell ch
-  .keccak (chainIns (sv (.c 0)) (sv (.c 1)) cell (kn 0) (kn 65536)) [spFs ch 0, spFs ch 1]
-      (2 ^ (8 - spHalf) * b)
-      (.ofBits { odd := true, w0 := true, w1 := true, trunc := true, kp := true, start := true,
-                 shift := some ⟨spHalf, by decide⟩ }) ::
-  (List.range' 1 spHalf).map fun z =>
-    let l : Bool := b / 2 ^ (z - 1) % 2 == 0
-    .keccak (nodeIns (sv (.c 0)) (sv (.c 1)) cell (spFs ch (2 * z - 2)) (spFs ch (2 * z - 1)))
-      [spFs ch (2 * z), spFs ch (2 * z + 1)] (2 ^ (8 - spHalf + z) * (z * 2 ^ 32 + b / 2 ^ z))
-      (.ofBits { odd := true, w0 := true, w1 := true, trunc := true, kp := true, nodeL := l, nodeR := !l,
-                 shift := some ⟨(spHalf - z) % 8, Nat.mod_lt _ (by decide)⟩ })
+  unroll 0 (spHalf + 1) fun z =>
+    let a := addK (spForsK ch (beWordN b 0 z) z) (sv (.fq ch z))
+    if z = 0 then
+      [.keccak (thIns (sv (.c 0)) (spT0 spForsType) a zeroRun [sv (.fsec ch 0), sv (.fsec ch 1)] pad1)
+        [sv (.fcur ch 0), sv (.fcur ch 1)] (thFlags 0)]
+    else [spThNode (spT0 spForsType) a (fun k => sv (.fcur ch k)) (fun k => sv (.fsib ch k)) z
+      (b / 2 ^ (z - 1) % 2) none]
 
-/-- Tree `ch`'s root's stream cell: its byte `40 + 18 ch`. -/
-def spRootCell (ch : ℕ) : ℕ := (48 + 18 * ch) / 16 - 3
-
-/-- **Tree `ch`'s high half at the arm `h`** (`sp_fors_high`): the nodes at heights `6` to `10`, the
-top one writing the root into the FORS key's stream (`sw`). -/
+/-- **`sp_fors_high`**: the pins `fq[z] = be_word(h, 5, z)`, then nodes `6` to `10` ordered by the
+bits of `h`, the leaf index's high half, their address words the arm's constants; the top node
+writes the root into the FORS key's grid at byte `40 + 18 ch` of its input. -/
 def spForsHigh (ch h : ℕ) : List (Cmd SphName) :=
-  (List.range' (spHalf + 1) spHalf).map fun z =>
-    let l : Bool := h / 2 ^ (z - 1 - spHalf) % 2 == 0
-    let ins := nodeIns (sv (.c 0)) (sv (.c 1)) (spForsTop ch) (spFs ch (2 * z - 2)) (spFs ch (2 * z - 1))
-    if z = spHeight then
-      .keccak ins [sv (.root (spRootCell ch)), sv (.root (spRootCell ch + 1))] (2 ^ 8 * (z * 2 ^ 32))
-        (.ofBits { odd := true, w0 := true, w1 := true, kp := true, nodeL := l, nodeR := !l,
-                   shift := some 0, sw := some ⟨ch % 8, Nat.mod_lt _ (by decide)⟩ })
-    else
-      .keccak ins [spFs ch (2 * z), spFs ch (2 * z + 1)]
-        (2 ^ (z + 8 - spHeight) * (z * 2 ^ 32 + h / 2 ^ (z - spHalf)))
-        (.ofBits { odd := true, w0 := true, w1 := true, trunc := true, kp := true, nodeL := l, nodeR := !l,
-                   shift := some ⟨(spHeight - z) % 8, Nat.mod_lt _ (by decide)⟩ })
+  unroll 0 (spHalf + 1) (fun z => [.eq (sv (.fq ch z)) (kn (beWordN h spHalf z))]) ++
+  unroll (spHalf + 1) (spHeight + 1) fun z =>
+    let a := kn (spForsK ch (beWordN h spHalf z) z)
+    let m := (8 + 18 * ch) / 16
+    [spThNode (spT0 spForsType) a (fun k => sv (.fcur ch k)) (fun k => sv (.fsib ch k)) z
+      (h / 2 ^ (z - 1 - spHalf) % 2)
+      (if z = spHeight then some ([spRoot m, spRoot (m + 1)], ⟨(4 + ch) % 8, Nat.mod_lt _ (by decide)⟩)
+       else none)]
 
 /-- The digest cell tree `ch`'s leaf starts in. -/
 def spCellOf (ch : ℕ) : ℕ := spHeight * ch / 128
 
-/-- Whether tree `ch`'s leaf's low half reaches into the next digest cell. -/
+/-- Whether tree `ch`'s leaf's low half reaches into the next digest cell (`sp_fors_low2`). -/
 def spCrosses (ch : ℕ) : Bool := (spHeight * ch + spHeight - 1) / 128 != spHeight * ch / 128
 
-/-- Arm `b` of tree `ch`'s low window: its rows, then its accumulators (`sp_fors_low1`,
-`sp_fors_low2`). -/
+/-- Arm `b` of tree `ch`'s low window (`sp_fors_low`, `sp_fors_low2`): its rows, then its
+accumulators. -/
 def spForsLowArm (ch b : ℕ) : List (Cmd SphName) :=
   let q := spCellOf ch
   spForsLow ch b ++ [spAccEq q (2 * ch) (spMdBits ch 0 b q)] ++
     (if spCrosses ch then [spAccEq (q + 1) (2 * ch) (spMdBits ch 0 b (q + 1))] else [])
 
-/-- Arm `h` of tree `ch`'s high window: its rows, `fh[ch]`, its accumulator. -/
+/-- Arm `h` of tree `ch`'s high window: its rows, then its accumulator. -/
 def spForsHighArm (ch h : ℕ) : List (Cmd SphName) :=
-  spForsHigh ch h ++ [.eq (sv (.fh ch)) (kn h), spAccEq (spCellOf ch) (2 * ch + 1) (spMdBits ch 1 h (spCellOf ch))]
+  spForsHigh ch h ++ [spAccEq (spCellOf ch) (2 * ch + 1) (spMdBits ch 1 h (spCellOf ch))]
 
-/-- **FORS tree `ch`** (`sp_fors_tree`): its low half's dispatch, then its high half's. -/
+/-- **`sp_fors_tree`**: tree `ch`'s low half's dispatch, then its high half's. -/
 def spForsTree (ch : ℕ) : List (Cmd SphName) :=
   [.match_ (sv (.fw (2 * ch))) ((List.range spArms).map (spForsLowArm ch)),
     .match_ (sv (.fw (2 * ch + 1))) ((List.range spArms).map (spForsHighArm ch))]
@@ -346,96 +198,99 @@ def spForsTree (ch : ℕ) : List (Cmd SphName) :=
 /-- State cell `j` of the FORS key. -/
 abbrev spFk (j : ℕ) : Tm SphName := sv (.fk j)
 
-/-- **The FORS key's three blocks**: the QP cells, `k0` with `SP_ROOTS_TYPE` and the stream's first six
-cells; the next nine XORed into the state; the last four, `1` and the padding's `0x80`, the state's
-cells as they are where its own are zero. -/
+/-- The FORS key's last block's reads: the grid's last four cells and `CLOSE` over the state the
+block before wrote. -/
+def spForsKeyLastIns : List (Tm SphName) :=
+  (List.range 4).map (fun j => .add (spRoot (15 + j)) (spFk (13 + j))) ++
+    (List.range 4).map (fun j => spFk (17 + j)) ++ [.add (spFk 21) kClose] ++
+    (List.range 4).map (fun j => spFk (22 + j)) ++ zeroRun
+
+/-- The FORS key's last block, into the bottom layer's signed slot (`place_0`). -/
+def spForsKeyLast : Cmd SphName :=
+  .keccak spForsKeyLastIns [sv (.signed 0 0), sv (.signed 0 1)] (.ofBits { outTwo := true, place := some 0 })
+
+/-- **The FORS key's three blocks**: the even row over `EP0`, `tr` and the grid's first seven cells;
+the next nine XORed into the state, odd; the last four, the state's next cells and `CLOSE`, into
+`signed0` (`place_0`). -/
 def spForsKey : List (Cmd SphName) :=
-  [.keccak ([sv (.c 0), sv (.c 1), .add spK0 (kn spRootsType)] ++ (List.range 6).map (fun j => sv (.root j)) ++
-      capZero) ((List.range 13).map spFk) 0 (.ofBits { odd := true, kp := true, st := true }),
-    .keccak ((List.range 9).map (fun j => .add (sv (.root (6 + j))) (spFk j)) ++
-        (List.range 4).map (fun j => spFk (9 + j)))
-      ((List.range 13).map fun j => spFk (13 + j)) 0 (.ofBits { st := true, outOdd := true }),
-    .keccak ((List.range 4).map (fun j => .add (sv (.root (14 + j))) (spFk (13 + j))) ++
-        [.add (kn 1) (spFk 17), spFk 18, spFk 19, spFk 20, .add kTop (spFk 21)] ++
-        (List.range 4).map (fun j => spFk (22 + j)))
-      [sv (.fkey 0), sv (.fkey 1)] 0 (.ofBits { odd := true, w0 := true, w1 := true, trunc := true })]
+  [.keccak ([sv (.c 0), spT0 spRootsType] ++ (List.range 7).map spRoot ++ zeroRun ++ zeroRun)
+      ((List.range 13).map spFk) (.ofBits { outAll := true, outOdd := true }),
+    .keccak ((List.range 9).map (fun j => .add (spRoot (6 + j)) (spFk j)) ++
+        (List.range 4).map (fun j => spFk (9 + j)) ++ zeroRun)
+      ((List.range 13).map fun j => spFk (13 + j)) (.ofBits { odd := true, outAll := true }),
+    spForsKeyLast]
 
 /-! ## The hypertree -/
 
-/-- Layer `l`'s second QP cell: `c[1]`, the layer at `y x^16`. -/
-def spCl (l : ℕ) : Tm SphName :=
-  if l = 0 then sv (.c 1) else .add (sv (.c 1)) (.const (word 0 (2 ^ (15 + l))))
-
-/-- Layer `l`'s call's arguments (`sp_layer(c[0], c_l, k_l, slot)`). -/
-def spLayerArgs (l : ℕ) : List (Tm SphName) :=
-  if l = 0 then [sv (.c 0), spCl 0, spK0, sv (.fkey 0), sv (.fkey 1)]
-  else if l = 1 then [sv (.c 0), spCl 1, spK1, sv (.pt 0 8), sv (.pt 0 9)]
-  else [sv (.c 0), spCl 2, sv (.hx 2), sv (.pt 1 8), sv (.pt 1 9)]
-
 /-- Layer `l`'s call. -/
 def spLayerCall (l : ℕ) : Cmd SphName :=
-  .call fn_idx% «sp_layer» spLayerR (spLayerArgs l) [sv (.t l 0), sv (.t l 1)]
+  .call fn_idx% «sp_layer» spLayerR (spLayerArgs l) ((spLayerRetNames l).map .v)
 
-/-- **Levels `lo + 1` to `lo + n` of layer `l`'s tree at the window `b`** (`sp_window`): node `z` the
-parent of the slot node `z - 1` wrote (the key's, `t_l`, at the first level) and the hinted sibling,
-in the order of `b`'s bit `z - lo - 1`, its address the window cell under the shift `n - 1 - r`;
-node `z` writes its slot at `pt_l[2 (z - 1)]`, the tree's top node, when `last`, the root into the
-claim's cells `3` and `4`. -/
-def spWindow (l : ℕ) (cell : Tm SphName) (lo n : ℕ) (last : Bool) (b : ℕ) : List (Cmd SphName) :=
-  (List.range n).map fun r =>
-    let z := lo + r + 1
-    let (a0, a1) : Tm SphName × Tm SphName :=
-      if lo + r = 0 then (sv (.t l 0), sv (.t l 1)) else (sv (.pt l (2 * z - 4)), sv (.pt l (2 * z - 3)))
-    let ins := nodeIns (sv (.c 0)) (spCl l) cell a0 a1
-    let imm := 2 ^ (9 - n + r) * (z * 2 ^ 32 + b / 2 ^ (r + 1))
-    let l' : Bool := b / 2 ^ r % 2 == 0
-    let sh : Option (Fin 8) := some ⟨(n - 1 - r) % 8, Nat.mod_lt _ (by decide)⟩
-    if last && r + 1 == n then
-      .keccak ins [sv (.c 3), sv (.c 4)] imm
-        (.ofBits { odd := true, w0 := true, w1 := true, kp := true, nodeL := l', nodeR := !l', shift := sh,
-                   sw := some 2 })
-    else
-      .keccak ins [sv (.pt l (2 * z - 2)), sv (.pt l (2 * z - 1))] imm
-        (.ofBits { odd := true, w0 := true, w1 := true, trunc := true, kp := true, nodeL := l', nodeR := !l',
-                   shift := sh })
+/-- Layer `l`'s path slot `k`: the call's leaf at `0`, `1` (a copy), else its fresh slot. -/
+def spCur (l k : ℕ) : Tm SphName := if k < 2 then sv (.leaf l k) else sv (.cur l k)
 
-/-- A lower layer's window cell: its tree at `x^40` and `SP_TREE_TYPE`. -/
-def spLowCell (l : ℕ) : Tm SphName :=
-  if l = 0 then .add (.mul (.add (sv (.hx 1)) (.mul (sv (.hx 2)) (kn 32))) (kn (2 ^ 40))) (kn spTreeType)
-  else .add (.mul (sv (.hx 2)) (kn (2 ^ 40))) (kn spTreeType)
+/-- Layer `l`'s T cell `ep_l + y (tree + SP_TREE_TYPE)`: tree `tree0`, `top`; the top layer's
+`ep_2 + y SP_TREE_TYPE`, a folded constant. -/
+def spTl (l : ℕ) : Tm SphName :=
+  if l = 2 then .add (spEpTm 2) (.const (wordN (guest_const% Y_TOWER * spTreeType)))
+  else .add (spEpTm l) (.mul (.const yW) (.add (if l = 0 then spTree0 else spTop) (kn spTreeType)))
 
-/-- **Arm `b` of lower layer `l`'s path** (`sp_low_path`): its five levels at `b mod 32`, its leaf, and
-`b` at digest byte `7 - l` of cell `1`. -/
+/-- **`sp_low_path`**: lower layer `l`'s five nodes at the arm `b`, node `z`'s children ordered by
+bit `z - 1` of `b`, its address word the arm's constant; the root writes the next layer's signed
+slot. -/
+def spLowPath (l b : ℕ) : List (Cmd SphName) :=
+  unroll 1 6 fun z =>
+    [spThNode (spTl l) (kn (z * 2 ^ 24 + beWordN (b % 32) 0 z)) (spCur l) (fun k => sv (.sib l k)) z
+      (b / 2 ^ (z - 1) % 2)
+      (if z = 5 then some ([sv (.signed (l + 1) 0), sv (.signed (l + 1) 1)], 0) else none)]
+
+/-- Arm `b` of lower layer `l`'s window: its path, its leaf `b mod 32` into `hx[l]`, and `b` at digest
+byte `7 - l` of cell `1`. -/
 def spLowArm (l b : ℕ) : List (Cmd SphName) :=
-  spWindow l (spLowCell l) 0 5 false (b % 32) ++
-    [.eq (sv (.hx l)) (kn (b % 32)), spAccEq 1 (32 + l) (b * 2 ^ (8 * (7 - l)))]
+  spLowPath l b ++ [.eq (sv (.hx l)) (kn (b % 32)), spAccEq 1 (32 + l) (b * 2 ^ (8 * (7 - l)))]
 
-/-- The top layer's windows: their low level, their levels, their bits' place in digest cell `1`. -/
+/-- The top layer's windows: their low level, their levels, their bits' place in digest cell `1`,
+their arms. -/
 def spTopLo (w : ℕ) : ℕ := if w = 0 then 0 else if w = 1 then 3 else 11
 def spTopN (w : ℕ) : ℕ := if w = 0 then 3 else if w = 1 then 8 else 7
 def spTopAt (w : ℕ) : ℕ := if w = 0 then 53 else if w = 1 then 40 else 32
+def spTopArms (w : ℕ) : ℕ := if w = 0 then 8 else 256
 
-/-- The top layer's window `w`'s cell: `(TREE, y x^8 h)`, `h` the index above it, the last one's
-`TREE` alone. -/
-def spTopCell (w : ℕ) : Tm SphName :=
-  if w = 2 then kn spTreeType else .add (kn spTreeType) (.mul (.const (yShl8 1)) (sv (.hx (w + 3))))
+/-- `pa[z]`, window `0`'s part of node `z + 1`'s address word: `qt[z] + qt[z + 3]`. -/
+def spPa (z : ℕ) : Tm SphName := .add (sv (.qt z)) (sv (.qt (z + 3)))
 
-/-- The index from the top window `w`'s low bit, as arm `b` spells it: `h x^n + b`. -/
+/-- The index piece window `w`'s arm `b` returns: `h g^n + (b mod 2^n)`, `h` the piece above it
+(`hx[H3]`, `hx[H11]`, none). -/
 def spTopIdx (w b : ℕ) : Tm SphName :=
   let v := b % 2 ^ spTopN w
   if w = 2 then kn v
   else
-    let hi : Tm SphName := .mul (sv (.hx (w + 3))) (kn (2 ^ spTopN w))
+    let hi : Tm SphName := .mul (sv (.hx (w + 3))) (gk (spTopN w))
     if v = 0 then hi else .add hi (kn v)
 
-/-- **Arm `b` of the top layer's window `w`** (`sp_top_window`): its levels, the index piece it
-spells, and `b` in digest cell `1`. -/
-def spTopArm (w b : ℕ) : List (Cmd SphName) :=
-  spWindow 2 (spTopCell w) (spTopLo w) (spTopN w) (w == 2) (b % 2 ^ spTopN w) ++
-    [.eq (sv (.hx (w + 2))) (spTopIdx w b), spAccEq 1 (34 + w) (b * 2 ^ spTopAt w)]
+/-- **`sp_top_window`**: window `w`'s nodes at the arm `b`, node `z = lo + r + 1` ordered by bit `r`
+of `b`, its address word the arm's constant plus, below the top window, `pa` or `qt`; the top node
+writes the root into `c[3]`, `c[4]` at byte `4`. Then the pins: `g[w]`, and the `qt` cells of the
+windows below. -/
+def spTopWindow (w b : ℕ) : List (Cmd SphName) :=
+  let n := spTopN w
+  let lo := spTopLo w
+  unroll 0 n (fun r =>
+    let z := lo + r + 1
+    let k := z * 2 ^ 24 + beWordN (b % 2 ^ n) lo z
+    let a : Tm SphName := if w = 0 then .add (kn k) (spPa (z - 1)) else if w = 1 then .add (kn k) (sv (.qt (z + 2)))
+      else kn k
+    [spThNode (spTl 2) a (spCur 2) (fun k => sv (.sib 2 k)) z (b / 2 ^ r % 2)
+      (if w = 2 ∧ r + 1 = n then some ([sv (.c 3), sv (.c 4)], 2) else none)]) ++
+  [.eq (sv (.g w)) (kn (be24N (b % 2 ^ n) lo))] ++
+  (if w = 1 then unroll 1 4 fun z => [.eq (sv (.qt (z - 1))) (kn (beWordN b 3 z))]
+   else if w = 2 then unroll 1 12 fun z => [.eq (sv (.qt (z + 2))) (kn (beWordN (b % 128) 11 z))]
+   else [])
 
-/-- The top layer's windows' arms: `8`, then bytes. -/
-def spTopArms (w : ℕ) : ℕ := if w = 0 then 8 else 256
+/-- Arm `b` of the top layer's window `w`: its rows and pins, its index piece, its bits in digest
+cell `1`. -/
+def spTopArm (w b : ℕ) : List (Cmd SphName) :=
+  spTopWindow w b ++ [.eq (sv (.hx (w + 2))) (spTopIdx w b), spAccEq 1 (34 + w) (b * 2 ^ spTopAt w)]
 
 /-- **The hypertree**: per layer its call and its path's dispatches. -/
 def spLayers : List (Cmd SphName) :=
@@ -444,17 +299,44 @@ def spLayers : List (Cmd SphName) :=
     spLayerCall 2] ++
   unroll 0 3 fun w => [.match_ (sv (.win (w + 2))) ((List.range (spTopArms w)).map (spTopArm w))]
 
+/-! ## The prologue and the digest -/
+
+/-- A byte hinted in the exponent (`byte_value`): its range check below `256`, then the byte
+table's word. -/
+def spByte (j : ℕ) : List (Cmd SphName) :=
+  [.range (sv (.rand (1 + j))) (sv (.rcr j 0)) (sv (.rcr j 1)) (sv (.rcr j 2)) (.const bound256W),
+    .load (sv (.rbyte j)) (.mul (sv .bb) (sv (.rand (1 + j)))) 0]
+
+/-- `d1 = c[2] + R[16] + R[17] g^8`. -/
+def spD1 : Tm SphName := .add (.add (sv (.c 2)) (sv (.rbyte 0))) (.mul (sv (.rbyte 1)) (gk 8))
+
+/-- `H_msg`'s row: the even layout over `R[0..16]`, `D1`, the claim's cells `3`, `4`, the frame's two
+cells, the claim's cells `5` to `7`; its two output cells. -/
+def spDigCmd : Cmd SphName :=
+  .keccak ([sv (.rand 0), spD1, sv (.c 3), sv (.c 4), .const spFrame0, .const spFrame1, sv (.c 5),
+      sv (.c 6), sv (.c 7)] ++ zeroRun ++ zeroRun) [sv (.d 0), sv (.d 1)] (.ofBits { outTwo := true })
+
+/-- The index windows' range checks' bounds: a byte, `32`, `8`, then bytes. -/
+def spWinBound (j : ℕ) : E := if j = 1 then bound32W else if j = 2 then bound8W else bound256W
+
+/-- The prologue: the claim's words read and its cells hashed, the index windows' range checks,
+`R`'s bytes, `H_msg`, the FORS windows' range checks, the FORS grid's edges in `K`. -/
+def spPrologue : List (Cmd SphName) :=
+  [.load (sv (.sk 0)) (sv .signer) 0, .load (sv (.sk 1)) (sv .signer) 1] ++
+  sponge (fun _ => kn 0) ((List.range 8).map fun i => sv (.c i)) 8 [sv (.sk 0), sv (.sk 1)] ++
+  unroll 0 5 (fun j =>
+    [.range (sv (.win j)) (sv (.rcw j 0)) (sv (.rcw j 1)) (sv (.rcw j 2)) (.const (spWinBound j))]) ++
+  unroll 0 2 spByte ++ [spDigCmd] ++
+  unroll 0 (2 * spTrees) (fun i =>
+    [.range (sv (.fw i)) (sv (.rcf i 0)) (sv (.rcf i 1)) (sv (.rcf i 2)) (.const bound32W)]) ++
+  [.inK (sv (.re 0)) (sv (.re 1))]
+
 /-- **The digest's cells**: the accumulators, the last lane hinted in `K`. -/
 def spDigest : List (Cmd SphName) :=
   [.inK (sv .junk) (sv .junk), .eq (sv (.d 0)) (sv (.acc 0 25)),
     .eq (sv (.d 1)) (.add (sv (.acc 1 36)) (.mul (sv .junk) (.const yW)))]
 
-/-- The names of the values `verify_lean_sphincs`'s statements start from: the claim's pointer, and
-the hinted values definitions read before any command names them, the index's pieces and the FORS
-trees' high halves. -/
-def spPreNames : List SphName := [.signer] ++ (List.range 5).map .hx ++ (List.range spTrees).map .fh
-
-/-- **`verify_lean_sphincs(signer)`'s commands.** -/
+/-- **`verify_lean_sphincs(signer, tabs)`'s commands.** -/
 def sphincsRef : List (Cmd SphName) :=
   spPrologue ++ unroll 0 spTrees spForsTree ++ spForsKey ++ spLayers ++ spDigest
 

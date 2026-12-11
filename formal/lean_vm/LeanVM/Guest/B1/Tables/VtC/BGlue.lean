@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Fs.Templates
+public import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Tables.VtC.Hon
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
@@ -123,14 +124,32 @@ open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier LeanVM.Protoco
 section
 variable {rd : Reader} {wo : ℕ → E} {args : List E}
 
-/-- A `KECCAK` holds by evaluation on a free reader. -/
-theorem vtB_keccakAt (hf : rd.free = true) (hl : args.length = 18) (n : ℕ) {msgs : List V} {tok : V}
-    {outs : List V} {imm : ℕ} {flags : KeccakFlags}
-    (heq : stmtsEqb [.atom (.keccak msgs tok outs imm flags)] ((vtAt n).take 1) = true) :
-    VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak msgs tok outs imm flags)) := by
-  have hg : Good rd vtSL wo (vtσ rd wo args) (.keccak msgs tok outs imm flags) :=
+/-- **A Fiat-Shamir permutation holds by evaluation** once its value slots are zero: the evaluator computes its
+outputs from the cells it reads. -/
+theorem vtB_keccakAt {ins outs : List V} {z : ℕ} (hl : args.length = 18) (n : ℕ)
+    (heq : stmtsEqb [.atom (.keccak (ins ++ zeroSlots z) outs fsFlags)] ((vtAt n).take 1) = true)
+    (hi : ins.length = 13) (ho : outs.length = 13)
+    (hz : vtσ rd wo args (.n z) = 0 ∧ vtσ rd wo args (.n (z + 1)) = 0) :
+    VSH (coreProgram.Rel rd) rd (vtσ rd wo args) (.atom (.keccak (ins ++ zeroSlots z) outs fsFlags)) := by
+  have hg : Good rd vtSL wo (vtσ rd wo args) (.keccak (ins ++ zeroSlots z) outs fsFlags) :=
     vt_goodAt (rd := rd) (w := wo) hl n _ heq
-  exact ⟨hg.1, hg.2.1, Or.inl hf⟩
+  set σ := vtσ rd wo args
+  have hn : ((ins ++ zeroSlots z).map σ).length = 17 := by simp [hi, zeroSlots]
+  have hz' : ∀ k : Fin 4, ((ins ++ zeroSlots z).map σ).getD (13 + k.val) 0 = 0 := by
+    intro k
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hn]; omega), Option.getD_some,
+      List.getElem_map, List.getElem_append_right (by omega)]
+    match k with
+    | 0 => simpa [hi, zeroSlots] using hz.1
+    | 1 => simpa [hi, zeroSlots] using hz.2
+    | 2 => simpa [hi, zeroSlots] using hz.1
+    | 3 => simpa [hi, zeroSlots] using hz.2
+  obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := (ins ++ zeroSlots z).map σ)
+    (outs := (List.finRange 13).map (cellsOfState (permOf ((ins ++ zeroSlots z).map σ)) false))).mpr
+    ⟨hz', fun c ↦ by simp [List.getD_eq_getElem?_getD]⟩
+  refine holds_of_good hg ?_
+  simp only [Side, hin]
+  simp [ho, keccakOutCount, KeccakFlagBits.written]
 
 /-- **A stream read, complete.** -/
 theorem vtc_fsNext (hl : args.length = 18) {cur : V} {off b pos : ℕ}

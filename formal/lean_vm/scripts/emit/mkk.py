@@ -47,7 +47,7 @@ STMT_DOC = {'ite': ', its blocks walked by `rz` and `rn`', 'match_': ', its arms
 ATOMS = [('const', ['Core.V', 'E']), ('add', ['Core.V'] * 3), ('mul', ['Core.V'] * 3), ('copy', ['Core.V'] * 2),
          ('load', ['Core.V', 'Core.V', 'ℕ']), ('assertEq', ['Core.V'] * 2), ('assertNe', ['Core.V'] * 3),
          ('rangeCheck', ['Core.V'] * 5), ('assertInK', ['Core.V'] * 2),
-         ('keccak', ['List Core.V', 'List Core.V', 'ℕ', 'LeanVM.Semantics.KeccakFlags']),
+         ('keccak', ['List Core.V', 'List Core.V', 'LeanVM.Semantics.KeccakFlags']),
          ('frameAddr', ['Core.V', 'List Core.V']),
          ('hint', ['Core.Hint']), ('touch', ['Core.V'] * 2)]
 

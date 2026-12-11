@@ -16,17 +16,15 @@ import LeanVM.Guest.B1.Common.Run
 
 * `vt_runsTo_const`: a program that leaves every state as it is and returns `a` runs to `a`,
   reading nothing (the check of the bytecode's value, `BytecodeAt`);
-* `vt_runsTo_readCols`: `readTableEvaluations`' loop reads the sent evaluations, the others the
-  row index at the point;
-* `vt_runsTo_tableTerms`: `tableTerms` over tables with their evaluations reads the sent ones in
-  turn (`sentOf`) and returns `termsPure`'s terminal value and claims.
+* `vt_runsTo_tableTerms`: `tableTerms` over tables with their evaluations reads them in turn and
+  returns `termsPure`'s terminal value and claims.
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.EndToEnd.Complete (termsPure sentVals sentOf RowOk)
+open LeanVM.Protocol.EndToEnd.Complete (termsPure)
 
 @[expose] public section
 
@@ -40,58 +38,26 @@ theorem vt_absorbAll_append (s : Fs) (a b : List E) (t : ℕ) :
     s.absorbAll (a ++ b) t = (s.absorbAll a t).absorbAll b t := by
   simp [Fs.absorbAll, List.foldl_append]
 
-/-- **Reading a table's evaluations as a run**: the sent ones are read, the others are the row
-index at the point. -/
-theorem vt_runsTo_readCols (op : ℕ) (pt : List E) :
-    ∀ (cols : List ℕ) (ev : List E) (s : Fs), cols.length = ev.length →
-      (∀ c x, (c, x) ∈ cols.zip ev → sent op c = false → x = indexMle pt) →
-      RunsTo (cols.mapM fun c ↦ if sent op c then VerifierProgram.readScalar else pure (indexMle pt))
-        s (sentVals op cols ev) ev (s.absorbAll (sentVals op cols ev) dsObserve)
-  | [], [], s, _, _ => runsTo_ret ([] : List E) s
-  | [], _ :: _, _, h, _ => by simp at h
-  | _ :: _, [], _, h, _ => by simp at h
-  | c :: cols, x :: ev, s, hl, hi => by
-    rw [List.mapM_cons]
-    by_cases hs : sent op c
-    · have ih := vt_runsTo_readCols op pt cols ev (s.absorb x dsObserve) (by simpa using hl)
-        fun c' x' hm hs' ↦ hi c' x' (by simp [hm]) hs'
-      simp only [sentVals, hs, ↓reduceIte]
-      have h := RunsTo.bind (f := fun a ↦ (cols.mapM fun c ↦ if sent op c then
-          VerifierProgram.readScalar else pure (indexMle pt)) >>= fun as ↦ pure (a :: as))
-        (runsTo_readE s x) (RunsTo.bind (f := fun as ↦ pure (x :: as)) ih (runsTo_ret (x :: ev) _))
-      simpa [Fs.absorbAll_cons] using h
-    · have hx : x = indexMle pt := hi c x (by simp) (by simpa using hs)
-      have ih := vt_runsTo_readCols op pt cols ev s (by simpa using hl)
-        fun c' x' hm hs' ↦ hi c' x' (by simp [hm]) hs'
-      simp only [sentVals, hs, Bool.false_eq_true, ↓reduceIte]
-      subst hx
-      have h := RunsTo.bind (f := fun a ↦ (cols.mapM fun c ↦ if sent op c then
-          VerifierProgram.readScalar else pure (indexMle pt)) >>= fun as ↦ pure (a :: as))
-        (runsTo_ret (indexMle pt) s)
-        (RunsTo.bind (f := fun as ↦ pure (indexMle pt :: as)) ih (runsTo_ret (indexMle pt :: ev) _))
-      simpa using h
-
-/-- **The table loop as a run**: each table's sent evaluations read in turn (`sentOf`). -/
+/-- **The table loop as a run**: each table's evaluations read in turn. -/
 theorem vt_runsTo_tableTerms (cp fp point : List E) :
     ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (cursor : ℕ) (final : E)
-      (claims : List ColumnClaim) (s : Fs), (∀ p ∈ pairs, RowOk point p) →
+      (claims : List ColumnClaim) (s : Fs), (∀ p ∈ pairs, p.2.length = p.1.1.width) →
       RunsTo (tableTermsClaims cp fp point (pairs.map (·.1)) cursor final claims) s
-        (pairs.flatMap sentOf) (termsPure cp fp point pairs cursor final claims)
-        (s.absorbAll (pairs.flatMap sentOf) dsObserve)
+        (pairs.flatMap (·.2)) (termsPure cp fp point pairs cursor final claims)
+        (s.absorbAll (pairs.flatMap (·.2)) dsObserve)
   | [], cursor, final, claims, s, _ => by
     simp only [List.map_nil, tableTermsClaims, List.flatMap_nil, termsPure]
     exact runsTo_ret _ _
   | ((table, height, forms, weight), ev) :: rest, cursor, final, claims, s, h => by
-    obtain ⟨hev, hidx⟩ := h ((table, height, forms, weight), ev) (by simp)
+    have hev : ev.length = table.width := h ((table, height, forms, weight), ev) (by simp)
     have ih := vt_runsTo_tableTerms cp fp point rest (cursor + table.nConstraints)
       (final + weight * (dot ((cp.drop cursor).take table.nConstraints) (table.constraints ev) +
         dot fp (forms.map (·.evaluate (ev.getD · 0)))))
       (claims ++ ev.zipIdx.map fun (value, column) ↦
         ⟨globalColumnBases.getD table.opcode 0 + column, point.take height, value⟩)
-      (s.absorbAll (sentOf ((table, height, forms, weight), ev)) dsObserve)
-      fun p hp ↦ h p (by simp [hp])
-    have hr := vt_runsTo_readCols table.opcode (point.take height) (List.range table.width) ev s
-      (by simp [hev]) hidx
+      (s.absorbAll ev dsObserve) fun p hp ↦ h p (by simp [hp])
+    have hr := runsTo_readN s ev
+    rw [hev] at hr
     have hb := hr.bind (f := fun evaluations ↦ tableTermsClaims cp fp point (rest.map (·.1))
       (cursor + table.nConstraints)
       (final + weight * (dot ((cp.drop cursor).take table.nConstraints)

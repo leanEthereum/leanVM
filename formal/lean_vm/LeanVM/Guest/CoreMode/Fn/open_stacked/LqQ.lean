@@ -105,7 +105,7 @@ theorem lq_notLoop : ∀ e ∈ Whir.lqTable, (Data.loopsJ (e.1 - 1)).1 = false :
 theorem vs_os_sites :
     Res.sitesB (fun f args _ ↦ !arms.contains f ||
       (args[0]? == some (.n (val% «verify_sub» "rate_sel")) &&
-        args[7]? == some (.n (val% «verify_sub» "sumcheck_target~4")))) VerifySub.vsT = true := by
+        args[7]? == some (.n (val% «verify_sub» "sumcheck_target~5")))) VerifySub.vsT = true := by
   decide +kernel
 
 /-- `verify_sub`'s sections before its tail return nothing. -/
@@ -118,7 +118,7 @@ theorem vsPre_noRet : Stmt.noRetList (VerifySub.vsHeadT ++ (VerifySub.vsReadsT +
 /-- **`verify_sub`'s `tabs` for `open_stacked`** is `g_squares·g^236`. -/
 theorem vs_tabs {C : CallRel} {rd : Reader} {σ : Val} {rets : List E}
     (h : Stmt.HoldsList C rd σ VerifySub.vsT False (fun rs ↦ rs = rets)) :
-    σ (.n (val% «verify_sub» "sumcheck_target~4")) =
+    σ (.n (val% «verify_sub» "sumcheck_target~5")) =
       σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt := by
   rw [VerifySub.vsT_split] at h
   simp only [← List.append_assoc] at h
@@ -128,7 +128,7 @@ theorem vs_tabs {C : CallRel} {rd : Reader} {σ : Val} {rets : List E}
   rw [VerifySub.vsTailT] at h
   simp only [holdsList_append, VerifySub.vsTabsT, Stmt.HoldsList, Stmt.Holds, VerifySub.vsMul, VerifySub.vsConst,
     Atom.Holds] at h
-  obtain ⟨-, -, c, m, -⟩ := h
+  obtain ⟨-, -, -, c, m, -⟩ := h
   rw [m, c, VerifySub.vsWinWord_eq]
 
 variable {r : Ref}

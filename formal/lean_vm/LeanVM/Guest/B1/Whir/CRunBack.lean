@@ -39,7 +39,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
+open LeanVM.Guest.B1.Tables (TSt runT TCar runT_of_runId runId_of_runT tcar_none)
 open LeanVM.Protocol.EndToEnd.Sound (oodVarsPos ladder_oodVarsPos)
 
 @[expose] public section
@@ -94,41 +94,54 @@ theorem glued_alphas (s : WhirState) (lam : E) (mu : ℕ) (p : List E) (v : E) (
 theorem whirLevelsOpen_inv (logN lane : ℕ) :
     ∀ (levels : List Whir.Level) (index : ℕ) (s : WhirState) (S : KeccakState) (xs : List E)
       (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) (w : WhirEnd) (R' : List (Digest256 × ℕ × ℕ × ℕ))
-      (F' : Fs), (∃ sp, (⟨S, []⟩ : Fs).Carries sp) → R.length = index + 1 →
+      (F F' : Fs), F.Sim ⟨S, []⟩ → (∃ sp, F.Carries sp) → R.length = index + 1 →
       (∀ (i : ℕ) (root : Digest256) (height width row : ℕ),
         R[i]? = some (root, height, width, row) → row ≤ width) →
       (∀ l ∈ levels, LvOk logN l) → oodVarsPos (logN - s.alphas.length) levels = true →
-      runTc (whirLevelsOpen logN lane index levels s) ⟨⟨S, []⟩, none, xs, os, R⟩ =
+      runTc (whirLevelsOpen logN lane index levels s) ⟨F, none, xs, os, R⟩ =
         some (w, ⟨F', none, [], [], R'⟩) →
       LvsRun logN lane index levels s S R xs os w
-  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, h => by simp [whirLevelsOpen, runTc] at h
-  | [level], index, s, S, xs, os, R, w, R', F', hc, hRl, hRow, hok, _, h => by
+  | [], _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, h => by simp [whirLevelsOpen, runTc] at h
+  | [level], index, s, S, xs, os, R, w, R', F, F', hF, hc, hRl, hRow, hok, _, h => by
     rw [whirLevelsOpen_last] at h
     obtain ⟨p, st1, h1, h2⟩ := runTc_bind_some h
-    obtain ⟨rw, xs1, hrl, hxs, hrok, ea, est⟩ := foldRounds_inv level.fold hc h1
-    subst ea est
+    obtain ⟨rw, xs1, hrl, hxs, hrok, ea, hsim, est⟩ := foldRounds_inv level.fold hF hc h1
+    subst ea
+    have hc1 : ∃ sp, st1.sponge.Carries sp := by
+      obtain ⟨sp, hsp⟩ := runTc_carries h1 (by obtain ⟨sp, h⟩ := hc; exact ⟨sp, h⟩)
+      rw [est] at hsp
+      exact ⟨sp, tcar_none.mp hsp⟩
+    rw [est] at h2
     have hl := hok level (by simp)
-    obtain ⟨W, xs', orest, hxs1, hos, hfo, ea, est⟩ := levelLast_inv
-      (by obtain ⟨sp, hsp⟩ := runTc_carries h1 (by obtain ⟨sp, h⟩ := hc; exact ⟨sp, h⟩)
-          exact ⟨sp, tcar_none.mp hsp⟩) (hRow index) hl.hP hl.2.2 h2
+    obtain ⟨W, xs', orest, hxs1, hos, hfo, ea, -, est⟩ := levelLast_inv (G := rsF level S rw)
+      hsim hc1 (hRow index) hl.hP hl.2.2 h2
     simp only [TSt.mk.injEq] at est
     obtain ⟨-, -, rfl, rfl, -⟩ := est
     exact ⟨rw, W, hrl, hrok, by rw [hxs, hxs1, List.append_nil], hos, hfo, ea⟩
-  | level :: next :: rest, index, s, S, xs, os, R, w, R', F', hc, hRl, hRow, hok, hv, h => by
+  | level :: next :: rest, index, s, S, xs, os, R, w, R', F, F', hF, hc, hRl, hRow, hok, hv, h => by
     rw [whirLevelsOpen_next] at h
     obtain ⟨p, st1, h1, h2⟩ := runTc_bind_some h
-    obtain ⟨rw, xs1, hrl, hxs, hrok, ea, est⟩ := foldRounds_inv level.fold hc h1
-    subst ea est
+    obtain ⟨rw, xs1, hrl, hxs, hrok, ea, hsim, est⟩ := foldRounds_inv level.fold hF hc h1
+    subst ea
+    have hc1 : ∃ sp, st1.sponge.Carries sp := by
+      obtain ⟨sp, hsp⟩ := runTc_carries h1 (by obtain ⟨sp, h⟩ := hc; exact ⟨sp, h⟩)
+      rw [est] at hsp
+      exact ⟨sp, tcar_none.mp hsp⟩
+    rw [est] at h2
     have hl := hok level (by simp)
     simp only [oodVarsPos, Bool.and_eq_true, decide_eq_true_eq] at hv
     have hal := roundsSpec_alphas_length level.fold s S rw
     obtain ⟨s2, st2, h3, h4⟩ := runTc_bind_some h2
-    obtain ⟨W, xs', orest, hxs1, hos, hnext, ea, est⟩ := levelNext_inv
-      (by obtain ⟨sp, hsp⟩ := runTc_carries h1 (by obtain ⟨sp, h⟩ := hc; exact ⟨sp, h⟩)
-          exact ⟨sp, tcar_none.mp hsp⟩) (by omega) (hRow index) (by rw [hal]; omega) hl.hP hl.2.2 h3
-    subst ea est
-    have ih := whirLevelsOpen_inv logN lane (next :: rest) (index + 1) _ _ xs' orest _ w R' F'
-      (carries_state _) (by simp [NextW.roots, hRl])
+    obtain ⟨W, xs', orest, hxs1, hos, hnext, ea, hsim2, est⟩ := levelNext_inv (G := rsF level S rw)
+      hsim hc1 (by omega) (hRow index) (by rw [hal]; omega) hl.hP hl.2.2 h3
+    subst ea
+    have hc2 : ∃ sp, st2.sponge.Carries sp := by
+      obtain ⟨sp, hsp⟩ := runTc_carries h3 (by obtain ⟨sp, h⟩ := hc1; exact ⟨sp, h⟩)
+      rw [est] at hsp
+      exact ⟨sp, tcar_none.mp hsp⟩
+    rw [est] at h4
+    have ih := whirLevelsOpen_inv logN lane (next :: rest) (index + 1) _ _ xs' orest _ w R' _ F'
+      hsim2 hc2 (by simp [NextW.roots, hRl])
       (fun i root height width row hi ↦ by
         simp only [NextW.roots] at hi
         by_cases hlt : i < R.length
@@ -139,7 +152,7 @@ theorem whirLevelsOpen_inv (logN lane : ℕ) :
           simp only [List.mem_singleton, Prod.mk.injEq] at hmem
           obtain ⟨-, -, rfl, rfl⟩ := hmem
           exact le_rfl)
-      (fun l hl' ↦ hok l (by simp_all))
+      (fun l hl' ↦ hok l (List.mem_cons_of_mem _ hl'))
       (by rw [NextW.glued, glued_alphas, hal, show logN - (s.alphas.length + level.fold) =
         logN - s.alphas.length - level.fold by omega]; exact hv.2) h4
     exact ⟨rw, W, xs', orest, hrl, hrok, by rw [hxs, hxs1, List.append_assoc], hos, hnext, ih⟩
@@ -177,13 +190,14 @@ theorem whirOpen_inv {μ r lanes : ℕ} {target : E} {S : KeccakState} {xs : Lis
     ∃ cfg, Whir.ladder μ r = some cfg ∧
       LvsRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ S
         [(root, stackRow μ r lanes)] xs os w := by
-  have e := runT_of_runsWith h (carries_state S) [] []
+  obtain ⟨F'', -, e⟩ := runT_of_runsWith h (carries_state S) [] []
   simp only [List.append_nil] at e
   replace e : runTc _ _ = _ := (runTc_eq_runT _ _).trans e
   unfold whirOpen at e
   obtain ⟨cfg, hcfg, e⟩ := runTc_liftOption e
   simp only [ladderFinOk, hcfg, decide_eq_true_eq] at hfin
-  refine ⟨cfg, hcfg, whirLevelsOpen_inv μ _ cfg 0 _ _ xs os _ w roots' s' (carries_state S) rfl
+  refine ⟨cfg, hcfg, whirLevelsOpen_inv μ _ cfg 0 _ _ xs os _ w roots' _ F'' (Fs.Sim.refl _)
+    (carries_state S) rfl
     (fun i root' height width row hi ↦ ?_) (hlad cfg hcfg) (by simpa using ladder_oodVarsPos hcfg) e⟩
   obtain ⟨rfl, hi⟩ : i = 0 ∧ (root, stackRow μ r lanes) = (root', height, width, row) := by
     rcases i with _ | i

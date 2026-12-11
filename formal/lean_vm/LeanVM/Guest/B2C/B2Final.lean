@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B2C.B2Final
 
-  B2 at the deployed instance: the honest memory runs from `main`'s entry to the end, within the counts.
+  B2's completeness at the deployed instance, and the guest's completeness within any budget from
+  `main`'s completeness within it.
 -/
 
 module
@@ -21,7 +22,7 @@ import LeanVM.Guest.SoundFacts
 import LeanVM.Guest.B2C.Table
 
 /-!
-# B2 at the deployed instance
+# B2's completeness at the deployed instance
 
 The instance is the certificates' (`B2C.fs`, `B2C.H`, `B2C.C`, `B2C.cert`) with the counts
 `B2C.cnt` (each instance's path count at each opcode, plus the jump table's `SET`s, `jtSets`).
@@ -43,8 +44,7 @@ theorem cplRun_all : ∀ j, 1 ≤ j → j < nFns → CplRun j := cplRun_of_ok cp
 
 /-- **B2's hypotheses**: every function runs, and every running instance's frame holds what the
 check reads (the call sites of a path apart, by the completeness checks). -/
-theorem b2Hyps : B2Hyps := ⟨fun j h1 h2 ↦ (cplOk_all j h1 h2).runT,
-  frameHolds_cover (fun j σ es vs h1 h2 hw ↦ (cplOk_all j h1 h2).sites σ es vs hw)
+theorem b2Hyps : B2Hyps := ⟨cplRun_all, frameHolds_cover (fun j σ es vs h1 h2 hw ↦ (cplOk_all j h1 h2).sites σ es vs hw)
   fun j h1 h2 ↦ chainApart_of (cplOk_all j h1 h2).last (End.staticOk_of h1 h2) (Chained.chainOk_all j h1 h2)⟩
 
 /-- **B2**: the honest memory runs from `main`'s entry to the end. -/
@@ -55,9 +55,9 @@ theorem b2cB2 : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
 
 /-- **B2, counted**: a run of the honest memory to the end is within the counts. -/
 theorem b2cCount : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
-    HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n {rows : List (Registers K × Vector UInt8 18)},
+    HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
       run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
-        ∀ op, (⟨_, honest coreProgram fs H C hdr T, n, rows⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=
+        ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=
   b2_count b2Hyps
 
 end

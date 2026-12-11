@@ -7,9 +7,9 @@
 
 module
 
-public import LeanVM.Guest.B1.Sig.WotsChain
-public import LeanVM.Guest.B1.Sig.KBlock
+public import LeanVM.Guest.B1.Sig.ThRow
 public import Statement.LeanSphincs
+import LeanVM.Guest.Value.KeccakLayout
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.Linarith
@@ -30,43 +30,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest.
 
 @[expose] public section
 
-/-- **The command `c`'s prefix is `pre`**: `c` is a `KECCAK` whose cells and immediate give the
-40-byte prefix `pre` (`RowPrefix`). -/
-def CmdPre {X : Type} (ρ : X → E) (c : LeanVM.Guest.Ref.Cmd X) (pre : List UInt8) : Prop :=
-  match c with
-  | .keccak ins _ imm f => RowPrefix f (Core.cells13 (ins.map (LeanVM.Guest.Ref.Tm.eval ρ))) (K.ofBits imm) pre
-  | _ => False
-
-/-- **A slot's bytes**: its first cell's sixteen and its second's first two are its value. -/
-theorem slotOf_bytes {a b : E} {u : List UInt8} (h : SlotOf a b u) : a.toBytes ++ b.toBytes.take 2 = u := by
-  have hl := h.length
-  apply List.ext_getElem (by simp [E.toBytes, K.toBytes, length_wordBytes, hl])
-  intro k h1 h2
-  rw [hl] at h2
-  simp only [E.toBytes, K.toBytes, wordBytes_eq_map, h.lo, h.hi, h.last, List.map_cons, List.range_succ,
-    List.range_zero, List.map_nil, List.nil_append, List.cons_append, List.take_succ_cons, List.take_zero]
-  interval_cases k <;> simp [byteOf_valueWindow, List.getD_eq_getElem?_getD, hl]
-
-/-- **A row writing a truncated slot**: its two output cells hold its output's value. -/
-theorem writes_slot {f : KeccakFlags} (hst : f.st = false) (hsw : f.sw = none) (hw0 : f.w0 = true)
-    (hw1 : f.w1 = true) (htr : f.trunc = true) {o : KeccakState} {a b : E}
-    (h : Core.KeccakWrites f o [a, b]) : SlotOf a b (outputValue o) := by
-  unfold Core.KeccakWrites at h
-  rw [ite_eq_right (by simp [hst]), hsw] at h
-  obtain ⟨e0, e1⟩ := h
-  have a0 := e0 hw0
-  have a1 := e1 hw1
-  rw [htr] at a1
-  simp only [List.getD_cons_zero, List.getD_cons_succ] at a0 a1
-  rw [a0, a1]
-  exact slotOf_output _
-
-/-- **A row writing a stream's window**: the window holds its output's value. -/
-theorem writes_sw {f : KeccakFlags} (hst : f.st = false) {c : Fin 8} (hsw : f.sw = some c)
-    {o : KeccakState} {a b : E} (h : Core.KeccakWrites f o [a, b]) : streamWindow c a b = outputValue o := by
-  unfold Core.KeccakWrites at h
-  rw [ite_eq_right (by simp [hst]), hsw] at h
-  simpa using h
+/-- An output's value has `18` bytes. -/
+theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 18 := by
+  rw [outputValue_eq_take, List.length_take, length_digestBytes]
+  rfl
 
 @[simp] theorem length_bigEndian (w x : ℕ) : (bigEndian w x).length = w := by simp [bigEndian]
 
@@ -97,7 +64,7 @@ theorem sp_chain_kWalk {P : Bytes} (hP : P.length = 18) (layer tree leaf i : ℕ
   | 0, start, x, _ => by simp [chain, kWalk]
   | n + 1, start, x, hx => by
     have e := sp_chain_kWalk hP layer tree leaf i n (start + 1)
-      (kstep (P ++ address layer tree AddressType.chain leaf i start) x) (length_outputValue _)
+      (kstep (P ++ address layer tree AddressType.chain leaf i start) x) (sp_length_outputValue _)
     rw [show start + 1 + n = start + (n + 1) by omega] at e
     rw [kWalk, ← e]
     simp only [chain, show start + (n + 1) - start = n + 1 by omega,

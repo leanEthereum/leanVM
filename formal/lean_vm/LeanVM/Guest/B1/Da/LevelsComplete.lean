@@ -32,10 +32,10 @@ import Mathlib.Tactic.Ring
   node);
 * `chainIns_of`: a checked chain's block reads its words when its other atoms hold;
   `pair_holds`: a pair hash's `KECCAK` holds at `hash2Ins` of the pair and its digest;
-* `lvl_block`: a level loop's block holds at every node of its level, on the valuation evaluated
-  with the next level's node as its hash's two output values (`Fwd.ev`, `lvlW`): its four loads
-  read the level's cells, its pair hash's `KECCAK` holds at them and that node, and its two stores
-  find that node in memory;
+  `pair_good`: an evaluated pair hash's `KECCAK` holds and writes the pair's digest;
+* `lvl_block`: a level loop's block holds at every node of its level, on its evaluated valuation
+  (`Fwd.ev`): its four loads read the level's cells, its pair hash's `KECCAK` writes the next
+  level's node, and its two stores find that node in memory;
 * `dl_complete`: a specialization holds, its guarded loops running to their ends
   (`guard_complete`), its returns the root's cells;
 * `da_levels_complete : da_levels_complete_Spec`.
@@ -207,13 +207,20 @@ theorem chainIns_of {s : ChainSpec} {atoms : List Atom} {σ : Val} (h : s.check 
     obtain ⟨h1, h2⟩ := List.mem_filter.mp ha
     exact hN a h1 (by simpa using h2)
   obtain ⟨-, hb⟩ := ChainSpec.check_parts h
-  obtain ⟨hbk, hr, hc⟩ := hb k hk
+  obtain ⟨hbk, hr, hc, hsl⟩ := hb k hk
   simp only [ChainSpec.blockOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hbk
-  refine List.ext_getElem (by simp [hbk.1.1, length_blockIns]) fun c h1 _ => ?_
-  have hc13 : c < 13 := by simpa [hbk.1.1] using h1
-  rw [List.getElem_map]
-  simp only [blockIns, List.getElem_map, List.getElem_range]
-  rw [← ChainSpec.prevV_val h hk hc13, ← List.getD_eq_getElem _ default]
+  refine List.ext_getElem (by simp [hbk.1.1, length_blockIns]) fun c h1 h2 => ?_
+  have hc17 : c < 17 := by simpa [hbk.1.1] using h1
+  rw [List.getElem_map, ← List.getD_eq_getElem _ 0 h2]
+  by_cases hc13 : 13 ≤ c
+  · have hz := hsl (c - 13) (by omega)
+    rw [show 13 + (c - 13) = c by omega] at hz
+    unfold ChainSpec.slotAt at hz
+    rw [← const_dropK] at hz
+    rw [getD_blockIns_slot _ _ _ _ hc13, ← List.getD_eq_getElem _ default]
+    show σ (s.inV k c) = 0
+    rw [const_sound hz hat, word_zero]
+  rw [getD_blockIns _ _ _ _ (by omega), ← ChainSpec.prevV_val h hk (by omega), ← List.getD_eq_getElem _ default]
   show σ (s.inV k c) = _
   by_cases h9 : c < 9
   · have hr' := hr c h9
@@ -240,10 +247,10 @@ theorem blockIns_pair (ws : ℕ → List E) (l0 l1 r0 r1 : E) :
 
 /-- **A pair hash's `KECCAK` holds** where it reads `hash2Ins` of the pair and writes the digest's
 two cells. -/
-theorem pair_holds {σ : Val} {ins outs : List V} {fl : KeccakFlags} (hl : ins.length = 13)
+theorem pair_holds {σ : Val} {ins outs : List V} {fl : KeccakFlags} (hl : ins.length = 17)
     (hfl : fl = Ref.hash2Flags) {l0 l1 r0 r1 o0 o1 : E} (hins : ins.map σ = Ref.hash2Ins l0 l1 r0 r1)
     (hout : outs.map σ = [o0, o1]) (h : HashesPair l0 l1 r0 r1 o0 o1) :
-    (Atom.keccak ins outs 0 fl).Holds rd σ := by
+    (Atom.keccak ins outs fl).Holds rd σ := by
   obtain ⟨-, h2, v, hK⟩ := Ref.hash2_iff.mpr h
   subst hfl
   show _ ∧ _ ∧ _
@@ -255,8 +262,20 @@ theorem pair_holds {σ : Val} {ins outs : List V} {fl : KeccakFlags} (hl : ins.l
   · rw [hins, hout]
     exact hK
 
-/-- The witness of a level loop's evaluation: the node `n` as the values of indices `i0`, `i1`. -/
-def lvlW (i0 i1 : ℕ) (n : E × E) (i : ℕ) : E := if i = i0 then n.1 else if i = i1 then n.2 else 0
+/-- **An evaluated pair hash's `KECCAK` holds and writes the pair's digest** where it reads `hash2Ins` of
+the pair. -/
+theorem pair_good {S : List Atom} {w : ℕ → E} {σ : Val} {ins : List V} {x0 x1 : V} {fl : KeccakFlags}
+    (hfl : fl = Ref.hash2Flags) {l0 l1 r0 r1 : E} (hins : ins.map σ = Ref.hash2Ins l0 l1 r0 r1)
+    (hg : Good rd S w σ (.keccak ins [x0, x1] fl)) :
+    (Atom.keccak ins [x0, x1] fl).Holds rd σ ∧ HashesPair l0 l1 r0 r1 (σ x0) (σ x1) := by
+  subst hfl
+  have hd : HashesPair l0 l1 r0 r1 (digestHalves (keccak256 (cellsBytes [l0, l1, r0, r1]))).1
+      (digestHalves (keccak256 (cellsBytes [l0, l1, r0, r1]))).2 := rfl
+  obtain ⟨-, -, input, hk, -⟩ := Ref.hash2_iff.mpr hd
+  have hh := holds_of_good hg (by rw [Side, hins, hk]; exact rfl)
+  refine ⟨hh, Ref.hash2_pair ⟨rfl, rfl, ?_⟩⟩
+  obtain ⟨-, -, hK⟩ := hh
+  rwa [hins] at hK
 
 /-- **A level loop's block holds** at node `p` of its level. -/
 theorem lvl_block {f : FnId} {fn : Fn}
@@ -268,7 +287,6 @@ theorem lvl_block {f : FnId} {fn : Fn}
     (hneeds : (atomsIn (loopPre fn)).all (fun a => !needsSide a || lvlK fn c0 a ||
       decide (a ∈ storesOf 3 fn.body) || isLoadVia (.n pa) c0 a) = true)
     (hlo : (lvlSp fn c0).lastOuts.length = 2)
-    (hidx : ((lvlSp fn c0).lastOuts.getD 0 default).idx ≠ ((lvlSp fn c0).lastOuts.getD 1 default).idx)
     (hS : storesOf 3 fn.body = [.load ((lvlSp fn c0).lastOuts.getD 0 default) (.n pb) 0,
       .load ((lvlSp fn c0).lastOuts.getD 1 default) (.n pb) 1])
     (hpa : ptrOk ((atomsIn (loopPre fn)).filter pureB) (.n pa) (.n 2) (.n 0) (off k lvl) 4 = true)
@@ -281,8 +299,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
   set A := atomsIn (loopPre fn) with hAdef
   set S := storesOf 3 fn.body
   let args : List E := [gen ^ p, gen ^ 2 ^ (k - lvl - 1), tree]
-  let w := lvlW ((lvlSp fn c0).lastOuts.getD 0 default).idx ((lvlSp fn c0).lastOuts.getD 1 default).idx
-    ((treeLvl leaves (lvl + 1)).getD p 0)
+  let w : ℕ → E := fun _ => 0
   let σ : Val := B1.Val.ofArgs (ev rd w args fn.body)
   obtain ⟨-, -, hgs⟩ := ev_spec rd w fn.body args hchk
   have hg : ∀ a ∈ A, Good rd S w σ a := fun a ha =>
@@ -351,50 +368,52 @@ theorem lvl_block {f : FnId} {fn : Fn}
   obtain ⟨hbk, -, -⟩ := hb 0 (by omega)
   simp only [ChainSpec.blockOk, Bool.and_eq_true, Bool.or_eq_true, beq_iff_eq] at hbk
   have hlast : (lvlSp fn c0).lastOuts = (lvlSp fn c0).outsV 0 := by rw [ChainSpec.lastOuts, hnb]
-  obtain ⟨b, hbA, hkb⟩ := List.any_eq_true.mp hbk.2
-  cases b <;> simp only [isKeccakAt, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hkb
-  obtain ⟨⟨⟨-, rfl⟩, -⟩, -⟩ := hkb
-  have hgk := (hg _ (List.mem_filter.mp hbA).1).2.2
-  have hw : ∀ i < 2, σ ((lvlSp fn c0).lastOuts.getD i default) =
-      w ((lvlSp fn c0).lastOuts.getD i default).idx := fun i hi =>
-    hgk _ (by rw [hlast, List.getD_eq_getElem _ _ (by rw [← hlast, hlo]; exact hi)]; exact List.getElem_mem _)
-  have o0v : σ ((lvlSp fn c0).lastOuts.getD 0 default) = ((treeLvl leaves (lvl + 1)).getD p 0).1 := by
-    rw [hw 0 (by omega)]; show lvlW _ _ _ _ = _; simp only [lvlW, ↓reduceIte]
-  have o1v : σ ((lvlSp fn c0).lastOuts.getD 1 default) = ((treeLvl leaves (lvl + 1)).getD p 0).2 := by
-    rw [hw 1 (by omega)]; show lvlW _ _ _ _ = _
-    simp only [lvlW, Ne.symm hidx, ↓reduceIte]
-  have hK : ∀ a ∈ A, lvlK fn c0 a = true → a.Holds rd σ := by
-    intro a _ hka
-    cases a <;> simp only [lvlK, isKeccakAt, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hka
-    obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩ := hka
-    obtain ⟨o0, o1, ho⟩ : ∃ o0 o1, (lvlSp fn c0).outsV 0 = [o0, o1] := by
-      rw [← hlast]
-      match (lvlSp fn c0).lastOuts, hlo with
-      | [o0, o1], _ => exact ⟨o0, o1, rfl⟩
-    have hwords : (lvlSp fn c0).words σ =
-        Ref.hash2Msgs (σ (.n c0)) (σ (.n (c0 + 1))) (σ (.n (c0 + 2))) (σ (.n (c0 + 3))) := by
-      simp only [ChainSpec.words, ChainSpec.vals, lvlSp, pairSpec, ↓reduceIte, List.map_cons, List.map_nil,
-        srcVal, Ref.padCells_pair]
-    have hins := chainIns_of hsp hN (k := 0) (by omega)
-    rw [hwords, show (lvlSp fn c0).initVals σ = [] from rfl, blockIns_pair] at hins
-    rw [hlast, ho] at o0v o1v
-    simp only [List.getD_cons_zero, List.getD_cons_succ] at o0v o1v
-    -- the pair's cells, and the next level's node
-    have hv0 := hv 0 (by omega)
-    simp only [Nat.add_zero] at hv0
-    obtain ⟨q0, q1⟩ := pairCells_getD' L (2 * p)
-    obtain ⟨q2, q3⟩ := pairCells_getD' L (2 * p + 1)
-    have hnext : (treeLvl leaves (lvl + 1)).getD p 0 =
-        nodeCells (L.getD (2 * p) 0) (L.getD (2 * p + 1) 0) := by
-      rw [treeLvl_succ, cellLevel_getD (by rw [hLlen, h2]; omega)]
-    refine pair_holds hbk.1.1 (by decide) hins (o0 := ((treeLvl leaves (lvl + 1)).getD p 0).1)
-      (o1 := ((treeLvl leaves (lvl + 1)).getD p 0).2)
-      (by rw [ho]; simp only [List.map_cons, List.map_nil, o0v, o1v]) ?_
-    rw [HashesPair, hv0, hv 1 (by omega), hv 2 (by omega), hv 3 (by omega),
+  obtain ⟨o0, o1, ho⟩ : ∃ o0 o1, (lvlSp fn c0).outsV 0 = [o0, o1] := by
+    rw [← hlast]
+    match (lvlSp fn c0).lastOuts, hlo with
+    | [o0, o1], _ => exact ⟨o0, o1, rfl⟩
+  have hwords : (lvlSp fn c0).words σ =
+      Ref.hash2Msgs (σ (.n c0)) (σ (.n (c0 + 1))) (σ (.n (c0 + 2))) (σ (.n (c0 + 3))) := by
+    simp only [ChainSpec.words, ChainSpec.vals, lvlSp, pairSpec, ↓reduceIte, List.map_cons, List.map_nil,
+      srcVal, Ref.padCells_pair]
+  have hins := chainIns_of hsp hN (k := 0) (by omega)
+  rw [hwords, show (lvlSp fn c0).initVals σ = [] from rfl, blockIns_pair] at hins
+  -- the pair's cells hash to the next level's node
+  have hv0 := hv 0 (by omega)
+  simp only [Nat.add_zero] at hv0
+  obtain ⟨q0, q1⟩ := pairCells_getD' L (2 * p)
+  obtain ⟨q2, q3⟩ := pairCells_getD' L (2 * p + 1)
+  have hnext : (treeLvl leaves (lvl + 1)).getD p 0 =
+      nodeCells (L.getD (2 * p) 0) (L.getD (2 * p + 1) 0) := by
+    rw [treeLvl_succ, cellLevel_getD (by rw [hLlen, h2]; omega)]
+  have hdig : digestHalves (keccak256 (cellsBytes [σ (.n c0), σ (.n (c0 + 1)), σ (.n (c0 + 2)),
+      σ (.n (c0 + 3))])) = (treeLvl leaves (lvl + 1)).getD p 0 := by
+    rw [hv0, hv 1 (by omega), hv 2 (by omega), hv 3 (by omega),
       show 4 * p + 3 = 2 * (2 * p + 1) + 1 by ring, show 4 * p + 2 = 2 * (2 * p + 1) by ring,
       show 4 * p + 1 = 2 * (2 * p) + 1 by ring, show 4 * p = 2 * (2 * p) by ring,
       q0, q1, q2, q3, hnext]
     rfl
+  -- its `KECCAK` writes that node
+  obtain ⟨b, hbA, hkb⟩ := List.any_eq_true.mp hbk.2
+  cases b <;> simp only [isKeccakAt, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hkb
+  obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hkb
+  have hkg := hg _ (List.mem_filter.mp hbA).1
+  rw [ho] at hkg
+  have hfl : chainFlags (lvlSp fn c0).final (lvlSp fn c0).lastOuts.length (lvlSp fn c0).nb 0 =
+      Ref.hash2Flags := by
+    rw [hlo, hnb, show (lvlSp fn c0).final = true from rfl]; decide
+  obtain ⟨hKh, hHP⟩ := pair_good hfl hins hkg
+  rw [HashesPair, hdig] at hHP
+  have o0v : σ ((lvlSp fn c0).lastOuts.getD 0 default) = ((treeLvl leaves (lvl + 1)).getD p 0).1 := by
+    rw [hlast, ho, ← hHP]; rfl
+  have o1v : σ ((lvlSp fn c0).lastOuts.getD 1 default) = ((treeLvl leaves (lvl + 1)).getD p 0).2 := by
+    rw [hlast, ho, ← hHP]; rfl
+  have hK : ∀ a ∈ A, lvlK fn c0 a = true → a.Holds rd σ := by
+    intro a _ hka
+    cases a <;> simp only [lvlK, isKeccakAt, Bool.false_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hka
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hka
+    rw [ho, show chainFlags true 2 1 0 = Ref.hash2Flags by decide, ← hfl]
+    exact hKh
   -- the atoms but the stores, then the stores
   have hat : ∀ a ∈ A, a.Holds rd σ := by
     refine atoms_holds_stores (S := S) (w := w) hg ?_ ?_
@@ -515,10 +534,10 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
           List.mem_range] at hlok
         obtain ⟨⟨⟨⟨⟨hshape, hplen⟩, hld⟩, -⟩, -⟩, -⟩ := hlok
         simp only [lvlCOk, Bool.and_eq_true, Option.isSome_iff_exists, decide_eq_true_eq] at hclo
-        obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨c2, hchk2⟩, hatoms⟩, hneeds2⟩, hlo2⟩, hidx2⟩, hS2⟩, hpa⟩, hpb⟩, hsp⟩ := hclo
+        obtain ⟨⟨⟨⟨⟨⟨⟨⟨c2, hchk2⟩, hatoms⟩, hneeds2⟩, hlo2⟩, hS2⟩, hpa⟩, hpb⟩, hsp⟩ := hclo
         have hgd := guard_complete hfl hshape (rest := [tree]) (m := 2 ^ (k - lvl - 1))
           (fun p hp => lvl_block hl hk (by split <;> decide) hshape hplen hld hatoms hchk2
-            hneeds2 hlo2 hidx2 hS2 hpa hpb hsp hlen hmem hp)
+            hneeds2 hlo2 hS2 hpa hpb hsp hlen hmem hp)
         show IsInK (σ (.n (5 * lvl + 3))) ∧ (σ (.n (5 * lvl + 3)) ≠ 0 →
           coreProgram.Rel rd (e.2.2.2.getD lvl 0) [σ (.n (5 * lvl + 4)), σ (.n (5 * lvl + 5)),
             σ (.n (valf% «da_levels» "tree"))] [])

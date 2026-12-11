@@ -12,11 +12,9 @@ import LeanVM.Guest.B1.Exact.ColumnSelector
 import LeanVM.Guest.B1.Exact.RsEqRun
 import LeanVM.Guest.B1.Exact.FlatShape
 import LeanVM.Guest.LitRef
-public import LeanVM.Guest.B1.VerifySub.H.TermC
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.B1.VerifySub.BoundsB
-import LeanVM.Guest.B1.VerifySub.H.TermCtx
 import LeanVM.Guest.Budget.BoundedE
 import LeanVM.Guest.B1.Terminal.TermSigma
 import LeanVM.Guest.B1.Terminal.HoldsOf
@@ -29,7 +27,7 @@ import LeanVM.Guest.B1.Placement.Kappas
 `cs_completeAtDTBRE`, the prefix chains, `check_opening_terminal_loop0`, `selector_tables` and `ring_switch_weight`
 (`rsw_exactOk`) exact on every valid tree (`KidsDepB.toE`). `check_opening_terminal_completeAtBWE`:
 `check_opening_terminal` complete within its bound by a tree within its weights and also exact (`completeAt_flatDepRBPR`, the terminal's own body without a
-computed hint); `ChildSegs.term_kidBWE`: so on an honest child, `verify_sub`'s slot `honQ.term`.
+computed hint).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -339,30 +337,6 @@ theorem check_opening_terminal_completeAtBWE (κ : ℕ) (hκ : 6 ≤ κ) (B : Te
   · rw [termBs_sum, termBound]
     simp only [List.sum_cons, List.sum_nil]
     omega
-
-namespace ChildSegs
-
-variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
-
-/-- **The terminal's slot on an honest child, entered, within `termBound` by a tree within its
-weights and exact.** -/
-theorem term_kidBWE (hbl : bytecode.length = 2 ^ 23) {κ : ℕ} (hκ : 6 ≤ κ) (W : VsWordsOs fs)
-    (bs : List ℕ) (sqE : ℕ) (tk : ℕ → E) (pv : List (List E × Main.Layout))
-    (ht : ((S.honQ bs sqE tk).term pv).taken = true) :
-    CompleteAtDTBR fs cert κ ((S.honQ bs sqE tk).term pv).f ((S.honQ bs sqE tk).term pv).Lin
-      ((S.honQ bs sqE tk).term pv).args ((S.honQ bs sqE tk).term pv).Out
-      (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
-        t.Every (ExactAt coreProgram rd))
-      (termBound fs W.Beqc W.K15 W.Bcs W.Brs) :=
-  S.term_via hbl bs sqE tk pv ht (fun f L a O ↦ CompleteAtDTBR fs cert κ f L a O
-    (fun rd t ↦ (∀ op, Budget.WeighsLe coreProgram (W.ωv op) (termWB W.toVsWords op) t) ∧
-      t.Every (ExactAt coreProgram rd))
-    (termBound fs W.Beqc W.K15 W.Bcs W.Brs)) fun Lin B hpre hreg ↦
-    check_opening_terminal_completeAtBWE κ hκ B Lin (nc := S.nT) (by have := S.nT_le hbl; omega) rfl
-      (fun rd _ hm ↦ hpre rd hm) hreg (S.bus_point_le34 hbl) S.fin W.hEqc W.hL15 W.hCsF
-      W.hrs W.ωv W.Weqc W.W15 W.Wst W.Wcs W.Wrsw W.hEqcW W.hStW W.hCsW W.h15W W.hrswW
-
-end ChildSegs
 
 end
 end LeanVM.Guest.B1.VerifySub
