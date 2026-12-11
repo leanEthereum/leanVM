@@ -332,7 +332,7 @@ jobs:
     if: ${{ !cancelled() && needs.changes.outputs.lean_vm != 'false' }}
     # On the self-hosted runner `lean-ax162`, except a pull request from a fork, which
     # stays on GitHub's. The line is a convenience: a fork's pull request runs nothing before a maintainer approves.
-    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["lean-ax162", "lean-ax162-large"]') || 'ubuntu-latest' }}
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     # A build from a cold cache is several CPU-hours of kernel checks, on the runner's cores.
     timeout-minutes: 360
     defaults:
