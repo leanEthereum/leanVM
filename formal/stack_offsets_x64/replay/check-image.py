@@ -24,6 +24,9 @@ LINKED_RANGES = (
     ("body", 0x400120, 452, READ_EXECUTE, "45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061"),
     ("case selector", 0x4003BE, 19, READ_EXECUTE, "e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b"),
     ("admission", 0x4003D1, 120, READ_EXECUTE, "91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4"),
+    ("allocator divq", 0x400535, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
+    ("allocator divl", 0x40053E, 2, READ_EXECUTE, "f58d65f32161f59fadd3b2d2b8e93b22c4b45fe740be54047754ec134a449d5a"),
+    ("sort divq", 0x400802, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
 )
 # The first 16 bytes (pointer and length) of each of the 11 case records at 0x403000, concatenated.
 CASE_RECORDS = 0x403000
@@ -194,6 +197,9 @@ def check_linked_range_controls(data, image, layout):
         (0x120 + 0x10, "linked body does not match the pinned digest"),
         (0x3BE + 3, "linked case selector does not match the pinned digest"),
         (0x3D1 + 3, "linked admission does not match the pinned digest"),
+        (0x535 + 2, "linked allocator divq does not match the pinned digest"),
+        (0x53E + 1, "linked allocator divl does not match the pinned digest"),
+        (0x802, "linked sort divq does not match the pinned digest"),
         (0x3000 + 8, "linked case records do not match the pinned digest"),
     )
     for offset, expected_error in controls:
@@ -206,7 +212,10 @@ def check_linked_range_controls(data, image, layout):
                 raise RuntimeError(f"unexpected linked range control failure in {image}") from error
         else:
             raise RuntimeError(f"linked range check accepted a mutation in {image}: {expected_error}")
-    print(f"{image}: rejected a changed byte in the body, the case selector, the admission bytes and the case records")
+    print(
+        f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
+        " divides and the case records"
+    )
 
 
 def check_stock_admission(data, table_offset, layout):
@@ -364,7 +373,7 @@ def main():
             print(f"{name}: executable load segment maps file offset 0x2f0 at _start, stub matches pinned digest")
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
-            print(f"{name}: body, case selector, admission bytes and case records match their pinned digests")
+            print(f"{name}: body, case selector, admission bytes, divides and case records match their pinned digests")
             check_linked_range_controls(data, name, layout)
         phoff, headers, _ = layout
         header_end = phoff + len(headers) * PROGRAM_HEADER.size

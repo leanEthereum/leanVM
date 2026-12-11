@@ -2,6 +2,7 @@ module
 
 public import StackOffsetsX64.EntrySetup
 public import StackOffsetsX64.Body
+public import StackOffsetsX64.DivSteps
 
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
@@ -14,8 +15,9 @@ case's input pointer, RDX its length, RSP `0x10010ff8` and the return address `0
 (`StackOffsetsX64.Admission.stockStubFileEntryOutcome`, `StackOffsetsX64.Admission.stockFixtureEntryAbi`). That
 `stack_offsets` reads its result's address from RDI comes from the pinned build's disassembly, not from these
 proofs, which state nothing about the direction flag or the buffer at `0x405008`. The linked `stack_offsets` body
-is laid out as Kraken directives (`StackOffsetsX64.Body`). The bytes of each directive rest on the encoding
-replays: `README.md` says what is proved, assumed and not proved.
+is laid out as Kraken directives (`StackOffsetsX64.Body`), and the three linked divides of `__rust_alloc` and
+`drift::sort` as Kraken directive rows with the steps of their instructions (`StackOffsetsX64.DivSteps`). The bytes
+of each directive rest on the encoding replays: `README.md` says what is proved, assumed and not proved.
 
 The results that `README.md` presents are pinned below, and `check-all.sh` names each of them in its axiom
 footprint check, which also checks that every `StackOffsetsX64` declaration depends on Lean's three standard axioms
@@ -105,3 +107,33 @@ at most: a deleted or renamed result fails the build and that check.
 /-- info: 'StackOffsetsX64.Body.bodyBsrZero' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Body.bodyBsrZero
+
+/-- info: 'StackOffsetsX64.DivSteps.divlEsiStep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.DivSteps.divlEsiStep
+
+/-- info: 'StackOffsetsX64.DivSteps.divlEsiFault' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.DivSteps.divlEsiFault
+
+/-- info: 'StackOffsetsX64.DivSteps.divqRsiStep' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.DivSteps.divqRsiStep
+
+/-- info: 'StackOffsetsX64.DivSteps.divqRsiFault' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.DivSteps.divqRsiFault
+
+/-- info: 'StackOffsetsX64.DivSteps.allocatorDivlCursor' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.DivSteps.allocatorDivlCursor
+
+/-- info: 'StackOffsetsX64.DivSteps.allocatorDivqZeroHigh' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.DivSteps.allocatorDivqZeroHigh
+
+/-- info: 'StackOffsetsX64.DivSteps.sortDivqPow62' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.DivSteps.sortDivqPow62

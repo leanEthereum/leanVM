@@ -1,6 +1,6 @@
 # The native replay
 
-The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the two Lean replays, `replay-admission.sh` and `replay-body.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
+The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the three Lean replays, `replay-admission.sh`, `replay-body.sh` and `replay-div.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
 
 ## Build and replay
 
@@ -55,10 +55,10 @@ Each linker builds a static non-PIE image with a read-only stack table and GOT, 
 - the stub: the ELF entry and `_start` are `0x4002f0`, one readable, executable, non-writable `PT_LOAD` maps `[0x4002f0, 0x40051b)` from file offset `0x2f0`, and those 555 bytes have the digest that `replay-admission.sh` checks for `stockStubBytes`. It rejects a header table that is malformed or a `PT_LOAD` whose file size exceeds its memory size, as Linux's `binfmt_elf` does.
 - the admission instructions: the 16 instructions in `[0x4003d1, 0x400449)` have the bytes of `stockAdmissionRows`, their relative branches, data references and call reach the checked addresses, and they lie in a file-backed read-execute segment. The guard's table reference is the checked table, and `selected_case` lies in the writable zero-fill range.
 - the case records: the pointer and length of each of the 11 records at `0x403000` are those of `stockCaseArguments`. The other two words of a record give the expected offsets and depth, which the stub compares after the call.
-- the other modeled ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)` and the admission bytes `[0x4003d1, 0x400449)` lie in a file-backed read-execute segment at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below.
+- the other modeled ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)`, the admission bytes `[0x4003d1, 0x400449)` and the three divides at `0x400535`, `0x40053e` and `0x400802` lie in a file-backed read-execute segment at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below.
 - five RIP-relative transfers through the GOT: the tail jump in `__rust_alloc_zeroed` reaches the image's `memset`, and two calls each in `drift::sort` and `stable::quicksort` reach its `memcpy`. The instructions and their targets lie in read-only executable pages, and both slots in read-only pages. The check takes the symbol addresses from `nm`.
 
-Each check has controls that change one value in a copy of the image (the range immediate, a branch displacement, a case pointer, a GOT slot, a stub byte, a byte of the body, of the selector, of the admission bytes and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages, a zero-fill range that ends before `selected_case`), and each control must fail at the expected condition. The small-stack and inspection images run the table, GOT and layout checks.
+Each check has controls that change one value in a copy of the image (the range immediate, a branch displacement, a case pointer, a GOT slot, a stub byte, a byte of the body, of the selector, of the admission bytes, of each divide and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages, a zero-fill range that ends before `selected_case`), and each control must fail at the expected condition. The small-stack and inspection images run the table, GOT and layout checks.
 
 GNU and LLVM disassembly agree on the instruction boundaries and operands of both images. Both linked images have no relocations left.
 
@@ -198,6 +198,9 @@ The Lean modules model these ranges of the stock images. Each has the same bytes
 | `[0x4002f0, 0x40051b)`, the stub | `0x2f0` | 555 | `a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e` | `stockStubBytes` |
 | `[0x4003be, 0x4003d1)`, the case selector | `0x3be` | 19 | `e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b` | `selectCaseLea` to `selectCaseLength` |
 | `[0x4003d1, 0x400449)`, the admission guards and call setup | `0x3d1` | 120 | `91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4` | `stockAdmissionBytes` |
+| `[0x400535, 0x400538)`, `div rsi` in `__rust_alloc`, `48 f7 f6` | `0x535` | 3 | `e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3` | `divRows` |
+| `[0x40053e, 0x400540)`, `div esi` in `__rust_alloc`, `f7 f6` | `0x53e` | 2 | `f58d65f32161f59fadd3b2d2b8e93b22c4b45fe740be54047754ec134a449d5a` | `divRows` |
+| `[0x400802, 0x400805)`, `div rsi` in `drift::sort`, `48 f7 f6` | `0x802` | 3 | `e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3` | `divRows` |
 
 To compute a digest by hand, give its offset and length:
 

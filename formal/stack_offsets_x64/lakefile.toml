@@ -32,3 +32,9 @@ name = "body-encoding"
 root = "BodyEncodingReplay"
 srcDir = "cli"
 supportInterpreter = true
+
+[[lean_exe]]
+name = "div-encoding"
+root = "DivEncodingReplay"
+srcDir = "cli"
+supportInterpreter = true
