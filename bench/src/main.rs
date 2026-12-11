@@ -1,4 +1,4 @@
-//! Benchmark CLI for signature and blob proofs, recursion, and the Fibonacci demo.
+//! Benchmark CLI for signature and blob proofs, recursion, signing, and the Fibonacci demo.
 
 #[global_allocator]
 static ALLOCATOR: allocator::Jemalloc = allocator::Jemalloc;
@@ -10,6 +10,7 @@ use stable_lean_vm_core::StableProver;
 mod benchmark;
 mod fibonacci;
 mod report;
+mod signing;
 
 /// Run the CLI's command on prover `P`.
 fn run<P: isa::Prover>(cli: Cli) {
@@ -43,6 +44,7 @@ fn run<P: isa::Prover>(cli: Cli) {
             );
         }
         Command::Fibonacci { n } => fibonacci::run_fibonacci::<P>(n, cli.log_inv_rate, plan),
+        Command::Sign { xmss, sphincs, json } => signing::run_signing::<P>(xmss, sphincs, cli.threads, json, plan),
     }
 }
 
@@ -149,6 +151,18 @@ enum Command {
         /// Number of recurrence steps.
         #[arg(long, default_value = "2000000")]
         n: usize,
+    },
+    /// Generate keys and sign with each on the prover's thread pool, then verify. At least one count must be nonzero.
+    Sign {
+        /// leanXMSS keys per measured pass.
+        #[arg(long, default_value = "0")]
+        xmss: usize,
+        /// leanSPHINCS keys per measured pass.
+        #[arg(long, default_value = "0")]
+        sphincs: usize,
+        /// Print, in place of the report, the times as Bencher Metric Format, which CI compares.
+        #[arg(long)]
+        json: bool,
     },
 }
 
