@@ -1,16 +1,18 @@
 name: Bindings CI
 
-# Changes to the bindings, or to the crates, guest and build settings they build from, run it, and
-# so does every update of the release pull request.
+# A pull request or a push to main runs it only when it changes the bindings, their build settings, the crates'
+# dependencies (a manifest or the lockfile, which `bindings/Cargo.lock` follows), the proved assembly they link or the
+# checkers of it, or this workflow. The rest that they build from (the crates' sources, the guest) reaches them in the
+# nightly run, which runs every job; while its latest run failed, `nightly-status.yml` fails on every push to main.
+# Every update of the release pull request runs it too.
 on:
   push:
     branches: [main]
     paths:
       - bindings/**
-      - crates/**
-      - guests/**
       - Cargo.toml
       - Cargo.lock
+      - crates/**/Cargo.toml
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
@@ -28,18 +30,15 @@ on:
       - formal/lean_sig_asm/run/assert-proved-entry.sh
       - formal/lean_sig_asm/run/capture_live_snapshot.py
       - formal/lean_sig_asm/run/linked_layout.py
-      - formal/Statement/**
-      - formal/tools/**
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
   pull_request:
     paths:
       - bindings/**
-      - crates/**
-      - guests/**
       - Cargo.toml
       - Cargo.lock
+      - crates/**/Cargo.toml
       - .cargo/config.toml
       - scripts/tier-rustc
       - scripts/check-tiers
@@ -57,11 +56,11 @@ on:
       - formal/lean_sig_asm/run/assert-proved-entry.sh
       - formal/lean_sig_asm/run/capture_live_snapshot.py
       - formal/lean_sig_asm/run/linked_layout.py
-      - formal/Statement/**
-      - formal/tools/**
       - .github/actions/proved-assembly/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
+  schedule:
+    - cron: "0 3 * * *"
   # bindings-release-please.yml dispatches it on the release pull request, which GITHUB_TOKEN made.
   workflow_dispatch:
 
@@ -81,7 +80,7 @@ env:
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Only `main` saves the cargo and Zig caches (`save-if`, `use-cache`): a pull request's cache serves only that pull
@@ -89,14 +88,22 @@ concurrency:
 jobs:
   elf-verifier:
     name: Build Lean ELF verifiers
-    runs-on: ubuntu-latest
+    # On EF DevOps' self-hosted runners, as `sig-asm-proofs.yml`'s proofs: every Linux language job waits for this one.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted-ghr", "size-xl-x64"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
+      # As in `sig-asm-proofs.yml`: one Lean process per core passes the runner's memory.
+      - name: Bound the Lean processes
+        if: runner.environment == 'self-hosted'
+        run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
       - name: Forbid proof escapes and enforce statement/layering boundaries
         run: |
           python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
+      # The Lake build that `sig-asm-proofs.yml` saves from main, which builds these checkers among the rest. A restore
+      # finds an entry only if its paths and its key (or a `restore-keys` prefix) match the save's, so both are copied
+      # from there. This job saves none.
       - name: Restore the Lake build
         uses: actions/cache/restore@v4
         with:
@@ -105,9 +112,8 @@ jobs:
             formal/lean_sig_asm/.lake
             !formal/lean_sig_asm/.lake/packages/mathlib/.lake
             formal/Statement/.lake/build
-            formal/fast_fields/.lake/build
-          key: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-lean-sphincs-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml') }}-
+          key: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-${{ hashFiles('formal/elf/**/*.lean', 'formal/lean_sig_asm/**/*.lean', 'formal/lean_sig_asm/rustc/asm/**', 'formal/Statement/**/*.lean') }}
+          restore-keys: lake-sig-asm-${{ runner.os }}-${{ hashFiles('formal/elf/lean-toolchain', 'formal/elf/lake-manifest.json', 'formal/elf/lakefile.toml', 'formal/lean_sig_asm/lean-toolchain', 'formal/lean_sig_asm/lake-manifest.json', 'formal/lean_sig_asm/lakefile.toml', 'formal/Statement/lakefile.toml') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_sig_asm
@@ -125,8 +131,11 @@ jobs:
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
           if-no-files-found: error
 
+  # A pull request runs the Linux x86-64 platform of each binding; main, the nightly and the release pull request run
+  # every platform (each matrix's `pull_request: false` entries, and the Windows jobs).
   elf-verifier-aarch64:
     name: Build Lean ELF verifiers for AArch64 hosts
+    if: github.event_name != 'pull_request'
     uses: ./.github/workflows/linked-elf-checkers-aarch64.yml
 
   rust:
@@ -175,7 +184,7 @@ jobs:
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       - name: Check verified leanSPHINCS ELF (native .so, pure Lean)
         run: |
@@ -225,16 +234,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-15]
+        event: ["${{ github.event_name }}"]
+        os: [ubuntu-latest, macos-15, windows-latest, windows-11-arm]
         python: ["3.11", "3.12", "3.13", "3.14"]
-        # One row per Windows architecture keeps CI affordable; the release workflow tests every Windows wheel.
-        include:
-          - os: windows-latest
-            python: "3.14"
-            python_arch: x64
-          - os: windows-11-arm
-            python: "3.14"
-            python_arch: arm64
+        exclude:
+          # One row per Windows architecture keeps CI affordable; the release workflow tests every Windows wheel.
+          - { os: windows-latest, python: "3.11" }
+          - { os: windows-latest, python: "3.12" }
+          - { os: windows-latest, python: "3.13" }
+          - { os: windows-11-arm, python: "3.11" }
+          - { os: windows-11-arm, python: "3.12" }
+          - { os: windows-11-arm, python: "3.13" }
+          # A pull request: Linux, the oldest and the newest Python.
+          - { event: pull_request, os: macos-15 }
+          - { event: pull_request, os: windows-latest }
+          - { event: pull_request, os: windows-11-arm }
+          - { event: pull_request, python: "3.12" }
+          - { event: pull_request, python: "3.13" }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -246,7 +262,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-          architecture: ${{ matrix.python_arch }}
+          architecture: ${{ matrix.os == 'windows-11-arm' && 'arm64' || matrix.os == 'windows-latest' && 'x64' || '' }}
 
       - uses: astral-sh/setup-uv@v7
 
@@ -272,7 +288,7 @@ jobs:
 
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       - name: Check verified leanSPHINCS ELF (Python .so, pure Lean)
         if: runner.os == 'Linux'
@@ -339,6 +355,7 @@ jobs:
   # then loaded from the jar through the per-user cache by a fresh modular consumer.
   java-windows:
     name: Java 25 / Windows
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     defaults:
       run:
@@ -416,6 +433,7 @@ jobs:
   # build from the package: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships.
   dotnet-windows:
     name: .NET 10 / Windows
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     defaults:
       run:
@@ -482,7 +500,7 @@ jobs:
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       - name: Check verified leanSPHINCS ELF (Node .node, pure Lean)
         run: |
@@ -526,23 +544,30 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        event: ["${{ github.event_name }}"]
         platform:
           - runner: ubuntu-latest
             rust_targets: x86_64-unknown-linux-gnu
             target: x86_64-unknown-linux-gnu
             bundle_dir: x86_64-linux-gnu
+            pull_request: true
           - runner: ubuntu-latest
             rust_targets: aarch64-unknown-linux-gnu
             target: aarch64-unknown-linux-gnu
             bundle_dir: aarch64-linux-gnu
+            pull_request: false
           - runner: macos-15
             rust_targets: x86_64-apple-darwin aarch64-apple-darwin
             target: universal2-apple-darwin
             bundle_dir: universal-macos
+            pull_request: false
           - runner: ubuntu-latest
             rust_targets: x86_64-pc-windows-gnu
             target: x86_64-pc-windows-gnu
             bundle_dir: x86_64-windows-gnu
+            pull_request: false
+        exclude:
+          - { event: pull_request, platform: { pull_request: false } }
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -596,21 +621,30 @@ jobs:
   zig:
     name: Zig / ${{ matrix.platform.name }}
     needs: [native, elf-verifier, elf-verifier-aarch64]
+    # Each platform downloads only its own native archive: a platform whose `native` failed or never got a runner
+    # (macOS) fails at the download, and the others still run. A pull request skips the AArch64 checkers.
+    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.elf-verifier-aarch64.result) }}
     strategy:
       fail-fast: false
       matrix:
+        event: ["${{ github.event_name }}"]
         platform:
           - name: Linux x86_64
             runner: ubuntu-latest
             bundle_dir: x86_64-linux-gnu
             checker: x64
+            pull_request: true
           - name: Linux aarch64
             runner: ubuntu-24.04-arm
             bundle_dir: aarch64-linux-gnu
             checker: arm
+            pull_request: false
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
+            pull_request: false
+        exclude:
+          - { event: pull_request, platform: { pull_request: false } }
     runs-on: ${{ matrix.platform.runner }}
     steps:
       - uses: actions/checkout@v4
@@ -637,7 +671,7 @@ jobs:
 
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       # Checks and runs the ReleaseSafe test binary, the mode consumer-smoke.sh builds in. On x86_64
       # the Debug one links with Zig's own linker, whose GOT has no PT_GNU_RELRO, so the checker
@@ -669,22 +703,31 @@ jobs:
   nim:
     name: Nim / ${{ matrix.platform.name }}
     needs: [native, elf-verifier, elf-verifier-aarch64]
+    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.elf-verifier-aarch64.result) }}
     strategy:
       fail-fast: false
       matrix:
+        event: ["${{ github.event_name }}"]
         platform:
           - name: Linux x86_64
             runner: ubuntu-latest
             bundle_dir: x86_64-linux-gnu
             checker: x64
+            pull_request: true
           - name: Linux aarch64
             runner: ubuntu-24.04-arm
             bundle_dir: aarch64-linux-gnu
             checker: arm
+            pull_request: false
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
+            pull_request: false
+        exclude:
+          - { event: pull_request, platform: { pull_request: false } }
     runs-on: ${{ matrix.platform.runner }}
+    env:
+      NIM_VERSION: "2.2.12"
     steps:
       - uses: actions/checkout@v4
 
@@ -698,9 +741,21 @@ jobs:
         with:
           components: llvm-tools
 
-      - uses: jiro4989/setup-nim-action@v2
+      # `setup-nim-action` downloads Nim's release build only on x86-64 Linux and Windows, and builds the compiler from
+      # source elsewhere. AArch64 Linux has a release build: this step installs it, checked against its SHA-256.
+      - name: Install Nim's release build
+        if: runner.os == 'Linux' && runner.arch == 'ARM64'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/nim.tar.xz" "https://nim-lang.org/download/nim-$NIM_VERSION-linux_arm64.tar.xz"
+          echo "3dc04191af72a8310cf1c8ffb6f772cc3716fc5f264bc7c453ab4aecb4085221  $RUNNER_TEMP/nim.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/nim.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/nim-$NIM_VERSION/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.nimble/bin" >> "$GITHUB_PATH"
+
+      - if: runner.os != 'Linux' || runner.arch != 'ARM64'
+        uses: jiro4989/setup-nim-action@v2
         with:
-          nim-version: 2.2.12
+          nim-version: ${{ env.NIM_VERSION }}
           repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       # Builds and runs the tests under --mm:refc and --mm:orc, with the warning and hint checks in
@@ -717,7 +772,7 @@ jobs:
 
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       # The test task builds tests/test_lean_pq.nim into nimcache/, under --mm:orc last.
       - name: Check the test binary holds and enters the proved code
@@ -747,9 +802,11 @@ jobs:
   go:
     name: Go cgo / ${{ matrix.platform.name }}
     needs: [native, elf-verifier, elf-verifier-aarch64]
+    if: ${{ !cancelled() && needs.elf-verifier.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.elf-verifier-aarch64.result) }}
     strategy:
       fail-fast: false
       matrix:
+        event: ["${{ github.event_name }}"]
         platform:
           - name: Linux amd64
             runner: ubuntu-latest
@@ -758,6 +815,7 @@ jobs:
             checker: x64
             test_binary: /tmp/leanpq-amd64.test
             go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-amd64.test . && /tmp/leanpq-amd64.test
+            pull_request: true
           # go.mod's version is the oldest supported; the newest Go checks cgo linker inputs further.
           - name: Linux amd64 / latest Go
             runner: ubuntu-latest
@@ -767,6 +825,7 @@ jobs:
             checker: x64
             test_binary: /tmp/leanpq-amd64.test
             go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-amd64.test . && /tmp/leanpq-amd64.test
+            pull_request: false
           # cgo links with the runner's gcc.
           - name: Linux arm64
             runner: ubuntu-24.04-arm
@@ -775,17 +834,22 @@ jobs:
             checker: arm
             test_binary: /tmp/leanpq-arm64.test
             go_test_command: go test -c -ldflags='-linkmode=external -extldflags=-Wl,--no-relax' -o /tmp/leanpq-arm64.test . && /tmp/leanpq-arm64.test
+            pull_request: false
           - name: macOS universal
             runner: macos-15
             bundle_dir: universal-macos
             go_dir: darwin_universal
             go_test_command: go test ./...
+            pull_request: false
           # cgo links with the runner's MinGW-w64 gcc.
           - name: Windows amd64
             runner: windows-latest
             bundle_dir: x86_64-windows-gnu
             go_dir: windows_amd64
             go_test_command: go test ./...
+            pull_request: false
+        exclude:
+          - { event: pull_request, platform: { pull_request: false } }
     runs-on: ${{ matrix.platform.runner }}
     defaults:
       run:
@@ -820,7 +884,7 @@ jobs:
 
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
       - name: Check the test binary holds and enters the proved code
         if: runner.os == 'Linux'
@@ -831,3 +895,23 @@ jobs:
         env:
           TEST_BINARY: ${{ matrix.platform.test_binary }}
         working-directory: bindings/go
+
+  nightly-failure:
+    needs: [ elf-verifier, elf-verifier-aarch64, rust, test, java, java-windows, dotnet, dotnet-windows, node, native,
+             zig, nim, go ]
+    if: ${{ always() && github.event_name == 'schedule' && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Report the failure
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Nightly CI failed: $GITHUB_WORKFLOW"
+          issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title \
+            --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [ -n "$issue" ]; then gh issue comment "$issue" --body "$GITHUB_WORKFLOW: $RUN"
+          else gh issue create --title "$title" --body "$GITHUB_WORKFLOW: $RUN"; fi
