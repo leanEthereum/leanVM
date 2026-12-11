@@ -29,3 +29,19 @@ open NativeRustcArm.Loader
 /-- info: 'NativeRustcArm.Loader.strictCodeOk_of_slices' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms strictCodeOk_of_slices
+
+/-- info: 'NativeRustcArm.Loader.table_of_strictRodataOk' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms table_of_strictRodataOk
+
+/-- info: 'NativeRustcArm.Loader.strictRodataOk_of_verifyArmElf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms strictRodataOk_of_verifyArmElf
+
+/-- info: 'NativeRustcArm.Loader.strictFileOk_of_verifyArmElf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms strictFileOk_of_verifyArmElf
+
+/-- info: 'NativeRustcArm.Loader.strictRodataOk_of_slices' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms strictRodataOk_of_slices

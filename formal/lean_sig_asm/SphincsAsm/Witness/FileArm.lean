@@ -8,17 +8,24 @@ public import SphincsAsm.FileArm
 # Non-vacuity witness for the file statement of AArch64 `sphincs_verify`
 
 `elfBytes` (`SphincsAsm.Witness.BytesArm.Elf`) is the whole of the static AArch64 link of
-`sphincs_verify` whose functions `SphincsAsm.Witness.BytesArm` checks. `headers` has the Lean kernel read the
-type and the program headers from the start of those bytes, and the kernel checks that `file`, those bytes
-with those headers, is a static executable with disjoint segments that
-holds, at each function's address in an executable segment that is not writable, the bytes that the
-witness of `SphincsAsm.Witness.BytesArm` matched in the kernel. So the hypotheses of
+`sphincs_verify` whose functions `SphincsAsm.Witness.BytesArm` checks. `headers` has the Lean kernel
+read the type, the machine and the program headers from the start of those bytes, and the kernel
+checks that `file`, those bytes with those headers, is a static executable with disjoint segments
+that holds, at each function's address in an executable segment that is not writable, the bytes
+that the witness of `SphincsAsm.Witness.BytesArm` matched in the kernel, and, at each table's
+address in a readable segment that is not writable, the bytes of the table. So the hypotheses of
 `FileVerifyConfined` hold together on this file (`hypotheses_hold_together`), and
-`verifyConfinedBytesOn` is the contract on its loaded memory.
+`verifyConfinedFileOn` is the contract on its loaded memory.
 
-The kernel does not run `checkLinkedElfArm` or `strictCodeOk` on the file as one computation: that
-is too slow. It checks that the file holds the witness's bytes, and `strictCodeOk` follows from the
-witness's chunked matches (`Loader.strictCodeOk_of_slices`).
+The kernel does not run `checkLinkedElfArm` or `strictFileOk` on the file as one computation: that
+is too slow. It checks that the file holds the witness's bytes and the tables, and `strictFileOk`
+follows from the witness's chunked matches (`Loader.strictCodeOk_of_slices`) and the tables' slices
+(`Loader.strictRodataOk_of_slices`).
+
+This file is written by hand, and it holds values of this one link: the headers `ehdr` and `phdrs`,
+the read-only segment `roSeg`, and the size of `elfGap0`. `run/bytes_arm_witness.py` writes
+`BytesArm/Layout.lean`, `BytesArm/Elf.lean` and the files `BytesArm/F*`; after it runs on a new
+link, the values here are the ones to bring in step (`formal-sig-asm-repair`).
 -/
 
 public section
@@ -56,20 +63,26 @@ def phdrAt (bs : ByteArray) (i : Nat) : Option Phdr := do
 
 set_option maxRecDepth 1000000 in
 /-- The kernel reads the headers from `elfGap0`, the first 1708 bytes of the file: the type
-(`e_type` at 16) is `ET_EXEC`, the program header table (`e_phoff` at 32) is at 64 with 6 entries
+(`e_type` at 16) is `ET_EXEC`, the machine (`e_machine` at 18) is `EM_AARCH64`, the program header
+table (`e_phoff` at 32) is at 64 with 6 entries
 (`e_phnum` at 56) of 56 bytes (`e_phentsize` at 54), and the entries are `phdrs`. The kernel cannot
 run the parser (`parseEhdr` does not reduce in it), so this reads the fields at their offsets in the
 ELF64 layout. -/
 theorem headers :
-    elfGap0.size = 1708 ∧ readU16LE elfGap0 16 = some ET_EXEC ∧ readU64LE elfGap0 32 = some 64 ∧
+    elfGap0.size = 1708 ∧ readU16LE elfGap0 16 = some ET_EXEC ∧
+      readU16LE elfGap0 18 = some EM_AARCH64 ∧ readU64LE elfGap0 32 = some 64 ∧
       readU16LE elfGap0 54 = some 56 ∧ readU16LE elfGap0 56 = some 6 ∧
       (List.range 6).map (phdrAt elfGap0) = phdrs.map some := by
   decide +kernel
 
-/-- The file: the bytes of the ELF, with the type and the program headers that the kernel reads
-from their first 1708 bytes (`headers`), and no section header, symbol or relocation. It is not
-`parse elfBytes`, which the kernel cannot run: `run-bytes-arm` runs the parser and the checks of
-`FileVerifyConfined` on the file itself. -/
+/-- The file: the bytes of the ELF, with the type, the machine and the program headers that the
+kernel reads from their first 1708 bytes (`headers`), and no section header, symbol or relocation.
+It is not `parse elfBytes`, which the kernel cannot run, and no ELF parses to it: the linked file
+has section headers and a symbol table, which no check of `FileVerifyConfined` reads. That it has
+no relocation (`relas := []`) is stated here, not read from the bytes: the parser takes relocations
+from `PT_DYNAMIC`, and `phdrs` has none. The other fields of `ehdr` are those of the file and no
+check reads them. `run-bytes-arm` runs the parser and the checks of `FileVerifyConfined` on the
+file itself. -/
 def file : File :=
   { bytes := elfBytes, ehdr := ehdr, phdrs := phdrs,
     shdrs := [], symtab := [], dynsym := [], relas := [] }
@@ -191,23 +204,80 @@ private theorem zip_eq : closedSpec.codeFns.zip lay.codeAddrs =
      ((closedSpec.codeFns[8]!.1, Sphincs.TreeFold.code), treeAddr)] := by
   rfl
 
+/-- The read-only segment of the file, which holds the three tables. -/
+def roSeg : Phdr := ⟨1, 4, 0, 0x200000, 1624, 1624⟩
+
+/-- A slice of a byte array is the slice of what the array is extended to. -/
+private theorem sliceBytes_prefix (pre post : ByteArray) (off len : Nat)
+    (h : off + len ≤ pre.size) : sliceBytes (pre ++ post) off len = sliceBytes pre off len := by
+  have h' : off + len ≤ (pre ++ post).size := by
+    simp only [ByteArray.size_append]
+    omega
+  simp only [sliceBytes, h, h', ↓reduceIte, Option.some.injEq]
+  rw [ByteArray.extract_append]
+  simp [show off - pre.size = 0 by omega, show off + len - pre.size = 0 by omega]
+
+/-- The file starts with `elfGap0`. -/
+private theorem elf_prefix : elfBytes = elfGap0 ++ (BytesArm.memcpyBytes ++ memcpyPost) := by
+  simp only [elfBytes, memcpyPost, ByteArray.append_assoc]
+
+/-- The file holds a table at `va`, in its read-only segment: the segment of the table's bytes is
+`roSeg`, and the kernel reads the table from `elfGap0` at the table's offset in the file. -/
+private theorem table_file {va len : Nat} {bs : List UInt8} (hlen : bs.length = len)
+    (hseg : file.findLoadSegment va len = some roSeg ∧ file.isReadOnly va len = true)
+    (hoff : (va - 0x200000) + len ≤ 1708)
+    (hsl : (sliceBytes elfGap0 (va - 0x200000) len).map (·.data.toList) = some bs) :
+    file.isReadOnly va bs.length = true ∧
+      ∃ slice, file.vaddrToSlice va bs.length = some slice ∧ slice.data.toList = bs := by
+  rw [hlen]
+  obtain ⟨slice, hs, hl⟩ := Option.map_eq_some_iff.mp hsl
+  refine ⟨hseg.2, slice, ?_, hl⟩
+  simp only [File.vaddrToSlice, hseg.1]
+  change sliceBytes elfBytes (0 + (va - 0x200000)) len = some slice
+  rw [Nat.zero_add, elf_prefix, sliceBytes_prefix _ _ _ _ (by rw [headers.1]; exact hoff)]
+  exact hs
+
+private theorem tables_len :
+    roundConstsBytes.length = 192 ∧ oneByteBytes.length = 1 ∧ frameBytes.length = 42 := by
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+private theorem tables_seg :
+    (file.findLoadSegment 2097736 192 = some roSeg ∧ file.isReadOnly 2097736 192 = true) ∧
+    (file.findLoadSegment 2098019 1 = some roSeg ∧ file.isReadOnly 2098019 1 = true) ∧
+    (file.findLoadSegment 2097977 42 = some roSeg ∧ file.isReadOnly 2097977 42 = true) := by
+  decide +kernel
+
+set_option maxRecDepth 1000000 in
+/-- The kernel reads the three tables from `elfGap0` at their offsets in the file. -/
+private theorem tables_slice :
+    (sliceBytes elfGap0 (2097736 - 0x200000) 192).map (·.data.toList) = some roundConstsBytes ∧
+    (sliceBytes elfGap0 (2098019 - 0x200000) 1).map (·.data.toList) = some oneByteBytes ∧
+    (sliceBytes elfGap0 (2097977 - 0x200000) 42).map (·.data.toList) = some frameBytes := by
+  decide +kernel
+
+/-- **The file holds the tables**: it passes `strictRodataOk` for `closedSpec` at `lay`. -/
+theorem file_rodataOk : strictRodataOk closedSpec file lay = true := by
+  refine strictRodataOk_of_slices fun p hp => ?_
+  have hz : closedSpec.rodataSecs.zip lay.rodataAddrs =
+      ((NativeRustcArm.roundConstantsLabel, roundConstsBytes), 2097736) ::
+        ((NativeRustcArm.oneByteLabel, oneByteBytes), 2098019) ::
+        ((NativeRustcArm.frameLabel, frameBytes), 2097977) ::
+        (NativeRustcArm.deadLabels.map fun l => (l, ([] : List UInt8))).zip
+          [2174720, 2174732, 2097928, 2246136, 2246160, 2246184] := by
+    rfl
+  rw [hz] at hp
+  simp only [List.mem_cons] at hp
+  rcases hp with rfl | rfl | rfl | hp
+  · exact .inr (table_file tables_len.1 tables_seg.1 (by decide) tables_slice.1)
+  · exact .inr (table_file tables_len.2.1 tables_seg.2.1 (by decide) tables_slice.2.1)
+  · exact .inr (table_file tables_len.2.2 tables_seg.2.2 (by decide) tables_slice.2.2)
+  · obtain ⟨l, -, hl⟩ := List.mem_map.mp (List.of_mem_zip hp).1
+    exact .inl (by rw [← hl])
+
 set_option maxRecDepth 100000 in
-/-- **The hypotheses of `FileVerifyConfined` hold together on a linked file.** `file`, the bytes
-and the headers of a static AArch64 link of `sphincs_verify`, is a static executable that passes
-`strictCodeOk` for `closedSpec` at `lay`, and a concrete entry state meets every hypothesis of
-`VerifyConfinedBytesOn` on the host of `lay`. -/
-theorem hypotheses_hold_together :
-    isStaticExec file = true ∧ strictCodeOk closedSpec file lay = true ∧
-      ∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
-          (sigBytes : Vector UInt8 sigSize) (s : MachineData),
-        RetOutside s verifyCodes ∧ StackOk s sphincsStackSize ∧
-        ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s sphincsStackSize ∧
-        ReadOnlyBuf s.dmem oneByteAddr oneByteBytes s sphincsStackSize ∧
-        ReadOnlyBuf s.dmem frameAddr frameBytes s sphincsStackSize ∧
-        ReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s sphincsStackSize ∧
-        ReadOnlyBuf s.dmem s.regs.X1.toBitVec msgBytes.toList s sphincsStackSize ∧
-        ReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s sphincsStackSize := by
-  refine ⟨file_static.1, ?_, SphincsAsm.Witness.BytesArm.hypotheses_hold_together.2.2.2⟩
+/-- **The file holds the functions**: it passes `strictCodeOk` for `closedSpec` at `lay`. -/
+theorem file_codeOk : strictCodeOk closedSpec file lay = true := by
   refine strictCodeOk_of_slices file_static.2 lay_structuralOk ?_
   rw [zip_eq]
   intro p hpm
@@ -250,6 +320,27 @@ theorem hypotheses_hold_together :
     rw [tree_count] at h1 h2
     exact ⟨h1, treeBytes, h2, tree_ok⟩
 
+/-- **The hypotheses of `FileVerifyConfined` hold together on a linked file.** `file`, the bytes
+and the headers of a static AArch64 link of `sphincs_verify`, is a static executable that passes
+`strictFileOk` for `closedSpec` at `lay`, and a concrete entry state meets every hypothesis of
+`VerifyConfinedFileOn` on the host of `lay`: its data memory holds the bytes of the loaded file on
+the three tables. -/
+theorem hypotheses_hold_together :
+    isStaticExec file = true ∧ strictFileOk closedSpec file lay = true ∧
+      ∃ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize)
+          (sigBytes : Vector UInt8 sigSize) (s : MachineData),
+        RetOutside s verifyCodes ∧ StackOk s sphincsStackSize ∧
+        TablesFromFile file lay s ∧
+        ReadOnlyBuf s.dmem s.regs.X0.toBitVec pkBytes.toList s sphincsStackSize ∧
+        ReadOnlyBuf s.dmem s.regs.X1.toBitVec msgBytes.toList s sphincsStackSize ∧
+        ReadOnlyBuf s.dmem s.regs.X2.toBitVec sigBytes.toList s sphincsStackSize := by
+  have hfile : strictFileOk closedSpec file lay = true :=
+    strictFileOk_iff.mpr ⟨file_codeOk, file_rodataOk⟩
+  obtain ⟨pk, msg, sig, s, h1, h2, h3, h4, h5, h6, h7, h8⟩ :=
+    SphincsAsm.Witness.BytesArm.hypotheses_hold_together.2.2.2
+  exact ⟨file_static.1, hfile, pk, msg, sig, s, h1, h2,
+    (SphincsAsm.FileArm.tablesFromFile_iff lay_structuralOk hfile).mpr ⟨h3, h4, h5⟩, h6, h7, h8⟩
+
 /-- **The loader's memory is the witness's code on the nine functions.** At every address of each
 function, the memory of the loaded file (`loadMem file`) holds the byte that the code memory `code`
 of `SphincsAsm.Witness.BytesArm` holds, which is the byte the kernel matched. -/
@@ -269,12 +360,13 @@ theorem loadMem_eq_code :
   · exact (holds_of_slice file_static.2 wots_file i hi).trans (wots_holds i hi).symm
   · exact (holds_of_slice file_static.2 tree_file i hi).trans (tree_holds i hi).symm
 
-/-- **The contract of `sphincs_verify` on the loaded file**: every run of the byte machine over the
-memory of the loaded file, from the entry of `sphincs_verify`, returns the verdict of
+/-- **The contract of `sphincs_verify` on the loaded file**: from an entry state whose data memory
+holds the file's bytes on the three tables, every run of the byte machine over the memory of the
+loaded file, from the entry of `sphincs_verify`, returns the verdict of
 `Sphincs.verifyWithKeccak`. -/
-theorem verifyConfinedBytesOn : VerifyConfinedBytesOn (loadMem file) := by
-  obtain ⟨hstatic, hcode, -⟩ := hypotheses_hold_together
-  exact (SphincsAsm.FileArm.fileVerifyConfined file lay lay_structuralOk hstatic hcode).2.2.2.2
+theorem verifyConfinedFileOn : VerifyConfinedFileOn file lay := by
+  obtain ⟨hstatic, hfile, -⟩ := hypotheses_hold_together
+  exact (SphincsAsm.FileArm.fileVerifyConfined file lay lay_structuralOk hstatic hfile).2.2.2.2
 
 end SphincsAsm.Witness.FileArm
 
@@ -284,9 +376,9 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms SphincsAsm.Witness.FileArm.hypotheses_hold_together
 
-/-- info: 'SphincsAsm.Witness.FileArm.verifyConfinedBytesOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'SphincsAsm.Witness.FileArm.verifyConfinedFileOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms SphincsAsm.Witness.FileArm.verifyConfinedBytesOn
+#print axioms SphincsAsm.Witness.FileArm.verifyConfinedFileOn
 
 /-- info: 'SphincsAsm.Witness.FileArm.loadMem_eq_code' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in

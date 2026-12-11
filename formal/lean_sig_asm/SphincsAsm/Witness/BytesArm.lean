@@ -16,8 +16,13 @@ public import SphincsAsm.Witness.Mem
 
 `lay` (`SphincsAsm.Witness.BytesArm.Layout`) is the layout of a static AArch64 link of
 `sphincs_verify` (the pinned `rustc/asm/signatures-aarch64.s`, assembled and linked with `rust-lld
---no-relax` as `run/empirical-check.sh` does; `run/bytes_arm_witness.py` wrote the files `Layout` and
-`F0` to `F8` from it), and `code` is the code memory that holds the bytes of that file's nine functions
+--no-relax` as `run/empirical-check.sh` does; `run/bytes_arm_witness.py` wrote the files `Layout`,
+`Elf` and `F0` to `F8` from it). The linked file is not in the repository: its bytes are `elfBytes`
+(`BytesArm.Elf`), and its hash is in `run/enc_objdump_arm.report.txt`. The bytes outside the loaded
+segments depend on the versions of `clang` and `rust-lld`, so the same steps on another machine may
+give another file; `run/empirical-check.sh` runs the checks of this witness, compiled, on the link
+it makes (`run-bytes-arm`). This file is written by hand, and the three table addresses in it are
+those of `lay`. `code` is the code memory that holds the bytes of that file's nine functions
 at their addresses. `loaded` shows that `code` is loaded in the sense of `ByteMachine.Loaded`: the
 Lean kernel runs `matchArmProgram`'s checks on every instruction of the file (in chunks, files
 `F0` to `F8`). `hypotheses_hold_together` adds a concrete entry state that meets every hypothesis of

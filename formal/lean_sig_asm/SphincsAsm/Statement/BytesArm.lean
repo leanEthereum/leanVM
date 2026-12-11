@@ -36,18 +36,27 @@ def closedSpec : ArmElfSpec :=
       NativeRustcArm.deadLabels.map fun l => (l, [])
     allowExt := fun _ => false }
 
+/-- The three tables `sphincs_verify` reads are in the data memory of the entry state `s`: each is a
+read-only buffer at its label's address, apart from the stack of `sphincs_verify`. These are the
+table hypotheses of `VerifyConfinedOn`. They are assumed of the entry state: nothing here says
+where the bytes come from. -/
+def TablesInMemory [NativeRustcArm.Host] (s : MachineData) : Prop :=
+  ReadOnlyBuf s.dmem roundConstsAddr roundConstsBytes s sphincsStackSize ∧
+  ReadOnlyBuf s.dmem oneByteAddr oneByteBytes s sphincsStackSize ∧
+  ReadOnlyBuf s.dmem frameAddr frameBytes s sphincsStackSize
+
 /-- `VerifyConfinedOn` on a machine over the code memory `code`: the hypotheses and the
 postcondition of `VerifyConfinedOn`, with every run of the machine (`Run post s`: every run from
-`s` reaches `post`) in place of every run of the host, and the code memory unchanged at the end. -/
+`s` reaches `post`) in place of every run of the host, and the code memory unchanged at the end.
+`Tables` is the hypothesis on the entry state about the three tables: `TablesInMemory` gives the
+table hypotheses of `VerifyConfinedOn`. -/
 def VerifyConfinedRunOn (Run : @Post ByteMachine.State → ByteMachine.State → Prop) (code : CodeMem)
-    [NativeRustcArm.Host] : Prop :=
+    (Tables : MachineData → Prop) [NativeRustcArm.Host] : Prop :=
   ∀ (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData),
     RetOutside initState verifyCodes →
     StackOk initState sphincsStackSize →
-    ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState sphincsStackSize →
-    ReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState sphincsStackSize →
-    ReadOnlyBuf initState.dmem frameAddr frameBytes initState sphincsStackSize →
+    Tables initState →
     ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState sphincsStackSize →
     ReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState sphincsStackSize →
     ReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState sphincsStackSize →
@@ -70,15 +79,19 @@ def VerifyConfinedRunOn (Run : @Post ByteMachine.State → ByteMachine.State →
       ⟨code, ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩⟩
 
 /-- `VerifyConfinedRunOn` for the byte machine of `Elf.Arm.ByteMachine`, which decodes with
-`decodeArmWord`. -/
+`decodeArmWord`, with the tables assumed in the data memory of the entry state. -/
 def VerifyConfinedBytesOn (code : CodeMem) [NativeRustcArm.Host] : Prop :=
-  VerifyConfinedRunOn ByteMachine.Run code
+  VerifyConfinedRunOn ByteMachine.Run code TablesInMemory
 
 /-- **The contract of `sphincs_verify` on the byte machine.** Let `lay` be a layout that passes the
 structural checks for `closedSpec`, and `code` a code memory that holds, at the address `lay` gives
 each of the nine functions, bytes that `matchArmProgram` accepts for it under the label table of
 `lay`. Then the three tables and the entry of `sphincs_verify` are at their addresses in `lay`, and
 `VerifyConfinedBytesOn code` holds.
+
+The code memory is any that holds the accepted bytes, so the statement is about code alone: the
+three tables are hypotheses on the data memory of the entry state (`TablesInMemory`).
+`SphincsAsm.Statement.FileArm.FileVerifyConfined` takes them from a file.
 
 The `Host` of the statement gives the labels their addresses (`roundConstsAddr`, the entry, and the
 code ranges of `RetOutside`); the machine that runs is the byte machine, over `code`. -/

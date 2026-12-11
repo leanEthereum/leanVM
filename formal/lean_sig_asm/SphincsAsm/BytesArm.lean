@@ -61,7 +61,7 @@ theorem loadedVerifyConfined : LoadedVerifyConfined := by
       rfl
     rw [Placed.label hpl h0, Nat.add_zero, haddr, hca]
     rfl
-  · intro pk msg sig init h1 h2 h3 h4 h5 h6 h7 h8
+  · intro pk msg sig init h1 h2 ⟨h3, h4, h5⟩ h6 h7 h8
     obtain ⟨hmem, hev⟩ := hconf pk msg sig init h1 h2 h3 h4 h5 h6 h7 h8
     exact ⟨hmem, run_of_loaded closedSpec lay hst closedSpec_symbolic hload hev⟩
 

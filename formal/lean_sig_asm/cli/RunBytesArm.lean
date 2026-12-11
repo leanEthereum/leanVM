@@ -14,12 +14,17 @@ Before it runs, the executor checks, on this file, the hypotheses of
 `SphincsAsm.Statement.FileArm.FileVerifyConfined`: the file parses and is a static executable
 (`Loader.isStaticExec`); it finds a layout with `checkLinkedElfArm`, gives each label of
 `NativeRustcArm.deadLabels` the address the code refers to (`scanArmRefs`), and checks
-`Loader.strictCodeOk closedSpec` at that layout. It also checks the side condition of
+`Loader.strictFileOk closedSpec` at that layout (`strictCodeOk` and `strictRodataOk`). The addresses
+of those labels come from the code's own references, so for them the check is that the references
+agree with each other. It also checks the side condition of
 `ByteMachine.run_of_loaded` (`symbolicTargets`), which is a theorem for `closedSpec`.
 
 It then runs `sphincs_verify` from its entry on the leanSPHINCS known answer, which must return 1,
 on the known answer with one bit of the signature flipped, which must return 0, and with `--rejects`
-on each case of `known_answer_rejects.hex`, which must return 0.
+on each case of `known_answer_rejects.hex`, which must return 0. The data memory of a run holds the
+three tables as the file holds them (`TablesFromFile`). A run resolves each undefined value to a
+fixed one, and it checks the returned `X0`, the stack pointer and the callee-saved registers, not
+the memory the contract says is unchanged.
 -/
 
 namespace RunBytesArm
@@ -49,12 +54,14 @@ def closeLayout (elf : File) (lay : ArmElfLayout) : Except String ArmElfLayout :
 /-- The executable form of the hypotheses of `FileVerifyConfined` on `elf` and `lay`. -/
 def checkLoaded (elf : File) (lay : ArmElfLayout) : Except String Unit := do
   if !isStaticExec elf then
-    throw "the file is not a static executable (ET_EXEC, no PT_INTERP, no PT_DYNAMIC, no relocation)"
+    throw "the file is not a static AArch64 executable (ET_EXEC, EM_AARCH64, no PT_INTERP, no PT_DYNAMIC, no relocation)"
   for (va, prog) in lay.placedFns closedSpec do
     if !symbolicTargets prog then
       throw s!"the function at {hexNat va} has a literal PC-relative operand"
   if !strictCodeOk closedSpec elf lay then
     throw "the file fails strictCodeOk for the closed specification at the closed layout"
+  if !strictRodataOk closedSpec elf lay then
+    throw "the file fails strictRodataOk for the closed specification at the closed layout"
 
 def hexDigit (c : Char) : Option Nat :=
   if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
@@ -159,7 +166,7 @@ def run (elfPath cratesDir : String) (rejects : Bool) : IO UInt32 := do
     | .ok r => pure r
     | .error e => IO.eprintln s!"FAIL: {e}"; return 1
   IO.println s!"layout: code {lay.codeAddrs.map hexNat}, tables and dead labels {lay.rodataAddrs.map hexNat}"
-  IO.println "OK the file is a static executable and passes strictCodeOk for the closed specification; the code memory is the loader model of the file"
+  IO.println "OK the file is a static executable and passes strictFileOk for the closed specification; the code memory is the loader model of the file"
   let code := loadMem elf
   let some entry := lay.codeAddrs[0]? | do IO.eprintln "FAIL: no entry"; return 1
   let mut tables : List (UInt64 × Array UInt8) := []

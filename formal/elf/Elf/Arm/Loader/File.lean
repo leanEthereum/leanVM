@@ -127,6 +127,56 @@ public theorem loaded_of_strictCodeOk {spec : ArmElfSpec} {f : File} {lay : ArmE
     | ok u => rfl
     | error e => simp [hm, Except.isOk, Except.toBool] at hp'
 
+/-- **A file that passes `strictRodataOk` holds its tables.** In a file with disjoint segments, the
+memory of the loaded file holds each table of `spec` that has a byte at its address in `lay`, and
+the table does not wrap around the address space. -/
+public theorem table_of_strictRodataOk {spec : ArmElfSpec} {f : File} {lay : ArmElfLayout}
+    (hd : f.loadSegmentsDisjoint AARCH64_PAGE_SIZE = true) (h : strictRodataOk spec f lay = true)
+    {lbl : Label} {bs : List UInt8} {va : Nat}
+    (hp : ((lbl, bs), va) ∈ spec.rodataSecs.zip lay.rodataAddrs) (hne : bs ≠ []) :
+    (∀ i (hi : i < bs.length), loadMem f (va + i) = some bs[i]) ∧ va + bs.length ≤ 2 ^ 64 := by
+  simp only [strictRodataOk, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true] at h
+  rcases h _ hp with he | ⟨hro, hsl⟩
+  · exact absurd (List.isEmpty_iff.mp he) hne
+  · cases hs : f.vaddrToSlice va bs.length with
+    | none => simp [hs] at hsl
+    | some slice =>
+      simp only [hs, beq_iff_eq] at hsl
+      subst hsl
+      have hholds := holds_of_slice hd hs
+      refine ⟨fun i hi => ?_, ?_⟩
+      · have hi' : i < slice.size := by simpa using hi
+        rw [hholds i hi']
+        simp only [ByteArray.get, Array.getElem_toList]
+      · have hlen : slice.data.toList.length = slice.size := Array.length_toList
+        rw [hlen]
+        unfold File.vaddrToSlice at hs
+        cases hfind : f.findLoadSegment va slice.size with
+        | none => simp [hfind] at hs
+        | some p =>
+          unfold File.findLoadSegment at hfind
+          have hmem := List.mem_of_find?_eq_some hfind
+          have hpred := List.find?_some hfind
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at hpred
+          have hfm := seg_bounds hd hmem
+          simp only [File.loadSegmentsDisjoint, Bool.and_eq_true, List.all_eq_true,
+            decide_eq_true_eq] at hd
+          have hup := (hd.1 p hmem).2
+          simp only [pageAlignUp, AARCH64_PAGE_SIZE] at hup
+          omega
+
+/-- A file that passes `strictFileOk` passes `strictCodeOk` and `strictRodataOk`. -/
+public theorem strictFileOk_iff {spec : ArmElfSpec} {f : File} {lay : ArmElfLayout} :
+    strictFileOk spec f lay = true ↔
+      strictCodeOk spec f lay = true ∧ strictRodataOk spec f lay = true := by
+  simp only [strictFileOk, Bool.and_eq_true]
+
+/-- The segments of a file that passes `strictCodeOk` are disjoint. -/
+public theorem disjoint_of_strictCodeOk {spec : ArmElfSpec} {f : File} {lay : ArmElfLayout}
+    (h : strictCodeOk spec f lay = true) : f.loadSegmentsDisjoint AARCH64_PAGE_SIZE = true := by
+  simp only [strictCodeOk, Bool.and_eq_true] at h
+  exact h.1.1
+
 /-- The layout of a file that passes `strictCodeOk` passes the structural checks. -/
 public theorem structuralOk_of_strictCodeOk {spec : ArmElfSpec} {f : File} {lay : ArmElfLayout}
     (h : strictCodeOk spec f lay = true) : lay.structuralOk spec = true := by
@@ -225,6 +275,74 @@ public theorem strictCodeOk_of_verifyArmElf {spec : ArmElfSpec} {elfBytes : Byte
         rfl
     · cases hb
 
+/-- **The checker's `.rodata` checks give `strictRodataOk`.** If `verifyArmElf` accepts a layout for
+a specification, then the file parses and passes `strictRodataOk`. -/
+public theorem strictRodataOk_of_verifyArmElf {spec : ArmElfSpec} {elfBytes : ByteArray}
+    {lay : ArmElfLayout} (hok : verifyArmElf spec elfBytes lay false = .ok ()) :
+    ∃ f, parse elfBytes = .ok f ∧ strictRodataOk spec f lay = true := by
+  have h := verifyArmElf_bytes hok
+  unfold verifyArmElfBytes at h
+  simp only [bind, Except.bind, throw, throwThe, MonadExceptOf.throw, pure, Except.pure] at h
+  cases hp : parse elfBytes with
+  | error e => simp [hp] at h
+  | ok f =>
+    refine ⟨f, rfl, ?_⟩
+    simp only [hp] at h
+    split at h
+    · cases h
+    split at h
+    · cases h
+    split at h
+    · cases h
+    split at h
+    · cases h
+    split at h
+    · cases h
+    split at h
+    · cases h
+    rename_i v hro
+    have hbody := forIn_ok_mem (by
+      intro a r hr
+      split at hr
+      · cases hr
+      split at hr
+      · cases hr
+      split at hr
+      · split at hr
+        · cases hr
+        · cases hr; rfl
+      · cases hr) _ _ hro
+    simp only [strictRodataOk, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true]
+    intro x hx
+    have hb := hbody x hx
+    split at hb
+    · cases hb
+    rename_i hread
+    split at hb
+    · cases hb
+    refine .inr ⟨by simpa using hread, ?_⟩
+    split at hb
+    · rename_i slice hs
+      rw [hs]
+      split at hb
+      · cases hb
+      · rename_i hne
+        simpa using hne
+    · cases hb
+
+/-- **The checker's byte checks give `strictFileOk`.** If `verifyArmElf` accepts a layout for a
+specification that lets no label stay unresolved, with no relaxed `ADRP` pair, then the file parses
+and passes `strictFileOk`. -/
+public theorem strictFileOk_of_verifyArmElf {spec : ArmElfSpec} {elfBytes : ByteArray}
+    {lay : ArmElfLayout} (hext : spec.allowExt = fun _ => false)
+    (hok : verifyArmElf spec elfBytes lay false = .ok ()) :
+    ∃ f, parse elfBytes = .ok f ∧ strictFileOk spec f lay = true := by
+  obtain ⟨f, hp, hc⟩ := strictCodeOk_of_verifyArmElf hext hok
+  obtain ⟨f', hp', hr⟩ := strictRodataOk_of_verifyArmElf hok
+  rw [hp] at hp'
+  cases hp'
+  exact ⟨f, hp, strictFileOk_iff.mpr ⟨hc, hr⟩⟩
+
 /-- **The file theorem.** If `checkLinkedElfArm` accepts a file for a specification that lets no
 label stay unresolved, with no relaxed `ADRP` pair, then the memory of the loaded file holds, at the
 address the layout gives each function, bytes that `matchArmProgram` accepts for it under the label
@@ -260,6 +378,19 @@ public theorem strictCodeOk_of_slices {spec : ArmElfSpec} {f : File} {lay : ArmE
     false).isOk = true
   rw [hm]
   rfl
+
+/-- `strictRodataOk` from its parts: for a table whose bytes are known, it is enough that the file
+holds those bytes at the table's address, in a readable segment that is not writable. -/
+public theorem strictRodataOk_of_slices {spec : ArmElfSpec} {f : File} {lay : ArmElfLayout}
+    (h : ∀ p ∈ spec.rodataSecs.zip lay.rodataAddrs, p.1.2 = [] ∨
+      (f.isReadOnly p.2 p.1.2.length = true ∧
+        ∃ slice, f.vaddrToSlice p.2 p.1.2.length = some slice ∧ slice.data.toList = p.1.2)) :
+    strictRodataOk spec f lay = true := by
+  simp only [strictRodataOk, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true]
+  intro p hp
+  rcases h p hp with he | ⟨hro, slice, hs, hl⟩
+  · exact .inl (by simp [he])
+  · exact .inr ⟨hro, by simp [hs, hl]⟩
 
 /-- A parsed file holds the bytes it was parsed from. -/
 public theorem parse_bytes {bs : ByteArray} {f : File} (h : parse bs = .ok f) : f.bytes = bs := by

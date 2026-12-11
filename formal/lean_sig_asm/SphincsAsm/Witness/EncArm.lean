@@ -16,8 +16,8 @@ public import SphincsAsm.EncArm
   `SphincsAsm.Witness.BytesArm` (`matchArmStrict_of_chunks`), and `decodeArmWord_sound` turns each
   decoded instruction into the one the word encodes. `SphincsAsm.Witness.EncArmWords` checks every
   one of these words against a constructor of `Encodes` without the decoder.
-- `verifyConfinedEncOn`: the contract of `sphincs_verify` on the machine that decodes by `Encodes`,
-  over the memory of the loaded file.
+- `verifyConfinedFileEncOn`: the contract of `sphincs_verify` on the machine that decodes by
+  `Encodes`, over the memory of the loaded file, with the three tables taken from the file.
 -/
 
 public section
@@ -85,11 +85,12 @@ theorem tree_encodes : EncodesProgram treeBytes treeAddr Sphincs.TreeFold.code :
   EncMachine.encodes_of_match tree_ok
 
 /-- **The contract of `sphincs_verify` on the loaded file, on the machine that decodes by the A64
-encoding**: every run over the memory of the loaded file, from the entry of `sphincs_verify`,
-returns the verdict of `Sphincs.verifyWithKeccak`. -/
-theorem verifyConfinedEncOn : VerifyConfinedEncOn (loadMem file) := by
-  obtain ⟨hstatic, hcode, -⟩ := SphincsAsm.Witness.FileArm.hypotheses_hold_together
-  exact (SphincsAsm.EncArm.fileVerifyConfinedEnc file lay lay_structuralOk hstatic hcode).2.2.2.2
+encoding**: from an entry state whose data memory holds the file's bytes on the three tables, every
+run over the memory of the loaded file, from the entry of `sphincs_verify`, returns the verdict of
+`Sphincs.verifyWithKeccak`. -/
+theorem verifyConfinedFileEncOn : VerifyConfinedFileEncOn file lay := by
+  obtain ⟨hstatic, hfile, -⟩ := SphincsAsm.Witness.FileArm.hypotheses_hold_together
+  exact (SphincsAsm.EncArm.fileVerifyConfinedEnc file lay lay_structuralOk hstatic hfile).2.2.2.2
 
 end SphincsAsm.Witness.EncArm
 
@@ -131,6 +132,6 @@ end
 #guard_msgs (whitespace := lax) in
 #print axioms SphincsAsm.Witness.EncArm.tree_encodes
 
-/-- info: 'SphincsAsm.Witness.EncArm.verifyConfinedEncOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+/-- info: 'SphincsAsm.Witness.EncArm.verifyConfinedFileEncOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
-#print axioms SphincsAsm.Witness.EncArm.verifyConfinedEncOn
+#print axioms SphincsAsm.Witness.EncArm.verifyConfinedFileEncOn
