@@ -148,7 +148,7 @@ deriving DecidableEq
 
 /-- The bytes a SHAKE256 call reads. -/
 def ShakeRead.bytes : ShakeRead → Nat
-  | .keys => 18 + prfKeyByteCount
+  | .keys => 18 + 32
   | .oneTimeKey => 18 * chainCount
 
 /-- A SHAKE256 answer: the longest read's bytes. -/

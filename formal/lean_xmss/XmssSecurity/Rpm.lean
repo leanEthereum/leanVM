@@ -4692,7 +4692,7 @@ def xofReading : XofReading LeanXmss.ShakeOutput LeanXmss.ShakeRead 136 10 (18 *
   len := LeanXmss.ShakeRead.bytes
   cut := LeanXmss.cut
   rd := LeanXmss.shakeOutputOf
-  len_le k := by cases k <;> simp [LeanXmss.ShakeRead.bytes, LeanXmss.prfKeyByteCount, LeanXmss.chainCount]
+  len_le k := by cases k <;> simp [LeanXmss.ShakeRead.bytes, LeanXmss.chainCount]
   le_blocks := by simp [LeanXmss.chainCount]
   rate_pos := by norm_num
   long_pos := by simp [LeanXmss.chainCount]

@@ -205,7 +205,7 @@ theorem simulateQ_deriveKeysWithHash (secretKey : SecretKey) :
     Functor.map_map, bind_pure_comp]
   refine shake256_map_congr _ _ _ _ _ fun bytes hbytes ↦ ?_
   have h := take_toList_shakeOutputOf ShakeRead.keys bytes (by
-    rw [hbytes]; simp [ShakeRead.bytes, prfKeyByteCount, chainCount])
+    rw [hbytes]; simp [ShakeRead.bytes, chainCount])
   simp only [keysOfOutput, ← hbytes, h]
 
 theorem simulateQ_otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex)

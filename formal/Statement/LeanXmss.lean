@@ -34,11 +34,10 @@ one-time keys. A leaf index `idx < 2^32` signs with key `idx`.
 * `H` is the leanVM hash, Keccak-256 on the bytes of its input, over a permutation `π` of the Keccak
   state (`keccakHash`): in the end statement (the last section) the random permutation. The
   secrets derive with SHAKE256 over the same `π` (`shake256`).
-* The secret key is the 32-byte seed `S`. `P || SK.prf = SHAKE256(T || A_keys || S)` read to
-  `18 + 32` bytes, `T` the scheme's name and the key's first and last leaf index, `0` and
-  `2^32 - 1` (`keysTag`); the starts of key `e`'s chains are `SHAKE256(P || A_prf(e) || S)` read
-  to `18 v` bytes. Key generation and every signature derive them from `S`, and the signer the
-  root too.
+* The secret key is the 32-byte seed `S`. `P || SK.prf = SHAKE256(keysTag || A_keys || S)` read to
+  `18 + 32` bytes, `keysTag` the scheme's name and the key's first and last leaf index, `0` and
+  `2^32 - 1`; the starts of key `e`'s chains are `SHAKE256(P || A_prf(e) || S)` read to `18 v`
+  bytes. Key generation and every signature derive them, and the root, from `S`.
 * The message digest of `M` at leaf index `e` under the randomizer `R` is the first 18 bytes of
   `H(R || P || root || M' || BE_32(e))`, 122 bytes, `M'` FIPS 205's pure framing of `M` under a
   fixed 26-byte context (`framedMessage`). Signing:
@@ -71,9 +70,7 @@ abbrev ChainIndex := Fin chainCount
 /-- The `v` digits a codeword assigns to the chains: how far each chain is opened. -/
 abbrev Encoding := ChainIndex → WinternitzDigit
 
-/-- **The secret key** `S`, 32 bytes, which every secret derives from. The deployed key also
-holds the public parameter and levels 10 to 32 of the tree, and serializes level 10 (`2^22`
-nodes), hashes that this signer computes again. -/
+/-- **The secret key** `S`, 32 bytes, which every secret derives from. -/
 structure SecretKey where
   bytes : Vector UInt8 32
 deriving DecidableEq
@@ -207,9 +204,6 @@ def keygenDomainFields : KeygenDomain → AddressFields
   | .keys => addressFields 9 0 0 0
   | .oneTimeKey key => addressFields 5 key 0 0
 
-/-- The bytes of `SK.prf`, the key of the randomizer. -/
-def prfKeyByteCount : Nat := 32
-
 /-- The signed context `ctx`: the 26 ASCII bytes `leanXMSS:n18:h32:w4v72T147`. -/
 def context : HashInput :=
   [0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53, 0x3a, 0x6e, 0x31, 0x38, 0x3a, 0x68, 0x33, 0x32,
@@ -240,7 +234,7 @@ def th (parameter : PublicParameter) (fields : AddressFields) (payload : HashInp
 parameter and the randomizer's key. -/
 def deriveKeys (secretKey : SecretKey) : m (PublicParameter × List UInt8) := do
   let bytes ← shake256 π (keysTag ++ addressBytes (keygenDomainFields .keys) ++
-    secretKey.bytes.toList) (18 + prfKeyByteCount)
+    secretKey.bytes.toList) (18 + 32)
   return (ofLittleEndianBytes 18 (bytes.take 18), bytes.drop 18)
 
 end TweakableHash
@@ -289,7 +283,7 @@ def leafHash (parameter : PublicParameter) (key : LeafIndex) (endpoints : ChainI
     m Digest :=
   tweakableHash π parameter (.leaf key) (digestsPayload endpoints)
 
-/-- `D`, the first 18 bytes of `H(rho || P || root || M' || BE_32(e))`. -/
+/-- `D`, the first 18 bytes of `H(R || P || root || M' || BE_32(e))`. -/
 def messageDigest (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
     (message : Message) (randomizer : Randomizer) : m Digest := do
   return truncateHash (← keccakHash π (digestInput randomizer parameter root message key))
@@ -320,8 +314,8 @@ message, fold it and the path into a root, and compare it with the public key's.
 def verifyFields (publicKey : PublicKeyFields) (message : Message) (signature : SignatureFields) :
     m Bool := do
   let leafIndex := signature.leafIndex
-  let some leaf ← otsLeaf π publicKey.parameter publicKey.root leafIndex message signature.randomizer
-      signature.chainValues | return false
+  let some leaf ← otsLeaf π publicKey.parameter publicKey.root leafIndex message
+      signature.randomizer signature.chainValues | return false
   let root ← treeFold π publicKey.parameter leafIndex signature.authenticationPath logLifetime leaf
   return decide (root = publicKey.root)
 

@@ -132,15 +132,15 @@ theorem deriveKeys_cost (secretKey : SecretKey) :
     QueryCostAtMost (deriveKeys queryPermutation secretKey) permutationCallCost 1 := by
   unfold deriveKeys
   refine ((Common.TwoHash.shake256_cost _ _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono ?_
-  simp [keysTag, addressBytes, bigEndianBytes, prfKeyByteCount]
+  simp [keysTag, addressBytes, bigEndianBytes]
 
 /-- `deriveKeys` with `SK.prf` read from the first `18 + 32` bytes, which every output has. -/
 theorem deriveKeys_eq (secretKey : SecretKey) :
     deriveKeys queryPermutation secretKey =
       (fun bytes : List UInt8 ↦ (ofLittleEndianBytes 18 (bytes.take 18),
-        (bytes.take (18 + prfKeyByteCount)).drop 18)) <$>
+        (bytes.take (18 + 32)).drop 18)) <$>
         shake256 queryPermutation (keysTag ++ addressBytes (keygenDomainFields .keys) ++
-          secretKey.bytes.toList) (18 + prfKeyByteCount) := by
+          secretKey.bytes.toList) (18 + 32) := by
   rw [deriveKeys]
   simp only [bind_pure_comp]
   exact shake256_map_congr queryPermutation _ _ _ _ fun bytes hbytes ↦ by
@@ -200,12 +200,11 @@ theorem otsSignFrom_cost (parameter : PublicParameter) (root : Digest) (key : Le
 
 /-- `R0`'s input has `118` bytes when `SK.prf` has `32`: one call. -/
 theorem randomizerBaseOf_cost (prfKey : List UInt8) (parameter : PublicParameter)
-    (message : Message) (key : LeafIndex) (h : prfKey.length ≤ prfKeyByteCount) :
+    (message : Message) (key : LeafIndex) (h : prfKey.length ≤ 32) :
     QueryCostAtMost (randomizerBaseOf queryPermutation prfKey parameter message key)
       permutationCallCost 1 := by
   unfold randomizerBaseOf
   refine ((keccakHash_cost_le _ (k := 0) ?_).bind fun _ ↦ isWeightBound_pure _ _ 0).mono le_rfl
-  simp only [prfKeyByteCount] at h
   simp [littleEndianBytes, framedMessage, context, bigEndianBytes]
   omega
 
@@ -214,7 +213,7 @@ def otsSignCost : ℕ := 1 + (randomizerAttemptLimit * thCost + openCost)
 
 theorem otsSign_cost (parameter : PublicParameter) (prfKey : List UInt8) (root : Digest)
     (key : LeafIndex) (secretKey : SecretKey) (message : Message)
-    (h : prfKey.length ≤ prfKeyByteCount) :
+    (h : prfKey.length ≤ 32) :
     QueryCostAtMost (otsSign queryPermutation parameter prfKey root key secretKey message)
       permutationCallCost otsSignCost := by
   unfold otsSign
@@ -266,20 +265,20 @@ theorem signFields_cost (secretKey : SecretKey) (leafIndex : LeafIndex) (message
       let root ← treeNode queryPermutation (ofLittleEndianBytes 18 (bytes.take 18)) secretKey
         logLifetime 0
       signWithKeys queryPermutation secretKey (ofLittleEndianBytes 18 (bytes.take 18))
-        ((bytes.take (18 + prfKeyByteCount)).drop 18) root leafIndex message)
+        ((bytes.take (18 + 32)).drop 18) root leafIndex message)
       permutationCallCost (treeNodeCost + (otsSignCost + treePathCost)) := by
     intro bytes
     refine (treeNode_cost _ _ _ _ le_rfl).bind fun root ↦ ?_
     unfold signWithKeys
     refine ((otsSign_cost _ _ _ _ _ _ (by
-      simp only [List.length_drop, List.length_take, prfKeyByteCount]; omega)).bind fun o ↦ ?_).mono
+      simp only [List.length_drop, List.length_take]; omega)).bind fun o ↦ ?_).mono
       (Q := otsSignCost + treePathCost) le_rfl
     rcases o with _ | ⟨_, _⟩
     · exact (isWeightBound_pure _ _ _).mono (Nat.zero_le _)
     · exact (QueryCostAtMost.bind (treePath_cost _ _ _) fun _ ↦ isWeightBound_pure _ _ 0).mono
         (by simp)
   exact ((Common.TwoHash.shake256_cost _ _).bind hbody).mono
-    (by simp [signCost, keysTag, addressBytes, bigEndianBytes, prfKeyByteCount])
+    (by simp [signCost, keysTag, addressBytes, bigEndianBytes])
 
 end KeyGenerationAndSigning
 
