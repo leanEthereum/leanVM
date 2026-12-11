@@ -18,9 +18,9 @@ pub(crate) const DS_POW_NONCE: u64 = 4;
 /// Scalars that wait to be absorbed: four, a scalar taking four rate lanes, its two limbs, a zero lane and a tag.
 pub const RATE_SCALARS: usize = 4;
 
-/// A duplex sponge over Keccak-f\[1600\]. The rate is lanes 0..16 and the capacity lanes 16..25. A permutation adds
-/// waiting scalar `i` to lanes `4i..4i+4` and keeps the other lanes. A fifth scalar, or a challenge, permutes what
-/// waits, and every challenge takes a permutation of its own.
+/// A duplex sponge over Keccak-f\[1600\], in overwrite mode. The rate is lanes 0..16 and the capacity lanes 16..25. A
+/// permutation writes waiting scalar `i` over lanes `4i..4i+4`, zeroes the rest of the rate and keeps the capacity. A
+/// fifth scalar, or a challenge, permutes what waits, and every challenge takes a permutation of its own.
 #[derive(Clone, Debug)]
 pub struct Sponge {
     state: [u64; STATE_LANES],
@@ -48,13 +48,9 @@ impl Sponge {
     }
 
     fn duplex(&mut self) {
+        self.state[..4 * RATE_SCALARS].fill(0);
         for (i, &(value, tag)) in self.pending[..self.n_pending].iter().enumerate() {
-            for (lane, word) in self.state[4 * i..4 * i + 4]
-                .iter_mut()
-                .zip([value.c0, value.c1, 0, tag])
-            {
-                *lane ^= word;
-            }
+            self.state[4 * i..4 * i + 4].copy_from_slice(&[value.c0, value.c1, 0, tag]);
         }
         keccak_f(&mut self.state);
         self.n_pending = 0;

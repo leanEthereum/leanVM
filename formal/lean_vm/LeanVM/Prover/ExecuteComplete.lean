@@ -78,11 +78,11 @@ theorem runOp_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} 
   cases op <;> cases ins <;> simp only [OpOf] at hop
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact xor_complete hs hrd hsm hpc hsz hnext hex hmo
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact mul_complete hs hrd hsm hpc hsz hnext hex hmo
-  · obtain ⟨rfl, rfl⟩ := hop; exact set_complete hs hrd hsm hpc hsz hnext hex hmo
+  · obtain ⟨rfl, rfl⟩ := hop; exact set_complete hs hrd hsm hpc hsz hnext hex
   · obtain ⟨rfl, rfl, rfl, rfl⟩ := hop; exact deref_complete hs hrd hsm hpc hsz hnext hex hmo
   · obtain ⟨rfl, rfl, rfl⟩ := hop; exact jump_complete hs hrd hsm hpc hsz hnext hex hmo
-  · obtain ⟨rfl, rfl, -⟩ := hop
-    exact keccak_complete hs hpc hsz hnext hex hmo
+  · obtain ⟨rfl, rfl, l, rfl, hl⟩ := hop
+    exact keccak_complete hs hrd hl hsm hpc hsz hnext hex hmo
 
 /-! ## The invariant rule -/
 
@@ -94,22 +94,9 @@ def StepOk (C : Ctx) (M : ℕ → E) (Inv : St → Prop) (op : Op) : List Hint �
   | h :: hs, s => HintOk C M s h ∧
     ∀ s', runHint C s h = .ok s' → Moves M s s' → StepOk C M Inv op hs s'
 
-/-- The reference run of `n` steps on `img` passes through `s`'s registers before its end: it
-reaches them in `s.steps` steps from the initial registers, and the final registers from them. -/
-structure OnRef {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) (n : ℕ) (s : St) : Prop where
-  lt : s.steps < n
-  toFinal : run prog img (n - s.steps) ⟨g ^ s.pc, g ^ s.fp⟩ = some (Registers.final prog)
-  fromInitial : run prog img s.steps Registers.initial = some ⟨g ^ s.pc, g ^ s.fp⟩
-
-/-- A step from registers the run reaches extends the run. -/
-theorem run_succ_of_step {κ : ℕ} {prog : LeanIsaProgram} {img : MemoryImage κ} {m : ℕ}
-    {r r1 : Registers K} (hpre : run prog img m Registers.initial = some r)
-    (hne : r ≠ Registers.final prog) (hs : LeanVM.Semantics.step prog img r = some r1) :
-    run prog img (m + 1) Registers.initial = some r1 := by
-  rw [run_add, hpre]
-  show run prog img 1 r = some r1
-  rw [run_succ_of_ne_final hne, hs]
-  rfl
+/-- The reference run of `n` steps on `img` passes through `s`'s registers before its end. -/
+def OnRef {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) (n : ℕ) (s : St) : Prop :=
+  s.steps < n ∧ run prog img (n - s.steps) ⟨g ^ s.pc, g ^ s.fp⟩ = some (Registers.final prog)
 
 /-- **The invariant rule**: from every state in `Inv`, fine and on the reference run, the step's
 obligations hold, `Inv` after the step among them. -/
@@ -121,7 +108,7 @@ def InvRule {κ : ℕ} (prog : LeanIsaProgram) (img : MemoryImage κ) (n : ℕ) 
 theorem hints_complete {C : Ctx} {M : ℕ → E} {Inv : St → Prop} {op : Op} :
     ∀ (l : List Hint) (s : St), Fine M s → StepOk C M Inv op l s →
       ∃ s1, l.foldlM (runHint C) s = .ok s1 ∧ Moves M s s1 ∧ StepOk C M Inv op [] s1
-  | [], s, hs, h => ⟨s, rfl, ⟨hs, Mem.le_refl _, rfl, rfl, rfl, rfl, rfl⟩, h⟩
+  | [], s, hs, h => ⟨s, rfl, ⟨hs, Mem.le_refl _, rfl, rfl, rfl⟩, h⟩
   | x :: l, s, hs, h => by
     obtain ⟨hx, hk⟩ := h
     obtain ⟨s1, e1, m1⟩ := runHint_complete hs hx
@@ -174,24 +161,23 @@ theorem loop_complete {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ
     (hsmall : ∀ (i : ℕ) (hi : i < C.ops.size), OpSmall C.ops[i]) (hrd : RefRd img.read M)
     (hrule : InvRule prog img n C M Inv) :
     ∀ (j fuel : ℕ) (s : St), Fine M s → Inv s → s.pc < C.ops.size → s.steps + j = n → j ≤ fuel →
-      run prog img s.steps Registers.initial = some ⟨g ^ s.pc, g ^ s.fp⟩ →
       run prog img j ⟨g ^ s.pc, g ^ s.fp⟩ = some (Registers.final prog) →
       ∃ sf, loop C fuel s = .ok sf ∧ Fine M sf ∧ sf.steps = n ∧ Inv sf ∧ s.mem ≤ sf.mem ∧
-        ∀ M' rd, sf.mem ≤ M' → Final M' rd → SameSteps prog img rd j ⟨g ^ s.pc, g ^ s.fp⟩ := by
+        ∀ rd, Final sf.mem rd → SameSteps prog img rd j ⟨g ^ s.pc, g ^ s.fp⟩ := by
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le
   intro j
   induction j with
   | zero =>
-    intro fuel s hs hinv hpc hn _ _ hrun
+    intro fuel s hs hinv hpc hn _ hrun
     rw [run_zero, Option.some.injEq] at hrun
     obtain ⟨h1, h2⟩ := final_eq hsize hpc hs.fp hrun
-    refine ⟨s, ?_, hs, by omega, hinv, Mem.le_refl _, fun _ _ _ _ ↦ trivial⟩
+    refine ⟨s, ?_, hs, by omega, hinv, Mem.le_refl _, fun _ _ ↦ trivial⟩
     rw [loop.eq_def]
     dsimp only
     rw [ite_eq_left ⟨h1, h2⟩]
     rfl
   | succ j ih =>
-    intro fuel s hs hinv hpc hn hj hpre hrun
+    intro fuel s hs hinv hpc hn hj hrun
     have hne : (⟨g ^ s.pc, g ^ s.fp⟩ : Registers K) ≠ Registers.final prog := fun h ↦ by
       rw [run_succ, ite_eq_left h] at hrun; cases hrun
     rw [run_succ_of_ne_final hne, Option.bind_eq_bind, Option.bind_eq_some_iff] at hrun
@@ -200,7 +186,7 @@ theorem loop_complete {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ
     rw [step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩), LeanVM.Semantics.execute] at hstep
     have hop : C.ops[s.pc]? = some C.ops[s.pc] := Array.getElem?_eq_getElem hpc
     have hon : OnRef prog img n s := by
-      refine ⟨by omega, ?_, hpre⟩
+      refine ⟨by omega, ?_⟩
       rw [show n - s.steps = j + 1 by omega, run_succ_of_ne_final hne,
         step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩), LeanVM.Semantics.execute, hstep]
       exact hrun1
@@ -217,22 +203,20 @@ theorem loop_complete {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ
       dsimp only
       rw [mapError_eq e2, ok_bind]
       rfl
-    have hstepR : LeanVM.Semantics.step prog img ⟨g ^ s.pc, g ^ s.fp⟩ = some r1 := by
-      rw [step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩), LeanVM.Semantics.execute]
-      exact hstep
     obtain ⟨fuel, rfl⟩ : ∃ f, fuel = f + 1 := ⟨fuel - 1, by omega⟩
     obtain ⟨sf, ef, hf, hsf, hinvf, hlef, hsame⟩ := ih fuel { s2 with steps := s2.steps + 1 }
       (let h := d2.fine; ⟨h.agree, h.dl, h.small, h.fp⟩) (hinv' s2 e2 d2.fine d2.le) d2.pc
       (by dsimp only; rw [d2.steps, m1.steps]; omega) (by omega)
-      (by dsimp only; rw [d2.steps, m1.steps, d2.regs]; exact run_succ_of_step hpre hne hstepR)
       (by dsimp only; rw [d2.regs]; exact hrun1)
-    have sp := step_spec (ins := prog.instructions ⟨s.pc, hpc2⟩) ⟨hs.agree.wf, hs.dl⟩ hs.agree.self
-      hs.fp hpc
+    have sp := step_spec (ins := prog.instructions ⟨s.pc, hpc2⟩) ⟨hs.agree.wf, hs.dl⟩ hs.fp hpc
       (fun op hop ↦ by
         obtain ⟨h, rfl⟩ := Array.getElem?_eq_some_iff.mp hop
         exact hdec s.pc hpc2 h) hstepC
+    have hstepR : LeanVM.Semantics.step prog img ⟨g ^ s.pc, g ^ s.fp⟩ = some r1 := by
+      rw [step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩), LeanVM.Semantics.execute]
+      exact hstep
     refine ⟨sf, ?_, hf, hsf, hinvf, Mem.le_trans m1.le (Mem.le_trans d2.le hlef),
-      fun M' rd hM' hF ↦ ⟨?_, fun r' hr' ↦ ?_⟩⟩
+      fun rd hF ↦ ⟨?_, fun r' hr' ↦ ?_⟩⟩
     · rw [loop.eq_def]
       dsimp only
       rw [ite_eq_right (fun h ↦ hne (by rw [h.1, h.2, hsize]; rfl)), ite_eq_right (by omega), hstepC,
@@ -242,11 +226,11 @@ theorem loop_complete {prog : LeanIsaProgram} {κ n : ℕ} {img : MemoryImage κ
       change prog.fetch (g ^ s.pc) >>= executeWith rd ⟨g ^ s.pc, g ^ s.fp⟩ = _
       rw [show g ^ s.pc = addressOfIndex (⟨s.pc, hpc2⟩ : Fin (2 ^ prog.logSize)) from rfl,
         prog.fetch_gpow ⟨s.pc, hpc2⟩]
-      exact (sp.exec M' rd (Mem.le_trans hlef hM') hF).trans (congrArg some d2.regs)
+      exact (sp.exec sf.mem rd hlef hF).trans (congrArg some d2.regs)
     · rw [hstepR, Option.some.injEq] at hr'
       subst hr'
       rw [← d2.regs]
-      exact hsame M' rd hM' hF
+      exact hsame rd hF
 
 /-! ## The run -/
 
@@ -255,11 +239,11 @@ def refMem {κ : ℕ} (img : MemoryImage κ) (c : ℕ) : E := if h : c < 2 ^ κ 
 
 /-- The executor's initial memory: the public input in cells `0` and `1`. -/
 def initMem (adv : Advice) (input : PublicInput) : Except Fault Mem :=
-  ((⟨#[], #[], #[], #[], max adv.mainFrame 2, #[]⟩ : Mem).put 0 input.word0).bind (·.put 1 input.word1)
+  ((⟨#[], #[], #[], #[], max adv.mainFrame 2⟩ : Mem).put 0 input.word0).bind (·.put 1 input.word1)
 
 /-- The executor's initial state on the memory `m`. -/
 def initSt (C : Ctx) (adv : Advice) (m : Mem) : St :=
-  ⟨m, Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0, adv.mainFrame, ∅, 0, #[], ∅, none⟩
+  ⟨m, Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0, adv.mainFrame, ∅, 0⟩
 
 theorem refRd_img {κ : ℕ} (hκ : κ ≤ 28) (img : MemoryImage κ) : RefRd img.read (refMem img) := by
   intro c v hc h
@@ -303,81 +287,81 @@ theorem ctx_small {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (h : Ctx.of p
 invariant rule: it runs the reference's instructions, and its memory is the least power of two
 covering `used` at a state of the invariant. -/
 theorem execute_complete_inv {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice} {κ n : ℕ}
-    {img : MemoryImage κ} {rows : List (Registers K × Vector UInt8 18)} {Inv : St → Prop} (hκ : κ ≤ 28)
-    (hn : n ≤ maxSteps) (hval : ValidExecution prog input ⟨κ, img, n, rows⟩)
-    (hdec : ∀ i, Decodable (prog.instructions i)) (hmain : adv.mainFrame < maxCells)
+    {img : MemoryImage κ} {Inv : St → Prop} (hκ : κ ≤ 28) (hn : n ≤ maxSteps)
+    (hval : ValidExecution prog input ⟨κ, img, n⟩) (hdec : ∀ i, Decodable (prog.instructions i))
+    (hmain : adv.mainFrame < maxCells)
     (hinit : ∀ C m, Ctx.of prog adv = .ok C → initMem adv input = .ok m → Inv (initSt C adv m))
     (hrule : ∀ C, Ctx.of prog adv = .ok C → InvRule prog img n C (refMem img) Inv) :
     ∃ t, execute prog input adv = .ok t ∧ t.stepCount = n ∧
-      (∀ op, t.opcodeCount op = (⟨κ, img, n, rows⟩ : Execution prog).opcodeCount op) ∧
+      (∀ i, t.memory i = 0 ∨ t.memory i = refMem img i.val) ∧
+      (∀ op, t.opcodeCount op = (⟨κ, img, n⟩ : Execution prog).opcodeCount op) ∧
       ∃ s, Inv s ∧ t.logMemorySize = Nat.log2 s.mem.used.nextPowerOfTwo := by
   obtain ⟨C, hC⟩ := ctx_of_complete (adv := adv) hdec
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   have hsz : C.ops.size ≤ 2 ^ 30 := hsize ▸ Nat.pow_le_pow_right (by norm_num) prog.logSize_le
   have hrd := refRd_img hκ img
-  obtain ⟨⟨-, -, h0, h1⟩, hrun, -⟩ := hval
+  obtain ⟨⟨-, -, h0, h1⟩, hrun⟩ := hval
   have hM0 : refMem img 0 = input.word0 := (hrd 0 _ (by norm_num) h0).2
   have hM1 : refMem img 1 = input.word1 := (hrd 1 _ (by norm_num) h1).2
-  have hA0 : Agree ⟨#[], #[], #[], #[], max adv.mainFrame 2, #[]⟩ (refMem img) :=
+  have hA0 : Agree ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩ (refMem img) :=
     ⟨⟨⟨fun c k h ↦ by simp [Mem.cellOf] at h, fun c h ↦ by simp [Mem.cellOf] at h⟩,
       fun c v h ↦ by simp [Mem.get] at h, fun c d k h ↦ by simp [Mem.cellOf] at h,
-      fun c k h ↦ by simp [Mem.cellOf] at h, rfl, rfl, fun k t h ↦ by simp at h,
+      fun c k h ↦ by simp [Mem.cellOf] at h, rfl,
       show max adv.mainFrame 2 ≤ maxCells by unfold maxCells at hmain ⊢; omega⟩,
       fun p hp ↦ by simp at hp⟩
   obtain ⟨m1, e1, a1, le1, -⟩ := hA0.put hM0 (by unfold maxCells; norm_num)
-    fun _ ↦ by simp [Mem.tokenOf]
   obtain ⟨m2, e2, a2, le2, -⟩ := a1.put hM1 (by unfold maxCells; norm_num)
-    fun hg ↦ Mem.put_tokenOf e1 (by simp [Mem.tokenOf])
   have hinitm : initMem adv input = .ok m2 := by
     unfold initMem; rw [e1]; exact e2
   have hs0 : Fine (refMem img) (initSt C adv m2) :=
     ⟨a2, Dlog.ok_empty.grow _, Dlog.small_empty.grow (by unfold maxCells at hmain; omega),
       show 0 < maxCells by unfold maxCells; norm_num⟩
-  obtain ⟨sf, ef, hf, hsf, hinvf, hlef, hsame⟩ := loop_complete hsize hdecC (ctx_small hC) hrd
-    (hrule C hC) n maxSteps (initSt C adv m2) hs0 (hinit C m2 hC hinitm)
-    (by rw [hsize]; exact Nat.one_le_two_pow) (Nat.zero_add n) hn
-    (by
-      show run prog img 0 Registers.initial = some ⟨g ^ 0, g ^ 0⟩
-      rw [pow_zero]; rfl)
+  obtain ⟨sf, ef, hf, hsf, hinvf, hlef, hsame⟩ := loop_complete hsize hdecC (ctx_small hC) hrd (hrule C hC) n maxSteps
+    (initSt C adv m2) hs0 (hinit C m2 hC hinitm) (by rw [hsize]; exact Nat.one_le_two_pow)
+    (Nat.zero_add n) hn
     (by
       show run prog img n ⟨g ^ 0, g ^ 0⟩ = _
       rw [show (⟨g ^ 0, g ^ 0⟩ : Registers K) = Registers.initial by rw [pow_zero]; rfl]
       exact hrun)
-  have hu2 : 2 ≤ sf.mem.used :=
-    le_trans (le_max_right _ _) (le_trans le1.used (le_trans le2.used hlef.used))
-  obtain ⟨hlf, hF, hused⟩ := fill_final hf.agree.self hu2
-    (fun w ↦ ofK (g ^ ((positionsOf sf.keccak.size (keccakOrder sf.keccak)).getD w 0 + 1)))
-  have ef' : loop C maxSteps ⟨m2, Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0,
-      adv.mainFrame, ∅, 0, #[], ∅, none⟩ = .ok sf := ef
-  have hex : execute prog input adv = .ok ⟨_, (sf.mem.fillTokens fun w ↦
-      ofK (g ^ ((positionsOf sf.keccak.size (keccakOrder sf.keccak)).getD w 0 + 1))).image.2,
-      sf.steps, (keccakOrder sf.keccak).map (kRow sf.keccak)⟩ := by
-    unfold execute executeIn
+  have hlinks : ∀ p ∈ sf.mem.links, sf.mem.peek p.1 = sf.mem.peek p.2 := fun p hp ↦ by
+    unfold Mem.peek
+    rw [((hf.agree.links p hp).2).get_eq]
+  refine ⟨⟨sf.mem.image.1, sf.mem.image.2, sf.steps⟩, ?_, hsf, fun i ↦ ?_, fun op ↦ ?_,
+    sf, hinvf, rfl⟩
+  · have ef' : loop C maxSteps ⟨m2, Dlog.empty.grow (max (C.ops.size + 2) adv.mainFrame), 0, 0,
+        adv.mainFrame, ∅, 0⟩ = .ok sf := ef
+    unfold execute
     rw [hC, ok_bind]
     dsimp only
     rw [ite_eq_right (not_le.mpr hmain), e1]
     change (Except.mapError _ (m1.put 1 input.word1) >>= _) = _
     rw [mapError_eq e2, ok_bind, ef', ok_bind]
     rfl
-  refine ⟨_, hex, hsf, fun op ↦ ?_, sf, hinvf, by
-    show Nat.log2 _ = _
-    rw [hused]⟩
-  show opcodeCountInRun prog _ op sf.steps Registers.initial =
-    opcodeCountInRun prog img op n Registers.initial
-  rw [hsf, show (Registers.initial : Registers K) = ⟨g ^ 0, g ^ 0⟩ by rw [pow_zero]; rfl]
-  exact opcodeCountInRun_congr op n _ (hsame _ _ hlf hF)
+  · show sf.mem.peek i.val = 0 ∨ sf.mem.peek i.val = refMem img i.val
+    unfold Mem.peek
+    cases h : sf.mem.get i.val with
+    | none => exact Or.inl rfl
+    | some v => exact Or.inr (hf.agree.get _ _ h).symm
+  · have hu2 : 2 ≤ sf.mem.used :=
+      le_trans (le_max_right _ _) (le_trans le1.used (le_trans le2.used hlef.used))
+    have hF := final_image hf.agree.wf hu2 hf.agree.used hlinks
+    show opcodeCountInRun prog sf.mem.image.snd op sf.steps Registers.initial =
+      opcodeCountInRun prog img op n Registers.initial
+    rw [hsf, show (Registers.initial : Registers K) = ⟨g ^ 0, g ^ 0⟩ by rw [pow_zero]; rfl]
+    exact opcodeCountInRun_congr op n _ (hsame _ hF)
 
 /-- **The executor is complete** against a valid execution, given an invariant satisfying the
 invariant rule. -/
 theorem execute_complete {prog : LeanIsaProgram} {input : PublicInput} {adv : Advice} {κ n : ℕ}
-    {img : MemoryImage κ} {rows : List (Registers K × Vector UInt8 18)} {Inv : St → Prop} (hκ : κ ≤ 28)
-    (hn : n ≤ maxSteps) (hval : ValidExecution prog input ⟨κ, img, n, rows⟩)
-    (hdec : ∀ i, Decodable (prog.instructions i)) (hmain : adv.mainFrame < maxCells)
+    {img : MemoryImage κ} {Inv : St → Prop} (hκ : κ ≤ 28) (hn : n ≤ maxSteps)
+    (hval : ValidExecution prog input ⟨κ, img, n⟩) (hdec : ∀ i, Decodable (prog.instructions i))
+    (hmain : adv.mainFrame < maxCells)
     (hinit : ∀ C m, Ctx.of prog adv = .ok C → initMem adv input = .ok m → Inv (initSt C adv m))
     (hrule : ∀ C, Ctx.of prog adv = .ok C → InvRule prog img n C (refMem img) Inv) :
-    ∃ t, execute prog input adv = .ok t ∧ t.stepCount = n :=
-  let ⟨t, he, hn, _⟩ := execute_complete_inv hκ hn hval hdec hmain hinit hrule
-  ⟨t, he, hn⟩
+    ∃ t, execute prog input adv = .ok t ∧ t.stepCount = n ∧
+      ∀ i, t.memory i = 0 ∨ t.memory i = refMem img i.val :=
+  let ⟨t, he, hn, hm, _⟩ := execute_complete_inv hκ hn hval hdec hmain hinit hrule
+  ⟨t, he, hn, hm⟩
 
 end
 

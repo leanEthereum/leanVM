@@ -82,10 +82,18 @@ theorem osCurS_calls (s : OsSt) : (osCurS s).1.filterMap callVs = [] := osMat_ca
 theorem gcInlineT_calls (b o : ℕ) (w tabs : V) : (gcInlineT b o w tabs).filterMap callVs = [] :=
   calls_of_isAtom _ (renameList_isAtom _ _ (gcPre_isAtom b))
 
-theorem osRoundCore_calls (c : OsCfg) (b cb co claim i tok : ℕ) :
-    (osRoundCore c b cb co claim i tok).filterMap callVs = [] := by
+theorem osPad_calls (pad : Option ℕ) (k : ℕ) : (osPad pad k).1.filterMap callVs = [] := by
+  cases pad <;> rfl
+
+theorem osStIn_calls (run : Bool) (sp b : ℕ) : (osStIn run sp b).filterMap callVs = [] := by
+  unfold osStIn; split <;> rfl
+
+theorem osRoundCore_calls (c : OsCfg) (b cb co claim i sp : ℕ) (run : Bool) (pad : Option ℕ) :
+    (osRoundCore c b cb co claim i sp run pad).filterMap callVs = [] := by
   unfold osRoundCore
-  rw [calls_append, calls_append, calls_append, gcInlineT_calls, calls_flatten]
+  simp only [calls_append, gcInlineT_calls, osPad_calls, osStIn_calls, List.filterMap_cons,
+    List.nil_append]
+  rw [calls_flatten]
   · rfl
   · intro a ha
     simp only [List.mem_map, List.mem_range] at ha
@@ -93,7 +101,7 @@ theorem osRoundCore_calls (c : OsCfg) (b cb co claim i tok : ℕ) :
     rfl
 
 theorem osRound_calls (c : OsCfg) (i : ℕ) (s : OsSt) : (osRound c i s).1.filterMap callVs = [] :=
-  osRoundCore_calls _ _ _ _ _ _ _
+  osRoundCore_calls _ _ _ _ _ _ _ _ _
 
 theorem osRounds_calls (c : OsCfg) : ∀ i n s, (osRounds c i n s).1.filterMap callVs = []
   | _, 0, _ => rfl
@@ -103,7 +111,7 @@ theorem osRounds_calls (c : OsCfg) : ∀ i n s, (osRounds c i n s).1.filterMap c
     rfl
 
 theorem osRates_calls (c : OsCfg) (lvl : ℕ) (s : OsSt) : (osRates c lvl s).1.filterMap callVs = [] := by
-  simp [osRates, callVs, osCst, osMul]
+  simp [osRates, callVs, osCst, osMul, osPad_calls]
 
 theorem osQGrind_calls (s : OsSt) : (osQGrind s).1.filterMap callVs = [] := gcInlineT_calls _ _ _ _
 

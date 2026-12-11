@@ -327,13 +327,12 @@ theorem rangeCheck_iff {κ : Nat} (hκ : κ ≤ 32) (L : MemoryImage κ) (x : E)
 
 /-! ## `KECCAK` and `RANGE` -/
 
-/-- **A `KECCAK` atom's relation**: nine message values, at most three written, and, unless the
-reader is free, its row's relation at some position of the table (`KeccakAt`). -/
-theorem keccak_holds_iff {msgs outs : List V} {tok : V} {imm : Nat}
-    {flags : LeanVM.Semantics.KeccakFlags} :
-    (Atom.keccak msgs tok outs imm flags).Holds rd σ ↔
-      msgs.length = 9 ∧ outs.length ≤ 3 ∧ (rd.free = true ∨
-        ∃ p, p < rd.rows ∧ KeccakAt rd p (msgs.map σ) (σ tok) (outs.map σ) imm flags) :=
+/-- **A `KECCAK` atom's relation**: seventeen read values, `keccakOutCount flags` written, and the
+instruction's relation (`KeccakHolds`). -/
+theorem keccak_holds_iff {ins outs : List V} {flags : LeanVM.Semantics.KeccakFlags} :
+    (Atom.keccak ins outs flags).Holds rd σ ↔
+      ins.length = 17 ∧ outs.length = keccakOutCount flags ∧
+        KeccakHolds flags (ins.map σ) (outs.map σ) :=
   Iff.rfl
 
 end

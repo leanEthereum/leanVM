@@ -515,11 +515,11 @@ def x64DuplicateCopies (fns : List (String × Program)) (elf : File)
 address of each `call` or `jmp` with a 32-bit displacement (`E8`, `E9`) to `target`, and of each
 `call` or `jmp` through a RIP-relative slot (`FF 15`, `FF 25`) whose value, as the loader leaves it,
 is `target` (`File.resolveGotSlot`: the `R_X86_64_RELATIVE` addend, or the file content of a slot
-without a relocation in `ET_EXEC`), on a page that is read-only at run time (a segment without
-`PF_W`, or RELRO outside the words that lazy binding writes in a file that only a dynamic loader
-runs, `File.runsWithoutLoader`). A byte scan of every executable `PT_LOAD` segment finds them, so a match
-can also lie inside the bytes of another instruction. This is an accident gate, not a proof: it
-shows that the binary holds such an edge, not that the edge ever runs. -/
+without a relocation in `ET_EXEC`), outside `PT_DYNAMIC`, on a page that is read-only at run time (a
+segment without `PF_W`, or RELRO outside the words that lazy binding writes in a file that only a
+dynamic loader runs, `File.runsWithoutLoader`). A byte scan of every executable `PT_LOAD` segment
+finds them, so a match can also lie inside the bytes of another instruction. This is an accident
+gate, not a proof: it shows that the binary holds such an edge, not that the edge ever runs. -/
 def x64CallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
   let relSlots := elf.relas.filterMap fun r =>
     if r.rType == R_X86_64_RELATIVE && r.addend.toInt == (target : Int) then some r.offset else none

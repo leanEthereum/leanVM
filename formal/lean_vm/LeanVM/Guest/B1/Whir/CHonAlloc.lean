@@ -214,8 +214,18 @@ theorem allocs_osHsCoefs (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) : ∀ 
     simp only [osHsCoefs, List.filterMap_append, allocs_osHsCoefs src dst sc si di n, List.append_nil]
     unfold osHsCoef; split <;> rfl
 
+theorem allocs_osStIn (run : Bool) (sp b : ℕ) : (osStIn run sp b).filterMap Stmt.allocSz = [] := by
+  unfold osStIn; split <;> rfl
+
+theorem allocs_osPad (pad : Option ℕ) (k : ℕ) : (osPad pad k).1.filterMap Stmt.allocSz = [] := by
+  unfold osPad; split <;> rfl
+
+theorem allocs_osPtr (s : OsSt) : (osPtr s).1.filterMap Stmt.allocSz = [] := by
+  unfold osPtr; split <;> rfl
+
 theorem allocs_round (c : OsCfg) (i : ℕ) (s : OsSt) : (osRound c i s).1.filterMap Stmt.allocSz = [] := by
-  simp only [osRound, osRoundCore, List.filterMap_append, allocs_gcInlineT]
+  simp only [osRound, osRoundCore, List.filterMap_append, List.filterMap_cons, allocs_osStIn, allocs_osPad,
+    allocs_gcInlineT]
   rfl
 
 theorem allocs_rounds (c : OsCfg) : ∀ i n s, (osRounds c i n s).1.filterMap Stmt.allocSz = []
@@ -223,25 +233,31 @@ theorem allocs_rounds (c : OsCfg) : ∀ i n s, (osRounds c i n s).1.filterMap St
   | i, n + 1, s => by
     simp only [osRounds, List.filterMap_append, allocs_round, allocs_rounds c (i + 1) n, List.append_nil]
 
-theorem allocs_rates (c : OsCfg) (lvl : ℕ) (s : OsSt) : (osRates c lvl s).1.filterMap Stmt.allocSz = [] :=
+theorem allocs_rates (c : OsCfg) (lvl : ℕ) (s : OsSt) : (osRates c lvl s).1.filterMap Stmt.allocSz = [] := by
+  simp only [osRates, List.filterMap_append, allocs_osPad]
   rfl
 
 theorem allocs_finalMsg (c : OsCfg) (lv : OsLv) (s : OsSt) :
     (osFinalMsg c lv s).1.filterMap Stmt.allocSz = [] := by
-  simp only [osFinalMsg, osCurS, List.filterMap_append, allocs_osMat]
+  simp only [osFinalMsg, osCurS, List.filterMap_append, allocs_osMat, allocs_osPtr]
   rfl
 
 theorem allocs_commit (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (osCommit c lvl lv s).1.filterMap Stmt.allocSz = [(.n (s.k + 1), .inr (.n s.k))] := by
-  simp only [osCommit, osCurS, osMatS, List.filterMap_append, allocs_osMat, allocs_osMatP, allocs_gcInlineT]
+  simp only [osCommit, osCurS, osMatS, List.filterMap_append, allocs_osMat, allocs_osMatP, allocs_gcInlineT,
+    allocs_osPtr, allocs_osPad]
   rfl
 
 theorem allocs_qgrind (s : OsSt) : (osQGrind s).1.filterMap Stmt.allocSz = [] := allocs_gcInlineT ..
 
 theorem allocs_positions (c : OsCfg) (lvl : ℕ) (s : OsSt) :
-    (osPositions c lvl s).1.filterMap Stmt.allocSz = [] := rfl
+    (osPositions c lvl s).1.filterMap Stmt.allocSz = [] := by
+  simp only [osPositions, List.filterMap_append, allocs_osPtr]
+  rfl
 
-theorem allocs_lam (c : OsCfg) (s : OsSt) : (osLam c s).1.filterMap Stmt.allocSz = [] := rfl
+theorem allocs_lam (s : OsSt) : (osLam s).1.filterMap Stmt.allocSz = [] := by
+  simp only [osLam, List.filterMap_append, allocs_osStIn, allocs_osPad]
+  rfl
 
 theorem allocs_hsMid (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (osHsMid c lvl lv s).1.filterMap Stmt.allocSz = [] :=
@@ -270,7 +286,7 @@ theorem osLevel_allocs (c : OsCfg) (l : ℕ) :
       allocs_positions, allocs_lam, allocs_hsMid, allocs_queries, allocs_glue, List.nil_append, List.append_nil]
 
 theorem allocs_tailRound (tch j : ℕ) (s : OsSt) : (osTailRound tch j s).1.filterMap Stmt.allocSz = [] := by
-  simp only [osTailRound, osCurS, List.filterMap_append, allocs_osMat]
+  simp only [osTailRound, osCurS, List.filterMap_append, allocs_osMat, allocs_osPtr]
   by_cases hj : j = 0 <;> simp [hj, Stmt.allocSz, osLd]
 
 theorem allocs_tailRounds (tch : ℕ) : ∀ j n s, (osTailRounds tch j n s).1.filterMap Stmt.allocSz = []

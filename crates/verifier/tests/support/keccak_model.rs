@@ -1,4 +1,4 @@
-//! The KECCAK row model built from `doc/leanvm/body/02-vm-specification.tex`, shared by the verifier's layout tests and
+//! The KECCAK row model built from the instruction's description, shared by the verifier's layout tests and
 //! `bench/tests/identical_proofs.rs`, independent of every implementation.
 
 /// A xorshift generator, the verifier having no dependencies.
@@ -22,13 +22,6 @@ pub fn value(h: &[u64; 25]) -> [u8; 18] {
     v
 }
 
-/// The value window `W_s`: byte `b` is the value's byte `s + b`, zero outside the value.
-pub fn window(v: &[u8; 18], s: isize) -> u64 {
-    (0..8isize)
-        .filter(|b| (0..18).contains(&(s + b)))
-        .fold(0, |w, b| w | u64::from(v[(s + b) as usize]) << (8 * b))
-}
-
 /// Up to eight bytes, little endian.
 pub fn le(b: &[u8]) -> u64 {
     let mut x = [0u8; 8];
@@ -47,156 +40,112 @@ pub fn cell_lanes(odd: bool, cell: usize) -> (Option<usize>, Option<usize>) {
     }
 }
 
-/// A flag word, read by name.
+/// A flag word, read by name: bit 0 `odd`, 1 `out_odd`, 2 `out_two`, 3 `out_all`, 4 `val`, 5 to 12 `place = 2c`.
 #[derive(Clone, Copy, Debug)]
 pub struct Flags {
     pub odd: bool,
-    pub w0: bool,
-    pub w1: bool,
-    pub trunc: bool,
-    pub more: bool,
-    pub cont_even: bool,
-    pub cont_odd: bool,
-    pub kp: bool,
-    pub start: bool,
-    pub chain: bool,
-    pub node_l: bool,
-    pub node_r: bool,
-    pub shift: Option<usize>,
-    pub dig: bool,
-    pub sw: Option<usize>,
-    pub enc: bool,
+    pub out_odd: bool,
+    pub out_two: bool,
+    pub out_all: bool,
+    pub val: bool,
+    /// The byte offset of a placed write.
+    pub place: Option<usize>,
 }
 
 impl Flags {
     pub fn of(word: u64) -> Self {
         let f = |k: usize| word >> k & 1 == 1;
-        let one = |base: usize| (0..8).find(|&s| f(base + s));
         Self {
             odd: f(0),
-            w0: f(1),
-            w1: f(2),
-            trunc: f(3),
-            more: f(4),
-            cont_even: f(5),
-            cont_odd: f(6),
-            kp: f(7),
-            start: f(8),
-            chain: f(9),
-            node_l: f(10),
-            node_r: f(11),
-            shift: one(12),
-            dig: f(20),
-            sw: one(21),
-            enc: f(29),
+            out_odd: f(1),
+            out_two: f(2),
+            out_all: f(3),
+            val: f(4),
+            place: (0..8).find(|&c| f(5 + c)).map(|c| 2 * c),
         }
     }
 
-    pub fn cont(self) -> bool {
-        self.cont_even || self.cont_odd
-    }
-
-    pub fn linked(self) -> bool {
-        self.cont() || self.chain || self.node_l || self.node_r
-    }
-
-    /// Whether the row takes a hinted value.
-    pub fn free(self) -> bool {
-        self.start || self.node_l || self.node_r || self.dig || self.enc
+    /// The description's validity rule.
+    pub fn valid(word: u64) -> bool {
+        let x = Self::of(word);
+        let places = (word >> 5 & 0xff).count_ones();
+        word >> 13 == 0
+            && !(x.out_two && x.out_all)
+            && places <= 1
+            && (places == 0 || (x.out_two && !x.out_odd))
+            && !(x.val && x.odd)
     }
 }
 
-/// A row's input state, its hinted value and the input bits, `(lane, bit)`, the value rides.
-pub type Input = ([u64; 25], [u8; 18], Vec<(usize, usize)>);
-
-/// A random input state of a row of `fl` after a row of output `prev`: rate lanes random, the capacity `prev`'s under
-/// `cont` and zero otherwise, with a random hinted value (four bytes for an encoding) in place.
-pub fn input(rng: &mut Rng, fl: Flags, prev: &[u64; 25]) -> Input {
-    let pv = value(prev);
-    let mut hinted = [0u8; 18];
-    let hinted_len = if fl.enc { 4 } else { 18 };
-    for b in &mut hinted[..hinted_len] {
-        *b = rng.next() as u8;
+/// The input's bytes, lanes little endian.
+pub fn input_bytes(a: &[u64; 25]) -> [u8; 200] {
+    let mut bytes = [0u8; 200];
+    for (l, lane) in a.iter().enumerate() {
+        bytes[8 * l..8 * l + 8].copy_from_slice(&lane.to_le_bytes());
     }
-    let mut a: [u64; 25] = std::array::from_fn(|l| match l {
-        0..17 => rng.next(),
-        _ if fl.cont() => prev[l],
-        _ => 0,
-    });
-    let mut free = Vec::new();
-    let mut ride = |bits: &[(usize, std::ops::Range<usize>)]| {
-        free.extend(bits.iter().flat_map(|(lane, bits)| bits.clone().map(|b| (*lane, b))))
-    };
-    if fl.start || fl.node_r {
-        (a[5], a[6], a[7]) = (le(&hinted[..8]), le(&hinted[8..16]), a[7] & !0xffff | le(&hinted[16..]));
-        ride(&[(5, 0..64), (6, 0..64), (7, 0..16)]);
-    }
-    if fl.node_l {
-        a[7] = le(&pv[16..]) | le(&hinted[..6]) << 16;
-        (a[8], a[9]) = (le(&hinted[6..14]), a[9] & !0xffff_ffff | le(&hinted[14..]));
-        ride(&[(7, 16..64), (8, 0..64), (9, 0..32)]);
-    }
-    if fl.enc {
-        a[7] = a[7] & !mid(u64::MAX) | le(&hinted[..4]) << 16;
-        ride(&[(7, 16..48)]);
-    }
-    if fl.dig {
-        (a[0], a[1], a[2]) = (le(&hinted[..8]), le(&hinted[8..16]), a[2] & !0xffff | le(&hinted[16..]));
-        ride(&[(0, 0..64), (1, 0..64), (2, 0..16)]);
-    }
-    (a, hinted, free)
+    bytes
 }
 
-fn lo16(x: u64) -> u64 {
-    x & 0xffff
-}
-
-fn lo32(x: u64) -> u64 {
-    x & 0xffff_ffff
-}
-
-fn mid(x: u64) -> u64 {
-    x & 0x0000_ffff_ffff_0000
-}
-
-/// Whether a row of `fl` leaves message cell `c` unread.
-pub fn unread(fl: Flags, c: usize) -> bool {
-    (c == 0 && fl.dig) || (c == 3 && (fl.start || fl.node_r)) || (c == 4 && fl.node_l)
-}
-
-/// The limb of message cell `c` on `lane`, its high one if `high`, that a row of `fl` with input `a` and immediate
-/// `imm` reads after a row of output `prev`. A limb with no lane is the fill limb `fill`, zero under a stream write.
-#[allow(clippy::too_many_arguments)]
-pub fn message_limb(
-    fl: Flags,
-    a: &[u64; 25],
-    prev: &[u64; 25],
-    imm: u64,
-    c: usize,
-    lane: Option<usize>,
-    high: bool,
-    fill: u64,
-) -> u64 {
+/// The limb on `lane` of a message cell that a row of `fl` with input `a` reads. A limb with no lane is the fill limb
+/// `fill`. Under `val` the input's bytes 40 to 75 are the slots', zero in the message cells.
+pub fn message_limb(fl: Flags, a: &[u64; 25], lane: Option<usize>, fill: u64) -> u64 {
     let Some(l) = lane else {
-        return if fl.sw.is_some() { 0 } else { fill };
+        return fill;
     };
-    let pv = value(prev);
-    // Under `sh_s`, cell 2's high limb is `x^(8 - s)` times lane 4 read big endian.
-    let times_x = |v: u64| v << 1 ^ if v >> 63 == 1 { 0x1b } else { 0 };
-    let shifted = fl.shift.map(|s| (s..8).fold(a[4].swap_bytes(), |v, _| times_x(v)));
-    let term = match (c, high) {
-        (2, false) if fl.kp => a[3].swap_bytes(),
-        (2, true) => shifted.unwrap_or(a[l]),
-        (4, false) if fl.start => a[7] ^ lo16(a[7]),
-        (3, _) if fl.chain || fl.node_l => a[l] ^ if high { prev[1] } else { prev[0] },
-        (4, false) if fl.chain => a[7] ^ lo16(prev[2]) ^ if fl.enc { mid(a[7]) } else { 0 },
-        (5, false) if fl.node_l => a[9] ^ lo32(a[9]),
-        (4, false) if fl.node_r => a[7] ^ lo16(a[7]) ^ window(&pv, -2),
-        (4, true) if fl.node_r => a[8] ^ window(&pv, 6),
-        (5, false) if fl.node_r => a[9] ^ window(&pv, 14),
-        (1, false) if fl.dig => a[2] ^ lo16(a[2]),
-        _ => a[l],
+    let mut bytes = a[l].to_le_bytes();
+    for (k, byte) in bytes.iter_mut().enumerate() {
+        if fl.val && (40..76).contains(&(8 * l + k)) {
+            *byte = 0;
+        }
+    }
+    u64::from_le_bytes(bytes)
+}
+
+/// The four cells the value slots `o_x0` and `o_x1` read: under `val` input bytes 40 to 58 and 58 to 76, each at a
+/// slot's bytes 0 to 18, zero at its bytes 18 to 32; zero without.
+pub fn slot_cells(fl: Flags, a: &[u64; 25]) -> [[u64; 2]; 4] {
+    if !fl.val {
+        return [[0; 2]; 4];
+    }
+    let bytes = input_bytes(a);
+    let slot = |at: usize| {
+        let v = &bytes[at..at + 18];
+        [[le(&v[..8]), le(&v[8..16])], [le(&v[16..]), 0]]
     };
-    let cont = if fl.cont() { prev[l] } else { 0 };
-    term ^ cont ^ if c == 2 && high { imm } else { 0 }
+    let ([c0, c1], [c2, c3]) = (slot(40), slot(58));
+    [c0, c1, c2, c3]
+}
+
+/// The cells a row of `fl` writes from `out` on, `(offset, value)`, the output `h`, a placed write's cells' prior
+/// bytes `prior` (four limbs).
+pub fn writes(fl: Flags, h: &[u64; 25], prior: [u64; 4]) -> Vec<(u64, [u64; 2])> {
+    if let Some(o) = fl.place {
+        let mut bytes = [0u8; 32];
+        for (k, limb) in prior.iter().enumerate() {
+            bytes[8 * k..8 * k + 8].copy_from_slice(&limb.to_le_bytes());
+        }
+        bytes[o..o + 18].copy_from_slice(&value(h));
+        return vec![
+            (0, [le(&bytes[..8]), le(&bytes[8..16])]),
+            (1, [le(&bytes[16..24]), le(&bytes[24..])]),
+        ];
+    }
+    let n = if fl.out_all {
+        13
+    } else if fl.out_two {
+        2
+    } else {
+        1
+    };
+    (0..n)
+        .map(|k| {
+            let (lo, hi) = if k < 9 {
+                cell_lanes(fl.out_odd, k)
+            } else {
+                (Some(2 * k - 1), Some(2 * k))
+            };
+            let lane = |l: Option<usize>| l.map_or(0, |l| h[l]);
+            (k as u64, [lane(lo), lane(hi)])
+        })
+        .collect()
 }

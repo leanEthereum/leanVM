@@ -10,11 +10,11 @@ import LeanVM.Prover.Advice
 `lake exe leanvm-execute <case dir>...` reads, from each case directory
 (`scripts/export-prover-traces-rust.sh` writes them), `bytecode.bin`, `public_input.bin` and
 `advice.txt` (`CompiledProgram::export_hints`, `crates/isa/src/export_hints.rs`), runs
-`LeanVM.Prover.Exec.execute`, and compares its execution with the Rust interpreter's, `memory.bin`,
-`trace.txt` and `keccak_rows.txt`: the memory's size, every cell, the step count and the `KECCAK`
-table's rows in order (`Execution.keccakRows`'s registers, where the case has the file). It prints each case's time and exits with `1` if a case differs or fails. A
-case whose `bytecode.bin` is the previous case's, byte for byte (the guest's cases), reuses its
-decoded program and the executor's decoding of its instructions (`executeWith`, `execute_eq`).
+`LeanVM.Prover.Exec.execute`, and compares its execution with the Rust interpreter's, `memory.bin`
+and `trace.txt`: the memory's size, every cell and the step count. It prints each case's time and
+exits with `1` if a case differs or fails. A case whose `bytecode.bin` is the previous case's, byte
+for byte (the guest's cases), reuses its decoded program and the executor's decoding of its
+instructions (`executeWith`, `execute_eq`).
 -/
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Prover LeanVM.Prover.Exec LeanVM.Protocol.Verifier LeanVM.Cli
@@ -37,10 +37,7 @@ def describe : Fault → String
   | .haltOutsideMain fp => s!"halt outside main (fp {fp})"
   | .stepLimit => "step limit"
   | .badInstruction => "instruction does not decode"
-  | .notAToken c => s!"KECCAK: cell {c} holds no token not yet continued"
-  | .tokenAsData c => s!"token used as data at cell {c}"
-  | .tokenCellWritten c => s!"KECCAK: token written to the held cell {c}"
-  | .keccakInput c => s!"KECCAK: cell {c} holds bits its form pins otherwise"
+  | .keccakInput => "KECCAK: a cell holds bits its form pins otherwise"
 
 /-- The program a bytecode file decodes to, `decodeProgram` of its words. -/
 def programOf (bytes : ByteArray) : IO LeanIsaProgram := do
@@ -71,11 +68,6 @@ def runCase (last : IO.Ref (Option (ByteArray × Decoded))) (dir : String) : IO 
   let nums := ((← IO.FS.readFile (dir ++ "/trace.txt")).trimAscii.toString.splitOn " ").filterMap
     String.toNat?
   let [κ, steps, _] := nums | throw (IO.userError "bad trace.txt")
-  -- The `KECCAK` table's order, where the case gives it (`keccak_rows.txt`).
-  let rows ← if ← System.FilePath.pathExists (dir ++ "/keccak_rows.txt") then
-      some <$> IO.ofExcept ((keccakRowsOf (← IO.FS.readFile (dir ++ "/keccak_rows.txt"))).mapError
-        IO.userError)
-    else pure none
   let start ← IO.monoMsNow
   match executeWith ops prog input adv with
   | .error (pc, f) =>
@@ -89,11 +81,9 @@ def runCase (last : IO.Ref (Option (ByteArray × Decoded))) (dir : String) : IO 
         if t.memory ⟨i, h ▸ h'.upper⟩ ≠ mem.getD i 0 then
           diff := some i
           break
-    let rowsOk := rows.all (t.keccakRows.map (·.1) == ·)
-    let ok := t.logMemorySize = κ ∧ t.stepCount = steps ∧ diff.isNone ∧ rowsOk
+    let ok := t.logMemorySize = κ ∧ t.stepCount = steps ∧ diff.isNone
     IO.println s!"{dir}: {if ok then "OK" else "DIFFERS"}: {t.stepCount} steps (Rust {steps}), \
       2^{t.logMemorySize} cells (Rust 2^{κ}){(diff.map (s!", first differing cell {·}")).getD ""}, \
-      {t.keccakRows.length} KECCAK rows (Rust {(rows.map (·.length)).getD 0}{if rowsOk then "" else ", another order"}), \
       {(stop - start).toFloat / 1000} s"
     return ok
 

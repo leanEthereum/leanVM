@@ -62,7 +62,7 @@ echo "PASS [reject] build.sh: 1-byte Rust edit in sphincs.rs rejected against SH
 #    - same-length edits that only the instruction bytes show: a register, an immediate, a
 #      branch condition;
 #    - same-length edits that only the relocations show: a call target, a relocation addend, the
-#      one-byte constant in `.rodata`.
+#      round constants in `.rodata`.
 #    Each rejection must name the expected kind of difference, so the test fails if `compare.py`
 #    stops comparing instruction bytes or relocations.
 # ------------------------------------------------------------------------------
@@ -110,23 +110,24 @@ for arch in x64 arm; do
   "$pkg/.lake/build/bin/print-rustc-code-$arch" sphincs "$ing"
   clang --target="$target" -c "$rustc_s" -o "$tmp/rustc-$arch.o"
   clang --target="$target" -c "$ing" -o "$tmp/ing-$arch.o"
-  # The label of the one-byte constant: the data label whose contents are `.byte 1`.
-  one=$(awk '/^\.Lanon[^ ]*:$/ { l = substr($0, 1, length($0) - 1) } $0 == "\t.byte 1" { print l; exit }' "$ing")
-  [[ -n $one ]] || { echo "FAIL: no one-byte constant in $ing" >&2; exit 1; }
+  # The label of the round constants: the data label whose contents start with the bytes of `1_u64`
+  # and of the next constant, `0x8082`.
+  rc=$(awk '/^\.Lanon[^ ]*:$/ { l = substr($0, 1, length($0) - 1) } index($0, "\t.byte 1, 0, 0, 0, 0, 0, 0, 0, 130, 128, ") == 1 { print l; exit }' "$ing")
+  [[ -n $rc ]] || { echo "FAIL: no round constants in $ing" >&2; exit 1; }
   case $arch in
     x64)
-      reg=($'\tmovq %rdx, %r15' $'\tmovq %rdx, %r14')
-      imm=($'\tsubq $1160, %rsp' $'\tsubq $1168, %rsp')
+      reg=($'\tmovq %rdx, %rbp' $'\tmovq %rdx, %rbx')
+      imm=($'\tsubq $2056, %rsp' $'\tsubq $2064, %rsp')
       cond=($'\tjne .LSphincsVerify_1' $'\tje .LSphincsVerify_1')
       call=($'\tcall *memset@GOTPCREL(%rip)' $'\tcall *memcpy@GOTPCREL(%rip)')
-      addend=($'\tlea '"$one"$'(%rip), %rsi' $'\tlea '"$one"$'+8(%rip), %rsi')
+      addend=($'\tlea '"$rc"$'(%rip), %rsi' $'\tlea '"$rc"$'+8(%rip), %rsi')
       ;;
     arm)
       reg=($'\torr x20, xzr, x2' $'\torr x20, xzr, x3')
-      imm=($'\tadd x23, sp, #92' $'\tadd x23, sp, #96')
+      imm=($'\tsub sp, sp, #2208' $'\tsub sp, sp, #2216')
       cond=($'\tb.ne .LSphincsVerify_1' $'\tb.eq .LSphincsVerify_1')
       call=($'\tbl memcpy' $'\tbl memset')
-      addend=($'\tadd x1, x1, :lo12:'"$one" $'\tadd x1, x1, :lo12:'"$one+8")
+      addend=($'\tadd x5, x5, :lo12:'"$rc" $'\tadd x5, x5, :lo12:'"$rc+8")
       ;;
   esac
 
@@ -145,8 +146,15 @@ for arch in x64 arm; do
   expect_reject $arch "call target (${call[0]#$'\t'} -> ${call[1]#$'\t'})" "$tmp/m-$arch-call.s" "$reloc_diff"
   mutate "$ing" "$tmp/m-$arch-addend.s" "${addend[@]}"
   expect_reject $arch "relocation addend (+8)" "$tmp/m-$arch-addend.s" "$reloc_diff"
-  mutate "$ing" "$tmp/m-$arch-rodata.s" $'\t.byte 1' $'\t.byte 2'
-  expect_reject $arch "one-byte .rodata constant (1 -> 2)" "$tmp/m-$arch-rodata.s" "$reloc_diff"
+  rc_bytes=$'\t.byte 1, 0, 0, 0, 0, 0, 0, 0, 130, 128, '
+  python3 - "$ing" "$tmp/m-$arch-rodata.s" "$rc_bytes" <<'PY'
+import sys
+src, dst, old = sys.argv[1:]
+text = open(src, encoding="utf-8").read()
+assert text.count(old) == 1, "expected one round-constants line"
+open(dst, "w", encoding="utf-8").write(text.replace(old, old.replace(".byte 1,", ".byte 2,", 1)))
+PY
+  expect_reject $arch "round-constants .rodata byte (1 -> 2)" "$tmp/m-$arch-rodata.s" "$reloc_diff"
 done
 
 echo "ALL GATE MUTATION TESTS PASSED"

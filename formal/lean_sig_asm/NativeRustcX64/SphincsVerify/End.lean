@@ -9,9 +9,9 @@ public import NativeRustcX64.SphincsVerify.Compose
 
 `verify_correct_of`: placed in a program, given its callees' contracts (`Callees`,
 `LayerCallees`) and its regions' statements, `sphincs_verify` on raw `(pk, msg, sig)` byte buffers
-(36, 36 and 9930 bytes) returns to its caller `sphincsVerifyBytes pk msg sig` in RAX, RSP 8 above,
-its registers and memory kept. `NativeRustc.Sphincs.verify_decode_bytes` turns the verdict into
-the Statement's `verifyFieldsWithKeccak` of the decoded inputs.
+(36, 36 and 5646 bytes) returns to its caller `sphincsVerifyBytes pk msg sig` in RAX, RSP 8 above,
+its registers and memory kept. The direction flag is clear at the entry (`Run.Pre`) and every step
+keeps it (`DfKept`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof
@@ -24,9 +24,9 @@ variable [Host]
 
 /-- **`sphincs_verify` from its regions returns the byte model's verdict.** -/
 theorem verify_correct_of {k : Nat} (hp : Placed Sphincs.SphincsVerify.code k) (hc : Callees)
-    (hl : LayerCallees) (h1 : ParseSpec) (h2 : DigestSpec) (h3 : ForsSpec) (h4 : LayersSpec)
+    (hl : LayerCallees) (hk : DfKept) (h1 : ParseSpec) (h2 : DigestSpec) (h3 : ForsSpec) (h4 : LayersSpec)
     {pk msg sig : List UInt8} (hpk : pk.length = 36) (hmsg : msg.length = 36)
-    (hsig : sig.length = 9930)
+    (hsig : sig.length = 5646)
     {m : MachineData} (hpre : (Run.mk m pk msg sig hpk hmsg hsig k).Pre) :
     Eventually (step1 Host.exe) (fun st ↦ st.pc = retOf m ∧
       rspOf st.data = rspOf m + 8#64 ∧
@@ -37,7 +37,7 @@ theorem verify_correct_of {k : Nat} (hp : Placed Sphincs.SphincsVerify.code k) (
   have hl' : label NativeRustcX64.Sphincs.SphincsVerify.entryLabel =
       Host.addrOf (k + NativeRustcX64.Sphincs.SphincsVerify.b0Offset) := hp.label h0
   rw [hl', NativeRustcX64.Sphincs.SphincsVerify.b0Offset, Nat.add_zero]
-  exact run_correct ⟨m, pk, msg, sig, hpk, hmsg, hsig, k⟩ hp hc hl hpre h1 h2 h3 h4
+  exact run_correct ⟨m, pk, msg, sig, hpk, hmsg, hsig, k⟩ hp hc hl hk hpre h1 h2 h3 h4
 
 end
 

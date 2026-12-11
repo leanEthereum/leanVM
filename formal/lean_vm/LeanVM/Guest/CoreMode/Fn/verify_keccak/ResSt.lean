@@ -14,6 +14,7 @@ public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Guest.B2C.Cells
 public import LeanVM.Guest.CoreMode.Fam.LoopDefs
 public import LeanVM.Guest.Memory.StaticRun
+public import LeanVM.Prover.ExecuteComplete
 import LeanVM.Guest.CoreMode.Gen.TermCallers
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.LoopCtr
@@ -73,14 +74,16 @@ def VkQAll : Prop :=
 abbrev vkD : ℕ := 2 + val% «verify_keccak» "stream"
 
 /-- `verify_keccak`'s call of its loop's arguments. -/
-def vkLArgs : List V := [.n (val% «verify_sub» "power@128"), .n (val% «verify_sub» "sp[2]"), .n (val% «verify_sub» "s16#3"), .n (val% «verify_sub» "s3#0[2]"), .n (val% «verify_sub» "power@129"), .n (val% «verify_sub» "power@124"), .n (val% «verify_sub» "power@131")]
+def vkLArgs : List V := [.n (val% «verify_keccak» "s46#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "rounds"),
+  .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "s46#4"), .n (val% «verify_keccak» "last_point"),
+  .n (val% «verify_keccak» "s46#6")]
 
 /-- **Its loop's record's cursor in `verify_keccak`'s stream.** -/
 def VkLQ (r : Ref) (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_keccak_loop0» σ bufs kids →
-    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n (val% «verify_sub» "pi_0")) = gen ^ j ∧
-      σ (.n (val% «verify_sub» "pi_1")) = gen ^ n ∧ j < n ∧ n < 32 ∧
-      LoadHolds r.img.read (σ (.n (val% «verify_sub» "iv_0")) * σ (.n (val% «verify_sub» "pi_0")) ^ 5) 1 (refMem r.img (a + vkD) * gen ^ q) ∧ q + 2 * (n - j) ≤ 8192
+    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧ σ (.n (val% «verify_keccak_loop0» "xt")) = gen ^ j ∧
+      σ (.n (val% «verify_keccak_loop0» "bound")) = gen ^ n ∧ j < n ∧ n < 32 ∧
+      LoadHolds r.img.read (σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "xt")) ^ 5) 1 (refMem r.img (a + vkD) * gen ^ q) ∧ q + 2 * (n - j) ≤ 8192
 
 end
 
@@ -106,11 +109,11 @@ theorem vk_site {c : Call} (ha : c.args = vkLArgs) (hr : c.rets = []) :
 theorem vkL_facts : (Fn.«verify_keccak_loop0».core).params = .n (val% «verify_keccak_loop0» "xt") :: .n (val% «verify_keccak_loop0» "bound") :: [.n (val% «verify_keccak_loop0» "rounds"), .n (val% «verify_keccak_loop0» "tabs"), .n (val% «verify_keccak_loop0» "z_pack"), .n (val% «verify_keccak_loop0» "last_point"), .n (val% «verify_keccak_loop0» "point")] ∧
     (Fn.«verify_keccak_loop0».core).loop = true ∧ Res.endOfFn Fn.«verify_keccak_loop0».core = some none ∧
     Stmt.blockCallees (loopBody Fn.«verify_keccak_loop0».core) = [] := by
-  refine ⟨rfl, ?_, ?_, ?_⟩ <;> decide +kernel
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> decide +kernel
 
 /-- **Its loop's record's cursor passes down from `verify_keccak`, and from one round to the next.** -/
-theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.rd0) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VkLQ r) := by
+theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (VkLQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI σ bufs kids hJt
   have hct : c.taken = true := by
     cases h : c.taken
@@ -177,7 +180,9 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.rd0) :
     obtain ⟨-, h12, -⟩ := vk_exps hA hτ9 hτ28' e2
     have hlay := vk_layers (fun _ _ _ h ↦ Res.KidRel.rel h) hL hA hτ9 hτ28' e2 11 (by decide)
     obtain ⟨hrec, -⟩ := vk_open (fun _ _ _ h ↦ Res.KidRel.rel h) hA hτ9 hτ28' e2
-    have h674 : σI (.n 674) = word 1 0 := stmtOk_at hA 705 (.atom (.const (.n 674) (word 1 0))) (by decide +kernel)
+    have h674 : σI (.n (val% «verify_keccak» "s46#2")) = word 1 0 :=
+      stmtOk_at hA (pos% «verify_keccak» "s46#2") (.atom (.const (.n (val% «verify_keccak» "s46#2")) (word 1 0)))
+        (by decide +kernel)
     have hhd : J.hdr.2 = ofK (addressOfIndex I.fp) := by rw [hhdr, hH]
     rw [hargs] at hpar
     simp only [vkLArgs, List.map_cons, List.map_nil, List.cons.injEq] at hpar
@@ -185,7 +190,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.rd0) :
     refine ⟨I.fp, 0, τ - 4, p + 1 + 12 * (84 + 2 * (τ - 3)) + 8, hhd, hltD, by rw [p0, h674, word_one, pow_zero],
       by rw [p1, h12], Nat.zero_le _, by omega, ?_, ?_⟩
     · have h0 := hrec 0 (Nat.zero_le _)
-      rw [show (vkLayer.getD 11 (0, 0, 0, 0)).2.2.2 = 635 by decide] at hlay
+      rw [show (vkLayer.getD 11 (0, 0, 0, 0)).2.2.2 = val% «verify_keccak» "cursor@13" by decide] at hlay
       rw [p2, p0, h674, word_one, one_pow, mul_one, hmD]
       rw [pow_zero, one_pow, mul_one, hlay, e1] at h0
       refine (congrArg (fun w ↦ LoadHolds _ _ 1 w) ?_).mp h0
@@ -225,7 +230,7 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.rd0) :
       exact hstep
 
 /-- **Its loop's record's cursor at every honest instance**, given `VkQAll` and `keccak_layer`'s returned cursors. -/
-theorem vkLQ_all (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.rd0) :
+theorem vkLQ_all (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, VkLQ r J := by
   refine insts_all hr (vkLQ_step hr hQ hL) fun J hm ↦ ?_
   intro σ bufs kids hJt

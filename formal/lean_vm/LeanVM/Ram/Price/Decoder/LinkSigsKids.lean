@@ -7,6 +7,7 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 import LeanVM.Ram.Price.Decoder.LinkBytes
 public import LeanVM.Ram.Price.Decoder.LinkKit
 public import LeanVM.Ram.Decoder.CompiledEntry
+public import LeanVM.Ram.Price.Decoder.LinkSplit
 
 /-!
 # Compiled prices: the coverage table's searches
@@ -171,8 +172,10 @@ end LeanVM.Ram.Price.Dec
 /-!
 # Compiled prices: a child's statement and claims
 
-A table's claim (`claimAtR`, `Guest/DecodeR/Main.lean`) is `2` words read and their digest; a child's statement (`kidStmtR`) its slots found by search (`kidSlotsIn`) and a
-claim per slot, its DA digest, its deferred claim: **`kidStmt_le`**, linear in its claims.
+A table's claim (`claimAtR`, `Guest/DecodeR/Main.lean`) is `5` words read (`claimFromR_le`); a
+child's statement (`kidStmtR`) its slots found by search (`kidSlotsIn`) and a claim per slot read
+as a key and a message (`claimParse`), its DA digest, its deferred claim: **`kidStmt_le`**,
+`kidClaim` a claim.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -188,15 +191,24 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 
 /-! ## A table's claims -/
 
-/-- **A table's claim**: its two cells, at slot `s < 2^40`, read, their digest. -/
+/-- **A claim's five cells from the cell at `x`**, read. -/
+theorem claimFromR_le {L : MemoryImage κ} {cW cL : ℕ} (h : ReadOK d L dl₀ pdl₀ cW cL) (x : K) :
+    claimFromR.c0.price d L x ≤ 5 * cW + 2000 := by
+  have := h.word x
+  have := h.word (x * Parameters.g)
+  have := h.word (x * Parameters.g * Parameters.g)
+  have := h.word (x * Parameters.g * Parameters.g * Parameters.g)
+  have := h.word (x * Parameters.g * Parameters.g * Parameters.g * Parameters.g)
+  rw [claimFromR.c0.price_eq]
+  bound_ops
+  link_norm
+  omega
+
+/-- **A table's claim**: its five cells, at slot `s < 2^40`, read. -/
 theorem claimAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) {s : ℕ} (hs : s < 2 ^ 40) :
     claimAtR.c0.price d L a s ≤ 60000 := by
-  have := cellPow_le (c := 2 * s) (k := 42) (by omega) (by omega)
-  have := cellPow_le (c := 2 * s + 1) (k := 42) (by omega) (by omega)
-  have := (h L).word (a * addressOfIndex (2 * s))
-  have := (h L).word (a * addressOfIndex (2 * s + 1))
-  have := digestOfCells_le (wordR d L (a * addressOfIndex (2 * s)))
-    (wordR d L (a * addressOfIndex (2 * s + 1)))
+  have := cellPow_le (c := 5 * s) (k := 43) (by omega) (by omega)
+  have := claimFromR_le (h L) (a * addressOfIndex (5 * s))
   rw [claimAtR.c0.price_eq]
   bound_ops
   link_norm
@@ -274,6 +286,9 @@ theorem daDigest_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (p : E
 
 /-! ## A child -/
 
+/-- **A child's claim**: its slot found, its five cells read, read as a key and a message. -/
+abbrev kidClaim : ℕ := 78300 + claimParse + 1000
+
 /-- A region's tables: its marks (`Marks`), its slots below `2^40`. -/
 structure Region (r : Array ℕ × Array ℕ) : Prop where
   marks : Marks r.1
@@ -302,8 +317,8 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     (L : MemoryImage κ) {tx ts : Array ℕ × Array ℕ} (hx : Region tx) (hs : Region ts) {c : ℕ}
     (hc : c < 2 ^ 34) :
     kidStmtR.c0.price T d L dl₀ pdl₀ tx ts c ≤
-      (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * 78300 +
-        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * 78300 + 453317 + 2 * Dl := by
+      (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * kidClaim +
+        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * kidClaim + 453317 + 2 * Dl := by
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)
   have := cellPow_le (c := c) (k := 34) (by omega) (by omega)
@@ -318,7 +333,7 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   have hb := gLogR_lt d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1)))
   rw [kidStmtR.c0.price_eq]
   bound_by [hmw, hgl]
-  simp only [kidStmtR, length_claimsR]
+  simp only [kidStmtR, List.length_map, length_claimsR]
   generalize gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex c)) = a at *
   generalize gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1))) = b at *
   have hn := countIn_lt hx.marks.size a b
@@ -331,6 +346,23 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   have := claims_le h L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
     (LeanVM.Guest.Fast.kidSlotsIn ts.1 ts.2 (a + LeanVM.Guest.Fast.countIn tx.1 a b) b)
     fun s hs' ↦ mem_kidSlotsIn_lt hs hs'
+  have := map_le Node.LeanXmssClaim.ofClaim (fun x ↦ decStmtRC.lam0.price x + capture 0)
+    (c := claimParse + 100) (claimsR d L ((mw T d L (val% «main» "lx_table")).limb 0)
+      (LeanVM.Guest.Fast.kidSlotsIn tx.1 tx.2 a b)) fun x _ ↦ by
+    have := xmssOfClaimR_le x
+    rw [decStmtRC.lam0.price_eq]
+    link_norm
+    omega
+  have := map_le Node.LeanSphincsClaim.ofClaim (fun x ↦ decStmtRC.lam1.price x + capture 0)
+    (c := claimParse + 100) (claimsR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
+      (LeanVM.Guest.Fast.kidSlotsIn ts.1 ts.2 (a + LeanVM.Guest.Fast.countIn tx.1 a b) b))
+    fun x _ ↦ by
+    have := sphincsOfClaimR_le x
+    rw [decStmtRC.lam1.price_eq]
+    link_norm
+    omega
+  simp only [length_claimsR, loop_eq] at *
+  unfold kidClaim claimParse at *
   bound_ops
   link_norm
   omega
@@ -355,8 +387,8 @@ theorem decKid_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (L : MemoryImage κ) {tx ts : Array ℕ × Array ℕ} (hx : Region tx) (hs : Region ts) (o : List UInt8)
     {c : ℕ} (hc : c < 2 ^ 34) :
     decKidRC.price T d L dl₀ pdl₀ tx ts o c ≤
-      (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * 78300 +
-        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * 78300 + 902500 + 2 * Dl := by
+      (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * kidClaim +
+        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * kidClaim + 902500 + 2 * Dl := by
   have := kidStmt_le h hT L hx hs (pdl₀ := pdl₀) hc
   have := mw_le (h L) hT.main (k := (val% «main» "child_fresh")) (by omega)
   have := cellPow_le (c := 24 * c) (k := 39) (by omega) (by omega)
@@ -371,13 +403,13 @@ theorem decKid_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
 def kidClaims (ks : List Node.Child) : ℕ :=
   (ks.map fun k ↦ k.statement.claims.xmss.length + k.statement.claims.sphincs.length).sum
 
-/-- **The children of the walks `outs`, the first one child `c`**: `78300` a claim, and each
+/-- **The children of the walks `outs`, the first one child `c`**: `kidClaim` a claim, and each
 child's own. -/
 theorem kids_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {tx ts : Array ℕ × Array ℕ} (hx : Region tx) (hs : Region ts) :
     ∀ (outs : List (List UInt8)) (c : ℕ), c + outs.length ≤ 2 ^ 34 →
       kidsR.c0.price T d L dl₀ pdl₀ tx ts outs c ≤
-        kidClaims (kidsR T d L dl₀ tx ts outs c) * 78300 + outs.length * (903000 + 2 * Dl) + 76
+        kidClaims (kidsR T d L dl₀ tx ts outs c) * kidClaim + outs.length * (903000 + 2 * Dl) + 76
   | [], c, _ => by
     rw [kidsR.c0.price_eq]
     simp only [List.length_nil]
@@ -392,6 +424,7 @@ theorem kids_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall 
     simp only [kidsR, kidClaims, List.map_cons, List.sum_cons, decKidR] at *
     rw [Nat.succ_mul]
     generalize outs.length * (903000 + 2 * Dl) = Y at *
+    unfold kidClaim claimParse at *
     bound_ops
     link_norm
     omega

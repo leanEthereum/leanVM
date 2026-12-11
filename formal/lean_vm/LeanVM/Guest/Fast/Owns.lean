@@ -8,7 +8,8 @@ public import LeanVM.Guest.Fast.LogG
 
 A decoder reads a name of a check's reference (`LeanVM.Guest.Ref`) off a frame `σ` at the value
 that owns it in the link's map (`OwnsIn`): `owns_rho`, and a dispatch's arm off a word's lanes
-(`logGTWith_owns`). A table of owners is checked by one pass (`ownsFrom`, `ownsFrom_array`).
+(`logGTWith_owns`); a term reads only its names (`tmEval_congr`). A table of owners is checked by
+one pass (`ownsFrom`, `ownsFrom_array`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -38,6 +39,29 @@ theorem logGTWith_owns {k : ℕ} {x : X} (h : OwnsIn m k x) :
   rfl
 
 end Eq
+
+/-! ## Terms -/
+
+/-- A term's names. -/
+def tmNames {X : Type} : Tm X → List X
+  | .v x => [x]
+  | .const _ => []
+  | .add a b => tmNames a ++ tmNames b
+  | .mul a b => tmNames a ++ tmNames b
+
+/-- `Tm.eval` reads only a term's names. -/
+theorem tmEval_congr {X : Type} {ρ ρ' : X → E} :
+    ∀ t : Tm X, (∀ x ∈ tmNames t, ρ x = ρ' x) → t.eval ρ = t.eval ρ'
+  | .v x, h => h x (by simp [tmNames])
+  | .const _, _ => rfl
+  | .add a b, h => by
+    simp only [Tm.eval]
+    rw [tmEval_congr a fun x hx ↦ h x (by simp [tmNames, hx]),
+      tmEval_congr b fun x hx ↦ h x (by simp [tmNames, hx])]
+  | .mul a b, h => by
+    simp only [Tm.eval]
+    rw [tmEval_congr a fun x hx ↦ h x (by simp [tmNames, hx]),
+      tmEval_congr b fun x hx ↦ h x (by simp [tmNames, hx])]
 
 section Check
 

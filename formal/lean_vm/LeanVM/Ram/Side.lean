@@ -30,31 +30,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## The step count -/
 
-section Run
-
-variable {κ : ℕ} (program : LeanIsaProgram) (memory : MemoryImage κ)
-
-variable {program memory}
-
-/-- A state that returns to itself never reaches the final state. -/
-theorem run_ne_final_of_cycle {x : Registers K} {p : ℕ} (hp : 0 < p)
-    (hx : run program memory p x = some x) (d : ℕ) :
-    run program memory d x ≠ some (Registers.final program) := by
-  induction d using Nat.strong_induction_on with
-  | _ d ih =>
-    intro hd
-    rcases lt_or_ge d p with h | h
-    · have hrun := run_add (prog := program) (L := memory) d (p - d) x
-      obtain ⟨m, hm⟩ : ∃ m, p - d = m + 1 := ⟨p - d - 1, by omega⟩
-      rw [Nat.add_sub_cancel' h.le, hx, hd, hm, Option.bind_eq_bind, Option.bind_some,
-        run_succ_of_eq rfl] at hrun
-      exact Option.some_ne_none _ hrun
-    · have hrun := run_add (prog := program) (L := memory) p (d - p) x
-      rw [Nat.add_sub_cancel' h, hx, Option.bind_eq_bind, Option.bind_some] at hrun
-      exact ih (d - p) (by omega) (hrun ▸ hd)
-
-end Run
-
 /-- Registers embed into pairs of 64-bit words. -/
 theorem registers_encode_injective :
     Function.Injective fun r : Registers K ↦
@@ -66,12 +41,12 @@ theorem registers_encode_injective :
 end LeanVM.Ram
 
 open LeanVM.Parameters LeanVM.Ram in
-/-- **A valid run takes fewer than `2^128` steps**: its `stepCount + 1` states are distinct, a
-repeat being a cycle that never reaches `Registers.final`, and there are `2^128` registers. -/
+/-- **A valid run takes fewer than `2^128` steps**: its `stepCount + 1` states are distinct
+(`run_injective`), and there are `2^128` registers. -/
 theorem LeanVM.Semantics.ValidExecution.stepCount_lt {program : LeanIsaProgram}
     {input : PublicInput} {t : Execution program} (h : ValidExecution program input t) :
     t.stepCount < 2 ^ 128 := by
-  have hrun := h.2.1
+  have hrun := h.2
   have hsplit (i : ℕ) (hi : i ≤ t.stepCount) :
       run program t.memory i Registers.initial >>= run program t.memory (t.stepCount - i) =
         some (Registers.final program) := by
@@ -83,17 +58,8 @@ theorem LeanVM.Semantics.ValidExecution.stepCount_lt {program : LeanIsaProgram}
     | none => simp [hi] at this
     | some r => exact ⟨r, rfl⟩
   choose s hs using hex
-  have hne (i j : Fin (t.stepCount + 1)) (hij : i < j) : s i ≠ s j := by
-    intro heq
-    have hij' : (i : ℕ) < j := hij
-    have hj : (j : ℕ) = i + (j - i) := by omega
-    have hcyc : run program t.memory (j - i) (s i) = some (s i) := by
-      have := hs j
-      rw [hj, run_add, hs i, Option.bind_eq_bind, Option.bind_some, ← heq] at this
-      exact this
-    have hfin := hsplit i (Nat.lt_succ_iff.1 i.2)
-    rw [hs i, Option.bind_eq_bind, Option.bind_some] at hfin
-    exact run_ne_final_of_cycle (p := j - i) (by omega) hcyc _ hfin
+  have hne (i j : Fin (t.stepCount + 1)) (hij : i < j) : s i ≠ s j := fun heq ↦
+    run_injective hrun hij (Nat.lt_succ_iff.1 j.2) (hs i) (by rw [heq]; exact hs j)
   have hinj : Function.Injective s := fun i j heq ↦ by
     rcases lt_trichotomy i j with hij | hij | hij
     · exact absurd heq (hne i j hij)

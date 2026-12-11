@@ -72,7 +72,7 @@ Six tables of log-heights `2, 1, 0, 3, 2, 1` (so three rounds), pseudo-random co
 and degree-two forms. The round messages are consistent (each round's values at `0` and `1` sum to
 the previous round's value at its challenge), the first round's sum is the summand summed over the
 cube, the last round's value at its challenge is the terminal value the verifier computes from the
-final evaluations, and the evaluations sent are the `220` table columns' but `KECCAK`'s `idx`.
+final evaluations, and the evaluations sent are the `189` table columns'.
 -/
 
 namespace LeanVMTests.Prover.Table
@@ -91,7 +91,7 @@ def el (n : ℕ) : E :=
   E.ofLimbs (K.ofBits (n * 2654435761 + 1)) (K.ofBits (n * 40503 + 5))
 
 /-- Every global column, `2^τ_t` pseudo-random cells. -/
-def cols : Array (Array K) := Array.ofFn (n := columnCount) fun c ↦
+def cols : Array (Array K) := Array.ofFn (n := 194) fun c ↦
   Array.ofFn (n := 2 ^ logs.getD (tableOf c.val) 0) fun j ↦
     K.ofBits (c.val * 1000003 + j.val * 7919 + 17)
 
@@ -144,7 +144,7 @@ def terminal : E :=
 #guard polyEval (round (st 1)) 0 + polyEval (round (st 1)) 1 == polyEval (round (st 0)) (chal 0)
 #guard polyEval (round (st 2)) 0 + polyEval (round (st 2)) 1 == polyEval (round (st 1)) (chal 1)
 #guard polyEval (round (st 2)) (chal 2) == terminal
-#guard (tableEvals (st 3)).length == 219
+#guard (tableEvals (st 3)).length == 189
 #guard (st 3).free == 0
 
 end LeanVMTests.Prover.Table
@@ -175,10 +175,10 @@ def toyInput : PublicInput := ⟨fun _ ↦ 0⟩
 def toyImage : MemoryImage 16 := fun i ↦ if i.val = 2 then E.ofLimbs (K.ofBits 5) 0 else 0
 
 /-- The run of one step. -/
-def toyTrace : Execution toyProg := ⟨16, toyImage, 1, []⟩
+def toyTrace : Execution toyProg := ⟨16, toyImage, 1⟩
 
 /-- The same memory, two steps: not a valid execution. -/
-def toyTrace2 : Execution toyProg := ⟨16, toyImage, 2, []⟩
+def toyTrace2 : Execution toyProg := ⟨16, toyImage, 2⟩
 
 #guard (witness? toyProg toyInput toyTrace).isSome
 #guard !(witness? toyProg toyInput toyTrace2).isSome
@@ -188,7 +188,7 @@ def toyTrace2 : Execution toyProg := ⟨16, toyImage, 2, []⟩
   match witness? toyProg toyInput toyTrace with
   | some W => W.rows == [0, 0, 1, 0, 0, 0] && W.layout.logMemory == 16 &&
       W.stack.size == 2 ^ W.layout.stackLog &&
-      W.cols.size == 225 && (W.cols.getD 2 #[]).getD 2 0 == g &&
+      W.cols.size == 194 && (W.cols.getD 2 #[]).getD 2 0 == g &&
       (W.cols.getD 2 #[]).getD 3 0 == 1
   | none => false
 

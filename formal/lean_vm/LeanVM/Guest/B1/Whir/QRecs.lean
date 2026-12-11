@@ -65,7 +65,7 @@ theorem levelsOk_pos {logN : ℕ} : ∀ (lvl : ℕ) (lvs : List OsLv) (cfg : Lis
 theorem lvPosSt_st (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     (Arm.lvPosSt c lvl lv s).lp = (osRates c lvl s).2.lp ∧
       (Arm.lvPosSt c lvl lv s).rts = (osRates c lvl s).2.rts := by
-  obtain ⟨k, tok, co, cl, h⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds (osRates c lvl s).2
+  obtain ⟨_, _, _, _, _, _, h⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds (osRates c lvl s).2
   unfold Arm.lvPosSt
   dsimp only
   rw [h]
@@ -112,7 +112,8 @@ theorem osLevel_recs (hwt : WinTabs rd (σ (.n osTabs))) {lvl : ℕ} {lv : OsLv}
     exact gw_eq (by have := hF.sq5; simp [osRateVals]; omega)
   -- the positions' dispatch, on the same cells
   have hc := dispatch_rate hF.rate osPositionsName
-    (hsq _ (show _ ∈ (osPositions c lvl (Arm.lvPosSt c lvl lv st)).1 from List.mem_singleton.mpr rfl))
+    (hsq _ (show _ ∈ (osPositions c lvl (Arm.lvPosSt c lvl lv st)).1 from
+      List.mem_append_right _ (List.mem_singleton.mpr rfl)))
   have hM := hF.lp _ _ (by simpa using hwt) (by simpa using hS) hc
   obtain ⟨rs, -, -, hm, -⟩ := id hM
   have hcov : lv.queries - 1 + 1 ≤ lv.squeezes * (128 / lv.depth) := by

@@ -11,7 +11,7 @@ public import LeanVM.Guest.Memory.Regions
 /-!
 # Placed somewhere, loading from a region
 
-`Tree.PlacedIn P fs cert R t`: `t` is valid on some free reader, within its buffers' sizes, and placed somewhere with
+`Tree.PlacedIn P fs cert R t`: `t` is valid on some reader, within its buffers' sizes, and placed somewhere with
 every load in `R` or its data. It does not name the placement, so a caller's predicate of its callees' trees can
 carry it.
 `loadsR_mono`, `Program.RelIn.mono`: loading from a region is monotone in the region.
@@ -23,10 +23,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- **A tree placed somewhere, loading from `R` or its data**, valid on a free reader. -/
+/-- **A tree placed somewhere, loading from `R` or its data**, valid on some reader. -/
 def Tree.PlacedIn (P : Core.Program) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (R : ℕ → Prop) (t : Tree) :
     Prop :=
-  ∃ (p : ℕ × ℕ) (rd : Reader) (args rets : List E), rd.free = true ∧ t.Valid P rd args rets ∧ t.BufsOk P ∧
+  ∃ (p : ℕ × ℕ) (rd : Reader) (args rets : List E), t.Valid P rd args rets ∧ t.BufsOk P ∧
     t.Placed P fs cert p ∧ t.LoadsIn P fs cert R p
 
 variable {P : Core.Program}

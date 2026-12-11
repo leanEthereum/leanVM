@@ -60,9 +60,20 @@ variable {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ)
 /-- The run from `r` halts after exactly `k` steps. -/
 def Safe (k : ℕ) (r : Registers K) : Prop := run prog L k r = some (Registers.final prog)
 
-/-- What a non-`JUMP` instruction at `(g^pc, fp)` checks of the memory. A `KECCAK` checks nothing
-in the run: its reads and writes depend on its position, and hold at its row of the `KECCAK`
-table (`LeanVM.Guest.KeccakTable`, `LogicKeccak.lean`). -/
+/-- **What a `KECCAK` writes** at frame `fp`, its output run at `fp[out]`, of its output `output`:
+under a placed write at byte `2c` the output's value at byte `2c` of `fp[out]` and `fp[out + 1]`
+(`placedBytes`); otherwise the first `written` cells of the output in the layout `outOdd`
+(`cellsOfState`) (`executeWith`). -/
+def KeccakWritesAt (fp : K) (out : ℕ) (f : KeccakFlags) (output : KeccakState) : Prop :=
+  match f.place with
+  | some c => ∃ a, L.read (fp * addressOfIndex out) = some a ∧
+      ∃ b, L.read (fp * addressOfIndex (out + 1)) = some b ∧ placedBytes c a b = outputValue output
+  | none => ∀ c : Fin 13, c.val < f.written →
+      L.read (fp * addressOfIndex (out + c.val)) = some (cellsOfState output f.outOdd c)
+
+/-- What a non-`JUMP` instruction at `(g^pc, fp)` checks of the memory. A `KECCAK` reads its
+seventeen cells `cells`, forms its input (`keccakInput`), and writes Keccak-f[1600] of it
+(`KeccakWritesAt`). -/
 def Holds (pc : ℕ) (fp : K) : OffsetInstruction → Prop
   | .xor a b c => ∃ vA vB, L.read (fp * addressOfIndex a) = some vA ∧ L.read (fp * addressOfIndex b) = some vB ∧
       L.read (fp * addressOfIndex c) = some (vA + vB)
@@ -73,7 +84,10 @@ def Holds (pc : ℕ) (fp : K) : OffsetInstruction → Prop
       L.read (fp * addressOfIndex o3) = some v3 ∧
       L.read (p.limb 0 * addressOfIndex o2) = some (derefSource mode ⟨addressOfIndex pc, fp⟩ v3)
   | .jump .. => False
-  | .keccak .. => True
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f => ∃ cells : Fin 17 → E,
+      (∀ c : Fin 17,
+        L.read (fp * addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val)) = some (cells c)) ∧
+      ∃ input, keccakInput f cells = some input ∧ KeccakWritesAt L fp out f (keccakF1600 input)
 
 /-- What a `JUMP fp[oc], fp[od], fp[of]` at `(g^pc, fp)` checks, and where it goes. -/
 def JumpsTo (pc : ℕ) (fp : K) (oc od of : ℕ) (r : Registers K) : Prop :=
@@ -118,6 +132,47 @@ private theorem guard_eq_some_iff {p : Prop} [Decidable p] {u : Unit} :
     (guard p : Option Unit) = some u ↔ p := by
   unfold guard
   split_ifs with h <;> simp [h]
+
+/-- `readCells`' fold over a list of cells reads each cell of the list; every cell off the list is
+zero. -/
+theorem readCellsFold_eq_some_iff {n : ℕ} (read : K → Option E) (fp : K) (offset : Fin n → K)
+    (l : List (Fin n)) (f : Fin n → E) :
+    l.foldr (fun (c : Fin n) (acc : Option (Fin n → E)) ↦ do
+        let v ← read (fp * offset c)
+        let rest ← acc
+        pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0) = some f ↔
+      (∀ c ∈ l, read (fp * offset c) = some (f c)) ∧ ∀ c ∉ l, f c = 0 := by
+  induction l generalizing f with
+  | nil =>
+    simp only [List.foldr_nil, Option.some.injEq, List.not_mem_nil, false_imp_iff, implies_true,
+      not_false_eq_true, forall_const, true_and]
+    exact ⟨fun h c ↦ by rw [← h], fun h ↦ funext fun c ↦ (h c).symm⟩
+  | cons c l ih =>
+    simp only [List.foldr_cons, Option.bind_eq_bind, Option.pure_def, Option.bind_eq_some_iff,
+      Option.some.injEq, List.mem_cons, forall_eq_or_imp, not_or, and_imp]
+    constructor
+    · rintro ⟨v, hv, rest, hrest, rfl⟩
+      obtain ⟨hl, hz⟩ := (ih rest).mp hrest
+      refine ⟨⟨by simpa using hv, fun c' hc' ↦ ?_⟩, fun c' hne hc' ↦ ?_⟩
+      · by_cases h : c' = c
+        · subst h; simpa using hv
+        · simpa [h] using hl c' hc'
+      · simp [hne, hz c' hc']
+    · rintro ⟨⟨hc, hl⟩, hz⟩
+      refine ⟨f c, hc, fun c' ↦ if c' ∈ l then f c' else 0, (ih _).mpr ⟨fun c' hc' ↦ ?_,
+        fun c' hc' ↦ by simp [hc']⟩, funext fun c' ↦ ?_⟩
+      · simpa [hc'] using hl c' hc'
+      · by_cases h : c' = c
+        · subst h; simp
+        · by_cases hm : c' ∈ l
+          · simp [h, hm]
+          · simp [h, hm, hz c' h hm]
+
+/-- `readCells` reads every cell. -/
+theorem readCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 17 → K) (f : Fin 17 → E) :
+    readCells read fp offset = some f ↔ ∀ c, read (fp * offset c) = some (f c) := by
+  unfold readCells
+  exact (readCellsFold_eq_some_iff read fp offset _ f).trans (by simp)
 
 /-- A non-`JUMP` instruction executes exactly when it `Holds`, and falls through. -/
 theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : ins.isJump = false)
@@ -164,9 +219,17 @@ theorem execute_iff_holds {pc : ℕ} {fp : K} {ins : OffsetInstruction} (hj : in
       exact ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
     · rintro ⟨⟨p, v3, hp, hpK, h3, h2⟩, rfl⟩
       exact ⟨p, hp, hpK, v3, h3, _, h2, rfl, rfl⟩
-  | keccak =>
-    simp only [execute, executeWith, OffsetInstruction.toLeanIsaInstruction, Holds, true_and,
-      Option.pure_def, Option.some.injEq, hnext, eq_comm]
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+    have hg : g * addressOfIndex out = addressOfIndex (out + 1) := by
+      rw [← keccakOutOffset_gpow, pow_one]
+    simp only [execute, executeWith, OffsetInstruction.toLeanIsaInstruction, Holds, KeccakWritesAt]
+    cases f.place <;>
+      simp only [Option.bind_eq_bind, Option.bind_eq_some_iff, guard_eq_some_iff,
+        readCells_eq_some_iff, keccakInputCellOffset_gpow, keccakOutOffset_gpow, hg, hnext, Option.pure_def,
+        Option.some.injEq, exists_const]
+    all_goals
+      simp only [exists_and_right, ← and_assoc]
+      exact and_congr_right fun _ ↦ eq_comm
 
 /-- A `JUMP` executes exactly when its reads are in `K`, to where `JumpsTo` says. -/
 theorem execute_jump_iff {pc : ℕ} {fp : K} {oc od of : ℕ} {r : Registers K} :
@@ -307,7 +370,7 @@ theorem safe_of_validExecution {input : PublicInput} {t : Execution prog}
   have : (⟨addressOfIndex 0, 1⟩ : Registers K) = Registers.initial :=
       by rw [addressOfIndex, pow_zero]; rfl
   rw [this]
-  exact h.2.1
+  exact h.2
 
 end
 
@@ -425,21 +488,17 @@ theorem Returns.reach {entry : ℕ} {fp' : K} {r : Registers K} (h : Returns pro
   obtain rfl : r' = r := Option.some.inj (hr'.symm.trans hret)
   exact hreach
 
-/-- A run from `(g^0, 1)` to the final registers, on a memory holding the public input, is a
-valid execution with a `KECCAK` table `rows` that holds, has the run's `KECCAK` steps and at most
-`2^30` rows. -/
-theorem validExecution_of_reach {input : PublicInput} {rows : List (Registers K × Vector UInt8 18)}
-    (hb : HoldsPublicInput input (⟨κ, L, 0, rows⟩ : Execution prog))
-    (h : Reach prog L ⟨addressOfIndex 0, 1⟩ (Registers.final prog))
-    (hrows : ∀ n, run prog L n Registers.initial = some (Registers.final prog) →
-      (∃ others, (keccakStepsInRun prog L n Registers.initial ++ others).Perm (rows.map (·.1))))
-    (hlen : rows.length ≤ 2 ^ 30) (hold : KeccakRowsHold prog L.read 0 zeroState rows) :
-    ∃ n, ValidExecution prog input ⟨κ, L, n, rows⟩ := by
+/-- A run from `(g^0, 1)` to the final registers on a memory holding the public input is a valid
+execution. -/
+theorem validExecution_of_reach {input : PublicInput}
+    (hb : HoldsPublicInput input (⟨κ, L, 0⟩ : Execution prog))
+    (h : Reach prog L ⟨addressOfIndex 0, 1⟩ (Registers.final prog)) :
+    ∃ n, ValidExecution prog input ⟨κ, L, n⟩ := by
   obtain ⟨n, hn⟩ := h
   have : (⟨addressOfIndex 0, 1⟩ : Registers K) = Registers.initial :=
       by rw [addressOfIndex, pow_zero]; rfl
   rw [this] at hn
-  exact ⟨n, hb, hn, hrows n hn, hlen, hold⟩
+  exact ⟨n, hb, hn⟩
 
 end
 

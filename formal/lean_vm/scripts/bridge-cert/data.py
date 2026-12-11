@@ -256,8 +256,6 @@ def core_hint(e, env):
         return ('alloc', val(a[0]), a[1])
     if h == '.allocDyn':
         return ('allocDyn', val(a[0]), val(a[1]))
-    if h == '.keccakFree':
-        return ('keccakFree', a[0][1])
     raise ValueError(h)
 
 
@@ -273,49 +271,36 @@ def _word(e):
     return (a[0], a[1])
 
 
-KF_BITS = ('odd', 'w0', 'w1', 'trunc', 'more', 'cont', 'kp', 'start', 'chain', 'nodeL', 'nodeR', 'dig', 'enc')
+KF_BITS = ('odd', 'outOdd', 'outTwo', 'outAll', 'val')
 
 
-class KF(collections.namedtuple('KF', KF_BITS + ('shift', 'sw'))):
-    """A `KECCAK`'s flags (`KeccakFlagBits`): the thirteen bits, then `shift` and `sw`, each `None` or `0..7`."""
+class KF(collections.namedtuple('KF', KF_BITS + ('place',))):
+    """A `KECCAK`'s flags (`KeccakFlagBits`): the five bits, then `place`, `None` or `0..7`."""
 
-    @property
-    def linked(self):
-        """`KeccakFlagBits.linked`: the row reads a token."""
-        return self.cont or self.chain or self.nodeL or self.nodeR
-
-    @property
-    def free(self):
-        """`KeccakFlagBits.free`: the row takes a hinted value."""
-        return self.start or self.nodeL or self.nodeR or self.dig or self.enc
-
-    def skips(self, c):
-        """`KeccakFlagBits.skips`: message cell `c` is not read."""
-        return (c == 0 and self.dig) or (c == 3 and (self.start or self.nodeR)) or (c == 4 and self.nodeL)
-
-    def writes(self):
-        """Which of the output cells `out`, `out + 1`, `out + 2` the row writes: both value cells under a stream
-        write, else the first under `w0` and the second under `w1`; the token cell under `more`."""
-        sw = self.sw is not None
-        return (sw or self.w0, sw or self.w1, self.more)
+    def out_count(self):
+        """`Core.keccakOutCount` (`KeccakFlagBits.written`): thirteen under `outAll`, two under `outTwo`, else one."""
+        return 13 if self.outAll else 2 if self.outTwo else 1
 
 
 def kf(**bits):
     """The flags with the bits `bits` set, the others clear."""
     d = {k: False for k in KF_BITS}
-    d.update(shift=None, sw=None)
+    d.update(place=None)
     d.update(bits)
     return KF(**d)
 
 
 def keccak_flags(e):
-    """A `KECCAK`'s flags term `(.ofBits { odd := true, shift := some 3, ... })` (or `KeccakFlags.ofBits`) as a
+    """A `KECCAK`'s flags term `(.mk { outTwo := true, place := some 3, ... })` (or `KeccakFlags.mk`) as a
     `KF`."""
     h, a = head(e)
-    assert h in ('.ofBits', 'KeccakFlags.ofBits') and len(a) == 1 and a[0][0] == 'struct', e
+    # the generated data's validity proof, rfl, after the bits
+    if len(a) == 2 and a[1] == ('id', 'rfl'):
+        a = a[:1]
+    assert h in ('.mk', 'KeccakFlags.mk') and len(a) == 1 and a[0][0] == 'struct', e
     d = {}
     for k, v in a[0][1]:
-        if k in ('shift', 'sw'):
+        if k == 'place':
             hs, av = head(v)
             assert hs == 'some' and len(av) == 1, v
             d[k] = av[0]
@@ -325,22 +310,18 @@ def keccak_flags(e):
     return kf(**d)
 
 
-def keccak_written(outs, f):
-    """The output values a `KECCAK` atom with the flags `f` writes (`KF.writes`)."""
-    return [v for k, (v, w) in enumerate(zip(outs, f.writes())) if w]
-
-
 def keccak_flags_text(f):
     """The Lean term of the flags `keccak_flags` reads (`Offset.keccakFlagsTerm`)."""
     xs = ['%s := true' % k for k in KF_BITS if getattr(f, k)]
-    xs += ['%s := some %d' % (k, getattr(f, k)) for k in ('shift', 'sw') if getattr(f, k) is not None]
-    return '(.ofBits { %s })' % ', '.join(xs)
+    xs += ['place := some %d' % f.place] if f.place is not None else []
+    return '(.mk { %s })' % ', '.join(xs)
 
 
 def core_atom(e, env):
     """An atom as `Core.Atom`, values by number: `('const', x, word)`, `('add'|'mul', x, a, b)`, `('copy', x, a)`,
     `('load', p, o, w)`, `('assertEq', a, b)`, `('assertNe', a, b, c)`, `('rangeCheck', ...)`, `('assertInK', a, b)`,
-    `('keccak', msgs, tok, outs, imm, flags)` (`keccak_flags`), `('frameAddr', x, xs)`,
+    `('keccak', ins, outs, flags)` (`keccak_flags`; `ins` the seventeen read values, `outs` the cells written),
+    `('frameAddr', x, xs)`,
     `('hint', core_hint)`, `('touch', p, o)`."""
     h, a = head(e)
     k = h[1:]
@@ -361,7 +342,7 @@ def core_atom(e, env):
     if k == 'assertInK':
         return ('assertInK', val(a[0]), val(a[1]))
     if k == 'keccak':
-        return ('keccak', vals(a[0], env), val(a[1]), vals(a[2], env), a[3], keccak_flags(a[4]))
+        return ('keccak', vals(a[0], env), vals(a[1], env), keccak_flags(a[2]))
     if k == 'frameAddr':
         return ('frameAddr', val(a[0]), vals(a[1], env))
     if k == 'hint':
@@ -700,7 +681,7 @@ def bdest(e):
 def isa_hint(e):
     h, a = head(e)
     h = ctor(h, 'Hint')
-    if h in ('witnessStack', 'witnessHeap', 'keccakFree'):
+    if h in ('witnessStack', 'witnessHeap'):
         return (h,) + tuple(x[1] if isinstance(x, tuple) and x[0] == 'str' else x for x in a)
     if h in ('log2Ceil',):
         return (h, bdest(a[0])) + tuple(a[1:])
@@ -739,7 +720,7 @@ def fn_thms(thms, ns='LeanVM.Guest'):
 
 # the ISA hints that compile a core flow hint
 FLOW = {'witnessStack', 'witnessHeap', 'log2Ceil', 'bitDecompose', 'bitDecomposeExp', 'windowsExp',
-        'digitDecomposeExp', 'fieldLimbs', 'inverse', 'keccakFree'}
+        'digitDecomposeExp', 'fieldLimbs', 'inverse'}
 
 
 def run_need(vs, b):
@@ -795,8 +776,6 @@ def need(c, h):
         return None if dn is None else dn + [(dst, h[2])]
     if k == 'inverse' and t == 'inverse':
         return [(c[1], h[1]), (c[2], h[2])]
-    if k == 'keccakFree' and t == 'keccakFree':
-        return [] if c[1] == h[1] else None
     if k == 'limbs' and t == 'fieldLimbs':
         return [(c[1], h[1])] + run_need(c[2], h[2]) if len(c[2]) == h[3] else None
     return None

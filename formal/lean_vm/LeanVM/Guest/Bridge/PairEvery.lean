@@ -33,7 +33,6 @@ theorem Hint.Exact.congr : ∀ {h : Core.Hint}, (∀ v ∈ hintUses h, σ' v = �
   | .witness .., _, _ => trivial
   | .alloc .., _, _ => trivial
   | .allocDyn .., _, _ => trivial
-  | .keccakFree _, _, _ => trivial
   | .bits v start nbits d, hu, hx => by
     have hv := hu v (by simp [hintUses])
     have hd := Dest.words_congr (rd := rd) (d := d) fun w hw ↦ hu w (by simp [hintUses, hw])

@@ -19,8 +19,8 @@ public import LeanVM.Guest.SoundBase
 /-!
 # B2 soundness
 
-The contracts are checker K's over `glob`: function `j`'s entry, `Check.Pre glob L R j` and
-`Check.Post coreProgram glob L R certOf (Check.EnteredAt glob L R) j`, on the run from `(g^0, 1)`
+The contracts are checker K's over `glob`: function `j`'s entry, `Check.Pre glob L j` and
+`Check.Post coreProgram glob L certOf (Check.EnteredAt glob L) j`, on the run from `(g^0, 1)`
 (`FunSpecLtReached`): each callee's body holds at its frame, its calls located at frames entered
 on that run (`Check.EnteredAt`).
 
@@ -62,18 +62,18 @@ open LeanVM.Guest.Exec
 `check_opening_terminal`, put entry `c < 8` of `kappa_base` (the value `vsKb`) among the powers
 `g^e`, `e < vsKbBound c`, which `check_opening_terminal` dispatches on. -/
 def VsKbKnown : Prop :=
-  ∀ {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
+  ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
     B1.ExpTables L.read (σ (.n (val% «verify_sub» "g_squares"))) →
-    Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) σ ((coreOf (fn_idx% «verify_sub»)).body.take vsKbAt) True (fun _ ↦ True) →
+    Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take vsKbAt) True (fun _ ↦ True) →
       ∀ c < 8, ∃ e < vsKbBound c, LoadHolds L.read (σ (.n vsKb)) c (ofK (addressOfIndex e))
 
 /-- **`verify_sub`'s obligation at its dispatch to `open_stacked`** (B1's): over the window section
 of the exponent table at its argument `4`, its first `vsTabsAt` statements, up to the dispatch, put
 the window table at `tabs` (the value `vsTabs`), which `open_stacked` assumes (`tagTabs`). -/
 def VsTabsKnown : Prop :=
-  ∀ {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
+  ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
     B1.ExpWinTab L.read (σ (.n (val% «verify_sub» "g_squares"))) →
-    Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) σ ((coreOf (fn_idx% «verify_sub»)).body.take vsTabsAt) True (fun _ ↦ True) →
+    Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take vsTabsAt) True (fun _ ↦ True) →
       B1.WinTabs L.read (σ (.n vsTabs))
 
 /-- **`verify_sub`'s obligations**: `kappa_base`'s bounds and the window table. -/
@@ -84,8 +84,8 @@ dims_g known', 'verifysub#7'): on every memory image, its first `vsDimsAt` state
 of `verify_tables`, put entry `0` of `dims_g` (the value `vsDims`, `g^logMem`) among the powers
 `g^e`, `e < 34`, which `verify_tables` dispatches on. -/
 def VsDimsKnown : Prop :=
-  ∀ {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
-    Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) σ ((coreOf (fn_idx% «verify_sub»)).body.take vsDimsAt) True (fun _ ↦ True) →
+  ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ σ : Val,
+    Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take vsDimsAt) True (fun _ ↦ True) →
       ∃ e < 34, LoadHolds L.read (σ (.n vsDims)) 0 (ofK (addressOfIndex e))
 
 /-- **`exponent_tables`' relation** (B1's): its returned pointer holds the exponent table and its
@@ -100,56 +100,56 @@ under its frame's valuation, the cut's memory bounds, conditional memory bounds 
 tuples. They are `VsKnown` for `verify_sub`, the walks' (`WalkKnown`) for the windowed Merkle
 walks, and nothing (`known_of_plain`) for a function whose cuts hand nothing on. -/
 def CutsKnown (j : ℕ) : Prop :=
-  ∀ {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ fp : K,
-    MemPre L fp (certOf j).mem → SemHolds glob L R fp (certOf j).sem →
+  ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ fp : K,
+    MemPre L fp (certOf j).mem → SemHolds glob L fp (certOf j).sem →
     ∀ i ≤ (certOf j).cuts.length, 0 < i →
-      Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp (certOf j))
+      Stmt.HoldsList (coreProgram.Rel L.read) L.read (valG L fp (certOf j))
         ((coreOf j).body.take ((certOf j).cutAt i).start) True (fun _ ↦ True) →
       MemKnown L fp ((certOf j).cutAt i).known ∧ MemIf L fp ((certOf j).cutAt i).knownIf ∧
-        SemHolds glob L R fp ((certOf j).cutAt i).sems
+        SemHolds glob L fp ((certOf j).cutAt i).sems
 
 /-! ## `verify_sub`'s obligation -/
 
 /-- `verify_sub`'s first `m` statements hold under any longer prefix of its body. -/
-theorem vs_take {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {σ : Val} {m n : ℕ} (hn : m ≤ n)
-    (hl : Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) σ ((coreOf (fn_idx% «verify_sub»)).body.take n) True
+theorem vs_take {κ : ℕ} {L : MemoryImage κ} {σ : Val} {m n : ℕ} (hn : m ≤ n)
+    (hl : Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take n) True
       (fun _ ↦ True)) :
-    Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) σ ((coreOf (fn_idx% «verify_sub»)).body.take m) True
+    Stmt.HoldsList (coreProgram.Rel L.read) L.read σ ((coreOf (fn_idx% «verify_sub»)).body.take m) True
       (fun _ ↦ True) := by
   obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hn
   rw [List.take_add, holdsList_append] at hl
   exact holdsList_mono (fun _ _ _ h ↦ h) _ (fun _ ↦ trivial) (fun _ h ↦ h) hl
 
-theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows}
+theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage κ}
     (h16 : minLogMem ≤ κ) (h32 : κ ≤ maxLogMem) {fp : K}
-    (hsem : SemHolds glob L R fp (certOf (fn_idx% «verify_sub»)).sem) {i : ℕ}
+    (hsem : SemHolds glob L fp (certOf (fn_idx% «verify_sub»)).sem) {i : ℕ}
     (hi : i ≤ (certOf (fn_idx% «verify_sub»)).cuts.length) (h0 : 0 < i)
-    (hl : Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp (certOf (fn_idx% «verify_sub»)))
+    (hl : Stmt.HoldsList (coreProgram.Rel L.read) L.read (valG L fp (certOf (fn_idx% «verify_sub»)))
       ((coreOf (fn_idx% «verify_sub»)).body.take ((certOf (fn_idx% «verify_sub»)).cutAt i).start) True (fun _ ↦ True)) :
     MemKnown L fp ((certOf (fn_idx% «verify_sub»)).cutAt i).known ∧ MemIf L fp ((certOf (fn_idx% «verify_sub»)).cutAt i).knownIf ∧
-      SemHolds glob L R fp ((certOf (fn_idx% «verify_sub»)).cutAt i).sems := by
+      SemHolds glob L fp ((certOf (fn_idx% «verify_sub»)).cutAt i).sems := by
   have ht : B1.ExpTables L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n (val% «verify_sub» "g_squares"))) ∧
       B1.ExpWinTab L.read (valG L fp (certOf (fn_idx% «verify_sub»)) (.n (val% «verify_sub» "g_squares"))) := by
     have := (semRel_exp _ _).mp (hsem (0, [6]) (by rw [vs_sem]; exact List.mem_singleton_self _))
     simp only [valG, vs_cells]
     exact this
   have hdims (n : ℕ) (hn : vsDimsAt ≤ n)
-      (hl : Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp (certOf (fn_idx% «verify_sub»)))
+      (hl : Stmt.HoldsList (coreProgram.Rel L.read) L.read (valG L fp (certOf (fn_idx% «verify_sub»)))
         ((coreOf (fn_idx% «verify_sub»)).body.take n) True (fun _ ↦ True)) :
       MemKnown L fp (vsDimsKnown ((certOf (fn_idx% «verify_sub»)).locs.getD vsDims 0)) := by
     intro m hm
     rw [vsDimsKnown, List.mem_singleton] at hm
     subst hm
-    exact hvd L R h16 h32 _ (vs_take hn hl)
+    exact hvd L h16 h32 _ (vs_take hn hl)
   have htabs (n : ℕ) (hn : vsTabsAt ≤ n)
-      (hl : Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp (certOf (fn_idx% «verify_sub»)))
+      (hl : Stmt.HoldsList (coreProgram.Rel L.read) L.read (valG L fp (certOf (fn_idx% «verify_sub»)))
         ((coreOf (fn_idx% «verify_sub»)).body.take n) True (fun _ ↦ True)) :
-      SemHolds glob L R fp [(tagTabs, [(certOf (fn_idx% «verify_sub»)).locs.getD vsTabs 0])] := by
+      SemHolds glob L fp [(tagTabs, [(certOf (fn_idx% «verify_sub»)).locs.getD vsTabs 0])] := by
     intro t ht'
     simp only [List.mem_singleton] at ht'
     subst ht'
     rw [semRel_tabs]
-    exact hvs.2 L R h16 h32 _ ht.2 (vs_take hn hl)
+    exact hvs.2 L h16 h32 _ ht.2 (vs_take hn hl)
   rw [vs_cuts] at hi
   obtain rfl | rfl | rfl : i = 1 ∨ i = 2 ∨ i = 3 := by omega
   · obtain ⟨hst, hkn, hki, hsm⟩ := vs_cut1
@@ -167,7 +167,7 @@ theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage
     rcases List.mem_append.mp hm with hm | hm
     · exact hdims vsKbAt (by decide) hl m hm
     obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hm
-    exact hvs.1 L R h16 h32 _ ht.1 hl c (by have := List.mem_range.mp hc; omega)
+    exact hvs.1 L h16 h32 _ ht.1 hl c (by have := List.mem_range.mp hc; omega)
 
 /-! ## The walks' obligations -/
 
@@ -187,23 +187,23 @@ def WalkKnown : Prop :=
 walks' from `WalkKnown`, and nothing for the others (`Plain`, `Checked.all_plain`). -/
 theorem cutsKnown_of (hvd : VsDimsKnown) (hvs : VsKnown) (hwalk : WalkKnown) {j : ℕ} (h2 : 2 ≤ j)
     (hj : j < nFns) : CutsKnown j := by
-  intro κ L R h16 h32 fp hmem hsem i hi h0 hl
+  intro κ L h16 h32 fp hmem hsem i hi h0 hl
   by_cases h19 : j = fn_idx% «verify_sub»
   · subst h19
     exact known_vs hvd hvs h16 h32 hsem hi h0 hl
   · by_cases ho : j ∈ Checked.oblFns
-    · exact hwalk j ho (by omega) h19 L R h16 h32 fp hmem hsem i hi h0 hl
+    · exact hwalk j ho (by omega) h19 L h16 h32 fp hmem hsem i hi h0 hl
     · exact known_of_plain (Checked.all_plain j (by omega) hj ho) hi h0
 
 /-! ## `main`'s obligation -/
 
-theorem known_main (hexp : ExpTablesSound) {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {i : ℕ}
+theorem known_main (hexp : ExpTablesSound) {κ : ℕ} {L : MemoryImage κ} {fp : K} {i : ℕ}
     (hi : i ≤ (certOf 1).cuts.length)
     (h0 : 0 < i)
-    (hl : Stmt.HoldsList (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp (certOf 1))
+    (hl : Stmt.HoldsList (coreProgram.Rel L.read) L.read (valG L fp (certOf 1))
       ((coreOf 1).body.take ((certOf 1).cutAt i).start) True (fun _ ↦ True)) :
     MemKnown L fp ((certOf 1).cutAt i).known ∧ MemIf L fp ((certOf 1).cutAt i).knownIf ∧
-      SemHolds glob L R fp ((certOf 1).cutAt i).sems := by
+      SemHolds glob L fp ((certOf 1).cutAt i).sems := by
   obtain ⟨hlen, hkn, hki, hsm⟩ := main_cut
   obtain rfl : i = 1 := by rw [hlen] at hi; omega
   rw [hkn, hki, hsm]
@@ -213,31 +213,31 @@ theorem known_main (hexp : ExpTablesSound) {κ : ℕ} {L : MemoryImage κ} {R : 
   rw [main_call, holdsList_append] at hl
   have hcall := ((holdsList_noRet _ main_exp_noRet _ _).mp hl).2
   simp only [Stmt.HoldsList, Stmt.Holds, List.map_cons, List.map_nil] at hcall
-  exact (semRel_exp _ _).mpr (hexp (rdG L R) _ hcall.1)
+  exact (semRel_exp _ _).mpr (hexp L.read _ hcall.1)
 
 /-! ## The contracts -/
 
 /-- **B2's step**: each contract for runs shorter than `n + 1`, given all of them for runs
 shorter than `n`. -/
 theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
-    ∀ {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows), KeccakTable guestProgram L R → minLogMem ≤ κ → κ ≤ maxLogMem →
-      ∀ n, (∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L R j)
-        (Check.Post coreProgram glob L R certOf (EnteredAt glob L R) j)) →
-      ∀ i, FunSpecLtReached guestProgram L (n + 1) (glob.sig i).entry (Check.Pre glob L R i)
-        (Check.Post coreProgram glob L R certOf (EnteredAt glob L R) i) := by
-  intro κ L R hT h16 h32 n hlt j fp k hk hpre hsafe
+    ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem →
+      ∀ n, (∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L j)
+        (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →
+      ∀ i, FunSpecLtReached guestProgram L (n + 1) (glob.sig i).entry (Check.Pre glob L i)
+        (Check.Post coreProgram glob L certOf (EnteredAt glob L) i) := by
+  intro κ L h16 h32 n hlt j fp k hk hpre hsafe
   have hpre' := hpre
   obtain ⟨hgood, hjt, henv, hbnd, hmem, hsem⟩ := hpre
   have hj : 2 ≤ j ∧ j < nFns := by simpa [glob, good] using hgood
   obtain ⟨hfp1, hrun⟩ := Emit.runSound_all Emit.emit_sound j (by omega) hj.2
   have hj1 : (j == 1) = false := by rw [beq_eq_false_iff_ne]; omega
   have hfp : (certOf j).facts.fpOne = false := by rw [hfp1, hj1]
-  obtain ⟨hbody, hpost, hret, hin, -⟩ := hrun L R fp k coreProgram certOf (EnteredAt glob L R)
-    (coreOf_find (by omega) hj.2) (certOf_pows_ok j) (h32.trans (by decide)) hT
+  obtain ⟨hbody, hpost, hret, hin, -⟩ := hrun L fp k coreProgram certOf (EnteredAt glob L)
+    (coreOf_find (by omega) hj.2) (certOf_pows_ok j) (h32.trans (by decide))
     (fun h ↦ by rw [hfp] at h; cases h)
     (by rw [coreOf_id (by omega) hj.2])
     (fun i ↦ (hlt i).mono (by omega)) hjt henv hbnd hmem hsem
-    (fun i hi h0 hl ↦ hcuts j hj.1 hj.2 L R h16 h32 fp hmem hsem i hi h0
+    (fun i hi h0 hl ↦ hcuts j hj.1 hj.2 L h16 h32 fp hmem hsem i hi h0
       (holdsList_mono (relL_le_rel _) _ id (fun _ h ↦ h) hl))
     hsafe
   obtain ⟨k', hk', r, hr, hs⟩ := hret hj1
@@ -248,19 +248,19 @@ theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
 written and every contract holding for runs shorter than it, gives `main`'s body under its frame's
 valuation, its calls located. -/
 theorem b2_mainL (hexp : ExpTablesSound) :
-    ∀ {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows), KeccakTable guestProgram L R → minLogMem ≤ κ → κ ≤ maxLogMem →
+    ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem →
       JumpTables L → ∀ k,
-      (∀ j, FunSpecLtReached guestProgram L k (glob.sig j).entry (Check.Pre glob L R j)
-        (Check.Post coreProgram glob L R certOf (EnteredAt glob L R) j)) →
+      (∀ j, FunSpecLtReached guestProgram L k (glob.sig j).entry (Check.Pre glob L j)
+        (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →
       SafeReached guestProgram L k ⟨addressOfIndex mainEntry, 1⟩ →
-        Stmt.HoldsList (RL coreProgram L R certOf (EnteredAt glob L R)) (rdG L R) (valG L 1 (certOf 1)) (coreOf 1).body
+        Stmt.HoldsList (RL coreProgram L certOf (EnteredAt glob L)) L.read (valG L 1 (certOf 1)) (coreOf 1).body
           False (fun rs ↦ rs = []) := by
-  intro κ L R hT _ h32 hjtab k hlt hsafe
+  intro κ L _ h32 hjtab k hlt hsafe
   obtain ⟨-, hrun⟩ := Emit.runSound_all Emit.emit_sound 1 le_rfl (by decide)
   obtain ⟨henv, hpre, hmem, hsem, hnret, hparams, hname⟩ := main_facts
-  obtain ⟨-, -, -, -, -, hbody⟩ := hrun L R 1 k coreProgram certOf (EnteredAt glob L R)
+  obtain ⟨-, -, -, -, -, hbody⟩ := hrun L 1 k coreProgram certOf (EnteredAt glob L)
     (coreOf_find le_rfl (by decide)) (certOf_pows_ok 1)
-    (h32.trans (by decide)) hT (fun _ ↦ rfl)
+    (h32.trans (by decide)) (fun _ ↦ rfl)
     (by rw [coreOf_id le_rfl (by decide)]) hlt
     (jtHolds_of hjtab) (by rw [Facts.entryEnv, henv]; exact EnvHolds.nil)
     (by rw [hpre]; intro _ h; simp at h) (by rw [hmem]; intro _ h; simp at h)

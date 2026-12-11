@@ -112,25 +112,23 @@ section Prove
 variable {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
 
 /-- **The prover with the oracle calls is the specification** at the execution's witness: on a
-valid execution whose `KECCAK` table is its run's steps, within the cap, at a valid rate,
-`proveWithHash callKeccak256 callKeccakF1600` is `Rom.honestComp?` of the specification's honest
-strategy at `skelWitness`, its sizes and its stack. -/
-theorem prove_eq_honestComp (hv : ValidExecution prog input t) (hex : t.KeccakRowsExact)
-    (hcap : t.committedSize ≤ 2 ^ 30)
+valid execution within the cap at a valid rate, `proveWithHash callKeccak256 callKeccakF1600` is
+`Rom.honestComp?` of the specification's honest strategy at `skelWitness`, its sizes and its
+stack. -/
+theorem prove_eq_honestComp (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30)
     {ρ : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (fuel : ℕ) :
     proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel =
       Rom.honestComp? (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
         (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input))
         (leanVmProver prog (traceSizes prog input t) ρ
           (stackOf prog (traceSizes prog input t) (traceWitness prog input t))) fuel := by
-  obtain ⟨W, hW, hspec⟩ := witness?_spec hv hex hcap
+  obtain ⟨W, hW, hspec⟩ := witness?_spec hv hcap
   simp only [proveWithHash, hW, hρ, and_self, ↓reduceIte, Rom.honestComp?,
     seedRun_leanVmSeed]
   refine congrArg (fun k : KeccakState → OracleComp KeccakCalls (Option Proof) ↦
     seedWithHash callKeccak256 callKeccakF1600 (bytecodeWords prog) (publicInputDigest input) >>= k)
     (funext fun seed ↦ ?_)
-  rw [runScript_corr callKeccak256 callKeccakF1600 fuel _ (corr_honestScript hv hex hcap hρ hspec)
-      seed,
+  rw [runScript_corr callKeccak256 callKeccakF1600 fuel _ (corr_honestScript hv hcap hρ hspec) seed,
     runScript_eq_proveM]
   rfl
 
@@ -145,8 +143,7 @@ end
 ## The honest prover's children
 
 The statement's honest prover is the specification at a child's witness on every valid execution
-whose `KECCAK` table is its run's steps, within the cap, at a valid rate, and makes no proof
-elsewhere (`childSpec_prove`). Where the
+within the cap, at a valid rate, and makes no proof elsewhere (`childSpec_prove`). Where the
 verifier accepts the honest proof, the deferring verifier accepts it with exactly one claim, a true one
 (`LeanVM.verifyDeferred_of_leanVmVerifier`), so a child carrying it that `NodeRelation` admits has
 a true fresh claim (`Completeness.freshClaim_holds_of_leanVmVerifier`, `Guest/HonestChildren.lean`).
@@ -164,10 +161,8 @@ section Prove
 theorem childSpec_prove (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ
     fuel : ℕ) :
     ChildSpec oracleProver prog input t ρ fuel := by
-  by_cases h : ValidExecution prog input t ∧ t.KeccakRowsExact ∧ t.committedSize ≤ 2 ^ 30 ∧
-      1 ≤ ρ ∧ ρ ≤ 4
-  · exact .inr ⟨_, _, childFor_trace h.1 h.2.1 h.2.2.1 h.2.2.2,
-      prove_eq_honestComp h.1 h.2.1 h.2.2.1 h.2.2.2 fuel⟩
+  by_cases h : ValidExecution prog input t ∧ t.committedSize ≤ 2 ^ 30 ∧ 1 ≤ ρ ∧ ρ ≤ 4
+  · exact .inr ⟨_, _, childFor_trace h.1 h.2.1 h.2.2, prove_eq_honestComp h.1 h.2.1 h.2.2 fuel⟩
   · left
     show proveWithHash callKeccak256 callKeccakF1600 prog input t ρ fuel = pure none
     unfold proveWithHash
@@ -175,7 +170,7 @@ theorem childSpec_prove (prog : LeanIsaProgram) (input : PublicInput) (t : Execu
     | none => rfl
     | some W =>
       have hs := (isSome_witness?_iff prog input t).mp (by rw [hW]; rfl)
-      have hρ : ¬ (1 ≤ ρ ∧ ρ ≤ 4) := fun hρ ↦ h ⟨hs.1, hs.2.1, hs.2.2, hρ⟩
+      have hρ : ¬ (1 ≤ ρ ∧ ρ ≤ 4) := fun hρ ↦ h ⟨hs.1, hs.2, hρ⟩
       simp only [hρ, ↓reduceIte]
 
 end Prove

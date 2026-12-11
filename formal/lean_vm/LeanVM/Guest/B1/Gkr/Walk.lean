@@ -16,15 +16,14 @@ import Mathlib.Tactic.Ring
 /-!
 # The walk, read back
 
-The walk is a function of the words the phase reads (`xs`) and the state the start token names
-(`S`): `gkRootS`, `gkRootSt` (the two roots waiting, the state `[root, root, count]`), the odd
+The walk is a function of the words the phase reads (`xs`) and the state it starts from (`S`): `gkRootS`, `gkRootSt` (the two roots waiting, the state `[root, root, count]`), the odd
 step's words `gkOdd` (two children a tree), the slots `gkSl S xs sh j` (sponge, state, offset)
 before step `j` of two levels and its words `gkD` (`gkStepAt`: `L = 2j + sh` rounds of four words,
 then four children a tree).
 
 `gk_walk`: an accepting run of `gkrPhase depth` from `⟨S, []⟩` reads the count root nonzero,
 takes the odd step at an odd depth, takes every step of two levels (`GkStepD.Ok`), each reading its
-words where the last left off, and ends at the last slot, every word read.
+words where the last left off, and ends at the last slot (its capacity and queue), every word read.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -189,12 +188,11 @@ theorem gk_walk {depth : ℕ} {S : KeccakState} {xs : List E} {r : E × List E �
         xs.drop (gkSl S xs (depth % 2) j).2.2 =
           (gkD S xs (depth % 2) j).xs ++ xs.drop (gkSl S xs (depth % 2) (j + 1)).2.2) ∧
       xs.drop (gkSl S xs (depth % 2) (depth / 2)).2.2 = [] ∧
-      sF = (gkSl S xs (depth % 2) (depth / 2)).1 ∧
+      (gkSl S xs (depth % 2) (depth / 2)).1.Sim sF ∧
       r = (xs.getD 1 0, (gkSl S xs (depth % 2) (depth / 2)).2.1.point,
         (gkSl S xs (depth % 2) (depth / 2)).2.1.values) ∧
       (gkSl S xs (depth % 2) (depth / 2)).2.1.point.length = depth := by
-  have hsp : (⟨S, []⟩ : Fs).Carries ⟨S, [], none⟩ := ⟨rfl, rfl, rfl⟩
-  have e := RunsTo.toT h hsp []
+  obtain ⟨s'', hsim, e⟩ := RunsTo.toT h []
   rw [List.append_nil] at e
   unfold gkrPhase at e
   obtain ⟨r1, st1, h1, h2⟩ := runT_bind_some e
@@ -218,8 +216,8 @@ theorem gk_walk {depth : ℕ} {S : KeccakState} {xs : List E} {r : E × List E �
     obtain ⟨hall, rfl, hX, hpl⟩ := gkrPairs_invT S (x0 :: x1 :: zs2) (depth % 2)
       (by rw [h0, hsh]; rfl) (depth / 2) stF _ (by rw [h0]; exact h9)
     have hrest := (congrArg TSt.stream hX).symm
-    obtain rfl : sF = _ := congrArg TSt.sponge hX
-    refine ⟨by rw [hx1]; exact hne, by simp, fun h => by omega, hall, hrest, rfl, rfl,
+    obtain rfl : s'' = _ := congrArg TSt.sponge hX
+    refine ⟨by rw [hx1]; exact hne, by simp, fun h => by omega, hall, hrest, hsim, rfl,
       by rw [hpl]; omega⟩
   · rw [show depth = 2 * (depth / 2) + 1 by omega, gkrLayers_odd] at h9
     obtain ⟨st1, X1, h11, h12⟩ := runT_bind_some h9
@@ -236,8 +234,8 @@ theorem gk_walk {depth : ℕ} {S : KeccakState} {xs : List E} {r : E × List E �
     obtain ⟨hall, rfl, hX, hpl⟩ := gkrPairs_invT S (x0 :: x1 :: zs2) (depth % 2)
       (by rw [h0, hsh]; rfl) (depth / 2) stF _ (by rw [h0]; exact h12)
     have hrest := (congrArg TSt.stream hX).symm
-    obtain rfl : sF = _ := congrArg TSt.sponge hX
-    refine ⟨by rw [hx1]; exact hne, by simp, fun _ => ⟨hok, hd⟩, hall, hrest, rfl, rfl,
+    obtain rfl : s'' = _ := congrArg TSt.sponge hX
+    refine ⟨by rw [hx1]; exact hne, by simp, fun _ => ⟨hok, hd⟩, hall, hrest, hsim, rfl,
       by rw [hpl]; omega⟩
 
 /-! ## The slots' invariants -/

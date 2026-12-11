@@ -5,7 +5,7 @@ A minimal VM and recursive SNARK, not zero knowledge. It aggregates leanXMSS and
 Every contribution follows [`CONTRIBUTING.md`](CONTRIBUTING.md), which also gives the pull request titles and when to bump `PROTOCOL_VERSION`. Prefer the smallest and simplest solution: a change that removes code or simplifies is welcome.
 
 - Fields: `K = GF(2)[x]/(x^64 + x^4 + x^3 + x + 1)`, `E = K[y]/(y^2 + x*y + 1)` (`primitives::field::F128`). A VM word is one `E` element.
-- Hash: Ethereum's Keccak-256 (crate `keccak256`). The `KECCAK` opcode is one permutation of nine message cells, proven by `keccak_gkr` (Annex C). A multi-block hash continues the previous block's state through a token.
+- Hash: Ethereum's Keccak-256 (crate `keccak256`). The `KECCAK` opcode is one permutation of nine message cells and four capacity cells, under `val` its input bytes 40 to 75 read from two 2-cell value slots instead, proven by `keccak_gkr` (Annex C). A multi-block hash continues from the 13-cell state the previous block wrote to memory: `KECCAK` rows share nothing but memory.
 
 ## Layout
 
@@ -61,7 +61,7 @@ Rules:
 - **A rename in the leanVM document**: both provers, `crates/verifier`, the Lean verifier and the guest.
 - **An experimental crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/experimental_tiers/generate.sh`, then run it.
 - **A new `cfg(target_feature)` gate in the experimental tree, `keccak256` or `fiat_shamir_prover`**: the feature in `generate.sh`'s `gated` and in a tier, or, for an architecture's baseline (`sse2`, `neon`), in its exception list; `generate.sh` fails until then.
-- **The shared crates' public API or their dependencies**: `bindings/` (`bindings-ci.yml`), and `bindings/Cargo.lock` for dependencies.
+- **The shared crates' public API or their dependencies**: `bindings/` (`bindings-ci.yml`), and `bindings/Cargo.lock` for dependencies. `bindings-ci.yml` runs on a pull request only when it changes the bindings, what they link, a crate's manifest or `Cargo.lock`. A change to the sources of `crates/` alone reaches them in its nightly run, and `nightly-status.yml` keeps main red until a nightly or a manual run of it on main passes.
 
 ## Building and testing
 
@@ -95,18 +95,21 @@ Use `RUSTFLAGS`, not `CARGO_TARGET_*_RUSTFLAGS`, which would merge with `target-
 cargo leanvm-bench --prover experimental aggregate --xmss <n> --sphincs <n> --blobs <b>
 cargo leanvm-bench --prover experimental recursion --n <children> --xmss-per-leaf <n>
 cargo leanvm-bench --prover stable fibonacci --n <steps>
+cargo leanvm-bench --prover stable sign --xmss <n> --sphincs <n>
 ```
 
 - `--prover stable|experimental` is required.
 - `recursion` also takes `--sphincs-per-leaf`, `--blobs-per-leaf`, `--leaf-log-inv-rate`.
 - `recursion` proves a leaf once and keeps it in `target/leaves-cache`, as `target/signers-cache` keeps the signers: one file per guest, shape and leaf index, verified when read, so a leaf an earlier protocol proved is proved again.
+- `sign` generates leanXMSS and leanSPHINCS keys on the prover's thread pool and signs with each, through the schemes' public API. A leanXMSS key is pruned (`bench/src/signing.rs`): the specification's key is too slow to generate. `--json` prints its times as Bencher Metric Format.
 - Common: `--log-inv-rate` (1 to 4), `--repeat`, `--cooldown`, `--threads`, `--tracing`.
 - Compare schemes and changes by the reported VM cycle counts.
-- CI (`bench.yml`) compares every PR that can change the Rust (`.github/scripts/affected.py`) with its base on an x86-64 and an arm64 testbed. `.github/scripts/pr_comment.py --dry-run` prints the comment a run's artifacts would give.
+- CI (`bench.yml`) compares every PR that can change the Rust (`.github/scripts/affected.py`) with its base on an x86-64 and an arm64 testbed, for `keccak_gkr`'s `hash_batch` and `sign`. `.github/scripts/pr_comment.py --dry-run` prints the comment a run's artifacts would give.
+- `.github/scripts/ci_report.py --since <time>` reports how long pull requests wait for CI, the job that finishes last, the cache restores and evictions (`--logs`), each step of a job (`--job`), and the cache entries.
 
 ## Allocator and thread pool
 
-- Shared crates impose no allocator. The CLI and the benches install `allocator::Jemalloc`; outside Windows, so does `lean-pq` (`bindings/rust`), with `allocator`'s `library` feature, and it calls `allocator::release` after each aggregation.
+- Shared crates impose no allocator. The CLI and the benches install `allocator::Jemalloc`; outside Windows, so does `lean-pq` (`bindings/rust`), with `allocator`'s `library` feature, and it calls `allocator::release` once `KEEP` passes after the last aggregation (`bindings/rust/src/aggregate.rs`).
 - Experimental skips a buffer's zero-fill with `primitives::uninit_vec` or `filled_vec`. Stable never reads uninitialized memory: it writes a large buffer's first pass with the pool (`parallel::filled`, `parallel::map_collect`).
 - Drop a large buffer where its last use ends.
 - No rayon. One pool per tree, one tree per process: never add a second pool. The CPU tiers share experimental's.

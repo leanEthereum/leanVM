@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Protocol.Extraction.AS.Fast.Keys
 public import LeanVM.Ram.Tables.Pow
+public import LeanVM.Protocol.Extraction.AS.Fast.Keccak
 public import LeanVM.Protocol.Extraction.Fast.RunVec
 import LeanVM.Protocol.Extraction.Run
 import LeanVM.Semantics.Lemmas
@@ -13,8 +14,9 @@ import LeanVM.Semantics.Lemmas
 maps the lane of `g^i` to `i + 1` for the memory's `2^κ` indices, table `tagCode` likewise for the
 bytecode's (`powTableD`), so a lookup is one read (`gLogD`, the statement's `addressIndex?`:
 `gLogD_powTableD`). The step is written first-order, the dictionary read and never captured
-(`readD`, `execD`, `stepD`), a `KECCAK` step moving on as the statement's does (its row's
-checks are the `KECCAK` table's); the halting loop is `haltLoopD`.
+(`readD`, `readCellsD`, `execD`, `stepD`), a `KECCAK` step computing its input and Keccak-f once,
+without array updates (`keccakInputD`, `keccakFD`, `Keccak.lean`), then checking its output's
+cells (`keccakOutD`); the halting loop is `haltLoopD`.
 
 **`candidateD_eq`**: from a dictionary whose two tables are empty, the run is `candidateRunner`'s;
 the other tables are kept.
@@ -23,7 +25,7 @@ the other tables are kept.
 namespace LeanVM.Extraction.AS.Direct
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Halting
-open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram LeanVM.Protocol.Verifier
+open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Ram
 
 @[expose] public section
 
@@ -95,17 +97,93 @@ theorem gLogD_powTableD {t : ℕ} (ht : t < 256) {κ : ℕ} (hκ : κ < 64) {d :
 
 /-! ## The step -/
 
+/-- The step's constant tables, built once: Keccak-f's round constants, ρπ's sources and
+rotations, the cells. -/
+structure KConsts where
+  /-- The round constants (`keccakRC`). -/
+  rc : List UInt64
+  /-- Each lane's source under π (`piTable`). -/
+  pi : Array ℕ
+  /-- Each lane's rotation (`rhoTable`). -/
+  rho : Array ℕ
+  /-- The seventeen cells a step reads (`List.finRange 17`). -/
+  cells : List (Fin 17)
+  /-- The thirteen output cells (`List.finRange 13`). -/
+  outs : List (Fin 13)
+
+/-- The tables. -/
+def KConsts.std : KConsts := ⟨keccakRC, piTable, rhoTable, List.finRange 17, List.finRange 13⟩
+
 /-- The memory word at address `a`: its index from table `tagMem`, then the vector. -/
 def readD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (a : K) : Option E :=
   match gLogD d tagMem κ a with
   | some i => some (mem.get i)
   | none => none
 
+/-- `readCells`, from `readD`, over the cells `cs`. -/
+def readCellsD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K) (offset : Fin 17 → K) :
+    List (Fin 17) → Option (Fin 17 → E)
+  | [] => some fun _ ↦ 0
+  | c :: cs =>
+    match readD d κ mem (fp * offset c), readCellsD d κ mem fp offset cs with
+    | some v, some rest => some fun c' ↦ if c' = c then v else rest c'
+    | _, _ => none
+
+theorem readCellsD_foldr (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K)
+    (offset : Fin 17 → K) : ∀ cs : List (Fin 17),
+    readCellsD d κ mem fp offset cs =
+      cs.foldr (fun c (acc : Option (Fin 17 → E)) ↦ do
+        let v ← readD d κ mem (fp * offset c)
+        let rest ← acc
+        pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0)
+  | [] => rfl
+  | c :: cs => by
+    rw [readCellsD, List.foldr_cons, ← readCellsD_foldr d κ mem fp offset cs]
+    cases readD d κ mem (fp * offset c) <;> cases readCellsD d κ mem fp offset cs <;> rfl
+
+theorem readCellsD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K)
+    (offset : Fin 17 → K) :
+    readCellsD d κ mem fp offset KConsts.std.cells = readCells (readD d κ mem) fp offset :=
+  readCellsD_foldr d κ mem fp offset _
+
+/-- The first `count` of the thirteen cells at `[g^c · o_out]` hold the state `s` in the layout
+`outOdd`, on the cells `cs`. -/
+def stateAgreeD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K) (s : KeccakState)
+    (outOdd : Bool) (count : ℕ) : List (Fin 13) → Bool
+  | [] => true
+  | c :: cs =>
+    (!decide (c.val < count) ||
+      decide (readD d κ mem (fp * (g ^ c.val * oout)) = some (cellsOfState s outOdd c))) &&
+      stateAgreeD d κ mem fp oout s outOdd count cs
+
+theorem stateAgreeD_iff (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
+    (s : KeccakState) (outOdd : Bool) (count : ℕ) : ∀ cs : List (Fin 13),
+    stateAgreeD d κ mem fp oout s outOdd count cs = true ↔
+      ∀ c ∈ cs, c.val < count →
+        readD d κ mem (fp * (g ^ c.val * oout)) = some (cellsOfState s outOdd c)
+  | [] => by simp [stateAgreeD]
+  | c :: cs => by
+    rw [stateAgreeD, Bool.and_eq_true, stateAgreeD_iff d κ mem fp oout s outOdd count cs,
+      List.forall_mem_cons]
+    by_cases hc : c.val < count <;> simp [hc]
+
+/-- **A `KECCAK` step's output check**, its output `s`: under a placed write at byte `2c` its
+value is bytes `2c` to `2c + 17` of the two cells at `o_out`; otherwise the first `written` cells
+from `o_out` hold it. -/
+def keccakOutD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
+    (f : KeccakFlags) (s : KeccakState) : Bool :=
+  match f.place with
+  | some c =>
+    match readD d κ mem (fp * oout), readD d κ mem (fp * (g * oout)) with
+    | some a, some b => decide (placedBytes c a b = outputValue s)
+    | _, _ => false
+  | none => stateAgreeD d κ mem fp oout s f.outOdd f.written kc.outs
+
 /-- The address a `DEREF` reads through the pointer `p`. -/
 def derefAddr (p : E) (o : K) : K := p.limb 0 * o
 
 /-- `executeWith` reading through `readD`. -/
-def execD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers K) :
+def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers K) :
     LeanIsaInstruction → Option (Registers K)
   | .xor oA oB oC =>
     match readD d κ mem (r.fp * oA), readD d κ mem (r.fp * oB), readD d κ mem (r.fp * oC) with
@@ -138,14 +216,18 @@ def execD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers K) :
         some (if c = 0 then r.next else ⟨e.limb 0, f.limb 0⟩)
       else none
     | _, _, _ => none
-  | .keccak .. => some r.next
-
-private theorem guard_bind {p : Prop} [Decidable p] {α : Type} (a : α) :
-    ((guard p : Option Unit).bind fun _ ↦ some a) = if p then some a else none := by
-  by_cases h : p <;> simp [h]
+  | .keccak om otail ob8 ocap oout ox f =>
+    match readCellsD d κ mem r.fp (keccakInputCellOffset om otail ob8 ocap ox) kc.cells with
+    | some cells =>
+      match keccakInputD f cells with
+      | some input =>
+        if keccakOutD d kc κ mem r.fp oout f (keccakFD kc.pi kc.rho kc.rc input) then some r.next
+        else none
+      | none => none
+    | none => none
 
 theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers K)
-    (i : LeanIsaInstruction) : execD d κ mem r i = executeWith (readD d κ mem) r i := by
+    (i : LeanIsaInstruction) : execD d KConsts.std κ mem r i = executeWith (readD d κ mem) r i := by
   cases i with
   | xor oA oB oC =>
     simp only [execD, executeWith]
@@ -173,31 +255,50 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * oc) <;> cases readD d κ mem (r.fp * od) <;>
       cases readD d κ mem (r.fp * of) <;> simp [guard_bind]
-  | keccak om orun ob8 otok oout imm flags => rfl
+  | keccak om otail ob8 ocap oout ox f =>
+    simp only [execD, executeWith, readCellsD_eq, ← keccakInputD_eq, Option.bind_eq_bind]
+    cases readCells (readD d κ mem) r.fp (keccakInputCellOffset om otail ob8 ocap ox) with
+    | none => rfl
+    | some cells =>
+      simp only [Option.bind_some]
+      cases keccakInputD f cells with
+      | none => rfl
+      | some input =>
+        simp only [Option.bind_some, KConsts.std, keccakFD_eq, keccakOutD]
+        generalize keccakF1600 input = s
+        rcases f.place with _ | c
+        · have h := stateAgreeD_iff d κ mem r.fp oout s f.outOdd f.written (List.finRange 13)
+          simp only [List.mem_finRange, true_implies] at h
+          by_cases hc : ∀ c : Fin 13, c.val < f.written →
+              readD d κ mem (r.fp * (g ^ c.val * oout)) = some (cellsOfState s f.outOdd c)
+          · simpa [h.mpr hc, guard_bind] using hc
+          · simp [hc, mt h.mp hc]
+        · cases readD d κ mem (r.fp * oout) <;> cases readD d κ mem (r.fp * (g * oout)) <;>
+            simp [guard_bind]
 
 /-- `stepVec` on the tables `tagMem`, `tagCode`. -/
-def stepD (d : Dict) (prog : LeanIsaProgram) (κ : ℕ) (mem : Vector E (2 ^ κ))
+def stepD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (κ : ℕ) (mem : Vector E (2 ^ κ))
     (r : Registers K) : Option (Registers K) :=
   match gLogD d tagCode prog.logSize r.pc with
-  | some i => execD d κ mem r (prog.instructions i)
+  | some i => execD d kc κ mem r (prog.instructions i)
   | none => none
 
 /-- `haltLoopVec` on the tables `tagMem`, `tagCode`. -/
-def haltLoopD (d : Dict) (prog : LeanIsaProgram) (κ : ℕ) (mem : Vector E (2 ^ κ))
+def haltLoopD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (κ : ℕ) (mem : Vector E (2 ^ κ))
     (fin : Registers K) : ℕ → ℕ → Registers K → Option ℕ
   | 0, n, r => if r = fin then some n else none
   | fuel + 1, n, r =>
     if r = fin then some n
     else
-      match stepD d prog κ mem r with
+      match stepD d kc prog κ mem r with
       | none => none
-      | some r' => haltLoopD d prog κ mem fin fuel (n + 1) r'
+      | some r' => haltLoopD d kc prog κ mem fin fuel (n + 1) r'
 
 theorem stepD_eq {d : Dict} {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 64)
     (hm : ∀ a, gLogD d tagMem κ a = addressIndex? κ a)
     (hc : ∀ a, gLogD d tagCode prog.logSize a = addressIndex? prog.logSize a)
     (mem : Vector E (2 ^ κ)) (r : Registers K) :
-    stepD d prog κ mem r = stepVec (powTable κ) (powTable prog.logSize) prog mem r := by
+    stepD d KConsts.std prog κ mem r = stepVec (powTable κ) (powTable prog.logSize) prog mem r := by
   have hr : readD d κ mem = fun a ↦ (gLogTable (powTable κ) κ a).map mem.get := by
     funext a
     rw [readD, hm, gLogTable_eq hκ, gLogIn_powIndex hκ]
@@ -211,7 +312,7 @@ theorem haltLoopD_eq {d : Dict} {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 6
     (hm : ∀ a, gLogD d tagMem κ a = addressIndex? κ a)
     (hc : ∀ a, gLogD d tagCode prog.logSize a = addressIndex? prog.logSize a)
     (mem : Vector E (2 ^ κ)) (fin : Registers K) : ∀ fuel n r,
-    haltLoopD d prog κ mem fin fuel n r =
+    haltLoopD d KConsts.std prog κ mem fin fuel n r =
       haltLoopVec (powTable κ) (powTable prog.logSize) prog mem fin fuel n r
   | 0, _, _ => rfl
   | fuel + 1, n, r => by
@@ -222,62 +323,20 @@ theorem haltLoopD_eq {d : Dict} {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 6
       | none => rfl
       | some r' => exact haltLoopD_eq hκ hm hc mem fin fuel (n + 1) r'
 
-/-! ## The `KECCAK` table -/
-
-/-- Byte `i` of row `x`'s input lanes, the lanes' stack offsets `inAt`. -/
-def laneByteD {μ : ℕ} (q : Vector K (2 ^ μ)) (inAt : Array ℕ) (x i : ℕ) : UInt8 :=
-  ((q.getD (inAt.getD (i / 8) 0 + x) 0).lane >>> (8 * (i % 8)).toUInt64).toUInt8
-
-/-- Row `x` of the `KECCAK` table: its `pc`, `fp` and flag word at the stack offsets `pcAt`,
-`fpAt`, `fAt`, its input lanes at `inAt`. -/
-def keccakRowD {μ : ℕ} (q : Vector K (2 ^ μ)) (pcAt fpAt fAt : ℕ) (inAt : Array ℕ) (x : ℕ) :
-    Registers K × Vector UInt8 18 :=
-  let o := hintedOffset (q.getD (fAt + x) 0).lane
-  (⟨q.getD (pcAt + x) 0, q.getD (fpAt + x) 0⟩, Vector.ofFn fun b ↦ laneByteD q inAt x (o + b.val))
-
-/-- `keccakRowsLite`, the columns' stack offsets computed once. -/
-def keccakRowsD (layout : LayoutLite) {μ : ℕ} (q : Vector K (2 ^ μ)) :
-    List (Registers K × Vector UInt8 18) :=
-  let base := globalColumnBases.getD opKeccak 0
-  let inAt := Array.ofFn fun l : Fin 25 ↦ (layout.placement (base + keccakIn + l.val)).index
-  (List.range layout.keccakRows).map (keccakRowD q (layout.placement base).index
-    (layout.placement (base + 1)).index (layout.placement (base + keccakFlagColumn)).index inAt)
-
-theorem hintedOffset_le (flags : UInt64) : hintedOffset flags ≤ 58 := by
-  unfold hintedOffset
-  dsimp only
-  split
-  · omega
-  · split <;> omega
-
-theorem keccakRowsD_eq (layout : LayoutLite) {μ : ℕ} (q : Vector K (2 ^ μ)) :
-    keccakRowsD layout q = keccakRowsLite layout q := by
-  unfold keccakRowsD keccakRowsLite
-  refine List.map_congr_left fun x _ ↦ ?_
-  unfold keccakStackRow keccakRowD hintedValueOf
-  dsimp only
-  generalize globalColumnBases.getD opKeccak 0 = base
-  generalize hO : hintedOffset _ = o
-  have ho : o ≤ 58 := hO ▸ hintedOffset_le _
-  refine Prod.ext rfl (Vector.ext fun b hb ↦ ?_)
-  simp only [Vector.getElem_ofFn, laneByte, laneByteD]
-  rw [Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, dite_eq_left (by omega)]
-  rfl
-
 /-! ## A stack's execution -/
 
 /-- **`candidateRunner` on the dictionary**: the boundary checked first, then the two address
 tables built and the halting loop run. -/
-def candidateD (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
+def candidateD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (input : PublicInput)
     (layout : LayoutLite) (q : Vector K (2 ^ layout.stackLog)) : Dict × Option (Execution prog) :=
   if layout.logMemory < 64 then
     if boundaryOfStack input layout q then
       let d := powTableD tagMem d (2 ^ layout.logMemory) 0 1
       let d := powTableD tagCode d (2 ^ prog.logSize) 0 1
       let mem := memoryVec layout q
-      match haltLoopD d prog layout.logMemory mem (Registers.final prog) (stepCapLite layout) 0
+      match haltLoopD d kc prog layout.logMemory mem (Registers.final prog) (stepCapLite layout) 0
           Registers.initial with
-      | some n => (d, some ⟨layout.logMemory, mem.get, n, keccakRowsD layout q⟩)
+      | some n => (d, some ⟨layout.logMemory, mem.get, n⟩)
       | none => (d, none)
     else (d, none)
   else (d, none)
@@ -287,7 +346,7 @@ def candidateD (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
 theorem candidateD_eq {d : Dict} (hm : Fresh d tagMem) (hc : Fresh d tagCode)
     (prog : LeanIsaProgram) (input : PublicInput) (layout : LayoutLite)
     (q : Vector K (2 ^ layout.stackLog)) :
-    (candidateD d prog input layout q).2 = candidateRunner prog input layout q := by
+    (candidateD d KConsts.std prog input layout q).2 = candidateRunner prog input layout q := by
   unfold candidateD candidateRunner
   by_cases hκ : layout.logMemory < 64
   · simp only [hκ, ↓reduceIte, candidateExecutionVec]
@@ -302,7 +361,7 @@ theorem candidateD_eq {d : Dict} (hm : Fresh d tagMem) (hc : Fresh d tagCode)
           (2 ^ prog.logSize) 0 1) tagCode prog.logSize a = addressIndex? prog.logSize a :=
         gLogD_powTableD (by decide) (logSize_lt prog)
           ((keeps_powTableD (by decide) _ _ _ _).fresh (by decide) (by simp) hc)
-      rw [haltLoopD_eq hκ hm' hc', keccakRowsD_eq]
+      rw [haltLoopD_eq hκ hm' hc']
       cases haltLoopVec _ _ _ _ _ _ _ _ <;> rfl
     · rfl
   · simp [hκ]

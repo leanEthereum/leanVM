@@ -21,6 +21,7 @@ import LeanVM.Guest.B1.KeccakGkr.VkIn
 import LeanVM.Guest.B1.KeccakGkr.VkHead
 import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.Common.Find
+import LeanVM.Protocol.Keccak.Multilinear
 import LeanVM.Guest.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -56,85 +57,95 @@ theorem verify_keccak_holds_of (rd : Reader) (hK : keccak_layer_Spec rd) :
     List.cons_append] at hpar
   subst hpar
   simp only [MeaningVerifyKeccak]
-  intro hf hrows S ht htabs τ chis cs es hτ1 hτ2 htg hchiL hchi hcsL hcs hesL hes
+  intro S ht htabs τ chis cs es hτ1 hτ2 htg hchiL hchi hcsL hcs hesL hes
   rw [show Fn.body fn% «verify_keccak» = vkT from vk_body, vkT, holdsList_append, holdsList_append,
       holdsList_append, holdsList_append, holdsList_append] at hb
   -- the head
-  obtain ⟨h12, -, h28, h42, h59, -, z61, z62, ⟨S1, hsq, ht65⟩, l63, ⟨l66, p66⟩, hb⟩ :=
-    vkHeadT_holds hf hrows ht hτ1 hτ2 htg hb
-  have hseg : LoadHolds rd (σ (.n 3)) τ (σ (.n 63)) := by
-    rw [h59, loadHolds_mul_gen_pow, Nat.add_zero] at l63; exact l63
+  obtain ⟨h12, -, h28, h42, h57, hpad, hsq, hrun68, l68, ⟨l81, p81⟩, hb⟩ :=
+    vkHeadT_holds ht hτ1 hτ2 htg hb
+  have hseg : LoadHolds rd (σ (.n 3)) τ (σ (.n 68)) := by
+    rw [h57, loadHolds_mul_gen_pow, Nat.add_zero] at l68; exact l68
   -- the first claim
-  obtain ⟨hcr1, hb⟩ := vkFirstT_holds hτ1 hchiL hchi hseg l63 hcsL hcs hb
+  obtain ⟨hcr1, h161, h162, hb⟩ := vkFirstT_holds hτ1 hchiL hchi hseg l68 hcsL hcs hb
+  have hpt0 : (keccakFirstClaim (chis.take τ) [σ (.n 68)] (keccakOutputWeights cs, σ (.n 6))
+      (σ (.n 81))).point.getD (τ - 4) 0 = σ (.n 68) := by
+    have hl : ((chis.take τ).drop 4).length = τ - 4 := by simp; omega
+    simp only [keccakFirstClaim]
+    rw [List.getD_eq_getElem _ _ (by simp; omega), List.getElem_append_right (by omega)]
+    simp [hl]
+  have hg0 : σ (.n 161) = (eqKernel [σ (.n 68)]).getD 0 0 := by
+    rw [h161, LeanVM.Protocol.KeccakGkr.eqKernel_getD]; simp [LeanVM.Protocol.KeccakGkr.eqAt]
+  have hg1 : σ (.n 162) = (eqKernel [σ (.n 68)]).getD 1 0 := by
+    rw [h162, LeanVM.Protocol.KeccakGkr.eqKernel_getD]; simp [LeanVM.Protocol.KeccakGkr.eqAt]
+  rw [← hpt0] at hg0 hg1
   -- the layers
-  have hw0 : ∀ i < 7, (keccakFirstClaim (chis.take τ) [σ (.n 63)] (keccakOutputWeights cs, σ (.n 6))
-      (σ (.n 66))).weights.getD (2 ^ i - 1) 0 = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1) := by
+  have hw0 : ∀ i < 7, (keccakFirstClaim (chis.take τ) [σ (.n 68)] (keccakOutputWeights cs, σ (.n 6))
+      (σ (.n 81))).weights.getD (2 ^ i - 1) 0 = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1) := by
     intro i hi
     have : 2 ^ i ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) (by omega)
     simp only [keccakFirstClaim]
     exact flip0_eq cs (by omega)
-  obtain ⟨xsL, c', S2, hxsL, hrunL, ht634, hcr', h635, hb⟩ :=
-    vkStepsT_holds hf hrows ht65 hτ1 hτ2 h12 h28 h42 hcr1 hcsL hcs hw0 p66 hK htabs hb
+  obtain ⟨xsL, c', S2, hxsL, hrunL, ht643, hcr', h644, hb⟩ :=
+    vkStepsT_holds hrun68 hτ1 hτ2 h12 h28 h42 hcr1 hg0 hg1 hcsL hcs hw0 p81 hK htabs hb
   -- the opening's sumcheck
-  obtain ⟨S3, ms, pt, s4, hsqg, hmsL, hmsR, hP, hptR, hpe4, ht687, h688, h683, l3, l4, h670, hb⟩ :=
-    vkOpenT_holds hf hrows ht634 hτ1 hτ2 h12 htg z61 z62 hchiL hchi hcr' hb
+  obtain ⟨S3, ms, pt, s4, hsqg, hmsL, hmsR, hP, hptR, hpe4, ht712, h713, h708, l3, l4, h695, hb⟩ :=
+    vkOpenT_holds ht643 hτ1 hτ2 h12 htg hpad hchiL hchi hcr' hb
   have hptL : pt.length = τ + qkeccakSlotBits := by
-    have := plainRun_length ms (c'.value + σ (.n 636) * (σ (.n 66) + σ (.n 636) * σ (.n 5)))
+    have := plainRun_length ms (c'.value + σ (.n 650) * (σ (.n 81) + σ (.n 650) * σ (.n 5)))
       ⟨S3, []⟩
     rw [hP, hmsL] at this; exact this
   -- the slices
   have hs4 : s4 = ⟨s4.state, []⟩ := Fs.eq_of_pend hpe4
-  obtain ⟨hslR, hslL, hpend, htokS, hb⟩ := slicesT_holds (cur := .n 688) (dst := .n 8) hf hrows
-    ht687 z61 hb
-  set slices := (List.range 64).map fun z ↦ σ (.n (slB 690 z)) with hslE
+  obtain ⟨hslR, hslL, hpend, hrunS, hb⟩ := slicesT_holds (cur := .n 713) (dst := .n 8)
+    (ptr := .n 712) (b := 715) ht712.ptrOf ⟨hpad.2.1, hpad.2.2.1⟩ hb
+  set slices := (List.range 64).map fun z ↦ σ (.n (slB 715 z)) with hslE
   have hslices : slices.length = 64 := by simp [hslE]
   have hsget : ∀ z < 64, LoadHolds rd (σ (.n 8)) z (slices.getD z 0) := fun z hz ↦ by
     rw [hslE, List.getD_eq_getElem _ _ (by simpa using hz), List.getElem_map, List.getElem_range]
     exact hslL z hz
   -- the check
-  have hsp : ReadsAt rd (σ (.n 683)) (pt.drop τ) := by
+  have hsp : ReadsAt rd (σ (.n 708)) (pt.drop τ) := by
     intro k hk
-    rw [h683, loadHolds_mul_gen_pow, List.getElem_drop]
+    rw [h708, loadHolds_mul_gen_pow, List.getElem_drop]
     exact hptR _ (by simp at hk; omega)
   have hzA : ReadsAt rd (σ (.n 7)) (pt.take 4) := fun k hk ↦ by
     rw [List.getElem_take]; exact hptR k (by simp at hk; omega)
-  obtain ⟨lanes, loc, hlen, hlocL, hw, l2419, l3332, h689, h3338, h3341, hret⟩ :=
-    vkFinT_holds hτ1 hτ2 h12 (by simp [hptL, qkeccakSlotBits_eq']) hsp hcr' h670 hsget
-      (by simp; omega) hzA l63 hcsL hcs hesL hes hb
+  obtain ⟨lanes, loc, hlen, hlocL, hw, l2616, lE, h714, hst, h10, hret⟩ :=
+    vkFinT_holds hτ1 hτ2 h12 (by simp [hptL, qkeccakSlotBits_eq']) hsp hcr' h695 hsget
+      (by simp; omega) hzA h161 hcsL hcs hesL hes hrunS hb
   have hc'pt : c'.point.length = τ - 3 := hcr'.2.1
   have hc'mu : c'.mu.length = 16 := hcr'.1
   have hfin : dot (vkWeights τ (chis.take τ) (es, σ (.n 5))
-      (keccakFirstClaim (chis.take τ) [σ (.n 63)] (keccakOutputWeights cs, σ (.n 6)) (σ (.n 66)))
-      c' (σ (.n 636)) pt) slices = σ (.n 689) := by
-    rw [vk_check hτ1 (by simp; omega) (es, σ (.n 5)) (σ (.n 6)) (σ (.n 66)) (σ (.n 63)) hc'pt hc'mu
-      hlocL hw (σ (.n 636)) (by rw [hptL, qkeccakSlotBits_eq']) hslices, h689,
-      loadHolds_unique l2419 l3, loadHolds_unique l3332 l4]
+      (keccakFirstClaim (chis.take τ) [σ (.n 68)] (keccakOutputWeights cs, σ (.n 6)) (σ (.n 81)))
+      c' (σ (.n 650)) pt) slices = σ (.n 714) := by
+    rw [vk_check hτ1 (by simp; omega) (es, σ (.n 5)) (σ (.n 6)) (σ (.n 81)) (σ (.n 68)) hc'pt hc'mu
+      hlocL hw (σ (.n 650)) (by rw [hptL, qkeccakSlotBits_eq']) hslices, h714,
+      loadHolds_unique l2616 l3, loadHolds_unique lE l4]
   -- the run
-  have habs : (⟨S1, []⟩ : Fs).absorb (σ (.n 66)) dsObserve = ⟨S1, [(σ (.n 66), dsObserve)]⟩ := by
+  have habs : (⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).absorb (σ (.n 81)) dsObserve =
+      ⟨(⟨S, []⟩ : Fs).perm, [(σ (.n 81), dsObserve)]⟩ := by
     simp [Fs.absorb, rateScalars]
   have hrun := vk_runsTo τ (chis.take τ) (keccakOutputWeights cs, σ (.n 6)) (es, σ (.n 5))
-    (s0 := ⟨S, [(σ (.n 5), dsObserve)]⟩) (ms := ms) hsq (by rw [habs]; exact hrunL) hsqg hmsL hP
-    hslices hfin
+    (s0 := ⟨S, []⟩) (ms := ms) hsq (by rw [habs]; exact hrunL) hsqg hmsL hP hslices hfin
   rw [hs4] at hrun
   have hslR8 : ReadsAt rd (σ (.n 8)) slices := fun z hz ↦ by
     have := hsget z (by rw [hslices] at hz; exact hz)
     rwa [List.getD_eq_getElem _ _ hz] at this
   have hfl : (ms.flatMap fun m ↦ [m.1, m.2]).length = 2 * ms.length := pairs_length ms
-  have e635 : σ (.n 1) * gen ^ 1 * gen ^ xsL.length = σ (.n 635) := by rw [h635, pow_one]
-  have e688 : σ (.n 1) * gen ^ 1 * gen ^ xsL.length * gen ^ (ms.flatMap fun m ↦ [m.1, m.2]).length =
-      σ (.n 688) := by rw [e635, h688, hfl, hmsL]
-  refine ⟨[σ (.n 66)] ++ xsL ++ ms.flatMap (fun m ↦ [m.1, m.2]) ++ slices, pt, slices, σ (.n 3338),
-    _, ?_, hrun, hpend, hptR, hslR8, hptL, hslices, ?_, ?_⟩
+  have e644 : σ (.n 1) * gen ^ 1 * gen ^ xsL.length = σ (.n 644) := by rw [h644, pow_one]
+  have e713 : σ (.n 1) * gen ^ 1 * gen ^ xsL.length * gen ^ (ms.flatMap fun m ↦ [m.1, m.2]).length =
+      σ (.n 713) := by rw [e644, h713, hfl, hmsL]
+  refine ⟨[σ (.n 81)] ++ xsL ++ ms.flatMap (fun m ↦ [m.1, m.2]) ++ slices, pt, slices,
+    σ (.n (vkE + 7)), _, ?_, hrun, hpend, hptR, hslR8, hptL, hslices, hst.ptrOf, ?_⟩
   · rw [List.append_assoc, List.append_assoc, readsAt_append, readsAt_append, readsAt_append]
     refine ⟨fun k hk ↦ ?_, ?_, ?_, ?_⟩
     · simp only [List.length_singleton, Nat.lt_one_iff] at hk
       subst hk
-      simpa using l66
+      simpa using l81
     · simpa using hxsL
-    · rw [List.length_singleton, e635]; exact hmsR
-    · rw [List.length_singleton, e688]; exact hslR
-  · rw [h3338]; exact htokS
-  · rw [← hret, h3341, ← e688]
+    · rw [List.length_singleton, e644]; exact hmsR
+    · rw [List.length_singleton, e713]; exact hslR
+  · rw [← hret, h10, ← e713]
     simp only [List.length_append, List.length_singleton, pow_add, mul_assoc, hslices]
 
 end

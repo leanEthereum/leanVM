@@ -8,9 +8,9 @@ public import NativeRustcArm.Callees
 /-!
 # `wots_leaf` meets its contract (AArch64)
 
-The regions composed: the prologue, the hash call, the digit loop and the sum (`enc_hash`,
-`enc_digits`, `enc_sum`: from the entry to the `None` exit `b34` or to `b6` with `Ready`), the
-chains (`ChainsSpec`: `b6` to `b37`), the leaf (`LeafSpec`: `b37` to `b35`) and the epilogue.
+The regions composed: the prologue, the hash call and the digit sum (`enc_hash`, `enc_sum`: from
+the entry to the `None` exit `b32` or to `b4` with `Ready`), the chains (`ChainsSpec`: `b4` to
+`b35`), the leaf (`LeafSpec`: `b35` to `b33`) and the epilogue.
 **`wots_leaf_spec_of`**: from the chains' and the leaf's statements, `wots_leaf` placed anywhere
 meets `WotsLeafPre`, `WotsLeafPost`.
 -/
@@ -21,10 +21,10 @@ open NativeRustc NativeRustcArm.Sym NativeRustcArm.Hasher NativeRustcArm.Sphincs
 
 public section
 
-theorem length_chainEnds (m0 : MachineData) : (chainEnds m0).length = 1296 := by
+theorem length_chainEnds (m0 : MachineData) : (chainEnds m0).length = 648 := by
   unfold chainEnds
   rw [List.length_flatten]
-  have : (List.map List.length (List.map (chainEnd m0) (List.range 72))) = List.replicate 72 18 := by
+  have : (List.map List.length (List.map (chainEnd m0) (List.range 36))) = List.replicate 36 18 := by
     apply List.ext_getElem (by simp)
     intro i h1 h2
     simp only [List.length_map, List.length_range] at h1
@@ -52,7 +52,7 @@ theorem rc_of_same {m0 m : MachineData} (hpre : WotsLeafPre m0) (hs : SameOutsid
   intro i hi
   rw [hl] at hi
   rw [hs _ (not_chg (a := rcAddr) (n := 192) g hrcn' hrco (by
-    have : wotsLeafStack = 4240 := rfl
+    have : wotsLeafStack = 2624 := rfl
     rw [this] at hrca
     have hs := g.s
     exact hrca.imp id fun h ↦ by omega) hi)]
@@ -61,8 +61,8 @@ theorem rc_of_same {m0 m : MachineData} (hpre : WotsLeafPre m0) (hs : SameOutsid
 /-- The chains' end state is the leaf's start state. -/
 theorem leafIn_of {m0 m : MachineData} (hpre : WotsLeafPre m0) (h : AtEnds m0 m) :
     LeafIn m0 m (chainEnds m0) :=
-  ⟨length_chainEnds m0, h.sp, h.x20, h.x26, h.c384, h.slots, h.c28, h.c16, h.c12, h.digits, h.ends,
-    rc_of_same hpre h.same, h.same, h.kept⟩
+  ⟨length_chainEnds m0, h.sp, h.x26, h.x28, h.c80, h.c136, h.slots, h.c20, h.c8, h.c16, h.digits,
+    h.ends, rc_of_same hpre h.same, h.same, h.kept⟩
 
 end
 
@@ -81,11 +81,7 @@ theorem wots_leaf_spec_of (hCh : ChainsSpec) (hLf : LeafSpec) {k : Nat}
   obtain ⟨m1, pc⟩ := st1
   simp only at pc1
   subst pc1
-  refine Eventually.bind (enc_digits hp hpre hH) fun st2 ⟨pc2, hL⟩ ↦ ?_
-  obtain ⟨m2, pc⟩ := st2
-  simp only at pc2
-  subst pc2
-  refine Eventually.bind (enc_sum hp hpre hH hL) fun st3 h ↦ ?_
+  refine Eventually.bind (enc_sum hp hpre hH) fun st3 h ↦ ?_
   obtain ⟨m3, pc⟩ := st3
   rcases h with ⟨pc3, hcw, hEp⟩ | ⟨pc3, hcw, hR⟩
   · simp only at pc3
@@ -107,7 +103,7 @@ theorem wots_leaf_spec_of (hCh : ChainsSpec) (hLf : LeafSpec) {k : Nat}
     simp only [encOf, seedA, keyA, msgA] at hcw'
     have hw : Sphincs.wotsLeaf (bytesOf m0.dmem m0.regs.X1.toBitVec 18) (keyOfMem m0.dmem m0.regs.X2.toBitVec)
         (bytesOf m0.dmem m0.regs.X3.toBitVec 18) (UInt32.ofNat m0.regs.X4.toNat)
-        (digestsOfMem m0.dmem m0.regs.X5.toBitVec 72) = some (digOf m0, leafOf m0 (chainEnds m0)) := by
+        (digestsOfMem m0.dmem m0.regs.X5.toBitVec 36) = some (digOf m0, leafOf m0 (chainEnds m0)) := by
       simp only [Sphincs.wotsLeaf, Sphincs.encode, hcw', Option.map_some]
       rfl
     exact .done _ ⟨pc6, post_some hw (by rw [hdm]; exact hO.out) (by rw [hdm]; exact hO.ep.same) hS⟩

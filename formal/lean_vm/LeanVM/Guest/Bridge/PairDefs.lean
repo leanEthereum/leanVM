@@ -156,15 +156,14 @@ noncomputable def pairHintK (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n :
     (fun _ _ _ ↦ pairHintL extra loc n pa ph h) (fun _ _ _ _ _ _ _ ↦ pairHintL extra loc n pa ph h)
     (fun _ _ _ _ _ ↦ pairHintL extra loc n pa ph h) (fun _ _ ↦ pairHintL extra loc n pa ph h)
     (fun _ _ _ _ ↦ pairHintL extra loc n pa ph h) (fun _ _ ↦ pairHintL extra loc n pa ph h)
-    (fun _ _ ↦ true) (fun _ _ ↦ true) (fun _ ↦ pairHintL extra loc n pa ph h) h
+    (fun _ _ ↦ true) (fun _ _ ↦ true) h
 
 /-- **`pairAtomOk` by the recursor**, the spine's allocated pointers and heap destinations listed once. -/
 noncomputable def pairAtomK (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n : ℕ) (pa : List V) (ph : List (V × ℕ × ℕ))
     (a : Atom) : Bool :=
   Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
-    (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true) (pairHintK extra loc n pa ph)
-    (fun _ _ ↦ true) a
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (pairHintK extra loc n pa ph) (fun _ _ ↦ true) a
 
 /-- **`pairChkAt`'s kernel form**: the spine's lists computed once, when a buffer is read, the atoms by the
 recursor. -/

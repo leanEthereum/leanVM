@@ -24,9 +24,8 @@ a tree placed at `0` (`RelAtIn`'s tree) within the budget's
 instruction counts. The counts are bounded on that tree, the one completeness builds, not on every
 valid tree: `main`'s and its children's counts are hints, which a valid tree pins only up to
 Keccak-256 collisions. `KFactsAll` is the checker's certificate facts for every tree of `main` (`B1.Main.KFacts`), and `CntRetemp cnt` that the counts do not
-see the temporaries' values (`Tree.retemp`). `honest_of_main` gives
-`CompletePiecesWithin.honest`, by `honestAt_retemp`, keeping the tree
-the counts are bounded on.
+see the temporaries' values (`Tree.retemp`). `honest_of_main` gives an honest tree of `main` within the
+budget's words and instruction counts, by `honestAt_retemp`, keeping the tree the counts are bounded on.
 -/
 
 namespace LeanVM.Guest.End
@@ -79,21 +78,19 @@ theorem honest_of_main (hm : MainComplete fs cert cnt b) (hk : KFactsAll fs H C 
   set hdr := hdrOf (statementDigest iv s) with hhdr
   have h64 : logMem N < 64 := by have := logMem_le_maxLogMem hN; unfold maxLogMem at this; omega
   set M := imageOf (logMem N) L hdr with hM
-  have hlow : LowDef (logMem N) (Reader.freeOf M.read) := ⟨rfl, fun i hi => by
-    rw [show (Reader.freeOf M.read) (addressOfIndex i) = M.read (addressOfIndex i) from rfl,
-      MemoryImage.read_gpow h64 M ⟨i, hi⟩]; rfl⟩
+  have hlow : LowDef (logMem N) M.read := fun i hi => by
+    rw [MemoryImage.read_gpow h64 M ⟨i, hi⟩]; rfl
   have hL := B1.Main.memL_imageOf h64 hcons (fun q hq => ⟨(hin q hq).1,
     le_trans (hin q hq).2 (le_two_pow_logMem N)⟩) hdr
   obtain ⟨hh0, hh1⟩ := B1.Main.imageOf_hdr h64 (le_trans (by decide) (twentyThree_le_logMem N)) L hdr
   have e0 : (1 : K) = Parameters.addressOfIndex 0 := by simp [Parameters.addressOfIndex]
   have e1 : Parameters.g = Parameters.addressOfIndex 1 := by simp [Parameters.addressOfIndex]
-  obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT⟩ := hrelL (Reader.freeOf M.read) hlow hL (by rw [e0]; exact hh0)
+  obtain ⟨t, hn, hv, hb, hp, ht, hl, hcntT⟩ := hrelL M.read hlow hL (by rw [e0]; exact hh0)
     (by rw [e1]; exact hh1)
   subst ht
   have hkf := hk hdr t hn
-  have hd : DischargeHyps coreProgram fs cert H C hdr t (fun i => i < 2) M (Reader.freeOf M.read) [] [] :=
+  have hd : DischargeHyps coreProgram fs cert H C hdr t (fun i => i < 2) M [] [] :=
     { fresh := coreProgram_fresh
-      read_eq := rfl
       valid := hv
       bufsOk := hb
       placed := hp

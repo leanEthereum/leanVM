@@ -26,7 +26,7 @@ import Mathlib.Data.List.GetD
 `vtG_side`: a side's ranks each read a group of the side (the side table) and its key `g^KN`; the
 keys strictly decrease along the ranks (the range-checked differences), so the ranks' groups are
 distinct, and as many as the side's groups: every group is some rank's. `vt_groups`: both sides
-(the push side's ranks from value `104`, the count side's from `386`), the keys `KN` from the groups' rank keys
+(the push side's ranks from value `103`, the count side's from `405`), the keys `KN` from the groups' rank keys
 (`vt_grps`, the exponent tables), `kappa_base` from the dims and the tables' heights (`vt_kb`, `vt_pads`); every
 rank's key is nonzero. `vt_groups_at_of`: at every honest instance, from its body and precondition (`VtPQAll`).
 `nzVal_vtKey_of`: the ranks' keys' `NzVal`; `nzVal_vtKb`: the divisors `kb[2 + t]`'s, powers of `g`.
@@ -48,12 +48,12 @@ theorem vtG_side {rd : Reader} {σ : Core.Val} {v0 s G0 m : ℕ} (KN : ℕ → �
     (hside : ∀ e < 24, LoadHolds rd (σ (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0))
     (hsideS : ∀ e < 24, vtGroupSide e = s → G0 ≤ e ∧ e < G0 + m) (hs : s < 3)
     (hkey : ∀ e, G0 ≤ e → e < G0 + m → KN e < 2 ^ 62 ∧
-      ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) e key ∧ key * gen ^ 114 = gen ^ KN e) :
+      ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) e key ∧ key * gen ^ 165 = gen ^ KN e) :
     (∀ r < m, ∃ e, G0 ≤ e ∧ e < G0 + m ∧ σ (.n (vtRv v0 r)) = gen ^ e ∧
-      σ (.n (vtRv v0 r + 8)) * gen ^ 114 = gen ^ KN e) ∧
+      σ (.n (vtRv v0 r + 8)) * gen ^ 165 = gen ^ KN e) ∧
     ∀ g < m, ∃ r < m, σ (.n (vtRv v0 r)) = gen ^ (G0 + g) := by
   have hrank : ∀ r < m, ∃ e, G0 ≤ e ∧ e < G0 + m ∧ σ (.n (vtRv v0 r)) = gen ^ e ∧
-      σ (.n (vtRv v0 r + 8)) * gen ^ 114 = gen ^ KN e := by
+      σ (.n (vtRv v0 r + 8)) * gen ^ 165 = gen ^ KN e := by
     intro r hr
     obtain ⟨e, he, hσe⟩ := (hfacts r hr).1
     have h3 := (hfacts r hr).2.1
@@ -69,7 +69,7 @@ theorem vtG_side {rd : Reader} {σ : Core.Val} {v0 s G0 m : ℕ} (KN : ℕ → �
   refine ⟨hrank, ?_⟩
   obtain ⟨o, ho⟩ := tb_exists_fun_of_forall (α := ℕ) (n := m)
     (P := fun r e ↦ G0 ≤ e ∧ e < G0 + m ∧ σ (.n (vtRv v0 r)) = gen ^ e ∧
-      σ (.n (vtRv v0 r + 8)) * gen ^ 114 = gen ^ KN e) hrank
+      σ (.n (vtRv v0 r + 8)) * gen ^ 165 = gen ^ KN e) hrank
   have hstep : ∀ r, r + 1 < m → KN (o (r + 1)) < KN (o r) := fun r hr ↦ by
     obtain ⟨d, hd, hdv⟩ := (hfacts (r + 1) hr).2.2.2.2.2.2.2 (by omega)
     rw [Nat.add_sub_cancel] at hdv
@@ -113,8 +113,8 @@ theorem vtG_side {rd : Reader} {σ : Core.Val} {v0 s G0 m : ℕ} (KN : ℕ → �
   obtain ⟨r, hr, hre⟩ := Finset.mem_image.mp hmem
   exact ⟨r, Finset.mem_range.mp hr, by rw [← hre]; exact (ho r (Finset.mem_range.mp hr)).2.2.1⟩
 
-/-- A key with `key·g^114 = g^K` is nonzero. -/
-theorem vt_key_ne {k : E} {K : ℕ} (h : k * gen ^ 114 = gen ^ K) : k ≠ 0 := fun h0 ↦ by
+/-- A key with `key·g^165 = g^K` is nonzero. -/
+theorem vt_key_ne {k : E} {K : ℕ} (h : k * gen ^ 165 = gen ^ K) : k ≠ 0 := fun h0 ↦ by
   rw [h0, zero_mul] at h
   exact Value.gen_pow_ne_zero _ h.symm
 
@@ -124,14 +124,14 @@ include hμ
 
 /-- **`verify_tables`' groups**: each side's ranks name every group of the side, and every rank's key is
 nonzero. -/
-theorem vt_groups {rd : Reader} (hrd : rd.read = Lm.read) {σ : Core.Val} (h : VtH rd σ) {lm : ℕ} (hlm : lm ≤ 32)
+theorem vt_groups {rd : Reader} (hrd : rd = Lm.read) {σ : Core.Val} (h : VtH rd σ) {lm : ℕ} (hlm : lm ≤ 32)
     {ds : List E} (hds : ReadsAt rd (σ (.n (val% «verify_tables» "dims_g"))) (gen ^ lm :: ds))
     (hE : ExpTablesAt rd (σ (.n (val% «verify_tables» "g_squares")))) :
-    (∀ g < 9, ∃ r < 9, σ (.n (vtRv 104 r)) = gen ^ g) ∧
-      (∀ g < 6, ∃ r < 6, σ (.n (vtRv 386 r)) = gen ^ (18 + g)) ∧
-      (∀ r < 9, σ (.n (vtRv 104 r + 8)) ≠ 0) ∧ (∀ r < 6, σ (.n (vtRv 386 r + 8)) ≠ 0) ∧
-      (∀ r < 9, ∃ e < 9, σ (.n (vtRv 104 r)) = gen ^ e) ∧
-      (∀ r < 6, ∃ e, 18 ≤ e ∧ e < 24 ∧ σ (.n (vtRv 386 r)) = gen ^ e) := by
+    (∀ g < 9, ∃ r < 9, σ (.n (vtRv 103 r)) = gen ^ g) ∧
+      (∀ g < 6, ∃ r < 6, σ (.n (vtRv 405 r)) = gen ^ (18 + g)) ∧
+      (∀ r < 9, σ (.n (vtRv 103 r + 8)) ≠ 0) ∧ (∀ r < 6, σ (.n (vtRv 405 r + 8)) ≠ 0) ∧
+      (∀ r < 9, ∃ e < 9, σ (.n (vtRv 103 r)) = gen ^ e) ∧
+      (∀ r < 6, ∃ e, 18 ≤ e ∧ e < 24 ∧ σ (.n (vtRv 405 r)) = gen ^ e) := by
   obtain ⟨k0, kl⟩ := vt_kb h
   have hpads := vt_pads hμ Lm hrd σ h
   obtain ⟨τ, hτ⟩ := tb_exists_fun_of_forall (α := ℕ) (n := 6)
@@ -160,12 +160,12 @@ theorem vt_groups {rd : Reader} (hrd : rd.read = Lm.read) {σ : Core.Val} (h : V
   have hkx : ∀ k < 15, σ (.n (vtKv k)) * gen ^ vtAdj k = gen ^ vtKap lm τ (vtB0 k) := by
     intro k hk
     rw [vtKv, hkb _ (hsrc k hk), ← pow_add, vtKap, vtAdj]
-  have hb114 : ∀ k < 15, vtB0 k < 114 := by decide +kernel
-  have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ33 (hb114 k hk)
-  -- the groups' keys, past `g^114`
-  have hkeyK : ∀ k < 15, vtKap lm τ (vtB0 k) * 196 + 114 - vtB0 k < 2 ^ 62 ∧
+  have hb165 : ∀ k < 15, vtB0 k < 165 := by decide +kernel
+  have hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34 := fun k hk ↦ vt_kap_lt lm τ hlm hτ33 (hb165 k hk)
+  -- the groups' keys, past `g^165`
+  have hkeyK : ∀ k < 15, vtKap lm τ (vtB0 k) * 264 + 165 - vtB0 k < 2 ^ 62 ∧
       ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
-        key * gen ^ 114 = gen ^ (vtKap lm τ (vtB0 k) * 196 + 114 - vtB0 k) := by
+        key * gen ^ 165 = gen ^ (vtKap lm τ (vtB0 k) * 264 + 165 - vtB0 k) := by
     intro k hk
     obtain ⟨key, rk, sz, sq, hk1, hrk1, hke, -⟩ := vt_grps h k hk
     rw [hkx k hk, loadHolds_mul_gen_pow] at hrk1
@@ -174,12 +174,12 @@ theorem vt_groups {rd : Reader} (hrd : rd.read = Lm.read) {σ : Core.Val} (h : V
     rw [loadHolds_mul_gen_pow] at r1
     have e1 := loadHolds_unique hrk1 (by rw [Nat.add_comm]; exact r1)
     simp only [rankKeysList, List.getElem_map, List.getElem_range] at e1
-    have hb := hb114 k hk
+    have hb := hb165 k hk
     refine ⟨by omega, key, hk1, ?_⟩
-    rw [show key * gen ^ 114 = key * gen ^ vtB0 k * gen ^ (114 - vtB0 k) by
+    rw [show key * gen ^ 165 = key * gen ^ vtB0 k * gen ^ (165 - vtB0 k) by
       rw [mul_assoc, ← pow_add, Nat.add_sub_cancel' hb.le], hke, e1, ← pow_add]
     congr 1
-    rw [show Tables.rankStride = 196 from rfl]
+    rw [show Tables.rankStride = 264 from rfl]
     omega
   have hsideT : ∀ e < 24, LoadHolds rd (σ (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0) :=
     fun e he ↦ by
@@ -187,25 +187,25 @@ theorem vt_groups {rd : Reader} (hrd : rd.read = Lm.read) {σ : Core.Val} (h : V
       rw [loadHolds_mul_gen_pow] at this
       rw [← vt_sideTab_getD e he, List.getD_eq_getElem _ _ (by simp [sideTabList]; exact he)]
       exact this
-  have hP : ∀ r < 9, VtRankFacts rd σ 104 0 r := fun r hr ↦ by
+  have hP : ∀ r < 9, VtRankFacts rd σ 103 0 r := fun r hr ↦ by
     rcases Nat.eq_zero_or_pos r with rfl | hr0
-    · obtain ⟨k, hs⟩ := h.sliceAt 105 _ vtPush0_check
+    · obtain ⟨k, hs⟩ := h.sliceAt 104 _ vtPush0_check
       exact vt_rank0 hμ Lm hrd hs
     · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtPush_check r hr hr0)
       exact vt_rank hμ Lm hrd hr0 hs
-  have hC : ∀ r < 6, VtRankFacts rd σ 386 2 r := fun r hr ↦ by
+  have hC : ∀ r < 6, VtRankFacts rd σ 405 2 r := fun r hr ↦ by
     rcases Nat.eq_zero_or_pos r with rfl | hr0
-    · obtain ⟨k, hs⟩ := h.sliceAt 383 _ vtCount0_check
+    · obtain ⟨k, hs⟩ := h.sliceAt 402 _ vtCount0_check
       exact vt_rank0 hμ Lm hrd hs
     · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtCount_check r hr hr0)
       exact vt_rank hμ Lm hrd hr0 hs
   have hS0 : ∀ e < 24, vtGroupSide e = 0 → 0 ≤ e ∧ e < 0 + 9 := by decide
   have hS2 : ∀ e < 24, vtGroupSide e = 2 → 18 ≤ e ∧ e < 18 + 6 := by decide
-  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * 196 + 114 - vtB0 e) hP hsideT hS0
+  obtain ⟨hPr, hPs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 e) * 264 + 165 - vtB0 e) hP hsideT hS0
     (by decide) (fun e _ he ↦ by
       have := hkeyK e (by omega)
       simpa [vtGi, show e < 9 by omega] using this)
-  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 9)) * 196 + 114 - vtB0 (e - 9)) hC
+  obtain ⟨hCr, hCs⟩ := vtG_side (fun e ↦ vtKap lm τ (vtB0 (e - 9)) * 264 + 165 - vtB0 (e - 9)) hC
     hsideT hS2 (by decide) (fun e he1 he2 ↦ by
       have := hkeyK (e - 9) (by omega)
       simpa [vtGi, show ¬(e - 9 < 9) by omega, show e - 9 + 9 = e by omega] using this)
@@ -230,25 +230,25 @@ variable {r : Ref}
 at every honest instance (`VtPQAll`). -/
 theorem vt_inst_of (hP : VtPQAll) (hr : r.Ok) {J : Inst} (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
-    VtH r.rdT σ ∧ ∃ pi lm weights point values,
-      TablesPre pi lm weights point values r.rdT ((List.range 18).map fun k ↦ σ (.n k)) := by
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hJ hJt
+    VtH r.img.read σ ∧ ∃ pi lm weights point values,
+      TablesPre pi lm weights point values r.img.read ((List.range 18).map fun k ↦ σ (.n k)) := by
+  obtain ⟨args, rets, hv⟩ := hr.instValid hJ hJt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv vt_find
   obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) vt_find hb
   exact ⟨hH, hP r hr J hJ σ bufs kids hJt⟩
 
 /-- `verify_tables`' arguments, named. -/
-theorem vt_args (σ : Core.Val) : (List.range 18).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "fs0")), σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")), σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "idxc_tab")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "tabs")), σ (.n (val% «verify_tables» "bc_point")), σ (.n (val% «verify_tables» "stream"))] := rfl
+theorem vt_args (σ : Core.Val) : (List.range 18).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "sp@1")), σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")), σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "idxc_tab")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "tabs")), σ (.n (val% «verify_tables» "bc_point")), σ (.n (val% «verify_tables» "stream"))] := rfl
 
 /-- **`verify_tables`' groups at an honest instance**, given its precondition (`VtPQAll`). -/
 theorem vt_groups_at_of (hP : VtPQAll) (hr : r.Ok) {J : Inst}
     (hJ : J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (hJt : J.t = .node fn_idx% «verify_tables» σ bufs kids) :
-    (∀ g < 9, ∃ r < 9, σ (.n (vtRv 104 r)) = gen ^ g) ∧
-      (∀ g < 6, ∃ r < 6, σ (.n (vtRv 386 r)) = gen ^ (18 + g)) ∧
-      (∀ r < 9, σ (.n (vtRv 104 r + 8)) ≠ 0) ∧ (∀ r < 6, σ (.n (vtRv 386 r + 8)) ≠ 0) ∧
-      (∀ r < 9, ∃ e < 9, σ (.n (vtRv 104 r)) = gen ^ e) ∧
-      (∀ r < 6, ∃ e, 18 ≤ e ∧ e < 24 ∧ σ (.n (vtRv 386 r)) = gen ^ e) := by
+    (∀ g < 9, ∃ r < 9, σ (.n (vtRv 103 r)) = gen ^ g) ∧
+      (∀ g < 6, ∃ r < 6, σ (.n (vtRv 405 r)) = gen ^ (18 + g)) ∧
+      (∀ r < 9, σ (.n (vtRv 103 r + 8)) ≠ 0) ∧ (∀ r < 6, σ (.n (vtRv 405 r + 8)) ≠ 0) ∧
+      (∀ r < 9, ∃ e < 9, σ (.n (vtRv 103 r)) = gen ^ e) ∧
+      (∀ r < 6, ∃ e, 18 ≤ e ∧ e < 24 ∧ σ (.n (vtRv 405 r)) = gen ^ e) := by
   obtain ⟨hH, pi, lm, w, pt, vals, hPre⟩ := vt_inst_of hP hr hJ hJt
   rw [vt_args] at hPre
   obtain ⟨-, -, -, -, -, hlm, ⟨ds, -, hds⟩, hE, -⟩ := hPre
@@ -256,9 +256,9 @@ theorem vt_groups_at_of (hP : VtPQAll) (hr : r.Ok) {J : Inst}
   exact vt_groups (by omega) r.img rfl hH hlm hds hE
 
 /-- **A rank's key is nonzero** at every honest instance, given `verify_tables`' precondition (`VtPQAll`): the push
-side's rank `r < 9` (value `vtRv 104 r + 8`), the count side's `r < 6` (`vtRv 386 r + 8`). -/
+side's rank `r < 9` (value `vtRv 103 r + 8`), the count side's `r < 6` (`vtRv 405 r + 8`). -/
 theorem nzVal_vtKey_of (hP : VtPQAll) {v : ℕ}
-    (hv : (∃ r < 9, v = vtRv 104 r + 8) ∨ ∃ r < 6, v = vtRv 386 r + 8) :
+    (hv : (∃ r < 9, v = vtRv 103 r + 8) ∨ ∃ r < 6, v = vtRv 405 r + 8) :
     NzVal fn_idx% «verify_tables» (.n v) := by
   intro r hr J hJ σ bufs kids hJt
   obtain ⟨-, -, hp, hc, -⟩ := vt_groups_at_of hP hr hJ hJt
@@ -270,7 +270,7 @@ theorem nzVal_vtKey_of (hP : VtPQAll) {v : ℕ}
 theorem nzVal_vtKb {t : ℕ} (ht : t < 6) : NzVal fn_idx% «verify_tables» (.n (val% «verify_tables» "kb[2]" + t)) := by
   intro r hr J hJ σ bufs kids hJt
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hJ hJt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hJ hJt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv vt_find
   obtain ⟨hH, -⟩ := vt_holds (fun _ _ _ h ↦ Res.KidRel.rel h) vt_find hb
   obtain ⟨τ, -, -, -, hτ, -⟩ := vt_pads (by omega) r.img rfl σ hH t ht

@@ -553,5 +553,10 @@ def shapes(f):
             for k in re.findall(r'abbrev «(%s__L\d+(?:_L\d+)*)» :' % re.escape(f), t)}
 
 
-# last: a rule file may use the helpers above (`param`, `guest_const`, `val`, `valf`, `pos`, `shapes`)
+def names(f):
+    """Source function `f`'s core names: its specializations (`shapes`), else `f` itself."""
+    return sorted(shapes(f)) or [f]
+
+
+# last: a rule file may use the helpers above (`param`, `guest_const`, `val`, `valf`, `pos`, `shapes`, `names`)
 MODS = _load()

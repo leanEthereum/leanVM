@@ -81,11 +81,11 @@ pub mod internals {
     pub const RANDOMIZER_LEN: usize = N;
 
     // WOTS+C
-    /// `w`: digit size in bits.
+    /// The bits of a digit.
     pub const W: usize = 2;
-    /// `2^w`: one more than the steps of a hash chain.
+    /// `w`: the positions of a hash chain, one more than its steps.
     pub const CHAIN_LEN: usize = 1 << W;
-    /// `v`: the chains of a one-time key, one per digit of the digest, 144 bits of base `2^w`.
+    /// `v`: the chains of a one-time key, one per digit of the digest, 144 bits of base `w`.
     pub const V: usize = 8 * N / W;
     /// `T`: the sum of every codeword's `v` digits. Above the mean, so verification
     /// walks fewer chain steps.

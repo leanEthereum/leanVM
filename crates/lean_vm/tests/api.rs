@@ -25,8 +25,9 @@ fn public_api_end_to_end() {
         }
     }
 
-    // 2. Three leanSPHINCS signatures, each on its own message
+    // 2. Three leanSPHINCS signatures, each on its own message, far below a key's limit
     let mut lean_sphincs_input = Vec::new();
+    assert_eq!(lean_sphincs::SIGNATURE_LIMIT, 340_000);
     for signer in 0..3u8 {
         let secret_key = [signer; lean_sphincs::SECRET_KEY_LEN];
         let pub_key = lean_sphincs::key_gen(&secret_key);

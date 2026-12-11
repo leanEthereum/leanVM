@@ -163,7 +163,10 @@ theorem newA_agree {rd1 rd2 : Reader} {w : ℕ → E} {A : ℕ → Bool} {l1 l2 
     | assertNe x i p => simp only [newA, hs x (by simp [Atom.vals])]
     | rangeCheck x y t1 t2 k => exact absurd ⟨x, y, t1, t2, k, rfl⟩ hrc
     | touch t p => exact absurd ⟨t, p, rfl⟩ htc
-    | keccak _ _ _ _ _ => simp only [newA, hlen]
+    | keccak ins outs f =>
+      have hi : ins.map (B1.Val.ofArgs l1) = ins.map (B1.Val.ofArgs l2) :=
+        List.map_congr_left fun v hv ↦ hs v (by simp [Atom.vals, hv])
+      simp only [newA, hlen, hi]
     | frameAddr p run => simp only [newA, hlen]
     | hint h =>
       cases h with
@@ -177,7 +180,6 @@ theorem newA_agree {rd1 rd2 : Reader} {w : ℕ → E} {A : ℕ → Bool} {l1 l2 
       | log2Ceil b a f dst => simp only [newA, hlen]
       | alloc d n => simp only [newA, hlen]
       | allocDyn d n => simp only [newA, hlen]
-      | keccakFree _ => rfl
 
 /-- **The evaluations on two memories agree off the range checks' reads**: when nothing uses
 those reads and every load reads, at its address under the first evaluation, the same word. -/

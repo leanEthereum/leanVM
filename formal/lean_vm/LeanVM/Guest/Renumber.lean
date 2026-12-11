@@ -46,7 +46,6 @@ def Hint.rename (r : V → V) : Hint → Hint
   | .inverse x d => .inverse (r x) (r d)
   | .alloc d n => .alloc (r d) n
   | .allocDyn d s => .allocDyn (r d) (r s)
-  | .keccakFree n => .keccakFree n
 
 def Atom.rename (r : V → V) : Atom → Atom
   | .const d c => .const (r d) c
@@ -58,7 +57,7 @@ def Atom.rename (r : V → V) : Atom → Atom
   | .assertNe x inv p => .assertNe (r x) (r inv) (r p)
   | .rangeCheck x y t1 t2 k => .rangeCheck (r x) (r y) (r t1) (r t2) (r k)
   | .assertInK a b => .assertInK (r a) (r b)
-  | .keccak msgs tok outs imm flags => .keccak (msgs.map r) (r tok) (outs.map r) imm flags
+  | .keccak ins outs flags => .keccak (ins.map r) (outs.map r) flags
   | .frameAddr p run => .frameAddr (r p) (run.map r)
   | .hint h => .hint (h.rename r)
   | .touch t p => .touch (r t) (r p)
@@ -141,7 +140,6 @@ def Hint.vals : Hint → List V
   | .inverse x d => [x, d]
   | .alloc d _ => [d]
   | .allocDyn d s => [d, s]
-  | .keccakFree _ => []
 
 def Atom.vals : Atom → List V
   | .const d _ => [d]
@@ -151,7 +149,7 @@ def Atom.vals : Atom → List V
   | .assertEq a b | .assertInK a b => [a, b]
   | .assertNe x inv p => [x, inv, p]
   | .rangeCheck x y t1 t2 k => [x, y, t1, t2, k]
-  | .keccak msgs tok outs _ _ => msgs ++ tok :: outs
+  | .keccak ins outs _ => ins ++ outs
   | .frameAddr p run => p :: run
   | .hint h => h.vals
   | .touch t p => [t, p]

@@ -392,13 +392,18 @@ def defaultIn (st : WSt) : ℕ → ℕ → Option ℕ
       | some x => defaultIn st fuel x
       | none => none
 
-/-- The open copy destinations placed at their copy instruction's destination (`copyAt`), else at their default
+/-- The open copy destinations placed at their copy instruction's destination (`copyAt`), else at the cell a placed
+copy of theirs is copied from (a copy the compiler materializes at its own copy's use), else at their default
 cells (`defaultIn`), in order. -/
-def settleCopies (st : WSt) (loc0 : Loc) : Loc := Id.run do
+def settleCopies (st : WSt) (outs : Std.HashMap ℕ (List ℕ)) (loc0 : Loc) : Loc := Id.run do
   let mut loc := loc0
   for v in (st.copyOf.toList.map (·.1)).mergeSort do
     unless loc.contains v do
-      if let some c := (st.copyAt.get? v).orElse fun _ => defaultIn { st with loc := loc } 64 v then
+      let st' := { st with loc := loc }
+      let kidCells := (st.copyOf.toList.filter (·.2 == v)).filterMap fun (w, _) => loc.get? w
+      let viaKid := ((allowedIn st' outs 64 v).getD []).find? fun b =>
+        kidCells.any fun cw => (outs.getD b []).contains cw
+      if let some c := (st.copyAt.get? v).orElse fun _ => viaKid.orElse fun _ => defaultIn st' 64 v then
         loc := loc.insert v c
   return loc
 
@@ -429,7 +434,8 @@ def bind (bs : List (ℕ × ℕ)) : WM Bool := do
 
 /-- How far forward a fact is looked for when a passed one already fits but for its one written
 value: the compiler shares pure results and repeated loads (`pure`, `load_cells`), so such a
-fact is the shared one unless the instruction follows at once (a write into a given cell). -/
+fact is the shared one unless the instruction follows at once (a write into a given cell). Counted in
+instructions, copies left out: a statement's copies the compiler materializes lazily come between. -/
 def nearWindow : ℕ := 24
 
 /-- How far forward, within `nearWindow`, a fact may place a constant not yet placed in another cell than the
@@ -438,7 +444,7 @@ statement's own instruction reads at once. -/
 def nearConst : ℕ := 8
 
 /-- The fact `pred` matches, among those passed (one fully known first), else forward (only
-`nearWindow` items when a passed one fits but for one value, which is then taken), else any
+`nearWindow` instructions when a passed one fits but for one value, which is then taken), else any
 unused, else any. -/
 def find (p : Pos) (facts : Array Exec.Atom)
     (pred : Exec.Atom → WM (Option (List (ℕ × ℕ)))) :
@@ -462,6 +468,7 @@ def find (p : Pos) (facts : Array Exec.Atom)
     | _ => false).orElse fun _ => cons.toList.reverse.find? fits
   let mut q := p
   let mut fs := facts
+  -- the instructions passed but copies (a `MUL` by one, its `copy` fact following it)
   let mut n := 0
   repeat
     if shared.isSome && nearWindow ≤ n then break
@@ -470,11 +477,14 @@ def find (p : Pos) (facts : Array Exec.Atom)
     | some (q', fs') =>
       q := q'
       fs := fs'
-      n := n + 1
+      match fs.back! with
+      | .instr .. => n := n + 1
+      | .copy .. => n := n - 1
+      | _ => pure ()
       if let some r ← pred fs.back! then
-        -- past `nearConst` items, a constant not yet placed keeps the cell the shared fact gives it: a forward
-        -- fact that puts it in another cell holding the same literal (a buffer's slot set to it) is a later
-        -- statement's
+        -- past `nearConst` instructions, a constant not yet placed keeps the cell the shared fact gives it: a
+        -- forward fact that puts it in another cell holding the same literal (a buffer's slot set to it) is a
+        -- later statement's
         let moved := nearConst < n && match shared with
           | some (_, rs, _) => r.any fun (v, c) => st.pend.contains v && rs.any fun (v', c') => v' == v && c' != c
           | none => false
@@ -548,18 +558,24 @@ def copyPred (d x : ℕ) (ft : Exec.Atom) : WM (Option (List (ℕ × ℕ))) := d
     unify [(d, b), (x, a)]
   | _ => return none
 
-/-- Place an open copy destination at its default cell. -/
+/-- Place an open copy destination at its copy instruction's destination (`copyAt`), else at its default cell: a
+`match`'s result copied into its join cell in every arm, then asserted, sits in the join cell, not in the last arm's
+source. -/
 def settle (v : ℕ) : WM Unit :=
-  modify fun st => if st.loc.contains v then st else match defaultIn st 64 v with
+  modify fun st => if st.loc.contains v then st else match (st.copyAt.get? v).orElse fun _ => defaultIn st 64 v with
     | some c => { st with loc := st.loc.insert v c }
     | none => st
 
-/-- The cell the next `MUL` by one writes a copy of cell `cx` to (its `copy` fact), past the `SET`s of constants not
-yet placed, which the walk passes only at their uses, a call's returned words' loads, which follow its return point,
-and the copies of other cells before it (the statement's earlier copies'). -/
-def copyDest (cx : ℕ) : List GItem → Option ℕ
-  | .ins (.instr _ (.mul ..)) :: .fact (.copy a b) :: rest => if b == cx then some a else copyDest cx rest
-  | .ins (.instr _ (.set ..)) :: rest | .ins (.instr _ (.deref _ _ _ .cell)) :: rest => copyDest cx rest
+/-- The cell the next `MUL` by one writes a copy of cell `cx` to (its `copy` fact), or the next `DEREF` through a
+cell `self` accepts (the frame pointer's) reads frame cell `cx` into, past the `SET`s of constants not yet placed,
+which the walk passes only at their uses, a call's returned words' loads, which follow its return point, and the
+copies of other cells before it (the statement's earlier copies'). -/
+def copyDest (cx : ℕ) (taken self : ℕ → Bool) : List GItem → Option ℕ
+  | .ins (.instr _ (.mul ..)) :: .fact (.copy a b) :: rest =>
+    if b == cx && !taken a then some a else copyDest cx taken self rest
+  | .ins (.instr _ (.deref o1 o2 o3 .cell)) :: rest =>
+    if self o1 && o2 == cx && !taken o3 then some o3 else copyDest cx taken self rest
+  | .ins (.instr _ (.set ..)) :: rest => copyDest cx taken self rest
   | _ => none
 
 /-- Infer the cells of one atom's values. -/
@@ -568,9 +584,14 @@ def atom (a : Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array 
   | .copy d x =>
     -- the destination left open, placed by its source unless an atom places it
     let st ← get
-    if !st.loc.contains (vi d) && (st.loc.contains (vi x) || st.copyOf.contains (vi x)) then
+    if !st.loc.contains (vi d) && (st.loc.contains (vi x) || st.copyOf.contains (vi x) ||
+        st.fa.any (·.1 == vi x)) then
       let s ← getSeg p.1
-      let at_ := (st.loc.get? (vi x)).bind fun cx => copyDest cx (s.items.toList.drop p.2)
+      -- a destination another copy of the source already took is that copy's
+      let taken (a : ℕ) : Bool := st.copyOf.toList.any fun (w, y) =>
+        y == vi x && (st.copyAt.get? w == some a || st.loc.get? w == some a)
+      -- the frame pointer's cell may be set within the segment: any `DEREF` base, the emitter checks it
+      let at_ := (st.loc.get? (vi x)).bind fun cx => copyDest cx taken (fun _ => true) (s.items.toList.drop p.2)
       modify fun st => { st with copyOf := st.copyOf.insert (vi d) (vi x), copyAt := match at_ with
         | some a => st.copyAt.insert (vi d) a
         | none => st.copyAt }
@@ -603,7 +624,13 @@ def atom (a : Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array 
   | .mul d a b => go p facts (mulPred (vi d) (vi a) (vi b))
   | .copy d x =>
     match loc.get? (vi d), loc.get? (vi x) with
-    | some c, some c' => if c == c' then return (p, facts) else go p facts (copyPred (vi d) (vi x))
+    | some c, some c' =>
+      if c == c' then return (p, facts)
+      -- a copy by a `MUL` by one, or one read through the frame's own address (`DEREF fpc c' c`)
+      go p facts fun ft => do
+        match ← copyPred (vi d) (vi x) ft with
+        | some r => return some r
+        | none => derefRunPred (fun _ => true) c' 0 (vi d) ft
     | none, some cx =>
       modify fun st => { st with loc := st.loc.insert (vi d) cx }
       return (p, facts)
@@ -645,13 +672,12 @@ def atom (a : Core.Atom) (p : Pos) (facts : Array Exec.Atom) : WM (Pos × Array 
     go p facts fun ft => match ft with
       | .jump _ od of => unify [(vi x, od), (vi y, of)]
       | _ => return none
-  | .keccak msgs tok outs imm flags =>
+  | .keccak ins outs flags =>
     go p facts fun ft => match ft with
-      | .instr _ (.keccak m0 m1 m2 m3 m4 m5 run b8 tk out im fl) =>
-        if im == imm && fl == flags && msgs.length == 9 && outs.length ≤ 3 then
-          unify ((msgs.map vi).zip (keccakMsgs m0 m1 m2 m3 m4 m5 run b8) ++
-            (if flags.linked then [(vi tok, tk)] else []) ++
-            (outs.map vi).zip ((List.range outs.length).map (out + ·)))
+      | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl) =>
+        if fl == flags && ins.length == 17 && outs.length == Core.keccakOutCount flags then
+          unify ((ins.map vi).zip (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1) ++
+            (outs.map vi).zip (keccakOuts out outs.length))
         else return none
       | _ => return none
   | .frameAddr q run =>
@@ -834,15 +860,23 @@ def inferLocs (segs : Array GSeg) (f : CompiledFunction) (cf : Core.Fn) (main : 
   let bounces := f.code.foldl (fun m ins => match ins with
     | .deref o1 _ _ .fp => m.insert o1
     | _ => m) ({} : Std.HashSet ℕ)
+  -- a copy's cells: a copy fact's, or a frame cell read through a cell holding the frame pointer (`DEREF fpc s d`)
   let outs := segs.foldl (fun m s => s.items.foldl (fun m it => match it with
     | .fact (.copy a b) => m.insert b ((m.getD b []) ++ [a])
+    | .ins (.instr _ (.deref o1 o2 o3 .cell)) =>
+      if s.env.get? o1 == some (.fpg 0) then m.insert o2 ((m.getD o2 []) ++ [o3]) else m
     | _ => m) m) ({} : Std.HashMap ℕ (List ℕ))
   let ctx : WCtx := ⟨segMap, setCells, f.entryPc, cf.params.length, main, bounces, outs⟩
   let loc0 : Loc := (cf.params.zipIdx.map fun (v, i) => (vi v, 2 + i)).foldl
     (fun m (v, c) => m.insert v c) {}
   let init : WSt := { loc := loc0 }
   let (_, st) ← ((block cf.body (0, 0) #[] true).run ctx).run init
-  let mut loc := settleCopies st st.loc
+  let mut loc := settleCopies st outs st.loc
+  -- a frame address only copied (`fs_ptr`'s returned pointer): the cell its placed copy's `MUL` by one reads
+  for (d, x) in st.copyOf.toList do
+    if !loc.contains x && st.fa.any (·.1 == x) then
+      if let some cd := loc.get? d then
+        if let some (b, _) := outs.toList.find? (fun (_, as) => as.contains cd) then loc := loc.insert x b
   for (q, run) in st.fa do
     let _ := q
     match (run.zipIdx.find? fun (v, _) => loc.contains v) with
@@ -863,7 +897,7 @@ def inferLocs (segs : Array GSeg) (f : CompiledFunction) (cf : Core.Fn) (main : 
       let cs := (setCells.get? l).getD []
       loc := loc.insert v ((st.pref.get? v).getD (cs.foldl min (cs.headD 0)))
   -- open copies of values placed only now
-  loc := settleCopies st loc
+  loc := settleCopies st outs loc
   let m := loc.fold (fun m v _ => max m (v + 1)) 0
   return ((List.range m).map fun v => loc.getD v 0, st.nr, st.marks, st.spine, st.uses, st.entered)
 
@@ -1182,8 +1216,7 @@ memory bounds they take from named obligations. `verify_tables` dispatches on `g
 `lean_ethereum.py`; the logs `t ≥ 1` it range checks itself),
 `log2_ceil_in_the_exponent`'s returned power (cell 4); `claim_list_tail`, `claim_list_chain` and
 `child_claim_list_any`/`child_claim_list_mono` on `list_split`'s `rest` (its cell 5, below
-`CLAIM_GROUP = 17`; their arguments 2, 4 and 6); `sp_layer` on its window byte `win` (argument 5, cell 7, below
-`256`, which its caller range checks);
+`CLAIM_GROUP = 17`; their arguments 2, 4 and 6);
 `check_opening_terminal` on `kb[i] = kappa_base[g^i]` (argument 8, cell 10) and on `kb[0]·g^19`,
 `kb[7]·g^6`, which `verify_sub` knows from an obligation: `kb[0] = g^0`, `kb[1..6] < g^31`,
 `kb[7] < g^25` (`lean_ethereum.py`); `gkr_layers` on `rem_g` (argument 4, cell 6, below the four
@@ -1199,7 +1232,6 @@ def bounds (name : String) :
   else if isSrc "child_claim_list_any" || isSrc "child_claim_list_mono" then ([(8, 17)], [], [], [])
   else if isSrc "claim_list_tail" then ([(4, 17)], [], [], [])
   else if isSrc "claim_list_chain" then ([(6, 17)], [], [], [])
-  else if name == "sp_layer" then ([(7, 256)], [], [], [])
   else if name == "verify_tables" then ([(7, 34)], [], [(8, 0, 34)], [])
   else if name.startsWith "log2_ceil_in_the_exponent__L" && name.endsWith "_L34" then
     ([], [(4, 34)], [], [])
@@ -1227,7 +1259,7 @@ def keysG : Exec.Atom → List ℕ
   | .instr _ (.set o _ _) => [o]
   | .instr _ (.deref _ _ o3 .cell) => [o3]
   | .instr _ (.deref o1 _ _ .fp) => [o1]
-  | .instr _ (.keccak _ _ _ _ _ _ _ _ _ out _ _) => [out]
+  | .instr _ (.keccak _ _ _ _ _ _ _ out _ _ _) => [out]
   | .jump _ od _ => [od]
   | .copy d s => [d, s]
   | .eq a b => [a, b]
@@ -1253,8 +1285,8 @@ def instrText : OffsetInstruction → String
   | .set o k0 k1 => s!"(.set {o} {k0} {k1})"
   | .deref a b c m => s!"(.deref {a} {b} {c} {modeText m})"
   | .jump a b c => s!"(.jump {a} {b} {c})"
-  | .keccak a b c d e f r b8 t o imm fl =>
-    s!"(.keccak {a} {b} {c} {d} {e} {f} {r} {b8} {t} {o} {imm} {keccakFlagsTerm fl})"
+  | .keccak a b c d t b8 cap o x0 x1 fl =>
+    s!"(.keccak {a} {b} {c} {d} {t} {b8} {cap} {o} {x0} {x1} {keccakFlagsTerm fl})"
 
 def atomText : Exec.Atom → String
   | .instr pc i => s!"(.instr {pc} {instrText i})"
@@ -1407,7 +1439,12 @@ def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) 
           | _ => false).map (lo + · + 1) |>.getD 0
     | _ => 0)
   let copyMax : Array ℕ := copyAt.foldl (fun acc o => acc.push (max o (acc.back?.getD 0))) #[0]
-  let cands := cands0.filter fun (t, c) => copyMax.getD t 0 ≤ c.1
+  -- nor right after an `addr()` value: its address is written by the statement that reads it (the
+  -- emitter's `fasOk`), which a window must not separate from it
+  let afterFa (t : ℕ) : Bool := t > 0 && match cf.body[t - 1]? with
+    | some (.atom (.frameAddr ..)) => true
+    | _ => false
+  let cands := cands0.filter fun (t, c) => copyMax.getD t 0 ≤ c.1 && !afterFa t
   let mut forced : List (ℕ × List (ℕ × ℕ × ℕ) × List (ℕ × ℕ × ℕ) × List (ℕ × List ℕ)) := []
   -- a forced cut avoids the start right after a call's returns (the window before would end
   -- before reading them back)
@@ -1512,13 +1549,13 @@ def planCuts (coarse : Bool) (F : GFacts) (f : CompiledFunction) (cf : Core.Fn) 
     env := envL
   return out.toList
 
-/-- The largest frame cell an instruction names (an unlinked `KECCAK` reads no token cell). -/
+/-- The largest frame cell an instruction names. -/
 def offTop : OffsetInstruction → ℕ
   | .xor a b c | .mul a b c | .jump a b c => max a (max b c)
   | .set o _ _ => o
   | .deref o1 _ o3 _ => max o1 o3
-  | .keccak m0 m1 m2 m3 m4 m5 run b8 tok out _ fl =>
-    max ((keccakMsgs m0 m1 m2 m3 m4 m5 run b8).foldl max (if fl.linked then tok else 0)) (out + 2)
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl =>
+    max ((keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).foldl max 0) (out + Core.keccakOutCount fl - 1)
 
 structure CertOut where
   name : String
@@ -1727,8 +1764,7 @@ def atomSig (cell : Core.V → ℕ) : Core.Atom → String × List ℕ × String
   | .assertNe x i p => ("assertNe", [cell x, cell i, cell p], "")
   | .rangeCheck x y t1 t2 k => ("range", [cell x, cell y, cell t1, cell t2, cell k], "")
   | .assertInK a b => ("inK", [cell a, cell b], "")
-  | .keccak msgs tok outs imm fl =>
-    ("keccak", (msgs ++ tok :: outs).map cell, s!"{imm}{repr fl}")
+  | .keccak ins outs fl => ("keccak", (ins ++ outs).map cell, s!"{repr fl}")
   | .frameAddr p run => ("addr", (p :: run).map cell, "")
   | .hint h => ("hint", (Core.Hint.vals h).map cell, "")
   | .touch t p => ("touch", [cell t, cell p], "")
@@ -1818,8 +1854,12 @@ def cellOk (c : Ctx) (v : ℕ) : Bool :=
 /-- An atom the walk files (`B2C.fileB`): its cells in the frame, or a constant, sum, product, copy or
 `assert ==` of `cellOk` values. -/
 def filed (c : Ctx) (a : Core.Atom) : Bool :=
-  (Core.Atom.vals a).all (fun v => 2 ≤ c.cell v.idx && c.cell v.idx < c.fsz) || (match a with
+  let inF (v : Core.V) : Bool := 2 ≤ c.cell v.idx && c.cell v.idx < c.fsz
+  (Core.Atom.vals a).all inF || (match a with
     | .const .. | .add .. | .mul .. | .copy .. | .assertEq .. => (Core.Atom.vals a).all (cellOk c ·.idx)
+    -- a load through a frame address no instruction writes, folded into one through the frame pointer's cell
+    | .load d _ _ => inF d
+    | .frameAddr _ run => run.all inF
     | _ => false)
 
 structure St where
@@ -1909,11 +1949,13 @@ def factOf (cell : ℕ → ℕ) (st : St) : Core.Atom → St
   | .load d p off =>
     let st := { st with inK := st.inK.insert (cell p.idx) }
     addKey st s!"L{cell p.idx},{off}" d.idx [p.idx] (cell d.idx)
-  | .keccak msgs tok outs imm fl =>
-    let cs := (msgs ++ [tok]).map (cell ·.idx)
-    let iv := (msgs ++ [tok]).map (·.idx)
+  | .keccak ins outs fl =>
+    -- a placed write's cells hold bytes besides the output's: not a function of the inputs
+    if fl.place.isSome then st else
+    let cs := ins.map (cell ·.idx)
+    let iv := ins.map (·.idx)
     outs.zipIdx.foldl (fun st (o, k) =>
-      addKey st s!"K{k},{imm},{repr fl}{cs}" o.idx iv (cell o.idx)) st
+      addKey st s!"K{k},{repr fl}{cs}" o.idx iv (cell o.idx)) st
   | .assertInK a b => { st with inK := (st.inK.insert (cell a.idx)).insert (cell b.idx) }
   | .assertNe _ _ p =>
     if st.know.contains (cell p.idx) then st else { st with know := st.know.insert (cell p.idx) (1, 0) }
@@ -1943,7 +1985,9 @@ def discharge (cell : ℕ → ℕ) (st : St) : St :=
       | _, _ => false
     let keyOk := !st.unk.contains c && (st.vkeys.getD v []).any fun (k, ins) => (st.keys.getD k []).any
       fun (c', o, ins') => c' == c && o != v && good o && ins.all good && ins'.all good
-    let eqOk := !st.unk.contains c && (st.veqs.getD v []).any fun x => x != v && cell x == c && good x
+    -- a copy, or a copy of one's source (two copies of one value in one cell)
+    let eqOk := !st.unk.contains c && (st.veqs.getD v []).any fun x =>
+      (x != v && cell x == c && good x) || (st.veqs.getD x []).any fun y => y != v && cell y == c && good y
     constOk || keyOk || eqOk
   let rec go (n : ℕ) (p : List (ℕ × ℕ)) : List (ℕ × ℕ) :=
     match n with
@@ -2085,6 +2129,10 @@ def justify (c : Ctx) (st : St) (pc : ℕ) (ins : OffsetInstruction) : Bool :=
           | .frameAddr p' (r :: _) => p'.idx == p.idx && cell r.idx + off == o2
           | _ => false
       | _ => false) ||
+    -- a copy of frame cell `o2` into `o3` read through the frame pointer's cell (`copy` form 2)
+    (c.plumb.get? o1 == some (.fpg 0) && (bookAt st o3).any fun x => match x with
+      | .copy d s => (cell d.idx == o3 && cell s.idx == o2) || (cell s.idx == o3 && cell d.idx == o2)
+      | _ => false) ||
     -- a store into the next frame, through its pointer past the frame or, where an `addr()` fixes the layout,
     -- in a cell of the frame, which is then stored at the next frame's self cell
     ((nextSelfE c st o1 || c.plumb.get? o1 == some (.fpg c.fsz)) && (match st.next.find? (·.1 == o2) with
@@ -2103,12 +2151,11 @@ def justify (c : Ctx) (st : St) (pc : ℕ) (ins : OffsetInstruction) : Bool :=
     match st.frames.get? o1 with
     | some fcs => fcs.any fun (o, fc) => o == o2 && fc == .pc (pc + 2)
     | none => false
-  | .keccak m0 m1 m2 m3 m4 m5 run b8 tk out imm fl =>
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl =>
     (bookAt st out).any fun x => match x with
-      | .keccak msgs tok outs im f =>
-        msgs.map (cell ·.idx) == keccakMsgs m0 m1 m2 m3 m4 m5 run b8 &&
-          outs.map (cell ·.idx) == (List.range outs.length).map (out + ·) &&
-          im == imm && f == fl && (!fl.linked || cell tok.idx == tk)
+      | .keccak ins outs f =>
+        ins.map (cell ·.idx) == keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 &&
+          outs.map (cell ·.idx) == keccakOuts out outs.length && f == fl
       | _ => false
   | .jump .. => false
 

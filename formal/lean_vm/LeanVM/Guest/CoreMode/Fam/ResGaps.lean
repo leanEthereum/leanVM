@@ -30,18 +30,18 @@ theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     (refRun : RefRunExists)
     (hintAlloc : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → isAllocHint h = true → HintIn s1 h → HintTok s1 h → HintOk C (refMem r.img) s1 h)
+      Moves (refMem r.img) s s1 → isAllocHint h = true → HintIn s1 h → HintOk C (refMem r.img) s1 h)
     (hintWitness : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → isWitnessHint h = true → HintIn s1 h → HintTok s1 h → HintOk C (refMem r.img) s1 h)
+      Moves (refMem r.img) s s1 → isWitnessHint h = true → HintIn s1 h → HintOk C (refMem r.img) s1 h)
     (hintComputed : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s h, OnRun (XOf Y) r s →
       h ∈ (C.hints[s.pc]?).getD [] → isAllocHint h = false → isWitnessHint h = false → ∀ s1,
-      Moves (refMem r.img) s s1 → HintIn s1 h → HintTok s1 h → HintOk C (refMem r.img) s1 h)
+      Moves (refMem r.img) s s1 → HintIn s1 h → HintOk C (refMem r.img) s1 h)
     (resTop : ResTop Ks A) (termNode : TermNode Ks)
     (progAl : ProgAl guestProgram coreProgram A) (mainAt : entOf A fn_idx% «main» = End.mainEntry) (layout : AlLayout A)
-    (jumpCells : JumpCellsAt A) (entries : ∀ K ∈ Ks, K.F.entry ≠ 0) (derefPow : DerefPow Y)
-    (hintsUsed : HintsUsed Y) (opFacts : OpFacts Y) (keepY : KeepY Y) (initY : InitY Y)
-    (core : CoreHonAll Ks (XOf Y)) (tok : TokAll Ks (XOf Y)) :
+    (jumpCells : JumpCellsAt A) (entries : ∀ K ∈ Ks, K.F.entry ≠ 0)
+    (hintsUsed : HintsUsed Y) (keepY : KeepY Y) (initY : InitY Y)
+    (core : CoreHonAll Ks (XOf Y)) (placed : PlacedZAll Ks (XOf Y)) :
     ExecGaps Ks Km E0 (XOf Y) (fun _ ↦ ProAt) where
   certs := certs
   mainExact := mainExact
@@ -51,16 +51,16 @@ theorem ExecGaps.ofR {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
   hintComputed := hintComputed
   res := res_of_top certs entries progAl mainAt jumpCells layout resTop
   term := termRef_of_node certs entries progAl mainAt jumpCells layout termNode
-  ref _ hr _ hC _ _ hon hop := refOk_X progAl mainAt jumpCells derefPow hr hC hon hop
-  keepOp _ hr _ hC _ _ _ _ hon hop e1 hm hmo e := keep_X opFacts hintsUsed keepY hr hC hon hop e1 hm hmo e
-  usedOp _ hr _ hC _ _ _ _ hon hop e1 hm e := used_X opFacts hintsUsed hr hC hon hop e1 hm e
+  ref _ hr _ hC _ _ hon hop _ _ hm := refOk_X progAl mainAt jumpCells hr hC hon hop hm
+  keepOp _ hr _ hC _ _ _ _ hon hop e1 hm hmo e := keep_X hintsUsed keepY hr hC hon hop e1 hm hmo e
+  usedOp _ hr _ hC _ _ _ _ hon hop e1 hm e := used_X hintsUsed hr hC hon hop e1 hm e
   pro _ _ _ hC _ _ hon hP hop :=
     pro_step main certs.pows (certs.env Km certs.main).2.2.1 (certs.env Km certs.main).2.2.2.1
       certs.mainTerm hC rfl hP hon.2.1 hop
   init _ hr _ _ hC hm := ⟨init_X initY hr hC hm, pro_init hm⟩
   used _ _ _ hX := hX.2.1
   core := core
-  tok := tok
+  placed := placed
 
 end
 

@@ -328,9 +328,9 @@ fn set_low_memory(on: bool) {
     lean_pq::set_low_memory(on);
 }
 
-/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
-/// until that aggregation ends. Call `setup` first to choose the thread count. Does nothing on
-/// Windows.
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+/// seconds after that aggregation ends. Call `setup` first to choose the thread count. Does nothing
+/// on Windows.
 #[pyfunction]
 fn warm_memory(py: Python<'_>, bytes: &Bound<'_, PyInt>) -> PyResult<()> {
     let bytes = bytes.extract::<usize>().map_err(|_| {

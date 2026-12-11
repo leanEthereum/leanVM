@@ -165,12 +165,12 @@ structure SigOkP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng) : Prop
     Cf.xpre.contains q) = true
   post : G.post.all (fun m ↦ (monoR G np nr m && match monoC m with
     | some c => cellIn c Cf.posts
-    | none => false) || postIn Cf.X Cf.H Cf.fn.body G np (Cf.post.map (·.1)) m ||
-    hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.H Cf.fn.body G np Cf.H.sig m) = true
+    | none => false) || postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m ||
+    hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.fn.body G np Cf.H.sig m) = true
   postR : (G.postR.all fun r ↦ (monoR G np nr r.q && (((Cf.H.sig.postR ++ Cf.xpost).any fun q ↦ rngIs r q) ||
     match monoC r.q, runPts ⟨[], 0⟩ r with
     | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ Cf.posts
-    | _, _ => false)) || postRIn Cf.X Cf.H Cf.fn.body G np (Cf.post.map (·.1)) r ||
+    | _, _ => false)) || postRIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) r ||
     (monoR G np nr (rngM r) && expI G Cf.H.res np (np + nr) r.lo && expI G Cf.H.res np (np + nr) r.hi &&
       (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRNIn Cf.X Cf.fn.body G np Cf.H r || postRB G Cf np r) = true
   gw : (Cf.H.sig.gw.all fun x ↦ Nat.blt x.2 Cf.H.sig.ghosts && match x.1.bases with
@@ -347,7 +347,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
   cases hk with
   | m1 hok hpo hstr0 hrm hpv hre =>
     simp only [Bool.and_eq_true, List.isEmpty_iff, stmtsAll_eq] at hstr0
-    obtain ⟨⟨⟨⟨⟨⟨⟨hstr, hpP⟩, hpPR⟩, hpQ⟩, hN1⟩, hN2⟩, hwo⟩, -⟩ := hstr0
+    obtain ⟨⟨⟨⟨⟨hstr, hpP⟩, hpPR⟩, hpQ⟩, hN1⟩, hN2⟩ := hstr0
     have hok' := hok
     unfold heapOk at hok'
     simp only [Bool.and_eq_true] at hok'
@@ -360,7 +360,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
     have hconv : ∀ es1 x, Written Cf.H σ es1 x → WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) es1 x := by
       rintro es1 x (⟨c, hc, rfl⟩ | ⟨a, ha, hwa⟩)
       · exact Or.inl (Or.inl (Or.inl ⟨c, hc, addr_pre hpar' hpre hc _⟩))
-      · exact Or.inr ⟨.atom a, ha, HCert.kindOk_of_wordOnly hwo a, hwa⟩
+      · exact Or.inr ⟨.atom a, ha, Or.inl hwa⟩
     refine ⟨hpar', fun es1 e es2 he ↦ ?_, fun c hc ↦ Or.inl ?_, fun r hr ↦ (by rw [hpostR] at hr; cases hr),
       fun k c hkc ↦ (by rw [hrm] at hkc; cases hkc), fun p hp' ↦ hconv _ _ (postOk_sound hp hpo hw hh p hp'),
       ⟨fun x hx ↦ (by
@@ -371,7 +371,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
       fun i m him ↦ (by rw [hpv] at him; cases him), fun p hp' ↦ (by rw [hre] at hp'; cases hp'),
       by rw [hN1, hN2]; exact ⟨fun _ hc ↦ (by cases hc), fun _ hr ↦ (by cases hr)⟩⟩⟩
     · cases e with
-      | atom a => exact fun _ x hr ↦ hconv _ _ (hrw es1 a es2 x he hr)
+      | atom a => exact fun x hr ↦ .inl (hconv _ _ (hrw es1 a es2 x he hr))
       | call f args rets =>
         rcases body_callS hst hw (by rw [he]; exact List.mem_append_right _ List.mem_cons_self) with h | ⟨-, c, h⟩ | ⟨x, fs, h, -⟩ <;>
           simpa [isCall] using List.all_eq_true.mp hstr _ h
@@ -390,9 +390,9 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
       rw [hv, ha]
       exact h1
   | c hok hterm hcb hpost hders =>
-    have hpar' := hok.wordC.params
+    have hpar' := hok.params
     have hself : Cf.sigOf Cf.fn.id = Cf.H.sig := CFun.sigOf_self _
-    obtain ⟨hreads, hpo, hretm, hrv, hre⟩ := hok.wordC.sound_all hp hself hw hh hM
+    obtain ⟨hreads, hpo, hretm, hrv, hre⟩ := hok.sound_all hp hself hw hh hM
       (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR (derOk_nil hders rd σ) hG
     have hW : SigOk (WrF Cf rd σ es) Cf.H.sig.post Cf.H.sig.postR (Cf.fn.params.map σ ++ vs.map σ) ∧
         PtrOk (WrF Cf rd σ es) rd Cf.H.sig.postP Cf.H.sig.postPR (Cf.fn.params.map σ ++ vs.map σ) ∧
@@ -412,7 +412,7 @@ theorem heapK_sound {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
             refine ⟨⟨fun c hc ↦ by simp [h1] at hc, fun r hr ↦ by simp [h2] at hr⟩, fun x hx ↦ ?_,
               fun x ⟨p, hp', _⟩ ↦ by simp [h5] at hp', fun c hc ↦ by simp [h6] at hc, fun r hr ↦ by simp [h7] at hr⟩
             simp [PtrSigSet, h3, h4] at hx
-          · exact hok.wordC.soundW hp hself hw hh hM (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR
+          · exact hok.soundW hp hself hw hh hM (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR
               (derOk_nil hders rd σ) hG (List.isEmpty_iff.mp h)
         exact ⟨hW.1.mono fun x hx ↦ Or.inl hx, fun x hx ↦ Or.inl (hW.2.1 x hx), fun x hx ↦ Or.inl (hW.2.2.1 x hx),
           hW.2.2.2.mono fun x hx ↦ Or.inl hx⟩
@@ -438,69 +438,13 @@ theorem heapK_reads {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCor
       | call f args rets =>
         simp only [Bool.and_eq_true, stmtsAll_eq] at hstr0
         rcases body_callS hst hw he with h | ⟨-, c, h⟩ | ⟨x, fs, h, -⟩ <;>
-          simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1.1.1 _ h
+          simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1 _ h
       | _ => trivial
     exact fun es1 e es2 he _ ↦
       (heapK_sound (.m1 hok hpo hstr0 hrm hpv hre) hp hst hw hh hR hG hM).2.1 es1 e es2 he
   | c hok hterm hcb hpost hders =>
-    exact (hok.wordC.sound hp (CFun.sigOf_self _) hw hh
+    exact (hok.sound hp (CFun.sigOf_self _) hw hh
       (fun p hp ↦ (by rw [hterm] at hp; cases hp)) hR (derOk_nil hders rd σ) hG).1
-
-/-- **The token pass's needs, before each event**: the token pass of the check with calls (`HeapTokSpec`); with none
-(`HeapK.m1`: no token value, no call), nothing it reads. -/
-theorem heapK_readsT {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) (hst : bodyCore Cf.fn.body = true) {σ : Val}
-    {rd : Reader} {es : List Ev} {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    (hR : ResF Cf.H σ) (hG : GwOk Cf.H.sig rd σ) :
-    ReadsOkP (sigK true Cf.sigOfF) (Cf.hF.atK true) rd σ (Cf.fn.params.map σ) es := by
-  cases hk with
-  | m1 hok hpo hstr0 hrm hpv hre =>
-    simp only [Bool.and_eq_true, stmtsAll_eq] at hstr0
-    have htv : Cf.hF.tv = [] := by
-      have h := hstr0.1.2
-      simp only [HCert.wordOnly, Bool.and_eq_true, List.isEmpty_iff] at h
-      simpa [CFun.H, HCert.atK] using h.1
-    intro es1 e es2 he _
-    have hmem : e ∈ es := by rw [he]; simp
-    cases e with
-    | atom a =>
-      intro hk x hx
-      cases a with
-      | load d p off =>
-        simp only [HCert.kindOk, HCert.atK, kindB, isTvL, htv, Bool.cond_true] at hk
-        cases hv : vnum d <;> simp_all [memN]
-      | hint h => simp [HCert.kindOk, HCert.atK, kindB] at hk
-      | _ => simp [Reads] at hx
-    | call f args rets =>
-      exfalso
-      rcases body_callS hst hw hmem with h | ⟨-, c, h⟩ | ⟨x, fs, h, -⟩ <;>
-        simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1.1.1 _ h
-    | _ => trivial
-  | c hok hterm hcb hpost hders =>
-    have hterm' : Cf.hF.sig.term = [] := by simpa [CFun.H, HCert.atK, HSig.view_term] using hterm
-    exact (hok.tok.sound hp (CFun.sigOfF_self _) hw hh (fun p hp ↦ by rw [hterm'] at hp; cases hp) hR
-      (fun c j hc ↦ hG c j (by simpa [CFun.H, HCert.atK, HSig.view_gw] using hc))).1
-
-/-- **The token pass's guarantees at return**: the token pass of the check with calls; with none (`HeapK.m1`: no
-token entry), no guarantee. -/
-theorem heapK_postT {Cf : CFun} (hk : HeapK Cf) (hp : Cf.pows.Ok) {σ : Val}
-    {rd : Reader} {es : List Ev} {vs : List V} (hw : walk σ Cf.fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
-    (hR : ResF Cf.H σ) (hG : GwOk Cf.H.sig rd σ) (hM : ∀ e ∈ es, EvM Cf.sigOf rd σ e) :
-    PostOkW (sigK true Cf.sigOfF) (Cf.hF.atK true) rd σ (Cf.fn.params.map σ) es vs := by
-  cases hk with
-  | m1 hok hpo hstr0 hrm hpv hre =>
-    simp only [Bool.and_eq_true, List.isEmpty_iff] at hstr0
-    have htk := hstr0.2
-    refine ⟨⟨fun c hc ↦ ?_, fun r hr ↦ ?_⟩, fun x hx ↦ ?_, fun x hx ↦ ?_, ⟨fun c hc ↦ ?_, fun r hr ↦ ?_⟩⟩
-    · simp [HCert.atK, HSig.view, htk] at hc
-    · simp [HCert.atK, HSig.view, htk] at hr
-    · simp [HCert.atK, HSig.view, htk, PtrSigSet] at hx
-    · simp [HCert.atK, HSig.view, htk, QSet] at hx
-    · simp [HCert.atK, HSig.view, htk] at hc
-    · simp [HCert.atK, HSig.view, htk] at hr
-  | c hok hterm hcb hpost hders =>
-    have hterm' : Cf.hF.sig.term = [] := by simpa [CFun.H, HCert.atK, HSig.view_term] using hterm
-    exact (hok.tok.sound hp (CFun.sigOfF_self _) hw hh (fun p hp ↦ by rw [hterm'] at hp; cases hp) hR
-      (fun c j hc ↦ hG c j (by simpa [CFun.H, HCert.atK, HSig.view_gw] using hc))).2 hM
 
 /-- A path through a call: the function's heap check is the one with calls. -/
 theorem callsB_of {Cf : CFun} (hk : HeapK Cf) (hst : bodyCore Cf.fn.body = true) {σ : Val} {es : List Ev}
@@ -510,8 +454,8 @@ theorem callsB_of {Cf : CFun} (hk : HeapK Cf) (hst : bodyCore Cf.fn.body = true)
   | m1 _ _ hstr0 _ _ _ =>
     simp only [Bool.and_eq_true, stmtsAll_eq] at hstr0
     rcases body_callS hst hw he with h | ⟨-, c, h⟩ | ⟨x, fs, h, -⟩ <;>
-      simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1.1.1 _ h
-  | c _ _ hcb _ _ => exact hcb
+      simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1 _ h
+  | c _ _ hcb _ => exact hcb
 
 theorem callsB_of' {Cf : CFun} (hk : HeapK Cf) : callsB Cf = true := by
   cases hk with
@@ -519,7 +463,7 @@ theorem callsB_of' {Cf : CFun} (hk : HeapK Cf) : callsB Cf = true := by
     simp only [Bool.and_eq_true, stmtsAll_eq] at hstr0
     rw [callsB, stmtsAll_eq]
     refine List.all_eq_true.mpr fun s hs ↦ ?_
-    have := List.all_eq_true.mp hstr0.1.1.1.1.1.1.1 s hs
+    have := List.all_eq_true.mp hstr0.1.1.1.1.1 s hs
     cases s <;> simp_all [isCall]
   | c _ _ hcb _ _ => exact hcb
 
@@ -531,7 +475,7 @@ theorem ders_of {Cf : CFun} (hk : HeapK Cf) (hst : bodyCore Cf.fn.body = true) {
   | m1 _ _ hstr0 _ _ _ =>
     simp only [Bool.and_eq_true, stmtsAll_eq] at hstr0
     rcases body_callS hst hw he with h | ⟨-, c, h⟩ | ⟨x, fs, h, -⟩ <;>
-      simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1.1.1 _ h
+      simpa [isCall] using List.all_eq_true.mp hstr0.1.1.1.1.1 _ h
   | c _ _ _ _ hd => exact hd
 
 /-- **A call's callee runs' bounds have exponents** (`callsB`'s `idxPow`). -/
@@ -573,7 +517,7 @@ def BaseCellsF (f : Mode.Base × ℕ → Option (ℕ × ℕ)) (s : St) (σ : Val
 /-- `f` keeps the exponents. -/
 def ExpKeep (f : Mode.Base × ℕ → Option (ℕ × ℕ)) : Prop := ∀ b e k e', f (b, e) = some (k, e') → e' = e
 
-theorem expKeep_P (X : AlignCtx) (H : HCert) (body : List Stmt) (np : ℕ) : ExpKeep (baseOfP X H body np) := by
+theorem expKeep_P (X : AlignCtx) (body : List Stmt) (np : ℕ) : ExpKeep (baseOfP X body np) := by
   intro b e k e' h
   cases b with
   | fr o =>
@@ -585,10 +529,8 @@ theorem expKeep_P (X : AlignCtx) (H : HCert) (body : List Stmt) (np : ℕ) : Exp
   | hp q d =>
     simp only [baseOfP] at h
     split_ifs at h
-    obtain ⟨n, -, he⟩ := Option.bind_eq_some_iff.mp h
-    cases hv : H.isTv (V.n n) <;> simp only [hv, Bool.cond_true, Bool.cond_false, reduceCtorEq,
-      Option.some.injEq, Prod.mk.injEq] at he
-    exact he.2.symm
+    obtain ⟨n, -, he⟩ := Option.map_eq_some_iff.mp h
+    cases he; rfl
 
 theorem bsVal_eqF {f : Mode.Base × ℕ → Option (ℕ × ℕ)} (hf : ExpKeep f) {s : St} {σ : Val} :
     ∀ (bs : List (Mode.Base × ℕ)) (cb : List (ℕ × ℕ)),
@@ -684,9 +626,9 @@ theorem mapN_runSet {nv : List ℕ} {w : ℕ → E} {q : CRun} (h : q.vals.all (
   rw [mapN_valW hb, mapN_valW (by rwa [idxC_vals]), mapN_valW (by rwa [idxC_vals])]
 
 /-- **A run bound over values** (`idxN`) with an exponent (`idxOkN`) is the bound's value. -/
-theorem idxN_val {X : AlignCtx} {H : HCert} {body : List Stmt} {np : ℕ} {s : St} {σ : Val} {res : List CRes} {i : Mode.Idx}
-    {ci : CIdx} {img : MemoryImage κ} {fp : ℕ} {xs : List ℕ} (hi : idxN X H body np i = some ci)
-    (hc : BaseCellsF (baseOfP X H body np) s σ (idxB i))
+theorem idxN_val {X : AlignCtx} {body : List Stmt} {np : ℕ} {s : St} {σ : Val} {res : List CRes} {i : Mode.Idx}
+    {ci : CIdx} {img : MemoryImage κ} {fp : ℕ} {xs : List ℕ} (hi : idxN X body np i = some ci)
+    (hc : BaseCellsF (baseOfP X body np) s σ (idxB i))
     (hres : ∀ r ∈ res, r.Holds σ) (hx : ExpW img xs fp) (hpar : ∀ k < np, Rd img fp (2 + k) = some (σ (V.n k)))
     (hok : idxOkN res xs np ci = true) :
     ∃ x, IdxVal s i x ∧ rep ((idxC ci).valW (vw σ)) = some x := by
@@ -732,20 +674,20 @@ theorem idxN_val {X : AlignCtx} {H : HCert} {body : List Stmt} {np : ℕ} {s : S
     · cases hi
 
 /-- **A run over values written** (`postRNIn`'s) is its mode run written. -/
-theorem rwN_exp {X : AlignCtx} {H : HCert} {body : List Stmt} {np : ℕ} {s : St} {σ : Val} {res : List CRes} {r : Mode.Rng}
+theorem rwN_exp {X : AlignCtx} {body : List Stmt} {np : ℕ} {s : St} {σ : Val} {res : List CRes} {r : Mode.Rng}
     {c : CCell} {lo hi : CIdx} {img : MemoryImage κ} {fp : ℕ} {xs : List ℕ}
-    (hm : monoF (baseOfP X H body np) r.q = some c)
-    (hc : BaseCellsF (baseOfP X H body np) s σ (rngM r).bs) (hlo : idxN X H body np r.lo = some lo)
-    (hhi : idxN X H body np r.hi = some hi) (hres : ∀ r ∈ res, r.Holds σ) (hx : ExpW img xs fp)
+    (hm : monoF (baseOfP X body np) r.q = some c)
+    (hc : BaseCellsF (baseOfP X body np) s σ (rngM r).bs) (hlo : idxN X body np r.lo = some lo)
+    (hhi : idxN X body np r.hi = some hi) (hres : ∀ r ∈ res, r.Holds σ) (hx : ExpW img xs fp)
     (hpar : ∀ k < np, Rd img fp (2 + k) = some (σ (V.n k))) (hokl : idxOkN res xs np lo = true)
     (hokh : idxOkN res xs np hi = true)
     (h : ∀ x, (⟨⟨c.bases, c.off + r.d⟩, r.S, lo, hi⟩ : CRun).Set (vw σ) x → WrK s.mem x) : Mode.RW s r := by
-  have hcq : BaseCellsF (baseOfP X H body np) s σ r.q.bs := fun b hb ↦ hc b (by simp [rngM, hb])
-  have hcl : BaseCellsF (baseOfP X H body np) s σ (idxB r.lo) := fun b hb ↦ hc b (by simp [rngM, hb])
-  have hch : BaseCellsF (baseOfP X H body np) s σ (idxB r.hi) := fun b hb ↦ hc b (by simp [rngM, hb])
+  have hcq : BaseCellsF (baseOfP X body np) s σ r.q.bs := fun b hb ↦ hc b (by simp [rngM, hb])
+  have hcl : BaseCellsF (baseOfP X body np) s σ (idxB r.lo) := fun b hb ↦ hc b (by simp [rngM, hb])
+  have hch : BaseCellsF (baseOfP X body np) s σ (idxB r.hi) := fun b hb ↦ hc b (by simp [rngM, hb])
   obtain ⟨xlo, hxlo, hylo⟩ := idxN_val hlo hcl hres hx hpar hokl
   obtain ⟨xhi, hxhi, hyhi⟩ := idxN_val hhi hch hres hx hpar hokh
-  refine ⟨c.val σ, xlo, xhi, (monoVal_iffF (expKeep_P _ _ _ _) hm hcq _).mpr rfl, hxlo, hxhi, fun j h1 h2 ↦ ?_⟩
+  refine ⟨c.val σ, xlo, xhi, (monoVal_iffF (expKeep_P _ _ _) hm hcq _).mpr rfl, hxlo, hxhi, fun j h1 h2 ↦ ?_⟩
   have hx := h _ (runSet_iff.mpr ⟨xlo, xhi, j, hylo, hyhi, h1, h2, rfl⟩)
   rw [val_eq, run_cell]
   exact names_wrk hx
@@ -1108,8 +1050,8 @@ theorem baseCellsP_of {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : 
     (hs : Fine (refMem img) s) (hw : ∀ o ∈ G.entry, s.mem.written (s.fp + o) = true)
     (hwr : ∀ o ∈ G.ret, s.mem.written (s.fp + o) = true) {σ : Val} (hσ : HonF img Cf s.fp σ) {es : List Ev}
     {vs : List V} (hb : walk σ Cf.fn.body = .ret es vs)
-    (hW : ∀ a, Ev.atom a ∈ es → Cf.H.kindOk a = true → ∀ y, Writes σ a y → WrK s.mem y) :
-    BaseCellsF (baseOfP Cf.X Cf.H Cf.fn.body Cf.fn.params.length) s σ m.bs := by
+    (hW : ∀ a, Ev.atom a ∈ es → ∀ y, Writes σ a y → WrK s.mem y) :
+    BaseCellsF (baseOfP Cf.X Cf.fn.body Cf.fn.params.length) s σ m.bs := by
   have hframe : ∀ o, o < 2 ^ 28 → s.mem.written (s.fp + o) = true → ∀ v, Rd img s.fp o = some v →
       ∀ u, BaseVal s (.fr o) u ↔ u = v := fun o ho hwo v hrd u ↦ by
     obtain ⟨u', hu'⟩ := Mem.get_of_written hwo
@@ -1156,9 +1098,8 @@ theorem baseCellsP_of {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : 
     simp only [Bool.and_eq_true, decide_eq_true_eq, List.contains_iff_mem] at h
     obtain ⟨⟨⟨hqe, hq2⟩, hqn⟩, hq28⟩ := h
     simp only [baseOfP, show 2 ≤ q ∧ q - 2 < Cf.fn.params.length from ⟨hq2, hqn⟩] at hf
-    obtain ⟨n, hn, he⟩ := Option.bind_eq_some_iff.mp hf
-    cases htv : Cf.H.isTv (V.n n) <;> simp only [htv, Bool.cond_true, Bool.cond_false, reduceCtorEq, Option.some.injEq,
-      Prod.mk.injEq] at he
+    obtain ⟨n, hn, he⟩ := Option.map_eq_some_iff.mp hf
+    simp only [Prod.mk.injEq] at he
     obtain ⟨rfl, rfl⟩ := he
     have hl := hpVal_mem htop hb hn
     have hrq : Rd img s.fp q = some (σ (V.n (q - 2))) := by
@@ -1166,7 +1107,7 @@ theorem baseCellsP_of {img : MemoryImage κ} (hκ : κ ≤ 28) {Cf : CFun} {G : 
       rwa [show 2 + (q - 2) = q by omega] at this
     obtain ⟨P, hP⟩ := Mem.get_of_written (hw q hqe)
     have hPv : P = σ (V.n (q - 2)) := rd_get hκ hs hq28 hrq hP
-    obtain ⟨x, hx, hxlt, hxw⟩ := hW _ hl (by rw [CFun.kindOk_load, htv]; rfl) _ rfl
+    obtain ⟨x, hx, hxlt, hxw⟩ := hW _ hl _ rfl
     obtain ⟨-, hrd⟩ := hσ.holds _ _ hb _ hl
     have hcx : (σ (V.n (q - 2))).limb 0 * addressOfIndex d = g ^ x := hx
     rw [hcx] at hrd

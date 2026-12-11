@@ -77,7 +77,6 @@ impl CompiledProgram {
                         }
                         RHint::FieldLimbs { value, base, len } => format!("fl {value} {base} {len}"),
                         RHint::Inverse { value, dst } => format!("iv {value} {dst}"),
-                        RHint::KeccakFree { name } => format!("kf {name}"),
                         RHint::Print { .. } => return None,
                     })
                 })

@@ -1,8 +1,5 @@
-"""`child_claim_list_mono`'s rules: its frame loops (`CoreMode.cmK`), their claims a frame; its first frame's table
-reads in range (`CoreMode.mgFam`)."""
-import os
-import re
-from fnrules import I, lean_def, guest_const, OWNDIR
+"""`child_claim_list_mono`'s rules: its frame loops (`CoreMode.cmK`), their claims a frame."""
+from fnrules import I, lean_def, guest_const
 from sigseed import cell, num, ex, run, sig
 
 # its reads of the last record, in a run made up from the frames' records (`der`)
@@ -16,12 +13,12 @@ _CC = guest_const('CLAIM_CELLS')
 CM_LOOPS = {e[0]: e[1:] for e in lean_def('child_claim_list_mono', 'Data', 'cmLoops')}
 
 
-_ST, _TOK, _MR = guest_const('KECCAK_STATE'), guest_const('FS_TOKEN'), guest_const('MONO_REC')
+_ST, _MR = guest_const('KECCAK_STATE'), guest_const('MONO_REC')
 _HT, _HL = '⟨0, 0, [((.hp 1 2), 1)]⟩', '(.ex (.hp 1 5) 0)'
 # the caller's table (its cell `2`), read below its `limit` (its cell `5`)
 _TABLE = [run(_HT, num(0), _HL, _CC, d) for d in range(_CC)]
-# a walk record's cells read and written: the token, the coverage slot, the table entry
-_REC = (_TOK, _ST, _ST + 1)
+# a walk record's cells read and written: the sponge's state, the coverage slot, the table entry
+_REC = tuple(range(_ST + 2))
 
 
 def _loop():
@@ -33,7 +30,7 @@ def _loop():
 _OWN = [run(cell(0, [(2, 1)]), num(0), ex(5), _CC, d) for d in range(_CC)]
 # its walk and its loops (by their numbers, `claim_list_digest.LOOPS`)
 CONTRACTS = {'child_claim_list_mono': sig(range(9), None, [9, 10], preR=_OWN, postR=_OWN)}
-CONTRACTS.update({'child_claim_list_mono_loop%d' % i: _loop() for i in range(3)})
+CONTRACTS.update({'child_claim_list_mono_loop%d' % i: _loop() for i in range(2)})
 
 
 def sub(k, c):
@@ -66,29 +63,6 @@ def gl(k, np):
     g = {d: (np + j, 0) for j, d in enumerate(e[4])}
     g[0] = (np + len(e[4]), 0)
     return g
-
-
-# its first frame's walks (`CoreMode.mgWalks`): branch conditions, claims, first gap, the gaps' stride; and `limit_g`
-MG_WALKS = [(tuple(tuple(c) for c in cs), m, g, s)
-            for cs, m, g, s in lean_def('child_claim_list_mono', 'Fam', 'mgWalks')]
-MG_LIMIT = lean_def('child_claim_list_mono', 'Fam', 'mgLimit')
-# the family is registered (`fams` in its Fam.lean, with its soundness, `fnreg.py`)
-MG_ON = bool(re.search(r'^(?:noncomputable )?def fams\b', open(
-    os.path.join(OWNDIR, 'child_claim_list_mono', 'Fam.lean'), encoding='utf-8').read(), re.M))
-
-
-def _mg_idx(gap, stride, jj):
-    """`CoreMode.mgIdx`: offset `jj` of a walk over the gaps `gap + stride·i`, `i <= jj`."""
-    return ('val', gap) if jj == 0 else ('mono', (tuple((gap + stride * i, 1) for i in range(jj + 1)), jj))
-
-
-def fam(k, r):
-    """`CoreMode.mgFam`: where a walk's conditions hold, its offset `jj` below its claims is below `e(limit_g)`."""
-    if not MG_ON or k != 'child_claim_list_mono' or r[0] != 'under' or r[2][0] != 'lt' or r[2][2] != ('val', MG_LIMIT):
-        return False
-    a = r[2][1]
-    jj = a[1][1] if a[0] == 'mono' else 0
-    return any(all(c in r[1] for c in cs) and jj < m and a == _mg_idx(g, s, jj) for cs, m, g, s in MG_WALKS)
 
 
 # ---- its counts (`scripts/count`)

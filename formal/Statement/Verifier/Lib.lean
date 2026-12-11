@@ -67,53 +67,31 @@ def publicInputPhase (layout : Layout) (publicInput : Digest256) : VerifierProgr
   return List.zipWith (fun column value ↦ ⟨column, publicPoint, value⟩)
     [memory0, memory1] publicLimbs
 
-/-- The variables of the word index the shift sumcheck batches its claims with: the output words
-from `0`, the input words from `shiftInputBase`, the previous row's words from
-`shiftPrevBase`. -/
-def shiftWordBits : Nat := 7
-def shiftInputBase : Nat := 48
-def shiftPrevBase : Nat := 96
+/-- The variables of the word index the `KECCAK` table's claims are batched by: the output words
+from `0`, the input words from `keccakInputBase`. -/
+def keccakWordBits : Nat := 7
+def keccakInputBase : Nat := 48
 
-/-- **The shift sumcheck**: the `KECCAK` table's claims at its point `tau` on its output words
-`out`, its input words `input` and the previous row's words `prev` become one claim on the output
-and one on the input words at a fresh point, what the Keccak reduction takes. `prev(r) = out(r − 1)`,
-zero at row `0`, so `prev(tau) = Σ_r next(r, tau)·out(r)` (`nextEval`), previous word `p` being
-output word `keccakPrevWords[p]`. An equality table `e` over `shiftWordBits` challenges batches the
-claims, degree `7` in them, with no grind. A sumcheck over the row binds
-`Σ_r eq(tau, r)·O(r) + next(r, tau)·P(r)`, `O` and `P` the two weighted sums of words, degree `2` a
-round, with no grind. It ends at `rho` on
-`eq(tau, rho)·(Σ_w e_w out_w(rho) + I) + next(rho, tau)·Σ_p e_p out_(w(p))(rho)`, where the prover
-sends `I = Σ_v e_v in_v(rho)`: what is left is linear in the output words. It returns the point,
-the output's claim (a weight per bit, `keccakOutputWeights`, and its value) and the input words'
-(a weight per word and its value). -/
-def verifyShift (tau out input prev : List E) :
-    VerifierProgram (List E × (List E × E) × (List E × E)) := do
-  let weights := eqKernel (← VerifierProgram.sampleChallenges shiftWordBits)
-  let ownWeights := weights.take keccakOutputWords
-  let inputWeights := (weights.drop shiftInputBase).take keccakInputWords
-  let previousWeights := (weights.drop shiftPrevBase).take keccakPrevWords.length
-  let claim := dot ownWeights out + dot inputWeights input + dot previousWeights prev
-  let (point, value) ← sumcheck claim 3 (List.replicate tau.length none)
-  let inputValue ← VerifierProgram.readScalar
-  let eq := eqEval tau point
-  let next := nextEval point tau
-  let words := (List.range keccakOutputWords).map fun w ↦ eq * ownWeights.getD w 0 +
-    next * sumE ((keccakPrevWords.zip previousWeights).filterMap fun (word, e) ↦
-      if word = w then some e else none)
-  return (point, (keccakOutputWeights words, value + eq * inputValue), (inputWeights, inputValue))
+/-- **The `KECCAK` table's claims** on its output words `out` and its input words `input`, at the
+table's point, as one claim on the output's bits and one on the input words, batched by an equality
+table `e` over `keccakWordBits` challenges (degree `7` in them, with no grind): what the Keccak
+reduction takes. Each is its weights, per bit and per word, and its value. -/
+def keccakClaims (out input : List E) : VerifierProgram ((List E × E) × (List E × E)) := do
+  let weights := eqKernel (← VerifierProgram.sampleChallenges keccakWordBits)
+  let outputWeights := weights.take keccakOutputWords
+  let inputWeights := (weights.drop keccakInputBase).take keccakInputWords
+  return ((keccakOutputWeights outputWeights, dot outputWeights out),
+    (inputWeights, dot inputWeights input))
 
-/-- Step 6, `KECCAK`'s validity: the `KECCAK` table's claims on its output, input and previous
-words become a claim on the output and one on the input words at a fresh point (`verifyShift`),
-which the Keccak reduction takes. It leaves `q_keccak`'s `64` slices at a point, for ring
-switching. -/
+/-- Step 6, `KECCAK`'s validity: the table's claims on its output and input words (`keccakClaims`)
+go to the Keccak reduction, which leaves `q_keccak`'s `64` slices at a point, for ring switching. -/
 def keccakPhase (layout : Layout) (evaluations : List (List E × List E)) :
     VerifierProgram (List E × List E) := do
   let (point, values) := evaluations.getD opKeccak ([], [])
-  let (inst, output, inputs) ← verifyShift point
+  let (output, inputs) ← keccakClaims
     ((List.range keccakOutputWords).map fun w ↦ values.getD (keccakOut + w) 0)
     ((List.range keccakInputWords).map fun v ↦ values.getD (keccakInw + v) 0)
-    ((List.range keccakPrevWords.length).map fun p ↦ values.getD (keccakPrev + p) 0)
-  verifyKeccak (layout.tableLogHeights.getD opKeccak 0) inst output inputs
+  verifyKeccak (layout.tableLogHeights.getD opKeccak 0) point output inputs
 
 /-- Step 7's ring-switching claim on the stack: supported on `q_keccak`'s region, its weight
 carries the placement's selector. -/
@@ -140,10 +118,10 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   -- 5] the public input
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
-  -- 6] KECCAK validity: the shift, then GKR over the rounds
-  let (point, slices) ← keccakPhase layout evaluations
+  -- 6] KECCAK validity: the table's claims, then GKR over the rounds
+  let (opening, slices) ← keccakPhase layout evaluations
   -- 7] ring switching, then one opening of the stack for every claim with a placement
-  let (target, weight) ← ringSwitch point slices
+  let (target, weight) ← ringSwitch opening slices
   verifyStackedOpening layout.stackLog logInverseRate
     (ringSwitchClaim layout target weight :: claims.filterMap (·.onStack layout) ++ [ood])
   -- 8] the bus's bytecode claim

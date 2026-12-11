@@ -1,4 +1,4 @@
-//! leanSPHINCS known answers, pinning the byte encodings to the FIPS 205 layout.
+//! leanSPHINCS known answers, pinning the byte encodings against regressions.
 //!
 //! The known answer is `crates/lean_sphincs`'s: seed `37i + 11`, message `7i + 3`, both reduced mod 256,
 //! in `crates/lean_sphincs/.../known_answer.hex`: public key `PK.seed || PK.root`, then the signature.
@@ -53,7 +53,7 @@ fn reproduces_the_known_answer() {
 fn rejects_a_key_with_its_halves_swapped() {
     let (public_key, signature) = fixture(KNOWN_ANSWER);
 
-    // Mutation: PK.root || PK.seed, the previous order of the two halves.
+    // Mutation: PK.root || PK.seed, the two halves swapped.
     let mut swapped = [0; PUBLIC_KEY_LEN];
     swapped[..18].copy_from_slice(&public_key[18..]);
     swapped[18..].copy_from_slice(&public_key[..18]);

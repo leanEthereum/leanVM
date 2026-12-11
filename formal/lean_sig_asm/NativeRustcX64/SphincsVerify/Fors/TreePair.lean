@@ -175,11 +175,11 @@ theorem bytes_load2b {env : Env} {k o : Nat} {bs : List UInt8} (hl : bs.length =
   rw [InlineTh.byteOf_bytesOf _ ht' (by omega), Nat.zero_add]
   exact bytes_tz .W16 (by decide) _ (by simpa using ht')
 
-/-- Bytes `d .. d + n` of the 18 bytes at `8816` loaded. -/
+/-- Bytes `d .. d + n` of the 18 bytes at `5168` loaded. -/
 theorem bytes_curLoad [Labels] {env : Env} {X : List UInt8}
-    (hX : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 8816) X) {d n : Nat} (hd : d + n ≤ X.length)
+    (hX : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 5168) X) {d n : Nat} (hd : d + n ≤ X.length)
     (hn : n ≤ 8) :
-    (List.range n).map (byteOf ((Sym.load 0 (8816 + d) n).eval env)) = (X.drop d).take n := by
+    (List.range n).map (byteOf ((Sym.load 0 (5168 + d) n).eval env)) = (X.drop d).take n := by
   have := BytesAt.slice hX d n
   rw [addr_add_add] at this
   exact bytes_load this (by simp; omega) hn
@@ -202,16 +202,16 @@ theorem zeros_at {d : DataMem} {a : BitVec 64} {n : Nat} (h : BytesAt d a (List.
 /-- Bytes `d .. d + n` of the 18 bytes at the signature's offset `k` loaded by an indexed load. -/
 theorem bytes_pathLoad [Labels] {env : Env} {k : Nat} {Y : List UInt8} (hv : env.vars 0 = BitVec.ofNat 64 k)
     (hk : k < 2 ^ 64)
-    (hY : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 (14508 + k)) Y) {d n : Nat}
+    (hY : BytesAt env.mem0 (env.base 0 + BitVec.ofNat 64 (8696 + k)) Y) {d n : Nat}
     (hd : d + n ≤ Y.length) (hn : n ≤ 8) :
-    (List.range n).map (byteOf ((Sym.loadx 0 (14508 + d) (.var 0) n).eval env)) = (Y.drop d).take n := by
+    (List.range n).map (byteOf ((Sym.loadx 0 (8696 + d) (.var 0) n).eval env)) = (Y.drop d).take n := by
   have := BytesAt.slice hY d n
   rw [addr_add_add] at this
-  have e : (Sym.loadx 0 (14508 + d) (.var 0) n).eval env = env.load 0 (14508 + d + k) n := by
-    show env.load 0 (14508 + d + (env.vars 0).toNat) n = _
+  have e : (Sym.loadx 0 (8696 + d) (.var 0) n).eval env = env.load 0 (8696 + d + k) n := by
+    show env.load 0 (8696 + d + (env.vars 0).toNat) n = _
     rw [hv, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hk]
   rw [e]
-  exact bytes_load (by rw [show 14508 + d + k = 14508 + k + d by omega]; exact this) (by simp; omega) hn
+  exact bytes_load (by rw [show 8696 + d + k = 8696 + k + d by omega]; exact this) (by simp; omega) hn
 
 end
 

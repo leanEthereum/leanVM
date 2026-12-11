@@ -74,6 +74,9 @@ challenge it draws. The statement draws the challenge with the leanVM verifier's
 (`Verifier/Transcript.lean`'s `Sponge`, `seedInput`, `absorbNonce`, `squeeze`); `membershipChallengeM_eq_withHash`
 (`LeanDa.WithHashBridge`) proves the two the same. -/
 
+/-- Lanes of the rate. -/
+def rateLanes : Nat := 16
+
 /-- Word `i` of a digest, its little-endian bytes `8 i … 8 i + 7` (`Digest::words`). -/
 def digestWord (d : DigestBytes) (i : Nat) : K := K.ofLane (littleEndianLane d.toList i)
 
@@ -90,18 +93,11 @@ lanes `4 i … 4 i + 3`. -/
 def rateWords (pending : List (E × K)) : List K :=
   pending.flatMap fun x ↦ [x.1.limb 0, x.1.limb 1, 0, x.2]
 
-theorem length_rateWords (pending : List (E × K)) : (rateWords pending).length = 4 * pending.length := by
-  induction pending with
-  | nil => rfl
-  | cons x xs ih =>
-    simp only [rateWords, List.flatMap_cons, List.length_append, List.length_cons,
-      List.length_nil] at ih ⊢
-    omega
-
-/-- The lanes a duplexing permutes: the waiting scalars' lanes added to the state's, every other
-lane kept (`duplex`). -/
+/-- The lanes a duplexing permutes: the waiting scalars over the rate, the rest of the rate zero,
+the capacity kept (`duplex`). -/
 def duplexInput (s : Sponge) : KeccakState :=
-  Vector.ofFn fun i : Fin 25 ↦ s.state[i] ^^^ ((rateWords s.pending).getD i 0).lane
+  Vector.ofFn fun i : Fin 25 ↦
+    if (i : Nat) < rateLanes then ((rateWords s.pending).getD i 0).lane else s.state[i]
 
 /-- The lanes of a fresh sponge: the IV's words in lanes `0 … 3`, the public input's in `4 … 7`. -/
 def freshSpongeInput (iv publicInput : DigestBytes) : KeccakState :=
@@ -114,7 +110,7 @@ def freshSpongeInput (iv publicInput : DigestBytes) : KeccakState :=
 def powTag : K := K.ofBits 4
 
 /-- **The state a nonce is permuted from** (`absorb_nonce` on a copy of the seeded sponge whose
-last state is `y`): the nonce `E::new(nonce, 0)` with its tag added to `y`'s first four lanes. -/
+last state is `y`): the nonce `E::new(nonce, 0)` with its tag over the rate, `y`'s capacity kept. -/
 def nonceInput (y : KeccakState) (nonce : Nat) : KeccakState :=
   duplexInput ⟨y, [(LeanVM.Protocol.Verifier.eOfNat nonce, powTag)]⟩
 

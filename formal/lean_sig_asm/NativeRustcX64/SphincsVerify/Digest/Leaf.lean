@@ -1,16 +1,14 @@
 module
 
-public import NativeRustcX64.SphincsVerify.Digest.LeafA
-public import NativeRustcX64.SphincsVerify.Digest.LeafB
-public import NativeRustcX64.SphincsVerify.Digest.LeafC
-public import NativeRustcX64.SphincsVerify.Digest.LeafD
-public import NativeRustcX64.SphincsVerify.Digest.LeafE
+public import NativeRustcX64.SphincsVerify.Digest.LoopExec
+public import NativeRustcX64.SphincsVerify.Digest.LeafLemmas
 public import NativeRustc.Sphincs.Model
+import Mathlib.Tactic.IntervalCases
 
 /-!
 # The bit loop's leaf is `digest_fields`' (x86-64)
 
-Turn `c < 28` of `b41` stores leaf `c` of `digest_fields` of `H`, the bytes region 0 holds
+Turn `c < 16` of `b30` stores leaf `c` of `digest_fields` of `H`, the bytes region 0 holds
 (`leaf_eval`): `leafOf H c`.
 -/
 
@@ -29,7 +27,7 @@ end
 public section
 
 /-- `digest_fields`' bit, by division. -/
-theorem digestBit_eq (d : List UInt8) (p : Nat) :
+theorem digestBit_eq' (d : List UInt8) (p : Nat) :
     digestBit d p = (d.getD (p / 8) 0).toNat / 2 ^ (7 - p % 8) % 2 := by
   have hs : (7 - p % 8) < 8 := by omega
   simp only [digestBit, UInt8.toNat_and, UInt8.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
@@ -68,26 +66,103 @@ theorem bit_eq (x : UInt8) (s : Nat) :
   rw [Nat.mod_eq_of_lt (show x.toNat < 2 ^ 64 by omega)]
   omega
 
+/-- The statement of turn `c` (`leaf_<c>`). -/
+local macro "leaf_turn_stmt" c:num : term =>
+  `(∀ (env : Env) (z : Nat → BitVec 8), env.regs .r12 = BitVec.ofNat 64 (10 * $c) →
+    (∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (z k)) →
+      leafSym.eval env = bitsVal fun j ↦
+        (BitVec.setWidth 64 (z ((10 * $c + j) / 8)) >>> (7 - (10 * $c + j) % 8)) &&& 1)
+
+/-- Turn `c` by itself: the executor's value in bit-level normal form, the loads resolved, the
+`add`s of disjoint bits as `or`s, the bit `i` of both sides as a boolean formula in `i`, then each
+`i < 64`. -/
+local macro "leaf_turn" : tactic =>
+  `(tactic| (
+    intro env z hx hb
+    simp only [leafSym, run_b30, List.headD_cons]
+    sym_simp
+    rw [hx]
+    simp only [bitsVal, List.range_succ, List.range_zero, List.nil_append, List.foldl_append,
+      List.foldl_cons, List.foldl_nil]
+    simp only [shiftCount, shiftMask, low, ext, Width.bits, BitVec.replaceLow, BitVec.setWidth_eq,
+      add_self', BitVec.drop, Nat.zero_add, BitVec.zeroExtend_eq_setWidth]
+    simp (disch := decide) only [hb, BitVec.reduceSetWidth, BitVec.reduceToNat,
+      BitVec.reduceExtractLsb', BitVec.reduceHShiftLeft,
+      Nat.reduceAnd, Nat.reduceSub, setWidth8_app,
+      BitVec.setWidth_setWidth_of_le, BitVec.setWidth_setWidth, BitVec.setWidth_eq]
+    simp only [mul2, mul4, add_bit_shl1, add_lea4]
+    apply BitVec.eq_of_getLsbD_eq
+    intro i hi
+    simp only [ite_one_zero, zero_app]
+    simp
+    interval_cases i <;> simp))
+
+theorem leaf_0 [Labels] : leaf_turn_stmt 0 := by leaf_turn
+
+theorem leaf_1 [Labels] : leaf_turn_stmt 1 := by leaf_turn
+
+theorem leaf_2 [Labels] : leaf_turn_stmt 2 := by leaf_turn
+
+theorem leaf_3 [Labels] : leaf_turn_stmt 3 := by leaf_turn
+
+theorem leaf_4 [Labels] : leaf_turn_stmt 4 := by leaf_turn
+
+theorem leaf_5 [Labels] : leaf_turn_stmt 5 := by leaf_turn
+
+theorem leaf_6 [Labels] : leaf_turn_stmt 6 := by leaf_turn
+
+theorem leaf_7 [Labels] : leaf_turn_stmt 7 := by leaf_turn
+
+theorem leaf_8 [Labels] : leaf_turn_stmt 8 := by leaf_turn
+
+theorem leaf_9 [Labels] : leaf_turn_stmt 9 := by leaf_turn
+
+theorem leaf_10 [Labels] : leaf_turn_stmt 10 := by leaf_turn
+
+theorem leaf_11 [Labels] : leaf_turn_stmt 11 := by leaf_turn
+
+theorem leaf_12 [Labels] : leaf_turn_stmt 12 := by leaf_turn
+
+theorem leaf_13 [Labels] : leaf_turn_stmt 13 := by leaf_turn
+
+theorem leaf_14 [Labels] : leaf_turn_stmt 14 := by leaf_turn
+
+theorem leaf_15 [Labels] : leaf_turn_stmt 15 := by leaf_turn
+
+/-- **Turn `c` of the loop stores the bits `10 c .. 10 c + 9` of the digest `z`**, most significant
+first. -/
+theorem leaf_bits [Labels] (env : Env) (z : Nat → BitVec 8) {c : Nat} (hc : c < 16)
+    (hx : env.regs .r12 = BitVec.ofNat 64 (10 * c))
+    (hb : ∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (z k)) :
+    leafSym.eval env =
+      bitsVal fun j ↦ (BitVec.setWidth 64 (z ((10 * c + j) / 8)) >>> (7 - (10 * c + j) % 8)) &&& 1 := by
+  interval_cases c
+  · exact leaf_0 env z hx hb
+  · exact leaf_1 env z hx hb
+  · exact leaf_2 env z hx hb
+  · exact leaf_3 env z hx hb
+  · exact leaf_4 env z hx hb
+  · exact leaf_5 env z hx hb
+  · exact leaf_6 env z hx hb
+  · exact leaf_7 env z hx hb
+  · exact leaf_8 env z hx hb
+  · exact leaf_9 env z hx hb
+  · exact leaf_10 env z hx hb
+  · exact leaf_11 env z hx hb
+  · exact leaf_12 env z hx hb
+  · exact leaf_13 env z hx hb
+  · exact leaf_14 env z hx hb
+  · exact leaf_15 env z hx hb
+
 /-- **Turn `c` of the loop stores leaf `c`** of `digest_fields` of `H`. -/
-theorem leaf_eval [Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 28)
-    (hx : env.regs .r15 = BitVec.ofNat 64 (10 * c))
-    (hb : ∀ k < 35, env.load 0 k 1 = BitVec.setWidth 64 (H.getD k 0).toBitVec) :
+theorem leaf_eval [Labels] (env : Env) (H : List UInt8) {c : Nat} (hc : c < 16)
+    (hx : env.regs .r12 = BitVec.ofNat 64 (10 * c))
+    (hb : ∀ k < 32, env.load 0 k 1 = BitVec.setWidth 64 (H.getD k 0).toBitVec) :
     leafSym.eval env = BitVec.ofNat 64 (leafOf H c) := by
-  have e : leafSym.eval env = bitsVal fun j ↦
-      (BitVec.setWidth 64 (H.getD ((10 * c + j) / 8) 0).toBitVec >>> (7 - (10 * c + j) % 8)) &&& 1 := by
-    by_cases h1 : c < 6
-    · exact leaf_A env (fun k ↦ (H.getD k 0).toBitVec) (Nat.zero_le c) h1 hx hb
-    by_cases h2 : c < 12
-    · exact leaf_B env (fun k ↦ (H.getD k 0).toBitVec) (by omega) h2 hx hb
-    by_cases h3 : c < 18
-    · exact leaf_C env (fun k ↦ (H.getD k 0).toBitVec) (by omega) h3 hx hb
-    by_cases h4 : c < 24
-    · exact leaf_D env (fun k ↦ (H.getD k 0).toBitVec) (by omega) h4 hx hb
-    · exact leaf_E env (fun k ↦ (H.getD k 0).toBitVec) (by omega) hc hx hb
-  rw [e, leafOf, ofNat_bitsVal]
+  rw [leaf_bits env (fun k ↦ (H.getD k 0).toBitVec) hc hx hb, leafOf, ofNat_bitsVal]
   apply bitsVal_congr
   intro j _
-  rw [digestBit_eq, bit_eq]
+  rw [digestBit_eq', bit_eq]
 
 end
 

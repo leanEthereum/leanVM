@@ -128,9 +128,9 @@ end LeanVMTests.Protocol.EndToEnd.Front.Stack
 
 * **Flushes at values in `E`.** At values of a table's columns outside `K`, every opcode table's
   verifier flushes evaluate to the instance's flush polynomials evaluated by `eval₂`, in order
-  (`refFlush_evalE`), `KECCAK`'s fifteen flushes of a side included; `JUMP`'s and `KECCAK`'s
-  constraints likewise (`jumpConstraints_evalE`, `keccakConstraints_evalE`).
-* **The instance's shape.** The sumcheck tables are the six opcode tables, `B = 11`, and the
+  (`refFlush_evalE`), `KECCAK`'s flushes of a side included; `JUMP`'s constraints likewise
+  (`jumpConstraints_evalE`).
+* **The instance's shape.** The sumcheck tables are the six opcode tables, `B = 2`, and the
   boundary columns are the memory columns and `BYTECODE_FINAL_COUNTERS`.
 * **The weights.** The verifier's sixteen slot weights are the protocol's fingerprint weights.
 * **The boundary blocks, and the mutation that makes the share load-bearing.** At a read whose
@@ -176,7 +176,7 @@ def instVals (t : Fin 6) (side : Side) : List (List E) :=
 #guard refVals 3 .pull == instVals 3 .pull
 #guard refVals 4 .push == instVals 4 .push
 #guard refVals 4 .pull == instVals 4 .pull
-#guard (Complete.refSide 5 .push).length == 15 && (Complete.refSide 5 .pull).length == 15
+#guard (Complete.refSide 5 .push).length == 32 && (Complete.refSide 5 .pull).length == 32
 #guard refVals 5 .push == instVals 5 .push
 #guard refVals 5 .pull == instVals 5 .pull
 
@@ -187,14 +187,9 @@ example (t : Fin 6) (side : Side) : refVals t side = instVals t side := refFlush
   (LeanIsa.constraints (opIdx 4)).map fun P ↦
     P.eval₂ (algebraMap K E) fun i ↦ yE * (i.val : E) + 1
 
--- `KECCAK`'s constraints at values outside `K`.
-#guard keccakConstraints ((List.finRange 159).map fun i ↦ yE * (i.val : E) + 1) ==
-  (LeanIsa.constraints (opIdx 5)).map fun P ↦
-    P.eval₂ (algebraMap K E) fun i ↦ yE * (i.val : E) + 1
-
 /-! ### The instance's shape -/
 
-example : I₁.B = 11 := sumcheckB_leanIsa _ _
+example : I₁.B = 2 := sumcheckB_leanIsa _ _
 example : I₁.boundaryColumns = [memCol 0, memCol 1, memCol 2, bfcntCol] :=
   boundaryColumns_leanIsa _ _
 example (j : Fin 9) (h : I₁.SumcheckTable j) : 3 ≤ j.val := three_le_of_sumcheckTable _ _ j h
@@ -269,7 +264,7 @@ example (input : PublicInput) (ξ : E) :
       powerBatch (claimed I₁ (busStmt I₁ (leanIsa_conditions _ _) input w₀)) ξ :=
   target_leanIsa _ _ input w₀ (by simp [w₀]) rfl rfl rfl ξ
 
-#guard cpsOf yE == (List.range 11).map (yE ^ ·)
-#guard fpsOf yE == [yE ^ 11, yE ^ 12, yE ^ 13]
+#guard cpsOf yE == (List.range 2).map (yE ^ ·)
+#guard fpsOf yE == [yE ^ 2, yE ^ 3, yE ^ 4]
 
 end LeanVMTests.Protocol.EndToEnd.Front.TableFid

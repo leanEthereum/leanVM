@@ -29,6 +29,8 @@ import Mathlib.Data.List.GetD
 
 `LqProof`'s walk with `kidsFromInP_of_kidsEP` and `relAtInP_of_walk`: `verify_merkle_cap` pops nothing (`mc_noWit`), `opening_queries` its opened positions' entries (`OqCompleteDEP`), `level_repeats` its repeats' (`level_repeats_completeAtEP`), the final level's `final_folds` nothing, and the body the cap's and the flags' heap words and the hinted count (`lq_splice`, `words_heap_of_reads`).
 
+* `OqCompleteDEPE`: `OqCompleteDEP` by a tree every node of which satisfies a node predicate `Qn`
+  (`OqCompleteDEP.toDEPE`: at the true one);
 * `LqAtEP`: `level_queries` at an entry of `lqTable`, placed, popping `lqPopsE`, by a tree of exactly `lqN` words (`toE`);
   `LqAtEPE`: by a tree every node of which satisfies a node predicate `Qn`;
 * `lq_placedEPE`: one specialization, from its callees' placed statements, `Qn` at its node and at every valid tree
@@ -44,6 +46,38 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
+
+/-- **`OqCompleteDEP` by a tree every node of which satisfies `Qn`.** -/
+def OqCompleteDEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop first : FnId) (s : Oq)
+    (Qn : FnId → Val → Prop) : Prop :=
+  ∀ (κ : ℕ) (Lin : Main.Layout) (N cd n odd z : ℕ) (ecap eflags ecoefs equeries etabs : ℕ)
+    (zeros : E) (rounds : List FoldRound) (slot tie qs eb : ℕ → ℕ) (rows : ℕ → List K)
+    (sibs : ℕ → List Digest256), 8 ≤ κ → 1 ≤ n → n ≤ 2 ^ κ → cd ≤ 8 → odd ≤ s.base →
+    2 * N + 2 < ordG → rounds.length = s.folds →
+    (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧
+      ∀ k < oqCount odd s.base N, (rows k).take z = List.replicate z 0) →
+    OqStatic s cd n slot tie qs rows sibs (oqCount odd s.base N) →
+    OqLinReg (RegionL Lin) s cd ecap eflags ecoefs equeries etabs slot tie qs eb
+      (oqCount odd s.base N) →
+    (∀ rd, LowDef κ rd → MemL rd Lin →
+      OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap))
+        (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex ecoefs))
+        (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) rounds
+        slot tie qs rows sibs eb (oqCount odd s.base N)) →
+    CompleteAtEPE fs cert κ name Lin
+      [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
+        ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex equeries),
+        ofK (Parameters.addressOfIndex etabs), gen ^ N, gen ^ odd, gen ^ (n - 1), zeros]
+      (Returns []) (oqBound fs name loop s.base N + oqRowsB fs first s.base z odd N)
+      (fun _ => oqPops s z slot tie (oqQW qs rows sibs) odd N) Qn
+
+theorem OqCompleteDEP.toDEPE {fs : FnId → ℕ} {cert : FnId → V → ℕ} {name loop first : FnId} {s : Oq}
+    (h : OqCompleteDEP fs cert name loop first s) : OqCompleteDEPE fs cert name loop first s fun _ _ ↦ True :=
+  fun κ Lin N cd n odd z ecap eflags ecoefs equeries etabs zeros rounds slot tie qs eb rows sibs h1 h2 h3 h4 h5 h6 h7
+    h8 h9 h10 h11 ↦
+  (h κ Lin N cd n odd z ecap eflags ecoefs equeries etabs zeros rounds slot tie qs eb rows sibs h1 h2 h3 h4 h5 h6 h7
+    h8 h9 h10 h11).withEvery fun _ _ _ t _ _ _ _ _ ↦ Tree.every_true t
+
 
 /-! ## Callees that pop nothing -/
 

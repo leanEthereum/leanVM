@@ -6,9 +6,9 @@ public import Statement.Prover.KeccakLayer
 # The Keccak prover
 
 The honest prover of `verifyKeccak` and of the Keccak phase of `verifyExecution` (`keccakPhase`):
-the twelve layers (`KeccakLayer.lean`) and the opening's sumcheck, a sum over the remaining cube of
-products of two folded tables (`openRound`, `openFold`, by `prodRound`), first over the step and
-then over the slot.
+the `KECCAK` table's claims (`keccakClaims`), the twelve layers (`KeccakLayer.lean`) and the
+opening's sumcheck, a sum over the remaining cube of products of two folded tables (`openRound`,
+`openFold`, by `prodRound`), first over the step and then over the slot.
 -/
 
 @[expose] public section
@@ -116,64 +116,18 @@ def keccakProve (col : Nat → K) (P : Nat) (inst : List E) (output inputs : Lis
   Script.sampleE.bind fun gamma ↦
   openProve col P claim eq committedSums committedW blockW gamma
 
-/-! ## The shift sumcheck -/
-
-/-- The shift sumcheck's state: the tables `(eq(tau, ·), O)` and `(eq(tau, · + 1), P)`, the claim
-`Σ_r eq(tau, r)·O(r) + eq(tau, r + 1)·P(r)`. -/
-abbrev ShiftState : Type := (Array E × Array E) × (Array E × Array E)
-
-/-- A shift round's polynomial: the two products' rounds summed. -/
-def shiftRound (st : ShiftState) : List E := addCoeffs (prodRound st.1) (prodRound st.2)
-
-/-- A shift round's fold: both pairs of tables, the low coordinate fixed. -/
-def shiftFold (st : ShiftState) (c : E) : ShiftState := (prodFold st.1 c, prodFold st.2 c)
-
-/-- **The honest prover of `verifyShift`** on the `KECCAK` table's output words `out` and input
-words `input` (its virtual columns, `2^|tau|` rows each) at its point `tau`: the batching
-challenges, the sumcheck of `Σ_r eq(tau, r)·O(r) + next(r, tau)·P(r)` (`next(r, tau) =
-eq(tau, r + 1)`), `O` the weighted sum of the output and input words and `P` of the output words
-the previous words read (`keccakPrevWords`), then the input words' share `I` at its point; the
-point, the output's claim (a weight per bit and its value) and the input words' (a weight per word
-and its value). -/
-def shiftProve (tau : List E) (out input : List (Array K)) :
-    Script (List E × (List E × E) × (List E × E)) :=
-  (Script.sampleN shiftWordBits).bind fun a ↦
-  let w := eqKernel a
-  let n := 2 ^ tau.length
-  let eq := eqTable tau
-  let cell (t : List (Array K)) (j x : Nat) : E := ofK ((t.getD j #[]).getD x 0)
-  let inputWeights := (List.range keccakInputWords).map fun v ↦ w.getD (shiftInputBase + v) 0
-  let own := Array.ofFn (n := n) fun x ↦
-    sumE ((List.range keccakOutputWords).map fun j ↦ w.getD j 0 * cell out j x.1) +
-      sumE ((List.range keccakInputWords).map fun v ↦ inputWeights.getD v 0 * cell input v x.1)
-  let previous := Array.ofFn (n := n) fun x ↦
-    sumE ((List.range keccakPrevWords.length).map fun p ↦
-      w.getD (shiftPrevBase + p) 0 * cell out (keccakPrevWords.getD p 0) x.1)
-  let next := Array.ofFn (n := n) fun x ↦ eq.getD (x.1 + 1) 0
-  (sumcheckBy shiftRound shiftFold (List.replicate tau.length none)
-      ((eq, own), (next, previous))).bind fun r ↦
-  let inputValue := dot inputWeights (input.map (mleK · r.1))
-  (Script.sendE inputValue).bind fun _ ↦
-  let eqAt := r.2.1.1.getD 0 0
-  let nextAt := r.2.2.1.getD 0 0
-  let words := (List.range keccakOutputWords).map fun j ↦ eqAt * w.getD j 0 +
-    nextAt * sumE ((List.range keccakPrevWords.length).filterMap fun p ↦
-      if keccakPrevWords.getD p 0 = j then some (w.getD (shiftPrevBase + p) 0) else none)
-  let value := dot words (out.map (mleK · r.1))
-  .ret (r.1, (keccakOutputWeights words, value), (inputWeights, inputValue))
-
-/-- **The honest prover of the Keccak phase** (`keccakPhase`): the shift sumcheck on the `KECCAK`
-table's output and input words (its virtual columns in `cols`) at the table's point
-(`evaluations`), then the reduction on `q_keccak` (the column `qkeccak`), the table of log-height
-`τ`, at the shift's point and words. -/
+/-- **The honest prover of the Keccak phase** (`keccakPhase`): the `KECCAK` table's claims on its
+output and input words (`keccakClaims`, its samples only) from the table's point and evaluations
+(`evaluations`), then the reduction on `q_keccak` (the column `qkeccak`, in `cols`), the table of
+log-height `τ`, at the table's point. -/
 def keccakPhaseProve (τ : Nat) (cols : Array (Array K)) (evaluations : List (List E × List E)) :
     Script Unit :=
   let qk := cols.getD qkeccak #[]
-  let base := globalColumnBases.getD opKeccak 0
-  let out := (List.range keccakOutputWords).map fun w ↦ cols.getD (base + keccakOut + w) #[]
-  let input := (List.range keccakInputWords).map fun v ↦ cols.getD (base + keccakInw + v) #[]
-  (shiftProve (evaluations.getD opKeccak ([], [])).1 out input).bind fun r ↦
-  keccakProve (fun n ↦ qk.getD n 0) (τ - 4) r.1 r.2.1 r.2.2
+  let (point, values) := evaluations.getD opKeccak ([], [])
+  (Script.follow (keccakClaims
+    ((List.range keccakOutputWords).map fun w ↦ values.getD (keccakOut + w) 0)
+    ((List.range keccakInputWords).map fun v ↦ values.getD (keccakInw + v) 0))).bind fun r ↦
+  keccakProve (fun n ↦ qk.getD n 0) (τ - 4) point r.1 r.2
 
 end LeanVM.Prover.KeccakGkr
 

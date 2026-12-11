@@ -53,7 +53,7 @@ variable {r : Ref}
 
 /-- **A layer's cursor passes down from `verify_keccak`.** -/
 theorem layQ_step (hr : r.Ok) (hQ : VkQAll) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) LayQ := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) LayQ := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph _
     f σ bufs kids hJt first hfirst hfL
   have hct : c.taken = true := by

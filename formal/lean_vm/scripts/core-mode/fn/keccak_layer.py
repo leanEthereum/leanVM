@@ -33,24 +33,30 @@ def fam(k, r):
         return r[1][1] in PACK and 32 <= r[2][1] < CAPE
     return r[0] == 'sub' and sub(k, r[1]) == r
 
-# A pack round record's words (`KR_SLOTS`, the token, the cursor, the claim), `KR_CAP` cells apart.
+# A pack round record's words (`KR_SLOTS`, a pointer to the sponge, the cursor, the claim), `KR_CAP` cells apart.
 KR_SLOTS, KR_CAP = fnrules.guest_const('KR_SLOTS'), fnrules.guest_const('KR_CAP')
+# the record's sponge slot, and the sponge's cells a permutation keeps past its pointer (`sigc.SPONGE_CELLS`)
+KR_FS, _SP = fnrules.guest_const('KR_FS'), range(8, fnrules.guest_const('KECCAK_STATE'))
 
 
 def _loop(bound, rounds, prev, point, step):
     """Its pack loop over the frame cells of its parameters `bound`, `rounds`, `prev`, `point` (its counter `x` the
     parameter `0`, `loopcc.py`): the record `rounds·x` read, the next one `rounds·x·g` written; the previous point
     `prev·x^step·g^q` read and the point `point·x^step·g^q` written, `q < step`; the stream its caller's cell
-    `2 + stream` (`CoreMode.stLoops`)."""
+    `2 + stream` (`CoreMode.stLoops`). The record's sponge pointer has the sponge's cells past it, at entry and in the
+    records written."""
     x, b = ex(2), ex(bound)
+    fs = run(cell(KR_CAP * KR_FS, [(2, 1), (rounds, 1)]), num(0), num(1), 1, 0)
+    fs1 = run(cell(0, [(rounds, 1)]), x, b, 1, KR_CAP * KR_FS + 1)
     return sig(
         range(8), 8, [],
         pre=[cell(KR_CAP * s, [(2, 1), (rounds, 1)]) for s in range(KR_SLOTS)],
         preR=[run(cell(0, [(prev, 1)]), x, b, step, q) for q in range(step)] +
-        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + STREAM)],
+        ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + STREAM), fs],
         term=['(%s, %s)' % (x, b)],
         postL=[run(cell(0, [(rounds, 1)]), x, b, 1, KR_CAP * s + 1) for s in range(KR_SLOTS)] +
-        [run(cell(0, [(point, 1)]), x, b, step, q) for q in range(step)])
+        [run(cell(0, [(point, 1)]), x, b, step, q) for q in range(step)],
+        preP=[prun(fs, _SP)], postLP=[prun(fs1, _SP)])
 
 
 CONTRACTS = {}
@@ -95,6 +101,9 @@ def _layer1():
 
 
 CONTRACTS['keccak_layer__L1'] = _layer1()
+
+# a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0) (`sigc.SPONGE`)
+SPONGE = {k: (0, 0) for k in fnrules.names('keccak_layer')}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

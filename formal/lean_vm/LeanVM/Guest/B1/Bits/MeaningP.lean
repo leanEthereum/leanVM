@@ -79,7 +79,7 @@ def MeaningAssertSmallGPower : List E → List E → Prop
 `6 ≤ κ ≤ 32`, holding the exponent table. -/
 def assert_small_g_power_SpecP (P : Program) : Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → 6 ≤ κ → ∀ (L : MemoryImage κ) (x q : E), ExpTables L.read q →
-    ∀ (rd : Reader), rd.read = L.read →
+    ∀ (rd : Reader), rd = L.read →
       ∀ rets : List E, P.Rel rd fn_idx% «assert_small_g_power» [x, q] rets ↔
         MeaningAssertSmallGPower [x, q] rets
 
@@ -99,7 +99,7 @@ def MeaningLog2CeilExp (fl : ℕ) : List E → List E → Prop
 `2^κ` words, `6 ≤ κ ≤ 32`, holding the exponent table. -/
 def log2_ceil_in_the_exponent_SpecP (P : Program) (name : FnId) (fl : ℕ) : Prop :=
   ∀ {κ : ℕ}, κ ≤ 32 → 6 ≤ κ → ∀ (L : MemoryImage κ) (gN q : E), ExpTables L.read q →
-    ∀ (rd : Reader), rd.read = L.read →
+    ∀ (rd : Reader), rd = L.read →
       ∀ rets : List E, P.Rel rd name [gN, q] rets ↔ MeaningLog2CeilExp fl [gN, q] rets
 
 /-- The deployed specializations: floors `0` and `16`, 34 bits. -/

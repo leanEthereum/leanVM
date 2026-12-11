@@ -33,8 +33,8 @@ import LeanVM.Guest.B1.Common.Find
 `MonoQ M rd J`: an instance `J` of a frame loop of `child_claim_list_mono` has a header naming the caller's
 frame `a` (`MonoHdr`: cell `5` holds `limit = g^L`), parameters `[g^q, g^n, ch, _]`, `q < n`, and every
 record `ch·g^(MONO_REC q')`, `q ≤ q' ≤ n`, holds the walk's slot and entry into the caller's region and
-entries (cells `3`, `2`) at an offset at most `L` (`RecOk`); an instance of the last claims has the header
-and parameters `[_, region·g^O, entries·g^(CLAIM_CELLS O), region, _, g^L]`, `O ≤ L`, `region ≠ 0`; an
+entries (cells `3`, `2`) at an offset at most `L` (`RecOk`); an instance of the last claims has the header,
+parameters `[rec, region, _, g^L]`, `region ≠ 0`, and its record `rec` holds the walk at an offset `O ≤ L`; an
 instance of `child_claim_list_mono` has counts not all `g^0`.
 
 `monoQ_all`: at every honest instance (`MonoOk`, the checks), by `Res.insts_down`: called by
@@ -43,7 +43,7 @@ call site's (`H_eq_kidHdr`), the cells the frame's; a frame loop's tail call kee
 records and steps the counter; called by `child_claim_list_digest` past its empty list's branch,
 `child_claim_list_mono` gets `list_split`'s counts of a nonzero count.
 
-`nzVal_ml0`: the last claims' region is nonzero at every honest instance (`NzVal`).
+`nzVal_ml0`: the empty rest's last claims' region is nonzero at every honest instance (`NzVal`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -60,21 +60,21 @@ open LeanVM.Prover.Exec
 
 /-- The gap walk's frame loops. -/
 def monoLoops : List FnId :=
-  [fn_idx% «child_claim_list_mono_loop0», fn_idx% «child_claim_list_mono_loop1», fn_idx% «child_claim_list_mono_loop2»]
+  [fn_idx% «child_claim_list_mono_loop0», fn_idx% «child_claim_list_mono_loop1»]
 
 /-- **The caller's frame `a`**, named by the header, its cell `5` holding `g^L`. -/
 def MonoHdr (M : ℕ → E) (J : Inst) (a L : ℕ) : Prop :=
   J.hdr.2 = ofK (addressOfIndex a) ∧ a + 5 < maxCells ∧ M (a + 5) = gen ^ L ∧ L < 2 ^ 33
 
 /-- **The gap walk at an instance**: a frame loop's caller, counter and records; the last claims' caller,
-walk's start and bound; `child_claim_list_mono`'s list nonempty. -/
+record and bound; `child_claim_list_mono`'s list nonempty. -/
 def MonoQ (M : ℕ → E) (rd : Reader) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn →
     (f ∈ monoLoops → ∃ a L n q ch mk, MonoHdr M J a L ∧ fn.params.map σ = [gen ^ q, gen ^ n, ch, mk] ∧
       q < n ∧ n < 2 ^ 32 ∧
       ∀ q', q ≤ q' → q' ≤ n → ∃ O ≤ L, RecOk rd (monoRecAt ch q') (M (a + 3)) (M (a + 2)) O) ∧
     (f ∈ mlNames → ∃ a L O rc mk, MonoHdr M J a L ∧ O ≤ L ∧ M (a + 3) ≠ 0 ∧
-      fn.params.map σ = [rc, M (a + 3) * gen ^ O, M (a + 2) * gen ^ (claimCells * O), M (a + 3), mk, gen ^ L]) ∧
+      fn.params.map σ = [rc, M (a + 3), mk, gen ^ L] ∧ RecOk rd rc (M (a + 3)) (M (a + 2)) O) ∧
     (f = fn_idx% «child_claim_list_mono» → ∃ e reg base lim b g r,
       fn.params.map σ = [e, reg, base, lim, b, g, r] ∧ (b ≠ 1 ∨ g ≠ 1 ∨ r ≠ 1))
 
@@ -124,7 +124,6 @@ structure MonoOk : Prop where
   origin : Res.monoOriginB = true
   loop0 : Res.monoLoopB fn_idx% «child_claim_list_mono_loop0» = true
   loop1 : Res.monoLoopB fn_idx% «child_claim_list_mono_loop1» = true
-  loop2 : Res.monoLoopB fn_idx% «child_claim_list_mono_loop2» = true
   ml : Res.monoMlB = true
   digest : monoDigestB = true
   callers : ∀ fn ∈ coreProgram, Res.callersG Res.monoCallers fn = true
@@ -155,7 +154,7 @@ arguments the digest's and `list_split`'s counts, not all `g^0`. -/
 theorem monoDigest_of (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {σI : Core.Val} {bufsI : List ℕ} {kidsI : List Tree}
     (hIt : I.t = .node fn_idx% «child_claim_list_digest» σI bufsI kidsI) {es : List Ev} {vs : List V}
-    (hw : walk σI (fn% «child_claim_list_digest»).body = .ret es vs) (hh : ∀ e ∈ es, e.Holds r.rd0 σI)
+    (hw : walk σI (fn% «child_claim_list_digest»).body = .ret es vs) (hh : ∀ e ∈ es, e.Holds r.img.read σI)
     {c : Call} (hc : c ∈ calls es) (hcf : c.f = fn_idx% «child_claim_list_mono») :
     ∃ e reg base lim b g rr, c.args.map σI = [e, reg, base, lim, b, g, rr] ∧ (b ≠ 1 ∨ g ≠ 1 ∨ rr ≠ 1) := by
   have hD := hO.digest
@@ -166,7 +165,7 @@ theorem monoDigest_of (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestIns
   have hcw : c ∈ calls (walk σI (fn% «child_claim_list_digest»).body).evs := by rw [hw]; exact hc
   obtain ⟨ht, -⟩ := Res.onlyPath_taken _ _ hDp hcw (by simp [hcf])
   have hns : walk σI (fn% «child_claim_list_digest»).body ≠ .stuck := by rw [hw]; simp
-  have hat0 : ∀ x ∈ pathAtoms (fn% «child_claim_list_digest»).body [], x.Holds r.rd0 σI := fun x hx => by
+  have hat0 : ∀ x ∈ pathAtoms (fn% «child_claim_list_digest»).body [], x.Holds r.img.read σI := fun x hx => by
     have := Res.pathAtoms_evs _ _ hns (fun _ h => by simp at h) x hx
     rw [hw] at this
     exact hh _ this
@@ -196,7 +195,7 @@ theorem monoDigest_of (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestIns
       omega
   have hls := (Res.kidsValid_kidRel σI kidsI (calls es) hk hT _ (mem_calls_of_call hev) rfl).rel
   obtain ⟨a, ha, b, hb, c', hc', hn, hrets⟩ :=
-    B1.Digest.list_split_sound r.rd0 (ref_memOk hr) _ _ hls
+    B1.Digest.list_split_sound r.img.read (ref_memOk hr) _ _ hls
   simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hrets
   obtain ⟨h13, h14, h15⟩ := hrets
   rw [hs]
@@ -216,8 +215,8 @@ theorem monoDigest_of (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestIns
 
 /-- **The gap walk passes down a call.** -/
 theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-      (MonoQ (refMem r.img) r.rd0) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+      (MonoQ (refMem r.img) r.img.read) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     f σ bufs kids hJt fn hfn
   have hcf : c.f = f := by rw [← hname, hJt]; rfl
@@ -255,23 +254,17 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
       ∃ ch a bb L, MonoHdr (refMem r.img) J I.fp L ∧
       refMem r.img (I.fp + 3) = σI (.n (val% «child_claim_list_mono» "region")) ∧
       refMem r.img (I.fp + 2) = σI (.n (val% «child_claim_list_mono» "entries_ptr")) ∧
-      σI (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ L ∧ a + bb < 2 ^ 26 ∧
-      (∀ q, 1 ≤ q → q ≤ a + bb → ∃ O ≤ L, RecOk r.rd0 (monoRecAt ch q)
+      σI (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ L ∧ a < 2 ^ 32 ∧ bb < 2 ^ 32 ∧
+      (∀ q, q ≤ a + bb → ∃ O ≤ L, RecOk r.img.read (monoRecAt ch q)
         (σI (.n (val% «child_claim_list_mono» "region"))) (σI (.n (val% «child_claim_list_mono» "entries_ptr"))) O) ∧
       (σI (.n (val% «child_claim_list_mono» "bigs")) ≠ 1 ∨ σI (.n (val% «child_claim_list_mono» "groups")) ≠ 1 ∨
         σI (.n (val% «child_claim_list_mono» "rest")) ≠ 1 → σI (.n (val% «child_claim_list_mono» "region")) ≠ 0) ∧
-      (c.f = fn_idx% «child_claim_list_mono_loop1» →
-        c.args.map σI = [gen, gen ^ a, ch, σI (.n (val% «child_claim_list_mono» "base"))] ∧ 1 < a) ∧
-      (c.f = fn_idx% «child_claim_list_mono_loop2» →
-        c.args.map σI = [1, gen ^ bb, monoRecAt ch a, σI (.n (val% «child_claim_list_mono» "base"))] ∧ 0 < bb ∧
-          1 ≤ a) ∧
       (c.f = fn_idx% «child_claim_list_mono_loop0» →
-        c.args.map σI = [gen, gen ^ bb, ch, σI (.n (val% «child_claim_list_mono» "base"))] ∧ 1 < bb) ∧
-      (c.f ∈ mlNames → ∃ O ≤ L, c.args.map σI = [monoRecAt ch (a + bb),
-        σI (.n (val% «child_claim_list_mono» "region")) * gen ^ O,
-        σI (.n (val% «child_claim_list_mono» "entries_ptr")) * gen ^ (claimCells * O),
-        σI (.n (val% «child_claim_list_mono» "region")), σI (.n (val% «child_claim_list_mono» "base")),
-        σI (.n (val% «child_claim_list_mono» "limit_g"))]) := by
+        c.args.map σI = [1, gen ^ a, ch, σI (.n (val% «child_claim_list_mono» "base"))] ∧ 0 < a) ∧
+      (c.f = fn_idx% «child_claim_list_mono_loop1» →
+        c.args.map σI = [1, gen ^ bb, monoRecAt ch a, σI (.n (val% «child_claim_list_mono» "base"))] ∧ 0 < bb) ∧
+      (c.f ∈ mlNames → c.args.map σI = [monoRecAt ch (a + bb), σI (.n (val% «child_claim_list_mono» "region")),
+        σI (.n (val% «child_claim_list_mono» "base")), σI (.n (val% «child_claim_list_mono» "limit_g"))]) := by
     intro hfI' hm
     subst hfI'
     obtain rfl : fnI = fn% «child_claim_list_mono» := Option.some.inj (hfI.symm.trans hfm)
@@ -283,13 +276,13 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
     obtain ⟨args, rets, hvI⟩ := inst_valid' hr hI hIt
     have hT := inst_total hr I hI
     rw [hIt] at hT
-    obtain ⟨es', vs', ch, a, bb, L, hw', -, hA, hB, hab, hL', hL, hrec, hreg, hcalls⟩ :=
+    obtain ⟨es', vs', ch, a, bb, L, hw', -, -, -, ha, hbb, hL', hL, hrec, hreg, hcalls⟩ :=
       Res.mono_replay (ref_memOk hr) hvI hT hsites
     rw [hw] at hw'
     obtain ⟨rfl, -⟩ := Out.ret.inj hw'
     -- the header
     obtain ⟨s, hs'⟩ : ∃ s, siteOf fn_idx% «child_claim_list_mono» c = some s :=
-      Option.isSome_iff_exists.mp ((Res.monoSite_of hs).2.2.2.2 (by rw [hcf]; exact hm))
+      Option.isSome_iff_exists.mp ((Res.monoSite_of hs).2.2.2 (by rw [hcf]; exact hm))
     have hH := B2C.H_eq_kidHdr hIt hO.idx (by rw [hmono]; exact hw) i
     unfold kidHdr at hH
     rw [hci] at hH
@@ -312,7 +305,7 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
     rw [hc0] at hm0
     rw [hc1] at hm1
     rw [hc3] at hm3
-    exact ⟨ch, a, bb, L, ⟨by rw [hhdr, hH], hlt5, by rw [hm3, hL], hL'⟩, hm1, hm0, hL, hab, hrec, hreg,
+    exact ⟨ch, a, bb, L, ⟨by rw [hhdr, hH], hlt5, by rw [hm3, hL], hL'⟩, hm1, hm0, hL, ha, hbb, hrec, hreg,
       hcalls c hc hct⟩
   refine ⟨fun hfl ↦ ?_, fun hfml ↦ ?_, fun hfo ↦ ?_⟩
   · -- a frame loop
@@ -321,30 +314,25 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
     obtain rfl : fn = fn0 := Option.some.inj (hfn.symm.trans hf0)
     rcases hcaller hm with hfI' | ⟨hfe, hl'⟩
     · -- entered from `child_claim_list_mono`
-      obtain ⟨ch, a, bb, L, hH, h3, h2, -, hab, hrec, -, h1c, h2c, h0c, -⟩ := hP hfI' hm
-      rw [hcf] at h1c h2c h0c
+      obtain ⟨ch, a, bb, L, hH, h3, h2, -, ha, hbb, hrec, -, h0c, h1c, -⟩ := hP hfI' hm
+      rw [hcf] at h0c h1c
       simp only [monoLoops, List.mem_cons, List.not_mem_nil, or_false] at hfl
-      rcases hfl with rfl | rfl | rfl
+      rcases hfl with rfl | rfl
       · obtain ⟨hargs, h1⟩ := h0c rfl
-        refine ⟨I.fp, L, bb, 1, ch, _, hH, by rw [hpar, hargs, pow_one], h1, by omega, fun q' hq1 hq2 ↦ ?_⟩
-        rw [h3, h2]; exact hrec q' hq1 (by omega)
+        refine ⟨I.fp, L, a, 0, ch, _, hH, by rw [hpar, hargs, pow_zero], h1, ha, fun q' _ hq2 ↦ ?_⟩
+        rw [h3, h2]; exact hrec q' (by omega)
       · obtain ⟨hargs, h1⟩ := h1c rfl
-        refine ⟨I.fp, L, a, 1, ch, _, hH, by rw [hpar, hargs, pow_one], h1, by omega, fun q' hq1 hq2 ↦ ?_⟩
-        rw [h3, h2]; exact hrec q' hq1 (by omega)
-      · obtain ⟨hargs, h1, ha1⟩ := h2c rfl
-        refine ⟨I.fp, L, bb, 0, monoRecAt ch a, _, hH, by rw [hpar, hargs, pow_zero], h1, by omega,
-          fun q' _ hq2 ↦ ?_⟩
-        rw [h3, h2, B1.Digest.monoRecAt_add]; exact hrec _ (by omega) (by omega)
+        refine ⟨I.fp, L, bb, 0, monoRecAt ch a, _, hH, by rw [hpar, hargs, pow_zero], h1, hbb, fun q' _ hq2 ↦ ?_⟩
+        rw [h3, h2, B1.Digest.monoRecAt_add]; exact hrec _ (by omega)
     · -- a tail call
       subst hfe
       obtain rfl : fn = fnI := Option.some.inj (hfn.symm.trans hfI)
       have hnc : ∀ x ∈ Stmt.blockCallees (loopBody fn), ¬fI = x := by
         have h0 : Res.monoLoopB fI = true := by
           simp only [monoLoops, List.mem_cons, List.not_mem_nil, or_false] at hfl
-          rcases hfl with rfl | rfl | rfl
+          rcases hfl with rfl | rfl
           · exact hO.loop0
           · exact hO.loop1
-          · exact hO.loop2
         simp only [Res.monoLoopB, hfn, Bool.not_eq_true'] at h0
         intro x hx hfx
         subst hfx
@@ -396,8 +384,8 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
   · -- the last claims
     have hm : f ∈ monoLoops ++ mlNames := List.mem_append_right _ hfml
     rcases hcaller hm with hfI' | ⟨hfe, hl'⟩
-    · obtain ⟨ch, a, bb, L, hH, h3, h2, hL, -, -, hreg, -, -, -, hmlc⟩ := hP hfI' hm
-      obtain ⟨O, hOL, hargs⟩ := hmlc (by rw [hcf]; exact hfml)
+    · obtain ⟨ch, a, bb, L, hH, h3, h2, hL, -, -, hrec, hreg, -, -, hmlc⟩ := hP hfI' hm
+      have hargs := hmlc (by rw [hcf]; exact hfml)
       subst hfI'
       obtain rfl : fnI = fn% «child_claim_list_mono» := Option.some.inj (hfI.symm.trans hfm)
       obtain ⟨e, reg, base, lim, b, g, rr, hpm, hne⟩ :=
@@ -406,9 +394,10 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
       simp only [List.map_cons, List.map_nil, List.cons.injEq] at hpm
       obtain ⟨-, -, -, -, hb, hg, hrr, -⟩ := hpm
       have hreg' := hreg (by rw [hb, hg, hrr]; exact hne)
+      obtain ⟨O, hOL, hRO⟩ := hrec (a + bb) le_rfl
       refine ⟨I.fp, L, O, monoRecAt ch (a + bb), σI (.n (val% «child_claim_list_mono» "base")), hH, hOL,
-        by rw [h3]; exact hreg', ?_⟩
-      rw [hpar, hargs, h3, h2, hL]
+        by rw [h3]; exact hreg', ?_, by rw [h3, h2]; exact hRO⟩
+      rw [hpar, hargs, h3, hL]
     · -- the last claims are no loops
       subst hfe
       have h0 := hO.ml
@@ -431,79 +420,29 @@ theorem monoQ_step (hO : MonoOk) (hr : r.Ok) :
 
 /-- **The gap walk at every honest instance.** -/
 theorem monoQ_all (hO : MonoOk) (hr : r.Ok) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, MonoQ (refMem r.img) r.rd0 J := by
+    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, MonoQ (refMem r.img) r.img.read J := by
   refine insts_all hr (monoQ_step hO hr) fun J hm ↦ ?_
   intro f σ bufs kids hJt fn _
   have hn := hm _ _ _ _ hJt
   subst hn
   exact ⟨fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide), fun h ↦ absurd h (by decide)⟩
 
-/-- **The last claims' region at every honest instance**: their parameter `3`, nonzero. -/
+/-- **The last claims' region at every honest instance**: their parameter `1`, nonzero. -/
 theorem nzVal_ml_of (hO : MonoOk) {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn) (hfm : f ∈ mlNames)
-    {v : V} (hv : fn.params[3]? = some v) : NzVal f v := by
+    {v : V} (hv : fn.params[1]? = some v) : NzVal f v := by
   intro r hr I hI σ bufs kids ht
-  obtain ⟨a, L, O, rc, mk, -, -, hne, hp⟩ := (monoQ_all hO hr I hI f σ bufs kids ht fn hf).2.1 hfm
-  have h3 := congrArg (·[3]?) hp
+  obtain ⟨a, L, O, rc, mk, -, -, hne, hp, -⟩ := (monoQ_all hO hr I hI f σ bufs kids ht fn hf).2.1 hfm
+  have h1 := congrArg (·[1]?) hp
   simp only [List.getElem?_map, hv, Option.map_some, List.getElem?_cons_succ, List.getElem?_cons_zero,
-    Option.some.injEq] at h3
-  rw [h3]
+    Option.some.injEq] at h1
+  rw [h1]
   exact hne
 
 /-- **The empty rest's last claims' region at every honest instance**, nonzero. -/
 theorem nzVal_ml0 (hO : MonoOk) :
-    NzVal fn_idx% «child_claim_list_mono_last__L0_L0» (.n (valf% «child_claim_list_mono_last» "region")) ∧
-    NzVal fn_idx% «child_claim_list_mono_last__L0_L1» (.n (valf% «child_claim_list_mono_last» "region")) :=
-  ⟨nzVal_ml_of hO (coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L0_L0») rfl) (by decide)
-      (by decide +kernel),
-    nzVal_ml_of hO (coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L0_L1») rfl) (by decide)
-      (by decide +kernel)⟩
-
-/-- **`child_claim_list_mono` at every honest instance**, by its own valuation's replay (`Res.mono_replay`): the chain
-`ch` its value `chain`, `bigs = g^a`, `groups = g^b`, `limit_g = g^L`, every record `1 ≤ q ≤ a + b` holding the walk's
-slot and entry at an offset at most `L`, the region nonzero on a nonempty list. -/
-theorem mono_inst (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «child_claim_list_mono» σ bufs kids) :
-    ∃ (ch : E) (a bb L : ℕ), σ (.n (val% «child_claim_list_mono» "chain")) = ch ∧
-      σ (.n (val% «child_claim_list_mono» "bigs")) = gen ^ a ∧
-      σ (.n (val% «child_claim_list_mono» "groups")) = gen ^ bb ∧ L < 2 ^ 33 ∧
-      σ (.n (val% «child_claim_list_mono» "limit_g")) = gen ^ L ∧
-      (∀ q, 1 ≤ q → q ≤ a + bb → ∃ O ≤ L, RecOk r.rd0 (monoRecAt ch q)
-        (σ (.n (val% «child_claim_list_mono» "region"))) (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) O) ∧
-      (σ (.n (val% «child_claim_list_mono» "bigs")) ≠ 1 ∨ σ (.n (val% «child_claim_list_mono» "groups")) ≠ 1 ∨
-        σ (.n (val% «child_claim_list_mono» "rest")) ≠ 1 → σ (.n (val% «child_claim_list_mono» "region")) ≠ 0) := by
-  have hfm : coreProgram.find? fn_idx% «child_claim_list_mono» = some fn% «child_claim_list_mono» :=
-    coreProgram_find?_at (j := idx% «child_claim_list_mono») rfl
-  have hmono : coreOf fn_idx% «child_claim_list_mono» = fn% «child_claim_list_mono» := by
-    obtain ⟨i', -, hi', -, hf', hc', -⟩ := fn_of_idx hO.idx
-    rw [hc']; exact Option.some.inj (hf'.symm.trans hfm)
-  have hO' := hO.origin
-  simp only [Res.monoOriginB, hmono, Bool.and_eq_true] at hO'
-  obtain ⟨args, rets, hvI⟩ := inst_valid' hr hI ht
-  have hT := inst_total hr I hI
-  rw [ht] at hT
-  obtain ⟨es, vs, ch, a, bb, L, -, hch, hA, hB, -, hL, hlim, hrec, hreg, -⟩ :=
-    Res.mono_replay (ref_memOk hr) hvI hT hO'.2
-  exact ⟨ch, a, bb, L, hch, hA, hB, hL, hlim, hrec, hreg⟩
-
-/-- **The walk's last record at every honest instance** of `child_claim_list_mono` whose counts are not both `g^0`: the
-record `a + b` at `chain·bigs^MONO_REC·groups^MONO_REC` holds the walk's slot and entry at an offset `O` (`RecOk`). -/
-theorem monoLast_rec (hO : MonoOk) (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
-    {σ : Core.Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node fn_idx% «child_claim_list_mono» σ bufs kids)
-    (hne : σ (.n (val% «child_claim_list_mono» "bigs")) ≠ 1 ∨ σ (.n (val% «child_claim_list_mono» "groups")) ≠ 1) :
-    ∃ O, RecOk r.rd0 (σ (.n (val% «child_claim_list_mono» "chain")) * σ (.n (val% «child_claim_list_mono» "bigs")) ^
-      B1.Digest.monoRec * σ (.n (val% «child_claim_list_mono» "groups")) ^ B1.Digest.monoRec)
-      (σ (.n (val% «child_claim_list_mono» "region"))) (σ (.n (val% «child_claim_list_mono» "entries_ptr"))) O := by
-  obtain ⟨ch, a, bb, L, hch, hA, hB, -, -, hrec, -⟩ := mono_inst hO hr hI ht
-  have h1 : 1 ≤ a + bb := by
-    rcases hne with h | h
-    · have : a ≠ 0 := by rintro rfl; exact h (by rw [hA, pow_zero])
-      omega
-    · have : bb ≠ 0 := by rintro rfl; exact h (by rw [hB, pow_zero])
-      omega
-  obtain ⟨O, -, hRO⟩ := hrec _ h1 le_rfl
-  have hrecA : ch * (gen ^ a) ^ B1.Digest.monoRec * (gen ^ bb) ^ B1.Digest.monoRec = monoRecAt ch (a + bb) := by
-    rw [← B1.Digest.monoRecAt_add]; rfl
-  exact ⟨O, by rw [hch, hA, hB, hrecA]; exact hRO⟩
+    NzVal fn_idx% «child_claim_list_mono_last__L0» (.n (valf% «child_claim_list_mono_last» "region")) :=
+  nzVal_ml_of hO (coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L0») rfl) (by decide)
+    (by decide +kernel)
 
 end
 

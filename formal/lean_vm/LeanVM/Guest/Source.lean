@@ -74,8 +74,6 @@ inductive Expr where
   /-- `[body for var in unroll(lo, hi)]`: the list of `body` at each integer `var` of `lo..hi`,
   only a `keccak_cells` argument (`ListComp`). `var` is bound in `body`. -/
   | listComp (body : Expr) (var : String) (lo hi : Expr)
-  /-- `"name"`: a hint stream's name, only the value of a `free=` keyword (`Str`). -/
-  | str (s : String)
   deriving Repr, Inhabited, BEq
 
 /-- A range-check bound (`LtBound`): a compile-time exponent, or a runtime `g^n`. -/

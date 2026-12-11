@@ -249,7 +249,7 @@ theorem emitCall_sim (hE : EnvOk E) {form : ℕ} {f : FnId} {nfp en oc : ℕ} {a
   obtain ⟨p, hp, hpK, hret⟩ := call_extra hpc hfp
   -- the jump
   have hw := code_jump hS7 hA (hs8 ▸ g8)
-  obtain ⟨k1, c, d, f', rfl, -, hc, hd, hf', hcK, hdK, hfK, hs⟩ := step_jump (rd := E.rd) hE.fetch hw (hS7.safe hc7)
+  obtain ⟨k1, c, d, f', rfl, -, hc, hd, hf', hcK, hdK, hfK, hs⟩ := step_jump hE.fetch hw (hS7.safe hc7)
   obtain rfl := Option.some.inj (hd.symm.trans hen)
   obtain rfl := Option.some.inj (hf'.symm.trans hp)
   have hj : ∃ pc, ESem E pc (.jump oc en nfp) := ⟨0, c, _, _, hc, hd, hf', hcK, hdK, hfK⟩
@@ -605,7 +605,7 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
   have hone := hS3.scope.one h1
   unfold CellIs at hone
   obtain ⟨k4, d, f', rfl, -, hd, hf', -, -, hs⟩ :=
-    step_taken (rd := E.rd) hE.fetch hw hone (gp_ne_zero 0 E.fp) (hS3.safe hc3)
+    step_taken hE.fetch hw hone (gp_ne_zero 0 E.fp) (hS3.safe hc3)
   have hr : retRegs E.L E.fp = some ⟨d.limb 0, f'.limb 0⟩ :=
     retRegs_eq_some_iff.mpr ⟨d, f', by simpa using hd, by simpa using hf', rfl⟩
   refine hkret s3 (k4 + 1) ⟨hS3, ?_, ⟨k4, Nat.lt_succ_self _, _, hr, hs⟩, fun p hp ↦ ?_⟩
@@ -637,7 +637,7 @@ theorem tailJump_sim (hE : EnvOk E) {st fin : Emit.St} {k : ℕ} {oc en nfp e : 
       (c = 0 → Sim E (put (.jump oc en nfp) st) k') ∧
       (c ≠ 0 → k' < k ∧ Q (w.limb 0) ∧ ∃ r, retRegs E.L E.fp = some r ∧ SafeReached guestProgram E.L k' r) := by
   have hj := code_jump hS hA hg
-  obtain ⟨k1, c, d, f', rfl, -, hc, hd, hf', hcK, hdK, hfK, hs⟩ := step_jump (rd := E.rd) hE.fetch hj (hS.safe hch)
+  obtain ⟨k1, c, d, f', rfl, -, hc, hd, hf', hcK, hdK, hfK, hs⟩ := step_jump hE.fetch hj (hS.safe hch)
   obtain rfl := Option.some.inj (hd.symm.trans hen)
   obtain rfl := Option.some.inj (hf'.symm.trans hw)
   have hjs : ∃ pc, ESem E pc (.jump oc en nfp) := ⟨0, c, _, _, hc, hd, hf', hcK, hdK, hfK⟩
@@ -890,12 +890,12 @@ theorem blockSim_cons_callIf (hE : EnvOk E) {Kn : Prop} {c : Core.V} {f : FnId}
   have hA' : Agrees E (E.B ss (E.S (.callIf c f args) st)) := hA
   have hAS : Agrees E (E.S (.callIf c f args) st) := hA'.of_grows (grows_emitL _ _ _ _ ss _)
   have hnext : ∀ k', Sim E (E.S (.callIf c f args) st) k' →
-      HoldsListQ E.Q E.CR E.rd E.σ ss N E.kret := fun k' h ↦ hss _ k' hKn h hA' N hN
+      HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret := fun k' h ↦ hss _ k' hKn h hA' N hN
   have hfin : (E.S (.callIf c f args) st).tail = true → ((∃ ss', ss = .ret [] :: ss') → E.kret []) →
-      HoldsListQ E.Q E.CR E.rd E.σ ss N E.kret := fun ht hk ↦ by
+      HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret := fun ht hk ↦ by
     obtain ⟨ss', rfl⟩ := tail_next ht hA'
     exact hk ⟨ss', rfl⟩
-  show IsInK (E.σ c) ∧ (E.σ c ≠ 0 → E.CR f (args.map E.σ) []) ∧ HoldsListQ E.Q E.CR E.rd E.σ ss N E.kret
+  show IsInK (E.σ c) ∧ (E.σ c ≠ 0 → E.CR f (args.map E.σ) []) ∧ HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret
   obtain ⟨hSc, hch⟩ := chainOk_sim (fun _ _ h ↦ Core.Stmt.noConfusion h) hS hAS (grows_emitS _ _ _ _ _ _)
   simp only [Env.S] at hAS hnext hfin
   generalize chainOk (.callIf c f args) st = st' at hSc hch hAS hnext hfin
@@ -1351,7 +1351,7 @@ theorem emitDispatch_sim (hE : EnvOk E) {xc : ℕ} {fs : List FnId} {first nfp j
   -- the jump into the callee, back at the join
   have hw := code_jump hS6 hA (hd7 ▸ g7)
   unfold CellIs at hone'
-  obtain ⟨k1, d, f', rfl, -, hd, hf', hdK, hfK, hs⟩ := step_taken (rd := E.rd) hE.fetch hw hone' (gp_ne_zero 0 E.fp) (hS6.safe hc6)
+  obtain ⟨k1, d, f', rfl, -, hd, hf', hdK, hfK, hs⟩ := step_taken hE.fetch hw hone' (gp_ne_zero 0 E.fp) (hS6.safe hc6)
   obtain rfl := Option.some.inj (hd.symm.trans hve)
   obtain rfl := Option.some.inj (hf'.symm.trans hp)
   simp only [limb_ofK0] at hs

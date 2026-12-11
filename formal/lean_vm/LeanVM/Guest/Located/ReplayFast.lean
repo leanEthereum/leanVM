@@ -79,7 +79,8 @@ def statesTable (memT codeT : Array (ℕ × ℕ)) (prog : Semantics.LeanIsaProgr
       | none => []
 
 /-- Through the tables, on at most `2^63` words, the replay is `statesIn`'s. -/
-theorem statesTable_eq {prog : Semantics.LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
+theorem statesTable_eq {prog : Semantics.LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
+    :
     ∀ fuel r, statesTable (powTable κ) (powTable prog.logSize) prog L fuel r =
       statesIn (powIndex κ) (powIndex prog.logSize) prog L fuel r
   | 0, r => rfl

@@ -28,15 +28,13 @@ import LeanVM.Protocol.Verifier.DeferredShape
 /-!
 # `main`, its witness decoded from the frame map, the signature readers parameters
 
-`decWitVX csOf sigOf xvals spCsOf spSigOf svals σ rd V piOf` is `decWit` with the cells and the
+`decWitVX csOf sigOf spCsOf spSigOf layersOf σ rd V piOf` is `decWit` with the cells and the
 signature of raw leanXMSS iteration `j` read off `main_loop2`'s frame at its arguments
-(`V "main_loop2" args []`: the check is inline in `main_loop2`), the signature at the hinted values
-`xvals` reads at the call's arguments, and a raw leanSPHINCS iteration's likewise off `main_loop3`'s.
-`main_sound_VX`: given the two checks' statements (`Sig.verify_lean_xmss_sound_Spec`,
-`Sig.verify_lean_sphincs_sound_Spec`, the latter on a signature check's reader `Sig.SigReader`, which
-a table's reader of a memory image is, `sigReader_of`), the claim lists' statements and
-`verify_sub`'s (`SubSoundW`), a run of `main`'s body at a run whose hinted values fit (`XFitsAt`,
-`SFitsAt`) and whose `sp_layer` calls are in its relation (`LayerAt`) gives the statement of the
+(`V "main_loop2" args []`: the check is inline in `main_loop2`), a raw leanSPHINCS iteration's off
+`main_loop3`'s and the layer valuations `layersOf` reads. `main_sound_VX`: given the two checks'
+statements (`Sig.verify_lean_xmss_sound_Spec`, `Sig.verify_lean_sphincs_sound_Spec`), the layer
+reader's (`LayersOfV`), the claim lists' statements and `verify_sub`'s (`SubSoundW`), a run of
+`main`'s body whose `sp_layer` calls are in its relation (`LayerAt`) gives the statement of the
 public input's digest, held by the decoded witness.
 -/
 
@@ -94,9 +92,9 @@ instance : Nonempty KidRec :=
 /-- **A child's proof**: its fresh claim at `child_fresh · g^(24c)`, and the deferring verifier
 accepts its proof for the decoded child's statement under the decoded IV. -/
 theorem kid_sub {bytecode : List K} {wX : List E → List E × LeanXmss.SignatureFields}
-    {wS : List E → List E × Sphincs.SignatureFields}
+    {wS : List E → List E × Sphincs.Signature}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) (MF : MainFacts C rd σ)
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) (MF : MainFacts C rd σ)
     (hK : ∀ c < lg σ 6, KidOk C rd σ c (Kr c))
     {rx rs : ℕ → ℕ} (hW : Writers rd (σ (.n (val% «main» "cover"))) (segsOf σ Kr) (LXS σ) (LSS σ) (slOf σ Kr rx rs))
     {c : ℕ}
@@ -131,7 +129,7 @@ theorem kid_sub {bytecode : List K} {wX : List E → List E × LeanXmss.Signatur
   exact hvd
 
 /-- **Every child's `verify_sub` call**, the exponent tables its precondition asks holding. -/
-theorem kids_called (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
+theorem kids_called (hm : MemOk rd)
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hX : ∀ args, C fn_idx% «main_loop2» args [] → ∃ cs sig, Loop2Out C rd args cs sig)
@@ -141,9 +139,9 @@ theorem kids_called (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 
     C fn_idx% «verify_sub» (subArgs rd σ c) [] ∧ ExpTables rd (σ (.n (val% «main» "g_squares"))) ∧
       ExpWinTab rd (σ (.n (val% «main» "g_squares"))) ∧
       ExpSplitTab rd (σ (.n (val% «main» "g_squares"))) := by
-  have MF := main_facts hCu hle hm hf hrows exponent_tables_holds hcld hX hS (σ := σ) hb
+  have MF := main_facts hCu hle hm exponent_tables_holds hcld hX hS (σ := σ) hb
   rw [nKids_eq] at hc
-  obtain ⟨k, hk⟩ := kid_rec hm hf hrows hccl MF c hc
+  obtain ⟨k, hk⟩ := kid_rec hm hccl MF c hc
   refine ⟨?_, MF.exp, MF.win, MF.split⟩
   unfold subArgs
   rw [cellAt_eq_memAt, memAt_of_load hk.pi0, memAt_of_load hk.pi1]
@@ -153,25 +151,25 @@ theorem kids_called (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 
 below `coreProgram.Rel`, given the callees' contracts on `C`'s calls: the witness holds the
 statement, given the claim lists' statements. -/
 theorem main_sound_C {bytecode : List K}
-    (hbl : bytecode.length = 2 ^ bytecodeVars) (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
+    (hbl : bytecode.length = 2 ^ bytecodeVars) (hm : MemOk rd)
     (hCu : Unfolds rd C) (hle : CallRel.Le C (coreProgram.Rel rd))
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    {wX : List E → List E × LeanXmss.SignatureFields} {wS : List E → List E × Sphincs.SignatureFields}
+    {wX : List E → List E × LeanXmss.SignatureFields} {wS : List E → List E × Sphincs.Signature}
     {wD : List E → List E → LeanVM.Da.MatrixWitness} {wV : List E → Proof} {wA : List E → BatchingHints}
-    (cw : CalleesWC bytecode C rd (σ (.n (val% «main» "byte_bits"))) wX wS wD wV wA) {D : Digest256}
+    (cw : CalleesWC bytecode C rd (tabsW σ) wX wS wD wV wA) {D : Digest256}
     (hp0 : LoadHolds rd 1 0 (digestHalves D).1) (hp1 : LoadHolds rd 1 1 (digestHalves D).2)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs => rs = [])) :
     statementDigest (decIv σ) (decStmt σ rd) = D ∧
       NodeRelation bytecode (decIv σ) (decStmt σ rd) (decWit σ rd wX wS wD wV wA) := by
-  have MF := main_facts hCu hle hm hf hrows exponent_tables_holds hcld
+  have MF := main_facts hCu hle hm exponent_tables_holds hcld
     (fun _ h => ⟨_, _, cw.xmss _ h⟩) (fun _ h => ⟨_, _, cw.sphincs _ h⟩) (σ := σ) hb
   obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk C rd σ c (Kr c) := by
-    have hex : ∀ c, c < lg σ 6 → ∃ k : KidRec, KidOk C rd σ c k := kid_rec hm hf hrows hccl MF
+    have hex : ∀ c, c < lg σ 6 → ∃ k : KidRec, KidOk C rd σ c k := kid_rec hm hccl MF
     choose! Kr hK using hex
     exact ⟨Kr, hK⟩
   obtain ⟨rx, rs, hrx, hrs⟩ := raw_slots MF
   have hW := writers MF hK hrx hrs
-  have hown := own_digest hf hrows MF
+  have hown := own_digest MF hK hW hm cw
   have hlog := log2_bytecode hbl
   -- the statement's digest
   have hdig : statementDigest (decIv σ) (decStmt σ rd) = D := by
@@ -216,7 +214,7 @@ theorem main_sound_C {bytecode : List K}
         exact h6
       rw [ite_neg' hne]
       obtain ⟨htab, hcall⟩ := MF.agg h6
-      have hwin : WinTabs rd (σ (.n (val% «main» "s61.e.s0#1"))) := by
+      have hwin : WinTabs rd (σ (.n (val% «main» "s60.e.s0#1"))) := by
         rw [htab, word_g236]; exact winTabs_of_expWinTab MF.win
       obtain ⟨out, hol, hor, hb⟩ := cw.agg _ _ _ _ _ _ hcall hwin (lg σ 6) (by omega) MF.kids.2
         MF.kids.1
@@ -281,47 +279,31 @@ open LeanVM.Guest.B1.Digest LeanVM.Node
 
 @[expose] public section
 
-/-- **The leanXMSS check's hinted values fit its rows** at the run `(C, rd, V)`: at every
-`main_loop2` call of `C`, the values `xvals rd V args` fit its valuation (`Fits`, the check's
-statement's). -/
-def XFitsAt (Fits : Reader → Val → (Sig.XSlot → List UInt8) → Prop)
-    (xvals : Reader → FrameMap → List E → Sig.XSlot → List UInt8) (C : CallRel) (rd : Reader)
-    (V : FrameMap) : Prop :=
-  ∀ args, C fn_idx% «main_loop2» args [] → Fits rd (V fn_idx% «main_loop2» args []) (xvals rd V args)
-
-/-- **The leanSPHINCS check's hinted values fit its rows** at the run `(C, rd, V)`: at every
-`main_loop3` call of `C`, the values `svals rd V args` fit its valuation (`Fits`). -/
-def SFitsAt (Fits : Reader → Val → (Sig.SpSlot → List UInt8) → Prop)
-    (svals : Reader → FrameMap → List E → Sig.SpSlot → List UInt8) (C : CallRel) (rd : Reader)
-    (V : FrameMap) : Prop :=
-  ∀ args, C fn_idx% «main_loop3» args [] → Fits rd (V fn_idx% «main_loop3» args []) (svals rd V args)
-
 /-- **`sp_layer`'s calls of `C` are in its relation** on the reader `rd` (`Sig.spLayerR`). -/
 def LayerAt (C : CallRel) (rd : Reader) : Prop :=
   ∀ args rets, C fn_idx% «sp_layer» args rets → Sig.spLayerR rd args rets
 
-/-- A table's reader of a memory image is a signature check's reader. -/
-theorem sigReader_of {rd : Reader} (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) :
-    Sig.SigReader rd :=
-  let ⟨κ, _, hκ, L, hL⟩ := hm
-  ⟨hf, hrows, κ, hκ, L, hL⟩
-
-/-- **`main`'s witness, decoded from the frame map `V`**: a raw leanXMSS check's cells `csOf` off
-its `main_loop2` valuation and signature `sigOf` at the hinted values `xvals` reads at its arguments,
-a raw leanSPHINCS check's likewise (`spCsOf`, `spSigOf`, `svals`). -/
-noncomputable def decWitVX (csOf : Val → List E)
-    (sigOf : Val → (Sig.XSlot → List UInt8) → LeanXmss.SignatureFields)
-    (xvals : Reader → FrameMap → List E → Sig.XSlot → List UInt8) (spCsOf : Val → List E)
-    (spSigOf : Val → (Sig.SpSlot → List UInt8) → Sphincs.SignatureFields)
-    (svals : Reader → FrameMap → List E → Sig.SpSlot → List UInt8) (σ : Val) (rd : Reader)
+/-- **`main`'s witness, decoded from the frame map `V`**: a raw leanXMSS check's cells `csOf` and
+signature `sigOf` off its `main_loop2` valuation, a raw leanSPHINCS check's off its `main_loop3`
+valuation `τ` (`spCsOf`, `spSigOf` at the layer valuations `layersOf τ V`). -/
+noncomputable def decWitVX (csOf : Val → List E) (sigOf : Val → LeanXmss.SignatureFields)
+    (spCsOf : Val → List E) (spSigOf : Val → (ℕ → Sig.LName → E) → Sphincs.Signature)
+    (layersOf : Val → FrameMap → ℕ → Sig.LName → E) (σ : Val) (rd : Reader)
     (V : FrameMap) (piOf : Reader → Val → FrameMap → Proof) : NodeWitness :=
-  decWit σ rd (fun args => (csOf (V fn_idx% «main_loop2» args []),
-      sigOf (V fn_idx% «main_loop2» args []) (xvals rd V args)))
+  decWit σ rd (fun args => (csOf (V fn_idx% «main_loop2» args []), sigOf (V fn_idx% «main_loop2» args [])))
     (fun args => (spCsOf (V fn_idx% «main_loop3» args []),
-      spSigOf (V fn_idx% «main_loop3» args []) (svals rd V args)))
+      spSigOf (V fn_idx% «main_loop3» args []) (layersOf (V fn_idx% «main_loop3» args []) V)))
     (fun args rets => Da.dvWit (V fn_idx% «da_verify» args rets) V)
     (fun args => piOf rd (V fn_idx% «verify_sub» args []) V)
     (fun args => aggHints rd (V fn_idx% «aggregate_claims» args []))
+
+/-- **The layer valuations `layersOf` reads are the leanSPHINCS check's** (`Layers`) wherever its
+statements hold under a call relation that unfolds at `V`. -/
+def LayersOfV (Layers : Reader → Val → (ℕ → Sig.LName → E) → Prop)
+    (layersOf : Val → FrameMap → ℕ → Sig.LName → E) : Prop :=
+  ∀ (rd : Reader) (C : CallRel) (V : FrameMap) (σ : Val) (rest : List Stmt) (next : Prop)
+    (kret : List E → Prop), UnfoldsV rd C V → Stmt.HoldsList C rd σ (l3Seg ++ rest) next kret →
+      Layers rd σ (layersOf σ V)
 
 theorem find_verify_sub : coreProgram.find? fn_idx% «verify_sub» = some fn% «verify_sub» :=
   coreProgram_find?_at (j := idx% «verify_sub») rfl
@@ -332,102 +314,96 @@ noncomputable def kidFrame (rd : Reader) (σ : Val) (V : FrameMap) (c : ℕ) : V
 
 section Decoded
 
-variable {csOf : Val → List E} {Fits : Reader → Val → (Sig.XSlot → List UInt8) → Prop}
-  {sigOf : Val → (Sig.XSlot → List UInt8) → LeanXmss.SignatureFields}
-  {xvals : Reader → FrameMap → List E → Sig.XSlot → List UInt8}
-  {spCsOf : Val → List E} {SFits : Reader → Val → (Sig.SpSlot → List UInt8) → Prop}
-  {spSigOf : Val → (Sig.SpSlot → List UInt8) → Sphincs.SignatureFields}
-  {svals : Reader → FrameMap → List E → Sig.SpSlot → List UInt8}
+variable {csOf : Val → List E} {sigOf : Val → LeanXmss.SignatureFields}
+  {spCsOf : Val → List E} {Layers : Reader → Val → (ℕ → Sig.LName → E) → Prop}
+  {spSigOf : Val → (ℕ → Sig.LName → E) → Sphincs.Signature}
+  {layersOf : Val → FrameMap → ℕ → Sig.LName → E}
 
 /-- A raw leanXMSS iteration's `Loop2Out`, off the frame map. -/
-theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#1")) csOf Fits sigOf)
-    {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
-    {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V) (hfit : XFitsAt Fits xvals C rd V)
+theorem loop2Out_ofV (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) (.n 5) csOf sigOf)
+    {rd : Reader}
+    {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
     {args : List E} (h : C fn_idx% «main_loop2» args []) :
-    Loop2Out C rd args (csOf (V fn_idx% «main_loop2» args []))
-      (sigOf (V fn_idx% «main_loop2» args []) (xvals rd V args)) := by
+    Loop2Out C rd args (csOf (V fn_idx% «main_loop2» args [])) (sigOf (V fn_idx% «main_loop2» args [])) := by
   obtain ⟨hp, hbx⟩ := body_ofV hV find_loop2 h
-  exact loop2Out_of_body hx hf hrows hp hbx (hfit args h)
+  exact loop2Out_of_body hx hp hbx
 
-/-- A raw leanSPHINCS iteration's `Loop3Out`, off the frame map, on a table's reader of a memory
+/-- A raw leanSPHINCS iteration's `Loop3Out`, off the frame map of a memory
 image. -/
-theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1"))
-      (.n (val% «main_loop3» "byte_bits")) spCsOf SFits spSigOf)
-    {rd : Reader} (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
-    {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V) (hfit : SFitsAt SFits svals C rd V)
+theorem loop3Out_ofV (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6) spCsOf
+      fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf)
+    (hly : LayersOfV Layers layersOf)
+    {rd : Reader} {C : CallRel} {V : FrameMap} (hV : UnfoldsV rd C V)
     (hlay : LayerAt C rd) {args : List E} (h : C fn_idx% «main_loop3» args []) :
     Loop3Out C rd args (spCsOf (V fn_idx% «main_loop3» args []))
-      (spSigOf (V fn_idx% «main_loop3» args []) (svals rd V args)) := by
+      (spSigOf (V fn_idx% «main_loop3» args []) (layersOf (V fn_idx% «main_loop3» args []) V)) := by
   obtain ⟨hp, hbx⟩ := body_ofV hV find_loop3 h
-  exact loop3Out_of_body hs (sigReader_of hm hf hrows) hlay hp hbx (hfit args h)
+  exact loop3Out_of_body hs hlay hp hbx fun _ _ _ hh => hly rd C V _ _ _ _ hV hh
 
 /-- **What every child's `verify_sub` frame gives**: a property `Q` that a run of `verify_sub`'s
 body under its precondition has holds at each child's frame of a run of `main`'s body. -/
 theorem kids_of_sub {Q : Reader → Val → FrameMap → Prop}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#1")) csOf Fits sigOf)
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1"))
-      (.n (val% «main_loop3» "byte_bits")) spCsOf SFits spSigOf)
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) (.n 5) csOf sigOf)
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6) spCsOf
+      fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
-    (hq : ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd.read = L.read → rd.free = false →
-      rd.rows ≤ 2 ^ 30 → ∀ (C : CallRel) (V : FrameMap),
+    (hq : ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader), rd = L.read → ∀ (C : CallRel) (V : FrameMap),
       UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) → ∀ (σ : Val) (rets : List E),
         Stmt.HoldsList C rd σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets) →
         VerifySub.VerifySubPre rd ((fn% «verify_sub»).params.map σ) → Q rd σ V)
-    (rd : Reader) (hm : MemOk rd) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) (C : CallRel)
-    (V : FrameMap) (hV : UnfoldsV rd C V) (hfit : XFitsAt Fits xvals C rd V)
-    (hsfit : SFitsAt SFits svals C rd V) (hlay : LayerAt C rd)
+    (rd : Reader) (hm : MemOk rd) (C : CallRel)
+    (V : FrameMap) (hV : UnfoldsV rd C V) (hlay : LayerAt C rd)
     (hle : CallRel.Le C (coreProgram.Rel rd)) (σ : Val)
     (hb : Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = [])) {c : ℕ}
     (hc : c < nKids σ) : Q rd (kidFrame rd σ V c) V := by
-  obtain ⟨hcall, hexp, hwin, hsplit⟩ := kids_called hm hf hrows (unfolds_of_V hV) hle hcld hccl
-    (fun _ h ↦ ⟨_, _, loop2Out_ofV hx hf hrows hV hfit h⟩)
-    (fun _ h ↦ ⟨_, _, loop3Out_ofV hs hm hf hrows hV hsfit hlay h⟩) hb hc
+  obtain ⟨hcall, hexp, hwin, hsplit⟩ := kids_called hm (unfolds_of_V hV) hle hcld hccl
+    (fun _ h ↦ ⟨_, _, loop2Out_ofV hx hV h⟩)
+    (fun _ h ↦ ⟨_, _, loop3Out_ofV hs hly hV hlay h⟩) hb hc
   obtain ⟨κ, -, hκ, L, hL⟩ := id hm
   obtain ⟨hp, hbv⟩ := body_ofV hV find_verify_sub hcall
-  exact hq L hκ rd hL hf hrows C V hV hle _ _ hbv (by unfold kidFrame; rw [hp]; exact ⟨hexp, hwin, hsplit⟩)
+  exact hq L hκ rd hL C V hV hle _ _ hbv (by unfold kidFrame; rw [hp]; exact ⟨hexp, hwin, hsplit⟩)
 
 /-- **`main` is sound, its witness decoded from the frame map** (`decWitVX`), given the leanXMSS
-and leanSPHINCS checks' statements, the claim lists' and `verify_sub`'s with its proof named, at a
-run whose hinted values fit (`XFitsAt`, `SFitsAt`) and whose `sp_layer` calls are in its relation
+and leanSPHINCS checks' statements, the layer valuations' reader (`LayersOfV`), the claim lists' and
+`verify_sub`'s with its proof named, at a run whose `sp_layer` calls are in its relation
 (`LayerAt`). -/
 theorem main_sound_VX {bytecode : List K} {piOf : Reader → Val → FrameMap → Proof}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#1")) csOf Fits sigOf)
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1"))
-      (.n (val% «main_loop3» "byte_bits")) spCsOf SFits spSigOf)
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) (.n 5) csOf sigOf)
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6) spCsOf
+      fn_idx% «sp_layer» Sig.spLayerR Layers spSigOf) (hly : LayersOfV Layers layersOf)
     (hcld : Digest.claim_list_digest_sound_Spec) (hccl : Digest.child_claim_list_digest_sound_Spec)
     (hv : SubSoundW bytecode piOf) :
-    bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → rd.free = false → rd.rows ≤ 2 ^ 30 →
-      ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V → XFitsAt Fits xvals C rd V →
-      SFitsAt SFits svals C rd V → LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) →
+    bytecode.length = 2 ^ bytecodeVars → ∀ (rd : Reader), MemOk rd → ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V →
+      LayerAt C rd → CallRel.Le C (coreProgram.Rel rd) →
       ∀ (D : Digest256) (σ : Val),
         LoadHolds rd 1 0 (digestHalves D).1 → LoadHolds rd 1 1 (digestHalves D).2 →
         Stmt.HoldsList C rd σ (fn% «main»).body False (fun rs ↦ rs = []) →
           statementDigest (decIv σ) (decStmt σ rd) = D ∧
             NodeRelation bytecode (decIv σ) (decStmt σ rd)
-              (decWitVX csOf sigOf xvals spCsOf spSigOf svals σ rd V piOf) := by
-  intro hbl rd hm hf hrows C V hV hfit hsfit hlay hle D σ hp0 hp1 hb
+              (decWitVX csOf sigOf spCsOf spSigOf layersOf σ rd V piOf) := by
+  intro hbl rd hm C V hV hlay hle D σ hp0 hp1 hb
   obtain ⟨κ, -, hκ, L, hL⟩ := id hm
-  refine main_sound_C hbl hm hf hrows (unfolds_of_V hV) hle hcld hccl ⟨?_, ?_, ?_, ?_, ?_⟩ hp0 hp1 hb
+  refine main_sound_C hbl hm (unfolds_of_V hV) hle hcld hccl ⟨?_, ?_, ?_, ?_, ?_⟩ hp0 hp1 hb
   · intro args h
-    exact loop2Out_ofV hx hf hrows hV hfit h
+    exact loop2Out_ofV hx hV h
   · intro args h
-    exact loop3Out_ofV hs hm hf hrows hV hsfit hlay h
+    exact loop3Out_ofV hs hly hV hlay h
   · intro rets h hcw
     obtain ⟨hp, hbd⟩ := body_ofV hV Da.find_da_verify h
-    have hp0 : V fn_idx% «da_verify» [σ (.n (val% «main» "byte_bits"))] rets (.n 0) = σ (.n (val% «main» "byte_bits")) := by
-      have e : (fn% «da_verify»).params.map (V fn_idx% «da_verify» [σ (.n (val% «main» "byte_bits"))] rets) =
-          [V fn_idx% «da_verify» [σ (.n (val% «main» "byte_bits"))] rets (.n 0)] := rfl
+    have hp0 : V fn_idx% «da_verify» [tabsW σ] rets (.n 0) = tabsW σ := by
+      have e : (fn% «da_verify»).params.map (V fn_idx% «da_verify» [tabsW σ] rets) =
+          [V fn_idx% «da_verify» [tabsW σ] rets (.n 0)] := rfl
       rw [e] at hp
       simpa using hp
-    exact Da.da_verify_sound_w hV hle hm hf hrows (by rw [hp0]; exact hcw) hbd
+    exact Da.da_verify_sound_w hV hle hm (by rw [hp0]; exact hcw) hbd
   · intro pi0 pi1 s0 s1 gsq out h hexp
     obtain ⟨hp, hbv⟩ := body_ofV hV find_verify_sub h
-    obtain ⟨-, ho⟩ := hv hbl L hκ rd hL hf hrows C V hV hle _ _ hbv (by rw [hp]; exact hexp)
+    obtain ⟨-, ho⟩ := hv hbl L hκ rd hL C V hV hle _ _ hbv (by rw [hp]; exact hexp)
     rw [hp] at ho
     exact ho
   · intro ncg cpi cfresh ccarried dst tabs h hw m hm1 hm16 hN
     obtain ⟨hp, hba⟩ := body_ofV hV find_aggregate_claims h
-    exact (aggregate_claims_val hm hf hrows hle hp hba hw m hm1 hm16 hN).2
+    exact (aggregate_claims_val hm hle hp hba hw m hm1 hm16 hN).2
 
 end Decoded
 

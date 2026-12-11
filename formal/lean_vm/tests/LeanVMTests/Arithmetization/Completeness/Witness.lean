@@ -275,51 +275,14 @@ theorem run_full (prog : LeanIsaProgram) (sh : Shape prog) :
   rw [e, show 41 * J + 1 = 1 + 41 * (J - 1) + 41 by omega]
   exact h2
 
-/-- Every state the run reaches, the last excepted, is at one of slots `0 … 41`. -/
-theorem pc_in_slots (prog : LeanIsaProgram) (sh : Shape prog) (m : ℕ) (hm : m ≤ 41 * J)
-    (r : Registers K) (h : run prog (img prog.pcFinal) m Registers.initial = some r) :
-    ∃ s ≤ 41, r.pc = addressOfIndex s := by
-  have hJ : 0 < J := by unfold J; omega
-  have e : (Registers.initial : Registers K) = ⟨addressOfIndex 0, addressOfIndex (4 * 0)⟩ := by
-    unfold Registers.initial
-    rw [Nat.mul_zero]
-    simp [addressOfIndex]
-  rcases Nat.eq_zero_or_pos m with rfl | hpos
-  · have : r = Registers.initial := (Option.some.inj h).symm
-    exact ⟨0, by norm_num, by rw [this, e]⟩
-  · obtain ⟨k, t, ht, rfl⟩ : ∃ k t, t < 41 ∧ m = 1 + 41 * k + t :=
-      ⟨(m - 1) / 41, (m - 1) % 41, by omega, by omega⟩
-    have hk : k ≤ J - 1 := by omega
-    have hpc : (⟨addressOfIndex 0, addressOfIndex (4 * 0)⟩ : Registers K).pc ≠ prog.pcFinal :=
-      fun h ↦ sh.pcFinal_ne (by norm_num : 0 ≤ 41) h.symm
-    have h0 := run_one hpc (set_step prog prog.pcFinal (sh.sets 0 (by norm_num)) hJ)
-    have h1 := run_trans h0 (run_iters prog prog.pcFinal sh k hk)
-    have h2 := run_sets prog prog.pcFinal sh (show k < J by omega) t 1 (by omega)
-    have h3 := run_trans h1 h2
-    rw [e, h3] at h
-    exact ⟨1 + t, by omega, by rw [← Option.some.inj h]⟩
-
-/-- The long run takes no `KECCAK` step. -/
-theorem no_keccak (prog : LeanIsaProgram) (sh : Shape prog) :
-    keccakStepsInRun prog (img prog.pcFinal) (41 * J + 1) Registers.initial = [] := by
-  rw [keccakStepsInRun_eq_filter (run_full prog sh), List.filter_eq_nil_iff]
-  intro r hr
-  obtain ⟨m, hm, hrun⟩ := List.mem_filterMap.mp hr
-  obtain ⟨s, hs, hpc⟩ := pc_in_slots prog sh m (by have := List.mem_range.mp hm; omega) r hrun
-  rw [hpc]
-  rcases Nat.lt_or_ge s 41 with hlt | hge
-  · simp [sh.sets s (by omega), LeanIsaInstruction.opcode]
-  · obtain rfl : s = 41 := by omega
-    simp [sh.jump, LeanIsaInstruction.opcode]
-
 /-- **The long valid execution.**  For every program of the shape, a valid execution with more
-than `8 * 2^30` steps, whose `KECCAK` table is empty, as the run has no `KECCAK` step. -/
+than `8 * 2^30` steps. -/
 theorem long_run_valid (prog : LeanIsaProgram) (sh : Shape prog) :
     ∃ (input : PublicInput) (t : Execution prog), ValidExecution prog input t ∧
-      t.KeccakRowsExact ∧ 8 * 2 ^ 30 < t.stepCount := by
+      8 * 2 ^ 30 < t.stepCount := by
   have hJ : 0 < J := by unfold J; omega
-  refine ⟨⟨![g, 0, g, 0]⟩, ⟨30, img prog.pcFinal, 41 * J + 1, []⟩,
-    ⟨?_, run_full prog sh, ⟨[], by simp [no_keccak prog sh]⟩, by simp, trivial⟩, ?_, ?_⟩
+  refine ⟨⟨![g, 0, g, 0]⟩, ⟨30, img prog.pcFinal, 41 * J + 1⟩,
+    ⟨?_, run_full prog sh⟩, ?_⟩
   · refine ⟨by show minLogMem ≤ 30; decide, by show 30 ≤ maxLogMem; decide, ?_, ?_⟩
     · show (img prog.pcFinal).read (addressOfIndex 0) = some (E.ofLimbs g 0)
       have hc : img prog.pcFinal ⟨0, by norm_num⟩ = ofK g := img_cell0 prog.pcFinal 0 hJ
@@ -327,8 +290,6 @@ theorem long_run_valid (prog : LeanIsaProgram) (sh : Shape prog) :
     · show (img prog.pcFinal).read (addressOfIndex 1) = some (E.ofLimbs g 0)
       have hc : img prog.pcFinal ⟨1, by norm_num⟩ = ofK g := img_cell1 prog.pcFinal 0 hJ
       rw [read_img prog.pcFinal 1 (by norm_num), hc, ofK_eq_ofLimbs]
-  · show (keccakStepsInRun prog (img prog.pcFinal) (41 * J + 1) Registers.initial).Perm []
-    rw [no_keccak prog sh]
   · show 8 * 2 ^ 30 < 41 * J + 1
     unfold J
     norm_num
@@ -336,7 +297,8 @@ theorem long_run_valid (prog : LeanIsaProgram) (sh : Shape prog) :
 /-! ### Distinct states -/
 
 /-- The register states of a run that halts in the final state are pairwise distinct. -/
-theorem run_inj {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {n : ℕ} {r₀ rf : Registers K}
+theorem run_inj {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+    {n : ℕ} {r₀ rf : Registers K}
     (h : run prog L n r₀ = some rf) (hf : rf = Registers.final prog) {a b : ℕ} {r : Registers K}
     (ha : run prog L a r₀ = some r) (hb : run prog L b r₀ = some r) : a = b := by
   -- no run continues past the final state
@@ -376,8 +338,10 @@ theorem run_inj {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {n : ℕ
 
 /-- The `k`-th register state of a valid trace is the run's state after `k` steps. -/
 theorem regs_getElem' {prog : LeanIsaProgram} {t : Execution prog}
-    (h : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog)) (k : ℕ)
-    (hk : k < t.regs.length) : run prog t.memory k Registers.initial = some t.regs[k] := by
+    (h : run prog t.memory t.stepCount Registers.initial =
+      some (Registers.final prog)) (k : ℕ)
+    (hk : k < t.regs.length) : run prog t.memory k Registers.initial =
+      some t.regs[k] := by
   have hk' : k ≤ t.stepCount := by
     have := Execution.regs_length h
     omega
@@ -396,7 +360,7 @@ theorem steps_le_rows {prog : LeanIsaProgram} {input : PublicInput}
     {κ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog κ)} {t : Execution prog}
     (hv : ValidExecution prog input t) (hc : Caps w) (hr : AssignmentRepresents w t) :
     t.stepCount ≤ 8 * 2 ^ 30 := by
-  obtain ⟨-, hrun, -⟩ := hv
+  obtain ⟨-, hrun⟩ := hv
   have hlen : t.regs.length = t.stepCount + 1 := Execution.regs_length hrun
   have hrow : ∀ k : Fin t.stepCount, ∃ (j : Fin 8) (row : Array K), row ∈ (tableAt w j).table ∧
       rowMessagesOn (tableAt w j) row StatePull.toRaw =
@@ -449,7 +413,7 @@ theorem completeness_fails_on_long_run (prog : LeanIsaProgram) (sh : Shape prog)
     ∃ (input : PublicInput) (t : Execution prog), ValidExecution prog input t ∧
       ¬ ∃ (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble prog κ)),
           SatisfiedBy prog input w ∧ AssignmentRepresents w t := by
-  obtain ⟨input, t, hv, hex, hbig⟩ := long_run_valid prog sh
+  obtain ⟨input, t, hv, hbig⟩ := long_run_valid prog sh
   refine ⟨input, t, hv, ?_⟩
   rintro ⟨κ, w, hsat, hrep⟩
   have hle := steps_le_rows hv hsat.caps hrep
@@ -484,7 +448,7 @@ theorem completeness_needs_rows :
       ¬ (∀ op, t.runRows op ≤ 2 ^ maxLogRows) ∧
       ¬ ∃ (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble shapeProg κ)),
           SatisfiedBy shapeProg input w ∧ AssignmentRepresents w t := by
-  obtain ⟨input, t, hv, hex, hbig⟩ := long_run_valid shapeProg shapeProg_shape
+  obtain ⟨input, t, hv, hbig⟩ := long_run_valid shapeProg shapeProg_shape
   have hno : ¬ ∃ (κ : ℕ) (w : EnsembleWitness (leanIsaEnsemble shapeProg κ)),
       SatisfiedBy shapeProg input w ∧ AssignmentRepresents w t := by
     rintro ⟨κ, w, hsat, hrep⟩
@@ -492,7 +456,7 @@ theorem completeness_needs_rows :
     norm_num at hle hbig
     omega
   refine ⟨input, t, hv, fun hrows ↦ hno ?_, hno⟩
-  obtain ⟨w, hw, hrep, -⟩ := constraintCompleteness_rows hv hex hrows
+  obtain ⟨w, hw, hrep, -⟩ := constraintCompleteness_rows hv hrows
   exact ⟨_, w, hw, hrep⟩
 
 end LeanVMTests.Arithmetization.Completeness.LongRun
@@ -517,17 +481,17 @@ open LeanVMTests.Arithmetization.Completeness.Fixture
 theorem bad_trace_complete :
     ∃ w : Air.Flat.EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧ AssignmentRepresents w badTrace :=
-  constraintCompleteness badTrace_valid badTrace_exact (by decide)
+  constraintCompleteness badTrace_valid (by decide)
 
 /-- The run has one row, a `JUMP`, and none of any other opcode. -/
 theorem badTrace_runRows (op : Opcode) :
     badTrace.runRows op = if op = .jump then 1 else 0 := by
   have h1 : stateAt badTrace 1 = Registers.final jumpProg := by
-    have := run_stateAt badTrace_valid.2.1 (k := badTrace.stepCount) le_rfl
-    rw [badTrace_valid.2.1] at this
+    have := run_stateAt badTrace_valid.2 (k := badTrace.stepCount) le_rfl
+    rw [badTrace_valid.2] at this
     exact (Option.some.inj this).symm
   have hregs : badTrace.regs = [Registers.initial, Registers.final jumpProg] := by
-    rw [regs_eq_map badTrace_valid.2.1]
+    rw [regs_eq_map badTrace_valid.2]
     show [stateAt badTrace 0, stateAt badTrace 1] = _
     rw [h1]
     rfl
@@ -540,7 +504,7 @@ theorem bad_trace_witness_rows :
     ∃ w : Air.Flat.EnsembleWitness (leanIsaEnsemble jumpProg badTrace.logMemorySize),
       SatisfiedBy jumpProg badInput w ∧ AssignmentRepresents w badTrace ∧
       (tableAt w 0).table.length = 0 ∧ (tableAt w 4).table.length = 1 := by
-  obtain ⟨w, hs, hr, hlen⟩ := constraintCompleteness_rows badTrace_valid badTrace_exact
+  obtain ⟨w, hs, hr, hlen⟩ := constraintCompleteness_rows badTrace_valid
     fun op ↦ (badTrace_runRows op).trans_le (by split_ifs <;> decide)
   refine ⟨w, hs, hr, ?_, ?_⟩
   · have h := (hlen 0).trans (badTrace_runRows _)

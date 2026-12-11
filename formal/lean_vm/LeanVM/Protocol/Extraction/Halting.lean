@@ -15,9 +15,6 @@ public import LeanVM.Protocol.Extraction.Defs
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
 import LeanVM.Protocol.EndToEnd.Execution
 public import LeanVM.Protocol.LeanIsa.Sound
-public import LeanVM.Protocol.Extraction.Extractor
-import LeanVM.Protocol.LeanIsa.Read
-import LeanVM.Protocol.Extraction.Fast.AfterRoot
 import LeanVM.Arithmetization.Completeness.Messages
 import LeanVM.Arithmetization.Sends
 import LeanVM.Arithmetization.Soundness.Bus
@@ -35,8 +32,6 @@ import Mathlib.Tactic.Basify
   distinct rows.
 * **`rows_le_stepCap`**: the opcode tables of the witness read off a stack have the announced
   rows, at most the layout's `stepCap`.
-* **`keccakRows_extracted`**: the `KECCAK` table of the execution a stack represents is the
-  stack's (`keccakRowsOf`): its rows' `pc`, `fp` and hinted values.
 * **`haltingRunC_eq_of_extracted`**: for a stack satisfying the leanISA relation at admissible
   sizes, the capped search on its memory image is `haltingRun`, and
   **`candidateExecution_of_extracted`**: it gives a valid execution.
@@ -157,103 +152,19 @@ theorem rows_le_stepCap (s : Sizes) (q : Column (leanIsaμ prog s))
 
 end Rows
 
-/-! ## 2. The `KECCAK` table of a stack -/
-
-section Keccak
-
-variable {prog : LeanIsaProgram}
-
-/-- The `KECCAK` table's announced rows in the verifier's layout are the sizes'. -/
-theorem keccakRowCount_verifierLayout (s : Sizes) :
-    keccakRowCount (verifierLayout prog s) = s.rows 5 := by
-  rw [Fast.keccakRowCount_busBlocks (tableLogs s) (tableRows s) (by simp [tableLogs])
-    (by simp [tableRows]) _ rfl]
-  simp [tableRows, Verifier.opKeccak]
-
-/-- Cell `x` of the `KECCAK` table's column `i < 14`, read off a stack, is the stack's cell `x`
-past the column's placement (a spare slot of `QKECCAK`). -/
-theorem keccakSpare_cell (s : Sizes) (q : Column (leanIsaμ prog s)) (i : ℕ) (hi : i < 14)
-    (x : Fin (2 ^ s.τ 5)) :
-    ((leanIsaInstance prog s).column q
-        ⟨opIdx 5, ⟨i, lt_of_lt_of_le (by omega) width_keccak.ge⟩⟩).values.get x =
-      (q.values : Vector K (2 ^ _)).getD
-        (((verifierLayout prog s).placement (Verifier.globalColumnBases.getD Verifier.opKeccak 0 + i)).index + x)
-        0 := by
-  let c : Col := ⟨opIdx 5, ⟨i, lt_of_lt_of_le (by omega) width_keccak.ge⟩⟩
-  have hc : IsSpare c := ⟨rfl, hi⟩
-  have hr : refCol c = Verifier.globalColumnBases.getD Verifier.opKeccak 0 + i := by
-    rw [(refCol_lanes c).2.2.2 hc.isVirtual, show Verifier.globalColumnBases.getD Verifier.opKeccak 0 = 66 by
-      decide +kernel]
-  rw [← hr, placement_slot prog s c ⟨hc.isVirtual, hc.not_isDerived⟩]
-  refine ((column_spare prog s q c hc x).trans
-    (word_keccakColumn prog s q (qSlot c) (qSlot c).isLt x)).trans ?_
-  exact Front.getD_of_eq _ (by simp only; ring) _
-
-/-- `keccakSpare_cell` at a row of the table. -/
-theorem keccakSpare_row (s : Sizes) (q : Column (leanIsaμ prog s)) (i : ℕ) (hi : i < 14)
-    (x : Fin (s.rows 5)) :
-    ((leanIsaInstance prog s).column q
-        ⟨opIdx 5, ⟨i, lt_of_lt_of_le (by omega) width_keccak.ge⟩⟩).values.get
-          (Fin.castLE (s.rows_le 5) x) =
-      (q.values : Vector K (2 ^ _)).getD (((verifierLayout prog s).placement
-        (Verifier.globalColumnBases.getD Verifier.opKeccak 0 + i)).index + x) 0 :=
-  keccakSpare_cell s q i hi (Fin.castLE (s.rows_le 5) x)
-
-/-- `keccakLane_cell` at a row of the table. -/
-theorem keccakLane_row (s : Sizes) (q : Column (leanIsaμ prog s)) (l : Fin 25)
-    (x : Fin (s.rows 5)) :
-    ((leanIsaInstance prog s).column q (inCol l)).values.get (Fin.castLE (s.rows_le 5) x) =
-      (q.values : Vector K (2 ^ _)).getD (((verifierLayout prog s).placement
-        (Verifier.globalColumnBases.getD Verifier.opKeccak 0 + Verifier.keccakIn + l)).index + x) 0 :=
-  keccakLane_cell prog s q l (Fin.castLE (s.rows_le 5) x)
-
-/-- Lane `l < 25` of a state of lanes. -/
-theorem lane_laneState (L : Fin 25 → K) {l : ℕ} (hl : l < 25) :
-    Keccak.lane (laneState L) l = (L ⟨l, hl⟩).lane := by
-  simp [Keccak.lane, laneState, Array.getD_eq_getD_getElem?, hl]
-
-/-- **The `KECCAK` table of an extracted execution is the stack's** (`keccakRowsOf`): the trace's
-table, read off the stack's `KECCAK` columns (`execution_of_extracted`), has the registers and
-hinted values of the stack's `pc`, `fp`, flag word and input lanes at their placements. -/
-theorem keccakRows_extracted {s : Sizes} {q : Column (leanIsaμ prog s)} {t : Execution prog}
-    (hk : t.keccakRows = List.ofFn fun x : Fin (s.rows 5) ↦
-        let col (i : ℕ) (hi : i < 14) : K := ((leanIsaInstance prog s).column q
-          ⟨opIdx 5, ⟨i, lt_of_lt_of_le (by omega) width_keccak.ge⟩⟩).values.get
-            (Fin.castLE (s.rows_le 5) x)
-        ((⟨col 0 (by norm_num), col 1 (by norm_num)⟩ : Registers K),
-          Extraction.hintedValueOf (col 2 (by norm_num)).lane (Keccak.lane (laneState fun l ↦
-            ((leanIsaInstance prog s).column q (inCol l)).values.get
-              (Fin.castLE (s.rows_le 5) x))))) :
-    t.keccakRows = keccakRowsOf (verifierLayout prog s) (q.values : Vector K (2 ^ _)) := by
-  rw [hk]
-  unfold keccakRowsOf
-  rw [keccakRowCount_verifierLayout]
-  refine List.ext_getElem (by simp) fun x h₁ _ ↦ ?_
-  simp only [List.getElem_ofFn, List.getElem_map, List.getElem_range, keccakStackRow]
-  rw [keccakSpare_row s q 0 (by norm_num), keccakSpare_row s q 1 (by norm_num),
-    keccakSpare_row s q 2 (by norm_num)]
-  simp only [Nat.add_zero, show Verifier.keccakFlagColumn = 2 by decide +kernel]
-  refine congrArg _ (hintedValueOf_congr _ fun l hl ↦ ?_)
-  have hl' : l < 25 := by omega
-  rw [lane_laneState _ hl', keccakLane_row s q ⟨l, hl'⟩]
-
-end Keccak
-
-/-! ## 3. On the extracted stack -/
+/-! ## 2. On the extracted stack -/
 
 section Extracted
 
 variable {prog : LeanIsaProgram} {input : PublicInput}
 
-/-- A witness representing a halting trace has the trace's halting run on the image it names,
-with any `KECCAK` table. -/
+/-- A witness representing a halting trace has the trace's halting run on the image it names. -/
 theorem haltingRun_of_represents {κ : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κ)}
     {t : Execution prog} (hrep : AssignmentRepresents w t)
-    (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog))
-    (rows : List (Registers K × Vector UInt8 18)) :
-    ∃ t', haltingRun prog (imageOf w.data).2 rows = some t' ∧ t'.stepCount = t.stepCount := by
-  obtain ⟨κ, image, steps, trows⟩ := t
-  obtain ⟨hκ, himage, -, -⟩ := hrep
+    (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog)) :
+    ∃ t', haltingRun prog (imageOf w.data).2 = some t' ∧ t'.stepCount = t.stepCount := by
+  obtain ⟨κ, image, steps⟩ := t
+  obtain ⟨hκ, himage, -⟩ := hrep
   generalize imageOf w.data = p at hκ himage ⊢
   obtain ⟨κ', image'⟩ := p
   dsimp only at hκ himage hv ⊢
@@ -266,15 +177,14 @@ memory image is `haltingRun`**: the valid execution the stack represents takes a
 witness's opcode rows, at most the layout's cap, and every halting run of the image takes as many
 steps. -/
 theorem haltingRunC_eq_of_extracted {s : Sizes} {q : Column (leanIsaμ prog s)}
-    (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q)
-    (rows : List (Registers K × Vector UInt8 18)) :
+    (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
     haltingRunC prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _)))
-        (stepCap (verifierLayout prog s)) rows =
-      haltingRun prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _))) rows := by
-  obtain ⟨t, hrep, hv, -⟩ := execution_of_extracted hs h
+        (stepCap (verifierLayout prog s)) =
+      haltingRun prog (memoryImage (verifierLayout prog s) (q.values : Vector K (2 ^ _))) := by
+  obtain ⟨t, hrep, hv⟩ := execution_of_extracted hs h
   have hsteps : t.stepCount ≤ stepCap (verifierLayout prog s) :=
-    (steps_le_rows hrep hv.2.1).trans (rows_le_stepCap s q hs.rows_le_size)
-  obtain ⟨t', ht', hst'⟩ := haltingRun_of_represents hrep hv.2.1 rows
+    (steps_le_rows hrep hv.2).trans (rows_le_stepCap s q hs.rows_le_size)
+  obtain ⟨t', ht', hst'⟩ := haltingRun_of_represents hrep hv.2
   rw [Sound.haltingRun_imageOf s hs.2.1 q] at ht'
   have hκ : (verifierLayout prog s).logMemory < 64 := by
     have : (verifierLayout prog s).logMemory = s.logMem := rfl
@@ -291,12 +201,11 @@ theorem candidateExecution_of_extracted {s : Sizes} {q : Column (leanIsaμ prog 
     (hs : s.Admissible prog) (h : M3Holds (leanIsaInstance prog s) input q) :
     ∃ t, candidateExecution prog input (verifierLayout prog s) (q.values : Vector K (2 ^ _)) =
         some t ∧ ValidExecution prog input t := by
-  obtain ⟨t, hrep, hv, hk⟩ := execution_of_extracted hs h
+  obtain ⟨t, hrep, hv⟩ := execution_of_extracted hs h
   obtain ⟨t', ht', hv'⟩ := Sound.haltingRun_valid hrep hv
   rw [Sound.haltingRun_imageOf s hs.2.1 q] at ht'
   refine ⟨t', ?_, hv'⟩
-  rw [candidateExecution_eq, haltingRunC_eq_of_extracted hs h, ← keccakRows_extracted hk,
-    ht']
+  rw [candidateExecution_eq, haltingRunC_eq_of_extracted hs h, ht']
   exact Option.filter_eq_some_iff.mpr ⟨rfl, (boundaryOK_iff input t').mpr hv'.1⟩
 
 end Extracted

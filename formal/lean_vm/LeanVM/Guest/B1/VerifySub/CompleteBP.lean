@@ -26,14 +26,14 @@ open LeanVM.Parameters LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.
 @[expose] public section
 
 theorem pushKeys (rows : List ℕ) :
-    [Hints.kappaKey 0 0, Hints.kappaKey 1 0, Hints.kappaKey 0 19] ++ (vtPushBlocks rows).map Hints.blockKey = keysP := by
+    [0, 1, 2] ++ (vtPushBlocks rows).map Hints.blockKey = keysP := by
   have e : (vtPushBlocks rows).map Hints.blockKey = (vtPushBlocks []).map Hints.blockKey := by
     simp only [vtPushBlocks, List.map_flatten, List.map_ofFn, Function.comp_def, List.map_map, Hints.blockKey]
   rw [e]
   decide +kernel
 
 theorem pullKeys (rows : List ℕ) :
-    [Hints.kappaKey 0 0, Hints.kappaKey 1 0, Hints.kappaKey 0 19] ++ (vtPullBlocks rows).map Hints.blockKey = keysP := by
+    [0, 1, 2] ++ (vtPullBlocks rows).map Hints.blockKey = keysP := by
   have e : (vtPullBlocks rows).map Hints.blockKey = (vtPullBlocks []).map Hints.blockKey := by
     simp only [vtPullBlocks, List.map_flatten, List.map_ofFn, Function.comp_def, List.map_map, Hints.blockKey]
   rw [e]
@@ -54,9 +54,9 @@ theorem runHeads_blockOrder (κs : List ℕ) {m : ℕ} (st kg : ℕ → ℕ) (c 
     Hints.runHeads ((Hints.blockOrder κs).map grp) = ((List.range m).mergeSort (stackLe kg)).map (c + ·) :=
   runHeads_sortOff κs st kg c grp (fun i => (stackOffsets κs).1.getD i 0) hst0 hstm hmono hκ hgrp fun _ _ => rfl
 
-theorem nSideBlocks_eq : nSideBlocks = 41 := by decide +kernel
+theorem nSideBlocks_eq : nSideBlocks = 58 := by decide +kernel
 
-theorem nCountBlocks_eq : bgsC nCountGroups = nCountBlocks ∧ nCountBlocks = 32 := by decide +kernel
+theorem nCountBlocks_eq : bgsC nCountGroups = nCountBlocks ∧ nCountBlocks = 49 := by decide +kernel
 
 theorem bgs_le {j : ℕ} (hj : j < nSideGroups) : bgs (j + 1) ≤ nSideBlocks :=
   st_le_of bgs bgs_lt (show j + 1 ≤ nSideGroups by omega) le_rfl
@@ -77,7 +77,7 @@ theorem kapC_grp (lm : ℕ) (τ : ℕ → ℕ) : ∀ j < 6, ∀ x, bgsC j ≤ x 
   intro j hj x h1 h2
   have hx : x < nCountBlocks := lt_of_lt_of_le h2 (bgsC_le hj)
   obtain ⟨e1, e2⟩ := srcC_eq j hj x hx h1 h2
-  rw [show countBlock0 = 82 by decide +kernel, show countGroup0 = 18 by decide +kernel] at e1 e2
+  rw [show countBlock0 = 116 by decide +kernel, show countGroup0 = 18 by decide +kernel] at e1 e2
   rw [← vt_kapC lm τ (nCountBlocks_eq.2 ▸ hx), show vtG0 2 + j = 18 + j by simp [vtG0], vtKg, vtKap, vtKap, e1, e2]
   rfl
 
@@ -157,7 +157,7 @@ theorem blockGroupOrder_eq {bc : List K} (hbc : bc.length = 2 ^ 23) (lm : ℕ) {
 theorem colGroupOrder_layoutOf {bc : List K} (hbc : bc.length = 2 ^ 23) (lm : ℕ) {rows : List ℕ}
     (hr : rows.length = 6) :
     Hints.colGroupOrder (layoutOf bc lm rows) = (cpGOrd lm (tableHeightsOf rows)).map (gen ^ ·) := by
-  refine colGroupOrder_eq (vt_tableHeightsOf_length hr) (vt_layout_logBytecode bc lm rows hbc) ?_
+  refine colGroupOrder_eq (vt_tableHeightsOf_length hr) ?_
   show (placementsOf (columnKappas lm (Nat.log2 bc.length - busBits) (tableHeightsOf rows))).1 = _
   rw [hbc, Nat.log2_two_pow]
   rfl

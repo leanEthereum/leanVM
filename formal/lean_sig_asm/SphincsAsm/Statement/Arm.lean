@@ -39,19 +39,12 @@ namespace SphincsAsm.Statement.Arm
 
 open NativeRustc NativeRustcArm LeanVM.Protocol.KeccakHash SphincsAsm.Statement
 
-/-- The bytes rustc's assembly holds at the one-byte label, in leanSPHINCS's program. -/
-abbrev oneByteBytes : List UInt8 :=
-  tableAt NativeRustcArm.oneByteLabel Sphincs.rodata
-
-/-- Byte length of the one-byte constant. -/
-abbrev oneByteSize : Nat := 1
-
 /-- The bytes rustc's assembly holds at the `FRAME` label, in leanSPHINCS's program. -/
 abbrev frameBytes : List UInt8 :=
   tableAt NativeRustcArm.frameLabel Sphincs.rodata
 
 /-- Byte length of the framed context. -/
-abbrev frameSize : Nat := 42
+abbrev frameSize : Nat := frameBytes.length
 
 /-- The bytes rustc's assembly holds at the Keccak round-constants label, in the shared functions'
 program. -/
@@ -61,14 +54,11 @@ abbrev roundConstsBytes : List UInt8 :=
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := roundConstsBytes.length
 
-/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (30,016 bytes). -/
-abbrev sphincsStackSize : Nat := 30016
+/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (17,216 bytes). -/
+abbrev sphincsStackSize : Nat := 17216
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcArm.roundConstantsLabel).toBitVec
-
-/-- Address of the one-byte constant in `.rodata`. -/
-abbrev oneByteAddr [Labels] : BitVec 64 := (label NativeRustcArm.oneByteLabel).toBitVec
 
 /-- Address of the framed context in `.rodata`. -/
 abbrev frameAddr [Labels] : BitVec 64 := (label NativeRustcArm.frameLabel).toBitVec
@@ -118,8 +108,6 @@ def VerifyCorrect : Prop :=
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
-    (_hOneByte : ReadOnlyBuf initState.dmem oneByteAddr oneByteBytes
-      initState sphincsStackSize)
     (_hFrame : ReadOnlyBuf initState.dmem frameAddr frameBytes
       initState sphincsStackSize)
     (_hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList
@@ -158,8 +146,6 @@ def VerifyConfined : Prop :=
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
-    (_hOneByte : ReadOnlyBuf initState.dmem oneByteAddr oneByteBytes
-      initState sphincsStackSize)
     (_hFrame : ReadOnlyBuf initState.dmem frameAddr frameBytes
       initState sphincsStackSize)
     (_hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList
@@ -173,7 +159,7 @@ def VerifyConfined : Prop :=
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
       (roundConstsAddr, roundConstsSize),
-      (oneByteAddr, oneByteSize), (frameAddr, frameSize)]
+      (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
@@ -185,7 +171,7 @@ def VerifyConfined : Prop :=
         Saved confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩
 
-/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 30016 = 30032`). -/
+/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 17216 = 17232`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's stack span below entry SP. -/
@@ -213,7 +199,6 @@ def WrapperBoolConfined : Prop :=
     (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Bool.code :: verifyCodes))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState)
@@ -222,7 +207,7 @@ def WrapperBoolConfined : Prop :=
       (stackBottom initState wrapperStackSize, wrapperStackSize),
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
-      (roundConstsAddr, roundConstsSize), (oneByteAddr, oneByteSize), (frameAddr, frameSize)]
+      (roundConstsAddr, roundConstsSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
@@ -276,7 +261,6 @@ def WrapperCheckedValidConfined : Prop :=
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec msgBytes.toList initState)
@@ -285,7 +269,7 @@ def WrapperCheckedValidConfined : Prop :=
       (stackBottom initState wrapperStackSize, wrapperStackSize),
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X2.toBitVec, msgSize),
       (initState.regs.X4.toBitVec, sigSize),
-      (roundConstsAddr, roundConstsSize), (oneByteAddr, oneByteSize), (frameAddr, frameSize)]
+      (roundConstsAddr, roundConstsSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
@@ -316,7 +300,6 @@ def WrapperBoolCorrect : Prop :=
     (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Bool.code :: verifyCodes))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState)
@@ -370,7 +353,6 @@ def WrapperCheckedValidCorrect : Prop :=
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hOneByte : WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState)
     (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec msgBytes.toList initState)

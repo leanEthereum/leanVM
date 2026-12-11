@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Main.MainAtDefs
 public import LeanVM.Guest.B1.Main.Plan
 public import LeanVM.Guest.Hints
 public import LeanVM.Guest.B1.Main.DigestCells
+public import LeanVM.Guest.ClaimCells
 import LeanVM.Protocol.Verifier.Load
 
 /-!
@@ -27,10 +28,11 @@ For a statement `s` held by a witness `w` under the IV `iv`:
 * the coverage table's word at each slot is `g` to the global index of the claim that takes it
   (`hMarkX`, `hMarkS`): the claims are numbered the raw leanXMSS ones, the raw leanSPHINCS ones,
   then child by child;
-* the tables hold the declared claims then the duplicates, a claim its digest's two cells
-  (`digestCells`), `da_digests` the children's DA digests then the own one (`hOwnDa`), the
-  children's buffers their statements' digests, fresh claims and deferred claims;
-* a claim list's digest is its cells' (`claimList_cells`).
+* the tables hold the declared claims then the duplicates, a claim its five cells
+  (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`), `da_digests` the children's DA digests
+  then the own one (`hOwnDa`), the children's buffers their statements' digests, fresh claims and
+  deferred claims;
+* a claim list's digest is its cells' (`xmssList_cells`, `sphincsList_cells`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -120,8 +122,8 @@ def hData : MainData where
   nd := (w.daMatrix.map fun _ => 1).getD 0
   pick := daPick s w
   iv := iv
-  xd := claimListDigest s.claims.xmss
-  sd := claimListDigest s.claims.sphincs
+  xd := claimListDigest LeanXmssClaim.bytes s.claims.xmss
+  sd := claimListDigest LeanSphincsClaim.bytes s.claims.sphincs
   sdg := statementDigest iv s
   daR := (w.daMatrix.map fun p => daCells p.1).getD [0, 0, 0]
   dap := s.claims.daDigest
@@ -129,10 +131,9 @@ def hData : MainData where
 
 /-- **`main`'s honest buffers' words**, in allocation order. -/
 def hOwn : List (List E) :=
-  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap digestCells,
-    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap digestCells,
+  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap (·.toClaim.toList),
+    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap (·.toClaim.toList),
     hCover s w,
-    (List.range 256).map fun v => word v 0,
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
     w.children.flatMap (fun c => BytecodeClaim.toWords c.freshClaim),
@@ -142,16 +143,40 @@ def hOwn : List (List E) :=
 
 /-! ## A claim's cells -/
 
-/-- A claim's cells are two. -/
-theorem claimCells_length (c : Claim) : (digestCells c).length = 2 := rfl
+/-- A leanXMSS claim's cells as the honest prover pushes them (`honestPushes`' `xCells`). -/
+abbrev xCells (c : LeanXmssClaim) : List E := Hints.cellsOfBytes c.bytes
 
-/-- **A claim list's digest is its cells'.** -/
-theorem claimList_cells (l : List Claim) :
-    claimListDigest l = keccak256 (cellsBytes (l.flatMap digestCells)) := by
+/-- A leanSPHINCS claim's cells as the honest prover pushes them (`honestPushes`' `sCells`). -/
+abbrev sCells (c : LeanSphincsClaim) : List E := Hints.cellsOfBytes c.bytes
+
+/-- **The pushed cells of a leanXMSS claim are its five cells.** -/
+theorem xCells_toClaim : xCells = (·.toClaim.toList) :=
+  funext fun c ↦ (LeanXmssClaim.toList_toClaim c).symm
+
+/-- **The pushed cells of a leanSPHINCS claim are its five cells.** -/
+theorem sCells_toClaim : sCells = (·.toClaim.toList) :=
+  funext fun c ↦ (LeanSphincsClaim.toList_toClaim c).symm
+
+/-- A claim's cells are five. -/
+theorem claimCells_length (c : Claim) : c.toList.length = 5 := by simp
+
+/-- **A claim list's digest is its cells'**, where a claim's bytes are its cells' under `f`. -/
+theorem claimList_cells {α : Type} {bytes : α → List UInt8} {f : α → Claim}
+    (hf : ∀ c, cellBytes (f c) = bytes c) (l : List α) :
+    claimListDigest bytes l = keccak256 (cellsBytes (l.flatMap fun c ↦ (f c).toList)) := by
   rw [claimListDigest, claimListPreimage, cellsBytes, List.flatMap_assoc]
-  refine congrArg (keccak256 <| l.flatMap ·) (funext fun c ↦ ?_)
-  rw [claimBytes, digestBytes_eq_cells]
-  rfl
+  exact congrArg (keccak256 <| l.flatMap ·) (funext fun c ↦ (hf c).symm)
+
+/-- **The leanXMSS list's digest is its cells'.** -/
+theorem xmssList_cells (l : List LeanXmssClaim) :
+    claimListDigest LeanXmssClaim.bytes l = keccak256 (cellsBytes (l.flatMap (·.toClaim.toList))) :=
+  claimList_cells LeanXmssClaim.cellBytes_toClaim l
+
+/-- **The leanSPHINCS list's digest is its cells'.** -/
+theorem sphincsList_cells (l : List LeanSphincsClaim) :
+    claimListDigest LeanSphincsClaim.bytes l =
+      keccak256 (cellsBytes (l.flatMap (·.toClaim.toList))) :=
+  claimList_cells LeanSphincsClaim.cellBytes_toClaim l
 
 end
 end LeanVM.Guest.B1.Main

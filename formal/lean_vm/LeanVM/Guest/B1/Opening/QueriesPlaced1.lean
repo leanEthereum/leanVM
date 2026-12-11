@@ -239,7 +239,7 @@ theorem PosOk.walk (H : PosOk rd R s cd n queries tabs cap flags link lo rounds 
         (oqWalkR s queryV linkV prevV tieV tabsV capV flagsV ld lo d0 pr A pad) := by
   have h8 : (2 : ℕ) ^ 8 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) hκ
   have htl := H.tie_lt
-  refine ⟨hat.addr_holds H.run, hat.walk_block hpd hl.free_eq H.q_lt ?_ ?_ ?_ H.wins htv htl
+  refine ⟨hat.addr_holds H.run, hat.walk_block hpd H.sibs_len H.q_lt ?_ ?_ ?_ H.wins htv htl
     (by show s.pd + 2 < 64; omega) (loadHolds_rdw hl (by show tie < 2 ^ κ; omega))
     (loadHolds_rdw hl (by show s.pd + 1 - tie < 2 ^ κ; omega)) htabs hcap hflags ?_
     (H.tieOk hl hκ hcd) ?_⟩
@@ -315,6 +315,24 @@ theorem foldVal_eq (hs : d.s.RowShape) (hb : d.s.base ≠ 1)
     unfold rowLen at hrow
     simp only [hb, ↓reduceIte] at hrow ⊢
     rw [getD_extRow _ _ (by omega), getD_extRow _ _ (by omega)]
+
+/-- The padding run a row emits. -/
+theorem pad_of_emit {σ : Val} (he : d.emit = true) (hv : d.Hv σ) :
+    σ (.n d.prV) = word 1 0 ∧ ∀ i < 4, σ (.n (d.prV + 1 + i)) = word 0 0 := by
+  have hk1 := d.k1_eq
+  have hkL := d.kL_eq
+  have hc := d.ch_eq
+  have hcv := d.ch_le_v
+  have hpl : d.padVals.length = 5 := by rw [padVals_length, he]; rfl
+  have hpr : d.prV = d.k1 := by simp only [prV, oqPr, he, ↓reduceIte]; rfl
+  refine ⟨?_, fun i hi => ?_⟩
+  · have := d.hv_of hv (i := d.k1 + 0) (by omega) (by omega)
+    rw [val_pad d he (by omega)] at this
+    simpa only [hpr, Nat.add_zero, List.getD_cons_zero] using this
+  · have := d.hv_of hv (i := d.k1 + (i + 1)) (by omega) (by omega)
+    rw [val_pad d he (by omega)] at this
+    rw [hpr, show d.k1 + 1 + i = d.k1 + (i + 1) by omega, this]
+    interval_cases i <;> rfl
 
 theorem rowLen_eq (hs : d.s.RowShape) : rowLen d.s.base d.s.folds = 2 * d.s.ncells := by
   rcases shape_nums hs with ⟨hb, hI, hn, -⟩ | ⟨hb, hI, hn, -⟩ <;>

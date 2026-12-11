@@ -179,7 +179,7 @@ fn subst_shared(e: &Expr, subs: &[(&str, &Expr)]) -> Option<Expr> {
             }
         }
         Expr::Call(f, args) => subst_list(args, subs).map(|args| Expr::Call(f.clone(), args)),
-        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::HeapBuf(_) | Expr::StackBuf(_) | Expr::Str(_) => None,
+        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::HeapBuf(_) | Expr::StackBuf(_) => None,
     }
 }
 

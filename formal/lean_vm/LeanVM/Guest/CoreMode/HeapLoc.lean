@@ -370,8 +370,7 @@ and the counters of `W`, `R`, `F`, `E`, `A`, `PF`, `Q`, `EQ`. At position `q`, s
 * **Branches.** An `ite` or a `match` pushes its frame (`branchFr`).
 
 At the entry (`entryOk`): id `0` no base, `n < 2^20 - 1`, no `W` row `NONE` (`tabsOk`), the products, the
-preconditions' and entry runs' rows, the reads' keys, no token value (`HCert.wordOnly`: every atom of the pass's
-kind). At the end (`walkOk`): the arm ends all used, the walk at
+preconditions' and entry runs' rows, the reads' keys. At the end (`walkOk`): the arm ends all used, the walk at
 `exit`, the frames left popped at `exit` with their joins, the stream used up, and the counters at the tables' counts.
 
 ## Pieces
@@ -2647,12 +2646,11 @@ def keysGo (T : Tabs) : List (ℕ × List (ℕ × ℕ × Wit)) → ℕ → ℕ �
   fun l => List.rec (motive := fun _ => ℕ → ℕ → Bool) (fun _ _ => true)
     (fun r _ ih i lo => Nat.ble lo r.1 && Nat.beq (lane T.K i) r.1 && ih (i + 1) (r.1 + 1)) l
 
-/-- **The tables' entry checks** (`tabsOk`), the products, the preconditions' and entry runs' rows, the reads' keys, a
-word's pass with no token value (`HCert.wordOnly`). -/
+/-- **The tables' entry checks** (`tabsOk`), the products, the preconditions' and entry runs' rows, the reads' keys. -/
 def entryOk (T : Tabs) (n m : ℕ) (H : HCert) : Bool :=
   tabsOk T n && prodsOk T && preOk T m H.sig.pre && preROk T m H.sig.ghosts H.sig.preR &&
     prePOk T m H.sig.ghosts H.sig.preP && preQOk T m H.sig.ghosts H.sig.prePR && preQROk T H.sig.prePR &&
-    Nat.beq T.nK H.reads.length && keysGo T H.reads 0 0 && H.wordOnly
+    Nat.beq T.nK H.reads.length && keysGo T H.reads 0 0
 
 /-- A loop helper's tail (`term = [(.val 0, ei)]`, the body ending `callIf _ _ (i' :: _)` then `ret []`): `i'`'s
 number and the end `ei`. -/

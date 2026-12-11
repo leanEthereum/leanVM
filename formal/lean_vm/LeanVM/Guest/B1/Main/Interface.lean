@@ -16,6 +16,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.CoreData
 public import Statement.LeanVmGuest
+public import LeanVM.Guest.ClaimCells
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.B1.VerifySub.Interface
@@ -46,8 +47,8 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 **The decoders** read `main`'s valuation and the memory:
 * `decIv σ`: the IV `fiat_shamir_iv`;
 * `decStmt σ rd`: the claims of the declared prefixes of the leanXMSS and leanSPHINCS tables, a
-  slot's two cells its digest (`claimAt`), the DA digest at the slot `da_pick` of `da_digests`,
-  the deferred claim at `defer_stmt`;
+  slot's five cells (`claimAt`) read as a key and a message (`xmssAt`, `sphincsAt`), the DA digest
+  at the slot `da_pick` of `da_digests`, the deferred claim at `defer_stmt`;
 * the children (child `c`'s statement read off the coverage table: its claims are the slots whose
   marks lie in its segment from its base `written[c]`, by slot for a gap-walked list, else by
   mark, `kidStmt`; its fresh claim at `child_fresh · g^(24c)`; its proof `wV` at its
@@ -138,13 +139,13 @@ def VerifySubOut (bytecode : List K) (rd : Reader) (args : List E) (π : Proof) 
       ReadsAt rd out (BytecodeClaim.toWords fresh) ∧ verifyDeferred bytecode iv pi fresh π = true
 
 /-- **`verify_sub`'s statement, its proof named by `piOf`**: on a memory image of at most `2^32`
-words read through a table reader (`rd.free = false`) of at most `2^30` rows, under a call relation
+words, under a call relation
 that unfolds at `V` and lies below `coreProgram.Rel`, a run of its body whose arguments hold the
 exponent tables returns nothing, and its proof `piOf rd σ V` is accepted for the public input and
 the IV of its arguments. -/
 def SubSoundW (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof) : Prop :=
   bytecode.length = 2 ^ bytecodeVars → ∀ {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → ∀ (rd : Reader),
-    rd.read = L.read → rd.free = false → rd.rows ≤ 2 ^ 30 →
+    rd = L.read →
     ∀ (C : CallRel) (V : FrameMap), UnfoldsV rd C V → CallRel.Le C (coreProgram.Rel rd) →
       ∀ (σ : Val) (rets : List E),
         Stmt.HoldsList C rd σ (Fn.body fn% «verify_sub») False (fun rs ↦ rs = rets) →
@@ -161,9 +162,18 @@ def SubSoundW (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof)
 `da_digests`, `child_pi`, `child_fresh`, `child_carried`, `written`, `defer_stmt`; the direct DA
 check's words `root_0`, `root_1`, `z`; `da_pick`; the window tables `s61.e.s0#1`. -/
 
-/-- The claim of slot `s` of the table at `p`: the digest of its two cells at `p · g^(2s)`. -/
+/-- The five cells of slot `s` of the table at `p`, from `p · g^(5s)`. -/
 noncomputable def claimAt (rd : Reader) (p : E) (s : ℕ) : Claim :=
-  digestOfCells (cellAt rd p (2 * s)) (cellAt rd p (2 * s + 1))
+  Vector.ofFn fun i ↦ cellAt rd p (5 * s + i)
+
+/-- The leanXMSS claim of slot `s` of the table at `p`: its five cells read as a key and a
+message. -/
+noncomputable def xmssAt (rd : Reader) (p : E) (s : ℕ) : LeanXmssClaim :=
+  LeanXmssClaim.ofClaim (claimAt rd p s)
+
+/-- The leanSPHINCS claim of slot `s` of the table at `p`. -/
+noncomputable def sphincsAt (rd : Reader) (p : E) (s : ℕ) : LeanSphincsClaim :=
+  LeanSphincsClaim.ofClaim (claimAt rd p s)
 
 /-- The mark in coverage slot `s`, as a log. -/
 noncomputable def markOf (rd : Reader) (σ : Val) (s : ℕ) : ℕ := gLog (cellAt rd (σ (.n (val% «main» "cover"))) s)
@@ -209,8 +219,8 @@ noncomputable def kidStmt (rd : Reader) (σ : Val) (c : ℕ) : NodeStatement :=
   let a := countOf rd σ c
   let b := countOf rd σ (c + 1)
   let nx := segCount rd σ 0 (lxSlots σ) a b
-  ⟨⟨(kidSlots rd σ 0 (lxSlots σ) a b).map (claimAt rd (σ (.n (val% «main» "lx_table")))),
-    (kidSlots rd σ (lxSlots σ) (lsSlots σ) (a + nx) b).map (claimAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
+  ⟨⟨(kidSlots rd σ 0 (lxSlots σ) a b).map (xmssAt rd (σ (.n (val% «main» "lx_table")))),
+    (kidSlots rd σ (lxSlots σ) (lsSlots σ) (a + nx) b).map (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
     daDigestAt rd σ c⟩,
    deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩
 
@@ -231,8 +241,8 @@ def decIv (σ : Val) : Digest256 := digestOfCells (σ (.n (val% «main» "fiat_s
 /-- **The statement**: the declared claims at the leanXMSS and leanSPHINCS tables, the DA digest
 at the slot `da_pick` of `da_digests`, the deferred claim at `defer_stmt`. -/
 noncomputable def decStmt (σ : Val) (rd : Reader) : NodeStatement :=
-  ⟨⟨(List.range (gLog (σ (.n (val% «main» "meta[0]"))))).map (claimAt rd (σ (.n (val% «main» "lx_table")))),
-    (List.range (gLog (σ (.n (val% «main» "meta[3]"))))).map (claimAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
+  ⟨⟨(List.range (gLog (σ (.n (val% «main» "meta[0]"))))).map (xmssAt rd (σ (.n (val% «main» "lx_table")))),
+    (List.range (gLog (σ (.n (val% «main» "meta[3]"))))).map (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
     daDigestAt rd σ (gLog (σ (.n (val% «main» "da_pick"))))⟩,
    deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24)⟩
 
@@ -245,15 +255,20 @@ noncomputable def nDirect (σ : Val) : ℕ := gLog (σ (.n (val% «main» "meta[
 noncomputable def dvClaim (σ : Val) : DaClaim :=
   ⟨digestOfCells (σ (.n (val% «main» "root_0"))) (σ (.n (val% «main» "root_1"))), σ (.n (val% «main» "z"))⟩
 
-/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`. -/
+/-- `main`'s window table `tabs = g_squares · g^WIN_TAB_AT` (`exponent_tables`' bit windows), which
+the compiler computes again at each of its uses. -/
+def tabsW (σ : Val) : E := σ (.n (val% «main» "g_squares")) * word 133823759239872512 0
+
+/-- `main_loop2`'s arguments after its counter: `n_raw_x`, `lx_slots`, `cover`, `lx_table`, `tabs`. -/
 def l2Args (σ : Val) : List E :=
-  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table"))]
+  [σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lx_slots_g")), σ (.n (val% «main» "cover")), σ (.n (val% «main» "lx_table")),
+    tabsW σ]
 
 /-- `main_loop3`'s arguments after its counter: `n_raw_s`, `lean_sphincs_slots`, `sp_cover`,
-`n_raw_x`, `lean_sphincs_table`, `byte_bits`. -/
+`n_raw_x`, `lean_sphincs_table`, `tabs`. -/
 def l3Args (σ : Val) : List E :=
   [σ (.n (val% «main» "meta[5]")), σ (.n (val% «main» "lean_sphincs_slots_g")), σ (.n (val% «main» "sp_cover")),
-    σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), σ (.n (val% «main» "byte_bits"))]
+    σ (.n (val% «main» "meta[2]")), σ (.n (val% «main» "lean_sphincs_table")), tabsW σ]
 
 /-! ## The functions, found -/
 

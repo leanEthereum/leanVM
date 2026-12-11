@@ -165,6 +165,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   obtain ⟨q, stq, t, hpre, hop, ht1, ht2, hclaim⟩ := accept_deferred hvd
   have hpre0 := hpre
   unfold flatPre at hpre
+  -- the announced sizes
   obtain ⟨ls, st1, hA, h⟩ := runId_bind_some hpre
   obtain ⟨L, r⟩ := ls
   obtain ⟨logMem, rowsN, hsA, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, -, hst30⟩ :=
@@ -178,51 +179,58 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   have hann : Verifier.announcedLayoutAndRate bytecode c.proof = some (L, r) :=
     child_announced hvd hA
   have hmu20 : 20 ≤ L.stackLog := hmu L r hann
+  -- the stack's root
   obtain ⟨u, st2, hB, h⟩ := runId_bind_some h
   obtain ⟨x0, x1, hsB, -, hspB, hrB, hoB⟩ := commitStack_runId hB
   have hg2 : st2.sponge.ground = none := by
     rw [hspB, absorb_ground, absorb_ground]; exact hg1
-  have hc2 : ((Tables.fsOfT st1.sponge).absorb x0 dsObserve).absorb x1 dsObserve =
-      Tables.fsOfT st2.sponge := by
+  have hc2 : (((Tables.fsOfT st1.sponge).absorb x0 dsObserve).absorb x1 dsObserve).Carries st2.sponge := by
     have := carries_absorb (carries_absorb (carries_fsOfT hg1) x0 dsObserve) x1 dsObserve
-    rw [← hspB] at this
-    exact fs_eq_of_carries this
+    rwa [← hspB] at this
+  -- the out-of-domain sample
   obtain ⟨ood, st3, hC, h⟩ := runId_bind_some h
   obtain ⟨xsO, hxsO, hO3, hR3, hg3, runO⟩ :=
     seg_runsTo (noCommit_readOod _) (endsAny_readOod _).clear hg2 hC
+  -- the bus's depth
   obtain ⟨hdepth, h⟩ := runId_require_bind h
+  -- the bus's challenges
   obtain ⟨wb, st4, hD, h⟩ := runId_bind_some h
   obtain ⟨xsB, hxsB, hO4, hR4, hg4, runB⟩ :=
     seg_runsTo (noCommit_busChallenges _) (endsAny_busChallenges _).clear hg3 hD
+  -- the bus's GKR
   obtain ⟨rG, st5, hE, h⟩ := runId_bind_some h
   obtain ⟨xsG, hxsG, hO5, hR5, hg5, runG⟩ :=
     seg_runsTo (noCommit_gkrPhase _) (endsClear_gkrPhase _) hg4 hE
+  -- the tables
   obtain ⟨bc, st6, hF, h⟩ := runId_bind_some h
   obtain ⟨bus, claims⟩ := bc
   obtain ⟨xsT, hxsT, hO6, hR6, hg6, runT⟩ :=
     seg_runsTo (noCommit_tablesSeg _ _ _ _ _ _) (endsAny_tablesSeg _ _ _ _ _ _ _).clear hg5 hF
+  -- the Keccak reduction
   obtain ⟨kc, st7, hG, h⟩ := runId_bind_some h
   obtain ⟨xsK, hxsK, hO7, hR7, hg7, runK⟩ :=
     seg_runsTo (noCommit_keccakPhaseClaims _ _) (endsAny_keccakPhaseClaims _ _).clear hg6 hG
+  -- the claims' batch and the reduction
   unfold keccakPhaseClaims at hG
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq] at hG
   obtain ⟨-, hG⟩ := runId_require_bind hG
-  obtain ⟨sh, stSh, hSh, hG⟩ := runId_bind_some hG
-  obtain ⟨xsSh, hxsSh, -, -, hgSh, runSh⟩ :=
-    seg_runsTo (noCommit_verifyShift _ _ _ _) (endsAny_verifyShift _ _ _ _).clear hg6 hSh
-  obtain ⟨i1, o1, n1⟩ := sh
+  obtain ⟨kcw, stKc, hKc, hG⟩ := runId_bind_some hG
+  obtain ⟨xsKc, hxsKc, -, -, hgKc, runKc⟩ :=
+    seg_runsTo (noCommit_keccakClaims _ _) (endsAny_keccakClaims _ _).clear hg6 hKc
+  obtain ⟨o1, i1⟩ := kcw
   obtain ⟨kp, stKk, hKk, hG⟩ := runId_bind_some hG
   obtain ⟨xsKk, hxsKk, -, -, -, runKk⟩ :=
-    seg_runsTo (noCommit_verifyKeccak _ _ _ _) (endsAny_verifyKeccak _ _ _ _).clear hgSh hKk
+    seg_runsTo (noCommit_verifyKeccak _ _ _ _) (endsAny_verifyKeccak _ _ _ _).clear hgKc hKk
   obtain ⟨pt, sl⟩ := kp
   obtain ⟨hkc, hst7⟩ := runId_ret_inv hG
   subst hst7
   have e : (pt, sl) = (kc.2.1, kc.2.2) := by rw [hkc]
   rw [e] at runKk
-  have hxsK2 : xsK = xsSh ++ xsKk := by
+  have hxsK2 : xsK = xsKc ++ xsKk := by
     have e := hxsK
-    rw [hxsSh, hxsKk, ← List.append_assoc] at e
+    rw [hxsKc, hxsKk, ← List.append_assoc] at e
     exact (List.append_cancel_right e).symm
+  -- the ring switch
   obtain ⟨rs, st8, hH, h⟩ := runId_bind_some h
   obtain ⟨xsR, hxsR, hO8, hR8, hg8, runR⟩ :=
     seg_runsTo (noCommit_ringSwitch _ _) (endsAny_ringSwitch _ _).clear hg7 hH
@@ -230,6 +238,7 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
   subst q
   subst stq
   simp only at hclaim
+  -- the stacked opening
   simp only at hop
   obtain ⟨hcl, w, hW, hacc⟩ := opening_run hop
   set s7 := Tables.fsOfT st8.sponge with hs7
@@ -285,9 +294,9 @@ theorem child_segments_steps {bytecode : List K} (hbl : bytecode.length = 2 ^ 23
     exact hb
   refine ⟨⟨logMem, rowsN, r, L, hL, hlm1, h30, hrowsL, hrows30, hr1, hr4, hmu20, hst30,
     Tables.fsOfT st1.sponge, runS, x0, x1, _, rfl, xsO, ood, Tables.fsOfT st3.sponge,
-    hc2 ▸ runO, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
-    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsSh, _, _, runSh, xsKk, runKk, hxsK2, xsR, rs, s7,
-    runR, hcl, stream8, w, _, _,
+    runO.congr_start hc2.1.symm hc2.2.1.symm, hdepth, xsB, wb, _, runB, xsG, rG, _, runG, xsT, bus, claims, _,
+    RunsTo.tablesSeg_claimed runT hclaim, xsK, kc, _, runK, by rw [hkc], xsKc, _, _, runKc, xsKk, runKk, hxsK2, xsR, rs,
+    s7, runR, hcl, stream8, w, _, _,
     runW,
     agreeW, hacc, ?_, hann, childRead_isSome hvd⟩, hsteps⟩
   have h0 : Coverage.childStream bytecode iv c =

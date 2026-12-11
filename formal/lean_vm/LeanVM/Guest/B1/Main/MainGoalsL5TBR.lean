@@ -33,7 +33,7 @@ import Mathlib.Tactic.NormNum
 within `l5ChainB`, the callees `CompleteAtDTBR`. `VerifySubGoalsTBR`, `ChildListGoalsTBR`: each child's
 `verify_sub` call and claim lists' digests so; `mainGoalL5TBR`: the loop from the counter `0` with them.
 `L5NodeD`, `L5FromD`, `l5_stepAtTBRD`: the same with a predicate on each statement digest's tree, implied by its
-digest of the child's statement (`StatementDigestOut`).
+digest of the child's statement (`MeaningStatementDigest`).
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -96,7 +96,7 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
     {Bt Bv Bx Bs : ℕ} {Lin : Layout} {W D Pi Cr nk c : ℕ}
     {lxt cover lxs lst spc lss s0 s1 gsq cfresh : E} {k : KidH} {Px Ps Pd Pv Tt : Reader → Tree → Prop}
     (hPd : ∀ rd t args rets, t.name = fn_idx% «statement_digest» → t.Valid coreProgram rd args rets →
-      StatementDigestOut rd args rets → Pd rd t)
+      MeaningStatementDigest rd args rets → Pd rd t)
     (hnk : nk < 2 ^ 34) (hc : c + 1 ≤ nk)
     (hk : KidOkC fs cert Lin W D Pi Cr lxt cover lxs lst spc lss s0 s1 gsq cfresh c k)
     (htail : c + 1 < nk → CompleteAtLR fs cert 23 fn_idx% «main_loop4» Lin
@@ -130,9 +130,9 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
         cfresh * gen ^ (24 * c)], Lin, Returns []⟩]
   have ksd := statement_completeAtB fs cert (κ := 23) (Lin := Lin)
       (args := [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2, gen ^ Cr * gen ^ (24 * c)])
-      (rets := [(k.pi s0 s1).1, (k.pi s0 s1).2]) SB hSD fun rd hf hm => by
+      (rets := [(k.pi s0 s1).1, (k.pi s0 s1).2]) SB hSD fun rd hm => by
     obtain ⟨-, -, -, -, -, -, hdef⟩ := hk.mem rd hm
-    exact ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, HashR.free hf _ _⟩
+    exact ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, rfl⟩
   have ksdD : CompleteAtDTBR fs cert 23 fn_idx% «statement_digest» Lin
       [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2, gen ^ Cr * gen ^ (24 * c)]
       (Returns [(k.pi s0 s1).1, (k.pi s0 s1).2]) Pd (SB fn_idx% «statement_digest») :=
@@ -453,8 +453,8 @@ theorem mainGoalL5TBR (SB : FnId → ℕ)
   intro hnc
   have hnc16 := hl.children_le_sixteen
   have h := l5_completeAtTBR fs cert SB hSD (Bv := Bv) (Bxs := Bxs) (Bss := Bss)
-    (Lin := hLmain fs fp iv s w) (W := hP fs fp iv s w 8) (D := hP fs fp iv s w 4)
-    (Pi := hP fs fp iv s w 5) (Cr := hP fs fp iv s w 7) (nk := w.children.length)
+    (Lin := hLmain fs fp iv s w) (W := hP fs fp iv s w 7) (D := hP fs fp iv s w 3)
+    (Pi := hP fs fp iv s w 4) (Cr := hP fs fp iv s w 6) (nk := w.children.length)
     (kid := hKid s w) (Pxs := Pxs) (Pss := Pss) (Pvs := Pvs) (by omega)
     (fun c hc => kidOk cert hbl hrel hl hV.goals
       (((hX c hc).1.toDTB (T' := fun _ => True) fun _ _ _ => trivial).toDT.toD)

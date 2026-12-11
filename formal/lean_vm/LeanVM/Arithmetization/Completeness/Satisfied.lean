@@ -31,9 +31,9 @@ bytecode pair the rows are the reads of one list of skeletons, numbered by the c
 (`Completeness.Bus`), so `chain_balance` (`Completeness.Balance`) balances them against the blocks'
 seeds and finalizes; the six tables hold the rows in another order than the list, which is a
 permutation (`regroup_perm`). The state pair is the hypothesis `hstate` regrouped the same way.
-The `JUMP` and `KECCAK` tables are the components with constraints: the `JUMP` residuals hold of
-the honest witnesses (`flags_complete`), the `KECCAK` constraints of a bound row
-(`keccak_holds_of`).
+The `JUMP` table is the one component with constraints, and its two residuals hold of the honest
+witnesses (`flags_complete`). The `KECCAK` table is valid row by row: each row's words are its
+lanes' (`keccakRowOf_valid`).
 
 ## Wrong readings excluded
 
@@ -69,9 +69,9 @@ theorem opRows_sends {κ : ℕ} {prog : LeanIsaProgram} (img : MemoryImage κ) (
     (chanOf n ((opRows img R op).flatMap
         (fun row ↦ rowSends (opComponent op) (Environment.fromArray row data)))).Perm
       (chanOf n ((R.filter fun r ↦ r.sk.ins.opcode = op).flatMap (PRow.sends img))) := by
-  rw [opRows, List.flatMap_map, chanOf_flatMap, chanOf_flatMap, opPRows]
-  refine (List.Perm.flatMap_left _ fun r hr ↦ ?_).trans ((opOrder_perm op _).flatMap_right _)
-  obtain ⟨hr1, hr2⟩ := List.mem_filter.mp ((opOrder_perm op _).mem_iff.mp hr)
+  rw [opRows, List.flatMap_map, chanOf_flatMap, chanOf_flatMap]
+  refine List.Perm.flatMap_left _ fun r hr ↦ ?_
+  obtain ⟨hr1, hr2⟩ := List.mem_filter.mp hr
   simp only [decide_eq_true_eq] at hr2
   subst hr2
   exact PRow.rowSends_raw (hR r hr1) data n
@@ -447,66 +447,11 @@ theorem jumpRaw_constraints (r : JumpRow K) (w b : K) (h1 : b + r.vcond * w = 0)
       (Environment.fromArray (jumpRaw r w b) data) :=
   (jumpRaw_constraints_iff r w b data).mpr ⟨h1, h2⟩
 
-/-- The `KECCAK` row circuit's constraints hold of a row whose capacity lanes are the previous
-row's under a sponge link, zero otherwise, and whose left node's lane `7` carries the previous
-piece. -/
-theorem keccak_constraints_hold (x : Var KeccakRow K) (env : Environment K) (n : ℕ)
-    (r : KeccakRow K) (hx : eval env x = r)
-    (hcap : ∀ l (h : 17 ≤ l) (h' : l < 25),
-      r.lin[l] + (r.inw[5] + r.inw[6]) * r.prev[l] = 0)
-    (hnl : r.inw[10] * (r.inw[31] + r.prev[25]) = 0) :
-    ((keccakTable.main x).operations n).ConstraintsHold env := by
-  subst hx
-  obtain ⟨pc, fp, F, fill1, om, orun, ob8, otok, oout, imm, fill0, lin, out, prev, idx, inw, cnt,
-    rbc⟩ := x
-  simp only [circuit_norm, keccakTable, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg]
-  intro e he
-  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · have h := hcap 17 (by omega) (by omega)
-    simp only [circuit_norm, Vector.getElem_map] at h
-    simpa [Expression.eval] using h
-  · have h := hcap 18 (by omega) (by omega)
-    simp only [circuit_norm, Vector.getElem_map] at h
-    simpa [Expression.eval] using h
-  · have h := hcap 19 (by omega) (by omega)
-    simp only [circuit_norm, Vector.getElem_map] at h
-    simpa [Expression.eval] using h
-  · have h := hcap 20 (by omega) (by omega)
-    simp only [circuit_norm, Vector.getElem_map] at h
-    simpa [Expression.eval] using h
-  · have h := hcap 21 (by omega) (by omega)
-    simp only [circuit_norm, Vector.getElem_map] at h
-    simpa [Expression.eval] using h
-  · have h := hcap 22 (by omega) (by omega)
-    simp only [circuit_norm, Vector.getElem_map] at h
-    simpa [Expression.eval] using h
-  · have h := hcap 23 (by omega) (by omega)
-    simp only [circuit_norm, Vector.getElem_map] at h
-    simpa [Expression.eval] using h
-  · have h := hcap 24 (by omega) (by omega)
-    simp only [circuit_norm, Vector.getElem_map] at h
-    simpa [Expression.eval] using h
-  · simp only [circuit_norm, Vector.getElem_map] at hnl
-    simpa [Expression.eval] using hnl
-
-/-- A valid, bound `KECCAK` row satisfies the table's constraints. -/
-theorem keccak_constraints_of_bound {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
-    (hv : KeccakRowValid r) (hb : KeccakBound mem r) (data : ProverData K) :
-    (opcodeComponent keccakTable).operations.ConstraintsHold
-      (Environment.fromArray (rawRow r) data) := by
-  rw [Component.constraintsHold_iff]
-  obtain ⟨pc, fp, F, fill1, om, orun, ob8, otok, oout, imm, fill0, L, O, P, idx, W, cnt, rbc⟩ := r
-  obtain ⟨k17, k18, k19, k20, k21, k22, k23, k24, knl, -⟩ := keccak_holds_of hv hb
-  refine keccak_constraints_hold _ _ _ _ (eval_rowVar _ data) (fun l h h' ↦ ?_) knl
-  obtain rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl :
-      l = 17 ∨ l = 18 ∨ l = 19 ∨ l = 20 ∨ l = 21 ∨ l = 22 ∨ l = 23 ∨ l = 24 := by omega
-  exacts [k17, k18, k19, k20, k21, k22, k23, k24]
-
-/-- **Every table of the witness satisfies its constraints**: the `JUMP` table's rows carry the
-honest inverse and indicator, and the `KECCAK` table's rows are bound. -/
+/-- **Every table of the witness satisfies its constraints**: only the `JUMP` table asserts
+anything, and its rows carry the honest inverse and indicator. -/
 theorem skelWitness_constraints (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
     (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
-    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) (hS : ∀ sk ∈ S, SkelOk prog img sk) :
+    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) :
     (skelWitness prog input img S hκ hrows).Constraints := by
   intro t ht row hrow
   obtain ⟨t₀, ht₀, hc, htab⟩ := mem_skelWitness_tables ht
@@ -519,7 +464,7 @@ theorem skelWitness_constraints (prog : LeanIsaProgram) (input : PublicInput) {�
   · exact mul_constraints _
   · exact set_constraints _
   · exact deref_constraints _
-  · obtain ⟨⟨⟨pc, fp, ins, p, prev, v⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hrow
+  · obtain ⟨⟨⟨pc, fp, ins⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hrow
     have h := (List.mem_filter.mp hr).2
     simp only [decide_eq_true_eq] at h
     cases ins with
@@ -529,17 +474,7 @@ theorem skelWitness_constraints (prog : LeanIsaProgram) (input : PublicInput) {�
         (if (img.limbsAt (fp * oc))[0] = 0 then 0 else ((img.limbsAt (fp * oc))[0])⁻¹)
         (if (img.limbsAt (fp * oc))[0] = 0 then 0 else 1) h1 h2 _
     | _ => simp [LeanIsaInstruction.opcode] at h
-  · obtain ⟨r, hr, rfl⟩ := List.mem_map.mp hrow
-    obtain ⟨hr1, hr2⟩ := List.mem_filter.mp ((opOrder_perm .keccak _).mem_iff.mp hr)
-    simp only [decide_eq_true_eq] at hr2
-    obtain ⟨hf, -, hk⟩ := hS _ (mem_mkRows_sk hr1)
-    obtain ⟨⟨pc, fp, ins, p, prev, v⟩, exps, bc⟩ := r
-    cases ins with
-    | keccak om orun ob8 otok oout imm f =>
-      obtain ⟨out, hrow⟩ := hk rfl
-      exact keccak_constraints_of_bound (keccakRowOf_valid ..) (keccakRowOf_bound hf hrow _ _).1
-        data
-    | _ => simp [LeanIsaInstruction.opcode] at hr2
+  · exact keccak_constraints _
   · exact mem_constraints κ _
   · exact bytecode_constraints prog _
 
@@ -577,7 +512,7 @@ theorem PRow.sends_counts_ne_zero {κ : ℕ} (img : MemoryImage κ) (r : PRow) :
   · -- A cancelled pair's count is `1`.
     have hcnt : ∀ x ∈ skipsOf img r.sk r.cnt, x.2.1 = 1 := by
       intro x hx
-      obtain ⟨⟨pc, fp, ins, p, prev, v⟩, exps, bc⟩ := r
+      obtain ⟨⟨pc, fp, ins⟩, exps, bc⟩ := r
       cases ins <;> simp only [skipsOf, List.not_mem_nil] at hx
       obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
       rfl
@@ -666,8 +601,7 @@ theorem skelWitness_caps (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ
     obtain ⟨t₀, ht₀, -, htab⟩ := mem_skelWitness_tables ht
     rw [htab]
     have hop : ∀ op, (opRows img (skelRows img S) op).length ≤ 2 ^ maxLogRows := fun op ↦ by
-      rw [opRows, List.length_map, opPRows, (opOrder_perm op _).length_eq, skelRows,
-        length_filter_mkRows]
+      rw [opRows, List.length_map, skelRows, length_filter_mkRows]
       exact hrows op
     simp only [skelTables, List.mem_cons, List.not_mem_nil, or_false] at ht₀
     rcases ht₀ with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -684,6 +618,31 @@ theorem skelWitness_caps (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ
       rw [bcBlockRaw, List.length_ofFn]
       exact Nat.pow_le_pow_right (by norm_num) (prog.logSize_le.trans (by decide))
 
+/-! ## The `KECCAK` table -/
+
+/-- **The witness's `KECCAK` table is valid**: each row is a skeleton's `keccakRowOf`, whose words
+are its lanes'. -/
+theorem skelWitness_keccakTableValid (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
+    (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
+    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) :
+    KeccakTableValid (skelWitness prog input img S hκ hrows) := by
+  intro p hp
+  have hmem := List.getElem_mem hp
+  generalize (keccakRows (skelWitness prog input img S hκ hrows))[p] = row at hmem ⊢
+  have e : keccakRows (skelWitness prog input img S hκ hrows) =
+      opRows img (skelRows img S) .keccak := by
+    rw [keccakRows, skelWitness_tableAt_table prog input img S hκ hrows 5]
+    rfl
+  rw [e] at hmem
+  obtain ⟨⟨⟨pc, fp, ins⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hmem
+  have h := (List.mem_filter.mp hr).2
+  simp only [decide_eq_true_eq] at h
+  cases ins with
+  | keccak om otail ob8 ocap oout ox f =>
+    simp only [PRow.raw, rowOf, rawRow, keccakRowAt_toElements]
+    exact keccakRowOf_valid ..
+  | _ => simp [LeanIsaInstruction.opcode] at h
+
 /-! ## The witness satisfies the statement -/
 
 /-- The messages the witness sends on a channel, up to order. -/
@@ -699,8 +658,8 @@ theorem messagesOn_skelWitness (prog : LeanIsaProgram) (input : PublicInput) {κ
 /-- **The witness of a list of skeletons satisfies the constraint statement.** When the skeletons
 `S` are sound for the program and the image, their state pulls and pushes balance with the
 initial and final states, every table has at most `2^maxLogRows` rows, the memory log-size is in
-the window, the image has the two public words and the `KECCAK` table is valid,
-`skelWitness prog input img S hκ hrows` satisfies every conjunct of `SatisfiedBy`. -/
+the window and the image has the two public words, `skelWitness prog input img S hκ hrows`
+satisfies every conjunct of `SatisfiedBy`. -/
 theorem skelWitness_satisfiedBy (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
     (img : MemoryImage κ) (S : List Skel) (hκmin : minLogMem ≤ κ) (hκ : κ ≤ maxLogMem)
     (hS : ∀ sk ∈ S, SkelOk prog img sk)
@@ -708,8 +667,7 @@ theorem skelWitness_satisfiedBy (prog : LeanIsaProgram) (input : PublicInput) {�
       (#[prog.pcFinal, 1] :: S.map fun sk ↦ #[sk.pc, sk.fp]))
     (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows)
     (hw0 : img.read (addressOfIndex 0) = some input.word0)
-    (hw1 : img.read (addressOfIndex 1) = some input.word1)
-    (hkv : KeccakTableValid (skelWitness prog input img S hκ hrows)) :
+    (hw1 : img.read (addressOfIndex 1) = some input.word1) :
     SatisfiedBy prog input (skelWitness prog input img S hκ hrows) := by
   obtain ⟨hwa, hwb⟩ := skelWitness_words prog input img S hκ hrows hw0 hw1
   have hm := messagesOn_skelWitness prog input img S hκ hrows hS
@@ -719,13 +677,13 @@ theorem skelWitness_satisfiedBy (prog : LeanIsaProgram) (input : PublicInput) {�
     fun pull push h ↦ (hm push).trans (h.trans (hm pull).symm)
   exact
     { public_input_eq := rfl
-      constraints := skelWitness_constraints prog input img S hκ hrows hS
+      constraints := skelWitness_constraints prog input img S hκ hrows
       state_balanced := bal _ _ (state_pair_perm prog img S hstate)
       mem_balanced := bal _ _ (mem_pair_perm prog hκ img S hS)
       bytecode_balanced := bal _ _ (bc_pair_perm prog img S hS)
       counts_nonzero := skelWitness_counts_nonzero prog input img S hκ hrows hS
       caps := skelWitness_caps prog input img S hκmin hκ hrows
-      keccak_valid := hkv
+      keccak_valid := skelWitness_keccakTableValid prog input img S hκ hrows
       word0_eq := hwa
       word1_eq := hwb }
 

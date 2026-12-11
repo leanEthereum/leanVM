@@ -65,8 +65,6 @@ structure Env where
   /-- The memory and the frame. -/
   κ : ℕ
   L : MemoryImage κ
-  /-- The `KECCAK` table the walk reads (`rd`). -/
-  R : KeccakRows
   fp : K
   /-- The steps left at the function's entry: every state of the walk has at most these. -/
   Kb : ℕ
@@ -81,9 +79,6 @@ structure Env where
 /-- The valuation of the walk: every value is the word in its cell. -/
 noncomputable def Env.σ (E : Env) : Core.Val := valOf E.L E.fp (cellOf E.loc)
 
-/-- The reader of the walk: the memory and the `KECCAK` table `R` (`rdG`). -/
-noncomputable abbrev Env.rd (E : Env) : Core.Reader := rdG E.L E.R
-
 /-- The emitter's run of a statement, a block and a `match`'s arms in `E`'s parameters. -/
 noncomputable abbrev Env.S (E : Env) (s : Core.Stmt) (st : Emit.St) : Emit.St :=
   emitS E.X E.loc E.fs E.np s (chainOk s st)
@@ -96,8 +91,6 @@ structure EnvOk (E : Env) : Prop where
   main : E.X.main = true → E.fp = 1
   fetch : Fetches guestProgram E.X.entry E.code
   le : E.κ ≤ 32
-  /-- `E.R` is a `KECCAK` table of the memory, the one `E.rd` reads. -/
-  tbl : KeccakTable guestProgram E.L E.R
 
 /-! ## What an emitted instruction says -/
 
@@ -117,9 +110,9 @@ def ESem (E : Env) (pc : ℕ) : EInstr → Prop
   | .set o k => ∃ w, E.L.read (E.fp * addressOfIndex o) = some w ∧ ImmIs E.X w k
   | .deref o1 o2 o3 m => Guest.Holds E.L pc E.fp (.deref o1 o2 o3 m)
   | .slot x first d => Guest.Holds E.L pc E.fp (.deref x (E.X.tblBase + first) d .cell)
-  | .jump oc od of => (Exec.Atom.jump oc od of).Holds E.L E.rd E.fp
-  | .keccak m0 m1 m2 m3 m4 m5 r b8 tok out imm f =>
-    KeccakRowHolds E.L E.rd E.fp m0 m1 m2 m3 m4 m5 r b8 tok out imm f
+  | .jump oc od of => (Exec.Atom.jump oc od of).Holds E.L E.fp
+  | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 f =>
+    Guest.Holds E.L pc E.fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f)
   | .fail _ => False
 
 /-! ## The scope -/
@@ -288,12 +281,12 @@ simulates, the code agreeing with the state after it, the statement holds under 
 the run's arrival there gives. -/
 def StmtSim (E : Env) (Kn : Prop) (s : Core.Stmt) : Prop :=
   ∀ st k, Kn → Sim E st k → Agrees E (E.S s st) → ∀ N : Prop, (∀ k', Sim E (E.S s st) k' → N) →
-    HoldsQ E.Q E.CR E.rd E.σ s N E.kret
+    HoldsQ E.Q E.CR E.L.read E.σ s N E.kret
 
 /-- **A block's claim.** -/
 def BlockSim (E : Env) (Kn : Prop) (ss : List Core.Stmt) : Prop :=
   ∀ st k, Kn → Sim E st k → Agrees E (E.B ss st) → ∀ N : Prop, (∀ k', Sim E (E.B ss st) k' → N) →
-    HoldsListQ E.Q E.CR E.rd E.σ ss N E.kret
+    HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret
 
 /-! ## Growth -/
 
@@ -378,12 +371,6 @@ theorem keeps_wDerefL : ∀ (cs : List ℕ) (st : Emit.St), Keeps st (wDerefL cs
   | [], _ => ⟨rfl, rfl, rfl, rfl⟩
   | c :: cs, st => (keeps_wDeref c st).trans (keeps_wDerefL cs (wDeref c st))
 
-theorem keeps_kTok (f : LeanVM.Semantics.KeccakFlags) (t : ℕ) (st : Emit.St) : Keeps st (kTok f t st) := by
-  unfold kTok
-  cases f.linked
-  · exact ⟨rfl, rfl, rfl, rfl⟩
-  · exact keeps_rdC _ _
-
 theorem keeps_eff (i : EInstr) (st : Emit.St) : Keeps st (eff i st) := by
   cases i with
   | xor => exact keeps_wArith _ _ _ _
@@ -396,7 +383,7 @@ theorem keeps_eff (i : EInstr) (st : Emit.St) : Keeps st (eff i st) := by
     · exact keeps_rdC _ _
   | slot => exact (keeps_rdC _ _).trans (keeps_freshW _ _)
   | jump => exact ((keeps_rdC _ _).trans (keeps_rdC _ _)).trans (keeps_rdC _ _)
-  | keccak => exact ((keeps_rdL _ _).trans (keeps_kTok _ _ _)).trans (keeps_wDerefL _ _)
+  | keccak => exact (keeps_rdL _ _).trans (keeps_wDerefL _ _)
   | fail => exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem keeps_setAvail (c : ℕ) (i : EInstr) (st : Emit.St) : Keeps st (setAvail c i st) := ⟨rfl, rfl, rfl, rfl⟩
@@ -532,8 +519,8 @@ theorem grows_retCopies (one : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : Emit.S
     · exact ((grows_need _ _ st).trans (grows_put _ _)).trans (grows_retCopies one (o + 1) cs _)
     · exact grows_retCopies one (o + 1) cs _
 
-theorem grows_emitKeccak (msgs : List ℕ) (tok : ℕ) (outs : List ℕ) (imm : ℕ)
-    (f : LeanVM.Semantics.KeccakFlags) (st : Emit.St) : Grows st (emitKeccak msgs tok outs imm f st) := by
+theorem grows_emitKeccak (ins outs : List ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : Emit.St) :
+    Grows st (emitKeccak ins outs f st) := by
   unfold emitKeccak
   split
   · exact grows_cond (grows_put _ _) (grows_push _ _)
@@ -545,8 +532,7 @@ theorem keeps_destW (loc : Trie ℕ) (d : Core.Dest) (st : Emit.St) : Keeps st (
   · exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem keeps_hintW (loc : Trie ℕ) (h : Core.Hint) (st : Emit.St) : Keeps st (hintW loc h st) := by
-  cases h <;>
-    first | exact keeps_destW _ _ _ | exact keeps_freshL _ _ | exact keeps_freshW _ _ | exact ⟨rfl, rfl, rfl, rfl⟩
+  cases h <;> first | exact keeps_destW _ _ _ | exact keeps_freshL _ _ | exact keeps_freshW _ _
 
 theorem grows_fileFa (p fpc r0 : ℕ) (st : Emit.St) : Grows st (fileFa p fpc r0 st) := by
   unfold fileFa
@@ -578,7 +564,8 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | copy d s' =>
     simp only [emitAtom]
     cases Nat.beq (cellOf loc d) (cellOf loc s')
-    · exact ((grows_need _ _ _).trans (grows_put _ _)).trans (keeps_copyBnd _ _ _).grows
+    · cases Nat.beq s.form 2 <;>
+        exact ((grows_need _ _ _).trans (grows_put _ _)).trans (keeps_copyBnd _ _ _).grows
     · exact Grows.refl _
   | load d p off =>
     simp only [emitAtom]
@@ -598,7 +585,7 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | rangeCheck => exact ((((grows_put _ _).trans (grows_put _ _)).trans (grows_put _ _)).trans
       (keeps_setAvail _ _ _).grows).trans (keeps_fileRange _ _ _ _).grows
   | assertInK => exact (grows_need _ _ _).trans (grows_put _ _)
-  | keccak => exact grows_emitKeccak _ _ _ _ _ _
+  | keccak => exact grows_emitKeccak _ _ _ _
   | frameAddr p run =>
     simp only [emitAtom]
     split
@@ -922,7 +909,7 @@ theorem blockSim_cons {E : Env} {Kn : Prop} {s : Core.Stmt} {ss : List Core.Stmt
   intro st k hK hsim hag N hN
   have hag' : Agrees E (E.B ss (E.S s st)) := hag
   have hagS : Agrees E (E.S s st) := hag'.of_grows (grows_emitL _ _ _ _ ss _)
-  show HoldsQ E.Q E.CR E.rd E.σ s (HoldsListQ E.Q E.CR E.rd E.σ ss N E.kret) E.kret
+  show HoldsQ E.Q E.CR E.L.read E.σ s (HoldsListQ E.Q E.CR E.L.read E.σ ss N E.kret) E.kret
   exact hs st k hK hsim hagS _ (fun k' hk' ↦ hb (E.S s st) k' hK hk' hag' N hN)
 
 /-- **A block's claim from each statement's.** -/

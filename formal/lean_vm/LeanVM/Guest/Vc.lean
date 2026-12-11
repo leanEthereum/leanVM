@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.Core
+public import LeanVM.Guest.Value.KeccakLayout
+public import LeanVM.Guest.Word
 import Mathlib.Tactic.FinCases
 import Mathlib.Data.Fintype.Basic
 
@@ -163,7 +165,7 @@ def Atom.vars : Atom → List V
   | .assertEq a b | .assertInK a b => [a, b]
   | .assertNe x i p => [x, i, p]
   | .rangeCheck x y t1 t2 k => [x, y, t1, t2, k]
-  | .keccak msgs tok outs _ _ => msgs ++ tok :: outs
+  | .keccak ins outs _ => ins ++ outs
   | .frameAddr p run => p :: run
   | .hint _ => []
   | .touch t p => [p, t]
@@ -180,9 +182,8 @@ def Atom.rel (rd : Reader) : Atom → List E → Prop
   | .assertNe .., [x, i, p] => p = x * i ∧ p = 1
   | .rangeCheck .., [x, y, t1, t2, k] => LoadHolds rd x 0 t1 ∧ k = x * y ∧ LoadHolds rd y 0 t2
   | .assertInK .., [a, b] => IsInK a ∧ IsInK b
-  | .keccak msgs _ outs imm flags, ws => msgs.length = 9 ∧ outs.length ≤ 3 ∧ (rd.free = true ∨
-      ∃ p, p < rd.rows ∧ KeccakAt rd p (ws.take msgs.length) (ws.getD msgs.length 0)
-        (ws.drop (msgs.length + 1)) imm flags)
+  | .keccak ins outs flags, ws => ins.length = 17 ∧ outs.length = keccakOutCount flags ∧
+      KeccakHolds flags (ws.take ins.length) (ws.drop ins.length)
   | .frameAddr _ run, p :: ws => IsInK p ∧ ∀ (k : Nat) (_ : k < run.length) (w : E),
       rd (p.limb 0 * addressOfIndex k) = some w → w = ws.getD k 0
   | .hint _, _ => True
@@ -367,17 +368,10 @@ theorem reads_iff {ρ : Env} {vs : List V} {P : List E → Prop} {Q : Env → Pr
 theorem Atom.rel_map (rd : Reader) (σ : Val) (a : Atom) :
     a.rel rd (a.vars.map σ) ↔ a.Holds rd σ := by
   cases a with
-  | keccak msgs tok outs imm f =>
-    simp only [Atom.vars, List.map_append, List.map_cons, Atom.rel, Atom.Holds]
-    have hl : (msgs.map σ).length = msgs.length := List.length_map _
-    have ht : (msgs.map σ ++ σ tok :: outs.map σ).take msgs.length = msgs.map σ := by
-      rw [← hl, List.take_left' rfl]
-    have hd : (msgs.map σ ++ σ tok :: outs.map σ).drop (msgs.length + 1) = outs.map σ := by
-      rw [← hl, ← List.drop_drop, List.drop_left' rfl, List.drop_one, List.tail_cons]
-    have hg : (msgs.map σ ++ σ tok :: outs.map σ).getD msgs.length 0 = σ tok := by
-      rw [List.getD_eq_getElem?_getD, ← hl, List.getElem?_append_right (le_refl _), Nat.sub_self]
-      rfl
-    rw [ht, hd, hg]
+  | keccak ins outs f =>
+    simp only [Atom.vars, List.map_append, Atom.rel, Atom.Holds]
+    have hl : (ins.map σ).length = ins.length := List.length_map _
+    rw [← hl, List.take_left' rfl, List.drop_left' rfl]
   | frameAddr p run =>
     simp only [Atom.vars, List.map_cons, Atom.rel, Atom.Holds]
     refine and_congr_right fun _ => forall_congr' fun k => forall_congr' fun hk => ?_
@@ -464,11 +458,106 @@ end
 
 /-! ## A `KECCAK`'s relation
 
-A `KECCAK` atom's condition on a reader that is not free is its relation at some row `p` of the
-table (`Core.KeccakAt`), which the condition unfolds: its flags are the program's, so the written
-cells' equations are unconditional and each written cell's word is substituted, a function of the
-row's output `rd.out p`; the output itself is Keccak-f of the message plus what the row carries
-from `rd.prev p`, which a token names (`CoreKeccak`). -/
+A `KECCAK` atom's condition is its relation (`Core.KeccakHolds`). Its flags are the program's,
+`KeccakFlags.mk` of literal bits, whose fields `vc` reduces; the rules below then read its input,
+the state its thirteen state cells hold with both slots zero (`keccakHolds_plain`) or under `val`
+the state `valCells` hold (`keccakHolds_val`), and give each written cell's word as an equation
+(`keccakWrites_one`, `keccakWrites_two`, `keccakWrites_all`), so that `vc` substitutes it: a
+function of the cells read. A placed write stays an equation of bytes (`keccakWrites_placed`). -/
+
+/-- The thirteen state cells of a `KECCAK`, from the list of the words it reads (`0` past its end). -/
+def cells13 (ws : List E) (c : Fin 13) : E := ws.getD c.val 0
+
+section Keccak
+
+variable {f : KeccakFlags} {ins outs : List E} {O : KeccakState}
+
+/-- A zero slot word read as `word 0 0` is zero. -/
+theorem word_zero_eq_zero : (LeanVM.Guest.word 0 0 = 0) = True := eq_true rfl
+
+/-- The state cells of `cellsOf` are `cells13`. -/
+theorem stateCells_cellsOf (ws : List E) : Value.Keccak.stateCells (cellsOf ws) = cells13 ws := rfl
+
+/-- **A `KECCAK` without `val`**: both slots read zero, and the output is Keccak-f[1600] of the
+state its thirteen state cells hold. -/
+theorem keccakHolds_noVal (hv : f.val = false) :
+    KeccakHolds f ins outs ↔ (∀ k : Fin 4, ins.getD (13 + k) 0 = 0) ∧
+      KeccakWrites f (keccakF1600 (stateOfCells (cells13 ins) f.odd)) outs := by
+  unfold KeccakHolds
+  simp only [Value.Keccak.keccakInput_noVal hv, stateCells_cellsOf]
+  constructor
+  · rintro ⟨_, ⟨hz, rfl⟩, hw⟩
+    exact ⟨fun k ↦ hz k, hw⟩
+  · rintro ⟨hz, hw⟩
+    exact ⟨_, ⟨fun k ↦ hz k, rfl⟩, hw⟩
+
+/-- `keccakHolds_noVal` on the seventeen words read, for `vc`. -/
+theorem keccakHolds_plain (hv : f.val = false)
+    {a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 z0 z1 z2 z3 : E} :
+    KeccakHolds f [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, z0, z1, z2, z3] outs ↔
+      (z0 = 0 ∧ z1 = 0 ∧ z2 = 0 ∧ z3 = 0) ∧
+        KeccakWrites f (keccakF1600 (stateOfCells (cells13 [a0, a1, a2, a3, a4, a5, a6, a7, a8, a9,
+          a10, a11, a12]) f.odd)) outs := by
+  rw [keccakHolds_noVal hv]
+  refine and_congr ⟨fun h ↦ ⟨h 0, h 1, h 2, h 3⟩, fun ⟨h0, h1, h2, h3⟩ k ↦ ?_⟩ (Iff.of_eq rfl)
+  fin_cases k <;> assumption
+
+/-- **A `val` block**: its reads are `ValReads`, and the output is Keccak-f[1600] of the state
+`valCells` hold. -/
+theorem keccakHolds_val (hv : f.val = true) :
+    KeccakHolds f ins outs ↔ Value.Keccak.ValReads (cellsOf ins) ∧
+      KeccakWrites f (keccakF1600 (stateOfCells (Value.Keccak.valCells (cellsOf ins)) false)) outs := by
+  unfold KeccakHolds
+  simp only [Value.Keccak.keccakInput_val hv]
+  constructor
+  · rintro ⟨_, ⟨hr, rfl⟩, hw⟩
+    exact ⟨hr, hw⟩
+  · rintro ⟨hr, hw⟩
+    exact ⟨_, ⟨hr, rfl⟩, hw⟩
+
+/-- **One cell written**, without a placed write. -/
+theorem keccakWrites_one (hp : f.place = none) (hw : f.written = 1) {y : E} :
+    KeccakWrites f O [y] ↔ y = cellsOfState O f.outOdd 0 := by
+  rw [KeccakWrites, hp, hw]
+  constructor
+  · intro h; exact h 0 (by decide)
+  · intro h c hc
+    obtain rfl : c = 0 := Fin.ext (by omega)
+    exact h
+
+/-- **Two cells written**, without a placed write. -/
+theorem keccakWrites_two (hp : f.place = none) (hw : f.written = 2) {y0 y1 : E} :
+    KeccakWrites f O [y0, y1] ↔ y0 = cellsOfState O f.outOdd 0 ∧ y1 = cellsOfState O f.outOdd 1 := by
+  rw [KeccakWrites, hp, hw]
+  constructor
+  · intro h; exact ⟨h 0 (by decide), h 1 (by decide)⟩
+  · rintro ⟨h0, h1⟩ c hc
+    match c, hc with
+    | ⟨0, _⟩, _ => exact h0
+    | ⟨1, _⟩, _ => exact h1
+
+/-- **The state written**, all thirteen cells. -/
+theorem keccakWrites_all (hp : f.place = none) (hw : f.written = 13)
+    {y0 y1 y2 y3 y4 y5 y6 y7 y8 y9 y10 y11 y12 : E} :
+    KeccakWrites f O [y0, y1, y2, y3, y4, y5, y6, y7, y8, y9, y10, y11, y12] ↔
+      let F := cellsOfState O f.outOdd
+      y0 = F 0 ∧ y1 = F 1 ∧ y2 = F 2 ∧ y3 = F 3 ∧ y4 = F 4 ∧ y5 = F 5 ∧ y6 = F 6 ∧ y7 = F 7 ∧
+        y8 = F 8 ∧ y9 = F 9 ∧ y10 = F 10 ∧ y11 = F 11 ∧ y12 = F 12 := by
+  rw [KeccakWrites, hp, hw]
+  constructor
+  · intro h
+    exact ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide),
+      h 5 (by decide), h 6 (by decide), h 7 (by decide), h 8 (by decide), h 9 (by decide),
+      h 10 (by decide), h 11 (by decide), h 12 (by decide)⟩
+  · rintro ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ c _
+    fin_cases c <;> assumption
+
+/-- **A placed write**: the output's value at byte `2c` of the two cells. -/
+theorem keccakWrites_placed {c : Fin 8} (hp : f.place = some c) :
+    KeccakWrites f O outs ↔ placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue O := by
+  rw [KeccakWrites, hp]
+
+end Keccak
 
 /-- **A function's relation is its forward condition**: its parameters read from the empty
 environment are the arguments, and its body's condition holds, returning `rets`. -/

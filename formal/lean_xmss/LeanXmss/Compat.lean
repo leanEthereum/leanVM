@@ -6,7 +6,7 @@ public import Common.WithHash
 /-!
 # The hash inputs by name
 
-`Statement/LeanXmss.lean` states leanXMSS's tweakable hash (`thInput`, `th`). The proofs name the
+`Statement/LeanXmss.lean` states leanXMSS's tweakable hash (`hasherInput`, `th`). The proofs name the
 input `P || A || payload` of a tweakable hash at a hash domain's address.
 -/
 
@@ -18,16 +18,16 @@ open HashSig
 
 /-- The exact 22 address bytes of a hash domain. -/
 def tweakBytes (domain : HashDomain) : HashInput :=
-  addressBytes (hashDomainFields domain)
+  hashDomainAddress domain
 
 /-- The hash input `P || A || payload` of every tweakable hash call. -/
 def tweakableHashInput (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) : HashInput :=
   littleEndianBytes 18 parameter ++ tweakBytes domain ++ payload
 
-theorem thInput_hashDomainFields (parameter : PublicParameter) (domain : HashDomain)
+theorem hasherInput_hashDomainAddress (parameter : PublicParameter) (domain : HashDomain)
     (payload : HashInput) :
-    thInput parameter (hashDomainFields domain) payload =
+    hasherInput parameter (hashDomainAddress domain) payload =
       tweakableHashInput parameter domain payload := rfl
 
 /-- The signer returned the forgery (`Common.SufCma.SignerReturnedForgery` at the requests'

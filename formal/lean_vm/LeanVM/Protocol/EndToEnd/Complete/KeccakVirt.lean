@@ -19,8 +19,8 @@ public import LeanVM.Protocol.EndToEnd.Front.RingFidelity
 # The virtual claims of the honest run
 
 Step 6 of `verify_execution` (`keccakPhaseClaims`, `crates/verifier/src/lib.rs`) takes the claims
-on the `104` virtual columns of `KECCAK` (the output words, the previous row's words, `idx`, the
-input words) out of the batch and checks that they are the virtual columns in order at one point.
+on the `56` virtual columns of `KECCAK` (the output words, the input words) out of the batch and
+checks that they are the virtual columns in order at one point.
 
 Against the honest prover the virtual claims are the table phase's honest claims (`honestVirt`,
 from `follows_tablePhase`): the bus and the public input claim no virtual column, whatever the run
@@ -155,13 +155,13 @@ def virtOf (claims : List Verifier.ColumnClaim) : List Verifier.ColumnClaim :=
 theorem honestVirt_columns (z : Vector E (s.τ 5)) :
     (honestVirt prog s q z).map (·.column) = keccakVirtualColumns := by
   rw [honestVirt, List.map_map]
-  show (List.finRange 104).map (fun j : Fin 104 ↦ globalColumnBases.getD 5 0 + 41 + j.val) = _
+  show (List.finRange 56).map (fun j : Fin 56 ↦ globalColumnBases.getD 5 0 + 41 + j.val) = _
   decide +kernel
 
 /-- The honest virtual claims' point. -/
 theorem honestVirt_point (z : Vector E (s.τ 5)) :
     ((honestVirt prog s q z).headD default).point = z.toList := by
-  have h0 : (List.finRange 104).head? = some 0 := rfl
+  have h0 : (List.finRange 56).head? = some 0 := rfl
   simp [honestVirt, h0]
 
 /-- **The check on the honest virtual claims passes.** -/

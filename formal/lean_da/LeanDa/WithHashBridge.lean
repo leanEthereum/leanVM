@@ -146,10 +146,12 @@ theorem duplexInput_toCompile (s : Sponge) :
     LeanVM.Protocol.Compile.duplexInput s.toCompile = duplexInput s := by
   apply Vector.ext
   intro i hi
-  simp only [LeanVM.Protocol.Compile.duplexInput, duplexInput, Vector.getElem_ofFn,
-    Sponge.toCompile, pendingLanes_toCompile]
-  rw [show (0 : UInt64) = K.lane 0 from rfl, List.getD_map]
-  simp [LeanVM.Semantics.Keccak.lane, hi]
+  simp only [LeanVM.Protocol.Compile.duplexInput, duplexInput, Vector.getElem_ofFn]
+  by_cases h : i < 16
+  · simp only [h, ↓reduceIte, show i < rateLanes from h, Sponge.toCompile, pendingLanes_toCompile]
+    rw [show (0 : UInt64) = K.lane 0 from rfl, List.getD_map]
+  · simp only [h, ↓reduceIte, show ¬ i < rateLanes from h, Sponge.toCompile]
+    simp [LeanVM.Semantics.Keccak.lane, hi]
 
 theorem challengeOf_eq (state : KeccakState) : challengeOf state = chalOfState state := by
   simp [challengeOf, chalOfState, LeanVM.Semantics.Keccak.lane]

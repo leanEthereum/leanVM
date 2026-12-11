@@ -48,14 +48,11 @@ theorem concl_leaf (t : Core.Stmt) {f : St → St} {st : St} {c : CplK.CS} {pre 
     (hb : Grows c.base st) (hg : Grows st (f st))
     (hn : ∀ e, o = .fall e → NmOk (coreOf j).params (pre ++ e) ((H).stmt t st (f st) c).nm)
     (hgood : Good j st (f st) o.evs)
-    (hrun : ∀ {P : Registers K → Prop} {Dk : ℕ → List (Registers K → Prop)} {κ : ℕ} (L : MemoryImage κ) (fp : ℕ)
-      (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
-      (ck : List (Opcode → ℕ)), MEnv j L fp σ es vs kfps hdr ck P Dk → ScOk X L fp st.sc →
-      ∃ (r : Registers K) (c' : Opcode → ℕ),
-        RunT guestProgram L P (evDems L j fp σ Dk (calls pre).length o.evs) (reg X fp st.pc) r c' ∧
+    (hrun : ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
+      (ck : List (Opcode → ℕ)), MEnv j L fp σ es vs kfps hdr ck → ScOk X L fp st.sc →
+      ∃ (r : Registers K) (c' : Opcode → ℕ), RunC guestProgram L (reg X fp st.pc) r c' ∧
         (∀ op, kS ck (calls pre).length op + c' op ≤ spanC st (f st) op + kS ck (calls (pre ++ o.evs)).length op) ∧
-        ((Done j L fp σ vs r ∧ ((∃ e v, o = .ret e v) ∨ (f st).tail = true)) ∨
-          ((∃ e, o = .fall e) ∧ r = reg X fp (f st).pc ∧ ScOk X L fp (f st).sc))) :
+        (Done j L fp σ vs r ∨ ((∃ e, o = .fall e) ∧ r = reg X fp (f st).pc ∧ ScOk X L fp (f st).sc))) :
     Concl j X σ es vs (st, c) (f st, (H).stmt t st (f st) c) pre o := by
   refine ⟨hn, hgood, fun L fp kfps hdr ck M hsc ↦ ?_⟩
   obtain ⟨r, c', h1, h2, h3⟩ := hrun L fp kfps hdr ck M hsc
@@ -66,11 +63,10 @@ theorem concl_leaf (t : Core.Stmt) {f : St → St} {st : St} {c : CplK.CS} {pre 
   omega
 
 /-- A segment of the run that ends where the statement does. -/
-theorem run_of_seg {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {P : Registers K → Prop} {D : List (Registers K → Prop)}
-    {st st' : St} {k : Opcode → ℕ} (h : Seg X L fp P st st' k D) (hsc : ScOk X L fp st.sc) (ho : OwnP X fp P st st') :
-    ∃ (r : Registers K) (c' : Opcode → ℕ), RunT guestProgram L P D (reg X fp st.pc) r c' ∧
+theorem run_of_seg {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {st st' : St} {k : Opcode → ℕ} (h : Seg X L fp st st' k)
+    (hsc : ScOk X L fp st.sc) : ∃ (r : Registers K) (c' : Opcode → ℕ), RunC guestProgram L (reg X fp st.pc) r c' ∧
       (∀ op, c' op = spanC st st' op + k op) ∧ r = reg X fp st'.pc ∧ ScOk X L fp st'.sc := by
-  obtain ⟨h1, h2⟩ := h hsc ho
+  obtain ⟨h1, h2⟩ := h hsc
   exact ⟨_, _, h1, fun _ ↦ rfl, rfl, h2⟩
 
 /-! ## Atoms -/
@@ -107,7 +103,7 @@ theorem leaf_atom (S : SEnv j X cl q fin σ es vs) (a : Core.Atom) {st : St} {c 
     dsimp only [stmtStep]
     rw [atomStep_snd]
     exact hnm.addN fun v hv ↦ by simpa [Ev.uses] using hv
-  · intro P Dk κ L fp kfps hdr ck M hsc
+  · intro κ L fp kfps hdr ck M hsc
     have hev : Ev.atom a ∈ es := mem_of_es hes (List.mem_singleton_self _)
     unfold sAtom at hW ⊢
     rcases hp : pop st with ⟨s, st0⟩
@@ -117,8 +113,8 @@ theorem leaf_atom (S : SEnv j X cl q fin σ es vs) (a : Core.Atom) {st : St} {c 
     have hhd : ∃ v, L.read (addressOfIndex (fp + 0)) = some v := ⟨_, M.frame.hdr0⟩
     have hga := (adv_emitAtomK X cl s a (plumbs X s.pre st0)).gr.trans hW.gr
     have hp' := pop_snd hp
-    have s1 : Seg X L fp P st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
-    have s2 : Seg X L fp P st0 (plumbs X s.pre st0) 0 := seg_plumbs S.code S.sfx S.nofail hS hhd hpre hga
+    have s1 : Seg X L fp st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
+    have s2 : Seg X L fp st0 (plumbs X s.pre st0) 0 := seg_plumbs S.code S.sfx S.nofail hS hhd hpre hga
     have env : AtomEnv (L := L) (fp := fp) cl q σ a :=
       ⟨fun v hv hk ↦ vread S M (namedOf_mem hev (by simpa [Ev.uses] using hv)) hk,
        fun t ht hk ↦ by
@@ -130,35 +126,13 @@ theorem leaf_atom (S : SEnv j X cl q fin σ es vs) (a : Core.Atom) {st : St} {c 
          subst he
          rw [S.cl]
          exact M.frame.addr (p, r) (List.mem_filterMap.mpr ⟨_, hev, rfl⟩)⟩
-    have s3 := seg_atom (P := P) S.code S.sfx S.nofail (S.hm M) hat env hW.gr
-    have := Seg.trans (adv_pop' hp).gr ((adv_plumbs _ _ _).trans (adv_emitAtomK _ _ _ _ _)).gr s1
-      (Seg.trans (adv_plumbs _ _ _).gr (adv_emitAtomK _ _ _ _ _).gr s2 s3)
-    obtain ⟨r, c', h1, h2, h3, h4⟩ := run_of_seg this hsc (S.ownP M hW.gr)
-    have himp : List.Forall₂ (fun d d' ↦ ∀ r, d r → d' r) (atomD X fp (plumbs X s.pre st0) a)
-        (evDem L j fp σ Dk (calls pre).length (.atom a)) := by
-      cases a with
-      | keccak msgs tok outs imm f =>
-        refine .cons (fun r hr ↦ ?_) .nil
-        subst hr
-        obtain ⟨ins, hins, hk⟩ := keccakOf_of S.code S.cl (keccakAtE_of S.sfx S.nofail hW.gr)
-        refine ⟨⟨_, ins, hins, by rw [← S.ctx.1]; exact (S.code.fetch _ _ hins).1, hk, by unfold reg; rw [S.ctx.1]⟩,
-          fun v hv ↦ ?_⟩
-        simp only [CplK.atomOk, Bool.and_eq_true] at hat
-        obtain ⟨⟨hm, ht⟩, ho⟩ := hat
-        have hok : vOk cl q v = true := by
-          rcases List.mem_append.mp hv with hv | hv
-          · exact vsOk_mem hm hv
-          · rcases List.mem_cons.mp hv with rfl | hv
-            · exact ht
-            · exact vsOk_mem ho hv
-        rw [← S.cl, ← rd_add']
-        exact env.hv v (by simpa [atomUses] using hv) hok
-      | _ => exact .nil
-    refine ⟨r, c', ?_, fun op ↦ by
+    have s3 := seg_atom S.code S.sfx S.nofail (S.hm M) hat env hW.gr
+    have := seg_trans0 (adv_pop' hp).gr ((adv_plumbs _ _ _).trans (adv_emitAtomK _ _ _ _ _)).gr s1
+      (seg_trans0 (adv_plumbs _ _ _).gr (adv_emitAtomK _ _ _ _ _).gr s2 s3)
+    obtain ⟨r, c', h1, h2, h3, h4⟩ := run_of_seg this hsc
+    exact ⟨r, c', h1, fun op ↦ by
       rw [h2, show (Out.fall [Ev.atom a]).evs = [Ev.atom a] from rfl, calls_append, calls_none rfl, List.append_nil]
       simp only [Pi.zero_apply]; omega, Or.inr ⟨⟨_, rfl⟩, h3, h4⟩⟩
-    rw [show (Out.fall [Ev.atom a]).evs = [Ev.atom a] from rfl, evDems_single]
-    exact h1.imp himp
 
 
 /-! ## Calls -/
@@ -192,9 +166,8 @@ theorem cellsOfK_get {vs' : List V} {k : ℕ} (hk : k < (cellsOfK cl vs').length
 /-- **A call site's code runs** (`emitCall` without a tail call's copies), its frame's words from
 `MEnv` and the completeness checks: call `i` of the path, `c0` its condition's word. -/
 theorem seg_callSite (S : SEnv j X cl q fin σ es vs) {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {kfps : List ℕ}
-    {hdr : Parameters.E × Parameters.E} {ck : List (Opcode → ℕ)} {P : Registers K → Prop}
-    {Dk : ℕ → List (Registers K → Prop)} (M : MEnv j L fp σ es vs kfps hdr ck P Dk) {i : ℕ} {cc : Call}
-    (hci : (calls es)[i]? = some cc)
+    {hdr : Parameters.E × Parameters.E} {ck : List (Opcode → ℕ)} (M : MEnv j L fp σ es vs kfps hdr ck)
+    {i : ℕ} {cc : Call} (hci : (calls es)[i]? = some cc)
     (hnamed : ∀ v ∈ cc.args ++ cc.rets, v ∈ namedOf (coreOf j).params es vs)
     {form nfp en oc : ℕ} {stI : St}
     (hg : Grows (emitCall form cc.f nfp en oc (cellsOfK cl cc.args) (cellsOfK cl cc.rets) stI) fin)
@@ -206,8 +179,8 @@ theorem seg_callSite (S : SEnv j X cl q fin σ es vs) {κ : ℕ} {L : MemoryImag
       (cellsOfK cl cc.args) (cellsOfK cl cc.rets) stI).pc cc.rets.length)))
     {c0 : Parameters.E} (hoc : L.read (addressOfIndex fp * addressOfIndex oc) = some c0) (hK : IsInK c0)
     (htk : c0 ≠ 0 → cc.taken = true) (hR0 : c0 = 0 → cc.rets = []) :
-    Seg X L fp P stI (emitCall form cc.f nfp en oc (cellsOfK cl cc.args) (cellsOfK cl cc.rets) stI)
-      (if c0 = 0 then 0 else ck.getD i 0) (if c0 = 0 then [] else Dk i) := by
+    Seg X L fp stI (emitCall form cc.f nfp en oc (cellsOfK cl cc.args) (cellsOfK cl cc.rets) stI)
+      (if c0 = 0 then 0 else ck.getD i 0) := by
   have hlen : i < kfps.length := by rw [M.frame.len]; exact (List.getElem?_eq_some_iff.mp hci).1
   have hk := List.getElem?_eq_getElem hlen
   obtain ⟨s', hs', hq, ht, hr⟩ := siteOk_spec hsite
@@ -278,15 +251,6 @@ theorem notLast_of (S : SEnv j X cl q fin σ es vs) {i : ℕ} {cc : Call} (hci :
     simp at h
   · exact fun h' ↦ hl h'.1
 
-theorem evDems_callIf {κ : ℕ} {L : MemoryImage κ} {fp : ℕ} {σ' : Val} {Dk : ℕ → List (Registers K → Prop)}
-    {n : ℕ} (cv : V) (f : FnId) (args : List V) :
-    evDems L j fp σ' Dk n [.inK cv, if σ cv = 0 then .skip f args else .call f args []] =
-      if σ cv = 0 then [] else Dk n := by
-  rw [evDems_inK]
-  split
-  · rfl
-  · exact List.append_nil (Dk n)
-
 /-- **A call statement.** -/
 theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List V) {st : St} {c : CplK.CS}
     {pre post : List Ev} (hes : es = pre ++ [.call f args rets] ++ post) (hb : Grows c.base st)
@@ -341,7 +305,7 @@ theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List 
         semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some one) none f (cellsOfK cl args)) 52 (plumbsS X s.pre st0))
     exact good_fresh1 hsc1 (has_of_inF hnfp) (a0.trans hY1) (hY2.trans (adv_filePost _ _ _ _))
       (by have := hW.bad; rw [S.bad] at this; omega)
-  · intro P Dk κ L fp kfps hdr ck M hsc
+  · intro κ L fp kfps hdr ck M hsc
     rw [hres]
     have hS := statOk_of (L := L) (fp := fp) S.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)
     have hhd : ∃ v, L.read (addressOfIndex (fp + 0)) = some v := ⟨_, M.frame.hdr0⟩
@@ -349,14 +313,13 @@ theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List 
     have gN : Grows (need (holds (plumbsS X s.pre st0).sc one 1 && loopOk X f s.form &&
         semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some one) none f (cellsOfK cl args)) 52 (plumbsS X s.pre st0)) fin :=
       (adv_emitCall _ _ _ _ _ _ _ _).gr.trans hW0.gr
-    have s1 : Seg X L fp P st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
-    have s2 : Seg X L fp P st0 (plumbsS X s.pre st0) 0 :=
+    have s1 : Seg X L fp st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
+    have s2 : Seg X L fp st0 (plumbsS X s.pre st0) 0 :=
       seg_plumbsS S.code S.sfx S.nofail hS hhd hpre ((adv_need _ _ _).gr.trans gN)
-    have s3 := seg_need (X := X) (L := L) (fp := fp) (P := P) gN S.nofail
+    have s3 := seg_need (X := X) (L := L) (fp := fp) gN S.nofail
     have s12 := seg_trans0 (adv_pop' hp).gr (adv_plumbsS _ _ _).gr s1 s2
     have sa := seg_trans0 ((adv_pop' hp).trans (adv_plumbsS _ _ _)).gr (adv_need _ _ _).gr s12 s3
-    have hone := holds_sound (s12 hsc (S.ownP M ((adv_need _ _ _).gr.trans gN))).2
-      ((Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp (need_true gN S.nofail)).1).1
+    have hone := holds_sound (s12 hsc).2 ((Bool.and_eq_true _ _).mp ((Bool.and_eq_true _ _).mp (need_true gN S.nofail)).1).1
     rw [imm_one, ← rd_add'] at hone
     have sb := seg_callSite (cc := ⟨f, args, rets, true⟩) S M hci
       (fun v hv ↦ namedOf_mem hev (by simpa [Ev.uses] using hv)) hW0.gr (land_land2 _) hen hnfp hA hR
@@ -365,10 +328,8 @@ theorem leaf_call (S : SEnv j X cl q fin σ es vs) (f : FnId) (args rets : List 
       (fun _ ↦ rfl) (fun h0 ↦ absurd h0 one_ne_zero)
     simp only [one_ne_zero, ↓reduceIte] at sb
     obtain ⟨r, c', h1, h2, h3, h4⟩ := run_of_seg (Seg.trans a0.gr
-      ((adv_emitCall _ _ _ _ _ _ _ _).trans (adv_filePost _ _ _ _)).gr sa (seg_filePost _ _ _ sb)) hsc (S.ownP M hW.gr)
-    refine ⟨r, c', ?_, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, h3, h4⟩⟩
-    · rw [show (Out.fall [Ev.call f args rets]).evs = [Ev.call f args rets] from rfl, evDems_single]
-      exact h1
+      ((adv_emitCall _ _ _ _ _ _ _ _).trans (adv_filePost _ _ _ _)).gr sa (seg_filePost _ _ _ sb)) hsc
+    refine ⟨r, c', h1, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, h3, h4⟩⟩
     rw [h2, show (Out.fall [Ev.call f args rets]).evs = [Ev.call f args rets] from rfl, calls_append, calls_one rfl,
       List.length_append, List.length_singleton, kS_succ]
     simp only [Pi.zero_apply]
@@ -426,8 +387,7 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
   dsimp only at hpre hco
   unfold CplK.callIfOk at hco
   have hS := fun {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) {kfps : List ℕ} {hdr : Parameters.E × Parameters.E}
-      {ck : List (Opcode → ℕ)} {P : Registers K → Prop} {Dk : ℕ → List (Registers K → Prop)}
-      (M : MEnv j L fp σ es vs kfps hdr ck P Dk) ↦
+      {ck : List (Opcode → ℕ)} (M : MEnv j L fp σ es vs kfps hdr ck) ↦
     statOk_of (L := L) (fp := fp) S.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)
   have hp' := pop_snd hp
   cases hf4 : Nat.beq (Nat.land s.form 4) 4 <;> rw [hf4] at hco
@@ -454,7 +414,7 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
       have := S.ctx.2.1; rw [h] at this; simp at this; rw [this] at hnm0; cases hnm0
     refine concl_leaf (.callIf cv f args) hb hg (fun e he ↦ by cases he; exact hnm')
       (good_nil (by rw [hcalls]; simp [siteCells, hsite])) ?_
-    intro P Dk κ L fp kfps hdr ck M hsc
+    intro κ L fp kfps hdr ck M hsc
     have hlen : (calls pre).length < kfps.length := by rw [M.frame.len]; omega
     have hk := List.getElem?_eq_getElem hlen
     have hkfp : kfps[(calls pre).length] = fp + q.fs := by
@@ -492,18 +452,16 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
       ⟨_, by rw [rd_add']; exact M.frame.hdr0, by rw [rd_add']; exact hkd0⟩
     -- up to the jump
     have g62 : Grows (need (!X.main && semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some (cl cv)) none f (cellsOfK cl args)) 62 (plumbsS X s.pre st0)) fin := (adv_emitTail _ _ _ _ _ _ _ _ _ _ _).gr.trans hg'
-    have s1 : Seg X L fp P st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
-    have s2 : Seg X L fp P st0 (plumbsS X s.pre st0) 0 :=
+    have s1 : Seg X L fp st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
+    have s2 : Seg X L fp st0 (plumbsS X s.pre st0) 0 :=
       seg_plumbsS S.code S.sfx S.nofail (hS L fp M) ⟨_, M.frame.hdr0⟩ hpre ((adv_need _ _ _).gr.trans g62)
-    have s3 : Seg X L fp P (plumbsS X s.pre st0) (need (!X.main && semCallOk X (plumbsS X s.pre st0).sc
-        (plumbsS X s.pre st0).pc (some (cl cv)) none f (cellsOfK cl args)) 62 (plumbsS X s.pre st0)) 0 :=
-      seg_need g62 S.nofail
+    have s3 : Seg X L fp (plumbsS X s.pre st0) (need (!X.main && semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some (cl cv)) none f (cellsOfK cl args)) 62 (plumbsS X s.pre st0)) 0 := seg_need g62 S.nofail
     have sa := seg_trans0 (adv_pop' hp).gr ((adv_plumbsS _ _ _).trans ((adv_need _ _ _).trans aT)).gr s1 <|
       seg_trans0 (adv_plumbsS _ _ _).gr ((adv_need _ _ _).trans aT).gr s2 <| seg_trans0 (adv_need _ _ _).gr aT.gr s3 sT
     have aT' : Adv st T := (adv_pop' hp).trans ((adv_plumbsS _ _ _).trans ((adv_need _ _ _).trans aT))
-    have gJ : Grows (put (.jump (cl cv) en nfp) T) fin := by rw [← hTe]; exact hg'
-    obtain ⟨r1, c1, h1, h2, h3, h4⟩ := run_of_seg sa hsc (S.ownP M ((grows_put _ _).trans gJ))
+    obtain ⟨r1, c1, h1, h2, h3, h4⟩ := run_of_seg sa hsc
     subst h3
+    have gJ : Grows (put (.jump (cl cv) en nfp) T) fin := by rw [← hTe]; exact hg'
     have hsJ := Sfx.of_grows gJ S.sfx
     have hoc := vread S M hcvn hcvok
     have he' : L.read (addressOfIndex fp * addressOfIndex en) = some (ofK (addressOfIndex e)) := hent ▸ he
@@ -517,11 +475,7 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
     by_cases h0 : σ cv = 0
     · rw [h0] at hoc
       have hJ := jumpsTo_fall' (pc := X.entry + T.pc) hoc he' hn
-      have hR := h1.trans (run_jump S.code hsJ hJ (S.ownPut M gJ))
-      refine ⟨_, _, hR.congrD ?_, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, ?_, ?_⟩⟩
-      · rw [show (Out.fall [.inK cv, if σ cv = 0 then .skip f args else .call f args []]).evs =
-          [.inK cv, if σ cv = 0 then .skip f args else .call f args []] from rfl, evDems_callIf]
-        simp [h0]
+      refine ⟨_, _, h1.trans (run_jump S.code hsJ hJ), fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, ?_, ?_⟩⟩
       · rw [show (Out.fall [.inK cv, if σ cv = 0 then .skip f args else .call f args []]).evs =
           [.inK cv, if σ cv = 0 then .skip f args else .call f args []] from rfl, hcl, kS_succ, hspan]
         simp only [Pi.add_apply, h2, Pi.zero_apply]
@@ -533,11 +487,7 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
       obtain ⟨⟨r, hrr, hrun⟩, -⟩ := M.kids.2 _ _ _ hci hk (by simp [h0])
       rw [hkfp] at hrr hrun
       rw [show (⟨f, args, [], !(decide (σ cv = 0))⟩ : Call).f = f from rfl, S.entry hee] at hrun
-      have hR := (h1.trans (run_jump S.code hsJ hJ (S.ownPut M gJ))).trans hrun
-      refine ⟨r, _, hR.congrD ?_, fun op ↦ ?_, Or.inl ⟨⟨?_, fun k hk ↦ ?_⟩, Or.inr (by rw [hres])⟩⟩
-      · rw [show (Out.fall [.inK cv, if σ cv = 0 then .skip f args else .call f args []]).evs =
-          [.inK cv, if σ cv = 0 then .skip f args else .call f args []] from rfl, evDems_callIf]
-        simp [h0]
+      refine ⟨r, _, (h1.trans (run_jump S.code hsJ hJ)).trans hrun, fun op ↦ ?_, Or.inl ⟨?_, fun k hk ↦ ?_⟩⟩
       · rw [show (Out.fall [.inK cv, if σ cv = 0 then .skip f args else .call f args []]).evs =
           [.inK cv, if σ cv = 0 then .skip f args else .call f args []] from rfl, hcl, kS_succ, hspan]
         simp only [Pi.add_apply, h2, Pi.zero_apply]
@@ -572,12 +522,12 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
         (need (loopOk X f s.form && semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some (cl cv)) none f (cellsOfK cl args)) 63 (plumbsS X s.pre st0))
       exact good_fresh1 (by rw [hcalls]; simp [siteCells, hs'', hq, ht]) (has_of_inF hnfp) (a0.trans hY1) hY2
         (by have := hW.bad; rw [S.bad] at this; omega)
-    · intro P Dk κ L fp kfps hdr ck M hsc
+    · intro κ L fp kfps hdr ck M hsc
       rw [hres0]
       have gN : Grows (need (loopOk X f s.form && semCallOk X (plumbsS X s.pre st0).sc (plumbsS X s.pre st0).pc (some (cl cv)) none f (cellsOfK cl args)) 63 (plumbsS X s.pre st0)) fin :=
         (adv_emitCall _ _ _ _ _ _ _ _).gr.trans hW.gr
-      have s1 : Seg X L fp P st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
-      have s2 : Seg X L fp P st0 (plumbsS X s.pre st0) 0 :=
+      have s1 : Seg X L fp st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
+      have s2 : Seg X L fp st0 (plumbsS X s.pre st0) 0 :=
         seg_plumbsS S.code S.sfx S.nofail (hS L fp M) ⟨_, M.frame.hdr0⟩ hpre ((adv_need _ _ _).gr.trans gN)
       have sa := seg_trans0 ((adv_pop' hp).trans (adv_plumbsS _ _ _)).gr (adv_need _ _ _).gr
         (seg_trans0 (adv_pop' hp).gr (adv_plumbsS _ _ _).gr s1 s2) (seg_need gN S.nofail)
@@ -588,11 +538,7 @@ theorem leaf_callIf (S : SEnv j X cl q fin σ es vs) (cv : V) (f : FnId) (args :
         (vread S M hcvn hcvok) hK (fun h0 ↦ by simp [h0]) (fun _ ↦ rfl)
       rw [show cellsOfK cl ([] : List V) = [] from rfl] at sb
       obtain ⟨r, c', h1, h2, h3, h4⟩ := run_of_seg (Seg.trans a0.gr (adv_emitCall _ _ _ _ _ _ _ _).gr sa sb) hsc
-        (S.ownP M hW.gr)
-      refine ⟨r, c', ?_, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, h3, h4⟩⟩
-      · rw [show (Out.fall [.inK cv, if σ cv = 0 then .skip f args else .call f args []]).evs =
-          [.inK cv, if σ cv = 0 then .skip f args else .call f args []] from rfl, evDems_callIf]
-        exact h1
+      refine ⟨r, c', h1, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, h3, h4⟩⟩
       rw [h2, show (Out.fall [.inK cv, if σ cv = 0 then .skip f args else .call f args []]).evs =
           [.inK cv, if σ cv = 0 then .skip f args else .call f args []] from rfl, calls_append,
         calls_two rfl (callIf_ev cv f args), List.length_append, List.length_singleton, kS_succ]
@@ -712,13 +658,13 @@ theorem leaf_dispatch (S : SEnv j X cl q fin σ es vs) (x : V) (fs' : List FnId)
     show siteCells j (calls [Ev.call fk args rets]) = [nfp, en]
     rw [calls_one rfl]
     simp [siteCells, hs'', hq, ht, hen0]
-  · intro P Dk κ L fp kfps hdr ck M hsc
+  · intro κ L fp kfps hdr ck M hsc
     rw [hres]
     have hS := statOk_of (L := L) (fp := fp) S.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)
     have hp' := pop_snd hp
     have gN := (adv_emitDispatch _ _ _ _ _ _ _ _ _ _ _).gr.trans hW.gr
-    have s1 : Seg X L fp P st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
-    have s2 : Seg X L fp P st0 (plumbsS X s.pre st0) 0 :=
+    have s1 : Seg X L fp st st0 0 := Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h
+    have s2 : Seg X L fp st0 (plumbsS X s.pre st0) 0 :=
       seg_plumbsS S.code S.sfx S.nofail hS ⟨_, M.frame.hdr0⟩ hpre ((adv_need _ _ _).gr.trans gN)
     have sa := seg_trans0 ((adv_pop' hp).trans (adv_plumbsS _ _ _)).gr (adv_need _ _ _).gr
       (seg_trans0 (adv_pop' hp).gr (adv_plumbsS _ _ _).gr s1 s2) (seg_need gN S.nofail)
@@ -767,10 +713,7 @@ theorem leaf_dispatch (S : SEnv j X cl q fin σ es vs) (x : V) (fs' : List FnId)
           exact vread S M (namedOf_mem hev (by simp [Ev.uses, List.getElem_mem hk2])) (vsOk_cells hR k hk2)
         · rw [rd_add']; simpa [cellsOfK, Nat.add_assoc] using hrets k hk2)
     obtain ⟨r, c', h1, h2, h3, h4⟩ := run_of_seg (Seg.trans a0.gr (adv_emitDispatch _ _ _ _ _ _ _ _ _ _ _).gr sa sb) hsc
-      (S.ownP M hW.gr)
-    refine ⟨r, c', ?_, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, h3, h4⟩⟩
-    · rw [show (Out.fall [Ev.call fk args rets]).evs = [Ev.call fk args rets] from rfl, evDems_single]
-      exact h1
+    refine ⟨r, c', h1, fun op ↦ ?_, Or.inr ⟨⟨_, rfl⟩, h3, h4⟩⟩
     rw [h2, show (Out.fall [Ev.call fk args rets]).evs = [Ev.call fk args rets] from rfl, calls_append, calls_one rfl,
       List.length_append, List.length_singleton, kS_succ]
     simp only [Pi.zero_apply]
@@ -812,7 +755,7 @@ theorem leaf_ret (S : SEnv j X cl q fin σ es vs) {st : St} {c : CplK.CS} {pre :
   dsimp only at hpre hco
   unfold CplK.retOkC at hco
   refine concl_leaf (.ret vs) hb hg (fun e he ↦ by cases he) (good_nil rfl) ?_
-  intro P Dk κ L fp kfps hdr ck M hsc
+  intro κ L fp kfps hdr ck M hsc
   have hS := statOk_of (L := L) (fp := fp) S.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)
   have hp' := pop_snd hp
   set N1 := need (fasOk (plumbsS X s.pre st0) ((plumbsS X s.pre st0).fas ++ (plumbsS X s.pre st0).fasOut)) 49
@@ -822,7 +765,7 @@ theorem leaf_ret (S : SEnv j X cl q fin σ es vs) {st : St} {c : CplK.CS} {pre :
   have hbound : ∀ (c' : Opcode → ℕ), (∀ op, c' op = spanC st (sRet X cl q.fs (coreOf j).params.length vs st) op) →
       ∀ op, kS ck (calls pre).length op + c' op ≤ spanC st (sRet X cl q.fs (coreOf j).params.length vs st) op +
         kS ck (calls (pre ++ (Out.ret [] vs).evs)).length op := fun c' h op ↦ by rw [h, hcalls]; omega
-  have sN1 : ∀ (g : Grows N1 fin), Seg X L fp P st N1 0 := fun g ↦
+  have sN1 : ∀ (g : Grows N1 fin), Seg X L fp st N1 0 := fun g ↦
     seg_trans0 (adv_pop' hp).gr ((adv_plumbsS _ _ _).trans (adv_need _ _ _)).gr
       (Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h)
       (seg_trans0 (adv_plumbsS _ _ _).gr (adv_need _ _ _).gr
@@ -848,11 +791,11 @@ theorem leaf_ret (S : SEnv j X cl q fin σ es vs) {st : St} {c : CplK.CS} {pre :
     rw [hres] at hW hbound ⊢
     have g82 : Grows (need (holds (plumbs X s.mid N1).sc (cell0 s) 1) 82 (plumbs X s.mid N1)) fin :=
       (grows_put _ _).trans hW.gr
-    have s2 : Seg X L fp P N1 (plumbs X s.mid N1) 0 :=
+    have s2 : Seg X L fp N1 (plumbs X s.mid N1) 0 :=
       seg_plumbs S.code S.sfx S.nofail hS ⟨_, M.frame.hdr0⟩ hmid ((grows_need _ _ _).trans g82)
     have s12 := seg_trans0 a1.gr (adv_plumbs _ _ _).gr (sN1 ((adv_plumbs _ _ _).gr.trans
       ((grows_need _ _ _).trans g82))) s2
-    obtain ⟨r1, hsc2⟩ := s12 hsc (S.ownP M ((grows_need _ _ _).trans g82))
+    obtain ⟨r1, hsc2⟩ := s12 hsc
     have hone := holds_sound hsc2 (need_true g82 S.nofail)
     rw [imm_one, ← rd_add'] at hone
     rw [need_eq g82 S.nofail] at hW hbound ⊢
@@ -861,8 +804,7 @@ theorem leaf_ret (S : SEnv j X cl q fin σ es vs) {st : St} {c : CplK.CS} {pre :
         ⟨hdr.1.limb 0, hdr.2.limb 0⟩ :=
       ⟨1, hdr.1, hdr.2, hone, by rw [rd_add']; exact M.frame.hdr0, by rw [rd_add']; exact M.frame.hdr1,
         by rw [← ofK_one]; exact inK_ofK 1, hK0, hK1, by simp⟩
-    refine ⟨_, _, r1.trans (run_jump S.code (Sfx.of_grows hW.gr S.sfx) hJ (S.ownPut M hW.gr)), hbound _ fun op ↦ ?_,
-      Or.inl ⟨⟨?_, ?_⟩, Or.inl ⟨_, _, rfl⟩⟩⟩
+    refine ⟨_, _, r1.trans (run_jump S.code (Sfx.of_grows hW.gr S.sfx) hJ), hbound _ fun op ↦ ?_, Or.inl ⟨?_, ?_⟩⟩
     · simp only [Pi.add_apply, Pi.zero_apply, Nat.add_zero]
       rw [← spanC_trans (a1.trans (adv_plumbs _ _ _)).gr (grows_put _ _)]
     · simp only [hj1, ↓reduceIte, retRegs]
@@ -895,16 +837,14 @@ theorem leaf_ret (S : SEnv j X cl q fin σ es vs) {st : St} {c : CplK.CS} {pre :
       seg_trans0 (adv_need _ _ _).gr (adv_put _ _).gr (seg_need g80 S.nofail)
         (seg_put S.code (Sfx.of_grows ((grows_put _ _).trans hW.gr) S.sfx) noJump_set fun _ ↦ by
           show L.read _ = _; rw [rd_add']; exact statImm_sound S.code.pows hS hd)
-    obtain ⟨r1, hsc2⟩ := sa hsc (S.ownP M ((grows_put _ _).trans hW.gr))
-    have hone := holds_sound (sN1 ((grows_need _ _ _).trans g80) hsc (S.ownP M ((grows_need _ _ _).trans g80))).2
-      (need_true g80 S.nofail)
+    obtain ⟨r1, hsc2⟩ := sa hsc
+    have hone := holds_sound (sN1 ((grows_need _ _ _).trans g80) hsc).2 (need_true g80 S.nofail)
     rw [imm_one, ← rd_add', ← ofK_one] at hone
     have hd' : L.read (addressOfIndex fp * addressOfIndex d) = some (ofK (addressOfIndex X.halt)) := by
       rw [rd_add']; exact statImm_sound S.code.pows hS hd
     have hJ := jumpsTo_go (pc := X.entry + (put (.set d .halt) (need (holds N1.sc one 1) 80 N1)).pc)
       (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone hd' (show _ = some (ofK 1) from hone)
-    refine ⟨_, _, r1.trans (run_jump S.code (Sfx.of_grows hW.gr S.sfx) hJ (S.ownPut M hW.gr)), hbound _ fun op ↦ ?_,
-      Or.inl ⟨⟨?_, ?_⟩, Or.inl ⟨_, _, rfl⟩⟩⟩
+    refine ⟨_, _, r1.trans (run_jump S.code (Sfx.of_grows hW.gr S.sfx) hJ), hbound _ fun op ↦ ?_, Or.inl ⟨?_, ?_⟩⟩
     · simp only [Pi.add_apply, Pi.zero_apply, Nat.add_zero]
       rw [← spanC_trans (a1.trans ((adv_need _ _ _).trans (adv_put _ _))).gr (grows_put _ _)]
     · simp only [hj1, ↓reduceIte]

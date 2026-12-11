@@ -135,7 +135,7 @@ theorem own_mark {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
   have := OsHD.qMark_eq
   have := OsHD.qFold_eq
   have h9 := (hdOf μ r lanes Ls).qry_size hS
-  rw [(hdOf μ r lanes Ls).own_word (hS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
+  rw [(hdOf μ r lanes Ls).own_word (e := qMark + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) (hS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
     OsHD.ownW_qry]
   exact (hdOf μ r lanes Ls).qry_mark hS hl hQ
 
@@ -154,7 +154,7 @@ theorem own_fold {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).levels.l
   have := OsHD.qMark_eq
   have := OsHD.qFold_eq
   have h9 := (hdOf μ r lanes Ls).qry_size hS
-  rw [(hdOf μ r lanes Ls).own_word (hS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
+  rw [(hdOf μ r lanes Ls).own_word (e := qFold + ((osCfgR (μ - minOpenLog) (r - 1)).levels.getD l default).posOff + k) (hS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
     OsHD.ownW_qry]
   exact (hdOf μ r lanes Ls).qry_fold hS hl hQ
 

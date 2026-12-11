@@ -277,16 +277,11 @@ instance : MachineEncoding DerefMode where
   encodeValue | .cell => .constructor 0 [] | .pc => .constructor 1 [] | .fp => .constructor 2 []
 
 instance : MachineEncoding KeccakFlagBits := ⟨fun f ↦ .constructor 0 [encodeValue f.odd,
-  encodeValue f.w0, encodeValue f.w1, encodeValue f.trunc, encodeValue f.more, encodeValue f.cont,
-  encodeValue f.kp, encodeValue f.start, encodeValue f.chain, encodeValue f.nodeL,
-  encodeValue f.nodeR, encodeValue f.shift, encodeValue f.dig, encodeValue f.sw,
-  encodeValue f.enc]⟩
+  encodeValue f.outOdd, encodeValue f.outTwo, encodeValue f.outAll, encodeValue f.val,
+  encodeValue f.place]⟩
 
 /-- A `KECCAK`'s flags: their bits (the proof of validity dropped). -/
 instance : MachineEncoding KeccakFlags := ⟨fun f ↦ .constructor 0 [encodeValue f.toKeccakFlagBits]⟩
-
-instance : MachineEncoding (Registers K) := ⟨fun r ↦ .constructor 0 [encodeValue r.pc,
-  encodeValue r.fp]⟩
 
 instance : MachineEncoding LeanIsaInstruction where
   encodeValue
@@ -295,9 +290,9 @@ instance : MachineEncoding LeanIsaInstruction where
     | .setConstant o k => .constructor 2 [encodeValue o, encodeValue k]
     | .deref a b c m => .constructor 3 [encodeValue a, encodeValue b, encodeValue c, encodeValue m]
     | .jump c d f => .constructor 4 [encodeValue c, encodeValue d, encodeValue f]
-    | .keccak om r b t o i f =>
-      .constructor 5 [encodeValue om, encodeValue r, encodeValue b, encodeValue t, encodeValue o,
-        encodeValue i, encodeValue f]
+    | .keccak om t b c o x f =>
+      .constructor 5 [encodeValue om, encodeValue t, encodeValue b, encodeValue c, encodeValue o,
+        encodeValue x, encodeValue f]
 
 instance : MachineEncoding Semantics.LeanIsaProgram :=
   ⟨fun p ↦ .constructor 0 [encodeValue p.logSize, encodeFiniteFunction p.instructions]⟩
@@ -307,8 +302,7 @@ instance : MachineEncoding Opening := ⟨fun o ↦ .constructor 0 [encodeValue o
 
 instance {program : Semantics.LeanIsaProgram} : MachineEncoding (Execution program) :=
   ⟨fun execution ↦ .constructor 0 [encodeValue execution.logMemorySize,
-    encodeFiniteFunction execution.memory, encodeValue execution.stepCount,
-    encodeValue execution.keccakRows]⟩
+    encodeFiniteFunction execution.memory, encodeValue execution.stepCount]⟩
 
 end
 
@@ -336,19 +330,6 @@ instance : MachineEncoding LeanXmss.SignatureFields :=
 
 instance : MachineEncoding LeanXmss.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
 
-instance : MachineEncoding Sphincs.ForsTreeOpening :=
-  ⟨fun o ↦ .constructor 0 [encodeValue o.secret, encodeValue o.path]⟩
-
-instance (layer : Sphincs.Layer) : MachineEncoding (Sphincs.LayerSignature layer) :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.counter, encodeValue σ.chainValues,
-    encodeValue σ.authenticationPath]⟩
-
-/-- A signature; its layers, a dependent function of the layer, as the array of their values,
-bottom first. -/
-instance : MachineEncoding Sphincs.SignatureFields :=
-  ⟨fun σ ↦ .constructor 0 [encodeValue σ.randomizer, encodeValue σ.forsOpening,
-    .array (Array.ofFn fun layer ↦ encodeValue (σ.layers layer))]⟩
-
 instance : MachineEncoding Sphincs.Signature := ⟨fun σ ↦ .constructor 0 [encodeValue σ.bytes]⟩
 
 instance : MachineEncoding BytecodeClaim :=
@@ -375,8 +356,7 @@ instance : MachineEncoding BatchingHints :=
 
 instance : MachineEncoding NodeWitness :=
   ⟨fun w ↦ .constructor 0 [encodeValue w.children, encodeValue w.xmssSignatures,
-    encodeValue w.sphincsSignatures, encodeValue w.daMatrix, encodeValue w.batchingHints,
-    encodeValue w.xmssOtherCells, encodeValue w.sphincsOtherCells]⟩
+    encodeValue w.sphincsSignatures, encodeValue w.daMatrix, encodeValue w.batchingHints]⟩
 
 instance : MachineEncoding Decoding :=
   ⟨fun decoding ↦ .constructor 0 [encodeValue decoding.iv, encodeValue decoding.statement,

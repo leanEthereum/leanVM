@@ -64,7 +64,7 @@ JT_LO, HALT = _jt_lo(), BD.HALT
 def conv(op, a):
     if op in ('xor', 'mul', 'set', 'jump'): return tuple(map(int, a))
     if op == 'deref': return (int(a[0]), int(a[1]), int(a[2]), a[3])
-    if op == 'keccak': return tuple(map(int, a[:11])) + (BD.keccak_flags(BD.parse(' '.join(a[11:]))),)
+    if op == 'keccak': return tuple(map(int, a[:10])) + (BD.keccak_flags(BD.parse(' '.join(a[10:]))),)
     raise Exception(op)
 
 

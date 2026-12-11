@@ -19,10 +19,9 @@ import Mathlib.Tactic.Ring
 /-!
 # The ring map's challenges and `c_table`
 
-* `vsMapsT_holds`: on a table's reader, the ring grind's nonce absorbed on the sponge
-  `verify_keccak` leaves (a full queue, its token naming its permutation), the inlined
-  `grind_check` on the permutation's second cell, the ground challenge and fifteen squeezes,
-  stored in `map_challenges`: from that sponge, `ringSwitch` reads the nonce and returns the target
+* `vsMapsT_holds`: the ring grind's nonce absorbed on the sponge `verify_keccak` leaves (a full
+  queue, its pointer naming its permutation), the inlined `grind_check` on the permutation's second
+  cell, the ground challenge and fifteen squeezes, stored in `map_challenges`: from that sponge, `ringSwitch` reads the nonce and returns the target
   and weight of these sixteen challenges.
 * `vsCtabT_holds`: `c_table[8p + b] = f_p · g_b^(2^(8p))`, by eight squarings per block, is
   `ringCoefficients f g`; then the call of `ring_switch_target`.
@@ -53,34 +52,45 @@ theorem loads_map {p : ℕ} (f : ℕ → ℕ) : ∀ (l : List ℕ) {nx : Prop},
 
 /-- The block of the ring map's squeeze `i`: the permutation, its challenge copied. -/
 def vsMapSqz (i : ℕ) : List Stmt :=
-  [permA vsZeroMsgs (.n (vsChTok i)) (vsRun (467 + 4 * i) 3), vsCopy (470 + 4 * i) (467 + 4 * i)]
+  [permA (vsZeroRate ++ vRun (vsMapPrev i + 8) 5) (vRun (746 + 14 * i) 13) 8,
+    vsCopy (759 + 14 * i) (746 + 14 * i)]
 
-/-- **The fifteen squeezes**: after `n` of them, a run of squeezes from the token `411` to the
-token `vsChTok n`, squeeze `i` the challenge `i + 1`. -/
-theorem maps_loop (h8 : σ (.n 8) = 0) (h9 : σ (.n 9) = 0) : ∀ (n : ℕ) {nx : Prop},
-    Stmt.HoldsList C rd σ ((List.range n).flatMap vsMapSqz) nx kret →
-      SqueezesR rd n (σ (.n 411)) ((List.range n).map fun i ↦ σ (.n (vsCh (i + 1))))
-        (σ (.n (vsChTok n))) ∧ nx := by
+/-- **The fifteen squeezes**: after `n` of them from the run `678` of `S`, the run they continue is
+a run of the state of the `n`, squeeze `i` the challenge `i + 1`. -/
+theorem maps_loop (hz : PadRunOk σ 7) {S : KeccakState} (hS : RunOf σ (vRun 678 13) S) :
+    ∀ (n : ℕ) {nx : Prop}, Stmt.HoldsList C rd σ ((List.range n).flatMap vsMapSqz) nx kret →
+      RunOf σ (vRun (vsMapPrev n) 13) ((⟨S, []⟩ : Fs).squeezeN n).2.state ∧
+        (∀ i < n, σ (.n (vsCh (i + 1))) = ((⟨S, []⟩ : Fs).squeezeN n).1.getD i 0) ∧ nx := by
   intro n
   induction n with
-  | zero => exact fun h ↦ ⟨⟨rfl, rfl⟩, h⟩
+  | zero => exact fun h ↦ ⟨hS, fun i hi ↦ absurd hi (by omega), h⟩
   | succ n ih =>
     intro nx h
     rw [List.range_succ, List.flatMap_append, holdsList_append] at h
-    obtain ⟨hs, h'⟩ := ih h
+    obtain ⟨hr, hv, h'⟩ := ih h
     rw [List.flatMap_singleton, vsMapSqz, holds_cons1] at h'
-    obtain ⟨hp, h''⟩ := (holds_permA (by rfl) _ _).1 h'
+    obtain ⟨hp, h''⟩ := Tables.permHolds_of (by simp [vsZeroRate, rateIns]) h'
     obtain ⟨hc, hn⟩ := holds_atom1.1 h''
-    rw [vsZeroMsgs_map h8 h9] at hp
-    have ht : vsChTok (n + 1) = 467 + 4 * n + 2 := by
-      simp only [vsChTok, Nat.add_one_ne_zero, ↓reduceIte]; omega
-    refine ⟨?_, hn⟩
-    rw [List.range_succ, List.map_append, ht]
-    have hc' : σ (.n (vsCh (n + 1))) = σ (.n (467 + 4 * n)) := by
-      rw [show vsCh (n + 1) = 470 + 4 * n by simp only [vsCh]; omega]
-      exact hc
-    simp only [List.map_cons, List.map_nil, hc']
-    exact SqueezesR.snoc hs hp
+    simp only [Atom.Holds] at hc
+    set T := ((⟨S, []⟩ : Fs).squeezeN n).2 with hT
+    have hTp : T = ⟨T.state, []⟩ := vs_fs_eta (vs_squeezeN_pend n _ rfl)
+    have hr' : RunOf σ (vRun (746 + 14 * n) 13) (⟨T.state, []⟩ : Fs).perm :=
+      Tables.perm_next_of (vsZeroRate_map hz) hr hp
+    have hsq : (⟨S, []⟩ : Fs).squeezeN (n + 1) =
+        (((⟨S, []⟩ : Fs).squeezeN n).1 ++ [challengeOf (⟨T.state, []⟩ : Fs).perm],
+          ⟨(⟨T.state, []⟩ : Fs).perm, []⟩) := by
+      rw [squeezeN_succ', ← hT, hTp]
+      rfl
+    have hlen : ((⟨S, []⟩ : Fs).squeezeN n).1.length = n := vs_squeezeN_length n _
+    refine ⟨?_, fun i hi ↦ ?_, hn⟩
+    · rw [hsq, show vsMapPrev (n + 1) = 746 + 14 * n by simp [vsMapPrev]; omega]
+      exact hr'
+    · rw [hsq]
+      rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
+      · rw [hv i hi, List.getD_append _ _ _ _ (by omega)]
+      · rw [show vsCh (i + 1) = 759 + 14 * i by simp [vsCh]; omega, hc, Tables.runOf_cell0 hr',
+          List.getD_append_right _ _ _ _ (by omega), hlen, Nat.sub_self]
+        rfl
 
 /-- The sixteen challenges, from the sponge's ground challenge. -/
 theorem runsFromG_sample16 (S : KeccakState) (c : E) :
@@ -88,66 +98,74 @@ theorem runsFromG_sample16 (S : KeccakState) (c : E) :
       ((⟨S, []⟩ : Fs).squeezeN 15).2 :=
   runsFromG_sampleN_succ 15 S c
 
-/-- **The ring map's challenges**, on a table's reader: from the token `404` naming the
-permutation of the sponge `s` `verify_keccak` leaves (a full queue), the nonce at the cursor `405`,
-`ringSwitch` returns the target and weight of the sixteen challenges stored at `map_challenges`
-(`527`), and the token `525` names the state it leaves. -/
-theorem vsMapsT_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {κ : ℕ} (hκ : κ ≤ 32)
-    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (hrd : rd.read = L.read)
-    (hwin : ExpWinTab rd (σ (.n 4))) (h8 : σ (.n 8) = 0) (h9 : σ (.n 9) = 0)
-    {s : Fs} (hs : s.pend.length = rateScalars) (ht : rd.TokenOf (σ (.n 404)) s.perm)
+/-- **The ring map's challenges**: from the pointer `668` naming the permutation of the sponge `s`
+`verify_keccak` leaves (a full queue), the nonce at the cursor `669`, `ringSwitch` returns the
+target and weight of the sixteen challenges stored at `map_challenges` (`956`), and the last
+squeeze's run (`942`) is a run of the state it leaves. -/
+theorem vsMapsT_holds {κ : ℕ} (hκ : κ ≤ 32)
+    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (hrd : rd = L.read)
+    (hwin : ExpWinTab rd (σ (.n 4))) (hz : PadRunOk σ 7)
+    {s : Fs} (hs : s.pend.length = rateScalars) (ht : PtrOf rd (σ (.n 668)) s.perm)
     (h : Stmt.HoldsList C rd σ vsMapsT next kret) :
     ∃ (chs : List E) (S' : KeccakState), chs.length = 16 ∧ (∀ i < 16, σ (.n (vsCh i)) = chs.getD i 0) ∧
-      ReadsAt rd (σ (.n 527)) chs ∧ LoadHolds rd (σ (.n 405)) 0 (σ (.n 406)) ∧
-      (∀ point sl : List E, RunsTo (ringSwitch point sl) s [σ (.n 406)]
+      ReadsAt rd (σ (.n 956)) chs ∧ LoadHolds rd (σ (.n 669)) 0 (σ (.n 670)) ∧
+      (∀ point sl : List E, RunsTo (ringSwitch point sl) s [σ (.n 670)]
         (ringTarget sl (chs.take ringMapWidth) (chs.drop ringMapWidth),
           fun r ↦ ringWeight point r
             (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth))) ⟨S', []⟩) ∧
-      rd.TokenOf (σ (.n 525)) S' ∧ next := by
+      RunOf σ (vRun 942 13) S' ∧ next := by
   simp only [vsMapsT, holdsList_append] at h
   obtain ⟨⟨ln, pk⟩, h⟩ := (holds_fsNonceT _ _ _ _ _).1 h
-  obtain ⟨hp, h⟩ := (holds_permA (by rfl) _ _).1 h
+  obtain ⟨hl0, h⟩ := (holds_stLoadT _ _ _ _).1 h
+  obtain ⟨hp, h⟩ := Tables.permHolds_of (by simp [rateIns]) h
   obtain ⟨hpow, h⟩ := gcInlineO_sound hκ hκw L hrd (by decide) (winTabs_of_expWinTab hwin) h
-  obtain ⟨c466, h⟩ := holds_atom1.1 h
-  obtain ⟨hsq, h⟩ := maps_loop h8 h9 15 h
-  obtain ⟨-, h⟩ := h
-  obtain ⟨hl, hn⟩ := loads_map vsCh (List.range 16) h
+  obtain ⟨c745, h⟩ := holds_atom1.1 h
+  simp only [Atom.Holds] at c745
   -- the nonce's permutation
-  set nn := σ (.n 406)
+  set nn := σ (.n 670)
   have hab : s.absorb nn dsPowNonce = ⟨s.perm, [(nn, dsPowNonce)]⟩ := by simp [Fs.absorb, hs]
-  have hl1 : (s.absorb nn dsPowNonce).pend.length ≤ 4 := by simp [hab]
-  have hm : (permIns 1 [.n 407, .n 408] 8).map σ = permMsgs (s.absorb nn dsPowNonce).pend := by
-    have e : (s.absorb nn dsPowNonce).pend = [(nn, dsPowNonce)] := by simp [hab]
-    rw [e, ← tagMsgs_eq _ (by simp)]
+  have hm : (rateIns 1 [.n 671, .n 672] 8).map σ = rateOf (s.absorb nn dsPowNonce).pend := by
+    rw [hab]
+    refine rateIns_words (ps := [(nn, dsPowNonce)]) (by simp) (by simp) hz (by omega) ?_
     obtain ⟨a, b⟩ := pk
-    simp only [permIns, List.take, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
-    rw [a, b, h8, h9]
-    rfl
-  rw [hm] at hp
-  have hst : (s.absorb nn dsPowNonce).state = s.perm := by simp [hab]
-  obtain ⟨c409, c410, t411⟩ := hp.sound hf hrows hl1 (by rw [hst]; exact ht)
-  replace c409 : σ (.n 409) = challengeOf (s.nonceState nn) := c409
-  replace c410 : σ (.n 410) = powCell (s.nonceState nn) := c410
-  replace t411 : rd.TokenOf (σ (.n 411)) (s.nonceState nn) := t411
+    simp only [List.length_cons, List.length_nil, List.take, List.map_cons, List.map_nil,
+      List.flatMap_cons, List.flatMap_nil, List.append_nil]
+    rw [a, b]
+  have hr := Tables.perm_ptr_of (pend := (s.absorb nn dsPowNonce).pend) hm ht hl0 hp
+  rw [show (⟨s.perm, (s.absorb nn dsPowNonce).pend⟩ : Fs) = s.absorb nn dsPowNonce by rw [hab]] at hr
+  change RunOf σ (vRun 678 13) (s.nonceState nn) at hr
   set S := s.nonceState nn
+  have c678 : σ (.n 678) = challengeOf S := Tables.runOf_cell0 hr
+  have c679 : σ (.n 679) = powCell S := by
+    have := hr 1 (by omega)
+    rw [show (⟨1, by omega⟩ : Fin 13) = 1 from rfl, cellsOfState_one] at this
+    simpa [vRun] using this
   -- the grind
   have hb : _root_.LeanVM.Parameters.Whir.batchGrindingBits ≠ 0 := by decide
   have hok : s.GrindOk _root_.LeanVM.Parameters.Whir.batchGrindingBits nn :=
-    (grindOk_iff hb _).2 (by rw [← c410]; exact hpow)
+    (grindOk_iff hb _).2 (by rw [← c679]; exact hpow)
   have g := runsToG_grind hb s nn (hok.resolve_left hb)
   -- the challenges
-  obtain ⟨hrs, ht525, hp525⟩ := hsq.sound hf hrows t411
+  obtain ⟨hr15, hv15, h⟩ := maps_loop hz hr 15 h
+  obtain ⟨-, h⟩ := h
+  obtain ⟨hl, hn⟩ := loads_map vsCh (List.range 16) h
   set chs := (List.range 16).map fun i ↦ σ (.n (vsCh i)) with hchs
   have hchs' : challengeOf S :: ((⟨S, []⟩ : Fs).squeezeN 15).1 = chs := by
-    rw [← hrs, ← c409, ← c466, hchs, List.range_succ_eq_map, List.map_cons, List.map_map]
-    rfl
-  have hend : ((⟨S, []⟩ : Fs).squeezeN 15).2 = ⟨((⟨S, []⟩ : Fs).squeezeN 15).2.state, []⟩ := by
-    cases hT : ((⟨S, []⟩ : Fs).squeezeN 15).2
-    rw [hT] at hp525
-    simp only at hp525 ⊢
-    rw [hp525]
+    apply List.ext_getElem (by simp [chs, vs_squeezeN_length])
+    intro i h1 h2
+    rcases i with _ | i
+    · simp [chs, vsCh, c745, c678]
+    · have hi : i < 15 := by
+        have h16 := h1
+        simp only [List.length_cons, vs_squeezeN_length] at h16
+        omega
+      have e : (((⟨S, []⟩ : Fs).squeezeN 15).1).getD i 0 = σ (.n (vsCh (i + 1))) := (hv15 i hi).symm
+      rw [List.getElem_cons_succ, ← List.getD_eq_getElem _ 0, e]
+      simp only [chs, List.getElem_map, List.getElem_range]
+  have hend : ((⟨S, []⟩ : Fs).squeezeN 15).2 = ⟨((⟨S, []⟩ : Fs).squeezeN 15).2.state, []⟩ :=
+    vs_fs_eta (vs_squeezeN_pend 15 _ rfl)
   refine ⟨chs, _, by simp [chs], fun i hi ↦ by simp [chs, List.getD_eq_getElem?_getD, hi],
-    fun k hk ↦ ?_, ln, fun point sl ↦ ?_, ht525, hn⟩
+    fun k hk ↦ ?_, ln, fun point sl ↦ ?_, by simpa [vsMapPrev] using hr15, hn⟩
   · simp only [chs, List.length_map, List.length_range] at hk
     simpa [chs] using hl k (List.mem_range.2 hk)
   · have r := g.bindFrom (f := fun _ ↦ do
@@ -185,8 +203,8 @@ theorem ctab_chain {b s : ℕ} : ∀ (k j : ℕ) {nx : Prop},
       σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * j) →
     Stmt.HoldsList C rd σ ((List.range' j k).flatMap fun q ↦
       vsSqT b s q ++ [vsMul (s + 1 + 9 * q + 8) (vsCh (q + 1)) (s + 1 + 9 * q + 7),
-        vsLd (s + 1 + 9 * q + 8) 528 (8 * (q + 1) + b)]) nx kret →
-    (∀ q, j ≤ q → q < j + k → LoadHolds rd (σ (.n 528)) (8 * (q + 1) + b)
+        vsLd (s + 1 + 9 * q + 8) 957 (8 * (q + 1) + b)]) nx kret →
+    (∀ q, j ≤ q → q < j + k → LoadHolds rd (σ (.n 957)) (8 * (q + 1) + b)
       (σ (.n (vsCh (q + 1))) * σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * (q + 1)))) ∧ nx
   | 0, j, _, _, h => ⟨fun q h1 h2 ↦ absurd h2 (by omega), h⟩
   | k + 1, j, _, ha, h => by
@@ -210,13 +228,13 @@ theorem ctab_chain {b s : ℕ} : ∀ (k j : ℕ) {nx : Prop},
 
 /-- **Block `b` of `c_table`**: `c[8p + b] = f_p · g_b^(2^(8p))`. -/
 theorem ctab_block {b : ℕ} {nx : Prop} (h : Stmt.HoldsList C rd σ (vsCtabBlock b) nx kret) :
-    (∀ p < 8, LoadHolds rd (σ (.n 528)) (8 * p + b)
+    (∀ p < 8, LoadHolds rd (σ (.n 957)) (8 * p + b)
       (σ (.n (vsCh p)) * σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * p))) ∧ nx := by
   simp only [vsCtabBlock, holdsList_append] at h
   obtain ⟨m0, l0, h⟩ := h
   simp only [Atom.Holds] at m0 l0
   rw [List.range_eq_range'] at h
-  obtain ⟨hc, hn⟩ := ctab_chain (b := b) (s := 529 + 64 * b) 7 0 (by simp) h
+  obtain ⟨hc, hn⟩ := ctab_chain (b := b) (s := 958 + 64 * b) 7 0 (by simp) h
   refine ⟨fun p hp ↦ ?_, hn⟩
   rcases p with _ | q
   · rw [m0] at l0
@@ -225,7 +243,7 @@ theorem ctab_block {b : ℕ} {nx : Prop} (h : Stmt.HoldsList C rd σ (vsCtabBloc
 
 theorem ctab_blocks : ∀ (l : List ℕ) {nx : Prop},
     Stmt.HoldsList C rd σ (l.flatMap vsCtabBlock) nx kret →
-      (∀ b ∈ l, ∀ p < 8, LoadHolds rd (σ (.n 528)) (8 * p + b)
+      (∀ b ∈ l, ∀ p < 8, LoadHolds rd (σ (.n 957)) (8 * p + b)
         (σ (.n (vsCh p)) * σ (.n (vsCh (8 + b))) ^ 2 ^ (8 * p))) ∧ nx
   | [], _, h => ⟨fun _ h ↦ absurd h (by simp), h⟩
   | b :: l, _, h => by
@@ -292,8 +310,8 @@ call of `ring_switch_target`. -/
 theorem vsCtabT_holds {chs : List E} (hl : chs.length = 16)
     (hch : ∀ i < 16, σ (.n (vsCh i)) = chs.getD i 0)
     (h : Stmt.HoldsList C rd σ vsCtabT next kret) :
-    ReadsAt rd (σ (.n 528)) (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) ∧
-      C fn_idx% «ring_switch_target» [σ (.n 391), σ (.n 527)] [σ (.n 1041)] ∧ next := by
+    ReadsAt rd (σ (.n 957)) (ringCoefficients (chs.take ringMapWidth) (chs.drop ringMapWidth)) ∧
+      C fn_idx% «ring_switch_target» [σ (.n 655), σ (.n 956)] [σ (.n 1470)] ∧ next := by
   simp only [vsCtabT, holdsList_append] at h
   obtain ⟨-, h⟩ := h
   obtain ⟨hb, h⟩ := ctab_blocks (List.range 8) h

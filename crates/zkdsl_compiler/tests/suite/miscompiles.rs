@@ -103,8 +103,8 @@ fn ill_formed_calls_are_rejected_when_lowered() {
         ),
         // `state=` absorbs with no padding, and ignored `len=`.
         (
-            "def main():\n    s = StackBuf(3)\n    keccak_cells([0, 0], s, final=0)\n    t = StackBuf(4)\n    o = StackBuf(3)\n    keccak([0, 0], [0, 0], o, tail=t, state=s, len=64)\n    return\n",
-            "takes no len= or trunc=",
+            "def main():\n    s = StackBuf(13)\n    keccak_cells([0, 0], s, final=0)\n    t = StackBuf(4)\n    o = StackBuf(13)\n    keccak([0, 0], [0, 0], o, tail=t, state=s, len=64)\n    return\n",
+            "takes no len=",
         ),
     ] {
         let ast = parse(src).unwrap();

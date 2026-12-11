@@ -111,11 +111,6 @@ def semFns : List (FnId × (CRun → Bool) × (CRun → Bool)) :=
     B1.openingQueriesLoops.map (fun p ↦ (p.2.1, oqXpre 10 p.2.2.2.pd, fun _ ↦ false)) ++
     (B1.level0RowFns ++ B1.level0RowsFns).map (·, (fun _ ↦ false), fun _ ↦ false)
 
-/-- **The loops' and the level-0 rows' functions' proofs take their certificates as a word's pass**
-(`CoreMode.semB`). -/
-def semWo : List FnId :=
-  B1.openingQueriesLoops.map (·.2.1) ++ B1.level0RowFns ++ B1.level0RowsFns
-
 end
 
 end LeanVM.Guest.CoreMode.Own.opening_queries

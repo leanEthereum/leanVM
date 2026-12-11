@@ -37,7 +37,7 @@ theorem b1_spec (hp : Placed code k)
   have hpre' := hpre
   have g := geo_of hpre
   have hf := fr_toNat g
-  have hn10 := g.n10
+  have hnLe := g.nLe
   have hz' : z < (reg m0 .r9).toNat := hz
   obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hmp, hnp, -, -, -, -, -, -, -, -, hgot⟩ := hpre'
   have hk := hinv.kept

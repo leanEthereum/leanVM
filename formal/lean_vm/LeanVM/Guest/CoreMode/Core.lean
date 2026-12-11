@@ -23,6 +23,7 @@ public import LeanVM.Guest.CoreMode.PairC
 public import LeanVM.Guest.Bridge.JumpCellsSound
 public import LeanVM.Guest.CoreMode.PairHeap
 public import LeanVM.Guest.Bridge.AlignJump
+public import LeanVM.Guest.CoreMode.FaCall
 
 /-!
 # The core route's frame interface
@@ -68,10 +69,6 @@ open LeanVM.Guest.Mode (Names written_of_get written_mono names_inj opOfOff RefO
 
 variable {κ : ℕ}
 
-/-- The reader of the reference memory `img`: its words, free (`Reader.freeOf`), as the reference's
-tree holds on one. -/
-noncomputable abbrev rdOf (img : MemoryImage κ) : Reader := Reader.freeOf img.read
-
 /-! ## Data -/
 
 /-- **A semantic contract**: the addresses a function needs written at its entry (`pre`) and guarantees written at its
@@ -88,8 +85,7 @@ structure SemC where
 structure CFun where
   frame : FFun
   X : AlignCtx
-  /-- Its heap certificate, both kinds' (`HCert.atK`). -/
-  hF : HCert
+  H : HCert
   fn : Fn
   d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)
   pows : Exec.PowTree
@@ -115,58 +111,11 @@ structure CFun where
   slots, written at entry by its semantic contract (`SemF.xpre`). -/
   xpre : List CRun
 
-/-- **The word pass's certificate** (`HCert.atK false`). -/
-def CFun.H (Cf : CFun) : HCert := Cf.hF.atK false
-
-/-- **The heap signatures of both kinds**: its own at its own index, its callees' (`cs`). -/
-def CFun.sigOfF (Cf : CFun) (f : FnId) : HSig := sigOfL Cf.fn.id Cf.hF.sig Cf.cs f
-
-/-- **The heap signatures the word pass reads**: their words' views (`sigK false`). -/
-def CFun.sigOf (Cf : CFun) (f : FnId) : HSig := sigK false Cf.sigOfF f
+/-- **The heap signatures the heap check reads**: its own at its own index, its callees' (`cs`). -/
+def CFun.sigOf (Cf : CFun) (f : FnId) : HSig := sigOfL Cf.fn.id Cf.H.sig Cf.cs f
 
 theorem CFun.sigOf_self (Cf : CFun) : Cf.sigOf Cf.fn.id = Cf.H.sig := by
-  simp [CFun.sigOf, CFun.sigOfF, CFun.H, sigK, HCert.atK, sigOfL, Nat.beq_refl]
-
-theorem CFun.sigOfF_self (Cf : CFun) : Cf.sigOfF Cf.fn.id = Cf.hF.sig := by
-  simp [CFun.sigOfF, sigOfL, Nat.beq_refl]
-
-theorem CFun.H_tok (Cf : CFun) : Cf.H.tok = false := by
-  simp [CFun.H, HCert.atK]
-
-/-- Both passes read the same cells. -/
-theorem CFun.readT_atK (Cf : CFun) : (Cf.hF.atK true).readT = Cf.H.readT := rfl
-
-/-- **The word pass of a function's heap check**, at `CFun.sigOf` and `CFun.H`. -/
-theorem HeapCSpecK.wordC {Cf : CFun} (h : HeapCSpecK Cf.pows Cf.sigOfF Cf.fn Cf.hF) :
-    HeapCSpec Cf.pows Cf.sigOf Cf.fn Cf.H := h.word
-
-/-- **No token in sight**: no token value, no token entry in its own signature or a callee's copy. -/
-noncomputable def CFun.noTok (Cf : CFun) : Bool :=
-  Cf.hF.tv.isEmpty && !Cf.hF.tok && Cf.hF.sig.tk.isEmpty && Cf.cs.all fun p ↦ p.2.tk.isEmpty
-
-/-- **A heap check with no token in sight is its word pass's.** -/
-theorem HeapCSpecK.of_noTok {Cf : CFun} (h : HeapCSpec Cf.pows Cf.sigOfF Cf.fn Cf.hF) (hn : Cf.noTok = true) :
-    HeapCSpecK Cf.pows Cf.sigOfF Cf.fn Cf.hF := by
-  simp only [CFun.noTok, Bool.and_eq_true, List.isEmpty_iff, Bool.not_eq_true', List.all_eq_true] at hn
-  obtain ⟨⟨⟨htv, htok⟩, hH⟩, hcs⟩ := hn
-  refine HeapCSpecK.of_none h htv htok (fun g ↦ ?_) hH
-  unfold CFun.sigOfF sigOfL
-  cases Nat.beq g Cf.fn.id
-  · show (sigLookup Cf.cs g).tk = []
-    clear h
-    generalize Cf.cs = l at hcs ⊢
-    induction l with
-    | nil => rfl
-    | cons p l ih =>
-      show (Bool.rec (sigLookup l g) p.2 (Nat.beq p.1 g) : HSig).tk = []
-      cases Nat.beq p.1 g
-      · exact ih fun q hq ↦ hcs q (List.mem_cons_of_mem _ hq)
-      · exact hcs p List.mem_cons_self
-  · exact hH
-
-/-- A `load` the word pass counts is of a word. -/
-theorem CFun.kindOk_load {Cf : CFun} {d p : V} {off : ℕ} : Cf.H.kindOk (.load d p off) = !Cf.H.isTv d := by
-  simp [HCert.kindOk, kindB, HCert.isTv, CFun.H_tok]
+  simp [CFun.sigOf, sigOfL, Nat.beq_refl]
 
 /-- The heap cells the function promises, over slots (parameters, then returned words): `heapOk`'s
 over parameters, the heap signature's. -/
@@ -174,7 +123,7 @@ def CFun.posts (Cf : CFun) : List CCell :=
   (Cf.post.map (·.1)).filter (fun c ↦ preOver Cf.fn.params.length [c]) ++ Cf.H.sig.post
 
 /-- The pairing's context. -/
-noncomputable def CFun.P (Cf : CFun) : PairCtx := PairCtx.ofH Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST
+noncomputable def CFun.P (Cf : CFun) : PairCtx := PairCtx.ofH Cf.X Cf.H Cf.frame.O Cf.frame.S
 
 /-- **The body position at each offset of `code`**, the pairing's (`PairSpec`). -/
 noncomputable def CFun.posAt (Cf : CFun) (code : List OffsetInstruction) : ℕ → Option (List Stmt) :=
@@ -247,8 +196,8 @@ the cell `c` of each `(c, j)` (`0` past the image). -/
 def GwR (img : MemoryImage κ) (G : HSig) (σ : Val) : Prop :=
   ∀ c j, (c, j) ∈ G.gw → vw σ (GB + j) = (img.read (c.addrW (vw σ))).getD 0
 
-theorem GwR.ok {img : MemoryImage κ} {G : HSig} {σ : Val} (h : GwR img G σ) : GwOk G (rdOf img) σ :=
-  fun c j hc w hw ↦ by rw [h c j hc, show img.read = (rdOf img).read from rfl, hw]; rfl
+theorem GwR.ok {img : MemoryImage κ} {G : HSig} {σ : Val} (h : GwR img G σ) : GwOk G img.read σ :=
+  fun c j hc w hw ↦ by rw [h c j hc, hw]; rfl
 
 /-- No `frameAddr` atom in the body (so no frame run's cell is guaranteed at return, `FAW`). -/
 noncomputable def noFA (body : List Stmt) : Bool :=
@@ -272,10 +221,33 @@ theorem faNeedK_eq (Cf : CFun) : faNeedK Cf = faNeed Cf := by
   unfold faNeedK faNeed
   cases noFA Cf.fn.body <;> cases noPost Cf.H.sig <;> cases Cf.H.fas.isEmpty <;> rfl
 
-/-- **A semantic contract over frame runs**: a function with a semantic contract whose body takes a frame run's
-address. At its tail call its entry set may be its frame runs' cells (`FaS`, `SemF.tail`), written by then
-(`faTailOk`). -/
-noncomputable def faTail (Cf : CFun) : Bool := (Cf.sm Cf.fn.id).isSome && !noFA Cf.fn.body
+/-- **Frame runs written at the tail call**: a function whose body takes a frame run's address, with a semantic
+contract (at its tail call its entry set may be its frame runs' cells, `FaS`, `SemF.tail`) or a loop helper
+guaranteeing a pointer run (its path's `frameAddr`s hold again at the next iteration's memory, `holds_memRd`): its
+frame runs' cells are written at its tail call (`faTailOk`). -/
+noncomputable def faTail (Cf : CFun) : Bool :=
+  ((Cf.sm Cf.fn.id).isSome || Cf.fn.loop && !Cf.H.sig.postPR.isEmpty) && !noFA Cf.fn.body
+
+/-- **Frame run cells within their runs**: each `(kp, i)` of `fas` is below the length of every `frameAddr (V.n kp) run`
+of the body (a loop helper's, whose frame runs' cells are written at its tail call, `faTailOk`). -/
+noncomputable def faIn (body : List Stmt) (fas : List (ℕ × ℕ)) : Bool :=
+  stmtsAll (fun s ↦ match s with
+    | .atom (.frameAddr p run) => fas.all fun q ↦
+        !(p.path.isEmpty && Nat.beq p.tag 0 && Nat.beq p.idx q.1) || Nat.blt q.2 run.length
+    | _ => true) body
+
+/-- **Frame run pointers read**: frame run cells guaranteed at return (`faNeed`), written at the tail call (`faTail`)
+or named at a call (`HCert.fac`); then each frame run's pointer is the address of its first value's cell
+(`HonB.fa`). -/
+noncomputable def faPtr (Cf : CFun) : Bool := faNeed Cf || faTail Cf || !(Cf.H.fac.isEmpty && Cf.H.far.isEmpty)
+
+/-- `faPtr` with the walk of the body last, for the kernel (`faPtrK_eq`). -/
+noncomputable def faPtrK (Cf : CFun) : Bool := !(Cf.H.fac.isEmpty && Cf.H.far.isEmpty) || faTail Cf || faNeedK Cf
+
+theorem faPtrK_eq (Cf : CFun) : faPtrK Cf = faPtr Cf := by
+  unfold faPtrK faPtr
+  rw [faNeedK_eq]
+  cases faNeed Cf <;> cases faTail Cf <;> cases (Cf.H.fac.isEmpty && Cf.H.far.isEmpty) <;> rfl
 
 /-- The returned values' count of a body's first `ret`. -/
 def retN (body : List Stmt) : ℕ :=
@@ -284,21 +256,21 @@ def retN (body : List Stmt) : ℕ :=
     | _ => none).getD 0
 
 /-- What an event writes whatever the reader: an atom's write, a call's guaranteed cells and runs. -/
-def EvWS (sigOf : FnId → HSig) (H : HCert) (σ : Val) : Ev → K → Prop
-  | .atom a, x => H.kindOk a = true ∧ Writes σ a x
+def EvWS (sigOf : FnId → HSig) (σ : Val) : Ev → K → Prop
+  | .atom a, x => Writes σ a x
   | .call f args rets, x => SigSet (sigOf f).post (sigOf f).postR ((args ++ rets).map σ) x
   | _, _ => False
 
 /-- **Written after the events `es`, whatever the reader**: `WrittenC` without the pointer facts, which a reader
 names: the own preconditions' cells and runs, an atom's write, a call's guaranteed cells and runs. -/
 def WrittenS (sigOf : FnId → HSig) (H : HCert) (σ : Val) (ws0 : List E) (es : List Ev) (x : K) : Prop :=
-  SigSet H.sig.pre H.sig.preR (ws0 ++ ownG H.sig σ) x ∨ ∃ e ∈ es, EvWS sigOf H σ e x
+  SigSet H.sig.pre H.sig.preR (ws0 ++ ownG H.sig σ) x ∨ ∃ e ∈ es, EvWS sigOf σ e x
 
 theorem WrittenS.writtenC {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E} {es : List Ev}
     {x : K} (h : WrittenS sigOf H σ ws0 es x) : WrittenC sigOf H rd σ ws0 es x :=
   h.imp .inl fun ⟨e, he, hw⟩ ↦ ⟨e, he, by
     cases e with
-    | atom a => exact hw
+    | atom a => exact .inl hw
     | call f args rets => exact .inl hw
     | inK c => cases hw
     | skip f args => cases hw⟩
@@ -383,9 +355,8 @@ structure HonB (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop w
   path : ∃ es vs rd, walk σ Cf.fn.body = .ret es vs ∧ ∀ e ∈ es, e.Holds rd σ
   ptr : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ a p, Ev.atom a ∈ es → ptrOf a = some p →
     Rd img fp (Cf.X.locAt p.idx) = some (σ p)
-  /-- A frame run's pointer, the address of its first value's cell, where frame run cells are guaranteed
-  (`faNeed`) or a semantic contract's entry set may name them (`faTail`). -/
-  fa : (faNeed Cf || faTail Cf) = true → ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ p r rs,
+  /-- A frame run's pointer, the address of its first value's cell, where frame run cells are read (`faPtr`). -/
+  fa : faPtr Cf = true → ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ p r rs,
     Ev.atom (.frameAddr p (r :: rs)) ∈ es → σ p = ofK (addressOfIndex (fp + Cf.X.locAt r.idx))
   par : ∀ k < Cf.fn.params.length, Rd img fp (2 + k) = some (σ (V.n k))
   rets : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ v ∈ vs, Rd img fp (Cf.X.locAt v.idx) = some (σ v)
@@ -404,7 +375,7 @@ structure HonB (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop w
     Rd img fp s.tgt = some (ofK (g ^ t))
   /-- What its jumps read. -/
   jc : JumpF img Cf.X Cf.fn.body fp σ
-  holds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds (rdOf img) σ
+  holds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds img.read σ
   /-- A loop's tail call, its last call, through a next-frame cell `q` (`AlignCtx.nextAt`) of a `JUMP`
   fetched at one of its offsets: the frame `fp + S` it holds, its header this frame's, its arguments. -/
   tail : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ (i : ℕ) (c : Call), (calls es)[i]? = some c →
@@ -427,20 +398,19 @@ structure HonF (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop e
   /-- Its own parameter words, its ghost words (`HSig.gw`). -/
   gw : GwR img Cf.H.sig σ
   /-- Its semantic contracts' obligations (`SemF`). -/
-  sem : SemF Cf (rdOf img) σ
+  sem : SemF Cf img.read σ
 
 /-- **The core route's frame predicate, in a memory**: frame `fp` at offset `i` in memory `m`: the
 frame walk's state there holds (`AtF`), the entry cells are written, and for every honest valuation
 of the frame, its path splits at the pairing's position at `i` (`CFun.posAt`), the calls before it having their
 callees' returned words (`EvM`), every cell written by the events before it (`WrittenC`, pointer facts read on
-the reference) or given by a semantic contract (`SemW`) being written in `m` (`WrK`), and every cell the token pass
-knows to hold a token (`TokC`) holding one in `m` (`TokK`). -/
+the reference) or given by a semantic contract (`SemW`) being written in `m` (`WrK`). -/
 def CoreIn (img : MemoryImage κ) (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (m : Mem) (fp : ℕ) : Prop :=
   AtF img Cf.frame code i (Mode.stOf m fp) ∧ (∀ o ∈ Cf.frame.sig.entry, m.written (fp + o) = true) ∧
-    ∀ σ, HonF img Cf fp σ → ∃ pos pre es vs rd, rd = rdOf img ∧ Cf.posAt code i = some pos ∧
+    ∀ σ, HonF img Cf fp σ → ∃ pos pre es vs rd, rd = img.read ∧ Cf.posAt code i = some pos ∧
       walk σ Cf.fn.body = .ret (pre ++ es) vs ∧ walk σ pos = .ret es vs ∧ (∀ e ∈ pre ++ es, e.Holds rd σ) ∧
       (∀ e ∈ pre, EvM Cf.sigOf rd σ e) ∧ (∀ y, WrittenC Cf.sigOf Cf.H rd σ (Cf.fn.params.map σ) pre y → WrK m y) ∧
-      (∀ y, SemW Cf rd σ pre y → WrK m y) ∧ ∀ y, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre y → TokK m y
+      ∀ y, SemW Cf rd σ pre y → WrK m y
 
 /-- **The core route's frame predicate**: the entry runs' exponent cells powers of `g` (`ExpW`, from
 entry, `CFun.xc`), and `CoreIn` in every memory past the state's agreeing with the reference (so a caller resumes
@@ -448,22 +418,15 @@ from what its callee guarantees, in any memory past the call). -/
 def CoreAt (img : MemoryImage κ) (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (s : St) : Prop :=
   ExpW img Cf.xc s.fp ∧ ∀ m, s.mem ≤ m → Agree m (refMem img) → CoreIn img Cf code i m s.fp
 
-/-- **The tokens' part of each instruction of the function**, at the states `Y` names at its pcs, on the
-executor's tables `C`: the cells each hint writes hold no token, at the state its predecessors reach
-(`Mode.HintTok`); after its hints, its reads written (`Mode.Reads`), the cells the instruction writes are as
-`Mode.TokOk` asks. -/
-def TokAt (C : Ctx) (img : MemoryImage κ) (Y : St → Prop) (K : Mode.Cert) (Cf : CFun) : Prop :=
-  ∀ s i (hi : i < K.code.length), Y s → s.pc = Cf.frame.entry + i →
-    (∀ pre h post, (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1,
-      pre.foldlM (Prover.Exec.runHint C) s = .ok s1 → Moves (refMem img) s s1 → Mode.HintTok s1 h) ∧
-    ∀ s1, ((C.hints[s.pc]?).getD []).foldlM (Prover.Exec.runHint C) s = .ok s1 →
-      Moves (refMem img) s s1 →
-      Mode.Reads s1 (opOfOff K.code[i]) → Mode.TokOk (refMem img) s1 (opOfOff K.code[i])
-
 /-- **The memory after a step stays within the reference's `2 ^ κ` cells**, from the states `Y`. -/
 def UsedNext (C : Ctx) (img : MemoryImage κ) (Y : St → Prop) : Prop :=
   ∀ s op s1 s', Y s → C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (Prover.Exec.runHint C) s = .ok s1 →
     Prover.Exec.Moves (refMem img) s s1 → runOp C s1 op = .ok s' → s'.mem.used ≤ 2 ^ κ
+
+/-- **A placed write keeps the reference's other bytes** at every offset of the function, in the frames of the
+states `Y` (`PlacedZAt`). -/
+def PlacedZ (img : MemoryImage κ) (Y : St → Prop) (K : Mode.Cert) (Cf : CFun) : Prop :=
+  ∀ s i, Y s → i < K.code.length → s.pc = K.F.entry + i → PlacedZAt (refMem img) Cf.frame K.code i s.fp
 
 /-- **Each frame of the function has an honest valuation** at the states `Y`. -/
 def CoreHon (img : MemoryImage κ) (Y : St → Prop) (K : Mode.Cert) (Cf : CFun) : Prop :=
@@ -479,9 +442,8 @@ theorem CoreIn.mono {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstru
     {fp : ℕ} (hle : m ≤ m') (h : CoreIn img Cf code i m fp) : CoreIn img Cf code i m' fp := by
   obtain ⟨h1, h2, h3⟩ := h
   refine ⟨atF_mono (s := Mode.stOf m fp) hle rfl h1, fun o ho ↦ written_mono hle (h2 o ho), fun σ hσ ↦ ?_⟩
-  obtain ⟨pos, pre, es, vs, rd, hrd, h4, h5, h6, h8, h9, h7, h10, h11⟩ := h3 σ hσ
-  exact ⟨pos, pre, es, vs, rd, hrd, h4, h5, h6, h8, h9, fun y hy ↦ (h7 y hy).mono hle, fun y hy ↦ (h10 y hy).mono hle,
-    fun y hy ↦ (h11 y hy).mono hle⟩
+  obtain ⟨pos, pre, es, vs, rd, hrd, h4, h5, h6, h8, h9, h7, h10⟩ := h3 σ hσ
+  exact ⟨pos, pre, es, vs, rd, hrd, h4, h5, h6, h8, h9, fun y hy ↦ (h7 y hy).mono hle, fun y hy ↦ (h10 y hy).mono hle⟩
 
 theorem CoreAt.mono {img : MemoryImage κ} {Cf : CFun} {code : List OffsetInstruction} {i : ℕ} {s s' : St}
     (hle : s.mem ≤ s'.mem) (hfp : s'.fp = s.fp) (h : CoreAt img Cf code i s) : CoreAt img Cf code i s' :=
@@ -545,11 +507,10 @@ noncomputable def retAtCell (X : AlignCtx) (body : List Stmt) (o : ℕ) : Option
   (retVals body).bind fun vs ↦ (vs.find? fun v ↦ Nat.beq (X.locAt v.idx) o).bind vnum
 
 /-- **A promised product's base as a power of a core value**: a parameter's frame cell `2 + k`, a
-return cell's returned value, the word a top-level `load` reads past a parameter's (no token value of `H`). -/
-noncomputable def baseOfP (X : AlignCtx) (H : HCert) (body : List Stmt) (np : ℕ) : Mode.Base × ℕ → Option (ℕ × ℕ)
+return cell's returned value, the word a top-level `load` reads past a parameter's. -/
+noncomputable def baseOfP (X : AlignCtx) (body : List Stmt) (np : ℕ) : Mode.Base × ℕ → Option (ℕ × ℕ)
   | (.fr o, e) => if 2 ≤ o ∧ o - 2 < np then some (o - 2, e) else (retAtCell X body o).map fun n ↦ (n, e)
-  | (.hp q d, e) => if 2 ≤ q ∧ q - 2 < np then (hpVal body (q - 2) d).bind fun n ↦
-      bif H.isTv (V.n n) then none else some (n, e) else none
+  | (.hp q d, e) => if 2 ≤ q ∧ q - 2 < np then (hpVal body (q - 2) d).map fun n ↦ (n, e) else none
 
 /-- A promised product's bases: entry cells of parameters, return cells, words past parameters'. -/
 def monoOkP (G : Mode.Sig) (np : ℕ) (m : Mode.Mono) : Bool :=
@@ -596,16 +557,16 @@ def ptIn (c : CCell) (r : Mode.Rng) : Bool :=
   | some l, some q => l.any fun p ↦ (CCell.beq ⟨q.bases, q.off + p.off⟩ c)
   | _, _ => false
 /-- A promised cell: a product of the signature, a promised cell's. -/
-noncomputable def postIn (X : AlignCtx) (H : HCert) (body : List Stmt) (G : Mode.Sig) (np : ℕ) (posts : List CCell)
+noncomputable def postIn (X : AlignCtx) (body : List Stmt) (G : Mode.Sig) (np : ℕ) (posts : List CCell)
     (m : Mode.Mono) : Bool :=
-  monoOkP G np m && match monoF (baseOfP X H body np) m with
+  monoOkP G np m && match monoF (baseOfP X body np) m with
     | some c => cellIn c posts
     | none => false
 
 /-- A promised run: each of its points promised. -/
-noncomputable def postRIn (X : AlignCtx) (H : HCert) (body : List Stmt) (G : Mode.Sig) (np : ℕ) (posts : List CCell)
+noncomputable def postRIn (X : AlignCtx) (body : List Stmt) (G : Mode.Sig) (np : ℕ) (posts : List CCell)
     (r : Mode.Rng) : Bool :=
-  monoOkP G np r.q && match monoF (baseOfP X H body np) r.q with
+  monoOkP G np r.q && match monoF (baseOfP X body np) r.q with
     | some c => match runPts c r with
       | some l => l.all (cellIn · posts)
       | none => false
@@ -671,16 +632,16 @@ def CRun.mapN (nv : List ℕ) (r : CRun) : CRun := ⟨r.base.mapN nv, r.stride, 
 
 /-- **A run bound as an index over the body's values**: a constant below `2^62`, or the exponent of a base's
 word (`baseOfP`: a parameter's, a returned value's, a word a top-level `load` reads past a parameter's). -/
-noncomputable def idxN (X : AlignCtx) (H : HCert) (body : List Stmt) (np : ℕ) : Mode.Idx → Option CIdx
+noncomputable def idxN (X : AlignCtx) (body : List Stmt) (np : ℕ) : Mode.Idx → Option CIdx
   | .num n => if n < 2 ^ 62 then some (.num n) else none
-  | .ex b c => if c = 0 then (match baseOfP X H body np (b, 1) with
+  | .ex b c => if c = 0 then (match baseOfP X body np (b, 1) with
     | some (v, 1) => some (.val v)
     | _ => none) else none
 
 /-- **A promised cell among the guarantees over values** (`HSig.postN`): its product's bases those of `postIn`. -/
-noncomputable def postNIn (X : AlignCtx) (H : HCert) (body : List Stmt) (G : Mode.Sig) (np : ℕ) (h : HSig) (m : Mode.Mono) :
+noncomputable def postNIn (X : AlignCtx) (body : List Stmt) (G : Mode.Sig) (np : ℕ) (h : HSig) (m : Mode.Mono) :
     Bool :=
-  monoOkP G np m && match monoF (baseOfP X H body np) m with
+  monoOkP G np m && match monoF (baseOfP X body np) m with
     | some c => c.vals.all (h.nv.contains ·) && cellIn (c.mapN h.nv) h.postN
     | none => false
 
@@ -700,7 +661,7 @@ def idxOkN (res : List CRes) (xs : List ℕ) (np : ℕ) : CIdx → Bool
 `postIn`, the bounds constants or exponents (`idxN`) a residual or an entry run bounds (`idxOkN`). -/
 noncomputable def postRNIn (X : AlignCtx) (body : List Stmt) (G : Mode.Sig) (np : ℕ) (H : HCert) (r : Mode.Rng) :
     Bool :=
-  monoOkP G np (rngM r) && match monoF (baseOfP X H body np) r.q, idxN X H body np r.lo, idxN X H body np r.hi with
+  monoOkP G np (rngM r) && match monoF (baseOfP X body np) r.q, idxN X body np r.lo, idxN X body np r.hi with
     | some c, some lo, some hi => idxOkN H.res (expCells G) np lo && idxOkN H.res (expCells G) np hi &&
         (CRun.vals ⟨⟨c.bases, c.off + r.d⟩, r.S, lo, hi⟩).all (H.sig.nv.contains ·) &&
         H.sig.postRN.contains (CRun.mapN H.sig.nv ⟨⟨c.bases, c.off + r.d⟩, r.S, lo, hi⟩)
@@ -881,19 +842,6 @@ def rngIs (r : Mode.Rng) (q : CRun) : Bool :=
   | some q' => decide (q' = q)
   | none => false
 
-/-- A run, translated (`rngIs`, `rngXIs`), is one of the runs `qs`. -/
-def rngAny (qs : List CRun) (r : Mode.Rng) : Bool := qs.any fun q ↦ rngIs r q || rngXIs r q
-
-/-- **Signature `G` less the heap entries holding a token**, the cells and runs of `h` (`TSig.h`): those its heap
-signature's word view leaves out, a loop's runs over its counter (`postL`) among its runs. -/
-def sigLessH (G : Mode.Sig) (h : HSig) : Mode.Sig :=
-  { G with
-    pre := G.pre.filter fun m ↦ !h.pre.any (monoIs m ·)
-    preR := G.preR.filter fun r ↦ !rngAny h.preR r
-    post := G.post.filter fun m ↦ !h.post.any (monoIs m ·)
-    postR := G.postR.filter fun r ↦ !rngAny h.postR r
-    postL := G.postL.filter fun r ↦ !rngAny h.postR r }
-
 /-- **A stride-one run `[0, S·n)` of constant bounds made of `S` runs of the mode signature** `G` of stride `S`, its
 strands (`strand`), each a run of constant bounds over the slots below `np`. -/
 def runCov (G : Mode.Sig) (np : ℕ) (q : CRun) : Bool :=
@@ -949,7 +897,7 @@ noncomputable def postRB (G : Mode.Sig) (Cf : CFun) (np : ℕ) (r : Mode.Rng) : 
   match r.hi with
   | .ex (.hp q d) c => monoOkP G np ⟨0, 0, [(.hp q d, 1)]⟩ &&
       match hpVal Cf.fn.body (q - 2) d with
-      | some n => !Cf.H.isTv (V.n n) && G.postR.any fun r2 ↦ decide (r2.q = r.q) && decide (r2.lo = r.lo) && decide (r2.S = r.S) &&
+      | some n => G.postR.any fun r2 ↦ decide (r2.q = r.q) && decide (r2.lo = r.lo) && decide (r2.S = r.S) &&
           decide (r2.d = r.d) && match r2.hi with
           | .num N => Cf.H.res.any (resBnd n c N)
           | .ex _ _ => false
@@ -983,12 +931,12 @@ noncomputable def sigOk (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.Rng)
       Cf.xpre.contains q) &&
     G.post.all (fun m ↦ (monoR G np nr m && match monoC m with
       | some c => cellIn c Cf.posts
-      | none => false) || postIn Cf.X Cf.H Cf.fn.body G np (Cf.post.map (·.1)) m ||
-      hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.H Cf.fn.body G np Cf.H.sig m) &&
+      | none => false) || postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m ||
+      hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.fn.body G np Cf.H.sig m) &&
     (G.postR.all fun r ↦ (monoR G np nr r.q && (((Cf.H.sig.postR ++ Cf.xpost).any fun q ↦ rngIs r q) ||
       match monoC r.q, runPts ⟨[], 0⟩ r with
       | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ Cf.posts
-      | _, _ => false)) || postRIn Cf.X Cf.H Cf.fn.body G np (Cf.post.map (·.1)) r ||
+      | _, _ => false)) || postRIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) r ||
       (monoR G np nr (rngM r) && expI G Cf.H.res np (np + nr) r.lo && expI G Cf.H.res np (np + nr) r.hi &&
         (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRNIn Cf.X Cf.fn.body G np Cf.H r || postRB G Cf np r) &&
     Cf.H.sig.gw.all fun x ↦ Nat.blt x.2 Cf.H.sig.ghosts && match x.1.bases with
@@ -1256,28 +1204,6 @@ noncomputable def hpArgOk (Cf : CFun) (G : Mode.Sig) (f : FnId) : Bool :=
     decide (p.2 < 2 ^ 28) && Cf.frame.sig.entry.contains p.2)) &&
   Cf.H.gargs.all fun x ↦ !(x.1 == f) || decide (x.2.2.map some = (hpBs G).map (ghostW Cf x.2.1))
 
-/-- **A signature's sets**: the fields `PreSet` and `PostSet` read. -/
-def HSig.tset (G : HSig) : HSig :=
-  { pre := G.pre, preR := G.preR, preP := G.preP, prePR := G.prePR, post := G.post, postR := G.postR,
-    postP := G.postP, postPR := G.postPR, postQ := G.postQ }
-
-/-- **A signature naming no cell** at entry or at return. -/
-def HSig.noSets (G : HSig) : Bool :=
-  G.pre.isEmpty && G.preR.isEmpty && G.preP.isEmpty && G.prePR.isEmpty && G.post.isEmpty && G.postR.isEmpty &&
-    G.postP.isEmpty && G.postPR.isEmpty && G.postQ.isEmpty
-
-/-- **A function's tokens agree with its heap check**: its heap signature's token view's sets, over its parameters
-and returned words. -/
-noncomputable def tokOwn (Cf : CFun) : Bool :=
-  decide (Cf.frame.tsig.h = (Cf.hF.sig.view true).tset) && (Cf.frame.tsig.h.noSets ||
-    Nat.beq Cf.frame.tsig.np Cf.fn.params.length && Nat.beq Cf.frame.tsig.nr (retN Cf.fn.body))
-
-/-- **A callee's tokens at entry `t` agree with its heap signature's copy** `f`, called with `na` arguments and
-`nr` returned words. -/
-noncomputable def callTokC (Cf : CFun) (t : ℕ) (f : FnId) (na nr : ℕ) : Bool :=
-  decide ((Cf.frame.tsigAt t).h = ((Cf.sigOfF f).view true).tset) && ((Cf.frame.tsigAt t).h.noSets ||
-    Nat.beq (Cf.frame.tsigAt t).np na && Nat.beq (Cf.frame.tsigAt t).nr nr)
-
 /-- **A call's callee** `f` at a site of `na` arguments and `nr` returned words, of mode signature `G`: a
 callee whose contract is its heap signature's (`hcs`), its counts the site's, its header cells entry cells; or
 its mode signature holding of its heap signature (`fitB`). -/
@@ -1302,8 +1228,7 @@ noncomputable def jumpCallOk (Cf : CFun) : OffsetInstruction → Bool
       | some f => !(decide (Cf.frame.entry ≤ t) && decide (t < Cf.frame.entry + Cf.frame.len)) &&
         decide (t < 2 ^ 30) && !Cf.X.selfAt of && !Cf.X.nextAt of && match Cf.frame.sigs.get t, getF Cf.X.sites of with
         | some G, some s => decide (s.r < 2 ^ 30) &&
-            Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦
-              callOkC Cf G f na nr && callTokC Cf t f na nr
+            Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦ callOkC Cf G f na nr
         | _, _ => false
       | none => true
     | none => true
@@ -1524,8 +1449,7 @@ noncomputable def dspPc (Cf : CFun) (s : B2C.Site) (t : ℕ) : Bool :=
   match getF Cf.X.ents t with
   | some f => !(decide (Cf.frame.entry ≤ t) && decide (t < Cf.frame.entry + Cf.frame.len)) && decide (t < 2 ^ 30) &&
       match Cf.frame.sigs.get t with
-      | some G => Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦
-          callOkC Cf G f na nr && callTokC Cf t f na nr
+      | some G => Exec.natSeq s.args.length fun na ↦ Exec.natSeq s.rets.length fun nr ↦ callOkC Cf G f na nr
       | none => false
   | none => false
 
@@ -1862,17 +1786,81 @@ noncomputable def faTailOk (Cf : CFun) (code : List OffsetInstruction) : Bool :=
     | some A => (runCells Cf.X Cf.fn.body).all A.hasW
     | none => false
 
+/-! ## Frame run cells at calls and reads -/
+
+/-- The frame offsets of a statement's frame run cells at a call on the values numbered `ks` (`HCert.fac`): `locAt r + k`
+of each `(ks, kp, k)`, the statement a `frameAddr (V.n kp) (r :: rs)`. -/
+noncomputable def facAt (X : Bridge.AlignCtx) (fac : List (List ℕ × ℕ × ℕ)) (ks : List ℕ) : Stmt → List ℕ
+  | .atom (.frameAddr p (r :: _)) =>
+    (fac.filter fun q ↦ q.1 == ks && p.path.isEmpty && Nat.beq p.tag 0 && Nat.beq p.idx q.2.1).map
+      fun q ↦ X.locAt r.idx + q.2.2
+  | _ => []
+
+/-- The frame offsets of the frame run cells at a call on the values numbered `ks`, every statement's (`facAt`). -/
+noncomputable def facOffs (X : Bridge.AlignCtx) (body : List Stmt) (fac : List (List ℕ × ℕ × ℕ)) (ks : List ℕ) :
+    List ℕ :=
+  stmtsFold (fun s acc ↦ facAt X fac ks s ++ acc) body []
+
+/-- The frame offsets of a statement's frame run cells at a read whose value's cell is `o` (`HCert.far`): `locAt r + k`
+of each `(d, kp, k)` with `locAt d = o`, the statement a `frameAddr (V.n kp) (r :: rs)`. -/
+noncomputable def farAt (X : Bridge.AlignCtx) (far : List (ℕ × ℕ × ℕ)) (o : ℕ) : Stmt → List ℕ
+  | .atom (.frameAddr p (r :: _)) =>
+    (far.filter fun q ↦ Nat.beq (X.locAt q.1) o && p.path.isEmpty && Nat.beq p.tag 0 && Nat.beq p.idx q.2.1).map
+      fun q ↦ X.locAt r.idx + q.2.2
+  | _ => []
+
+/-- The frame offsets of the frame run cells at a read whose value's cell is `o`, every statement's (`farAt`). -/
+noncomputable def farOffs (X : Bridge.AlignCtx) (body : List Stmt) (far : List (ℕ × ℕ × ℕ)) (o : ℕ) : List ℕ :=
+  stmtsFold (fun s acc ↦ farAt X far o s ++ acc) body []
+
+/-- The values a loop helper's tail call passes: its last `callIf`'s. -/
+def tailArgs (body : List Stmt) : List V :=
+  match body.reverse with
+  | .ret [] :: .callIf _ _ args :: _ => args
+  | _ => []
+
+/-- At offset `i`, the walk's state has the frame offsets `os` written. -/
+noncomputable def offsW (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (os : List ℕ) : Bool :=
+  os.isEmpty || match retSt Cf.frame code i with
+    | some A => os.all A.hasW
+    | none => false
+
+/-- At offset `i`, the walk's state has the frame run cells at a call on the values numbered `ks` written. -/
+noncomputable def facW (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (ks : List ℕ) : Bool :=
+  offsW Cf code i (facOffs Cf.X Cf.fn.body Cf.H.fac ks)
+
+/-- At offset `i`, the walk's state has the frame run cells at a read whose value's cell is `o` written. -/
+noncomputable def farW (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (o : ℕ) : Bool :=
+  offsW Cf code i (farOffs Cf.X Cf.fn.body Cf.H.far o)
+
+/-- **The frame run cells at calls and reads written** (`HCert.fac`, `HCert.far`): each of a `frameAddr` before every
+call or read naming it (`facDomL`); the walk's state at each `JUMP` through a call site's callee frame cell, and at a
+loop helper's tail call (its `JUMP` the code's second to last instruction), has the cells of the call's values
+written, and at each `DEREF` of mode `cell` the cells of the reads into its frame cell. -/
+noncomputable def faCallOk (Cf : CFun) (code : List OffsetInstruction) : Bool :=
+  Cf.H.fac.isEmpty && Cf.H.far.isEmpty || facDomL Cf.H.fac Cf.H.far [] Cf.fn.body &&
+    (List.range code.length).all fun i ↦ match code[i]? with
+      | some (.jump _ _ q) => (match getF Cf.X.sites q with
+          | some st => facW Cf code i st.args
+          | none => true) &&
+        (!(Cf.fn.loop && Nat.beq i (code.length - 2)) || facW Cf code i ((tailArgs Cf.fn.body).map V.idx))
+      | some (.deref _ _ o .cell) => farW Cf code i o
+      | _ => true
+
+theorem faCallOk_nil {Cf : CFun} (h : Cf.H.fac = []) (h' : Cf.H.far = []) (code : List OffsetInstruction) :
+    faCallOk Cf code = true := by
+  simp [faCallOk, h, h']
+
 /-- **The heap check of a function on the core route**: the check without calls (`heapOk`, `postOk`, straight
 line, its promised cells over parameters), or the check with calls (`HeapCSpec`, at its callees'
 signatures `Cf.sigOf`, no termination fact, no callee's returned word's monomial; its residuals hold at
-the honest valuations, `HonF.res`); each a word's pass with no token value (`HCert.wordOnly`). -/
+the honest valuations, `HonF.res`). -/
 inductive HeapK (Cf : CFun) : Prop
   | m1 : heapOk Cf.pows (fun _ ↦ .empty) Cf.fn Cf.H = true → postOk Cf.pows Cf.H Cf.post Cf.fn.body = true →
       (stmtsAll (fun s ↦ !isCall s) Cf.fn.body && Cf.H.sig.postP.isEmpty && Cf.H.sig.postPR.isEmpty &&
-        Cf.H.sig.postQ.isEmpty && Cf.H.sig.postN.isEmpty && Cf.H.sig.postRN.isEmpty && Cf.H.wordOnly &&
-        Cf.hF.sig.tk.isEmpty) = true →
+        Cf.H.sig.postQ.isEmpty && Cf.H.sig.postN.isEmpty && Cf.H.sig.postRN.isEmpty) = true →
       Cf.H.sig.retM = [] → Cf.H.sig.postV = [] → Cf.H.sig.retEq = [] → HeapK Cf
-  | c : HeapCSpecK Cf.pows Cf.sigOfF Cf.fn Cf.hF → Cf.H.sig.term = [] → callsB Cf = true →
+  | c : HeapCSpec Cf.pows Cf.sigOf Cf.fn Cf.H → Cf.H.sig.term = [] → callsB Cf = true →
       Cf.post = [] → Cf.H.ders = [] → HeapK Cf
 
 /-- **A heap contract's own signature**: no self frame pointer, termination fact, loop run or ghost slot. -/
@@ -1895,10 +1883,10 @@ entry cells written and its preconditions; at return, its return cells written, 
 returned words' monomials, words and equations. -/
 noncomputable def heapCtrL (img : MemoryImage κ) (h : HSig) (ent ret : List ℕ) (np nr : ℕ) : Mode.Ctr where
   pre m fp := (∀ o ∈ ent, m.written (fp + o) = true) ∧
-    ∀ y, PreSet (rdOf img) h (wsAt img fp np) y → WrK m y
+    ∀ y, PreSet img.read h (wsAt img fp np) y → WrK m y
   post m fp := (∀ o ∈ ret, m.written (fp + o) = true) ∧
-    (∀ y, PostSet (rdOf img) h (wsAt img fp (np + nr)) y → WrK m y) ∧
-    RetMOk h (wsAt img fp np) ((wsAt img fp (np + nr)).drop np) ∧ RetVOk (rdOf img) h (wsAt img fp (np + nr)) ∧
+    (∀ y, PostSet img.read h (wsAt img fp (np + nr)) y → WrK m y) ∧
+    RetMOk h (wsAt img fp np) ((wsAt img fp (np + nr)).drop np) ∧ RetVOk img.read h (wsAt img fp (np + nr)) ∧
     RetEqOk h (wsAt img fp (np + nr))
   mono hle h := ⟨fun o ho ↦ written_mono hle (h.1 o ho), fun y hy ↦ (h.2.1 y hy).mono hle, h.2.2⟩
 
@@ -1913,320 +1901,114 @@ noncomputable def hcAt (img : MemoryImage κ) (Cf : CFun) (G : Mode.Sig) (f : Fn
 
 /-- **A semantic contract's entry set written** in `m`, at frame `fp`'s parameters' words in the reference. -/
 def SemPre (img : MemoryImage κ) (S : Option SemC) (m : Mem) (fp : ℕ) : Prop :=
-  ∀ S', S = some S' → ∀ y, S'.pre (rdOf img) (wsAt img fp S'.np) y → WrK m y
+  ∀ S', S = some S' → ∀ y, S'.pre img.read (wsAt img fp S'.np) y → WrK m y
 
 /-- **A semantic contract's return set written** in `m`, at frame `fp`'s slots' words in the reference. -/
 def SemPost (img : MemoryImage κ) (S : Option SemC) (m : Mem) (fp : ℕ) : Prop :=
-  ∀ S', S = some S' → ∀ y, S'.post (rdOf img) (wsAt img fp (S'.np + S'.nr)) y → WrK m y
+  ∀ S', S = some S' → ∀ y, S'.post img.read (wsAt img fp (S'.np + S'.nr)) y → WrK m y
 
-/-- **The cells a function is passed a token in hold one** in `m`, at frame `fp` (`TSig.tin`). -/
-def TokIn (T : TSig) (m : Mem) (fp : ℕ) : Prop := ∀ o ∈ T.tin, (m.tokenOf (fp + o)).isSome = true
-
-/-- **The cells a function returns a token in hold one** in `m`, at frame `fp` (`TSig.tout`). -/
-def TokOut (T : TSig) (m : Mem) (fp : ℕ) : Prop := ∀ o ∈ T.tout, (m.tokenOf (fp + o)).isSome = true
-
-/-- **The heap cells a token view `h` names at entry hold a token** in `m`, at frame `fp`'s `np` parameters' words in
-the reference. -/
-def HTokIn (img : MemoryImage κ) (h : HSig) (np : ℕ) (m : Mem) (fp : ℕ) : Prop :=
-  ∀ y, PreSet (rdOf img) h (wsAt img fp np) y → TokK m y
-
-/-- **The heap cells a token view `h` names at return hold a token** in `m`, at frame `fp`'s slots' words in the
-reference (`np` parameters, `nr` returned words). -/
-def HTokOut (img : MemoryImage κ) (h : HSig) (np nr : ℕ) (m : Mem) (fp : ℕ) : Prop :=
-  ∀ y, PostSet (rdOf img) h (wsAt img fp (np + nr)) y → TokK m y
-
-theorem HSig.noSets_pre {G : HSig} (h : G.noSets = true) {rd : Reader} {ws : List E} {y : K} :
-    ¬ PreSet rd G ws y := by
-  simp only [HSig.noSets, Bool.and_eq_true, List.isEmpty_iff] at h
-  simp [PreSet, SigSet, PtrSigSet, h]
-
-theorem HSig.noSets_post {G : HSig} (h : G.noSets = true) {rd : Reader} {ws : List E} {y : K} :
-    ¬ PostSet rd G ws y := by
-  simp only [HSig.noSets, Bool.and_eq_true, List.isEmpty_iff] at h
-  simp [PostSet, SigSet, PtrSigSet, QSet, h]
-
-theorem HTokIn.mono {img : MemoryImage κ} {h : HSig} {np : ℕ} {m m' : Mem} {fp : ℕ} (hle : m ≤ m')
-    (H : HTokIn img h np m fp) : HTokIn img h np m' fp := fun y hy ↦ (H y hy).mono hle
-
-theorem HTokOut.mono {img : MemoryImage κ} {h : HSig} {np nr : ℕ} {m m' : Mem} {fp : ℕ} (hle : m ≤ m')
-    (H : HTokOut img h np nr m fp) : HTokOut img h np nr m' fp := fun y hy ↦ (H y hy).mono hle
-
-theorem HSig.view_true_ghosts (G : HSig) : (G.view true).ghosts = 0 := by
-  cases h : G.tk.isEmpty <;> simp [HSig.view, h]
-
-/-- **The token clause at entry**: the own token view's cells, holding a token at entry (`HTokIn`), are those the
-token pass starts with. -/
-theorem tokC_entry {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} {σ : Val} {rd : Reader}
-    (hrd : rd = rdOf img) (hws : wsAt img fp Cf.fn.params.length = Cf.fn.params.map σ)
-    (h : HTokIn img (Cf.hF.sig.view true) Cf.fn.params.length m fp) :
-    ∀ y, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) [] y → TokK m y := by
-  intro y hy
-  rcases hy with hy | ⟨e, he, -⟩
-  · refine h y ?_
-    have hg : ownG (Cf.hF.atK true).sig σ = [] := by
-      show ownG (Cf.hF.sig.view true) σ = []
-      simp [ownG, HSig.view_true_ghosts]
-    rw [hg, List.append_nil] at hy
-    rw [hws, ← hrd]
-    exact hy
-  · cases he
-
-/-- **The token clause at return**: the own token view's guarantees, holding a token by the token pass's (`PostOkW`
-at the token view), hold one at return (`HTokOut`). -/
-theorem htokOut_of {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} {σ : Val} {rd : Reader} {es : List Ev}
-    {vs : List V} (hrd : rd = rdOf img)
-    (hws : wsAt img fp (Cf.fn.params.length + vs.length) = Cf.fn.params.map σ ++ vs.map σ)
-    (hP : PostOkW (sigK true Cf.sigOfF) (Cf.hF.atK true) rd σ (Cf.fn.params.map σ) es vs)
-    (hT : ∀ y, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) es y → TokK m y) :
-    HTokOut img (Cf.hF.sig.view true) Cf.fn.params.length vs.length m fp := by
-  intro y hy
-  rw [hws, ← hrd] at hy
-  obtain ⟨hS, hPt, hQ, -⟩ := hP
-  rcases hy with (⟨c, hc, rfl⟩ | ⟨r, hr, hx⟩) | hp | hq
-  · exact hT _ (hS.1 c hc)
-  · exact hT _ (hS.2 r hr y hx)
-  · exact hT _ (hPt y hp)
-  · exact hT _ (hQ y hq)
-
-/-- **A callee's token view at a call holds a token at its entry**: what the token pass's call needs (`CallReq` at the
-token views, no ghost word), holding a token before the call (`hT`), at the callee frame's argument words. -/
-theorem htokIn_call {img : MemoryImage κ} {Cf : CFun} {m : Mem} {kfp : ℕ} {σ : Val} {rd : Reader} {pre : List Ev}
-    {f : FnId} {args : List V} (hrd : rd = rdOf img) (hws : wsAt img kfp args.length = args.map σ)
-    (hreq : CallReq (sigK true Cf.sigOfF) (Cf.hF.atK true) rd σ
-      (TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre) f args)
-    (hT : ∀ y, TokC Cf.sigOfF Cf.hF rd σ (Cf.fn.params.map σ) pre y → TokK m y) :
-    HTokIn img ((Cf.sigOfF f).view true) args.length m kfp := by
-  have hga : gargsOf (Cf.hF.atK true).gargs f args = [] := by
-    show gargsOf [] f args = []
-    rfl
-  obtain ⟨-, hc, hp⟩ := hreq.2 fun k hk ↦ by simp [callDers, hga, derKs, nubN] at hk
-  have hg : gargsW (Cf.hF.atK true) σ f args = [] := by simp [gargsW, hga]
-  rw [hg, List.append_nil] at hc hp
-  intro y hy
-  rw [hws, ← hrd] at hy
-  rcases hy with (⟨c, hc', rfl⟩ | ⟨r, hr', hx⟩) | hpp
-  · exact hT _ (hc.1 c hc')
-  · exact hT _ (hc.2 r hr' y hx)
-  · exact hT _ (hp y hpp)
-
-/-- **The own tokens' heap cells at entry**, as the token pass starts with them (`tokOwn`). -/
-theorem htokIn_own {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} (h : tokOwn Cf = true)
-    (H : HTokIn img Cf.frame.tsig.h Cf.frame.tsig.np m fp) :
-    HTokIn img (Cf.hF.sig.view true) Cf.fn.params.length m fp := by
-  simp only [tokOwn, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
-  obtain ⟨hh, hn | ⟨hnp, -⟩⟩ := h
-  · intro y hy
-    have hy' : PreSet (rdOf img) Cf.frame.tsig.h (wsAt img fp Cf.fn.params.length) y := by rw [hh]; exact hy
-    exact absurd hy' (HSig.noSets_pre hn)
-  · intro y hy
-    exact H y (by rw [hh, hnp]; exact hy)
-
-/-- **The own tokens' heap cells at return**, from the token pass's guarantees (`tokOwn`). -/
-theorem htokOut_own {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} (h : tokOwn Cf = true)
-    (H : HTokOut img (Cf.hF.sig.view true) Cf.fn.params.length (retN Cf.fn.body) m fp) :
-    HTokOut img Cf.frame.tsig.h Cf.frame.tsig.np Cf.frame.tsig.nr m fp := by
-  simp only [tokOwn, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
-  obtain ⟨hh, hn | ⟨hnp, hnr⟩⟩ := h
-  · intro y hy
-    exact absurd hy (HSig.noSets_post hn)
-  · intro y hy
-    rw [hh, hnp, hnr] at hy
-    exact H y hy
-
-/-- **The own tokens' heap cells at a self call's entry**, from the own token view's (`tokOwn`). -/
-theorem htokIn_ownR {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} (h : tokOwn Cf = true)
-    (H : HTokIn img (Cf.hF.sig.view true) Cf.fn.params.length m fp) :
-    HTokIn img Cf.frame.tsig.h Cf.frame.tsig.np m fp := by
-  simp only [tokOwn, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
-  obtain ⟨hh, hn | ⟨hnp, -⟩⟩ := h
-  · intro y hy
-    exact absurd hy (HSig.noSets_pre hn)
-  · intro y hy
-    rw [hh, hnp] at hy
-    exact H y hy
-
-/-- **The own token view's cells at a self call's return**, from the own tokens' (`tokOwn`). -/
-theorem htokOut_ownR {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} (h : tokOwn Cf = true)
-    (H : HTokOut img Cf.frame.tsig.h Cf.frame.tsig.np Cf.frame.tsig.nr m fp) :
-    HTokOut img (Cf.hF.sig.view true) Cf.fn.params.length (retN Cf.fn.body) m fp := by
-  simp only [tokOwn, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
-  obtain ⟨hh, hn | ⟨hnp, hnr⟩⟩ := h
-  · intro y hy
-    have hy' : PostSet (rdOf img) Cf.frame.tsig.h (wsAt img fp (Cf.fn.params.length + retN Cf.fn.body)) y := by
-      rw [hh]; exact hy
-    exact absurd hy' (HSig.noSets_post hn)
-  · intro y hy
-    exact H y (by rw [hh, hnp, hnr]; exact hy)
-
-/-- **A callee's tokens' heap cells at entry** (`callTokC`), from its copy's token view. -/
-theorem htokIn_callee {img : MemoryImage κ} {Cf : CFun} {t : ℕ} {f : FnId} {na nr : ℕ} {m : Mem} {fp : ℕ}
-    (h : callTokC Cf t f na nr = true) (H : HTokIn img ((Cf.sigOfF f).view true) na m fp) :
-    HTokIn img (Cf.frame.tsigAt t).h (Cf.frame.tsigAt t).np m fp := by
-  simp only [callTokC, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
-  obtain ⟨hh, hn | ⟨hnp, -⟩⟩ := h
-  · intro y hy
-    exact absurd hy (HSig.noSets_pre hn)
-  · intro y hy
-    rw [hh, hnp] at hy
-    exact H y hy
-
-/-- **A callee's copy's token view at return** (`callTokC`), from its tokens' heap cells. -/
-theorem htokOut_callee {img : MemoryImage κ} {Cf : CFun} {t : ℕ} {f : FnId} {na nr : ℕ} {m : Mem} {fp : ℕ}
-    (h : callTokC Cf t f na nr = true)
-    (H : HTokOut img (Cf.frame.tsigAt t).h (Cf.frame.tsigAt t).np (Cf.frame.tsigAt t).nr m fp) :
-    HTokOut img ((Cf.sigOfF f).view true) na nr m fp := by
-  simp only [callTokC, Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, Nat.beq_eq] at h
-  obtain ⟨hh, hn | ⟨hnp, hnr⟩⟩ := h
-  · intro y hy
-    have hy' : PostSet (rdOf img) (Cf.frame.tsigAt t).h (wsAt img fp (na + nr)) y := by rw [hh]; exact hy
-    exact absurd hy' (HSig.noSets_post hn)
-  · intro y hy
-    exact H y (by rw [hh, hnp, hnr]; exact hy)
-
-/-- A function passed and returning no token. -/
-def TSig.none (T : TSig) : Bool := T.tin.isEmpty && T.tout.isEmpty && T.h.noSets
-
-
-/-- **A contract with a semantic contract and tokens added**: `base` (a heap contract, or `none`: the mode signature
-`G`'s, in the environment `En`), with the semantic contract's entry set written and the cells passed a token holding
-one at entry, its return set written and the cells returning a token holding one at return. -/
-noncomputable def semCtr (img : MemoryImage κ) (En : Mode.Env) (G : Mode.Sig) (S : Option SemC) (T : TSig)
-    (base : Option Mode.Ctr) : Mode.Ctr where
+/-- **A contract with a semantic contract added**: `base` (a heap contract, or `none`: the mode signature `G`'s, in
+the environment `En`), with the semantic contract's entry set written at entry and its return set at return. -/
+noncomputable def semCtr (img : MemoryImage κ) (En : Mode.Env) (G : Mode.Sig) (S : SemC) (base : Option Mode.Ctr) :
+    Mode.Ctr where
   pre m fp := (match base with
     | some c => c.pre m fp
-    | none => Mode.Holds (Mode.stOf m fp) (entryAbs En G)) ∧ SemPre img S m fp ∧ TokIn T m fp ∧
-      HTokIn img T.h T.np m fp
+    | none => Mode.Holds (Mode.stOf m fp) (entryAbs En G)) ∧ SemPre img (some S) m fp
   post m fp := (match base with
     | some c => c.post m fp
-    | none => RetAll m fp G) ∧ SemPost img S m fp ∧ TokOut T m fp ∧ HTokOut img T.h T.np T.nr m fp
+    | none => RetAll m fp G) ∧ SemPost img (some S) m fp
   mono hle h := ⟨by
     cases base with
     | some c => exact c.mono hle h.1
-    | none => exact RetAll.mono hle h.1, fun S' hS y hy ↦ (h.2.1 S' hS y hy).mono hle,
-    fun o ho ↦ tok_mono hle (h.2.2.1 o ho), h.2.2.2.mono hle⟩
+    | none => exact RetAll.mono hle h.1, fun S' hS y hy ↦ (h.2 S' hS y hy).mono hle⟩
 
-/-- **The contract `base` with the semantic contract `S` and the tokens `T`**, if any. -/
-noncomputable def semCt (img : MemoryImage κ) (En : Mode.Env) (G : Mode.Sig) (S : Option SemC) (T : TSig)
-    (base : Option Mode.Ctr) : Option Mode.Ctr :=
-  bif S.isNone && T.none then base else some (semCtr img En G S T base)
+/-- **The contract `base` with the semantic contract `S`**, if any. -/
+noncomputable def semCt (img : MemoryImage κ) (En : Mode.Env) (G : Mode.Sig) (S : Option SemC) (base : Option Mode.Ctr) :
+    Option Mode.Ctr :=
+  match S with
+  | some S => some (semCtr img En G S base)
+  | none => base
 
 /-- **The contracts the core data `Cf` of `K` assumes**: its own (its heap contract iff `Cf.hc`), and at each
 callee entry of its environment the one `hcAt` names by the callee's index there, each with its semantic contract
 (`Cf.sm`), if any. -/
 def CtOk (img : MemoryImage κ) (Ct : Mode.Cts) (K : Mode.Cert) (Cf : CFun) : Prop :=
-  Ct K.F.entry = semCt img K.E K.F.sig (Cf.sm Cf.fn.id) Cf.frame.tsig
+  Ct K.F.entry = semCt img K.E K.F.sig (Cf.sm Cf.fn.id)
     (bif Cf.hc then some (heapCtr img Cf.H.sig K.F.sig Cf.fn.params.length (retN Cf.fn.body)) else none) ∧
-  ∀ t G f, K.E.sigs.get t = some G → getF Cf.X.ents t = some f →
-    Ct t = semCt img K.E G (Cf.sm f) (Cf.frame.tsigAt t) (hcAt img Cf G f)
+  ∀ t G f, K.E.sigs.get t = some G → getF Cf.X.ents t = some f → Ct t = semCt img K.E G (Cf.sm f) (hcAt img Cf G f)
 
-theorem TSig.none_tin {T : TSig} (h : T.none = true) : ∀ m fp, TokIn T m fp := fun _ _ o ho ↦ by
-  simp only [TSig.none, Bool.and_eq_true, List.isEmpty_iff] at h
-  rw [h.1.1] at ho; cases ho
-
-theorem TSig.none_tout {T : TSig} (h : T.none = true) : ∀ m fp, TokOut T m fp := fun _ _ o ho ↦ by
-  simp only [TSig.none, Bool.and_eq_true, List.isEmpty_iff] at h
-  rw [h.1.2] at ho; cases ho
-
-theorem TSig.none_hin {img : MemoryImage κ} {T : TSig} (h : T.none = true) : ∀ m fp, HTokIn img T.h T.np m fp :=
-  fun _ _ _ hy ↦ absurd hy (HSig.noSets_pre (Bool.and_eq_true_iff.mp h).2)
-
-theorem TSig.none_hout {img : MemoryImage κ} {T : TSig} (h : T.none = true) :
-    ∀ m fp, HTokOut img T.h T.np T.nr m fp :=
-  fun _ _ _ hy ↦ absurd hy (HSig.noSets_post (Bool.and_eq_true_iff.mp h).2)
-
-theorem semCt_cases {img : MemoryImage κ} {En : Mode.Env} {G : Mode.Sig} {S : Option SemC} {T : TSig}
-    {base : Option Mode.Ctr} : (S = none ∧ T.none = true ∧ semCt img En G S T base = base) ∨
-      semCt img En G S T base = some (semCtr img En G S T base) := by
-  unfold semCt
-  cases hb : (S.isNone && T.none)
-  · exact Or.inr rfl
-  · simp only [Bool.and_eq_true, Option.isNone_iff_eq_none] at hb
-    exact Or.inl ⟨hb.1, hb.2, rfl⟩
-
-/-- **A mode contract with a semantic contract and tokens, at entry**: the signature's entry facts, the entry set and
-the cells passed a token. -/
+/-- **A mode contract with a semantic contract, at entry**: the signature's entry facts and the entry set. -/
 theorem preAt_semN {img : MemoryImage κ} {Ct : Mode.Cts} {En : Mode.Env} {t : ℕ} {G : Mode.Sig} {S : Option SemC}
-    {T : TSig} (h : Ct t = semCt img En G S T none) {s : St} :
-    Mode.PreAt Ct En t G s ↔ Mode.Holds s (entryAbs En G) ∧ SemPre img S s.mem s.fp ∧ TokIn T s.mem s.fp ∧
-      HTokIn img T.h T.np s.mem s.fp := by
+    (h : Ct t = semCt img En G S none) {s : St} :
+    Mode.PreAt Ct En t G s ↔ Mode.Holds s (entryAbs En G) ∧ SemPre img S s.mem s.fp := by
   unfold Mode.PreAt
   rw [h]
-  rcases semCt_cases (img := img) (En := En) (G := G) (S := S) (T := T) (base := none) with ⟨rfl, hT, he⟩ | he
-  · rw [he]
-    exact ⟨fun h ↦ ⟨h, (fun _ h ↦ by cases h), TSig.none_tin hT _ _, TSig.none_hin hT _ _⟩, fun h ↦ h.1⟩
-  · rw [he]
+  cases S with
+  | none => exact ⟨fun h ↦ ⟨h, fun _ h ↦ by cases h⟩, fun h ↦ h.1⟩
+  | some S =>
     exact ⟨fun h ↦ ⟨Mode.Holds.mono (s := Mode.stOf s.mem s.fp) (s' := s) (Mem.le_refl _) rfl h.1, h.2⟩,
       fun h ↦ ⟨Mode.Holds.mono (s := s) (s' := Mode.stOf s.mem s.fp) (Mem.le_refl _) rfl h.1, h.2⟩⟩
 
-/-- **A heap contract with a semantic contract and tokens, at entry.** -/
+/-- **A heap contract with a semantic contract, at entry.** -/
 theorem preAt_semH {img : MemoryImage κ} {Ct : Mode.Cts} {En : Mode.Env} {t : ℕ} {G : Mode.Sig} {S : Option SemC}
-    {T : TSig} {c : Mode.Ctr} (h : Ct t = semCt img En G S T (some c)) {s : St} :
-    Mode.PreAt Ct En t G s ↔ c.pre s.mem s.fp ∧ SemPre img S s.mem s.fp ∧ TokIn T s.mem s.fp ∧
-      HTokIn img T.h T.np s.mem s.fp := by
+    {c : Mode.Ctr} (h : Ct t = semCt img En G S (some c)) {s : St} :
+    Mode.PreAt Ct En t G s ↔ c.pre s.mem s.fp ∧ SemPre img S s.mem s.fp := by
   unfold Mode.PreAt
   rw [h]
-  rcases semCt_cases (img := img) (En := En) (G := G) (S := S) (T := T) (base := some c) with ⟨rfl, hT, he⟩ | he
-  · rw [he]
-    exact ⟨fun h ↦ ⟨h, (fun _ h ↦ by cases h), TSig.none_tin hT _ _, TSig.none_hin hT _ _⟩, fun h ↦ h.1⟩
-  · rw [he]; exact Iff.rfl
+  cases S with
+  | none => exact ⟨fun h ↦ ⟨h, fun _ h ↦ by cases h⟩, fun h ↦ h.1⟩
+  | some S => exact Iff.rfl
 
-/-- **A mode contract with a semantic contract and tokens, at return**: the signature's guarantees, the return set
-and the cells returning a token. -/
+/-- **A mode contract with a semantic contract, at return**: the signature's guarantees and the return set. -/
 theorem postAt_semN {img : MemoryImage κ} {Ct : Mode.Cts} {En : Mode.Env} {t : ℕ} {G : Mode.Sig} {S : Option SemC}
-    {T : TSig} (h : Ct t = semCt img En G S T none) {m : Mem} {fp : ℕ} :
-    Mode.PostAt Ct t G m fp ↔ RetAll m fp G ∧ SemPost img S m fp ∧ TokOut T m fp ∧ HTokOut img T.h T.np T.nr m fp := by
+    (h : Ct t = semCt img En G S none) {m : Mem} {fp : ℕ} :
+    Mode.PostAt Ct t G m fp ↔ RetAll m fp G ∧ SemPost img S m fp := by
   unfold Mode.PostAt
   rw [h]
-  rcases semCt_cases (img := img) (En := En) (G := G) (S := S) (T := T) (base := none) with ⟨rfl, hT, he⟩ | he
-  · rw [he]
-    exact ⟨fun h ↦ ⟨h, (fun _ h ↦ by cases h), TSig.none_tout hT _ _, TSig.none_hout hT _ _⟩, fun h ↦ h.1⟩
-  · rw [he]; exact Iff.rfl
+  cases S with
+  | none => exact ⟨fun h ↦ ⟨h, fun _ h ↦ by cases h⟩, fun h ↦ h.1⟩
+  | some S => exact Iff.rfl
 
-/-- **A heap contract with a semantic contract and tokens, at return.** -/
+/-- **A heap contract with a semantic contract, at return.** -/
 theorem postAt_semH {img : MemoryImage κ} {Ct : Mode.Cts} {En : Mode.Env} {t : ℕ} {G : Mode.Sig} {S : Option SemC}
-    {T : TSig} {c : Mode.Ctr} (h : Ct t = semCt img En G S T (some c)) {m : Mem} {fp : ℕ} :
-    Mode.PostAt Ct t G m fp ↔ c.post m fp ∧ SemPost img S m fp ∧ TokOut T m fp ∧ HTokOut img T.h T.np T.nr m fp := by
+    {c : Mode.Ctr} (h : Ct t = semCt img En G S (some c)) {m : Mem} {fp : ℕ} :
+    Mode.PostAt Ct t G m fp ↔ c.post m fp ∧ SemPost img S m fp := by
   unfold Mode.PostAt
   rw [h]
-  rcases semCt_cases (img := img) (En := En) (G := G) (S := S) (T := T) (base := some c) with ⟨rfl, hT, he⟩ | he
-  · rw [he]
-    exact ⟨fun h ↦ ⟨h, (fun _ h ↦ by cases h), TSig.none_tout hT _ _, TSig.none_hout hT _ _⟩, fun h ↦ h.1⟩
-  · rw [he]; exact Iff.rfl
+  cases S with
+  | none => exact ⟨fun h ↦ ⟨h, fun _ h ↦ by cases h⟩, fun h ↦ h.1⟩
+  | some S => exact Iff.rfl
 
 theorem preAt_own {img : MemoryImage κ} {Ct : Mode.Cts} {K : Mode.Cert} {Cf : CFun} (h : CtOk img Ct K Cf)
     (hc : Cf.hc = false) {s : St} : Mode.PreAt Ct K.E K.F.entry K.F.sig s ↔
-      Mode.Holds s (entryAbs K.E K.F.sig) ∧ SemPre img (Cf.sm Cf.fn.id) s.mem s.fp ∧ TokIn Cf.frame.tsig s.mem s.fp ∧
-        HTokIn img Cf.frame.tsig.h Cf.frame.tsig.np s.mem s.fp :=
+      Mode.Holds s (entryAbs K.E K.F.sig) ∧ SemPre img (Cf.sm Cf.fn.id) s.mem s.fp :=
   preAt_semN (by rw [h.1, hc]; rfl)
 
 theorem preAt_ownH {img : MemoryImage κ} {Ct : Mode.Cts} {K : Mode.Cert} {Cf : CFun} (h : CtOk img Ct K Cf)
     (hc : Cf.hc = true) {s : St} : Mode.PreAt Ct K.E K.F.entry K.F.sig s ↔
       (heapCtr img Cf.H.sig K.F.sig Cf.fn.params.length (retN Cf.fn.body)).pre s.mem s.fp ∧
-        SemPre img (Cf.sm Cf.fn.id) s.mem s.fp ∧ TokIn Cf.frame.tsig s.mem s.fp ∧
-        HTokIn img Cf.frame.tsig.h Cf.frame.tsig.np s.mem s.fp :=
+        SemPre img (Cf.sm Cf.fn.id) s.mem s.fp :=
   preAt_semH (by rw [h.1, hc]; rfl)
 
 theorem postAt_own {img : MemoryImage κ} {Ct : Mode.Cts} {K : Mode.Cert} {Cf : CFun} (h : CtOk img Ct K Cf)
     (hc : Cf.hc = false) {m : Mem} {fp : ℕ} : Mode.PostAt Ct K.F.entry K.F.sig m fp ↔
-      RetAll m fp K.F.sig ∧ SemPost img (Cf.sm Cf.fn.id) m fp ∧ TokOut Cf.frame.tsig m fp ∧
-        HTokOut img Cf.frame.tsig.h Cf.frame.tsig.np Cf.frame.tsig.nr m fp :=
+      RetAll m fp K.F.sig ∧ SemPost img (Cf.sm Cf.fn.id) m fp :=
   postAt_semN (En := K.E) (by rw [h.1, hc]; rfl)
 
 theorem postAt_ownH {img : MemoryImage κ} {Ct : Mode.Cts} {K : Mode.Cert} {Cf : CFun} (h : CtOk img Ct K Cf)
     (hc : Cf.hc = true) {m : Mem} {fp : ℕ} : Mode.PostAt Ct K.F.entry K.F.sig m fp ↔
       (heapCtr img Cf.H.sig K.F.sig Cf.fn.params.length (retN Cf.fn.body)).post m fp ∧
-        SemPost img (Cf.sm Cf.fn.id) m fp ∧ TokOut Cf.frame.tsig m fp ∧
-        HTokOut img Cf.frame.tsig.h Cf.frame.tsig.np Cf.frame.tsig.nr m fp :=
+        SemPost img (Cf.sm Cf.fn.id) m fp :=
   postAt_semH (En := K.E) (by rw [h.1, hc]; rfl)
 
 /-- A callee's contract, by its index at its entry. -/
 theorem ct_callee {img : MemoryImage κ} {Ct : Mode.Cts} {K : Mode.Cert} {Cf : CFun} (h : CtOk img Ct K Cf)
     {t : ℕ} {G : Mode.Sig} {f : FnId} (hG : K.E.sigs.get t = some G) (hf : getF Cf.X.ents t = some f) :
-    Ct t = semCt img K.E G (Cf.sm f) (Cf.frame.tsigAt t) (hcAt img Cf G f) :=
+    Ct t = semCt img K.E G (Cf.sm f) (hcAt img Cf G f) :=
   h.2 t G f hG hf
 
 /-- **The own semantic contract's entry set, at an honest valuation**: written in a memory where the contract's is. -/
-theorem semPre_own {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} {σ : Val} {rd : Reader} (hrd : rd = rdOf img)
+theorem semPre_own {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} {σ : Val} {rd : Reader} (hrd : rd = img.read)
     (hsem : SemF Cf rd σ) (hws : wsAt img fp Cf.fn.params.length = Cf.fn.params.map σ)
     (h : SemPre img (Cf.sm Cf.fn.id) m fp) : ∀ y, SemW Cf rd σ [] y → WrK m y := by
   intro y hy
@@ -2241,7 +2023,7 @@ theorem semPre_own {img : MemoryImage κ} {Cf : CFun} {m : Mem} {fp : ℕ} {σ :
 the powers' tables. -/
 structure CoreOk (K : Mode.Cert) (Cf : CFun) : Prop where
   heap : HeapK Cf
-  pair : pairOk Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST Cf.fn.body K.code Cf.d = true
+  pair : pairOk Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body K.code Cf.d = true
   frame : envOk Cf.frame = true ∧ armsOk Cf.frame = true ∧ FrameAcc Cf.frame K.code
   sig : ownOk K.F.sig Cf Cf.fn.params.length (retN Cf.fn.body) (Mode.jtRng K.E) = true
   retv : (Cf.hc || retVOk Cf K.F.sig) = true
@@ -2267,20 +2049,13 @@ structure CoreOk (K : Mode.Cert) (Cf : CFun) : Prop where
   faret : faRetOk Cf K.code = true
   /-- The frame walk's residual divisors among the mode certificate's nonzero residuals. -/
   nzrc : nzrOk Cf K.F.res K.code = true
-  /-- Its tokens' heap cells its heap signature's token view's. -/
-  tsigH : tokOwn Cf = true
+  /-- The frame run cells at its calls written there. -/
+  facall : faCallOk Cf K.code = true
 
 /-- **The pairing meets its interface** at the core route's positions. -/
 theorem CoreOk.spec {K : Mode.Cert} {Cf : CFun} (h : CoreOk K Cf) :
-    PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST Cf.fn.body K.code Cf.d (Cf.posAt K.code) :=
+    PairSpec Cf.X Cf.H Cf.frame.O Cf.frame.S Cf.fn.body K.code Cf.d (Cf.posAt K.code) :=
   pairOk_spec h.pair
-
-/-- **The pairing at the token pass's certificate**: it reads a certificate's reads and token values only, which both
-passes share (`HCert.atK`). -/
-theorem CoreOk.specT {K : Mode.Cert} {Cf : CFun} (h : CoreOk K Cf) :
-    PairSpec Cf.X (Cf.hF.atK true) Cf.frame.O Cf.frame.S Cf.frame.OT Cf.frame.ST Cf.fn.body K.code Cf.d
-      (Cf.posAt K.code) :=
-  ⟨h.spec.zero, fun hat ↦ h.spec.step hat⟩
 
 end
 

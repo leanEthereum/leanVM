@@ -64,9 +64,7 @@ def sphincs : Scheme where
     (Common.Hash.entryLabel, Common.Hash.code),
     (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
     (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)]
-  tables := [
-    ("rc", roundConstantsLabel, SphincsAsm.Statement.X64.roundConstsBytes),
-    ("one", oneByteLabel, SphincsAsm.Statement.X64.oneByteBytes)]
+  tables := [("rc", roundConstantsLabel, SphincsAsm.Statement.X64.roundConstsBytes)]
   entry := Sphincs.SphincsVerify.entryLabel
   stackSize := SphincsAsm.Statement.X64.sphincsStackSize
   pkSize := SphincsAsm.Statement.pkSize
@@ -171,6 +169,13 @@ def isNopSlice (ds : List (Kraken.Sized Directive)) : Bool :=
     | .instr (.regular _ _ (.nop _)) => true
     | .instr (.regular _ _ (.nopalign _ _)) => true
     | _ => false
+
+/-- The element width in bytes of the `rep movs` the slice `ds` holds, if it holds one. -/
+def repMovsWidth (ds : List (Kraken.Sized Directive)) : Option Nat :=
+  ds.findSome? fun sd =>
+    match sd.directive with
+    | .instr (.regular _ w (.movs true)) => some w.bytes
+    | _ => none
 
 def inRangeU64 (a : UInt64) (base : UInt64) (len : Nat) : Bool :=
   let lo := base.toNat
@@ -384,9 +389,11 @@ def stepUndefMask (labels : Labels) (ds : List (Kraken.Sized Directive)) (data :
 
 /-- Checks the hardware records of the Kraken step from `cur` to `next`, which follow record
 `hwIdx`. One Kraken step over an alignment pad (`nopalign`) spans one hardware record for each
-`nop` it holds: each must lie strictly between the two PCs and hold `cur`'s state. Returns the
-index of `next`'s record and the number of flag bits compared. -/
-def checkHwStep (ba : ByteArray) (hwIdx : Nat) (isNop : Bool) (cur next : MachineState)
+`nop` it holds: each must lie strictly between the two PCs and hold `cur`'s state. One Kraken step
+over a `rep movs` of element width `repWidth` and count RCX spans the hardware's record of each
+iteration: all but the last stay at the instruction, with RSI and RDI that many elements up and RCX
+that many down. Returns the index of `next`'s record and the number of flag bits compared. -/
+def checkHwStep (ba : ByteArray) (hwIdx : Nat) (isNop : Bool) (repWidth : Option Nat) (cur next : MachineState)
     (defMask : UInt64) (label : String) : Except String (Nat × Nat) := do
   let numHw := ba.size / recSize
   let curPc := UInt64.ofBitVec cur.pc.toBitVec
@@ -399,6 +406,14 @@ def checkHwStep (ba : ByteArray) (hwIdx : Nat) (isNop : Bool) (cur next : Machin
       if !(curPc < midRip && midRip < nextPc) then
         throw s!"{label}: nop hw rip {fmtHex midRip} outside ({fmtHex curPc}, {fmtHex nextPc})"
       compareHwRecord ba idx midRip cur.data defMask s!"{label} (nop)"
+      checks := checks + popcountFlags defMask
+      idx := idx + 1
+  if let some w := repWidth then
+    let r := cur.data.regs
+    for k in [1 : r.rcx.toNat] do
+      let up := UInt64.ofNat (w * k)
+      let mid := { cur.data with regs := { r with rsi := r.rsi + up, rdi := r.rdi + up, rcx := r.rcx - UInt64.ofNat k } }
+      compareHwRecord ba idx curPc mid defMask s!"{label} (rep movs {k})"
       checks := checks + popcountFlags defMask
       idx := idx + 1
   compareHwRecord ba idx nextPc next.data defMask label
@@ -541,6 +556,9 @@ def run (scheme : Scheme) (layoutPath snapPath : String) (tracePath? : Option St
   ]
   let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, scheme.stackSize)]
 
+  if dfOfU64 entryFlagsU64 then
+    IO.eprintln "the entry direction flag is set: `sphincs_verify` is proved from a clear flag"
+    return 1
   let initDmem := dmem
   let entryPc := labels.label scheme.entry
   let mut state : MachineState := ⟨{
@@ -567,7 +585,7 @@ def run (scheme : Scheme) (layoutPath snapPath : String) (tracePath? : Option St
   let mut seenOps : Std.HashSet String := {}
   let mut steps : Nat := 0
   let mut nopMerged : Nat := 0
-  let maxSteps : Nat := 5000000
+  let maxSteps : Nat := 20000000
 
   while state.pc != retAddr do
     if steps ≥ maxSteps then
@@ -589,7 +607,7 @@ def run (scheme : Scheme) (layoutPath snapPath : String) (tracePath? : Option St
     let nextUndefMask ← IO.ofExcept (stepUndefMask labels ds state.data state.pc
       (h.flagKind.getD state.pc .probe) eff hadUndef undefMask allowedRead allowedWrite)
     if let some ba := traceBa? then
-      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) state nextState
+      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) (repMovsWidth ds) state nextState
         (allFlagsMask &&& ~~~nextUndefMask) s!"step {steps}")
       if idx > hwIdx + 1 then nopMerged := nopMerged + 1
       hwIdx := idx
@@ -725,7 +743,7 @@ def runCalleeBatch (scheme : Scheme) (layoutPath batchPath : String) (undefSeed 
       let (nextState, hadUndef) ← IO.ofExcept (handleStepEffectsTrack eff undefSeed allowedRead allowedWrite)
       let nextUndefMask ← IO.ofExcept (stepUndefMask labels ds state.data state.pc
         (h.flagKind.getD state.pc .probe) eff hadUndef undefMask allowedRead allowedWrite)
-      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) state nextState
+      let (idx, checks) ← IO.ofExcept (checkHwStep ba hwIdx (isNopSlice ds) (repMovsWidth ds) state nextState
         (allFlagsMask &&& ~~~nextUndefMask) s!"{caseName}:step {steps}")
       hwIdx := idx
       flagChecks := flagChecks + checks

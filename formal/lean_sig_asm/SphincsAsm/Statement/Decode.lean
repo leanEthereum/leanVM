@@ -20,7 +20,7 @@ abbrev pkSize : Nat := 36
 abbrev msgSize : Nat := 36
 
 /-- Canonical byte length of a leanSPHINCS signature. -/
-abbrev sigSize : Nat := 9930
+abbrev sigSize : Nat := 5646
 
 end SphincsAsm.Statement
 

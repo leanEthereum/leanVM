@@ -20,7 +20,7 @@ public import LeanVM.Guest.Data.NameStrings
 | function | meaning |
 | --- | --- |
 | `claim_list_digest` | Keccak-256 of the cells of the list, `CLAIM_CELLS` a claim (`claimListDigest`) |
-| `child_claim_list_digest` | the same over cells read at hinted slots of this node's table, each slot marked in the coverage table (by hinted indices, `child_claim_list_any`, or by hinted gaps, `child_claim_list_mono`) |
+| `child_claim_list_digest` | the same over cells read at hinted slots of this node's table, each slot marked in the coverage table (by hinted indices, `child_claim_list_any`, or by hinted gaps, `child_claim_list_mono`), each claim canonical |
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -30,33 +30,28 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- `CLAIM_CELLS`: a claim's cells in a list, its digest's two (`digestCells`). -/
+/-- `CLAIM_CELLS`: a claim's cells in a list, its raw key and message bytes (`Claim`). -/
 abbrev claimCells : ℕ := guest_const% CLAIM_CELLS
 
-/-- `KECCAK_STATE`: a chain record's cells. -/
+/-- `KECCAK_STATE`: a chain record's cells, a sponge state's thirteen. -/
 abbrev keccakState : ℕ := guest_const% KECCAK_STATE
 
-/-- `FS_TOKEN`: a record's token cell. -/
-abbrev fsToken : ℕ := guest_const% FS_TOKEN
-
-/-- `MONO_REC`: a gap walk's record, the token record then the coverage slot and the table entry. -/
+/-- `MONO_REC`: a gap walk's record, the state's cells then the coverage slot and the table entry. -/
 abbrev monoRec : ℕ := guest_const% MONO_REC
+
+/-- The whole Keccak blocks a big frame's `CLAIM_CELLS · CLAIM_BIG` cells fill. -/
+abbrev bigBlocks : ℕ := 16 * (claimCells * claimBig) / rate
+
+/-- The whole Keccak blocks a group frame's `CLAIM_CELLS · CLAIM_GROUP` cells fill. -/
+abbrev groupBlocks : ℕ := 16 * (claimCells * claimGroup) / rate
 
 /-! ## `claim_list_digest` -/
 
-/-- `rets` is `HashR` of the `claimCells · n` cells of `n` claims at `entries` (an empty list: the empty
-string's), on a table's reader the two cells of their Keccak-256 digest (`ClaimListOut.sound`). -/
+/-- `rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells of `n` claims at
+`entries` (an empty list: the empty string's). -/
 def ClaimListOut (rd : Reader) (entries : E) (n : ℕ) (rets : List E) : Prop :=
-  ∃ cells : List E, cells.length = claimCells * n ∧ ReadsAt rd entries cells ∧ HashR rd cells rets
-
-/-- **A claim list's digest**, on a table's reader: the two cells of the Keccak-256 digest of its
-cells. -/
-theorem ClaimListOut.sound {rd : Reader} (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
-    {entries d0 d1 : E} {n : ℕ} (h : ClaimListOut rd entries n [d0, d1]) :
-    ∃ cells : List E, cells.length = claimCells * n ∧ ReadsAt rd entries cells ∧
-      [d0, d1] = digestCells (keccak256 (cellsBytes cells)) :=
-  let ⟨cells, hl, hr, hh⟩ := h
-  ⟨cells, hl, hr, HashR.sound2 hf hrows hh⟩
+  ∃ cells : List E, cells.length = claimCells * n ∧ ReadsAt rd entries cells ∧
+    rets = digestCells (keccak256 (cellsBytes cells))
 
 /-- **`claim_list_digest(entries, n_g)`**: `n_g = g^n` for a count `n < 136 · 2^32`, and the
 function returns the digest of the `n` claims at `entries` (`ClaimListOut`). -/
@@ -74,20 +69,25 @@ def claim_list_digest_sound_Spec : Prop :=
 /-- The slot `e` lies below the log of the region's size `b`: `b = g^L`, `e < L < 2^33`. -/
 def SlotBelow (b : E) (e : ℕ) : Prop := ∃ L < 2 ^ 33, b = gen ^ L ∧ e < L
 
+/-- **The `n` claims of `cells` are canonical**, `claimCells` cells a claim: each claim's last cell
+is in `K`, its high limb zero (`claims_canonical`). -/
+def CellsCanonical (cells : List E) (n : ℕ) : Prop :=
+  ∀ j < n, (cells.getD (claimCells * j + (claimCells - 1)) 0).limb 1 = 0
+
 /-- **A child's claim list rebuilt from this node's table**: claim `j < n` sits at slot `o j` of
 the table at `entries` (its `claimCells` cells at `entries · g^(claimCells · o j)`), the slot below the log of
 `limit` and marked in the region's coverage slot `region · g^(o j)`. The walk by hinted indices
 (`child_claim_list_any`) marks claim `j` with `base · g^j`; the walk by hinted gaps
 (`child_claim_list_mono`, `mono`) marks every claim with `base`, its slots strictly increasing.
-On a table's reader `rets` is the two cells of the Keccak-256 digest of the `claimCells · n`
-cells. -/
+`rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells, and every claim is
+canonical (`claims_canonical`). -/
 def ChildListOut (rd : Reader) (entries region base limit : E) (n : ℕ) (rets : List E) : Prop :=
   ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E), cells.length = claimCells * n ∧
     (mono = true → ∀ i j, i < j → j < n → o i < o j) ∧
     (∀ j < n, SlotBelow limit (o j) ∧
       LoadHolds rd region (o j) (base * gen ^ (if mono then 0 else j)) ∧
       ∀ c < claimCells, LoadHolds rd entries (claimCells * o j + c) (cells.getD (claimCells * j + c) 0)) ∧
-    (rd.free = false → rd.rows ≤ 2 ^ 30 → rets = digestCells (keccak256 (cellsBytes cells)))
+    rets = digestCells (keccak256 (cellsBytes cells)) ∧ CellsCanonical cells n
 
 /-- **`child_claim_list_digest(entries, region, base, limit_g, n_g)`**: at `n_g = g^n`,
 `n < 2^32` (the caller's `assert_gpow`), the function returns the digest of the claims rebuilt at

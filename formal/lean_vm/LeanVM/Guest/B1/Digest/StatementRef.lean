@@ -18,10 +18,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 `sdRef` is `statement_digest(iv_0, …, da_1, defer)` of `guests/lean_ethereum.py` read line by
 line (`LeanVM.Guest.Ref.Lang`): the header cells are the first eight parameters' names (a store of
 a parameter into a cell is that parameter's word), the deferred cells are read at `defer`, and
-`keccak_cells(cells, st)` into the two cells of `st` is `sponge`, its token run the names `tok j`.
-`sdRef_sem` is its meaning; `Statement.lean` ties the compiled function to it.
-`MeaningStatementDigest.sound` is the digest on a table's reader, `meaningStatementDigest_free` the
-meaning under a free reader.
+`keccak_cells(cells, st)` into the two cells of `st` is `sponge`, its blocks' states the names
+`state j`. `sdRef_sem` is its meaning; `Statement.lean` ties the compiled function to it.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -37,8 +35,8 @@ inductive SdName where
   | arg (i : ℕ)
   /-- `defer[GEN ** i]`. -/
   | cell (i : ℕ)
-  /-- Cell `j` of the hash's token run. -/
-  | tok (j : ℕ)
+  /-- Cell `j` of the hash's states: block `b`'s cell `c` is `state (13 b + c)`. -/
+  | state (j : ℕ)
   /-- `st[j]`. -/
   | out (j : ℕ)
   deriving DecidableEq
@@ -47,7 +45,7 @@ instance : Coded SdName where
   code
     | .arg i => 4 * i
     | .cell i => 4 * i + 1
-    | .tok j => 4 * j + 2
+    | .state j => 4 * j + 2
     | .out j => 4 * j + 3
 
 /-- The hashed cells: the eight header parameters, then the deferred cells. -/
@@ -58,7 +56,7 @@ def sdMsg : List (Tm SdName) :=
 def sdRef : Func SdName where
   params := [.arg 0, .arg 1, .arg 2, .arg 3, .arg 4, .arg 5, .arg 6, .arg 7, .arg 8]
   body := unroll 0 deferStmtCells (fun i => [.load (.v (.cell i)) (.v (.arg 8)) i]) ++
-    sponge (fun j => .v (.tok j)) sdMsg 32 [.v (.out 0), .v (.out 1)]
+    sponge (fun j => .v (.state j)) sdMsg 32 [.v (.out 0), .v (.out 1)]
   rets := [.v (.out 0), .v (.out 1)]
 
 /-- The hashed cells, on the names. -/
@@ -75,12 +73,12 @@ private theorem stmtBytes_eq (hdr defer : List E) :
   rw [stmtBytes, cellsBytes_append]
   rfl
 
-/-- The names' words, from the arguments, the deferred cells, the returned words and the token
-run's words `f`. -/
+/-- The names' words, from the arguments, the deferred cells, the returned words and the states'
+words `f`. -/
 private def sdVal (args cells : List E) (d0 d1 : E) (f : ℕ → E) : SdName → E
   | .arg i => args.getD i 0
   | .cell i => cells.getD i 0
-  | .tok j => f j
+  | .state j => f j
   | .out j => if j = 0 then d0 else d1
 
 /-- **`statement_digest`'s reference function is its meaning.** -/
@@ -92,7 +90,9 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
     refine ⟨(List.range deferStmtCells).map (ρ <| .cell ·), by simp, fun k hk => ?_, ?_⟩
     · simpa [Cmd.SatList, Cmd.Sat, Tm.eval] using hb.1 k (Nat.zero_le _) (by simpa using hk)
     · have := sponge_hashR sdMsg_length hb.2
-      rwa [sdMsg_eval] at this
+      rw [sdMsg_eval] at this
+      rw [stmtBytes_eq]
+      exact HashR.sound2 this
   · intro hm
     obtain ⟨s0, s1, x0, x1, y0, y1, a0, a1, dp, d0, d1, rfl, rfl⟩ :
         ∃ s0 s1 x0 x1 y0 y1 a0 a1 dp d0 d1, args = [s0, s1, x0, x1, y0, y1, a0, a1, dp] ∧
@@ -100,9 +100,12 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
       match args, rets, hm with
       | [s0, s1, x0, x1, y0, y1, a0, a1, dp], [d0, d1], _ =>
         exact ⟨s0, s1, x0, x1, y0, y1, a0, a1, dp, d0, d1, rfl, rfl⟩
-    obtain ⟨cells, hlen, hr, hh⟩ := hm
-    obtain ⟨f, hf⟩ := sponge_of_hashR (tk := fun j => .v (.tok j)) sdMsg_length
-      (out := [.v (.out 0), .v (.out 1)]) hh (by simp)
+    obtain ⟨cells, hlen, hr, hd⟩ := hm
+    have hh : HashR ([s0, s1, x0, x1, y0, y1, a0, a1] ++ cells) [d0, d1] := by
+      have := HashR.honest ([s0, s1, x0, x1, y0, y1, a0, a1] ++ cells) (m := 2) (.inr rfl)
+      rwa [List.take_of_length_le (by simp [digestCells]), ← stmtBytes_eq, ← hd] at this
+    obtain ⟨f, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (.state j)) sdMsg_length
+      (out := [.v (.out 0), .v (.out 1)]) hh
     have hmsg : sdMsg.map (Tm.eval (sdVal [s0, s1, x0, x1, y0, y1, a0, a1, dp] cells d0 d1 f)) =
         [s0, s1, x0, x1, y0, y1, a0, a1] ++ cells := by
       rw [sdMsg_eval]
@@ -116,21 +119,6 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
       rw [List.getD_eq_getElem _ _ (hlen ▸ hi)]
       exact hr i (hlen ▸ hi)
     · simp [sdRef, Tm.eval, sdVal]
-
-/-- **`statement_digest` returns the statement's digest**, on a table's reader. -/
-theorem MeaningStatementDigest.sound {rd : Reader} (hf : rd.free = false)
-    (hrows : rd.rows ≤ 2 ^ 30) {args rets : List E} (h : MeaningStatementDigest rd args rets) :
-    StatementDigestOut rd args rets := by
-  match args, rets, h with
-  | [_, _, _, _, _, _, _, _, _], [_, _], ⟨cells, hl, hr, hh⟩ =>
-    exact ⟨cells, hl, hr, by rw [stmtBytes_eq]; exact HashR.sound2 hf hrows hh⟩
-
-/-- Under a free reader, `statement_digest`'s meaning holds of any two returned words. -/
-theorem meaningStatementDigest_free {rd : Reader} (hf : rd.free = true)
-    {s0 s1 x0 x1 y0 y1 a0 a1 dp d0 d1 : E} {cells : List E} (hl : cells.length = deferStmtCells)
-    (hr : ReadsAt rd dp cells) :
-    MeaningStatementDigest rd [s0, s1, x0, x1, y0, y1, a0, a1, dp] [d0, d1] :=
-  ⟨cells, hl, hr, HashR.free hf _ _⟩
 
 end
 end LeanVM.Guest.B1.Digest

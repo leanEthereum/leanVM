@@ -213,7 +213,7 @@ def prog0 : LeanVM.Semantics.LeanIsaProgram := ⟨0, by decide, fun _ ↦ .jump 
 def components : List (Component K) := (leanIsaEnsemble prog0 2).tables
 
 -- The widths are the Rust's committed column counts, and the blocks' row widths.
-example : components.map Component.width = [13, 13, 7, 14, 14, 159, 4, 15] := by decide +kernel
+example : components.map Component.width = [13, 13, 7, 14, 14, 128, 4, 15] := by decide +kernel
 
 -- The six opcode components' facts are `LeanIsa.opcodeOk`'s (count columns, degrees, messages'
 -- widths, read counts); their constraints' widths are checked below. The memory and bytecode
@@ -235,13 +235,11 @@ example :
           i.msg.toList.all fun e ↦ decide (e.WithinWidth c.width)) := by
   decide +kernel
 
--- Only `JUMP` and `KECCAK` have constraints, all of degree two and within their widths: `JUMP`'s
--- two, `KECCAK`'s nine (the eight linked capacity lanes `17 … 24` and a left node's piece). No
--- component has a lookup.
-example : components.map (fun c ↦ c.rowOperations.constraints.map fun e ↦
+-- Only `JUMP` has constraints, two, of degree two and within its width. No component has a lookup.
+-- Compiled: the kernel does not unfold the `JUMP` table's input offsets.
+#guard components.map (fun c ↦ c.rowOperations.constraints.map fun e ↦
       (e.degreeBound, decide (e.WithinWidth c.width))) =
-    [[], [], [], [], [(2, true), (2, true)], List.replicate 9 (2, true), [], []] := by
-  decide +kernel
+    [[], [], [], [], [(2, true), (2, true)], [], [], []]
 example : components.map (fun c ↦ c.rowOperations.lookups.length) = [0, 0, 0, 0, 0, 0, 0, 0] := by
   decide +kernel
 
@@ -258,16 +256,13 @@ example : [opcodeComponent xorTable, opcodeComponent mulTable, opcodeComponent s
     bytecodeComponent prog0].all fun c ↦ decide (UnitMultiplicities c) := by
   decide +kernel
 
--- `KECCAK`'s are too, but for the seven gated pulls (Clean's `pullIf`, multiplicity the gate):
--- the message cells `0`, `3` and `4` unless their gates (gate `1 + Σ gate`), the token under a
--- link and the three writes. The M3 table flushes them unconditionally, as the Rust does
--- (`memory_unless`, `memory_if_any`), the push's counter `count·(1 + flag·(g + 1))` cancelling the
--- pair at `flag = 0`. Thirty interactions in all.
-example : ((opcodeComponent keccakTable).rowOperations.interactions.filter fun i ↦
-    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 7 := by
-  decide +kernel
-example : (opcodeComponent keccakTable).rowOperations.interactions.length = 30 := by
-  decide +kernel
+-- `KECCAK`'s are too, but for the twelve gated pulls (Clean's `pullIf`, multiplicity the gate): the
+-- writes of output cells `1` to `12`. The M3 table flushes them unconditionally, as the Rust does.
+-- Sixty-four interactions in all: the state step, the bytecode, seventeen reads and thirteen
+-- writes, each a pair. Compiled: the kernel does not unfold the `KECCAK` table's interactions.
+#guard ((opcodeComponent keccakTable).rowOperations.interactions.filter fun i ↦
+    !decide (∃ m, i.mult.constValue = some m ∧ (m = 1 ∨ m = -1))).length = 12
+#guard (opcodeComponent keccakTable).rowOperations.interactions.length = 64
 example : (opcodeComponent xorTable).rowOperations.interactions.all fun i ↦
     decide (i.mult.constValue = some 1) := by
   decide +kernel
@@ -465,8 +460,8 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 2 ^ 17 + 1, 17, 0, 100, 5]⟩
 
 /-- Every column's offset in the stack, in global order: its block's; a `KECCAK` input lane's or
 spare column's, `QKECCAK`'s offset plus its slot times the table's height (the column is the
-column of `QKECCAK`'s block at that slot); `none` for a derived column (an output word, a
-previous-row word, the index or an input word), which nothing commits. -/
+column of `QKECCAK`'s block at that slot); `none` for a derived column (an output or an input
+word), which nothing commits. -/
 def offsets (prog : LeanIsaProgram) (s : Sizes) : List (Option ℕ) :=
   let bs := blocks prog s
   let kb := bs.offset (keccakBlock prog s)
@@ -481,19 +476,19 @@ transcription): a placement's index, `none` for a derived column. -/
 def verifierOffsets (s : Sizes) : List (Option ℕ) :=
   (placementsOf (refKappas prog4 s)).1.map (·.map (·.index))
 
-#guard leanIsaμ prog4 s₁ = 23
-#guard (placementsOf (refKappas prog4 s₁)).2.1 = 23
-#guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 17 - 1) / 2 ^ 17
+#guard leanIsaμ prog4 s₁ = 24
+#guard (placementsOf (refKappas prog4 s₁)).2.1 = 24
+#guard (placementsOf (refKappas prog4 s₁)).2.2 = ((blocks prog4 s₁).total + 2 ^ 18 - 1) / 2 ^ 18
 #guard offsets prog4 s₁ = verifierOffsets s₁
 #guard (offsets prog4 s₁).take 6 =
-  [some 4194304, some 4259840, some 4325376, some 7668040, some 0, some 4390912]
+  [some 4194304, some 4259840, some 4325376, some 8782152, some 0, some 4390912]
 
 #guard leanIsaμ prog4 s₂ = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.1 = 23
 #guard (placementsOf (refKappas prog4 s₂)).2.2 = ((blocks prog4 s₂).total + 2 ^ 17 - 1) / 2 ^ 17
 #guard offsets prog4 s₂ = verifierOffsets s₂
 #guard (offsets prog4 s₂).take 6 =
-  [some 0, some 262144, some 524288, some 4237280, some 4194304, some 4237284]
+  [some 0, some 262144, some 524288, some 4245984, some 4194304, some 4245988]
 
 /-! ### Admissible sizes -/
 
@@ -525,7 +520,7 @@ example : (boundary prog4 s₁).map (fun b ↦ (b.κ, b.side)) =
 #guard (keccakRegion prog4 s₂).col == keccakCol
 
 -- The instance's count columns are the opcode tables' read counts.
-#guard (List.finRange 9).map (fun j ↦ (counts j).length) = [0, 0, 0, 4, 4, 2, 4, 4, 14]
+#guard (List.finRange 9).map (fun j ↦ (counts j).length) = [0, 0, 0, 4, 4, 2, 4, 4, 31]
 
 /-- The instance meets the bus phase's conditions and the degree bound at every size. -/
 example (prog : LeanIsaProgram) (s : Sizes) :
@@ -622,12 +617,11 @@ section
 open LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol.LeanIsa LeanVM
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hkx : t.KeccakRowsExact)
-    (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
+    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ 30) {ρ : ℕ}
     (hρ : 1 ≤ ρ ∧ ρ ≤ 4) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let z ← experiment (honestProver prog input t ρ fuel)}[z.1.2 = false] ≤
       completenessError fuel :=
-  completenessRom hv hkx hbudget hρ hfuel
+  completenessRom hv hbudget hρ hfuel
 
 example : completenessError (2 ^ 35) ≤ (2 : ENNReal)⁻¹ ^ 257 := completenessError_le
 
@@ -672,10 +666,10 @@ example {A : RandomPermutationAdversaryVcv} {Q : ℕ}
         5 * (Q + 2 ^ 14 : ENNReal) ^ 2 * (2 : ENNReal)⁻¹ ^ 256 :=
   knowledgeSoundness_holds_vcv A Q hA
 
-/-- The numbers: `13866 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
+/-- The numbers: `13776 · 2^30` permutation calls of the verifier, the transfer's `q² / 2^508`. -/
 example (q : ℕ) : rpmError q = (q ^ 2 : ENNReal) / 2 ^ 508 := rfl
 
-example : verifierPermCalls = 13866 * 2 ^ 30 := rfl
+example : verifierPermCalls = 13776 * 2 ^ 30 := rfl
 
 example : KnowledgeSoundnessVcv transcriptExtractor := knowledgeSoundness_holds_vcv
 
@@ -1403,7 +1397,7 @@ end LeanVMTests.Parameters.Whir
 * `BytecodeClaim.HasBytecodeShape` rejects a bytecode point one coordinate short (whose cells, hashed
   unpadded, also change the digest).
 * Known answers for the claim lists' digests (`claimListDigest` of each scheme's claims, each claim
-  the digest of its eight cells), computed by an independent transcription of the claims' cells and
+  its `80` bytes), computed by an independent transcription of the claims' cells and
   digests in Python (Keccak-256 written from FIPS 202, which also reproduces the Rust vectors'
   list digests below), and for the batching transcript's seed (`batchSeed`), computed by an
   independent transcription of `FiatShamirState` (`crates/fiat_shamir/src/lib.rs` at leanVM
@@ -1492,28 +1486,35 @@ def xmss : List LeanXmssClaim :=
       BitVec.ofNat 144 0x0f0e0d0c0b0a09080706050403020100fedc⟩,
     HashSig.Message.ofValue (BitVec.ofNat 288 1))]
 
-/-- The leanSPHINCS claims, each key of `PK.seed` and `PK.root`. -/
+/-- The leanSPHINCS claims, each key the bytes of `PK.seed` then `PK.root`. -/
 def sphincs : List LeanSphincsClaim :=
-  [(Sphincs.PublicKeyFields.toPublicKey
-      ⟨BitVec.ofNat 144 0xfedcba98765432100123456789abcdef1234, BitVec.ofNat 144 1⟩,
+  [(Sphincs.PublicKey.ofBytes (HashSig.littleEndianBytes 18
+        (BitVec.ofNat 144 0xfedcba98765432100123456789abcdef1234) ++
+      HashSig.littleEndianBytes 18 (BitVec.ofNat 144 1)),
     HashSig.Message.ofValue (BitVec.ofNat 288 (2 ^ 288 - 1)))]
 
--- The first leanXMSS claim as a statement carries it: the digest of its cells.
-#guard xmss.head?.map LeanXmssClaim.toClaim =
-  some #v[0x475fc9af182b0e27, 0xfdd95ad9b5e0dee7, 0x83949002497909d2, 0x69d7cb5420cb0d56]
+-- The first leanXMSS claim's bytes as five cells: the root's bytes `12` and `13`, `P`, the root's
+-- first `12` bytes, the message's bytes `30` and `31`, its bytes `0` to `30`, its last `4`, the
+-- root's last `4`, eight zero bytes.
+#guard xmss.head?.map (LeanVM.Guest.Prover.cellsOfBytes ·.bytes) = some [
+  E.ofLimbs (K.ofLane 0x4b5a6978879689ab) (K.ofLane 0xccddeeff0f1e2d3c),
+  E.ofLimbs (K.ofLane 0x667788998899aabb) (K.ofLane 0xcdef001122334455),
+  E.ofLimbs (K.ofLane 0xbacbdcedfe0f0011) (K.ofLane 0x32435465768798a9),
+  E.ofLimbs (K.ofLane 0xaabbccddeeff1021) (K.ofLane 0x2233445566778899),
+  E.ofLimbs (K.ofLane 0x01234567deadbeef) (K.ofLane 0x0000000000000000)]
 
-#guard claimListDigest (xmss.map LeanXmssClaim.toClaim) =
-  #v[0x090de8cd8beb701e, 0x2be951fbf5a5b36a, 0xeddb8584c1e224f8, 0xa10e49341b3660d4]
+#guard claimListDigest LeanXmssClaim.bytes xmss =
+  #v[0xc42e573eb0c79349, 0x67101b4fe6a90c76, 0xba085da5ad65bd56, 0x333ef152c7da82d3]
 
-#guard claimListDigest (sphincs.map LeanSphincsClaim.toClaim) =
-  #v[0x2f6e382a9bd38d8c, 0xb9dcf706f8483c07, 0xdc3315ccd471da36, 0x535dd3ada327720b]
+#guard claimListDigest LeanSphincsClaim.bytes sphincs =
+  #v[0xe8e10f366a0c834f, 0xf2ec6100e40f81ab, 0xe2b6e92abd045f29, 0x09ae4e37fa78fb32]
 
 -- Mutation: the two leanXMSS claims swapped.
-#guard claimListDigest (xmss.reverse.map LeanXmssClaim.toClaim) ≠
-  #v[0x090de8cd8beb701e, 0x2be951fbf5a5b36a, 0xeddb8584c1e224f8, 0xa10e49341b3660d4]
+#guard claimListDigest LeanXmssClaim.bytes xmss.reverse ≠
+  #v[0xc42e573eb0c79349, 0x67101b4fe6a90c76, 0xba085da5ad65bd56, 0x333ef152c7da82d3]
 
 /- An empty list hashes the empty string. -/
-#guard claimListDigest [] =
+#guard claimListDigest LeanXmssClaim.bytes [] =
   #v[0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b]
 
 /-! ### The batching's seed -/
@@ -1528,25 +1529,23 @@ bakes as `AGG_SEED_*`. -/
   0xc99f802c9aef9edd, 0xd2dc01646a279b0e, 0x5d0c9da7c6a96b8d, 0x971016a864ec6d1a,
   0x92ef5eb709b9fa89, 0x02359fac99c1f265]
 
-/- No children: the empty sumcheck closes on the zero claim, at the nonce `3`, the least passing
-the proof of work (`batchLambdaGrindBits` is `2`). -/
-#guard (batch 0 [] ⟨E.ofLimbs (K.ofBits 3) 0, [], 0⟩).isSome
+/- No children: the empty sumcheck closes on the zero claim, at the nonce `0`, which passes the
+proof of work (`batchLambdaGrindBits` is `2`). -/
+#guard (batch 0 [] ⟨E.ofLimbs (K.ofBits 0) 0, [], 0⟩).isSome
 
--- Mutation: the nonces below it fail the proof of work.
-#guard (List.range 3).all fun n ↦ (batch 0 [] ⟨E.ofLimbs (K.ofBits n) 0, [], 0⟩).isNone
+-- Mutation: the nonces `1` to `3` fail the proof of work.
+#guard (List.range 3).all fun n ↦ (batch 0 [] ⟨E.ofLimbs (K.ofBits (n + 1)) 0, [], 0⟩).isNone
 
 /-! ### The Rust vectors -/
 
-#guard claimListDigest (NodeVectors.xmss.map LeanXmssClaim.toClaim) = NodeVectors.xmssListDigest
-#guard claimListDigest (NodeVectors.sphincs.map LeanSphincsClaim.toClaim) =
-  NodeVectors.sphincsListDigest
+#guard claimListDigest LeanXmssClaim.bytes NodeVectors.xmss = NodeVectors.xmssListDigest
+#guard claimListDigest LeanSphincsClaim.bytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
 #guard daClaimDigest NodeVectors.daClaim = NodeVectors.daDigest
 #guard zeroDigest = NodeVectors.daNone
 
 /-- The statement of the vectors' claims, deferring their claim. -/
 def vectorStatement : NodeStatement :=
-  ⟨⟨NodeVectors.xmss.map LeanXmssClaim.toClaim, NodeVectors.sphincs.map LeanSphincsClaim.toClaim,
-    NodeVectors.daDigest⟩, NodeVectors.defer⟩
+  ⟨⟨NodeVectors.xmss, NodeVectors.sphincs, NodeVectors.daDigest⟩, NodeVectors.defer⟩
 
 #guard statementDigest NodeVectors.iv vectorStatement = NodeVectors.statementDigest
 

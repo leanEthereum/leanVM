@@ -92,10 +92,10 @@ def aggWords : Site := line 2 (fn_idx% aggregate_claims)
 arguments and returns (`vsOsArgs`, `vsOsRets`). -/
 def vsWords : List ℕ :=
   [val% «verify_sub» "size_sel", val% «verify_sub» "rate_sel", val% «verify_sub» "stream",
-    val% «verify_sub» "sumcheck_target~2",
-    val% «verify_sub» "rate_sel", val% «verify_sub» "nxt[2]@36", val% «verify_sub» "target@124",
+    val% «verify_sub» "sumcheck_target~3",
+    val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "target@141",
     val% «verify_sub» "x@9", val% «verify_sub» "x@10", val% «verify_sub» "g_total",
-    val% «verify_sub» "sumcheck_target~2", val% «verify_sub» "sumcheck_target~4",
+    val% «verify_sub» "sumcheck_target~3", val% «verify_sub» "sumcheck_target~5",
     val% «verify_sub» "g_squares",
     val% «verify_sub» "sumcheck_target", val% «verify_sub» "point", val% «verify_sub» "point1",
     val% «verify_sub» "inner_total", val% «verify_sub» "yr_at_tail"]

@@ -127,7 +127,7 @@ theorem kRow_wrong_not_valid : ¬ KeccakRowValid (kRow wrongOut) := by
 /-- The permutation is checked (§8.6): the wrong output word fails `KeccakTableValid`. -/
 theorem wrong_lane_not_valid : ¬ KeccakTableValid (walkW wrongOut 1 g memCnt) := fun h ↦
   kRow_wrong_not_valid (by
-    have hv := (h 0 (by rw [keccakRows, walk_table5]; decide)).1
+    have hv := h 0 (by rw [keccakRows, walk_table5]; decide)
     simp only [keccakRows, walk_table5, List.map_singleton, List.getElem_singleton, rawRow,
       keccakRowAt_toElements] at hv
     exact hv)

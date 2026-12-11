@@ -10,7 +10,6 @@ module
 public import LeanVM.Guest.ExecCore
 import LeanVM.Guest.Bytecode
 public import LeanVM.Guest.Logic
-public import LeanVM.Guest.LogicKeccak
 public import Statement.LeanVmGuest
 public import LeanVM.Guest.Data.Functions
 import LeanVM.Semantics.Lemmas
@@ -27,7 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 
 section Semantics
 
-variable {κ : ℕ} (L : MemoryImage κ) (rd : Core.Reader) (fp : K)
+variable {κ : ℕ} (L : MemoryImage κ) (fp : K)
 
 /-- The environment holds of the frame: every known cell holds its value. -/
 def EnvHolds (env : Trie Sym) : Prop :=
@@ -38,15 +37,9 @@ def MemHolds (mem : List (ℕ × ℕ × Sym)) : Prop :=
   ∀ q off v, (q, off, v) ∈ mem → ∃ p, L.read (fp * addressOfIndex q) = some p ∧ IsInK p ∧
     L.read (p.limb 0 * addressOfIndex off) = some (v.val fp)
 
-/-- What an instruction kept among the last ones holds: `InstrHolds`, but of a `KECCAK`, whose
-entry no fact reads. -/
-def PrevHolds (pc : ℕ) : OffsetInstruction → Prop
-  | .keccak .. => True
-  | ins => InstrHolds L rd pc fp ins
-
 /-- What is known along a path holds. -/
 def St.Holds (st : St) : Prop :=
-  EnvHolds L fp st.env ∧ MemHolds L fp st.mem ∧ ∀ x ∈ st.prev, PrevHolds L rd fp x.1 x.2
+  EnvHolds L fp st.env ∧ MemHolds L fp st.mem ∧ ∀ x ∈ st.prev, Guest.Holds L x.1 fp x.2
 
 /-- `a` is the register value `t` names. -/
 def Tgt.Is (a : K) : Tgt → Prop
@@ -56,7 +49,7 @@ def Tgt.Is (a : K) : Tgt → Prop
 
 /-- **What an atom means**, of the memory and the frame. -/
 def Atom.Holds : Atom → Prop
-  | .instr pc ins => InstrHolds L rd pc fp ins
+  | .instr pc ins => Guest.Holds L pc fp ins
   | .jump oc od of => ∃ c d f, L.read (fp * addressOfIndex oc) = some c ∧ L.read (fp * addressOfIndex od) = some d ∧
       L.read (fp * addressOfIndex of) = some f ∧ IsInK c ∧ IsInK d ∧ IsInK f
   | .copy dst src => ∃ v, L.read (fp * addressOfIndex src) = some v ∧ L.read (fp * addressOfIndex dst) = some v
@@ -88,9 +81,9 @@ def Kind.Extra : Kind → Prop
 whose exit goes to `r`, or reaches its end with `Q`. -/
 def Follows (entry : ℕ) (r : Registers K) (Q : Prop) : List Item → Prop
   | [] => Q
-  | .ins a :: its => a.Holds L rd fp ∧ Follows entry r Q its
+  | .ins a :: its => a.Holds L fp ∧ Follows entry r Q its
   | .fact _ :: its => Follows entry r Q its
-  | .branch oc od of x :: its => (Atom.jump oc od of).Holds L rd fp ∧
+  | .branch oc od of x :: its => (Atom.jump oc od of).Holds L fp ∧
       ((L.read (fp * addressOfIndex oc) = some 0 ∧ Follows entry r Q its) ∨
         ((∃ v, L.read (fp * addressOfIndex oc) = some v ∧ v ≠ 0) ∧ x.kind.Regs L fp entry r))
 
@@ -107,9 +100,9 @@ takes, each executed instruction a step, and the run leaves by a branch's exit, 
 end with `Q` of the steps left. -/
 def RunK (entry k₀ : ℕ) (Q : ℕ → Prop) : List Item → ℕ → Prop
   | [], k => Q k
-  | .ins a :: its, k => a.Holds L rd fp ∧ ∃ k', k = k' + 1 ∧ RunK entry k₀ Q its k'
-  | .fact a :: its, k => a.Holds L rd fp ∧ RunK entry k₀ Q its k
-  | .branch oc od of x :: its, k => (Atom.jump oc od of).Holds L rd fp ∧ ∃ k', k = k' + 1 ∧
+  | .ins a :: its, k => a.Holds L fp ∧ ∃ k', k = k' + 1 ∧ RunK entry k₀ Q its k'
+  | .fact a :: its, k => a.Holds L fp ∧ RunK entry k₀ Q its k
+  | .branch oc od of x :: its, k => (Atom.jump oc od of).Holds L fp ∧ ∃ k', k = k' + 1 ∧
       ((L.read (fp * addressOfIndex oc) = some 0 ∧ RunK entry k₀ Q its k') ∨
         ((∃ v, L.read (fp * addressOfIndex oc) = some v ∧ v ≠ 0) ∧ x.Reached L fp prog entry k₀ k'))
 
@@ -223,7 +216,7 @@ end Values
 
 section Env
 
-variable {κ : ℕ} {L : MemoryImage κ} {rd : Core.Reader} {fp : K}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
 
 theorem EnvHolds.set {env : Trie Sym} (h : EnvHolds L fp env) {o : ℕ} {v : Sym} {d : ℕ}
     (hv : L.read (fp * addressOfIndex o) = some (v.val fp)) : EnvHolds L fp (env.set v d o) := by
@@ -315,7 +308,7 @@ end Env
 
 section Step
 
-variable {κ : ℕ} {L : MemoryImage κ} {rd : Core.Reader} {fp : K} {F : Facts}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {F : Facts}
 
 theorem read_addr (hκ : κ ≤ 32) {a : K} {v : E} (h : L.read a = some v) :
     ∃ i < 2 ^ κ, a = addressOfIndex i := by
@@ -336,7 +329,7 @@ theorem ofK_gpow_mul (a b : ℕ) : ofK (addressOfIndex a) * ofK (addressOfIndex 
 
 theorem mulFacts_holds {a b c pc : ℕ} {env : Trie Sym} (he : EnvHolds L fp env)
     (hh : Guest.Holds L pc fp (.mul a b c)) :
-    ∀ x ∈ mulFacts a b c (env.get a) (env.get b), x.Holds L rd fp := by
+    ∀ x ∈ mulFacts a b c (env.get a) (env.get b), x.Holds L fp := by
   obtain ⟨vA, vB, hA, hB, hC⟩ := hh
   intro x hx
   simp only [mulFacts, List.mem_append] at hx
@@ -390,8 +383,8 @@ theorem mulEnv_holds {a b c pc : ℕ} {env : Trie Sym} (he : EnvHolds L fp env)
     · exact he
 
 theorem neFacts_holds {o pc : ℕ} {prev : List (ℕ × OffsetInstruction)}
-    (hprev : ∀ x ∈ prev, PrevHolds L rd fp x.1 x.2) (hh : Guest.Holds L pc fp (.set o 1 0)) :
-    ∀ x ∈ neFacts o prev, x.Holds L rd fp := by
+    (hprev : ∀ x ∈ prev, Guest.Holds L x.1 fp x.2) (hh : Guest.Holds L pc fp (.set o 1 0)) :
+    ∀ x ∈ neFacts o prev, x.Holds L fp := by
   have h1 : L.read (fp * addressOfIndex o) = some 1 := by
     rw [show (1 : E) = OffsetInstruction.immediateWord 1 0 from (imm_of_ofBits rfl).trans ofK_one
         |>.symm]
@@ -426,8 +419,8 @@ theorem neFacts_holds {o pc : ℕ} {prev : List (ℕ × OffsetInstruction)}
 
 theorem rangeFact_holds (hκ : κ ≤ 32) {y t pc : ℕ} {env : Trie Sym} {prev : List (ℕ ×
     OffsetInstruction)}
-    (he : EnvHolds L fp env) (hprev : ∀ x ∈ prev, PrevHolds L rd fp x.1 x.2)
-    (hh : Guest.Holds L pc fp (.deref y 0 t .cell)) : ∀ a ∈ rangeFact env y prev, a.Holds L rd fp := by
+    (he : EnvHolds L fp env) (hprev : ∀ x ∈ prev, Guest.Holds L x.1 fp x.2)
+    (hh : Guest.Holds L pc fp (.deref y 0 t .cell)) : ∀ a ∈ rangeFact env y prev, a.Holds L fp := by
   unfold rangeFact
   split
   next _ x y' z _ x' _ =>
@@ -470,7 +463,7 @@ theorem rangeFact_holds (hκ : κ ≤ 32) {y t pc : ℕ} {env : Trie Sym} {prev 
     intro a ha
     simp at ha
 
-theorem derefMem_holds {pc o1 o2 o3 : ℕ} {mode : DerefMode} {st : St} (hst : St.Holds L rd fp st)
+theorem derefMem_holds {pc o1 o2 o3 : ℕ} {mode : DerefMode} {st : St} (hst : St.Holds L fp st)
     (hh : Guest.Holds L pc fp (.deref o1 o2 o3 mode)) :
     EnvHolds L fp (derefMem pc st o1 o2 o3 mode).1 ∧
       MemHolds L fp (derefMem pc st o1 o2 o3 mode).2 := by
@@ -502,8 +495,8 @@ theorem derefMem_holds {pc o1 o2 o3 : ℕ} {mode : DerefMode} {st : St} (hst : S
 
 /-- **A non-`JUMP` teaches only what holds.** -/
 theorem nonJump_holds (hκ : κ ≤ 32) (hp : F.pows.Ok) {pc : ℕ} {st : St} {ins : OffsetInstruction}
-    (hst : St.Holds L rd fp st) (hh : PrevHolds L rd fp pc ins) :
-    (∀ a ∈ (nonJump F pc st ins).1, a.Holds L rd fp) ∧ EnvHolds L fp (nonJump F pc st ins).2.1 ∧
+    (hst : St.Holds L fp st) (hh : Guest.Holds L pc fp ins) :
+    (∀ a ∈ (nonJump F pc st ins).1, a.Holds L fp) ∧ EnvHolds L fp (nonJump F pc st ins).2.1 ∧
       MemHolds L fp (nonJump F pc st ins).2.2 := by
   cases ins with
   | xor a b c =>
@@ -518,13 +511,13 @@ theorem nonJump_holds (hκ : κ ≤ 32) (hp : F.pows.Ok) {pc : ℕ} {st : St} {i
       exact ⟨vA, hA, by rw [hB, eq_of_add_eq_zero (Option.some.inj this).symm]⟩
     · intro x hx
       simp at hx
-  | mul a b c => exact ⟨mulFacts_holds (pc := pc) hst.1 hh, mulEnv_holds (pc := pc) hst.1 hh, hst.2.1⟩
+  | mul a b c => exact ⟨mulFacts_holds hst.1 hh, mulEnv_holds hst.1 hh, hst.2.1⟩
   | set o k0 k1 =>
     refine ⟨?_, ?_, hst.2.1⟩
     · simp only [nonJump]
       split_ifs with hk
       · obtain ⟨rfl, rfl⟩ := hk
-        exact neFacts_holds (pc := pc) hst.2.2 hh
+        exact neFacts_holds hst.2.2 hh
       · intro x hx
         simp at hx
     · simp only [nonJump]
@@ -543,15 +536,9 @@ theorem nonJump_holds (hκ : κ ≤ 32) (hp : F.pows.Ok) {pc : ℕ} {st : St} {i
   | keccak => exact ⟨fun x hx ↦ by simp [nonJump] at hx, hst.1, hst.2.1⟩
   | jump => exact absurd hh id
 
-theorem prevHolds_of {pc : ℕ} {ins : OffsetInstruction} (h : InstrHolds L rd pc fp ins) :
-    PrevHolds L rd fp pc ins := by
-  cases ins with
-  | keccak => trivial
-  | _ => exact h
-
-theorem St.Holds.push {st : St} (hst : St.Holds L rd fp st) {env : Trie Sym}
+theorem St.Holds.push {st : St} (hst : St.Holds L fp st) {env : Trie Sym}
     {mem : List (ℕ × ℕ × Sym)} (he : EnvHolds L fp env) (hm : MemHolds L fp mem) {pc : ℕ}
-    {ins : OffsetInstruction} (hh : PrevHolds L rd fp pc ins) : St.Holds L rd fp (st.push env mem pc
+    {ins : OffsetInstruction} (hh : Guest.Holds L pc fp ins) : St.Holds L fp (st.push env mem pc
         ins) := by
   refine ⟨he, hm, fun x hx ↦ ?_⟩
   rcases List.mem_cons.mp hx with rfl | hx
@@ -564,7 +551,7 @@ theorem tgtOf_cell {s : Option Sym} {o q : ℕ} (h : tgtOf s o = .cell q) : q = 
 
 /-- **Where a `JUMP` goes is what its exit says.** -/
 theorem jumpKind_holds (hfp : F.fpOne = true → fp = 1) {entry len i od of : ℕ} {st : St}
-    (hst : St.Holds L rd fp st) {d f : E} (hd : L.read (fp * addressOfIndex od) = some d) (hdK :
+    (hst : St.Holds L fp st) {d f : E} (hd : L.read (fp * addressOfIndex od) = some d) (hdK :
         IsInK d)
     (hf : L.read (fp * addressOfIndex of) = some f) (hfK : IsInK f) :
     (jumpKind F entry len i st od of).1.Regs L fp entry ⟨d.limb 0, f.limb 0⟩ ∧
@@ -616,24 +603,24 @@ end Step
 
 section StepRun
 
-variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {rd : Core.Reader} {fp : K} {F : Facts} {prog : LeanIsaProgram}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {F : Facts} {prog : LeanIsaProgram}
 
 /-- What an instruction's result says of the run from it, with `k` steps left: on to the next
 offset with one step fewer, or out by an exit. -/
-def Res.Sound (L : MemoryImage κ) (rd : Core.Reader) (fp : K) (prog : LeanIsaProgram) (entry k₀ i k : ℕ) : Res → Prop
-  | .go its st => RunK L rd fp prog entry k₀
-      (fun k' ↦ k' + 1 = k ∧ St.Holds L rd fp st ∧ SafeReached prog L k' ⟨addressOfIndex (entry + i + 1), fp⟩) its k
-  | .stop its x => RunK L rd fp prog entry k₀ (x.Reached L fp prog entry k₀) its k
+def Res.Sound (L : MemoryImage κ) (fp : K) (prog : LeanIsaProgram) (entry k₀ i k : ℕ) : Res → Prop
+  | .go its st => RunK L fp prog entry k₀
+      (fun k' ↦ k' + 1 = k ∧ St.Holds L fp st ∧ SafeReached prog L k' ⟨addressOfIndex (entry + i + 1), fp⟩) its k
+  | .stop its x => RunK L fp prog entry k₀ (x.Reached L fp prog entry k₀) its k
 
 /-- What an instruction's result gives a run to `r`: from its atoms, the run reaches `r` by an
 exit, or the next offset with `Q`. -/
-def Res.Comp (L : MemoryImage κ) (rd : Core.Reader) (fp : K) (prog : LeanIsaProgram) (entry i : ℕ) (r : Semantics.Registers K) :
+def Res.Comp (L : MemoryImage κ) (fp : K) (prog : LeanIsaProgram) (entry i : ℕ) (r : Semantics.Registers K) :
     Res → Prop
-  | .go its st => ∀ Q : Prop, Follows L rd fp entry r Q its →
+  | .go its st => ∀ Q : Prop, Follows L fp entry r Q its →
       Reach prog L ⟨addressOfIndex (entry + i), fp⟩ r ∨
-        (Q ∧ St.Holds L rd fp st ∧ Reach prog L ⟨addressOfIndex (entry + i), fp⟩ ⟨addressOfIndex (entry
+        (Q ∧ St.Holds L fp st ∧ Reach prog L ⟨addressOfIndex (entry + i), fp⟩ ⟨addressOfIndex (entry
             + i + 1), fp⟩)
-  | .stop its x => Follows L rd fp entry r (x.kind.Regs L fp entry r) its →
+  | .stop its x => Follows L fp entry r (x.kind.Regs L fp entry r) its →
       Reach prog L ⟨addressOfIndex (entry + i), fp⟩ r
 
 theorem stepI_of_nonJump {entry len i : ℕ} {st : St} {ins : OffsetInstruction} (hj : ins.isJump =
@@ -647,14 +634,14 @@ theorem stepI_of_nonJump {entry len i : ℕ} {st : St} {ins : OffsetInstruction}
   | _ => rfl
 
 theorem runK_facts {entry k₀ k : ℕ} {Q : ℕ → Prop} {fs : List Atom}
-    (h : ∀ a ∈ fs, a.Holds L rd fp) (hq : Q k) : RunK L rd fp prog entry k₀ Q (fs.map .fact) k := by
+    (h : ∀ a ∈ fs, a.Holds L fp) (hq : Q k) : RunK L fp prog entry k₀ Q (fs.map .fact) k := by
   induction fs with
   | nil => exact hq
   | cons a fs ih =>
     exact ⟨h a List.mem_cons_self, ih fun b hb ↦ h b (List.mem_cons_of_mem _ hb)⟩
 
 theorem follows_facts {entry : ℕ} {r : Semantics.Registers K} {Q : Prop} {fs : List Atom} :
-    Follows L rd fp entry r Q (fs.map .fact) ↔ Q := by
+    Follows L fp entry r Q (fs.map .fact) ↔ Q := by
   induction fs with
   | nil => rfl
   | cons a fs ih => exact ih
@@ -662,27 +649,26 @@ theorem follows_facts {entry : ℕ} {r : Semantics.Registers K} {Q : Prop} {fs :
 theorem jump_atom {oc od of : ℕ} {c d f : E} (hc : L.read (fp * addressOfIndex oc) = some c)
     (hd : L.read (fp * addressOfIndex od) = some d) (hf : L.read (fp * addressOfIndex of) = some f)
         (hcK : IsInK c)
-    (hdK : IsInK d) (hfK : IsInK f) : (Atom.jump oc od of).Holds L rd fp :=
+    (hdK : IsInK d) (hfK : IsInK f) : (Atom.jump oc od of).Holds L fp :=
   ⟨c, d, f, hc, hd, hf, hcK, hdK, hfK⟩
 
 /-- **One instruction is sound.** -/
-theorem stepI_sound (T : KeccakTable prog L R) (hctx : Ctx F κ fp) {entry len i k k₀ : ℕ} {st : St}
-    {ins : OffsetInstruction}
+theorem stepI_sound (hctx : Ctx F κ fp) {entry len i k k₀ : ℕ} {st : St} {ins : OffsetInstruction}
     (hf : prog.fetch (addressOfIndex (entry + i)) = some ins.toLeanIsaInstruction)
-    (hpc : entry + i < 2 ^ prog.logSize - 1) (hst : St.Holds L T.reader fp st) (hk : k ≤ k₀)
+    (hpc : entry + i < 2 ^ prog.logSize - 1) (hst : St.Holds L fp st) (hk : k ≤ k₀)
     (h : SafeReached prog L k ⟨addressOfIndex (entry + i), fp⟩) :
-    (stepI F entry len i st ins).Sound L T.reader fp prog entry k₀ i k := by
+    (stepI F entry len i st ins).Sound L fp prog entry k₀ i k := by
   cases hj : ins.isJump with
   | false =>
     rw [stepI_of_nonJump hj]
-    obtain ⟨k', rfl, hh, hs⟩ := SafeReached.plain T hf hpc hj h
-    obtain ⟨hfs, he, hm⟩ := nonJump_holds hctx.le hctx.pows hst (prevHolds_of hh)
-    exact ⟨hh, k', rfl, runK_facts hfs ⟨rfl, hst.push he hm (prevHolds_of hh), hs⟩⟩
+    obtain ⟨k', rfl, hh, hs⟩ := h.fallThrough hf hpc hj
+    obtain ⟨hfs, he, hm⟩ := nonJump_holds hctx.le hctx.pows hst hh
+    exact ⟨hh, k', rfl, runK_facts hfs ⟨rfl, hst.push he hm hh, hs⟩⟩
   | true =>
     cases ins with
     | jump oc od of =>
       obtain ⟨k', r, rfl, ⟨c, d, f, hc, hd, hf', hcK, hdK, hfK, rfl⟩, hs⟩ := h.jump hf hpc
-      have hatom := jump_atom (rd := T.reader) hc hd hf' hcK hdK hfK
+      have hatom := jump_atom hc hd hf' hcK hdK hfK
       obtain ⟨hreg, hext⟩ := jumpKind_holds (entry := entry) (len := len) (i := i) hctx.fpOne hst hd
         hdK hf' hfK
       have hreach : ∀ x, x = jumpExit F entry len i st od of → c ≠ 0 →
@@ -710,15 +696,15 @@ theorem stepI_sound (T : KeccakTable prog L R) (hctx : Ctx F κ fp) {entry len i
 /-- **One instruction is complete.** -/
 theorem stepI_complete (hctx : Ctx F κ fp) {entry len i : ℕ} {st : St} {ins : OffsetInstruction}
     (hf : prog.fetch (addressOfIndex (entry + i)) = some ins.toLeanIsaInstruction)
-    (hpc : entry + i < 2 ^ prog.logSize - 1) (hst : St.Holds L rd fp st) (r : Semantics.Registers K) :
-    (stepI F entry len i st ins).Comp L rd fp prog entry i r := by
+    (hpc : entry + i < 2 ^ prog.logSize - 1) (hst : St.Holds L fp st) (r : Semantics.Registers K) :
+    (stepI F entry len i st ins).Comp L fp prog entry i r := by
   cases hj : ins.isJump with
   | false =>
     rw [stepI_of_nonJump hj]
     rintro Q ⟨hh, hq⟩
     rw [follows_facts] at hq
-    obtain ⟨-, he, hm⟩ := nonJump_holds hctx.le hctx.pows hst (prevHolds_of hh)
-    exact Or.inr ⟨hq, hst.push he hm (prevHolds_of hh), reach_fallThrough hf hpc hj (holds_of_instrHolds hh)⟩
+    obtain ⟨-, he, hm⟩ := nonJump_holds hctx.le hctx.pows hst hh
+    exact Or.inr ⟨hq, hst.push he hm hh, reach_fallThrough hf hpc hj hh⟩
   | true =>
     cases ins with
     | jump oc od of =>
@@ -763,11 +749,11 @@ end StepRun
 
 section Paths
 
-variable {κ : ℕ} {L : MemoryImage κ} {rd : Core.Reader} {fp : K} {prog : LeanIsaProgram}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {prog : LeanIsaProgram}
 
 theorem RunK.mono {entry k₀ : ℕ} {Q Q' : ℕ → Prop} (hQ : ∀ k, Q k → Q' k) :
-    ∀ {its : List Item} {k : ℕ}, RunK L rd fp prog entry k₀ Q its k →
-      RunK L rd fp prog entry k₀ Q' its k
+    ∀ {its : List Item} {k : ℕ}, RunK L fp prog entry k₀ Q its k →
+      RunK L fp prog entry k₀ Q' its k
   | [], _, h => hQ _ h
   | .ins _ :: _, _, ⟨ha, k', hk, h⟩ => ⟨ha, k', hk, RunK.mono hQ h⟩
   | .fact _ :: _, _, ⟨ha, h⟩ => ⟨ha, RunK.mono hQ h⟩
@@ -776,8 +762,8 @@ theorem RunK.mono {entry k₀ : ℕ} {Q Q' : ℕ → Prop} (hQ : ∀ k, Q k → 
 
 theorem RunK.append {entry k₀ : ℕ} {Q : ℕ → Prop} :
     ∀ {l₁ l₂ : List Item} {k : ℕ},
-      RunK L rd fp prog entry k₀ (fun k' ↦ RunK L rd fp prog entry k₀ Q l₂ k') l₁ k →
-        RunK L rd fp prog entry k₀ Q (l₁ ++ l₂) k
+      RunK L fp prog entry k₀ (fun k' ↦ RunK L fp prog entry k₀ Q l₂ k') l₁ k →
+        RunK L fp prog entry k₀ Q (l₁ ++ l₂) k
   | [], _, _, h => h
   | .ins _ :: _, _, _, ⟨ha, k', hk, h⟩ => ⟨ha, k', hk, RunK.append h⟩
   | .fact _ :: _, _, _, ⟨ha, h⟩ => ⟨ha, RunK.append h⟩
@@ -785,8 +771,8 @@ theorem RunK.append {entry k₀ : ℕ} {Q : ℕ → Prop} :
     ⟨ha, k', hk, h.imp (fun h ↦ ⟨h.1, RunK.append h.2⟩) id⟩
 
 theorem Follows.append {entry : ℕ} {r : Semantics.Registers K} {Q : Prop} :
-    ∀ {l₁ l₂ : List Item}, Follows L rd fp entry r Q (l₁ ++ l₂) →
-      Follows L rd fp entry r (Follows L rd fp entry r Q l₂) l₁
+    ∀ {l₁ l₂ : List Item}, Follows L fp entry r Q (l₁ ++ l₂) →
+      Follows L fp entry r (Follows L fp entry r Q l₂) l₁
   | [], _, h => h
   | .ins _ :: l₁, _, ⟨ha, h⟩ => ⟨ha, Follows.append (l₁ := l₁) h⟩
   | .fact _ :: l₁, _, h => Follows.append (l₁ := l₁) h
@@ -822,33 +808,33 @@ end Paths
 
 section Pass
 
-variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {rd : Core.Reader} {fp : K} {F : Facts} {prog : LeanIsaProgram} {entry len : ℕ}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {F : Facts} {prog : LeanIsaProgram} {entry len : ℕ}
 
 /-- **A good segment**: from its start, with its environment, it is sound (`RunK`) and complete
 (`Follows`), and `exits` lists its exits. -/
-def SegGood (L : MemoryImage κ) (rd : Core.Reader) (fp : K) (prog : LeanIsaProgram) (entry : ℕ) (s : Seg) : Prop :=
+def SegGood (L : MemoryImage κ) (fp : K) (prog : LeanIsaProgram) (entry : ℕ) (s : Seg) : Prop :=
   (∀ k₀, EnvHolds L fp s.env → SafeReached prog L k₀ ⟨addressOfIndex (entry + s.start), fp⟩ →
-    RunK L rd fp prog entry k₀ (s.exit.Reached L fp prog entry k₀) s.items k₀) ∧
-  (EnvHolds L fp s.env → ∀ r, Follows L rd fp entry r (s.exit.kind.Regs L fp entry r) s.items →
+    RunK L fp prog entry k₀ (s.exit.Reached L fp prog entry k₀) s.items k₀) ∧
+  (EnvHolds L fp s.env → ∀ r, Follows L fp entry r (s.exit.kind.Regs L fp entry r) s.items →
     Reach prog L ⟨addressOfIndex (entry + s.start), fp⟩ r) ∧
   (∀ x, x = s.exit ∨ x ∈ branchExits s.items → x ∈ s.exits)
 
 /-- A good segment being walked, at offset `i`. -/
-def CurGood (L : MemoryImage κ) (rd : Core.Reader) (fp : K) (prog : LeanIsaProgram) (entry : ℕ) (c : Cur) (i : ℕ) :
+def CurGood (L : MemoryImage κ) (fp : K) (prog : LeanIsaProgram) (entry : ℕ) (c : Cur) (i : ℕ) :
     Prop :=
   c.start ≤ i ∧ branchExits c.acc = c.xs ∧
   (∀ k₀, EnvHolds L fp c.env → SafeReached prog L k₀ ⟨addressOfIndex (entry + c.start), fp⟩ →
-    RunK L rd fp prog entry k₀ (fun k ↦ k + i = k₀ + c.start ∧ St.Holds L rd fp c.st ∧
+    RunK L fp prog entry k₀ (fun k ↦ k + i = k₀ + c.start ∧ St.Holds L fp c.st ∧
       SafeReached prog L k ⟨addressOfIndex (entry + i), fp⟩) c.acc.reverse k₀) ∧
-  (EnvHolds L fp c.env → ∀ r Q, Follows L rd fp entry r Q c.acc.reverse →
+  (EnvHolds L fp c.env → ∀ r Q, Follows L fp entry r Q c.acc.reverse →
     Reach prog L ⟨addressOfIndex (entry + c.start), fp⟩ r ∨
-      (Q ∧ St.Holds L rd fp c.st ∧ Reach prog L ⟨addressOfIndex (entry + c.start), fp⟩ ⟨addressOfIndex
+      (Q ∧ St.Holds L fp c.st ∧ Reach prog L ⟨addressOfIndex (entry + c.start), fp⟩ ⟨addressOfIndex
           (entry + i), fp⟩))
 
-theorem stHolds_init {env : Trie Sym} (he : EnvHolds L fp env) : St.Holds L rd fp (St.init env) :=
+theorem stHolds_init {env : Trie Sym} (he : EnvHolds L fp env) : St.Holds L fp (St.init env) :=
   ⟨he, fun _ _ _ h ↦ by simp [St.init] at h, fun _ h ↦ by simp [St.init] at h⟩
 
-theorem curGood_init (i : ℕ) (env : Trie Sym) : CurGood L rd fp prog entry (Cur.init i env) i := by
+theorem curGood_init (i : ℕ) (env : Trie Sym) : CurGood L fp prog entry (Cur.init i env) i := by
   refine ⟨le_rfl, rfl, fun k₀ he hs ↦ ?_, fun he r Q hq ↦ Or.inr ⟨hq, stHolds_init he, Reach.refl _⟩⟩
   exact ⟨by simp [Cur.init], stHolds_init he, hs⟩
 
@@ -856,8 +842,8 @@ theorem items_close (c : Cur) (its : List Item) :
     ((its.reverseAux c.acc).reverse) = c.acc.reverse ++ its := by
   rw [List.reverseAux_eq, List.reverse_append, List.reverse_reverse]
 
-theorem segGood_close {c : Cur} {i : ℕ} (hc : CurGood L rd fp prog entry c i) (hlt : c.start < i)
-    (succ : List ℕ) : SegGood L rd fp prog entry (c.close [] ⟨.next i, c.st.env, succ⟩) := by
+theorem segGood_close {c : Cur} {i : ℕ} (hc : CurGood L fp prog entry c i) (hlt : c.start < i)
+    (succ : List ℕ) : SegGood L fp prog entry (c.close [] ⟨.next i, c.st.env, succ⟩) := by
   obtain ⟨-, hxs, hsound, hcomp⟩ := hc
   refine ⟨fun k₀ he hs ↦ ?_, fun he r hf ↦ ?_, fun x hx ↦ ?_⟩
   · simp only [Cur.close, items_close, List.append_nil]
@@ -874,12 +860,12 @@ theorem segGood_close {c : Cur} {i : ℕ} (hc : CurGood L rd fp prog entry c i) 
       have := mem_branchExits_reverse hx
       rwa [branchExits_reverseAux, hxs] at this
 
-theorem curGood_go (T : KeccakTable prog L R) (hctx : Ctx F κ fp) {c : Cur} {i : ℕ}
-    {ins : OffsetInstruction} (hc : CurGood L T.reader fp prog entry c i) (hf : prog.fetch (addressOfIndex (entry + i)) = some
+theorem curGood_go (hctx : Ctx F κ fp) {c : Cur} {i : ℕ} {ins : OffsetInstruction}
+    (hc : CurGood L fp prog entry c i) (hf : prog.fetch (addressOfIndex (entry + i)) = some
         ins.toLeanIsaInstruction)
     (hpc : entry + i < 2 ^ prog.logSize - 1) {its : List Item} {st : St}
     (hs : stepI F entry len i c.st ins = .go its st) :
-    CurGood L T.reader fp prog entry
+    CurGood L fp prog entry
       ⟨c.start, c.env, its.reverseAux c.acc, (branchExits its).reverseAux c.xs, st⟩ (i + 1) := by
   obtain ⟨hle, hxs, hsound, hcomp⟩ := hc
   refine ⟨show c.start ≤ i + 1 by omega, by simp only; rw [branchExits_reverseAux, hxs],
@@ -887,7 +873,7 @@ theorem curGood_go (T : KeccakTable prog L R) (hctx : Ctx F κ fp) {c : Cur} {i 
   · simp only
     rw [List.reverseAux_eq, List.reverse_append, List.reverse_reverse]
     refine RunK.append (RunK.mono (fun k ⟨hk, hst, hs'⟩ ↦ ?_) (hsound k₀ he h0))
-    have := stepI_sound (len := len) (k₀ := k₀) T hctx hf hpc hst (by omega) hs'
+    have := stepI_sound (len := len) (k₀ := k₀) hctx hf hpc hst (by omega) hs'
     rw [hs] at this
     refine RunK.mono (fun k' ⟨hk', hst', hs''⟩ ↦ ⟨by omega, hst', ?_⟩) this
     simpa [Nat.add_assoc] using hs''
@@ -901,17 +887,16 @@ theorem curGood_go (T : KeccakTable prog L R) (hctx : Ctx F κ fp) {c : Cur} {i 
       · exact Or.inl (h.trans h')
       · exact Or.inr ⟨hQ, hst', by simpa [Nat.add_assoc] using h.trans h'⟩
 
-theorem segGood_stop (T : KeccakTable prog L R) (hctx : Ctx F κ fp) {c : Cur} {i : ℕ}
-    {ins : OffsetInstruction} (hc : CurGood L T.reader fp prog entry c i) (hf : prog.fetch (addressOfIndex (entry + i)) = some
+theorem segGood_stop (hctx : Ctx F κ fp) {c : Cur} {i : ℕ} {ins : OffsetInstruction}
+    (hc : CurGood L fp prog entry c i) (hf : prog.fetch (addressOfIndex (entry + i)) = some
         ins.toLeanIsaInstruction)
     (hpc : entry + i < 2 ^ prog.logSize - 1) {its : List Item} {x : Exit}
-    (hs : stepI F entry len i c.st ins = .stop its x) :
-    SegGood L T.reader fp prog entry (c.close its x) := by
+    (hs : stepI F entry len i c.st ins = .stop its x) : SegGood L fp prog entry (c.close its x) := by
   obtain ⟨hle, hxs, hsound, hcomp⟩ := hc
   refine ⟨fun k₀ he h0 ↦ ?_, fun he r hq ↦ ?_, fun y hy ↦ ?_⟩
   · simp only [Cur.close, items_close]
     refine RunK.append (RunK.mono (fun k ⟨hk, hst, hs'⟩ ↦ ?_) (hsound k₀ he h0))
-    have := stepI_sound (len := len) (k₀ := k₀) T hctx hf hpc hst (by omega) hs'
+    have := stepI_sound (len := len) (k₀ := k₀) hctx hf hpc hst (by omega) hs'
     rw [hs] at this
     exact this
   · simp only [Cur.close, items_close] at hq
@@ -928,10 +913,10 @@ theorem segGood_stop (T : KeccakTable prog L R) (hctx : Ctx F κ fp) {c : Cur} {
       rwa [branchExits_reverseAux, hxs] at this
 
 theorem atJoin_good {i : ℕ} {cur : Option Cur} {pend : Pend} {out : List Seg}
-    (hcur : ∀ c, cur = some c → CurGood L rd fp prog entry c i)
-    (hout : ∀ s ∈ out, SegGood L rd fp prog entry s) :
-    (∀ c, (atJoin i cur pend out).1 = some c → CurGood L rd fp prog entry c i) ∧
-      ∀ s ∈ (atJoin i cur pend out).2.2, SegGood L rd fp prog entry s := by
+    (hcur : ∀ c, cur = some c → CurGood L fp prog entry c i)
+    (hout : ∀ s ∈ out, SegGood L fp prog entry s) :
+    (∀ c, (atJoin i cur pend out).1 = some c → CurGood L fp prog entry c i) ∧
+      ∀ s ∈ (atJoin i cur pend out).2.2, SegGood L fp prog entry s := by
   unfold atJoin
   split
   · rename_i t a ps
@@ -969,12 +954,11 @@ theorem Fetches.head {pc : ℕ} {ins : OffsetInstruction} {rest : List OffsetIns
   simpa using h 0 ins rfl
 
 /-- **The walk produces good segments.** -/
-theorem pass_good (T : KeccakTable prog L R) (hctx : Ctx F κ fp) :
-    ∀ (code : List OffsetInstruction) (i : ℕ) (cur : Option Cur)
+theorem pass_good (hctx : Ctx F κ fp) : ∀ (code : List OffsetInstruction) (i : ℕ) (cur : Option Cur)
     (pend : Pend) (out : List Seg) (dead : ℕ), Fetches prog (entry + i) code →
-    (∀ c, cur = some c → CurGood L T.reader fp prog entry c i) →
-    (∀ s ∈ out, SegGood L T.reader fp prog entry s) →
-    ∀ s ∈ (pass F entry len code i cur pend out dead).segs, SegGood L T.reader fp prog entry s
+    (∀ c, cur = some c → CurGood L fp prog entry c i) →
+    (∀ s ∈ out, SegGood L fp prog entry s) →
+    ∀ s ∈ (pass F entry len code i cur pend out dead).segs, SegGood L fp prog entry s
   | [], i, cur, pend, out, dead, _, hcur, hout => by
     show ∀ s ∈ (passEnd len i cur out dead).segs, _
     unfold passEnd
@@ -1002,20 +986,20 @@ theorem pass_good (T : KeccakTable prog L R) (hctx : Ctx F κ fp) :
     cases cur' with
     | none =>
       simp only [natSeq_eq]
-      exact pass_good T hctx rest (i + 1) none pend' out' (dead + 1) hrest (fun _ h ↦ by cases h)
+      exact pass_good hctx rest (i + 1) none pend' out' (dead + 1) hrest (fun _ h ↦ by cases h)
         hout'
     | some c =>
       have hc := hcur' c rfl
       simp only
       rcases hs : stepI F entry len i c.st ins with ⟨its, st⟩ | ⟨its, x⟩
       · simp only [St.seq_eq, headSeq_eq, natSeq_eq]
-        exact pass_good T hctx rest (i + 1) _ _ out' dead hrest
-          (fun c' h ↦ Option.some.inj h ▸ curGood_go T hctx hc hfi hpc hs) hout'
+        exact pass_good hctx rest (i + 1) _ _ out' dead hrest
+          (fun c' h ↦ Option.some.inj h ▸ curGood_go hctx hc hfi hpc hs) hout'
       · simp only [headSeq_eq, natSeq_eq]
-        refine pass_good T hctx rest (i + 1) none _ _ dead hrest (fun _ h ↦ by cases h) ?_
+        refine pass_good hctx rest (i + 1) none _ _ dead hrest (fun _ h ↦ by cases h) ?_
         intro s hs'
         rcases List.mem_cons.mp hs' with rfl | hs'
-        · exact segGood_stop T hctx hc hfi hpc hs
+        · exact segGood_stop hctx hc hfi hpc hs
         · exact hout' s hs'
 
 end Pass
@@ -1024,25 +1008,24 @@ end Pass
 
 section Main
 
-variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {rd : Core.Reader} {fp : K} {F : Facts} {prog : LeanIsaProgram} {f :
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {F : Facts} {prog : LeanIsaProgram} {f :
     CompiledFunction}
 
 /-- Every segment of `exec F f` is good. -/
-theorem exec_good (T : KeccakTable prog L R) (hctx : Ctx F κ fp) (hf : Fetches prog f.entryPc f.code) :
-    ∀ s ∈ (exec F f).segs, SegGood L T.reader fp prog f.entryPc s :=
-  pass_good T hctx f.code 0 _ [] [] 0 (by simpa using hf)
+theorem exec_good (hctx : Ctx F κ fp) (hf : Fetches prog f.entryPc f.code) :
+    ∀ s ∈ (exec F f).segs, SegGood L fp prog f.entryPc s :=
+  pass_good hctx f.code 0 _ [] [] 0 (by simpa using hf)
     (fun _ h ↦ Option.some.inj h ▸ curGood_init 0 _) (fun _ h ↦ by cases h)
 
 /-- **Soundness**: a halting run entering a segment of `exec F f` at its start, in a frame its
 environment holds of, satisfies every atom of the path it takes, one step per instruction, and
 leaves by that path's exit (`Exit.Reached`: with fewer steps left, its environment holding,
 at the registers its kind names). -/
-theorem exec_sound (T : KeccakTable prog L R) (hctx : Ctx F κ fp) (hf : Fetches prog f.entryPc f.code)
-    {s : Seg}
+theorem exec_sound (hctx : Ctx F κ fp) (hf : Fetches prog f.entryPc f.code) {s : Seg}
     (hs : s ∈ (exec F f).segs) {k : ℕ} (he : EnvHolds L fp s.env)
     (h : SafeReached prog L k ⟨addressOfIndex (f.entryPc + s.start), fp⟩) :
-    RunK L T.reader fp prog f.entryPc k (s.exit.Reached L fp prog f.entryPc k) s.items k :=
-  (exec_good T hctx hf s hs).1 k he h
+    RunK L fp prog f.entryPc k (s.exit.Reached L fp prog f.entryPc k) s.items k :=
+  (exec_good hctx hf s hs).1 k he h
 
 theorem index_get {segs : List Seg} {t : ℕ} {s : Seg} (h : (index segs).get t = some s) :
     s ∈ segs := by
@@ -1079,7 +1062,7 @@ end Main
 
 section Straight
 
-variable {κ : ℕ} {L : MemoryImage κ} {rd : Core.Reader} {fp : K} {prog : LeanIsaProgram}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {prog : LeanIsaProgram}
 
 /-- The atom of an item, if it has one of its own. -/
 def Item.atom? : Item → Option Atom
@@ -1089,8 +1072,8 @@ def Item.atom? : Item → Option Atom
 
 /-- **A path without branches**: every atom holds, and the end is reached. -/
 theorem RunK.straight {entry k₀ : ℕ} {Q : ℕ → Prop} :
-    ∀ {its : List Item} {k : ℕ}, branchExits its = [] → RunK L rd fp prog entry k₀ Q its k →
-      (∀ a ∈ its.filterMap Item.atom?, a.Holds L rd fp) ∧ ∃ k' ≤ k, Q k'
+    ∀ {its : List Item} {k : ℕ}, branchExits its = [] → RunK L fp prog entry k₀ Q its k →
+      (∀ a ∈ its.filterMap Item.atom?, a.Holds L fp) ∧ ∃ k' ≤ k, Q k'
   | [], k, _, h => ⟨fun _ h ↦ by simp at h, k, le_rfl, h⟩
   | .ins a :: its, _, hb, ⟨ha, k', rfl, h⟩ => by
     obtain ⟨hs, k'', hk, hq⟩ := RunK.straight (its := its) hb h
@@ -1114,7 +1097,7 @@ end Straight
 
 section Windows
 
-variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {rd : Core.Reader} {fp : K} {F : Facts} {prog : LeanIsaProgram} {f :
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {F : Facts} {prog : LeanIsaProgram} {f :
     CompiledFunction}
 
 theorem Fetches.window {pc : ℕ} {code : List OffsetInstruction} (h : Fetches prog pc code) (a
@@ -1127,10 +1110,10 @@ theorem Fetches.window {pc : ℕ} {code : List OffsetInstruction} (h : Fetches p
   simpa [Nat.add_assoc] using h (a + j) ins hj
 
 /-- Every segment of a window entered at several offsets is good. -/
-theorem execWinS_good (T : KeccakTable prog L R) (hctx : Ctx F κ fp)
-    (hf : Fetches prog f.entryPc f.code) (a : ℕ) (env : List (ℕ × Sym)) (seeds : List ℕ) (b : ℕ) :
-    ∀ s ∈ (execWinS F f a env seeds b).segs, SegGood L T.reader fp prog f.entryPc s :=
-  pass_good T hctx _ a _ _ [] 0 (hf.window a (b - a))
+theorem execWinS_good (hctx : Ctx F κ fp) (hf : Fetches prog f.entryPc f.code) (a : ℕ)
+    (env : List (ℕ × Sym)) (seeds : List ℕ) (b : ℕ) :
+    ∀ s ∈ (execWinS F f a env seeds b).segs, SegGood L fp prog f.entryPc s :=
+  pass_good hctx _ a _ _ [] 0 (hf.window a (b - a))
     (fun _ h ↦ Option.some.inj h ▸ curGood_init a _) (fun _ h ↦ by cases h)
 
 end Windows

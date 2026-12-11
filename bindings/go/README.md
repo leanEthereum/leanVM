@@ -6,7 +6,7 @@ Go bindings for leanXMSS and leanSPHINCS signatures, their recursive aggregation
 
 <!-- x-release-please-start-version -->
 ```sh
-go get leanvm.org/go@v0.22.0
+go get leanvm.org/go@v0.23.0
 ```
 <!-- x-release-please-end -->
 
@@ -92,9 +92,9 @@ func main() {
 - leanXMSS keys are stateful: store your own leaf index next to `XmssSecretKey.Bytes()` and never sign two different messages at the same index.
 - Building a leanXMSS key (`GenerateXmssSecretKey`, `XmssSecretKeyFromSeed`, `XmssSecretKeyFromBytes`) hashes all 2^32 one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `XmssSecretKeyFromSeedPruned(seed, first, last)` builds a key over the leaf indices `first` to `last` only, both included, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
-- leanSPHINCS keys are stateless and deterministic, and sign at most 2^30 messages.
+- leanSPHINCS is stateless and deterministic: a key signs at most 340,000 messages. Building a key (`GenerateSphincsSecretKey`, `SphincsSecretKeyFromSeed`, `SphincsSecretKeyFromBytes`) hashes the first `2^10` one-time keys of the top tree, about 565 thousand Keccak permutations, on one thread, and each `Sign` hashes them again, before the signature's own hashing.
 - `Bytes()` is the key's 32-byte seed, which is secret, so `XmssSecretKeyFromBytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `XmssSecretKeyFromSeedPruned` and its range, or from its cache.
-- `CacheBytes()` returns an `XmssSecretKey`'s cache, which is not secret: its range and the lowest level of its tree the key stores (72 MiB for the specification's key). `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
+- `CacheBytes()` returns an `XmssSecretKey`'s cache, which is not secret: its range and the lowest level of its tree the key stores (72 MiB for the specification's key). `XmssSecretKeyFromCacheBytes(seed, publicKey, cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
 - Copies of a key or an `Aggregate` share one native object: `Close` on any closes all.
 
 ## VRF

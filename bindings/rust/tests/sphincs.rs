@@ -67,7 +67,7 @@ proptest! {
 
     #[test]
     fn signature_bytes_round_trip(bytes in vec(any::<u8>(), SIGNATURE_LEN)) {
-        // Every 9930-byte string decodes, and re-encodes to itself.
+        // Every 5646-byte string decodes, and re-encodes to itself.
         let signature = Signature::from_bytes(&bytes).unwrap();
         prop_assert_eq!(&signature.to_bytes()[..], &bytes[..]);
     }
@@ -80,7 +80,7 @@ proptest! {
         //
         //     public key   36
         //     secret key   32
-        //     signature    9930
+        //     signature    5646
         let cases = [
             (Encoding::SphincsPublicKey, PUBLIC_KEY_LEN, PublicKey::from_bytes(&bytes).err()),
             (Encoding::SphincsSecretKey, SECRET_KEY_LEN, SecretKey::from_bytes(&bytes).err()),

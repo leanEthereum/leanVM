@@ -39,10 +39,10 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 
-/-- The claims' global columns: the bus's `0 .. 3`, the tables' `5 .. 170` (past `q_keccak`) and
-`172 .. 224` (past `KECCAK`'s `idx`), the public input's `0, 1`. -/
+/-- The claims' global columns: the bus's `0 .. 3`, the tables' `5 .. 193` (past `q_keccak`), the
+public input's `0, 1`. -/
 def claimColOf (j : ℕ) : ℕ :=
-  if j < 4 then j else if j < 170 then j + 1 else if j < Tables.nPooled then j + 2 else j - Tables.nPooled
+  if j < 4 then j else if j < Tables.nPooled then j + 1 else j - Tables.nPooled
 
 theorem claimColumns_eq : Tables.claimColumns = (List.range Tables.nClaims).map claimColOf := by
   decide +kernel
@@ -73,7 +73,7 @@ its sources are `Tables`', a `KECCAK` virtual column's kind is `4`, the bus's cl
 `N_BUS_CLAIMS`, the tables' the rest of the pool, the public input's the last two on the memory's
 columns, and a lane's slot is its column's. -/
 abbrev ClaimFact (j : ℕ) : Prop :=
-  termKind j < 5 ∧ (claimColOf j ∈ (List.range 104).map (107 + ·) ↔ termKind j = 4) ∧
+  termKind j < 5 ∧ (claimColOf j ∈ (List.range 56).map (107 + ·) ↔ termKind j = 4) ∧
     Tables.claimKappaSrc.getD j 0 = claimKappaSrc j ∧ Tables.claimKappaAdj j = claimKappaAdj j ∧
     (termKind j = 0 → j < Tables.nBusClaims ∧ ChainFact j) ∧
     (termKind j = 1 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ ChainFact j) ∧

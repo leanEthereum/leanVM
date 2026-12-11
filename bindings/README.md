@@ -20,24 +20,24 @@ x86_64 needs AVX2 and PCLMULQDQ.
 
 <!-- x-release-please-start-version -->
 ```sh
-pip install py-lean-pq==0.22.0
-npm install @kevaundray/lean-pq@0.22.0
-dotnet add package Ethereum.LeanPq --version 0.22.0
-go get leanvm.org/go@v0.22.0
-version=0.22.0
+pip install py-lean-pq==0.23.0
+npm install @kevaundray/lean-pq@0.23.0
+dotnet add package Ethereum.LeanPq --version 0.23.0
+go get leanvm.org/go@v0.23.0
+version=0.23.0
 zig fetch --save=lean_pq "https://github.com/leanEthereum/leanVM/releases/download/bindings-v$version/lean-pq-zig-$version.tar.gz"
 ```
 
 ```kotlin
-implementation("io.github.crate-crypto:lean-pq:0.22.0") // Java, Gradle
+implementation("io.github.crate-crypto:lean-pq:0.23.0") // Java, Gradle
 ```
 
 ```nim
-requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.22.0" # Nim, .nimble
+requires "https://github.com/leanEthereum/leanVM?subdir=bindings/nim#bindings-v0.23.0" # Nim, .nimble
 ```
 <!-- x-release-please-end -->
 
-Rust: install jemalloc as [`crates/allocator`](../crates/allocator/src/lib.rs) does and call `allocator::release` after each aggregation. Build with `RUSTFLAGS="-C target-cpu=native"` and depend on `lean_vm` directly:
+Rust: install jemalloc as [`crates/allocator`](../crates/allocator/src/lib.rs) does and call `allocator::release` once idle. Build with `RUSTFLAGS="-C target-cpu=native"` and depend on `lean_vm` directly:
 
 ```toml
 lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["experimental_prover"] }
@@ -49,8 +49,8 @@ lean_vm = { git = "https://github.com/leanEthereum/leanVM.git", features = ["exp
 - `setup(threads)`, before the first aggregation or `warm_memory`, starts the prover with `threads` threads (0: one per physical core); it fails above the machine's parallelism. Proofs run one at a time per process.
 - `set_low_memory(true)` lowers the peak memory and slows proving, except on macOS on Apple silicon, where it changes nothing. It is off by default.
 - When the build leaves a faster tier unused on this CPU, the first aggregation prints a warning on stderr, which `LEANVM_TIER` set to the tier it names silences.
-- An aggregation returns its memory to the kernel when it ends.
-- `warm_memory(bytes)` prepares memory so that the next aggregation runs about 15% faster. Call it while idle, with about that aggregation's peak memory: 3 GiB for 1,300 leanXMSS signatures, 6 GiB to aggregate 16 such aggregates. The memory stays in use until that aggregation ends. Warming more than the free memory can get the process killed. It does nothing on Windows.
+- Memory returns to the kernel 12 seconds after the last aggregation ends. An aggregation starting within those 12 seconds reuses it, and the 12 seconds count again from its end.
+- `warm_memory(bytes)` prepares memory so that the next aggregation runs about 15% faster. The memory stays until 12 seconds after that aggregation. Pass about that aggregation's peak memory: 3 GiB for 1,300 leanXMSS signatures, 6 GiB to aggregate 16 such aggregates. Warming more than the free memory can get the process killed. It does nothing on Windows.
 
 ## Verified leanSPHINCS notes (Linux)
 
@@ -60,7 +60,9 @@ Linux `x86_64` and `aarch64` bindings call the proved `leanSPHINCS` machine code
 
 Where this repository does the final link (`liblean_pq_native.so`, the Python wheels, the Node.js addons, the Java and .NET libraries), the release workflow checks each Linux artifact with the Lean checker before it publishes. The build scripts of `native`, `python` and `node` link every Linux shared library with `-Wl,--no-relax`, a wheel built from the sdist included. `LEAN_PQ_LINK_RELAX=allow` leaves the flag out, for a linker that rejects it, such as Zig's. One exception: the Java and .NET Linux `aarch64` library is linked by Zig, which can rewrite the `adrp` and `add` pairs, and its check accepts the rewritten form (`--allow-aarch64-adrp-relax`), which the proof does not cover.
 
-The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 30176 on `x86_64` and 30032 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
+On Linux `x86_64`, the build script of `python`, and that of `node` for glibc targets, also link with `-Wl,-z,separate-code` and `-Wl,-e,0`. They give the library entry address 0 on a read-only page: the checker rejects a library whose entry address lies on an executable page, because such a file may run without a dynamic loader. `LEAN_PQ_LINK_RELAX=allow` does not leave these two flags out, so the linker must accept them. Zig's rejects `-z separate-code`.
+
+The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 17168 on `x86_64` and 17232 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
 
 Where your build does the final link, it must keep the instructions:
 
@@ -72,7 +74,7 @@ Where your build does the final link, it must keep the instructions:
 
 Check a linked binary with the Lean checkers. Build them with `cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm`, then run `.lake/build/bin/check-linked-elf-x64 BINARY` (`check-linked-elf-arm` for AArch64). The checker rejects a binary whose proved code the linker rewrote. A binary that holds one wrapper only needs `--wrappers bool` (Python and Node.js) or `--wrappers checked` (a Go, Zig, Nim or C program that calls `lpq_sphincs_verify`, or `lpq_xmss_verify` for the leanXMSS checker). The checker also fails when no call from outside the proved code reaches a selected wrapper; this catches a binary that holds the proved code without calling it, but does not show that the call runs.
 
-A file that runs without a dynamic loader (no `PT_INTERP`, and a static executable, a file whose entry point lies on an executable page, such as a static PIE or a shared library linked with `-e`, or a file that sets `DF_1_PIE`, as `-static-pie` does) relies on its own startup code to apply `PT_GNU_RELRO`, and musl's does not (glibc's does, but the checker cannot tell the libc from the file). There the checker rejects a GOT slot of the proved code in a writable segment, and does not count a call to a wrapper through one, even when `PT_GNU_RELRO` covers it. `ld.bfd` and `lld` put the GOT of a static executable in a writable segment, so such a link needs a linker script that places `.got` in a read-only segment. A static PIE relocates its GOT at startup, so it cannot hold the slots read-only: link a static executable without PIE (`-static -no-pie`) against musl or without a libc (a static glibc link carries `IRELATIVE` relocations, which the checker rejects), or link dynamically, with a `PT_INTERP`, which has none of these restrictions. Zig links a `-linux-musl` target statically unless the executable sets `.linkage = .dynamic`. The checker reads a file without `PT_INTERP` whose entry point lies on no executable page as a shared library, which only a dynamic loader runs (the linkers give a shared library `e_entry = 0`, on its read-only first segment, where a kernel that starts it faults), and accepts `PT_GNU_RELRO` for it, whatever `DF_1_PIE` says. There a GOT slot in a writable segment must not be a word that glibc's lazy binding writes with no relocation record (`GOT[1]` and `GOT[2]` past `DT_PLTGOT`, and the `DT_TLSDESC_GOT` word), unless the file sets `BIND_NOW` (`-z now`). In a static executable, which nothing relocates, the checker rejects a relocation on a GOT slot of the proved code. The checker also rejects a static executable with an allocated, non-empty relocation section, and one without section headers that has a writable segment.
+A file that runs without a dynamic loader (no `PT_INTERP`, and a static executable, a file whose entry point lies on an executable page, such as a static PIE or a shared library linked with `-e`, or a file that sets `DF_1_PIE`, as `-static-pie` does) relies on its own startup code to apply `PT_GNU_RELRO`, and musl's does not (glibc's does, but the checker cannot tell the libc from the file). There the checker rejects a GOT slot of the proved code in a writable segment, and does not count a call to a wrapper through one, even when `PT_GNU_RELRO` covers it. `ld.bfd` and `lld` put the GOT of a static executable in a writable segment, so such a link needs a linker script that places `.got` in a read-only segment. A static PIE relocates its GOT at startup, so it cannot hold the slots read-only: link a static executable without PIE (`-static -no-pie`) against musl or without a libc (a static glibc link carries `IRELATIVE` relocations, which the checker rejects), or link dynamically, with a `PT_INTERP`, which has none of these restrictions. Zig links a `-linux-musl` target statically unless the executable sets `.linkage = .dynamic`. The checker reads a file without `PT_INTERP` whose entry point lies on no executable page as a shared library, which only a dynamic loader runs (the linkers give a shared library `e_entry = 0`, on its read-only first segment, where a kernel that starts it faults), and accepts `PT_GNU_RELRO` for it, whatever `DF_1_PIE` says. There a GOT slot in a writable segment must not be a word that glibc's lazy binding writes with no relocation record (`GOT[1]` and `GOT[2]` past `DT_PLTGOT`, and the `DT_TLSDESC_GOT` word), unless the file sets `BIND_NOW` (`-z now`). In every file, a GOT slot of the proved code must lie outside `PT_DYNAMIC`, which the loader writes with no relocation record (`DT_DEBUG`, for one). In a static executable, which nothing relocates, the checker rejects a relocation on a GOT slot of the proved code. The checker also rejects a static executable with an allocated, non-empty relocation section, and one without section headers that has a writable segment.
 
 On Linux AArch64, the proved assembly does not emit `bti c` landing pads or `GNU_PROPERTY_AARCH64_FEATURE_1_BTI` notes (direct calls work; indirect calls under enforced BTI require care), and statically linked binaries with `.text` larger than 128 MiB may introduce linker branch veneers. Check final statically linked client binaries with `check-linked-elf-arm`.
 

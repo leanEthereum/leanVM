@@ -14,7 +14,7 @@ import LeanVM.Semantics.Lemmas
 
 The registers `(g^pc, g^fp)` are `regs pc fp`. A frame is **at** pc `pc` (`AtPc`) when `pc` is its function's entry (`ent`) plus an offset whose aligned body position (`al`, by name and offset: the position a function's alignment check computes there) is the frame's past atoms that pop nothing (those the alignment's normalization skips). `Linked M ent al pc fp st`: the top frame of the stack `st` is the instance at frame `fp`, at pc `pc`; each frame below is at the registers the header of the frame above holds in the reference memory `M` (`M (fp + 0) = g^r`, `M (fp + 1) = g^fp'`); the bottom one is at frame `0`. `RefOk`: `TrackOk` and `Linked`, the track's invariant against the run.
 
-`StepRule`: from a state of an invariant `Q` at registers `(pc, fp)`, a step of the reference to registers short of the final ones lands at `regs pc' fp'` with a state of `Q` there, reached by moves (`StepRuleR`, related by any relation). `refTrace` (`refTraceR`): given that rule and a run of `n` steps to the final registers from a state of `Q`, a trace `tr` of states, the `k`-th at the run's registers after `k` steps for every `k < n`, each reached from the one before by moves.
+`StepRule`: from a state of an invariant `Q` at registers `(pc, fp)`, a step of the reference to registers short of the final ones lands at `regs pc' fp'` with a state of `Q` there, reached by moves. `refTrace`: given that rule and a run of `n` steps to the final registers from a state of `Q`, a trace `tr` of states, the `k`-th at the run's registers after `k` steps for every `k < n`, each reached from the one before by moves.
 
 The frame lemmas: `Linked.top` (the top frame is at the registers: the frame-to-instance map the hints' and residuals' premises read), `Linked.retop` (a step inside the top frame), `Linked.push` (a call: the callee entered, its header holding the return pc and the caller's frame, the caller at the return pc), `Linked.pop` (a return: the caller at the registers the callee's header holds), `Linked.tail` (a loop's tail call: the callee in the caller's place, its header the caller's).
 -/
@@ -49,13 +49,6 @@ structure RefOk (P : Core.Program) (rd : Reader) (Is : List Inst) (T : Tree) (M 
     Prop where
   track : TrackOk P rd Is T s.1 s.2
   linked : Linked M ent al pc fp s.2
-
-/-- **A step rule for an invariant along a run, by a relation**: from a state of `Q` at `(pc, fp)`, a step to
-registers short of the final ones lands at registers of a state of `Q` related to it by `Rel`. -/
-def StepRuleR {α : Type} (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (Rel : α → α → Prop)
-    (Q : ℕ → ℕ → α → Prop) : Prop :=
-  ∀ pc fp s r', Q pc fp s → regs pc fp ≠ Registers.final prog → step prog img (regs pc fp) = some r' →
-    r' ≠ Registers.final prog → ∃ pc' fp' s', r' = regs pc' fp' ∧ Rel s s' ∧ Q pc' fp' s'
 
 /-- **A step rule for an invariant along a run**: from a state of `Q` at `(pc, fp)`, a step to
 registers short of the final ones lands at registers of `Q`'s, by moves. -/
@@ -96,18 +89,19 @@ theorem run_of_step {k : ℕ} {r0 r r' : Registers K} (h : run prog img k r0 = s
   change run prog img 1 r = some r'
   rw [run_one, ite_eq_right hf, hs]
 
-/-- **The trace of an invariant along a run, by a relation**: from a state of `Q` at the run's first registers,
-one state per step before the last, at the run's registers, each related to the one before by `Rel`. -/
-theorem refTraceR {α : Type} {Rel : α → α → Prop} {Q : ℕ → ℕ → α → Prop} (h : StepRuleR prog img Rel Q)
+/-- **The trace of an invariant along a run**: from a state of `Q` at the run's first registers,
+one state per step before the last, at the run's registers, each reached by moves from the one
+before. -/
+theorem refTrace {α : Type} {R : α → α → Prop} {Q : ℕ → ℕ → α → Prop} (h : StepRule prog img R Q)
     {n pc0 fp0 : ℕ} {s0 : α} (hrun : run prog img n (regs pc0 fp0) = some (Registers.final prog))
     (h0 : Q pc0 fp0 s0) :
     ∃ tr : ℕ → ℕ × ℕ × α, tr 0 = (pc0, fp0, s0) ∧
       (∀ k < n, run prog img k (regs pc0 fp0) = some (regs (tr k).1 (tr k).2.1) ∧
         Q (tr k).1 (tr k).2.1 (tr k).2.2) ∧
-      ∀ k, k + 1 < n → Rel (tr k).2.2 (tr (k + 1)).2.2 := by
+      ∀ k, k + 1 < n → Relation.ReflTransGen R (tr k).2.2 (tr (k + 1)).2.2 := by
   classical
   let Rl : ℕ × ℕ × α → ℕ × ℕ × α → Prop := fun x y ↦
-    step prog img (regs x.1 x.2.1) = some (regs y.1 y.2.1) ∧ Rel x.2.2 y.2.2 ∧
+    step prog img (regs x.1 x.2.1) = some (regs y.1 y.2.1) ∧ Relation.ReflTransGen R x.2.2 y.2.2 ∧
       Q y.1 y.2.1 y.2.2
   let adv : ℕ × ℕ × α → ℕ × ℕ × α := fun x ↦ if hx : ∃ y, Rl x y then hx.choose else x
   have hadv : ∀ x, (∃ y, Rl x y) → Rl x (adv x) := fun x hx ↦ by
@@ -145,18 +139,6 @@ theorem refTraceR {α : Type} {Rel : α → α → Prop} {Q : ℕ → ℕ → α
       exact ⟨hr', hq, fun hk' ↦ hnext (k + 1) hk' hr' hq⟩
   exact ⟨fun k ↦ adv^[k] x0, rfl, fun k hk ↦ ⟨(key k hk).1, (key k hk).2.1⟩,
     fun k hk ↦ ((key k (by omega)).2.2 hk).2.1⟩
-
-/-- **The trace of an invariant along a run**: from a state of `Q` at the run's first registers,
-one state per step before the last, at the run's registers, each reached by moves from the one
-before. -/
-theorem refTrace {α : Type} {R : α → α → Prop} {Q : ℕ → ℕ → α → Prop} (h : StepRule prog img R Q)
-    {n pc0 fp0 : ℕ} {s0 : α} (hrun : run prog img n (regs pc0 fp0) = some (Registers.final prog))
-    (h0 : Q pc0 fp0 s0) :
-    ∃ tr : ℕ → ℕ × ℕ × α, tr 0 = (pc0, fp0, s0) ∧
-      (∀ k < n, run prog img k (regs pc0 fp0) = some (regs (tr k).1 (tr k).2.1) ∧
-        Q (tr k).1 (tr k).2.1 (tr k).2.2) ∧
-      ∀ k, k + 1 < n → Relation.ReflTransGen R (tr k).2.2 (tr (k + 1)).2.2 :=
-  refTraceR (Rel := Relation.ReflTransGen R) h hrun h0
 
 end Run
 

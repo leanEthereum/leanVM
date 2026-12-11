@@ -24,7 +24,7 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
   `statesAt_round`: depth `d` is the round `12(m + 1) - d - 1` of depth `d + 1`
   (`afterRound`), so a layer's specification applies (`claimTrue_round`).
 * The words: `outWord` (a state's `35` output words, `outputWords`: the lanes, the piece, the
-  value windows), `inWord` (a row's `39` input words, `inputWords`, over the slots of `q_keccak`);
+  value windows), `inWord` (a row's `21` input words, `inputWords`, over the slots of `q_keccak`);
   `sum_outputWeights`: the first claim's bit weights read the output words.
 * The statements: `outClaimsTrue` (the table's output-word claims at `inst`, against
   `keccakF1600` of the inputs), `outClaimsTrueMid` (against the second segment from the committed

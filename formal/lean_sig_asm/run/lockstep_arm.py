@@ -10,12 +10,14 @@ accepts it), or with `--scheme xmss` the proved `xmss_verify`
 key with one bit flipped), runs `lockstep-arm`, which executes the proved programs with Kraken's
 `Directives.interp` at the ELF's addresses, and Unicorn on the ELF's bytes from the same entry
 state, and compares, after every instruction, the PC, `X0` to `X30`, `SP` and `NZCV`; then, at
-return, the stack region. Fails on the first difference. The instruction sites of the proved
-functions that no input executes must be exactly the committed list `--unexecuted`
-(`symbol+0xoffset` per line); `--update-sites` rewrites it.
+return, the stack region. Fails on the first difference. The three inputs run in parallel
+processes. Their lines print in this order. The instruction sites of the proved functions that no
+input executes must be exactly the committed list `--unexecuted` (`symbol+0xoffset` per line);
+`--update-sites` rewrites it.
 """
 
 import argparse
+import concurrent.futures
 import json
 import os
 import pathlib
@@ -93,8 +95,9 @@ def describe(step, kraken, emu):
     return f"state differs after step {step}: " + ", ".join(diffs)
 
 
-def lockstep(lockstep_bin, scheme, layout_json, elf_bytes, entry, label, pk, msg, sig, expected, tmp, executed):
-    """Runs one input in lockstep. Returns the number of steps."""
+def lockstep(lockstep_bin, scheme, layout_json, elf_bytes, entry, label, pk, msg, sig, expected, tmp):
+    """Runs one input in lockstep. Returns its steps, the sites it executed and its report line."""
+    executed = set()
     paths = []
     for name, data in (("pk", pk), ("msg", msg), ("sig", sig)):
         p = tmp / f"{label}.{name}"
@@ -157,8 +160,7 @@ def lockstep(lockstep_bin, scheme, layout_json, elf_bytes, entry, label, pk, msg
     if x0 != expected:
         raise SystemExit(f"{label}: Unicorn returned X0={x0}, expected {expected}")
     steps = state["step"] - 1
-    print(f"{label}: steps={steps} X0={x0} (Kraken and Unicorn agree at every step)", flush=True)
-    return steps
+    return steps, executed, f"{label}: steps={steps} X0={x0} (Kraken and Unicorn agree at every step)"
 
 
 def main():
@@ -209,10 +211,15 @@ def main():
             "funcs": {name: {"vaddr": va} for name, (va, _) in funcs.items()},
             "rodata": rodata,
         }))
-        for label, p, s, expected in inputs:
-            total += lockstep(lockstep_bin, args.scheme, layout_json, elf_bytes,
-                              funcs[linked_layout.SCHEMES[args.scheme]["entry"]][0], label,
-                              p, msg, s, expected, tmp, executed)
+        entry = funcs[linked_layout.SCHEMES[args.scheme]["entry"]][0]
+        with concurrent.futures.ProcessPoolExecutor(max_workers=len(inputs)) as pool:
+            runs = [pool.submit(lockstep, lockstep_bin, args.scheme, layout_json, elf_bytes, entry, label,
+                                p, msg, s, expected, tmp) for label, p, s, expected in inputs]
+            for run in runs:
+                steps, ran, line = run.result()
+                print(line, flush=True)
+                total += steps
+                executed |= ran
     sites = linked_layout.site_names(funcs, {}, "aarch64")
     linked_layout.check_sites(args.unexecuted, sites, executed, args.update_sites)
     print(f"OK aarch64 Kraken vs Unicorn lockstep: inputs={len(inputs)} steps={total} mismatches=0")

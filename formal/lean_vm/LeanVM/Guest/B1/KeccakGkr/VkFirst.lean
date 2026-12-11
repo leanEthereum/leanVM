@@ -60,18 +60,19 @@ theorem eqtreeT_last {p o : V} {po b n : ℕ} (hn : 1 ≤ n) {rs : List E} (hrs 
 
 /-- **The first claim's record**: `keccakFirstClaim` of the instance point `chis.take τ` at
 `rho`, the segment `r0` (stored at `rho·g^τ`), the output words' weights `cs` at `weights` and
-`out_value` (`6`), the committed outputs' value `66`. -/
+`out_value` (`6`), the committed outputs' value `81`; the segment's weights `1 + r0`, `r0` at
+`161`, `162`. -/
 theorem vkFirstT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) {chis cs : List E} {r0 : E}
     (hchiL : τ ≤ chis.length) (hchi : ReadsAt rd (σ (.n 3)) chis)
-    (hseg : LoadHolds rd (σ (.n 3)) τ r0) (hseg' : LoadHolds rd (σ (.n 59)) 0 r0)
+    (hseg : LoadHolds rd (σ (.n 3)) τ r0) (hseg' : LoadHolds rd (σ (.n 57)) 0 r0)
     (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n 4)) cs)
     {next : Prop} {kret : List E → Prop} (h : Stmt.HoldsList C rd σ vkFirstT next kret) :
-    ClaimRec rd ((1 : ℕ) = 1) (σ (.n 69))
-        (keccakFirstClaim (chis.take τ) [r0] (keccakOutputWeights cs, σ (.n 6)) (σ (.n 66)))
-        (τ - 3) ∧ next := by
+    ClaimRec rd ((1 : ℕ) = 1) (σ (.n 84))
+        (keccakFirstClaim (chis.take τ) [r0] (keccakOutputWeights cs, σ (.n 6)) (σ (.n 81)))
+        (τ - 3) ∧ σ (.n 161) = 1 + r0 ∧ σ (.n 162) = r0 ∧ next := by
   rw [vkFirstT] at h
   simp only [holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨-, e70, l70, e71, e72, l72, -, h⟩ := h
+  obtain ⟨-, e85, l85, e86, e87, l87, -, h⟩ := h
   -- the instance weights
   have hmu4 : ((chis.take τ).take 4).length = 4 := by simp; omega
   obtain ⟨hmu, h⟩ := eqtreeT_last (rs := (chis.take τ).take 4) (by omega) hmu4 (fun t ht ↦ by
@@ -80,25 +81,24 @@ theorem vkFirstT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) {chis cs : List E} {r0 : E}
     rw [this, List.getD_eq_getElem _ _ (by omega)]
     simpa using hchi t (by omega)) h
   obtain ⟨hcw, h⟩ := copyWordsT_holds h
-  obtain ⟨l4, -, h⟩ := h
+  obtain ⟨l4, h⟩ := h
   -- the segment
-  obtain ⟨hsw, h⟩ := eqtreeT_last (rs := [r0]) (n := 1) le_rfl rfl (fun t ht ↦ by
-    obtain rfl : t = 0 := by omega
-    simpa using hseg') h
-  obtain ⟨l148, e149, e150, l150, hn⟩ := h
-  refine ⟨?_, hn⟩
-  refine ⟨?_, ?_, ?_, ?_, ?_, ⟨σ (.n 72), l72, ?_⟩, σ (.n 4), cs, l4, hcs, ?_⟩
+  obtain ⟨⟨l159, hsw⟩, e163, e164, l164, hn⟩ := eqfLevel0T_holds h
+  rw [loadHolds_unique l159 hseg'] at hsw
+  have h161 : σ (.n 161) = 1 + r0 := by have := hsw 0 (by norm_num); simpa [eqAt] using this
+  have h162 : σ (.n 162) = r0 := by have := hsw 1 (by norm_num); simpa [eqAt] using this
+  refine ⟨?_, h161, h162, hn⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ⟨σ (.n 87), l87, ?_⟩, σ (.n 4), cs, l4, hcs, ?_⟩
   · simp [keccakFirstClaim, eqKernel_length, hmu4, pack]
   · simp [keccakFirstClaim]; omega
   · suffices hv : (keccakFirstClaim (chis.take τ) [r0] (keccakOutputWeights cs, σ (.n 6))
-        (σ (.n 66))).value = σ (.n 150) by
-      rw [hv]; exact l150
-    have s1 := hsw 1 (by norm_num)
-    simp only [show 2 ^ 1 - 2 + 1 = 1 from rfl] at s1
-    rw [e150, e149, loadHolds_unique l148 s1]
-    simp [keccakFirstClaim, keccakSegments_eq]
-  · rw [e70, word_one] at l70
-    simp only [keccakFirstClaim, sumE_eqKernel]; exact l70
+        (σ (.n 81))).value = σ (.n 164) by
+      rw [hv]; exact l164
+    have he1 : (eqKernel [r0]).getD 1 0 = r0 := by rw [eqKernel_getD]; simp [eqAt]
+    rw [e164, e163, h162]
+    simp only [keccakFirstClaim, keccakSegments_eq, Nat.reduceSub, he1]
+  · rw [e85, word_one] at l85
+    simp only [keccakFirstClaim, sumE_eqKernel]; exact l85
   · intro i hi
     have h1 := (hcw i hi).1
     have h2 := (hcw i hi).2
@@ -106,7 +106,7 @@ theorem vkFirstT_holds {τ : ℕ} (hτ1 : 9 ≤ τ) {chis cs : List E} {r0 : E}
     simp only [show 2 ^ 4 - 2 = 14 from rfl] at h3
     rw [loadHolds_unique h1 h3] at h2
     simpa [keccakFirstClaim] using h2
-  · rw [e72, e71, word_16]
+  · rw [e87, e86, word_16]
     intro k hk
     simp only [keccakFirstClaim, List.length_append, List.length_drop, List.length_take,
       List.length_singleton, Nat.min_eq_left hchiL] at hk

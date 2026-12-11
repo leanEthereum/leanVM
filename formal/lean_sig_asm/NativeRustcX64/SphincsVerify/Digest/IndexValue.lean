@@ -1,15 +1,17 @@
 module
 
-public import NativeRustcX64.SphincsVerify.Digest.Keep
+public import Elf.X64.Sym.Basic
 public import NativeRustcX64.SphincsVerify.Bswap
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # The index's registers (x86-64)
 
-`b42` reads the digest's bytes `35 .. 38` (`a`, `b`, `c`, `d`): `RBX` is the tree's 18 bits shifted
-left by a byte (`ebxSym`), `R14` the leaf's byte, the word stored at `10112` their sum (`idxSym`,
-`digestFields`' index), the word at `136` the three bytes shifted by a byte (`wordSym`).
+`b31` reads the digest's bytes `20 .. 23` (`a`, `b`, `c`, `d`) at `1372 .. 1375`: the tree's word
+is the three bytes with the top bit of `a` cleared, shifted to the top of a register (`treeSym`:
+`RBX` and the word at `816`), swapped to the tree itself (`808`, shifted by 5 at `792`); the leaf
+is `d` cut to 5 bits (`leafSym31`: `RDX` and the word at `800`); the index is their sum (`idxSym`,
+`8048`).
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Digest
@@ -21,37 +23,82 @@ open NativeRustc NativeRustc.Sphincs NativeRustcX64.Sym LeanVM.Protocol.KeccakHa
 /-- A byte of the digest, zero-extended (`movzbl`). -/
 abbrev zb (o : Nat) : Sym := .un (.zext .W8) .W32 (.load 0 o 1)
 
-/-- The three bytes `35 .. 37` as a number. -/
-def uSym : Sym :=
-  .bin .or .W32 (.bin .or .W32 (.bin .shl .W32 (zb 716) (.lit 8)) (.bin .shl .W32 (zb 715) (.lit 16)))
-    (zb 717)
+/-- The tree's bytes `a b c` with the top bit of `a` cleared (`andl $16777087`), in the top three
+bytes of a register (`shlq $40`). -/
+def treeSym : Sym :=
+  .bin .shl .W64 (.bin .and .W32 (.bin .or .W32 (.un (.zext .W16) .W32 (.load 0 1372 2))
+    (.bin .shl .W32 (zb 1374) (.lit 16))) (.lit 16777087)) (.lit 40)
 
-/-- The word at `136`: the three bytes shifted left by a byte. -/
-def wordSym : Sym := .bin .shl .W32 uSym (.lit 8)
+/-- The leaf: the digest's byte `d` cut to 5 bits. -/
+def leafSym31 : Sym := .bin .and .W32 (zb 1375) (.lit 31)
 
-/-- `RBX`: the tree's 18 bits, shifted left by a byte. -/
-def ebxSym : Sym := .bin .and .W32 wordSym (.lit 67108608)
-
-/-- The index: the tree's bits shifted left by a byte plus the leaf's byte. -/
-def idxSym : Sym := .bin .add .W64 ebxSym (zb 718)
+/-- The index: the leaf plus the tree shifted by 5. -/
+def idxSym : Sym :=
+  .bin .add .W64 leafSym31 (.bin .shl .W32 (.un .bswap .W64 treeSym) (.lit 5))
 
 end
 
 public section
 
-/-- **The index.** -/
-theorem idxSym_eval [Labels] (env : Env) (a b c d : UInt8)
-    (ha : env.load 0 715 1 = BitVec.setWidth 64 a.toBitVec)
-    (hb : env.load 0 716 1 = BitVec.setWidth 64 b.toBitVec)
-    (hc : env.load 0 717 1 = BitVec.setWidth 64 c.toBitVec)
-    (hd : env.load 0 718 1 = BitVec.setWidth 64 d.toBitVec) :
-    idxSym.eval env = (digestInt [a, b, c] 18 <<< 8 ||| digestInt [d] 8).toBitVec := by
-  simp only [idxSym, ebxSym, wordSym, uSym, zb]
+/-- `BSWAP` twice is the identity. -/
+theorem bswap_bswap (x : BitVec 64) :
+    UnOp.apply .bswap .W64 (UnOp.apply .bswap .W64 x) = x := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [UnOp.apply, bswapW, ext, low, Width.bits, BitVec.setWidth_eq]
+  rw [bswap64_getLsbD _ _ hi, bswap64_getLsbD _ _ (by omega)]
+  congr 1
+  omega
+
+variable [Labels]
+
+/-- **The tree**: `treeSym` swapped is the tree's 23 bits. -/
+theorem tree_eval (env : Env) (a b c : UInt8)
+    (hw : env.load 0 1372 2 = (BitVec.setWidth 64 a.toBitVec ||| BitVec.setWidth 64 b.toBitVec <<< 8))
+    (hc : env.load 0 1374 1 = BitVec.setWidth 64 c.toBitVec) :
+    UnOp.apply .bswap .W64 (treeSym.eval env) = (digestInt [a, b, c] 23).toBitVec := by
+  simp only [treeSym, zb]
   sym_simp
-  rw [ha, hb, hc, hd]
+  rw [hw, hc]
   simp only [digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
     UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt8.toBitVec_toUInt64, shiftCount, shiftMask,
     low, ext, Width.bits]
+  generalize a.toBitVec = va
+  generalize b.toBitVec = vb
+  generalize c.toBitVec = vc
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp only [bswapW, ext, low, Width.bits, BitVec.setWidth_eq]
+  rw [bswap64_getLsbD _ _ hi]
+  simp
+  interval_cases i <;> simp
+
+/-- **The leaf**: the byte `d` cut to 5 bits. -/
+theorem leaf31_eval (env : Env) (d : UInt8) (hd : env.load 0 1375 1 = BitVec.setWidth 64 d.toBitVec) :
+    leafSym31.eval env = (digestInt [d] 5).toBitVec := by
+  simp only [leafSym31, zb]
+  sym_simp
+  rw [hd]
+  simp only [digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
+    UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt8.toBitVec_toUInt64, low, ext, Width.bits]
+  generalize d.toBitVec = vd
+  apply BitVec.eq_of_getLsbD_eq
+  intro i hi
+  simp
+
+/-- **The index.** -/
+theorem idx_eval (env : Env) (a b c d : UInt8)
+    (hw : env.load 0 1372 2 = (BitVec.setWidth 64 a.toBitVec ||| BitVec.setWidth 64 b.toBitVec <<< 8))
+    (hc : env.load 0 1374 1 = BitVec.setWidth 64 c.toBitVec)
+    (hd : env.load 0 1375 1 = BitVec.setWidth 64 d.toBitVec) :
+    idxSym.eval env = (digestInt [a, b, c] 23 <<< 5 ||| digestInt [d] 5).toBitVec := by
+  have ht := tree_eval env a b c hw hc
+  have hl := leaf31_eval env d hd
+  simp only [idxSym, Sym.eval]
+  rw [ht, hl]
+  simp only [digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
+    UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt8.toBitVec_toUInt64, shiftCount, shiftMask,
+    low, ext, Width.bits, BinOp.apply]
   generalize a.toBitVec = va
   generalize b.toBitVec = vb
   generalize c.toBitVec = vc
@@ -66,19 +113,17 @@ theorem idxSym_eval [Labels] (env : Env) (a b c d : UInt8)
     simp
     interval_cases i <;> simp
 
+end
 
-/-- **`RBX`.** -/
-theorem ebx_eval [Labels] (env : Env) (a b c : UInt8)
-    (ha : env.load 0 715 1 = BitVec.setWidth 64 a.toBitVec)
-    (hb : env.load 0 716 1 = BitVec.setWidth 64 b.toBitVec)
-    (hc : env.load 0 717 1 = BitVec.setWidth 64 c.toBitVec) :
-    ebxSym.eval env = (digestInt [a, b, c] 18 <<< 8).toBitVec := by
-  simp only [ebxSym, wordSym, uSym, zb]
-  sym_simp
-  rw [ha, hb, hc]
+public section
+
+/-- **The tree shifted by 5** (`shll $5`): the swapped tree is below `2 ^ 23`. -/
+theorem shl5_eval (a b c : UInt8) :
+    BinOp.apply .shl .W32 (digestInt [a, b, c] 23).toBitVec (BitVec.ofNat 64 5) =
+      (digestInt [a, b, c] 23 <<< 5).toBitVec := by
   simp only [digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
     UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt8.toBitVec_toUInt64, shiftCount, shiftMask,
-    low, ext, Width.bits]
+    low, ext, Width.bits, BinOp.apply]
   generalize a.toBitVec = va
   generalize b.toBitVec = vb
   generalize c.toBitVec = vc
@@ -87,33 +132,10 @@ theorem ebx_eval [Labels] (env : Env) (a b c : UInt8)
   simp
   interval_cases i <;> simp
 
-/-- **The word at `136`**: its bits `16 .. 25` are the index's. -/
-theorem word_eval [Labels] (env : Env) (a b c d : UInt8)
-    (ha : env.load 0 715 1 = BitVec.setWidth 64 a.toBitVec)
-    (hb : env.load 0 716 1 = BitVec.setWidth 64 b.toBitVec)
-    (hc : env.load 0 717 1 = BitVec.setWidth 64 c.toBitVec) :
-    (UInt64.ofBitVec (wordSym.eval env) >>> (16 : UInt64)) &&& (1023 : UInt64) =
-      ((digestInt [a, b, c] 18 <<< 8 ||| digestInt [d] 8) >>> (16 : UInt64)) &&& (1023 : UInt64) := by
-  simp only [wordSym, uSym, zb]
-  sym_simp
-  rw [ha, hb, hc]
-  apply UInt64.eq_of_toBitVec_eq
-  simp only [digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
-    UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight,
-    UInt8.toBitVec_toUInt64, shiftCount, shiftMask, low, ext, Width.bits]
-  generalize a.toBitVec = va
-  generalize b.toBitVec = vb
-  generalize c.toBitVec = vc
-  generalize d.toBitVec = vd
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp
-  interval_cases i <;> simp
 
-/-- The tree's word is the index's bits above the leaf. -/
-theorem tree_eq (a b c d : UInt8) :
-    ((digestInt [a, b, c] 18 <<< 8 ||| digestInt [d] 8) >>> (8 : UInt64)) <<< (8 : UInt64) =
-      digestInt [a, b, c] 18 <<< 8 := by
+theorem idx_shr (a b c d : UInt8) :
+    (digestInt [a, b, c] 23 <<< (5 : UInt64) ||| digestInt [d] 5) >>> (5 : UInt64) =
+      digestInt [a, b, c] 23 := by
   apply UInt64.eq_of_toBitVec_eq
   simp only [digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
     UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight,
@@ -127,9 +149,9 @@ theorem tree_eq (a b c d : UInt8) :
   simp
   interval_cases i <;> simp
 
-/-- The leaf's byte is the index's low byte. -/
-theorem low_eq (a b c d : UInt8) :
-    (digestInt [a, b, c] 18 <<< 8 ||| digestInt [d] 8) &&& 255 = d.toUInt64 := by
+theorem idx_and (a b c d : UInt8) :
+    (digestInt [a, b, c] 23 <<< (5 : UInt64) ||| digestInt [d] 5) &&& (31 : UInt64) =
+      digestInt [d] 5 := by
   apply UInt64.eq_of_toBitVec_eq
   simp only [digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
     UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt8.toBitVec_toUInt64]
@@ -142,31 +164,12 @@ theorem low_eq (a b c d : UInt8) :
   simp
   interval_cases i <;> simp
 
-
-/-- `shrl $8` of the tree's word. -/
-theorem shr_eq (a b c d : UInt8) :
-    BinOp.apply .shr .W32 (digestInt [a, b, c] 18 <<< 8).toBitVec (BitVec.ofNat 64 8) =
-      ((digestInt [a, b, c] 18 <<< 8 ||| digestInt [d] 8) >>> (8 : UInt64)).toBitVec := by
-  simp only [BinOp.apply, digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
-    UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt64.toBitVec_shiftRight,
-    UInt8.toBitVec_toUInt64, shiftCount, shiftMask, low, ext, Width.bits]
-  generalize a.toBitVec = va
-  generalize b.toBitVec = vb
-  generalize c.toBitVec = vc
-  generalize d.toBitVec = vd
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp
-  interval_cases i <;> simp
-
-/-- `movl` of a byte keeps it. -/
-theorem trunc32_byte (d : UInt8) :
-    UnOp.apply .trunc .W32 d.toUInt64.toBitVec = d.toUInt64.toBitVec := by
-  simp only [UnOp.apply, ext, low, Width.bits]
-  generalize d.toBitVec = vd
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp [UInt8.toBitVec_toUInt64]
+theorem digestInt_leaf_lt (d : UInt8) : (digestInt [d] 5).toNat < 32 := by
+  have h : digestInt [d] 5 = d.toUInt64 &&& 31 := by
+    apply UInt64.eq_of_toBitVec_eq
+    simp [digestInt, UInt8.toBitVec_toUInt64]
+  rw [h, UInt64.toNat_and]
+  exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
 
 /-- `shll $24` of a byte: its bytes. -/
 theorem shl24_toNat (y : BitVec 64) (hy : y.toNat < 256) :
@@ -198,29 +201,13 @@ theorem bytes_leafWord4 (y : BitVec 64) (v : UInt32) (hy : y.toNat < 256) (hv : 
   rw [← List.map_take, List.take_range] at this
   simpa [be32] using this
 
-theorem key0_leaf' (idx : UInt64) : (OtsKey.ofIndex 0 idx).leaf = (idx &&& 255).toUInt32 := by
+theorem key0_leaf (idx : UInt64) : (OtsKey.ofIndex 0 idx).leaf = (idx &&& 31).toUInt32 := by
   simp only [OtsKey.ofIndex, layerHeights, List.take_zero, List.sum_nil, List.getD_cons_zero]
   rfl
 
-theorem key0_leaf (idx : UInt64) : ((OtsKey.ofIndex 0 idx).leaf).toNat = (idx &&& 255).toNat := by
-  rw [key0_leaf', UInt64.toNat_toUInt32]
-  have : (idx &&& 255).toNat < 256 := by
-    rw [UInt64.toNat_and]
-    exact Nat.lt_of_le_of_lt Nat.and_le_right (by decide)
-  omega
-
-theorem key0_tree (idx : UInt64) : (OtsKey.ofIndex 0 idx).tree = idx >>> 8 := by
+theorem key0_tree (idx : UInt64) : (OtsKey.ofIndex 0 idx).tree = idx >>> 5 := by
   simp only [OtsKey.ofIndex, layerHeights, List.take_zero, List.sum_nil, List.getD_cons_zero]
   rfl
-
-
-/-- `movzbl` of a byte. -/
-theorem zext_byte (d : UInt8) :
-    UnOp.apply (.zext .W8) .W32 (BitVec.setWidth 64 d.toBitVec) = d.toUInt64.toBitVec := by
-  simp only [UnOp.apply, ext, low, Width.bits]
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp [UInt8.toBitVec_toUInt64]
 
 end
 

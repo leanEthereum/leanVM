@@ -417,20 +417,20 @@ theorem pairAt_of_arr {P : PairCtx} {body : List Stmt} {code : List OffsetInstru
   simp only [pairAt, h, Option.bind_some, lookup_of_desc (pairRun_desc h) hc, Option.map_some,
     ZOk.eq_of_key hcok hz hk]
 
-theorem pairOk_iff {X : AlignCtx} {H : HCert} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
+theorem pairOk_iff {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} :
-    pairOk X H O S OT ST body code d = true ↔
-      alignPre X d = true ∧ ∃ l, pairRun (PairCtx.ofH X H O S OT ST) body code d = some l := by
+    pairOk X H O S body code d = true ↔
+      alignPre X d = true ∧ ∃ l, pairRun (PairCtx.ofH X H O S) body code d = some l := by
   rw [pairOk, PairCtx.seq_eq, pairRunK_eq]
-  change (alignPre X d && (pairRun (PairCtx.ofH X H O S OT ST) body code d).isSome) = true ↔ _
+  change (alignPre X d && (pairRun (PairCtx.ofH X H O S) body code d).isSome) = true ↔ _
   simp only [Bool.and_eq_true, Option.isSome_iff_exists]
 
 /-- **Offset `0` is the body.** -/
-theorem pairAt_zero {X : AlignCtx} {H : HCert} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
+theorem pairAt_zero {X : AlignCtx} {H : HCert} {O S : Exec.Trie Unit} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
-    (h : pairOk X H O S OT ST body code d = true) : pairAt (PairCtx.ofH X H O S OT ST) body code d 0 = some body := by
+    (h : pairOk X H O S body code d = true) : pairAt (PairCtx.ofH X H O S) body code d 0 = some body := by
   obtain ⟨hpre, l, hl⟩ := pairOk_iff.mp h
-  set P := PairCtx.ofH X H O S OT ST
+  set P := PairCtx.ofH X H O S
   cases code with
   | nil => simp [pairRun, pairGo, alignEnd, Zip.init] at hl
   | cons ins code =>

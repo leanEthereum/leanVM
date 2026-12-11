@@ -13,8 +13,11 @@ public import LeanVM.Guest.Ref.Link
 
 `inferA` is `LeanVM.Guest.Ref.infer`'s walk (`Acc`) with the entries in an array, so that reading
 and giving a value's entry costs a step, not a walk of the entries after it: `main_loop2`'s
-`verify_lean_xmss` has about `10^5` values, which `infer`'s lists make quadratic. Nothing here is
-trusted: the kernel checks the map it writes, and a wrong entry can only make a check fail.
+`verify_lean_xmss` has about `10^5` values, which `infer`'s lists make quadratic. One choice
+differs: a fresh value defined and copied at once into another fresh value (a `match` arm's
+constant into the cell every arm writes) owns no name, so that the copy's target owns the name
+the arm's `Cmd.eq` gives it. Nothing here is trusted: the kernel checks the map it writes, and a
+wrong entry can only make a check fail.
 -/
 
 namespace LeanVM.Guest.Ref
@@ -70,15 +73,29 @@ def AccA.assign (a : AccA X) (d : V) (t : Tm X) (rs : List (Cmd X)) : AccA X × 
         else (a.give d (t, false) a.used, rs)
     | rs => (a.give d (t, false) a.used, rs)
 
+/-- The value a definition (`SET`, `XOR`, `MUL`, a copy) defines. -/
+def defOf : Atom → Option V
+  | .const d _ | .copy d _ | .add d _ _ | .mul d _ _ => some d
+  | _ => none
+
+/-- The term a definition gives its value. -/
+def AccA.termOf (a : AccA X) (x : Atom) : Tm X :=
+  match x with
+  | .const _ c => .const c
+  | .copy _ s => a.h s
+  | .add _ y z => .add (a.h y) (a.h z)
+  | .mul _ y z => .mul (a.h y) (a.h z)
+  | _ => .const 0
+
 def AccA.atom (a : AccA X) : Atom → List (Cmd X) → AccA X × List (Cmd X)
   | .const d c, rs => a.assign d (.const c) rs
   | .copy d s, rs => a.assign d (a.h s) rs
   | .add d x y, rs => a.assign d (.add (a.h x) (a.h y)) rs
   | .mul d x y, rs => a.assign d (.mul (a.h x) (a.h y)) rs
   | .load d _ _, .load td _ _ :: rs => (a.name d td, rs)
-  | .keccak _ _ [o0, o1] _ _, .hash2 _ _ _ _ t0 t1 :: rs => ((a.name o0 t0).name o1 t1, rs)
-  | .keccak msgs tok outs _ _, .keccak tmsgs ttok touts _ _ :: rs =>
-      (((a.names msgs tmsgs).name tok ttok).names outs touts, rs)
+  | .touch t p, .load td tp _ :: rs => ((a.name t td).name p tp, rs)
+  | .keccak _ [o0, o1] _, .hash2 _ _ _ _ t0 t1 :: rs => ((a.name o0 t0).name o1 t1, rs)
+  | .keccak ins outs _, .keccak tins touts _ :: rs => ((a.names ins tins).names outs touts, rs)
   | .assertEq x y, .eq tx ty :: rs => (a.names [x, y] [tx, ty], rs)
   | .rangeCheck x y t1 t2 k, .range tx ty tt1 tt2 tk :: rs =>
       (a.names [x, y, t1, t2, k] [tx, ty, tt1, tt2, tk], rs)
@@ -91,11 +108,22 @@ partial def AccA.stmt (a : AccA X) : Stmt → List (Cmd X) → AccA X × List (C
   | .ite _ z n, .ifNz _ rz rn :: rs => ((AccA.stmts (AccA.stmts a z rz).1 n rn).1, rs)
   | .match_ _ arms, .match_ _ rarms :: rs => (AccA.arms a arms rarms, rs)
   | .call _ args rets, .call _ _ targs trets :: rs => (a.names (args ++ rets) (targs ++ trets), rs)
+  | .callIf _ _ args, .ifNz _ _ [.call _ _ targs _] :: rs => (a.names args targs, rs)
+  | .dispatch _ _ args rets, .match_ _ ([.call _ _ targs trets] :: _) :: rs =>
+      (a.names (args ++ rets) (targs ++ trets), rs)
   | _, rs => (a, rs)
 
 partial def AccA.stmts (a : AccA X) : List Stmt → List (Cmd X) → AccA X × List (Cmd X)
   | [], rs => (a, rs)
-  | s :: ss, rs => let (a, rs) := AccA.stmt a s rs; AccA.stmts a ss rs
+  | s :: ss, rs =>
+      let (a, rs) := match s, ss with
+        | .atom x, .atom (.copy d' src) :: _ =>
+            match defOf x with
+            | some d => if d == src && !a.seen d && !a.seen d' then (a.give d (a.termOf x, false) a.used, rs)
+                else AccA.stmt a s rs
+            | none => AccA.stmt a s rs
+        | _, _ => AccA.stmt a s rs
+      AccA.stmts a ss rs
 
 partial def AccA.arms (a : AccA X) : List (List Stmt) → List (List (Cmd X)) → AccA X
   | b :: bs, r :: rs => AccA.arms (AccA.stmts a b r).1 bs rs
@@ -157,13 +185,14 @@ def atomA (K : Nat) : Atom → List (Cmd X) → Option (Nat × List (Cmd X))
   | .mul d a b, rs => (useA A K a).bind fun K => (useA A K b).bind fun K =>
       assignA A K d (.mul (hA A a) (hA A b)) rs
   | .load d p off, .load td tp off' :: rs => if off == off' then answerA A K [p, d] [tp, td] rs else none
-  | .keccak msgs _ [o0, o1] imm flags, .hash2 l0 l1 r0 r1 t0 t1 :: rs =>
-      if imm == 0 && flags == hash2Flags then
-        answerA A K (msgs ++ [o0, o1]) ([l0, l1, r0, r1] ++ pad64 ++ [t0, t1]) rs
+  | .touch t p, .load td tp off :: rs => if off == 0 then answerA A K [p, t] [tp, td] rs else none
+  | .keccak ins [o0, o1] flags, .hash2 l0 l1 r0 r1 t0 t1 :: rs =>
+      if flags == hash2Flags then
+        answerA A K (ins ++ [o0, o1]) ([l0, l1, r0, r1] ++ pad64 ++ [t0, t1]) rs
       else none
-  | .keccak msgs tok outs imm flags, .keccak tmsgs ttok touts imm' flags' :: rs =>
-      if msgs.length == tmsgs.length && imm == imm' && flags == flags' then
-        answerA A K (msgs ++ tok :: outs) (tmsgs ++ ttok :: touts) rs
+  | .keccak ins outs flags, .keccak tins touts flags' :: rs =>
+      if ins.length == tins.length && flags == flags' then
+        answerA A K (ins ++ outs) (tins ++ touts) rs
       else none
   | .assertEq a b, .eq ta tb :: rs => answerA A K [a, b] [ta, tb] rs
   | .rangeCheck x y t1 t2 k, .range tx ty tt1 tt2 tk :: rs =>
@@ -171,6 +200,13 @@ def atomA (K : Nat) : Atom → List (Cmd X) → Option (Nat × List (Cmd X))
   | .assertInK a b, .inK ta tb :: rs => answerA A K [a, b] [ta, tb] rs
   | .hint _, rs => some (K, rs)
   | _, _ => none
+
+def dispArmsA (K : Nat) (args rets : List V) : List FnId → List (List (Cmd X)) → Bool
+  | [], [] => true
+  | f :: fs, [.call f' _ targs trets] :: as =>
+      f == f' && args.length == targs.length &&
+        (answerA A K (args ++ rets) (targs ++ trets) []).isSome && dispArmsA K args rets fs as
+  | _, _ => false
 
 mutual
 partial def stmtA (K : Nat) : Stmt → List (Cmd X) → Option (Nat × List (Cmd X))
@@ -186,6 +222,10 @@ partial def stmtA (K : Nat) : Stmt → List (Cmd X) → Option (Nat × List (Cmd
   | .call f args rets, .call f' _ targs trets :: rs =>
       if f == f' && args.length == targs.length then answerA A K (args ++ rets) (targs ++ trets) rs
       else none
+  | .callIf c f args, .ifNz tc [] [.call f' _ targs []] :: rs => (useA A K c).bind fun K =>
+      if (hA A c).eqbS tc && f == f' then answerA A K args targs rs else none
+  | .dispatch x fs args rets, .match_ tc rarms :: rs => (useA A K x).bind fun K =>
+      if (hA A x).eqbS tc && dispArmsA A K args rets fs rarms then some (K, rs) else none
   | _, _ => none
 
 partial def stmtsA (K : Nat) : List Stmt → List (Cmd X) → Option (Nat × List (Cmd X))

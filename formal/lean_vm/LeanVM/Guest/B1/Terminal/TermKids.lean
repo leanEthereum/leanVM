@@ -200,7 +200,7 @@ point `zs`, the tables' point `chis`, the outputs' point, the ring switch's poin
 coefficients, the terminal point `x`, the committed columns' logs `KC` and offsets `OF`, the memory's
 log `m` and `KECCAK`'s `τ`.
 
-The honest buffers: `eqChain s as bs`, the prefix products `eq_prefix_chain` writes from the seed
+The honest buffers: `eqPrefixW s as bs`, the prefix products `eq_prefix_chain` writes from the seed
 `s`; `piW`, the public input's chain. `termKids`: the callees in order, each column selector reading the selector
 tables' result (`selKid`); the last the out-of-domain claim's chain, seeded with the next power of `λ`; each is complete,
 placed, within its bound (`termKids_completeB`, `Terminal/TermCompleteB`).
@@ -298,7 +298,7 @@ def pt32 (x : List E) : List E := (padPoint x).take 32
 def pt132 (x : List E) : List E := (p1Of x).take 32
 
 /-- The prefix products `eq_prefix_chain(chain, s, a, b1, g^|as|)` writes. -/
-def eqChain (s : E) (as bs : List E) : List E := (List.range (as.length + 1)).map (prefixProd s as bs)
+def eqPrefixW (s : E) (as bs : List E) : List E := (List.range (as.length + 1)).map (prefixProd s as bs)
 
 /-- The public input's chain: `1`, then `(rm + ps[0])·Π_{0 < i < k} ps[i]`, `1 ≤ k ≤ m`. -/
 def piW (rm : E) (ps : List E) (m : ℕ) : List E :=
@@ -307,8 +307,8 @@ def piW (rm : E) (ps : List E) (m : ℕ) : List E :=
 theorem p1Of_length {x : List E} (h : x.length ≤ termPointCap) : (p1Of x).length = 40 := by
   simp [p1Of, padPoint_length h]
 
-theorem eqChain_length (s : E) (as bs : List E) : (eqChain s as bs).length = as.length + 1 := by
-  simp [eqChain]
+theorem eqChain_length (s : E) (as bs : List E) : (eqPrefixW s as bs).length = as.length + 1 := by
+  simp [eqPrefixW]
 
 theorem piW_length (rm : E) (ps : List E) (m : ℕ) : (piW rm ps m).length = m + 1 := by simp [piW]
 
@@ -353,11 +353,11 @@ noncomputable def termKids (Lin : Main.Layout) (D : TermData) (b0 : ℕ) : List 
   [fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex b0), word 1 0, ofK (addressOfIndex D.B.zeta), ofK (addressOfIndex
           D.B.pt1), D.gmu],
-      (b0, eqChain (word 1 0) D.zs ((p1Of D.x).take D.zs.length)) :: Lin, Returns []⟩,
+      (b0, eqPrefixW (word 1 0) D.zs ((p1Of D.x).take D.zs.length)) :: Lin, Returns []⟩,
     fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 35)), word 1 0, ofK (addressOfIndex D.B.chi), ofK (addressOfIndex
           D.B.pt1), D.gzcn],
-      (b0 + 35, eqChain (word 1 0) D.chis ((p1Of D.x).take D.chis.length)) :: Lin, Returns []⟩,
+      (b0 + 35, eqPrefixW (word 1 0) D.chis ((p1Of D.x).take D.chis.length)) :: Lin, Returns []⟩,
     fun _ => ⟨fn_idx% «check_opening_terminal_loop0», decide (word 2 0 + D.glm ≠ 0),
       [word 2 0, D.glm, ofK (addressOfIndex (b0 + 70)), ofK (addressOfIndex D.B.pt1)],
       (b0 + 70, piW D.rm (p1Of D.x) D.m) :: Lin, Returns []⟩,
@@ -373,7 +373,7 @@ noncomputable def termKids (Lin : Main.Layout) (D : TermData) (b0 : ℕ) : List 
     fun _ => ⟨fn_idx% «eq_prefix_chain», true,
       [ofK (addressOfIndex (b0 + 105)), D.sO, ofK (addressOfIndex D.B.oz), ofK (addressOfIndex D.B.pt1),
         D.gm],
-      (b0 + 105, eqChain D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩]
+      (b0 + 105, eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩]
 
 theorem termKids_length (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
     (termKids Lin D b0).length = Tables.nCommittedCols + 6 := by
@@ -405,16 +405,16 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- The terminal's buffers' honest words. -/
 def termOwn (D : TermData) : List (List E) :=
-  [eqChain (word 1 0) D.zs ((p1Of D.x).take D.zs.length),
-    eqChain (word 1 0) D.chis ((p1Of D.x).take D.chis.length), piW D.rm (p1Of D.x) D.m,
-    eqChain D.sO D.ood ((p1Of D.x).take D.ood.length)]
+  [eqPrefixW (word 1 0) D.zs ((p1Of D.x).take D.zs.length),
+    eqPrefixW (word 1 0) D.chis ((p1Of D.x).take D.chis.length), piW D.rm (p1Of D.x) D.m,
+    eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length)]
 
 /-- The terminal's buffers, placed from `b0`. -/
 def termBufs (D : TermData) (b0 : ℕ) : Main.Layout :=
-  [(b0, eqChain (word 1 0) D.zs ((p1Of D.x).take D.zs.length)),
-    (b0 + 35, eqChain (word 1 0) D.chis ((p1Of D.x).take D.chis.length)),
+  [(b0, eqPrefixW (word 1 0) D.zs ((p1Of D.x).take D.zs.length)),
+    (b0 + 35, eqPrefixW (word 1 0) D.chis ((p1Of D.x).take D.chis.length)),
     (b0 + 70, piW D.rm (p1Of D.x) D.m),
-    (b0 + 105, eqChain D.sO D.ood ((p1Of D.x).take D.ood.length))]
+    (b0 + 105, eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length))]
 
 theorem termBuf_eq (D : TermData) (b0 : ℕ) : bufL b0 [35, 35, 35, 31] (termOwn D) =
     termBufs D b0 := by

@@ -75,18 +75,9 @@ the DA digest), then the deferred cells, two limbs each. -/
 def stmtBytes (hdr defer : List E) : List UInt8 := cellsBytes hdr ++ defer.flatMap E.toBytes
 
 /-- **`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)`**: the 24
-deferred cells at `defer`; the function returns the two words of `HashR` of the header cells and
-the deferred cells, on a table's reader the two cells of their Keccak-256 digest
-(`StatementDigestOut`, `MeaningStatementDigest.sound`). -/
+deferred cells at `defer`; the function returns the two cells of the Keccak-256 digest of the
+header cells and the deferred cells. -/
 def MeaningStatementDigest (rd : Reader) : List E → List E → Prop
-  | [s0, s1, x0, x1, y0, y1, a0, a1, dp], [d0, d1] => ∃ cells : List E,
-      cells.length = deferStmtCells ∧ ReadsAt rd dp cells ∧
-      HashR rd ([s0, s1, x0, x1, y0, y1, a0, a1] ++ cells) [d0, d1]
-  | _, _ => False
-
-/-- The digest `statement_digest` returns: the two cells of the Keccak-256 digest of the header
-cells and the 24 deferred cells at `defer`. -/
-def StatementDigestOut (rd : Reader) : List E → List E → Prop
   | [s0, s1, x0, x1, y0, y1, a0, a1, dp], rets => ∃ cells : List E,
       cells.length = deferStmtCells ∧ ReadsAt rd dp cells ∧
       rets = digestCells (keccak256 (stmtBytes [s0, s1, x0, x1, y0, y1, a0, a1] cells))

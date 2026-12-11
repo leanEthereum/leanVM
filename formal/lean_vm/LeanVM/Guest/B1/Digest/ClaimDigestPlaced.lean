@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Digest.ClaimDigestPlaced
 
-  `claim_list_digest` complete, placed, by a tree of honest shape, within `clB`, on a free reader
+  `claim_list_digest` complete, placed, by a tree of honest shape, within `clB`, on a memory
   holding the claims.
 -/
 
@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Digest.ClaimChainPlaced
 public import LeanVM.Guest.B1.Digest.ClaimDigest
+public import LeanVM.Guest.B1.Digest.PlacedPops
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.Memory.GuestWf
@@ -23,9 +24,8 @@ import LeanVM.KernelRfl
 
 The body is a straight run, a branch on `n_g + 1` (the empty message's hash, or `list_split` and
 `claim_list_chain`) and a straight run (`cd_body`); under a valuation it runs `cdSel0` (no claim)
-or `cdSel1` (`cd_walk`). `claim_list_digest_completeAtTB`: `completeAt_selDTBR` at the valuation of
-`cdRef`'s names (`cdRho`) that the memory's relation gives, the chain by
-`claim_list_chain_completeAtTB`, `list_split` within its static bound; the digest `[d0, d1]` is the cells', so
+or `cdSel1` (`cd_walk`). `claim_list_digest_completeAtTB`: `completeAt_selDTBRK` at the valuation of
+`cdRef`'s names (`cdRho`), the chain's relation from its placed tree (`claim_list_chain_completeAtTB`), `list_split` within its static bound; the digest `[d0, d1]` is the cells', so
 the empty list's node returns the empty string's digest (`clQ`).
 -/
 
@@ -34,7 +34,7 @@ namespace LeanVM.Guest.B1.Digest
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.Memory
 open LeanVM.Guest.Ref
 open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Guest.B1 (flEvs DispOk LowDef Kid KidsDTB kidsBoundL CompleteAtDTB Returns flatCalls bufL)
+open LeanVM.Guest.B1 (flEvs DispOk LowDef Kid KidsDTB kidsBoundL CompleteAtDTB Returns flatCalls bufL CallsMatch)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL iterK memL_append)
 
 @[expose] public section
@@ -87,7 +87,7 @@ theorem cd_walk (σ : Val) : walk σ (fn% «claim_list_digest»).body =
     exacts [dispOk_of d0, dispOk_of d1]
   rw [cd_body, walk_selL_ret σ _ _ hb hd, hs]
 
-theorem cdSel_parts : cdSel0.all Stmt.flat = true ∧ cdSel1.all Stmt.flat = true ∧
+theorem cdSel_parts : cdSel0.all Core.Stmt.flat = true ∧ cdSel1.all Core.Stmt.flat = true ∧
     cdSel0.filterMap Main.Stmt.addrS = [] ∧ cdSel1.filterMap Main.Stmt.addrS = [] ∧
     cdSel0.filterMap Main.Stmt.allocSz = [] ∧ cdSel1.filterMap Main.Stmt.allocSz = [] ∧
     cdSel0.all B1.noLoadIte = true ∧ cdSel1.all B1.noLoadIte = true ∧
@@ -144,17 +144,14 @@ noncomputable def cdKids (Lin : Layout) (eP n : ℕ) (d0 d1 : E) : List Kid :=
 claims' cells at `g^eP` among the caller's words, their digest `[d0, d1]`. -/
 theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout} {eP n : ℕ}
     {cells : List E} (hn : n < 2 ^ 23) (hl : cells.length = claimCells * n)
-    (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells) (hRe : ∀ i < cells.length, RegionL Lin (eP + i))
+    (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells)
     {SB SK : FnId → ℕ}
     (hLS : TotalLe coreProgram fs fn_idx% «list_split» (fun _ => SB fn_idx% «list_split»))
     (hL0 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre (fun a => logG (a.getD 1 0) *
       iterK fs SK fn_idx% «claim_list_chain_loop0» + fs fn_idx% «claim_list_chain_loop0»))
     (hL1 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop1» LoopPre (fun a => logG (a.getD 1 0) *
       iterK fs SK fn_idx% «claim_list_chain_loop1» + fs fn_idx% «claim_list_chain_loop1»))
-    (hL2 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop2» LoopPre (fun a => logG (a.getD 1 0) *
-      iterK fs SK fn_idx% «claim_list_chain_loop2» + fs fn_idx% «claim_list_chain_loop2»))
-    (hT0 : TotalLe coreProgram fs fn_idx% «claim_list_tail__L0» (fun _ => SB fn_idx% «claim_list_tail__L0»))
-    (hT1 : TotalLe coreProgram fs fn_idx% «claim_list_tail__L1» (fun _ => SB fn_idx% «claim_list_tail__L1»))
+    (hT : TotalLe coreProgram fs fn_idx% «claim_list_tail» (fun _ => SB fn_idx% «claim_list_tail»))
     {d0 d1 : E}
     (hd : [d0, d1] = Protocol.KeccakHash.digestCells (Protocol.KeccakHash.keccak256 (Keccak.cellsBytes cells))) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» Lin [gen ^ eP, gen ^ n] (Returns [d0, d1])
@@ -166,23 +163,24 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
   have hsel : ∀ σ : Val, (σ cdC = 0 ↔ n = 0) →
       (if σ cdC = 0 then cdSel0 else cdSel1) = if n = 0 then cdSel0 else cdSel1 := by
     intro σ h; simp only [h]
-  have key := completeAt_selDTBR (fs := fs) (cert := cert) cd_find cd_not_loop 23 Lin [gen ^ eP, gen ^ n]
+  have key := completeAt_selDTBRK (fs := fs) (cert := cert) cd_find cd_not_loop 23 Lin [gen ^ eP, gen ^ n]
     [d0, d1] (pre := if n = 0 then cdSel0 else cdSel1)
     (vs := [.n (val% «claim_list_digest» "s3#0"), .n (val% «claim_list_digest» "s3#0[1]")])
     (by split_ifs <;> assumption) (by split_ifs <;> assumption) [] (fun _ => []) (fun _ => List.Forall₂.nil)
     (fun _ => cdKids Lin eP n d0 d1) (fun _ σ => clQ n σ ∧ flatCalls (if n = 0 then cdSel0 else cdSel1) σ = clCalls n σ)
-    (clTs n) [SB fn_idx% «list_split», chB fs SB SK n] (kidsBoundL fs (cdKids Lin eP n d0 d1)
+    (fun _ => clTs n) [SB fn_idx% «list_split», chB fs SB SK n] (kidsBoundL fs (cdKids Lin eP n d0 d1)
       [SB fn_idx% «list_split», chB fs SB SK n])
     (fun _ => by
       unfold cdKids; split_ifs with h0
       · trivial
-      · refine ⟨fun _ => ?_, fun _ => claim_list_chain_completeAtTB fs cert (by omega) hn hl hLe hRe hL0 hL1 hL2
-          hT0 hT1 d0 d1, trivial⟩
-        have := list_split_completeAtDTB (fs := fs) (cert := cert) (κ := 23) (a := bigsOf n) (b := groupsOf n)
-          (c := n % claimGroup) (by decide) (by simp only [bigsOf, bigFramesCap]; omega)
-          (by simp only [groupsOf, bigGroups]; omega) (by simp only [claimGroup]; omega) hLS
-        rwa [← hn'] at this)
-    (fun _ => le_rfl) (fun _ => by unfold cdKids; split_ifs <;> simp [clTs])
+      · refine ⟨fun _ => B1.CompleteAtDTB.toR ?_, fun _ => B1.CompleteAtDTB.toR ?_, trivial⟩
+        · have := list_split_completeAtDTB (fs := fs) (cert := cert) (κ := 23) (a := bigsOf n) (b := groupsOf n)
+            (c := n % claimGroup) (by decide) (by simp only [bigsOf, bigFramesCap]; omega)
+            (by simp only [groupsOf, bigGroups]; omega) (by simp only [claimGroup]; omega) hLS
+          rwa [← hn'] at this
+        · rw [hd]
+          exact claim_list_chain_completeAtTB fs cert (by omega) hn hl hLe hL0 hL1 hT)
+    (fun _ => le_rfl) (fun _ _ => by unfold cdKids; split_ifs <;> simp [clTs])
     (fun _ k hk _ i hi => by
       unfold cdKids at hk; split_ifs at hk
       · simp at hk
@@ -202,40 +200,26 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
     · obtain ⟨σ, ks, rfl, ⟨hQ, hc⟩, hw, hlen, hk⟩ := h
       exact ⟨σ, ks, rfl, hQ, fun fn es vs hf hw' => (hw fn es vs hf hw').trans hc, hc ▸ hlen, hc ▸ hk⟩
     · unfold cdKids clB; split_ifs <;> simp [kidsBoundL]
-  intro fp outs ho rd hlow _ hLin
-  have hf := hlow.free_eq
+  intro fp outs ho rd hlow _ hLin hKF
   obtain ⟨tn, htn⟩ : ∃ t, LoadHolds rd (gen ^ n) 0 t := by
-    rw [gen_pow_eq_ofK]; exact memOK_load hlow.low hn
-  -- the valuation of the names, by branch
-  obtain ⟨run, b, g, r, hsat⟩ : ∃ (run : ℕ → E) (b g r : E), (n = 0 → b = 0 ∧ g = 0 ∧ r = 0) ∧
+    rw [gen_pow_eq_ofK]; exact memOK_load hlow hn
+  -- the names' words, by branch
+  obtain ⟨run, b, g, r, hz, hnz, hsp⟩ : ∃ (run : ℕ → E) (b g r : E), (n = 0 → b = 0 ∧ g = 0 ∧ r = 0) ∧
       (n ≠ 0 → b = gen ^ bigsOf n ∧ g = gen ^ groupsOf n ∧ r = gen ^ (n % claimGroup)) ∧
-      Cmd.SatList rd (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run) cdRef.body := by
+      (n = 0 → Cmd.SatList rd (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run)
+        (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])) := by
     by_cases h0 : n = 0
     · obtain ⟨f, hf'⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CdName.run j)) (msg := [])
-        (out := [.v .d0, .v .d1]) rfl (HashR.free hf [] [d0, d1]) (by simp)
-      subst h0
-      refine ⟨f, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd rfl h,
-        ⟨?_, fun _ => hf' _ rfl rfl fun _ => rfl, fun h => ?_⟩, htn, trivial⟩
-      · show IsInK (gen ^ 0 + word 1 0); rw [word_one]; exact gen_isInK_one 0
-      · exact absurd (show gen ^ 0 + word 1 0 = 0 by rw [pow_zero, word_one]; exact e_add_eq_zero_iff.mpr rfl) h
-    · refine ⟨fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩,
-        ⟨?_, fun h => ?_, fun _ => ⟨?_, ?_, rfl, rfl, trivial⟩⟩, htn, trivial⟩
-      · show IsInK (gen ^ n + word 1 0); rw [word_one]; exact gen_isInK_one n
-      · change gen ^ n + word 1 0 = 0 at h
-        rw [word_one] at h
-        exact absurd ((gen_add_one_eq_zero (by omega)).mp h) h0
-      · exact list_split_complete' rd (fun i hi => hlow.low i (by omega)) _ _ ⟨bigsOf n, by simp only [bigsOf, bigFramesCap]; omega,
-          groupsOf n, by simp only [groupsOf, bigGroups]; omega, n % claimGroup, by simp only [claimGroup]; omega,
-          by show gen ^ n = _; rw [← hn'], rfl⟩
-      · exact claim_list_chain_bwd ⟨gen ^ 0, chainAt_of hlow (by omega) hn hl (bufDef_low hlow (by
-          simp only [frames, bigsOf, groupsOf, keccakState]; omega)) (hLe rd hLin) d0 d1⟩
-  obtain ⟨hz, hnz, hsat⟩ := hsat
-  obtain ⟨hp, -, hh⟩ := Map.checkC_bwd_at (m := cdMap) (pos := []) (kret := fun x => x = [d0, d1])
-    (cd_linked : cdMap.checkC Fn.«claim_list_digest».core cdRef = true) rfl hsat rfl (cd_callsOk rd)
-  obtain ⟨s0, s1, s3, s10, s11, s12, s13, s14⟩ := cdσ (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run)
-  obtain ⟨r0, r1⟩ := cdσ_rets (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run)
-  simp only [cdRho] at s0 s1 s3 s10 s11 s12 s13 s14 r0 r1
-  set σ := cdMap.sig (cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run)
+        (out := [.v .d0, .v .d1]) rfl (HashR.honest [] (m := 2) (.inr rfl))
+      have hc0 : cells = [] := List.eq_nil_of_length_eq_zero (by rw [hl, h0, Nat.mul_zero])
+      exact ⟨f, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
+        (by rw [hc0] at hd; simp only [List.map_cons, List.map_nil, Tm.eval, cdRho]; rw [hd]; rfl) fun _ => rfl⟩
+    · exact ⟨fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
+  set ρ := cdRho (gen ^ eP) (gen ^ n) b g r d0 d1 tn run with hρ
+  obtain ⟨s0, s1, s3, s10, s11, s12, s13, s14⟩ := cdσ ρ
+  obtain ⟨r0, r1⟩ := cdσ_rets ρ
+  simp only [hρ, cdRho] at s0 s1 s3 s10 s11 s12 s13 s14 r0 r1
+  set σ := cdMap.sig ρ with hσ
   have hC : σ cdC = 0 ↔ n = 0 := by rw [s3, word_one]; exact gen_add_one_eq_zero (by omega)
   obtain ⟨-, -, -, -, -, d0', d1'⟩ := cd_shape
   have hfc : flatCalls (if n = 0 then cdSel0 else cdSel1) σ = clCalls n σ := by
@@ -243,9 +227,8 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
     split_ifs with h0
     · rw [filterMap_callSF _ d0', c0']; rfl
     · rw [filterMap_callSF _ d1', c1']; rfl
-  refine ⟨σ, hp, by rw [cd_walk, hsel σ hC], hh, by split_ifs <;> simp [b0, b1],
-    by split_ifs <;> simp [b0, b1, bases], ?_, ?_, ⟨⟨s1, fun h => ?_, fun h => ?_⟩, hfc⟩⟩
-  · rw [hfc]
+  have hcm : CallsMatch σ (flatCalls (if n = 0 then cdSel0 else cdSel1) σ) (cdKids Lin eP n d0 d1) outs := by
+    rw [hfc]
     by_cases h0 : n = 0
     · simp only [cdKids, clCalls, h0, ↓reduceIte] at ho ⊢
       match outs, ho with
@@ -258,6 +241,39 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
           ?_⟩, trivial⟩
         · rw [(h1 rfl).1]; simp [s10, s11, s12, hb, hg, hr]
         · rw [(h2 rfl).1]; simp [s13, s14]
+  -- the chain's relation, from its placed tree
+  have hRel : n ≠ 0 → coreProgram.Rel rd fn_idx% «claim_list_chain» [gen ^ eP, gen ^ n, b, g, r] [d0, d1] := by
+    intro h0
+    obtain ⟨hb, hg, hr⟩ := hnz h0
+    obtain ⟨R, Dacc, Dk, b', N', hk⟩ := hKF σ hcm
+    rw [hfc] at hk
+    simp only [clCalls, h0, ↓reduceIte] at hk
+    obtain ⟨m1, n1, Rk1, Dk1, -, -, -, m2, n2, Rk2, Dk2, -, -, h2, -⟩ := hk
+    obtain ⟨t, ⟨htn, hv, -⟩, -⟩ := h2
+    have := Tree.Valid.rel t hv
+    simp only [List.map_cons, List.map_nil, s0, s1, s10, s11, s12, s13, s14, htn] at this
+    exact this
+  have hsat : Cmd.SatList rd ρ cdRef.body := by
+    by_cases h0 : n = 0
+    · subst h0
+      refine ⟨⟨?_, fun _ => hsp rfl, fun h => ?_⟩, htn, trivial⟩
+      · show IsInK (gen ^ 0 + word 1 0); rw [word_one]; exact gen_isInK_one 0
+      · exact absurd (show gen ^ 0 + word 1 0 = 0 by rw [pow_zero, word_one]; exact e_add_eq_zero_iff.mpr rfl) h
+    · obtain ⟨hb, hg, hr⟩ := hnz h0
+      refine ⟨⟨?_, fun h => ?_, fun _ => ⟨?_, hRel h0, rfl, rfl, trivial⟩⟩, htn, trivial⟩
+      · show IsInK (gen ^ n + word 1 0); rw [word_one]; exact gen_isInK_one n
+      · change gen ^ n + word 1 0 = 0 at h
+        rw [word_one] at h
+        exact absurd ((gen_add_one_eq_zero (by omega)).mp h) h0
+      · show coreProgram.Rel rd fn_idx% «list_split» [gen ^ n] [b, g, r]
+        rw [hb, hg, hr]
+        exact list_split_complete' rd (fun i hi => hlow i (by omega)) _ _ ⟨bigsOf n,
+          by simp only [bigsOf, bigFramesCap]; omega, groupsOf n, by simp only [groupsOf, bigGroups]; omega,
+          n % claimGroup, by simp only [claimGroup]; omega, by show gen ^ n = _; rw [← hn'], rfl⟩
+  obtain ⟨hp, -, hh⟩ := Map.checkC_bwd_at (m := cdMap) (pos := []) (kret := fun x => x = [d0, d1])
+    (cd_linked : cdMap.checkC Fn.«claim_list_digest».core cdRef = true) rfl hsat rfl (cd_callsOk rd)
+  refine ⟨σ, hp, by rw [cd_walk, hsel σ hC], hh, by split_ifs <;> simp [b0, b1],
+    by split_ifs <;> simp [b0, b1, bases], hcm, ?_, ⟨⟨s1, fun h => ?_, fun h => ?_⟩, hfc⟩⟩
   · rw [B1.flatMap_loadsEv σ _ (by split_ifs <;> assumption)]
     split_ifs <;> simp [o0, o1]
   · obtain ⟨hb, hg, hr⟩ := hnz h

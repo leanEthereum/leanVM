@@ -120,9 +120,9 @@ theorem gl_cursS {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hm : m < 4) {rd : Read
     (hb : Stmt.HoldsList (coreProgram.Rel rd) rd σ fn.body False (· = rets))
     (h3 : σ (.n (valf% «gkr_layer» "x_m")) = gen ^ m) (h4 : σ (.n (valf% «gkr_layer» "x_j")) = gen ^ (4 * m + p))
     (h5 : σ (.n (valf% «gkr_layer» "start_g")) = gen ^ (2 - o)) {cur : E}
-    (hsl : LoadHolds rd.read (σ (.n (valf% «gkr_layer» "layers"))) (6 * (2 * (4 * m + p) + 2 - o) + 1) cur) :
+    (hsl : LoadHolds rd (σ (.n (valf% «gkr_layer» "layers"))) (6 * (2 * (4 * m + p) + 2 - o) + 1) cur) :
     σ (.n (valf% «gkr_layer» "s4#0")) = cur ∧
-      (∀ i ≤ m, LoadHolds rd.read (σ (.n (valf% «gkr_layer» "head"))) (3 * i + 1) (cur * gen ^ (8 * p + 32 * i))) ∧
+      (∀ i ≤ m, LoadHolds rd (σ (.n (valf% «gkr_layer» "head"))) (3 * i + 1) (cur * gen ^ (8 * p + 32 * i))) ∧
       σ (.n (glTail p o).2.2.2) = cur * gen ^ (8 * p + 32 * m) := by
   -- the layer's relation
   have hrel := (rel_iff_sem hf (fn.params.map σ) rets).mpr ⟨σ, rfl, hb⟩

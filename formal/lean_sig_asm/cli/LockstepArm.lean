@@ -73,7 +73,6 @@ def sphincs : Scheme where
     (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)]
   tables := [
     ("rc", roundConstantsLabel, SphincsAsm.Statement.Arm.roundConstsBytes),
-    ("one", oneByteLabel, SphincsAsm.Statement.Arm.oneByteBytes),
     ("frame", frameLabel, SphincsAsm.Statement.Arm.frameBytes)]
   entry := Sphincs.SphincsVerify.entryLabel
   stackSize := SphincsAsm.Statement.Arm.sphincsStackSize
@@ -214,7 +213,7 @@ def run (scheme : Scheme) (layoutPath pkPath msgPath sigPath : String) (expected
   let mut st := entry
   out.write (record st)
   let ret : Int64 := Int64.ofBitVec retAddr.toBitVec
-  let maxSteps : Nat := 5000000
+  let maxSteps : Nat := 20000000
   let mut steps : Nat := 0
   while st.pc != ret do
     if steps ≥ maxSteps then

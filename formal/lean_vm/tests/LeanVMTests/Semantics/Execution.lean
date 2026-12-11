@@ -1,5 +1,4 @@
 import LeanVM.Semantics.Lemmas
-import LeanVM.Arithmetization.Runs
 
 /-!
 # Tests: steps, runs, and valid executions
@@ -10,16 +9,16 @@ to reduce there; they do from a plain file and not from a `module`.
 Nothing here evaluates `addressIndex?`: every fetch and read is `LeanIsaProgram.fetch_gpow` or
 `MemoryImage.read_gpow` at a literal index, or one of the failure lemmas.
 
-Fixtures, from leanVM's executor tests: `mul_128bit_word` (`crates/lean_vm_core/src/cpu/mod.rs`,
-the operands the test's and the product as its executor's `F128` arithmetic
-computes it, checked against `crates/primitives/src/field/gf2_64x2.rs`'s reference) as a
-`ValidExecution`, its `KECCAK` table empty; a `KECCAK` step, which moves on whatever the memory;
-`halts_in_the_final_state` (`cpu/mod.rs`): the machine halts in the final state
-`(g^(N_prog - 1), 1)`, so a `JUMP` in the last slot, reached in another frame, is a step of a valid
-execution, and a `SET_CONSTANT` there leaves no valid execution, whatever the memory. Also a taken
-`JUMP`; a `DEREF` in `pc` mode; the rejections of failed reads, a step from the final state, the
-last slot reached with a wrong frame pointer, an out-of-range `DEREF` cell, a `JUMP` destination
-outside `K`.
+Fixtures, from leanVM's executor tests: `mul_128bit_word` (leanVM `ba214b81de`, the operands the
+test's and the product as its executor's `F128` arithmetic computes it, checked against
+`crates/primitives/src/field/gf2_64x2.rs`'s reference) as a `ValidExecution`;
+`halts_in_the_final_state` (`crates/lean_vm_core/src/cpu/mod.rs`):
+the machine halts in the final state `(g^(N_prog - 1), 1)`, so a `JUMP` in the last slot, reached
+in another frame, is a step of a valid execution, and a `SET_CONSTANT` there leaves no valid
+execution, whatever the memory. Also a taken `JUMP`; a `DEREF` in `pc` mode;
+the rejections of failed reads, a step from the final state, the last slot reached with a wrong
+frame pointer, an out-of-range `DEREF` cell, a `JUMP` destination outside `K`. The `KECCAK` step
+has its own tests, `Semantics/Keccak.lean`.
 -/
 
 namespace LeanVMTests.Semantics.Execution
@@ -71,25 +70,7 @@ example : (1: K) + 1 = 0 := by decide
 /-- Register equality decides in the kernel on a product against a power. -/
 example : Registers.next ⟨1, 1⟩ = ⟨addressOfIndex 1, 1⟩ := by decide +kernel
 
-/-! ## Valid executions without `KECCAK` -/
-
-/-- An execution of a program without `KECCAK` is valid when its `KECCAK` table is empty, it holds
-the public input and its run reaches the final state. -/
-theorem valid_of_noKeccak {prog : LeanIsaProgram} {input : PublicInput} {e : Execution prog}
-    (hk : ∀ i, (prog.instructions i).opcode ≠ .keccak) (he : e.keccakRows = [])
-    (hb : HoldsPublicInput input e)
-    (hr : run prog e.memory e.stepCount Registers.initial = some (Registers.final prog)) :
-    ValidExecution prog input e := by
-  have hnil : keccakStepsInRun prog e.memory e.stepCount Registers.initial = [] := by
-    refine List.eq_nil_iff_forall_not_mem.mpr fun s hs ↦ ?_
-    obtain ⟨-, -, -, ins, hf, hop⟩ :=
-      (LeanVM.Arithmetization.keccakStepsInRun_facts _ _ hr).2 s hs
-    unfold LeanIsaProgram.fetch at hf
-    obtain ⟨i, -, rfl⟩ := Option.map_eq_some_iff.mp hf
-    exact hk i hop
-  exact ⟨hb, hr, ⟨[], by rw [hnil, he]; rfl⟩, by rw [he]; decide, by rw [he]; trivial⟩
-
-/-! ## `mul_128bit_word` (`cpu/mod.rs`) -/
+/-! ## `mul_128bit_word` (leanVM `ba214b81de`) -/
 
 -- The operands and product of the executor test `mul_128bit_word`.
 def mulX : E := E.ofLimbs (K.ofBits 0x0123456789abcdef) (K.ofBits 0xfeedfacedeadbeef)
@@ -119,7 +100,7 @@ def mulImage : MemoryImage 16 := fun i ↦
   | _ => 0
 
 /-- Three instructions execute before the final state. -/
-def mulTrace : Execution mulProg := ⟨16, mulImage, 3, []⟩
+def mulTrace : Execution mulProg := ⟨16, mulImage, 3⟩
 
 theorem mul_step0 : step mulProg mulImage ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one mulProg)]
@@ -148,7 +129,7 @@ theorem mul_run : run mulProg mulImage 3 Registers.initial = some (Registers.fin
 
 /-- The two public words are in place, whatever the program and the step count. -/
 theorem mulImage_boundary {prog : LeanIsaProgram} (steps : ℕ) :
-    HoldsPublicInput mulInput (⟨16, mulImage, steps, []⟩ : Execution prog) := by
+    HoldsPublicInput mulInput (⟨16, mulImage, steps⟩ : Execution prog) := by
   refine ⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩
   · show mulImage.read (addressOfIndex 0) = some (mulImage ⟨0, by decide⟩)
     exact read_lit mulImage 0
@@ -156,8 +137,7 @@ theorem mulImage_boundary {prog : LeanIsaProgram} (steps : ℕ) :
     exact read_lit mulImage 1
 
 /-- `mul_128bit_word` is a valid execution. -/
-example : ValidExecution mulProg mulInput mulTrace :=
-  valid_of_noKeccak (by decide) rfl (mulImage_boundary 3) mul_run
+example : ValidExecution mulProg mulInput mulTrace := ⟨mulImage_boundary 3, mul_run⟩
 
 /-- Its register sequence has four states. -/
 example : mulTrace.regs.length = 4 := Execution.regs_length mul_run
@@ -173,8 +153,8 @@ example : run mulProg mulImage 4 Registers.initial = none := by
 def oneProg : LeanIsaProgram := ⟨0, by decide, ![.xor 1 1 1]⟩
 
 /-- Zero steps from `(1, 1)` reach `(g^0, 1)`, so the program has a valid execution... -/
-example : ValidExecution oneProg mulInput ⟨16, mulImage, 0, []⟩ :=
-  valid_of_noKeccak (by decide) rfl (mulImage_boundary 0) (by rw [run_zero]; decide +kernel)
+example : ValidExecution oneProg mulInput ⟨16, mulImage, 0⟩ :=
+  ⟨mulImage_boundary 0, by rw [run_zero]; decide +kernel⟩
 
 /-- ...and its one slot is not executed, whatever it holds: the initial state is the final one. -/
 example : run oneProg mulImage 1 Registers.initial = none := run_succ_of_eq (by decide +kernel) 0
@@ -182,8 +162,8 @@ example : run oneProg mulImage 1 Registers.initial = none := run_succ_of_eq (by 
 /-- The same with a `JUMP` in that slot. -/
 def oneJumpProg : LeanIsaProgram := ⟨0, by decide, ![.jump 0 0 0]⟩
 
-example : ValidExecution oneJumpProg mulInput ⟨16, mulImage, 0, []⟩ :=
-  valid_of_noKeccak (by decide) rfl (mulImage_boundary 0) (by rw [run_zero]; decide +kernel)
+example : ValidExecution oneJumpProg mulInput ⟨16, mulImage, 0⟩ :=
+  ⟨mulImage_boundary 0, by rw [run_zero]; decide +kernel⟩
 example : run oneJumpProg mulImage 1 Registers.initial = none :=
   run_succ_of_eq (by decide +kernel) 0
 
@@ -409,24 +389,6 @@ example : ∀ n, run haltProg ctlImage n Registers.initial ≠ some (Registers.f
           (by decide +kernel) n, halt_past]
     exact fun h ↦ Option.some_ne_none _ h.symm
 
-/-! ## A `KECCAK` step
-
-A `KECCAK` step only moves on: what it reads and writes is the execution's `KECCAK` table's
-(`KeccakRowsHold`), not the step's, so it steps whatever the memory holds. -/
-
-/-- A `KECCAK`: a fresh block in the even layout, writing its first output cell. -/
-def keccakIns : LeanIsaInstruction :=
-  .keccak #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 2, addressOfIndex 3,
-    addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9)
-    (addressOfIndex 13) 0 (KeccakFlags.ofBits { w0 := true })
-
-/-- The step moves on, on any memory. -/
-example (L : MemoryImage 5) : step (oneStep keccakIns) L ⟨1, 1⟩ = some ⟨g, 1⟩ := by
-  rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) (fetch_one _)]
-  show execute L ⟨1, 1⟩ keccakIns = _
-  simp only [keccakIns, execute, executeWith, Registers.next, mul_one]
-  rfl
-
 /-! ## `halts_in_the_final_state` (`cpu/mod.rs`)
 
 The machine halts in the final state `(g^7, 1)`, not at the last slot: leanVM's eight-slot program
@@ -539,9 +501,8 @@ theorem jumpLast_run : run jumpLast finalImage 5 Registers.initial = some (Regis
     Option.bind_some, run_zero]
 
 /-- **`halts_in_the_final_state` is a valid execution.** -/
-theorem jumpLast_valid : ValidExecution jumpLast finalInput ⟨16, finalImage, 5, []⟩ := by
-  refine valid_of_noKeccak (by decide) rfl
-    ⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩ jumpLast_run
+theorem jumpLast_valid : ValidExecution jumpLast finalInput ⟨16, finalImage, 5⟩ := by
+  refine ⟨⟨(by decide : minLogMem ≤ 16), (by decide : 16 ≤ maxLogMem), ?_, ?_⟩, jumpLast_run⟩
   · show finalImage.read (addressOfIndex 0) = some (finalImage ⟨0, by decide⟩)
     exact read_lit finalImage 0
   · show finalImage.read (addressOfIndex 1) = some (finalImage ⟨1, by decide⟩)

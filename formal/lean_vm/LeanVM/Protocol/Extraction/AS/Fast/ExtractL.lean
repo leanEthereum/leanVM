@@ -308,6 +308,7 @@ def extractFDL (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
     Dict × Option (Execution prog) :=
   let ht := hatTable
   let dc := derivConsts
+  let kc := KConsts.std
   let d := fwdHIndexD qs d
   let bc := bytecodeWordsF prog
   match replayInitD d with
@@ -322,7 +323,7 @@ def extractFDL (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
         | some u =>
           match decBodyL u.1.1 u.1.2 u.2.1 with
           | none => (d, none)
-          | some tr => finishFL prog input ht dc d n u.2.2.1 u.1.1 u.1.2 tr u.2.2.2
+          | some tr => finishFL prog input ht dc kc d n u.2.2.1 u.1.1 u.1.2 tr u.2.2.2
 
 /-- The sizes a replay up to the stuck point returns are those a history's checks admit. -/
 theorem sizes_of_replayUpToS {F : KeccakState → Option KeccakState} {bc : List K}

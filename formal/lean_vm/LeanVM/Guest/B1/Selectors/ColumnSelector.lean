@@ -452,7 +452,7 @@ variable {C : CallRel} {σ : Val} {kret : List E → Prop}
 include hμ in
 /-- **A nibble**: its digit `g^u`, `u < 16`; the eq weight and the share it reads, at `g^u` past
 the tables' offsets; the running products. -/
-theorem holds_csNib {rd : Reader} (hrd : rd.read = Lm.read) {κ k : ℕ}
+theorem holds_csNib {rd : Reader} (hrd : rd = Lm.read) {κ k : ℕ}
     (h : Stmt.HoldsList C rd σ (csNibT κ k) True kret) :
     ∃ u < 16, σ (.n (3 + k)) = gen ^ u ∧
       ∃ xe xg, LoadHolds Lm.read (σ (.n (valf% «column_selector» "sel_eq"))) (u + (32 * (κ / 4 + k) + selEqOff (csW κ k - 1))) xe ∧
@@ -586,7 +586,7 @@ end Math
 
 /-- **`column_selector` is sound**. -/
 theorem column_selector_sound {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
-    (rd : Reader) (hrd : rd.read = Lm.read) {args rets : List E}
+    (rd : Reader) (hrd : rd = Lm.read) {args rets : List E}
     (h : coreProgram.Rel rd (lName columnSelectorS κ) args rets) : ColSelOut κ rd args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := csFound hκ
   obtain ⟨σ, hpar, hpre, hret⟩ := (tb_rel_pre hf hb (csPre_noRet κ) args rets).mp h

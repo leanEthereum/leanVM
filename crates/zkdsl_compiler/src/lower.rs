@@ -161,9 +161,9 @@ struct Scope {
     /// A later `base·g^k` multiplies the nearest one up by a constant already set,
     /// so an unrolled walk `p·g, p·g^2, …` pays one `SET` of `g` rather than one per step.
     mat_cells: HashMap<Off, Vec<(u128, Off)>>,
-    /// Three consecutive frame cells holding `[pad, 0, 0]`, `pad` the padding's
-    /// first byte at the start of a cell: every constant `run` a `keccak` block
-    /// needs is a window of it. Emitted lazily at the first dominating
+    /// Five consecutive frame cells holding `[pad, 0, 0, 0, 0]`, `pad` the padding's
+    /// first byte at the start of a cell: every constant `tail`, zero `cap` and constant
+    /// value slot a `keccak` block needs is a window of it. Emitted lazily at the first dominating
     /// fresh hash in this control-flow scope.
     keccak_pad: Option<Off>,
 }
@@ -1140,7 +1140,6 @@ impl FnLower<'_> {
                 arr
             }
             Expr::StackBuf(_) => self.fail("StackBuf(n) must be bound to a name: `x = StackBuf(n)`"),
-            Expr::Str(s) => self.fail(format!("a string literal is a stream name, only `free=\"{s}\"`")),
             // A frame cell IS the answer; a heap cell needs a `DEREF` to read.
             Expr::Index(arr, idx) => {
                 if let Some(c) = self.frame_cell(arr, idx) {
@@ -1737,7 +1736,7 @@ fn calls_or_allocates(e: &Expr) -> bool {
         | Expr::Pow(a, b) => calls_or_allocates(a) || calls_or_allocates(b),
         Expr::Slice(a, lo, hi) => calls_or_allocates(a) || calls_or_allocates(lo) || calls_or_allocates(hi),
         Expr::GenPow(x) => calls_or_allocates(x),
-        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) | Expr::Str(_) => false,
+        Expr::Lit(_) | Expr::Gen | Expr::GPow(_) | Expr::Var(_) => false,
     }
 }
 

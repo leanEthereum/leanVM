@@ -73,9 +73,9 @@ theorem relabel_oracleHash (input : HashInput) :
   rw [oracleHashWithHash, KeyGenerationAndSigning.simulateQ_hashQuery]
   rfl
 
-theorem relabel_th (parameter : PublicParameter) (fields : AddressFields) (payload : HashInput) :
-    simulateQ (relabel secretKey) (thWithHash (m := OracleComp TwoHash) parameter fields payload) =
-      thWithHash parameter fields payload := by
+theorem relabel_th (parameter : PublicParameter) (address payload : HashInput) :
+    simulateQ (relabel secretKey) (thWithHash (m := OracleComp TwoHash) parameter address payload) =
+      thWithHash parameter address payload := by
   simp only [thWithHash, simulateQ_bind, simulateQ_pure, relabel_oracleHash]
 
 theorem relabel_chainWalk (parameter : PublicParameter) (key : LeafIndex) (chainIdx : ChainIndex)
@@ -143,13 +143,13 @@ theorem relabel_deriveKeys (other : SecretKey) :
     simulateQ (relabel secretKey) (deriveKeysWithHash (m := OracleComp TwoHash) other) =
       deriveKeysWithHash secretKey := by
   simp only [deriveKeysWithHash, keysInput, simulateQ_map]
-  rw [relabel_shake _ _ (by simp [keysTag, addressBytes, bigEndianBytes])]
+  rw [relabel_shake _ _ (by simp [keysTag, keygenDomainAddress, address, bigEndian])]
 
 theorem relabel_otsSecrets (parameter : PublicParameter) (key : LeafIndex) (other : SecretKey) :
     simulateQ (relabel secretKey) (otsSecretsWithHash (m := OracleComp TwoHash) parameter key
       other) = otsSecretsWithHash parameter key secretKey := by
-  simp only [otsSecretsWithHash, otsInput, thInput, hasherInput, simulateQ_map]
-  rw [relabel_shake _ _ (by simp [littleEndianBytes, addressBytes, bigEndianBytes])]
+  simp only [otsSecretsWithHash, otsInput, hasherInput, simulateQ_map]
+  rw [relabel_shake _ _ (by simp [littleEndianBytes, keygenDomainAddress, address, bigEndian])]
 
 theorem relabel_oneTimePublicKey (parameter : PublicParameter) (key : LeafIndex)
     (other : SecretKey) :
@@ -768,9 +768,9 @@ theorem oracleHash (input : HashInput) :
   rw [oracleHashWithHash, simulateQ_hashQuery]
   rfl
 
-theorem th (parameter : PublicParameter) (fields : AddressFields) (payload : HashInput) :
-    simulateQ (tabH g) (thWithHash (m := OracleComp TwoHash) parameter fields payload) =
-      thWithHash (m := OracleComp HashSpec) parameter fields payload := by
+theorem th (parameter : PublicParameter) (address payload : HashInput) :
+    simulateQ (tabH g) (thWithHash (m := OracleComp TwoHash) parameter address payload) =
+      thWithHash (m := OracleComp HashSpec) parameter address payload := by
   simp only [thWithHash, simulateQ_bind, simulateQ_pure, oracleHash]
 
 theorem chainWalk (parameter : PublicParameter) (key : LeafIndex) (chainIdx : ChainIndex)

@@ -18,7 +18,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 `vs_allocs` (by the kernel): `verify_sub`'s eighteen allocations, in order, are `claim_pool` (`N_CLAIMS` words), `stream`
 (`STREAM_CAP`), `table_rows` (`N_TABLES`), `dims_g` (`N_TABLES + 1`), `kappa_base` (`N_TABLES + 2`), `zeta`, `ood_z`,
-`ood_value`, `fp_w`, `chi`, `idx_tab`, `bc_point`, `z_vals`, `slices`, `rho`, `shift_weights`, the ring map's
+`ood_value`, `fp_w`, `chi`, `idx_tab`, `bc_point`, `z_vals`, `slices`, `rho`, `word_weights`, the ring map's
 challenges and `c_table`, all of static sizes (`vsSizes`).
 
 Words fixed by the run alone (`vsStreamW`, `vsDimsW`, `vsKbW`): the stream padded to `childStreamCap`
@@ -35,11 +35,11 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 /-- The allocations' values, in order. -/
 def vsAllocVars : List ℕ :=
-  [val% «verify_sub» "claim_pool", val% «verify_sub» "stream", val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "zeta", val% «verify_sub» "ood_z", val% «verify_sub» "ood_value", val% «verify_sub» "fp_w", val% «verify_sub» "chi", val% «verify_sub» "idx_tab", val% «verify_sub» "bc_point", val% «verify_sub» "z_vals", val% «verify_sub» "slices", val% «verify_sub» "rho", val% «verify_sub» "shift_weights", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table"]
+  [val% «verify_sub» "claim_pool", val% «verify_sub» "stream", val% «verify_sub» "table_rows", val% «verify_sub» "dims_g", val% «verify_sub» "kappa_base", val% «verify_sub» "zeta", val% «verify_sub» "ood_z", val% «verify_sub» "ood_value", val% «verify_sub» "fp_w", val% «verify_sub» "chi", val% «verify_sub» "idx_tab", val% «verify_sub» "bc_point", val% «verify_sub» "z_vals", val% «verify_sub» "slices", val% «verify_sub» "rho", val% «verify_sub» "word_weights", val% «verify_sub» "map_challenges", val% «verify_sub» "c_table"]
 
 /-- The own buffers' sizes. -/
 def vsSizes : List ℕ :=
-  [225, 8192, 6, 7, 8, 34, 30, 1, 16, 34, 34, 4, 39, 64, 35, 74, 16, 64]
+  [195, 8192, 6, 7, 8, 34, 30, 1, 16, 34, 34, 4, 39, 64, 35, 56, 16, 64]
 
 /-- **The allocations, by the kernel**: their values and sizes. -/
 theorem vs_allocs : vsCPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz =

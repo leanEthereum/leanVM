@@ -21,9 +21,10 @@ import Mathlib.Tactic.IntervalCases
 
 The compiler's `emit_keccak_message` (`crates/zkdsl_compiler/src/lower/builtins.rs`) absorbs a
 message held in cells `P` in `B` blocks of `136` bytes, one `KECCAK` each: block `k` reads the
-nine cells from `P[17k/2]` in the layout of `k`'s parity and continues, through its token, the
-state the block before left (the zero state for a fresh first block, or a `state=` token's). Its
-output is `absorbBlock` of the block (`keccak_cont`, `keccak_fresh`, `KeccakLayout.lean`). With a
+nine cells from `P[17k/2]` in the layout of `k`'s parity and continues the state whose thirteen
+cells the block before wrote to memory (the zero state for a fresh first block, or the cells a
+`state=` argument names). Its output is `absorbBlock` of the block (`KeccakHolds.out_block`,
+`KeccakChain.lean`). With a
 length `len=` (`final`, the default) the message is the cells' first `len` bytes, padded by XORing
 `0x01` into byte `len` and `0x80` into the last byte of block `len / 136` (`xor_byte`, the cells
 zero-extended to the nine cells the last block reads: `padCells`); with `final=0` there is no
@@ -37,7 +38,7 @@ padding and the cells are zero-extended to whole blocks.
 * `padCells_bytes`: the compiler's padded cells hold the padded message;
 * `final_chain`, `one_block`, `whole_chain`: a `final` chain (after a prefix of whole blocks, the
   `state=` continuation) computes the state, whose digest is `keccak256 (prefix ++ message)`;
-  `digestHalves_digestOf`: its two cells are the first output cell and the full second.
+  `digestHalves_digestOf`: its two cells are the state's cells `0` and `1` in the even layout.
 -/
 
 namespace LeanVM.Guest.Value.Keccak
@@ -164,8 +165,8 @@ def chainPrev (S0 : KeccakState) (O : ℕ → KeccakState) (k : ℕ) : KeccakSta
 
 /-- **A chain of `KECCAK`s over message cells is `absorbChunks`.** Block `k < B` absorbs the
 nine message cells of `P` from `17k / 2` in its layout into the state it continues (`S0`, or the
-output `O (k - 1)` of the block before, through its token): `O k` is `absorbBlock` of them
-(`keccak_cont`, `keccak_fresh`). The state block `j ≤ B` continues is
+output `O (k - 1)` of the block before, from the cells it wrote): `O k` is `absorbBlock` of them
+(`KeccakHolds.out_block`). The state block `j ≤ B` continues is
 `absorbChunks j S0 (cellsBytes P)`. A message cell past `P` reads `0`. -/
 theorem chain_absorb {P : List E} {S0 : KeccakState} {B : ℕ} {O : ℕ → KeccakState}
     (hO : ∀ k < B, O k = absorbBlock (chainPrev S0 O k) (blockBytes (inLayout k)
@@ -464,17 +465,15 @@ theorem keccak256_append (pre data : List UInt8) (n : ℕ) (h : pre.length = rat
   rw [keccak256_eq_absorbChunks, hl, padBytes_append pre data n h, Nat.add_assoc,
     absorbChunks_append _ _ _ _ _ h]
 
-/-- **A digest's two cells are a state's two output cells**, the first (`w0`) and the full second
-(`w1`). -/
+/-- **A digest's two cells are a state's first two cells** in the even layout. -/
 theorem digestHalves_digestOf (S : KeccakState) :
-    digestHalves (digestOf S) =
-      (firstOutputCell S, E.ofLimbs (K.ofLane (Keccak.lane S 2)) (K.ofLane (Keccak.lane S 3))) :=
-  rfl
+    digestHalves (digestOf S) = (cellsOfState S false 0, cellsOfState S false 1) := by
+  simp [digestHalves, digestOf, cellsOfState, cellLanes]
 
 /-- **A `final` chain computes Keccak-256** (`keccak(...)` and `keccak_cells(...)` with the
 default `final`, `builtins.rs`). The message is the first `len` bytes of `cells`, its bytes past
 `len` zero; it is absorbed after `pre`, whole blocks the chain's first block continues (the zero
-state for `pre = []`, or a `state=` token); the chain is `chain_absorb`'s over
+state for `pre = []`, or the cells a `state=` argument names); the chain is `chain_absorb`'s over
 `padCells cells len`, `len / 136 + 1` blocks. Its last output is the state after `pre` and the
 padded message, whose digest is Keccak-256 of `pre ++ message`. -/
 theorem final_chain {cells : List E} {len : ℕ} {pre : List UInt8} {n : ℕ} {O : ℕ → KeccakState}

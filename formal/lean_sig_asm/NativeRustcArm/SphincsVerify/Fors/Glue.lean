@@ -1,7 +1,9 @@
 module
 
 public import NativeRustcArm.SphincsVerify.Step
+public import NativeRustcArm.SphincsVerify.Glue
 public import NativeRustcArm.SphincsVerify.Rev
+public import NativeRustcArm.SphincsVerify.Fors.Arith
 public import NativeRustcArm.SphincsVerify.Epilogue
 public import NativeRustcArm.Hasher.Bytes
 
@@ -10,8 +12,7 @@ public import NativeRustcArm.Hasher.Bytes
 
 The frame's symbolic states with bounds and literal words (`fS`), what they need to describe a
 state of the frame (`Run.fs_match`), the wrappers of `Step` over them (`Run.frameCallG`,
-`Run.frameFallG`, `Run.frameBrG`), the window the trees write in (`OutW`, `Out`), and a write's
-bytes (`write_bytes`, `write_load`, `write_reg`, `write_zeros`).
+`Run.frameFallG`, `Run.frameBrG`), and a write's bytes (`write_reg`, `write_zeros`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
@@ -23,7 +24,7 @@ open NativeRustc NativeRustc.Keccak NativeRustc.Sphincs NativeRustcArm.Sym
 
 /-- The frame's symbolic state: the registers `k`, the bounds `bs`, the literal words `ws`. -/
 def fS (k : List (XReg × Sym)) (bs : List (Sym × Nat) := []) (ws : List Write := []) : SState :=
-  { init [(25776, true)] (.ptr 0 0) ((.X29, .ptr 0 25680) :: k) [] bs with mem := ws }
+  { init [(14592, true)] (.ptr 0 0) ((.X29, .ptr 0 14496) :: k) [] bs with mem := ws }
 
 /-- A literal 64-bit word in the frame. -/
 def litW (off v : Nat) : Write := ⟨0, off, 8, .lit v⟩
@@ -101,7 +102,7 @@ theorem Run.match_lits {r : Run} {m : MachineData} {S : SState}
   outside := hm.outside
   mem r' b' n' hb' i hi := by
     have hb0 : (r.env m).regions[r']? = some (b', n') := hb'
-    have hr : r' = 0 ∧ b' = r.base ∧ n' = 25776 := by
+    have hr : r' = 0 ∧ b' = r.base ∧ n' = 14592 := by
       cases r' with
       | zero => simp [Run.env, Env.ofMachine] at hb0; exact ⟨rfl, hb0.1.symm, hb0.2.symm⟩
       | succ k => simp [Run.env, Env.ofMachine] at hb0
@@ -114,25 +115,13 @@ theorem Run.match_lits {r : Run} {m : MachineData} {S : SState}
 theorem Run.fs_match (r : Run) (hpre : r.Pre) {m : MachineData} (hK : Keep r m)
     {k : List (XReg × Sym)} {bs : List (Sym × Nat)} {ws : List Write} (hk : KnownOK r m k)
     (hb : r.BoundOK m bs) (hws : r.LitOK m ws) : Match (r.env m) (fS k bs ws) m := by
-  have h0 := r.match_frame hpre hK.1 (known := (.X29, .ptr 0 25680) :: k) (labels := [])
+  have h0 := r.match_frame hpre hK.1 (known := (.X29, .ptr 0 14496) :: k) (labels := [])
     (bounds := bs) (aliases := [])
-    (known_cons (o := 25680) hK.1.2.1 hk) trivial hb trivial
+    (known_cons (o := 14496) hK.1.2.1 hk) trivial hb trivial
   exact Run.match_lits h0 rfl hws
 
 
 /-! ## Bytes of the frame -/
-
-omit [Labels] in
-theorem bytesAt_cat {r : Run} {d : DataMem} {o n : Nat} {p q : List UInt8} (hn : p.length = n)
-    (hp : BytesAt d (r.off o) p) (hq : BytesAt d (r.off (o + n)) q) :
-    BytesAt d (r.off o) (p ++ q) := by
-  intro i hi
-  by_cases h : i < p.length
-  · rw [List.getElem_append_left h]
-    exact hp i h
-  · rw [List.getElem_append_right (by omega)]
-    have := hq (i - p.length) (by simp at hi; omega)
-    rwa [Run.off_add, show o + n + (i - p.length) = o + i by omega, ← Run.off_add] at this
 
 omit [Labels] in
 theorem bytesAt_slice' {r : Run} {d : DataMem} {o : Nat} {bs : List UInt8}
@@ -148,54 +137,13 @@ theorem bytesAt_prefix {r : Run} {d : DataMem} {o : Nat} {p q : List UInt8}
     (h : BytesAt d (r.off o) (p ++ q)) : BytesAt d (r.off o) p := fun i hi ↦ by
   rw [h i (by simp; omega), List.getElem_append_left hi]
 
-omit [Labels] in
-theorem bytesAt_of_eq {d : DataMem} {a : BitVec 64} {p q : List UInt8} (h : p = q)
-    (hp : BytesAt d a p) : BytesAt d a q := h ▸ hp
-
-omit [Labels] in
-/-- The bytes of a load of known bytes. -/
-theorem bytes_load {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {o n : Nat}
-    {bs : List UInt8} (h : BytesAt m.dmem (r.off o) bs) (hl : bs.length = n) (hn : n ≤ 8) :
-    (List.range n).map (byteOf ((r.env m vars).load 0 o n)) = bs := by
-  subst hl
-  apply List.ext_getElem (by simp)
-  intro t h1 h2
-  rw [List.getElem_map, List.getElem_range, byteOf_load h2 hn]
-  show (m.dmem.get? (r.base + BitVec.ofNat 64 (o + t))).getD 0 = _
-  rw [show r.base + BitVec.ofNat 64 (o + t) = r.off o + BitVec.ofNat 64 t by
-    rw [Run.off_add]; rfl, h t h2]
-  rfl
-
-omit [Labels] in
-/-- A load of a word's bytes is the word. -/
-theorem load_word {r : Run} {m : MachineData} {vars : Nat → BitVec 64} {o : Nat} {v : UInt64}
-    (h : BytesAt m.dmem (r.off o) (wordBytes v)) : (r.env m vars).load 0 o 8 = v.toBitVec := by
-  rw [Env.load_of_bytesAt (bs := wordBytes v) (length_wordBytes v)
-    (by show BytesAt m.dmem (r.base + BitVec.ofNat 64 o) _; exact h)]
-  exact ofInt_ofBytes_wordBytes v
-
-/-- **A write's bytes** in the frame. -/
-theorem write_bytes {r : Run} {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o n : Nat} {v : Sym} (hle : o + n ≤ 25776)
-    (hw : ∀ i < n, findWrite 0 (o + i) S.mem = some (v, i)) {bs : List UInt8}
-    (hbs : (List.range n).map (byteOf (v.eval (r.env m vars))) = bs) :
-    BytesAt m'.dmem (r.off o) bs :=
-  hbs ▸ hm.bytesAt_write rfl hle hw
-
-/-- **A load written back**: the bytes it loaded. -/
-theorem write_load {r : Run} {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o o' n : Nat} (hle : o + n ≤ 25776) (hn : n ≤ 8)
-    (hw : ∀ i < n, findWrite 0 (o + i) S.mem = some (.load 0 o' n, i)) {bs : List UInt8}
-    (hl : bs.length = n) (h : BytesAt m.dmem (r.off o') bs) : BytesAt m'.dmem (r.off o) bs :=
-  write_bytes hm hle hw (bytes_load h hl hn)
-
 /-- **A register written**: its low bytes. -/
 theorem write_reg {r : Run} {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o n : Nat} (hle : o + n ≤ 25776) {x : XReg}
+    (hm : Match (r.env m vars) S m') {o n : Nat} (hle : o + n ≤ 14592) {x : XReg}
     (hw : ∀ i < n, findWrite 0 (o + i) S.mem = some (.reg x, i)) {bs : List UInt8}
     (hbs : (List.range n).map (byteOf (m.regs.getXReg x).toBitVec) = bs) :
     BytesAt m'.dmem (r.off o) bs :=
-  write_bytes hm hle hw hbs
+  r.write_bytes hm hle hw hbs
 
 /-- The `n` bytes at `o` of region 0 are each the newest write of a literal zero (decided on a
 literal state). -/
@@ -206,13 +154,13 @@ def zeroW (ws : List Write) (o n : Nat) : Bool :=
 
 /-- **Zeros written.** -/
 theorem write_zeros {r : Run} {m m' : MachineData} {vars : Nat → BitVec 64} {S : SState}
-    (hm : Match (r.env m vars) S m') {o n : Nat} (hle : o + n ≤ 25776)
+    (hm : Match (r.env m vars) S m') {o n : Nat} (hle : o + n ≤ 14592)
     (hz : zeroW S.mem o n = true) : BytesAt m'.dmem (r.off o) (List.replicate n 0) := by
   intro i hi
   rw [List.length_replicate] at hi
   have h := List.all_eq_true.mp hz i (List.mem_range.mpr hi)
   rw [Run.off_add, show r.off (o + i) = r.base + BitVec.ofNat 64 (o + i) from rfl,
-    hm.mem 0 r.base 25776 rfl (o + i) (by omega), List.getElem_replicate]
+    hm.mem 0 r.base 14592 rfl (o + i) (by omega), List.getElem_replicate]
   unfold memByte
   split at h
   · rename_i t hf
@@ -231,6 +179,30 @@ theorem eval_reg {r : Run} {m : MachineData} {vars : Nat → BitVec 64} (x : XRe
     (Sym.reg x).eval (r.env m vars) = (m.regs.getXReg x).toBitVec := rfl
 
 end
+
+/-- A load of the key pair's 4 bytes is the word the trees' loop built. -/
+theorem Run.load_kp (r : Run) {m : MachineData} {vars : Nat → BitVec 64} {x : UInt64}
+    (hx : x.toNat < 256) (h : BytesAt m.dmem (r.off 232) (be32 x.toUInt32)) :
+    (r.env m vars).load 0 232 4 = (x <<< 24).toBitVec := by
+  rw [Env.load_of_bytesAt (n := 4) (bs := be32 x.toUInt32) rfl
+    (by show BytesAt m.dmem (r.base + BitVec.ofNat 64 232) _; exact h)]
+  have hk : be32 x.toUInt32 = (List.range 4).map (byteOf (x <<< 24).toBitVec) := by
+    have := (bytes_kp x hx).symm
+    exact this
+  have hb := Sym.ofBytes_byteOf (x <<< 24).toBitVec 0 4
+  simp only [Nat.zero_add] at hb
+  rw [hk, hb, BitVec.ofInt_natCast]
+  apply BitVec.eq_of_toNat_eq
+  have h8 : x.toNat * 2 ^ 24 < 2 ^ 32 := by omega
+  have e : (x <<< 24).toBitVec.toNat = x.toNat * 2 ^ 24 := by
+    rw [UInt64.toBitVec_shiftLeft, show UInt64.toBitVec 24 % 64 = 24#64 by decide,
+      BitVec.shiftLeft_eq', BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+    simp only [BitVec.toNat_ofNat]
+    show x.toNat * 2 ^ (24 % 2 ^ 64) % 2 ^ 64 = _
+    rw [show 24 % 2 ^ 64 = 24 from rfl]
+    exact Nat.mod_eq_of_lt (lt_of_lt_of_le h8 (Nat.pow_le_pow_right (by omega) (by omega)))
+  simp only [BitVec.toNat_ofNat, Nat.mul_zero, Nat.pow_zero, Nat.div_one, e]
+  omega
 
 /-! ## Blocks and calls from `fS` -/
 

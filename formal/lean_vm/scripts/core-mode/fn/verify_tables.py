@@ -382,6 +382,29 @@ def count_parts(g, OPS):
         OPS, 'kcVtW', '`verify_tables`\' instructions (`B1.VerifySub.vtWB Count.vsWords`).',
         lambda k: C.weight(k, vscount.L('verify_tables')))])]
 
+# a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0) (`sigc.SPONGE`)
+SPONGE = {k: (0, 0) for k in fnrules.names('verify_tables')}
+
+import sigseed as S  # noqa: E402
+
+# a round record's words (`ROUND_SLOTS`: the sponge's pointer, the cursor, the claim), the sponge's cells a permutation
+# keeps past its pointer (`sigc.SPONGE_CELLS`)
+_RS = guest_const('ROUND_SLOTS')
+_SP = range(8, guest_const('KECCAK_STATE'))
+_ROW = S.run(S.cell(0, [(2, _RS), (4, 1)]), S.num(0), S.num(1), 1, 0)
+_NXT = S.run(S.cell(0, [(4, 1)]), S.ex(2), S.ex(3), _RS, _RS)
+
+# its rounds loop (`xk, g_zc_n, zc_rounds, tabs, zc_rk, zc_cprod`): record `xk` of `zc_rounds` read, its sponge's cells
+# past its pointer, the stream past its cursor (its caller's, `ST_LOOPS`) and `zc_cprod[xk]`; the next records written,
+# each with its sponge's cells, the challenges `zc_rk` and the products `zc_cprod` past `xk`
+CONTRACTS = {'verify_tables_loop0': S.sig(
+    range(8), 8, [], pre=[S.cell(0, [(2, 1), (7, 1)])] + [S.cell(k, [(2, _RS), (4, 1)]) for k in range(_RS)],
+    preR=[_ROW, '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + VT_STREAM)],
+    term=[S.lt(S.ex(2), S.ex(3))], preP=[S.prun(_ROW, _SP)],
+    postL=[S.run(S.cell(0, [(4, 1)]), S.ex(2), S.ex(3), _RS, _RS + f) for f in range(_RS)] +
+    [S.run(S.cell(0, [(6, 1)]), S.ex(2), S.ex(3), 1, 0), S.run(S.cell(0, [(7, 1)]), S.ex(2), S.ex(3), 1, 1)],
+    postLP=[S.prun(_NXT, _SP)])}
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = [

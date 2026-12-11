@@ -1,9 +1,8 @@
 /-
   LeanVM.Semantics.KeccakCells
 
-  The nine message cells of a `KECCAK` instruction as the table holds them: the cells a row's input
-  lanes, the previous row's words and its input words give, the hinted value its lanes carry, and
-  the input `keccakInput` forms from them.
+  The seventeen cells of a `KECCAK` instruction as the table holds them: the cells a row's input
+  lanes and input words give, the input `keccakInput` forms from them, and the cells a row writes.
 -/
 
 module
@@ -23,20 +22,20 @@ import Mathlib.Tactic.LinearCombination
 /-!
 # The cells of `KECCAK`
 
-`KECCAK` reads nine message cells, the rate lanes `0…16` two to a cell in one of two layouts
-(`cellLanes`), and forms its input from them, the previous step's output and a hinted value
-(`keccakInput`, `Statement.LeanIsa`). The table holds the input lanes `L`, the previous row's words
-`P` (`keccakPrevWords`) and the input words `W` (`inputWords`); a read cell's limb holding lane
-`l` is `L l` plus, in a sponge block, `P l`, a limb holding no lane the column `fill0`, and the
-flags add single terms (`rowCells`, `flushesKeccak`). This module proves the facts the
-arithmetization needs:
+`KECCAK` reads seventeen cells: thirteen state cells, the rate lanes `0…16` two to a cell in one of
+two layouts and the capacity lanes `17…24` in cells `9…12` (`cellLanes`), then two value slots of
+two cells each, and forms its input from them (`keccakInput`, `Statement.LeanIsa`). The table holds
+the input lanes `L` and the input words `W` (`inputWords`); a state cell's limb holding lane `l` is
+`L l`, a limb holding no lane the column `fill`, and under `val` the lanes `5…8` and lane `9`'s low
+`32` bits are added to their limbs, so that memory holds zero there, while the slots hold the
+values (`rowCells`, `flushesKeccak`). This module proves the facts the arithmetization needs:
 
-* `messageState_eq_ofFn`: the state nine cells hold, lane by lane (`messageLane`);
-* `keccakInput_rowCells`: the input `keccakInput` forms from `rowCells` of the lanes `L`, the
-  previous state's words and the hinted value `L` carries (`keccakHint`) is `L`, when its capacity
-  is carried and a left node's lane `7` is the previous piece;
+* `stateOfCells_eq_ofFn`: the state thirteen cells hold, lane by lane (`cellLane`);
+* `keccakInput_rowCells`: the input `keccakInput` forms from `rowCells` of the lanes `L` is `L`;
 * `rowCells_of_keccakInput`: conversely, cells that form an input are its `rowCells`;
-* `readMessage_eq_some_iff`: reading the nine cells succeeds exactly when each reads.
+* `writeCell_state`, `placedBytes_writeCell`: the cells a row writes (`writeCell`) are the
+  output's, or hold its value at the placed write's byte;
+* `readCells_eq_some_iff`: reading the seventeen cells succeeds exactly when each reads.
 -/
 
 namespace LeanVM.Semantics
@@ -60,26 +59,6 @@ theorem stateLanes_laneState (L : Fin 25 → K) : stateLanes (laneState L) = L :
   funext l
   simp [laneState, stateLanes, Keccak.lane, Array.getD_eq_getD_getElem?]
 
-theorem laneState_zero : laneState (fun _ ↦ 0) = zeroState := by
-  apply Vector.ext
-  intro i hi
-  simp [laneState, zeroState]
-
-/-! ## The message lanes -/
-
-/-- Lane `l < 17` of the state nine cells hold in the layout `odd`: limb `l % 2` of cell `l / 2`
-(even), limb `(l + 1) % 2` of cell `(l + 1) / 2` (odd); the capacity lanes zero. -/
-def messageLane (cells : Fin 9 → E) (odd : Bool) (l : Fin 25) : UInt64 :=
-  if h : l.val < 17 then
-    if odd then (cells ⟨(l.val + 1) / 2, by omega⟩ |>.limb ⟨(l.val + 1) % 2, by omega⟩).lane
-    else (cells ⟨l.val / 2, by omega⟩ |>.limb ⟨l.val % 2, by omega⟩).lane
-  else 0
-
-/-- **The state the cells hold, lane by lane.** -/
-theorem messageState_eq_ofFn (cells : Fin 9 → E) (odd : Bool) :
-    messageState cells odd = Vector.ofFn (messageLane cells odd) := by
-  cases odd <;> kernel_rfl
-
 /-! ## Lanes and words -/
 
 /-- Lane `l` of a state, as a `K` word. -/
@@ -102,10 +81,6 @@ theorem state_ext {a b : KeccakState} (h : ∀ l < 25, Keccak.lane a l = Keccak.
   · exact absurd h2.symm h1
   · rfl
 
-@[simp] theorem lane_addStates (a b : KeccakState) {j : ℕ} (hj : j < 25) :
-    Keccak.lane (addStates a b) j = Keccak.lane a j ^^^ Keccak.lane b j := by
-  simp [Keccak.lane, addStates, Array.getD_eq_getD_getElem?, hj]
-
 theorem lane_ofFn (F : Fin 25 → UInt64) {j : ℕ} (hj : j < 25) :
     Keccak.lane (Vector.ofFn F) j = F ⟨j, hj⟩ := by
   simp [Keccak.lane, Array.getD_eq_getD_getElem?, hj]
@@ -113,15 +88,18 @@ theorem lane_ofFn (F : Fin 25 → UInt64) {j : ℕ} (hj : j < 25) :
 /-- Output word `w` of a state (`outputWords`), as a `K` word. -/
 def outputWordK (S : KeccakState) (w : ℕ) : K := K.ofLane ((outputWords S).getD w 0)
 
-/-- The previous row's word `j` a row reads (`keccakPrevWords`), of the state `S`. -/
-def prevWordK (S : KeccakState) (j : ℕ) : K := outputWordK S (keccakPrevWords.getD j 0)
-
 /-- Input word `v` (`inputWords`) of the lanes `L`, the flag word `F` and the fill limb
 `fill1`. -/
 def inputWordK (L : KeccakState) (F fill1 : K) (v : ℕ) : K :=
   K.ofLane ((inputWords L F.lane fill1.lane).getD v 0)
-
 /-! ## Words as bytes -/
+
+/-- `W_s`, the window of the `18`-byte value `v` at `s`: the word whose byte `t` is byte `s + t`
+of `v`, zero where `s + t` is outside `0…17`. -/
+def valueWindow (v : List UInt8) (s : Int) : UInt64 :=
+  Protocol.KeccakHash.littleEndianLane ((List.range 8).map fun (t : Nat) ↦
+    let i := s + t
+    if 0 ≤ i ∧ i < 18 then v.getD i.toNat 0 else 0) 0
 
 /-- The bytes of a value's window. -/
 theorem byteOf_valueWindow (v : List UInt8) (s : ℤ) {k : ℕ} (hk : k < 8) :
@@ -210,33 +188,12 @@ theorem valueWindow_outputValue_lanes (S : KeccakState) :
   all_goals
     rw [valueWindow_outputValue S (by decide)]
     simp [t3, t7, t11, wordOf]
+theorem flagSlot_eq : flagSlot = 52 := by decide
 
-/-- The previous row's words a row reads: the previous state's lanes, its piece and its windows
-`W_-2`, `W_6`, `W_14`. -/
-theorem prevWordK_table (S : KeccakState) :
-    (∀ j < 25, prevWordK S j = laneK S j) ∧
-      prevWordK S 25 = K.ofLane (Keccak.lane S 2 &&& 65535) ∧
-      prevWordK S 26 = K.ofLane (valueWindow (outputValue S) (-2)) ∧
-      prevWordK S 27 = K.ofLane (valueWindow (outputValue S) 6) ∧
-      prevWordK S 28 = K.ofLane (valueWindow (outputValue S) 14) := by
-  refine ⟨fun j hj ↦ ?_, ?_, ?_, ?_, ?_⟩
-  · unfold prevWordK
-    rw [show keccakPrevWords.getD j 0 = j by
-      rw [List.getD_eq_getElem?_getD, keccakPrevWords,
-        List.getElem?_append_left (by simp only [List.length_range]; omega),
-        List.getElem?_range (by omega)]
-      rfl]
-    exact outputWordK_lane S hj
-  · exact outputWordK_piece S
-  · rw [prevWordK, show keccakPrevWords.getD 26 0 = windowWord (-2) by decide]
-    exact outputWordK_window S (by decide)
-  · rw [prevWordK, show keccakPrevWords.getD 27 0 = windowWord 6 by decide]
-    exact outputWordK_window S (by decide)
-  · rw [prevWordK, show keccakPrevWords.getD 28 0 = windowWord 14 by decide]
-    exact outputWordK_window S (by decide)
+theorem fillSlot_eq : fillSlot = 53 := by decide
 
 /-- An input word is its windows' word over the lanes, the flag word and the fill limb. -/
-theorem inputWordK_eq (L : KeccakState) (F fill1 : K) {v : ℕ} (hv : v < 39) :
+theorem inputWordK_eq (L : KeccakState) (F fill1 : K) {v : ℕ} (hv : v < 21) :
     inputWordK L F fill1 v = K.ofLane (wordOf (inputWordWindows v) fun s ↦
       if s = flagSlot then F.lane else if s = fillSlot then fill1.lane else Keccak.lane L s) := by
   unfold inputWordK inputWords
@@ -244,407 +201,193 @@ theorem inputWordK_eq (L : KeccakState) (F fill1 : K) {v : ℕ} (hv : v < 39) :
     simpa [keccakInputWords, keccakFlagCount] using hv)]
   rfl
 
-/-- The input words of a row's lanes that its cells read. -/
+/-- The input words of a row's lanes: `lo16(in_7)`, `lo32(in_9)`, and the value at byte `58` as a
+slot's limbs, `W58` (bits `16…63` of lane `7`, then bits `0…15` of lane `8`), `W66` and `W74`. -/
 theorem inputWordK_table (L : KeccakState) (F fill1 : K) :
-    inputWordK L F fill1 iwLo16In2 = K.ofLane (Keccak.lane L 2 &&& 65535) ∧
-      inputWordK L F fill1 iwLo16In7 = K.ofLane (Keccak.lane L 7 &&& 65535) ∧
+    inputWordK L F fill1 iwLo16In7 = K.ofLane (Keccak.lane L 7 &&& 65535) ∧
       inputWordK L F fill1 iwLo32In9 = K.ofLane (Keccak.lane L 9 &&& 4294967295) ∧
-      inputWordK L F fill1 iwUswIn3 = K.ofLane (byteSwap (Keccak.lane L 3)) ∧
-      inputWordK L F fill1 iwVswIn4 = K.ofLane (byteSwap (Keccak.lane L 4)) ∧
-      inputWordK L F fill1 iwMidIn7 = K.ofLane ((Keccak.lane L 7 >>> 16 &&& 4294967295) <<< 16) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+      inputWordK L F fill1 iwW58 = K.ofLane (Keccak.lane L 7 >>> 16 ^^^ Keccak.lane L 8 <<< 48) ∧
+      inputWordK L F fill1 iwW66 = K.ofLane (Keccak.lane L 8 >>> 16 ^^^ Keccak.lane L 9 <<< 48) ∧
+      inputWordK L F fill1 iwW74 = K.ofLane (Keccak.lane L 9 >>> 16 &&& 65535) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
   all_goals rw [inputWordK_eq L F fill1 (by decide)]
   all_goals congr 1
-  · simp [inputWordWindows, iwLo16In2, keccakFlagCount, flagSlot, fillSlot, wordOf]
-  · simp [inputWordWindows, iwLo16In7, iwLo16In2, keccakFlagCount, flagSlot, fillSlot, wordOf]
-  · simp [inputWordWindows, iwLo32In9, iwLo16In7, iwLo16In2, keccakFlagCount, flagSlot, fillSlot,
-      wordOf]
-  · apply eq_of_bytes
-    intro k hk
-    rw [byteOf_byteSwap _ hk]
-    simp only [inputWordWindows, iwUswIn3, iwLo32In9, iwLo16In7, iwLo16In2, keccakFlagCount,
-      swapWindows]
-    interval_cases k <;> simp (disch := decide) [wordOf, flagSlot, fillSlot, List.range_succ,
-      byteOf_shiftLeft', byteOf_shiftRight']
-  · apply eq_of_bytes
-    intro k hk
-    rw [byteOf_byteSwap _ hk]
-    simp only [inputWordWindows, iwVswIn4, iwUswIn3, iwLo32In9, iwLo16In7, iwLo16In2,
-      keccakFlagCount, swapWindows]
-    interval_cases k <;> simp (disch := decide) [wordOf, flagSlot, fillSlot, List.range_succ,
-      byteOf_shiftLeft', byteOf_shiftRight']
-  · simp [inputWordWindows, iwMidIn7, iwVswIn4, iwUswIn3, iwLo32In9, iwLo16In7, iwLo16In2,
-      keccakFlagCount, flagSlot, fillSlot, wordOf]
-
-/-! ## A row's cells -/
-
-/-- The limb of a row's cell holding lane `l?`: the input lane plus, in a sponge block, the
-previous row's lane, `fill0` where it holds no lane. -/
-def rowLimb (f : KeccakFlagBits) (L : KeccakState) (P : ℕ → K) (fill0 : K) : Option ℕ → K
-  | some l => laneK L l + (if f.cont then P l else 0)
-  | none => fill0
-
-/-- The terms the flags add to limb `h` of cell `c` (`flushesKeccak`): `fill0` under a stream
-write; `lo16(in_2)` under `dig`; `in_3 + Usw(in_3)` under `kp`; `imm` and, under a shift `s`,
-`in_4 + x^(8 − s)·Vsw(in_4)`; the previous lanes `0` and `1` under `chain` and `nodeL`;
-`lo16(in_7)` under `start`, the previous piece under `chain`, `lo16(in_7)` and the previous
-`W_-2` under `nodeR`, the counter `mid(in_7)` under `enc`; the previous `W_6` under `nodeR`;
-`lo32(in_9)` under `nodeL` and the previous `W_14` under `nodeR`. -/
-def cellExtra (f : KeccakFlagBits) (L : KeccakState) (P W : ℕ → K) (fill0 imm : K) :
-    ℕ → ℕ → K
-  | 0, 0 => if f.sw.isSome then fill0 else 0
-  | 1, 0 => if f.dig then W iwLo16In2 else 0
-  | 2, 0 => if f.kp then laneK L 3 + W iwUswIn3 else 0
-  | 2, 1 => imm + match f.shift with
-    | some s => laneK L 4 + g ^ (8 - s.val) * W iwVswIn4
-    | none => 0
-  | 3, 0 => (if f.chain then P 0 else 0) + (if f.nodeL then P 0 else 0)
-  | 3, 1 => (if f.chain then P 1 else 0) + (if f.nodeL then P 1 else 0)
-  | 4, 0 => (if f.start then W iwLo16In7 else 0) + (if f.chain then P 25 else 0) +
-    (if f.nodeR then W iwLo16In7 + P 26 else 0) + (if f.enc then W iwMidIn7 else 0)
-  | 4, 1 => if f.nodeR then P 27 else 0
-  | 5, 0 => (if f.nodeL then W iwLo32In9 else 0) + (if f.nodeR then P 28 else 0)
-  | _, _ => 0
-
-/-- **The nine cells a row reads** under the flags `f`: of its input lanes `L`, the previous row's
-words `P`, its input words `W`, its fill limb `fill0` and its immediate (`flushesKeccak`). -/
-def rowCells (f : KeccakFlagBits) (L : KeccakState) (P W : ℕ → K) (fill0 imm : K) (c : Fin 9) :
-    E :=
-  E.ofLimbs (rowLimb f L P fill0 (cellLanes f.odd c).1 + cellExtra f L P W fill0 imm c 0)
-    (rowLimb f L P fill0 (cellLanes f.odd c).2 + cellExtra f L P W fill0 imm c 1)
-
-/-- The cells a row's message reads: `rowCells`, a cell the flags skip `0`. -/
-def rowCellsM (f : KeccakFlagBits) (L : KeccakState) (P W : ℕ → K) (fill0 imm : K) (c : Fin 9) :
-    E :=
-  if f.skips c then 0 else rowCells f L P W fill0 imm c
-
-theorem rowCellsM_apply (f : KeccakFlagBits) (L : KeccakState) (P W : ℕ → K) (fill0 imm : K)
-    (c : Fin 9) : rowCellsM f L P W fill0 imm c = if f.skips c then 0 else rowCells f L P W fill0 imm c :=
-  rfl
-
-/-- The byte of the input state where a step's hinted value starts: `0` under `dig`, `40` under
-`start` and `nodeR`, `58` otherwise (a left node's sibling, an encoding's counter). -/
-def hintOffset (f : KeccakFlagBits) : ℕ := if f.dig then 0 else if f.start || f.nodeR then 40 else 58
-
-/-- The `18` bytes of a state from byte `o`. -/
-def stateBytesAt (o : ℕ) (L : KeccakState) : Vector UInt8 18 :=
-  Vector.ofFn fun i ↦ byteOf (Keccak.lane L ((o + i) / 8)) ((o + i) % 8)
-
-/-- **The hinted value an input state carries**: its `18` bytes from `hintOffset`. -/
-def keccakHint (f : KeccakFlagBits) (L : KeccakState) : Vector UInt8 18 :=
-  stateBytesAt (hintOffset f) L
-
-theorem stateBytesAt_getElem?_getD (o : ℕ) (L : KeccakState) {i : ℕ} (hi : i < 18) :
-    (stateBytesAt o L).toList[i]?.getD 0 = byteOf (Keccak.lane L ((o + i) / 8)) ((o + i) % 8) := by
-  rw [List.getElem?_eq_getElem (by simpa using hi)]
-  simp [stateBytesAt]
-
-/-- The windows of the hinted values the input reads: at byte `0` (`dig`), `40` (`start`,
-`nodeR`) and `58` (`nodeL`, an encoding's counter). -/
-theorem stateBytesAt_windows (L : KeccakState) :
-    valueWindow (stateBytesAt 0 L).toList 0 = Keccak.lane L 0 ∧
-      valueWindow (stateBytesAt 0 L).toList 8 = Keccak.lane L 1 ∧
-      valueWindow (stateBytesAt 0 L).toList 16 = Keccak.lane L 2 &&& 65535 ∧
-      valueWindow (stateBytesAt 40 L).toList 0 = Keccak.lane L 5 ∧
-      valueWindow (stateBytesAt 40 L).toList 8 = Keccak.lane L 6 ∧
-      valueWindow (stateBytesAt 40 L).toList 16 = Keccak.lane L 7 &&& 65535 ∧
-      valueWindow (stateBytesAt 58 L).toList (-2) = Keccak.lane L 7 ^^^ (Keccak.lane L 7 &&& 65535) ∧
-      valueWindow (stateBytesAt 58 L).toList 6 = Keccak.lane L 8 ∧
-      valueWindow (stateBytesAt 58 L).toList 14 = Keccak.lane L 9 &&& 4294967295 ∧
-      (valueWindow (stateBytesAt 58 L).toList 0 &&& 4294967295 : UInt64) =
-        (Keccak.lane L 7 >>> (16 : UInt64)) &&& 4294967295 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   all_goals
     apply eq_of_bytes
     intro k hk
-    interval_cases k <;> simp (disch := decide) [byteOf_valueWindow, stateBytesAt,
-      byteOf_shiftRight']
+    simp only [inputWordWindows, iwLo16In7, iwLo32In9, iwW58, iwW66, iwW74, keccakFlagCount]
+    interval_cases k <;> simp (disch := decide) [wordOf, flagSlot_eq, fillSlot_eq,
+      byteOf_shiftLeft', byteOf_shiftRight']
 
-/-- The column of the cell holding lane `l` in the layout `odd` (`cellLanes`). -/
-def laneCell (odd : Bool) (l : ℕ) : Fin 9 :=
-  ⟨(if odd then (l + 1) / 2 else l / 2) % 9, Nat.mod_lt _ (by decide)⟩
+/-- The input words of `fill1`'s low bytes. -/
+theorem inputWordK_fills (L : KeccakState) (F fill1 : K) :
+    inputWordK L F fill1 iwFillLo = K.ofLane (fill1.lane &&& 65535) ∧
+      inputWordK L F fill1 (iwFillLo + 1) = K.ofLane (fill1.lane &&& 4294967295) ∧
+      inputWordK L F fill1 (iwFillLo + 2) = K.ofLane (fill1.lane &&& 281474976710655) := by
+  refine ⟨?_, ?_, ?_⟩
+  all_goals
+    rw [inputWordK_eq L F fill1 (by decide)]
+    congr 1
+    simp [inputWordWindows, iwFillLo, iwLo16In7, iwLo32In9, iwW58, iwW66, iwW74, keccakFlagCount,
+      flagSlot_eq, fillSlot_eq, wordOf]
+
+/-! ## The state thirteen cells hold -/
+
+/-- The cell holding lane `l` in the layout `odd` (`cellLanes`): the capacity lanes `17…24` in
+cells `9…12` in both layouts. -/
+def laneCell (odd : Bool) (l : ℕ) : Fin 13 :=
+  ⟨(if odd || 17 ≤ l then (l + 1) / 2 else l / 2) % 13, Nat.mod_lt _ (by decide)⟩
 
 /-- The limb holding lane `l` in the layout `odd`. -/
-def laneLimb (odd : Bool) (l : ℕ) : ℕ := if odd then (l + 1) % 2 else l % 2
+def laneLimb (odd : Bool) (l : ℕ) : ℕ := if odd || 17 ≤ l then (l + 1) % 2 else l % 2
 
-private theorem add_imm (a i t : K) : a + (i + t) + i = a + (0 + t) := by
-  rw [zero_add, add_comm i t, ← add_assoc, add_assoc, CharTwo.add_self_eq_zero, add_zero]
+/-- Lane `l` of the state thirteen cells hold in the layout `odd`: limb `laneLimb odd l` of cell
+`laneCell odd l`. -/
+def cellLane (cells : Fin 13 → E) (odd : Bool) (l : Fin 25) : UInt64 :=
+  (cells (laneCell odd l) |>.limb (if laneLimb odd l = 0 then 0 else 1)).lane
 
-private theorem ite_limb (c : Prop) [Decidable c] (a b : E) (i : Fin 2) :
-    (if c then a else b).limb i = if c then a.limb i else b.limb i := by
-  split <;> rfl
+/-- **The state the cells hold, lane by lane.** -/
+theorem stateOfCells_eq_ofFn (cells : Fin 13 → E) (odd : Bool) :
+    stateOfCells cells odd = Vector.ofFn (cellLane cells odd) := by
+  cases odd <;> kernel_rfl
+
+/-- Lane `l` of the state the cells hold. -/
+theorem lane_stateOfCells (cells : Fin 13 → E) (odd : Bool) {l : ℕ} (hl : l < 25) :
+    Keccak.lane (stateOfCells cells odd) l =
+      (cells (laneCell odd l) |>.limb (if laneLimb odd l = 0 then 0 else 1)).lane := by
+  rw [stateOfCells_eq_ofFn, lane_ofFn _ hl]
+  rfl
+
+
+/-! ## A row's cells -/
+
+/-- The limb of a row's cell holding lane `l?`: the input lane, `fill` where it holds no lane. -/
+def rowLimb (L : KeccakState) (fill : K) : Option ℕ → K
+  | some l => laneK L l
+  | none => fill
+
+/-- The terms `val` adds to limb `h` of state cell `c` (`keccakLimbTerms`): the lanes `5…8` the
+even layout puts in cells `2…4`, and lane `9`'s low `32` bits, so that memory holds zero at the
+values' bytes. -/
+def cellExtra (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) : ℕ → ℕ → K
+  | 2, 1 => if f.val then laneK L 5 else 0
+  | 3, 0 => if f.val then laneK L 6 else 0
+  | 3, 1 => if f.val then laneK L 7 else 0
+  | 4, 0 => if f.val then laneK L 8 else 0
+  | 4, 1 => if f.val then W iwLo32In9 else 0
+  | _, _ => 0
+
+/-- Value-slot cell `k`'s limbs (`keccakSlotLimbs`): slot `x0` the input's bytes `40…57` (lanes
+`5`, `6`, `lo16(in_7)`), slot `x1` its bytes `58…75` (`W58`, `W66`, `W74`). -/
+def slotValue (L : KeccakState) (W : ℕ → K) (k : Fin 4) : E :=
+  if k.val = 0 then E.ofLimbs (laneK L 5) (laneK L 6)
+  else if k.val = 1 then E.ofLimbs (W iwLo16In7) 0
+  else if k.val = 2 then E.ofLimbs (W iwW58) (W iwW66)
+  else E.ofLimbs (W iwW74) 0
+
+/-- **The seventeen cells a row reads** under the flags `f`: of its input lanes `L`, its input
+words `W` and its fill limb `fill` (`flushesKeccak`): the state cells, then the value slots, zero
+without `val`. -/
+def rowCells (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) (fill : K) (c : Fin 17) : E :=
+  if c.val < 13 then
+    E.ofLimbs (rowLimb L fill (cellLanes f.odd c).1 + cellExtra f L W c 0)
+      (rowLimb L fill (cellLanes f.odd c).2 + cellExtra f L W c 1)
+  else if f.val then slotValue L W ⟨c.val - 13, by omega⟩ else 0
+
+/-- A state cell of a row. -/
+theorem rowCells_castLE (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) (fill : K)
+    (c : Fin 13) :
+    rowCells f L W fill (c.castLE (by decide)) =
+      E.ofLimbs (rowLimb L fill (cellLanes f.odd c).1 + cellExtra f L W c 0)
+        (rowLimb L fill (cellLanes f.odd c).2 + cellExtra f L W c 1) := by
+  simp [rowCells, c.isLt]
+
+/-- A value-slot cell of a row. -/
+theorem rowCells_natAdd (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) (fill : K)
+    (k : Fin 4) :
+    rowCells f L W fill (Fin.natAdd 13 k) = if f.val then slotValue L W k else 0 := by
+  simp [rowCells]
 
 private theorem ite_lane (c : Prop) [Decidable c] (a b : K) :
     (if c then a else b).lane = if c then a.lane else b.lane := by
   split <;> rfl
 
-/-- **The state a row's cells hold, lane by lane**: the input lane plus, in a sponge block, the
-previous lane, plus what the flags add to its limb (the immediate cancelled), zero in a skipped
-cell and in the capacity. -/
-theorem lane_messageState_rowCells (f : KeccakFlagBits) (L : KeccakState) (P W : ℕ → K)
-    (fill0 imm : K) {odd : Bool} (hodd : f.odd = odd) {l : ℕ} (hl : l < 25) :
-    Keccak.lane (messageState (withImmediate (rowCellsM f L P W fill0 imm) imm) odd) l =
-      if l < 17 then
-        (if f.skips (laneCell f.odd l) then 0 else
-          (laneK L l + (if f.cont then P l else 0) +
-            cellExtra f L P W fill0 0 (laneCell f.odd l) (laneLimb f.odd l)).lane)
-      else 0 := by
-  subst hodd
-  rw [messageState_eq_ofFn, lane_ofFn _ hl]
-  obtain ⟨odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩ := f
-  cases odd <;> interval_cases l <;>
-    simp [messageLane, withImmediate, rowCells, cellLanes, rowLimb, laneCell, laneLimb,
-      KeccakFlagBits.skips, cellExtra, add_imm, ite_limb, ite_lane, limb_zero, limb_add,
-      rowCellsM_apply]
+/-- **The state a row's state cells hold, lane by lane**: the input lane plus what `val` adds to
+its limb. -/
+theorem lane_stateOfCells_rowCells (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) (fill : K)
+    {l : ℕ} (hl : l < 25) :
+    Keccak.lane (stateOfCells (fun c ↦ rowCells f L W fill (c.castLE (by decide))) f.odd) l =
+      (laneK L l + cellExtra f L W (laneCell f.odd l) (laneLimb f.odd l)).lane := by
+  rw [lane_stateOfCells _ _ hl]
+  simp only [rowCells_castLE]
+  cases f.odd <;> interval_cases l <;>
+    simp [cellLanes, rowLimb, laneCell, laneLimb, cellExtra, limb_ofLimbs]
 
-/-! ## The flag combinations a row's input sees -/
+/-- `val` is only on an even block. -/
+theorem KeccakFlagBits.val_odd {f : KeccakFlagBits} (h : f.valid = true) (hv : f.val = true) :
+    f.odd = false := by
+  obtain ⟨odd, outOdd, outTwo, outAll, val, place⟩ := f
+  simp only at hv
+  subst hv
+  cases odd <;> simp_all [KeccakFlagBits.valid]
 
-/-- The clauses of `KeccakFlagBits.valid` on the flags `keccakInput` reads. -/
-def KeccakFlagBits.inputValid (f : KeccakFlagBits) : Bool :=
-  let source := [f.start, f.chain, f.nodeL, f.nodeR].count true
-  let node := f.nodeL || f.nodeR
-  source ≤ 1 && (source == 0 || (f.odd && !f.cont)) && (f.shift.isNone || node || f.start) &&
-    (!f.kp || (f.odd && !f.cont)) && (!f.enc || f.chain) &&
-    (!f.dig || (!f.odd && !f.cont && source == 0))
-
-theorem KeccakFlagBits.inputValid_of_valid {f : KeccakFlagBits} (h : f.valid = true) :
-    f.inputValid = true := by
-  simp only [KeccakFlagBits.valid, KeccakFlagBits.inputValid, Bool.and_eq_true] at h ⊢
-  obtain ⟨⟨⟨⟨⟨⟨⟨-, hB⟩, hC⟩, hD⟩, -⟩, hF⟩, hG⟩, hH⟩ := h
-  exact ⟨⟨⟨⟨⟨hB, hC⟩, hD⟩, hF⟩, hG⟩, hH⟩
-
-/-- A stream write is in the odd layout. -/
-theorem KeccakFlagBits.sw_odd {f : KeccakFlagBits} (h : f.valid = true) :
-    f.sw.isNone = true ∨ f.odd = true := by
-  simp only [KeccakFlagBits.valid, Bool.and_eq_true, Bool.or_eq_true] at h
-  obtain ⟨⟨⟨⟨-, hE | hE⟩, -⟩, -⟩, -⟩ := h
-  · exact Or.inl hE
-  · exact Or.inr hE.1.2
-
-/-- A stream write's second cell is whole. -/
-theorem KeccakFlagBits.sw_trunc {f : KeccakFlagBits} (h : f.valid = true) :
-    f.sw.isSome = true → f.trunc = false := by
-  intro hs
-  simp only [KeccakFlagBits.valid, Bool.and_eq_true, Bool.or_eq_true] at h
-  obtain ⟨⟨⟨⟨-, hE | hE⟩, -⟩, -⟩, -⟩ := h
-  · cases hsw : f.sw <;> simp_all
-  · simpa using hE.1.1.1.2
-
-/-- The flags `keccakInput` reads, `(odd, cont, kp, start, chain, nodeL, nodeR, dig, enc, shift)`
-with the shift's presence. -/
-def KeccakFlagBits.inputKey (f : KeccakFlagBits) :
-    Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool :=
-  (f.odd, f.cont, f.kp, f.start, f.chain, f.nodeL, f.nodeR, f.dig, f.enc, f.shift.isSome)
-
-/-- The twenty-two input forms of valid flags: a plain block (even, even sponge, odd, odd with the
-key pair word, odd sponge), the digest, and `start`, `chain`, `nodeL`, `nodeR` with or without
-the key pair word and with or without a shift (`chain`: an encoding's counter). -/
-def inputKeys : List (Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool × Bool) :=
-  [(false, false, false, false, false, false, false, false, false, false),
-   (false, true, false, false, false, false, false, false, false, false),
-   (true, false, false, false, false, false, false, false, false, false),
-   (true, false, true, false, false, false, false, false, false, false),
-   (true, true, false, false, false, false, false, false, false, false),
-   (false, false, false, false, false, false, false, true, false, false)] ++
-  ([false, true].flatMap fun kp ↦ [false, true].flatMap fun x ↦
-    [(true, false, kp, true, false, false, false, false, false, x),
-     (true, false, kp, false, true, false, false, false, x, false),
-     (true, false, kp, false, false, true, false, false, false, x),
-     (true, false, kp, false, false, false, true, false, false, x)])
-
-theorem inputKey_mem {f : KeccakFlagBits} (h : f.inputValid = true) : f.inputKey ∈ inputKeys := by
-  have key : ∀ odd cont kp start chain nodeL nodeR dig enc sh : Bool,
-      (!(decide ([start, chain, nodeL, nodeR].count true ≤ 1) &&
-          ([start, chain, nodeL, nodeR].count true == 0 || (odd && !cont)) &&
-          (!sh || (nodeL || nodeR) || start) && (!kp || (odd && !cont)) && (!enc || chain) &&
-          (!dig || (!odd && !cont && [start, chain, nodeL, nodeR].count true == 0))) ||
-        inputKeys.contains (odd, cont, kp, start, chain, nodeL, nodeR, dig, enc, sh)) = true := by
-    decide
-  have e : f.shift.isNone = !f.shift.isSome := by cases f.shift <;> rfl
-  have hk := key f.odd f.cont f.kp f.start f.chain f.nodeL f.nodeR f.dig f.enc f.shift.isSome
-  rw [← e] at hk
-  simp only [KeccakFlagBits.inputValid] at h
-  rw [h, Bool.not_true, Bool.false_or, List.contains_iff_mem] at hk
-  exact hk
+/-- A placed write is a two-cell write in the even layout. -/
+theorem KeccakFlagBits.place_facts {f : KeccakFlagBits} (h : f.valid = true) {c : Fin 8}
+    (hp : f.place = some c) : f.outTwo = true ∧ f.outOdd = false ∧ f.outAll = false := by
+  obtain ⟨odd, outOdd, outTwo, outAll, val, place⟩ := f
+  simp only at hp
+  subst hp
+  cases outTwo <;> cases outOdd <;> cases outAll <;> simp_all [KeccakFlagBits.valid]
 
 /-! ## The input of a row -/
-
-private theorem shift_word (a imm y c : K) (hc : c ≠ 0) :
-    (a + (imm + (a + c * y)) + imm) * K.inv c = y := by
-  have h : a + (imm + (a + c * y)) + imm = c * y := by
-    linear_combination (a + imm) * CharTwo.two_eq_zero (R := K)
-  rw [h, mul_comm c y]
-  exact mul_inv_cancel_right₀ hc y
 
 theorem guard_bind_eq_some {p : Prop} [Decidable p] {α : Type} (f : Unit → Option α) (x : α) :
     (guard p : Option Unit).bind f = some x ↔ p ∧ f () = some x := by
   by_cases h : p <;> simp [h]
 
-/-- `keccakInput_rowCells`'s statement for the flags `f`. -/
-def InputFromCells (f : KeccakFlags) : Prop :=
-  ∀ (L S : KeccakState) (fill0 fill1 imm : K),
-    (∀ l, 17 ≤ l → l < 25 → Keccak.lane L l = if f.cont then Keccak.lane S l else 0) →
-    (f.nodeL = true → Keccak.lane L 7 &&& 0xFFFF = Keccak.lane S 2 &&& 0xFFFF) →
-    keccakInput f
-        (rowCellsM f.toKeccakFlagBits L (prevWordK S) (inputWordK L (keccakFlagWord f) fill1) fill0
-          imm)
-      imm S (keccakHint f.toKeccakFlagBits L).toList = some L
-
-set_option hygiene false in
-/-- Proves `InputFromCells f` from the input key `h` of `f`: the input's lanes, lane by lane, and
-its guards, byte by byte. -/
-local macro "input_from_cells" : tactic => `(tactic| (
-  intro L S fill0 fill1 imm hcap hnodeL
-  have hsw := KeccakFlagBits.sw_odd f.valid
-  obtain ⟨w0', w1', w2', w3', w4', w5', w6', w7', w8', w9'⟩ := stateBytesAt_windows L
-  obtain ⟨p0, p1, p2⟩ := valueWindow_outputValue_lanes S
-  obtain ⟨q0, q1, q2, q3, q4⟩ := prevWordK_table S
-  obtain ⟨⟨odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩,
-    hv⟩ := f
-  simp only [KeccakFlagBits.inputKey, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hs⟩ := h
-  try (simp only [Bool.false_eq_true, or_false, Option.isNone_iff_eq_none] at hsw
-       subst hsw)
-  rcases shift with _ | s <;> simp only [Option.isSome_none, Option.isSome_some,
-    Bool.false_eq_true, reduceCtorEq] at hs
-  all_goals
-    simp only [keccakInput]
-    simp (disch := first | rfl | decide) [guard_bind_eq_some, lane_messageState_rowCells,
-      laneCell, rowCellsM_apply, rowCells, cellLanes, rowLimb, laneK, laneLimb,
-      KeccakFlagBits.skips, cellExtra, keccakHint, hintOffset, w0', w1', w2', w3', w4', w5', w6',
-      w7', w8', w9', p0, p1, p2, q0, q1, q2, q3, q4, inputWordK_table, UInt64.xor_assoc]
-    repeat' apply And.intro
-    all_goals try
-      (apply state_ext
-       intro l hl
-       interval_cases l <;> simp (disch := first | rfl | decide) [lane_set, lane_addStates,
-         lane_messageState_rowCells, laneCell, laneLimb, laneK, KeccakFlagBits.skips, cellExtra, q0,
-         UInt64.xor_assoc, hcap])
-    all_goals try rw [← hnodeL rfl]
-    all_goals try simp only [shift_word _ _ _ _ (pow_ne_zero _ g_ne_zero), K.lane_ofLane,
-      byteSwap_byteSwap]
-    all_goals
-      apply eq_of_bytes
-      intro k hk
-      interval_cases k <;> simp (disch := decide) [byteOf_shiftLeft', byteOf_shiftRight',
-        byteOf_byteSwap, UInt8.xor_comm, UInt8.xor_left_comm', UInt8.xor_self,
-        UInt8.xor_cancel_left]))
-
-private theorem inputFromCells_0 (f : KeccakFlags)
-    (h : f.inputKey = (false, false, false, false, false, false, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_1 (f : KeccakFlags)
-    (h : f.inputKey = (false, true, false, false, false, false, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_2 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, false, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_3 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, false, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_4 (f : KeccakFlags)
-    (h : f.inputKey = (true, true, false, false, false, false, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_5 (f : KeccakFlags)
-    (h : f.inputKey = (false, false, false, false, false, false, false, true, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_6 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, true, false, false, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_7 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, true, false, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_8 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, true, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_9 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, false, true, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_10 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, true, false, false, false, false, false, true)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_11 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, true, false, false, false, true, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_12 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, true, false, false, false, true)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_13 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, false, true, false, false, true)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_14 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, true, false, false, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_15 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, true, false, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_16 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, true, false, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_17 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, false, true, false, false, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_18 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, true, false, false, false, false, false, true)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_19 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, true, false, false, false, true, false)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_20 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, true, false, false, false, true)) : InputFromCells f := by
-  input_from_cells
-
-private theorem inputFromCells_21 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, false, true, false, false, true)) : InputFromCells f := by
-  input_from_cells
-
 /-- **The input a row's cells form is its lanes**: `keccakInput` of the cells a row with lanes `L`
-reads under valid flags `f` (`rowCellsM`), the previous state `S`'s words and the hinted value `L`
-carries is `L`, when its capacity lanes are `S`'s in a sponge block and zero otherwise, and a left
-node's lane `7` carries the previous piece. -/
-theorem keccakInput_rowCells (f : KeccakFlags) (L S : KeccakState) (fill0 fill1 imm : K)
-    (hcap : ∀ l, 17 ≤ l → l < 25 → Keccak.lane L l = if f.cont then Keccak.lane S l else 0)
-    (hnodeL : f.nodeL = true → Keccak.lane L 7 &&& 0xFFFF = Keccak.lane S 2 &&& 0xFFFF) :
-    keccakInput f
-        (rowCellsM f.toKeccakFlagBits L (prevWordK S) (inputWordK L (keccakFlagWord f) fill1) fill0
-          imm)
-      imm S (keccakHint f.toKeccakFlagBits L).toList = some L := by
-  have hk := inputKey_mem (KeccakFlagBits.inputValid_of_valid f.valid)
-  simp only [inputKeys, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append,
-    List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hk
-  rcases hk with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h
-  exacts [inputFromCells_0 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_1 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_2 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_3 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_4 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_5 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_6 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_7 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_8 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_9 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_10 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_11 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_12 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_13 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_14 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_15 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_16 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_17 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_18 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_19 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_20 f h L S fill0 fill1 imm hcap hnodeL, inputFromCells_21 f h L S fill0 fill1 imm hcap hnodeL]
-
-
+reads under valid flags `f` (`rowCells`) is `L`. -/
+theorem keccakInput_rowCells (f : KeccakFlags) (L : KeccakState) (fill fill1 : K) :
+    keccakInput f (rowCells f.toKeccakFlagBits L (inputWordK L (keccakFlagWord f) fill1) fill) =
+      some L := by
+  have hvo := KeccakFlagBits.val_odd f.valid
+  generalize keccakFlagWord f = F
+  obtain ⟨w7, w9, w58, w66, w74⟩ := inputWordK_table L F fill1
+  have hlane := fun {l : ℕ} (hl : l < 25) ↦
+    lane_stateOfCells_rowCells f.toKeccakFlagBits L (inputWordK L F fill1) fill hl
+  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
+  simp only at hvo hlane
+  unfold keccakInput
+  simp only [rowCells_natAdd]
+  cases val
+  · have hs : stateOfCells (fun c ↦ rowCells ⟨odd, outOdd, outTwo, outAll, false, place⟩ L
+        (inputWordK L F fill1) fill (c.castLE (by decide))) odd = L := by
+      refine state_ext fun l hl ↦ ?_
+      rw [hlane hl]
+      cases odd <;> interval_cases l <;> simp [laneCell, laneLimb, cellExtra, laneK]
+    simp [hs]
+  · obtain rfl := hvo rfl
+    have hs := fun {l : ℕ} (hl : l < 25) ↦ hlane hl
+    simp only [↓reduceIte, slotValue, Fin.isValue]
+    simp (disch := decide) [guard_bind_eq_some, hs, laneCell, laneLimb, cellExtra, laneK, w7, w9,
+      w58, w66, w74, limb_ofLimbs, CharTwo.add_self_eq_zero]
+    repeat' apply And.intro
+    all_goals first
+      | (refine state_ext fun l hl ↦ ?_
+         interval_cases l <;> simp (disch := decide) [lane_set, hs, laneCell, laneLimb, cellExtra,
+           laneK]
+         all_goals
+           apply eq_of_bytes
+           intro k hk
+           interval_cases k <;> simp (disch := decide) [byteOf_shiftLeft', byteOf_shiftRight'])
+      | (apply eq_of_bytes
+         intro k hk
+         interval_cases k <;> simp (disch := decide) [byteOf_shiftRight'])
 
 /-! ## The cells of an input -/
 
 theorem K.ext_lane {a b : K} (h : a.lane = b.lane) : a = b := by
   cases a; cases b; simp_all
-
-theorem mul_mul_inv_cancel {x : K} (hx : x ≠ 0) (y : K) : x * (y * K.inv x) = y := by
-  show x * (y * x⁻¹) = y
-  rw [mul_comm, mul_assoc, inv_mul_cancel₀ hx, mul_one]
 
 theorem UInt64.xor_left_comm' (a b c : UInt64) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c) := by
   rw [← UInt64.xor_assoc, UInt64.xor_comm a b, UInt64.xor_assoc]
@@ -652,213 +395,205 @@ theorem UInt64.xor_left_comm' (a b c : UInt64) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ 
 theorem E.ext_limbs {x z : E} (h0 : x.limb 0 = z.limb 0) (h1 : x.limb 1 = z.limb 1) : x = z := by
   rw [← ofLimbs_limb x, ← ofLimbs_limb z, h0, h1]
 
-/-- The state nine cells hold, lane by lane: the limb holding the lane. -/
-theorem lane_messageState (cells : Fin 9 → E) (imm : K) (odd : Bool) {l : ℕ} (hl : l < 25) :
-    Keccak.lane (messageState (withImmediate cells imm) odd) l =
-      if l < 17 then
-        ((withImmediate cells imm (laneCell odd l)).limb (if laneLimb odd l = 0 then 0 else 1)).lane
-      else 0 := by
-  rw [messageState_eq_ofFn, lane_ofFn _ hl]
-  cases odd <;> interval_cases l <;> simp [messageLane, laneCell, laneLimb]
-
-/-- `rowCells_of_keccakInput`'s statement for the flags `f`. -/
-def CellsFromInput (f : KeccakFlags) : Prop :=
-  ∀ (cells : Fin 9 → E) (imm : K) (S : KeccakState) (v : List UInt8) (input : KeccakState)
-    (fill0 fill1 : K),
-    (∀ c, f.skips c = true → cells c = 0) →
-    (f.odd = true → (cells 0).limb 0 = fill0 + if f.sw.isSome then fill0 else 0) →
-    (f.odd = false → (cells 8).limb 1 = fill0) →
-    keccakInput f cells imm S v = some input →
-    (∀ c, cells c = rowCellsM f.toKeccakFlagBits input (prevWordK S)
-      (inputWordK input (keccakFlagWord f) fill1) fill0 imm c) ∧
-    (∀ l, 17 ≤ l → l < 25 → Keccak.lane input l = if f.cont then Keccak.lane S l else 0) ∧
-    (f.nodeL = true → Keccak.lane input 7 &&& 0xFFFF = Keccak.lane S 2 &&& 0xFFFF)
+/-- A word is its eight bytes. -/
+theorem UInt64.eq_iff_bytes (a b : UInt64) :
+    a = b ↔ byteOf a 0 = byteOf b 0 ∧ byteOf a 1 = byteOf b 1 ∧ byteOf a 2 = byteOf b 2 ∧
+      byteOf a 3 = byteOf b 3 ∧ byteOf a 4 = byteOf b 4 ∧ byteOf a 5 = byteOf b 5 ∧
+      byteOf a 6 = byteOf b 6 ∧ byteOf a 7 = byteOf b 7 := by
+  refine ⟨fun h ↦ by simp [h], fun h ↦ eq_of_bytes fun k hk ↦ ?_⟩
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7⟩ := h
+  interval_cases k <;> assumption
 
 set_option hygiene false in
-/-- Proves a word identity byte by byte, with the input's guard `hg` read byte by byte. -/
+/-- Proves a word identity byte by byte, with the input's guards `hg`, read byte by byte. -/
 local macro "guard_bytes" : tactic => `(tactic| (
   first | clear * - hg | clear * -
-  try (have g0 := congrArg (fun x ↦ byteOf x 0) hg; have g1 := congrArg (fun x ↦ byteOf x 1) hg
-       have g2 := congrArg (fun x ↦ byteOf x 2) hg; have g3 := congrArg (fun x ↦ byteOf x 3) hg
-       have g4 := congrArg (fun x ↦ byteOf x 4) hg; have g5 := congrArg (fun x ↦ byteOf x 5) hg
-       have g6 := congrArg (fun x ↦ byteOf x 6) hg; have g7 := congrArg (fun x ↦ byteOf x 7) hg
-       clear hg)
   apply eq_of_bytes
   intro k hk
-  interval_cases k <;> simp_all [byteOf_shiftLeft', byteOf_shiftRight',
-    byteOf_byteSwap, byteOf_valueWindow, UInt8.xor_comm, UInt8.xor_left_comm', UInt8.xor_self,
-    UInt8.xor_cancel_left]))
-
-set_option hygiene false in
-/-- Proves `CellsFromInput f` from the input key `h` of `f`: each read cell's limbs from the
-input's lanes, byte by byte, its guard read byte by byte. -/
-local macro "cells_from_input" : tactic => `(tactic| (
-  intro cells imm S v input fill0 fill1 hskip hfill0 hfill8 hin
-  have hsw := KeccakFlagBits.sw_odd f.valid
-  obtain ⟨p0, p1, p2⟩ := valueWindow_outputValue_lanes S
-  obtain ⟨q0, q1, q2, q3, q4⟩ := prevWordK_table S
-  obtain ⟨⟨odd, w0, w1, trunc, more, cont, kp, start, chain, nodeL, nodeR, shift, dig, sw, enc⟩,
-    hv⟩ := f
-  simp only [KeccakFlagBits.inputKey, Prod.mk.injEq] at h
-  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hs⟩ := h
-  try (simp only [Bool.false_eq_true, or_false, Option.isNone_iff_eq_none] at hsw
-       subst hsw)
-  rcases shift with _ | s <;> simp only [Option.isSome_none, Option.isSome_some,
-    Bool.false_eq_true, reduceCtorEq] at hs
-  all_goals
-    simp only [keccakInput] at hin
-    simp (disch := first | rfl | decide) [guard_bind_eq_some, p0, p1, p2, UInt64.xor_assoc] at hin
-    obtain ⟨hg, rfl⟩ : _ ∧ _ := (by first | exact hin | exact ⟨(rfl : (0 : UInt64) = 0), hin⟩)
-    simp only [forall_const, Bool.false_eq_true, IsEmpty.forall_iff] at hfill0 hfill8
-    try simp (disch := first | rfl | decide) [lane_messageState, laneCell, laneLimb, withImmediate]
-      at hg
-    refine ⟨fun c ↦ ?_, fun l hl1 hl2 ↦ ?_, fun hn ↦ ?_⟩
-    · fin_cases c
-      all_goals
-        rw [rowCellsM_apply]
-        split_ifs with hc
-        · exact hskip _ hc
-        · first
-            | exact absurd rfl hc
-            | (refine E.ext_limbs ?_ ?_ <;> apply K.ext_lane <;>
-                simp (disch := first | rfl | decide | exact pow_ne_zero _ g_ne_zero) [rowCells,
-                  cellLanes, rowLimb, cellExtra, laneK, lane_set, lane_addStates, lane_messageState,
-                  laneCell, laneLimb, withImmediate, q0, q1, q2, q3, q4, inputWordK_table, hfill0,
-                  hfill8, limb_add, byteSwap_byteSwap, mul_mul_inv_cancel, UInt64.xor_assoc,
-                  UInt64.xor_comm, UInt64.xor_left_comm', UInt64.xor_self, UInt64.xor_cancel_left'] <;>
-                guard_bytes)
-    · interval_cases l <;> simp (disch := first | rfl | decide) [lane_set, lane_addStates,
-        lane_messageState, laneCell, laneLimb]
-    · first
-        | (simp at hn; done)
-        | (simp (disch := first | rfl | decide) [lane_set, p2] <;> guard_bytes)))
-
-private theorem cellsFromInput_0 (f : KeccakFlags)
-    (h : f.inputKey = (false, false, false, false, false, false, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_1 (f : KeccakFlags)
-    (h : f.inputKey = (false, true, false, false, false, false, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_2 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, false, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_3 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, false, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_4 (f : KeccakFlags)
-    (h : f.inputKey = (true, true, false, false, false, false, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_5 (f : KeccakFlags)
-    (h : f.inputKey = (false, false, false, false, false, false, false, true, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_6 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, true, false, false, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_7 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, true, false, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_8 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, true, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_9 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, false, true, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_10 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, true, false, false, false, false, false, true)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_11 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, true, false, false, false, true, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_12 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, true, false, false, false, true)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_13 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, false, false, false, false, true, false, false, true)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_14 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, true, false, false, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_15 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, true, false, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_16 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, true, false, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_17 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, false, true, false, false, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_18 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, true, false, false, false, false, false, true)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_19 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, true, false, false, false, true, false)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_20 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, true, false, false, false, true)) : CellsFromInput f := by
-  cells_from_input
-
-private theorem cellsFromInput_21 (f : KeccakFlags)
-    (h : f.inputKey = (true, false, true, false, false, false, true, false, false, true)) : CellsFromInput f := by
-  cells_from_input
+  interval_cases k <;> simp_all [byteOf_shiftLeft', byteOf_shiftRight', UInt8.xor_comm,
+    UInt8.xor_left_comm', UInt8.xor_self, UInt8.xor_cancel_left]))
 
 /-- **Cells that form an input are its row's cells**: when `keccakInput` forms `input` from the
-cells `cells` (a skipped cell `0`), the previous state `S` and a hinted value, each cell is
-`rowCellsM` of `input`, with the fill limb `fill0` the limb holding no lane (`0` under a stream
-write, which reads it zero), and `input`'s capacity is carried and a left node's lane `7` carries
-the previous piece. -/
-theorem rowCells_of_keccakInput (f : KeccakFlags) (cells : Fin 9 → E) (imm : K) (S : KeccakState)
-    (v : List UInt8) (input : KeccakState) (fill0 fill1 : K)
-    (hskip : ∀ c, f.skips c = true → cells c = 0)
-    (hfill0 : f.odd = true → (cells 0).limb 0 = fill0 + if f.sw.isSome then fill0 else 0)
-    (hfill8 : f.odd = false → (cells 8).limb 1 = fill0)
-    (h : keccakInput f cells imm S v = some input) :
-    (∀ c, cells c = rowCellsM f.toKeccakFlagBits input (prevWordK S)
-      (inputWordK input (keccakFlagWord f) fill1) fill0 imm c) ∧
-    (∀ l, 17 ≤ l → l < 25 → Keccak.lane input l = if f.cont then Keccak.lane S l else 0) ∧
-    (f.nodeL = true → Keccak.lane input 7 &&& 0xFFFF = Keccak.lane S 2 &&& 0xFFFF) := by
-  have hk := inputKey_mem (KeccakFlagBits.inputValid_of_valid f.valid)
-  simp only [inputKeys, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append,
-    List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at hk
-  rcases hk with h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' | h' |
-    h' | h' | h' | h' | h'
-  exacts [cellsFromInput_0 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_1 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_2 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_3 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_4 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_5 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_6 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_7 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_8 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_9 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_10 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_11 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_12 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_13 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_14 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_15 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_16 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_17 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_18 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_19 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_20 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h, cellsFromInput_21 f h' cells imm S v input fill0 fill1 hskip hfill0 hfill8 h]
+cells `cells`, each cell is `rowCells` of `input`, with the fill limb `fill` the limb holding no
+lane. -/
+theorem rowCells_of_keccakInput (f : KeccakFlags) (cells : Fin 17 → E) (input : KeccakState)
+    (fill fill1 : K) (hfill0 : f.odd = true → (cells 0).limb 0 = fill)
+    (hfill8 : f.odd = false → (cells 8).limb 1 = fill)
+    (hin : keccakInput f cells = some input) (c : Fin 17) :
+    cells c = rowCells f.toKeccakFlagBits input (inputWordK input (keccakFlagWord f) fill1) fill
+      c := by
+  have hvo := KeccakFlagBits.val_odd f.valid
+  generalize keccakFlagWord f = F
+  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
+  simp only at hvo hfill0 hfill8 ⊢
+  unfold keccakInput at hin
+  have e13 : Fin.natAdd 13 (0 : Fin 4) = (13 : Fin 17) := rfl
+  have e14 : Fin.natAdd 13 (1 : Fin 4) = (14 : Fin 17) := rfl
+  have e15 : Fin.natAdd 13 (2 : Fin 4) = (15 : Fin 17) := rfl
+  have e16 : Fin.natAdd 13 (3 : Fin 4) = (16 : Fin 17) := rfl
+  cases val
+  · simp only [Bool.false_eq_true, ↓reduceIte, Option.bind_eq_bind, guard_bind_eq_some,
+      Option.pure_def, Option.some.injEq] at hin
+    obtain ⟨hz, rfl⟩ := hin
+    have h13 := hz 0
+    have h14 := hz 1
+    have h15 := hz 2
+    have h16 := hz 3
+    rw [e13] at h13
+    rw [e14] at h14
+    rw [e15] at h15
+    rw [e16] at h16
+    clear hz
+    cases odd <;> fin_cases c
+    all_goals
+      refine E.ext_limbs ?_ ?_ <;> apply K.ext_lane <;>
+        simp (disch := decide) [rowCells, cellLanes, rowLimb, cellExtra, laneK,
+          lane_stateOfCells, laneCell, laneLimb, hfill0, hfill8, h13, h14, h15, h16, limb_zero]
+  · obtain rfl := hvo rfl
+    simp only [ite_true, Option.bind_eq_bind, guard_bind_eq_some, Option.pure_def,
+      Option.some.injEq, e13, e14, e15, e16] at hin
+    simp (disch := decide) only [lane_stateOfCells, laneCell, laneLimb] at hin
+    obtain ⟨hl, hg1, hinp⟩ := hin
+    have lane_in := fun (l : ℕ) ↦ (congrArg (Keccak.lane · l) hinp).symm
+    simp only [lane_set] at lane_in
+    have l5 := lane_in 5
+    have l6 := lane_in 6
+    have l7 := lane_in 7
+    have l8 := lane_in 8
+    have l9 := lane_in 9
+    simp at hl l5 l6 l7 l8 l9
+    have hrest : ∀ l, l < 25 → l < 5 ∨ 9 < l →
+        Keccak.lane input l = Keccak.lane (stateOfCells (fun c ↦ cells (c.castLE (by decide))) false) l :=
+      fun l hl h ↦ by
+        rw [lane_in l]
+        simp only [show l ≠ 5 by omega, show l ≠ 6 by omega, show l ≠ 7 by omega,
+          show l ≠ 8 by omega, show l ≠ 9 by omega, ↓reduceIte]
+    clear lane_in hinp
+    obtain ⟨h5, h6, h7, h8, h9⟩ := hl
+    have hg := And.intro h9 hg1
+    simp only [UInt64.eq_iff_bytes] at hg
+    fin_cases c
+    all_goals
+      refine E.ext_limbs ?_ ?_ <;> apply K.ext_lane <;>
+        simp (disch := first | decide | omega) [rowCells, slotValue, cellLanes, rowLimb, cellExtra,
+          laneK, hrest, l5, l6, l7, l8, l9, lane_stateOfCells, laneCell, laneLimb, hfill8,
+          limb_ofLimbs, inputWordK_table, h5, h6, h7, h8]
+    all_goals guard_bytes
+
+/-! ## The cells a row writes -/
+
+/-- Whether a row with the flags `f` writes cell `c` from `[o_out]`: the first always, the second
+under `outTwo` or `outAll`, the rest under `outAll`. -/
+def KeccakFlagBits.writes (f : KeccakFlagBits) (c : Fin 13) : Bool :=
+  c.val == 0 || (c.val == 1 && (f.outTwo || f.outAll)) || f.outAll
+
+/-- A row writes its first `written` cells. -/
+theorem KeccakFlagBits.writes_iff (f : KeccakFlagBits) (c : Fin 13) :
+    f.writes c = true ↔ c.val < f.written := by
+  obtain ⟨c, hc⟩ := c
+  cases ho : f.outTwo <;> cases ha : f.outAll <;>
+    simp [KeccakFlagBits.writes, KeccakFlagBits.written, ho, ha] <;> omega
+
+/-- The four limbs a placed write at byte `2·pc` writes to `[o_out]` and `[g · o_out]`, from the
+output words `O`, the input words `W` (`fill1`'s low bytes) and the fill limbs
+(`keccakPlaceLimb`). -/
+def placeLimbs (O W : ℕ → K) (fill0 fill1 : K) : ℕ → Vector K 4
+  | 0 => #v[O 0, O 1, O 25 + fill1 + W (iwFillLo + 0), fill0]
+  | 1 => #v[O 28 + W (iwFillLo + 0), O 31, O 34 + fill1 + W (iwFillLo + 1), fill0]
+  | 2 => #v[O 27 + W (iwFillLo + 1), O 30, O 33 + fill1 + W (iwFillLo + 2), fill0]
+  | 3 => #v[O 26 + W (iwFillLo + 2), O 29, O 32, fill0]
+  | 4 => #v[fill0, O 0, O 1, O 25 + fill1 + W (iwFillLo + 0)]
+  | 5 => #v[fill0, O 28 + W (iwFillLo + 0), O 31, O 34 + fill1 + W (iwFillLo + 1)]
+  | 6 => #v[fill0, O 27 + W (iwFillLo + 1), O 30, O 33 + fill1 + W (iwFillLo + 2)]
+  | 7 => #v[fill0, O 26 + W (iwFillLo + 2), O 29, O 32]
+  | _ => #v[0, 0, 0, 0]
+
+/-- The limb of a written cell holding output lane `l?`, zero where it holds no lane. -/
+def outLimb (O : ℕ → K) : Option ℕ → K
+  | some l => O l
+  | none => 0
+
+/-- **The cell a row writes at `g^c · o_out`** under the flags `f`, from its output words `O`, its
+input words `W` and its fill limbs (`flushesKeccak`): the output's lanes in the layout `outOdd`,
+the first two cells a placed write's limbs under `place`. -/
+def writeCell (f : KeccakFlagBits) (O W : ℕ → K) (fill0 fill1 : K) (c : Fin 13) : E :=
+  let lo := outLimb O (cellLanes f.outOdd c).1
+  let hi := outLimb O (cellLanes f.outOdd c).2
+  match f.place, c.val with
+  | some pc, 0 => E.ofLimbs (placeLimbs O W fill0 fill1 pc)[0] (placeLimbs O W fill0 fill1 pc)[1]
+  | some pc, 1 => E.ofLimbs (placeLimbs O W fill0 fill1 pc)[2] (placeLimbs O W fill0 fill1 pc)[3]
+  | _, _ => E.ofLimbs lo hi
+
+/-- **The state's cells, written without a placed write**: the output's cells in the layout
+`outOdd`. -/
+theorem writeCell_state (f : KeccakFlagBits) (S : KeccakState) (W : ℕ → K) (fill0 fill1 : K)
+    (hp : f.place = none) (c : Fin 13) :
+    writeCell f (outputWordK S) W fill0 fill1 c = cellsOfState S f.outOdd c := by
+  unfold writeCell
+  rw [hp]
+  cases f.outOdd <;> fin_cases c <;>
+    simp [cellsOfState, cellLanes, outLimb, outputWordK_lane, laneK]
+
+/-- **A placed write's cells hold the output's value at its byte**: the two cells a row writes
+under `place` (`placeLimbs`), of the output's words and the fill limbs, put the output's `18`
+bytes at bytes `2·pc` to `2·pc + 17` (`placedBytes`). -/
+theorem placedBytes_writeCell (f : KeccakFlagBits) (S L : KeccakState) (F fill0 fill1 : K)
+    {pc : Fin 8} (hp : f.place = some pc) :
+    placedBytes pc (writeCell f (outputWordK S) (inputWordK L F fill1) fill0 fill1 0)
+      (writeCell f (outputWordK S) (inputWordK L F fill1) fill0 fill1 1) =
+      outputValue S := by
+  unfold writeCell
+  rw [hp]
+  clear hp
+  obtain ⟨f0, f1, f2⟩ := inputWordK_fills L F fill1
+  have o0 := outputWordK_lane S (w := 0) (by decide)
+  have o1 := outputWordK_lane S (w := 1) (by decide)
+  have o25 := outputWordK_piece S
+  have o26 : outputWordK S 26 = K.ofLane (valueWindow (outputValue S) (-6)) := by
+    rw [show (26 : ℕ) = windowWord (-6) by decide]; exact outputWordK_window S (by decide)
+  have o27 : outputWordK S 27 = K.ofLane (valueWindow (outputValue S) (-4)) := by
+    rw [show (27 : ℕ) = windowWord (-4) by decide]; exact outputWordK_window S (by decide)
+  have o28 : outputWordK S 28 = K.ofLane (valueWindow (outputValue S) (-2)) := by
+    rw [show (28 : ℕ) = windowWord (-2) by decide]; exact outputWordK_window S (by decide)
+  have o29 : outputWordK S 29 = K.ofLane (valueWindow (outputValue S) 2) := by
+    rw [show (29 : ℕ) = windowWord 2 by decide]; exact outputWordK_window S (by decide)
+  have o30 : outputWordK S 30 = K.ofLane (valueWindow (outputValue S) 4) := by
+    rw [show (30 : ℕ) = windowWord 4 by decide]; exact outputWordK_window S (by decide)
+  have o31 : outputWordK S 31 = K.ofLane (valueWindow (outputValue S) 6) := by
+    rw [show (31 : ℕ) = windowWord 6 by decide]; exact outputWordK_window S (by decide)
+  have o32 : outputWordK S 32 = K.ofLane (valueWindow (outputValue S) 10) := by
+    rw [show (32 : ℕ) = windowWord 10 by decide]; exact outputWordK_window S (by decide)
+  have o33 : outputWordK S 33 = K.ofLane (valueWindow (outputValue S) 12) := by
+    rw [show (33 : ℕ) = windowWord 12 by decide]; exact outputWordK_window S (by decide)
+  have o34 : outputWordK S 34 = K.ofLane (valueWindow (outputValue S) 14) := by
+    rw [show (34 : ℕ) = windowWord 14 by decide]; exact outputWordK_window S (by decide)
+  have hval : outputValue S = (List.range 18).map fun i ↦ byteOf (Keccak.lane S (i / 8)) (i % 8) := by
+    apply List.ext_getElem (by simp [outputValue, Protocol.KeccakHash.wordBytes])
+    intro i h1 h2
+    rw [← List.getD_eq_getElem _ 0 h1, outputValue_getD S (by simpa using h2)]
+    simp
+  rw [hval]
+  simp only [placedBytes, E.toBytes, K.toBytes, wordBytes_eq_map]
+  fin_cases pc <;>
+    simp [placeLimbs, f0, f1, f2, o0, o1, o25, o26, o27, o28, o29, o30, o31, o32, o33, o34, laneK,
+      List.range_succ, byteOf_valueWindow, outputValue_getElem?_getD, UInt8.xor_assoc,
+      UInt8.xor_self, UInt8.xor_zero]
 
 /-! ## Reading the cells -/
 
-/-- **Reading the nine cells** at `fp · offset c`, those `skip` names `0` and not read, succeeds
-with `f` exactly when each read cell reads its value and each skipped one is `0`. -/
-theorem readMessage_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 9 → K)
-    (skip : Fin 9 → Bool) (f : Fin 9 → E) :
-    readMessage read fp offset skip = some f ↔
-      ∀ c, if skip c then f c = 0 else read (fp * offset c) = some (f c) := by
-  have key : ∀ (R : Fin 9 → Option E) (cs : List (Fin 9)) (f : Fin 9 → E),
-      cs.foldr (fun c (acc : Option (Fin 9 → E)) ↦ (do
-          let v ← R c
+/-- **Reading the seventeen cells** at `fp · offset c` succeeds with `f` exactly when each cell
+reads its value. -/
+theorem readCells_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 17 → K)
+    (f : Fin 17 → E) :
+    readCells read fp offset = some f ↔ ∀ c, read (fp * offset c) = some (f c) := by
+  have key : ∀ (cs : List (Fin 17)) (f : Fin 17 → E),
+      cs.foldr (fun c (acc : Option (Fin 17 → E)) ↦ (do
+          let v ← read (fp * offset c)
           let rest ← acc
-          pure fun c' ↦ if c' = c then v else rest c' : Option (Fin 9 → E)))
+          pure fun c' ↦ if c' = c then v else rest c' : Option (Fin 17 → E)))
           (some fun _ ↦ 0) = some f ↔
-        (∀ c ∈ cs, R c = some (f c)) ∧ ∀ c, c ∉ cs → f c = 0 := by
-    intro R cs
+        (∀ c ∈ cs, read (fp * offset c) = some (f c)) ∧ ∀ c, c ∉ cs → f c = 0 := by
+    intro cs
     induction cs with
     | nil =>
       intro f
@@ -886,10 +621,10 @@ theorem readMessage_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 9
           exact hg2 c' fun h ↦ hc' (List.mem_cons_of_mem _ h)
       · rintro ⟨h1, h2⟩
         have hv := h1 c List.mem_cons_self
-        have hrest : cs.foldr (fun c (acc : Option (Fin 9 → E)) ↦ (do
-            let v ← R c
+        have hrest : cs.foldr (fun c (acc : Option (Fin 17 → E)) ↦ (do
+            let v ← read (fp * offset c)
             let rest ← acc
-            pure fun c' ↦ if c' = c then v else rest c' : Option (Fin 9 → E)))
+            pure fun c' ↦ if c' = c then v else rest c' : Option (Fin 17 → E)))
             (some fun _ ↦ 0) = some (fun c' ↦ if c' ∈ cs then f c' else 0) := by
           refine (ih _).mpr ⟨fun c' hc' ↦ ?_, fun c' hc' ↦ ?_⟩
           · simp only [hc', ↓reduceIte]; exact h1 c' (List.mem_cons_of_mem _ hc')
@@ -903,21 +638,9 @@ theorem readMessage_eq_some_iff (read : K → Option E) (fp : K) (offset : Fin 9
           · simp [hcc, hm]
           · simp only [hcc, hm, ↓reduceIte]
             exact (h2 c' (by simp [hcc, hm])).symm
-  have e : readMessage read fp offset skip = (List.finRange 9).foldr
-      (fun c (acc : Option (Fin 9 → E)) ↦ (do
-        let v ← (if skip c then pure 0 else read (fp * offset c) : Option E)
-        let rest ← acc
-        pure fun c' ↦ if c' = c then v else rest c' : Option (Fin 9 → E))) (some fun _ ↦ 0) := by
-    unfold readMessage
-    congr 1
-    funext c acc
-    cases skip c <;> rfl
-  rw [e]
-  refine (key (fun c ↦ if skip c then pure 0 else read (fp * offset c)) (List.finRange 9) f).trans
-    ?_
-  simp only [List.mem_finRange, forall_const, not_true_eq_false, IsEmpty.forall_iff, and_true]
-  refine forall_congr' fun c ↦ ?_
-  cases skip c <;> simp [eq_comm]
+  unfold readCells
+  refine (key (List.finRange 17) f).trans ?_
+  simp
 
 /-! ## Segments of the permutation -/
 

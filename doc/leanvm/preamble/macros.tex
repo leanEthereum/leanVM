@@ -52,16 +52,13 @@
 \newcommand{\ain}{a_{\mathrm{in}}}             % the bits entering chi, in the one-layer example
 \newcommand{\aout}{a_{\mathrm{out}}}           % and those leaving it
 \newcommand{\kin}[1]{\mathsf{in}_{#1}}        % the KECCAK table's input lane #1, slot #1 of \qkeccak
-\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (lane #1, the piece at 25, a value window above), a virtual column
-\newcommand{\kprev}[1]{\mathsf{prev}_{#1}}    % the previous row's word #1, a virtual column [KECCAK_PREV]
+\newcommand{\kout}[1]{\mathsf{out}_{#1}}      % the KECCAK table's output word #1 (lane #1, the value window W_16 at 25, value windows above), a virtual column
 \newcommand{\kinw}[1]{\mathsf{iw}_{#1}}       % the KECCAK table's input word #1, a virtual column [KECCAK_INW]
 \newcommand{\kwin}[1]{\mathsf{W}_{#1}}        % a value window: bytes #1 to #1 + 7 of an 18-byte value [window_word]
-\newcommand{\kpiece}{\mathsf{piece}}          % a state's bytes 16 and 17, the low 16 bits of its lane 2 [piece]
-\newcommand{\bswap}{\mathsf{bswap}}           % a 64-bit word's bytes reversed: an address lane read big endian [Usw, Vsw]
+\newcommand{\kiwin}[1]{\mathsf{I}_{#1}}       % an input window: bytes #1 to #1 + 7 of a KECCAK input [value_word]
 \newcommand{\kflag}[1]{\mathit{#1}}           % a KECCAK flag, a bit of the flag word F
 \newcommand{\kmix}{\gamma}                    % the batching challenge of the reduction's opening [gamma]
 \newcommand{\kmid}[1]{\mathsf{mid}_{#1}}      % segment 0's output lane #1, as a word (the middle state)
-\newcommand{\ksucc}{\mathsf{next}}            % the successor multilinear [next_eval]
 
 % ---------- VM ----------
 \newcommand{\loc}[1]{\mem[\fp\cdot #1]}

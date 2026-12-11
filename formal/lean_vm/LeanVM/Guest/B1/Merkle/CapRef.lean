@@ -8,8 +8,8 @@ module
 
 public import LeanVM.Guest.Ref.Verified
 public import LeanVM.Guest.B1.Merkle.Meaning
-import Mathlib.Tactic.Ring
 import LeanVM.Guest.Ref.Keccak
+import Mathlib.Tactic.Ring
 
 /-!
 # `verify_merkle_cap`, from its source
@@ -19,7 +19,7 @@ by line (`LeanVM.Guest.Ref.Lang`): the `Const` depth a Lean argument, each `unro
 each `if const` an `if`, the frame run `runs` and the flags read the names of `CapName`. The
 size of `runs` (the `StackBuf` chosen per depth) is not read: a cell is a name, and a run's size
 constrains nothing.
-`capRef_sem` is its relation at every depth (`MeaningVerifyMerkleCapR`), bundled as `capVerified`; `B1/Merkle/CapLinks.lean`
+`capRef_sem` is its meaning at every depth, bundled as `capVerified`; `B1/Merkle/CapLinks.lean`
 ties the deployed specializations to it.
 -/
 
@@ -84,21 +84,14 @@ def capVal (cap flags : E) (cell fl : ℕ → E) : CapName → E
   | .runs i | .root i => cell (i + 2)
   | .flag k => fl k
 
-/-- A hash's cells renamed by equal indices. -/
-private theorem hashesPairR_idx {rd : Reader} (F : ℕ → E) {a b c d e f a' b' c' d' e' f' : ℕ}
-    (h : HashesPairR rd (F a) (F b) (F c) (F d) (F e) (F f)) (h1 : a = a') (h2 : b = b') (h3 : c = c')
-    (h4 : d = d') (h5 : e = e') (h6 : f = f') :
-    HashesPairR rd (F a') (F b') (F c') (F d') (F e') (F f') := by
-  subst h1 h2 h3 h4 h5 h6; exact h
-
-/-- **`verify_merkle_cap`'s reference function is its relation**, at every depth. -/
+/-- **`verify_merkle_cap`'s reference function is its meaning**, at every depth. -/
 theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
-    (capRef D).Sem rd args rets ↔ MeaningVerifyMerkleCapR D rd args rets := by
+    (capRef D).Sem rd args rets ↔ MeaningVerifyMerkleCap D rd args rets := by
   have h4 : 2 ^ (D + 2) = 4 * 2 ^ D := by rw [pow_add]; ring
   constructor
   · rintro ⟨ρ, rfl, hb, rfl⟩
-    show MeaningVerifyMerkleCapR D rd [ρ .cap, ρ .flags] _
-    rw [MeaningVerifyMerkleCapR, MeaningCapWith]
+    show MeaningVerifyMerkleCap D rd [ρ .cap, ρ .flags] _
+    rw [MeaningVerifyMerkleCap]
     by_cases hD : D = 0
     · subst hD
       obtain ⟨h2, h3, -⟩ := hb
@@ -106,7 +99,7 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
         fun k _ hk ↦ by omega, fun k _ hk ↦ by omega, rfl⟩
       obtain rfl | rfl : k = 2 ∨ k = 3 := by omega
       exacts [h2, h3]
-    · simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, and_true] at hb
+    · simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, Ref.hash2_iff, and_true] at hb
       obtain ⟨hA, hB⟩ := hb
       refine ⟨fun k ↦ ρ (.runs (k - 2)), fun k ↦ ρ (.flag k), fun k h2 hk ↦ ?_, fun k h2 hk ↦ ?_,
         fun k h1 hk hf ↦ ?_, fun k h2 hk hf ↦ ?_, by simp [capRef, hD, Tm.eval]⟩
@@ -121,11 +114,9 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
       · have := hB k h1 hk
         by_cases e : k = 1
         · rw [ite_pos' e] at this
-          exact hashesPairR_idx (fun i ↦ ρ (.runs i)) this (by omega) (by omega) (by omega) (by omega)
-            (by omega) (by omega)
+          convert this using 3 <;> omega
         · rw [ite_neg' e] at this
-          exact hashesPairR_idx (fun i ↦ ρ (.runs i)) (this.2.2.2 (hf.resolve_left e)) (by omega)
-            (by omega) (by omega) (by omega) (by omega) (by omega)
+          convert this.2.2.2 (hf.resolve_left e) using 3 <;> omega
       · have := hB k (by omega) hk
         rw [ite_neg' (by omega), word_zero] at this
         exact this.2.2.1 hf
@@ -133,14 +124,14 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
     obtain ⟨cap, flags, rfl⟩ : ∃ cap flags, args = [cap, flags] := by
       match args, hm with
       | [a, b], _ => exact ⟨a, b, rfl⟩
-    rw [MeaningVerifyMerkleCapR, MeaningCapWith] at hm
+    rw [MeaningVerifyMerkleCap] at hm
     obtain ⟨cell, fl, hcell, hfl, hhash, hpin, rfl⟩ := hm
     by_cases hD : D = 0
     · subst hD
       exact ⟨capVal cap flags cell fl, rfl,
         ⟨hcell 2 le_rfl (by norm_num), hcell 3 (by norm_num) (by norm_num), trivial⟩, rfl⟩
     · refine ⟨capVal cap flags cell fl, rfl, ?_, by simp [capRef, hD, Tm.eval, capVal]⟩
-      simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, and_true,
+      simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, Ref.hash2_iff, and_true,
         capVal]
       refine ⟨fun n h1 h2 ↦ ⟨?_, ?_⟩, fun n h1 h2 ↦ ?_⟩
       · rw [show 2 * (n - 1) + 2 = 2 * n by omega]
@@ -149,26 +140,14 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
         exact hcell _ (by omega) (by omega)
       · by_cases e : n = 1
         · rw [ite_pos' e]
-          exact hashesPairR_idx cell (hhash n h1 h2 (.inl e)) (by omega) (by omega) (by omega)
-            (by omega) (by omega) (by omega)
+          convert hhash n h1 h2 (.inl e) using 2 <;> omega
         · rw [ite_neg' e]
           refine ⟨(hfl n (by omega) h2).1, (hfl n (by omega) h2).2, fun h0 ↦ ?_, fun hne ↦ ?_⟩
           · simpa only [word_zero] using hpin n (by omega) h2 h0
-          · exact hashesPairR_idx cell (hhash n h1 h2 (.inr hne)) (by omega) (by omega) (by omega)
-              (by omega) (by omega) (by omega)
+          · convert hhash n h1 h2 (.inr hne) using 2 <;> omega
 
 /-- `verify_merkle_cap`, verified at every cap depth. -/
-def capVerified : Verified ℕ CapName := ⟨capRef, MeaningVerifyMerkleCapR, capRef_sem⟩
-
-/-- **A table reader's relation is the meaning**: its `KECCAK`s hash. -/
-theorem MeaningVerifyMerkleCapR.sound {D : ℕ} {rd : Reader} (hf : rd.free = false) {args rets : List E}
-    (h : MeaningVerifyMerkleCapR D rd args rets) : MeaningVerifyMerkleCap D rd args rets :=
-  MeaningCapWith.mono (fun _ _ _ _ _ _ ↦ hash2_pair hf) h
-
-/-- **The meaning is a free reader's relation**: its `KECCAK`s hold of any words. -/
-theorem MeaningVerifyMerkleCap.toR {D : ℕ} {rd : Reader} (hf : rd.free = true) {args rets : List E}
-    (h : MeaningVerifyMerkleCap D rd args rets) : MeaningVerifyMerkleCapR D rd args rets :=
-  MeaningCapWith.mono (fun _ _ _ _ _ _ _ ↦ ⟨0, by simp [hash2Msgs], by simp, Or.inl hf⟩) h
+def capVerified : Verified ℕ CapName := ⟨capRef, MeaningVerifyMerkleCap, capRef_sem⟩
 
 end
 end LeanVM.Guest.B1

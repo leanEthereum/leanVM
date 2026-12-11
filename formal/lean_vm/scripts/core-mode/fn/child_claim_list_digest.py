@@ -15,19 +15,19 @@ COUNT_OM = {'child_claim_list_digest': ('VsCountData', 1)}
 
 
 # each walk's loops in the order `_lists` gives them, by their numbers (the core IR's order, `claim_list_digest`'s)
-_LOOPS = (1, 2, 0)
+_LOOPS = (0, 1)
 
 
 def _lists():
-    """Its walks' loops (`child_claim_list_any`'s and `child_claim_list_mono`'s, each per `CLAIM_BIG` claims after the
-    first, per `CLAIM_GROUP` after the big ones, per `CLAIM_GROUP` after the first), and their last digests by the
-    claims left and freshness, `child_claim_list_last__L{k}_L{f}` at `17 f + k`."""
+    """Its walks' loops (`child_claim_list_any`'s and `child_claim_list_mono`'s, each per `CLAIM_BIG` claims, per
+    `CLAIM_GROUP` after the big ones), and their last digests by the claims left, `child_claim_list_last__L{k}` at
+    `k`."""
     import fnrules, vscount
     L, group = vscount.L, fnrules.guest_const('CLAIM_GROUP')
     lp = ([L('child_claim_list_any_loop%d' % i) for i in _LOOPS]
           + [L('child_claim_list_mono_loop%d' % i) for i in _LOOPS])
-    return (lp, ['child_claim_list_last__L%d_L%d' % (k, f) for f in range(2) for k in range(group)],
-            ['child_claim_list_mono_last__L%d_L%d' % (k, f) for f in range(2) for k in range(group)])
+    return (lp, ['child_claim_list_last__L%d' % k for k in range(group)],
+            ['child_claim_list_mono_last__L%d' % k for k in range(group)])
 
 
 def cc_aff(C, k):
@@ -42,9 +42,9 @@ def cc_aff(C, k):
     om = C.om[k]
     ccA = (om[L('child_claim_list_digest')] + C.stat(k, 'list_split')
            + max(om[L('child_claim_list_any')], om[L('child_claim_list_mono')])
-           + (big // group - 1) * max(C.loop(k, lp[i]) for i in (1, 2, 4, 5))
+           + (big // group - 1) * max(C.loop(k, lp[1]), C.loop(k, lp[3]))
            + max(max(C.stat(k, n) for n in ccl), max(C.stat(k, n) for n in ccm)))
-    return ccA, -(-max(C.loop(k, lp[0]), C.loop(k, lp[3])) // big)
+    return ccA, -(-max(C.loop(k, lp[0]), C.loop(k, lp[2])) // big)
 
 
 def count_parts(g, OPS):
@@ -55,18 +55,18 @@ def count_parts(g, OPS):
     lp, ccl, ccm = _lists()
     return [
         dict(mod='VsCountData', key=1,
-             names=['/-- The core indices of `child_claim_list_last__L{k}_L{f}` at `%d f + k`. -/\ndef cclJ : List ℕ := %s\n'
-                    % (group, lst(g.by[n] for n in ccl)),
-                    '/-- The core indices of `child_claim_list_mono_last__L{k}_L{f}` at `%d f + k`. -/\ndef ccmJ : List ℕ := %s\n'
-                    % (group, lst(g.by[n] for n in ccm)),
+             names=['/-- The core indices of `child_claim_list_last__L{k}` at `k`. -/\ndef cclJ : List ℕ := %s\n'
+                    % lst(g.by[n] for n in ccl),
+                    '/-- The core indices of `child_claim_list_mono_last__L{k}` at `k`. -/\ndef ccmJ : List ℕ := %s\n'
+                    % lst(g.by[n] for n in ccm),
                     '/-- The core index of `list_split`. -/\ndef lsJ : ℕ := %d\n' % g.by['list_split'],
-                    '/-- The children\'s claim lists\' loops: `child_claim_list_any`\'s per `%d` and twice per `%d` claims, '
+                    '/-- The children\'s claim lists\' loops: `child_claim_list_any`\'s per `%d` and per `%d` claims, '
                     '`child_claim_list_mono`\'s. -/\ndef ccLpNames : List FnId := %s\n'
                     % (big, group, fnrules.fn_ids(lp)),
                     '/-- Their core indices. -/\ndef ccLpJ : List ℕ := %s\n' % lst(g.by[n] for n in lp)],
-             tables=[opdefl(OPS, 'kcCclT', '`child_claim_list_last__L{k}_L{f}`\'s instructions, at `%d f + k`.' % group,
+             tables=[opdefl(OPS, 'kcCclT', '`child_claim_list_last__L{k}`\'s instructions, at `k`.',
                             lambda k: [C.stat(k, n) for n in ccl]),
-                     opdefl(OPS, 'kcCcmT', '`child_claim_list_mono_last__L{k}_L{f}`\'s instructions, at `%d f + k`.' % group,
+                     opdefl(OPS, 'kcCcmT', '`child_claim_list_mono_last__L{k}`\'s instructions, at `k`.',
                             lambda k: [C.stat(k, n) for n in ccm]),
                      opdef(OPS, 'kcLs', '`list_split`\'s instructions.', lambda k: C.stat(k, 'list_split')),
                      opdefl(OPS, 'kcCcLpT', 'The instructions of `ccLpNames` per iteration.',
@@ -98,11 +98,10 @@ def deployed_value(W, name):
     if name == 'ccC':
         return (fs(L('child_claim_list_digest')) + fnrules.guest_const('MONO_REC') + W.SB('list_split')
                 + max(fs(L('child_claim_list_any')), fs(L('child_claim_list_mono')))
-                + sum(2 * max(fs(lp[i]), fs(lp[i + 3])) for i in range(3)) + max(W.v('ccl'), W.v('ccm')))
+                + sum(2 * max(fs(lp[i]), fs(lp[i + 2])) for i in range(2)) + max(W.v('ccl'), W.v('ccm')))
     if name == 'ccS':
         big, group = fnrules.guest_const('CLAIM_BIG'), fnrules.guest_const('CLAIM_GROUP')
-        return (1 + -(-max(fs(lp[0]), fs(lp[3])) // big)
-                + max(-(-max(fs(lp[1]), fs(lp[4])) // group), -(-max(fs(lp[2]), fs(lp[5])) // group)))
+        return (1 + -(-max(fs(lp[0]), fs(lp[2])) // big) + -(-max(fs(lp[1]), fs(lp[3])) // group))
     return None
 
 

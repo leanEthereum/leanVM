@@ -66,8 +66,8 @@ def stStep (rem : Bool) : ℕ := if rem then 2 else 16
 
 /-- The loop's arguments at the layer's call, the layer's values from `o`. -/
 def stArgs (o : ℕ) (rem : Bool) : List V :=
-  if rem then [.n (o + 675), .n (valf% «keccak_layer» "rem_g"), .n (o + 664), .n (o + 668), .n (valf% «keccak_layer» "tabs"), .n (o + 672)]
-  else [.n (o + 663), .n (valf% «keccak_layer» "step_g"), .n (o + 658), .n (o + 656), .n (o + 657), .n (valf% «keccak_layer» "tabs")]
+  if rem then [.n (o + 803), .n (valf% «keccak_layer» "rem_g"), .n (o + 792), .n (o + 796), .n (valf% «keccak_layer» "tabs"), .n (o + 800)]
+  else [.n (o + 791), .n (valf% «keccak_layer» "step_g"), .n (o + 785), .n (o + 783), .n (o + 784), .n (valf% «keccak_layer» "tabs")]
 
 /-- The layer's index. -/
 def layIdx (first : ℕ) : ℕ := if first = 1 then fn_idx% «keccak_layer__L1» else fn_idx% «keccak_layer__L0»
@@ -135,17 +135,15 @@ theorem stLoop_next {first : ℕ} (hf : first < 2) (rem : Bool) {x hg rec a3 a4 
     cases rem
     · simp only [stLoop, Bool.false_eq_true, ↓reduceIte] at hd
       obtain ⟨fn, hfn, hb, hp⟩ := find_pack8 hf
-      obtain ⟨⟨t, cur', cl, rs, ms, chs, cl', t', h0', -, -, -, -, -, h1'⟩, -⟩ :=
+      obtain ⟨⟨t, cur', cl, rs, ms, h0', -, -, -, -, h1, -⟩, -⟩ :=
         pack8_step hfn hb hp d x hg rec a3 a4 a5 hd
       have e : cur' = cur := loadHolds_unique h0'.2.1 h0
-      have h1 := h1'.2.1
       rw [hx, loadHolds_rec_succ, e] at h1
       exact h1
     · simp only [stLoop, ↓reduceIte] at hd
       obtain ⟨fn, hfn, hb, hp⟩ := find_packRem hf
-      obtain ⟨t, cur', cl, r, g1, g2, ch, d', t', h0', -, -, -, -, h1'⟩ := (packRem_step hfn hb hp d x hg rec a3 a4 a5 hd).1
+      obtain ⟨t, cur', cl, rs, ms, h0', -, -, -, -, h1, -⟩ := (packRem_step hfn hb hp d x hg rec a3 a4 a5 hd).1
       have e : cur' = cur := loadHolds_unique h0'.2.1 h0
-      have h1 := h1'.2.1
       rw [hx, loadHolds_rec_succ, e] at h1
       exact h1
 
@@ -184,26 +182,26 @@ theorem packSetupT_noRet {first : ℕ} (hf : first < 2) : Stmt.noRetList (packSe
 eight-round loop's call, the remainder loop's record, the counters' `1`. -/
 theorem layer_setup {first : ℕ} (hf : first < 2) {C : CallRel} {σ : Val} {kret : List E → Prop}
     {body : List Stmt} (hbd : body = layerT first) (h : Stmt.HoldsList C rd σ body False kret) :
-    LoadHolds rd (σ (.n (layOff first + 658))) krCap (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 48) ∧
-      (1 + σ (.n (valf% «keccak_layer» "step_g")) ≠ 0 → C (packLoopName first) [1, σ (.n (valf% «keccak_layer» "step_g")), σ (.n (layOff first + 658)),
-        σ (.n (layOff first + 656)), σ (.n (layOff first + 657)), σ (.n (valf% «keccak_layer» "tabs"))] []) ∧
-      σ (.n (layOff first + 664)) = σ (.n (layOff first + 658)) * σ (.n (valf% «keccak_layer» "step_g")) ∧
-      σ (.n (layOff first + 663)) = 1 ∧ σ (.n (layOff first + 675)) = 1 := by
+    LoadHolds rd (σ (.n (layOff first + 785))) krCap (σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ 48) ∧
+      (1 + σ (.n (valf% «keccak_layer» "step_g")) ≠ 0 → C (packLoopName first) [1, σ (.n (valf% «keccak_layer» "step_g")), σ (.n (layOff first + 785)),
+        σ (.n (layOff first + 783)), σ (.n (layOff first + 784)), σ (.n (valf% «keccak_layer» "tabs"))] []) ∧
+      σ (.n (layOff first + 792)) = σ (.n (layOff first + 785)) * σ (.n (valf% «keccak_layer» "step_g")) ∧
+      σ (.n (layOff first + 791)) = 1 ∧ σ (.n (layOff first + 803)) = 1 := by
   rw [hbd, layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
   replace h := h.2
   rw [holdsList_append] at h
   obtain ⟨ha, -⟩ := holdsList_mem (packSetupT_noRet hf) h
-  obtain ⟨-, hrec0, -, hloopC, e664, -, -, -⟩ := packSetupT_holds h
-  have e663 := ha (.const (.n (layOff first + 663)) (word 1 0)) (by simp [packSetupT])
-  have e675 := ha (.const (.n (layOff first + 675)) (word 1 0)) (by simp [packSetupT])
-  simp only [Atom.Holds] at e663 e675
-  exact ⟨hrec0.2.1, hloopC, e664, by rw [e663, word_one], by rw [e675, word_one]⟩
+  obtain ⟨-, hrec0, -, -, hloopC, e792, -, -, -⟩ := packSetupT_holds h
+  have e791 := ha (.const (.n (layOff first + 791)) (word 1 0)) (by simp [packSetupT])
+  have e803 := ha (.const (.n (layOff first + 803)) (word 1 0)) (by simp [packSetupT])
+  simp only [Atom.Holds] at e791 e803
+  exact ⟨hrec0.2.1, hloopC, e792, by rw [e791, word_one], by rw [e803, word_one]⟩
 
 /-! ## Down the honest tree -/
 
 /-- **A loop's cursor passes down from the layer, and from one iteration to the next.** -/
 theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
-    Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (LoopQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (LoopQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ hhdr hname hval hph hQI
     f σ bufs kids hJt first hf rem hfL
   have hct : c.taken = true := by
@@ -270,7 +268,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     obtain ⟨p, y, e7, hy, h9, h10, hroom⟩ := hLay r hr I hI _ σI bufsI kidsI hIt first hf rfl
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
     obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hfI
-    obtain ⟨hrec0, hloopC, e664, e663, e675⟩ := layer_setup hf hbL hb
+    obtain ⟨hrec0, hloopC, e792, e791, e803⟩ := layer_setup hf hbL hb
     have hhd : J.hdr.2 = ofK (addressOfIndex I.fp) := by rw [hhdr, hH]
     rw [hargs] at hpar
     have hd : y / krStep < 32 ∧ y % krStep < 32 ∧ 16 * (y / krStep) + 2 * (y % krStep) = 2 * y := by
@@ -279,9 +277,9 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     · simp only [stArgs, loopParams, Bool.false_eq_true, ↓reduceIte, List.map_cons, List.map_nil,
         List.cons.injEq] at hpar
       obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
-      refine ⟨I.fp, 0, y / krStep, p + 48, hhd, hlt13, by rw [p0, e663, pow_zero], by rw [p1, h9],
+      refine ⟨I.fp, 0, y / krStep, p + 48, hhd, hlt13, by rw [p0, e791, pow_zero], by rw [p1, h9],
         Nat.zero_le _, by omega, ?_, ?_⟩
-      · rw [p2, p0, e663, mul_one, hm13]
+      · rw [p2, p0, e791, mul_one, hm13]
         rw [e7, mul_assoc, ← pow_add] at hrec0
         exact hrec0
       · simp only [stStep, Bool.false_eq_true, ↓reduceIte]
@@ -289,9 +287,9 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     · simp only [stArgs, loopParams, ↓reduceIte, List.map_cons, List.map_nil, List.cons.injEq] at hpar
       obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
       have hP := pack_cur hf hd.1 h9 (fun hne ↦ Res.KidRel.rel (hloopC hne)) hrec0 _ le_rfl
-      refine ⟨I.fp, 0, y % krStep, p + 48 + 16 * (y / krStep), hhd, hlt13, by rw [p0, e675, pow_zero],
+      refine ⟨I.fp, 0, y % krStep, p + 48 + 16 * (y / krStep), hhd, hlt13, by rw [p0, e803, pow_zero],
         by rw [p1, h10], Nat.zero_le _, by omega, ?_, ?_⟩
-      · rw [p2, p0, e675, mul_one, e664, h9, hm13]
+      · rw [p2, p0, e803, mul_one, e792, h9, hm13]
         rw [e7, mul_assoc, mul_assoc, ← pow_add, ← pow_add, ← Nat.add_assoc] at hP
         exact hP
       · simp only [stStep, ↓reduceIte]

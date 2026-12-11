@@ -50,8 +50,7 @@ def sphincsX64ElfSpecFor (mode : WrapperMode) : X64ElfSpec where
       [ (Wrapper.Bool.entryLabel, Wrapper.Bool.code),
         (Wrapper.Checked.entryLabel, Wrapper.Checked.code) ]
   rodataSecs :=
-    [ (NativeRustcX64.roundConstantsLabel, roundConstsBytes),
-      (NativeRustcX64.oneByteLabel, oneByteBytes) ]
+    [ (NativeRustcX64.roundConstantsLabel, roundConstsBytes) ]
   gotSyms :=
     match mode with
     | .none => [ Common.Memcpy.entryLabel, Common.Memset.entryLabel ]
@@ -78,8 +77,8 @@ def VerifyConfinedOn [Host] : Prop :=
     (initState : MachineData) (retAddr : Int64),
     StackOk initState sphincsStackSize →
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) →
+    initState.df = false →
     ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState (sphincsStackSize + retAddrSize) →
-    ReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState (sphincsStackSize + retAddrSize) →
     ReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState (sphincsStackSize + retAddrSize) →
     ReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState (sphincsStackSize + retAddrSize) →
     ReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState (sphincsStackSize + retAddrSize) →
@@ -87,7 +86,7 @@ def VerifyConfinedOn [Host] : Prop :=
     let allowedRegions := [
       (stackBottom initState sphincsStackSize, sphincsStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
-      (roundConstsAddr, roundConstsSize), (oneByteAddr, oneByteSize),
+      (roundConstsAddr, roundConstsSize),
       (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
@@ -110,8 +109,8 @@ def WrapperBoolConfinedOn [Host] : Prop :=
     (initState : MachineData) (retAddr : Int64),
     StackOk initState wrapperStackSize →
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) →
+    initState.df = false →
     WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState →
-    WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .rsi) msgBytes.toList initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .rdx) sigBytes.toList initState →
@@ -119,7 +118,7 @@ def WrapperBoolConfinedOn [Host] : Prop :=
     let allowedRegions := [
       (stackBottom initState wrapperStackSize, wrapperStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rsi, msgSize), (reg initState .rdx, sigSize),
-      (roundConstsAddr, roundConstsSize), (oneByteAddr, oneByteSize),
+      (roundConstsAddr, roundConstsSize),
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
@@ -167,8 +166,8 @@ def WrapperCheckedValidConfinedOn [Host] : Prop :=
       (reg initState .rdx) (reg initState .rcx) (reg initState .r8) (reg initState .r9) = none →
     StackOk initState wrapperStackSize →
     BytesAt initState.dmem (rspOf initState) (wordBytes (UInt64.ofBitVec retAddr.toBitVec)) →
+    initState.df = false →
     WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState →
-    WrapperReadOnlyBuf initState.dmem oneByteAddr oneByteBytes initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .rdi) pkBytes.toList initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .rdx) msgBytes.toList initState →
     WrapperReadOnlyBuf initState.dmem (reg initState .r8) sigBytes.toList initState →
@@ -176,7 +175,7 @@ def WrapperCheckedValidConfinedOn [Host] : Prop :=
     let allowedRegions := [
       (stackBottom initState wrapperStackSize, wrapperStackSize + retAddrSize),
       (reg initState .rdi, pkSize), (reg initState .rdx, msgSize), (reg initState .r8, sigSize),
-      (roundConstsAddr, roundConstsSize), (oneByteAddr, oneByteSize),
+      (roundConstsAddr, roundConstsSize),
       (gotAddr "sphincs_verify", gotSlotSize), (gotAddr "memcpy", gotSlotSize), (gotAddr "memset", gotSlotSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
@@ -220,7 +219,6 @@ def LinkedElfVerifyConfined (mode : WrapperMode) : Prop :=
     (hok : verifyX64Elf (sphincsX64ElfSpecFor mode) elfBytes lay = .ok ()),
     letI : Host := mkX64Host (sphincsX64ElfSpecFor mode) lay (verifyX64Elf_structuralOk hok)
     (roundConstsAddr = (Int64.ofNat (lay.rodataAddrs.getD 0 0)).toBitVec) ∧
-    (oneByteAddr = (Int64.ofNat (lay.rodataAddrs.getD 1 0)).toBitVec) ∧
     VerifyConfinedOn ∧ WrapperTheoremsOn mode
 
 end SphincsAsm.Statement.BinaryX64

@@ -11,10 +11,10 @@ The statement files are in `SphincsAsm/Statement/`. They import no proof (`forma
 | File | Defines |
 | --- | --- |
 | `Decode.lean` | `pkSize`, `msgSize`, `sigSize` |
-| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them; `roundConstsBytes`, `oneByteBytes` and, on AArch64, `frameBytes`, the read-only data in rustc's assembly that the loader places (`tableAt`); `pkSize` 36, `msgSize` 36 and `sigSize` 9930 are in `Decode.lean` |
+| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them; `roundConstsBytes` and, on AArch64, `frameBytes`, the read-only data in rustc's assembly that the loader places (`tableAt`); `pkSize` 36, `msgSize` 36 and `sigSize` 5646 are in `Decode.lean` |
 | `BinaryX64.lean`, `BinaryArm.lean` | `WrapperMode`, `sphincs{X64,Arm}ElfSpecFor`, `WrapperTheoremsOn`, and `LinkedElfVerifyConfined mode`: the conclusions of `VerifyConfined` and of the selected wrappers' confined theorems on the `Host` built from any layout that `verify{X64,Arm}Elf` accepts |
 
-Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (`checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` labels `roundConstantsLabel` and `oneByteLabel`, on AArch64 `frameLabel`, and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
+Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (`checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` label `roundConstantsLabel`, on AArch64 `frameLabel`, and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
 
 ## Theorems
 
@@ -124,10 +124,10 @@ formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 ```
 
 - `formal/check-all.sh elf lean_sig_asm` runs the scanners, `rustc/build.sh --check`, the builds of `formal/elf` and `formal/lean_sig_asm` with the witnesses, `rustc/ingest/wrappers.sh --check`, `rustc/ingest/faithful.sh`, the axiom checks, and `formal/tools/kernel-replay.sh` on both projects. It needs `rustup` and `clang`.
-- `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm` runs the kernel replay alone, after a build: `leanchecker` adds every module of both projects, and of their Kraken closure, again through the kernel.
+- `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm` runs the kernel replay alone, after a build: `formal/tools/KernelReplay.lean` adds the full declarations of every module of both projects, and of their Kraken closure, again through the kernel.
 - `run/empirical-check.sh` runs the checks on concrete inputs and binaries: the known-answer vectors, live snapshots and kernel-checked witnesses, the x86-64 CPU comparisons, the AArch64 lockstep against Unicorn, the linked-ELF checkers and their tests, the gate mutation tests, and Kraken's own tests. It needs `clang`, `llvm`, `gdb`, Go, and Python's `unicorn` package; `--callers python,node` also needs the Python and Node.js bindings built.
 
-`.github/workflows/sig-asm-proofs.yml` runs all three, and the scanner tests, in one job.
+`.github/workflows/sig-asm-proofs.yml` runs the first and the third, and the scanner tests, in one job, and the kernel replay too on scheduled and manual runs.
 
 ## What the theorems do not cover
 

@@ -3,8 +3,7 @@
 
   Reading the leanISA stack: a committed column's cells at its block's offset, a `KECCAK` input
   lane's or spare column's cells at its slot of `QKECCAK`, an output word's as the permutation of
-  the input lanes, a previous-row word's as the row before's, the index as `g^x`, an input word's
-  as a word of the input slots, `F` and `fill1`.
+  the input lanes, an input word's as a word of the input slots, `F` and `fill1`.
 -/
 
 module
@@ -21,10 +20,8 @@ which is word `x` of slot `l` of the Keccak region (`column_inCol`); cell `x` of
 a spare slot is word `x` of its slot `50 … 63` (`column_spare`). The derived columns: cell `x` of
 output word `w` is word `w` of the second segment of the middle state committed at step `x`
 (`column_outCol`), of Keccak-f[1600] of the state the region's slots `0 … 24` hold there with the
-Keccak predicate; previous-row word `p` at `x` is output word `prevWord p` at `x - 1`, zero at `0`
-(`column_prevCol`); the index at `x` is `g^x` (`column_idxCol`); input word `v` at `x` is word `v`
-of the state of slots `0 … 24`, slot `52` (`F`) and slot `53` (`fill1`) at `x`
-(`column_inwCol`).
+Keccak predicate; input word `v` at `x` is word `v` of the state of slots `0 … 24`, slot `52` (`F`)
+and slot `53` (`fill1`) at `x` (`column_inwCol`).
 -/
 
 namespace LeanVM.Protocol.LeanIsa
@@ -254,36 +251,10 @@ theorem column_outCol (w : Fin 35) (x : Fin (2 ^ s.τ 5)) :
   refine (Vector.get_ofFn _ _).trans ?_
   simp [outCol, outWords, ← midState_eq, h1]
 
-/-- **The previous-row words are the row before's output words**: cell `x` of previous-row word
-`p` is output word `prevWord p` at `x - 1`, zero at `x = 0`. -/
-theorem column_prevCol (p : Fin 29) (x : Fin (2 ^ s.τ 5)) :
-    ((leanIsaInstance prog s).column q (prevCol p)).values.get x =
-      if h0 : x.val = 0 then 0 else
-        (outWordsOf (keccakSegment 1 ((keccakRegion prog s).state
-          ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 25
-            ⟨x.val - 1, (Nat.sub_le _ _).trans_lt x.isLt⟩)))[prevWord p] := by
-  have hp : IsDerived (prevCol p) := ⟨rfl, by simp [prevCol]; omega, by simp [prevCol]; omega⟩
-  refine (column_derived prog s q (prevCol p) hp x).trans ?_
-  have h1 : ¬ 76 + p.val < 76 := by omega
-  have h2 : 76 + p.val < 105 := by omega
-  refine (Vector.get_ofFn _ _).trans ?_
-  by_cases h0 : x.val = 0
-  · simp [prevCol, h1, h2, h0]
-  · simp [prevCol, outWords, midState_eq, h1, h2, h0]
-    rfl
-
-/-- **The index is the row's**: cell `x` of the index column is `g^x`. -/
-theorem column_idxCol (x : Fin (2 ^ s.τ 5)) :
-    ((leanIsaInstance prog s).column q idxCol).values.get x = addressOfIndex x.val := by
-  have hi : IsDerived idxCol := ⟨rfl, by simp [idxCol], by simp [idxCol]⟩
-  refine (column_derived prog s q idxCol hi x).trans ?_
-  refine (Vector.get_ofFn _ _).trans ?_
-  simp [idxCol]
-
 /-- **The input words are words of the input slots, `F` and `fill1`**: cell `x` of input word `v`
 is word `v` of the state the region's slots `0 … 24` hold at step `x`, its slot `52` and its slot
 `53`. -/
-theorem column_inwCol (v : Fin 39) (x : Fin (2 ^ s.τ 5)) :
+theorem column_inwCol (v : Fin 21) (x : Fin (2 ^ s.τ 5)) :
     ((leanIsaInstance prog s).column q (inwCol v)).values.get x =
       (inWordsOf ((keccakRegion prog s).state
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) 0 x)
@@ -293,11 +264,9 @@ theorem column_inwCol (v : Fin 39) (x : Fin (2 ^ s.τ 5)) :
           ((leanIsaInstance prog s).keccakColumn (keccakRegion prog s) q) Verifier.fillSlot x))[v] := by
   have hi : IsDerived (inwCol v) := ⟨rfl, by simp [inwCol]; omega, by simp [inwCol]; omega⟩
   refine (column_derived prog s q (inwCol v) hi x).trans ?_
-  have h1 : ¬ 106 + v.val < 76 := by omega
-  have h2 : ¬ 106 + v.val < 105 := by omega
-  have h3 : 106 + v.val ≠ 105 := by omega
+  have h1 : ¬ 76 + v.val < 76 := by omega
   refine (Vector.get_ofFn _ _).trans ?_
-  simp [inwCol, inWords, inState_eq, slotWord_eq, h1, h2, h3]
+  simp [inwCol, inWords, inState_eq, slotWord_eq, h1]
 
 /-- **With the Keccak predicate, the output words are those of the permutation of the input
 slots**: cell `x` of output word `w` is word `w` of Keccak-f[1600] of the state the region's

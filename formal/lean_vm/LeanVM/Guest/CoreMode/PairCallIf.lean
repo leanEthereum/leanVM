@@ -44,9 +44,9 @@ site `of` to the callee of entry `od`'s pc, the rest at the site's return offset
 events up to it its hints' atoms and reads, then the call, then atoms writing nothing; or a `callIf`
 on the jump's condition cell, returning to the next offset, the events up to it its hints' atoms and
 reads, then the condition, the call entered or skipped, atoms writing nothing. -/
-theorem pair_callAny {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
+theorem pair_callAny {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
-    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S OT ST body code d pa) {i : ℕ} {pos : List Stmt}
+    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S body code d pa) {i : ℕ} {pos : List Stmt}
     (hat : pa i = some pos) {oc od of : ℕ}
     (hci : code[i]? = some (.jump oc od of)) (hz : X.zeroAt oc = false) (hf : fwdJ X i oc od of = false)
     (hnr : ¬ (od = 0 ∧ of = 1)) (hsf : X.selfAt of = false)
@@ -62,8 +62,8 @@ theorem pair_callAny {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List St
         ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev),
           es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧ walk σ pos' = .ret es' vs ∧
           (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
-          (∀ e ∈ evs, Quiet e) ∧ (∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
-            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧ TokQuiet H rd σ ws0 pre es evs) ∨
+          (∀ e ∈ evs, Quiet e) ∧ ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
+            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∨
        ∃ c, Stmt.callIf c f args ∈ stmtsOf body ∧ X.locAt c.idx = oc ∧ rets = [] ∧
         ∀ {sigOf : FnId → HSig} {rd : Reader} {ws0 : List E} {σ : Val} {pre es : List Ev} {vs : List V},
         walk σ pos = .ret es vs → ReadsAt sigOf H rd σ ws0 pre es →
@@ -71,8 +71,8 @@ theorem pair_callAny {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List St
           es = evs ++ Ev.inK c :: (if σ c = 0 then Ev.skip f args else Ev.call f args []) ::
             (cs.map Ev.atom ++ es') ∧
           walk σ pos' = .ret es' vs ∧ (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
-          (∀ e ∈ evs, Quiet e) ∧ (∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
-            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧ TokQuiet H rd σ ws0 pre es evs) := by
+          (∀ e ∈ evs, Quiet e) ∧ ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
+            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) := by
   obtain ⟨as, bs, s, rest, hpos, hq, hbs, hpairs, hin, hh⟩ := hok.head hat hci hz hf
   cases s with
   | atom a => exact hh.elim
@@ -102,8 +102,7 @@ theorem pair_callAny {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List St
     rw [walk_call_cons] at hes1
     obtain ⟨es2, hes2, rfl⟩ := pre_eq_ret hes1
     obtain ⟨es3, hes3, rfl⟩ := walk_atoms_ret hes2
-    refine ⟨(as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_,
-      tokQuiet_atoms hq hbs⟩
+    refine ⟨(as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_⟩
     exact written_flowC (rest := Ev.call f args rets :: (cs.map Ev.atom ++ es3))
       (by simpa [List.append_assoc] using hrw) hq hbs hx
   | callIf c f args =>
@@ -119,8 +118,7 @@ theorem pair_callAny {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List St
     rw [walk_callIf_cons] at hes1
     obtain ⟨es2, hes2, rfl⟩ := pre_eq_ret hes1
     obtain ⟨es3, hes3, rfl⟩ := walk_atoms_ret hes2
-    refine ⟨(as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_,
-      tokQuiet_atoms hq hbs⟩
+    refine ⟨(as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_⟩
     exact written_flowC (rest := Ev.inK c :: (if σ c = 0 then Ev.skip f args else Ev.call f args []) :: (cs.map Ev.atom ++ es3))
       (by simpa [List.append_assoc] using hrw) hq hbs hx
 
@@ -147,9 +145,9 @@ theorem walk_dispatch_ret {σ : Val} {x : V} {fs : List FnId} {args rets : List 
 and neither the own frame's): the pairing takes it by a head `dispatch` at a site whose target cell is
 the jump's, the rest at the site's return offset; on each path, the events up to it its hints' atoms
 and reads, then the call of one of its callees, then atoms writing nothing. -/
-theorem pair_dispatch {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
+theorem pair_dispatch {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
-    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S OT ST body code d pa) {i : ℕ} {pos : List Stmt}
+    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S body code d pa) {i : ℕ} {pos : List Stmt}
     (hat : pa i = some pos) {oc od of : ℕ}
     (hci : code[i]? = some (.jump oc od of)) (hz : X.zeroAt oc = false) (hf : fwdJ X i oc od of = false)
     (hnr : ¬ (od = 0 ∧ of = 1)) (hsf : X.selfAt of = false) (hpc : X.pcAt od = none) :
@@ -162,8 +160,8 @@ theorem pair_dispatch {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List S
         ∃ f ∈ fs, ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev),
           es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧ walk σ pos' = .ret es' vs ∧
           (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
-          (∀ e ∈ evs, Quiet e) ∧ (∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
-            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧ TokQuiet H rd σ ws0 pre es evs := by
+          (∀ e ∈ evs, Quiet e) ∧ ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
+            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x := by
   obtain ⟨as, bs, s, rest, hpos, hq, hbs, hpairs, hin, hh⟩ := hok.head hat hci hz hf
   cases s with
   | atom a => exact hh.elim
@@ -188,8 +186,7 @@ theorem pair_dispatch {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List S
     obtain ⟨es1, hes1, rfl⟩ := walk_atoms_ret hp
     obtain ⟨f, hf, es2, rfl, hes2⟩ := walk_dispatch_ret hes1
     obtain ⟨es3, hes3, rfl⟩ := walk_atoms_ret hes2
-    refine ⟨f, hf, (as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_,
-      tokQuiet_atoms hq hbs⟩
+    refine ⟨f, hf, (as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_⟩
     exact written_flowC (rest := Ev.call f args rets :: (cs.map Ev.atom ++ es3))
       (by simpa [List.append_assoc] using hrw) hq hbs hx
 

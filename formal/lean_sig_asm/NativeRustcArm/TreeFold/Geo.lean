@@ -40,7 +40,7 @@ variable [Labels]
 /-- `TreeFoldPre`'s addresses as numbers. -/
 structure Geo (m : MachineData) : Prop where
   n1 : 1 ≤ m.regs.X5.toNat
-  n10 : m.regs.X5.toNat ≤ 10
+  nLe : m.regs.X5.toNat ≤ 18
   s : 1200 ≤ sp0 m
   al : sp0 m % 16 = 0
   rcw : rcAddr.toNat + 192 ≤ 2 ^ 64

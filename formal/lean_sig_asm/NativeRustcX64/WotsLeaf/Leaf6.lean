@@ -1,180 +1,191 @@
 module
 
 public import NativeRustcX64.WotsLeaf.Leaf5
+public import NativeRustcX64.WotsLeaf.TailEnv
+public import NativeRustcX64.WotsLeaf.Tail
+public import NativeRustcX64.WotsLeaf.ByteW
 
 /-!
-# The leaf: the output (x86-64)
+# The leaf: the output and the return (x86-64)
 
-The output's second byte `o1 = out + 1` (`Run.out1`): the 90 bytes of digits and leaf are copied
-there by `memcpy` (`memcpy_pre_out`, `memcpy_out_out`, `Run.frameO_of_out_call`). `stage8`
-(`b49`): the leaf's first 18 bytes copied after the digits, then that `memcpy`.
+`stage7` (`b47`, then the epilogue): the digits and the leaf's first 18 bytes are assembled at
+`1376` and copied to the output after the tag byte 1, which the output's first byte is set to:
+`Run.Done (1 :: (x ++ leaf))`. The executor's region 2 is the output (`outS`); each byte it
+writes there is a byte of the digits (at `12`) or of the leaf's hash (at `1344`), by `wsym`
+(`outOK`).
 -/
 
 namespace NativeRustcX64.WotsLeafProof
 
 open NativeRustc NativeRustc.Keccak LeanVM.Protocol.KeccakHash NativeRustcX64.Sym
-  NativeRustc.Sphincs
+  NativeRustc.Sphincs NativeRustcX64.InlineTh NativeRustcX64.Sphincs.WotsLeaf
+open NativeRustcX64.Hasher.Finalize (after after_eq)
 
 public section
 
-/-- Bytes inside known bytes of the frame. -/
-theorem bytesAt_sub' {r : Run} {d : DataMem} {o : Nat} {bs : List UInt8}
-    (h : BytesAt d (r.off o) bs) (i n : Nat) : BytesAt d (r.off (o + i)) ((bs.drop i).take n) :=
-  fun j hj ↦ by
-    simp only [List.length_take, List.length_drop] at hj
-    rw [Run.off_add, Nat.add_assoc, ← Run.off_add, h (i + j) (by omega)]
-    simp [List.getElem_take, List.getElem_drop]
+/-- Output byte `1 + t` is the frame's byte `outSrc t`: digit `t`, then the leaf's hash. -/
+def outSrc (t : Nat) : Nat := if t < 36 then 12 + t else 1344 + (t - 36)
 
-/-- The output's second byte. -/
-@[expose] def Run.out1 (r : Run) : BitVec 64 := r.outPtr + BitVec.ofNat 64 1
+/-- A symbolic state writes the tag byte 1 at the output and, for each other byte, a byte of the
+frame at `outSrc`. -/
+def outOK (S : SState) : Bool :=
+  covers S.mem 2 0 1 (.lit 1) &&
+    (List.range 54).all fun t ↦
+      match findWrite 2 (1 + t) S.mem with
+      | some (v, i) => wsym 40 v i == some (0, outSrc t)
+      | none => false
+
+/-- The writes of a symbolic state are in the frame below the saved registers or in the output. -/
+def outBound (S : SState) : Bool :=
+  S.mem.all fun w ↦ (w.r == 0 && decide (w.off + w.n ≤ 2024)) || (w.r == 2 && decide (w.off + w.n ≤ 55))
+
+/-- **`b47`'s result**: the jump to the epilogue, RSP kept, the writes bounded, the output's
+bytes (`outOK`). -/
+theorem b47_facts : ∃ S : SState, exec b47 outS = some (S, .jump label_25) ∧ outOK S = true ∧
+    outBound S = true ∧ S.reg .rsp = some (.ptr 0 0) :=
+  ⟨_, run_b47, by decide +kernel, by decide +kernel, by decide +kernel⟩
 
 section
 variable (r : Run) [Labels]
 
-theorem Run.out1_toNat (hpre : r.Pre) : r.out1.toNat = r.outPtr.toNat + 1 := by
-  obtain ⟨-, hnw, -⟩ := r.pre_out hpre
-  unfold NoWrap at hnw
-  unfold Run.out1
-  rw [Sym.toNat_add_ofNat _ _ (by omega)]
+/-- **The changes of a block of the output's environment** are in the frame below the saved
+registers or in the output. -/
+theorem Run.written_none (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64}
+    {ret : BitVec 64} {S : SState} (hw : outBound S = true) :
+    ∀ p, Sym.Written (r.noneEnv m vars ret) S p →
+      (r.StackArea p ∧ ¬InRange (r.off 2024) 48 p) ∨ InRange r.outPtr 55 p := by
+  have hb := r.base_toNat hpre
+  obtain ⟨-, wo, -⟩ := r.pre_out hpre
+  rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
+  simp only [outBound, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
+    decide_eq_true_eq] at hw
+  rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw2, hwn⟩
+  · rw [hw0] at hr
+    cases hr
+    left
+    exact r.inRange_off hpre (a := 0) (n := 2024) (by decide) (by
+      rw [show r.off 0 = r.base by simp [off], Sym.inRange_iff (by omega)]
+      omega)
+  · rw [hw2] at hr
+    cases hr
+    right
+    rw [Sym.inRange_iff wo]
+    unfold NoWrap at wo
+    omega
 
-theorem Run.nowrap_out1 (hpre : r.Pre) : NoWrap r.out1 90 := by
-  obtain ⟨-, hnw, -⟩ := r.pre_out hpre
-  unfold NoWrap at hnw ⊢
-  rw [r.out1_toNat hpre]
-  omega
-
-theorem Run.inRange_out1 (hpre : r.Pre) {p : BitVec 64} (h : InRange r.out1 90 p) :
-    InRange r.outPtr 91 p := by
-  obtain ⟨-, hnw, -⟩ := r.pre_out hpre
-  rw [Sym.inRange_iff (r.nowrap_out1 hpre), r.out1_toNat hpre] at h
-  rw [Sym.inRange_iff hnw]
-  omega
-
-theorem Run.apart_off_out1 (hpre : r.Pre) {a n : Nat} (ha : a + n ≤ 3688) :
-    Apart (r.off a) n r.out1 90 := by
-  have := r.apart_off_ext hpre ha (r.pre_out hpre).2.2
-  unfold Apart at this ⊢
-  rw [r.out1_toNat hpre]
-  omega
-
-theorem Run.apart_out1_ret (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) :
-    Apart r.out1 90 (rspOf m) 8 := by
-  have h := r.apart_below hpre hc (N := 0) (Nat.zero_le _) (r.pre_out hpre).2.2
-  have e : stackBelow m 0 = rspOf m := by simp [stackBelow]
-  rw [e] at h
-  unfold Apart at h ⊢
-  rw [r.out1_toNat hpre]
-  omega
-
-theorem Run.mapped_out1 (hpre : r.Pre) {d : DataMem} (hk : Kept r.m0.dmem d) :
-    Mapped d r.out1 90 := fun i hi ↦ by
-  have := (r.pre_out hpre).1 (1 + i) (by omega)
-  rw [← addr_add'] at this
-  exact hk _ this
-
-end
-
-section
-variable {r : Run} [Labels]
-
-/-- **`memcpy(out + 1, a, 90)`'s precondition**, the source in the frame. -/
-theorem memcpy_pre_out (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {b : Nat}
-    (h0 : reg m .rdi = r.out1) (h1 : Run.RegIs m .rsi (r.off b)) (h2 : (reg m .rdx).toNat = 90)
-    (hb : b + 90 ≤ 3688) : MemcpyPre m := by
-  simp only [MemcpyPre]
-  rw [h2, h0, show reg m .rsi = r.off b from h1]
-  obtain ⟨m2, w2⟩ := r.frame_mapped hpre hc.2.2.2 hb
-  exact ⟨r.stackOk hpre hc (Nat.zero_le _), r.mapped_out1 hpre hc.2.2.2, m2, r.nowrap_out1 hpre, w2,
-    (r.apart_off_out1 hpre hb).symm, r.apart_out1_ret hpre hc⟩
-
-omit [Labels] in
-/-- **After `memcpy(out + 1, b, 90)`**. -/
-theorem memcpy_out_out {m m' : MachineData} {b : Nat} (h0 : reg m .rdi = r.out1)
-    (h1 : Run.RegIs m .rsi (r.off b)) (h2 : (reg m .rdx).toNat = 90) (h : MemcpyPost m m') :
-    BytesAt m'.dmem r.out1 (bytesOf m.dmem (r.off b) 90) ∧
-      SameOutside m.dmem m'.dmem (InRange r.out1 90) ∧ Saved m m' := by
-  simp only [MemcpyPost] at h
-  rw [h2, h0, show reg m .rsi = r.off b from h1] at h
-  exact ⟨h.2.1, h.2.2.1, h.2.2.2⟩
-
-/-- **The invariant with the output** after a call that changed the output's second byte on. -/
-theorem Run.frameO_of_out_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m)
-    (hS : Saved m m') (hsp : rspOf m' = rspOf m + 8#64)
-    (hout : SameOutside m.dmem m'.dmem (InRange r.out1 90)) : r.FrameO m' := by
-  unfold Run.FrameO
-  refine ⟨hsp.trans hc.1, ?_, ?_, fun p h ↦ hS.2 p (hc.2.2.2 p h)⟩
-  · refine bytesAt_of_sameOutside hc.2.1 hout fun i hi ↦ ?_
+/-- **The invariant with the output after a block of the output's environment.** -/
+theorem Run.FrameO.of_none (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
+    {vars : Nat → BitVec 64} {ret : BitVec 64} {S : SState}
+    (hm : Match (r.noneEnv m vars ret) S m') (hwf : (r.noneEnv m vars ret).WF)
+    (hsp : S.reg .rsp = some (.ptr 0 0)) (hw : outBound S = true) : r.FrameO m' := by
+  have hwr := r.written_none hpre (m := m) (vars := vars) (ret := ret) hw
+  have hs := hm.sameOutside hwf
+  refine ⟨?_, ?_, ?_, fun p h ↦ hm.kept hwf p (hF.2.2.2 p h)⟩
+  · rw [rspOf, hm.regs .rsp _ hsp]
+    show r.base + BitVec.ofInt 64 0 = r.base
+    simp
+  · refine bytesAt_of_sameOutside hF.2.1 (SameOutside.mono hs hwr) fun i hi hp ↦ ?_
     rw [length_savedBytes] at hi
-    exact Apart.not_inRange (r.apart_off_out1 hpre (a := 3640) (n := 48) (by decide))
-      (by unfold NoWrap; have := r.base_toNat hpre; have := r.off_toNat hpre (a := 3640) (by decide); omega)
-      (r.nowrap_out1 hpre) hi
+    have hb := r.base_toNat hpre
+    have h1 := r.off_toNat hpre (a := 2024) (by omega)
+    rcases hp with ⟨-, hn⟩ | hp
+    · exact hn (inRange_self_add (by omega) (by decide))
+    · refine r.not_out_of_area hpre ?_ hp
+      rw [r.stackArea_iff hpre, Sym.toNat_add_ofNat _ _ (by omega)]
+      omega
   · intro p hp
-    have hp1 : ¬InRange r.out1 90 p := fun h ↦ hp (Or.inl (r.inRange_out1 hpre h))
-    rw [hout p hp1]
-    exact hc.2.2.1 p fun h ↦ hp (Or.inr h)
+    exact (hs p fun h ↦ hp (by
+      rcases hwr p h with ⟨ha, -⟩ | ho
+      · exact Or.inr ha
+      · exact Or.inl ho)).trans (hF.2.2.1 p fun h ↦ hp (Or.inr h))
 
 end
-
-theorem take18 (D : List UInt8) :
-    D.take 18 = D.take 8 ++ ((D.drop 8).take 8 ++ (D.drop 16).take 2) := by
-  rw [show 18 = 8 + 10 from rfl, List.take_add, show 10 = 8 + 2 from rfl, List.take_add,
-    List.drop_drop]
 
 section
 variable [Host] {r : Run}
 
-/-- **`b49`**: the leaf's first 18 bytes after the digits, then the 90 bytes copied to the
-output's second byte. -/
-theorem stage8 (hp : Placed Sphincs.WotsLeaf.code r.k) (hc : Callees) (hpre : r.Pre)
-    {x D : List UInt8} {m : MachineData} (hF : r.Frame m) (hK : r.LeafK x m)
-    (hb : Run.RegIs m .rbx (r.off 2344)) (hx : BytesAt m.dmem (r.off 2344) x)
-    (hD : BytesAt m.dmem (r.off 1016) D) (hDl : D.length = 32) :
-    Eventually (step1 Host.exe) (fun st ↦
-      st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b50Offset) ∧ r.FrameO st.data ∧
-        Run.RegIs st.data .r14 r.outPtr ∧ BytesAt st.data.dmem r.out1 (x ++ D.take 18))
-      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b49Offset)⟩ := by
-  refine leaf_block r hp hpre Sphincs.WotsLeaf.b49_in_code (List.cons_ne_nil _ _) run_b49 hF
-    ⟨hK.r12, hb.trans (eval_ptr' 2344).symm, trivial⟩ fun st1 hwf1 hm1 hpc1 ↦ ?_
-  have hc1 := Run.AtCall.of_match r hpre hF hm1 hwf1 rfl rfl
-  have hK1 := hK.of_block hpre hm1 hwf1 (by decide) rfl
-  have hlen := hK.len
-  have h0 : reg st1.data .rdi = r.out1 := by
-    rw [show reg st1.data .rdi = _ from hm1.regs .rdi _ rfl]
-    simp only [Sym.eval, BinOp.apply, low_W64, ext_W64]
-    rw [load_word' hK.out, ptrWord]
-    rfl
-  have h1 : Run.RegIs st1.data .rsi (r.off 2344) := (hm1.regs .rsi _ rfl).trans (eval_ptr' 2344)
-  have h2 : (reg st1.data .rdx).toNat = 90 := regIs_toNat' (hm1.regs .rdx _ rfl) (by decide)
-  have hx1 : BytesAt st1.data.dmem (r.off 2344) x :=
-    r.bytesAt_kept hpre hm1 hwf1 (by omega) hx (by rw [hlen]; decide)
-  have hleaf : BytesAt st1.data.dmem (r.off 2416) (D.take 18) := by
-    have e0 := regs0' (r := r) m (fun _ ↦ 0)
-      (Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b49Offset +
-        NativeRustcX64.Sphincs.WotsLeaf.b49.length)).toBitVec
-    rw [take18]
-    refine bytesAt_cat' (n := 8) (by simp [hDl]) ?_ (bytesAt_cat' (n := 8) (by simp [hDl]) ?_ ?_)
-    · exact frame_write_load hm1 e0 (o := 2416) (o' := 1016) (n := 8) (by decide)
-        (by decide +kernel) (by simp [hDl]) (by decide) (take_of_bytesAt hD 8)
-    · exact frame_write_load hm1 e0 (o := 2424) (o' := 1024) (n := 8) (by decide)
-        (by decide +kernel) (by simp [hDl]) (by decide) (bytesAt_sub' hD 8 8)
-    · exact frame_write_tz hm1 e0 (o := 2432) (o' := 1032) (n := 2) (by decide) (w := .W16) rfl
-        (by decide) (by decide +kernel) (by simp [hDl]) (by decide) (bytesAt_sub' hD 16 2)
-  have hcat : BytesAt st1.data.dmem (r.off 2344) (x ++ D.take 18) :=
-    bytesAt_cat' (n := 72) hlen hx1 hleaf
-  have hcl : (x ++ D.take 18).length = 90 := by simp [hDl, hlen]
-  refine Eventually.bind (Spec.apply hc.1 hpc1.1
-    (memcpy_pre_out hpre hc1 h0 h1 h2 (by decide))) fun st2 h' ↦ ?_
-  obtain ⟨hB, hout, hS⟩ := memcpy_out_out h0 h1 h2 h'.2.2
-  refine .done _ ⟨?_, r.frameO_of_out_call hpre hc1 hS h'.2.1 hout,
-    regIs_of_saved' (x := .r14) rfl (by
-      show reg st1.data .r14 = r.outPtr
-      rw [show reg st1.data .r14 = _ from hm1.regs .r14 _ rfl]
-      show (r.env _ _ _).load 0 216 8 = _
-      rw [load_word' hK.out, ptrWord]) hS, ?_⟩
-  · rw [h'.1, hpc1.2]
-    exact pc_after' NativeRustcX64.Sphincs.WotsLeaf.b49_next
-  · rw [bytesOf_eq hcat hcl] at hB
-    exact hB
+/-- **`b47` and the epilogue**: the digits and the leaf's first 18 bytes at the output after the
+tag byte 1, then the return. -/
+theorem stage7 (hp : Placed Sphincs.WotsLeaf.code r.k) (hpre : r.Pre) {x D : List UInt8}
+    {m : MachineData} (hF : r.Frame m) (hK : r.LeafK x m)
+    (hD : BytesAt m.dmem (r.off 1344) D) (hDl : D.length = 32) :
+    Eventually (step1 Host.exe) (r.Done (1 :: (x ++ D.take 18)))
+      ⟨m, Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b47Offset)⟩ := by
+  have hwf := r.none_wf hpre hF.2.2.2 (fun _ ↦ 0) 0
+  have hm : Match (r.noneEnv m (fun _ ↦ 0) 0) outS m := by
+    apply Sym.match_ofMachine
+    · exact ⟨rfl, rfl, rfl, trivial⟩
+    · exact ⟨by
+        show rspOf m = r.base + BitVec.ofInt 64 0
+        simpa only [BitVec.ofInt_ofNat, BitVec.add_zero] using hF.1, trivial⟩
+    · trivial
+    · trivial
+    · refine ⟨Run.alias8 r, ?_, ?_, trivial⟩
+      · change r.base + BitVec.ofInt 64 (-16) = (r.base - 16#64) + BitVec.ofInt 64 0
+        rw [show BitVec.ofInt 64 (-16) = -16#64 by decide,
+          show BitVec.ofInt 64 0 = 0#64 by decide]
+        bv_omega
+      · have := load_word (env := r.noneEnv m (fun _ ↦ 0) 0) (r := r) (o := 184)
+          (w := r.outPtr.toNat.toUInt64) (n := frameRegion) rfl (by exact hK.out)
+        show Sym.eval (r.noneEnv m (fun _ ↦ 0) 0) (.load 0 184 8) =
+          (r.noneEnv m (fun _ ↦ 0) 0).base 2 + BitVec.ofInt 64 0
+        rw [this, ptrWord]
+        show r.outPtr = r.outPtr + BitVec.ofInt 64 0
+        simp
+  obtain ⟨S, hx, hok, hbd, hrsp⟩ := b47_facts
+  refine blk r hp Sphincs.WotsLeaf.b47_in_code (List.cons_ne_nil _ _) hx hwf
+    (fun _ h ↦ nomatch h) hm fun st hm1 hpc ↦ ?_
+  have hFO := Run.FrameO.of_none r hpre hF hm1 hwf hrsp hbd
+  simp only [outOK, Bool.and_eq_true, List.all_eq_true, List.mem_range] at hok
+  obtain ⟨hcov, hall⟩ := hok
+  have hbytes : BytesAt st.data.dmem r.outPtr (1 :: (x ++ D.take 18)) := by
+    have hlen : (1 :: (x ++ D.take 18)).length = 55 := by
+      simp [hK.len, hDl]
+    intro i hi
+    have hi' : i < 55 := by rwa [hlen] at hi
+    cases i with
+    | zero =>
+      have hf := findWrite_of_covers hcov 0 (by decide)
+      rw [Nat.add_zero] at hf
+      rw [hm1.mem 2 r.outPtr 55 rfl 0 hi']
+      simp only [Sym.memByte, hf]
+      simp [Sym.eval, byteOf]
+    | succ t =>
+      have ht : t < 54 := by omega
+      have h1 := hall t ht
+      rcases hfw : findWrite 2 (1 + t) S.mem with _ | ⟨v, j⟩
+      · simp [hfw] at h1
+      · rw [hfw] at h1
+        have hw : wsym 40 v j = some (0, outSrc t) := by simpa using h1
+        have hfw' : findWrite 2 (t + 1) S.mem = some (v, j) := by rwa [Nat.add_comm] at hfw
+        rw [hm1.mem 2 r.outPtr 55 rfl (t + 1) hi']
+        simp only [Sym.memByte, hfw']
+        rw [byteOf_eval_of_wsym 40 v j 0 (outSrc t) hw]
+        simp only [List.getElem_cons_succ]
+        congr 1
+        unfold outSrc
+        split
+        · rename_i hlt
+          have hx : t < x.length := by rw [hK.len]; exact hlt
+          have h' := hK.digits t hx
+          rw [Run.off_add] at h'
+          show (m.dmem.get? (r.base + BitVec.ofNat 64 (12 + t))).getD 0 = _
+          have h'' : m.dmem.get? (r.base + BitVec.ofNat 64 (12 + t)) = some x[t] := h'
+          rw [h'']
+          simp [List.getElem_append_left hx]
+        · rename_i hge
+          have hx : ¬ t < x.length := by rw [hK.len]; exact hge
+          have hd : t - 36 < D.length := by rw [hDl]; omega
+          have h' := hD (t - 36) hd
+          rw [Run.off_add] at h'
+          show (m.dmem.get? (r.base + BitVec.ofNat 64 (1344 + (t - 36)))).getD 0 = _
+          have h'' : m.dmem.get? (r.base + BitVec.ofNat 64 (1344 + (t - 36))) = some D[t - 36] := h'
+          rw [h'']
+          rw [List.getElem_append_right (by omega)]
+          simp [List.getElem_take, hK.len]
+  have hpc' : st.pc = Host.addrOf (r.k + NativeRustcX64.Sphincs.WotsLeaf.b39Offset) :=
+    hpc.trans (labelAt' hp Sphincs.WotsLeaf.b39_in_code rfl)
+  exact pc_at hpc' (epilogueO r hp hpre st.data hFO hbytes)
 
 end
 

@@ -19,9 +19,9 @@ meta import LeanVM.Guest.B1.Digest.ClaimChainRef
 
 `ch_linked` is one kernel evaluation of the link check, calls included, of `claim_list_chain`
 against `chRef`, given the map `chMap` computed when this module is elaborated (`ch_map%`:
-`inferSeeded` past the record chain, a heap buffer whose offsets the body forms before any command
-reads it). Its calls name the loops' relations and the tails' meanings (`claim_list_tail{f}_iff`),
-so its core relation gives its meaning `ClaimChainM` (`claim_list_chain_fwd`).
+`inferSeeded` past the record chain, a heap buffer). Its calls name the loops' relations and the
+tail's meaning (`claim_list_tail_iff`), so its core relation is its meaning `ClaimChainM`
+(`claim_list_chain_fwd`, `claim_list_chain_bwd`).
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -60,27 +60,12 @@ noncomputable def chMap : Map ChName := ch_map%
 theorem ch_linked : chMap.checkC Fn.«claim_list_chain».core chRef = true := by
   decide +kernel
 
-private theorem tail_ok (rd : Reader) (br f : ℕ) (hf : f < 2) :
-    Cmd.CallsOk (coreProgram.Rel rd) rd (chTail br f) := by
-  refine ⟨?_, trivial, trivial, trivial⟩
-  rcases f with _ | _ | f
-  · exact claim_list_tail0_iff rd
-  · exact claim_list_tail1_iff rd
-  · omega
-
-private theorem loop_ok (rd : Reader) (f : FnId) (x n c ent : Tm ChName) :
-    Cmd.CallsOk (coreProgram.Rel rd) rd [chLoop f x n c ent] :=
-  ⟨⟨trivial, fun _ _ => Iff.rfl, trivial⟩, trivial⟩
-
 /-- `chRef`'s calls name their callees' relations. -/
 theorem ch_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd chRef.body := by
-  refine ⟨⟨⟨⟨tail_ok rd 0 1 (by omega), ?_⟩, trivial⟩, ?_⟩, trivial, trivial, trivial, trivial, trivial,
+  rw [chRef, Cmd.callsOk_append]
+  exact ⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
+    ⟨trivial, fun _ _ => Iff.rfl, trivial⟩, claim_list_tail_iff rd, trivial, trivial, trivial, trivial, trivial,
     trivial⟩
-  · rw [Cmd.callsOk_append, Cmd.callsOk_append]
-    exact ⟨⟨chFrame_callsOk _ _ _, loop_ok rd _ _ _ _ _⟩, tail_ok rd 1 0 (by omega)⟩
-  · rw [Cmd.callsOk_append, Cmd.callsOk_append]
-    exact ⟨⟨chFrame_callsOk _ _ _, ⟨⟨trivial, fun _ _ => Iff.rfl, trivial⟩, loop_ok rd _ _ _ _ _⟩⟩,
-      tail_ok rd 2 0 (by omega)⟩
 
 /-- **`claim_list_chain`'s core IR gives its meaning.** -/
 theorem claim_list_chain_fwd {rd : Reader} {args rets : List E}

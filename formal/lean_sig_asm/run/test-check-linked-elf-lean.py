@@ -21,6 +21,8 @@ Verifies:
   record, so a library linked with `-z lazy` whose `DT_PLTGOT` or `DT_TLSDESC_GOT` puts such a word
   on a proved GOT slot MUST fail, while the same library unchanged, or linked with `-z now`, MUST
   pass.
+- `PT_DYNAMIC`: glibc's loader writes it with no relocation record (`DT_DEBUG`, for one), so a
+  library whose `PT_DYNAMIC` covers a proved GOT slot MUST fail.
 - Relocation write widths: `R_X86_64_TLSDESC` (16 bytes) at a GOT slot or a `.rodata` table less
   8, `R_AARCH64_TLSDESC` at a `.rodata` table less 8, a relocation type outside the allow list, and
   a static `ET_EXEC` with an `IRELATIVE` record, in an allocated relocation section of another
@@ -31,12 +33,12 @@ Verifies:
         exec/absent `PT_GNU_STACK`, `.dynsym` export (with and without `e_shnum=0`), NEON word,
         relocations overlapping `.text`/`.rodata`, `R_X86_64_RELATIVE` `symIdx!=0` / `addend<0`.
   19.   Real GNU `ld.bfd` relaxed `GOTPCRELX` (`movq@GOTPCREL -> leaq`) when `--no-relax` omitted.
-  20-36. Targeted `PT_DYNAMIC` corruptions (`DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`,
+  20-38. Targeted `PT_DYNAMIC` corruptions (`DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`,
         `DT_PLTREL=DT_REL`, `DT_JMPREL` without `DT_PLTREL`, bad `DT_RELAENT`/`DT_SYMENT`,
         out-of-bounds `DT_SYMTAB`/`DT_STRTAB`/`DT_RELA`/`DT_STRSZ`/`DT_HASH`/`DT_GNU_HASH`,
-        `PT_DYNAMIC` past EOF / misaligned, missing `PT_DYNAMIC` on `ET_DYN`, duplicate
-        `PT_DYNAMIC`).
-  37.   100 deterministic randomized `PT_DYNAMIC` fuzz mutations asserting zero panics/crashes.
+        `PT_DYNAMIC` past EOF / misaligned / ending before its `DT_NULL`, missing `PT_DYNAMIC` on
+        `ET_DYN`, duplicate `PT_DYNAMIC`).
+  39.   100 deterministic randomized `PT_DYNAMIC` fuzz mutations asserting zero panics/crashes.
 - Caller check and copies: every synthetic binary links an exported entry that calls both wrappers
   (`run/linked-elf-caller.c`); `run/linked-elf-evil.c`, an entry that never calls them, MUST fail
   (and pass with `--no-require-caller`); a second, renamed copy of the proved objects (renamed with
@@ -408,13 +410,13 @@ def rela_entries(buf: bytes, section: str = ".rela.dyn") -> list[tuple[int, int,
 KECCAK_RC_HEAD = struct.pack("<QQ", 0x1, 0x8082)
 
 
-def rodata_tables(buf: bytes, rodata: dict[str, int]) -> tuple[int, int]:
-    """The addresses of the round constants and of another `.rodata` table (the lowest) of a checker
-    summary (`parse_summary_addrs`: the one-byte constant, and on AArch64 the framed context), told
-    apart by their bytes in the linked file `buf`."""
+def rodata_tables(buf: bytes, rodata: dict[str, int]) -> tuple[int, int | None]:
+    """The addresses of the round constants and of another `.rodata` table (the lowest; none on
+    x86-64) of a checker summary (`parse_summary_addrs`: on AArch64 the framed context), told apart
+    by their bytes in the linked file `buf`."""
     phdrs, _ = parse_elf_phdrs(buf)
     (rc,) = [va for va in rodata.values() if buf.startswith(KECCAK_RC_HEAD, vaddr_to_file_off(phdrs, va))]
-    other = min(va for va in rodata.values() if va != rc)
+    other = min((va for va in rodata.values() if va != rc), default=None)
     return rc, other
 
 
@@ -498,8 +500,8 @@ def main() -> int:
         x64_so = build_shared(clang, lld, "x86_64", d, hide_all=True)
         arm_so = build_shared(clang, lld, "aarch64", d, hide_all=True)
 
-        x64_out = expect_ok("x86-64 cross-linked .so (all 11 fns + 2 rodata + 3 GOT)", BIN_X64, [str(x64_so)])
-        arm_out = expect_ok("AArch64 cross-linked .so (all 11 fns + 3 rodata)", BIN_ARM, [str(arm_so)])
+        x64_out = expect_ok("x86-64 cross-linked .so (all 11 fns + 1 rodata + 3 GOT)", BIN_X64, [str(x64_so)])
+        arm_out = expect_ok("AArch64 cross-linked .so (all 11 fns + 2 rodata)", BIN_ARM, [str(arm_so)])
 
         x64_code, x64_ro, x64_got = parse_summary_addrs(x64_out)
         arm_code, arm_ro, _ = parse_summary_addrs(arm_out)
@@ -613,13 +615,29 @@ def main() -> int:
                     expect_ok(label, BIN_X64, [str(p)])
                 else:
                     expect_fail(label, BIN_X64, [str(p)], "which lazy binding writes")
-        pos_extra_caller = 11
-        neg_extra_caller = 14
+        # glibc's loader writes `PT_DYNAMIC` with no relocation record (`DT_DEBUG`, for one), so a
+        # GOT slot inside it MUST fail: the segment, grown over the `.got` that follows it, reaches
+        # the `memcpy` slot.
+        so = build_shared(clang, lld, "x86_64", d, hide_all=True)
+        slot = parse_summary_addrs(expect_ok("x86-64 .so", BIN_X64, [str(so)]))[2]["memcpy"]
+        b = bytearray(so.read_bytes())
+        ph, _ = parse_elf_phdrs(bytes(b))
+        (dyn,) = [p for p in ph if p[1] == 2]
+        assert dyn[4] < slot, f"expected .got after .dynamic in {so}"
+        size = (slot + 8 - dyn[4] + 15) // 16 * 16
+        struct.pack_into("<QQ", b, dyn[0] + 32, size, size)
+        p = d / "got-in-dynamic.so"
+        p.write_bytes(b)
+        expect_fail(
+            "x86-64 .so whose PT_DYNAMIC covers the memcpy GOT slot", BIN_X64, [str(p)], "overlaps PT_DYNAMIC"
+        )
+        pos_extra_caller = 12
+        neg_extra_caller = 15
 
         # 2. Negative mutation tests (x86-64)
         x64_bytes = x64_so.read_bytes()
         x64_phdrs, x64_shdrs = parse_elf_phdrs(x64_bytes)
-        x64_rc, x64_other = rodata_tables(x64_bytes, x64_ro)
+        x64_rc, _ = rodata_tables(x64_bytes, x64_ro)
 
         # Mut 1: 1-byte code flip inside `sphincs_verify`
         b = bytearray(x64_bytes)
@@ -644,14 +662,6 @@ def main() -> int:
         p = d / "mut3_rodata_rc.so"
         p.write_bytes(b)
         expect_fail("x86-64 mut 3: 1-byte .rodata flip in keccakRC", BIN_X64, [str(p)], "rodata byte mismatch")
-
-        # Mut 4: 1-byte `.rodata` flip in the one-byte constant
-        b = bytearray(x64_bytes)
-        off = vaddr_to_file_off(x64_phdrs, x64_other + 0)
-        b[off] ^= 0x01
-        p = d / "mut4_rodata_one.so"
-        p.write_bytes(b)
-        expect_fail("x86-64 mut 4: 1-byte .rodata flip in the one-byte constant", BIN_X64, [str(p)], "rodata byte mismatch")
 
         # Mut 5: simulated relaxed GOTPCRELX (`ff 15` indirect GOT call -> `67 e8` addr32 direct call)
         b = bytearray(x64_bytes)
@@ -725,7 +735,7 @@ def main() -> int:
         # 3. Negative mutation tests (AArch64)
         arm_bytes = arm_so.read_bytes()
         arm_phdrs, _ = parse_elf_phdrs(arm_bytes)
-        arm_rc, _ = rodata_tables(arm_bytes, arm_ro)
+        arm_rc, arm_frame = rodata_tables(arm_bytes, arm_ro)
 
         # Mut 11: 1-byte `.rodata` flip inside AArch64 `keccakRC`
         b = bytearray(arm_bytes)
@@ -734,6 +744,14 @@ def main() -> int:
         p = d / "mut11_arm_rodata_rc.so"
         p.write_bytes(b)
         expect_fail("AArch64 mut 11: 1-byte .rodata flip in keccakRC", BIN_ARM, [str(p)], "rodata byte mismatch")
+
+        # Mut 11b: 1-byte `.rodata` flip in the framed context
+        b = bytearray(arm_bytes)
+        off = vaddr_to_file_off(arm_phdrs, arm_frame + 0)
+        b[off] ^= 0x01
+        p = d / "mut11b_arm_rodata_frame.so"
+        p.write_bytes(b)
+        expect_fail("AArch64 mut 11b: 1-byte .rodata flip in the framed context", BIN_ARM, [str(p)], "rodata byte mismatch")
 
         # Mut 12: injected NEON/ASIMD word (`0x4E201C00`: `add v0.16b, v0.16b, v0.16b`) in `sphincs_verify`
         b = bytearray(arm_bytes)
@@ -844,7 +862,7 @@ def main() -> int:
         neg_extra = 0
         if ld_bfd:
             bfd_so = build_shared(clang, ld_bfd, "x86_64", d, hide_all=True, no_relax=True, tag="bfd")
-            bfd_out = expect_ok("x86-64 GNU ld.bfd ET_DYN .so (all 11 fns + 2 rodata + 3 GOT)", BIN_X64, [str(bfd_so)])
+            bfd_out = expect_ok("x86-64 GNU ld.bfd ET_DYN .so (all 11 fns + 1 rodata + 3 GOT)", BIN_X64, [str(bfd_so)])
             bfd_code, _, _ = parse_summary_addrs(bfd_out)
             bfd_so_s = d / "bfd-stripped.so"
             strip_shdrs(bfd_so, bfd_so_s)
@@ -991,7 +1009,7 @@ def main() -> int:
         pos_extra += 2
         neg_extra += 6
 
-        # 5. Targeted & randomized PT_DYNAMIC header fuzzing (17 targeted corruptions + 100 fuzz cases)
+        # 5. Targeted & randomized PT_DYNAMIC header fuzzing (19 targeted corruptions + 100 fuzz cases)
         dyn_ph = [p for p in x64_phdrs if p[1] == 2][0]  # PT_DYNAMIC = 2
         dyn_ph_off, _, _, dyn_off, dyn_va, dyn_filesz, _ = dyn_ph
         # Parse existing Elf64_Dyn entries from `x64_bytes`
@@ -1074,6 +1092,15 @@ def main() -> int:
         p.write_bytes(b)
         expect_ok("PT_DYNAMIC DT_JMPREL with DT_PLTREL = DT_RELA", BIN_X64, [str(p)])
         pos_extra += 1
+
+        # The loader reads entries up to the first `DT_NULL`, whatever `p_filesz` says, so a
+        # `PT_DYNAMIC` that ends before its `DT_NULL` MUST fail.
+        b = bytearray(x64_bytes)
+        struct.pack_into("<QQ", b, dyn_ph_off + 32, null_idx * 16, null_idx * 16)
+        p = d / "dyn_no_DT_NULL.so"
+        p.write_bytes(b)
+        expect_fail("PT_DYNAMIC ending before its DT_NULL", BIN_X64, [str(p)], "no DT_NULL")
+        neg_extra += 1
 
         # PT_DYNAMIC p_filesz extending past EOF
         b = bytearray(x64_bytes)

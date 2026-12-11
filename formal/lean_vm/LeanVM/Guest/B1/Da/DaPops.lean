@@ -133,7 +133,7 @@ theorem dv_pops {rd : Reader} {r L : ℕ} {z : E} {Tb : Memory.Tree → Prop} (h
     (hv : t.Valid coreProgram rd args rets) :
     ∃ k3 args3, k3.Valid coreProgram rd args3 [] ∧ Tb k3 ∧
       t.pops coreProgram rd = ("da_n_blobs", [gen ^ r]) :: ("da_challenge", [z]) :: k3.pops coreProgram rd := by
-  obtain ⟨σ, ks, rfl, ⟨⟨⟨s1, -, s12, -⟩, s3⟩, -⟩, hc, -, hT⟩ := ht
+  obtain ⟨σ, ks, rfl, ⟨⟨s1, -, s12, -⟩, s3⟩, hc, -, hT⟩ := ht
   obtain ⟨fn, hf, -, es, vs, hw, -, -, hkv⟩ := id hv
   rw [find_da_verify] at hf
   cases hf

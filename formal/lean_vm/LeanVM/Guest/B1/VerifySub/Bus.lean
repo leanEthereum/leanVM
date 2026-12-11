@@ -17,22 +17,24 @@ import LeanVM.Guest.B1.KeccakGkr.Lib
 import LeanVM.Guest.B1.VerifySub.Mid
 import LeanVM.Protocol.Compile.Prog
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Data.List.GetD
 
 /-!
 # The out-of-domain sample and the bus challenges
 
-On a table's reader, from the token (`196`) naming the state the announced words left, the
-root's two words waiting:
+From the run (`267`) of the state the announced words left, the root's two words waiting:
 
 * `vsOodT_holds`: the nonce at stream offset `10` absorbed and permuted (`Fs.nonceState`), its
   proof of work checked by the inlined `grind_check` (`gcInlineO_sound`), the point `z` of the
-  stack's `m` variables (the ground challenge, then `squeeze_point_from__L{m}`), the value `v` and
-  the bus grind's nonce `nn` read by `opening_message__L1_L1`: `readOod m` runs on `[nonce, v]`,
-  and the message's returns are the cells and the token of the permutation of `nn`.
+  stack's `m` variables (the ground challenge, then `squeeze_point_from__L{m}` from the address of
+  the permutation's run), the value `v` and the bus grind's nonce `nn` read by
+  `opening_message__L1_L1`: `readOod m` runs on `[nonce, v]`, and the message's returns are the
+  cells of the permutation of `nn` and a pointer to a run of its state.
 * `vsBusFpw_holds`: the bus depth `g^μ` is at least `g^20` (`g^(μ - 20)` range-checked below
   `g^13`), `bus_grind_check__L{μ - 20}` checks the proof of work of `nn`'s permutation, whose
-  challenge is the first slot weight; fifteen squeezes give the others, one more `β`:
-  `busChallenges μ` runs on `[nn]`, and the token `338` names the state it leaves.
+  challenge is the first slot weight; fifteen squeezes from the state its pointer names give the
+  others, one more `β`: `busChallenges μ` runs on `[nn]`, and the pointer `602` names the state it
+  leaves.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -54,6 +56,13 @@ theorem vs_squeezeN_pend : ∀ (k : ℕ) (s : Fs), s.pend = [] → (s.squeezeN k
   | 0, _, h => h
   | k + 1, s, _ => vs_squeezeN_pend k s.squeeze.2 rfl
 
+/-- A sponge with nothing waiting is its state's. -/
+theorem vs_fs_eta {s : Fs} (h : s.pend = []) : s = ⟨s.state, []⟩ := by
+  obtain ⟨S, p⟩ := s
+  dsimp only at h
+  subst h
+  rfl
+
 /-- **`k + 1` samples from a ground challenge** `c` at the state `S`: `c`, then `k` squeezed. -/
 theorem runsFromG_sampleN_succ (k : ℕ) (S : KeccakState) (c : E) :
     RunsFromG (VerifierProgram.sampleChallenges (k + 1)) S c []
@@ -64,24 +73,18 @@ theorem runsFromG_sampleN_succ (k : ℕ) (S : KeccakState) (c : E) :
       (f := fun xs ↦ (pure (c :: xs) : VerifierProgram (List E))) (runsTo_ret _ _))
   simpa [VerifierProgram.sampleChallenges] using h
 
-/-- A squeeze appended to a run of squeezes. -/
-theorem SqueezesR.snoc : ∀ {k : ℕ} {t : E} {rs : List E} {t' r d t'' : E},
-    SqueezesR rd k t rs t' → PermR rd t' (obsMsgs [] 0) r d t'' → SqueezesR rd (k + 1) t (rs ++ [r]) t''
-  | 0, _, _, _, _, _, _, ⟨h1, h2⟩, hp => by subst h1 h2; exact ⟨_, _, _, [], hp, rfl, rfl, rfl⟩
-  | _ + 1, _, _, _, _, _, _, ⟨r0, d0, t1, rs', hp0, hrs, hrest⟩, hp => by
-    subst hrs
-    exact ⟨r0, d0, t1, rs' ++ [_], hp0, rfl, SqueezesR.snoc hrest hp⟩
-
-/-- The zero message words of a squeeze, on the padding run's zeros. -/
-theorem vsZeroMsgs_map (h8 : σ (.n 8) = 0) (h9 : σ (.n 9) = 0) : vsZeroMsgs.map σ = obsMsgs [] 0 := by
-  simp [vsZeroMsgs, permIns, obsMsgs, h8, h9]
+/-- The rate of a squeeze, on the padding run's zeros: nothing waiting. -/
+theorem vsZeroRate_map (hz : PadRunOk σ 7) : vsZeroRate.map σ = rateOf [] := by
+  have e := rateIns_words (σ := σ) (ps := []) (rate := []) (z := 8) (by simp) (by simp) hz (by omega)
+    (by simp)
+  simpa [vsZeroRate] using e
 
 /-! ## The out-of-domain sample -/
 
 /-- The sponge before the out-of-domain grind: the announced words' state, the root's two words
 waiting. -/
 abbrev vsOodFs (S : KeccakState) (σ : Val) : Fs :=
-  ⟨S, [(σ (.n 197), dsObserve), (σ (.n 200), dsObserve)]⟩
+  ⟨S, [(σ (.n 280), dsObserve), (σ (.n 283), dsObserve)]⟩
 
 theorem spfName_eq {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 30) (h : m - 20 < vsSqpNames.length) :
     vsSqpNames[m - 20] = spfName m := by
@@ -93,98 +96,104 @@ theorem spf_mem {m : ℕ} (h1 : 20 ≤ m) (h2 : m ≤ 30) : m ∈ spfDeployed :=
 theorem word_g11 : word 2048 0 = gen ^ 11 := by
   rw [show (2048 : ℕ) = 2 ^ 11 from rfl]; exact word_two_pow (by norm_num)
 
-/-- The out-of-domain permutation's message words: the sponge's waiting words, then the nonce. -/
-theorem vs_oodMsgs (w197 : WordAt rd σ 8 197) (w200 : WordAt rd σ 9 200)
-    (hn : FsPackOk σ (.n 212) 213 dsPowNonce) (h8 : σ (.n 8) = 0) (h9 : σ (.n 9) = 0)
+/-- The out-of-domain permutation's rate: the sponge's waiting words, then the nonce. -/
+theorem vs_oodRate (w268 : WordAt rd σ 8 280) (w271 : WordAt rd σ 9 283)
+    (hn : FsPackOk σ (.n 295) 296 dsPowNonce) (ht : Tail3Ok σ (.n 296) (.n 297) 298)
     (S : KeccakState) :
-    (permIns 3 [.n 198, .n 199, .n 201, .n 202, .n 213, .n 214] 8).map σ =
-      permMsgs ((vsOodFs S σ).absorb (σ (.n 212)) dsPowNonce).pend := by
-  have e : ((vsOodFs S σ).absorb (σ (.n 212)) dsPowNonce).pend =
-      [(σ (.n 197), dsObserve), (σ (.n 200), dsObserve), (σ (.n 212), dsPowNonce)] := by
+    (rateIns 3 [.n 281, .n 282, .n 284, .n 285, .n 296, .n 297] 298).map σ =
+      rateOf ((vsOodFs S σ).absorb (σ (.n 295)) dsPowNonce).pend := by
+  have e : ((vsOodFs S σ).absorb (σ (.n 295)) dsPowNonce).pend =
+      [(σ (.n 280), dsObserve), (σ (.n 283), dsObserve), (σ (.n 295), dsPowNonce)] := by
     simp [Fs.absorb, rateScalars]
-  rw [e, ← tagMsgs_eq _ (by simp)]
-  obtain ⟨a1, b1⟩ := w197.2
-  obtain ⟨a2, b2⟩ := w200.2
+  rw [e]
+  refine rateIns_words_three (by simp) ht ?_
+  obtain ⟨a1, b1⟩ := w268.2
+  obtain ⟨a2, b2⟩ := w271.2
   obtain ⟨a3, b3⟩ := hn
-  simp only [permIns, List.take, List.map_cons, List.map_nil, List.cons_append, List.nil_append]
-  rw [a1, b1, a2, b2, a3, b3, h8, h9]
-  rfl
+  simp only [List.take, List.map_cons, List.map_nil,
+    List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append, List.append_nil]
+  rw [a1, b1, a2, b2, a3, b3]
 
-/-- **The out-of-domain sample**, on a table's reader, from the token `196` naming `S`. -/
-theorem vsOodT_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {κ : ℕ} (hκ : κ ≤ 32)
-    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (hrd : rd.read = L.read)
+/-- **The out-of-domain sample**, from the run `267` of `S`. -/
+theorem vsOodT_holds {κ : ℕ} (hκ : κ ≤ 32)
+    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (hrd : rd = L.read)
     (hC : CallRel.Le C (coreProgram.Rel rd)) (hwin : ExpWinTab rd (σ (.n 4)))
-    {m : ℕ} (hm20 : 20 ≤ m) (hm30 : m ≤ 30) (h207 : σ (.n 207) = gen ^ (m - 20))
-    (w197 : WordAt rd σ 8 197) (w200 : WordAt rd σ 9 200)
-    (h8 : σ (.n 8) = 0) (h9 : σ (.n 9) = 0) {S : KeccakState} (ht : rd.TokenOf (σ (.n 196)) S)
+    {m : ℕ} (hm20 : 20 ≤ m) (hm30 : m ≤ 30) (h278 : σ (.n 290) = gen ^ (m - 20))
+    (w268 : WordAt rd σ 8 280) (w271 : WordAt rd σ 9 283)
+    {S : KeccakState} (ht : RunOf σ (vRun 267 13) S)
     (h : Stmt.HoldsList C rd σ vsOodT next kret) :
     ∃ (z : List E) (v nn : E) (s1 : Fs),
-      RunsTo (readOod m) (vsOodFs S σ) [σ (.n 212), v] (fun x ↦ eqEval z x, v) s1 ∧
+      RunsTo (readOod m) (vsOodFs S σ) [σ (.n 295), v] (fun x ↦ eqEval z x, v) s1 ∧
       s1.pend = [(v, dsObserve)] ∧
-      z.length = m ∧ ReadsAt rd (σ (.n 272)) z ∧ ReadsAt rd (σ (.n 274)) [v] ∧
-      LoadHolds rd (σ (.n 13)) 10 (σ (.n 212)) ∧ σ (.n 276) = σ (.n 13) * gen ^ 11 ∧
-      LoadHolds rd (σ (.n 276)) 0 v ∧ LoadHolds rd (σ (.n 276)) 1 nn ∧
-      σ (.n 277) = challengeOf (s1.nonceState nn) ∧ σ (.n 278) = powCell (s1.nonceState nn) ∧
-      rd.TokenOf (σ (.n 279)) (s1.nonceState nn) ∧ σ (.n 280) = σ (.n 276) * gen ^ 2 ∧ next := by
+      z.length = m ∧ ReadsAt rd (σ (.n 369)) z ∧ ReadsAt rd (σ (.n 372)) [v] ∧
+      LoadHolds rd (σ (.n 25)) 10 (σ (.n 295)) ∧ σ (.n 374) = σ (.n 25) * gen ^ 11 ∧
+      LoadHolds rd (σ (.n 374)) 0 v ∧ LoadHolds rd (σ (.n 374)) 1 nn ∧
+      σ (.n 375) = challengeOf (s1.nonceState nn) ∧ σ (.n 376) = powCell (s1.nonceState nn) ∧
+      StateAt rd (σ (.n 377)) (s1.nonceState nn) ∧ σ (.n 378) = σ (.n 374) * gen ^ 2 ∧ next := by
   rw [vsOodT] at h
   simp only [holdsList_append] at h
-  obtain ⟨⟨l212, hn⟩, h⟩ := (holds_fsNonceT _ _ _ _ _).1 h
-  obtain ⟨hp, h⟩ := (holds_permA (by rfl) _ _).1 h
+  obtain ⟨⟨l283, hn⟩, h⟩ := (holds_fsNonceT _ _ _ _ _).1 h
+  obtain ⟨ht3, h⟩ := (holds_tail3T _ _ _ _ _).1 h
+  obtain ⟨hp, h⟩ := Tables.permHolds_of (by simp [rateIns]) h
   obtain ⟨hpow, h⟩ := gcInlineO_sound hκ hκw L hrd (by decide) (winTabs_of_expWinTab hwin) h
-  simp only [Stmt.HoldsList, Stmt.Holds, vsAlloc, vsConst, vsMul, vsCall,
+  simp only [Stmt.HoldsList, Stmt.Holds, vsAlloc, vsConst, vsMul, vsCall, addrT,
     Atom.Holds, List.map_cons, List.map_nil] at h
-  obtain ⟨-, ⟨j, hj, hj207, hsp⟩, -, e275, m276, hom, hn'⟩ := h
+  obtain ⟨-, ha, ⟨j, hj, hj278, hsp⟩, -, e357, m358, hom, hn'⟩ := h
   -- the nonce's permutation
   set s := vsOodFs S σ
-  have hl : (s.absorb (σ (.n 212)) dsPowNonce).pend.length ≤ 4 := by simp [s, Fs.absorb, rateScalars]
-  rw [vs_oodMsgs w197 w200 hn h8 h9 S] at hp
-  have hst : (s.absorb (σ (.n 212)) dsPowNonce).state = S := by simp [s, Fs.absorb, rateScalars]
-  obtain ⟨c215, c216, t217⟩ := hp.sound hf hrows hl (by rw [hst]; exact ht)
-  replace c215 : σ (.n 215) = challengeOf (s.nonceState (σ (.n 212))) := c215
-  replace c216 : σ (.n 216) = powCell (s.nonceState (σ (.n 212))) := c216
-  replace t217 : rd.TokenOf (σ (.n 217)) (s.nonceState (σ (.n 212))) := t217
-  set N := s.nonceState (σ (.n 212))
+  have hr := Tables.perm_next_of (b := 267) (o := 302) (vs_oodRate w268 w271 hn ht3 S) ht hp
+  have hst : (s.absorb (σ (.n 295)) dsPowNonce).state = S := by simp [s, Fs.absorb, rateScalars]
+  rw [show (⟨S, (s.absorb (σ (.n 295)) dsPowNonce).pend⟩ : Fs) = s.absorb (σ (.n 295)) dsPowNonce by
+    rw [← hst]] at hr
+  set N := s.nonceState (σ (.n 295))
+  have c286 : σ (.n 302) = challengeOf N := Tables.runOf_cell0 hr
+  have c287 : σ (.n 303) = powCell N := by
+    have := hr 1 (by omega)
+    rw [show (⟨1, by omega⟩ : Fin 13) = 1 from rfl, cellsOfState_one] at this
+    have e : σ (.n 303) = powCell (s.absorb (σ (.n 295)) dsPowNonce).perm := by simpa [vRun] using this
+    exact e
+  have hN : StateAt rd (σ (.n 370)) N := addrT_stateAt (by simp) ha hr
   -- the grind
   have hok : powOk 15 (Keccak.lane N 2) = true :=
-    ((grindOk_iff (s := s) (bits := 15) (by decide) (σ (.n 212))).2 (by rw [← c216]; exact hpow)).resolve_left
+    ((grindOk_iff (s := s) (bits := 15) (by decide) (σ (.n 295))).2 (by rw [← c287]; exact hpow)).resolve_left
       (by decide)
-  have hG := runsToG_grind (bits := Whir.oodGrindingBits) (by decide) s (σ (.n 212)) hok
+  have hG := runsToG_grind (bits := Whir.oodGrindingBits) (by decide) s (σ (.n 295)) hok
   -- the point
   have hjm : j = m - 20 := by
-    rw [h207, gen_pow_eq_ofK] at hj207
+    rw [h278, gen_pow_eq_ofK] at hj278
     have hj11 : j < 11 := by simpa [vsSqpNames] using hj
     exact (gen_pow_inj (by omega) (by omega)
-      (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK]; exact hj207)).symm
+      (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK]; exact hj278)).symm
   subst hjm
   rw [spfName_eq hm20 hm30 hj] at hsp
-  obtain ⟨hz, t', ht', hret⟩ := ((squeeze_point_from_holds m (spf_mem hm20 hm30) rd _ _).1
-    (hC _ _ _ hsp)).sound hf hrows t217
+  obtain ⟨hzr, p, hp', hret⟩ := ((squeeze_point_from_holds m (spf_mem hm20 hm30) rd _ _).1
+    (hC _ _ _ hsp)).sound (by omega) hN.ptrOf
   simp only [List.cons.injEq, and_true] at hret
   obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-  simp only [Nat.add_sub_cancel] at hz ht'
+  simp only [Nat.add_sub_cancel] at hzr hp'
   set T := ((⟨N, []⟩ : Fs).squeezeN k).2
   have hTp : T.pend = [] := vs_squeezeN_pend k _ rfl
   -- the value and the bus grind's nonce
   obtain ⟨xs, hxl, hxc, hxo, nn, hnn, t2, ht2, hrets⟩ :=
-    ((opening_message_holds (1, 1) (by decide) rd _ _).1 (hC _ _ _ hom)).sound hf hrows
-      (by rw [hret]; exact ht')
+    ((opening_message_holds (1, 1) (by decide) rd _ _).1 (hC _ _ _ hom)).sound
+      (by rw [hret]; exact hp'.ptrOf)
   obtain ⟨v, rfl⟩ : ∃ v, xs = [v] := by
     match xs, hxl with
     | [v], _ => exact ⟨v, rfl⟩
   have hs1 : T.absorb v dsObserve = ⟨T.state, [(v, dsObserve)]⟩ := by
     simp [Fs.absorb, hTp, rateScalars]
-  have hom' : omState T.state [v] (if (1, 1).2 = 1 then some nn else none) =
+  have hom' : omState ⟨T.state, []⟩ [v] (if (1, 1).2 = 1 then some nn else none) =
       (T.absorb v dsObserve).nonceState nn := by
     show ((⟨T.state, []⟩ : Fs).absorb v dsObserve).nonceState nn = _
     rw [hs1]
     simp [Fs.absorb, rateScalars]
   rw [hom'] at ht2 hrets
   simp only [List.cons.injEq, and_true] at hrets
-  obtain ⟨r277, r278, r279, r280⟩ := hrets
-  have e276 : σ (.n 276) = σ (.n 13) * gen ^ 11 := by rw [m276, e275, word_g11]
+  obtain ⟨r359, r360, r361, r362⟩ := hrets
+  have e358 : σ (.n 374) = σ (.n 25) * gen ^ 11 := by rw [m358, e357, word_g11]
   refine ⟨challengeOf N :: (((⟨N, []⟩ : Fs).squeezeN k).1), v, nn, T.absorb v dsObserve, ?_,
-    by rw [hs1], by simp [vs_squeezeN_length], by rw [c215] at hz; exact hz, hxo, l212, e276,
-    hxc 0 (by simp), hnn rfl, r277, r278, by rw [r279]; exact ht2, r280, hn'⟩
+    by rw [hs1], by simp [vs_squeezeN_length], by rw [c286] at hzr; exact hzr, hxo, l283, e358,
+    hxc 0 (by simp), hnn rfl, r359, r360, by rw [r361]; exact ht2, r362, hn'⟩
   -- the run
   have h3 := (runsTo_readE T v).bind
     (f := fun value ↦ (pure (fun x ↦ eqEval (challengeOf N :: ((⟨N, []⟩ : Fs).squeezeN k).1)
@@ -217,105 +226,138 @@ theorem vsBgName_eq {d : ℕ} (hd : d < 14) (h : d < vsBgNames.length) :
 
 /-- One slot weight's squeeze and store. -/
 def vsFpwBlk (i : ℕ) : List Stmt :=
-  [permA vsZeroMsgs (.n (vsFpwTok i)) (vsRun (291 + 3 * i) 3), vsLd (291 + 3 * i) 290 (i + 1)]
+  [permA (vsZeroRate ++ vRun (389 + 13 * i) 5) (vRun (394 + 13 * i) 13) 8, vsLd (394 + 13 * i) 388 (i + 1)]
 
-/-- **The slot weights' squeezes**: after `n` of them, a run of squeezes from the token `279` to
-the token `vsFpwTok n`, squeeze `i` stored at `fp_w[i + 1]`. -/
-theorem fpw_loop (h8 : σ (.n 8) = 0) (h9 : σ (.n 9) = 0) : ∀ (n : ℕ) {nx : Prop},
+/-- `n + 1` squeezes: `n`, then one more. -/
+theorem squeezeN_succ' : ∀ (n : ℕ) (s : Fs), s.squeezeN (n + 1) =
+    ((s.squeezeN n).1 ++ [(s.squeezeN n).2.squeeze.1], (s.squeezeN n).2.squeeze.2)
+  | 0, s => rfl
+  | n + 1, s => by
+    rw [Fs.squeezeN, squeezeN_succ' n s.squeeze.2]
+    simp [Fs.squeezeN]
+
+/-- **The slot weights' squeezes**: after `n` of them from the state `N` whose cells `8 .. 12` the
+loads read, the next squeeze reads the state of the `n`, squeeze `i` is stored at `fp_w[i + 1]`, its
+challenge the first cell of its run. -/
+theorem fpw_loop (hz : PadRunOk σ 7) {N : KeccakState}
+    (hc : (vRun 389 5).map σ = capOf N) : ∀ (n : ℕ) {nx : Prop},
     Stmt.HoldsList C rd σ ((List.range n).flatMap vsFpwBlk) nx kret →
-      SqueezesR rd n (σ (.n 279)) ((List.range n).map fun i ↦ σ (.n (291 + 3 * i)))
-        (σ (.n (vsFpwTok n))) ∧
-        (∀ i < n, LoadHolds rd (σ (.n 290)) (i + 1) (σ (.n (291 + 3 * i)))) ∧ nx := by
+      (vRun (389 + 13 * n) 5).map σ = capOf ((⟨N, []⟩ : Fs).squeezeN n).2.state ∧
+        (∀ i < n, LoadHolds rd (σ (.n 388)) (i + 1) (σ (.n (394 + 13 * i)))) ∧
+        (∀ i < n, σ (.n (394 + 13 * i)) = ((⟨N, []⟩ : Fs).squeezeN n).1.getD i 0) ∧ nx := by
   intro n
   induction n with
-  | zero => exact fun h ↦ ⟨⟨rfl, rfl⟩, fun i hi ↦ absurd hi (by omega), h⟩
+  | zero => exact fun h ↦ ⟨hc, fun i hi ↦ absurd hi (by omega), fun i hi ↦ absurd hi (by omega), h⟩
   | succ n ih =>
     intro nx h
     rw [List.range_succ, List.flatMap_append, holdsList_append] at h
-    obtain ⟨hs, hi, h'⟩ := ih h
+    obtain ⟨hcn, hl, hv, h'⟩ := ih h
     rw [List.flatMap_singleton, vsFpwBlk, holds_cons1] at h'
-    obtain ⟨hp, h''⟩ := (holds_permA (by rfl) _ _).1 h'
-    obtain ⟨hl, hn⟩ := holds_ld1.1 h''
-    rw [vsZeroMsgs_map h8 h9] at hp
-    have hc : vsFpwTok (n + 1) = 291 + 3 * n + 2 := by
-      simp only [vsFpwTok, Nat.add_one_ne_zero, ↓reduceIte]; omega
-    refine ⟨?_, fun i hi' ↦ ?_, hn⟩
-    · rw [List.range_succ, List.map_append, hc]
-      exact SqueezesR.snoc hs hp
-    · rcases Nat.lt_succ_iff_lt_or_eq.1 hi' with hi' | rfl
-      · exact hi i hi'
-      · exact hl
+    obtain ⟨hp, h''⟩ := Tables.permHolds_of (by simp [vsZeroRate, rateIns]) h'
+    obtain ⟨hld, hn⟩ := holds_ld1.1 h''
+    set T := ((⟨N, []⟩ : Fs).squeezeN n).2 with hT
+    have hTp : T = ⟨T.state, []⟩ := by
+      rw [← (vs_squeezeN_pend n ⟨N, []⟩ rfl : T.pend = [])]
+    have hr : RunOf σ (vRun (394 + 13 * n) 13) (⟨T.state, []⟩ : Fs).perm :=
+      permA_carried (by simp) (by rw [List.map_append, vsZeroRate_map hz, hcn]) hp
+    have hsq : (⟨N, []⟩ : Fs).squeezeN (n + 1) =
+        (((⟨N, []⟩ : Fs).squeezeN n).1 ++ [challengeOf (⟨T.state, []⟩ : Fs).perm],
+          ⟨(⟨T.state, []⟩ : Fs).perm, []⟩) := by
+      rw [squeezeN_succ', ← hT, hTp]
+      rfl
+    have hlen : ((⟨N, []⟩ : Fs).squeezeN n).1.length = n := vs_squeezeN_length n _
+    refine ⟨?_, fun i hi ↦ ?_, fun i hi ↦ ?_, hn⟩
+    · rw [hsq, show 389 + 13 * (n + 1) = 394 + 13 * n + 8 by ring, ← Tables.vRun_drop8,
+        hr.cap_eq (by simp)]
+    · rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
+      · exact hl i hi
+      · exact hld
+    · rw [hsq]
+      rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
+      · rw [hv i hi, List.getD_append _ _ _ _ (by omega)]
+      · rw [Tables.runOf_cell0 hr, List.getD_append_right _ _ _ _ (by omega), hlen, Nat.sub_self]
+        rfl
 
-/-- **The bus challenges**, on a table's reader: from `opening_message`'s cells and token of the
-nonce `nn`'s permutation of the sponge `s`. -/
-theorem vsBusFpw_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {κ : ℕ} (hκ : κ ≤ 32)
-    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (hrd : rd.read = L.read)
+/-- **The bus challenges**: from `opening_message`'s cells and the pointer to its run of the nonce
+`nn`'s permutation of the sponge `s`. -/
+theorem vsBusFpw_holds {κ : ℕ} (hκ : κ ≤ 32)
+    (hκw : winTabBits ≤ κ) (L : MemoryImage κ) (hrd : rd = L.read)
     (hC : CallRel.Le C (coreProgram.Rel rd)) (hwin : ExpWinTab rd (σ (.n 4)))
-    (h8 : σ (.n 8) = 0) (h9 : σ (.n 9) = 0)
-    {μ : ℕ} (hμ : μ < 34) (h192 : σ (.n 192) = gen ^ μ) {s : Fs} {nn : E}
-    (h277 : σ (.n 277) = challengeOf (s.nonceState nn)) (h278 : σ (.n 278) = powCell (s.nonceState nn))
-    (h279 : rd.TokenOf (σ (.n 279)) (s.nonceState nn))
+    (hz : PadRunOk σ 7)
+    {μ : ℕ} (hμ : μ < 34) (h253 : σ (.n 265) = gen ^ μ) {s : Fs} {nn : E}
+    (h359 : σ (.n 375) = challengeOf (s.nonceState nn)) (h360 : σ (.n 376) = powCell (s.nonceState nn))
+    (h361 : StateAt rd (σ (.n 377)) (s.nonceState nn))
     (h : Stmt.HoldsList C rd σ (vsBusGrindT ++ vsFpwT) next kret) :
     20 ≤ μ ∧ ∃ (weights : List E) (S : KeccakState), weights.length = 16 ∧
-      ReadsAt rd (σ (.n 290)) weights ∧
-      RunsTo (busChallenges μ) s [nn] (weights, σ (.n 336)) ⟨S, []⟩ ∧ rd.TokenOf (σ (.n 338)) S ∧
-      next := by
-  rw [holdsList_append, vsBusGrindT, holdsList_append, holdsList_append] at h
+      ReadsAt rd (σ (.n 388)) weights ∧
+      RunsTo (busChallenges μ) s [nn] (weights, σ (.n 589)) ⟨S, []⟩ ∧
+      StateAt rd (σ (.n 602)) S ∧ next := by
+  rw [holdsList_append, vsBusGrindT, vsPV_last, holdsList_append, holdsList_append] at h
   simp only [Stmt.HoldsList, Stmt.Holds, vsConst, vsMul, vsRange, Atom.Holds] at h
-  obtain ⟨e281, m282, e283, r282, h⟩ := h
-  obtain ⟨h288, h⟩ := vsTabsT_holds h
+  obtain ⟨e363, m364, e365, r364, h⟩ := h
+  obtain ⟨h370, h⟩ := vsTabsT_holds h
   simp only [List.map_cons, List.map_nil] at h
-  obtain ⟨⟨j, hj, hj282, hbg⟩, h⟩ := h
+  obtain ⟨⟨j, hj, hj364, hbg⟩, h⟩ := h
   -- the depth
-  obtain ⟨e, he, h282⟩ := rc_pow hκ L hrd (a := 13) (by norm_num) (by rw [e283, word_g13]) r282
+  obtain ⟨e, he, h364⟩ := rc_pow hκ L hrd (a := 13) (by norm_num) (by rw [e365, word_g13]) r364
   have hμe : μ = e + 20 := by
     have h1 : gen ^ (e + 20) = gen ^ μ := by
-      rw [pow_add, ← h282, m282, h192, e281, mul_assoc, vsGinvBus_mul, mul_one]
+      rw [pow_add, ← h364, m364, h253, e363, mul_assoc, vsGinvBus_mul, mul_one]
     exact (gen_pow_inj (by omega) (by omega) h1).symm
   have hje : j = e := by
-    rw [h282, gen_pow_eq_ofK] at hj282
+    rw [h364, gen_pow_eq_ofK] at hj364
     exact (gen_pow_inj (by simp [vsBgNames] at hj; omega) (by omega)
-      (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK]; exact hj282.symm))
+      (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK]; exact hj364.symm))
   subst hje
   -- the grind
   rw [vsBgName_eq (by omega) hj] at hbg
-  have hwt : WinTabs L.read (σ (.n 288)) := by
-    rw [h288, ← hrd]; exact winTabs_of_expWinTab hwin
+  have hwt : WinTabs L.read (σ (.n 386)) := by
+    rw [h370, ← hrd]; exact winTabs_of_expWinTab hwin
   obtain ⟨-, hpow⟩ := (bus_grind_check_holds j (List.mem_range.2 (by omega)) hκ hκw L _ _ hwt rd hrd _).1
     (hC _ _ _ hbg)
   have hbits : busGrindBits j = busGrindingBits μ := by
     rw [busGrindBits, show busMinMu + j = μ by simp only [busMinMu]; omega]
   have hb0 : busGrindingBits μ ≠ 0 := by rw [← hbits, busGrindBits_eq]; omega
   have hok : powOk (busGrindingBits μ) (Keccak.lane (s.nonceState nn) 2) = true :=
-    ((grindOk_iff (s := s) hb0 nn).2 (by rw [← h278, ← hbits]; exact hpow)).resolve_left hb0
+    ((grindOk_iff (s := s) hb0 nn).2 (by rw [← h360, ← hbits]; exact hpow)).resolve_left hb0
   set N := s.nonceState nn
   have hG := runsToG_grind hb0 s nn hok
   -- the slot weights
-  rw [vsFpwT, holdsList_append, holdsList_append] at h
+  rw [vsFpwT, holdsList_append, holdsList_append, holdsList_append] at h
   simp only [Stmt.HoldsList, Stmt.Holds, vsAlloc, vsLd, Atom.Holds, true_and] at h
-  obtain ⟨l277, hL⟩ := h
-  have hL' : Stmt.HoldsList C rd σ ((List.range 15).flatMap vsFpwBlk)
-      (Stmt.HoldsList C rd σ [permA vsZeroMsgs (.n 335) (vsRun 336 3)] next kret) kret := hL
-  obtain ⟨hsq, hld, hL''⟩ := fpw_loop h8 h9 15 hL'
-  obtain ⟨hβ, hn⟩ := (holds_permA (by rfl) _ _).1 hL''
-  rw [vsZeroMsgs_map h8 h9] at hβ
-  obtain ⟨hrs, ht15, hp15⟩ := hsq.sound hf hrows h279
-  obtain ⟨hβ1, hβ2, -⟩ := hβ.absorbSqueeze (xs := []) hf hrows (by simp) ht15
-  set T := ((⟨N, []⟩ : Fs).squeezeN 15).2
-  have hT : T = ⟨T.state, []⟩ := by rw [← hp15]
-  have hTa : (⟨T.state, []⟩ : Fs).absorbAll [] 0 = T := hT.symm
-  rw [hTa] at hβ1 hβ2
+  obtain ⟨l359, h⟩ := h
+  obtain ⟨hl, h⟩ := (holds_stLoadT _ _ _ _).1 h
+  have hc := stLoadT_capOf hl h361.ptrOf
+  have hL : Stmt.HoldsList C rd σ ((List.range 15).flatMap vsFpwBlk)
+      (Stmt.HoldsList C rd σ [permA (vsZeroRate ++ vRun 584 5) (vRun 589 13) 8, addrT 602 (vRun 589 13)]
+        next kret) kret := h
+  obtain ⟨hc15, hld, hv, hL'⟩ := fpw_loop hz hc 15 hL
+  rw [holds_cons1] at hL'
+  obtain ⟨hβ, hL''⟩ := Tables.permHolds_of (by simp [vsZeroRate, rateIns]) hL'
+  simp only [addrT, Stmt.HoldsList, Stmt.Holds] at hL''
+  obtain ⟨ha, hn⟩ := hL''
+  set T := ((⟨N, []⟩ : Fs).squeezeN 15).2 with hT
+  have hTp : T = ⟨T.state, []⟩ := by
+    rw [← (vs_squeezeN_pend 15 ⟨N, []⟩ rfl : T.pend = [])]
+  have hr : RunOf σ (vRun 589 13) T.squeeze.2.state := by
+    rw [hTp]
+    exact permA_carried (by simp) (by rw [List.map_append, vsZeroRate_map hz, hc15]) hβ
+  have hβ1 : σ (.n 589) = T.squeeze.1 := by
+    rw [Tables.runOf_cell0 hr, hTp]; rfl
   refine ⟨by omega, challengeOf N :: ((⟨N, []⟩ : Fs).squeezeN 15).1, T.squeeze.2.state,
-    by simp [vs_squeezeN_length], ?_, ?_, hβ2, hn⟩
-  · rw [← hrs]
-    intro k hk
+    by simp [vs_squeezeN_length], ?_, ?_, addrT_stateAt (by simp) ha hr, hn⟩
+  · intro k hk
     rcases k with _ | i
     · simp only [List.getElem_cons_zero]
-      rw [← h277]
-      exact l277
-    · simp only [List.length_cons, List.length_map, List.length_range] at hk
-      simp only [List.getElem_cons_succ, List.getElem_map, List.getElem_range]
-      exact hld i (by omega)
+      rw [← h359]
+      exact l359
+    · have hi : i < 15 := by
+        have h16 := hk
+        simp only [List.length_cons, vs_squeezeN_length] at h16
+        omega
+      have e : (((⟨N, []⟩ : Fs).squeezeN 15).1).getD i 0 = σ (.n (394 + 13 * i)) := (hv i hi).symm
+      rw [List.getElem_cons_succ, ← List.getD_eq_getElem _ 0, e]
+      exact hld i hi
   · have hR := ((runsTo_sampleE T).bind
       (f := fun beta ↦ (pure (challengeOf N :: ((⟨N, []⟩ : Fs).squeezeN 15).1, beta) :
         VerifierProgram (List E × E))) (runsTo_ret _ _))
@@ -328,6 +370,7 @@ theorem vsBusFpw_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {κ :
     refine h1.of_eq rfl (by simp) (by rw [hβ1]) ?_
     show T.squeeze.2 = ⟨T.squeeze.2.state, []⟩
     rfl
+
 
 end
 end LeanVM.Guest.B1.VerifySub

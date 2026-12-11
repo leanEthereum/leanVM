@@ -57,46 +57,13 @@ def shape_ok(k):
 
 
 def candidates():
-    """The bodies `shape_ok` takes with a call, or loading or storing a token (`tok_leaf`), and the other arms of a
-    dispatch with one among its arms: its callers' copies of an arm's signature mark the token entries its siblings
-    have, which only `heapOkC`'s token pass certifies."""
+    """The bodies `shape_ok` takes with a call (a call, a conditional call or a dispatch)."""
     out = []
     for k, (params, body) in sorted(CORE.items()):
         acc = kinds(body, collections.Counter())
-        if (acc['call'] or acc['callIf'] or acc['dispatch'] or tok_leaf(body) and k != 'main') and shape_ok(k):
+        if (acc['call'] or acc['callIf'] or acc['dispatch']) and shape_ok(k):
             out.append(k)
-    base = set(out)
-    for k, (params, body) in sorted(CORE.items()):
-        for s in I.stmts(body):
-            if s[0] == 'dispatch' and base & set(s[2]):
-                out += [f for f in s[2] if f not in out and f in CORE and shape_ok(f)]
     return out
-
-
-def tok_leaf(body):
-    """Whether a `load` of the body reads or stores a token: one a linked `KECCAK` reads or one it writes, through
-    copies. Its certificate needs a token pass, which only `heapOkC` has."""
-    tok, eqs, loads = set(), [], []
-    for s in I.stmts(body):
-        if s[0] != 'a':
-            continue
-        a = s[1]
-        if a[0] == 'keccak':
-            if a[5].linked:
-                tok.add(a[2])
-            if a[5].more and len(a[3]) > 2:
-                tok.add(a[3][2])
-        elif a[0] in ('copy', 'assertEq'):
-            eqs.append(a[1:3])
-        elif a[0] == 'load':
-            loads.append(a[1])
-    n = -1
-    while n != len(tok):
-        n = len(tok)
-        for x, y in eqs:
-            if x in tok or y in tok:
-                tok |= {x, y}
-    return any(d in tok for d in loads)
 
 
 class No(Exception):
@@ -916,24 +883,41 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
         raise No('own signature dropped')
     sigOf = lambda g: sigs.get(I.callee(g), EM.C.EMPTY)
     sp = sel or split_of(k)
-    certs = []
-    for r in (range(sp[1]) if sp else [None]):
-        with I.at_arm(k, (sp[0], r) if sp else None), \
-                (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
-            G0 = own.clone()
-            I.SIGS[k] = G0
-            P = I.Pass(k, G0).run()
-            # (the inference may want more own preconditions than the signature states: the solver below, at `own`,
-            # decides)
-            H, Sv, pas = EM.solve(k, P, sigs, sigOf)
-            if (pas.fails or Sv.miss) and has_fa(body) and fa_past(k):
-                # with frame run cells past their runs, which the frame walk has written at the returns
-                # (`CoreMode.FAW`)
-                H, Sv, pas = EM.solve(k, P, sigs, sigOf, fa_past(k))
-            if pas.fails or Sv.miss:
-                raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
-                         str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
-        certs.append(H)
+
+    def arms(keep):
+        certs, fac_hit, far_hit = [], set(), set()
+        for r in (range(sp[1]) if sp else [None]):
+            with I.at_arm(k, (sp[0], r) if sp else None), \
+                    (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
+                G0 = own.clone()
+                I.SIGS[k] = G0
+                P = I.Pass(k, G0).run()
+                # (the inference may want more own preconditions than the signature states: the solver below, at
+                # `own`, decides)
+                H, Sv, pas = EM.solve(k, P, sigs, sigOf, keep=keep)
+                if (pas.fails or Sv.miss) and has_fa(body) and fa_past(k):
+                    # with frame run cells past their runs, which the frame walk has written at the returns
+                    # (`CoreMode.FAW`)
+                    H, Sv, pas = EM.solve(k, P, sigs, sigOf, fa_past(k), keep=keep)
+                if pas.fails or Sv.miss:
+                    raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
+                             str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
+            certs.append(H)
+            fac_hit |= Sv.fac_hit
+            far_hit |= Sv.far_hit
+        return certs, fac_hit, far_hit
+    # a witness with a residual `allow` rejects tried last
+    EM.RES_OK[0] = (lambda k_, r: allow(k_, [r])) if allow else None
+    try:
+        certs, fac_hit, far_hit = arms(None)
+        if sp and not sel:
+            # the arms share `HCert.fac` and `far`: those some arm's witnesses cite, every arm again
+            fac = [q for q in EM.fac_cands(CORE[k][1]) if q in fac_hit]
+            far = [q for q in EM.far_cands(CORE[k][1]) if q in far_hit]
+            if (len(fac), len(far)) != (len(certs[0].fac), len(certs[0].far)):
+                certs = arms((fac, far))[0]
+    finally:
+        EM.RES_OK[0] = None
     if sel:
         return dict(certs=certs, cs=hs)
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
@@ -982,8 +966,7 @@ def arm_cert(H, r):
     out = _em().C.HCert(H.sig)
     out.reads, out.calls, out.rets, out.divs, out.hvs, out.eqs, out.dups = \
         A.reads, A.calls, A.rets, A.divs, A.hvs, A.eqs, A.dups
-    out.res, out.gargs, out.fas, out.ders = H.res, H.gargs, H.fas, H.ders
-    out.tv, out.callsT, out.retsT = H.tv, A.callsT, A.retsT
+    out.res, out.gargs, out.fas, out.ders, out.fac, out.far = H.res, H.gargs, H.fas, H.ders, H.fac, H.far
     return out
 
 
@@ -1006,8 +989,6 @@ def split_merge(k, certs, x):
         A.reads = {key: EM.wit_res(w, f) for key, w in Hr.reads.items()}
         A.calls = [[EM.wit_res(w, f) for w in ws] for ws in Hr.calls]
         A.rets = [[EM.wit_res(w, f) for w in ws] for ws in Hr.rets]
-        A.callsT = [[EM.wit_res(w, f) for w in ws] for ws in Hr.callsT]
-        A.retsT = [[EM.wit_res(w, f) for w in ws] for ws in Hr.retsT]
         A.divs, A.hvs, A.eqs, A.dups = Hr.divs, Hr.hvs, Hr.eqs, Hr.dups
         arms.append(A)
         for key, w in A.reads.items():
@@ -1018,9 +999,9 @@ def split_merge(k, certs, x):
                 H.gargs.append(g)
             elif any(list(map(tuple, g2[2])) != list(map(tuple, g[2])) for g2 in same):
                 raise No('split: ghost words differ')
-        if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders:
+        if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders or Hr.fac != certs[0].fac or Hr.far != certs[0].far:
             raise No('split: frame run cells or words at cells differ')
-    H.fas, H.ders, H.tv = certs[0].fas, certs[0].ders, certs[0].tv
+    H.fas, H.ders, H.fac, H.far = certs[0].fas, certs[0].ders, certs[0].fac, certs[0].far
     H.sel, H.arms = x, arms
     # `CoreMode.readsArms`: each arm's reads name every read of the certificate its body loads
     for r, A in enumerate(arms):
@@ -1118,44 +1099,17 @@ def dsp_of(k, body):
 
 
 def results(verbose=False):
-    """`_results` with the heap's token kinds (`infer.heap_kinds`), computed once while its inputs are unchanged
-    (`memo.py`)."""
+    """`_results`, computed once while its inputs are unchanged (`memo.py`)."""
     import memo
-    return memo.cached('callc.results', lambda: kinded(lambda keep: _results(verbose, keep), results_w(verbose)))
+    return memo.cached('callc.results', lambda: _results(verbose))
 
 
-def results_w(verbose=False):
-    """`_results` at the words alone (no token value or entry): what the token kinds are inferred from."""
-    import memo
-    return memo.cached('callc.wordResults', lambda: _results(verbose))
-
-
-def affected(k, TV, TOK):
-    """Whether `k`'s certificate has a token pass (`emitc.kinded`): a token value, or a token entry of its own or of a
-    callee's signature."""
-    return bool(TV.get(k)) or k in TOK or any(c in TOK for c in I.callees(k))
-
-
-def kinded(f, W):
-    """`f(keep)` at the token kinds (`emitc.TV`, `emitc.TOK`), `keep` the word results `W` of the functions with no
-    token pass; `W` itself when there is no token."""
-    TV, TOK = I.heap_kinds()
-    if not TV and not TOK:
-        return W
-    EM = _em()
-    EM.TV.clear(); EM.TV.update(TV); EM.TOK.clear(); EM.TOK.update(TOK)
-    try:
-        return f({k: r for k, r in W[0].items() if not affected(k, TV, TOK)})
-    finally:
-        EM.TV.clear(); EM.TOK.clear()
-
-
-def _results(verbose=False, keep=None):
-    """Each candidate's result, or why not; `keep`, results taken as they are."""
+def _results(verbose=False):
+    """Each candidate's result, or why not."""
     I.F.clear()
     I.F.update({'ptr', 'pfr'})
     S = route.sigs()
-    out, why = dict(keep or {}), collections.Counter()
+    out, why = {}, collections.Counter()
 
     def one(k):
         try:
@@ -1164,7 +1118,7 @@ def _results(verbose=False, keep=None):
             return r, None
         except No as e:
             return None, e
-    cs = [k for k in candidates() if k not in out]
+    cs = candidates()
     # what the workers read, computed before they fork: the frame walks' cells (`fa_past`) and the dispatches' sites
     # (`dsp_of`)
     fa_past_all(cs)
@@ -1375,28 +1329,6 @@ def windows_of(k, r, po, epo, shared):
     H = r['cert']
     sigs = {I.callee(f): h for f, h in r['cs'].items()}
     sigOf = lambda g, sigs=sigs: sigs.get(I.callee(g), heapwin.C.EMPTY)
-    if H.tv or getattr(H, 'callsT', None) or getattr(H, 'retsT', None) or any(G.tk for G in sigs.values()) or \
-            H.sig.tk:
-        # a token pass (`HCert.atK`): each pass at its views, one kernel evaluation or its windows (`GenW/<fn>/K<j>/`),
-        # its namespace `Fn.«fn».K<j>` where `hcert` and `csigs` are the pass's (`Def.lean`, `heapOkC_specK`)
-        assert not getattr(H, 'arms', None), f'{k}: a split certificate with a token pass'
-        for j in (0, 1):
-            Hk, sk = heapwin.C.atK(H, bool(j)), heapwin.C.sigK(bool(j), sigOf)
-            if heapwin.fn_cost(k, Hk, sk) <= heapwin.BUDGET:
-                continue
-            base = 'LeanVM.Guest.CoreMode.GenW.«%s».K%d' % (k, j)
-            ns = 'LeanVM.Guest.Fn.«%s».K%d' % (k, j)
-            gen = dict(root='LeanVM.Guest.CoreMode.GenW', sub='HeapWG', final='heap_okW', base=base, ns=ns,
-                       pre='k%d_sig_pre' % j,
-                       data=[genfiles.pack_module('CoreMode.GenDataC', po[k][0]), base + '.Def'],
-                       names=sorted(r['cs']))
-            d = os.path.join(GENW, k, 'K%d' % j)
-            mods = {os.path.join(d, 'Def.lean'): kind_def(k, j, po, base, ns)}
-            mods.update((os.path.join(d, name + '.lean'), text) for name, text in heapwin.one(k, Hk, sk, epo, gen))
-            first = 'CxD0' if os.path.join(d, 'CxD0.lean') in mods else 'Cx'
-            files.update(genfiles.merge(mods, {os.path.join(d, first + '.lean'): (
-                f'{base}.{first}', None, [os.path.join(d, 'Def.lean'), os.path.join(d, first + '.lean')])}, None))
-        return files
     if getattr(H, 'arms', None):
         # a split: each arm one kernel evaluation (`core.heap_proof`), or its windows (`GenW/<fn>/A<r>/`), its
         # namespace `Fn.«fn».Arm<r>` where `core` and `hcert` are the arm's (`Def.lean`)
@@ -1429,23 +1361,6 @@ def windows_of(k, r, po, epo, shared):
     for name, text in heapwin.one(k, H, sigOf, epo, gen):
         files[os.path.join(GENW, k, name + '.lean')] = text
     return files
-
-
-def kind_def(k, j, po, base, ns):
-    """Pass `j`'s namespace for its windows (`HCert.atK`): `core` the function, `hcert` its certificate's view of the
-    pass, `csigs` its callees' copies' views (`HSig.view`)."""
-    kap = 'true' if j else 'false'
-    return (head(base + '.Def', f'Pass {j} of `{k}`\'s heap check: the function, its certificate and copies at its views.') +
-            'public import LeanVM.Guest.CoreMode.Defs\npublic import LeanVM.Guest.CoreMode.HeapC\n'
-            'public import LeanVM.Guest.CoreMode.HeapTok\n'
-            f'public import LeanVM.Guest.Pack.«{po[k][0]}».{po[k][1]}\n'
-            f'public import {genfiles.pack_module('CoreMode.GenDataC', po[k][0])}\n\n'
-            f'namespace {ns}\n\n@[expose] public section\n\n'
-            f'/-- The function. -/\nnoncomputable def core : Core.Fn := Fn.«{k}».core\n\n'
-            f'/-- The pass\'s certificate. -/\nnoncomputable def hcert : CoreMode.HCert := Fn.«{k}».hcert.atK {kap}\n\n'
-            f'/-- The callees\' copies at the pass\'s views. -/\nnoncomputable def csigs : List (FnId × CoreMode.HSig) :=\n'
-            f'  Fn.«{k}».csigs.map fun p ↦ (p.1, p.2.view {kap})\n\n'
-            f'end\n\nend {ns}\n')
 
 
 def arm_def(k, r, sel, po, base, ns):

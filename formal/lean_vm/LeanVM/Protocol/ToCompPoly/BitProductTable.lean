@@ -8,7 +8,6 @@
 module
 
 public import CompPoly.Multilinear.Basic
-import LeanVM.Protocol.ToCompPoly.Multilinear
 
 /-!
 # Tables that factor over the index bits
@@ -76,33 +75,6 @@ theorem evalMle_bitProductTable {n : ℕ} (f : Fin n → Bool → R) (x : Vector
     rw [hstep, eval_mle_eq_eval, eval_smul, ← eval_mle_eq_eval, ih, Fin.prod_univ_succ]
     congr 1
     exact Finset.prod_congr rfl fun k _ ↦ by simp [Nat.add_comm]
-
-/-- The indicator of bit `k`: entry `i` is `1` where bit `k` of `i` is set. -/
-def bitTable {n : ℕ} (k : Fin n) : CMlPolynomialEval R n :=
-  bitProductTable fun k' b ↦ if k' = k then (if b then 1 else 0) else 1
-
-/-- The extension of bit `k`'s indicator is coordinate `k`. -/
-theorem evalMle_bitTable {n : ℕ} (k : Fin n) (x : Vector R n) :
-    evalMle (bitTable k) x = x[k] := by
-  rw [bitTable, evalMle_bitProductTable, Finset.prod_eq_single k (fun k' _ hk' ↦ by simp [hk'])
-    (fun h ↦ absurd (Finset.mem_univ k) h)]
-  simp
-
-/-- **A table linear in its index's bits**, entry `i` the sum of `c k` over the bits `k` of `i`
-that are set, extends to `Σ_k x_k · c k`. -/
-theorem evalMle_linearBits {n : ℕ} (c : Fin n → R) (x : Vector R n) :
-    evalMle (Vector.ofFn fun i : Fin (2 ^ n) ↦
-        ∑ k : Fin n, if i.val.testBit k then c k else 0) x = ∑ k : Fin n, x[k] * c k := by
-  have ht : (Vector.ofFn fun i : Fin (2 ^ n) ↦ ∑ k : Fin n, if i.val.testBit k then c k else 0) =
-      Vector.ofFn fun i : Fin (2 ^ n) ↦ ∑ k ∈ Finset.univ, c k * (bitTable k)[i] := by
-    refine Vector.ext fun i hi ↦ ?_
-    simp only [Vector.getElem_ofFn, Fin.getElem_fin]
-    refine Finset.sum_congr rfl fun k _ ↦ ?_
-    rw [bitTable, bitProductTable_getElem _ hi, Finset.prod_eq_single k
-      (fun k' _ hk' ↦ by simp [hk']) (fun h ↦ absurd (Finset.mem_univ k) h)]
-    by_cases hb : i.testBit k <;> simp [hb]
-  rw [ht, evalMle_ofFn_sum]
-  exact Finset.sum_congr rfl fun k _ ↦ by rw [evalMle_bitTable, mul_comm]
 
 /-- A power is the product of the repeated squares its exponent's bits select. -/
 theorem pow_eq_prod_testBit (a : R) {n i : ℕ} (hi : i < 2 ^ n) :

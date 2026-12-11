@@ -55,7 +55,7 @@ def s₃ : Sizes := ⟨18, by decide, ![3, 200000, 17, 0, 65, 5]⟩
 #guard (buildLayout (bytecodeWords prog4) s₁.logMem (tableRows s₁)).isSome
 #guard (buildLayout (bytecodeWords prog4) s₂.logMem (tableRows s₂)).isSome
 #guard (buildLayout (bytecodeWords prog4) s₃.logMem (tableRows s₃)).isSome
-#guard (verifierLayout prog4 s₁).stackLog = 23
+#guard (verifierLayout prog4 s₁).stackLog = 24
 #guard (verifierLayout prog4 s₂).stackLog = 23
 #guard (verifierLayout prog4 s₃).stackLog = 23
 #guard decide ((verifierLayout prog4 s₃).placements = (verifierLayout prog4 s₂).placements)
@@ -117,11 +117,11 @@ def rejects (s : Sizes) (ρ : ℕ) : Bool :=
   | some .fail => true
   | _ => false
 
-#guard readsTo s₁ 2 23
+#guard readsTo s₁ 2 24
 #guard readsTo s₂ 4 23
 #guard readsTo s₃ 4 23
 #guard readsTo ⟨16, by decide, ![65536, 8, 65536, 16, 65536, 2]⟩ 2 22
-#guard readsTo ⟨1, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2 23
+#guard readsTo ⟨1, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2 24
 #guard rejects ⟨31, by decide, ![65536, 8, 65536, 16, 65536, 65536]⟩ 2
 #guard rejects ⟨16, by decide, ![65536, 8, 2 ^ 30 + 1, 16, 65536, 65536]⟩ 2
 #guard rejects s₁ 5

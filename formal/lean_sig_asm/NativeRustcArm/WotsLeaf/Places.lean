@@ -146,12 +146,6 @@ theorem hb41 (hp : Placed code k) : b41.IsInfixAt Host.prog (k + b41Offset) :=
 theorem hb42 (hp : Placed code k) : b42.IsInfixAt Host.prog (k + b42Offset) :=
   b42_in_code.trans hp.1 (by simp [b42])
 
-theorem hb43 (hp : Placed code k) : b43.IsInfixAt Host.prog (k + b43Offset) :=
-  b43_in_code.trans hp.1 (by simp [b43])
-
-theorem hb44 (hp : Placed code k) : b44.IsInfixAt Host.prog (k + b44Offset) :=
-  b44_in_code.trans hp.1 (by simp [b44])
-
 end
 
 end NativeRustcArm.WotsLeaf

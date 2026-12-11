@@ -40,7 +40,7 @@ namespace Run
 variable (r : Run) [Labels]
 
 /-- A frame byte outside `a .. a + n` is not in it. -/
-theorem not_inRange_off (hpre : r.Pre) {a n o : Nat} (ha : a + n ≤ 25784) (ho : o < 25784)
+theorem not_inRange_off (hpre : r.Pre) {a n o : Nat} (ha : a + n ≤ 14392) (ho : o < 14392)
     (h : o < a ∨ a + n ≤ o) : ¬InRange (r.off a) n (r.off o) := by
   have hb := r.base_toNat hpre
   have h1 := r.off_toNat hpre (a := a) (by omega)
@@ -51,7 +51,7 @@ theorem not_inRange_off (hpre : r.Pre) {a n o : Nat} (ha : a + n ≤ 25784) (ho 
 
 /-- A frame byte is not in a callee's stack. -/
 theorem not_inRange_below (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {N : Nat}
-    (hN : N ≤ wotsLeafStack) {o : Nat} (ho : o < 25784) :
+    (hN : N ≤ wotsLeafStack) {o : Nat} (ho : o < 14392) :
     ¬InRange (stackBelow m N) N (r.off o) := by
   have hb := r.base_toNat hpre
   have hl := r.stackBelow_toNat hpre hc hN
@@ -67,21 +67,21 @@ theorem not_inRange_below (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {N 
 
 /-- **The frame's invariant after a call** that changed `CallOut`. -/
 theorem frame_of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) (hS : Saved m m')
-    (hsp : rspOf m' = rspOf m + 8#64) {a n N : Nat} (ha : a + n ≤ 25736) (hN : N ≤ wotsLeafStack)
+    (hsp : rspOf m' = rspOf m + 8#64) {a n N : Nat} (ha : a + n ≤ 14344) (hN : N ≤ wotsLeafStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) : r.Frame m' :=
   Frame.of_post hc hsp hS hout fun _ hp ↦
     hp.elim (r.inRange_off hpre ha) (r.inRange_below hpre hc hN)
 
 theorem not_callOut (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a n N : Nat}
-    (ha : a + n ≤ 25784) (hN : N ≤ wotsLeafStack) {o : Nat} (ho : o < 25784)
+    (ha : a + n ≤ 14392) (hN : N ≤ wotsLeafStack) {o : Nat} (ho : o < 14392)
     (h : o < a ∨ a + n ≤ o) : ¬r.CallOut m a n N (r.off o) :=
   fun hp ↦ hp.elim (r.not_inRange_off hpre ha ho h) (r.not_inRange_below hpre hc hN ho)
 
 /-- **The frame's bytes a call did not change** are kept. -/
 theorem bytesAt_of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) {a n N : Nat}
-    (ha : a + n ≤ 25784) (hN : N ≤ wotsLeafStack)
+    (ha : a + n ≤ 14392) (hN : N ≤ wotsLeafStack)
     (hout : SameOutside m.dmem m'.dmem (r.CallOut m a n N)) {o : Nat} {bs : List UInt8}
-    (ho : o + bs.length ≤ 25784) (hd : o + bs.length ≤ a ∨ a + n ≤ o)
+    (ho : o + bs.length ≤ 14392) (hd : o + bs.length ≤ a ∨ a + n ≤ o)
     (h : BytesAt m.dmem (r.off o) bs) : BytesAt m'.dmem (r.off o) bs :=
   bytesAt_of_sameOutside h hout fun i hi ↦ by
     rw [off_add]
@@ -91,7 +91,7 @@ theorem bytesAt_of_call (hpre : r.Pre) {m m' : MachineData} (hc : r.AtCall m) {a
 
 /-- **`memset(a, _, n)`**'s precondition. -/
 theorem memset_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a n : Nat}
-    (h0 : RegIs m .rdi (r.off a)) (h2 : (reg m .rdx).toNat = n) (ha : a + n ≤ 25784) :
+    (h0 : RegIs m .rdi (r.off a)) (h2 : (reg m .rdx).toNat = n) (ha : a + n ≤ 14392) :
     MemsetPre m := by
   simp only [MemsetPre]
   rw [h2, show reg m .rdi = r.off a from h0]
@@ -101,7 +101,7 @@ theorem memset_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a n : Nat
 /-- **`memcpy(a, b, n)`**'s precondition. -/
 theorem memcpy_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a b n : Nat}
     (h0 : RegIs m .rdi (r.off a)) (h1 : RegIs m .rsi (r.off b)) (h2 : (reg m .rdx).toNat = n)
-    (ha : a + n ≤ 25784) (hb : b + n ≤ 25784) (hd : a + n ≤ b ∨ b + n ≤ a) : MemcpyPre m := by
+    (ha : a + n ≤ 14392) (hb : b + n ≤ 14392) (hd : a + n ≤ b ∨ b + n ≤ a) : MemcpyPre m := by
   simp only [MemcpyPre]
   rw [h2, show reg m .rdi = r.off a from h0, show reg m .rsi = r.off b from h1]
   obtain ⟨m1, w1⟩ := r.frame_mapped hpre hc.2.2.2 ha
@@ -112,7 +112,7 @@ theorem memcpy_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a b n : N
 /-- **`Hasher::update(a, b, n)`**'s precondition, the hasher at `a`. -/
 theorem update_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a b n : Nat}
     (h0 : RegIs m .rdi (r.off a)) (h1 : RegIs m .rsi (r.off b)) (h2 : (reg m .rdx).toNat = n)
-    (ha : a + 344 ≤ 25784) (hb : b + n ≤ 25784) (hd : a + 344 ≤ b ∨ b + n ≤ a)
+    (ha : a + 344 ≤ 14392) (hb : b + n ≤ 14392) (hd : a + 344 ≤ b ∨ b + n ≤ a)
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : UpdatePre m := by
   simp only [UpdatePre]
   rw [h2, show reg m .rdi = r.off a from h0, show reg m .rsi = r.off b from h1]
@@ -132,8 +132,8 @@ theorem update_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a b n : N
 
 /-- **`Hasher::finalize(o, a)`**'s precondition, the hasher at `a`, the output at `o`. -/
 theorem finalize_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o a : Nat}
-    (h0 : RegIs m .rdi (r.off o)) (h1 : RegIs m .rsi (r.off a)) (ho : o + 32 ≤ 25784)
-    (ha : a + 344 ≤ 25784) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
+    (h0 : RegIs m .rdi (r.off o)) (h1 : RegIs m .rsi (r.off a)) (ho : o + 32 ≤ 14392)
+    (ha : a + 344 ≤ 14392) (hd : o + 32 ≤ a ∨ a + 344 ≤ o)
     (hh : ∃ x, Keccak.HasherHolds (bytesOf m.dmem (r.off a) 344) x) : FinalizePre m := by
   simp only [FinalizePre]
   rw [show reg m .rdi = r.off o from h0, show reg m .rsi = r.off a from h1]
@@ -151,7 +151,7 @@ theorem finalize_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {o a : N
 
 /-- **`keccak_f(a)`**'s precondition. -/
 theorem keccakF_pre (hpre : r.Pre) {m : MachineData} (hc : r.AtCall m) {a : Nat}
-    (h0 : RegIs m .rdi (r.off a)) (ha : a + 200 ≤ 25784) : KeccakFPre m := by
+    (h0 : RegIs m .rdi (r.off a)) (ha : a + 200 ≤ 14392) : KeccakFPre m := by
   simp only [KeccakFPre]
   rw [show reg m .rdi = r.off a from h0]
   have hN : keccakFStack ≤ wotsLeafStack := by decide

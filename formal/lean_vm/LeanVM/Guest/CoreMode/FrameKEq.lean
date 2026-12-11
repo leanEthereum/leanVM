@@ -61,8 +61,6 @@ theorem bhas_eq (s o : ℕ) : bhas s o = Bits.has s o := by
 
 theorem hasW_eq (A : FSt) (o : ℕ) : bhas A.w o = A.hasW o := bhas_eq _ _
 
-theorem hasT_eq (A : FSt) (o : ℕ) : bhas A.tk o = A.hasT o := bhas_eq _ _
-
 theorem badd_eq (s o : ℕ) : badd s o = Bits.add s o := by
   simp only [badd, Bits.add, lim_eq, Trie.rec_eq_cond, blt_dec]
   show (bif decide (o < 16383) then s ||| 1 <<< o else s) = _
@@ -109,7 +107,7 @@ theorem memFindK_eq (m : List (ℕ × ℕ × Sym)) (q off : ℕ) : memFindK m q 
     by_cases h1 : q' = q <;> by_cases h2 : off' = off <;> simp [h1, h2]
 
 theorem forceK_eq {β : Type} (A : FSt) (k : FSt → β) : forceK A k = k A := by
-  obtain ⟨⟨env, mem, prev⟩, w, nz, hq, hs, cp, one, tk, hk⟩ := A
+  obtain ⟨⟨env, mem, prev⟩, w, nz, hq, hs, cp, one⟩ := A
   rfl
 
 theorem optF_eq {β : Type} (o : Option FSt) (k : Option FSt → β) : optF o k = k o := by
@@ -142,14 +140,6 @@ theorem addS_eq (A : FSt) (q o : ℕ) : A.addS q o = { A with hs := addQK A.hs q
 
 theorem hasQK_eq (A : FSt) (q o : ℕ) : hasQK A.hq q o = A.hasQ q o := by
   simp only [hasQK, FSt.hasQ, Trie.rec_eq_cond, hasU_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
-  by_cases h : o < 16384 <;> simp [h]
-
-theorem addK_eq (A : FSt) (q o : ℕ) : A.addK q o = { A with hk := addQK A.hk q o } := by
-  simp only [FSt.addK, addQK, Trie.rec_eq_cond, setF_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
-  by_cases h : o < 16384 <;> simp [h]
-
-theorem hasKK_eq (A : FSt) (q o : ℕ) : hasQK A.hk q o = A.hasK q o := by
-  simp only [hasQK, FSt.hasK, Trie.rec_eq_cond, hasU_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
   by_cases h : o < 16384 <;> simp [h]
 
 theorem nextK_eq (run : FRun) (i : ℕ) (c : HC) (cur : Option FSt) (pend : FPend) :
@@ -202,33 +192,22 @@ theorem tgtK_eq {β : Type} (s : Option Sym) (o : ℕ) (k : Tgt → β) : tgtK s
 theorem selfK_eq (F : Facts) (t : Tgt) : selfK F t = F.self t := by
   rcases t with (_ | e) | (_ | e) | o <;> rfl
 
-theorem calleeOkK_eq (A : FSt) (q : ℕ) (G : Mode.Sig) (T : TSig) : calleeOkK A q G T = calleeOk A q G T := by
+theorem calleeOkK_eq (A : FSt) (q : ℕ) (G : Mode.Sig) : calleeOkK A q G = calleeOk A q G := by
   simp only [calleeOkK, calleeOk, Trie.rec_eq_cond, and_eq, allK_eq]
   have h1 : hasQK A.hq q = (A.hasQ q ·) := funext fun o ↦ hasQK_eq A q o
-  have h1' : hasQK A.hk q = (A.hasK q ·) := funext fun o ↦ hasKK_eq A q o
-  rw [h1, h1']
+  rw [h1]
   rcases hG : G.self with _ | o
-  · cases G.entry.all (A.hasQ q ·) <;> cases T.tin.all (A.hasK q ·) <;> rfl
+  · cases G.entry.all (A.hasQ q ·) <;> rfl
   · have h2 : hasQK A.hs q o = A.hasS q o := by
       simp only [hasQK, FSt.hasS, Trie.rec_eq_cond, and_eq, hasU_eq, hqLim_eq, hqKey, blt_dec, Nat.add_eq, Nat.mul_eq]
       rfl
-    simp only [h2, Bool.and_assoc]
+    simp only [h2]
 
 theorem retsQK_eq (A : FSt) (q : ℕ) : ∀ os : List ℕ, addRets A q os = { A with hq := retsQK A.hq q os }
   | [] => rfl
   | o :: os => by
     show addRets (A.addQ q o) q os = { A with hq := (addQK A.hq q o).seq (retsQK · q os) }
     rw [Trie.seq_eq, retsQK_eq _ q os, addQ_eq]
-
-theorem retsKK_eq (A : FSt) (q : ℕ) : ∀ os : List ℕ, addTRets A q os = { A with hk := retsQK A.hk q os }
-  | [] => rfl
-  | o :: os => by
-    show addTRets (A.addK q o) q os = { A with hk := (addQK A.hk q o).seq (retsQK · q os) }
-    rw [Trie.seq_eq, retsKK_eq _ q os, addK_eq]
-
-theorem tsigAtK_eq (Fn : FFun) (pc : ℕ) : tsigAtK Fn pc = Fn.tsigAt pc := by
-  simp only [tsigAtK, FFun.tsigAt, tsigOf, getF_eq]
-  cases Fn.tsigs.get pc <;> rfl
 
 theorem sigsAtK_eq (sigs : Trie Mode.Sig) : ∀ pcs : List ℕ, sigsAtK sigs pcs = sigsAt sigs pcs
   | [] => rfl
@@ -257,18 +236,8 @@ theorem jumpExF_eq (Fn : FFun) (i : ℕ) (A : FSt) (pt ft : Tgt) : jumpExF Fn i 
       | .fpg _ => none)
     else
       (match ft, pt with
-      | .fpg e, .gp e' =>
-        if e' == Fn.entry && decide (e < pcLim) && tailOk Fn.sig Fn.tsig A e then some ([], A) else none
+      | .fpg e, .gp e' => if e' == Fn.entry && decide (e < pcLim) && tailOk Fn.sig A e then some ([], A) else none
       | _, _ => none) := rfl
-
-theorem callF_nil (Fn : FFun) (i : ℕ) (A : FSt) (q : ℕ) (pt : Tgt) : callF Fn i A q [] pt = none := by
-  unfold callF
-  rcases callPcs Fn i pt with _ | pcs
-  · rfl
-  · dsimp only
-    rcases sigsAt Fn.sigs pcs with _ | _ | ⟨G, Gs⟩ <;> try rfl
-    dsimp only
-    split_ifs <;> rfl
 
 /-- **A taken jump**: `jumpK` is `jumpF` of `jumpExit`. -/
 theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
@@ -278,9 +247,8 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
   · obtain ⟨rfl, rfl⟩ := h01
     simp only [decide_true, and_self, ite_true, jumpF, exitF, allK_eq]
     have : bhas A.w = A.hasW := funext fun o ↦ hasW_eq A o
-    have h' : bhas A.tk = A.hasT := funext fun o ↦ hasT_eq A o
-    rw [this, h']
-    cases Fn.sig.ret.all A.hasW && Fn.tsig.tout.all A.hasT <;> rfl
+    rw [this]
+    cases Fn.sig.ret.all A.hasW <;> rfl
   · have h : (decide (d = 0) && decide (f = 1)) = false := by simpa using h01
     rw [h, Bool.cond_false, ite_eq_right h01]
     generalize tgtOf (A.st.env.get d) d = pt
@@ -297,7 +265,7 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
         · simp only [otherJ, Trie.rec_eq_cond, and_eq, beq_dec, blt_dec, jumpF, exitF]
           rw [jumpExF_eq]
           simp only [hs, Bool.false_eq_true, ite_false]
-          cases hc : (decide (e' = Fn.entry) && decide (e < pcLim) && tailOk Fn.sig Fn.tsig A e) <;>
+          cases hc : (decide (e' = Fn.entry) && decide (e < pcLim) && tailOk Fn.sig A e) <;>
             simp_all
         · simp only [otherJ, jumpF, exitF]
           rw [jumpExF_eq]
@@ -323,20 +291,19 @@ theorem jumpK_eq (Fn : FFun) (i : ℕ) (A : FSt) (d f : ℕ) (pend : FPend) :
             simp only [callK, callPcsK_eq, jumpF, exitF, callF]
             rcases hp : callPcs Fn i pt with _ | pcs
             · rfl
-            · simp only [sigsAtK_eq]
+            · simp only [Option.bind_some, sigsAtK_eq]
               rcases sigsAt Fn.sigs pcs with _ | (_ | ⟨G, Gs⟩)
               · rfl
               · rfl
-              · simp only [callGo, Trie.rec_eq_cond, and_eq, allK_eq, blt_dec]
-                have hc : (fun p : Mode.Sig × TSig ↦ calleeOkK A q p.1 p.2) = (fun p ↦ calleeOk A q p.1 p.2) :=
-                  funext fun p ↦ calleeOkK_eq A q p.1 p.2
-                have ht : pcs.map (tsigAtK Fn) = pcs.map Fn.tsigAt := List.map_congr_left fun pc _ ↦ tsigAtK_eq Fn pc
-                rw [hc, ht]
-                cases ((G :: Gs).zip (pcs.map Fn.tsigAt)).all (fun p ↦ calleeOk A q p.1 p.2) <;>
-                  by_cases hi : i < r - Fn.entry <;>
-                  simp [hi, hgrp, tagF, pastAll, incrF, retsQK_eq, retsKK_eq]
+              · simp only [Trie.rec_eq_cond, and_eq, allK_eq, blt_dec]
+                have hc : calleeOkK A q = calleeOk A q := funext fun G ↦ calleeOkK_eq A q G
+                rw [hc]
+                cases (G :: Gs).all (calleeOk A q) <;>
+                  by_cases hi : i < r - Fn.entry <;> simp [hi, hgrp, tagF, pastAll, incrF, retsQK_eq]
           · have : (decide (Fn.entry + i < r) && decide (r < Fn.entry + Fn.len)) = false := by simpa using hr
-            simp only [this, Bool.cond_false, hr, ite_false, jumpF, exitF, callF_nil]
+            simp only [this, Bool.cond_false, hr, ite_false, jumpF, exitF, callF]
+            rcases (callPcs Fn i pt).bind (sigsAt Fn.sigs) with _ | (_ | ⟨G, Gs⟩) <;> try rfl
+            simp
     · simp only [Bool.cond_true, ite_true]
       rcases pt with e | e | o
       · simp only [selfJ, Trie.rec_eq_cond, and_eq, beq_dec, blt_dec, Nat.add_eq, Nat.sub_eq]
@@ -380,14 +347,17 @@ noncomputable def offB (Fn : FFun) (i : ℕ) (A : FSt) (ins : OffsetInstruction)
           (jumpF Fn i A (jumpExit Fn.F Fn.entry Fn.len i A.st d f) pend).map fun p ↦ (none, p)
         else (jumpF Fn i A (jumpExit Fn.F Fn.entry Fn.len i A.st d f) pend).map fun p ↦ (some A, p)
     else none
-  | ins => (stepF Fn.Ob Fn.OTb Fn.S Fn.ST i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend)
+  | ins => (stepF Fn.Ob Fn.S i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend)
 
 theorem offF_eq (Fn : FFun) (i : ℕ) (hs : List Hint) (A : FSt) (ins : OffsetInstruction) (pend : FPend) :
-    offF Fn i hs A ins pend = (stepHintsF A hs).bind fun A ↦ offB Fn i (addNzs A ((Fn.nzr.get i).getD [])) ins pend := by
+    offF Fn i hs A ins pend = bif freshF Fn A ins then
+      (stepHintsF A hs).bind fun A ↦ offB Fn i (addNzs A ((Fn.nzr.get i).getD [])) ins pend else none := by
   unfold offF
-  rcases stepHintsF A hs with _ | A
+  cases freshF Fn A ins
   · rfl
-  · cases ins <;> rfl
+  · rcases stepHintsF A hs with _ | A
+    · rfl
+    · cases ins <;> rfl
 
 /-- On with what an offset's step gives. -/
 def contF (run : FRun) (i : ℕ) (c : HC) (r : FRes) : FRes := r.bind fun p ↦ run (i + 1) c p.1 p.2
@@ -456,10 +426,9 @@ theorem execF_deref (F : Facts) (pc : ℕ) (A : FSt) (a o d : ℕ) (m : DerefMod
   · rfl
 
 theorem goK_eq (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (env : Trie Sym)
-    (mem : List (ℕ × ℕ × Sym)) (pc : ℕ) (ins : OffsetInstruction) (w nz : ℕ) (hq hs : Trie Unit) (cp one : Trie ℕ)
-    (tk : ℕ) (hk : Trie Unit) :
-    goK run i c pend A env mem pc ins w nz hq hs cp one tk hk =
-      run (i + 1) c (some ⟨A.st.push env mem pc ins, w, nz, hq, hs, cp, one, tk, hk⟩) pend := by
+    (mem : List (ℕ × ℕ × Sym)) (pc : ℕ) (ins : OffsetInstruction) (w nz : ℕ) (hq hs : Trie Unit) (cp one : Trie ℕ) :
+    goK run i c pend A env mem pc ins w nz hq hs cp one =
+      run (i + 1) c (some ⟨A.st.push env mem pc ins, w, nz, hq, hs, cp, one⟩) pend := by
   simp only [goK, nextK_eq, St.push, cons2_eq]
 
 theorem mulEnvK_eq (F : Facts) (env : Trie Sym) (a b c : ℕ) : mulEnvK F env a b c = mulEnv F env a b c := by
@@ -471,6 +440,14 @@ theorem iXor_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : 
     iXor Fn run i c pend A a b o = contF run i c (offB Fn i A (.xor a b o) pend) := by
   simp only [iXor, offB, stepF, contF, Trie.rec_eq_cond, and_eq, hasW_eq, goK_eq, badd_eq, oneOfK_eq, Nat.add_eq]
   cases ha : A.hasW a <;> cases hb : A.hasW b <;> simp [execF_xor, FSt.addW]
+
+theorem iMul_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a b o : ℕ) :
+    iMul Fn run i c pend A a b o = contF run i c (offB Fn i A (.mul a b o) pend) := by
+  simp only [iMul, mulGo, offB, stepF, contF, Trie.rec_eq_cond, and_eq, hasW_eq, goK_eq, badd_eq, nzOfK_eq,
+    mulEnvK_eq, Nat.add_eq]
+  cases ha : A.hasW a <;> cases hb : A.hasW b <;> cases ho : A.hasW o <;> cases h1 : A.divOk a o <;>
+    cases h2 : A.divOk b o <;> cases h3 : A.nzOf a <;> cases h4 : A.nzOf b <;>
+    simp [execF_mul, FSt.addW, FSt.addNz, mulCp]
 
 theorem iSet_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (o k0 k1 : ℕ) :
     iSet Fn run i c pend A o k0 k1 = contF run i c (offB Fn i A (.set o k0 k1) pend) := by
@@ -501,15 +478,15 @@ theorem ownWK_eq (A : FSt) (a o : ℕ) : ownWK A a o = ownW A a o := by
 
 theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ) (B : FSt)
     (hst : B.st = A.st) (hhs : B.hs = A.hs) (hcp : B.cp = A.cp) (hone : B.one = A.one) :
-    cellNext Fn run i c pend A a o d B.w B.nz B.hq B.tk B.hk =
+    cellNext Fn run i c pend A a o d B.w B.nz B.hq =
       run (i + 1) c (some (execF Fn.F (Fn.entry + i) (nextF A (if d == a then B.addS a o else B) a o d)
         (.deref a o d .cell))) pend := by
-  obtain ⟨st, w, nz, hq, hs, cp, one, tk, hk⟩ := B
+  obtain ⟨st, w, nz, hq, hs, cp, one⟩ := B
   simp only at hst hhs hcp hone
   subst hst hhs hcp hone
   rw [execF_deref, nextF_st]
   simp only [cellNext, cellMem_eq (Fn.entry + i), Trie.seq_eq, derefGo, goK_eq, Trie.rec_eq_cond, beq_dec, getF_eq,
-    setF_eq, blt_dec, Nat.add_eq]
+    setF_eq, badd_eq, blt_dec, Nat.add_eq]
   by_cases hda : d = a
   · subst hda
     simp only [decide_true, Bool.cond_true, beq_self_eq_true, ite_true, addS_eq]
@@ -519,9 +496,8 @@ theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (
     · rfl
     · rfl
     · by_cases hl : e + o < pcLim
-      · cases hw : Bits.has w d <;> cases ht : Bits.has tk d <;> cases ho : Bits.has A.w (e + o) <;>
-          cases hot : Bits.has A.tk (e + o) <;>
-          simp [hl, hw, ht, ho, hot, nextW, nextT, bhas_eq, FSt.hasW, FSt.hasT, FSt.addW, FSt.addT, badd_eq]
+      · cases hw : Bits.has w d <;> cases ho : Bits.has A.w (e + o) <;>
+          simp [hl, hw, ho, bhas_eq, FSt.hasW, FSt.addW]
       · simp [hl]
   · have : (d == a) = false := by simpa using hda
     simp only [hda, decide_false, Bool.cond_false, this, Bool.false_eq_true, ite_false]
@@ -531,42 +507,39 @@ theorem cellNext_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (
     · rfl
     · rfl
     · by_cases hl : e + o < pcLim
-      · cases hw : Bits.has w d <;> cases ht : Bits.has tk d <;> cases ho : Bits.has A.w (e + o) <;>
-          cases hot : Bits.has A.tk (e + o) <;>
-          simp [hl, hw, ht, ho, hot, nextW, nextT, bhas_eq, FSt.hasW, FSt.hasT, FSt.addW, FSt.addT, badd_eq]
+      · cases hw : Bits.has w d <;> cases ho : Bits.has A.w (e + o) <;>
+          simp [hl, hw, ho, bhas_eq, FSt.hasW, FSt.addW]
       · simp [hl]
 
-theorem cellF_parts (O OT i : ℕ) (A : FSt) (a o c : ℕ) :
-    (cellF O OT i A a o c).st = A.st ∧ (cellF O OT i A a o c).hs = A.hs ∧ (cellF O OT i A a o c).cp = A.cp ∧
-      (cellF O OT i A a o c).one = A.one := by
+theorem cellF_parts (O i : ℕ) (A : FSt) (a o c : ℕ) :
+    (cellF O i A a o c).st = A.st ∧ (cellF O i A a o c).hs = A.hs ∧ (cellF O i A a o c).cp = A.cp ∧
+      (cellF O i A a o c).one = A.one := by
   unfold cellF
-  split_ifs <;> simp [FSt.addNz, FSt.addW, FSt.addT, addQ_eq, addK_eq]
+  split_ifs <;> simp [FSt.addNz, FSt.addW, addQ_eq]
 
-theorem iDerefCell_eq (Fn : FFun) (ob otb : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
-    (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) (hOT : ∀ j, bhas otb j = Bits.has Fn.OTb j) :
-    iDerefCell Fn ob otb run i c pend A a o d =
-      run (i + 1) c (some (execF Fn.F (Fn.entry + i) (derefF Fn.Ob Fn.OTb i A a o d .cell) (.deref a o d .cell)))
-        pend := by
-  obtain ⟨h1, h2, h3, h4⟩ := cellF_parts Fn.Ob Fn.OTb i A a o d
+theorem iDerefCell_eq (Fn : FFun) (ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
+    (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
+    iDerefCell Fn ob run i c pend A a o d =
+      run (i + 1) c (some (execF Fn.F (Fn.entry + i) (derefF Fn.Ob i A a o d .cell) (.deref a o d .cell))) pend := by
+  obtain ⟨h1, h2, h3, h4⟩ := cellF_parts Fn.Ob i A a o d
   simp only [derefF]
   rw [← cellNext_eq Fn run i c pend A a o d _ h1 h2 h3 h4]
-  simp only [iDerefCell, Trie.rec_eq_cond, hasW_eq, hasT_eq, hasQK_eq, hasKK_eq, hO, hOT, Bool.cond_eq_ite]
+  simp only [iDerefCell, Trie.rec_eq_cond, hasW_eq, hasQK_eq, hO]
   unfold cellF
-  split_ifs <;> simp [FSt.addNz, FSt.addW, FSt.addT, addQ_eq, addK_eq, badd_eq]
+  cases hw : A.hasW d <;> cases hq : A.hasQ a o <;> cases hb : Bits.has Fn.Ob i <;>
+    simp [FSt.addNz, FSt.addW, addQ_eq, badd_eq]
 
-theorem iDeref_eq (Fn : FFun) (sb stb ob otb : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
-    (m : DerefMode) (hS : ∀ j, bhas sb j = has Fn.S j) (hST : ∀ j, bhas stb j = has Fn.ST j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, bhas otb j = Bits.has Fn.OTb j) :
-    iDeref Fn sb stb ob otb run i c pend A a o d m = contF run i c (offB Fn i A (.deref a o d m) pend) := by
-  simp only [iDeref, offB, stepF, contF, Trie.rec_eq_cond, and_eq, or_eq, hasW_eq, hasT_eq, hS, hST, ownWK_eq]
-  cases ha : A.hasW a <;> cases hs : has Fn.S i <;> cases hst : has Fn.ST i <;> cases hd : A.hasW d <;>
-    cases ht : A.hasT d <;> cases ho : ownW A a o <;>
+theorem iDeref_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a o d : ℕ)
+    (m : DerefMode) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
+    iDeref Fn sb ob run i c pend A a o d m = contF run i c (offB Fn i A (.deref a o d m) pend) := by
+  simp only [iDeref, offB, stepF, contF, Trie.rec_eq_cond, and_eq, or_eq, hasW_eq, hS, ownWK_eq]
+  cases ha : A.hasW a <;> cases hs : has Fn.S i <;> cases hd : A.hasW d <;> cases ho : ownW A a o <;>
     simp only [Bool.false_and, Bool.true_and, Bool.not_false, Bool.not_true, Bool.true_or, Bool.false_or,
       Bool.cond_false, Bool.cond_true, Bool.false_eq_true, ite_false, ite_true, Option.map_none, Option.bind_none,
       Option.map_some, Option.bind_some] <;>
     cases m <;>
     first
-    | exact iDerefCell_eq Fn ob otb run i c pend A a o d hO hOT
+    | exact iDerefCell_eq Fn ob run i c pend A a o d hO
     | simp [derefGo, goK_eq, execF_deref, derefF, derefMem, cons4_eq, addQ_eq, FSt.addNz, badd_eq, Nat.add_eq]
 
 theorem iJump_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (x d f : ℕ) :
@@ -589,62 +562,67 @@ theorem iKeccak_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A
     (h : ∀ x d f, ins ≠ .jump x d f) :
     iKeccak Fn run i c pend A ins = contF run i c (offB Fn i A ins pend) := by
   have e : offB Fn i A ins pend =
-      (stepF Fn.Ob Fn.OTb Fn.S Fn.ST i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend) := by
+      (stepF Fn.Ob Fn.S i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend) := by
     cases ins <;> first | rfl | exact absurd rfl (h _ _ _)
   rw [e]
   simp only [iKeccak, contF, nextK_eq]
-  cases stepF Fn.Ob Fn.OTb Fn.S Fn.ST i A ins <;> rfl
+  cases stepF Fn.Ob Fn.S i A ins <;> rfl
 
-theorem iMul_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (a b o : ℕ) :
-    iMul Fn run i c pend A a b o = contF run i c (offB Fn i A (.mul a b o) pend) := by
-  rw [← iKeccak_eq Fn run i c pend A _ fun _ _ _ h ↦ by cases h]
-  simp only [iMul, Trie.rec_eq_cond, and_eq, hasW_eq]
-  cases hab : (A.hasW a && A.hasW b)
-  · rfl
-  · simp only [mulGo, iKeccak, stepF, hab, ite_true, goK_eq, badd_eq, nzOfK_eq, mulEnvK_eq, Nat.add_eq, Bool.cond_true]
-    cases h3 : A.nzOf a <;> cases h4 : A.nzOf b <;> simp [execF_mul, FSt.addW, FSt.addNz, nextK_eq, mulCp]
-
-theorem insK_eq (Fn : FFun) (sb stb ob otb : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (pend : FPend)
-    (A : FSt) (hS : ∀ j, bhas sb j = has Fn.S j) (hST : ∀ j, bhas stb j = has Fn.ST j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, bhas otb j = Bits.has Fn.OTb j) :
-    insK Fn sb stb ob otb run i c ins pend A = contF run i c (offB Fn i A ins pend) := by
+theorem insK_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (pend : FPend)
+    (A : FSt) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
+    insK Fn sb ob run i c ins pend A = contF run i c (offB Fn i A ins pend) := by
   cases ins with
   | xor a b o => exact iXor_eq ..
   | mul a b o => exact iMul_eq ..
   | set o k0 k1 => exact iSet_eq ..
-  | deref a o d m => exact iDeref_eq Fn sb stb ob otb run i c pend A a o d m hS hST hO hOT
+  | deref a o d m => exact iDeref_eq Fn sb ob run i c pend A a o d m hS hO
   | jump x d f => exact iJump_eq ..
   | keccak => exact iKeccak_eq _ _ _ _ _ _ _ fun _ _ _ h ↦ by cases h
 
 /-! ## The pass -/
 
-theorem nzrK_eq (Fn : FFun) (sb stb ob otb : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (pend : FPend)
-    (A : FSt) (hS : ∀ j, bhas sb j = has Fn.S j) (hST : ∀ j, bhas stb j = has Fn.ST j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, bhas otb j = Bits.has Fn.OTb j) :
-    nzrK Fn sb stb ob otb run i c ins pend A = contF run i c (offB Fn i (addNzs A ((Fn.nzr.get i).getD [])) ins pend) := by
+theorem nzrK_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (pend : FPend)
+    (A : FSt) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
+    nzrK Fn sb ob run i c ins pend A = contF run i c (offB Fn i (addNzs A ((Fn.nzr.get i).getD [])) ins pend) := by
   simp only [nzrK, getF_eq]
   rcases Fn.nzr.get i with _ | os
-  · exact insK_eq Fn sb stb ob otb run i c ins pend A hS hST hO hOT
+  · exact insK_eq Fn sb ob run i c ins pend A hS hO
   · simp only [forceK_eq, Option.getD_some]
-    exact insK_eq Fn sb stb ob otb run i c ins pend _ hS hST hO hOT
+    exact insK_eq Fn sb ob run i c ins pend _ hS hO
 
 theorem contF_bind (run : FRun) (i : ℕ) (c : HC) (x : Option FSt) (f : FSt → FRes) :
     contF run i c (x.bind f) = Option.casesOn (motive := fun _ ↦ FRes) x none fun A ↦ contF run i c (f A) := by
   cases x <;> rfl
 
-theorem offK_eq (Fn : FFun) (sb stb ob otb : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (pend : FPend)
-    (hs : List Hint) (A : FSt) (hS : ∀ j, bhas sb j = has Fn.S j) (hST : ∀ j, bhas stb j = has Fn.ST j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, bhas otb j = Bits.has Fn.OTb j) :
-    offK Fn sb stb ob otb run i c ins pend hs A = contF run i c (offF Fn i hs A ins pend) := by
-  rw [offF_eq, contF_bind]
+theorem freshK_eq (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : freshK Fn A ins = freshF Fn A ins := by
+  cases ins with
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+    simp only [freshK, freshF]
+    cases f.place
+    · rfl
+    · simp only [bhas_eq, FSt.hasW]
+      cases Bits.has A.w out <;> cases Bits.has Fn.fresh out <;> cases Bits.has A.w (out + 1) <;>
+        cases Bits.has Fn.fresh (out + 1) <;> rfl
+  | _ => rfl
+
+theorem offK_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (pend : FPend)
+    (hs : List Hint) (A : FSt) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
+    offK Fn sb ob run i c ins pend hs A = contF run i c (offF Fn i hs A ins pend) := by
+  rw [offF_eq]
+  unfold offK
+  rw [freshK_eq]
+  cases freshF Fn A ins
+  · rfl
+  dsimp only [Bool.cond_true]
+  rw [contF_bind]
   cases hs with
-  | nil => exact nzrK_eq Fn sb stb ob otb run i c ins pend A hS hST hO hOT
+  | nil => exact nzrK_eq Fn sb ob run i c ins pend A hS hO
   | cons h t =>
-    simp only [offK]
+    dsimp only
     rcases stepHintsF A (h :: t) with _ | B
     · rfl
     · simp only [forceK_eq]
-      exact nzrK_eq Fn sb stb ob otb run i c ins pend B hS hST hO hOT
+      exact nzrK_eq Fn sb ob run i c ins pend B hS hO
 
 theorem advK_eq (c : HC) (pc : ℕ) : advK c pc = advC c pc := by
   induction c with
@@ -670,10 +648,9 @@ theorem popF_of_popsK (i : ℕ) : ∀ (pend : FPend), popsK i pend = false → p
       simp [h.1]
 
 /-- `passF` past the cut. -/
-theorem joinK_eq (Fn : FFun) (sb stb ob otb : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (cur : Option FSt)
-    (pend : FPend) (hS : ∀ j, bhas sb j = has Fn.S j) (hST : ∀ j, bhas stb j = has Fn.ST j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, bhas otb j = Bits.has Fn.OTb j) :
-    joinK Fn sb stb ob otb run i c ins cur pend = (match joinF i cur pend with
+theorem joinK_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (cur : Option FSt)
+    (pend : FPend) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
+    joinK Fn sb ob run i c ins cur pend = (match joinF i cur pend with
       | (none, pend) => run (i + 1) c none pend
       | (some A, pend) => contF run i c (offF Fn i (hintsC c (Fn.entry + i)) A ins pend)) := by
   simp only [joinK, Trie.rec_eq_cond, hintsK_eq, Nat.add_eq]
@@ -684,12 +661,12 @@ theorem joinK_eq (Fn : FFun) (sb stb ob otb : ℕ) (run : FRun) (i : ℕ) (c : H
     simp only [Bool.cond_false, hj]
     rcases cur with _ | A
     · rfl
-    · exact offK_eq Fn sb stb ob otb run i c ins pend _ A hS hST hO hOT
+    · exact offK_eq Fn sb ob run i c ins pend _ A hS hO
   · simp only [Bool.cond_true]
     rcases joinF i cur pend with ⟨_ | A, p⟩
     · rfl
     · simp only [forceK_eq, headSeq_eq]
-      exact offK_eq Fn sb stb ob otb run i c ins p _ A hS hST hO hOT
+      exact offK_eq Fn sb ob run i c ins p _ A hS hO
 
 theorem cont_eq (run : FRun) (i : ℕ) (c : HC) (r : FRes) :
     (match r with
@@ -700,14 +677,13 @@ theorem cont_eq (run : FRun) (i : ℕ) (c : HC) (r : FRes) :
   · simp only [optFSeq_eq, headSeq_eq, natSeq_eq, contF, Option.bind_some]
 
 /-- **One offset**: `passK` is `passF`. -/
-theorem passK_eq (Fn : FFun) (sb stb ob otb : ℕ) (ins : OffsetInstruction) (run : FRun) (i : ℕ) (c : HC)
-    (cur : Option FSt) (pend : FPend) (hS : ∀ j, bhas sb j = has Fn.S j) (hST : ∀ j, bhas stb j = has Fn.ST j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, bhas otb j = Bits.has Fn.OTb j) :
-    passK Fn sb stb ob otb ins run i c cur pend = passF Fn ins run i c cur pend := by
+theorem passK_eq (Fn : FFun) (sb ob : ℕ) (ins : OffsetInstruction) (run : FRun) (i : ℕ) (c : HC)
+    (cur : Option FSt) (pend : FPend) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
+    passK Fn sb ob ins run i c cur pend = passF Fn ins run i c cur pend := by
   unfold passK passF cutF
   rw [headSeq_eq, headSeq_eq, advK_eq, Nat.add_eq]
   generalize advC c (Fn.entry + i) = c'
-  have hj : ∀ cur pend, joinK Fn sb stb ob otb run i c' ins cur pend =
+  have hj : ∀ cur pend, joinK Fn sb ob run i c' ins cur pend =
       (match joinF i cur pend with
         | (none, pend) => natSeq (i + 1) fun i ↦ run i c' none pend
         | (some A, pend) =>
@@ -715,7 +691,7 @@ theorem passK_eq (Fn : FFun) (sb stb ob otb : ℕ) (ins : OffsetInstruction) (ru
           | some (cur, pend) => optFSeq cur fun cur ↦ headSeq pend fun pend ↦ natSeq (i + 1) fun i ↦
               run i c' cur pend
           | none => none) := fun cur pend ↦ by
-    rw [joinK_eq Fn sb stb ob otb run i _ ins cur pend hS hST hO hOT]
+    rw [joinK_eq Fn sb ob run i _ ins cur pend hS hO]
     rcases joinF i cur pend with ⟨_ | A, p⟩
     · simp only [natSeq_eq]
     · dsimp only
@@ -729,16 +705,15 @@ theorem passK_eq (Fn : FFun) (sb stb ob otb : ℕ) (ins : OffsetInstruction) (ru
     · rfl
     · exact hj _ _
 
-theorem runOn_eq (Fn : FFun) (sb stb ob otb : ℕ) (hS : ∀ j, bhas sb j = has Fn.S j) (hST : ∀ j, bhas stb j = has Fn.ST j)
-    (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, bhas otb j = Bits.has Fn.OTb j) (run : FRun) :
+theorem runOn_eq (Fn : FFun) (sb ob : ℕ) (hS : ∀ j, bhas sb j = has Fn.S j)
+    (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) (run : FRun) :
     ∀ code : List OffsetInstruction,
-      runOn Fn sb stb ob otb run code = List.rec (motive := fun _ ↦ FRun) run (fun ins _ run ↦ passF Fn ins run) code
+      runOn Fn sb ob run code = List.rec (motive := fun _ ↦ FRun) run (fun ins _ run ↦ passF Fn ins run) code
   | [] => rfl
   | ins :: code => by
-    show passK Fn sb stb ob otb ins (runOn Fn sb stb ob otb run code) = passF Fn ins _
+    show passK Fn sb ob ins (runOn Fn sb ob run code) = passF Fn ins _
     funext i c cur pend
-    rw [passK_eq Fn sb stb ob otb ins _ i c cur pend hS hST hO hOT, runOn_eq Fn sb stb ob otb hS hST hO hOT run code]
+    rw [passK_eq Fn sb ob ins _ i c cur pend hS hO, runOn_eq Fn sb ob hS hO run code]
 
 theorem rec_append (Fn : FFun) (run : FRun) :
     ∀ l₁ l₂ : List OffsetInstruction,
@@ -751,14 +726,13 @@ theorem rec_append (Fn : FFun) (run : FRun) :
     exact congrArg (passF Fn ins) (rec_append Fn run l₁ l₂)
 
 /-- **The pass over the chunks is the pass over the code.** -/
-theorem frameRunC_eq (Fn : FFun) (sb stb ob otb : ℕ) (hS : ∀ j, bhas sb j = has Fn.S j) (hST : ∀ j, bhas stb j = has Fn.ST j)
-    (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, bhas otb j = Bits.has Fn.OTb j) :
-    ∀ C : List (List OffsetInstruction), frameRunC Fn sb stb ob otb C = frameRun Fn C.flatten
+theorem frameRunC_eq (Fn : FFun) (sb ob : ℕ) (hS : ∀ j, bhas sb j = has Fn.S j)
+    (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
+    ∀ C : List (List OffsetInstruction), frameRunC Fn sb ob C = frameRun Fn C.flatten
   | [] => rfl
   | ch :: C => by
-    show runOn Fn sb stb ob otb (frameRunC Fn sb stb ob otb C) ch = frameRun Fn (ch ++ C.flatten)
-    rw [runOn_eq Fn sb stb ob otb hS hST hO hOT, frameRunC_eq Fn sb stb ob otb hS hST hO hOT C]
+    show runOn Fn sb ob (frameRunC Fn sb ob C) ch = frameRun Fn (ch ++ C.flatten)
+    rw [runOn_eq Fn sb ob hS hO, frameRunC_eq Fn sb ob hS hO C]
     exact (rec_append Fn endK ch C.flatten).symm
 
 /-! ## The stores and the oracle as bits -/
@@ -823,50 +797,32 @@ theorem has_offsT {l : List ℕ} (hk : keysOk l = true) (j : ℕ) : has (offsT l
     rw [← getF_eq, this]
     rfl
 
-theorem storesOk {T : Trie Unit} {Sl : List ℕ} (hS : T = offsT Sl) (hk : keysOk Sl = true) :
-    ∀ j, bhas (ofNatsR Sl) j = has T j := fun j ↦ by
+theorem storesOk {Fn : FFun} {Sl : List ℕ} (hS : Fn.S = offsT Sl) (hk : keysOk Sl = true) :
+    ∀ j, bhas (ofNatsR Sl) j = has Fn.S j := fun j ↦ by
   rw [hS, has_offsT hk, bhas_eq, ofNatsR_eq]
 
 theorem oracleBits (Fn : FFun) : ∀ j, bhas (ofNatsR Fn.Ol) j = Bits.has Fn.Ob j := fun j ↦ by
   rw [bhas_eq, ofNatsR_eq]
   rfl
 
-theorem tokBits (Fn : FFun) : ∀ j, bhas (ofNatsR Fn.OTl) j = Bits.has Fn.OTb j := fun j ↦ by
-  rw [bhas_eq, ofNatsR_eq]
-  rfl
-
-/-- **The oracles' check**, from the pairing's oracle the trie of a list `Lo` holding the walk's, and the token
-oracle the trie of the walk's list. -/
-theorem oracleChk_of_sub {Fn : FFun} {Lo : List ℕ} (hO : Fn.O = offsT Lo) (hOT : Fn.OT = offsT Fn.OTl)
-    (h : oraclesK Fn Lo = true) : oracleChk Fn = true := by
-  simp only [oraclesK, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨hk, hsub⟩, hkt⟩, hdis⟩ := h
-  simp only [oracleChk, Bool.and_eq_true, List.all_eq_true, Bool.not_eq_true']
-  refine ⟨fun j hj ↦ ⟨?_, ?_⟩, fun j hj ↦ ?_⟩
-  · rw [hO, has_offsT hk]
-    rw [ofNatsR_eq, ofNatsR_eq] at hsub
-    exact Bits.has_of_sub hsub (has_ofNats_of_mem hj)
-  · rw [hOT, has_offsT hkt]
-    rw [ofNatsR_eq, ofNatsR_eq] at hdis
-    have h1 := has_ofNats_of_mem (l := Fn.Ol) hj
-    have h0 := congrArg (Nat.testBit · j) (Nat.eq_of_beq_eq_true hdis)
-    simp only [Nat.testBit_and, Nat.zero_testBit] at h0
-    unfold Bits.has at h1 ⊢
-    simpa [h1] using h0
-  · rw [hOT, has_offsT hkt]
-    exact has_ofNats_of_mem hj
+/-- **The oracle's check**, from the pairing's oracle being the trie of the walk's list. -/
+theorem oracleChk_of_offsT' {Fn : FFun} (hO : Fn.O = offsT Fn.Ol) (hk : keysOk Fn.Ol = true) :
+    oracleChk Fn = true := by
+  simp only [oracleChk, List.all_eq_true]
+  intro j hj
+  rw [hO, has_offsT hk]
+  exact has_ofNats_of_mem hj
 
 /-! ## The generated checks -/
 
 /-- **`frameOk` from the kernel's walk.** -/
-theorem frameOk_of_K' {Fn : FFun} {Sl STl Lo : List ℕ} {C : List (List OffsetInstruction)} (hS : Fn.S = offsT Sl)
-    (hST : Fn.ST = offsT STl) (hO : Fn.O = offsT Lo) (hOT : Fn.OT = offsT Fn.OTl) (h : frameOkK Fn Sl STl Lo C = true) :
-    frameOk Fn C.flatten = true := by
+theorem frameOk_of_K' {Fn : FFun} {Sl : List ℕ} {C : List (List OffsetInstruction)} (hS : Fn.S = offsT Sl)
+    (hO : Fn.O = offsT Fn.Ol) (h : frameOkK Fn Sl C = true) : frameOk Fn C.flatten = true := by
   simp only [frameOkK, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨hks, hkst⟩, hko⟩, he⟩, ha⟩, hr⟩ := h
-  rw [frameRunC_eq Fn _ _ _ _ (storesOk hS hks) (storesOk hST hkst) (oracleBits Fn) (tokBits Fn)] at hr
+  obtain ⟨⟨⟨⟨hks, hko⟩, he⟩, ha⟩, hr⟩ := h
+  rw [frameRunC_eq Fn _ _ (storesOk hS hks) (oracleBits Fn)] at hr
   simp only [frameOk, Bool.and_eq_true]
-  exact ⟨⟨⟨oracleChk_of_sub hO hOT hko, he⟩, ha⟩, hr⟩
+  exact ⟨⟨⟨oracleChk_of_offsT' hO hko, he⟩, ha⟩, hr⟩
 
 theorem lenC_go {α : Type} : ∀ (C : List (List α)) (n : ℕ),
     List.rec (motive := fun _ ↦ ℕ → ℕ) (fun n ↦ n) (fun ch _ ih n ↦ ih (Bridge.lenTR ch n)) C n = C.flatten.length + n
@@ -888,18 +844,16 @@ theorem slice_chunks {α : Type} (C : List (List α)) (p p' : ℕ) :
   simp [Bridge.slice]
 
 /-- **A window from the kernel's walk**, between chunk boundaries. -/
-theorem frameWinS_of_K' {Fn : FFun} {Sl STl : List ℕ} {C : List (List OffsetInstruction)} {p p' a b : ℕ}
-    (hS : Fn.S = offsT Sl) (hST : Fn.ST = offsT STl) (h : frameWinK Fn Sl STl C p p' a b = true) :
-    frameWinS Fn C (p, 0) (p', 0) a b = true := by
+theorem frameWinS_of_K' {Fn : FFun} {Sl : List ℕ} {C : List (List OffsetInstruction)} {p p' a b : ℕ}
+    (hS : Fn.S = offsT Sl) (h : frameWinK Fn Sl C p p' a b = true) : frameWinS Fn C (p, 0) (p', 0) a b = true := by
   simp only [frameWinK, Bool.and_eq_true] at h
-  obtain ⟨⟨⟨⟨⟨hks, hkst⟩, hpp⟩, hab⟩, hl⟩, hw⟩ := h
+  obtain ⟨⟨⟨⟨hks, hpp⟩, hab⟩, hl⟩, hw⟩ := h
   have hlen := lenC_go ((C.drop p).take (p' - p)) 0
   simp only [Nat.add_zero] at hlen
   simp only [frameWinS, Bridge.sliceOk, Bool.and_eq_true, slice_chunks, Bridge.lenTR_eq, Nat.add_zero]
   refine ⟨⟨⟨⟨⟨hpp, by simp⟩, by simp⟩, hab⟩, ?_⟩, ?_⟩
   · simpa [lenC, hlen] using hl
-  · simp only [frameWinOnK, frameRunC_eq Fn _ _ _ _ (storesOk hS hks) (storesOk hST hkst) (oracleBits Fn) (tokBits Fn)]
-      at hw
+  · simp only [frameWinOnK, frameRunC_eq Fn _ _ (storesOk hS hks) (oracleBits Fn)] at hw
     exact hw
 
 /-! ## Powers of `g` -/
@@ -946,29 +900,24 @@ section Gen
 
 variable {F : Facts} {entry len : ℕ} {sig : Mode.Sig} {sigs : Trie Mode.Sig} {halt : ℕ}
   {hints : List (ℕ × List Hint)} {nzr : Trie (List ℕ)} {tgt : Trie ℕ} {arms calls : Trie (List ℕ)}
-  {O : Trie Unit} {Ol : List ℕ} {S : Trie Unit} {cutW : ℕ} {cuts : Trie (Option FSt × FPend)} {tsig : TSig}
-  {tsigs : Trie TSig} {OT : Trie Unit} {OTl : List ℕ} {ST : Trie Unit}
+  {O : Trie Unit} {Ol : List ℕ} {S : Trie Unit} {cutW : ℕ} {cuts : Trie (Option FSt × FPend)} {fresh : ℕ}
 
 /-- A function's data, of its fields. -/
-local notation "FnL" =>
-  (FFun.mk F entry len sig sigs halt hints nzr tgt arms calls O Ol S cutW cuts tsig tsigs OT OTl ST)
+local notation "FnL" => (FFun.mk F entry len sig sigs halt hints nzr tgt arms calls O Ol S cutW cuts fresh)
 
 /-- **`frameOk` from the kernel's walk.** -/
-theorem frameOk_of_K {Sl STl Lo : List ℕ} {C : List (List OffsetInstruction)} (hS : S = offsT Sl)
-    (hST : ST = offsT STl) (hO : O = offsT Lo) (hOT : OT = offsT OTl) (h : frameOkK FnL Sl STl Lo C = true) :
-    frameOk FnL C.flatten = true :=
-  frameOk_of_K' hS hST hO hOT h
+theorem frameOk_of_K {Sl : List ℕ} {C : List (List OffsetInstruction)} (hS : S = offsT Sl) (hO : O = offsT Ol)
+    (h : frameOkK FnL Sl C = true) : frameOk FnL C.flatten = true :=
+  frameOk_of_K' hS hO h
 
 /-- **A window from the kernel's walk**, between chunk boundaries. -/
-theorem frameWinS_of_K {Sl STl : List ℕ} {C : List (List OffsetInstruction)} {p p' a b : ℕ} (hS : S = offsT Sl)
-    (hST : ST = offsT STl) (h : frameWinK FnL Sl STl C p p' a b = true) : frameWinS FnL C (p, 0) (p', 0) a b = true :=
-  frameWinS_of_K' hS hST h
+theorem frameWinS_of_K {Sl : List ℕ} {C : List (List OffsetInstruction)} {p p' a b : ℕ} (hS : S = offsT Sl)
+    (h : frameWinK FnL Sl C p p' a b = true) : frameWinS FnL C (p, 0) (p', 0) a b = true :=
+  frameWinS_of_K' hS h
 
-/-- **The oracles' check**, from the pairing's oracle the trie of a list `Lo` holding the walk's, and the token
-oracle the trie of the walk's list. -/
-theorem oracleChk_of_offsT {Lo : List ℕ} (hO : O = offsT Lo) (hOT : OT = offsT OTl) (h : oraclesK FnL Lo = true) :
-    oracleChk FnL = true :=
-  oracleChk_of_sub hO hOT h
+/-- **The oracle's check**, from the pairing's oracle being the trie of the walk's list. -/
+theorem oracleChk_of_offsT (hO : O = offsT Ol) (hk : keysOk Ol = true) : oracleChk FnL = true :=
+  oracleChk_of_offsT' hO hk
 
 end Gen
 

@@ -55,7 +55,7 @@ noncomputable def valOf {κ : ℕ} (L : MemoryImage κ) (fp : K) (cell : Core.V 
 
 section Effects
 
-variable {κ : ℕ} {L : MemoryImage κ} {rd : Core.Reader} {fp : K} {pc : ℕ}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {pc : ℕ}
 
 theorem wd_xor {a b c : ℕ} (h : Guest.Holds L pc fp (.xor a b c)) : wd L fp c = wd L fp a + wd L fp b := by
   obtain ⟨vA, vB, hA, hB, hC⟩ := h
@@ -82,7 +82,7 @@ theorem load_deref {p off d : ℕ} (h : Guest.Holds L pc fp (.deref p off d .cel
   rw [wd_of hp, wd_of h3]
   exact ⟨hpK, hs⟩
 
-theorem inK_jump {oc od of : ℕ} (h : (Exec.Atom.jump oc od of).Holds L rd fp) :
+theorem inK_jump {oc od of : ℕ} (h : (Exec.Atom.jump oc od of).Holds L fp) :
     IsInK (wd L fp oc) ∧ IsInK (wd L fp od) ∧ IsInK (wd L fp of) := by
   obtain ⟨c, d, f, hc, hd, hf, hcK, hdK, hfK⟩ := h
   rw [wd_of hc, wd_of hd, wd_of hf]
@@ -134,11 +134,10 @@ inductive Lowers (cell : Core.V → ℕ) (kn : ℕ → Option Sym) : Core.Atom �
         [.deref (cell x) 0 (cell t1) .cell, .mul u v (cell k), .deref (cell y) 0 (cell t2) .cell]
   | assertInK (a b : Core.V) (oc : ℕ) (hz : kn oc = some .zero) :
       Lowers cell kn (.assertInK a b) [.jump oc (cell a) (cell b)]
-  | keccak (msgs : List Core.V) (tok : Core.V) (outs : List Core.V) (imm : ℕ) (flags : KeccakFlags)
-      (m0 m1 m2 m3 m4 m5 run b8 tk out : ℕ) (hm : msgs.map cell = keccakMsgs m0 m1 m2 m3 m4 m5 run b8)
-      (ho : outs.map cell = (List.range outs.length).map (out + ·))
-      (hfit : keccakFits outs.length flags = true) (ht : flags.linked = true → tk = cell tok) :
-      Lowers cell kn (.keccak msgs tok outs imm flags) [.keccak m0 m1 m2 m3 m4 m5 run b8 tk out imm flags]
+  | keccak (ins outs : List Core.V) (f : KeccakFlags) (m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ)
+      (hi : ins.map cell = keccakIns m0 m1 m2 m3 tail b8 cap x0 x1)
+      (ho : outs.map cell = keccakOuts out (Core.keccakOutCount f)) :
+      Lowers cell kn (.keccak ins outs f) [.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f]
   | frameAddr (p : Core.V) (run : List Core.V) (x y e1 e2 : ℕ) (hx : kn x = some (.fpg e1))
       (hy : kn y = some (.gp e2)) (hr : ∀ k (hk : k < run.length), cell run[k] = e1 + e2 + k) :
       Lowers cell kn (.frameAddr p run) [.mul x y (cell p)]
@@ -158,34 +157,33 @@ inductive LowersL (cell : Core.V → ℕ) (kn : ℕ → Option Sym) : List Core.
 
 section Holds
 
-variable {κ : ℕ} {L : MemoryImage κ} {rd : Core.Reader} {fp : K} {cell : Core.V → ℕ}
-  {kn : ℕ → Option Sym}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {cell : Core.V → ℕ} {kn : ℕ → Option Sym}
 
 /-- The known cells hold. -/
 def KnHolds (L : MemoryImage κ) (fp : K) (kn : ℕ → Option Sym) : Prop :=
   ∀ o s, kn o = some s → CellIs L fp o s
 
 /-- Every instruction of `is` held where the run passed it. -/
-def InsAll (L : MemoryImage κ) (rd : Core.Reader) (fp : K) (is : List OffsetInstruction) : Prop :=
-  ∀ ins ∈ is, ∃ pc, InsHolds L rd fp pc ins
+def InsAll (L : MemoryImage κ) (fp : K) (is : List OffsetInstruction) : Prop :=
+  ∀ ins ∈ is, ∃ pc, InsHolds L fp pc ins
 
-theorem InsAll.head {ins : OffsetInstruction} {is : List OffsetInstruction} (h : InsAll L rd fp (ins :: is)) :
-    ∃ pc, InsHolds L rd fp pc ins :=
+theorem InsAll.head {ins : OffsetInstruction} {is : List OffsetInstruction} (h : InsAll L fp (ins :: is)) :
+    ∃ pc, InsHolds L fp pc ins :=
   h ins List.mem_cons_self
 
-theorem InsAll.tail {ins : OffsetInstruction} {is : List OffsetInstruction} (h : InsAll L rd fp (ins :: is)) :
-    InsAll L rd fp is :=
+theorem InsAll.tail {ins : OffsetInstruction} {is : List OffsetInstruction} (h : InsAll L fp (ins :: is)) :
+    InsAll L fp is :=
   fun i hi ↦ h i (List.mem_cons_of_mem _ hi)
 
-theorem InsAll.left {is is' : List OffsetInstruction} (h : InsAll L rd fp (is ++ is')) : InsAll L rd fp is :=
+theorem InsAll.left {is is' : List OffsetInstruction} (h : InsAll L fp (is ++ is')) : InsAll L fp is :=
   fun i hi ↦ h i (List.mem_append_left _ hi)
 
-theorem InsAll.right {is is' : List OffsetInstruction} (h : InsAll L rd fp (is ++ is')) : InsAll L rd fp is' :=
+theorem InsAll.right {is is' : List OffsetInstruction} (h : InsAll L fp (is ++ is')) : InsAll L fp is' :=
   fun i hi ↦ h i (List.mem_append_right _ hi)
 
 /-- **Two cells by `Same`** hold one word. -/
 theorem Same.wd {a b : ℕ} {is : List OffsetInstruction} (h : Same kn a b is) (hkn : KnHolds L fp kn)
-    (hi : InsAll L rd fp is) : wd L fp a = wd L fp b := by
+    (hi : InsAll L fp is) : wd L fp a = wd L fp b := by
   cases h with
   | refl => rfl
   | mulOne x y z hy h =>
@@ -214,11 +212,7 @@ theorem Same.wd {a b : ℕ} {is : List OffsetInstruction} (h : Same kn a b is) (
 /-- **An atom holds by its lowering**: its instructions holding where the run passed them and
 the known cells holding, the atom's relation holds on the words of its values' cells. -/
 theorem Lowers.holds {a : Core.Atom} {is : List OffsetInstruction} (hl : Lowers cell kn a is)
-    (hkn : KnHolds L fp kn) (hi : InsAll L rd fp is) (hrd : rd.read = L.read) :
-    a.Holds rd (valOf L fp cell) := by
-  rcases rd with ⟨rdr, rows, out, free⟩
-  dsimp only at hrd
-  subst hrd
+    (hkn : KnHolds L fp kn) (hi : InsAll L fp is) : a.Holds L.read (valOf L fp cell) := by
   cases hl with
   | const d c =>
     obtain ⟨pc, hh⟩ := hi.head
@@ -276,21 +270,20 @@ theorem Lowers.holds {a : Core.Atom} {is : List OffsetInstruction} (hl : Lowers 
     · exact mul_comm _ _
   | assertInK a b oc hz =>
     obtain ⟨pc, hh⟩ := hi.head
-    exact (inK_jump (L := L) (rd := ⟨L.read, rows, out, free⟩) hh).2
-  | keccak msgs tok outs imm flags m0 m1 m2 m3 m4 m5 run b8 tk out hm ho hfit ht =>
+    exact (inK_jump (L := L) hh).2
+  | keccak ins outs f m0 m1 m2 m3 tail b8 cap out x0 x1 hI hO =>
     obtain ⟨pc, hh⟩ := hi.head
-    have ho' : outs.map cell = (List.range (outs.map cell).length).map (out + ·) := by
-      rw [List.length_map]; exact ho
-    obtain ⟨p, hp, hk⟩ := keccak_at (tokc := cell tok) hh ho' (by rwa [List.length_map])
-      fun hlk ↦ (ht hlk).symm
-    refine ⟨?_, ?_, Or.inr ⟨p, hp, ?_⟩⟩
-    · have := congrArg List.length hm
-      rwa [List.length_map, keccakMsgs, List.length_map, List.length_range] at this
-    · have := congrArg List.length ho
-      simp only [List.length_map, List.length_range] at this
-      exact (keccakFits_spec hfit).1
-    · rw [← hm] at hk
-      simp only [List.map_map] at hk
+    have hk := keccak_holds (pc := pc) hh
+    have eI : ins.map (valOf L fp cell) = (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).map (wd L fp) := by
+      rw [← hI, List.map_map]; rfl
+    have eO : outs.map (valOf L fp cell) = (keccakOuts out (Core.keccakOutCount f)).map (wd L fp) := by
+      rw [← hO, List.map_map]; rfl
+    refine ⟨?_, ?_, ?_⟩
+    · have := congrArg List.length hI
+      rwa [List.length_map, keccakIns_eq] at this
+    · have := congrArg List.length hO
+      rwa [List.length_map, keccakOuts_length] at this
+    · rw [eI, eO]
       exact hk
   | frameAddr p run x y e1 e2 hx hy hr =>
     obtain ⟨pc, hh⟩ := hi.head
@@ -310,12 +303,10 @@ theorem Lowers.holds {a : Core.Atom} {is : List OffsetInstruction} (hl : Lowers 
 where
   /-- A frame address: `fp[z] = fp[x]·fp[y]` with `fp[x] = fp·g^e1`, `fp[y] = g^e2`, the run at
   `fp·g^(e1+e2)`. -/
-  addr_of {x y e1 e2 pc rows : ℕ} {out : ℕ → KeccakState} {free : Bool} {p : Core.V}
-      {run : List Core.V}
-      (hx : CellIs L fp x (.fpg e1))
+  addr_of {x y e1 e2 pc : ℕ} {p : Core.V} {run : List Core.V} (hx : CellIs L fp x (.fpg e1))
       (hy : CellIs L fp y (.gp e2)) (hh : Guest.Holds L pc fp (.mul x y (cell p)))
       (hr : ∀ k (hk : k < run.length), cell run[k] = e1 + e2 + k) :
-      (Core.Atom.frameAddr p run).Holds ⟨L.read, rows, out, free⟩ (valOf L fp cell) := by
+      (Core.Atom.frameAddr p run).Holds L.read (valOf L fp cell) := by
     have hp : wd L fp (cell p) = ofK (fp * addressOfIndex (e1 + e2)) := by
       rw [wd_mul (pc := pc) hh, wd_cellIs hx, wd_cellIs hy, Sym.val, Sym.val, ← ofK_mul, mul_assoc,
         addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
@@ -333,14 +324,13 @@ where
 
 /-- **A block's atoms hold by its lowering.** -/
 theorem LowersL.holds {as : List Core.Atom} {is : List OffsetInstruction} (hl : LowersL cell kn as is)
-    (hkn : KnHolds L fp kn) (hi : InsAll L rd fp is) (hrd : rd.read = L.read) :
-    ∀ a ∈ as, a.Holds rd (valOf L fp cell) := by
+    (hkn : KnHolds L fp kn) (hi : InsAll L fp is) : ∀ a ∈ as, a.Holds L.read (valOf L fp cell) := by
   induction hl with
   | nil => intro a ha; simp at ha
   | cons h t ih =>
     intro a ha
     rcases List.mem_cons.mp ha with rfl | ha
-    · exact h.holds hkn hi.left hrd
+    · exact h.holds hkn hi.left
     · exact ih hi.right a ha
 
 end Holds
@@ -349,7 +339,7 @@ end Holds
 
 section Run
 
-variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {entry : ℕ}
+variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {fp : K} {entry : ℕ}
   {code : List OffsetInstruction} {cell : Core.V → ℕ} {kn : ℕ → Option Sym}
 
 /-- **An instruction the run falls through**: not a `JUMP`, or a `JUMP` on a zero cell. -/
@@ -393,24 +383,27 @@ theorem CodeAt.append {w : ℕ} {is is' : List OffsetInstruction} (h : CodeAt co
 /-- **A straight run**: from offset `w`, with `k` steps left, the run passes every instruction of
 `is` (each falling through), each holding, and reaches offset `w + is.length` with
 `k - is.length` steps left. -/
-theorem run_straight (hT : KeccakTable prog L R) (hf : Fetches prog entry code) :
+theorem run_straight (hf : Fetches prog entry code) :
     ∀ (is : List OffsetInstruction) {w k : ℕ}, CodeAt code w is → (∀ ins ∈ is, FallsThrough L fp ins) →
       SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩ →
-      ∃ k', k = k' + is.length ∧ (∀ j ins, is[j]? = some ins →
-        InsHolds L (KeccakTable.tableReader prog L R) fp (entry + w + j) ins) ∧
+      ∃ k', k = k' + is.length ∧ (∀ j ins, is[j]? = some ins → InsHolds L fp (entry + w + j) ins) ∧
         SafeReached prog L k' ⟨addressOfIndex (entry + w + is.length), fp⟩
   | [], w, k, _, _, hs => ⟨k, rfl, fun j ins h ↦ by simp at h, hs⟩
   | ins :: is, w, k, hc, hft, hs => by
     have hw := hc.head
-    have hstep : ∃ k₁, k = k₁ + 1 ∧ OffHolds L (KeccakTable.tableReader prog L R) fp entry code w ∧
+    have hstep : ∃ k₁, k = k₁ + 1 ∧ OffHolds L fp entry code w ∧
         SafeReached prog L k₁ ⟨addressOfIndex (entry + w + 1), fp⟩ := by
       cases ins with
       | jump oc od of => exact step_zero hf hw (hft _ List.mem_cons_self) hs
-      | _ => exact step_plainG hT hf hw rfl hs
+      | xor => exact step_plain hf hw rfl hs
+      | mul => exact step_plain hf hw rfl hs
+      | set => exact step_plain hf hw rfl hs
+      | deref => exact step_plain hf hw rfl hs
+      | keccak => exact step_plain hf hw rfl hs
     obtain ⟨k₁, rfl, hoff, hs₁⟩ := hstep
     rw [show entry + w + 1 = entry + (w + 1) by omega] at hs₁
     obtain ⟨k', rfl, hall, hs'⟩ :=
-      run_straight hT hf is hc.tail (fun i hi ↦ hft i (List.mem_cons_of_mem _ hi)) hs₁
+      run_straight hf is hc.tail (fun i hi ↦ hft i (List.mem_cons_of_mem _ hi)) hs₁
     refine ⟨k', by simp; omega, fun j ins' hj ↦ ?_, by
       rw [show entry + w + (ins :: is).length = entry + (w + 1) + is.length by simp; omega]; exact hs'⟩
     cases j with
@@ -421,8 +414,8 @@ theorem run_straight (hT : KeccakTable prog L R) (hf : Fetches prog entry code) 
       have := hall j ins' (by simpa using hj)
       rwa [show entry + (w + 1) + j = entry + w + (j + 1) by omega] at this
 
-theorem insAll_of_run {rd : Core.Reader} {is : List OffsetInstruction} {w : ℕ}
-    (h : ∀ j ins, is[j]? = some ins → InsHolds L rd fp (entry + w + j) ins) : InsAll L rd fp is := by
+theorem insAll_of_run {is : List OffsetInstruction} {w : ℕ}
+    (h : ∀ j ins, is[j]? = some ins → InsHolds L fp (entry + w + j) ins) : InsAll L fp is := by
   intro ins hi
   obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hi
   exact ⟨_, h j _ (List.getElem?_eq_getElem hj)⟩
@@ -455,26 +448,23 @@ theorem LowersL.falls {as : List Core.Atom} {is : List OffsetInstruction} (hl : 
 
 /-- **The run through an atom's lowering**: from its first offset, the run reaches the offset
 after it, the atom holding on the words of its values' cells. -/
-theorem Lowers.run (hT : KeccakTable prog L R) (hf : Fetches prog entry code)
-    {a : Core.Atom} {is : List OffsetInstruction}
+theorem Lowers.run (hf : Fetches prog entry code) {a : Core.Atom} {is : List OffsetInstruction}
     (hl : Lowers cell kn a is) (hkn : KnHolds L fp kn) {w k : ℕ} (hc : CodeAt code w is)
     (hs : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k', k = k' + is.length ∧ a.Holds (KeccakTable.tableReader prog L R) (valOf L fp cell) ∧
+    ∃ k', k = k' + is.length ∧ a.Holds L.read (valOf L fp cell) ∧
       SafeReached prog L k' ⟨addressOfIndex (entry + w + is.length), fp⟩ := by
-  obtain ⟨k', rfl, hall, hs'⟩ := run_straight hT hf is hc (hl.falls hkn) hs
-  exact ⟨k', rfl, hl.holds hkn (insAll_of_run hall) rfl, hs'⟩
+  obtain ⟨k', rfl, hall, hs'⟩ := run_straight hf is hc (hl.falls hkn) hs
+  exact ⟨k', rfl, hl.holds hkn (insAll_of_run hall), hs'⟩
 
 /-- **The run through a block's lowering**: from its first offset, the run reaches the offset
 after it, every atom holding. -/
-theorem LowersL.run (hT : KeccakTable prog L R) (hf : Fetches prog entry code)
-    {as : List Core.Atom} {is : List OffsetInstruction}
+theorem LowersL.run (hf : Fetches prog entry code) {as : List Core.Atom} {is : List OffsetInstruction}
     (hl : LowersL cell kn as is) (hkn : KnHolds L fp kn) {w k : ℕ} (hc : CodeAt code w is)
     (hs : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k', k = k' + is.length ∧
-      (∀ a ∈ as, a.Holds (KeccakTable.tableReader prog L R) (valOf L fp cell)) ∧
+    ∃ k', k = k' + is.length ∧ (∀ a ∈ as, a.Holds L.read (valOf L fp cell)) ∧
       SafeReached prog L k' ⟨addressOfIndex (entry + w + is.length), fp⟩ := by
-  obtain ⟨k', rfl, hall, hs'⟩ := run_straight hT hf is hc (hl.falls hkn) hs
-  exact ⟨k', rfl, hl.holds hkn (insAll_of_run hall) rfl, hs'⟩
+  obtain ⟨k', rfl, hall, hs'⟩ := run_straight hf is hc (hl.falls hkn) hs
+  exact ⟨k', rfl, hl.holds hkn (insAll_of_run hall), hs'⟩
 
 end Run
 

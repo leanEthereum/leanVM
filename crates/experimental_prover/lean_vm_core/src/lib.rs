@@ -25,7 +25,6 @@ pub mod keccak;
 pub mod leaf;
 pub mod pcs;
 mod prover;
-mod shift;
 pub mod tables;
 pub mod transcript;
 mod witness;

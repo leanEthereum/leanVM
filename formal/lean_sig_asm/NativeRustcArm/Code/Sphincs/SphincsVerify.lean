@@ -5,6 +5,7 @@ public import NativeRustcArm.Code.Sphincs.SphincsVerify.Part0
 public import NativeRustcArm.Code.Sphincs.SphincsVerify.Part1
 public import NativeRustcArm.Code.Sphincs.SphincsVerify.Part2
 public import NativeRustcArm.Code.Sphincs.SphincsVerify.Part3
+public import NativeRustcArm.Code.Sphincs.SphincsVerify.Part4
 public import Elf.Infix
 public meta import RustcIngest.Arm
 

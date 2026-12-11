@@ -284,8 +284,8 @@ def Decodable : LeanIsaInstruction → Prop
   | .setConstant o _ => IsOff o
   | .deref o1 o2 o3 _ => IsOff o1 ∧ IsOff o2 ∧ IsOff o3
   | .jump c d f => IsOff c ∧ IsOff d ∧ IsOff f
-  | .keccak om orun ob8 otok oout _ _ =>
-    (∀ c, IsOff (keccakMessageOffset om orun ob8 c)) ∧ IsOff otok ∧ IsOff oout
+  | .keccak om otail ob8 ocap oout ox _ =>
+    (∀ c, IsOff (keccakInputCellOffset om otail ob8 ocap ox c)) ∧ IsOff oout
 
 /-- Every offset of an `Op` is below `2^28`. -/
 def OpSmall : Op → Prop
@@ -294,7 +294,7 @@ def OpSmall : Op → Prop
   | .set o _ => o < 2 ^ 28
   | .deref a b c _ => a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28
   | .jump a b c => a < 2 ^ 28 ∧ b < 2 ^ 28 ∧ c < 2 ^ 28
-  | .keccak ins tok out _ _ => (∀ i ∈ ins.toList, i < 2 ^ 28) ∧ tok < 2 ^ 28 ∧ out < 2 ^ 28
+  | .keccak ins out _ => (∀ i ∈ ins.toList, i < 2 ^ 28) ∧ out < 2 ^ 28
 
 theorem offOf_lt {o : K} {k : ℕ} (h : offOf o = some k) : k < 2 ^ 28 := boundedDlog_lt h
 
@@ -323,11 +323,11 @@ theorem forall₂_mem_right {α β : Type} {R : α → β → Prop} :
 theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op) :
     OpSmall op := by
   cases ins with
-  | keccak om orun ob8 otok oout imm flags =>
+  | keccak om otail ob8 ocap oout ox flags =>
     simp only [decode, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
-    obtain ⟨l, hl, t, ht, k, hk, rfl⟩ := h
-    refine ⟨fun i hi ↦ ?_, offOf_lt ht, offOf_lt hk⟩
+    obtain ⟨l, hl, k, hk, rfl⟩ := h
+    refine ⟨fun i hi ↦ ?_, offOf_lt hk⟩
     obtain ⟨c, -, hc⟩ := forall₂_mem_right (optMapM_ok _ _ _ hl) i (by simpa using hi)
     exact offOf_lt hc
   | _ =>
@@ -342,15 +342,14 @@ theorem decode_small {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some
 theorem decode_complete {ins : LeanIsaInstruction} (h : Decodable ins) :
     ∃ op, decode ins = some op := by
   cases ins with
-  | keccak om orun ob8 otok oout imm flags =>
-    obtain ⟨hin, htok, hout⟩ := h
+  | keccak om otail ob8 ocap oout ox flags =>
+    obtain ⟨hin, hout⟩ := h
     obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp (optMapM_isSome
-      (fun c ↦ offOf (keccakMessageOffset om orun ob8 c)) (List.finRange 9)
+      (fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap ox c)) (List.finRange 17)
       fun c _ ↦ Option.isSome_iff_exists.mpr (offOf_complete (hin c)))
-    obtain ⟨t, ht⟩ := offOf_complete htok
     obtain ⟨k, hk⟩ := offOf_complete hout
     exact ⟨_, by
-      simp only [decode, hl, ht, hk, Option.bind_eq_bind, Option.bind_some, Option.pure_def]; rfl⟩
+      simp only [decode, hl, hk, Option.bind_eq_bind, Option.bind_some, Option.pure_def]; rfl⟩
   | xor a b c =>
     obtain ⟨⟨x, hx⟩, ⟨y, hy⟩, ⟨z, hz⟩⟩ :=
       And.imp offOf_complete (And.imp offOf_complete offOf_complete) h

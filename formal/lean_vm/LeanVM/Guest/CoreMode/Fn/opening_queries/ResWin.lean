@@ -213,7 +213,7 @@ variable {κ : ℕ} {rd : Reader}
 
 /-- **A record's windows' pointer** (`recPtr`) is the word at `queries·g^(qWins + s)`, `s` at most the last query's
 exponent. -/
-theorem recPtr_sound (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read) {evs : List Ev}
+theorem recPtr_sound (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read) {evs : List Ev}
     (hh : ∀ e ∈ evs, e.Holds rd σ) {queries nLast wp : V} {m : ℕ} (hnl : σ nLast = gen ^ m) (hm : m < 2 ^ 32)
     (h : recPtr evs queries nLast wp = true) :
     ∃ s ≤ m, LoadHolds rd (σ queries) (B1.qWins + s) (σ wp) := by
@@ -256,7 +256,7 @@ theorem recPtr_sound (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.r
 
 /-- **A run's cell that is a record's window** (`ownWin`) holds `g^e`, `e < 64`, where the records below the last
 query hold pointers to path windows. -/
-theorem ownWin_sound (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read) {evs : List Ev}
+theorem ownWin_sound (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read) {evs : List Ev}
     (hh : ∀ e ∈ evs, e.Holds rd σ) {queries nLast p : V} {m pd off i : ℕ} (hnl : σ nLast = gen ^ m) (hm : m < 2 ^ 32)
     (hq : B1.QWins rd pd (σ queries) (σ nLast)) (hi : i < B1.pwN pd)
     (h : ownWin evs queries nLast p off i = true) :
@@ -316,7 +316,7 @@ theorem lt_num_of {w j n e : ℕ} (hσ : σ (.n w) = gen ^ e) (h : e + j < n) (h
 
 /-- **A window read through `prev` or a frame run** under an arm `c` of a top-level `match` whose selector is
 `g^c` is `g^e`, `e < 64`: the arm's load at a path window's offset, which the path passes. -/
-theorem winLoad_holds (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read) {fn : Fn} {es : List Ev}
+theorem winLoad_holds (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read) {fn : Fn} {es : List Ev}
     {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ) {pd q nl prev m w t c : ℕ}
     (hnl : σ (.n nl) = gen ^ m) (hm : m < 2 ^ 32) (hq : B1.QWins rd pd (σ (.n q)) (σ (.n nl)))
     (hprev : RunWins rd pd (σ (.n prev))) (hσt : σ (.n t) = ofK (addressOfIndex c)) (hc : c < capE)
@@ -353,7 +353,7 @@ theorem winLoad_holds (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.
 
 /-- **`winFam`'s residual holds** on a returning path whose events hold, over records holding pointers to path
 windows below the last query `g^m`, the run at `prev` holding path windows. -/
-theorem winFam_holds (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read) {fn : Fn} {es : List Ev}
+theorem winFam_holds (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read) {fn : Fn} {es : List Ev}
     {vs : List V} (hw : walk σ fn.body = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ) {pd q nl prev m : ℕ}
     (hnl : σ (.n nl) = gen ^ m) (hm : m < 2 ^ 32) (hq : B1.QWins rd pd (σ (.n q)) (σ (.n nl)))
     (hprev : RunWins rd pd (σ (.n prev))) {r : CRes} (h : winFam pd q nl prev fn r = true) : r.Holds σ := by

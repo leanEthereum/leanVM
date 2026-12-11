@@ -18,12 +18,12 @@ import LeanVM.Guest.Data.ValNames.main_loop3
 # The raw signatures' loops
 
 * `main_loop2`: a raw leanXMSS signature `i`: a slot `s` below the leanXMSS region,
-  `cover[g^s] = g^i`, the leanXMSS check (`verify_lean_xmss(lx_table · g^(2s))`, inline, `l2Seg`)
-  on the signer `lx_table · g^(2s)`. `l2Fn`: its body without the check (`loop2_split`); `l3_ok`:
+  `cover[g^s] = g^i`, the leanXMSS check (`verify_lean_xmss(lx_table · g^(5s))`, inline, `l2Seg`)
+  on the signer `lx_table · g^(5s)`. `l2Fn`: its body without the check (`loop2_split`); `l3_ok`:
   its prelude checked by evaluation.
 * `main_loop3`: a raw leanSPHINCS signature `j`: a slot `s` below the leanSPHINCS region,
   `sp_cover[g^s] = n_raw_x · g^j` (`sp_cover = cover · lx_slots`),
-  the leanSPHINCS check (`verify_lean_sphincs(ls_table · g^(2s), byte_bits)`, inline, `l3Seg`).
+  the leanSPHINCS check (`verify_lean_sphincs(ls_table · g^(5s), tabs)`, inline, `l3Seg`).
   `l3Fn`: its body without the check (`loop3_split`); `l4_ok`: its prelude checked by evaluation.
 -/
 
@@ -35,13 +35,13 @@ open LeanVM.Guest.B1.Digest
 @[expose] public section
 
 /-- Where the leanXMSS check starts in `main_loop2`: the claim's first cell read. -/
-def l2Start : ℕ := pos% «main_loop2» "s3.i2:verify_lean_xmss.s0#0"
+def l2Start : ℕ := pos% «main_loop2» "s3.i4:verify_lean_xmss.s0#0"
 
 /-- Where it ends: the counter's step. -/
 def l2End : ℕ := pos% «main_loop2» "s5#0"
 
 /-- `main_loop2`'s prelude: the slot hinted, range-checked below the region, `cover[g^s] = x`, the
-signer `lx_table · g^(2s)` at `s3#1`. -/
+signer `lx_table · g^(5s)` at `s3#3`. -/
 noncomputable def l2Pre : List Stmt := (fn% «main_loop2»).body.take l2Start
 
 /-- **`verify_lean_xmss`'s statements in `main_loop2`** (`Sig.xSeg`). -/
@@ -64,24 +64,24 @@ theorem loop2_split : (fn% «main_loop2»).body = l2Pre ++ (l2Seg ++ l2Post) :=
 noncomputable def l2Fn : Fn := { fn% «main_loop2» with body := l2Pre ++ l2Post }
 
 def l3Ok (fn : Fn) : Bool :=
-  loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 5) &&
+  loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 6) &&
     rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop2» "idx")) (.n (val% «main_loop2» "lx_slots_g")) &&
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s2#0")) (.n (val% «main_loop2» "cover")) (.n (val% «main_loop2» "idx")) &&
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "s2#0")) 0) &&
-    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s3#1")) (.n (val% «main_loop2» "lx_table")) (.n (val% «main_loop2» "idx")) claimCells
+    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s3#3")) (.n (val% «main_loop2» "lx_table")) (.n (val% «main_loop2» "idx")) claimCells
 
 theorem l3_ok : l3Ok l2Fn = true := by decide +kernel
 
 /-! ## `main_loop3`: raw leanSPHINCS signatures -/
 
-/-- Where the leanSPHINCS check starts in `main_loop3`: after the prelude's nine statements. -/
-def l3Start : ℕ := 9
+/-- Where the leanSPHINCS check starts in `main_loop3`: the claim's first cell read. -/
+def l3Start : ℕ := pos% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0"
 
 /-- Where it ends: the counter's step. -/
 def l3End : ℕ := pos% «main_loop3» "s5#0"
 
 /-- `main_loop3`'s prelude: the slot hinted, range-checked below the region, its mark stored, the
-signer `lean_sphincs_table · g^(2s)` at `s3#1`. -/
+signer `lean_sphincs_table · g^(5s)` at `s3#3`. -/
 noncomputable def l3Pre : List Stmt := (fn% «main_loop3»).body.take l3Start
 
 /-- **`verify_lean_sphincs`'s statements in `main_loop3`.** -/
@@ -109,8 +109,6 @@ theorem l3_holds_split {C : CallRel} {rd : Reader} {σ : Val} {k : List E → Pr
     Stmt.HoldsList C rd σ l3Pre True k ∧ Stmt.HoldsList C rd σ (l3Seg ++ l3Post) False k := by
   rwa [loop3_split, holdsList_append, holdsList_noRet _ l3Pre_noRet] at hb
 
--- `l3Post` drops 539 statements, over the default depth 512.
-set_option maxRecDepth 2000 in
 /-- A run of `l3Fn`'s body, from its prelude's and the epilogue's. -/
 theorem l3Fn_holds {C : CallRel} {rd : Reader} {σ : Val} {k : List E → Prop}
     (h0 : Stmt.HoldsList C rd σ l3Pre True k) (h1 : Stmt.HoldsList C rd σ l3Post False k) :
@@ -124,7 +122,7 @@ def l4Ok (fn : Fn) : Bool :=
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "n_raw_x_g")) (.n (val% «main_loop3» "xj")) &&
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s2#1")) (.n (val% «main_loop3» "sp_cover")) (.n (val% «main_loop3» "off_hint")) &&
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop3» "s2#0")) (.n (val% «main_loop3» "s2#1")) 0) &&
-    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s3#1")) (.n (val% «main_loop3» "lean_sphincs_table")) (.n (val% «main_loop3» "off_hint")) claimCells
+    monoIs (atomsIn (loopPre fn)) (.n (val% «main_loop3» "s3#3")) (.n (val% «main_loop3» "lean_sphincs_table")) (.n (val% «main_loop3» "off_hint")) claimCells
 
 theorem l4_ok : l4Ok l3Fn = true := by decide +kernel
 

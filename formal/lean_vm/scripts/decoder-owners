@@ -26,7 +26,7 @@ SCHEMES = [
          about="The values of `main_loop2` owning the names leanXMSS's reader reads, in the link's map (`xMap`):\n"
                "`XmssTablesCheck.lean` proves `XmssOwn xMap xmssTabs` in the kernel.",
          tables=[("xmss_words", "xmssWords",
-                  "The words' owners: the claim's cells, the windows, the groups, the stream's cells.")],
+                  "The words' owners, the names `xWordName` lists.")],
          tabs="def xmssTabs : XmssTabs := ⟨gLanes, xmssWords⟩"),
     dict(mod="SphincsTables", src="the links' maps", reader="Sphincs", title="leanSPHINCS's owner tables",
          about="The values of `main_loop3` owning the names leanSPHINCS's reader reads, in its link's map (`sphMap`),\n"

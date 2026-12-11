@@ -5,15 +5,13 @@ public import LeanVM.Guest.B1.Sig.InterfaceP
 public import LeanVM.Ram.Lang.Flat.Encode
 import Common.Codec
 import LeanXmss.Codec
-import Sphincs.Codec
 
 /-!
 # Signatures as bytes, as the decoder's program writes them
 
-The program writes a signature's bytes onto a tail with `bytesOnto k n` (the `k` low bytes of `n`,
-little-endian) and `be4Onto` (a counter's 4 bytes, big-endian). The equations
-(`xmssToSignature_eq`, `sphincsToSignature_eq`) are the compiler's rewrites
-(`Ram/Decoder/Lib.lean`).
+The program writes a leanXMSS signature's bytes onto a tail with `bytesOnto k n` (the `k` low bytes
+of `n`, little-endian); a leanSPHINCS signature is its bytes, cut or padded to its length. The equations (`xmssToSignature_eq`, `sphincsOfBytes_eq`)
+are the compiler's rewrites (`Ram/Decoder/Lib.lean`).
 -/
 
 namespace LeanVM.Ram.Decoder
@@ -28,10 +26,6 @@ open LeanVM.Parameters LeanVM.Guest
 def bytesOnto : ℕ → ℕ → List UInt8 → List UInt8
   | 0, _, tl => tl
   | k + 1, n, tl => UInt8.ofNat n :: bytesOnto k (n >>> 8) tl
-
-/-- A 32-bit number's four bytes, big-endian, before `tl`. -/
-def be4Onto (n : ℕ) (tl : List UInt8) : List UInt8 :=
-  UInt8.ofNat (n >>> 24) :: UInt8.ofNat (n >>> 16) :: UInt8.ofNat (n >>> 8) :: UInt8.ofNat n :: tl
 
 theorem length_bytesOnto : ∀ (k n : ℕ) (tl : List UInt8),
     (bytesOnto k n tl).length = k + tl.length
@@ -75,12 +69,6 @@ theorem bytesOnto_digest (d : HashSig.Digest) (tl : List UInt8) :
 theorem bytesOnto_cell (a : E) (tl : List UInt8) :
     bytesOnto 16 (B1.Sig.cellNat a) tl = Value.Keccak.cellBytes a ++ tl := by
   rw [bytesOnto_eq_leBytes, B1.Sig.cellBytes_eq_leBytes]
-
-/-- **`be4Onto` writes a counter's big-endian bytes.** -/
-theorem be4Onto_eq (c : Sphincs.EncodingCounter) (tl : List UInt8) :
-    be4Onto c.toNat tl = HashSig.bigEndianBytes 4 c ++ tl := by
-  simp only [be4Onto, HashSig.bigEndianBytes, List.ofFn_succ, List.ofFn_zero]
-  rfl
 
 /-- The vector of a list's `n` bytes, read with `getD`, is the list's array. -/
 theorem ofFn_getD_eq {n : ℕ} (l : List UInt8) (h : l.length = n) :
@@ -133,86 +121,19 @@ theorem xmssToSignature_eq (f : LeanXmss.SignatureFields) :
     ofFn_getD_eq _ (LeanXmss.SignatureFields.length_toBytes f), LeanXmss.Signature.mk.injEq,
     Vector.mk.injEq, e]
 
-/-- A leanSPHINCS digest's bytes. -/
-theorem bytesOnto_spDigest (d : Sphincs.Digest) (tl : List UInt8) :
-    digest18Onto d.toNat tl = HashSig.littleEndianBytes 18 d ++ tl :=
-  (digest18Onto_eq _ tl).trans (bytesOnto_eq 18 d tl)
-
-/-- leanSPHINCS digests `f i, …, f (n - 1)`, `18` bytes each, then `tl`. -/
-def spDigestsBytesFrom {n : ℕ} (f : Fin n → Sphincs.Digest) (i : ℕ) (tl : List UInt8) :
-    List UInt8 :=
-  if h : i < n then digest18Onto (f ⟨i, h⟩).toNat (spDigestsBytesFrom f (i + 1) tl) else tl
-termination_by n - i
-
-theorem spDigestsBytes_eq {n : ℕ} (f : Fin n → Sphincs.Digest) (tl : List UInt8) :
-    spDigestsBytesFrom f 0 tl = Sphincs.digestsPayload f ++ tl := by
-  rw [Lang.Flat.finLoop_eq (fun i ↦ HashSig.littleEndianBytes 18 (f i)) tl
-    (spDigestsBytesFrom f · tl) (fun i ↦ by rw [spDigestsBytesFrom]; simp only [bytesOnto_spDigest])
-    0, List.drop_zero, Sphincs.digestsPayload]
-  exact congrArg (· ++ tl) (congrArg List.flatten (List.map_ofFn (f := f)
-    (g := HashSig.littleEndianBytes 18))).symm
-
-/-- A FORS tree's opening's bytes: its secret, its path. -/
-def forsOpeningBytes (o : Sphincs.ForsTreeOpening) (tl : List UInt8) : List UInt8 :=
-  digest18Onto o.secret.toNat (spDigestsBytesFrom o.path 0 tl)
-
-theorem forsOpeningBytes_eq (o : Sphincs.ForsTreeOpening) (tl : List UInt8) :
-    forsOpeningBytes o tl = o.toBytes ++ tl := by
-  rw [forsOpeningBytes, spDigestsBytes_eq, bytesOnto_spDigest, Sphincs.ForsTreeOpening.toBytes,
-    List.append_assoc]
-
-/-- FORS openings `i, …`, then `tl`. -/
-def forsBytesFrom (f : Sphincs.ForsTreeIndex → Sphincs.ForsTreeOpening) (i : ℕ)
-    (tl : List UInt8) : List UInt8 :=
-  if h : i < Sphincs.forsTreeCount then forsOpeningBytes (f ⟨i, h⟩) (forsBytesFrom f (i + 1) tl)
-  else tl
-termination_by Sphincs.forsTreeCount - i
-
-/-- A layer's signature's bytes: its counter, big-endian, its chains' values, its path. -/
-def layerBytes {layer : Sphincs.Layer} (s : Sphincs.LayerSignature layer) (tl : List UInt8) :
-    List UInt8 :=
-  be4Onto s.counter.toNat (spDigestsBytesFrom s.chainValues 0
-    (spDigestsBytesFrom s.authenticationPath 0 tl))
-
-theorem layerBytes_eq {layer : Sphincs.Layer} (s : Sphincs.LayerSignature layer)
-    (tl : List UInt8) : layerBytes s tl = s.toBytes ++ tl := by
-  rw [layerBytes, spDigestsBytes_eq, spDigestsBytes_eq, be4Onto_eq, Sphincs.LayerSignature.toBytes]
-  simp only [List.append_assoc]
-
-/-- A leanSPHINCS signature's layers `i, …`, then `tl`. -/
-def layersBytesFrom (σ : Sphincs.SignatureFields) (i : ℕ) (tl : List UInt8) : List UInt8 :=
-  if h : i < Sphincs.layerCount then layerBytes (σ.layers ⟨i, h⟩) (layersBytesFrom σ (i + 1) tl)
-  else tl
-termination_by Sphincs.layerCount - i
-
-/-- A leanSPHINCS signature's bytes: the randomizer, the FORS openings, the layers. -/
-def sphincsSigBytes (σ : Sphincs.SignatureFields) (tl : List UInt8) : List UInt8 :=
-  digest18Onto σ.randomizer.toNat (forsBytesFrom σ.forsOpening 0 (layersBytesFrom σ 0 tl))
-
-theorem sphincsSigBytes_eq (σ : Sphincs.SignatureFields) (tl : List UInt8) :
-    sphincsSigBytes σ tl = σ.toBytes ++ tl := by
-  have hl := Lang.Flat.finLoop_eq (fun i ↦ (σ.layers i).toBytes) tl (layersBytesFrom σ · tl)
-    (fun i ↦ by rw [layersBytesFrom]; simp only [layerBytes_eq]) 0
-  have hf := Lang.Flat.finLoop_eq (fun i ↦ (σ.forsOpening i).toBytes)
-    (layersBytesFrom σ 0 tl) (forsBytesFrom σ.forsOpening · (layersBytesFrom σ 0 tl))
-    (fun i ↦ by rw [forsBytesFrom]; simp only [forsOpeningBytes_eq]) 0
-  rw [sphincsSigBytes, hf, hl, List.drop_zero, List.drop_zero, bytesOnto_spDigest,
-    Sphincs.SignatureFields.toBytes]
-  simp only [List.append_assoc]
-
-theorem length_sphincsSigBytes (σ : Sphincs.SignatureFields) :
-    (sphincsSigBytes σ []).length = Sphincs.signatureByteCount := by
-  rw [sphincsSigBytes_eq, List.append_nil, Sphincs.SignatureFields.length_toBytes]
-
-/-- **A leanSPHINCS signature of fields**: their bytes. -/
-theorem sphincsToSignature_eq (f : Sphincs.SignatureFields) :
-    f.toSignature = ⟨⟨(sphincsSigBytes f []).toArray, by
-      rw [List.size_toArray, sphincsSigBytes_eq, List.append_nil,
-        Sphincs.SignatureFields.length_toBytes]⟩⟩ := by
-  have e : sphincsSigBytes f [] = f.toBytes := by rw [sphincsSigBytes_eq, List.append_nil]
-  rw [Sphincs.SignatureFields.toSignature,
-    ofFn_getD_eq _ (Sphincs.SignatureFields.length_toBytes f), Sphincs.Signature.mk.injEq,
-    Vector.mk.injEq, e]
+/-- **A leanSPHINCS signature of its bytes**: them, cut or padded with zeros to its length. -/
+theorem sphincsOfBytes_eq (bs : List UInt8) :
+    Sphincs.Signature.ofBytes bs = ⟨⟨((bs ++ List.replicate Sphincs.signatureByteCount 0).take
+      Sphincs.signatureByteCount).toArray, by simp⟩⟩ := by
+  rw [Sphincs.Signature.ofBytes, Sphincs.Signature.mk.injEq]
+  apply Vector.ext
+  intro i hi
+  simp only [Vector.getElem_ofFn, Vector.getElem_mk, List.getElem_toArray, List.getElem_take,
+    List.getD_eq_getElem?_getD]
+  by_cases h : i < bs.length
+  · rw [List.getElem_append_left h, List.getElem?_eq_getElem h, Option.getD_some]
+  · rw [List.getElem_append_right (by omega), List.getElem_replicate, List.getElem?_eq_none (by omega),
+      Option.getD_none]
 
 end
 

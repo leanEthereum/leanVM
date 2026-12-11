@@ -22,9 +22,7 @@ const MARKER: u32 = 8;
 /// Cells an iteration allocates, in two buffers.
 const HEAP: usize = 16;
 
-/// The witness streams, by name.
-type Witness = Vec<(String, Vec<Vec<F128>>)>;
-type Run = (Program, Witness);
+type Run = (Program, Vec<(String, Vec<Vec<F128>>)>);
 
 fn address(i: usize) -> F128 {
     F128::from(g_pow(i))
@@ -67,12 +65,6 @@ fn main(frame0: usize) -> usize {
 /// The loop over `iterations`, its first frame at `frame0`, with `prefix` run in main's frame before it. With `heap`,
 /// each iteration allocates two buffers of `HEAP / 2` cells, at its first instruction and after its `DEREF`s.
 fn program(frame0: usize, iterations: &[Iteration], heap: bool, prefix: [Op; 2]) -> Run {
-    let (compiled, streams) = compiled(frame0, iterations, heap, prefix);
-    (Program::from(compiled), streams)
-}
-
-/// [`program`], before it becomes a [`Program`].
-fn compiled(frame0: usize, iterations: &[Iteration], heap: bool, prefix: [Op; 2]) -> (isa::CompiledProgram, Witness) {
     let mut code = vec![set(7, F128::ZERO); 64];
     code[0] = set(frame0, word(7));
     code[1] = set(2, F128::ONE);
@@ -126,13 +118,13 @@ fn compiled(frame0: usize, iterations: &[Iteration], heap: bool, prefix: [Op; 2]
     if heap {
         hints.insert(16, vec![alloc(21)]);
     }
-    let program = isa::CompiledProgram {
+    let program = Program::from(isa::CompiledProgram {
         prog: code,
         hints,
         main_frame: main(frame0) as u32,
         fn_ranges: Vec::new(),
         src_lines: Vec::new(),
-    };
+    });
     let mut streams: Vec<_> = ["loop", "ptrs", "wptrs", "v0", "v1", "v2"]
         .map(|s| (s.to_string(), Vec::new()))
         .into();
@@ -204,32 +196,6 @@ fn plain_loop_runs_as_segments() {
             );
         }
     }
-}
-
-/// A value hinted before the loop, which a `KECCAK` on the exit path takes: the run with segments carries it to the
-/// `KECCAK` as the serial run does.
-#[test]
-fn a_hinted_value_crosses_the_loop() {
-    let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
-    let (mut compiled, mut streams) = compiled(FRAME0, &iterations, false, [set(311, word(9)), set(312, word(7))]);
-    compiled.hints.insert(5, vec![RHint::KeccakFree { name: "v".into() }]);
-    compiled.prog[20] = Op::Keccak {
-        m: [1 << 31, 40, 41, 42, 43, 44],
-        run: 45,
-        b8: 47,
-        tok: 0,
-        out: 50,
-        imm: 0,
-        flags: isa::KeccakFlags {
-            dig: true,
-            w0: true,
-            ..Default::default()
-        },
-    };
-    streams.push(("v".into(), vec![vec![F128::new(1, 2), F128::new(3, 0)]]));
-    let run = (Program::from(compiled), streams);
-    assert!(execute(&run, false).is_ok());
-    assert_eq!(divergence(&run).0, None);
 }
 
 /// A segment sees its own cells as memory holds them when the loop starts, so a run whose prefix writes or links a

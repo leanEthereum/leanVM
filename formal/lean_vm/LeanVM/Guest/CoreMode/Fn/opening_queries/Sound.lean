@@ -49,7 +49,7 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
 /-! ## The run before -/
 
 /-- Nothing is read through `0`. -/
-theorem runWins_zero {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd.read = L.read) (pd : ℕ) :
+theorem runWins_zero {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd = L.read) (pd : ℕ) :
     RunWins rd pd 0 :=
   fun _ _ _ hv ↦ absurd rfl (load_ne_zero hrd hv)
 
@@ -62,7 +62,7 @@ theorem runWins_of_runHolds {rd : Reader} {p : E} {pd cd : ℕ} {w : QW} (h : Ru
   exact ⟨_, Nat.mod_lt _ (by norm_num), hv'⟩
 
 /-- **The word at a link cell holds path windows**, `0` or a path's run. -/
-theorem runWins_of_prevRun {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd.read = L.read) {pd cd : ℕ}
+theorem runWins_of_prevRun {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hrd : rd = L.read) {pd cd : ℕ}
     {link v : E} (h : PrevRun rd pd cd link) (hv : LoadHolds rd link 0 v) : RunWins rd pd v := by
   rcases h v hv with rfl | ⟨w, -, hw⟩
   · exact runWins_zero hrd pd
@@ -85,7 +85,7 @@ theorem loop_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ opening
   unfold OqTail at htail
   rcases hb01 with hb0 | hb1
   · rw [hb0] at htail
-    have hbl : fn.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) true) p.2.1 := htail
+    have hbl : fn.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false) p.2.1 := htail
     rw [hbl, holdsList_append, holdsList_flatC (flatC_of_flat (oqLoop0A_flat _))] at hb
     have hA := hb.1
     have h10 : σ (.n 10) = σ (.n oqLinks) * σ (.n oqX) :=
@@ -117,7 +117,7 @@ specialization's parity on its own path. -/
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf x hx
   have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hI ht
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
   obtain ⟨fn', hfn', -, es, vs, hw, -, hh, -⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')
@@ -164,22 +164,20 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   intro c hc
   simp only [semFns, List.mem_append, List.mem_map] at hc
   rcases hc with (⟨p, hp, rfl⟩ | ⟨p, hp, rfl⟩) | ⟨f, hf, rfl⟩
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ _ σ' hag _ hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
     exact oqMain_semAt (oqM_all hr I hI) hp hIt hfind (by rw [hsm]; exact (sems_main hp).1)
       (by rw [hsm]; exact (sems_main hp).2) (fun hb1 ↦ by rw [hsm]; exact sems_first hp hb1) hxpre hxpost hag hB
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hwo σ' hag hvg hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag hvg hB
     exact oqLoop_semAt hr hI (oqM_all hr I hI) (oqQ_all hr I hI) hp hIt hfind
       (by rw [hsm]; exact (sems_main hp).2)
       (fun f hf ↦ by rw [hsm]; exact sems_rows.2 f hf) (by rw [vgK, Program.id_of_find? hfind]; exact vg_loops p hp)
-      hxpre hxpost (hwo (FnReg.semWo_of_opening_queries _
-        (List.mem_append_left _ (List.mem_append_left _ (List.mem_map_of_mem hp))))) hag hvg hB
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ hwo σ' hag _ hB
-    have hw := hwo (FnReg.semWo_of_opening_queries _ (by simp only [semWo, List.mem_append] at hf ⊢; tauto))
+      hxpre hxpost hag hvg hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
     rcases hf with hf | hf
     · obtain ⟨z, hz, rfl⟩ := level0RowFns_idx f hf
-      exact l0Row_semAt hz hfind (by rw [hsm]; exact sems_rows.1 _ hf) hxpre hxpost hw
+      exact l0Row_semAt hz hfind (by rw [hsm]; exact sems_rows.1 _ hf) hxpre hxpost
     · obtain ⟨z, hz, rfl⟩ := level0RowsFns_idx f hf
-      exact l0Rows_semAt hz hfind (by rw [hsm]; exact sems_rows.2 _ hf) hxpre hxpost hw
+      exact l0Rows_semAt hz hfind (by rw [hsm]; exact sems_rows.2 _ hf) hxpre hxpost
 
 end
 

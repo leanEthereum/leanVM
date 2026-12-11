@@ -239,7 +239,7 @@ end Flat
 
 section Bounds
 
-variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {C : Cert} {pre : List Stmt} {pd : ℕ}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K} {C : Cert} {pre : List Stmt} {pd : ℕ}
 
 theorem valG_idx {a b : V} (h : a.idx = b.idx) : valG L fp C a = valG L fp C b := by
   unfold valG
@@ -247,81 +247,69 @@ theorem valG_idx {a b : V} (h : a.idx = b.idx) : valG L fp C a = valG L fp C b :
 
 /-- A slot `rcIn` accepts is `g^e`, the word it is checked against `g^(e + e')`. -/
 theorem rcIn_sound (h1 : 1 ≤ κ) (hκ : κ ≤ 32)
-    (hall : ∀ s ∈ pre, StmtOkD (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp C) s) {s : V} {nc : ℕ}
+    (hall : ∀ s ∈ pre, StmtOkD (coreProgram.Rel L.read) L.read (valG L fp C) s) {s : V} {nc : ℕ}
     (h : rcIn C pre s nc = true) :
     ∃ e e', e < 2 ^ 32 ∧ e' < 2 ^ 32 ∧ valG L fp C s = gen ^ e ∧ wd L fp nc = gen ^ (e + e') := by
   obtain ⟨s1, hs1, h1'⟩ := List.any_eq_true.mp h
-  cases s1 with
-  | atom a0 =>
-    cases a0 with
-    | rangeCheck x y t1 t2 k =>
-      simp only [Bool.and_eq_true, Nat.beq_eq] at h1'
-      obtain ⟨hx, hk⟩ := h1'
-      obtain ⟨e, e', he, he', hxe, hke⟩ := Digest.rc_sound ⟨κ, h1, hκ, L, rfl⟩ (hall _ hs1)
-      exact ⟨e, e', he, he', (valG_idx hx).symm.trans hxe, by rw [← hk]; exact hke⟩
-    | _ => simp at h1'
-  | _ => simp at h1'
+  match s1, h1' with
+  | .atom (.rangeCheck x y t1 t2 k), h1' =>
+    simp only [Bool.and_eq_true, Nat.beq_eq] at h1'
+    obtain ⟨hx, hk⟩ := h1'
+    obtain ⟨e, e', he, he', hxe, hke⟩ := Digest.rc_sound ⟨κ, h1, hκ, L, rfl⟩ (hall _ hs1)
+    exact ⟨e, e', he, he', (valG_idx hx).symm.trans hxe, by rw [← hk]; exact hke⟩
 
 /-- **A record `recIn` accepts** is `t·g^e`, the records below `g^(e + e')` at `t` holding
 pointers to path windows. -/
 theorem recIn_sound (h1 : 1 ≤ κ) (hκ : κ ≤ 32) (hpd : pd < 64)
-    (hall : ∀ s ∈ pre, StmtOkD (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp C) s)
-    (hsem : SemHolds glob L R fp C.sem) {q : V} (h : recIn C pre pd q = true) :
+    (hall : ∀ s ∈ pre, StmtOkD (coreProgram.Rel L.read) L.read (valG L fp C) s)
+    (hsem : SemHolds glob L fp C.sem) {q : V} (h : recIn C pre pd q = true) :
     ∃ (t : E) (e e' : ℕ), e < 2 ^ 32 ∧ e' < 2 ^ 32 ∧ valG L fp C q = t * gen ^ e ∧
-      QWins (rdG L R) pd t (gen ^ (e + e')) := by
+      QWins L.read pd t (gen ^ (e + e')) := by
   obtain ⟨s1, hs1, h1'⟩ := List.any_eq_true.mp h
-  cases s1 with
-  | atom a0 =>
-    cases a0 with
-    | mul d a b =>
-      simp only [Bool.and_eq_true, Nat.beq_eq, List.any_eq_true, Bool.or_eq_true] at h1'
-      obtain ⟨hd, u, hu, ⟨htag, hlen⟩, hab⟩ := h1'
-      have hm : valG L fp C d = valG L fp C a * valG L fp C b := hall _ hs1
-      have hQ := hsem u hu
-      rw [htag, semRel_qw hpd, getD_map_lt (by omega), getD_map_lt (by omega)] at hQ
-      rcases hab with ⟨ha, hr⟩ | ⟨hb, hr⟩
-      · obtain ⟨e, e', he, he', hs, hk⟩ := rcIn_sound h1 hκ hall hr
-        rw [← ha, hk] at hQ
-        exact ⟨valG L fp C a, e, e', he, he', by rw [← valG_idx hd, hm, hs], hQ⟩
-      · obtain ⟨e, e', he, he', hs, hk⟩ := rcIn_sound h1 hκ hall hr
-        rw [← hb, hk] at hQ
-        exact ⟨valG L fp C b, e, e', he, he', by rw [← valG_idx hd, hm, hs, mul_comm], hQ⟩
-    | _ => simp at h1'
-  | _ => simp at h1'
+  match s1, h1' with
+  | .atom (.mul d a b), h1' =>
+    simp only [Bool.and_eq_true, Nat.beq_eq, List.any_eq_true, Bool.or_eq_true] at h1'
+    obtain ⟨hd, u, hu, ⟨htag, hlen⟩, hab⟩ := h1'
+    have hm : valG L fp C d = valG L fp C a * valG L fp C b := hall _ hs1
+    have hQ := hsem u hu
+    rw [htag, semRel_qw hpd, getD_map_lt (by omega), getD_map_lt (by omega)] at hQ
+    rcases hab with ⟨ha, hr⟩ | ⟨hb, hr⟩
+    · obtain ⟨e, e', he, he', hs, hk⟩ := rcIn_sound h1 hκ hall hr
+      rw [← ha, hk] at hQ
+      exact ⟨valG L fp C a, e, e', he, he', by rw [← valG_idx hd, hm, hs], hQ⟩
+    · obtain ⟨e, e', he, he', hs, hk⟩ := rcIn_sound h1 hκ hall hr
+      rw [← hb, hk] at hQ
+      exact ⟨valG L fp C b, e, e', he, he', by rw [← valG_idx hd, hm, hs, mul_comm], hQ⟩
 
 /-- **A window bound `qwTripOk` accepts holds**: the pointer in its cell is the window pointer
 of a record below `n_last`, whose path windows are below `64`. -/
 theorem qwTrip_sound (h1 : 1 ≤ κ) (hκ : κ ≤ 32) (hpd : pd < 64)
-    (hall : ∀ s ∈ pre, StmtOkD (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp C) s)
-    (hsem : SemHolds glob L R fp C.sem) {m : ℕ × ℕ × ℕ} (h : qwTripOk C pre pd m = true) :
+    (hall : ∀ s ∈ pre, StmtOkD (coreProgram.Rel L.read) L.read (valG L fp C) s)
+    (hsem : SemHolds glob L fp C.sem) {m : ℕ × ℕ × ℕ} (h : qwTripOk C pre pd m = true) :
     m.2.1 < 2 ^ 32 ∧ ∀ v, LoadHolds L.read (wd L fp m.1) m.2.1 v →
       ∃ e < m.2.2, v = ofK (addressOfIndex e) := by
   simp only [qwTripOk, Bool.and_eq_true, Nat.blt_eq, Nat.ble_eq] at h
   obtain ⟨⟨hi, hn⟩, h⟩ := h
   obtain ⟨s1, hs1, h1'⟩ := List.any_eq_true.mp h
-  cases s1 with
-  | atom a0 =>
-    cases a0 with
-    | load w q off =>
-      simp only [Bool.and_eq_true, Nat.beq_eq] at h1'
-      obtain ⟨⟨hoff, hw⟩, hrec⟩ := h1'
-      subst hoff
-      have hld : LoadHolds L.read (valG L fp C q) qWins (valG L fp C w) := hall _ hs1
-      obtain ⟨t, e, e', he, he', hq, hQ⟩ := recIn_sound h1 hκ hpd hall hsem hrec
-      rw [hq, loadHolds_mul_gen_pow, Nat.add_comm] at hld
-      have hW : WinsP (rdG L R) pd (wd L fp m.1) := by
-        rw [← hw]
-        exact hQ (e + e') e rfl (by omega) (by omega) _ hld
-      refine ⟨by unfold pwN at hi; omega, fun v hv ↦ ?_⟩
-      obtain ⟨k, hk, rfl⟩ := hW _ hi v hv
-      exact ⟨k, by omega, rfl⟩
-    | _ => simp at h1'
-  | _ => simp at h1'
+  match s1, h1' with
+  | .atom (.load w q off), h1' =>
+    simp only [Bool.and_eq_true, Nat.beq_eq] at h1'
+    obtain ⟨⟨hoff, hw⟩, hrec⟩ := h1'
+    subst hoff
+    have hld : LoadHolds L.read (valG L fp C q) qWins (valG L fp C w) := hall _ hs1
+    obtain ⟨t, e, e', he, he', hq, hQ⟩ := recIn_sound h1 hκ hpd hall hsem hrec
+    rw [hq, loadHolds_mul_gen_pow, Nat.add_comm] at hld
+    have hW : WinsP L.read pd (wd L fp m.1) := by
+      rw [← hw]
+      exact hQ (e + e') e rfl (by omega) (by omega) _ hld
+    refine ⟨by unfold pwN at hi; omega, fun v hv ↦ ?_⟩
+    obtain ⟨k, hk, rfl⟩ := hW _ hi v hv
+    exact ⟨k, by omega, rfl⟩
 
 /-- **A tuple `lqTupOk` accepts holds**: the records' windows at `n_last`, if `n_last` is the
 `g^n` the function assumes them at. -/
-theorem lqTup_sound (hpd : pd < 64) (hsem : SemHolds glob L R fp C.sem) {t : ℕ × List ℕ}
-    (h : lqTupOk C pd t = true) : SemRel glob t.1 (rdG L R) (t.2.map (wd L fp)) := by
+theorem lqTup_sound (hpd : pd < 64) (hsem : SemHolds glob L fp C.sem) {t : ℕ × List ℕ}
+    (h : lqTupOk C pd t = true) : SemRel glob t.1 L.read (t.2.map (wd L fp)) := by
   simp only [lqTupOk, Bool.and_eq_true, Nat.beq_eq, Nat.blt_eq, List.any_eq_true, beq_iff_eq] at h
   obtain ⟨⟨ht, hlen⟩, u, hu, ⟨⟨hu1, hn⟩, hg⟩, hu2⟩ := h
   generalize lqN u.1 = n at hu1 hn hg
@@ -342,7 +330,7 @@ end Bounds
 /-- **The cut obligations of a function assuming the records' windows**, from its certificate's
 check against the core IR. -/
 theorem qw_cutsKnown {j pd : ℕ} (hpd : pd < 64) (hok : qwOk j pd = true) : CutsKnown j := by
-  intro κ L R h16 h32 fp _ hsem i hi h0 hl
+  intro κ L h16 h32 fp _ hsem i hi h0 hl
   have h1 : 1 ≤ κ := by unfold minLogMem at h16; omega
   have hκ : κ ≤ 32 := by unfold maxLogMem at h32; omega
   unfold qwOk at hok

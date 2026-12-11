@@ -18,7 +18,8 @@ four scalars `u0, w, c0, c1`, a grind and `α`, then `β`; `α` stored for the p
 `β`, for the queries' row folds, and the claim folded at `α`.
 
 * `MeaningOpeningRound`: what a round establishes, over the carried sponge (`rdS2`, `rdG2`,
-  `Fs.squeeze`) from the state its token names, on its words as the guest's function took them before it was inlined;
+  `Fs.squeeze`) from its state, on its words as the guest's function took them before it was
+  inlined, the sponge after it held as a predicate says;
 * `osRoundCore_mean` (`RoundSound.lean`): the round inline in `open_stacked` gives the meaning,
   on a memory image whose `tabs` holds the bit windows;
 * `opening_round_run`: the meaning runs `foldRound st` for every `st` with that claim.
@@ -44,21 +45,21 @@ def rdG2 (S : KeccakState) (m : List E) (n2 : E) : E × Fs :=
 def roundClaim (claim alpha beta u0 w c0 c1 : E) : E :=
   u0 + beta * c0 + alpha * (u0 + claim + alpha * w + beta * (c0 + c1))
 
-/-- **`opening_round(fs0, cursor, claim, tabs, alphas, coefs)`**, from the state `S` its token
-`fs0` names: the five stream words at the cursor `u0, w, c0, c1, n2`; with nothing waiting, the
-four scalars are absorbed, the grind passes and draws `α`, then `β` is squeezed; `α` is stored at
-`alphas`, `α, β` at `coefs`; the function returns a token naming the state after `β`, the cursor
-five words on and the folded claim. -/
-def MeaningOpeningRound (rd : Reader) (S : KeccakState) : List E → List E → Prop
-  | [_, cur, claim, _, gp, cp], rets =>
+/-- **`opening_round(sp, cursor, claim, tabs, alphas, coefs)`** inline, from the sponge's state
+`S`: the five stream words at the cursor `u0, w, c0, c1, n2`; with nothing waiting, the four
+scalars are absorbed, the grind passes and draws `α`, then `β` is squeezed; `α` is stored at
+`alphas`, `α, β` at `coefs`; the sponge after `β` is `Out`'s (where it is held), and the round
+leaves the cursor five words on and the folded claim. -/
+def MeaningOpeningRound (rd : Reader) (S : KeccakState) (Out : KeccakState → Prop) :
+    List E → List E → Prop
+  | [cur, claim, _, gp, cp], rets =>
     ∃ u0 w c0 c1 n2 : E, ReadsAt rd cur [u0, w, c0, c1, n2] ∧
       let m := [u0, w, c0, c1]
       let ga := rdG2 S m n2
       let gb := ga.2.squeeze
       (rdS2 S m).GrindOk _root_.LeanVM.Parameters.Whir.foldGrindingBits n2 ∧
         LoadHolds rd gp 0 ga.1 ∧ LoadHolds rd cp 0 ga.1 ∧ LoadHolds rd cp 1 gb.1 ∧
-        ∃ t', rd.TokenOf t' gb.2.state ∧
-          rets = [t', cur * gen ^ 5, roundClaim claim ga.1 gb.1 u0 w c0 c1]
+        Out gb.2.state ∧ rets = [cur * gen ^ 5, roundClaim claim ga.1 gb.1 u0 w c0 c1]
   | _, _ => False
 
 /-! ## Soundness -/

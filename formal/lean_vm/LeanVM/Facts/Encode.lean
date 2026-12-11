@@ -72,8 +72,6 @@ theorem encode_derefMode (m : DerefMode) : encode m = [m.ctorIdx] := rfl
 theorem encode_keccakFlags (f : KeccakFlags) :
     encode f = [(LeanVM.Arithmetization.keccakFlagWord f).lane.toNat] := rfl
 
-theorem encode_registers (r : Registers K) : encode r = encode (r.pc, r.fp) := rfl
-
 /-! The instructions: the tag, then the tuple of the operands. -/
 
 @[simp] theorem encode_xor (a b c : K) :
@@ -91,8 +89,9 @@ theorem encode_registers (r : Registers K) : encode r = encode (r.pc, r.fp) := r
 @[simp] theorem encode_jump (c d f : K) :
     encode (LeanIsaInstruction.jump c d f) = 4 :: encode (c, d, f) := rfl
 
-@[simp] theorem encode_keccak (om : Vector K 6) (r b t o i : K) (f : KeccakFlags) :
-    encode (LeanIsaInstruction.keccak om r b t o i f) = 5 :: encode (om, r, b, t, o, i, f) :=
+@[simp] theorem encode_keccak (om : Fin 4 → K) (t b c o : K) (x : Fin 2 → K)
+    (f : KeccakFlags) :
+    encode (LeanIsaInstruction.keccak om t b c o x f) = 5 :: encode (om, t, b, c, o, x, f) :=
   rfl
 
 /-! ## The proof -/
@@ -127,8 +126,7 @@ theorem encode_batchingHints (h : BatchingHints) :
 
 theorem encode_nodeWitness (w : NodeWitness) :
     encode w = encode w.children ++ (encode w.xmssSignatures ++ (encode w.sphincsSignatures ++
-      (encode w.daMatrix ++ (encode w.batchingHints ++ (encode w.xmssOtherCells ++
-        encode w.sphincsOtherCells))))) := rfl
+      (encode w.daMatrix ++ encode w.batchingHints))) := rfl
 
 theorem encode_decoding (d : Decoding) :
     encode d = encode d.iv ++ (encode d.statement ++ encode d.witness) := rfl

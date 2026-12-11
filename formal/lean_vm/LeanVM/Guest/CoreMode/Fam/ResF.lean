@@ -99,7 +99,7 @@ theorem constOf_sound {as : List Atom} {k : V} {w : E} (h : constOf as k = some 
 
 /-- **A range check's bound**: its value `g^e`, `e < N`. -/
 theorem rcBound_sound {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {σ : Core.Val} {as : List Atom}
-    (hh : ∀ a ∈ as, a.Holds (Reader.freeOf Lm.read) σ) {v : V} {N : ℕ} (h : rcBound as v = some N) :
+    (hh : ∀ a ∈ as, a.Holds Lm.read σ) {v : V} {N : ℕ} (h : rcBound as v = some N) :
     ∃ e < N, σ v = gen ^ e := by
   unfold rcBound at h
   obtain ⟨a, ha, hf⟩ := List.exists_of_findSome?_eq_some h

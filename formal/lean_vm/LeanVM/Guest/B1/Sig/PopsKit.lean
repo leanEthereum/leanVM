@@ -399,7 +399,7 @@ theorem flatMap_split_filter {α : Type} (A B : α → List Pop) (hd : ∀ x y, 
 theorem sameStreams_flatMap_split {α : Type} (A B : α → List Pop)
     (hd : ∀ x y, ∀ p ∈ A x, ∀ q ∈ B y, p.1 ≠ q.1) (l : List α) :
     SameStreams (l.flatMap fun x => A x ++ B x) (l.flatMap A ++ l.flatMap B) :=
-  .of_filter fun s => flatMap_split_filter A B hd s l
+  fun s => flatMap_split_filter A B hd s l
 
 end Streams
 

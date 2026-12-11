@@ -43,9 +43,8 @@ def addS (d a b : V) : Stmt := .atom (.add d a b)
 def mulS (d a b : V) : Stmt := .atom (.mul d a b)
 def copyS (d s : V) : Stmt := .atom (.copy d s)
 def loadS (d p : V) (off : Nat) : Stmt := .atom (.load d p off)
-def kecS (msgs : List V) (tok : V) (outs : List V) (imm : Nat)
-    (flags : LeanVM.Semantics.KeccakFlags) : Stmt :=
-  .atom (.keccak msgs tok outs imm flags)
+def kecS (ins outs : List V) (flags : LeanVM.Semantics.KeccakFlags) : Stmt :=
+  .atom (.keccak ins outs flags)
 
 /-- `n` consecutive values from `o`. -/
 def runV (o n : Nat) : List V := (List.range n).map fun k => .n (o + k)

@@ -326,8 +326,9 @@ theorem receivedTrue_holds (I : M3Instance) (h : I.tableClaims = 3) (h0 : 0 < I.
 /-- A stack as the one oracle. -/
 def oracleOf {I : M3Instance} (q : Column I.μ) : ∀ i, TheOracle I i := fun _ ↦ q
 
-/-- An instance without a Keccak region has nothing to hold there. -/
-theorem aux_of_none {I : M3Instance} (h : I.keccak = none) (q : Column I.μ) : I.aux q := by
+/-- An instance without a Keccak region has nothing to hold there, at any point. -/
+theorem aux_of_none {I : M3Instance} (h : I.keccak = none) (pt : List E) (q : Column I.μ) :
+    I.auxAt pt q := by
   intro r hr
   rw [h] at hr
   exact (Option.not_mem_none r hr).elim
@@ -353,7 +354,7 @@ theorem stmtBad_not_table : ((stmtBad, oracleOf badLine), ()) ∉ Seam.table toy
 theorem noCheck_pub (c : E) :
     ((verdict toy (pooledFrom toy) stmtBad c (trueValues toy badLine 1 c), oracleOf badLine),
       ()) ∈ Seam.pub toy := by
-  refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _⟩
+  refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _ _⟩
   rw [verdict, dite_eq_left (show (trueValues toy badLine 1 c).length =
     sentCount toy (toy.publicLines stmtBad.1) from trueValues_length toy badLine 1 c)] at hcl
   simp only [pooledFrom, Vector.toList_append, List.mem_append] at hcl
@@ -404,7 +405,7 @@ theorem firstOnly_pub (c : E) :
   have c1 : (twoLimbs.column oneBadLimb ⟨0, 0⟩).values.get ⟨1, by decide⟩ = 0 := by decide
   have d0 : (twoLimbs.column oneBadLimb ⟨0, 1⟩).values.get ⟨0, by decide⟩ = 1 := by decide
   have d1 : (twoLimbs.column oneBadLimb ⟨0, 1⟩).values.get ⟨1, by decide⟩ = 0 := by decide
-  refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _⟩
+  refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _ _⟩
   rw [verdict, dite_eq_left (show (firstOnlyMsg c).length =
     sentCount twoLimbs (twoLimbs.publicLines stmtOneBad.1) from rfl)] at hcl
   simp only [pooledFrom, Vector.toList_append, List.mem_append] at hcl
@@ -460,7 +461,7 @@ theorem dropped_pub (c : E) :
       Seam.pub noneSent := by
   have c0 : (noneSent.column goodLimbs ⟨0, 2⟩).values.get ⟨0, by decide⟩ = 0 := by decide
   have c1 : (noneSent.column goodLimbs ⟨0, 2⟩).values.get ⟨1, by decide⟩ = 0 := by decide
-  refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _⟩
+  refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _ _⟩
   rw [verdict, dite_eq_left (show ([] : List E).length =
     sentCount noneSent (noneSent.publicLines stmtDropped.1) from rfl)] at hcl
   simp only [poolDropped, Vector.toList_append, List.mem_append] at hcl
@@ -492,7 +493,7 @@ def stmtHonest : K × TableOut toy :=
 
 theorem stmtHonest_table : ((stmtHonest, oracleOf honest), ()) ∈ Seam.table toy :=
   ⟨receivedTrue_holds toy (by decide) (by decide) (by decide) (by decide) honest, by decide,
-    aux_of_none rfl _⟩
+    aux_of_none rfl _ _⟩
 
 /-- The check with the two cells swapped: `(1 + r)·cell1 + r·cell0`. -/
 def swappedValues (input : K) (r : E) : List E :=
@@ -607,7 +608,7 @@ theorem zeroTop_pub (c : E) :
   have d1 : (topOne.column goodLimbs ⟨0, 1⟩).values.get ⟨1, by decide⟩ = 1 := by decide
   have e0 : (topOne.column goodLimbs ⟨0, 2⟩).values.get ⟨0, by decide⟩ = 0 := by decide
   have e1 : (topOne.column goodLimbs ⟨0, 2⟩).values.get ⟨1, by decide⟩ = 0 := by decide
-  refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _⟩
+  refine ⟨fun cl hcl ↦ ?_, aux_of_none rfl _ _⟩
   rw [verdict, dite_eq_left (show ([1, 1] : List E).length =
     sentCount topOne (topOne.publicLines stmtTop.1) from rfl)] at hcl
   simp only [poolZero, Vector.toList_append, List.mem_append] at hcl

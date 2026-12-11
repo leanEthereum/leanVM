@@ -6,9 +6,10 @@ use super::child::{
 };
 use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coord_scale, push_coord_terms};
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
-use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, WOTS_BLOCKS, WOTS_STREAM};
+use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, SP_WOTS_BLOCKS, SP_WOTS_STREAM, WOTS_BLOCKS, WOTS_STREAM};
 use super::statement::{
-    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, STATEMENT_HEADER, frame_cells, lean_xmss_frame_cell,
+    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, LX_CLAIM_HINT, SP_CLAIM_HINT, STATEMENT_HEADER, frame_cells,
+    lean_sphincs_claim_constants, lean_xmss_claim_constants, lean_xmss_frame_cell,
 };
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
@@ -101,9 +102,8 @@ struct ClaimDescriptor {
 }
 
 // The guest's `POINT_BUF_*`, the point a pooled claim is made at: the bus's `zeta`, the table
-// sumcheck's point, the public input's, that point on a slot of `q_keccak`, and none for an
-// output lane's, which the Keccak reduction takes as its claim on the permutation's output and
-// the opening never sees.
+// sumcheck's point, the public input's, that point on a slot of `q_keccak`, and none for a
+// KECCAK output or input word's, which the Keccak reduction takes and the opening never sees.
 const POINT_BUF_ZETA: usize = 0;
 const POINT_BUF_RHO: usize = 1;
 const POINT_BUF_PI: usize = 2;
@@ -228,11 +228,6 @@ fn constants(ph: &mut Placeholders) {
     // into its two K limbs.
     let y_tower = F128::new(0, 1);
     let shape = KECCAK_MIN_SHAPE;
-    // The column evaluations the prover sends, table by table: each one's local column.
-    let sent: Vec<Vec<usize>> = (0..N_TABLES)
-        .map(|t| (0..TABLE_WIDTHS[t]).filter(|&local| layout::sent(t, local)).collect())
-        .collect();
-    let n_sent: Vec<usize> = sent.iter().map(Vec::len).collect();
     let constants: &[(&str, &dyn Literal)] = &[
         // Buffer caps and memory bounds.
         ("STREAM_CAP", &STREAM_CAP),
@@ -253,21 +248,10 @@ fn constants(ph: &mut Placeholders) {
         ("ETA_OFFSET", &xi_offsets(tables().iter().map(|t| t.n_constraints()))),
         ("ETA_FORM_BASE", &xi_form_base()),
         ("N_ETA_POWS", &n_xi_powers()),
-        ("N_TABLE_EVALS", &n_sent),
-        ("EVAL_COL", &sent.concat()),
-        // KECCAK's identities: a fresh row's capacity lanes are zero, a continued one's the previous row's, and a
-        // left node's lane 7 carries the previous row's piece.
-        ("KECCAK_INW_COL", &layout::KECCAK_INW),
-        ("KECCAK_FLAG_CONT_EVEN", &layout::KECCAK_FLAG_CONT_EVEN),
-        ("KECCAK_FLAG_CONT_ODD", &layout::KECCAK_FLAG_CONT_ODD),
-        ("KECCAK_FLAG_NODE_L", &layout::KECCAK_FLAG_NODE_L),
-        ("KECCAK_IW_LO16_7", &keccak::IW_LO16_7),
-        ("KECCAK_IN_COL", &layout::KECCAK_IN),
-        ("KECCAK_PREV_COL", &layout::KECCAK_PREV),
-        ("KECCAK_IDX_COL", &layout::KECCAK_IDX),
-        ("KECCAK_RATE_LANES", &layout::RATE_LANES),
-        ("TABLE_COL_BASE", &xi_offsets(n_sent.iter().copied())),
-        ("N_COL_EVALS", &n_sent.iter().sum::<usize>()),
+        // The column evaluations the prover sends: every column of every table.
+        ("TABLE_WIDTHS", &TABLE_WIDTHS),
+        ("TABLE_COL_BASE", &xi_offsets(TABLE_WIDTHS.iter().copied())),
+        ("N_COL_EVALS", &TABLE_WIDTHS.iter().sum::<usize>()),
         ("TABLE_COLS_CAP", &(TABLE_WIDTHS.iter().max().unwrap() + 1)),
         // The grinds: the bus's by the push depth, a sumcheck round of degree `d`, eq factor included, then each
         // other challenge the guest grinds for.
@@ -307,11 +291,8 @@ fn constants(ph: &mut Placeholders) {
         ("KECCAK_IN_WORDS", &keccak::INPUT_WORDS),
         ("KECCAK_N_FLAGS", &verifier::layout::KECCAK_FLAGS),
         ("KECCAK_FLAG_SLOT", &keccak::FLAG_SLOT),
-        ("KECCAK_PREV_WORDS", &keccak::PREV_WORDS),
-        ("KECCAK_N_PREV", &keccak::PREV_WORDS.len()),
-        ("SHIFT_WORD_BITS", &verifier::SHIFT_WORD_BITS),
-        ("SHIFT_INPUT_BASE", &verifier::SHIFT_INPUT_BASE),
-        ("SHIFT_PREV_BASE", &verifier::SHIFT_PREV_BASE),
+        ("KECCAK_WORD_BITS", &verifier::KECCAK_WORD_BITS),
+        ("KECCAK_INPUT_BASE", &verifier::KECCAK_INPUT_BASE),
         ("QKECCAK_SLOT_LOG", &SLOT_LOG),
         // The stacked opening and the statement.
         ("N_COLUMN_LOGS", &(verifier::MAX_STACKED_LOG + 1)),
@@ -325,11 +306,14 @@ fn constants(ph: &mut Placeholders) {
         ("LOG_CELL_SYMBOLS", &LOG_CELL_SYMBOLS),
         ("DA_MAX_ROWS", &DA_MAX_ROWS),
         ("DA_LOG_MAX_ROWS", &DA_MAX_ROWS.ilog2()),
-        // Both signature schemes (WOTS+C's chain length is both's) and the coverage caps.
+        // Both signature schemes and the coverage caps.
         ("W", &lx::W),
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("V", &lx::V),
         ("CLAIM_INPUT", &CLAIM_INPUT),
+        ("LX_CLAIM_HINT", &LX_CLAIM_HINT),
+        ("SP_CLAIM_HINT", &SP_CLAIM_HINT),
+        ("HI32_X16", &(y_tower * F128::from(g_pow(16))).inv()),
         ("WOTS_STREAM", &WOTS_STREAM),
         ("WOTS_BLOCKS", &WOTS_BLOCKS),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
@@ -340,6 +324,10 @@ fn constants(ph: &mut Placeholders) {
         ("BIG_GROUPS", &BIG_GROUPS),
         ("MAX_RECURSIONS", &MAX_RECURSIONS),
         ("SP_TARGET_SUM", &sp::TARGET_SUM),
+        ("SP_V", &sp::V),
+        ("SP_CHAIN_STEPS", &(sp::CHAIN_LEN - 1)),
+        ("SP_WOTS_STREAM", &SP_WOTS_STREAM),
+        ("SP_WOTS_BLOCKS", &SP_WOTS_BLOCKS),
         ("SP_FORS_TREES", &sp::FORS_TREES),
         ("SP_FORS_HEIGHT", &sp::FORS_HEIGHT),
         ("SP_ROOTS", &SP_ROOTS),
@@ -476,7 +464,7 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             ClaimSite::TableColumn { column, table } => match keccak_value(column) {
                 None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
                 Some(KeccakLane::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
-                // An output, previous or input word: the verifier evaluates the index, which is not sent.
+                // An output or input word: the Keccak reduction takes its claim.
                 Some(KeccakLane::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
             },
             ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
@@ -499,17 +487,15 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
             .iter()
             .flat_map(|c| (0..SLOT_LOG).map(move |k| (c.qkeccak_slot >> k) & 1)),
     );
-    // The output words' claims, the previous row's words', then the input words', consecutive in the pool (the index
-    // between them is not sent): the shift sumcheck's claims.
+    // The output words' claims, then the input words', consecutive in the pool: the Keccak reduction's claims.
     let out_pool = claims
         .iter()
         .position(|c| c.buffer == POINT_BUF_KECCAK_OUT)
         .expect("the output words' claims");
-    let virtual_words = layout::KECCAK_CNT - layout::KECCAK_OUT - 1;
+    let virtual_words = layout::KECCAK_CNT - layout::KECCAK_OUT;
     const {
         assert!(
-            layout::KECCAK_PREV == layout::KECCAK_OUT + verifier::keccak::OUTPUT_WORDS
-                && layout::KECCAK_IDX + 1 == layout::KECCAK_INW
+            layout::KECCAK_INW == layout::KECCAK_OUT + verifier::keccak::OUTPUT_WORDS
                 && layout::KECCAK_INW + verifier::keccak::INPUT_WORDS == layout::KECCAK_CNT
         )
     };
@@ -984,7 +970,7 @@ fn da_placeholders(ph: &mut Placeholders) {
 fn signature_placeholders(ph: &mut Placeholders) {
     use lean_sphincs::internals as sp;
     use lean_xmss::internals as lx;
-    // Both schemes' WOTS+C: the digit sums of a dispatched group.
+    // leanXMSS's WOTS+C: the digit sums of a dispatched group.
     ph.list(
         "DIGIT_SUMS",
         (0..lx::CHAIN_LEN.pow(DIGIT_GROUP as u32)).map(|k| {
@@ -993,16 +979,24 @@ fn signature_placeholders(ph: &mut Placeholders) {
                 .sum::<usize>()
         }),
     );
-    // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, a node's type at its
-    // lane 3's byte 3, and the leaf's as the big-endian lane 3 reads it, at x^32.
+    // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, and a node's and the
+    // leaf's type as lane 3 holds it, its byte 3.
     ph.set("LX_FRAME", lean_xmss_frame_cell());
+    // The constant bytes of a claim's cells 4, 5 and 7: FRAME's first and last bytes, the zero leaf index and padding.
+    let constants = lean_xmss_claim_constants();
+    ph.set("LX_D3_FRAME", constants[4]);
+    ph.set("LX_M0_FRAME", constants[5]);
+    ph.set("LX_PAD7", constants[7]);
     ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
-    ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 32);
+    ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 24);
 
-    // leanSPHINCS: FRAME's cells, and each type as the big-endian lane 3 reads it, at x^32.
+    // leanSPHINCS: FRAME's cells, and each type as lane 3 holds it, its byte 3.
     let [frame_0, frame_1] = frame_cells(&sp::FRAME);
     ph.set("SP_FRAME_0", frame_0);
     ph.set("SP_FRAME_1", frame_1);
+    let constants = lean_sphincs_claim_constants();
+    ph.set("SP_D3_FRAME", constants[4]);
+    ph.set("SP_PAD7", constants[7]);
     for (name, t) in [
         ("SP_PK_TYPE", sp::ADRS_WOTS_PK),
         ("SP_TREE_TYPE", sp::ADRS_TREE),
@@ -1010,6 +1004,6 @@ fn signature_placeholders(ph: &mut Placeholders) {
         ("SP_ROOTS_TYPE", sp::ADRS_FORS_ROOTS),
         ("SP_ENC_TYPE", sp::ADRS_ENCODING),
     ] {
-        ph.set(name, u64::from(t) << 32);
+        ph.set(name, u64::from(t) << 24);
     }
 }

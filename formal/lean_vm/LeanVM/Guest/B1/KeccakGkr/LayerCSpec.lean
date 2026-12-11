@@ -31,33 +31,34 @@ open LeanVM.Guest.B1.Fwd
 /-- The stores of `layerT first`: the next claim's instance weights and `κ`, the pack rounds'
 first record, the local point, the next claim's value, point, local point, lanes and flips. -/
 def layerSt (first : ℕ) : List Atom :=
-  (List.range 16).map (fun i ↦ Atom.load (.n (layOff first + rmfeStores.getD i 0)) (.n 8) (6 + i)) ++
-  [Atom.load (.n (layOff first + 563)) (.n 8) 1,
-    .load (.n (layOff first + 418)) (.n (layOff first + 658)) 0,
-    .load (.n (layOff first + 660)) (.n (layOff first + 658)) 11,
-    .load (.n (layOff first + 655)) (.n (layOff first + 658)) 22] ++
-  (List.range 11).map (fun i ↦ Atom.load (.n (layOff first + 690 + 20 * i)) (.n (layOff first + 680)) i) ++
-  [Atom.load (.n (weightEnd first (layOff first) + 11)) (.n 8) 0,
-    .load (.n (layOff first + 657)) (.n 8) 2, .load (.n (layOff first + 680)) (.n 8) 4] ++
-  (List.range 25).map (fun i ↦ Atom.load (.n (weightEnd first (layOff first) + 16 + 4 * i))
-    (.n (weightEnd first (layOff first) + 12)) i) ++
-  [Atom.load (.n (weightEnd first (layOff first) + 12)) (.n 8) 3] ++
-  (List.range 7).map (fun i ↦ Atom.load (.n (topV (weightEnd first (layOff first)) + 46 + 43 * i))
-    (.n (topV (weightEnd first (layOff first)) + 3)) i) ++
-  [Atom.load (.n (topV (weightEnd first (layOff first)) + 3)) (.n 8) 5]
+  (List.range 16).map (fun i ↦
+    Atom.load (.n (layOff first + 127 + rmfeStores.getD i 0)) (.n 8) (6 + i)) ++
+  [Atom.load (.n (layOff first + 690)) (.n 8) 1,
+    .load (.n (layOff first + 786)) (.n (layOff first + 785)) 0,
+    .load (.n (layOff first + 788)) (.n (layOff first + 785)) 11,
+    .load (.n (layOff first + 782)) (.n (layOff first + 785)) 22] ++
+  (List.range 11).map (fun i ↦ Atom.load (.n (layOff first + 827 + 34 * i)) (.n (layOff first + 808)) i) ++
+  [Atom.load (.n (weightEnd first (layOff first) + 25)) (.n 8) 0,
+    .load (.n (layOff first + 784)) (.n 8) 2, .load (.n (layOff first + 808)) (.n 8) 4] ++
+  (List.range 25).map (fun i ↦ Atom.load (.n (weightEnd first (layOff first) + 30 + 4 * i))
+    (.n (weightEnd first (layOff first) + 26)) i) ++
+  [Atom.load (.n (weightEnd first (layOff first) + 26)) (.n 8) 3] ++
+  (List.range 7).map (fun i ↦ Atom.load (.n (topV (weightEnd first (layOff first) + 14) + 46 + 43 * i))
+    (.n (topV (weightEnd first (layOff first) + 14) + 3)) i) ++
+  [Atom.load (.n (topV (weightEnd first (layOff first) + 14) + 3)) (.n 8) 5]
 
 /-- The stores load into none of the inlined `grind_check`'s values. -/
 theorem layerSt_noGrind {first : ℕ} (hf : first < 2) :
-    ∀ a ∈ layerSt first, loadInto (layOff first + 419) (layOff first + 419 + (gcLen 3 - 2)) a =
+    ∀ a ∈ layerSt first, loadInto (layOff first + 546) (layOff first + 546 + (gcLen 3 - 2)) a =
       false := by
   have h : (layerSt first).all
-      (fun a ↦ !loadInto (layOff first + 419) (layOff first + 419 + (gcLen 3 - 2)) a) = true := by
+      (fun a ↦ !loadInto (layOff first + 546) (layOff first + 546 + (gcLen 3 - 2)) a) = true := by
     interval_cases first <;> decide +kernel
   intro a ha
   simpa using List.all_eq_true.mp h a ha
 
 /-- The checker's count after the body: one past the returned cursor's value. -/
-def layerN (first : ℕ) : ℕ := topV (weightEnd first (layOff first)) + 309
+def layerN (first : ℕ) : ℕ := topV (weightEnd first (layOff first) + 14) + 310
 
 /-- The checker's count and the stores, in one evaluation of the body. -/
 private theorem layer_chk_stores {first : ℕ} (hf : first < 2) :

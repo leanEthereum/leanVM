@@ -299,18 +299,26 @@ def inTab : List (ℕ × Window) :=
   (List.range' keccakFlagCount (keccakInputWords - keccakFlagCount)).flatMap fun v ↦
     (inputWordWindows v).map (v, ·)
 
-/-- The guest's group of the bits `[f, e)`. -/
-def inGrp (f e : ℕ) : ℕ :=
-  ((List.range iwinFrom.length).find? fun g ↦ iwinFrom.getD g 0 = f && iwinEnd.getD g 0 = e).getD 0
+/-- A scale moves bit `f` to bit `t`: `scale·x^f = x^t`. -/
+def scaleTo (sc f t : ℕ) : Bool := K.ofBits sc * K.ofBits (2 ^ f) == K.ofBits (2 ^ t)
 
-/-- The guest's entries: `(word, slot, first bit, end bit)` group by group. -/
-def guestIn : List (ℕ × ℕ × ℕ × ℕ) :=
+/-- The bit group `g`'s scale moves its first bit to. -/
+def iwinTo (g : ℕ) : ℕ :=
+  ((List.range 64).find? fun t ↦ scaleTo (iwinScale.getD g 0) (iwinFrom.getD g 0) t).getD 0
+
+/-- The guest's group of the bits `[f, e)` moved to bit `t`. -/
+def inGrp (f e t : ℕ) : ℕ :=
+  ((List.range iwinFrom.length).find? fun g ↦
+    iwinFrom.getD g 0 = f && iwinEnd.getD g 0 = e && iwinTo g = t).getD 0
+
+/-- The guest's entries: `(word, slot, first bit, end bit, the bit it moves to)` group by group. -/
+def guestIn : List (ℕ × ℕ × ℕ × ℕ × ℕ) :=
   (List.range iwinFrom.length).flatMap fun g ↦
     (List.range' (iwinStart.getD g 0) (iwinStart.getD (g + 1) 0 - iwinStart.getD g 0)).map fun e ↦
-      (iwinWord.getD e 0, iwinSlot.getD e 0, iwinFrom.getD g 0, iwinEnd.getD g 0)
+      (iwinWord.getD e 0, iwinSlot.getD e 0, iwinFrom.getD g 0, iwinEnd.getD g 0, iwinTo g)
 
-theorem inTab_perm : (inTab.map fun p ↦ (p.1, p.2.slot, p.2.fromBit, p.2.fromBit + p.2.len)).Perm
-    guestIn := by
+theorem inTab_perm : (inTab.map fun p ↦
+    (p.1, p.2.slot, p.2.fromBit, p.2.fromBit + p.2.len, p.2.toBit)).Perm guestIn := by
   decide +kernel
 
 theorem inTab_bytes : ∀ p ∈ inTab, p.2.toBit + p.2.len ≤ 64 ∧ p.2.fromBit % 8 = 0 ∧
@@ -318,15 +326,16 @@ theorem inTab_bytes : ∀ p ∈ inTab, p.2.toBit + p.2.len ≤ 64 ∧ p.2.fromBi
   decide +kernel
 
 theorem inScale_K : ∀ p ∈ inTab,
-    K.ofBits (iwinScale.getD (inGrp p.2.fromBit (p.2.fromBit + p.2.len)) 0) *
+    K.ofBits (iwinScale.getD (inGrp p.2.fromBit (p.2.fromBit + p.2.len) p.2.toBit) 0) *
       K.ofBits (2 ^ p.2.fromBit) = K.ofBits (2 ^ p.2.toBit) := by
   decide +kernel
 
-theorem inGrp_self : ∀ g < iwinFrom.length, inGrp (iwinFrom.getD g 0) (iwinEnd.getD g 0) = g := by
+theorem inGrp_self : ∀ g < iwinFrom.length,
+    inGrp (iwinFrom.getD g 0) (iwinEnd.getD g 0) (iwinTo g) = g := by
   decide +kernel
 
 theorem inScale {p : ℕ × Window} (hp : p ∈ inTab) :
-    word (iwinScale.getD (inGrp p.2.fromBit (p.2.fromBit + p.2.len)) 0) 0 * gen ^ p.2.fromBit =
+    word (iwinScale.getD (inGrp p.2.fromBit (p.2.fromBit + p.2.len) p.2.toBit) 0) 0 * gen ^ p.2.fromBit =
       gen ^ p.2.toBit := by
   obtain ⟨h1, -, -, h4, h5⟩ := inTab_bytes p hp
   rw [← word_two_pow (show p.2.fromBit < 64 by omega), ← word_two_pow (show p.2.toBit < 64 by omega),
@@ -360,12 +369,12 @@ theorem inputs_sum (es slots : List E) (s : ℕ → E) :
     simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero,
       Finset.sum_range_one, Value.eOfNat_one, pow_zero]
     ring
-  · set T : ℕ × ℕ × ℕ × ℕ → E := fun q ↦ es.getD q.1 0 * slots.getD q.2.1 0 *
-      word (iwinScale.getD (inGrp q.2.2.1 q.2.2.2) 0) 0 * (pre s (q.2.2.2 / 8) + pre s (q.2.2.1 / 8))
-      with hT
+  · set T : ℕ × ℕ × ℕ × ℕ × ℕ → E := fun q ↦ es.getD q.1 0 * slots.getD q.2.1 0 *
+      word (iwinScale.getD (inGrp q.2.2.1 q.2.2.2.1 q.2.2.2.2) 0) 0 *
+      (pre s (q.2.2.2.1 / 8) + pre s (q.2.2.1 / 8)) with hT
     have e1 : (inTab.map fun p ↦ ∑ t ∈ range p.2.len, es.getD p.1 0 * slots.getD p.2.slot 0 *
         eOfNat (2 ^ (p.2.toBit + t)) * s (p.2.fromBit + t)).sum =
-        ((inTab.map fun p ↦ (p.1, p.2.slot, p.2.fromBit, p.2.fromBit + p.2.len)).map T).sum := by
+        ((inTab.map fun p ↦ (p.1, p.2.slot, p.2.fromBit, p.2.fromBit + p.2.len, p.2.toBit)).map T).sum := by
       rw [List.map_map]
       congr 1
       refine List.map_congr_left fun p hp ↦ ?_

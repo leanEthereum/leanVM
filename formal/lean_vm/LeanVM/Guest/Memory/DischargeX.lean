@@ -35,11 +35,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 variable {P : Core.Program} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {H : Inst → ℕ → E × E}
   {C : Inst → List (ℕ × E)} {hdr : E × E} {T : Tree} {R : ℕ → Prop}
-  {M : MemoryImage (logMem (T.total fs))} {rd : Reader} {args rets : List E}
+  {M : MemoryImage (logMem (T.total fs))} {args rets : List E}
 
 section Proof
 
-variable (h : DischargeHyps P fs cert H C hdr T R M rd args rets)
+variable (h : DischargeHyps P fs cert H C hdr T R M args rets)
 include h
 
 /-- **A word of the tree's data** is a `HeapBuf` word, or a cell of a `frameAddr` run, whose
@@ -89,7 +89,7 @@ theorem DischargeHyps.frame_read {a : Write} (ha : a ∈ frameWrites C (honestIn
     M.read a.1 = some a.2 := by
   rcases h.data_cases hd with ⟨K, hK, hb⟩ | ⟨K, hK, g, σK, bK, kK, hKt, pK, r, rs, he, k, hk, -, heq, hfw⟩
   · exact absurd hai (frameWrites_not_buf h.cells h.size hK hb _ ha)
-  · rw [hai, h.valid.eqns_read h.lt_64 h.read_eq T _ heq (h.addr _ heq), h.frames_consistent _ ha _ hfw hai]
+  · rw [hai, h.valid.eqns_read h.lt_64 T _ heq (h.addr _ heq), h.frames_consistent _ ha _ hfw hai]
 
 /-- **No temporary's cell is a word of the data.** -/
 theorem DischargeHyps.temp_not_data {τ : Inst × V × K} (hτ : TempsOn P fs H hdr T τ) {i : ℕ}
@@ -130,7 +130,7 @@ theorem DischargeHyps.fixed_hdr {i : ℕ} (hi : i < 2) {w : E}
     exact congrArg some (h.frames_consistent _ hrd.1 _ (honest_mem_frameWrites hI hq)
       (by simp only; rw [hfp0, Nat.zero_add, hx]))
   · have hqT := eqns_of_insts T _ hdr I hI ⟨f, σ, bufs, kids, ht⟩ at' he _ hq
-    exact h.valid.eqns_read h.lt_64 h.read_eq T _ hqT (h.addr _ hqT)
+    exact h.valid.eqns_read h.lt_64 T _ hqT (h.addr _ hqT)
 
 /-- **A word of the data or the header read off the memory** agrees with the fixed words. -/
 theorem DischargeHyps.fixed_read_at {i : ℕ} (hd : T.Data P fs cert (0, T.block fs P.loop) i ∨ i < 2)
@@ -139,7 +139,7 @@ theorem DischargeHyps.fixed_read_at {i : ℕ} (hd : T.Data P fs cert (0, T.block
   · rcases hw with ⟨I, hI, q, hq, hx, rfl, -⟩ | ⟨I, hI, ⟨f, σ, bufs, kids, ht⟩, at', he, -, hq⟩
     · rw [hx]; exact h.frame_read (honest_mem_frameWrites hI hq) hx.symm hd
     · have hqT := eqns_of_insts T _ hdr I hI ⟨f, σ, bufs, kids, ht⟩ at' he _ hq
-      exact h.valid.eqns_read h.lt_64 h.read_eq T _ hqT (h.addr _ hqT)
+      exact h.valid.eqns_read h.lt_64 T _ hqT (h.addr _ hqT)
   · exact h.fixed_hdr hd hw
 
 theorem DischargeHyps.two_le_total : 2 ≤ T.total fs := by

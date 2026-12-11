@@ -108,7 +108,9 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         (0..3).all(|s| slot(s) == 0)
             && match (0..N_TABLES).find(|&op| slot(3) == 1 << op) {
                 Some(OP_DEREF) => matches!((slot(7), slot(8)), (0, 0) | (1, 0) | (0, 1)) && zero_from(9),
-                Some(OP_KECCAK) => keccak_flags_are_valid(slot(14)),
+                Some(OP_KECCAK) => {
+                    keccak_flags_are_valid(slot(KECCAK_BYTECODE_FLAG_SLOT)) && zero_from(KECCAK_BYTECODE_FLAG_SLOT + 1)
+                }
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -119,45 +121,20 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
         && (0..n).all(instruction)
 }
 
-/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): a continued block read in its own layout, which leaves at
-/// most one way of continuing, and the truncated output in the second cell. At most one value source (`start`, `chain`,
-/// `nodeL`, `nodeR`), each a fresh odd row; a shift only on a node or a start; at most one stream write, which writes
-/// both cells and nothing else; the key pair word on a fresh odd row; the digest a fresh even row; an encoding's
-/// counter on a chained row.
+/// The bytecode slot of a `KECCAK`'s flag word: after the opcode and the ten offsets.
+pub const KECCAK_BYTECODE_FLAG_SLOT: usize = 14;
+
+/// A `KECCAK`'s flag operand, bit `k` its flag `k` (`g = x`): no bit from `KECCAK_FLAGS` on; not both the two-cell write
+/// and the whole state; at most one placed write, a mode of the two-cell write in the even output layout; the value
+/// slots read on an even row.
 pub fn keccak_flags_are_valid(word: u64) -> bool {
     let flag = |k: usize| word >> k & 1 == 1;
-    let odd = flag(KECCAK_FLAG_IN_ODD);
-    let cont = flag(KECCAK_FLAG_CONT_EVEN) || flag(KECCAK_FLAG_CONT_ODD);
-    let sources = [
-        KECCAK_FLAG_START,
-        KECCAK_FLAG_CHAIN,
-        KECCAK_FLAG_NODE_L,
-        KECCAK_FLAG_NODE_R,
-    ]
-    .map(flag);
-    let source = sources.iter().filter(|&&f| f).count();
-    let node = flag(KECCAK_FLAG_NODE_L) || flag(KECCAK_FLAG_NODE_R);
-    let shifts = (word >> KECCAK_FLAG_SH & 0xff).count_ones();
-    let writes = (word >> KECCAK_FLAG_SW & 0xff).count_ones();
+    let places = (word >> KECCAK_FLAG_PLACE & 0xff).count_ones();
     word >> KECCAK_FLAGS == 0
-        && (!flag(KECCAK_FLAG_CONT_EVEN) || !odd)
-        && (!flag(KECCAK_FLAG_CONT_ODD) || odd)
-        && (!flag(KECCAK_FLAG_TRUNC) || flag(KECCAK_FLAG_W1))
-        && source <= 1
-        && (source == 0 || (odd && !cont))
-        && shifts <= 1
-        && (shifts == 0 || node || flag(KECCAK_FLAG_START))
-        && writes <= 1
-        && (writes == 0
-            || (flag(KECCAK_FLAG_W0)
-                && flag(KECCAK_FLAG_W1)
-                && !flag(KECCAK_FLAG_TRUNC)
-                && !flag(KECCAK_FLAG_MORE)
-                && odd
-                && !cont))
-        && (!flag(KECCAK_FLAG_KP) || (odd && !cont))
-        && (!flag(KECCAK_FLAG_ENC) || flag(KECCAK_FLAG_CHAIN))
-        && (!flag(KECCAK_FLAG_DIG) || (!odd && !cont && source == 0))
+        && !(flag(KECCAK_FLAG_OUT_TWO) && flag(KECCAK_FLAG_OUT_ALL))
+        && places <= 1
+        && (places == 0 || (flag(KECCAK_FLAG_OUT_TWO) && !flag(KECCAK_FLAG_OUT_ODD)))
+        && !(flag(KECCAK_FLAG_VAL) && flag(KECCAK_FLAG_IN_ODD))
 }
 
 #[cfg(test)]
@@ -190,10 +167,9 @@ mod tests {
     }
 
     #[test]
-    fn key_pair_word_only_on_a_fresh_row() {
-        // `kp` on an odd row (0x81), and with the odd layout's continuation (0xC1), which every executor applies
-        // before continuing the state.
-        assert!(keccak_flags_are_valid(0x81));
-        assert!(!keccak_flags_are_valid(0xC1));
+    fn value_slots_only_on_an_even_row() {
+        assert!(keccak_flags_are_valid(1 << KECCAK_FLAG_VAL));
+        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAG_VAL | 1 << KECCAK_FLAG_IN_ODD));
+        assert!(!keccak_flags_are_valid(1 << KECCAK_FLAGS));
     }
 }

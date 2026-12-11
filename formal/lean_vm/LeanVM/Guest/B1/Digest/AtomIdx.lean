@@ -36,7 +36,7 @@ open scoped VDec
 /-- The value an atom is searched by. -/
 def searchKey : Atom → Option ℕ
   | .const d _ | .add d _ _ | .mul d _ _ | .copy d _ | .load d _ _ => some d.idx
-  | .keccak _ _ outs _ _ => outs.head?.map V.idx
+  | .keccak _ outs _ => outs.head?.map V.idx
   | .rangeCheck x _ _ _ _ => some x.idx
   | _ => none
 
@@ -132,9 +132,9 @@ variable {atoms : List Atom}
     (bucket (atomIdx atoms) x).any (isLoadAt x p o) = atoms.any (isLoadAt x p o) :=
   any_cands fun a h => by cases a <;> simp_all [isLoadAt, searchKey]
 
-theorem any_isKeccakAt (ins : List V) (tok v : V) (vs : List V) (imm : ℕ) (fl : KeccakFlags) :
-    (bucket (atomIdx atoms) v).any (isKeccakAt ins tok (v :: vs) imm fl) =
-      atoms.any (isKeccakAt ins tok (v :: vs) imm fl) :=
+theorem any_isKeccakAt (ins : List V) (v : V) (vs : List V) (fl : KeccakFlags) :
+    (bucket (atomIdx atoms) v).any (isKeccakAt ins (v :: vs) fl) =
+      atoms.any (isKeccakAt ins (v :: vs) fl) :=
   any_cands fun a h => by cases a <;> simp_all [isKeccakAt, searchKey]
 
 @[simp] theorem addWith_cands (x : V) (f : V → V → Bool) :
@@ -191,6 +191,20 @@ theorem evalPK_eq (x : V) (src : Option V) (lo hi : ℕ) :
     evalPK (atomIdx atoms) x src lo hi = evalP atoms x src lo hi := by
   cases src <;> simp only [evalPK, evalP, any_isConstAt, addWith_cands]
 
+/-- `rateOk`, searching the index. -/
+noncomputable def rateOkK (T : Exec.Trie (List Atom)) (x : V) (y : Option V) (src : Option V)
+    (lo hi : ℕ) : Bool :=
+  match y with
+  | none => evalPK T x src lo hi
+  | some y =>
+    (src.isNone && lo == 0 && hi == 0 && (decide (x = y) || (bucket T x).any (isCopyAt x y))) ||
+    addWith (bucket T x) x fun p q => (decide (p = y) && evalPK T q src lo hi) ||
+      (decide (q = y) && evalPK T p src lo hi)
+
+theorem rateOkK_eq (x : V) (y src : Option V) (lo hi : ℕ) :
+    rateOkK (atomIdx atoms) x y src lo hi = rateOk atoms x y src lo hi := by
+  cases y <;> simp only [rateOkK, rateOk, evalPK_eq, any_isCopyAt, addWith_cands]
+
 namespace ChainSpec
 
 variable (s : ChainSpec)
@@ -198,11 +212,11 @@ variable (s : ChainSpec)
 /-- `blockOk`, searching the index by the block's first output value (`atoms` itself for a block
 that writes none). -/
 noncomputable def blockOkK (T : Exec.Trie (List Atom)) (atoms : List Atom) (k : ℕ) : Bool :=
-  (s.blk k).1.length == 9 && (k + 1 == s.nb || (s.outsV k).length == 3) &&
+  (s.blk k).1.length == 17 && (k + 1 == s.nb || (s.outsV k).length == 13) &&
     (match s.outsV k with
      | [] => atoms
-     | v :: _ => bucket T v).any (isKeccakAt (s.blk k).1 (s.tokV k) (s.outsV k) 0
-      (chainFlags s.init.isSome s.final s.lastOuts.length s.nb k))
+     | v :: _ => bucket T v).any (isKeccakAt (s.blk k).1 (s.outsV k)
+      (chainFlags s.final s.lastOuts.length s.nb k))
 
 theorem blockOkK_eq (k : ℕ) : s.blockOkK (atomIdx atoms) atoms k = s.blockOk atoms k := by
   unfold blockOkK blockOk
@@ -210,21 +224,43 @@ theorem blockOkK_eq (k : ℕ) : s.blockOkK (atomIdx atoms) atoms k = s.blockOk a
   | nil => rfl
   | cons v vs => simp only [any_isKeccakAt]
 
-/-- `msgAt`, searching the index. -/
-noncomputable def msgAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
-  evalPK T (s.inV k c) ((B2C.dropR s.msg (17 * k / 2)).getD c none)
+/-- `rateAt`, searching the index. -/
+noncomputable def rateAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
+  rateOkK T (s.inV k c) (s.prevV k c) ((B2C.dropR s.msg (17 * k / 2)).getD c none)
     (s.pad (17 * k / 2 + c)).1 (s.pad (17 * k / 2 + c)).2
 
-theorem msgAtK_eq (k : ℕ) : s.msgAtK (atomIdx atoms) k = s.msgAt atoms k :=
-  funext fun _ => evalPK_eq ..
+theorem rateAtK_eq (k : ℕ) : s.rateAtK (atomIdx atoms) k = s.rateAt atoms k :=
+  funext fun _ => rateOkK_eq ..
+
+/-- `capAt`, searching the index. -/
+noncomputable def capAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
+  match s.prevV k c with
+  | none => (bucket T (s.inV k c)).any (isConstAt (s.inV k c) 0 0)
+  | some y => decide (s.inV k c = y)
+
+theorem capAtK_eq (k : ℕ) : s.capAtK (atomIdx atoms) k = s.capAt atoms k := by
+  funext c
+  unfold capAtK capAt
+  cases s.prevV k c with
+  | none => exact any_isConstAt ..
+  | some y => rfl
+
+/-- `slotAt`, searching the index. -/
+noncomputable def slotAtK (T : Exec.Trie (List Atom)) (k c : ℕ) : Bool :=
+  (bucket T (s.inV k c)).any (isConstAt (s.inV k c) 0 0)
+
+theorem slotAtK_eq (k : ℕ) : s.slotAtK (atomIdx atoms) k = s.slotAt atoms k :=
+  funext fun _ => any_isConstAt ..
 
 /-- **`check`, searching the index `T` of `atoms`.** -/
 noncomputable def checkK (T : Exec.Trie (List Atom)) (atoms : List Atom) : Bool :=
   s.shapeOk && (List.range s.nb).all fun k =>
-    s.blockOkK T atoms k && s.tokOk k && (List.range 9).all (s.msgAtK T k)
+    s.blockOkK T atoms k && (List.range 9).all (s.rateAtK T k) &&
+      (List.range 4).all (fun j => s.capAtK T k (9 + j)) &&
+      (List.range 4).all fun j => s.slotAtK T k (13 + j)
 
 theorem checkK_eq : s.checkK (atomIdx atoms) atoms = s.check atoms := by
-  simp only [checkK, check, blockOkK_eq, msgAtK_eq]
+  simp only [checkK, check, blockOkK_eq, rateAtK_eq, capAtK_eq, slotAtK_eq]
 
 end ChainSpec
 

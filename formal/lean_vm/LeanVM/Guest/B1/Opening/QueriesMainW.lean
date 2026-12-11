@@ -83,7 +83,7 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
     (hfl : P.find? loop = some fl) (hpl : fl.params = oqLoopParams)
     (hbl : fl.body = oqLoop0T sh.oq loop) :
     opening_queries_sound_SpecP P row rows name loop first sh := by
-  intro cd n hcd hcd8 hn1 hn κ hκ L rd hrd hf hrows C V hU hCle fm' σ args rets hfm' hp hh hnl
+  intro cd n hcd hcd8 hn1 hn κ hκ L rd hrd C V hU hCle fm' σ args rets hfm' hp hh hnl
     hrecs hT
   rw [hfm] at hfm'
   cases hfm'
@@ -99,7 +99,7 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
   obtain ⟨-, -, -, h12, hl12, h13, h14, h15, -, hcall, hret⟩ := hh
   have hlinks0 : LoadHolds rd (σ (.n 11)) 0 0 := by rw [h12, word_zero] at hl12; exact hl12
   have hflat := oqLoop0A_flat s
-  have hsub : ∀ a, a ∈ oqGuardA (oqEnd s (oqA0 s) true) → a ∈ oqLoop0A s := fun a h ↦ by
+  have hsub : ∀ a, a ∈ oqGuardA (oqEnd s (oqA0 s) false) → a ∈ oqLoop0A s := fun a h ↦ by
     unfold oqLoop0A; exact List.mem_append_right _ h
   have hcall' : 1 + σ (.n oqMN) ≠ 0 → C loop (1 :: σ (.n oqMN) :: [σ (.n 11), σ (.n oqMQueries),
       σ (.n oqMNLast), σ (.n oqMZeros), σ (.n oqMCoefs), σ (.n oqMTabs), σ (.n oqMCap),
@@ -110,8 +110,8 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
   obtain ⟨N, hNo, hN⟩ := oqLoop_count hCle hfl hpl (by rw [hbl]; rfl) (flatC_of_flat hflat) hsub
     hcall'
   -- the iterations' frames
-  have hfr := loopV_frames hU hfl (A := oqLoop0A s) (c := oqEnd s (oqA0 s) true + 2)
-    (args := oqNextArgs (oqEnd s (oqA0 s) true)) (by rw [hbl]; rfl) (flatC_of_flat hflat)
+  have hfr := loopV_frames hU hfl (A := oqLoop0A s) (c := oqEnd s (oqA0 s) false + 2)
+    (args := oqNextArgs (oqEnd s (oqA0 s) false)) (by rw [hbl]; rfl) (flatC_of_flat hflat)
     (fun τ x hp hA ↦ oqGuard_hc hpl hp hA hsub) hN hNo (fun hN0 ↦ hcall' (by
       rw [hN]
       intro h0
@@ -146,7 +146,7 @@ theorem oqMain0_sound {sh : OqShape} (hs : sh.oq.RowShape) (hb0 : sh.base = 0)
     obtain ⟨e0, -, er⟩ := oqLoop_params hpl hpk
     simp only [List.cons.injEq, and_true] at er
     obtain ⟨r2, r3, r4, r5, r6, r7, r8, r9⟩ := er
-    have := oqIter0_sound hκ hrd hf hrows hs hb0 hpd hpd24 hcd8 hn1 hn (hAk.blockOk hflat)
+    have := oqIter0_sound hκ hrd hs hb0 hpd hpd24 hcd8 hn1 hn (hAk.blockOk hflat)
       (by rw [← r4]; exact hnl) (by rw [← r3]; exact hrecs) (by rw [← r7]; exact hT)
       (lk := σ (.n 11)) (k := k) (by rw [← r2, e0])
     rwa [← r6, ← r8, ← r9, ← r3, ← r5] at this
@@ -174,7 +174,7 @@ theorem l0_dispatch {C : CallRel} {σ : Val} {fs : List FnId}
 /-- **A level-0 iteration** (`base = 1`): its body, with the rows' functions, gives its two
 paths at the indices `k` and `k + 1` of the links `lk`, its link `links·x² = lk·g^k`. -/
 theorem oqIter1_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val} (hκ : κ ≤ 32)
-    (hrd : rd.read = L.read) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {sh : OqShape}
+    (hrd : rd = L.read) {sh : OqShape}
     (hb1 : sh.base = 1) (hf6 : sh.folds = 6) (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24)
     {cd n : ℕ} (hcd8 : cd ≤ 8) (hn1 : 1 ≤ n) (hn : n < 2 ^ 32) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP P rd C V) {row rows : List FnId} (hL0 : L0All P row rows)
@@ -204,7 +204,7 @@ theorem oqIter1_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val} (
     (rets := [.n 26, .n 27, .n 28, .n 29]) (by unfold oqLoop1A; simp)
   obtain ⟨hz32, hzg, hcall⟩ := l0_dispatch hL0.rows_len hd
   obtain ⟨x0, v0, x1, v1, hx0, hv0, hx1, hv1, hr0, hr1⟩ :=
-    l0Rows_call hU (lt_of_lt_of_le hz32 (by decide)) hf hrows (hL0.fns _ hz32) hcall
+    l0Rows_call hU (lt_of_lt_of_le hz32 (by decide)) (hL0.fns _ hz32) hcall
   -- the walks
   have hWa : BlockOk rd σ (oqWalkT s (.n 17) (.n 11) (oqPv s oqAa) (.n 13) (.n oqTabs)
       (.n oqCap) (.n oqFlags) true 0 26 (oqBd s oqAa + 4) oqAa true) :=
@@ -222,16 +222,16 @@ theorem oqIter1_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val} (
   have hl11 : σ (.n 11) = lk * gen ^ k := by rw [h11, h10, hlk]
   rw [oqIterOf_one hsb]
   refine ⟨?_, ?_⟩
-  · exact oqPath1_sound hκ hrd hf hb1 hf6 hpd hpd24 hcd8 hWa (hWa.atom oqWalkT_mem_prev) hpad hz hT hslA
+  · exact oqPath1_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hWa (hWa.atom oqWalkT_mem_prev) hpad hz hT hslA
       hrecs hqA hmkA hx0 hv0 hz32 hzg hr0 hl11
   · -- the second path's previous run is the first's, whose address the first stored at `link[1]`
-    exact oqPath1_sound hκ hrd hf hb1 hf6 hpd hpd24 hcd8 hWb (hWa.atom oqWalkT_mem_store) hpad hz hT hslB
+    exact oqPath1_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hWb (hWa.atom oqWalkT_mem_store) hpad hz hT hslB
       hrecs hqB hmkB hx1 hv1 hz32 hzg hr1 hl11
 
 /-- **`opening_first`** (level 0, the odd first position): a call of it gives its path at index
 `0` of its links. -/
 theorem oqFirst_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ ≤ 32)
-    (hrd : rd.read = L.read) (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {sh : OqShape}
+    (hrd : rd = L.read) {sh : OqShape}
     (hb1 : sh.base = 1) (hf6 : sh.folds = 6) (hpd : sh.pd = 6 * (sh.pd / 6)) (hpd24 : sh.pd ≤ 24)
     {cd n : ℕ} (hcd8 : cd ≤ 8) (hn1 : 1 ≤ n) (hn : n < 2 ^ 32) {C : CallRel} {V : FrameMap}
     (hU : UnfoldsVP P rd C V) {row rows : List FnId} (hL0 : L0All P row rows) {first : FnId}
@@ -262,13 +262,13 @@ theorem oqFirst_sound {κ : ℕ} {L : MemoryImage κ} {rd : Reader} (hκ : κ �
     (rets := [.n 15, .n 16]) (by unfold oqFirstA; simp)
   obtain ⟨hz32, hzg, hcall⟩ := l0_dispatch hL0.row_len hd
   obtain ⟨x, v, hx, hv, hr⟩ :=
-    l0Row_call hU (lt_of_lt_of_le hz32 (by decide)) hf hrows (hL0.fns _ hz32) hcall
+    l0Row_call hU (lt_of_lt_of_le hz32 (by decide)) (hL0.fns _ hz32) hcall
   have hW : BlockOk rd σ (oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs)
       (.n oqFCap) (.n oqFFlags) true 0 15 (oqBd s oqAf + 4) oqAf true) :=
     (hA.mono fun a ha ↦ by unfold oqFirstA; simp only [List.mem_append]; tauto).blockOk
       (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _)
   obtain ⟨hpad, hz⟩ := oqPad_values (fun a ha ↦ hW.atom (oqWalkT_mem_pad ha))
-  have := oqPath1_sound hκ hrd hf hb1 hf6 hpd hpd24 hcd8 hW (hW.atom oqWalkT_mem_prev) hpad hz
+  have := oqPath1_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hW (hW.atom oqWalkT_mem_prev) hpad hz
     (by rw [p5]; exact hT) hsl
     (by rw [p3]; exact hrecs) hq hmk hx hv hz32 hzg hr (lk := σ (.n oqFLinks)) (k := 0)
     (by rw [pow_zero, mul_one])
@@ -327,7 +327,7 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
     (hff : P.find? first = some ff) (hpf : ff.params = oqFirstParams)
     (hbf : ff.body = oqFirstT sh.oq row) :
     opening_queries_sound_SpecP P row rows name loop first sh := by
-  intro cd n hcd hcd8 hn1 hn κ hκ L rd hrd hf hrows C V hU hCle fm' σ args rets hfm' hp hh hnl
+  intro cd n hcd hcd8 hn1 hn κ hκ L rd hrd C V hU hCle fm' σ args rets hfm' hp hh hnl
     hrecs hT
   rw [hfm] at hfm'
   cases hfm'
@@ -392,7 +392,7 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
       obtain rfl : odd = 1 := by omega
       obtain rfl : k = 0 := by omega
       rw [hg0 rfl]
-      exact oqFirst_sound hκ hrd hf hrows hb1 hf6 hpd hpd24 hcd8 hn1 hn hU hL0 hff hpf hbf (hfirst rfl) hnl
+      exact oqFirst_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hn1 hn hU hL0 hff hpf hbf (hfirst rfl) hnl
         hrecs hT
     · -- an iteration's position
       obtain ⟨j, i, hi, rfl⟩ : ∃ j i, i < 2 ∧ k = odd + 2 * j + i :=
@@ -403,7 +403,7 @@ theorem oqMain1_sound {sh : OqShape} (hb1 : sh.base = 1) (hf6 : sh.folds = 6)
       obtain ⟨e0, -, er⟩ := oqLoop_params hpl hpk
       simp only [List.cons.injEq, and_true] at er
       obtain ⟨r2, r3, r4, r5, r6, r7, r8, r9⟩ := er
-      have hit := oqIter1_sound hκ hrd hf hrows hb1 hf6 hpd hpd24 hcd8 hn1 hn hU hL0 hAk
+      have hit := oqIter1_sound hκ hrd hb1 hf6 hpd hpd24 hcd8 hn1 hn hU hL0 hAk
         (by rw [← r4]; exact hnl) (by rw [← r3]; exact hrecs) (by rw [← r7]; exact hT)
         (lk := σ (.n 14)) (k := odd + 2 * j) (by
           rw [← r2, e0, h19, hoddG, pow_add, show 2 * j = j + j by omega, pow_add]; ring)

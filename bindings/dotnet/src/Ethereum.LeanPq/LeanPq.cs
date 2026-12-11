@@ -16,7 +16,7 @@ public static unsafe class LeanPq
     public const int XmssSignatureLength = 1894;
 
     /// <summary>The length of a leanSPHINCS signature, in bytes.</summary>
-    public const int SphincsSignatureLength = 9930;
+    public const int SphincsSignatureLength = 5646;
 
     /// <summary>The length of a VRF root, in bytes.</summary>
     public const int VrfRootLength = 36;
@@ -45,8 +45,9 @@ public static unsafe class LeanPq
     public static void SetLowMemory(bool on) => Native.SetLowMemory(on ? 1 : 0);
 
     /// <summary>
-    /// Prepares <paramref name="bytes"/> of memory so that the next aggregation runs faster. The memory stays in use
-    /// until that aggregation ends. Call <see cref="Setup"/> first to choose the thread count. Does nothing on Windows.
+    /// Prepares <paramref name="bytes"/> of memory so that the next aggregation runs faster. The memory stays until 12
+    /// seconds after that aggregation ends. Call <see cref="Setup"/> first to choose the thread count. Does nothing on
+    /// Windows.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="bytes"/> is negative.</exception>
     /// <exception cref="LeanPqException"><paramref name="bytes"/> is too large to reserve.</exception>
@@ -76,7 +77,7 @@ public static unsafe class LeanPq
         }
     }
 
-    /// <summary>Returns whether the 9930-byte leanSPHINCS signature is valid for the public key and message.</summary>
+    /// <summary>Returns whether the 5646-byte leanSPHINCS signature is valid for the public key and message.</summary>
     /// <exception cref="ArgumentException">The public key is not 36 bytes or the message is not 36 bytes.</exception>
     /// <remarks>The native verifier reads the three spans in place: keep them readable and unchanged, by every thread, until the call returns, or pass copies the call alone owns.</remarks>
     public static bool SphincsVerify(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message, ReadOnlySpan<byte> signature)
@@ -114,7 +115,7 @@ public static unsafe class LeanPq
     /// </summary>
     /// <param name="children">Aggregates to fold in; they stay owned by the caller.</param>
     /// <param name="xmss">leanXMSS signatures, each 1894 bytes.</param>
-    /// <param name="sphincs">leanSPHINCS signatures, each 9930 bytes.</param>
+    /// <param name="sphincs">leanSPHINCS signatures, each 5646 bytes.</param>
     /// <exception cref="ArgumentException">A signature has the wrong length.</exception>
     /// <exception cref="LeanPqException">A signature does not verify, or proving failed.</exception>
     public static Aggregate Aggregate(IReadOnlyList<Aggregate> children, IReadOnlyList<SignedMessage> xmss, IReadOnlyList<SignedMessage> sphincs) =>

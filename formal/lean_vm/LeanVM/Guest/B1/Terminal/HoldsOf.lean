@@ -55,8 +55,8 @@ theorem termFound : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_termi
     fn.params = termParams ∧ fn.body = termT := by
   exact fnIs_sound termCheck_eq
 
-/-- The template's claims end at value `1574`, the sum at `1572`, `lam_out` at `1573`. -/
-theorem termClaims_end : termClaims.2 = (1574, 1572, 1573) := by
+/-- The template's claims end at value `1744`, the sum at `1742`, `lam_out` at `1743`. -/
+theorem termClaims_end : termClaims.2 = (1744, 1742, 1743) := by
   decide +kernel
 
 end
@@ -170,7 +170,7 @@ theorem kappas_small {lm lb : ℕ} {hs : List ℕ} (hl : hs.length = Tables.nPla
 
 theorem committedKappas_small {kappas : List ℕ} (hl : kappas.length = Tables.nGlobalCols) {c : ℕ}
     (hc : c < 66) : (Tables.committedKappas kappas).getD c 0 = kappas.getD c 0 := by
-  have hc' : c < Tables.nCommittedCols := by show c < 82; omega
+  have hc' : c < Tables.nCommittedCols := by show c < 99; omega
   have hlen : c < (Tables.committedCols Tables.nGlobalCols).length := by
     rw [Tables.committedCols_length]; exact hc'
   rw [Tables.committedKappas, hl, List.getD_eq_getElem _ _ (by simpa using hlen), List.getElem_map,
@@ -194,7 +194,7 @@ theorem stackOffsets_length (sizes : List ℕ) : (stackOffsets sizes).1.length =
 /-- **Committed column `c`'s selector**, its `g^κ` at `kb[src]·g^adj`, its offset `g^o` with `o` a
 multiple of `2^κ` (`stackOffsets` lays the blocks out largest first). -/
 theorem sel_value (hcs : Tables.column_selector_Spec) (hst : Tables.selector_tables_Spec)
-    {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} (hrd : rd.read = Lm.read)
+    {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} (hrd : rd = Lm.read)
     {σ : Val} {c κ o L : ℕ} {x : List E} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ (selBlockT c) True kret)
     (hstc : coreProgram.Rel rd fn_idx% «selector_tables» [σ (.n (val% «check_opening_terminal» "point")), σ (.n (val% «check_opening_terminal» "point1"))] [σ (.n (val% «check_opening_terminal» "sel_eq"))])
@@ -361,7 +361,7 @@ memory image of at most `2^32` words. -/
 theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
     (hrsw : ring_switch_weight_Spec) (hcs : Tables.column_selector_Spec)
     (hst : Tables.selector_tables_Spec) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) (rd : Reader)
-    (hrd : rd.read = Lm.read) : check_opening_terminal_Spec rd := by
+    (hrd : rd = Lm.read) : check_opening_terminal_Spec rd := by
   intro args rets h
   obtain ⟨fn, hf, hpar0, hbody⟩ := termFound
   obtain ⟨σ, hpar, hb⟩ := (rel_iff_sem hf args rets).mp h
@@ -509,7 +509,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   obtain ⟨hsum, hlamO, -⟩ := claimsT_sound (C := coreProgram.Rel rd) hkb (rk := poolRank)
     hlamC Tables.nClaims 0 claimsStart 15 9 (fun j hj ↦ poolRank_succ (by omega))
     (by rw [hlamC]; simp [poolRank]) hcl
-  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart 15 9).2 = (1574, 1572, 1573) by
+  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart 15 9).2 = (1744, 1742, 1743) by
     rw [← termClaims_end, termClaims, List.range_eq_range']] at hsum hlamO
   simp only [zero_add] at hsum hlamO
   have hmem0 : (layout.placement memory0).variableCount = layout.logMemory := by
@@ -553,11 +553,11 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   have hodc := chain_value_seed ((hep _ _ _).mp hood) (A := oodPoint) (by rw [hodl])
     (by omega) hodR hxl40 hpt1
   rw [e1580, hgm, loadHolds_mul_gen_pow, Nat.add_zero] at l1581
-  have h1581 : σ (.n 1581) = lam ^ (1 + poolRank Tables.nClaims) * eqEval oodPoint x := by
+  have h1581 : σ (.n 1751) = lam ^ (1 + poolRank Tables.nClaims) * eqEval oodPoint x := by
     rw [eq_valOf l1581, hodc _ (by rw [hodl]) (by rw [hxl]), List.take_of_length_le hodl.le,
       List.take_of_length_le hxl.le]
   -- the terminal check
-  have hfin : σ (.n 1583) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) :=
+  have hfin : σ (.n 1753) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) :=
     e_add_eq_zero_iff.mp afin
   rw [stackWeight_eq layout ringPoint coeffs oodPoint lam x hcols, ← hfin, e1583, e1582, h1581,
     e1578, hsum, e1577, hret']

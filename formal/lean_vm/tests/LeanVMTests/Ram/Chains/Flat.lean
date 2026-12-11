@@ -10,8 +10,7 @@ import LeanVM.Ram.Compiler
 # Tests: `ram_compile` on the flat input's readers and the flat encoders
 
 `Ram/Lang/Flat/Read.lean`'s readers and `Ram/Lang/Flat/Encode.lean`'s encoders, under fresh names;
-`layerAt` and the decoder's memory vector, both compiled by hand (`ram_given`,
-`Ram/Rules/Flat.lean`).
+the decoder's memory vector, compiled by hand (`ram_given`, `Ram/Rules/Flat.lean`).
 -/
 
 namespace LeanVMTests.Ram.Chains
@@ -27,7 +26,6 @@ ram_compile readExecutionC := readExecution
 
 /-! ## The encoders -/
 
-ram_given layerAtC := LeanVM.Ram.layerAt_ramRuns
 ram_compile flatMemoryFromC measure fun n _ i _ ↦ n - i := @flatMemoryFrom
 ram_compile flatExecutionC := @flatExecution
 ram_compile flatSphincsRawsC := flatSphincsRaws
@@ -52,36 +50,18 @@ info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array ℕ) (i :
                     LeanVM.Ram.Price.call 3 +
                   Option.casesOn (readMemory val a (i + 1)) 0 fun val_1 ↦
                     (Prod.casesOn val_1 fun fst snd ↦
-                          ((LeanVM.Ram.Price.arrSize + LeanVM.Ram.Price.op PrimitiveOperation.lessThan snd a.size +
-                                    if snd < a.size then LeanVM.Ram.Price.arrGet + LeanVM.Ram.Price.ctor 1 else 0) +
-                                  LeanVM.Ram.Price.case +
-                                Option.casesOn a[snd]? 0 fun val ↦
-                                  ((LeanVM.Ram.Price.op PrimitiveOperation.add snd 1 + LeanVM.Ram.Price.arrSize +
-                                              LeanVM.Ram.Price.op PrimitiveOperation.lessThan (snd + 1) a.size +
-                                            if snd + 1 < a.size then
-                                              LeanVM.Ram.Price.op PrimitiveOperation.add snd 1 +
-                                                  LeanVM.Ram.Price.arrGet +
-                                                LeanVM.Ram.Price.ctor 1
-                                            else 0) +
-                                          LeanVM.Ram.Price.case +
-                                        Option.casesOn a[snd + 1]? 0 fun val ↦
-                                          (LeanVM.Ram.Price.op PrimitiveOperation.add snd 2 +
-                                                    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Flat.readRows.c0.price a val
-                                                      (snd + 2) +
-                                                  LeanVM.Ram.Price.call 3 +
-                                                Option.casesOn (readRows a val (snd + 2)) 0 fun val ↦
-                                                  (Prod.casesOn val fun fst snd ↦
-                                                        LeanVM.Ram.Price.ctor 4 + LeanVM.Ram.Price.ctor 2 +
-                                                            LeanVM.Ram.Price.ctor 1 +
-                                                          LeanVM.Ram.Price.fields 2) +
-                                                      LeanVM.Ram.Price.case +
-                                                    LeanVM.Ram.Price.fields 1) +
-                                              LeanVM.Ram.Price.case +
-                                            LeanVM.Ram.Price.fields 1) +
-                                      LeanVM.Ram.Price.case +
-                                    LeanVM.Ram.Price.fields 1) +
-                              LeanVM.Ram.Price.case +
-                            LeanVM.Ram.Price.fields 2) +
+                        ((LeanVM.Ram.Price.arrSize + LeanVM.Ram.Price.op PrimitiveOperation.lessThan
+                          snd a.size +
+                        if snd < a.size then LeanVM.Ram.Price.arrGet + LeanVM.Ram.Price.ctor 1 else
+                          0) +
+                        LeanVM.Ram.Price.case +
+                        Option.casesOn a[snd]? 0 fun val ↦
+                        LeanVM.Ram.Price.ctor 3 + LeanVM.Ram.Price.op PrimitiveOperation.add snd 1 +
+                        LeanVM.Ram.Price.ctor 2 +
+                        LeanVM.Ram.Price.ctor 1 +
+                        LeanVM.Ram.Price.fields 1) +
+                        LeanVM.Ram.Price.case +
+                        LeanVM.Ram.Price.fields 2) +
                         LeanVM.Ram.Price.case +
                       LeanVM.Ram.Price.fields 1) +
                 LeanVM.Ram.Price.case +
@@ -91,16 +71,6 @@ info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array ℕ) (i :
 -/
 #guard_msgs (whitespace := lax) in
 #check @readExecutionC.price_eq
-/--
-info: layerAtC.costSpec : ∀ (P : MachineProgram),
-  Includes P layerAtC.costDeps →
-    ∀ (σ : Sphincs.SignatureFields) (i : Sphincs.Layer),
-      LeanVM.Ram.RunsBody P layerAtC.costIdx [encodeValue σ, encodeValue i] (encodeValue (layerAt σ
-        i))
-        (layerAtC.price σ i)
--/
-#guard_msgs (whitespace := lax) in
-#check @layerAtC.costSpec
 /--
 info: flatSphincsRawsC.price_eq : ∀ (a : List (LeanVM.Node.LeanSphincsClaim × Sphincs.Signature))
   (a_1 : List ℕ),

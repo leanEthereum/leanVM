@@ -49,7 +49,7 @@ theorem b6_stage {m0 m : MachineData} {x21 : BitVec 64} {z : Nat} {dg : List UIn
   have hf := fAt_toNat hg
   have hs0 := hg.s
   have hlt := sp0_lt m0
-  have hn := hg.n10
+  have hn := hg.nLe
   have hwf := frame_wf hg hst hctx
   have hm := match_call hg hctx
   subst hdat

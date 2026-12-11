@@ -52,17 +52,22 @@ Perfect completeness of the parts (`batch_complete`, then the rounds' and the fi
 from `Seam.bus` to `Seam.table`, needs the degree bound `d ≤ 2`: the slot's rounds are cubic, and
 the summand has degree `d + 1` in each variable (`tableSummand_degree`). The bus phase's column
 claims, the public lines and the Keccak predicate ride through the sumcheck as its side condition
-(`side`), the Keccak predicate unchanged.
+(`side`), and the Keccak predicate holds along every point (`M3Instance.auxAt_of_aux`), so at the
+final one.
 
 Round-by-round knowledge soundness of the parts (`xiSecurity`, the rounds' family's `inv_sound`,
 `finalValuesSecurity`), between the same seams and under the same bound, is at the slot's error:
 `(B + 2)/|E|` on `ξ`, since a false claim among the `B + 3` batched survives only at a root of a
 nonzero polynomial of degree at most `B + 2` in `ξ`, the true values being fixed before it
 (`trueValues`); `3/|E|` on each round's challenge; nothing on the final values, which the table seam
-determines (`finalClaims_holds_iff`). The Keccak predicate is not tested here: the rounds carry
-it unchanged (`inv`), and the shift sumcheck tests it at the point the Keccak reduction pins the
-committed middle states. A round never restores a broken invariant (`inv_sound`), within the
-round's own `3/|E|`.
+determines (`finalClaims_holds_iff`). The Keccak predicate is not checked by any challenge of its
+own: the table seam asks it at the final point (`M3Instance.auxAt`), and the rounds carry it as an
+invariant along the challenges (`inv`, `M3Instance.auxStage`), the zero test of
+`Spine/Seams.lean` with the high coordinates bound first, as the rounds draw them. A round that
+restores a broken invariant does so at one challenge at most (`inv_sound`), within the round's own
+`3/|E|`: a candidate alive after the round had a true claim and a true invariant before it, or a
+challenge among the round polynomial's three agreements with the honest one or the zero test's one
+root.
 
 Written from the specification; the order of the powers, the shared side powers, the weights and
 the order of the final values are checked against `crates/lean_vm_core/src/cpu/mod.rs`,
@@ -444,27 +449,46 @@ theorem nodes_injective : Function.Injective nodes := by
   fin_cases i <;> fin_cases j <;>
     simp_all [nodes, y0.symm, y1.symm, y10.symm, y11.symm, y1y.symm]
 
-/-- What the sumcheck carries unchanged: the bus phase's column claims, the public lines and the
-Keccak predicate. -/
+/-- What the sumcheck carries unchanged: the bus phase's column claims and the public lines. -/
+def sideRest (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) : Prop :=
+  (∀ c ∈ ctx.1.1.1.2.columns.toList, c.Holds (theStack ctx.1.2)) ∧
+    I.PublicLinesHold ctx.1.1.1.1 (theStack ctx.1.2)
+
+/-- What the sumcheck's completeness carries unchanged: the bus phase's column claims, the public
+lines and the Keccak predicate. -/
 def side (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) : Prop :=
   (∀ c ∈ ctx.1.1.1.2.columns.toList, c.Holds (theStack ctx.1.2)) ∧
     I.PublicLinesHold ctx.1.1.1.1 (theStack ctx.1.2) ∧ I.aux (theStack ctx.1.2)
 
-/-- The rounds' invariant for soundness: the side condition, which no challenge moves. -/
-def inv (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) (_j : ℕ) (_c : Vector E _j) : Prop :=
-  side I ctx
+/-- The rounds' invariant for soundness: the bus phase's column claims and the public lines,
+unchanged, and the Keccak predicate along the challenges drawn so far
+(`M3Instance.auxStage`), which each challenge may break or restore. -/
+def inv (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) (j : ℕ) (c : Vector E j) : Prop :=
+  sideRest I ctx ∧ I.auxStage c.toList (theStack ctx.1.2)
 
 /-- Before the first challenge, the invariant is the side condition. -/
 theorem inv_zero (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) :
-    inv I ctx 0 #v[] ↔ side I ctx := Iff.rfl
+    inv I ctx 0 #v[] ↔ side I ctx := by
+  simp only [inv, sideRest, side, Vector.toList_mk, M3Instance.auxStage_nil, and_assoc]
 
-/-- **A round never restores a broken invariant**: no challenge moves it. -/
+/-- **A round restores a broken invariant at one challenge at most**: the bus claims and the
+public lines do not move, and the Keccak predicate's zero test escapes at one value at most
+(`M3Instance.card_auxStage_push_le`). -/
 theorem inv_sound (ctx : SumcheckRound.Ctx (Data I) (TheOracle I) Unit) (j : ℕ) (c : Vector E j)
-    (_hj : j < I.τmax) (hne : ¬ inv I ctx j c) :
+    (hj : j < I.τmax) (hne : ¬ inv I ctx j c) :
     Nat.card {x // inv I ctx (j + 1) (c.push x)} ≤ 3 := by
-  have : IsEmpty {x // inv I ctx (j + 1) (c.push x)} := ⟨fun x ↦ hne x.2⟩
-  rw [Nat.card_of_isEmpty]
-  exact Nat.zero_le _
+  by_cases hr : sideRest I ctx
+  · have ha : ¬ I.auxStage c.toList (theStack ctx.1.2) := fun ha ↦ hne ⟨hr, ha⟩
+    refine le_trans ?_ ((I.card_auxStage_push_le (theStack ctx.1.2)
+      (by simpa using hj) ha).trans (by norm_num))
+    have := Fintype.ofFinite E
+    refine Nat.card_le_card_of_injective (fun x ↦ ⟨x.1, ?_⟩)
+      fun _ _ h ↦ Subtype.ext (congrArg Subtype.val h :)
+    have h2 := x.2.2
+    rwa [Vector.toList_push] at h2
+  · have : IsEmpty {x // inv I ctx (j + 1) (c.push x)} := ⟨fun x ↦ hr x.2.1⟩
+    rw [Nat.card_of_isEmpty]
+    exact Nat.zero_le _
 
 /-- The final claims hold of the stack exactly when the values sent are the columns' extensions
 at the final point. -/
@@ -493,7 +517,7 @@ theorem tableOut_mem_table (s : SumcheckRound.Stmt (Data I) E I.τmax) (o : ∀ 
     (hside : side I ((s.1, o), ())) :
     ((tableOut I s ((tableSummand I).values ((s.1, o), ()) s.2.1.reverse), o), ()) ∈
       Seam.table I := by
-  refine ⟨fun c hc ↦ ?_, hside.2.1, hside.2.2⟩
+  refine ⟨fun c hc ↦ ?_, hside.2.1, I.auxAt_of_aux hside.2.2 _⟩
   simp only [tableOut, Vector.toList_append, List.mem_append] at hc
   rcases hc with hc | hc
   · exact hside.1 c hc
@@ -538,8 +562,10 @@ theorem finalValues_reflect (s : SumcheckRound.Stmt (Data I) E I.τmax) (o : ∀
   cases w
   obtain ⟨hcols, hlines, haux⟩ := h
   simp only [tableOut, Vector.toList_append, List.mem_append] at hcols
-  exact ⟨(finalClaims_holds_iff I ((s.1, o), ()) _ v).mp fun c hc ↦ hcols c (Or.inr hc),
-    fun c hc ↦ hcols c (Or.inl hc), hlines, haux⟩
+  refine ⟨(finalClaims_holds_iff I ((s.1, o), ()) _ v).mp fun c hc ↦ hcols c (Or.inr hc),
+    ⟨fun c hc ↦ hcols c (Or.inl hc), hlines⟩, ?_⟩
+  rw [I.auxStage_full _ (by simp)]
+  simpa [tableOut, Vector.toList_reverse] using haux
 
 /-- The table sumcheck phase on the typed framework, at its slot `tableSlot I`: the batching
 challenge, the rounds of the plain sumcheck, and the final values. -/
@@ -566,8 +592,10 @@ def finalValuesSecurity :
 /-- The rounds' input relation for soundness is the batching challenge's output relation. -/
 theorem relIn_inv :
     Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (fun ctx ↦ inv I ctx 0 #v[]) =
-      Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I) :=
-  rfl
+      Sumcheck.relIn (tableSummand I) Sumcheck.unitWeights (side I) := by
+  congr 1
+  funext ctx
+  exact propext (inv_zero I ctx)
 
 end TableSumcheck
 

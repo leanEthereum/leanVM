@@ -69,7 +69,7 @@ def RepeatAt (rd : Reader) (Q : E) (n : ℕ) (x : E) : Prop :=
 /-- **An iteration of the loop at `x`**: at `x = g^d` it is repeat `d`, the loop continuing at
 `x·g`. -/
 theorem lrpLoop_step {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {n : ℕ} (hn1 : 1 ≤ n)
+    (hrd : rd = L.read) {n : ℕ} (hn1 : 1 ≤ n)
     (hn : n ≤ 2 ^ κ) {C : CallRel} (σ : Val) (x N Q : E)
     (hp : (osParams 4).map σ = [x, N, gen ^ (n - 1), Q])
     (hA : AllOk C rd σ (lrpLoopA ++ osLoopTailA 19)) :
@@ -106,7 +106,7 @@ theorem lrpLoop_step {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Rea
 /-- **The loop, soundly**: entered from `1` with the bound `g^R`, `0 < R < ord g`, at a level of
 `n` queries. -/
 theorem lrpLoop_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {name : FnId}
+    (hrd : rd = L.read) {name : FnId}
     (hl : FnIsP P name (osParams 4) (lrpLoopBody name)) {n : ℕ} (hn1 : 1 ≤ n) (hn : n ≤ 2 ^ κ)
     {R : ℕ} (hR0 : 0 < R) (hR : R < ordG) (Q : E)
     (hg : 1 + gen ^ R ≠ 0 → P.Rel rd name [1, gen ^ R, gen ^ (n - 1), Q] []) :
@@ -125,7 +125,7 @@ theorem lrpLoop_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Re
 /-- **`level_repeats`, soundly**: a call of a function whose body is `lrpBody loop` and whose loop
 is the template, on a memory image of `2^κ ≥ n` words, establishes `MeaningLevelRepeats n`. -/
 theorem lrp_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
-    (hrd : rd.read = L.read) {name loop : FnId}
+    (hrd : rd = L.read) {name loop : FnId}
     (hf : FnIsP P name (osParams 3) (lrpBody loop))
     (hl : FnIsP P loop (osParams 4) (lrpLoopBody loop)) {n : ℕ} (hn1 : 1 ≤ n) (hn : n ≤ 2 ^ κ)
     {args rets : List E} (hrel : P.Rel rd name args rets) :

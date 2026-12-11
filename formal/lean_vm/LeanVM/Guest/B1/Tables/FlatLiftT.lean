@@ -133,12 +133,12 @@ theorem completeAtDTB_of_relIn_onR {S : List FnId} (hS : coreProgram.PureIn S) {
   have hL' : MemL rd Lin := by simpa using hL
   have hr := relAtIn_transfer (fs := fs) (cert := cert) (D := fun _ => False) (fp := fp)
     coreProgram_fresh hn hv hb (placed_of_pure hS t hv hb (hn ▸ hg) _)
-    (loadsIn_of_loadsR t _ _ hlr) (fun _ h => h.elim) rd (LowDef.table_eq hl (Lift.lowLin_low (Lin := Lin) hl1))
+    (loadsIn_of_loadsR t _ _ hlr) (fun _ h => h.elim) rd
     (fun i hi => hi.elim (fun hi => ?_) fun hd => (not_data_of_pure hS t hv hb (hn ▸ hg) _ i hd).elim)
     (fun A hA => ?_)
   · obtain ⟨t', hn', hv', hb', hp', ht', hl', -⟩ := hr
     exact ⟨t', ⟨hn', hv', hb', hp', ht', loadsIn_mono t' _ hR hl', fun i hi => by
-      obtain ⟨q, hq, _⟩ := hi; simp at hq⟩, _, rd, args, rets, hl.free_eq, hv', hb', hp', hl'⟩
+      obtain ⟨q, hq, _⟩ := hi; simp at hq⟩, _, rd, args, rets, hv', hb', hp', hl'⟩
   · rw [Lift.lowLin, B1.Main.restrict_of ⟨i, rfl, Or.inl (hR i hi)⟩, B1.Main.memL_agree hL' hL1 i (hR i hi)]
   · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
     obtain ⟨i, rfl, hi | hi⟩ := B1.Main.restrict_supp' rd1 _ _ _ hv

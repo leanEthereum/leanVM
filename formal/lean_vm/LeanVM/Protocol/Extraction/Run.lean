@@ -28,8 +28,6 @@ import LeanVM.Parameters.Generator
   `cap` steps.
 * `boundaryOK_iff`: the Boolean boundary is `HoldsPublicInput`; `candidateExecution_eq`: a
   stack's execution is the capped halting run of its memory image, filtered by the boundary.
-* `run_injective`: a halting run never repeats a state (from the repeat it would reach the final
-  state before its end, and halt there).
 
 The index is reasoned about through Lean core's `Std.HashMap` lemmas (`getElem?_insert`,
 `getElem?_insert_self`, `getElem?_empty`; Lean FRO, Apache-2.0).
@@ -108,7 +106,7 @@ theorem stepIn_powIndex {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : 
 
 section Search
 
-variable {prog : LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ} {rows : List (Registers K × Vector UInt8 18)}
+variable {prog : LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ}
 
 /-- From the final state, a run reaches the final state only in zero steps. -/
 theorem run_final_eq_iff {d : ℕ} :
@@ -187,8 +185,8 @@ theorem run_final_unique {r : Registers K} {m n : ℕ}
 
 /-- **`haltingRun` returns the number of steps after which the run halts**, if there is one. -/
 theorem haltingRun_eq_some_iff {t : Execution prog} :
-    haltingRun prog L rows = some t ↔
-      ∃ n, t = ⟨κ, L, n, rows⟩ ∧ run prog L n Registers.initial = some (Registers.final prog) := by
+    haltingRun prog L = some t ↔
+      ∃ n, t = ⟨κ, L, n⟩ ∧ run prog L n Registers.initial = some (Registers.final prog) := by
   unfold haltingRun
   split_ifs with h
   · constructor
@@ -201,14 +199,14 @@ theorem haltingRun_eq_some_iff {t : Execution prog} :
     exact absurd ⟨n, hn⟩ h
 
 /-- The steps of `haltingRun`'s execution are those of any halting run. -/
-theorem haltingRun_steps {t : Execution prog} (ht : haltingRun prog L rows = some t) {n : ℕ}
+theorem haltingRun_steps {t : Execution prog} (ht : haltingRun prog L = some t) {n : ℕ}
     (hn : run prog L n Registers.initial = some (Registers.final prog)) : t.stepCount = n := by
   obtain ⟨m, rfl, hm⟩ := haltingRun_eq_some_iff.mp ht
   exact run_final_unique hm hn
 
 /-- What the capped search returns is the image, with the number of steps it found. -/
-theorem haltingRunC_eq_some {cap : ℕ} {t : Execution prog} (h : haltingRunC prog L cap rows = some t) :
-    t = ⟨κ, L, t.stepCount, rows⟩ ∧
+theorem haltingRunC_eq_some {cap : ℕ} {t : Execution prog} (h : haltingRunC prog L cap = some t) :
+    t = ⟨κ, L, t.stepCount⟩ ∧
       haltLoop (powIndex κ) (powIndex prog.logSize) prog L cap 0 Registers.initial = some t.stepCount := by
   dsimp only [haltingRunC, haltingRunIn] at h
   obtain ⟨n, hn, rfl⟩ := Option.map_eq_some_iff.mp h
@@ -216,8 +214,8 @@ theorem haltingRunC_eq_some {cap : ℕ} {t : Execution prog} (h : haltingRunC pr
 
 /-- **The capped search returns the halting run of at most `cap` steps.** -/
 theorem haltingRunC_eq_some_iff (hκ : κ < 64) {cap : ℕ} {t : Execution prog} :
-    haltingRunC prog L cap rows = some t ↔
-      ∃ n, t = ⟨κ, L, n, rows⟩ ∧ n ≤ cap ∧ run prog L n Registers.initial = some (Registers.final prog) := by
+    haltingRunC prog L cap = some t ↔
+      ∃ n, t = ⟨κ, L, n⟩ ∧ n ≤ cap ∧ run prog L n Registers.initial = some (Registers.final prog) := by
   have hS := stepIn_powIndex (prog := prog) hκ L
   constructor
   · intro h
@@ -233,7 +231,7 @@ theorem haltingRunC_eq_some_iff (hκ : κ < 64) {cap : ℕ} {t : Execution prog}
 /-- **The capped search is `haltingRun` whenever every halting run fits the cap.** -/
 theorem haltingRunC_eq_haltingRun (hκ : κ < 64) {cap : ℕ}
     (hcap : ∀ n, run prog L n Registers.initial = some (Registers.final prog) → n ≤ cap) :
-    haltingRunC prog L cap rows = haltingRun prog L rows := by
+    haltingRunC prog L cap = haltingRun prog L := by
   refine Option.ext fun t ↦ ?_
   rw [haltingRunC_eq_some_iff hκ, haltingRun_eq_some_iff]
   exact ⟨fun ⟨n, h, _, h'⟩ ↦ ⟨n, h, h'⟩, fun ⟨n, h, h'⟩ ↦ ⟨n, h, hcap n h', h'⟩⟩
@@ -263,33 +261,14 @@ theorem candidateExecution_eq {prog : LeanIsaProgram} (input : PublicInput) (lay
     Verifier.Layout)
     {μ : ℕ} (q : Vector K (2 ^ μ)) :
     candidateExecution prog input layout q =
-      (haltingRunC prog (memoryImage layout q) (stepCap layout) (keccakRowsOf layout q)).filter
-        (boundaryOK input) :=
+      (haltingRunC prog (memoryImage layout q) (stepCap layout)).filter (boundaryOK input) :=
   rfl
 
-/-! ## 5. A halting run never repeats a state -/
+/-! ## 5. Registers -/
 
 section Repeat
 
 variable {prog : LeanIsaProgram}
-
-/-- **A halting run never repeats a state**: from a repeated state the run would reach the final
-state before its end, where it halts. -/
-theorem run_injective {κ : ℕ} {L : MemoryImage κ} {N : ℕ}
-    (hv : run prog L N Registers.initial = some (Registers.final prog)) {i j : ℕ} (hij : i < j)
-    (hj : j ≤ N) {r : Registers K} (hi : run prog L i Registers.initial = some r)
-    (hj' : run prog L j Registers.initial = some r) : False := by
-  obtain ⟨e, rfl⟩ : ∃ e, N = j + e := ⟨N - j, by omega⟩
-  have hre : run prog L e r = some (Registers.final prog) := by
-    have h := hv
-    rw [run_add, hj'] at h
-    exact h
-  have h1 : run prog L (i + e) Registers.initial = some (Registers.final prog) := by
-    rw [run_add, hi]
-    exact hre
-  obtain ⟨r₁, h₁, hne⟩ := run_intermediate hv (show i + e < j + e by omega)
-  rw [h₁] at h1
-  exact hne (Option.some.inj h1)
 
 /-- Registers are equal when their components are. -/
 theorem regs_ext {r r' : Registers K} (h₁ : r.pc = r'.pc) (h₂ : r.fp = r'.fp) : r = r' := by

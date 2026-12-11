@@ -29,7 +29,7 @@ final class Native {
     static final int CLAIM_LENGTH = PUBLIC_KEY_LENGTH + MESSAGE_LENGTH;
     static final int SEED_LENGTH = 32;
     static final int XMSS_SIGNATURE_LENGTH = 1894;
-    static final int SPHINCS_SIGNATURE_LENGTH = 9930;
+    static final int SPHINCS_SIGNATURE_LENGTH = 5646;
     static final int VRF_ROOT_LENGTH = 36;
 
     private static final int OK = 0;

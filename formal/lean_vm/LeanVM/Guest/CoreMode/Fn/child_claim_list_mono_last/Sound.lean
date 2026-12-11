@@ -24,7 +24,7 @@ public section
 
 /-- **Its divisor, nonzero** (the gap walk, `mono_ok`). -/
 theorem nzs_ok : ∀ c ∈ nzs, NzOk c := by
-  simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, NzOk]
+  simp only [nzs, List.mem_cons, List.not_mem_nil, or_false, forall_eq, NzOk]
   exact nzVal_ml0 mono_ok
 
 /-- **Its ghost family's reads and links** (the gap walk, `mono_ok`). -/

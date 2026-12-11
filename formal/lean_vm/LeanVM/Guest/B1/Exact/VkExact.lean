@@ -36,11 +36,11 @@ open LeanVM.Protocol.Verifier (gen eOfNat)
 def vkFinPre : List Stmt := vkFinT.dropLast
 
 /-- The returned values. -/
-def vkVs : List V := [.n 3338, .n 3341]
+def vkVs : List V := [.n (vkE + 7), .n (vkE + 10)]
 
 /-- The body but its return. -/
 def vkPre : List Stmt :=
-  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n 688) (.n 8) 61 687 690 ⧺ vkFinPre
+  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n 713) (.n 8) (.n 712) 715 ⧺ vkFinPre
 
 open LeanVM.Guest.KernelLit in
 kernel_rfl vkFinT_pre : vkFinT = vkFinPre ⧺ [.ret vkVs]

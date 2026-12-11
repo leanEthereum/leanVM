@@ -57,11 +57,11 @@ theorem vt_foldl_max {rows : List ℕ} (hr : rows.length = 6) {n : ℕ}
   interval_cases t <;> omega
 
 /-- The batching challenge's last three powers, the sides' weights. -/
-theorem vt_powers_drop (ξ : E) : (powers ξ 14).drop 11 = [ξ ^ 11, ξ ^ 12, ξ ^ 13] := by
+theorem vt_powers_drop (ξ : E) : (powers ξ 5).drop 2 = [ξ ^ 2, ξ ^ 3, ξ ^ 4] := by
   simp only [powers, powersFrom, List.drop_succ_cons, List.drop_zero, List.cons.injEq, and_true]
   refine ⟨by ring, by ring, by ring⟩
 
-theorem vt_nConstraints : (tables.map Table.nConstraints).sum = 11 := by
+theorem vt_nConstraints : (tables.map Table.nConstraints).sum = 2 := by
   rw [LeanVM.Protocol.EndToEnd.Complete.refNConstraints]; rfl
 
 end

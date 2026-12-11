@@ -18,8 +18,8 @@ import LeanVM.Guest.Data.Consts
 `verifyDeferredWith` on one child's proof: the seed `keccakF (seedInput iv pi)` by
 `keccak_cells(…, final=0)`, the announced sizes (`readAnnouncedSizes`), the stack's root
 (`commitStack`), the bus challenges and GKR (`verify_bus_gkr`), the bus leaves, the table
-sumcheck and the public input (`verify_tables`), the shift sumcheck (`verify_shift`), the Keccak
-reduction (`verify_keccak`), the ring switch (`ring_switch_target`, `c_table`), the batching
+sumcheck and the public input (`verify_tables`), the `KECCAK` table's claims (`keccak_claims`), the
+Keccak reduction (`verify_keccak`), the ring switch (`ring_switch_target`, `c_table`), the batching
 challenge, the placement
 (`certify_placement`), the stacked opening (`open_stacked__L{j}`) and its terminal
 (`check_opening_terminal`); it stores the claim on the bytecode the run leaves at `defer_out`

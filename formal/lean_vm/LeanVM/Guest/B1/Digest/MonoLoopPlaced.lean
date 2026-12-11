@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Digest.MonoLoop
 public import LeanVM.Guest.B1.Digest.MonoLastPlaced
 public import LeanVM.Guest.B1.Digest.LoopAtP
+public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.Data
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.B1.Digest.ChainKids
@@ -23,23 +24,23 @@ import Mathlib.Tactic.Linarith
 /-!
 # A gap walk's frame loops, placed
 
-* `MonoRecs rd c rg eP o S R`: record `q ≤ R` of the chain at `g^c` holds the slot and entry after the claims
-  before frame `q` (`S q` of them) and a token;
-* `monoFrame_honest`: on the honest memory frame `j` (`G` claims from `S j`, `S (j + 1) = S j + G`) is the walk's,
+* `MonoRecs rd c rg eP o cells S B R`: record `q ≤ R` of the chain at `g^c` holds the slot and entry after the
+  claims before frame `q` (`S q` of them) and the state after them (`B q` blocks);
+* `monoFrameAt_honest`: on the honest memory frame `j` (`G` claims from `S j`, `S (j + 1) = S j + G`) is the walk's,
   at the gaps `gapsW o (S j) G`;
 * `mlpOk`: the checks of a frame loop's core function against its map (shape, loads `mlpLoads G`, gap hints at
   `mlpGapPos G`); `monoLoop_completeAtBP`: the loop from the counter `g^k` to `g^M` is complete, placed, within
-  `M - k` frames and the tail, by a tree popping the gaps of claims `S k ..< S M`; `mlp0_ok`, `mlp1_ok`, `mlp2_ok`
-  for the three loops.
+  `M` frames and the tail, by a tree popping the gaps of claims `S 0 ..< S M`; `mlp_oks` for the two loops.
 -/
 
 namespace LeanVM.Guest.B1.Digest
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Ref
-open LeanVM.Guest.Value
+open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protocol.KeccakHash
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL spliceS)
+open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmGap cmStride)
 
 @[expose] public section
 
@@ -48,53 +49,57 @@ variable {rd : Reader}
 /-! ## The honest memory -/
 
 /-- **The records of a gap walk's chain at `g^c`**: record `q ≤ R` holds the slot and entry after the claims before
-frame `q` (`S q`), and a token. -/
-def MonoRecs (rd : Reader) (c rg eP : ℕ) (o S : ℕ → ℕ) (R : ℕ) : Prop :=
+frame `q` (`S q`), and the state after them (`B q` blocks). -/
+def MonoRecs (rd : Reader) (c rg eP : ℕ) (o : ℕ → ℕ) (cells : List E) (S B : ℕ → ℕ) (R : ℕ) : Prop :=
   ∀ q ≤ R, LoadHolds rd (gen ^ (c + monoRec * q)) keccakState (gen ^ (rg + mStart o (S q))) ∧
     LoadHolds rd (gen ^ (c + monoRec * q)) (keccakState + 1) (gen ^ (eP + claimCells * mStart o (S q))) ∧
-    ∃ t, LoadHolds rd (gen ^ (c + monoRec * q)) fsToken t
+    RecState rd (gen ^ (c + monoRec * q)) (absorbChunks (B q) zeroState (cellsBytes (cells.take (claimCells * S q))))
 
 theorem rec_pow (c j : ℕ) : gen ^ c * (gen ^ j) ^ monoRec = gen ^ (c + monoRec * j) := by
   rw [← pow_mul, ← pow_add, Nat.mul_comm j]
 
 /-- **Frame `j` of a gap walk on the honest memory**: `G` claims from the slot and entry after claim `S j - 1`, at
-the gaps `gapsW o (S j) G`, its record's token. -/
-theorem monoFrame_honest {κ G nb c rg eP L n R j : ℕ} {cG cE base : E} {o S : ℕ → ℕ} {cells : List E}
+the gaps `gapsW o (S j) G`, from the state after the first `S j` claims. -/
+theorem monoFrameAt_honest {κ G nb c rg eP L n R j : ℕ} {cG cE base : E} {o S B : ℕ → ℕ} {cells : List E}
+    (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb)
     (hcG : cG = gen ^ G) (hcE : cE = gen ^ (claimCells * G)) (hlow : LowDef κ rd) (hκ : 23 ≤ κ) (hL : L < 2 ^ 23)
-    (hm : ChildMem rd rg eP L n o cells (fun _ => base)) (hrec : MonoRecs rd c rg eP o S R) (hj : j < R)
-    (hS : S (j + 1) = S j + G) (hinc : ∀ i < n, mStart o i ≤ o i) (hsk : S j + G ≤ n) :
-    ∃ tok, MonoFrameAt G nb cG cE rd (gen ^ c) base (gen ^ j) (gen ^ (rg + mStart o (S j)))
-      (gen ^ (eP + claimCells * mStart o (S j))) tok (gapsW o (S j) G) := by
+    (hm : ChildMem rd rg eP L n o cells (fun _ => base)) (hrec : MonoRecs rd c rg eP o cells S B R) (hj : j < R)
+    (hS : S (j + 1) = S j + G) (hBs : B (j + 1) = B j + nb) (hSB : 16 * (claimCells * S j) = rate * B j)
+    (hinc : ∀ i < n, mStart o i ≤ o i) (hsk : S j + G ≤ n) (hx : claimCells * (S j + G) ≤ cells.length)
+    (hcan : CellsCanonical cells n) :
+    MonoFrameAt G nb cG cE rd (gen ^ c) base (gen ^ j) (gen ^ (rg + mStart o (S j)))
+      (gen ^ (eP + claimCells * mStart o (S j)))
+      (stateCells (absorbChunks (B j) zeroState (cellsBytes (cells.take (claimCells * S j))))) (gapsW o (S j) G) := by
   have hinc' : ∀ i < G, mStart o (S j + i) ≤ o (S j + i) := fun i hi => hinc _ (by omega)
-  obtain ⟨h1, h2, tok, h3⟩ := hrec j hj.le
-  obtain ⟨h1', h2', t, h3'⟩ := hrec (j + 1) hj
-  obtain ⟨x, hx, hxe⟩ := covW_gapsW hinc' rg G le_rfl
+  obtain ⟨h1, h2, h3⟩ := hrec j hj.le
+  obtain ⟨h1', h2', h3'⟩ := hrec (j + 1) hj
+  obtain ⟨x, hx', hxe⟩ := covW_gapsW hinc' rg G le_rfl
   obtain ⟨y, hy, hye⟩ := entW_gapsW hinc' eP G le_rfl
   rw [hS] at h1' h2'
-  refine ⟨tok, ?_⟩
+  rw [hS, hBs, show c + monoRec * (j + 1) = c + monoRec * j + monoRec by ring, pow_add] at h3'
+  obtain ⟨out, hc, ho⟩ := frame_honest hB hnb hSB h3' hx
   unfold MonoFrameAt
   rw [rec_pow]
   refine ⟨h1, h2, cellsFrom cells (S j) G, gapsW_length, by simp [cellsFrom],
-    monoClaims_honest hlow hκ hL hm hinc' hsk, ?_, ?_, h3, 0, 0, t, ChainR.free hlow.free_eq _ _ _ _ _, ?_⟩
-  · rw [hx, hcG, ← pow_add, hxe]
+    monoClaims_honest hlow hκ hL hm hinc' hsk, cellsCanonical_slice hcan hsk, ?_, ?_, h3, out, hc, ho⟩
+  · rw [hx', hcG, ← pow_add, hxe]
     exact (loadHolds_gpow (by simp only [monoRec, keccakState]; omega)).mp h1'
   · rw [hy, hcE, ← pow_add, hye]
     exact (loadHolds_gpow (by simp only [monoRec, keccakState]; omega)).mp h2'
-  · exact (loadHolds_gpow (by simp only [monoRec, fsToken]; omega)).mp h3'
 
 /-! ## The loops -/
 
 /-- A frame loop's loads, in order: its record's slot and entry, its claims' slots and cells, the next record's
-slot and entry, its record's token, the next record's token. -/
+slot and entry, its record's state, the next record's state. -/
 def mlpLoads (G : ℕ) : List (Tm MlName × ℕ) :=
   [(mlRec, keccakState), (mlRec, keccakState + 1)] ++
     (List.range G).flatMap (fun j => (mlCov (j + 1), j) ::
       (List.range claimCells).map fun c => (mlEnt (j + 1), claimCells * j + c)) ++
-    [(mlRec, monoRec + keccakState), (mlRec, monoRec + keccakState + 1), (mlRec, fsToken),
-      (mlRec, monoRec + fsToken)]
+    [(mlRec, monoRec + keccakState), (mlRec, monoRec + keccakState + 1)] ++
+    (List.range keccakState).map (fun c => (mlRec, c)) ++ (List.range keccakState).map (fun c => (mlRec, monoRec + c))
 
-/-- A frame loop's gap hints: claim `j`'s at value `10 + 7 j`. -/
-def mlpGapPos (G : ℕ) : List (ℕ × MlName) := (List.range G).map fun j => (10 + 7 * j, .gap j)
+/-- A frame loop's gap hints: claim `j`'s at value `cmGap + cmStride j`. -/
+def mlpGapPos (G : ℕ) : List (ℕ × MlName) := (List.range G).map fun j => (cmGap + cmStride * j, .gap j)
 
 /-- The checks of a frame loop's core function `fn` (`G` claims a frame) against its map `m`: a `mul_range`
 helper of unplaced atoms, its loads `mlpLoads G`, its hints the gaps at `mlpGapPos G`. -/
@@ -140,15 +145,16 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
     (hcG : cG = gen ^ G) (hcE : cE = gen ^ (claimCells * G))
     (hiff : ∀ rd k n c mk, coreProgram.Rel rd f [gen ^ k, n, c, mk] [] ↔ ∃ M, k < M ∧ n = gen ^ M ∧
       (∀ j, k < j → j < M → gen ^ j ≠ n) ∧ ∀ j, k ≤ j → j < M → MonoFrameM G nb cG cE rd c mk (gen ^ j))
-    {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} {base : E} {c rg eP L n s0 k M : ℕ} {o : ℕ → ℕ} {cells : List E}
-    (hL : L < 2 ^ 23) (hkM : k < M) (hM : M < 2 ^ 23)
+    (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb)
+    {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout} {base : E} {c rg eP L n s0 b0 M : ℕ} {o : ℕ → ℕ} {cells : List E}
+    (hL : L < 2 ^ 23) (hkM : 0 < M) (hM : M < 2 ^ 23) (hSB : 16 * (claimCells * s0) = rate * b0)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base) ∧
-      MonoRecs rd c rg eP o (fun j => s0 + G * j) M)
-    (hinc : ∀ i < n, mStart o i ≤ o i) (hn : s0 + G * M ≤ n)
-    (hR1 : ∀ q ≤ M, ∀ i < monoRec, RegionL Lin (c + monoRec * q + i))
+      MonoRecs rd c rg eP o cells (fun j => s0 + G * j) (fun j => b0 + nb * j) M)
+    (hinc : ∀ i < n, mStart o i ≤ o i) (hn : s0 + G * M ≤ n) (hx : claimCells * (s0 + G * M) ≤ cells.length)
+    (hcan : CellsCanonical cells n) (hR1 : ∀ q ≤ M, ∀ i < monoRec, RegionL Lin (c + monoRec * q + i))
     (hR2 : ∀ j < n, RegionL Lin (rg + o j)) (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) :
-    CompleteAtDTBR fs cert κ f Lin [gen ^ k, gen ^ M, gen ^ c, base] (Returns [])
-      (fun rd t => t.pops coreProgram rd = gapPops o (s0 + G * k) (G * (M - k))) ((M - k) * fs f + fs (tailKey f)) := by
+    CompleteAtDTBR fs cert κ f Lin [gen ^ 0, gen ^ M, gen ^ c, base] (Returns [])
+      (fun rd t => t.pops coreProgram rd = gapPops o s0 (G * M)) (M * fs f + fs (tailKey f)) := by
   simp only [mlpOk, Bool.and_eq_true, decide_eq_true_eq] at hok
   obtain ⟨⟨⟨⟨⟨hshape, hA⟩, hU⟩, hown⟩, hld⟩, hpop⟩ := hok
   have hbody : ∃ rest, fn.body = loopPre fn ++ rest := by
@@ -161,11 +167,13 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
       exact ⟨_, (splitLoopF_eq hs).1⟩
   obtain ⟨rest, hb⟩ := hbody
   -- frame `j` on the honest memory
-  have hfr : ∀ rd, LowDef κ rd → MemL rd Lin → ∀ j < M, ∃ tok, MonoFrameAt G nb cG cE rd (gen ^ c) base (gen ^ j)
-      (gen ^ (rg + mStart o (s0 + G * j))) (gen ^ (eP + claimCells * mStart o (s0 + G * j))) tok
+  have hfr : ∀ rd, LowDef κ rd → MemL rd Lin → ∀ j < M, ∃ init, MonoFrameAt G nb cG cE rd (gen ^ c) base (gen ^ j)
+      (gen ^ (rg + mStart o (s0 + G * j))) (gen ^ (eP + claimCells * mStart o (s0 + G * j))) init
       (gapsW o (s0 + G * j) G) := fun rd hlow hm j hj =>
-    monoFrame_honest (S := fun j => s0 + G * j) hcG hcE hlow hκ hL (hmem rd hm).1 (hmem rd hm).2 hj
-      (by simp only [Nat.mul_succ]; omega) hinc (by nlinarith)
+    ⟨_, monoFrameAt_honest (S := fun j => s0 + G * j) (B := fun j => b0 + nb * j) hB hnb hcG hcE hlow hκ hL
+      (hmem rd hm).1 (hmem rd hm).2 hj (by simp only [Nat.mul_succ]; omega) (by simp only [Nat.mul_succ]; omega)
+      (frameBlocks_eq hB hSB j) hinc (by nlinarith)
+      (le_trans (Nat.mul_le_mul_left _ (by nlinarith)) hx) hcan⟩
   have hblk : ∀ j < M, LoopBlockInP κ fn Lin j (gen ^ M) [gen ^ c, base] (gapPops o (s0 + G * j) G) := by
     intro j hj rd hlow hm
     obtain ⟨tok, hF⟩ := hfr rd hlow hm j hj
@@ -203,7 +211,7 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
         ⟨_, Da.limb0_gen_pow_mul _ _, hR1 q' hq' i hi⟩
       simp only [mlpLoads, List.mem_append, List.mem_cons, List.mem_flatMap, List.mem_range, List.mem_map,
         List.not_mem_nil, or_false] at he
-      rcases he with ((rfl | rfl) | ⟨i, hi, rfl | ⟨cc, hcc, rfl⟩⟩) | (rfl | rfl | rfl | rfl)
+      rcases he with ((((rfl | rfl) | ⟨i, hi, rfl | ⟨cc, hcc, rfl⟩⟩) | (rfl | rfl)) | ⟨i, hi, rfl⟩) | ⟨i, hi, rfl⟩
       · rw [hrec]; exact hrecR j hj.le _ (by simp only [monoRec, keccakState]; omega)
       · rw [hrec]; exact hrecR j hj.le _ (by simp only [monoRec, keccakState]; omega)
       · have hinc' : ∀ i < G, mStart o (s0 + G * j + i) ≤ o (s0 + G * j + i) := fun i hi => hinc _ (by nlinarith)
@@ -228,25 +236,24 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
         refine ⟨_, Da.limb0_gen_pow_mul _ _, ?_⟩
         rw [show c + monoRec * j + (monoRec + keccakState + 1) = c + monoRec * (j + 1) + (keccakState + 1) by ring]
         exact hR1 _ hj _ (by decide)
-      · rw [hrec]; exact hrecR j hj.le _ (by decide)
+      · rw [hrec]; exact hrecR j hj.le _ (by simp only [monoRec, keccakState] at hi ⊢; omega)
       · rw [hrec]
         refine ⟨_, Da.limb0_gen_pow_mul _ _, ?_⟩
-        rw [show c + monoRec * j + (monoRec + fsToken) = c + monoRec * (j + 1) + fsToken by ring]
-        exact hR1 _ hj _ (by decide)
+        rw [show c + monoRec * j + (monoRec + i) = c + monoRec * (j + 1) + i by ring]
+        exact hR1 _ hj _ (by simp only [monoRec, keccakState] at hi ⊢; omega)
     · rw [blockPops, hpop, spliceS_gaps, gapPops, mlpGapPos, List.map_map]
       refine List.map_congr_left fun i hi => ?_
       rw [List.mem_range] at hi
-      have := hpos (10 + 7 * i, .gap i) (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
+      have := hpos (cmGap + cmStride * i, .gap i) (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
       simp only [Function.comp_apply, this, hg, gapsW_getD hi]
   have h := loopA_completeAtBP fs cert hfind hshape hA hU (κ := κ) (Lin := Lin) (N := gen ^ M)
-    (rest := [gen ^ c, base]) (m := M) rfl (by omega) hblk k hkM
-  exact h.mono le_rfl fun rd t ht => by rw [ht, gapPops_range']
+    (rest := [gen ^ c, base]) (m := M) rfl (by omega) hblk 0 hkM
+  exact h.mono (by rw [Nat.sub_zero]) fun rd t ht => by rw [ht, Nat.sub_zero, gapPops_range', Nat.mul_zero, Nat.add_zero]
 
-/-- **The three frame loops pass their checks.** -/
+/-- **The two frame loops pass their checks.** -/
 theorem mlp_oks :
-    mlpOk claimGroup Fn.«child_claim_list_mono_loop0».core fn_idx% «child_claim_list_mono_loop0» mlpMap0 = true ∧
-    mlpOk claimBig Fn.«child_claim_list_mono_loop1».core fn_idx% «child_claim_list_mono_loop1» mlpMap1 = true ∧
-    mlpOk claimGroup Fn.«child_claim_list_mono_loop2».core fn_idx% «child_claim_list_mono_loop2» mlpMap2 = true := by
+    mlpOk claimBig Fn.«child_claim_list_mono_loop0».core fn_idx% «child_claim_list_mono_loop0» mlpMap0 = true ∧
+    mlpOk claimGroup Fn.«child_claim_list_mono_loop1».core fn_idx% «child_claim_list_mono_loop1» mlpMap1 = true := by
   decide +kernel
 
 theorem mlp_find0 :
@@ -256,10 +263,6 @@ theorem mlp_find0 :
 theorem mlp_find1 :
     coreProgram.find? fn_idx% «child_claim_list_mono_loop1» = some Fn.«child_claim_list_mono_loop1».core :=
   coreProgram_find?_at (j := idx% «child_claim_list_mono_loop1») rfl
-
-theorem mlp_find2 :
-    coreProgram.find? fn_idx% «child_claim_list_mono_loop2» = some Fn.«child_claim_list_mono_loop2».core :=
-  coreProgram_find?_at (j := idx% «child_claim_list_mono_loop2») rfl
 
 end
 end LeanVM.Guest.B1.Digest

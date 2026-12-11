@@ -68,7 +68,7 @@ theorem layRet_all (rd : Reader) : LayRet rd := by
 
 theorem vkCurs_layer : ∀ s < 12, vkCurs.getD s 0 = (vkLayer.getD s (0, 0, 0, 0)).2.2.2 := by decide
 
-theorem vkOpen_eq : CoreMode.vkOpen = 685 := rfl
+theorem vkOpen_eq : CoreMode.vkOpen = val% «verify_keccak» "sp@2~4" := rfl
 
 /-- **`verify_keccak` at an honest instance**: `τ ∈ [9, 28]`, each value `vkE τ` knows the word `g^(vkE τ v)`, step
 `s`'s layer returns its cursor `p + 1 + (s + 1)·(84 + 2(τ - 3))` words into its stream, its opening's last cursor
@@ -138,9 +138,13 @@ theorem vk_layer_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
   have hA := vk_allOk hb
   obtain ⟨-, -, -, h28, h42, -⟩ := vk_exps hA hτ9 hτ28' e2
   have hlay := vk_layers (fun _ _ _ h ↦ Res.KidRel.rel h) (layRet_all _) hA hτ9 hτ28' e2
-  have e240 : σ (.n (val% «verify_keccak» "fs0@2~2")) = word 2 0 := stmtOk_at hA 282 (.atom (.const (.n (val% «verify_keccak» "fs0@2~2")) (word 2 0))) (by decide +kernel)
-  have e241 : σ (.n (val% «verify_keccak» "fs0@2~3")) = σ (.n (val% «verify_keccak» "cursor@1")) * σ (.n (val% «verify_keccak» "fs0@2~2")) :=
-    stmtOk_at hA 283 (.atom (.mul (.n (val% «verify_keccak» "fs0@2~3")) (.n (val% «verify_keccak» "cursor@1")) (.n (val% «verify_keccak» "fs0@2~2")))) (by decide +kernel)
+  have e240 : σ (.n (val% «verify_keccak» "fs0@1~3")) = word 2 0 :=
+    stmtOk_at hA (pos% «verify_keccak» "fs0@1~3") (.atom (.const (.n (val% «verify_keccak» "fs0@1~3")) (word 2 0)))
+      (by decide +kernel)
+  have e241 : σ (.n (val% «verify_keccak» "fs0@1~4")) =
+      σ (.n (val% «verify_keccak» "cursor@1")) * σ (.n (val% «verify_keccak» "fs0@1~3")) :=
+    stmtOk_at hA (pos% «verify_keccak» "fs0@1~4") (.atom (.mul (.n (val% «verify_keccak» "fs0@1~4"))
+      (.n (val% «verify_keccak» "cursor@1")) (.n (val% «verify_keccak» "fs0@1~3")))) (by decide +kernel)
   obtain ⟨h0, hch⟩ := vkLayer_chain
   refine ⟨p, τ, hτ9, hτ28', hroom, h28, h42, fun s hs ↦ ?_⟩
   rcases s with _ | s
@@ -336,14 +340,17 @@ theorem vkL_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv vkL_find
   rw [vkL_body, holdsList_append, holdsList_flat _ vkLA_flat] at hb
   have hA := hb.1
-  have e7 : σ (.n (val% «verify_keccak» "z_vals")) = σ (.n (val% «verify_keccak» "fs0@1")) * σ (.n (val% «verify_keccak» "fs0@1")) := stmtOk_at hA 0 (.atom (.mul (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "fs0@1")) (.n (val% «verify_keccak» "fs0@1")))) (by decide +kernel)
-  have e8 : σ (.n (val% «verify_keccak» "slices")) = σ (.n (val% «verify_keccak» "z_vals")) * σ (.n (val% «verify_keccak» "z_vals")) := stmtOk_at hA 1 (.atom (.mul (.n (val% «verify_keccak» "slices")) (.n (val% «verify_keccak» "z_vals")) (.n (val% «verify_keccak» "z_vals")))) (by decide +kernel)
-  have e9 : σ (.n (val% «verify_keccak» "tabs")) = σ (.n (val% «verify_keccak» "slices")) * σ (.n (val% «verify_keccak» "fs0@1")) := stmtOk_at hA 2 (.atom (.mul (.n (val% «verify_keccak» "tabs")) (.n (val% «verify_keccak» "slices")) (.n (val% «verify_keccak» "fs0@1")))) (by decide +kernel)
-  have e10 : σ (.n (val% «verify_keccak» "stream")) = σ (.n (val% «verify_keccak» "tau_g")) * σ (.n (val% «verify_keccak» "tabs")) :=
-    stmtOk_at hA 3 (.atom (.mul (.n (val% «verify_keccak» "stream")) (.n (val% «verify_keccak» "tau_g")) (.n (val% «verify_keccak» "tabs")))) (by decide +kernel)
-  have l12 : LoadHolds r.rd0 (σ (.n (val% «verify_keccak» "stream"))) 1 (σ (.n (val% «verify_keccak» "pack_g"))) :=
-    stmtOk_at hA 5 (.atom (.load (.n (val% «verify_keccak» "pack_g")) (.n (val% «verify_keccak» "stream")) 1)) (by decide +kernel)
-  rw [show σ (.n (val% «verify_keccak» "stream")) = σ (.n (val% «verify_keccak» "tau_g")) * σ (.n (val% «verify_keccak» "fs0@1")) ^ 5 by rw [e10, e9, e8, e7]; ring] at l12
+  have e7 : σ (.n (val% «verify_keccak_loop0» "rd~0")) = σ (.n (val% «verify_keccak_loop0» "xt")) * σ (.n (val% «verify_keccak_loop0» "xt")) :=
+    stmtOk_at hA 0 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~0")) (.n (val% «verify_keccak_loop0» "xt")) (.n (val% «verify_keccak_loop0» "xt")))) (by decide +kernel)
+  have e8 : σ (.n (val% «verify_keccak_loop0» "rd~1")) = σ (.n (val% «verify_keccak_loop0» "rd~0")) * σ (.n (val% «verify_keccak_loop0» "rd~0")) :=
+    stmtOk_at hA 1 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~1")) (.n (val% «verify_keccak_loop0» "rd~0")) (.n (val% «verify_keccak_loop0» "rd~0")))) (by decide +kernel)
+  have e9 : σ (.n (val% «verify_keccak_loop0» "rd~2")) = σ (.n (val% «verify_keccak_loop0» "rd~1")) * σ (.n (val% «verify_keccak_loop0» "xt")) :=
+    stmtOk_at hA 2 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~2")) (.n (val% «verify_keccak_loop0» "rd~1")) (.n (val% «verify_keccak_loop0» "xt")))) (by decide +kernel)
+  have e10 : σ (.n (val% «verify_keccak_loop0» "rd")) = σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "rd~2")) :=
+    stmtOk_at hA 3 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd")) (.n (val% «verify_keccak_loop0» "rounds")) (.n (val% «verify_keccak_loop0» "rd~2")))) (by decide +kernel)
+  have l12 : LoadHolds r.img.read (σ (.n (val% «verify_keccak_loop0» "rd"))) 1 (σ (.n (val% «verify_keccak_loop0» "cur"))) :=
+    stmtOk_at hA 5 (.atom (.load (.n (val% «verify_keccak_loop0» "cur")) (.n (val% «verify_keccak_loop0» "rd")) 1)) (by decide +kernel)
+  rw [show σ (.n (val% «verify_keccak_loop0» "rd")) = σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "xt")) ^ 5 by rw [e10, e9, e8, e7]; ring] at l12
   exact ⟨a, q, hhd, haD, loadHolds_unique l12 hld, by omega⟩
 
 end

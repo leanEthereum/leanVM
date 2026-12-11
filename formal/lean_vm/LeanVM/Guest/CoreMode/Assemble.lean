@@ -156,7 +156,7 @@ structure CoreFacts (tab : List CoreMode.HcEnt) (Kc : List Mode.Cert) (T : List 
   mainR : Km.code.all (fun i ↦ !isRet i) = true
   mainT : Km.F.sig.term = []
   mainC : CoreMode.hcNone tab Km.F.entry = true
-  mainS : ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none ∧ Cf.frame.tsig.none = true
+  mainS : ∀ Cf ∈ T, Cf.frame.entry = Km.F.entry → Cf.sm Cf.fn.id = none
 
 /-- **The certificates closed**, with their residuals and termination facts and no entry `__jump_tables`'s. -/
 theorem assemble {tab : List CoreMode.HcEnt} {Kc : List Mode.Cert} {T : List CoreMode.CFun} {nzs : List (FnId × V)}
@@ -172,7 +172,7 @@ theorem assemble {tab : List CoreMode.HcEnt} {Kc : List Mode.Cert} {T : List Cor
 each: its core data the deployed guest's, its static facts, its entry, mode signature and `main` flag the core data's,
 its frame interface the core route's at `cf` (agreeing with the table `tab`), its code, its termination facts and its
 residuals. -/
-structure CertE (tab : List CoreMode.HcEnt) (nzs : List (FnId × V)) (ts : Exec.Trie CoreMode.TSig) where
+structure CertE (tab : List CoreMode.HcEnt) (nzs : List (FnId × V)) where
   K : Mode.Cert
   cf : CoreMode.CFun
   ok : CoreMode.CfOk cf
@@ -185,34 +185,30 @@ structure CertE (tab : List CoreMode.HcEnt) (nzs : List (FnId × V)) (ts : Exec.
   fn : FnLink K
   term : TermOk K
   nz : NzOnly nzs K
-  /-- The callees' tokens it reads are the table `ts`. -/
-  ftsigs : cf.frame.tsigs = ts
-  /-- Its own tokens are the table's at its entry. -/
-  tsigE : cf.frame.tsig = CoreMode.tsigOf ts cf.frame.entry
 
 /-- A fact of each certificate of a list of lists of `CertE`s, list by list. -/
-theorem CertE.fa {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {ts : Exec.Trie CoreMode.TSig} {P : Mode.Cert → Prop}
-    {ls : List (List (CertE tab nzs ts))} (h : ∀ l ∈ ls, ∀ e ∈ l, P e.K) : ∀ K ∈ ls.flatten.map (·.K), P K := by
+theorem CertE.fa {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {P : Mode.Cert → Prop}
+    {ls : List (List (CertE tab nzs))} (h : ∀ l ∈ ls, ∀ e ∈ l, P e.K) : ∀ K ∈ ls.flatten.map (·.K), P K := by
   intro K hK
   obtain ⟨e, he, rfl⟩ := List.mem_map.1 hK
   obtain ⟨l, hl, he⟩ := List.mem_flatten.1 he
   exact h l hl e he
 
 /-- A certificate of one of the lists is among the certificates. -/
-theorem CertE.mem {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {ts : Exec.Trie CoreMode.TSig} {ls : List (List (CertE tab nzs ts))}
-    {l : List (CertE tab nzs ts)} (e : CertE tab nzs ts) (hl : l ∈ ls) (he : e ∈ l) : e.K ∈ ls.flatten.map (·.K) :=
+theorem CertE.mem {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {ls : List (List (CertE tab nzs))}
+    {l : List (CertE tab nzs)} (e : CertE tab nzs) (hl : l ∈ ls) (he : e ∈ l) : e.K ∈ ls.flatten.map (·.K) :=
   List.mem_map_of_mem (List.mem_flatten.2 ⟨l, hl, he⟩)
 
 /-- **What the core route's data gives of its certificates** `ls`, list by list: their facts, with
 their callees' signatures, no entry twice and `main` among them. -/
-theorem CoreFacts.of {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {ts : Exec.Trie CoreMode.TSig} {Km : Mode.Cert}
-    (ls : List (List (CertE tab nzs ts)))
+theorem CoreFacts.of {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {Km : Mode.Cert}
+    (ls : List (List (CertE tab nzs)))
     (sigs : ∀ K ∈ ls.flatten.map (·.K), SigsIn (ls.flatten.map (·.K)) K)
     (nzs_ok : ∀ p ∈ nzs, NzVal p.1 p.2) (nodup : nodupB ((ls.flatten.map (·.K)).map (·.F.entry)) 0 = true)
     (main : Km ∈ ls.flatten.map (·.K)) (mainF : Km.F.main = true) (mainR : Km.code.all (fun i ↦ !isRet i) = true)
     (mainT : Km.F.sig.term = []) (mainC : CoreMode.hcNone tab Km.F.entry = true) :
     CoreFacts tab (ls.flatten.map (·.K)) (ls.flatten.map (·.cf)) nzs Km := by
-  have fa {P : Mode.Cert → Prop} (h : ∀ e : CertE tab nzs ts, P e.K) : ∀ K ∈ ls.flatten.map (·.K), P K := by
+  have fa {P : Mode.Cert → Prop} (h : ∀ e : CertE tab nzs, P e.K) : ∀ K ∈ ls.flatten.map (·.K), P K := by
     intro K hK
     obtain ⟨e, -, rfl⟩ := List.mem_map.1 hK
     exact h e
@@ -244,16 +240,15 @@ theorem CoreFacts.of {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {ts : 
       obtain ⟨K', hK'', ht, hG', -⟩ := sigs e.K hK' (t, G) (Exec.Trie.mem_entries hG)
       obtain ⟨e', he', rfl⟩ := List.mem_map.1 hK''
       simp only at ht hG'
-      obtain ⟨j, -, -, -, hx, -, hsm, -⟩ := e.ok
-      obtain ⟨j', hj', hent', hfn', -, -, hsm', -⟩ := e'.ok
+      obtain ⟨j, -, -, -, -, hx, -, hsm, -⟩ := e.ok
+      obtain ⟨j', hj', hent', hfn', -, -, -, hsm', -⟩ := e'.ok
       rw [← hx] at hf
       obtain ⟨-, c, hc, hct, hcg⟩ := CoreMode.ctxOf_callee hf
       have hjc : j' = c := fnOf_entry_inj hj' hc (by rw [hent', e'.entry, ht, hct])
-      refine ⟨e'.cf, ?_, e'.fsig.trans hG', by rw [← hfn', hjc, hcg],
-        ⟨by rw [hsm, hsm'], by rw [e'.tsigE, CoreMode.FFun.tsigAt, e.ftsigs, e'.entry, ht]⟩⟩
+      refine ⟨e'.cf, ?_, e'.fsig.trans hG', by rw [← hfn', hjc, hcg], by rw [hsm, hsm']⟩
       rw [← ht, ← e'.entry]
       exact CoreMode.find_entry hnd (List.mem_map_of_mem he')
-  · -- `main` has no semantic contract and no tokens
+  · -- `main` has no semantic contract
     intro Cf hCf hent
     obtain ⟨e, he, rfl⟩ := List.mem_map.1 hCf
     obtain ⟨eM, heM, rfl⟩ := List.mem_map.1 main

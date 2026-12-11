@@ -9,7 +9,7 @@ import Mathlib.Data.Nat.Notation
 
 Reading a `KECCAK` instruction costs more than its numbers (its flag word is decoded), so a
 program's read is priced by its numbers and its `KECCAK` instructions (`keccakCount`). A `KECCAK`
-is `13` numbers (`thirteen_mul_keccakCount_le`), and the deployed guest has at most `2^17` of them
+is `12` numbers (`twelve_mul_keccakCount_le`), and the deployed guest has at most `140000` of them
 (`keccakCount_guest_le`, the kernel counting the statement's blocks).
 -/
 
@@ -42,25 +42,19 @@ theorem keccakCount_append (l l' : List LeanIsaInstruction) :
     keccakCount (l ++ l') = keccakCount l + keccakCount l' :=
   List.countP_append
 
-/-- A `KECCAK` instruction is `13` numbers. -/
-theorem length_encode_keccak (om : Vector K 6) (r b t o imm : K) (f : KeccakFlags) :
-    (CostMachine.encode (LeanIsaInstruction.keccak om r b t o imm f)).length = 13 := by
-  have hv : (CostMachine.encode om).length = 6 := by
-    rw [CostMachine.encode_vector]
-    simp [List.length_flatMap, List.map_const']
-  simp only [CostMachine.encode_keccak, List.length_cons, CostMachine.encode_prod,
-    List.length_append, hv]
-  rfl
+/-- A `KECCAK` instruction is `12` numbers. -/
+theorem length_encode_keccak (om : Fin 4 → K) (t b c o : K) (x : Fin 2 → K) (f : KeccakFlags) :
+    (CostMachine.encode (LeanIsaInstruction.keccak om t b c o x f)).length = 12 := rfl
 
-/-- At most one `KECCAK` per `13` numbers. -/
-theorem thirteen_mul_keccakCount_le :
-    ∀ l : List LeanIsaInstruction, 13 * keccakCount l ≤ (l.flatMap CostMachine.encode).length
+/-- At most one `KECCAK` per `12` numbers. -/
+theorem twelve_mul_keccakCount_le :
+    ∀ l : List LeanIsaInstruction, 12 * keccakCount l ≤ (l.flatMap CostMachine.encode).length
   | [] => by simp
   | x :: l => by
-    have ih := thirteen_mul_keccakCount_le l
+    have ih := twelve_mul_keccakCount_le l
     rw [keccakCount_cons, keccakCount_singleton, List.flatMap_cons, List.length_append]
     cases x with
-    | keccak om r b t o imm f =>
+    | keccak om t b c o x f =>
       simp only [isKeccak, ↓reduceIte, length_encode_keccak]
       omega
     | _ =>
@@ -125,11 +119,11 @@ theorem blocksA_eq : ∀ (bs : List (List LeanIsaInstruction)) (acc : ℕ),
     show seqN (countA b acc) (blocksA bs) = _
     rw [seqN_eq, blocksA_eq bs, countA_eq, List.flatten_cons, keccakCount_append, Nat.add_assoc]
 
-/-- **The deployed guest's `KECCAK` instructions**: at most `2^17`. -/
+/-- **The deployed guest's `KECCAK` instructions**: at most `140000`. -/
 theorem keccakCount_guest_le :
-    keccakCount (List.ofFn Guest.guestProgram.instructions) ≤ 2 ^ 17 := by
+    keccakCount (List.ofFn Guest.guestProgram.instructions) ≤ 140000 := by
   -- The kernel's walk of one `2048`-instruction block nests past the default depth (`512`).
-  have h : blocksA Guest.Data.blocks 0 ≤ 2 ^ 17 := by
+  have h : blocksA Guest.Data.blocks 0 ≤ 140000 := by
     set_option maxRecDepth 1024 in decide +kernel
   rw [blocksA_eq, Nat.zero_add] at h
   refine Nat.le_trans ?_ h

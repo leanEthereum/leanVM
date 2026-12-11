@@ -81,9 +81,9 @@ theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst}
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node p.2.1 σ bufs kids) :
     ∃ n N i, N < 2 ^ 32 ∧ n ≤ 2 ^ 32 ∧ 1 ≤ n ∧ σ (.n oqNLast) = gen ^ (n - 1) ∧ σ (.n oqN) = gen ^ N ∧
       σ (.n oqX) = gen ^ i ∧ i < N ∧
-      ∀ j < n, Mk r.rdT (σ (.n oqQueries)) j →
-        geCnt r.rdT (σ (.n oqQueries)) n j ≤ oqC p.2.2.2.base * (N - i) →
-        geCnt r.rdT (σ (.n oqQueries)) n j ≤ oqC p.2.2.2.base * (N - (i + 1)) ∨
+      ∀ j < n, Mk r.img.read (σ (.n oqQueries)) j →
+        geCnt r.img.read (σ (.n oqQueries)) n j ≤ oqC p.2.2.2.base * (N - i) →
+        geCnt r.img.read (σ (.n oqQueries)) n j ≤ oqC p.2.2.2.base * (N - (i + 1)) ∨
           σ (.n (if p.2.2.2.base = 1 then 17 else 16)) = σ (.n oqQueries) * gen ^ j ∨
           (p.2.2.2.base = 1 ∧ σ (.n 24) = σ (.n oqQueries) * gen ^ j) := by
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
@@ -98,21 +98,21 @@ theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst}
   have hN32 : N < 2 ^ 32 := by omega
   -- the instance's body, in the program's relation, at a frame map naming its valuation
   obtain ⟨fm, fl, -, -, -, hfl, hpl, htail⟩ := oqFns_all p hp
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfl
-  have hb' : Stmt.HoldsList (coreProgram.Rel r.rdT) r.rdT σ fl.body False (· = rets) :=
+  have hb' : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σ fl.body False (· = rets) :=
     holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) _ id (fun _ h ↦ h) hb
   have hps : fl.params.map σ = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6),
       σ (.n 7), σ (.n 8), σ (.n 9)] := by rw [hpl]; rfl
   -- the body: a flat block, the next call, `ret []`; the own slots
   obtain ⟨A, g, hbody, hFC, hlk, hslA, hslB⟩ : ∃ (A : List Stmt) (g : ℕ), fl.body = A ⧺ oqNextT g p.2.1 ∧
-      FlatC A ∧ (BlockOkC (fun _ _ _ ↦ True) r.rdT σ A →
-        ∃ v, LoadHolds r.rdT (σ (.n oqLinks) * σ (.n oqX) ^ oqC p.2.2.2.base) 0 v) ∧
-      (BlockOkC (fun _ _ _ ↦ True) r.rdT σ A → ∃ s < n,
+      FlatC A ∧ (BlockOkC (fun _ _ _ ↦ True) r.img.read σ A →
+        ∃ v, LoadHolds r.img.read (σ (.n oqLinks) * σ (.n oqX) ^ oqC p.2.2.2.base) 0 v) ∧
+      (BlockOkC (fun _ _ _ ↦ True) r.img.read σ A → ∃ s < n,
         σ (.n (if p.2.2.2.base = 1 then 17 else 16)) = σ (.n oqQueries) * gen ^ s ∧
-        Mk r.rdT (σ (.n oqQueries)) s) ∧
-      (BlockOkC (fun _ _ _ ↦ True) r.rdT σ A → p.2.2.2.base = 1 → ∃ s < n,
-        σ (.n 24) = σ (.n oqQueries) * gen ^ s ∧ Mk r.rdT (σ (.n oqQueries)) s) := by
+        Mk r.img.read (σ (.n oqQueries)) s) ∧
+      (BlockOkC (fun _ _ _ ↦ True) r.img.read σ A → p.2.2.2.base = 1 → ∃ s < n,
+        σ (.n 24) = σ (.n oqQueries) * gen ^ s ∧ Mk r.img.read (σ (.n oqQueries)) s) := by
     rcases hb01 with hb0 | hb1
     · have hne1 : ¬ p.2.2.2.base = 1 := by omega
       have hbody : fl.body = oqLoop0T p.2.2.2.oq p.2.1 := by
@@ -152,19 +152,19 @@ theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst}
     exact hnext.2.2.symm
   subst hrets
   -- the iterations from `i` on, at a frame map naming the instance
-  have hb'' : Stmt.HoldsList (coreProgram.Rel r.rdT) r.rdT σ fl.body False (· = []) := by
+  have hb'' : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σ fl.body False (· = []) := by
     rw [hbody, holdsList_append, holdsList_flatC hFC]
     exact ⟨hA, hnext⟩
   obtain ⟨V, hUV, hV⟩ := Whir.frameMap_at hfl rfl hb''
-  have hc : coreProgram.Rel r.rdT p.2.1 [gen ^ i, gen ^ N, σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5),
+  have hc : coreProgram.Rel r.img.read p.2.1 [gen ^ i, gen ^ N, σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5),
       σ (.n 6), σ (.n 7), σ (.n 8), σ (.n 9)] [] := by
     rw [← hx, ← hNv, ← hps]
     exact (rel_iff_sem hfl _ _).mpr ⟨σ, rfl, hb''⟩
   have hVσ : V p.2.1 [gen ^ i, gen ^ N, σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8),
       σ (.n 9)] [] = σ := by rw [← hx, ← hNv, ← hps]; exact hV
-  obtain ⟨sl, hsl, hinc, hp0, hp1, hbelow⟩ := oq_sub (by omega) r.img rfl r.rdT_free r.rdT_rows hp hUV hi hNo hc hrec
+  obtain ⟨sl, hsl, hinc, hp0, hp1, hbelow⟩ := oq_sub (by omega) r.img rfl hp hUV hi hNo hc hrec
   rw [hVσ] at hp0 hp1
-  have hAC : BlockOkC (fun _ _ _ ↦ True) r.rdT σ A := hA.monoC fun _ _ _ _ ↦ trivial
+  have hAC : BlockOkC (fun _ _ _ ↦ True) r.img.read σ A := hA.monoC fun _ _ _ _ ↦ trivial
   obtain ⟨sa, hsa, ha, hma⟩ := hslA hAC
   refine ⟨n, N, i, hN32, by omega, hn1, hnl, hNv, hx, hi, fun j hj hm hge ↦ ?_⟩
   rcases loop_hR (by
@@ -210,10 +210,10 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
     (hfind : coreProgram.find? p.2.1 = some Cf.fn) (hsm : Cf.sm p.2.1 = some (oqLoopSem p.2.2.2.base p.2.2.2.pd))
     (hsmR : ∀ f ∈ level0RowsFns, Cf.sm f = some l0RowsSem) (hvk : vgK Cf.fn = some (oqLoopVg p))
     (hxpre : ∀ q ∈ Cf.xpre, oqXpre 10 p.2.2.2.pd q = true) (hxpost : ∀ q ∈ Cf.xpost, false = true)
-    (hwo : Cf.H.wordOnly = true) {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
+    {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v)
     (hvg : ∀ vs, vgK Cf.fn = some vs → Cf.H.sig.ghosts = vs.length ∧
       ∀ j v, vs[j]? = some v → σ' (.n (GB + j)) = σ (.n v))
-    (hB : HonB r.img Cf I.fp σ') : SemF Cf r.rd0 σ' := by
+    (hB : HonB r.img Cf I.fp σ') : SemF Cf r.img.read σ' := by
   obtain ⟨n, N, i, hN, hn, hn1, hnl, hNv, hx, hi, hR⟩ := loop_at hr hI hM hQ hp hIt
   obtain ⟨-, hb01, -, -, hpd24⟩ := oqSide_all p hp
   obtain ⟨-, -, -, hvb, -⟩ := oq_rows p hp
@@ -237,7 +237,7 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
     have hbody : Cf.fn.body = oqLoop0T p.2.2.2.oq Cf.fn.id := by
       have h := htail; unfold OqTail at h; rw [hb0] at h; rw [hid]; exact h
     simp only [hne1, ↓reduceIte] at hg0 hg1 hR
-    refine oqLoop0_semF r.img (rd := r.rd0) rfl hpd24 hbody hpl (by rw [hid, hsm, hb0]; rfl) hxpre hxpost' hwo
+    refine oqLoop0_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb0]; rfl) hxpre hxpost'
       (by rw [hgh]; rfl) hg0
       hg1 ⟨es0, vs0, hw0⟩ hB.holds hN hn hn1 hnl' hNv' hx' hi fun j hj hm hge ↦ ?_
     rw [hQ'] at hm hge ⊢
@@ -251,7 +251,7 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
   · have hbody : Cf.fn.body = oqLoop1T p.2.2.2.oq level0RowsFns Cf.fn.id := by
       have h := htail; unfold OqTail at h; rw [hb1] at h; rw [hid]; exact h.1
     simp only [hb1, ↓reduceIte] at hg0 hg1 hR
-    refine oqLoop1_semF r.img (rd := r.rd0) rfl hpd24 hbody hpl (by rw [hid, hsm, hb1]; rfl) hsmR hxpre hxpost'
+    refine oqLoop1_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb1]; rfl) hsmR hxpre hxpost'
       (by rw [hgh]; rfl)
       hg0 hg1 ⟨es0, vs0, hw0⟩ hB.holds hN hn hn1 hnl' hNv' hx' hi fun j hj hm hge ↦ ?_
     rw [hQ'] at hm hge ⊢
@@ -271,7 +271,7 @@ theorem oqMain_semAt {r : Ref} {I : Inst} (hM : OqM r I) {p : FnId × FnId × Fn
     (hsmf : p.2.2.2.base = 1 → Cf.sm p.2.2.1 = some (oqFirstSem p.2.2.2.pd))
     (hxpre : ∀ q ∈ Cf.xpre, false = true) (hxpost : ∀ q ∈ Cf.xpost, false = true)
     {σ' : Val} (hag : ∀ v : V, v.idx < GB → σ' v = σ v) (hB : HonB r.img Cf I.fp σ') :
-    SemF Cf r.rd0 σ' := by
+    SemF Cf r.img.read σ' := by
   obtain ⟨n, N, odd, hNo, hNn, hNv, hodd, hoddv, ⟨hn1, hn11, hnl, hT, -⟩⟩ := (hM _ σ bufs kids hIt p hp).1 rfl
   obtain ⟨-, hb01, -, -, -⟩ := oqSide_all p hp
   obtain ⟨hlm, hfm', hfl, -, -⟩ := oq_rows p hp
@@ -283,7 +283,7 @@ theorem oqMain_semAt {r : Ref} {I : Inst} (hM : OqM r I) {p : FnId × FnId × Fn
   have hag' : ∀ k, k ≤ 24 → σ' (.n k) = σ (.n k) := fun k hk ↦ hag (.n k) (by show k < GB; unfold GB; omega)
   have hnl' : σ' (.n oqMNLast) = gen ^ (n - 1) := (hag' _ (by decide)).trans hnl
   have hNv' : σ' (.n oqMN) = gen ^ N := (hag' _ (by decide)).trans hNv
-  have hT' : (marked r.rd0 (σ' (.n oqMQueries)) n).card ≤ odd + oqC p.2.2.2.base * N := by
+  have hT' : (marked r.img.read (σ' (.n oqMQueries)) n).card ≤ odd + oqC p.2.2.2.base * N := by
     rw [hag' _ (by decide)]; exact hT
   rcases hb01 with hb0 | hb1
   · obtain rfl : odd = 0 := by omega

@@ -265,7 +265,6 @@ private theorem nColGroups_eq : nColGroups = 9 := by decide +kernel
 
 /-- **`colGroupOrder` is `certify_placement`'s honest group order**, as indices. -/
 theorem colGroupOrder_eq_count {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6)
-    (hB : layout.logBytecode = guestLogBytecode)
     (hP : layout.placements = (placementsOf (columnKappas lm guestLogBytecode hs)).1) :
     Hints.colGroupOrder layout = (cpGOrd lm hs).map Hints.count := by
   have hk := columnKappas_length lm guestLogBytecode hs
@@ -276,7 +275,7 @@ theorem colGroupOrder_eq_count {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl 
   have hKs : (cpKs lm hs).length = nCommittedCols := by rw [cpKs_eq hl]; simp
   have hκ : ∀ j < 9, ∀ x, cpC0 j ≤ x → x < cpC0 (j + 1) → (cpKs lm hs).getD x 0 = cpKg lm hs j := by
     intro j hj x h1 h2
-    have hx : x < 82 := lt_of_lt_of_le h2 (cpC0_le j hj)
+    have hx : x < 99 := lt_of_lt_of_le h2 (cpC0_le j hj)
     obtain ⟨e1, e2⟩ := cp_group_const j hj x hx h1 h2
     rw [cpKs_eq hl, List.getD_eq_getElem _ _ (by simpa using hx), List.getElem_map, List.getElem_range]
     simp only [cpKc, cpKg, e1, e2, cpSrc, cpAdj]
@@ -290,8 +289,8 @@ theorem colGroupOrder_eq_count {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl 
   rw [hKs] at h
   simp only [Nat.zero_add, List.map_id'] at h
   dsimp only [Hints.colGroupOrder]
-  rw [hcols, hB, committedCols_length,
-    show Hints.runGroups 0 none ((committedCols nGlobalCols).map (Hints.colKey guestLogBytecode)) = colGroupsH from rfl]
+  rw [hcols, committedCols_length,
+    show Hints.runGroups 0 none ((committedCols nGlobalCols).map Hints.colKey) = colGroupsH from rfl]
   exact congrArg (List.map Hints.count) h
 
 theorem cpGOrd_lt {lm : ℕ} {hs : List ℕ} : ∀ n ∈ cpGOrd lm hs, n < 9 := fun _ hn =>
@@ -299,10 +298,9 @@ theorem cpGOrd_lt {lm : ℕ} {hs : List ℕ} : ∀ n ∈ cpGOrd lm hs, n < 9 := 
 
 /-- **`colGroupOrder` is `certify_placement`'s honest group order.** -/
 theorem colGroupOrder_eq {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6)
-    (hB : layout.logBytecode = guestLogBytecode)
     (hP : layout.placements = (placementsOf (columnKappas lm guestLogBytecode hs)).1) :
     Hints.colGroupOrder layout = (cpGOrd lm hs).map (gen ^ ·) := by
-  rw [colGroupOrder_eq_count hl hB hP, map_count_eq_gen fun n hn => by have := cpGOrd_lt n hn; omega]
+  rw [colGroupOrder_eq_count hl hP, map_count_eq_gen fun n hn => by have := cpGOrd_lt n hn; omega]
 
 end
 end LeanVM.Guest.B1.VerifySub

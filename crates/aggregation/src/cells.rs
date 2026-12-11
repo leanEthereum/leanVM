@@ -15,11 +15,7 @@ pub(super) fn pack_16_bytes(bytes: &[u8]) -> F128 {
 /// The lanes of `bytes` padded as Keccak-256 pads them, little endian, then a zero lane: a cell from the last lane on
 /// reads it as its high lane.
 pub(super) fn padded_lanes(bytes: &[u8]) -> Vec<u64> {
-    let len = keccak256::permutations(bytes.len()) * keccak256::RATE;
-    let mut padded = bytes.to_vec();
-    padded.resize(len + 8, 0);
-    padded[bytes.len()] ^= keccak256::PAD_FIRST;
-    padded[len - 1] ^= keccak256::PAD_LAST;
+    let padded: Vec<u8> = keccak256::pad(bytes).chain([0; 8]).collect();
     let lanes = padded.as_chunks::<8>().0.iter();
     lanes.map(|lane| u64::from_le_bytes(*lane)).collect()
 }

@@ -290,9 +290,8 @@ theorem gls_calls {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hn : n < 2 ^ 30) {rd 
       simp only [← pow_add]; congr 1; omega] at this
     rwa [show j % 4 = j - 4 * n by omega, show j / 4 = n by omega]
 
-/-- **Every layer below `4n + r` is a step of two levels**, on a table's reader. -/
+/-- **Every layer below `4n + r` is a step of two levels.** -/
 theorem gls_lyB {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hn : 4 * n + r < 2 ^ 30) {rd : Reader}
-    (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30)
     {layers rounds pts gmu tabs stream : E} {rets : List E}
     (h : coreProgram.Rel rd (glsName o) [layers, rounds, pts, gen ^ n, gen ^ r, gen ^ (2 - o), gmu,
       tabs, stream] rets) :
@@ -302,7 +301,7 @@ theorem gls_lyB {o n r : ℕ} (ho : o < 2) (hr : r < 4) (hn : 4 * n + r < 2 ^ 30
   obtain ⟨m, p, hp, rfl⟩ : ∃ m p, p < 4 ∧ j = 4 * m + p :=
     ⟨j / 4, j % 4, Nat.mod_lt _ (by omega), by omega⟩
   rw [show (4 * m + p) % 4 = p by omega, show (4 * m + p) / 4 = m by omega] at hL
-  exact gl_layer hp ho hf hrows (by omega) hL
+  exact gl_layer hp ho (by omega) hL
 
 end
 end LeanVM.Guest.B1.Tables

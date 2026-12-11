@@ -15,7 +15,7 @@ import LeanVM.Guest.Value.Tower
 /-!
 # `main`: claims, digests and cells
 
-* `claims_bytes`: the claims of `2n` cells, two a claim (`digestOfCells`), hash as the cells' bytes;
+* `claims_bytes`: the claims of `5n` cells, five a claim, hash as the cells' bytes;
 * `cellAt_eq_memAt`, `readCells_eq_memRun`: `main`'s memory reads are the digest family's.
 -/
 
@@ -39,27 +39,27 @@ theorem readCells_eq_memRun : readCells = memRun := rfl
 
 /-! ## The claim lists -/
 
-/-- **The claims of `2n` cells**, two a claim (`digestOfCells`), hash as the cells' bytes. -/
-theorem claims_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 2 * n →
-    ((List.range n).map fun s => digestOfCells (cells.getD (2 * s) 0) (cells.getD (2 * s + 1) 0)).flatMap
-      digestBytes = cellsBytes cells := by
+/-- **The claims of `5n` cells**, five a claim, hash as the cells' bytes. -/
+theorem claims_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 5 * n →
+    ((List.range n).map fun s ↦ (Vector.ofFn fun i : Fin 5 ↦ cells.getD (5 * s + i) 0 : Claim)).flatMap
+      Node.cellBytes = cellsBytes cells := by
   intro cells n
   induction n generalizing cells with
-  | zero => intro h; simp_all
+  | zero => intro h; simp_all [cellsBytes]
   | succ n ih =>
     intro h
-    obtain ⟨a, b, rest, rfl⟩ : ∃ a b rest, cells = a :: b :: rest := by
+    obtain ⟨a, b, c, d, e, rest, rfl⟩ : ∃ a b c d e rest, cells = a :: b :: c :: d :: e :: rest := by
       match cells, h with
-      | a :: b :: rest, _ => exact ⟨a, b, rest, rfl⟩
-    have hs : ((fun s => digestOfCells ((a :: b :: rest).getD (2 * s) 0)
-        ((a :: b :: rest).getD (2 * s + 1) 0)) ∘ Nat.succ) =
-        fun s => digestOfCells (rest.getD (2 * s) 0) (rest.getD (2 * s + 1) 0) := by
+      | a :: b :: c :: d :: e :: rest, _ => exact ⟨a, b, c, d, e, rest, rfl⟩
+    have hs : ((fun s ↦ (Vector.ofFn fun i : Fin 5 ↦ (a :: b :: c :: d :: e :: rest).getD (5 * s + i) 0 :
+        Claim)) ∘ Nat.succ) = fun s ↦ Vector.ofFn fun i : Fin 5 ↦ rest.getD (5 * s + i) 0 := by
       funext s
-      simp only [Function.comp, show 2 * (s + 1) = 2 * s + 1 + 1 by omega, List.getD_cons_succ]
+      simp only [Function.comp, show ∀ i : ℕ, 5 * (s + 1) + i = 5 * s + i + 1 + 1 + 1 + 1 + 1 by omega,
+        List.getD_cons_succ]
     rw [List.range_succ_eq_map, List.map_cons, List.flatMap_cons, List.map_map, hs,
       ih rest (by simp at h; omega)]
-    simp [digestBytes_ofCells, cellsBytes]
-
+    simp [Node.cellBytes, cellsBytes, LeanVM.Guest.Value.Keccak.cellBytes, List.ofFn_succ, Vector.toList_ofFn,
+      E.toBytes]
 
 end
 end LeanVM.Guest.B1.Main

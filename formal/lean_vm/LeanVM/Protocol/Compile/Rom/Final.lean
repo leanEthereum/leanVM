@@ -24,15 +24,14 @@ namespace LeanVM.Protocol.Compile.Rom
 (`Fail`), that reading agrees with the compiled verifier's run: these are the facts the
 final inequality (below) uses.
 
-* `Known σ P ℓ u inf`: the state `u` is the output of a permutation entry of `ℓ`, and every
-  prefix of `ℓ` past that entry decodes its capacity as `inf`; if `inf` is in the middle of a
-  commitment, the lanes the entry's input adds end with the root's first half (`HalfOk`). Once a
-  capacity is decoded its decoding is fixed (`known_of_set`): only an entry whose output has that
-  capacity could change it, and the capacities of outputs are distinct.
-* `duplex_read`: if the state `u` is `Known` and the log answers the permutation input
-  `xorState u (blockOf ps)` of the waiting scalars `ps`, the decoder reads that entry with `u`'s
-  decoding, consuming `ps` (the lanes the input adds to `u`, the first output with its capacity):
-  its record is among the log's records, and the output's decoding is `Known`.
+* `Known σ P ℓ c inf`: the capacity `c` is the capacity of the output of a permutation entry of
+  `ℓ`, and every prefix of `ℓ` past that entry decodes it as `inf`; if `inf` is in the middle of
+  a commitment, the entry's input ends with the root's first half (`HalfOk`). Once a capacity is
+  decoded its decoding is fixed (`known_of_set`): only an entry whose output has that capacity
+  could change it, and the capacities of outputs are distinct.
+* `duplex_read`: if the state's capacity `c` is `Known` and the log answers the permutation input
+  `duplexOf c ps` of the waiting scalars `ps`, the decoder reads that entry with `c`'s decoding,
+  consuming `ps`: its record is among the log's records, and the output's decoding is `Known`.
   The entry comes after the state's (`lt_of_cap`); it is not a seed, whose input has the zero
   capacity; and the commitments its scalars complete read the word extracted from the hash
   entries before it, which is the word extracted from the whole log, every root it absorbs
@@ -88,25 +87,24 @@ theorem kinds_mem_of_take (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) 
 
 /-! ### Known states -/
 
-/-- A decoding in the middle of a commitment was set by an entry, read after the entries `ℓ`, whose
-input `s` adds lanes ending with the root's first half. -/
-def HalfOk (ℓ : Log) (s : KeccakState) (inf : Info) : Prop :=
-  ∀ ht w r k x₀, inf.2 = .half ht w r k x₀ →
-    ∃ b, blockIn ℓ s = some b ∧ slotE b 3 = x₀ ∧ slotTag b 3 = 1
+/-- A decoding in the middle of a commitment was set by an entry whose input ends with the
+root's first half. -/
+def HalfOk (s : KeccakState) (inf : Info) : Prop :=
+  ∀ ht w r k x₀, inf.2 = .half ht w r k x₀ → slotE s 3 = x₀ ∧ slotTag s 3 = 1
 
-/-- The state `u` is the output of the permutation entry `m` of `ℓ`, and every prefix of `ℓ` past
-that entry decodes its capacity as `inf`. -/
-def Known (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (u : KeccakState) (inf : Info) :
+/-- The capacity `c` is the capacity of the output of the permutation entry `m` of `ℓ`, and every
+prefix of `ℓ` past that entry decodes it as `inf`. -/
+def Known (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (c : Fin 9 → UInt64) (inf : Info) :
     Prop :=
-  ∃ (m : ℕ) (hm : m < ℓ.length) (s : KeccakState), ℓ[m] = .inr (s, u) ∧
-    HalfOk (ℓ.take m) s inf ∧ ∀ j, m < j → j ≤ ℓ.length → (decode σ P (ℓ.take j)).info (capOf u) = some inf
+  ∃ (m : ℕ) (hm : m < ℓ.length) (s u : KeccakState), ℓ[m] = .inr (s, u) ∧ capOf u = c ∧
+    HalfOk s inf ∧ ∀ j, m < j → j ≤ ℓ.length → (decode σ P (ℓ.take j)).info c = some inf
 
 /-- **Decodings are stable without failure.** -/
 theorem known_of_set {ℓ : Log} (hf : ¬ Fail σ ℓ) {m : ℕ} (hm : m < ℓ.length) {s u : KeccakState}
-    (hem : ℓ[m] = .inr (s, u)) {inf : Info} (hh : HalfOk (ℓ.take m) s inf)
+    (hem : ℓ[m] = .inr (s, u)) {inf : Info} (hh : HalfOk s inf)
     (h : (decode σ P (ℓ.take (m + 1))).info (capOf u) = some inf) :
-    Known σ P ℓ u inf := by
-  refine ⟨m, hm, s, hem, hh, fun j hj hjl ↦ ?_⟩
+    Known σ P ℓ (capOf u) inf := by
+  refine ⟨m, hm, s, u, hem, rfl, hh, fun j hj hjl ↦ ?_⟩
   induction j, hj using Nat.le_induction with
   | base => exact h
   | succ j hmj ih =>
@@ -175,10 +173,10 @@ theorem consume_done_half {W : Digest256 → ℕ → ℕ → Word} :
         · simpa using hl
     · cases hc
 
-/-- Every decoding in the middle of a commitment comes from an input whose lanes added end with
-the root's first half. -/
+/-- Every decoding in the middle of a commitment comes from an input whose last slot is the
+root's first half. -/
 theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : KeccakState) {inf : Info}
-    (h : (stepF σ P ℓ δ t).2 u = some inf) : HalfOk ℓ t inf := by
+    (h : (stepF σ P ℓ δ t).2 u = some inf) : HalfOk t inf := by
   intro ht w r k x₀ hinf
   obtain ⟨hh, hpos⟩ := inf
   simp only at hinf
@@ -188,8 +186,8 @@ theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : KeccakState) {inf : Info}
   · unfold rootStep at h
     split at h <;> simp at h
   · split at h
-    · rename_i h0 pos0 bb _ hbb
-      generalize hc : consume (extract (lookH ℓ)) h0 pos0 (parsePending bb) = c at h
+    · rename_i h0 pos0 _
+      generalize hc : consume (extract (lookH ℓ)) h0 pos0 (parsePending t) = c at h
       rcases c with ⟨h1, ⟨p1⟩ | ⟨ht1, w1, r1, k1, x1⟩⟩ | ⟨h1, b, k1, n⟩ | _
       · simp only [decodeAt] at h
         split at h
@@ -205,14 +203,14 @@ theorem halfOk_stepF (ℓ : Log) (δ : Dec) (t u : KeccakState) {inf : Info}
           obtain ⟨-, -, -, -, -, rfl⟩ := h
           rcases consume_done_half _ _ _ hc with h0 | hl
           · rw [h0] at hlen; simp at hlen
-          · have h3 : 3 < (parsePending bb).length := by omega
+          · have h3 : 3 < (parsePending t).length := by omega
             obtain ⟨he, htg⟩ := slot_of_parsePending h3
-            have hlast : (parsePending bb)[3] = (x1, 1) := by
+            have hlast : (parsePending t)[3] = (x1, 1) := by
               rw [List.getLast?_eq_getElem?, hlen] at hl
-              have hl' : (parsePending bb)[3]? = some (x1, 1) := by simpa using hl
+              have hl' : (parsePending t)[3]? = some (x1, 1) := by simpa using hl
               exact Option.some.inj ((List.getElem?_eq_getElem h3).symm.trans hl')
             rw [hlast] at he htg
-            refine ⟨bb, hbb, he, ?_⟩
+            refine ⟨he, ?_⟩
             apply UInt64.toNat_inj.mp
             simpa using htg
         · simp at h
@@ -304,23 +302,23 @@ theorem mem_rootsList {l : List (E × ℕ)} {r : Digest256} (hr : r ∈ rootsLis
         exact ⟨i + 1, by simpa using hi, h1, h2, h3⟩
 
 /-- The roots a permutation input completes are roots it absorbs (`RootOf`): adjacent waiting
-scalars, and, in the middle of a commitment, the first half in the last slot of the lanes added
-by the input that produced the state. -/
-theorem rootOf_of_mem_rootsList {ℓ' : Log} {t : KeccakState} {ps : List (E × ℕ)}
-    (hv : ValidPending ps) (hb : blockIn ℓ' t = some (blockOf ps)) {pos : Pos}
-    (hpre : ∀ ht w r k x₀, pos = .half ht w r k x₀ → ∃ s', predIn ℓ' t = some s' ∧
-      ∃ b', blockIn ℓ' s' = some b' ∧ slotE b' 3 = x₀ ∧ slotTag b' 3 = 1)
-    {r : Digest256} (hr : r ∈ rootsList (prePos pos ++ ps)) : RootOf ℓ' t r := by
-  have htag : ∀ i (hi : i < ps.length), ps[i].2 = 1 → slotTag (blockOf ps) i = 1 := by
+scalars, and, in the middle of a commitment, the first half in the last slot of the input that
+produced the state. -/
+theorem rootOf_of_mem_rootsList {ℓ' : Log} {c : Fin 9 → UInt64} {ps : List (E × ℕ)}
+    (hv : ValidPending ps) {pos : Pos}
+    (hpre : ∀ ht w r k x₀, pos = .half ht w r k x₀ → ∃ s', predIn ℓ' (duplexOf c ps) = some s' ∧
+      slotE s' 3 = x₀ ∧ slotTag s' 3 = 1)
+    {r : Digest256} (hr : r ∈ rootsList (prePos pos ++ ps)) : RootOf ℓ' (duplexOf c ps) r := by
+  have htag : ∀ i (hi : i < ps.length), ps[i].2 = 1 → slotTag (duplexOf c ps) i = 1 := by
     intro i hi h1
-    rw [slotTag_blockOf ps (by have := hv.1; omega)]
+    rw [slotTag_duplexOf c ps (by have := hv.1; omega)]
     simp [hi, h1]
-  have hslot : ∀ i (hi : i < ps.length), slotE (blockOf ps) i = ps[i].1 := fun i hi ↦
-    slotE_blockOf ps hi (by have := hv.1; omega)
+  have hslot : ∀ i (hi : i < ps.length), slotE (duplexOf c ps) i = ps[i].1 := fun i hi ↦
+    slotE_duplexOf c ps hi (by have := hv.1; omega)
   have hpair : ∀ i (hi : i + 1 < ps.length), ps[i].2 = 1 → ps[i + 1].2 = 1 →
-      digestFromHalves (ps[i].1, ps[i + 1].1) = r → RootOf ℓ' t r := by
+      digestFromHalves (ps[i].1, ps[i + 1].1) = r → RootOf ℓ' (duplexOf c ps) r := by
     intro i hi h1 h2 h3
-    refine Or.inl ⟨blockOf ps, hb, i, by have := hv.1; omega, ?_⟩
+    refine Or.inl ⟨i, by have := hv.1; omega, ?_⟩
     simp only [pairRoot, htag i (by omega) h1, htag (i + 1) hi h2, and_self, ↓reduceIte,
       hslot i (by omega), hslot (i + 1) hi]
     exact congrArg some h3
@@ -331,11 +329,11 @@ theorem rootOf_of_mem_rootsList {ℓ' : Log} {t : KeccakState} {ps : List (E × 
     simp only [prePos, List.singleton_append, List.length_cons] at hi h1 h2 h3
     cases i with
     | zero =>
-      obtain ⟨s', hs', b', hb', hx, ht3⟩ := hpre ht w r' k x₀ rfl
+      obtain ⟨s', hs', hx, ht3⟩ := hpre ht w r' k x₀ rfl
       simp only [List.getElem_cons_zero, List.getElem_cons_succ] at h1 h2 h3
       right
       have hp0 : 0 < ps.length := by omega
-      rw [straddleRoot, hs', Option.bind_some, hb', Option.bind_some, hb, Option.bind_some]
+      rw [straddleRoot, hs', Option.bind_some]
       simp only [ht3, htag 0 hp0 h2, and_self, ↓reduceIte, hx, hslot 0 hp0]
       exact congrArg some h3
     | succ i =>
@@ -344,11 +342,13 @@ theorem rootOf_of_mem_rootsList {ℓ' : Log} {t : KeccakState} {ps : List (E × 
 
 /-! ### Reading a permutation -/
 
-/-- The first permutation entry of a prefix past the entry `m` with the capacity of `m`'s output
-is `m`. -/
-theorem find_cap_take {ℓ : Log} (hf : ¬ Fail σ ℓ) {m j : ℕ} (hm : m < ℓ.length) (hmj : m < j)
+/-- The predecessor of a permutation input is the input of the entry that produced its state. -/
+theorem predIn_take {ℓ : Log} (hf : ¬ Fail σ ℓ) {m j : ℕ} (hm : m < ℓ.length) (hmj : m < j)
     {s u t : KeccakState} (hem : ℓ[m] = .inr (s, u)) (hc : capOf t = capOf u) :
-    (rightOf (ℓ.take j)).find? (fun e ↦ decide (capOf e.2 = capOf t)) = some (s, u) := by
+    predIn (ℓ.take j) t = some s := by
+  unfold predIn
+  refine Option.map_eq_some_iff.mpr ⟨(s, u), ?_, rfl⟩
+  -- the first entry with that capacity among the permutation entries of the prefix
   have hsplit : ℓ.take j = ℓ.take m ++ [ℓ[m]] ++ (ℓ.drop (m + 1)).take (j - m - 1) := by
     rw [← List.take_succ_eq_append_getElem hm, ← List.take_add]
     congr 1; omega
@@ -368,83 +368,60 @@ theorem find_cap_take {ℓ : Log} (hf : ¬ Fail σ ℓ) {m j : ℕ} (hm : m < �
   rw [hnone]
   simp [hc]
 
-/-- The predecessor of a permutation input is the input of the entry that produced its state. -/
-theorem predIn_take {ℓ : Log} (hf : ¬ Fail σ ℓ) {m j : ℕ} (hm : m < ℓ.length) (hmj : m < j)
-    {s u t : KeccakState} (hem : ℓ[m] = .inr (s, u)) (hc : capOf t = capOf u) :
-    predIn (ℓ.take j) t = some s := by
-  unfold predIn
-  rw [find_cap_take hf hm hmj hem hc]
-  rfl
-
-/-- The lanes a permutation input adds are read off the state the entry `m` produced. -/
-theorem blockIn_take {ℓ : Log} (hf : ¬ Fail σ ℓ) {m j : ℕ} (hm : m < ℓ.length) (hmj : m < j)
-    {s u t : KeccakState} (hem : ℓ[m] = .inr (s, u)) (hc : capOf t = capOf u) :
-    blockIn (ℓ.take j) t = some (xorState t u) := by
-  unfold blockIn
-  rw [find_cap_take hf hm hmj hem hc]
-  rfl
-
-/-- **A permutation from a known state is read at its entry.** If the state `u` is known at
-`(h₀, pos₀)` and the log answers the permutation input of `u` with the valid waiting scalars `ps`,
-the entry is read by consuming `ps` from `(h₀, pos₀)`, with the words of the whole log: its record
-is among the log's records, and the output's decoding is known. -/
-theorem duplex_read {ℓ : Log} (hf : ¬ Fail σ ℓ) {u : KeccakState} {h₀ : List Ev} {pos₀ : Pos}
-    (hk : Known σ P ℓ u (h₀, pos₀)) {ps : List (E × ℕ)} (hv : ValidPending ps) {v : KeccakState}
-    (hl : lookF ℓ (xorState u (blockOf ps)) = some v) :
+/-- **A permutation from a known state is read at its entry.** If the state's capacity `c` is
+known at `(h₀, pos₀)` and the log answers the permutation input of the valid waiting scalars
+`ps`, the entry is read by consuming `ps` from `(h₀, pos₀)`, with the words of the whole log:
+its record is among the log's records, and the output's decoding is known. -/
+theorem duplex_read {ℓ : Log} (hf : ¬ Fail σ ℓ) {c : Fin 9 → UInt64} {h₀ : List Ev} {pos₀ : Pos}
+    (hk : Known σ P ℓ c (h₀, pos₀)) {ps : List (E × ℕ)} (hv : ValidPending ps) {v : KeccakState}
+    (hl : lookF ℓ (duplexOf c ps) = some v) :
     ((decodeAt (consume (extract (lookH ℓ)) h₀ pos₀ ps) ps).1, v) ∈ (decode σ P ℓ).kinds ∧
       ∀ inf, (decodeAt (consume (extract (lookH ℓ)) h₀ pos₀ ps) ps).2 v = some inf →
-        Known σ P ℓ v inf := by
-  obtain ⟨m, hm, s, hem, hhalf, hall⟩ := hk
-  set t := xorState u (blockOf ps) with ht
-  have hct : capOf t = capOf u := capOf_xorState_blockOf u hv.1
+        Known σ P ℓ (capOf v) inf := by
+  obtain ⟨m, hm, s, u, hem, hcu, hhalf, hall⟩ := hk
   obtain ⟨j, hj, hej, hn⟩ := (lookF_eq_some_iff ℓ _ v).mp hl
-  have hmj : m < j := lt_of_cap hf hm hj hem hej hct
-  have hinfo : (decode σ P (ℓ.take j)).info (capOf u) = some (h₀, pos₀) := hall j hmj hj.le
-  have hb : blockIn (ℓ.take j) t = some (blockOf ps) := by
-    rw [blockIn_take hf hm hmj hem hct, ht, xorState_xorState_self]
+  have hmj : m < j := lt_of_cap hf hm hj hem hej (by rw [capOf_duplexOf, hcu])
+  have hinfo : (decode σ P (ℓ.take j)).info c = some (h₀, pos₀) := hall j hmj hj.le
   have hfj := not_fail_take hf j
   -- not a seed: a seed's input has the zero capacity
-  have hroot : rootAt σ (ℓ.take j) t = none := by
+  have hroot : rootAt σ (ℓ.take j) (duplexOf c ps) = none := by
     unfold rootAt
     split
     · rename_i hex
       exfalso
       obtain ⟨x, ds, -, hfin⟩ := hex
       have h0 := σ.cap0 x ds
-      rw [hfin, hct] at h0
-      exact fCap_ne_zero hf hm hem h0
+      rw [hfin, capOf_duplexOf] at h0
+      exact fCap_ne_zero hf hm hem (hcu.trans h0)
     · rfl
   -- the words the entry's commitments read are the whole log's
   have hW : ∀ r ∈ rootsList (prePos pos₀ ++ ps), ∀ ht w,
       extract (lookH (ℓ.take j)) r ht w = extract (lookH ℓ) r ht w := by
     intro r hr ht w
     refine extract_take_eq hf (fun i hi x hei ↦ lt_of_rootOf hf hi hj hei hej ?_) ht w
-    refine rootOf_of_mem_rootsList hv hb (fun ht' w' r' k' x₀ hpos ↦ ?_) hr
-    refine ⟨s, predIn_take hf hm hmj hem hct, ?_⟩
-    obtain ⟨b', hb', hx⟩ := hhalf ht' w' r' k' x₀ (by rw [hpos])
-    exact ⟨b', blockIn_take_mono hmj.le hb', hx⟩
-  have hstep : stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) t =
+    refine rootOf_of_mem_rootsList hv (fun ht' w' r' k' x₀ hpos ↦ ?_) hr
+    refine ⟨s, predIn_take hf hm hmj hem (by rw [capOf_duplexOf, hcu]), ?_⟩
+    exact hhalf ht' w' r' k' x₀ (by rw [hpos])
+  have hstep : stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) (duplexOf c ps) =
       decodeAt (consume (extract (lookH ℓ)) h₀ pos₀ ps) ps := by
     unfold stepF
-    rw [hroot]
+    rw [hroot, capOf_duplexOf, hinfo, parsePending_duplexOf c hv]
     simp only
-    rw [hct, hinfo, hb]
-    simp only
-    rw [parsePending_blockOf hv, consume_congr ps h₀ pos₀ hW]
+    rw [consume_congr ps h₀ pos₀ hW]
   have hdec := decode_take_succ σ P ℓ hj
   rw [hej] at hdec
   refine ⟨?_, fun inf hi ↦ ?_⟩
   · refine kinds_mem_of_take σ P ℓ (j + 1) ?_
     rw [hdec]
     show _ ∈ (decode σ P (ℓ.take j)).kinds ++
-      [((stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) t).1, v)]
+      [((stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) (duplexOf c ps)).1, v)]
     rw [hstep]
     exact List.mem_append_right _ (List.mem_singleton_self _)
-  · have hi' : (stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) t).2 v = some inf := by
+  · have hi' : (stepF σ P (ℓ.take j) (decode σ P (ℓ.take j)) (duplexOf c ps)).2 v = some inf := by
       rw [hstep]; exact hi
     refine known_of_set hf hj hej (halfOk_stepF _ _ _ _ hi') ?_
     rw [hdec]
-    show setInfo _ (capOf v) ((stepF σ P _ _ t).2 v) (capOf v) = some inf
+    show setInfo _ (capOf v) ((stepF σ P _ _ (duplexOf c ps)).2 v) (capOf v) = some inf
     rw [hi', setInfo_self]
 
 /-! ### The seed -/
@@ -496,7 +473,7 @@ and `s₀`'s decoding is known. -/
 theorem seed_known {ℓ : Log} (hf : ¬ Fail σ ℓ) {x : X} {s₀ : KeccakState}
     (hs : (σ.seed x).run (lookH ℓ) (lookF ℓ) = some s₀) (hr : RootOk P (σ.root x)) :
     (Shape.st (σ.root x) (nodeAt P (σ.root x)) none, s₀) ∈ (decode σ P ℓ).kinds ∧
-      Known σ P ℓ s₀ (σ.root x, .node (nodeAt P (σ.root x))) := by
+      Known σ P ℓ (capOf s₀) (σ.root x, .node (nodeAt P (σ.root x))) := by
   obtain ⟨ds, hans, hF⟩ := seedRun_option hs
   obtain ⟨j, hj, hej, -⟩ := (lookF_eq_some_iff ℓ _ s₀).mp hF
   have hans' := seed_order hf hans hj hej
@@ -780,7 +757,7 @@ whole log's words, reaches `(h₁, p₁)`, from which openings reach the run's `
 def SpInv (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (sp : Sponge) (h : List Ev) (p :
     VerifierProgram Bool) :
     Prop :=
-  ValidPending sp.pending ∧ sp.ground = none ∧ ∃ h₀ pos₀ h₁ p₁, Known σ P ℓ sp.state (h₀, pos₀) ∧
+  ValidPending sp.pending ∧ sp.ground = none ∧ ∃ h₀ pos₀ h₁ p₁, Known σ P ℓ (capOf sp.state) (h₀, pos₀) ∧
     consume (extract (lookH ℓ)) h₀ pos₀ sp.pending = .done h₁ (.node p₁) ∧ QSteps h₁ p₁ h p
 
 theorem SpInv.snoc {ℓ : Log} {sp : Sponge} {h : List Ev} {i : ℕ} {ps : List ℕ}
@@ -794,13 +771,13 @@ theorem SpInv.snoc {ℓ : Log} {sp : Sponge} {h : List Ev} {i : ℕ} {ps : List 
 keeps the state known, a forced permutation being read by the decoder, and the waiting scalars
 consume as before, then the new one. -/
 theorem absorb_step {ℓ : Log} (hf : ¬ Fail σ ℓ) {sp : Sponge} {h₀ h₁ : List Ev} {pos₀ pos₁ : Pos}
-    (hk : Known σ P ℓ sp.state (h₀, pos₀)) (hv : ValidPending sp.pending)
+    (hk : Known σ P ℓ (capOf sp.state) (h₀, pos₀)) (hv : ValidPending sp.pending)
     (hc : consume (extract (lookH ℓ)) h₀ pos₀ sp.pending = .done h₁ pos₁)
     (habs : ∀ p₁, pos₁ = .node p₁ → ∃ h' q, settle h₁ p₁ = some (h', q) ∧ Absorbs q)
     {x : E} {tag : ℕ} (htag : tag = 1 ∨ tag = 4) {sp' : Sponge}
     (ha : Compile.absorb (m := Option) (lookF ℓ) sp x tag = some sp') :
     ValidPending sp'.pending ∧ sp'.pending ≠ [] ∧ sp'.ground = sp.ground ∧
-      ∃ h₀' pos₀', Known σ P ℓ sp'.state (h₀', pos₀') ∧
+      ∃ h₀' pos₀', Known σ P ℓ (capOf sp'.state) (h₀', pos₀') ∧
         consume (extract (lookH ℓ)) h₀' pos₀' sp'.pending =
           consume (extract (lookH ℓ)) h₁ pos₁ [(x, tag)] := by
   rw [absorb_option] at ha
@@ -843,7 +820,7 @@ waiting: after the openings, at the squeeze that returns that challenge. -/
 def GroundKnown (σ : Seeds X) (P : VerifierProgram Bool) (ℓ : Log) (u : KeccakState)
     (h : List Ev) (p : VerifierProgram Bool) : Prop :=
   ∀ h₁ k, settle h p = some (h₁, .sample k) →
-    Known σ P ℓ u (h₁ ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u)))
+    Known σ P ℓ (capOf u) (h₁ ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u)))
 
 /-! ### Following a group -/
 
@@ -889,7 +866,7 @@ theorem follow (hf : ¬ Fail σ ℓ) :
     have hsq : settle h₀ p₁ = some (h, .sample k) := by
       rw [settle_eq_of_qsteps hq]; rfl
     obtain ⟨-, hkn⟩ := duplex_read hf hk (ps := []) ⟨by simp, by simp⟩ hu
-    have hk' : Known σ P ℓ u
+    have hk' : Known σ P ℓ (capOf u)
         (h ++ [Ev.sample (challengeOf u)], .node (k (challengeOf u))) :=
       hkn _ (by simp [consume, decodeAt, hsq])
     have hr' := VerifierProgram.Reachable.sample (challengeOf u) hr ha
@@ -900,7 +877,7 @@ theorem follow (hf : ¬ Fail σ ℓ) :
         ⟨⟨by simp, by simp⟩, rfl, _, _, _, _, hk', rfl, .refl _ _⟩ hx
     refine ⟨p_e, s_e, h_e, ?_, hx', hR', hre, hae, hse, hm,
       (List.prefix_append _ _).trans hp, ?_, hst⟩
-    · have hsqIn : sqIn s.sponge.state = xorState s.sponge.state (blockOf []) := rfl
+    · have hsqIn : sqIn s.sponge.state = duplexOf (capOf s.sponge.state) [] := rfl
       simp only [gv, hsqIn, hu]
       exact hg
     · exact noBnd_trans (noBnd_append_single (not_boundary_append_sample h _)) hnb hp
@@ -935,7 +912,7 @@ theorem walk (hf : ¬ Fail σ ℓ) {h : List Ev} {p : VerifierProgram Bool} {h�
     : Pos} :
     ∀ (p' : VerifierProgram Bool) (s : VerifierProgramState) (h' : List Ev) {s_f :
         VerifierProgramState} {hist : List Ev},
-      Known σ P ℓ s.sponge.state (h₀, pos₀) → ValidPending s.sponge.pending →
+      Known σ P ℓ (capOf s.sponge.state) (h₀, pos₀) → ValidPending s.sponge.pending →
       s.sponge.ground = none → s.sponge.pending ≠ [] →
       consume (extract (lookH ℓ)) h₀ pos₀ s.sponge.pending = .done h (.node p) →
       QSteps h p h' p' →
@@ -1095,7 +1072,7 @@ grind's record. -/
 def BInv {G : List Ev → Prop} (C : CertG P G) (ℓ : Log) (s : VerifierProgramState) (h : List Ev)
     (p : VerifierProgram Bool) : Prop :=
   (s.sponge.ground = none ∧ ValidPending s.sponge.pending ∧
-    (∃ h₀ pos₀, Known σ P ℓ s.sponge.state (h₀, pos₀) ∧
+    (∃ h₀ pos₀, Known σ P ℓ (capOf s.sponge.state) (h₀, pos₀) ∧
       consume (extract (lookH ℓ)) h₀ pos₀ s.sponge.pending = .done h (.node p)) ∧
     Carried (σ := σ) C ℓ s h p) ∨
   (s.sponge.pending = [] ∧ s.sponge.ground = some (challengeOf s.sponge.state) ∧

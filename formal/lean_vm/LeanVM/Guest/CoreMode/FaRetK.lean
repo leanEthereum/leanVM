@@ -194,7 +194,7 @@ code's chunks by the kernel's step (`FK.passK`, `retRunC_eq`). -/
 def isRetJ (ins : OffsetInstruction) : Bool :=
   OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ false) (fun _ _ _ ↦ false)
     (fun _ _ _ ↦ false) (fun _ _ _ _ ↦ false) (fun _ od of ↦ Nat.beq od 0 && Nat.beq of 1)
-    (fun _ _ _ _ _ _ _ _ _ _ _ _ ↦ false)
+    (fun _ _ _ _ _ _ _ _ _ _ _ ↦ false)
 
 /-- The state at offset `i` that `retSt` reads, from the live path and pending groups before it. -/
 noncomputable def retStAt (Fn : FFun) (i : ℕ) (cur : Option FSt) (pend : FPend) : Option FSt :=
@@ -270,23 +270,22 @@ theorem retRunF_spec (Fn : FFun) (P : FSt → Bool) : ∀ (code : List OffsetIns
 
 /-- `retPassF` for the kernel, at `P = (Bits.sub N ·.w)`: the frame walk's step `FK.passK`, the stores and oracle as
 bits `sb`, `ob`. -/
-noncomputable def retPassK (Fn : FFun) (sb stb ob otb N : ℕ) (ins : OffsetInstruction) (run : FK.FRun) : FK.FRun :=
-  fun i c cur pend ↦ Bool.rec (motive := fun _ ↦ FK.FRes) (FK.passK Fn sb stb ob otb ins run i c cur pend)
+noncomputable def retPassK (Fn : FFun) (sb ob N : ℕ) (ins : OffsetInstruction) (run : FK.FRun) : FK.FRun :=
+  fun i c cur pend ↦ Bool.rec (motive := fun _ ↦ FK.FRes) (FK.passK Fn sb ob ins run i c cur pend)
     (Option.casesOn (motive := fun _ ↦ FK.FRes) (retStAt Fn i cur pend) none fun A ↦
-      Bool.rec (motive := fun _ ↦ FK.FRes) none (FK.passK Fn sb stb ob otb ins run i c cur pend) (Bits.sub N A.w))
+      Bool.rec (motive := fun _ ↦ FK.FRes) none (FK.passK Fn sb ob ins run i c cur pend) (Bits.sub N A.w))
     (isRetJ ins)
 
 /-- **`retRunF` over the code's chunks, for the kernel.** -/
-noncomputable def retRunC (Fn : FFun) (sb stb ob otb N : ℕ) (C : List (List OffsetInstruction)) : FK.FRun :=
+noncomputable def retRunC (Fn : FFun) (sb ob N : ℕ) (C : List (List OffsetInstruction)) : FK.FRun :=
   List.rec (motive := fun _ ↦ FK.FRun) FK.endK
-    (fun ch _ rest ↦ List.rec (motive := fun _ ↦ FK.FRun) rest (fun ins _ run ↦ retPassK Fn sb stb ob otb N ins run) ch) C
+    (fun ch _ rest ↦ List.rec (motive := fun _ ↦ FK.FRun) rest (fun ins _ run ↦ retPassK Fn sb ob N ins run) ch) C
 
-theorem retPassK_eq (Fn : FFun) (sb stb ob otb N : ℕ) (hS : ∀ j, FK.bhas sb j = has Fn.S j) (hST : ∀ j, FK.bhas stb j = has Fn.ST j)
-    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, FK.bhas otb j = Bits.has Fn.OTb j) (ins : OffsetInstruction) (run : FK.FRun) :
-    retPassK Fn sb stb ob otb N ins run = retPassF Fn (fun A ↦ Bits.sub N A.w) ins run := by
+theorem retPassK_eq (Fn : FFun) (sb ob N : ℕ) (hS : ∀ j, FK.bhas sb j = has Fn.S j)
+    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j) (ins : OffsetInstruction) (run : FK.FRun) :
+    retPassK Fn sb ob N ins run = retPassF Fn (fun A ↦ Bits.sub N A.w) ins run := by
   funext i c cur pend
-  simp only [retPassK, retPassF, retStOk, FK.passK_eq Fn sb stb ob otb ins run i c cur pend hS hST hO hOT]
+  simp only [retPassK, retPassF, retStOk, FK.passK_eq Fn sb ob ins run i c cur pend hS hO]
   cases isRetJ ins
   · rfl
   · rcases retStAt Fn i cur pend with _ | A
@@ -302,26 +301,24 @@ theorem retRec_append (step : OffsetInstruction → FK.FRun → FK.FRun) (run : 
   | [], _ => rfl
   | ins :: l₁, l₂ => congrArg (step ins) (retRec_append step run l₁ l₂)
 
-theorem retRecK_eq (Fn : FFun) (sb stb ob otb N : ℕ) (hS : ∀ j, FK.bhas sb j = has Fn.S j) (hST : ∀ j, FK.bhas stb j = has Fn.ST j)
-    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, FK.bhas otb j = Bits.has Fn.OTb j) (run : FK.FRun) : ∀ ch : List OffsetInstruction,
-    List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ retPassK Fn sb stb ob otb N ins r) ch =
+theorem retRecK_eq (Fn : FFun) (sb ob N : ℕ) (hS : ∀ j, FK.bhas sb j = has Fn.S j)
+    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j) (run : FK.FRun) : ∀ ch : List OffsetInstruction,
+    List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ retPassK Fn sb ob N ins r) ch =
       List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ retPassF Fn (fun A ↦ Bits.sub N A.w) ins r) ch
   | [] => rfl
   | ins :: ch => by
-    show retPassK Fn sb stb ob otb N ins _ = retPassF Fn _ ins _
-    rw [retRecK_eq Fn sb stb ob otb N hS hST hO hOT run ch, retPassK_eq Fn sb stb ob otb N hS hST hO hOT]
+    show retPassK Fn sb ob N ins _ = retPassF Fn _ ins _
+    rw [retRecK_eq Fn sb ob N hS hO run ch, retPassK_eq Fn sb ob N hS hO]
 
-theorem retRunC_eq (Fn : FFun) (sb stb ob otb N : ℕ) (hS : ∀ j, FK.bhas sb j = has Fn.S j) (hST : ∀ j, FK.bhas stb j = has Fn.ST j)
-    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, FK.bhas otb j = Bits.has Fn.OTb j) :
-    ∀ C : List (List OffsetInstruction), retRunC Fn sb stb ob otb N C = retRunF Fn (fun A ↦ Bits.sub N A.w) C.flatten
+theorem retRunC_eq (Fn : FFun) (sb ob N : ℕ) (hS : ∀ j, FK.bhas sb j = has Fn.S j)
+    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j) :
+    ∀ C : List (List OffsetInstruction), retRunC Fn sb ob N C = retRunF Fn (fun A ↦ Bits.sub N A.w) C.flatten
   | [] => rfl
   | ch :: C => by
-    show List.rec (motive := fun _ ↦ FK.FRun) (retRunC Fn sb stb ob otb N C) (fun ins _ run ↦ retPassK Fn sb stb ob otb N ins run) ch =
+    show List.rec (motive := fun _ ↦ FK.FRun) (retRunC Fn sb ob N C) (fun ins _ run ↦ retPassK Fn sb ob N ins run) ch =
       List.rec (motive := fun _ ↦ FK.FRun) FK.endK (fun ins _ run ↦ retPassF Fn (fun A ↦ Bits.sub N A.w) ins run)
         (ch ++ C.flatten)
-    rw [retRec_append, retRecK_eq Fn sb stb ob otb N hS hST hO hOT, retRunC_eq Fn sb stb ob otb N hS hST hO hOT C]
+    rw [retRec_append, retRecK_eq Fn sb ob N hS hO, retRunC_eq Fn sb ob N hS hO C]
     rfl
 
 /-! ## The check -/
@@ -353,7 +350,7 @@ the code's chunks `C`, each return's state with the cells `needL` lists written.
 noncomputable def faRetK (Cf : CFun) (C : List (List OffsetInstruction)) : Bool :=
   !faNeedK Cf || FK.andK (Mode.pcsIncrK Cf.frame.hints)
     (FK.natF (FK.ofNatsR (needL Cf.X Cf.fn.body Cf.H.fas)) fun N ↦
-      (retRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR (Bits.keys Cf.frame.ST)) (FK.ofNatsR Cf.frame.Ol) (FK.ofNatsR Cf.frame.OTl) N C 0 Cf.frame.hints
+      (retRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol) N C 0 Cf.frame.hints
         (some (entryF Cf.frame)) []).isSome)
 
 /-- `faRetOk` from a walk of the code checking the cells `needL` lists at each return. -/
@@ -391,7 +388,7 @@ theorem faRetOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (h : faRetK
   simp only [hf, Bool.not_true, Bool.false_or, FK.andK_eq, FK.natF_eq, Bool.and_eq_true,
     Option.isSome_iff_exists] at h
   obtain ⟨hd, r, hr⟩ := h
-  rw [retRunC_eq Cf.frame _ _ _ _ _ (bhas_keys _) (bhas_keys _) (FK.oracleBits _) (FK.tokBits _), FK.ofNatsR_eq] at hr
+  rw [retRunC_eq Cf.frame _ _ _ (bhas_keys _) (FK.oracleBits _), FK.ofNatsR_eq] at hr
   exact faRetOk_of_run (Mode.pcsIncr_of_K hd) hr
 
 /-! ## The residual divisors, one walk
@@ -442,45 +439,43 @@ theorem qRunF_spec (Fn : FFun) (Q : ℕ → Option FSt → FPend → Bool) : ∀
       exact hS
 
 /-- `qPassF` for the kernel: the frame walk's step `FK.passK`, the stores and oracle as bits `sb`, `ob`. -/
-noncomputable def qPassK (Fn : FFun) (sb stb ob otb : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (ins : OffsetInstruction)
+noncomputable def qPassK (Fn : FFun) (sb ob : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (ins : OffsetInstruction)
     (run : FK.FRun) : FK.FRun :=
-  fun i c cur pend ↦ Bool.rec (motive := fun _ ↦ FK.FRes) none (FK.passK Fn sb stb ob otb ins run i c cur pend) (Q i cur pend)
+  fun i c cur pend ↦ Bool.rec (motive := fun _ ↦ FK.FRes) none (FK.passK Fn sb ob ins run i c cur pend) (Q i cur pend)
 
 /-- **`qRunF` over the code's chunks, for the kernel.** -/
-noncomputable def qRunC (Fn : FFun) (sb stb ob otb : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (C : List (List OffsetInstruction)) :
+noncomputable def qRunC (Fn : FFun) (sb ob : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (C : List (List OffsetInstruction)) :
     FK.FRun :=
   List.rec (motive := fun _ ↦ FK.FRun) FK.endK
-    (fun ch _ rest ↦ List.rec (motive := fun _ ↦ FK.FRun) rest (fun ins _ run ↦ qPassK Fn sb stb ob otb Q ins run) ch) C
+    (fun ch _ rest ↦ List.rec (motive := fun _ ↦ FK.FRun) rest (fun ins _ run ↦ qPassK Fn sb ob Q ins run) ch) C
 
-theorem qRecK_eq (Fn : FFun) (sb stb ob otb : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (hS : ∀ j, FK.bhas sb j = has Fn.S j) (hST : ∀ j, FK.bhas stb j = has Fn.ST j)
-    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, FK.bhas otb j = Bits.has Fn.OTb j) (run : FK.FRun) : ∀ ch : List OffsetInstruction,
-    List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ qPassK Fn sb stb ob otb Q ins r) ch =
+theorem qRecK_eq (Fn : FFun) (sb ob : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (hS : ∀ j, FK.bhas sb j = has Fn.S j)
+    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j) (run : FK.FRun) : ∀ ch : List OffsetInstruction,
+    List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ qPassK Fn sb ob Q ins r) ch =
       List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ qPassF Fn Q ins r) ch
   | [] => rfl
   | ins :: ch => by
-    show qPassK Fn sb stb ob otb Q ins _ = qPassF Fn Q ins _
-    rw [qRecK_eq Fn sb stb ob otb Q hS hST hO hOT run ch]
+    show qPassK Fn sb ob Q ins _ = qPassF Fn Q ins _
+    rw [qRecK_eq Fn sb ob Q hS hO run ch]
     funext i c cur pend
-    simp only [qPassK, qPassF, FK.passK_eq Fn sb stb ob otb ins _ i c cur pend hS hST hO hOT]
+    simp only [qPassK, qPassF, FK.passK_eq Fn sb ob ins _ i c cur pend hS hO]
     cases Q i cur pend <;> rfl
 
-theorem qRunC_eq (Fn : FFun) (sb stb ob otb : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (hS : ∀ j, FK.bhas sb j = has Fn.S j) (hST : ∀ j, FK.bhas stb j = has Fn.ST j)
-    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, FK.bhas otb j = Bits.has Fn.OTb j) :
-    ∀ C : List (List OffsetInstruction), qRunC Fn sb stb ob otb Q C = qRunF Fn Q C.flatten
+theorem qRunC_eq (Fn : FFun) (sb ob : ℕ) (Q : ℕ → Option FSt → FPend → Bool) (hS : ∀ j, FK.bhas sb j = has Fn.S j)
+    (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j) :
+    ∀ C : List (List OffsetInstruction), qRunC Fn sb ob Q C = qRunF Fn Q C.flatten
   | [] => rfl
   | ch :: C => by
-    show List.rec (motive := fun _ ↦ FK.FRun) (qRunC Fn sb stb ob otb Q C) (fun ins _ run ↦ qPassK Fn sb stb ob otb Q ins run) ch =
+    show List.rec (motive := fun _ ↦ FK.FRun) (qRunC Fn sb ob Q C) (fun ins _ run ↦ qPassK Fn sb ob Q ins run) ch =
       List.rec (motive := fun _ ↦ FK.FRun) FK.endK (fun ins _ run ↦ qPassF Fn Q ins run) (ch ++ C.flatten)
-    rw [retRec_append, qRecK_eq Fn sb stb ob otb Q hS hST hO hOT, qRunC_eq Fn sb stb ob otb Q hS hST hO hOT C]
+    rw [retRec_append, qRecK_eq Fn sb ob Q hS hO, qRunC_eq Fn sb ob Q hS hO C]
     rfl
 
 /-- **`nzrOk` for the kernel** (`nzrOk_of_K`): the frame walk over the code's chunks `C`, each offset's residual
 divisors checked against its state as the walk passes it. -/
 noncomputable def nzrOkK (Cf : CFun) (res : Exec.Trie (List Mode.Res)) (C : List (List OffsetInstruction)) : Bool :=
   FK.andK (Mode.pcsIncrK Cf.frame.hints)
-    (qRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR (Bits.keys Cf.frame.ST)) (FK.ofNatsR Cf.frame.Ol) (FK.ofNatsR Cf.frame.OTl) (nzrQ Cf.frame res) C 0
+    (qRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol) (nzrQ Cf.frame res) C 0
       Cf.frame.hints (some (entryF Cf.frame)) []).isSome
 
 /-- `nzrOk` from a walk of the code checking each offset's residual divisors. -/
@@ -511,7 +506,7 @@ theorem nzrOk_of_K {Cf : CFun} {res : Exec.Trie (List Mode.Res)} {C : List (List
   unfold nzrOkK at h
   simp only [FK.andK_eq, Bool.and_eq_true, Option.isSome_iff_exists] at h
   obtain ⟨hd, r, hr⟩ := h
-  rw [qRunC_eq Cf.frame _ _ _ _ _ (bhas_keys _) (bhas_keys _) (FK.oracleBits _) (FK.tokBits _)] at hr
+  rw [qRunC_eq Cf.frame _ _ _ (bhas_keys _) (FK.oracleBits _)] at hr
   exact nzrOk_of_run (Mode.pcsIncr_of_K hd) hr
 
 /-! ## The frame runs' cells at a loop's tail call, one walk -/
@@ -551,7 +546,7 @@ written. -/
 noncomputable def faTailK (Cf : CFun) (C : List (List OffsetInstruction)) : Bool :=
   !faTail Cf || FK.andK (Nat.ble 2 Cf.frame.len) (FK.andK (Mode.pcsIncrK Cf.frame.hints)
     (FK.natF (FK.ofNatsR (runCells Cf.X Cf.fn.body)) fun N ↦ FK.natF (Nat.sub Cf.frame.len 2) fun t ↦
-      (qRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR (Bits.keys Cf.frame.ST)) (FK.ofNatsR Cf.frame.Ol) (FK.ofNatsR Cf.frame.OTl) (tailQ Cf.frame t N) C 0
+      (qRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol) (tailQ Cf.frame t N) C 0
         Cf.frame.hints (some (entryF Cf.frame)) []).isSome))
 
 theorem faTailOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (hlen : Cf.frame.len = C.flatten.length)
@@ -563,9 +558,144 @@ theorem faTailOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (hlen : Cf
     Option.isSome_iff_exists] at h
   obtain ⟨h2, hd, r, hr⟩ := h
   rw [hlen] at h2 hr
-  rw [qRunC_eq Cf.frame _ _ _ _ _ (bhas_keys _) (bhas_keys _) (FK.oracleBits _) (FK.tokBits _), FK.ofNatsR_eq] at hr
+  rw [qRunC_eq Cf.frame _ _ _ (bhas_keys _) (FK.oracleBits _), FK.ofNatsR_eq] at hr
   exact faTailOk_of_run (Mode.pcsIncr_of_K hd) h2 hr
 
+
+/-! ## The frame run cells at calls
+
+`faCallOk` asks, at each `JUMP` through a call site's callee frame cell and at a loop helper's tail call, the walk's
+state there to have the frame run cells at the call written (`facOffs`), a walk of the body for each. `facOffsF`
+lists them from the body's frame runs (`faRuns`, by pointer number and first cell) gathered once. -/
+
+/-- A statement's frame run, by its pointer's number and its first value's cell: a `frameAddr (V.n kp) (r :: rs)`. -/
+noncomputable def faRunAt (X : Bridge.AlignCtx) : Stmt → List (ℕ × ℕ)
+  | .atom (.frameAddr p (r :: _)) => bif p.path.isEmpty && Nat.beq p.tag 0 then [(p.idx, X.locAt r.idx)] else []
+  | _ => []
+
+/-- The body's frame runs (`faRunAt`). -/
+noncomputable def faRuns (X : Bridge.AlignCtx) (body : List Stmt) : List (ℕ × ℕ) :=
+  stmtsFold (fun s acc ↦ faRunAt X s ++ acc) body []
+
+/-- `facOffs` from the body's frame runs `R`. -/
+def facOffsF (R : List (ℕ × ℕ)) (fac : List (List ℕ × ℕ × ℕ)) (ks : List ℕ) : List ℕ :=
+  fac.flatMap fun q ↦ bif q.1 == ks then
+    R.filterMap (fun x ↦ bif Nat.beq x.1 q.2.1 then some (x.2 + q.2.2) else none) else []
+
+theorem mem_foldr_app {α : Type} {f : Stmt → List α} {o : α} : ∀ {l : List Stmt},
+    o ∈ l.foldr (fun s acc ↦ f s ++ acc) [] → ∃ s ∈ l, o ∈ f s
+  | [], h => by simp at h
+  | t :: l, h => by
+    rw [List.foldr_cons, List.mem_append] at h
+    rcases h with h | h
+    · exact ⟨t, List.mem_cons_self, h⟩
+    · obtain ⟨s, hs, ho⟩ := mem_foldr_app h
+      exact ⟨s, List.mem_cons_of_mem _ hs, ho⟩
+
+theorem foldr_app_mem {α : Type} {f : Stmt → List α} {o : α} {s : Stmt} (ho : o ∈ f s) : ∀ {l : List Stmt},
+    s ∈ l → o ∈ l.foldr (fun s acc ↦ f s ++ acc) []
+  | t :: l, h => by
+    rw [List.foldr_cons, List.mem_append]
+    rcases List.mem_cons.mp h with rfl | h
+    · exact .inl ho
+    · exact .inr (foldr_app_mem ho h)
+
+theorem mem_facOffsF {X : Bridge.AlignCtx} {body : List Stmt} {fac : List (List ℕ × ℕ × ℕ)} {ks : List ℕ} {o : ℕ}
+    (h : o ∈ facOffs X body fac ks) : o ∈ facOffsF (faRuns X body) fac ks := by
+  rw [facOffs, stmtsFold_eq] at h
+  obtain ⟨s, hs, ho⟩ := mem_foldr_app h
+  cases s with
+  | atom a =>
+    cases a with
+    | frameAddr p run =>
+      cases run with
+      | nil => simp [facAt] at ho
+      | cons r rs =>
+        obtain ⟨q, hq', rfl⟩ := List.mem_map.mp ho
+        obtain ⟨hq, hc⟩ := List.mem_filter.mp hq'
+        simp only [Bool.and_eq_true, beq_iff_eq, Nat.beq_eq, List.isEmpty_iff] at hc
+        obtain ⟨⟨⟨hk, hpath⟩, htag⟩, hidx⟩ := hc
+        have hrun : (p.idx, X.locAt r.idx) ∈ faRuns X body := by
+          rw [faRuns, stmtsFold_eq]
+          exact foldr_app_mem (by simp [faRunAt, hpath, htag]) hs
+        refine List.mem_flatMap.mpr ⟨q, hq, ?_⟩
+        rw [hk, beq_self_eq_true, Bool.cond_true]
+        exact List.mem_filterMap.mpr ⟨(p.idx, X.locAt r.idx), hrun, by simp [hidx]⟩
+    | _ => simp [facAt] at ho
+  | _ => simp [facAt] at ho
+
+/-- `farOffs` from the body's frame runs `R`. -/
+noncomputable def farOffsF (X : Bridge.AlignCtx) (R : List (ℕ × ℕ)) (far : List (ℕ × ℕ × ℕ)) (o : ℕ) : List ℕ :=
+  far.flatMap fun q ↦ bif Nat.beq (X.locAt q.1) o then
+    R.filterMap (fun x ↦ bif Nat.beq x.1 q.2.1 then some (x.2 + q.2.2) else none) else []
+
+theorem mem_farOffsF {X : Bridge.AlignCtx} {body : List Stmt} {far : List (ℕ × ℕ × ℕ)} {o' o : ℕ}
+    (h : o ∈ farOffs X body far o') : o ∈ farOffsF X (faRuns X body) far o' := by
+  rw [farOffs, stmtsFold_eq] at h
+  obtain ⟨s, hs, ho⟩ := mem_foldr_app h
+  cases s with
+  | atom a =>
+    cases a with
+    | frameAddr p run =>
+      cases run with
+      | nil => simp [farAt] at ho
+      | cons r rs =>
+        obtain ⟨q, hq', rfl⟩ := List.mem_map.mp ho
+        obtain ⟨hq, hc⟩ := List.mem_filter.mp hq'
+        simp only [Bool.and_eq_true, Nat.beq_eq, List.isEmpty_iff] at hc
+        obtain ⟨⟨⟨hk, hpath⟩, htag⟩, hidx⟩ := hc
+        have hrun : (p.idx, X.locAt r.idx) ∈ faRuns X body := by
+          rw [faRuns, stmtsFold_eq]
+          exact foldr_app_mem (by simp [faRunAt, hpath, htag]) hs
+        refine List.mem_flatMap.mpr ⟨q, hq, ?_⟩
+        rw [hk, Nat.beq_refl, Bool.cond_true]
+        exact List.mem_filterMap.mpr ⟨(p.idx, X.locAt r.idx), hrun, by simp [hidx]⟩
+    | _ => simp [farAt] at ho
+  | _ => simp [farAt] at ho
+
+/-- At offset `i`, the walk's state has the frame offsets `os` written. -/
+noncomputable def offsQ (Fn : FFun) (os : List ℕ) (i : ℕ) (cur : Option FSt) (pend : FPend) : Bool :=
+  os.isEmpty || retStOk Fn (fun A ↦ Bits.sub (FK.ofNatsR os) A.w) i cur pend
+
+/-- **Offset `i`'s frame run cells at calls and reads**: at a `JUMP` through a call site's callee frame cell, its
+values', at a loop helper's tail call `t` (`lp`), the tail call's values' `tks`, and at a `DEREF` of mode `cell`, the
+reads' into its frame cell (`faCallOk`'s check of an offset). -/
+noncomputable def callQ (Fn : FFun) (X : Bridge.AlignCtx) (R : List (ℕ × ℕ)) (fac : List (List ℕ × ℕ × ℕ))
+    (far : List (ℕ × ℕ × ℕ)) (lp : Bool) (tks : List ℕ) (t : ℕ) (i : ℕ) (ins : OffsetInstruction) (cur : Option FSt)
+    (pend : FPend) : Bool :=
+  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ ↦ true)
+    (fun _ _ o m ↦ DerefMode.casesOn (motive := fun _ ↦ Bool) m (offsQ Fn (farOffsF X R far o) i cur pend) true true)
+    (fun _ _ q ↦ (match Check.getF X.sites q with
+      | some st => offsQ Fn (facOffsF R fac st.args) i cur pend
+      | none => true) && (!(lp && Nat.beq i t) || offsQ Fn (facOffsF R fac tks) i cur pend))
+    (fun _ _ _ _ _ _ _ _ _ _ _ ↦ true)
+
+/-- `offsW` from `offsQ` at the walk's state before offset `i`, its offsets `os` among the checked `os'`. -/
+theorem offsW_of_Q {Cf : CFun} {code : List OffsetInstruction} {i : ℕ} {S : Option FSt × FPend}
+    (hpre : preF Cf.frame code i = some S) {os os' : List ℕ} (hsub : ∀ o ∈ os, o ∈ os')
+    (h : offsQ Cf.frame os' i S.1 S.2 = true) : offsW Cf code i os = true := by
+  unfold offsW
+  cases he : os.isEmpty
+  swap
+  · rfl
+  rw [Bool.false_or, retSt_eq, hpre, Option.bind_some]
+  obtain ⟨o, ho⟩ : ∃ o, o ∈ os := by
+    cases hl : os with
+    | nil => rw [hl] at he; cases he
+    | cons o _ => exact ⟨o, List.mem_cons_self⟩
+  have hF : os'.isEmpty = false := by
+    cases hl : os' with
+    | nil => have := hsub o ho; rw [hl] at this; cases this
+    | cons _ _ => rfl
+  rw [offsQ, hF, Bool.false_or, retStOk] at h
+  rcases hA : retStAt Cf.frame i S.1 S.2 with _ | A
+  · rw [hA] at h; exact absurd h (by simp)
+  · rw [hA] at h
+    change Bits.sub (FK.ofNatsR _) A.w = true at h
+    rw [FK.ofNatsR_eq] at h
+    show os.all A.hasW = true
+    exact List.all_eq_true.mpr fun o ho ↦ Bits.has_of_sub h (FK.has_ofNats_of_mem (hsub o ho))
 
 /-! ## The frame walk and the core route's checks, one walk
 
@@ -606,47 +736,136 @@ theorem qiRunF_imp (Fn : FFun) (Q : ℕ → OffsetInstruction → Option FSt →
     exact qiRunF_imp Fn Q step hstep code (i + 1) _ p.1 p.2 r hr
 
 /-- `qiPassF` for the kernel: the frame walk's step `FK.passK`, the stores and oracle as bits `sb`, `ob`. -/
-noncomputable def qiPassK (Fn : FFun) (sb stb ob otb : ℕ) (Q : ℕ → OffsetInstruction → Option FSt → FPend → Bool)
+noncomputable def qiPassK (Fn : FFun) (sb ob : ℕ) (Q : ℕ → OffsetInstruction → Option FSt → FPend → Bool)
     (ins : OffsetInstruction) (run : FK.FRun) : FK.FRun :=
-  fun i c cur pend ↦ Bool.rec (motive := fun _ ↦ FK.FRes) none (FK.passK Fn sb stb ob otb ins run i c cur pend) (Q i ins cur pend)
+  fun i c cur pend ↦ Bool.rec (motive := fun _ ↦ FK.FRes) none (FK.passK Fn sb ob ins run i c cur pend) (Q i ins cur pend)
 
 /-- **`qiRunF` over the code's chunks, for the kernel.** -/
-noncomputable def qiRunC (Fn : FFun) (sb stb ob otb : ℕ) (Q : ℕ → OffsetInstruction → Option FSt → FPend → Bool)
+noncomputable def qiRunC (Fn : FFun) (sb ob : ℕ) (Q : ℕ → OffsetInstruction → Option FSt → FPend → Bool)
     (C : List (List OffsetInstruction)) : FK.FRun :=
   List.rec (motive := fun _ ↦ FK.FRun) FK.endK
-    (fun ch _ rest ↦ List.rec (motive := fun _ ↦ FK.FRun) rest (fun ins _ run ↦ qiPassK Fn sb stb ob otb Q ins run) ch) C
+    (fun ch _ rest ↦ List.rec (motive := fun _ ↦ FK.FRun) rest (fun ins _ run ↦ qiPassK Fn sb ob Q ins run) ch) C
 
-theorem qiRecK_eq (Fn : FFun) (sb stb ob otb : ℕ) (Q : ℕ → OffsetInstruction → Option FSt → FPend → Bool)
-    (hS : ∀ j, FK.bhas sb j = has Fn.S j) (hST : ∀ j, FK.bhas stb j = has Fn.ST j) (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, FK.bhas otb j = Bits.has Fn.OTb j) (run : FK.FRun) :
+theorem qiRecK_eq (Fn : FFun) (sb ob : ℕ) (Q : ℕ → OffsetInstruction → Option FSt → FPend → Bool)
+    (hS : ∀ j, FK.bhas sb j = has Fn.S j) (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j) (run : FK.FRun) :
     ∀ ch : List OffsetInstruction,
-    List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ qiPassK Fn sb stb ob otb Q ins r) ch =
+    List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ qiPassK Fn sb ob Q ins r) ch =
       List.rec (motive := fun _ ↦ FK.FRun) run (fun ins _ r ↦ qiPassF Fn Q ins r) ch
   | [] => rfl
   | ins :: ch => by
-    show qiPassK Fn sb stb ob otb Q ins _ = qiPassF Fn Q ins _
-    rw [qiRecK_eq Fn sb stb ob otb Q hS hST hO hOT run ch]
+    show qiPassK Fn sb ob Q ins _ = qiPassF Fn Q ins _
+    rw [qiRecK_eq Fn sb ob Q hS hO run ch]
     funext i c cur pend
-    simp only [qiPassK, qiPassF, FK.passK_eq Fn sb stb ob otb ins _ i c cur pend hS hST hO hOT]
+    simp only [qiPassK, qiPassF, FK.passK_eq Fn sb ob ins _ i c cur pend hS hO]
     cases Q i ins cur pend <;> rfl
 
-theorem qiRunC_eq (Fn : FFun) (sb stb ob otb : ℕ) (Q : ℕ → OffsetInstruction → Option FSt → FPend → Bool)
-    (hS : ∀ j, FK.bhas sb j = has Fn.S j) (hST : ∀ j, FK.bhas stb j = has Fn.ST j) (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j)
-    (hOT : ∀ j, FK.bhas otb j = Bits.has Fn.OTb j) :
-    ∀ C : List (List OffsetInstruction), qiRunC Fn sb stb ob otb Q C = qiRunF Fn Q C.flatten
+theorem qiRunC_eq (Fn : FFun) (sb ob : ℕ) (Q : ℕ → OffsetInstruction → Option FSt → FPend → Bool)
+    (hS : ∀ j, FK.bhas sb j = has Fn.S j) (hO : ∀ j, FK.bhas ob j = Bits.has Fn.Ob j) :
+    ∀ C : List (List OffsetInstruction), qiRunC Fn sb ob Q C = qiRunF Fn Q C.flatten
   | [] => rfl
   | ch :: C => by
-    show List.rec (motive := fun _ ↦ FK.FRun) (qiRunC Fn sb stb ob otb Q C) (fun ins _ run ↦ qiPassK Fn sb stb ob otb Q ins run) ch =
+    show List.rec (motive := fun _ ↦ FK.FRun) (qiRunC Fn sb ob Q C) (fun ins _ run ↦ qiPassK Fn sb ob Q ins run) ch =
       List.rec (motive := fun _ ↦ FK.FRun) FK.endK (fun ins _ run ↦ qiPassF Fn Q ins run) (ch ++ C.flatten)
-    rw [retRec_append, qiRecK_eq Fn sb stb ob otb Q hS hST hO hOT, qiRunC_eq Fn sb stb ob otb Q hS hST hO hOT C]
+    rw [retRec_append, qiRecK_eq Fn sb ob Q hS hO, qiRunC_eq Fn sb ob Q hS hO C]
+    rfl
+
+theorem qiRunF_spec (Fn : FFun) (Q : ℕ → OffsetInstruction → Option FSt → FPend → Bool) :
+    ∀ (code : List OffsetInstruction) (i : ℕ) (c : FK.HC) (cur : Option FSt) (pend : FPend)
+      (r : Option FSt × FPend), qiRunF Fn Q code i c cur pend = some r →
+    ∀ j ins, code[j]? = some ins → ∃ S, frameRun Fn (code.take j) i c cur pend = some S ∧ Q (i + j) ins S.1 S.2 = true
+  | [], _, _, _, _, _, _, j, ins, hj => by simp at hj
+  | ins0 :: code, i, c, cur, pend, r, h, j, ins, hj => by
+    change (bif !Q i ins0 cur pend then none else passF Fn ins0 (qiRunF Fn Q code) i c cur pend) = some r at h
+    have hq : Q i ins0 cur pend = true := by
+      cases hb : Q i ins0 cur pend
+      · rw [hb] at h; cases h
+      · rfl
+    rw [hq, Bool.not_true, Bool.cond_false, passF_bind] at h
+    cases j with
+    | zero =>
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hj
+      subst hj
+      exact ⟨(cur, pend), rfl, by rwa [Nat.add_zero]⟩
+    | succ j =>
+      rw [List.getElem?_cons_succ] at hj
+      obtain ⟨p, hp, hr⟩ := Option.bind_eq_some_iff.mp h
+      obtain ⟨S, hS, hok⟩ := qiRunF_spec Fn Q code (i + 1) _ p.1 p.2 r hr j ins hj
+      refine ⟨S, ?_, by rwa [show i + (j + 1) = i + 1 + j by omega]⟩
+      change passF Fn ins0 (frameRun Fn (code.take j)) i c cur pend = some S
+      rw [passF_bind, hp, Option.bind_some]
+      exact hS
+
+/-- `faCallOk` from a walk of the code checking `callQ` at each offset. -/
+theorem faCallOk_of_run {Cf : CFun} {code : List OffsetInstruction} {r : Option FSt × FPend}
+    (hd : Mode.pcsIncr Cf.frame.hints = true) (hdom : facDomL Cf.H.fac Cf.H.far [] Cf.fn.body = true)
+    (hr : qiRunF Cf.frame (callQ Cf.frame Cf.X (faRuns Cf.X Cf.fn.body) Cf.H.fac Cf.H.far Cf.fn.loop
+      ((tailArgs Cf.fn.body).map V.idx) (Nat.sub code.length 2)) code 0 Cf.frame.hints (some (entryF Cf.frame)) [] =
+      some r) : faCallOk Cf code = true := by
+  unfold faCallOk
+  rw [hdom, Bool.true_and]
+  refine Bool.or_eq_true_iff.mpr (.inr (List.all_eq_true.mpr fun i hi ↦ ?_))
+  rw [List.mem_range] at hi
+  obtain ⟨ins, hins⟩ : ∃ ins, code[i]? = some ins := ⟨_, List.getElem?_eq_getElem hi⟩
+  obtain ⟨S, hS', hq⟩ := qiRunF_spec Cf.frame _ code 0 _ _ _ r hr i ins hins
+  have hpre : preF Cf.frame code i = some S := by
+    rw [preF, ← frameRun_eq hd _ 0 Cf.frame.hints _ _ ⟨hd, fun _ hx ↦ hx, fun _ hx _ ↦ hx⟩]
+    exact hS'
+  rw [Nat.zero_add] at hq
+  rw [hins]
+  cases ins with
+  | jump oc od q =>
+    simp only [callQ, Bool.and_eq_true] at hq
+    simp only [Bool.and_eq_true]
+    refine ⟨?_, ?_⟩
+    · cases hst : Check.getF Cf.X.sites q with
+      | none => rfl
+      | some st =>
+        rw [hst] at hq
+        exact offsW_of_Q hpre (fun _ ↦ mem_facOffsF) hq.1
+    · cases hl : (Cf.fn.loop && Nat.beq i (code.length - 2))
+      · rfl
+      · have hl' : (Cf.fn.loop && Nat.beq i (Nat.sub code.length 2)) = true := hl
+        rw [hl', Bool.not_true, Bool.false_or] at hq
+        rw [Bool.not_true, Bool.false_or]
+        exact offsW_of_Q hpre (fun _ ↦ mem_facOffsF) hq.2
+  | deref a o c m =>
+    cases m with
+    | cell => exact offsW_of_Q hpre (fun _ ↦ mem_farOffsF) hq
+    | pc => rfl
+    | fp => rfl
+  | _ => rfl
+
+/-- **`faCallOk` for the kernel** (`faCallOk_of_K`): where the certificate names frame run cells at calls or reads, each
+before its calls and reads in the body (`facDomL`) and the frame walk over the code's chunks `C` checking them at each
+call's `JUMP` and read's `DEREF` (`callQ`). -/
+noncomputable def faCallK (Cf : CFun) (C : List (List OffsetInstruction)) : Bool :=
+  Cf.H.fac.isEmpty && Cf.H.far.isEmpty || FK.andK (facDomL Cf.H.fac Cf.H.far [] Cf.fn.body)
+    (FK.andK (Mode.pcsIncrK Cf.frame.hints) (FK.natF (Nat.sub Cf.frame.len 2) fun t ↦
+      (qiRunC Cf.frame (FK.ofNatsR (Bits.keys Cf.frame.S)) (FK.ofNatsR Cf.frame.Ol)
+        (callQ Cf.frame Cf.X (faRuns Cf.X Cf.fn.body) Cf.H.fac Cf.H.far Cf.fn.loop ((tailArgs Cf.fn.body).map V.idx) t)
+        C 0 Cf.frame.hints (some (entryF Cf.frame)) []).isSome))
+
+theorem faCallOk_of_K {Cf : CFun} {C : List (List OffsetInstruction)} (hlen : Cf.frame.len = C.flatten.length)
+    (h : faCallK Cf C = true) : faCallOk Cf C.flatten = true := by
+  unfold faCallK at h
+  cases hf : (Cf.H.fac.isEmpty && Cf.H.far.isEmpty)
+  · rw [hf, Bool.false_or] at h
+    simp only [FK.andK_eq, FK.natF_eq, Bool.and_eq_true, Option.isSome_iff_exists] at h
+    obtain ⟨hdom, hd, r, hr⟩ := h
+    rw [qiRunC_eq Cf.frame _ _ _ (bhas_keys _) (FK.oracleBits _), hlen] at hr
+    exact faCallOk_of_run (Mode.pcsIncr_of_K hd) hdom hr
+  · unfold faCallOk
+    rw [hf]
     rfl
 
 /-- **Offset `i`'s core-route checks**, its instruction `ins`, at the walk's state: its residual divisors (`nzrQ`), at a
-return the cells `N` where `fr` (`faRetK`'s), at the tail call `t` the cells `M` where `ft` (`faTailK`'s). -/
+return the cells `N` where `fr` (`faRetK`'s), at the tail call `t` the cells `M` where `ft` (`faTailK`'s), and the
+frame run cells at calls where `fc` (`callQ`). -/
 noncomputable def coreQ (Fn : FFun) (res : Exec.Trie (List Mode.Res)) (fr : Bool) (N : ℕ) (ft : Bool) (t M : ℕ)
-    (i : ℕ) (ins : OffsetInstruction) (cur : Option FSt) (pend : FPend) : Bool :=
+    (fc : Bool) (X : Bridge.AlignCtx) (R : List (ℕ × ℕ)) (fac : List (List ℕ × ℕ × ℕ)) (far : List (ℕ × ℕ × ℕ))
+    (lp : Bool) (tks : List ℕ) (i : ℕ) (ins : OffsetInstruction) (cur : Option FSt) (pend : FPend) : Bool :=
   nzrQ Fn res i cur pend && (!fr || !isRetJ ins || retStOk Fn (fun A ↦ Bits.sub N A.w) i cur pend) &&
-    (!ft || tailQ Fn t M i cur pend)
+    (!ft || tailQ Fn t M i cur pend) && (!fc || callQ Fn X R fac far lp tks t i ins cur pend)
 
 /-- `k b`, `b` evaluated first. -/
 def boolF {β : Type} (b : Bool) (k : Bool → β) : β := Bool.rec (motive := fun _ ↦ β) (k false) (k true) b
@@ -661,38 +880,42 @@ def endOk (o : Option (Option FSt × FPend)) : Bool :=
 
 /-- **The frame walk and the core route's checks of a function, in one walk** (`frameCore_spec`): `frameOkK`, the
 stores' keys `Sl`, its walk checking `coreQ` at each offset, the cells and flags evaluated first. -/
-noncomputable def frameCoreK (Cf : CFun) (Sl STl Lo : List ℕ) (res : Exec.Trie (List Mode.Res))
+noncomputable def frameCoreK (Cf : CFun) (Sl : List ℕ) (res : Exec.Trie (List Mode.Res))
     (C : List (List OffsetInstruction)) : Bool :=
-  FK.andK (Mode.pcsIncrK Cf.frame.hints) (FK.andK (FK.keysOk Sl) (FK.andK (FK.keysOk STl) (FK.andK (FK.oraclesK Cf.frame Lo)
+  FK.andK (Mode.pcsIncrK Cf.frame.hints) (FK.andK (FK.keysOk Sl) (FK.andK (FK.keysOk Cf.frame.Ol)
     (FK.andK (envOk Cf.frame) (FK.andK (armsOk Cf.frame)
-      (boolF (faNeedK Cf) fun fr ↦ boolF (faTail Cf) fun ft ↦
-        FK.andK (!ft || Nat.ble 2 Cf.frame.len)
+      (boolF (faNeedK Cf) fun fr ↦ boolF (faTail Cf) fun ft ↦ boolF (!(Cf.H.fac.isEmpty && Cf.H.far.isEmpty)) fun fc ↦
+        FK.andK (!ft || Nat.ble 2 Cf.frame.len) (FK.andK (!fc || facDomL Cf.H.fac Cf.H.far [] Cf.fn.body)
           (FK.natF (Bool.rec (motive := fun _ ↦ ℕ) 0 (FK.ofNatsR (needL Cf.X Cf.fn.body Cf.H.fas)) fr) fun N ↦
             FK.natF (Bool.rec (motive := fun _ ↦ ℕ) 0 (FK.ofNatsR (runCells Cf.X Cf.fn.body)) ft) fun M ↦
               FK.natF (Nat.sub Cf.frame.len 2) fun t ↦
-                endOk (qiRunC Cf.frame (FK.ofNatsR Sl) (FK.ofNatsR STl) (FK.ofNatsR Cf.frame.Ol) (FK.ofNatsR Cf.frame.OTl) (coreQ Cf.frame res fr N ft t M) C 0
+                endOk (qiRunC Cf.frame (FK.ofNatsR Sl) (FK.ofNatsR Cf.frame.Ol)
+                  (coreQ Cf.frame res fr N ft t M fc Cf.X (faRuns Cf.X Cf.fn.body) Cf.H.fac Cf.H.far Cf.fn.loop
+                    ((tailArgs Cf.fn.body).map V.idx)) C 0
                   Cf.frame.hints (some (entryF Cf.frame)) []))))))))
 
 theorem coreQ_parts {Fn : FFun} {res : Exec.Trie (List Mode.Res)} {fr : Bool} {N : ℕ} {ft : Bool} {t M i : ℕ}
-    {ins : OffsetInstruction} {cur : Option FSt} {pend : FPend} (h : coreQ Fn res fr N ft t M i ins cur pend = true) :
+    {fc : Bool} {X : Bridge.AlignCtx} {R : List (ℕ × ℕ)} {fac : List (List ℕ × ℕ × ℕ)} {far : List (ℕ × ℕ × ℕ)}
+    {lp : Bool} {tks : List ℕ} {ins : OffsetInstruction} {cur : Option FSt} {pend : FPend}
+    (h : coreQ Fn res fr N ft t M fc X R fac far lp tks i ins cur pend = true) :
     nzrQ Fn res i cur pend = true ∧ (!fr || !isRetJ ins || retStOk Fn (fun A ↦ Bits.sub N A.w) i cur pend) = true ∧
-      (!ft || tailQ Fn t M i cur pend) = true := by
+      (!ft || tailQ Fn t M i cur pend) = true ∧ (!fc || callQ Fn X R fac far lp tks t i ins cur pend) = true := by
   unfold coreQ at h
   simp only [Bool.and_eq_true] at h
-  exact ⟨h.1.1, h.1.2, h.2⟩
+  exact ⟨h.1.1.1, h.1.1.2, h.1.2, h.2⟩
 
 /-- **`frameCoreK`'s facts**: the frame walk accepts the code, the residual divisors, the frame run cells at the
 returns and, where the code is the frame walk's length, at the tail call. -/
-theorem frameCore_spec {Cf : CFun} {Sl STl Lo : List ℕ} {res : Exec.Trie (List Mode.Res)} {C : List (List OffsetInstruction)}
-    (hS : Cf.frame.S = offsT Sl) (hST : Cf.frame.ST = offsT STl) (hO : Cf.frame.O = offsT Lo)
-    (hOT : Cf.frame.OT = offsT Cf.frame.OTl) (h : frameCoreK Cf Sl STl Lo res C = true) :
+theorem frameCore_spec {Cf : CFun} {Sl : List ℕ} {res : Exec.Trie (List Mode.Res)} {C : List (List OffsetInstruction)}
+    (hS : Cf.frame.S = offsT Sl) (hO : Cf.frame.O = offsT Cf.frame.Ol) (h : frameCoreK Cf Sl res C = true) :
     frameOk Cf.frame C.flatten = true ∧ nzrOk Cf res C.flatten = true ∧ faRetOk Cf C.flatten = true ∧
-      (Cf.frame.len = C.flatten.length → faTailOk Cf C.flatten = true) := by
+      (Cf.frame.len = C.flatten.length → faTailOk Cf C.flatten = true) ∧
+      (Cf.frame.len = C.flatten.length → faCallOk Cf C.flatten = true) := by
   unfold frameCoreK at h
   simp only [FK.andK_eq, boolF_eq, FK.natF_eq, Bool.and_eq_true] at h
-  obtain ⟨hd, hks, hkst, hko, he, ha, h2, hr⟩ := h
+  obtain ⟨hd, hks, hko, he, ha, h2, hdom, hr⟩ := h
   have hd := Mode.pcsIncr_of_K hd
-  rw [qiRunC_eq Cf.frame _ _ _ _ _ (FK.storesOk hS hks) (FK.storesOk hST hkst) (FK.oracleBits _) (FK.tokBits _)] at hr
+  rw [qiRunC_eq Cf.frame _ _ _ (FK.storesOk hS hks) (FK.oracleBits _)] at hr
   generalize hq : qiRunF Cf.frame _ C.flatten 0 Cf.frame.hints (some (entryF Cf.frame)) [] = o at hr
   obtain ⟨r, rfl⟩ : ∃ r, o = some r := by
     cases o with
@@ -700,9 +923,9 @@ theorem frameCore_spec {Cf : CFun} {Sl STl Lo : List ℕ} {res : Exec.Trie (List
     | some r => exact ⟨r, rfl⟩
   -- the frame walk alone
   have hf := qiRunF_imp Cf.frame _ (passF Cf.frame) (fun _ _ _ _ _ _ _ ↦ rfl) _ _ _ _ _ _ hq
-  refine ⟨?_, ?_, ?_, fun hlen ↦ ?_⟩
+  refine ⟨?_, ?_, ?_, fun hlen ↦ ?_, fun hlen ↦ ?_⟩
   · simp only [frameOk, Bool.and_eq_true]
-    refine ⟨⟨⟨FK.oracleChk_of_sub hO hOT hko, he⟩, ha⟩, ?_⟩
+    refine ⟨⟨⟨FK.oracleChk_of_offsT' hO hko, he⟩, ha⟩, ?_⟩
     change frameRun Cf.frame C.flatten 0 _ _ _ = _ at hf
     rw [hf]
     exact hr
@@ -731,12 +954,25 @@ theorem frameCore_spec {Cf : CFun} {Sl STl Lo : List ℕ} {res : Exec.Trie (List
     rw [Nat.ble_eq, hlen] at h2
     rw [hlen] at hq
     refine faTailOk_of_run hd h2 (qiRunF_imp Cf.frame _ _ (fun ins run i c cur pend hq ↦ ?_) _ _ _ _ _ _ hq)
-    have ht := (coreQ_parts hq).2.2
+    have ht := (coreQ_parts hq).2.2.1
     rw [FK.ofNatsR_eq] at ht
     change tailQ _ _ _ i cur pend = true at ht
     show (bif !tailQ Cf.frame _ _ i cur pend then none else passF Cf.frame ins run i c cur pend) = _
     rw [ht]
     rfl
+  · cases hfc : (Cf.H.fac.isEmpty && Cf.H.far.isEmpty)
+    · rw [hfc] at hq hdom
+      simp only [Bool.not_false, Bool.not_true, Bool.false_or] at hdom
+      rw [hlen] at hq
+      refine faCallOk_of_run hd hdom (qiRunF_imp Cf.frame _ _ (fun ins run i c cur pend hq ↦ ?_) _ _ _ _ _ _ hq)
+      have hc := (coreQ_parts hq).2.2.2
+      simp only [Bool.not_false, Bool.not_true, Bool.false_or] at hc
+      show (bif !callQ Cf.frame _ _ _ _ _ _ _ i ins cur pend then none else passF Cf.frame ins run i c cur pend) = _
+      rw [hc]
+      rfl
+    · unfold faCallOk
+      rw [hfc]
+      rfl
 end
 
 end LeanVM.Guest.CoreMode

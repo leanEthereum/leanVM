@@ -28,9 +28,9 @@ An opened position (`open_query`, `opening_query`, `walk_path`, `walk_link`, all
 * the slot (`oqSlotT`): `g^slot` and `g^tie` hinted, the slot range checked below `n_last·g`, the
   query's record `queries·g^slot`, its mark set to `1`;
 * at level 0 the row's leaf digest from a dispatch on `zeros` to `level0_row` (`level0_rows` for
-  an iteration's pair), which leaves the fold in the record; deeper (`oqRowT`, `oqLeafT`,
-  `oqFoldT`): `I = 2^folds` hinted words, the leaf hash (`keccak_cells`) in `B = 16·ncells/136 + 1`
-  blocks chained through a token run, the fold round by round, stored in the record's fold cell;
+  an iteration's pair), which leaves the fold in the record; deeper (`oqRowT`, `oqPadT`,
+  `oqLeafT`, `oqFoldT`): `I = 2^folds` hinted words, the zero/padding run, the leaf hash in
+  `B = 16·ncells/136 + 1` blocks, the fold round by round, stored in the record's fold cell;
 * the walk (`oqWalkT`), the run's address at `A`, its cells after it: the address, stored in
   `links` for the next path; the windows read through the record's pointer, the `2·pd` siblings
   hinted, the tie range checked below `pd + 2`, the padding run where the walk emits it, a
@@ -77,20 +77,12 @@ def I (s : Oq) : ℕ := 2 ^ s.folds
 /-- The leaf's cells: the packed pairs at level 0, the row's words deeper. -/
 def ncells (s : Oq) : ℕ := if s.base = 1 then s.I / 2 else s.I
 
-/-- The leaf hash's blocks (`B ≥ 2` at every deployed shape). -/
+/-- The leaf hash's blocks. -/
 def B (s : Oq) : ℕ := 16 * s.ncells / rate + 1
 
-/-- The first leaf cell the last block reads. -/
-def lastAt (s : Oq) : ℕ := 17 * (s.B - 1) / 2
-
-/-- The values the last block sets before it: the padding constant alone when both paddings
-fall in its cell `8` (the leaf ends at its cell `8`), else the copy of its cell `6` and the
-constants `0x01` and `0x80` of its cells `7` and `8` (the leaf ends at its cell `7`). -/
-def lastN (s : Oq) : ℕ := if s.ncells = s.lastAt + 8 then 1 else 3
-
-/-- The values of the leaf hash: the `B + 1` cells of the token run, the last block's values, the
-digest's two. -/
-def chainLen (s : Oq) : ℕ := s.B + 1 + s.lastN + 2
+/-- The values of the leaf hash (`B ≥ 2`): block `0` writes 13, a middle block XORs 9 and writes 13,
+the last XORs 9 with one padding constant and writes the digest's 2 (`out_cells` two). -/
+def chainLen (s : Oq) : ℕ := 13 + (s.B - 2) * 22 + 12
 
 end Oq
 
@@ -109,10 +101,21 @@ def oqK1 (s : Oq) (b : ℕ) : ℕ := b + s.I
 
 /-! ## The padding run and the leaf hash -/
 
-/-- The padding run (`keccak_pad_run`): `0x01`, then two zeros. -/
+/-- The zero/padding run (`keccak_pad_run`): `0x01`, then four zeros. -/
 def oqPadT (pr : ℕ) : List Stmt :=
   [.atom (.const (.n pr) (word 1 0)), .atom (.const (.n (pr + 1)) (word 0 0)),
-    .atom (.const (.n (pr + 2)) (word 0 0))]
+    .atom (.const (.n (pr + 2)) (word 0 0)), .atom (.const (.n (pr + 3)) (word 0 0)),
+    .atom (.const (.n (pr + 4)) (word 0 0))]
+
+/-- The first value of block `k` of the leaf hash. -/
+def oqBs (kL k : ℕ) : ℕ := if k = 0 then kL else kL + 13 + (k - 1) * 22
+
+/-- Cell `c` of the state after block `k` (`k < B`): block `k`'s outputs. -/
+def oqOut (s : Oq) (kL k c : ℕ) : ℕ :=
+  if k = 0 then kL + c else if k + 1 = s.B then oqBs kL k + 10 + c else oqBs kL k + 9 + c
+
+/-- The cells block `k` writes: the state's thirteen, the last block the digest's two. -/
+def oqOutN (s : Oq) (k : ℕ) : ℕ := if k + 1 = s.B then 2 else 13
 
 /-- The `0x80` padding constant of the last block's cell `8` (`byteCell (136B - 1) 0x80`). -/
 def oqW80 (s : Oq) : E :=
@@ -122,47 +125,52 @@ def oqW80 (s : Oq) : E :=
 def oqW81 (s : Oq) : E :=
   if (rate * s.B - 1) % 16 < 8 then word (2 ^ 63 + 1) 0 else word 1 (2 ^ 63)
 
-/-- Block `k`'s flags in the leaf hash: fresh in the even layout at `k = 0`, else a sponge block
-in `k`'s layout; it writes a token. -/
-def oqBlockFlags (k : ℕ) : KeccakFlags :=
-  ⟨{ odd := Keccak.inLayout k, cont := decide (k ≠ 0), more := true }, by simp [KeccakFlagBits.valid]⟩
+/-- Whether block `k`'s input cell `c` is a constant XORed in (two values): the `0x80` cell. -/
+def oqTwo (s : Oq) (k c : ℕ) : Bool := s.ncells < 17 * k / 2 + c || (17 * k / 2 + c = s.ncells && c = 8)
 
-/-- The leaf hash's last block's flags: a sponge block in its layout, writing the digest's two
-cells. -/
-def oqLastFlags (s : Oq) : KeccakFlags :=
-  ⟨{ odd := Keccak.inLayout (s.B - 1), cont := true, w0 := true, w1 := true },
-    by simp [KeccakFlagBits.valid]⟩
+/-- Block `k ≥ 1`'s input cell `c < 9`, the leaf's cell `m` at `pk m`: the previous output plus the
+leaf's cell, the padding `0x01` (the run's first cell), or a constant (`0x80`, or both paddings). -/
+def oqXorT (s : Oq) (pk : ℕ → ℕ) (pr kL k c : ℕ) : List Stmt :=
+  let m := 17 * k / 2 + c
+  let t := oqBs kL k + c
+  if m < s.ncells then [.atom (.add (.n t) (.n (oqOut s kL (k - 1) c)) (.n (pk m)))]
+  else if oqTwo s k c then
+    [.atom (.const (.n t) (if m = s.ncells then oqW81 s else oqW80 s)),
+      .atom (.add (.n (t + 1)) (.n (oqOut s kL (k - 1) c)) (.n t))]
+  else [.atom (.add (.n t) (.n (oqOut s kL (k - 1) c)) (.n pr))]
 
-/-- Block `k < B - 1` of the leaf hash of the cells at `pk`, the token run from `kL`: the leaf's
-nine cells from `17k/2`, fresh at `k = 0` (its token operand its cell `8`), else continuing the
-block before through the token at `kL + k + 1`; it writes its token at `kL + k + 2`. -/
-def oqBlockT (pk : ℕ → ℕ) (kL k : ℕ) : List Stmt :=
-  [.atom (.keccak ((List.range 9).map fun c ↦ V.n (pk (17 * k / 2 + c)))
-    (.n (if k = 0 then pk 8 else kL + k + 1)) ((List.range 3).map fun c ↦ .n (kL + k + c)) 0
-    (oqBlockFlags k))]
+/-- Block `k ≥ 1`'s input cell `c < 9`'s value. -/
+def oqIn (s : Oq) (kL k c : ℕ) : ℕ :=
+  if oqTwo s k c then oqBs kL k + c + 1 else oqBs kL k + c
 
-/-- The leaf hash's last block, the token run from `kL`: its paddings set (`Oq.lastN`), the
-leaf's cells from `Oq.lastAt`, continuing the block before; it writes the digest's two cells. -/
-def oqLastT (s : Oq) (pk : ℕ → ℕ) (kL : ℕ) : List Stmt :=
-  let m := s.lastAt
-  let e := kL + s.B + 1
-  let flags := oqLastFlags s
-  if s.ncells = m + 8 then
-    [.atom (.const (.n e) (oqW81 s)),
-      .atom (.keccak (((List.range 8).map fun c ↦ V.n (pk (m + c))) ++ [.n e]) (.n (kL + s.B))
-        [.n (e + 1), .n (e + 2)] 0 flags)]
+/-- Block `k`'s flags in the leaf hash: read in its layout; the state's thirteen cells written in
+the next block's layout, the last block the digest's two cells. -/
+def oqBlockFlags (s : Oq) (k : ℕ) : KeccakFlags :=
+  if k + 1 = s.B then ⟨{ odd := Keccak.inLayout k, outTwo := true }, by
+    simp [KeccakFlagBits.valid]⟩
+  else ⟨{ odd := Keccak.inLayout k, outAll := true, outOdd := Keccak.inLayout (k + 1) }, by
+    simp [KeccakFlagBits.valid]⟩
+
+/-- The zero value slots of a hash row: the padding run's zeros, cells `1` and `2`, twice. -/
+def oqZeroSlots (pr : ℕ) : List V := [.n (pr + 1), .n (pr + 2), .n (pr + 1), .n (pr + 2)]
+
+/-- Block `k` of the leaf hash: block `0` reads the leaf's first nine cells over the zero capacity
+(the run's cells `1` to `4`), a later block the previous output's cells plus its own; both with
+zero value slots. -/
+def oqBlockT (s : Oq) (pk : ℕ → ℕ) (pr kL k : ℕ) : List Stmt :=
+  if k = 0 then
+    [.atom (.keccak (((List.range 9).map fun c ↦ V.n (pk c)) ++
+        [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] ++ oqZeroSlots pr)
+      ((List.range (oqOutN s 0)).map fun c ↦ .n (oqOut s kL 0 c)) (oqBlockFlags s 0))]
   else
-    [.atom (.copy (.n e) (.n (pk (m + 6)))), .atom (.const (.n (e + 1)) (word 1 0)),
-      .atom (.const (.n (e + 2)) (oqW80 s)),
-      .atom (.keccak (((List.range 6).map fun c ↦ V.n (pk (m + c))) ++ [.n e, .n (e + 1), .n (e + 2)])
-        (.n (kL + s.B)) [.n (e + 3), .n (e + 4)] 0 flags)]
+    ((List.range 9).map (oqXorT s pk pr kL k)).flatten ⧺
+      [.atom (.keccak (((List.range 9).map fun c ↦ V.n (oqIn s kL k c)) ++
+          ((List.range 4).map fun c ↦ V.n (oqOut s kL (k - 1) (9 + c))) ++ oqZeroSlots pr)
+        ((List.range (oqOutN s k)).map fun c ↦ .n (oqOut s kL k c)) (oqBlockFlags s k))]
 
-/-- The leaf hash of the cells at `pk` (`keccak_cells`), its token run from `kL`. -/
-def oqLeafT (s : Oq) (pk : ℕ → ℕ) (kL : ℕ) : List Stmt :=
-  ((List.range (s.B - 1)).map (oqBlockT pk kL)).flatten ⧺ oqLastT s pk kL
-
-/-- The leaf digest's first value, the leaf hash from `kL`. -/
-def oqDigAt (s : Oq) (kL : ℕ) : ℕ := kL + s.B + 1 + s.lastN
+/-- The leaf hash of the cells at `pk`. -/
+def oqLeafT (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) : List Stmt :=
+  ((List.range s.B).map (oqBlockT s pk pr kL)).flatten
 
 /-! ## The slot (`open_query`) -/
 
@@ -206,7 +214,7 @@ def oqBd (s : Oq) (A : ℕ) : ℕ := oqWp s A + 2
 
 /-- The hoisted `0x80` constant before the windows' dispatches, after the padding run where the
 walk emits it (`pad`). -/
-def oqHo (s : Oq) (A : ℕ) (pad : Bool) : ℕ := oqBd s A + 4 + (if pad then 3 else 0)
+def oqHo (s : Oq) (A : ℕ) (pad : Bool) : ℕ := oqBd s A + 4 + (if pad then 5 else 0)
 
 /-- Window `i`'s first value. -/
 def oqWk (s : Oq) (A : ℕ) (pad : Bool) (i : ℕ) : ℕ := oqHo s A pad + 1 + oqWinLen * i
@@ -216,17 +224,19 @@ def oqArmC (s : Oq) (A : ℕ) (pad : Bool) (i a r : ℕ) : ℕ :=
   if a = 0 then oqWk s A pad i + r else oqWk s A pad i + 7 + 6 * (a - 1) + r
 
 /-- One level `l` of an arm: the node hashed with its sibling on the side the bit names
-(`keccak(node, sib)` at bit `0`, `keccak(sib, node)` at `1`) into the node above, one fresh block:
-the padding run at `pr` gives cells `4` to `7`, the `0x80` constant at `c` cell `8` and the token
-operand. -/
+(`keccak(node, sib)` at bit `0`, `keccak(sib, node)` at `1`) into the node above, one block in the
+even layout writing the digest's two cells: the zero/padding run at `pr` gives the tail, cells `4` to
+`7` (its cells `0` to `3`), the zero capacity (its cells `1` to `4`) and the zero value slots, the
+`0x80` constant at `c` cell `8`. -/
 def oqStepT (A d0 pr l c : ℕ) (bit : Bool) : List Stmt :=
   let n := oqNode A d0 l
   let sb := oqSib A l
   [.atom (.const (.n c) (word (2 ^ 63) 0)),
     .atom (.keccak ((if bit then [V.n sb, .n (sb + 1), .n n, .n (n + 1)]
         else [V.n n, .n (n + 1), .n sb, .n (sb + 1)]) ++
-      [V.n pr, .n (pr + 1), .n (pr + 1), .n (pr + 2), .n c]) (.n c)
-      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] 0 { w0 := true, w1 := true })]
+      [V.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3),
+        .n (pr + 4)] ++ oqZeroSlots pr)
+      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] { outTwo := true })]
 
 /-- Arm `a` of window `i` (`walk_window`): its six levels, the order bits `a`'s, then the node
 reached copied into the dispatch's result. The run's cells are numbered from `A`, the values after
@@ -236,8 +246,9 @@ def oqArmT (s : Oq) (A At : ℕ) (pad : Bool) (d0 pr i a : ℕ) : List Stmt :=
       oqStepT A d0 pr (6 * i + r) (oqArmC s At pad i a r) (a.testBit r)).flatten ⧺
     [.atom (.copy (.n (oqWk s At pad i + 6)) (.n (oqNode A d0 (6 * (i + 1)))))]
 
-/-- The tie dispatch's first value: the hoisted `0x80` constant after the windows. -/
-def oqTi (s : Oq) (A : ℕ) (pad : Bool) : ℕ := oqWk s A pad (oqNpw s)
+/-- The tie dispatch's `0x80` constant, the value before the dispatch's first: after the windows'
+dispatches. -/
+def oqTi (s : Oq) (A : ℕ) (pad : Bool) : ℕ := oqHo s A pad + oqWinLen * oqNpw s + 1
 
 /-- The cell of a run holding the path's window `j` (`walk_run`: the levels' nodes and siblings,
 the cap leaf's node, then the windows). -/
@@ -304,7 +315,7 @@ address, stored at `link[lo + 1]` for the next path; the record's windows' point
 run's pointer `prev`, loaded from `link[lo]` (`ld`, then `prev` is its cell `oqWp s A + 1`) or a
 value of the frame (the run before it in a level-0 iteration); the windows, the siblings hinted,
 the tie range checked, the padding run emitted (`pad`, then `pr` is its first cell) or reused at
-`pr`, the windows' dispatches and the tie's. -/
+`pr`, the windows' dispatches and the tie's, each run of dispatches after a `0x80` constant. -/
 def oqWalkT (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0 pr A : ℕ)
     (pad : Bool) : List Stmt :=
   [.atom (.frameAddr (.n A) (oqRun s A d0)), .atom (.load (.n A) link (lo + 1)),
@@ -320,9 +331,7 @@ def oqWalkT (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0
     [.atom (.const (.n (oqHo s (oqAt A ld) pad)) (word (2 ^ 63) 0))] ⧺
     ((List.range (oqNpw s)).map fun i ↦
       Stmt.match_ (.n (oqW s A + i)) ((List.range 64).map (oqArmT s A (oqAt A ld) pad d0 pr i))) ⧺
-    [.atom (.const (.n (oqTi s (oqAt A ld) pad)) (word (2 ^ 63) 0)),
-      .match_ tie ((List.range (s.pd + 2)).map
-        (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
+    [.atom (.const (.n (oqTi s (oqAt A ld) pad)) (word (2 ^ 63) 0)), .match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
 
 /-- The cell a walk loads the previous run's pointer into. -/
 def oqPv (s : Oq) (A : ℕ) : V := .n (oqWp s A + 1)
@@ -370,17 +379,23 @@ def oqFoldT (s : Oq) (coefs x : V) (b F : ℕ) : List Stmt :=
 
 /-! ## A deeper position (`opening_query`) -/
 
+/-- The first value of the leaf hash: after the row, and the padding run if emitted. -/
+def oqKL (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqK1 s b + (if emit then 5 else 0)
+
+/-- The padding run's first value. -/
+def oqPr (s : Oq) (b : ℕ) (emit : Bool) (pr : ℕ) : ℕ := if emit then oqK1 s b else pr
+
 /-- The first value after the leaf hash: the position's point. -/
-def oqCh (s : Oq) (b : ℕ) : ℕ := oqK1 s b + s.chainLen
+def oqCh (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqKL s b emit + s.chainLen
 
 /-- The leaf digest's first value. -/
-def oqDig (s : Oq) (b : ℕ) : ℕ := oqDigAt s (oqK1 s b)
+def oqDig (s : Oq) (b : ℕ) (emit : Bool) : ℕ := oqOut s (oqKL s b emit) (s.B - 1) 0
 
 /-- A deeper iteration's row, hinted from `18`. -/
 abbrev oqB0 : ℕ := 18
 
 /-- A deeper iteration's point, the record's first cell. -/
-def oqX0 (s : Oq) : ℕ := oqCh s oqB0
+def oqX0 (s : Oq) : ℕ := oqCh s oqB0 true
 
 /-- A deeper iteration's fold value. -/
 def oqV0 (s : Oq) : ℕ := oqVal s (oqX0 s + 1)
@@ -414,23 +429,24 @@ def oqNextT (g : ℕ) (name : FnId) : List Stmt :=
   [.callIf (.n (g + 2)) name ((g + 4) :: (List.range 9).map (· + 1) |>.map V.n), .ret []]
 
 /-- **The loop helper's body deeper** but its next call (`base = 0`, one position an iteration):
-its link `links·x`; the slot; the row, the leaf hash; the fold at the record's point, stored in the
-record's fold cell; the walk, its run stored at `link[1]`, from the previous run `link[0]`, which
-emits the padding run; the guard. -/
+its link `links·x`; the slot; the row, the padding run, the leaf hash; the fold at the record's
+point, stored in the record's fold cell; the walk, its run stored at `link[1]`, from the previous
+run `link[0]`; the guard. -/
 def oqLoop0A (s : Oq) : List Stmt :=
   [.atom (.mul (.n 10) (.n oqLinks) (.n oqX))] ⧺
     oqSlotT (.n oqQueries) (.n oqNLast) 11 ⧺
-    oqRowT oqB0 s.I ⧺ oqLeafT s (oqB0 + ·) (oqK1 s oqB0) ⧺
+    oqRowT oqB0 s.I ⧺ oqPadT (oqK1 s oqB0) ⧺
+    oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqKL s oqB0 true) ⧺
     [.atom (.load (.n (oqX0 s)) (.n 16) 0)] ⧺
     oqFoldT s (.n oqCoefs) (.n (oqX0 s)) oqB0 (oqX0 s + 1) ⧺
     [.atom (.load (.n (oqV0 s)) (.n 16) qFold)] ⧺
     oqWalkT s (.n 16) (.n 10) (oqPv s (oqA0 s)) (.n 12) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0
-      (oqDig s oqB0) (oqBd s (oqA0 s) + 4) (oqA0 s) true ⧺
-    oqGuardA (oqEnd s (oqA0 s) true)
+      (oqDig s oqB0 true) (oqK1 s oqB0) (oqA0 s) false ⧺
+    oqGuardA (oqEnd s (oqA0 s) false)
 
 /-- The loop helper's body deeper. -/
 def oqLoop0T (s : Oq) (name : FnId) : List Stmt :=
-  oqLoop0A s ⧺ oqNextT (oqEnd s (oqA0 s) true) name
+  oqLoop0A s ⧺ oqNextT (oqEnd s (oqA0 s) false) name
 
 /-- A level-0 iteration's first run's address. -/
 abbrev oqAa : ℕ := 30

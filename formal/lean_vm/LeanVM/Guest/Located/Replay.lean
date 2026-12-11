@@ -23,15 +23,15 @@ import Std.Tactic.BVDecide.Normalize.Prop
 B2 locates every call of `main`'s body at a frame the run from `(g^0, 1)` entered the callee at,
 its precondition holding there and its argument and return cells holding the call's words
 (`Check.EnteredAt`). The frame map `replayFrameV L` finds such a frame by replaying the run: it
-steps the machine from `(g^0, 1)` (`statesIn`, reading the memory and the bytecode through the
-indices of their addresses, `Extraction.powIndex`), and gives a call `f args rets` the valuation
+steps the machine from `(g^0, 1)` (`statesIn`, reading the memory and
+the bytecode through the indices of their addresses, `Extraction.powIndex`), and gives a call `f args rets` the valuation
 of the first state that is the entry of function `f`, whose precondition holds at the
 state's frame (`preTest`, decided) and whose frame's argument and return cells hold `args` and
 `rets` (`enteredTest`). It chooses nothing: every test is decided by evaluation.
 
 * `statesIn`: the run's states; `mem_statesIn`, `run_of_mem_statesIn`: they are the states the run
   reaches, within the fuel. `steps_lt_replayFuel`: a halting run from `(g^0, 1)` takes fewer
-  than `2^128` steps (it never repeats a state, `Protocol.Halting.run_injective`), so the replay
+  than `2^128` steps (it never repeats a state, `run_injective`), so the replay
   with `replayFuel = 2^128` sees every state of a valid execution.
 * `preTest_iff`: the decided precondition is `Check.Pre`, the jump table and the semantic tuples
   given (those read only the argument words, `End.sigSem_args`, so they carry over between frames
@@ -70,12 +70,12 @@ def wordsWith (rd : K → Option E) (fp : K) (o n : ℕ) : List E := (List.range
 
 section Replay
 
-variable {memIdx codeIdx : Std.HashMap UInt64 ℕ} {prog : Semantics.LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows}
+variable {memIdx codeIdx : Std.HashMap UInt64 ℕ} {prog : Semantics.LeanIsaProgram} {κ : ℕ} {L : MemoryImage κ}
 
 /-- **The states of the run from `r`**, stepped through the indices: `r`, then, unless `r` is the
 final state, the states from its step, for `fuel` steps at most. -/
-def statesIn (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : Semantics.LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ) :
-    ℕ → Registers K → List (Registers K)
+def statesIn (memIdx codeIdx : Std.HashMap UInt64 ℕ) (prog : Semantics.LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ)
+    : ℕ → Registers K → List (Registers K)
   | 0, r => [r]
   | n + 1, r => r :: if r = Registers.final prog then [] else
       match stepIn memIdx codeIdx prog L r with
@@ -241,7 +241,7 @@ theorem envOf_get_mem {env : List (ℕ × Sym)} {n : ℕ} {v : Sym} (h : (envOf 
 
 section Tests
 
-variable {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
 
 theorem envTest_iff {env : List (ℕ × Sym)} : envTest L.read fp env = true ↔ EnvHolds L fp (envOf env) := by
   unfold envTest
@@ -272,8 +272,8 @@ theorem memTest_iff {mem : List (ℕ × ℕ × ℕ)} : memTest L.read fp mem = t
     simp [hp]
 
 /-- **The decided precondition is `Check.Pre`**, the jump table and the semantic tuples holding. -/
-theorem preTest_iff (hjt : JTHolds glob L) {j : ℕ} (hsem : SemHolds glob L R fp (glob.sig j).sem) :
-    preTest L.read j fp = true ↔ Pre glob L R j fp := by
+theorem preTest_iff (hjt : JTHolds glob L) {j : ℕ} (hsem : SemHolds glob L fp (glob.sig j).sem) :
+    preTest L.read j fp = true ↔ Pre glob L j fp := by
   unfold preTest Pre
   simp only [Bool.and_eq_true, envTest_iff, bndTest_iff, memTest_iff]
   exact ⟨fun ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ ↦ ⟨h1, hjt, h2, h3, h4, hsem⟩,
@@ -290,8 +290,8 @@ theorem frameWords_getD {n o : ℕ} (h1 : 2 ≤ o) (h2 : o < 2 + n) :
 words: a tuple's relation reads only the memory and the tuple's words. -/
 theorem semHolds_of_args {fp' : K} {n : ℕ} {sems : List (ℕ × List ℕ)}
     (hcells : ∀ s ∈ sems, ∀ o ∈ s.2, 2 ≤ o ∧ o < 2 + n)
-    (hargs : frameWords L fp 2 n = frameWords L fp' 2 n) (h : SemHolds glob L R fp sems) :
-    SemHolds glob L R fp' sems := by
+    (hargs : frameWords L fp 2 n = frameWords L fp' 2 n) (h : SemHolds glob L fp sems) :
+    SemHolds glob L fp' sems := by
   intro s hs
   have hw : s.2.map (wd L fp') = s.2.map (wd L fp) := List.map_congr_left fun o ho ↦ by
     obtain ⟨h1, h2⟩ := hcells s hs o ho
@@ -329,8 +329,8 @@ noncomputable def frameVWith (states : List (Registers K)) (rd : K → Option E)
 indices of the addresses, a call's valuation that of the first frame the run entered its callee
 at on the call's words. -/
 noncomputable def replayFrameV {κ : ℕ} (L : MemoryImage κ) : FrameMap :=
-  frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L replayFuel ⟨addressOfIndex 0, 1⟩)
-    (readIn (powIndex κ) L)
+  frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L replayFuel
+    ⟨addressOfIndex 0, 1⟩) (readIn (powIndex κ) L)
 
 end
 end LeanVM.Guest.Located

@@ -18,9 +18,9 @@ import LeanVM.Guest.B2C.CplPath
 
 `Concl j X cl q σ es vs p p' pre o`: a step of the walk from the pair `p` (state, companion) to `p'`,
 at a block whose path `o` follows the events `pre`, passes on its path: the values named, its call
-sites written fresh (`Good`), and on any memory `CplRunT` assumes (`MEnv`), a traced run from `p`'s
+sites written fresh (`Good`), and on any memory `CplRun` assumes (`MEnv`), a counted run from `p`'s
 offset to `p'`'s, or to the function's return (`Done`), within the companion's counts and the
-callees' (`kS`), its `KECCAK` steps the path's demands (`evDems`).
+callees' (`kS`).
 
 `kidHdr_site`, `kidHdr_last`: a callee's header is its site's unless it is a loop helper's tail call.
 -/
@@ -36,15 +36,12 @@ open LeanVM.Guest.B2C LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.Emit.Cp
 def Concl (j : ℕ) (X : Ctx) (σ : Val) (es : List Ev) (vs : List V) (p p' : St × CplK.CS) (pre : List Ev)
     (o : Out) : Prop :=
   (∀ e, o = .fall e → NmOk (coreOf j).params (pre ++ e) p'.2.nm) ∧ Good j p.1 p'.1 o.evs ∧
-  ∀ {P : Registers K → Prop} {Dk : ℕ → List (Registers K → Prop)} {κ : ℕ} (L : MemoryImage κ) (fp : ℕ)
-    (kfps : List ℕ) (hdr : Parameters.E × Parameters.E) (ck : List (Opcode → ℕ)),
-    MEnv j L fp σ es vs kfps hdr ck P Dk → ScOk X L fp p.1.sc →
-    ∃ (r : Registers K) (c : Opcode → ℕ),
-      RunT guestProgram L P (evDems L j fp σ Dk (calls pre).length o.evs) (reg X fp p.1.pc) r c ∧
+  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E) (ck : List (Opcode → ℕ)),
+    MEnv j L fp σ es vs kfps hdr ck → ScOk X L fp p.1.sc →
+    ∃ (r : Registers K) (c : Opcode → ℕ), RunC guestProgram L (reg X fp p.1.pc) r c ∧
       (∀ op, Eff p.2 p.1 op + kS ck (calls pre).length op + c op ≤
         Eff p'.2 p'.1 op + kS ck (calls (pre ++ o.evs)).length op) ∧
-      ((Done j L fp σ vs r ∧ ((∃ e v, o = .ret e v) ∨ p'.1.tail = true)) ∨
-        ((∃ e, o = .fall e) ∧ r = reg X fp p'.1.pc ∧ ScOk X L fp p'.1.sc))
+      (Done j L fp σ vs r ∨ ((∃ e, o = .fall e) ∧ r = reg X fp p'.1.pc ∧ ScOk X L fp p'.1.sc))
 
 /-- A chain's jump at `st` (`st.chain`, which a `match` chained into the next writes): the cells `one`,
 `jn` and `fpc` hold `1`, the join's address and the frame pointer, and `r` is at the arm of the next
@@ -69,14 +66,12 @@ counted arms it passes adding at most `w` (`B2C.costW`). -/
 def ConclW (j : ℕ) (X : Ctx) (σ : Val) (es : List Ev) (vs : List V) (w : Opcode → ℕ) (p p' : St × CplK.CS)
     (pre : List Ev) (o : Out) : Prop :=
   (∀ e, o = .fall e → NmOk (coreOf j).params (pre ++ e) p'.2.nm) ∧ Good j p.1 p'.1 o.evs ∧
-  ∀ {P : Registers K → Prop} {Dk : ℕ → List (Registers K → Prop)} {κ : ℕ} (L : MemoryImage κ) (fp : ℕ)
-    (kfps : List ℕ) (hdr : Parameters.E × Parameters.E) (ck : List (Opcode → ℕ)),
-    MEnv j L fp σ es vs kfps hdr ck P Dk → ScOk X L fp p.1.sc → ∀ r0, At X L fp p r0 →
-    ∃ (r : Registers K) (c : Opcode → ℕ), RunT guestProgram L P (evDems L j fp σ Dk (calls pre).length o.evs) r0 r c ∧
+  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E) (ck : List (Opcode → ℕ)),
+    MEnv j L fp σ es vs kfps hdr ck → ScOk X L fp p.1.sc → ∀ r0, At X L fp p r0 →
+    ∃ (r : Registers K) (c : Opcode → ℕ), RunC guestProgram L r0 r c ∧
       (∀ op, Eff p.2 p.1 op + kS ck (calls pre).length op + c op ≤
         Eff p'.2 p'.1 op + kS ck (calls (pre ++ o.evs)).length op + w op) ∧
-      ((Done j L fp σ vs r ∧ ((∃ e v, o = .ret e v) ∨ p'.1.tail = true)) ∨
-        ((∃ e, o = .fall e) ∧ At X L fp p' r ∧ ScOk X L fp p'.1.sc))
+      (Done j L fp σ vs r ∨ ((∃ e, o = .fall e) ∧ At X L fp p' r ∧ ScOk X L fp p'.1.sc))
 
 section
 

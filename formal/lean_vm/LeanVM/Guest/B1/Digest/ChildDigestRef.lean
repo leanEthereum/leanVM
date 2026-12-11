@@ -30,7 +30,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 inductive CcdName where
   | e | reg | base | lim | ng | b | g | r | mono | d0 | d1
   | res (br j : ℕ)
-  /-- Cell `j` of the empty message's token run. -/
+  /-- Cell `j` of the empty message's blocks' states. -/
   | run (j : ℕ)
   deriving DecidableEq
 

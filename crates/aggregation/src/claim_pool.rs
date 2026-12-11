@@ -5,14 +5,14 @@ use lean_vm_core::cpu::{block_kappa_sources, keccak_value};
 use lean_vm_core::leaf::{Block, Coord};
 use primitives::field::F128;
 use std::collections::{BTreeMap, HashMap};
-use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS, sent};
+use verifier::layout::{GLOBAL_COLUMN_BASES, TABLE_WIDTHS};
 use verifier::layout::{MEMORY_0, MEMORY_1};
 
 /// One entry of the guest's claim pool.
 pub(super) enum ClaimSite {
     /// A committed column read by a framework bus block of kappa source `source`.
     Framework { column: usize, source: (usize, usize) },
-    /// A table column whose evaluation the prover sends, a KECCAK value lane's ([`keccak_value`]) included.
+    /// A table column's evaluation, which the prover sends, a KECCAK value lane's ([`keccak_value`]) included.
     TableColumn { column: usize, table: usize },
     /// One of the two PI memory limbs (MEMORY_0, MEMORY_1).
     MemoryLimb { column: usize },
@@ -111,7 +111,7 @@ pub(super) fn coord_difference(a: &[Term], b: &[Term]) -> Vec<Term> {
 
 /// The claim pool in the exact order the guest indexes it: the framework bus
 /// claims (deduped by `(column, kappa)`, as `leaf.rs` pools them), then every
-/// table's committed columns, then the PI memory limbs. With it, for every
+/// table's columns, virtual ones included, then the PI memory limbs. With it, for every
 /// coordinate of every block in order, `(fresh, slot)`: whether it raises its
 /// framework claim first, and that claim's slot; zero for one that raises none.
 pub(super) fn claim_pool(sides: &[Vec<Block>; 3], kbc: usize) -> (Vec<ClaimSite>, Vec<(usize, usize)>) {
@@ -143,10 +143,9 @@ pub(super) fn claim_pool(sides: &[Vec<Block>; 3], kbc: usize) -> (Vec<ClaimSite>
             coords.push((usize::from(fresh), slot_of[&key]));
         }
     }
-    // A table column's claim for each evaluation the prover sends, in its order.
+    // A table column's claim for each evaluation the prover sends: every column, in order.
     for (t, (&base, &width)) in GLOBAL_COLUMN_BASES.iter().zip(&TABLE_WIDTHS).enumerate() {
-        let sent = (0..width).filter(|&local| sent(t, local));
-        pool.extend(sent.map(|local| ClaimSite::TableColumn {
+        pool.extend((0..width).map(|local| ClaimSite::TableColumn {
             column: base + local,
             table: t,
         }));

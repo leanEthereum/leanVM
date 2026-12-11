@@ -24,15 +24,17 @@ public import LeanVM.Guest.Data.NameStrings
 `decode_query_windows(word, queries, tabs, d, cd)` hints the squeezed word's bits in windows: each
 of the `128 / d` positions `j` (from bit `j·d`) in `qwN d cd` windows (`qwWin`: the path bits six
 at a time from the bottom, then the cap leaf's index), each hinted as `g^n` into the frame run
-`wins` (`qwCap` cells from `wins[0]`, its address the value before them), range checked below
+`wins` (`qwCap` cells), range checked below
 `2^w` and read back as `n`'s bit pattern through the table `tabs` (`tabs[g^n] = n`), shifted to
 its place (`COORD_BASIS[off]`) and summed into the position's low run (below the next limb
 boundary `cut`) or high run. A window crossing the boundary is split (`query_window_split`): its
 two runs hinted apart into fresh cells, each range checked and read back, and joined in the
 exponent into its `wins` cell. Each position is stored in its query's record, at `queries[j]`,
 and the pointer to the `wins` run from its first window (`addr` of the run's tail) at
-`queries[qWins + j]`. The word is rebuilt from the positions and 7-bit windows of the bits above
-them (`qwRest`).
+`queries[qWins + j]`. The run's address is taken at the first of these stores: until then its cells
+are numbered as they are written, so position `0`'s window cells are fresh values (`qwCell none`)
+and the run's other cells follow the address (`qwBase`). The word is rebuilt from the positions and
+7-bit windows of the bits above them (`qwRest`).
 
 `qwBody d cd` is the expansion, value by value; `QueryWindowsData.lean` checks the
 specializations against it by kernel evaluation.
@@ -50,8 +52,21 @@ def cbWord (i : ℕ) : E := word (2 ^ i % 2 ^ 64) (2 ^ i / 2 ^ 64 % 2 ^ 64)
 /-- `QUERY_WINDOWS_CAP`: the cells of the `wins` run. -/
 def qwCap : ℕ := guest_const% QUERY_WINDOWS_CAP
 
-/-- The first value past the parameters, the run's address and the run. -/
-def qwK0 : ℕ := (valf% «decode_query_windows» "wins[0]") + guest_const% QUERY_WINDOWS_CAP
+/-- The first value past the parameters: position `0`'s first window cell. -/
+def qwK0 : ℕ := valf% «decode_query_windows» "wins[0]"
+
+/-- The cell of window `i` of the position whose windows start at `at0`, from `k`: a fresh value
+before the run's address is taken (`none`), else the run's cell `at0 + i` past the base `b`. -/
+def qwCell (w0 : Option ℕ) (at0 i k : ℕ) : V :=
+  match w0 with
+  | none => .n k
+  | some b => .n (b + at0 + i)
+
+/-- The next free value past the cell. -/
+def qwNext (w0 : Option ℕ) (k : ℕ) : ℕ :=
+  match w0 with
+  | none => k + 1
+  | some _ => k
 
 /-- Window `i`'s value of the position `q`: its bits at the window's place. -/
 def qwVal (d cd q i : ℕ) : ℕ := (q >>> (qwWin d cd i).1) % 2 ^ (qwWin d cd i).2
@@ -112,12 +127,13 @@ def qwSplit (c : V) (start a w k : ℕ) : List Stmt × ℕ × V × V :=
     k + 14 + a, .n (k + 11 + a), .n (k + 13 + a))
 
 /-- Window `i` of the position at bit `base` (limb boundary `cut` bits in, windows from `at0`), from
-`k`, onto the runs' sums `lo`, `hi`. -/
-def qwWindow (d cd base cut at0 i k : ℕ) (lo hi : Option V) :
+`k₀`, onto the runs' sums `lo`, `hi`, its cell `qwCell w0 at0 i k₀`. -/
+def qwWindow (d cd base cut at0 : ℕ) (w0 : Option ℕ) (i k₀ : ℕ) (lo hi : Option V) :
     List Stmt × ℕ × Option V × Option V :=
   let off := (qwWin d cd i).1
   let w := (qwWin d cd i).2
-  let c : V := .n ((valf% «decode_query_windows» "wins[0]") + at0 + i)
+  let c := qwCell w0 at0 i k₀
+  let k := qwNext w0 k₀
   if off + w ≤ cut then
     let r := qwRead c (base + off) w k
     let s := qwScale r.2.2 off r.2.1
@@ -136,13 +152,20 @@ def qwWindow (d cd base cut at0 i k : ℕ) (lo hi : Option V) :
     (r.1 ++ s.1 ++ a.1, a.2.1, lo, a.2.2)
 
 /-- Windows `i ..< i + n` of a position. -/
-def qwWindows (d cd base cut at0 : ℕ) : ℕ → ℕ → ℕ → Option V → Option V →
+def qwWindows (d cd base cut at0 : ℕ) (w0 : Option ℕ) : ℕ → ℕ → ℕ → Option V → Option V →
     List Stmt × ℕ × Option V × Option V
   | _, 0, k, lo, hi => ([], k, lo, hi)
   | i, n + 1, k, lo, hi =>
-    let r := qwWindow d cd base cut at0 i k lo hi
-    let rest := qwWindows d cd base cut at0 (i + 1) n r.2.1 r.2.2.1 r.2.2.2
+    let r := qwWindow d cd base cut at0 w0 i k lo hi
+    let rest := qwWindows d cd base cut at0 w0 (i + 1) n r.2.1 r.2.2.1 r.2.2.2
     (r.1 ++ rest.1, rest.2)
+
+/-- The cells of windows `i ..< i + n` of a position, in order. -/
+def qwCells (d cd base cut at0 : ℕ) (w0 : Option ℕ) : ℕ → ℕ → ℕ → Option V → Option V → List V
+  | _, 0, _, _, _ => []
+  | i, n + 1, k, lo, hi =>
+    let r := qwWindow d cd base cut at0 w0 i k lo hi
+    qwCell w0 at0 i k :: qwCells d cd base cut at0 w0 (i + 1) n r.2.1 r.2.2.1 r.2.2.2
 
 /-- Position `j`'s store and its reconstruction term from `k`, `recon` the sum so far. -/
 def qwPr (j base cut d k : ℕ) (lo hi : V) (recon : Option V) : List Stmt × ℕ × Option V :=
@@ -160,32 +183,51 @@ def qwPr (j base cut d k : ℕ) (lo hi : V) (recon : Option V) : List Stmt × �
         k + 3, some (.n (k + 2)))
 
 /-- Position `j`'s window pointer from `k`, stored in its record: `addr` of the `wins` run from its
-first window on (a shifted `addr` pointer is the `addr` of the run's tail). The statements, the
-next free value and the pointer's value. -/
-def qwPtr (j n k : ℕ) : List Stmt × ℕ × ℕ :=
-  if j = 0 then
-    ([.atom (.load (.n (valf% «decode_query_windows» "s4#0")) (.n (valf% «decode_query_windows» "queries")) qWins)],
-      k, valf% «decode_query_windows» "s4#0")
-  else
-    ([.atom (.frameAddr (.n k) ((List.range (lit% qwCap - j * n)).map fun i =>
-        .n ((valf% «decode_query_windows» "wins[0]") + j * n + i))),
-      .atom (.load (.n k) (.n (valf% «decode_query_windows» "queries")) (qWins + j))], k + 1, k)
+first window on, the cells `run` (a shifted `addr` pointer is the `addr` of the run's tail). The
+statements, the next free value and the pointer's value. -/
+def qwPtr (j k : ℕ) (run : List V) : List Stmt × ℕ × ℕ :=
+  ([.atom (.frameAddr (.n k) run),
+    .atom (.load (.n k) (.n (valf% «decode_query_windows» "queries")) (qWins + j))], k + 1, k)
 
-/-- Position `j` from `k`: its windows, store and reconstruction term, pointer. -/
-def qwPos (d cd j k : ℕ) (recon : Option V) : List Stmt × ℕ × Option V :=
+/-- The `wins` run's cells past position `j`'s windows, its pointer at `k`: the values after the
+pointer when the run's address is taken there (`none`), else the run's cells past the base `b`. -/
+def qwTail (w0 : Option ℕ) (j n k : ℕ) : List V :=
+  match w0 with
+  | none => (List.range (lit% qwCap - n)).map fun i => .n (k + 1 + i)
+  | some b => (List.range (lit% qwCap - (j + 1) * n)).map fun i => .n (b + (j + 1) * n + i)
+
+/-- The values the run's address takes past the pointer: its cells after position `0`'s when it is
+taken there (`none`). -/
+def qwFresh (w0 : Option ℕ) (n : ℕ) : ℕ :=
+  match w0 with
+  | none => lit% qwCap - n
+  | some _ => 0
+
+/-- Position `j` from `k` up to its pointer: its windows, store and reconstruction term. -/
+def qwPosPr (d cd : ℕ) (w0 : Option ℕ) (j k : ℕ) (recon : Option V) : List Stmt × ℕ × Option V :=
   let base := j * d
   let cut := 64 - base % 64
-  let w := qwWindows d cd base cut (j * qwN d cd) 0 (qwN d cd) k none none
+  let w := qwWindows d cd base cut (j * qwN d cd) w0 0 (qwN d cd) k none none
   let p := qwPr j base cut d w.2.1 (w.2.2.1.getD (.n (valf% «decode_query_windows» "squeezed_word"))) (w.2.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) recon
-  let q := qwPtr j (qwN d cd) p.2.1
-  (w.1 ++ p.1 ++ q.1, q.2.1, p.2.2)
+  (w.1 ++ p.1, p.2.1, p.2.2)
+
+/-- Position `j`'s run from `k`, its pointer at `kp`: its windows' cells, then the run's tail. -/
+def qwPosRun (d cd : ℕ) (w0 : Option ℕ) (j k kp : ℕ) : List V :=
+  qwCells d cd (j * d) (64 - j * d % 64) (j * qwN d cd) w0 0 (qwN d cd) k none none ++
+    qwTail w0 j (qwN d cd) kp
+
+/-- Position `j` from `k`: its windows, store and reconstruction term, pointer. -/
+def qwPos (d cd : ℕ) (w0 : Option ℕ) (j k : ℕ) (recon : Option V) : List Stmt × ℕ × Option V :=
+  let p := qwPosPr d cd w0 j k recon
+  let q := qwPtr j p.2.1 (qwPosRun d cd w0 j k p.2.1)
+  (p.1 ++ q.1, q.2.1 + qwFresh w0 (qwN d cd), p.2.2)
 
 /-- Positions `j ..< j + n`. -/
-def qwPositions (d cd : ℕ) : ℕ → ℕ → ℕ → Option V → List Stmt × ℕ × Option V
+def qwPositions (d cd : ℕ) (w0 : Option ℕ) : ℕ → ℕ → ℕ → Option V → List Stmt × ℕ × Option V
   | _, 0, k, recon => ([], k, recon)
   | j, n + 1, k, recon =>
-    let r := qwPos d cd j k recon
-    let rest := qwPositions d cd (j + 1) n r.2.1 r.2.2
+    let r := qwPos d cd w0 j k recon
+    let rest := qwPositions d cd w0 (j + 1) n r.2.1 r.2.2
     (r.1 ++ rest.1, rest.2)
 
 /-- The rest windows' count: 7-bit windows over the bits above the last position. -/
@@ -206,15 +248,16 @@ def qwRest (d : ℕ) : ℕ → ℕ → ℕ → Option V → List Stmt × ℕ × 
     let rest := qwRest d (i + 1) n a.2.1 a.2.2
     (r.1 ++ s.1 ++ a.1 ++ rest.1, rest.2)
 
-/-- The `wins` frame run: `qwCap` cells from `wins[0]`. -/
-def qwRun : List V :=
-  (List.range lit% qwCap).map fun i => .n ((valf% «decode_query_windows» "wins[0]") + i)
+/-- The base of the `wins` run's cells past position `0`'s, from the next free value `k` after
+position `0`: cell `m ≥ qwN` is the value `k - qwCap + m`. -/
+def qwBase (k : ℕ) : ℕ := k - lit% qwCap
 
 /-- **The expansion of `decode_query_windows__L{d}_L{cd}`.** -/
 def qwBody (d cd : ℕ) : List Stmt :=
-  let p := qwPositions d cd 0 (128 / d) lit% qwK0 none
+  let p0 := qwPos d cd none 0 lit% qwK0 none
+  let p := qwPositions d cd (some (qwBase p0.2.1)) 1 (128 / d - 1) p0.2.1 p0.2.2
   let r := qwRest d 0 (qwRestN d) p.2.1 p.2.2
-  [.atom (.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun)] ⧺ p.1 ⧺ r.1 ⧺
+  p0.1 ⧺ p.1 ⧺ r.1 ⧺
     [.atom (.assertEq (r.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) (.n (valf% «decode_query_windows» "squeezed_word"))), .ret []]
 
 /-- Program `P` holds a function of the name with the parameters `word`, `queries`, `tabs` and the

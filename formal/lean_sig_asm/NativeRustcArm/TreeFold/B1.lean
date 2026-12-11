@@ -56,7 +56,7 @@ theorem b1_stage {m0 : MachineData} {k z : Nat} {cur : List UInt8}
   have hf := fAt_toNat hg
   have hs0 := hg.s
   have hlt := sp0_lt m0
-  have hn := hg.n10
+  have hn := hg.nLe
   have hpw := hg.pw
   have hpo := hg.po
   unfold OutStack at hpo

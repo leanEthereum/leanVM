@@ -25,8 +25,8 @@ import LeanDa.EndRpm
 # The end theorems at the compiled programs
 
 `theorems_hold_of`: `Statement.Theorems` at the compiled extractor and decoder, `compile PE` and
-`compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode` at the deployed
-positions, whose obligations hold: `decoderObligations_hold`) and the stack's
+`compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode`, whose obligations
+hold: `decoderObligations_hold`) and the stack's
 (`StackFacts`), the end statements of the random-permutation model from their VCVio forms
 (`Protocol/ExperimentRpm.lean`, `Guest/Batch/End.lean`, the schemes' and LeanDA's).
 `LeanVM.theorems_hold` is this at the compiled programs. `LeanVM.theorems_iff_vcv`:
@@ -39,8 +39,7 @@ open LeanVM.Ram.Lang (MachineProgram)
 
 /-- **Every end theorem** at the compiled extractor `PE` and decoder `PD`, from their facts. -/
 public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE)
-    (hS : StackFacts)
-    (FD : DecoderFacts PD fun t ↦ Guest.End.decode Guest.End.decoderPcs t.memory t.keccakRows) :
+    (hS : StackFacts) (FD : DecoderFacts PD fun t ↦ Guest.End.decode t.memory) :
     Statement.Theorems (leanVmKnowledgeExtractor := compile PE)
       (guestWitnessDecoder := compile PD) where
   leanVmKnowledgeSoundness :=

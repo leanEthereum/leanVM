@@ -601,8 +601,8 @@ def opOfOff : OffsetInstruction → Op
   | .set o k0 k1 => .set o (OffsetInstruction.immediateWord k0 k1)
   | .deref a o c mode => .deref a o c mode
   | .jump c d f => .jump c d f
-  | .keccak m0 m1 m2 m3 m4 m5 run b8 tok out imm flags =>
-    .keccak (keccakMsgs m0 m1 m2 m3 m4 m5 run b8).toArray tok out (K.ofBits imm) flags
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
+    .keccak (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).toArray out flags
 
 /-- The jump table's cells, written before `main` starts. -/
 def jtRng (E : Env) : Rng := ⟨.one, .num E.jtLo, .num E.jtHi, 1, 0⟩
@@ -668,7 +668,6 @@ noncomputable def stepHint (A : Abs) : Hint → Option Abs
     if A.hasW value then
       some (if A.hasNz value then (A.addW dst).addNz dst else A.addW dst)
     else none
-  | .keccakFree _ => some A
 
 /-- The hints, in order. -/
 noncomputable def stepHints (A : Abs) : List Hint → Option Abs

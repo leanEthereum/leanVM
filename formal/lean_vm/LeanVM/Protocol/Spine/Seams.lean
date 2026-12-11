@@ -10,7 +10,7 @@ import Mathlib.Tactic.LinearCombination
 The statements between the protocol's phases. In order:
 
 * the Keccak predicate along a point: the table sumcheck carries it as a zero test, and after it
-  the predicate holds at the point drawn (`KeccakRegion.HoldsOn`, `card_zeroOnHi_cons_le`);
+  the predicate holds at the point drawn (`KeccakRegion.HoldsOn`, `card_auxStage_push_le`);
 * claims and seams: the statement types between phases and their relations, so a phase is built
   and proved knowing only its two seams.
 -/
@@ -28,8 +28,11 @@ check this with challenges of its own: the Keccak reduction's first claim compar
 point `inst` of the `KECCAK` table's claims, which the table sumcheck draws. So the predicate is
 carried through the table sumcheck as a zero test that the sumcheck's challenges evaluate one
 coordinate at a time, and after the table sumcheck it is the predicate at `inst`
-(`KeccakRegion.HoldsOn`): for every lane, the multilinear extension of the difference
-(`KeccakRegion.delta`) over the steps vanishes at `inst`.
+(`KeccakRegion.HoldsOn`): for every output word (`outputWords`: the lanes, the piece, the value
+windows), the multilinear extension of the difference (`KeccakRegion.delta`) over the steps
+vanishes at `inst`. The test is per output word, not per lane: the reduction weighs the middle
+state's bits by the output words, and a word that is a window of a lane is not an `E`-linear
+function of the lane.
 
 The table sumcheck binds the variables highest first (its point is its challenges reversed), so
 the zero test binds the *high* coordinates first: `ZeroOnHi δ acc n` says the extension of `δ` on
@@ -38,7 +41,9 @@ the zero test binds the *high* coordinates first: `ZeroOnHi δ acc n` says the e
 (`holdsOn_nil`); with everything bound it is the extension at the point (`zeroOnHi_full`); and a
 fresh coordinate keeps a failing test failing except at one value at most
 (`card_zeroOnHi_cons_le`), the escape the table sumcheck's rounds absorb within their own
-`3/|E|`.
+`3/|E|`: a candidate alive after a round either had a true claim and passed the test before it,
+or the challenge is among the round polynomial's three agreements with the honest one, or it is
+the test's one root.
 
 Written from the specification (the Keccak reduction's first claim, `verify_keccak` in
 `crates/verifier/src/keccak.rs` at leanVM `40f877dc`); nothing here transcribes Rust.
@@ -47,6 +52,7 @@ Written from the specification (the Keccak reduction's first claim, `verify_kecc
 section
 
 open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Protocol.Verifier (outputWords keccakOutputWords windowOffsets outputWordWindows wordOf)
 
 namespace KeccakZero
 
@@ -181,39 +187,44 @@ namespace KeccakRegion
 
 variable {S : Shape} (r : KeccakRegion S)
 
-/-- Lane `l` of the difference at step `x`: lane `l` of the first twelve rounds of the input
-state, minus the committed word in slot `25 + l`; zero past the steps. -/
-def delta (c : Column (r.logSteps + 6)) (l : Fin 25) (x : ℕ) : E :=
+/-- Output word `w` of a state as an element of `E`. -/
+def outWordE (a : KeccakState) (w : ℕ) : E := ofK (K.ofLane ((outputWords a).getD w 0))
+
+/-- Output word `w < 25` of a state is its lane `w`. -/
+theorem outputWords_getD_lane (a : KeccakState) {w : ℕ} (hw : w < 25) :
+    (outputWords a).getD w 0 = Keccak.lane a w := by
+  rw [outputWords, List.getD_eq_getElem?_getD, List.getElem?_map,
+    List.getElem?_range (by simp [keccakOutputWords, windowOffsets]; omega)]
+  simp [outputWordWindows, hw, wordOf]
+
+/-- Output word `w` of the difference at step `x`: word `w` of the first twelve rounds of the
+input state, minus word `w` of the state committed in slots `25 … 49`; zero past the steps. -/
+def delta (c : Column (r.logSteps + 6)) (w : Fin keccakOutputWords) (x : ℕ) : E :=
   if hx : x < 2 ^ r.logSteps then
-    ofK (stateLanes (keccakSegment 0 (r.state c 0 ⟨x, hx⟩)) l) - ofK (r.word c (25 + l) ⟨x, hx⟩)
+    outWordE (keccakSegment 0 (r.state c 0 ⟨x, hx⟩)) w - outWordE (r.state c 25 ⟨x, hx⟩) w
   else 0
 
-/-- The Keccak predicate along the bound coordinates `acc` (high first): every lane's difference
-passes the zero test. -/
+/-- The Keccak predicate along the bound coordinates `acc` (high first): every output word's
+difference passes the zero test. -/
 def HoldsOn (c : Column (r.logSteps + 6)) (acc : List E) : Prop :=
-  ∀ l : Fin 25, ZeroOnHi (r.delta c l) acc r.logSteps
+  ∀ w : Fin keccakOutputWords, ZeroOnHi (r.delta c w) acc r.logSteps
 
-/-- With nothing bound, the Keccak predicate along a point is the Keccak predicate. -/
+/-- With nothing bound, the Keccak predicate along a point is the Keccak predicate: the output
+words hold the lanes. -/
 theorem holdsOn_nil (c : Column (r.logSteps + 6)) : r.HoldsOn c [] ↔ r.Holds c := by
   unfold HoldsOn Holds
   simp only [zeroOnHi_nil, delta]
   constructor
   · intro h x
-    have hl : ∀ l : Fin 25, r.word c (25 + l) x = stateLanes (keccakSegment 0 (r.state c 0 x)) l :=
-      fun l ↦ by
-        have := h l x.val x.isLt
-        rw [dite_eq_left x.isLt, sub_eq_zero] at this
-        exact (ofK_injective this).symm
-    rw [← laneState_stateLanes (keccakSegment 0 (r.state c 0 x))]
-    unfold state
-    refine congrArg laneState ?_
-    funext l
-    exact hl l
-  · intro h l x hx
-    rw [dite_eq_left hx, sub_eq_zero]
-    refine congrArg ofK ?_
-    rw [← h ⟨x, hx⟩]
-    simp only [state, stateLanes_laneState]
+    refine (state_ext fun l hl ↦ ?_).symm
+    have e := h ⟨l, by simp [keccakOutputWords, windowOffsets]; omega⟩ x.val x.isLt
+    rw [dite_eq_left x.isLt, sub_eq_zero, outWordE, outWordE, outputWords_getD_lane _ hl,
+      outputWords_getD_lane _ hl] at e
+    have hl' : ∀ u : UInt64, (K.ofLane u).lane = u := fun _ ↦ rfl
+    have e' := congrArg K.lane (ofK_injective e)
+    rwa [hl', hl'] at e'
+  · intro h w x hx
+    rw [dite_eq_left hx, sub_eq_zero, ← h ⟨x, hx⟩]
 
 /-- The Keccak predicate passes the test at every point. -/
 theorem holdsOn_of_holds {c : Column (r.logSteps + 6)} (h : r.Holds c) (acc : List E)
@@ -234,9 +245,53 @@ low `logSteps` coordinates (all of them when the region fits in the sumcheck), t
 def auxAt (point : List E) (q : Column I.μ) : Prop :=
   ∀ r ∈ I.keccak, r.HoldsOn (I.keccakColumn r q) (point.take (min r.logSteps I.τmax))
 
+/-- The Keccak predicate during the table sumcheck, after the challenges `ch` (in the order
+drawn): the challenges past the first `τmax − logSteps` bind the region's coordinates, highest
+first. -/
+def auxStage (ch : List E) (q : Column I.μ) : Prop :=
+  ∀ r ∈ I.keccak, r.HoldsOn (I.keccakColumn r q) ((ch.drop (I.τmax - r.logSteps)).reverse)
+
+/-- Before the first challenge, the Keccak predicate. -/
+theorem auxStage_nil (q : Column I.μ) : I.auxStage [] q ↔ I.aux q := by
+  simp only [auxStage, aux, List.drop_nil, List.reverse_nil, KeccakRegion.holdsOn_nil]
+
+/-- After the last challenge, the Keccak predicate at the point, the challenges reversed. -/
+theorem auxStage_full (q : Column I.μ) {ch : List E} (hch : ch.length = I.τmax) :
+    I.auxStage ch q ↔ I.auxAt ch.reverse q := by
+  unfold auxStage auxAt
+  refine forall₂_congr fun r _ ↦ ?_
+  rw [List.reverse_drop, hch, show I.τmax - (I.τmax - r.logSteps) = min r.logSteps I.τmax by
+    omega]
+
 /-- The Keccak predicate holds along every point. -/
 theorem auxAt_of_aux {q : Column I.μ} (h : I.aux q) (point : List E) : I.auxAt point q :=
   fun r hr ↦ r.holdsOn_of_holds (h r hr) _ ((List.length_take_le _ _).trans (min_le_left _ _))
+
+/-- **The escape at a round of the table sumcheck**: a failing Keccak predicate passes after a
+fresh challenge at one value at most. -/
+theorem card_auxStage_push_le (q : Column I.μ) {ch : List E} (hch : ch.length < I.τmax)
+    (hne : ¬ I.auxStage ch q) : Nat.card {x : E // I.auxStage (ch ++ [x]) q} ≤ 1 := by
+  unfold auxStage at hne ⊢
+  rcases hk : I.keccak with _ | r
+  · exact absurd (fun r hr ↦ by simp [hk] at hr) hne
+  · simp only [hk, Option.mem_def, Option.some.injEq, forall_eq'] at hne ⊢
+    by_cases hlt : ch.length < I.τmax - r.logSteps
+    · have hd : ∀ x : E, (ch ++ [x]).drop (I.τmax - r.logSteps) = [] := fun x ↦
+        List.drop_eq_nil_of_le (by simp only [List.length_append, List.length_singleton]; omega)
+      have hd' : ch.drop (I.τmax - r.logSteps) = [] := List.drop_eq_nil_of_le (by omega)
+      rw [hd'] at hne
+      simp only [hd]
+      have : IsEmpty {x : E // r.HoldsOn (I.keccakColumn r q) [].reverse} :=
+        ⟨fun x ↦ hne x.2⟩
+      rw [Nat.card_of_isEmpty]
+      exact Nat.zero_le _
+    · have hd : ∀ x : E, ((ch ++ [x]).drop (I.τmax - r.logSteps)).reverse =
+          x :: (ch.drop (I.τmax - r.logSteps)).reverse := fun x ↦ by
+        rw [List.drop_append_of_le_length (by omega), List.reverse_append]
+        rfl
+      simp only [hd]
+      exact KeccakZero.card_forall_zeroOnHi_cons_le _
+        (by simp only [List.length_reverse, List.length_drop]; omega) hne
 
 end M3Instance
 
@@ -273,10 +328,10 @@ built: the row polynomials are over `K` and the weights carry `E`.
   constraint's extension is zero at the point, the forms sum to the totals, every claim holds,
   and so do the public lines and the Keccak predicate.
 * `table`: column claims and the table sumcheck's point; it holds when every claim and the public
-  lines hold, and the Keccak predicate on the whole cube (`M3Instance.aux`): its multilinear test
-  is the shift sumcheck's, at the point the Keccak reduction pins the committed middle states.
-* `pub`: column claims and the point; it holds when every claim holds, and the Keccak
-  predicate.
+  lines hold, and the Keccak predicate along the point (`M3Instance.auxAt`: the table sumcheck
+  turns the predicate on the cube into its multilinear test at the point it draws, above).
+* `pub`: column claims and the point; it holds when every claim holds, and the Keccak predicate
+  along the point.
 * `done`: nothing, and holds.
 
 The claim pools have the sizes the instance fixes (`busClaims`, `tableClaims`, `pubClaims`): one
@@ -413,13 +468,14 @@ def bus := of I fun (s : I.Stmt × BusOut I) q ↦
   (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧ I.aux q
 
 /-- After the table sumcheck: every column claim holds, the public lines hold, and the Keccak
-predicate holds. -/
+predicate holds at the point. -/
 def table := of I fun (s : I.Stmt × TableOut I) q ↦
-  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧ I.aux q
+  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.PublicLinesHold s.1 q ∧ I.auxAt s.2.point.toList q
 
-/-- After the public-input phase: every column claim holds, and the Keccak predicate. -/
+/-- After the public-input phase: every column claim holds, and the Keccak predicate at the table
+sumcheck's point. -/
 def pub := of I fun (s : I.Stmt × PubOut I) q ↦
-  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.aux q
+  (∀ c ∈ s.2.columns.toList, c.Holds q) ∧ I.auxAt s.2.point.toList q
 
 /-- After the opening phase: nothing is left to check. -/
 def done := of I fun (_ : Unit) _ ↦ True

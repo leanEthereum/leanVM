@@ -29,16 +29,16 @@ open LeanVM.Protocol.Verifier
 
 variable {rd : Reader} {σ : Val}
 
-/-- Every statement an atom popping nothing (no witness hint, no `KECCAK` hinted value). -/
+/-- Every statement an atom popping nothing (no witness hint). -/
 def noWit (ss : List Stmt) : Bool := ss.all fun s => match s with
-  | .atom (.hint (.witness ..)) | .atom (.hint (.keccakFree ..)) => false
+  | .atom (.hint (.witness ..)) => false
   | .atom _ => true
   | _ => false
 
 theorem noWit_append (xs ys : List Stmt) : noWit (xs ++ ys) = (noWit xs && noWit ys) := List.all_append
 
 theorem noWit_iff {ss : List Stmt} : noWit ss = true ↔ ∀ s ∈ ss, (match s with
-    | .atom (.hint (.witness ..)) | .atom (.hint (.keccakFree ..)) => false
+    | .atom (.hint (.witness ..)) => false
     | .atom _ => true
     | _ => false) = true := List.all_eq_true
 
@@ -75,14 +75,19 @@ theorem SplicePops.congr_ks {ss : List Stmt} {ks ks' : List (List Pop)} {p : Lis
 
 /-! ## The leaf hash and the fold -/
 
-theorem oqBlockT_noWit (pk : ℕ → ℕ) (kL k : ℕ) : noWit (oqBlockT pk kL k) = true := rfl
+theorem oqXorT_noWit (s : Oq) (pk : ℕ → ℕ) (pr kL k c : ℕ) :
+    noWit (oqXorT s pk pr kL k c) = true := by
+  unfold oqXorT; dsimp only; split_ifs <;> rfl
 
-theorem oqLastT_noWit (s : Oq) (pk : ℕ → ℕ) (kL : ℕ) : noWit (oqLastT s pk kL) = true := by
-  unfold oqLastT; dsimp only; split_ifs <;> rfl
+theorem oqBlockT_noWit (s : Oq) (pk : ℕ → ℕ) (pr kL k : ℕ) :
+    noWit (oqBlockT s pk pr kL k) = true := by
+  unfold oqBlockT
+  split_ifs
+  · rfl
+  · rw [noWit_append, noWit_flatten_map fun c _ => oqXorT_noWit s pk pr kL k c]; rfl
 
-theorem oqLeafT_noWit (s : Oq) (pk : ℕ → ℕ) (kL : ℕ) : noWit (oqLeafT s pk kL) = true := by
-  unfold oqLeafT
-  rw [noWit_append, noWit_flatten_map fun _ _ => oqBlockT_noWit _ _ _, oqLastT_noWit]; rfl
+theorem oqLeafT_noWit (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) : noWit (oqLeafT s pk pr kL) = true :=
+  noWit_flatten_map fun _ _ => oqBlockT_noWit _ _ _ _ _
 
 theorem oqRoundT_noWit (s : Oq) (coefs x : V) (b F j : ℕ) : noWit (oqRoundT s coefs x b F j) = true := by
   unfold oqRoundT; dsimp only

@@ -7,27 +7,30 @@
 module
 
 public import LeanVM.Guest.B1.Sig.SpLayerRef
+public import LeanVM.Guest.B1.Sig.SpNameToExpr
 public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.Pack.sp_layer.Core
 public import LeanVM.KernelRfl
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Sig.XmssInfer
 meta import LeanVM.Guest.B1.Sig.SpLayerRef
-meta import LeanVM.Guest.B1.Sig.XNameToExpr
+meta import LeanVM.Guest.B1.Sig.SpNameToExpr
 
 /-!
 # `sp_layer`, linked in pieces
 
 The link check (`LeanVM.Guest.Ref.Link`) of `sp_layer` against `spLayerRef`, too large for one
-kernel evaluation, in pieces (`Map.Pieces`): the body cut before each digit group's `match` past the
-first, before the digest's checks and before the window's constant (`slCuts`), the commands
-likewise (`slRefCuts`), all against one map, `slMap`. The map is computed when this module is
-elaborated (`sp_layer_map%`: the inference `inferA` on the core function read off its definition),
-unverified: a wrong entry can only make a piece's check fail. Each piece but the first starts from
-the values the first leaves known (`slKc`, `sp_layer_kc%`). A piece's check is `slPiece`, the last
-one's `slPieceLast`, each with the commands' having no call; each is decided against the piece's
-commands as a literal (`slQs`, `sp_layer_ref_pieces%`), which `slPiece_of` and `slPieceLast_of`
-tie to the reference function by a definitional equality the kernel checks (`kernel_rfl`).
+kernel evaluation, in pieces (`Map.Pieces`): the prologue with the first four digits' `match`es,
+then four digits a piece, the last four with the unread constant the compiler leaves before them,
+and the rest (`slCuts`), the commands likewise (`slRefCuts`), all against one map, `slMap`.
+The map is computed when this module is elaborated (`sp_layer_map%`: the inference `inferA` on the
+core function read off its definition), unverified: a wrong entry can only make a piece's check
+fail. Each piece but the first starts from the values the first leaves known (`slKc`,
+`sp_layer_kc%`). A piece's check is `slPiece`, the last one's `slPieceLast`, each with the
+commands' having no call; each is decided against the piece's commands as a literal (`slQs`,
+`sp_layer_ref_pieces%`), which `slPiece_of` and `slPieceLast_of` tie to the reference function by
+a definitional equality the kernel checks (`kernel_rfl`). The owners are distinct by their names'
+numbers ascending (`LeanVM.Guest.Ref.ascending`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -37,10 +40,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 meta section
 
 /-- The body's cuts (`slCuts`). -/
-def slCutsM : List Nat := 70 :: List.replicate 15 1 ++ [2, 1, 16]
+def slCutsM : List Nat := 132 :: List.replicate 7 4 ++ [5]
 
 /-- The commands' cuts (`slRefCuts`). -/
-def slRefCutsM : List Nat := 20 :: List.replicate 15 1 ++ [1, 1, 13]
+def slRefCutsM : List Nat := 50 :: List.replicate 7 4 ++ [4]
 
 /-- `sp_layer_map%`: `inferA` of `sp_layer`'s core function and `spLayerRef`, as a literal map. -/
 syntax (name := spLayerMapStx) "sp_layer_map%" : term
@@ -54,7 +57,7 @@ syntax (name := spLayerRefPiecesStx) "sp_layer_ref_pieces%" : term
 
 open Lean Elab Term in
 def elabSpLayerRefPieces : TermElab := fun _ _ => do
-  let ty := mkApp (mkConst ``Cmd) (toTypeExpr XName)
+  let ty := mkApp (mkConst ``Cmd) (toTypeExpr LName)
   return Ref.Elab.listE (mkApp (mkConst ``List [.zero]) ty)
     ((cutAt slRefCutsM spLayerRef.body).map fun q => Ref.Elab.listE ty (q.map Ref.Elab.cmdE))
 
@@ -79,15 +82,15 @@ attribute [local term_elab spLayerKcStx] elabSpLayerKc
 @[expose] public section
 
 /-- `sp_layer`'s map, computed at elaboration. -/
-noncomputable def slMap : Map XName := sp_layer_map%
+noncomputable def slMap : Map LName := sp_layer_map%
 
-/-- The body's pieces: the encoding, the stream and the digit words' checks with the first group;
-each group up to the sixteenth; the constant before the seventeenth group and that group; the last
-group; the digest's cells, the target and the key; the rest, the window. -/
-def slCuts : List ℕ := 70 :: List.replicate 15 1 ++ [2, 1, 16]
+/-- The body's pieces: the counter, the encoding, the grid's lane and the digits' range checks with
+the first four digits; four digits a piece; the last four with the constant before them; the rest,
+the encoding's cells, the target and the key's blocks. -/
+def slCuts : List ℕ := 132 :: List.replicate 7 4 ++ [5]
 
 /-- The commands' pieces, cut as the body. -/
-def slRefCuts : List ℕ := 20 :: List.replicate 15 1 ++ [1, 1, 13]
+def slRefCuts : List ℕ := 50 :: List.replicate 7 4 ++ [4]
 
 /-- The values every piece after the first reads known: the first's, computed at elaboration. -/
 def slKc : ℕ := sp_layer_kc%
@@ -99,25 +102,25 @@ noncomputable def slK0 : ℕ := (slMap.uses 0 Fn.«sp_layer».core.params).getD 
 noncomputable def slP (i : ℕ) : List Stmt := (cutAt slCuts Fn.«sp_layer».core.body).getD i []
 
 /-- Piece `i` of the commands. -/
-def slQ (i : ℕ) : List (Cmd XName) := (cutAt slRefCuts spLayerRef.body).getD i []
+def slQ (i : ℕ) : List (Cmd LName) := (cutAt slRefCuts spLayerRef.body).getD i []
 
 /-- The commands' pieces, as literals. -/
-noncomputable def slQs : List (List (Cmd XName)) := sp_layer_ref_pieces%
+noncomputable def slQs : List (List (Cmd LName)) := sp_layer_ref_pieces%
 
-/-- Piece `i`'s check against the commands `q`, `i < 19`, which call nothing. -/
-noncomputable def slPieceQ (i : ℕ) (q : List (Cmd XName)) : Bool :=
+/-- Piece `i`'s check against the commands `q`, `i < 9`, which call nothing. -/
+noncomputable def slPieceQ (i : ℕ) (q : List (Cmd LName)) : Bool :=
   slMap.segOk (if i = 0 then slK0 else slKc) slKc (slP i) q && Cmd.noCalls q
 
-/-- Piece `i`'s check, `i < 19`. -/
+/-- Piece `i`'s check, `i < 9`. -/
 noncomputable def slPiece (i : ℕ) : Bool := slPieceQ i (slQ i)
 
-/-- The last piece's check against the commands `q`, which call nothing: the window and the
-returned words. -/
-noncomputable def slPieceLastQ (q : List (Cmd XName)) : Bool :=
-  slMap.body slKc (slP 19) q spLayerRef.rets && Cmd.noCalls q
+/-- The last piece's check against the commands `q`, which call nothing: the key and the returned
+words. -/
+noncomputable def slPieceLastQ (q : List (Cmd LName)) : Bool :=
+  slMap.body slKc (slP 9) q spLayerRef.rets && Cmd.noCalls q
 
 /-- The last piece's check. -/
-noncomputable def slPieceLast : Bool := slPieceLastQ (slQ 19)
+noncomputable def slPieceLast : Bool := slPieceLastQ (slQ 9)
 
 theorem slPiece_of {i : ℕ} (hq : slQ i = (sfx slQs i).headD [])
     (h : slPieceQ i ((sfx slQs i).headD []) = true) : slPiece i = true := by
@@ -130,11 +133,11 @@ theorem slPiece_parts {i : ℕ} (h : slPiece i = true) :
 
 /-- The last piece's check, in its parts. -/
 theorem slPieceLast_parts (h : slPieceLast = true) :
-    slMap.body slKc (slP 19) (slQ 19) spLayerRef.rets = true ∧ Cmd.noCalls (slQ 19) = true := by
+    slMap.body slKc (slP 9) (slQ 9) spLayerRef.rets = true ∧ Cmd.noCalls (slQ 9) = true := by
   rwa [slPieceLast, slPieceLastQ, Bool.and_eq_true] at h
 
-theorem slPieceLast_of (hq : slQ 19 = (sfx slQs 19).headD [])
-    (h : slPieceLastQ ((sfx slQs 19).headD []) = true) : slPieceLast = true := by
+theorem slPieceLast_of (hq : slQ 9 = (sfx slQs 9).headD [])
+    (h : slPieceLastQ ((sfx slQs 9).headD []) = true) : slPieceLast = true := by
   rw [slPieceLast, hq, h]
 
 end

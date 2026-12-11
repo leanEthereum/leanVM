@@ -1,28 +1,40 @@
 module
 
 public import LeanVM.Guest.EndFinal
-import LeanVM.Guest.B1.Sig.DecoderObl
+import LeanVM.Guest.B1.Sig.SpLayerLinksAll
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Digest.ClaimDigest
 import LeanVM.Guest.B1.Digest.ChildDigest
-import LeanVM.Guest.B1.Sig.SphincsObl
 
 /-!
-# The decoder's obligations at the deployed positions
+# The decoder's obligations
 
-**`decoderObligations_hold`**: `DecoderObligations decoderPcs`. The leanXMSS and leanSPHINCS rows fit
-(`B1.Sig.xmss_obligation_proved`, `B1.Sig.sphincs_obligation_proved`), `sp_layer`'s calls are in its relation
-(`B1.Sig.layer_obligation_proved`), the leanSPHINCS check's statement (`B1.Sig.sphincsSound_proved`), the claim
-lists' statements (`B1.Digest.claim_list_digest_sound`, `B1.Digest.child_claim_list_digest_sound`).
+**`decoderObligations_hold`**: `DecoderObligations`. `sp_layer`'s calls are in its relation
+(`layer_obligation_proved`: a located call runs its body at some frame, `Program.RelL`, so its words are
+in `sp_layer`'s relation, `sp_layer_sem_iff`), the claim lists' statements (`B1.Digest.claim_list_digest_sound`,
+`B1.Digest.child_claim_list_digest_sound`).
 -/
 
 namespace LeanVM.Ram.End
 
-open LeanVM.Semantics LeanVM.Guest
+open LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
-/-- **The decoder's obligations at the deployed positions.** -/
-public theorem decoderObligations_hold : End.DecoderObligations End.decoderPcs :=
-  ⟨B1.Sig.xmss_obligation_proved, B1.Sig.sphincs_obligation_proved, B1.Sig.layer_obligation_proved,
-    B1.Sig.sphincsSound_proved, B1.Digest.claim_list_digest_sound,
+/-- **`sp_layer`'s located calls are in its relation** on every valid execution. -/
+theorem layer_obligation_proved : ∀ input (t : Execution guestProgram), ValidExecution guestProgram input t →
+    B1.Main.LayerAt (Located.RLg t.memory) t.memory.read := by
+  intro input t _ args rets h
+  obtain ⟨n, hn⟩ := Located.rlg_le_rel t.memory _ _ _ h
+  cases n with
+  | zero => exact hn.elim
+  | succ n =>
+    obtain ⟨fn, hf, hs⟩ := hn
+    rw [coreProgram_find?_at (j := idx% «sp_layer») rfl, Option.some.injEq] at hf
+    subst hf
+    exact (B1.Sig.sp_layer_sem_iff args rets).mp hs
+
+/-- **The decoder's obligations.** -/
+public theorem decoderObligations_hold : End.DecoderObligations :=
+  ⟨layer_obligation_proved, B1.Digest.claim_list_digest_sound,
     B1.Digest.child_claim_list_digest_sound⟩
 
 /--

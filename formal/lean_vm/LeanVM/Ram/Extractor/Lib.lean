@@ -42,6 +42,7 @@ ram_enc LeanVM.Protocol.EndToEnd.Sound.Op
 ram_enc LeanVM.Extraction.Fast.LayoutLite
 ram_enc LeanVM.Protocol.Verifier.FoldRound
 ram_enc LeanVM.Extraction.AS.Direct.Node
+ram_enc LeanVM.Extraction.AS.Direct.KConsts
 
 /-- A trace's encoding, constructor by constructor. -/
 def encTrace : WhirTrace → MachineValue
@@ -52,8 +53,8 @@ def encTrace : WhirTrace → MachineValue
 
 ram_rewrite LeanVM.Ram.Extractor.decideEqRegisters
 ram_rewrite LeanVM.Ram.Extractor.decideIsInK
+ram_rewrite LeanVM.Ram.Extractor.decideEqSome
 ram_rewrite LeanVM.Ram.Extractor.keccakFlagWordBits
-ram_rewrite LeanVM.Ram.Extractor.keccakFlagsValidSum
 ram_rewrite LeanVM.Ram.Extractor.keccakFlagsWritten
 ram_rewrite LeanVM.Ram.Extractor.kToNatLane
 ram_rewrite LeanVM.Ram.Extractor.takeBytes_eq_walk
@@ -64,7 +65,6 @@ ram_rewrite LeanVM.Ram.Extractor.keccakVirtualColumnsLit
 ram_rewrite LeanVM.Ram.Extractor.columnKappasLit
 ram_rewrite LeanVM.Ram.Extractor.keccakSlotOfLit
 ram_rewrite LeanVM.Ram.Extractor.keccakInLit
-ram_rewrite LeanVM.Ram.Extractor.keccakFlagColumnLit
 ram_rewrite LeanVM.Ram.Extractor.opcodeCodeLit
 
 /-- A column's stack index, the default placement's `0` where none is placed. -/

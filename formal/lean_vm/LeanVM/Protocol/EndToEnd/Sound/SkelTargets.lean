@@ -337,9 +337,8 @@ with its challenge in the bad set of the events before it, then the target `skTa
 any family `T` is hit past `ℓ₀`. -/
 theorem hitPast_of_skTarget (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ <+: ℓ) {sk : List Op}
     {cs : List E} {s : VerifierProgramState} {h : List Ev} {s' : VerifierProgramState} {i₀ : ℕ}
-    (hr : skelReplay (lookF ℓ) sk cs s = some (h, s')) (hs : OutAt ℓ i₀ s.sponge.state)
-    (hp : s.sponge.pending.length ≤ 4) {m : ℕ} {op : Op} (hop : sk[m]? = some op) {h₁ : List Ev}
-    {s₁ : VerifierProgramState}
+    (hr : skelReplay (lookF ℓ) sk cs s = some (h, s')) (hs : OutAt ℓ i₀ s.sponge.state) {m : ℕ}
+    {op : Op} (hop : sk[m]? = some op) {h₁ : List Ev} {s₁ : VerifierProgramState}
     (h₁r : skelReplay (lookF ℓ) (sk.take m) cs s = some (h₁, s₁)) {t u : KeccakState}
     (ht : opChalIn (lookF ℓ) op s₁ = some t) (hu : lookF ℓ t = some u) {xm : KeccakState}
     (hxm : xm ∈ skelIn (lookF ℓ) (sk.take m) cs s ++ opPreIn op s₁ ++ [t])
@@ -348,7 +347,7 @@ theorem hitPast_of_skTarget (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ 
     {ι : Type} (T : Log → ι → Option GrindTarget) (i : ι)
     (hT : ∀ ℓ', ℓ₀ <+: ℓ' → T ℓ' i = skTarget (lookF ℓ') sk cs s m bad) :
     HitPastG (GrindTargetHit T) ℓ₀.length ℓ := by
-  obtain ⟨i', hc, -⟩ := skel_chainTo hf hr hs hp
+  obtain ⟨i', hc, -⟩ := skel_chainTo hf hr hs
   -- The replay's inputs: the prefix's, the operation's before its challenge's, its challenge's.
   have hd : sk.drop m = op :: sk.drop (m + 1) := by
     obtain ⟨hm, he⟩ := List.getElem?_eq_some_iff.mp hop

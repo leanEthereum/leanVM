@@ -123,9 +123,8 @@ whole share of the two bytecode blocks" itself; `layout.rs`,
 **The `KECCAK` validity.** `KeccakTableValid w` is what the verifier establishes of the `KECCAK`
 table outside the bus: every row's words are its lanes' (`KeccakRowValid`, the component's
 `Assumptions`: its output words are those of Keccak-f[1600] of its input lanes, by the Keccak
-reduction, and its input words those of its lanes, flag word and fill limb, by the shift
-sumcheck); row `p`'s index is `g^p` (the index column the verifier evaluates); its previous words
-are row `p - 1`'s output words, zero at row `0` (the shift sumcheck). Clean's
+reduction, and its input words those of its lanes, flag word and fill limb, by the same reduction
+at the table's point). Clean's
 `EnsembleWitness.Constraints` does not include a component's `Assumptions`, and its
 `AssumptionsConsistency` sources them from the public input alone, so the fact is a conjunct of the
 statement, and `assumptions_of_keccakValid` turns it into the `w.Assumptions` that Clean's
@@ -170,7 +169,7 @@ are proved in `LeanVM.Arithmetization.Soundness` (`mem_channel_sound`,
   quantifies over `w.tables.take 6`, and a finalize count of `0` is rejected by balance alone
   (§6.2).
 * The permutation is not a constraint of the table and not a bus fact: `KeccakTableValid` is
-  a conjunct of its own, discharged by the Keccak reduction and the shift sumcheck, never by
+  a conjunct of its own, discharged by the Keccak reduction, never by
   `w.Constraints` and never by balance (which binds the lanes to the cells, not the output to the
   input).
 * The program is in no committed column: it enters the ensemble through the verifier's sentinel
@@ -247,7 +246,7 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
     · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 3 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw] ⊆ _
       simp [List.subset_def]
-    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 13 MemPull.toRaw ++
+    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 30 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw, MemPull.toRaw] ⊆ _
       simp [List.subset_def]
     · show [MemPull.toRaw] ++ [MemPush.toRaw] ⊆ _
@@ -365,16 +364,9 @@ def BytecodeRowsAreTheProgram (prog : LeanIsaProgram)
 /-! ## The `KECCAK` validity -/
 
 /-- **The `KECCAK` table's validity**, what the verifier establishes outside the bus: row `p`'s
-words are its lanes' (`KeccakRowValid`: the Keccak reduction and the shift sumcheck); its index is
-`g^p` (the verifier's own evaluation of the index column); its previous words are row `p - 1`'s
-output words (`keccakPrevWords`), zero at row `0` (the shift sumcheck). -/
+words are its lanes' (`KeccakRowValid`: the Keccak reduction). -/
 def KeccakTableValid (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :=
-  ∀ p (hp : p < (keccakRows w).length),
-    KeccakRowValid (keccakRowAt w (keccakRows w)[p]) ∧
-      (keccakRowAt w (keccakRows w)[p]).idx = addressOfIndex p ∧
-      ∀ j : Fin 29, (keccakRowAt w (keccakRows w)[p]).prev[j] =
-        if h : p = 0 then 0 else
-          (keccakRowAt w ((keccakRows w)[p - 1]'(by omega))).outCol (keccakPrevWords.getD j 0)
+  ∀ p (hp : p < (keccakRows w).length), KeccakRowValid (keccakRowAt w (keccakRows w)[p])
 
 /-! ## The statement -/
 
@@ -430,9 +422,6 @@ structure AssignmentRepresents (w : EnsembleWitness (leanIsaEnsemble prog κ))
   image_eq : ∀ i (hi : i < 2 ^ t.logMemorySize), (imageOf w.data).2 ⟨i, κ_eq ▸ hi⟩ = t.memory ⟨i, hi⟩
   /-- Each step of the register sequence occurs as some row's state pull and push. -/
   regs_embed : ∀ k (hk : k + 1 < t.regs.length), RowSteps w t.regs[k] t.regs[k + 1]
-  /-- The trace's `KECCAK` table is the witness's, its rows' registers in order. -/
-  keccakRows_eq : t.keccakRows.map (·.1) =
-    (keccakRows w).map fun row ↦ ⟨(keccakRowAt w row).pc, (keccakRowAt w row).fp⟩
 
 /-! ## Load-bearing lemmas -/
 
@@ -486,7 +475,7 @@ theorem assumptions_of_keccakValid {w : EnsembleWitness (leanIsaEnsemble prog κ
   fin_cases j
   all_goals try exact trivial
   obtain ⟨p, hp, rfl⟩ := List.getElem_of_mem hrow
-  have hv := (h p hp).1
+  have hv := h p hp
   rw [keccakRowAt, Air.Flat.valueFromOffset_fromArray] at hv
   rw [Component.rowInput, Air.Flat.valueFromOffset_fromArray]
   exact hv
@@ -496,8 +485,8 @@ pairs. -/
 theorem assignmentRepresents_image {w : EnsembleWitness (leanIsaEnsemble prog κ)}
     {t : Execution prog} (h : AssignmentRepresents w t) :
     imageOf w.data = ⟨t.logMemorySize, t.memory⟩ := by
-  obtain ⟨κ, image, steps, rows⟩ := t
-  obtain ⟨hκ, himage, -, -⟩ := h
+  obtain ⟨κ, image, steps⟩ := t
+  obtain ⟨hκ, himage, -⟩ := h
   revert hκ himage
   generalize imageOf w.data = s
   obtain ⟨κ', image'⟩ := s

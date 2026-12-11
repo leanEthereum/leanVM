@@ -5,6 +5,10 @@ public import NativeRustcArm.SphincsVerify.ForsKey.Idx
 
 /-!
 # The bottom key and the leaves, from the index words
+
+A tree's leaf index is ten bits (`Run.leafOf_lt`), a tree's root is its value after the path's ten
+steps (`Run.forsRoot_eq`), and a node's address is the bytes the trees' loop builds
+(`Run.forsNodeAdrs_eq'`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
@@ -18,37 +22,17 @@ namespace Run
 variable (r : Run)
 
 /-- A tree's leaf index is ten bits. -/
-theorem leafOf_lt {c : Nat} (hc : c < 28) : r.leafOf c < 1024 := by
-  have key : ∀ (l : List Nat) (v n : Nat) (b : Nat → Nat), (∀ j, b j ≤ 1) → v < 2 ^ n →
-      l.foldl (fun v j ↦ v <<< 1 ||| b j) v < 2 ^ (n + l.length) := by
-    intro l
-    induction l with
-    | nil => intro v n b _ hv; simpa using hv
-    | cons a l ih =>
-      intro v n b hb hv
-      have h1 : v <<< 1 ||| b a < 2 ^ (n + 1) := by
-        apply Nat.or_lt_two_pow
-        · rw [Nat.shiftLeft_eq, Nat.pow_succ]; omega
-        · have := hb a
-          have : 1 < 2 ^ (n + 1) := Nat.one_lt_two_pow (by omega)
-          omega
-      have := ih _ (n + 1) b hb h1
-      simp only [List.foldl_cons, List.length_cons]
-      rw [show n + (l.length + 1) = n + 1 + l.length by omega]
-      exact this
-  unfold leafOf leaves digest messageDigest digestFields
+theorem leafOf_lt {c : Nat} (hc : c < 16) : r.leafOf c < 1024 := by
+  have h := digestFields_leaves (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msg)
+    (length_hMsg _ _ _ _)
+  unfold leafOf leaves digest messageDigest
+  rw [h]
   simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hc, Option.map_some,
     Option.getD_some]
-  have := key (List.range 10) 0 0 (fun j ↦ digestBit (hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msg) (10 * c + j)) (fun j ↦ ?_) (by simp)
-  · simpa using this
-  · unfold digestBit
-    have : (((hMsg r.sig.randomizer r.pk.pkSeed r.pk.root r.msg).getD ((10 * c + j) / 8) 0) >>> (7 - (10 * c + j) % 8).toUInt8 &&& 1).toNat ≤ 1 := by
-      rw [UInt8.toNat_and]
-      exact le_trans Nat.and_le_right (by simp)
-    exact this
+  exact Nat.mod_lt _ (by positivity)
 
 /-- **The root** is the value after the path's 10 steps. -/
-theorem forsRoot_eq {c : Nat} (hc : c < 28) : r.forsRoot c = r.forsUpTo c 10 := by
+theorem forsRoot_eq {c : Nat} (hc : c < 16) : r.forsRoot c = r.forsUpTo c 10 := by
   unfold forsRoot pathFold
   rw [show (r.sig.fors.getD c ⟨[], []⟩).path.length = 10 from r.length_path hc]
   rfl
@@ -80,9 +64,9 @@ theorem length_forsNodeAdrs (c z j : Nat) : (forsNodeAdrs r.idx c z j).length = 
 theorem length_leafAdrs (c : Nat) : (r.leafAdrs c).length = 22 := r.length_forsNodeAdrs _ _ _
 
 /-- The key pair's word fits a byte. -/
-theorem leaf0_lt : r.leaf0.toNat < 256 := by
-  unfold leaf0
-  simpa using (r.dg.getD 38 0).toNat_lt
+theorem leaf0_lt_byte : r.leaf0.toNat < 256 := by
+  have := r.leaf0_lt
+  omega
 
 end Run
 

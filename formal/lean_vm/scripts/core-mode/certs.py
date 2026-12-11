@@ -104,7 +104,7 @@ def render():
         pk = sorted(packs)
         sigs = {k: callees[k] for k in routed}
     files = {}
-    CE = 'EndExec.CertE CoreMode.hcTab CoreMode.coreNzs CoreMode.tsigAll'
+    CE = 'EndExec.CertE CoreMode.hcTab CoreMode.coreNzs'
     # each pack's certificates
     for p in pk:
         ks = packs[p]

@@ -33,7 +33,7 @@ open LeanVM.Protocol.Verifier (gen)
 /-- The names of `claim_list_digest`. -/
 inductive CdName where
   | entries | ng | bigs | groups | rest | c0 | c1 | d0 | d1 | tn
-  /-- Cell `j` of the empty message's token run. -/
+  /-- Cell `j` of the empty message's blocks' states. -/
   | run (j : ℕ)
   deriving DecidableEq
 
@@ -68,7 +68,7 @@ def cdRef : Func CdName where
 /-- **`claim_list_digest(entries, n_g)`'s meaning**: at `n_g = 1` the hash of the empty message;
 else `list_split`'s split and `claim_list_chain`'s relation; `n_g` an address of the memory. -/
 def ClaimDigestM (rd : Reader) : List E → List E → Prop
-  | [e, ng], [d0, d1] => IsInK (ng + 1) ∧ (ng + 1 = 0 → HashR rd [] [d0, d1]) ∧
+  | [e, ng], [d0, d1] => IsInK (ng + 1) ∧ (ng + 1 = 0 → HashR [] [d0, d1]) ∧
       (ng + 1 ≠ 0 → ∃ b g r, coreProgram.Rel rd fn_idx% «list_split» [ng] [b, g, r] ∧
         coreProgram.Rel rd fn_idx% «claim_list_chain» [e, ng, b, g, r] [d0, d1]) ∧ ∃ t, LoadHolds rd ng 0 t
   | _, _ => False
@@ -98,7 +98,7 @@ theorem cdRef_sem (rd : Reader) (args rets : List E) :
         (∀ j, ρ (.run j) = f j) → Cmd.SatList rd ρ (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1]) := by
       by_cases h : ng + 1 = 0
       · obtain ⟨f, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CdName.run j)) (msg := [])
-          (out := [.v .d0, .v .d1]) rfl (hz h) (by simp)
+          (out := [.v .d0, .v .d1]) rfl (hz h)
         exact ⟨f, fun _ ρ h0 h1 hr => hf ρ rfl (by simp [Tm.eval, h0, h1]) fun j => hr j⟩
       · exact ⟨fun _ => 0, fun h' => absurd h' h⟩
     obtain ⟨b, g, r, hbgr⟩ : ∃ b g r, ng + 1 ≠ 0 →
@@ -141,7 +141,7 @@ theorem claim_list_digest_sound : claim_list_digest_sound_Spec := by
   obtain ⟨-, hz, hnz, -⟩ := (claim_list_digest_iff rd _ _).mp h
   by_cases h1 : ng + 1 = 0
   · refine ⟨0, by simp [claimBig], by rw [pow_zero]; exact (e_add_eq_zero_iff.mp h1), [], rfl,
-      readsAt_nil _ _, hz h1⟩
+      readsAt_nil _ _, HashR.sound2 (hz h1)⟩
   · obtain ⟨b, g, r, hls, hch⟩ := hnz h1
     obtain ⟨a', ha', b', hb', c', -, -, hsplit⟩ := list_split_sound rd hm _ _ hls
     simp only [List.cons.injEq, and_true] at hsplit
@@ -153,7 +153,7 @@ theorem claim_list_digest_sound : claim_list_digest_sound_Spec := by
     have h2' := hbmin b' rfl (by unfold ordG; omega)
     have hc' : c < 17 := hc
     exact ⟨claimBig * a + claimGroup * bb + c, by simp only [claimBig, claimGroup]; omega, hng, cells, hl,
-      hr, hh⟩
+      hr, HashR.sound2 hh⟩
 
 end
 end LeanVM.Guest.B1.Digest

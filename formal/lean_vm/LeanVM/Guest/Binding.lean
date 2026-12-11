@@ -9,6 +9,7 @@ module
 
 public import Statement.LeanVmGuest
 import LeanVM.Protocol.KeccakHash
+import LeanVM.Guest.ClaimCells
 import Common.Codec
 import LeanVM.Semantics.Lemmas
 import Common.FieldLaws
@@ -19,11 +20,11 @@ import Common.FieldLaws
 `statementDigest iv s` hashes the IV, the two claim lists' digests, the DA digest and the
 deferred claim's cells, each as its two lanes (`statement_digest`,
 `crates/aggregation/src/statement.rs`). Every encoding on the way is injective at a fixed width
-(`digestBytes` and `claimBytes`, 32 bytes; `E.toBytes`, 16). So two statements with the same digest
-are equal, or one of the Keccak-256 hashes on the way was given two different inputs with the
-same output: the pairs `collisionCandidates` lists (`statementDigest_binds`, and
-`digest_binds : StatementDigestBinds`). Nothing is assumed of the statements: the deferred
-claim's words end in one value, so they determine the point.
+(`digestBytes`, 32 bytes; a claim's bytes, 80, `LeanXmssClaim.bytes_injective`; `E.toBytes`, 16).
+So two statements with the same digest are equal, or one of the Keccak-256 hashes on the way was
+given two different inputs with the same output: the pairs `collisionCandidates` lists
+(`statementDigest_binds`, and `digest_binds : StatementDigestBinds`). Nothing is assumed of the
+statements: the deferred claim's words end in one value, so they determine the point.
 
 A consumer compares the public input's digest with that of its own statement under the deployed
 IV, while the guest's execution decodes an IV and a statement of that digest (`decoded_binds`).
@@ -72,14 +73,21 @@ theorem eBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y := by
   | 1, _ => exact kBytes_inj h2
   | n + 2, hi => exact absurd hi (show ¬ (n + 2 < 2) by omega)
 
-/-- A claim's bytes are 32. -/
-theorem length_claimBytes (c : Claim) : (claimBytes c).length = 32 :=
-  digestBytes_length c
+/-- **A list of claims' bytes determine it**, for claims whose bytes have one positive length and
+determine the claim. -/
+theorem claimListPreimage_inj {Claim : Type} {f : Claim → List UInt8} {n : ℕ} (hn : 0 < n)
+    (hlen : ∀ c, (f c).length = n) (hf : Function.Injective f) {l l' : List Claim}
+    (h : claimListPreimage f l = claimListPreimage f l') : l = l' :=
+  flatMap_inj hn hlen (fun _ _ h ↦ hf h) h
 
-/-- **A list of claims' bytes determine it.** -/
-theorem claimListPreimage_inj {l l' : List Claim} (h : claimListPreimage l = claimListPreimage l') :
+theorem xmssPreimage_inj {l l' : List LeanXmssClaim}
+    (h : claimListPreimage LeanXmssClaim.bytes l = claimListPreimage LeanXmssClaim.bytes l') : l = l' :=
+  claimListPreimage_inj (by decide) LeanXmssClaim.length_bytes LeanXmssClaim.bytes_injective h
+
+theorem sphincsPreimage_inj {l l' : List LeanSphincsClaim}
+    (h : claimListPreimage LeanSphincsClaim.bytes l = claimListPreimage LeanSphincsClaim.bytes l') :
     l = l' :=
-  flatMap_inj (n := 32) (by decide) length_claimBytes (fun _ _ ↦ (digestBytes_injective ·)) h
+  claimListPreimage_inj (by decide) LeanSphincsClaim.length_bytes LeanSphincsClaim.bytes_injective h
 
 /-- Two deferred claims with the same words are equal. -/
 theorem toWords_inj {c c' : BytecodeClaim} (h : c.toWords = c'.toWords) : c = c' := by
@@ -96,8 +104,9 @@ deferred claim. -/
 theorem statementPreimage_inj {iv iv' : Digest256} {s s' : NodeStatement}
     (h : statementPreimage iv s = statementPreimage iv' s') :
     iv = iv' ∧
-      claimListDigest s.claims.xmss = claimListDigest s'.claims.xmss ∧
-      claimListDigest s.claims.sphincs = claimListDigest s'.claims.sphincs ∧
+      claimListDigest LeanXmssClaim.bytes s.claims.xmss = claimListDigest LeanXmssClaim.bytes s'.claims.xmss ∧
+      claimListDigest LeanSphincsClaim.bytes s.claims.sphincs =
+        claimListDigest LeanSphincsClaim.bytes s'.claims.sphincs ∧
       s.claims.daDigest = s'.claims.daDigest ∧ s.deferredClaim = s'.deferredClaim := by
   unfold statementPreimage at h
   obtain ⟨h1234, h5⟩ := List.append_inj h (by simp [digestBytes_length])
@@ -120,16 +129,19 @@ theorem statementDigest_binds {iv iv' : Digest256} {s s' : NodeStatement}
   · exact Or.inr ⟨(statementPreimage iv s, statementPreimage iv' s'),
       by simp [collisionCandidates], And.intro h0 h⟩
   obtain ⟨hiv, hx, hp, hda, hdef⟩ := statementPreimage_inj h0
-  by_cases h2 : claimListPreimage s.claims.xmss = claimListPreimage s'.claims.xmss
+  by_cases h2 : claimListPreimage LeanXmssClaim.bytes s.claims.xmss =
+      claimListPreimage LeanXmssClaim.bytes s'.claims.xmss
   swap
-  · exact Or.inr ⟨(claimListPreimage s.claims.xmss, claimListPreimage s'.claims.xmss),
-      by simp [collisionCandidates], And.intro h2 hx⟩
-  by_cases h3 : claimListPreimage s.claims.sphincs = claimListPreimage s'.claims.sphincs
+  · exact Or.inr ⟨(claimListPreimage LeanXmssClaim.bytes s.claims.xmss,
+      claimListPreimage LeanXmssClaim.bytes s'.claims.xmss), by simp [collisionCandidates], And.intro h2 hx⟩
+  by_cases h3 : claimListPreimage LeanSphincsClaim.bytes s.claims.sphincs =
+      claimListPreimage LeanSphincsClaim.bytes s'.claims.sphincs
   swap
-  · exact Or.inr ⟨(claimListPreimage s.claims.sphincs, claimListPreimage s'.claims.sphincs),
-      by simp [collisionCandidates], And.intro h3 hp⟩
-  have e1 := claimListPreimage_inj h2
-  have e2 := claimListPreimage_inj h3
+  · exact Or.inr ⟨(claimListPreimage LeanSphincsClaim.bytes s.claims.sphincs,
+      claimListPreimage LeanSphincsClaim.bytes s'.claims.sphincs), by simp [collisionCandidates],
+      And.intro h3 hp⟩
+  have e1 := xmssPreimage_inj h2
+  have e2 := sphincsPreimage_inj h3
   left
   refine ⟨hiv, ?_⟩
   obtain ⟨⟨x, p, d⟩, c⟩ := s

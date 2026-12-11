@@ -19,7 +19,7 @@ The tree track reads a function's alignment only through `AlignSpec X body code 
 * an instruction other than a jump: the next offset at the position past them;
 * a jump (`JumpAtA`): never taken, the next offset at the position; a forward jump in the frame, its target at the position; or by the head statement (`HeadAt`), a statement of the body (`HeadIn`), each successor at the side it enters.
 
-Each successor is at its side past atoms that are no flow hints (`Lands flowAtom`), which pop nothing, so a frame at the side is at the successor's pc. `Aligned X body code d`: the checks on the context and the advice (`alignPre`) and positions meeting the interface, each hinted value's hint pinned to its `KECCAK` (`PinOk`: at an offset whose instruction is a `KECCAK` and whose last hint is a hinted value's, the last flow atom its hints consume is followed by a `KECCAK` atom taking a hinted value), vacuous on advice with no such hint (`pinOk_of_noKf`).
+Each successor is at its side past atoms that are no flow hints (`Lands flowAtom`), which pop nothing, so a frame at the side is at the successor's pc. `Aligned X body code d`: the checks on the context and the advice (`alignPre`) and positions meeting the interface, the position at each `KECCAK` holding its atom among its leading atoms (`KeccakAt`).
 
 `Skips`, `Lands` and `HeadAt` take the atoms a normalization skips (`stop a = false`): the pairing's interface (`CoreMode.PairSpec`) states its jumps with the same `HeadAt` past the atoms that are no heap events, and its positions meet this interface (`CoreMode.PairSpec.align`), so the bridge reads the pairing's positions and needs no pass of its own.
 -/
@@ -91,80 +91,26 @@ structure AlignSpec (X : AlignCtx) (body : List Stmt) (code : List OffsetInstruc
   zero : al 0 = some body
   step : ∀ {i : ℕ} {pos : List Stmt}, al i = some pos → StepAtA X body code d al i pos
 
-/-- A `KECCAK`. -/
-def isKeccak : OffsetInstruction → Bool
-  | .keccak .. => true
-  | _ => false
-
-/-- Hints whose last is a hinted value's (`keccakFree`). -/
-def lastKf (hs : List Prover.Exec.Hint) : Bool :=
-  match hs.getLast? with
-  | some (.keccakFree _) => true
-  | _ => false
-
-/-- A hinted value's hint. -/
-def isKf : Prover.Exec.Hint → Bool
-  | .keccakFree _ => true
-  | _ => false
-
-/-- A `KECCAK` atom taking a hinted value. -/
-def freeKAtom : Atom → Bool
-  | .keccak _ _ _ _ flags => flags.free
-  | _ => false
-
-/-- **Each hinted value's hint is pinned to its `KECCAK`**: at an offset with a position whose instruction is a
-`KECCAK` and whose last hint is a hinted value's, the position is atoms `as`, a flow atom `a` and a `KECCAK` atom
-`κ` taking a hinted value, the flow atoms of `as ++ [a]` compiling the offset's flow hints one for one. -/
-def PinOk (X : AlignCtx) (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint))
-    (al : ℕ → Option (List Stmt)) : Prop :=
-  ∀ {i : ℕ} {pos : List Stmt} {ins : OffsetInstruction}, al i = some pos → code[i]? = some ins →
-    isKeccak ins = true → lastKf ((d.2.2.lookup (X.entry + i)).getD []) = true →
-    ∃ (as : List Atom) (a κ : Atom) (p : List Stmt),
-      pos = (as ++ [a, κ]).map Stmt.atom ++ p ∧ flowAtom a = true ∧ freeKAtom κ = true ∧
-      List.Forall₂ (Pairs X) ((as ++ [a]).filter flowAtom)
-        (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint)
-
-/-- No hint of the advice is a hinted value's. -/
-def noKf (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool := d.2.2.all fun p ↦ p.2.all fun h ↦ !isKf h
+/-- **Each `KECCAK` has its atom ahead**: at an offset with a position whose instruction is a `KECCAK`
+writing its output run from `out` under the flags `f`, the position's leading atoms hold a `KECCAK` atom
+with the flags `f` whose `f.written` outputs sit at the cells from `out`. -/
+def KeccakAt (X : AlignCtx) (code : List OffsetInstruction) (al : ℕ → Option (List Stmt)) : Prop :=
+  ∀ {i : ℕ} {pos : List Stmt} {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags}, al i = some pos →
+    code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) →
+    ∃ (as : List Atom) (ins outs : List V) (p : List Stmt), pos = (as ++ [Atom.keccak ins outs f]).map Stmt.atom ++ p ∧
+      outs.length = f.written ∧ ∀ (j : ℕ) (hj : j < outs.length), X.locAt outs[j].idx = out + j
 
 /-- **A function aligns with its body**: its context and advice pass `alignPre`, and positions at its
-offsets meet the interface, each hinted value's hint pinned to its `KECCAK`. -/
+offsets meet the interface, each `KECCAK` with its atom ahead (`KeccakAt`). -/
 def Aligned (X : AlignCtx) (body : List Stmt) (code : List OffsetInstruction)
     (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Prop :=
-  alignPre X d = true ∧ ∃ al, AlignSpec X body code d al ∧ PinOk X code d al
+  alignPre X d = true ∧ ∃ al, AlignSpec X body code d al ∧ KeccakAt X code al
 
 end
 
 public section
 
 /-! ## What it gives -/
-
-/-- An entry a lookup finds is in the list. -/
-theorem lookup_mem_snd {β : Type} : ∀ {l : List (ℕ × β)} {k : ℕ} {b : β}, l.lookup k = some b → ∃ q ∈ l, q.2 = b
-  | [], _, _, h => by simp [List.lookup] at h
-  | q :: l, k, b, h => by
-    simp only [List.lookup] at h
-    split at h
-    · exact ⟨q, List.mem_cons_self, Option.some.inj h⟩
-    · obtain ⟨q', hq', he⟩ := lookup_mem_snd h
-      exact ⟨q', List.mem_cons_of_mem _ hq', he⟩
-
-/-- **Advice with no hinted value's hint pins at every position.** -/
-theorem pinOk_of_noKf {X : AlignCtx} {code : List OffsetInstruction}
-    {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} {al : ℕ → Option (List Stmt)} (h : noKf d = true) :
-    PinOk X code d al := fun {i _ _} _ _ _ hl ↦ by
-  exfalso
-  cases hlk : d.2.2.lookup (X.entry + i) with
-  | none => rw [hlk] at hl; simp [lastKf] at hl
-  | some L =>
-    rw [hlk, Option.getD_some] at hl
-    unfold lastKf at hl
-    split at hl
-    · rename_i S hS
-      obtain ⟨q, hq, rfl⟩ := lookup_mem_snd hlk
-      have := List.all_eq_true.mp (List.all_eq_true.mp h q hq) _ (List.mem_of_getLast? hS)
-      simp [isKf] at this
-    · cases hl
 
 theorem flowAtom_pops {a : Atom} (h : flowAtom a = false) (rd : Reader) (σ : Val) : a.pops rd σ = [] := by
   cases a

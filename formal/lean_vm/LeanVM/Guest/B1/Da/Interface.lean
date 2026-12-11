@@ -64,10 +64,10 @@ def pairCells (nodes : List (E × E)) : List E := nodes.flatMap fun p ↦ [p.1, 
 /-! ## `da_verify` -/
 
 /-- **The count table** at `bb`: `bb[g^v] = v` for every count `v ≤ LeanDa.maxRows`, the words
-`da_verify` reads its count's off (`main`'s `byte_bits`). -/
+`da_verify` reads its count's off (`main`'s window table `tabs`). -/
 def CountWords (rd : Reader) (bb : E) : Prop := ∀ v ≤ LeanDa.maxRows, LoadHolds rd bb v (word v 0)
 
-/-- **`da_verify(byte_bits)`**: on the count table, a witness opens the claim of the returned root
+/-- **`da_verify(tabs)`**: on the count table, a witness opens the claim of the returned root
 and challenge `z` (`Da.MatrixWitness.Opens`), the three returned words the root's cells and `z`. -/
 def MeaningDaVerify (rd : Reader) : List E → List E → Prop
   | [bb], rets => CountWords rd bb → ∃ (w : LeanVM.Da.MatrixWitness) (root : Digest256) (z : E),
@@ -113,9 +113,9 @@ def MeaningDaLevels (k : ℕ) (rd : Reader) : List E → List E → Prop
       rets = [(cellRoot k leaves).1, (cellRoot k leaves).2]
   | _, _ => False
 
-/-- `da_levels`' specializations (`DlDepth`) compute their meanings, on a table's reader. -/
+/-- `da_levels`' specializations (`DlDepth`) compute their meanings. -/
 def da_levels_sound_Spec : Prop :=
-  ∀ k, DlDepth k → ∀ (rd : Reader), rd.free = false → rd.rows ≤ 2 ^ 30 → ∀ (args rets : List E),
+  ∀ k, DlDepth k → ∀ (rd : Reader) (args rets : List E),
     coreProgram.Rel rd (daLevelsName k) args rets → MeaningDaLevels k rd args rets
 
 /-! ## The functions, found -/

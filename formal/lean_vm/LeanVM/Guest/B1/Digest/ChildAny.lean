@@ -18,9 +18,9 @@ meta import LeanVM.Guest.B1.Digest.ChildAnyRef
 
 `an_linked` is one kernel evaluation of the link check, calls included, of `child_claim_list_any`
 against `anyRef`, given the map `anMap` computed when this module is elaborated (`an_map%`:
-`inferSeeded` past the record chain, a heap buffer whose offsets the body forms before any command
-reads it). Its calls name the loops' relations and the last claims' meanings (`ccl_iff`), so its
-core relation gives its meaning `ChildAnyM` (`child_claim_list_any_fwd`).
+`inferSeeded` past the record chain, a heap buffer). Its calls name the loops' relations and the
+last claims' meanings (`ccl_iff`), so its core relation gives its meaning `ChildAnyM`
+(`child_claim_list_any_fwd`).
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -64,22 +64,13 @@ private theorem callsOkArms_map {C : CallRel} {rd : Reader} (f : ℕ → List (C
   | [], _ => trivial
   | x :: l, h => ⟨h x (by simp), callsOkArms_map f l fun y hy => h y (by simp [hy])⟩
 
-private theorem disp_ok (rd : Reader) (br f : ℕ) (hf : f < 2) :
-    Cmd.CallsOk (coreProgram.Rel rd) rd (anDisp br f) :=
-  ⟨callsOkArms_map _ _ fun k hk => ⟨ccl_iff rd k f (List.mem_range.mp hk) hf, trivial⟩, trivial, trivial,
-    trivial⟩
-
-private theorem loop_ok (rd : Reader) (f : FnId) (x n c mk : Tm AnName) :
-    Cmd.CallsOk (coreProgram.Rel rd) rd [anLoop f x n c mk] :=
-  ⟨⟨trivial, fun _ _ => Iff.rfl, trivial⟩, trivial⟩
-
 theorem an_callsOk (rd : Reader) : Cmd.CallsOk (coreProgram.Rel rd) rd anyRef.body := by
-  refine ⟨trivial, ⟨⟨⟨disp_ok rd 0 1 (by omega), ?_⟩, trivial⟩, ?_⟩, trivial, trivial, trivial⟩
-  · rw [Cmd.callsOk_append, Cmd.callsOk_append]
-    exact ⟨⟨anFrame_callsOk _ _ _, loop_ok rd _ _ _ _ _⟩, disp_ok rd 1 0 (by omega)⟩
-  · rw [Cmd.callsOk_append, Cmd.callsOk_append]
-    exact ⟨⟨anFrame_callsOk _ _ _, ⟨⟨trivial, fun _ _ => Iff.rfl, trivial⟩, loop_ok rd _ _ _ _ _⟩⟩,
-      disp_ok rd 2 0 (by omega)⟩
+  refine ⟨trivial, ?_⟩
+  show Cmd.CallsOk _ rd (zeroLoads (.v AnName.chain) ++ _)
+  rw [Cmd.callsOk_append]
+  exact ⟨Cmd.callsOk_of_noCalls _ (by decide +kernel), ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
+    ⟨trivial, fun _ _ => Iff.rfl, trivial⟩,
+    callsOkArms_map _ _ fun k hk => ⟨ccl_iff rd k (List.mem_range.mp hk), trivial⟩, trivial, trivial, trivial⟩
 
 /-- **`child_claim_list_any`'s core IR gives its meaning.** -/
 theorem child_claim_list_any_fwd {rd : Reader} {args rets : List E}

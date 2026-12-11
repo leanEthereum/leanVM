@@ -177,21 +177,6 @@ def Ev.Holds (rd : Reader) (σ : Val) : Ev → Prop
   | .inK c => IsInK (σ c)
   | _ => True
 
-/-- An atom that holds holds on the free reader of its memory, whose `KECCAK` atoms hold of any
-words. -/
-theorem Atom.Holds.toFree {rd : Reader} {σ : Val} {a : Atom} (h : a.Holds rd σ) :
-    a.Holds (Reader.freeOf rd.read) σ := by
-  cases a with
-  | keccak => exact ⟨h.1, h.2.1, Or.inl rfl⟩
-  | _ => exact h
-
-/-- An event that holds holds on the free reader of its memory. -/
-theorem Ev.Holds.toFree {rd : Reader} {σ : Val} {e : Ev} (h : e.Holds rd σ) :
-    e.Holds (Reader.freeOf rd.read) σ := by
-  cases e with
-  | atom a => exact Atom.Holds.toFree (rd := rd) h
-  | _ => exact h
-
 /-! ## Valid trees -/
 
 /-- A phantom of `f`: its parameters hold the words written. -/
@@ -388,8 +373,8 @@ section Transfer
 
 variable {P : Core.Program} {rd rd' : Reader} {σ : Val}
 
-/-- An atom holds on any reader of the same `KECCAK` table satisfying its equations. -/
-theorem holds_transfer (hT : rd'.rows = rd.rows ∧ rd'.out = rd.out ∧ rd'.free = rd.free) : ∀ (a : Atom), a.Holds rd σ →
+/-- An atom holds on any reader satisfying its equations. -/
+theorem holds_transfer : ∀ (a : Atom), a.Holds rd σ →
     (∀ q ∈ atomEqns σ a, rd' q.1 = some q.2) → a.Holds rd' σ
   | .const .., h, _ => h
   | .add .., h, _ => h
@@ -402,9 +387,7 @@ theorem holds_transfer (hT : rd'.rows = rd.rows ∧ rd'.out = rd.out ∧ rd'.fre
       ⟨⟨h.1.1, he _ List.mem_cons_self⟩, h.2.1,
         ⟨h.2.2.1, he _ (List.mem_cons_of_mem _ List.mem_cons_self)⟩⟩
   | .assertInK .., h, _ => h
-  | .keccak .., h, _ => by
-      have hp : rd'.prev = rd.prev := by funext p; simp [Reader.prev, hT.2.1]
-      simpa [Atom.Holds, KeccakAt, hT.1, hT.2.1, hT.2.2, hp] using h
+  | .keccak .., h, _ => h
   | .touch .., h, he => ⟨h.1, he _ (List.mem_singleton_self _)⟩
   | .frameAddr p run, h, he => by
       refine ⟨h.1, fun k hk w hw => ?_⟩
@@ -414,26 +397,25 @@ theorem holds_transfer (hT : rd'.rows = rd.rows ∧ rd'.out = rd.out ∧ rd'.fre
   | .hint _, h, _ => h
 
 /-- An atom's equations hold on a memory it holds on, wherever they name an address. -/
-theorem atomEqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ} (hrd : rd.read = L.read) :
-    ∀ (a : Atom), a.Holds rd σ → ∀ q ∈ atomEqns σ a, (∃ i : Fin (2 ^ κ), q.1 =
+theorem atomEqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ} :
+    ∀ (a : Atom), a.Holds L.read σ → ∀ q ∈ atomEqns σ a, (∃ i : Fin (2 ^ κ), q.1 =
         addressOfIndex i) →
       L.read q.1 = some q.2
   | .load .., h, q, hq, _ => by
-      rw [List.mem_singleton.mp hq, ← hrd]
+      rw [List.mem_singleton.mp hq]
       exact h.2
   | .rangeCheck .., h, q, hq, _ => by
       simp only [atomEqns, List.mem_cons, List.not_mem_nil, or_false] at hq
-      rw [← hrd]
       rcases hq with rfl | rfl
       · exact h.1.2
       · exact h.2.2.2
   | .touch .., h, q, hq, _ => by
-      rw [List.mem_singleton.mp hq, ← hrd]
+      rw [List.mem_singleton.mp hq]
       exact h.2
   | .frameAddr p run, h, q, hq, ⟨i, hi⟩ => by
       obtain ⟨k, hk, rfl⟩ := List.mem_mapIdx.mp hq
       dsimp only at hi ⊢
-      have := h.2 k hk (L i) (by rw [hi, hrd]; exact MemoryImage.read_gpow hκ L i)
+      have := h.2 k hk (L i) (by rw [hi]; exact MemoryImage.read_gpow hκ L i)
       rw [hi, MemoryImage.read_gpow hκ L i, this]
   | .const .., _, _, hq, _ => (List.not_mem_nil hq).elim
   | .add .., _, _, hq, _ => (List.not_mem_nil hq).elim
@@ -457,53 +439,48 @@ theorem eqns_node {f : FnId} {bufs : List ℕ} {kids : List Tree} {fn : Fn} {es 
   rw [Tree.eqns, this]
 
 /-- The events of a path hold on any reader satisfying their equations. -/
-theorem events_transfer (hT : rd'.rows = rd.rows ∧ rd'.out = rd.out ∧ rd'.free = rd.free) {es : List Ev}
-    (h : ∀ e ∈ es, e.Holds rd σ)
+theorem events_transfer {es : List Ev} (h : ∀ e ∈ es, e.Holds rd σ)
     (he : ∀ q ∈ evEqns σ es, rd' q.1 = some q.2) : ∀ e ∈ es, e.Holds rd' σ
-  | .atom a, hm => holds_transfer hT a (h _ hm) fun q hq => he q (mem_evEqns hm hq)
+  | .atom a, hm => holds_transfer a (h _ hm) fun q hq => he q (mem_evEqns hm hq)
   | .inK _, hm => h _ hm
   | .call .., _ => trivial
   | .skip .., _ => trivial
 
 /-- The equations of a path hold on a memory its events hold on, wherever they name an
 address. -/
-theorem evEqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ} (hrd : rd.read = L.read)
-    {es : List Ev} (h : ∀ e ∈ es, e.Holds rd σ) :
+theorem evEqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ} {es : List Ev}
+    (h : ∀ e ∈ es, e.Holds L.read σ) :
     ∀ q ∈ evEqns σ es, (∃ i : Fin (2 ^ κ), q.1 = addressOfIndex i) → L.read q.1 = some q.2 := by
   intro q hq hi
   obtain ⟨e, he, hq⟩ := List.mem_flatMap.mp hq
   cases e with
-  | atom a => exact atomEqns_read hκ hrd a (h _ he) q hq hi
+  | atom a => exact atomEqns_read hκ a (h _ he) q hq hi
   | inK _ => exact (List.not_mem_nil hq).elim
   | call _ _ _ => exact (List.not_mem_nil hq).elim
   | skip _ _ => exact (List.not_mem_nil hq).elim
 
 mutual
 /-- **Transfer**: a valid tree is valid on any reader satisfying its memory equations. -/
-theorem Tree.Valid.transfer (hT : rd'.rows = rd.rows ∧ rd'.out = rd.out ∧ rd'.free = rd.free) :
-    ∀ (t : Tree) {args rets : List E}, t.Valid P rd args rets →
+theorem Tree.Valid.transfer : ∀ (t : Tree) {args rets : List E}, t.Valid P rd args rets →
     (∀ q ∈ t.eqns P, rd' q.1 = some q.2) → t.Valid P rd' args rets
   | .node _ σ _ kids, _, _, ⟨fn, hf, hp, es, vs, hw, hr, hes, hk⟩, he => by
       rw [eqns_node hf hw] at he
       exact ⟨fn, hf, hp, es, vs, hw, hr,
-        events_transfer hT hes fun q hq => he q (List.mem_append_left _ hq),
-        Tree.KidsValid.transfer hT σ kids (calls es) hk fun q hq =>
-          he q (List.mem_append_right _ hq)⟩
+        events_transfer hes fun q hq => he q (List.mem_append_left _ hq),
+        Tree.KidsValid.transfer σ kids (calls es) hk fun q hq => he q (List.mem_append_right _ hq)⟩
   | .phantom .., _, _, h, _ => h.elim
 
 /-- `Tree.Valid.transfer` for the callees. -/
-theorem Tree.KidsValid.transfer (hT : rd'.rows = rd.rows ∧ rd'.out = rd.out ∧ rd'.free = rd.free) :
-    ∀ (σ : Val) (ks : List Tree) (cs : List Call),
+theorem Tree.KidsValid.transfer : ∀ (σ : Val) (ks : List Tree) (cs : List Call),
     Tree.KidsValid P rd σ cs ks → (∀ q ∈ Tree.eqnsKids P ks, rd' q.1 = some q.2) →
       Tree.KidsValid P rd' σ cs ks
   | _, [], [], _, _ => trivial
   | σ, k :: ks, c :: cs, ⟨hn, hc, hks⟩, he => by
       rw [Tree.eqnsKids] at he
-      refine ⟨hn, ?_, Tree.KidsValid.transfer hT σ ks cs hks fun q hq =>
-        he q (List.mem_append_right _ hq)⟩
+      refine ⟨hn, ?_, Tree.KidsValid.transfer σ ks cs hks fun q hq => he q (List.mem_append_right _ hq)⟩
       by_cases ht : c.taken = true
       · rw [ite_eq_left ht] at hc ⊢
-        exact Tree.Valid.transfer hT k hc fun q hq => he q (List.mem_append_left _ hq)
+        exact Tree.Valid.transfer k hc fun q hq => he q (List.mem_append_left _ hq)
       · rw [ite_eq_right ht] at hc ⊢
         exact hc
   | _, [], _ :: _, h, _ => h.elim
@@ -511,45 +488,21 @@ theorem Tree.KidsValid.transfer (hT : rd'.rows = rd.rows ∧ rd'.out = rd.out �
 end
 
 mutual
-/-- **A valid tree is valid on the free reader** of its memory, whose `KECCAK` atoms hold of any words. -/
-theorem Tree.Valid.toFree : ∀ (t : Tree) {args rets : List E}, t.Valid P rd args rets →
-    t.Valid P (Reader.freeOf rd.read) args rets
-  | .node _ σ _ kids, _, _, ⟨fn, hf, hp, es, vs, hw, hr, hes, hk⟩ =>
-      ⟨fn, hf, hp, es, vs, hw, hr, fun e he => Ev.Holds.toFree (hes e he), Tree.KidsValid.toFree σ kids (calls es) hk⟩
-  | .phantom .., _, _, h => h.elim
-
-/-- `Tree.Valid.toFree` for the callees. -/
-theorem Tree.KidsValid.toFree : ∀ (σ : Val) (ks : List Tree) (cs : List Call),
-    Tree.KidsValid P rd σ cs ks → Tree.KidsValid P (Reader.freeOf rd.read) σ cs ks
-  | _, [], [], _ => trivial
-  | σ, k :: ks, c :: cs, ⟨hn, hc, hks⟩ => by
-      refine ⟨hn, ?_, Tree.KidsValid.toFree σ ks cs hks⟩
-      by_cases ht : c.taken = true
-      · rw [ite_eq_left ht] at hc ⊢
-        exact Tree.Valid.toFree k hc
-      · rw [ite_eq_right ht] at hc ⊢
-        exact hc
-  | _, [], _ :: _, h => h.elim
-  | _, _ :: _, [], h => h.elim
-end
-
-mutual
 /-- **The equations of a valid tree hold** on the memory it is valid on, wherever they name an
 address. -/
-theorem Tree.Valid.eqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ} (hrd : rd.read = L.read) :
-    ∀ (t : Tree) {args rets : List E}, t.Valid P rd args rets → ∀ q ∈ t.eqns P,
+theorem Tree.Valid.eqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ} :
+    ∀ (t : Tree) {args rets : List E}, t.Valid P L.read args rets → ∀ q ∈ t.eqns P,
       (∃ i : Fin (2 ^ κ), q.1 = addressOfIndex i) → L.read q.1 = some q.2
   | .node _ σ _ kids, _, _, ⟨fn, hf, _, es, vs, hw, _, hes, hk⟩, q, hq, hi => by
       rw [eqns_node hf hw] at hq
       rcases List.mem_append.mp hq with hq | hq
-      · exact evEqns_read hκ hrd hes q hq hi
-      · exact Tree.KidsValid.eqns_read hκ hrd σ kids (calls es) hk q hq hi
+      · exact evEqns_read hκ hes q hq hi
+      · exact Tree.KidsValid.eqns_read hκ σ kids (calls es) hk q hq hi
   | .phantom .., _, _, h, _, _, _ => h.elim
 
 /-- `Tree.Valid.eqns_read` for the callees. -/
-theorem Tree.KidsValid.eqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ}
-    (hrd : rd.read = L.read) :
-    ∀ (σ : Val) (ks : List Tree) (cs : List Call), Tree.KidsValid P rd σ cs ks →
+theorem Tree.KidsValid.eqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ} :
+    ∀ (σ : Val) (ks : List Tree) (cs : List Call), Tree.KidsValid P L.read σ cs ks →
       ∀ q ∈ Tree.eqnsKids P ks, (∃ i : Fin (2 ^ κ), q.1 = addressOfIndex i) → L.read q.1 = some q.2
   | _, [], [], _, _, hq, _ => (List.not_mem_nil hq).elim
   | σ, k :: ks, c :: cs, ⟨_, hc, hks⟩, q, hq, hi => by
@@ -557,11 +510,11 @@ theorem Tree.KidsValid.eqns_read {κ : ℕ} (hκ : κ < 64) {L : MemoryImage κ}
       rcases List.mem_append.mp hq with hq | hq
       · by_cases ht : c.taken = true
         · rw [ite_eq_left ht] at hc
-          exact Tree.Valid.eqns_read hκ hrd k hc q hq hi
+          exact Tree.Valid.eqns_read hκ k hc q hq hi
         · rw [ite_eq_right ht] at hc
           obtain ⟨⟨f, σ', rfl⟩, -⟩ := hc
           simp [Tree.eqns] at hq
-      · exact Tree.KidsValid.eqns_read hκ hrd σ ks cs hks q hq hi
+      · exact Tree.KidsValid.eqns_read hκ σ ks cs hks q hq hi
   | _, [], _ :: _, h, _, _, _ => h.elim
   | _, _ :: _, [], h, _, _, _ => h.elim
 end

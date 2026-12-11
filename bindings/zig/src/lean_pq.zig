@@ -2,7 +2,9 @@
 //! the VRF tree of the consensus `pq` feature.
 //!
 //! leanXMSS is stateful: a key signs at `2^32` leaf indices, and must never sign two different
-//! messages at the same leaf index. leanSPHINCS is stateless: a key signs at most `2^30` messages.
+//! messages at the same leaf index. leanSPHINCS is stateless: a key signs at most 340,000
+//! messages. Building a key, and each signature, hashes the first `2^10` one-time keys of the top
+//! tree, about 565 thousand Keccak permutations.
 //! Public keys and messages are 36 bytes; signatures are fixed-size byte arrays. Secret keys, VRF
 //! keys and aggregates own native handles, shared by every copy of the struct: `deinit` one copy
 //! once, then use none.
@@ -18,7 +20,7 @@ pub const seed_len = 32;
 pub const xmss_secret_key_len = 32;
 pub const xmss_signature_len = 1894;
 pub const sphincs_secret_key_len = 32;
-pub const sphincs_signature_len = 9930;
+pub const sphincs_signature_len = 5646;
 pub const vrf_root_len = 36;
 /// The slot's 36-byte secret, then its leaf's 32 36-byte siblings.
 pub const vrf_proof_len = 1188;
@@ -67,7 +69,7 @@ pub const Claim = extern struct {
 
 comptime {
     std.debug.assert(@sizeOf(XmssSignedMessage) == 1966);
-    std.debug.assert(@sizeOf(SphincsSignedMessage) == 10002);
+    std.debug.assert(@sizeOf(SphincsSignedMessage) == 5718);
     std.debug.assert(@sizeOf(Claim) == 72);
 }
 
@@ -82,9 +84,9 @@ pub fn setLowMemory(on: bool) void {
     c.lpq_set_low_memory(@intFromBool(on));
 }
 
-/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays in use
-/// until that aggregation ends. Call `setup` first to choose the thread count. Does nothing on
-/// Windows.
+/// Prepares `bytes` of memory so that the next aggregation runs faster. The memory stays until 12
+/// seconds after that aggregation ends. Call `setup` first to choose the thread count. Does nothing
+/// on Windows.
 pub fn warmMemory(bytes: usize) Error!void {
     try checkStatus(c.lpq_warm_memory(bytes));
 }

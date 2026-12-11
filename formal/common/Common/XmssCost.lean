@@ -32,16 +32,22 @@ open LeanXmss
 /-- The permutation calls of a tweakable hash. -/
 def thCost : ℕ := 18
 
-theorem thInput_length (parameter : PublicParameter) (fields : AddressFields) (payload : HashInput) :
-    (thInput parameter fields payload).length = 40 + payload.length := by
-  simp [thInput, hasherInput, addressBytes, littleEndianBytes, bigEndianBytes]
+theorem hasherInput_length (parameter : PublicParameter) (address payload : HashInput)
+    (haddress : address.length = 22) :
+    (hasherInput parameter address payload).length = 40 + payload.length := by
+  simp [hasherInput, littleEndianBytes, haddress]
   omega
 
-theorem th_cost (parameter : PublicParameter) (fields : AddressFields) (payload : HashInput)
+theorem hashDomainAddress_length (domain : HashDomain) : (hashDomainAddress domain).length = 22 := by
+  cases domain <;> simp [hashDomainAddress, address, bigEndian]
+
+theorem th_cost (parameter : PublicParameter) (domain : HashDomain) (payload : HashInput)
     (h : payload.length ≤ 2304) :
-    QueryCostAtMost (th queryPermutation parameter fields payload) permutationCallCost thCost := by
+    QueryCostAtMost (th queryPermutation parameter (hashDomainAddress domain) payload)
+      permutationCallCost thCost := by
   unfold th
-  exact ((keccakHash_cost_le _ (k := 17) (by rw [thInput_length]; omega)).bind fun _ ↦
+  exact ((keccakHash_cost_le _ (k := 17)
+    (by rw [hasherInput_length _ _ _ (hashDomainAddress_length domain)]; omega)).bind fun _ ↦
     isWeightBound_pure _ _ 0).mono (by simp [thCost])
 
 /-! ## The verifier -/
@@ -71,7 +77,7 @@ theorem leafHash_cost (parameter : PublicParameter) (key : LeafIndex)
 theorem digestInput_length (randomizer : Randomizer) (parameter : PublicParameter) (root : Digest)
     (message : Message) (key : LeafIndex) :
     (digestInput randomizer parameter root message key).length = 122 := by
-  simp [digestInput, framedMessage, context, littleEndianBytes, bigEndianBytes]
+  simp [digestInput, framedMessage, context, littleEndianBytes, bigEndian]
 
 theorem messageDigest_cost (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
     (message : Message) (randomizer : Randomizer) :
@@ -132,15 +138,15 @@ theorem deriveKeys_cost (secretKey : SecretKey) :
     QueryCostAtMost (deriveKeys queryPermutation secretKey) permutationCallCost 1 := by
   unfold deriveKeys
   refine ((Common.TwoHash.shake256_cost _ _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono ?_
-  simp [keysTag, addressBytes, bigEndianBytes, prfKeyByteCount]
+  simp [keysTag, keygenDomainAddress, address, bigEndian]
 
 /-- `deriveKeys` with `SK.prf` read from the first `18 + 32` bytes, which every output has. -/
 theorem deriveKeys_eq (secretKey : SecretKey) :
     deriveKeys queryPermutation secretKey =
       (fun bytes : List UInt8 ↦ (ofLittleEndianBytes 18 (bytes.take 18),
-        (bytes.take (18 + prfKeyByteCount)).drop 18)) <$>
-        shake256 queryPermutation (keysTag ++ addressBytes (keygenDomainFields .keys) ++
-          secretKey.bytes.toList) (18 + prfKeyByteCount) := by
+        (bytes.take (18 + 32)).drop 18)) <$>
+        shake256 queryPermutation (keysTag ++ keygenDomainAddress .keys ++
+          secretKey.bytes.toList) (18 + 32) := by
   rw [deriveKeys]
   simp only [bind_pure_comp]
   exact shake256_map_congr queryPermutation _ _ _ _ fun bytes hbytes ↦ by
@@ -154,7 +160,7 @@ theorem otsSecrets_cost (parameter : PublicParameter) (key : LeafIndex) (secretK
       otsSecretsCost := by
   unfold otsSecrets
   refine ((Common.TwoHash.shake256_cost _ _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono ?_
-  rw [thInput_length]
+  rw [hasherInput_length _ _ _ (by simp [keygenDomainAddress, address, bigEndian])]
   simp [otsSecretsCost, chainCount]
 
 /-- The calls of a one-time public key. -/
@@ -200,13 +206,12 @@ theorem otsSignFrom_cost (parameter : PublicParameter) (root : Digest) (key : Le
 
 /-- `R0`'s input has `118` bytes when `SK.prf` has `32`: one call. -/
 theorem randomizerBaseOf_cost (prfKey : List UInt8) (parameter : PublicParameter)
-    (message : Message) (key : LeafIndex) (h : prfKey.length ≤ prfKeyByteCount) :
+    (message : Message) (key : LeafIndex) (h : prfKey.length ≤ 32) :
     QueryCostAtMost (randomizerBaseOf queryPermutation prfKey parameter message key)
       permutationCallCost 1 := by
   unfold randomizerBaseOf
   refine ((keccakHash_cost_le _ (k := 0) ?_).bind fun _ ↦ isWeightBound_pure _ _ 0).mono le_rfl
-  simp only [prfKeyByteCount] at h
-  simp [littleEndianBytes, framedMessage, context, bigEndianBytes]
+  simp [littleEndianBytes, framedMessage, context, bigEndian]
   omega
 
 /-- The calls of a one-time signature: the randomizer base, the grinding at its cap, the opening. -/
@@ -214,7 +219,7 @@ def otsSignCost : ℕ := 1 + (randomizerAttemptLimit * thCost + openCost)
 
 theorem otsSign_cost (parameter : PublicParameter) (prfKey : List UInt8) (root : Digest)
     (key : LeafIndex) (secretKey : SecretKey) (message : Message)
-    (h : prfKey.length ≤ prfKeyByteCount) :
+    (h : prfKey.length ≤ 32) :
     QueryCostAtMost (otsSign queryPermutation parameter prfKey root key secretKey message)
       permutationCallCost otsSignCost := by
   unfold otsSign
@@ -266,20 +271,20 @@ theorem signFields_cost (secretKey : SecretKey) (leafIndex : LeafIndex) (message
       let root ← treeNode queryPermutation (ofLittleEndianBytes 18 (bytes.take 18)) secretKey
         logLifetime 0
       signWithKeys queryPermutation secretKey (ofLittleEndianBytes 18 (bytes.take 18))
-        ((bytes.take (18 + prfKeyByteCount)).drop 18) root leafIndex message)
+        ((bytes.take (18 + 32)).drop 18) root leafIndex message)
       permutationCallCost (treeNodeCost + (otsSignCost + treePathCost)) := by
     intro bytes
     refine (treeNode_cost _ _ _ _ le_rfl).bind fun root ↦ ?_
     unfold signWithKeys
     refine ((otsSign_cost _ _ _ _ _ _ (by
-      simp only [List.length_drop, List.length_take, prfKeyByteCount]; omega)).bind fun o ↦ ?_).mono
+      simp only [List.length_drop, List.length_take]; omega)).bind fun o ↦ ?_).mono
       (Q := otsSignCost + treePathCost) le_rfl
     rcases o with _ | ⟨_, _⟩
     · exact (isWeightBound_pure _ _ _).mono (Nat.zero_le _)
     · exact (QueryCostAtMost.bind (treePath_cost _ _ _) fun _ ↦ isWeightBound_pure _ _ 0).mono
         (by simp)
   exact ((Common.TwoHash.shake256_cost _ _).bind hbody).mono
-    (by simp [signCost, keysTag, addressBytes, bigEndianBytes, prfKeyByteCount])
+    (by simp [signCost, keysTag, keygenDomainAddress, address, bigEndian])
 
 end KeyGenerationAndSigning
 

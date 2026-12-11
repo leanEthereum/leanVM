@@ -26,10 +26,10 @@ time. Both rest on facts about the encodings of `LeanVM.Protocol.Compile.run`, c
   length its bytes (`flatMap_kBytes_inj`), a Merkle node's input its two children
   (`pairInput_inj`). `chunkAt o x` is the 32 bytes at offset `o` of an input: the children of a
   Merkle node sit at offsets `0` and `32`.
-* **Permutation inputs.** A permutation of the sponge (`duplex`) hashes the state plus the lanes
-  the waiting scalars `ps` add (`xorState`, `blockOf ps`, `duplexInput_eq`): at most four keep the
-  capacity, lanes `16..25` (`capOf_duplexInput`), and from the lanes they add they are read
-  back, when they have tags `1` or `4` (`parsePending_blockOf`, slot by slot `slotE`, `slotTag`).
+* **Permutation inputs.** A permutation of the sponge (`duplex`) hashes `duplexOf c ps`: the
+  waiting scalars' lanes, zeros, and the capacity `c`, lanes `16..25` of the state (`capOf`).
+  The capacity is read back (`capOf_duplexOf`), and so are the waiting scalars, when there are at
+  most four with tags `1` or `4` (`parsePending_duplexOf`, slot by slot `slotE`, `slotTag`).
   The seed's input has the zero capacity and carries the IV in lanes `0..4` (`laneDigest`).
 * **Uniformity.** The challenge of a uniform state is uniform on `E` (`sum_challengeOf_div`); the
   capacity of a uniform state takes a given value with probability `2^-576 ≤ 2^-256`
@@ -138,64 +138,39 @@ theorem chunkAt_32_append (c c' : Digest256) :
 /-- The capacity of a state: lanes `16..25`, the part a permutation keeps. -/
 def capOf (u : KeccakState) : Fin 9 → UInt64 := fun i ↦ Keccak.lane u (16 + i.val)
 
-/-- Two states added lane by lane. -/
-def xorState (a b : KeccakState) : KeccakState :=
-  Vector.ofFn fun i ↦ Keccak.lane a i ^^^ Keccak.lane b i
-
-/-- The lanes the waiting scalars `ps` add to a state: theirs, then zeros. -/
-def blockOf (ps : List (E × ℕ)) : KeccakState := Vector.ofFn fun i ↦ (pendingLanes ps).getD i 0
+/-- The input of a permutation from the capacity `c` with the waiting scalars `ps`: their lanes,
+zeros up to lane `16`, then the capacity. -/
+def duplexOf (c : Fin 9 → UInt64) (ps : List (E × ℕ)) : KeccakState :=
+  Vector.ofFn fun i ↦ if h : i.val < 16 then (pendingLanes ps).getD i 0 else c ⟨i.val - 16, by omega⟩
 
 theorem lane_ofFn (f : Fin 25 → UInt64) (i : ℕ) (hi : i < 25) :
     Keccak.lane (Vector.ofFn f) i = f ⟨i, hi⟩ := by
   simp [Keccak.lane, Array.getD, hi]
 
-theorem lane_eq_getElem (a : KeccakState) {i : ℕ} (hi : i < 25) : Keccak.lane a i = a[i] := by
-  simp [Keccak.lane, Array.getD, hi]
+theorem lane_duplexOf_lt (c : Fin 9 → UInt64) (ps : List (E × ℕ)) {i : ℕ} (hi : i < 16) :
+    Keccak.lane (duplexOf c ps) i = (pendingLanes ps).getD i 0 := by
+  rw [duplexOf, lane_ofFn _ i (by omega)]
+  simp [hi]
 
-theorem lane_xorState (a b : KeccakState) {i : ℕ} (hi : i < 25) :
-    Keccak.lane (xorState a b) i = Keccak.lane a i ^^^ Keccak.lane b i :=
-  lane_ofFn _ i hi
+@[simp] theorem capOf_duplexOf (c : Fin 9 → UInt64) (ps : List (E × ℕ)) :
+    capOf (duplexOf c ps) = c := by
+  funext i
+  rw [capOf, duplexOf, lane_ofFn _ _ (by omega)]
+  simp
 
-theorem lane_blockOf (ps : List (E × ℕ)) {i : ℕ} (hi : i < 25) :
-    Keccak.lane (blockOf ps) i = (pendingLanes ps).getD i 0 :=
-  lane_ofFn _ i hi
-
-theorem xorState_ext {a b : KeccakState} (h : ∀ i < 25, Keccak.lane a i = Keccak.lane b i) :
-    a = b := by
+/-- A permutation's input is the capacity of the state and the waiting scalars. -/
+theorem duplexInput_eq (sp : Sponge) : duplexInput sp = duplexOf (capOf sp.state) sp.pending := by
   ext i hi
-  rw [← lane_eq_getElem a hi, ← lane_eq_getElem b hi, h i hi]
-
-/-- Adding a state twice cancels. -/
-@[simp] theorem xorState_xorState_self (a b : KeccakState) : xorState (xorState a b) a = b := by
-  refine xorState_ext fun i hi ↦ ?_
-  rw [lane_xorState _ _ hi, lane_xorState _ _ hi, UInt64.xor_comm, ← UInt64.xor_assoc,
-    UInt64.xor_self, UInt64.zero_xor]
-
-/-- A permutation's input is the state plus the waiting scalars' lanes. -/
-theorem duplexInput_eq (sp : Sponge) : duplexInput sp = xorState sp.state (blockOf sp.pending) := by
-  refine xorState_ext fun i hi ↦ ?_
-  rw [lane_xorState _ _ hi, lane_blockOf _ hi]
-  exact lane_ofFn _ i hi
-
-theorem length_pendingLanes (ps : List (E × ℕ)) : (pendingLanes ps).length = 4 * ps.length := by
-  induction ps with
-  | nil => rfl
-  | cons p ps ih =>
-    simp only [pendingLanes, List.flatMap_cons, List.length_append, List.length_cons,
-      List.length_nil] at ih ⊢
+  simp only [duplexInput, duplexOf, Vector.getElem_ofFn]
+  split
+  · rfl
+  · simp only [capOf]
+    congr 1
     omega
 
-/-- At most four waiting scalars add nothing to the capacity. -/
-theorem capOf_xorState_blockOf (u : KeccakState) {ps : List (E × ℕ)} (h : ps.length ≤ 4) :
-    capOf (xorState u (blockOf ps)) = capOf u := by
-  funext i
-  rw [capOf, capOf, lane_xorState _ _ (by omega), lane_blockOf _ (by omega),
-    List.getD_eq_default _ _ (by rw [length_pendingLanes]; omega), UInt64.xor_zero]
-
-/-- A permutation's input keeps the state's capacity, at most four scalars waiting. -/
-theorem capOf_duplexInput (sp : Sponge) (h : sp.pending.length ≤ 4) :
-    capOf (duplexInput sp) = capOf sp.state := by
-  rw [duplexInput_eq, capOf_xorState_blockOf _ h]
+/-- A permutation's input keeps the state's capacity. -/
+theorem capOf_duplexInput (sp : Sponge) : capOf (duplexInput sp) = capOf sp.state := by
+  rw [duplexInput_eq, capOf_duplexOf]
 
 /-- The scalar in slot `i` of a permutation input: lanes `4i, 4i+1`. -/
 def slotE (t : KeccakState) (i : ℕ) : E :=
@@ -234,55 +209,56 @@ theorem getD_flatMap_four {α : Type} (g : α → List UInt64) (hg : ∀ a, (g a
       show 4 * (i + 1) + r - 4 = 4 * i + r by omega, ← List.getD_eq_getElem?_getD,
       getD_flatMap_four g hg ps i r hr]
 
-theorem lane_blockOf_slot (ps : List (E × ℕ)) {i r : ℕ} (hi : i < 4) (hr : r < 4) :
-    Keccak.lane (blockOf ps) (4 * i + r) =
+theorem lane_duplexOf_slot (c : Fin 9 → UInt64) (ps : List (E × ℕ)) {i r : ℕ} (hi : i < 4)
+    (hr : r < 4) :
+    Keccak.lane (duplexOf c ps) (4 * i + r) =
       if h : i < ps.length then (scalarLanes ps[i]).getD r 0 else 0 := by
-  rw [lane_blockOf _ (by omega), pendingLanes_eq,
+  rw [lane_duplexOf_lt _ _ (by omega), pendingLanes_eq,
     getD_flatMap_four scalarLanes (fun _ ↦ rfl) ps i r hr]
 
-theorem slotE_blockOf (ps : List (E × ℕ)) {i : ℕ} (hi : i < ps.length)
-    (h4 : i < 4) : slotE (blockOf ps) i = ps[i].1 := by
-  have h0 := lane_blockOf_slot ps h4 (r := 0) (by norm_num)
-  have h1 := lane_blockOf_slot ps h4 (r := 1) (by norm_num)
+theorem slotE_duplexOf (c : Fin 9 → UInt64) (ps : List (E × ℕ)) {i : ℕ} (hi : i < ps.length)
+    (h4 : i < 4) : slotE (duplexOf c ps) i = ps[i].1 := by
+  have h0 := lane_duplexOf_slot c ps h4 (r := 0) (by norm_num)
+  have h1 := lane_duplexOf_slot c ps h4 (r := 1) (by norm_num)
   simp only [Nat.add_zero, hi, ↓reduceDIte] at h0 h1
   rw [slotE, h0, h1]
   simp [scalarLanes, ofLimbs_limb]
 
-theorem slotTag_blockOf (ps : List (E × ℕ)) {i : ℕ} (h4 : i < 4) :
-    slotTag (blockOf ps) i = if h : i < ps.length then ps[i].2.toUInt64 else 0 := by
-  rw [slotTag, lane_blockOf_slot ps h4 (r := 3) (by norm_num)]
+theorem slotTag_duplexOf (c : Fin 9 → UInt64) (ps : List (E × ℕ)) {i : ℕ} (h4 : i < 4) :
+    slotTag (duplexOf c ps) i = if h : i < ps.length then ps[i].2.toUInt64 else 0 := by
+  rw [slotTag, lane_duplexOf_slot c ps h4 (r := 3) (by norm_num)]
   split <;> simp [scalarLanes]
 
-/-- **The waiting scalars are read back** from the lanes they add, when they are as the verifier
-keeps them. -/
-theorem parsePending_blockOf {ps : List (E × ℕ)} (hv : ValidPending ps) :
-    parsePending (blockOf ps) = ps := by
+/-- **The waiting scalars are read back** from a permutation input, when they are as the
+verifier keeps them. -/
+theorem parsePending_duplexOf (c : Fin 9 → UInt64) {ps : List (E × ℕ)} (hv : ValidPending ps) :
+    parsePending (duplexOf c ps) = ps := by
   obtain ⟨hlen, htag⟩ := hv
-  have htw : (List.range 4).takeWhile (fun i ↦ slotTag (blockOf ps) i ≠ 0) =
+  have htw : (List.range 4).takeWhile (fun i ↦ slotTag (duplexOf c ps) i ≠ 0) =
       List.range ps.length := by
-    have hne : ∀ i (hi : i < ps.length), slotTag (blockOf ps) i ≠ 0 := by
+    have hne : ∀ i (hi : i < ps.length), slotTag (duplexOf c ps) i ≠ 0 := by
       intro i hi
-      rw [slotTag_blockOf ps (by omega)]
+      rw [slotTag_duplexOf c ps (by omega)]
       simp only [hi, ↓reduceDIte]
       rcases htag ps[i] (List.getElem_mem hi) with h | h <;> rw [h] <;> decide
-    have hz : ps.length < 4 → slotTag (blockOf ps) ps.length = 0 := by
+    have hz : ps.length < 4 → slotTag (duplexOf c ps) ps.length = 0 := by
       intro h
-      rw [slotTag_blockOf ps h]
+      rw [slotTag_duplexOf c ps h]
       simp
     rcases ps with _ | ⟨a, _ | ⟨b, _ | ⟨d, _ | ⟨e, _ | ⟨f, rest⟩⟩⟩⟩⟩
-    · have z0 : slotTag (blockOf []) 0 = 0 := by simpa using hz (by simp)
+    · have z0 : slotTag (duplexOf c []) 0 = 0 := by simpa using hz (by simp)
       simp [List.range_succ, z0]
     · have h0 := hne 0 (by simp)
-      have z1 : slotTag (blockOf [a]) 1 = 0 := by simpa using hz (by simp)
+      have z1 : slotTag (duplexOf c [a]) 1 = 0 := by simpa using hz (by simp)
       simp [List.range_succ, List.takeWhile, h0, z1]
     · have h0 := hne 0 (by simp)
       have h1 := hne 1 (by simp)
-      have z2 : slotTag (blockOf [a, b]) 2 = 0 := by simpa using hz (by simp)
+      have z2 : slotTag (duplexOf c [a, b]) 2 = 0 := by simpa using hz (by simp)
       simp [List.range_succ, List.takeWhile, h0, h1, z2]
     · have h0 := hne 0 (by simp)
       have h1 := hne 1 (by simp)
       have h2 := hne 2 (by simp)
-      have z3 : slotTag (blockOf [a, b, d]) 3 = 0 := by simpa using hz (by simp)
+      have z3 : slotTag (duplexOf c [a, b, d]) 3 = 0 := by simpa using hz (by simp)
       simp [List.range_succ, List.takeWhile, h0, h1, h2, z3]
     · have h0 := hne 0 (by simp)
       have h1 := hne 1 (by simp)
@@ -294,7 +270,7 @@ theorem parsePending_blockOf {ps : List (E × ℕ)} (hv : ValidPending ps) :
   refine List.ext_getElem (by simp) fun i h1 h2 ↦ ?_
   simp only [List.getElem_map, List.getElem_range]
   have hi : i < ps.length := by simpa using h1
-  rw [slotE_blockOf ps hi (by omega), slotTag_blockOf ps (by omega)]
+  rw [slotE_duplexOf c ps hi (by omega), slotTag_duplexOf c ps (by omega)]
   simp only [hi, ↓reduceDIte]
   rcases htag ps[i] (List.getElem_mem hi) with h | h <;> ext <;> simp [h]
 

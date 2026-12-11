@@ -26,6 +26,12 @@ on:
         description: Replay every module through the kernel
         type: boolean
         default: false
+      # A release checks its proofs and builds its checkers on GitHub's runners, from nothing (`cold`): it trusts
+      # neither EF's self-hosted runners nor a Lake build that they saved.
+      hosted:
+        description: Run on GitHub's runners, never the self-hosted ones
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -39,10 +45,17 @@ env:
 jobs:
   proofs:
     if: inputs.run
-    runs-on: ubuntu-latest
+    # On EF DevOps' self-hosted runners (`self-hosted-ghr`: one ephemeral machine per job), in their largest size, whose
+    # cores the build and the empirical suite's concurrent checks use. A pull request from a fork and a release
+    # (`hosted`) stay on GitHub's.
+    runs-on: ${{ (!inputs.hosted && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted-ghr", "size-xl-x64"]') || 'ubuntu-latest' }}
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
+      # Lake starts a Lean process per worker thread, whatever its memory: one per core passes the runner's memory.
+      - name: Bound the Lean processes
+        if: runner.environment == 'self-hosted'
+        run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: llvm-tools
@@ -55,7 +68,7 @@ jobs:
           python-version: "3.12"
       - name: Install native ELF and trace tools
         run: |
-          sudo apt-get update && sudo apt-get install -y clang llvm gdb
+          "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" clang llvm gdb
           python3 -m pip install unicorn==2.1.4 capstone==5.0.7
       - name: Check proved assembly reproducibility
         uses: ./.github/actions/proved-assembly
@@ -93,12 +106,14 @@ jobs:
       - name: Build the ELF package and the signature assembly proofs
         run: |
           (cd formal/elf && lake build)
-          (cd formal/lean_sig_asm && lake build)
-          (cd formal/lean_sig_asm && lake build SphincsAsmWitness)
-          (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
-          (cd formal/lean_sig_asm && lake build XmssAsmWitness)
+          # One Lake run for every target, so that their modules share the cores: the package's default targets
+          # (`@lean-sig-asm`), the witnesses and the executables.
+          (cd formal/lean_sig_asm && lake build @lean-sig-asm SphincsAsmWitness XmssAsmWitness \
+            check-sphincs-bytes-kat check-xmss-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 \
+            check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm \
+            fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
       - name: Check leanXMSS's byte model and statement on its known answers
-        run: (cd formal/lean_sig_asm && lake build check-xmss-bytes-kat && .lake/build/bin/check-xmss-bytes-kat ../../crates)
+        run: (cd formal/lean_sig_asm && .lake/build/bin/check-xmss-bytes-kat ../../crates)
       # Every declaration of every module of the trees `Elf`, `RustcIngest`, `Native`, `NativeRustc` and
       # `NativeRustc{X64,Arm}` (`ROOT.*`), and each theorem that the shared base states, depends on Lean's three
       # standard axioms at most, as `check-all.sh` checks it. The modules of `SphincsAsm` are outside these trees: a
@@ -195,6 +210,9 @@ jobs:
       - name: Build native Rust bindings and run empirical validation suite
         run: |
           (cd bindings && cargo build --release -p lean-pq-native)
+          # The toolchain's LLVM tools (`llvm-tools` above) first on `PATH`, for every script of the suite: on EF's
+          # runners, `/usr/bin/llvm-objcopy` lacks `--set-symbol-visibility` and `/usr/bin/llvm-objdump` crashes.
+          export PATH="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/{print $2}')/bin:$PATH"
           formal/lean_sig_asm/run/empirical-check.sh --callers native,go
       - name: Report the trusted surface
         if: always()

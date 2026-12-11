@@ -1,210 +1,178 @@
 /-
   LeanVM.Guest.B1.Sig.SpRows
 
-  The address lanes of leanSPHINCS's rows: lane `4` from a node's window cell under a shift and
-  from a chain step's immediate, and each row kind's prefix `PK.seed ‖ ADRSc`.
+  leanSPHINCS's one-block hashes as one row's output: the tweakable hash, a chain, a tree node, a
+  FORS node and the encoding's digits.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SpAddr
-public import LeanVM.Guest.B1.Sig.KBlock
-import LeanVM.Parameters.Field
-import LeanVM.Parameters.Generator
-import LeanVM.Guest.Value.FieldBits
-import LeanVM.Guest.Value.Tower
+public import LeanVM.Guest.B1.Sig.ThRow
+public import Statement.LeanSphincs
+import LeanVM.Guest.Value.KeccakLayout
 import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Ring
+import Mathlib.Tactic.Linarith
 
 /-!
-# leanSPHINCS's row prefixes
+# leanSPHINCS's hashes as rows
 
-A node row reads lane `4` under a shift `s` from its window cell's high limb `x^8 w` and its
-immediate `x^(8 - s) (z x^32 + y)`: the word `z x^32 + (2^s w + y)` (`lane4_node`), the node's
-height `z` and its index. A chain step reads it unshifted from its immediate `i x^24 + j x^56`: the
-words `i` and `j` read big endian (`lane4_chain`). With lane `3` the key-pair word read big endian
-(`SpAddr.lane3_kp`) and the QP cells (`SpQP`), each row kind's prefix is its address's
-(`rowPrefix_spAddr`), and its output's value is the scheme's addressed hash (`sp_value`).
+Every leanSPHINCS hash the check makes in one row is `Th(P, ADRS, x)` of a short `x`: Keccak-256 of
+`P ‖ ADRS ‖ x`, one block, whose first 18 bytes are the output value of the padded block's
+permutation (`sp_th_kstep`). So a chain is `kWalk` over its steps' prefixes (`sp_chain_kWalk`), a
+tree node and a FORS node are one `kstep` (`sp_treeNode_kstep`, `sp_forsNode_kstep`), and the
+encoding's digits are the nibbles of the encoding row's output value (`sp_digits_nibbles`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHash
-open LeanVM.Guest.Value.Keccak
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.KeccakHash LeanVM.Guest.Value.Keccak LeanVM.Guest Sphincs
+open HashSig (HashInput bigEndian address)
 
 @[expose] public section
 
-/-! ## Lane `4` -/
-
-theorem two_pow_mul_xor_distrib (s a b : ℕ) : 2 ^ s * (a ^^^ b) = 2 ^ s * a ^^^ 2 ^ s * b := by
-  apply Nat.eq_of_testBit_eq
-  intro j
-  simp only [Nat.testBit_xor, Nat.testBit_two_pow_mul]
-  by_cases h : s ≤ j <;> simp [h]
-
-/-- The word of disjoint fields: the height above bit `32`, the window's word above bit `s`, the
-immediate's index below it. -/
-theorem node_xor {s w y z : ℕ} (hs : s ≤ 32) (hy : y < 2 ^ s) (hw : w < 2 ^ (32 - s)) :
-    2 ^ s * w ^^^ (2 ^ 32 * z + y) = 2 ^ 32 * z + (2 ^ s * w + y) := by
-  have e32 : 2 ^ 32 * z = 2 ^ s * (2 ^ (32 - s) * z) := by
-    rw [← Nat.mul_assoc, ← Nat.pow_add, Nat.add_sub_cancel' hs]
-  rw [e32, ← LeanVM.Guest.Value.two_pow_mul_xor hy, ← Nat.xor_assoc, ← two_pow_mul_xor_distrib,
-    Nat.xor_comm w, LeanVM.Guest.Value.two_pow_mul_xor hw, LeanVM.Guest.Value.two_pow_mul_xor hy,
-    Nat.mul_add, Nat.add_assoc]
-
-/-- **Lane `4` under a shift**: the window cell's high limb `x^(8 - s) A` and the immediate
-`x^(8 - s) B` give the word `A ⊕ B` read big endian. -/
-theorem lane4_shift_xor {f : KeccakFlags} {s : Fin 8} (hsh : f.shift = some s) {cells : Fin 9 → E}
-    {imm : K} {A B : ℕ} (hc : (cells 2).limb 1 = K.ofBits (2 ^ (8 - s.val) * A))
-    (himm : imm = K.ofBits (2 ^ (8 - s.val) * B)) (hA : 2 ^ (8 - s.val) * A < 2 ^ 64)
-    (hB : 2 ^ (8 - s.val) * B < 2 ^ 64) :
-    lane4 f cells imm = byteSwap (K.ofBits (A ^^^ B)).lane := by
-  have hb : 8 - s.val < 64 := by omega
-  have e : K.ofBits (2 ^ (8 - s.val) * A) + K.ofBits (2 ^ (8 - s.val) * B) =
-      g ^ (8 - s.val) * K.ofBits (A ^^^ B) := by
-    rw [← LeanVM.Guest.Value.ofBits_two_pow_mul hA, ← LeanVM.Guest.Value.ofBits_two_pow_mul hB,
-      ← mul_add, ← K.ofBits_xor, LeanVM.Guest.Value.g_pow_eq_ofBits hb]
-  simp only [lane4, hsh, hc, himm]
-  rw [e, show K.inv (g ^ (8 - s.val)) = (g ^ (8 - s.val))⁻¹ from rfl, mul_comm, ← mul_assoc,
-    inv_mul_cancel₀ (pow_ne_zero _ g_ne_zero), one_mul]
-
-/-- **A node row's lane `4`**: the window cell's high limb `x^8 w` and the immediate
-`x^(8 - s) (z x^32 + y)`, `y` below `2^s` and `2^s w` below `2^32`, give the word
-`z x^32 + (2^s w + y)` read big endian. -/
-theorem lane4_node {f : KeccakFlags} {s : Fin 8} (hsh : f.shift = some s) {cells : Fin 9 → E}
-    {imm : K} {w y z : ℕ} (hc : (cells 2).limb 1 = K.ofBits (2 ^ 8 * w))
-    (himm : imm = K.ofBits (2 ^ (8 - s.val) * (2 ^ 32 * z + y))) (hy : y < 2 ^ s.val)
-    (hw : 2 ^ s.val * w < 2 ^ 32) (hz : z < 2 ^ 24) :
-    lane4 f cells imm = byteSwap (UInt64.ofNat (2 ^ 32 * z + (2 ^ s.val * w + y))) := by
-  have hsv := s.isLt
-  have h8 : 2 ^ 8 * w = 2 ^ (8 - s.val) * (2 ^ s.val * w) := by
-    rw [← Nat.mul_assoc, ← Nat.pow_add, Nat.sub_add_cancel (by omega)]
-  have h32 : 2 ^ s.val * 2 ^ (32 - s.val) = 2 ^ 32 := by rw [← Nat.pow_add]; congr 1; omega
-  have hw' : w < 2 ^ (32 - s.val) :=
-    Nat.lt_of_mul_lt_mul_left (a := 2 ^ s.val) (by rw [h32]; exact hw)
-  have hy8 : y < 2 ^ 8 := lt_of_lt_of_le hy (Nat.pow_le_pow_right (n := 2) (by norm_num) (by omega))
-  have hp : 2 ^ (8 - s.val) ≤ 2 ^ 8 := Nat.pow_le_pow_right (n := 2) (by norm_num) (by omega)
-  have hB : 2 ^ (8 - s.val) * (2 ^ 32 * z + y) < 2 ^ 64 :=
-    calc 2 ^ (8 - s.val) * (2 ^ 32 * z + y) ≤ 2 ^ 8 * (2 ^ 32 * z + y) := Nat.mul_le_mul_right _ hp
-      _ < 2 ^ 8 * 2 ^ 56 := Nat.mul_lt_mul_of_pos_left (by omega) (by norm_num)
-      _ = 2 ^ 64 := by norm_num
-  have hA : 2 ^ (8 - s.val) * (2 ^ s.val * w) < 2 ^ 64 := by
-    have : w < 2 ^ 32 := lt_of_le_of_lt (Nat.le_mul_of_pos_left w (Nat.two_pow_pos _)) hw
-    rw [← h8]; omega
-  rw [lane4_shift_xor hsh (h8 ▸ hc) himm hA hB, node_xor (by omega) hy hw']
+/-- An output's value has `18` bytes. -/
+theorem sp_length_outputValue (s : KeccakState) : (outputValue s).length = 18 := by
+  rw [outputValue_eq_take, List.length_take, length_digestBytes]
   rfl
 
-/-- **A chain step's lane `4`**: its immediate `i x^24 + j x^56` is the words `i` and `j` read big
-endian. -/
-theorem lane_chainImm {i j : ℕ} (hi : i < 256) (hj : j < 256) :
-    (K.ofBits (i * 2 ^ 24 + j * 2 ^ 56)).lane = byteSwap (UInt64.ofNat (2 ^ 32 * i + j)) := by
-  apply eq_of_bytes
-  intro k hk
-  rw [byteOf_byteSwap _ hk, byteOf_lane_ofBits _ hk, byteOf_ofNat' _ (by omega)]
-  apply UInt8.toNat_inj.mp
-  have hN : i * 2 ^ 24 + j * 2 ^ 56 < 2 ^ 64 := by omega
-  have e1 : i * 2 ^ 24 + j * 2 ^ 56 = 2 ^ 56 * j ^^^ 2 ^ 24 * i := by
-    rw [LeanVM.Guest.Value.two_pow_mul_xor (by omega), Nat.mul_comm i, Nat.mul_comm j, Nat.add_comm]
-  have e2 : 2 ^ 32 * i + j = 2 ^ 32 * i ^^^ j := (LeanVM.Guest.Value.two_pow_mul_xor (by omega)).symm
-  have bi : ∀ t, 8 ≤ t → i.testBit t = false := fun t ht =>
-    Nat.testBit_lt_two_pow (lt_of_lt_of_le hi (Nat.pow_le_pow_right (n := 2) (by norm_num) ht))
-  have bj : ∀ t, 8 ≤ t → j.testBit t = false := fun t ht =>
-    Nat.testBit_lt_two_pow (lt_of_lt_of_le hj (Nat.pow_le_pow_right (n := 2) (by norm_num) ht))
-  rw [UInt8.toNat_ofNat', UInt8.toNat_ofNat', Nat.mod_mod, Nat.mod_eq_of_lt hN, e1, e2,
-    show (256 : ℕ) = 2 ^ 8 from rfl, ← Nat.pow_mul]
-  apply Nat.eq_of_testBit_eq
-  intro t
-  rw [Nat.testBit_mod_two_pow, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow,
-    Nat.testBit_div_two_pow, Nat.testBit_xor, Nat.testBit_xor, Nat.testBit_two_pow_mul,
-    Nat.testBit_two_pow_mul, Nat.testBit_two_pow_mul]
-  by_cases ht : t < 8
-  · interval_cases k <;> interval_cases t <;> simp [bi, bj]
-  · simp [ht]
+@[simp] theorem length_bigEndian (w x : ℕ) : (bigEndian w x).length = w := by simp [bigEndian]
 
-/-! ## A row's prefix -/
+@[simp] theorem length_address (layer tree type keyPair w2 w3 : ℕ) :
+    (address layer tree type keyPair w2 w3).length = 22 := by
+  simp [address]
 
-/-- **The QP cells of a layer**: `PK.seed`'s 18 bytes in cell `0`'s high limb and cell `1`, the
-layer `l` at lane `2`'s byte `2`. -/
-structure SpQP (c0 c1 : E) (P : Sphincs.PublicParameter) (l : ℕ) : Prop where
-  lane0 : (c0.limb 1).lane = littleEndianLane (HashSig.littleEndianBytes 18 P) 0
-  lane1 : (c1.limb 0).lane = littleEndianLane (HashSig.littleEndianBytes 18 P) 1
-  lane2 : (c1.limb 1).lane = littleEndianLane (HashSig.littleEndianBytes 18 P) 2 ^^^
-    UInt64.ofNat (2 ^ 16 * l)
+/-- **Keccak-256 of a message shorter than a block**, in `Id`: the digest of one permutation of
+its padded block. -/
+theorem sp_keccak_one (data : HashInput) (h : data.length < 136) :
+    Id.run (Sphincs.keccak (m := Id) keccakF1600 data) =
+      digestBytes (digestOf (keccakF1600 (xorRate zeroState (padBlock data)))) := by
+  rw [← keccak256_one data h]
+  rfl
 
-/-- **A row's prefix is its address's**: the QP cells of layer `l`, the address cell's low limb
-`x^40 τ + x^32 type + e` read big endian (`kp`), lane `4` the words `w_2` and `w_3` read big
-endian. -/
-theorem rowPrefix_make {f : KeccakFlags} (hk : f.kp = true) {cells : Fin 9 → E} {imm : K}
-    {P : Sphincs.PublicParameter} {l τ e w2 w3 : ℕ} {t : Sphincs.AddressType} (hl : l < 256)
-    (hτ : τ < 2 ^ 24) (he : e < 2 ^ 32) (hw2 : w2 < 2 ^ 32) (hw3 : w3 < 2 ^ 32)
-    (hq : SpQP (cells 0) (cells 1) P l)
-    (h3 : (cells 2).limb 0 = K.ofBits (2 ^ 40 * τ + 2 ^ 32 * t.word + e))
-    (h4 : lane4 f cells imm = byteSwap (UInt64.ofNat (2 ^ 32 * w2 + w3))) :
-    RowPrefix f cells imm (spPrefix P (Sphincs.makeAddress l τ t e w2 w3)) := by
-  have hτ' : (BitVec.ofNat 64 τ).toNat = τ := by simp; omega
-  have hl' : (BitVec.ofNat 8 l).toNat = l := by simp; omega
-  have he' : (BitVec.ofNat 32 e).toNat = e := by simp; omega
-  have h2' : (BitVec.ofNat 32 w2).toNat = w2 := by simp; omega
-  have h3' : (BitVec.ofNat 32 w3).toNat = w3 := by simp; omega
-  refine rowPrefix_sp hq.lane0 hq.lane1 ?_ ?_ ?_ ?_
-  · simpa [Sphincs.makeAddress, hl'] using hq.lane2
-  · simpa [Sphincs.makeAddress, hτ'] using hτ
-  · rw [lane3_kp hk h3]; simp [Sphincs.makeAddress, hτ', he']
-  · rw [h4]; simp [Sphincs.makeAddress, h2', h3']
+/-- **`Th(P, ADRS, x)` is one step**: the output value of `P ‖ ADRS ‖ x`'s padded block. -/
+theorem sp_th_kstep {P adr x : HashInput} (h : (P ++ adr ++ x).length < 136) :
+    Id.run (tweakableHash (m := Id) keccakF1600 P adr x) = kstep (P ++ adr) x := by
+  show (Id.run (Sphincs.keccak (m := Id) keccakF1600 (P ++ adr ++ x))).take valueBytes = _
+  rw [sp_keccak_one _ h, kstep, outputValue_eq_take]
+  rfl
 
-/-- **A row's output value is the addressed hash**: the 18 bytes of `Trunc_18(H(PK.seed ‖ ADRS ‖
-payload))`. -/
-theorem sp_value (P : Sphincs.PublicParameter) (a : Sphincs.Address) {payload : List UInt8}
-    (hp : payload.length < 96) :
-    outputValue (keccakF1600 (xorRate zeroState (padBlock (spPrefix P a ++ payload)))) =
-      HashSig.littleEndianBytes 18
-        (Id.run (Sphincs.Verification.addressedHash (m := Id) keccakF1600 P a payload)) := by
-  have h := le18_keccakHash_one (Sphincs.addressedHashInput P a payload)
-    (by rw [addressedHashInput_eq]; simp; omega)
-  rw [addressedHashInput_eq] at h
-  exact h.symm.trans rfl
+/-- **A chain is its steps' walk**, from a value of 18 bytes, over `P ‖ ADRS(chain i, step j)`. -/
+theorem sp_chain_kWalk {P : HashInput} (hP : P.length = 18) (layer tree leaf i : ℕ) :
+    ∀ (n start : ℕ) (x : HashInput), x.length = 18 →
+      Id.run (chain (m := Id) keccakF1600 P layer tree leaf i x start (start + n)) =
+        kWalk (fun j => P ++ address layer tree AddressType.chain leaf i j) start n x
+  | 0, start, x, _ => by simp [chain, kWalk]
+  | n + 1, start, x, hx => by
+    have e := sp_chain_kWalk hP layer tree leaf i n (start + 1)
+      (kstep (P ++ address layer tree AddressType.chain leaf i start) x) (sp_length_outputValue _)
+    rw [show start + 1 + n = start + (n + 1) by omega] at e
+    rw [kWalk, ← e]
+    simp only [chain, show start + (n + 1) - start = n + 1 by omega,
+      show start + (n + 1) - (start + 1) = n by omega, List.range'_succ, List.foldlM_cons]
+    rw [← sp_th_kstep (by simp [hP, hx])]
+    rfl
 
-/-! ## Node and start rows -/
+theorem zipIdx_map_range {α : Type} (n : ℕ) (g : ℕ → α) :
+    ((List.range n).map g).zipIdx = (List.range n).map fun i => (g i, i) := by
+  refine List.ext_getElem (by simp) fun i h1 h2 => ?_
+  simp
 
-/-- The prefix of a row under `kp` and a shift `s`: the QP cells of layer `l`, the window cell's
-low limb `x^40 τ + x^32 type + e` and high limb `x^8 w`, the immediate `x^(8 - s) (z x^32 + y)`
-give the address `(l, τ, type, e, z, 2^s w + y)`. -/
-theorem rowPrefix_shift {f : KeccakFlags} (hk : f.kp = true) {s : Fin 8} (hsh : f.shift = some s)
-    {cells : Fin 9 → E} {imm : K} {P : Sphincs.PublicParameter} {l τ e w y z : ℕ}
-    {t : Sphincs.AddressType} (hl : l < 256) (hτ : τ < 2 ^ 24) (he : e < 2 ^ 32)
-    (hq : SpQP (cells 0) (cells 1) P l)
-    (h3 : (cells 2).limb 0 = K.ofBits (2 ^ 40 * τ + 2 ^ 32 * t.word + e))
-    (hc : (cells 2).limb 1 = K.ofBits (2 ^ 8 * w))
-    (himm : imm = K.ofBits (2 ^ (8 - s.val) * (2 ^ 32 * z + y))) (hy : y < 2 ^ s.val)
-    (hw : 2 ^ s.val * w + y < 2 ^ 32) (hz : z < 2 ^ 24) :
-    RowPrefix f cells imm (spPrefix P (Sphincs.makeAddress l τ t e z (2 ^ s.val * w + y))) :=
-  rowPrefix_make hk hl hτ he (by omega) hw hq h3 (lane4_node hsh hc himm hy (by omega) hz)
+/-- A tree node, over two children's 36 bytes. -/
+theorem sp_treeNode_kstep {P : HashInput} (hP : P.length = 18) (layer tree z i : ℕ) {x : HashInput}
+    (hx : x.length = 36) :
+    Id.run (treeNode (m := Id) keccakF1600 P layer tree z i x) =
+      kstep (P ++ address layer tree AddressType.tree 0 z i) x :=
+  sp_th_kstep (by simp [hP, hx])
 
-/-- **A `nodeL` row's input**: the previous value, then the hinted sibling. -/
-theorem spNodeL_input {f : KeccakFlags} (hn : f.nodeL = true) {cells : Fin 9 → E} {imm : K}
-    {pre : List UInt8} (hp : RowPrefix f cells imm pre) (ht : OddTail cells 0 (2 ^ 32))
-    (prev : KeccakState) {v : List UInt8} (hv : v.length = 18) {input : KeccakState}
-    (hin : keccakInput f cells imm prev v = some input) :
-    input = xorRate zeroState (padBlock (pre ++ (outputValue prev ++ v))) := by
-  rw [keccakInput_nodeL hn hp ht prev hv] at hin
-  exact (Option.some.inj hin).symm
+/-- A FORS node or leaf, over at most 36 bytes. -/
+theorem sp_forsNode_kstep {P : HashInput} (hP : P.length = 18) (tree leaf c z i : ℕ) {x : HashInput}
+    (hx : x.length ≤ 36) :
+    Id.run (forsNode (m := Id) keccakF1600 P tree leaf c z i x) =
+      kstep (P ++ address 0 tree AddressType.forsTree leaf z (c * 2 ^ (forsTreeHeight - z) + i)) x :=
+  sp_th_kstep (by simp [hP]; omega)
 
-/-- **A `nodeR` row's input**: the hinted sibling, then the previous value. -/
-theorem spNodeR_input {f : KeccakFlags} (hn : f.nodeR = true) {cells : Fin 9 → E} {imm : K}
-    {pre : List UInt8} (hp : RowPrefix f cells imm pre) (ht : OddTail cells 0 (2 ^ 32))
-    (prev : KeccakState) {v : List UInt8} (hv : v.length = 18) {input : KeccakState}
-    (hin : keccakInput f cells imm prev v = some input) :
-    input = xorRate zeroState (padBlock (pre ++ (v ++ outputValue prev))) := by
-  rw [keccakInput_nodeR hn hp ht prev hv] at hin
-  exact (Option.some.inj hin).symm
+/-! ## The digits -/
 
-/-- **A `start` row's input**: the hinted value. -/
-theorem spStart_input {f : KeccakFlags} (hs : f.start = true) {cells : Fin 9 → E} {imm : K}
-    {pre : List UInt8} (hp : RowPrefix f cells imm pre) (ht : OddTail cells (2 ^ 16) 0)
-    (prev : KeccakState) {v : List UInt8} (hv : v.length = 18) {input : KeccakState}
-    (hin : keccakInput f cells imm prev v = some input) :
-    input = xorRate zeroState (padBlock (pre ++ v)) := by
-  rw [keccakInput_start hs hp ht prev hv] at hin
-  exact (Option.some.inj hin).symm
+theorem foldl_toNat (b : HashInput) : ∀ init : ℕ,
+    b.foldl (fun v byte => 256 * v + byte.toNat) init = init * 256 ^ b.length + toNat b := by
+  induction b with
+  | nil => intro; simp [toNat]
+  | cons c b ih =>
+    intro init
+    simp only [List.foldl_cons, toNat]
+    rw [ih, ih (256 * 0 + c.toNat), List.length_cons, pow_succ]
+    ring
+
+theorem toNat_append (a b : HashInput) : toNat (a ++ b) = toNat a * 256 ^ b.length + toNat b := by
+  simp only [toNat, List.foldl_append]
+  exact foldl_toNat b _
+
+theorem toNat_lt (a : HashInput) : toNat a < 256 ^ a.length := by
+  induction a using List.reverseRecOn with
+  | nil => simp [toNat]
+  | append_singleton a c ih =>
+    have hc : toNat [c] = c.toNat := by simp [toNat]
+    rw [toNat_append, hc]
+    simp only [List.length_append, List.length_singleton, pow_one]
+    rw [pow_succ]
+    have := c.toNat_lt
+    nlinarith
+
+/-- Byte `k` of a big-endian number. -/
+theorem toNat_div_mod (d : HashInput) {k : ℕ} (hk : k < d.length) :
+    toNat d / 256 ^ (d.length - 1 - k) % 256 = (d[k]).toNat := by
+  have e : d = (d.take k ++ [d[k]]) ++ d.drop (k + 1) := by
+    rw [List.append_assoc, List.singleton_append, ← List.drop_eq_getElem_cons hk, List.take_append_drop]
+  have hl : (d.drop (k + 1)).length = d.length - 1 - k := by simp; omega
+  have h1 := toNat_lt (d.drop (k + 1))
+  rw [hl] at h1
+  have h2 : toNat d = (toNat (d.take k) * 256 + d[k].toNat) * 256 ^ (d.length - 1 - k) +
+      toNat (d.drop (k + 1)) := by
+    conv_lhs => rw [e]
+    rw [toNat_append, toNat_append, hl]
+    simp [toNat]
+  rw [h2]
+  have hA : 0 < 256 ^ (d.length - 1 - k) := by positivity
+  generalize 256 ^ (d.length - 1 - k) = A at h1 hA ⊢
+  rw [Nat.add_comm, Nat.add_mul_div_right _ _ hA, Nat.div_eq_of_lt h1, Nat.zero_add]
+  have := d[k].toNat_lt
+  omega
+
+/-- Nibble `i` of a byte string: byte `i / 2`'s high nibble at `i` even, else its low. -/
+def nibble (o : HashInput) (i : ℕ) : ℕ :=
+  if i % 2 = 0 then (o.getD (i / 2) 0).toNat / 16 else (o.getD (i / 2) 0).toNat % 16
+
+/-- **The digits are the nibbles of the encoding row's output value**. -/
+theorem sp_digits_nibbles {P : HashInput} (layer tree leaf : ℕ) {M counter : HashInput}
+    (h : (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter).length < 136) :
+    Id.run (digits (m := Id) keccakF1600 P layer tree leaf M counter) =
+      (List.range chainCount).map (nibble (outputValue (keccakF1600 (xorRate zeroState
+        (padBlock (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter)))))) := by
+  show (List.range chainCount).map (fun i => toNat (Id.run (Sphincs.keccak (m := Id) keccakF1600
+    (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter))) / 2 ^ (256 - 4 * (i + 1)) % 16) = _
+  rw [sp_keccak_one _ h]
+  generalize keccakF1600 (xorRate zeroState _) = o
+  refine List.map_congr_left fun i hi => ?_
+  have hi : i < 36 := List.mem_range.mp hi
+  have hd := length_digestBytes (digestOf o)
+  have hk : i / 2 < (digestBytes (digestOf o)).length := by omega
+  have hb := toNat_div_mod (digestBytes (digestOf o)) hk
+  rw [hd] at hb
+  have hv : (outputValue o).getD (i / 2) 0 = (digestBytes (digestOf o))[i / 2] := by
+    rw [outputValue_eq_take, List.getD_eq_getElem?_getD, List.getElem?_take, ite_eq_left (by omega),
+      List.getElem?_eq_getElem hk, Option.getD_some]
+  simp only [nibble, hv, ← hb]
+  generalize toNat (digestBytes (digestOf o)) = h
+  have hA : (2 : ℕ) ^ (8 * (32 - 1 - i / 2)) = 256 ^ (32 - 1 - i / 2) := by rw [pow_mul]; norm_num
+  split
+  · rw [show 256 - 4 * (i + 1) = 8 * (32 - 1 - i / 2) + 4 by omega, pow_add, hA, ← Nat.div_div_eq_div_mul]
+    generalize h / 256 ^ (32 - 1 - i / 2) = x
+    norm_num
+    omega
+  · rw [show 256 - 4 * (i + 1) = 8 * (32 - 1 - i / 2) by omega, hA]
+    generalize h / 256 ^ (32 - 1 - i / 2) = x
+    omega
 
 end
 end LeanVM.Guest.B1.Sig

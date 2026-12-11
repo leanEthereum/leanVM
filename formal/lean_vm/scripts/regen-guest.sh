@@ -81,14 +81,14 @@ in_place() {
 
 # Each step's parts, and the Lean targets they run.
 parts_export=(export) targets_export=()
-parts_core=(core_ir core_vsat core_valnames core_keccak) targets_core=(guest-core)
+parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 parts_cert=(cert cert_run emit_k) targets_cert=(guest-cert)
-parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode_kinds
-  core_mode_codekinds core_mode_callc core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
+parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue
+  core_mode_callc core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
 targets_core_mode=()
-parts_bridge=(bridge_align bridge_checks decoder_pcs) targets_bridge=()
+parts_bridge=(bridge_align bridge_checks) targets_bridge=()
 parts_memory=(memory) targets_memory=(guest-memory)
 parts_res=(res) targets_res=()
 parts_whir=(whir_data whir_mat_plan walk_known whir_queries) targets_whir=(guest-core)
@@ -129,11 +129,6 @@ part_core_valnames() {
 part_core_vsat() {
   step "core: where verify_sub's obligations sit (VsAt)"
   python3 -I scripts/vs-at ${check[@]+"${check[@]}"}
-}
-
-part_core_keccak() {
-  step "core: the Fiat-Shamir transcripts' permutation chains (scripts/keccak-exact/gen.py)"
-  python3 -I scripts/keccak-exact/gen.py ${check[@]+"${check[@]}"}
 }
 
 part_changes() {
@@ -189,8 +184,8 @@ part_emit_k() {
 # The first five read only the core IR, the compiled data and certificates, the alignment and the rule files, and
 # write apart: they run at once, after `cert`, the glue after the bridge's alignment links (`Bridge/ProgAl/Link*`),
 # which the pairings and the route data read too. The bodies with calls and the loop helpers then run at once, then
-# the heap certificates two ways at once, then the rest in turn. `res`, the token kinds and the code kinds run after
-# fnreg, which parses the core IR for every later generator (`coreir.py`'s cache).
+# the heap certificates two ways at once, then the rest in turn. `res` runs after fnreg,
+# which parses the core IR for every later generator (`coreir.py`'s cache).
 part_core_mode_fnreg() {
   step "core-mode: each function's own routing facts and families registered (scripts/core-mode/fnreg.py)"
   python3 -I scripts/core-mode/fnreg.py ${check[@]+"${check[@]}"}
@@ -214,16 +209,6 @@ part_core_mode_pows() {
 part_core_mode_glue() {
   step "core-mode: the functions' ties to their global index (scripts/core-mode/glue.py)"
   python3 -I scripts/core-mode/glue.py ${check[@]+"${check[@]}"}
-}
-
-part_core_mode_kinds() {
-  step "core-mode: the functions' token values and signatures (scripts/core-mode/kinds.py)"
-  python3 -I scripts/core-mode/kinds.py --emit ${check[@]+"${check[@]}"}
-}
-
-part_core_mode_codekinds() {
-  step "core-mode: the compiled code kinded by its frames' token cells (scripts/core-mode/codekinds.py)"
-  python3 -I scripts/core-mode/codekinds.py --emit ${check[@]+"${check[@]}"}
 }
 
 part_core_mode_callc() {
@@ -268,13 +253,6 @@ part_bridge_align() {
 part_bridge_checks() {
   step "bridge: the jump cells, computed, witness and allocation hints checked (scripts/bridge-cert/checks.py)"
   python3 -I scripts/bridge-cert/checks.py ${check[@]+"${check[@]}"}
-}
-
-# The positions of the signature checks' hinted `KECCAK`s (`Data/DecoderPcs.lean`), from the core IR and the code at
-# the emitter's choices: it reads what `cert` wrote.
-part_decoder_pcs() {
-  step "bridge: the decoders' KECCAK positions (scripts/decoder-pcs)"
-  python3 -I scripts/decoder-pcs ${check[@]+"${check[@]}"}
 }
 
 part_memory() {
@@ -358,7 +336,7 @@ part_decoder() {
 
 # Each scheme's owners, printed by its own script once its links are built: `scheme|script|targets`. Under
 # `--keep-going` one scheme's failure is listed and the other's tables are still written.
-owner_schemes=("leanXMSS|decoder-owners.lean|LeanVM.Guest.B1.Sig.XmssLinks LeanVM.Guest.B1.Sig.XmssInfer LeanVM.Guest.Fast.Xmss"
+owner_schemes=("leanXMSS|decoder-owners.lean|LeanVM.Guest.B1.Sig.XmssLinks LeanVM.Guest.Fast.Xmss"
   "leanSPHINCS|decoder-owners-sphincs.lean|LeanVM.Guest.B1.Sig.SphincsLinks LeanVM.Guest.B1.Sig.SpLayerLinks LeanVM.Guest.Fast.Sphincs")
 decoder_owners() {
   local s scheme script targets ok=1
@@ -408,15 +386,14 @@ done
 # what the tables' and the decoder's builds import of no file the regeneration writes after the export (`pre2`).
 # A part's output is printed when it ends; a part whose inputs failed does not run.
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
-after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes) after_core_keccak=(core_ir)
+after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
 after_changes=(core_ir)
 after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
 after_memory=(exes2 core_ir core_valnames)
 after_emit_k=()
-after_bridge_align=(cert) after_bridge_checks=(bridge_align) after_decoder_pcs=(cert)
+after_bridge_align=(cert) after_bridge_checks=(bridge_align)
 after_core_mode_fnreg=(cert) after_core_mode_anylink=(cert) after_core_mode_sigc=(cert) after_core_mode_pows=(cert)
-after_core_mode_glue=(bridge_align) after_core_mode_kinds=(core_mode_fnreg)
-after_core_mode_codekinds=(core_mode_fnreg)
+after_core_mode_glue=(bridge_align)
 after_core_mode_callc=(core_mode_fnreg core_mode_anylink core_mode_sigc) after_core_mode_loopcc=(core_mode_fnreg
   core_mode_anylink core_mode_sigc)
 after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)

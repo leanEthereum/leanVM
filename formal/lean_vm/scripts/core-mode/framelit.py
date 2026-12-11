@@ -3,8 +3,8 @@ read back: each one's arguments (`envC`'s callees among them), for the generator
 import re
 
 START = re.compile(r'^frame_fn% ', re.M)
-KEYS = ('sigs', 'env', 'fpOne', 'scaled', 'nzr', 'tidx', 'arms', 'calls', 'fnz', 'main', 'tsig', 'ot', 'whole')
-FLAGS = ('fpOne', 'main', 'tsig', 'whole')
+KEYS = ('sigs', 'env', 'fpOne', 'scaled', 'nzr', 'tidx', 'arms', 'calls', 'fnz', 'main', 'whole', 'fresh')
+FLAGS = ('fpOne', 'main', 'whole')
 
 
 def _term(s, i):

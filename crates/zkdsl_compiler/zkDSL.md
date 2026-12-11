@@ -2,7 +2,7 @@
 
 The zkDSL is a Python-syntax language that compiles to the leanVM ISA: six instructions (`XOR`, `MUL`, `SET`, `DEREF`, `JUMP`, `KECCAK`) over the binary field GF(2^128), with write-once memory and all indices carried "in the exponent" as powers of a fixed generator. For the underlying VM and proving system, see [`doc/leanvm/main.tex`](../../doc/leanvm/main.tex).
 
-Source files use the `.py` extension and are **Python-shaped**: they import the [`snark_lib`](snark_lib.py) stub, which defines `GEN`, `log`, `mul_range`, `HeapBuf`, `StackBuf`, `assert_in_k`, `keccak`, `keccak_cells`, `keccak_row` and `free_skip`, so editors and linters resolve the intrinsic names. The compiler skips the import. Ordinary helpers such as `pack64x2` are defined in the single-file guest. A program that uses placeholders is not a runnable Python file: its `*_PLACEHOLDER` identifiers are undefined until the host fills them in, so importing it raises `NameError`.
+Source files use the `.py` extension and are **Python-shaped**: they import the [`snark_lib`](snark_lib.py) stub, which defines `GEN`, `log`, `mul_range`, `HeapBuf`, `StackBuf`, `assert_in_k`, `keccak`, `keccak_cells` and `keccak_row`, so editors and linters resolve the intrinsic names. The compiler skips the import. Ordinary helpers such as `pack64x2` are defined in the single-file guest. A program that uses placeholders is not a runnable Python file: its `*_PLACEHOLDER` identifiers are undefined until the host fills them in, so importing it raises `NameError`.
 
 Entry points: `zkdsl_compiler::parse` / `parse_with_replacements` → `zkdsl_compiler::compile`, a `CompiledProgram` (crate `isa`) → `isa::Program::from` → `cpu::prove` / `verify` in either prover tree.
 
@@ -249,7 +249,7 @@ A runtime index through such a pointer is unchecked, as on the heap, but it fail
 
 ### Slices: `buf[lo:hi]`
 
-`buf[lo:hi]` names a run of cells (`hi` exclusive). A `keccak` operand spans exactly the cells its position takes (two, four for `tail`, three or one for a state, and one, two or three for `out`); `hint_witness` accepts any supported literal length. Two forms:
+`buf[lo:hi]` names a run of cells (`hi` exclusive). A `keccak` operand spans exactly the cells its position takes (two, four for `tail`, thirteen for a state, and one, two or thirteen for `out`); `hint_witness` accepts any supported literal length. Two forms:
 
 - **compile-time bounds** (integers, as for stack indexes): frame cells `base+lo .. base+hi` of a `StackBuf`, or heap cells `ptr·g^lo .. ptr·g^hi` of a `HeapBuf`, so `hb[2:4]` is the pair `g^2, g^3`;
 - **runtime start, heap only**: `buf[i:i + k]` with a runtime g-power index `i` (e.g. a loop counter) and literal length `k` names the cells `buf·i`, `buf·i·g`, and so on; one `MUL` folds `i` into the pointer. The `hi` bound cannot be evaluated, only shape-checked: it must be syntactically `lo + k` (`buf[b * GEN ** 2 : b * GEN ** 2 + 2]` is fine). A `StackBuf` slice cannot have a runtime start: frame offsets are baked into the bytecode operands.
@@ -332,7 +332,7 @@ The one dispatch construct. It matches the **log** of a g-power scrutinee agains
 
 Arms produce VALUES: every arm writes its results into the same cells, which is sound under write-once because exactly one arm runs. A target may be a name, bound after the join, or a **`StackBuf` element**, which the arms write into directly and which costs one instruction less than a name plus a store. The ABI returns into cells the CALLER picks, the same reason `sb[i] = f(x)` never needed a temporary, so reach for the element form wherever a returned value's home is a buffer slot. A target index must be a compile-time integer inside the buffer, both errors naming the line; a `HeapBuf` element is not a target, its cells not being frame cells. Multiple targets take a multi-return call as the arm body.
 
-A branch body with statements in it goes in a function, and the arm calls it. A plain function fuses (below), so each taken arm still pays the shared frame's argument and return plumbing, and cannot take a `StackBuf`. An `@inline` one expands into the dispatching frame instead: no frame, no plumbing, and its `StackBuf` arguments alias, so an arm can hash or hint straight into the caller's buffers (`walk_group` in the recursion guest, whose arms hash straight into the caller's `walks`). The price is code size, a copy of every arm at each `match`.
+A branch body with statements in it goes in a function, and the arm calls it. A plain function fuses (below), so each taken arm still pays the shared frame's argument and return plumbing, and cannot take a `StackBuf`. An `@inline` one expands into the dispatching frame instead: no frame, no plumbing, and its `StackBuf` arguments alias, so an arm can hash or hint straight into the caller's buffers (`lx_group` in the guest, whose arms' `wots_chain` hashes write straight into the caller's `stream`). The price is code size, a copy of every arm at each `match`.
 
 **Lowering** reads the arm's entry from a *jump table* in memory and jumps there: `DEREF` slot `x` of the match's table, then `JUMP`, so a dispatch costs 3 cycles (with the `SET` of the join), independent of the arm count, and the arms sit anywhere, unaligned and of any length. Every `match` has its table, one cell per arm, in `main`'s frame, which sits at a fixed address (`fp = g^0`): slot `j` of a table at offset `t` is the cell `g^(t+j)`, which is `x·g^t` for `x = g^j`, one `DEREF` with `t` as its immediate. The program begins, before `main` and in its frame, by writing every slot, one `SET` each, so a program pays once for each arm in its bytecode, however often its matches run.
 
@@ -360,7 +360,7 @@ A plain `if` still folds on its own when both sides are compile-time integers an
 ### `const(...)` in a value position
 
 ```python
-tweak = TW_NODE + const((level + 1) * P_MUL) + tau   # (level+1)*P_MUL as integers
+word = base + const((level + 1) * 2 ** 8) + tau   # (level+1)*2**8 as integers
 ```
 
 The same wrapper, the same meaning: read this with **integer** arithmetic and emit the literal. It is needed because `+` in a value position is XOR, so `level + 1` with `level = 3` is 2 rather than 4, and silently: the value is well-formed, just not the one the arithmetic reads like. `-`, `//` and `%` have no field meaning at all, so `const(...)` is the only way to write them in a value position.
@@ -422,7 +422,7 @@ def pack64x2(a, b):
 
 The inline helper takes three cycles, one `JUMP`, one `MUL` and one `XOR`, and returns the 128-bit packing `a.c0 + b.c0*y`, the word `(a.c0, b.c0)`. Assignment-target lowering writes its return directly into the destination, including an already-written cell whose second write is an equality assertion. A caller needing only membership uses `assert_in_k` directly and pays no packing arithmetic.
 
-The recursion transcript's challenge is the sponge's first two 64-bit lanes as one extension field element, `c0 + c1*y`. A two-cell digest `state = [s0, s1]` holds those lanes as the word `s0`, so the challenge is `state[0]` itself, at no cost.
+The recursion transcript's challenge is the sponge's first two 64-bit lanes as one extension field element, `c0 + c1*y`. A state's first cell holds those lanes as one word, so the challenge is `state[0]` itself, at no cost.
 
 `hint_f128_limbs(dest, value)` writes the first `len(dest)` (1 or 2) limbs of `value`, each as a `K`-valued word, into a `StackBuf`. It is untrusted advice: a caller binds the limbs with `assert_in_k` and by rebuilding `value` from them, which the uniqueness of `c0 + c1*y` makes binding.
 
@@ -434,44 +434,40 @@ keccak(a, b, d)                       # the hash of the 64 bytes (a, b): the dig
 keccak(t[0:2], t[x:x + 2], t[4:6])    # slices of one large StackBuf
 keccak(h[0:2], hb[0:2], hb[2:4])      # HeapBuf slices, input and output
 keccak([tweak, pp], [word, 0], out, len=48)  # a 48-byte message, the padding in b's second cell
-keccak([p0, pa], [v0, v1], out, len=64, trunc=1, imm=c)  # an 18-byte digest as a slot, c added to cell 2
 
 keccak_cells(run, out)                # the hash of the whole run, however many blocks
 keccak_cells(run, out, len=292)       # run = StackBuf(19): the hash of its first 292 bytes
 keccak_cells([w[3 * k] for k in unroll(0, 20)], out)  # scattered words, read where they lie
 
-# A 304-byte hash in two calls: a block pair of seventeen cells, the state carried by its token.
-st = StackBuf(3)
+# A 304-byte hash in two calls: a block pair of seventeen cells, then the rest from its state.
+st = StackBuf(13)
 keccak_cells(pair, st, final=0)       # pair = StackBuf(17), two blocks, no padding
 keccak_cells([18, 19], out, state=st)
 
-# A duplex step (Fiat-Shamir): the eight message cells added to lanes 0..16 of the state
-# whose token `st` holds, the other lanes kept.
-nxt = StackBuf(3)
+# A duplex step (Fiat-Shamir): the eight message cells are lanes 0..16, lanes 16..25 are st's.
+nxt = StackBuf(13)
 keccak(rate[0:2], rate[2:4], nxt, tail=rate[4:8], state=st)
 ```
 
-The hash is Keccak-256 (`keccak256::hash`), Ethereum's. A block is 136 bytes, 8.5 cells: block `k` of a message in consecutive cells is the nine cells from `17k / 2`, starting halfway into the first when `k` is odd. Each block is one `KECCAK`, which reads the block's nine cells in the cell layout of its parity. A block after the first continues the state of the block before it: the earlier `KECCAK` writes a token cell, the later one reads it, and the instruction adds the earlier output to the message itself, so the program XORs nothing. A token is written once and continued once. The compiler places the padding `0x01 ‖ 0^* ‖ 0x80`.
+The hash is Keccak-256 (`keccak256::hash`), Ethereum's. A block is 136 bytes, 8.5 cells: block `k` of a message in consecutive cells is the nine cells from `17k / 2`, starting halfway into the first when `k` is odd. Each block is one `KECCAK`, which reads the block's nine cells in the cell layout of its parity and four capacity cells. A state is thirteen cells (`isa::STATE_CELLS`): its rate, lanes 0..17, in a cell layout, then its capacity, lanes 17..25, two lanes a cell. A block after the first continues the state of the block before it: the earlier `KECCAK` writes its whole state in the later one's layout, and the later one reads each message cell XORed into the state cell it lines up with (one `XOR` a cell, none for a literal zero cell) and the state's capacity cells. The compiler places the padding `0x01 ‖ 0^* ‖ 0x80`.
 
-Both builtins are **statements**: they write into `out` the digest (a 2-cell `out`) or its first cell (a 1-cell one). `trunc=1` writes the digest's first 18 bytes as a slot instead: its first cell, then bytes 16 and 17 and zeros. `keccak(..., state=)` writes a 3-cell `out`: the digest's two cells, then the state's token. `keccak_cells(..., final=0)` writes the token alone, in the 3-cell `out`'s third cell. A stack `out` is written in place; a heap one through a stack run of its own size, then copied.
+Both builtins are **statements**: they write into `out` the digest (a 2-cell `out`) or its first cell (a 1-cell one). `keccak(..., state=)` and `keccak_cells(..., final=0)` write the 13-cell state, its rate in the even layout, so its first two cells are the digest. A stack `out` is written in place; a heap one through a stack run of its own size, then copied.
 
-`keccak(a, b, out, tail=, len=, trunc=, imm=)` is one instruction, the hash of at most 128 bytes: the cells `a ‖ b ‖ tail` (two, two and four; `tail` omitted is none), and the message their first `len` bytes (a compile-time integer, by default all of them: 64 bytes without `tail` and 128 with). The form every Merkle node and chain step uses. `imm=`, a compile-time 64-bit word, is added to the high limb of message cell 2, so an address's constant half costs no cell. `state=` is the Fiat-Shamir sponge's step instead: no padding, the eight message cells added to lanes 0..16 of the state whose token `state` holds (a 3-cell output or its token cell), its other lanes kept. Keccak-256's rate is 17 lanes, 136 bytes, so lane 16 is rate to the hash; the transcript keeps it with the capacity, lanes 17..25, and calls lanes 16..25 its capacity.
+`keccak(a, b, out, tail=, len=)` is one instruction, the hash of at most 128 bytes: the cells `a ‖ b ‖ tail` (two, two and four; `tail` omitted is none), and the message their first `len` bytes (a compile-time integer, by default all of them: 64 bytes without `tail` and 128 with). `state=` is the Fiat-Shamir sponge's overwrite step instead: no padding, the eight message cells are lanes 0..16 (zeros where missing), and lanes 16..25 are the state's, its cells 8 to 12, read in place from a 13-cell stack run or through one `DEREF` a cell from a heap run or a pointer to one. Keccak-256's rate is 17 lanes, 136 bytes, so lane 16 is rate to the hash; the transcript keeps it with the capacity, lanes 17..25, and calls lanes 16..25 its capacity.
 
-`keccak_cells(cells, out, state=, len=, final=, trunc=, imm=)` hashes a message of any compile-time length: `cells` is a run (a `StackBuf`, or a slice with compile-time bounds), a list of words, or a list comprehension `[e for k in unroll(lo, hi)]` (its bounds compile-time integers once `Const` parameters are substituted, expanded into the list of `e` at each `k`, at most `2^20` words), and the message is their first `len` bytes (all of them by default, fewer than `2^32`). Words named in a list are read where they lie. `state=` continues a hash from a previous state's token whose message so far is a whole number of block pairs, 272 bytes or 17 cells each, so that the cells start a block at a cell boundary: what a runtime loop absorbing a block pair a frame needs. `final=0` absorbs the cells zero-extended to whole blocks, with no padding, into a 3-cell `out`: the start of a hash continued later, or a bare permutation. `imm=` applies to the first block.
+`keccak_cells(cells, out, state=, len=, final=)` hashes a message of any compile-time length: `cells` is a run (a `StackBuf`, or a slice with compile-time bounds), a list of words, or a list comprehension `[e for k in unroll(lo, hi)]` (its bounds compile-time integers once `Const` parameters are substituted, expanded into the list of `e` at each `k`, at most `2^20` words), and the message is their first `len` bytes (all of them by default, fewer than `2^32`). Words named in a list are read where they lie. `state=` continues a hash at a block boundary from its 13-cell state (a run, or a pointer to one), its rate in the even layout: what a runtime loop absorbing a block pair a frame needs. `final=0` absorbs the cells zero-extended to whole blocks, with no padding, and writes the state into a 13-cell `out`: the start of a hash continued later, or a bare permutation.
 
-`keccak_row(cells, out, tok=, imm=, free=, <flags>)` is one `KECCAK` with every operand and flag of `isa::KeccakFlags` named, and no padding added: `cells` the nine message cells as a list (a literal `0` the shared zero cell, the 7th and 8th read as a run), `out` the stack run the flags write, through its last cell (`w0` at `out`, `w1` at `out + 1`, `more`'s token at `out + 2`: 3 cells under `more`, 2 under `w1`, else 1), `tok=` a linked row's token (`cont`, `chain`, `node_l`, `node_r`), `imm=` a compile-time element of K in the field's arithmetic (`+` is XOR, `*` the product), added to cell 2's high limb, `free="name"` the stream whose next entry is the row's hinted value (`RHint::KeccakFree`, for `start`, `node_l`, `node_r`, `dig`, `enc`). The flags are compile-time keywords: `odd`, `w0`, `w1`, `trunc`, `more`, `cont`, `kp`, `start`, `chain`, `node_l`, `node_r`, `dig`, `enc` (0 or 1), `shift=s` and `sw=c` (0 to 7). The compiler rejects a flag combination the verifier rejects (`verifier::keccak_flags_are_valid`). `sw=c` writes the value at bytes `2c` to `2c + 17` of `out`'s two cells and keeps their other bytes as they stand, so a program hints the packed stream into those cells before its stream writes, as the guest does. `tok=` is given exactly when the row is linked and `free=` exactly when a flag takes a hinted value, or the compiler rejects the call. The hinted value is an entry of two cells, an 18-byte value as its first 16 bytes then its last two and zeros (an encoding's counter its first four bytes), which the hint pops right before the row and no cell holds: it fills the input bits the flag leaves free (the VM specification in `doc/leanvm`).
-
-`free_skip(free="name")` pops the stream's next entry for no row: a loop iteration or a `match` arm that hashes fewer hinted values than its siblings calls it for each one it does not use, so that every path pops as many entries and the stream's layout does not depend on the path.
+`keccak_row(cells, out, cap=, x0=, x1=, <flags>)` is one `KECCAK` with every operand and flag of `isa::KeccakFlags` named, and no padding added: `cells` the nine message cells as a list (a literal `0` the shared zero cell, the 5th to 8th read as a run), `out` the stack run the flags write (`KeccakFlags::written`: 13 cells under `out_all`, 2 under `out_two`, else 1, in the layout `out_odd` names), `cap=` the four capacity cells, a run (the shared zero run by default), `x0=` and `x1=` the two value slots, each a run of two cells or a list of two words gathered as `tail` is (`[0, 0]` the shared zero run, `[1, 0]` the padding run; the shared zero run by default). The flags are compile-time keywords: `odd`, `out_odd`, `out_two`, `out_all`, `val` (0 or 1) and `place=o` (an even byte offset below 16). The compiler rejects a flag combination the verifier rejects (`verifier::keccak_flags_are_valid`). `val` (an even row) reads input bytes 40..58 from `x0` and 58..76 from `x1`, each slot holding an 18-byte value at its bytes 0..18 and zero at 18..32, and the message cells hold zero there; `place=o` writes the output's first 18 bytes at bytes `o` to `o + 17` of `out`'s two cells and asserts nothing of their other bytes, which keep what the cells hold: a cell nothing wrote becomes zero there, so write a packed run whole before placing into it (the VM specification in `doc/leanvm`).
 
 The padding's first byte goes where the message ends and its last byte at the end of the last block: into a constant cell it folds, into a cell the program wrote it costs one `XOR`. A cell wholly past `len` must be a literal `0`, or the compiler rejects it; the bytes past `len` in the cell where the message ends must be zero, which the circuit does not enforce.
 
-Each `KECCAK` reads six independently addressed cells (`m0` to `m5`), a 2-cell run (`run`), one cell (`b8`) and a token (`tok`, when the row is linked), and writes the cells its output asks for. A zero `run` and a padded `[pad, 0]` come from one three-cell run `[pad, 0, 0]`, set once per runtime path of a function (reverted at a join like every lazily-set constant) and never left unwritten, since an unwritten cell is the prover's to choose.
+Each `KECCAK` reads four independently addressed cells (`m0` to `m3`), a 4-cell run (`tail`), one cell (`b8`), a 4-cell run (`cap`) and two 2-cell runs (the value slots, the shared zero run outside `keccak_row`), and writes the cells its output asks for. A zero `tail`, a padded `[pad, 0, 0, 0]`, a fresh hash's zero `cap` and a slot `[0, 0]` or `[pad, 0]` come from one five-cell run `[pad, 0, 0, 0, 0]`, set once per runtime path of a function (reverted at a join like every lazily-set constant) and never left unwritten, since an unwritten cell is the prover's to choose.
 
 Operands:
 
-- **words written as a list**, `keccak([a, b], [c, d], out)`, are named directly and allocate nothing: the opcode addresses `m0` to `m5` and `b8` independently, so words that live in different places never have to be gathered into a consecutive run;
+- **words written as a list**, `keccak([a, b], [c, d], out)`, are named directly and allocate nothing: the opcode addresses `m0` to `m3` and `b8` independently, so words that live in different places never have to be gathered into a consecutive run;
 - **stack operands** are read in place, at zero copies; a self-hash `keccak(h, h, out)` names one 2-cell pair as both inputs;
-- a block's cells 6 and 7 are one opcode offset, `run`, and so must be consecutive: cells that are not are copied into a fresh run, one instruction a cell;
+- a block's cells 4 to 7 are one opcode offset, `tail`, and so must be consecutive: cells that are not are copied into a fresh run, one instruction a cell;
 - **heap slices** are bridged through the stack: +1 `DEREF` per heap cell, a heap `state` and a heap `out` included, which is what lets a loop frame carry a hash's state to the next through a heap chain.
 
 If `out` was already written, the statement *asserts* the result equals it, write-once turning the hash into a verification, which is exactly what a signature verifier wants.
@@ -535,8 +531,8 @@ Five builtins have the prover compute the values at witness generation instead o
 | function call | ≈ `n_args + n_returns + 4` (0 when the callee is `@inline`) |
 | `mul_range` iteration | body + ≈ 1 `MUL` + 1 `XOR` + call overhead |
 | `unroll` iteration | body only (compile-time replication) |
-| `keccak(a, b, out, ...)` | 1 a block; plus three `SET`s once per frame for the padding run, one `XOR` for a padding byte in a program cell, +1 `DEREF` per heap cell, +1 `MUL` per runtime slice start |
-| `keccak_row(cells, out, ...)` | 1, plus `keccak`'s operand costs (a copy per cell of a run that is not consecutive, +1 `DEREF` per heap cell); `free_skip` 0 |
+| `keccak(a, b, out, ...)` | 1 a block; plus five `SET`s once per frame for the padding run, one `XOR` a nonzero message cell of a block after the first (and a copy for a zero cell 4 to 7 beside a nonzero one), one `XOR` for a padding byte in a program cell, +1 `DEREF` per heap cell, +1 `MUL` per runtime slice start |
+| `keccak_row(cells, out, ...)` | 1, plus `keccak`'s operand costs (a copy per cell of a run that is not consecutive, +1 `DEREF` per heap cell) |
 | `hint_witness(dest, "name")` | 0 (+1 `MUL` for a runtime slice start) |
 
 Every cost above is the FIRST occurrence. Two identical pure operations in one function share one cell and the second is free, so `hb[i]` twice, or `row[i]` where `row = hb * GEN ** 2`, costs one pointer `MUL` between them. The sharing stops at a branch: a cell whose instruction sits inside an `if` is not reused after the join, because the other path leaves it unwritten and therefore prover-chosen.

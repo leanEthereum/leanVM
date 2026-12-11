@@ -35,9 +35,8 @@ the replay finds for a call is one the run entered the callee at, its preconditi
 cells holding the call's words, so the callee's contract gives its body there. -/
 theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Execution guestProgram}
     (hv : ValidExecution guestProgram input t) :
-    UnfoldsV (rdG t.memory t.keccakRows) (RLg t.memory t.keccakRows) (replayFrameV t.memory) := by
-  have hKT := KeccakTable.ofValid hv
-  obtain ⟨κ, L, T, R⟩ := t
+    UnfoldsV t.memory.read (RLg t.memory) (replayFrameV t.memory) := by
+  obtain ⟨κ, L, T⟩ := t
   have h16 : minLogMem ≤ κ := hv.1.1
   have h32 : κ ≤ maxLogMem := hv.1.2.1
   have hκ : κ < 64 := by unfold maxLogMem at h32; omega
@@ -45,14 +44,14 @@ theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Executio
     stepIn_powIndex hκ L
   have hT : run guestProgram L T ⟨addressOfIndex 0, 1⟩ = some (Registers.final guestProgram) :=
     safe_of_validExecution hv
-  have hTi : run guestProgram L T Registers.initial = some (Registers.final guestProgram) := hv.2.1
+  have hTi : run guestProgram L T Registers.initial = some (Registers.final guestProgram) := hv.2
   have hjt : JTHolds glob L := End.jtHolds_of (End.safe_jumpTables hT).1
   have hfuel : T ≤ replayFuel := (steps_lt_replayFuel hTi).le
   have hV : replayFrameV L = frameVWith (statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L
       replayFuel ⟨addressOfIndex 0, 1⟩) L.read := by
     rw [replayFrameV, readIn_powIndex hκ]
   set states := statesIn (powIndex κ) (powIndex guestProgram.logSize) guestProgram L replayFuel ⟨addressOfIndex 0, 1⟩
-  show UnfoldsV (rdG L R) (RLg L R) (replayFrameV L)
+  show UnfoldsV L.read (RLg L) (replayFrameV L)
   rw [hV]
   intro f args rets h
   obtain ⟨fn, fp, hfind, ⟨-, j, hname, hpre, ⟨n, hn⟩, hw1, hw2⟩, -, -⟩ :=
@@ -96,7 +95,7 @@ theorem unfoldsV_replay (hb2 : End.B2SoundL) {input : PublicInput} {t : Executio
     have hreg : r = ⟨addressOfIndex (glob.sig j').entry, r.fp⟩ := regs_ext hpc rfl
     rw [hreg] at hn'
     obtain ⟨-, -, -, -, ⟨⟨fn', hfind', hp', hb'⟩, -, -⟩, -⟩ :=
-      End.globSpec hb2 hKT h16 h32 j' r.fp (T - n') hpre'' ⟨safe_of_halts hT hn', ⟨n', hn'⟩⟩
+      End.globSpec hb2 h16 h32 j' r.fp (T - n') hpre'' ⟨safe_of_halts hT hn', ⟨n', hn'⟩⟩
     rw [hname'] at hfind' hp' hb'
     rw [hw1'] at hp'
     rw [hw2'] at hb'

@@ -174,9 +174,8 @@ instance : Encode E := .via (·.limb)
 instance {n : Nat} : Encode (Vector α n) := .via (·.get)
 instance : Encode (Option α) := .via (·.toList)
 instance : Encode DerefMode := .via (·.ctorIdx)
-/-- A `KECCAK`'s flags as their flag word, the number whose bit `k` is flag `k`. -/
+/-- A `KECCAK`'s flags as their flag word (`keccakFlagWord`). -/
 instance : Encode KeccakFlags := .via fun f ↦ (LeanVM.Arithmetization.keccakFlagWord f).lane
-instance : Encode (Registers K) := .via fun r ↦ (r.pc, r.fp)
 /-- A call of the permutation: `π x` as `0` then `x`, `π⁻¹ y` as `1` then `y`. -/
 instance : Encode Rpm.PermutationQuery where
   encode
@@ -190,33 +189,25 @@ instance : Encode LeanIsaInstruction where
     | .setConstant o k => 2 :: encode (o, k)
     | .deref a b c m => 3 :: encode (a, b, c, m)
     | .jump c d f => 4 :: encode (c, d, f)
-    | .keccak om r b t o i f => 5 :: encode (om, r, b, t, o, i, f)
+    | .keccak om t b c o x f => 5 :: encode (om, t, b, c, o, x, f)
 
 instance : Encode PublicInput := .via (·.lanes)
 /-- A program: its log-size, then its instructions (their number depends on the log-size). -/
 instance : Encode Semantics.LeanIsaProgram := ⟨fun p ↦ encode p.logSize ++ encode p.instructions⟩
 instance {program : Semantics.LeanIsaProgram} : Encode (Execution program) :=
-  ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount ++ encode t.keccakRows⟩
+  ⟨fun t ↦ encode t.logMemorySize ++ encode t.memory ++ encode t.stepCount⟩
 
 def encodeLeanVmKnowledgeExtractorInput (program : Semantics.LeanIsaProgram) (input : PublicInput)
     (transcript : Rpm.Log) (proof : Proof) : List Nat :=
   encode program ++ encode input ++ encode (permutationQueries transcript) ++ encode proof
 
 /-- **An execution from its encoding**: the memory's log-size `κ`, its `2^κ` words' limbs (each
-modulo `2^64`), the steps, then the `KECCAK` table's length `n` and its `n` rows, each its `pc` and
-`fp` (each modulo `2^64`) and its hinted value's `18` bytes (each modulo `2^8`); `none` on any
-other length. -/
+modulo `2^64`), the steps; `none` on any other length. -/
 def decodeExecution (program : Semantics.LeanIsaProgram) : List Nat → Option (Execution program)
   | κ :: rest =>
-    let k (n : Nat) : K := K.ofLane n.toUInt64
-    let rows := rest.drop (2 * 2 ^ κ + 2)
-    if h : 2 * 2 ^ κ + 2 ≤ rest.length ∧ rows.length = 20 * rest.getD (2 * 2 ^ κ + 1) 0 then
-      some ⟨κ,
-        fun i ↦ E.ofLimbs (k (rest[2 * i.val]'(by omega))) (k (rest[2 * i.val + 1]'(by omega))),
-        rest[2 * 2 ^ κ]'(by omega),
-        (List.range (rows.length / 20)).map fun j ↦
-          (⟨k (rows.getD (20 * j) 0), k (rows.getD (20 * j + 1) 0)⟩,
-            Vector.ofFn fun b : Fin 18 ↦ (rows.getD (20 * j + 2 + b.val) 0).toUInt8)⟩
+    if h : rest.length = 2 * 2 ^ κ + 1 then
+      some ⟨κ, fun i ↦ E.ofLimbs (K.ofLane (rest[2 * i.val]'(by omega)).toUInt64)
+        (K.ofLane (rest[2 * i.val + 1]'(by omega)).toUInt64), rest[2 * 2 ^ κ]'(by omega)⟩
     else none
   | [] => none
 

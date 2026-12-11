@@ -170,7 +170,7 @@ pub enum Encoding {
     SphincsPublicKey,
     /// A 32-byte leanSPHINCS secret key, its seed.
     SphincsSecretKey,
-    /// A 9930-byte leanSPHINCS signature.
+    /// A 5646-byte leanSPHINCS signature.
     SphincsSignature,
 }
 

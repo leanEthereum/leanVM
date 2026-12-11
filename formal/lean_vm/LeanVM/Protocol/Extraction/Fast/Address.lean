@@ -207,8 +207,7 @@ theorem gLogTable_eq {κ : ℕ} (hκ : κ < 64) (a : K) :
     (input : PublicInput) (layout : Verifier.Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) :
     Option (Execution prog) :=
   ((haltLoopTable memT codeT prog (memoryImage layout q) (stepCap layout) 0
-      Registers.initial).map fun n ↦
-        ⟨layout.logMemory, memoryImage layout q, n, keccakRowsOf layout q⟩).filter
+      Registers.initial).map fun n ↦ ⟨layout.logMemory, memoryImage layout q, n⟩).filter
     (boundaryOK input)
 
 theorem stepTable_eq {prog : LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) (r :

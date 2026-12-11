@@ -2,24 +2,31 @@
 //! it: the opcodes ([`Op`]), the hints a compiled program carries for its prover ([`RHint`]), the program as the
 //! compiler hands it over ([`CompiledProgram`]) and as the provers prove it ([`Program`]). Machine words are the
 //! verifier's field elements; [`g_pow`] is the g-power a bytecode operand or index holds. Each prover tree implements [`Prover`]. [`pretty_integer`] and [`pretty_f64`] format the
-//! counts the compiler, provers and benchmarks print.
+//! counts the compiler, provers and benchmarks print. [`keccak_input`] and [`place_value`] are `KECCAK`'s semantics on
+//! memory words, which both executors run.
 
 mod export_hints;
+mod keccak;
 mod pretty;
 mod program;
 mod prover;
 
+pub use keccak::{
+    KECCAK_OPERAND_OUT, KeccakOp, Limbs, cells_of_state, keccak_cell, keccak_input, place_value, state_of_cells,
+};
 pub use pretty::{pretty_f64, pretty_integer};
 pub use program::{Program, g_pow};
 pub use prover::{Prover, Stats};
 use std::collections::HashMap;
 use verifier::{E, K};
 
-/// Cells a `KECCAK` reads: a message block's nine, the rate lanes 0..17 in a layout.
+/// Message cells a `KECCAK` reads: a block's nine, the rate lanes 0..17 in a layout.
 pub const RATE_CELLS: usize = verifier::layout::KECCAK_READS;
-/// Cells a continued hash's state takes in memory: the digest's two cells, then the token
-/// ([`Op::Keccak`]'s `out`), of which a row writes those its flags name.
-pub const STATE_CELLS: usize = 3;
+/// Capacity cells a `KECCAK` reads, lanes 17..25 two to a cell ([`Op::Keccak`]'s `cap`).
+pub const CAP_CELLS: usize = verifier::layout::KECCAK_CAP_CELLS;
+/// Cells a state takes in memory: its nine rate cells in a layout, then its four capacity cells. A `KECCAK` under
+/// `out_all` writes them at `out`.
+pub const STATE_CELLS: usize = verifier::layout::KECCAK_STATE_CELLS;
 
 /// Frame-relative offset operand.
 pub type Off = u32;
@@ -97,23 +104,22 @@ pub enum Op {
         of: u32,
     },
     /// `KECCAK`: the Keccak-f\[1600\] permutation of a state whose rate lanes 0..17 nine message cells give, in the
-    /// layout `flags.in_odd` names (`verifier::layout::keccak_cell_lanes`): six independently addressed cells `m`,
-    /// two consecutive cells from `run`, and the cell `b8`. `imm` is added to cell 2's high limb.
+    /// layout `flags.in_odd` names (`verifier::layout::keccak_cell_lanes`): four independently addressed cells `m`,
+    /// four consecutive cells from `tail`, and the cell `b8`; and whose capacity lanes 17..25 the four cells from `cap`
+    /// give. Under `val` (an even row) input bytes 40..58 and 58..76 are the values of the slots `x[0]` and `x[1]`,
+    /// each two cells holding an 18-byte value at their bytes 0..18 and zero at 18..32, and the message cells hold
+    /// zero there; without, both slots hold zero.
     ///
-    /// The input state is the message, the capacity zero, unless the row continues a state under `cont`: the one the
-    /// token in cell `tok` names, a token being what a row with `more` wrote, with the message added to its rate lanes
-    /// (a sponge block). A token is continued at most once.
-    ///
-    /// The output: the digest's first cell at `out` under `w0`, its second at `out + 1` under `w1` (under `trunc` the
-    /// output's bytes 16 and 17, then zeros), a token at `out + 2` under `more`. Each prover proves the relation by
-    /// its Keccak reduction.
+    /// The output: the state's first cell from `out`, its first two under `out_two`, all thirteen under `out_all`, in
+    /// the layout `out_odd` names; under `place = o` the two cells hold the output's first 18 bytes at their byte `o`,
+    /// their other bytes the cells' own. Each prover proves the relation by its Keccak reduction.
     Keccak {
-        m: [u32; 6],
-        run: u32,
+        m: [u32; 4],
+        tail: u32,
         b8: u32,
-        tok: u32,
+        cap: u32,
         out: u32,
-        imm: u64,
+        x: [u32; 2],
         flags: KeccakFlags,
     },
 }
@@ -122,85 +128,48 @@ pub enum Op {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct KeccakFlags {
     pub in_odd: bool,
-    pub w0: bool,
-    pub w1: bool,
-    pub trunc: bool,
-    pub more: bool,
-    pub cont: bool,
-    /// Lane 3 is read big endian (an address word).
-    pub kp: bool,
-    /// Lanes 5, 6 and bits 0..15 of lane 7 are a hinted value (`RHint::KeccakFree`).
-    pub start: bool,
-    /// The value at byte 40 is the previous row's output (through the token).
-    pub chain: bool,
-    /// A Merkle parent whose current child, the previous row's output, is the left one; the sibling is hinted.
-    pub node_l: bool,
-    /// The same, the current child the right one.
-    pub node_r: bool,
-    /// A node address at shift `s`: port 2's high limb reads `x^(8 - s)` times lane 4 read big endian.
-    pub shift: Option<u8>,
-    /// The message digest: lanes 0, 1 and bits 0..15 of lane 2 are hinted.
-    pub dig: bool,
-    /// A stream write at byte offset `2 c` (`c < 8`): `out` and `out + 1` take the output's 18 bytes there.
-    pub sw: Option<u8>,
-    /// An encoding: bits 16..48 of lane 7 are the hinted counter (`RHint::KeccakFree`, its first four bytes).
-    pub enc: bool,
+    /// The written state's rate is in the odd layout.
+    pub out_odd: bool,
+    /// The output's cells 0 and 1 are written.
+    pub out_two: bool,
+    /// The whole output state is written, thirteen cells.
+    pub out_all: bool,
+    /// Input bytes 40..76 are the value slots' (`verifier::layout::KECCAK_FLAG_VAL`).
+    pub val: bool,
+    /// A placed write at byte offset `o`, even and below 16: the two cells written hold the output's 18 bytes there.
+    pub place: Option<u8>,
 }
 
 impl KeccakFlags {
-    /// The bytecode word, `cont` the even layout's or the odd one's continuation as `in_odd` says, or `None` if
-    /// `shift` or `sw` is 8 or more or the flags combine as no word may ([`verifier::keccak_flags_are_valid`]).
+    /// The bytecode word, or `None` if `place` names no flag or the flags combine as no word may
+    /// ([`verifier::keccak_flags_are_valid`]).
     pub fn word(&self) -> Option<u64> {
-        if self.shift.is_some_and(|s| s >= 8) || self.sw.is_some_and(|c| c >= 8) {
-            return None;
-        }
-        let word = self.bits();
+        use verifier::layout::*;
+        let place = match self.place {
+            None => 0,
+            Some(o) if o % 2 == 0 && o < 16 => 1 << (KECCAK_FLAG_PLACE + o as usize / 2),
+            Some(_) => return None,
+        };
+        let bits = [
+            (self.in_odd, KECCAK_FLAG_IN_ODD),
+            (self.out_odd, KECCAK_FLAG_OUT_ODD),
+            (self.out_two, KECCAK_FLAG_OUT_TWO),
+            (self.out_all, KECCAK_FLAG_OUT_ALL),
+            (self.val, KECCAK_FLAG_VAL),
+        ];
+        let word = bits.iter().fold(place, |w, &(f, k)| w | u64::from(f) << k);
         verifier::keccak_flags_are_valid(word).then_some(word)
     }
 
-    /// The flags' bits, valid or not, a `shift` or `sw` of 8 or more setting none.
-    fn bits(&self) -> u64 {
-        use verifier::layout::*;
-        let bits = [
-            (self.in_odd, KECCAK_FLAG_IN_ODD),
-            (self.w0, KECCAK_FLAG_W0),
-            (self.w1, KECCAK_FLAG_W1),
-            (self.trunc, KECCAK_FLAG_TRUNC),
-            (self.more, KECCAK_FLAG_MORE),
-            (self.cont && !self.in_odd, KECCAK_FLAG_CONT_EVEN),
-            (self.cont && self.in_odd, KECCAK_FLAG_CONT_ODD),
-            (self.kp, KECCAK_FLAG_KP),
-            (self.start, KECCAK_FLAG_START),
-            (self.chain, KECCAK_FLAG_CHAIN),
-            (self.node_l, KECCAK_FLAG_NODE_L),
-            (self.node_r, KECCAK_FLAG_NODE_R),
-            (self.dig, KECCAK_FLAG_DIG),
-            (self.enc, KECCAK_FLAG_ENC),
-        ];
-        let word = bits.iter().fold(0, |w, &(f, k)| w | u64::from(f) << k);
-        let one_of = |base: usize, s: Option<u8>| s.filter(|&s| s < 8).map_or(0, |s| 1 << (base + s as usize));
-        word | one_of(KECCAK_FLAG_SH, self.shift) | one_of(KECCAK_FLAG_SW, self.sw)
-    }
-
-    /// Whether one of the flags `flags` (bits of the word) is set in `bits`.
-    fn any(bits: u64, flags: &[usize]) -> bool {
-        flags.iter().any(|&k| bits >> k & 1 == 1)
-    }
-
-    /// Whether the row reads the previous row's output through a token (`verifier::layout::KECCAK_LINK_FLAGS`).
-    pub fn linked(&self) -> bool {
-        Self::any(self.bits(), &verifier::layout::KECCAK_LINK_FLAGS)
-    }
-
-    /// Whether the row takes a hinted value, `RHint::KeccakFree` (`verifier::layout::KECCAK_FREE_FLAGS`).
-    pub fn free(&self) -> bool {
-        Self::any(self.bits(), &verifier::layout::KECCAK_FREE_FLAGS)
-    }
-
-    /// Per message cell, whether the row leaves it unread (`verifier::layout::KECCAK_PORT_GATES`).
-    pub fn unread(&self) -> [bool; RATE_CELLS] {
-        let bits = self.bits();
-        verifier::layout::KECCAK_PORT_GATES.map(|gates| Self::any(bits, gates))
+    /// The cells written from `out`: 13, 2 or 1.
+    pub fn written(&self) -> usize {
+        if self.out_all {
+            STATE_CELLS
+        } else if self.out_two {
+            2
+        } else {
+            1
+        }
     }
 }
 
@@ -303,9 +272,6 @@ pub enum RHint {
     /// Write the first `len` K-coordinate limbs of `m[fp+value]` to
     /// `m[fp+base..]`. Computed advice; callers constrain the result.
     FieldLimbs { value: Off, base: Off, len: u32 },
-    /// The next `KECCAK`'s hinted value: stream `name`'s next entry, two cells (an 18-byte value as its first 16
-    /// bytes, then its last two and zeros).
-    KeccakFree { name: String },
     /// Write `m[fp+value]⁻¹` to `m[fp+dst]`, or `0` when the value is zero.
     /// Untrusted: `assert a != b` multiplies the two back together and asserts
     /// `1`, which a zero value cannot satisfy (`FnLower::lower_assert_ne`).

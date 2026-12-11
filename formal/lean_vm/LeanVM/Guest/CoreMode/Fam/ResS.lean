@@ -43,12 +43,12 @@ variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent
 /-- **An honest frame's path, its events holding on the reference memory.** -/
 theorem TopAt.events (t : TopAt A r K i e j) (hr : r.Ok) : ∃ vs, walk e.σ (coreOf j).body = .ret (e.pre ++ e.es) vs ∧
     FrameHolds r.img j e.I.fp e.σ (e.pre ++ e.es) vs e.I.kidFps e.I.hdr ∧
-    ∀ ev ∈ e.pre ++ e.es, ev.Holds r.rd0 e.σ := by
+    ∀ ev ∈ e.pre ++ e.es, ev.Holds r.img.read e.σ := by
   obtain ⟨vs, hw, hF⟩ := t.path
   rw [← t.fn] at hw
   refine ⟨vs, hw, hF, ?_⟩
   obtain ⟨rd, hH, hXh⟩ := hr.honest
-  have hv := Tree.Valid.toFree _ (Covers.valid hH.toHonest hXh.covers)
+  have hv := Covers.valid hH.toHonest hXh.covers
   obtain ⟨f, bufs, kids, hn⟩ := t.node
   rcases insts_good r.T _ r.hdr hv e.I t.inst with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
   · rw [hn] at hval

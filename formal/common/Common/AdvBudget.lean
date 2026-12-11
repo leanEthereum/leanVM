@@ -121,10 +121,9 @@ theorem simulateQ_oracleHashWithHash (input : HashInput) :
   simp only [digestBytesEquivBitVec_apply, LeanVM.Protocol.Digest256.toBytes,
     Vector.toList]
 
-theorem simulateQ_thWithHash (parameter : PublicParameter) (fields : AddressFields)
-    (payload : HashInput) :
-    simulateQ σ (thWithHash (m := OracleComp TwoHash) parameter fields payload) =
-      th queryPermutation parameter fields payload := by
+theorem simulateQ_thWithHash (parameter : PublicParameter) (address payload : HashInput) :
+    simulateQ σ (thWithHash (m := OracleComp TwoHash) parameter address payload) =
+      th queryPermutation parameter address payload := by
   simp only [thWithHash, th, simulateQ_bind, simulateQ_pure, simulateQ_oracleHashWithHash]
 
 theorem simulateQ_tweakableHashWithHash (parameter : PublicParameter) (domain : HashDomain)
@@ -205,7 +204,7 @@ theorem simulateQ_deriveKeysWithHash (secretKey : SecretKey) :
     Functor.map_map, bind_pure_comp]
   refine shake256_map_congr _ _ _ _ _ fun bytes hbytes ↦ ?_
   have h := take_toList_shakeOutputOf ShakeRead.keys bytes (by
-    rw [hbytes]; simp [ShakeRead.bytes, prfKeyByteCount, chainCount])
+    rw [hbytes]; simp [ShakeRead.bytes, chainCount])
   simp only [keysOfOutput, ← hbytes, h]
 
 theorem simulateQ_otsSecretsWithHash (parameter : PublicParameter) (key : LeafIndex)
@@ -362,17 +361,6 @@ namespace Common
 section Weight
 
 variable {ι ι' : Type} {spec : OracleSpec.{0, 0} ι} {spec' : OracleSpec.{0, 0} ι'} {α : Type}
-
-/-- **A weight's bound scales.** -/
-theorem QueryCostAtMost.mul_weight {oa : OracleComp spec α} {w : ι → ℕ} {a : ℕ} (k : ℕ)
-    (h : QueryCostAtMost oa w a) : QueryCostAtMost oa (fun t ↦ k * w t) (k * a) := by
-  induction oa using OracleComp.inductionOn generalizing a with
-  | pure x => trivial
-  | query_bind t k' ih =>
-    rw [isWeightBound_query_bind_iff] at h ⊢
-    refine ⟨Nat.mul_le_mul_left k h.1, fun u ↦ ?_⟩
-    rw [← Nat.mul_sub]
-    exact ih u (h.2 u)
 
 /-- **Weight bounds through a writer simulation.** -/
 theorem isWeightBound_run_simulateQ_writer {L : Type} [EmptyCollection L] [Append L]

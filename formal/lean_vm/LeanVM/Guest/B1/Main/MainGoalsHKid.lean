@@ -52,14 +52,14 @@ theorem mem_bufL {b : ℕ} {sizes : List ℕ} {cs : List (List E)} {i : ℕ} (h1
 variable (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Buffer `i` of `main`'s honest words** sits at its base. -/
-theorem mem_hLmain {i : ℕ} (hi : i < 10) :
+theorem mem_hLmain {i : ℕ} (hi : i < 9) :
     ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0, (hOwn iv s w).getD i []) ∈
       hLmain fs fp iv s w :=
   List.mem_append_left _ (mem_bufL (by simp [mSizes]; omega) (by simp [hOwn]; omega))
 
 /-- `main`'s words read buffer `i` at `g` to its base. -/
 theorem reads_hLmain {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) {i : ℕ}
-    (hi : i < 10) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
+    (hi : i < 9) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
       ((hOwn iv s w).getD i []) :=
   B1.Da.reads_of_memL hM (mem_hLmain fs fp iv s w hi)
 
@@ -245,9 +245,9 @@ def hKid (c : ℕ) : KidH where
   es := hEs w c
   base := gen ^ hW s w c
   cx := (w.children.map fun ch =>
-    digestHalves (claimListDigest ch.statement.claims.xmss)).getD c (0, 0)
+    digestHalves (claimListDigest LeanXmssClaim.bytes ch.statement.claims.xmss)).getD c (0, 0)
   cs := (w.children.map fun ch =>
-    digestHalves (claimListDigest ch.statement.claims.sphincs)).getD c
+    digestHalves (claimListDigest LeanSphincsClaim.bytes ch.statement.claims.sphincs)).getD c
     (0, 0)
   da := (w.children.map fun ch => digestHalves ch.statement.claims.daDigest).getD c (0, 0)
   defer := (w.children.map fun ch => ch.statement.deferredClaim.toWords).getD c []
@@ -266,12 +266,12 @@ theorem hKid_es {c : ℕ} (hc : c < w.children.length) :
 
 theorem hKid_cx {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).cx =
-      digestHalves (claimListDigest w.children[c].statement.claims.xmss) :=
+      digestHalves (claimListDigest LeanXmssClaim.bytes w.children[c].statement.claims.xmss) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_cs {c : ℕ} (hc : c < w.children.length) :
     (hKid s w c).cs = digestHalves
-      (claimListDigest w.children[c].statement.claims.sphincs) :=
+      (claimListDigest LeanSphincsClaim.bytes w.children[c].statement.claims.sphincs) :=
   getD_map_lt _ _ _ hc
 
 theorem hKid_da {c : ℕ} (hc : c < w.children.length) :

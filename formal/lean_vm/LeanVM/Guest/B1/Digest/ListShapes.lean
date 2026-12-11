@@ -25,15 +25,14 @@ import LeanVM.Guest.Data.Consts
 # The claim lists' honest shapes
 
 A list of `n = CLAIM_BIG a + CLAIM_GROUP b + c` claims (`c < CLAIM_GROUP`, `list_split`) is hashed
-as a first frame (`CLAIM_BIG` claims when `a ≠ 0`, else `CLAIM_GROUP` when `b ≠ 0`) and frames
-continuing its record's token: `a - 1` big ones and `b` groups (`a ≠ 0`), or `b - 1` groups, then
-the last `c` claims, continuing the token, or the whole hash when `a = b = 0` (`fresh`).
+from a zeroed record as `a` big frames, `b` groups and the last `c` claims, each frame continuing the
+previous record.
 
 - `chHonest n`, `clQ`/`clCalls`/`clBufs`/`clTs`: `claim_list_chain`'s and `claim_list_digest`'s
-  shapes: the loops by the frames' counts (`claim_list_chain_loop1` big, `loop2` the groups after
-  the big ones, `loop0` the groups after a first group), the tail `claim_list_tail__L{fresh}`.
+  shapes: the loops by the frames' counts (`claim_list_chain_loop0` big, `loop1` the groups), each
+  taken when it has a frame, then `claim_list_tail`.
 - `anyHonest n`, `monoHonest n`: `child_claim_list_any`'s and `child_claim_list_mono`'s, the last
-  digest `cclNames[17 fresh + c]`, `mlNames[17 fresh + c]`.
+  digest `cclNames[c]`, `mlNames[c]`.
 - `ccHonestH n mono h`: `child_claim_list_digest`'s on the walk `mono` at the hint `h`.
 -/
 
@@ -54,51 +53,30 @@ def groupsOf (n : ℕ) : ℕ := n % guest_const% CLAIM_BIG / guest_const% CLAIM_
 /-- The frames of a list of `n` claims. -/
 def frames (n : ℕ) : ℕ := bigsOf n + groupsOf n + 1
 
-/-- The last digest's index in `cclNames`, `mlNames`: `17 fresh + c`, fresh when no frame precedes. -/
-def lastIdx (n : ℕ) : ℕ :=
-  if bigsOf n = 0 ∧ groupsOf n = 0 then
-    guest_const% CLAIM_GROUP + n % guest_const% CLAIM_GROUP
-  else n % guest_const% CLAIM_GROUP
+/-- The last digest's index in `cclNames`, `mlNames`: the claims after the frames. -/
+def lastIdx (n : ℕ) : ℕ := n % guest_const% CLAIM_GROUP
 
 /-! ## `claim_list_chain`, `claim_list_digest` -/
 
 /-- `claim_list_chain`'s words that end its loops and size its buffer: `g^a`, `g^b`, `g^c`, the
-chain buffer's size `g^(KECCAK_STATE frames)`, the loops' starts (`g` for the loops after a first
-frame, `1` for the groups after the big ones) on the branch that reaches them. -/
+chain buffer's size `g^(KECCAK_STATE frames)`, the loops' starts `1`. -/
 def chQ (n : ℕ) (σ : Val) : Prop :=
   σ (.n (val% «claim_list_chain» "bigs")) = gen ^ (bigsOf n) ∧
     σ (.n (val% «claim_list_chain» "groups")) = gen ^ (groupsOf n) ∧
     σ (.n (val% «claim_list_chain» "rest")) = gen ^ (n % guest_const% CLAIM_GROUP) ∧
-    σ (.n (val% «claim_list_chain» "chain~4")) = gen ^ (guest_const% KECCAK_STATE * frames n) ∧
-    (bigsOf n ≠ 0 → σ (.n (val% «claim_list_chain» "s6.t.s1#2")) = gen ∧
-      σ (.n (val% «claim_list_chain» "s6.t.s2#2")) = 1) ∧
-    (bigsOf n = 0 → σ (.n (val% «claim_list_chain» "s6.e.s0.t.s1#2")) = gen)
+    σ (.n (val% «claim_list_chain» "chain~7")) = gen ^ (guest_const% KECCAK_STATE * frames n) ∧
+    σ (.n (val% «claim_list_chain» "s2#2")) = 1 ∧ σ (.n (val% «claim_list_chain» "s5#2")) = 1
 
-/-- `claim_list_chain`'s calls: the whole hash's tail when `a = b = 0`; else after a first group,
-`claim_list_chain_loop0` (`b ≠ 1`) and the tail; else after a first big frame,
-`claim_list_chain_loop1` (`a ≠ 1`), `claim_list_chain_loop2` (`b ≠ 0`) and the tail. -/
+/-- `claim_list_chain`'s calls: `claim_list_chain_loop0` over the big frames (`a ≠ 0`),
+`claim_list_chain_loop1` over the groups (`b ≠ 0`), then `claim_list_tail`. -/
 def chCalls (n : ℕ) (_ : Val) : List Call :=
-  if bigsOf n = 0 then
-    if groupsOf n = 0 then
-      [⟨fn_idx% «claim_list_tail__L1», [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "tail"),
-        .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0@1"), .n (val% «claim_list_chain» "d1@1")],
-        true⟩]
-    else
-      [⟨fn_idx% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s6.e.s0.t.s1#2"),
-          .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "chain"),
-          .n (val% «claim_list_chain» "entries_ptr")], [], decide (groupsOf n ≠ 1)⟩,
-        ⟨fn_idx% «claim_list_tail__L0», [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "tail"),
-          .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0@2"), .n (val% «claim_list_chain» "d1@2")],
-          true⟩]
-  else
-    [⟨fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s6.t.s1#2"), .n (val% «claim_list_chain» "bigs"),
-        .n (val% «claim_list_chain» "chain"), .n (val% «claim_list_chain» "entries_ptr")], [], decide (bigsOf n ≠ 1)⟩,
-      ⟨fn_idx% «claim_list_chain_loop2», [.n (val% «claim_list_chain» "s6.t.s2#2"),
-        .n (val% «claim_list_chain» "groups"), .n (val% «claim_list_chain» "mid"),
-        .n (val% «claim_list_chain» "mid_entries")], [], decide (groupsOf n ≠ 0)⟩,
-      ⟨fn_idx% «claim_list_tail__L0», [.n (val% «claim_list_chain» "last"), .n (val% «claim_list_chain» "tail"),
-        .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0@3"), .n (val% «claim_list_chain» "d1@3")],
-        true⟩]
+  [⟨fn_idx% «claim_list_chain_loop0», [.n (val% «claim_list_chain» "s2#2"), .n (val% «claim_list_chain» "bigs"),
+      .n (val% «claim_list_chain» "entries_ptr"), .n (val% «claim_list_chain» "chain")], [], decide (bigsOf n ≠ 0)⟩,
+    ⟨fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"),
+      .n (val% «claim_list_chain» "mid_entries"), .n (val% «claim_list_chain» "mid")], [], decide (groupsOf n ≠ 0)⟩,
+    ⟨fn_idx% «claim_list_tail», [.n (val% «claim_list_chain» "s6#7"), .n (val% «claim_list_chain» "s6#17"),
+      .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")],
+      true⟩]
 
 /-- `claim_list_chain`'s `HeapBuf`: the chain buffer, a record a frame. -/
 def chBufs (n : ℕ) (_ : Val) : List ℕ := [guest_const% KECCAK_STATE * frames n]
@@ -144,42 +122,30 @@ def anyQ (n : ℕ) (σ : Val) : Prop :=
   σ (.n (val% «child_claim_list_any» "bigs")) = gen ^ (bigsOf n) ∧
     σ (.n (val% «child_claim_list_any» "groups")) = gen ^ (groupsOf n) ∧
     σ (.n (val% «child_claim_list_any» "rest")) = gen ^ (n % guest_const% CLAIM_GROUP) ∧
-    σ (.n (val% «child_claim_list_any» "chain~4")) = gen ^ (guest_const% KECCAK_STATE * frames n) ∧
-    (bigsOf n ≠ 0 → σ (.n (val% «child_claim_list_any» "s7.t.s2#2")) = gen ∧
-      σ (.n (val% «child_claim_list_any» "s7.t.s3#2")) = 1) ∧
-    (bigsOf n = 0 → σ (.n (val% «child_claim_list_any» "s7.e.s0.t.s2#2")) = gen)
+    σ (.n (val% «child_claim_list_any» "chain~7")) = gen ^ (guest_const% KECCAK_STATE * frames n) ∧
+    σ (.n (val% «child_claim_list_any» "s3#2")) = 1 ∧ σ (.n (val% «child_claim_list_any» "s6#2")) = 1
 
-/-- `child_claim_list_any`'s last digest's call, returning at `d0`, `d1`. -/
-def anyLast (n : ℕ) (d0 d1 : V) : Call :=
+/-- `child_claim_list_any`'s last digest's call. -/
+def anyLast (n : ℕ) : Call :=
   ⟨cclNames[lastIdx n]!, [.n (val% «child_claim_list_any» "last"), .n (val% «child_claim_list_any» "entries_ptr"),
-    .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "tail_base"),
-    .n (val% «child_claim_list_any» "last_g")], [d0, d1], true⟩
+    .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "s8#6"),
+    .n (val% «child_claim_list_any» "last_g")], [.n (val% «child_claim_list_any» "d0"),
+    .n (val% «child_claim_list_any» "d1")], true⟩
 
-/-- `child_claim_list_any`'s calls, as `chCalls`: the loops `child_claim_list_any_loop{0,1,2}`, the
+/-- `child_claim_list_any`'s calls, as `chCalls`: the loops `child_claim_list_any_loop{0,1}`, the
 last digest `cclNames[lastIdx n]`. -/
 def anyCalls (n : ℕ) (_ : Val) : List Call :=
-  if bigsOf n = 0 then
-    if groupsOf n = 0 then
-      [anyLast n (.n (val% «child_claim_list_any» "d0@1")) (.n (val% «child_claim_list_any» "d1@1"))]
-    else
-      [⟨fn_idx% «child_claim_list_any_loop0», [.n (val% «child_claim_list_any» "s7.e.s0.t.s2#2"),
-          .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "chain"),
-          .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
-          .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "last_g")], [],
-          decide (groupsOf n ≠ 1)⟩,
-        anyLast n (.n (val% «child_claim_list_any» "d0@2")) (.n (val% «child_claim_list_any» "d1@2"))]
-  else
-    [⟨fn_idx% «child_claim_list_any_loop1», [.n (val% «child_claim_list_any» "s7.t.s2#2"),
-        .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "chain"),
-        .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
-        .n (val% «child_claim_list_any» "base"), .n (val% «child_claim_list_any» "last_g")], [],
-        decide (bigsOf n ≠ 1)⟩,
-      ⟨fn_idx% «child_claim_list_any_loop2», [.n (val% «child_claim_list_any» "s7.t.s3#2"),
-        .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "mid"),
-        .n (val% «child_claim_list_any» "entries_ptr"), .n (val% «child_claim_list_any» "region"),
-        .n (val% «child_claim_list_any» "mid_base"), .n (val% «child_claim_list_any» "last_g")], [],
-        decide (groupsOf n ≠ 0)⟩,
-      anyLast n (.n (val% «child_claim_list_any» "d0@3")) (.n (val% «child_claim_list_any» "d1@3"))]
+  [⟨fn_idx% «child_claim_list_any_loop0», [.n (val% «child_claim_list_any» "s3#2"),
+      .n (val% «child_claim_list_any» "bigs"), .n (val% «child_claim_list_any» "entries_ptr"),
+      .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "base"),
+      .n (val% «child_claim_list_any» "last_g"), .n (val% «child_claim_list_any» "chain")], [],
+      decide (bigsOf n ≠ 0)⟩,
+    ⟨fn_idx% «child_claim_list_any_loop1», [.n (val% «child_claim_list_any» "s6#2"),
+      .n (val% «child_claim_list_any» "groups"), .n (val% «child_claim_list_any» "entries_ptr"),
+      .n (val% «child_claim_list_any» "region"), .n (val% «child_claim_list_any» "mid_base"),
+      .n (val% «child_claim_list_any» "last_g"), .n (val% «child_claim_list_any» "mid")], [],
+      decide (groupsOf n ≠ 0)⟩,
+    anyLast n]
 
 /-- `child_claim_list_any`'s `HeapBuf`: the chain buffer, a record a frame. -/
 def anyBufs (n : ℕ) (_ : Val) : List ℕ := [guest_const% KECCAK_STATE * frames n]
@@ -199,40 +165,25 @@ def monoQ (n : ℕ) (σ : Val) : Prop :=
   σ (.n (val% «child_claim_list_mono» "bigs")) = gen ^ (bigsOf n) ∧
     σ (.n (val% «child_claim_list_mono» "groups")) = gen ^ (groupsOf n) ∧
     σ (.n (val% «child_claim_list_mono» "rest")) = gen ^ (n % guest_const% CLAIM_GROUP) ∧
-    σ (.n (val% «child_claim_list_mono» "chain~5")) = gen ^ (guest_const% MONO_REC * frames n) ∧
-    (bigsOf n ≠ 0 → σ (.n (val% «child_claim_list_mono» "s4.t.s2#2")) = gen ∧
-      σ (.n (val% «child_claim_list_mono» "s4.t.s3#2")) = 1) ∧
-    (bigsOf n = 0 → σ (.n (val% «child_claim_list_mono» "s4.e.s0.t.s2#2")) = gen)
+    σ (.n (val% «child_claim_list_mono» "chain~8")) = gen ^ (guest_const% MONO_REC * frames n) ∧
+    σ (.n (val% «child_claim_list_mono» "s4#2")) = 1 ∧ σ (.n (val% «child_claim_list_mono» "s6#2")) = 1
 
-/-- `child_claim_list_mono`'s last digest's call: the coverage and entry cells `cov`, `ent`,
-returning at `d0`, `d1`. -/
-def monoLast (n : ℕ) (cov ent d0 d1 : V) : Call :=
-  ⟨mlNames[lastIdx n]!, [.n (val% «child_claim_list_mono» "last"), cov, ent, .n (val% «child_claim_list_mono» "region"),
-    .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")], [d0, d1], true⟩
+/-- `child_claim_list_mono`'s last digest's call, on the last record. -/
+def monoLast (n : ℕ) : Call :=
+  ⟨mlNames[lastIdx n]!, [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"),
+    .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")],
+    [.n (val% «child_claim_list_mono» "d0"), .n (val% «child_claim_list_mono» "d1")], true⟩
 
-/-- `child_claim_list_mono`'s calls, as `chCalls`: the loops `child_claim_list_mono_loop{0,1,2}`,
-the last digest `mlNames[lastIdx n]` (the fresh one on the caller's `region` and `entries_ptr`, the
-others on the last record's cells). -/
+/-- `child_claim_list_mono`'s calls, as `chCalls`: the loops `child_claim_list_mono_loop{0,1}`, the
+last digest `mlNames[lastIdx n]`. -/
 def monoCalls (n : ℕ) (_ : Val) : List Call :=
-  if bigsOf n = 0 then
-    if groupsOf n = 0 then
-      [monoLast n (.n (val% «child_claim_list_mono» "region")) (.n (val% «child_claim_list_mono» "entries_ptr"))
-        (.n (val% «child_claim_list_mono» "d0@1")) (.n (val% «child_claim_list_mono» "d1@1"))]
-    else
-      [⟨fn_idx% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4.e.s0.t.s2#2"),
-          .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "chain"),
-          .n (val% «child_claim_list_mono» "base")], [], decide (groupsOf n ≠ 1)⟩,
-        monoLast n (.n (val% «child_claim_list_mono» "s4.e.s0.t.s3#0")) (.n (val% «child_claim_list_mono» "s4.e.s0.t.s4#0"))
-          (.n (val% «child_claim_list_mono» "d0@2")) (.n (val% «child_claim_list_mono» "d1@2"))]
-  else
-    [⟨fn_idx% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s4.t.s2#2"),
-        .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"),
-        .n (val% «child_claim_list_mono» "base")], [], decide (bigsOf n ≠ 1)⟩,
-      ⟨fn_idx% «child_claim_list_mono_loop2», [.n (val% «child_claim_list_mono» "s4.t.s3#2"),
-        .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"),
-        .n (val% «child_claim_list_mono» "base")], [], decide (groupsOf n ≠ 0)⟩,
-      monoLast n (.n (val% «child_claim_list_mono» "s4.t.s4#0")) (.n (val% «child_claim_list_mono» "s4.t.s5#0"))
-        (.n (val% «child_claim_list_mono» "d0@3")) (.n (val% «child_claim_list_mono» "d1@3"))]
+  [⟨fn_idx% «child_claim_list_mono_loop0», [.n (val% «child_claim_list_mono» "s4#2"),
+      .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"),
+      .n (val% «child_claim_list_mono» "base")], [], decide (bigsOf n ≠ 0)⟩,
+    ⟨fn_idx% «child_claim_list_mono_loop1», [.n (val% «child_claim_list_mono» "s6#2"),
+      .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"),
+      .n (val% «child_claim_list_mono» "base")], [], decide (groupsOf n ≠ 0)⟩,
+    monoLast n]
 
 /-- `child_claim_list_mono`'s `HeapBuf`: the chain buffer, a record a frame. -/
 def monoBufs (n : ℕ) (_ : Val) : List ℕ := [guest_const% MONO_REC * frames n]

@@ -58,29 +58,22 @@ theorem root_main (hr : r.Ok) {J : Inst} {rest : List Inst}
 /-- **A fact carried down to every honest instance**: passed from each instance to its callees, and had by
 an instance of `main`. -/
 theorem insts_all (hr : r.Ok) {Q : Inst → Prop}
-    (hs : Res.KidStep coreProgram r.rd0 B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) Q)
+    (hs : Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) Q)
     (hroot : ∀ J, (∀ f σ bufs kids, J.t = .node f σ bufs kids → f = fn_idx% «main») → Q J) :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, Q J := by
   obtain ⟨rd, hH, hXh⟩ := hr.honest
   have hv := Covers.valid hH.toHonest hXh.covers
-  exact Res.insts_down hs r.T _ r.hdr (Tree.Valid.toFree _ hv) (fun J h ↦ h) fun J rest he ↦
+  exact Res.insts_down hs r.T _ r.hdr hv (fun J h ↦ h) fun J rest he ↦
     hroot J fun _ _ _ _ hJt ↦ root_main hr he hJt
 
-/-- **An honest instance is valid on the table reader**, as the reference tree is (`Ref.Ok.validT`). -/
-theorem Ref.Ok.instValidT (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+/-- **An honest instance is valid on the reference memory**, as the reference tree is (`Covers.valid`). -/
+theorem Ref.Ok.instValid (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) :
-    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.rdT args rets := by
-  rcases insts_good r.T _ r.hdr hr.validT I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
+    ∃ args rets, (Memory.Tree.node f σ bufs kids).Valid coreProgram r.img.read args rets := by
+  obtain ⟨rd, hH, hXh⟩ := hr.honest
+  rcases insts_good r.T _ r.hdr (Covers.valid hH.toHonest hXh.covers) I hI with ⟨args, rets, hval⟩ | ⟨_, _, hph⟩
   · rw [ht] at hval; exact ⟨args, rets, hval⟩
   · rw [ht] at hph; cases hph
-
-/-- **A fact carried down to every honest instance on the table reader** (`insts_all` on `Ref.rdT`). -/
-theorem Ref.Ok.instsAllT (hr : r.Ok) {Q : Inst → Prop}
-    (hs : Res.KidStep coreProgram r.rdT B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) Q)
-    (hroot : ∀ J, (∀ f σ bufs kids, J.t = .node f σ bufs kids → f = fn_idx% «main») → Q J) :
-    ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, Q J :=
-  Res.insts_down hs r.T _ r.hdr hr.validT (fun _ h ↦ h) fun J _ he ↦
-    hroot J fun _ _ _ _ hJt ↦ root_main hr he hJt
 
 /-- **A callee's frame, at a call entered**: its parameters are the call's argument words. -/
 theorem kid_fn {P : Core.Program} {rd : Reader} {c : Call} {σI : Val} {J : Inst} {g : FnId} {σ : Val}

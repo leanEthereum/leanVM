@@ -33,7 +33,7 @@ import Mathlib.Tactic.IntervalCases
 * `pack_cur`, `rem_cur`: the two loops' records, by their iterations (`B1.VerifySub.pack8_step`,
   `packRem_step`), hold the cursor sixteen, then two words on per iteration;
 * `layer_cur`: on `y`'s facts alone, a layer's body puts its last record's cursor (value
-  `layOff first + 678`, `cursor@2`) `48 + 2y` words past its cursor and returns the cursor `84 + 2y`
+  `layOff first + 806`, `cursor@2`) `48 + 2y` words past its cursor and returns the cursor `84 + 2y`
   words past it;
 * `LayQAll`: `LayQ` at every honest instance of every reference, which its caller `verify_keccak`'s
   cursor facts give.
@@ -60,29 +60,29 @@ def LayQAll : Prop :=
 
 /-- A layer's statements before its pack rounds' setup. -/
 def layA (first : ℕ) : List Stmt :=
-  headT first ⧺ prodT (.n (valf% «keccak_layer» "cursor@1")) (muB first) (prodTab first) ⧺ checkT (accL first) ⧺
-    sqT first ⧺ rmfeBlockT (layOff first) ⧺
-    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 416) (layOff first + 564)
+  headT first ⧺
+    prodT (.n (valf% «keccak_layer» "sp@1")) (.n (valf% «keccak_layer» "cursor@1")) (muB first)
+      (zeroV first) (prodTab first) ⧺
+    checkT (accL first) ⧺ sqT first ⧺ rmfeBlockT (layOff first + 127) ⧺
+    hornerT (fun k ↦ ((prodTab first).getD k default).a) (layOff first + 533) (layOff first + 691)
 
 /-- A layer's statements between its last record and its tail. -/
 def layB (first : ℕ) : List Stmt :=
-  localRoundsT (.n (layOff first + 678)) (.n (layOff first + 680)) (.n (layOff first + 679))
-      (.n (layOff first + 677)) (zeroV first) (layOff first + 681) 11 ⧺
-    tReadsT (layOff first) ⧺ eqfT (.n (layOff first + 680)) 6 5 25 (layOff first + 910) ⧺
-    weightT first (layOff first)
+  layerLocalT first ⧺ tReadsT (layOff first) ⧺
+    eqfT (.n (layOff first + 808)) 6 5 25 (layOff first + 1197) ⧺ weightT first (layOff first)
 
 /-- A layer's tail. -/
 def layTail (first : ℕ) : List Stmt :=
   tailT (layOff first) (weightEnd first (layOff first)) (weightVal first (layOff first)) (zeroV first)
 
-/-- The last statements of a layer's tail: the returned token and cursor, `g^36` past the last
+/-- The last statements of a layer's tail: the returned pointer and cursor, `g^36` past the last
 record's. -/
 def layEnd (first : ℕ) : List Stmt :=
-  let W := weightEnd first (layOff first)
-  [.atom (.const (.n (topV W + 306)) (word 68719476736 0)),
-    .atom (.mul (.n (topV W + 307)) (.n (layOff first + 678)) (.n (topV W + 306))),
-    .atom (.copy (.n (topV W + 308)) (.n (topV W + 307))),
-    .ret [.n (topV W + 305), .n (topV W + 308)]]
+  let W := weightEnd first (layOff first) + 14
+  [.atom (.const (.n (topV W + 307)) (word 68719476736 0)),
+    .atom (.mul (.n (topV W + 308)) (.n (layOff first + 806)) (.n (topV W + 307))),
+    .atom (.copy (.n (topV W + 309)) (.n (topV W + 308))),
+    .ret [.n (topV W + 306), .n (topV W + 309)]]
 
 /-- A layer's tail before `layEnd`. -/
 def layTailPre (first : ℕ) : List Stmt := (layTail first).take ((layTail first).length - 4)
@@ -133,10 +133,9 @@ theorem pack_cur {first : ℕ} (hf : first < 2) {sg rec pp pt tb cur : E} {n : �
       (N := sg) (m := n) (B := Pack8Step rd rec pp pt)
       (fun d x h' => pack8_step hfn hb hp d x sg rec pp pt tb h') hsg hlt
       0 (by rw [pow_zero]; exact hloop (by rw [hsg]; exact hne)) j (Nat.zero_le _) (by omega)
-    obtain ⟨t, cur', cl, rs, ms, chs, cl', t', h0', -, -, -, -, -, h1'⟩ := hs
+    obtain ⟨t, cur', cl, rs, ms, h0', -, -, -, -, h1, -⟩ := hs
     have e : cur' = cur * gen ^ (16 * j) := loadHolds_unique h0'.2.1 (by simpa using ih (by omega))
-    have h1 := h1'.2.1
-    rw [loadHolds_rec_succ, e] at h1
+    rw [loadHolds_rec_succ, e, show 2 * 8 = 16 from rfl] at h1
     have e2 : cur * gen ^ (16 * (j + 1)) = cur * gen ^ (16 * j) * gen ^ 16 := by
       rw [mul_assoc, ← pow_add]; ring_nf
     rw [e2]
@@ -158,10 +157,9 @@ theorem rem_cur {first : ℕ} (hf : first < 2) {rg rec pp pt tb cur : E} {m : �
       (N := rg) (m := m) (B := PackRemStep rd rec pp pt)
       (fun d x h' => packRem_step hfn hb hp d x rg rec pp tb pt h') hrg hlt
       0 (by rw [pow_zero]; exact hrem (by rw [hrg]; exact hne)) j (Nat.zero_le _) (by omega)
-    obtain ⟨t, cur', cl, r, g1, g2, ch, d, t', h0', -, -, -, -, h1'⟩ := hs
+    obtain ⟨t, cur', cl, rs, ms, h0', -, -, -, -, h1, -⟩ := hs
     have e : cur' = cur * gen ^ (2 * j) := loadHolds_unique h0'.2.1 (by simpa using ih (by omega))
-    have h1 := h1'.2.1
-    rw [loadHolds_rec_succ, e] at h1
+    rw [loadHolds_rec_succ, e, show 2 * 1 = 2 from rfl] at h1
     have e2 : cur * gen ^ (2 * (j + 1)) = cur * gen ^ (2 * j) * gen ^ 2 := by
       rw [mul_assoc, ← pow_add]; ring_nf
     rw [e2]
@@ -191,12 +189,12 @@ theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le 
     {σ : Val} {kret : List E → Prop} {y : ℕ} (hy : y < 32) (h9 : σ (.n (valf% «keccak_layer» "step_g")) = gen ^ (y / krStep))
     (h10 : σ (.n (valf% «keccak_layer» "rem_g")) = gen ^ (y % krStep)) {body : List Stmt} (hbd : body = layerT first)
     (h : Stmt.HoldsList C rd σ body False kret) :
-    σ (.n (layOff first + 678)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (48 + 2 * y) ∧
+    σ (.n (layOff first + 806)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (48 + 2 * y) ∧
       ∃ t, kret [t, σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (84 + 2 * y)] := by
   rw [hbd, layerT_split, holdsList_append, holdsList_noRet _ (layA_noRet hf)] at h
   replace h := h.2
   rw [holdsList_append] at h
-  obtain ⟨-, hrec0, -, hloopC, e664, -, hremC, h⟩ := packSetupT_holds h
+  obtain ⟨-, hrec0, -, -, hloopC, e664, -, hremC, h⟩ := packSetupT_holds h
   rw [holdsList_append] at h
   obtain ⟨e676, hlast, h⟩ := lastT_holds h
   rw [holdsList_append, holdsList_noRet _ (layB_noRet hf)] at h
@@ -204,7 +202,7 @@ theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le 
   rw [layTail_split hf, holdsList_append, holdsList_noRet _ (layTailPre_noRet hf)] at h
   replace h := h.2
   simp only [layEnd, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at h
-  obtain ⟨c306, m307, c308, hk⟩ := h
+  obtain ⟨c307, m308, c309, hk⟩ := h
   have hn : y / krStep < 32 := by simp only [krStep]; omega
   have hm : y % krStep < 32 := by simp only [krStep]; omega
   have hP := pack_cur hf hn h9 (fun hne ↦ hC _ _ _ (hloopC hne)) hrec0.2.1 _ le_rfl
@@ -213,9 +211,9 @@ theorem layer_cur {first : ℕ} (hf : first < 2) {C : CallRel} (hC : CallRel.Le 
   rw [← h10, ← e664, ← e676] at hR
   have e678 := loadHolds_unique hlast.2.1 hR
   have hy' : 16 * (y / krStep) + 2 * (y % krStep) = 2 * y := by simp only [krStep]; omega
-  have hcur : σ (.n (layOff first + 678)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (48 + 2 * y) := by
+  have hcur : σ (.n (layOff first + 806)) = σ (.n (valf% «keccak_layer» "cursor@1")) * gen ^ (48 + 2 * y) := by
     rw [e678, mul_assoc, mul_assoc, ← pow_add, ← pow_add, hy']
-  rw [c308, m307, c306, word_2p36, hcur, mul_assoc, ← pow_add,
+  rw [c309, m308, c307, word_2p36, hcur, mul_assoc, ← pow_add,
     show 48 + 2 * y + 36 = 84 + 2 * y by ring] at hk
   exact ⟨hcur, _, hk⟩
 

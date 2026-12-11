@@ -83,7 +83,7 @@ structure Geo (m0 : MachineData) : Prop where
   s : 1264 ≤ (rspOf m0).toNat
   s8 : (rspOf m0).toNat + 8 ≤ 2 ^ 64
   n1 : 1 ≤ nOf m0
-  n10 : nOf m0 ≤ 10
+  nLe : nOf m0 ≤ 18
   o : (oAt m0).toNat + 18 ≤ 2 ^ 64
   sd : (sAt m0).toNat + 18 ≤ 2 ^ 64
   k : (kAt m0).toNat + 24 ≤ 2 ^ 64
@@ -118,13 +118,13 @@ theorem stackBelow_add {m : MachineData} {n : Nat} (h : n ≤ (rspOf m).toNat) :
     (stackBelow m n).toNat + n = (rspOf m).toNat := sub_add_toNat h
 
 theorem geo_of [Labels] {m0 : MachineData} (hpre : TreeFoldPre m0) : Geo m0 := by
-  obtain ⟨hn1, hn10, ⟨hs, hs8, -⟩, -, -, ho, -, hsd, -, hk, -, hl, -, hp, hos, hok, hop, hot, hst,
+  obtain ⟨hn1, hnLe, ⟨hs, hs8, -⟩, -, -, ho, -, hsd, -, hk, -, hl, -, hp, hos, hok, hop, hot, hst,
     hkt, hlt, hpt, -⟩ := hpre
   have hb := stackBelow_add (m := m0) (n := treeFoldStack) hs
   have hu : treeFoldStack = 1264 := rfl
   unfold Apart at hot hst hkt hlt hpt
   rw [hu] at hb hot hst hkt hlt hpt
-  exact ⟨hs, hs8, hn1, hn10, ho, hsd, hk, hl, hp, hos, hok, hop,
+  exact ⟨hs, hs8, hn1, hnLe, ho, hsd, hk, hl, hp, hos, hok, hop,
     hot.imp (fun h => (by omega : (reg m0 .rdi).toNat + 18 + 1264 ≤ (rspOf m0).toNat))
       (fun h => (by omega : (rspOf m0).toNat + 8 ≤ (reg m0 .rdi).toNat)),
     hst.imp (fun h => (by omega : (reg m0 .rsi).toNat + 18 + 1264 ≤ (rspOf m0).toNat))

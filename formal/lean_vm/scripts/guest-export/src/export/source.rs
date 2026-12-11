@@ -49,7 +49,6 @@ fn expr(e: &Expr) -> String {
         Expr::ListComp(body, var, lo, hi) => {
             format!("(.listComp {} {} {} {})", expr(body), string(var), expr(lo), expr(hi))
         }
-        Expr::Str(s) => format!("(.str {})", string(s)),
     }
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end empirical validation of the native leanSPHINCS verifier proofs and Linux bindings, and
 # of Kraken's semantics on the native leanXMSS verifier (steps 4 and 5):
-#   1. Compiled Lean KAT evaluation of `Sphincs.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)`
+#   1. Compiled Lean KAT evaluation of `Sphincs.verifyWithKeccak` of the bytes (`pk`, `msg`, `sig`)
 #      on `known_answer.hex` and `known_answer_rejects.hex` of `crates/lean_sphincs`.
 #   2. Live GDB runtime snapshot capture (ASLR load bias, post-dlopen GOT slots, real stack/heap pointers,
 #      real valid signature bytes, and live ABI postcondition check) across Linux x86-64 callers
@@ -41,7 +41,13 @@ done
 
 tmp=$(mktemp -d)
 go_staged_lib=""
+bg_pids=()
+bg_logs=()
 cleanup() {
+  if ((${#bg_pids[@]})); then
+    kill -- "${bg_pids[@]/#/-}" 2>/dev/null || true
+    cat "${bg_logs[@]}" 2>/dev/null || true
+  fi
   rm -rf "$tmp"
   if [[ -n "$go_staged_lib" ]]; then
     rm -f "$go_staged_lib"
@@ -132,12 +138,12 @@ int main(int argc, char **argv) {
     if (!vfn) return 4;
     FILE *f = fopen(argv[2], "r");
     if (!f) return 5;
-    uint8_t pk[36], msg[36], sig[9930];
+    uint8_t pk[36], msg[36], sig[5646];
     read_hex_line(f, pk, 36);
-    read_hex_line(f, sig, 9930);
+    read_hex_line(f, sig, 5646);
     fclose(f);
     for (int i = 0; i < 36; i++) msg[i] = (uint8_t)((7 * i + 3) & 0xff);
-    return vfn(pk, 36, msg, 36, sig, 9930) == 0 ? 0 : 1;
+    return vfn(pk, 36, msg, 36, sig, 5646) == 0 ? 0 : 1;
 }
 EOF
   clang -O2 "$tmp/native_driver.c" -ldl -o "$tmp/native_driver"
@@ -265,13 +271,75 @@ python3 "$here/elf_witness.py" --arch aarch64 \
   --out "$tmp/w_arm.lean"
 check_witness_axioms "$tmp/w_arm.lean" "$tmp/w_arm.log"
 
+# Runs a command in the background, its output into `$tmp/NAME.log`, in its own process group, so that `cleanup` stops
+# the processes it starts too.
+in_background() {
+  local log=$tmp/$1.log
+  shift
+  setsid -w "$@" >"$log" 2>&1 &
+  bg_pids+=($!)
+  bg_logs+=("$log")
+}
+
+# Waits for the background commands, prints their logs in the order they started, and fails if one failed.
+wait_background() {
+  local i failed=0
+  for i in "${!bg_pids[@]}"; do
+    wait "${bg_pids[$i]}" || { failed=1; echo "FAILED: ${bg_logs[$i]##*/}" >&2; }
+    cat "${bg_logs[$i]}"
+  done
+  bg_pids=() bg_logs=()
+  return "$failed"
+}
+
 echo "=== 5. Full-instruction physical x86-64 CPU vs Kraken step1 differential check ==="
-python3 "$here/diff_kraken_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-valid.txt"
-python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615 --unexecuted "$here/sites/x64-valid.txt"
-python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 --unexecuted "$here/sites/x64-tamper-sig0.txt"
-python3 "$here/diff_kraken_cpu.py" --scheme xmss --undef-seed 0 --unexecuted "$here/sites/x64-valid-xmss.txt"
-python3 "$here/diff_kraken_cpu.py" --scheme xmss --undef-seed 18446744073709551615 --unexecuted "$here/sites/x64-valid-xmss.txt"
-python3 "$here/diff_kraken_cpu.py" --scheme xmss --tamper-offset 0 --unexecuted "$here/sites/x64-tamper-sig0-xmss.txt"
+echo "=== 8. AArch64 Kraken step1 against Unicorn, and across the known answer and the 21 rejected cases ==="
+echo "Sections 5 and 8 run concurrently; their logs follow."
+in_background diff-valid-seed0 python3 "$here/diff_kraken_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-valid.txt"
+in_background diff-valid-seedmax python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615 \
+  --unexecuted "$here/sites/x64-valid.txt"
+in_background diff-tamper-sig0 python3 "$here/diff_kraken_cpu.py" --tamper-offset 0 \
+  --unexecuted "$here/sites/x64-tamper-sig0.txt"
+in_background lockstep-arm bash "$here/lockstep-arm.sh"
+# `run-elf-arm` runs its vectors one after another, the longest run of the block: `shards` processes share them.
+shards=8
+for ((shard = 0; shard < shards; shard++)); do
+  in_background "run-elf-arm-$shard" "$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" \
+    --crates "$crates" --shard "$shard/$shards"
+done
+wait_background
+# Each shard lists the opcodes its vectors do not execute: those that no vector executes are in every list.
+union_unexecuted() {
+  python3 - "$@" <<'EOF'
+import re, sys
+lists = [set(re.search(r"unexecuted=\[(.*)\]", open(p).read()).group(1).split(", ")) - {""} for p in sys.argv[1:]]
+print(f"run-elf-arm, all {len(lists)} shards: unexecuted={sorted(set.intersection(*lists))}")
+EOF
+}
+union_unexecuted "$tmp"/run-elf-arm-[0-9]*.log
+
+echo "=== 5 and 8 for leanXMSS: x86-64 CPU vs Kraken on xmss_verify, AArch64 lockstep, and its known answer and 22 rejected cases ==="
+# A static AArch64 ELF of `xmss_verify`, linked as `xmss-check.sh` links it, and its checked layout.
+clang --target=aarch64-unknown-linux-musl -c "$native/rustc/asm/signatures-aarch64.s" -o "$tmp/sig_xmss_arm.o"
+"$llvm_objcopy" --keep-global-symbol=xmss_verify --set-symbol-visibility=xmss_verify=hidden "$tmp/sig_xmss_arm.o"
+printf 'int xmss_verify(void*,void*,void*); int _start(void){return xmss_verify(0,0,0);}\n' \
+  | clang --target=aarch64-unknown-linux-musl -x c -c - -o "$tmp/main_xmss_arm.o"
+"$rust_lld" -flavor gnu --no-relax -o "$tmp/arm_xmss_test" "$tmp/main_xmss_arm.o" "$tmp/sig_xmss_arm.o"
+python3 "$here/linked_layout.py" --scheme xmss --arch aarch64 --elf "$tmp/arm_xmss_test" \
+  --checker-arg=--no-wrappers --emit-layout-json "$tmp/arm_xmss_layout.json"
+in_background xmss-diff-valid-seed0 python3 "$here/diff_kraken_cpu.py" --scheme xmss --undef-seed 0 \
+  --unexecuted "$here/sites/x64-valid-xmss.txt"
+in_background xmss-diff-valid-seedmax python3 "$here/diff_kraken_cpu.py" --scheme xmss \
+  --undef-seed 18446744073709551615 --unexecuted "$here/sites/x64-valid-xmss.txt"
+in_background xmss-diff-tamper-sig0 python3 "$here/diff_kraken_cpu.py" --scheme xmss --tamper-offset 0 \
+  --unexecuted "$here/sites/x64-tamper-sig0-xmss.txt"
+in_background xmss-lockstep-arm bash "$here/lockstep-arm.sh" --scheme xmss
+for ((shard = 0; shard < shards; shard++)); do
+  in_background "xmss-run-elf-arm-$shard" "$native/.lake/build/bin/run-elf-arm" --scheme xmss \
+    --layout "$tmp/arm_xmss_layout.json" --crates "$crates" --shard "$shard/$shards"
+done
+wait_background
+union_unexecuted "$tmp"/xmss-run-elf-arm-*.log
 
 echo "=== 6. Cold-path callee hardware diff & single-instruction x86-64 silicon fuzzer ==="
 python3 "$here/diff_callees_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-callees.txt"
@@ -295,20 +363,6 @@ digest1=$(PYTHONHASHSEED=1 python3 "$here/fuzz-elf-decoders.py" --corpus-digest)
 digest2=$(PYTHONHASHSEED=2 python3 "$here/fuzz-elf-decoders.py" --corpus-digest)
 [[ -n $digest1 && $digest1 == "$digest2" ]]
 bash "$here/test-gates-mutation.sh"
-
-echo "=== 8. AArch64 Kraken step1 against Unicorn, and across the known answers and the rejected cases (leanSPHINCS, leanXMSS) ==="
-bash "$here/lockstep-arm.sh"
-"$native/.lake/build/bin/run-elf-arm" --layout "$tmp/arm_layout.json" --crates "$crates"
-bash "$here/lockstep-arm.sh" --scheme xmss
-# A static AArch64 ELF of `xmss_verify`, linked as `xmss-check.sh` links it, and its checked layout.
-clang --target=aarch64-unknown-linux-musl -c "$native/rustc/asm/signatures-aarch64.s" -o "$tmp/sig_xmss_arm.o"
-"$llvm_objcopy" --keep-global-symbol=xmss_verify --set-symbol-visibility=xmss_verify=hidden "$tmp/sig_xmss_arm.o"
-printf 'int xmss_verify(void*,void*,void*); int _start(void){return xmss_verify(0,0,0);}\n' \
-  | clang --target=aarch64-unknown-linux-musl -x c -c - -o "$tmp/main_xmss_arm.o"
-"$rust_lld" -flavor gnu --no-relax -o "$tmp/arm_xmss_test" "$tmp/main_xmss_arm.o" "$tmp/sig_xmss_arm.o"
-python3 "$here/linked_layout.py" --scheme xmss --arch aarch64 --elf "$tmp/arm_xmss_test" \
-  --checker-arg=--no-wrappers --emit-layout-json "$tmp/arm_xmss_layout.json"
-"$native/.lake/build/bin/run-elf-arm" --scheme xmss --layout "$tmp/arm_xmss_layout.json" --crates "$crates"
 
 echo "=== 9. Kraken's test modules at the pin ==="
 bash "$here/kraken-tests.sh"

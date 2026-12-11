@@ -104,9 +104,12 @@ def wordBit (x : E) (i : Nat) : Bool :=
   let l := if i / 64 = 0 then c0 else if i / 64 = 1 then c1 else 0
   (l / 2 ^ (i % 64)) % 2 = 1
 
-/-- The cells a continued state's output run takes: the digest's two, then the token
-(`STATE_CELLS`, `crates/isa/src/lib.rs`). -/
-def stateCells : Nat := 3
+/-- The cells a state takes: its nine rate cells, then its four capacity cells (`STATE_CELLS`,
+`crates/isa/src/lib.rs`). -/
+def stateCells : Nat := 13
+
+/-- A state's capacity cells, lanes `17` to `24` (`CAP_CELLS`, `crates/isa/src/lib.rs`). -/
+def capCells : Nat := 4
 
 /-- The message cells a block of `136` bytes covers (`RATE_CELLS`, `crates/isa/src/lib.rs`). -/
 def blockCells : Nat := 9

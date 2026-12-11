@@ -1,6 +1,6 @@
 module
 
-public import NativeRustcArm.SphincsVerify.Parse.Chain
+public import NativeRustcArm.SphincsVerify.Parse.Util
 
 /-!
 # Frame facts carried through the parse's layer stages
@@ -31,7 +31,7 @@ def Facts (r : Run) (m : MachineData) (L : List Fact) : Prop :=
 def rng (L : List Fact) : List (Nat × Nat) := L.map fun f ↦ (f.o, f.n)
 
 /-- Every fact range is in the frame. -/
-def InFrame (L : List Fact) : Bool := (rng L).all fun p ↦ decide (p.1 + p.2 ≤ 25776)
+def InFrame (L : List Fact) : Bool := (rng L).all fun p ↦ decide (p.1 + p.2 ≤ 14592)
 
 /-- No fact range meets `a .. a + n`. -/
 def Apart' (L : List Fact) (a n : Nat) : Bool :=
@@ -63,7 +63,7 @@ theorem Facts.append {m : MachineData} {L M : List Fact} (h1 : Facts r m L) (h2 
 
 /-- **Facts kept by a change in another range of the frame.** -/
 theorem Facts.of_range [Labels] (hpre : r.Pre) {L : List Fact} {m m₁ : MachineData} {a n : Nat}
-    (hF : InFrame L = true) (ha : a + n ≤ 25776) (hd : Apart' L a n = true)
+    (hF : InFrame L = true) (ha : a + n ≤ 14592) (hd : Apart' L a n = true)
     (hout : SameOutside m.dmem m₁.dmem (InRange (r.off a) n)) (h : Facts r m L) : Facts r m₁ L := by
   intro f hf
   have hm : (f.o, f.n) ∈ rng L := List.mem_map.mpr ⟨f, hf, rfl⟩

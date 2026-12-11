@@ -29,11 +29,11 @@ import Mathlib.Tactic.IntervalCases
 
 `exponent_tables()` (`lean_ethereum.py`) fills a fresh `HeapBuf` of `expTabN` words with constants
 the compiler folds: `expTabN` pairs `const`, `load`, the squares `0 .. 33` first, then the rank
-keys and the groups' sides `178 .. 240`, then the nibble shares `34 .. 177`, then the bit windows
+keys and the groups' sides `178 .. 235`, then the nibble shares `34 .. 177`, then the bit windows
 `236 + n`, then the split tables, a word of the first then a word of the second (`etOff`). The
 first `236` words (`etWordsN`, by offset) are the honest values in `K`, decided by the kernel over
 `etListK`, which computes them as the source does, one product a word: `squares`, `nibRuns`
-(`powRun` sixteen at a time), `powRun (g^196)`; window `n`'s word is `n`; a split table's word is
+(`powRun` sixteen at a time), `powRun (g^264)`; window `n`'s word is `n`; a split table's word is
 `0`, a power of two or `g^64` (`splitN`).
 
 * `exponent_tables_holds`: its core IR is its meaning (`ExpTables`, `ExpWinTab` and `ExpSplitTab`,
@@ -226,15 +226,15 @@ def etWordsN : List ℕ := [
   0x5c62236777028505, 0xb964dc682c67ddcd, 0xb8f3ae623e1592a, 0xb58ac9a23d208acb,
   0x1a83edcac97c2423, 0x2b4930660ea1998, 0x12bc2b081f75d26c, 0xb3fcc2ab3699fc73,
   0x1f0ccd02e5018031, 0x4debd5201f7c72a9, 0xfebd6e55fb0a04b, 0x146ae2f2da36409c,
-  0xf4cfd90774d917b7, 0x1a3fa5613bb31290, 0xa7c23c08867ab11f, 1, 0x1db70, 0x151451500,
-  0x1b1b001b1b000, 0x110110110111001b, 0xb6db6db71c60001f, 0x1451cf21db700, 0xab0e0f5ef451501b,
-  0x1b1a011a1b001a5e, 0xcbabbb6100baa10b, 0xb78b79b6db6db7c8, 0x1dac00001cf2000,
-  0x5504014bf4be1c70, 0xdc61a001b5f4401e, 0xffa7161d1606ad03, 0x1f29e358259658b7,
-  0x1cf21dac015f0cf8, 0x5ee551fbc9d4f549, 0x76b1eff5f5b7dc1f, 0x311a60755e24310c,
-  0xe784d2e784c8e6c6, 0x10dbc00000, 0x1d3dfe74000000, 0xf433dac8c00001c7, 0xffbb44e4014aa3ac,
-  0x7606a660150bf4bb, 0x2960890dbc00010e, 0xa0b05fe741d3cfed, 0x115add35e8d1c2f,
-  0xaf8fef1e6101e590, 0x18162bc80d36e8d5, 0xdb6da7cf9c707cd7, 0x1c7616391c3dfe30,
-  0x8765eddf43aaa207, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]
+  0xf4cfd90774d917b7, 0x1a3fa5613bb31290, 0xa7c23c08867ab11f, 1, 0x1101100, 0x1010001010000,
+  0x110110111001aab, 0x1001a001b0000, 0xaa1a0b1ab001ab0, 0x11a1b001a5f445e, 0xbb0fb0fb0fa450e,
+  0x15e00001dac, 0x4bf4be1c77076c1b, 0x42efac1dad42f21b, 0xc91a51a451f29e3e, 0x15f0cf90da71154,
+  0x995e14b7975932f8, 0x43b1e24311a60753, 0xc8e6ce6ce6ce6cec, 0x14be84c, 0x15f433dac8c00,
+  0xa3a506a3a44c1d2e, 0x3cf2913c7f0082d9, 0xf43a0b05fe741d35, 0x2f1ac945daff2e04,
+  0x67da48a9ea49a8a5, 0x5db6da7cf9c707ca, 0x4be812067610cb, 0x664f2310d0aa2546, 0x9ccfbd5d1fb2e3dd,
+  0xbca6c5297049e2ea, 0xb170f3081c78a169, 0x475e36f0829cea9e, 0x22d34d8f634d8f61,
+  0xb00000000100514a, 0x1104554401050, 0x5115140114154b1b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]
 
 theorem length_etWordsN : etWordsN.length = 236 := by decide +kernel
 

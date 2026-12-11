@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsLinks0
 
-  `verify_lean_sphincs`'s link, pieces `0` to `3`.
+  `verify_lean_sphincs`'s link, pieces `0` to `2`.
 -/
 
 module
@@ -21,8 +21,6 @@ theorem sph_piece_0 : sphPiece 0 = true :=
 theorem sph_piece_1 : sphPiece 1 = true :=
   sphPiece_of (by kernel_rfl) (by decide +kernel)
 theorem sph_piece_2 : sphPiece 2 = true :=
-  sphPiece_of (by kernel_rfl) (by decide +kernel)
-theorem sph_piece_3 : sphPiece 3 = true :=
   sphPiece_of (by kernel_rfl) (by decide +kernel)
 
 end

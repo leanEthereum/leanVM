@@ -8,6 +8,7 @@ module
 
 import LeanVM.Cli.FastBytecode
 public import Statement.LeanIsa
+public import Statement.LeanSphincs
 
 /-!
 # What the drivers share
@@ -50,14 +51,6 @@ def scalarsOfBytes (bytes : ByteArray) : Option (Array E) :=
       E.ofLimbs (K.ofLane (laneAt bytes (16 * i))) (K.ofLane (laneAt bytes (16 * i + 8))))
   else none
 
-/-- The `KECCAK` table's rows of `keccak_rows.txt` (`scripts/export-rust.sh`): a `<pc> <fp>` line per
-row, as indices, read as the registers `(g^pc, g^fp)`. -/
-def keccakRowsOf (text : String) : Except String (List (LeanVM.Semantics.Registers K)) :=
-  ((text.splitOn "\n").filter (· ≠ "")).mapM fun line ↦
-    match (line.splitOn " ").map String.toNat? with
-    | [some pc, some fp] => pure ⟨addressOfIndex pc, addressOfIndex fp⟩
-    | _ => throw s!"bad keccak_rows.txt line: {line}"
-
 /-! ## Test cases -/
 
 /-- A hexadecimal digit's value. -/
@@ -69,6 +62,14 @@ def hexDigit? (c : Char) : Option Nat :=
 /-- The little-endian number of `n` bits of some bytes. -/
 def bitsLE (n : Nat) (bytes : List Nat) : BitVec n :=
   BitVec.ofNat n (bytes.foldr (fun b acc ↦ b + 256 * acc) 0)
+
+/-- A leanSPHINCS public key of exactly its `36` bytes. -/
+def sphincsPublicKey? (bytes : List UInt8) : Option Sphincs.PublicKey :=
+  if bytes.length = 36 then some (Sphincs.PublicKey.ofBytes bytes) else none
+
+/-- A leanSPHINCS signature of exactly its `signatureByteCount` bytes. -/
+def sphincsSignature? (bytes : List UInt8) : Option Sphincs.Signature :=
+  if bytes.length = Sphincs.signatureByteCount then some (Sphincs.Signature.ofBytes bytes) else none
 
 /-! ## Programs -/
 
@@ -90,16 +91,16 @@ def derefModeOf? (fpc ffp : K) : Option DerefMode :=
   else if fpc = 0 ∧ ffp = 1 then some .fp
   else none
 
-/-- The `KECCAK` flags of a flag word (`keccakFlagWord`'s inverse where it is one; a word it does
-not give decodes to flags of another word, which `decodeProgram`'s re-encoding rejects). -/
+/-- The `KECCAK` flags of a flag word, `keccakFlagWord`'s inverse: none for a word with a bit
+past the thirteen flags, two `place` bits, or flags that are no valid combination. -/
 def keccakFlagsOf? (word : K) : Option KeccakFlags :=
   let bit (k : Nat) : Bool := (word.lane >>> k.toUInt64) &&& 1 == 1
-  let one (k : Nat) : Option (Fin 8) := (List.finRange 8).find? fun s ↦ bit (k + s.val)
-  if 2 ^ 30 ≤ word.lane.toNat then none
+  let places := (List.finRange 8).filter fun c ↦ bit (5 + c.val)
+  if 2 ^ 13 ≤ word.lane.toNat ∨ 1 < places.length then none
   else
-    -- the fields in order: odd w0 w1 trunc more cont kp start chain nodeL nodeR shift dig sw enc
-    let f : KeccakFlagBits := ⟨bit 0, bit 1, bit 2, bit 3, bit 4, bit 5 || bit 6, bit 7, bit 8,
-      bit 9, bit 10, bit 11, one 12, bit 20, one 21, bit 29⟩
+    let f : KeccakFlagBits :=
+      { odd := bit 0, outOdd := bit 1, outTwo := bit 2, outAll := bit 3, val := bit 4,
+        place := places.head? }
     if h : f.valid = true then some ⟨f, h⟩ else none
 
 /-- The instruction of a bus entry (the inverse of `entry`, where it is one). -/
@@ -116,7 +117,7 @@ def instrOf? (e : Array K) : Option LeanIsaInstruction := do
   | .jump => some (.jump (x 1) (x 2) (x 3))
   | .keccak => do
     let flags ← keccakFlagsOf? (x 11)
-    some (.keccak #v[x 1, x 2, x 3, x 4, x 5, x 6] (x 7) (x 8) (x 9) (x 10) (x 12) flags)
+    some (.keccak (quad (x 1) (x 2) (x 3) (x 4)) (x 5) (x 6) (x 7) (x 8) (pair (x 9) (x 10)) flags)
 
 /-- The program a bytecode table encodes: `16 · 2^logSize` words, word `i + 2^logSize · s` slot
 `s` of instruction `i`; checked to re-encode to the same words. -/

@@ -52,38 +52,57 @@ theorem osCurS_flat (s : OsSt) : Flat (osCurS s).1 := osMat_flat _ _ _
 
 theorem osHeap_flat (e k : ℕ) : Flat (osHeap e k) := rfl
 
-theorem osRoundCore_flat (c : OsCfg) (b cb co claim i tok : ℕ) :
-    Flat (osRoundCore c b cb co claim i tok) := by
+theorem osPad_flat (pad : Option ℕ) (k : ℕ) : Flat (osPad pad k).1 := by
+  cases pad <;> rfl
+
+theorem osStIn_flat (run : Bool) (sp b : ℕ) : Flat (osStIn run sp b) := by
+  cases run <;> rfl
+
+theorem osPtr_flat (s : OsSt) : Flat (osPtr s).1 := by
+  unfold osPtr; split <;> rfl
+
+theorem osRoundCore_flat (c : OsCfg) (b cb co claim i sp : ℕ) (run : Bool) (pad : Option ℕ) :
+    Flat (osRoundCore c b cb co claim i sp run pad) := by
   unfold osRoundCore
-  refine flat_append ?_ (flat_append rfl (flat_append (gcInlineT_flat _ _ _ _) rfl))
-  simp [Flat, Stmt.flat, List.range_succ]
+  have hp := osPad_flat pad (b + 17)
+  have hs := osStIn_flat run sp (b + 12)
+  have hg := gcInlineT_flat foldGrind ((osPad pad (b + 17)).2.2 + 16 + 13)
+    (.n ((osPad pad (b + 17)).2.2 + 16 + 1)) (.n osTabs)
+  simp only [Flat] at hp hs hg
+  simp [Flat, Stmt.flat, List.range_succ, hp, hs, hg, osPerm, permA]
 
 theorem osRound_flat (c : OsCfg) (i : ℕ) (s : OsSt) : Flat (osRound c i s).1 :=
-  osRoundCore_flat _ _ _ _ _ _ _
+  osRoundCore_flat _ _ _ _ _ _ _ _ _
 
 theorem osRounds_flat (c : OsCfg) : ∀ i n s, Flat (osRounds c i n s).1
   | _, 0, _ => rfl
   | i, n + 1, _ => flat_append (osRound_flat _ _ _) (osRounds_flat c (i + 1) n _)
 
 theorem osFinalMsg_flat (c : OsCfg) (lv : OsLv) (s : OsSt) : Flat (osFinalMsg c lv s).1 :=
-  flat_append (osCurS_flat _) rfl
+  flat_append (osPtr_flat _) (flat_append (osCurS_flat _) rfl)
 
 theorem osCommit_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osCommit c lvl lv s).1 := by
   unfold osCommit
   simp only [Flat, List.all_append, List.all_cons, List.all_nil, Stmt.flat,
-    osHeap_flat _ _, osCurS_flat _, osMatS_flat _ _ _ _, gcInlineT_flat _ _ _ _, Bool.and_true,
-    Bool.true_and]
-  simp [osKeccak]
+    osHeap_flat _ _, osPtr_flat _, osCurS_flat _, osMatS_flat _ _ _ _, gcInlineT_flat _ _ _ _,
+    Bool.and_true, Bool.true_and, osPad_flat]
+  simp [stLoadT, osPerm, permA, Stmt.flat]
 
-theorem osPositions_flat (c : OsCfg) (lvl : ℕ) (s : OsSt) : Flat (osPositions c lvl s).1 := rfl
+theorem osPositions_flat (c : OsCfg) (lvl : ℕ) (s : OsSt) : Flat (osPositions c lvl s).1 :=
+  flat_append (osPtr_flat _) rfl
 
 theorem osQGrind_flat (s : OsSt) : Flat (osQGrind s).1 := gcInlineT_flat _ _ _ _
 
 theorem osRates_flat (c : OsCfg) (lvl : ℕ) (s : OsSt) : Flat (osRates c lvl s).1 := by
-  simp [osRates, Flat, Stmt.flat, Stmt.isAtom, osCst, osCp, osMul]
+  have hp := osPad_flat s.pad s.k
+  simp only [Flat] at hp
+  simp [osRates, Flat, Stmt.flat, Stmt.isAtom, osCst, osCp, osMul, hp]
 
-theorem osLam_flat (c : OsCfg) (s : OsSt) : Flat (osLam c s).1 := by
-  simp [osLam, Flat, Stmt.flat, osKeccak]
+theorem osLam_flat (s : OsSt) : Flat (osLam s).1 := by
+  have hp := osPad_flat s.pad (s.k + 5)
+  have hs := osStIn_flat s.run s.sp s.k
+  simp only [Flat] at hp hs
+  simp [osLam, Flat, Stmt.flat, hp, hs, osPerm, permA]
 
 theorem osHsCoefs_flat (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
     ∀ n i k, Flat (osHsCoefs src dst sc si di n i k).1
@@ -118,7 +137,7 @@ theorem osLevel_flat (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : Flat (osLe
     · exact osCommit_flat _ _ _ _
   · split_ifs
     · rfl
-    · exact osLam_flat _ _
+    · exact osLam_flat _
   · split_ifs
     · exact osHsFinal_flat _ _ _
     · exact osHsMid_flat _ _ _ _
@@ -143,8 +162,8 @@ theorem osHead_flat (c : OsCfg) : Flat (osHead c).1 := by
 
 theorem osTailRounds_flat (tch : ℕ) : ∀ j n s, Flat (osTailRounds tch j n s).1
   | _, 0, _ => rfl
-  | j, n + 1, _ => flat_append (flat_append (osCurS_flat _) (by
-      by_cases hj : j = 0 <;> simp [Flat, hj, Stmt.flat])) (osTailRounds_flat tch (j + 1) n _)
+  | j, n + 1, _ => flat_append (flat_append (osPtr_flat _) (flat_append (osCurS_flat _) (by
+      by_cases hj : j = 0 <;> simp [Flat, hj, Stmt.flat]))) (osTailRounds_flat tch (j + 1) n _)
 
 theorem osTail_flat (c : OsCfg) (s : OsSt) : Flat (osTail c s).1 := by
   unfold osTail

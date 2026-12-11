@@ -83,7 +83,53 @@ def signatures(fresh=()):
                     lst = lambda xs: '[' + ', '.join(str(x) for x in xs) + ']'
                     out[n] = ', '.join([lst(e), 'none' if sf is None else '(some %d)' % sf, '[]', '[]', '[]', lst(r)]
                                        + ['[]'] * (nf - 6))
+    for n, f in D['fns'].items():
+        sp = SPONGE.get(f['ns'])
+        if sp is not None:
+            out[n] = with_sponge(out[n], sp, D['fsig'][f['entry']][2])
+        pp = PTRS.get(f['ns'])
+        if pp is not None:
+            out[n] = with_ptrs(out[n], pp)
     return out, kept
+
+
+# the sponge's cells a permutation keeps (`fs_ptr`: the cells from `8` on of a `KECCAK_STATE`-cell state)
+SPONGE_CELLS = range(8, fnrules.guest_const('KECCAK_STATE'))
+# each function carrying the sponge: the parameter holding a pointer to the sponge at entry and the return giving one,
+# each `None` where it has none (its rule file's `SPONGE`)
+SPONGE = fnrules.table('SPONGE') or {}
+
+
+def with_sponge(fields, sp, rets):
+    """The signature's fields with the sponge's cells (`SPONGE_CELLS`) past the pointer parameter `sp[0]` among its
+    entry cells (`pre`) and past the pointer return `sp[1]` among its guarantees (`post`), each once."""
+    parts = C.split_top(fields)
+    for i, cell in ((2, sp[0] is not None and 2 + sp[0]), (6, sp[1] is not None and rets[sp[1]])):
+        if cell is False:
+            continue
+        new = ['⟨0, %d, [((.fr %d), 1)]⟩' % (k, cell) for k in SPONGE_CELLS]
+        new = [c for c in new if c not in parts[i]]
+        if new:
+            parts[i] = ('(List.flatten [%s, [%s]])' % (parts[i], ', '.join(new)) if parts[i] != '[]' else
+                        '[%s]' % ', '.join(new))
+    return ', '.join(parts)
+
+
+# each function's pointer runs, added to its signature as written (its rule file's `PTRS`: `(preP, postP)` or, a loop's,
+# `(preP, postP, postLP)`, lists of `sigseed.prun` literals), each entry one's run among its entry runs
+PTRS = fnrules.table('PTRS') or {}
+
+
+def with_ptrs(fields, pp):
+    """The signature's fields with the pointer runs `pp` added (`PTRS`; `preP`'s runs to `preR` too), each once."""
+    parts = C.split_top(fields)
+    runs = [p[1:p.rindex(', [')] for p in pp[0]]
+    for i, new in zip((3, 9, 10, 11), (runs,) + tuple(pp)):
+        new = [x for x in new if x not in parts[i]]
+        if new:
+            parts[i] = ('(List.flatten [%s, [%s]])' % (parts[i], ', '.join(new)) if parts[i] != '[]' else
+                        '[%s]' % ', '.join(new))
+    return ', '.join(parts)
 
 
 def glue_files():

@@ -4,11 +4,12 @@
 //! FIPS 205's 22-byte compressed address ([`adrs`]) and `x` the `n`-byte values concatenated, no padding: value `k`
 //! starts at byte `40 + n k`.
 //!
-//! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | SK.seed`, one call per one-time key and per
-//! FORS tree, `A` of type `WOTS_PRF` or `FORS_PRF`; the key derivation's call has type `KEYS`, `KEYS_PREFIX` for `P`.
-//! Distinct Keccak-256 calls of one key differ: in the address after `P`, or, a key's encoding attempts sharing one, in
-//! the counter. The encoding's input has a type of its own; `PRF_msg`'s input (`SK.prf | P | FRAME | M`, 128 bytes) and
-//! the message digest's (`R | P | root | FRAME | M`, 132 and 133 bytes) have lengths no `Th` input has.
+//! The secrets are SHAKE256, a function other than Keccak-256, of `P | A | SK.seed`, one call per one-time key, per
+//! FORS tree and for a key's surrogates, `A` of type `WOTS_PRF`, `FORS_PRF` or `SURROGATE`; the key derivation's call
+//! has type `KEYS`, `KEYS_PREFIX` for `P`. Distinct Keccak-256 calls of one key differ: in the address after `P`, or,
+//! a key's encoding attempts sharing one, in the counter. The encoding's input has a type of its own; `PRF_msg`'s input
+//! (`SK.prf | P | FRAME | M`, 128 bytes) and the message digest's (`R | P | root | FRAME | M`, 132 bytes) have lengths no
+//! `Th` input has.
 
 use keccak256::Hasher;
 pub use keccak256::{ADRS_CHAIN, ADRS_LEN, ADRS_TREE, ADRS_WOTS_PK, ADRS_WOTS_PRF, Adrs, adrs, th, th_digests};
@@ -25,11 +26,10 @@ pub const ADRS_FORS_TREE: u8 = 3;
 pub const ADRS_FORS_ROOTS: u8 = 4;
 pub const ADRS_FORS_PRF: u8 = 6;
 pub const ADRS_ENCODING: u8 = 7;
+/// The nodes of the top tree above the subtree a key keeps.
+pub const ADRS_SURROGATE: u8 = 8;
 /// `PK.seed` and `SK.prf` from `SK.seed`.
 pub use keccak256::ADRS_KEYS;
-
-/// `b`: the height of the top tree a key keeps, all of it.
-pub(crate) const KEPT_HEIGHT: u8 = LAYER_HEIGHTS[LAYERS - 1] as u8;
 
 /// The key derivation's first `n` bytes, where `P` sits in [`th`]: the scheme's name, zeros, then [`KEPT_HEIGHT`].
 pub(crate) const KEYS_PREFIX: [u8; N] = {
@@ -39,7 +39,7 @@ pub(crate) const KEYS_PREFIX: [u8; N] = {
         out[k] = SEED_TAG[k];
         k += 1;
     }
-    out[N - 1] = KEPT_HEIGHT;
+    out[N - 1] = KEPT_HEIGHT as u8;
     out
 };
 
@@ -49,7 +49,7 @@ pub(crate) fn secrets(pk_seed: &PkSeed, sk_seed: &SecretKey, a: &Adrs, out: &mut
 }
 
 /// The signed context.
-pub const CONTEXT: [u8; 40] = *b"leanSPHINCS:n18:h8.8.10:k28a10:w4v72T142";
+pub const CONTEXT: [u8; 40] = *b"leanSPHINCS:n18:h5.5.18:k16a10w16v36T340";
 /// FIPS 205's pure framing, `0 | len(CONTEXT) | CONTEXT`.
 pub const FRAME: [u8; CONTEXT.len() + 2] = keccak256::frame(&CONTEXT);
 
@@ -82,24 +82,23 @@ pub fn digest_input(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) ->
     out
 }
 
-/// `H_msg`: the first [`DIGEST_BYTES`] of `Keccak-256(X) | Keccak-256(X | 0x01)`.
-pub fn message_digest(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) -> [u8; DIGEST_BYTES] {
-    const _: () = assert!(DIGEST_BYTES <= 64);
-    let x = digest_input(r, pk_seed, root, m);
-    let mut hasher = Hasher::new();
-    hasher.update(&x);
-    let (first, second) = (hasher.finalize(), hasher.update(&[1]).finalize());
-    let mut out = [0; DIGEST_BYTES];
-    out[..32].copy_from_slice(&first);
-    out[32..].copy_from_slice(&second[..DIGEST_BYTES - 32]);
-    out
+/// `H_msg`: `Keccak-256(X)`, all 32 bytes, of which [`digest_fields`] reads the first 24.
+pub fn message_digest(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) -> keccak256::Hash {
+    keccak256::hash(&digest_input(r, pk_seed, root, m))
 }
 
-/// `H_msg`'s two calls whole, `Keccak-256(X)` and `Keccak-256(X | 0x01)`: [`message_digest`] is their first
-/// [`DIGEST_BYTES`].
+/// [`th`] of many inputs at once, through the batched hash: each an address and `len` bytes of values, in order.
 #[cfg(feature = "std")]
-pub fn message_digest_calls(r: &Digest, pk_seed: &PkSeed, root: &Digest, m: &Message) -> [keccak256::Hash; 2] {
-    let mut hasher = Hasher::new();
-    hasher.update(&digest_input(r, pk_seed, root, m));
-    [hasher.finalize(), hasher.update(&[1]).finalize()]
+pub(crate) fn th_many<'a>(pk_seed: &PkSeed, len: usize, inputs: impl Iterator<Item = (Adrs, &'a [u8])>) -> Vec<Digest> {
+    let size = PREFIX_LEN + len;
+    let mut data = Vec::new();
+    for (a, values) in inputs {
+        debug_assert_eq!(values.len(), len);
+        data.extend_from_slice(pk_seed);
+        data.extend_from_slice(&a);
+        data.extend_from_slice(values);
+    }
+    let mut out = vec![[0; keccak256::OUT_LEN]; data.len() / size];
+    keccak256::hash_many(&data, size, out.as_flattened_mut());
+    out.into_iter().map(keccak256::truncate).collect()
 }

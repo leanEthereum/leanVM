@@ -1,7 +1,7 @@
 module
 
 public import NativeRustcArm.SphincsVerify.Sig
-public import NativeRustc.Sphincs.Digest
+public import NativeRustc.Digest18
 
 /-!
 # The FORS trees' model facts
@@ -9,9 +9,7 @@ public import NativeRustc.Sphincs.Digest
 Tree `c`'s leaf index (`Run.leafOf`, below `2 ^ 10`), its opening (`Run.openingOf`), a node's step
 at height `z` (`Run.forsStep`: the node above of the current value and the path's node, bit `z`
 of the leaf index saying which is left) and the value after `z` steps (`Run.forsUpTo`), which
-after 10 steps is the tree's root (`Run.forsRoot_eq`). The bottom key's tree and leaf are the
-index words' (`Run.key0_tree`, `Run.key0_leaf`), and a node's address is the bytes the trees'
-loop builds (`Run.nodeAdrsOf_eq`).
+after 10 steps is the tree's root (`Run.forsRoot_eq`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof
@@ -69,27 +67,27 @@ theorem forsStep_eq (c z : Nat) :
 theorem forsUpTo_succ (c z : Nat) : r.forsUpTo c (z + 1) = r.forsStep c (r.forsUpTo c z) z := by
   simp only [forsUpTo, List.range_succ, List.foldl_append, List.foldl_cons, List.foldl_nil]
 
-theorem leaves_length : r.leaves.length = 28 := by
-  show (digestFields _).2.length = 28
+theorem leaves_length : r.leaves.length = 16 := by
+  show (digestFields _).2.length = 16
   simp [digestFields]
 
-theorem fors_length : r.sig.fors.length = 28 := by
-  show (Signature.fromBytes r.sigBytes).fors.length = 28
+theorem fors_length : r.sig.fors.length = 16 := by
+  show (Signature.fromBytes r.sigBytes).fors.length = 16
   simp [Signature.fromBytes]
 
-theorem length_secret {c : Nat} (hc : c < 28) : (r.openingOf c).secret.length = 18 := by
+theorem length_secret {c : Nat} (hc : c < 16) : (r.openingOf c).secret.length = 18 := by
   unfold openingOf sig
   simp only [Signature.fromBytes, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hc, Option.map_some, Option.getD_some]
   exact r.slice_length (by omega)
 
-theorem length_path {c : Nat} (hc : c < 28) : (r.openingOf c).path.length = 10 := by
+theorem length_path {c : Nat} (hc : c < 16) : (r.openingOf c).path.length = 10 := by
   unfold openingOf sig
   simp only [Signature.fromBytes, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hc, Option.map_some, Option.getD_some]
   simp
 
-theorem length_pathNode {c z : Nat} (hc : c < 28) (hz : z < 10) : (r.pathNode c z).length = 18 := by
+theorem length_pathNode {c z : Nat} (hc : c < 16) (hz : z < 10) : (r.pathNode c z).length = 18 := by
   unfold pathNode openingOf sig
   simp only [Signature.fromBytes, List.getD_eq_getElem?_getD, List.getElem?_map,
     List.getElem?_range hc, Option.map_some, Option.getD_some, List.getElem?_range hz]
@@ -99,16 +97,9 @@ theorem length_seed : r.seed.length = 18 := by
   unfold seed pk PublicKey.fromBytes
   simp [r.hpk]
 
-theorem length_hashBytes' (d : List UInt8) : (Keccak.hashBytes d).length = 32 := by
-  rw [Keccak.hashBytes, show LeanVM.Protocol.KeccakHash.digestBytes
-      (LeanVM.Protocol.KeccakHash.keccak256 d) = Native.Keccak.wordsBytes
-      (LeanVM.Protocol.KeccakHash.keccak256 d).toList from rfl,
-    Native.Keccak.Proof.length_wordsBytes]
-  simp
-
 theorem length_th (a b c : List UInt8) : (th a b c).length = 18 := by
   unfold th
-  rw [List.length_take, length_hashBytes']
+  rw [List.length_take, length_hashBytes]
   rfl
 
 end Run

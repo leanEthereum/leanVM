@@ -124,8 +124,8 @@ leanVM. Its honest prover (`honestStrategy`) is assembled
 (`Complete.Assemble`) from the phases' honest scripts: the announcement, the commitment and its
 out-of-domain sample (`Complete.Sizes`), the bus (`Complete.Bus`, its depth below `64` by the
 part above), the table sumcheck (`Complete.Table`), the public input (`Complete.Public`), the
-Keccak phase (`Complete.KeccakPhase`, the shift sumcheck's and the Keccak reduction's honest
-provers `KeccakGkr.hShift`, `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR
+Keccak phase (`Complete.KeccakPhase`, the batch's and the Keccak reduction's honest provers
+`hClaims`, `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR
 opening
 (`Whir.Complete.Opening`, its completeness `Whir.Complete.openingComplete`).
 
@@ -249,14 +249,12 @@ theorem exists_prove_verify {prog : LeanIsaProgram} {input : PublicInput}
       Verifier.verify (bytecodeWords prog) (publicInputDigest input) π = true :=
   exists_prove_verifyWith keccak256 keccakF1600 h hsz hs hρ fuel hg
 
-/-- **From an execution.** A valid execution of at most `2^30` steps, its `KECCAK` table exactly
-its run's, has a witness representing
+/-- **From an execution.** A valid execution of at most `2^30` steps has a witness representing
 it at some sizes; when those sizes are admissible, for every valid rate the honest strategy makes
 the verifier program accept against every challenge function. -/
 theorem leanVm_complete_of_execution {prog : LeanIsaProgram}
     {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hex : t.KeccakRowsExact)
-    (hsteps : t.stepCount ≤ 2 ^ maxLogRows) :
+    (hv : ValidExecution prog input t) (hsteps : t.stepCount ≤ 2 ^ maxLogRows) :
     ∃ (w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)) (s : Sizes),
       SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧ Sizes.ofWitness w = some s ∧
       (s.Admissible prog → ∀ ρ, validRate ρ → ∃ S : Strategy, ∀ chal : List Ev → E,
@@ -264,7 +262,7 @@ theorem leanVm_complete_of_execution {prog : LeanIsaProgram}
             some true ∧
           shapedI (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) S
               chal) := by
-  obtain ⟨w, hw, hrep⟩ := constraintCompleteness hv hex hsteps
+  obtain ⟨w, hw, hrep⟩ := constraintCompleteness hv hsteps
   obtain ⟨s, hsz⟩ := sizes_of_satisfiedBy hw
   exact ⟨w, s, hw, hrep, hsz, fun hs ρ hρ ↦ leanVm_complete hw hsz hs hρ⟩
 

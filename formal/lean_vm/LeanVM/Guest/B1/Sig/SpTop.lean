@@ -1,165 +1,92 @@
 /-
   LeanVM.Guest.B1.Sig.SpTop
 
-  The top layer's last two levels (`sp_top`): the root they reach, written into the claim's cells.
+  The check's node rows: a node row hashes its child's slot and its sibling in its bit's order, and
+  nodes up a path climb it.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsSig
+public import LeanVM.Guest.B1.Sig.SphincsRef
 public import LeanVM.Guest.B1.Sig.SpRows
-public import LeanVM.Guest.CoreKeccak
-import LeanVM.Guest.B1.Sig.XmssPath
-import LeanVM.Guest.Value.Bits
-import Mathlib.Tactic.IntervalCases
 
 /-!
-# The top window
+# Node rows and paths
 
-The top window's dispatch takes the arm `h = spTopH ρ`, the tree index's first byte (`spTop_arm`).
-Its two rows are the top layer's nodes at heights `9` and `10`, over the node at height `8` the
-token `t[2]` names and the hinted siblings: node `9` at index `h / 2 mod 2`, its children in the
-order of `h`'s bit `0`, node `10` at index `0`, in the order of bit `1`; the second writes the
-root's 18 bytes into the claim's cells `3` and `4` at byte `4` (`spTop_root`).
+`th_node` (`spThNode`) is one value-slot row over the child's slot and the sibling's, the left one
+by its bit, the tail run `NT`: its two output cells hold, at byte `2 c`, the step over its prefix of
+the two values in that order (`spThNode_sat`).
+
+A path climbs (`Sphincs.climb`) when each node is the hash of the node below and the sibling in the
+order of the index's bit (`climb_of_nodes`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
-open LeanVM.Protocol.KeccakHash LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-variable {rd : Reader} {ρ : SphName → E}
+/-! ## A node row -/
 
-/-- **The top window's dispatch** takes the arm `spTopH ρ < 256`. -/
-theorem spTop_arm (h : Cmd.SatList rd ρ spTop) :
-    spTopH ρ < 256 ∧ ρ (.win 3) = gen ^ spTopH ρ ∧ Cmd.SatList rd ρ (spTopArm (spTopH ρ)) := by
-  simp only [spTop, Cmd.SatList] at h
-  have hm := h.1
-  simp only [Cmd.Sat, Tm.eval] at hm
-  obtain ⟨i, hi, e, hs⟩ := (Cmd.satArms_iff 0 _).mp hm
-  simp only [List.length_map, List.length_range] at hi
-  rw [zero_add, ← gen_pow_eq_ofK] at e
-  have ha : spTopH ρ = i := by rw [spTopH, e, logG_gen_pow_256 hi]
-  rw [ha]
-  exact ⟨hi, e, by simpa using hs⟩
+/-- A node's children in the order of its bit: the child first at `bit = 0`. -/
+def nodeOrder (bit : ℕ) (u v : List UInt8) : List UInt8 := if bit = 0 then u ++ v else v ++ u
 
-/-- A node row's address, the top layer's tree `0` at height `z`, index `y`. -/
-def spTopAddr (z y : ℕ) : Sphincs.Address := Sphincs.makeAddress 2 0 .tree 0 z y
+/-- Where a node row writes: the cells `out` at byte `2 c`, or the fresh slot `cur[2 z..2 z + 2]`. -/
+def nodeOut (cur : ℕ → Tm SphName) (z : ℕ) : Option (List (Tm SphName) × Fin 8) → List (Tm SphName) × Fin 8
+  | some o => o
+  | none => ([cur (2 * z), cur (2 * z + 1)], 0)
 
-/-- The parent of `cur` and `sib`, `cur` on the left when `left`. -/
-def spOrder (left : Bool) (cur sib : List UInt8) : List UInt8 := if left then cur ++ sib else sib ++ cur
+/-- **A node row**: its output cells hold, at byte `2 c`, the step over its prefix of the child's
+value and the sibling's in its bit's order. -/
+theorem spThNode_sat {rd : Reader} {ρ : SphName → E} {t a : Tm SphName} {cur sib : ℕ → Tm SphName}
+    {z bit : ℕ} {out : Option (List (Tm SphName) × Fin 8)} {o0 o1 : Tm SphName} {c : Fin 8}
+    (ho : nodeOut cur z out = ([o0, o1], c)) (h : (spThNode t a cur sib z bit out).Sat rd ρ) :
+    placedBytes c (o0.eval ρ) (o1.eval ρ) = kstep (thPre (ρ (.c 0)) (t.eval ρ) (a.eval ρ))
+      (nodeOrder bit (slotValue ((cur (2 * z - 2)).eval ρ) ((cur (2 * z - 1)).eval ρ))
+        (slotValue ((sib (2 * z - 2)).eval ρ) ((sib (2 * z - 1)).eval ρ))) := by
+  have e : spThNode t a cur sib z bit out = .keccak
+      (if bit = 0 then thIns (sv (.c 0)) t a ntTail [cur (2 * z - 2), cur (2 * z - 1)]
+          [sib (2 * z - 2), sib (2 * z - 1)]
+        else thIns (sv (.c 0)) t a ntTail [sib (2 * z - 2), sib (2 * z - 1)]
+          [cur (2 * z - 2), cur (2 * z - 1)]) [o0, o1] (thFlags c) := by
+    cases out with
+    | none =>
+      simp only [nodeOut, Prod.mk.injEq, List.cons.injEq, and_true] at ho
+      obtain ⟨⟨rfl, rfl⟩, rfl⟩ := ho
+      by_cases hb : bit = 0 <;> simp only [spThNode, hb, ↓reduceIte] <;> rfl
+    | some o =>
+      simp only [nodeOut] at ho
+      subst ho
+      by_cases hb : bit = 0 <;> simp only [spThNode, hb, ↓reduceIte] <;> rfl
+  rw [e] at h
+  unfold nodeOrder
+  by_cases hb : bit = 0
+  · rw [ite_eq_left hb] at h ⊢
+    exact th_two_sat (c0 := sv (.c 0)) (t := t) (a := a) (x0 := cur (2 * z - 2)) (x1 := cur (2 * z - 1))
+      (y0 := sib (2 * z - 2)) (y1 := sib (2 * z - 1)) (o0 := o0) (o1 := o1) (c := c) h
+  · rw [ite_eq_right hb] at h ⊢
+    exact th_two_sat (c0 := sv (.c 0)) (t := t) (a := a) (x0 := sib (2 * z - 2)) (x1 := sib (2 * z - 1))
+      (y0 := cur (2 * z - 2)) (y1 := cur (2 * z - 1)) (o0 := o0) (o1 := o1) (c := c) h
 
-/-- The value of the top layer's node at height `z`, index `y`, over children in that order. -/
-def spTopNode (P : Sphincs.PublicParameter) (z y : ℕ) (payload : List UInt8) : List UInt8 :=
-  HashSig.littleEndianBytes 18
-    (Id.run (Sphincs.Verification.addressedHash (m := Id) keccakF1600 P (spTopAddr z y) payload))
+/-! ## A path -/
 
-/-! ## The two rows -/
-
-theorem spTreeType_eq : spTreeType = 2 ^ 32 * Sphincs.AddressType.tree.word := by decide
-
-theorem spNodeFlags_facts (l : Bool) (s : ℕ) :
-    (spNodeFlags l s).kp = true ∧ (spNodeFlags l s).shift = some (fin8 s) ∧
-      (spNodeFlags l s).nodeL = l ∧ (spNodeFlags l s).nodeR = !l ∧ (spNodeFlags l s).more = true := by
-  cases l <;> simp [spNodeFlags, KeccakFlags.ofBits, KeccakFlagBits.valid]
-
-/-- The message cells of a top row: `c[0]`, `c2`, the type, the node's padding. -/
-theorem spTop_cells (f : KeccakFlags) (hd : f.dig = false) :
-    cellsOf f ((spNodeMsgs spC2 (nc spTreeType)).map (Tm.eval ρ)) 0 = ρ (.c 0) ∧
-      cellsOf f ((spNodeMsgs spC2 (nc spTreeType)).map (Tm.eval ρ)) 1 = spC2.eval ρ ∧
-      cellsOf f ((spNodeMsgs spC2 (nc spTreeType)).map (Tm.eval ρ)) 2 = word spTreeType 0 ∧
-      OddTail (cellsOf f ((spNodeMsgs spC2 (nc spTreeType)).map (Tm.eval ρ))) 0 (2 ^ 32) := by
-  refine ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, ?_, ?_, ?_⟩⟩ <;>
-    simp [cellsOf, cells9, KeccakFlagBits.skips, hd, spNodeMsgs, Tm.eval, nLast, nc, padNode] <;>
-    first | rfl | (intros; rfl) | (split <;> rfl)
-
-/-- A top row's input: the address `(2, 0, TREE, 0, z, y)`, the children in the order of `l`. -/
-theorem spTop_input {f : KeccakFlags} {l : Bool} {sv : ℕ} (hf : f = spNodeFlags l sv ∨
-      (f.kp = true ∧ f.shift = some (fin8 sv) ∧ f.nodeL = l ∧ f.nodeR = !l))
-    (hs : sv < 8) {P : Sphincs.PublicParameter} (hq : SpQP (ρ (.c 0)) (spC2.eval ρ) P 2)
-    {z y : ℕ} (hy : y < 2 ^ sv) (hz : z < 2 ^ 24) {prev : KeccakState} {v : List UInt8}
-    (hv : v.length = 18) {input : KeccakState}
-    (hin : keccakInput f (cellsOf f ((spNodeMsgs spC2 (nc spTreeType)).map (Tm.eval ρ)))
-      (K.ofBits (2 ^ (8 - sv) * (2 ^ 32 * z + y))) prev v = some input) :
-    input = xorRate zeroState (padBlock (spPrefix P (spTopAddr z y) ++
-      spOrder l (outputValue prev) v)) := by
-  have hf' : f.kp = true ∧ f.shift = some (fin8 sv) ∧ f.nodeL = l ∧ f.nodeR = !l := by
-    rcases hf with rfl | hf
-    · exact ⟨(spNodeFlags_facts l sv).1, (spNodeFlags_facts l sv).2.1, (spNodeFlags_facts l sv).2.2.1,
-        (spNodeFlags_facts l sv).2.2.2.1⟩
-    · exact hf
-  obtain ⟨hk, hsh, hl, hr⟩ := hf'
-  have hd : f.dig = false := by
-    cases l
-    · exact (flags_of_nodeR hr).2.2.2.2.2.1
-    · exact (flags_of_nodeL hl).2.2.2.2.2.1
-  obtain ⟨e0, e1, e2, ht⟩ := spTop_cells (ρ := ρ) f hd
-  have hsv : (fin8 sv).val = sv := Nat.mod_eq_of_lt hs
-  have h8 : 2 ^ sv ≤ 2 ^ 8 := Nat.pow_le_pow_right (by norm_num) (by omega)
-  have hb : 2 ^ sv * 0 + y < 2 ^ 32 := by omega
-  have hp := rowPrefix_shift (t := .tree) (e := 0) (τ := 0) (w := 0) (l := 2) (P := P) hk hsh
-    (by norm_num) (by norm_num) (by norm_num) (e0 ▸ e1 ▸ hq)
-    (by rw [e2]; simp [word, spTreeType_eq]) (by rw [e2]; rfl)
-    (by rw [hsv]) (by rw [hsv]; exact hy) (by rw [hsv]; exact hb) hz
-  simp only [hsv, Nat.mul_zero, Nat.zero_add] at hp
-  cases l
-  · rw [spNodeR_input hr hp ht prev hv hin]; rfl
-  · rw [spNodeL_input hl hp ht prev hv hin]; rfl
-
-theorem spTopFlags_facts (l : Bool) (s j : ℕ) :
-    (spTopFlags l s j).kp = true ∧ (spTopFlags l s j).shift = some (fin8 s) ∧
-      (spTopFlags l s j).nodeL = l ∧ (spTopFlags l s j).nodeR = !l ∧
-      (spTopFlags l s j).sw = some (fin8 j) := by
-  cases l <;> simp [spTopFlags, KeccakFlags.ofBits, KeccakFlagBits.valid]
-
-theorem spNodeFlags_linked (l : Bool) (s : ℕ) : (spNodeFlags l s).linked = true := by
-  cases l <;> simp [spNodeFlags, KeccakFlags.ofBits, KeccakFlagBits.valid, KeccakFlagBits.linked]
-
-theorem spTopFlags_linked (l : Bool) (s j : ℕ) : (spTopFlags l s j).linked = true := by
-  cases l <;> simp [spTopFlags, KeccakFlags.ofBits, KeccakFlagBits.valid, KeccakFlagBits.linked]
-
-/-- **The top layer's node at height `9`**: the row the first sibling fits continues the node at
-height `8` the token `t[2]` names, and its output's value is the node `9` at index `h / 2 mod 2`. -/
-theorem spTop_node9 (hrows : rd.rows ≤ 2 ^ 30) {h : ℕ} {P : Sphincs.PublicParameter}
-    (hq : SpQP (ρ (.c 0)) (spC2.eval ρ) P 2) {S : KeccakState} (hT : rd.TokenOf (ρ (.t 2)) S)
-    {v : List UInt8} (hv : v.length = 18)
-    (hf : CmdFitsG rd ρ ((spTopArm h).getD 0 (.eq (nc 0) (nc 0))) v) :
-    ∃ p < rd.rows, rd.TokenOf (ρ (.tt h 2)) (rd.out p) ∧
-      outputValue (rd.out p) = spTopNode P 9 (h / 2 % 2) (spOrder (h % 2 == 0) (outputValue S) v) := by
-  simp only [spTopArm, List.getD_cons_zero, CmdFitsG] at hf
-  obtain ⟨p, hp, hK, input, hin, hout⟩ := hf
-  have hprev := hK.prev_of_tokenOf hrows hp (spNodeFlags_linked _ _) hT
-  rw [hprev, show (9 * 2 ^ 32 + h / 2 % 2) * 2 ^ 7 = 2 ^ (8 - 1) * (2 ^ 32 * 9 + h / 2 % 2) by omega] at hin
-  have hi := spTop_input (Or.inl rfl) (by norm_num) hq (by omega) (by norm_num) hv hin
-  refine ⟨p, hp, ?_, ?_⟩
-  · have := hK.tokenOf_more hp (spNodeFlags_facts _ _).2.2.2.2
-    simpa [Tm.eval] using this
-  · rw [hout, hi, sp_value _ _ (by cases h % 2 == 0 <;> simp [spOrder, hv])]
-    rfl
-
-/-- **The top layer's root**: the second row, over the node at height `9` and the second sibling,
-writes the root's value at byte `4` of the claim's cells `3` and `4`. -/
-theorem spTop_node10 (hrows : rd.rows ≤ 2 ^ 30) {h : ℕ} {P : Sphincs.PublicParameter}
-    (hq : SpQP (ρ (.c 0)) (spC2.eval ρ) P 2) {S : KeccakState} (hT : rd.TokenOf (ρ (.tt h 2)) S)
-    {v : List UInt8} (hv : v.length = 18)
-    (hf : CmdFitsG rd ρ ((spTopArm h).getD 1 (.eq (nc 0) (nc 0))) v) :
-    streamWindow 2 (ρ (.c 3)) (ρ (.c 4)) =
-      spTopNode P 10 0 (spOrder (h / 2 % 2 == 0) (outputValue S) v) := by
-  simp only [spTopArm, List.getD_cons_succ, List.getD_cons_zero, CmdFitsG] at hf
-  obtain ⟨p, hp, hK, input, hin, hout⟩ := hf
-  have hprev := hK.prev_of_tokenOf hrows hp (spTopFlags_linked _ _ _) hT
-  obtain ⟨hk, hsh, hl, hr, hsw⟩ := spTopFlags_facts (h / 2 % 2 == 0) 0 2
-  rw [hprev, show 10 * 2 ^ 32 * 2 ^ 8 = 2 ^ (8 - 0) * (2 ^ 32 * 10 + 0) by omega] at hin
-  have hi := spTop_input (Or.inr ⟨hk, hsh, hl, hr⟩) (by norm_num) hq (by norm_num) (by norm_num) hv hin
-  have hw := hK.2.2.1
-  rw [hsw] at hw
-  have hw2 : streamWindow (fin8 2) (ρ (.c 3)) (ρ (.c 4)) = outputValue (rd.out p) := by
-    simpa [Tm.eval] using hw.2
-  rw [show (fin8 2) = (2 : Fin 8) from rfl] at hw2
-  rw [hw2, hout, hi, sp_value _ _ (by cases h / 2 % 2 == 0 <;> simp [spOrder, hv])]
-  rfl
+/-- **A climb is its nodes**: when node `z + 1` is the hash of node `z` and the sibling `z` in the
+order of the index's bit `z`, the climb from node `0` over the first `n` siblings reaches node `n`. -/
+theorem climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput} {index : ℕ}
+    {sib cur : ℕ → HashSig.HashInput} :
+    ∀ n, (∀ z < n, cur (z + 1) = Id.run (node (z + 1) (index / 2 ^ (z + 1))
+        (if index / 2 ^ z % 2 = 0 then cur z ++ sib z else sib z ++ cur z))) →
+      Id.run (Sphincs.climb node (cur 0) index ((List.range n).map sib)) = cur n
+  | 0, _ => rfl
+  | n + 1, h => by
+    have ih := climb_of_nodes n fun z hz => h z (by omega)
+    unfold Sphincs.climb at ih ⊢
+    rw [zipIdx_map_range] at ih ⊢
+    rw [List.range_succ, List.map_append, List.foldlM_append]
+    simp only [List.map_cons, List.map_nil, List.foldlM_cons, List.foldlM_nil, bind_pure, Id.run_bind]
+    rw [ih]
+    exact (h n (by omega)).symm
 
 end
 end LeanVM.Guest.B1.Sig

@@ -275,15 +275,21 @@ pub fn disassemble(prog: &[Op]) -> String {
             }
             Op::Keccak {
                 m,
-                run,
+                tail,
                 b8,
-                tok,
+                cap,
                 out,
-                imm,
+                x,
                 flags,
             } => format!(
-                "KECCAK fp[{out}..+3] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}],fp[{}],fp[{}], run=fp[{run}..+2], b8=fp[{b8}], tok=fp[{tok}], imm={imm:#x}) {flags:?}",
-                m[0], m[1], m[2], m[3], m[4], m[5],
+                "KECCAK fp[{out}..+{}] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{}..+2],fp[{}..+2]) {flags:?}",
+                flags.written(),
+                m[0],
+                m[1],
+                m[2],
+                m[3],
+                x[0],
+                x[1],
             ),
         };
         writeln!(out, "{:>6}  {line}", pretty_integer(pc)).unwrap();
@@ -332,19 +338,19 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
         },
         LOp::Keccak {
             m,
-            run,
+            tail,
             b8,
-            tok,
+            cap,
             c,
-            imm,
+            x,
             flags,
         } => Op::Keccak {
             m: *m,
-            run: *run,
+            tail: *tail,
             b8: *b8,
-            tok: *tok,
+            cap: *cap,
             out: *c,
-            imm: *imm,
+            x: *x,
             flags: *flags,
         },
     }

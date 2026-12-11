@@ -22,7 +22,8 @@ lanes, at `folds = 6`: a row is `64` words of `K`, a leaf `32` cells. A row hint
   cells (`l0Pk`): a constant zero for a pair of zero words, `y·w` for the pair of a zero and a
   hinted word (odd `z`), `pack64x2` for a pair of hinted words, which proves every hinted word in
   `K`;
-* the leaf hash (`oqLeafT` on those cells);
+* the leaf hash (`oqLeafT` on those cells), the zero/padding run emitted by the function's first
+  row;
 * the row's point `x`, read at its query's cell `0`;
 * the fold (`l0HalfT`): round `j` reads `α, β` at `coefs[2j ..]` once (`l0LoadsT`), and for each
   row `t = α + β·x`, then its `l0L z j` live lanes' pairs `(lo, hi)` folded to `hi + t·lo`, or to
@@ -87,7 +88,7 @@ def l0PrepT (z b : ℕ) : List Stmt :=
 def l0Oq : Oq := ⟨1, 6, 0⟩
 
 /-- The leaf digest's first value, the leaf hash from `kL`. -/
-def l0Dig (kL : ℕ) : ℕ := oqDigAt l0Oq kL
+def l0Dig (kL : ℕ) : ℕ := oqOut l0Oq kL 3 0
 
 /-! ## The fold -/
 
@@ -158,18 +159,19 @@ def l0RowsSpec : List (ℕ × ℕ × ℕ) := [(0, 0, 12), (1, 0, 1), (2, 0, 1)]
 /-- Where `level0_rows` stores: each query's cell `qFold`. -/
 def l0RowsSts : List (ℕ × ℕ) := [(1, qFold), (2, qFold)]
 
-/-- The point's value in `level0_row`: after the row from `2` and the leaf hash. -/
-def l0X1 (z : ℕ) : ℕ := l0K1 z 2 + l0Oq.chainLen
+/-- The point's value in `level0_row`: after the row from `2`, the padding run and the leaf
+hash. -/
+def l0X1 (z : ℕ) : ℕ := l0K1 z 2 + 5 + l0Oq.chainLen
 
 /-- The first value of `level0_row`'s fold: after the point. -/
 def l0F1 (z : ℕ) : ℕ := l0X1 z + 1
 
-/-- `level0_row`'s atoms on `coefs, query`, before its store: the row from `2`, the leaf hash, the
-point, the fold. -/
+/-- `level0_row`'s atoms on `coefs, query`, before its store: the row from `2`, the padding run,
+the leaf hash, the point, the fold. -/
 def l0RowA (z : ℕ) : List Stmt :=
   let k := l0K1 z 2
   let F := l0F1 z
-  l0PrepT z 2 ⧺ oqLeafT l0Oq (l0Pk z 2) k ⧺
+  l0PrepT z 2 ⧺ oqPadT k ⧺ oqLeafT l0Oq (l0Pk z 2) k (k + 5) ⧺
     [.atom (.load (.n (l0X1 z)) (.n 1) 0)] ⧺
     ((List.range 6).map fun j ↦
       l0LoadsT z 1 F (.n 0) j ⧺ l0HalfT z 1 F (.n (l0X1 z)) 2 j 0).flatten
@@ -180,15 +182,15 @@ def l0RowE (z : ℕ) : List Stmt :=
   let F := l0F1 z
   let e := l0RK z 1 F 6
   [.atom (.load (.n (l0Val z 1 F 0)) (.n 1) qFold),
-    .atom (.copy (.n e) (.n (l0Dig k))), .atom (.copy (.n (e + 1)) (.n (l0Dig k + 1))),
+    .atom (.copy (.n e) (.n (l0Dig (k + 5)))), .atom (.copy (.n (e + 1)) (.n (l0Dig (k + 5) + 1))),
     .ret [.n e, .n (e + 1)]]
 
 /-- **`level0_row`'s body**: its atoms, then its end. -/
 def l0RowT (z : ℕ) : List Stmt := l0RowA z ⧺ l0RowE z
 
-/-- The second row's first value in `level0_rows`: after the first row from `3` and its leaf
-hash. -/
-def l0B1 (z : ℕ) : ℕ := l0K1 z 3 + l0Oq.chainLen
+/-- The second row's first value in `level0_rows`: after the first row from `3`, the padding run
+and its leaf hash. -/
+def l0B1 (z : ℕ) : ℕ := l0K1 z 3 + 5 + l0Oq.chainLen
 
 /-- The first point's value in `level0_rows`, the second's the next: after the second row and its
 leaf hash. -/
@@ -197,14 +199,15 @@ def l0X2 (z : ℕ) : ℕ := l0K1 z (l0B1 z) + l0Oq.chainLen
 /-- The first value of `level0_rows`' fold: after the two points. -/
 def l0F2 (z : ℕ) : ℕ := l0X2 z + 2
 
-/-- `level0_rows`' atoms on `coefs, query0, query1`, before its stores: the first row from `3` and
-its leaf hash, the second row and its leaf hash, the two points, the two folds round by round. -/
+/-- `level0_rows`' atoms on `coefs, query0, query1`, before its stores: the first row from `3`,
+the padding run, its leaf hash, the second row and its leaf hash, the two points, the two folds
+round by round. -/
 def l0RowsA (z : ℕ) : List Stmt :=
   let k := l0K1 z 3
   let b1 := l0B1 z
   let F := l0F2 z
-  l0PrepT z 3 ⧺ oqLeafT l0Oq (l0Pk z 3) k ⧺
-    l0PrepT z b1 ⧺ oqLeafT l0Oq (l0Pk z b1) (l0K1 z b1) ⧺
+  l0PrepT z 3 ⧺ oqPadT k ⧺ oqLeafT l0Oq (l0Pk z 3) k (k + 5) ⧺
+    l0PrepT z b1 ⧺ oqLeafT l0Oq (l0Pk z b1) k (l0K1 z b1) ⧺
     [.atom (.load (.n (l0X2 z)) (.n 1) 0), .atom (.load (.n (l0X2 z + 1)) (.n 2) 0)] ⧺
     ((List.range 6).map fun j ↦
       l0LoadsT z 2 F (.n 0) j ⧺ l0HalfT z 2 F (.n (l0X2 z)) 3 j 0 ⧺
@@ -219,7 +222,7 @@ def l0RowsE (z : ℕ) : List Stmt :=
   let e := l0RK z 2 F 6
   [.atom (.load (.n (l0Val z 2 F 0)) (.n 1) qFold),
     .atom (.load (.n (l0Val z 2 F 1)) (.n 2) qFold),
-    .atom (.copy (.n e) (.n (l0Dig k))), .atom (.copy (.n (e + 1)) (.n (l0Dig k + 1))),
+    .atom (.copy (.n e) (.n (l0Dig (k + 5)))), .atom (.copy (.n (e + 1)) (.n (l0Dig (k + 5) + 1))),
     .atom (.copy (.n (e + 2)) (.n (l0Dig k1))), .atom (.copy (.n (e + 3)) (.n (l0Dig k1 + 1))),
     .ret [.n e, .n (e + 1), .n (e + 2), .n (e + 3)]]
 

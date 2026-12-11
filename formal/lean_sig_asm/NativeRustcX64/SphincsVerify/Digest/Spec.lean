@@ -1,14 +1,14 @@
 module
 
-public import NativeRustcX64.SphincsVerify.Digest.Spill
+public import NativeRustcX64.SphincsVerify.Digest.Index
 
 /-!
 # Region 2, the digest: `DigestSpec` (x86-64)
 
-From `AtHMsg` at `b34` to `AtFors` at `b44`: `H_msg`'s input is built and copied (`build_spec`),
-hashed twice (`clear_spec` to `hash1_spec`), its 7 bytes copied (`tail_spec`), `digest_fields`'
-leaves extracted (`loop_spec`), the index and the leaves' copy (`idx_spec`), the FORS loop's
-registers (`spill_spec`).
+From `AtHMsg` at `b28` to `AtFors` at `b32`: `keccak256::hash` of the `H_msg` input (`hash_step`),
+the alignment (`align_step`), `digest_fields`' leaves (`loop_spec`), then the index's words, the
+copy of the leaves and the FORS loop's registers (`copy_step`). The direction flag, clear at the
+start, is kept by every step (`DfKept`): the `rep movsq` of `b31` runs with it clear.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof
@@ -19,19 +19,17 @@ public section
 
 /-- **Region 2, the digest** (x86-64). -/
 theorem digest_spec [Host] : DigestSpec := by
-  intro r hp hc hpre m hA
-  refine Run.stage r (build_spec r hp hc hpre hA) fun m₁ h₁ ↦
-    Run.stage r (clear_spec r hp hc hpre h₁) fun m₂ h₂ ↦
-    Run.stage r (absorb_spec r hp hc hpre h₂) fun m₃ h₃ ↦
-    Run.stage r (hash0_spec r hp hc hpre h₃) fun m₄ h₄ ↦
-    Run.stage r (one_spec r hp hc hpre h₄) fun m₅ h₅ ↦
-    Run.stage r (hash1_spec r hp hc hpre h₅) fun m₆ h₆ ↦
-    Run.stage r (tail_spec r hp hpre h₆) fun m₇ h₇ ↦ ?_
-  obtain ⟨hK, hbx, h15, hD⟩ := h₇
-  have hS : LoopInv r (hDigest r) 0 m₇ := ⟨by decide, hK, by simpa using h15, by simpa using hbx, hD,
-    fun i hi ↦ absurd hi (by rw [length_leavesBytes]; omega)⟩
-  exact Run.stage r (loop_spec r hp hpre (length_hDigest r) hS) fun m₈ h₈ ↦
-    Run.stage r (idx_spec r hp hc hpre h₈) fun m₉ h₉ ↦ spill_spec r hp hpre h₉
+  intro r hp hc hdfk hpre m ⟨hA, hdf⟩
+  have pre : Eventually (step1 Host.exe)
+      (fun st ↦ st.pc = r.pc b31Offset ∧ AfterLoop r (hdigest r) st.data) ⟨m, r.pc b28Offset⟩ :=
+    Run.stage r (hash_step r hp hc hpre hA) fun m₁ h₁ ↦
+      Run.stage r (align_step r hp hpre h₁) fun m₂ h₂ ↦
+        loop_spec r hp hpre (length_hdigest r) h₂
+  refine eventually_trans _ _ _ _ (Eventually.dfKept hdfk pre) fun st ⟨⟨hpc, hL⟩, hdf'⟩ ↦ ?_
+  obtain ⟨m₃, pc₃⟩ := st
+  simp only at hpc hdf'
+  subst hpc
+  exact copy_step r hp hpre hdfk hL (hdf'.trans hdf)
 
 end
 

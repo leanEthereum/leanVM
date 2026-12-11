@@ -517,7 +517,7 @@ theorem lr_relAtIn_pure_uniform {S : List FnId} (hS : coreProgram.PureIn S) {g :
   have hsupp := Main.restrict_supp' rd1 (RegionL Lk)
   obtain ⟨n, hn⟩ := relAtIn_uniform_pure (fs := fs) (cert := cert) coreProgram_fresh hS hg
     (Main.relIn_of_rel_supp coreProgram_wf hsupp (h rd1 hl1 h1))
-  refine ⟨n, fun fp rd hl hL ↦ hn fp rd (LowDef.table_eq hl hl1 :) (fun i hi ↦ ?_) (fun A hA ↦ ?_)⟩
+  refine ⟨n, fun fp rd hl hL ↦ hn fp rd (fun i hi ↦ ?_) (fun A hA ↦ ?_)⟩
   · rw [Main.memL_agree hL h1 i hi, Main.restrict_of ⟨i, rfl, hi⟩]
   · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
     obtain ⟨i, rfl, hi⟩ := hsupp _ _ hv

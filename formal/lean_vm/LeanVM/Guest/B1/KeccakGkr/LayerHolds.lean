@@ -32,14 +32,14 @@ theorem find_layer265 : coreProgram.find? fn_idx% «keccak_layer__L0» = some fn
 theorem keccak_layer_holds_of (rd : Reader) (hgr : GcSoundOn rd 3) : keccak_layer_Spec rd := by
   intro first hf args rets h
   interval_cases first
-  · exact layer_sound (first := 0) (by decide) (weightOk_zero _) find_layer265 layer_body265 rfl rd
-      hgr args rets h
-  · exact layer_sound (first := 1) (by decide) (weightOk_one _) find_layer264 layer_body264 rfl rd
-      hgr args rets h
+  · exact layer_sound (first := 0) (by decide) (weightOk_zero _) find_layer265 layer_body265 rfl
+      rd hgr args rets h
+  · exact layer_sound (first := 1) (by decide) (weightOk_one _) find_layer264 layer_body264 rfl
+      rd hgr args rets h
 
 /-- **`keccak_layer`**: its two specializations are sound on a reader of a memory image. -/
 theorem keccak_layer_holds {κ : ℕ} (hκ : κ ≤ 32) (hκ' : winTabBits ≤ κ) (L : MemoryImage κ)
-    {rd : Reader} (hrd : rd.read = L.read) : keccak_layer_Spec rd :=
+    {rd : Reader} (hrd : rd = L.read) : keccak_layer_Spec rd :=
   keccak_layer_holds_of rd (gcSoundOn_image hκ (le_trans (by decide) hκ') L hrd (by decide))
 
 end

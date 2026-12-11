@@ -67,51 +67,36 @@ theorem le18_truncate_keccakHash (input : HashInput) :
   rw [keccakHash, Id.run_map]
   exact le18_truncateHash (digestBytes (keccak256 input)) (by simp [digestBytes, wordBytes])
 
-/-- `BE` is the reversed `LE`. -/
-theorem bigEndianBytes_eq_reverse (n : Nat) (v : BitVec (8 * n)) :
-    bigEndianBytes n v = (littleEndianBytes n v).reverse := by
-  apply List.ext_getElem (by simp [bigEndianBytes, littleEndianBytes])
-  intro i h1 h2
-  simp only [bigEndianBytes, littleEndianBytes, List.getElem_reverse, List.getElem_ofFn,
-    List.length_ofFn]
-
 /-- **`u32::to_be_bytes` is `BE_32`.** -/
-theorem be32_eq (x : UInt32) {n : Nat} (hx : x.toNat = n) :
-    be32 x = bigEndianBytes 4 (BitVec.ofNat 32 n) := by
+theorem be32_eq (x : UInt32) {n : Nat} (hx : x.toNat = n) : be32 x = HashSig.bigEndian 4 n := by
   subst hx
-  rw [bigEndianBytes_eq_reverse, be32, u32Bytes, littleEndianBytes_eq_leBytes, BitVec.toNat_ofNat,
-    Nat.mod_eq_of_lt x.toNat_lt]
+  rw [be32, u32Bytes, leBytes, HashSig.bigEndian, List.map_reverse]
 
-/-- **`adrs` is `addressBytes`** of the fields as numbers. -/
+/-- **`adrs` is the statement's `address`** at layer and tree `0`, of the fields as numbers. -/
 theorem address_eq (typ : UInt8) (k w2 w3 : UInt32) {t kn n2 n3 : Nat} (ht : typ.toNat = t)
     (hk : k.toNat = kn) (h2 : w2.toNat = n2) (h3 : w3.toNat = n3) :
-    adrs typ k w2 w3 = addressBytes (addressFields t kn n2 n3) := by
-  have hty : bigEndianBytes 1 (BitVec.ofNat 8 t) = [typ] := by
+    adrs typ k w2 w3 = HashSig.address 0 0 t kn n2 n3 := by
+  have hty : HashSig.bigEndian 1 t = [typ] := by
     subst ht
-    rw [bigEndianBytes, List.ofFn_succ, List.ofFn_zero]
-    congr 1
-    apply UInt8.toNat_inj.mp
-    simp
-  rw [adrs, addressBytes, addressFields, be32_eq k hk, be32_eq w2 h2, be32_eq w3 h3]
-  dsimp only
-  rw [hty]
+    simp [HashSig.bigEndian]
+  rw [adrs, HashSig.address, be32_eq k hk, be32_eq w2 h2, be32_eq w3 h3, hty]
   rfl
 
-/-- **`th` is the statement's `Th`** on the parameter's bytes, at the address `a` holds. -/
-theorem th_eq (P : PublicParameter) (a : List UInt8) (A : AddressFields) (payload : HashInput)
-    (ha : a = addressBytes A) :
+/-- **`th` is the statement's `Th`** on the parameter's bytes. -/
+theorem th_eq (P : PublicParameter) (a payload : HashInput) :
     th (littleEndianBytes 18 P) a payload =
-      le18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A payload)) := by
-  rw [LeanXmss.th, Id.run_bind, Id.run_pure, le18_truncate_keccakHash, th, ha]
+      le18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P a payload)) := by
+  rw [LeanXmss.th, Id.run_bind, Id.run_pure, le18_truncate_keccakHash, th]
   rfl
 
 /-- `th` at the address of the numbers `t`, `kn`, `n2`, `n3`. -/
 theorem th_adrs (P : PublicParameter) (typ : UInt8) (k w2 w3 : UInt32) (payload : HashInput)
     {t kn n2 n3 : Nat} (ht : typ.toNat = t) (hk : k.toNat = kn) (h2 : w2.toNat = n2)
     (h3 : w3.toNat = n3) :
-    th (littleEndianBytes 18 P) (adrs typ k w2 w3) payload =
-      le18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P (addressFields t kn n2 n3) payload)) :=
-  th_eq P _ _ payload (address_eq typ k w2 w3 ht hk h2 h3)
+    th (littleEndianBytes 18 P) (adrs typ k w2 w3) payload = le18 (Id.run
+      (LeanXmss.th (m := Id) keccakF1600 P (HashSig.address 0 0 t kn n2 n3) payload)) := by
+  rw [address_eq typ k w2 w3 ht hk h2 h3]
+  exact th_eq P _ payload
 
 /-- **`th` through the `Hasher`**: new, updated with `P`, the address and the payload,
 finalized, truncated. -/

@@ -92,15 +92,15 @@ structure FinCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ
   tail : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r
 
 /-- **The final level and the closing rounds, soundly**, from the Spec's sponge `S` the carried
-token names. -/
-theorem osLevelLast_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {V : FrameMap}
+pointer names. -/
+theorem osLevelLast_sound {V : FrameMap}
     (hU : UnfoldsV rd C V)
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN lvl : ℕ} {lv : OsLv} {level : Whir.Level}
     (hF : FinFacts c logN lvl lv level) (hcal : FinCalls rd C σ c lvl lv)
     {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
     {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
-    (ht : rd.TokenOf (σ (.n st.tok)) S)
+    (ht : SpOf rd σ st S)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1)
     (hokT : AllOk C rd σ (osTail c (osLevel c lvl lv st).2).1) (lane : ℕ) :
     ∃ (xs gs fold T : List E) (S' : KeccakState),
@@ -116,7 +116,7 @@ theorem osLevelLast_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {
           σ (.n (osTail c (osLevel c lvl lv st).2).2.1.claim) +
             T.prod * (gs.prod * recsDeficit recs ws.alphas)⟩
         ⟨S', []⟩ R ∧
-      rd.TokenOf (σ (.n (osTail c (osLevel c lvl lv st).2).2.1.tok)) S' ∧
+      SpOf rd σ (osTail c (osLevel c lvl lv st).2).2.1 S' ∧
       ReadsAt rd (σ (.n (osFmsg c))) fold ∧
       ReadsAt rd (σ (.n (osTail c (osLevel c lvl lv st).2).2.2)) T ∧
       (∀ j < lv.folds, LoadHolds rd (σ (.n (osFch c))) (lv.foldsOff + j) gs[j]!) ∧
@@ -155,15 +155,15 @@ theorem osLevelLast_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {
   obtain ⟨⟨⟨⟨⟨⟨hoR, hoF⟩, hoM⟩, hoG⟩, hoS⟩, hoH⟩, hoQ⟩ := hok
   set D := recsDeficit recs ws.alphas with hD
   -- the rates
-  obtain ⟨hrv, hlpv⟩ := osRates_sound hcal.rate hoR
+  obtain ⟨hrv, hlpv, hrpd⟩ := osRates_sound hcal.rate hoR
   have hpo : lv.posOff < u128Bound := hF.posOff
-  obtain ⟨_, _, _, _, hfe⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds rt.2
+  obtain ⟨_, _, _, _, _, _, hfe⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds rt.2
   have hflp : f.2.lp = rt.2.lp := by rw [hfe]
   have hfrts : f.2.rts = rt.2.rts := by rw [hfe]
   -- the folds
-  obtain ⟨xs0, gs, rounds, S0, hx0, hgl, hrl, hrd0, hrun0, ht0, hcur0, hm0, hco0, -, lg, lc⟩ :=
-    osRounds_sound hfr hrows hcal.gc hwt hin.padz lv.folds lv.foldsOff rt.2 ws D S
-      (show rd.TokenOf (σ (.n st.tok)) S from ht) hin.claim hoF
+  obtain ⟨xs0, gs, rounds, S0, hx0, hgl, hrl, hrd0, hrun0, ht0, -, hcur0, hm0, hco0, -, lg, lc⟩ :=
+    osRounds_sound hcal.gc hwt lv.folds lv.foldsOff rt.2 ws D S
+      (osPad_some hin.pad hrpd) ht hin.claim hoF
   replace hcur0 : f.2.cur σ = st.cur σ * gen ^ (5 * lv.folds) := hcur0
   replace hrd0 : ReadsAt rd (st.cur σ) xs0 := hrd0
   have hmF : MatsOk σ f.2.mats := by rw [hm0]; exact hin.mats
@@ -173,7 +173,7 @@ theorem osLevelLast_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {
     show st.co + 5 * lv.folds < u128Bound
     omega
   -- the final lane
-  obtain ⟨fold, nn, hM⟩ := osFinalMsg_sound hfr hrows ht0 hcal.fmsg hmF hcoF hoM
+  obtain ⟨fold, nn, hM⟩ := osFinalMsg_sound ht0 hcal.fmsg hmF hcoF hoM
   set F0 : Fs := ⟨S0, []⟩ with hF0
   set G := F0.absorbAll fold dsObserve with hG
   set S' := G.nonceState nn with hS'
@@ -185,16 +185,16 @@ theorem osLevelLast_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {
   -- the positions, the normalized lane
   have hsq5 := hF.sq5
   have hsqv : σ (.n ((gr.2.rts.getLast?.getD []).getD 1 0)) = gen ^ lv.squeezes := by
-    have e : gr.2.rts = st.rts ++ [[st.k + 1 + 2 * 0 + 1, st.k + 1 + 2 * 1 + 1,
-        st.k + 1 + 2 * 2 + 1, st.k + 1 + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
+    have e : gr.2.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
+        osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
     rw [e, List.getLast?_append, List.getLast?_singleton, Option.some_or]
     have := hrv 1 (by decide)
     simp only [Option.getD_some, List.getD_cons_succ, List.getD_cons_zero]
     rw [this]
     exact gw_eq (by simp [osRateVals]; unfold u128Bound at *; omega)
-  have hSq := osPositions_sound hfr hrows hcal.lp hcal.rate hwt
+  have hSq := osPositions_sound hcal.lp hcal.rate hwt
     (st := gr.2) (by rw [show gr.2.lp = rt.2.lp from hflp, hlpv, gw_eq hpo]) hsqv
-    (S := S') (show rd.TokenOf (σ (.n m.2.tok)) S' from hM.tok) (w0 := challengeOf S')
+    (S := S') (show SpOf rd σ m.2 S' from hM.sp) (w0 := challengeOf S')
     (show σ (.n m.2.word0) = challengeOf S' from hM.word0) hoS
   obtain ⟨hhs, hhse⟩ := osHsFinal_sound hoH
   have hmh : MatsOk σ h.2.mats := by rw [hhse, hSq.mats]; exact hM.mats
@@ -204,7 +204,7 @@ theorem osLevelLast_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {
       (by rw [show h.2.lp = rt.2.lp from hflp, hlpv, gw_eq hpo]) hoQ
   set A := osQArgs σ c lvl lv h.2 with hA
   set Vq := V (osQueriesName c lvl lv) A ((osQCallOf c lvl lv h.2).2.map σ) with hVq
-  have eq_q : q.2.tok = sq.2.tok ∧ q.2.cb = sq.2.cb ∧ q.2.co = sq.2.co ∧ q.2.claim = f.2.claim := by
+  have eq_q : q.2.sp = sq.2.sp ∧ q.2.cb = sq.2.cb ∧ q.2.co = sq.2.co ∧ q.2.claim = f.2.claim := by
     rw [hqe, hhse]
     exact ⟨rfl, rfl, rfl, by rw [hSq.claim]; rfl⟩
   obtain ⟨eqtok, eqcb, eqco, eqcl⟩ := eq_q
@@ -291,12 +291,14 @@ theorem osLevelLast_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {
       (by simp [hsv]) hhsv
   -- the closing rounds
   set F3 : Fs := ((⟨S', []⟩ : Fs).squeezeN (sqCount P lv.queries - 1)).2 with hF3
-  have htq : rd.TokenOf (σ (.n q.2.tok)) F3.state := by
-    have := hSq.tok; rw [hF.sq] at this; rw [eqtok]; exact this
+  have htq : SpOf rd σ q.2 F3.state := by
+    have := hSq.sp; rw [hF.sq] at this
+    have er : q.2.run = sq.2.run := by rw [hqe, hhse]
+    unfold SpOf; rw [eqtok, er]; exact this
   have hcoq : q.2.co < u128Bound := by
     rw [eqco, hSq.co, show gr.2.co = m.2.co from rfl, hM.co]; unfold u128Bound; positivity
   obtain ⟨pairs, hpl, hrdT, htT, hclT, hT, hTl⟩ :=
-    osTail_sound (c := c) hfr hrows hcal.tail htq hcoq hokT
+    osTail_sound (c := c) hcal.tail htq hcoq hokT
   -- the Spec's level
   have hlead : ∀ o ∈ os, o.leaf.take (lvWidth lvl lv - row) =
       List.replicate (lvWidth lvl lv - row) 0 :=
@@ -320,8 +322,8 @@ theorem osLevelLast_sound (hfr : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {
   rw [hmu] at hrun1
   have hws1c : ws1.claim = σ (.n f.2.claim) + gs.prod * D := rfl
   rw [hws1c, tadd1, tadd2, tadd3] at hrun1
-  have hrts' : (osTail c q.2).2.1.rts = st.rts ++ [[st.k + 1 + 2 * 0 + 1, st.k + 1 + 2 * 1 + 1,
-      st.k + 1 + 2 * 2 + 1, st.k + 1 + 2 * 3 + 1]] :=
+  have hrts' : (osTail c q.2).2.1.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
+      osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] :=
     ((osTail_rts c q.2).trans (hqrts.trans hfrts)).trans (osRates_rts c lvl st)
   refine ⟨xs0 ++ (fold ++ [nn] ++ tailWords pairs), gs, fold, T,
     (tailRun pairs F3.state (σ (.n f.2.claim))).2.2, ?_, ?_, hgl, hfl, ?_,

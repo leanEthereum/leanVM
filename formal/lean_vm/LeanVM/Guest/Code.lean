@@ -31,9 +31,10 @@ functions out as a `Program`, padding with `SET fp[0] = 0` as the compiler does
 `0` (`consecutive`, decided once per program), `assemble_fetch` gives the instruction at every pc
 of every function, by a proof that evaluates nothing but the one instruction asked for.
 
-A `KECCAK`'s nine message cells are at the offsets `keccakMsgs` (`m0..m5`, `run`, `run + 1`, `b8`)
-and the cells it writes at `out + k` (`k < 3`); `keccakMessageOffset_gpow` and
-`keccakOutOffset_gpow` turn the instruction's addresses into these offsets.
+A `KECCAK`'s seventeen read cells are at the offsets `keccakIns` (`m0..m3`, the run from `tail`,
+`b8`, the runs from `cap`, `x0` and `x1`) and the cells of its output run at `keccakOuts` (`out + k`,
+`k` below `keccakOutCount`); `keccakInputCellOffset_gpow` and `keccakOutOffset_gpow` turn the instruction's
+addresses into these offsets.
 -/
 
 namespace LeanVM.Guest
@@ -44,16 +45,20 @@ open LeanVM.Parameters LeanVM.Semantics
 
 /-! ## Instructions -/
 
-/-- The frame offset of message cell `c < 9` of `OffsetInstruction.keccak m0 … m5 run b8 …`:
-`m0, …, m5`, then `run`, `run + 1`, then `b8` (`keccakMessageOffset` in offset form,
-`keccakMessageOffset_gpow`). -/
-def keccakMsgOff (m0 m1 m2 m3 m4 m5 run b8 c : ℕ) : ℕ :=
+/-- The frame offset of read cell `c < 17` of `OffsetInstruction.keccak m0 m1 m2 m3 tail b8 cap _ x0 x1`:
+`m0, …, m3`, then `tail + k` (`k < 4`), `b8`, then `cap + k` (`k < 4`), then `x0 + k` and `x1 + k`
+(`k < 2`) (`keccakInputCellOffset` in offset form, `keccakInputCellOffset_gpow`). -/
+def keccakInOff (m0 m1 m2 m3 tail b8 cap x0 x1 c : ℕ) : ℕ :=
   if c = 0 then m0 else if c = 1 then m1 else if c = 2 then m2 else if c = 3 then m3
-  else if c = 4 then m4 else if c = 5 then m5 else if c < 8 then run + (c - 6) else b8
+  else if c < 8 then tail + (c - 4) else if c = 8 then b8 else if c < 13 then cap + (c - 9)
+  else if c < 15 then x0 + (c - 13) else x1 + (c - 15)
 
-/-- The frame offsets of the nine message cells a `KECCAK` reads, in order. -/
-def keccakMsgs (m0 m1 m2 m3 m4 m5 run b8 : ℕ) : List ℕ :=
-  (List.range 9).map (keccakMsgOff m0 m1 m2 m3 m4 m5 run b8)
+/-- The frame offsets of the seventeen cells a `KECCAK` reads, in order. -/
+def keccakIns (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) : List ℕ :=
+  (List.range 17).map (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1)
+
+/-- The frame offsets of the `n` cells of a `KECCAK`'s output run, `out + k` (`k < n`). -/
+def keccakOuts (out n : ℕ) : List ℕ := (List.range n).map (out + ·)
 
 /-- Whether an instruction is a `JUMP`, the one that may not fall through. -/
 def OffsetInstruction.isJump : OffsetInstruction → Bool
@@ -84,27 +89,38 @@ def consecutive : ℕ → List CompiledFunction → ℕ → Bool
 
 /-! ## Lemmas -/
 
-/-- `KECCAK`'s message offsets in offset form: message cell `c` of the instruction
-`toLeanIsaInstruction` gives is at the frame offset `keccakMsgOff … c`. -/
-theorem keccakMessageOffset_gpow (m0 m1 m2 m3 m4 m5 run b8 : ℕ) (c : Fin 9) :
-    keccakMessageOffset #v[addressOfIndex m0, addressOfIndex m1, addressOfIndex m2,
-        addressOfIndex m3, addressOfIndex m4, addressOfIndex m5] (addressOfIndex run)
-        (addressOfIndex b8) c =
-      addressOfIndex (keccakMsgOff m0 m1 m2 m3 m4 m5 run b8 c.val) := by
-  fin_cases c <;> simp [keccakMessageOffset, keccakMsgOff, addressOfIndex, ← pow_succ']
+/-- `KECCAK`'s read offsets in offset form: read cell `c` of the instruction
+`toLeanIsaInstruction` gives is at the frame offset `keccakInOff … c`. -/
+theorem keccakInputCellOffset_gpow (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) (c : Fin 17) :
+    keccakInputCellOffset
+        (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
+        (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap)
+        (pair (addressOfIndex x0) (addressOfIndex x1)) c =
+      addressOfIndex (keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c.val) := by
+  fin_cases c <;> simp [keccakInputCellOffset, quad, pair, keccakInOff, addressOfIndex, ← pow_succ',
+    ← pow_add, Nat.add_comm]
 
 /-- `KECCAK`'s write offsets in offset form: written cell `k` is at `out + k`. -/
 theorem keccakOutOffset_gpow (out k : ℕ) : g ^ k * addressOfIndex out = addressOfIndex (out +
     k) := by
   simp [addressOfIndex, ← pow_add, Nat.add_comm]
 
-theorem keccakMsgs_eq (m0 m1 m2 m3 m4 m5 run b8 : ℕ) :
-    keccakMsgs m0 m1 m2 m3 m4 m5 run b8 = [m0, m1, m2, m3, m4, m5, run, run + 1, b8] := by
-  simp [keccakMsgs, keccakMsgOff, List.range_succ]
+theorem keccakIns_eq (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) :
+    keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 =
+      [m0, m1, m2, m3, tail, tail + 1, tail + 2, tail + 3, b8, cap, cap + 1, cap + 2, cap + 3,
+        x0, x0 + 1, x1, x1 + 1] := by
+  simp [keccakIns, keccakInOff, List.range_succ]
 
-theorem keccakMsgs_getD (m0 m1 m2 m3 m4 m5 run b8 : ℕ) {c : ℕ} (hc : c < 9) :
-    (keccakMsgs m0 m1 m2 m3 m4 m5 run b8).getD c 0 = keccakMsgOff m0 m1 m2 m3 m4 m5 run b8 c := by
-  simp [keccakMsgs, hc]
+theorem keccakIns_getD (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) {c : ℕ} (hc : c < 17) :
+    (keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).getD c 0 =
+      keccakInOff m0 m1 m2 m3 tail b8 cap x0 x1 c := by
+  simp [keccakIns, hc]
+
+theorem keccakOuts_getD (out n : ℕ) {k : ℕ} (hk : k < n) : (keccakOuts out n).getD k 0 = out + k := by
+  simp [keccakOuts, hk]
+
+theorem keccakOuts_length (out n : ℕ) : (keccakOuts out n).length = n := by
+  simp [keccakOuts]
 
 /-- Instruction `i` of code in chunks of `chunkLength`, the padding past the end:
 `CompiledFunction.instructionAt` at any chunk length. -/

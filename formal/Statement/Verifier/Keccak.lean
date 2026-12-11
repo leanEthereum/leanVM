@@ -11,7 +11,7 @@ the bits of one state per segment, the weight of bit `j` of instance `i` of pack
 consecutive steps) in segment `m` being `eq(point, (y, m)) · weights[j] · mu[i]`; each layer turns
 a claim on the states after a round into one on the states before it. The claim on the output
 weighs its bits; the VM's weighs its words (`outputWords`, `Layout.lean`): the `25` lanes, the
-piece of its bytes `16` and `17` that `KECCAK`'s truncated output writes, then the value windows.
+piece of its bytes `16` and `17`, then the value windows a placed write writes.
 -/
 
 @[expose] public section
@@ -181,17 +181,14 @@ def keccakFirstClaim (inst segment : List E) (output : List E × E) (committed :
   ⟨committed + (eqKernel segment).getD (keccakSegments - 1) 0 * output.2, eqKernel (inst.take 4),
     inst.drop 4 ++ segment, output.1⟩
 
-/-- **The reduction**: a claim on every segment's output at `inst`, `keccakDepth` layers down to
-the committed states, then one opening of them. Of the two segments (`keccakSegments`), the
-last's output is the permutation's, `output.1` weighing its bits (bit `j` is bit `j % 64` of lane
-`j / 64`) and `output.2` claiming the weighted sum at `inst`; the first's is committed, its part
-`committed` sent after the segment's challenge. `inputs.1` weighs the input words (`inputWords`)
-and `inputs.2` claims their weighted sum at `inst`. Three claims on `q_keccak`, the inputs' the
-layers leave and at `inst` the committed outputs' and the input words', batched by the powers of
-`gamma`: one sumcheck over the step then the slot, then the `64` slices there. It returns the
-opening's point and its slices (for ring switching). The shift sumcheck's point and claims always
-have the shape the reduction needs, the `KECCAK` table's log-height at least `keccakMinStepsLog`,
-so the shape is not checked. -/
+/-- **The reduction**: a claim on every segment's output at `inst`, `keccakDepth` layers down to the
+committed states, then one opening of them. Of the two segments (`keccakSegments`), the last's
+output is the permutation's, `output.1` weighing its bits (bit `j` is bit `j % 64` of lane `j / 64`)
+and `output.2` claiming the weighted sum at `inst`; the first's is committed, its part `committed`.
+`inputs.1` weighs the input words (`inputWords`) and `inputs.2` claims their weighted sum at `inst`.
+It returns the opening's point and its slices (for ring switching). The `KECCAK` table's point and
+claims (`keccakClaims`) always have the shape the reduction needs, the table's log-height at least
+`keccakMinStepsLog`, so the shape is not checked. -/
 def verifyKeccak (logSteps : Nat) (inst : List E) (output inputs : List E × E) :
     VerifierProgram (List E × List E) := do
   let packBits := logSteps - 4

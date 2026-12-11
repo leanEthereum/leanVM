@@ -25,8 +25,7 @@ not part of the statement:
 * `haltingRun`: the run of a memory image for the least number of steps after which it is in the
   final state (`Nat.find`); `haltingRunC` is the extractor's capped search with fresh indices,
   equal to it when the cap is large enough (`Halting.haltingRunC_eq_haltingRun`);
-* `stepC`, `runC`, `candidateExecution`: the step, run and a stack's execution with indices
-  built per call (`step`, `run` for `κ < 64`).
+* `candidateExecution`: a stack's execution with indices built per call.
 -/
 
 namespace LeanVM.Extraction
@@ -108,28 +107,14 @@ open Classical in
 /-- The execution of `prog` on a memory image: the image, run from the initial state
 `(pcInitial, fpInitial)` for the least number of steps after which it halts in the final state
 `(pcFinal, fpFinal)`; `none` if it never does. -/
-noncomputable def haltingRun (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryImage κ)
-    (rows : List (Registers K × Vector UInt8 18)) : Option (Execution prog) :=
+noncomputable def haltingRun (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryImage κ) : Option (Execution prog) :=
   if h : ∃ n, Semantics.run prog image n Registers.initial = some (Registers.final prog) then
-    some ⟨κ, image, Nat.find h, rows⟩
+    some ⟨κ, image, Nat.find h⟩
   else none
 
-/-- One step, computably: `stepIn` with fresh indices. It is `step` when `κ < 64`. -/
-def stepC (prog : LeanIsaProgram) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) : Option
-    (Registers K) :=
-  stepIn (powIndex κ) (powIndex prog.logSize) prog L r
-
-/-- `n` steps from `r`, halting in the final state, computably: `run` with `stepC`. It is `run`
-when `κ < 64`. -/
-def runC {κ : ℕ} (prog : LeanIsaProgram) (L : MemoryImage κ) : ℕ → Registers K → Option
-    (Registers K)
-  | 0, r => some r
-  | n + 1, r => if r = Registers.final prog then none else stepC prog L r >>= runC prog L n
-
 /-- **The capped halting run**, with the indices built per search. -/
-def haltingRunC (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryImage κ) (cap : ℕ)
-    (rows : List (Registers K × Vector UInt8 18)) : Option (Execution prog) :=
-  haltingRunIn (powIndex κ) (powIndex prog.logSize) prog image cap rows
+def haltingRunC (prog : LeanIsaProgram) {κ : ℕ} (image : MemoryImage κ) (cap : ℕ) : Option (Execution prog) :=
+  haltingRunIn (powIndex κ) (powIndex prog.logSize) prog image cap
 
 /-- **The execution of a candidate**, with the indices built per call. -/
 def candidateExecution (prog : LeanIsaProgram) (input : PublicInput) (layout : Layout) {μ : ℕ}

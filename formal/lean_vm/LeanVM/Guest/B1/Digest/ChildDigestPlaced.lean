@@ -334,8 +334,7 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
         · exact ⟨e1, e2, trivial⟩
     · by_cases h0 : n = 0 <;> simp [ccKids, kidsBoundL, h0]
   intro fp outs ho rd hlow _ hLin hKF
-  have hf := hlow.free_eq
-  have hlow20 : ∀ i < 2 ^ 20, (rd (addressOfIndex i)).isSome := fun i hi => hlow.low i (by
+  have hlow20 : ∀ i < 2 ^ 20, (rd (addressOfIndex i)).isSome := fun i hi => hlow i (by
     have : (2 : ℕ) ^ 20 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) (by omega)
     omega)
   -- the names' words, by branch
@@ -345,8 +344,9 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
         (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])) := by
     by_cases h0 : n = 0
     · obtain ⟨f, hf'⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CcdName.run j)) (msg := [])
-        (out := [.v .d0, .v .d1]) rfl (HashR.free hf [] [d0, d1]) (by simp)
-      exact ⟨f, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl rfl fun _ => rfl⟩
+        (out := [.v .d0, .v .d1]) rfl (HashR.honest [] (m := 2) (.inr rfl))
+      exact ⟨f, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
+        (by simp only [List.map_cons, List.map_nil, Tm.eval, ccRho]; rw [hd h0]; rfl) fun _ => rfl⟩
     · exact ⟨fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩
   set ρ := ccRho (gen ^ eP) (gen ^ rg) base (gen ^ L) (gen ^ n) b g r (ccHint mono) d0 d1 run with hρ
   obtain ⟨s0, s1, s2, s3, s4, sC, s5, s6, s7, sm, sC2, r1, r1', r2, r2'⟩ := ccσ ρ
@@ -485,17 +485,17 @@ theorem cc_empty {n : ℕ} {cells : List E} {d0 d1 : E} (hl : cells.length = cla
 
 /-- **`child_claim_list_digest` is complete on the walk by hinted indices.** -/
 theorem childDigestAny_ok (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestAny fs cert := by
-  intro κ Lin eP rg L n base o cells SB hκ hn hl hL hmem hR2 hR3 hLS d0 d1 hd
+  intro κ Lin eP rg L n base o cells SB hκ hn hl hcan hL hmem hR2 hR3 hLS d0 d1 hd
   exact cc_completeAt false hκ hn hLS d0 d1 (cc_empty hl hd)
-    (fun h0 => completeAtDTBR_lowMono (child_claim_list_any_completeAtTB fs cert (Nat.pos_of_ne_zero h0) hn hL hmem
-      hR2 hR3 d0 d1) hκ)
+    (fun h0 => completeAtDTBR_lowMono (child_claim_list_any_completeAtTB fs cert (Nat.pos_of_ne_zero h0) hn hL hl hcan hmem
+      hR2 hR3 hd) hκ)
 
 /-- **`child_claim_list_digest` is complete on the gap walk.** -/
 theorem childDigestMono_ok (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestMono fs cert := by
-  intro κ Lin eP rg L n base o cells SB hκ hn hl hL hinc hend hmem hR2 hR3 hLS d0 d1 hd
+  intro κ Lin eP rg L n base o cells SB hκ hn hl hcan hL hinc hend hmem hR2 hR3 hLS d0 d1 hd
   exact cc_completeAt true hκ hn hLS d0 d1 (cc_empty hl hd)
-    (fun h0 => completeAtDTBR_lowMono (child_claim_list_mono_completeAtTB fs cert (Nat.pos_of_ne_zero h0) hn hL hmem
-      hinc hend hR2 hR3 d0 d1) hκ)
+    (fun h0 => completeAtDTBR_lowMono (child_claim_list_mono_completeAtTB fs cert hn hL hl hcan hmem hinc hend hR2 hR3
+      hd) hκ)
 
 end
 end LeanVM.Guest.B1.Digest

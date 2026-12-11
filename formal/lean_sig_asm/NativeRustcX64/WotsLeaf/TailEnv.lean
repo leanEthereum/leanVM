@@ -3,10 +3,10 @@ module
 public import NativeRustcX64.WotsLeaf.TailExec
 
 /-!
-# The environments of `b3`, `b4` and `b39` (x86-64)
+# The environments of `b3`, `b4` and `b38` (x86-64)
 
 `digS` in the seven-region environment (`match_tail`); the frame's invariant after a block of it
-(`Frame.of_enc_match`, `bytesAt_kept_enc`); `b39`'s environment, the frame, the slots and the
+(`Frame.of_enc_match`, `bytesAt_kept_enc`); `b38`'s environment, the frame, the slots and the
 output (`noneRegs`, `none_wf`, `match_none`).
 -/
 
@@ -24,7 +24,7 @@ variable (r : Run) [Labels]
 environment whose writes (`frameWrites`) are in the frame below the saved registers. -/
 theorem written_area_enc (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec 64} {ret : BitVec 64}
     {S : SState} (hw : frameWrites S = true) :
-    ∀ p, Sym.Written (r.encEnv m vars ret) S p → r.StackArea p ∧ ¬InRange (r.off 3640) 48 p := by
+    ∀ p, Sym.Written (r.encEnv m vars ret) S p → r.StackArea p ∧ ¬InRange (r.off 2024) 48 p := by
   have hb := r.base_toNat hpre
   rintro p ⟨w, hwm, b, sz, hr, h1, h2⟩
   simp only [frameWrites, List.all_eq_true, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
@@ -32,13 +32,13 @@ theorem written_area_enc (hpre : r.Pre) {m : MachineData} {vars : Nat → BitVec
   rcases hw w hwm with ⟨hw0, hwn⟩ | ⟨hw1, hwn⟩
   · rw [hw0] at hr
     cases hr
-    exact r.inRange_off hpre (a := 0) (n := 3640) (by decide) (by
+    exact r.inRange_off hpre (a := 0) (n := 2024) (by decide) (by
       rw [show r.off 0 = r.base by simp [off], Sym.inRange_iff (by omega)]
       omega)
   · rw [hw1] at hr
     cases hr
     have hlo : (r.base - 16#64).toNat = r.base.toNat - 16 := toNat_sub_ofNat (by omega)
-    have hs := r.off_toNat hpre (a := 3640) (by decide)
+    have hs := r.off_toNat hpre (a := 2024) (by decide)
     rw [hlo] at h1 h2
     rw [r.stackArea_iff hpre, Sym.inRange_iff (by rw [hs]; omega), hs]
     omega
@@ -56,7 +56,7 @@ theorem Frame.of_enc_match (hpre : r.Pre) {m m' : MachineData} (hF : r.Frame m)
 theorem bytesAt_kept_enc (hpre : r.Pre) {m m' : MachineData} {vars : Nat → BitVec 64}
     {ret : BitVec 64} {S : SState} (hm : Sym.Match (r.encEnv m vars ret) S m')
     (hwf : (r.encEnv m vars ret).WF) {o : Nat} {bs : List UInt8}
-    (ho : o + bs.length ≤ 3688) (h : BytesAt m.dmem (r.off o) bs)
+    (ho : o + bs.length ≤ 2072) (h : BytesAt m.dmem (r.off o) bs)
     (hn : noWriteIn S o bs.length = true) : BytesAt m'.dmem (r.off o) bs := by
   have hb := r.base_toNat hpre
   have hoff := r.off_toNat hpre (a := o) (by omega)
@@ -75,9 +75,9 @@ theorem bytesAt_kept_enc (hpre : r.Pre) {m m' : MachineData} {vars : Nat → Bit
     rw [hlo] at h1 h2
     omega
 
-/-- **`digS` describes a state of the frame** whose word at `112` is the key's address. -/
+/-- **`digS` describes a state of the frame** whose word at `80` is the key's address. -/
 theorem match_tail (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
-    (hk : r.WordAt m 112 (UInt64.ofBitVec r.keyPtr)) (vars : Nat → BitVec 64) (ret : BitVec 64) :
+    (hk : r.WordAt m 80 (UInt64.ofBitVec r.keyPtr)) (vars : Nat → BitVec 64) (ret : BitVec 64) :
     Sym.Match (r.encEnv m vars ret) digS m := by
   apply Sym.Match.withKnownBytes
   · apply Sym.Match.withKnownBytes
@@ -95,9 +95,9 @@ theorem match_tail (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
           bv_omega
         · simp [Sym.eval, Sym.Env.base, gotAddr]
         · simp [Sym.eval, Sym.Env.base, gotAddr]
-        · have := load_word (env := r.encEnv m vars ret) (r := r) (o := 112)
+        · have := load_word (env := r.encEnv m vars ret) (r := r) (o := 80)
             (w := UInt64.ofBitVec r.keyPtr) (n := frameRegion) rfl (by exact hk)
-          show Sym.eval (r.encEnv m vars ret) (.load 0 112 8) =
+          show Sym.eval (r.encEnv m vars ret) (.load 0 80 8) =
             (r.encEnv m vars ret).base 5 + BitVec.ofInt 64 0
           rw [this]
           show r.keyPtr = r.keyPtr + BitVec.ofInt 64 0
@@ -109,16 +109,16 @@ theorem match_tail (hpre : r.Pre) {m : MachineData} (hF : r.Frame m)
     simpa [Sym.eval, Sym.Env.base, Run.encEnv, Run.encRegs] using
       r.got_byte hpre hF.2.2.1 (by simp : "memset" ∈ _) hi
 
-/-- `b39`'s regions: the frame, the slots, the output. -/
+/-- `b38`'s regions: the frame, the slots, the output. -/
 abbrev noneRegs : List (BitVec 64 × Nat) :=
-  [(r.base, frameRegion), (r.base - 16#64, 16), (r.outPtr, 91)]
+  [(r.base, frameRegion), (r.base - 16#64, 16), (r.outPtr, 55)]
 
-/-- `b39`'s environment. -/
+/-- `b38`'s environment. -/
 abbrev noneEnv (m : MachineData) (vars : Nat → BitVec 64 := fun _ ↦ 0) (ret : BitVec 64 := 0) :
     Sym.Env :=
   Sym.Env.ofMachine m r.noneRegs vars ret
 
-/-- **`b39`'s environment is well formed.** -/
+/-- **`b38`'s environment is well formed.** -/
 theorem none_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
     (vars : Nat → BitVec 64) (ret : BitVec 64) : (r.noneEnv m vars ret).WF := by
   have hb := r.base_toNat hpre
@@ -155,9 +155,9 @@ theorem none_wf (hpre : r.Pre) {m : MachineData} (hk : Kept r.m0.dmem m.dmem)
       omega
   unfold Run.Pre WotsLeafPre at hpre
   obtain ⟨-, -, mo, wo, -, -, -, -, -, -, -, -, ao, -⟩ := hpre
-  change Mapped r.m0.dmem r.outPtr 91 at mo
-  change NoWrap r.outPtr 91 at wo
-  change Apart r.outPtr 91 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at ao
+  change Mapped r.m0.dmem r.outPtr 55 at mo
+  change NoWrap r.outPtr 55 at wo
+  change Apart r.outPtr 55 (stackBelow r.m0 wotsLeafStack) (wotsLeafStack + 8) at ao
   refine Sym.Env.wf_of ⟨hfr, hsl, ⟨fun i hi ↦ hk _ (mo i hi), wo⟩, trivial⟩ ?_
   change List.Pairwise (fun e e' : BitVec 64 × Nat => Apart e.1 e.2 e'.1 e'.2) r.noneRegs
   simp only [Run.noneRegs, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false,

@@ -6,8 +6,9 @@ public meta import NativeRustcArm.WotsLeaf.ChainStepExec2
 /-!
 # The hash step's symbolic states, the value and the state copy (AArch64)
 
-After the address is in the buffer: `b17` to `b24` set up and call `memcpy` of the value
-(`s17`); `b25`, `b21` and `b28` call `memcpy` that copies the state (`s25`).
+After the address is in the buffer: `b15`, `b11`, `b18`, `b20`, `b21` and `b22` set up and call
+`memcpy` of the value (`s15`); `b23`, `b19` and `b26` call `memcpy` that copies the state
+(`s23`).
 -/
 
 namespace NativeRustcArm.WotsLeaf
@@ -16,62 +17,63 @@ open NativeRustcArm.Sym NativeRustcArm.Sphincs.WotsLeaf
 
 @[expose] public section
 
-/-- The state at `b17`: the length cell holds 18, `X21` to `X25` as the address copy leaves them. -/
-def s17 : SState :=
-  stL [(.X21, .lit 22), (.X23, .ptr 0 3184), (.X24, .lit 22), (.X25, .lit 18)] 18
+/-- The state at `b15`: the length cell holds 18, `X20` and `X23` to `X25` as the address copy leaves
+them. -/
+def s15 : SState :=
+  stL [(.X20, .lit 22), (.X23, .ptr 0 1568), (.X24, .lit 18), (.X25, .lit 22)] 18
 
-/-- The state at `b25`: the length cell holds 40, the value copied. -/
-def s25 : SState :=
-  stL [(.X21, .lit 18), (.X23, .ptr 0 3152), (.X24, .lit 18), (.X25, .lit 40)] 40
+/-- The state at `b23`: the length cell holds 40, the value copied. -/
+def s23 : SState :=
+  stL [(.X20, .lit 18), (.X23, .ptr 0 1536), (.X24, .lit 40), (.X25, .lit 18)] 40
 
 end
 
 set_option Elab.async false
 
-sym_block run_b17 := exec b17 s17
-sym_block run_b13 := exec b13 (after b17 s17)
-sym_block run_b20 := exec b20 (after b13 (after b17 s17))
-sym_block run_b22 := exec b22 (after b20 (after b13 (after b17 s17)))
-sym_block run_b23 := exec b23 (after b22 (after b20 (after b13 (after b17 s17))))
-sym_block run_b24 := exec b24 (after b23 (after b22 (after b20 (after b13 (after b17 s17)))))
+sym_block run_b15 := exec b15 s15
+sym_block run_b11 := exec b11 (after b15 s15)
+sym_block run_b18 := exec b18 (after b11 (after b15 s15))
+sym_block run_b20 := exec b20 (after b18 (after b11 (after b15 s15)))
+sym_block run_b21 := exec b21 (after b20 (after b18 (after b11 (after b15 s15))))
+sym_block run_b22 := exec b22 (after b21 (after b20 (after b18 (after b11 (after b15 s15)))))
 
-sym_block run_b25 := exec b25 s25
-sym_block run_b21 := exec b21 (after b25 s25)
-sym_block run_b28 := exec b28 (after b21 (after b25 s25))
+sym_block run_b23 := exec b23 s23
+sym_block run_b19 := exec b19 (after b23 s23)
+sym_block run_b26 := exec b26 (after b19 (after b23 s23))
 
 /-- The state at the second `memcpy`. -/
-@[expose] public def s24 : SState :=
-  after b24 (after b23 (after b22 (after b20 (after b13 (after b17 s17)))))
+@[expose] public def s22 : SState :=
+  after b22 (after b21 (after b20 (after b18 (after b11 (after b15 s15)))))
 
 /-- The state at the third `memcpy`. -/
-@[expose] public def s28 : SState := after b28 (after b21 (after b25 s25))
+@[expose] public def s26 : SState := after b26 (after b19 (after b23 s23))
 
-public theorem b17_label : label_10Offset = b13Offset ∧ label_15Offset = b20Offset ∧
-    label_17Offset = b22Offset ∧ label_16Offset = b21Offset ∧ label_21Offset = b28Offset := by
+public theorem b15_label : label_8Offset = b11Offset ∧ label_13Offset = b18Offset ∧
+    label_15Offset = b20Offset ∧ label_14Offset = b19Offset ∧ label_19Offset = b26Offset := by
   decide
 
-public theorem b24_mem : ∀ w ∈ s24.mem, w.r = 0 ∧ 840 ≤ w.off ∧ w.off + w.n ≤ 848 := by
+public theorem b22_mem : ∀ w ∈ s22.mem, w.r = 0 ∧ 520 ≤ w.off ∧ w.off + w.n ≤ 528 := by
   decide +kernel
 
-public theorem b24_keeps : KeepsS s24 := by decide +kernel
+public theorem b22_keeps : KeepsS s22 := by decide +kernel
 
-public theorem b24_regs : s24.reg .X0 = some (.ptr 0 744) ∧ s24.reg .X1 = some (.ptr 0 3152) ∧
-    s24.reg .X2 = some (.lit 18) ∧ s24.reg .X21 = some (.lit 18) ∧ s24.reg .X23 = some (.ptr 0 3152) ∧
-    s24.reg .X24 = some (.lit 18) ∧ s24.reg .X25 = some (.lit 40) := by
+public theorem b22_regs : s22.reg .X0 = some (.ptr 0 424) ∧ s22.reg .X1 = some (.ptr 0 1536) ∧
+    s22.reg .X2 = some (.lit 18) ∧ s22.reg .X20 = some (.lit 18) ∧ s22.reg .X23 = some (.ptr 0 1536) ∧
+    s22.reg .X24 = some (.lit 40) ∧ s22.reg .X25 = some (.lit 18) := by
   decide +kernel
 
-public theorem b24_cov : covers s24.mem 0 840 8 (.lit 40) = true := by decide +kernel
+public theorem b22_cov : covers s22.mem 0 520 8 (.lit 40) = true := by decide +kernel
 
-public theorem b28_mem : ∀ w ∈ s28.mem, w.r = 0 ∧ 840 ≤ w.off ∧ w.off + w.n ≤ 848 := by
+public theorem b26_mem : ∀ w ∈ s26.mem, w.r = 0 ∧ 520 ≤ w.off ∧ w.off + w.n ≤ 528 := by
   decide +kernel
 
-public theorem b28_keeps : KeepsS s28 := by decide +kernel
+public theorem b26_keeps : KeepsS s26 := by decide +kernel
 
-public theorem b28_regs : s28.reg .X0 = some (.ptr 0 3208) ∧ s28.reg .X1 = some (.ptr 0 504) ∧
-    s28.reg .X2 = some (.lit 200) ∧ s28.reg .X21 = some (.lit 0) ∧ s28.reg .X24 = some (.lit 18) ∧
-    s28.reg .X25 = some (.lit 58) := by
+public theorem b26_regs : s26.reg .X0 = some (.ptr 0 1592) ∧ s26.reg .X1 = some (.ptr 0 184) ∧
+    s26.reg .X2 = some (.lit 200) ∧ s26.reg .X20 = some (.lit 0) ∧ s26.reg .X24 = some (.lit 58) ∧
+    s26.reg .X25 = some (.lit 18) := by
   decide +kernel
 
-public theorem b28_cov : covers s28.mem 0 840 8 (.lit 58) = true := by decide +kernel
+public theorem b26_cov : covers s26.mem 0 520 8 (.lit 58) = true := by decide +kernel
 
 end NativeRustcArm.WotsLeaf

@@ -48,26 +48,6 @@ def HintIn (s : St) : Hint → Prop
   | .inverse value _ => s.mem.written (s.fp + value) = true
   | _ => True
 
-/-- The `n` cells from offset `off` of a run's start hold no token: from `fp + base`, or from the pointer at
-`fp + ptr`. -/
-def DestTok (s : St) (d : BitsDest) (off n : ℕ) : Prop :=
-  ∀ b, DestOk s (· = b) d → ∀ k < n, s.mem.tokenOf (b + off + k) = none
-
-/-- The cells a hint writes hold no token. -/
-def HintTok (s : St) : Hint → Prop
-  | .alloc ptr _ | .allocDyn ptr _ | .allocArm ptr _ _ | .allocFrames ptr _ _ _ _ | .cellAddress ptr _ =>
-    s.mem.tokenOf (s.fp + ptr) = none
-  | .witnessStack _ base len => DestTok s (.stack base) 0 len
-  | .witnessHeap _ ptr lo len => DestTok s (.heap ptr) lo len
-  | .log2Ceil _ dst _ _ => s.mem.tokenOf (s.fp + dst) = none
-  | .bitDecompose _ bits nbits => DestTok s bits 0 nbits
-  | .bitDecomposeExp _ bits nbits => DestTok s bits 0 nbits
-  | .windowsExp _ dest pos _ _ count => DestTok s dest pos count
-  | .digitDecomposeExp _ dst _ ndigits _ _ _ => DestTok s dst 0 ndigits
-  | .fieldLimbs _ base len => DestTok s (.stack base) 0 len
-  | .inverse _ dst => s.mem.tokenOf (s.fp + dst) = none
-  | _ => True
-
 /-! ## What hints write -/
 
 theorem putRun_vals {b : ℕ} {vs : List E} {m m' : Mem} (hm : m.WF) (e : putRun b vs m = .ok m') :
@@ -271,9 +251,6 @@ theorem stepHint_sound {C : Ctx} {s s' : St} {A A' : Abs} {h : Hint} (hs : s.Goo
     HintIn s h ∧ (runHint C s h = .ok s' → s'.mem.used ≤ maxCells → Holds s' A') := by
   cases h with
   | frameAddress offset =>
-    cases hstep
-    exact ⟨trivial, fun e _ ↦ hH.follows (runHint_follows hs e)⟩
-  | keccakFree name =>
     cases hstep
     exact ⟨trivial, fun e _ ↦ hH.follows (runHint_follows hs e)⟩
   | alloc ptr size =>

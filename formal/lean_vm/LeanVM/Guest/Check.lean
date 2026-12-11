@@ -23,7 +23,7 @@ valuation the soundness proof uses reads every value from its cell.
 
 * An atom (`atomOk`) must be implied by atoms in the book: a `SET` of its constant, an `XOR` of
   its three cells in any order (characteristic two), a `MUL`, a `DEREF`, the three instructions of
-  a range check, a `JUMP` reading the two words of an `assert_in_k`, a `KECCAK` (its thirteen
+  a range check, a `JUMP` reading the two words of an `assert_in_k`, a `KECCAK` (its seventeen
   read and thirteen written cells, filed under its first written cell), copies and
   `assert ==` by sharing a cell or by a copy fact, and `addr` by the product of a cell holding the
   frame pointer and a known power of `g`. The walk passes items into the book until the atom is
@@ -174,7 +174,7 @@ def keys : Exec.Atom → List ℕ
   | .instr _ (.set o _ _) => [o]
   | .instr _ (.deref _ _ o3 .cell) => [o3]
   | .instr _ (.deref o1 _ _ .fp) => [o1]
-  | .instr _ (.keccak _ _ _ _ _ _ _ _ _ out _ _) => [out]
+  | .instr _ (.keccak _ _ _ _ _ _ _ out _ _ _) => [out]
   | .jump _ od _ => [od]
   | .copy d s => [d, s]
   | .eq a b => [a, b]
@@ -294,24 +294,16 @@ noncomputable def inKOk (a b : ℕ) : Bool :=
     | .jump _ od of => od == a && of == b
     | _ => false
 
-/-- The cells a `KECCAK` with the flags `flags` writes fit in `n ≤ 3` output cells: the first
-under `w0` or a stream write, the second under `w1` or a stream write, the third under `more`. -/
-def keccakFits (n : ℕ) (flags : LeanVM.Semantics.KeccakFlags) : Bool :=
-  Nat.ble n 3 && (!(flags.sw.isSome || flags.w0) || Nat.ble 1 n) &&
-    (!(flags.sw.isSome || flags.w1) || Nat.ble 2 n) && (!flags.more || Nat.ble 3 n)
-
-/-- A `KECCAK` reading the message cells `msgs` (and the token cell `tok` when linked), with the
-immediate `imm` and the flags `flags`, writing from the first of the cells `outs`, which are
-consecutive and hold what it writes (`keccakFits`): found under that cell, its message cells
-`keccakMsgs` of its offsets. -/
-noncomputable def keccakOk (msgs : List ℕ) (tok : ℕ) (outs : List ℕ) (imm : ℕ)
-    (flags : LeanVM.Semantics.KeccakFlags) : Bool :=
+/-- A `KECCAK` with the flags `flags` reading the cells `ins` and writing its output run `outs`
+(`Emit.keccakCount flags` cells): found under its first written cell, its read cells `keccakIns` and
+its written cells `keccakOuts` of its offsets. -/
+noncomputable def keccakOk (ins outs : List ℕ) (flags : LeanVM.Semantics.KeccakFlags) : Bool :=
   match outs with
   | [] => false
-  | o :: _ => keccakFits outs.length flags && (look B o).any fun x ↦ match x with
-    | .instr _ (.keccak m0 m1 m2 m3 m4 m5 run b8 tk out im fl) =>
-        out == o && im == imm && fl == flags && msgs == keccakMsgs m0 m1 m2 m3 m4 m5 run b8 &&
-          (!flags.linked || tk == tok) && outs == (List.range outs.length).map (out + ·)
+  | o :: _ => (look B o).any fun x ↦ match x with
+    | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl) =>
+        out == o && fl == flags && ins == keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 &&
+          outs == keccakOuts out (Core.keccakOutCount flags)
     | _ => false
 
 /-- `fp[x]` holds the frame pointer through a hinted cell: `DEREF *(fp[h]) = fp` and
@@ -378,8 +370,7 @@ noncomputable def atomOk (loc : Trie ℕ) : Core.Atom → Bool
   | .rangeCheck x y t1 t2 k =>
       rangeOk B (cellOf loc x) (cellOf loc y) (cellOf loc t1) (cellOf loc t2) (cellOf loc k)
   | .assertInK a b => inKOk B (cellOf loc a) (cellOf loc b)
-  | .keccak msgs tok outs imm flags =>
-      keccakOk B (cellsOf loc msgs) (cellOf loc tok) (cellsOf loc outs) imm flags
+  | .keccak ins outs flags => keccakOk B (cellsOf loc ins) (cellsOf loc outs) flags
   | .frameAddr p run => addrOk F B ψ loc (cellOf loc p) run
   | .hint _ => true
   | .touch t p => loadOk B (cellOf loc t) (cellOf loc p) 0
@@ -401,7 +392,7 @@ inductive LAtom where
   | ne (x i p : ℕ)
   | range (x y t1 t2 k : ℕ)
   | inK (a b : ℕ)
-  | keccak (msgs : List ℕ) (tok : ℕ) (outs : List ℕ) (imm : ℕ) (flags : LeanVM.Semantics.KeccakFlags)
+  | keccak (ins outs : List ℕ) (flags : LeanVM.Semantics.KeccakFlags)
   | addr (p : ℕ) (run : List ℕ)
   | none
 
@@ -417,8 +408,7 @@ noncomputable def locate (loc : Trie ℕ) : Core.Atom → LAtom
   | .rangeCheck x y t1 t2 k =>
       .range (cellOf loc x) (cellOf loc y) (cellOf loc t1) (cellOf loc t2) (cellOf loc k)
   | .assertInK a b => .inK (cellOf loc a) (cellOf loc b)
-  | .keccak msgs tok outs imm flags =>
-      .keccak (cellsOf loc msgs) (cellOf loc tok) (cellsOf loc outs) imm flags
+  | .keccak ins outs flags => .keccak (cellsOf loc ins) (cellsOf loc outs) flags
   | .frameAddr p run => .addr (cellOf loc p) (cellsOf loc run)
   | .hint _ => .none
   | .touch t p => .load (cellOf loc t) (cellOf loc p) 0
@@ -446,9 +436,8 @@ def LAtom.seq {β : Type} (a : LAtom) (k : LAtom → β) : β :=
       k (.range (listElementOrDefault l 0 0) (listElementOrDefault l 1 0) (listElementOrDefault l 2
           0) (listElementOrDefault l 3 0) (listElementOrDefault l 4 0))
   | .inK a b => natSeq a fun a ↦ natSeq b fun b ↦ k (.inK a b)
-  | .keccak msgs tok outs imm flags =>
-      natsSeq msgs fun msgs ↦ natSeq tok fun tok ↦ natsSeq outs fun outs ↦
-        k (.keccak msgs tok outs imm flags)
+  | .keccak ins outs flags =>
+      natsSeq ins fun ins ↦ natsSeq outs fun outs ↦ k (.keccak ins outs flags)
   | .addr p run => natSeq p fun p ↦ natsSeq run fun run ↦ k (.addr p run)
   | .none => k .none
 
@@ -482,7 +471,7 @@ noncomputable def atomOkL : LAtom → Bool
   | .ne x i p => neOk B x i p
   | .range x y t1 t2 k => rangeOk B x y t1 t2 k
   | .inK a b => inKOk B a b
-  | .keccak msgs tok outs imm flags => keccakOk B msgs tok outs imm flags
+  | .keccak ins outs flags => keccakOk B ins outs flags
   | .addr p run => addrOkC F B ψ p run
   | .none => true
 
@@ -1400,7 +1389,7 @@ def atomVals : Core.Atom → List Core.V
   | .load d q _ => [d, q]
   | .assertNe x i q => [x, i, q]
   | .rangeCheck x y t1 t2 k => [x, y, t1, t2, k]
-  | .keccak msgs tok outs _ _ => msgs ++ tok :: outs
+  | .keccak ins outs _ => ins ++ outs
   | .frameAddr q run => q :: run
   | .hint _ => []
   | .touch t q => [t, q]

@@ -22,8 +22,8 @@ import Mathlib.Tactic.IntervalCases
 `layerA_holds`: if `headT ++ prodT ++ checkT ++ sqT` holds, the product (the table's coefficients)
 is read at the cursor, its projection plus `ι·κ` is the claim's value (`projectedOf`),
 the nonce at the cursor's word `47` passes the grind of `3` bits, and `s` (value
-`layOff first + 531`) with the capacity after it (from `layOff first + 539`) is `layerSq` of the
-sponge the layer starts from. The readers (`headT`, a straight line of sums over the
+`layOff first + 533`) with the run of the state after it is `layerSq` of the sponge the layer
+starts from; the padding run the product's first permutation sets holds its zeros. The readers (`headT`, a straight line of sums over the
 instance weights) are, by kernel evaluation of their masks, the projection's (`reader_proj`).
 -/
 
@@ -132,58 +132,49 @@ theorem reader_proj {m : ℕ}
 `12`, `13`) for the first. -/
 def pend0 (first : ℕ) : List (V × V) := if first = 1 then [(.n 12, .n 13)] else []
 
-/-- The token the product leaves. -/
-def tokF (first : ℕ) : V := if first = 1 then .n 391 else .n 394
-
-/-- The waiting cells the product leaves. -/
-def pendF (first : ℕ) : List (V × V) :=
-  if first = 1 then [(.n 392, .n 393), (.n 397, .n 398), (.n 402, .n 403), (.n 407, .n 408)]
-  else [(.n 395, .n 396), (.n 400, .n 401), (.n 405, .n 406)]
-
-/-- The value the grind's nonce is read into. -/
-def nonceV (first : ℕ) : ℕ := if first = 1 then 418 else 413
+/-- The first value of the five loads through `fs0` before the product's first permutation. -/
+def ldV (first : ℕ) : ℕ := if first = 1 then 156 else 159
 
 theorem prodTab_facts (first : ℕ) (hf : first < 2) :
     (prodTab first).length = 47 ∧
-    spChain (zeroV first) (.n 0, pend0 first) (prodTab first) = some (tokF first, pendF first) ∧
+    spChain (vRun (ldV first) 5, pend0 first) (prodTab first) = some (capF first, pendF first) ∧
     accOk projR none 0 (prodTab first) = true ∧ accLast none (prodTab first) = some (accL first) ∧
-    (prodT (.n (valf% «keccak_layer» "cursor@1")) (muB first) (prodTab first)).all isAtom = true ∧
-    (prodT (.n (valf% «keccak_layer» "cursor@1")) (muB first) (prodTab first)).any
-      (fun s ↦ stmtEqb s (.atom (.const (.n (zeroV first)) (word 0 0)))) = true ∧
-    (prodT (.n (valf% «keccak_layer» "cursor@1")) (muB first) (prodTab first)).any
-      (fun s ↦ stmtEqb s (.atom (.const (.n (zeroV first + 1)) (word 0 0)))) = true := by
+    (prodT (.n (valf% «keccak_layer» "sp@1")) (.n (valf% «keccak_layer» "cursor@1")) (muB first)
+      (zeroV first) (prodTab first)).all isAtom = true ∧
+    (prodTab first).any (fun p ↦ p.ld == some (ldV first)) = true := by
   interval_cases first
   · exact ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel⟩
+      by decide +kernel⟩
   · exact ⟨rfl, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel⟩
+      by decide +kernel⟩
 
 /-! ## The product section -/
 
-/-- **The product section**: the coefficients read, absorbed, and their running projection; the
-padding run's zeros. -/
-theorem prodT_sound (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {z : ℕ} {cur : V} {muB : ℕ}
-    {tab : List PPos} {st0 stF : V × List (V × V)}
-    {s : Fs} (hc : spChain z st0 tab = some stF) (hacc : accOk projR none 0 tab = true)
-    (hall : (prodT cur muB tab).all isAtom = true)
-    (hz0 : (prodT cur muB tab).any (fun s ↦ stmtEqb s (.atom (.const (.n z) (word 0 0)))) = true)
-    (hz1 : (prodT cur muB tab).any
-      (fun s ↦ stmtEqb s (.atom (.const (.n (z + 1)) (word 0 0)))) = true)
-    (hs : SpOk rd σ s st0) {next : Prop}
-    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (prodT cur muB tab) next kret) :
+/-- **The product section**: the coefficients read, absorbed, and their running projection, from
+a sponge whose values the positions' loads give; the padding run before the zeros `z`. -/
+theorem prodT_sound {fs cur : V} {muB z : ℕ} {tab : List PPos} {st0 stF : List V × List (V × V)}
+    {s : Fs} (hc : spChain st0 tab = some stF) (hacc : accOk projR none 0 tab = true)
+    (hall : (prodT fs cur muB z tab).all isAtom = true) (hz1 : 1 ≤ z)
+    (hld : ∃ p ∈ tab, ∃ b, p.ld = some b)
+    (hs : (∀ p ∈ tab, ∀ b, p.ld = some b → StLoadOk rd σ fs b) → SpOk σ s st0) {next : Prop}
+    {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (prodT fs cur muB z tab) next kret) :
     ReadsAt rd (σ cur) (tab.map fun p ↦ σ (.n p.a)) ∧
-      SpOk rd σ (s.absorbAll (tab.map fun p ↦ σ (.n p.a)) dsObserve) stF ∧
+      SpOk σ (s.absorbAll (tab.map fun p ↦ σ (.n p.a)) dsObserve) stF ∧
       ov σ (accLast none tab) = ((List.range tab.length).map fun j ↦
         ((projR j).map fun i ↦ σ (.n (muB + i))).sum * σ (.n (tab.getD j default).a)).sum ∧
-      σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0 ∧ next := by
-  have e0 : σ (.n z) = 0 := by
-    have := atom_of_block hall h _ hz0
-    simpa [Atom.Holds, word_zero] using this
-  have e1 : σ (.n (z + 1)) = 0 := by
-    have := atom_of_block hall h _ hz1
-    simpa [Atom.Holds, word_zero] using this
+      PadRunOk σ (z - 1) ∧ next := by
   obtain ⟨H, hn⟩ := (holdsList_atoms (allAtoms_of_all hall) next kret).1 h
-  refine ⟨fun k hk ↦ ?_, spChain_sound hf hrows e0 tab 0 st0 stF s hc hs H, ?_, e0, e1, hn⟩
+  have hL := prodTFrom_ld tab 0 H
+  obtain ⟨p, hp, b, hb⟩ := hld
+  have hpad := (hL p hp b hb).2
+  have hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0 := by
+    have h1 := hpad.2.1
+    have h2 := hpad.2.2.1
+    rw [Nat.sub_add_cancel hz1] at h1
+    rw [show z - 1 + 2 = z + 1 by omega] at h2
+    exact ⟨h1, h2⟩
+  refine ⟨fun k hk ↦ ?_, spChain_sound tab 0 st0 stF s hc
+    (hs fun q hq c hc ↦ (hL q hq c hc).1) hz H, ?_, hpad, hn⟩
   · have := prodTFrom_loads tab 0 H k (by simpa using hk)
     simpa using this
   · have := accOk_sound tab none 0 hacc H
@@ -212,69 +203,72 @@ theorem proj_eq {muB : ℕ} {tab : List PPos} (hl : tab.length = 47) {c : Keccak
 
 /-! ## The grind and the squeeze -/
 
-/-- **The grind and the squeeze** (`sqT`): from the cells the product leaves, the nonce read at
-the cursor's word `47`, the grind holds, `s` is `layOff first + 416` and the token
-`layOff first + 418` names the state after, nothing waiting. -/
-theorem sqT_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {first : ℕ} (hfirst : first < 2)
-    {s : Fs} (hs : SpOk rd σ s (tokF first, pendF first)) (hz0 : σ (.n (zeroV first)) = 0)
-    (hz1 : σ (.n (zeroV first + 1)) = 0)
+/-- **The grind and the squeeze** (`sqT`): from the values the product leaves and the padding
+run, the nonce read at the cursor's word `47`, the grind holds, `s` is `layOff first + 533` and
+the run from it is the state after, nothing waiting. -/
+theorem sqT_holds {first : ℕ} (hfirst : first < 2) {s : Fs} (hs : SpOk σ s (capF first, pendF first))
+    (hpad : PadRunOk σ (zeroV first - 1))
     (hG : GcSoundOn rd 3) (ht : WinTabs rd (σ (.n (valf% «keccak_layer» "tabs"))))
     {next : Prop} {kret : List E → Prop} (h : Stmt.HoldsList C rd σ (sqT first) next kret) :
     LoadHolds rd (σ (.n (valf% «keccak_layer» "cursor@1"))) 47 (σ (.n (nonceV first))) ∧
       s.GrindOk sGrindBits (σ (.n (nonceV first))) ∧
-      (s.grindSqueeze sGrindBits (σ (.n (nonceV first)))).1 = σ (.n (layOff first + 416)) ∧
+      (s.grindSqueeze sGrindBits (σ (.n (nonceV first)))).1 = σ (.n (layOff first + 533)) ∧
       (s.grindSqueeze sGrindBits (σ (.n (nonceV first)))).2.pend = [] ∧
-      rd.TokenOf (σ (.n (layOff first + 418)))
+      RunOf σ (vRun (layOff first + 533) 13)
         (s.grindSqueeze sGrindBits (σ (.n (nonceV first)))).2.state ∧ next := by
   have hlen := pendOk_length hs.2
   rw [sGrindBits_eq]
   interval_cases first
-  · simp only [sqT, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte, holdsList_append, holds_fsNonceT,
-      holds_permA (show (sqIns 0).length = 9 from rfl)] at h
+  · simp only [nonceV, zeroV, layOff, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte] at h hpad ⊢
+    simp only [sqT, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte, holdsList_append, holds_fsNonceT,
+      permA, Stmt.HoldsList, Stmt.Holds] at h
     obtain ⟨⟨hl, hp⟩, hk, hgi⟩ := h
     obtain ⟨hg', hn⟩ := hG ht hgi
-    have hs' : SpOk rd σ (s.absorb (σ (.n 413)) dsPowNonce)
-        (tokF 0, pendF 0 ++ [(.n 414, .n 415)]) := by
+    have hs' : SpOk σ (s.absorb (σ (.n 530)) dsPowNonce)
+        (capF 0, pendF 0 ++ [(.n 531, .n 532)]) := by
       have hne : s.pend.length ≠ rateScalars := by rw [hlen]; decide
       simp only [Fs.absorb, hne, ↓reduceIte]
       exact ⟨hs.1, pendOk_append hs.2 (fsPackT_cells hp)⟩
-    obtain ⟨h0, h1, htk⟩ := spOk_perm hf hrows hs' hk (zs := [.n 160]) (by decide)
-      (by simp only [zeroV, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte] at hz0; simp [pendF, hz0])
-      (by decide)
+    have hrun := spOk_perm_full hs' (by decide) ⟨hpad.2.1, hpad.2.2.1⟩ hk
+    obtain ⟨h0, h1, -⟩ := runOf_vRun hrun
     obtain ⟨hok, hc, hsq⟩ := grindSqueeze_cells (s := s) (by decide : (3 : ℕ) ≠ 0) _ _ _ h0 h1 hg'
-    rw [show nonceV 0 = 413 from rfl, show layOff 0 + 416 = 416 from rfl,
-      show layOff 0 + 418 = 418 from rfl]
-    refine ⟨hl, hok, hc, by rw [hsq], by rw [hsq]; exact htk, hn⟩
-  · simp only [sqT, ↓reduceIte, holdsList_append, holds_fsNonceT,
-      holds_permA (show (sqIns 1).length = 9 from rfl),
-      holds_permA (show (permIns 1 [.n 419, .n 420] 157).length = 9 from rfl)] at h
+    exact ⟨hl, hok, hc, by rw [hsq], by rw [hsq]; exact hrun, hn⟩
+  · simp only [nonceV, zeroV, layOff, ↓reduceIte] at h hpad ⊢
+    simp only [sqT, ↓reduceIte, holdsList_append, holds_fsNonceT, permA,
+      Stmt.HoldsList, Stmt.Holds] at h
     obtain ⟨hk1, ⟨hl, hp⟩, hk2, hgi⟩ := h
     obtain ⟨hg', hn⟩ := hG ht hgi
-    obtain ⟨-, -, htk1⟩ := spOk_perm hf hrows hs hk1 (zs := [.n 157]) (by decide)
-      (by simp only [zeroV, ↓reduceIte] at hz0; simp [pendF, hz0]) (by decide)
+    have hz : σ (.n 162) = 0 ∧ σ (.n (162 + 1)) = 0 := ⟨hpad.2.1, hpad.2.2.1⟩
+    have hrun1 := spOk_perm_full hs (by decide) hz hk1
     have hfull : s.pend.length = rateScalars := by rw [hlen]; decide
-    have hs' : SpOk rd σ (s.absorb (σ (.n 418)) dsPowNonce) (.n 417, [(.n 419, .n 420)]) := by
+    have habs : s.absorb (σ (.n 545)) dsPowNonce = ⟨s.perm, [(σ (.n 545), dsPowNonce)]⟩ := by
       simp only [Fs.absorb, hfull, ↓reduceIte]
-      exact ⟨htk1, fsPackT_cells hp, trivial⟩
-    obtain ⟨h0, h1, htk⟩ := spOk_perm hf hrows hs' hk2
-      (zs := [.n 157, .n 157, .n 157, .n 157, .n 157, .n 158, .n 157]) (by decide)
-      (by simp only [zeroV, ↓reduceIte] at hz0 hz1; simp [hz0, hz1]) (by decide)
+    have hr : (rateIns 1 [.n 546, .n 547] 162).map σ = rateOf [(σ (.n 545), dsPowNonce)] := by
+      have e := fsPackT_cells hp
+      simp only [Prod.ext_iff] at e
+      refine rateIns_words (ps := [(σ (.n 545), dsPowNonce)]) (by simp) (by simp) hpad
+        (by omega) ?_
+      simp only [List.length_singleton, List.take, List.map_cons, List.map_nil, List.flatMap_cons,
+        List.flatMap_nil, List.append_nil, List.cons.injEq, and_true]
+      exact ⟨hp.1, hp.2⟩
+    have hrun := permV (s := s.absorb (σ (.n 545)) dsPowNonce) (by rw [habs]; exact hr)
+      (by rw [habs]; exact (runOf_vRun hrun1).2.2) hz hk2
+    obtain ⟨h0, h1, -⟩ := runOf_vRun hrun
     obtain ⟨hok, hc, hsq⟩ := grindSqueeze_cells (s := s) (by decide : (3 : ℕ) ≠ 0) _ _ _ h0 h1 hg'
-    rw [show nonceV 1 = 418 from rfl, show layOff 1 + 416 = 421 from rfl,
-      show layOff 1 + 418 = 423 from rfl]
-    refine ⟨hl, hok, hc, by rw [hsq], by rw [hsq]; exact htk, hn⟩
+    exact ⟨hl, hok, hc, by rw [hsq], by rw [hsq]; exact hrun, hn⟩
 
 /-- **The product and `s`**. -/
-theorem layerA_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {first : ℕ}
+theorem layerA_holds {first : ℕ}
     (hfirst : first < 2) {y : ℕ} {c : KeccakClaim} {w : E} {S : KeccakState}
-    (htok : rd.TokenOf (σ (.n (valf% «keccak_layer» "fs0"))) S)
+    (htok : PtrOf rd (σ (.n (valf% «keccak_layer» "sp@1"))) S)
     (hcr : ClaimRec rd (first = 1) (σ (.n (valf% «keccak_layer» "claim"))) c y)
     (hw : first = 1 → (σ (.n (valf% «keccak_layer» "p0")), σ (.n (valf% «keccak_layer» "p1"))) =
       Keccak.scalarCells w dsObserve)
     (hG : GcSoundOn rd 3) (ht : WinTabs rd (σ (.n (valf% «keccak_layer» "tabs"))))
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (headT first ++
-      prodT (.n (valf% «keccak_layer» "cursor@1")) (muB first) (prodTab first) ++
+      prodT (.n (valf% «keccak_layer» "sp@1")) (.n (valf% «keccak_layer» "cursor@1")) (muB first)
+        (zeroV first) (prodTab first) ++
       checkT (accL first) ++ sqT first) next kret) :
     ReadsAt rd (σ (.n (valf% «keccak_layer» "cursor@1"))) ((prodTab first).map fun p ↦ σ (.n p.a)) ∧
       projectedOf c ((prodTab first).map fun p ↦ σ (.n p.a)) +
@@ -283,31 +277,37 @@ theorem layerA_holds (hf : rd.free = false) (hrows : rd.rows ≤ 2 ^ 30) {first 
       ((plainStart first S w).absorbAll ((prodTab first).map fun p ↦ σ (.n p.a)) dsObserve).GrindOk
         sGrindBits (σ (.n (nonceV first))) ∧
       (layerSq (plainStart first S w) ((prodTab first).map fun p ↦ σ (.n p.a))
-        (σ (.n (nonceV first)))).1 = σ (.n (layOff first + 416)) ∧
+        (σ (.n (nonceV first)))).1 = σ (.n (layOff first + 533)) ∧
       (layerSq (plainStart first S w) ((prodTab first).map fun p ↦ σ (.n p.a))
         (σ (.n (nonceV first)))).2.pend = [] ∧
-      rd.TokenOf (σ (.n (layOff first + 418)))
+      RunOf σ (vRun (layOff first + 533) 13)
         (layerSq (plainStart first S w) ((prodTab first).map fun p ↦ σ (.n p.a))
           (σ (.n (nonceV first)))).2.state ∧
-      σ (.n (zeroV first)) = 0 ∧ σ (.n (zeroV first + 1)) = 0 ∧ next := by
-  obtain ⟨hl, hch, hacc, hlast, hall, hz0, hz1⟩ := prodTab_facts first hfirst
+      PadRunOk σ (zeroV first - 1) ∧ next := by
+  obtain ⟨hl, hch, hacc, hlast, hall, hld⟩ := prodTab_facts first hfirst
   obtain ⟨hmuL, -, hval, hkap, hmus, -, -⟩ := hcr
   rw [holdsList_append, holdsList_append, holdsList_append] at h
   obtain ⟨hcp, hmu, hR, h⟩ := headT_holds h
-  have hs : SpOk rd σ (plainStart first S w) (.n 0, pend0 first) := by
-    refine ⟨htok, ?_⟩
+  have hs : (∀ p ∈ prodTab first, ∀ b, p.ld = some b →
+      StLoadOk rd σ (.n (valf% «keccak_layer» "sp@1")) b) →
+      SpOk σ (plainStart first S w) (vRun (ldV first) 5, pend0 first) := by
+    intro hL
+    obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hld
+    refine ⟨capV_of_load (hL p hp _ (by simpa using hpe)) htok, ?_⟩
     interval_cases first
     · simp [plainStart, pend0, PendOk]
     · simp only [plainStart, pend0, ↓reduceIte, PendOk, and_true]
       rw [hcp 0 (by omega), hcp 1 (by omega)]
       exact hw rfl
-  obtain ⟨hrd, hsp, hacc', e0, e1, h⟩ := prodT_sound hf hrows hch hacc hall hz0 hz1 hs h
+  obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hld
+  obtain ⟨hrd, hsp, hacc', hpad, h⟩ := prodT_sound hch hacc hall
+    (by interval_cases first <;> decide) ⟨p, hp, _, by simpa using hpe⟩ hs h
   simp only [checkT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨hk, e2, e3, hv, heq, h⟩ := h
-  obtain ⟨hnl, hok, hsq1, hsq2, hsq3, hn⟩ := sqT_holds hf hrows hfirst hsp e0 e1 hG ht h
+  obtain ⟨hnl, hok, hsq1, hsq2, hsq3, hn⟩ := sqT_holds hfirst hsp hpad hG ht h
   have hμ : ∀ i < 16, σ (.n (muB first + i)) = c.mu.getD i 0 :=
     fun i hi ↦ loadHolds_unique (hmu i hi) (hmus i hi)
-  refine ⟨hrd, ?_, hnl, hok, hsq1, hsq2, hsq3, e0, e1, hn⟩
+  refine ⟨hrd, ?_, hnl, hok, hsq1, hsq2, hsq3, hpad, hn⟩
   have hp := proj_eq (muB := muB first) hl hmuL hμ
   rw [hlast, hl] at hacc'
   have hacc'' : ov σ (some (accL first)) = ((List.range 47).map fun j ↦

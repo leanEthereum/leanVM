@@ -26,11 +26,12 @@ import Mathlib.Tactic.Ring
 # `level_positions`, placed
 
 `lp_placed`: at every frame pointer, the specialization's walk is straight-line (its squeeze run
-allocated, the token stored in row `1`, the decoders' group, the last row loaded and returned); on
-every memory holding its squeeze run (every row the token `t0`), the decoders' runs and the caller's
-words, it relates its arguments to `[t0]` in `lpN` words, the group placed by `os_sq_groupE`. `lp_placedQ`: by a
-tree whose nodes satisfy a node predicate its exact nodes satisfy, the loop's iteration `t` at its second cell
-`dv t`, the decoders placed loading from the caller's words they read (`lpCellsV`); `lp_placedE` at `ExactAt`.
+allocated, the sponge's pointer `t0` stored in row `1`, the decoders' group, the last row loaded and returned);
+on every memory holding its squeeze run (row `1 + t` the pointer `lpPtr … t`: `t0`, then the loop's output
+runs), the decoders' runs, the loop's output runs and the caller's words, it relates its arguments to the last
+row's pointer in `lpN` words, the group placed by `os_sq_groupE`. `lp_placedQ`: by a tree whose nodes satisfy a
+node predicate its exact nodes satisfy, the loop's iteration `t` at its words (`SqIterF`), the decoders placed
+loading from the caller's words they read (`lpCellsV`); `lp_placedE` at `ExactAt`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -39,6 +40,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 @[expose] public section
 
@@ -146,51 +148,68 @@ def LpOwnF (sqzE S : ℕ) (σ : Val) : Prop :=
   σ (.n 6) = gen ^ (S + 1) ∧ σ (.n 7) = ofK (addressOfIndex sqzE) ∧ σ (.n 9) = gen + gen ^ S ∧
     σ (.n 10) = gen ∧ σ (.n 11) = ofK (addressOfIndex sqzE) * gen ^ S
 
+/-- The squeeze run's words, `level_positions` entered at `fp`: row `0` unused, row `1 + t` the pointer `lpPtr … t`. -/
+def lpRows (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (S d cd fp : ℕ) (t0 : E) : List E :=
+  0 :: (List.range S).map (lpPtr fs cert name loop S d cd fp t0)
+
+theorem lpRows_length (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (S d cd fp : ℕ) (t0 : E) :
+    (lpRows fs cert name loop S d cd fp t0).length = S + 1 := by
+  simp [lpRows]
+
+theorem lpRows_get {fs : FnId → ℕ} {cert : FnId → V → ℕ} {name loop : FnId} {S d cd fp : ℕ} {t0 : E}
+    {t : ℕ} (ht : t < S) :
+    (lpRows fs cert name loop S d cd fp t0)[1 + t]'(by simp [lpRows]; omega) =
+      lpPtr fs cert name loop S d cd fp t0 t := by
+  simp [lpRows, Nat.add_comm 1 t]
+
 /-- **`level_positions` at one specialization, placed at `fp`, its nodes satisfying `Q rd`**: by a tree popping
-nothing; its squeeze run's rows all the token `t0`, its squeezes' words `w j`, its loop's iteration `t` (row
-`g^(1 + t)`) of second cell `dv t`; `Q rd` of its own exact node at its words (`hQn`, `LpOwnF`), of each exact
-iteration at its words (`hQ`, `SqIterF`), of the decoders' exact trees placed loading from the caller's words they
-read (`hQd`). -/
+nothing; its squeeze run's row `1 + t` the pointer `lpPtr … t` (the sponge `S0`'s `t0`, then the loop's output
+runs), its squeezes' words `w j`, `w (1 + t)` the challenge of the squeeze state `t + 1` from `S0`; `Q rd` of its
+own exact node at its words (`hQn`, `LpOwnF`), of each exact iteration at its words (`hQ`, `SqIterF`), of the
+decoders' exact trees placed loading from the caller's words they read (`hQd`). -/
 theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {name loop : FnId}
     {S d cd : ℕ} (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
-    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd))
-    {w : ℕ → E} {t0 : E} {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
+    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
+    {w : ℕ → E} {t0 : E} {S0 : KeccakState} (hw : ∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
+    {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
     (hreg : ∀ k < S * (128 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
     (hregt : ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ RegionL Lin i)
-    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
+    (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
+    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → PtrAt rd t0 S0 ∧
       LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w (ofK (addressOfIndex eq)) tabs rd)
-    (Q : Reader → FnId → Val → Prop) (dv : ℕ → E)
+    (Q : Reader → FnId → Val → Prop)
     (hQn : ∀ rd (σ : Val), LpOwnF (fp + fs name) S σ → ExactAt coreProgram rd name σ → Q rd name σ)
     (hQ : ∀ rd t (σ : Val), t < S - 1 → SqIterF (lpLvP d cd) (gen ^ (1 + t)) (gen ^ S)
-        (ofK (addressOfIndex (fp + fs name))) (ofK (addressOfIndex eq) * gen ^ (lpLvP d cd).posOff) tabs (w (1 + t))
-        (dv t) σ → ExactAt coreProgram rd loop σ → Q rd loop σ)
+        (ofK (addressOfIndex (fp + fs name))) (ofK (addressOfIndex eq) * gen ^ (lpLvP d cd).posOff) tabs
+        (lpPtr fs cert name loop S d cd fp t0 t) (lpPtr fs cert name loop S d cd fp t0 (t + 1)) (sqStates S0 t) σ →
+        ExactAt coreProgram rd loop σ → Q rd loop σ)
     (hQd : ∀ rd (t : Tree) args rets, t.name = sqDecName (lpLvP d cd) → t.Valid coreProgram rd args rets →
       t.PlacedIn coreProgram fs cert (fun i ↦ RegionL Lin i ∧ lpCellsV (ofK (addressOfIndex eq)) tabs S d i) →
       t.Every (ExactAt coreProgram rd) → t.Every (Q rd)) :
     ∃ Lown : Layout,
-      Within (lpRuns fs cert name loop S d cd w fp ++ Lown) fp (lpN fs name loop S d cd) ∧
-      DisjL (lpRuns fs cert name loop S d cd w fp ++ Lown) ∧
-      ∀ rd, LowDef κ rd → MemL rd (lpRuns fs cert name loop S d cd w fp ++ Lown ++ Lin) →
+      Within (lpRuns fs cert name loop S d cd S0 w fp ++ Lown) fp (lpN fs name loop S d cd) ∧
+      DisjL (lpRuns fs cert name loop S d cd S0 w fp ++ Lown) ∧
+      ∀ rd, LowDef κ rd → MemL rd (lpRuns fs cert name loop S d cd S0 w fp ++ Lown ++ Lin) →
         RelAtInPE coreProgram fs cert rd (Q rd) (RegionL Lin)
-          (RegionL (lpRuns fs cert name loop S d cd w fp)) fp (lpN fs name loop S d cd) name
-          [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ S] [t0] [] := by
+          (RegionL (lpRuns fs cert name loop S d cd S0 w fp)) fp (lpN fs name loop S d cd) name
+          [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ S] [lpLast fs cert name loop S d cd fp t0] [] := by
   obtain ⟨fnL, hfL, hpL, hbL⟩ := hl
   obtain ⟨fn, hf, hps, hb⟩ := hlp
   have hll : coreProgram.loop loop = true := lpLoop_isLoop hfL hbL
   have hnl : coreProgram.loop name = false := lp_notLoop hf hb
   set lv : OsLv := lpLvP d cd with hlv
   have hpo : lv.posOff = 0 := rfl
-  have hit : SqIterCD lv := fun rd hf X N sqz queries tabs t t' ch d1 hr hn ↦
-    let ⟨σ, h1, h2, h3, h4, h5, h6, h7⟩ := sqIterCD'_holds lv hpw rd hf X N sqz queries tabs t t' ch d1 hr hn
-    ⟨σ, h2, h1, h3, h4, h5, h6, h7⟩
+  have hit : SqIterC lv := fun rd X N sqz queries tabs t t' S h1 h2 h3 h4 ↦
+    let ⟨σ, hpar, hA, h5, hd, hg, hta, h6, h30⟩ := sqIterC'_holds lv hpw rd X N sqz queries tabs t t' S h1 h2 h3 h4
+    ⟨σ, hA, hpar, h5, hd, hg, hta, h6, h30⟩
   have hdec' : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv) := hdec
   set P := 128 / d with hP
   set b := lpKidsAt fs name S fp with hbdef
   set sqzE := fp + fs name with hsqzE
   set sqz : E := ofK (addressOfIndex sqzE) with hsqz
-  set W : List E := List.replicate (S + 1) t0 with hW
+  set W : List E := lpRows fs cert name loop S d cd fp t0 with hW
   set queries : E := ofK (addressOfIndex eq) with hqs
   set Lk : Layout := (sqzE, W) :: Lin with hLk
   have hO : ordG = 2 ^ 64 - 1 := rfl
@@ -199,25 +218,28 @@ theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
   have hdn : sqDecName (lpLv d cd) = dqwName d cd := rfl
   have hdp : (default : OsLv).posOff = 0 := rfl
   have hlvP : lpLvP d cd = lpLv d cd := rfl
-  have hWl : W.length = S + 1 := List.length_replicate
-  have hrowM : ∀ rd, MemL rd Lk → ∀ j ≤ S, LoadHolds rd sqz j t0 := by
-    intro rd hm j hj
-    have h := hm _ List.mem_cons_self j (by rw [hWl]; omega)
-    simpa [hW] using h
+  have hWl : W.length = S + 1 := lpRows_length ..
+  have hrowM : ∀ rd, MemL rd Lk → ∀ t < S, LoadHolds rd sqz (1 + t) (lpPtr fs cert name loop S d cd fp t0 t) := by
+    intro rd hm t ht
+    have h := hm _ List.mem_cons_self (1 + t) (by rw [hWl]; omega)
+    rwa [lpRows_get ht] at h
   -- the group
-  have hgroup := os_sq_groupE fs cert κ hfL hpL hbL hll hit Q dv hdec'
-    (n := S) (by omega) hSo
-    (w := w) (sqz := sqz) (tabs := tabs) (eq := eq) (Lk := Lk)
+  have hgroup := os_sq_groupE fs cert κ hfL hpL hbL hll hit Q hdec' hfit
+    (n := S) (by omega) hSo S0 t0 hw
+    (w := w) (sqz := sqz) (tabs := tabs) (eq := eq) (Lk := Lk) b
     (fun rd hl hm ↦ by
       have hM := hmem rd hl (fun q hq ↦ hm q (List.mem_cons_of_mem _ hq))
-      refine ⟨hM.1, fun j hj1 hj ↦ ⟨t0, t0, ?_, ?_⟩, fun j hj i hi ↦ ?_⟩
-      · rw [loadHolds_mul_gen_pow]; exact hrowM rd hm j (by omega)
-      · rw [loadHolds_mul_gen_pow]; exact hrowM rd hm (j + 1) (by omega)
-      · have := (hM.2 j hj i hi).1
+      refine ⟨hM.2.1, ⟨hM.1, fun t ht ↦ ⟨?_, ?_⟩⟩, fun j hj i hi ↦ ?_⟩
+      · rw [loadHolds_mul_gen_pow, Nat.add_zero]; exact hrowM rd hm t (by omega)
+      · rw [loadHolds_mul_gen_pow, show 1 + t + 1 = 1 + (t + 1) by omega]
+        exact hrowM rd hm (t + 1) (by omega)
+      · have := (hM.2.2 j hj i hi).1
         rw [hpo, pow_zero, mul_one, ← pow_mul, loadHolds_mul_gen_pow]
         exact this)
     (fun j hj1 hj t ht ↦ ⟨sqzE + j + t, by rw [lp_addr],
       ⟨(sqzE, W), List.mem_cons_self, by omega, by rw [hWl]; omega⟩⟩)
+    (fun o h1 h2 ↦ let ⟨i, hi, q, hq, hq1, hq2⟩ := hreg0 o h1 h2
+      ⟨i, hi, q, List.mem_cons_of_mem _ hq, hq1, hq2⟩)
     (Rd := fun i ↦ RegionL Lin i ∧ lpCellsV queries tabs S d i)
     (fun i hi ↦ by
       obtain ⟨q, hq, h1, h2⟩ := hi.1
@@ -240,14 +262,15 @@ theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
       obtain ⟨i, hi, hR⟩ := hregt t ht
       exact ⟨i, hi, hR, Or.inr ⟨t, ht, hi⟩⟩)
   -- the honest values
+  set tL : E := lpLast fs cert name loop S d cd fp t0 with htL
   set vals : List E := [w 0, t0, queries, tabs, gen ^ S, gw 1, gen ^ S * gw 1, sqz, gw 1, gw 1 + gen ^ S,
-    gw 1, sqz * gen ^ S, t0, t0] with hvals
+    gw 1, sqz * gen ^ S, tL] with hvals
   set σ : Val := fun v ↦ if v.path = [] ∧ v.tag = 0 then vals.getD v.idx 0 else 0 with hσ
   have hv : ∀ i, σ (.n i) = vals.getD i 0 := fun i ↦ by simp [hσ]
   have hg1 : gw 1 = gen := by rw [Whir.gw_eq (by unfold u128Bound; norm_num), pow_one]
   -- the walk
   have hst := lpBodyA_straight d cd loop
-  have hwalk : walk σ fn.body = .ret ((lpBodyA d cd loop).flatMap (Main.slEvs σ)) [.n 13] := by
+  have hwalk : walk σ fn.body = .ret ((lpBodyA d cd loop).flatMap (Main.slEvs σ)) [.n 12] := by
     rw [hb, lpBody_split]; exact Main.walk_straight σ _ _ hst
   set es := (lpBodyA d cd loop).flatMap (Main.slEvs σ) with hes_def
   obtain ⟨i1, i2, i3, i4⟩ := Main.straight_parts σ _ hst
@@ -271,9 +294,9 @@ theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
     ⟨dqwName d cd, [.n 0, .n 2, .n 3], [], true⟩
     ⟨loop, [.n 10, .n 4, .n 7, .n 2, .n 3], [], decide (gen + gen ^ S ≠ 0)⟩ rfl rfl
     (by simp [hv, hvals, hqs, lpLv, hdp]) rfl rfl rfl
-    (by simp [hv, hvals, hg1, hqs, lpLv, hdp]) rfl b
-  set runs := sqGroupRuns fs cert lv loop S b w with hruns
-  have hrunsE : lpRuns fs cert name loop S d cd w fp = runs := rfl
+    (by simp [hv, hvals, hg1, hqs, lpLv, hdp]) rfl
+  set runs := sqGroupRuns fs cert lv loop S b S0 w with hruns
+  have hrunsE : lpRuns fs cert name loop S d cd S0 w fp = runs := rfl
   rw [hrunsE]
   refine ⟨(sqzE, W) :: LownG, ?_, ?_, fun rd hlow hL => ?_⟩
   · intro q hq
@@ -299,16 +322,17 @@ theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
     · exact hLin q hq
   have hM := hmem rd hlow hLin
   have hrowM' := hrowM rd hLk
-  have hSrow : LoadHolds rd (sqz * gen ^ S) 0 t0 := by
-    rw [loadHolds_mul_gen_pow]; exact hrowM' S le_rfl
-  have hholds : Stmt.HoldsList (fun _ _ _ ↦ True) rd σ fn.body False (fun r ↦ r = [t0]) := by
+  have hSrow : LoadHolds rd (sqz * gen ^ S) 0 tL := by
+    rw [loadHolds_mul_gen_pow, Nat.add_zero, show S = 1 + (S - 1) by omega]
+    exact hrowM' (S - 1) (by omega)
+  have hholds : Stmt.HoldsList (fun _ _ _ ↦ True) rd σ fn.body False (fun r ↦ r = [tL]) := by
     rw [hb, lpBody_split, holdsList_flat_ret _ (lpBodyA_flat d cd loop)]
     refine ⟨?_, ?_⟩
     · simp only [lpBodyA, osLoopCallR, allOk_cons, allOk_nil, and_true, StmtOk,
         Atom.Holds, List.map_cons, List.map_nil, List.nil_append,
-        List.cons_append, implies_true, osLd, osCst, osMul, osCp, osAdd, hv]
+        List.cons_append, implies_true, osLd, osCst, osMul, osAdd, hv]
       simp [hvals, hg1]
-      exact ⟨hrowM' 1 (by omega),
+      exact ⟨by simpa [lpPtr, sqPtr] using hrowM' 0 hS,
         isInK_add (by rw [← pow_one gen]; exact gen_pow_isInK 1) (gen_pow_isInK S), hSrow⟩
     · simp [hv, hvals]
   have hes : ∀ e ∈ es, e.Holds rd σ := by
@@ -329,7 +353,7 @@ theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
       · exact h
     have hj : k / P < S := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm]; rw [hsp] at hk; exact hk)
     have hi : k % P < P := Nat.mod_lt _ hP0
-    have := (hM.2 (k / P) hj (k % P) hi).2
+    have := (hM.2.2 (k / P) hj (k % P) hi).2
     rw [Nat.div_add_mod'] at this
     simp only [sqWinPtrs, List.getElem_map, List.getElem_range, hpo, Nat.add_zero]
     exact (loadHolds_ofK_iff (by omega)).mp this
@@ -362,7 +386,7 @@ theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
     (Q := Q rd) (pss := [[], []]) (ps := [])
     (R := RegionL Lin) (D := RegionL runs) (Dk := RegionL runs)
     (N := fs (sqDecName lv) + sqTot fs lv loop (S - 1) 0) (fp := fp)
-    (args := [w 0, t0, queries, tabs, gen ^ S]) (rets := [t0])
+    (args := [w 0, t0, queries, tabs, gen ^ S]) (rets := [tL])
     coreProgram_wf hf (Or.inl hnl)
     (by rw [hps]; simp [osParams, List.range_succ, hv, hvals]) hwalk
     (by simp [hv, hvals]) hes
@@ -391,47 +415,50 @@ theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
   exact hrel
 
 /-- **`level_positions` at one specialization, placed at `fp`, exact**: by a tree popping nothing whose
-every node is exact on the memory; its squeeze run's rows all the token `t0`, its squeezes' words
-`w j` (`lp_placedQ` at `ExactAt`). -/
+every node is exact on the memory (`lp_placedQ` at `ExactAt`). -/
 theorem lp_placedE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {name loop : FnId}
     {S d cd : ℕ} (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
-    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd))
-    {w : ℕ → E} {t0 : E} {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
+    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
+    {w : ℕ → E} {t0 : E} {S0 : KeccakState} (hw : ∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
+    {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
     (hreg : ∀ k < S * (128 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
     (hregt : ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ RegionL Lin i)
-    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
+    (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
+    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → PtrAt rd t0 S0 ∧
       LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w (ofK (addressOfIndex eq)) tabs rd) :
     ∃ Lown : Layout,
-      Within (lpRuns fs cert name loop S d cd w fp ++ Lown) fp (lpN fs name loop S d cd) ∧
-      DisjL (lpRuns fs cert name loop S d cd w fp ++ Lown) ∧
-      ∀ rd, LowDef κ rd → MemL rd (lpRuns fs cert name loop S d cd w fp ++ Lown ++ Lin) →
+      Within (lpRuns fs cert name loop S d cd S0 w fp ++ Lown) fp (lpN fs name loop S d cd) ∧
+      DisjL (lpRuns fs cert name loop S d cd S0 w fp ++ Lown) ∧
+      ∀ rd, LowDef κ rd → MemL rd (lpRuns fs cert name loop S d cd S0 w fp ++ Lown ++ Lin) →
         RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) (RegionL Lin)
-          (RegionL (lpRuns fs cert name loop S d cd w fp)) fp (lpN fs name loop S d cd) name
-          [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ S] [t0] [] :=
-  lp_placedQ fs cert κ hlp hl hS hSo hSB hpw hdec (t0 := t0) fp hreg hregt hmem (fun rd ↦ ExactAt coreProgram rd)
-    (fun _ ↦ 0) (fun _ _ _ h ↦ h) (fun _ _ _ _ _ h ↦ h) (fun _ _ _ _ _ _ _ h ↦ h)
+          (RegionL (lpRuns fs cert name loop S d cd S0 w fp)) fp (lpN fs name loop S d cd) name
+          [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ S] [lpLast fs cert name loop S d cd fp t0] [] :=
+  lp_placedQ fs cert κ hlp hl hS hSo hSB hpw hdec hfit hw fp hreg hregt hreg0 hmem
+    (fun rd ↦ ExactAt coreProgram rd) (fun _ _ _ h ↦ h) (fun _ _ _ _ _ h ↦ h) (fun _ _ _ _ _ _ _ h ↦ h)
 
 /-- **`level_positions` at one specialization, placed at `fp`** (`lp_placedE`). -/
 theorem lp_placed (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {name loop : FnId}
     {S d cd : ℕ} (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
     (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
-    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd))
-    {w : ℕ → E} {t0 : E} {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
+    (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
+    {w : ℕ → E} {t0 : E} {S0 : KeccakState} (hw : ∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
+    {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
     (hreg : ∀ k < S * (128 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
     (hregt : ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ RegionL Lin i)
-    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin →
+    (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
+    (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → PtrAt rd t0 S0 ∧
       LpMem cert S d cd (lpDecPos fs name loop S d cd fp) w (ofK (addressOfIndex eq)) tabs rd) :
     ∃ Lown : Layout,
-      Within (lpRuns fs cert name loop S d cd w fp ++ Lown) fp (lpN fs name loop S d cd) ∧
-      DisjL (lpRuns fs cert name loop S d cd w fp ++ Lown) ∧
-      ∀ rd, LowDef κ rd → MemL rd (lpRuns fs cert name loop S d cd w fp ++ Lown ++ Lin) →
+      Within (lpRuns fs cert name loop S d cd S0 w fp ++ Lown) fp (lpN fs name loop S d cd) ∧
+      DisjL (lpRuns fs cert name loop S d cd S0 w fp ++ Lown) ∧
+      ∀ rd, LowDef κ rd → MemL rd (lpRuns fs cert name loop S d cd S0 w fp ++ Lown ++ Lin) →
         RelAtIn coreProgram fs cert rd (RegionL Lin)
-          (RegionL (lpRuns fs cert name loop S d cd w fp)) fp (lpN fs name loop S d cd) name
-          [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ S] [t0] := by
-  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec (t0 := t0) fp hreg hregt hmem
+          (RegionL (lpRuns fs cert name loop S d cd S0 w fp)) fp (lpN fs name loop S d cd) name
+          [w 0, t0, ofK (addressOfIndex eq), tabs, gen ^ S] [lpLast fs cert name loop S d cd fp t0] := by
+  obtain ⟨Lown, hW, hD, hR⟩ := lp_placedE fs cert κ hlp hl hS hSo hSB hpw hdec hfit hw fp hreg hregt hreg0 hmem
   exact ⟨Lown, hW, hD, fun rd hl hm => RelAtInT.relAtIn (hR rd hl hm)⟩
 
 /-! ## Every specialization -/

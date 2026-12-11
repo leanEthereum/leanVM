@@ -30,17 +30,16 @@ searches succeed (`honestProofOf_isSome`).
 
 The witness is `constraintCompleteness_rows`'s: its memory is the trace's, `2^κ` words, and each
 opcode table holds the run's rows of its opcode, as many as the instructions of that opcode the
-execution executes (`Execution.count_eq_runRows`); its `KECCAK` table is the trace's, which the
-execution's must be exactly (`Execution.KeccakRowsExact`). The stacked size counts every committed
-column at its table's height (`blocks_total_eq`):
+execution executes (`Execution.count_eq_runRows`). The stacked size counts every committed column
+at its table's height (`blocks_total_eq`):
 
   `3·2^logMem + 2^logSize + 2^(τ₅ + 6) + 13·2^τ₀ + 13·2^τ₁ + 7·2^τ₂ + 14·2^τ₃ + 14·2^τ₄ +
-  16·2^τ₅`
+  33·2^τ₅`
 
 (the three memory columns, `BYTECODE_FINAL_COUNTERS`, `q_keccak` of `2^6` rows per `KECCAK` row,
 and the committed columns of `XOR`, `MUL_NATIVE`, `SET_CONSTANT`, `DEREF`, `JUMP`, `KECCAK`,
-`KECCAK`'s without its twenty-five input lanes, its one hundred and four virtual columns and the
-fourteen columns riding `q_keccak`'s spare slots), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
+`KECCAK`'s without its twenty-five input lanes, its fifty-six virtual columns and the fourteen
+columns riding `q_keccak`'s spare slots), `τ_j = ⌈log₂ rows_j⌉`, and `τ₅` at least `9`
 (`TABLE_LOG_FLOORS`). At the witness's sizes it is the execution's committed size
 (`Execution.committedSize`), so it is within the verifier's cap exactly when that is at most
 `2^30`.
@@ -66,19 +65,19 @@ open Air.Flat (EnsembleWitness)
 /-! ## The stacked size -/
 
 /-- The committed columns, by table: three of the memory, `BYTECODE_FINAL_COUNTERS`, `QKECCAK`,
-then those of the six opcode tables (`13, 13, 7, 14, 14`, and `16` for `KECCAK`, whose input lanes
-are `q_keccak`'s, whose one hundred and four virtual columns are not committed and whose columns
-`0 … 13` ride `q_keccak`'s spare slots). -/
+then those of the six opcode tables (`13, 13, 7, 14, 14`, and `33` for `KECCAK`, whose input lanes
+are `q_keccak`'s, whose fifty-six virtual columns are not committed and whose columns `0 … 13`
+ride `q_keccak`'s spare slots). -/
 theorem committedColumns_tables : committedColumns.map (fun c ↦ c.1) =
     List.replicate 3 0 ++ [1, 2] ++ List.replicate 13 3 ++ List.replicate 13 4 ++
       List.replicate 7 5 ++ List.replicate 14 6 ++ List.replicate 14 7 ++
-        List.replicate 16 8 := by
+        List.replicate 33 8 := by
   decide +kernel
 
 /-- **The stacked size**: every committed column at its table's height. -/
 theorem blocks_total_eq (prog : LeanIsaProgram) (s : Sizes) : (LeanIsa.blocks prog s).total =
     3 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 13 * 2 ^ s.τ 0 +
-      13 * 2 ^ s.τ 1 + 7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 16 * 2 ^ s.τ 5 := by
+      13 * 2 ^ s.τ 1 + 7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 33 * 2 ^ s.τ 5 := by
   rw [Blocks.total_eq_sum]
   have h1 : ∑ b : Fin (LeanIsa.blocks prog s).n, 2 ^ (LeanIsa.blocks prog s).size b =
       ((LeanIsa.stackOrder prog s).map fun c ↦ 2 ^ kappa prog s c).sum :=
@@ -124,16 +123,16 @@ theorem total_eq_committedSize {prog : LeanIsaProgram} {t : Execution prog} {s :
   simp only [f0, f1, f2, f3, f4, f5, Nat.max_zero]
   ring
 
-/-- **An admissible witness, under the budget.** A valid execution whose `KECCAK` table is its run's
-steps and whose committed size is at most `2^30` has a witness representing it that satisfies
-leanISA's constraint system at sizes the verifier admits. -/
+/-- **An admissible witness, under the budget.** A valid execution whose committed size is at most
+`2^30` has a witness representing it that satisfies leanISA's constraint system at sizes the
+verifier admits. -/
 theorem exists_admissible_witness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hex : t.KeccakRowsExact)
+    (hv : ValidExecution prog input t)
     (hbudget : t.committedSize ≤ 2 ^ completeMu) :
     ∃ (w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)) (s : Sizes),
       SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧ Sizes.ofWitness w = some s ∧
         s.Admissible prog := by
-  have hcount : ∀ op, t.opcodeCount op = t.runRows op := Execution.count_eq_runRows hv.2.1
+  have hcount : ∀ op, t.opcodeCount op = t.runRows op := Execution.count_eq_runRows hv.2
   -- A table's rows fit in its height, which the committed size counts.
   have hheight : ∀ op, 2 ^ Nat.clog 2 (t.opcodeCount op) ≤ t.committedSize := by
     intro op
@@ -148,7 +147,7 @@ theorem exists_admissible_witness {prog : LeanIsaProgram} {input : PublicInput} 
   have hrows : ∀ op, t.runRows op ≤ 2 ^ maxLogRows := fun op ↦ by
     rw [← hcount]
     exact (Nat.le_pow_clog (by norm_num) _).trans (((hheight op).trans hbudget).trans hcap)
-  obtain ⟨w, hw, hrep, hlen⟩ := constraintCompleteness_rows hv hex hrows
+  obtain ⟨w, hw, hrep, hlen⟩ := constraintCompleteness_rows hv hrows
   obtain ⟨s, hs⟩ := sizes_of_satisfiedBy hw
   refine ⟨w, s, hw, hrep, hs, ?_⟩
   obtain ⟨hpos, rfl⟩ := eq_of_ofWitness hs
@@ -205,12 +204,12 @@ theorem verify_honestProofOf (H : Bytes → Digest256)
   exact runProof_prove H F _ _ _ fuel (Sound.grindThenSample_leanVmProgram _ _)
     (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2) h
 
-/-- **The honest prover succeeds within the budget.** For a valid execution whose `KECCAK` table is
-its run's steps and whose committed size is at most `2^30`, at a valid rate, the honest proof exists as soon as every proof-of-work search the
-verifier program asks for finds a nonce below `fuel`. -/
+/-- **The honest prover succeeds within the budget.** For a valid execution whose committed size
+is at most `2^30`, at a valid rate, the honest proof exists as soon as every proof-of-work search
+the verifier program asks for finds a nonce below `fuel`. -/
 theorem honestProofOf_isSome {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
-    (hv : ValidExecution prog input t) (hex : t.KeccakRowsExact)
+    (hv : ValidExecution prog input t)
     (hbudget : t.committedSize ≤ 2 ^ completeMu)
     (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
     (fuel : ℕ)
@@ -218,19 +217,18 @@ theorem honestProofOf_isSome {prog : LeanIsaProgram} {input : PublicInput} {t : 
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
           some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
     (honestProofOf H F prog input t ρ fuel).isSome := by
-  obtain ⟨w, s, hw, hrep, hs, hadm⟩ := exists_admissible_witness hv hex hbudget
+  obtain ⟨w, s, hw, hrep, hs, hadm⟩ := exists_admissible_witness hv hbudget
   have hex : ∃ w s, HonestFor prog input t ρ w s := ⟨w, s, hρ, hw, hs, hadm, hrep⟩
   unfold honestProofOf
   split_ifs
   exact Option.isSome_iff_ne_none.mpr (prove_ne_none H F _ _ _ fuel hpow)
 
-/-- **Completeness within the budget.** A valid execution whose `KECCAK` table is its run's steps
-and whose committed size is at most `2^30`,
+/-- **Completeness within the budget.** A valid execution whose committed size is at most `2^30`,
 at a valid rate: when every proof-of-work search succeeds below `fuel`, the honest prover outputs
 a proof, and the verifier accepts it, for every hash function and permutation. -/
 theorem complete_of_budget {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ}
-    (hv : ValidExecution prog input t) (hex : t.KeccakRowsExact)
+    (hv : ValidExecution prog input t)
     (hbudget : t.committedSize ≤ 2 ^ completeMu)
     (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState) (fuel : ℕ)
     (hpow : ∀ hist bits k sp o,
@@ -239,7 +237,7 @@ theorem complete_of_budget {prog : LeanIsaProgram} {input : PublicInput} {t : Ex
     ∃ proof, honestProofOf H F prog input t ρ fuel = some proof ∧
       verifyWithHash (m := Id) H F (bytecodeWords prog) (publicInputDigest input) proof = true := by
   obtain ⟨proof, h⟩ := Option.isSome_iff_exists.mp
-    (honestProofOf_isSome hv hex hbudget hρ H F fuel hpow)
+    (honestProofOf_isSome hv hbudget hρ H F fuel hpow)
   exact ⟨proof, h, verify_honestProofOf H F h⟩
 
 end

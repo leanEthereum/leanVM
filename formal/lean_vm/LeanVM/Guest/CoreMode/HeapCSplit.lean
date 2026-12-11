@@ -67,8 +67,8 @@ theorem readsOkP_arm {sigOf : FnId → HSig} {H : HCert} {a : HArm} {rd : Reader
   have h1 := h es1 e es2 he hm
   cases e with
   | atom b =>
-    intro hk x hx
-    exact h1 hk x (reads_arm (fun d p off hb hs ↦ hl d p off (by rw [he, ← hb]; simp) hs) hx)
+    intro x hx
+    exact h1 x (reads_arm (fun d p off hb hs ↦ hl d p off (by rw [he, ← hb]; simp) hs) hx)
   | inK c => exact h1
   | call g args rets => exact h1
   | skip g args => exact h1

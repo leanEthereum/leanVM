@@ -35,8 +35,8 @@ the adversary's queries, as they stood when the adversary output its proof (`exp
   answers and the proof) does not return a valid execution of the program on the public input;
   the agreement-set extractor's bound on it is `LeanVM.knowledgeSoundnessRomAS`
   (`LeanVM/Protocol/LeanVMSoundAS.lean`).
-* `CompletenessRom`: there is an honest prover which, given a valid execution, its `KECCAK` table
-  exactly its run's, whose committed size is at most `2^30`, at an inverse rate `2^ρ` with `1 ≤ ρ ≤ 4`, trying at most `fuel ≤ 2^64` nonces
+* `CompletenessRom`: there is an honest prover which, given a valid execution whose committed size
+  is at most `2^30`, at an inverse rate `2^ρ` with `1 ≤ ρ ≤ 4`, trying at most `fuel ≤ 2^64` nonces
   per proof of work, makes the verifier reject with probability at most `completenessError fuel`.
   Proved: `LeanVM.completenessRom_holds` (`LeanVM/Protocol/LeanVM.lean`).
 -/
@@ -110,7 +110,7 @@ def Breaks (extract : Extractor) (z : Outcome) : Prop :=
 proof (`none`) enters it as the empty proof, which the verifier rejects. -/
 def CompletenessRom : Prop :=
   ∃ prover : HonestProverWithHash, ∀ (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) (ρ fuel : ℕ),
-    ValidExecution prog input t → t.KeccakRowsExact →
+    ValidExecution prog input t →
     t.committedSize ≤ 2 ^ 30 → 1 ≤ ρ ∧ ρ ≤ 4 → fuel ≤ 2 ^ 64 →
     Pr{let z ← experiment
         ((fun proof ↦ ((prog, input), proof.getD [])) <$> prover prog input t ρ fuel)}[

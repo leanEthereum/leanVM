@@ -194,7 +194,7 @@ variable {r : Ref}
 /-- **The level passes down**: from `level_queries` to `opening_queries`, from it to its loop and to `opening_first`,
 and from one iteration to the next. -/
 theorem oqQ_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rdT B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (OqQ r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (OqQ r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt p hp
   have hc : c ∈ calls es := List.mem_of_getElem? hci
@@ -206,9 +206,9 @@ theorem oqQ_step (hr : r.Ok) :
   obtain ⟨fm, fl, hfm, hpm, hbm, hfl, hpl, htail⟩ := oqFns_all p hp
   obtain ⟨hs, hb01, hpd, -, hpd24⟩ := oqSide_all p hp
   -- the caller's body, in the program's relation, and a frame map naming its frame
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   obtain ⟨hpI, hbK⟩ := Res.holds_of_valid Res.fs_pos hv hfI
-  have hbI : Stmt.HoldsList (coreProgram.Rel r.rdT) r.rdT σI fnI.body False (· = rets) :=
+  have hbI : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σI fnI.body False (· = rets) :=
     holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fnI.body id (fun _ h ↦ h) hbK
   obtain ⟨V, hU, -⟩ := Whir.frameMap_at hfI hpI hbI
   refine ⟨fun hf1 ↦ ?_, fun hf2 ↦ ?_, fun hf3 hb1 ↦ ?_⟩
@@ -279,7 +279,7 @@ theorem oqQ_step (hr : r.Ok) :
         obtain ⟨-, -, -, h12, hl12, -, -, h15, -⟩ := hbK'
         have h12' : σI (.n 12) = word 0 0 := h12
         have h15' : σI (.n 15) = word 1 0 := h15
-        have hl12' : LoadHolds r.rdT (σI (.n 11)) 0 (σI (.n 12)) := hl12
+        have hl12' : LoadHolds r.img.read (σI (.n 11)) 0 (σI (.n 12)) := hl12
         rw [h12', word_zero] at hl12'
         rw [show oqMK p.2.2.2.oq = 15 by simp [oqMK, hb']] at p0
         rw [show oqMLoopLinks p.2.2.2.oq = 11 by simp [oqMLoopLinks, hb']] at p2
@@ -293,7 +293,7 @@ theorem oqQ_step (hr : r.Ok) :
         have h15' : σI (.n 15) = word 0 0 := h15
         have h16' : σI (.n 16) = word 1 0 := h16
         have h17' : σI (.n 17) = σI (.n oqMOdd) + σI (.n 16) := h17
-        have hl15' : LoadHolds r.rdT (σI (.n 14)) 0 (σI (.n 15)) := hl15
+        have hl15' : LoadHolds r.img.read (σI (.n 14)) 0 (σI (.n 15)) := hl15
         rw [h15', word_zero] at hl15'
         rw [show oqMK p.2.2.2.oq = 22 by simp [oqMK, hb']] at p0
         rw [show oqMLoopLinks p.2.2.2.oq = 19 by simp [oqMLoopLinks, hb']] at p2
@@ -319,11 +319,11 @@ theorem oqQ_step (hr : r.Ok) :
             · exact h
             · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
           obtain ⟨hn1, hn11, -, hcd8, hnl, hrecs, -, hT⟩ := hq
-          obtain ⟨_, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqFirst_sound hκ (L := r.img) rfl r.rdT_free
-            r.rdT_rows hb1 hf6 hpd hpd24 hcd8 hn1
+          obtain ⟨_, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqFirst_sound hκ (L := r.img) rfl
+            hb1 hf6 hpd hpd24 hcd8 hn1
             (by omega) hU l0All hff hpf hbf (Res.KidRel.rel hfirst) hnl hrecs hT
           rw [p2, p0, h19', h22', e_add_eq_zero_iff.mp hass', word_one, one_pow, mul_one, ← pow_one gen] at hv
-          have hv' := (loadHolds_mul_gen_pow r.rdT (σI (.n 14)) 1 0 v).mp hv
+          have hv' := (loadHolds_mul_gen_pow r.img.read (σI (.n 14)) 1 0 v).mp hv
           rw [Nat.zero_add] at hl1
           obtain rfl := loadHolds_unique hv' hl1
           exact .inr ⟨_, hopen.2.1, hrun⟩
@@ -336,9 +336,9 @@ theorem oqQ_step (hr : r.Ok) :
       unfold OqTail at htail
       rcases hb01 with hb0 | hb1
       · rw [hb0] at htail
-        have hbl : fnI.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) true) p.2.1 := htail
+        have hbl : fnI.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false) p.2.1 := htail
         have hF := oqLoop0A_flat p.2.2.2.oq
-        have hA : BlockOkC (coreProgram.Rel r.rdT) r.rdT σI (oqLoop0A p.2.2.2.oq) := by
+        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop0A p.2.2.2.oq) := by
           have h := hbI
           rw [hbl, holdsList_append, holdsList_flatC (flatC_of_flat hF)] at h
           exact h.1
@@ -353,13 +353,13 @@ theorem oqQ_step (hr : r.Ok) :
         have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
         have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
-        obtain ⟨_, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter0_sound hκ (L := r.img) rfl r.rdT_free
-          r.rdT_rows hs hb0 hpd hpd24 hcd8 hn1
+        obtain ⟨_, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter0_sound hκ (L := r.img) rfl
+          hs hb0 hpd hpd24 hcd8 hn1
           (by omega) (hA.blockOk hF) hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX)) (k := 0)
           (by rw [pow_zero, mul_one])
         rw [show oqPaths p.2.2.2 = 1 by simp [oqPaths, hb0], pow_one] at hv
         rw [p2, p0, ← mul_assoc, ← pow_one gen] at hv
-        have hv' := (loadHolds_mul_gen_pow r.rdT (σI (.n oqLinks) * σI (.n oqX)) 1 0 v).mp hv
+        have hv' := (loadHolds_mul_gen_pow r.img.read (σI (.n oqLinks) * σI (.n oqX)) 1 0 v).mp hv
         rw [Nat.zero_add] at hl1
         obtain rfl := loadHolds_unique hv' hl1
         exact .inr ⟨_, hopen.2.1, hrun⟩
@@ -372,7 +372,7 @@ theorem oqQ_step (hr : r.Ok) :
           rcases hs with ⟨-, h⟩ | ⟨h, -⟩
           · exact h
           · exact absurd ((show p.2.2.2.base = 0 from h).symm.trans hb1) (by decide)
-        have hA : BlockOkC (coreProgram.Rel r.rdT) r.rdT σI (oqLoop1A p.2.2.2.oq level0RowsFns) := by
+        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop1A p.2.2.2.oq level0RowsFns) := by
           have h := hbI
           rw [hbl, holdsList_append, holdsList_flatC hF] at h
           exact h.1
@@ -386,14 +386,14 @@ theorem oqQ_step (hr : r.Ok) :
         have p4 := params_get (n := 10) hpar (k := oqNLast) (by decide) rfl
         have p7 := params_get (n := 10) hpar (k := oqTabs) (by decide) rfl
         refine ⟨n, cd, by rw [p3, p4, p7]; exact hq, fun v hv ↦ ?_⟩
-        obtain ⟨-, _, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter1_sound hκ (L := r.img) rfl r.rdT_free
-          r.rdT_rows hb1 hf6 hpd hpd24
+        obtain ⟨-, _, _, _, _, hopen, _, pr, _, hl1, hrun, _, _⟩ := oqIter1_sound hκ (L := r.img) rfl
+          hb1 hf6 hpd hpd24
           hcd8 hn1 (by omega) hU l0All hA hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX))
           (k := 0) (by rw [pow_zero, mul_one])
         rw [show oqPaths p.2.2.2 = 2 by simp [oqPaths, hb1]] at hv
         rw [p2, p0, show σI (.n oqLinks) * (σI (.n oqX) * gen) ^ 2 =
           σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX) * gen ^ 2 by ring] at hv
-        have hv' := (loadHolds_mul_gen_pow r.rdT (σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX)) 2 0 v).mp hv
+        have hv' := (loadHolds_mul_gen_pow r.img.read (σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX)) 2 0 v).mp hv
         obtain rfl := loadHolds_unique hv' hl1
         exact .inr ⟨_, hopen.2.1, hrun⟩
   · -- `opening_first`, from `opening_queries` at level 0
@@ -425,7 +425,7 @@ theorem oqQ_step (hr : r.Ok) :
       List.map_cons, List.map_nil] at hbK'
     obtain ⟨-, -, -, -, -, -, h15, hl15, -⟩ := hbK'
     have h15' : σI (.n 15) = word 0 0 := h15
-    have hl15' : LoadHolds r.rdT (σI (.n 14)) 0 (σI (.n 15)) := hl15
+    have hl15' : LoadHolds r.img.read (σI (.n 14)) 0 (σI (.n 15)) := hl15
     rw [h15', word_zero] at hl15'
     rw [p4]
     exact hl15'
@@ -433,7 +433,7 @@ theorem oqQ_step (hr : r.Ok) :
 /-- **The level at every honest instance of an opening function.** -/
 theorem oqQ_all (hr : r.Ok) :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, OqQ r J := by
-  refine hr.instsAllT (oqQ_step hr) fun J hroot f σ bufs kids hJt p hp ↦ ?_
+  refine insts_all hr (oqQ_step hr) fun J hroot f σ bufs kids hJt p hp ↦ ?_
   have hm := hroot _ _ _ _ hJt
   obtain ⟨h1, h2, h3⟩ := oq_ne_main p hp
   refine ⟨fun hf ↦ absurd (hf ▸ hm) h1, fun hf ↦ absurd (hf ▸ hm) h2, fun hf hb ↦ absurd (hf ▸ hm) (h3 hb)⟩

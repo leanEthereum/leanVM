@@ -16,17 +16,20 @@ import Mathlib.Tactic.Ring
 
 * `runTc_readE`, `runTc_sampleE_none`, `runTc_sampleE_some`, `runTc_grindPoW`: the Spec's reads,
   samples and grinds in a sequence, backwards.
-* `runT_of_runsTo`: a forward run reading no opening is the carried run on any rest.
-* `foldRound_inv`: an accepting run of `foldRound` from a carried state read its five words
-  `u0, w, c0, c1, n2`, the grind passing (`RoundGrinds`); it returns `opening_round_run`'s.
-* `foldRounds_inv`: `n` of them (`roundsSpec`, `RoundsOk`), the carried state `roundsCap`.
+* `runT_of_runsTo`: a forward run reading no opening is the carried run on any rest, to a sponge
+  `Sim` to the forward run's.
+* `foldRound_inv`: an accepting run of `foldRound` from a carried sponge `Sim` to `⟨S, []⟩` read its
+  five words `u0, w, c0, c1, n2`, the grind passing (`RoundGrinds`); it returns
+  `opening_round_run`'s, its sponge `Sim` to that run's.
+* `foldRounds_inv`: `n` of them (`roundsSpec`, `RoundsOk`), the carried sponge `Sim` to
+  `roundsCap`'s.
 -/
 
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
+open LeanVM.Guest.B1.Tables (TSt runT TCar runT_of_runId runId_of_runT tcar_none)
 
 @[expose] public section
 
@@ -61,24 +64,22 @@ theorem runTc_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α
   simp only [hb, ↓reduceIte] at h
   exact runTc_grind (k := f ()) h
 
-/-- **A forward run reading no opening is the carried run** on any rest. -/
+/-- **A forward run reading no opening is the carried run** on any rest, to a sponge `Sim` to the
+forward run's. -/
 theorem runT_of_runsTo {p : VerifierProgram α} {F F' : Fs} {xs : List E} {a : α}
     (h : RunsTo p F xs a F') (hc : ∃ sp, F.Carries sp) (rest : List E)
     (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
-    runT p ⟨F, none, xs ++ rest, os, R⟩ = some (a, ⟨F', none, rest, os, R⟩) := by
+    ∃ F'', F''.Sim F' ∧ runT p ⟨F, none, xs ++ rest, os, R⟩ = some (a, ⟨F'', none, rest, os, R⟩) := by
   have := runT_of_runsWith (RunsTo.withRoots h R) hc rest os
   simpa using this
 
 /-- An accepting `runTc` from a carried sponge returns what a forward run reading no opening
-does. -/
+does, its sponge `Sim` to that run's. -/
 theorem runTc_detTo {p : VerifierProgram α} {F F' : Fs} {xs rest : List E} {a b : α}
     {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {st1 : TSt}
     (h : runTc p ⟨F, none, xs ++ rest, os, R⟩ = some (b, st1)) (hf : RunsTo p F xs a F')
-    (hc : ∃ sp, F.Carries sp) : b = a ∧ st1 = ⟨F', none, rest, os, R⟩ := by
-  have e1 := runTc_runT p _ _ h
-  rw [runT_of_runsTo hf hc rest os R] at e1
-  simp only [Option.some.injEq, Prod.mk.injEq] at e1
-  exact ⟨e1.1.symm, e1.2.symm⟩
+    (hc : ∃ sp, F.Carries sp) : b = a ∧ st1.sponge.Sim F' ∧ st1 = ⟨st1.sponge, none, rest, os, R⟩ :=
+  runTc_det (os := []) (by simpa using h) (RunsTo.withRoots hf R) hc
 
 /-! ## One fold round -/
 
@@ -99,12 +100,13 @@ def roundSpec (s : WhirState) (S : KeccakState) (w : List E) : WhirState × Fold
 theorem foldGrind_ne : _root_.LeanVM.Parameters.Whir.foldGrindingBits ≠ 0 := by decide
 
 /-- **A fold round, backwards.** -/
-theorem foldRound_inv {s : WhirState} {S : KeccakState} {xs : List E} {os : List (List Opening)}
-    {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirState × FoldRound} {st1 : TSt}
-    (hc : ∃ sp, (⟨S, []⟩ : Fs).Carries sp)
-    (h : runTc (foldRound s) ⟨⟨S, []⟩, none, xs, os, R⟩ = some (a, st1)) :
+theorem foldRound_inv {s : WhirState} {S : KeccakState} {F : Fs} {xs : List E}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirState × FoldRound}
+    {st1 : TSt} (hF : F.Sim ⟨S, []⟩) (hc : ∃ sp, F.Carries sp)
+    (h : runTc (foldRound s) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
     ∃ w xs', w.length = 5 ∧ xs = w ++ xs' ∧ RoundGrinds S w ∧
-      a = roundSpec s S w ∧ st1 = ⟨roundSponge S w, none, xs', os, R⟩ := by
+      a = roundSpec s S w ∧ st1.sponge.Sim (roundSponge S w) ∧
+        st1 = ⟨st1.sponge, none, xs', os, R⟩ := by
   have hb := foldGrind_ne
   have h0 := h
   unfold foldRound at h
@@ -119,12 +121,14 @@ theorem foldRound_inv {s : WhirState} {S : KeccakState} {xs : List E} {os : List
   have es : rdS2 S [u0, w, c0, c1] =
       ((((⟨S, []⟩ : Fs).absorb u0 dsObserve).absorb w dsObserve).absorb c0 dsObserve).absorb c1
         dsObserve := rfl
+  have hs4 := (((hF.absorb u0 dsObserve).absorb w dsObserve).absorb c0 dsObserve).absorb c1 dsObserve
   have g2 : (rdS2 S [u0, w, c0, c1]).GrindOk
-      _root_.LeanVM.Parameters.Whir.foldGrindingBits n2 := Or.inr (by rw [es]; exact hp2)
-  have hf := opening_round_run s S u0 w c0 c1 n2 g2
+      _root_.LeanVM.Parameters.Whir.foldGrindingBits n2 :=
+    Or.inr (by rw [es, ← hs4.nonceState n2]; exact hp2)
+  have hf := (opening_round_run s S u0 w c0 c1 n2 g2).sim hF (Fs.Sim.refl _)
   rw [hxs] at h0
-  obtain ⟨ea, est⟩ := runTc_detTo h0 hf hc
-  exact ⟨[u0, w, c0, c1, n2], xs7, rfl, hxs, g2, ea, est⟩
+  obtain ⟨ea, hsim, est⟩ := runTc_detTo h0 hf hc
+  exact ⟨[u0, w, c0, c1, n2], xs7, rfl, hxs, g2, ea, hsim, est⟩
 
 
 /-! ## A level's fold rounds -/
@@ -156,30 +160,30 @@ theorem roundsTr_cap : ∀ (n : ℕ) (S : KeccakState) (cl : E) (xs : List E),
   | n + 1, _, _, _ => roundsTr_cap n _ _ _
 
 /-- **A level's fold rounds, backwards.** -/
-theorem foldRounds_inv : ∀ (n : ℕ) {s : WhirState} {S : KeccakState} {xs : List E}
+theorem foldRounds_inv : ∀ (n : ℕ) {s : WhirState} {S : KeccakState} {F : Fs} {xs : List E}
     {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirState × List FoldRound}
-    {st1 : TSt},
-    (∃ sp, (⟨S, []⟩ : Fs).Carries sp) →
-    runTc (foldRounds n s) ⟨⟨S, []⟩, none, xs, os, R⟩ = some (a, st1) →
+    {st1 : TSt}, F.Sim ⟨S, []⟩ → (∃ sp, F.Carries sp) →
+    runTc (foldRounds n s) ⟨F, none, xs, os, R⟩ = some (a, st1) →
     ∃ ws xs', ws.length = 5 * n ∧ xs = ws ++ xs' ∧ RoundsOk n S ws ∧ a = roundsSpec n s S ws ∧
-      st1 = ⟨⟨roundsCap n S ws, []⟩, none, xs', os, R⟩
-  | 0, s, S, xs, os, R, a, st1, _, h => by
+      st1.sponge.Sim ⟨roundsCap n S ws, []⟩ ∧ st1 = ⟨st1.sponge, none, xs', os, R⟩
+  | 0, s, S, F, xs, os, R, a, st1, hF, _, h => by
     have e := runTc_ret_inv (α := WhirState × List FoldRound) h
     simp only [Prod.mk.injEq] at e
     obtain ⟨rfl, rfl⟩ := e
-    exact ⟨[], xs, rfl, rfl, trivial, rfl, rfl⟩
-  | n + 1, s, S, xs, os, R, a, st1, hc, h => by
+    exact ⟨[], xs, rfl, rfl, trivial, rfl, hF, rfl⟩
+  | n + 1, s, S, F, xs, os, R, a, st1, hF, hc, h => by
     obtain ⟨a1, st2, h1, h2⟩ := runTc_bind_some (p := foldRound s) h
-    obtain ⟨w, xs1, hwl, hxs, hg, ea, est⟩ := foldRound_inv hc h1
-    subst ea est
+    obtain ⟨w, xs1, hwl, hxs, hg, ea, hsim, est⟩ := foldRound_inv hF hc h1
+    subst ea
     obtain ⟨a2, st3, h3, h4⟩ := runTc_bind_some (p := foldRounds n (roundSpec s S w).1) h2
-    have hc1 : ∃ sp, (⟨(roundSponge S w).state, []⟩ : Fs).Carries sp := by
+    have hc1 : ∃ sp, st2.sponge.Carries sp := by
       obtain ⟨sp, hsp⟩ := runTc_carries h1 (by obtain ⟨sp, h⟩ := hc; exact ⟨sp, h⟩)
+      rw [est] at hsp
       exact ⟨sp, hsp⟩
-    have h3' : runTc (foldRounds n (roundSpec s S w).1)
-        ⟨⟨(roundSponge S w).state, []⟩, none, xs1, os, R⟩ = some (a2, st3) := h3
-    obtain ⟨ws, xs', hl, hx, hok, ea2, est3⟩ := foldRounds_inv n hc1 h3'
-    subst ea2 est3
+    rw [est] at h3
+    obtain ⟨ws, xs', hl, hx, hok, ea2, hsim3, est3⟩ :=
+      foldRounds_inv n (S := (roundSponge S w).state) hsim hc1 h3
+    subst ea2
     have e := runTc_ret_inv h4
     simp only [Prod.mk.injEq] at e
     obtain ⟨rfl, rfl⟩ := e
@@ -190,6 +194,7 @@ theorem foldRounds_inv : ∀ (n : ℕ) {s : WhirState} {S : KeccakState} {xs : L
       exact ⟨hg, hok⟩
     · simp only [roundsSpec, htw, hdw]; rfl
     · simp only [roundsCap, htw, hdw]
+      exact ⟨hsim3, est3⟩
 
 /-- The rounds only append their `α`s. -/
 theorem roundsSpec_alphas : ∀ (n : ℕ) (s : WhirState) (S : KeccakState) (xs : List E),

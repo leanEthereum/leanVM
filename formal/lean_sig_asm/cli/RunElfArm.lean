@@ -29,6 +29,7 @@ AArch64 ELF binary, across the scheme's `known_answer.hex` and `known_answer_rej
 (leanXMSS: and the cases of `xmssDerivedRejects`),
 dynamically checking memory confinement, stack alignment, callee-saved register preservation, and
 return value in `X0`.
+`--shard K/N` runs only the vectors whose index is `K` modulo `N`, so that `N` processes share them.
 -/
 
 namespace RunElfArm
@@ -71,7 +72,6 @@ def sphincs : Scheme where
     (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)]
   tables := [
     ("rc", roundConstantsLabel, SphincsAsm.Statement.Arm.roundConstsBytes),
-    ("one", oneByteLabel, SphincsAsm.Statement.Arm.oneByteBytes),
     ("frame", frameLabel, SphincsAsm.Statement.Arm.frameBytes)]
   entry := Sphincs.SphincsVerify.entryLabel
   stackSize := SphincsAsm.Statement.Arm.sphincsStackSize
@@ -271,7 +271,7 @@ def runOne (scheme : Scheme) (exe : Executable)
   let mut vPcs := verifiedPcs
   let mut sOps := seenOps
   let mut steps : Nat := 0
-  let maxSteps : Nat := 5000000
+  let maxSteps : Nat := 20000000
 
   while state.pc != retAddr do
     if steps ≥ maxSteps then
@@ -311,7 +311,8 @@ def runOne (scheme : Scheme) (exe : Executable)
 and the scheme's derived reject cases. A change to either file changes these counts. -/
 def expectedValid : Nat := 1
 
-def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option Nat) : IO UInt32 := do
+def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option Nat) (shard : Nat × Nat) :
+    IO UInt32 := do
   let layoutJson ← IO.ofExcept (Json.parse (← IO.FS.readFile layoutPath))
   let funcsJson ← IO.ofExcept (layoutJson.getObjVal? "funcs")
   let rodataJson ← IO.ofExcept (layoutJson.getObjVal? "rodata")
@@ -372,13 +373,15 @@ def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option 
     fail s!"expected {expectedVectors} vectors, found {vectors.size}"
 
   let limit := maxCases.getD vectors.size
+  let (shardIndex, shards) := shard
+  let picked := (List.range (min limit vectors.size)).filter (· % shards == shardIndex)
   let mut verifiedPcs : Std.HashSet Int64 := {}
   let mut seenOps : Std.HashSet String := {}
   let mut passed : Nat := 0
   let mut failed : UInt32 := 0
   let mut totalSteps : Nat := 0
 
-  for idx in [0 : min limit vectors.size] do
+  for idx in picked do
     let (name, pk, msg, sig, exp) := vectors[idx]!
     match ← runOne scheme exe pcMap labels tables pk msg sig exp verifiedPcs seenOps with
     | .ok (st, vp, so) =>
@@ -392,7 +395,7 @@ def runAll (scheme : Scheme) (layoutPath cratesDir : String) (maxCases : Option 
       failed := failed + 1
 
   let missing := (staticOps.toList.filter (!seenOps.contains ·)).mergeSort (· < ·)
-  IO.println s!"OK aarch64 Kraken step1: passed={passed}/{min limit vectors.size} total_steps={totalSteps} unique_pcs={verifiedPcs.size} opcodes={seenOps.size}/{staticOps.size} unexecuted={missing}"
+  IO.println s!"OK aarch64 Kraken step1: shard={shardIndex}/{shards} passed={passed}/{picked.length} total_steps={totalSteps} unique_pcs={verifiedPcs.size} opcodes={seenOps.size}/{staticOps.size} unexecuted={missing}"
   if passed == 0 || failed != 0 then return 1
   return 0
 
@@ -404,6 +407,7 @@ public def main (args : List String) : IO UInt32 := do
   let mut cratesDir : String := "../../crates"
   let mut maxCases : Option Nat := none
   let mut scheme : Scheme := sphincs
+  let mut shard : Nat × Nat := (0, 1)
   let mut i := 0
   let arr := args.toArray
   while i < arr.size do
@@ -419,8 +423,23 @@ public def main (args : List String) : IO UInt32 := do
     | "--max-cases" =>
       if let some s := arr[i + 1]? then maxCases := s.toNat?
       i := i + 2
+    | "--shard" =>
+      match (arr[i + 1]?).map (·.splitOn "/") with
+      | some [k, n] =>
+        match k.toNat?, n.toNat? with
+        | some k, some n =>
+          if k < n then
+            shard := (k, n)
+          else
+            IO.eprintln s!"--shard {k}/{n}: K must be below N"
+            return 2
+        | _, _ => IO.eprintln "--shard takes K/N"; return 2
+      | _ => IO.eprintln "--shard takes K/N"; return 2
+      i := i + 2
     | other =>
       IO.eprintln s!"unknown arg: {other}"
       return 2
-  let some lp := layoutPath | do IO.eprintln "usage: run-elf-arm [--scheme sphincs|xmss] --layout FILE [--crates DIR] [--max-cases N]"; return 2
-  runAll scheme lp cratesDir maxCases
+  let some lp := layoutPath | do
+    IO.eprintln "usage: run-elf-arm [--scheme sphincs|xmss] --layout FILE [--crates DIR] [--max-cases N] [--shard K/N]"
+    return 2
+  runAll scheme lp cratesDir maxCases shard

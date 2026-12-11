@@ -51,29 +51,14 @@ def jumpTerms (cp : List E) : List (List Nat × E) :=
   [([c "b"], cp.getD 0 0), ([c "v_cond", c "w"], cp.getD 0 0),
     ([c "v_cond", c "b"], cp.getD 1 0), ([c "v_cond"], cp.getD 1 0)]
 
-/-- `KECCAK`'s constraints batched by `cp`, as monomials (`keccakConstraints`): for each capacity
-lane `17 + i`, `cp_i·(in + (cont_e + cont_o)·prev)`; then `cp_8·nodeL·(lo16(in_7) + prev_piece)`. -/
-def keccakTerms (cp : List E) : List (List Nat × E) :=
-  let pair := fun (a b : Nat) ↦ [min a b, max a b]
-  let contE := keccakInw + keccakFlagContEven
-  let contO := keccakInw + keccakFlagContOdd
-  let nodeL := keccakInw + keccakFlagNodeL
-  ((List.range 8).flatMap fun i ↦
-    let w := cp.getD i 0
-    let prev := keccakPrev + 17 + i
-    [([keccakIn + 17 + i], w), (pair contE prev, w), (pair contO prev, w)]) ++
-    [(pair nodeL (keccakInw + iwLo16In7), cp.getD 8 0), (pair nodeL (keccakPrev + 25), cp.getD 8 0)]
-
 /-- The forms batched by the form powers, as monomials: `Σ_side fp_side · form_side`. -/
 def formTerms (fp : List E) (forms : List Form) : List (List Nat × E) :=
   (fp.zip forms).flatMap fun wf ↦ wf.2.terms.map fun term ↦ (term.1, wf.1 * term.2)
 
-/-- Table `t`'s polynomial in its row: its batched constraints (`JUMP`'s and `KECCAK`'s, each from
-its first power after the tables before it) and its batched forms, the terms the verifier's loop
-(`tableTerms`) evaluates. -/
+/-- Table `t`'s polynomial in its row: its batched constraints (only `JUMP` has any) and its
+batched forms, the terms the verifier's loop (`tableTerms`) evaluates. -/
 def rowTerms (cp fp : List E) (forms : List (List Form)) (t : Nat) : List (List Nat × E) :=
-  (if t = 4 then jumpTerms cp else if t = 5 then keccakTerms (cp.drop 2) else []) ++
-    formTerms fp (forms.getD t [])
+  (if t = 4 then jumpTerms cp else []) ++ formTerms fp (forms.getD t [])
 
 /-- The factor of coordinate `v` in the weight of a table of log-height `h` at the challenge `c`
 (`tableWeights`): `1 + e_v + c` below the height, `c` above. -/
@@ -146,11 +131,9 @@ def tableSigma (e : List E) (n h : Nat) (terms : List (List Nat × E)) (F : Arra
 def finalEvals (F : Array (Array E)) : List E :=
   F.toList.map (·.getD 0 0)
 
-/-- Every table's column evaluations at the end that the prover sends (`sent`), in table order:
-all but `KECCAK`'s `idx`, which the verifier evaluates itself. -/
+/-- Every table's column evaluations at the end, in table order. -/
 def tableEvals (st : TableState) : List E :=
-  (List.range 6).flatMap fun t ↦
-    ((finalEvals (st.cols.getD t #[])).zipIdx.filter fun (_, l) ↦ sent t l).map (·.1)
+  (List.range 6).flatMap fun t ↦ finalEvals (st.cols.getD t #[])
 
 /-- The number of powers of `ξ`: the constraints' and one per side. -/
 def xiCount : Nat := (tables.map Table.nConstraints).sum + nTrees

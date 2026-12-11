@@ -39,20 +39,17 @@ structure Moves (M : ℕ → E) (s s' : St) : Prop where
   pc : s'.pc = s.pc
   fp : s'.fp = s.fp
   steps : s'.steps = s.steps
-  keccak : s'.keccak = s.keccak
-  live : s'.live = s.live
 
 theorem Moves.trans {M : ℕ → E} {a b c : St} (h1 : Moves M a b) (h2 : Moves M b c) : Moves M a c :=
-  ⟨h2.fine, Mem.le_trans h1.le h2.le, h2.pc.trans h1.pc, h2.fp.trans h1.fp, h2.steps.trans h1.steps,
-    h2.keccak.trans h1.keccak, h2.live.trans h1.live⟩
+  ⟨h2.fine, Mem.le_trans h1.le h2.le, h2.pc.trans h1.pc, h2.fp.trans h1.fp, h2.steps.trans h1.steps⟩
 
 theorem Moves.dl {M : ℕ → E} {s : St} (hs : Fine M s) {D : Dlog} (h1 : D.Ok) (h2 : D.Small) :
     Moves M s { s with dl := D } :=
-  ⟨⟨hs.agree, h1, h2, hs.fp⟩, Mem.le_refl _, rfl, rfl, rfl, rfl, rfl⟩
+  ⟨⟨hs.agree, h1, h2, hs.fp⟩, Mem.le_refl _, rfl, rfl, rfl⟩
 
 theorem Moves.mem {M : ℕ → E} {s : St} (hs : Fine M s) {m : Mem} (h1 : Agree m M) (h2 : s.mem ≤ m) :
     Moves M s { s with mem := m } :=
-  ⟨⟨h1, hs.dl, hs.small, hs.fp⟩, h2, rfl, rfl, rfl, rfl, rfl⟩
+  ⟨⟨h1, hs.dl, hs.small, hs.fp⟩, h2, rfl, rfl, rfl⟩
 
 /-! ## Primitives -/
 
@@ -80,10 +77,6 @@ theorem Fine.lt_of_peek {M : ℕ → E} {s : St} (hs : Fine M s) {c : ℕ} (h : 
   cases hg : s.mem.get c with
   | none => simp [hg] at h
   | some v => exact lt_of_lt_of_le (hs.agree.wf.get_lt hg) hs.agree.used
-
-/-- A run of the reference's values to cells holding no token. -/
-def RunOkT (M : ℕ → E) (s : St) (b : ℕ) (vs : List E) : Prop :=
-  RunOk M b vs ∧ ∀ k < vs.length, s.mem.tokenOf (b + k) = none
 
 /-- A nonempty run of the reference's values ends below `maxCells`. -/
 theorem RunOk.end_le {M : ℕ → E} {b : ℕ} {vs : List E} (h : RunOk M b vs) (hl : 0 < vs.length) :
@@ -128,7 +121,7 @@ theorem bitsBase_complete {M : ℕ → E} {s : St} (hs : Fine M s) {P : ℕ → 
     ∃ b s', bitsBase s d len what = .ok (b, s') ∧ P b ∧ Moves M s s' ∧ s'.mem = s.mem := by
   cases d with
   | stack base =>
-    refine ⟨_, s, ?_, h, ⟨hs, Mem.le_refl _, rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
+    refine ⟨_, s, ?_, h, ⟨hs, Mem.le_refl _, rfl, rfl, rfl⟩, rfl⟩
     simp only [bitsBase]
     rw [runAt_eq (hl _ h)]
     rfl
@@ -158,7 +151,7 @@ theorem pop_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {name : 
     ∃ s', pop C s name len = .ok (e, s') ∧ Moves M s s' ∧ s'.mem = s.mem := by
   obtain ⟨entries, h1, h2⟩ := h
   refine ⟨{ s with cursor := s.cursor.insert name (s.cursor.getD name 0 + 1) }, ?_,
-    ⟨⟨hs.agree, hs.dl, hs.small, hs.fp⟩, Mem.le_refl _, rfl, rfl, rfl, rfl, rfl⟩, rfl⟩
+    ⟨⟨hs.agree, hs.dl, hs.small, hs.fp⟩, Mem.le_refl _, rfl, rfl, rfl⟩, rfl⟩
   unfold pop
   simp only [h1, h2, hl, ne_eq, not_true_eq_false, ↓reduceIte]
   rfl
@@ -175,12 +168,11 @@ theorem expOf_complete {s : St} {c n nbits : ℕ} {what : String} (h : ExpAt s c
 /-- An allocation of `size` cells with its pointer at `fp + ptr`: `M` holding `g^nextFree` there
 and the reservation's last cell below `maxCells`. -/
 def AllocOk (M : ℕ → E) (s : St) (ptr size : ℕ) : Prop :=
-  s.fp + ptr < maxCells ∧ s.nextFree + size ≤ maxCells ∧ M (s.fp + ptr) = ofK (g ^ s.nextFree) ∧
-    s.mem.tokenOf (s.fp + ptr) = none
+  s.fp + ptr < maxCells ∧ s.nextFree + size ≤ maxCells ∧ M (s.fp + ptr) = ofK (g ^ s.nextFree)
 
 theorem allocate_complete {M : ℕ → E} {s : St} (hs : Fine M s) {ptr size : ℕ}
     (h : AllocOk M s ptr size) : ∃ s', allocate s ptr size = .ok s' ∧ Moves M s s' := by
-  obtain ⟨hcu, hnu, hM, hT⟩ := h
+  obtain ⟨hcu, hnu, hM⟩ := h
   have hcell : cellAt s.fp ptr = .ok (s.fp + ptr) := cellAt_eq hcu
   have hm0 : Agree (if s.nextFree < s.nextFree + size then s.mem.ensure (s.nextFree + size - 1)
       else s.mem) M := by
@@ -192,7 +184,7 @@ theorem allocate_complete {M : ℕ → E} {s : St} (hs : Fine M s) {ptr size : �
     split_ifs
     · exact Mem.le_ensure _ _
     · exact Mem.le_refl _
-  obtain ⟨m', e, h', le', -⟩ := hm0.put hM hcu fun _ ↦ by split_ifs <;> exact hT
+  obtain ⟨m', e, h', le', -⟩ := hm0.put hM hcu
   have hD := (hs.dl.grow (s.nextFree + size)).note s.nextFree
   have hS := (hs.small.grow (n := s.nextFree + size) (by unfold maxCells at hnu; omega)).note
     (k := s.nextFree) (by unfold maxCells at hnu; omega)
@@ -200,7 +192,7 @@ theorem allocate_complete {M : ℕ → E} {s : St} (hs : Fine M s) {ptr size : �
     mem := m', nextFree := s.nextFree + size,
     dl := (s.dl.grow (s.nextFree + size)).note s.nextFree },
     ?_,
-    ⟨⟨h', hD, hS, hs.fp⟩, Mem.le_trans hle0 le', rfl, rfl, rfl, rfl, rfl⟩⟩
+    ⟨⟨h', hD, hS, hs.fp⟩, Mem.le_trans hle0 le', rfl, rfl, rfl⟩⟩
   unfold allocate
   rw [hcell, ok_bind]
   simp only [show ¬maxCells < s.nextFree + size by omega, ↓reduceIte]
@@ -221,23 +213,22 @@ def HintOk (C : Ctx) (M : ℕ → E) (s : St) : Hint → Prop
   | .allocDyn ptr size => ∃ n, PtrAt s (s.fp + size) n ∧ AllocOk M s ptr n
   | .allocArm ptr sel sizes => ∃ k n, PtrAt s (s.fp + sel) k ∧ sizes[k]? = some n ∧ AllocOk M s ptr n
   | .cellAddress ptr cell => s.fp + cell < maxCells ∧ s.fp + ptr < maxCells ∧
-    M (s.fp + ptr) = ofK (g ^ (s.fp + cell)) ∧ s.mem.tokenOf (s.fp + ptr) = none
+    M (s.fp + ptr) = ofK (g ^ (s.fp + cell))
   | .allocFrames ptr size stop startInverse tail => ∃ v n, s.mem.peek (s.fp + stop) = ofK v ∧
     v * startInverse = g ^ n ∧ n < maxCells ∧ AllocOk M s ptr (size * n + tail)
   | .witnessStack name base len => ∃ e, StreamNext C s name e ∧ e.length = len ∧ 0 < len ∧
-    RunOkT M s (s.fp + base) e
+    RunOk M (s.fp + base) e
   | .witnessHeap name ptr lo len => ∃ b e, PtrAt s (s.fp + ptr) b ∧ StreamNext C s name e ∧
-    e.length = len ∧ 0 < len ∧ RunOkT M s (b + lo) e
+    e.length = len ∧ 0 < len ∧ RunOk M (b + lo) e
   | .log2Ceil bits dst nbits floor => DestOk s (fun b ↦ b + nbits ≤ maxCells ∧ s.fp + dst < maxCells ∧
-    M (s.fp + dst) = ofK (g ^ max (log2CeilOf s.mem b nbits) floor) ∧
-    s.mem.tokenOf (s.fp + dst) = none) bits
+    M (s.fp + dst) = ofK (g ^ max (log2CeilOf s.mem b nbits) floor)) bits
   | .bitDecompose value bits nbits => s.fp + value < maxCells ∧ 0 < nbits ∧
-    DestOk s (fun b ↦ RunOkT M s b ((List.range nbits).map
+    DestOk s (fun b ↦ RunOk M b ((List.range nbits).map
     fun j ↦ bitWord ((wordNat (s.mem.peek (s.fp + value))).testBit j))) bits
   | .bitDecomposeExp value bits nbits => nbits ≤ 62 ∧ 0 < nbits ∧ ∃ n, ExpAt s (s.fp + value) n nbits ∧
-    DestOk s (fun b ↦ RunOkT M s b ((List.range nbits).map fun j ↦ bitWord (n.testBit j))) bits
+    DestOk s (fun b ↦ RunOk M b ((List.range nbits).map fun j ↦ bitWord (n.testBit j))) bits
   | .windowsExp value dest pos start width count => s.fp + value < maxCells ∧ 0 < count ∧
-    DestOk s (fun b ↦ RunOkT M s (b + pos)
+    DestOk s (fun b ↦ RunOk M (b + pos)
     ((List.range count).map fun i ↦
       ofK (g ^ ((wordNat (s.mem.peek (s.fp + value)) >>> (start + i * width)) % 2 ^ width)))) dest
   | .digitDecomposeExp value dst nbits ndigits digitBits start startCell => nbits ≤ 62 ∧ 0 < ndigits ∧
@@ -245,39 +236,23 @@ def HintOk (C : Ctx) (M : ℕ → E) (s : St) : Hint → Prop
       (match startCell with
         | none => st = start
         | some c => ExpAt s (s.fp + c) st 7) ∧
-      DestOk s (fun b ↦ RunOkT M s b ((List.range ndigits).map fun j ↦ ofK (g ^
+      DestOk s (fun b ↦ RunOk M b ((List.range ndigits).map fun j ↦ ofK (g ^
         (if 128 ≤ st + digitBits * j then 0 else (n >>> (st + digitBits * j)) % 2 ^ digitBits))))
         dst
   | .fieldLimbs value base len => s.fp + value < maxCells ∧ 0 < len ∧
-    RunOkT M s (s.fp + base) ((List.range len).map fun j ↦
+    RunOk M (s.fp + base) ((List.range len).map fun j ↦
     ofK (if j = 0 then (s.mem.peek (s.fp + value)).limb 0 else (s.mem.peek (s.fp + value)).limb 1))
   | .inverse value dst => s.fp + value < maxCells ∧ s.fp + dst < maxCells ∧
-    M (s.fp + dst) = (if s.mem.peek (s.fp + value) = 0 then 0 else (s.mem.peek (s.fp + value))⁻¹) ∧
-    s.mem.tokenOf (s.fp + dst) = none
-  | .keccakFree name => ∃ e, StreamNext C s name e ∧ e.length = 2
-
-/-- A `keccakFree` hint on a stream whose next entry is `e`, of two words, takes `e`'s words. -/
-theorem keccakFree_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {name : String}
-    {e : List E} (hn : StreamNext C s name e) (hl : e.length = 2) :
-    ∃ s', runHint C s (.keccakFree name) = .ok s' ∧ Moves M s s' ∧
-      s'.free = some (e.getD 0 0, e.getD 1 0) := by
-  obtain ⟨s1, e1, hm, -⟩ := pop_complete hs hn hl
-  refine ⟨{ s1 with free := some (e.getD 0 0, e.getD 1 0) }, ?_, ⟨⟨hm.fine.agree, hm.fine.dl, hm.fine.small,
-    hm.fine.fp⟩, hm.le, hm.pc, hm.fp, hm.steps, hm.keccak, hm.live⟩, rfl⟩
-  simp only [runHint]
-  rw [e1, ok_bind]
-  rfl
+    M (s.fp + dst) = if s.mem.peek (s.fp + value) = 0 then 0 else (s.mem.peek (s.fp + value))⁻¹
 
 theorem putRun_moves {M : ℕ → E} {s : St} (hs : Fine M s) {b : ℕ} {vs : List E}
-    (h : RunOk M b vs) (ht : ∀ k < vs.length, s.mem.tokenOf (b + k) = none) :
-    ∃ s', s.withMem (putRun b vs) = .ok s' ∧ Moves M s s' := by
-  obtain ⟨m', e, h1, h2⟩ := hs.agree.putRun h ht
+    (h : RunOk M b vs) : ∃ s', s.withMem (putRun b vs) = .ok s' ∧ Moves M s s' := by
+  obtain ⟨m', e, h1, h2⟩ := hs.agree.putRun h
   exact ⟨_, St.withMem_eq e, Moves.mem hs h1 h2⟩
 
 theorem put_moves {M : ℕ → E} {s : St} (hs : Fine M s) {c : ℕ} {v : E} (hv : M c = v)
-    (hc : c < maxCells) (ht : s.mem.tokenOf c = none) :
-    ∃ s', s.withMem (·.put c v) = .ok s' ∧ Moves M s s' := by
-  obtain ⟨m', e, h1, h2, -⟩ := hs.agree.put hv hc fun _ ↦ ht
+    (hc : c < maxCells) : ∃ s', s.withMem (·.put c v) = .ok s' ∧ Moves M s s' := by
+  obtain ⟨m', e, h1, h2, -⟩ := hs.agree.put hv hc
   exact ⟨_, St.withMem_eq e, Moves.mem hs h1 h2⟩
 
 /-- A hint whose needs hold succeeds, keeping `Fine` and the registers. -/
@@ -314,8 +289,8 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
     simp only [hk]
     exact e'
   | cellAddress ptr cell =>
-    obtain ⟨hc, hp, hM, hT⟩ := hh
-    obtain ⟨s', e, hm⟩ := put_moves hs hM hp hT
+    obtain ⟨hc, hp, hM⟩ := hh
+    obtain ⟨s', e, hm⟩ := put_moves hs hM hp
     refine ⟨s', ?_, hm⟩
     simp only [runHint]
     rw [cellAt_eq hc, ok_bind, cellAt_eq hp, ok_bind]
@@ -338,16 +313,16 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
       ok_bind]
     exact e'
   | witnessStack name base len =>
-    obtain ⟨e, hn, hl, hpos, hr, hT⟩ := hh
+    obtain ⟨e, hn, hl, hpos, hr⟩ := hh
     have hb : s.fp + base + len ≤ maxCells := hl ▸ hr.end_le (hl ▸ hpos)
     obtain ⟨s1, e1, m1, hmem⟩ := pop_complete hs hn hl
-    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine (b := s.fp + base) hr (by rw [hmem]; exact hT)
+    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine (b := s.fp + base) hr
     refine ⟨s2, ?_, m1.trans m2⟩
     simp only [runHint]
     rw [runAt_eq hb, ok_bind, e1, ok_bind]
     exact e2
   | witnessHeap name ptr lo len =>
-    obtain ⟨b, e, hp, hn, hl, hpos, hr, hT⟩ := hh
+    obtain ⟨b, e, hp, hn, hl, hpos, hr⟩ := hh
     have hb : b + lo + len ≤ maxCells := hl ▸ hr.end_le (hl ▸ hpos)
     obtain ⟨s1, e1, m1⟩ := heapBase_complete hs (what := "hint_witness heap pointer") hp
     have hs1 : s1.mem = s.mem ∧ s1.cursor = s.cursor := by
@@ -358,9 +333,9 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
       rw [e'] at e1
       cases e1
       exact ⟨rfl, rfl⟩
-    obtain ⟨s2, e2, m2, hmem2⟩ := pop_complete m1.fine (name := name) (len := len)
+    obtain ⟨s2, e2, m2, -⟩ := pop_complete m1.fine (name := name) (len := len)
       (by obtain ⟨en, h1, h2⟩ := hn; exact ⟨en, h1, by rw [hs1.2]; exact h2⟩) hl
-    obtain ⟨s3, e3, m3⟩ := putRun_moves m2.fine hr (by rw [hmem2, hs1.1]; exact hT)
+    obtain ⟨s3, e3, m3⟩ := putRun_moves m2.fine hr
     refine ⟨s3, ?_, m1.trans (m2.trans m3)⟩
     simp only [runHint]
     rw [cellAt_eq (hp.lt hs), ok_bind, e1, ok_bind]
@@ -369,11 +344,11 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
     exact e3
   | log2Ceil bits dst nbits floor =>
     dsimp only [HintOk] at hh
-    obtain ⟨b, s1, e1, ⟨hbn, hd, hM, hT⟩, m1, hmem⟩ :=
+    obtain ⟨b, s1, e1, ⟨hbn, hd, hM⟩, m1, hmem⟩ :=
       bitsBase_complete hs (len := nbits) (what := "log2_ceil pointer") hh fun _ h ↦ h.1
     obtain ⟨s2, e2, m2⟩ := put_moves m1.fine (c := s1.fp + dst)
       (v := ofK (g ^ max (log2CeilOf s1.mem b nbits) floor)) (by rw [m1.fp, hmem]; exact hM)
-      (by rw [m1.fp]; exact hd) (by rw [m1.fp, hmem]; exact hT)
+      (by rw [m1.fp]; exact hd)
     refine ⟨s2, ?_, m1.trans m2⟩
     simp only [runHint]
     rw [e1, ok_bind]
@@ -383,8 +358,8 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
   | bitDecompose value bits nbits =>
     obtain ⟨hv, hpos, hh⟩ := hh
     obtain ⟨b, s1, e1, hr, m1, hmem⟩ := bitsBase_complete hs (len := nbits) (what := "decompose pointer") hh
-      fun _ h ↦ by simpa using h.1.end_le (by simpa using hpos)
-    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine hr.1 (by rw [hmem]; exact hr.2)
+      fun _ h ↦ by simpa using h.end_le (by simpa using hpos)
+    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine hr
     refine ⟨s2, ?_, m1.trans m2⟩
     simp only [runHint]
     rw [cellAt_eq hv, ok_bind, e1, ok_bind]
@@ -393,8 +368,8 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
     obtain ⟨hn, hpos, n, he, hd⟩ := hh
     obtain ⟨b, s1, e1, hr, m1, hmem⟩ :=
       bitsBase_complete hs (len := nbits) (what := "hint_decompose_bits_exponent pointer") hd
-        fun _ h ↦ by simpa using h.1.end_le (by simpa using hpos)
-    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine hr.1 (by rw [hmem]; exact hr.2)
+        fun _ h ↦ by simpa using h.end_le (by simpa using hpos)
+    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine hr
     refine ⟨s2, ?_, m1.trans m2⟩
     simp only [runHint]
     rw [cellAt_eq (hs.lt_of_peek (by rw [he.1]; exact ofK_gpow_ne n)), ok_bind, expOf_complete he hn,
@@ -404,9 +379,9 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
     obtain ⟨hv, hpos, hh⟩ := hh
     obtain ⟨b, s1, e1, hr, m1, hmem⟩ :=
       bitsBase_complete hs (len := pos + count) (what := "windows pointer") hh
-        fun _ h ↦ by have := h.1.end_le (by simpa using hpos); simp only [List.length_map,
+        fun _ h ↦ by have := h.end_le (by simpa using hpos); simp only [List.length_map,
           List.length_range] at this; omega
-    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine hr.1 (by rw [hmem]; exact hr.2)
+    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine hr
     refine ⟨s2, ?_, m1.trans m2⟩
     simp only [runHint]
     rw [cellAt_eq hv, ok_bind, e1, ok_bind]
@@ -415,8 +390,8 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
     obtain ⟨hn, hpos, n, st, he, hst, hd⟩ := hh
     obtain ⟨b, s1, e1, hr, m1, hmem⟩ :=
       bitsBase_complete hs (len := ndigits) (what := "hint_decompose_digits_exponent pointer") hd
-        fun _ h ↦ by simpa using h.1.end_le (by simpa using hpos)
-    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine hr.1 (by rw [hmem]; exact hr.2)
+        fun _ h ↦ by simpa using h.end_le (by simpa using hpos)
+    obtain ⟨s2, e2, m2⟩ := putRun_moves m1.fine hr
     refine ⟨s2, ?_, m1.trans m2⟩
     have hvc := cellAt_eq (hs.lt_of_peek (by rw [he.1]; exact ofK_gpow_ne n))
     cases startCell with
@@ -432,24 +407,20 @@ theorem runHint_complete {C : Ctx} {M : ℕ → E} {s : St} (hs : Fine M s) {h :
         expOf_complete hst (by norm_num), ok_bind, e1, ok_bind]
       exact e2
   | fieldLimbs value base len =>
-    obtain ⟨hv, hpos, hr, hT⟩ := hh
+    obtain ⟨hv, hpos, hr⟩ := hh
     have hb : s.fp + base + len ≤ maxCells := by simpa using hr.end_le (by simpa using hpos)
-    obtain ⟨s', e, hm⟩ := putRun_moves hs hr hT
+    obtain ⟨s', e, hm⟩ := putRun_moves hs hr
     refine ⟨s', ?_, hm⟩
     simp only [runHint]
     rw [cellAt_eq hv, ok_bind, runAt_eq hb, ok_bind]
     exact e
   | inverse value dst =>
-    obtain ⟨hv, hd, hM, hT⟩ := hh
-    obtain ⟨s', e, hm⟩ := put_moves hs hM hd hT
+    obtain ⟨hv, hd, hM⟩ := hh
+    obtain ⟨s', e, hm⟩ := put_moves hs hM hd
     refine ⟨s', ?_, hm⟩
     simp only [runHint]
     rw [cellAt_eq hv, ok_bind, cellAt_eq hd, ok_bind]
     exact e
-  | keccakFree name =>
-    obtain ⟨e, hn, hl⟩ := hh
-    obtain ⟨s', e', hm, -⟩ := keccakFree_complete hs hn hl
-    exact ⟨s', e', hm⟩
 
 end
 

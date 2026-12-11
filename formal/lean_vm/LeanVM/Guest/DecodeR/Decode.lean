@@ -26,10 +26,8 @@ first-order with the dictionary an argument:
   precondition holds (`preR`, off the preconditions' table, `preR_eq`); the key packed as the
   frame is read (`entryAddrR`, `entryAddrR_eq`); the frame map reads the map (`framesR`).
 
-The rows' values are filed first, by their registers (`fileRows`, read by the sites' readers).
-
 **`decodeR_eq`**: on a valid execution of the guest, `decodeR` is `End.decode`, for any fallback
-logarithm (`DiscreteLogSpec dl₀`) and any dictionary whose tables are empty.
+logarithm (`DiscreteLogSpec dl₀`) and any dictionary whose two tables are empty.
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -164,19 +162,16 @@ noncomputable def framesR (d : Dict) {κ : ℕ} (L : MemoryImage κ) : NFrames :
     | some fp => fun v ↦ wordWith (rdR d L) fp ((certOf (canonIndex j)).locs.getD v.idx 0)
     | none => fun _ ↦ 0
 
-/-- **The fast decoder**, of a dictionary `d`, the positions `P`, a memory `L`, its rows `R` and a
-step count `S`: the rows index (`fileRows`), the tables, the replay of `S` steps filing the
-entries, then `End.decode`'s readers (`decode_eq_numbered`) at the table's read, frame map, frames'
-pointers and logarithm (the fallback `dl₀` past the table). -/
-noncomputable def decodeR (d : Dict) (dl₀ : K → Option ℕ) (P : End.DecoderPcs) (prog : LeanIsaProgram)
-    {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) (S : ℕ) : Node.Decoding :=
-  let d := replayR dl₀ prog L genPows S (tablesR (fileRows d R) κ prog) Registers.initial
-  let rd := End.rowsReader (rdR d L) R
+/-- **The fast decoder**, of a dictionary `d`, a memory `L` and a step count `S`: the tables,
+the replay of `S` steps filing the entries, then `End.decode`'s readers (`decode_eq_numbered`) at
+the table's read, frame map and logarithm (the fallback `dl₀` past the table). -/
+noncomputable def decodeR (d : Dict) (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : ℕ}
+    (L : MemoryImage κ) (S : ℕ) : Node.Decoding :=
+  let d := replayR dl₀ prog L genPows S (tablesR d κ prog) Registers.initial
+  let rd := rdR d L
   let σ := End.mainValWith rd
-  let fpn := fun j args rets ↦ (emGet d (callKey (canonIndex j) args rets)).getD 0
   ⟨B1.Main.decIv σ, B1.Main.decStmt σ rd,
-    decWitN (bytecodeWords prog) (xvN P.xmss R fpn (framesR d L)) (svN P.sphincs R fpn (framesR d L))
-      σ rd (framesR d L) (cursorLenWith (dlR d dl₀))⟩
+    decWitN (bytecodeWords prog) σ rd (framesR d L) (cursorLenWith (dlR d dl₀))⟩
 
 /-! ## The precondition is `preTestWith` -/
 
@@ -253,7 +248,7 @@ end PreEq
 
 theorem packWordsR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) : ∀ (n : ℕ) (a : K) (acc : ℕ),
     packWordsR d L a n acc =
-      (packF keyBase acc (codeDigits ((wordsFrom (Reader.freeOf (rdR d L)) a n).map wordCode)),
+      (packF keyBase acc (codeDigits ((wordsFrom (rdR d L) a n).map wordCode)),
         a * Parameters.g ^ n)
   | 0, a, acc => by
     rw [packWordsR, pow_zero, mul_one]
@@ -270,7 +265,7 @@ theorem wordsWith_eq_wordsFrom (rd : Reader) (fp : K) (o n : ℕ) :
 
 /-- **The key packed as read is the entry's** (`entryKeyT`). -/
 theorem entryAddrR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers K) (j : ℕ) :
-    entryAddrR d L r.fp j = callAddr (Guest.DecoderTables.entryKeyT (Reader.freeOf (rdR d L)) r j) := by
+    entryAddrR d L r.fp j = callAddr (Guest.DecoderTables.entryKeyT (rdR d L) r j) := by
   have h2 : r.fp * Parameters.g * Parameters.g = r.fp * addressOfIndex 2 := by
     rw [mul_assoc, ← pow_two]
   have h3 : r.fp * addressOfIndex 2 * Parameters.g ^ Guest.DecoderTables.guestArgCounts.getD j 0 =
@@ -283,12 +278,12 @@ theorem entryAddrR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) (r : Registers 
 theorem fileOne_eq (d : Dict) (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E)
     (r : Registers K) (j : ℕ) :
     fileOne d dl₀ L Pw r j =
-      if (emGet d (Guest.DecoderTables.entryKeyT (Reader.freeOf (rdR d L)) r j)).isSome then d
-      else if preR d dl₀ L Pw r.fp j then emSet d (Guest.DecoderTables.entryKeyT (Reader.freeOf (rdR d L)) r j) r.fp
+      if (emGet d (Guest.DecoderTables.entryKeyT (rdR d L) r j)).isSome then d
+      else if preR d dl₀ L Pw r.fp j then emSet d (Guest.DecoderTables.entryKeyT (rdR d L) r j) r.fp
       else d := by
   unfold fileOne emGet emSet
   rw [entryAddrR_eq]
-  rcases h : d.get (callAddr (Guest.DecoderTables.entryKeyT (Reader.freeOf (rdR d L)) r j)) with _ | c <;> simp [h]
+  rcases h : d.get (callAddr (Guest.DecoderTables.entryKeyT (rdR d L) r j)) with _ | c <;> simp [h]
 
 /-! ## The tables survive -/
 
@@ -334,42 +329,6 @@ theorem tables_replayR (dl₀ : K → Option ℕ) (prog : LeanIsaProgram) {κ : 
   | 0, _, _, hd, hc => ⟨powsOK_fileR dl₀ L Pw _ hd, pcsOK_fileR dl₀ L Pw _ hc⟩
   | n + 1, _, _, hd, hc =>
     tables_replayR dl₀ prog L Pw n _ (powsOK_fileR dl₀ L Pw _ hd) (pcsOK_fileR dl₀ L Pw _ hc)
-
-/-! ## The rows index survives the tables and the replay -/
-
-section Rows
-
-variable (dl₀ : K → Option ℕ) {κ : ℕ} (L : MemoryImage κ) (Pw : Array E) (pc fp : K)
-
-theorem get_fileOne_rows (d : Dict) (r : Registers K) (j : ℕ) :
-    (fileOne d dl₀ L Pw r j).get (rowKey pc fp) = d.get (rowKey pc fp) := by
-  unfold fileOne entryAddrR
-  dsimp only
-  split
-  · split
-    · exact Dict.get_set_of_ne _ _ (rowKey_ne_tag (by decide) (by decide) pc fp _)
-    · rfl
-  · rfl
-
-theorem get_fileFns_rows (r : Registers K) : ∀ (js : List ℕ) (d : Dict),
-    (fileFns d dl₀ L Pw r js).get (rowKey pc fp) = d.get (rowKey pc fp)
-  | [], _ => rfl
-  | j :: js, d => by
-    rw [fileFns, get_fileFns_rows r js, get_fileOne_rows]
-
-theorem get_replayR_rows (prog : LeanIsaProgram) : ∀ (n : ℕ) (d : Dict) (r : Registers K),
-    (replayR dl₀ prog L Pw n d r).get (rowKey pc fp) = d.get (rowKey pc fp)
-  | 0, d, r => get_fileFns_rows dl₀ L Pw pc fp r _ d
-  | n + 1, d, r => by
-    rw [replayR, get_replayR_rows prog n]
-    exact get_fileFns_rows dl₀ L Pw pc fp r _ d
-
-theorem get_tablesR_rows (d : Dict) (κ : ℕ) (prog : LeanIsaProgram) :
-    (tablesR d κ prog).get (rowKey pc fp) = d.get (rowKey pc fp) := by
-  rw [tablesR, get_fillPcs fun l _ h ↦ rowKey_ne_tag (by decide) (by decide) pc fp l h, rowKey,
-    get_powTableD_of_ne (by decide) (by decide) (by decide)]
-
-end Rows
 
 /-- **The tables**: off a dictionary whose two tables are empty, the lane table of the first
 `N = 2^max(κ, ℓ) ≤ 2^64 − 1` powers, the pc table, and an empty entry map. -/
@@ -428,6 +387,15 @@ theorem executeWith_next {read : K → Option E} {r r' : Registers K} {ins : Lea
     dsimp only
     rw [hc, hd, hf, ← h]
     rfl
+  case keccak om otail ob8 ocap oout ox f =>
+    rw [executeWith] at h
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+    obtain ⟨_, -, _, -, h⟩ := h
+    revert h
+    split <;>
+      simp only [Option.bind_eq_some_iff, Option.pure_def, Option.some.injEq, forall_exists_index,
+        and_imp] <;>
+      intros <;> subst_vars <;> rfl
   all_goals
     rw [executeWith] at h
     revert h
@@ -456,7 +424,7 @@ theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (hN256 : laneBound ≤ N) (hdl : Dis
     {d : Dict}
     (hd : PowsOK d tagLanes N) (hc : PcsOK d) (hκ : 2 ^ κ ≤ N) (r : Registers K) {k : CallKey}
     (hk : KeyOk k) :
-    emGet (fileR d dl₀ L genPows r) k = (emGet d k).or (stateHit (preTest L.read) (Reader.freeOf L.read) r k) := by
+    emGet (fileR d dl₀ L genPows r) k = (emGet d k).or (stateHit (preTest L.read) (L.read) r k) := by
   unfold fileR stateHit
   rw [hc (laneCode r.pc) (UInt64.toNat_lt_size _)]
   have hjs : ∀ j ∈ pcTable.getD (laneCode r.pc) [], j < nFns := fun j hj ↦ (mem_pcTable.mp hj).1
@@ -467,18 +435,18 @@ theorem emGet_fileR (hN : N ≤ 2 ^ 64 - 1) (hN256 : laneBound ≤ N) (hdl : Dis
     have hj := hjs j List.mem_cons_self
     have hpre : preR d dl₀ L genPows r.fp j = preTest L.read j r.fp := by
       rw [preR_eq hd hN256 hdl, rdR_eq hd hN hκ, preTestWith_eq (dlR_spec hd hN hdl)]
-    have hkey : Guest.DecoderTables.entryKeyT (Reader.freeOf (rdR d L)) r j = entryKey (Reader.freeOf L.read) r j := by
+    have hkey : Guest.DecoderTables.entryKeyT (rdR d L) r j = entryKey (L.read) r j := by
       rw [Guest.DecoderTables.entryKeyT_eq _ _ hj, rdR_eq hd hN hκ]
-    have hd' := powsOK_fileIf hd (entryKey (Reader.freeOf L.read) r j) (preTest L.read j r.fp) r.fp
-    have hc' : PcsOK (if (emGet d (entryKey (Reader.freeOf L.read) r j)).isSome then d
-        else if preTest L.read j r.fp then emSet d (entryKey (Reader.freeOf L.read) r j) r.fp else d) := by
+    have hd' := powsOK_fileIf hd (entryKey (L.read) r j) (preTest L.read j r.fp) r.fp
+    have hc' : PcsOK (if (emGet d (entryKey (L.read) r j)).isSome then d
+        else if preTest L.read j r.fp then emSet d (entryKey (L.read) r j) r.fp else d) := by
       split
       · exact hc
       · split
         · exact hc.set _ _
         · exact hc
     rw [fileFns, fileOne_eq, hpre, hkey, ih hd' hc' fun j hj ↦ hjs j (List.mem_cons_of_mem _ hj),
-      emGet_fileIf d (show KeyOk (entryKey (Reader.freeOf L.read) r j) from
+      emGet_fileIf d (show KeyOk (entryKey (L.read) r j) from
         keyOk_callKey (hj.trans nFns_lt) _ _) hk, Option.or_assoc, ite_or_ite, List.any_cons]
 
 /-- **The replay files the run's states**: from a state the run takes `S` steps to halt from, the
@@ -490,7 +458,7 @@ theorem emGet_replayR (hN : N ≤ 2 ^ 64 - 1) (hN256 : laneBound ≤ N) (hdl : D
       run prog L S r = some (Registers.final prog) → S ≤ fuel →
       emGet (replayR dl₀ prog L genPows S d r) k = (emGet d k).or
         ((statesIn (powIndex κ) (powIndex prog.logSize) prog L fuel r).findSome?
-          fun s ↦ stateHit (preTest L.read) (Reader.freeOf L.read) s k)
+          fun s ↦ stateHit (preTest L.read) (L.read) s k)
   | 0, d, r, fuel, hd, hc, hrun, _ => by
     obtain rfl : r = Registers.final prog := Option.some.inj hrun
     have hs : statesIn (powIndex κ) (powIndex prog.logSize) prog L fuel (Registers.final prog) =
@@ -516,29 +484,20 @@ end Valid
 /-! ## The fast decoder is the decoder -/
 
 /-- **The replay's dictionary gives the run's frames**: on a valid execution of the guest, after
-the replay the lane table holds the powers of `g`, the entry map holds the replayed entries
-(`entryTable`), and the frame map off it is the replayed one (`frameVFastN`), at the reader of
-any rows `R`. -/
+the replay the lane table holds the powers of `g`, and the frame map off the entry map is the
+replayed one (`frameVFastN`). -/
 theorem framesR_replay {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) {input : PublicInput}
-    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) (R : KeccakRows) :
+    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
     PowsOK (replayR dl₀ guestProgram t.memory genPows t.stepCount
         (tablesR d t.logMemorySize guestProgram) Registers.initial) tagLanes
         (2 ^ max t.logMemorySize guestProgram.logSize) ∧
-      (∀ j args rets, emGet (replayR dl₀ guestProgram t.memory genPows t.stepCount
-          (tablesR d t.logMemorySize guestProgram) Registers.initial)
-            (callKey (canonIndex j) args rets) =
-        (entryTable (preTest (End.rowsReader (readTable (powTable t.logMemorySize) t.memory) R))
-          (statesTable (powTable t.logMemorySize) (powTable guestProgram.logSize) guestProgram
-            t.memory replayFuel ⟨addressOfIndex 0, 1⟩)
-          (End.rowsReader (readTable (powTable t.logMemorySize) t.memory) R)).get?
-            (callKey (canonIndex j) args rets)) ∧
       framesR (replayR dl₀ guestProgram t.memory genPows t.stepCount
           (tablesR d t.logMemorySize guestProgram) Registers.initial) t.memory =
-        frameVFastN (preTest (End.rowsReader (readTable (powTable t.logMemorySize) t.memory) R))
+        frameVFastN (preTest (readTable (powTable t.logMemorySize) t.memory))
           (statesTable (powTable t.logMemorySize) (powTable guestProgram.logSize) guestProgram
             t.memory replayFuel ⟨addressOfIndex 0, 1⟩)
-          (End.rowsReader (readTable (powTable t.logMemorySize) t.memory) R) := by
+          (readTable (powTable t.logMemorySize) t.memory) := by
   have hκ30 : t.logMemorySize ≤ 30 := hv.1.2.1
   have hℓ : guestProgram.logSize = 19 := guest_logSize
   have hN : 2 ^ max t.logMemorySize guestProgram.logSize ≤ 2 ^ 64 - 1 :=
@@ -556,39 +515,25 @@ theorem framesR_replay {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntri
   have hdF := hd ▸ (tables_replayR dl₀ _ _ _ _ _ h0 hc0).1
   have hrd := rdR_eq hdF hN hκN t.memory
   have hκ64 : t.logMemorySize < 64 := by omega
-  have hem : ∀ j args rets, emGet d' (callKey (canonIndex j) args rets) =
-      (entryTable (preTest (End.rowsReader (readTable (powTable t.logMemorySize) t.memory) R))
-        (statesTable (powTable t.logMemorySize) (powTable guestProgram.logSize) guestProgram
-          t.memory replayFuel ⟨addressOfIndex 0, 1⟩)
-        (End.rowsReader (readTable (powTable t.logMemorySize) t.memory) R)).get?
-          (callKey (canonIndex j) args rets) := by
-    intro j args rets
-    have hk := keyOk_callKey ((canonIndex_lt j).trans nFns_lt) args rets
-    have hre := emGet_replayR hN hN256 hdl hκN hpN hk t.stepCount h0 hc0 hv.2.1
-      (steps_lt_replayFuel hv.2.1).le
-    rw [hd, he0, Option.none_or] at hre
-    rw [readTable_powTable hκ64, statesTable_eq hκ64, show (⟨addressOfIndex 0, 1⟩ : Registers K) =
-      Registers.initial from congrArg (Registers.mk · 1) (pow_zero _), hre]
-    unfold entryTable
-    rw [get?_entryTable_foldl, SortedMap.get?_empty, Option.none_or]
-    rfl
-  refine ⟨hdF, hem, ?_⟩
+  refine ⟨hdF, ?_⟩
   funext j args rets
-  unfold framesR frameVFastN
-  rw [hem, hrd]
-  generalize (entryTable _ _ _).get? _ = o
-  cases o
-  · rfl
-  · rw [readTable_powTable hκ64]
-    rfl
+  have hk := keyOk_callKey ((canonIndex_lt j).trans nFns_lt) args rets
+  have hre := emGet_replayR hN hN256 hdl hκN hpN hk t.stepCount h0 hc0 hv.2
+    (steps_lt_replayFuel hv.2).le
+  rw [hd, he0, Option.none_or] at hre
+  rw [readTable_powTable hκ64, statesTable_eq hκ64, show (⟨addressOfIndex 0, 1⟩ : Registers K) =
+    Registers.initial from congrArg (Registers.mk · 1) (pow_zero _)]
+  unfold framesR frameVFastN entryTable
+  rw [hrd, hre, get?_entryTable_foldl, SortedMap.get?_empty, Option.none_or]
+  generalize List.findSome? _ _ = o
+  cases o <;> rfl
 
 /-- **On a valid execution of the guest, the fast decoder is `End.decode`**, for any fallback
-logarithm, any positions and any dictionary whose three tables are empty. -/
+logarithm and any dictionary whose two tables are empty. -/
 theorem decodeR_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
-    {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) (P : End.DecoderPcs) {input : PublicInput}
+    {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) {input : PublicInput}
     {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) :
-    decodeR d dl₀ P guestProgram t.memory t.keccakRows t.stepCount =
-      End.decode P t.memory t.keccakRows := by
+    decodeR d dl₀ guestProgram t.memory t.stepCount = End.decode t.memory := by
   have hκ30 : t.logMemorySize ≤ 30 := hv.1.2.1
   have hℓ : guestProgram.logSize = 19 := guest_logSize
   have hN : 2 ^ max t.logMemorySize guestProgram.logSize ≤ 2 ^ 64 - 1 :=
@@ -596,15 +541,11 @@ theorem decodeR_eq {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
       omega)).trans (by norm_num)
   have hκN : 2 ^ t.logMemorySize ≤ 2 ^ max t.logMemorySize guestProgram.logSize :=
     Nat.pow_le_pow_right (by omega) (le_max_left _ _)
-  have hl0 : Fresh (fileRows d t.keccakRows) tagLanes := fun k ↦
-    (get_fileRows_of_ne (by decide) (by decide) k _ d).trans (hl k)
-  have he0 : Fresh (fileRows d t.keccakRows) tagEntries := fun k ↦
-    (get_fileRows_of_ne (by decide) (by decide) k _ d).trans (he k)
-  obtain ⟨hdF, hem, hframes⟩ := framesR_replay hl0 he0 hdl hv t.keccakRows
+  obtain ⟨hdF, hframes⟩ := framesR_replay hl he hdl hv
   have hrd := rdR_eq hdF hN hκN t.memory
   have hκ64 : t.logMemorySize < 64 := by omega
-  rw [Fast.decode_eq_numbered P (dlR_spec hdF hN hdl), decodeR]
-  simp only [hframes, hrd, hem, readTable_powTable hκ64]
+  rw [Fast.decode_eq_numbered (dlR_spec hdF hN hdl), decodeR]
+  simp only [hframes, hrd, readTable_powTable hκ64]
 
 end
 

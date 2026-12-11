@@ -5,7 +5,8 @@ oracle) with the kernel's check of its walk (`frameOk … = true`, from `CoreMod
 function in windows (`frameWin`), each its own module `FrameD{k}W{m}.lean`, from the cut states
 `frame.py` computes (its data `FrameD{k}.lean`, the chain `FrameL{k}.lean`). For a function on the core route, beside its walk, its frame interface's data
 (`envC`, its callees' signatures by key, `CoreMode.envOf`; `funC`, its entry, length, signature
-(`sigc.py`) and nonzero residuals). A function takes its oracle and stores from its pairing and its residual divisors
+(`sigc.py`) and nonzero residuals). A function's fresh cells (`FFun.fresh`) are the output cells of its placed
+`KECCAK`s its walk's state there has not written (`frame.Walk.fresh`). A function takes its oracle and stores from its pairing and its residual divisors
 from its own walk (`frame_run.own_nz`). The frame signatures are the frame layout's (`compiled.fsig`).
 Usage: python3 -I scripts/core-mode/frame_gen.py [--only PACK...] [--fns NAME...]"""
 import os, re, sys, collections, glob
@@ -19,7 +20,6 @@ import frame_run as RUN  # noqa: E402
 from pmap import pmap  # noqa: E402
 import compiled as MG  # noqa: E402
 import coreir  # noqa: E402
-import tokens  # noqa: E402
 CORE = coreir.load()['core']
 
 OUT = os.path.join(FD.ROOT, 'CoreMode', 'Pack')
@@ -126,17 +126,12 @@ POWS = '\x00pows\x00'
 def fstLit(A):
     """A state of `frame.py` as a literal `CoreMode.FSt` (its `Exec` state restarted)."""
     env = 'envOf %s' % lst(sorted(A.st.env.items()), lambda p: '(%d, %s)' % (p[0], sym(p[1])))
-    return '⟨St.init (%s), %s, %s, %s, %s, %s, %s, %s, %s⟩' % (
+    return '⟨St.init (%s), %s, %s, %s, %s, %s, %s⟩' % (
         env, bitsLit(A.w), bitsLit(A.nz), hqTrie(A.hq),
-        unitTrie(hqk(q, o) for q, o in A.hs), natTrie(A.cp), natTrie(A.one), bitsLit(A.tk), hqTrie(A.hk))
+        unitTrie(hqk(q, o) for q, o in A.hs), natTrie(A.cp), natTrie(A.one))
 
 
 ROUTE = {}
-# the functions' tokens (`tokens.py`), and the callees' by entry pc
-INF = tokens.Inf()
-TSIGS = {}
-# the frame signatures less their token cells (`frame.sigT`, `Fn.«k».csigT`)
-SIGT = {}
 
 
 # a function's own window size (`windows.py`)
@@ -164,12 +159,9 @@ def fnData(D, n, cuts):
     """The function's `FFun` literal, its callees' packs, and the walk (with its cut states)."""
     f = D['fns'][n]
     rt = ROUTE[n]
-    OT = set(INF.ot.get(n, ()))
-    tk = dict(tsig=INF.tsig(f['entry']), tsigs=TSIGS, OT=OT, ST=set(rt.get('ST') or ()) | set(INF.st.get(n, ())))
-    # the word stores (`pairS`, the pairing's less its token stores)
-    O_, S_ = set(rt['O']), set(rt['S']) - tk['ST']
-    F, entry, ln, _, tgt, nzr = RUN.inputs(D, n, RUN.own_nz(D, n, O_ - OT, S_, sigT=SIGT, **tk))
-    w = FR.Walk(F, entry, ln, SIGT[entry], SIGT, f['hints'], nzr, tgt, O_ - OT, D['halt'], S=S_, **tk)
+    O_, S_ = set(rt['O']), set(rt['S'])
+    F, entry, ln, sig, tgt, nzr = RUN.inputs(D, n, RUN.own_nz(D, n, O_, S_))
+    w = FR.Walk(F, entry, ln, sig, D['fsig'], f['hints'], nzr, tgt, O_, D['halt'], S=S_)
     w.cutAt = set(cuts)
     w.run(f['ops'])
     byentry = {g['entry']: m for m, g in D['fns'].items()}
@@ -215,10 +207,6 @@ def fnData(D, n, cuts):
     nzT, tidxT = dat(MG.trie(nzr, lambda os: lst(os))), dat(MG.trie(tidx, str))
     armsT = dat(MG.trie({k: names[('frameArm', k)] for k in tarms}, lambda x: x))
     callsT = dat(MG.trie({k: names[('frameCallee', k)] for k in tcalls}, lambda x: x))
-    # its tokens (`Fn.«k».tsig`), every function's (`CoreMode.tsigAll`, `Pack/Tokens.lean`), its oracle's data loads and
-    # token oracle
-    tsigOwn = entry in TSIGS or entry in HTOK
-    olT = '(offs_list%% %s)' % O if not OT else '(data%% %s)' % lst(sorted(O_ - OT))
     if cutT == '.nil':
         # one `frame_fn%` (`CoreMode/FrameLit.lean`): the clauses that are not the defaults
         f = D['fns'][n]
@@ -235,20 +223,16 @@ def fnData(D, n, cuts):
             if t != '.nil': cl.append('%s %s' % (kw, t))
         if fnz: cl.append('fnz %s' % dat(MG.trie(fnz, lambda l: MG.lst(l, MG.res))))
         if n == 'main': cl.append('main')
-        if tsigOwn: cl.append('tsig')
-        if OT: cl.append('ot %s' % olT)
         # a function with frame runs: its walk checked by the core route, with its states' frame run cells
         if coreir.frame_runs(CORE[f['ns']][1]): cl.append('whole')
+        if w.fresh: cl.append('fresh %s' % bitsLit(w.fresh))
         assert ln == f['count']
         return ('frame_fn%% %s %d [%s]%s\n' % (q(n), ln, ', '.join(callees), ''.join(' ' + c for c in cl))), defs, packs
     defs += envDefs(D, n, nzr)
     # the oracle's list is the pairing's (`offs_list%`, `CoreMode/FrameLit.lean`), so that the oracle's check is a lemma
-    lit = ('⟨%s, %s.entry, %d, %s.csigT, %s, %d, %s, %s, %s, %s, %s, %s, %s, %s, %d, %s, %s, %s, %s, %s, %s⟩' % (
+    lit = ('⟨%s, %s.entry, %d, %s.csig, %s, %d, %s, %s, %s, %s, %s, %s, (offs_list%% %s), %s, %d, %s, %s⟩' % (
         facts, MG.fnq(n), ln, MG.fnq(n), sigTrie(sigs.values()), D['halt'], hints, nzT, tidxT, armsT, callsT, O,
-        olT, S, cutW, cutT, '%s.tsig' % MG.fnq(n) if tsigOwn else '{}',
-        'CoreMode.tsigAll',
-        '%s.pairOT' % MG.fnq(n) if OT else 'CoreMode.offsT []',
-        '(offs_list%% %s.pairOT)' % MG.fnq(n) if OT else '[]', '%s.pairST' % MG.fnq(n)))
+        O, S, cutW, cutT, bitsLit(w.fresh)))
     return lit, defs, packs
 
 
@@ -261,7 +245,7 @@ WPM = 2
 def sigTrie(ns):
     """The signatures of functions `ns` by entry, by key (`CoreMode.sigTrie`); `.nil` for none."""
     if not ns: return '.nil'
-    return '(CoreMode.sigTrie %s)' % lst(sorted({MG.fnq(m) for m in ns}), lambda q: '%s.csigT' % q)
+    return '(CoreMode.sigTrie %s)' % lst(sorted({MG.fnq(m) for m in ns}), lambda q: '%s.csig' % q)
 
 
 def envDefs(D, n, nzr):
@@ -270,8 +254,8 @@ def envDefs(D, n, nzr):
     f = D['fns'][n]
     nz = {i: [('nz', o) for o in os_] for i, os_ in nzr.items() if os_}
     return ['noncomputable def envC : Mode.Env := CoreMode.envOf %s\n' % (
-                lst(sorted({MG.fnq(m) for m in MG.calleesOf(n)}), lambda q: '%s.csigT' % q)),
-            'noncomputable def funC : Mode.Fun := ⟨%s.entry, %d, %s.csigT, .nil, %s, .nil, %s, .nil⟩\n' % (
+                lst(sorted({MG.fnq(m) for m in MG.calleesOf(n)}), lambda q: '%s.csig' % q)),
+            'noncomputable def funC : Mode.Fun := ⟨%s.entry, %d, %s.csig, .nil, %s, .nil, %s, .nil⟩\n' % (
                 MG.fnq(n), f['count'], MG.fnq(n), MG.trie(nz, lambda l: MG.lst(l, MG.res)) if nz else '.nil',
                 'true' if n == 'main' else 'false')]
 
@@ -281,7 +265,7 @@ def imports(pack, packs, gens, glue, pows=True):
            'public import LeanVM.Guest.CoreMode.FrameLit',
            'public import LeanVM.Guest.DataLit',
            *(['public import LeanVM.Guest.CoreMode.GlueP.«%s»' % pack] if pows else ['public import LeanVM.Guest.Checked.PowTree']),
-           'public import LeanVM.Guest.CoreMode.Env', 'public import LeanVM.Guest.CoreMode.Pack.Tokens',
+           'public import LeanVM.Guest.CoreMode.Env',
            *['public import %s' % m for m in sorted({genfiles.pack_module('CoreMode.GlueA', q) for q in set(glue) or {pack}})],
            'public import LeanVM.Guest.Pack.«%s».Bundle' % pack]
     out += ['public import %s' % m for m in sorted({pair_mod(g, n) for g, n in gens})]
@@ -355,103 +339,39 @@ def chunk_cut(clens, i):
     return c
 
 
-TOKENS = os.path.join(OUT, 'Tokens.lean')
-SIGDIR = os.path.join(FD.ROOT, 'CoreMode', 'Sig')
-
-
-def sigModules():
-    """The contracts' modules (`CoreMode/Sig/`)."""
-    return sorted(os.path.basename(f)[:-5] for f in glob.glob(os.path.join(SIGDIR, '*.lean')))
-
-
-def csigNames():
-    """The functions with a contract (`Fn.«k».csig`, `CoreMode/Sig/`)."""
-    out = set()
-    for g in sigModules():
-        out |= set(re.findall(r'def Fn\.«([^»]+)»\.csig\b', open(os.path.join(SIGDIR, g + '.lean'), encoding='utf-8').read()))
-    return sorted(out)
-
-
-def tokensModule(D):
-    """`Pack/Tokens.lean`: each function's tokens (`Fn.«k».tsig`), where it has any (`tokens.py`)."""
-    byentry = {}
-    for n, f in sorted(D['fns'].items()): byentry.setdefault(f['entry'], f['ns'])
-    out = []
-    for pc in sorted(set(TSIGS) | set(HTOK)):
-        k = byentry[pc]
-        tin, tout = TSIGS.get(pc, ((), ()))
-        fs = ['tin := %s' % lst(tin), 'tout := %s' % lst(tout)]
-        if pc in HTOK:
-            h, defs, np_, nr = HTOK[pc]
-            out.extend(defs)
-            # `lsig`'s instance on its own lines, its fields aligned
-            fs += ['h :=%s' % h, 'np := %d' % np_, 'nr := %d' % nr]
-        out.append('/-- `%s`: its entry cells passed a token and return cells returning one, its heap cells holding one. '
-                   '-/\nnoncomputable def Fn.«%s».tsig : CoreMode.TSig :=\n  { %s }\n\n' % (k, k, ', '.join(fs)))
-    # each function's signature less its token cells, which `TSig` lists apart: its frame cells (`sigLess`), its heap
-    # cells (`sigLessH`)
-    tsigK = {byentry[pc]: pc for pc in set(TSIGS) | set(HTOK)}
-    for k in csigNames():
-        if k in tsigK:
-            G = 'Fn.«%s».csig' % k
-            if tsigK[k] in TSIGS: G = 'CoreMode.sigLess %s Fn.«%s».tsig' % (G, k)
-            if tsigK[k] in HTOK: G = 'CoreMode.sigLessH (%s) Fn.«%s».tsig.h' % (G, k) if ' ' in G else \
-                'CoreMode.sigLessH %s Fn.«%s».tsig.h' % (G, k)
-            out.append('/-- `%s`: its signature less its token cells. -/\nnoncomputable def Fn.«%s».csigT : Mode.Sig :=\n'
-                       '  %s\n\n' % (k, k, G))
-        else:
-            out.append('noncomputable def Fn.«%s».csigT : Mode.Sig := Fn.«%s».csig\n' % (k, k))
-    out.append('\n/-- **Every function\'s tokens** by entry pc, none where it has none. -/\n'
-               'noncomputable def CoreMode.tsigAll : Trie CoreMode.TSig :=\n  CoreMode.tsigTrie %s\n\n'
-               '/-- A function\'s tokens, by its entry pc. -/\n'
-               'noncomputable def CoreMode.tsigAt (pc : Nat) : CoreMode.TSig := CoreMode.tsigOf CoreMode.tsigAll pc\n\n'
-               % lst(sorted(set(TSIGS) | set(HTOK)), lambda pc: '(%d, Fn.«%s».tsig)' % (pc, byentry[pc])))
-    return (header('LeanVM.Guest.CoreMode.Pack.Tokens', 'The functions\' tokens and token oracles (`tokens.py`).') +
-            'public import LeanVM.Guest.CoreMode.Core\npublic import LeanVM.Guest.CoreMode.Frame\n'
-            'public import LeanVM.Guest.CoreMode.PairDefs\n' +
-            ''.join('public import LeanVM.Guest.CoreMode.Sig.«%s»\n' % g for g in sigModules()) + '\n'
-            'namespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n@[expose] public section\n\n' + ''.join(out) +
-            'end\n\nend LeanVM.Guest\n')
-
-
-# the functions' heap cells holding a token (`TSig.h`), by entry pc: the token view's sets of the heap signature
-# (`HSig.view true`, `HSig.tset`) as Lean with its auxiliary declarations, the parameter and returned word counts
-HTOK = {}
-SET_FIELDS = ('pre', 'preR', 'preP', 'prePR', 'post', 'postR', 'postP', 'postPR', 'postQ')
-
-
-def htok(D, routed):
-    """`HTOK` of the functions `routed` whose certificate has a token view naming a cell (`callc.py`, `loopcc.py`)."""
-    import callc, loopcc, heapc, emitc
-    import infer as I
-    certs = {}
-    for R in (callc.results()[0], loopcc.results()[0]):
-        certs.update((k, r['cert']) for k, r in R.items())
-    out = {}
-    for n in routed:
-        f = D['fns'][n]
-        k = f['ns']
-        if k not in certs or f['entry'] in out:
-            continue
-        V = heapc.view(certs[k].sig, True)
-        if not any(getattr(V, x) for x in SET_FIELDS):
-            continue
-        G = heapc.HSig(**{x: getattr(V, x) for x in SET_FIELDS})
-        ax = emitc.Aux()
-        rn = lambda s: re.sub(r'\bsig_(\w+)', 'Fn.«%s».tsig_\\1' % k, s)
-        params, body = I.CORE[k]
-        nr = next((len(s[1]) for s in body if s[0] == 'ret'), 0)
-        out[f['entry']] = (rn(emitc.lsig(G, ax)), ['noncomputable ' + rn(d) + '\n' for d in ax.defs], len(params), nr)
-    return out
-
-
 def funDef(D, n, lit, defs):
     return (''.join(defs) + 'noncomputable def frameFun : CoreMode.FFun :=\n  %s\n\n' % lit +
             '/-- `%s`: its stores\' offsets, the pairing\'s. -/\nnoncomputable def frameSl : List Nat := offs_list%% %s.pairS\n\n'
-            '/-- `%s`: its oracle\'s offsets, the pairing\'s. -/\nnoncomputable def frameLo : List Nat := offs_list%% %s.pairO\n\n'
-            '/-- `%s`: its token stores\' offsets, the pairing\'s. -/\n'
-            'noncomputable def frameSTl : List Nat := offs_list%% %s.pairST\n\n'
-            % (n, MG.fnq(n), n, MG.fnq(n), n, MG.fnq(n)))
+            % (n, MG.fnq(n)))
+
+
+def frame_tab(files):
+    """`CoreMode.frameTab`: each compiled function's frame walk's function by its index, `none` off the core route,
+    the frame modules imported privately (its body is not exposed: `CfOk`'s readers need not rebuild with it)."""
+    import coredata
+    stmt = os.path.normpath(os.path.join(FD.ROOT, '..', '..', '..', 'Statement', 'Data'))
+    name = dict(coredata.name_strings(os.path.join(FD.ROOT, 'Data'))[0])
+    t = ''.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(os.path.join(stmt, 'AdviceHints*.lean'))))
+    adv = {m.group(1): int(m.group(2)) for m in
+           re.finditer(r'/-- `([^`]*)`: its entry, length and hints by pc\. -/\ndef adviceFn(\d+)', t)}
+    key = re.compile(r'^(?:namespace LeanVM\.Guest\.Fn\.|frame_fn% )«([^»]+)»(?:$| )', re.M)
+    mods, idx = [], {}
+    for path, text in sorted(files.items()):
+        m = re.fullmatch(r'.*/Pack/([^/]+)/(FrameD?\d+)\.lean', path)
+        if not m:
+            continue
+        ks = [k for k in key.findall(text) if k in name and name[k] in adv]
+        if ks:
+            mods.append('LeanVM.Guest.CoreMode.Pack.«%s».%s' % m.groups())
+            idx.update((adv[name[k]], k) for k in ks)
+    n = len(adv)
+    ents = ',\n  '.join('some Fn.«%s».frameFun' % idx[j] if j in idx else 'none' for j in range(n))
+    return (header('LeanVM.Guest.CoreMode.Gen.FrameTab', 'Each compiled function\'s frame walk\'s function, by its index.') +
+            'public import LeanVM.Guest.CoreMode.Frame\n' + ''.join('import %s\n' % m for m in mods) +
+            '\nnamespace LeanVM.Guest.CoreMode\n\nopen LeanVM.Guest\n\n'
+            '/-- **Each compiled function\'s frame walk\'s function**, by its index: the one its core route checks, '
+            '`none` off the route. -/\npublic noncomputable def frameTab : List (Option FFun) :=\n  [%s]\n\n'
+            'end LeanVM.Guest.CoreMode\n' % ents)
 
 
 def main(argv):
@@ -477,13 +397,6 @@ def main(argv):
     D = FD.load()
     files = {}
     stats = collections.Counter()
-    # the tokens, inferred over every function on the route at once
-    global INF
-    INF = tokens.of(tokens.infer())
-    TSIGS.clear(); TSIGS.update(INF.tsigs())
-    HTOK.clear(); HTOK.update(htok(D, routed))
-    SIGT.clear(); SIGT.update(INF.sigsT(D['fsig']))
-    files[TOKENS] = tokensModule(D)
     def one_pack(item):
         """A pack's frame modules and their counts."""
         p, names = item
@@ -543,7 +456,7 @@ def main(argv):
                     header(wm, 'Windows of `%s`\'s frame walk.' % n) +
                     'public import LeanVM.Guest.CoreMode.Pack.«%s».FrameD%d\nimport all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' % (p, k) +
                     ''.join(ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk accepts offsets %d to %d. -/\ntheorem frameWin%d : CoreMode.frameWinS '
-                               'frameFun code.chunks %s %s %d %d = true :=\n  CoreMode.FK.frameWinS_of_K (Sl := frameSl) (STl := frameSTl) rfl rfl\n'
+                               'frameFun code.chunks %s %s %d %d = true :=\n  CoreMode.FK.frameWinS_of_K (Sl := frameSl) rfl\n'
                                '    (by rw [← CoreMode.FK.frameWinK.kc_eq]; decide +kernel)\n' % (
                                    n, bounds[m], bounds[m + 1], m, chunk_cut(clens, bounds[m]), chunk_cut(clens, bounds[m + 1]),
                                    bounds[m], bounds[m + 1])) for m in range(w, min(nw, w + WPM))))
@@ -562,7 +475,7 @@ def main(argv):
                 'import all Statement.Data.AdviceHints\n\nset_option Elab.async false\n' +
                 ns(ns_, 'set_option maxRecDepth 100000 in\n/-- `%s`: its frame walk reads offsets of its oracle (the pairing\'s, '
                    '`offs_list%%`). -/\ntheorem frameOracle : CoreMode.oracleChk frameFun = true :=\n'
-                   '  CoreMode.FK.oracleChk_of_offsT (Lo := frameLo) rfl rfl (by decide +kernel)\n\n'
+                   '  CoreMode.FK.oracleChk_of_offsT rfl (by decide +kernel)\n\n'
                    '/-- `%s`: its hints by pc increase. -/\ntheorem frameHints : Mode.pcsIncr frameFun.hints = true :=\n'
                    '  Mode.pcsIncr_of_K (by decide +kernel)\n\n/-- `%s`: its code\'s length. -/\n'
                    'theorem frameLen : code.chunks.flatten.length = %d :=\n  CoreMode.FK.len_of_K (by decide +kernel)\n\n'
@@ -594,6 +507,8 @@ def main(argv):
             'public import LeanVM.Guest.Checked.PowTree\npublic import LeanVM.Guest.CoreMode.FrameKEq\n\n'
             'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
             '@[expose] public section\n\n' + defs + '\nend\n\nend LeanVM.Guest\n')
+    if not only and '--fns' not in argv:
+        files[os.path.join(FD.ROOT, 'CoreMode', 'Gen', 'FrameTab.lean')] = frame_tab(files)
     files = {path: wrap(text) for path, text in files.items()}
     # a window, module or pack no longer written (fewer windows, a function moved, a pack gone)
     have = [] if only or fns_only else (glob.glob(os.path.join(OUT, '*', 'Frame*.lean')) +

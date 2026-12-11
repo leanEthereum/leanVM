@@ -32,7 +32,7 @@ more than the opening's pack rounds'. -/
 def vkRd : ℕ := 48
 
 /-- **Its opening's last cursor**, the slot rounds' (loaded from the last round record). -/
-def vkOpen : ℕ := val% «verify_keccak» "fs0@15~4"
+def vkOpen : ℕ := val% «verify_keccak» "sp@2~4"
 
 /-- The words read past `vkOpen`: the slot rounds' two a round, then the slices. -/
 def vkTail : ℕ := 2 * guest_const% QKECCAK_SLOT_LOG + guest_const% BASE_FIELD_BITS
@@ -44,7 +44,7 @@ def gOrd : ℕ := 2 ^ 64 - 1
 order), `pack_g`, `y_g`, the pack rounds' step `g^(y / 8)` and remainder `g^(y % 8)`, and their bits' factors. -/
 def vkTab (τ : ℕ) : List (ℕ × ℕ) :=
   [(val% «verify_keccak» "tau_g", τ), (val% «verify_keccak» "pack_g~0", gOrd - 4), (val% «verify_keccak» "pack_g", τ - 4),
-    (val% «verify_keccak» "s5#1", τ - 3), (val% «verify_keccak» "step_g@2", (τ - 3) / 8), (val% «verify_keccak» "rem_g@3", (τ - 3) % 8),
+    (val% «verify_keccak» "s4#1", τ - 3), (val% «verify_keccak» "step_g@2", (τ - 3) / 8), (val% «verify_keccak» "rem_g@3", (τ - 3) % 8),
     (val% «verify_keccak» "step_g@1", (τ - 3) / 8 % 2), (val% «verify_keccak» "step_g@2~3", 2 * ((τ - 3) / 16 % 2)),
     (val% «verify_keccak» "rem_g@1", (τ - 3) % 2), (val% «verify_keccak» "rem_g@2~3", 2 * ((τ - 3) / 2 % 2)),
     (val% «verify_keccak» "rem_g@3~3", 4 * ((τ - 3) / 4 % 2))]

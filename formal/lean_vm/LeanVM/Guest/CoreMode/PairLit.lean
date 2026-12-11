@@ -55,11 +55,10 @@ open LeanVM.Guest.Exec (Trie)
 public section
 
 /-- **The pairing's context with its tries stated**. -/
-theorem PairCtx.ofH_eq {X X' : AlignCtx} {H : HCert} {O S OT ST : Trie Unit} {O' S' OT' ST' : ℕ}
-    {R : Trie (List (ℕ × ℕ × Wit))} {tv : List ℕ} (hX : X = X') (hR : H.readT = R) (hO : bitsT O 0 1 = O')
-    (hS : bitsT S 0 1 = S') (hOT : bitsT OT 0 1 = OT') (hST : bitsT ST 0 1 = ST') (htv : H.tv = tv) :
-    PairCtx.ofH X H O S OT ST = ⟨X', R, O', S', OT', ST', tv⟩ := by
-  subst hX hR hO hS hOT hST htv; rfl
+theorem PairCtx.ofH_eq {X X' : AlignCtx} {H : HCert} {O S : Trie Unit} {O' S' : ℕ}
+    {R : Trie (List (ℕ × ℕ × Wit))} (hX : X = X') (hR : H.readT = R) (hO : bitsT O 0 1 = O') (hS : bitsT S 0 1 = S') :
+    PairCtx.ofH X H O S = ⟨X', R, H.farK, O', S'⟩ := by
+  subst hX hR hO hS; rfl
 
 end
 

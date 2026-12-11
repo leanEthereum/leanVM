@@ -33,15 +33,15 @@ noncomputable def sigOkPre (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (jt : Mode.R
 noncomputable def sigOkPost (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) : Bool :=
   G.post.all (fun m ↦ (monoR G np nr m && match monoC m with
       | some c => cellIn c Cf.posts
-      | none => false) || postIn Cf.X Cf.H Cf.fn.body G np (Cf.post.map (·.1)) m ||
-      hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.H Cf.fn.body G np Cf.H.sig m)
+      | none => false) || postIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) m ||
+      hpIn G np true Cf.H.sig.postP Cf.posts m || postNIn Cf.X Cf.fn.body G np Cf.H.sig m)
 
 /-- `sigOk`'s promised run `r`. -/
 noncomputable def postRP (G : Mode.Sig) (Cf : CFun) (np nr : ℕ) (r : Mode.Rng) : Bool :=
   (monoR G np nr r.q && (((Cf.H.sig.postR ++ Cf.xpost).any fun q ↦ rngIs r q) ||
       match monoC r.q, runPts ⟨[], 0⟩ r with
       | some c, some l => l.all fun p ↦ cellIn ⟨c.bases, c.off + p.off⟩ Cf.posts
-      | _, _ => false)) || postRIn Cf.X Cf.H Cf.fn.body G np (Cf.post.map (·.1)) r ||
+      | _, _ => false)) || postRIn Cf.X Cf.fn.body G np (Cf.post.map (·.1)) r ||
       (monoR G np nr (rngM r) && expI G Cf.H.res np (np + nr) r.lo && expI G Cf.H.res np (np + nr) r.hi &&
         (Cf.H.sig.postR ++ Cf.xpost).any (rngXIs r ·)) || postRNIn Cf.X Cf.fn.body G np Cf.H r || postRB G Cf np r
 

@@ -9,7 +9,7 @@ module
 public import LeanVM.Guest.CoreMode.HeapCSig
 public import LeanVM.Guest.CoreMode.PairSpec
 public import LeanVM.Guest.Bridge.JumpCellsDefs
-public import LeanVM.Guest.CoreMode.PairC
+import LeanVM.Guest.CoreMode.PairC
 import LeanVM.Guest.Bridge.JumpCellsSound
 import LeanVM.Guest.CoreMode.PairHeap
 import LeanVM.Guest.Bridge.Track
@@ -35,9 +35,9 @@ variable {H : HCert}
 /-- **At a loop's tail `JUMP`** (its condition no constant, through a next-frame cell, not to pc cell
 `0`), its condition at no nonzero constant's cell: the pairing takes it by a `callIf` of the body, the next offset's position the closing `ret []`,
 the events to there its hints' atoms and reads, the condition, the call entered or skipped, atoms writing nothing. -/
-theorem pair_tailL {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
+theorem pair_tailL {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
-    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S OT ST body code d pa) {i : ℕ} {pos : List Stmt}
+    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S body code d pa) {i : ℕ} {pos : List Stmt}
     (hat : pa i = some pos) {oc od of : ℕ}
     (hci : code[i]? = some (.jump oc od of)) (hz : X.zeroAt oc = false) (hnz : X.nzAt oc = false)
     (hsf : X.selfAt of = false) (hnx : X.nextAt of = true) (hod : od ≠ 0) :
@@ -51,8 +51,8 @@ theorem pair_tailL {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stmt
         ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev),
           es = evs ++ Ev.inK c :: (if σ c = 0 then Ev.skip f args else Ev.call f args []) :: (cs.map Ev.atom ++ es') ∧
           walk σ pos' = .ret es' vs ∧ (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
-          (∀ e ∈ evs, Quiet e) ∧ (∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
-            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧ TokQuiet H rd σ ws0 pre es evs := by
+          (∀ e ∈ evs, Quiet e) ∧ ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
+            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x := by
   have hf : fwdJ X i oc od of = false := by simp [fwdJ, hsf]
   obtain ⟨as, bs, s, rest, hpos, hq, hbs, hpairs, hin, hh⟩ := hok.head hat hci hz hf
   have hs := hin.mem
@@ -81,16 +81,15 @@ theorem pair_tailL {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stmt
   rw [walk_callIf_cons] at hes1
   obtain ⟨es2, hes2, rfl⟩ := pre_eq_ret hes1
   obtain ⟨es3, hes3, rfl⟩ := walk_atoms_ret hes2
-  refine ⟨(as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_,
-    tokQuiet_atoms hq hbs⟩
+  refine ⟨(as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_⟩
   exact written_flowC (rest := Ev.inK c :: (if σ c = 0 then Ev.skip f args else Ev.call f args []) :: (cs.map Ev.atom ++ es3))
     (by simpa [List.append_assoc] using hrw) hq hbs hx
 
 /-- **At a return jump** (`od = 0`, `of = 1`, never zero, not forward, cell `0` no constant pc), whatever the
 body's statements: `pair_retC`'s conclusion. -/
-theorem pair_retL {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
+theorem pair_retL {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
-    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S OT ST body code d pa) {i : ℕ} {pos : List Stmt}
+    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S body code d pa) {i : ℕ} {pos : List Stmt}
     (hat : pa i = some pos) {oc : ℕ}
     (hci : code[i]? = some (.jump oc 0 1)) (hz : X.zeroAt oc = false) (hsf : X.selfAt 1 = false)
     (h0 : X.pcAt 0 = none)
@@ -124,44 +123,10 @@ theorem pair_retL {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
   obtain ⟨-, -, -, hW⟩ := atoms_writtenC (fs := as.filter flowAtom) (ss := .ret vs' :: rest) (pre := pre)
     (es := (as ++ bs).map Ev.atom ++ []) (vs := vs) hp hrw (stop_of_flow hq hbs)
   intro x hx
-  rcases hW x (by simpa using hx) with h | ⟨a, ha, -, hwa⟩
+  rcases hW x (by simpa using hx) with h | ⟨a, ha, hwa⟩
   · exact Or.inl h
   · rw [List.mem_filter] at ha
-    exact Or.inr ⟨a, ha.1, ha.2, by simp [ha.1], hwa⟩
-
-/-- **At a return jump, the token pass**: the events past the position add no cell (`pair_retL`, its flow atoms
-hints). -/
-theorem pair_retLT {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
-    {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
-    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S OT ST body code d pa) (htok : H.tok = true) {i : ℕ}
-    {pos : List Stmt} (hat : pa i = some pos) {oc : ℕ}
-    (hci : code[i]? = some (.jump oc 0 1)) (hz : X.zeroAt oc = false) (hsf : X.selfAt 1 = false)
-    (h0 : X.pcAt 0 = none)
-    {sigOf : FnId → HSig} {rd : Reader} {ws0 : List E} {σ : Val}
-    {pre es : List Ev} {vs : List V} (hp : walk σ pos = .ret es vs) (hrw : ReadsAt sigOf H rd σ ws0 pre es) :
-    ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ es) x → WrittenC sigOf H rd σ ws0 pre x := by
-  have hf : fwdJ X i oc 0 1 = false := by simp [fwdJ, hsf]
-  obtain ⟨as, bs, s, rest, hpos, hq, hbs, -, -, hh⟩ := hok.head hat hci hz hf
-  obtain ⟨vs', rfl⟩ : ∃ vs', s = .ret vs' := by
-    cases s with
-    | atom a => exact hh.elim
-    | callIf c f args =>
-      obtain ⟨-, t, ht, -⟩ := hh
-      simp [h0] at ht
-    | call f args rets =>
-      obtain ⟨-, s, t, o, -, ht, -⟩ := hh
-      simp [h0] at ht
-    | ret vs' => exact ⟨vs', rfl⟩
-    | ite c z n => exact absurd hh.2.1 (by simp [hsf])
-    | match_ x arms => exact absurd hh.2.1 (by simp [hsf])
-    | dispatch x fs args rets => exact absurd rfl hh.2.1
-  rw [hpos] at hp
-  obtain ⟨es', hes', rfl⟩ := walk_atoms_ret hp
-  rw [walk_ret_cons] at hes'
-  simp only [Out.ret.injEq] at hes'
-  obtain ⟨rfl, -⟩ := hes'
-  intro x hx
-  exact written_flowT (rest := []) htok (by simpa using hrw) hq hbs (by simpa using hx)
+    exact Or.inr ⟨a, ha.1, ha.2, by simp [ha.1], writes_of_flow ha.2 hwa⟩
 
 end
 
@@ -188,9 +153,9 @@ variable {H : HCert}
 /-- **At a call** (a `JUMP` on a nonzero constant, not forward, not a return, through no dispatch's target cell)
 of a body whose conditional calls are on no cell of a nonzero constant: the pairing takes it by a `call`
 statement of the body, as `pair_callAny` does a call's `JUMP` of a function. -/
-theorem pair_callLC {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stmt}
+theorem pair_callLC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)}
-    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S OT ST body code d pa) {i : ℕ} {pos : List Stmt}
+    {pa : ℕ → Option (List Stmt)} (hok : PairSpec X H O S body code d pa) {i : ℕ} {pos : List Stmt}
     (hat : pa i = some pos) {oc od of : ℕ}
     (hci : code[i]? = some (.jump oc od of)) (hz : X.zeroAt oc = false) (hnz : X.nzAt oc = true)
     (hf : fwdJ X i oc od of = false) (hnr : ¬ (od = 0 ∧ of = 1)) (hm : X.main = false) (hsf : X.selfAt of = false)
@@ -206,8 +171,8 @@ theorem pair_callLC {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stm
         ∃ (evs : List Ev) (cs : List Atom) (es' : List Ev), es = evs ++ Ev.call f args rets :: (cs.map Ev.atom ++ es') ∧
           walk σ pos' = .ret es' vs ∧
           (∀ a ∈ cs, stopL a = false) ∧ (∀ a ∈ as, Ev.atom a ∈ evs) ∧
-          (∀ e ∈ evs, Quiet e) ∧ (∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
-            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∧ TokQuiet H rd σ ws0 pre es evs := by
+          (∀ e ∈ evs, Quiet e) ∧ ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x → WrittenC sigOf H rd σ ws0 pre x ∨
+            ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x := by
   obtain ⟨as, bs, st, rest, hpos, hq, hbs, hpairs, hin, hh⟩ := hok.head hat hci hz hf
   have hs := hin.mem
   obtain ⟨f, args, rets, rfl⟩ : ∃ f args rets, st = .call f args rets := by
@@ -235,8 +200,7 @@ theorem pair_callLC {X : AlignCtx} {O S OT ST : Exec.Trie Unit} {body : List Stm
   rw [Bridge.walk_call_cons] at hes1
   obtain ⟨es2, hes2, rfl⟩ := pre_eq_ret hes1
   obtain ⟨es3, hes3, rfl⟩ := walk_atoms_ret hes2
-  refine ⟨(as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_,
-    tokQuiet_atoms hq hbs⟩
+  refine ⟨(as ++ bs).map Ev.atom, cs, es3, by simp, hes3, hcs, fun a ha ↦ by simp [ha], quiet_atoms _, fun x hx ↦ ?_⟩
   exact written_flowC (rest := Ev.call f args rets :: (cs.map Ev.atom ++ es3))
     (by simpa [List.append_assoc] using hrw) hq hbs hx
 

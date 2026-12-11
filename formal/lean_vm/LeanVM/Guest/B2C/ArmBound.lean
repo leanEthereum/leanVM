@@ -109,13 +109,13 @@ end Le
 
 /-! ## Every opcode at once
 
-`costMaxW` at each opcode is one walk of the block; `costMaxA` takes the six in one walk (`OpCounts`),
+`costMaxW` at each opcode is one walk of the block; `costMaxA` takes the six in one walk (`C6`),
 added to the counts before the block, and agrees with it at each (`costMaxA_at`). It is written with
 `Stmt`'s recursor and passes over an atom without building a count, the counts forced at each
-statement (`OpCounts.forceK`, `OpCounts.maxS`, `OpCounts.addS`), so that no count refers back to the walk. -/
+statement (`C6.forceK`, `C6.maxS`, `C6.addS`), so that no count refers back to the walk. -/
 
 /-- A count per opcode, in `opIdx`'s order. -/
-structure OpCounts where
+structure C6 where
   c0 : ℕ
   c1 : ℕ
   c2 : ℕ
@@ -125,7 +125,7 @@ structure OpCounts where
   deriving DecidableEq
 
 /-- The count at an opcode. -/
-def OpCounts.at (c : OpCounts) : Opcode → ℕ
+def C6.at (c : C6) : Opcode → ℕ
   | .xor => c.c0
   | .mulNative => c.c1
   | .setConstant => c.c2
@@ -133,50 +133,50 @@ def OpCounts.at (c : OpCounts) : Opcode → ℕ
   | .jump => c.c4
   | .keccak => c.c5
 
-def OpCounts.zero : OpCounts := ⟨0, 0, 0, 0, 0, 0⟩
+def C6.zero : C6 := ⟨0, 0, 0, 0, 0, 0⟩
 
-def OpCounts.max (a b : OpCounts) : OpCounts :=
+def C6.max (a b : C6) : C6 :=
   ⟨Nat.max a.c0 b.c0, Nat.max a.c1 b.c1, Nat.max a.c2 b.c2, Nat.max a.c3 b.c3, Nat.max a.c4 b.c4,
     Nat.max a.c5 b.c5⟩
 
-def OpCounts.add (a b : OpCounts) : OpCounts :=
+def C6.add (a b : C6) : C6 :=
   ⟨a.c0 + b.c0, a.c1 + b.c1, a.c2 + b.c2, a.c3 + b.c3, a.c4 + b.c4, a.c5 + b.c5⟩
 
 /-- The counts of a list in `opIdx`'s order. -/
-def OpCounts.ofList (l : List ℕ) : OpCounts := ⟨l.getD 0 0, l.getD 1 0, l.getD 2 0, l.getD 3 0, l.getD 4 0, l.getD 5 0⟩
+def C6.ofList (l : List ℕ) : C6 := ⟨l.getD 0 0, l.getD 1 0, l.getD 2 0, l.getD 3 0, l.getD 4 0, l.getD 5 0⟩
 
-theorem OpCounts.at_zero (op : Opcode) : OpCounts.zero.at op = 0 := by cases op <;> rfl
+theorem C6.at_zero (op : Opcode) : C6.zero.at op = 0 := by cases op <;> rfl
 
-theorem OpCounts.at_max (a b : OpCounts) (op : Opcode) : (a.max b).at op = Max.max (a.at op) (b.at op) := by
+theorem C6.at_max (a b : C6) (op : Opcode) : (a.max b).at op = Max.max (a.at op) (b.at op) := by
   cases op <;> rfl
 
-theorem OpCounts.at_add (a b : OpCounts) (op : Opcode) : (a.add b).at op = a.at op + b.at op := by
+theorem C6.at_add (a b : C6) (op : Opcode) : (a.add b).at op = a.at op + b.at op := by
   cases op <;> rfl
 
-theorem OpCounts.at_ofList (l : List ℕ) (op : Opcode) : (OpCounts.ofList l).at op = l.getD (opIdx op) 0 := by
+theorem C6.at_ofList (l : List ℕ) (op : Opcode) : (C6.ofList l).at op = l.getD (opIdx op) 0 := by
   cases op <;> rfl
 
 /-- `keyMax` at every opcode. -/
-def keyMaxC (key : Option (List (List ℕ))) : OpCounts :=
+def keyMaxC (key : Option (List (List ℕ))) : C6 :=
   match key with
-  | some cs => cs.foldr (fun l acc ↦ (OpCounts.ofList l).max acc) OpCounts.zero
-  | none => OpCounts.zero
+  | some cs => cs.foldr (fun l acc ↦ (C6.ofList l).max acc) C6.zero
+  | none => C6.zero
 
 theorem keyMaxC_at (key : Option (List (List ℕ))) (op : Opcode) : (keyMaxC key).at op = keyMax key op := by
   rcases key with _ | cs
-  · exact OpCounts.at_zero op
+  · exact C6.at_zero op
   · induction cs with
-    | nil => exact OpCounts.at_zero op
+    | nil => exact C6.at_zero op
     | cons l cs ih =>
       simp only [keyMaxC, keyMax, List.foldr_cons, List.map_cons] at ih ⊢
-      rw [OpCounts.at_max, OpCounts.at_ofList, ih]
+      rw [C6.at_max, C6.at_ofList, ih]
 
 /-- `k c`, `c`'s constructor evaluated first. -/
-def OpCounts.forceK (c : OpCounts) (k : OpCounts → OpCounts) : OpCounts :=
-  OpCounts.casesOn (motive := fun _ ↦ OpCounts) c fun c0 c1 c2 c3 c4 c5 ↦ k ⟨c0, c1, c2, c3, c4, c5⟩
+def C6.forceK (c : C6) (k : C6 → C6) : C6 :=
+  C6.casesOn (motive := fun _ ↦ C6) c fun c0 c1 c2 c3 c4 c5 ↦ k ⟨c0, c1, c2, c3, c4, c5⟩
 
-/-- `OpCounts.forceK c k` is `k c`. -/
-theorem OpCounts.forceK_eq (c : OpCounts) (k : OpCounts → OpCounts) : c.forceK k = k c := by cases c; rfl
+/-- `C6.forceK c k` is `k c`. -/
+theorem C6.forceK_eq (c : C6) (k : C6 → C6) : c.forceK k = k c := by cases c; rfl
 
 /-- `Nat.max`, by `Nat.ble`. -/
 noncomputable def kmax (a b : ℕ) : ℕ := Bool.rec a b (Nat.ble a b)
@@ -188,37 +188,36 @@ theorem kmax_eq (a b : ℕ) : kmax a b = Nat.max a b := by
   · simp [Bool.eq_false_iff.mpr fun hb ↦ h (Nat.le_of_ble_eq_true hb), Nat.max_def, h]
 
 /-- The counts `⟨a0, …, a5⟩`, each evaluated first. -/
-noncomputable def OpCounts.mkS (a0 a1 a2 a3 a4 a5 : ℕ) : OpCounts :=
+noncomputable def C6.mkS (a0 a1 a2 a3 a4 a5 : ℕ) : C6 :=
   Exec.natSeq a0 fun a0 ↦ Exec.natSeq a1 fun a1 ↦ Exec.natSeq a2 fun a2 ↦ Exec.natSeq a3 fun a3 ↦
     Exec.natSeq a4 fun a4 ↦ Exec.natSeq a5 fun a5 ↦ ⟨a0, a1, a2, a3, a4, a5⟩
 
-theorem OpCounts.mkS_eq (a0 a1 a2 a3 a4 a5 : ℕ) :
-    OpCounts.mkS a0 a1 a2 a3 a4 a5 = ⟨a0, a1, a2, a3, a4, a5⟩ := by
-  simp only [OpCounts.mkS, Exec.natSeq_eq]
+theorem C6.mkS_eq (a0 a1 a2 a3 a4 a5 : ℕ) : C6.mkS a0 a1 a2 a3 a4 a5 = ⟨a0, a1, a2, a3, a4, a5⟩ := by
+  simp only [C6.mkS, Exec.natSeq_eq]
 
-/-- `OpCounts.max`, its counts evaluated. -/
-noncomputable def OpCounts.maxS (a b : OpCounts) : OpCounts :=
-  OpCounts.casesOn (motive := fun _ ↦ OpCounts) a fun a0 a1 a2 a3 a4 a5 ↦
-    OpCounts.casesOn (motive := fun _ ↦ OpCounts) b fun b0 b1 b2 b3 b4 b5 ↦
-      OpCounts.mkS (kmax a0 b0) (kmax a1 b1) (kmax a2 b2) (kmax a3 b3) (kmax a4 b4) (kmax a5 b5)
+/-- `C6.max`, its counts evaluated. -/
+noncomputable def C6.maxS (a b : C6) : C6 :=
+  C6.casesOn (motive := fun _ ↦ C6) a fun a0 a1 a2 a3 a4 a5 ↦
+    C6.casesOn (motive := fun _ ↦ C6) b fun b0 b1 b2 b3 b4 b5 ↦
+      C6.mkS (kmax a0 b0) (kmax a1 b1) (kmax a2 b2) (kmax a3 b3) (kmax a4 b4) (kmax a5 b5)
 
-/-- `OpCounts.add`, its counts evaluated. -/
-noncomputable def OpCounts.addS (a b : OpCounts) : OpCounts :=
-  OpCounts.casesOn (motive := fun _ ↦ OpCounts) a fun a0 a1 a2 a3 a4 a5 ↦
-    OpCounts.casesOn (motive := fun _ ↦ OpCounts) b fun b0 b1 b2 b3 b4 b5 ↦
-      OpCounts.mkS (Nat.add a0 b0) (Nat.add a1 b1) (Nat.add a2 b2) (Nat.add a3 b3) (Nat.add a4 b4) (Nat.add a5 b5)
+/-- `C6.add`, its counts evaluated. -/
+noncomputable def C6.addS (a b : C6) : C6 :=
+  C6.casesOn (motive := fun _ ↦ C6) a fun a0 a1 a2 a3 a4 a5 ↦
+    C6.casesOn (motive := fun _ ↦ C6) b fun b0 b1 b2 b3 b4 b5 ↦
+      C6.mkS (Nat.add a0 b0) (Nat.add a1 b1) (Nat.add a2 b2) (Nat.add a3 b3) (Nat.add a4 b4) (Nat.add a5 b5)
 
-/-- `OpCounts.maxS` is `OpCounts.max`. -/
-theorem OpCounts.maxS_eq (a b : OpCounts) : a.maxS b = a.max b := by
-  cases a; cases b; simp only [OpCounts.maxS, OpCounts.mkS_eq, kmax_eq]; rfl
+/-- `C6.maxS` is `C6.max`. -/
+theorem C6.maxS_eq (a b : C6) : a.maxS b = a.max b := by
+  cases a; cases b; simp only [C6.maxS, C6.mkS_eq, kmax_eq]; rfl
 
-/-- `OpCounts.addS` is `OpCounts.add`. -/
-theorem OpCounts.addS_eq (a b : OpCounts) : a.addS b = a.add b := by
-  cases a; cases b; simp only [OpCounts.addS, OpCounts.mkS_eq]; rfl
+/-- `C6.addS` is `C6.add`. -/
+theorem C6.addS_eq (a b : C6) : a.addS b = a.add b := by
+  cases a; cases b; simp only [C6.addS, C6.mkS_eq]; rfl
 
 /-- `acc` plus `costMax1` at every opcode, by the recursor. -/
-noncomputable def stmtA (acs : List (ℕ × List (List ℕ))) (s : Stmt) : OpCounts → OpCounts :=
-  Stmt.rec (motive_1 := fun _ ↦ OpCounts → OpCounts) (motive_2 := fun _ ↦ OpCounts → OpCounts) (motive_3 := fun _ ↦ OpCounts → OpCounts)
+noncomputable def stmtA (acs : List (ℕ × List (List ℕ))) (s : Stmt) : C6 → C6 :=
+  Stmt.rec (motive_1 := fun _ ↦ C6 → C6) (motive_2 := fun _ ↦ C6 → C6) (motive_3 := fun _ ↦ C6 → C6)
     (fun _ acc ↦ acc) (fun _ _ _ hz hn acc ↦ (hz acc).maxS (hn acc))
     (fun x _ ha acc ↦ ha (acc.addS (keyMaxC (armRaw acs x.idx)))) (fun _ _ _ acc ↦ acc)
     (fun _ _ _ acc ↦ acc) (fun _ _ _ _ acc ↦ acc) (fun _ acc ↦ acc)
@@ -227,8 +226,8 @@ noncomputable def stmtA (acs : List (ℕ × List (List ℕ))) (s : Stmt) : OpCou
 
 /-- `acc` plus `costMaxW` at every opcode, by the recursor: a branch's larger side, a `match` its
 table's largest arm and its largest arm's own. -/
-noncomputable def costMaxA (acs : List (ℕ × List (List ℕ))) (ss : List Stmt) : OpCounts → OpCounts :=
-  Stmt.rec_1 (motive_1 := fun _ ↦ OpCounts → OpCounts) (motive_2 := fun _ ↦ OpCounts → OpCounts) (motive_3 := fun _ ↦ OpCounts → OpCounts)
+noncomputable def costMaxA (acs : List (ℕ × List (List ℕ))) (ss : List Stmt) : C6 → C6 :=
+  Stmt.rec_1 (motive_1 := fun _ ↦ C6 → C6) (motive_2 := fun _ ↦ C6 → C6) (motive_3 := fun _ ↦ C6 → C6)
     (fun _ acc ↦ acc) (fun _ _ _ hz hn acc ↦ (hz acc).maxS (hn acc))
     (fun x _ ha acc ↦ ha (acc.addS (keyMaxC (armRaw acs x.idx)))) (fun _ _ _ acc ↦ acc)
     (fun _ _ _ acc ↦ acc) (fun _ _ _ _ acc ↦ acc) (fun _ acc ↦ acc)
@@ -236,8 +235,8 @@ noncomputable def costMaxA (acs : List (ℕ × List (List ℕ))) (ss : List Stmt
     (fun _ _ h t acc ↦ (h acc).maxS (t acc)) ss
 
 /-- `acc` plus `costMaxArms` at every opcode, by the recursor. -/
-noncomputable def armsA (acs : List (ℕ × List (List ℕ))) (as : List (List Stmt)) : OpCounts → OpCounts :=
-  Stmt.rec_2 (motive_1 := fun _ ↦ OpCounts → OpCounts) (motive_2 := fun _ ↦ OpCounts → OpCounts) (motive_3 := fun _ ↦ OpCounts → OpCounts)
+noncomputable def armsA (acs : List (ℕ × List (List ℕ))) (as : List (List Stmt)) : C6 → C6 :=
+  Stmt.rec_2 (motive_1 := fun _ ↦ C6 → C6) (motive_2 := fun _ ↦ C6 → C6) (motive_3 := fun _ ↦ C6 → C6)
     (fun _ acc ↦ acc) (fun _ _ _ hz hn acc ↦ (hz acc).maxS (hn acc))
     (fun x _ ha acc ↦ ha (acc.addS (keyMaxC (armRaw acs x.idx)))) (fun _ _ _ acc ↦ acc)
     (fun _ _ _ acc ↦ acc) (fun _ _ _ _ acc ↦ acc) (fun _ acc ↦ acc)
@@ -245,28 +244,28 @@ noncomputable def armsA (acs : List (ℕ × List (List ℕ))) (as : List (List S
     (fun _ _ h t acc ↦ (h acc).maxS (t acc)) as
 
 /-- `costMaxA` at an opcode is the count before the block plus `costMaxW`. -/
-theorem costMaxA_at (acs : List (ℕ × List (List ℕ))) (op : Opcode) (ss : List Stmt) (acc : OpCounts) :
+theorem costMaxA_at (acs : List (ℕ × List (List ℕ))) (op : Opcode) (ss : List Stmt) (acc : C6) :
     (costMaxA acs ss acc).at op = acc.at op + costMaxW acs op ss :=
-  Stmt.rec_1 (motive_1 := fun s ↦ ∀ acc : OpCounts, (stmtA acs s acc).at op = acc.at op + costMax1 acs op s)
-    (motive_2 := fun ss ↦ ∀ acc : OpCounts, (costMaxA acs ss acc).at op = acc.at op + costMaxW acs op ss)
-    (motive_3 := fun as ↦ ∀ acc : OpCounts, (armsA acs as acc).at op = acc.at op + costMaxArms acs op as)
+  Stmt.rec_1 (motive_1 := fun s ↦ ∀ acc : C6, (stmtA acs s acc).at op = acc.at op + costMax1 acs op s)
+    (motive_2 := fun ss ↦ ∀ acc : C6, (costMaxA acs ss acc).at op = acc.at op + costMaxW acs op ss)
+    (motive_3 := fun as ↦ ∀ acc : C6, (armsA acs as acc).at op = acc.at op + costMaxArms acs op as)
     (fun _ _ ↦ rfl)
     (fun _ z n hz hn acc ↦ by
       show ((costMaxA acs z acc).maxS (costMaxA acs n acc)).at op = _
-      rw [OpCounts.maxS_eq, OpCounts.at_max, hz, hn, costMax1]
+      rw [C6.maxS_eq, C6.at_max, hz, hn, costMax1]
       exact max_add_add_left _ _ _)
     (fun x arms ha acc ↦ by
       show (armsA acs arms (acc.addS (keyMaxC (armRaw acs x.idx)))).at op = _
-      rw [ha, OpCounts.addS_eq, OpCounts.at_add, keyMaxC_at, costMax1, Nat.add_assoc])
+      rw [ha, C6.addS_eq, C6.at_add, keyMaxC_at, costMax1, Nat.add_assoc])
     (fun _ _ _ _ ↦ rfl) (fun _ _ _ _ ↦ rfl) (fun _ _ _ _ _ ↦ rfl) (fun _ _ ↦ rfl)
     (fun _ ↦ rfl)
     (fun s ss hs hss acc ↦ by
       show ((stmtA acs s acc).forceK (costMaxA acs ss)).at op = _
-      rw [OpCounts.forceK_eq, hss, hs, costMaxW, Nat.add_assoc])
+      rw [C6.forceK_eq, hss, hs, costMaxW, Nat.add_assoc])
     (fun _ ↦ rfl)
     (fun a as ha has acc ↦ by
       show ((costMaxA acs a acc).maxS (armsA acs as acc)).at op = _
-      rw [OpCounts.maxS_eq, OpCounts.at_max, ha, has, costMaxArms]
+      rw [C6.maxS_eq, C6.at_max, ha, has, costMaxArms]
       exact max_add_add_left _ _ _)
     ss acc
 
@@ -283,14 +282,14 @@ kernel_copy costMaxA within LeanVM.Guest.B2C replace LeanVM.Guest.elemR_csimp Li
 
 -- a kernel evaluation over the body of the function with counted arms (`Data.armFn`)
 theorem costMaxA_arm :
-    costMaxA (listElementOrDefault Data.cplArms Data.armFn []) (coreOf Data.armFn).body OpCounts.zero =
-      OpCounts.ofList Data.armMax := by
+    costMaxA (listElementOrDefault Data.cplArms Data.armFn []) (coreOf Data.armFn).body C6.zero =
+      C6.ofList Data.armMax := by
   rw [← costMaxA.kc_eq]; decide +kernel
 
 theorem costMaxW_xmss (op : Opcode) :
     costMaxW (listElementOrDefault Data.cplArms Data.armFn []) op (coreOf Data.armFn).body = xmssArmC op := by
-  have h := costMaxA_at (listElementOrDefault Data.cplArms Data.armFn []) op (coreOf Data.armFn).body OpCounts.zero
-  rw [costMaxA_arm, OpCounts.at_ofList, OpCounts.at_zero, Nat.zero_add] at h
+  have h := costMaxA_at (listElementOrDefault Data.cplArms Data.armFn []) op (coreOf Data.armFn).body C6.zero
+  rw [costMaxA_arm, C6.at_ofList, C6.at_zero, Nat.zero_add] at h
   exact h.symm
 
 /-- **`cnt_le_weight_arm`'s `hC` at `xmssArmC`**: `main_loop2`'s arms within `xmssArmC`, on

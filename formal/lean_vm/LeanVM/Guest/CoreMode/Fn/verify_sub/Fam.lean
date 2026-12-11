@@ -20,13 +20,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 /-- **`verify_sub`'s values' exponent bounds** `(v, lo, hi)`: the tables' log-heights `dims[1..6]` (`kb[2..7]`,
 `tau_keccak_g` the keccak table's again), the bus depth `g_bus_mu`, the table sumcheck's depth `g_zc_n`, the stack's
-log `gmv` and less `20`, `size_sel`. -/
+log `gmv` and less `20`, `size_sel`, and `s17#2`, the memory's log less one (`g_log_mem = s17#2·g`, `kb[1]`). -/
 def vsPows : List (ℕ × ℕ × ℕ) :=
   [(val% «verify_sub» "kb[2]", 0, 30), (val% «verify_sub» "kb[3]", 0, 30), (val% «verify_sub» "kb[4]", 0, 30),
     (val% «verify_sub» "kb[5]", 0, 30), (val% «verify_sub» "kb[6]", 0, 30), (val% «verify_sub» "kb[7]", 9, 24),
     (val% «verify_sub» "tau_keccak_g", 9, 24),
     (val% «verify_sub» "g_bus_mu", 20, 33), (val% «verify_sub» "g_zc_n", 9, 33),
-    (val% «verify_sub» "gmv", 20, 30), (val% «verify_sub» "size_sel", 0, 10)]
+    (val% «verify_sub» "gmv", 20, 30), (val% «verify_sub» "size_sel", 0, 10),
+    (val% «verify_sub» "s17#2", 0, 29)]
 
 /-- `verify_sub`'s products naming one of its values: `size_sel = gmv·size_sel~0`. -/
 def vsMuls : List ((ℕ × ℕ) × ℕ) := [((val% «verify_sub» "gmv", val% «verify_sub» "size_sel~0"), val% «verify_sub» "size_sel")]
@@ -38,7 +39,7 @@ def vsLes : List (ℕ × ℕ × ℕ) :=
 
 /-- `verify_sub`'s cursors in its stream `[stream]·[0, 8192)`, each with room for `208` words. -/
 def vsCurs : List ℕ :=
-  [val% «verify_sub» "cursor@2", val% «verify_sub» "cursor@3", val% «verify_sub» "cursor@4", val% «verify_sub» "cursor@5"]
+  [val% «verify_sub» "cursor@2", val% «verify_sub» "cursor@3", val% «verify_sub» "cursor@4"]
 
 /-- **An index as `verify_sub`'s value times `g^c`**: the value (a product of `vsMuls` naming it) and `c`. -/
 def vsBase : CIdx → Option (ℕ × ℕ)

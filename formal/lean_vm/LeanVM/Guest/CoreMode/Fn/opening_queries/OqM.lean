@@ -82,7 +82,7 @@ variable {r : Ref}
 /-- **The level's marks pass down**: from `level_queries` to `opening_queries`, from it to its loop and to
 `opening_first`, and from one iteration to the next. -/
 theorem oqM_step (hr : r.Ok) :
-    Res.KidStep coreProgram r.rdT B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (OqM r) := by
+    Res.KidStep coreProgram r.img.read B2C.H (honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) (OqM r) := by
   intro I hI fI σI bufsI kidsI hIt fnI hfI es vs hw hh i c J hci hJS hk _ _ hname hval hph hQI
     f σ bufs kids hJt p hp
   have hc : c ∈ calls es := List.mem_of_getElem? hci
@@ -95,9 +95,9 @@ theorem oqM_step (hr : r.Ok) :
   obtain ⟨fm, fl, hfm, hpm, hbm, hfl, hpl, htail⟩ := oqFns_all p hp
   obtain ⟨hs, hb01, hpd, -, hpd24⟩ := oqSide_all p hp
   -- the caller's body, in the program's relation, and a frame map naming its frame
-  obtain ⟨args, rets, hv⟩ := hr.instValidT hI hIt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   obtain ⟨hpI, hbK⟩ := Res.holds_of_valid Res.fs_pos hv hfI
-  have hbI : Stmt.HoldsList (coreProgram.Rel r.rdT) r.rdT σI fnI.body False (· = rets) :=
+  have hbI : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σI fnI.body False (· = rets) :=
     holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fnI.body id (fun _ h ↦ h) hbK
   obtain ⟨V, hU, -⟩ := Whir.frameMap_at hfI hpI hbI
   have hf6 : p.2.2.2.base = 1 → p.2.2.2.folds = 6 := fun hb1 ↦ by
@@ -133,7 +133,7 @@ theorem oqM_step (hr : r.Ok) :
       rw [h, Whir.gw_eq (lt_of_le_of_lt (Nat.sub_le _ _) (lt_of_le_of_lt hq11 (by decide)))]
     -- the callee's meaning: its counts and the level's marks
     obtain ⟨N, odd, hNo, hnG, hodd, hoddG, hcq, hcard, hUq⟩ := Whir.lq_marksAt hκ (le_trans (by decide) h23)
-      r.img rfl r.rdT_free r.rdT_rows (fun _ _ _ h ↦ h) he hfI hbI hrec hst
+      r.img rfl (fun _ _ _ h ↦ h) he hfI hbI hrec hst
     have hcount : oqCount odd e.2.2.1 N = odd + oqC p.2.2.2.base * N := by
       unfold oqCount oqC
       rw [← hbase]
@@ -180,7 +180,7 @@ theorem oqM_step (hr : r.Ok) :
       have hN : σ (.n oqN) = gen ^ N := by rw [p1, hσN]
       obtain ⟨j, hjN, -⟩ := hctr hN (by omega)
       -- the start `1`, and the links after the `odd` paths
-      suffices H : σ (.n oqX) = 1 ∧ LinkBefore r.rdT p.2.2.2.pd (σ (.n oqQueries))
+      suffices H : σ (.n oqX) = 1 ∧ LinkBefore r.img.read p.2.2.2.pd (σ (.n oqQueries))
           (σ (.n oqLinks) * σ (.n oqX) ^ oqC p.2.2.2.base) n odd by
         refine ⟨n, N, odd, 0, hNo, hNn, hN, by omega, by rw [H.1, pow_zero], hodd, by rw [p3, p4]; exact hMk, ?_⟩
         rw [Nat.mul_zero, Nat.add_zero]
@@ -194,7 +194,7 @@ theorem oqM_step (hr : r.Ok) :
         obtain ⟨-, -, -, h12, hl12, -, -, h15, -⟩ := hbK'
         have h12' : σI (.n 12) = word 0 0 := h12
         have h15' : σI (.n 15) = word 1 0 := h15
-        have hl12' : LoadHolds r.rdT (σI (.n 11)) 0 (σI (.n 12)) := hl12
+        have hl12' : LoadHolds r.img.read (σI (.n 11)) 0 (σI (.n 12)) := hl12
         rw [h12', word_zero] at hl12'
         rw [show oqMK p.2.2.2.oq = 15 by simp [oqMK, hb']] at p0
         rw [show oqMLoopLinks p.2.2.2.oq = 11 by simp [oqMLoopLinks, hb']] at p2
@@ -209,7 +209,7 @@ theorem oqM_step (hr : r.Ok) :
         have h15' : σI (.n 15) = word 0 0 := h15
         have h16' : σI (.n 16) = word 1 0 := h16
         have h17' : σI (.n 17) = σI (.n oqMOdd) + σI (.n 16) := h17
-        have hl15' : LoadHolds r.rdT (σI (.n 14)) 0 (σI (.n 15)) := hl15
+        have hl15' : LoadHolds r.img.read (σI (.n 14)) 0 (σI (.n 15)) := hl15
         rw [h15', word_zero] at hl15'
         rw [show oqMK p.2.2.2.oq = 22 by simp [oqMK, hb']] at p0
         rw [show oqMLoopLinks p.2.2.2.oq = 19 by simp [oqMLoopLinks, hb']] at p2
@@ -239,15 +239,15 @@ theorem oqM_step (hr : r.Ok) :
           rw [hb1] at htail
           obtain ⟨-, ff, hff, hpf, hbf⟩ := htail
           -- `opening_first`'s path at `links[0]`, its run at `links[1]`
-          obtain ⟨rounds, slot, -, -, hpath⟩ := oqFirst_sound hκ (L := r.img) rfl r.rdT_free r.rdT_rows hb1 (hf6 hb1)
+          obtain ⟨rounds, slot, -, -, hpath⟩ := oqFirst_sound hκ (L := r.img) rfl hb1 (hf6 hb1)
             hpd hpd24 hcd8 hn1 (by omega) hU
             l0All hff hpf hbf hfirst hnl hrecs hT
-          obtain ⟨sl, hsl, hrec, hbp⟩ := first_rec hκ (L := r.img) rfl r.rdT_free r.rdT_rows hd hn1 (by omega) hU
+          obtain ⟨sl, hsl, hrec, hbp⟩ := first_rec hκ (L := r.img) rfl hd hn1 (by omega) hU
             l0All hff hpf hbf hfirst hnl hrecs
-          have hL : LinkBefore r.rdT p.2.2.2.pd (σI (.n oqMQueries)) (σI (.n 14)) n 0 :=
+          have hL : LinkBefore r.img.read p.2.2.2.pd (σI (.n oqMQueries)) (σI (.n 14)) n 0 :=
             fun v hv ↦ .inl ⟨loadHolds_unique hv hl15', rfl⟩
           have hlk := link_paths (sh := p.2.2.2) hrecs hd (D := 1) Nat.one_pos
-            (W := fun _ ↦ oqFirstW p.2.2.2.oq level0RowFns r.rdT V
+            (W := fun _ ↦ oqFirstW p.2.2.2.oq level0RowFns r.img.read V
               (V p.2.2.1 (oqFirstArgs σI) []))
             (fun m hm ↦ by obtain rfl : m = 0 := (by omega); exact ⟨rounds, slot, hpath⟩) hL hsl hrec hbp
           have hx1 : σ (.n oqX) = 1 := by rw [p0, h22', word_one]
@@ -269,7 +269,7 @@ theorem oqM_step (hr : r.Ok) :
       have hnextP : ∀ {A : List Stmt} {g : ℕ}, fnI.body = A ++ oqNextT g p.2.1 → FlatC A →
           (∀ f args rets, Stmt.call f args rets ∈ A → f ≠ p.2.1) →
           (∀ x fs args rets, Stmt.dispatch x fs args rets ∈ A → fs.all (· != p.2.1) = true) →
-          (∀ a, a ∈ oqGuardA g → a ∈ A) → BlockOkC (coreProgram.Rel r.rdT) r.rdT σI A →
+          (∀ a, a ∈ oqGuardA g → a ∈ A) → BlockOkC (coreProgram.Rel r.img.read) r.img.read σI A →
           σ (.n oqX) = σI (.n oqX) * gen ∧ σ (.n oqN) = σI (.n oqN) ∧ σ (.n oqLinks) = σI (.n oqLinks) ∧
             σ (.n oqQueries) = σI (.n oqQueries) ∧ σ (.n oqNLast) = σI (.n oqNLast) := by
         intro A g hbl hF hnc hnd hsub hA
@@ -284,7 +284,7 @@ theorem oqM_step (hr : r.Ok) :
       -- the counter `x·g`, below the bound
       suffices H : σ (.n oqX) = σI (.n oqX) * gen ∧ σ (.n oqN) = σI (.n oqN) ∧
           σ (.n oqQueries) = σI (.n oqQueries) ∧ σ (.n oqNLast) = σI (.n oqNLast) ∧
-          LinkBefore r.rdT p.2.2.2.pd (σ (.n oqQueries)) (σ (.n oqLinks) * σ (.n oqX) ^ oqC p.2.2.2.base) n
+          LinkBefore r.img.read p.2.2.2.pd (σ (.n oqQueries)) (σ (.n oqLinks) * σ (.n oqX) ^ oqC p.2.2.2.base) n
             (odd + oqC p.2.2.2.base * iI + oqC p.2.2.2.base) by
         obtain ⟨p0, p1, p3, p4, hlk⟩ := H
         have hx : σ (.n oqX) = gen ^ (iI + 1) := by rw [p0, hσx, pow_succ]
@@ -296,10 +296,10 @@ theorem oqM_step (hr : r.Ok) :
         exact hlk
       rcases hb01 with hb0 | hb1
       · rw [hb0] at htail
-        have hbl : fnI.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) true) p.2.1 :=
+        have hbl : fnI.body = oqLoop0A p.2.2.2.oq ++ oqNextT (oqEnd p.2.2.2.oq (oqA0 p.2.2.2.oq) false) p.2.1 :=
           htail
         have hF := oqLoop0A_flat p.2.2.2.oq
-        have hA : BlockOkC (coreProgram.Rel r.rdT) r.rdT σI (oqLoop0A p.2.2.2.oq) := by
+        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop0A p.2.2.2.oq) := by
           have h := hbI
           rw [hbl, holdsList_append, holdsList_flatC (flatC_of_flat hF)] at h
           exact h.1
@@ -308,12 +308,12 @@ theorem oqM_step (hr : r.Ok) :
           (fun x fs a r h ↦ by rcases hF _ h with ⟨_, h'⟩ | ⟨_, _, h', _⟩ <;> cases h')
           (fun a h ↦ by unfold oqLoop0A; exact List.mem_append_right _ h) hA
         have hc1 : oqC p.2.2.2.base = 1 := by rw [hb0]; rfl
-        obtain ⟨rounds, slot, -, -, hpath⟩ := oqIter0_sound hκ (L := r.img) rfl r.rdT_free r.rdT_rows hs hb0 hpd hpd24
+        obtain ⟨rounds, slot, -, -, hpath⟩ := oqIter0_sound hκ (L := r.img) rfl hs hb0 hpd hpd24
           hcd8 hn1 (by omega)
           (hA.blockOk hF) hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX)) (k := 0) (by rw [pow_zero, mul_one])
         obtain ⟨sl, hsl, hrec, hbp⟩ := iter0_rec hκ (L := r.img) rfl hd hn1 (by omega) (hA.blockOk hF) hnl hrecs
         rw [hc1, pow_one] at hL
-        have hlk := link_paths (sh := p.2.2.2) hrecs hd (D := 1) Nat.one_pos (W := fun _ ↦ oqQueryW p.2.2.2.oq r.rdT σI)
+        have hlk := link_paths (sh := p.2.2.2) hrecs hd (D := 1) Nat.one_pos (W := fun _ ↦ oqQueryW p.2.2.2.oq r.img.read σI)
           (fun m hm ↦ by obtain rfl : m = 0 := (by omega); exact ⟨rounds, slot, hpath⟩) hL hsl hrec hbp
         refine ⟨p0, p1, p3, p4, ?_⟩
         rw [hc1, p3, p2, p0, pow_one, ← mul_assoc, ← pow_one gen]
@@ -323,7 +323,7 @@ theorem oqM_step (hr : r.Ok) :
         have hbl : fnI.body = oqLoop1A p.2.2.2.oq level0RowsFns ++
             oqNextT (oqEnd p.2.2.2.oq (oqAbt p.2.2.2.oq) false) p.2.1 := htail
         have hF := oqLoop1A_flatC p.2.2.2.oq level0RowsFns
-        have hA : BlockOkC (coreProgram.Rel r.rdT) r.rdT σI (oqLoop1A p.2.2.2.oq level0RowsFns) := by
+        have hA : BlockOkC (coreProgram.Rel r.img.read) r.img.read σI (oqLoop1A p.2.2.2.oq level0RowsFns) := by
           have h := hbI
           rw [hbl, holdsList_append, holdsList_flatC hF] at h
           exact h.1
@@ -331,17 +331,17 @@ theorem oqM_step (hr : r.Ok) :
           (fun x fs a r h ↦ by rw [(loop1A_calls _ _).2 x fs a r h]; exact level0Rows_ne p hp)
           (fun a h ↦ by unfold oqLoop1A; exact List.mem_append_right _ h) hA
         have hc2 : oqC p.2.2.2.base = 2 := by rw [hb1]; rfl
-        obtain ⟨⟨r0, s0, -, -, h0⟩, ⟨r1, s1, -, -, h1⟩⟩ := oqIter1_sound hκ (L := r.img) rfl r.rdT_free r.rdT_rows hb1
+        obtain ⟨⟨r0, s0, -, -, h0⟩, ⟨r1, s1, -, -, h1⟩⟩ := oqIter1_sound hκ (L := r.img) rfl hb1
           (hf6 hb1) hpd hpd24 hcd8 hn1
           (by omega) hU l0All hA hnl hrecs hT (lk := σI (.n oqLinks) * σI (.n oqX) * σI (.n oqX)) (k := 0)
           (by rw [pow_zero, mul_one])
-        obtain ⟨sl, hsl, hrec, hbp⟩ := iter1_rec hκ (L := r.img) rfl r.rdT_free r.rdT_rows hd hn1 (by omega) hU l0All
+        obtain ⟨sl, hsl, hrec, hbp⟩ := iter1_rec hκ (L := r.img) rfl hd hn1 (by omega) hU l0All
           hA hnl hrecs
         rw [hc2, pow_two, ← mul_assoc] at hL
         have hlk := link_paths (sh := p.2.2.2) hrecs hd (D := 2) (by decide)
-          (W := fun m ↦ (oqIterOf p.2.2.2.oq level0RowsFns r.rdT V σI).getD m default)
+          (W := fun m ↦ (oqIterOf p.2.2.2.oq level0RowsFns r.img.read V σI).getD m default)
           (fun m hm ↦ by interval_cases m; exacts [⟨r0, s0, h0⟩, ⟨r1, s1, h1⟩]) hL hsl
-          (by show LoadHolds _ _ _ (eOfNat ((oqIterOf p.2.2.2.oq level0RowsFns r.rdT V σI).getD 1 default).1)
+          (by show LoadHolds _ _ _ (eOfNat ((oqIterOf p.2.2.2.oq level0RowsFns r.img.read V σI).getD 1 default).1)
               rw [oqIterOf_fst1 hb1]; exact hrec) hbp
         refine ⟨p0, p1, p3, p4, ?_⟩
         rw [hc2, p3, p2, p0, show σI (.n oqLinks) * (σI (.n oqX) * gen) ^ 2 =
@@ -398,12 +398,12 @@ theorem oqM_step (hr : r.Ok) :
     rw [hc2] at hcard
     have hd : p.2.2.2.pd + cd ≤ 64 := by omega
     -- its own path, at its links' first cell, at its frame
-    obtain ⟨argsJ, retsJ, hvJ⟩ := hr.instValidT hJS hJt
+    obtain ⟨argsJ, retsJ, hvJ⟩ := hr.instValid hJS hJt
     obtain ⟨hpJ, hbKJ⟩ := Res.holds_of_valid Res.fs_pos hvJ hff
-    have hbJ : Stmt.HoldsList (coreProgram.Rel r.rdT) r.rdT σ fn.body False (· = retsJ) :=
+    have hbJ : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σ fn.body False (· = retsJ) :=
       holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fn.body id (fun _ h ↦ h) hbKJ
     obtain ⟨V', hU', hV'⟩ := Whir.frameMap_at hff hpJ hbJ
-    have hcJ : coreProgram.Rel r.rdT p.2.2.1 argsJ retsJ := (rel_iff_sem hff _ _).mpr ⟨σ, hpJ, hbJ⟩
+    have hcJ : coreProgram.Rel r.img.read p.2.2.1 argsJ retsJ := (rel_iff_sem hff _ _).mpr ⟨σ, hpJ, hbJ⟩
     have hretJ : retsJ = [] := by
       have h := hbJ
       rw [hbf, oqFirstT_eq, holdsList_append, holdsList_flatC (oqFirstA_flatC _ _)] at h
@@ -413,28 +413,28 @@ theorem oqM_step (hr : r.Ok) :
     have hargsJ : argsJ = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7)] := by
       rw [← hpJ, hpf]; rfl
     subst hretJ hargsJ
-    obtain ⟨rounds, slJ, -, -, hpathJ⟩ := oqFirst_sound hκ (L := r.img) rfl r.rdT_free r.rdT_rows hb1 (hf6 hb1) hpd
+    obtain ⟨rounds, slJ, -, -, hpathJ⟩ := oqFirst_sound hκ (L := r.img) rfl hb1 (hf6 hb1) hpd
       hpd24 hcd8 hn1 (by omega) hU' l0All
       hff hpf hbf hcJ (by rw [p6]; exact hnl) (by rw [p3]; exact hrecs) (by rw [p5]; exact hT)
     rw [hV'] at hpathJ
     obtain ⟨hoJ, -, pJ, -, hpJ1, hrunJ, -, -⟩ := hpathJ
-    have hwJ : (oqFirstW p.2.2.2.oq level0RowFns r.rdT V' σ).1 = recPos r.rdT (σ (.n 13)) := rfl
-    have hposs : posOf r.rdT (σI (.n oqMQueries)) s = recPos r.rdT (σ (.n 13)) := by
+    have hwJ : (oqFirstW p.2.2.2.oq level0RowFns r.img.read V' σ).1 = recPos r.img.read (σ (.n 13)) := rfl
+    have hposs : posOf r.img.read (σI (.n oqMQueries)) s = recPos r.img.read (σ (.n 13)) := by
       unfold CoreMode.posOf; rw [hs13]
-    have hslJ : posOf r.rdT (σI (.n oqMQueries)) slJ = recPos r.rdT (σ (.n 13)) := by
+    have hslJ : posOf r.img.read (σI (.n oqMQueries)) slJ = recPos r.img.read (σ (.n 13)) := by
       rw [← hwJ]
       exact recPos_of_load (lt_of_lt_of_le hoJ.2.1 (Nat.pow_le_pow_right (by norm_num) hd))
         ((loadHolds_mul_gen_pow _ _ _ _ _).mpr (by rw [Nat.add_zero, ← p3]; exact hoJ.2.2.1))
-    have hmJ : Mk r.rdT (σI (.n oqMQueries)) slJ := by rw [← p3]; exact hoJ.2.2.2.1
+    have hmJ : Mk r.img.read (σI (.n oqMQueries)) slJ := by rw [← p3]; exact hoJ.2.2.2.1
     rw [hposs]
     by_contra hlt
     rw [not_le] at hlt
     -- two marked at or below its position
-    have c1 := cnt_succ hoJ.1 hmJ (a := posOf r.rdT (σI (.n oqMQueries)) j) (by rw [hslJ]; exact hlt)
+    have c1 := cnt_succ hoJ.1 hmJ (a := posOf r.img.read (σI (.n oqMQueries)) j) (by rw [hslJ]; exact hlt)
     have c0 := one_le_cnt hj hmj
     rw [hslJ] at c1
-    have hle := Finset.card_filter_le (marked r.rdT (σI (.n oqMQueries)) n)
-      fun j' ↦ posOf r.rdT (σI (.n oqMQueries)) j' ≤ recPos r.rdT (σ (.n 13))
+    have hle := Finset.card_filter_le (marked r.img.read (σI (.n oqMQueries)) n)
+      fun j' ↦ posOf r.img.read (σI (.n oqMQueries)) j' ≤ recPos r.img.read (σ (.n 13))
     rcases Nat.eq_zero_or_pos N with rfl | hN0
     · omega
     -- the loop's `2N` paths above it
@@ -444,27 +444,27 @@ theorem oqM_step (hr : r.Ok) :
       have := (gen_pow_eq_one_iff hNo).mp (e_add_eq_zero_iff.mp h0).symm
       omega)
     rw [h22', word_one, hσN] at hcallL
-    obtain ⟨sl, hsl, hinc, -, -, hlow⟩ := oq_sub hκ r.img rfl r.rdT_free r.rdT_rows hp hU (i := 0) hN0 hNo
+    obtain ⟨sl, hsl, hinc, -, -, hlow⟩ := oq_sub hκ r.img rfl hp hU (i := 0) hN0 hNo
       (by rw [pow_zero]; exact hcallL) hq0
-    have hrunL : recPos r.rdT (σ (.n 13)) < posOf r.rdT (σI (.n oqMQueries)) (sl 0) := by
+    have hrunL : recPos r.img.read (σ (.n 13)) < posOf r.img.read (σI (.n oqMQueries)) (sl 0) := by
       refine hlow pJ ?_ _ hoJ.2.1 hrunJ
       rw [pow_zero, one_pow, mul_one, h19', hMg, ← pow_one gen, loadHolds_mul_gen_pow, Nat.add_zero, ← p4]
       exact hpJ1
     rw [hc2, Nat.sub_zero] at hsl hinc
-    have hch := chain_count (D := 2 * N) (k := ((marked r.rdT (σI (.n oqMQueries)) n).filter
-        fun j' ↦ posOf r.rdT (σI (.n oqMQueries)) j' ≤ recPos r.rdT (σ (.n 13))).card)
-      (W := fun m ↦ (posOf r.rdT (σI (.n oqMQueries)) (sl m), [], []))
+    have hch := chain_count (D := 2 * N) (k := ((marked r.img.read (σI (.n oqMQueries)) n).filter
+        fun j' ↦ posOf r.img.read (σI (.n oqMQueries)) j' ≤ recPos r.img.read (σ (.n 13))).card)
+      (W := fun m ↦ (posOf r.img.read (σI (.n oqMQueries)) (sl m), [], []))
       (fun m hm ↦ ⟨(hsl m hm).1, (hsl m hm).2, rfl⟩) (fun m m' h h' ↦ hinc m m' h h')
       (fun _ ↦ cnt_succ (hsl 0 (by omega)).1 (hsl 0 (by omega)).2 hrunL) (2 * N - 1) (by omega)
-    have hle' := Finset.card_filter_le (marked r.rdT (σI (.n oqMQueries)) n)
-      fun j' ↦ posOf r.rdT (σI (.n oqMQueries)) j' ≤ posOf r.rdT (σI (.n oqMQueries)) (sl (2 * N - 1))
+    have hle' := Finset.card_filter_le (marked r.img.read (σI (.n oqMQueries)) n)
+      fun j' ↦ posOf r.img.read (σI (.n oqMQueries)) j' ≤ posOf r.img.read (σI (.n oqMQueries)) (sl (2 * N - 1))
     simp only at hch
     omega
 
 /-- **The level's marks at every honest instance of an opening function.** -/
 theorem oqM_all (hr : r.Ok) :
     ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, OqM r J := by
-  refine hr.instsAllT (oqM_step hr) fun J hroot f σ bufs kids hJt p hp ↦ ?_
+  refine insts_all hr (oqM_step hr) fun J hroot f σ bufs kids hJt p hp ↦ ?_
   have hm := hroot _ _ _ _ hJt
   obtain ⟨h1, h2, h3⟩ := oq_ne_main p hp
   refine ⟨fun hf ↦ absurd (hf ▸ hm) h1, fun hf ↦ absurd (hf ▸ hm) h2, fun hf hb ↦ absurd (hf ▸ hm) (h3 hb)⟩
