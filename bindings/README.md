@@ -60,7 +60,7 @@ Where this repository does the final link (`liblean_pq_native.so`, the Python wh
 
 On Linux `x86_64`, the build script of `python`, and that of `node` for glibc targets, also link with `-Wl,-z,separate-code` and `-Wl,-e,0`. They give the library entry address 0 on a read-only page: the checker rejects a library whose entry address lies on an executable page, because such a file may run without a dynamic loader. `LEAN_PQ_LINK_RELAX=allow` does not leave these two flags out, so the linker must accept them. Zig's rejects `-z separate-code`.
 
-The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 22320 on `x86_64` and 22208 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
+The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 17168 on `x86_64` and 17232 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
 
 Where your build does the final link, it must keep the instructions:
 

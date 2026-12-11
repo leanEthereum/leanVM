@@ -63,8 +63,7 @@ def oqWalkR (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0
     ((List.range (oqNpw s)).map fun i ↦
       Stmt.match_ (.n (oqW s A + i)) ((List.range 64).map (oqArmT s A (oqAt A ld) pad d0 pr i))) ⧺
     [.atom (.const (.n (oqTi s (oqAt A ld) pad)) (word (2 ^ 63) 0)),
-      .match_ tie ((List.range (s.pd + 2)).map
-        (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
+      .match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
 
 theorem oqWalkT_eq (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0 pr A : ℕ)
     (pad : Bool) :
@@ -200,11 +199,7 @@ theorem At.step (hat : W.At σ pad A At d0 pr prevV) (hsl : W.w.2.2.length = W.s
   obtain ⟨m0, m1⟩ := hat.node (l := l + 1) hl
   rw [halfOf_zero] at n0 s0 m0
   rw [halfOf_one] at n1 s1 m1
-  have z0 : σ (.n (pr + 1)) = word 0 0 := hat.zeros 0 (by omega)
-  have z1 : σ (.n (pr + 2)) = word 0 0 := hat.zeros 1 (by omega)
-  have z2 : σ (.n (pr + 3)) = word 0 0 := hat.zeros 2 (by omega)
-  have z3 : σ (.n (pr + 4)) = word 0 0 := hat.zeros 3 (by omega)
-  have hc' : σ (.n c) = word 9223372036854775808 0 := hc
+  have hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0 := fun i hi ↦ by rw [hat.zeros i hi, word_zero]
   have hnext : qwNode W.w (l + 1) =
       if W.w.1 / 2 ^ l % 2 = 0 then hashPair (qwNode W.w l) (W.w.2.2.getD l default)
       else hashPair (W.w.2.2.getD l default) (qwNode W.w l) :=
@@ -215,24 +210,18 @@ theorem At.step (hat : W.At σ pad A At d0 pr prevV) (hsl : W.w.2.2.length = W.s
       rw [Nat.testBit_eq_decide_div_mod_eq] at this
       have := of_decide_eq_false this
       omega
-    simp only [Bool.false_eq_true, ↓reduceIte]
-    refine (Ref.keccak_pair_iff (by
-      simp only [List.cons_append, List.nil_append, List.map_cons, List.map_nil, n0, n1, s0, s1,
-        hat.pad1, z0, z1, z2, z3, hc']
-      rfl)).mpr ?_
-    simp only [m0, m1, hnext, ite_pos' hb]
+    simp only [Bool.false_eq_true, ↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append]
+    refine (oqPair_holds_iff hat.pad1 hz hc).mpr ?_
+    rw [n0, n1, s0, s1, m0, m1, hnext, ite_pos' hb]
     exact Whir.hashesPair_of _ _
   · have hb : ¬ W.w.1 / 2 ^ l % 2 = 0 := by
       have := hbit.symm
       rw [Nat.testBit_eq_decide_div_mod_eq] at this
       have := of_decide_eq_true this
       omega
-    simp only [↓reduceIte]
-    refine (Ref.keccak_pair_iff (by
-      simp only [List.cons_append, List.nil_append, List.map_cons, List.map_nil, n0, n1, s0, s1,
-        hat.pad1, z0, z1, z2, z3, hc']
-      rfl)).mpr ?_
-    simp only [m0, m1, hnext, ite_neg' hb]
+    simp only [↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append]
+    refine (oqPair_holds_iff hat.pad1 hz hc).mpr ?_
+    rw [n0, n1, s0, s1, m0, m1, hnext, ite_neg' hb]
     exact Whir.hashesPair_of _ _
 
 /-- **The arm the position's window names**: its six levels, the node reached copied. -/
@@ -279,13 +268,13 @@ def WalkQ (Q : E → ℕ → Prop) (W : WV) (link query : E) (lo : ℕ) : Prop :
     (2 ≤ W.tie → ∀ n < 64, ∀ b < 6, Q (W.tabs * gen ^ n) (splitTab + 64 * b) ∧
       Q (W.tabs * gen ^ n) (splitTab + splitTabLen + 64 * b))
 
-theorem At.tieK (hat : W.At σ pad A At d0 pr prevV) {k : ℕ} (hk : k < 17) :
+theorem At.tieK (hat : W.At σ pad A At d0 pr prevV) {k : ℕ} (hk : 1 ≤ k ∧ k < 17) :
     σ (.n (oqTi W.s At pad + k)) =
-      [word (2 ^ 63) 0, word 0 0, W.flags * W.idx, word 1 0, W.cap * W.idx,
+      [word 0 0, W.flags * W.idx, word 1 0, W.cap * W.idx,
         W.cap * W.idx * W.idx, W.idx, oqGInv, W.idx * oqGInv, gen ^ (W.pw.1 / 2 ^ W.s.pd),
         gen ^ (W.P - 1 - W.pw.1 / 2 ^ W.s.pd), W.u1, W.u2, W.flags * W.idx, word 1 0,
-        W.cap * W.idx, W.cap * W.idx * W.idx].getD k 0 := by
-  rw [hat.tiev (by omega), valTie, ite_pos' hk]
+        W.cap * W.idx, W.cap * W.idx * W.idx].getD (k - 1) 0 := by
+  rw [hat.tiev ⟨hk.1, by omega⟩, valTie, ite_pos' hk.2]
 
 theorem At.tieT (hat : W.At σ pad A At d0 pr prevV) {t c : ℕ} (ht : t < W.s.pd) (hc : c < 4) :
     σ (.n (oqTi W.s At pad + 17 + 4 * t + c)) =
@@ -553,9 +542,9 @@ theorem At.walk_block {ld : Bool} (hat : W.At σ pad A (oqAt A ld) d0 pr prevV)
     · rw [List.getD_eq_getElem _ _ (by simpa using win_lt hi), List.getElem_map,
         List.getElem_range]
       exact hat.arm hpd hsl hi
-  · -- the tie's dispatch
-    refine blockOkQ_cons.mpr ⟨atomOkQ_of_quiet (hat.tieK (k := 0) (by omega)) rfl,
-      blockOkQ_cons.mpr ⟨⟨W.tie, by simpa using htl, by omega, ?_, ?_⟩, blockOkQ_nil⟩⟩
+  · -- the tie's constant and dispatch
+    refine blockOkQ_cons.mpr ⟨atomOkQ_of_quiet hat.tic rfl, blockOkQ_cons.mpr
+      ⟨⟨W.tie, by simpa using htl, by omega, ?_, ?_⟩, blockOkQ_nil⟩⟩
     · rw [htie, gen_pow_eq_ofK]
     · rw [List.getD_eq_getElem _ _ (by simpa using htl), List.getElem_map, List.getElem_range]
       exact hat.tieArm hpd htabs hcap hflags hq hself hT hQ

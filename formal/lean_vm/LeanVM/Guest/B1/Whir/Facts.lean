@@ -127,7 +127,7 @@ theorem lrp_fn : FnIs levelRepeatsName (osParams 3) (lrpBody lrpLoop) ∧
   lrpTable_ok (levelRepeatsName, lrpLoop) (by decide)
 
 theorem lpOk_fn {lv : OsLv} (h : LpOk lv) :
-    FnIs (osPositionsName lv) (osParams 9)
+    FnIs (osPositionsName lv) (osParams 5)
         (lpBody lv.depth lv.capDepth (lpLoopOf (osPositionsName lv))) ∧
       FnIs (lpLoopOf (osPositionsName lv)) (osParams 5)
         (lpLoopBody lv.depth lv.capDepth (lpLoopOf (osPositionsName lv))) := by
@@ -154,7 +154,7 @@ theorem lrOk_fn {lv : OsLv} (h : LrOk lv) :
 /-- A non-final level's facts, checked. -/
 def MidOk (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv' : OsLv) : Prop :=
   lvl ≠ c.yrLevel ∧ level.fold = lv.folds ∧ logN - (lv.foldsOff + lv.folds) = lv.logCols ∧
-  1 ≤ lv.logCols ∧ lv.depth = lv.logCols + level.logInvRate ∧ level.queries = lv.queries ∧
+  2 ≤ lv.logCols ∧ lv.depth = lv.logCols + level.logInvRate ∧ level.queries = lv.queries ∧
   0 < lv.queries ∧ lv.queries < u128Bound ∧ 1 ≤ 128 / lv.depth ∧
   lv.squeezes = sqCount (128 / lv.depth) lv.queries ∧
   digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth ∧

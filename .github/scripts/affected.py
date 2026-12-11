@@ -71,6 +71,8 @@ RULES = [
     (r"formal/(?P<project>[^/]+)/.*", NONE, "project"),
     # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    # `lean_sig_asm`'s empirical check runs the proved verifier on them.
+    (r"crates/lean_sphincs/tests/lean_sphincs/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
     (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.

@@ -21,11 +21,15 @@ on:
       - formal/elf/lake-manifest.json
       - formal/elf/lean-toolchain
       - formal/elf/Elf/**
+      - formal/elf/RustcIngest/**
       - formal/lean_sig_asm/lakefile.toml
       - formal/lean_sig_asm/lake-manifest.json
       - formal/lean_sig_asm/lean-toolchain
       - formal/lean_sig_asm/SphincsAsm/Statement/**
+      - formal/lean_sig_asm/Native/**
       - formal/lean_sig_asm/NativeRustc*/Code/**
+      - formal/lean_sig_asm/NativeRustc*/Rodata/**
+      - formal/lean_sig_asm/NativeRustc*/Wrapper/Code/**
       - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
       - formal/lean_sig_asm/run/assert-proved-entry.sh
       - formal/lean_sig_asm/run/capture_live_snapshot.py
@@ -47,11 +51,15 @@ on:
       - formal/elf/lake-manifest.json
       - formal/elf/lean-toolchain
       - formal/elf/Elf/**
+      - formal/elf/RustcIngest/**
       - formal/lean_sig_asm/lakefile.toml
       - formal/lean_sig_asm/lake-manifest.json
       - formal/lean_sig_asm/lean-toolchain
       - formal/lean_sig_asm/SphincsAsm/Statement/**
+      - formal/lean_sig_asm/Native/**
       - formal/lean_sig_asm/NativeRustc*/Code/**
+      - formal/lean_sig_asm/NativeRustc*/Rodata/**
+      - formal/lean_sig_asm/NativeRustc*/Wrapper/Code/**
       - formal/lean_sig_asm/cli/CheckLinkedElf*.lean
       - formal/lean_sig_asm/run/assert-proved-entry.sh
       - formal/lean_sig_asm/run/capture_live_snapshot.py
@@ -205,12 +213,12 @@ jobs:
           class Buffer(ctypes.Structure):
               _fields_ = [("data", ctypes.POINTER(ctypes.c_uint8)), ("len", ctypes.c_size_t)]
           key, public_key, signature = ctypes.c_void_p(), Buffer(), Buffer()
-          message = bytes([0x42]) * 32
+          message = bytes([0x42]) * 36
           assert lib.lpq_sphincs_secret_key_from_seed(bytes(32), 32, ctypes.byref(key)) == 0
           assert lib.lpq_sphincs_secret_key_public_key(key, ctypes.byref(public_key)) == 0
-          assert lib.lpq_sphincs_secret_key_sign(key, message, 32, ctypes.byref(signature)) == 0
-          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, message, 32, signature.data, signature.len) == 0
-          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, bytes(32), 32, signature.data, signature.len) == 1
+          assert lib.lpq_sphincs_secret_key_sign(key, message, 36, ctypes.byref(signature)) == 0
+          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, message, 36, signature.data, signature.len) == 0
+          assert lib.lpq_sphincs_verify(public_key.data, public_key.len, bytes(36), 36, signature.data, signature.len) == 1
           EOF
           so="$PWD/target/release/liblean_pq_native.so"
           "$ASSERT_PROVED_ENTRY" "$so" -- python3 "$RUNNER_TEMP/native-smoke.py" "$so"
@@ -301,7 +309,7 @@ jobs:
           so=$(.venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
           chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" --wrappers bool "$so"
-          "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(32); l.sphincs_verify(k.public_key, m, k.sign(m))'
+          "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(36); l.sphincs_verify(k.public_key, m, k.sign(m))'
         working-directory: bindings/python
 
       - name: Check type stubs match runtime
@@ -515,7 +523,7 @@ jobs:
             const lpq = require("./index.js")
             ;(async () => {
               const key = await lpq.sphincsSecretKeyFromSeed(Buffer.alloc(32))
-              const message = Buffer.alloc(32)
+              const message = Buffer.alloc(36)
               lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
             })().catch((error) => { console.error(error); process.exit(1) })'
         working-directory: bindings/node

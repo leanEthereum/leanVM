@@ -345,7 +345,7 @@ jobs:
             artifact: wheels-musllinux-aarch64
             container: python-alpine
     env:
-      SMOKE: import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(32); l.sphincs_verify(k.public_key, m, k.sign(m))
+      SMOKE: import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(36); l.sphincs_verify(k.public_key, m, k.sign(m))
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -1108,7 +1108,7 @@ jobs:
               const lpq = require(process.argv[1])
               ;(async () => {
                 const key = await lpq.sphincsSecretKeyFromSeed(Buffer.alloc(32))
-                const message = Buffer.alloc(32)
+                const message = Buffer.alloc(36)
                 lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
               })().catch((error) => { console.error(error); process.exit(1) })' "$addon"
           fi

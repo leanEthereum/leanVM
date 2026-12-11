@@ -16,7 +16,9 @@ public import LeanVM.Protocol.EndToEnd.Complete.BusTables
 import LeanVM.ToMathlib.Finset
 import LeanVM.ToMathlib.List
 import LeanVM.Protocol.EndToEnd.Complete.Flushes
+import LeanVM.Protocol.EndToEnd.Complete.FlushesCount
 import LeanVM.Protocol.EndToEnd.Front.LayoutArith
+import LeanVM.Protocol.EndToEnd.Front.TableFidLeanIsaBus
 
 /-!
 # The bus phase
@@ -30,8 +32,8 @@ the grind for the push tree's depth, then receives the fingerprint: sixteen slot
 **The leaves.** Each side of the bus is a grand product over the cube of `2^D` leaves, `D` the
 push side's depth (`busDepth`), every block placed where `bus_layout` places it (`stackLeaves`):
 
-* push and pull: the framework blocks (`stateTab`, `memTab`, `bcTab`: `β` plus the fingerprint of
-  the boundary tuple of each row) and one block per flush of every table (`tableTab`: `β` plus the
+* push and pull: the framework blocks (`stateTab`, `memTab`, `bcTab`: `β` plus the
+  fingerprint of the boundary tuple of each row) and one block per flush of every table (`tableTab`: `β` plus the
   fingerprint of the flushed tuple of each executed row, `blockVal`, and `1` on a padding row);
 * count: one block per count column of every table, its executed cells, `1` on a padding row.
 
@@ -172,8 +174,8 @@ theorem prod_split (tabs : ℕ → List E) (m : ℕ) :
       (tabs 0).prod * (tabs 1).prod * (tabs 2).prod *
         ((List.range m).map fun i ↦ (tabs (3 + i)).prod).prod := by
   rw [List.range_add, List.map_append, List.prod_append, List.map_map]
-  simp only [show List.range 3 = [0, 1, 2] from rfl, List.map_cons, List.map_nil, List.prod_cons,
-    List.prod_nil, mul_one, Function.comp_def, mul_assoc]
+  simp only [show List.range 3 = [0, 1, 2] from rfl, List.map_cons, List.map_nil,
+    List.prod_cons, List.prod_nil, mul_one, Function.comp_def, mul_assoc]
 
 /-- **The push leaves' product** is the push tuples' fingerprint product. -/
 theorem prod_pushLeaves (alphas : List E) (hw : alphas.length = 16) (beta : E) :
@@ -252,15 +254,14 @@ theorem paddingWeight_eq_sum (z : List E) (n : ℕ) (hn : n ≤ 2 ^ z.length) :
     simp
   rw [h1, h2, multilinearEval_range _ _ _ rfl]
 
-/-- A padding row of an honest stack reads, column by column, as the verifier's padding row. -/
-theorem rowVal_padding (hP : (inst prog s).PaddingHonest q) (t : Fin 6) (x : Fin (2 ^ s.τ t))
-    (hx : s.rows t ≤ x.val) :
-    rowVal prog s q t x = fun i ↦ (tables.getD t default).padding.getD i 0 := by
+/-- The verifier's padding row of table `t` is the instance's, read by index. -/
+theorem padding_rowFn (t : Fin 6) :
+    (fun i ↦ (tables.getD t default).padding.getD i 0) =
+      rowFn ((inst prog s).padRow (opIdx t)) := by
   funext i
-  rw [rowVal, padding_eq_map_ofK]
+  rw [padding_eq_map_ofK, rowFn]
   split_ifs with hi
-  · rw [hP (opIdx t) x hx]
-    show ofK (padRow (opIdx t) ⟨i, hi⟩) = _
+  · show _ = ofK (padRow (opIdx t) ⟨i, hi⟩)
     simp only [padRow, opIdx, show 3 ≤ t.val + 3 by omega, ↓reduceIte, Nat.add_sub_cancel,
       List.getD_eq_getElem?_getD, List.getElem?_map]
     have h0 : ofK (0 : K) = 0 := map_zero (algebraMap K E)
@@ -268,13 +269,111 @@ theorem rowVal_padding (hP : (inst prog s).PaddingHonest q) (t : Fin 6) (x : Fin
   · have hl : ((padRowK (tables.getD t default)).map ofK).length = width (opIdx t) := by
       rw [List.length_map, padRowK_length]
       exact columns_length t
+    have hw : (inst prog s).width (opIdx t) = width (opIdx t) := rfl
     rw [List.getD_eq_default _ _ (by omega)]
+
+/-- The coordinates `coords` read the same on table `t`'s padding rows as on the verifier's
+padding row. -/
+def CoordsPad (t : Fin 6) (coords : List Form) : Prop :=
+  ∀ x : Fin (2 ^ s.τ t), s.rows t ≤ x.val → ∀ c ∈ coords,
+    c.evaluate (rowVal prog s q t x) = c.evaluate ((tables.getD t default).padding.getD · 0)
+
+/-- A block whose coordinates read the same on a padding row has the same fingerprint there. -/
+theorem blockVal_pad (t : Fin 6) (b : BusBlock) (hb : CoordsPad prog s q t b.coordinates)
+    (x : Fin (2 ^ s.τ t)) (hx : s.rows t ≤ x.val) (β : E) (w : List E) :
+    blockVal β w b (rowVal prog s q t x) =
+      blockVal β w b ((tables.getD t default).padding.getD · 0) := by
+  unfold blockVal
+  refine congrArg (β + ·) (congrArg List.sum (List.map_congr_left fun cs hcs ↦ ?_))
+  rw [hb x hx cs.1 (List.fst_mem_of_mem_zipIdx hcs)]
+
+/-- **A flush reads the same on an honest padding row** as on the verifier's padding row: the
+instance's flushes agree there (`PaddingHonest`), and the verifier's are the instance's
+(`refFlush_eval`). -/
+theorem coordsPad_flush (hP : (inst prog s).PaddingHonest q) (t : Fin 6) (side : Side)
+    (coords : List Form) (hc : coords ∈ refSide t side) : CoordsPad prog s q t coords := by
+  intro x hx f hf
+  have hl := (hP (opIdx t) x hx).2.2
+  have heq : ((refSide t side).map fun coords ↦ (List.range 16).map fun k ↦
+        (coords.getD k {}).evaluate (rowFn ((inst prog s).row q (opIdx t) x))) =
+      (refSide t side).map fun coords ↦ (List.range 16).map fun k ↦
+        (coords.getD k {}).evaluate (rowFn ((inst prog s).padRow (opIdx t))) := by
+    refine (refFlush_eval t side ((inst prog s).row q (opIdx t) x)).trans (Eq.trans ?_
+      (refFlush_eval t side ((inst prog s).padRow (opIdx t))).symm)
+    refine List.map_congr_left fun fl hfl ↦ ?_
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem (List.mem_of_mem_filter hfl)
+    refine List.map_congr_left fun P hP' ↦ congrArg ofK ?_
+    have h := congrArg Vector.toList (hl ⟨i, hi⟩)
+    simp only [Vector.toList_map] at h
+    exact List.map_inj_left.mp h P hP'
+  have hc16 := List.map_inj_left.mp heq coords hc
+  have hlen : coords.length ≤ 16 := by
+    cases side
+    · exact ((refForm_terms t).1 coords hc).1
+    · exact ((refForm_terms t).2 coords hc).1
+  obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hf
+  have h := congrArg (fun l ↦ l.getD k 0) hc16
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega : k < 16),
+    Option.map_some, Option.getD_some, List.getElem?_eq_getElem hk] at h
+  rw [padding_rowFn]
+  exact h
+
+/-- A count column reads the same on an honest padding row as on the verifier's padding row. -/
+theorem coordsPad_count (hP : (inst prog s).PaddingHonest q) (t : Fin 6) (l : ℕ)
+    (hl : l ∈ (tables.getD t default).countColumns) : CoordsPad prog s q t [Form.col l] := by
+  intro x hx f hf
+  rw [List.mem_singleton] at hf
+  subst hf
+  rw [refCountColumns t] at hl
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hl
+  have hev : ∀ col : ℕ → E, (Form.col c.val).evaluate col = col c.val := fun col ↦ by
+    simp [Form.col, Form.evaluate, sumE, gpow]
+  rw [padding_rowFn, hev, hev]
+  have h1 : rowVal prog s q t x c.val = ofK ((inst prog s).row q (opIdx t) x c) := by
+    unfold rowVal
+    exact dite_eq_left c.isLt
+  have h2 : rowFn ((inst prog s).padRow (opIdx t)) c.val =
+      ofK ((inst prog s).padRow (opIdx t) c) := by
+    unfold rowFn
+    exact dite_eq_left c.isLt
+  rw [h1, h2, (hP (opIdx t) x hx).2.1 c hc]
+
+/-- A block of a side, its owner and its coordinates. -/
+theorem mem_sideBlocks {side : Side} {b : BusBlock}
+    (hb : b ∈ (List.ofFn fun t : Fin 6 ↦
+      (refSide t side).map fun c ↦ (⟨s.τ t, s.rows t, c, t⟩ : BusBlock)).flatten) :
+    ∃ t : Fin 6, b.owner = t ∧ b.coordinates ∈ refSide t side := by
+  obtain ⟨l, hl, hb⟩ := List.mem_flatten.mp hb
+  obtain ⟨t, rfl⟩ := List.mem_ofFn.mp hl
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hb
+  exact ⟨t, rfl, hc⟩
+
+/-- **The honest stack's blocks read the same on its padding rows** as on the verifier's padding
+rows, each on its owner. -/
+theorem blocksPad (hP : (inst prog s).PaddingHonest q) (side : Side) :
+    ∀ b ∈ (List.ofFn fun t : Fin 6 ↦
+      (refSide t side).map fun c ↦ (⟨s.τ t, s.rows t, c, t⟩ : BusBlock)).flatten,
+      ∀ t : Fin 6, b.owner = t → CoordsPad prog s q t b.coordinates := by
+  intro b hb t ht
+  obtain ⟨t', ht', hc⟩ := mem_sideBlocks s hb
+  obtain rfl : t = t' := Fin.ext (ht.symm.trans ht')
+  exact coordsPad_flush prog s q hP t side _ hc
+
+theorem countBlocksPad (hP : (inst prog s).PaddingHonest q) :
+    ∀ b ∈ countBlocks s, ∀ t : Fin 6, b.owner = t → CoordsPad prog s q t b.coordinates := by
+  intro b hb t ht
+  obtain ⟨l, hl, hb⟩ := List.mem_flatten.mp hb
+  obtain ⟨t', rfl⟩ := List.mem_ofFn.mp hl
+  obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hb
+  obtain rfl : t = t' := Fin.ext ht.symm
+  exact coordsPad_count prog s q hP t c hc
 
 /-- **One block's contribution to the true total**: its selector times its extension, and the
 padding term the verifier adds, `pad_n · (φ(p) + 1)`: in characteristic two, the honest leaves `1`
 of the padding rows and that term add up to the padding rows' fingerprints. -/
-theorem sum_block_true (hP : (inst prog s).PaddingHonest q) (β : E) (w : List E) (p : List E)
-    (sel : E) (t : Fin 6) (coords : List Form) (hp : s.τ t ≤ p.length) :
+theorem sum_block_true (β : E) (w : List E) (p : List E)
+    (sel : E) (t : Fin 6) (coords : List Form) (hpad : CoordsPad prog s q t coords)
+    (hp : s.τ t ≤ p.length) :
     ∑ x : Fin (2 ^ s.τ t), eqEval (p.take (s.τ t)) (boolPoint (s.τ t) x) *
         (sel * blockVal β w ⟨s.τ t, s.rows t, coords, t⟩ (rowVal prog s q t x)) =
       sel * multilinearEval (tableTab prog s q β w ⟨s.τ t, s.rows t, coords, t⟩)
@@ -288,12 +387,12 @@ theorem sum_block_true (hP : (inst prog s).PaddingHonest q) (β : E) (w : List E
     Finset.sum_range, mul_sum, Finset.sum_mul, ← Finset.sum_add_distrib]
   refine Finset.sum_congr rfl fun x _ ↦ ?_
   simp only
-  rw [eqEval_comm]
+  rw [Whir.Complete.eqEval_comm]
   by_cases hx : x.val < s.rows t
   · simp only [hx, ↓reduceIte, show ¬ s.rows t ≤ x.val by omega, rowAt_eq prog s q t x]
     ring
-  · simp only [hx, ↓reduceIte, Nat.le_of_not_lt hx, rowVal_padding prog s q hP t x
-      (Nat.le_of_not_lt hx)]
+  · simp only [hx, ↓reduceIte, Nat.le_of_not_lt hx,
+      blockVal_pad prog s q t ⟨s.τ t, s.rows t, coords, t⟩ hpad x (Nat.le_of_not_lt hx)]
     linear_combination (-(sel * eqEval (boolPoint (s.τ t) x) (p.take (s.τ t)))) *
       CharTwo.add_self_eq_zero (1 : E)
 
@@ -307,21 +406,23 @@ theorem padSum_cons (w : List E) (β : E) (p : List E) (sel : E) (b : BusBlock)
 /-- **The true total of a fold**: the forms a side's blocks accumulate, summed over every table's
 rows against the point, are the blocks' selector-weighted extensions plus the padding terms, on an
 honest stack. -/
-theorem sum_owner_tables (hP : (inst prog s).PaddingHonest q) (β : E) (w : List E) (p : List E)
+theorem sum_owner_tables (β : E) (w : List E) (p : List E)
     (hp : ∀ t, s.τ t ≤ p.length) :
     ∀ l : List (E × BusBlock),
       (∀ y ∈ l, ∃ t : Fin 6, y.2 = ⟨s.τ t, s.rows t, y.2.coordinates, t⟩) →
+      (∀ y ∈ l, ∀ t : Fin 6, y.2.owner = t → CoordsPad prog s q t y.2.coordinates) →
       ∑ t : Fin 6, ∑ x : Fin (2 ^ s.τ t), eqEval (p.take (s.τ t)) (boolPoint (s.τ t) x) *
         ((l.filter fun y ↦ decide (y.2.owner = (t : ℕ))).map
           fun y ↦ y.1 * blockVal β w y.2 (rowVal prog s q t x)).sum =
       (l.map fun y ↦ y.1 * multilinearEval (tableTab prog s q β w y.2) (p.take y.2.logRows)).sum +
         padSum w β p l
-  | [], _ => by simp [padSum]
-  | (sel, b) :: l, hl => by
+  | [], _, _ => by simp [padSum]
+  | (sel, b) :: l, hl, hpad => by
     obtain ⟨ty, hb⟩ := hl (sel, b) (by simp)
     simp only at hb
     rw [List.map_cons, List.sum_cons, padSum_cons, add_add_add_comm,
-      ← sum_owner_tables hP β w p hp l fun y hy ↦ hl y (by simp [hy])]
+      ← sum_owner_tables β w p hp l (fun y hy ↦ hl y (by simp [hy]))
+        fun y hy ↦ hpad y (by simp [hy])]
     simp only [sum_map_filter_cons, mul_add, sum_add_distrib]
     refine congrArg (· + _) ?_
     have hcond : ∀ t : Fin 6, (b.owner = ↑t) ↔ (ty = t) := fun t ↦ by
@@ -329,7 +430,8 @@ theorem sum_owner_tables (hP : (inst prog s).PaddingHonest q) (β : E) (w : List
     simp only [hcond, mul_ite, mul_zero, Finset.sum_ite_irrel, Finset.sum_const_zero]
     rw [Finset.sum_ite_eq]
     simp only [Finset.mem_univ, ↓reduceIte]
-    rw [hb, sum_block_true prog s q hP β w p sel ty b.coordinates (hp ty)]
+    have hpb := hpad (sel, b) (by simp) ty (by rw [hb])
+    rw [hb, sum_block_true prog s q β w p sel ty b.coordinates hpb (hp ty)]
     dsimp only
     ring
 
@@ -370,8 +472,8 @@ theorem fw_push (w : List E) (hw : w.length = 16) (β : E) (p : List E)
       multilinearEval (pushTabs prog s q β w b)
           (p.take ((fwLogs prog s).getD b 0)) =
         β + (fingerprints w (memVals prog s q p) (p.take s.logMem)
-          (p.take prog.logSize) (bcShare prog w (p.take prog.logSize)) (Verifier.gpow 0) 1
-            1).getD b 0
+          (p.take prog.logSize) (bcShare prog w (p.take prog.logSize))
+            (Verifier.gpow 0) 1 1).getD b 0
   | 0, _ => rfl
   | 1, _ => by
     have hz := length_take_of_le ((logMem_le_busDepth prog s).trans hp)
@@ -421,7 +523,8 @@ def treeVals (alphas : List E) (β : E) (p : List E) : List E :=
 point `bp`, where the bytecode's value is its extension at `bp`. -/
 def honestBus (alphas : List E) (β : E) (p bp : List E) : BusResult :=
   busOut (verifierLayout prog s) alphas β p (treeVals prog s q alphas β p) (memVals prog s q p)
-    (mfVal prog s q p) (bfVal prog s q p) (bcShare prog alphas (p.take prog.logSize)) bp
+    (mfVal prog s q p) (bfVal prog s q p)
+    (bcShare prog alphas (p.take prog.logSize)) bp
     (multilinearEval ((bytecodeWords prog).map ofK) bp)
 
 theorem honestBus_point (alphas : List E) (β : E) (p bp : List E) :
@@ -478,9 +581,11 @@ theorem trueTotal_congr (p : List E) {F G : List (List Form)} (side : ℕ)
 
 /-- **The true total of a side's fold** is the side's total with its padding terms, when the forms
 start empty and the stack is honest. -/
-theorem fold_trueTotal (hP : (inst prog s).PaddingHonest q) (side : ℕ) (hside : side < 3)
+theorem fold_trueTotal (side : ℕ) (hside : side < 3)
     (w : List E) (β : E) (blocks : List BusBlock)
-    (hown : ∀ b ∈ blocks, ∃ t : Fin 6, b = ⟨s.τ t, s.rows t, b.coordinates, t⟩) (fw : List ℕ)
+    (hown : ∀ b ∈ blocks, ∃ t : Fin 6, b = ⟨s.τ t, s.rows t, b.coordinates, t⟩)
+    (hpad : ∀ b ∈ blocks, ∀ t : Fin 6, b.owner = t → CoordsPad prog s q t b.coordinates)
+    (fw : List ℕ)
     (tabs : ℕ → List E)
     (htabs : ∀ i, tabs (fw.length + i) = tableTab prog s q β w (blocks.getD i default))
     (p : List E) (hp : p.length = busDepth prog s) (forms : List (List Form))
@@ -496,8 +601,8 @@ theorem fold_trueTotal (hP : (inst prog s).PaddingHonest q) (side : ℕ) (hside 
     (owner_lt_six s hown _)).2.2.2
   unfold trueTotal
   simp only [hspec, hzero, evaluate_empty, zero_add]
-  rw [sum_owner_tables prog s q hP β w p (fun t ↦ hp ▸ tau_le_busDepth prog s t) _
-    (zip_owned s hown _)]
+  rw [sum_owner_tables prog s q β w p (fun t ↦ hp ▸ tau_le_busDepth prog s t) _
+    (zip_owned s hown _) fun y hy ↦ hpad y.2 (List.of_mem_zip hy).2]
   refine congrArg (· + _) ?_
   rw [sideSels, sum_zip_range, sideTotal]
   refine Finset.sum_congr rfl fun i hi ↦ ?_
@@ -596,14 +701,17 @@ theorem busGood_honestBus (hP : (inst prog s).PaddingHonest q) (alphas : List E)
     rcases side with _ | _ | _ | side
     · rw [trueTotal_congr prog s q p 0 fun t ↦ c3 t 0 (by norm_num),
         trueTotal_congr prog s q p 0 fun t ↦ c2 t 0 (by norm_num)]
-      exact (fold_trueTotal prog s q hP 0 (by norm_num) w β (pushBlocks s) (pushBlocks_owned s)
+      exact (fold_trueTotal prog s q 0 (by norm_num) w β (pushBlocks s) (pushBlocks_owned s)
+        (blocksPad prog s q hP .push)
         (fwLogs prog s) _ (fun i ↦ pushTabs_add_three prog s q β w i) p hp F0 forms0_length
         forms0_row fun t ↦ forms0_entry t 0).symm
     · rw [trueTotal_congr prog s q p 1 fun t ↦ c3 t 1 (by norm_num)]
-      exact (fold_trueTotal prog s q hP 1 (by norm_num) w β (pullBlocks s) (pullBlocks_owned s)
+      exact (fold_trueTotal prog s q 1 (by norm_num) w β (pullBlocks s) (pullBlocks_owned s)
+        (blocksPad prog s q hP .pull)
         (fwLogs prog s) _ (fun i ↦ pullTabs_add_three prog s q β w i) p hp F1 a1 b1
         fun t ↦ (c1 t 1 (by norm_num)).trans (forms0_entry t 1)).symm
-    · exact (fold_trueTotal prog s q hP 2 (by norm_num) [1] 0 (countBlocks s) (countBlocks_owned s)
+    · exact (fold_trueTotal prog s q 2 (by norm_num) [1] 0 (countBlocks s) (countBlocks_owned s)
+        (countBlocksPad prog s q hP)
         [] _ (fun i ↦ by simp [countTabs]) p hp F2 a2 b2
         fun t ↦ (c2 t 2 (by norm_num)).trans ((c1 t 2 (by norm_num)).trans
           (forms0_entry t 2))).symm
@@ -663,13 +771,13 @@ theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : Pu
   obtain ⟨rfl, rfl⟩ := h
   refine Follows.bind (fun cs₅ _ mf h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs₄)
   obtain ⟨rfl, rfl⟩ := h
-  refine Follows.bind (fun cs₆ _ bf h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs₅)
+  refine Follows.bind (fun cs₇ _ bf h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs₅)
   obtain ⟨rfl, rfl⟩ := h
   have hz : (g.2.1.take prog.logSize).length = prog.logSize :=
     length_take_of_le (hpl ▸ logSize_le_busDepth prog s)
-  change Follows _ _ ((bytecodeShare a (g.2.1.take prog.logSize)).bind _) cs₆
-  refine Follows.bind (fun cs₇ sh sh' h ↦ ?_) _ _ _
-    (follows_bytecodeShare prog a _ hlen' hz cs₆)
+  change Follows _ _ ((bytecodeShare a (g.2.1.take prog.logSize)).bind _) cs₇
+  refine Follows.bind (fun cs₈ sh sh' h ↦ ?_) _ _ _
+    (follows_bytecodeShare prog a _ hlen' hz cs₇)
   obtain ⟨rfl, rfl, hsh, hval⟩ := h
   obtain ⟨share, bp, value⟩ := sh
   simp only at hsh hval ⊢

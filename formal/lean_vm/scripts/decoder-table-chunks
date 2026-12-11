@@ -163,6 +163,18 @@ def nat_list(xs):
     return "data% [\n    " + "\n    ".join(textwrap.wrap(", ".join(map(str, xs)), 96)) + "]"
 
 
+def long_list(name, doc, xs):
+    """A list definition: one `data%` literal, or past `genfiles.PART` numbers its parts `{name}0`,
+    `{name}1`, ... joined (a longer literal exceeds the elaborator's recursion depth)."""
+    parts = genfiles.chunks(xs, genfiles.PART)
+    if len(parts) <= 1:
+        return f"/-- {doc} -/\ndef {name} : List ℕ := {nat_list(xs)}\n\n"
+    return ("".join(f"/-- Entries {i * genfiles.PART} to {i * genfiles.PART + len(p) - 1} of `{name}`. -/\n"
+                    f"def {name}{i} : List ℕ := {nat_list(p)}\n\n" for i, p in enumerate(parts))
+            + f"/-- {doc} -/\ndef {name} : List ℕ :=\n    "
+            + " ++\n    ".join(f"{name}{i}" for i in range(len(parts))) + "\n\n")
+
+
 def split(cells, keys, width, members):
     """A site's cells as a two-level table (`Sites.Split`): read `d`'s group and member key
     `keys[d]`; the member keys of one set of groups take a class for each distinct column of cells,
@@ -218,8 +230,7 @@ def cells_file(cells, splits):
                    "(`pairs_chk`, and each two-level table's `_chk`, `Guest/Sites/Check.lean`), and each "
                    "site's `_ok`, given that the certificates' windows are consecutive (`Conts`).")
             + "\n\nnamespace LeanVM.Guest.Sites\n\n@[expose] public section\n\n"
-            + "".join(f"/-- {doc} -/\ndef {name} : List ℕ := {nat_list(xs)}\n\n"
-                      for name, doc, xs in packed)
+            + "".join(long_list(name, doc, xs) for name, doc, xs in packed)
             + "".join(f"/-- {doc} -/\ndef {name} : List ℕ := {xs}\n\n"
                       for name, doc, xs in plain)
             + "".join(f"/-- {doc} -/\ndef {name} : List ℕ := [\n    "

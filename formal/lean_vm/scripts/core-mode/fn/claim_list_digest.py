@@ -1,36 +1,58 @@
 """`claim_list_digest`'s rules: its count by its tree's shape (`scripts/count`, `Budget/MvCount.lean`)."""
 
+import fnrules as _fr
+
+# the claims' cells written, `[0, n)` (`n_g = g^n`), as `claim_list_chain`'s
+CONTRACTS = {'claim_list_digest': _fr.rule('claim_list_chain').sig(range(4), None, [4, 5],
+                                                                   postR=_fr.rule('claim_list_chain')._claims(2, '(.ex (.fr 3) 0)'))}
+
 # ---- its counts (`scripts/count`)
 
 # counted by its tree's shape in the `V` family; its frame weight in `MvCountData`: module, order
 COUNT_SHAPE = {'claim_list_digest': 'V'}
 COUNT_OM = {'claim_list_digest': ('MvCountData', 2)}
 
-_TAIL = 'claim_list_tail'
+# its tail, continuing the last frame's state
+_TAILS = ['claim_list_tail']
+
+
+# `claim_list_chain`'s loops in the order `_lp` gives them, by their numbers (the core IR's order: the big frames', the
+# groups')
+LOOPS = (0, 1)
 
 
 def _lp():
-    """Its loops, per `CLAIM_BIG` and per `CLAIM_GROUP` claims."""
+    """Its loops: per `CLAIM_BIG` claims, per `CLAIM_GROUP` after the big ones."""
     import vscount
-    return [vscount.L('claim_list_chain_loop0'), vscount.L('claim_list_chain_loop1')]
+    return [vscount.L('claim_list_chain_loop%d' % i) for i in LOOPS]
 
 
 def _cl(C, k):
-    """Its frame's weight and `claim_list_chain`'s, `list_split`'s, its loops' per iteration, `claim_list_tail`'s."""
+    """Its frame's weight and `claim_list_chain`'s, `list_split`'s, its loops' per iteration, its tails'."""
     import vscount
     om = C.om[k]
     return (om[vscount.L('claim_list_digest')], om[vscount.L('claim_list_chain')], C.stat(k, 'list_split'),
-            [C.loop(k, n) for n in _lp()], C.stat(k, _TAIL))
+            [C.loop(k, n) for n in _lp()], [C.stat(k, n) for n in _TAILS])
+
+
+def ch_w(C, k, n):
+    """`claim_list_chain`'s instructions on `n = 136·bigs + 17·groups + rest` claims: its frame, the loops'
+    iterations and the tail."""
+    import fnrules
+    big, group = fnrules.guest_const('CLAIM_BIG'), fnrules.guest_const('CLAIM_GROUP')
+    _, oc, _, lp, tl = _cl(C, k)
+    a, b = n // big, n % big // group
+    return oc + a * lp[0] + b * lp[1] + tl[0]
 
 
 def cl_aff(C, k):
     """Its instructions on `n` claims (`136·bigs + 17·groups + rest`, `list_split`, `groups < 8`) within `A + S · n`:
-    the loop per `17` claims at most `7` times and the last digest in the constant, the loop per `136` claims by the
+    the loop per `17` claims at most `7` times and the tail in the constant, the loop per `136` claims by the
     claims."""
     import fnrules
     big, group = fnrules.guest_const('CLAIM_BIG'), fnrules.guest_const('CLAIM_GROUP')
-    om, oc, ls, lp, cl = _cl(C, k)
-    return om + ls + oc + (big // group - 1) * lp[1] + cl, -(-lp[0] // big)
+    om, oc, ls, lp, tl = _cl(C, k)
+    return om + ls + oc + (big // group - 1) * lp[1] + max(tl), -(-lp[0] // big)
 
 
 def count_parts(g, OPS):
@@ -39,20 +61,22 @@ def count_parts(g, OPS):
     C, lst, opdef, opdefl = vscount.cnt(g, 'V'), vscount.lst, vscount.opdef, vscount.opdefl
     big, group = fnrules.guest_const('CLAIM_BIG'), fnrules.guest_const('CLAIM_GROUP')
     LP = _lp()
-    for k in range(6):
-        om, oc, ls, lp, cl = _cl(C, k)
+    for k in range(len(OPS)):
+        om, _, ls = _cl(C, k)[:3]
         A, S = cl_aff(C, k)
-        assert all(om + (0 if n == 0 else ls + oc + n // big * lp[0] + n % big // group * lp[1] + cl) <= A + S * n
-                   for n in range(0, 2 ** 17))
+        assert all(om + (0 if n == 0 else ls + ch_w(C, k, n)) <= A + S * n for n in range(0, 2 ** 17))
     return [
         dict(mod='MvCountData', key=1,
-             names=['/-- The core index of `claim_list_tail`. -/\ndef clTJ : ℕ := %d\n' % g.by[_TAIL],
+             names=['/-- The core index of `claim_list_tail`. -/\ndef clTJ : List ℕ := %s\n'
+                    % lst(g.by[n] for n in _TAILS),
+                    '/-- Their indices. -/\ndef clTNames : List FnId := %s\n' % fnrules.fn_ids(_TAILS),
                     '/-- `claim_list_digest`\'s loops, per `%d` and per `%d` claims. -/\ndef clLpNames : List FnId := %s\n'
                     % (big, group, fnrules.fn_ids(LP)),
                     '/-- Their core indices. -/\ndef clLpJ : List ℕ := %s\n' % lst(g.by[n] for n in LP)],
-             tables=[opdef(OPS, 'kcClT', '`claim_list_tail`\'s instructions.', lambda k: _cl(C, k)[4]),
+             tables=[opdefl(OPS, 'kcClT', 'The instructions of `clTNames`.', lambda k: _cl(C, k)[4]),
                      opdefl(OPS, 'kcClLpT', 'The instructions of `clLpNames` per iteration.', lambda k: _cl(C, k)[3])],
-             check=['  (kvOkB op clTJ %s && kvSBJ op clTJ == kcClT op)' % fnrules.fn_ids([_TAIL])[1:-1],
+             check=['  (List.range %d).all (fun i => kvOkB op (clTJ.getD i 0) (clTNames.getD i 0) &&\n'
+                    '    kvSBJ op (clTJ.getD i 0) == (kcClT op).getD i 0)' % len(_TAILS),
                     '  (List.range %d).all (fun i => kvOkK op (clLpJ.getD i 0) (clLpNames.getD i 0) &&\n'
                     '    kvSKJ op (clLpJ.getD i 0) == (kcClLpT op).getD i 0)' % len(LP)]),
         dict(mod='MvCountData', key=4,
@@ -64,17 +88,18 @@ def count_parts(g, OPS):
 # ---- its deployed words (`scripts/count/deployed.py`, `B1.Main.mainWords`)
 
 def deployed_value(W, name):
-    """A list of `n = 136·bigs + 17·groups + rest` claims (`groups < 8`), as `B1.Main.clC`/`clS`: `clC`, `claim_list_chain`'s
-    frame, the loops' frames (a run's phantom or an untaken call's) and the last digest in the constant; `clS`, per claim a chain record
-    (`KECCAK_STATE` words) and a loop iteration per `136` claims, another per `17`."""
+    """A list of `n = 136·bigs + 17·groups + rest` claims (`groups < 8`), as `B1.Main.clC`/`clS`: `clC`, its frame, a
+    chain record, `list_split`'s, `claim_list_chain`'s frame, the loops' frames (a run's phantom or an untaken call's)
+    and the larger tail in the constant; `clS`, per claim a chain record (`KECCAK_STATE` words), a loop iteration per
+    `136` claims and the groups' per `17`."""
     import fnrules
     lp = _lp()
     if name == 'cl':
-        assert _TAIL in W.g.by, _TAIL
-        return W.SB(_TAIL)
+        for n in _TAILS: assert n in W.g.by, n
+        return max(W.SB(n) for n in _TAILS)
     if name == 'clC':
         return (W.fs(W.L('claim_list_digest')) + fnrules.guest_const('KECCAK_STATE') + W.SB('list_split')
-                + W.fs(W.L('claim_list_chain')) + W.fs(lp[0]) + W.fs(lp[1]) + W.v('cl'))
+                + W.fs(W.L('claim_list_chain')) + sum(W.fs(n) for n in lp) + W.v('cl'))
     if name == 'clS':
         big, group = fnrules.guest_const('CLAIM_BIG'), fnrules.guest_const('CLAIM_GROUP')
         return 1 + -(-W.SKt(lp[0]) // big) + -(-W.SKt(lp[1]) // group)

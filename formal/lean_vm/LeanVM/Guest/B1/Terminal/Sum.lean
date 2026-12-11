@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Terminal.Sum
 
   The stacked opening's batched weight (`stackWeight`) as the guest sums it: the ring switch's
-  claim, then each pooled claim but the output lanes' at `λ^(1 + rank)`, the outputs' claim, the
+  claim, then each pooled claim but the `KECCAK` virtual columns' at `λ^(1 + rank)`, then the
   out-of-domain claim.
 -/
 
@@ -18,10 +18,9 @@ import Mathlib.Logic.Equiv.PartialEquiv
 /-!
 # The batched weight, as a sum
 
-`stackWeight_eq`: `dot (powers λ n)` over the ring switch's claim, the kept pooled claims, the
-outputs' claim and the out-of-domain claim is the ring claim's weight, plus
-`Σ_j λ^(1 + poolRank j)·w_j` over the pooled claims `j` not on an output lane, plus
-`λ^(1 + poolRank 159)` times the outputs' claim's weight and `λ^(2 + poolRank 159)·eq(z, x)`.
+`stackWeight_eq`: `dot (powers λ n)` over the ring switch's claim, the kept pooled claims and
+the out-of-domain claim is the ring claim's weight, plus `Σ_j λ^(1 + poolRank j)·w_j` over the
+pooled claims `j` not on a `KECCAK` virtual column, plus `λ^(1 + poolRank N_CLAIMS)·eq(z, x)`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -88,40 +87,35 @@ theorem filter_length_rank {α : Type} [Inhabited α] (P : α → Bool) :
     rw [List.length_cons, keptRank_cons, List.filter_cons, ← filter_length_rank P t]
     split <;> simp [add_comm]
 
-/-- The batch of the ring claim `R`, the weights `Ws`, the outputs' weight `wo` and the
-out-of-domain weight `wd`. -/
-theorem stack_dot (R wo wd lam : E) (Ws : List E) :
-    dot (powers lam (R :: (Ws ++ [wo, wd])).length) (R :: (Ws ++ [wo, wd])) =
-      R + ∑ i ∈ range Ws.length, lam ^ (1 + i) * Ws.getD i 0 + lam ^ (1 + Ws.length) * wo +
-        lam ^ (2 + Ws.length) * wd := by
-  have hlen : (R :: (Ws ++ [wo, wd])).length = Ws.length + 1 + 1 + 1 := by simp
-  rw [powers, dot_powersFrom, min_self, hlen, sum_range_succ', sum_range_succ, sum_range_succ]
+/-- The batch of the ring claim `R`, the weights `Ws` and the out-of-domain weight `wd`. -/
+theorem stack_dot (R wd lam : E) (Ws : List E) :
+    dot (powers lam (R :: (Ws ++ [wd])).length) (R :: (Ws ++ [wd])) =
+      R + ∑ i ∈ range Ws.length, lam ^ (1 + i) * Ws.getD i 0 + lam ^ (1 + Ws.length) * wd := by
+  have hlen : (R :: (Ws ++ [wd])).length = Ws.length + 1 + 1 := by simp
+  rw [powers, dot_powersFrom, min_self, hlen, sum_range_succ', sum_range_succ]
   simp only [List.getD_cons_succ, List.getD_cons_zero, pow_zero, one_mul, mul_one]
-  have hlast : (Ws ++ [wo, wd]).getD Ws.length 0 = wo := by simp [List.getD_eq_getElem?_getD]
-  have hlast2 : (Ws ++ [wo, wd]).getD (Ws.length + 1) 0 = wd := by
-    simp [List.getD_eq_getElem?_getD]
-  have hs : ∑ i ∈ range Ws.length, lam ^ (i + 1) * (Ws ++ [wo, wd]).getD i 0 =
+  have hlast : (Ws ++ [wd]).getD Ws.length 0 = wd := by simp [List.getD_eq_getElem?_getD]
+  have hs : ∑ i ∈ range Ws.length, lam ^ (i + 1) * (Ws ++ [wd]).getD i 0 =
       ∑ i ∈ range Ws.length, lam ^ (1 + i) * Ws.getD i 0 := by
     refine sum_congr rfl fun i hi ↦ ?_
     have hi' := mem_range.mp hi
     rw [add_comm i 1]
     simp [List.getD_eq_getElem?_getD, List.getElem?_append_left hi']
-  rw [hs, hlast, hlast2]
+  rw [hs, hlast]
   ring
 
 /-- A pooled claim's weight on the stack at `x`. -/
 def wOf (layout : Layout) (x : List E) (c : ColumnClaim) : E := (c.stackClaim layout).1 x
 
 /-- **The batched weight, as the guest sums it.** -/
-theorem stackWeight_eq (layout : Layout) {claims : List ColumnClaim} (out : ColumnClaim)
+theorem stackWeight_eq (layout : Layout) {claims : List ColumnClaim}
     (ringPoint coeffs oodPoint : List E) (lam : E) (x : List E)
     (hcols : claims.map (·.column) = Tables.claimColumns) :
-    stackWeight layout (openedClaims claims [out]) ringPoint coeffs oodPoint lam x =
+    stackWeight layout (openedClaims claims) ringPoint coeffs oodPoint lam x =
       (ringSwitchClaim layout 0 (fun rP ↦ ringWeight ringPoint rP coeffs)).1 x +
-      (∑ j ∈ range Tables.nClaims, if Tables.claimColumns.getD j 0 ∉ keccakOutputColumns then
+      (∑ j ∈ range Tables.nClaims, if Tables.claimColumns.getD j 0 ∉ keccakVirtualColumns then
         lam ^ (1 + poolRank j) * wOf layout x (claims.getD j default) else 0) +
-      lam ^ (1 + poolRank Tables.nClaims) * wOf layout x out +
-      lam ^ (2 + poolRank Tables.nClaims) * eqEval oodPoint x := by
+      lam ^ (1 + poolRank Tables.nClaims) * eqEval oodPoint x := by
   have hlen : claims.length = Tables.nClaims := by
     rw [← List.length_map (f := (·.column)), hcols]; decide +kernel
   have hcol : ∀ i < claims.length,
@@ -129,19 +123,18 @@ theorem stackWeight_eq (layout : Layout) {claims : List ColumnClaim} (out : Colu
     intro i hi
     rw [← hcols, List.getD_eq_getElem _ _ hi, List.getD_eq_getElem _ _ (by simpa using hi),
       List.getElem_map]
-  let P : ColumnClaim → Bool := fun c ↦ decide (c.column ∉ keccakOutputColumns)
+  let P : ColumnClaim → Bool := fun c ↦ decide (c.column ∉ keccakVirtualColumns)
   have hrank : ∀ j ≤ claims.length, keptRank P claims j = poolRank j := by
     intro j hj
     unfold keptRank poolRank
-    congr 1
-    refine List.filter_congr fun i hi ↦ ?_
+    refine congrArg List.length (List.filter_congr fun i hi ↦ ?_)
     simp only [P]
     rw [hcol i (by have := List.mem_range.mp hi; omega)]
   have hmap : ((ringSwitchClaim layout 0 (fun rP ↦ ringWeight ringPoint rP coeffs) ::
-      (openedClaims claims [out]).map (·.stackClaim layout)) ++
+      (openedClaims claims).map (·.stackClaim layout)) ++
         [((fun y ↦ eqEval oodPoint y), (0 : E))]).map (fun c ↦ c.1 x) =
       (ringSwitchClaim layout 0 (fun rP ↦ ringWeight ringPoint rP coeffs)).1 x ::
-        ((claims.filter P).map (wOf layout x) ++ [wOf layout x out, eqEval oodPoint x]) := by
+        ((claims.filter P).map (wOf layout x) ++ [eqEval oodPoint x]) := by
     simp [openedClaims, wOf, P]
   simp only [stackWeight]
   rw [← List.length_map (fun c : StackClaim ↦ c.1 x), hmap, stack_dot, List.length_map,
@@ -158,7 +151,7 @@ theorem stackWeight_eq (layout : Layout) {claims : List ColumnClaim} (out : Colu
   rw [filter_length_rank P claims, hrank _ le_rfl, hlen] at hF
   have hsum : ∑ i ∈ range (poolRank Tables.nClaims),
       lam ^ (1 + i) * ((claims.filter P).map (wOf layout x)).getD i 0 =
-      ∑ j ∈ range Tables.nClaims, if Tables.claimColumns.getD j 0 ∉ keccakOutputColumns then
+      ∑ j ∈ range Tables.nClaims, if Tables.claimColumns.getD j 0 ∉ keccakVirtualColumns then
         lam ^ (1 + poolRank j) * wOf layout x (claims.getD j default) else 0 := by
     rw [sum_congr rfl e, hF]
     refine sum_congr rfl fun j hj ↦ ?_

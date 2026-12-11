@@ -350,11 +350,14 @@ noncomputable def offB (Fn : FFun) (i : ℕ) (A : FSt) (ins : OffsetInstruction)
   | ins => (stepF Fn.Ob Fn.S i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend)
 
 theorem offF_eq (Fn : FFun) (i : ℕ) (hs : List Hint) (A : FSt) (ins : OffsetInstruction) (pend : FPend) :
-    offF Fn i hs A ins pend = (stepHintsF A hs).bind fun A ↦ offB Fn i (addNzs A ((Fn.nzr.get i).getD [])) ins pend := by
+    offF Fn i hs A ins pend = bif freshF Fn A ins then
+      (stepHintsF A hs).bind fun A ↦ offB Fn i (addNzs A ((Fn.nzr.get i).getD [])) ins pend else none := by
   unfold offF
-  rcases stepHintsF A hs with _ | A
+  cases freshF Fn A ins
   · rfl
-  · cases ins <;> rfl
+  · rcases stepHintsF A hs with _ | A
+    · rfl
+    · cases ins <;> rfl
 
 /-- On with what an offset's step gives. -/
 def contF (run : FRun) (i : ℕ) (c : HC) (r : FRes) : FRes := r.bind fun p ↦ run (i + 1) c p.1 p.2
@@ -591,14 +594,31 @@ theorem contF_bind (run : FRun) (i : ℕ) (c : HC) (x : Option FSt) (f : FSt →
     contF run i c (x.bind f) = Option.casesOn (motive := fun _ ↦ FRes) x none fun A ↦ contF run i c (f A) := by
   cases x <;> rfl
 
+theorem freshK_eq (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : freshK Fn A ins = freshF Fn A ins := by
+  cases ins with
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+    simp only [freshK, freshF]
+    cases f.place
+    · rfl
+    · simp only [bhas_eq, FSt.hasW]
+      cases Bits.has A.w out <;> cases Bits.has Fn.fresh out <;> cases Bits.has A.w (out + 1) <;>
+        cases Bits.has Fn.fresh (out + 1) <;> rfl
+  | _ => rfl
+
 theorem offK_eq (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction) (pend : FPend)
     (hs : List Hint) (A : FSt) (hS : ∀ j, bhas sb j = has Fn.S j) (hO : ∀ j, bhas ob j = Bits.has Fn.Ob j) :
     offK Fn sb ob run i c ins pend hs A = contF run i c (offF Fn i hs A ins pend) := by
-  rw [offF_eq, contF_bind]
+  rw [offF_eq]
+  unfold offK
+  rw [freshK_eq]
+  cases freshF Fn A ins
+  · rfl
+  dsimp only [Bool.cond_true]
+  rw [contF_bind]
   cases hs with
   | nil => exact nzrK_eq Fn sb ob run i c ins pend A hS hO
   | cons h t =>
-    simp only [offK]
+    dsimp only
     rcases stepHintsF A (h :: t) with _ | B
     · rfl
     · simp only [forceK_eq]
@@ -880,10 +900,10 @@ section Gen
 
 variable {F : Facts} {entry len : ℕ} {sig : Mode.Sig} {sigs : Trie Mode.Sig} {halt : ℕ}
   {hints : List (ℕ × List Hint)} {nzr : Trie (List ℕ)} {tgt : Trie ℕ} {arms calls : Trie (List ℕ)}
-  {O : Trie Unit} {Ol : List ℕ} {S : Trie Unit} {cutW : ℕ} {cuts : Trie (Option FSt × FPend)}
+  {O : Trie Unit} {Ol : List ℕ} {S : Trie Unit} {cutW : ℕ} {cuts : Trie (Option FSt × FPend)} {fresh : ℕ}
 
 /-- A function's data, of its fields. -/
-local notation "FnL" => (FFun.mk F entry len sig sigs halt hints nzr tgt arms calls O Ol S cutW cuts)
+local notation "FnL" => (FFun.mk F entry len sig sigs halt hints nzr tgt arms calls O Ol S cutW cuts fresh)
 
 /-- **`frameOk` from the kernel's walk.** -/
 theorem frameOk_of_K {Sl : List ℕ} {C : List (List OffsetInstruction)} (hS : S = offsT Sl) (hO : O = offsT Ol)

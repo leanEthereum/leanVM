@@ -700,10 +700,10 @@ theorem padProduct_of_honest {q : Column I.μ} (hp : I.PaddingHonest q) (α : Fi
   cases src with
   | flush j f =>
     obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hu
-    have hrow := hp j x (of_decide_eq_true (List.mem_filter.mp hx).2)
+    have hrow := (hp j x (of_decide_eq_true (List.mem_filter.mp hx).2)).2.2 f
     show 1 - fingerprint α (padDiff q j f x) = 1
     rw [padDiff, fingerprint_sub]
-    simp only [flushTuple, hrow, padTuple]
+    simp only [flushTuple, flushPolys, hrow, padTuple]
     ring
   | boundary b => cases hu
   | count j c => cases hu
@@ -757,7 +757,7 @@ theorem prod_countLeaves_ne_zero (h : Conditions I) (α : Fin 16 → E) (β : E)
     at hx
   by_cases hr : I.rows j ≤ x.val
   · have hcell : (I.column q ⟨j, c⟩).values.get x = I.padRow j c :=
-      congrFun (hp j x hr) c
+      (hp j x hr).2.1 c hc
     have hi : padInd j x = 1 := by simp [padInd, hr]
     rw [hcell, hi, one_mul, add_sub_cancel] at hx
     exact one_ne_zero hx

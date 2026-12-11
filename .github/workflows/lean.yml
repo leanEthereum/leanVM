@@ -253,8 +253,8 @@ jobs:
       # Lean keeps its huge-page heap: `lake-build.py` disables transparent huge pages unless faults compact in the background.
       - name: Huge pages without synchronous compaction
         run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
-      # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB:
-      # `lake-build.py` admits the modules by their recorded memory (`lean_sphincs/lake-build.tsv`).
+      # The kernel-checked certificates (`decide +kernel`) are the heavy modules: `lake-build.py`
+      # admits the modules by their recorded memory (`lean_sphincs/lake-build.tsv`).
       # Fails on any warning.
       - name: Build
         working-directory: formal/lean_sphincs
@@ -262,15 +262,14 @@ jobs:
           set -o pipefail
           python3 -I ../lake-build.py . 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Forbid deprecated API
-        run: "! grep -E '^warning: (Sphincs|FORS)/.*has been deprecated' \"$RUNNER_TEMP/build.log\""
+        run: "! grep -E '^warning: (Sphincs|LeanSphincs)/.*has been deprecated' \"$RUNNER_TEMP/build.log\""
       - name: Check the axiom footprint
         working-directory: formal/lean_sphincs
         run: |
           set -o pipefail
-          lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs FORS' \
+          lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs LeanSphincs' \
             Sphincs.leanSphincsStronglyUnforgeable Sphincs.leanSphincsStronglyUnforgeable_iff_vcv \
-            FORS.Lifetimes.h26_layered_adversary \
-            FORS.h26_layered 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+            leanSphincs.Rpm.standardUsers 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
         timeout-minutes: 60

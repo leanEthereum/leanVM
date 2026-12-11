@@ -155,11 +155,11 @@ def levelsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fr : Option K)
 /-- **What `verify_sub` read of the child proof, off its frame `fo`** (`vsPiOfA`). -/
 def vsPiR (T : CellTabs) (W : WhirTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (fo : Option K) : Read :=
-  let vw := (fwList d L fo (siteList T.verifySubWords 22)).toArray
+  let vw := (fwList d L fo (siteList T.verifySubWords 18)).toArray
   let m := logGTR d (vw.getD 0 0) 11
   let j := logGTR d (vw.getD 1 0) 4 * 11 + m
-  let fr := frR d (openStackedIdx m) ((List.range 13).map fun t ↦ vw.getD (4 + t) 0)
-    ((List.range 5).map fun t ↦ vw.getD (17 + t) 0)
+  let fr := frR d (openStackedIdx m) ((List.range 9).map fun t ↦ vw.getD (4 + t) 0)
+    ((List.range 5).map fun t ↦ vw.getD (13 + t) 0)
   ⟨wordsFromR d L ((vw.getD 2 0).limb 0) (cursorLenR d dl₀ (vw.getD 2 0) (vw.getD 3 0)) ++
       wordsFromR d L ((fwR d L fr (siteAt T.osWord9 m)).limb 0) (W.words.getD j 0),
     levelsR T d L fr j 0 (W.calls.getD j [])⟩
@@ -537,7 +537,7 @@ theorem levelsR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {j : ℕ} {
 theorem vsWords_vals : vsWords.getD 0 0 = val% «verify_sub» "size_sel" ∧
     vsWords.getD 1 0 = val% «verify_sub» "rate_sel" ∧
     vsWords.getD 2 0 = val% «verify_sub» "stream" ∧
-    vsWords.getD 3 0 = val% «verify_sub» "sumcheck_target~2" :=
+    vsWords.getD 3 0 = val% «verify_sub» "sumcheck_target~3" :=
   ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **Off the frame map's frame, the reader is `vsPiOfN`.** -/
@@ -551,18 +551,18 @@ theorem vsPiR_eq (d : Dict) (hl : Lanes256 d) (dl₀ : K → Option ℕ) (L : Me
   generalize hfo : frR d (fn_idx% verify_sub) args [] = fo
   have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% verify_sub) v) := fun v ↦ by
     rw [← hσ', ← hfo, framesR_n, canon_verify_sub]
-  have hvw : ∀ k < 22, ((fwList d L fo (siteList cellTabs.verifySubWords 22)).toArray).getD k 0 =
+  have hvw : ∀ k < 18, ((fwList d L fo (siteList cellTabs.verifySubWords 18)).toArray).getD k 0 =
       σ (.n (vsWords.getD k 0)) := fun k hk ↦ by
     rw [verifySubWords_list, fwList_map, getD_toArray_map_range _ _ hk, hσ]
-  have hargs : ((List.range 13).map fun t ↦
-      ((fwList d L fo (siteList cellTabs.verifySubWords 22)).toArray).getD (4 + t) 0) =
+  have hargs : ((List.range 9).map fun t ↦
+      ((fwList d L fo (siteList cellTabs.verifySubWords 18)).toArray).getD (4 + t) 0) =
         vsOsArgs σ := by
     rw [List.map_congr_left fun t ht ↦ hvw (4 + t) (by have := List.mem_range.1 ht; omega)]
     rfl
   have hrets : ((List.range 5).map fun t ↦
-      ((fwList d L fo (siteList cellTabs.verifySubWords 22)).toArray).getD (17 + t) 0) =
+      ((fwList d L fo (siteList cellTabs.verifySubWords 18)).toArray).getD (13 + t) 0) =
         vsOsRets σ := by
-    rw [List.map_congr_left fun t ht ↦ hvw (17 + t) (by have := List.mem_range.1 ht; omega)]
+    rw [List.map_congr_left fun t ht ↦ hvw (13 + t) (by have := List.mem_range.1 ht; omega)]
     rfl
   obtain ⟨h0, h1, h2, h3⟩ := vsWords_vals
   unfold vsPiR vsPiOfA vsPiOfS vsPiOfM vsPiOfAt

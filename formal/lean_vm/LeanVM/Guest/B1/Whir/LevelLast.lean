@@ -24,8 +24,6 @@ import Mathlib.Data.List.GetD
 /-!
 # The final level and the closing rounds, soundly
 
-* `osTailRounds_sound`, `osTail_sound`: the closing rounds (`opening_tail_round` calls) run
-  `tailRun` over their words, the challenges stored in `tail_challenges`.
 * `osLevelLast_sound`: from `LvIn`, the final level's template and the closing rounds run
   `foldRounds` then `levelLast`: the lane read into `final_msg`, its normalized copy checked by
   `final_folds` against every query (`ffVal_eq_novelEval`), the closing claim the guest's
@@ -41,121 +39,6 @@ open LeanVM.Protocol.Verifier
 @[expose] public section
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
-
-/-! ## The closing rounds -/
-
-/-- **One `opening_tail_round` call**, its challenge stored at `tch·g^j`. -/
-theorem osTailRound_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
-    {tch j : ℕ} {s : OsSt} (hfs : s.fs.length = 5) (hco : s.co < u128Bound)
-    (hok : AllOk C rd σ (osTailRound tch j s).1) :
-    ∃ c0 c2 : E, ReadsAt rd (s.cur σ) [c0, c2] ∧
-      (osTailRound tch j s).2.F σ =
-        ⟨((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap, []⟩ ∧
-      σ (.n (osTailRound tch j s).2.claim) =
-        c0 + ((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 *
-          (σ (.n s.claim) + (1 + ((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1) * c2) ∧
-      LoadHolds rd (σ (.n tch)) j ((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 ∧
-      (osTailRound tch j s).2.cur σ = s.cur σ * gen ^ 2 ∧ (osTailRound tch j s).2.fs.length = 5 ∧
-      (osTailRound tch j s).2.co = 0 := by
-  obtain ⟨f0, f1, f2, f3, f4, hf⟩ := fs_five s hfs
-  unfold osTailRound at hok ⊢
-  simp only [allOk_append] at hok
-  obtain ⟨hcu, hcall⟩ := hok
-  have ecu := osCurS_val hco hcu
-  simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, stmtOk_atom, holds_load, osLd] at hcall
-  obtain ⟨hc, hl⟩ := hcall
-  have hM := hT _ _ hc
-  simp only [hf, List.cons_append, List.nil_append, List.map_cons, List.map_nil, osRun,
-    List.range_succ, List.range_zero, Nat.add_zero, MeaningOpeningTailRound] at hM
-  obtain ⟨c0, c2, hrd, hret⟩ := hM
-  rw [ecu] at hrd hret
-  have hcap : (s.F σ).cap = [σ (.n f0), σ (.n f1), σ (.n f2), σ (.n f3), σ (.n f4)] := by
-    simp [OsSt.F, hf]
-  rw [hcap]
-  simp only [Fs.squeeze, capOf, List.cons_append, List.nil_append, List.cons.injEq] at hret
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, -⟩ := hret
-  refine ⟨c0, c2, hrd, ?_, ?_, ?_, ?_, rfl, rfl⟩
-  · simp only [OsSt.F, List.map_cons, List.map_nil, e0, e1, e2, e3, e4, Fs.squeeze, capOf]
-  · rw [e6]; rfl
-  · rw [e7] at hl; exact hl
-  · simp only [OsSt.cur, pow_zero, mul_one]; exact e5
-
-/-- **The closing rounds `j .. j + n - 1`** run `tailRun` over their words from the carried
-capacity and the guest's claim, the challenges stored from `tch·g^j`. -/
-theorem osTailRounds_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
-    (tch : ℕ) : ∀ (n j : ℕ) (s : OsSt), s.fs.length = 5 → s.co < u128Bound →
-      AllOk C rd σ (osTailRounds tch j n s).1 →
-      ∃ pairs : List (E × E), pairs.length = n ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
-        (osTailRounds tch j n s).2.F σ = ⟨(tailRun pairs (s.F σ).cap (σ (.n s.claim))).2.2, []⟩ ∧
-        σ (.n (osTailRounds tch j n s).2.claim) = (tailRun pairs (s.F σ).cap (σ (.n s.claim))).2.1 ∧
-        (∀ i < n, LoadHolds rd (σ (.n tch)) (j + i)
-          ((tailRun pairs (s.F σ).cap (σ (.n s.claim))).1.getD i 0)) ∧
-        (tailRun pairs (s.F σ).cap (σ (.n s.claim))).1.length = n ∧
-        (osTailRounds tch j n s).2.cur σ = s.cur σ * gen ^ (2 * n) ∧
-        (osTailRounds tch j n s).2.fs.length = 5 ∧ (osTailRounds tch j n s).2.co < u128Bound
-  | 0, j, s, hfs, hco, _ => by
-    refine ⟨[], rfl, readsAt_nil _ _, rfl, rfl, fun i h ↦ absurd h (Nat.not_lt_zero _), rfl,
-      by simp [osTailRounds], hfs, hco⟩
-  | n + 1, j, s, hfs, hco, hok => by
-    simp only [osTailRounds] at hok ⊢
-    rw [allOk_append] at hok
-    obtain ⟨c0, c2, hrd0, hF0, hcl0, hl0, hcur0, hfs0, hco0⟩ := osTailRound_sound hT hfs hco hok.1
-    obtain ⟨pairs, hpl, hrd, hF, hcl, hst, hTl, hcur, hfs', hco'⟩ :=
-      osTailRounds_sound hT tch n (j + 1) (osTailRound tch j s).2 hfs0
-        (by rw [hco0]; unfold u128Bound; positivity) hok.2
-    have hcap1 : ((osTailRound tch j s).2.F σ).cap =
-        ((⟨(s.F σ).cap, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.cap := by rw [hF0]
-    rw [hcap1, hcl0] at hF hcl hst hTl
-    refine ⟨(c0, c2) :: pairs, by simp [hpl], ?_, ?_, ?_, ?_, ?_, ?_, hfs', hco'⟩
-    · have e : tailWords ((c0, c2) :: pairs) = [c0, c2] ++ tailWords pairs := rfl
-      rw [e]
-      exact readsAt_append hrd0 (by rw [show [c0, c2].length = 2 from rfl, ← hcur0]; exact hrd)
-    · rw [hF]; rfl
-    · rw [hcl]; rfl
-    · intro i hi
-      rcases i with _ | i
-      · simpa [tailRun] using hl0
-      · have := hst i (by omega)
-        rw [show j + 1 + i = j + (i + 1) by ring] at this
-        simpa [tailRun] using this
-    · simp [tailRun, hTl]
-    · rw [hcur, hcur0, mul_assoc, ← pow_add]; ring_nf
-
-theorem osTailRounds_mats (tch : ℕ) : ∀ (j n : ℕ) (s : OsSt), (osTailRounds tch j n s).2.mats = s.mats
-  | _, 0, _ => rfl
-  | j, n + 1, _ => osTailRounds_mats tch (j + 1) n _
-
-theorem osTail_mats (c : OsCfg) (s : OsSt) : (osTail c s).2.1.mats = s.mats :=
-  osTailRounds_mats _ 0 c.yrLog _
-
-theorem osTailRounds_rts (tch : ℕ) : ∀ (j n : ℕ) (s : OsSt), (osTailRounds tch j n s).2.rts = s.rts
-  | _, 0, _ => rfl
-  | j, n + 1, _ => osTailRounds_rts tch (j + 1) n _
-
-theorem osTail_rts (c : OsCfg) (s : OsSt) : (osTail c s).2.1.rts = s.rts :=
-  osTailRounds_rts _ 0 c.yrLog _
-
-/-- **The closing rounds** into `tail_challenges` at `tch`. -/
-theorem osTail_sound (hT : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r)
-    {c : OsCfg} {s : OsSt} (hfs : s.fs.length = 5) (hco : s.co < u128Bound)
-    (hok : AllOk C rd σ (osTail c s).1) :
-    ∃ pairs : List (E × E), pairs.length = c.yrLog ∧ ReadsAt rd (s.cur σ) (tailWords pairs) ∧
-      (osTail c s).2.1.F σ = ⟨(tailRun pairs (s.F σ).cap (σ (.n s.claim))).2.2, []⟩ ∧
-      σ (.n (osTail c s).2.1.claim) = (tailRun pairs (s.F σ).cap (σ (.n s.claim))).2.1 ∧
-      ReadsAt rd (σ (.n (osTail c s).2.2)) (tailRun pairs (s.F σ).cap (σ (.n s.claim))).1 ∧
-      (tailRun pairs (s.F σ).cap (σ (.n s.claim))).1.length = c.yrLog := by
-  unfold osTail at hok ⊢
-  simp only [allOk_append] at hok
-  obtain ⟨-, hR, -⟩ := hok
-  obtain ⟨pairs, hpl, hrd, hF, hcl, hst, hTl, -, -, -⟩ :=
-    osTailRounds_sound hT (s.k + 1) c.yrLog 0 { s with k := s.k + 2 } hfs hco hR
-  have eF : OsSt.F σ { s with k := s.k + 2 } = OsSt.F σ s := rfl
-  rw [eF] at hF hcl hst hTl
-  dsimp only at hF hcl hst hTl
-  refine ⟨pairs, hpl, hrd, hF, hcl, fun i hi ↦ ?_, hTl⟩
-  have := hst i (by rw [← hTl]; exact hi)
-  rw [Nat.zero_add, List.getD_eq_getElem _ _ hi] at this
-  exact this
 
 /-! ## The final level -/
 
@@ -200,7 +83,7 @@ structure FinCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ
   fmsg : ∀ a r, C (omName (c.yrLen + lv.folds, 1)) a r →
     MeaningOpeningMessage (c.yrLen + lv.folds) 1 rd a r
   rate : LvRate σ c lvl lv
-  lp : ∀ a r, WinTabs rd (a.getD 7 0) → a.getD 8 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
+  lp : ∀ a r, WinTabs rd (a.getD 3 0) → a.getD 4 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
     MeaningLevelPositions lv.squeezes lv.depth lv.capDepth rd a r
   lq : FnIs (osQueriesName c lvl lv) (osParams 6) (osLqBody c lvl lv)
   q : QCalls rd C lvl lv
@@ -208,27 +91,23 @@ structure FinCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ
     MeaningFinalFolds lv.logCols (c.yrLen + lv.folds) (c.yrLog + 1) rd a r
   tail : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r
 
-theorem tailWords_length : ∀ pairs : List (E × E), (tailWords pairs).length = 2 * pairs.length
-  | [] => rfl
-  | p :: ps => by
-    rw [show tailWords (p :: ps) = [p.1, p.2] ++ tailWords ps from rfl, List.length_append,
-      tailWords_length ps]
-    simp; ring
-
-/-- **The final level and the closing rounds, soundly.** -/
-theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
+/-- **The final level and the closing rounds, soundly**, from the Spec's sponge `S` the carried
+pointer names. -/
+theorem osLevelLast_sound {V : FrameMap}
+    (hU : UnfoldsV rd C V)
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN lvl : ℕ} {lv : OsLv} {level : Whir.Level}
     (hF : FinFacts c logN lvl lv level) (hcal : FinCalls rd C σ c lvl lv)
     {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
-    {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row)
+    {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
+    (ht : SpOf rd σ st S)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1)
     (hokT : AllOk C rd σ (osTail c (osLevel c lvl lv st).2).1) (lane : ℕ) :
-    ∃ (xs gs fold T : List E),
+    ∃ (xs gs fold T : List E) (S' : KeccakState),
       xs.length = lvWords c lvl lv + 2 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
       gs.length = lv.folds ∧ fold.length = c.yrLen + lv.folds ∧ T.length = c.yrLog ∧
       RunsWith ((foldRounds level.fold ws).bind fun p ↦ levelLast logN lane lvl level p.1 p.2)
-        (st.F σ) xs
+        ⟨S, []⟩ xs
         [osLevelW rd V c lvl lv ((osQCallOf c lvl lv (osPreQ c lvl lv st)).1.map σ)
           ((osQCallOf c lvl lv (osPreQ c lvl lv st)).2.map σ)] R
         ⟨((ws.alphas ++ gs) ++ T).drop lane ++ ((ws.alphas ++ gs) ++ T).take lane,
@@ -236,7 +115,8 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
           multilinearEval (fold.take c.yrLen) T,
           σ (.n (osTail c (osLevel c lvl lv st).2).2.1.claim) +
             T.prod * (gs.prod * recsDeficit recs ws.alphas)⟩
-        ((osTail c (osLevel c lvl lv st).2).2.1.F σ) R ∧
+        ⟨S', []⟩ R ∧
+      SpOf rd σ (osTail c (osLevel c lvl lv st).2).2.1 S' ∧
       ReadsAt rd (σ (.n (osFmsg c))) fold ∧
       ReadsAt rd (σ (.n (osTail c (osLevel c lvl lv st).2).2.2)) T ∧
       (∀ j < lv.folds, LoadHolds rd (σ (.n (osFch c))) (lv.foldsOff + j) gs[j]!) ∧
@@ -249,11 +129,11 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   obtain ⟨-, -, -, -, -, -, hcd8, -⟩ := id hsh
   have hfin := hF.fin
   have hpre : osPreQ c lvl lv st = (osHsFinal c lv (osPositions c lvl (osQGrind
-      (osFinalMsg c lv (osRounds c true lv.foldsOff lv.folds (osRates c lvl st).2).2).2).2).2).2 := by
+      (osFinalMsg c lv (osRounds c lv.foldsOff lv.folds (osRates c lvl st).2).2).2).2).2).2 := by
     simp only [osPreQ, hfin, ↓reduceIte]
   have hlev : osLevel c lvl lv st =
       let rt := osRates c lvl st
-      let f := osRounds c true lv.foldsOff lv.folds rt.2
+      let f := osRounds c lv.foldsOff lv.folds rt.2
       let m := osFinalMsg c lv f.2
       let gr := osQGrind m.2
       let sq := osPositions c lvl gr.2
@@ -265,7 +145,7 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   rw [hlev] at hok hokT ⊢
   simp only at hok hokT ⊢
   set rt := osRates c lvl st with hrt
-  set f := osRounds c true lv.foldsOff lv.folds rt.2 with hf
+  set f := osRounds c lv.foldsOff lv.folds rt.2 with hf
   set m := osFinalMsg c lv f.2 with hm
   set gr := osQGrind m.2 with hgr
   set sq := osPositions c lvl gr.2 with hsq
@@ -275,21 +155,15 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   obtain ⟨⟨⟨⟨⟨⟨hoR, hoF⟩, hoM⟩, hoG⟩, hoS⟩, hoH⟩, hoQ⟩ := hok
   set D := recsDeficit recs ws.alphas with hD
   -- the rates
-  obtain ⟨hrv, hlpv⟩ := osRates_sound hcal.rate hoR
+  obtain ⟨hrv, hlpv, hrpd⟩ := osRates_sound hcal.rate hoR
   have hpo : lv.posOff < u128Bound := hF.posOff
-  have hfe : ∃ k fs co claim, f.2 = { rt.2 with k := k, fs := fs, co := co, claim := claim } :=
-    osRounds_snd true lv.foldsOff lv.folds rt.2
-  obtain ⟨_, _, _, _, hfe⟩ := hfe
+  obtain ⟨_, _, _, _, _, _, hfe⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds rt.2
   have hflp : f.2.lp = rt.2.lp := by rw [hfe]
   have hfrts : f.2.rts = rt.2.rts := by rw [hfe]
   -- the folds
-  have hpz : PadZ σ (rt.2.pad.getD (osPadV c)) := by
-    obtain ⟨p, hp⟩ := hin.pads
-    have := hin.pad p hp
-    show PadZ σ (st.pad.getD (osPadV c))
-    rw [hp]; exact this
-  obtain ⟨xs0, gs, rounds, hx0, hgl, hrl, hrd0, hrun0, hcur0, hfs0, hm0, hco0, -, -, lg, lc⟩ :=
-    osRounds_sound hcal.gc hwt true lv.folds lv.foldsOff rt.2 ws D hin.fs hpz hin.claim hoF
+  obtain ⟨xs0, gs, rounds, S0, hx0, hgl, hrl, hrd0, hrun0, ht0, -, hcur0, hm0, hco0, -, lg, lc⟩ :=
+    osRounds_sound hcal.gc hwt lv.folds lv.foldsOff rt.2 ws D S
+      (osPad_some hin.pad hrpd) ht hin.claim hoF
   replace hcur0 : f.2.cur σ = st.cur σ * gen ^ (5 * lv.folds) := hcur0
   replace hrd0 : ReadsAt rd (st.cur σ) xs0 := hrd0
   have hmF : MatsOk σ f.2.mats := by rw [hm0]; exact hin.mats
@@ -299,39 +173,41 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     show st.co + 5 * lv.folds < u128Bound
     omega
   -- the final lane
-  obtain ⟨fold, nn, hM⟩ := osFinalMsg_sound hcal.fmsg hfs0 hmF hcoF hoM
-  set S := (f.2.F σ).absorbAll fold dsObserve with hS
+  obtain ⟨fold, nn, hM⟩ := osFinalMsg_sound ht0 hcal.fmsg hmF hcoF hoM
+  set F0 : Fs := ⟨S0, []⟩ with hF0
+  set G := F0.absorbAll fold dsObserve with hG
+  set S' := G.nonceState nn with hS'
   have hgq := hcal.gc queryGrind m.2.k (.n m.2.pow0) (.n osTabs) (by decide) hwt hoG
-  obtain ⟨gok, -, -⟩ := grindSqueeze_cells (s := S) (bits := queryGrind) (by decide) nn _ _
+  obtain ⟨gok, -, -⟩ := grindSqueeze_cells (s := G) (bits := queryGrind) (by decide) nn _ _
     hM.word0 hM.pow0 hgq
-  have hpow1 : powOk queryGrind (Keccak.lane (S.nonceState nn) 2) = true :=
+  have hpow1 : powOk queryGrind (Keccak.lane S' 2) = true :=
     gok.resolve_left (by decide)
   -- the positions, the normalized lane
   have hsq5 := hF.sq5
   have hsqv : σ (.n ((gr.2.rts.getLast?.getD []).getD 1 0)) = gen ^ lv.squeezes := by
-    have e : gr.2.rts = st.rts ++ [[st.k + 1 + 2 * 0 + 1, st.k + 1 + 2 * 1 + 1,
-        st.k + 1 + 2 * 2 + 1, st.k + 1 + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
+    have e : gr.2.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
+        osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
     rw [e, List.getLast?_append, List.getLast?_singleton, Option.some_or]
     have := hrv 1 (by decide)
     simp only [Option.getD_some, List.getD_cons_succ, List.getD_cons_zero]
     rw [this]
     exact gw_eq (by simp [osRateVals]; unfold u128Bound at *; omega)
   have hSq := osPositions_sound hcal.lp hcal.rate hwt
-    (st := gr.2) (by rw [show gr.2.lp = rt.2.lp from hflp, hlpv, gw_eq hpo]) hsqv hM.mats hM.fs
-    hM.F rfl hoS
+    (st := gr.2) (by rw [show gr.2.lp = rt.2.lp from hflp, hlpv, gw_eq hpo]) hsqv
+    (S := S') (show SpOf rd σ m.2 S' from hM.sp) (w0 := challengeOf S')
+    (show σ (.n m.2.word0) = challengeOf S' from hM.word0) hoS
   obtain ⟨hhs, hhse⟩ := osHsFinal_sound hoH
-  have hmh : MatsOk σ h.2.mats := by rw [hhse]; exact hSq.mats
+  have hmh : MatsOk σ h.2.mats := by rw [hhse, hSq.mats]; exact hM.mats
   have hf3 : 2 * lv.foldsOff < u128Bound := lt_of_le_of_lt (by omega) hF.r3
   obtain ⟨hargs, hcapC, hcpl, hflg, hlast, hdist, -, hoqC, hall, hrepC, hffC, -, lr0, lr1, hmq,
     hqe⟩ := osLq_sound hU hcal.rate hcal.lq hF.qu hcd8 hF.pwQ hmh hf3 hF.hs8
       (by rw [show h.2.lp = rt.2.lp from hflp, hlpv, gw_eq hpo]) hoQ
   set A := osQArgs σ c lvl lv h.2 with hA
   set Vq := V (osQueriesName c lvl lv) A ((osQCallOf c lvl lv h.2).2.map σ) with hVq
-  have eq_q : q.2.fs = sq.2.fs ∧ q.2.cb = sq.2.cb ∧ q.2.co = sq.2.co ∧ q.2.claim = f.2.claim := by
+  have eq_q : q.2.sp = sq.2.sp ∧ q.2.cb = sq.2.cb ∧ q.2.co = sq.2.co ∧ q.2.claim = f.2.claim := by
     rw [hqe, hhse]
     exact ⟨rfl, rfl, rfl, by rw [hSq.claim]; rfl⟩
-  obtain ⟨eqfs, eqcb, eqco, eqcl⟩ := eq_q
-  have hqF : q.2.F σ = sq.2.F σ := by simp only [OsSt.F, eqfs]
+  obtain ⟨eqtok, eqcb, eqco, eqcl⟩ := eq_q
   have hqcur : q.2.cur σ = sq.2.cur σ := by simp only [OsSt.cur, eqcb, eqco]
   have hqrts : q.2.rts = f.2.rts := by rw [hqe, hhse]; rfl
   -- the root
@@ -340,14 +216,11 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     rw [loadHolds_unique lr0 hin.r0, loadHolds_unique lr1 hin.r1]
   -- the positions
   set P := 128 / lv.depth with hP
-  set S' := S.nonceState nn with hS'
-  have hw0 : σ (.n m.2.word0) = challengeOf S' := by rw [hM.word0, Keccak.challengeOf_cells]
-  set qs := sqPositions lv.depth (sqSample (challengeOf S') (capOf S')) lv.queries with hqs
+  set qs := sqPositions lv.depth (sqSample (challengeOf S') S') lv.queries with hqs
   have hqsl : qs.length = lv.queries := by simp [qs, sqPositions]
   have hpos := sq_positions (rd := rd) (d := lv.depth) (cd := lv.capDepth) (po := lv.posOff)
-    (S := lv.squeezes) (Q := lv.queries) (w := sqSample (challengeOf S') (capOf S'))
-    (queries := σ (.n (osQpos c))) (tabs := σ (.n osTabs)) hF.P1 hF.sq
-    (by rw [← hw0]; exact hSq.dec)
+    (S := lv.squeezes) (Q := lv.queries) (w := sqSample (challengeOf S') S')
+    (queries := σ (.n (osQpos c))) (tabs := σ (.n osTabs)) hF.P1 hF.sq hSq.dec
   -- the queries' openings
   set os := osLevelW rd V c lvl lv A ((osQCallOf c lvl lv h.2).2.map σ) with hos
   have hW : osLevelW rd V c lvl lv ((osQCallOf c lvl lv h.2).1.map σ)
@@ -417,10 +290,15 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     exact ffVal_eq_novelEval hF.mu64 _ fold hsv hF.van (by rw [hfl]; exact hF.nhs)
       (by simp [hsv]) hhsv
   -- the closing rounds
-  have hfsq : q.2.fs.length = 5 := by rw [eqfs]; exact hSq.fs
+  set F3 : Fs := ((⟨S', []⟩ : Fs).squeezeN (sqCount P lv.queries - 1)).2 with hF3
+  have htq : SpOf rd σ q.2 F3.state := by
+    have := hSq.sp; rw [hF.sq] at this
+    have er : q.2.run = sq.2.run := by rw [hqe, hhse]
+    unfold SpOf; rw [eqtok, er]; exact this
   have hcoq : q.2.co < u128Bound := by
     rw [eqco, hSq.co, show gr.2.co = m.2.co from rfl, hM.co]; unfold u128Bound; positivity
-  obtain ⟨pairs, hpl, hrdT, hFT, hclT, hT, hTl⟩ := osTail_sound (c := c) hcal.tail hfsq hcoq hokT
+  obtain ⟨pairs, hpl, hrdT, htT, hclT, hT, hTl⟩ :=
+    osTail_sound (c := c) hcal.tail htq hcoq hokT
   -- the Spec's level
   have hlead : ∀ o ∈ os, o.leaf.take (lvWidth lvl lv - row) =
       List.replicate (lvWidth lvl lv - row) 0 :=
@@ -429,14 +307,11 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
     { ws with claim := σ (.n f.2.claim) + gs.prod * D, alphas := ws.alphas ++ gs } with hws1
   have hg1 : ws1.alphas.length = lv.foldsOff + lv.folds := by simp [ws1, hin.glen, hgl]
   have hmu : logN - ws1.alphas.length = c.yrLog := by rw [hg1]; exact hF.cols
-  set F3 : Fs := ((⟨capOf S', []⟩ : Fs).squeezeN (sqCount P lv.queries - 1)).2 with hF3
-  have hsqF : sq.2.F σ = F3 := by rw [hSq.F, hF.sq]
-  have hqF3 : (q.2.F σ).cap = F3.cap := by rw [hqF, hsqF]
   have hqcl : σ (.n q.2.claim) = σ (.n f.2.claim) := by rw [eqcl]
-  rw [hqF3, hqcl] at hFT hclT hT hTl
-  obtain ⟨tadd1, tadd2, tadd3⟩ := tailRun_add pairs F3.cap (σ (.n f.2.claim)) (gs.prod * D)
-  set T := (tailRun pairs F3.cap (σ (.n f.2.claim))).1 with hTd
-  have hrun1 := levelLast_run logN lane lvl level ws1 rounds' (f.2.F σ) R hin.R fold
+  rw [hqcl] at htT hclT hT hTl
+  obtain ⟨tadd1, tadd2, tadd3⟩ := tailRun_add pairs F3.state (σ (.n f.2.claim)) (gs.prod * D)
+  set T := (tailRun pairs F3.state (σ (.n f.2.claim))).1 with hTd
+  have hrun1 := levelLast_run logN lane lvl level ws1 rounds' F0 R hin.R fold
     (by rw [hmu, hF.ylen, hfl, hF.fold]) nn (by decide)
     (by rw [hmu, ← hF.depth]; exact hF.P1) (by rw [hF.queries]; exact hF.q0)
     hpow1 qs (by rw [hmu, ← hF.depth, hF.queries]) F3 (by rw [hmu, ← hF.depth, hF.queries])
@@ -447,11 +322,12 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   rw [hmu] at hrun1
   have hws1c : ws1.claim = σ (.n f.2.claim) + gs.prod * D := rfl
   rw [hws1c, tadd1, tadd2, tadd3] at hrun1
-  have hrts' : (osTail c q.2).2.1.rts = st.rts ++ [[st.k + 1 + 2 * 0 + 1, st.k + 1 + 2 * 1 + 1,
-      st.k + 1 + 2 * 2 + 1, st.k + 1 + 2 * 3 + 1]] :=
+  have hrts' : (osTail c q.2).2.1.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
+      osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] :=
     ((osTail_rts c q.2).trans (hqrts.trans hfrts)).trans (osRates_rts c lvl st)
-  refine ⟨xs0 ++ (fold ++ [nn] ++ tailWords pairs), gs, fold, T, ?_, ?_, hgl, hfl, ?_,
-    ?_, hM.fmsg,
+  refine ⟨xs0 ++ (fold ++ [nn] ++ tailWords pairs), gs, fold, T,
+    (tailRun pairs F3.state (σ (.n f.2.claim))).2.2, ?_, ?_, hgl, hfl, ?_,
+    ?_, htT, hM.fmsg,
     ?_, ?_, ?_, by rw [hW]; exact hag, _, hrts', rtOk_of hrv⟩
   · simp [lvWords, hfin, hx0, hfl, tailWords_length, hpl]; ring
   · refine readsAt_append hrd0 (readsAt_append ?_ ?_)
@@ -462,9 +338,8 @@ theorem osLevelLast_sound {V : FrameMap} (hU : UnfoldsV rd C V)
   · rw [hTd, hTl]
   · have h0 := RunsTo.withRoots hrun0 R
     rw [hF.fold]
-    refine RunsWith.of_eq (RunsWith.bind' h0 hrun1) rfl (by simp) (by rw [hW]; rfl) rfl ?_ ?_ rfl
-    · simp only [ws1, hF.ylen, hclT]
-    · rw [hFT]
+    refine RunsWith.of_eq (RunsWith.bind' h0 hrun1) rfl (by simp) (by rw [hW]; rfl) rfl ?_ rfl rfl
+    simp only [ws1, hF.ylen, hclT]
   · exact hT
   · intro j hj; exact lg j hj
   · rw [osTail_mats]; exact hmq

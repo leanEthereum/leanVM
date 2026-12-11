@@ -11,7 +11,8 @@ The pass reads a function's hints through a cursor (`advC`, `hintsC`); with the 
 every entry from the offset's pc on (`CurOk`). What the walk knows at offset `i`: the live path and
 pending groups before it (`preF`, the pass over the code's first `i` instructions), and a state of
 the executor is at the offset when the live path holds there or a pending group into the offset
-does (`AtF`). `atF_zero`: the entry. `atF_step`: at an offset the walk accepts, the joined path holds
+does (`AtF`). The walk knows a cell written at an offset when its state there, cut and joined (`retSt`), has
+it (`KnownW`). `atF_zero`: the entry. `atF_step`: at an offset the walk accepts, the joined path holds
 and its step (`offF`) goes through; what falls through holds at the next offset, and a group it adds
 into a later offset `j` holds at `j` (`covF_forward`).
 -/
@@ -617,12 +618,22 @@ theorem cutF_spec {Fn : FFun} {i : ℕ} {cur c1 : Option FSt} {pend p1 : FPend}
   · cases h
     exact ⟨fun _ h ↦ h, fun _ _ h ↦ h, fun _ _ h ↦ h⟩
 
+/-- A step that goes through passed its fresh cells' check. -/
+theorem offF_fresh {Fn : FFun} {i : ℕ} {hs : List Hint} {A : FSt} {ins : OffsetInstruction} {pend : FPend}
+    {r : Option FSt × FPend} (h : offF Fn i hs A ins pend = some r) : freshF Fn A ins = true := by
+  unfold offF at h
+  split at h
+  · assumption
+  · cases h
+
 /-- What one path's step does to the pending groups. -/
 theorem offF_pend {Fn : FFun} (har : armsOk Fn = true) {i : ℕ} {hs : List Hint} {A : FSt}
     {ins : OffsetInstruction} {pend pend' : FPend} {cur' : Option FSt}
     (h : offF Fn i hs A ins pend = some (cur', pend')) :
     PendLeF img pend pend' ∧ (PendOkF Fn.arms pend (i + 1) → PendOkF Fn.arms pend' (i + 1)) := by
+  have hf := offF_fresh h
   unfold offF at h
+  rw [ite_eq_left hf] at h
   split at h
   · cases h
   · rename_i A1 _
@@ -748,6 +759,62 @@ theorem atF_ret {Fn : FFun} {code : List OffsetInstruction} (har : armsOk Fn = t
   dsimp only
   rw [hcut]
   exact hA
+
+/-- **The walk's state at an offset steps through it**, where the walk accepts the code. -/
+theorem retSt_step {Fn : FFun} {code : List OffsetInstruction} (hw : FrameAcc Fn code) {i : ℕ} (hi : i < code.length)
+    {A : FSt} (hA : retSt Fn code i = some A) :
+    ∃ pend r, offF Fn i (Mode.hintsAt Fn.hints (Fn.entry + i)) A code[i] pend = some r := by
+  obtain ⟨⟨c2, p2⟩, h2⟩ := preF_isSome hw (i + 1)
+  rw [preF_succ hi] at h2
+  obtain ⟨⟨cur, pend⟩, h0, h2⟩ := Option.bind_eq_some_iff.mp h2
+  rw [frameRunH_one] at h2
+  obtain ⟨c1, p1, hcut, hj⟩ := passH_cases h2
+  unfold retSt at hA
+  rw [h0] at hA
+  dsimp only at hA
+  rw [hcut] at hA
+  dsimp only at hA
+  rcases hj with ⟨hn, -, -⟩ | ⟨A', hA', ho⟩
+  · rw [hA] at hn; cases hn
+  · rw [hA] at hA'; cases hA'
+    exact ⟨_, _, ho⟩
+
+/-- **The walk knows frame cell `o` written at offset `i`**: its state there (`retSt`: the live path and the groups
+into `i`, cut and joined) has it written, or it has none. -/
+noncomputable def KnownW (Fn : FFun) (code : List OffsetInstruction) (i o : ℕ) : Bool :=
+  (retSt Fn code i).all (·.hasW o)
+
+/-- **A cell the executor has not written at a state of offset `i` is one the walk does not know written there.** -/
+theorem knownW_false_of_unwritten {Fn : FFun} {code : List OffsetInstruction} (har : armsOk Fn = true)
+    (hacc : FrameAcc Fn code) {i o : ℕ} (hi : i < code.length) {s : Prover.Exec.St} (h : AtF img Fn code i s)
+    (hw : s.mem.written (s.fp + o) = false) : KnownW Fn code i o = false := by
+  obtain ⟨A, hA, hH⟩ := atF_ret har hacc hi h
+  simp only [KnownW, hA, Option.all_some]
+  cases e : A.hasW o
+  · rfl
+  · rw [hH.2.w o e] at hw; cases hw
+
+/-- **An output cell of a placed `KECCAK` the walk does not know written is a fresh cell** of the function, where the
+walk accepts the code. -/
+theorem knownW_fresh_has {Fn : FFun} {code : List OffsetInstruction} (hacc : FrameAcc Fn code)
+    {i m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags}
+    (hi : code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) (hp : f.place.isSome = true)
+    {k : ℕ} (hk : k < 2) (hw : KnownW Fn code i (out + k) = false) : Bits.has Fn.fresh (out + k) = true := by
+  obtain ⟨hil, hci⟩ := List.getElem?_eq_some_iff.mp hi
+  cases hA : retSt Fn code i with
+  | none => simp [KnownW, hA] at hw
+  | some A =>
+    simp only [KnownW, hA, Option.all_some] at hw
+    obtain ⟨pend, r, ho⟩ := retSt_step hacc hil hA
+    have hf := offF_fresh ho
+    rw [hci] at hf
+    simp only [freshF, Bool.or_eq_true, Bool.and_eq_true, Option.isNone_iff_eq_none] at hf
+    rcases hf with hn | ⟨h0, h1⟩
+    · rw [hn] at hp; cases hp
+    · obtain rfl | rfl : k = 0 ∨ k = 1 := by omega
+      · rw [Nat.add_zero] at hw ⊢
+        simpa [hw] using h0
+      · simpa [hw] using h1
 
 end Off
 

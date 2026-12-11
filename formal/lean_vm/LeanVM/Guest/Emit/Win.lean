@@ -166,11 +166,11 @@ theorem plumbs_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) : ∀ (ps
 theorem pop_app (o : List EInstr) (t : List (ℕ × Imm)) (st : St) : pop (st.app o t) = ((pop st).1, (pop st).2.app o t) := by
   unfold pop; simp only [St.app_sites]; split <;> rfl
 
-theorem emitKeccak_app (o : List EInstr) (t : List (ℕ × Imm)) (ins outs : List ℕ) (iO oO : Bool) (st : St) :
-    emitKeccak ins outs iO oO (st.app o t) = (emitKeccak ins outs iO oO st).app o t := by
+theorem emitKeccak_app (o : List EInstr) (t : List (ℕ × Imm)) (ins outs : List ℕ) (f : LeanVM.Semantics.KeccakFlags)
+    (st : St) : emitKeccak ins outs f (st.app o t) = (emitKeccak ins outs f st).app o t := by
   unfold emitKeccak
   split
-  · split <;> simp only [put_app, push_app, cond_app]
+  · simp only [put_app, push_app, cond_app]
   · rfl
 
 theorem destW_app (o : List EInstr) (t : List (ℕ × Imm)) (loc : Trie ℕ) (d : Core.Dest) (st : St) :
@@ -223,7 +223,10 @@ theorem emitAtom_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (loc : 
   | const d x => simp only [emitAtom, St.app_sc, need_app, setConst_app, cond_app]
   | add d a b => simp only [emitAtom, St.app_sc, need_app, putArith_app, cond_app]
   | mul d a b => simp only [emitAtom, St.app_sc, need_app, putArith_app, cond_app]
-  | copy d s' => simp only [emitAtom, St.app_sc, need_app, put_app, copyBnd_app]; exact cond_app _ o t _ _
+  | copy d s' =>
+    simp only [emitAtom, St.app_sc]
+    cases Nat.beq s.form 2 <;>
+      simp only [Bool.cond_true, Bool.cond_false, need_app, put_app, copyBnd_app] <;> exact cond_app _ o t _ _
   | load d p off =>
     simp only [emitAtom, St.app_sc]
     cases Nat.beq s.form 1 <;> cases Nat.beq s.form 2 <;> simp only [Bool.cond_true, Bool.cond_false]
@@ -236,7 +239,7 @@ theorem emitAtom_app (o : List EInstr) (t : List (ℕ × Imm)) (X : Ctx) (loc : 
   | assertNe x i p => simp only [emitAtom, put_app, push_app, cond_app, setAvail_app]
   | rangeCheck x y t1 t2 k => simp only [emitAtom, put_app, setAvail_app, fileRange_app]
   | assertInK a b => simp only [emitAtom, St.app_sc, need_app, put_app]
-  | keccak ins outs iO oO => exact emitKeccak_app o t _ _ iO oO st
+  | keccak ins outs f => exact emitKeccak_app o t _ _ _ st
   | frameAddr p run =>
     simp only [emitAtom, St.app_sc]
     split

@@ -41,15 +41,18 @@ pub(crate) struct Jrow {
     pub(crate) bytecode_read: u32,
 }
 
-/// `KECCAK` row: the per-cell memory access counts, in the order the table flushes
-/// them (`tables::KeccakOp::cell`): the four `m` cells, the four `tail` cells, `b8`, the
-/// four `cap` cells, then the thirteen output cells, zero for one the row does not write.
-/// The input lanes are read back from the final memory image, the output lanes their permutation.
+/// `KECCAK` row: the per-cell memory access counts, in the order the table flushes them: the nine message cells, the
+/// four capacity cells, the value slots' four, then the thirteen written cells, zero for one the row does not write. Its input
+/// lanes are the trace's `keccak_inputs`, the output lanes their permutation.
+#[derive(Clone, Copy)]
 pub(crate) struct Krow {
     pub(crate) pc: u32,
     pub(crate) fp: u32,
     pub(crate) r: [u32; crate::keccak::ROW_CELLS],
     pub(crate) bytecode_read: u32,
+    /// `fill`, `fill0` and `fill1`: the read limb that holds no lane, then a placed write's untouched limb and its
+    /// partial limbs' other bytes.
+    pub(crate) fill: [u64; 3],
 }
 
 pub(crate) struct Trace {
@@ -59,6 +62,8 @@ pub(crate) struct Trace {
     pub(crate) deref: Vec<Drow>,
     pub(crate) jump: Vec<Jrow>,
     pub(crate) keccak: Vec<Krow>,
+    /// Each `KECCAK` row's input lanes.
+    pub(crate) keccak_inputs: Vec<[u64; primitives::hash::STATE_LANES]>,
     pub(crate) bytecode_count: Vec<u32>, // per-pc execution count; the column holds g^{A[pc]}
     /// One past the highest access count, of a cell or a pc: the `g`-powers a fill looks up.
     pub(crate) counts: usize,
