@@ -42,7 +42,7 @@ theorem readCells_eq_memRun : readCells = memRun := rfl
 /-- **The claims of `5n` cells**, five a claim, hash as the cells' bytes. -/
 theorem claims_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 5 * n →
     ((List.range n).map fun s ↦ (Vector.ofFn fun i : Fin 5 ↦ cells.getD (5 * s + i) 0 : Claim)).flatMap
-      claimBytes = cellsBytes cells := by
+      Node.cellBytes = cellsBytes cells := by
   intro cells n
   induction n generalizing cells with
   | zero => intro h; simp_all [cellsBytes]
@@ -58,7 +58,8 @@ theorem claims_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 5 * n →
         List.getD_cons_succ]
     rw [List.range_succ_eq_map, List.map_cons, List.flatMap_cons, List.map_map, hs,
       ih rest (by simp at h; omega)]
-    simp [claimBytes, cellsBytes, cellBytes, List.ofFn_succ, Vector.toList_ofFn, E.toBytes]
+    simp [Node.cellBytes, cellsBytes, LeanVM.Guest.Value.Keccak.cellBytes, List.ofFn_succ, Vector.toList_ofFn,
+      E.toBytes]
 
 end
 end LeanVM.Guest.B1.Main

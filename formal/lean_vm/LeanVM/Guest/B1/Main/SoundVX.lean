@@ -169,7 +169,7 @@ theorem main_sound_C {bytecode : List K}
     exact ⟨Kr, hK⟩
   obtain ⟨rx, rs, hrx, hrs⟩ := raw_slots MF
   have hW := writers MF hK hrx hrs
-  have hown := own_digest MF
+  have hown := own_digest MF hK hW hm cw
   have hlog := log2_bytecode hbl
   -- the statement's digest
   have hdig : statementDigest (decIv σ) (decStmt σ rd) = D := by

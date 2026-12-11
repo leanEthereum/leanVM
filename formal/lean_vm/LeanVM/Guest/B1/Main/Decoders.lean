@@ -31,8 +31,8 @@ import LeanVM.Guest.Data.ValNames.main_loop3
 * `sigsXmss`, `sigsSphincs`: each raw check a raw signature of the claim read from its cells
   (`ofCells`).
 * `sigsXmss_claims`, `mem_sigsXmss` (and leanSPHINCS's): when the checks' cells are claims', the
-  raw signatures' claims are the ones their checks write (`lxRaw_cells`); each raw signature is a
-  check's signature on its cells' claim;
+  raw signatures' claims are the ones their checks write, read back (`lxRaw_cells`,
+  `ofClaim_toClaim`); each raw signature is a check's signature on its cells' claim;
 * `decWit`: the witness.
 -/
 
@@ -87,23 +87,26 @@ def sigsSphincs (raws : List (List E × Sphincs.Signature)) : List (LeanSphincsC
 
 /-! ## The raw signatures -/
 
-/-- **The raw signatures' claims are the ones their checks write** when their cells are claims'. -/
+/-- **The raw signatures' claims are the ones their checks write, read back** (`ofClaim`), when
+their cells are claims': a check writes its claim's `toClaim` (`lxRaw_cells`). -/
 theorem sigsXmss_claims {raws : List (List E × LeanXmss.SignatureFields)}
     (h : ∀ r ∈ raws, ∃ c : LeanXmssClaim, c.cells = r.1) :
-    (sigsXmss raws).map (·.1.toClaim) = raws.map (Sig.lxRaw ·.1) := by
+    (sigsXmss raws).map (·.1) = raws.map fun r ↦ LeanXmssClaim.ofClaim (Sig.lxRaw r.1) := by
   rw [sigsXmss, List.map_map]
   exact List.map_congr_left fun r hr ↦ by
+    obtain ⟨c, hc⟩ := h r hr
     simp only [Function.comp_apply]
-    rw [← Sig.lxRaw_cells, LeanXmssClaim.cells_ofCells (h r hr)]
+    rw [← hc, Sig.lxRaw_cells, LeanXmssClaim.ofClaim_toClaim, LeanXmssClaim.ofCells_cells]
 
 /-- Likewise for leanSPHINCS. -/
 theorem sigsSphincs_claims {raws : List (List E × Sphincs.Signature)}
     (h : ∀ r ∈ raws, ∃ c : LeanSphincsClaim, c.cells = r.1) :
-    (sigsSphincs raws).map (·.1.toClaim) = raws.map (Sig.spRaw ·.1) := by
+    (sigsSphincs raws).map (·.1) = raws.map fun r ↦ LeanSphincsClaim.ofClaim (Sig.spRaw r.1) := by
   rw [sigsSphincs, List.map_map]
   exact List.map_congr_left fun r hr ↦ by
+    obtain ⟨c, hc⟩ := h r hr
     simp only [Function.comp_apply]
-    rw [← Sig.spRaw_cells, LeanSphincsClaim.cells_ofCells (h r hr)]
+    rw [← hc, Sig.spRaw_cells, LeanSphincsClaim.ofClaim_toClaim, LeanSphincsClaim.ofCells_cells]
 
 /-- **A raw signature** is a raw check's signature on the claim of its cells. -/
 theorem mem_sigsXmss {raws : List (List E × LeanXmss.SignatureFields)}
