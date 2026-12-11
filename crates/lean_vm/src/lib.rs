@@ -37,6 +37,12 @@ pub fn set_low_memory(on: bool) {
     P::set_low_memory(on);
 }
 
+/// Runs `f(i)` for every `i < n` on the prover's thread pool. `f` must not use the pool itself.
+#[doc(hidden)]
+pub fn __map_collect<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
+    P::map_collect(n, f)
+}
+
 /// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs.
 ///
 /// - `children`: at most [`MAX_RECURSIONS`], each with its claims.

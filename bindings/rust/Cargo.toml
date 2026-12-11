@@ -12,7 +12,7 @@ categories = ["cryptography"]
 
 [features]
 default = ["aggregation"]
-aggregation = ["dep:aggregation", "dep:lean_vm"]
+aggregation = ["dep:aggregation", "dep:lean_vm", "dep:allocator"]
 
 [dependencies]
 getrandom = "0.3"
@@ -21,7 +21,11 @@ lean_vrf = { workspace = true }
 aggregation = { workspace = true, optional = true }
 lean_vm = { workspace = true, optional = true, features = ["cpu_tiers"] }
 lean_xmss = { workspace = true }
+proved-sphincs = { workspace = true }
 thiserror = "2.0.21"
+
+[target.'cfg(unix)'.dependencies]
+allocator = { workspace = true, optional = true }
 
 [dev-dependencies]
 proptest = { version = "1.12", default-features = false, features = ["std"] }

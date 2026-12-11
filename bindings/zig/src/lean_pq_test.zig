@@ -236,6 +236,14 @@ test "exports the protocol version" {
     try std.testing.expect(lpq.protocolVersion() >= 1);
 }
 
+test "warms memory" {
+    try lpq.warmMemory(1 << 20);
+    // Warming does nothing on Windows.
+    if (@import("builtin").os.tag != .windows) {
+        try std.testing.expectError(error.NativeFailure, lpq.warmMemory(std.math.maxInt(usize)));
+    }
+}
+
 test "setup keeps its thread count" {
     try lpq.setup(0);
     lpq.setLowMemory(false);

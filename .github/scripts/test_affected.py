@@ -200,8 +200,15 @@ class WorkflowTests(unittest.TestCase):
 class OtherTests(unittest.TestCase):
     def test_documentation_selects_nothing(self):
         self.assertEqual(select("README.md", "AGENTS.md", "doc/leanvm/main.tex", "formal/README.md",
-                                "formal/lean_vm/README.md", "formal/notes/kernel-cost.md", "bindings/README.md",
+                                "formal/lean_vm/README.md", "formal/notes/kernel-cost.md", "bindings/RELEASING.md",
                                 ".agents/skills/review-pr/SKILL.md", ".github/workflows/doc.yml"), NONE)
+
+    def test_what_the_sig_asm_job_reads_selects_it(self):
+        for path in ("formal/lean_sig_asm/TCB.md", "bindings/README.md", "bindings/Cargo.lock",
+                     "bindings/.cargo/config.toml", "bindings/native/src/lib.rs", "bindings/proved_sphincs/build.rs",
+                     "bindings/go/sphincs.go", "bindings/zig/include/lean_pq_native.h"):
+            self.assertEqual(select(path), {"sig_asm"}, path)
+        self.assertEqual(select("bindings/python/src/lib.rs"), NONE)
 
     def test_an_empty_diff_selects_nothing(self):
         self.assertEqual(select(), NONE)
