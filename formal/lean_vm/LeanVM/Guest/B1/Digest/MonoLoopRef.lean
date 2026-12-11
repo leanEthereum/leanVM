@@ -75,7 +75,7 @@ def mlCov : ℕ → Tm MlName
 /-- The walk's table entry after `j` claims. -/
 def mlEnt : ℕ → Tm MlName
   | 0 => .v .ent0
-  | j + 1 => .mul (mlEnt j) (.mul (.v (.gap j)) (.v (.gap j)))
+  | j + 1 => .mul (mlEnt j) ((Tm.v (.gap j)).powC claimCells)
 
 /-- Claim `j` of `child_claims_mono`: its gap read through, its coverage slot marked, its cells
 read. -/
@@ -148,7 +148,7 @@ theorem mlEnt_eval (ρ : MlName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j) 
     (j : ℕ) : (mlEnt j).eval ρ = entW (ρ .ent0) gaps j := by
   induction j with
   | zero => rfl
-  | succ j ih => simp only [mlEnt, Tm.eval, entW, ih, hg]
+  | succ j ih => simp only [mlEnt, Tm.eval, entW, ih, hg, Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
 
 private theorem satList_map {α : Type} {ρ : MlName → E} (f : α → Cmd MlName) :
     ∀ l : List α, Cmd.SatList rd ρ (l.map f) ↔ ∀ x ∈ l, (f x).Sat rd ρ
@@ -208,7 +208,8 @@ theorem mlFrame_fwdAt {G nb : ℕ} {cG cE : E} {ρ : MlName → E}
   have hent : ∀ j, j ≤ G → (mlEnt j).eval ρ = entW (ρ .ent0) G' j := fun j hj => by
     induction j with
     | zero => rfl
-    | succ j ih => simp only [mlEnt, Tm.eval, entW, ih (by omega), hG j (by omega)]
+    | succ j ih =>
+      simp only [mlEnt, Tm.eval, entW, ih (by omega), hG j (by omega), Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
   refine ⟨hc0, he0,
     (List.range (claimCells * G)).map fun i => ρ (.cell i), by simp [mlGaps], by simp,
     fun j hj => ?_, by rw [← hcov G le_rfl]; exact hcG, by rw [← hent G le_rfl]; exact heE, hst,

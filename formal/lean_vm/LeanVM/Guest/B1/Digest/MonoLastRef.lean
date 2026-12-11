@@ -70,11 +70,10 @@ def cmlCov : ℕ → Tm CmName
   | 0 => .v .cov0
   | j + 1 => .mul (cmlCov j) (.v (.gap j))
 
-/-- The walk's table entry after `j` claims (`gap ** CLAIM_CELLS`, two cells a claim), as the source
-forms it. -/
+/-- The walk's table entry after `j` claims (`gap ** CLAIM_CELLS`), as the source forms it. -/
 def cmlEnt : ℕ → Tm CmName
   | 0 => .v .ent0
-  | j + 1 => .mul (cmlEnt j) (.mul (.v (.gap j)) (.v (.gap j)))
+  | j + 1 => .mul (cmlEnt j) ((Tm.v (.gap j)).powC claimCells)
 
 /-- Claim `j` of `child_claims_mono`: its gap read through, its coverage slot marked, its cells
 read. -/
@@ -113,7 +112,7 @@ def covW (cov0 : E) (gaps : List E) : ℕ → E
 /-- The walk's table entry after `j` claims of gaps `gaps`, from `ent0`. -/
 def entW (ent0 : E) (gaps : List E) : ℕ → E
   | 0 => ent0
-  | j + 1 => entW ent0 gaps j * (gaps.getD j 0 * gaps.getD j 0)
+  | j + 1 => entW ent0 gaps j * gaps.getD j 0 ^ claimCells
 
 /-- Claim `j` of the walk: its gap is a readable address, the coverage slot `covW (j + 1) · g^j`
 holds `mark`, and its cells are the words at `entW (j + 1) · g^(CLAIM_CELLS j + c)`. -/
@@ -176,7 +175,7 @@ theorem cmlEnt_eval (ρ : CmName → E) (gaps : List E) (hg : ∀ j, ρ (.gap j)
     (j : ℕ) : (cmlEnt j).eval ρ = entW (ρ .ent0) gaps j := by
   induction j with
   | zero => rfl
-  | succ j ih => simp only [cmlEnt, Tm.eval, entW, ih, hg]
+  | succ j ih => simp only [cmlEnt, Tm.eval, entW, ih, hg, Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
 
 private theorem satList_map {α : Type} {ρ : CmName → E} (f : α → Cmd CmName) :
     ∀ l : List α, Cmd.SatList rd ρ (l.map f) ↔ ∀ x ∈ l, (f x).Sat rd ρ
@@ -220,7 +219,9 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
   have hent : ∀ j, j ≤ k → (cmlEnt j).eval ρ = entW (ρ .ent0) (gapsOf ρ k) j := fun j hj => by
     induction j with
     | zero => rfl
-    | succ j ih => simp only [cmlEnt, Tm.eval, entW, ih (by omega), hG j (by omega)]
+    | succ j ih =>
+      simp only [cmlEnt, Tm.eval, entW, ih (by omega), hG j (by omega),
+        Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
   rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
     Cmd.satList_unroll, rec_iff, cmlEnd_iff] at hb
   obtain ⟨⟨⟨⟨⟨hc0, he0, -⟩, hcl⟩, hrc⟩, hch⟩, hend, hr⟩ := hb

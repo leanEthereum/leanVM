@@ -105,7 +105,7 @@ theorem chPre_calls : chPre.filterMap Main.Stmt.callS =
         [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"),
           .n (val% «claim_list_chain» "mid_entries"), .n (val% «claim_list_chain» "mid")], []),
       (none, fn_idx% «claim_list_tail»,
-        [.n (val% «claim_list_chain» "s6#7"), .n (val% «claim_list_chain» "s6#14"), .n (val% «claim_list_chain» "rest")],
+        [.n (val% «claim_list_chain» "s6#7"), .n (val% «claim_list_chain» "s6#17"), .n (val% «claim_list_chain» "rest")],
         [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")])] := by
   decide +kernel
 
@@ -132,7 +132,7 @@ theorem chσ (ρ : ChName → E) :
     chMap.sig ρ (.n (val% «claim_list_chain» "mid")) = chMid.eval ρ ∧
     chMap.sig ρ (.n (val% «claim_list_chain» "mid_entries")) = chMidE.eval ρ ∧
     chMap.sig ρ (.n (val% «claim_list_chain» "s6#7")) = chLast.eval ρ ∧
-    chMap.sig ρ (.n (val% «claim_list_chain» "s6#14")) = chLastE.eval ρ ∧
+    chMap.sig ρ (.n (val% «claim_list_chain» "s6#17")) = chLastE.eval ρ ∧
     chMap.sig ρ (.n (val% «claim_list_chain» "s2#1")) = word 1 0 + ρ .b ∧
     chMap.sig ρ (.n (val% «claim_list_chain» "s2#2")) = word 1 0 ∧
     chMap.sig ρ (.n (val% «claim_list_chain» "s5#1")) = word 1 0 + ρ .g ∧
@@ -212,7 +212,7 @@ theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn : 
       (k := 0) (m := a) (cells := cells) (by decide) (by omega) (by omega)
       (fun j _ hj => by
         have := hrec j (by omega)
-        rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (32 * j), ← Nat.zero_add (claimBig * j)] at this)
+        rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this)
       (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hr
     rwa [Nat.mul_zero, Nat.add_zero, pow_zero] at this
   · rw [← pow_zero gen] at h
@@ -223,15 +223,17 @@ theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn : 
       rw [← pow_mul, ← pow_add]; congr 1; ring
     rw [e1, e2]
     have := loop_rel claim_list_chain_loop1_iff (by decide) (by decide) (c := c0 + keccakState * a) (eP := eP)
-      (S0 := claimBig * a) (B0 := 32 * a) (k := 0) (m := b) (cells := cells) (by simp only [claimCells, claimBig, rate]; ring)
+      (S0 := claimBig * a) (B0 := bigBlocks * a) (k := 0) (m := b) (cells := cells)
+      (by simp only [claimCells, claimBig, rate, bigBlocks]; ring)
       (by omega) (by omega) (fun j _ hj => by
         have := hrec (a + j) (by omega)
         rwa [recBlocks_add, recClaims_add, Nat.mul_add keccakState a j, ← Nat.add_assoc] at this)
       (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hr
     rwa [pow_zero] at this
   · rw [pow3, powE]
-    refine tail_honest (S := claimBig * a + claimGroup * b) (B := 32 * a + 4 * b) hc17
-      (by simp only [claimCells, claimBig, claimGroup, rate]; ring) ?_ (by rw [hl, hn']) (by ring) hr
+    refine tail_honest (S := claimBig * a + claimGroup * b) (B := bigBlocks * a + groupBlocks * b) hc17
+      (by simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring) ?_ (by rw [hl, hn'])
+      (by ring) hr
     have := hrec (a + b) le_rfl
     rwa [recBlocks_add, recClaims_add] at this
   · rw [← pow_mul, ← pow_mul, ← pow_add, ← pow_add]; congr 1
@@ -328,19 +330,20 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
         (by decide) (by omega) (by omega) (le_trans (Nat.mul_le_mul_left _ (by omega)) hcl)
         (fun rd h => ⟨fun j _ hj => by
           have := hrec c0 rd h j (by omega)
-          rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (32 * j), ← Nat.zero_add (claimBig * j)] at this,
+          rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this,
           (hmemK c0 rd h).2⟩) hL0 23
       rwa [Nat.mul_zero, Nat.add_zero] at this
     · simp only [decide_eq_true_eq] at ht
       exact loop_completeAt (fs := fs) (cert := cert) loop1_pure claim_list_chain_loop1_iff (by decide) (by decide)
-        (Lin := Lin ++ [(c0, buf)]) (c := c0 + keccakState * a) (eP := eP) (S0 := claimBig * a) (B0 := 32 * a)
-        (k := 0) (m := b) (cells := cells) (by simp only [claimCells, claimBig, rate]; ring) (by omega) (by omega) hcl
+        (Lin := Lin ++ [(c0, buf)]) (c := c0 + keccakState * a) (eP := eP) (S0 := claimBig * a) (B0 := bigBlocks * a)
+        (k := 0) (m := b) (cells := cells) (by simp only [claimCells, claimBig, rate, bigBlocks]; ring)
+        (by omega) (by omega) hcl
         (fun rd h => ⟨fun j _ hj => by
           have := hrec c0 rd h (a + j) (by omega)
           rwa [recBlocks_add, recClaims_add, Nat.mul_add keccakState a j, ← Nat.add_assoc] at this,
           (hmemK c0 rd h).2⟩) hL1 23
-    · exact tail_completeAt (S := claimBig * a + claimGroup * b) (B := 32 * a + 4 * b) hc17
-        (by simp only [claimCells, claimBig, claimGroup, rate]; ring) (by rw [hl, ← hn'])
+    · exact tail_completeAt (S := claimBig * a + claimGroup * b) (B := bigBlocks * a + groupBlocks * b) hc17
+        (by simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring) (by rw [hl, ← hn'])
         (fun rd h => ⟨by
           have := hrec c0 rd h (a + b) le_rfl
           rwa [recBlocks_add, recClaims_add] at this, (hmemK c0 rd h).2⟩) hT 23

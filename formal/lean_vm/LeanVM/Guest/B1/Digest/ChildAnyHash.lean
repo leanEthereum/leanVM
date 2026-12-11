@@ -122,8 +122,8 @@ theorem ChildAnyM.frames {e reg base lim b g r d0 d1 : E}
     ∃ chain lastg a bb, lim = lastg * gen ∧ b = gen ^ a ∧ g = gen ^ bb ∧
       (∀ e', b = gen ^ e' → e' < ordG → a ≤ e') ∧ (∀ e', g = gen ^ e' → e' < ordG → bb ≤ e') ∧
       recT rd chain 0 = zeroRec ∧
-      (∀ j < a, AnyFrameAt rd chain j claimBig 32 e reg (base * gen ^ (claimBig * j)) lastg) ∧
-      (∀ j < bb, AnyFrameAt rd chain (a + j) claimGroup 4 e reg
+      (∀ j < a, AnyFrameAt rd chain j claimBig bigBlocks e reg (base * gen ^ (claimBig * j)) lastg) ∧
+      (∀ j < bb, AnyFrameAt rd chain (a + j) claimGroup groupBlocks e reg
         (base * gen ^ (claimBig * a) * gen ^ (claimGroup * j)) lastg) ∧
       AnyTailAt rd chain (a + bb) e reg (base * gen ^ (claimBig * a) * gen ^ (claimGroup * bb)) lastg
         r d0 d1 := by
@@ -133,12 +133,12 @@ theorem ChildAnyM.frames {e reg base lim b g r d0 d1 : E}
   have hlast : ∀ A M, chain * gen ^ (keccakState * A) * gen ^ (keccakState * M) =
       chain * gen ^ (keccakState * (A + M)) := fun A M => by rw [mul_assoc, ← pow_add, Nat.mul_add]
   have hz0 : chain * gen ^ (keccakState * 0) = chain := by rw [Nat.mul_zero, pow_zero, mul_one]
-  obtain ⟨A, hbA, hamin, hallB⟩ := count_from_one (P := CaFrameM claimBig 32 rd chain e reg base lastg)
+  obtain ⟨A, hbA, hamin, hallB⟩ := count_from_one (P := CaFrameM claimBig bigBlocks rd chain e reg base lastg)
     (fun hr => (child_claim_list_any_loop0_iff rd 0 b e reg base lastg chain).mp
       (by rw [pow_zero]; exact hr)) hl0
   rw [pw b A _ hbA, pw b A _ hbA] at hl1
   obtain ⟨M, hgM, hmin, hallG⟩ := count_from_one
-    (P := CaFrameM claimGroup 4 rd (chain * gen ^ (keccakState * A)) e reg
+    (P := CaFrameM claimGroup groupBlocks rd (chain * gen ^ (keccakState * A)) e reg
       (base * gen ^ (claimBig * A)) lastg)
     (fun hr => (child_claim_list_any_loop1_iff rd 0 g _ _ _ _ _).mp (by rw [pow_zero]; exact hr)) hl1
   rw [pw b A _ hbA, pw g M _ hgM, pw b A _ hbA, pw g M _ hgM, hlast] at ht

@@ -139,8 +139,8 @@ theorem monoKids_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hL : 
     have := monoLoop_completeAtBP (fs := fs) (cert := cert) (κ := 23) mlp_find1 mlp_linked1 mlp_oks.2 cGroup_eq
       eGroup_eq child_claim_list_mono_loop1_iff (by decide) (by decide) le_rfl
       (Lin := Lin ++ [(c0, monoBuf n o rg eP cells)]) (base := base) (c := c0 + monoRec * a) (rg := rg) (eP := eP)
-      (L := L) (n := n) (s0 := claimBig * a) (b0 := 32 * a) (M := b) (o := o) (cells := cells) hL (by omega)
-      (by omega) (by simp only [claimCells, claimBig, rate]; ring)
+      (L := L) (n := n) (s0 := claimBig * a) (b0 := bigBlocks * a) (M := b) (o := o) (cells := cells) hL (by omega)
+      (by omega) (by simp only [claimCells, claimBig, rate, bigBlocks]; ring)
       (fun rd h => ⟨hcm rd h, MonoHon.recs1 (hrecs rd h)⟩) hinc (by omega)
       (by rw [hl]; exact Nat.mul_le_mul_left _ (by omega))
       (fun q hq i hi => by
@@ -155,7 +155,7 @@ theorem monoKids_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hL : 
       le_rfl (Lin := Lin ++ [(c0, monoBuf n o rg eP cells)]) (base := base) (rg := rg) (eP := eP) (L := L) (n := n)
       (s := startOf n (a + b)) (B := recBlocks a (a + b)) (rP := c0 + monoRec * (a + b)) (o := o) (cells := cells) hL
       (fun i hi => hinc _ (by omega)) (by omega) hl (by rw [hs, show claimBig * a + claimGroup * b + r = n by omega]; exact hend)
-      (by rw [hs, recBlocks_add]; simp only [claimCells, claimBig, claimGroup, rate]; ring)
+      (by rw [hs, recBlocks_add]; simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring)
       (fun rd h => by
         obtain ⟨h1, h2, h3⟩ := hrecs rd h (a + b) (by rw [MonoHon.frames_eq])
         exact ⟨hcm rd h, h3, h1, h2⟩)

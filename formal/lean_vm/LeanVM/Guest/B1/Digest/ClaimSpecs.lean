@@ -30,7 +30,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- `CLAIM_CELLS`: a claim's cells in a list, its digest's two (`digestCells`). -/
+/-- `CLAIM_CELLS`: a claim's cells in a list, its raw key and message bytes (`Claim`). -/
 abbrev claimCells : ℕ := guest_const% CLAIM_CELLS
 
 /-- `KECCAK_STATE`: a chain record's cells, a sponge state's thirteen. -/
@@ -38,6 +38,12 @@ abbrev keccakState : ℕ := guest_const% KECCAK_STATE
 
 /-- `MONO_REC`: a gap walk's record, the state's cells then the coverage slot and the table entry. -/
 abbrev monoRec : ℕ := guest_const% MONO_REC
+
+/-- The whole Keccak blocks a big frame's `CLAIM_CELLS · CLAIM_BIG` cells fill. -/
+abbrev bigBlocks : ℕ := 16 * (claimCells * claimBig) / rate
+
+/-- The whole Keccak blocks a group frame's `CLAIM_CELLS · CLAIM_GROUP` cells fill. -/
+abbrev groupBlocks : ℕ := 16 * (claimCells * claimGroup) / rate
 
 /-! ## `claim_list_digest` -/
 

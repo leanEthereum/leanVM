@@ -145,15 +145,15 @@ theorem loop_frames {G nb : ℕ} {cG cE : E} (hB : 16 * (claimCells * G) = rate 
 
 /-- The records of the big frames. -/
 theorem recs0 (h : MonoRecs rd c0 rg eP o cells (startOf n) (recBlocks (bigsOf n)) (frames n - 1)) :
-    MonoRecs rd c0 rg eP o cells (fun j => 0 + claimBig * j) (fun j => 0 + 32 * j) (bigsOf n) := by
+    MonoRecs rd c0 rg eP o cells (fun j => 0 + claimBig * j) (fun j => 0 + bigBlocks * j) (bigsOf n) := by
   intro q hq
   have := h q (by rw [frames_eq]; omega)
-  rwa [startOf, recClaims_le hq, recBlocks_le hq, ← Nat.zero_add (claimBig * q), ← Nat.zero_add (32 * q)] at this
+  rwa [startOf, recClaims_le hq, recBlocks_le hq, ← Nat.zero_add (claimBig * q), ← Nat.zero_add (bigBlocks * q)] at this
 
 /-- The records of the groups, on the chain from record `a`. -/
 theorem recs1 (h : MonoRecs rd c0 rg eP o cells (startOf n) (recBlocks (bigsOf n)) (frames n - 1)) :
     MonoRecs rd (c0 + monoRec * bigsOf n) rg eP o cells (fun j => claimBig * bigsOf n + claimGroup * j)
-      (fun j => 32 * bigsOf n + 4 * j) (groupsOf n) := by
+      (fun j => bigBlocks * bigsOf n + groupBlocks * j) (groupsOf n) := by
   have := h.shift (a := bigsOf n) (by rw [frames_eq]; omega)
   rw [frames_eq, Nat.add_sub_cancel_left] at this
   intro q hq
@@ -182,7 +182,7 @@ theorem loop1 (h : MonoHon rd rg eP L n c0 o cells base) (hb : 0 < groupsOf n) :
   obtain ⟨h1, h2, -⟩ := h.lt64
   refine (child_claim_list_mono_loop1_iff rd 0 _ _ _).mpr ⟨groupsOf n, hb, rfl, fun j _ hj e => ?_,
     fun j _ hj => loop_frames (by decide) (by decide) cGroup_eq eGroup_eq h
-      (by simp only [claimCells, claimBig, rate]; ring) (recs1 h.recs) ?_ j hj⟩
+      (by simp only [claimCells, claimBig, rate, bigBlocks]; ring) (recs1 h.recs) ?_ j hj⟩
   · exact absurd (gen_pow_inj (by omega) (by omega) e) (by omega)
   · have := split_eq n; omega
 
@@ -210,7 +210,8 @@ theorem lastAt (h : MonoHon rd rg eP L n c0 o cells base) {d0 d1 : E}
   refine monoLastAt_honest h.low le_rfl h.Llt h.mem (fun i hi => h.inc _ (by omega)) (by omega) h.len
     (by rw [hs, show n - n % claimGroup + n % claimGroup = n by omega]; exact h.fin)
     (by simp only [claimGroup] at hc ⊢; omega) ?_ h3 h1 h2 hd
-  rw [startOf, recClaims_add, recBlocks_add]; simp only [claimCells, claimBig, claimGroup, rate]; ring
+  rw [startOf, recClaims_add, recBlocks_add]
+  simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring
 
 theorem monoLastM_of_at {k : ℕ} {gaps args rets : List E} (h : MonoLastAt k rd gaps args rets) :
     MonoLastM k rd args rets := by

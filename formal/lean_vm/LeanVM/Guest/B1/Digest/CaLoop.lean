@@ -43,7 +43,8 @@ def elabCaMap : TermElab := fun stx _ => do
   let f := stx[1].getId
   let big := stx[2].isNatLit?.getD 0
   let n := Name.str (Name.str `LeanVM.Guest.Fn f.toString) "core"
-  let r := if big = 1 then caRef claimBig 32 0 (fun _ _ _ => True) else caRef claimGroup 4 0 (fun _ _ _ => True)
+  let r := if big = 1 then caRef claimBig bigBlocks 0 (fun _ _ _ => True)
+    else caRef claimGroup groupBlocks 0 (fun _ _ _ => True)
   return Ref.Elab.mapE (infer (← Ref.Elab.decFn n) r)
 
 end
@@ -55,13 +56,13 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- The big frames' loop body, `CLAIM_BIG` claims in `32` blocks. -/
+/-- The big frames' loop body, `CLAIM_BIG` claims in `bigBlocks` blocks. -/
 abbrev caBig (self : FnId) (R : Reader → List E → List E → Prop) : Func CaName :=
-  caRef claimBig 32 self R
+  caRef claimBig bigBlocks self R
 
-/-- The group frames' loop body, `CLAIM_GROUP` claims in `4` blocks. -/
+/-- The group frames' loop body, `CLAIM_GROUP` claims in `groupBlocks` blocks. -/
 abbrev caGroup (self : FnId) (R : Reader → List E → List E → Prop) : Func CaName :=
-  caRef claimGroup 4 self R
+  caRef claimGroup groupBlocks self R
 
 /-- `child_claim_list_any_loop0`'s map, computed at elaboration. -/
 noncomputable def caMap0 : Map CaName := ca_map% child_claim_list_any_loop0 1
@@ -86,7 +87,7 @@ reaches, and every big frame `g^j`, `k ≤ j < m`, holds. -/
 theorem child_claim_list_any_loop0_iff (rd : Reader) (k : ℕ) (n e r b l c : E) :
     coreProgram.Rel rd fn_idx% «child_claim_list_any_loop0» [gen ^ k, n, e, r, b, l, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < m → CaFrameM claimBig 32 rd c e r b l (gen ^ j) :=
+        ∀ j, k ≤ j → j < m → CaFrameM claimBig bigBlocks rd c e r b l (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (coreProgram_find?_at (j := idx% «child_claim_list_any_loop0») rfl)
     d _ _).trans ((Map.checkC_semC_iff ca_linked0 _ _).trans
       (caRef_semC _ _ (by decide) _ _ x n e r b l c))) k
@@ -95,7 +96,7 @@ theorem child_claim_list_any_loop0_iff (rd : Reader) (k : ℕ) (n e r b l c : E)
 theorem child_claim_list_any_loop1_iff (rd : Reader) (k : ℕ) (n e r b l c : E) :
     coreProgram.Rel rd fn_idx% «child_claim_list_any_loop1» [gen ^ k, n, e, r, b, l, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < m → CaFrameM claimGroup 4 rd c e r b l (gen ^ j) :=
+        ∀ j, k ≤ j → j < m → CaFrameM claimGroup groupBlocks rd c e r b l (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (coreProgram_find?_at (j := idx% «child_claim_list_any_loop1») rfl)
     d _ _).trans ((Map.checkC_semC_iff ca_linked1 _ _).trans
       (caRef_semC _ _ (by decide) _ _ x n e r b l c))) k
