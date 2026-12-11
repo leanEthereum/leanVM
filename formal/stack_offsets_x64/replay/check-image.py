@@ -34,6 +34,9 @@ LINKED_RANGES = (
     ("slice_index_fail and panic_bounds_check", 0x4006B0, 18, READ_EXECUTE, "24cc60f22e9d1ac85b13d6e6ab1c9db535fbf6cb894bf214664c6e8cbb667e82"),
     ("panic_nounwind_fmt", 0x4006D0, 9, READ_EXECUTE, "18cd367778b8636fc83bf0471b48089a140d23f8e8cf1fc734f1666e15dfa880"),
     ("sort divq", 0x400802, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
+    ("drift::sort", 0x4007D0, 1957, READ_EXECUTE, "4c6e1def672a75555200bd0757487aba8e294cf92ea1fd0b3583eb4c1c79b844"),
+    ("stable::quicksort", 0x400F80, 2983, READ_EXECUTE,
+     "520822c63d789afbc7b02949622108a7bf889b3a20136c81e4072c35619286a8"),
     ("stack table", 0x4049F8, 784, READ_ONLY, "84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037"),
 )
 # The first 16 bytes (pointer and length) of each of the 11 case records at 0x403000, concatenated.
@@ -240,18 +243,20 @@ def check_code_sections(data, layout):
         raise ValueError("the sections of the read-execute segment are not the pinned .fixture and .text")
 
 
-def instruction_starts(tool, image, separator):
-    """The instruction starts, as hexadecimal strings in listing order, that `tool -d -z --no-show-raw-insn` prints
-    for `image`, where `separator` is the character class that follows the colon of an instruction line. `-z` makes
-    the tool decode runs of zero bytes instead of skipping them."""
-    listing = subprocess.check_output([tool, "-d", "-z", "--no-show-raw-insn", str(image)], text=True)
+def instruction_starts(command, image, separator):
+    """The instruction starts, as hexadecimal strings in listing order, that `command -d -z --no-show-raw-insn`
+    prints for `image`, where `separator` is the character class that follows the colon of an instruction line.
+    `-z` makes the tool decode runs of zero bytes instead of skipping them."""
+    listing = subprocess.check_output([*command, "-d", "-z", "--no-show-raw-insn", str(image)], text=True)
     return re.findall(rf"^ *([0-9a-f]+):{separator}", listing, re.M)
 
 
 def agreed_instruction_starts(image, llvm_objdump):
-    """The instruction starts that GNU objdump and `llvm-objdump` decode alike in a copy of `image` without symbols,
-    where each disassembler sweeps each executable section linearly from its start. Both restart decoding at every
-    symbol, which the processor does not do, so the copy has none. Only the starts are compared, not the operands."""
+    """The instruction starts that three linear sweeps decode alike in a copy of `image` without symbols: GNU objdump
+    in its default (AMD64) mode, GNU objdump with `-M intel64`, and `llvm-objdump`. The disassemblers restart
+    decoding at every symbol, so the copy has none, and they differ from processors on some encodings (the Intel 64
+    mode decodes `66 0f 8x` as a Jcc with a 32-bit displacement, as Intel processors do, and the others with a 16-bit
+    one), so the three must agree. Only the starts are compared, not the operands."""
     with tempfile.TemporaryDirectory() as directory:
         stripped = Path(directory) / "stripped.elf"
         subprocess.run(["objcopy", "--strip-all", str(image), str(stripped)], check=True)
@@ -262,9 +267,10 @@ def agreed_instruction_starts(image, llvm_objdump):
         original = Path(image).read_bytes()
         if any(data[offset : offset + size] != original[offset : offset + size] for *_, offset, size in CODE_SECTIONS):
             raise ValueError("the copy without symbols has other code bytes than the image")
-        gnu = instruction_starts("objdump", stripped, "\t")
-        if not gnu or gnu != instruction_starts(llvm_objdump, stripped, "[ \t]"):
-            raise ValueError("GNU and LLVM objdump decode different instruction starts")
+        gnu = instruction_starts(["objdump"], stripped, "\t")
+        if (not gnu or gnu != instruction_starts(["objdump", "-M", "intel64"], stripped, "\t")
+                or gnu != instruction_starts([llvm_objdump], stripped, "[ \t]")):
+            raise ValueError("GNU objdump, GNU objdump -M intel64 and LLVM objdump decode different instruction starts")
     return [int(start, 16) for start in gnu]
 
 
@@ -287,7 +293,7 @@ def check_call_starts(image, layout, llvm_objdump):
 
 def call_start_error(site):
     """The error of `check_memcpy_call_starts` for the call at `site`."""
-    return f"the GOT call at {site:#x} is not among the instruction starts that GNU and LLVM objdump decode"
+    return f"the GOT call at {site:#x} is not among the instruction starts that the three sweeps decode"
 
 
 def split_text_section(data, site):
@@ -323,11 +329,15 @@ def move_symbol(data, symbol, site):
 
 
 def check_call_start_controls(data, symbols, image, llvm_objdump):
-    # Three controls make the processor decode an instruction that covers a call, while the bytes of the four calls
-    # stay, so `check_memcpy_calls` accepts each copy. The first changes the `mov` before the first call into an
-    # `sbb` whose immediate covers the call. The other two replace the `mov` before the second call with two `nop`
-    # and the first byte of a `mov $imm32,%eax`, which covers the call, and then give the disassemblers a restart at
-    # the call: a second section header that starts there, or the unused symbol `input0` moved there.
+    # Four controls of the start check alone make the processor decode an instruction that covers a call, while the
+    # bytes of the four calls stay, so `check_memcpy_calls` accepts each copy. (Each also changes the pinned bytes of
+    # `drift::sort` or `stable::quicksort`, which `check_linked_ranges` rejects on its own.) The first changes the
+    # `mov` before the first call into an `sbb` whose immediate covers the call. The next two replace the `mov`
+    # before the second call with two `nop` and the first byte of a `mov $imm32,%eax`, which covers the call, and
+    # then give the disassemblers a restart at the call: a second section header that starts there, or the unused
+    # symbol `input0` moved there. The last puts `66 0f 80 00 00` before the third call: a `jo` with a 16-bit
+    # displacement for GNU objdump's AMD64 mode and `llvm-objdump`, and with a 32-bit one, which covers the first
+    # bytes of the call, for its Intel 64 mode and Intel processors.
     controls = []
     for address, expected, replacement, extra, description, error in (
         (MEMCPY_CALLS[0] - 3, "48 89 de", "48 81 de", None,
@@ -339,17 +349,21 @@ def check_call_start_controls(data, symbols, image, llvm_objdump):
         (MEMCPY_CALLS[1] - 3, "48 89 df", "90 90 b8", "symbol",
          f"call at {MEMCPY_CALLS[1]:#x} covered by a mov, with the symbol input0 moved to the call",
          call_start_error(MEMCPY_CALLS[1])),
+        (MEMCPY_CALLS[2] - 6, "4c 89 f7 48 89 de", "90 66 0f 80 00 00", None,
+         f"call at {MEMCPY_CALLS[2]:#x} preceded by a jo that Intel processors decode with a 32-bit displacement",
+         "GNU objdump, GNU objdump -M intel64 and LLVM objdump decode different instruction starts"),
     ):
         layout = image_layout(data, STACK_SIZE)
-        offset = load_offset(layout[2], address, 3, READ_EXECUTE, f"instruction at {address:#x}")
-        if data[offset : offset + 3] != bytes.fromhex(expected):
-            raise RuntimeError(f"the instruction at {address:#x} in {image} does not have the bytes {expected}")
+        size = len(bytes.fromhex(expected))
+        offset = load_offset(layout[2], address, size, READ_EXECUTE, f"instruction at {address:#x}")
+        if data[offset : offset + size] != bytes.fromhex(expected):
+            raise RuntimeError(f"the bytes at {address:#x} in {image} are not {expected}")
         changed = bytearray(data)
-        changed[offset : offset + 3] = bytes.fromhex(replacement)
+        changed[offset : offset + size] = bytes.fromhex(replacement)
         if extra == "section":
-            changed = split_text_section(changed, address + 3)
+            changed = split_text_section(changed, address + size)
         elif extra == "symbol":
-            changed = move_symbol(changed, "input0", address + 3)
+            changed = move_symbol(changed, "input0", address + size)
         check_memcpy_calls(changed, symbols, layout)
         controls.append((changed, description, error))
     with tempfile.TemporaryDirectory() as directory:
@@ -455,6 +469,8 @@ def check_linked_range_controls(data, image, layout):
         (0x6B9, "linked slice_index_fail and panic_bounds_check does not match the pinned digest"),
         (0x6D0 + 5, "linked panic_nounwind_fmt does not match the pinned digest"),
         (0x802, "linked sort divq does not match the pinned digest"),
+        (0x7D0 + 0x100, "linked drift::sort does not match the pinned digest"),
+        (0xF80 + 0x100, "linked stable::quicksort does not match the pinned digest"),
         (0x49F8 + 8 * 95, "linked stack table does not match the pinned digest"),
         (0x3000 + 8, "linked case records do not match the pinned digest"),
     )
@@ -470,7 +486,7 @@ def check_linked_range_controls(data, image, layout):
             raise RuntimeError(f"linked range check accepted a mutation in {image}: {expected_error}")
     print(
         f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
-        " divides, the four panic ranges, memcpy, the stack table and the case records"
+        " divides, the four panic ranges, memcpy, drift::sort, stable::quicksort, the stack table and the case records"
     )
 
 
@@ -657,8 +673,8 @@ def main():
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
             print(
-                f"{name}: body, case selector, admission bytes, divides, panic ranges, memcpy, stack table and case"
-                " records match their pinned digests"
+                f"{name}: body, case selector, admission bytes, divides, panic ranges, memcpy, drift::sort,"
+                " stable::quicksort, stack table and case records match their pinned digests"
             )
             check_linked_range_controls(data, name, layout)
             check_table_pin_control(data, symbols, expected, table_offset, name, layout)
@@ -670,7 +686,10 @@ def main():
             check_memcpy_call_controls(data, symbols, name, layout)
             starts = check_call_starts(name, layout, arguments.llvm_objdump)
             print(f"{name}: the only executable sections are the pinned .fixture and .text")
-            print(f"{name}: GNU and LLVM objdump decode the same {len(starts)} instruction starts")
+            print(
+                f"{name}: GNU objdump, GNU objdump -M intel64 and LLVM objdump decode the same {len(starts)} instruction"
+                " starts"
+            )
             print(f"{name}: the four GOT calls at {', '.join(f'{site:#x}' for site in MEMCPY_CALLS)} are among them")
             check_call_start_controls(data, symbols, name, arguments.llvm_objdump)
         phoff, headers, _ = layout
