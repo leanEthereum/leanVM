@@ -109,8 +109,6 @@ theorem l3_holds_split {C : CallRel} {rd : Reader} {σ : Val} {k : List E → Pr
     Stmt.HoldsList C rd σ l3Pre True k ∧ Stmt.HoldsList C rd σ (l3Seg ++ l3Post) False k := by
   rwa [loop3_split, holdsList_append, holdsList_noRet _ l3Pre_noRet] at hb
 
--- `l3Post` drops 539 statements, over the default depth 512.
-set_option maxRecDepth 2000 in
 /-- A run of `l3Fn`'s body, from its prelude's and the epilogue's. -/
 theorem l3Fn_holds {C : CallRel} {rd : Reader} {σ : Val} {k : List E → Prop}
     (h0 : Stmt.HoldsList C rd σ l3Pre True k) (h1 : Stmt.HoldsList C rd σ l3Post False k) :
