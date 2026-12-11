@@ -2,7 +2,7 @@
   LeanVM.Guest.Lift.Loop3Loads
 
   `main_loop3`'s loads, by the kernel over the core data: the cover word, the claim's
-  `CLAIM_CELLS` words and three words of the byte table.
+  `CLAIM_CELLS` words and two words of the window table.
 -/
 
 module
@@ -19,8 +19,9 @@ import LeanVM.Guest.Data.Consts
 
 `lokListT t ss`: every atom of `ss`, in every branch and arm, passes `t`; calls are allowed.
 `walk_lok`: a walk of such statements has only atoms passing `t`. `l3Load`: a load of the cover
-word (`s2#1`), of the claim's cells (`s3#1`, below `CLAIM_CELLS`), or of the byte table at one of
-the three pointers the leanSPHINCS check computes; `loop3_lok`: `main_loop3`'s body passes it.
+word (`s2#1`), of the claim's cells (`s3#1`, below `CLAIM_CELLS`), or of the window table at one of
+the two pointers the leanSPHINCS check's `byte_value`s compute; `loop3_lok`: `main_loop3`'s body
+passes it.
 A module of its own: it imports only the data.
 -/
 
@@ -126,13 +127,13 @@ theorem walk_lok (t : Atom → Bool) (σ : Val) (ss : List Stmt) :
 
 end Walk
 
-/-- The byte table's three pointers in `main_loop3`: `bb · rt[0]`, `bb · rt[1]`, `bb · junk[0]`. -/
+/-- The window table's two pointers in `main_loop3`, `tabs · e` of its two `byte_value`s. -/
 def l3TabPtrs : List ℕ :=
-  [val% «main_loop3» "s3.i2:verify_lean_sphincs.s22#0", val% «main_loop3» "s3.i2:verify_lean_sphincs.s22#3",
-    val% «main_loop3» "s3.i2:verify_lean_sphincs.s57#0"]
+  [val% «main_loop3» "s3.i2:verify_lean_sphincs.s22.i0:byte_value.s1#0",
+    val% «main_loop3» "s3.i2:verify_lean_sphincs.s22.i2:byte_value.s1#0"]
 
-/-- **`main_loop3`'s loads**: the cover word at `s2#1`, the claim's cells at `s3#1`, the byte table at its
-three pointers; the pointer's fields compared by `Nat.beq`. -/
+/-- **`main_loop3`'s loads**: the cover word at `s2#1`, the claim's cells at `s3#1`, the window table at
+its two pointers; the pointer's fields compared by `Nat.beq`. -/
 def l3Load : Atom → Bool
   | .load _ ⟨path, tag, idx⟩ off =>
     path.isEmpty && Nat.beq tag 0 &&

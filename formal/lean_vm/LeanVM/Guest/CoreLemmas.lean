@@ -327,23 +327,13 @@ theorem rangeCheck_iff {κ : Nat} (hκ : κ ≤ 32) (L : MemoryImage κ) (x : E)
 
 /-! ## `KECCAK` and `RANGE` -/
 
-/-- **A `KECCAK` atom's relation**: thirteen read values, `keccakOutCount flags` written, and the
-instruction's relation with some hinted value (`KeccakHolds`). -/
-theorem keccak_holds_iff {ins outs : List V} {imm : Nat} {flags : LeanVM.Semantics.KeccakFlags} :
-    (Atom.keccak ins outs imm flags).Holds rd σ ↔
-      ins.length = 13 ∧ outs.length = keccakOutCount flags ∧
-        ∃ v, KeccakHolds flags (ins.map σ) (outs.map σ) imm v :=
+/-- **A `KECCAK` atom's relation**: seventeen read values, `keccakOutCount flags` written, and the
+instruction's relation (`KeccakHolds`). -/
+theorem keccak_holds_iff {ins outs : List V} {flags : LeanVM.Semantics.KeccakFlags} :
+    (Atom.keccak ins outs flags).Holds rd σ ↔
+      ins.length = 17 ∧ outs.length = keccakOutCount flags ∧
+        KeccakHolds flags (ins.map σ) (outs.map σ) :=
   Iff.rfl
-
-/-- **A `KECCAK` atom without a hinted value**: its relation at the zero value stands for every
-value (`keccakHolds_of_free_eq_false`). -/
-theorem keccak_holds_iff_of_free_eq_false {ins outs : List V} {imm : Nat}
-    {flags : LeanVM.Semantics.KeccakFlags} (h : flags.free = false) :
-    (Atom.keccak ins outs imm flags).Holds rd σ ↔
-      ins.length = 13 ∧ outs.length = keccakOutCount flags ∧
-        KeccakHolds flags (ins.map σ) (outs.map σ) imm (Vector.replicate 18 0) := by
-  refine and_congr_right fun _ ↦ and_congr_right fun _ ↦ ⟨fun ⟨v, hv⟩ ↦ ?_, fun hv ↦ ⟨_, hv⟩⟩
-  exact (keccakHolds_of_free_eq_false h _ _ _ v _).mp hv
 
 end
 end LeanVM.Guest.Core

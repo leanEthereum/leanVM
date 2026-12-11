@@ -58,7 +58,7 @@ theorem qWins_of_lp {S d cd n : ℕ} (hd : 1 ≤ 128 / d) (hq : n + 1 ≤ S * (1
 /-- **A call of `level_positions`** of `lpTable` at `[w0, t0, queries, tabs, g^S]`, the table at
 `tabs`: the records below `g^n` at `queries` hold pointers to path windows, `n + 1` queries its
 `S` squeezes cover. -/
-theorem lp_walk {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd.read = L.read)
+theorem lp_walk {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read)
     {e : FnId × FnId × ℕ × ℕ}
     (he : e ∈ lpTable) {S n : ℕ} (hn : n < 992) (hcov : lpCovers S n e.2.2.1 e.2.2.2 = true)
     {args rets : List E} (hwt : WinTabs rd (args.getD 3 0)) (hSg : args.getD 4 0 = gen ^ S)

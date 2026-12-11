@@ -82,10 +82,10 @@ theorem sqArm_val {rd : Reader} {σ : Val} {arm : List Stmt} {sv : V} {S : ℕ} 
 /-- **A tuple `osTupOk` accepts holds**: at arm `r`, the records `level_positions`' arm `r`
 decodes at the dispatch's `queries`, in the tuple's cell, in the squeezes the level's match sets
 at arm `r`. -/
-theorem os_tup {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} (hκ : κ ≤ 32) {fp : K} {C : Cert} {body : List Stmt}
-    {start : ℕ} (hall : ∀ s ∈ body.take start, StmtOkD (coreProgram.Rel (rdG L R)) (rdG L R) (valG L fp C) s)
+theorem os_tup {κ : ℕ} {L : MemoryImage κ} (hκ : κ ≤ 32) {fp : K} {C : Cert} {body : List Stmt}
+    {start : ℕ} (hall : ∀ s ∈ body.take start, StmtOkD (coreProgram.Rel L.read) L.read (valG L fp C) s)
     (hwt : WinTabs L.read (valG L fp C (.n (valf% «open_stacked» "tabs")))) {w : ℕ × ℕ × ℕ × List ℕ}
-    {t : ℕ × List ℕ} (hw' : osTupOk C body start w t = true) : SemRel glob t.1 (rdG L R) (t.2.map (wd L fp)) := by
+    {t : ℕ × List ℕ} (hw' : osTupOk C body start w t = true) : SemRel glob t.1 L.read (t.2.map (wd L fp)) := by
   obtain ⟨pP, qv, pM, Ss⟩ := w
   obtain ⟨tg, cells⟩ := t
   unfold osTupOk at hw'
@@ -140,7 +140,7 @@ theorem os_tup {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} (hκ : κ ≤ 32
 
 /-- **`open_stacked`'s cut obligations**, from its certificate's check against the core IR. -/
 theorem os_cutsKnown {j : ℕ} {W : List (ℕ × ℕ × ℕ × List ℕ)} (hok : osOk j W = true) : CutsKnown j := by
-  intro κ L R _ h32 fp _ hsem i hi h0 hl
+  intro κ L _ h32 fp _ hsem i hi h0 hl
   simp only [osOk, Bool.and_eq_true, beq_iff_eq] at hok
   obtain ⟨hs, hcuts⟩ := hok
   have hwt : WinTabs L.read (valG L fp (certOf j) (.n (valf% «open_stacked» "tabs"))) := by

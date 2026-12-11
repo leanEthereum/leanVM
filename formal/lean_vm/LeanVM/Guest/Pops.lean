@@ -35,11 +35,9 @@ def Dest.words (rd : Reader) (σ : Val) : Dest → List E
   | .heap p off len =>
       (List.range len).map fun k => (rd ((σ p).limb 0 * addressOfIndex (off + k))).getD 0
 
-/-- The entry a hint pops: a witness stream's; a `KECCAK`'s hinted value's, with no words (its value is the
-row's, not the valuation's); none for computed advice. -/
+/-- The entry a hint pops: a witness stream's, none for computed advice. -/
 def Hint.pops (rd : Reader) (σ : Val) : Hint → List Pop
   | .witness s d => [(s, d.words rd σ)]
-  | .keccakFree s => [(s, [])]
   | _ => []
 
 /-- The entries an atom pops. -/
@@ -88,19 +86,8 @@ end
 def FallPops (rd : Reader) (σ : Val) (ss : List Stmt) (ps : List Pop) : Prop :=
   ∃ es, walk σ ss = .fall es ∧ calls es = [] ∧ evPops rd σ es = ps
 
-/-- **A popped entry against a pushed one**: the same, or a `KECCAK`'s hinted value's pop (no words) against an
-entry of its stream of two words. -/
-def PopMatch (p q : Pop) : Prop := p = q ∨ (p.1 = q.1 ∧ p.2 = [] ∧ q.2.length = 2)
-
-/-- Pops against pushes, entry by entry (`PopMatch`). -/
-def PopsMatch : List Pop → List Pop → Prop
-  | [], [] => True
-  | p :: a, q :: b => PopMatch p q ∧ PopsMatch a b
-  | _, _ => False
-
-/-- **Pops against pushes, stream by stream**: each stream's entries in the same order, each pop matching its
-push (`PopMatch`), what grouping by stream keeps. -/
-def SameStreams (a b : List Pop) : Prop := ∀ s, PopsMatch (a.filter (·.1 == s)) (b.filter (·.1 == s))
+/-- **Two pop lists agree stream by stream**: each stream's entries in the same order, what grouping by stream keeps. -/
+def SameStreams (a b : List Pop) : Prop := ∀ s, a.filter (·.1 == s) = b.filter (·.1 == s)
 
 /-! ## Streams -/
 
@@ -108,48 +95,17 @@ section Streams
 
 variable {a b c d : List Pop}
 
-theorem PopMatch.trans {p q r : Pop} : PopMatch p q → PopMatch q r → PopMatch p r
-  | .inl rfl, h => h
-  | .inr h, .inl rfl => .inr h
-  | .inr ⟨_, _, hq⟩, .inr ⟨_, hq', _⟩ => by rw [hq'] at hq; cases hq
+theorem SameStreams.of_filter (h : ∀ s, a.filter (·.1 == s) = b.filter (·.1 == s)) : SameStreams a b := h
 
-theorem PopsMatch.refl : ∀ l : List Pop, PopsMatch l l
-  | [] => trivial
-  | _ :: l => ⟨.inl rfl, PopsMatch.refl l⟩
-
-theorem PopsMatch.trans : ∀ {a b c : List Pop}, PopsMatch a b → PopsMatch b c → PopsMatch a c
-  | [], [], [], _, _ => trivial
-  | _ :: _, _ :: _, _ :: _, ⟨h, t⟩, ⟨h', t'⟩ => ⟨h.trans h', PopsMatch.trans t t'⟩
-  | [], _ :: _, _, h, _ | _ :: _, [], _, h, _ => h.elim
-  | [], [], _ :: _, _, h | _ :: _, _ :: _, [], _, h => h.elim
-
-theorem PopsMatch.append : ∀ {a b c d : List Pop}, PopsMatch a b → PopsMatch c d → PopsMatch (a ++ c) (b ++ d)
-  | [], [], _, _, _, h => h
-  | _ :: _, _ :: _, _, _, ⟨h, t⟩, h' => ⟨h, PopsMatch.append t h'⟩
-  | [], _ :: _, _, _, h, _ | _ :: _, [], _, _, h, _ => h.elim
-
-/-- **The entry at a position matches**: the push at the pop's position. -/
-theorem PopsMatch.getElem? : ∀ {a b : List Pop}, PopsMatch a b → ∀ {i : ℕ} {p : Pop}, a[i]? = some p →
-    ∃ q, b[i]? = some q ∧ PopMatch p q
-  | [], _, _, _, _, h' => by simp at h'
-  | _ :: _, _ :: _, ⟨h, _⟩, 0, _, h' => by
-    simp only [List.getElem?_cons_zero, Option.some.injEq] at h'; subst h'; exact ⟨_, rfl, h⟩
-  | _ :: _, _ :: _, ⟨_, t⟩, _ + 1, _, h' => PopsMatch.getElem? t h'
-  | _ :: _, [], h, _, _, _ => h.elim
-
-/-- **Pops of each stream equal to the pushes of it.** -/
-theorem SameStreams.of_filter (h : ∀ s, a.filter (·.1 == s) = b.filter (·.1 == s)) : SameStreams a b :=
-  fun s => h s ▸ PopsMatch.refl _
-
-theorem SameStreams.refl (a : List Pop) : SameStreams a a := .of_filter fun _ => rfl
+theorem SameStreams.refl (a : List Pop) : SameStreams a a := fun _ => rfl
 
 theorem SameStreams.trans (h : SameStreams a b) (h' : SameStreams b c) : SameStreams a c :=
-  fun s => PopsMatch.trans (h s) (h' s)
+  fun s => (h s).trans (h' s)
 
 theorem SameStreams.of_eq (h : a = b) : SameStreams a b := h ▸ SameStreams.refl a
 
 theorem SameStreams.append (h : SameStreams a b) (h' : SameStreams c d) : SameStreams (a ++ c) (b ++ d) :=
-  fun s => by rw [List.filter_append, List.filter_append]; exact PopsMatch.append (h s) (h' s)
+  fun s => by rw [List.filter_append, List.filter_append, h s, h' s]
 
 /-- Each stream's entries of two lists of distinct streams commute. -/
 theorem filter_comm_of_disjoint (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) (s : String) :
@@ -164,7 +120,7 @@ theorem filter_comm_of_disjoint (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) (s :
 
 /-- Pops of distinct streams commute. -/
 theorem sameStreams_append_comm (h : ∀ p ∈ a, ∀ q ∈ b, p.1 ≠ q.1) : SameStreams (a ++ b) (b ++ a) :=
-  .of_filter fun s => by rw [List.filter_append, List.filter_append]; exact filter_comm_of_disjoint h s
+  fun s => by rw [List.filter_append, List.filter_append]; exact filter_comm_of_disjoint h s
 
 end Streams
 

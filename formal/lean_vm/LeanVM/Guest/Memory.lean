@@ -109,10 +109,9 @@ end Valid
 /-- **The equations are consistent** when the evaluation is valid on a memory holding their
 addresses. -/
 theorem Tree.Valid.eqns_consistent {P : Core.Program} {κ : ℕ} (hκ : κ < 64) {M : MemoryImage κ}
-    {T : Tree} {args rets : List E} {rd : Reader} (hrd : rd.read = M.read)
-    (hv : T.Valid P rd args rets)
+    {T : Tree} {args rets : List E} (hv : T.Valid P M.read args rets)
     (ha : ∀ q ∈ T.eqns P, ∃ i : Fin (2 ^ κ), q.1 = addressOfIndex i) : Consistent (T.eqns P) :=
-  consistent_of_read fun q hq => hv.eqns_read hκ hrd T q hq (ha q hq)
+  consistent_of_read fun q hq => hv.eqns_read hκ T q hq (ha q hq)
 
 /-! ## The honest memory -/
 
@@ -234,8 +233,7 @@ it in words `0`, `1`, and has between `2^16` and `2^32` words. -/
 theorem Honest.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaProgram}
     (h : Honest P fs H C (input.word0, input.word1) T rd args rets) :
     HoldsPublicInput input
-      (⟨logMem (T.total fs), honest P fs H C (input.word0, input.word1) T, 0, []⟩ :
-        Execution prog) := by
+      (⟨logMem (T.total fs), honest P fs H C (input.word0, input.word1) T, 0⟩ : Execution prog) := by
   obtain ⟨I, hI, -, hfp, hh⟩ := root_inst (fs := fs) (H := H) (hdr := (input.word0, input.word1))
     (T := T)
   obtain ⟨h0, h1⟩ := h.read_hdr hI

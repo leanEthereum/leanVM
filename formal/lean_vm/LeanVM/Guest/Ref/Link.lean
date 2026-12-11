@@ -311,11 +311,11 @@ theorem Map.define_def (m : Map X) (K : Nat) (d : V) (t : Tm X) : m.define K d t
   cases vEqb d (.n d.idx) <;> cases (m.h d).eqb t <;> rfl
 
 /-- What a `keccak` of 64 bytes reads after its four message cells: the padding's `0x01`, zeros,
-the last rate byte's `0x80`, and the zero capacity (`hash2Ins`). -/
+the last rate byte's `0x80`, the zero capacity and the zero slots (`hash2Ins`). -/
 def pad64 : List (Tm X) :=
   [.const (word 1 0), .const (word 0 0), .const (word 0 0), .const (word 0 0),
     .const (word 9223372036854775808 0), .const (word 0 0), .const (word 0 0), .const (word 0 0),
-    .const (word 0 0)]
+    .const (word 0 0), .const (word 0 0), .const (word 0 0), .const (word 0 0), .const (word 0 0)]
 
 /-- Define `d` as `t`; or, `d` known or an owner, answer the command `a == t'` with `a` its term
 and `t'` the term `t`. -/
@@ -394,12 +394,12 @@ def Map.atom (m : Map X) (K : Nat) : Atom → List (Cmd X) → Option (Nat × Li
   | .load d p off, .load td tp off' :: rs =>
       if off == off' then m.answer K [p, d] [tp, td] rs else none
   | .touch t p, .load td tp off :: rs => if off == 0 then m.answer K [p, t] [tp, td] rs else none
-  | .keccak ins [o0, o1] imm flags, .hash2 l0 l1 r0 r1 t0 t1 :: rs =>
-      if imm == 0 && flags == hash2Flags then
+  | .keccak ins [o0, o1] flags, .hash2 l0 l1 r0 r1 t0 t1 :: rs =>
+      if flags == hash2Flags then
         m.answer K (ins ++ [o0, o1]) ([l0, l1, r0, r1] ++ pad64 ++ [t0, t1]) rs
       else none
-  | .keccak ins outs imm flags, .keccak tins touts imm' flags' :: rs =>
-      if ins.length == tins.length && imm == imm' && flags == flags' then
+  | .keccak ins outs flags, .keccak tins touts flags' :: rs =>
+      if ins.length == tins.length && flags == flags' then
         m.answer K (ins ++ outs) (tins ++ touts) rs
       else none
   | .assertEq a b, .eq ta tb :: rs => m.answer K [a, b] [ta, tb] rs
@@ -410,16 +410,15 @@ def Map.atom (m : Map X) (K : Nat) : Atom → List (Cmd X) → Option (Nat × Li
   | _, _ => none
 
 /-- `Map.atom` of a `KECCAK`, dispatched on its command. -/
-def Map.keccakK (m : Map X) (K : Nat) (ins outs : List V) (imm : Nat)
-    (flags : KeccakFlags) : List (Cmd X) → Option (Nat × List (Cmd X))
+def Map.keccakK (m : Map X) (K : Nat) (ins outs : List V) (flags : KeccakFlags) : List (Cmd X) → Option (Nat × List (Cmd X))
   | .hash2 l0 l1 r0 r1 t0 t1 :: rs => match outs with
     | [o0, o1] =>
-        if imm == 0 && flags == hash2Flags then
+        if flags == hash2Flags then
           m.answer K (appR ins [o0, o1]) (appR [l0, l1, r0, r1] (appR pad64 [t0, t1])) rs
         else none
     | _ => none
-  | .keccak tins touts imm' flags' :: rs =>
-      if Nat.beq ins.length tins.length && imm == imm' && flags == flags' then
+  | .keccak tins touts flags' :: rs =>
+      if Nat.beq ins.length tins.length && flags == flags' then
         m.answer K (appR ins outs) (appR tins touts) rs
       else none
   | _ => none
@@ -440,7 +439,7 @@ def Map.atomK (m : Map X) (K : Nat) (a : Atom) (rs : List (Cmd X)) : Option (Nat
   | .touch t p => match rs with
     | .load td tp off :: rs => if off == 0 then m.answer K [p, t] [tp, td] rs else none
     | _ => none
-  | .keccak ins outs imm flags => m.keccakK K ins outs imm flags rs
+  | .keccak ins outs flags => m.keccakK K ins outs flags rs
   | .assertEq a b => match rs with
     | .eq ta tb :: rs => m.answer K [a, b] [ta, tb] rs
     | _ => none
@@ -456,7 +455,7 @@ def Map.atomK (m : Map X) (K : Nat) (a : Atom) (rs : List (Cmd X)) : Option (Nat
 theorem Map.atomK_eq (m : Map X) (K : Nat) (a : Atom) (rs : List (Cmd X)) :
     m.atomK K a rs = m.atom K a rs := by
   cases a with
-  | keccak ins outs imm flags =>
+  | keccak ins outs flags =>
     rcases rs with _ | ⟨_ | _ | _ | _ | _ | _ | _ | _ | _, rs⟩ <;>
       rcases outs with _ | ⟨o0, _ | ⟨o1, _ | _⟩⟩ <;>
       first
@@ -629,8 +628,8 @@ def Acc.atom [Coded X] (a : Acc X) : Atom → List (Cmd X) → Acc X × List (Cm
   | .mul d x y, rs => a.assign d (.mul (a.h x) (a.h y)) rs
   | .load d _ _, .load td _ _ :: rs => (a.name d td, rs)
   | .touch t p, .load td tp _ :: rs => ((a.name t td).name p tp, rs)
-  | .keccak _ [o0, o1] _ _, .hash2 _ _ _ _ t0 t1 :: rs => ((a.name o0 t0).name o1 t1, rs)
-  | .keccak ins outs _ _, .keccak tins touts _ _ :: rs => ((a.names ins tins).names outs touts, rs)
+  | .keccak _ [o0, o1] _, .hash2 _ _ _ _ t0 t1 :: rs => ((a.name o0 t0).name o1 t1, rs)
+  | .keccak ins outs _, .keccak tins touts _ :: rs => ((a.names ins tins).names outs touts, rs)
   | .assertEq x y, .eq tx ty :: rs => (a.names [x, y] [tx, ty], rs)
   | .rangeCheck x y t1 t2 k, .range tx ty tt1 tt2 tk :: rs =>
       (a.names [x, y, t1, t2, k] [tx, ty, tt1, tt2, tk], rs)
@@ -679,12 +678,12 @@ def LinkedC [Coded X] (f : Fn) (r : Func X) : Bool := (infer f r).checkC f r
 
 /-! ## One `KECCAK` of 64 bytes -/
 
-/-- **A `KECCAK` of four cells, the 64-byte padding and the zero capacity, into two cells**, is
-`Cmd.hash2`'s relation. -/
+/-- **A `KECCAK` of four cells, the 64-byte padding, the zero capacity and the zero slots, into two
+cells**, is `Cmd.hash2`'s relation. -/
 theorem keccak_pair_iff {rd : Reader} {σ : Val} {ins : List V} {o0 o1 : V} {a0 a1 b0 b1 : E}
     (hins : ins.map σ = hash2Ins a0 a1 b0 b1) :
-    (Atom.keccak ins [o0, o1] 0 hash2Flags).Holds rd σ ↔
-      KeccakWords (hash2Ins a0 a1 b0 b1) [σ o0, σ o1] 0 hash2Flags := by
+    (Atom.keccak ins [o0, o1] hash2Flags).Holds rd σ ↔
+      KeccakWords (hash2Ins a0 a1 b0 b1) [σ o0, σ o1] hash2Flags := by
   rw [← hins]
   simp only [Atom.Holds, KeccakWords, List.length_map, List.map_cons, List.map_nil]
   rfl
@@ -700,14 +699,14 @@ when `C f` does. -/
 def Cmd.SatC (C : CallRel) (rd : Reader) (ρ : X → E) : Cmd X → Prop
   | .load d p off => LoadHolds rd (p.eval ρ) off (d.eval ρ)
   | .hash2 l0 l1 r0 r1 o0 o1 => KeccakWords
-      (hash2Ins (l0.eval ρ) (l1.eval ρ) (r0.eval ρ) (r1.eval ρ)) [o0.eval ρ, o1.eval ρ] 0 hash2Flags
+      (hash2Ins (l0.eval ρ) (l1.eval ρ) (r0.eval ρ) (r1.eval ρ)) [o0.eval ρ, o1.eval ρ] hash2Flags
   | .ifNz c z n =>
       IsInK (c.eval ρ) ∧ (c.eval ρ = 0 → Cmd.SatListC C rd ρ z) ∧
         (c.eval ρ ≠ 0 → Cmd.SatListC C rd ρ n)
   | .eq a b => a.eval ρ = b.eval ρ
   | .range x y t1 t2 k => LoadHolds rd (x.eval ρ) 0 (t1.eval ρ) ∧ k.eval ρ = x.eval ρ * y.eval ρ ∧
       LoadHolds rd (y.eval ρ) 0 (t2.eval ρ)
-  | .keccak ins outs imm flags => KeccakWords (ins.map (Tm.eval ρ)) (outs.map (Tm.eval ρ)) imm flags
+  | .keccak ins outs flags => KeccakWords (ins.map (Tm.eval ρ)) (outs.map (Tm.eval ρ)) flags
   | .inK a b => IsInK (a.eval ρ) ∧ IsInK (b.eval ρ)
   | .match_ c arms => Cmd.SatArmsC C rd ρ (c.eval ρ) 0 arms
   | .call f _ args rets => C f (args.map (Tm.eval ρ)) (rets.map (Tm.eval ρ))
@@ -992,9 +991,8 @@ private theorem Map.assign_bwd {ρ : X → E} {K K' : Nat} {d : V} {t : Tm X} {r
   · cases h
 
 omit [DecidableEq X] in
-private theorem keccakWords_map {σ : Val} {ins outs : List V} {imm : Nat}
-    {flags : KeccakFlags} :
-    KeccakWords (ins.map σ) (outs.map σ) imm flags ↔ (Atom.keccak ins outs imm flags).Holds rd σ := by
+private theorem keccakWords_map {σ : Val} {ins outs : List V} {flags : KeccakFlags} :
+    KeccakWords (ins.map σ) (outs.map σ) flags ↔ (Atom.keccak ins outs flags).Holds rd σ := by
   simp only [KeccakWords, Atom.Holds, List.length_map]
 
 /-- An answered command `c` holds of the names' words when the values read are their terms'. -/
@@ -1180,8 +1178,8 @@ private theorem Map.dispArms_bwd {ρ : X → E} {K : Nat} {args rets : List V} :
       exact ⟨by simpa using hj', hc⟩
 
 omit [DecidableEq X] in
-/-- The words of a `KECCAK` of four cells, the 64-byte padding and the zero capacity into two,
-split. -/
+/-- The words of a `KECCAK` of four cells, the 64-byte padding, the zero capacity and the zero
+slots into two, split. -/
 private theorem pair_words {ins : List V} {o0 o1 : V} {f : V → E} {l0 l1 r0 r1 t0 t1 : Tm X}
     {ρ : X → E}
     (e : (ins ++ [o0, o1]).map f = ([l0, l1, r0, r1] ++ pad64 ++ [t0, t1]).map (Tm.eval ρ)) :
@@ -1230,8 +1228,8 @@ theorem Map.atom_fwd {σ : Val} {K K' : Nat} {a : Atom} {rs rs' : List (Cmd X)}
     · cases h
   · split at h
     · rename_i hc
-      simp only [Bool.and_eq_true, beq_iff_eq] at hc
-      obtain ⟨rfl, rfl⟩ := hc
+      simp only [beq_iff_eq] at hc
+      obtain rfl := hc
       refine Map.answer_fwd h hK fun e => ?_
       obtain ⟨es, eo0, eo1⟩ := pair_words e
       rw [Cmd.SatC, ← eo0, ← eo1]
@@ -1240,7 +1238,7 @@ theorem Map.atom_fwd {σ : Val} {K K' : Nat} {a : Atom} {rs rs' : List (Cmd X)}
   · split at h
     · rename_i hc
       simp only [Bool.and_eq_true, beq_iff_eq] at hc
-      obtain ⟨⟨hl, rfl⟩, rfl⟩ := hc
+      obtain ⟨hl, rfl⟩ := hc
       refine Map.answer_fwd h hK fun e => ?_
       rw [List.map_append, List.map_append] at e
       obtain ⟨e1, e2⟩ := List.append_inj e (by simp [hl])
@@ -1294,8 +1292,8 @@ theorem Map.atom_bwd {ρ : X → E} {K K' : Nat} {a : Atom} {rs rs' : List (Cmd 
     · cases h
   · split at h
     · rename_i hc
-      simp only [Bool.and_eq_true, beq_iff_eq] at hc
-      obtain ⟨rfl, rfl⟩ := hc
+      simp only [beq_iff_eq] at hc
+      obtain rfl := hc
       refine Map.answer_bwd h hs fun e hl => ?_
       obtain ⟨es, eo0, eo1⟩ := pair_words e
       rw [Cmd.SatC, ← eo0, ← eo1] at hl
@@ -1304,7 +1302,7 @@ theorem Map.atom_bwd {ρ : X → E} {K K' : Nat} {a : Atom} {rs rs' : List (Cmd 
   · split at h
     · rename_i hc
       simp only [Bool.and_eq_true, beq_iff_eq] at hc
-      obtain ⟨⟨hl, rfl⟩, rfl⟩ := hc
+      obtain ⟨hl, rfl⟩ := hc
       refine Map.answer_bwd h hs fun e hk => ?_
       rw [List.map_append, List.map_append] at e
       obtain ⟨e1, e2⟩ := List.append_inj e (by simp [hl])
