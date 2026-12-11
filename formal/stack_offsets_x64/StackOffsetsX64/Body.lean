@@ -2,7 +2,7 @@ module
 
 public import Kraken.X64.OmniSemantics
 public import Kraken.X64.Parser
-import StackOffsetsX64.TextLookup
+public import StackOffsetsX64.TextLookup
 
 /-!
 # The linked `stack_offsets` body as Kraken directive rows
@@ -29,9 +29,9 @@ through that list and states the 15 source and target pairs. The six calls carry
 | `0x4002df` | `0x4006d0` | `core::panicking::panic_nounwind_fmt` |
 
 `bodyText` is the executable at `0x400120` that places each row after the labels bound at its address. `BodyAt
-e` requires each row's directives at its address and every label binding, and `bodyTextAt` proves it for
-`bodyText`. For any executable that satisfies it, `bodyStep` reduces a step at a row's address to that row's
-directive.
+e`, `TextLookup.RowsAt` of the rows and labels, requires each row's directives at its address and every label
+binding, and `bodyTextAt` proves it for `bodyText`. For any executable that satisfies it, `bodyStep` reduces a
+step at a row's address to that row's directive.
 
 The row at `0x400269` is `bsr %rdx,%rcx`. Under `BodyAt`, `bodyBsrNonzero` and `bodyBsrZero` step it to
 `0x40026d` for every value of the five status flags other than ZF, which Kraken leaves unconstrained. With RDX
@@ -201,49 +201,24 @@ def bodyLabels : List (Label × Int64) :=
   , ("so_4002d7", 0x4002d7)
   , ("so_4002df", 0x4002df) ]
 
-/-- The label directives that `bodyLabels` binds at `pc`, of size zero. -/
-def bodyLabelsAt (pc : Int64) : List (Kraken.Sized Directive) :=
-  (bodyLabels.filter (·.2 == pc)).map fun (name, _) => ⟨.label name, 0⟩
-
 /-- The body as an executable at `0x400120`: each row of `bodyCode` after the labels bound at its
 address. -/
-def bodyText : Executable :=
-  ⟨0x400120, bodyCode.flatMap fun (pc, instr) => bodyLabelsAt pc ++ [instr]⟩
+def bodyText : Executable := TextLookup.rowsText 0x400120 bodyCode bodyLabels
 
 /-- The body placed in `e`: at each row's address, `e` holds the labels bound there followed by the row's
 directive, and `e` resolves every label of `bodyLabels` to its address. -/
-structure BodyAt (e : Executable) : Prop where
-  directiveAt : ∀ pc instr, (pc, instr) ∈ bodyCode →
-    e.directivesAtAddress pc = bodyLabelsAt pc ++ [instr]
-  labelAt : ∀ name addr, (name, addr) ∈ bodyLabels → e.labels.label? name = some addr
-
-private theorem textRows :
-    bodyCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt bodyText pc = TextLookup.keys (bodyLabelsAt pc ++ [instr]))) = true := by
-  decide +kernel
-
-private theorem textLabels :
-    bodyLabels.all (fun (name, addr) => decide (TextLookup.labelAt bodyText name = some addr)) = true := by
-  decide +kernel
+abbrev BodyAt (e : Executable) : Prop := TextLookup.RowsAt bodyCode bodyLabels e
 
 /-- `bodyText` satisfies `BodyAt`. -/
-theorem bodyTextAt : BodyAt bodyText where
-  directiveAt _ _ row :=
-    TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp textRows _ row))
-  labelAt _ _ label :=
-    TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp textLabels _ label))
+theorem bodyTextAt : BodyAt bodyText := TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel)
 
 /-- Under `BodyAt e`, a step of `e` at the address of a row of the body interprets that row's
 directive alone, with the labels of `e`. -/
 theorem bodyStep {e : Executable} (placed : BodyAt e)
     {pc : Int64} {instr : Kraken.Sized Directive} (row : (pc, instr) ∈ bodyCode)
     (s : MachineData) (next : MachineState → Effects) :
-    e.step ⟨s, pc⟩ next = @Directives.interp e.labels [instr] s pc (fun pc s => next ⟨s, pc⟩) := by
-  simp only [Executable.step, placed.directiveAt pc instr row, bodyLabelsAt]
-  letI := e.labels
-  have labels := TextLookup.interp_labels_append ((bodyLabels.filter (·.2 == pc)).map Prod.fst) [instr] s pc
-    (fun pc s => next ⟨s, pc⟩)
-  simpa only [List.map_map, Function.comp_def] using labels
+    e.step ⟨s, pc⟩ next = @Directives.interp e.labels [instr] s pc (fun pc s => next ⟨s, pc⟩) :=
+  placed.directiveAt.step row s next
 
 private theorem bsrStep {e : Executable} (placed : BodyAt e) (s : MachineData)
     (post : MachineState → Prop) :

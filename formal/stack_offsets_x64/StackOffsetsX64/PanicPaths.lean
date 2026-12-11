@@ -3,7 +3,7 @@ module
 public import Kraken.X64.OmniSemantics
 public import Kraken.X64.Parser
 public import StackOffsetsX64.Body
-import StackOffsetsX64.TextLookup
+public import StackOffsetsX64.TextLookup
 import all Kraken.Mem
 
 /-!
@@ -31,8 +31,8 @@ execute the row. The runs below therefore stop by reaching `0x400580`, not by ex
 
 `panicText` is an executable at `0x400580` that places each row at its address, with zero bytes (`panicGap`) in
 place of the bytes between the ranges: other functions and padding, which the rows do not model and which differ
-between the linkers (GNU ld pads with NOPs, LLD with `int3`). `PanicAt e` requires each row alone at its address,
-and `panicTextAt` proves it for `panicText`. `bodyPanicTextAt` shows that `Body.BodyAt e` and `PanicAt e` hold
+between the linkers (GNU ld pads with NOPs, LLD with `int3`). `PanicAt e`, `TextLookup.DirectivesAt` of the rows,
+requires each row alone at its address, and `panicTextAt` proves it for `panicText`. `bodyPanicTextAt` shows that `Body.BodyAt e` and `PanicAt e` hold
 together, for the executable `bodyPanicText` that holds the body and the panic rows.
 
 ## The runs
@@ -106,20 +106,13 @@ def panicText : Executable :=
   ⟨0x400580, (panicCode.zip ((panicCode.drop 1).map (·.1) ++ [0x4006d9])).flatMap
     fun ((pc, instr), next) => instr :: panicGap (pc + .ofNat instr.size) next⟩
 
-/-- The panic rows placed in `e`: at each row's address, `e` holds that row's directive alone. This includes the
-`ud2` row at `0x400580`, which no run theorem steps: it ties the address that the runs reach to the replayed `ud2`
-bytes. -/
-def PanicAt (e : Executable) : Prop :=
-  ∀ pc instr, (pc, instr) ∈ panicCode → e.directivesAtAddress pc = [instr]
-
-private theorem textRows :
-    panicCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt panicText pc = TextLookup.keys [instr])) = true := by
-  decide +kernel
+/-- The panic rows placed in `e`: at each row's address, `e` holds that row's directive alone, since the rows bind
+no label. This includes the `ud2` row at `0x400580`, which no run theorem steps: it ties the address that the runs
+reach to the replayed `ud2` bytes. -/
+abbrev PanicAt (e : Executable) : Prop := TextLookup.DirectivesAt panicCode [] e
 
 /-- `panicText` satisfies `PanicAt`. -/
-theorem panicTextAt : PanicAt panicText := fun _ _ row =>
-  TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp textRows _ row))
+theorem panicTextAt : PanicAt panicText := TextLookup.DirectivesAt.of_check (by decide +kernel)
 
 /-- The four call rows of the panic ranges and their targets. -/
 theorem panicCallTargets :
@@ -252,13 +245,6 @@ private theorem below_framePush {s : MachineData} {n : Nat}
     Below (framePush s).dmem (framePush s).regs.rsp.toBitVec n := by
   simpa [framePush] using below_sub (below_store _ _ _ present)
 
-private theorem rowStep {e : Executable} (placed : PanicAt e) {pc : Int64} {instr : Kraken.Sized Directive}
-    (row : (pc, instr) ∈ panicCode) (s : MachineData) (post : MachineState → Prop) :
-    step1 e ⟨s, pc⟩ post ↔
-      (@Directives.interp e.labels [instr] s pc (fun pc s => .done ⟨s, pc⟩)).All post := by
-  unfold step1
-  simp only [Executable.step, placed pc instr row]
-
 private theorem advance {e : Executable} {post : MachineState → Prop} {s t : MachineState}
     (step : step1 e s (· = t)) (next : Eventually (step1 e) post t) :
     Eventually (step1 e) post s :=
@@ -275,12 +261,13 @@ private theorem frameCallRun {e : Executable} (placed : PanicAt e) {pc mov call 
     (next : Eventually (step1 e) post ⟨callPush (framePush s) ret, target⟩) :
     Eventually (step1 e) post ⟨s, pc⟩ := by
   letI := e.labels
-  refine advance ((rowStep placed pushRow s _).mpr
+  refine advance ((placed.executes_of_mem pushRow s _).mpr
     ((pushStep s pc (loadInt_of_below present (by omega)) _).mpr rfl)) ?_
   rw [movAt]
-  refine advance (t := ⟨framePush s, mov + 3⟩) ((rowStep placed movRow _ _).mpr ((movStep _ mov _).mpr rfl)) ?_
+  refine advance (t := ⟨framePush s, mov + 3⟩)
+    ((placed.executes_of_mem movRow _ _).mpr ((movStep _ mov _).mpr rfl)) ?_
   rw [callAt]
-  refine advance ((rowStep placed callRow _ _).mpr
+  refine advance ((placed.executes_of_mem callRow _ _).mpr
     ((callStep (framePush s) call rel (loadInt_of_below (below_framePush (n := 8) present) (by omega)) _).mpr
       rfl)) ?_
   rw [retAt, targetAt]
@@ -378,29 +365,10 @@ the body at `0x4002e4` to `0x400580`, then `panicText`'s directives. -/
 def bodyPanicText : Executable :=
   ⟨0x400120, Body.bodyText.program ++ panicGap 0x4002e4 0x400580 ++ panicText.program⟩
 
-private theorem bodyPanicBodyRows :
-    Body.bodyCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt bodyPanicText pc = TextLookup.keys (Body.bodyLabelsAt pc ++ [instr]))) = true := by
-  decide +kernel
-
-private theorem bodyPanicLabels :
-    Body.bodyLabels.all (fun (name, addr) =>
-      decide (TextLookup.labelAt bodyPanicText name = some addr)) = true := by
-  decide +kernel
-
-private theorem bodyPanicRows :
-    panicCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt bodyPanicText pc = TextLookup.keys [instr])) = true := by
-  decide +kernel
-
 /-- The premises `Body.BodyAt e` and `PanicAt e` of `bodyBoundsCheckCallReachesUd2` and
 `bodyNounwindFmtCallReachesUd2` hold together: `bodyPanicText` satisfies both. -/
 theorem bodyPanicTextAt : Body.BodyAt bodyPanicText ∧ PanicAt bodyPanicText :=
-  ⟨⟨fun _ _ row =>
-      TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp bodyPanicBodyRows _ row)),
-    fun _ _ label =>
-      TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp bodyPanicLabels _ label))⟩,
-   fun _ _ row =>
-      TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp bodyPanicRows _ row))⟩
+  ⟨TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel),
+   TextLookup.DirectivesAt.of_check (by decide +kernel)⟩
 
 end StackOffsetsX64.PanicPaths

@@ -5,7 +5,7 @@ public import Kraken.X64.Parser
 public import StackOffsetsX64.Body
 public import StackOffsetsX64.DivSteps
 import all Kraken.Mem
-import StackOffsetsX64.TextLookup
+public import StackOffsetsX64.TextLookup
 
 /-!
 # The linked sort entry, from `driftsort_main` through the divide of `drift::sort`
@@ -27,8 +27,9 @@ its target `pc + size + displacement`: `0x40073f` calls `0x4007d0`, the first ro
 
 `sortEntryText` is an executable at `0x4006e0` that holds both row lists, with the 140 bytes between them as two
 zero data rows around the label `so_400753`. The linked image holds the rest of `driftsort_main` and padding
-there, which these rows do not model; Kraken steps a data row to `.unimplemented`. `SortEntryAt e` requires each
-row's directive alone at its address and the label binding, and `sortEntryTextAt` proves it for `sortEntryText`.
+there, which these rows do not model; Kraken steps a data row to `.unimplemented`. `SortEntryAt e`,
+`TextLookup.RowsAt` of the rows and the label, requires each row's directive alone at its address and the label
+binding, and `sortEntryTextAt` proves it for `sortEntryText`.
 
 ## The runs
 
@@ -130,28 +131,13 @@ def sortEntryText : Executable :=
   ⟨0x4006e0, driftsortMainCode.map (·.2) ++ [zeroData 15, ⟨.label "so_400753", 0⟩, zeroData 125] ++
     driftSortCode.map (·.2)⟩
 
-/-- Both prefixes placed in `e`: at each row's address, `e` holds that row's directive alone, and `e` resolves
-the label of `sortEntryLabels` to its address. -/
-structure SortEntryAt (e : Executable) : Prop where
-  directiveAt : ∀ pc instr, (pc, instr) ∈ sortEntryCode → e.directivesAtAddress pc = [instr]
-  labelAt : ∀ name addr, (name, addr) ∈ sortEntryLabels → e.labels.label? name = some addr
-
-private theorem textRows :
-    sortEntryCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt sortEntryText pc = TextLookup.keys [instr])) = true := by
-  decide +kernel
-
-private theorem textLabels :
-    sortEntryLabels.all (fun (name, addr) =>
-      decide (TextLookup.labelAt sortEntryText name = some addr)) = true := by
-  decide +kernel
+/-- Both prefixes placed in `e`: at each row's address, `e` holds that row's directive alone, since the label of
+`sortEntryLabels` lies at no row's address, and `e` resolves that label to its address. -/
+abbrev SortEntryAt (e : Executable) : Prop := TextLookup.RowsAt sortEntryCode sortEntryLabels e
 
 /-- `sortEntryText` satisfies `SortEntryAt`. -/
-theorem sortEntryTextAt : SortEntryAt sortEntryText where
-  directiveAt _ _ row :=
-    TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp textRows _ row))
-  labelAt _ _ label :=
-    TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp textLabels _ label))
+theorem sortEntryTextAt : SortEntryAt sortEntryText :=
+  TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel)
 
 /-- The call row of the prefixes and its target: `driftsort_main` calls `drift::sort` at `0x4007d0`. -/
 theorem sortEntryCallTargets : sortEntryCode.filterMap Body.callTarget? = [(0x40073f, 0x4007d0)] := by
@@ -162,14 +148,6 @@ theorem sortEntryBranchTargets :
     sortEntryCode.filterMap (fun row => (Body.branchLabel? row).bind fun (pc, name) =>
       (sortEntryLabels.lookup name).map (pc, ·)) = [(0x400725, 0x400753)] := by
   decide +kernel
-
-private theorem rowStep {e : Executable} (placed : SortEntryAt e) {pc : Int64}
-    {instr : Kraken.Sized Directive} (row : (pc, instr) ∈ sortEntryCode) (s : MachineData)
-    (post : MachineState → Prop) :
-    step1 e ⟨s, pc⟩ post ↔
-      (@Directives.interp e.labels [instr] s pc (fun pc s => .done ⟨s, pc⟩)).All post := by
-  unfold step1
-  simp only [Executable.step, placed.directiveAt pc instr row]
 
 private theorem stepThen {e : Executable} {post : MachineState → Prop} {s : MachineState}
     (step : step1 e s (Eventually (step1 e) post)) : Eventually (step1 e) post s :=
@@ -270,7 +248,7 @@ private theorem forgetStatus {e : Executable} {post : MachineState → Prop} {re
 
 /-- Steps the row at index `i` of `sortEntryCode` and unfolds Kraken's semantics of its directive. -/
 local macro "sort_step" placed:ident i:num : tactic => `(tactic| (
-  refine stepThen ((rowStep $placed (List.mem_of_getElem? (i := $i) rfl) _ _).mpr ?_)
+  refine stepThen ((TextLookup.RowsAt.executes $placed (i := $i) rfl _ _).mpr ?_)
   simp only [Directives.interp, Directive.interp, Instr.interp, Operation.interp, Operand.interp,
     RegOrMem.interp, MachineData.set, MachineData.setReg, Kraken.Effects.All, getLow64, getLow32, setLow64,
     setLow32, Reg64s.get64, Reg64s.set64, Width.bytesv, Width.bytes, Width.bits, UInt64.toBitVec_ofBitVec,

@@ -1,7 +1,7 @@
 module
 
 public import Kraken.Layout
-public import Kraken.X64.Semantics
+public import Kraken.X64.OmniSemantics
 
 /-!
 # Directive and label lookups that the kernel decides
@@ -16,6 +16,12 @@ address, and the address it binds to a label, then follow from a closed equation
 
 `interp_labels_append` drops the size-zero label directives that precede a row at its address: Kraken's step
 there interprets the row alone.
+
+`RowsAt code labels e` is the placement that the modules of this library state for their rows: at each address
+of a row of `code`, `e` holds the labels of `labels` bound there followed by the row, and `e` binds each label to
+its address. `RowsAt.of_check` derives it from `directivesCheck` and `labelsCheck`, which `decide +kernel`
+evaluates, and `DirectivesAt.executes_of_mem` and `RowsAt.executes` give the step of `e` at a row's address.
+`DirectivesAt` alone is the placement of rows that bind no label.
 -/
 
 @[expose] public section
@@ -74,6 +80,53 @@ theorem label?_of_labelAt {e : Executable Instr Const} {name : Kraken.Label} {ad
   rw [withAddresses_eq]
   exact h
 
+/-- The label directives that `labels` binds at `pc`, of size zero. -/
+def labelsAt (labels : List (Kraken.Label × Int64)) (pc : Int64) : List (Sized (Directive Instr Const)) :=
+  (labels.filter (·.2 == pc)).map fun (name, _) => ⟨.label name, 0⟩
+
+/-- The executable at `start` that places each row of `code` after the labels of `labels` bound at its
+address. -/
+def rowsText (start : Int64) (code : List (Int64 × Sized (Directive Instr Const)))
+    (labels : List (Kraken.Label × Int64)) : Executable Instr Const :=
+  ⟨start, code.flatMap fun (pc, instr) => labelsAt labels pc ++ [instr]⟩
+
+/-- The directives of the rows `code` placed in `e`: at each row's address, `e` holds the labels of `labels` bound
+there followed by the row's directive. -/
+def DirectivesAt (code : List (Int64 × Sized (Directive Instr Const))) (labels : List (Kraken.Label × Int64))
+    (e : Executable Instr Const) : Prop :=
+  ∀ pc instr, (pc, instr) ∈ code → e.directivesAtAddress pc = labelsAt labels pc ++ [instr]
+
+/-- The rows `code` placed in `e`: their directives (`DirectivesAt`), and `e` resolves every label of `labels` to
+its address. -/
+structure RowsAt (code : List (Int64 × Sized (Directive Instr Const))) (labels : List (Kraken.Label × Int64))
+    (e : Executable Instr Const) : Prop where
+  directiveAt : DirectivesAt code labels e
+  labelAt : ∀ name addr, (name, addr) ∈ labels → e.labels.label? name = some addr
+
+/-- Whether `e` holds each row of `code` after the labels of `labels` bound at its address: a closed check that
+`decide +kernel` evaluates. -/
+def directivesCheck [DecidableEq (Directive Instr Const)] (code : List (Int64 × Sized (Directive Instr Const)))
+    (labels : List (Kraken.Label × Int64)) (e : Executable Instr Const) : Bool :=
+  code.all fun (pc, instr) => decide (keysAt e pc = keys (labelsAt labels pc ++ [instr]))
+
+/-- Whether `e` binds each label of `labels` to its address: a closed check that `decide +kernel` evaluates. -/
+def labelsCheck (labels : List (Kraken.Label × Int64)) (e : Executable Instr Const) : Bool :=
+  labels.all fun (name, addr) => decide (labelAt e name = some addr)
+
+/-- `DirectivesAt code labels e` from `directivesCheck`. -/
+theorem DirectivesAt.of_check [DecidableEq (Directive Instr Const)]
+    {code : List (Int64 × Sized (Directive Instr Const))} {labels : List (Kraken.Label × Int64)}
+    {e : Executable Instr Const} (check : directivesCheck code labels e = true) : DirectivesAt code labels e :=
+  fun _ _ row => directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp check _ row))
+
+/-- `RowsAt code labels e` from `directivesCheck` and `labelsCheck`. -/
+theorem RowsAt.of_check [DecidableEq (Directive Instr Const)] {code : List (Int64 × Sized (Directive Instr Const))}
+    {labels : List (Kraken.Label × Int64)} {e : Executable Instr Const}
+    (directives : directivesCheck code labels e = true) (bound : labelsCheck labels e = true) :
+    RowsAt code labels e where
+  directiveAt := .of_check directives
+  labelAt _ _ label := label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp bound _ label))
+
 /-- Size-zero label directives before `ds` leave the interpretation of `ds` unchanged. -/
 theorem interp_labels_append [Labels] (names : List Kraken.Label) (ds : List (Sized _root_.Directive))
     (s : MachineData) (pc : Int64) (ret : Int64 → MachineData → Effects) :
@@ -85,5 +138,40 @@ theorem interp_labels_append [Labels] (names : List Kraken.Label) (ds : List (Si
     simp only [List.map_cons, List.cons_append, Directives.interp, Directive.interp]
     rw [show pc + Int64.ofNat 0 = pc by simp]
     exact ih
+
+end StackOffsetsX64.TextLookup
+
+namespace StackOffsetsX64.TextLookup
+
+/-- Under `DirectivesAt code labels e`, a step of `e` at the address of a row of `code` interprets that row's
+directive alone, with the labels of `e`. -/
+theorem DirectivesAt.step {code : List (Int64 × Kraken.Sized Directive)} {labels : List (Kraken.Label × Int64)}
+    {e : Executable} (placed : DirectivesAt code labels e) {pc : Int64} {instr : Kraken.Sized Directive}
+    (row : (pc, instr) ∈ code) (s : MachineData) (next : MachineState → Effects) :
+    e.step ⟨s, pc⟩ next = @Directives.interp e.labels [instr] s pc (fun pc s => next ⟨s, pc⟩) := by
+  simp only [Executable.step, placed pc instr row, labelsAt]
+  letI := e.labels
+  have labels := interp_labels_append ((labels.filter (·.2 == pc)).map Prod.fst) [instr] s pc
+    (fun pc s => next ⟨s, pc⟩)
+  simpa only [List.map_map, Function.comp_def] using labels
+
+/-- `e` executes `instr` alone at `pc`: a step from `pc` interprets `instr`, with the labels of `e`. -/
+def Executes (e : Executable) (pc : Int64) (instr : Kraken.Sized Directive) : Prop :=
+  ∀ s post, step1 e ⟨s, pc⟩ post ↔
+    (@Directives.interp e.labels [instr] s pc (fun pc s => .done ⟨s, pc⟩)).All post
+
+/-- Under `DirectivesAt code labels e`, `e` executes each row of `code` at its address. -/
+theorem DirectivesAt.executes_of_mem {code : List (Int64 × Kraken.Sized Directive)}
+    {labels : List (Kraken.Label × Int64)} {e : Executable} (placed : DirectivesAt code labels e) {pc : Int64}
+    {instr : Kraken.Sized Directive} (row : (pc, instr) ∈ code) : Executes e pc instr := by
+  intro s post
+  unfold step1
+  rw [placed.step row]
+
+/-- Under `RowsAt code labels e`, `e` executes the row of index `i` of `code` at its address. -/
+theorem RowsAt.executes {code : List (Int64 × Kraken.Sized Directive)} {labels : List (Kraken.Label × Int64)}
+    {e : Executable} (placed : RowsAt code labels e) {i : Nat} {pc : Int64} {instr : Kraken.Sized Directive}
+    (row : code[i]? = some (pc, instr)) : Executes e pc instr :=
+  placed.directiveAt.executes_of_mem (List.mem_of_getElem? row)
 
 end StackOffsetsX64.TextLookup

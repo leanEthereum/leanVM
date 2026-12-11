@@ -4,7 +4,7 @@ public import Kraken.X64.OmniSemantics
 public import Kraken.X64.Parser
 public import StackOffsetsX64.Body
 public import StackOffsetsX64.DivSteps
-import StackOffsetsX64.TextLookup
+public import StackOffsetsX64.TextLookup
 import all Kraken.Mem
 
 /-!
@@ -50,44 +50,7 @@ namespace StackOffsetsX64.Allocator
 
 /-! ## Rows, labels and placements -/
 
-/-- The label directives that `labels` binds at `pc`, of size zero. -/
-def labelsAt (labels : List (Label × Int64)) (pc : Int64) : List (Kraken.Sized Directive) :=
-  (labels.filter (·.2 == pc)).map fun (name, _) => ⟨.label name, 0⟩
-
-/-- The executable at `start` that places each row of `code` after the labels bound at its address. -/
-def rowsText (start : Int64) (code : List (Int64 × Kraken.Sized Directive)) (labels : List (Label × Int64)) :
-    Executable :=
-  ⟨start, code.flatMap fun (pc, instr) => labelsAt labels pc ++ [instr]⟩
-
-/-- The rows `code` placed in `e`: at each row's address, `e` holds the labels of `labels` bound there followed
-by the row's directive, and `e` resolves every label of `labels` to its address. -/
-structure RowsAt (code : List (Int64 × Kraken.Sized Directive)) (labels : List (Label × Int64))
-    (e : Executable) : Prop where
-  directiveAt : ∀ pc instr, (pc, instr) ∈ code → e.directivesAtAddress pc = labelsAt labels pc ++ [instr]
-  labelAt : ∀ name addr, (name, addr) ∈ labels → e.labels.label? name = some addr
-
-/-- Under `RowsAt code labels e`, a step of `e` at the address of a row of `code` interprets that row's
-directive alone, with the labels of `e`. -/
-theorem rowsStep {code : List (Int64 × Kraken.Sized Directive)} {labels : List (Label × Int64)}
-    {e : Executable} (placed : RowsAt code labels e) {pc : Int64} {instr : Kraken.Sized Directive}
-    (row : (pc, instr) ∈ code) (s : MachineData) (next : MachineState → Effects) :
-    e.step ⟨s, pc⟩ next = @Directives.interp e.labels [instr] s pc (fun pc s => next ⟨s, pc⟩) := by
-  simp only [Executable.step, placed.directiveAt pc instr row, labelsAt]
-  letI := e.labels
-  have labels := TextLookup.interp_labels_append ((labels.filter (·.2 == pc)).map Prod.fst) [instr] s pc
-    (fun pc s => next ⟨s, pc⟩)
-  simpa only [List.map_map, Function.comp_def] using labels
-
-/-- `RowsAt code labels e` from the two kernel-checkable tables: each row's keys at its address, and each label's
-address. -/
-private theorem RowsAt.of_all {code : List (Int64 × Kraken.Sized Directive)} {labels : List (Label × Int64)}
-    {e : Executable}
-    (rows : code.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt e pc = TextLookup.keys (labelsAt labels pc ++ [instr]))) = true)
-    (labelRows : labels.all (fun (name, addr) => decide (TextLookup.labelAt e name = some addr)) = true) :
-    RowsAt code labels e where
-  directiveAt _ _ row := TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp rows _ row))
-  labelAt _ _ label := TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp labelRows _ label))
+open TextLookup (Executes RowsAt rowsText)
 
 /-- The 28 rows of `__rust_alloc`, from `0x400520` to `0x400575`. -/
 def rustAllocCode : List (Int64 × Kraken.Sized Directive) :=
@@ -130,20 +93,9 @@ def rustAllocText : Executable := rowsText 0x400520 rustAllocCode rustAllocLabel
 /-- `__rust_alloc` placed in `e`. -/
 abbrev RustAllocAt (e : Executable) : Prop := RowsAt rustAllocCode rustAllocLabels e
 
-private theorem rustAllocRows :
-    rustAllocCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt rustAllocText pc =
-        TextLookup.keys (labelsAt rustAllocLabels pc ++ [instr]))) = true := by
-  decide +kernel
-
-private theorem rustAllocLabelRows :
-    rustAllocLabels.all (fun (name, addr) =>
-      decide (TextLookup.labelAt rustAllocText name = some addr)) = true := by
-  decide +kernel
-
 /-- `rustAllocText` satisfies `RustAllocAt`. -/
 theorem rustAllocTextAt : RustAllocAt rustAllocText :=
-  RowsAt.of_all rustAllocRows rustAllocLabelRows
+  TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel)
 
 /-- The 20 rows of `__rust_alloc_zeroed`, from `0x400590` to `0x4005d8`. -/
 def rustAllocZeroedCode : List (Int64 × Kraken.Sized Directive) :=
@@ -178,20 +130,9 @@ def rustAllocZeroedText : Executable := rowsText 0x400590 rustAllocZeroedCode ru
 /-- `__rust_alloc_zeroed` placed in `e`. -/
 abbrev RustAllocZeroedAt (e : Executable) : Prop := RowsAt rustAllocZeroedCode rustAllocZeroedLabels e
 
-private theorem rustAllocZeroedRows :
-    rustAllocZeroedCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt rustAllocZeroedText pc =
-        TextLookup.keys (labelsAt rustAllocZeroedLabels pc ++ [instr]))) = true := by
-  decide +kernel
-
-private theorem rustAllocZeroedLabelRows :
-    rustAllocZeroedLabels.all (fun (name, addr) =>
-      decide (TextLookup.labelAt rustAllocZeroedText name = some addr)) = true := by
-  decide +kernel
-
 /-- `rustAllocZeroedText` satisfies `RustAllocZeroedAt`. -/
 theorem rustAllocZeroedTextAt : RustAllocZeroedAt rustAllocZeroedText :=
-  RowsAt.of_all rustAllocZeroedRows rustAllocZeroedLabelRows
+  TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel)
 
 /-- The 26 rows of `memset`, from `0x400640` to `0x40069e`. The NOP rows at `0x400653` and `0x400687` are
 Kraken's `nop n`. -/
@@ -234,20 +175,9 @@ def memsetText : Executable := rowsText 0x400640 memsetCode memsetLabels
 /-- `memset` placed in `e`. -/
 abbrev MemsetAt (e : Executable) : Prop := RowsAt memsetCode memsetLabels e
 
-private theorem memsetRows :
-    memsetCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt memsetText pc =
-        TextLookup.keys (labelsAt memsetLabels pc ++ [instr]))) = true := by
-  decide +kernel
-
-private theorem memsetLabelRows :
-    memsetLabels.all (fun (name, addr) =>
-      decide (TextLookup.labelAt memsetText name = some addr)) = true := by
-  decide +kernel
-
 /-- `memsetText` satisfies `MemsetAt`. -/
 theorem memsetTextAt : MemsetAt memsetText :=
-  RowsAt.of_all memsetRows memsetLabelRows
+  TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel)
 
 /-- The address and the target of a row with a RIP-relative memory operand and a numeric displacement:
 `pc + size + displacement`. -/
@@ -282,19 +212,6 @@ theorem allocatorRipTargets :
   decide +kernel
 
 /-! ## Steps of the instruction forms -/
-
-/-- `e` executes `instr` alone at `pc`: a step from `pc` interprets `instr`, with the labels of `e`. -/
-def Executes (e : Executable) (pc : Int64) (instr : Kraken.Sized Directive) : Prop :=
-  ∀ s post, step1 e ⟨s, pc⟩ post ↔
-    (@Directives.interp e.labels [instr] s pc (fun pc s => .done ⟨s, pc⟩)).All post
-
-/-- Under `RowsAt code labels e`, `e` executes each row of `code` at its address. -/
-theorem RowsAt.executes {code : List (Int64 × Kraken.Sized Directive)} {labels : List (Label × Int64)}
-    {e : Executable} (placed : RowsAt code labels e) {i : Nat} {pc : Int64} {instr : Kraken.Sized Directive}
-    (row : code[i]? = some (pc, instr)) : Executes e pc instr := by
-  intro s post
-  unfold step1
-  rw [rowsStep placed (List.mem_of_getElem? row)]
 
 private theorem get_low64 (regs : Reg64s) (r : Reg64) : regs.get (.low r .W64) = regs.get64 r := by
   simp [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Width.bits]
@@ -1188,59 +1105,15 @@ def allocatorText : Executable :=
     allocatorGap 0x400575 0x400590 ++ rustAllocZeroedText.program ++ allocatorGap 0x4005d8 0x400640 ++
     memsetText.program⟩
 
-private theorem allocatorBodyRows :
-    Body.bodyCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt allocatorText pc = TextLookup.keys (Body.bodyLabelsAt pc ++ [instr]))) = true := by
-  decide +kernel
-
-private theorem allocatorBodyLabels :
-    Body.bodyLabels.all (fun (name, addr) =>
-      decide (TextLookup.labelAt allocatorText name = some addr)) = true := by
-  decide +kernel
-
-private theorem allocatorRustAllocRows :
-    rustAllocCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt allocatorText pc = TextLookup.keys (labelsAt rustAllocLabels pc ++ [instr]))) =
-      true := by
-  decide +kernel
-
-private theorem allocatorRustAllocLabels :
-    rustAllocLabels.all (fun (name, addr) => decide (TextLookup.labelAt allocatorText name = some addr)) = true := by
-  decide +kernel
-
-private theorem allocatorZeroedRows :
-    rustAllocZeroedCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt allocatorText pc = TextLookup.keys (labelsAt rustAllocZeroedLabels pc ++ [instr]))) =
-      true := by
-  decide +kernel
-
-private theorem allocatorZeroedLabels :
-    rustAllocZeroedLabels.all (fun (name, addr) => decide (TextLookup.labelAt allocatorText name = some addr)) =
-      true := by
-  decide +kernel
-
-private theorem allocatorMemsetRows :
-    memsetCode.all (fun (pc, instr) =>
-      decide (TextLookup.keysAt allocatorText pc = TextLookup.keys (labelsAt memsetLabels pc ++ [instr]))) =
-      true := by
-  decide +kernel
-
-private theorem allocatorMemsetLabels :
-    memsetLabels.all (fun (name, addr) => decide (TextLookup.labelAt allocatorText name = some addr)) = true := by
-  decide +kernel
-
 /-- The placement premises of the body's lemmas and of the three run theorems hold together: `allocatorText`
 places the body and `__rust_alloc`, `__rust_alloc_zeroed` and `memset`. -/
 theorem allocatorTextAt :
     Body.BodyAt allocatorText ∧ RustAllocAt allocatorText ∧ RustAllocZeroedAt allocatorText ∧
       MemsetAt allocatorText :=
-  ⟨⟨fun _ _ row =>
-      TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp allocatorBodyRows _ row)),
-    fun _ _ label =>
-      TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp allocatorBodyLabels _ label))⟩,
-   RowsAt.of_all allocatorRustAllocRows allocatorRustAllocLabels,
-   RowsAt.of_all allocatorZeroedRows allocatorZeroedLabels,
-   RowsAt.of_all allocatorMemsetRows allocatorMemsetLabels⟩
+  ⟨TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel),
+   TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel),
+   TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel),
+   TextLookup.RowsAt.of_check (by decide +kernel) (by decide +kernel)⟩
 
 private theorem loadStoreSame (m : DataMem) (a : BitVec 64) (v : Int) :
     (m.storeInt a 8 v).loadInt a 8 =
