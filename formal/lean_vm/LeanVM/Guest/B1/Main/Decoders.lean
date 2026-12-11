@@ -2,7 +2,7 @@
   LeanVM.Guest.B1.Main.Decoders
 
   What `main` asks of its raw signature checks, and the witness decoder: the children, the raw
-  signatures with their claims read from the cells each check hashed, the direct DA check's matrix,
+  signatures with their claims read from each check's claim cells, the direct DA check's matrix,
   the batching's hints.
 -/
 
@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.B1.Main.Loops2
 public import LeanVM.Guest.B1.Main.ClaimParse
 public import LeanVM.Guest.B1.Sig.InterfaceP
+import LeanVM.Guest.B1.Sig.ClaimRaw
 import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
@@ -23,15 +24,15 @@ import LeanVM.Guest.Data.ValNames.main_loop3
 
 * `Loop2Out`, `Loop3Out`: an iteration of `main_loop2` (`main_loop3`) at its words, its body
   around the check holding and its check read as its meaning (`Sig.XmssOut`, `Sig.SphincsOut`): the
-  digest of the eight cells `cs` it hashed is the claim at its signer, `cs` are a claim's, and `sig`
+  claim it writes from its eight claim cells `cs` is at its signer, `cs` are a claim's, and `sig`
   verifies it.
 * `rawXmss`, `rawSphincs`: the cells and the signature of the raw check of mark `j`, by the
   witness functions `wX`, `wS` of the iteration's words.
 * `sigsXmss`, `sigsSphincs`: each raw check a raw signature of the claim read from its cells
   (`ofCells`).
 * `sigsXmss_claims`, `mem_sigsXmss` (and leanSPHINCS's): when the checks' cells are claims', the
-  raw signatures' claims are their cells' digests (`cells_ofCells`); each raw signature is a check's
-  signature on its cells' claim;
+  raw signatures' claims are the ones their checks write (`lxRaw_cells`); each raw signature is a
+  check's signature on its cells' claim;
 * `decWit`: the witness.
 -/
 
@@ -46,20 +47,20 @@ open LeanVM.Node
 /-! ## The raw checks -/
 
 /-- **An iteration of `main_loop2` at `args`, its leanXMSS check read as its meaning**: a valuation
-of its parameters at which its body around the check holds (`l2Fn`) and the check hashed the cells
-`cs`, a claim's, into the claim at its signer, `sig` verifying that claim on the byte table its last
+of its parameters at which its body around the check holds (`l2Fn`) and the check wrote the claim of
+the cells `cs`, a claim's, at its signer, `sig` verifying that claim on the byte table its last
 parameter names. -/
 def Loop2Out (C : CallRel) (rd : Reader) (args cs : List E) (sig : LeanXmss.SignatureFields) : Prop :=
   ∃ σ : Val, (fn% «main_loop2»).params.map σ = args ∧
     Stmt.HoldsList C rd σ l2Fn.body False (fun rs => rs = []) ∧
-    Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#1"))) (σ (.n 5)) cs sig
+    Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#3"))) (σ (.n 5)) cs sig
 
 /-- **An iteration of `main_loop3` at `args`, its leanSPHINCS check read as its meaning**: as
 `Loop2Out` (`l3Fn`). -/
 def Loop3Out (C : CallRel) (rd : Reader) (args cs : List E) (sig : Sphincs.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop3»).params.map σ = args ∧
     Stmt.HoldsList C rd σ l3Fn.body False (fun rs => rs = []) ∧
-      Sig.SphincsOut rd (σ (.n (val% «main_loop3» "s3#1"))) (σ (.n 6)) cs sig
+      Sig.SphincsOut rd (σ (.n (val% «main_loop3» "s3#3"))) (σ (.n 6)) cs sig
 
 /-! ## The witness -/
 
@@ -86,19 +87,23 @@ def sigsSphincs (raws : List (List E × Sphincs.Signature)) : List (LeanSphincsC
 
 /-! ## The raw signatures -/
 
-/-- **The raw signatures' claims are their cells' digests** when those cells are claims'. -/
+/-- **The raw signatures' claims are the ones their checks write** when their cells are claims'. -/
 theorem sigsXmss_claims {raws : List (List E × LeanXmss.SignatureFields)}
     (h : ∀ r ∈ raws, ∃ c : LeanXmssClaim, c.cells = r.1) :
-    (sigsXmss raws).map (·.1.toClaim) = raws.map (cellsDigest ·.1) := by
+    (sigsXmss raws).map (·.1.toClaim) = raws.map (Sig.lxRaw ·.1) := by
   rw [sigsXmss, List.map_map]
-  exact List.map_congr_left fun r hr ↦ congrArg cellsDigest (LeanXmssClaim.cells_ofCells (h r hr))
+  exact List.map_congr_left fun r hr ↦ by
+    simp only [Function.comp_apply]
+    rw [← Sig.lxRaw_cells, LeanXmssClaim.cells_ofCells (h r hr)]
 
 /-- Likewise for leanSPHINCS. -/
 theorem sigsSphincs_claims {raws : List (List E × Sphincs.Signature)}
     (h : ∀ r ∈ raws, ∃ c : LeanSphincsClaim, c.cells = r.1) :
-    (sigsSphincs raws).map (·.1.toClaim) = raws.map (cellsDigest ·.1) := by
+    (sigsSphincs raws).map (·.1.toClaim) = raws.map (Sig.spRaw ·.1) := by
   rw [sigsSphincs, List.map_map]
-  exact List.map_congr_left fun r hr ↦ congrArg cellsDigest (LeanSphincsClaim.cells_ofCells (h r hr))
+  exact List.map_congr_left fun r hr ↦ by
+    simp only [Function.comp_apply]
+    rw [← Sig.spRaw_cells, LeanSphincsClaim.cells_ofCells (h r hr)]
 
 /-- **A raw signature** is a raw check's signature on the claim of its cells. -/
 theorem mem_sigsXmss {raws : List (List E × LeanXmss.SignatureFields)}

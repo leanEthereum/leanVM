@@ -46,7 +46,7 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 **The decoders** read `main`'s valuation and the memory:
 * `decIv σ`: the IV `fiat_shamir_iv`;
 * `decStmt σ rd`: the claims of the declared prefixes of the leanXMSS and leanSPHINCS tables, a
-  slot's two cells its digest (`claimAt`), the DA digest at the slot `da_pick` of `da_digests`,
+  slot's five cells its claim (`claimAt`), the DA digest at the slot `da_pick` of `da_digests`,
   the deferred claim at `defer_stmt`;
 * the children (child `c`'s statement read off the coverage table: its claims are the slots whose
   marks lie in its segment from its base `written[c]`, by slot for a gap-walked list, else by
@@ -161,9 +161,9 @@ def SubSoundW (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof)
 `da_digests`, `child_pi`, `child_fresh`, `child_carried`, `written`, `defer_stmt`; the direct DA
 check's words `root_0`, `root_1`, `z`; `da_pick`; the window tables `s61.e.s0#1`. -/
 
-/-- The claim of slot `s` of the table at `p`: the digest of its two cells at `p · g^(2s)`. -/
+/-- The claim of slot `s` of the table at `p`: its five cells from `p · g^(5s)`. -/
 noncomputable def claimAt (rd : Reader) (p : E) (s : ℕ) : Claim :=
-  digestOfCells (cellAt rd p (2 * s)) (cellAt rd p (2 * s + 1))
+  Vector.ofFn fun i ↦ cellAt rd p (5 * s + i)
 
 /-- The mark in coverage slot `s`, as a log. -/
 noncomputable def markOf (rd : Reader) (σ : Val) (s : ℕ) : ℕ := gLog (cellAt rd (σ (.n (val% «main» "cover"))) s)
