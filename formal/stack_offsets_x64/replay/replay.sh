@@ -13,8 +13,10 @@ fi
 
 fixture=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 toolchain=${STACK_OFFSETS_RUST_TOOLCHAIN:-1.96.0}
-readobj=$(rustup run "$toolchain" rustc --print target-libdir)/../bin/llvm-readobj
-if [[ ! -x $readobj ]]; then
+llvm_bin=$(rustup run "$toolchain" rustc --print target-libdir)/../bin
+readobj=$llvm_bin/llvm-readobj
+llvm_objdump=$llvm_bin/llvm-objdump
+if [[ ! -x $readobj || ! -x $llvm_objdump ]]; then
     printf 'Install the llvm-tools component for %s first\n' "$toolchain" >&2
     exit 1
 fi
@@ -84,6 +86,13 @@ for linker in ld.bfd ld.lld; do
             exit 1
         fi
     done
+    gnu_starts=$(objdump -d --no-show-raw-insn "$image" | sed -nE 's/^ *([0-9a-f]+):\t.*/\1/p')
+    llvm_starts=$("$llvm_objdump" -d --no-show-raw-insn "$image" | sed -nE 's/^ *([0-9a-f]+):[ \t].*/\1/p')
+    if [[ -z $gnu_starts || $gnu_starts != "$llvm_starts" ]]; then
+        printf '%s: GNU and LLVM objdump decode different instruction starts\n' "$image" >&2
+        exit 1
+    fi
+    printf '%s: GNU and LLVM objdump decode the same %d instruction starts\n' "$image" "$(wc -l <<< "$gnu_starts")"
     readelf -lW "$image" > "$linker-program-headers.txt"
     objdump -d --disassemble=_start -Mintel "$image" > "$linker-start-disassembly.txt"
 
