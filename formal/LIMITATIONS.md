@@ -15,7 +15,7 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 - Correctness is not proved for leanXMSS or leanSPHINCS: no end statement says that an honest signature verifies.
 - A statement's digest binds the statement only up to a Keccak-256 collision.
 - The Rust verifier and prover are tested against the Lean, not proved equal to it.
-- Guest completeness is proved only within the deployed capacities (16 children, `2^17` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
+- Guest completeness is proved only within the deployed capacities (16 children, `2^16` claims, 2048 leanXMSS and 512 leanSPHINCS signatures).
 - Completeness assumes the node's witness: not proved that an honest prover can always build the batching hints, nor that `AggregateProof::verify` accepts an honest root.
 - Knowledge soundness extracts some valid execution, not necessarily the committed one.
 - The machine-code proofs (`elf`, `lean_sig_asm`) cover the leanSPHINCS verifier on x86-64 and AArch64, and not the leanXMSS or leanVM verifiers. They rest on what [`lean_sig_asm/TCB.md`](lean_sig_asm/TCB.md) lists as checked or trusted, not proved: Kraken's instruction semantics and parsers, the assembler, the linker and the loader among them.

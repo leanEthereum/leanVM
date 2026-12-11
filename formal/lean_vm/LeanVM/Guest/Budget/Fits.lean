@@ -66,7 +66,7 @@ theorem childShape_le_childMax (op : Opcode) (μ r : ℕ) :
 
 /-- The log of the bound on each opcode's instructions at the deployed limits' caps. -/
 def instrLog : Opcode → ℕ
-  | .xor => 23 | .mulNative => 23 | .setConstant => 23 | .deref => 24 | .jump => 21 | .keccak => 22
+  | .xor => 23 | .mulNative => 23 | .setConstant => 23 | .deref => 23 | .jump => 21 | .keccak => 22
 
 section
 
@@ -99,8 +99,8 @@ theorem da_le (hlim : DeployedLimitsB s w) :
     exact ⟨le_rfl, hr, by simp [LeanDa.maxRows, LeanDa.logMaxRows]⟩
 
 /-- The coverage table at the caps. -/
-theorem coverageSlots_le (hlim : DeployedLimitsB s w) : coverageSlots w ≤ 2048 + 512 + 2 ^ 17 := by
-  have := hlim.atMost2048Xmss; have := hlim.atMost512Sphincs; have := hlim.atMost2Pow17ChildClaims
+theorem coverageSlots_le (hlim : DeployedLimitsB s w) : coverageSlots w ≤ 2048 + 512 + 2 ^ 16 := by
+  have := hlim.atMost2048Xmss; have := hlim.atMost512Sphincs; have := hlim.atMost2Pow16ChildClaims
   unfold coverageSlots
   omega
 
@@ -120,7 +120,7 @@ theorem words_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held
   obtain ⟨d1, d2, d3⟩ := da_le hlim
   have := declared_le held; have := coverageSlots_le hlim
-  have := hlim.children_le_sixteen; have := hlim.atMost2Pow17ChildClaims
+  have := hlim.children_le_sixteen; have := hlim.atMost2Pow16ChildClaims
   have := hlim.atMost2048Xmss; have := hlim.atMost512Sphincs
   have hb := shapes_sum_le (ps := (work s w).childShapes) deployedBvAt deployedBvAt_le
   simp only [End.Linear.eval, Count.deployedWords, deployedBvMax] at hb ⊢
@@ -133,7 +133,7 @@ theorem instrs_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) 
   obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := work_fields held
   obtain ⟨d1, d2, d3⟩ := da_le hlim
   have := declared_le held; have := coverageSlots_le hlim
-  have := hlim.children_le_sixteen; have := hlim.atMost2Pow17ChildClaims
+  have := hlim.children_le_sixteen; have := hlim.atMost2Pow16ChildClaims
   have := hlim.atMost2048Xmss; have := hlim.atMost512Sphincs
   have hb := shapes_sum_le (ps := (work s w).childShapes) (Count.deployedInstrs op).childShape
     (childShape_le_childMax op)
@@ -163,7 +163,7 @@ theorem steps_le (hlim : DeployedLimitsB s w) (held : SignatureClaimsHeld s w) :
   have h3 := instrs_le hlim held .setConstant; have h4 := instrs_le hlim held .deref
   have h5 := instrs_le hlim held .jump; have h6 := instrs_le hlim held .keccak
   simp only [instrLog] at h1 h2 h3 h4 h5 h6
-  have hm : 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 24 + 2 ^ 21 + 2 ^ 22 ≤ Prover.Exec.maxSteps := by decide
+  have hm : 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 23 + 2 ^ 21 + 2 ^ 22 ≤ Prover.Exec.maxSteps := by decide
   omega
 
 /-- **A node within the deployed limits has its coverage table below `2^23`.** -/
