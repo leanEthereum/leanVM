@@ -82,9 +82,14 @@ MEMSET_ENTRY = next(start for name, start, *_ in LINKED_RANGES if name == "memse
 NEXT = 0x405000
 NEXT_SYMBOL = "_ZN7x1entry7runtime4NEXT17h6b462ab609bd49c9E.0"
 HEAP_START = 0x20000000
-# The instruction before the first call, `mov %rbx,%rsi` (`48 89 de`). The start control changes its opcode byte to
-# `0x81`, which makes it `sbb $imm32,%rsi`: its four-byte immediate covers the first four bytes of the call.
-MEMCPY_START_CONTROL = (MEMCPY_CALLS[0] - 3, bytes.fromhex("48 89 de"), 1, 0x81)
+# The sections of the read-execute load segment, which `strict.ld` places, the same in both linkers' images: name,
+# type, flags, address, file offset and size. Both are `PROGBITS` and allocated and executable (`AX`).
+CODE_SECTIONS = ((".fixture", 1, 6, 0x400120, 0x120, 0x1C4), (".text", 1, 6, 0x4002F0, 0x2F0, 0x1D9C))
+SECTION_HEADER = struct.Struct("<IIQQQQIIQQ")
+SYMBOL = struct.Struct("<IBBHQQ")
+SHF_EXECINSTR = 4
+SHT_SYMTAB = 2
+SHT_DYNSYM = 11
 
 PROGRAM_HEADER = struct.Struct("<IIQQQQQQ")
 ADMISSION_INSTRUCTIONS = (
@@ -229,62 +234,158 @@ def check_memcpy_call_controls(data, symbols, image, layout):
         print(f"{image}: rejected the changed {description}: {expected_error}")
 
 
+def section_headers(data):
+    """The section headers of the ELF image `data`, each as its name followed by the other nine fields."""
+    shoff = struct.unpack_from("<Q", data, 40)[0]
+    size, count, names = struct.unpack_from("<HHH", data, 58)
+    if size != SECTION_HEADER.size or not 0 <= names < count or shoff + size * count > len(data):
+        raise ValueError("invalid section header table")
+    headers = [SECTION_HEADER.unpack_from(data, shoff + size * index) for index in range(count)]
+    strings = data[headers[names][4] : headers[names][4] + headers[names][5]]
+    return [(strings[name : strings.index(b"\0", name)].decode(), *rest) for name, *rest in headers]
+
+
+def check_code_sections(data, layout):
+    """Check that the executable sections, and the sections that lie in the read-execute load segment, are exactly
+    `CODE_SECTIONS`: the disassemblers sweep each section from its start, so another section header could make them
+    restart at any address."""
+    _, _, loads = layout
+    segments = [(vaddr, vaddr + memsz) for flags, _, vaddr, _, memsz, _, _ in loads if flags == READ_EXECUTE]
+    sections = tuple(
+        (name, kind, flags, address, offset, size)
+        for name, kind, flags, address, offset, size, *_ in section_headers(data)
+        if flags & SHF_EXECINSTR or any(address < end and start < address + size for start, end in segments)
+    )
+    if sections != CODE_SECTIONS:
+        raise ValueError("the sections of the read-execute segment are not the pinned .fixture and .text")
+
+
 def instruction_starts(tool, image, separator):
-    """The instruction starts, as hexadecimal strings in listing order, that `tool -d --no-show-raw-insn` prints for
-    `image`, where `separator` is the character class that follows the colon of an instruction line."""
-    listing = subprocess.check_output([tool, "-d", "--no-show-raw-insn", str(image)], text=True)
+    """The instruction starts, as hexadecimal strings in listing order, that `tool -d -z --no-show-raw-insn` prints
+    for `image`, where `separator` is the character class that follows the colon of an instruction line. `-z` makes
+    the tool decode runs of zero bytes instead of skipping them."""
+    listing = subprocess.check_output([tool, "-d", "-z", "--no-show-raw-insn", str(image)], text=True)
     return re.findall(rf"^ *([0-9a-f]+):{separator}", listing, re.M)
 
 
 def agreed_instruction_starts(image, llvm_objdump):
-    """The instruction starts of `image` in every executable section, which GNU objdump and `llvm-objdump` must
-    decode alike. Only the starts are compared, not the operands."""
-    gnu = instruction_starts("objdump", image, "\t")
-    if not gnu or gnu != instruction_starts(llvm_objdump, image, "[ \t]"):
-        raise ValueError("GNU and LLVM objdump decode different instruction starts")
+    """The instruction starts that GNU objdump and `llvm-objdump` decode alike in a copy of `image` without symbols,
+    where each disassembler sweeps each executable section linearly from its start. Both restart decoding at every
+    symbol, which the processor does not do, so the copy has none. Only the starts are compared, not the operands."""
+    with tempfile.TemporaryDirectory() as directory:
+        stripped = Path(directory) / "stripped.elf"
+        subprocess.run(["objcopy", "--strip-all", str(image), str(stripped)], check=True)
+        data = stripped.read_bytes()
+        if any(kind in (SHT_SYMTAB, SHT_DYNSYM) for _, kind, *_ in section_headers(data)):
+            raise ValueError("the copy without symbols still has a symbol table")
+        check_code_sections(data, image_layout(data, STACK_SIZE))
+        original = Path(image).read_bytes()
+        if any(data[offset : offset + size] != original[offset : offset + size] for *_, offset, size in CODE_SECTIONS):
+            raise ValueError("the copy without symbols has other code bytes than the image")
+        gnu = instruction_starts("objdump", stripped, "\t")
+        if not gnu or gnu != instruction_starts(llvm_objdump, stripped, "[ \t]"):
+            raise ValueError("GNU and LLVM objdump decode different instruction starts")
     return [int(start, 16) for start in gnu]
 
 
 def check_memcpy_call_starts(starts):
-    """Check that each of the four calls in `MEMCPY_CALLS` starts an instruction in the agreed disassembly `starts`,
-    so that the six bytes that `check_memcpy_calls` reads there are the call that runs."""
+    """Check that each of the four calls in `MEMCPY_CALLS` is among the instruction starts `starts`."""
     starts = set(starts)
     for site in MEMCPY_CALLS:
         if site not in starts:
-            raise ValueError(
-                f"the GOT call at {site:#x} is not among the instruction starts that GNU and LLVM objdump decode"
-            )
+            raise ValueError(call_start_error(site))
 
 
-def check_memcpy_call_start_control(data, symbols, image, layout, llvm_objdump):
-    # The control changes the opcode of the `mov` before the first call so that its immediate covers the call. The
-    # bytes of the four calls stay, so `check_memcpy_calls` accepts the copy, and both disassemblers still decode the
-    # same starts. Only the check that each call starts an instruction must reject it.
-    _, _, loads = layout
-    address, expected, index, replacement = MEMCPY_START_CONTROL
-    offset = load_offset(loads, address, len(expected), READ_EXECUTE, "instruction before the first GOT call")
-    if data[offset : offset + len(expected)] != expected:
-        raise RuntimeError(f"the instruction at {address:#x} in {image} is not the expected mov %rbx,%rsi")
+def check_call_starts(image, layout, llvm_objdump):
+    """Check the executable sections of `image` and that a linear sweep of each, without symbols, decodes an
+    instruction that starts at each of the four calls in both disassemblers. Return the agreed starts."""
+    check_code_sections(Path(image).read_bytes(), layout)
+    starts = agreed_instruction_starts(image, llvm_objdump)
+    check_memcpy_call_starts(starts)
+    return starts
+
+
+def call_start_error(site):
+    """The error of `check_memcpy_call_starts` for the call at `site`."""
+    return f"the GOT call at {site:#x} is not among the instruction starts that GNU and LLVM objdump decode"
+
+
+def split_text_section(data, site):
+    """A copy of `data` with `.text` cut at `site` into two section headers, appended as a new header table."""
+    shoff = struct.unpack_from("<Q", data, 40)[0]
+    count, names = struct.unpack_from("<HH", data, 60)
+    headers = [list(SECTION_HEADER.unpack_from(data, shoff + SECTION_HEADER.size * index)) for index in range(count)]
+    text = next(header for (name, *_), header in zip(section_headers(data), headers) if name == ".text")
+    cut = site - text[3]
+    headers.append([text[0], text[1], text[2], site, text[4] + cut, text[5] - cut, *text[6:]])
+    text[5] = cut
+    changed = bytearray(data) + bytes(-len(data) % 8)
+    struct.pack_into("<Q", changed, 40, len(changed))
+    struct.pack_into("<H", changed, 60, len(headers))
+    for header in headers:
+        changed += SECTION_HEADER.pack(*header)
+    return changed
+
+
+def move_symbol(data, symbol, site):
+    """A copy of `data` whose symbol table places `symbol` at `site` in `.text`."""
+    sections = section_headers(data)
+    text = next(index for index, (name, *_) in enumerate(sections) if name == ".text")
+    _, _, _, _, offset, size, link, *_ = next(header for header in sections if header[1] == SHT_SYMTAB)
+    strings = sections[link][4]
     changed = bytearray(data)
-    changed[offset + index] = replacement
-    check_memcpy_calls(changed, symbols, layout)
-    expected_error = (
-        f"the GOT call at {MEMCPY_CALLS[0]:#x} is not among the instruction starts that GNU and LLVM objdump decode"
-    )
+    for entry in range(offset, offset + size, SYMBOL.size):
+        name, info, other, _, _, length = SYMBOL.unpack_from(data, entry)
+        if data[strings + name : data.index(b"\0", strings + name)] == symbol.encode():
+            SYMBOL.pack_into(changed, entry, name, info, other, text, site, length)
+            return changed
+    raise RuntimeError(f"the image has no symbol {symbol}")
+
+
+def check_call_start_controls(data, symbols, image, llvm_objdump):
+    # Three controls make the processor decode an instruction that covers a call, while the bytes of the four calls
+    # stay, so `check_memcpy_calls` accepts each copy. The first changes the `mov` before the first call into an
+    # `sbb` whose immediate covers the call. The other two replace the `mov` before the second call with two `nop`
+    # and the first byte of a `mov $imm32,%eax`, which covers the call, and then give the disassemblers a restart at
+    # the call: a second section header that starts there, or the unused symbol `input0` moved there.
+    controls = []
+    for address, expected, replacement, extra, description, error in (
+        (MEMCPY_CALLS[0] - 3, "48 89 de", "48 81 de", None,
+         f"mov at {MEMCPY_CALLS[0] - 3:#x} changed into an sbb that covers the call at {MEMCPY_CALLS[0]:#x}",
+         call_start_error(MEMCPY_CALLS[0])),
+        (MEMCPY_CALLS[1] - 3, "48 89 df", "90 90 b8", "section",
+         f"call at {MEMCPY_CALLS[1]:#x} covered by a mov, with a second .text section header starting at the call",
+         "the sections of the read-execute segment are not the pinned .fixture and .text"),
+        (MEMCPY_CALLS[1] - 3, "48 89 df", "90 90 b8", "symbol",
+         f"call at {MEMCPY_CALLS[1]:#x} covered by a mov, with the symbol input0 moved to the call",
+         call_start_error(MEMCPY_CALLS[1])),
+    ):
+        layout = image_layout(data, STACK_SIZE)
+        offset = load_offset(layout[2], address, 3, READ_EXECUTE, f"instruction at {address:#x}")
+        if data[offset : offset + 3] != bytes.fromhex(expected):
+            raise RuntimeError(f"the instruction at {address:#x} in {image} does not have the bytes {expected}")
+        changed = bytearray(data)
+        changed[offset : offset + 3] = bytes.fromhex(replacement)
+        if extra == "section":
+            changed = split_text_section(changed, address + 3)
+        elif extra == "symbol":
+            changed = move_symbol(changed, "input0", address + 3)
+        check_memcpy_calls(changed, symbols, layout)
+        controls.append((changed, description, error))
     with tempfile.TemporaryDirectory() as directory:
-        path = Path(directory) / "start-control.elf"
-        path.write_bytes(changed)
-        try:
-            check_memcpy_call_starts(agreed_instruction_starts(path, llvm_objdump))
-        except ValueError as error:
-            if str(error) != expected_error:
-                raise RuntimeError(f"unexpected GOT call start control failure in {image}") from error
-        else:
-            raise RuntimeError(f"GOT call start check accepted a mov whose immediate covers a call in {image}")
-    print(
-        f"{image}: rejected the byte at {address + index:#x} changed to {replacement:#x}, which makes the mov at"
-        f" {address:#x} cover the call at {MEMCPY_CALLS[0]:#x}: {expected_error}"
-    )
+        for index, (changed, description, expected_error) in enumerate(controls):
+            path = Path(directory) / f"start-control-{index}.elf"
+            path.write_bytes(changed)
+            try:
+                check_call_starts(path, image_layout(bytes(changed), STACK_SIZE), llvm_objdump)
+            except ValueError as error:
+                if str(error) != expected_error:
+                    raise RuntimeError(
+                        f"unexpected call start control failure in {image} for the {description}"
+                    ) from error
+            else:
+                raise RuntimeError(f"call start check accepted the {description} in {image}")
+            print(f"{image}: rejected the {description}: {expected_error}")
 
 
 def image_layout(data, stack_size):
@@ -675,11 +776,11 @@ def main():
                 " 0x400640, and the file-backed initial NEXT word at 0x405000 is 0x20000000"
             )
             check_allocator_got_and_cursor_controls(data, symbols, name, layout)
-            starts = agreed_instruction_starts(name, arguments.llvm_objdump)
+            starts = check_call_starts(name, layout, arguments.llvm_objdump)
+            print(f"{name}: the only executable sections are the pinned .fixture and .text")
             print(f"{name}: GNU and LLVM objdump decode the same {len(starts)} instruction starts")
-            check_memcpy_call_starts(starts)
             print(f"{name}: the four GOT calls at {', '.join(f'{site:#x}' for site in MEMCPY_CALLS)} are among them")
-            check_memcpy_call_start_control(data, symbols, name, layout, arguments.llvm_objdump)
+            check_call_start_controls(data, symbols, name, arguments.llvm_objdump)
         phoff, headers, _ = layout
         header_end = phoff + len(headers) * PROGRAM_HEADER.size
         mutations = [
