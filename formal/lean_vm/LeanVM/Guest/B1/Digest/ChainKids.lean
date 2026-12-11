@@ -64,19 +64,19 @@ theorem readsAt_slice {p : ℕ} {xs : List E} (h : ReadsAt rd (gen ^ p) xs) (s k
 group. -/
 def recClaims (a q : ℕ) : ℕ := claimBig * min q a + claimGroup * (q - min q a)
 
-/-- The whole blocks before record `q`: `32` a big frame, `4` a group. -/
-def recBlocks (a q : ℕ) : ℕ := 32 * min q a + 4 * (q - min q a)
+/-- The whole blocks before record `q`: `bigBlocks` a big frame, `groupBlocks` a group. -/
+def recBlocks (a q : ℕ) : ℕ := bigBlocks * min q a + groupBlocks * (q - min q a)
 
 theorem recClaims_le {a q : ℕ} (h : q ≤ a) : recClaims a q = claimBig * q := by
   simp [recClaims, Nat.min_eq_left h]
 
-theorem recBlocks_le {a q : ℕ} (h : q ≤ a) : recBlocks a q = 32 * q := by
+theorem recBlocks_le {a q : ℕ} (h : q ≤ a) : recBlocks a q = bigBlocks * q := by
   simp [recBlocks, Nat.min_eq_left h]
 
 theorem recClaims_add (a q : ℕ) : recClaims a (a + q) = claimBig * a + claimGroup * q := by
   simp [recClaims]
 
-theorem recBlocks_add (a q : ℕ) : recBlocks a (a + q) = 32 * a + 4 * q := by
+theorem recBlocks_add (a q : ℕ) : recBlocks a (a + q) = bigBlocks * a + groupBlocks * q := by
   simp [recBlocks]
 
 /-- **Record `q` of the honest chain** over `cells` with `a` big frames: the state after the claims before it. -/

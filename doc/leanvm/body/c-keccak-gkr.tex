@@ -186,7 +186,7 @@ and ends on the one set of slices \eqref{keccak:eq:in-claim}.
 
 \subsection{Soundness}\label{keccak:soundness}
 
-Fix $\qkeccak$ before the protocol starts. For every prover, the probability that the verifier accepts with its final claim \eqref{keccak:eq:in-claim} true of $\qkeccak$, while \eqref{keccak:eq:statement} or \eqref{keccak:eq:inwords} fails, or \eqref{keccak:eq:chain} fails with $\sum_j\kpw_j\,\mle{\Delta_j}(r_{\mathrm{low}},r_{\mathrm{pack}})\neq0$ (the caller bounds the other case, \S\ref{sec:e2e-keccak}), is at most
+Fix $\qkeccak$ before the protocol starts. For every prover, the probability that the verifier accepts with its final claim \eqref{keccak:eq:in-claim} true of $\qkeccak$, while \eqref{keccak:eq:statement} or \eqref{keccak:eq:inwords} fails, or \eqref{keccak:eq:chain} fails with $\sum_j\kpw_j\,\mle{\Delta_j}(r_{\mathrm{low}},r_{\mathrm{pack}})\neq0$ (\S\ref{keccak:other} bounds the other case in leanVM), is at most
 \[
 \frac{38\kbatch+879}{|\E|}=\frac{1+12\,(3\kbatch+72)+2+2(\kbatch+6)}{|\E|},
 \]
@@ -200,6 +200,20 @@ a term per challenge a false claim must survive (Lemma~\ref{lem:sz}, Fact~\ref{f
 A false normalized claim forces the sent quadratic cofactor to differ from the honest cofactor: their equality-weighted Boolean sums cannot agree. The next claim can become true only at a root of that nonzero difference, with probability at most $2/|\E|$. This argument does not divide by $1+r_j+\fc_j$ and justifies retaining the conservative degree-three bound above.
 
 A round message counts as a whole polynomial of bounded degree, of which the compressed messages of \S\ref{sec:prelim} are a special case, and $(r_{\mathrm{low}},r_{\mathrm{pack}})$ is drawn after $\qkeccak$ is committed. The bound holds over any field of characteristic two in which $x^0,\dots,x^{63}$ are independent over $\Ftwo$, as they are in $\E$. Fiat-Shamir is governed by the largest single term (Definition~\ref{def:rbr}): $\kpt$, of degree $46$, grinds $3$ bits (\S\ref{sec:grinding}), and $r_{\mathrm{seg}}$ and $\kmix$ none. The commitment scheme is not accounted for: the claim is the output, for ring switching and the PCS to discharge.
+
+\paragraph{The other case, in leanVM.}\label{keccak:other} There the point $(r_{\mathrm{low}},r_{\mathrm{pack}})$ is the \texttt{KECCAK} table's point $\tau$, whose coordinates are challenges of the table sumcheck (\S\ref{sec:air}), and $c_w=\eq(a,w)$, $c'_v=\eq(a,48+v)$ (\S\ref{sec:e2e-keccak}), both drawn after $\qkeccak$ is committed, which fixes $\Delta$. Let $\Delta^{w}$ be word $w$ of $\Delta$, built from its bits by the runs $\mathcal R_w$ as $\kout{w}$ is from $a_{24}$. The weights $\kpw$ are linear in the $c_w$ (\S\ref{keccak:claims}), so
+\[
+  \sum_j\kpw_j\,\mle{\Delta_j}(\tau)=H(\tau,a),\qquad H(\tau,a)=\sum_{w<35}\eq(a,w)\,\mle{\Delta^{w}}(\tau).
+\]
+If \eqref{keccak:eq:chain} fails at bit $z+64\ell$ of permutation $\kperm$, the lane word $\Delta^{\ell}=\sum_{z'<64}\Delta_{z'+64\ell}\,x^{z'}$ is nonzero at $\kperm$, so $\mle{\Delta^{\ell}}$ is a nonzero polynomial. The $\eq(a,w)$ are linearly independent, so $H$ is a nonzero polynomial too, of degree one in each coordinate of $\tau$ and seven in $a$. When the chain fails, the round-by-round invariant (Definition~\ref{def:rbr}) holds while $H$, the challenges drawn so far substituted, is nonzero. A verifier message breaks the invariant only by making each of its false parts true, so its error is at most the largest part's:
+\begin{itemize}
+\item a table-sumcheck round whose challenge is a coordinate of $\tau$ zeroes $H$ with probability at most $1/|\E|$, $H$ having degree one in it: the round's error stays within the $4/|\E|$ of \S\ref{sec:air};
+\item the public input's challenge $r_m$ (\S\ref{sec:e2e-pi}), then $a$ and $r_{\mathrm{seg}}$, are drawn with no prover message between: one verifier message. The prover's $c_{\mathrm{st}}$ comes after it, and can make both the first claim and the middle state's claim of the opening true only if
+\[
+  G(a,r_{\mathrm{seg}})=\eq(r_{\mathrm{seg}},0)\,H(\tau,a)+\eq(r_{\mathrm{seg}},1)\sum_{w<35}\eq(a,w)\bigl(\mle{o'_w}(\tau)-\bar o_w\bigr)
+\]
+vanishes, $o'_w$ being word $w$ of half $1$'s output, which is $\kout{w}$ when the chain holds. $G$ is nonzero when $H(\tau,\cdot)$ is, or when the chain holds and some $\bar o_w$ is wrong, and has degree $7+1=8$. A wrong $\bar\iota_v$ survives only where $\sum_{v<21}\eq(a,48+v)\bigl(\mle{\kinw{v}}(\tau)-\bar\iota_v\bigr)$, of degree $7$, vanishes, and a wrong public input where a polynomial of degree one in $r_m$ does. The message's error is thus $8/|\E|$ (Lemma~\ref{lem:sz}), which grinds no bits (\S\ref{sec:grinding}).
+\end{itemize}
 
 \subsection{Proof of the embedding lemma}\label{keccak:rmfe-proof}
 

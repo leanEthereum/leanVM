@@ -65,21 +65,21 @@ theorem length_runs {w : ℕ} {F : ℕ → List E} :
     rw [List.range_succ, List.flatMap_append, List.flatMap_singleton, List.length_append,
       length_runs N fun j hj => h j (by omega), h N (by omega), Nat.mul_succ]
 
-/-- **A list's frames and its tail are one hash**: `a` big frames (`CLAIM_BIG` claims, `32` whole
-blocks) continuing the states `t 0`, the zero state's words, `t 1`, ..., then `bb` group frames (`4` blocks)
+/-- **A list's frames and its tail are one hash**: `a` big frames (`CLAIM_BIG` claims, `bigBlocks` whole
+blocks) continuing the states `t 0`, the zero state's words, `t 1`, ..., then `bb` group frames (`groupBlocks` blocks)
 continuing `t a`, ..., each writing the next state, then the tail's padded blocks continuing
 `t (a + bb)`. -/
 theorem hash_frames (t : ℕ → List E) (h0 : t 0 = zeroRec) {a bb : ℕ} {FB FG : ℕ → List E}
     {cs : List E} {d0 d1 : E}
-    (hB : ∀ j < a, (FB j).length = claimCells * claimBig ∧ ChainR (t j) (FB j) 32 false (t (j + 1)))
+    (hB : ∀ j < a, (FB j).length = claimCells * claimBig ∧ ChainR (t j) (FB j) bigBlocks false (t (j + 1)))
     (hG : ∀ j < bb, (FG j).length = claimCells * claimGroup ∧
-      ChainR (t (a + j)) (FG j) 4 false (t (a + j + 1)))
+      ChainR (t (a + j)) (FG j) groupBlocks false (t (a + j + 1)))
     (hT : ChainR (t (a + bb)) (padCells cs (16 * cs.length)) (16 * cs.length / rate + 1) true
       [d0, d1]) :
     HashR ((List.range a).flatMap FB ++ (List.range bb).flatMap FG ++ cs) [d0, d1] := by
-  have c2 := ChainR.frames (Bf := 4) (by omega) (by omega) (Nat.succ_pos (16 * cs.length / rate)) bb
+  have c2 := ChainR.frames (Bf := groupBlocks) (by decide) (by decide) (Nat.succ_pos (16 * cs.length / rate)) bb
     (fun j => t (a + j)) FG (fun j hj => ⟨by rw [(hG j hj).1]; rfl, (hG j hj).2⟩) hT
-  have c1 := ChainR.frames (Bf := 32) (by omega) (by omega)
+  have c1 := ChainR.frames (Bf := bigBlocks) (by decide) (by decide)
     (Nat.lt_of_lt_of_le (Nat.succ_pos _) (Nat.le_add_left _ _)) a t FB
     (fun j hj => ⟨by rw [(hB j hj).1]; rfl, (hB j hj).2⟩) c2
   have hlB := length_runs a fun j hj => (hB j hj).1
@@ -90,8 +90,8 @@ theorem hash_frames (t : ℕ → List E) (h0 : t 0 = zeroRec) {a bb : ℕ} {FB F
   rw [h0, ChainR.replicate_zero] at c1
   rw [List.length_append, Nat.mul_add, padCells_append _ _ _ hA17, List.append_assoc]
   have hbl : 16 * (((List.range a).flatMap FB ++ (List.range bb).flatMap FG).length + cs.length) / rate + 1 =
-      a * 32 + (bb * 4 + (16 * cs.length / rate + 1)) := by
-    rw [List.length_append, hlB, hlG]; simp only [rate, claimCells, claimBig, claimGroup]; omega
+      a * bigBlocks + (bb * groupBlocks + (16 * cs.length / rate + 1)) := by
+    rw [List.length_append, hlB, hlG]; simp only [rate, claimCells, claimBig, claimGroup, bigBlocks, groupBlocks]; omega
   rw [← Nat.mul_add, hbl]
   exact c1
 
@@ -188,8 +188,8 @@ theorem ClaimChainM.frames {e ng b g r d0 d1 : E} (h : ClaimChainM rd [e, ng, b,
     ∃ chain a bb, b = gen ^ a ∧ g = gen ^ bb ∧ (∀ e', b = gen ^ e' → e' < ordG → a ≤ e') ∧
       (∀ e', g = gen ^ e' → e' < ordG → bb ≤ e') ∧ b ^ claimBig * g ^ claimGroup * r = ng ∧
       recT rd chain 0 = zeroRec ∧
-      (∀ j < a, FrameAt rd chain j claimBig 32 (e * gen ^ (claimCells * claimBig * j))) ∧
-      (∀ j < bb, FrameAt rd chain (a + j) claimGroup 4
+      (∀ j < a, FrameAt rd chain j claimBig bigBlocks (e * gen ^ (claimCells * claimBig * j))) ∧
+      (∀ j < bb, FrameAt rd chain (a + j) claimGroup groupBlocks
         (e * gen ^ (claimCells * claimBig * a) * gen ^ (claimCells * claimGroup * j))) ∧
       TailAt rd chain (a + bb)
         (e * gen ^ (claimCells * claimBig * a) * gen ^ (claimCells * claimGroup * bb)) r d0 d1 := by
@@ -199,11 +199,11 @@ theorem ClaimChainM.frames {e ng b g r d0 d1 : E} (h : ClaimChainM rd [e, ng, b,
   have hlast : ∀ A M, chain * gen ^ (keccakState * A) * gen ^ (keccakState * M) =
       chain * gen ^ (keccakState * (A + M)) := fun A M => by rw [mul_assoc, ← pow_add, Nat.mul_add]
   have hz0 : chain * gen ^ (keccakState * 0) = chain := by rw [Nat.mul_zero, pow_zero, mul_one]
-  obtain ⟨A, hbA, hamin, hallB⟩ := count_from_one (P := LoopFrameM claimBig 32 rd chain e)
+  obtain ⟨A, hbA, hamin, hallB⟩ := count_from_one (P := LoopFrameM claimBig bigBlocks rd chain e)
     (fun hr => (claim_list_chain_loop0_iff rd 0 b e chain).mp (by rw [pow_zero]; exact hr)) hl0
   rw [pw b A _ hbA, pw b A _ hbA] at hl1
   obtain ⟨M, hgM, hmin, hallG⟩ := count_from_one
-    (P := LoopFrameM claimGroup 4 rd (chain * gen ^ (keccakState * A))
+    (P := LoopFrameM claimGroup groupBlocks rd (chain * gen ^ (keccakState * A))
       (e * gen ^ (claimCells * claimBig * A)))
     (fun hr => (claim_list_chain_loop1_iff rd 0 g _ _).mp (by rw [pow_zero]; exact hr)) hl1
   rw [pw b A _ hbA, pw g M _ hgM, pw b A _ hbA, pw g M _ hgM, hlast] at ht
@@ -229,11 +229,11 @@ theorem ClaimChainM.hashR {e ng b g r d0 d1 : E} (h : ClaimChainM rd [e, ng, b, 
   let FG' : ℕ → List E := fun j => if hj : j < bb then FG j hj else []
   have hB' : ∀ j < a, (FB' j).length = claimCells * claimBig ∧
       ReadsAt rd (e * gen ^ (claimCells * claimBig * j)) (FB' j) ∧
-      ChainR (recT rd chain j) (FB' j) 32 false (recT rd chain (j + 1)) := fun j hj => by
+      ChainR (recT rd chain j) (FB' j) bigBlocks false (recT rd chain (j + 1)) := fun j hj => by
     simp only [FB', hj, ↓reduceDIte]; exact hFB j hj
   have hG' : ∀ j < bb, (FG' j).length = claimCells * claimGroup ∧
       ReadsAt rd (e * gen ^ (claimCells * claimBig * a) * gen ^ (claimCells * claimGroup * j)) (FG' j) ∧
-      ChainR (recT rd chain (a + j)) (FG' j) 4 false (recT rd chain (a + j + 1)) := fun j hj => by
+      ChainR (recT rd chain (a + j)) (FG' j) groupBlocks false (recT rd chain (a + j + 1)) := fun j hj => by
     simp only [FG', hj, ↓reduceDIte]; exact hFG j hj
   obtain ⟨hlB, hrB⟩ := readsAt_runs (rd := rd) (p := e) (F := FB') a fun j hj => ⟨(hB' j hj).1, (hB' j hj).2.1⟩
   obtain ⟨hlG, hrG⟩ := readsAt_runs (rd := rd) (p := e * gen ^ (claimCells * claimBig * a)) (F := FG') bb

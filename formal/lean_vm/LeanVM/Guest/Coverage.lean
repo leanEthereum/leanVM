@@ -102,69 +102,25 @@ section Held
 
 variable {statement : NodeStatement} {witness : NodeWitness}
 
-/-- A leanXMSS claim declared `n` times is made at least `n` times, by raw signatures, other cells
-or in the children's lists. -/
+/-- A leanXMSS claim declared `n` times is made at least `n` times, by raw signatures or in the
+children's lists. -/
 theorem _root_.LeanVM.Node.SignatureClaimsHeld.xmss_count_le
     (held : SignatureClaimsHeld statement witness) :
     ∀ x, statement.claims.xmss.count x ≤ (witness.xmssSignatures.map (·.1.toClaim)).count x +
-      (witness.xmssOtherCells.map cellsDigest).count x +
       (witness.children.map fun child ↦ child.statement.claims.xmss.count x).sum := by
   intro x
-  have h := List.Subperm.count_le held.2.2.2.2.1 x
-  simpa [List.count_append, List.count_flatten, Function.comp_def, Nat.add_assoc] using h
+  have h := List.Subperm.count_le held.2.2.1 x
+  simpa [List.count_append, List.count_flatten, Function.comp_def] using h
 
 /-- Likewise for the leanSPHINCS claims. -/
 theorem _root_.LeanVM.Node.SignatureClaimsHeld.sphincs_count_le
     (held : SignatureClaimsHeld statement witness) :
     ∀ x, statement.claims.sphincs.count x ≤
       (witness.sphincsSignatures.map (·.1.toClaim)).count x +
-      (witness.sphincsOtherCells.map cellsDigest).count x +
       (witness.children.map fun child ↦ child.statement.claims.sphincs.count x).sum := by
   intro x
-  have h := List.Subperm.count_le held.2.2.2.2.2 x
-  simpa [List.count_append, List.count_flatten, Function.comp_def, Nat.add_assoc] using h
-
-/-- **What a declared leanXMSS claim says of its key and message**: a declared `claim.toClaim` is
-held by a raw signature on a claim with the same cells, which verifies, or by a child's entry, or
-the witness names cells other than `claim.cells` with the same digest, a Keccak-256 collision. -/
-theorem _root_.LeanVM.Node.SignatureClaimsHeld.xmss_claim
-    (held : SignatureClaimsHeld statement witness) {claim : LeanXmssClaim}
-    (hmem : claim.toClaim ∈ statement.claims.xmss) :
-    (∃ raw ∈ witness.xmssSignatures, raw.1.cells = claim.cells ∧
-        LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∨
-      (∃ child ∈ witness.children, claim.toClaim ∈ child.statement.claims.xmss) ∨
-      ∃ cells ∈ witness.xmssSignatures.map (·.1.cells) ++ witness.xmssOtherCells,
-        cells ≠ claim.cells ∧ cellsDigest cells = cellsDigest claim.cells := by
-  obtain ⟨l, hperm, hsub⟩ := held.2.2.2.2.1
-  have h := hsub.subset (hperm.mem_iff.mpr hmem)
-  simp only [List.mem_append, List.mem_map, List.mem_flatten] at h
-  rcases h with (⟨raw, hraw, heq⟩ | ⟨cells, hcells, heq⟩) | ⟨_, ⟨child, hchild, rfl⟩, hin⟩
-  · by_cases hc : raw.1.cells = claim.cells
-    · exact .inl ⟨raw, hraw, hc, held.1 raw hraw⟩
-    · exact .inr (.inr ⟨raw.1.cells, List.mem_append_left _ (List.mem_map_of_mem hraw), hc, heq⟩)
-  · exact .inr (.inr ⟨cells, List.mem_append_right _ hcells,
-      fun h ↦ held.2.2.1 cells hcells claim h.symm, heq⟩)
-  · exact .inr (.inl ⟨child, hchild, hin⟩)
-
-/-- Likewise for a declared leanSPHINCS claim. -/
-theorem _root_.LeanVM.Node.SignatureClaimsHeld.sphincs_claim
-    (held : SignatureClaimsHeld statement witness) {claim : LeanSphincsClaim}
-    (hmem : claim.toClaim ∈ statement.claims.sphincs) :
-    (∃ raw ∈ witness.sphincsSignatures, raw.1.cells = claim.cells ∧
-        Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∨
-      (∃ child ∈ witness.children, claim.toClaim ∈ child.statement.claims.sphincs) ∨
-      ∃ cells ∈ witness.sphincsSignatures.map (·.1.cells) ++ witness.sphincsOtherCells,
-        cells ≠ claim.cells ∧ cellsDigest cells = cellsDigest claim.cells := by
-  obtain ⟨l, hperm, hsub⟩ := held.2.2.2.2.2
-  have h := hsub.subset (hperm.mem_iff.mpr hmem)
-  simp only [List.mem_append, List.mem_map, List.mem_flatten] at h
-  rcases h with (⟨raw, hraw, heq⟩ | ⟨cells, hcells, heq⟩) | ⟨_, ⟨child, hchild, rfl⟩, hin⟩
-  · by_cases hc : raw.1.cells = claim.cells
-    · exact .inl ⟨raw, hraw, hc, held.2.1 raw hraw⟩
-    · exact .inr (.inr ⟨raw.1.cells, List.mem_append_left _ (List.mem_map_of_mem hraw), hc, heq⟩)
-  · exact .inr (.inr ⟨cells, List.mem_append_right _ hcells,
-      fun h ↦ held.2.2.2.1 cells hcells claim h.symm, heq⟩)
-  · exact .inr (.inl ⟨child, hchild, hin⟩)
+  have h := List.Subperm.count_le held.2.2.2 x
+  simpa [List.count_append, List.count_flatten, Function.comp_def] using h
 
 end Held
 

@@ -58,10 +58,15 @@ def packedClaimCells (p x : List UInt8) (m : Nat) : List E :=
     E.ofLimbs (lane 4) (lane 5), E.ofLimbs (lane 6) (lane 7), E.ofLimbs (lane m) (lane (m + 1)),
     E.ofLimbs (lane (m + 2)) (lane (m + 3)), E.ofLimbs (lane (m + 4)) (lane (m + 5))]
 
-/-- **A claim as a statement carries it**: the Keccak-256 digest of its eight cells' bytes
-(`packedClaimCells`), two cells. A statement names a key and a message up to a Keccak-256 collision
-of the cells. -/
-abbrev Claim : Type := Digest256
+/-- **A claim as a statement carries it**: five cells of bytes (`claimOfBytes`) holding a key's
+`36` bytes and a message's `36` (`LeanXmssClaim.toClaim`, `LeanSphincsClaim.toClaim`), so a list
+of one scheme's claims names keys and messages. -/
+abbrev Claim : Type := Vector E 5
+
+/-- `80` bytes as five cells, sixteen bytes a cell, limb `0` the first eight, little-endian. -/
+def claimOfBytes (bytes : List UInt8) : Claim :=
+  Vector.ofFn fun i ↦ E.ofLimbs (K.ofLane (littleEndianLane bytes (2 * i.val)))
+    (K.ofLane (littleEndianLane bytes (2 * i.val + 1)))
 
 /-- A leanXMSS claim's cells: from the key's public parameter and the message digest's input
 `R ‖ P ‖ root ‖ M' ‖ BE_32(e)` with `R` and the leaf index `e` zero (`LeanXmss.claimDigestInput`),
@@ -80,28 +85,25 @@ def LeanSphincsClaim.cells (claim : LeanSphincsClaim) : List E :=
     (Sphincs.messageDigestInput (List.replicate 18 0) (pk.take 18) (pk.drop 18)
       claim.2.bytes.toList) 12
 
-/-- The digest of cells' bytes, as the guest program hashes a claim's cells (`keccak_cells`,
-`lean_ethereum.py`). -/
-def cellsDigest (cells : List E) : Claim :=
-  keccak256 (cells.flatMap E.toBytes)
+/-- **A claim's cells from its bytes**, `P` and `root` `18` bytes each, the message `m` `36`: two
+zero bytes, `P`, `root`, two zero bytes, `m` from byte `s`, four zero bytes, `m` up to byte `s`
+(`claimOfBytes`). Cells `0` and `1` are a claim's cells `2` and `3` (`packedClaimCells`), the
+message digest's block from its byte `16` on, the randomizer's last two bytes zero; the guest
+program writes the others from its cells `4` to `7`, FRAME's and the padding's bytes cleared
+(`verify_lean_xmss`, `verify_lean_sphincs`, `lean_ethereum.py`). -/
+def rawClaim (p root m : List UInt8) (s : Nat) : Claim :=
+  claimOfBytes ([0, 0] ++ p ++ root ++ [0, 0] ++ m.drop s ++ List.replicate 4 0 ++ m.take s)
 
-/-- A raw leanXMSS claim as a statement carries it: the digest of its cells. -/
+/-- A raw leanXMSS claim as a statement carries it: its key's `P` and root and its message, the
+message split at byte `30`. -/
 def LeanXmssClaim.toClaim (claim : LeanXmssClaim) : Claim :=
-  cellsDigest claim.cells
+  rawClaim (HashSig.littleEndianBytes 18 claim.1.fields.parameter)
+    (HashSig.littleEndianBytes 18 claim.1.fields.root) claim.2.bytes.toList 30
 
-/-- A raw leanSPHINCS claim as a statement carries it: the digest of its cells. -/
+/-- A raw leanSPHINCS claim as a statement carries it: its key `P ‖ root` and its message, the
+message split at byte `32`. -/
 def LeanSphincsClaim.toClaim (claim : LeanSphincsClaim) : Claim :=
-  cellsDigest claim.cells
-
-/-- **Cells no leanXMSS claim has**: the guest program hashes a signature's hinted claim cells
-without checking that they are a claim's (`verify_lean_xmss`, `lean_ethereum.py`), and a digest of
-such cells names no key and message. -/
-def LeanXmssClaim.NoneHas (cells : List E) : Prop :=
-  ∀ claim : LeanXmssClaim, claim.cells ≠ cells
-
-/-- Cells no leanSPHINCS claim has (`verify_lean_sphincs`, `lean_ethereum.py`). -/
-def LeanSphincsClaim.NoneHas (cells : List E) : Prop :=
-  ∀ claim : LeanSphincsClaim, claim.cells ≠ cells
+  rawClaim (claim.1.bytes.toList.take 18) (claim.1.bytes.toList.drop 18) claim.2.bytes.toList 32
 
 /-- **A DA claim**: a blob matrix's commitment and the membership challenge whose dual codeword
 its rows are orthogonal to. A statement carries the claim's digest (`daClaimDigest`). -/
@@ -130,8 +132,8 @@ structure NodeStatement where
 Each digest is Keccak-256 of its preimage; the preimages are also the inputs of the candidate
 collisions (`collisionCandidates`, below). -/
 
-/-- A claim as the `32` bytes its list hashes: its digest's. -/
-def claimBytes (claim : Claim) : List UInt8 := digestBytes claim
+/-- A claim as the `80` bytes its list hashes: its cells'. -/
+def claimBytes (claim : Claim) : List UInt8 := claim.toList.flatMap E.toBytes
 
 def claimListPreimage (claims : List Claim) : List UInt8 :=
   claims.flatMap claimBytes
@@ -224,11 +226,6 @@ structure NodeWitness where
   /-- The blob matrix the node checks directly, with the DA claim it opens. -/
   daMatrix : Option (DaClaim × Da.MatrixWitness)
   batchingHints : BatchingHints
-  /-- Claim cells the node hashed for a leanXMSS claim that no leanXMSS claim has
-  (`LeanXmssClaim.NoneHas`). -/
-  xmssOtherCells : List (List E) := []
-  /-- Claim cells the node hashed for a leanSPHINCS claim that no leanSPHINCS claim has. -/
-  sphincsOtherCells : List (List E) := []
 
 /-- What the node batches of each child under `iv`: its public input (its statement's digest),
 its proof's claim and its statement's deferred claim. -/
@@ -244,28 +241,19 @@ Each of `NodeRelation`'s conditions, with what it reads, then the relation. -/
 def IsSubMultiset {α : Type} (l₁ l₂ : List α) : Prop := ∃ l : List α, l.Perm l₁ ∧ l.Sublist l₂
 
 /-- **Every signature claim is held**: every raw signature verifies its claim (at any leaf
-index), every other cells are no claim's (`NoneHas`), and the declared leanXMSS claims are a
-sub-multiset (`IsSubMultiset`) of the raw signatures' claims (`LeanXmssClaim.toClaim`), the other
-cells' digests (`cellsDigest`) and the entries of the children's statements' lists: a claim
-declared `n` times is held `n` times, each raw signature, other cells or child's entry holding one
+index), and the declared leanXMSS claims are a sub-multiset (`IsSubMultiset`) of the raw
+signatures' claims (`LeanXmssClaim.toClaim`) and the entries of the children's statements' lists:
+a claim declared `n` times is held `n` times, each raw signature or child's entry holding one
 (`main`, `child_claims`, `child_claims_mono`, `lean_ethereum.py`: each declared claim has a
 coverage slot of its own, written once, and each holder writes one slot); likewise for
-leanSPHINCS.
-
-A declared claim `(pk, m).toClaim` is so held by a signature verifying `(pk, m)`, or by a raw
-signature or other cells whose cells differ from `(pk, m).cells` and have the same digest, a
-Keccak-256 collision, or by a child's entry. A declared claim no claim's cells hash to says nothing
-of any key and message. -/
+leanSPHINCS. A declared claim `(pk, m).toClaim` is so held by a signature verifying `(pk, m)`
+(`toClaim` keeps every byte of the key and the message), or by a child's entry. -/
 def SignatureClaimsHeld (statement : NodeStatement) (witness : NodeWitness) : Prop :=
   (∀ raw ∈ witness.xmssSignatures, LeanXmss.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
   (∀ raw ∈ witness.sphincsSignatures, Sphincs.verifyWithKeccak raw.1.1 raw.1.2 raw.2 = true) ∧
-  (∀ cells ∈ witness.xmssOtherCells, LeanXmssClaim.NoneHas cells) ∧
-  (∀ cells ∈ witness.sphincsOtherCells, LeanSphincsClaim.NoneHas cells) ∧
   IsSubMultiset statement.claims.xmss (witness.xmssSignatures.map (·.1.toClaim) ++
-    witness.xmssOtherCells.map cellsDigest ++
     (witness.children.map (·.statement.claims.xmss)).flatten) ∧
   IsSubMultiset statement.claims.sphincs (witness.sphincsSignatures.map (·.1.toClaim) ++
-    witness.sphincsOtherCells.map cellsDigest ++
     (witness.children.map (·.statement.claims.sphincs)).flatten)
 
 /-- **The DA digest is held**: it is the digest of the DA claim that the matrix checked here
@@ -413,8 +401,7 @@ instance : Encode Child := .via fun c ↦ (c.statement, c.freshClaim, c.proof)
 instance : Encode BatchingHints :=
   .via fun h ↦ (h.lambdaGrindNonce, h.sumcheckMessages, h.finalBytecodeValue)
 instance : Encode NodeWitness := .via fun w ↦
-  (w.children, w.xmssSignatures, w.sphincsSignatures, w.daMatrix, w.batchingHints,
-    w.xmssOtherCells, w.sphincsOtherCells)
+  (w.children, w.xmssSignatures, w.sphincsSignatures, w.daMatrix, w.batchingHints)
 instance : Encode Decoding := .via fun d ↦ (d.iv, d.statement, d.witness)
 
 def encodeGuestWitnessDecoderInput (program : Semantics.LeanIsaProgram)

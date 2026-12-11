@@ -6,7 +6,7 @@ import LeanVMTests.Runs
 
 A leaf holding one leanXMSS claim by a signature: the streams it pops and the number of entries
 of each, the node's own entries in full, and the signature's entries as `lean_xmss_hints` lays
-them out (the cells its claim is the hash of, its leaf index shifted by each multiple of 8 and
+them out (its claim's hint, 21 cells, its leaf index shifted by each multiple of 8 and
 those windows, the windows' parts of the nodes' address words, the one-time public key's grid and
 edges, the path's 32 siblings in one push, the randomizer, its 18 digit groups in one push, then
 the starts of the chains it walks, a push each). The signature is not a valid one: the generator
@@ -38,7 +38,7 @@ def leaf : NodeStatement :=
   ⟨⟨[LeanXmssClaim.toClaim (key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
 def witness : NodeWitness :=
-  ⟨[], [((key, message), signature.toSignature)], [], none, ⟨0, [], 0⟩, [], []⟩
+  ⟨[], [((key, message), signature.toSignature)], [], none, ⟨0, [], 0⟩⟩
 
 def streams : Streams := honestStreams [] iv leaf witness
 
@@ -56,7 +56,7 @@ test_runs runs := [
     get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]] &&
     get "fiat_shamir_iv" == [digestCells iv] &&
     get "signers_split" == [[count 0, count 0, count 1]] &&
-    get "claims" == [digestCells (LeanXmssClaim.toClaim (key, message))] &&
+    get "claims" == [(LeanXmssClaim.toClaim (key, message)).toList] &&
     get "raw_index" == [[count 0]] &&
     get "leaf_defer" == [[5]] &&
     -- No blob matrix and no child: the node publishes its own slot, zeros.
@@ -65,7 +65,8 @@ test_runs runs := [
   -- exponent; of the windows above the first, only the third has a bit, `2^16`, so its part of
   -- node `s`'s address word is `BE32(2^(16 - s))` at lane bit 32.
   ("the claim, the leaf index, its windows and their address words", fun _ ↦
-    get "lx_claim" == [LeanXmssClaim.cells (key, message)] &&
+    get "lx_claim" == [Prover.lxClaimHint (LeanXmssClaim.cells (key, message))] &&
+    (get "lx_claim").map List.length == [21] &&
     get "lx_index" == [[lowWord 0x10002, lowWord 0x100, lowWord 1, lowWord 0]] &&
     get "lx_windows" == [[count 2, count 0, count 1, count 0]] &&
     get "lx_q" == [List.replicate 8 0 ++ (List.range 8).map (fun s ↦ indexWord (2 ^ (15 - s))) ++

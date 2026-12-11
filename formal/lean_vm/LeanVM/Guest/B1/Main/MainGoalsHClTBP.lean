@@ -140,7 +140,7 @@ theorem ccPops_any_eq {os : List ℕ} (hinc : Hints.increasing os = false) (hn :
 /-- Child `c`'s leanXMSS list digest is its claims' cells'. -/
 theorem hKid_cx_cells {c : ℕ} (hc : c < w.children.length) :
     [(hKid s w c).cx.1, (hKid s w c).cx.2] = digestCells (Protocol.KeccakHash.keccak256
-      (Value.Keccak.cellsBytes (w.children[c].statement.claims.xmss.flatMap digestCells))) := by
+      (Value.Keccak.cellsBytes (w.children[c].statement.claims.xmss.flatMap Vector.toList))) := by
   rw [show (hKid s w c).cx = digestHalves (claimListDigest w.children[c].statement.claims.xmss) from
     getD_map_lt _ _ _ hc, claimList_cells]
   rfl
@@ -148,7 +148,7 @@ theorem hKid_cx_cells {c : ℕ} (hc : c < w.children.length) :
 /-- Child `c`'s leanSPHINCS list digest is its claims' cells'. -/
 theorem hKid_cs_cells {c : ℕ} (hc : c < w.children.length) :
     [(hKid s w c).cs.1, (hKid s w c).cs.2] = digestCells (Protocol.KeccakHash.keccak256
-      (Value.Keccak.cellsBytes (w.children[c].statement.claims.sphincs.flatMap digestCells))) := by
+      (Value.Keccak.cellsBytes (w.children[c].statement.claims.sphincs.flatMap Vector.toList))) := by
   rw [show (hKid s w c).cs = digestHalves (claimListDigest w.children[c].statement.claims.sphincs) from
     getD_map_lt _ _ _ hc, claimList_cells]
   rfl
@@ -209,7 +209,7 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
       (ccBM fs SB (hMonoX s w c) (hKid s w c).ex) := by
   have hcov := cover_bound hl
   have hlen := (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).1
-  have hT := kid_length_flatMap_const (f := digestCells)
+  have hT := kid_length_flatMap_const (f := Vector.toList)
     (s.claims.xmss ++ (xPlan s w).duplicates) fun a _ => claimCells_length _
   rw [List.length_append] at hT
   have slot := fun j (hj : j < w.children[c].statement.claims.xmss.length) =>
@@ -254,14 +254,14 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
   have hcl : ∀ rd, MemL rd (hLmain fs fp iv s w) → ∀ j < (hKid s w c).ex, ∀ i < B1.Digest.claimCells,
       LoadHolds rd (gen ^ hP fs fp iv s w 0) (B1.Digest.claimCells * o j + i)
         ((w.children[c].statement.claims.xmss.flatMap
-          digestCells).getD (B1.Digest.claimCells * j + i) 0) := by
+          Vector.toList).getD (B1.Digest.claimCells * j + i) 0) := by
     intro rd hM j hj i hi
     rw [hKid_ex hc] at hj
     obtain ⟨hlt2, -, hget⟩ := slot j hj
     have h2 : o j < (s.claims.xmss ++ (xPlan s w).duplicates).length := hlt2
     obtain ⟨r1, -⟩ := reads_buf fs fp iv s w hM
     have := loadHolds_getD r1 (k := B1.Digest.claimCells * o j + i) (by rw [hT]; rw [List.length_append] at h2; simp only [B1.Digest.claimCells] at hi ⊢; omega)
-    rw [getD_flatMap_uniform (f := digestCells) _
+    rw [getD_flatMap_uniform (f := Vector.toList) _
       (fun a _ => claimCells_length _) (o j) h2 i hi] at this
     have eT : (s.claims.xmss ++ (xPlan s w).duplicates)[o j]'h2 =
         w.children[c].statement.claims.xmss[j] := by
@@ -270,7 +270,7 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
       rw [List.getElem?_eq_getElem h2] at h
       simpa using h
     rw [eT] at this
-    rw [getD_flatMap_uniform (f := digestCells) _
+    rw [getD_flatMap_uniform (f := Vector.toList) _
       (fun a _ => claimCells_length _) j hj i hi]
     exact this
   have hR2 : ∀ j < (hKid s w c).ex, RegionL (hLmain fs fp iv s w) (hP fs fp iv s w 2 + o j) :=
@@ -282,9 +282,9 @@ theorem kidTB_hXPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
     rw [Nat.add_assoc]
     exact region_buf fs fp iv s w (i := 0) (by omega)
       (show _ < ((s.claims.xmss ++ (xPlan s w).duplicates).flatMap
-        digestCells).length by rw [hT]; simp only [B1.Digest.claimCells] at hi ⊢; omega)
+        Vector.toList).length by rw [hT]; simp only [B1.Digest.claimCells] at hi ⊢; omega)
   have hcells : (w.children[c].statement.claims.xmss.flatMap
-      digestCells).length = B1.Digest.claimCells * (hKid s w c).ex := by
+      Vector.toList).length = B1.Digest.claimCells * (hKid s w c).ex := by
     rw [hKid_ex hc]; exact kid_length_flatMap_const _ fun a _ => claimCells_length _
   have hn : (hKid s w c).ex < 2 ^ 23 := by rw [hKid_ex hc]; exact hlen
   have hn63 : ((xPlan s w).childSlots.getD c []).length < 2 ^ 63 := by
@@ -352,7 +352,7 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
       (ccBM fs SB (hMonoS s w c) (hKid s w c).es) := by
   have hcov := cover_bound hl
   have hlen := (hl.childClaimListsBelow2Pow23 _ (List.getElem_mem hc)).2
-  have hT := kid_length_flatMap_const (f := digestCells)
+  have hT := kid_length_flatMap_const (f := Vector.toList)
     (s.claims.sphincs ++ (sPlan s w).duplicates) fun a _ => claimCells_length _
   rw [List.length_append] at hT
   have slot := fun j (hj : j < w.children[c].statement.claims.sphincs.length) =>
@@ -399,14 +399,14 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
   have hcl : ∀ rd, MemL rd (hLmain fs fp iv s w) → ∀ j < (hKid s w c).es, ∀ i < B1.Digest.claimCells,
       LoadHolds rd (gen ^ hP fs fp iv s w 1) (B1.Digest.claimCells * o j + i)
         ((w.children[c].statement.claims.sphincs.flatMap
-          digestCells).getD (B1.Digest.claimCells * j + i) 0) := by
+          Vector.toList).getD (B1.Digest.claimCells * j + i) 0) := by
     intro rd hM j hj i hi
     rw [hKid_es hc] at hj
     obtain ⟨hlt2, -, hget⟩ := slot j hj
     have h2 : o j < (s.claims.sphincs ++ (sPlan s w).duplicates).length := hlt2
     obtain ⟨-, r2, -⟩ := reads_buf fs fp iv s w hM
     have := loadHolds_getD r2 (k := B1.Digest.claimCells * o j + i) (by rw [hT]; rw [List.length_append] at h2; simp only [B1.Digest.claimCells] at hi ⊢; omega)
-    rw [getD_flatMap_uniform (f := digestCells) _
+    rw [getD_flatMap_uniform (f := Vector.toList) _
       (fun a _ => claimCells_length _) (o j) h2 i hi] at this
     have eT : (s.claims.sphincs ++ (sPlan s w).duplicates)[o j]'h2 =
         w.children[c].statement.claims.sphincs[j] := by
@@ -415,7 +415,7 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
       rw [List.getElem?_eq_getElem h2] at h
       simpa using h
     rw [eT] at this
-    rw [getD_flatMap_uniform (f := digestCells) _
+    rw [getD_flatMap_uniform (f := Vector.toList) _
       (fun a _ => claimCells_length _) j hj i hi]
     exact this
   have hR2 : ∀ j < (hKid s w c).es, RegionL (hLmain fs fp iv s w) (rg + o j) := fun j hj => by
@@ -429,9 +429,9 @@ theorem kidTB_hSPX (cert : FnId → V → ℕ) {X : Tree → Prop} (hA : ChildDi
     rw [Nat.add_assoc]
     exact region_buf fs fp iv s w (i := 1) (by omega)
       (show _ < ((s.claims.sphincs ++ (sPlan s w).duplicates).flatMap
-        digestCells).length by rw [hT]; simp only [B1.Digest.claimCells] at hi ⊢; omega)
+        Vector.toList).length by rw [hT]; simp only [B1.Digest.claimCells] at hi ⊢; omega)
   have hcells : (w.children[c].statement.claims.sphincs.flatMap
-      digestCells).length = B1.Digest.claimCells * (hKid s w c).es := by
+      Vector.toList).length = B1.Digest.claimCells * (hKid s w c).es := by
     rw [hKid_es hc]; exact kid_length_flatMap_const _ fun a _ => claimCells_length _
   have hn : (hKid s w c).es < 2 ^ 23 := by rw [hKid_es hc]; exact hlen
   have ea : (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd) =

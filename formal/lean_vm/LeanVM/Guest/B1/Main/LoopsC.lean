@@ -61,7 +61,7 @@ theorem find_loop3 : coreProgram.find? fn_idx% «main_loop3» = some fn% «main_
 hands the epilogue on, with its cells `csOf σ` and its signature `sigOf σ`. -/
 theorem loop2Out_of_body {C : CallRel} {rd : Reader} {csOf : Val → List E}
     {sigOf : Val → LeanXmss.SignatureFields}
-    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#1")) (.n 5) csOf sigOf)
+    (hx : Sig.verify_lean_xmss_sound_Spec l2Seg (.n (val% «main_loop2» "s3#3")) (.n 5) csOf sigOf)
     {σ : Val} {args : List E} (hp : (fn% «main_loop2»).params.map σ = args)
     (hb : Stmt.HoldsList C rd σ (fn% «main_loop2»).body False (fun rs => rs = [])) :
     Loop2Out C rd args (csOf σ) (sigOf σ) := by
@@ -81,7 +81,7 @@ signature `sigOf σ ρl` at layer valuations `ρl` the check's statements give (
 theorem loop3Out_of_body {C : CallRel} {rd : Reader} {csOf : Val → List E}
     {Layers : Reader → Val → (ℕ → Sig.LName → E) → Prop}
     {sigOf : Val → (ℕ → Sig.LName → E) → Sphincs.Signature}
-    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#1")) (.n 6) csOf fn_idx% «sp_layer»
+    (hs : Sig.verify_lean_sphincs_sound_Spec l3Seg (.n (val% «main_loop3» "s3#3")) (.n 6) csOf fn_idx% «sp_layer»
       Sig.spLayerR Layers sigOf)
     (hlay : ∀ args rets, C fn_idx% «sp_layer» args rets → Sig.spLayerR rd args rets)
     {σ : Val} {args : List E} (hp : (fn% «main_loop3»).params.map σ = args)
@@ -91,7 +91,7 @@ theorem loop3Out_of_body {C : CallRel} {rd : Reader} {csOf : Val → List E}
     Loop3Out C rd args (csOf σ) (sigOf σ ρl) := by
   obtain ⟨h0, hs'⟩ := l3_holds_split hb
   obtain ⟨h1, h2, h3⟩ := hs C rd hlay σ l3Post False _ hs'
-  exact ⟨σ, hp, l3Fn_holds h0 h1, h2, fun pk m h hi hb => h3 pk m h hi hb ρl (hL _ _ _ hs')⟩
+  exact ⟨σ, hp, l3Fn_holds h0 h1, h2, h3.1, fun pk m h hi hb => h3.2 pk m h hi hb ρl (hL _ _ _ hs')⟩
 
 /-- **The callees' contracts with witness functions**, on the calls of `C`. -/
 structure CalleesWC (bytecode : List K) (C : CallRel) (rd : Reader) (bb0 : E)
@@ -160,7 +160,7 @@ theorem rawX_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {ps cs :
   · have := load_sound hl hat
     rw [isMul_sound hm11 hat, hs, hcover, hx] at this
     simpa using (loadHolds_mul_gen_pow rd _ s 0 _).mp this
-  · have h65 : σ (.n (val% «main_loop2» "s3#1")) = lxt * gen ^ (claimCells * s) := by
+  · have h65 : σ (.n (val% «main_loop2» "s3#3")) = lxt * gen ^ (claimCells * s) := by
       rw [monoIs_sound hm14 hat, hs, hlxt, ← pow_mul, mul_comm s claimCells]
     rw [← h65, ← hbb]
     exact hout
@@ -213,7 +213,7 @@ theorem rawS_of_out {rd : Reader} {C : CallRel} (hm : MemOk rd) {x : E} {cs : Li
   · have := load_sound hl hat
     rw [isMul_sound hm14 hat, isMul_sound hm13 hat, hs, hspc, hnrx, hx, mul_assoc] at this
     exact this
-  · have h65 : σ (.n (val% «main_loop3» "s3#1")) = lst * gen ^ (claimCells * s) := by
+  · have h65 : σ (.n (val% «main_loop3» "s3#3")) = lst * gen ^ (claimCells * s) := by
       rw [monoIs_sound hm17 hat, hs, hlst, ← pow_mul, mul_comm s claimCells]
     rw [← h65, ← hbb]
     exact hout

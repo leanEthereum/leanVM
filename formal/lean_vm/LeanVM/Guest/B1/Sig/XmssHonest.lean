@@ -23,6 +23,7 @@ public import LeanVM.Guest.B1.Sig.IndexWord
 public import LeanVM.Guest.B1.Sig.RowHonest
 public import LeanVM.Guest.B1.Sig.InterfaceP
 public import Statement.LeanVmGuestProver
+public import LeanVM.Guest.B1.Sig.ClaimCanonHonest
 public import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.Value.Bits
@@ -35,13 +36,16 @@ import Mathlib.Tactic.Ring
 
 `xHonest` gives each name the word an honest run holds for a key `pk`, a message `m` and a
 signature `sig`, over a memory `rd`, the byte table at `bb` and the claim at `p`: the hints'
-words (the claim's cells, the index's shifts and windows, the grid and its edges, the
+words (the claim's hint, the index's shifts and windows, the grid and its edges, the
 randomizer, the digit groups, the siblings, the Q cells, the walked chains' starts), the range
-checks' and loads' words from memory, the codeword's products and encodings, and each `KECCAK`'s
+checks' words from memory, the codeword's products and encodings, and each `KECCAK`'s
 written words, the cells of the value its hash is: a chain's steps on the arm its group takes
-(`xhChainAt`), the path's nodes (`xhNode`).
+(`xhChainAt`), the path's nodes (`xhNode`), `canonical_claim`'s rows and the value reads (the
+states `xhCanonIn`, `xhCanonA`, `xhCanonB`).
 
-The commands without a hash hold at these words: the index pins (`xh_hisTerm`), the range checks
+The commands without a hash and `canonical_claim`'s rows hold at these words (`xh_canon`, from
+`lx_canon_complete`):
+the index pins (`xh_hisTerm`), the range checks
 (`xh_range`), a group's product and encoding in the arm its byte takes (`xh_prodTerm`,
 `xh_encTerm`) and, for a verifying signature, the digit sum (`xh_target`).
 -/
@@ -113,6 +117,21 @@ def xhIdxVal : XName → E
   | .his w => eOfNat (sig.leafIndex.val / 2 ^ (8 * w))
   | _ => 0
 
+/-- The claim's hint (`lx_claim`), entry by entry. -/
+noncomputable def xhHint (i : ℕ) : E :=
+  (Prover.lxClaimHint (Node.LeanXmssClaim.cells (pk.toPublicKey, m))).getD i 0
+
+/-- The state `canonical_claim`'s rows `V1` and `Q1` read. -/
+noncomputable def xhCanonIn : KeccakState :=
+  (keccakInput (.ofBits { val := true, outAll := true }) (cellsOf (canonV1 (xhHint pk m)))).getD
+    (Vector.replicate 25 0)
+
+/-- The states the value reads `A` and `B` read. -/
+noncomputable def xhCanonA : KeccakState :=
+  (keccakInput (.ofBits { val := true }) (cellsOf (lxCanonA (xhHint pk m)))).getD (Vector.replicate 25 0)
+noncomputable def xhCanonB : KeccakState :=
+  (keccakInput (.ofBits { val := true }) (cellsOf (lxCanonB (xhHint pk m)))).getD (Vector.replicate 25 0)
+
 /-- The one-time key's input cells: `EP0`, its T cell, its grid. -/
 noncomputable def xhKeyP : List E :=
   (Node.LeanXmssClaim.cells (pk.toPublicKey, m)).getD 0 0 :: xTpk.eval (xhIdxVal pk m sig) ::
@@ -126,8 +145,9 @@ noncomputable def xHonest (rd : Reader) (bb p : E) (pk : LeanXmss.PublicKeyField
     (sig : LeanXmss.SignatureFields) : XName → E
   | .signer => p
   | .bb => bb
-  | .sk j => (rd (p.limb 0 * addressOfIndex j)).getD 0
-  | .c i => (Node.LeanXmssClaim.cells (pk.toPublicKey, m)).getD i 0
+  | .c i => xhHint pk m i
+  | .cst j => if h : j < 13 then cellsOfState (keccakF1600 (xhCanonIn pk m)) false ⟨j, h⟩ else 0
+  | .spare j => cellsOfState (keccakF1600 (if j = 0 then xhCanonA pk m else xhCanonB pk m)) false 0
   | .his w => eOfNat (sig.leafIndex.val / 2 ^ (8 * w))
   | .win w => gen ^ xhWin sig w
   | .rcw w j => rangeW rd (xhWin sig w) j
@@ -418,26 +438,36 @@ theorem xh_windowRange (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
       (.range (.v (.win w)) (.v (.rcw w 0)) (.v (.rcw w 1)) (.v (.rcw w 2)) (.const xBound)) :=
   rangeW_sat hm (Nat.mod_lt _ (by norm_num)) rfl rfl rfl rfl
 
-/-- **The claim's two words at `p`**, which the claim's cells hash to. -/
-theorem xh_claimLoads (hc : ClaimAt rd p (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))) :
-    Cmd.SatList rd (xHonest rd bb p pk m sig) [.load (.v (.sk 0)) (.v .signer) 0, .load (.v (.sk 1)) (.v .signer) 1] ∧
-      [xHonest rd bb p pk m sig (.sk 0), xHonest rd bb p pk m sig (.sk 1)] =
-        [(digestCells (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))).getD 0 0,
-          (digestCells (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))).getD 1 0] := by
-  obtain ⟨⟨hp, h0⟩, ⟨-, h1⟩⟩ := hc
-  have e0 : xHonest rd bb p pk m sig (.sk 0) =
-      (digestCells (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))).getD 0 0 := by
-    show (rd (p.limb 0 * addressOfIndex 0)).getD 0 = _
-    rw [h0, Option.getD_some]
-  have e1 : xHonest rd bb p pk m sig (.sk 1) =
-      (digestCells (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))).getD 1 0 := by
-    show (rd (p.limb 0 * addressOfIndex 1)).getD 0 = _
-    rw [h1, Option.getD_some]
-  refine ⟨⟨?_, ?_, trivial⟩, by rw [e0, e1]⟩
-  · show LoadHolds rd p 0 (xHonest rd bb p pk m sig (.sk 0))
-    rw [e0]; exact ⟨hp, h0⟩
-  · show LoadHolds rd p 1 (xHonest rd bb p pk m sig (.sk 1))
-    rw [e1]; exact ⟨hp, h1⟩
+/-! ### The canonical claim -/
+
+/-- **The cells the check hashes are the claim's** at the honest words (`lx_canon_complete`). -/
+theorem xh_cs : xClaimCells.map (Tm.eval (xHonest rd bb p pk m sig)) = Node.LeanXmssClaim.cells (pk.toPublicKey, m) :=
+  (lx_canon_complete (pk.toPublicKey, m) (c := xhHint pk m) fun _ => rfl).2.2.2.2.2.2
+
+/-- `canonical_claim`'s output at the honest words: the cells of Keccak-f of the state `s` its rows read. -/
+theorem xh_cst {s : KeccakState} (hs : xhCanonIn pk m = s) (c : Fin 13) :
+    (((List.range 13).map xCst).map (Tm.eval (xHonest rd bb p pk m sig))).getD c.val 0 =
+      cellsOfState (keccakF1600 s) false c := by
+  subst hs
+  fin_cases c <;> rfl
+
+/-- **`canonical_claim`'s rows, the value reads and the rebuilt cells at the honest words.** -/
+theorem xh_canon :
+    Cmd.SatList rd (xHonest rd bb p pk m sig) xCanon ∧ Cmd.SatList rd (xHonest rd bb p pk m sig) xPieces := by
+  obtain ⟨⟨s, hV, hQ⟩, ⟨sA, hA⟩, ⟨sB, hB⟩, h4, h5, h7, -⟩ :=
+    lx_canon_complete (pk.toPublicKey, m) (c := xhHint pk m) fun _ => rfl
+  have hin : xhCanonIn pk m = s := by rw [xhCanonIn, hV]; rfl
+  have hinA : xhCanonA pk m = sA := by rw [xhCanonA, hA]; rfl
+  have hinB : xhCanonB pk m = sB := by rw [xhCanonB, hB]; rfl
+  have hone : ∀ {t : KeccakState} {j : ℕ}, (if j = 0 then xhCanonA pk m else xhCanonB pk m) = t →
+      ∀ c : Fin 13, c.val < 1 → [xHonest rd bb p pk m sig (.spare j)].getD c.val 0 = cellsOfState (keccakF1600 t) false c := by
+    intro t j ht c hc
+    obtain ⟨_ | n, hn⟩ := c
+    · rw [← ht]; rfl
+    · exact absurd (show n + 1 < 1 from hc) (by omega)
+  refine ⟨⟨keccak_sat rfl rfl ⟨s, hV, fun c _ => xh_cst hin c⟩, keccak_sat rfl rfl ⟨s, hQ, fun c _ => xh_cst hin c⟩,
+    h4, trivial⟩, ⟨keccak_sat rfl rfl ⟨sA, hA, hone (j := 0) hinA⟩, keccak_sat rfl rfl ⟨sB, hB, hone (j := 1) hinB⟩,
+    h5, h7, trivial⟩⟩
 
 end Plain
 
@@ -894,9 +924,12 @@ theorem xh_digest : Cmd.Sat rd (xHonest rd bb p pk m sig) xDigCmd := by
   set b1 := ((xhRand sig).getD 17 0).toNat with hb1
   have hb0' : b0 < 256 := UInt8.toNat_lt _
   have hb1' : b1 < 256 := UInt8.toNat_lt _
+  have hc2 : xC2.eval (xHonest rd bb p pk m sig) = (Node.LeanXmssClaim.cells (pk.toPublicKey, m)).getD 2 0 :=
+    congrArg (·.getD 2 0) (xh_cs (rd := rd) (bb := bb) (p := p) (sig := sig))
   have hd1 : xD1.eval (xHonest rd bb p pk m sig) =
-      (Node.LeanXmssClaim.cells (pk.toPublicKey, m)).getD 2 0 + word (b0 + 256 * b1) 0 :=
-    rand_bytes_word hb0' hb1' _
+      (Node.LeanXmssClaim.cells (pk.toPublicKey, m)).getD 2 0 + word (b0 + 256 * b1) 0 := by
+    rw [← hc2]
+    exact rand_bytes_word hb0' hb1' _
   have hr0 : cellBytes (xHonest rd bb p pk m sig (.rand 0)) = (HashSig.littleEndianBytes 18 sig.randomizer).take 16 := by
     show cellBytes (Prover.cellOfBytes ((xhRand sig).take 16)) = _
     rw [ProverGuest.cellOfBytes_eq (by simp [hR]), cellBytes, ofLimbs_limb0, ofLimbs_limb1,
@@ -924,14 +957,16 @@ theorem xh_digest : Cmd.Sat rd (xHonest rd bb p pk m sig) xDigCmd := by
   simp only [List.map_append, List.map_cons, List.map_nil, Tm.eval, hd1, hL, zeroRun, kClose]
   exact hrow
 
-/-- **The claim's sponge at the honest words**: its two words at the pointer are the cells' hash. -/
-theorem xh_claimSponge (hc : ClaimAt rd p (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))) :
-    Cmd.SatList rd (xHonest rd bb p pk m sig) (sponge (fun _ => .const 0) xClaimCells 8 [.v (.sk 0), .v (.sk 1)]) := by
-  have hcs : xClaimCells.map (Tm.eval (xHonest rd bb p pk m sig)) = Node.LeanXmssClaim.cells (pk.toPublicKey, m) :=
-    by simp only [xClaimCells, List.map_map]; exact map_getD_range _ 0 rfl
-  refine sponge_honest _ xClaimCells (by simp [xClaimCells]) _ (Or.inr rfl) (fun b hb => by simp [blocks, rate] at hb) ?_
-  rw [hcs]
-  exact (xh_claimLoads hc).2
+/-- The claim's stores hold when the five words at the pointer are the claim its cells write. -/
+theorem xClaim_of {ρ : XName → E} (h : ClaimAt rd (ρ .signer) (lxRaw (xClaimCells.map (Tm.eval ρ)))) :
+    Cmd.SatList rd ρ xClaim :=
+  ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide), trivial⟩
+
+/-- **The claim's five words at `p`**, the ones the claim's cells write (`lxRaw`). -/
+theorem xh_claim (hc : ClaimAt rd p (lxRaw (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))) :
+    Cmd.SatList rd (xHonest rd bb p pk m sig) xClaim := by
+  rw [← xh_cs (rd := rd) (bb := bb) (p := p) (sig := sig)] at hc
+  exact xClaim_of hc
 
 /-! ## The dispatches -/
 

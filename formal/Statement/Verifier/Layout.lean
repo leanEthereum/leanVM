@@ -138,14 +138,6 @@ def Form.col (index : Nat) (exponent : Nat := 0) : Form := ⟨[([index], gpow ex
 
 def Form.prod (a b : Nat) (exponent : Nat := 0) : Form := ⟨[([min a b, max a b], gpow exponent)]⟩
 
-/-- `flag` times a form of degree at most one: each monomial gains the column `flag`. -/
-def Form.times (flag : Nat) (f : Form) : Form :=
-  Form.sum (f.terms.map fun (m, c) ↦
-    ⟨[((match m with
-      | [] => [flag]
-      | [a] => [min flag a, max flag a]
-      | _ => flag :: m), c)]⟩)
-
 /-! ### The `KECCAK` table's words
 
 A word of the `KECCAK` table is a run of bit windows over a step's lanes, or over `q_keccak`'s

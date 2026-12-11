@@ -13,6 +13,9 @@ public import LeanVM.Guest.CoreRef
 import LeanVM.Guest.B1.Common.Find
 public import LeanVM.Guest.Memory.SizeTotal
 import LeanVM.Guest.Memory
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main_loop2
+import LeanVM.Guest.Data.ValNames.main_loop3
 
 /-!
 # The signature functions' placed writes
@@ -108,14 +111,19 @@ theorem placed_spLayer (hv : (Tree.node (fn_idx% «sp_layer») σ bufs kids).Val
 
 /-! ## The bad values, by function -/
 
-/-- `main_loop2`'s bad values' indices: the claim's digest cells and the one-time key's grid. -/
-def xBadIdx : List ℕ := [18, 19, 73, 74, 75, 76, 78, 79, 80, 81, 82, 83, 84, 85, 87, 88, 89, 90, 91, 92, 93, 94, 96, 97,
-  98, 99, 100, 101, 102, 103, 105, 106, 107, 108, 109, 110, 111, 112, 114, 115, 116, 117, 118, 119, 120, 121, 123,
-  124, 125, 126, 127, 128, 129, 130, 132, 133, 134, 135, 136, 137, 138, 139, 141, 142, 143, 144, 145, 146, 147, 148,
-  150, 151, 152, 156, 158]
+/-- `main_loop2`'s bad values' indices: the hinted cells its placed writes land on, the claim's cells `c[3]`, `c[4]`
+(the root's node) and the one-time key's grid (the chains' last steps). -/
+def xBadIdx : List ℕ :=
+  [val% «main_loop2» "c[3]", val% «main_loop2» "c[4]"] ++
+    ((List.range 80).filter (· % 9 ≠ 4)).map (val% «main_loop2» "stream[1]" + ·) ++
+    [val% «main_loop2» "stream[0]", val% «main_loop2» "stream[81]"]
 
-/-- `main_loop3`'s bad values' indices: the claim's digest cells and the FORS key's grid. -/
-def lBadIdx : List ℕ := [20, 21, 278, 279, 280, 281, 283, 284, 285, 286, 287, 288, 289, 290, 292, 293, 294, 298, 300]
+/-- `main_loop3`'s bad values' indices: the hinted cells its placed writes land on, the claim's cells `c[3]`, `c[4]`
+(the root's node) and the FORS key's grid (the FORS trees' roots). -/
+def lBadIdx : List ℕ :=
+  [val% «main_loop3» "c[3]", val% «main_loop3» "c[4]"] ++
+    ((List.range 17).filter (· % 9 ≠ 4)).map (val% «main_loop3» "roots[1]" + ·) ++
+    [val% «main_loop3» "roots[0]", val% «main_loop3» "roots[18]"]
 
 /-- `sp_layer`'s bad values' indices: the one-time key's grid. -/
 def spBadIdx : List ℕ := [67, 68, 69, 70, 72, 73, 74, 75, 76, 77, 78, 79, 81, 82, 83, 84, 85, 86, 87, 88, 90, 91, 92,

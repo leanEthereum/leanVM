@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Sig.XmssMeaning
 
-  What `verify_lean_xmss`'s claim cells and T cells mean: the claim's digest at the pointer, `P`
+  What `verify_lean_xmss`'s claim cells and T cells mean: the claim at the pointer, `P`
   and the root in the cells, and every row's prefix `P ‖ A`.
 -/
 
@@ -21,11 +21,13 @@ import Common.Codec
 import LeanVM.Guest.Value.KeccakSponge
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.Sig.ThRow
+public import LeanVM.Guest.B1.Sig.ClaimCanon
 
 /-!
 # The claim's cells and the rows' prefixes
 
-* `xClaim_sound`: the two words at the pointer are the digest of the eight hinted cells.
+* `xClaim_sound`: the five words at the pointer are the claim written from the eight claim cells.
+* `xCanon_claim`: `canonical_claim`'s rows and the value reads make those cells a claim's.
 * A key's and a message's cells (`LeanXmssClaim.cells`) hold `P` in cells `0` and `1`, the even
   layout's `EP0` and `EP1` (`xCells_P`), and the root at byte `4` of cells `3` and `4`
   (`xCells_root`).
@@ -45,34 +47,35 @@ variable {rd : Reader} {ρ : XName → E}
 
 /-! ## The claim -/
 
-/-- **The claim at the pointer is the digest of the hinted cells.** -/
-theorem xClaim_sound (hs : Cmd.SatList rd ρ xClaim) :
-    ClaimAt rd (ρ .signer) (Node.cellsDigest (xCs ρ)) := by
-  rw [xClaim, Cmd.satList_append] at hs
-  obtain ⟨⟨hl0, hl1, -⟩, hk⟩ := hs
-  have hd := sponge_digest (fun _ => .const 0) xClaimCells (m := 8) (by simp [xClaimCells])
-    [.v (.sk 0), .v (.sk 1)] (Or.inr rfl) hk
-  have hcs : xClaimCells.map (Tm.eval ρ) = xCs ρ := by simp [xClaimCells, xCs, Tm.eval]
-  have hb : cellsBytes (xCs ρ) = (xCs ρ).flatMap E.toBytes := rfl
-  rw [hcs, hb] at hd
-  simp only [List.map_cons, List.map_nil, Tm.eval, List.length_cons, List.length_nil, List.take_succ_cons,
-    List.take_zero, List.cons.injEq, and_true] at hd
-  change LoadHolds rd (ρ .signer) 0 (ρ (.sk 0)) at hl0
-  change LoadHolds rd (ρ .signer) 1 (ρ (.sk 1)) at hl1
-  refine ⟨?_, ?_⟩
-  · simp only [digestCells, Node.cellsDigest, List.getD_cons_zero]
-    rw [← hd.1]; exact hl0
-  · simp only [digestCells, Node.cellsDigest, List.getD_cons_succ, List.getD_cons_zero]
-    rw [← hd.2]; exact hl1
+/-- **The claim at the pointer is the one written from the claim's cells** (`lxRaw`). -/
+theorem xClaim_sound (hs : Cmd.SatList rd ρ xClaim) : ClaimAt rd (ρ .signer) (lxRaw (xCs ρ)) := by
+  obtain ⟨h0, h1, h2, h3, h4, -⟩ := hs
+  intro i hi
+  interval_cases i
+  exacts [h0, h1, h2, h3, h4]
+
+/-- **The cells the check hashes are a claim's**: rows `V1` and `Q1` write the same output, the value
+reads range check the pieces, and cells `4`, `5`, `7` are rebuilt from them (`lx_canon_claim`). -/
+theorem xCanon_claim (hc : Cmd.SatList rd ρ xCanon) (hp : Cmd.SatList rd ρ xPieces) :
+    ∃ cl : Node.LeanXmssClaim, cl.cells = xCs ρ := by
+  obtain ⟨⟨-, -, hV⟩, ⟨-, -, hQ⟩, h4, -⟩ := hc
+  obtain ⟨⟨-, -, hA⟩, ⟨-, -, hB⟩, h5, h7, -⟩ := hp
+  exact lx_canon_claim (c := fun i => ρ (.c i)) hV hQ hA hB h4 h5 h7
 
 /-! ## A key's and a message's cells -/
 
-/-- A canonical claim's cell `i`, read. -/
+/-- A canonical claim's cell `i` but the third, read. -/
 theorem xCells_eq {pk : LeanXmss.PublicKey} {m : HashSig.Message}
-    (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {i : ℕ} (hi : i < 8) :
+    (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {i : ℕ} (hi : i < 8) (h2 : i ≠ 2) :
     ρ (.c i) = (Node.LeanXmssClaim.cells (pk, m)).getD i 0 := by
   rw [← h]
-  simp [xCs, hi]
+  interval_cases i <;> first | omega | rfl
+
+/-- A canonical claim's third cell, read: the hinted cell plus `c[15]`. -/
+theorem xCells_c2 {pk : LeanXmss.PublicKey} {m : HashSig.Message}
+    (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) : xC2.eval ρ = (Node.LeanXmssClaim.cells (pk, m)).getD 2 0 := by
+  rw [← h]
+  rfl
 
 /-- Eight bytes of a lane read from bytes. -/
 theorem toBytes_ofLane_leLane (bs : List UInt8) (l : ℕ) :
@@ -90,9 +93,9 @@ theorem xCells_P {pk : LeanXmss.PublicKey} {m : HashSig.Message}
   set p := HashSig.littleEndianBytes 18 pk.fields.parameter with hp
   have hl : p.length = 18 := by simp [hp, HashSig.littleEndianBytes]
   have c0 : ρ (.c 0) = E.ofLimbs (K.ofLane (littleEndianLane p 0)) (K.ofLane (littleEndianLane p 1)) := by
-    rw [xCells_eq h (by omega)]; rfl
+    rw [xCells_eq h (by omega) (by omega)]; rfl
   have c1 : ρ (.c 1) = E.ofLimbs (K.ofLane (littleEndianLane p 2)) 0 := by
-    rw [xCells_eq h (by omega)]; rfl
+    rw [xCells_eq h (by omega) (by omega)]; rfl
   refine ⟨?_, ?_, ?_⟩
   · rw [c0, cellBytes, ofLimbs_limb0, ofLimbs_limb1, toBytes_ofLane_leLane, toBytes_ofLane_leLane]
     apply ext_getD (by simp [hl])
@@ -128,10 +131,10 @@ theorem xCells_root {pk : LeanXmss.PublicKey} {m : HashSig.Message}
   set B := padBlock x with hB
   have hBl : B.length = 136 := by rw [hB, padBlock_short (by omega)]; simp [hxl]
   have c3 : ρ (.c 3) = E.ofLimbs (K.ofLane (littleEndianLane B 4)) (K.ofLane (littleEndianLane B (4 + 1))) := by
-    rw [xCells_eq h (by omega)]
+    rw [xCells_eq h (by omega) (by omega)]
     simp [Node.LeanXmssClaim.cells, Node.packedClaimCells, ← hx, hxl, rate, ← hB]
   have c4 : ρ (.c 4) = E.ofLimbs (K.ofLane (littleEndianLane B 6)) (K.ofLane (littleEndianLane B (6 + 1))) := by
-    rw [xCells_eq h (by omega)]
+    rw [xCells_eq h (by omega) (by omega)]
     simp [Node.LeanXmssClaim.cells, Node.packedClaimCells, ← hx, hxl, rate, ← hB]
   rw [placedBytes, c3, c4, toBytes_lanes B (Or.inl rfl) (by omega), toBytes_lanes B (Or.inr rfl) (by omega),
     show 8 * 6 = 32 + 16 by rfl, ← List.drop_drop, ← List.take_add, List.drop_take, List.take_take,
@@ -387,12 +390,12 @@ theorem xPath_sound (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) {k : ℕ →
 /-- **The claim's cells as its block's lane pairs**: cells `2` to `4` the block's lanes `2` to `7`,
 cells `5` to `7` its lanes `10` to `15`. -/
 theorem xCells_lanes (h : xCs ρ = Node.LeanXmssClaim.cells (pk, m)) :
-    ρ (.c 2) = lanePair (xBlock pk.fields m) 1 ∧ ρ (.c 3) = lanePair (xBlock pk.fields m) 2 ∧
+    xC2.eval ρ = lanePair (xBlock pk.fields m) 1 ∧ ρ (.c 3) = lanePair (xBlock pk.fields m) 2 ∧
       ρ (.c 4) = lanePair (xBlock pk.fields m) 3 ∧ ρ (.c 5) = lanePair (xBlock pk.fields m) 5 ∧
       ρ (.c 6) = lanePair (xBlock pk.fields m) 6 ∧ ρ (.c 7) = lanePair (xBlock pk.fields m) 7 := by
   have hl : (LeanXmss.claimDigestInput pk.fields m).length < rate := by
     rw [length_claimDigestInput]; decide
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [xCells_eq h (by omega)] <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (first | rw [xCells_c2 h] | rw [xCells_eq h (by omega) (by omega)]) <;>
     simp [Node.LeanXmssClaim.cells, Node.packedClaimCells, hl, xBlock, lanePair]
 
 theorem wordN_y : wordN 18446744073709551616 = y := by
@@ -467,8 +470,8 @@ theorem le18_inj {a b : HashSig.Digest}
   rw [← HashSig.ofLittleEndianBytes_littleEndianBytes_digest a, h,
     HashSig.ofLittleEndianBytes_littleEndianBytes_digest]
 
-/-- **`verify_lean_xmss`'s commands establish `XmssOut`**: the claim at the pointer is the digest of
-the hinted cells and, when they are a key's and a message's cells, on a memory image's reader and
+/-- **`verify_lean_xmss`'s commands establish `XmssOut`**: the claim at the pointer is the one
+written from the claim's cells, those cells are a claim's and, when they are a key's and a message's cells, on a memory image's reader and
 main's window table, the signature read off the names verifies. -/
 theorem xmssRef_out (hs : Cmd.SatList rd ρ xmssRef) :
     XmssOut rd (ρ .signer) (ρ .bb) (xCs ρ) (xSigOf ρ) := by
@@ -476,8 +479,8 @@ theorem xmssRef_out (hs : Cmd.SatList rd ρ xmssRef) :
   obtain ⟨⟨⟨hp, hg⟩, hkey⟩, hw⟩ := hs
   rw [xPrologue] at hp
   simp only [Cmd.satList_append] at hp
-  obtain ⟨⟨⟨⟨⟨hcl, hinK, -⟩, hr0⟩, hr1⟩, hdig, -⟩, -⟩ := hp
-  refine ⟨xClaim_sound hcl, fun pk m h hr hb => ?_⟩
+  obtain ⟨⟨⟨⟨⟨⟨⟨hcan, hpcs⟩, hcl⟩, hinK, -⟩, hr0⟩, hr1⟩, hdig, -⟩, -⟩ := hp
+  refine ⟨xClaim_sound hcl, xCanon_claim hcan hpcs, fun pk m h hr hb => ?_⟩
   obtain ⟨he0, he1⟩ := hinK
   -- the windows and the leaf index
   rw [Cmd.satList_unroll] at hw
@@ -508,7 +511,7 @@ theorem xmssRef_out (hs : Cmd.SatList rd ρ xmssRef) :
   obtain ⟨hb0, hv0⟩ := byte_value_sound (ρ := ρ) (bb := .v .bb) hr hb hrg0 hrl0
   obtain ⟨hb1, hv1⟩ := byte_value_sound (ρ := ρ) (bb := .v .bb) hr hb hrg1 hrl1
   simp only [Tm.eval, Nat.reduceAdd] at hb0 hv0 hb1 hv1
-  have hd1v : xD1.eval ρ = ρ (.c 2) +
+  have hd1v : xD1.eval ρ = xC2.eval ρ +
       word (logG (ρ (.rand 1)) 256 + 256 * logG (ρ (.rand 2)) 256) 0 := by
     simp only [xD1, Tm.eval, hv0, hv1]
     rw [word_mul_two_pow (s := 8) (by omega), add_assoc, word_eOfNat, word_eOfNat, word_eOfNat,

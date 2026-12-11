@@ -47,12 +47,15 @@ def xSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
   return (f.body.drop a).take (b - a)
 
 /-- The statements' cuts (`xCuts`). -/
-def xCutsM : List Nat := 137 :: List.replicate 15 1 ++ [2, 1, 145, 4, 4, 4]
+def xCutsM : List Nat := 175 :: List.replicate 15 1 ++ [2, 1, 145, 4, 4, 4]
 
 /-- The values the segment's names start from (`xPre`): the pointer, the window table, the index's
-hints and the windows' `q` cells. -/
+hints, the windows' `q` cells and the claim's hint `c[12]`. -/
 def xPreM : List V :=
-  [.n 14, .n 5] ++ (List.range 4).map (fun w => .n (35 + w)) ++ (List.range 24).map fun k => .n (115212 + k)
+  [.n (val% «main_loop2» "s3#3"), .n (val% «main_loop2» "tabs")] ++
+    (List.range 4).map (fun w => .n (val% «main_loop2» "his[0]" + w)) ++
+    (List.range 24).map (fun k => .n (val% «main_loop2» "q[0]" + k)) ++
+    [.n (val% «main_loop2» "s3.i4:verify_lean_xmss.s0#0[12]")]
 
 /-- The function of the segment: the values it starts from its parameters. -/
 def xFnOf (ss : List Stmt) : Fn := ⟨43, xPreM, ss ++ [.ret []]⟩
@@ -72,7 +75,7 @@ def elabXmssMap : TermElab := fun stx _ => do
 syntax (name := xmssRefPiecesStx) "xmss_ref_pieces%" : term
 
 /-- The commands' cuts (`xRefCuts`). -/
-def xRefCutsM : List Nat := 28 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
+def xRefCutsM : List Nat := 37 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
 
 open Lean Elab Term in
 def elabXmssRefPieces : TermElab := fun _ _ => do
@@ -106,7 +109,7 @@ attribute [local term_elab xmssKsStx] elabXmssKs
 @[expose] public section
 
 /-- Where the check starts: the claim's cells' hint. -/
-def xPP : ℕ := pos% «main_loop2» "s3.i2:verify_lean_xmss.s0#0"
+def xPP : ℕ := pos% «main_loop2» "s3.i4:verify_lean_xmss.s0#0"
 
 /-- Where it ends: the counter's step. -/
 def xEndPos : ℕ := pos% «main_loop2» "s5#0"
@@ -115,34 +118,35 @@ def xEndPos : ℕ := pos% «main_loop2» "s5#0"
 noncomputable def xSeg : List Stmt := ((Fn.«main_loop2».core).body.drop xPP).take (xEndPos - xPP)
 
 /-- The claim's pointer, an entry of the coverage table. -/
-abbrev xSigner : V := .n (val% «main_loop2» "s3#1")
+abbrev xSigner : V := .n (val% «main_loop2» "s3#3")
 
 /-- The window table `tabs`, `main`'s. -/
 abbrev xBb : V := .n (val% «main_loop2» "tabs")
 
 /-- The positions the elaborators below read the statements at. -/
-theorem xPP_eq : xPP = 8 ∧ xEndPos = 324 := ⟨rfl, rfl⟩
+theorem xPP_eq : xPP = 10 ∧ xEndPos = 364 := ⟨rfl, rfl⟩
 
 /-- The map, computed at elaboration. -/
-noncomputable def xMap : Map XName := xmss_map% 8 324
+noncomputable def xMap : Map XName := xmss_map% 10 364
 
 /-- The statements' pieces: the prologue with the first group, each other group (the seventeenth
 with the constant before it), the digest's checks with the leaf and the windows' sums, each
 window. -/
-def xCuts : List ℕ := 137 :: List.replicate 15 1 ++ [2, 1, 145, 4, 4, 4]
+def xCuts : List ℕ := 175 :: List.replicate 15 1 ++ [2, 1, 145, 4, 4, 4]
 
 /-- The commands' pieces, likewise. -/
-def xRefCuts : List ℕ := 28 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
+def xRefCuts : List ℕ := 37 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
 
 /-- The values known before each piece and after the last, computed at elaboration. -/
-def xKs : List ℕ := xmss_ks% 8 324
+def xKs : List ℕ := xmss_ks% 10 364
 
 /-- The values the check starts from: the pointer, the window table, and the hints a definition reads
-before any command names them, the index's (the T cells and the digest's cell `7`) and the windows'
-`q` cells (the nodes' address words). -/
+before any command names them, the index's (the T cells and the digest's cell `7`), the windows'
+`q` cells (the nodes' address words) and the claim's hint `c[12]` (`c[4]`'s rebuild). -/
 def xPre : List V :=
   [xSigner, xBb] ++ (List.range 4).map (fun w => .n (val% «main_loop2» "his[0]" + w)) ++
-    (List.range 24).map fun k => .n (val% «main_loop2» "q[0]" + k)
+    (List.range 24).map (fun k => .n (val% «main_loop2» "q[0]" + k)) ++
+    [.n (val% «main_loop2» "s3.i4:verify_lean_xmss.s0#0[12]")]
 
 /-- The known values from those. -/
 def xK0 : ℕ := xKs.getD 0 0

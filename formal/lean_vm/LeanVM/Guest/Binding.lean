@@ -19,7 +19,7 @@ import Common.FieldLaws
 `statementDigest iv s` hashes the IV, the two claim lists' digests, the DA digest and the
 deferred claim's cells, each as its two lanes (`statement_digest`,
 `crates/aggregation/src/statement.rs`). Every encoding on the way is injective at a fixed width
-(`digestBytes` and `claimBytes`, 32 bytes; `E.toBytes`, 16). So two statements with the same digest
+(`digestBytes`, 32 bytes; `claimBytes`, 80; `E.toBytes`, 16). So two statements with the same digest
 are equal, or one of the Keccak-256 hashes on the way was given two different inputs with the
 same output: the pairs `collisionCandidates` lists (`statementDigest_binds`, and
 `digest_binds : StatementDigestBinds`). Nothing is assumed of the statements: the deferred
@@ -72,14 +72,17 @@ theorem eBytes_inj {x y : E} (h : E.toBytes x = E.toBytes y) : x = y := by
   | 1, _ => exact kBytes_inj h2
   | n + 2, hi => exact absurd hi (show ¬ (n + 2 < 2) by omega)
 
-/-- A claim's bytes are 32. -/
-theorem length_claimBytes (c : Claim) : (claimBytes c).length = 32 :=
-  digestBytes_length c
+/-- A claim's bytes are 80. -/
+theorem length_claimBytes (c : Claim) : (claimBytes c).length = 80 := by
+  rw [claimBytes, List.length_flatMap]
+  simp [length_eBytes]
 
 /-- **A list of claims' bytes determine it.** -/
 theorem claimListPreimage_inj {l l' : List Claim} (h : claimListPreimage l = claimListPreimage l') :
     l = l' :=
-  flatMap_inj (n := 32) (by decide) length_claimBytes (fun _ _ ↦ (digestBytes_injective ·)) h
+  flatMap_inj (n := 80) (by decide) length_claimBytes
+    (fun _ _ h ↦ Vector.toList_inj.mp (flatMap_inj (n := 16) (by decide) length_eBytes
+      (fun _ _ ↦ eBytes_inj) h)) h
 
 /-- Two deferred claims with the same words are equal. -/
 theorem toWords_inj {c c' : BytecodeClaim} (h : c.toWords = c'.toWords) : c = c' := by

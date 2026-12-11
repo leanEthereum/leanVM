@@ -384,8 +384,7 @@ theorem regionsR_region (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) :
 
 /-- **`main`'s witness**, off the regions' tables (`regionsR`, at most `Rg`), its children of
 the walks `outs`: linear in its children, their claims and its raw
-checks (`main`'s words `2` and `5`), each check's split (`splitXmssOne_le`,
-`splitSphincsOne_le`). -/
+checks (`main`'s words `2` and `5`), each check's signature (`sigsXmss_le`, `sigsSphincs_le`). -/
 theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {Rg : ℕ}
     (outs : List (List UInt8)) (ho : outs.length ≤ 2 ^ 34)
@@ -404,9 +403,9 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (gLogR d dl₀ (mw T d L 2)) 1 (by omega)
   have := rawSphincs_le h hT L (length_l3ArgsR (d := d) T L)
     (gLogR d dl₀ (mw T d L 5)) 1 (by omega)
-  have := splitXmssOne_le _ (rawXmssR_cells (d := d) T L (l2ArgsR T d L)
+  have := sigsXmss_le _ (rawXmssR_cells (d := d) T L (l2ArgsR T d L)
     (gLogR d dl₀ (mw T d L 2)) 1)
-  have := splitSphincsOne_le _ (rawSphincsR_cells (d := d) T L (l3ArgsR T d L)
+  have := sigsSphincs_le _ (rawSphincsR_cells (d := d) T L (l3ArgsR T d L)
     (gLogR d dl₀ (mw T d L 5)) 1)
   have := daOpt_le h hT L
   have := mwList_le (h L) hT.main [val% «main» "meta[2]", val% «main» "lx_slots_g",

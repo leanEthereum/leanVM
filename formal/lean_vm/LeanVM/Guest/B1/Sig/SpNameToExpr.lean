@@ -65,51 +65,50 @@ instance : Coded SphName where
   code
     | .signer => 0
     | .bb => 1
-    | .sk j => 2 + j
     | .c i => 4 + i
-    | .hx j => 12 + j
-    | .win j => 17 + j
-    | .rcw j k => 22 + 3 * j + k
-    | .rand j => 37 + j
-    | .rcr j k => 40 + 3 * j + k
-    | .rbyte j => 46 + j
-    | .d1 => 48
-    | .d j => 49 + j
-    | .g j => 51 + j
-    | .tree0 => 54
-    | .top => 55
-    | .key l => 56 + l
-    | .tf => 59
-    | .tr => 60
-    | .t l => 61 + l
-    | .ep l => 64 + l
-    | .fw i => 67 + i
-    | .rcf i k => 99 + 3 * i + k
-    | .roots k => 195 + k
-    | .re j => 215 + j
-    | .fsec ch j => 217 + 2 * ch + j
-    | .fsib ch k => 249 + 20 * ch + k
-    | .fq ch k => 569 + 8 * ch + k
-    | .fcur ch k => 697 + 24 * ch + k
-    | .acc q s => 1081 + 40 * q + s
-    | .fk j => 1161 + j
-    | .fx j => 1193 + j
-    | .signed l j => 1225 + 2 * l + j
-    | .sib l k => 1231 + 40 * l + k
-    | .cur l k => 1351 + 40 * l + k
-    | .leaf l j => 1471 + 2 * l + j
-    | .qt k => 1477 + k
-    | .pa z => 1493 + z
-    | .junk => 1496
-    | .kn j => 1497 + j
-    | .tmp k => 1501 + k
+    | .hx j => 22 + j
+    | .win j => 27 + j
+    | .rcw j k => 32 + 3 * j + k
+    | .rand j => 47 + j
+    | .rcr j k => 50 + 3 * j + k
+    | .rbyte j => 56 + j
+    | .d1 => 58
+    | .d j => 59 + j
+    | .g j => 61 + j
+    | .tree0 => 64
+    | .top => 65
+    | .key l => 66 + l
+    | .tf => 69
+    | .tr => 70
+    | .t l => 71 + l
+    | .ep l => 74 + l
+    | .fw i => 77 + i
+    | .rcf i k => 109 + 3 * i + k
+    | .roots k => 205 + k
+    | .re j => 225 + j
+    | .fsec ch j => 227 + 2 * ch + j
+    | .fsib ch k => 259 + 20 * ch + k
+    | .fq ch k => 579 + 8 * ch + k
+    | .fcur ch k => 707 + 24 * ch + k
+    | .acc q s => 1091 + 40 * q + s
+    | .fk j => 1171 + j
+    | .fx j => 1203 + j
+    | .signed l j => 1235 + 2 * l + j
+    | .sib l k => 1241 + 40 * l + k
+    | .cur l k => 1361 + 40 * l + k
+    | .leaf l j => 1481 + 2 * l + j
+    | .qt k => 1487 + k
+    | .pa z => 1503 + z
+    | .junk => 1506
+    | .kn j => 1507 + j
+    | .tmp k => 1511 + k
 
 /-- The names `verify_lean_sphincs`'s check starts from (`SphincsLinks.sphPre`): the claim's
 pointer, the window table, the index's pieces, the top windows' parts, each FORS tree's `fq` cells,
-the top layer's `qt` cells. -/
+the top layer's `qt` cells, the claim's hinted `c[12]`. -/
 def spPreNames : List SphName :=
   [.signer, .bb] ++ (List.range 5).map .hx ++ (List.range 3).map .g ++
-    ((List.range 16).flatMap fun ch => (List.range 6).map (.fq ch)) ++ (List.range 14).map .qt
+    ((List.range 16).flatMap fun ch => (List.range 6).map (.fq ch)) ++ (List.range 14).map .qt ++ [.c 12]
 
 end
 

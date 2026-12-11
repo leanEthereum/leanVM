@@ -97,6 +97,19 @@ theorem siteWordsR_eq (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array
   | 0, _ => rfl
   | n + 1, j => by rw [siteWordsR, List.length_cons, length_siteWordsR d L fo a n (j + 1)]
 
+/-- Cells with `x` added to the third: a claim's `c 2 + c 15` (`Fast.spCsA`, `Fast.xCsA`). -/
+def addThird : List E → E → List E
+  | c₀ :: c₁ :: c₂ :: cs, x => c₀ :: c₁ :: (c₂ + x) :: cs
+  | cs, _ => cs
+
+@[simp] theorem length_addThird : ∀ (cs : List E) (x : E), (addThird cs x).length = cs.length
+  | _ :: _ :: _ :: _, _ => rfl
+  | [], _ | [_], _ | [_, _], _ => rfl
+
+theorem addThird_map_range (w : ℕ → E) (x : E) :
+    addThird ((List.range 8).map w) x = (List.range 8).map fun i ↦ if i = 2 then w 2 + x else w i :=
+  rfl
+
 /-- The word of entry `j` of `main_loop3`'s owner table, off its frame `fo` (`Fast.spWordA`). -/
 def swR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (j : ℕ) : E :=
   fwR d L fo (siteAt T.sphincsFrame j)
@@ -304,10 +317,10 @@ theorem length_sphincsBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo 
   decide
 
 /-- **A raw leanSPHINCS check, off `main_loop3`'s frame `fo`** (`Fast.spCsA`, `Fast.spSigOfA`):
-the claim's cells and the signature, its bytes at their length. -/
+the claim's cells, the third `c 2 + c 15`, and the signature, its bytes at their length. -/
 def sphincsCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     List E × Sphincs.Signature :=
-  (siteWordsR d L fo T.sphincsFrame 8 0,
+  (addThird (siteWordsR d L fo T.sphincsFrame 8 0) (swR T d L fo 440),
     ⟨⟨(sphincsBytesR T d L fo).toArray, by rw [List.size_toArray, length_sphincsBytesR]⟩⟩)
 
 /-! ## The reader is the frame map's -/
@@ -461,11 +474,13 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
   unfold sphincsCheckR
   rw [Prod.mk.injEq]
   refine ⟨?_, ?_⟩
-  · rw [siteWordsR_eq, ← List.range_eq_range']
+  · rw [siteWordsR_eq, ← List.range_eq_range', addThird_map_range]
     unfold spCsA
     refine List.map_congr_left fun j hj ↦ ?_
     have hj := List.mem_range.1 hj
-    exact hw j (by unfold spWordsSize; omega)
+    split
+    · exact congrArg₂ (· + ·) (hw 2 (by decide)) (hw 440 (by decide))
+    · exact hw j (by unfold spWordsSize; omega)
   · have hb : sphincsBytesR cellTabs d L fo = spSigBytesA spTabs σ τ := by
       unfold sphincsBytesR spSigBytesA spRandBytesA
       rw [forsOnto_eq, layersOnto_eq, List.append_nil, Ram.Decoder.bytesOnto_cell,

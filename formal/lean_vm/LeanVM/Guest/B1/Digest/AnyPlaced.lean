@@ -108,22 +108,23 @@ theorem anyAt_of (hlow : LowDef 23 rd) {n c0 eP rg L : ℕ} {o : ℕ → ℕ} {c
       (B0 := 0) (o := o) (cells := cells) (base := base) (by decide) (by omega) (by omega)
       (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hL.le hmem (fun j _ hj => by
         have := hrec j (by omega)
-        rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (32 * j), ← Nat.zero_add (claimBig * j)] at this)
+        rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this)
     rwa [pow_zero, mul_one] at this
   · have e1 : gen ^ c0 * (gen ^ a) ^ keccakState = gen ^ (c0 + keccakState * a) := by
       rw [← pow_mul, ← pow_add, Nat.mul_comm a]
     have e2 : base * (gen ^ a) ^ claimBig = base * gen ^ (claimBig * a) := by rw [← pow_mul, Nat.mul_comm a]
     have := anyCall_of child_claim_list_any_loop1_iff (by decide) (by decide) hlow (M := b)
-      (c0 := c0 + keccakState * a) (I0 := claimBig * a) (B0 := 32 * a) (o := o) (cells := cells) (base := base)
-      (by simp only [claimCells, claimBig, rate]; ring) (by omega) (by omega)
+      (c0 := c0 + keccakState * a) (I0 := claimBig * a) (B0 := bigBlocks * a) (o := o) (cells := cells) (base := base)
+      (by simp only [claimCells, claimBig, rate, bigBlocks]; ring) (by omega) (by omega)
       (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hL.le hmem (fun j _ hj => by
         have := hrec (a + j) (by omega)
         rwa [recBlocks_add, recClaims_add, Nat.mul_add keccakState a j, ← Nat.add_assoc] at this)
     rw [pow_zero] at this
     rwa [e1, e2]
   · rw [pow_chain, pow_marks]
-    have hat := childLastAt_honest (k := r) (S := claimBig * a + claimGroup * b) (B := 32 * a + 4 * b) hlow
-      (by simp only [claimCells, claimBig, claimGroup, rate]; ring)
+    have hat := childLastAt_honest (k := r) (S := claimBig * a + claimGroup * b)
+      (B := bigBlocks * a + groupBlocks * b) hlow
+      (by simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring)
       (by have := hrec (a + b) le_rfl; rwa [recBlocks_add, recClaims_add] at this) hmem (by omega)
       (by rw [hl, hn']) hL.le hd
     obtain ⟨init, hst, hlo, hcl, hcm, hch⟩ := hat
@@ -241,7 +242,7 @@ theorem an_kidsDTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layou
       (hx _ (by omega)) hL.le
       (fun rd h => ⟨fun j _ hj => by
         have := (hmK rd h).1 j (by omega)
-        rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (32 * j), ← Nat.zero_add (claimBig * j)] at this,
+        rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this,
         (hmK rd h).2⟩)
       (fun i hi => hRb i (by rw [hfr]; simp only [keccakState] at hi ⊢; omega)) (fun j hj => hRl _ (hR2 j hj))
       (fun j hj c hc => hRl _ (hR3 j hj c hc))
@@ -254,8 +255,9 @@ theorem an_kidsDTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layou
       (fun i hi => by rw [Nat.add_assoc]; exact hRb _ (by rw [hfr]; simp only [keccakState] at hi ⊢; omega))
       (fun j hj => hRl _ (hR2 j hj)) (fun j hj c hc => hRl _ (hR3 j hj c hc))
   · exact ccl_completeAtBP fs cert (k := r) (stP := c0 + keccakState * (a + b)) (N := n)
-      (S := claimBig * a + claimGroup * b) (B := 32 * a + 4 * b) hr17
-      (by simp only [claimCells, claimBig, claimGroup, rate]; ring) (by omega) (by rw [hl, hn']) hL.le
+      (S := claimBig * a + claimGroup * b) (B := bigBlocks * a + groupBlocks * b) hr17
+      (by simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring) (by omega)
+      (by rw [hl, hn']) hL.le
       (fun rd h => ⟨by have := (hmK rd h).1 (a + b) le_rfl; rwa [recBlocks_add, recClaims_add] at this,
         (hmK rd h).2⟩)
       (fun i hi => by rw [Nat.add_assoc]; exact hRb _ (by rw [hfr]; simp only [keccakState] at hi ⊢; omega))

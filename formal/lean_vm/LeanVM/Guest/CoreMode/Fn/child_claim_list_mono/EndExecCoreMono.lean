@@ -38,8 +38,8 @@ namespace LeanVM.Guest.EndExec
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.CoreMode (CFun CRes mlK mlSub GlF setG setG_eq ownG ownG_setG prodW vw capE rep_of
   rep_const idxC baseC valW_baseC claimStride)
-open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmEnt cmGap cmLoops)
-open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlEnt mlGap mlShape)
+open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmEnt cmGap cmStride cmLoops)
+open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlEnt mlGap mlStride mlShape)
 open LeanVM.Guest.Value (gen_pow_eq_ofK gen_pow_inj)
 open LeanVM.Guest.B1.Digest
 open LeanVM.Protocol.Verifier (gen)
@@ -60,9 +60,9 @@ theorem cmK_spec {fn : Fn} {p : ℕ × ℕ × ℕ × ℕ × List ℕ} (h : CoreM
     (fn.id, p) ∈ cmLoops := by
   simpa only [CoreMode.FnReg.cmLoops, List.append_nil] using CoreMode.lookup_memL h
 
-theorem prodW_gaps (w : ℕ → E) (g0 : ℕ) : ∀ n : ℕ,
-    prodW w ((List.range n).map fun i ↦ (g0 + 7 * i, claimStride)) =
-      ((List.range n).map fun i ↦ w (g0 + 7 * i) ^ claimCells).prod
+theorem prodW_gaps (w : ℕ → E) (g0 s : ℕ) : ∀ n : ℕ,
+    prodW w ((List.range n).map fun i ↦ (g0 + s * i, claimStride)) =
+      ((List.range n).map fun i ↦ w (g0 + s * i) ^ claimCells).prod
   | 0 => by simp [prodW]
   | n + 1 => by
     have happ : ∀ (a b : List (ℕ × ℕ)), prodW w (a ++ b) = prodW w a * prodW w b := by
@@ -70,17 +70,17 @@ theorem prodW_gaps (w : ℕ → E) (g0 : ℕ) : ∀ n : ℕ,
       induction a with
       | nil => simp [prodW]
       | cons x l ih => simp only [List.cons_append, prodW, ih, mul_assoc]
-    rw [List.range_succ, List.map_append, happ, prodW_gaps w g0 n, List.map_append, List.prod_append]
+    rw [List.range_succ, List.map_append, happ, prodW_gaps w g0 s n, List.map_append, List.prod_append]
     simp [prodW, claimCells, claimStride]
 
-/-- **A gap walk's read is a cell of its run**: claim `jj < k`'s cell `d` at `[e] · Π_{i ≤ jj} [g0 + 7i]^C · g^(C jj + d)`
-is the run's cell `j` from the ghost `M2`, `j` below the bound `L`. -/
-theorem gapSub {w : ℕ → E} {e g0 k L : ℕ} {M2 : E} {hi : CoreMode.CIdx} (hg : w CoreMode.GB = M2)
+/-- **A gap walk's read is a cell of its run**: claim `jj < k`'s cell `d` at
+`[e] · Π_{i ≤ jj} [g0 + s·i]^C · g^(C jj + d)` is the run's cell `j` from the ghost `M2`, `j` below the bound `L`. -/
+theorem gapSub {w : ℕ → E} {e g0 s k L : ℕ} {M2 : E} {hi : CoreMode.CIdx} (hg : w CoreMode.GB = M2)
     (hhi : CoreMode.rep ((idxC hi).valW w) = some L)
-    (hrd : ∀ jj < k, ∃ o < L, w e * ((List.range (jj + 1)).map fun i => w (g0 + 7 * i) ^ claimCells).prod *
+    (hrd : ∀ jj < k, ∃ o < L, w e * ((List.range (jj + 1)).map fun i => w (g0 + s * i) ^ claimCells).prod *
       gen ^ (claimCells * jj) = M2 * gen ^ (claimCells * o))
     {c : CoreMode.CCell} (hjj : c.off / claimStride < k)
-    (hcb : c.bases = (e, 1) :: (List.range (c.off / claimStride + 1)).map fun i ↦ (g0 + 7 * i, claimStride)) :
+    (hcb : c.bases = (e, 1) :: (List.range (c.off / claimStride + 1)).map fun i ↦ (g0 + s * i, claimStride)) :
     CoreMode.RunSet w ⟨[(CoreMode.GB, 1)], c.off % claimStride⟩ claimStride (idxC (.num 0)) (idxC hi)
       (c.addrW w) := by
   obtain ⟨o, hoL, ho⟩ := hrd (c.off / claimStride) hjj
@@ -92,8 +92,8 @@ theorem gapSub {w : ℕ → E} {e g0 k L : ℕ} {M2 : E} {hi : CoreMode.CIdx} (h
     rw [← pow_add]; exact congrArg _ (Nat.div_add_mod c.off claimStride).symm
   rw [← gen_pow_eq_ofK, ← gen_pow_eq_ofK, ← gen_pow_eq_ofK]
   refine congrArg (fun x : E ↦ x.limb 0) ?_
-  calc w e * ((List.range (c.off / claimStride + 1)).map fun i ↦ w (g0 + 7 * i) ^ claimCells).prod * gen ^ c.off
-      = w e * ((List.range (c.off / claimStride + 1)).map fun i ↦ w (g0 + 7 * i) ^ claimCells).prod *
+  calc w e * ((List.range (c.off / claimStride + 1)).map fun i ↦ w (g0 + s * i) ^ claimCells).prod * gen ^ c.off
+      = w e * ((List.range (c.off / claimStride + 1)).map fun i ↦ w (g0 + s * i) ^ claimCells).prod *
           gen ^ (claimCells * (c.off / claimStride)) * gen ^ (c.off % claimStride) := by rw [hx]; ring
     _ = M2 * gen ^ (claimCells * o) * gen ^ (c.off % claimStride) := by rw [ho]
     _ = _ := by simp only [claimStride, claimCells]; ring
@@ -113,7 +113,7 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
       x.Holds (setG σ [refMem r.img (a + 2), refMem r.img (a + 5), ofK (Parameters.g ^ a)]) := by
   have hm := cmK_spec hk
   rw [Program.id_of_find? hf] at hm
-  obtain ⟨G, rfl, hG⟩ : ∃ G, p = (G, cmEnt, cmGap, 7, [2, 5]) ∧
+  obtain ⟨G, rfl, hG⟩ : ∃ G, p = (G, cmEnt, cmGap, cmStride, [2, 5]) ∧
       ((f, G) = (fn_idx% «child_claim_list_mono_loop0», guest_const% CLAIM_BIG) ∨
         (f, G) = (fn_idx% «child_claim_list_mono_loop1», guest_const% CLAIM_GROUP)) := by
     simp only [cmLoops, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
@@ -133,16 +133,17 @@ theorem cm_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     simp only [idxC, valW_baseC]
     rw [hg1, hm5, gen_pow_eq_ofK]
     exact rep_of hcap
-  have hb : ∀ i < G, cmGap + 7 * i < CoreMode.GB := fun i hi ↦ by
-    have : cmGap + 7 * 135 < CoreMode.GB := by decide
+  have hb : ∀ i < G, cmGap + cmStride * i < CoreMode.GB := fun i hi ↦ by
+    have : cmGap + cmStride * 135 < CoreMode.GB := by decide
+    have := Nat.mul_le_mul_left cmStride (show i ≤ 135 by omega)
     omega
   have hrdw : ∀ jj < G, ∃ o < L, vw (setG σ gs) cmEnt * ((List.range (jj + 1)).map fun i =>
-      vw (setG σ gs) (cmGap + 7 * i) ^ claimCells).prod * gen ^ (claimCells * jj) =
+      vw (setG σ gs) (cmGap + cmStride * i) ^ claimCells).prod * gen ^ (claimCells * jj) =
         refMem r.img (aP + 2) * gen ^ (claimCells * o) := fun jj hjj ↦ by
     obtain ⟨o, ho, he⟩ := hrd jj hjj
     refine ⟨o, ho, ?_⟩
-    have hp : ((List.range (jj + 1)).map fun i => vw (setG σ gs) (cmGap + 7 * i) ^ claimCells) =
-        (List.range (jj + 1)).map fun i => σ (.n (cmGap + 7 * i)) ^ claimCells :=
+    have hp : ((List.range (jj + 1)).map fun i => vw (setG σ gs) (cmGap + cmStride * i) ^ claimCells) =
+        (List.range (jj + 1)).map fun i => σ (.n (cmGap + cmStride * i)) ^ claimCells :=
       List.map_congr_left fun i hi ↦ by rw [hσ' _ (hb i (by have := List.mem_range.mp hi; omega))]
     rw [hσ' _ (by decide), hp]
     exact he
@@ -185,16 +186,17 @@ theorem ml_inst {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     simp only [idxC, valW_baseC]
     rw [hσ' _ (by decide), hlim3, gen_pow_eq_ofK]
     exact rep_of hcap
-  have hb : ∀ i < k, mlGap + 7 * i < CoreMode.GB := fun i hi ↦ by
-    have : mlGap + 7 * 16 < CoreMode.GB := by decide
+  have hb : ∀ i < k, mlGap + mlStride * i < CoreMode.GB := fun i hi ↦ by
+    have : mlGap + mlStride * 16 < CoreMode.GB := by decide
+    have := Nat.mul_le_mul_left mlStride (show i ≤ 16 by omega)
     omega
   have hrdw : ∀ jj < k, ∃ o < L, vw (setG σ gs) mlEnt * ((List.range (jj + 1)).map fun i =>
-      vw (setG σ gs) (mlGap + 7 * i) ^ claimCells).prod * gen ^ (claimCells * jj) =
+      vw (setG σ gs) (mlGap + mlStride * i) ^ claimCells).prod * gen ^ (claimCells * jj) =
         refMem r.img (aP + 2) * gen ^ (claimCells * o) := fun jj hjj ↦ by
     obtain ⟨o, ho, he⟩ := hrd jj hjj
     refine ⟨o, ho, ?_⟩
-    have hp : ((List.range (jj + 1)).map fun i => vw (setG σ gs) (mlGap + 7 * i) ^ claimCells) =
-        (List.range (jj + 1)).map fun i => σ (.n (mlGap + 7 * i)) ^ claimCells :=
+    have hp : ((List.range (jj + 1)).map fun i => vw (setG σ gs) (mlGap + mlStride * i) ^ claimCells) =
+        (List.range (jj + 1)).map fun i => σ (.n (mlGap + mlStride * i)) ^ claimCells :=
       List.map_congr_left fun i hi ↦ by rw [hσ' _ (hb i (by have := List.mem_range.mp hi; omega))]
     rw [hσ' _ (by decide), hp]
     exact he
@@ -214,7 +216,7 @@ theorem cmGlF {r : Ref} {Cf : CFun} {fp a : ℕ} {σ : Val} {p : ℕ × ℕ × �
     GlF r.img Cf.gl fp (Cf.fn.params.map (setG σ [refMem r.img (a + 2), refMem r.img (a + 5),
       ofK (Parameters.g ^ a)]) ++ ownG Cf.H.sig (setG σ [refMem r.img (a + 2), refMem r.img (a + 5),
       ofK (Parameters.g ^ a)])) := by
-  obtain ⟨m, rfl⟩ : ∃ m, p = (m, cmEnt, cmGap, 7, [2, 5]) := by
+  obtain ⟨m, rfl⟩ : ∃ m, p = (m, cmEnt, cmGap, cmStride, [2, 5]) := by
     have hm := cmK_spec hk
     simp only [cmLoops, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
     rcases hm with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> exact ⟨_, rfl⟩

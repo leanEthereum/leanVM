@@ -258,6 +258,9 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
 /// A table's point, and its columns' evaluations there.
 pub type TableEvaluations = (Vec<E>, Vec<E>);
 
+// A round whose challenge is a KECCAK point coordinate adds one degree, the middle states' pin: it grinds as a round.
+const _: () = assert!(grinding_bits(3 + 1) == grinding_bits(3));
+
 pub fn table_sumcheck(
     tables: &[Table],
     table_log_heights: &[usize],

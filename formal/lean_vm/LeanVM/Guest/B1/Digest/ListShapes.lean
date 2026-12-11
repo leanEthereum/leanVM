@@ -74,7 +74,7 @@ def chCalls (n : ℕ) (_ : Val) : List Call :=
       .n (val% «claim_list_chain» "entries_ptr"), .n (val% «claim_list_chain» "chain")], [], decide (bigsOf n ≠ 0)⟩,
     ⟨fn_idx% «claim_list_chain_loop1», [.n (val% «claim_list_chain» "s5#2"), .n (val% «claim_list_chain» "groups"),
       .n (val% «claim_list_chain» "mid_entries"), .n (val% «claim_list_chain» "mid")], [], decide (groupsOf n ≠ 0)⟩,
-    ⟨fn_idx% «claim_list_tail», [.n (val% «claim_list_chain» "s6#7"), .n (val% «claim_list_chain» "s6#14"),
+    ⟨fn_idx% «claim_list_tail», [.n (val% «claim_list_chain» "s6#7"), .n (val% «claim_list_chain» "s6#17"),
       .n (val% «claim_list_chain» "rest")], [.n (val% «claim_list_chain» "d0"), .n (val% «claim_list_chain» "d1")],
       true⟩]
 

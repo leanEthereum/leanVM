@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Digest.MonoLoop
 public import LeanVM.Guest.B1.Digest.MonoLastPlaced
 public import LeanVM.Guest.B1.Digest.LoopAtP
+public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono.Data
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.Digest.Loops
 import LeanVM.Guest.B1.Digest.ChainKids
@@ -39,6 +40,7 @@ open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protoco
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL spliceS)
+open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmGap cmStride)
 
 @[expose] public section
 
@@ -95,8 +97,8 @@ def mlpLoads (G : ℕ) : List (Tm MlName × ℕ) :=
     [(mlRec, monoRec + keccakState), (mlRec, monoRec + keccakState + 1)] ++
     (List.range keccakState).map (fun c => (mlRec, c)) ++ (List.range keccakState).map (fun c => (mlRec, monoRec + c))
 
-/-- A frame loop's gap hints: claim `j`'s at value `13 + 7 j`. -/
-def mlpGapPos (G : ℕ) : List (ℕ × MlName) := (List.range G).map fun j => (13 + 7 * j, .gap j)
+/-- A frame loop's gap hints: claim `j`'s at value `cmGap + cmStride j`. -/
+def mlpGapPos (G : ℕ) : List (ℕ × MlName) := (List.range G).map fun j => (cmGap + cmStride * j, .gap j)
 
 /-- The checks of a frame loop's core function `fn` (`G` claims a frame) against its map `m`: a `mul_range`
 helper of unplaced atoms, its loads `mlpLoads G`, its hints the gaps at `mlpGapPos G`. -/
@@ -241,7 +243,7 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
     · rw [blockPops, hpop, spliceS_gaps, gapPops, mlpGapPos, List.map_map]
       refine List.map_congr_left fun i hi => ?_
       rw [List.mem_range] at hi
-      have := hpos (13 + 7 * i, .gap i) (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
+      have := hpos (cmGap + cmStride * i, .gap i) (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩)
       simp only [Function.comp_apply, this, hg, gapsW_getD hi]
   have h := loopA_completeAtBP fs cert hfind hshape hA hU (κ := κ) (Lin := Lin) (N := gen ^ M)
     (rest := [gen ^ c, base]) (m := M) rfl (by omega) hblk 0 hkM

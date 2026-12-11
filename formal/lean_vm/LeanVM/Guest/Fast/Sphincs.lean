@@ -20,7 +20,8 @@ owners are two tables (`SpTabs`), entry `j` owning the name `spWordName j`, `slW
   `fsib ch 0..19` (`43 + 20 ch`), each layer's siblings `sib l k` (`363 + 10 l + k`), and the names
   layer `l`'s call's words read (`spLayerArgs`, `spLayerRetNames`, `spNameIdx`): the index's pieces
   `hx 0..4` (`419` to `423`), `g 0..2` (`424` to `426`), `signed l j` (`427 + 2 l + j`), `bb` (`433`),
-  `leaf l j` (`434 + 2 l + j`);
+  `leaf l j` (`434 + 2 l + j`), then the claim's hinted `c 15` (`440`), which the claim's third cell
+  adds to `c 2`;
 * `layer`, `sp_layer`'s: the digits `dig 0..35` (`0` to `35`), the counter's bytes `ctr 0..3`
   (`36` to `39`), the grid's edge `lane` (`40`) and hinted cells `st 1..40` (`41` to `80`), the
   grid's terms read through them (`slSt`, `slNameA`), and the hinted start's two cells
@@ -53,7 +54,7 @@ def spFsibIdx (ch k : ℕ) : ℕ := 43 + 20 * ch + k
 /-- The entry of layer `l`'s sibling cell `k`. -/
 def spSibIdx (l k : ℕ) : ℕ := 363 + 10 * l + k
 /-- The number of `words`' entries. -/
-def spWordsSize : ℕ := 440
+def spWordsSize : ℕ := 441
 
 /-- The name of `words`' entry `j`. -/
 def spWordName (j : ℕ) : Option SphName :=
@@ -67,6 +68,7 @@ def spWordName (j : ℕ) : Option SphName :=
   else if j < 433 then some (.signed ((j - 427) / 2) ((j - 427) % 2))
   else if j < 434 then some .bb
   else if j < 440 then some (.leaf ((j - 434) / 2) ((j - 434) % 2))
+  else if j = 440 then some (.c 15)
   else none
 
 /-- The entry of chain `i`'s start cell `u` in arm `v`. -/
@@ -149,8 +151,9 @@ def spWordA (T : SpTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
 /-- The word at the value `T.layer[j]`, off a layer's frame `τ`. -/
 def slWordA (T : SpTabs) (τ : Val) (j : ℕ) : E := τ (.n (T.layer.getD j 0))
 
-/-- The claim's eight cells. -/
-def spCsA (T : SpTabs) (σ : Val) : List E := (List.range 8).map (spWordA T σ)
+/-- The claim's eight cells, the third `c 2 + c 15`. -/
+def spCsA (T : SpTabs) (σ : Val) : List E :=
+  (List.range 8).map fun i => if i = 2 then spWordA T σ 2 + spWordA T σ 440 else spWordA T σ i
 
 /-- The word of a name of `main_loop3`'s the table holds, off its frame (`0` for another). -/
 def spNameA (T : SpTabs) (σ : Val) (x : SphName) : E :=
@@ -258,8 +261,11 @@ theorem spLogA_eq {j : ℕ} (hj : j < spWordsSize) {x : SphName} (hx : spWordNam
 theorem spCsA_eq : spCsA T σ = spCs (m.rho σ) := by
   unfold spCsA spCs
   refine List.map_congr_left fun i hi => ?_
-  have hi : i < 8 := List.mem_range.mp hi
-  exact spWordA_eq hd hT σ (by unfold spWordsSize; omega) (by simp [spWordName, hi])
+  have hw : ∀ j < 8, spWordA T σ j = m.rho σ (.c j) := fun j hj =>
+    spWordA_eq hd hT σ (by unfold spWordsSize; omega) (by simp [spWordName, hj])
+  split
+  · rw [hw 2 (by omega), spWordA_eq hd hT σ (j := 440) (x := .c 15) (by decide) (by simp [spWordName])]
+  · exact hw i (List.mem_range.mp hi)
 
 /-- A name the table holds is read at its entry. -/
 theorem spNameA_eq {x : SphName} (hx : (spNameIdx x).isSome) : spNameA T σ x = m.rho σ x := by

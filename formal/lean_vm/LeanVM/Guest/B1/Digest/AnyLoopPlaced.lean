@@ -191,7 +191,7 @@ theorem anyLoop0_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {�
     {c0 eP rg L N M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hM : M < 2 ^ 34) (hk0 : 0 < M) (hN : claimBig * M ≤ N) (hx : claimCells * (claimBig * M) ≤ cells.length)
     (hL : L ≤ 2 ^ κ)
-    (hmem : ∀ rd, MemL rd Lin → LoopRecs rd claimBig 32 c0 0 0 0 M cells ∧
+    (hmem : ∀ rd, MemL rd Lin → LoopRecs rd claimBig bigBlocks c0 0 0 0 M cells ∧
       ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
     (hRc : ∀ i < keccakState * (M + 1), RegionL Lin (c0 + i))
     (hR2 : ∀ j < N, RegionL Lin (rg + o j))
@@ -218,7 +218,7 @@ theorem anyLoop1_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {�
     {c0 eP rg L N a M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hM : M < 2 ^ 34) (hk0 : 0 < M) (hN : claimBig * a + claimGroup * M ≤ N)
     (hx : claimCells * (claimBig * a + claimGroup * M) ≤ cells.length) (hL : L ≤ 2 ^ κ)
-    (hmem : ∀ rd, MemL rd Lin → LoopRecs rd claimGroup 4 c0 (claimBig * a) (32 * a) 0 M cells ∧
+    (hmem : ∀ rd, MemL rd Lin → LoopRecs rd claimGroup groupBlocks c0 (claimBig * a) (bigBlocks * a) 0 M cells ∧
       ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
     (hRc : ∀ i < keccakState * (M + 1), RegionL Lin (c0 + i))
     (hR2 : ∀ j < N, RegionL Lin (rg + o j))
@@ -230,7 +230,8 @@ theorem anyLoop1_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {�
   anyLoop_completeAtBP fs cert (coreProgram_find?_nth (j := idx% «child_claim_list_any_loop1»)
       (f := fn% «child_claim_list_any_loop1») (by kernel_rfl))
     anyLoop1_ok.1 anyLoop1_ok.2.1 anyLoop1_ok.2.2.1 (by decide) ca_linked1 anyLoop1_ok.2.2.2
-    child_claim_list_any_loop1_iff (by decide) (by decide) (by simp only [claimCells, claimBig, rate]; ring) hM hk0
+    child_claim_list_any_loop1_iff (by decide) (by decide)
+    (by simp only [claimCells, claimBig, rate, bigBlocks]; ring) hM hk0
     hN hx hL hmem hRc hR2 hR3
 
 end

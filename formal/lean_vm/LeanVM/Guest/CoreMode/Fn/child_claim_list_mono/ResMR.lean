@@ -43,8 +43,8 @@ open LeanVM.Prover.Exec
 open LeanVM.Guest.Value (gen_pow_inj)
 open LeanVM.Guest.B1 (loadHolds_unique loadHolds_mul_gen_pow word_two_pow)
 open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmEnt cmGap)
-open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlEnt mlGap)
+open LeanVM.Guest.CoreMode.Own.child_claim_list_mono (cmEnt cmGap cmStride)
+open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlEnt mlGap mlStride)
 open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
@@ -55,7 +55,7 @@ theorem entW_prod (ent0 : E) (gaps : List E) : ∀ n,
   | 0 => by simp [entW]
   | n + 1 => by
     rw [entW, entW_prod ent0 gaps n, List.range_succ, List.map_append, List.prod_append]
-    simp [claimCells, pow_two, mul_assoc]
+    simp [claimCells, mul_assoc]
 
 /-- **A walk's reads below its end**: `k` claims from the slot `region · g^O` and the entry
 `entries · g^(CLAIM_CELLS O)` end at `region · g^P`, `P + k` below the order of `g`, `region ≠ 0`; claim `jj`
@@ -77,18 +77,18 @@ theorem walk_reads {rd : Reader} (hm : MemOk rd) {k O : ℕ} {cov0 ent0 mark reg
   exact hent jj hjj
 
 /-- **A frame loop's reads at an honest instance**, its body linked to `mlpRef` by `m`: claim `jj`'s entry
-`[cmEnt] · Π_{i ≤ jj} [cmGap + 7i]^CLAIM_CELLS · g^(CLAIM_CELLS jj)` lies `CLAIM_CELLS o` cells into the caller's
-table, `o < L`, the exponent of the caller's `limit`. -/
+`[cmEnt] · Π_{i ≤ jj} [cmGap + cmStride·i]^CLAIM_CELLS · g^(CLAIM_CELLS jj)` lies `CLAIM_CELLS o` cells into the
+caller's table, `o < L`, the exponent of the caller's `limit`. -/
 theorem cm_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {f : FnId} {σ : Val} {bufs : List ℕ}
     {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hfl : f ∈ monoLoops) {m : Map MlName} {G nb : ℕ} {cG cE : E} (hcG : cG = gen ^ G)
     (hG : 0 < G) (hGb : G ≤ 256)
     (hlink : m.checkC fn (mlpRef G nb cG cE f fun rd => coreProgram.Rel rd f) = true)
-    (hpos : ownersAt m ((cmEnt, .ent0) :: (List.range G).map fun i => (cmGap + 7 * i, .gap i)) = true) :
+    (hpos : ownersAt m ((cmEnt, .ent0) :: (List.range G).map fun i => (cmGap + cmStride * i, .gap i)) = true) :
     ∃ aP L, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 5 < maxCells ∧ refMem r.img (aP + 5) = gen ^ L ∧
       L < 2 ^ 33 ∧ ∀ jj < G, ∃ o < L, σ (.n cmEnt) *
-        ((List.range (jj + 1)).map fun i => σ (.n (cmGap + 7 * i)) ^ claimCells).prod * gen ^ (claimCells * jj) =
+        ((List.range (jj + 1)).map fun i => σ (.n (cmGap + cmStride * i)) ^ claimCells).prod * gen ^ (claimCells * jj) =
           refMem r.img (aP + 2) * gen ^ (claimCells * o) := by
   obtain ⟨aP, L, n, q, ch, mk, ⟨hh2, ha5, hm5, hL⟩, hpar, hqn, hn, hrec⟩ :=
     (monoQ_all hO hr I hI f σ bufs kids ht fn hf).1 hfl
@@ -123,11 +123,11 @@ theorem cm_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   obtain ⟨o, ho, he⟩ := hrd jj hjj
   refine ⟨o, by omega, ?_⟩
   have h0 : ρ .ent0 = σ (.n cmEnt) := hown _ List.mem_cons_self
-  have hprod : ((List.range (jj + 1)).map fun i => σ (.n (cmGap + 7 * i)) ^ claimCells) =
+  have hprod : ((List.range (jj + 1)).map fun i => σ (.n (cmGap + cmStride * i)) ^ claimCells) =
       (List.range (jj + 1)).map fun i => (mlGaps ρ G).getD i 0 ^ claimCells := by
     refine List.map_congr_left fun i hi => ?_
     have hi' : i < G := by have := List.mem_range.mp hi; omega
-    have hg : ρ (.gap i) = σ (.n (cmGap + 7 * i)) :=
+    have hg : ρ (.gap i) = σ (.n (cmGap + cmStride * i)) :=
       hown _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi', rfl⟩))
     rw [← hg]
     simp [mlGaps, List.getD_eq_getElem?_getD, hi']
@@ -142,7 +142,7 @@ theorem cm_reads {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
       (f, G) = (fn_idx% «child_claim_list_mono_loop1», guest_const% CLAIM_GROUP)) :
     ∃ aP L, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 5 < maxCells ∧ refMem r.img (aP + 5) = gen ^ L ∧
       L < 2 ^ 33 ∧ 0 < G ∧ ∀ jj < G, ∃ o < L, σ (.n cmEnt) *
-        ((List.range (jj + 1)).map fun i => σ (.n (cmGap + 7 * i)) ^ claimCells).prod * gen ^ (claimCells * jj) =
+        ((List.range (jj + 1)).map fun i => σ (.n (cmGap + cmStride * i)) ^ claimCells).prod * gen ^ (claimCells * jj) =
           refMem r.img (aP + 2) * gen ^ (claimCells * o) := by
   rcases hG with h | h <;> simp only [Prod.mk.injEq] at h <;> obtain ⟨rfl, rfl⟩ := h
   · obtain rfl : fn = Fn.«child_claim_list_mono_loop0».core :=
@@ -160,7 +160,7 @@ theorem cm_reads {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
 gaps owning their names, its parameter `3` its `limit_g`. -/
 theorem ml_link : ∀ k, 1 ≤ k → k < 17 → ∃ (m : Map CmName) (fn : Fn),
     coreProgram.find? (mlNames.getD k 0) = some fn ∧ m.check fn (cmlRef k) = true ∧
-    ownersAt m ((mlEnt, .ent0) :: (List.range k).map fun i => (mlGap + 7 * i, .gap i)) = true ∧
+    ownersAt m ((mlEnt, .ent0) :: (List.range k).map fun i => (mlGap + mlStride * i, .gap i)) = true ∧
     fn.params.length = 4 ∧ fn.params[3]? = some (.n (valf% «child_claim_list_mono_last» "limit_g"))
   | 1, _, _ => ⟨cmlMap1, Fn.«child_claim_list_mono_last__L1».core,
       coreProgram_find?_at (j := idx% «child_claim_list_mono_last__L1») rfl, cml_linked1,
@@ -213,15 +213,15 @@ theorem ml_link : ∀ k, 1 ≤ k → k < 17 → ∃ (m : Map CmName) (fn : Fn),
   | 0, h, _ | _ + 17, _, h => by omega
 
 /-- **The last claims' reads at an honest instance**: claim `jj`'s entry
-`[mlEnt] · Π_{i ≤ jj} [mlGap + 7i]^CLAIM_CELLS · g^(CLAIM_CELLS jj)` lies `CLAIM_CELLS o` cells into the caller's
-table, `o < L`, `limit_g = g^L`. -/
+`[mlEnt] · Π_{i ≤ jj} [mlGap + mlStride·i]^CLAIM_CELLS · g^(CLAIM_CELLS jj)` lies `CLAIM_CELLS o` cells into the
+caller's table, `o < L`, `limit_g = g^L`. -/
 theorem ml_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
     (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ}
     {kids : List Tree} {k : ℕ} (hk1 : 1 ≤ k) (hk : k < 17)
     (ht : I.t = .node (mlNames.getD k 0) σ bufs kids) :
     ∃ aP L, I.hdr.2 = ofK (addressOfIndex aP) ∧ aP + 5 < maxCells ∧ refMem r.img (aP + 5) = gen ^ L ∧
       σ (.n (valf% «child_claim_list_mono_last» "limit_g")) = gen ^ L ∧ L < 2 ^ 33 ∧ ∀ jj < k, ∃ o < L,
-        σ (.n mlEnt) * ((List.range (jj + 1)).map fun i => σ (.n (mlGap + 7 * i)) ^ claimCells).prod *
+        σ (.n mlEnt) * ((List.range (jj + 1)).map fun i => σ (.n (mlGap + mlStride * i)) ^ claimCells).prod *
           gen ^ (claimCells * jj) = refMem r.img (aP + 2) * gen ^ (claimCells * o) := by
   obtain ⟨m, fn, hf, hlink, hpos, -, hp3⟩ := ml_link k hk1 hk
   have hmem : mlNames.getD k 0 ∈ mlNames := by
@@ -254,11 +254,11 @@ theorem ml_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   obtain ⟨o, ho, he⟩ := hrd jj hjj
   refine ⟨o, by omega, ?_⟩
   have h0 : ρ .ent0 = σ (.n mlEnt) := hown _ List.mem_cons_self
-  have hprod : ((List.range (jj + 1)).map fun i => σ (.n (mlGap + 7 * i)) ^ claimCells) =
+  have hprod : ((List.range (jj + 1)).map fun i => σ (.n (mlGap + mlStride * i)) ^ claimCells) =
       (List.range (jj + 1)).map fun i => (gapsOf ρ k).getD i 0 ^ claimCells := by
     refine List.map_congr_left fun i hi => ?_
     have hi' : i < k := by have := List.mem_range.mp hi; omega
-    have hg : ρ (.gap i) = σ (.n (mlGap + 7 * i)) :=
+    have hg : ρ (.gap i) = σ (.n (mlGap + mlStride * i)) :=
       hown _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨i, List.mem_range.mpr hi', rfl⟩))
     rw [← hg]
     simp [gapsOf, List.getD_eq_getElem?_getD, hi']

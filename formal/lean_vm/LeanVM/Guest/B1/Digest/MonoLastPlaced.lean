@@ -14,6 +14,7 @@ public import LeanVM.Guest.B1.Digest.PlacedPops
 public import LeanVM.Guest.B1.Digest.ValidPops
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.B1.Digest.ChainKids
+public import LeanVM.Guest.CoreMode.Fn.child_claim_list_mono_last.Data
 import LeanVM.Guest.B1.Digest.CompleteSmall
 import LeanVM.Guest.B1.Digest.Chain
 import LeanVM.Guest.B1.Common.Find
@@ -37,6 +38,7 @@ open LeanVM.Guest.Value LeanVM.Guest.Value.Keccak LeanVM.Protocol LeanVM.Protoco
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns)
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
+open LeanVM.Guest.CoreMode.Own.child_claim_list_mono_last (mlGap mlStride)
 
 @[expose] public section
 
@@ -82,9 +84,9 @@ theorem entW_gapsW {o : ℕ → ℕ} {s k : ℕ} (hinc : ∀ i < k, mStart o (s 
   | 0, _ => ⟨r + claimCells * mStart o s, rfl, by simp⟩
   | j + 1, hj => by
     obtain ⟨y, hy, he⟩ := entW_gapsW hinc r j (by omega)
-    refine ⟨y + (mGap o (s + j) + mGap o (s + j)), ?_, ?_⟩
+    refine ⟨y + claimCells * mGap o (s + j), ?_, ?_⟩
     · show entW _ _ j * _ = _
-      rw [hy, gapsW_getD (by omega), pow_add, pow_add]
+      rw [hy, gapsW_getD (by omega), pow_add, pow_mul']
     · have h1 := hinc j (by omega)
       rw [show s + (j + 1) = s + j + 1 by omega, mStart_succ]
       simp only [mGap, claimCells] at he ⊢; omega
@@ -211,8 +213,8 @@ theorem mem_mlLoads {k : ℕ} {e : Tm CmName × ℕ} (h : e ∈ mlLoads k) :
     · exact Or.inr h
     · exact Or.inl (hr h)
 
-/-- `child_claim_list_mono_last__L{k}`'s gap hints: claim `j`'s at value `6 + 7 j`. -/
-def mlGapPos (k : ℕ) : List (ℕ × CmName) := (List.range k).map fun j => (6 + 7 * j, .gap j)
+/-- `child_claim_list_mono_last__L{k}`'s gap hints: claim `j`'s at value `mlGap + mlStride j`. -/
+def mlGapPos (k : ℕ) : List (ℕ × CmName) := (List.range k).map fun j => (mlGap + mlStride * j, .gap j)
 
 /-- The checks of `child_claim_list_mono_last__L{k}`'s core function `fn` against its map `m`: atoms then a return,
 none placing a buffer or an address, its loads `mlLoads k`, its hints the gaps at `mlGapPos k`. -/
@@ -337,7 +339,7 @@ theorem mlast_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k κ
   · rw [flatMap_atom_pops, hwit, gapPops, mlGapPos, List.map_map, List.map_map]
     refine List.map_congr_left fun j hj => ?_
     rw [List.mem_range] at hj
-    have := hpos (6 + 7 * j, .gap j) (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
+    have := hpos (mlGap + mlStride * j, .gap j) (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩)
     simp only [Function.comp_apply, Dest.words, List.map_cons, List.map_nil, this, hg, gapsW_getD hj]
 
 end

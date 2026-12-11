@@ -72,9 +72,9 @@ theorem hOwn_lengths (hlog : Nat.log2 bytecode.length = 23) (hr : NodeRelation b
   have hsh := hr.child_shapes
   simp only [hOwn, mSizes, List.map_cons, List.map_nil, List.cons.injEq]
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
-  · rw [length_flatMap_const _ digestCells 2 fun c _ => claimCells_length c]
+  · rw [length_flatMap_const _ Vector.toList 5 fun c _ => claimCells_length c]
     simp [hData, MainData.X, Digest.claimCells]
-  · rw [length_flatMap_const _ digestCells 2 fun c _ => claimCells_length c]
+  · rw [length_flatMap_const _ Vector.toList 5 fun c _ => claimCells_length c]
     simp [hData, MainData.Y, Digest.claimCells]
   · exact length_hCover
   · rw [length_flatMap_const _ _ 2 fun c _ => by simp [digestCells]]
@@ -118,7 +118,7 @@ theorem length_raw {α W : Type} (l : List (α × W)) : (l.map (·.1)).length = 
 
 /-- **After the last child, the running count is the coverage table's size.** -/
 theorem hW_total (hl : GuestLimits s w) : hW s w w.children.length = planSlots s w := by
-  rw [hW_eq, List.take_length, coverage_made hl.signatureClaimsHeld hl.noOtherCells, length_made, length_made]
+  rw [hW_eq, List.take_length, coverage_made hl.signatureClaimsHeld, length_made, length_made]
   simp only [hRawX, hRawS, List.length_map, List.map_map]
   simp only [Function.comp_def]
   omega
@@ -208,10 +208,10 @@ theorem hData_bounds (hl : GuestLimits s w) (fs : FnId → ℕ) (fp : ℕ) :
   have hc := hl.planSlotsBelow2Pow23
   rw [coverage_eq] at hc
   have hx : w.xmssSignatures.length ≤ (s.claims.xmss ++ (xPlan s w).duplicates).length := by
-    simpa [xPlan] using raw_le_table s.claims.xmss _ _ (xPlan_held hl.signatureClaimsHeld hl.noOtherCells)
+    simpa [xPlan] using raw_le_table s.claims.xmss _ _ (xPlan_held hl.signatureClaimsHeld)
   have hs : w.sphincsSignatures.length ≤
       (s.claims.sphincs ++ (sPlan s w).duplicates).length := by
-    simpa [sPlan] using raw_le_table s.claims.sphincs _ _ (sPlan_held hl.signatureClaimsHeld hl.noOtherCells)
+    simpa [sPlan] using raw_le_table s.claims.sphincs _ _ (sPlan_held hl.signatureClaimsHeld)
   simp only [List.length_append] at hc hx hs
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hl.children_le_sixteen, ?_, ?_, daPick_le, fun h => ?_, fun h => ?_⟩
   · show s.claims.xmss.length < 2 ^ 23; omega

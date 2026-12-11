@@ -27,8 +27,8 @@ For a statement `s` held by a witness `w` under the IV `iv`:
 * the coverage table's word at each slot is `g` to the global index of the claim that takes it
   (`hMarkX`, `hMarkS`): the claims are numbered the raw leanXMSS ones, the raw leanSPHINCS ones,
   then child by child;
-* the tables hold the declared claims then the duplicates, a claim its digest's two cells
-  (`digestCells`), `da_digests` the children's DA digests then the own one (`hOwnDa`), the
+* the tables hold the declared claims then the duplicates, a claim its five cells
+  (`Vector.toList`), `da_digests` the children's DA digests then the own one (`hOwnDa`), the
   children's buffers their statements' digests, fresh claims and deferred claims;
 * a claim list's digest is its cells' (`claimList_cells`).
 -/
@@ -129,8 +129,8 @@ def hData : MainData where
 
 /-- **`main`'s honest buffers' words**, in allocation order. -/
 def hOwn : List (List E) :=
-  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap digestCells,
-    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap digestCells,
+  [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap Vector.toList,
+    (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap Vector.toList,
     hCover s w,
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
@@ -141,15 +141,13 @@ def hOwn : List (List E) :=
 
 /-! ## A claim's cells -/
 
-/-- A claim's cells are two. -/
-theorem claimCells_length (c : Claim) : (digestCells c).length = 2 := rfl
+/-- A claim's cells are five. -/
+theorem claimCells_length (c : Claim) : c.toList.length = 5 := by simp
 
 /-- **A claim list's digest is its cells'.** -/
 theorem claimList_cells (l : List Claim) :
-    claimListDigest l = keccak256 (cellsBytes (l.flatMap digestCells)) := by
+    claimListDigest l = keccak256 (cellsBytes (l.flatMap Vector.toList)) := by
   rw [claimListDigest, claimListPreimage, cellsBytes, List.flatMap_assoc]
-  refine congrArg (keccak256 <| l.flatMap ·) (funext fun c ↦ ?_)
-  rw [claimBytes, digestBytes_eq_cells]
   rfl
 
 end

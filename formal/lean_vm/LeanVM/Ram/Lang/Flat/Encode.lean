@@ -175,11 +175,14 @@ theorem flatSphincsClaim_eq (c : LeanSphincsClaim) (tail : List ℕ) :
   rw [flatSphincsClaim, flatBytes_vector, flatBytes_vector, ← List.append_assoc]
   rfl
 
-/-- A statement's claim: its digest. -/
-def flatClaim (c : Claim) (tail : List ℕ) : List ℕ := flatDigest c tail
+/-- A statement's claim: its five cells. -/
+def flatClaim (c : Claim) (tail : List ℕ) : List ℕ :=
+  flatE c[0] (flatE c[1] (flatE c[2] (flatE c[3] (flatE c[4] tail))))
 
-theorem flatClaim_eq (c : Claim) (tail : List ℕ) : flatClaim c tail = encode c ++ tail :=
-  flatDigest_eq c tail
+theorem flatClaim_eq (c : Claim) (tail : List ℕ) : flatClaim c tail = encode c ++ tail := by
+  obtain ⟨⟨l⟩, hl⟩ := c
+  match l, hl with
+  | [a, b, c, d, e], _ => rfl
 
 /-- A statement's claims, then `tail`. -/
 def flatClaims : List Claim → List ℕ → List ℕ
@@ -292,19 +295,16 @@ theorem flatHints_eq (h : BatchingHints) (tail : List ℕ) :
     encode h.finalBytecodeValue) ++ tail
   simp only [List.append_assoc]
 
-/-- A node's witness: its children, its raw signatures, its DA matrix, its hints, the raw checks'
-other cells. -/
+/-- A node's witness: its children, its raw signatures, its DA matrix, its hints. -/
 def flatWitness (w : NodeWitness) (tail : List ℕ) : List ℕ :=
   w.children.length :: flatChildren w.children
     (w.xmssSignatures.length :: flatXmssRaws w.xmssSignatures
       (w.sphincsSignatures.length :: flatSphincsRaws w.sphincsSignatures
-        (flatDaMatrix w.daMatrix (flatHints w.batchingHints
-          (w.xmssOtherCells.length :: flatRows w.xmssOtherCells
-            (w.sphincsOtherCells.length :: flatRows w.sphincsOtherCells tail))))))
+        (flatDaMatrix w.daMatrix (flatHints w.batchingHints tail))))
 
 theorem flatWitness_eq (w : NodeWitness) (tail : List ℕ) :
     flatWitness w tail = encode w ++ tail := by
-  rw [flatWitness, flatRows_eq, flatRows_eq, flatHints_eq, flatDaMatrix_eq, flatSphincsRaws_eq,
+  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatSphincsRaws_eq,
     flatXmssRaws_eq, flatChildren_eq]
   rw [encode_nodeWitness w]
   simp only [List.append_assoc]

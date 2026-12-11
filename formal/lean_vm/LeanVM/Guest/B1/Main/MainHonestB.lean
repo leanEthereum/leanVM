@@ -82,7 +82,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Node
 open LeanVM.Guest.B1.Digest
-open LeanVM.Guest.Hints (claimCells cellsOfBytes cellOfBytes)
+open LeanVM.Guest.Hints (cellsOfBytes cellOfBytes)
 open LeanVM.Guest.Coverage (coveragePlan)
 open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns bufL completeAt_of_rel_pureBat)
 open LeanVM.Guest.B1.Da (reads_of_memL exists_of_length_succ wLog)
@@ -174,7 +174,7 @@ theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   intro h0
   have hpos : 0 < (hRawX s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
-  have hnl : (hRawX s w).length ≤ rX s w := xRaw_le hl.signatureClaimsHeld hl.noOtherCells
+  have hnl : (hRawX s w).length ≤ rX s w := xRaw_le hl.signatureClaimsHeld
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
   have h := rawX_completeAtB fs cert (rawXD fs fp hn (hRawX s w)[0]) (by omega) (by omega) hT 0 hpos
   rw [pow_zero] at h
@@ -189,7 +189,7 @@ theorem mainGoalL4B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   intro h0
   have hpos : 0 < (hRawS s w).length := Nat.pos_of_ne_zero h0
   have hb := regions_lt hl
-  have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld hl.noOtherCells
+  have hnl : (hRawS s w).length ≤ rY s w := sRaw_le hl.signatureClaimsHeld
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have h := rawS_completeAtB fs cert (rawSD fs fp hn (hRawS s w)[0]) (by omega) (by omega) hT 0 hpos
   rw [l3ArgsAt, pow_zero, pow_add (a := gen) (hPos iv s w fs fp 2)] at h

@@ -261,7 +261,8 @@ pub fn verify_keccak_batch(
 pub const KECCAK_WORD_BITS: usize = 7;
 pub const KECCAK_INPUT_BASE: usize = 48;
 const _: () = assert!(OUTPUT_WORDS <= KECCAK_INPUT_BASE && KECCAK_INPUT_BASE + INPUT_WORDS <= 1 << KECCAK_WORD_BITS);
-// The public input, word and segment challenges are one verifier message: its error stays at most 8/|E|, no grind.
+// The public input, word and segment challenges are one verifier message. Its error is the larger of the public
+// input's, 1/|E|, and the KECCAK claims', 8/|E| (degree 7 in the word challenges, 1 in the segment's): no grind.
 const _: () = assert!(
     transcript::grinding_bits(
         (KECCAK_WORD_BITS + (ROUNDS / layout::KECCAK_DEPTH).next_power_of_two().ilog2() as usize) as u128

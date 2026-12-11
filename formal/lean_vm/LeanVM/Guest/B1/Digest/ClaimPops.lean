@@ -381,7 +381,7 @@ theorem chPre_pops : chPre.all flatNE = true ∧ chPre.filterMap Main.Stmt.popS 
 /-- The words `claim_list_chain`'s run computes before its calls. -/
 theorem chPre_atoms : monoIs (atomsIn chPre) (.n (val% «claim_list_chain» "mid_entries"))
       (.n (val% «claim_list_chain» "entries_ptr")) (.n (val% «claim_list_chain» "bigs")) (claimCells * claimBig) = true ∧
-    (monoOf (atomsIn chPre) 40 (.n (val% «claim_list_chain» "s6#14"))).isPerm
+    (monoOf (atomsIn chPre) 40 (.n (val% «claim_list_chain» "s6#17"))).isPerm
       (.n (val% «claim_list_chain» "entries_ptr") ::
         List.replicate (claimCells * claimBig) (.n (val% «claim_list_chain» "bigs")) ++
         List.replicate (claimCells * claimGroup) (.n (val% «claim_list_chain» "groups"))) = true := by
@@ -417,7 +417,7 @@ theorem ch_valid_pops {n eP : ℕ} (hn : n < 2 ^ 23) {t : Tree} {as rets : List 
   have hmid : σ (.n (val% «claim_list_chain» "mid_entries")) = gen ^ (eP + claimCells * (claimBig * a)) := by
     rw [monoIs_sound m0 hpre, h0e, hb, ← pow_mul, ← pow_add]
     exact congrArg (HPow.hPow gen) (by ring)
-  have htail : σ (.n (val% «claim_list_chain» "s6#14")) =
+  have htail : σ (.n (val% «claim_list_chain» "s6#17")) =
       gen ^ (eP + claimCells * (claimBig * a + claimGroup * b)) := by
     rw [mono_sound hpre 40, (List.isPerm_iff.mp m1).map σ |>.prod_eq]
     simp only [List.map_cons, List.map_append, List.map_replicate, List.prod_cons, List.prod_append,
@@ -458,7 +458,7 @@ theorem ch_valid_pops {n eP : ℕ} (hn : n < 2 ^ 23) {t : Tree} {as rets : List 
   have p3 : k3.pops coreProgram rd = (List.range' (claimBig * a + claimGroup * b) r).map (claimPop rd eP) := by
     rw [← Nat.add_zero (claimBig * a + claimGroup * b), ← map_claimPop_shift]
     have hv3' : k3.Valid coreProgram rd [σ (.n (val% «claim_list_chain» "s6#7")),
-        σ (.n (val% «claim_list_chain» "s6#14")), σ (.n (val% «claim_list_chain» "rest"))]
+        σ (.n (val% «claim_list_chain» "s6#17")), σ (.n (val% «claim_list_chain» "rest"))]
         [σ (.n (val% «claim_list_chain» "d0")), σ (.n (val% «claim_list_chain» "d1"))] := hv3
     rw [htail, hr] at hv3'
     exact tail_pops hr17 hn3 hv3'

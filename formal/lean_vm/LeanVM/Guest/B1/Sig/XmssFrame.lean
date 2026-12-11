@@ -10,12 +10,14 @@ public import LeanVM.Guest.B1.Sig.XmssLinks
 public import LeanVM.Guest.B1.Sig.Frame
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Data.List.GetD
+import LeanVM.Guest.ValRef
+import LeanVM.Guest.Data.ValNames.main_loop2
 
 /-!
 # `verify_lean_xmss`'s values
 
-The statements `xSeg` name the claim's pointer (value `14`), the window table's (value `5`) and
-values numbered `15 ..< 140192`, the ones they define (`x_frame`). The check runs a piece of
+The statements `xSeg` name the claim's pointer (`s3#3`), the window table's (`tabs`) and the values
+from the claim's first hinted cell to the counter's step, the ones they define (`x_frame`). The check runs a piece of
 `xSeg` at a time (`xSP`, the link's pieces), each a kernel evaluation of its own.
 -/
 
@@ -25,10 +27,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 @[expose] public section
 
-/-- A value `xSeg` may name, in raw numbers: the pointers `14` and `5`, or one in `15 ..< 140192`. -/
+/-- A value `xSeg` may name: the pointers, or one from the claim's first hinted cell to the counter's
+step. -/
 def xValOkN (v : V) : Bool :=
   v.path.isEmpty && Nat.beq v.tag 0 &&
-    (Nat.beq v.idx 14 || Nat.beq v.idx 5 || (Nat.ble 15 v.idx && Nat.blt v.idx 140192))
+    (Nat.beq v.idx (val% «main_loop2» "s3#3") || Nat.beq v.idx (val% «main_loop2» "tabs") ||
+      (Nat.ble (val% «main_loop2» "c[0]") v.idx && Nat.blt v.idx (val% «main_loop2» "s5#0")))
 
 theorem x_frame0 : (Stmt.valsList (xSP 0)).all xValOkN = true := by decide +kernel
 theorem x_frame1 : (Stmt.valsList (xSP 1)).all xValOkN = true := by decide +kernel

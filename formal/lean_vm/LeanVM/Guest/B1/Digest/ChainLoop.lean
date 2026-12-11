@@ -42,7 +42,8 @@ def elabLpMap : TermElab := fun stx _ => do
   let f := stx[1].getId
   let big := stx[2].isNatLit?.getD 0
   let n := Name.str (Name.str `LeanVM.Guest.Fn f.toString) "core"
-  let r := if big = 1 then lpRef claimBig 32 0 (fun _ _ _ => True) else lpRef claimGroup 4 0 (fun _ _ _ => True)
+  let r := if big = 1 then lpRef claimBig bigBlocks 0 (fun _ _ _ => True)
+    else lpRef claimGroup groupBlocks 0 (fun _ _ _ => True)
   return Ref.Elab.mapE (infer (← Ref.Elab.decFn n) r)
 
 end
@@ -54,13 +55,13 @@ open LeanVM.Protocol.Verifier (gen)
 
 @[expose] public section
 
-/-- The big frames' loop body, `CLAIM_BIG` claims in `32` blocks. -/
+/-- The big frames' loop body, `CLAIM_BIG` claims in `bigBlocks` blocks. -/
 abbrev lpBig (self : FnId) (R : Reader → List E → List E → Prop) : Func LpName :=
-  lpRef claimBig 32 self R
+  lpRef claimBig bigBlocks self R
 
-/-- The group frames' loop body, `CLAIM_GROUP` claims in `4` blocks. -/
+/-- The group frames' loop body, `CLAIM_GROUP` claims in `groupBlocks` blocks. -/
 abbrev lpGroup (self : FnId) (R : Reader → List E → List E → Prop) : Func LpName :=
-  lpRef claimGroup 4 self R
+  lpRef claimGroup groupBlocks self R
 
 /-- `claim_list_chain_loop0`'s map, computed at elaboration. -/
 noncomputable def lpMap0 : Map LpName := lp_map% claim_list_chain_loop0 1
@@ -85,7 +86,7 @@ reaches, and every big frame `g^j`, `k ≤ j < m`, holds. -/
 theorem claim_list_chain_loop0_iff (rd : Reader) (k : ℕ) (n e c : E) :
     coreProgram.Rel rd fn_idx% «claim_list_chain_loop0» [gen ^ k, n, e, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < m → LoopFrameM claimBig 32 rd c e (gen ^ j) :=
+        ∀ j, k ≤ j → j < m → LoopFrameM claimBig bigBlocks rd c e (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (coreProgram_find?_at (j := idx% «claim_list_chain_loop0») rfl)
     d _ _).trans ((Map.checkC_semC_iff lp_linked0 _ _).trans (lpRef_semC _ _ (by decide) _ _ x n e c))) k
 
@@ -93,7 +94,7 @@ theorem claim_list_chain_loop0_iff (rd : Reader) (k : ℕ) (n e c : E) :
 theorem claim_list_chain_loop1_iff (rd : Reader) (k : ℕ) (n e c : E) :
     coreProgram.Rel rd fn_idx% «claim_list_chain_loop1» [gen ^ k, n, e, c] [] ↔
       ∃ m, k < m ∧ n = gen ^ m ∧ (∀ j, k < j → j < m → gen ^ j ≠ n) ∧
-        ∀ j, k ≤ j → j < m → LoopFrameM claimGroup 4 rd c e (gen ^ j) :=
+        ∀ j, k ≤ j → j < m → LoopFrameM claimGroup groupBlocks rd c e (gen ^ j) :=
   loop_iff (fun d x => (relN_succ_iff (coreProgram_find?_at (j := idx% «claim_list_chain_loop1») rfl)
     d _ _).trans ((Map.checkC_semC_iff lp_linked1 _ _).trans (lpRef_semC _ _ (by decide) _ _ x n e c))) k
 

@@ -67,9 +67,6 @@ export LeanVM.Guest.Prover (Entry Streams group claimGroup claimBig digitGroup l
 /-- A bit as a word. -/
 def bit (b : Bool) : E := if b then 1 else 0
 
-/-- A claim's two cells, its digest's halves (`lean_xmss_claim_cells`, `aggregation/statement.rs`). -/
-def claimCells (c : Claim) : Entry := digestCells c
-
 /-! ## A child (`gen_verify`, `aggregation/child.rs`) -/
 
 /-- One opened position's pushes, the position before it `before`: the query that opens it and its
@@ -155,9 +152,9 @@ def honestPushes (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : N
       count s.claims.sphincs.length, count sr.duplicates.length, count rawS.length,
       count w.children.length, count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
     ("fiat_shamir_iv", digestCells iv)] ++
-  listPushes "claims" (s.claims.xmss.map claimCells) ++
-  listPushes "claims" (s.claims.sphincs.map claimCells) ++
-  (xr.duplicates.map claimCells ++ sr.duplicates.map claimCells).map ("dup_claims", ·) ++
+  listPushes "claims" (s.claims.xmss.map (·.toList)) ++
+  listPushes "claims" (s.claims.sphincs.map (·.toList)) ++
+  (xr.duplicates.map (·.toList) ++ sr.duplicates.map (·.toList)).map ("dup_claims", ·) ++
   (rawX.zip xr.directSlots).flatMap (fun (c, slot) ↦
     ("raw_index", [count slot]) :: xmssHints c.1.1.fields c.1.2 c.2.fields) ++
   (rawS.zip sr.directSlots).flatMap (fun (c, slot) ↦

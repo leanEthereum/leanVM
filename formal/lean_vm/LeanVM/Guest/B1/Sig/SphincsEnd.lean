@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Sig.SpPaths
 public import LeanVM.Guest.B1.Sig.SphincsDigest
 public import LeanVM.Guest.B1.Sig.SphincsLinksAll
 public import LeanVM.Guest.B1.Sig.SpLayerLinksAll
+public import LeanVM.Guest.B1.Sig.ClaimCanon
 import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Field
 import Mathlib.Tactic.IntervalCases
@@ -28,9 +29,10 @@ slot (`sl_sound`), and its path climbs from it (`sp_low_path`, `sp_top_path`), t
 root in the claim's cells `3`, `4`, the key's (`sp_root_canon`).
 
 Linked (`verify_lean_sphincs_sound`): the check's statements in `main_loop3` (`sphSeg`) hold as its
-commands at the link map's words (`sphincs_fwd_le`), the claim's row hashes the hinted cells
-(`sp_claim_sound`), and each layer's call, at the frame map's valuation of `sp_layer`'s names
-(`spLayersOf`), satisfies `sp_layer`'s commands (`spLayersAt_of_framesP`).
+commands at the link map's words (`sphincs_fwd_le`), the claim's row hashes the claim's cells
+(`sp_claim_sound`), `canonical_claim`'s rows make them a claim's (`sp_cells_claim`), and each
+layer's call, at the frame map's valuation of `sp_layer`'s names (`spLayersOf`), satisfies
+`sp_layer`'s commands (`spLayersAt_of_framesP`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -315,6 +317,19 @@ theorem sp_verify (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader rd) (hb 
     (verifyLayer_of _ (hctr 1) (hch 1) (hw 1 (by omega)) (hlow 1 (by omega)))
     (verifyLayer_of _ (hctr 2) (hch 2) (hw 2 (by omega)) htop)
 
+/-! ## The claim's cells -/
+
+/-- **The hashed cells are a claim's**: `canonical_claim`'s rows V1 and Q1, the check row A and the
+rebuilds of `c[4]` and `c[7]` (`sp_canon_claim`). -/
+theorem sp_cells_claim (hs : Cmd.SatList rd ρ sphincsRef) : ∃ cl : Node.LeanSphincsClaim, cl.cells = spCs ρ := by
+  obtain ⟨hpro, -⟩ := sp_ref_parts hs
+  simp only [spPrologue, Cmd.satList_append] at hpro
+  obtain ⟨⟨⟨⟨⟨⟨hc, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
+  simp only [spCanon, Cmd.satList_cons, Cmd.satList_nil, and_true] at hc
+  obtain ⟨hV, hQ, h4, hA, h7⟩ := hc
+  rw [show spCs ρ = canonCells (fun i => ρ (.c i)) from (canonCells_eq_map _).symm]
+  exact sp_canon_claim hV.2.2 hQ.2.2 hA.2.2 h4 h7
+
 /-! ## Linked -/
 
 /-- **The three layers' calls**, at the link map's words of `σ`. -/
@@ -337,15 +352,16 @@ theorem spLayersAt_of_framesP {P : Program} {C : CallRel} {V : B1.FrameMap} {σ 
   sp_layer_frame hP hV (sphincs_calls hh l hl)
 
 /-- **`verify_lean_sphincs(signer, tabs)` is sound**, inline in `main_loop3` as `sphSeg`: the claim
-at the pointer is the Keccak-256 of the hinted cells, and when those are a key's and a message's, on
-a memory image's reader and main's window table, the signature the check and its layers' calls read
-verifies the message under the key. -/
+at the pointer is the Keccak-256 of the claim's cells, those are a claim's, and when they are a key's
+and a message's, on a memory image's reader and main's window table, the signature the check and its
+layers' calls read verifies the message under the key. -/
 theorem verify_lean_sphincs_sound :
     verify_lean_sphincs_sound_Spec sphSeg sphSigner sphBb (fun τ => spCs (sphMap.rho τ)) fn_idx% «sp_layer»
       spLayerR SpLayersAt (fun τ ρl => spSigOf (sphMap.rho τ) ρl) := by
   intro C rd hC σ rest next kret hb
   obtain ⟨hr, hs, hsig, hbb⟩ := sphincs_fwd_le hC hb
-  refine ⟨hr, ?_, fun pk m hcan himg hbyte ρl hl => sp_verify hs himg (by rw [hbb]; exact hbyte) hcan hl⟩
+  refine ⟨hr, ?_, sp_cells_claim hs, fun pk m hcan himg hbyte ρl hl =>
+    sp_verify hs himg (by rw [hbb]; exact hbyte) hcan hl⟩
   rw [← hsig]
   exact sp_claim_sound hs
 

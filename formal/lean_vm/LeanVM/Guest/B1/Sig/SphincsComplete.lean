@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Sig.SphincsPops
 public import LeanVM.Guest.B1.Sig.SphincsHonestRef
+public import LeanVM.Guest.B1.Sig.ClaimRaw
 public import LeanVM.Guest.B1.Sig.Frame
 public import LeanVM.Guest.Memory.Regions
 import LeanVM.Guest.B1.Sig.SphincsLinksAll
@@ -103,19 +104,20 @@ section Honest
 variable {rd : Reader} {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature}
 
 /-- **`verify_lean_sphincs` is complete**: where `C` reads `sp_layer` as `spLayerR`, on a memory
-holding its first `256` words, the window table at `sphBb` and, at the pointer, the claim of `(pk, m)`,
-when `sig` verifies `m` under `pk`, its statements hold of `sphPatch` of the honest words, which
-changes `σ` only on `sphLo ..< sphHi`; under any valuation agreeing with it below `sphHi` they pop
-`sphSegPops`, the layers' calls splicing in `spLayerPops`. -/
+holding its first `256` words, the window table at `sphBb` and, at the pointer, the claim of `(pk, m)`
+(`spRaw` of its cells, `spRaw_cells`), when `sig` verifies `m` under `pk`, its statements hold of
+`sphPatch` of the honest words, which changes `σ` only on `sphLo ..< sphHi`; under any valuation
+agreeing with it below `sphHi` they pop `sphSegPops`, the layers' calls splicing in `spLayerPops`. -/
 theorem verify_lean_sphincs_complete {C : CallRel} {σ : Val}
     (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets) (hm : MemOK rd 256)
     (hbb : ByteBits rd (σ sphBb))
-    (hc : ClaimAt rd (σ sphSigner) (Node.cellsDigest (Node.LeanSphincsClaim.cells (pk, m))))
+    (hc : ClaimAt rd (σ sphSigner) (Node.LeanSphincsClaim.toClaim (pk, m)))
     (hv : Sphincs.verifyWithKeccak pk m sig = true) :
     Completes C rd sphLo sphHi sphSeg σ fun σ' =>
       σ' = sphPatch σ (sphHonest rd (σ sphBb) (σ sphSigner) pk m sig) ∧
         ∀ σ'', AgreeBelow sphHi σ' σ'' → SplicePops rd σ'' sphSeg
           [spLayerPops pk m sig 0, spLayerPops pk m sig 1, spLayerPops pk m sig 2] (sphSegPops pk m sig) := by
+  rw [← spRaw_cells] at hc
   refine (sphincs_complete_of_sat hC (sphincsRef_honest hm hbb hc hv) rfl rfl).mono le_rfl le_rfl
     fun σ' h => ⟨h, fun σ'' hag => ?_⟩
   subst h
@@ -193,13 +195,13 @@ theorem sph_seg_calls {σ σ' : Val} (hσ' : σ' = sphPatch σ (sphHonest rd (σ
 
 /-- The window table's two pointers in the check, `tabs · e` of its two `byte_value`s. -/
 def sphTabPtrs : List ℕ :=
-  [val% «main_loop3» "s3.i2:verify_lean_sphincs.s22.i0:byte_value.s1#0",
-    val% «main_loop3» "s3.i2:verify_lean_sphincs.s22.i2:byte_value.s1#0"]
+  [val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i0:byte_value.s1#0",
+    val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i2:byte_value.s1#0"]
 
 theorem sph_tab_terms :
-    ((sphMap.e (val% «main_loop3» "s3.i2:verify_lean_sphincs.s22.i0:byte_value.s1#0")).1.eqb
+    ((sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i0:byte_value.s1#0")).1.eqb
         (.mul (.v .bb) (.v (.rand 1))) &&
-      (sphMap.e (val% «main_loop3» "s3.i2:verify_lean_sphincs.s22.i2:byte_value.s1#0")).1.eqb
+      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i2:byte_value.s1#0")).1.eqb
         (.mul (.v .bb) (.v (.rand 2)))) = true := by decide +kernel
 
 /-- **The window table's pointers at the honest words** are the table's words below `256`: `R`'s

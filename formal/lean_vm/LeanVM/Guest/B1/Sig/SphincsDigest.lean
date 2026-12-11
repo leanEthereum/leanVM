@@ -20,7 +20,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The claim's cells and `H_msg`
 
-The two words at `signer` are the digest of the claim's hinted cells (`sp_claim_sound`). A
+The five words at `signer` are the raw claim of the claim's cells (`sp_claim_sound`). A
 canonical claim's cells (`Node.LeanSphincsClaim.cells`) hold `P`'s lanes `0` to `2` in cells `0`
 and `1`, and the lane pairs of the claim's block, the padded `0^18 ‖ P ‖ root ‖ M'`
 (`KDigest.spBlock`), in cells `2` to `7` (`spCell_canon`). So `EP0` holds `P`'s first sixteen bytes
@@ -44,29 +44,21 @@ variable {rd : Reader} {ρ : SphName → E}
 
 /-! ## The claim -/
 
-/-- **The claim at the pointer is the digest of the hinted cells**: the prologue's two loads and the
-cells' sponge. -/
-theorem sp_claim_sound (hs : Cmd.SatList rd ρ sphincsRef) : ClaimAt rd (ρ .signer) (Node.cellsDigest (spCs ρ)) := by
+/-- The stored terms are the claim's raw cells (`spRaw`) of the claim's cells. -/
+theorem spRawTms_eval (ρ : SphName → E) {i : ℕ} (hi : i < 5) :
+    (spRawTms.getD i (kn 0)).eval ρ = (spRaw (spCs ρ)).toList.getD i 0 := by
+  interval_cases i <;> rfl
+
+/-- **The claim at the pointer is the raw claim of the claim's cells**: the prologue's five stores. -/
+theorem sp_claim_sound (hs : Cmd.SatList rd ρ sphincsRef) : ClaimAt rd (ρ .signer) (spRaw (spCs ρ)) := by
   obtain ⟨hpro, -⟩ := sp_ref_parts hs
-  simp only [spPrologue, Cmd.satList_append] at hpro
-  obtain ⟨⟨⟨⟨⟨⟨hl, hk⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
-  simp only [Cmd.satList_cons, Cmd.satList_nil, and_true] at hl
-  obtain ⟨hl0, hl1⟩ := hl
-  have hd := sponge_digest (fun _ => kn 0) ((List.range 8).map fun i => sv (.c i)) (m := 8) (by simp)
-    [sv (.sk 0), sv (.sk 1)] (Or.inr rfl) hk
-  have hcs : ((List.range 8).map fun i => sv (.c i)).map (Tm.eval ρ) = spCs ρ := by
-    simp [spCs, Tm.eval]
-  have hb : cellsBytes (spCs ρ) = (spCs ρ).flatMap E.toBytes := rfl
-  rw [hcs, hb] at hd
-  simp only [List.map_cons, List.map_nil, Tm.eval, List.length_cons, List.length_nil, List.take_succ_cons,
-    List.take_zero, List.cons.injEq, and_true] at hd
-  change LoadHolds rd (ρ .signer) 0 (ρ (.sk 0)) at hl0
-  change LoadHolds rd (ρ .signer) 1 (ρ (.sk 1)) at hl1
-  refine ⟨?_, ?_⟩
-  · simp only [digestCells, Node.cellsDigest, List.getD_cons_zero]
-    rw [← hd.1]; exact hl0
-  · simp only [digestCells, Node.cellsDigest, List.getD_cons_succ, List.getD_cons_zero]
-    rw [← hd.2]; exact hl1
+  simp only [spPrologue, Cmd.satList_append, Cmd.satList_unroll] at hpro
+  obtain ⟨⟨⟨⟨⟨⟨-, hl⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
+  intro i hi
+  have h := hl i (Nat.zero_le _) hi
+  simp only [Cmd.satList_cons, Cmd.satList_nil, and_true] at h
+  rw [← spRawTms_eval ρ hi]
+  exact h
 
 /-! ## The canonical claim's cells -/
 
@@ -82,17 +74,15 @@ abbrev spB0 (pk : Sphincs.PublicKey) (m : HashSig.Message) : List UInt8 :=
   spBlock (spP pk) (spPkRoot pk) m.bytes.toList
 
 /-- **A canonical claim's cells**: `P`'s lanes `0`, `1` and `2`, then the block's lane pairs `1` to
-`3` and `6` to `8`. -/
+`3` and `6` to `8`; the third is `c[2] + c[15]`. -/
 theorem spCell_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
     (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) :
     ρ (.c 0) = lanePair (spP pk) 0 ∧ ρ (.c 1) = E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2)) 0 ∧
-      ρ (.c 2) = lanePair (spB0 pk m) 1 ∧ ρ (.c 3) = lanePair (spB0 pk m) 2 ∧ ρ (.c 4) = lanePair (spB0 pk m) 3 ∧
+      ρ (.c 2) + ρ (.c 15) = lanePair (spB0 pk m) 1 ∧ ρ (.c 3) = lanePair (spB0 pk m) 2 ∧
+      ρ (.c 4) = lanePair (spB0 pk m) 3 ∧
       ρ (.c 5) = lanePair (spB0 pk m) 6 ∧ ρ (.c 6) = lanePair (spB0 pk m) 7 ∧ ρ (.c 7) = lanePair (spB0 pk m) 8 := by
   have hl : (Sphincs.messageDigestInput (List.replicate 18 0) (spP pk) (spPkRoot pk) m.bytes.toList).length < rate := by
     simp [Sphincs.messageDigestInput, length_messageFrame, rate]
-  have e : ∀ i < 8, ρ (.c i) = (Node.LeanSphincsClaim.cells (pk, m)).getD i 0 := fun i hi => by
-    have := congrArg (fun l : List E => l.getD i 0) hc
-    simpa [spCs, hi] using this
   have hcells : Node.LeanSphincsClaim.cells (pk, m) = [lanePair (spP pk) 0,
       E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2)) 0, lanePair (spB0 pk m) 1, lanePair (spB0 pk m) 2,
       lanePair (spB0 pk m) 3, lanePair (spB0 pk m) 6, lanePair (spB0 pk m) 7, lanePair (spB0 pk m) 8] := by
@@ -101,7 +91,8 @@ theorem spCell_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
     split
     · rfl
     · exact absurd hl ‹_›
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [e _ (by omega), hcells] <;> rfl
+  rw [spCs_eq, hcells] at hc
+  simpa only [List.cons.injEq, and_true] using hc
 
 /-- A lane's eight bytes. -/
 theorem wordBytes_leLane_take {B : List UInt8} {a : ℕ} (h : 8 * a + 8 ≤ B.length) :
@@ -235,8 +226,8 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader r
   have hR := length_spPkRoot pk
   have hM : m.bytes.toList.length = 36 := by simp
   have h : KeccakHolds (.ofBits { outTwo := true })
-      ([ρ (.rand 0), ρ (.c 2) + word (b0 + 256 * b1) 0, ρ (.c 3), ρ (.c 4), spFrame0, spFrame1, ρ (.c 5),
-        ρ (.c 6), ρ (.c 7)] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [ρ (.d 0), ρ (.d 1)] := by
+      ([ρ (.rand 0), ρ (.c 2) + ρ (.c 15) + word (b0 + 256 * b1) 0, ρ (.c 3), ρ (.c 4), spFrame0, spFrame1,
+        ρ (.c 5), ρ (.c 6), ρ (.c 7)] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [ρ (.d 0), ρ (.d 1)] := by
     rw [← rand_bytes_word hb0 hb1, ← hr0, ← hr1]
     exact hdig.2.2
   have hd := sphincsDigest_row hP hR hM hb0 hb1 hc2 hc3 hc4 (sphincs_frame0 hP hR hM) (sphincs_frame1 hP hR hM)

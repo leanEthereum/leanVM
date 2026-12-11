@@ -103,7 +103,6 @@ theorem childHints_eq : Prover.childHints = Hints.childHints := by
 theorem honestPushes_eq (bytecode : List K) (iv : Digest256) (s : NodeStatement) (w : NodeWitness) :
     Prover.honestPushes bytecode iv s w = Hints.honestPushes bytecode iv s w := by
   simp only [Prover.honestPushes, Hints.honestPushes, coveragePlan_eq, childHints_eq]
-  rfl
 
 end
 

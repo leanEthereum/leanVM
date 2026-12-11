@@ -145,10 +145,16 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
   have v42 : σ (.n (val% «main» "n_total_g")) = gen ^ m.total := by
     rw [gM (val% «main» "n_total_g") (val% «main» "lx_slots_g") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl), v40, v41, ← pow_add]; rfl
   have v51 : σ (.n (val% «main» "lx_table_size")) = gen ^ (claimCells * (m.nlx + m.nxd)) := by
-    rw [gM (val% «main» "lx_table_size") (val% «main» "lx_slots_g") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl), v40, ← pow_add]
+    rw [gM (val% «main» "lx_table_size") (val% «main» "lx_table_size~1") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "lx_table_size~1") (val% «main» "lx_table_size~0") (val% «main» "lx_table_size~0") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "lx_table_size~0") (val% «main» "lx_slots_g") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl), v40,
+      ← pow_add, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
   have v54 : σ (.n (val% «main» "lean_sphincs_table_size")) = gen ^ (claimCells * (m.nls + m.nsd)) := by
-    rw [gM (val% «main» "lean_sphincs_table_size") (val% «main» "lean_sphincs_slots_g") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl), v41, ← pow_add]
+    rw [gM (val% «main» "lean_sphincs_table_size") (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "lean_sphincs_table_size~1") (val% «main» "lean_sphincs_table_size~0") (val% «main» "lean_sphincs_table_size~0") (by norm_num) (by norm_num) (mD rfl),
+      gM (val% «main» "lean_sphincs_table_size~0") (val% «main» "lean_sphincs_slots_g") (val% «main» "lean_sphincs_slots_g") (by norm_num) (by norm_num) (mD rfl), v41,
+      ← pow_add, ← pow_add, ← pow_add]
     exact congrArg (HPow.hPow gen) (by simp only [claimCells]; ring)
   have v67 : σ (.n (val% «main» "sp_cover")) = m.a117 * gen ^ (m.nlx + m.nxd) := by
     rw [gM (val% «main» "sp_cover") (val% «main» "cover") (val% «main» "lx_slots_g") (by norm_num) (by norm_num) (mD rfl), v40, hO (by decide)]

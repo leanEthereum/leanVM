@@ -46,6 +46,12 @@ the atoms output. Namespace `LeanVM.Guest.Value.Keccak` (`KeccakEval` for the ev
 * `squeeze_id`, `absorb_id_full`, `challengeOf_cells`, `powLane_cells`, `rateCell_scalar`,
   `rateCell_past`.
 
+**Equal outputs, equal inputs** (`KeccakInj`)
+* `cellsOfState_injective`: a state's thirteen cells determine it;
+  `keccakHolds_outAll_input_eq` (namespace `LeanVM.Guest.Core`): two `outAll` `KECCAK`s writing
+  the same cells in the same layout read the same input (`keccakF1600_injective`,
+  `Protocol/Keccak/Inj.lean`).
+
 **Constants** (`KeccakConst`)
 * `keccakF_zero` (the `KECCAK` table's padding row), `keccak256_batchLabel`, `batchSeed_eq`,
   LeanDA's padding blob root.

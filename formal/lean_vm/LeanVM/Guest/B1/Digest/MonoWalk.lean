@@ -120,20 +120,20 @@ theorem monoAt_append {region entries mark : E} {os os' : List ℕ} {cells cells
     MonoAt rd region entries mark (os ++ os') (cells ++ cells') := by
   obtain ⟨l1, c1⟩ := h1
   obtain ⟨l2, c2⟩ := h2
-  have hcc : claimCells = 2 := rfl
   unfold MonoAt
-  rw [hcc] at l1 l2 c1 c2 ⊢
+  simp only [claimCells] at l1 l2 c1 c2 ⊢
   refine ⟨by rw [List.length_append, List.length_append, l1, l2]; ring, fun j hj => ?_⟩
   rw [List.length_append] at hj
   by_cases hj1 : j < os.length
   · rw [getD_app_left _ _ _ hj1]
     refine ⟨(c1 j hj1).1, fun c hc => ?_⟩
-    rw [getD_app_left cells cells' (i := 2 * j + c) _ (by omega)]
+    rw [getD_app_left cells cells' (i := claimCells * j + c) _ (by simp only [claimCells]; omega)]
     exact (c1 j hj1).2 c hc
   · rw [getD_app_right os os' (i := j) _ (by omega)]
     obtain ⟨h1, h2⟩ := c2 (j - os.length) (by omega)
     refine ⟨h1, fun c hc => ?_⟩
-    rw [getD_app_right cells cells' (i := 2 * j + c) _ (by omega), show 2 * j + c - cells.length = 2 * (j - os.length) + c by omega]
+    rw [getD_app_right cells cells' (i := claimCells * j + c) _ (by simp only [claimCells]; omega),
+      show claimCells * j + c - cells.length = claimCells * (j - os.length) + c by simp only [claimCells]; omega]
     exact h2 c hc
 
 /-- A pointer loaded through is nonzero. -/
@@ -157,7 +157,6 @@ theorem monoClaims_at (hm : MemOk rd) {cov0 ent0 mark region entries : E} {gaps 
       covW cov0 gaps G = region * gen ^ P ∧ entW ent0 gaps G = entries * gen ^ (claimCells * P) ∧
       MonoAt rd region entries mark os cells ∧
       ∀ i < G, entW ent0 gaps (i + 1) * gen ^ (claimCells * i) = entries * gen ^ (claimCells * os.getD i 0) := by
-  have hcc : claimCells = 2 := rfl
   have aux : ∀ j ≤ G, ∃ (os : List ℕ) (P : ℕ), os.length = j ∧ MonoWalk O os (P + j) ∧
       covW cov0 gaps j = region * gen ^ P ∧ entW ent0 gaps j = entries * gen ^ (claimCells * P) ∧
       ∀ i < j, (LoadHolds rd region (os.getD i 0) mark ∧ ∀ c < claimCells,
@@ -175,8 +174,7 @@ theorem monoClaims_at (hm : MemOk rd) {cov0 ent0 mark region entries : E} {gaps 
       have hcov : covW cov0 gaps (j + 1) = region * gen ^ (P + e) := by
         rw [covW, hcv, hg, pow_add, mul_assoc]
       have hent : entW ent0 gaps (j + 1) = entries * gen ^ (claimCells * (P + e)) := by
-        rw [entW, hev, hg, hcc, mul_assoc, ← pow_add, ← pow_add,
-          show 2 * P + (e + e) = 2 * (P + e) by ring]
+        rw [entW, hev, hg, mul_assoc, ← pow_mul', ← pow_add, Nat.mul_add]
       refine ⟨os ++ [P + e + j], P + e, by simp [hlen], ?_, hcov, hent, fun i hi => ?_⟩
       · have := monoWalk_append hw (monoWalk_single (O := P + j) he)
         rwa [show P + j + e + 1 = P + e + (j + 1) by ring, show P + j + e = P + e + j by ring] at this
@@ -396,8 +394,8 @@ private theorem loop_steps {k b : ℕ} (hb : b < 2 ^ 32) (hkb : k ≤ b) {P : �
     have := gen_pow_inj (by omega) (by omega) (e_add_eq_zero_iff.mp h0)
     omega
 
-private theorem bigB : 16 * (claimCells * claimBig) = rate * 32 := rfl
-private theorem groupB : 16 * (claimCells * claimGroup) = rate * 4 := rfl
+private theorem bigB : 16 * (claimCells * claimBig) = rate * bigBlocks := rfl
+private theorem groupB : 16 * (claimCells * claimGroup) = rate * groupBlocks := rfl
 
 /-- **`child_claim_list_mono` at its record chain `chain`**, its calls the program's: `bigs = g^a`,
 `groups = g^b`, `rest = g^c`; the `CLAIM_BIG a + CLAIM_GROUP b + c` claims walked from slot `0` to

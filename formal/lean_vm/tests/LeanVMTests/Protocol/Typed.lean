@@ -1493,19 +1493,24 @@ def sphincs : List LeanSphincsClaim :=
       HashSig.littleEndianBytes 18 (BitVec.ofNat 144 1)),
     HashSig.Message.ofValue (BitVec.ofNat 288 (2 ^ 288 - 1)))]
 
--- The first leanXMSS claim as a statement carries it: the digest of its cells.
-#guard xmss.head?.map LeanXmssClaim.toClaim =
-  some #v[0xf9d5e31ebd18f690, 0x4cf12cf6a92c185d, 0x81e8fe4aa5b5979c, 0x4cf4adb0243baa52]
+-- The first leanXMSS claim as a statement carries it: two zero bytes, `P`, the root, two zero bytes,
+-- the message's bytes `30` to `36`, four zero bytes, its bytes `0` to `30`.
+#guard xmss.head?.map LeanXmssClaim.toClaim = some #v[
+  E.ofLimbs (K.ofLane 0x4b5a697887960000) (K.ofLane 0xccddeeff0f1e2d3c),
+  E.ofLimbs (K.ofLane 0x667788998899aabb) (K.ofLane 0xcdef001122334455),
+  E.ofLimbs (K.ofLane 0x00000123456789ab) (K.ofLane 0x0000deadbeef0011),
+  E.ofLimbs (K.ofLane 0xbacbdcedfe0f0000) (K.ofLane 0x32435465768798a9),
+  E.ofLimbs (K.ofLane 0xaabbccddeeff1021) (K.ofLane 0x2233445566778899)]
 
 #guard claimListDigest (xmss.map LeanXmssClaim.toClaim) =
-  #v[0x30c6ee7161f033f5, 0xb127b9b4d3088396, 0x40d64435e04a7e72, 0xff73387e65dc09d9]
+  #v[0x56de5968388247e2, 0xa49c5218bcfd753c, 0xa21241501dedfae5, 0xcd54804e354f8bae]
 
 #guard claimListDigest (sphincs.map LeanSphincsClaim.toClaim) =
-  #v[0xb8384edf3c216b26, 0xa97cffe3e6c6fbcd, 0x0620e0c69435fb01, 0x6ccf1d89edfb8a00]
+  #v[0x8d7f48932dbce25c, 0x4b241a07f1bb93d4, 0x4c22f74fa03d0c9e, 0x7e27bdf6429dd37b]
 
 -- Mutation: the two leanXMSS claims swapped.
 #guard claimListDigest (xmss.reverse.map LeanXmssClaim.toClaim) ≠
-  #v[0x30c6ee7161f033f5, 0xb127b9b4d3088396, 0x40d64435e04a7e72, 0xff73387e65dc09d9]
+  #v[0x56de5968388247e2, 0xa49c5218bcfd753c, 0xa21241501dedfae5, 0xcd54804e354f8bae]
 
 /- An empty list hashes the empty string. -/
 #guard claimListDigest [] =

@@ -25,11 +25,12 @@ import LeanVM.Guest.Value.Bits
 # `verify_lean_xmss`, completely
 
 On a memory holding its first `256` words, `main`'s byte table and, at the claim's pointer, the
-claim of a key and a message, a signature that verifies makes `xmssRef` hold at the honest words
+claim of a key and a message (`lxRaw` of its cells), a signature that verifies makes `xmssRef` hold at the honest words
 (`xmssRef_honest`): the rows' prefixes are the key's parameter and the scheme's addresses
-(`xTt_pre`, `xTc_pre`, `xTpk_pre` at the honest claim cells, `xh_claimHint`), the root the path
+(`xTt_pre`, `xTc_pre`, `xTpk_pre` at the honest claim cells, `xh_cs`), `canonical_claim`'s rows
+(`xh_canon`), the root the path
 writes is the claim's (`xCells_root`), the grid holds the chains' ends (`xh_gridValue`), the claim's
-sponge and the digest's row hold (`xh_claimSponge`, `xh_digest`).
+cells at the pointer and the digest's row hold (`xh_claim`, `xh_digest`).
 
 The statements `xSeg` name the two pointers and the values they define, `xLo ..< xHi`
 (`XmssFrame.x_frame`), so names satisfying the commands make them hold of `xPatch σ ρ`
@@ -51,14 +52,13 @@ variable {rd : Reader} {bb p : E} {pk : LeanXmss.PublicKeyFields} {m : HashSig.M
 
 /-- The honest claim cells are the claim's. -/
 theorem xh_xCs : xCs (xHonest rd bb p pk m sig) = Node.LeanXmssClaim.cells (pk.toPublicKey, m) :=
-  xh_claimHint
+  xh_cs
 
 /-- **`verify_lean_xmss`'s commands hold at the honest words** of a verifying signature. -/
 theorem xmssRef_honest (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true) (hb : ByteBits rd bb)
-    (hc : ClaimAt rd p (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
+    (hc : ClaimAt rd p (lxRaw (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
     (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     Cmd.SatList rd (xHonest rd bb p pk m sig) xmssRef := by
-  have hsp := xh_claimSponge (bb := bb) (sig := sig) hc
   have hdig := xh_digest (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (sig := sig)
   have hcs := xh_xCs (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (sig := sig)
   have hidx : sig.leafIndex.val < 2 ^ 32 := sig.leafIndex.isLt
@@ -83,9 +83,10 @@ theorem xmssRef_honest (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
     rw [Cmd.satList_unroll]
     exact fun g _ _ => ⟨xh_groupRange hm g, trivial⟩
   have hpro : Cmd.SatList rd (xHonest rd bb p pk m sig) xPrologue := by
-    rw [xPrologue, xClaim]
+    rw [xPrologue]
     simp only [Cmd.satList_append]
-    exact ⟨⟨⟨⟨⟨⟨(xh_claimLoads (bb := bb) (sig := sig) hc).1, hsp⟩, ⟨xh_edges_inK, trivial⟩⟩,
+    exact ⟨⟨⟨⟨⟨⟨⟨xh_canon.1, xh_canon.2⟩, xh_claim hc⟩,
+      ⟨xh_edges_inK, trivial⟩⟩,
       xh_randByte (p := p) (pk := pk) (m := m) (sig := sig) hm hb (j := 0) (by decide)⟩,
       xh_randByte (p := p) (pk := pk) (m := m) (sig := sig) hm hb (j := 1) (by decide)⟩, ⟨hdig, trivial⟩⟩, hranges⟩
   rw [xmssRef]
@@ -99,10 +100,6 @@ def xLo : ℕ := val% «main_loop2» "c[0]"
 
 /-- The first value after it, the counter's step. -/
 def xHi : ℕ := val% «main_loop2» "s5#0"
-
-theorem xLo_eq : xLo = 15 := rfl
-
-theorem xHi_eq : xHi = 140192 := rfl
 
 /-- The valuation taking `xMap.sig ρ` on `xLo ..< xHi` and `σ` elsewhere. -/
 noncomputable def xPatch (σ : Val) (ρ : XName → E) : Val := fun v =>
@@ -131,11 +128,11 @@ theorem xmss_complete_of_sat {C : CallRel} {rd : Reader} {σ : Val} {ρ : XName 
     simp only [xValOkN, Bool.and_eq_true, Bool.or_eq_true, List.isEmpty_iff, Nat.beq_eq, Nat.ble_eq,
       Nat.blt_eq] at hok
     obtain ⟨⟨rfl, rfl⟩, (rfl | rfl) | ⟨h3, h4⟩⟩ := hok
-    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by rw [xLo_eq]; decide), ← hsg]
+    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by decide), ← hsg]
       exact xmss_sig_pre _ x_signer_mem
-    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by rw [xLo_eq]; decide), ← hbb]
+    · rw [xPatch, ite_eq_right fun h => absurd h.2.2.1 (by decide), ← hbb]
       exact xmss_sig_pre _ x_bb_mem
-    · rw [xPatch, ite_eq_left ⟨rfl, rfl, by rw [xLo_eq]; exact h3, by rw [xHi_eq]; exact h4⟩]
+    · rw [xPatch, ite_eq_left ⟨rfl, rfl, h3, h4⟩]
 
 /-! ## The segment's pops -/
 
@@ -243,7 +240,7 @@ valuation agreeing with it below `xHi` they pop exactly `xmssPops pk m sig`, the
 stream by stream (`xmssPops_sameStreams`). -/
 theorem verify_lean_xmss_complete {C : CallRel} {read : K → Option E} {σ : Val}
     (hm : ∀ i < 256, (read (addressOfIndex i)).isSome = true) (hb : ByteBits read (σ xBb))
-    (hc : ClaimAt read (σ xSigner) (Node.cellsDigest (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
+    (hc : ClaimAt read (σ xSigner) (lxRaw (Node.LeanXmssClaim.cells (pk.toPublicKey, m))))
     (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
     Completes C read xLo xHi xSeg σ fun σ' =>
       σ' = xPatch σ (xHonest read (σ xBb) (σ xSigner) pk m sig) ∧

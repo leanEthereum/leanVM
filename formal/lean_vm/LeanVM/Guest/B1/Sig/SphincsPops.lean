@@ -242,7 +242,7 @@ theorem sp_layer_complete {C : CallRel} {rd : Reader} {ρ : LName → E} {d : �
 /-! ## `verify_lean_sphincs`'s pops -/
 
 /-- The first value `sphSeg` defines, the claim's first cell. -/
-def sphLo : ℕ := val% «main_loop3» "s3.i2:verify_lean_sphincs.s0#0"
+def sphLo : ℕ := val% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0"
 
 /-- The first value after it, the counter's step. -/
 def sphHi : ℕ := val% «main_loop3» "s5#0"
@@ -259,12 +259,12 @@ def sphForsEx (ch : ℕ) : List (PopExp SphName) :=
   [runI "sp_fors" 2 (.fsec ch), runI "sp_fors_sibs" 20 (.fsib ch), runI "sp_fors_q" 6 (.fq ch),
     matN (.fw (2 * ch)) 32, matN (.fw (2 * ch + 1)) 32]
 
-/-- **`verify_lean_sphincs`'s expected pops**: the claim's cells, the index's pieces and windows,
+/-- **`verify_lean_sphincs`'s expected pops**: the claim's hint, the index's pieces and windows,
 the randomizer, the top windows' parts, the FORS windows, the FORS key's grid and edges, the FORS
 trees, then each layer's path siblings, its call and its window's dispatch; the top layer's `Q`
 cells before its last two windows' dispatches; the digest's unused lane. -/
 def sphEx : List (PopExp SphName) :=
-  [runI "sp_claim" 8 .c, runI "sp_index" 5 .hx, runI "sp_index_windows" 5 .win, runI "sp_rand" 3 .rand,
+  [runI "sp_claim" 18 .c, runI "sp_index" 5 .hx, runI "sp_index_windows" 5 .win, runI "sp_rand" 3 .rand,
     runI "sp_g" 3 .g, runI "sp_fors_windows" 32 .fw, runI "sp_roots" 17 (fun k => .roots (k + 1)),
     runI "sp_roots_edges" 2 .re] ++ (List.range 16).flatMap sphForsEx ++
   [runI "sp_sibs" 10 (.sib 0), .call, matN (.win 0) 256, runI "sp_sibs" 10 (.sib 1), .call, matN (.win 1) 32,

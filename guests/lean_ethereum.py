@@ -443,13 +443,13 @@ STMT_CELLS = STMT_DEFER_OFF + DEFER_STMT_CELLS
 # first two cells are the digest. A hash of runtime length carries its state through a
 # heap run between loop frames, KECCAK_STATE cells a step (`claim_list_chain`).
 KECCAK_STATE = KECCAK_STATE_PLACEHOLDER
-# Claims a declared claim list absorbs a loop frame: 34 cells, two block pairs. The
+# Claims a declared claim list absorbs a loop frame: 85 cells, five block pairs. The
 # list's bulk goes CLAIM_BIG claims a frame, BIG_GROUPS of those groups, so that the
 # sponge state's trip through the heap is paid once per CLAIM_BIG claims; the rest
 # CLAIM_GROUP a frame, then a `match` on the last group's count.
 CLAIM_GROUP = CLAIM_GROUP_PLACEHOLDER
 BIG_GROUPS = BIG_GROUPS_PLACEHOLDER
-# A claim's cells in a list: the Keccak-256 of its CLAIM_INPUT cells (`verify_lean_xmss`, `verify_lean_sphincs`).
+# A claim's cells in a list: its 72 bytes P | root | M, which a raw signature's check writes (`verify_lean_xmss`).
 CLAIM_CELLS = CLAIM_CELLS_PLACEHOLDER
 CLAIM_BIG = CLAIM_GROUP * BIG_GROUPS
 # A child list's walk record: the sponge state, then a coverage slot and a table entry.
@@ -467,10 +467,16 @@ DIGIT_GROUPS = CHAIN_LENGTH ** DIGIT_GROUP
 CELL_GROUPS = 128 // (W * DIGIT_GROUP)
 # The digit sum of group k, at k.
 DIGIT_SUMS = DIGIT_SUMS_PLACEHOLDER
-# A claim of either scheme is the Keccak-256 of its CLAIM_INPUT hash-ready cells: EP0, EP1, then six cells of the
+# A raw signature's claim cells, either scheme's, are CLAIM_INPUT hash-ready cells: EP0, EP1, then six cells of the
 # message digest's padded block, R's two bytes in the first zero: leanXMSS's lanes 2 to 7 and 10 to 15, its leaf
 # index zero, leanSPHINCS's lanes 2 to 7 and 12 to 16.
 CLAIM_INPUT = CLAIM_INPUT_PLACEHOLDER
+# A raw signature's claim hint: its CLAIM_INPUT cells, the third plus a 16-bit piece, then the cells the rows pinning
+# them read (`canonical_claim`).
+LX_CLAIM_HINT = LX_CLAIM_HINT_PLACEHOLDER
+SP_CLAIM_HINT = SP_CLAIM_HINT_PLACEHOLDER
+# A value read's cell 4, (0, x^32 u), times HI32_X16 is x^16 u.
+HI32_X16 = HI32_X16_PLACEHOLDER
 # leanXMSS's one-time public key's input, WOTS_BLOCKS blocks, as WOTS_STREAM grid cells: grid cell k is input cell
 # k + 2, so value i of the stream sits at grid cell (8 + 18 i) // 16, byte (8 + 2 i) % 16.
 WOTS_STREAM = WOTS_STREAM_PLACEHOLDER
@@ -491,8 +497,11 @@ LX_HEIGHT = LX_HEIGHT_PLACEHOLDER
 LX_WINDOW = LX_WINDOW_PLACEHOLDER
 LX_WINDOWS = LX_HEIGHT // LX_WINDOW
 LX_WINDOW_ARMS = 2 ** LX_WINDOW
-# FRAME's lanes 8 and 9 of the digest input, one cell.
+# FRAME's lanes 8 and 9 of the digest input, one cell; its bytes in claim cells 4 and 5, and cell 7's constant bytes.
 LX_FRAME = LX_FRAME_PLACEHOLDER
+LX_D3_FRAME = LX_D3_FRAME_PLACEHOLDER
+LX_M0_FRAME = LX_M0_FRAME_PLACEHOLDER
+LX_PAD7 = LX_PAD7_PLACEHOLDER
 # A T cell's type, byte 3 of lane 3: a node's TREE, the leaf's WOTS_PK.
 LX_NODE_TYPE = LX_NODE_TYPE_PLACEHOLDER
 LX_LEAF_TYPE = LX_LEAF_TYPE_PLACEHOLDER
@@ -517,6 +526,9 @@ SP_FORS_HALF = SP_FORS_HEIGHT // 2
 SP_FORS_ARMS = 2 ** SP_FORS_HALF
 SP_FRAME_0 = SP_FRAME_0_PLACEHOLDER
 SP_FRAME_1 = SP_FRAME_1_PLACEHOLDER
+# FRAME's bytes in claim cell 4, and cell 7's constant bytes.
+SP_D3_FRAME = SP_D3_FRAME_PLACEHOLDER
+SP_PAD7 = SP_PAD7_PLACEHOLDER
 SP_PK_TYPE = SP_PK_TYPE_PLACEHOLDER
 SP_TREE_TYPE = SP_TREE_TYPE_PLACEHOLDER
 SP_FORS_TYPE = SP_FORS_TYPE_PLACEHOLDER
@@ -4137,6 +4149,35 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     return
 
 
+# ============================ a raw signature's claim cells ===========================
+# A raw signature's hinted claim cells c[0..8] are a claim's (`lean_xmss_claim_input`, `lean_sphincs_claim_input`):
+# P at byte 0 (c[0], c[1]) and at the digest block's byte 18 (c[2] from byte 2, c[3]'s bytes 0 to 3), the root where
+# the path's top node writes it (c[3] from byte 4, c[4]'s bytes 0 to 5), and every other byte but the message's the
+# claim's constant. KECCAK rows that no scheme computes pin them, by two facts:
+# - Keccak-f is a permutation: two rows writing the same 13 output cells read the same 25 lanes.
+# - A value read is a range check: a slot's second cell holds 16 bits, in its low limb, and message cell 4 is
+#   (0, x^32 u) with u of 32 bits.
+# A limb holding message or root bytes beside constant ones is rebuilt from such pieces, its hinted cell the second
+# write.
+
+
+@inline
+def canonical_claim(c, d3_frame):
+    # Pins P's copies, the root's neighbours in c[3] and c[4], and c[4], whose FRAME bytes d3_frame holds. V1 reads P
+    # as its slot x1, which the row puts at input byte 58: lanes 7 to 9 hold P from lane 7's byte 2, after slot x0's
+    # second cell c[15], as the digest block's lanes 2 to 4 hold it after R's last bytes. Q1 reads c[2..6] in the odd
+    # layout, as lanes 7 to 14. So c[2] is (c[15], P[0..14]) from byte 0, c[3]'s bytes 0 to 3 are P[14..18], and the
+    # slot pins c[1] to P's last bytes and zeros. V1's cells 4 to 7 are c[8..12]: (0, x^32 c[3]'s top 32 bits), then
+    # the limb pairs (c[3] high, c[4] low), (c[4] high, c[5] low) and (c[5] high, 0), which Q1 pins; its slot x0 is
+    # c[14:16], zero then c[15]. c[4] is root[12..18], c[15] then c[12]'s piece, then FRAME. Returns c[2] less c[15],
+    # the claim's cell.
+    state = StackBuf(KECCAK_STATE)
+    keccak_row([0, 0, 0, 0, c[8], c[9], c[10], c[11], 0], state, x0=c[14:16], x1=c[0:2], val=1, out_all=1)
+    keccak_row([0, 0, 0, 0, c[2], c[3], c[4], c[5], 0], state, odd=1, out_all=1)
+    c[4] = c[15] + c[12] * HI32_X16 + d3_frame
+    return c[2] + c[15]
+
+
 # ========================= leanXMSS signature verification ========================
 # Every hash is one KECCAK row over the packed input P | ADRSc | values in the even layout (`keccak_row`): cell 0 the
 # claim's EP0 = P[0..16]; cell 1 a T cell, the claim's EP1 = (P[16..18], 0) plus lane 3 (tree, type and keypair, big
@@ -4266,15 +4307,26 @@ def byte_value(tabs, e):
 
 @inline
 def verify_lean_xmss(signer, tabs):
-    # `signer` is one entry of the leanXMSS coverage table, the hash of the claim's hinted cells: P as EP0, EP1, then
-    # the digest input's cells D1, D2, D3, M0, M1, M2, built from the key and the message. D2 and D3 hold the root,
-    # which the path's top node writes, so the signature is the key's.
-    c = StackBuf(CLAIM_INPUT)
+    # `signer` is one entry of the leanXMSS coverage table, written from the claim cells c: P as EP0, EP1, then the
+    # digest input's cells D1, D2, D3, M0, M1, M2, built from the key and the message. D2 and D3 hold the root, which
+    # the path's top node writes, so the signature is the key's. `canonical_claim` pins EP1 to D3; two value reads
+    # pin M0 and M2: their slots' second cells c[16] to c[19] and cell 2 c[20], c[13] the second's cell 4. M0 is
+    # FRAME's last bytes, then M[0..6] as c[16] and c[13]'s piece, then M[6..14] as c[20]; M2 is M[30..36] as c[17]
+    # to c[19], the leaf index zero and the padding's first byte.
+    c = StackBuf(LX_CLAIM_HINT)
     hint_witness(c, "lx_claim")
-    claim = StackBuf(CLAIM_CELLS)
-    claim[0] = signer[GEN ** 0]
-    claim[1] = signer[GEN]
-    keccak_cells(c, claim)
+    c2 = canonical_claim(c, LX_D3_FRAME)
+    spare = StackBuf(2)
+    keccak_row([0, 0, c[20], 0, c[12], c[13], c[14], c[15], 0], spare[0:1], x0=c[15:17], x1=c[16:18], val=1)
+    keccak_row([0, 0, 0, 0, c[13], c[14], c[15], c[16], 0], spare[1:2], x0=c[17:19], x1=c[18:20], val=1)
+    c[5] = LX_M0_FRAME + c[16] * GEN ** 16 + c[13] * Y_INV + c[20] * Y_TOWER
+    c[7] = c[17] + c[18] * GEN ** 16 + c[19] * GEN ** 32 + LX_PAD7
+    # The claim's raw cells (`lean_xmss_raw_cells`): D1, D2, (root[12..18], M[30..36]), M0 less FRAME, M1.
+    signer[GEN ** 0] = c2
+    signer[GEN] = c[3]
+    signer[GEN ** 2] = c[4] + LX_D3_FRAME + Y_TOWER * (c[7] + LX_PAD7)
+    signer[GEN ** 3] = c[5] + LX_M0_FRAME
+    signer[GEN ** 4] = c[6]
     # A node's message cells 4 to 7: the padding past its values, then zeros.
     kn = StackBuf(4)
     kn[0] = PAD_NODE
@@ -4318,7 +4370,7 @@ def verify_lean_xmss(signer, tabs):
     # lane 14's top two and lane 15's bottom two, the claim's last cell.
     rand = StackBuf(3)
     hint_witness(rand, "lx_rand")
-    d1 = c[2] + byte_value(tabs, rand[1]) + byte_value(tabs, rand[2]) * GEN ** 8
+    d1 = c2 + byte_value(tabs, rand[1]) + byte_value(tabs, rand[2]) * GEN ** 8
     leaf_bytes = b3 * GEN ** 48 + b2 * GEN ** 56 + Y_TOWER * (b1 + b0 * GEN ** 8)
     digest = StackBuf(2)
     keccak_row([rand[0], d1, c[3], c[4], LX_FRAME, c[5], c[6], c[7] + leaf_bytes, CLOSE], digest, out_two=1, place=0)
@@ -4577,15 +4629,22 @@ def sp_top_window(c, t, kn, cur, sib, pa, qt, g, h, acc, wi: Const, lo: Const, n
 
 @inline
 def verify_lean_sphincs(signer, tabs):
-    # `signer` is one entry of the leanSPHINCS coverage table: the Keccak-256 of the CLAIM_INPUT cells c, hinted and
-    # laid out as a leanXMSS claim's: PK.seed as EP0, EP1, then H_msg's input cells D1, D2, D3, M0, M1, M2 with R
-    # zero. D2 and D3 hold PK.root, which the top node writes, so the signature is the key's.
-    c = StackBuf(CLAIM_INPUT)
+    # `signer` is one entry of the leanSPHINCS coverage table, written from the CLAIM_INPUT cells c, hinted and laid
+    # out as a leanXMSS claim's: PK.seed as EP0, EP1, then H_msg's input cells D1, D2, D3, M0, M1, M2 with R
+    # zero. D2 and D3 hold PK.root, which the top node writes, so the signature is the key's. `canonical_claim` pins
+    # EP1 to D3; a value read pins M2, M[32..36] as its slots' second cells c[16] and c[17], then the padding.
+    c = StackBuf(SP_CLAIM_HINT)
     hint_witness(c, "sp_claim")
-    claim = StackBuf(CLAIM_CELLS)
-    claim[0] = signer[GEN ** 0]
-    claim[1] = signer[GEN]
-    keccak_cells(c, claim)
+    c2 = canonical_claim(c, SP_D3_FRAME)
+    spare = StackBuf(1)
+    keccak_row([0, 0, 0, 0, c[12], c[13], c[14], c[15], 0], spare, x0=c[15:17], x1=c[16:18], val=1)
+    c[7] = c[16] + c[17] * GEN ** 16 + SP_PAD7
+    # The claim's raw cells (`lean_sphincs_raw_cells`): D1, D2, (root[12..18], M[32..36]), M[0..16], M[16..32].
+    signer[GEN ** 0] = c2
+    signer[GEN] = c[3]
+    signer[GEN ** 2] = c[4] + SP_D3_FRAME + Y_TOWER * (c[7] + SP_PAD7)
+    signer[GEN ** 3] = c[5]
+    signer[GEN ** 4] = c[6]
     kn = StackBuf(4)
     kn[0] = PAD_NODE
     kn[1] = 0
@@ -4608,7 +4667,7 @@ def verify_lean_sphincs(signer, tabs):
     # H_msg, one even row on R | claim | FRAME, R's first 16 bytes hinted and its last two added to D1.
     rand = StackBuf(3)
     hint_witness(rand, "sp_rand")
-    d1 = c[2] + byte_value(tabs, rand[1]) + byte_value(tabs, rand[2]) * GEN ** 8
+    d1 = c2 + byte_value(tabs, rand[1]) + byte_value(tabs, rand[2]) * GEN ** 8
     d = StackBuf(2)
     keccak_row([rand[0], d1, c[3], c[4], SP_FRAME_0, SP_FRAME_1, c[5], c[6], c[7]], d, out_two=1)
 
@@ -4731,8 +4790,8 @@ def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
     return st[0], st[1]
 
 
-# A declared claim list is hashed CLAIM_GROUP claims a loop frame: a claim is 32 bytes,
-# two cells, so a group is 34 cells, two block pairs. The sponge state is carried between
+# A declared claim list is hashed CLAIM_GROUP claims a loop frame: a claim is 80 bytes
+# in five cells, so a group is 85 cells, five block pairs. The sponge state is carried between
 # frames through a heap chain, KECCAK_STATE cells a record, from the zero state: record j
 # holds the state frame j - 1 left. Only the claims after the last whole group depend on
 # the length: a `match` on their count.
@@ -5174,8 +5233,8 @@ def main():
     #
     # so one range check per write keeps each writer inside its own region: that is
     # what makes the statement's split mean which scheme verified which claim. A slot of
-    # either scheme is CLAIM_CELLS cells, the Keccak-256 of the claim's CLAIM_INPUT cells
-    # built from the key and the message.
+    # either scheme is CLAIM_CELLS cells, the claim's key and message bytes, which a raw
+    # signature's check writes from its pinned claim cells.
     meta = StackBuf(8)
     hint_witness(meta, "meta")  # every count in the exponent
     n_lx_g = meta[0]
@@ -5227,7 +5286,7 @@ def main():
     # verifier, which holds it) followed by its own duplicate slots. The coverage
     # indices below run over one space: leanXMSS, then leanSPHINCS.
     #
-    # Each list's digest is a plain hash of its claims, 32 bytes a claim, its padding
+    # Each list's digest is a plain hash of its claims, 80 bytes a claim, its padding
     # binding its length; the statement carries the two digests side by side.
     lx_table = HeapBuf(lx_table_size)
     lean_sphincs_table = HeapBuf(lean_sphincs_table_size)

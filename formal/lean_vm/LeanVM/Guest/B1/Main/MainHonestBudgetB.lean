@@ -225,13 +225,13 @@ structure ClStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
 /-- **`claim_list_digest` on the declared claims of buffer `i` (`0` leanXMSS, `1` leanSPHINCS), by a
 tree of honest shape, within `clB`.** -/
 theorem mainGoalClTB {i : ℕ} (hi : i < 2) {L : List Claim} {dups : List Claim}
-    (he : (hOwn iv s w).getD i [] = L.flatMap digestCells ++ dups.flatMap digestCells) (hn : L.length < 2 ^ 23)
+    (he : (hOwn iv s w).getD i [] = L.flatMap Vector.toList ++ dups.flatMap Vector.toList) (hn : L.length < 2 ^ 23)
     {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
       [gen ^ mfB fs fp iv s w i, gen ^ L.length] (Returns (digestCells (claimListDigest L))) (clHonest L.length)
       (clB fs SB SK L.length) := by
-  have hl : (L.flatMap digestCells).length = claimCells * L.length :=
-    mf_length_flatMap digestCells (fun _ => rfl) L
+  have hl : (L.flatMap Vector.toList).length = claimCells * L.length :=
+    mf_length_flatMap Vector.toList claimCells_length L
   exact claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w) (eP := mfB fs fp iv s w i) hn hl
     (fun rd h => by
       have h1 := mf_reads fs fp iv s w h (i := i) (by omega)
