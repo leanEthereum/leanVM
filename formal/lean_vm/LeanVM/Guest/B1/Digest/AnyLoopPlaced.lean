@@ -73,7 +73,7 @@ theorem caFrameAt_of {κ : ℕ} (hlow : LowDef κ rd) {G nb : ℕ} (hB : 16 * (c
     (hnb : 0 < nb) {c0 eP rg L N I0 B0 q : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
     (hSB : 16 * (claimCells * I0) = rate * B0) (hmem : ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
     (hN : I0 + G * (q + 1) ≤ N) (hx : claimCells * (I0 + G * (q + 1)) ≤ cells.length) (hL : L ≤ 2 ^ κ)
-    (hrec : LoopRecs rd G nb c0 I0 B0 q (q + 1) cells) :
+    (hcan : CellsCanonical cells N) (hrec : LoopRecs rd G nb c0 I0 B0 q (q + 1) cells) :
     CaFrameAt G nb rd (gen ^ c0) (gen ^ eP) (gen ^ rg) (base * gen ^ I0) (gen ^ (L - 1)) (gen ^ q)
       ((List.range G).map fun j => gen ^ o (I0 + G * q + j))
       ((List.range (claimCells * G)).map fun i => cells.getD (claimCells * (I0 + G * q) + i) 0) := by
@@ -86,7 +86,8 @@ theorem caFrameAt_of {κ : ℕ} (hlow : LowDef κ rd) {G nb : ℕ} (hB : 16 * (c
     show B0 + nb * (q + 1) = B0 + nb * q + nb by ring, show I0 + G * (q + 1) = I0 + G * q + G by ring] at hout
   obtain ⟨out, hc, ho⟩ := frame_honest hB hnb (frameBlocks_eq hB hSB q) hout
     (by rw [← show I0 + G * (q + 1) = I0 + G * q + G by ring]; exact hx)
-  refine ⟨by simp, by simp, ?_, _, by rw [hst]; exact hrec q le_rfl (by omega), out, hc, by rw [hst]; exact ho⟩
+  refine ⟨by simp, by simp, ?_, cellsCanonical_slice hcan (by rw [Nat.mul_succ] at hN; omega), _,
+    by rw [hst]; exact hrec q le_rfl (by omega), out, hc, by rw [hst]; exact ho⟩
   rw [hm]; exact childClaimAt_of hlow hmem (by rw [Nat.mul_succ] at hN; omega) hL
 
 /-- **A frame loop of child claims is complete, placed, a frame per iteration, popping its claims'
@@ -104,7 +105,7 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f 
     {κ : ℕ} {Lin : Layout} {c0 eP rg L N I0 B0 M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hSB : 16 * (claimCells * I0) = rate * B0)
     (hM : M < 2 ^ 34) (hk0 : 0 < M) (hN : I0 + G * M ≤ N) (hx : claimCells * (I0 + G * M) ≤ cells.length)
-    (hL : L ≤ 2 ^ κ)
+    (hL : L ≤ 2 ^ κ) (hcan : CellsCanonical cells N)
     (hmem : ∀ rd, MemL rd Lin → LoopRecs rd G nb c0 I0 B0 0 M cells ∧
       ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
     (hRc : ∀ i < keccakState * (M + 1), RegionL Lin (c0 + i))
@@ -131,7 +132,7 @@ theorem anyLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f 
         ((List.range (claimCells * G)).map fun i => cells.getD (claimCells * (I0 + G * j) + i) 0) :=
       fun j hj => caFrameAt_of hlow hB hnb hSB hcm
         (by have := Nat.mul_le_mul_left G (show j + 1 ≤ M by omega); omega)
-        (le_trans (Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_left _ (by omega)) _)) hx) hL
+        (le_trans (Nat.mul_le_mul_left _ (Nat.add_le_add_left (Nat.mul_le_mul_left _ (by omega)) _)) hx) hL hcan
         fun i h1 h2 => hrec i (by omega) (by omega)
     obtain ⟨ρ, h1, h2, h3, h4, h5, h6, h7, hoff, hs⟩ := caFrame_bwdAt hG (hfr q hq) (gen ^ M)
     have hsat : Cmd.SatList rd ρ (caRef G nb f fun rd => coreProgram.Rel rd f).body := by
@@ -190,7 +191,7 @@ theorem anyLoop0_ok : loopShapeF (fn% «child_claim_list_any_loop0») fn_idx% «
 theorem anyLoop0_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} {Lin : Layout}
     {c0 eP rg L N M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hM : M < 2 ^ 34) (hk0 : 0 < M) (hN : claimBig * M ≤ N) (hx : claimCells * (claimBig * M) ≤ cells.length)
-    (hL : L ≤ 2 ^ κ)
+    (hL : L ≤ 2 ^ κ) (hcan : CellsCanonical cells N)
     (hmem : ∀ rd, MemL rd Lin → LoopRecs rd claimBig bigBlocks c0 0 0 0 M cells ∧
       ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
     (hRc : ∀ i < keccakState * (M + 1), RegionL Lin (c0 + i))
@@ -204,7 +205,7 @@ theorem anyLoop0_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {�
       (f := fn% «child_claim_list_any_loop0») (by kernel_rfl))
     anyLoop0_ok.1 anyLoop0_ok.2.1 anyLoop0_ok.2.2.1 (by decide) ca_linked0 anyLoop0_ok.2.2.2
     child_claim_list_any_loop0_iff (by decide) (by decide) (by decide) hM hk0 (by omega) (by rw [Nat.zero_add]; exact hx)
-    hL hmem hRc hR2 hR3
+    hL hcan hmem hRc hR2 hR3
 
 theorem anyLoop1_ok : loopShapeF (fn% «child_claim_list_any_loop1») fn_idx% «child_claim_list_any_loop1» = true ∧
     (loopPre (fn% «child_claim_list_any_loop1»)).all isAtomS = true ∧
@@ -218,6 +219,7 @@ theorem anyLoop1_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {�
     {c0 eP rg L N a M : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hM : M < 2 ^ 34) (hk0 : 0 < M) (hN : claimBig * a + claimGroup * M ≤ N)
     (hx : claimCells * (claimBig * a + claimGroup * M) ≤ cells.length) (hL : L ≤ 2 ^ κ)
+    (hcan : CellsCanonical cells N)
     (hmem : ∀ rd, MemL rd Lin → LoopRecs rd claimGroup groupBlocks c0 (claimBig * a) (bigBlocks * a) 0 M cells ∧
       ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
     (hRc : ∀ i < keccakState * (M + 1), RegionL Lin (c0 + i))
@@ -232,7 +234,7 @@ theorem anyLoop1_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {�
     anyLoop1_ok.1 anyLoop1_ok.2.1 anyLoop1_ok.2.2.1 (by decide) ca_linked1 anyLoop1_ok.2.2.2
     child_claim_list_any_loop1_iff (by decide) (by decide)
     (by simp only [claimCells, claimBig, rate, bigBlocks]; ring) hM hk0
-    hN hx hL hmem hRc hR2 hR3
+    hN hx hL hcan hmem hRc hR2 hR3
 
 end
 end LeanVM.Guest.B1.Digest

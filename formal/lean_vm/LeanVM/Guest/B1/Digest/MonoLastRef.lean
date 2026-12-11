@@ -6,6 +6,7 @@
 
 module
 
+public import LeanVM.Guest.B1.Digest.ChildLastRef
 public import LeanVM.Guest.B1.Digest.RecRef
 public import LeanVM.Guest.Ref.Link
 import Mathlib.Data.List.GetD
@@ -19,7 +20,8 @@ table entry `ent0` the record `rec` holds after its state (`rec[g^KECCAK_STATE]`
 `k = 0` the padding block continuing the state of the record (`recLoads`), and the walk ends at
 `cov0`. Else `child_claims_mono` walks `k` claims by hinted gaps `gap j`, each read through
 (`assert_gpow`): claim `j`'s coverage slot `covW (j + 1) · g^j` holds `mark` and its `CLAIM_CELLS`
-cells are read at `entW (j + 1) · g^(CLAIM_CELLS j + c)`; they are hashed continuing the record's
+cells are read at `entW (j + 1) · g^(CLAIM_CELLS j + c)`; each claim's last cell is asserted in `K`
+(`canonCmds`); they are hashed continuing the record's
 state; the walk ends at `covW k · g^k`. Last, the walk's end is `q · region` for a `q` range checked
 against `limit_g`. `cmlRef_sem` is its meaning `MonoLastM`.
 -/
@@ -97,7 +99,7 @@ def cmlRef (k : ℕ) : Func CmName where
         true [.v (.out 0), .v (.out 1)] ++ [.load (.v .cov0) (.v .rcd) keccakState] ++ cmlEnd (.v .cov0)
     else
       [.load (.v .cov0) (.v .rcd) keccakState, .load (.v .ent0) (.v .rcd) (keccakState + 1)] ++
-        unroll 0 k cmlClaim ++ recLoads .rc (.v .rcd) 0 ++
+        unroll 0 k cmlClaim ++ canonCmds CmName.cell k ++ recLoads .rc (.v .rcd) 0 ++
         chainC (recTms .rc) (fun j => .v (.run j)) (appR (cmlMsg (claimCells * k))
           ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k)) true
           [.v (.out 0), .v (.out 1)] ++
@@ -125,7 +127,7 @@ def MonoClaimAt (rd : Reader) (cov0 ent0 mark : E) (gaps : List E) (j : ℕ) (ce
 /-- **`child_claim_list_mono_last(rec, region, mark, limit_g, k)`'s meaning**: the record `rec` holds
 the state `init`, then the walk's slot `cov0` (and, for `k ≠ 0`, its entry `ent0`); for `k = 0` the
 padding block from `init` writes the digest's cells and the walk ends at `cov0`; else `k` claims of
-gaps `gaps` (`MonoClaimAt`) whose `CLAIM_CELLS · k` cells are hashed from `init`, the walk ending at
+gaps `gaps` (`MonoClaimAt`), each canonical, whose `CLAIM_CELLS · k` cells are hashed from `init`, the walk ending at
 `covW k · g^k`. The walk's end is `q · region` for a `q` range checked against `limit_g`. -/
 def MonoLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
   | [rec, reg, mark, limit], [d0, d1] => ∃ init, RecAt rd rec init ∧ ∃ cov0 ent0,
@@ -133,7 +135,7 @@ def MonoLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
       if k = 0 then ChainR init (padCells [0] 0) 1 true [d0, d1] ∧
         ∃ q, cov0 = q * reg ∧ RangeChecked rd q limit
       else ∃ gaps cells : List E, gaps.length = k ∧ cells.length = claimCells * k ∧
-        (∀ j < k, MonoClaimAt rd cov0 ent0 mark gaps j cells) ∧
+        (∀ j < k, MonoClaimAt rd cov0 ent0 mark gaps j cells) ∧ CellsCanonical cells k ∧
         ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true
           [d0, d1] ∧
         ∃ q, covW cov0 gaps k * word (2 ^ k) 0 = q * reg ∧ RangeChecked rd q limit
@@ -207,7 +209,7 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
       RecAt rd (ρ .rcd) ((recTms .rc).map (Tm.eval ρ)) ∧
       ∃ cells : List E, cells.length = claimCells * k ∧
         (∀ j < k, MonoClaimAt rd (ρ .cov0) (ρ .ent0) (ρ .mark) (gapsOf ρ k) j cells) ∧
-        ChainR ((recTms .rc).map (Tm.eval ρ)) (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k))
+        CellsCanonical cells k ∧ ChainR ((recTms .rc).map (Tm.eval ρ)) (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k))
           true [ρ (.out 0), ρ (.out 1)] ∧
         ∃ q, covW (ρ .cov0) (gapsOf ρ k) k * word (2 ^ k) 0 = q * ρ .reg ∧ RangeChecked rd q (ρ .limit) := by
   simp only [cmlRef, ite_eq_right hk] at hb
@@ -222,11 +224,12 @@ theorem cmlRef_fwdAt {k : ℕ} (hk : k ≠ 0) {ρ : CmName → E} (hb : Cmd.SatL
     | succ j ih =>
       simp only [cmlEnt, Tm.eval, entW, ih (by omega), hG j (by omega),
         Tm.powC_eval ρ _ (show 1 ≤ claimCells by decide)]
-  rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
-    Cmd.satList_unroll, rec_iff, cmlEnd_iff] at hb
-  obtain ⟨⟨⟨⟨⟨hc0, he0, -⟩, hcl⟩, hrc⟩, hch⟩, hend, hr⟩ := hb
+  rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
+    Cmd.satList_unroll, canonCmds_iff, rec_iff, cmlEnd_iff] at hb
+  obtain ⟨⟨⟨⟨⟨⟨hc0, he0, -⟩, hcl⟩, hcn⟩, hrc⟩, hch⟩, hend, hr⟩ := hb
   refine ⟨by simpa only [Cmd.Sat, Tm.eval] using hc0, by simpa only [Cmd.Sat, Tm.eval] using he0, hrc,
-    (List.range (claimCells * k)).map fun i => ρ (.cell i), by simp, fun j hj => ?_, ?_, ρ .q, ?_,
+    (List.range (claimCells * k)).map fun i => ρ (.cell i), by simp, fun j hj => ?_, cellsCanonical_map hcn,
+    ?_, ρ .q, ?_,
     ρ .ry, ρ .rt1, ρ .rt2, hr⟩
   · have h := hcl j (Nat.zero_le j) hj
     rw [cmlClaim, List.cons_append, List.cons_append, List.nil_append, Cmd.satList_cons,
@@ -252,7 +255,7 @@ def MonoLastAt (k : ℕ) (rd : Reader) (gaps : List E) : List E → List E → P
       if k = 0 then ChainR init (padCells [0] 0) 1 true [d0, d1] ∧
         ∃ q, cov0 = q * reg ∧ RangeChecked rd q limit
       else ∃ cells : List E, gaps.length = k ∧ cells.length = claimCells * k ∧
-        (∀ j < k, MonoClaimAt rd cov0 ent0 mark gaps j cells) ∧
+        (∀ j < k, MonoClaimAt rd cov0 ent0 mark gaps j cells) ∧ CellsCanonical cells k ∧
         ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true
           [d0, d1] ∧
         ∃ q, covW cov0 gaps k * word (2 ^ k) 0 = q * reg ∧ RangeChecked rd q limit
@@ -294,7 +297,7 @@ theorem cmlRef_bwdAt {k : ℕ} {gaps : List E} {args rets : List E} (h : MonoLas
     rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, rec_iff, hT, cmlEnd_iff]
     exact ⟨⟨⟨hst, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩, hc0, trivial⟩, hq, hr⟩
   · rename_i hk
-    obtain ⟨cells, hlg, hl, hcl, hch, q, hq, y, t1, t2, hr⟩ := hm
+    obtain ⟨cells, hlg, hl, hcl, hcn, hch, q, hq, y, t1, t2, hr⟩ := hm
     choose gt hgt using fun j (hj : j < k) => (hcl j hj).1
     let gtw : ℕ → E := fun j => if hj : j < k then gt j hj else 0
     obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms CmName.rc) (tk := fun j => .v (CmName.run j))
@@ -309,9 +312,10 @@ theorem cmlRef_bwdAt {k : ℕ} {gaps : List E} {args rets : List E} (h : MonoLas
     refine ⟨ρ, rfl, ?_, rfl, fun _ => rfl⟩
     show Cmd.SatList rd ρ (cmlRef k).body
     simp only [cmlRef, ite_eq_right hk]
-    rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
-      Cmd.satList_unroll, rec_iff, hT, cmlEnd_iff]
-    refine ⟨⟨⟨⟨⟨hc0, he0 hk, trivial⟩, fun j _ hj => ?_⟩, hst⟩, hg ρ hT ?_ rfl fun _ => rfl⟩, ?_, hr⟩
+    rw [Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append, Cmd.satList_append,
+      Cmd.satList_unroll, canonCmds_iff, rec_iff, hT, cmlEnd_iff]
+    refine ⟨⟨⟨⟨⟨⟨hc0, he0 hk, trivial⟩, fun j _ hj => ?_⟩, fun j hj => hcn j hj⟩, hst⟩,
+      hg ρ hT ?_ rfl fun _ => rfl⟩, ?_, hr⟩
     · rw [cmlClaim_iff ρ gaps (fun _ => rfl)]
       obtain ⟨-, h2, h3⟩ := hcl j hj
       exact ⟨by simp only [ρ, gtw, dite_eq_left hj]; exact hgt j hj, h2, fun c hc => h3 c hc⟩
@@ -334,10 +338,10 @@ theorem cmlRef_sem (k : ℕ) (rd : Reader) (args rets : List E) :
       refine ⟨?_, ρ .q, by simpa only [Tm.eval] using he, ρ .ry, ρ .rt1, ρ .rt2, hr⟩
       have := chainC_chainR hch
       rwa [const_eval] at this
-    · obtain ⟨hc0, he0, hrc, cells, hl, hcl, hch, q, hend, hr⟩ := cmlRef_fwdAt hk hb
+    · obtain ⟨hc0, he0, hrc, cells, hl, hcl, hcn, hch, q, hend, hr⟩ := cmlRef_fwdAt hk hb
       refine ⟨_, hrc, ρ .cov0, ρ .ent0, hc0, fun _ => he0, ?_⟩
       rw [ite_eq_right hk]
-      exact ⟨gapsOf ρ k, cells, by simp [gapsOf], hl, hcl, hch, q, hend, hr⟩
+      exact ⟨gapsOf ρ k, cells, by simp [gapsOf], hl, hcl, hcn, hch, q, hend, hr⟩
   · intro hm
     obtain ⟨gaps, h⟩ := monoLastAt_of hm
     obtain ⟨ρ, hp, hb, hr, -⟩ := cmlRef_bwdAt h

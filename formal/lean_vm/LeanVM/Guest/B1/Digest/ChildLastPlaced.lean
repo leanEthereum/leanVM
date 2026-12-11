@@ -143,14 +143,14 @@ theorem childLastAt_honest {κ : ℕ} {rd : Reader} (hlow : LowDef κ rd) {stP e
     {cells : List E} {base : E} (hSB : 16 * (claimCells * S) = rate * B)
     (hin : RecState rd (gen ^ stP) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * S)))))
     (hmem : ChildMem rd rg eP L N o cells (fun j => base * gen ^ j)) (hSk : S + k ≤ N)
-    (hl : cells.length = claimCells * (S + k)) (hL : L ≤ 2 ^ κ) {d0 d1 : E}
+    (hl : cells.length = claimCells * (S + k)) (hL : L ≤ 2 ^ κ) (hcan : CellsCanonical cells N) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) :
     ChildLastAt k rd ((List.range k).map fun j => gen ^ o (S + j))
       ((List.range (claimCells * k)).map fun i => cells.getD (claimCells * S + i) 0)
       [gen ^ stP, gen ^ eP, gen ^ rg, base * gen ^ S, gen ^ (L - 1)] [d0, d1] := by
   have hl' : cells.length = claimCells * S + claimCells * k := by rw [hl, Nat.mul_add]
   have hle : claimCells * S + claimCells * k ≤ cells.length := hl'.ge
-  refine ⟨_, hin, by simp, by simp, childClaimAt_of hlow hmem hSk hL, ?_⟩
+  refine ⟨_, hin, by simp, by simp, childClaimAt_of hlow hmem hSk hL, cellsCanonical_slice hcan hSk, ?_⟩
   have hdl : (cells.drop (claimCells * S)).length ≤ claimCells * k := by simp only [List.length_drop]; omega
   rw [map_getD_slice hle, List.take_of_length_le hdl]
   refine lastChain_honest (n := B) (pre := cellsBytes (cells.take (claimCells * S))) ?_ (InitR.stateCells _)
@@ -164,7 +164,7 @@ claims `S ..< S + k`, the last of a child's list held by the memory (`ChildMem`,
 theorem ccl_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ k : ℕ} (hk : k < claimGroup)
     {Lin : Layout} {stP eP rg L N S B : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E}
     (hSB : 16 * (claimCells * S) = rate * B) (hSk : S + k ≤ N) (hl : cells.length = claimCells * (S + k))
-    (hL : L ≤ 2 ^ κ)
+    (hL : L ≤ 2 ^ κ) (hcan : CellsCanonical cells N)
     (hmem : ∀ rd, MemL rd Lin →
       RecState rd (gen ^ stP) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * S)))) ∧
       ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
@@ -185,7 +185,7 @@ theorem ccl_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ k :
       B1.disj_nil, fun rd hlow hm => ?_⟩
     simp only [List.append_nil, List.nil_append] at hm
     obtain ⟨hin, hcm⟩ := hmem rd hm
-    have hat := childLastAt_honest hlow hSB hin hcm hSk hl hL hd
+    have hat := childLastAt_honest hlow hSB hin hcm hSk hl hL hcan hd
     obtain ⟨ρ, hoff, hp, hsat, hret⟩ := cclRef_bwdAt hat
     have hp0 := hp
     obtain ⟨hp', -, hh⟩ := Map.check_bwd_at (C := coreProgram.Rel rd) (pos := [])

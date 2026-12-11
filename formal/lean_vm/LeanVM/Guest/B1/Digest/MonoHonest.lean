@@ -121,6 +121,7 @@ structure MonoHon (rd : Reader) (rg eP L n c0 : ℕ) (o : ℕ → ℕ) (cells : 
   len : cells.length = claimCells * n
   inc : ∀ i < n, mStart o i ≤ o i
   fin : mStart o n ≤ L
+  can : CellsCanonical cells n
 
 namespace MonoHon
 
@@ -141,7 +142,7 @@ theorem loop_frames {G nb : ℕ} {cG cE : E} (hB : 16 * (claimCells * G) = rate 
   rw [Nat.mul_succ] at this
   exact (monoFrameAt_honest (S := fun j => s0 + G * j) (B := fun j => b0 + nb * j) hB hnb hcG hcE h.low le_rfl h.Llt
     h.mem hrec hj (by simp only [Nat.mul_succ]; omega) (by simp only [Nat.mul_succ]; omega) (frameBlocks_eq hB hSB j)
-    h.inc (by omega) (by rw [h.len]; exact Nat.mul_le_mul_left _ (by omega))).frameM
+    h.inc (by omega) (by rw [h.len]; exact Nat.mul_le_mul_left _ (by omega)) h.can).frameM
 
 /-- The records of the big frames. -/
 theorem recs0 (h : MonoRecs rd c0 rg eP o cells (startOf n) (recBlocks (bigsOf n)) (frames n - 1)) :
@@ -209,7 +210,7 @@ theorem lastAt (h : MonoHon rd rg eP L n c0 o cells base) {d0 d1 : E}
   have hm : n % claimGroup ≤ n := Nat.mod_le _ _
   refine monoLastAt_honest h.low le_rfl h.Llt h.mem (fun i hi => h.inc _ (by omega)) (by omega) h.len
     (by rw [hs, show n - n % claimGroup + n % claimGroup = n by omega]; exact h.fin)
-    (by simp only [claimGroup] at hc ⊢; omega) ?_ h3 h1 h2 hd
+    (by simp only [claimGroup] at hc ⊢; omega) h.can ?_ h3 h1 h2 hd
   rw [startOf, recClaims_add, recBlocks_add]
   simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring
 

@@ -78,7 +78,7 @@ private theorem out_of_mono {rd : Reader} (hm : MemOk rd) {e reg base lim b g r 
   simp only [List.cons.injEq, and_true] at hargs hrets
   obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := hargs
   obtain ⟨rfl, rfl⟩ := hrets
-  obtain ⟨a, bb, c, ha, hba, hbb, hgb, hc, hrc, os, cells, O, hlen, hw, hat, hd, -, q, hq, hrq⟩ :=
+  obtain ⟨a, bb, c, ha, hba, hbb, hgb, hc, hrc, os, cells, O, hlen, hw, hat, hcn, hd, -, q, hq, hrq⟩ :=
     monoBody_walk hm (fun _ _ _ h => h) hb0
   have e1 : a = a' := gen_pow_inj' (by omega) (by omega) (hba.symm.trans hb)
   have e2 : bb = b' := gen_pow_inj' (by omega) (by omega) (hgb.symm.trans hg)
@@ -88,7 +88,7 @@ private theorem out_of_mono {rd : Reader} (hm : MemOk rd) {e reg base lim b g r 
   have hO := MonoWalk.lt_order hw (by omega)
   have hs := monoSlots hm hw hat hO hq hrq
   refine ⟨true, fun j => os.getD j 0, cells, by rw [hat.1, hlen], fun _ i j hij hj => hw.1 i j hij (by omega),
-    fun j hj => ⟨hs j (by omega), ?_, (hat.2 j (by omega)).2⟩, hd⟩
+    fun j hj => ⟨hs j (by omega), ?_, (hat.2 j (by omega)).2⟩, hd, hcn⟩
   simpa using (hat.2 j (by omega)).1
 
 /-- **`child_claim_list_digest` rebuilds a child's claim list at hinted slots, by either walk,
@@ -111,7 +111,8 @@ theorem child_claim_list_digest_sound : child_claim_list_digest_sound_Spec := by
     have hn0 : n = 0 := gen_pow_inj' (by omega) (by omega)
       (by rw [← hng, pow_zero]; exact e_add_eq_zero_iff.mp h1)
     subst hn0
-    refine ⟨false, fun _ => 0, [], rfl, fun h => absurd h (by simp), fun j hj => absurd hj (by omega), ?_⟩
+    refine ⟨false, fun _ => 0, [], rfl, fun h => absurd h (by simp), fun j hj => absurd hj (by omega), ?_,
+      fun j hj => absurd hj (by omega)⟩
     show [ρ .d0, ρ .d1] = _
     simpa [Tm.eval] using HashR.sound2 hh
   · obtain ⟨hls, -, hm0, hm1⟩ := hnz h1

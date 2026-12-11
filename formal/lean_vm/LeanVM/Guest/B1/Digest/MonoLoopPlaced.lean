@@ -65,7 +65,8 @@ theorem monoFrameAt_honest {κ G nb c rg eP L n R j : ℕ} {cG cE base : E} {o S
     (hcG : cG = gen ^ G) (hcE : cE = gen ^ (claimCells * G)) (hlow : LowDef κ rd) (hκ : 23 ≤ κ) (hL : L < 2 ^ 23)
     (hm : ChildMem rd rg eP L n o cells (fun _ => base)) (hrec : MonoRecs rd c rg eP o cells S B R) (hj : j < R)
     (hS : S (j + 1) = S j + G) (hBs : B (j + 1) = B j + nb) (hSB : 16 * (claimCells * S j) = rate * B j)
-    (hinc : ∀ i < n, mStart o i ≤ o i) (hsk : S j + G ≤ n) (hx : claimCells * (S j + G) ≤ cells.length) :
+    (hinc : ∀ i < n, mStart o i ≤ o i) (hsk : S j + G ≤ n) (hx : claimCells * (S j + G) ≤ cells.length)
+    (hcan : CellsCanonical cells n) :
     MonoFrameAt G nb cG cE rd (gen ^ c) base (gen ^ j) (gen ^ (rg + mStart o (S j)))
       (gen ^ (eP + claimCells * mStart o (S j)))
       (stateCells (absorbChunks (B j) zeroState (cellsBytes (cells.take (claimCells * S j))))) (gapsW o (S j) G) := by
@@ -80,7 +81,7 @@ theorem monoFrameAt_honest {κ G nb c rg eP L n R j : ℕ} {cG cE base : E} {o S
   unfold MonoFrameAt
   rw [rec_pow]
   refine ⟨h1, h2, cellsFrom cells (S j) G, gapsW_length, by simp [cellsFrom],
-    monoClaims_honest hlow hκ hL hm hinc' hsk, ?_, ?_, h3, out, hc, ho⟩
+    monoClaims_honest hlow hκ hL hm hinc' hsk, cellsCanonical_slice hcan hsk, ?_, ?_, h3, out, hc, ho⟩
   · rw [hx', hcG, ← pow_add, hxe]
     exact (loadHolds_gpow (by simp only [monoRec, keccakState]; omega)).mp h1'
   · rw [hy, hcE, ← pow_add, hye]
@@ -150,7 +151,7 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base) ∧
       MonoRecs rd c rg eP o cells (fun j => s0 + G * j) (fun j => b0 + nb * j) M)
     (hinc : ∀ i < n, mStart o i ≤ o i) (hn : s0 + G * M ≤ n) (hx : claimCells * (s0 + G * M) ≤ cells.length)
-    (hR1 : ∀ q ≤ M, ∀ i < monoRec, RegionL Lin (c + monoRec * q + i))
+    (hcan : CellsCanonical cells n) (hR1 : ∀ q ≤ M, ∀ i < monoRec, RegionL Lin (c + monoRec * q + i))
     (hR2 : ∀ j < n, RegionL Lin (rg + o j)) (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) :
     CompleteAtDTBR fs cert κ f Lin [gen ^ 0, gen ^ M, gen ^ c, base] (Returns [])
       (fun rd t => t.pops coreProgram rd = gapPops o s0 (G * M)) (M * fs f + fs (tailKey f)) := by
@@ -172,7 +173,7 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
     ⟨_, monoFrameAt_honest (S := fun j => s0 + G * j) (B := fun j => b0 + nb * j) hB hnb hcG hcE hlow hκ hL
       (hmem rd hm).1 (hmem rd hm).2 hj (by simp only [Nat.mul_succ]; omega) (by simp only [Nat.mul_succ]; omega)
       (frameBlocks_eq hB hSB j) hinc (by nlinarith)
-      (le_trans (Nat.mul_le_mul_left _ (by nlinarith)) hx)⟩
+      (le_trans (Nat.mul_le_mul_left _ (by nlinarith)) hx) hcan⟩
   have hblk : ∀ j < M, LoopBlockInP κ fn Lin j (gen ^ M) [gen ^ c, base] (gapPops o (s0 + G * j) G) := by
     intro j hj rd hlow hm
     obtain ⟨tok, hF⟩ := hfr rd hlow hm j hj

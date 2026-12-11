@@ -258,7 +258,7 @@ theorem mono_replay {rd : Reader} (hm : MemOk rd) {σ : Val} {bufs : List ℕ} {
       [ρ .d0, ρ .d1] := by
     rw [hE, hReg, hBase, hLim, hB, hG, hR]; exact hbody
   have hC : ∀ g a r, C g a r → coreProgram.Rel rd g a r := fun _ _ _ h => KidRel.rel h.1
-  obtain ⟨a, bb, c, ha, hbv, hbb, hgv, hc, hrv, os, cells, O, hlen, hwk, hat, -, hrec, q, hq, hrc⟩ :=
+  obtain ⟨a, bb, c, ha, hbv, hbb, hgv, hc, hrv, os, cells, O, hlen, hwk, hat, -, -, hrec, q, hq, hrc⟩ :=
     monoBody_walk hm hC hbody'
   obtain ⟨-, hreg0, he0, -, hl0, -, hl1, ⟨k, hk, -, hcall⟩, -, -⟩ := hbody'
   rw [hbv] at hl0
