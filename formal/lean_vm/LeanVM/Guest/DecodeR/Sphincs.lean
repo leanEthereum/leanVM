@@ -1,22 +1,21 @@
 module
 
 import LeanVM.ToMathlib.List
-import Mathlib.Tactic.IntervalCases
 public import LeanVM.Guest.DecodeR.Cells
 public import LeanVM.Ram.Lang.Rewrite
+public import LeanVM.Ram.Decoder.Bytes
 
 /-!
-# leanSPHINCS's check, off the sites and the hinted values
+# leanSPHINCS's check, off the sites
 
-`sphincsCheckR T d L pcs fo` reads the raw leanSPHINCS check `main_loop3`'s iteration makes off its
-frame `fo`, the dictionary `d` an argument: the words of `main_loop3`'s owner table (the site
-`sphincsFrame`, `spNameW`), each layer's `sp_layer` frame (looked up by its call's words,
-`layerArgsR`) and its words (the site `layerFrame`), the dispatches' exponents off the lane table,
-then the signature's bytes in the statement's layout (`Sig.spSigBytes`): each hinted value's bytes
-off the values' index (`rowValR`) at its instruction's `pc` in its arm (the positions as `pc`s,
-`pcsK`) and its frame's pointer (`main_loop3`'s, or its layer's), a chain at its top digit its
-stream's window, eagerly, so no closure holds the dictionary. **`sphincsCheckR_eq`**: it is
-`Fast.spCsA` of the frame map's frame and `Sig.spSigOf` of the hinted values `Fast.svN` reads.
+`sphincsCheckR T d L fo` reads the raw leanSPHINCS check `main_loop3`'s iteration makes off its
+frame `fo`, the dictionary `d` an argument: each word of `main_loop3`'s owner table at its cell
+(`swR`, the site `sphincsFrame`), each layer's `sp_layer` frame (looked up by its call's words,
+`swNamesR`) and its words (`lwR`, the site `layerFrame`), the dispatches' exponents off the lane
+table, then the signature's bytes in the statement's layout (`Sig.spSigBytes`), eagerly, so no
+closure holds the dictionary: each byte written once before the rest (`valueOnto` a value's `18`),
+the signature built at its proved length (`length_sphincsBytesR`). **`sphincsCheckR_eq`**: it is
+`Fast.spCsA` and `Fast.spSigOfA` of the frame map's frames.
 -/
 
 namespace LeanVM.Guest.DecodeR
@@ -36,323 +35,457 @@ theorem flatMap_congr_left {α β : Type} {l : List α} {f g : α → List β} (
     simp only [List.flatMap_cons]
     rw [h a List.mem_cons_self, ih fun x hx ↦ h x (List.mem_cons_of_mem _ hx)]
 
-/-- The word of a name of `main_loop3`'s, off its owners' words `ws` (`Fast.spNameA`). -/
-def spNameW (ws : Array E) (x : SphName) : E :=
-  match spWordIdx x with
-  | some j => ws.getD j 0
-  | none => 0
-
-/-- Layer `l`'s call's arguments (`spLayerArgs`), each term evaluated at `main_loop3`'s words `ws`:
-no term built. -/
-def layerArgsR (ws : Array E) (l : ℕ) : List E :=
-  if l = 0 then
-    [spNameW ws (.c 0), spNameW ws (.c 1),
-      (spNameW ws (.hx 1) + spNameW ws (.hx 2) * word 32 0) * word (2 ^ 40) 0 + spNameW ws (.hx 0),
-      spNameW ws (.fkey 0), spNameW ws (.fkey 1)]
-  else if l = 1 then
-    [spNameW ws (.c 0), spNameW ws (.c 1) + word 0 (2 ^ (15 + 1)),
-      spNameW ws (.hx 2) * word (2 ^ 40) 0 + spNameW ws (.hx 1), spNameW ws (.pt 0 8), spNameW ws (.pt 0 9)]
-  else
-    [spNameW ws (.c 0), spNameW ws (.c 1) + word 0 (2 ^ (15 + 2)), spNameW ws (.hx 2),
-      spNameW ws (.pt 1 8), spNameW ws (.pt 1 9)]
-
-theorem layerArgsR_eq (ws : Array E) (l : ℕ) :
-    layerArgsR ws l = (spLayerArgs l).map (Tm.eval (spNameW ws)) := by
-  unfold layerArgsR spLayerArgs spCl spK0 spK1
-  split_ifs <;> rfl
-
-/-- **A stream's window's digest**, off its two cells' number: its `18` bytes from byte `2c`
-(`windowDigR_eq`). -/
+/-- **A value's digest**, off its two cells' number: its `18` bytes from byte `2c` (`placedBytes`,
+`windowDigR_eq`). -/
 def windowDigR (c : ℕ) (a b : E) : BitVec (8 * 18) :=
   BitVec.ofFin ⟨(cellNat a + 2 ^ 128 * cellNat b) / 2 ^ (16 * c) % 2 ^ (8 * 18),
     Nat.mod_lt _ (Nat.two_pow_pos _)⟩
 
-theorem windowDigR_eq (c : ℕ) (hc : c < 8) (a b : E) :
-    HashSig.ofLittleEndianBytes 18 (streamWindow ⟨c, hc⟩ a b) = windowDigR c a b := by
-  apply BitVec.eq_of_toNat_eq
+/-- A value's bytes are its two cells' number's from byte `2c`. -/
+theorem placedBytes_leBytes (c : ℕ) (hc : c < 8) (a b : E) :
+    placedBytes ⟨c, hc⟩ a b = leBytes ((cellNat a + 2 ^ 128 * cellNat b) / 2 ^ (16 * c)) 18 := by
   have hN : a.toBytes ++ b.toBytes = leBytes (cellNat a + 256 ^ 16 * cellNat b) (16 + 16) := by
     rw [leBytes_add_mul _ _ _ _ (by have := cellNat_lt a; norm_num; omega),
       ← cellBytes_eq_leBytes, ← cellBytes_eq_leBytes]
     rfl
-  have hw : ((leBytes (cellNat a + 256 ^ 16 * cellNat b) (16 + 16)).drop (2 * c)).take 18 =
-      leBytes ((cellNat a + 256 ^ 16 * cellNat b) / 256 ^ (2 * c)) 18 := by
-    rw [show 16 + 16 = 2 * c + (18 + (14 - 2 * c)) by omega, ← leBytes_append,
-      List.drop_left' (length_leBytes _ _), ← leBytes_append, List.take_left' (length_leBytes _ _)]
-  have h1 : (256 : ℕ) ^ 16 = 2 ^ 128 := by norm_num
-  have h2 : (256 : ℕ) ^ (2 * c) = 2 ^ (16 * c) := by
+  have h2 : (2 : ℕ) ^ (16 * c) = 256 ^ (2 * c) := by
     rw [show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul]
     ring_nf
-  have h3 : (256 : ℕ) ^ 18 = 2 ^ (8 * 18) := by norm_num
-  simp only [HashSig.ofLittleEndianBytes, streamWindow, windowDigR, BitVec.toNat_ofNat,
-    BitVec.toNat_ofFin]
-  rw [hN, hw]
+  show ((a.toBytes ++ b.toBytes).drop (2 * c)).take 18 = _
+  rw [hN, show 16 + 16 = 2 * c + (18 + (14 - 2 * c)) by omega, ← leBytes_append,
+    List.drop_left' (length_leBytes _ _), ← leBytes_append, List.take_left' (length_leBytes _ _), h2,
+    show (2 : ℕ) ^ 128 = 256 ^ 16 by norm_num]
+
+theorem windowDigR_eq (c : ℕ) (hc : c < 8) (a b : E) :
+    HashSig.ofLittleEndianBytes 18 (placedBytes ⟨c, hc⟩ a b) = windowDigR c a b := by
+  apply BitVec.eq_of_toNat_eq
+  rw [placedBytes_leBytes c hc]
+  simp only [HashSig.ofLittleEndianBytes, windowDigR, BitVec.toNat_ofNat, BitVec.toNat_ofFin]
   change leNat _ % _ = _
-  rw [leNat_leBytes, h1, h2, h3, Nat.mod_mod]
+  rw [leNat_leBytes, show (256 : ℕ) ^ 18 = 2 ^ (8 * 18) by norm_num, Nat.mod_mod]
 
-/-- Stream cell `m` of a layer's call, off its words `lw` (`spSt`). -/
-def stCellW (lw : Array E) (m : ℕ) : E :=
-  if m = spStreamCells - 1 then lw.getD 58 0 + yW else lw.getD (18 + m) 0
+/-- **A value's bytes before `tl`**: the `18` bytes from byte `2c` of two cells (`valueOnto_eq`),
+written out off their window's number. -/
+def valueOnto (c : ℕ) (a b : E) (tl : List UInt8) : List UInt8 :=
+  Ram.Decoder.digest18Onto (windowDigR c a b).toNat tl
 
-/-- Layer `l`'s chains' bytes `i, i + 1, …`, `n` of them, off its words `lw` and groups' arms
-`arms`: at its top digit the stream's window, else its value at the layer's frame `fpl`. -/
-def spChainBytesR (d : Dict) (pcs : Array K) (lw : Array E) (arms : Array ℕ) (l : ℕ) (fpl : K) :
-    ℕ → ℕ → List UInt8
+theorem valueOnto_eq (c : ℕ) (hc : c < 8) (a b : E) (tl : List UInt8) :
+    valueOnto c a b tl = placedBytes ⟨c, hc⟩ a b ++ tl := by
+  rw [valueOnto, Ram.Decoder.digest18Onto_eq, Ram.Decoder.bytesOnto_eq_leBytes, placedBytes_leBytes c hc]
+  simp only [windowDigR, BitVec.toNat_ofFin]
+  rw [show (2 : ℕ) ^ (8 * 18) = 256 ^ 18 by norm_num, leBytes_mod]
+
+theorem valueOnto_zero (a b : E) (tl : List UInt8) : valueOnto 0 a b tl = slotValue a b ++ tl :=
+  valueOnto_eq 0 (by decide) a b tl
+
+theorem length_valueOnto (c : ℕ) (a b : E) (tl : List UInt8) :
+    (valueOnto c a b tl).length = 18 + tl.length := by
+  rw [valueOnto, Ram.Decoder.digest18Onto_eq, Ram.Decoder.length_bytesOnto]
+
+/-- The words of entries `j, j + 1, …` of a site, `n` of them, off the frame `fo`. -/
+def siteWordsR (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) : ℕ → ℕ → List E
   | 0, _ => []
-  | n + 1, i =>
-    (if (if i % 2 = 0 then arms.getD (i / 2) 0 / 16 else arms.getD (i / 2) 0 % 16) = 15 then
-      streamWindow ⟨i % 8, Nat.mod_lt _ (by decide)⟩ (stCellW lw ((48 + 18 * i) / 16 - 3))
-        (stCellW lw ((48 + 18 * i) / 16 - 3 + 1))
-    else rowValR d (pcs.getD (spPcIdx (.chain l i) (arms.getD (i / 2) 0)) 1) fpl) ++
-      spChainBytesR d pcs lw arms l fpl n (i + 1)
+  | n + 1, j => fwR d L fo (siteAt a j) :: siteWordsR d L fo a n (j + 1)
 
-/-- Layer `l`'s path's bytes at heights `z, z + 1, …`, `n` of them, each at its window's arm and
-`main_loop3`'s frame `fp`. -/
-def spPathBytesR (d : Dict) (pcs : Array K) (ws : Array E) (fp : K) (l : ℕ) : ℕ → ℕ → List UInt8
-  | 0, _ => []
-  | n + 1, z =>
-    rowValR d (pcs.getD (spPcIdx (.sib l z)
-        (logGTR d (ws.getD (8 + spSibWin l z) 0) (spWinArms (spSibWin l z)))) 1) fp ++
-      spPathBytesR d pcs ws fp l n (z + 1)
+theorem siteWordsR_eq (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) : ∀ n j,
+    siteWordsR d L fo a n j = (List.range' j n).map fun j ↦ fwR d L fo (siteAt a j)
+  | 0, _ => rfl
+  | n + 1, j => by rw [siteWordsR, siteWordsR_eq d L fo a n (j + 1), List.range'_succ, List.map_cons]
 
-/-- **Layer `l`'s bytes**, off `main_loop3`'s words `ws` and frame `fp`: its counter's four bytes
-and its chains' bytes, in its `sp_layer` call's frame (looked up by the call's words), then its
-path's. -/
-def layerBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array K) (ws : Array E) (fp : K)
-    (l : ℕ) : List UInt8 :=
-  let fol := frR d (fn_idx% sp_layer) (layerArgsR ws l) [ws.getD (56 + 2 * l) 0, ws.getD (57 + 2 * l) 0]
-  let lw := (fwList d L fol (siteList T.layerFrame spLayerWordsList.length)).toArray
-  let fpl := fol.getD 0
-  let arms := (logGTList d 256 ((List.range 18).map fun g ↦ lw.getD g 0)).toArray
-  (rowValR d (pcs.getD (spPcIdx (.ctr l) 0) 1) fpl).take 4 ++
-    spChainBytesR d pcs lw arms l fpl Sphincs.chainCount 0 ++
-    spPathBytesR d pcs ws fp l (Sphincs.layerHeights.getD l 0) 0
+@[simp] theorem length_siteWordsR (d : Dict) (L : MemoryImage κ) (fo : Option K) (a : Array ℕ) :
+    ∀ n j, (siteWordsR d L fo a n j).length = n
+  | 0, _ => rfl
+  | n + 1, j => by rw [siteWordsR, List.length_cons, length_siteWordsR d L fo a n (j + 1)]
 
-/-- Layers `l, l + 1, …`' bytes, `n` of them (`layerBytesR`). -/
-def layersBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array K) (ws : Array E) (fp : K) :
-    ℕ → ℕ → List UInt8
-  | 0, _ => []
-  | n + 1, l => layerBytesR T d L pcs ws fp l ++ layersBytesR T d L pcs ws fp n (l + 1)
+/-- The word of entry `j` of `main_loop3`'s owner table, off its frame `fo` (`Fast.spWordA`). -/
+def swR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (j : ℕ) : E :=
+  fwR d L fo (siteAt T.sphincsFrame j)
 
-/-- FORS tree `ch`'s siblings' bytes at heights `z, z + 1, …`, `n` of them, at their windows'
-arms (`fws`). -/
-def forsSibBytesR (d : Dict) (pcs : Array K) (fws : Array ℕ) (fp : K) (ch : ℕ) : ℕ → ℕ → List UInt8
-  | 0, _ => []
-  | n + 1, z =>
-    rowValR d (pcs.getD (spPcIdx (.forsSib ch z)
-        (if z < spHalf then fws.getD (2 * ch) 0 else fws.getD (2 * ch + 1) 0)) 1) fp ++
-      forsSibBytesR d pcs fws fp ch n (z + 1)
+/-- The word of entry `j` of `sp_layer`'s owner table, off a layer's frame `fol` (`Fast.slWordA`). -/
+def lwR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) (j : ℕ) : E :=
+  fwR d L fol (siteAt T.layerFrame j)
 
-/-- FORS trees `ch, ch + 1, …`' bytes, `n` of them: each one's secret, then its siblings'. -/
-def forsBytesR (d : Dict) (pcs : Array K) (fws : Array ℕ) (fp : K) : ℕ → ℕ → List UInt8
-  | 0, _ => []
-  | n + 1, ch =>
-    (rowValR d (pcs.getD (spPcIdx (.forsSecret ch) (fws.getD (2 * ch) 0)) 1) fp ++
-      forsSibBytesR d pcs fws fp ch spHeight 0) ++ forsBytesR d pcs fws fp n (ch + 1)
+/-- The word of a name of `main_loop3`'s, off its frame (`Fast.spNameA`). -/
+def snR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (x : SphName) : E :=
+  match spNameIdx x with
+  | some j => swR T d L fo j
+  | none => 0
 
-/-- **A raw leanSPHINCS check, off `main_loop3`'s frame `fo`** (`Fast.spCsA`, `Sig.spSigOf`): the
-claim's cells and the signature, its bytes `R`'s, the FORS trees', the layers'. -/
-def sphincsCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array K) (fo : Option K) :
+/-- `top` (`spTop`) at `main_loop3`'s names. -/
+def spTopR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
+  snR T d L fo (.g 0) + snR T d L fo (.g 1) + snR T d L fo (.g 2)
+
+/-- `tree0`'s low part (`spTree0`'s first summand) at `main_loop3`'s names. -/
+def spTree0LoR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
+  snR T d L fo (.hx 4) + word (2 ^ 8) 0 * (snR T d L fo (.hx 3) + word (2 ^ 8) 0 * snR T d L fo (.hx 4))
+
+/-- `tree0`'s high part (`spTree0`'s second summand) at `main_loop3`'s names. -/
+def spTree0HiR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
+  word (2 ^ 16) 0 * (snR T d L fo (.hx 1) + word (2 ^ 5) 0 * (snR T d L fo (.hx 2) +
+    word (2 ^ 3) 0 * snR T d L fo (.hx 3)))
+
+/-- `tree0` (`spTree0`) at `main_loop3`'s names, in two parts: the compiler's check of the whole
+term in one body exceeds the kernel's recursion depth. -/
+def spTree0R (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : E :=
+  spTree0LoR T d L fo + spTree0HiR T d L fo
+
+/-- Layer `l`'s key cell (`spKeyTm`) at `main_loop3`'s names. -/
+def spKeyR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) : E :=
+  if l = 0 then spTree0R T d L fo + word (2 ^ 56) 0 * snR T d L fo (.hx 0)
+  else if l = 1 then spTopR T d L fo + word (2 ^ 56) 0 * snR T d L fo (.hx 1)
+  else spTopR T d L fo * word (2 ^ 40) 0
+
+/-- Layer `l`'s `ep` (`spEpTm`) at `main_loop3`'s names. -/
+def spEpR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) : E :=
+  if l = 0 then snR T d L fo (.c 1) else snR T d L fo (.c 1) + word (l * 2 ^ 16) 0
+
+/-- Layer `l`'s call's arguments (`spLayerArgs`), each term evaluated at `main_loop3`'s names: no
+term built. -/
+def layerArgsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) : List E :=
+  [snR T d L fo (.c 0), spEpR T d L fo l, spKeyR T d L fo l, snR T d L fo (.signed l 0),
+    snR T d L fo (.signed l 1), snR T d L fo .bb]
+
+theorem layerArgsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) :
+    layerArgsR T d L fo l = (spLayerArgs l).map (Tm.eval (snR T d L fo)) := by
+  unfold layerArgsR spLayerArgs spEpR spEpTm spKeyR spKeyTm spTree0R spTree0LoR spTree0HiR spTree0 spTopR
+    spTop
+  split_ifs <;> rfl
+
+/-- Names' words (`snR`). -/
+def snsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : List SphName → List E
+  | [] => []
+  | x :: xs => snR T d L fo x :: snsR T d L fo xs
+
+theorem snsR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    ∀ xs, snsR T d L fo xs = xs.map (snR T d L fo)
+  | [] => rfl
+  | _ :: xs => congrArg (_ :: ·) (snsR_eq T d L fo xs)
+
+/-- Layer `l`'s `sp_layer` frame, looked up by its call's words. -/
+def layerFrR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) : Option K :=
+  frR d (fn_idx% sp_layer) (layerArgsR T d L fo l) (snsR T d L fo (spLayerRetNames l))
+
+/-- The word of a layer's grid's name (`Fast.slNameA`). -/
+def slnR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) (x : LName) : E :=
+  match slNameIdx x with
+  | some j => lwR T d L fol j
+  | none => 0
+
+/-- A layer's grid cell `k`'s word (`slSt`), its term evaluated at the grid's names: no term built. -/
+def slStR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) (k : ℕ) : E :=
+  if k = 0 then word 0 1 * slnR T d L fol .lane else slnR T d L fol (.st k)
+
+theorem slStR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) (k : ℕ) :
+    slStR T d L fol k = (slSt k).eval (slnR T d L fol) := by
+  unfold slStR slSt
+  split_ifs <;> rfl
+
+/-- In a layer's call, chain `i`'s bytes before `tl` (`Fast.slChainValueA`). -/
+def slChainOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) (i : ℕ)
+    (tl : List UInt8) : List UInt8 :=
+  let v := logGTR d (lwR T d L fol i) 16
+  if v = 15 then
+    valueOnto ((4 + i) % 8) (slStR T d L fol ((8 + 18 * i) / 16)) (slStR T d L fol ((8 + 18 * i) / 16 + 1)) tl
+  else valueOnto 0 (lwR T d L fol (slCvIdx i v 0)) (lwR T d L fol (slCvIdx i v 1)) tl
+
+/-- In a layer's call, chains `i, i + 1, …`' bytes, `n` of them, before `tl`. -/
+def slChainsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) :
+    ℕ → ℕ → List UInt8 → List UInt8
+  | 0, _, tl => tl
+  | n + 1, i, tl => slChainOnto T d L fol i (slChainsOnto T d L fol n (i + 1) tl)
+
+/-- In a layer's call, the counter's bytes `j, j + 1, …`, `n` of them, before `tl`. -/
+def slCtrOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) :
+    ℕ → ℕ → List UInt8 → List UInt8
+  | 0, _, tl => tl
+  | n + 1, j, tl => (logGTR d (lwR T d L fol (36 + j)) 256).toUInt8 :: slCtrOnto T d L fol n (j + 1) tl
+
+/-- Layer `l`'s siblings' bytes at heights `z, z + 1, …`, `n` of them, before `tl`. -/
+def spSibsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) :
+    ℕ → ℕ → List UInt8 → List UInt8
+  | 0, _, tl => tl
+  | n + 1, z, tl => valueOnto 0 (swR T d L fo (spSibIdx l (2 * z))) (swR T d L fo (spSibIdx l (2 * z + 1)))
+      (spSibsOnto T d L fo l n (z + 1) tl)
+
+/-- **Layer `l`'s bytes before `tl`**: its counter's and its chains', in its `sp_layer` call's
+frame, then its siblings'. -/
+def layerOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ)
+    (tl : List UInt8) : List UInt8 :=
+  let fol := layerFrR T d L fo l
+  slCtrOnto T d L fol 4 0 (slChainsOnto T d L fol Sphincs.chainCount 0
+    (spSibsOnto T d L fo l (Sphincs.layerHeights.getD l 0) 0 tl))
+
+/-- Layers `l, l + 1, …`' bytes, `n` of them, before `tl`. -/
+def layersOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    ℕ → ℕ → List UInt8 → List UInt8
+  | 0, _, tl => tl
+  | n + 1, l, tl => layerOnto T d L fo l (layersOnto T d L fo n (l + 1) tl)
+
+/-- FORS tree `ch`'s siblings' bytes at heights `z, z + 1, …`, `n` of them, before `tl`. -/
+def forsSibsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (ch : ℕ) :
+    ℕ → ℕ → List UInt8 → List UInt8
+  | 0, _, tl => tl
+  | n + 1, z, tl => valueOnto 0 (swR T d L fo (spFsibIdx ch (2 * z))) (swR T d L fo (spFsibIdx ch (2 * z + 1)))
+      (forsSibsOnto T d L fo ch n (z + 1) tl)
+
+/-- FORS trees `ch, ch + 1, …`' bytes, `n` of them, before `tl`: each one's secret, then its
+siblings'. -/
+def forsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    ℕ → ℕ → List UInt8 → List UInt8
+  | 0, _, tl => tl
+  | n + 1, ch, tl => valueOnto 0 (swR T d L fo (spFsecIdx ch 0)) (swR T d L fo (spFsecIdx ch 1))
+      (forsSibsOnto T d L fo ch Sphincs.forsTreeHeight 0 (forsOnto T d L fo n (ch + 1) tl))
+
+/-- **The signature's bytes, off `main_loop3`'s frame `fo`** (`Fast.spSigBytesA`): `R`'s, the FORS
+trees', the layers', each written once before the rest. -/
+def sphincsBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : List UInt8 :=
+  Ram.Decoder.bytesOnto 16 (cellNat (swR T d L fo 8)) ((logGTR d (swR T d L fo 9) 256).toUInt8 ::
+    (logGTR d (swR T d L fo 10) 256).toUInt8 :: forsOnto T d L fo Sphincs.forsTreeCount 0
+      (layersOnto T d L fo 3 0 []))
+
+/-! ## The bytes' lengths -/
+
+theorem length_slChainOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) (i : ℕ)
+    (tl : List UInt8) : (slChainOnto T d L fol i tl).length = 18 + tl.length := by
+  unfold slChainOnto
+  dsimp only
+  split <;> exact length_valueOnto _ _ _ _
+
+theorem length_slChainsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) :
+    ∀ n i tl, (slChainsOnto T d L fol n i tl).length = 18 * n + tl.length
+  | 0, _, _ => by simp [slChainsOnto]
+  | n + 1, i, tl => by
+    rw [slChainsOnto, length_slChainOnto, length_slChainsOnto T d L fol n (i + 1)]
+    ring
+
+theorem length_slCtrOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) :
+    ∀ n j tl, (slCtrOnto T d L fol n j tl).length = n + tl.length
+  | 0, _, _ => by simp [slCtrOnto]
+  | n + 1, j, tl => by
+    rw [slCtrOnto, List.length_cons, length_slCtrOnto T d L fol n (j + 1)]
+    ring
+
+theorem length_spSibsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) :
+    ∀ n z tl, (spSibsOnto T d L fo l n z tl).length = 18 * n + tl.length
+  | 0, _, _ => by simp [spSibsOnto]
+  | n + 1, z, tl => by
+    rw [spSibsOnto, length_valueOnto, length_spSibsOnto T d L fo l n (z + 1)]
+    ring
+
+/-- A layer's bytes: its counter's `4`, its chains' and its siblings' `18` each. -/
+def layerByteCount (l : ℕ) : ℕ := 4 + 18 * Sphincs.chainCount + 18 * Sphincs.layerHeights.getD l 0
+
+theorem length_layersOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    ∀ n l tl, (layersOnto T d L fo n l tl).length = ((List.range' l n).map layerByteCount).sum + tl.length
+  | 0, _, _ => by simp [layersOnto]
+  | n + 1, l, tl => by
+    rw [layersOnto, layerOnto, length_slCtrOnto, length_slChainsOnto, length_spSibsOnto,
+      length_layersOnto T d L fo n (l + 1), List.range'_succ, List.map_cons, List.sum_cons, layerByteCount]
+    ring
+
+theorem length_forsSibsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (ch : ℕ) :
+    ∀ n z tl, (forsSibsOnto T d L fo ch n z tl).length = 18 * n + tl.length
+  | 0, _, _ => by simp [forsSibsOnto]
+  | n + 1, z, tl => by
+    rw [forsSibsOnto, length_valueOnto, length_forsSibsOnto T d L fo ch n (z + 1)]
+    ring
+
+theorem length_forsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    ∀ n ch tl, (forsOnto T d L fo n ch tl).length = (18 + 18 * Sphincs.forsTreeHeight) * n + tl.length
+  | 0, _, _ => by simp [forsOnto]
+  | n + 1, ch, tl => by
+    rw [forsOnto, length_valueOnto, length_forsSibsOnto, length_forsOnto T d L fo n (ch + 1)]
+    ring
+
+theorem length_sphincsBytesR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    (sphincsBytesR T d L fo).length = Sphincs.signatureByteCount := by
+  rw [sphincsBytesR, Ram.Decoder.length_bytesOnto, List.length_cons, List.length_cons, length_forsOnto,
+    length_layersOnto, List.length_nil]
+  decide
+
+/-- **A raw leanSPHINCS check, off `main_loop3`'s frame `fo`** (`Fast.spCsA`, `Fast.spSigOfA`):
+the claim's cells and the signature, its bytes at their length. -/
+def sphincsCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
     List E × Sphincs.Signature :=
-  let ws := (fwList d L fo (siteList T.sphincsFrame spWordsList.length)).toArray
-  let fp := fo.getD 0
-  let fws := (logGTList d spArms ((List.range (2 * spTrees)).map fun w ↦ ws.getD (13 + w) 0)).toArray
-  ((List.range 8).map (ws.getD · 0),
-    .ofBytes (rowValR d (pcs.getD (spPcIdx .rand 0) 1) fp ++ forsBytesR d pcs fws fp spTrees 0 ++
-      layersBytesR T d L pcs ws fp 3 0))
+  (siteWordsR d L fo T.sphincsFrame 8 0,
+    ⟨⟨(sphincsBytesR T d L fo).toArray, by rw [List.size_toArray, length_sphincsBytesR]⟩⟩)
 
 /-! ## The reader is the frame map's -/
 
-theorem spChainBytesR_eq (d : Dict) (pcs : Array K) (lw : Array E) (arms : Array ℕ) (l : ℕ) (fpl : K) :
-    ∀ n i, spChainBytesR d pcs lw arms l fpl n i = (List.range' i n).flatMap fun i ↦
-      if (if i % 2 = 0 then arms.getD (i / 2) 0 / 16 else arms.getD (i / 2) 0 % 16) = 15 then
-        streamWindow ⟨i % 8, Nat.mod_lt _ (by decide)⟩ (stCellW lw ((48 + 18 * i) / 16 - 3))
-          (stCellW lw ((48 + 18 * i) / 16 - 3 + 1))
-      else rowValR d (pcs.getD (spPcIdx (.chain l i) (arms.getD (i / 2) 0)) 1) fpl
-  | 0, _ => rfl
-  | n + 1, i => by
-    rw [spChainBytesR, spChainBytesR_eq d pcs lw arms l fpl n (i + 1), List.range'_succ, List.flatMap_cons]
+theorem slChainOnto_append (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) (i : ℕ)
+    (tl : List UInt8) : slChainOnto T d L fol i tl = slChainOnto T d L fol i [] ++ tl := by
+  unfold slChainOnto
+  dsimp only
+  split
+  · rw [valueOnto_eq _ (Nat.mod_lt _ (by decide)), valueOnto_eq _ (Nat.mod_lt _ (by decide)),
+      List.append_nil]
+  · rw [valueOnto_zero, valueOnto_zero, List.append_nil]
 
-theorem spPathBytesR_eq (d : Dict) (pcs : Array K) (ws : Array E) (fp : K) (l : ℕ) :
-    ∀ n z, spPathBytesR d pcs ws fp l n z = (List.range' z n).flatMap fun z ↦
-      rowValR d (pcs.getD (spPcIdx (.sib l z)
-        (logGTR d (ws.getD (8 + spSibWin l z) 0) (spWinArms (spSibWin l z)))) 1) fp
-  | 0, _ => rfl
-  | n + 1, z => by
-    rw [spPathBytesR, spPathBytesR_eq d pcs ws fp l n (z + 1), List.range'_succ, List.flatMap_cons]
+theorem slChainsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) :
+    ∀ n i tl, slChainsOnto T d L fol n i tl =
+      (List.range' i n).flatMap (fun i ↦ slChainOnto T d L fol i []) ++ tl
+  | 0, _, _ => rfl
+  | n + 1, i, tl => by
+    rw [slChainsOnto, slChainsOnto_eq T d L fol n (i + 1), slChainOnto_append, List.range'_succ,
+      List.flatMap_cons, List.append_assoc]
 
-theorem layersBytesR_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (pcs : Array K) (ws : Array E)
-    (fp : K) : ∀ n l, layersBytesR T d L pcs ws fp n l = (List.range' l n).flatMap (layerBytesR T d L pcs ws fp)
-  | 0, _ => rfl
-  | n + 1, l => by
-    rw [layersBytesR, layersBytesR_eq T d L pcs ws fp n (l + 1), List.range'_succ, List.flatMap_cons]
+theorem slCtrOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) :
+    ∀ n j tl, slCtrOnto T d L fol n j tl =
+      ((List.range' j n).map fun j ↦ (logGTR d (lwR T d L fol (36 + j)) 256).toUInt8) ++ tl
+  | 0, _, _ => rfl
+  | n + 1, j, tl => by
+    rw [slCtrOnto, slCtrOnto_eq T d L fol n (j + 1), List.range'_succ, List.map_cons, List.cons_append]
 
-theorem forsSibBytesR_eq (d : Dict) (pcs : Array K) (fws : Array ℕ) (fp : K) (ch : ℕ) : ∀ n z,
-    forsSibBytesR d pcs fws fp ch n z = (List.range' z n).flatMap fun z ↦
-      rowValR d (pcs.getD (spPcIdx (.forsSib ch z)
-        (if z < spHalf then fws.getD (2 * ch) 0 else fws.getD (2 * ch + 1) 0)) 1) fp
-  | 0, _ => rfl
-  | n + 1, z => by
-    rw [forsSibBytesR, forsSibBytesR_eq d pcs fws fp ch n (z + 1), List.range'_succ, List.flatMap_cons]
+theorem spSibsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (l : ℕ) :
+    ∀ n z tl, spSibsOnto T d L fo l n z tl = (List.range' z n).flatMap (fun z ↦
+      slotValue (swR T d L fo (spSibIdx l (2 * z))) (swR T d L fo (spSibIdx l (2 * z + 1)))) ++ tl
+  | 0, _, _ => rfl
+  | n + 1, z, tl => by
+    rw [spSibsOnto, spSibsOnto_eq T d L fo l n (z + 1), valueOnto_zero, List.range'_succ,
+      List.flatMap_cons, List.append_assoc]
 
-theorem forsBytesR_eq (d : Dict) (pcs : Array K) (fws : Array ℕ) (fp : K) : ∀ n ch,
-    forsBytesR d pcs fws fp n ch = (List.range' ch n).flatMap fun ch ↦
-      rowValR d (pcs.getD (spPcIdx (.forsSecret ch) (fws.getD (2 * ch) 0)) 1) fp ++
-        forsSibBytesR d pcs fws fp ch spHeight 0
-  | 0, _ => rfl
-  | n + 1, ch => by
-    rw [forsBytesR, forsBytesR_eq d pcs fws fp n (ch + 1), List.range'_succ, List.flatMap_cons]
+theorem layersOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    ∀ n l tl, layersOnto T d L fo n l tl = (List.range' l n).flatMap (fun l ↦ layerOnto T d L fo l []) ++ tl
+  | 0, _, _ => rfl
+  | n + 1, l, tl => by
+    have h : ∀ tl, layerOnto T d L fo l tl = layerOnto T d L fo l [] ++ tl := fun tl ↦ by
+      simp only [layerOnto, slCtrOnto_eq, slChainsOnto_eq, spSibsOnto_eq, List.append_nil, List.append_assoc]
+    rw [layersOnto, layersOnto_eq T d L fo n (l + 1), h, List.range'_succ, List.flatMap_cons,
+      List.append_assoc]
 
-theorem spNameW_eq {ws : Array E} {σ : Val}
-    (h : ∀ j < spWordNames.length, ws.getD j 0 = σ (.n (spTabs.words.getD j 0))) :
-    spNameW ws = spNameA spTabs σ := by
-  funext x
-  unfold spNameW spNameA
-  cases hj : spWordIdx x with
-  | none => rfl
-  | some j => exact h j (spWordIdx_spec hj).1
+theorem forsSibsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) (ch : ℕ) :
+    ∀ n z tl, forsSibsOnto T d L fo ch n z tl = (List.range' z n).flatMap (fun z ↦
+      slotValue (swR T d L fo (spFsibIdx ch (2 * z))) (swR T d L fo (spFsibIdx ch (2 * z + 1)))) ++ tl
+  | 0, _, _ => rfl
+  | n + 1, z, tl => by
+    rw [forsSibsOnto, forsSibsOnto_eq T d L fo ch n (z + 1), valueOnto_zero, List.range'_succ,
+      List.flatMap_cons, List.append_assoc]
 
-theorem stCellW_eq {lw : Array E} {τ : Val}
-    (h : ∀ j < slWordNames.length, lw.getD j 0 = τ (.n (spTabs.layer.getD j 0))) {m : ℕ}
-    (hm : m < spStreamCells) : stCellW lw m = (spSt m).eval (slNameA spTabs τ) := by
-  have hl : slWordNames.length = 59 := rfl
-  unfold stCellW spSt
-  split_ifs with h40
-  · simp only [Tm.eval, slNameA, slWordIdx, spStreamCells]
-    rw [h 58 (by omega)]
-  · have hm' : m < spStreamCells - 1 := by omega
-    simp only [Tm.eval, slNameA, slWordIdx, hm', ↓reduceIte]
-    rw [h (18 + m) (by simp only [spStreamCells] at hm'; omega)]
+theorem forsOnto_eq (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    ∀ n ch tl, forsOnto T d L fo n ch tl = (List.range' ch n).flatMap (fun ch ↦
+      slotValue (swR T d L fo (spFsecIdx ch 0)) (swR T d L fo (spFsecIdx ch 1)) ++
+        (List.range' 0 Sphincs.forsTreeHeight).flatMap fun z ↦
+          slotValue (swR T d L fo (spFsibIdx ch (2 * z))) (swR T d L fo (spFsibIdx ch (2 * z + 1)))) ++ tl
+  | 0, _, _ => rfl
+  | n + 1, ch, tl => by
+    rw [forsOnto, forsOnto_eq T d L fo n (ch + 1), forsSibsOnto_eq, valueOnto_zero, List.range'_succ,
+      List.flatMap_cons]
+    simp only [List.append_assoc]
 
-/-- **Off the frame map's frame, the check is `Fast.spCsA` and `Sig.spSigOf`** of the hinted values
-`Fast.svN` reads at the values `Extraction.freeAt R`, the lane table holding the first `256` powers
-and the values' index `R`'s (`hR`). -/
-theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) {R : List (Registers K × Vector UInt8 18)}
-    (hR : ∀ pc fp, rowValR d pc fp = (Extraction.freeAt R ⟨pc, fp⟩).toList) (L : MemoryImage κ)
-    (pcs : Array ℕ) (args : List E) :
-    sphincsCheckR cellTabs d L (pcsK pcs) (frR d (fn_idx% main_loop3) args []) =
+/-- **Off the frame map's frames, the check is `Fast.spCsA` and `Fast.spSigOfA`**, the lane table
+holding the first `256` powers. -/
+theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args : List E) :
+    sphincsCheckR cellTabs d L (frR d (fn_idx% main_loop3) args []) =
       (spCsA spTabs (framesR d L (fn_idx% main_loop3) args []),
-        spSigOf (svN pcs (Extraction.freeAt R) (fun j a r ↦ (emGet d (callKey (canonIndex j) a r)).getD 0)
-          (framesR d L) args)) := by
-  have hlen : spWordsList.length = spWordNames.length := rfl
-  have hlenl : spLayerWordsList.length = slWordNames.length := rfl
-  have hsl : slWordNames.length = 59 := rfl
+        spSigOfA spTabs (framesR d L (fn_idx% main_loop3) args [])
+          (fun l ↦ framesR d L (fn_idx% sp_layer)
+            (spLayerArgsA spTabs (framesR d L (fn_idx% main_loop3) args []) l)
+            (spLayerRetsA spTabs (framesR d L (fn_idx% main_loop3) args []) l))) := by
   generalize hσ' : framesR d L (fn_idx% main_loop3) args [] = σ
   generalize hfo : frR d (fn_idx% main_loop3) args [] = fo
   have hσ : ∀ v, σ (.n v) = fwR d L fo (cellOf (fn_idx% main_loop3) v) := fun v ↦ by
     rw [← hσ', ← hfo, framesR_n, canon_main_loop3]
-  have hfp : (emGet d (callKey (canonIndex (fn_idx% main_loop3)) args [])).getD 0 = fo.getD 0 := by
-    rw [← hfo]
+  have hw : ∀ j < spWordsSize, swR cellTabs d L fo j = spWordA spTabs σ j := fun j hj ↦ by
+    rw [swR, sphincsFrame_at hj, ← hσ]
+    unfold spWordA
+    rw [show spTabs.words = spWordsList.toArray from rfl, List.getD_toArray]
+  have hlg : ∀ j < spWordsSize, logGTR d (swR cellTabs d L fo j) 256 =
+      logGTWith spTabs.lanes (spWordA spTabs σ j) 256 := fun j hj ↦ by
+    rw [hw j hj, hl.logGTR_eq le_rfl]
     rfl
-  set fpl := fun l ↦ (emGet d (callKey (canonIndex (fn_idx% sp_layer)) (spLayerArgsA spTabs σ l)
-    (spLayerRetsA spTabs σ l))).getD 0 with hfpl
   set τ := fun l ↦ framesR d L (fn_idx% sp_layer) (spLayerArgsA spTabs σ l) (spLayerRetsA spTabs σ l)
     with hτ
-  have hsv : svN pcs (Extraction.freeAt R) (fun j a r ↦ (emGet d (callKey (canonIndex j) a r)).getD 0)
-      (framesR d L) args = spValsA spTabs pcs (Extraction.freeAt R) (fo.getD 0) fpl σ τ := by
-    unfold svN
-    simp only [hσ', hfp]
-    rfl
-  unfold sphincsCheckR
-  dsimp only
-  rw [Prod.mk.injEq, hsv]
-  set vals := spValsA spTabs pcs (Extraction.freeAt R) (fo.getD 0) fpl σ τ with hvals
-  set ws := (fwList d L fo (siteList cellTabs.sphincsFrame spWordsList.length)).toArray with hws'
-  have hws : ∀ j < spWordNames.length, ws.getD j 0 = σ (.n (spTabs.words.getD j 0)) := fun j hj ↦ by
-    rw [hws', sphincsFrame_list, fwList_map, getD_toArray_map_range _ _ (hlen ▸ hj), ← hσ,
-      show spTabs.words = spWordsList.toArray from rfl, List.getD_toArray]
-  have hnm := spNameW_eq hws
-  have hw : ∀ x j, spWordIdx x = some j → ws.getD j 0 = spNameA spTabs σ x := fun x j hj ↦ by
-    rw [← hnm, spNameW, hj]
-  -- the FORS windows' arms
-  have hfw : ∀ w < 2 * spTrees, ((logGTList d spArms ((List.range (2 * spTrees)).map fun w ↦
-      ws.getD (13 + w) 0)).toArray).getD w 0 = spFwArmA spTabs σ w := fun w hw' ↦ by
-    rw [logGTList_eq, List.map_map, getD_toArray_map_range _ _ hw', Function.comp_apply,
-      hl.logGTR_eq (by decide), hw (.fw w) (13 + w) (by simp [spWordIdx, hw'])]
-    rfl
   -- each layer's bytes
-  have hlay : ∀ l < 3, layerBytesR cellTabs d L (pcsK pcs) ws (fo.getD 0) l =
-      (vals (.ctr l)).toList.take 4 ++
-        (List.range Sphincs.chainCount).flatMap (fun i ↦ (vals (.chain l i)).toList) ++
-        (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z ↦ (vals (.sib l z)).toList := by
+  have hlay : ∀ l < 3, layerOnto cellTabs d L fo l [] =
+      slCounterBytesA spTabs (τ l) ++
+        (List.range Sphincs.chainCount).flatMap (fun i ↦ slChainValueA spTabs (τ l) i) ++
+        (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z ↦
+          B1.Sig.slotValue (spWordA spTabs σ (spSibIdx l (2 * z))) (spWordA spTabs σ (spSibIdx l (2 * z + 1))) := by
     intro l hl3
-    have hargs : layerArgsR ws l = spLayerArgsA spTabs σ l := by rw [layerArgsR_eq, hnm]; rfl
-    have ht0 : spWordIdx (.t l 0) = some (56 + 2 * l) := by
-      simp only [spWordIdx, show l < 3 ∧ 0 < 2 from ⟨hl3, by decide⟩, ↓reduceIte, Nat.add_zero]
-    have ht1 : spWordIdx (.t l 1) = some (57 + 2 * l) := by
-      simp only [spWordIdx, show l < 3 ∧ 1 < 2 from ⟨hl3, by decide⟩, ↓reduceIte]
-      congr 1
-      omega
-    have hrets : [ws.getD (56 + 2 * l) 0, ws.getD (57 + 2 * l) 0] = spLayerRetsA spTabs σ l := by
-      rw [hw _ _ ht0, hw _ _ ht1]
-      rfl
-    unfold layerBytesR
-    simp only [hargs, hrets]
-    set fol := frR d (fn_idx% sp_layer) (spLayerArgsA spTabs σ l) (spLayerRetsA spTabs σ l) with hfol
-    have hτl : ∀ v, τ l (.n v) = fwR d L fol (cellOf (fn_idx% sp_layer) v) := fun v ↦ by
-      rw [hτ, hfol, framesR_n, canon_sp_layer]
-    set lw := (fwList d L fol (siteList cellTabs.layerFrame spLayerWordsList.length)).toArray with hlw'
-    have hlw : ∀ j < slWordNames.length, lw.getD j 0 = τ l (.n (spTabs.layer.getD j 0)) := fun j hj ↦ by
-      rw [hlw', layerFrame_list, fwList_map, getD_toArray_map_range _ _ (hlenl ▸ hj), ← hτl,
-        show spTabs.layer = spLayerWordsList.toArray from rfl, List.getD_toArray]
-    have harm : ∀ g < 18, ((logGTList d 256 ((List.range 18).map fun g ↦ lw.getD g 0)).toArray).getD g 0 =
-        slGrpArmA spTabs (τ l) g := fun g hg ↦ by
-      rw [logGTList_eq, List.map_map, getD_toArray_map_range _ _ hg, Function.comp_apply,
-        hl.logGTR_eq le_rfl, hlw g (by omega)]
-      unfold slGrpArmA slNameA
-      simp only [slWordIdx, hg, ↓reduceIte]
-      rfl
-    rw [spChainBytesR_eq, spPathBytesR_eq, ← List.range_eq_range', ← List.range_eq_range']
+    have hsn : snR cellTabs d L fo = spNameA spTabs σ := by
+      funext x
+      unfold snR spNameA
+      cases hj : spNameIdx x with
+      | none => rfl
+      | some j => exact hw j (spNameIdx_spec hj).1
+    have hfol : layerFrR cellTabs d L fo l =
+        frR d (fn_idx% sp_layer) (spLayerArgsA spTabs σ l) (spLayerRetsA spTabs σ l) := by
+      unfold layerFrR spLayerArgsA spLayerRetsA
+      rw [layerArgsR_eq, snsR_eq, hsn]
+    have hτl : ∀ j < slWordsSize, lwR cellTabs d L (layerFrR cellTabs d L fo l) j = slWordA spTabs (τ l) j :=
+      fun j hj ↦ by
+        rw [lwR, layerFrame_at hj, hfol, hτ]
+        dsimp only
+        rw [slWordA, framesR_n, canon_sp_layer,
+          show spTabs.layer = spLayerWordsList.toArray from rfl, List.getD_toArray]
+    unfold layerOnto
+    dsimp only
+    rw [slCtrOnto_eq, slChainsOnto_eq, spSibsOnto_eq, List.append_nil, ← List.range_eq_range',
+      ← List.range_eq_range', ← List.range_eq_range', ← List.append_assoc]
     congr 1
     congr 1
-    · rw [hR, getD_pcsK]
+    · unfold slCounterBytesA
+      refine List.map_congr_left fun j hj ↦ ?_
+      have hj := List.mem_range.1 hj
+      rw [hτl _ (by unfold slWordsSize slCvIdx; omega), hl.logGTR_eq le_rfl]
       rfl
     · refine flatMap_congr_left fun i hi ↦ ?_
       have hi : i < 36 := List.mem_range.1 hi
-      rw [harm _ (by omega)]
-      show _ = (spValsA spTabs pcs (Extraction.freeAt R) (fo.getD 0) fpl σ τ (.chain l i)).toList
-      simp only [spValsA]
-      have hdg : (if i % 2 = 0 then slGrpArmA spTabs (τ l) (i / 2) / 16
-          else slGrpArmA spTabs (τ l) (i / 2) % 16) = slDigitA spTabs (τ l) i := rfl
-      rw [hdg]
-      split_ifs
-      · rw [stCellW_eq hlw (m := (48 + 18 * i) / 16 - 3) (by simp only [spStreamCells]; omega),
-          stCellW_eq hlw (m := (48 + 18 * i) / 16 - 3 + 1) (by simp only [spStreamCells]; omega)]
-        simp [spEnd]
-      · rw [hR, getD_pcsK]
+      have hdg : logGTR d (lwR cellTabs d L (layerFrR cellTabs d L fo l) i) 16 = slDigitA spTabs (τ l) i := by
+        rw [hτl _ (by unfold slWordsSize slCvIdx; omega), hl.logGTR_eq (by decide)]
         rfl
+      have hv : slDigitA spTabs (τ l) i < 16 := logGTWith_lt _ _ (by decide)
+      unfold slChainOnto slChainValueA
+      dsimp only
+      rw [hdg]
+      split
+      · rw [valueOnto_eq _ (Nat.mod_lt _ (by decide)), List.append_nil]
+        have hsn : slnR cellTabs d L (layerFrR cellTabs d L fo l) = slNameA spTabs (τ l) := by
+          funext x
+          unfold slnR slNameA
+          cases hj : slNameIdx x with
+          | none => rfl
+          | some j => exact hτl j (slNameIdx_spec hj).1
+        unfold gridValue
+        rw [slStR_eq, slStR_eq, hsn]
+      · rw [valueOnto_zero, List.append_nil, hτl _ (by unfold slWordsSize slCvIdx; omega),
+          hτl _ (by unfold slWordsSize slCvIdx; omega)]
     · refine flatMap_congr_left fun z hz ↦ ?_
       have hz : z < Sphincs.layerHeights.getD l 0 := List.mem_range.1 hz
-      have hwz : spSibWin l z < 5 := by
-        unfold spSibWin spTopWin
-        split_ifs <;> omega
-      have hb : spWinArms (spSibWin l z) ≤ 256 := by unfold spWinArms; split_ifs <;> decide
-      rw [hw (.win (spSibWin l z)) (8 + spSibWin l z) (by simp [spWordIdx, hwz]), hl.logGTR_eq hb,
-        hR, getD_pcsK]
-      rfl
+      have hsz : spSibIdx l (2 * z + 1) < spWordsSize := by
+        have : Sphincs.layerHeights.getD l 0 ≤ 18 := by
+          obtain _ | _ | _ | l := l <;> simp [Sphincs.layerHeights] at hz ⊢
+        unfold spSibIdx spWordsSize; omega
+      unfold B1.Sig.slotValue
+      rw [hw _ (by unfold spSibIdx at hsz ⊢; omega), hw _ hsz]
+  unfold sphincsCheckR
+  rw [Prod.mk.injEq]
   refine ⟨?_, ?_⟩
-  · unfold spCsA spCs
-    exact List.map_congr_left fun i hi ↦ hw (.c i) i (by simp [spWordIdx, List.mem_range.1 hi])
-  · unfold spSigOf spSigBytes
-    congr 1
-    rw [forsBytesR_eq, layersBytesR_eq, ← List.range_eq_range', ← List.range_eq_range']
-    congr 1
-    congr 1
-    · rw [hR, getD_pcsK]
-      rfl
-    · refine flatMap_congr_left fun ch hch ↦ ?_
-      have hch : ch < spTrees := List.mem_range.1 hch
-      rw [forsSibBytesR_eq, ← List.range_eq_range']
-      congr 1
-      · rw [hfw _ (by omega), hR, getD_pcsK]
-        rfl
-      · refine flatMap_congr_left fun z _ ↦ ?_
-        rw [show (if z < spHalf then ((logGTList d spArms ((List.range (2 * spTrees)).map fun w ↦
-            ws.getD (13 + w) 0)).toArray).getD (2 * ch) 0 else ((logGTList d spArms
-              ((List.range (2 * spTrees)).map fun w ↦ ws.getD (13 + w) 0)).toArray).getD (2 * ch + 1) 0) =
-            (if z < spHalf then spFwArmA spTabs σ (2 * ch) else spFwArmA spTabs σ (2 * ch + 1)) by
-          rw [hfw _ (by omega), hfw _ (by omega)], hR, getD_pcsK]
-        rfl
-    · exact flatMap_congr_left fun l hl3 ↦ hlay l (List.mem_range.1 hl3)
+  · rw [siteWordsR_eq, ← List.range_eq_range']
+    unfold spCsA
+    refine List.map_congr_left fun j hj ↦ ?_
+    have hj := List.mem_range.1 hj
+    exact hw j (by unfold spWordsSize; omega)
+  · have hb : sphincsBytesR cellTabs d L fo = spSigBytesA spTabs σ τ := by
+      unfold sphincsBytesR spSigBytesA spRandBytesA
+      rw [forsOnto_eq, layersOnto_eq, List.append_nil, Ram.Decoder.bytesOnto_cell,
+        show ∀ x : E, Value.Keccak.cellBytes x = x.toBytes from fun _ ↦ rfl,
+        ← List.range_eq_range', ← List.range_eq_range', ← List.range_eq_range', hw 8 (by decide),
+        hlg 9 (by decide), hlg 10 (by decide)]
+      simp only [List.append_assoc, List.cons_append, List.nil_append]
+      congr 4
+      · refine flatMap_congr_left fun ch hch ↦ ?_
+        have hch : ch < 16 := List.mem_range.1 hch
+        rw [hw _ (by unfold spFsecIdx spWordsSize; omega), hw _ (by unfold spFsecIdx spWordsSize; omega)]
+        congr 1
+        refine flatMap_congr_left fun z hz ↦ ?_
+        have hz : z < 10 := List.mem_range.1 hz
+        rw [hw _ (by unfold spFsibIdx spWordsSize; omega), hw _ (by unfold spFsibIdx spWordsSize; omega)]
+      · exact flatMap_congr_left fun l hl3 ↦ hlay l (List.mem_range.1 hl3)
+    unfold spSigOfA
+    rw [Ram.Decoder.sphincsOfBytes_eq, Sphincs.Signature.mk.injEq, Vector.mk.injEq, ← hb,
+      List.take_left' (length_sphincsBytesR _ _ _ _)]
+
 end
 
 end LeanVM.Guest.DecodeR

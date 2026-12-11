@@ -537,7 +537,7 @@ theorem levelsR_eq (d : Dict) (hl : Lanes256 d) (L : MemoryImage κ) {j : ℕ} {
 theorem vsWords_vals : vsWords.getD 0 0 = val% «verify_sub» "size_sel" ∧
     vsWords.getD 1 0 = val% «verify_sub» "rate_sel" ∧
     vsWords.getD 2 0 = val% «verify_sub» "stream" ∧
-    vsWords.getD 3 0 = val% «verify_sub» "sumcheck_target~2" :=
+    vsWords.getD 3 0 = val% «verify_sub» "sumcheck_target~3" :=
   ⟨rfl, rfl, rfl, rfl⟩
 
 /-- **Off the frame map's frame, the reader is `vsPiOfN`.** -/

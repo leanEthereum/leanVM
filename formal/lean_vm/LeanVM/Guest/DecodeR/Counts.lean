@@ -34,11 +34,11 @@ theorem load_gpow_lt {κ : ℕ} (hκ : κ ≤ 30) (L : MemoryImage κ) {x w : E}
   obtain ⟨i, hi, -⟩ := (read_some_iff (by omega) L _ _).mp hr
   exact ⟨i, i.2, by rw [eq_ofK_limb hx, hi, gen_pow_eq_ofK]⟩
 
-variable {input : PublicInput} {t : Execution guestProgram} {P : End.DecoderPcs}
+variable {input : PublicInput} {t : Execution guestProgram}
 
 /-- **The counts on a valid execution**: the claims of both schemes and both regions' slots
 below the memory's size, each scheme's raw signatures too, at most `16` children. -/
-theorem counts_valid (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t) :
+theorem counts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
     gLog (End.mainValWith t.memory.read (.n 0)) + gLog (End.mainValWith t.memory.read (.n 3)) <
         2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 22)) +
@@ -86,7 +86,7 @@ theorem le_of_injOn_range {n m : ℕ} (f : ℕ → ℕ) (hf : ∀ i < n, f i < m
 
 /-- **Each raw signature owns a slot of its region** (`raw_slots`: the slot holds its mark, so
 distinct signatures own distinct slots): each scheme's raw signatures are at most its slots. -/
-theorem raws_le_slots (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t) :
+theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
     gLog (End.mainValWith t.memory.read (.n 2)) ≤ gLog (End.mainValWith t.memory.read (.n 22)) ∧
       gLog (End.mainValWith t.memory.read (.n 5)) ≤
         gLog (End.mainValWith t.memory.read (.n 23)) := by
@@ -116,7 +116,7 @@ theorem raws_le_slots (hD : End.DecoderObligations P) (hv : ValidExecution guest
 
 /-- **`main`'s running counts rise**: on a valid execution, the claims before child `c + 1`
 (`written[c + 1]`'s exponent) are at least those before child `c` (`written_eq`). -/
-theorem written_mono (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t) {c : ℕ}
+theorem written_mono (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) {c : ℕ}
     (hc : c < gLog (End.mainValWith t.memory.read (.n 6))) :
     gLog (memAt t.memory.read (End.mainValWith t.memory.read (.n (val% «main» "written"))) c) ≤
       gLog (memAt t.memory.read
@@ -125,7 +125,7 @@ theorem written_mono (hD : End.DecoderObligations P) (hv : ValidExecution guestP
     (by have := hv.1.2.1; unfold maxLogMem at this; omega), t.memory, rfl⟩
   have MF := mainFacts_valid hD hv
   generalize End.mainValWith t.memory.read = σ at MF hc ⊢
-  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk (Located.RLg t.memory t.keccakFreeAt)
+  obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk (Located.RLg t.memory)
       t.memory.read σ c (Kr c) := by
     choose! Kr hK using kid_rec hm hD.childClaimList MF
     exact ⟨Kr, hK⟩

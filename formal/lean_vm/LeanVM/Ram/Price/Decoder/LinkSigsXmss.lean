@@ -4,14 +4,16 @@ public import LeanVM.Ram.Price.Decoder.LinkRead
 import LeanVM.Ram.Price.Decoder.LinkKit
 import LeanVM.Ram.Price.Decoder.LinkBytes
 import LeanVM.Ram.Price.Extractor.LinkKit
+import LeanVM.Ram.Price.Extractor.LinkAsmRunner
+import LeanVM.Ram.Price.Decoder.LinkConst
 
 /-!
 # Compiled prices: a raw leanXMSS check off its frame
 
-The hinted values' readers (`Guest/DecodeR/Main.lean`, `Sphincs.lean`) read a digest off the rows
-index (`rowDigR_le`) at a position's `pc` (`xPcIdx_le`, `spPcIdx_le`), or a stream's window off two
-cells (`windowDig_le`). `xmssCheckR` reads `main_loop2`'s `111` words, the windows' and groups'
-exponents off the lane table, `72` chains and `32` nodes: **`xmssCheck_le`**.
+The signatures' readers (`Guest/DecodeR/Main.lean`, `Sphincs.lean`) read a digest off two cells'
+number (`windowDigR_le`). `xmssCheckR` reads `main_loop2`'s words off its frame (`siteWordsR_le`),
+the windows' and groups' exponents off the lane table, `72` chains' digests off the grid or the
+arms' hinted cells (`xChainR_le`), `32` siblings' and the randomizer's: **`xmssCheck_le`**.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -116,22 +118,7 @@ theorem op_shl_one_le_129 {k : ℕ} (hk : k ≤ 128) : op .shiftLeft 1 k ≤ 21 
   simp only [op, opBody, Op.price, Op.eval, fetch, put, A, h2, h3]
   omega
 
-/-! ## A row's digest -/
-
 variable {κ : ℕ} {d : Dict} {L : MemoryImage κ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {cW cL : ℕ}
-
-/-- **A row's digest off the index**: the key, the read, its low `18` bytes. -/
-theorem rowDigR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (pc fp : K) :
-    rowDigR.c0.price d pc fp ≤ 500 := by
-  have hv := h.rows pc fp
-  have e1 := rowKey_c0_le pc fp
-  have e2 := dict_le_191 (Nat.lt_trans (rowKey_lt pc fp) (by norm_num))
-  have e3 := Ext.op_le_word (o := .multiply) (a := 8) (b := 18) (by norm_num) (by norm_num)
-  have e4 := op_mod_le_192 (a := d.get (rowKey pc fp)) (b := 2 ^ (8 * 18)) (by omega) (by norm_num)
-  have e5 := op_shl_144_le
-  rw [rowDigR.c0.price_eq]
-  link_norm
-  omega
 
 /-! ## Bytes' number -/
 
@@ -210,20 +197,12 @@ theorem powSqN_le : ∀ (k n a : ℕ), k ≤ 64 → n < 2 ^ k → a ^ 2 ^ k < 2 
 
 /-- `B1.Sig.byteDigit v j`, `j < 4`: `4^(3-j)`, a quotient, a remainder. -/
 theorem byteDigit_le {v j : ℕ} (hv : v < 2 ^ 64) (hj : j < 4) :
-    Auto.LeanVM.Guest.B1.Sig.byteDigit.c0.price v j ≤ 1200 := by
+    Auto.LeanVM.Guest.B1.Sig.byteDigit.c0.price v j ≤ 1040 := by
   have := powSqN_le 2 (3 - j) 4 (by omega) (by omega) (by norm_num)
   have := Nat.div_le_self v (4 ^ (3 - j))
   have h4 : 4 ^ (3 - j) ≤ 64 := le_trans (Nat.pow_le_pow_right (by omega) (by omega))
     (show 4 ^ 3 ≤ 64 by norm_num)
   rw [Auto.LeanVM.Guest.B1.Sig.byteDigit.c0.price_eq]
-  bound_ops
-  link_norm
-  omega
-
-/-- `B1.Sig.xEndCell i`, `i < 2^32`. -/
-theorem xEndCell_le {i : ℕ} (hi : i < 2 ^ 32) :
-    Auto.LeanVM.Guest.B1.Sig.xEndCell.c0.price i ≤ 120 := by
-  rw [Auto.LeanVM.Guest.B1.Sig.xEndCell.c0.price_eq]
   bound_ops
   link_norm
   omega
@@ -241,24 +220,6 @@ theorem cellNat_le (x : E) : Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price x ≤ 127
   link_norm
   omega
 
-/-- `xPcIdx s k`, a node or a chain below `2^32` and an arm below `2^32`. -/
-theorem xPcIdx_le {s : Guest.B1.Sig.XSlot} {k : ℕ} (hk : k < 2 ^ 32)
-    (hs : ∀ i, s = .chain i ∨ s = .sib i → i < 2 ^ 32) :
-    Auto.LeanVM.Guest.Fast.xPcIdx.c0.price s k ≤ 150 := by
-  rw [Auto.LeanVM.Guest.Fast.xPcIdx.c0.price_eq]
-  rcases s with _ | i | z
-  · link_norm; omega
-  · have := hs i (.inl rfl)
-    simp only []
-    bound_ops
-    link_norm
-    omega
-  · have := hs z (.inr rfl)
-    simp only []
-    bound_ops
-    link_norm
-    omega
-
 theorem getD_toArray_lt {l : List ℕ} {b : ℕ} (hb : 0 < b) (h : ∀ x ∈ l, x < b) (i : ℕ) :
     l.toArray.getD i 0 < b := by
   unfold Array.getD
@@ -273,66 +234,8 @@ theorem logGTList_lt (d : Dict) {b : ℕ} (hb : 0 < b) (l : List E) (i : ℕ) :
   obtain ⟨y, -, rfl⟩ := List.mem_map.1 hx
   exact logGTR_lt d y hb
 
-@[simp] theorem length_xChainsR (d : Dict) (pcs : Array K) (arms : Array ℕ) (fp : K) :
-    ∀ n i, (xChainsR d pcs arms fp n i).length = n
-  | 0, _ => rfl
-  | n + 1, i => congrArg (· + 1) (length_xChainsR d pcs arms fp n (i + 1))
-
-@[simp] theorem length_xSibsR (d : Dict) (pcs : Array K) (wins : Array ℕ) (fp : K) :
-    ∀ n z, (xSibsR d pcs wins fp n z).length = n
-  | 0, _ => rfl
-  | n + 1, z => congrArg (· + 1) (length_xSibsR d pcs wins fp n (z + 1))
-
-/-- **Chains' digests**, the groups' arms below `256`: `1500` a chain. -/
-theorem xChainsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (pcs : Array K) {arms : Array ℕ}
-    (harm : ∀ j, arms.getD j 0 < 256) (fp : K) :
-    ∀ n i, i + n < 2 ^ 32 → xChainsR.c0.price d pcs arms fp n i ≤ n * 1500 + 100
-  | 0, i, _ => by
-    rw [xChainsR.c0.price_eq]
-    simp only [Nat.rec_zero]
-    bound_ops
-    link_norm
-    omega
-  | n + 1, i, hn => by
-    have ih := xChainsR_le h pcs harm fp n (i + 1) (by omega)
-    have e1 := xPcIdx_le (s := .chain i) (k := arms.getD (i / 4) 0)
-      (by have := harm (i / 4); omega) fun j hj ↦ by
-        rcases hj with hj | hj <;> cases hj
-        omega
-    have e2 := rowDigR_le h (pcs.getD (Guest.Fast.xPcIdx (.chain i) (arms.getD (i / 4) 0)) 1) fp
-    rw [xChainsR.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
-    bound_ops
-    link_norm
-    rw [Nat.succ_mul]
-    omega
-
-/-- **Nodes' digests**, the windows' arms below `256`: `1500` a node. -/
-theorem xSibsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) (pcs : Array K) {wins : Array ℕ}
-    (hwin : ∀ j, wins.getD j 0 < 256) (fp : K) :
-    ∀ n z, z + n < 2 ^ 32 → xSibsR.c0.price d pcs wins fp n z ≤ n * 1500 + 100
-  | 0, z, _ => by
-    rw [xSibsR.c0.price_eq]
-    simp only [Nat.rec_zero]
-    bound_ops
-    link_norm
-    omega
-  | n + 1, z, hn => by
-    have ih := xSibsR_le h pcs hwin fp n (z + 1) (by omega)
-    have e1 := xPcIdx_le (s := .sib z) (k := wins.getD (z / 8) 0)
-      (by have := hwin (z / 8); omega) fun j hj ↦ by
-        rcases hj with hj | hj <;> cases hj
-        omega
-    have e2 := rowDigR_le h (pcs.getD (Guest.Fast.xPcIdx (.sib z) (wins.getD (z / 8) 0)) 1) fp
-    rw [xSibsR.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
-    bound_ops
-    link_norm
-    rw [Nat.succ_mul]
-    omega
-
 /-- **A stream's window's digest off two cells' number**, at a window below `8`: `800`. -/
-theorem windowDigR_le {c : ℕ} (hc : c < 8) (a b : E) : windowDigR.c0.price c a b ≤ 800 := by
+theorem windowDigR_le {c : ℕ} (hc : c < 8) (a b : E) : windowDigR.c0.price c a b ≤ 600 := by
   have ha := Guest.B1.Sig.cellNat_lt a
   have hb := Guest.B1.Sig.cellNat_lt b
   have e1 := cellNat_le a
@@ -357,85 +260,251 @@ theorem windowDigR_le {c : ℕ} (hc : c < 8) (a b : E) : windowDigR.c0.price c a
   link_norm
   omega
 
-/-- A chain's digest (`xmssCheckRC`'s closure): the group's digit, the window's or the row's. -/
-theorem xChainLam_le (cap0 : Array (BitVec (8 * 18))) {cap1 : Array ℕ}
-    (h1 : ∀ j, cap1.getD j 0 < 256) (cap2 : Array E) (i : LeanXmss.ChainIndex) :
-    xmssCheckRC.lam3.price cap0 cap1 cap2 i ≤ 3000 := by
-  have hi : i.val < 72 := i.isLt
-  have e1 := byteDigit_le (v := cap1.getD (i.val / 4) 0) (j := i.val % 4)
-    (by have := h1 (i.val / 4); omega) (Nat.mod_lt _ (by omega))
-  have e2 := xEndCell_le (i := i.val) (by omega)
-  have e3 := windowDigR_le (c := i.val % 8) (Nat.mod_lt _ (by omega))
-    (cap2.getD (30 + Guest.B1.Sig.xEndCell i.val) 0) (cap2.getD (30 + (Guest.B1.Sig.xEndCell i.val + 1)) 0)
-  have hx : Guest.B1.Sig.xEndCell i.val < 2 ^ 32 := by unfold Guest.B1.Sig.xEndCell; omega
-  have hd : Guest.B1.Sig.byteDigit (cap1.getD (i.val / 4) 0) (i.val % 4) < 4 := by
-    unfold Guest.B1.Sig.byteDigit; omega
-  have e4 := op_and_le_192 (a := 0) (b := 2 ^ (8 * 18) - 1) (by norm_num) (by norm_num)
-  rw [xmssCheckRC.lam3.price_eq]
-  generalize op .bitwiseAnd 0 (2 ^ (8 * 18) - 1) = w at *
+/-! ## The frame's words -/
+
+/-- **The words of `n` entries of a site**, from entry `j`: `cW + 1600` a word. -/
+theorem siteWordsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {a : Array ℕ} (ha : Small a) (fo : Option K) :
+    ∀ n j, j + n < 2 ^ 64 → siteWordsR.c0.price d L fo a n j ≤ n * (cW + 1600) + 100
+  | 0, j, _ => by
+    rw [siteWordsR.c0.price_eq]
+    simp only [Nat.rec_zero]
+    bound_ops
+    link_norm
+    omega
+  | n + 1, j, hn => by
+    have ih := siteWordsR_le h ha fo n (j + 1) (by omega)
+    have e1 := siteAt_le ha (k := j) (by omega)
+    have e2 := fwR_le h fo (siteAt_lt14 ha j)
+    rw [siteWordsR.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    bound_ops
+    link_norm
+    rw [Nat.succ_mul n]
+    omega
+
+/-- A grid's name's entry (`Fast.xNameIdx`), its index below `2^64`. -/
+theorem xNameIdx_le {x : Guest.B1.Sig.XName} (hx : ∀ k, x = .st k ∨ x = .edge k → k < 2 ^ 32) :
+    Auto.LeanVM.Guest.Fast.xNameIdx.c0.price x ≤ 300 := by
+  rw [Auto.LeanVM.Guest.Fast.xNameIdx.c0.price_eq]
+  cases x with
+  | st k =>
+    have := hx k (.inl rfl)
+    simp only []
+    bound_ops
+    link_norm
+    split_ifs <;> omega
+  | edge j =>
+    have := hx j (.inr rfl)
+    simp only []
+    bound_ops
+    link_norm
+    split_ifs <;> omega
+  | _ => link_norm; omega
+
+/-- **A grid's name's word** (`xnR`): its entry, the site's cell, the frame's word. -/
+theorem xnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
+    {x : Guest.B1.Sig.XName} (hx : ∀ k, x = .st k ∨ x = .edge k → k < 2 ^ 32) :
+    xnR.c0.price T d L fo x ≤ cW + 1720 := by
+  have e0 := xNameIdx_le hx
+  rw [xnR.c0.price_eq]
+  cases hj : Guest.Fast.xNameIdx x with
+  | none => simp only []; link_norm; omega
+  | some j =>
+    have hj' := (Guest.Fast.xNameIdx_spec hj).1
+    have e1 := siteAt_le hT (k := j) (by unfold Guest.Fast.xWordsSize Guest.Fast.xCvIdx at hj'; omega)
+    have e2 := fwR_le h fo (siteAt_lt14 hT j)
+    simp only []
+    link_norm
+    omega
+
+/-- **Grid cell `k`'s word** (`xGridR`): a name's word, at the edges `0`, `81`, `82` a product or a
+sum with a constant. -/
+theorem xGridR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
+    {k : ℕ} (hk : k < 2 ^ 32) : xGridR.c0.price T d L fo k ≤ cW + 4020 := by
+  have e0 := xnR_le h hT fo (x := .edge 0) fun j hj ↦ by
+    rcases hj with hj | hj <;> cases hj
+    norm_num
+  have e1 := xnR_le h hT fo (x := .edge 1) fun j hj ↦ by
+    rcases hj with hj | hj <;> cases hj
+    norm_num
+  have e2 := xnR_le h hT fo (x := .st k) fun j hj ↦ by
+    rcases hj with hj | hj <;> cases hj
+    exact hk
+  have e3 := Ext.op_le_word (o := .bitwiseAnd) (a := 2) (b := 18446744073709551615) (by norm_num)
+    (by norm_num)
+  rw [xGridR.c0.price_eq]
+  generalize op .bitwiseAnd 2 18446744073709551615 = w at *
+  split_ifs <;> (bound_ops; link_norm; omega)
+
+/-- **An inner grid cell's word**, `1 ≤ k ≤ 80`: a name's word. -/
+theorem xGridR_le_inner (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) {k : ℕ} (hk1 : 1 ≤ k) (hk : k ≤ 80) : xGridR.c0.price T d L fo k ≤ cW + 2020 := by
+  have e2 := xnR_le h hT fo (x := .st k) fun j hj ↦ by
+    rcases hj with hj | hj <;> cases hj
+    omega
+  rw [xGridR.c0.price_eq]
+  simp only [show k ≠ 0 by omega, show k ≠ 81 by omega, show k ≠ 82 by omega, ↓reduceIte]
   bound_ops
   link_norm
-  split <;> omega
-
-/-- A node's digest (`xmssCheckRC`'s closure). -/
-theorem xSibLam_le (cap0 : Array (BitVec (8 * 18))) (z : Fin LeanXmss.logLifetime) :
-    xmssCheckRC.lam4.price cap0 z ≤ 100 := by
-  have e4 := op_and_le_192 (a := 0) (b := 2 ^ (8 * 18) - 1) (by norm_num) (by norm_num)
-  rw [xmssCheckRC.lam4.price_eq]
-  link_norm
   omega
 
-theorem xmssWordsList_price_le : Auto.LeanVM.Guest.Fast.xmssWordsList.c0.price ≤ 6000 := by
-  rw [Auto.LeanVM.Guest.Fast.xmssWordsList.c0.price_eq]
+/-- **Chain `i`'s digest at its group's arm** (`xChainR`): the digit, then the grid's two cells or
+the arm's two hinted cells, a window's digest. -/
+theorem xChainR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
+    {a i : ℕ} (ha : a < 256) (hi : i < 72) :
+    xChainR.c0.price T d L fo a i ≤
+      2 * cW + 6290 + (if i = 0 then 2000 else 0) + if i = 71 then 2000 else 0 := by
+  have e0 := byteDigit_le (v := a) (j := i % 4) (by omega) (Nat.mod_lt _ (by omega))
+  have hd : Guest.B1.Sig.byteDigit a (i % 4) < 4 := by unfold Guest.B1.Sig.byteDigit; omega
+  have g0 : xGridR.c0.price T d L fo ((8 + 18 * i) / 16) ≤
+      cW + 2020 + if i = 0 then 2000 else 0 := by
+    by_cases h0 : i = 0
+    · exact (xGridR_le h hT fo (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
+    · exact (xGridR_le_inner h hT fo (by omega) (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
+  have g1 : xGridR.c0.price T d L fo ((8 + 18 * i) / 16 + 1) ≤
+      cW + 2020 + if i = 71 then 2000 else 0 := by
+    by_cases h0 : i = 71
+    · exact (xGridR_le h hT fo (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
+    · exact (xGridR_le_inner h hT fo (by omega) (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
+  have hc : Guest.Fast.xCvIdx i a 0 < 2 ^ 64 ∧ Guest.Fast.xCvIdx i a 1 < 2 ^ 64 := by
+    unfold Guest.Fast.xCvIdx; omega
+  have c0 : Auto.LeanVM.Guest.Fast.xCvIdx.c0.price i a 0 ≤ 150 := by
+    rw [Auto.LeanVM.Guest.Fast.xCvIdx.c0.price_eq]; bound_ops; link_norm; omega
+  have c1 : Auto.LeanVM.Guest.Fast.xCvIdx.c0.price i a 1 ≤ 150 := by
+    rw [Auto.LeanVM.Guest.Fast.xCvIdx.c0.price_eq]; bound_ops; link_norm; omega
+  have s0 := siteAt_le hT hc.1
+  have s1 := siteAt_le hT hc.2
+  have f0 := fwR_le h fo (siteAt_lt14 hT (Guest.Fast.xCvIdx i a 0))
+  have f1 := fwR_le h fo (siteAt_lt14 hT (Guest.Fast.xCvIdx i a 1))
+  have d0 := windowDigR_le (c := (4 + i) % 8) (Nat.mod_lt _ (by omega))
+    (xGridR T d L fo ((8 + 18 * i) / 16)) (xGridR T d L fo ((8 + 18 * i) / 16 + 1))
+  have d1 := windowDigR_le (c := 0) (by omega) (xwR T d L fo (Guest.Fast.xCvIdx i a 0))
+    (xwR T d L fo (Guest.Fast.xCvIdx i a 1))
+  rw [xChainR.c0.price_eq]
+  bound_ops
   link_norm
-  omega
+  split_ifs at g0 g1 ⊢ <;> omega
 
-/-- **A raw leanXMSS check off its frame**: `111` words read, `22` exponents off the lane table, `72`
-chains' and `32` nodes' digests, the randomizer's, the chains' windows. -/
+@[simp] theorem length_xChainsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K)
+    (arms : Array ℕ) : ∀ n i, (xChainsR T d L fo arms n i).length = n
+  | 0, _ => rfl
+  | n + 1, i => congrArg (· + 1) (length_xChainsR T d L fo arms n (i + 1))
+
+@[simp] theorem length_xSibsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
+    ∀ n z, (xSibsR T d L fo n z).length = n
+  | 0, _ => rfl
+  | n + 1, z => congrArg (· + 1) (length_xSibsR T d L fo n (z + 1))
+
+/-- **Chains' digests**, the groups' arms below `256`: `2 cW + 6790` a chain, chains `0` and `71`
+an edge's term more. -/
+theorem xChainsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) {arms : Array ℕ} (harm : ∀ j, arms.getD j 0 < 256) :
+    ∀ n i, i + n ≤ 72 → xChainsR.c0.price T d L fo arms n i ≤
+      n * (2 * cW + 6790) + 100 + (if i = 0 then 2000 else 0) + if i ≤ 71 then 2000 else 0
+  | 0, i, _ => by
+    rw [xChainsR.c0.price_eq]
+    simp only [Nat.rec_zero]
+    bound_ops
+    link_norm
+    omega
+  | n + 1, i, hn => by
+    have ih := xChainsR_le h hT fo harm n (i + 1) (by omega)
+    have e1 := xChainR_le h hT fo (harm (i / 4)) (i := i) (by omega)
+    rw [xChainsR.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    bound_ops
+    link_norm
+    rw [Nat.succ_mul n]
+    have h1 : ¬i + 1 = 0 := by omega
+    have h3 : i ≤ 71 := by omega
+    rcases (show i = 0 ∨ (¬i = 0 ∧ i = 71) ∨ (¬i = 0 ∧ ¬i = 71) by omega) with h0 | ⟨h0, h71⟩ | ⟨h0, h71⟩
+    · have h2 : i + 1 ≤ 71 := by omega
+      have h71 : ¬i = 71 := by omega
+      simp only [eq_true h0, eq_false h1, eq_true h2, eq_true h3, eq_false h71, reduceIte] at e1 ih ⊢
+      omega
+    · have h2 : ¬i + 1 ≤ 71 := by omega
+      simp only [eq_false h0, eq_false h1, eq_false h2, eq_true h3, eq_true h71, reduceIte] at e1 ih ⊢
+      omega
+    · have h2 : i + 1 ≤ 71 := by omega
+      simp only [eq_false h0, eq_false h1, eq_true h2, eq_true h3, eq_false h71, reduceIte] at e1 ih ⊢
+      omega
+
+/-- **Siblings' digests**: two words and a window's digest each, `2 cW + 3720` a sibling. -/
+theorem xSibsR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame)
+    (fo : Option K) : ∀ n z, z + n < 2 ^ 32 → xSibsR.c0.price T d L fo n z ≤ n * (2 * cW + 3720) + 100
+  | 0, z, _ => by
+    rw [xSibsR.c0.price_eq]
+    simp only [Nat.rec_zero]
+    bound_ops
+    link_norm
+    omega
+  | n + 1, z, hn => by
+    have ih := xSibsR_le h hT fo n (z + 1) (by omega)
+    have s0 := siteAt_le hT (k := 115 + 2 * z) (by omega)
+    have s1 := siteAt_le hT (k := 115 + (2 * z + 1)) (by omega)
+    have f0 := fwR_le h fo (siteAt_lt14 hT (115 + 2 * z))
+    have f1 := fwR_le h fo (siteAt_lt14 hT (115 + (2 * z + 1)))
+    have d0 := windowDigR_le (c := 0) (by omega) (xwR T d L fo (115 + 2 * z))
+      (xwR T d L fo (115 + (2 * z + 1)))
+    rw [xSibsR.c0.price_eq]
+    simp only [Nat.lt_add_one, ↓reduceIte]
+    bound_ops
+    link_norm
+    rw [Nat.succ_mul n]
+    omega
+
+/-- **A raw leanXMSS check off its frame**: `30` words and their exponents off the lane table,
+`72` chains' and `32` siblings' digests, the claim's `8` words, the randomizer's bytes. -/
 theorem xmssCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) (pcs : Array K) (fo : Option K) : xmssCheckRC.price T d L pcs fo ≤ 950000 := by
-  have hlen : Guest.Fast.xmssWordsList.length = 111 := rfl
-  have e0 := xmssWordsList_price_le
-  have e1 := Ext.length_le Guest.Fast.xmssWordsList (by rw [hlen]; norm_num)
-  have e2 := siteMap_le hT.xmssFrame (n := 111) (by norm_num)
-  have e3 := fwList_le (h L) fo (siteList T.xmssFrame 111) fun c hc ↦ mem_siteList_lt hT.xmssFrame hc
-  generalize hws : (fwList d L fo (siteList T.xmssFrame 111)).toArray = ws
-  have hmap : ∀ (n : ℕ) (f : ℕ → E) (pf : ℕ → ℕ), (∀ x < n, pf x ≤ 200) →
-      List.map.c0.price f pf (List.range n) ≤ n * (200 + Ext.step) + (case + body) := by
-    intro n f pf hpf
-    simpa using Sharp.map_le f pf (c := 200) (List.range n) fun x hx ↦
-      (hpf x (List.mem_range.1 hx)).trans (by unfold room; link_norm; omega)
-  have l0 := hmap 4 (fun w ↦ ws.getD (8 + w) 0) (fun w ↦ xmssCheckRC.lam0.price ws w + capture 1)
-    fun w hw ↦ by rw [xmssCheckRC.lam0.price_eq]; bound_ops; link_norm; omega
-  have l1 := hmap 18 (fun g ↦ ws.getD (12 + g) 0) (fun g ↦ xmssCheckRC.lam1.price ws g + capture 1)
-    fun g hg ↦ by rw [xmssCheckRC.lam1.price_eq]; bound_ops; link_norm; omega
-  have l2 := hmap 8 (fun x ↦ ws.getD x 0) (fun x ↦ xmssCheckRC.lam2.price ws x + capture 1)
-    fun x _ ↦ by rw [xmssCheckRC.lam2.price_eq]; link_norm; omega
-  have e4 := logGTList_le (h L) (b := 256) (by norm_num) ((List.range 4).map fun w ↦ ws.getD (8 + w) 0)
-  have e5 := logGTList_le (h L) (b := 256) (by norm_num) ((List.range 18).map fun g ↦ ws.getD (12 + g) 0)
-  have hwin := logGTList_lt d (b := 256) (by norm_num) ((List.range 4).map fun w ↦ ws.getD (8 + w) 0)
-  have harm := logGTList_lt d (b := 256) (by norm_num) ((List.range 18).map fun g ↦ ws.getD (12 + g) 0)
-  generalize hwins : (logGTList d 256 ((List.range 4).map fun w ↦ ws.getD (8 + w) 0)).toArray = wins
-    at hwin
-  generalize harms : (logGTList d 256 ((List.range 18).map fun g ↦ ws.getD (12 + g) 0)).toArray = arms
-    at harm
-  have e6 := xChainsR_le (h L) pcs harm (fo.getD 0) 72 0 (by norm_num)
-  have e7 := xSibsR_le (h L) pcs hwin (fo.getD 0) 32 0 (by norm_num)
-  have e8 := rowDigR_le (h L) (pcs.getD 0 1) (fo.getD 0)
-  have h72 : ∀ {α : Type} (f : Fin LeanXmss.chainCount → α) (c0 : Array (BitVec (8 * 18))),
+    (L : MemoryImage κ) (fo : Option K) : xmssCheckRC.price T d L fo ≤ 1031000 := by
+  have hF := hT.xmssFrame
+  have w0 := siteWordsR_le (h L) hF fo 4 8 (by norm_num)
+  have w1 := siteWordsR_le (h L) hF fo 18 12 (by norm_num)
+  have w2 := siteWordsR_le (h L) hF fo 8 0 (by norm_num)
+  have l0 := logGTList_le (h L) (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 4 8)
+  have l1 := logGTList_le (h L) (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 18 12)
+  have hwin := logGTList_lt d (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 4 8)
+  have harm := logGTList_lt d (b := 256) (by norm_num) (siteWordsR d L fo T.xmssFrame 18 12)
+  have ec := xChainsR_le (h L) hF fo harm 72 0 le_rfl
+  have es := xSibsR_le (h L) hF fo 32 0 (by norm_num)
+  have r0 := siteAt_le hF (k := 112) (by norm_num)
+  have r1 := siteAt_le hF (k := 113) (by norm_num)
+  have r2 := siteAt_le hF (k := 114) (by norm_num)
+  have f0 := fwR_le (h L) fo (siteAt_lt14 hF 112)
+  have f1 := fwR_le (h L) fo (siteAt_lt14 hF 113)
+  have f2 := fwR_le (h L) fo (siteAt_lt14 hF 114)
+  have g1 := logGTR_le (h L) (xwR T d L fo 113) (b := 256) (by norm_num)
+  have g2 := logGTR_le (h L) (xwR T d L fo 114) (b := 256) (by norm_num)
+  have hg1 := logGTR_lt d (xwR T d L fo 113) (b := 256) (by norm_num)
+  have hg2 := logGTR_lt d (xwR T d L fo 114) (b := 256) (by norm_num)
+  have tb := eToBytes_price_le (xwR T d L fo 112)
+  have hb : (xwR T d L fo 112).toBytes.length = 16 := rfl
+  have ap := append_c0_le (xwR T d L fo 112).toBytes
+    [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8]
+  generalize hrb : (xwR T d L fo 112).toBytes ++
+    [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8] = rb
+  have hrl : rb.length = 18 := by rw [← hrb, List.length_append, hb]; rfl
+  have en := leNum_le rb hrl.le
+  have hn := leNum_lt rb
+  rw [hrl] at hn
+  have e4 := op_mod_le_192 (a := leNum rb) (b := 2 ^ (8 * 18)) (by omega) (by norm_num)
+  have e5 := op_shl_144_le
+  have h72 : ∀ (f : Fin LeanXmss.chainCount → BitVec (8 * 18)) (c0 : Array (BitVec (8 * 18))),
       LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
-        (fun i ↦ xmssCheckRC.lam3.price c0 arms ws i + capture 3) 0 ≤
-          LeanXmss.chainCount * (3000 + Ext.step) + last := fun f c0 ↦
+        (fun i ↦ xmssCheckRC.lam0.price c0 i + capture 1) 0 ≤
+          LeanXmss.chainCount * (100 + Ext.step) + last := fun f c0 ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun i ↦ by
-      have := xChainLam_le c0 harm ws i
+      have := op_and_le_192 (a := 0) (b := 2 ^ (8 * 18) - 1) (by norm_num) (by norm_num)
+      rw [xmssCheckRC.lam0.price_eq]
       link_norm
       omega
-  have h32 : ∀ {α : Type} (f : Fin LeanXmss.logLifetime → α) (c0 : Array (BitVec (8 * 18))),
+  have h32 : ∀ (f : Fin LeanXmss.logLifetime → BitVec (8 * 18)) (c0 : Array (BitVec (8 * 18))),
       LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.ofFnFrom.c0.price f
-        (fun z ↦ xmssCheckRC.lam4.price c0 z + capture 1) 0 ≤
+        (fun z ↦ xmssCheckRC.lam1.price c0 z + capture 1) 0 ≤
           LeanXmss.logLifetime * (100 + Ext.step) + last := fun f c0 ↦
     Sharp.ofFnFrom_le_const (by decide) f _ fun z ↦ by
-      have := xSibLam_le c0 z
+      have := op_and_le_192 (a := 0) (b := 2 ^ (8 * 18) - 1) (by norm_num) (by norm_num)
+      rw [xmssCheckRC.lam1.price_eq]
       link_norm
       omega
   have hw0 := hwin 0
@@ -446,10 +515,14 @@ theorem xmssCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} 
   have hl32 : LeanXmss.logLifetime = 32 := rfl
   have hlt : LeanXmss.lifetime = 2 ^ 32 := rfl
   rw [xmssCheckRC.price_eq, length_ofFnFrom, length_ofFnFrom]
-  simp only [hlen, hws, hwins, harms]
-  bound_by [Sharp.rangeLoop_le, h72, h32]
-  simp only [length_fwList, length_siteList, length_xChainsR, length_xSibsR, logGTList_eq,
-    List.length_map, List.length_range, hc72, hl32, hlt] at *
+  simp only [hrb]
+  bound_by [h72, h32]
+  simp only [length_siteWordsR, length_xChainsR, length_xSibsR, logGTList_eq, List.length_map,
+    hc72, hl32, hlt, ↓reduceIte, Nat.zero_le] at *
+  generalize op .shiftLeft 1 (8 * 18) = w at *
+  generalize op .shiftLeft 1 144 = w' at *
+  generalize op .modulo (leNum rb) (2 ^ (8 * 18)) = w2 at *
+  generalize op .modulo (leNum rb) (2 ^ 144) = w3 at *
   have hfo : (Option.rec 0 (fun _ ↦ 12) fo : ℕ) ≤ 12 := by cases fo <;> simp
   bound_ops
   link_norm

@@ -22,10 +22,6 @@ open LeanVM.Parameters LeanVM.Semantics
 
 open LeanVM.Ram.Lang.Flat
 
--- The hinted values' loop, by its count: the compiler would otherwise try the earlier parameters'
--- measures first.
-ram_measure readRows := fun _ n _ ↦ n
-
 ram_compile readDecoderInputC := readDecoderInput
 
 ram_compile flatDecodingC := flatDecoding

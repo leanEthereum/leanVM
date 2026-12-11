@@ -1,9 +1,11 @@
 /-
   The input of `scripts/decoder-owners` for leanSPHINCS: the values of `main_loop3` that own the
   names leanSPHINCS's reader reads (`Fast/Sphincs.lean`, `SphincsOwn`) in its link's map (`sphMap`,
-  `B1/Sig/SphincsLinks.lean`), inferred again here as `sphincs_map%` does, one line `sp_words: …`, and
-  the values of `sp_layer` that own the names a layer's values need in its own (`slMap`,
-  `B1/Sig/SpLayerLinks.lean`), as `sp_layer_map%` infers it, one line `sp_layer_words: …`. A name no
+  `B1/Sig/SphincsLinks.lean`), inferred again here as `sphincs_map% 9 339` does (its statements,
+  starting values and reference commands, `sphSegOfM`, `sphPreM`, `sphFuncM`), one line
+  `sp_words: …`, and the values of `sp_layer` that own the names a layer's reader reads in its own
+  (`slMap`, `B1/Sig/SpLayerLinks.lean`), as `sp_layer_map%` infers it, one line
+  `sp_layer_words: …`. `Fast/SphincsTablesCheck.lean` checks the result against the maps. A name no
   value owns is reported on a line `missing: …`, its entry `0`.
   Run from lean_vm after `lake build LeanVM.Guest.B1.Sig.SphincsLinks LeanVM.Guest.B1.Sig.SpLayerLinks`:
   `lake env lean scripts/decoder-owners-sphincs.lean` (`regen-guest.sh` passes the lines to the writer).
@@ -14,40 +16,43 @@ public import LeanVM.Guest.Pack.main_loop3.Core
 public import LeanVM.Guest.Pack.sp_layer.Core
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Sig.XmssInfer
-meta import LeanVM.Guest.B1.Sig.SphincsLinks
-meta import LeanVM.Guest.B1.Sig.SpLayerLinks
+meta import LeanVM.Guest.B1.Sig.SphincsRef
+meta import LeanVM.Guest.B1.Sig.SpLayerRef
+meta import LeanVM.Guest.B1.Sig.SpNameToExpr
 meta import LeanVM.Guest.Fast.Sphincs
 
 open Lean Meta LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref LeanVM.Guest.B1.Sig
 
-run_meta do
-  let line (n : String) (xs : List ℕ) : MetaM Unit := IO.println s!"{n}: {xs}"
-  -- `main_loop3`'s segment's map, as `sphincs_map% 9 353` builds it (`sphMap`, `SphincsLinks.lean`'s
-  -- `sphFnOf`, `sphFuncM`)
-  let f ← Ref.Elab.decFn ``LeanVM.Guest.Fn.«main_loop3».core
-  let ss := (f.body.drop 9).take (353 - 9)
-  let pre : List V :=
-    [.n 15] ++ (List.range 5).map (fun j => .n (38 + j)) ++ (List.range 16).map fun c => .n (241 + c)
-  let m : Map SphName := inferA ⟨44, pre, ss ++ [.ret []]⟩ ⟨spPreNames, sphincsRef, []⟩
-  let mut h : Std.HashMap (ℕ × ℕ × ℕ) ℕ := {}
+/-- The owners of a map's names, by their codes. -/
+meta def ownersOf {X : Type} [Coded X] (m : Map X) : Std.HashMap ℕ ℕ := Id.run do
+  let mut h : Std.HashMap ℕ ℕ := {}
   let mut k := 0
   for e in m.ent do
-    if let (.v x, true) := e then h := h.insert x.toKey k
+    if let (.v x, true) := e then h := h.insert (Coded.code x) k
     k := k + 1
-  let own (x : SphName) : MetaM ℕ := do
-    match h.get? x.toKey with
-    | some k => return k
-    | none => IO.println s!"missing: {repr x.toKey}"; return 0
-  line "sp_words" (← Fast.spWordNames.mapM own)
-  -- `sp_layer`'s map, as `sp_layer_map%` builds it
+  return h
+
+/-- The owners of the names `name j`, `j < n`: `0` where none is named or none owns it. -/
+meta def ownerLine {X : Type} [Coded X] (h : Std.HashMap ℕ ℕ) (name : ℕ → Option X) (n : ℕ) :
+    MetaM (List ℕ) :=
+  (List.range n).mapM fun j ↦ match name j with
+    | some x => match h.get? (Coded.code x) with
+      | some k => pure k
+      | none => do IO.println s!"missing: {Coded.code x}"; pure 0
+    | none => pure 0
+
+run_meta do
+  -- `sphincs_map% 9 339`'s inference: `main_loop3`'s statements 9 to 339, from the values `sphPreM`
+  let f ← Ref.Elab.decFn ``LeanVM.Guest.Fn.«main_loop3».core
+  let ss := (f.body.drop 9).take (339 - 9)
+  let fq0 : List ℕ :=
+    [328, 1305, 2315, 3325, 4335, 5345, 6355, 7365, 8375, 9385, 10395, 11405, 12415, 13423, 14433, 15443]
+  let pre : List V :=
+    [.n 16, .n 6] ++ (List.range 5).map (fun j => .n (37 + j)) ++ (List.range 3).map (fun j => .n (107 + j)) ++
+      ((List.range 16).flatMap fun ch => (List.range 6).map fun z => .n (fq0.getD ch 0 + z)) ++
+      (List.range 14).map fun k => .n (19755 + k)
+  let m : Map SphName := inferA ⟨43, pre, ss ++ [.ret []]⟩ ⟨spPreNames, sphincsRef, []⟩
+  IO.println s!"sp_words: {← ownerLine (ownersOf m) Fast.spWordName Fast.spWordsSize}"
+  -- `sp_layer_map%`'s inference: `sp_layer`'s core function against `spLayerRef`
   let ml : Map LName := inferA (← Ref.Elab.decFn ``LeanVM.Guest.Fn.«sp_layer».core) spLayerRef
-  let mut hl : Std.HashMap (ℕ × ℕ × ℕ × ℕ) ℕ := {}
-  let mut kl := 0
-  for e in ml.ent do
-    if let (.v x, true) := e then hl := hl.insert x.toKey kl
-    kl := kl + 1
-  let ownl (x : LName) : MetaM ℕ := do
-    match hl.get? x.toKey with
-    | some k => return k
-    | none => IO.println s!"missing: {repr x.toKey}"; return 0
-  line "sp_layer_words" (← Fast.slWordNames.mapM ownl)
+  IO.println s!"sp_layer_words: {← ownerLine (ownersOf ml) Fast.slWordName Fast.slWordsSize}"

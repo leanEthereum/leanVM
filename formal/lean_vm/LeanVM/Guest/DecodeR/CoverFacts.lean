@@ -60,28 +60,28 @@ theorem total_lt {C : CallRel} {κ : ℕ} (hκ : κ ≤ 30) {L : MemoryImage κ}
   have := gen_pow_inj (by unfold LXS LSS; omega) (by omega) he
   omega
 
-variable {input : PublicInput} {t : Execution guestProgram} {P : End.DecoderPcs}
+variable {input : PublicInput} {t : Execution guestProgram}
 
 theorem memOk_valid (hv : ValidExecution guestProgram input t) : MemOk t.memory.read :=
   ⟨t.logMemorySize, hv.1.1, hv.1.2.1.trans (by decide), t.memory, rfl⟩
 
 /-- **`main`'s facts on a valid execution**, at its valuation (`fp = 1`, `main`'s certificate), on
-its memory, at positions meeting the decoder's obligations. -/
-theorem mainFacts_valid (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t) :
-    MainFacts (Located.RLg t.memory t.keccakFreeAt) t.memory.read
+its memory, the decoder's obligations holding. -/
+theorem mainFacts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
+    MainFacts (Located.RLg t.memory) t.memory.read
       (End.mainValWith t.memory.read) := by
   have hm := memOk_valid hv
   have hV := Located.unfoldsV_replay (End.b2SoundL End.endPending_proved) hv
-  exact main_facts (unfolds_of_V hV) (Located.rlg_le_rel t.memory t.keccakFreeAt) hm
+  exact main_facts (unfolds_of_V hV) (Located.rlg_le_rel t.memory) hm
     exponent_tables_holds hD.claimList
-    (fun _ h ↦ ⟨_, _, loop2Out_ofV Sig.verify_lean_xmss_sound hV (hD.xmss input t hv) h⟩)
-    (fun _ h ↦ ⟨_, _, loop3Out_ofV hD.sphincsSound hV (hD.sphincs input t hv)
-      (hD.layer input t hv) h⟩)
+    (fun _ h ↦ ⟨_, _, loop2Out_ofV Sig.verify_lean_xmss_sound hV h⟩)
+    (fun _ h ↦ ⟨_, _, loop3Out_ofV Sig.verify_lean_sphincs_sound
+      (fun _ _ _ _ _ _ _ hV hh ↦ Sig.spLayersAt_of_frames hV hh) hV (hD.layer input t hv) h⟩)
     (End.mainBodyL_of (End.b2SoundL End.endPending_proved) hv).1
 
 /-- **On a valid execution, every slot of the coverage table holds `g^k`, `k` below the memory's
 size.** -/
-theorem cover_gpow_valid (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t)
+theorem cover_gpow_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t)
     {s : ℕ} (hs : s < lxSlots (End.mainValWith t.memory.read) +
       lsSlots (End.mainValWith t.memory.read)) :
     ∃ k < 2 ^ t.logMemorySize, memAt t.memory.read
@@ -106,7 +106,7 @@ theorem dlR_addressOfIndex {d : Dict} {N k : ℕ} (hd : PowsOK d tagLanes N) (hk
 /-- **The lane table answers every logarithm `marksR` takes**, on a valid execution: each word
 it logs (the coverage table's first `nx + ns` slots, `regionsR`'s counts) is `g^k`, `k` below the
 memory's size. -/
-theorem marksR_words_pow (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t) {d : Dict} {N : ℕ}
+theorem marksR_words_pow (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) {d : Dict} {N : ℕ}
     (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) (hκ : 2 ^ t.logMemorySize ≤ N)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) :
     ∀ x ∈ wordsFromR d t.memory ((mw cellTabs d t.memory (val% «main» "cover")).limb 0)
@@ -131,7 +131,7 @@ theorem marksR_words_pow (hD : End.DecoderObligations P) (hv : ValidExecution gu
 
 /-- **`marksR`'s logarithms take the lane table's branch**, never the fallback: on a valid
 execution, the table holds each word it logs. -/
-theorem marksR_words_lane (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t) {d : Dict} {N : ℕ}
+theorem marksR_words_lane (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) {d : Dict} {N : ℕ}
     (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) (hκ : 2 ^ t.logMemorySize ≤ N)
     {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) :
     ∀ x ∈ wordsFromR d t.memory ((mw cellTabs d t.memory (val% «main» "cover")).limb 0)

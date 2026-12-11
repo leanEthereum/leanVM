@@ -10,8 +10,7 @@ import LeanXmss.Codec
 # Signatures as bytes, as the decoder's program writes them
 
 The program writes a leanXMSS signature's bytes onto a tail with `bytesOnto k n` (the `k` low bytes
-of `n`, little-endian) and `be4Onto` (a counter's 4 bytes, big-endian); a leanSPHINCS signature is
-its bytes, cut or padded to its length. The equations (`xmssToSignature_eq`, `sphincsOfBytes_eq`)
+of `n`, little-endian); a leanSPHINCS signature is its bytes, cut or padded to its length. The equations (`xmssToSignature_eq`, `sphincsOfBytes_eq`)
 are the compiler's rewrites (`Ram/Decoder/Lib.lean`).
 -/
 
@@ -27,10 +26,6 @@ open LeanVM.Parameters LeanVM.Guest
 def bytesOnto : ℕ → ℕ → List UInt8 → List UInt8
   | 0, _, tl => tl
   | k + 1, n, tl => UInt8.ofNat n :: bytesOnto k (n >>> 8) tl
-
-/-- A 32-bit number's four bytes, big-endian, before `tl`. -/
-def be4Onto (n : ℕ) (tl : List UInt8) : List UInt8 :=
-  UInt8.ofNat (n >>> 24) :: UInt8.ofNat (n >>> 16) :: UInt8.ofNat (n >>> 8) :: UInt8.ofNat n :: tl
 
 theorem length_bytesOnto : ∀ (k n : ℕ) (tl : List UInt8),
     (bytesOnto k n tl).length = k + tl.length
@@ -74,12 +69,6 @@ theorem bytesOnto_digest (d : HashSig.Digest) (tl : List UInt8) :
 theorem bytesOnto_cell (a : E) (tl : List UInt8) :
     bytesOnto 16 (B1.Sig.cellNat a) tl = Value.Keccak.cellBytes a ++ tl := by
   rw [bytesOnto_eq_leBytes, B1.Sig.cellBytes_eq_leBytes]
-
-/-- **`be4Onto` writes a counter's big-endian bytes.** -/
-theorem be4Onto_eq (c : Sphincs.EncodingCounter) (tl : List UInt8) :
-    be4Onto c.toNat tl = HashSig.bigEndianBytes 4 c ++ tl := by
-  simp only [be4Onto, HashSig.bigEndianBytes, List.ofFn_succ, List.ofFn_zero]
-  rfl
 
 /-- The vector of a list's `n` bytes, read with `getD`, is the list's array. -/
 theorem ofFn_getD_eq {n : ℕ} (l : List UInt8) (h : l.length = n) :

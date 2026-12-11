@@ -195,6 +195,28 @@ theorem layerFrame_list : siteList cellTabs.layerFrame spLayerWordsList.length =
   refine (siteList_line (layerFrame_ok conts)).trans ?_
   simp only [getN_eq]
 
+/-- The owner tables hold every entry the readers read. -/
+theorem xmssWordsList_size : xWordsSize ≤ xmssWordsList.length := by decide +kernel
+
+theorem spWordsList_size : spWordsSize ≤ spWordsList.length := by decide +kernel
+
+theorem spLayerWordsList_size : slWordsSize ≤ spLayerWordsList.length := by decide +kernel
+
+/-- Entry `j` of leanXMSS's owner table, at its cell. -/
+theorem xmssFrame_at {j : ℕ} (hj : j < xWordsSize) :
+    siteAt cellTabs.xmssFrame j = cellOf (fn_idx% main_loop2) (xmssWordsList.getD j 0) := by
+  rw [show cellTabs.xmssFrame = xmssFrameCells.toArray from rfl, siteAt_line (xmssFrame_ok conts) (hj.trans_le xmssWordsList_size), getN_eq]
+
+/-- Entry `j` of `main_loop3`'s owner table, at its cell. -/
+theorem sphincsFrame_at {j : ℕ} (hj : j < spWordsSize) :
+    siteAt cellTabs.sphincsFrame j = cellOf (fn_idx% main_loop3) (spWordsList.getD j 0) := by
+  rw [show cellTabs.sphincsFrame = sphincsFrameCells.toArray from rfl, siteAt_line (sphincsFrame_ok conts) (hj.trans_le spWordsList_size), getN_eq]
+
+/-- Entry `j` of `sp_layer`'s owner table, at its cell. -/
+theorem layerFrame_at {j : ℕ} (hj : j < slWordsSize) :
+    siteAt cellTabs.layerFrame j = cellOf (fn_idx% sp_layer) (spLayerWordsList.getD j 0) := by
+  rw [show cellTabs.layerFrame = layerFrameCells.toArray from rfl, siteAt_line (layerFrame_ok conts) (hj.trans_le spLayerWordsList_size), getN_eq]
+
 end Sigs
 
 /-! ## DA's sites -/

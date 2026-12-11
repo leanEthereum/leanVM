@@ -1,18 +1,15 @@
 /-
   LeanVM.Guest.EndDecode
 
-  The aggregation guest's decoder `decode`, which replays the run and reads the signature checks'
-  hinted values at their `KECCAK` steps' registers. Apart from its soundness (`Guest/EndFinal.lean`), so that the
-  decoder's restatements (`Guest/Fast/`, `Guest/DecodeR/`) and the compiled decoder import no
-  soundness proof of the verifier.
+  The aggregation guest's decoder `decode`, which replays the run and reads the witness off the
+  frames it entered. Apart from its soundness (`Guest/EndFinal.lean`), so that the decoder's
+  restatements (`Guest/Fast/`, `Guest/DecodeR/`) and the compiled decoder import no soundness proof
+  of the verifier.
 -/
 
 module
 
 public import LeanVM.Guest.Located.ReplayFast
-public import LeanVM.Guest.Fast.XmssTables
-public import LeanVM.Guest.Fast.SphincsTables
-public import LeanVM.Guest.Fast.DecoderPcs
 public import LeanVM.Guest.B1.Main.SoundV
 public import LeanVM.Guest.B1.VerifySub.Proof
 public import LeanVM.Facts.Guest
@@ -20,16 +17,17 @@ public import LeanVM.Facts.Guest
 /-!
 # The guest's decoder
 
-`decode P` reads, off a memory `L` and the hinted values `vs` of its `KECCAK` steps, through the
-sorted table of its `2^κ` addresses (`Located.readTable`, `Extraction.Fast.powTable`, the extractor's
-binary search), the IV and the statement from `main`'s frame (`fp = 1`, the words of `main`'s
-certificate's cells, `mainValWith`) and the witness `B1.Main.decWitV` off `main`'s valuation, the
-memory and the **replayed** frame map (`Located.frameVFast`): the run from `(g^0, 1)` with the hinted
-values `Extraction.freeAt vs` stepped through the tables (`Located.statesTable`), each call given the
-valuation of the first frame at which the run entered its callee, its precondition holding there
-(decided, `Located.preTest`) and its argument and return cells holding the call's words. Each
-leanXMSS and leanSPHINCS check's hinted values are those at the registers of its `KECCAK`
-instructions (at the positions `P`: `xvalsOf`, `svalsOf`) and the frames the entry table gives.
+`decode` reads, off a memory `L`, through the sorted table of its `2^κ` addresses
+(`Located.readTable`, `Extraction.Fast.powTable`, the extractor's binary search), the IV and the
+statement from `main`'s frame (`fp = 1`, the words of `main`'s certificate's cells, `mainValWith`)
+and the witness `B1.Main.decWitV` off `main`'s valuation, the memory and the **replayed** frame map
+(`Located.frameVFast`): the run from `(g^0, 1)` stepped through the tables (`Located.statesTable`),
+each call given the valuation of the first frame at which the run entered its callee, its
+precondition holding there (decided, `Located.preTest`) and its argument and return cells holding
+the call's words. So each leanXMSS and leanSPHINCS signature is read off the frames of its check,
+the DA matrix off `da_verify`'s and its callees' frames, each child's proof off its `verify_sub`
+frame and the memory (`VerifySub.vsBytesOf`), the batching's hints off `aggregate_claims`' frame
+and the memory.
 -/
 
 namespace LeanVM.Node
@@ -38,11 +36,10 @@ open LeanVM.Parameters LeanVM.Semantics
 
 @[expose] public section
 
-/-- **A decoder of executions**: from a memory and its `KECCAK` steps' hinted values, an IV, a
-statement and a witness. The statement's decoder is a cost-machine program (`GuestKnowledgeSoundness`,
-`Statement/LeanVmGuest.lean`); this is the proofs' form, which `Ram/End/Decoder.lean` relates to it. -/
-abbrev MemoryDecoder : Type :=
-  ∀ {κ : ℕ}, MemoryImage κ → List (Registers K × Vector UInt8 18) → Decoding
+/-- **A decoder of memories**: from a memory, an IV, a statement and a witness. The statement's
+decoder is a cost-machine program (`GuestKnowledgeSoundness`, `Statement/LeanVmGuest.lean`); this is
+the proofs' form, which `Ram/End/Decoder.lean` relates to it. -/
+abbrev MemoryDecoder : Type := ∀ {κ : ℕ}, MemoryImage κ → Decoding
 
 end
 
@@ -60,49 +57,18 @@ attribute [local instance] lexOrd
 noncomputable def mainValWith (rd : Reader) : Val :=
   fun v ↦ Located.wordWith rd 1 ((certOf 1).locs.getD v.idx 0)
 
-/-- **The positions of the signature checks' `KECCAK` instructions** in the guest's bytecode, by
-slot (`Fast.xPcIdx`, `Fast.spPcIdx`): where the decoder reads their hinted values. -/
-structure DecoderPcs where
-  xmss : Array ℕ
-  sphincs : Array ℕ
-
-/-- **The deployed positions**, generated from the compiled code (`Fast/DecoderPcs.lean`). -/
-def decoderPcs : DecoderPcs := ⟨Fast.xmssPcs, Fast.sphincsPcs⟩
-
-/-- **leanXMSS's hinted values at a `main_loop2` call** on `args`: those at its `KECCAK`s' registers in
-the frame `fp` gives the call (`Fast.xValsA`). -/
-def xvalsOf (P : DecoderPcs) (vs : List (Registers K × Vector UInt8 18)) (fp : ℕ → List E → List E → K) :
-    FrameMap → List E → Sig.XSlot → Vector UInt8 18 :=
-  fun V args ↦ Fast.xValsA Fast.xmssTabs P.xmss (Extraction.freeAt vs) (fp (fn_idx% main_loop2) args [])
-    (V (fn_idx% main_loop2) args [])
-
-/-- **leanSPHINCS's hinted values at a `main_loop3` call** on `args`: those at its `KECCAK`s'
-registers in its frame and in its `sp_layer` calls' frames (`Fast.spValsA`). -/
-def svalsOf (P : DecoderPcs) (vs : List (Registers K × Vector UInt8 18)) (fp : ℕ → List E → List E → K) :
-    FrameMap → List E → Sig.SpSlot → Vector UInt8 18 :=
-  fun V args ↦
-    let σ := V (fn_idx% main_loop3) args []
-    Fast.spValsA Fast.spTabs P.sphincs (Extraction.freeAt vs) (fp (fn_idx% main_loop3) args [])
-      (fun l ↦ fp (fn_idx% sp_layer) (Fast.spLayerArgsA Fast.spTabs σ l) (Fast.spLayerRetsA Fast.spTabs σ l))
-      σ (fun l ↦ V (fn_idx% sp_layer) (Fast.spLayerArgsA Fast.spTabs σ l) (Fast.spLayerRetsA Fast.spTabs σ l))
-
-/-- **The guest's decoder**, by replay with the hinted values `vs`, the signature checks' hinted
-values read at the positions `P`: through the sorted table of the memory's addresses
+/-- **The guest's decoder**, by replay: through the sorted table of the memory's addresses
 (`Extraction.Fast.powTable`, the extractor's), the IV and the statement off `main`'s frame, the
 witness off `main`'s valuation, the memory and the replayed frame map (the frames the run entered
-the functions that checked it at, indexed once, `Located.frameVFast`), whose table gives the
-frames' pointers. -/
-noncomputable def decode (P : DecoderPcs) : MemoryDecoder := fun {κ} L vs ↦
+the functions that checked it at, indexed once, `Located.frameVFast`). -/
+noncomputable def decode : MemoryDecoder := fun {κ} L ↦
   let memT := Extraction.Fast.powTable κ
   let rd := Located.readTable memT L
   let states := Located.statesTable memT (Extraction.Fast.powTable guestProgram.logSize) guestProgram L
-    (Extraction.freeAt vs) Located.replayFuel ⟨addressOfIndex 0, 1⟩
-  let table := Located.entryTable (Located.preTest rd) states rd
-  let fp := fun f args rets ↦ (table.get? (Located.callKey f args rets)).getD 0
+    Located.replayFuel ⟨addressOfIndex 0, 1⟩
   let σ := mainValWith rd
-  let V := Located.frameVFast (Located.preTest rd) states rd
   ⟨B1.Main.decIv σ, B1.Main.decStmt σ rd,
-    B1.Main.decWitV (xvalsOf P vs fp) (svalsOf P vs fp) σ rd V (VerifySub.vsBytesOf bytecode)⟩
+    B1.Main.decWitV σ rd (Located.frameVFast (Located.preTest rd) states rd) (VerifySub.vsBytesOf bytecode)⟩
 
 end
 end LeanVM.Guest.End

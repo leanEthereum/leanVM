@@ -110,13 +110,12 @@ end LeanVM.Ram.Price.Dec
 
 The fast decoder's readers, compiled (the IV `decIvRC`, the statement `decStmtRC`, the children's
 walks `kidOutsKC`, the witness `decWitRC`), on the dictionary the replay of a valid execution of
-the guest leaves from its rows index (`replayDict`), the fallback logarithm priced at most `Dl`,
-the decoder's obligations holding at the positions `P`. **`readers_le`**: together at most
-`readersConst + 58·Dl + 14100·|P| + readersWord·2^κ`, `|P|` the positions, `2^κ` the memory's
-words:
+the guest leaves (`replayDict`), the fallback logarithm priced at most `Dl`, the decoder's
+obligations holding. **`readers_le`**: together at most `readersConst + 58·Dl + readersWord·2^κ`,
+`2^κ` the memory's words:
 
 * the replay keeps the tables (`ReplayOK.replay`), so a word costs `1074`, a logarithm `306` and
-  the fallback's price, a row's packed value is below `2^152` (`readOK_replayDict`);
+  the fallback's price (`readOK_replayDict`);
 * the counts `main` declares are below `2^κ`, at most `16` children (`counts_valid`), each
   scheme's raw signatures at most its slots (`raws_le_slots`), and the children's claims together
   at most the regions' slots, `main`'s running counts rising (`written_mono`,
@@ -139,18 +138,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.DecodeR
 noncomputable abbrev dlFallback : K → Option ℕ :=
   Extraction.Fast.discreteLogWith Extraction.Fast.discreteLogTables
 
-/-- **The dictionary the replay of `t` leaves**, from the empty one: the rows index, the lane and
-pc tables, the entry map. -/
+/-- **The dictionary the replay of `t` leaves**, from the empty one: the lane and pc tables, the
+entry map. -/
 noncomputable def replayDict (t : Execution guestProgram) : Dict :=
   replayR dlFallback guestProgram t.memory Fast.genPows t.stepCount
-    (tablesR (fileRows Dict.empty t.keccakFree) t.logMemorySize guestProgram) Registers.initial
-
-theorem fresh_fileRows_lanes (R : List (Registers K × Vector UInt8 18)) :
-    Fresh (fileRows Dict.empty R) tagLanes := fun k ↦
-  (get_fileRows_of_ne (by decide) (by decide) k _ _).trans (fresh_empty tagLanes k)
-
-theorem fresh_fileRows_entries (R : List (Registers K × Vector UInt8 18)) :
-    Fresh (fileRows Dict.empty R) tagEntries := fun k ↦ (get_fileRows_of_ne (by decide) (by decide) k _ _).trans (fresh_empty tagEntries k)
+    (tablesR Dict.empty t.logMemorySize guestProgram) Registers.initial
 
 /-- The tables the replay starts from hold its invariant. -/
 theorem replayOK_tablesR {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries) {κ : ℕ}
@@ -178,8 +170,8 @@ theorem powsOK_replayDict (hv : ValidExecution guestProgram input t) :
   have hN : 2 ^ max t.logMemorySize guestProgram.logSize ≤ 2 ^ 64 - 1 :=
     (Nat.pow_le_pow_right (by omega) (show max t.logMemorySize guestProgram.logSize ≤ 63 by
       rw [guest_logSize]; omega)).trans (by norm_num)
-  obtain ⟨h0, hc0, -⟩ := tablesR_ok (fresh_fileRows_lanes t.keccakFree)
-    (fresh_fileRows_entries t.keccakFree) hN
+  obtain ⟨h0, hc0, -⟩ := tablesR_ok (fresh_empty tagLanes)
+    (fresh_empty tagEntries) hN
   have := (tables_replayR dlFallback guestProgram t.memory Fast.genPows t.stepCount
     Registers.initial h0 hc0).1
   rwa [guest_logSize] at this
@@ -187,19 +179,17 @@ theorem powsOK_replayDict (hv : ValidExecution guestProgram input t) :
 theorem replayOK_replayDict (hv : ValidExecution guestProgram input t) :
     ReplayOK (replayDict t) := by
   have hκ := logMemorySize_le hv
-  exact ReplayOK.replay _ _ _ _ _ _ (replayOK_tablesR (fresh_fileRows_lanes t.keccakFree)
-    (fresh_fileRows_entries t.keccakFree) (by rw [guest_logSize]; omega))
+  exact ReplayOK.replay _ _ _ _ _ _ (replayOK_tablesR (fresh_empty tagLanes)
+    (fresh_empty tagEntries) (by rw [guest_logSize]; omega))
 
 /-- **The reads on the replay's dictionary**: a word `1074`, a logarithm `306` and the
-fallback's price, the rows' packed values below `2^152`. -/
+fallback's price. -/
 theorem readOK_replayDict (hv : ValidExecution guestProgram input t) {pdl₀ : K → ℕ} {Dl : ℕ}
     (hdl : ∀ x, pdl₀ x ≤ Dl) : Reads (replayDict t) t.logMemorySize dlFallback pdl₀ Dl :=
   fun L ↦
     have h := replayOK_replayDict hv
     have hκ := logMemorySize_le hv
-    ⟨wordRC_le h.lanes (by omega) L, dlRC_le h.lanes dlFallback hdl, h.2.2, h.lanes,
-      rows_replay_lt dlFallback guestProgram t.memory Fast.genPows t.stepCount t.keccakFree
-        Registers.initial⟩
+    ⟨wordRC_le h.lanes (by omega) L, dlRC_le h.lanes dlFallback hdl, h.2.2, h.lanes⟩
 
 /-- `main`'s counts off the replay's dictionary are `main`'s. -/
 theorem gLogR_replayDict (hv : ValidExecution guestProgram input t) (k : ℕ) :
@@ -307,7 +297,7 @@ structure KidFit (r : Protocol.Compile.Read) : Prop where
 
 /-- A child's bound, but the fallback logarithm: its `verify_sub` call's words and frame, its
 read, its skeleton, its walk over `362` openings. -/
-abbrev kidOutM : ℕ := 2012000000
+abbrev kidOutM : ℕ := 2013000000
 
 theorem length_kidOutsK {κ : ℕ} (T : CellTabs) (W : Fast.WhirTabs) (n : ℕ) (d : Dict)
     (L : MemoryImage κ) (dl₀ : K → Option ℕ) :
@@ -360,7 +350,7 @@ theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : 
     simp only [Nat.lt_add_one, ↓reduceIte]
     rw [Nat.succ_mul]
     unfold kidOutM at ih ⊢
-    generalize k * (1930000000 + Dl) = Y at *
+    generalize k * (2013000000 + Dl) = Y at *
     generalize openCount (vsPiR T W d L dl₀
       (frR d (fn_idx% verify_sub) (subArgsR T d L c) [])).openings = N at *
     bound_ops
@@ -374,35 +364,30 @@ a child's claim, a statement's claim. -/
 abbrev readersWord : ℕ := 7146000
 
 /-- The readers' constant price. -/
-abbrev readersConst : ℕ := 33800000000
-
-variable {P : End.DecoderPcs}
+abbrev readersConst : ℕ := 33900000000
 
 /-- **On a valid execution, what each child's frame read fits**: the deferring verifier accepts
 it. -/
-theorem kidFit_replayDict (hD : End.DecoderObligations P) (hv : ValidExecution guestProgram input t)
+theorem kidFit_replayDict (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t)
     {c : ℕ} (hc : c < gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) :
     KidFit (vsPiR cellTabs Fast.whirTabs (replayDict t) t.memory dlFallback
       (frR (replayDict t) (fn_idx% verify_sub) (subArgsR cellTabs (replayDict t) t.memory c) [])) := by
-  obtain ⟨h1, h2, h3⟩ := kidRead_valid (fresh_fileRows_lanes t.keccakFree)
-    (fresh_fileRows_entries t.keccakFree) Fast.discreteLog_discreteLogSpec hD hv hc
+  obtain ⟨h1, h2, h3⟩ := kidRead_valid (fresh_empty tagLanes)
+    (fresh_empty tagEntries) Fast.discreteLog_discreteLogSpec hD hv hc
   exact ⟨h1, h2, h3⟩
 
-/-- **The readers' prices on a valid execution**, the decoder's obligations holding at the
-positions `P`, the fallback logarithm priced at most `Dl`, the children's walks from a bytecode's
-length `n`. -/
-theorem readers_le (hD : End.DecoderObligations P) (hP : PcsSmall P)
-    (hv : ValidExecution guestProgram input t) (pdl₀ : K → ℕ) {Dl : ℕ}
+/-- **The readers' prices on a valid execution**, the decoder's obligations holding, the fallback
+logarithm priced at most `Dl`, the children's walks from a bytecode's length `n`. -/
+theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) (pdl₀ : K → ℕ) {Dl : ℕ}
     (hdl : ∀ x, pdl₀ x ≤ Dl) {n : ℕ} (hn : n < 2 ^ 64) :
     decIvRC.price cellTabs (replayDict t) t.memory +
         decStmtRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀ +
         kidOutsKC.price cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback pdl₀
           (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0 +
-        decWitRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀ P
+        decWitRC.price cellTabs (replayDict t) t.memory dlFallback pdl₀
           (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
             (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0) ≤
-      readersConst + 58 * Dl + (P.xmss.size + P.sphincs.size) * 14100 +
-        readersWord * 2 ^ t.logMemorySize := by
+      readersConst + 58 * Dl + readersWord * 2 ^ t.logMemorySize := by
   have hκ := logMemorySize_le hv
   have hR := readOK_replayDict hv hdl
   have hT := cellTabs_small
@@ -433,7 +418,7 @@ theorem readers_le (hD : End.DecoderObligations P) (hP : PcsSmall P)
   have ek := kidOutsK_price_le hR hT hW t.memory hn
     (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0 (by omega)
     fun c' _ hc' ↦ kidFit_replayDict hD hv (by omega)
-  have e3 := decWit_le hR hT t.memory hP
+  have e3 := decWit_le hR hT t.memory
     (kidOutsK cellTabs Fast.whirTabs n (replayDict t) t.memory dlFallback
       (gLogR (replayDict t) dlFallback (mw cellTabs (replayDict t) t.memory 6)) 0)
     (by rw [hlen]; omega) hrg
@@ -485,7 +470,7 @@ theorem readers_le (hD : End.DecoderObligations P) (hP : PcsSmall P)
   have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
   have p4 := Nat.mul_le_mul_left (2 * 1074 + 2000) (show n03 ≤ M by omega)
-  have p6 := Nat.mul_le_mul_right 2600000 hraw.1
+  have p6 := Nat.mul_le_mul_right 2850000 hraw.1
   have p7 := Nat.mul_le_mul_right 7000000 hraw.2
   have p8 := Nat.mul_le_mul_left (63480 + 78300 + 7000000) (show nx + ns ≤ M by omega)
   rw [Nat.mul_comm n03] at e2

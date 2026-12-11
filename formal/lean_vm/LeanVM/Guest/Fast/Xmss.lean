@@ -1,8 +1,8 @@
 module
 
 public import LeanVM.Guest.B1.Sig.XmssSig
+public import LeanVM.Guest.B1.Sig.XmssRef
 public import LeanVM.Guest.Fast.Owns
-public import LeanVM.Guest.Fast.KeccakRan
 
 /-!
 # leanXMSS's cells, key and signature reader, computable
@@ -10,19 +10,14 @@ public import LeanVM.Guest.Fast.KeccakRan
 The leanXMSS check is inline in `main`'s raw-signature loop `main_loop2`, so what soundness reads
 (`B1/Sig/XmssSig.lean`) is read off an iteration's valuation `σ`, each name of the check's reference
 (`XName`) at the value of `main_loop2` that owns it in the link's map, a dispatch's arm the exponent
-of its word (`logGTWith`). The owners are a table (`XmssTabs.words`): the claim's cells `c 0..7`
-(entries `0` to `7`), the windows `win 0..3` (`8` to `11`), the groups `grp 0..17` (`12` to `29`), the
-stream's cells `st 0..80` (`30` to `110`). `xmssSigOfA T σ vals` is `xSigOf` of the map's names
-(`xmssSigOfA_eq`).
-
-The signature's hinted values (`XSlot`) are in no cell: each is the hinted value of the `KECCAK`
-step whose registers are its instruction's `pc` and the iteration's frame pointer `fp` (`xValsA`,
-the execution's hinted values `free`). A slot's `pc` is static per slot and arm (`xPcIdx`: the
-randomizer's row, a chain's start row in its group's arm, a node's row in its window's arm), from a
-table of the instructions' positions (`pcs`, from the emitter's layout of `main_loop2`).
-`cmdFits_of_ran`: a command whose `KECCAK` ran on its words holds with its step's hinted value
-(`KeccakRan`, `executeWith`'s check). `xValsA_fits`: when each running slot's command holds with
-the value at its registers (`XRan`), the values read fit (`XFits`).
+of its word (`logGTWith`). The owners are a table (`XmssTabs.words`, `xWordName`): the claim's
+cells `c 0..7` (entries `0` to `7`), the windows `win 0..3` (`8` to `11`), the groups `grp 0..17`
+(`12` to `29`), the grid's edges `edge 0` (`30`), `edge 1` (`111`) and hinted cells `st 1..80`
+(`31` to `110`), the grid's terms read through them (`xGrid`, `xNameA`), the randomizer's words
+`rand 0..2` (`112` to `114`), the siblings' cells `sib 0..63` (`115` to `178`), and the hinted start's two
+cells `cv i v 0`, `cv i v 1` of chain `i` in arm `v` of its group's dispatch, for each arm whose
+digit for the chain is not its top (`179 + 512 i + 2 v + u`). `xmssSigOfA T σ` is `xSigOf` of the
+map's names (`xmssSigOfA_eq`).
 -/
 
 namespace LeanVM.Guest.Fast
@@ -37,13 +32,19 @@ structure XmssTabs where
   lanes : List ℕ
   words : Array ℕ
 
+/-- The entry of chain `i`'s start cell `u` in arm `v`. -/
+def xCvIdx (i v u : ℕ) : ℕ := 179 + 512 * i + 2 * v + u
+
+/-- The number of entries. -/
+def xWordsSize : ℕ := xCvIdx 72 0 0
+
 /-- The word at the value `T.words[j]`. -/
 def xWordA (T : XmssTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
 
 /-- The claim's eight cells. -/
 def xCsA (T : XmssTabs) (σ : Val) : List E := (List.range 8).map (xWordA T σ)
 
-/-- The arm window `w`'s word names, below `256`. -/
+/-- Window `w`'s bits. -/
 def xWinA (T : XmssTabs) (σ : Val) (w : ℕ) : ℕ := logGTWith T.lanes (xWordA T σ (8 + w)) 256
 
 /-- Group `g`'s byte. -/
@@ -56,37 +57,81 @@ def xIdxA (T : XmssTabs) (σ : Val) : ℕ :=
 /-- Chain `i`'s digit. -/
 def xDigitA (T : XmssTabs) (σ : Val) (i : ℕ) : ℕ := byteDigit (xArmA T σ (i / 4)) (i % 4)
 
-/-- Chain `i`'s end, the stream's window. -/
-def xEndA (T : XmssTabs) (σ : Val) (i : ℕ) : List UInt8 :=
-  streamWindow ⟨i % 8, Nat.mod_lt _ (by decide)⟩ (xWordA T σ (30 + xEndCell i))
-    (xWordA T σ (30 + (xEndCell i + 1)))
+/-- The entry of a grid's name: `edge 0` at `30`, `st k` at `30 + k`, `edge 1` at `111`. -/
+def xNameIdx : XName → Option ℕ
+  | .edge j => if j < 2 then some (30 + 81 * j) else none
+  | .st k => if 1 ≤ k ∧ k ≤ 80 then some (30 + k) else none
+  | _ => none
 
-/-- **The leanXMSS signature `main_loop2`'s check reads**, off its valuation `σ` and the hinted
-values `vals`. -/
-def xmssSigOfA (T : XmssTabs) (σ : Val) (vals : XSlot → Vector UInt8 18) : LeanXmss.SignatureFields :=
+/-- The word of a grid's name, off the frame (`0` for another name). -/
+def xNameA (T : XmssTabs) (σ : Val) (x : XName) : E :=
+  match xNameIdx x with
+  | some j => xWordA T σ j
+  | none => 0
+
+/-- Chain `i`'s value: its end in the grid at its top digit, else its hinted start in its arm. -/
+def xChainValueA (T : XmssTabs) (σ : Val) (i : ℕ) : List UInt8 :=
+  if xDigitA T σ i = 3 then gridValue (fun k ↦ (xGrid k).eval (xNameA T σ)) i
+  else slotValue (xWordA T σ (xCvIdx i (xArmA T σ (i / 4)) 0))
+    (xWordA T σ (xCvIdx i (xArmA T σ (i / 4)) 1))
+
+/-- The randomizer's bytes. -/
+def xRandBytesA (T : XmssTabs) (σ : Val) : List UInt8 :=
+  (xWordA T σ 112).toBytes ++
+    [(logGTWith T.lanes (xWordA T σ 113) 256).toUInt8, (logGTWith T.lanes (xWordA T σ 114) 256).toUInt8]
+
+/-- **The leanXMSS signature `main_loop2`'s check reads**, off its valuation `σ`. -/
+def xmssSigOfA (T : XmssTabs) (σ : Val) : LeanXmss.SignatureFields :=
   ⟨⟨xIdxA T σ % LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
-    HashSig.ofLittleEndianBytes 18 (vals .rand).toList,
-    fun i => HashSig.ofLittleEndianBytes 18
-      (if xDigitA T σ i.val = 3 then xEndA T σ i.val else (vals (.chain i.val)).toList),
-    fun z => HashSig.ofLittleEndianBytes 18 (vals (.sib z.val)).toList⟩
-
-/-- A slot of the signature: the randomizer, a chain below `72`, a node below `32`. -/
-def xSlotValid : XSlot → Prop
-  | .rand => True
-  | .chain i => i < 72
-  | .sib z => z < 32
+    HashSig.ofLittleEndianBytes 18 (xRandBytesA T σ),
+    fun i ↦ HashSig.ofLittleEndianBytes 18 (xChainValueA T σ i.val),
+    fun z ↦ HashSig.ofLittleEndianBytes 18
+      (slotValue (xWordA T σ (115 + 2 * z.val)) (xWordA T σ (115 + (2 * z.val + 1))))⟩
 
 /-! ## The readers are the names' -/
 
-/-- The name of `words`' entry `j`. -/
+theorem xSigFields_congr {a a' : LeanXmss.LeafIndex} {b b' : HashSig.Randomizer}
+    {c c' : LeanXmss.ChainIndex → HashSig.Digest} {e e' : Fin LeanXmss.logLifetime → HashSig.Digest}
+    (ha : a = a') (hb : b = b') (hc : c = c') (he : e = e') :
+    LeanXmss.SignatureFields.mk a b c e = ⟨a', b', c', e'⟩ := by
+  subst ha hb hc he
+  rfl
+
+/-- The name of `words`' entry `j`; a chain's start in an arm at the chain's top digit is none. -/
 def xWordName (j : ℕ) : Option XName :=
   if j < 8 then some (.c j) else if j < 12 then some (.win (j - 8))
-  else if j < 30 then some (.grp (j - 12)) else if j < 111 then some (.st (j - 30)) else none
+  else if j < 30 then some (.grp (j - 12)) else if j = 30 then some (.edge 0)
+  else if j < 111 then some (.st (j - 30)) else if j = 111 then some (.edge 1)
+  else if j < 115 then some (.rand (j - 112)) else if j < 179 then some (.sib (j - 115))
+  else if j < xWordsSize then
+    let i := (j - 179) / 512
+    let v := (j - 179) % 512 / 2
+    if byteDigit v (i % 4) = 3 then none else some (.cv i v ((j - 179) % 2))
+  else none
 
 /-- **The tables hold the map's owners** of every name the readers read. -/
 structure XmssOwn (m : Map XName) (T : XmssTabs) : Prop where
   lanes : T.lanes = gLanes
-  words : ∀ j < 111, ∀ x, xWordName j = some x → OwnsIn m (T.words.getD j 0) x
+  words : ∀ j < xWordsSize, ∀ x, xWordName j = some x → OwnsIn m (T.words.getD j 0) x
+
+theorem xNameIdx_spec {x : XName} {j : ℕ} (h : xNameIdx x = some j) :
+    j < xWordsSize ∧ xWordName j = some x := by
+  cases x <;> simp only [xNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
+    reduceCtorEq] at h
+  case edge e =>
+    obtain ⟨he, rfl⟩ := h
+    obtain _ | _ | e := e
+    · exact ⟨by decide, by decide⟩
+    · exact ⟨by decide, by decide⟩
+    · omega
+  case st k =>
+    obtain ⟨⟨h1, h80⟩, rfl⟩ := h
+    exact ⟨by unfold xWordsSize xCvIdx; omega, by
+      simp [xWordName, show ¬ 30 + k < 8 by omega, show ¬ 30 + k < 12 by omega,
+        show ¬ 30 + k < 30 by omega, show k ≠ 0 by omega, show 30 + k < 111 by omega]⟩
+
+/-- The grid's cells a chain reads hold only names the table holds. -/
+theorem xGrid_names : ∀ k < 82, ∀ x ∈ tmNames (xGrid k), (xNameIdx x).isSome := by decide
 
 section Eq
 
@@ -95,27 +140,30 @@ variable {m : Map XName} (hd : distinct m.ent 0 = true) {T : XmssTabs} (hT : Xms
 
 include hd hT
 
-theorem xWordA_eq {j : ℕ} (hj : j < 111) {x : XName} (hx : xWordName j = some x) :
+theorem xWordA_eq {j : ℕ} (hj : j < xWordsSize) {x : XName} (hx : xWordName j = some x) :
     xWordA T σ j = m.rho σ x :=
   (owns_rho hd σ (hT.words j hj x hx)).symm
+
+/-- A word's arm off the lanes is `logG` of its name. -/
+theorem xLogA_eq {j : ℕ} (hj : j < xWordsSize) {x : XName} (hx : xWordName j = some x) :
+    logGTWith T.lanes (xWordA T σ j) 256 = logG (m.rho σ x) 256 := by
+  rw [hT.lanes, xWordA, logGTWith_owns hd σ (hT.words j hj x hx)]
 
 /-- **The cells reader is the names'.** -/
 theorem xCsA_eq : xCsA T σ = xCs (m.rho σ) := by
   unfold xCsA xCs
   refine List.map_congr_left fun i hi => ?_
   have hi : i < 8 := List.mem_range.mp hi
-  exact xWordA_eq hd hT σ (by omega) (by simp [xWordName, hi])
+  exact xWordA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega) (by simp [xWordName, hi])
 
-theorem xWinA_eq {w : ℕ} (hw : w < 4) : xWinA T σ w = xWin (m.rho σ) w := by
-  rw [xWinA, hT.lanes, xWordA, logGTWith_owns hd σ (hT.words (8 + w) (by omega) (.win w)
-    (by simp [xWordName, show ¬ 8 + w < 8 by omega, show 8 + w < 12 by omega]))]
-  rfl
+theorem xWinA_eq {w : ℕ} (hw : w < 4) : xWinA T σ w = xWin (m.rho σ) w :=
+  xLogA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega)
+    (by simp [xWordName, show ¬ 8 + w < 8 by omega, show 8 + w < 12 by omega])
 
-theorem xArmA_eq {g : ℕ} (hg : g < 18) : xArmA T σ g = xArm (m.rho σ) g := by
-  rw [xArmA, hT.lanes, xWordA, logGTWith_owns hd σ (hT.words (12 + g) (by omega) (.grp g)
+theorem xArmA_eq {g : ℕ} (hg : g < 18) : xArmA T σ g = xArm (m.rho σ) g :=
+  xLogA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega)
     (by simp [xWordName, show ¬ 12 + g < 8 by omega, show ¬ 12 + g < 12 by omega,
-      show 12 + g < 30 by omega]))]
-  rfl
+      show 12 + g < 30 by omega])
 
 theorem xIdxA_eq : xIdxA T σ = xIdx (m.rho σ) := by
   unfold xIdxA xIdx
@@ -126,24 +174,65 @@ theorem xDigitA_eq {i : ℕ} (hi : i < 72) : xDigitA T σ i = xDigit (m.rho σ) 
   unfold xDigitA xDigit
   rw [xArmA_eq hd hT σ (by omega)]
 
-theorem xEndA_eq {i : ℕ} (hi : i < 72) : xEndA T σ i = xEnd (m.rho σ) i := by
-  have hc : xEndCell i + 1 < 81 := by unfold xEndCell; omega
-  unfold xEndA xEnd
-  rw [xWordA_eq hd hT σ (j := 30 + xEndCell i) (x := .st (xEndCell i)) (by omega) (by
-      simp [xWordName, show ¬ 30 + xEndCell i < 8 by omega, show ¬ 30 + xEndCell i < 12 by omega,
-        show ¬ 30 + xEndCell i < 30 by omega, show 30 + xEndCell i < 111 by omega]),
-    xWordA_eq hd hT σ (j := 30 + (xEndCell i + 1)) (x := .st (xEndCell i + 1)) (by omega) (by
-      simp [xWordName, show ¬ 30 + (xEndCell i + 1) < 8 by omega,
-        show ¬ 30 + (xEndCell i + 1) < 12 by omega, show ¬ 30 + (xEndCell i + 1) < 30 by omega,
-        show 30 + (xEndCell i + 1) < 111 by omega])]
+theorem xNameA_eq {x : XName} (hx : (xNameIdx x).isSome) : xNameA T σ x = m.rho σ x := by
+  obtain ⟨j, hj⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨hl, hn⟩ := xNameIdx_spec hj
+  rw [xNameA, hj]
+  exact xWordA_eq hd hT σ hl hn
 
-/-- **The signature reader is `xSigOf` of the map's names**, for any hinted values. -/
-theorem xmssSigOfA_eq (vals : XSlot → Vector UInt8 18) : xmssSigOfA T σ vals = xSigOf (m.rho σ) vals := by
+theorem xGridA_eq {k : ℕ} (hk : k < 82) : (xGrid k).eval (xNameA T σ) = (xGrid k).eval (m.rho σ) :=
+  tmEval_congr _ fun x hx ↦ xNameA_eq hd hT σ (xGrid_names k hk x hx)
+
+theorem xSibA_eq {k : ℕ} (hk : k < 64) : xWordA T σ (115 + k) = m.rho σ (.sib k) :=
+  xWordA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega)
+    (by simp [xWordName, show ¬ 115 + k < 8 by omega, show ¬ 115 + k < 12 by omega,
+      show ¬ 115 + k < 30 by omega, show 115 + k ≠ 30 by omega, show ¬ 115 + k < 111 by omega,
+      show 115 + k ≠ 111 by omega, show ¬ 115 + k < 115 by omega, show 115 + k < 179 by omega])
+
+theorem xCvA_eq {i v u : ℕ} (hi : i < 72) (hv : v < 256) (hu : u < 2) (h3 : byteDigit v (i % 4) ≠ 3) :
+    xWordA T σ (xCvIdx i v u) = m.rho σ (.cv i v u) := by
+  have h1 : (xCvIdx i v u - 179) / 512 = i := by unfold xCvIdx; omega
+  have h2 : (xCvIdx i v u - 179) % 512 / 2 = v := by unfold xCvIdx; omega
+  have h4 : (xCvIdx i v u - 179) % 2 = u := by unfold xCvIdx; omega
+  refine xWordA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega) ?_
+  have hlt : xCvIdx i v u < xWordsSize := by unfold xWordsSize xCvIdx; omega
+  have hge : 179 ≤ xCvIdx i v u := by unfold xCvIdx; omega
+  simp only [xWordName, show ¬ xCvIdx i v u < 8 by omega, show ¬ xCvIdx i v u < 12 by omega,
+    show ¬ xCvIdx i v u < 30 by omega, show xCvIdx i v u ≠ 30 by omega,
+    show ¬ xCvIdx i v u < 111 by omega, show xCvIdx i v u ≠ 111 by omega,
+    show ¬ xCvIdx i v u < 115 by omega, show ¬ xCvIdx i v u < 179 by omega, hlt, ite_false, ite_true,
+    h1, h2, h4, h3]
+
+theorem xChainValueA_eq {i : ℕ} (hi : i < 72) : xChainValueA T σ i = xChainValue (m.rho σ) i := by
+  unfold xChainValueA xChainValue
+  rw [xDigitA_eq hd hT σ hi, xArmA_eq hd hT σ (by omega)]
+  split
+  · unfold gridValue
+    dsimp only
+    have hc : (8 + 18 * i) / 16 + 1 < 82 := by omega
+    rw [xGridA_eq hd hT σ (by omega), xGridA_eq hd hT σ hc]
+  · rename_i h3
+    have hv : xArm (m.rho σ) (i / 4) < 256 := B1.Sig.logG_lt _ (by decide)
+    rw [xCvA_eq hd hT σ hi hv (by decide) h3, xCvA_eq hd hT σ hi hv (by decide) h3]
+
+theorem xRandBytesA_eq : xRandBytesA T σ = xRandBytes (m.rho σ) := by
+  have hr : ∀ j < 3, xWordName (112 + j) = some (.rand j) := fun j hj ↦ by
+    simp [xWordName, show ¬ 112 + j < 8 by omega, show ¬ 112 + j < 12 by omega,
+      show ¬ 112 + j < 30 by omega, show 112 + j ≠ 30 by omega, show ¬ 112 + j < 111 by omega,
+      show 112 + j ≠ 111 by omega, show 112 + j < 115 by omega]
+  unfold xRandBytesA xRandBytes
+  rw [xWordA_eq hd hT σ (j := 112 + 0) (by unfold xWordsSize xCvIdx; omega) (hr 0 (by omega)),
+    xLogA_eq hd hT σ (j := 112 + 1) (by unfold xWordsSize xCvIdx; omega) (hr 1 (by omega)),
+    xLogA_eq hd hT σ (j := 112 + 2) (by unfold xWordsSize xCvIdx; omega) (hr 2 (by omega))]
+
+/-- **The signature reader is `xSigOf` of the map's names.** -/
+theorem xmssSigOfA_eq : xmssSigOfA T σ = xSigOf (m.rho σ) := by
   unfold xmssSigOfA xSigOf
-  congr 1
-  · exact Fin.ext (congrArg (· % LeanXmss.lifetime) (xIdxA_eq hd hT σ))
-  · funext i
-    rw [xDigitA_eq hd hT σ i.isLt, xEndA_eq hd hT σ i.isLt]
+  refine xSigFields_congr (Fin.ext (congrArg (· % LeanXmss.lifetime) (xIdxA_eq hd hT σ)))
+    (by rw [xRandBytesA_eq hd hT σ]) (funext fun i ↦ ?_) (funext fun z ↦ ?_)
+  · rw [xChainValueA_eq hd hT σ i.isLt]
+  · have hz : z.val < 32 := z.isLt
+    rw [xSibA_eq hd hT σ (by omega), xSibA_eq hd hT σ (by omega)]
 
 end Eq
 
@@ -151,84 +240,13 @@ end Eq
 
 /-- **`XmssOwn`'s table, decided**: its size, and one pass over it. -/
 def xmssOwnB (m : Map XName) (T : XmssTabs) : Bool :=
-  decide (111 ≤ T.words.size) && ownsFrom m xWordName 0 T.words.toList
+  decide (xWordsSize ≤ T.words.size) && ownsFrom m xWordName 0 T.words.toList
 
 /-- **The table holds the map's owners**, from the decided check. -/
 theorem xmssOwn_of {m : Map XName} {T : XmssTabs} (hl : T.lanes = gLanes) (h : xmssOwnB m T = true) :
     XmssOwn m T := by
   simp only [xmssOwnB, Bool.and_eq_true, decide_eq_true_eq] at h
   exact ⟨hl, fun j hj x hx => ownsFrom_array h.2 (by omega) hx⟩
-
-/-! ## The hinted values, by registers -/
-
-/-- A slot's arm: a chain's group's, a node's window's. -/
-noncomputable def xSlotArm (ρ : XName → E) : XSlot → ℕ
-  | .rand => 0
-  | .chain i => xArm ρ (i / 4)
-  | .sib z => xWin ρ (z / 8)
-
-/-- A slot's arm, off the frame. -/
-def xSlotArmA (T : XmssTabs) (σ : Val) : XSlot → ℕ
-  | .rand => 0
-  | .chain i => xArmA T σ (i / 4)
-  | .sib z => xWinA T σ (z / 8)
-
-/-- The entry of `pcs` holding slot `s`'s instruction's position in arm `k`: the randomizer's row at
-`0`, node `z`'s at `1 + 256 z + k`, chain `i`'s start at `8193 + 256 i + k`. -/
-def xPcIdx : XSlot → ℕ → ℕ
-  | .rand, _ => 0
-  | .sib z, k => 1 + 256 * z + k
-  | .chain i, k => 8193 + 256 * i + k
-
-/-- The `pc` of slot `s`'s instruction in arm `k`: `g` to its position. -/
-def xPc (pcs : Array ℕ) (s : XSlot) (k : ℕ) : K := addressOfIndex (pcs.getD (xPcIdx s k) 0)
-
-/-- **The hinted values the decoder reads**: each slot's at its instruction's registers. -/
-def xValsA (T : XmssTabs) (pcs : Array ℕ) (free : Registers K → Vector UInt8 18) (fp : K) (σ : Val)
-    (s : XSlot) : Vector UInt8 18 :=
-  free ⟨xPc pcs s (xSlotArmA T σ s), fp⟩
-
-/-- A slot's `KECCAK` command: the randomizer's row, a chain's start row, a node's row. The
-randomizer's is the digest's row (`xRandCmd`), the one place it is named. -/
-noncomputable def xSlotCmd (ρ : XName → E) : XSlot → Cmd XName
-  | .rand => xRandCmd
-  | .chain i => xChainCmd ρ i
-  | .sib z => xNodeCmd ρ z
-
-/-- The slots the check runs: the randomizer's, each chain's start below its top digit, each node. -/
-noncomputable def xSlotRuns (ρ : XName → E) : XSlot → Prop
-  | .rand => True
-  | .chain i => i < 72 ∧ xDigit ρ i ≠ 3
-  | .sib z => z < 32
-
-/-- **Each slot the check runs holds with the hinted value at its instruction's registers**: the
-positions `pcs`, the frame pointer `fp`, the hinted values `free`. -/
-def XRan (ρ : XName → E) (free : Registers K → Vector UInt8 18) (fp : K) (pcs : Array ℕ) : Prop :=
-  ∀ s, xSlotRuns ρ s → CmdFits ρ (xSlotCmd ρ s) (free ⟨xPc pcs s (xSlotArm ρ s), fp⟩)
-
-/-- **The slots hold when each running slot's `KECCAK` ran at its position.** -/
-theorem xRan_of_ran {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {ρ : XName → E} {fp : K} {pcs : Array ℕ}
-    (h : ∀ s, xSlotRuns ρ s →
-      KeccakRan prog L free (pcs.getD (xPcIdx s (xSlotArm ρ s)) 0) fp ρ (xSlotCmd ρ s)) :
-    XRan ρ free fp pcs :=
-  fun s hs ↦ cmdFits_of_ran (h s hs)
-
-/-- **The decoded values fit the check's commands.** -/
-theorem xValsA_fits {m : Map XName} (hd : distinct m.ent 0 = true) {T : XmssTabs} (hT : XmssOwn m T)
-    (σ : Val) {free : Registers K → Vector UInt8 18} {fp : K} {pcs : Array ℕ}
-    (hrun : XRan (m.rho σ) free fp pcs) : XFits (m.rho σ) (xValsA T pcs free fp σ) := by
-  have key : ∀ s, xSlotRuns (m.rho σ) s → xSlotArmA T σ s = xSlotArm (m.rho σ) s →
-      CmdFits (m.rho σ) (xSlotCmd (m.rho σ) s) (xValsA T pcs free fp σ s) := by
-    intro s hs ha
-    unfold xValsA
-    rw [ha]
-    exact hrun s hs
-  refine ⟨key .rand trivial rfl, fun i hi h3 => ?_, fun z hz => ?_⟩
-  · have hi' : i < 72 := hi
-    exact key (.chain i) ⟨hi', h3⟩ (xArmA_eq hd hT σ (by omega))
-  · have hz' : z < 32 := hz
-    exact key (.sib z) hz' (xWinA_eq hd hT σ (by omega))
 
 end
 end LeanVM.Guest.Fast
