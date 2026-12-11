@@ -382,15 +382,8 @@ def check_allocator_got_and_cursor(data, symbols, layout):
     _, _, loads = layout
     if symbol_address(symbols, ALLOC_ZEROED) != ALLOC_ZEROED_ENTRY:
         raise ValueError("__rust_alloc_zeroed is not at its fixed address")
-    jump = load_offset(loads, MEMSET_JUMP, 6, READ_EXECUTE, "GOT jump of __rust_alloc_zeroed")
-    opcode, displacement = struct.unpack_from("<2si", data, jump)
-    if opcode != b"\xff\x25":
-        raise ValueError("the instruction at 0x4005cf is not jmp *disp(%rip)")
-    if MEMSET_JUMP + 6 + displacement != MEMSET_SLOT:
-        raise ValueError("the GOT jump of __rust_alloc_zeroed does not read 0x404d10")
-    slot = load_offset(loads, MEMSET_SLOT, 8, READ_ONLY, "memset GOT slot")
-    if struct.unpack_from("<Q", data, slot)[0] != MEMSET_ENTRY:
-        raise ValueError("the GOT slot 0x404d10 does not hold 0x400640")
+    check_got_transfer(data, loads, MEMSET_JUMP, b"\xff\x25", "GOT jump of __rust_alloc_zeroed", MEMSET_SLOT, "memset",
+                       MEMSET_ENTRY)
     if symbol_address(symbols, "memset") != MEMSET_ENTRY:
         raise ValueError("memset's symbol is not at 0x400640")
     if symbol_address(symbols, NEXT_SYMBOL) != NEXT:
