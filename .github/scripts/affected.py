@@ -18,9 +18,10 @@ import subprocess
 import sys
 import tomllib
 
-# One group per gated job: `lean.yml`'s Lean jobs, every job of `rust.yml`, and `bench.yml`'s.
+# One group per gated job: `lean.yml`'s Lean jobs, `rust.yml`'s jobs (`macos` for `Clippy (apple-m1)`),
+# and `bench.yml`'s.
 LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "vm_asm"})
-GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "vm_asm", "rust", "bench")
+GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "vm_asm", "rust", "macos", "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -50,6 +51,8 @@ SCANS = frozenset({"statement", "sig_asm", "vm_asm"})
 RULES = [
     (r"\.github/scripts/(test_)?affected\.py|\.github/workflows/changes\.yml", ALL, None),
     (r"\.github/CODEOWNERS", SCANS, None),
+    # Run by hand (`AGENTS.md`, "Benchmarking"). No workflow reaches it, so, as for every such file, every group.
+    (r"\.github/scripts/ci_report\.py", ALL, None),
     # The groups of the jobs that hold or use it: none for the other workflows, which have their own triggers, and for
     # `pr_comment.py`, which `bench-comment.yml` runs from the default branch.
     (r"\.github/(?P<github>(workflows|actions|scripts)/[^/]+)(/.*)?", NONE, "github"),
@@ -71,7 +74,12 @@ RULES = [
     (r"formal/(?P<project>[^/]+)/.*", NONE, "project"),
     # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
-    (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
+    # The code that `target_os = "macos"` selects, the allocator, which jemalloc's build script compiles for macOS,
+    # and the dependencies: what only the macOS build of `Clippy (apple-m1)` can break.
+    (r"crates/(experimental_prover/(parallel/(Cargo\.toml|src/topology\.rs)|pcs/src/ntt/plan\.rs"
+     r"|primitives/src/lib\.rs)|bench_harness/src/lib\.rs|allocator/.*)|Cargo\.(toml|lock)|\.cargo/config\.toml",
+     RUST_READERS | {"macos"}, None),
+    (r"(crates|guests)/.*", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | {"lean_vm"}, None),
