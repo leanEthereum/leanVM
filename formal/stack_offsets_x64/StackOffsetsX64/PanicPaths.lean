@@ -38,23 +38,24 @@ together, for the executable `bodyPanicText` that holds the body and the panic r
 ## The runs
 
 For any executable that satisfies `PanicAt e`, and any machine data `s` whose RSP is `r`, the run from each entry
-reaches `0x400580` in exactly one state. `framePush` is the effect of `push %rbp; mov %rsp,%rbp` and `callPush` that
-of a `call` with its return address:
+reaches `0x400580`, before executing the `ud2` there, in a state that the theorem gives in full, built from
+`framePush`, the effect of `push %rbp; mov %rsp,%rbp`, and `callPush`, that of a `call` with its return address. The
+theorems state that final state, not the order of the writes along the run:
 
-- `panicNounwindFmtReachesUd2`, from `0x4006d0`: the run stores RBP's value at `r - 8` and the return address
-  `0x4006d9` at `r - 16`, and ends with RSP `r - 16` and RBP `r - 8`.
-- `panicBoundsCheckReachesUd2`, from `0x4006b9`: the run stores RBP's value at `r - 8`, the return address
-  `0x4006c2` at `r - 16`, `r - 8` at `r - 24` and the return address `0x4006d9` at `r - 32`, and ends with RSP
-  `r - 32` and RBP `r - 24`.
+- `panicNounwindFmtReachesUd2`, from `0x4006d0`: memory holds RBP's value at `r - 8` and the return address
+  `0x4006d9` at `r - 16`, RSP is `r - 16` and RBP `r - 8`.
+- `panicBoundsCheckReachesUd2`, from `0x4006b9`: memory holds RBP's value at `r - 8`, the return address
+  `0x4006c2` at `r - 16`, `r - 8` at `r - 24` and the return address `0x4006d9` at `r - 32`, RSP is `r - 32` and
+  RBP `r - 24`.
 - `capacityOverflowReachesUd2`, from `0x4006a0`: as from `0x4006b9`, with the return address `0x4006a9` at
   `r - 16`.
 
 The other registers, the status flags, the direction flag and every other byte of memory keep their values. Under
-`Body.BodyAt e` as well, `bodyBoundsCheckCallReachesUd2` and `bodyNounwindFmtCallReachesUd2` start at the body's
-calls of `panic_bounds_check` at `0x4002da` and of `panic_nounwind_fmt` at `0x4002df`: the call first stores its
-return address, `0x4002df` or `0x4002e4`, at `r - 8`, and the run then continues as from the callee's entry with
-RSP `r - 8`. These runs store 40 and 24 bytes below `r`. The rows of `slice_index_fail` at `0x4006b0` are laid out
-and replayed with their range, but no run theorem starts there.
+`Body.BodyAt e` as well, `bodyBoundsCheckCallReachesUd2` and `bodyNounwindFmtCallReachesUd2` start at the body's calls
+of `panic_bounds_check` at `0x4002da` and of `panic_nounwind_fmt` at `0x4002df`: their final state is the callee's from
+the call's successor, which holds the return address, `0x4002df` or `0x4002e4`, at `r - 8` with RSP `r - 8`. These final
+states leave memory unchanged outside the 40 and 24 bytes below `r`. The rows of `slice_index_fail` at `0x4006b0` are
+laid out and replayed with their range, but no run theorem starts there.
 
 Each theorem's one premise on the state is that Kraken's memory holds the bytes that the run stores: the 16, 32,
 40 or 24 bytes below RSP, as one `Mem.loadInt` that returns a value. Kraken's store needs that, and otherwise ends
@@ -351,8 +352,8 @@ private theorem bodyCallStep {e : Executable} (body : Body.BodyAt e) {pc rel : I
   exact (callStep s pc rel (loadInt_of_below present (by omega)) _).mpr rfl
 
 /-- From the body's call of `panic_bounds_check` at `0x4002da`, under `Body.BodyAt e` and `PanicAt e`: if memory
-holds the 40 bytes below RSP, the run stores the return address `0x4002df` at RSP - 8 and then reaches `0x400580`
-as `panicBoundsCheckReachesUd2` states from RSP - 8. -/
+holds the 40 bytes below RSP, the run reaches `0x400580` in the state that `panicBoundsCheckReachesUd2` gives from
+the call's successor, which holds the return address `0x4002df` at RSP - 8 with RSP lowered by 8. -/
 theorem bodyBoundsCheckCallReachesUd2 {e : Executable} (body : Body.BodyAt e) (placed : PanicAt e)
     (s : MachineData) (present : (s.dmem.loadInt (s.regs.rsp.toBitVec - 40) 40).isSome) :
     Eventually (step1 e)
@@ -363,8 +364,8 @@ theorem bodyBoundsCheckCallReachesUd2 {e : Executable} (body : Body.BodyAt e) (p
     (boundsCheckRun placed _ (below_callPush _ below))
 
 /-- From the body's call of `panic_nounwind_fmt` at `0x4002df`, under `Body.BodyAt e` and `PanicAt e`: if memory
-holds the 24 bytes below RSP, the run stores the return address `0x4002e4` at RSP - 8 and then reaches `0x400580`
-as `panicNounwindFmtReachesUd2` states from RSP - 8. -/
+holds the 24 bytes below RSP, the run reaches `0x400580` in the state that `panicNounwindFmtReachesUd2` gives from
+the call's successor, which holds the return address `0x4002e4` at RSP - 8 with RSP lowered by 8. -/
 theorem bodyNounwindFmtCallReachesUd2 {e : Executable} (body : Body.BodyAt e) (placed : PanicAt e)
     (s : MachineData) (present : (s.dmem.loadInt (s.regs.rsp.toBitVec - 24) 24).isSome) :
     Eventually (step1 e) (· = ⟨callPush (framePush (callPush s 0x4002e4)) 0x4006d9, 0x400580⟩)
