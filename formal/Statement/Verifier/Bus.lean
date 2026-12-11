@@ -136,9 +136,9 @@ structure BusResult where
   totals : List E
   deriving Inhabited
 
-/-- The three framework fingerprints of a side, each its tuple's coordinates weighted by the slot
-weights: the boundary state, the memory cell (the two limbs of `memory`), and the bytecode tuple
-with the program's share of it `bytecodeShare`. -/
+/-- The three framework fingerprints of a side, each its tuple's coordinates weighted by the
+slot weights: the boundary state, the memory cell (the two limbs of `memory`), and the bytecode
+tuple, the program's share of it `bytecodeShare`. -/
 def fingerprints (weights memory memoryLow bytecodeLow : List E) (bytecodeShare : E)
     (pc memoryCount bytecodeCount : E) : List E :=
   [dot (weights.take 3) [sepState, pc, gpow 0],
