@@ -99,9 +99,9 @@ A strict check runs `check-linked-elf-{x64,arm}` without `--allow-aarch64-adrp-r
 | Artifact | Final link | x86-64 | AArch64 |
 | --- | --- | --- | --- |
 | `liblean_pq_native.so` (cargo) | host linker, `-Wl,--no-relax` (`bindings/native/build.rs`) | holds; strict check and a run in `bindings-ci.yml` | ships inside the Java and .NET packages (below) |
-| Python manylinux and musllinux wheels | `gcc` in the build container, `-Wl,--no-relax` (`bindings/python/build.rs`) | holds; strict check and a run in both workflows | holds; strict check and run in `bindings-release.yml` |
-| Python sdist | the user's toolchain, `-Wl,--no-relax` | holds when the linker accepts the flag | holds when the linker accepts the flag |
-| Node.js gnu addons | `gcc`, `-Wl,--no-relax` (`bindings/node/build.rs`) | holds; strict check and a run in both workflows | holds; strict check and a run in `bindings-release.yml` |
+| Python manylinux and musllinux wheels | `gcc` in the build container, `-Wl,--no-relax` and, on x86-64, `-Wl,-z,separate-code` and `-Wl,-e,0` (`bindings/python/build.rs`) | holds; strict check and a run in both workflows | holds; strict check and run in `bindings-release.yml` |
+| Python sdist | the user's toolchain, the same flags | holds when the linker accepts the flags | holds when the linker accepts the flag |
+| Node.js gnu addons | `gcc`, `-Wl,--no-relax` and, on x86-64, `-Wl,-z,separate-code` and `-Wl,-e,0` (`bindings/node/build.rs`) | holds; strict check and a run in both workflows | holds; strict check and a run in `bindings-release.yml` |
 | Node.js musl addons | x86-64: Zig (`LEAN_PQ_LINK_RELAX=allow`); AArch64: musl `gcc` in Alpine, `-Wl,--no-relax` | holds; strict check and a run in `bindings-release.yml` | strict check and a run in `bindings-release.yml` |
 | Java and .NET `liblean_pq_native.so` (release) | `cargo-zigbuild` | holds; strict check in `bindings-release.yml` | **gap**: Zig's linker can relax the `adrp` and `add` pairs; `bindings-release.yml` checks it with `--allow-aarch64-adrp-relax`, so the theorems do not cover an accepted relaxed file |
 | Go program | the user's `go` command, cgo, the system C linker | holds with `CGO_LDFLAGS=-Wl,--no-relax` or `-ldflags='-linkmode=external -extldflags=-Wl,--no-relax'`; **gap**: a plain `go build` with GNU `ld` does not hold | holds when GNU `ld` links it; **gap**: `CC="zig cc"` relaxes |
