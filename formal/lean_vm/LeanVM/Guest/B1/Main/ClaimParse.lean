@@ -15,7 +15,7 @@ import Common.Lanes
 # Claims from their cells
 
 A claim's eight cells (`packedClaimCells p x m`, either scheme) hold, in their bytes
-(`E.toBytes`, sixteen a cell): the public parameter `p` at bytes `8` to `26`, the digest input's
+(`E.toBytes`, sixteen a cell): the public parameter `p` at bytes `0` to `18`, the digest input's
 bytes `16` to `64` at bytes `32` to `80` (so the root, input bytes `36` to `54`, at `52` to `70`),
 and its bytes `8m` to `8m + 48` at bytes `80` to `128`. The message follows the framing's context:
 leanXMSS's input bytes `82` to `118` (`m = 10`) at bytes `82` to `118`, leanSPHINCS's input bytes
@@ -43,15 +43,15 @@ def bytesVector (n : Nat) (bytes : List UInt8) : Vector UInt8 n :=
   Vector.ofFn fun i ↦ bytes.getD i 0
 
 /-- **The leanXMSS claim of cells**: the key's root (bytes `52` to `70`) then its parameter (bytes
-`8` to `26`), and the message (bytes `82` to `118`). -/
+`0` to `18`), and the message (bytes `82` to `118`). -/
 def LeanXmssClaim.ofCells (cells : List E) : LeanXmssClaim :=
-  (⟨bytesVector 36 (cellsBytesRange cells 52 70 ++ cellsBytesRange cells 8 26)⟩,
+  (⟨bytesVector 36 (cellsBytesRange cells 52 70 ++ cellsBytesRange cells 0 18)⟩,
     ⟨bytesVector 36 (cellsBytesRange cells 82 118)⟩)
 
-/-- **The leanSPHINCS claim of cells**: the key's `PK.seed` (bytes `8` to `26`) then its root (bytes
+/-- **The leanSPHINCS claim of cells**: the key's `PK.seed` (bytes `0` to `18`) then its root (bytes
 `52` to `70`), and the message (bytes `80` to `116`). -/
 def LeanSphincsClaim.ofCells (cells : List E) : LeanSphincsClaim :=
-  (⟨bytesVector 36 (cellsBytesRange cells 8 26 ++ cellsBytesRange cells 52 70)⟩,
+  (⟨bytesVector 36 (cellsBytesRange cells 0 18 ++ cellsBytesRange cells 52 70)⟩,
     ⟨bytesVector 36 (cellsBytesRange cells 80 116)⟩)
 
 
@@ -79,19 +79,19 @@ private theorem range_map_getD_add (l : List UInt8) (a n : Nat) :
 /-- The last block `packedClaimCells` reads. -/
 private def claimBlock (x : List UInt8) : List UInt8 := if x.length < rate then padBlock x else x
 
-/-- The bytes of a claim's cells: eight zeros, `p`'s first `24` bytes, the block's bytes `16` to
+/-- The bytes of a claim's cells: `p`'s first `24` bytes, eight zeros, the block's bytes `16` to
 `64` and `8m` to `8m + 48` (by lanes). -/
 private theorem packedClaimCells_bytes (p x : List UInt8) (m : Nat) :
     (packedClaimCells p x m).flatMap E.toBytes =
-      wordBytes 0 ++ (wordBytes (littleEndianLane p 0) ++ wordBytes (littleEndianLane p 1)) ++
-        (wordBytes (littleEndianLane p 2) ++ wordBytes (littleEndianLane (claimBlock x) 2)) ++
+      (wordBytes (littleEndianLane p 0) ++ wordBytes (littleEndianLane p 1)) ++
+        (wordBytes (littleEndianLane p 2) ++ wordBytes 0) ++ wordBytes (littleEndianLane (claimBlock x) 2) ++
         ((List.range 5).flatMap fun l ↦ wordBytes (littleEndianLane (claimBlock x) (3 + l))) ++
         ((List.range 6).flatMap fun l ↦ wordBytes (littleEndianLane (claimBlock x) (m + l))) := by
   simp [packedClaimCells, claimBlock, E.toBytes, E.limb, K.toBytes, List.range_succ]
   rfl
 
-private theorem bytes_8_26 (p x : List UInt8) (m : Nat) :
-    cellsBytesRange (packedClaimCells p x m) 8 26 = (List.range 18).map fun k ↦ p.getD k 0 := by
+private theorem bytes_0_18 (p x : List UInt8) (m : Nat) :
+    cellsBytesRange (packedClaimCells p x m) 0 18 = (List.range 18).map fun k ↦ p.getD k 0 := by
   simp only [cellsBytesRange, packedClaimCells_bytes, LeanVM.RpmVcv.wordBytes_leLane]
   rfl
 
@@ -169,45 +169,35 @@ theorem LeanXmssClaim.ofCells_cells (c : LeanXmssClaim) : LeanXmssClaim.ofCells 
         List.append_assoc]; exact rfl)
       (by simp [length_le18, HashSig.length_littleEndianBytes_digest, LeanXmss.context])
       (by simp)
-  simp only [LeanXmssClaim.ofCells, LeanXmssClaim.cells, bytes_8_26, bytes_52_70, bytes_82_118]
+  simp only [LeanXmssClaim.ofCells, LeanXmssClaim.cells, bytes_0_18, bytes_52_70, bytes_82_118]
   rw [← show f = (LeanXmss.PublicKey.mk pk).fields from rfl, hx 36 18 (by decide), hx 82 36 (by decide),
     hroot, hmsg, range_map_getD (length_le18 _)]
   simp only [f, LeanXmss.PublicKey.fields, halves, bytesVector_toList]
-
-private theorem length_le18s (v : Sphincs.Digest) : (HashSig.littleEndianBytes 18 v).length = 18 :=
-  HashSig.length_littleEndianBytes 18 v
 
 /-- **A leanSPHINCS claim read back from its cells** is the claim. -/
 theorem LeanSphincsClaim.ofCells_cells (c : LeanSphincsClaim) :
     LeanSphincsClaim.ofCells c.cells = c := by
   obtain ⟨⟨pk⟩, ⟨m⟩⟩ := c
-  set f := Sphincs.PublicKey.fields ⟨pk⟩
-  set x := Sphincs.Verification.messageDigestInput 0 f.publicSeed f.root ⟨m⟩
+  set x := Sphincs.messageDigestInput (List.replicate 18 0) (pk.toList.take 18) (pk.toList.drop 18) m.toList
   have hl : x.length = 132 := by
-    simp [x, Sphincs.Verification.messageDigestInput, Sphincs.framedMessage,
-      Sphincs.contextString, length_le18s]
+    simp [x, Sphincs.messageDigestInput, Sphincs.messageFrame, Sphincs.contextString]
   have hx : ∀ a n, a + n ≤ 132 → (List.range n).map (fun k ↦ (claimBlock x).getD (a + k) 0) =
       (List.range n).map (fun k ↦ x.getD (a + k) 0) := fun a n h ↦ by
     have hb : claimBlock x = padBlock x := by simp [claimBlock, hl, rate]
     refine List.map_congr_left fun k hk ↦ ?_
     rw [hb, padBlock_getD (by rw [hl]; decide) (by simp at hk; omega)]
-  have hroot : (List.range 18).map (fun k ↦ x.getD (36 + k) 0) = HashSig.littleEndianBytes 18 f.root :=
-    range_map_mid (pre := HashSig.littleEndianBytes 18 0 ++ HashSig.littleEndianBytes 18 f.publicSeed)
-      (by simp only [x, Sphincs.Verification.messageDigestInput, List.append_assoc]; exact rfl)
-      (by simp [length_le18, length_le18s])
-      (length_le18s _)
+  have hroot : (List.range 18).map (fun k ↦ x.getD (36 + k) 0) = pk.toList.drop 18 :=
+    range_map_mid (pre := List.replicate 18 0 ++ pk.toList.take 18)
+      (by simp only [x, Sphincs.messageDigestInput, List.append_assoc]; exact rfl) (by simp) (by simp)
   have hmsg : (List.range 36).map (fun k ↦ x.getD (96 + k) 0) = m.toList :=
-    range_map_mid (rest := []) (pre := HashSig.littleEndianBytes 18 0 ++
-        HashSig.littleEndianBytes 18 f.publicSeed ++ HashSig.littleEndianBytes 18 f.root ++
-        ([0x00, UInt8.ofNat Sphincs.contextString.length] ++ Sphincs.contextString))
-      (by simp only [x, Sphincs.Verification.messageDigestInput, Sphincs.framedMessage,
-        List.append_assoc, List.append_nil]; exact rfl)
-      (by simp [length_le18, length_le18s, Sphincs.contextString])
-      (by simp)
-  simp only [LeanSphincsClaim.ofCells, LeanSphincsClaim.cells, bytes_8_26, bytes_52_70, bytes_80_116]
-  rw [← show f = (Sphincs.PublicKey.mk pk).fields from rfl, hx 36 18 (by decide), hx 96 36 (by decide),
-    hroot, hmsg, range_map_getD (length_le18s _)]
-  simp only [f, Sphincs.PublicKey.fields, halves, bytesVector_toList]
+    range_map_mid (rest := []) (pre := List.replicate 18 0 ++ pk.toList.take 18 ++ pk.toList.drop 18 ++
+        Sphincs.messageFrame)
+      (by simp only [x, Sphincs.messageDigestInput, List.append_assoc, List.append_nil])
+      (by simp [Sphincs.messageFrame, Sphincs.contextString]) (by simp)
+  simp only [LeanSphincsClaim.ofCells, LeanSphincsClaim.cells, bytes_0_18, bytes_52_70, bytes_80_116]
+  rw [hx 36 18 (by decide), hx 96 36 (by decide), hroot, hmsg,
+    range_map_getD (show (pk.toList.take 18).length = 18 by simp), List.take_append_drop, bytesVector_toList,
+    bytesVector_toList]
 
 /-- Cells that are not the cells of the leanXMSS claim read from them are no leanXMSS claim's. -/
 theorem LeanXmssClaim.noneHas_of_ne {cells : List E} (h : (LeanXmssClaim.ofCells cells).cells ≠ cells) :

@@ -12,6 +12,7 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Main.MainGoalsF
 import LeanVM.Guest.B1.Main.MainGoalsG
 import LeanVM.Guest.B1.Main.KidCoverAtB
+import LeanVM.Guest.B1.Main.DigestCells
 public import LeanVM.Guest.B1.Main.RawAt
 public import LeanVM.Guest.B1.Main.RawAtSP
 public import LeanVM.Guest.Budget.Bounded
@@ -51,12 +52,12 @@ open LeanVM.Guest.B1 (CompleteAtD CompleteAtDTB Returns DisjL Within disj_append
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- **`main_loop2` within its static bound**, from every counter below the count. -/
-theorem rawX_completeAtB {nrx X cv tb : ℕ} {Lin : Layout}
-    (D : RawXData nrx X cv tb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {SK : FnId → ℕ}
+theorem rawX_completeAtB {nrx X cv tb bb : ℕ} {Lin : Layout}
+    (D : RawXData nrx X cv tb bb Lin) (hX : X ≤ 2 ^ 23) (hnrx : nrx < 2 ^ 34) {SK : FnId → ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «main_loop2» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)) :
     ∀ i < nrx, CompleteAtDTB fs cert 23 fn_idx% «main_loop2» Lin
-      ([gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb]) (Returns []) (fun _ => True)
+      ([gen ^ i, gen ^ nrx, gen ^ X, gen ^ cv, gen ^ tb, gen ^ bb]) (Returns []) (fun _ => True)
       (nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2») := fun i hi =>
   completeAtDTB_of_relIn raw3_pure (by simp)
     (fun rd t rets' hn hv hb => by
@@ -110,7 +111,7 @@ def MainGoalL2B : Prop :=
 def MainGoalL3B : Prop :=
   (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTB fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
-      ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) (fun _ => True)
+      ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd), (hm fs fp iv s w).a117, (hm fs fp iv s w).a77, (hm fs fp iv s w).tabsW]) (Returns []) (fun _ => True)
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
 
 def MainGoalL4B : Prop :=
@@ -118,7 +119,7 @@ def MainGoalL4B : Prop :=
     CompleteAtDTB fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).a119] (Returns [])
+        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW] (Returns [])
       (fun _ => True) ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs
           fn_idx% «main_loop3»)
 
@@ -160,9 +161,10 @@ theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode iv s w)
     have h1 : s.deferredClaim.bytecodePoint.length = Nat.log2 bytecode.length := hR.hasBytecodeShape
     rw [hbl, Nat.log2_two_pow] at h1
     simp [BytecodeClaim.toWords, h1, bytecodeVars]
-  refine statement_completeAtB fs cert _ hT fun rd hf h => ?_
-  have h9 := mf_reads fs fp iv s w h (i := 9) (by omega)
-  exact ⟨s.deferredClaim.toWords, hlen, h9, HashR.free hf _ _⟩
+  refine statement_completeAtB fs cert _ hT fun rd h => ?_
+  have h9 := mf_reads fs fp iv s w h (i := 8) (by omega)
+  exact ⟨s.deferredClaim.toWords, hlen, h9, congrArg digestCells (statementDigest_of_parts
+    (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) rfl)⟩
 
 /-- **`main_loop2` on an honest run.** -/
 theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
@@ -176,6 +178,7 @@ theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   have hX : s.claims.xmss.length ≤ rX s w := Nat.le_add_right _ _
   have h := rawX_completeAtB fs cert (rawXD fs fp hn (hRawX s w)[0]) (by omega) (by omega) hT 0 hpos
   rw [pow_zero] at h
+  rw [hm_tabsW]
   exact h
 
 /-- **`main_loop3` on an honest run.** -/
@@ -190,6 +193,7 @@ theorem mainGoalL4B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {
   have hY : s.claims.sphincs.length ≤ rY s w := Nat.le_add_right _ _
   have h := rawS_completeAtB fs cert (rawSD fs fp hn (hRawS s w)[0]) (by omega) (by omega) hT 0 hpos
   rw [l3ArgsAt, pow_zero, pow_add (a := gen) (hPos iv s w fs fp 2)] at h
+  rw [hm_tabsW]
   exact h
 
 end

@@ -52,14 +52,14 @@ theorem mem_bufL {b : ℕ} {sizes : List ℕ} {cs : List (List E)} {i : ℕ} (h1
 variable (fs : FnId → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement) (w : NodeWitness)
 
 /-- **Buffer `i` of `main`'s honest words** sits at its base. -/
-theorem mem_hLmain {i : ℕ} (hi : i < 10) :
+theorem mem_hLmain {i : ℕ} (hi : i < 9) :
     ((mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0, (hOwn iv s w).getD i []) ∈
       hLmain fs fp iv s w :=
   List.mem_append_left _ (mem_bufL (by simp [mSizes]; omega) (by simp [hOwn]; omega))
 
 /-- `main`'s words read buffer `i` at `g` to its base. -/
 theorem reads_hLmain {rd : Reader} (hM : B1.Main.MemL rd (hLmain fs fp iv s w)) {i : ℕ}
-    (hi : i < 10) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
+    (hi : i < 9) : ReadsAt rd (gen ^ (mPos (hData iv s w) (fp + fs fn_idx% «main»)).getD i 0)
       ((hOwn iv s w).getD i []) :=
   B1.Da.reads_of_memL hM (mem_hLmain fs fp iv s w hi)
 

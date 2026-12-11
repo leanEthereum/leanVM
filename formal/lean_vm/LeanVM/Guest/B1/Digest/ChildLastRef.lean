@@ -10,15 +10,14 @@ public import LeanVM.Guest.B1.Digest.RecRef
 import Mathlib.Data.List.GetD
 
 /-!
-# `child_claim_list_last(state, entries, region, marks, last_g, k, fresh)`, from its source
+# `child_claim_list_last(state, entries, region, marks, last_g, k)`, from its source
 
-`cclRef k f` is `child_claim_list_last` of `guests/lean_ethereum.py` read line by line
-(`LeanVM.Guest.Ref.Lang`) at the count `k` and `fresh = f`. For `k = 0` it is `claim_list_last`'s:
-the padding block, fresh or continuing the state of the record `state` (`recLoads`). Else `child_claims` reads `k`
-claims: claim `j` at the hinted offset `off j`, range checked against `last_g`, its coverage slot
-`region · off j` written with `marks · g^j` and its `CLAIM_CELLS` cells read at `entries ·
-(off j)^CLAIM_CELLS`; then `chain_last` hashes the cells, fresh or continuing the record's state.
-`cclRef_sem` is its meaning `ChildLastM`.
+`cclRef k` is `child_claim_list_last` of `guests/lean_ethereum.py` read line by line
+(`LeanVM.Guest.Ref.Lang`) at the count `k`. For `k = 0` it is `claim_list_last`'s: the padding block
+continuing the state of the record `state` (`recLoads`). Else `child_claims` reads `k` claims:
+claim `j` at the hinted offset `off j`, range checked against `last_g`, its coverage slot `region ·
+off j` written with `marks · g^j` and its `CLAIM_CELLS` cells read at `entries · (off j)^CLAIM_CELLS`;
+then the cells are hashed continuing the record's state. `cclRef_sem` is its meaning `ChildLastM`.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -78,22 +77,15 @@ def cclClaim (j : ℕ) : List (Cmd CcName) :=
 /-- The `n` claim cells. -/
 def cclMsg (n : ℕ) : List (Tm CcName) := (List.range n).map fun i => .v (.cell i)
 
-/-- The state the hash continues: none when fresh (`f = 1`), else the record's cells. -/
-def cclT (f : ℕ) : List (Tm CcName) := if f = 1 then [] else recTms .rc
-
-/-- The record's cells read, unless fresh. -/
-def cclRec (f : ℕ) : List (Cmd CcName) := if f = 1 then [] else recLoads .rc (.v .st) 0
-
-/-- **`child_claim_list_last(state, entries, region, marks, last_g, k, fresh)`.** -/
-def cclRef (k f : ℕ) : Func CcName where
+/-- **`child_claim_list_last(state, entries, region, marks, last_g, k)`.** -/
+def cclRef (k : ℕ) : Func CcName where
   params := [.st, .ent, .reg, .marks, .lastg]
   body := if k = 0 then
-      (if f = 1 then sponge (fun j => .v (.run j)) [] 0 [.v (.out 0), .v (.out 1)]
-        else cclRec f ++ chainC (cclT f) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1 true
-          [.v (.out 0), .v (.out 1)])
+      recLoads .rc (.v .st) 0 ++ chainC (recTms .rc) (fun j => .v (.run j)) ((padCells [0] 0).map Tm.const) 1
+        true [.v (.out 0), .v (.out 1)]
     else
-      unroll 0 k cclClaim ++ cclRec f ++
-        chainC (cclT f) (fun j => .v (.run j)) (appR (cclMsg (claimCells * k))
+      unroll 0 k cclClaim ++ recLoads .rc (.v .st) 0 ++
+        chainC (recTms .rc) (fun j => .v (.run j)) (appR (cclMsg (claimCells * k))
           ((padTail (claimCells * k)).map Tm.const)) (blocks (claimCells * k)) true
           [.v (.out 0), .v (.out 1)]
   rets := [.v (.out 0), .v (.out 1)]
@@ -105,11 +97,11 @@ def ChildClaimAt (rd : Reader) (ent reg marks lastg : E) (j : ℕ) (o : E) (cell
   RangeChecked rd o lastg ∧ LoadHolds rd (reg * o) 0 (marks * gen ^ j) ∧
     ∀ c < claimCells, LoadHolds rd (ent * o ^ claimCells) c (cells.getD (claimCells * j + c) 0)
 
-/-- **`child_claim_list_last(state, entries, region, marks, last_g, k, fresh)`'s meaning**: the state
-`init` the hash continues (`StOk`), `k` claims at offsets `offs` (`ChildClaimAt`) whose
-`CLAIM_CELLS · k` cells are hashed from it, padded, into the digest's cells. -/
-def ChildLastM (k f : ℕ) (rd : Reader) : List E → List E → Prop
-  | [st, ent, reg, marks, lastg], [d0, d1] => ∃ init, StOk rd f st init ∧ ∃ offs cells : List E,
+/-- **`child_claim_list_last(state, entries, region, marks, last_g, k)`'s meaning**: the state
+`init` of the record `state`, `k` claims at offsets `offs` (`ChildClaimAt`) whose `CLAIM_CELLS · k`
+cells are hashed from it, padded, into the digest's cells. -/
+def ChildLastM (k : ℕ) (rd : Reader) : List E → List E → Prop
+  | [st, ent, reg, marks, lastg], [d0, d1] => ∃ init, RecAt rd st init ∧ ∃ offs cells : List E,
       offs.length = k ∧ cells.length = claimCells * k ∧
       (∀ j < k, ChildClaimAt rd ent reg marks lastg j (offs.getD j 0) cells) ∧
       ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1]
@@ -157,28 +149,9 @@ theorem cclClaim_iff (ρ : CcName → E) (j : ℕ) :
     Cmd.satList_cons, Cmd.satList_nil, and_true]
   exact and_congr Iff.rfl (and_congr Iff.rfl ⟨fun h c hc => h c (Nat.zero_le c) hc, fun h c _ hc => h c hc⟩)
 
-private theorem cclRec_fwd {ρ : CcName → E} {f : ℕ} (h : Cmd.SatList rd ρ (cclRec f)) :
-    StOk rd f (ρ .st) ((cclT f).map (Tm.eval ρ)) := by
-  unfold StOk cclT
-  unfold cclRec at h
-  by_cases hf : f = 1
-  · rw [ite_eq_left hf, ite_eq_left hf]; rfl
-  · rw [ite_eq_right hf, ite_eq_right hf]
-    rw [ite_eq_right hf, recLoads_iff] at h
-    exact recAt_zero.mp h
-
-private theorem cclRec_bwd {ρ : CcName → E} {f : ℕ} {init : List E} (h : StOk rd f (ρ .st) init)
-    (ht : ∀ c, ρ (.rc c) = init.getD c 0) :
-    Cmd.SatList rd ρ (cclRec f) ∧ (cclT f).map (Tm.eval ρ) = init := by
-  unfold StOk at h
-  unfold cclRec cclT
-  by_cases hf : f = 1
-  · rw [ite_eq_left hf] at h
-    rw [ite_eq_left hf, ite_eq_left hf]
-    exact ⟨trivial, h.symm⟩
-  · rw [ite_eq_right hf] at h
-    rw [ite_eq_right hf, ite_eq_right hf, recLoads_iff, recTms_of h.1 ht]
-    exact ⟨recAt_zero.mpr h, rfl⟩
+private theorem rec_iff (ρ : CcName → E) :
+    Cmd.SatList rd ρ (recLoads .rc (.v .st) 0) ↔ RecAt rd (ρ .st) ((recTms .rc).map (Tm.eval ρ)) := by
+  rw [recLoads_iff]; exact recAt_zero
 
 /-- The claims a valuation's names read, as `ChildClaimAt`. -/
 private theorem claims_fwd {ρ : CcName → E} {k : ℕ}
@@ -199,52 +172,41 @@ private theorem claims_fwd {ρ : CcName → E} {k : ℕ}
   simpa [List.getD_eq_getElem?_getD, hlt] using hc c hc4
 
 /-- **`child_claim_list_last`'s reference function gives its meaning.** -/
-theorem cclRef_fwd {k f : ℕ} {args rets : List E} (h : (cclRef k f).Sem rd args rets) :
-    ChildLastM k f rd args rets := by
+theorem cclRef_fwd {k : ℕ} {args rets : List E} (h : (cclRef k).Sem rd args rets) :
+    ChildLastM k rd args rets := by
   obtain ⟨ρ, rfl, hb, rfl⟩ := h
   simp only [cclRef] at hb
   split at hb
   · rename_i hk
     subst hk
-    refine ⟨(cclT f).map (Tm.eval ρ), ?_, [], [], rfl, rfl, fun j hj => absurd hj (by omega), ?_⟩
-    · by_cases hf : f = 1
-      · rw [StOk, ite_eq_left hf, cclT, ite_eq_left hf]; rfl
-      · rw [ite_eq_right hf, Cmd.satList_append] at hb
-        exact cclRec_fwd hb.1
-    by_cases hf : f = 1
-    · rw [ite_eq_left hf] at hb
-      have := sponge_hashR (rd := rd) (tk := fun j => .v (CcName.run j)) (msg := [])
-        (out := [.v (.out 0), .v (.out 1)]) rfl hb
-      rw [List.map_nil] at this
-      rw [cclT, ite_eq_left hf]
-      exact this
-    · rw [ite_eq_right hf, Cmd.satList_append] at hb
-      have := chainC_chainR hb.2
-      rw [const_eval] at this
-      exact chain_zero.mp this
-  · rw [Cmd.satList_append, Cmd.satList_append] at hb
+    rw [Cmd.satList_append, rec_iff] at hb
+    refine ⟨_, hb.1, [], [], rfl, rfl, fun j hj => absurd hj (by omega), ?_⟩
+    have := chainC_chainR hb.2
+    rw [const_eval] at this
+    exact chain_zero.mp this
+  · rw [Cmd.satList_append, Cmd.satList_append, rec_iff] at hb
     obtain ⟨⟨hcl, hrc⟩, hch⟩ := hb
-    refine ⟨(cclT f).map (Tm.eval ρ), cclRec_fwd hrc, (List.range k).map fun j => ρ (.off j),
+    refine ⟨_, hrc, (List.range k).map fun j => ρ (.off j),
       (List.range (claimCells * k)).map fun i => ρ (.cell i), by simp, by simp, claims_fwd hcl, ?_⟩
     have := chainC_chainR hch
     rwa [cclPad_eval] at this
 
 /-- **`ChildLastM` at the offsets `offs` and the cells `cells`.** -/
-def ChildLastAt (k f : ℕ) (rd : Reader) (offs cells : List E) : List E → List E → Prop
-  | [st, ent, reg, marks, lastg], [d0, d1] => ∃ init, StOk rd f st init ∧ offs.length = k ∧
+def ChildLastAt (k : ℕ) (rd : Reader) (offs cells : List E) : List E → List E → Prop
+  | [st, ent, reg, marks, lastg], [d0, d1] => ∃ init, RecAt rd st init ∧ offs.length = k ∧
       cells.length = claimCells * k ∧ (∀ j < k, ChildClaimAt rd ent reg marks lastg j (offs.getD j 0) cells) ∧
       ChainR init (padCells cells (16 * (claimCells * k))) (blocks (claimCells * k)) true [d0, d1]
   | _, _ => False
 
-theorem ChildLastM.at {k f : ℕ} {args rets : List E} (hm : ChildLastM k f rd args rets) :
-    ∃ offs cells, ChildLastAt k f rd offs cells args rets := by
+theorem ChildLastM.at {k : ℕ} {args rets : List E} (hm : ChildLastM k rd args rets) :
+    ∃ offs cells, ChildLastAt k rd offs cells args rets := by
   match args, rets, hm with
   | [_, _, _, _, _], [_, _], ⟨init, hst, offs, cells, h⟩ => exact ⟨offs, cells, init, hst, h⟩
 
 /-- **`ChildLastAt` gives `cclRef`'s commands at a valuation naming the offsets `offs`.** -/
-theorem cclRef_bwdAt {k f : ℕ} {offs cells args rets : List E} (hm : ChildLastAt k f rd offs cells args rets) :
-    ∃ ρ : CcName → E, (∀ j, ρ (.off j) = offs.getD j 0) ∧ (cclRef k f).params.map ρ = args ∧
-      Cmd.SatList rd ρ (cclRef k f).body ∧ (cclRef k f).rets.map (Tm.eval ρ) = rets := by
+theorem cclRef_bwdAt {k : ℕ} {offs cells args rets : List E} (hm : ChildLastAt k rd offs cells args rets) :
+    ∃ ρ : CcName → E, (∀ j, ρ (.off j) = offs.getD j 0) ∧ (cclRef k).params.map ρ = args ∧
+      Cmd.SatList rd ρ (cclRef k).body ∧ (cclRef k).rets.map (Tm.eval ρ) = rets := by
   obtain ⟨st, ent, reg, marks, lastg, d0, d1, rfl, rfl⟩ : ∃ st ent reg marks lastg d0 d1,
       args = [st, ent, reg, marks, lastg] ∧ rets = [d0, d1] := by
     match args, rets, hm with
@@ -255,37 +217,22 @@ theorem cclRef_bwdAt {k f : ℕ} {offs cells args rets : List E} (hm : ChildLast
     have hc : cells = [] := List.eq_nil_of_length_eq_zero hl
     have ho : offs = [] := List.eq_nil_of_length_eq_zero hlo
     subst hc ho
-    by_cases hf : f = 1
-    · have ht0 : init = [] := by simpa [StOk, hf] using hst
-      subst ht0
-      obtain ⟨g, hg⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CcName.run j)) (msg := [])
-        (out := [.v (.out 0), .v (.out 1)]) rfl hch
-      let ρ : CcName → E := fun
-        | .st => st | .ent => ent | .reg => reg | .marks => marks | .lastg => lastg
-        | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
-      refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
-      have hb : (cclRef 0 f).body = sponge (fun j => .v (.run j)) [] 0 [.v (.out 0), .v (.out 1)] := by
-        simp [cclRef, hf]
-      rw [hb]
-      exact hg ρ rfl rfl fun _ => rfl
-    · obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := cclT f) (tk := fun j => .v (CcName.run j))
-        (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)])
-        (chain_zero.mpr hch)
-      let ρ : CcName → E := fun
-        | .st => st | .ent => ent | .reg => reg | .marks => marks | .lastg => lastg
-        | .rc c => init.getD c 0 | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
-      obtain ⟨hrc, hT⟩ := cclRec_bwd (ρ := ρ) hst fun _ => rfl
-      refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
-      have hb : (cclRef 0 f).body = cclRec f ++ chainC (cclT f) (fun j => .v (.run j))
-          ((padCells [0] 0).map Tm.const) 1 true [.v (.out 0), .v (.out 1)] := by
-        simp [cclRef, hf]
-      rw [hb, Cmd.satList_append]
-      exact ⟨hrc, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩
+    obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms CcName.rc) (tk := fun j => .v (CcName.run j))
+      (P := (padCells [0] 0).map Tm.const) (out := [.v (.out 0), .v (.out 1)]) (chain_zero.mpr hch)
+    let ρ : CcName → E := fun
+      | .st => st | .ent => ent | .reg => reg | .marks => marks | .lastg => lastg
+      | .rc c => init.getD c 0 | .run j => g j | .out j => if j = 0 then d0 else d1 | _ => 0
+    have hT : (recTms CcName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
+    refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
+    show Cmd.SatList rd ρ (cclRef 0).body
+    simp only [cclRef, ↓reduceIte]
+    rw [Cmd.satList_append, rec_iff, hT]
+    exact ⟨hst, hg ρ hT (const_eval ρ _) rfl fun _ => rfl⟩
   · choose y t1 t2 hy using fun j (hj : j < k) => (hcl j hj).1
     let ry : ℕ → E := fun j => if hj : j < k then y j hj else 0
     let rt1 : ℕ → E := fun j => if hj : j < k then t1 j hj else 0
     let rt2 : ℕ → E := fun j => if hj : j < k then t2 j hj else 0
-    obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := cclT f) (tk := fun j => .v (CcName.run j))
+    obtain ⟨g, hg⟩ := chainC_of_chainR (rd := rd) (st := recTms CcName.rc) (tk := fun j => .v (CcName.run j))
       (P := appR (cclMsg (claimCells * k)) ((padTail (claimCells * k)).map Tm.const))
       (out := [.v (.out 0), .v (.out 1)]) hch
     let ρ : CcName → E := fun
@@ -293,11 +240,11 @@ theorem cclRef_bwdAt {k f : ℕ} {offs cells args rets : List E} (hm : ChildLast
       | .off j => offs.getD j 0 | .ry j => ry j | .rt1 j => rt1 j | .rt2 j => rt2 j
       | .cell i => cells.getD i 0 | .rc c => init.getD c 0 | .run j => g j
       | .out j => if j = 0 then d0 else d1
-    obtain ⟨hrc, hT⟩ := cclRec_bwd (ρ := ρ) hst fun _ => rfl
+    have hT : (recTms CcName.rc).map (Tm.eval ρ) = init := recTms_of hst.1 fun _ => rfl
     refine ⟨ρ, fun _ => rfl, rfl, ?_, rfl⟩
     show Cmd.SatList rd ρ (if k = 0 then _ else _)
-    rw [ite_eq_right hk, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll]
-    refine ⟨⟨fun j _ hj => ?_, hrc⟩, hg ρ hT ?_ rfl fun _ => rfl⟩
+    rw [ite_eq_right hk, Cmd.satList_append, Cmd.satList_append, Cmd.satList_unroll, rec_iff, hT]
+    refine ⟨⟨fun j _ hj => ?_, hst⟩, hg ρ hT ?_ rfl fun _ => rfl⟩
     · rw [cclClaim_iff]
       obtain ⟨-, hmark, hcell⟩ := hcl j hj
       refine ⟨?_, hmark, fun c hc => hcell c hc⟩
@@ -307,15 +254,15 @@ theorem cclRef_bwdAt {k f : ℕ} {offs cells args rets : List E} (hm : ChildLast
       exact congrArg (padCells · _) (cells_of cells _ hl)
 
 /-- **`child_claim_list_last`'s meaning gives its reference function's relation.** -/
-theorem cclRef_bwd {k f : ℕ} {args rets : List E} (hm : ChildLastM k f rd args rets) :
-    (cclRef k f).Sem rd args rets := by
+theorem cclRef_bwd {k : ℕ} {args rets : List E} (hm : ChildLastM k rd args rets) :
+    (cclRef k).Sem rd args rets := by
   obtain ⟨offs, cells, h⟩ := hm.at
   obtain ⟨ρ, -, hp, hs, hr⟩ := cclRef_bwdAt h
   exact ⟨ρ, hp, hs, hr⟩
 
 /-- **`child_claim_list_last`'s reference function is its meaning.** -/
-theorem cclRef_sem (k f : ℕ) (rd : Reader) (args rets : List E) :
-    (cclRef k f).Sem rd args rets ↔ ChildLastM k f rd args rets :=
+theorem cclRef_sem (k : ℕ) (rd : Reader) (args rets : List E) :
+    (cclRef k).Sem rd args rets ↔ ChildLastM k rd args rets :=
   ⟨cclRef_fwd, cclRef_bwd⟩
 
 end

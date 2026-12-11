@@ -9,15 +9,13 @@ module
 
 public import LeanVM.Guest.B1.Main.MainPushes
 public import LeanVM.Guest.B1.Main.RelAtInE
-public import LeanVM.Guest.B1.Sig.SphincsPops
-public import LeanVM.Guest.B1.Sig.SphincsSig
+public import LeanVM.Guest.B1.Sig.SphincsComplete
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Lift.Loop3Loads
 public import LeanVM.Guest.Budget.BoundedR
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Sig.SphincsVerify
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop3
 import LeanVM.Guest.StmtsAppend
@@ -38,11 +36,11 @@ the signer `ls_table · g^(2s)`), the leanSPHINCS check inline (`Sig.sphSeg`), i
 (`l3PostA`, then the self-call `l3Call`). An iteration (`rawS_stepPQ`) starts from `l3σ`, every
 value outside the check; the check's completeness (`Sig.verify_lean_sphincs_complete`, the call
 relation reading `sp_layer` as `Sig.spLayerR`) changes only its own values, `sphLo ..< sphHi`, and
-pops `Sig.spSegPops`, each call of `sp_layer` its layer's `Sig.spLayerPops`.
+pops `Sig.sphSegPops` with its three calls' entries spliced in; the calls are `sp_layer`'s at the
+honest words (`Sig.sph_seg_calls`), each popping its layer's `Sig.spLayerPops`.
 
-* `topCallsC`, `calls_topOkC`: the calls of a block of atoms, `match`es of atom arms and calls;
-  `l3_calls`: the body's first three, at the words `l3Terms` names (`l3_terms`);
-* `spLayer_relAtInPE`: an honest call of `sp_layer`, placed, popping its layer's entries;
+* `spLayer_relAtInPE`: an honest call of `sp_layer`, placed, popping its layer's entries
+  (`Sig.sp_layer_honest`);
 * `rawS_stepPQ`, `rawS_loopPQ`, `rawS_loopP`: an iteration, the loop from `g^j`, every node
   satisfying `Q`; `rawS_completeAtB`: `main_loop3` within its static bound;
 * `rawS_pops_sameStreams`: the loop's entries are the honest pushes' raw leanSPHINCS segment.
@@ -59,83 +57,6 @@ open LeanVM.Guest.B1.Da (limb0_gen_pow_mul)
 open LeanVM.Guest.Ref (Tm)
 
 @[expose] public section
-
-/-! ## The calls of a block -/
-
-/-- The calls of a block's top level, each entered. -/
-def topCallsC : List Stmt → List Call
-  | [] => []
-  | .call f a r :: ss => ⟨f, a, r, true⟩ :: topCallsC ss
-  | _ :: ss => topCallsC ss
-
-section Calls
-
-variable {σ : Val}
-
-theorem walkArms_fall {x : V} {es : List Ev} :
-    ∀ (arms : List (List Stmt)) (j : ℕ), walkArms σ x j arms = .fall es → ∃ b ∈ arms, walk σ b = .fall es
-  | [], _, h => by rw [walkArms] at h; cases h
-  | a :: as, j, h => by
-    rw [walkArms] at h
-    split_ifs at h
-    · exact ⟨a, List.mem_cons_self, h⟩
-    · obtain ⟨b, hb, hw⟩ := walkArms_fall as (j + 1) h
-      exact ⟨b, List.mem_cons_of_mem _ hb, hw⟩
-
-theorem calls_armItems : ∀ (ss : List Stmt) {l : List (String × Dest)} {es : List Ev},
-    Sig.armItems ss = some l → walk σ ss = .fall es → calls es = []
-  | [], _, _, _, hw => by rw [walk] at hw; cases hw; rfl
-  | .atom a :: ss, l, es, h, hw => by
-    simp only [Sig.armItems, Option.map_eq_some_iff] at h
-    obtain ⟨l', h', -⟩ := h
-    rw [walk] at hw
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall hw
-    rw [walk1] at h1
-    cases h1
-    rw [calls_append', calls_armItems ss h' h2]
-    rfl
-  | .ite .. :: _, _, _, h, _ | .match_ .. :: _, _, _, h, _ | .call .. :: _, _, _, h, _
-  | .callIf .. :: _, _, _, h, _ | .dispatch .. :: _, _, _, h, _ | .ret .. :: _, _, _, h, _ => by
-    simp [Sig.armItems] at h
-
-/-- **The calls of a block of atoms, `match`es of atom arms and calls** that falls through. -/
-theorem calls_topOkC : ∀ (ss : List Stmt) {es : List Ev}, Sig.topOkC ss = true → walk σ ss = .fall es →
-    calls es = topCallsC ss
-  | [], _, _, hw => by rw [walk] at hw; cases hw; rfl
-  | .atom a :: ss, es, h, hw => by
-    rw [walk] at hw
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall hw
-    rw [walk1] at h1
-    cases h1
-    rw [calls_append', calls_topOkC ss h h2]
-    rfl
-  | .match_ x arms :: ss, es, h, hw => by
-    simp only [Sig.topOkC, Bool.and_eq_true] at h
-    rw [walk] at hw
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall hw
-    rw [walk1] at h1
-    obtain ⟨b, hb, hwb⟩ := walkArms_fall arms 0 h1
-    have hs : (Sig.armItems b).isSome = true := by
-      rcases arms with _ | ⟨a, as⟩
-      · cases hb
-      simp only [Sig.armsAlike, Bool.and_eq_true, List.all_eq_true, beq_iff_eq] at h
-      rcases List.mem_cons.mp hb with rfl | hb'
-      · exact h.1.1
-      · rw [h.1.2 b hb']; exact h.1.1
-    obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp hs
-    rw [calls_append', calls_armItems b hl hwb, calls_topOkC ss h.2 h2]
-    rfl
-  | .call f a r :: ss, es, h, hw => by
-    rw [walk] at hw
-    obtain ⟨e1, e2, h1, h2, rfl⟩ := Out.seq_eq_fall hw
-    rw [walk1] at h1
-    cases h1
-    rw [calls_append', calls_topOkC ss h h2]
-    rfl
-  | .ite .. :: _, _, h, _ | .callIf .. :: _, _, h, _ | .dispatch .. :: _, _, h, _ | .ret .. :: _, _, h, _ => by
-    simp [Sig.topOkC] at h
-
-end Calls
 
 /-- A self-call's entries: its tail's. -/
 theorem splicePops_callIf {rd : Reader} {σ : Val} (c : V) (f : FnId) (args : List V) (k : List Pop) :
@@ -190,7 +111,7 @@ def l3PostA : List Stmt := [
 def l3CallArgs : List V :=
   [.n (val% «main_loop3» "s5#4"), .n (val% «main_loop3» "bound"), .n (val% «main_loop3» "lean_sphincs_slots_g"),
     .n (val% «main_loop3» "sp_cover"), .n (val% «main_loop3» "n_raw_x_g"), .n (val% «main_loop3» "lean_sphincs_table"),
-    .n (val% «main_loop3» "byte_bits")]
+    .n (val% «main_loop3» "tabs")]
 
 /-- `main_loop3`'s self-call. -/
 def l3Call : Stmt := .callIf (.n (val% «main_loop3» "s5#2")) fn_idx% «main_loop3» l3CallArgs
@@ -205,106 +126,41 @@ theorem l3_body : (fn% «main_loop3»).body = (l3PreT ++ Sig.sphSeg ++ l3PostA) 
   rw [loop3_split, l3Pre_eq, l3Post_eq, l3Seg_eq]
   simp only [List.append_assoc]
 
-theorem l3_topOk : Sig.topOkC (l3PreT ++ Sig.sphSeg ++ l3PostA) = true := by decide +kernel
-
-/-- The values `main_loop3`'s calls of `sp_layer` return into, a layer's token and byte. -/
-def l3RetIdx : List (ℕ × ℕ) :=
-  [(val% «main_loop3» "t0", val% «main_loop3» "b0"), (val% «main_loop3» "t1", val% «main_loop3» "b1"),
-    (val% «main_loop3» "t2", val% «main_loop3» "b2")]
-
-/-- Call `l`'s first five arguments. -/
-noncomputable def l3ArgsOf (l : ℕ) : List V := (((topCallsC Sig.sphSeg).map Call.args).getD l []).take 5
-
-/-- **Call `l` of `sp_layer`**: five arguments, then the window `wins[l]`; it returns into `l3RetIdx`. -/
-noncomputable def l3CallOf (l : ℕ) : Call :=
-  ⟨fn_idx% «sp_layer», l3ArgsOf l ++ [.n (Sig.sphvWin + l)],
-    [.n (l3RetIdx.getD l (0, 0)).1, .n (l3RetIdx.getD l (0, 0)).2], true⟩
-
-theorem l3_calls : topCallsC (l3PreT ++ Sig.sphSeg ++ l3PostA) = [l3CallOf 0, l3CallOf 1, l3CallOf 2] := by
-  kernel_rfl
-
-theorem l3ArgsOf_length : ∀ l < 3, (l3ArgsOf l).length = 5 := by decide +kernel
-
-/-- The words `l3_calls`' windows and returns, and the byte table's pointers, take: the names' terms. -/
-def l3Terms : List (ℕ × Tm Sig.SphName) :=
-  (List.range 3).flatMap (fun l => [(Sig.sphvWin + l, .v (.win l)), ((l3RetIdx.getD l (0, 0)).1, .v (.t l)),
-    ((l3RetIdx.getD l (0, 0)).2, .v (.b l))]) ++
-  [(Lift.l3TabPtrs.getD 0 0, .mul (.v .bb) (.v (.rt 0))), (Lift.l3TabPtrs.getD 1 0, .mul (.v .bb) (.v (.rt 1))),
-    (Lift.l3TabPtrs.getD 2 0, .mul (.v .bb) (.v (.junk 0)))]
-
-theorem l3_terms : Sig.termsOk Sig.sphMap l3Terms = true := by decide +kernel
-
-theorem l3_terms_range : (l3Terms.all fun p => Sig.sphLo ≤ p.1 && p.1 < Sig.sphHi) = true := by decide
-
-theorem l3TabPtrs_eq : Lift.l3TabPtrs = [Lift.l3TabPtrs.getD 0 0, Lift.l3TabPtrs.getD 1 0, Lift.l3TabPtrs.getD 2 0] :=
-  rfl
-
-/-- A value `l3Terms` names takes its term's word at the check's honest valuation. -/
-theorem l3_term {σ : Val} {ρ : Sig.SphName → E} {k : ℕ} {t : Tm Sig.SphName} (h : (k, t) ∈ l3Terms) :
-    Sig.sphPatch σ ρ (.n k) = t.eval ρ := by
-  have hb : Sig.sphLo ≤ k ∧ k < Sig.sphHi := by simpa using List.all_eq_true.mp l3_terms_range _ h
-  rw [Sig.sphPatch, ite_eq_left ⟨rfl, rfl, hb.1, hb.2⟩]
-  exact Sig.termsOk_sound l3_terms ρ h
-
-/-- The byte table's pointers' words at the check's honest names, over any data (no hash evaluated). -/
-theorem sph_tab_rt (rd : K → Option E) (SD : Sig.SphData) (p bb' : E) (i : ℕ) :
-    Tm.eval (Sig.sphHonest rd SD p bb') (.mul (.v .bb) (.v (.rt i))) = bb' * gen ^ (SD.r.getD (16 + i) 0).toNat :=
-  rfl
-
-theorem sph_tab_junk (rd : K → Option E) (SD : Sig.SphData) (p bb' : E) :
-    Tm.eval (Sig.sphHonest rd SD p bb') (.mul (.v .bb) (.v (.junk 0))) = bb' * gen ^ SD.byte 39 := rfl
-
 /-! ## `sp_layer`, placed -/
 
-theorem sp_layer_quiet : Stmt.quietList [] (fn% «sp_layer»).body = true := by decide +kernel
+/-- **`Q` at `main_loop3`'s valuations** whose body holds. -/
+def SphHonestQ (rd : Reader) (Q : FnId → Val → Prop) : Prop :=
+  ∀ σ es vs, walk σ (fn% «main_loop3»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «main_loop3» σ
 
-/-- `sp_layer`'s honest valuation at layer `l` of a signature, on the arguments `as`: the map's at the
-layer's honest names. -/
-noncomputable def slSigma (read : K → Option E) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
-    (sig : Sphincs.SignatureFields) (l : ℕ) (as : List E) : Val :=
-  Sig.slMap.sig (Sig.slHonest read ((Sig.shData pk m sig).lbyte l)
-    (fun k => ((Sig.shData pk m sig).lstream l).getD k 0) ((Sig.shData pk m sig).byte (38 - l))
-    (as.getD 0 0) (as.getD 1 0) (as.getD 2 0) (as.getD 3 0) (as.getD 4 0))
-
-/-- `slSigma` reads the first five arguments only. -/
-theorem slSigma_take (read : K → Option E) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
-    (sig : Sphincs.SignatureFields) (l : ℕ) (as : List E) :
-    slSigma read pk m sig l (as.take 5) = slSigma read pk m sig l as := by
-  simp only [slSigma, List.getD_eq_getElem?_getD, List.getElem?_take]
-  rfl
+/-- **`Q` at `sp_layer`'s valuations** whose body holds. -/
+def SpLayerHonestQ (rd : Reader) (Q : FnId → Val → Prop) : Prop :=
+  ∀ σ es vs, walk σ (fn% «sp_layer»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «sp_layer» σ
 
 /-- **An honest call of `sp_layer`, placed, popping its layer's entries**, every node satisfying `Q`: at a
-signing layer `l` of a verifying signature, any five arguments and the layer's window; `Q` asked at the
-honest valuation `slSigma` only. -/
+signing layer `l < 3` of a verifying signature, on the window table at `g^tb` (its first `256` words in
+`R`), the claim at `p`. -/
 theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : Reader} {Q : FnId → Val → Prop}
-    (hfree : Reader.freeOf rd.read = rd) (hm : ∀ i < 256, (rd.read (addressOfIndex i)).isSome = true)
-    {pk : Sphincs.PublicKeyFields} {m : HashSig.Message} {sig : Sphincs.SignatureFields}
-    (hv : Id.run (Sphincs.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true)
-    {l : ℕ} (hl : l < Sphincs.layerCount) {as : List E} (has : as.length = 5)
-    (hqs : ∀ σ es vs, σ = slSigma rd.read pk m sig l as → walk σ (fn% «sp_layer»).body = .ret es vs →
-      (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «sp_layer» σ) (R : ℕ → Prop) (fp : ℕ) :
+    (hm : Sig.MemOK rd 256) {tb : ℕ} {p : E} (hbb : Sig.ByteBits rd (gen ^ tb)) {pk : Sphincs.PublicKey}
+    {m : HashSig.Message} {sig : Sphincs.Signature} (hv : Sphincs.verifyWithKeccak pk m sig = true) {l : ℕ}
+    (hl : l < 3) (hqs : SpLayerHonestQ rd Q) {R : ℕ → Prop} (hR : ∀ v < 256, R (tb + v)) (fp : ℕ) :
     RelAtInPE coreProgram fs cert rd Q R (fun _ => False) fp (fs fn_idx% «sp_layer») fn_idx% «sp_layer»
-      (as ++ [gen ^ (Sig.shData pk m sig).byte (38 - l)]) [0, word ((Sig.shData pk m sig).byte (38 - l)) 0]
+      ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest rd (gen ^ tb) p pk m sig)))
+      [Sig.sphHonest rd (gen ^ tb) p pk m sig (.leaf l 0), Sig.sphHonest rd (gen ^ tb) p pk m sig (.leaf l 1)]
       (Sig.spLayerPops pk m sig l) := by
-  rcases as with _ | ⟨a0, _ | ⟨a1, _ | ⟨kc, _ | ⟨cell, _ | ⟨tok, _ | ⟨_, _⟩⟩⟩⟩⟩⟩ <;> simp at has
-  obtain ⟨σ, hσ, hp, hb, es, vs, hw, hc, hpo⟩ :=
-    Sig.sp_layer_honest (C := fun _ _ _ => True) (read := rd.read) hm hv hl a0 a1 kc cell tok
-  rw [hfree] at hb hpo
-  replace hb : Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «sp_layer»).body False
-      (· = [0, word ((Sig.shData pk m sig).byte (38 - l)) 0]) := hb
+  obtain ⟨σ, hp, hb, es, vs, hw, hc, hpo, hld⟩ :=
+    Sig.sp_layer_honest (C := fun _ _ _ => True) (p := p) hm hbb hv hl
+  replace hp : (fn% «sp_layer»).params.map σ = _ := hp
+  replace hb : Stmt.HoldsList (fun _ _ _ => True) rd σ (fn% «sp_layer»).body False _ := hb
   replace hw : walk σ (fn% «sp_layer»).body = .ret es vs := hw
-  replace hp : (fn% «sp_layer»).params.map σ = [a0, a1, kc, cell, tok, gen ^ (Sig.shData pk m sig).byte (38 - l)] :=
-    hp
-  have hall := walk_quiet (σ := σ) (S := []) (fn% «sp_layer»).body sp_layer_quiet
   have hf := find_sp_layer'
   have hwf := coreProgram_wf _ (List.mem_of_find?_eq_some hf)
   have hpure0 := raw4_pure _ (by simp) _ hf
-  have hqs' := hqs σ es vs hσ
-  generalize fn% «sp_layer» = fn at hf hwf hpure0 hall hb hw hp hqs'
+  have hqs' := hqs σ es vs
+  generalize fn% «sp_layer» = fn at hf hwf hpure0 hb hw hp hqs'
   have hsat := walk_sat (P := coreProgram) fn.body hwf hb
   rw [hw] at hsat
   have hpure := walk_pure (σ := σ) fn.body hpure0
-  rw [hw] at hpure hall
+  rw [hw] at hpure
   have hal : allocs σ es = [] := allocs_pure hpure
   have hes : ∀ e ∈ es, e.Holds rd σ := fun e he => (hsat.1 e he).1
   have h := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (σ := σ) (rd := rd) (Q := Q)
@@ -314,67 +170,20 @@ theorem spLayer_relAtInPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {rd : 
     (by rw [hc]; exact ⟨rfl, fun _ h => h⟩) (fun A hA => ?_) (fun _ h => h.elim)
     (by rw [splice_nil_of_calls es hc]; exact hpo) (hqs' hw hes)
   · rw [hal, List.sum_nil, Nat.add_zero, Nat.add_zero] at h; exact h
-  · obtain ⟨e, he, hea⟩ := List.mem_filterMap.mp hA
-    have hq := hall e he
-    cases e with
-    | atom a =>
-      cases a with
-      | load => simp [Ev.quiet, atomQuiet] at hq
-      | _ => simp [Ev.loadAddr?] at hea
-    | _ => simp [Ev.loadAddr?] at hea
+  · obtain ⟨v, hv', rfl⟩ := hld A hA
+    exact ⟨tb + v, by rw [limb0_gen_pow_mul], Or.inr (Or.inl (hR v hv'))⟩
 
-/-! ## The honest valuations -/
-
-/-- The words layer `l`'s call of `sp_layer` passes, at the check's names `ρ`: its first five arguments. -/
-noncomputable def l3ArgPairs (l : ℕ) : List (ℕ × Tm Sig.SphName) := ((l3ArgsOf l).map V.idx).zip ((Sig.spLayerArgs l).take 5)
-
-theorem l3_argsOk : ∀ l < 3, (l3ArgsOf l).map (fun v => V.n v.idx) = l3ArgsOf l ∧
-    Sig.termsOk Sig.sphMap (l3ArgPairs l) = true ∧
-    ((l3ArgPairs l).all fun p => Sig.sphLo ≤ p.1 && p.1 < Sig.sphHi) = true ∧
-    ((Sig.spLayerArgs l).take 5).length = 5 := by
-  decide +kernel
-
-/-- A list of values that are frame cells, paired with terms whose words they take, maps to those words. -/
-theorem map_of_pairs {σ : Val} {ρ : Sig.SphName → E} :
-    ∀ {A : List V} {B : List (Tm Sig.SphName)}, A.length = B.length → A.map (fun v => V.n v.idx) = A →
-      (∀ k t, (k, t) ∈ (A.map V.idx).zip B → σ (.n k) = t.eval ρ) → A.map σ = B.map (Tm.eval ρ)
-  | [], [], _, _, _ => rfl
-  | a :: A, b :: B, hl, hn, hv => by
-    simp only [List.map_cons, List.cons.injEq, List.zip_cons_cons, List.mem_cons] at hn hv ⊢
-    refine ⟨?_, map_of_pairs (by simpa using hl) hn.2 fun k t h => hv k t (Or.inr h)⟩
-    rw [← hn.1]
-    exact hv _ _ (Or.inl rfl)
-  | [], _ :: _, hl, _, _ | _ :: _, [], hl, _, _ => by simp at hl
-
-/-- **Layer `l`'s call's first five words at the check's honest valuation** are its argument terms'. -/
-theorem l3_args {σ : Val} {ρ : Sig.SphName → E} {l : ℕ} (hl : l < 3) :
-    (l3ArgsOf l).map (Sig.sphPatch σ ρ) = ((Sig.spLayerArgs l).take 5).map (Tm.eval ρ) := by
-  obtain ⟨hn, hok, hr, hlen⟩ := l3_argsOk l hl
-  have hl5 := l3ArgsOf_length l hl
-  unfold l3ArgPairs at hok hr
-  generalize l3ArgsOf l = A at hn hok hr hl5 ⊢
-  generalize (Sig.spLayerArgs l).take 5 = B at hok hr hlen ⊢
-  refine map_of_pairs (by rw [hl5, hlen]) hn fun k t h => ?_
-  have hb : Sig.sphLo ≤ k ∧ k < Sig.sphHi := by simpa using List.all_eq_true.mp hr _ h
-  rw [Sig.sphPatch, ite_eq_left ⟨rfl, rfl, hb.1, hb.2⟩]
-  exact Sig.termsOk_sound hok ρ h
-
-/-- **`Q` at `main_loop3`'s honest valuations**: those of its iterations on a verifying signature, the
-check's names honest. -/
-def SphHonestQ (rd : Reader) (Q : FnId → Val → Prop) : Prop :=
-  ∀ (σ0 : Val) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields),
-    Id.run (Sphincs.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true →
-    ∀ p bb σ, σ = Sig.sphPatch σ0 (Sig.sphHonest rd.read (Sig.shData pk m sig) p bb) → ∀ es vs,
-      walk σ (fn% «main_loop3»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «main_loop3» σ
-
-/-- **`Q` at `sp_layer`'s honest valuations**: those of `main_loop3`'s calls, layer `l` of a verifying
-signature on the words of its arguments' terms at the check's honest names. -/
-def SpLayerHonestQ (rd : Reader) (Q : FnId → Val → Prop) : Prop :=
-  ∀ (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields),
-    Id.run (Sphincs.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true →
-    ∀ (p bb : E) (l : ℕ), l < 3 → ∀ σ es vs,
-      σ = slSigma rd.read pk m sig l ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest rd.read (Sig.shData pk m sig) p bb))) →
-      walk σ (fn% «sp_layer»).body = .ret es vs → (∀ e ∈ es, e.Holds rd σ) → Q fn_idx% «sp_layer» σ
+/-- A call whose function, words and taking are an honest call's satisfies `KidsFromInPE`'s step. -/
+theorem call_relAtInPE {fs : FnId → ℕ} {cert : FnId → V → ℕ} {rd : Reader} {σ : Val} {Q : FnId → Val → Prop}
+    {R D : ℕ → Prop} {b n : ℕ} {f : FnId} {A Rs : List E} {ps : List Pop} {c : Call}
+    (hc : (c.f, c.args.map σ, c.rets.map σ, c.taken) = (f, A, Rs, true))
+    (h : RelAtInPE coreProgram fs cert rd Q R D b n f A Rs ps) :
+    (if c.taken then RelAtInPE coreProgram fs cert rd Q R D b n c.f (c.args.map σ) (c.rets.map σ) ps
+      else n = fs (tailKey c.f) ∧ ps = []) := by
+  simp only [Prod.mk.injEq] at hc
+  obtain ⟨h1, h2, h3, h4⟩ := hc
+  simp only [h4, ↓reduceIte, h1, h2, h3]
+  exact h
 
 /-! ## An iteration -/
 
@@ -401,7 +210,7 @@ def offSeg3 (ss : List Stmt) : Bool :=
 
 /-- **Iteration `j`'s entries**: its raw index, then its signature's check's. -/
 noncomputable def l3Pops {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout} (D : RawSData nrs Y X nrx cv tb bb Lin) (j : ℕ) : List Pop :=
-  ("sp_raw_index", [gen ^ D.slot j]) :: Sig.spSegPops (D.pk j) (D.msg j) (D.sig j)
+  ("sp_raw_index", [gen ^ D.slot j]) :: Sig.sphSegPops (D.pk j) (D.msg j) (D.sig j)
 
 /-- `main_loop3`'s prelude holds at `l3σ`: the slot's range check, the cover word. -/
 theorem l3Pre_holds {C : CallRel} {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout}
@@ -435,6 +244,8 @@ theorem l3Post_holds {C : CallRel} {rd : Reader} {j nrs Y cv X nrx tb bb s : ℕ
   rw [word_gen, gen_pow_mul_gen]
   exact this
 
+theorem l3TabPtrs_eq : Lift.l3TabPtrs = Sig.sphTabPtrs := rfl
+
 /-- **One iteration of `main_loop3`, placed, with its pops, every node satisfying `Q`**: its raw
 index and its check's, its three calls of `sp_layer`, then its tail's `pt` (`[]` after the last). -/
 theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader → FnId → Val → Prop}
@@ -451,21 +262,18 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
   have hs := D.slot_lt j hj
   set s := D.slot j with hsd
   set σ0 := l3σ rd j nrs Y cv X nrx tb bb s with hσ0
-  set C' : CallRel := fun f a r => f = fn_idx% «sp_layer» → Sig.spLayerR (Reader.freeOf rd.read) a r with hC'
-  have hfree : Reader.freeOf rd.read = rd := hl.free.symm
-  have hm : ∀ i < 256, (rd.read (addressOfIndex i)).isSome = true := fun i hi => hl i (by omega)
-  have hv := (Sig.sphincs_verifyFields_iff _ _ _).mpr ((Sig.sphincs_verify_iff _ _ _).mp (D.verify j hj))
+  set C' : CallRel := fun f a r => f = fn_idx% «sp_layer» → Sig.spLayerR rd a r with hC'
+  have hm : Sig.MemOK rd 256 := fun i hi => hl i (by omega)
+  have hv := D.verify j hj
   have hsg : σ0 Sig.sphSigner = gen ^ (tb + claimCells * s) := by
     show gen ^ tb * (gen ^ s * gen ^ s) = _
     rw [← pow_add, ← pow_add, claimCells_two, two_mul]
-  have hc : Sig.ClaimAt rd.read (σ0 Sig.sphSigner) (Node.LeanSphincsClaim.toClaim ((D.pk j).toPublicKey, D.msg j)) := by
+  have hc : Sig.ClaimAt rd (σ0 Sig.sphSigner)
+      (Node.cellsDigest (Node.LeanSphincsClaim.cells (D.pk j, D.msg j))) := by
     rw [hsg]; exact D.claim rd hl hL j hj
-  have hbb : Sig.ByteBits rd.read (σ0 Sig.sphBb) := D.bytes rd hl hL
+  have hbb : Sig.ByteBits rd (σ0 Sig.sphBb) := D.bytes rd hl hL
   obtain ⟨σ', hext, ⟨hσ', hsplice⟩, hseg⟩ := Sig.verify_lean_sphincs_complete (C := C') (σ := σ0)
     (fun _ _ => ⟨fun h => h rfl, fun h _ => h⟩) hm hbb hc hv
-  rw [hfree] at hseg
-  set ρ := Sig.sphHonest rd.read (Sig.shData (D.pk j) (D.msg j) (D.sig j)) (σ0 Sig.sphSigner) (σ0 Sig.sphBb) with hρ
-  have hD := Sig.shData_ok hv
   have hoff : ∀ ss, offSeg3 ss = true → ∀ v ∈ Stmt.valsList ss, σ0 v = σ' v := by
     intro ss h v hv
     have := List.all_eq_true.mp h v hv
@@ -493,29 +301,38 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     generalize Sig.sphSeg = S at hpre
     rw [holdsList_append]
     exact hpre
-  -- the path
-  have hF1 : FallPops rd σ' l3PreT [("sp_raw_index", [σ' (.n (val% «main_loop3» "off_hint"))])] :=
+  -- the path: the prelude's atoms, the check with its three calls, the epilogue's atoms
+  obtain ⟨esP, hwP, hcP, hpP⟩ : FallPops rd σ' l3PreT [("sp_raw_index", [σ' (.n (val% «main_loop3» "off_hint"))])] :=
     ⟨_, rfl, rfl, rfl⟩
-  have hF3 : FallPops rd σ' l3PostA [] := ⟨_, rfl, rfl, rfl⟩
-  have hS2 := hsplice σ' (fun _ _ => rfl)
-  rw [hfree] at hS2
-  obtain ⟨es1, hw1, hcl1, hsp1⟩ := ((SplicePops.of_fallPops hF1).append hS2).append (SplicePops.of_fallPops hF3)
-  simp only [List.nil_append, List.append_nil] at hsp1 hcl1
-  have hc1 : calls es1 = [l3CallOf 0, l3CallOf 1, l3CallOf 2] := by
-    rw [calls_topOkC _ l3_topOk hw1, l3_calls]
+  obtain ⟨esQ, hwQ, hcQ, hpQ⟩ : FallPops rd σ' l3PostA [] := ⟨_, rfl, rfl, rfl⟩
+  obtain ⟨esS, hwS, hlS, hspS⟩ := hsplice σ' (fun _ _ => rfl)
+  have hcs := Sig.sph_seg_calls hσ' hwS
+  obtain ⟨c0, c1, c2, hc3⟩ : ∃ c0 c1 c2, calls esS = [c0, c1, c2] := by
+    match h : calls esS, hlS with
+    | [c0, c1, c2], _ => exact ⟨c0, c1, c2, rfl⟩
+  rw [hc3, show List.range 3 = [0, 1, 2] from rfl] at hcs
+  simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true] at hcs
+  obtain ⟨e0, e1, e2⟩ := hcs
+  have hw1 : walk σ' (l3PreT ++ Sig.sphSeg ++ l3PostA) = .fall (esP ++ esS ++ esQ) := by
+    rw [walk_append_fall' _ (walk_append_fall' _ hwP ▸ by rw [hwS]; rfl :
+      walk σ' (l3PreT ++ Sig.sphSeg) = .fall (esP ++ esS)), hwQ]
+    rfl
+  have hc1 : calls (esP ++ esS ++ esQ) = [c0, c1, c2] := by
+    rw [calls_append', calls_append', hcP, hc3, hcQ]; rfl
   set ct : Ev := if σ' (.n (val% «main_loop3» "s5#2")) = 0 then .skip fn_idx% «main_loop3» l3CallArgs
     else .call fn_idx% «main_loop3» l3CallArgs [] with hct
-  have hw : walk σ' (fn% «main_loop3»).body = .ret (es1 ++ [.inK (.n (val% «main_loop3» "s5#2")), ct]) [] := by
+  have hw : walk σ' (fn% «main_loop3»).body =
+      .ret (esP ++ esS ++ esQ ++ [.inK (.n (val% «main_loop3» "s5#2")), ct]) [] := by
     rw [l3_body, walk_append_fall' _ hw1]
     simp [walk, walk1, Out.seq, Out.pre, l3Call, hct]
   have hlok := Lift.loop3_lok
   have hf := find_loop3'
   have hwf := coreProgram_wf _ (List.mem_of_find?_eq_some hf)
   have hpure0 := raw4_pure _ List.mem_cons_self _ hf
-  have hq' := hq σ0 _ _ _ hv (σ0 Sig.sphSigner) (σ0 Sig.sphBb) σ' hσ'
+  have hq' := hq σ'
   generalize fn% «main_loop3» = fn at hf hwf hpure0 hlok hw hbody hpar hq'
   have hall := Lift.walk_lok Lift.l3Load σ' fn.body hlok
-  set es := es1 ++ [.inK (.n (val% «main_loop3» "s5#2")), ct] with hes
+  set es := esP ++ esS ++ esQ ++ [.inK (.n (val% «main_loop3» "s5#2")), ct] with hes
   have hsat := walk_sat (P := coreProgram) fn.body hwf hbody
   rw [hw] at hsat
   have hevs : ∀ e ∈ es, e.Holds rd σ' := fun e he => (hsat.1 e he).1
@@ -523,13 +340,12 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
   rw [hw] at hpure hall
   have hal : allocs σ' es = [] := allocs_pure hpure
   -- values
-  have hval : ∀ k t, (k, t) ∈ l3Terms → σ' (.n k) = t.eval ρ := fun k t h => by rw [hσ']; exact l3_term h
   have e52 : σ' (.n (val% «main_loop3» "s5#2")) = gen ^ j * word 2 0 + gen ^ nrs := by
     rw [hext.apply (k := val% «main_loop3» "s5#2") (by simp only [Sig.sphHi]; omega)]; rfl
   have htk : decide (σ' (.n (val% «main_loop3» "s5#2")) ≠ 0) = decide (j + 1 < nrs) := by
     rw [e52, guard_taken hnrs (by omega)]
     exact decide_eq_decide.mpr (by omega)
-  have hcalls : calls es = [l3CallOf 0, l3CallOf 1, l3CallOf 2] ++
+  have hcalls : calls es = [c0, c1, c2] ++
       [⟨fn_idx% «main_loop3», l3CallArgs, [], decide (j + 1 < nrs)⟩] := by
     rw [hes, calls_append', hc1, ← htk, hct]
     by_cases h0 : σ' (.n (val% «main_loop3» "s5#2")) = 0
@@ -545,33 +361,34 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
       ek _ (show val% «main_loop3» "lean_sphincs_slots_g" < 7 by decide),
       ek _ (show val% «main_loop3» "sp_cover" < 7 by decide), ek _ (show val% «main_loop3» "n_raw_x_g" < 7 by decide),
       ek _ (show val% «main_loop3» "lean_sphincs_table" < 7 by decide),
-      ek _ (show val% «main_loop3» "byte_bits" < 7 by decide)]
+      ek _ (show val% «main_loop3» "tabs" < 7 by decide)]
     rfl
   -- the calls of `sp_layer`
-  have hlayer : ∀ l < 3, ∀ b, RelAtInPE coreProgram fs cert rd (Q rd) (fun _ => False) (fun _ => False) b
-      (fs fn_idx% «sp_layer») fn_idx% «sp_layer» ((l3CallOf l).args.map σ') ((l3CallOf l).rets.map σ')
-      (Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) l) := by
-    intro l hl3 b
-    have hmem := fun {x : ℕ × Tm Sig.SphName} (hx : x ∈ [(Sig.sphvWin + l, .v (.win l)),
-        ((l3RetIdx.getD l (0, 0)).1, .v (.t l)), ((l3RetIdx.getD l (0, 0)).2, .v (.b l))]) =>
-      (List.mem_append_left _ (List.mem_flatMap.mpr ⟨l, List.mem_range.mpr hl3, hx⟩) : x ∈ l3Terms)
-    have hw' : σ' (.n (Sig.sphvWin + l)) = gen ^ (Sig.shData (D.pk j) (D.msg j) (D.sig j)).byte (38 - l) :=
-      hval _ (.v (.win l)) (hmem List.mem_cons_self)
-    have ht : σ' (.n (l3RetIdx.getD l (0, 0)).1) = 0 :=
-      hval _ (.v (.t l)) (hmem (List.mem_cons_of_mem _ List.mem_cons_self))
-    have hb : σ' (.n (l3RetIdx.getD l (0, 0)).2) = word ((Sig.shData (D.pk j) (D.msg j) (D.sig j)).byte (38 - l)) 0 :=
-      hval _ (.v (.b l)) (hmem (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-    have h := spLayer_relAtInPE fs cert (Q := Q rd) hfree hm hv (l := l) (lt_of_lt_of_le hl3 (by decide))
-      (as := (l3ArgsOf l).map σ') (by rw [List.length_map, l3ArgsOf_length l hl3])
-      (fun σl es vs hσl => hqs _ _ _ hv (σ0 Sig.sphSigner) (σ0 Sig.sphBb) l hl3 σl es vs
-        (by rw [hσl, hσ', l3_args hl3, List.map_take, slSigma_take, hρ])) (fun _ => False) b
-    simp only [l3CallOf, List.map_append, List.map_cons, List.map_nil, hw', ht, hb]
-    exact h
+  have hlayer : ∀ l < 3, ∀ b, RelAtInPE coreProgram fs cert rd (Q rd) (RegionL Lin) (fun _ => False) b
+      (fs fn_idx% «sp_layer») fn_idx% «sp_layer»
+      ((Sig.spLayerArgs l).map (Tm.eval (Sig.sphHonest rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (D.pk j) (D.msg j) (D.sig j))))
+      [Sig.sphHonest rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (D.pk j) (D.msg j) (D.sig j) (.leaf l 0),
+        Sig.sphHonest rd (σ0 Sig.sphBb) (σ0 Sig.sphSigner) (D.pk j) (D.msg j) (D.sig j) (.leaf l 1)]
+      (Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) l) := fun l hl3 b =>
+    spLayer_relAtInPE fs cert hm hbb hv hl3 hqs D.regBytes b
   have hps : splice rd σ' es ([Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0,
       Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 1, Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 2] ++ [pt]) =
       l3Pops D j ++ pt := by
     have e7 : σ' (.n (val% «main_loop3» "off_hint")) = gen ^ D.slot j := by
       rw [hext.apply (k := val% «main_loop3» "off_hint") (by simp only [Sig.sphLo]; omega)]; rfl
+    have hsp1 : splice rd σ' (esP ++ esS ++ esQ) [Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0,
+        Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 1, Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 2] =
+        [("sp_raw_index", [σ' (.n (val% «main_loop3» "off_hint"))])] ++
+          Sig.sphSegPops (D.pk j) (D.msg j) (D.sig j) := by
+      have h1 := splice_append (rd := rd) (σ := σ') (esP ++ esS) esQ
+        [Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0, Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 1,
+          Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 2] [] (by rw [calls_append', hcP, hc3]; rfl)
+      have h2 := splice_append (rd := rd) (σ := σ') esP esS []
+        [Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 0, Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 1,
+          Sig.spLayerPops (D.pk j) (D.msg j) (D.sig j) 2] (by rw [hcP]; rfl)
+      rw [List.append_nil] at h1
+      rw [List.nil_append] at h2
+      rw [h1, h2, splice_nil_of_calls _ hcP, splice_nil_of_calls _ hcQ, hpP, hspS, hpQ, List.append_nil]
     rw [hes, splice_append _ _ _ _ (by rw [hc1]; rfl), hsp1, e7]
     have : splice rd σ' [.inK (.n (val% «main_loop3» "s5#2")), ct] [pt] = pt := by
       rw [hct]; split <;> simp [splice]
@@ -585,12 +402,12 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     hf main_loop3_loop hpar hw rfl hevs hcalls ?_
     (by rw [allocDsts_pure hpure, hal]; rfl)
     (fun q hq => by rw [addrs_pure hpure] at hq; simp at hq)
-    ⟨fs fn_idx% «sp_layer», 2 * fs fn_idx% «sp_layer», fun _ => False, fun _ => False, by ring, fun _ h => h.elim,
-      hlayer 0 (by decide) _,
-      fs fn_idx% «sp_layer», fs fn_idx% «sp_layer», fun _ => False, fun _ => False, by ring, fun _ h => h.elim,
-      hlayer 1 (by decide) _,
-      fs fn_idx% «sp_layer», 0, fun _ => False, fun _ => False, rfl, fun _ h => h.elim,
-      hlayer 2 (by decide) _, rfl, fun _ h => h.elim⟩
+    ⟨fs fn_idx% «sp_layer», 2 * fs fn_idx% «sp_layer», RegionL Lin, fun _ => False, by ring, fun _ h => Or.inl (Or.inl h),
+      call_relAtInPE e0 (hlayer 0 (by decide) _),
+      fs fn_idx% «sp_layer», fs fn_idx% «sp_layer», RegionL Lin, fun _ => False, by ring, fun _ h => Or.inl (Or.inl h),
+      call_relAtInPE e1 (hlayer 1 (by decide) _),
+      fs fn_idx% «sp_layer», 0, RegionL Lin, fun _ => False, rfl, fun _ h => Or.inl (Or.inl h),
+      call_relAtInPE e2 (hlayer 2 (by decide) _), rfl, fun _ h => h.elim⟩
     (fun i hi => Or.inl hi) ?_ (fun i hi => by simp [RegionL] at hi) hps (hq' _ _ hw hevs)
   · simp only [hal, List.sum_nil, Nat.zero_add] at h; exact h
   · rw [hal, List.sum_nil, Nat.add_zero, hargs]
@@ -601,7 +418,7 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
     · simp only [hn, ↓reduceIte] at htail
       simp only [hn, decide_false, Bool.false_eq_true, ↓reduceIte]
       exact htail
-  · -- the loads: the cover word, the claim, the byte table
+  · -- the loads: the cover word, the claim, the window table
     intro A hA
     obtain ⟨e, he, hea⟩ := List.mem_filterMap.mp hA
     have hok := hall e he
@@ -622,28 +439,16 @@ theorem rawS_stepPQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Q : Reader 
             rw [hext.apply (k := val% «main_loop3» "s3#1") (by simp only [Sig.sphLo]; omega)]
             exact hsg
           exact ⟨_, by rw [e1, limb0_gen_pow_mul], Or.inr (Or.inl (D.regClaim j hj off hoff'))⟩
-        · have hbound : ∀ x : ℕ, x < 256 → ∃ i, (gen ^ bb * gen ^ x).limb 0 * addressOfIndex 0 =
-              addressOfIndex i ∧ RegionL Lin i := fun x hx =>
-            ⟨bb + x, by rw [← pow_add, limb0_gen_pow_mul]; rfl, D.regBytes x hx⟩
-          have hbb0 : σ0 Sig.sphBb = gen ^ bb := rfl
-          rw [l3TabPtrs_eq] at hk
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hk
-          rcases hk with rfl | rfl | rfl
-          · rw [hval _ (.mul (.v .bb) (.v (.rt 0))) (List.mem_append_right _ List.mem_cons_self), hρ, sph_tab_rt,
-              hbb0]
-            obtain ⟨i, hi, hr⟩ := hbound (((Sig.shData (D.pk j) (D.msg j) (D.sig j)).r.getD (16 + 0) 0).toNat)
-              (UInt8.toBitVec _).isLt
-            exact ⟨i, hi, Or.inr (Or.inl hr)⟩
-          · rw [hval _ (.mul (.v .bb) (.v (.rt 1)))
-              (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)), hρ, sph_tab_rt, hbb0]
-            obtain ⟨i, hi, hr⟩ := hbound (((Sig.shData (D.pk j) (D.msg j) (D.sig j)).r.getD (16 + 1) 0).toNat)
-              (UInt8.toBitVec _).isLt
-            exact ⟨i, hi, Or.inr (Or.inl hr)⟩
-          · rw [hval _ (.mul (.v .bb) (.v (.junk 0)))
-              (List.mem_append_right _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))), hρ,
-              sph_tab_junk, hbb0]
-            obtain ⟨i, hi, hr⟩ := hbound _ (hD.byte_lt 39)
-            exact ⟨i, hi, Or.inr (Or.inl hr)⟩
+        · have hk' : Sig.sphLo ≤ k ∧ k < Sig.sphHi := by
+            simp only [Lift.l3TabPtrs, List.mem_cons, List.not_mem_nil, or_false] at hk
+            rcases hk with rfl | rfl <;> decide
+          obtain ⟨v, hv', ev⟩ := Sig.sphHonest_tab (rd := rd) (bb := σ0 Sig.sphBb) (p := σ0 Sig.sphSigner)
+            (pk := D.pk j) (m := D.msg j) (sig := D.sig j) k (by rwa [← l3TabPtrs_eq])
+          have e1 : σ' (.n k) = gen ^ (bb + v) := by
+            rw [hσ', Sig.sphPatch, ite_eq_left ⟨rfl, rfl, hk'.1, hk'.2⟩, ev, pow_add]
+            rfl
+          exact ⟨bb + v, by rw [e1, ← Nat.add_zero (bb + v), ← limb0_gen_pow_mul, Nat.add_zero],
+            Or.inr (Or.inl (D.regBytes v hv'))⟩
       | _ => simp [Ev.loadAddr?] at hea
     | _ => simp [Ev.loadAddr?] at hea
 
@@ -691,7 +496,7 @@ theorem rawS_loopP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrs Y X nrx 
       ((nrs - j) * fs fn_idx% «main_loop3» + fs (tailKey fn_idx% «main_loop3»)) ((nrs - j) * (3 * fs fn_idx% «sp_layer»))
       fn_idx% «main_loop3» (l3ArgsAt j nrs Y cv X nrx tb bb) [] ((List.range' j (nrs - j)).flatMap (l3Pops D)) :=
   fun j hj fp c => (rawS_loopPQ fs cert (Q := fun _ _ _ => True) D hY hnrs hl hL
-    (fun _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ _ _ _ _ _ _ _ => trivial) j hj fp c).toP
+    (fun _ _ _ _ _ => trivial) (fun _ _ _ _ _ => trivial) j hj fp c).toP
 
 /-- **`main_loop3` within its static bound**, from every counter below the count. -/
 theorem rawS_completeAtB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {nrs Y X nrx cv tb bb : ℕ} {Lin : Layout}
@@ -724,7 +529,7 @@ theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
       ((w.sphincsSignatures.zip (Coverage.coveragePlan s.claims.sphincs (w.sphincsSignatures.map (·.1.toClaim))
           (w.children.map (·.statement.claims.sphincs))).directSlots).flatMap
         (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) ::
-            Hints.sphincsHints c.1.1.fields c.1.2 c.2.fields)) := by
+            Hints.sphincsHints c.1.1 c.1.2 c.2)) := by
   have hlen := plan_raw_length s.claims.sphincs (w.sphincsSignatures.map (·.1.toClaim))
     (w.children.map (·.statement.claims.sphincs))
   rw [List.length_map] at hlen
@@ -734,10 +539,8 @@ theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation 
   have e : gen ^ (rawSD fs fp hn d0).slot j = Hints.count ((sPlan s w).directSlots.getD j 0) := by
     show gen ^ (slotsOf (sPlan s w)).getD j 0 = _
     rw [rawSD_slot hj, gen_pow_count']
-  have hv := (Sig.sphincs_verifyFields_iff _ _ _).mpr ((Sig.sphincs_verify_iff _ _ _).mp
-    ((rawSD fs fp hn d0).verify j hj))
   rw [l3Pops, e]
-  exact (SameStreams.refl [_]).append (Sig.sph_sameStreams hv)
+  exact (SameStreams.refl [_]).append (Sig.sphSegPops_sameStreams _ _ _)
 
 end
 end LeanVM.Guest.B1.Main

@@ -13,11 +13,11 @@ import Mathlib.Data.List.GetD
 /-!
 # A claim list's frame loop, from its source
 
-`claim_list_chain` hashes a list's frames after its first in `mul_range` loops of `G` claims a
-frame (`CLAIM_BIG`, or `CLAIM_GROUP`), `CLAIM_CELLS · G` cells in `nb` whole blocks. Frame `x`
-reads the frame's cells at `entries · x^(CLAIM_CELLS G)` and the state of the record `st = chain ·
-x^KECCAK_STATE` (`recLoads`); `chain_blocks` hashes the cells continuing it, the state they end on
-into the next record; the loop then calls itself at `x · g` while `x · g ≠ n`.
+`claim_list_chain` hashes a list's frames in `mul_range` loops of `G` claims a frame
+(`CLAIM_BIG`, or `CLAIM_GROUP`), `CLAIM_CELLS · G` cells in `nb` whole blocks (`claim_frame`).
+Frame `x` reads the frame's cells at `entries · x^(CLAIM_CELLS G)` and the state of the record
+`st = chain · x^KECCAK_STATE` (`recLoads`), hashes the cells continuing it, and stores the state
+they end on into the next record; the loop then calls itself at `x · g` while `x · g ≠ n`.
 
 `lpRef G nb self R` is that body read line by line (`LeanVM.Guest.Ref.Lang`), its self-call `self`;
 `LoopFrameM` is the meaning of a frame, and `lpRef_semC` the body's relation with its call read
@@ -78,13 +78,13 @@ def lpNext : Tm LpName := .mul (.v .x) (.const (word 2 0))
 /-- **A claim-list loop's body**, `G` claims in `nb` blocks a frame, calling itself (`self`,
 relation `R`). -/
 def lpRef (G nb : ℕ) (self : FnId) (R : Reader → List E → List E → Prop) : Func LpName where
-  params := [.x, .n, .chain, .ent]
+  params := [.x, .n, .ent, .chain]
   body := lpFrame G nb ++
-    [.ifNz (.add lpNext (.v .n)) [] [.call self R [lpNext, .v .n, .v .chain, .v .ent] []]]
+    [.ifNz (.add lpNext (.v .n)) [] [.call self R [lpNext, .v .n, .v .ent, .v .chain] []]]
   rets := []
 
 /-- **A frame's hash**: `CLAIM_CELLS · G` cells at `blk`, their `nb` whole blocks continuing the
-state `init` (`[]`: fresh), the state they end on in the record after `st`. -/
+state `init`, the state they end on in the record after `st`. -/
 def FrameChainM (G nb : ℕ) (rd : Reader) (st blk : E) (init : List E) : Prop :=
   ∃ cells : List E, cells.length = claimCells * G ∧ ReadsAt rd blk cells ∧
     ∃ out, ChainR init cells nb false out ∧ RecAt rd (st * gen ^ keccakState) out
@@ -159,10 +159,10 @@ private theorem lpFrame_bwd {G nb : ℕ} (hG : 1 ≤ G) {chain ent x : E}
 /-- **A claim-list loop's body, its self-call under `C`**: frame `x`, then the call at `x · g`
 unless `x · g = n`. -/
 theorem lpRef_semC (G nb : ℕ) (hG : 1 ≤ G) (self : FnId) (R : Reader → List E → List E → Prop)
-    (x n c e : E) :
-    (lpRef G nb self R).SemC C rd [x, n, c, e] [] ↔
+    (x n e c : E) :
+    (lpRef G nb self R).SemC C rd [x, n, e, c] [] ↔
       LoopFrameM G nb rd c e x ∧ IsInK (x * gen + n) ∧
-        (x * gen + n ≠ 0 → C self [x * gen, n, c, e] []) := by
+        (x * gen + n ≠ 0 → C self [x * gen, n, e, c] []) := by
   constructor
   · rintro ⟨ρ, hp, hb, -⟩
     simp only [lpRef, List.map_cons, List.map_nil, List.cons.injEq, and_true] at hp
@@ -186,7 +186,7 @@ theorem lpRef_semC (G nb : ℕ) (hG : 1 ≤ G) (self : FnId) (R : Reader → Lis
     simp only [Cmd.satListC_cons, Cmd.satListC_nil, and_true, Cmd.SatC]
     refine ⟨?_, fun _ => trivial, fun h => ?_⟩
     · show IsInK (Tm.eval ρ lpNext + ρ .n); rw [hnx, h2]; exact hK
-    · show C self [Tm.eval ρ lpNext, ρ .n, ρ .chain, ρ .ent] []
+    · show C self [Tm.eval ρ lpNext, ρ .n, ρ .ent, ρ .chain] []
       rw [hnx, h2, h3, h4]
       exact hcall (by rw [← hnx, ← h2]; exact h)
 

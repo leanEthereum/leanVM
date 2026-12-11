@@ -32,21 +32,21 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Ref
 
 variable {X : Type} {rd : Reader}
 
-/-- Block `b`'s thirteen read cells over the padded cells `P`: the message cells from `17b / 2` in
+/-- Block `b`'s seventeen read cells over the padded cells `P`: the message cells from `17b / 2` in
 the rate, added to the cells `st` for the first block (none: fresh) and to the state block `b - 1`
-wrote for a later one. -/
+wrote for a later one, then the two zero value slots. -/
 def chainIns (st : List (Tm X)) (tk : ℕ → Tm X) (P : List (Tm X)) (b : ℕ) : List (Tm X) :=
-  (List.range 13).map fun c =>
+  (List.range 13).map (fun c =>
     let m : Tm X := if c < 9 then P.getD (17 * b / 2 + c) (.const 0) else .const 0
     if b = 0 then (if st.isEmpty then m else spongeAdd (st.getD c (.const 0)) m)
-    else spongeAdd (tk (13 * (b - 1) + c)) m
+    else spongeAdd (tk (13 * (b - 1) + c)) m) ++ List.replicate 4 (.const 0)
 
 /-- **A chain of `B` `KECCAK`s over the padded cells `P`, as commands**, continuing the cells
 `st` (none: fresh), the states' cells named `tk`, the last block writing `out`. -/
 def chainC (st : List (Tm X)) (tk : ℕ → Tm X) (P : List (Tm X)) (B : ℕ) (final : Bool)
     (out : List (Tm X)) : List (Cmd X) :=
   unroll 0 B fun b =>
-    [.keccak (chainIns st tk P b) (if b + 1 = B then out else spongeState tk b) 0
+    [.keccak (chainIns st tk P b) (if b + 1 = B then out else spongeState tk b)
       (chainFlags final out.length B b)]
 
 private theorem eval_getD' (ρ : X → E) (P : List (Tm X)) (i : ℕ) :
@@ -68,8 +68,8 @@ it names. -/
 theorem chainIns_eval (ρ : X → E) (st : List (Tm X)) (tk : ℕ → Tm X) (P : List (Tm X)) (b : ℕ) :
     (chainIns st tk P b).map (Tm.eval ρ) =
       blockIns (st.map (Tm.eval ρ)) (P.map (Tm.eval ρ)) (fun j => (spongeState tk j).map (Tm.eval ρ)) b := by
-  simp only [chainIns, blockIns, List.map_map]
-  refine List.map_congr_left fun c hc => ?_
+  simp only [chainIns, blockIns, List.map_append, List.map_map, List.map_replicate]
+  refine congrArg₂ (· ++ ·) (List.map_congr_left fun c hc => ?_) rfl
   rw [List.mem_range] at hc
   simp only [Function.comp_apply, prevCell]
   have hm : Tm.eval ρ (if c < 9 then P.getD (17 * b / 2 + c) (.const 0) else .const 0) =
@@ -114,7 +114,7 @@ theorem chainC_of_chainR {st : List (Tm X)} {tk : ℕ → Tm X} {P : List (Tm X)
     intro b hb
     obtain ⟨-, hl13, -⟩ := hw b (by omega)
     rw [ite_eq_right (by omega)] at hl13
-    have h13 : (ws b).length = 13 := by rw [hl13]; simp [keccakOutCount, chainFlags]; omega
+    have h13 : (ws b).length = 13 := by rw [hl13]; simp [keccakOutCount, KeccakFlagBits.written, chainFlags]; omega
     refine List.ext_getElem (by simp [spongeState, h13]) fun i h1 h2 => ?_
     have hi : i < 13 := by simpa [spongeState] using h1
     simp only [spongeState, List.getElem_map, List.getElem_range, hf]

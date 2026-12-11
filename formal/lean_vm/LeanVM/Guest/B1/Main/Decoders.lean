@@ -47,18 +47,19 @@ open LeanVM.Node
 
 /-- **An iteration of `main_loop2` at `args`, its leanXMSS check read as its meaning**: a valuation
 of its parameters at which its body around the check holds (`l2Fn`) and the check hashed the cells
-`cs` into the claim at its signer, `sig` verifying the claim of `cs` if they are a claim's. -/
+`cs` into the claim at its signer, `sig` verifying the claim of `cs` if they are a claim's on the
+byte table its last parameter names. -/
 def Loop2Out (C : CallRel) (rd : Reader) (args cs : List E) (sig : LeanXmss.SignatureFields) : Prop :=
   ∃ σ : Val, (fn% «main_loop2»).params.map σ = args ∧
     Stmt.HoldsList C rd σ l2Fn.body False (fun rs => rs = []) ∧
-    Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#1"))) cs sig
+    Sig.XmssOut rd (σ (.n (val% «main_loop2» "s3#1"))) (σ (.n 5)) cs sig
 
 /-- **An iteration of `main_loop3` at `args`, its leanSPHINCS check read as its meaning**: as
 `Loop2Out` (`l3Fn`). -/
 def Loop3Out (C : CallRel) (rd : Reader) (args cs : List E) (sig : Sphincs.Signature) : Prop :=
   ∃ σ : Val, (fn% «main_loop3»).params.map σ = args ∧
     Stmt.HoldsList C rd σ l3Fn.body False (fun rs => rs = []) ∧
-      Sig.SphincsOut rd (σ (.n (val% «main_loop3» "s3#1"))) cs sig
+      Sig.SphincsOut rd (σ (.n (val% «main_loop3» "s3#1"))) (σ (.n 6)) cs sig
 
 /-! ## The witness -/
 
@@ -172,12 +173,12 @@ noncomputable def decWit (σ : Val) (rd : Reader)
     xmssSignatures := xs.1
     sphincsSignatures := ss.1
     daMatrix := if nDirect σ = 1 then
-      some (dvClaim σ, wD [σ (.n (val% «main» "byte_bits"))]
+      some (dvClaim σ, wD [tabsW σ]
         [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z"))])
       else none
     batchingHints := wA [σ (.n (val% «main» "meta[6]")), σ (.n (val% «main» "child_pi")),
       σ (.n (val% «main» "child_fresh")), σ (.n (val% «main» "child_carried")),
-      σ (.n (val% «main» "defer_stmt")), σ (.n (val% «main» "s61.e.s0#1"))]
+      σ (.n (val% «main» "defer_stmt")), σ (.n (val% «main» "s60.e.s0#1"))]
     xmssOtherCells := xs.2
     sphincsOtherCells := ss.2 }
 

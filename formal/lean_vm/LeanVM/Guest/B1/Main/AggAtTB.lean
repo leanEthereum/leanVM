@@ -2,23 +2,27 @@
   LeanVM.Guest.B1.Main.AggAtTB
 
   `aggregate_claims` complete, placed, within a bound before the memory (`CompleteAtDTBR`), its tree
-  of honest shape, at the free reader.
+  of honest shape, popping the batching's hints, every node exact.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Main.AggComplete
+public import LeanVM.Guest.B1.Main.AggL0
+public import LeanVM.Guest.B1.Main.AggLoops
 public import LeanVM.Guest.Budget.BoundedWalk
 public import LeanVM.Guest.Memory.LoopPre
 public import LeanVM.Guest.B1.Main.IterK
 public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.B1.Main.BatchPops
+public import LeanVM.Guest.B1.Fs.LeafPlaced
+public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
 import LeanVM.Guest.B1.Bits.GrindWin
 import LeanVM.Guest.Memory.SizeTotal
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.aggregate_claims
 import LeanVM.Guest.B1.Bits.GrindRc
+import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.Value.Bits
@@ -28,16 +32,20 @@ import LeanVM.KernelRfl
 /-!
 # `aggregate_claims`, placed and bounded
 
-At `fp`, `aggregate_claims` allocates from `b0 = fp + fs fn_idx% «aggregate_claims»` its buffers
-(`aggSizes`), holding `aggConts` (the absorbing rows with the tokens `tk`); its callees
-`aggregate_claims_loop0`, `aggregate_claims_loop1`, `batch_sumcheck__L23`, `aggregate_claims_loop2`
-place nothing (`aggPure`) and are complete at the free reader (`AggLoops`).
+At `fp`, `aggregate_claims` holds two frame runs, the seed's at `aggQ0 cert fp` and the nonce's
+permutation's at `aggQN cert fp`, and allocates from `b0 = fp + fs fn_idx% «aggregate_claims»` its
+buffers (`aggSizes`), holding `aggConts`: the absorbing table names the runs of
+`aggregate_claims_loop0`'s iterations, so its words follow where that loop lies (`absWords`). Its
+callees, placed on their own (`aggKids`, `Common.Demands.KidDem`): `aggregate_claims_loop0`
+(`l25_completeAt`), returning its last run; `aggregate_claims_loop1`, `aggregate_claims_loop2`, which
+place nothing (`l26_completeAtDem`, `l27_completeAtDem`); `batch_sumcheck__L23`, a leaf returning its
+run (`bs_completeAtDem`).
 
 `aggregate_claims_completeAtTBR`: complete within `aggB`, by a node of honest shape (`aggHonest`:
 its valuation holds the children's count, the hinted value and the grind's windows, `AggQ`) that
-pops the batching's hints and is exact at every node, from `completeAt_walkDTBR` on the valuation the
-pinned body gives (`aggW_complete`, `aggW_val`), which also points at the batching's hints
-(`AggQR`); the path's buffers, calls and loads are the body's (`aggP_*`, by `decide`).
+pops the batching's hints and is exact at every node, from `completeAt_flatDem` on the valuation the
+pinned body gives (`aggW_complete`, `aggW_val`); the path's buffers, runs, calls and loads are the
+body's (`aggP_*`, by `decide`).
 
 `aggHonest_exact`: a valid tree of honest shape is exact. The body's computed hints are pinned by
 the next atom but the grind's two `windows` hints (`aggSites`), exact at a valuation holding the
@@ -51,52 +59,78 @@ open LeanVM.Protocol.Verifier (BytecodeClaim)
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier (gen)
 open LeanVM.Guest.B1.Digest LeanVM.Node
-open LeanVM.Guest.B1 (CompleteAtDTB CompleteAtDTBR KidsDTB kidsBoundL Returns Kid OutsOk CallsMatch WalkAt
-  completeAt_walkDTBR completeAt_of_rel_pureBatF retEvs bufL bufL_region)
+open LeanVM.Guest.B1 (CompleteAtDTB CompleteAtDTBR CompleteAtFBT CompleteAtDem KidDem KidsDem kidsDBound atAllD
+  Returns Kid OutsOk CallsMatch RegionsOk outRegion takenOuts DisjL Within RunOut RunsInj LowDef
+  completeAt_flatDem completeAt_of_rel_pureBat completeAtDTB_of_runLeafOk runLeafOk_of bufL bufL_region
+  stateAt_of_readsCells flatCalls DispOk)
 open LeanVM.Guest.Budget (NodeHonest)
 
 @[expose] public section
 
-/-! ## The buffers -/
+variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- **The words an honest run leaves in `aggregate_claims`' buffers**, the absorbing rows' tokens
-`tk`. -/
-def aggConts (m : ℕ) (cf cc : E) (cs : List ChildClaims) (h : BatchingHints) (tk : ℕ → E) : List (List E) :=
-  [h.lambdaGrindNonce :: h.sumcheckMessages.flatMap (fun g => [g.1, g.2]),
-    (List.range m).map (fun c => cf * gen ^ (24 * c)),
-    (List.range m).map (fun c => cc * gen ^ (24 * c)),
-    (List.range (m + 1)).flatMap (absRow m (cwOf cs) tk),
-    (List.range (m + 1)).flatMap (fun c => [lamA cs h ^ (2 * c), bcClaimAt cs h c]),
-    (aggRun cs h).1.1,
-    (aggRun cs h).1.1.map (1 + ·),
-    (List.range (m + 1)).map (bcWeightAt cs h)]
+/-! ## The frame runs and the buffers -/
 
-theorem aggConts_fit {m : ℕ} {cf cc : E} {cs : List ChildClaims} {h : BatchingHints} {tk : ℕ → E}
+/-- The seed's run's first cell, `aggregate_claims` framed at `fp`. -/
+def aggQ0 (cert : FnId → V → ℕ) (fp : ℕ) : ℕ :=
+  fp + cert fn_idx% «aggregate_claims» (.n (val% «aggregate_claims» "s5#0"))
+
+/-- The nonce's permutation's run's first cell, `aggregate_claims` framed at `fp`. -/
+def aggQN (cert : FnId → V → ℕ) (fp : ℕ) : ℕ :=
+  fp + cert fn_idx% «aggregate_claims» (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))
+
+/-- The records of `bc_chain`: `[λ^(2c), bcClaimAt c]` for `c ≤ m`. -/
+def chainWords (m : ℕ) (cs : List ChildClaims) (h : BatchingHints) : List E :=
+  (List.range (m + 1)).flatMap fun c => [lamA cs h ^ (2 * c), bcClaimAt cs h c]
+
+/-- The batching's hints, as `bc_sumcheck_msgs` holds them. -/
+def msgsWords (h : BatchingHints) : List E :=
+  h.lambdaGrindNonce :: h.sumcheckMessages.flatMap fun g => [g.1, g.2]
+
+/-- **The words an honest run leaves in `aggregate_claims`' buffers**, framed at `fp`, its absorbing loop
+framed from `p0`. -/
+def aggConts (fs : FnId → ℕ) (cert : FnId → V → ℕ) (m fp p0 : ℕ) (cf cc : E) (cs : List ChildClaims)
+    (h : BatchingHints) : List (List E) :=
+  [msgsWords h, ptrTab m cf, ptrTab m cc, absWords fs cert m (aggQ0 cert fp) p0 cs, chainWords m cs h,
+    (aggRun cs h).1.1, (aggRun cs h).1.1.map (1 + ·), (List.range (m + 1)).map (bcWeightAt cs h)]
+
+theorem absWords_length (m q0 p : ℕ) (cs : List ChildClaims) : (absWords fs cert m q0 p cs).length = 9 * (m + 1) := by
+  simp [absWords, rowWords, List.length_flatMap, rateOf, Nat.mul_comm]
+
+theorem aggConts_fit {m fp p0 : ℕ} {cf cc : E} {cs : List ChildClaims} {h : BatchingHints}
     (hrl : h.sumcheckMessages.length = 23) :
-    List.Forall₂ (fun c s => c.length ≤ s) (aggConts m cf cc cs h tk) (aggSizes m) := by
+    List.Forall₂ (fun c s => c.length ≤ s) (aggConts fs cert m fp p0 cf cc cs h) (aggSizes m) := by
   have hr : (aggRun cs h).1.1.length = 23 := by rw [aggRun, bsRun_len, hrl]
   simp only [aggConts, aggSizes, List.forall₂_cons, List.Forall₂.nil, and_true]
-  refine ⟨?_, by simp, by simp, ?_, ?_, by rw [hr], by rw [List.length_map, hr], by simp⟩
-  · simp; omega
-  · simp [List.length_flatMap, absRow_length]; omega
-  · simp [List.length_flatMap]; omega
+  refine ⟨?_, by simp [ptrTab], by simp [ptrTab], by rw [absWords_length], ?_, by rw [hr], by rw [List.length_map, hr],
+    by simp⟩
+  · simp [msgsWords]; omega
+  · simp [chainWords, List.length_flatMap]; omega
 
-private theorem reads_of_memL' {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {xs : List E}
+/-- The buffers' layout, entry by entry. -/
+theorem aggBufL (m fp p0 : ℕ) (cf cc : E) (cs : List ChildClaims) (h : BatchingHints) :
+    bufL (fp + fs fn_idx% «aggregate_claims») (aggSizes m) (aggConts fs cert m fp p0 cf cc cs h) =
+      [(fp + fs fn_idx% «aggregate_claims», msgsWords h),
+        (axLf (fp + fs fn_idx% «aggregate_claims»), ptrTab m cf),
+        (axLc m (fp + fs fn_idx% «aggregate_claims»), ptrTab m cc),
+        (axAbs m (fp + fs fn_idx% «aggregate_claims»), absWords fs cert m (aggQ0 cert fp) p0 cs),
+        (axCh m (fp + fs fn_idx% «aggregate_claims»), chainWords m cs h),
+        (axPt m (fp + fs fn_idx% «aggregate_claims»), (aggRun cs h).1.1),
+        (axPt1 m (fp + fs fn_idx% «aggregate_claims»), (aggRun cs h).1.1.map (1 + ·)),
+        (axW m (fp + fs fn_idx% «aggregate_claims»), (List.range (m + 1)).map (bcWeightAt cs h))] := rfl
+
+theorem reads_of_memL {rd : Reader} {L : Layout} (h : MemL rd L) {b : ℕ} {xs : List E}
     (hq : (b, xs) ∈ L) : ReadsAt rd (gen ^ b) xs := by
   rw [gen_pow_eq_ofK]; exact h (b, xs) hq
 
-private theorem limb0_gen_pow_mul' (b k : ℕ) :
-    (gen ^ b).limb 0 * addressOfIndex k = addressOfIndex (b + k) := by
-  rw [gen_pow_eq_ofK, Main.addr_ofK]
-
-theorem readsAt_rows' {rd : Reader} {p : E} {n w : ℕ} {f : ℕ → List E}
+theorem readsAt_rows {rd : Reader} {p : E} {n w : ℕ} {f : ℕ → List E}
     (hw : ∀ c, (f c).length = w) (h : ReadsAt rd p ((List.range n).flatMap f)) :
     ∀ c < n, ReadsAt rd (p * gen ^ (w * c)) (f c) := by
   intro c hc
   have := Main.readsAt_flatMap_of (List.range n) (fun c _ => hw c) h c (by simpa using hc)
   simpa using this
 
-theorem loadAt_map' {rd : Reader} {p : E} {n : ℕ} {f : ℕ → E}
+theorem loadAt_map {rd : Reader} {p : E} {n : ℕ} {f : ℕ → E}
     (h : ReadsAt rd p ((List.range n).map f)) : ∀ c < n, LoadHolds rd (p * gen ^ c) 0 (f c) := by
   intro c hc
   have := h c (by simpa using hc)
@@ -104,39 +138,51 @@ theorem loadAt_map' {rd : Reader} {p : E} {n : ℕ} {f : ℕ → E}
   rw [loadHolds_mul_gen_pow, Nat.add_zero]
   exact this
 
-/-- **`AggMem` off a memory holding `aggregate_claims`' buffers, the claim at `dst` and the
-children's words.** -/
-theorem aggMem_of_memL {rd : Reader} {m b0 : ℕ} {cpi cf cc dst : E} {cs : List ChildClaims} {h : BatchingHints}
-    {tk : ℕ → E} (hm : MemL rd (bufL b0 (aggSizes m) (aggConts m cf cc cs h tk)))
-    (hdst : ReadsAt rd dst (aggOut cs h).toWords) (hkid : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc c cs[c]) :
-    AggMem rd m b0 cpi cf cc dst cs h tk := by
-  have M : ∀ {b : ℕ} {xs : List E}, (b, xs) ∈ bufL b0 (aggSizes m) (aggConts m cf cc cs h tk) →
-      ReadsAt rd (gen ^ b) xs := fun hq => reads_of_memL' hm hq
-  have e : bufL b0 (aggSizes m) (aggConts m cf cc cs h tk) =
-      [(b0, h.lambdaGrindNonce :: h.sumcheckMessages.flatMap (fun g => [g.1, g.2])),
-        (axLf b0, (List.range m).map (fun c => cf * gen ^ (24 * c))),
-        (axLc m b0, (List.range m).map (fun c => cc * gen ^ (24 * c))),
-        (axAbs m b0, (List.range (m + 1)).flatMap (absRow m (cwOf cs) tk)),
-        (axCh m b0, (List.range (m + 1)).flatMap (fun c => [lamA cs h ^ (2 * c), bcClaimAt cs h c])),
-        (axPt m b0, (aggRun cs h).1.1), (axPt1 m b0, (aggRun cs h).1.1.map (1 + ·)),
-        (axW m b0, (List.range (m + 1)).map (bcWeightAt cs h))] := rfl
-  rw [e] at M
+/-- **`AggMem` off a memory holding `aggregate_claims`' buffers, its two runs, its absorbing loop's last
+run and the claim at `dst`.** -/
+theorem aggMem_of_memL {rd : Reader} {m fp p0 : ℕ} {cf cc dst : E} {cs : List ChildClaims}
+    {h : BatchingHints}
+    (hm : MemL rd (bufL (fp + fs fn_idx% «aggregate_claims») (aggSizes m) (aggConts fs cert m fp p0 cf cc cs h)))
+    (h0 : ReadsAt rd (gen ^ aggQ0 cert fp) (cellsList (aggRow cs 0).state))
+    (hN : ReadsAt rd (gen ^ aggQN cert fp) (cellsList (aggN cs h.lambdaGrindNonce)))
+    (hl : ReadsAt rd (gen ^ rowRun fs cert (aggQ0 cert fp) p0 m) (cellsList (aggRow cs m).state))
+    (hdst : ReadsAt rd dst (aggOut cs h).toWords) :
+    AggMem rd m (fp + fs fn_idx% «aggregate_claims») dst cs h
+      (fun c => gen ^ rowRun fs cert (aggQ0 cert fp) p0 c) (gen ^ aggQN cert fp) := by
+  have M : ∀ {b : ℕ} {xs : List E}, (b, xs) ∈ bufL (fp + fs fn_idx% «aggregate_claims») (aggSizes m)
+      (aggConts fs cert m fp p0 cf cc cs h) → ReadsAt rd (gen ^ b) xs := fun hq => reads_of_memL hm hq
+  rw [aggBufL] at M
   have m0 := @List.mem_cons_self
   have mc := @List.mem_cons_of_mem
-  exact ⟨M (m0 ..), fun c hc => loadAt_map' (M (mc _ (m0 ..))) c hc,
-    fun c hc => loadAt_map' (M (mc _ (mc _ (m0 ..)))) c hc,
-    fun c hc => readsAt_rows' (absRow_length m (cwOf cs) tk) (M (mc _ (mc _ (mc _ (m0 ..))))) c (by omega),
-    fun c hc => readsAt_rows' (f := fun c => [lamA cs h ^ (2 * c), bcClaimAt cs h c]) (fun _ => rfl)
-      (M (mc _ (mc _ (mc _ (mc _ (m0 ..)))))) c (by omega),
+  have hrow : ∀ c ≤ m, ReadsAt rd (gen ^ axAbs m (fp + fs fn_idx% «aggregate_claims») * gen ^ (9 * c))
+      (rowWords (rowRun fs cert (aggQ0 cert fp) p0 c) (aggRow cs c)) := fun c hc =>
+    readsAt_rows (f := fun c => rowWords (rowRun fs cert (aggQ0 cert fp) p0 c) (aggRow cs c))
+      (fun _ => by simp [rowWords, rateOf]) (M (mc _ (mc _ (mc _ (m0 ..))))) c (by omega)
+  refine ⟨M (m0 ..), fun c hc => ?_, by simpa [rowRun] using h0, hl, hN, fun c hc => ?_,
     M (mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..)))))), M (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..))))))),
-    fun c hc => loadAt_map' (M (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..))))))))) c (by omega),
-    hdst, hkid⟩
+    fun c hc => loadAt_map (M (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..))))))))) c (by omega), hdst⟩
+  · have r := hrow c hc
+    simp only [rowWords] at r
+    rw [gen_pow_eq_ofK (rowRun _ _ _ _ _)]
+    exact ⟨(r 0 (by simp)), readsAt_tail r⟩
+  · exact readsAt_rows (f := fun c => [lamA cs h ^ (2 * c), bcClaimAt cs h c]) (fun _ => rfl)
+      (M (mc _ (mc _ (mc _ (mc _ (m0 ..)))))) c (by omega)
 
-/-! ## The callees -/
+theorem limb0_genPow (b k : ℕ) : (gen ^ b).limb 0 * addressOfIndex k = addressOfIndex (b + k) := by
+  rw [gen_pow_eq_ofK, Main.addr_ofK]
 
-/-- `aggregate_claims`' callees, which place nothing. -/
-def aggPureSet : List FnId := [fn_idx% «aggregate_claims_loop0», fn_idx% «aggregate_claims_loop1»,
-    fn_idx% «aggregate_claims_loop2», fn_idx% «batch_sumcheck__L23»]
+/-- A layout within another: its memory and its region. -/
+theorem memL_sub {rd : Reader} {L L' : Layout} (h : MemL rd L') (hs : ∀ q ∈ L, q ∈ L') : MemL rd L :=
+  fun q hq => h q (hs q hq)
+
+theorem regionL_sub {L L' : Layout} (hs : ∀ q ∈ L, q ∈ L') {i : ℕ} (h : RegionL L i) : RegionL L' i := by
+  obtain ⟨q, hq, h1, h2⟩ := h
+  exact ⟨q, hs q hq, h1, h2⟩
+
+/-! ## The callees, placed -/
+
+/-- `aggregate_claims`' callees that place nothing. -/
+def aggPureSet : List FnId := [fn_idx% «aggregate_claims_loop1», fn_idx% «aggregate_claims_loop2»]
 
 /-- Every member's body places nothing and calls members only. -/
 noncomputable def aggPureOk : Bool :=
@@ -151,6 +197,153 @@ theorem aggPure : coreProgram.PureIn aggPureSet := by
   have h := List.all_eq_true.mp aggPure_ok g hg
   rw [hf] at h
   exact h
+
+/-- A loop's static bound at `g^m`, `1 ≤ m`. -/
+theorem loopTotal {SK : FnId → ℕ} {g : FnId} (hT : TotalLeOn coreProgram fs g LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK g + fs g)) {m : ℕ} (hm1 : 1 ≤ m) (hm : m < 2 ^ 64 - 1)
+    (rest rets : List E) : ∀ (rd : Reader) (t : Tree), t.name = g →
+      t.Valid coreProgram rd ((1 : E) :: gen ^ m :: rest) rets → t.BufsOk coreProgram →
+      t.total fs ≤ m * iterK fs SK g + fs g := fun rd t hn hv hb => by
+  have := hT rd t _ rets hn (loopPre_gen (by omega) hm rest) hv hb
+  simp only [List.getD_cons_succ, List.getD_cons_zero] at this
+  rwa [logG_gen_pow hm] at this
+
+/-- A child's claims from the caller's words: their points and values at `cf·g^(24c)`, `cc·g^(24c)`. -/
+theorem kid_claims {rd : Reader} {cs : List ChildClaims} {cpi cf cc : E}
+    (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc c cs[c]) (c : ℕ) (hc : c < cs.length) :
+    ReadsAt rd (cf * gen ^ (24 * c)) (cs[c].freshClaim.bytecodePoint ++ [cs[c].freshClaim.bytecodeValue]) ∧
+    ReadsAt rd (cc * gen ^ (24 * c)) (cs[c].carriedClaim.bytecodePoint ++ [cs[c].carriedClaim.bytecodeValue]) ∧
+    cs[c].freshClaim.bytecodePoint.length = 23 ∧ cs[c].carriedClaim.bytecodePoint.length = 23 :=
+  ⟨(hcw c hc).2.2.2.2.1, (hcw c hc).2.2.2.2.2, (hcw c hc).1, (hcw c hc).2.1⟩
+
+/-- The words `aggregate_claims_loop1` reads, the buffers from `b0`. -/
+def l1Lin (m b0 : ℕ) (cf cc : E) (cs : List ChildClaims) (h : BatchingHints) (Lc : Layout) : Layout :=
+  (axCh m b0, chainWords m cs h) :: (axLf b0, ptrTab m cf) :: (axLc m b0, ptrTab m cc) :: Lc
+
+/-- **`aggregate_claims_loop1`, placed**: it places nothing. -/
+theorem l26_completeAtDem {SK : FnId → ℕ} (κ : ℕ) (h26 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop1» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop1» + fs fn_idx% «aggregate_claims_loop1»))
+    {m : ℕ} (hm1 : 1 ≤ m) (hm : m < 2 ^ 64 - 1) {cs : List ChildClaims} (hcl : cs.length = m) (h : BatchingHints)
+    {cpi cf cc : E} {Lc : Layout} (hcw : ∀ rd, MemL rd Lc → ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc c cs[c])
+    (b0 : ℕ) :
+    CompleteAtDem fs cert κ fn_idx% «aggregate_claims_loop1» (fun _ => l1Lin m b0 cf cc cs h Lc)
+      [1, gen ^ m, gen ^ axCh m b0, gen ^ axLf b0, gen ^ axLc m b0, lamA cs h * lamA cs h, lamA cs h]
+      (fun _ rets Lout Ldem => Returns [] rets Lout ∧ Ldem = []) (fun _ _ => True)
+      (m * iterK fs SK fn_idx% «aggregate_claims_loop1» + fs fn_idx% «aggregate_claims_loop1») := by
+  refine CompleteAtDem.ofFBT (Out := fun _ => Returns []) fun fp => ?_
+  refine (completeAt_of_rel_pureBat aggPure (by simp [aggPureSet]) (fun rd hL => ?_) κ
+    (loopTotal h26 hm1 hm _ _)).toDTB fp
+  have hC := reads_of_memL hL (List.mem_cons_self ..)
+  have hF := reads_of_memL hL (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+  have hR := reads_of_memL hL (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+  have K := kid_claims (hcw rd (memL_sub hL fun q hq => by simp [l1Lin, hq]))
+  refine l26_complete (pf := fun c => cf * gen ^ (24 * c)) (pc := fun c => cc * gen ^ (24 * c))
+    (fv := fun c => (cs.map fun cc => cc.freshClaim.bytecodeValue).getD c 0)
+    (cv := fun c => (cs.map fun cc => cc.carriedClaim.bytecodeValue).getD c 0)
+    (P := fun c => lamA cs h ^ (2 * c)) (A := bcClaimAt cs h) (by omega) (loadAt_map hF) (loadAt_map hR)
+    (fun c hc => ?_) (fun c hc => ?_)
+    (fun c hc => readsAt_rows (w := 2) (f := fun c => [lamA cs h ^ (2 * c), bcClaimAt cs h c]) (fun _ => rfl) hC c
+      (by omega))
+    (fun c _ => by rw [show 2 * (c + 1) = 2 * c + 2 by ring, pow_add, pow_two])
+    (fun c hc => by rw [bcClaimAt_succ (by omega), getD_map0 _ (by omega), getD_map0 _ (by omega)])
+  · obtain ⟨hf, -, hl, -⟩ := K c (by omega)
+    have := readsAt_load hf (k := 23) (by simp [hl])
+    rwa [List.getD_append_right _ _ _ _ (by rw [hl]), hl, Nat.sub_self, List.getD_cons_zero,
+      ← getD_map0 (fun cc : ChildClaims => cc.freshClaim.bytecodeValue) (by omega)] at this
+  · obtain ⟨-, hf, -, hl⟩ := K c (by omega)
+    have := readsAt_load hf (k := 23) (by simp [hl])
+    rwa [List.getD_append_right _ _ _ _ (by rw [hl]), hl, Nat.sub_self, List.getD_cons_zero,
+      ← getD_map0 (fun cc : ChildClaims => cc.carriedClaim.bytecodeValue) (by omega)] at this
+
+/-- The words `aggregate_claims_loop2` reads, the buffers from `b0`. -/
+def l2Lin (m b0 : ℕ) (cf cc : E) (cs : List ChildClaims) (h : BatchingHints) (Lc : Layout) : Layout :=
+  (axPt1 m b0, (aggRun cs h).1.1.map (1 + ·)) :: (axCh m b0, chainWords m cs h) ::
+    (axW m b0, (List.range (m + 1)).map (bcWeightAt cs h)) :: (axLf b0, ptrTab m cf) :: (axLc m b0, ptrTab m cc) :: Lc
+
+/-- **`aggregate_claims_loop2`, placed**: it places nothing. -/
+theorem l27_completeAtDem {SK : FnId → ℕ} (κ : ℕ) (h27 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop2» LoopPre
+      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs fn_idx% «aggregate_claims_loop2»))
+    {m : ℕ} (hm1 : 1 ≤ m) (hm : m < 2 ^ 64 - 1) {cs : List ChildClaims} (hcl : cs.length = m) {h : BatchingHints}
+    (hrl : h.sumcheckMessages.length = 23)
+    {cpi cf cc : E} {Lc : Layout} (hcw : ∀ rd, MemL rd Lc → ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cf cc c cs[c])
+    (b0 : ℕ) :
+    CompleteAtDem fs cert κ fn_idx% «aggregate_claims_loop2» (fun _ => l2Lin m b0 cf cc cs h Lc)
+      [1, gen ^ m, gen ^ axLf b0, gen ^ axLc m b0, gen ^ axPt1 m b0, gen ^ axCh m b0, gen ^ axW m b0, lamA cs h]
+      (fun _ rets Lout Ldem => Returns [] rets Lout ∧ Ldem = []) (fun _ _ => True)
+      (m * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs fn_idx% «aggregate_claims_loop2») := by
+  refine CompleteAtDem.ofFBT (Out := fun _ => Returns []) fun fp => ?_
+  refine (completeAt_of_rel_pureBat aggPure (by simp [aggPureSet]) (fun rd hL => ?_) κ
+    (loopTotal h27 hm1 hm _ _)).toDTB fp
+  have m0 := @List.mem_cons_self
+  have mc := @List.mem_cons_of_mem
+  have hP1 := reads_of_memL hL (m0 ..)
+  have hC := reads_of_memL hL (mc _ (m0 ..))
+  have hW := reads_of_memL hL (mc _ (mc _ (m0 ..)))
+  have hF := reads_of_memL hL (mc _ (mc _ (mc _ (m0 ..))))
+  have hR := reads_of_memL hL (mc _ (mc _ (mc _ (mc _ (m0 ..)))))
+  have K := kid_claims (hcw rd (memL_sub hL fun q hq => by simp [l2Lin, hq]))
+  have hrs : (aggRun cs h).1.1.length = 23 := by rw [aggRun, bsRun_len, hrl]
+  refine l27_complete (pf := fun c => cf * gen ^ (24 * c)) (pc := fun c => cc * gen ^ (24 * c))
+    (fp := fun c => (cs.map fun cc => cc.freshClaim.bytecodePoint).getD c [])
+    (cp := fun c => (cs.map fun cc => cc.carriedClaim.bytecodePoint).getD c [])
+    (P := fun c => lamA cs h ^ (2 * c)) (W := bcWeightAt cs h) (by omega) hP1 (by simp [hrs])
+    (loadAt_map hF) (loadAt_map hR) (fun c hc => ?_) (fun c hc => ?_)
+    (fun c hc => readsAt_load (readsAt_rows (f := fun c => [lamA cs h ^ (2 * c), bcClaimAt cs h c]) (fun _ => rfl)
+      hC c (by omega)) (k := 0) (by simp)) (fun c hc => loadAt_map hW c (by omega)) (fun c hc => ?_)
+  · obtain ⟨hf, -, hl, -⟩ := K c (by omega)
+    rw [getD_mapL _ (by omega)]
+    exact ⟨hl, readsAt_prefix hf⟩
+  · obtain ⟨-, hf, -, hl⟩ := K c (by omega)
+    rw [getD_mapL _ (by omega)]
+    exact ⟨hl, readsAt_prefix hf⟩
+  · obtain ⟨-, -, hfl, hcl'⟩ := K c (by omega)
+    rw [bcWeightAt_succ (by omega), getD_mapL _ (by omega), getD_mapL _ (by omega),
+      eqProd_eq (by rw [hfl, hrs]) (List.ne_nil_of_length_pos (by rw [hfl]; omega)),
+      eqProd_eq (by rw [hcl', hrs]) (List.ne_nil_of_length_pos (by rw [hcl']; omega))]
+
+/-- The words `batch_sumcheck__L23` reads: the nonce's permutation's run at `qN`, the rounds after the
+nonce from `b0 + 1`, the point at `pt`. -/
+def bsLin (qN b0 pt : ℕ) (cs : List ChildClaims) (h : BatchingHints) : Layout :=
+  [(qN, cellsList (aggN cs h.lambdaGrindNonce)), (b0 + 1, h.sumcheckMessages.flatMap fun g => [g.1, g.2]),
+    (pt, (aggRun cs h).1.1)]
+
+/-- `batch_sumcheck__L23`'s body: a straight leaf returning the address of its one frame run. -/
+theorem bs_runLeaf : B1.RunLeafOk fn_idx% «batch_sumcheck__L23» [(0, 13), (1, 46), (3, 23)] 613 593 614 0 13 :=
+  runLeafOk_of (coreProgram_find?_at (j := idx% «batch_sumcheck__L23») rfl) (by decide +kernel)
+
+/-- **`batch_sumcheck__L23`, placed**: from the nonce's permutation's run, returning its own run of its
+last state and `bsRun`'s claim. -/
+theorem bs_completeAtDem {SB : FnId → ℕ} (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ)
+    (hbs : fs fn_idx% «batch_sumcheck__L23» ≤ SB fn_idx% «batch_sumcheck__L23») {m : ℕ}
+    {cs : List ChildClaims} (hcl : cs.length = m) {h : BatchingHints} (hrl : h.sumcheckMessages.length = 23)
+    (qN b0 pt : ℕ) (tabs : E) :
+    CompleteAtDem fs cert κ fn_idx% «batch_sumcheck__L23» (fun _ => bsLin qN b0 pt cs h)
+      [gen ^ qN, gen ^ b0 * gen, bcClaimAt cs h m, gen ^ pt, tabs]
+      (fun _ rets Lout Ldem => RunOut (aggRun cs h).2.state [] [(aggRun cs h).1.2] rets Lout ∧ Ldem = [])
+      (fun _ _ => True) (SB fn_idx% «batch_sumcheck__L23») := by
+  refine CompleteAtDem.ofFBT (Out := fun _ => RunOut (aggRun cs h).2.state [] [(aggRun cs h).1.2]) fun fp => ?_
+  have hg : gen ^ b0 * gen = gen ^ (b0 + 1) := (pow_succ gen b0).symm
+  refine (completeAtDTB_of_runLeafOk bs_runLeaf κ hbs (fun q hq t ht => ?_) hrf fun fp' => ?_) fp
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl
+    · exact ⟨qN + t, by simp only [List.getD_cons_zero]; rw [limb0_genPow],
+        ⟨_, List.mem_cons_self .., by simp, by simp [cellsList]; omega⟩⟩
+    · refine ⟨b0 + 1 + t, by simp only [List.getD_cons_succ, List.getD_cons_zero]; rw [hg, limb0_genPow], _,
+        List.mem_cons_of_mem _ (List.mem_cons_self ..), by simp, ?_⟩
+      simp [List.length_flatMap, hrl]; omega
+    · have hrs : (aggRun cs h).1.1.length = 23 := by rw [aggRun, bsRun_len, hrl]
+      exact ⟨pt + t, by simp only [List.getD_cons_succ, List.getD_cons_zero]; rw [limb0_genPow],
+        ⟨_, List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)), Nat.le_add_right _ _,
+          by dsimp only; rw [hrs]; omega⟩⟩
+  · refine ⟨[ofK (addressOfIndex (fp' + cert _ (.n 593))), (aggRun cs h).1.2], cellsList (aggRun cs h).2.state,
+      ⟨_, rfl, rfl⟩, by simp [cellsList], rfl, fun rd _ hL => ?_⟩
+    have hN := reads_of_memL hL (List.mem_cons_of_mem _ (List.mem_cons_self ..))
+    have hM := reads_of_memL hL (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)))
+    have hP := reads_of_memL hL (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
+      (List.mem_cons_self ..))))
+    have hT := reads_of_memL hL (List.mem_cons_self ..)
+    rw [← gen_pow_eq_ofK, bcClaimAt_last hcl, hg]
+    exact bs_complete hrl (ptrAt_of_reads hN) hM hP (stateAt_of_readsCells hT)
 
 /-! ## The path -/
 
@@ -167,11 +360,40 @@ theorem agg_shape : (fn% «aggregate_claims»).body = aggP ++ [.ret []] := by
 
 theorem aggP_straight : aggP.all Stmt.straight = true := by decide +kernel
 
+theorem aggP_flat : aggP.all Core.Stmt.flat = true := by decide +kernel
+
+theorem aggP_noLoadIte : aggP.all B1.noLoadIte = true := by decide +kernel
+
 theorem aggP_allocs : aggP.filterMap Stmt.allocSz = [(pv 0, .inl 47), (pv 2, .inr (prm 0)), (pv 3, .inr (prm 0)),
     (pv 5, .inr (pv 4)), (pv 26, .inr (pv 25)), (pv 31, .inl 23), (pv 35, .inl 23), (pv 37, .inr (pv 36))] := by
   decide +kernel
 
-theorem aggP_addrs : aggP.filterMap Stmt.addrS = [] := by decide +kernel
+/-- A run of thirteen values from `a`. -/
+def run13 (a : ℕ) : List V := .n a :: (List.range 12).map fun k => .n (a + 1 + k)
+
+/-- The seed's and the nonce's permutation's runs. -/
+theorem run13_get (a k : ℕ) (hk : k < (run13 a).length) : (run13 a)[k] = .n (a + k) := by
+  rcases k with _ | k
+  · rfl
+  · simp only [run13, List.getElem_cons_succ, List.getElem_map, List.getElem_range]
+    congr 1
+    omega
+
+theorem aggP_addrs : aggP.filterMap Stmt.addrS = [(pv 42, .n 17), (pv 11, .n 88)] := by decide +kernel
+
+theorem agg_run17 : Atom.frameAddr (pv 42) (run13 17) ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims»).body := by
+  decide +kernel
+
+theorem agg_run88 : Atom.frameAddr (pv 11) (run13 88) ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims»).body := by
+  decide +kernel
+
+theorem aggP_run17 : aggP[28]? = some (.atom (.frameAddr (pv 42) (run13 17))) := by kernel_rfl
+
+theorem aggP_run88 : aggP[136]? = some (.atom (.frameAddr (pv 11) (run13 88))) := by kernel_rfl
+
+theorem aggQ0_eq (cert : FnId → V → ℕ) (fp : ℕ) : aggQ0 cert fp = fp + cert fn_idx% «aggregate_claims» (.n 17) := rfl
+
+theorem aggQN_eq (cert : FnId → V → ℕ) (fp : ℕ) : aggQN cert fp = fp + cert fn_idx% «aggregate_claims» (.n 88) := rfl
 
 theorem aggP_calls : aggP.filterMap Stmt.callS =
     [(some (pv 6), fn_idx% «aggregate_claims_loop0», [pv 7, prm 0, pv 5, prm 2, pv 2, prm 3, pv 3, prm 1], []),
@@ -180,13 +402,13 @@ theorem aggP_calls : aggP.filterMap Stmt.callS =
       (some (pv 38), fn_idx% «aggregate_claims_loop2», [pv 39, prm 0, pv 2, pv 3, pv 35, pv 26, pv 37, pv 9], [])] := by
   decide +kernel
 
-/-- The loads `aggregate_claims` may make: the first and last absorbing rows, the nonce, the
-grind's table reads, the first and last records, the point and the point plus one, the first and
-last weights, the claim at `defer_stmt`. -/
+/-- The loads `aggregate_claims` may make: the first and last absorbing rows, the last row's run's
+capacity, the nonce, the grind's table reads, the first and last records, the point and the point plus
+one, the first and last weights, the claim at `defer_stmt`. -/
 noncomputable def aggLoadPtrs : List (V × ℕ × ℕ) :=
-  [(pv 5, 0, 9), (pv 8, 0, 9), (pv 0, 0, 1), (pv 18, 0, 1), (pv 19, 0, 1), (pv 20, 0, 1), (pv 21, 0, 1),
-    (pv 22, 0, 1), (pv 23, 0, 1), (pv 26, 0, 2), (pv 29, 1, 2), (pv 31, 0, 23), (pv 35, 0, 23), (pv 37, 0, 1),
-    (pv 40, 0, 1), (prm 4, 0, 24)]
+  [(pv 5, 0, 9), (pv 8, 0, 9), (pv 43, 8, 13), (pv 0, 0, 1), (pv 18, 0, 1), (pv 19, 0, 1), (pv 20, 0, 1),
+    (pv 21, 0, 1), (pv 22, 0, 1), (pv 23, 0, 1), (pv 26, 0, 2), (pv 29, 1, 2), (pv 31, 0, 23), (pv 35, 0, 23),
+    (pv 37, 0, 1), (pv 40, 0, 1), (prm 4, 0, 24)]
 
 /-- A load's pointer and offset are among `aggLoadPtrs`' (pointer, first offset, bound). -/
 noncomputable def aggLoadOk (q : V × ℕ) : Bool :=
@@ -197,18 +419,30 @@ theorem aggP_loads : (aggP.filterMap Stmt.loadS).all aggLoadOk = true := by deci
 theorem agg_loop : coreProgram.loop fn_idx% «aggregate_claims» = false := by
   rw [Program.loop_of_find? find_aggregate_claims]; decide +kernel
 
+theorem dispOk_straight (σ : Val) {s : Stmt} (h : Stmt.straight s = true) : DispOk σ s := by
+  cases s <;> trivial
+
+theorem callSF_straight (σ : Val) : ∀ {pre : List Stmt}, pre.all Stmt.straight = true →
+    pre.filterMap (Stmt.callSF σ) = pre.filterMap Main.Stmt.callS
+  | [], _ => rfl
+  | s :: pre, h => by
+    simp only [List.all_cons, Bool.and_eq_true] at h
+    rw [List.filterMap_cons, List.filterMap_cons, callSF_straight σ h.2]
+    have h1 := h.1
+    cases s <;> first | rfl | simp [Stmt.straight] at h1
+
 /-! ## The node -/
 
 /-- `aggregate_claims`' callees' bounds, in call order. -/
 def aggBs (fs SB SK : FnId → ℕ) (m : ℕ) : List ℕ :=
-  [m * iterK fs SK fn_idx% «aggregate_claims_loop0» + fs fn_idx% «aggregate_claims_loop0»,
+  [m * fs fn_idx% «aggregate_claims_loop0» + fs (tailKey fn_idx% «aggregate_claims_loop0»),
     m * iterK fs SK fn_idx% «aggregate_claims_loop1» + fs fn_idx% «aggregate_claims_loop1»,
     SB fn_idx% «batch_sumcheck__L23»,
     m * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs fn_idx% «aggregate_claims_loop2»]
 
 /-- `aggregate_claims`' callees' words. -/
 def aggKB (fs SB SK : FnId → ℕ) (m : ℕ) : ℕ :=
-  (m * iterK fs SK fn_idx% «aggregate_claims_loop0» + fs fn_idx% «aggregate_claims_loop0») +
+  (m * fs fn_idx% «aggregate_claims_loop0» + fs (tailKey fn_idx% «aggregate_claims_loop0»)) +
     ((m * iterK fs SK fn_idx% «aggregate_claims_loop1» + fs fn_idx% «aggregate_claims_loop1») +
     (SB fn_idx% «batch_sumcheck__L23» +
     ((m * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs fn_idx% «aggregate_claims_loop2») + 0)))
@@ -222,111 +456,21 @@ the top window's `7` bits. -/
 def AggWins (σ : Val) : Prop :=
   (∀ i < 5, σ (pv (12 + i)) = gen ^ (gcV 2 (σ (pv 10)) (5 - i) % 2 ^ 11)) ∧ σ (pv 17) = gen ^ gcV 2 (σ (pv 10)) 0
 
-/-! ## The batching's sponge at the last row -/
-
-/-- A block of four scalars absorbed into a sponge with four waiting permutes it, the block waiting. -/
-theorem absorb_block {s : Fs} (hs : s.pend.length = 4) (a b c d : E) (t : ℕ) :
-    s.absorbAll [a, b, c, d] t = ⟨s.perm, [a, b, c, d].map (·, t)⟩ := by
-  have h1 : s.absorb a t = ⟨s.perm, [(a, t)]⟩ := by simp [Fs.absorb, hs, rateScalars]
-  rw [Fs.absorbAll_cons, h1, absorbAll_short _ _ t (by simp)]
-  rfl
-
-/-- **Whole blocks absorbed** into a sponge with four waiting: the last block waits. -/
-theorem absorb_blocks (t : ℕ) : ∀ (k : ℕ) {s : Fs} {xs : List E}, s.pend.length = 4 →
-    xs.length = 4 * (k + 1) → (s.absorbAll xs t).pend = (xs.drop (4 * k)).map (·, t)
-  | k, s, xs, hs, hl => by
-    rcases xs with _ | ⟨a, _ | ⟨b, _ | ⟨c, _ | ⟨d, rest⟩⟩⟩⟩
-    all_goals try (simp at hl; done)
-    all_goals try (simp at hl; omega)
-    rw [show s.absorbAll (a :: b :: c :: d :: rest) t = (s.absorbAll [a, b, c, d] t).absorbAll rest t from rfl,
-      absorb_block hs]
-    cases k with
-    | zero =>
-      obtain rfl : rest = [] := by simpa using hl
-      rfl
-    | succ k =>
-      rw [absorb_blocks t k (by simp) (by simp at hl; omega)]
-      simp only [show 4 * (k + 1) = 4 * k + 4 by ring, List.drop_succ_cons]
-
-/-- **The batching's sponge waits on the last child's last two carried words and two zeros**, its rate the last
-absorbing row's. -/
-theorem aggAbs_rate {cs : List ChildClaims} {m : ℕ} (hm : 0 < m) (hcl : cs.length = m)
-    (hlen : ∀ c ∈ cs, c.freshClaim.bytecodePoint.length = 23 ∧ c.carriedClaim.bytecodePoint.length = 23) :
-    (aggAbs cs).pend.length = 4 ∧ rateOf (aggAbs cs).pend = absRate m (cwOf cs) m := by
-  obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-  have hcells : cs.flatMap Batch.childCells = cs.flatMap fun c => c.toWords ++ [0, 0] :=
-    List.flatMap_congr fun c hc => childCells_eq c (hlen c hc).1 (hlen c hc).2
-  have hw : ∀ c ∈ cs, (c.toWords ++ [(0 : E), 0]).length = 52 := fun c hc => by
-    simp [ChildClaims.toWords, digestCells, BytecodeClaim.toWords, (hlen c hc).1, (hlen c hc).2]
-  have hL : (cs.flatMap fun c => c.toWords ++ [(0 : E), 0]).length = 4 * (13 * (k + 1) - 1 + 1) := by
-    rw [List.length_flatMap, List.map_congr_left hw]
-    simp [hcl]; omega
-  have hp : (aggAbs cs).pend = ((cs.flatMap fun c => c.toWords ++ [(0 : E), 0]).drop
-      (4 * (13 * (k + 1) - 1))).map (·, dsObserve) := by
-    rw [aggAbs, Batch.cellsBeforeChallenge, Fs.absorbAll, List.foldl_append, ← Fs.absorbAll, ← Fs.absorbAll,
-      hcl, absorb_head, hcells]
-    exact absorb_blocks _ _ rfl hL
-  obtain ⟨cs', c, rfl⟩ : ∃ cs' c, cs = cs' ++ [c] := ⟨cs.dropLast, cs.getLast (by
-    intro h; simp [h] at hcl), (List.dropLast_append_getLast _).symm⟩
-  have hk : cs'.length = k := by simpa using hcl
-  have hc := hlen c (by simp)
-  have hl' : (cs'.flatMap fun c => c.toWords ++ [(0 : E), 0]).length = 52 * k := by
-    rw [List.length_flatMap, List.map_congr_left fun c' hc' => hw c' (by simp [hc'])]
-    simp [hk, mul_comm]
-  have hC : c.carriedClaim.toWords.length = 24 := by simp [BytecodeClaim.toWords, hc.2]
-  have hAB : (digestCells c.publicInput ++ c.freshClaim.toWords).length = 26 := by
-    simp [digestCells, BytecodeClaim.toWords, hc.1]
-  have hd : ((cs' ++ [c]).flatMap fun c => c.toWords ++ [(0 : E), 0]).drop (4 * (13 * (k + 1) - 1)) =
-      [c.carriedClaim.toWords.getD 22 0, c.carriedClaim.toWords.getD 23 0, 0, 0] := by
-    rw [List.flatMap_append, List.drop_append, List.drop_eq_nil_of_le (by rw [hl']; omega),
-      List.nil_append, hl', show 4 * (13 * (k + 1) - 1) - 52 * k = 48 by omega]
-    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, ChildClaims.toWords, List.append_assoc]
-    rw [← List.append_assoc (digestCells _), List.drop_append, List.drop_eq_nil_of_le (by rw [hAB]; omega),
-      List.nil_append, hAB, show 48 - 26 = 22 from rfl, List.drop_append_of_le_length (by omega),
-      List.drop_eq_getElem_cons (by omega), List.drop_eq_getElem_cons (by omega), List.drop_eq_nil_of_le (by omega),
-      List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
-    rfl
-  rw [hp, hd]
-  refine ⟨rfl, ?_⟩
-  rw [rateOf_four _ _ rfl]
-  simp [absRate, cwOf, hk, dsObserve]
-
-/-- **The words of `aggregate_claims`' last row's and nonce's permutations** (pinned): the rate cells, challenge
-and second cell of the batching's sponge `aggAbs cs`, the challenge and proof of work's cell of the nonce's. -/
-def AggK (cs : List ChildClaims) (σ : Val) : Prop :=
-  [σ (pv 42), σ (pv 43), σ (pv 44), σ (pv 45), σ (pv 46), σ (pv 47), σ (pv 48), σ (pv 49)] =
-      rateOf (aggAbs cs).pend ∧
-    σ (pv 50) = challengeOf (aggAbs cs).perm ∧ σ (pv 51) = powCell (aggAbs cs).perm ∧
-    σ (pv 9) = challengeOf (aggN cs (σ (pv 41))) ∧ σ (pv 10) = powCell (aggN cs (σ (pv 41)))
-
 /-- What the honest node's valuation holds: the children's count, the hinted value, the grind's
-windows, its permutations' words (`AggK`). -/
-def AggQ (m : ℕ) (cs : List ChildClaims) (h : BatchingHints) (σ : Val) : Prop :=
-  σ (prm 0) = gen ^ m ∧ σ (pv 1) = h.finalBytecodeValue ∧ AggWins σ ∧ AggK cs σ
+windows. -/
+def AggQ (m : ℕ) (h : BatchingHints) (σ : Val) : Prop :=
+  σ (prm 0) = gen ^ m ∧ σ (pv 1) = h.finalBytecodeValue ∧ AggWins σ
 
 /-- `AggQ`, and a pointer at the batching's hints on the memory `rd`. -/
-def AggQR (m : ℕ) (cs : List ChildClaims) (h : BatchingHints) (rd : Reader) (σ : Val) : Prop :=
-  AggQ m cs h σ ∧ ReadsAt rd (σ (pv 0)) (h.lambdaGrindNonce :: h.sumcheckMessages.flatMap fun g => [g.1, g.2])
+def AggQR (m : ℕ) (h : BatchingHints) (rd : Reader) (σ : Val) : Prop :=
+  AggQ m h σ ∧ ReadsAt rd (σ (pv 0)) (msgsWords h)
 
 /-- No predicate on `aggregate_claims`' callees' trees. -/
 def aggTs : List (Tree → Prop) := [fun _ => True, fun _ => True, fun _ => True, fun _ => True]
 
 /-- **`aggregate_claims`' honest shape** on `m` children. -/
-def aggHonest (m : ℕ) (cs : List ChildClaims) (h : BatchingHints) : Tree → Prop :=
-  NodeHonest coreProgram fn_idx% «aggregate_claims» (AggQ m cs h)
-    (fun σ ↦ calls (retEvs (fn% «aggregate_claims») σ)) (fun _ ↦ aggSizes m) aggTs
-
-/-- A node of honest shape under a weaker predicate on its valuation. -/
-theorem nodeHonest_mono {P : Core.Program} {f : FnId} {Q Q' : Val → Prop} {cs : Val → List Call}
-    {bs : Val → List ℕ} {Ts : List (Tree → Prop)} {t : Tree} (h : NodeHonest P f Q cs bs Ts t)
-    (hq : ∀ σ, Q σ → Q' σ) : NodeHonest P f Q' cs bs Ts t := by
-  obtain ⟨σ, ks, e, hQ, hc, hl, hT⟩ := h
-  exact ⟨σ, ks, e, hq σ hQ, hc, hl, hT⟩
-
-/-- The honest shape on the memory `rd`, pointing at the batching's hints (`AggQR`). -/
-def aggHonestR (m : ℕ) (cs : List ChildClaims) (h : BatchingHints) (rd : Reader) : Tree → Prop :=
-  NodeHonest coreProgram fn_idx% «aggregate_claims» (AggQR m cs h rd)
-    (fun σ ↦ calls (retEvs (fn% «aggregate_claims») σ)) (fun _ ↦ aggSizes m) aggTs
+def aggHonest (m : ℕ) (h : BatchingHints) : Tree → Prop :=
+  NodeHonest coreProgram fn_idx% «aggregate_claims» (AggQ m h) (flatCalls aggP) (fun _ ↦ aggSizes m) aggTs
 
 /-! ## Exactness -/
 
@@ -368,8 +512,8 @@ theorem agg_callees_free : ∀ g ∈ Stmt.blockCallees (fn% «aggregate_claims»
   exact fun g hg => exactFreeG_of_callee (List.all_eq_true.mp hall g hg)
 
 /-- **A valid tree of `aggregate_claims`' honest shape is exact**, every node. -/
-theorem aggHonest_exact {m : ℕ} {cs : List ChildClaims} {h : BatchingHints} {rd : Reader} {t : Tree}
-    {args rets : List E} (ht : aggHonest m cs h t) (hv : t.Valid coreProgram rd args rets) :
+theorem aggHonest_exact {m : ℕ} {h : BatchingHints} {rd : Reader} {t : Tree}
+    {args rets : List E} (ht : aggHonest m h t) (hv : t.Valid coreProgram rd args rets) :
     t.Every (ExactAt coreProgram rd) := by
   obtain ⟨σ, ks, rfl, hQ, -⟩ := ht
   obtain ⟨fn, hf, -, es, vs, hw, -, hes, hk⟩ := hv
@@ -377,26 +521,45 @@ theorem aggHonest_exact {m : ℕ} {cs : List ChildClaims} {h : BatchingHints} {r
   subst hf
   rw [Tree.every_node]
   refine ⟨exactAt_of_walk find_aggregate_claims hw (exact_of_sites agg_pinned hw hes fun a ha _ =>
-    aggSites_exact hQ.2.2.1 a ha), ?_⟩
+    aggSites_exact hQ.2.2 a ha), ?_⟩
   refine Tree.EveryKids.mono (fun f σ h => h rd)
     (everyKids_of_everyIn (coreProgram_exactIn rd) ks σ (calls es) hk fun c hc => ?_)
   exact agg_callees_free c.f (walk_callees (σ := σ) _ (by rw [hw]; exact hc))
 
-/-- The callees at the buffers from `b0`, reading the words `Lk`. -/
-def aggKids (m b0 : ℕ) (cpi cf cc tabs : E) (cs : List ChildClaims) (h : BatchingHints) (Lk : Layout) :
-    List Kid :=
-  [⟨fn_idx% «aggregate_claims_loop0», true,
-      [1, gen ^ m, gen ^ axAbs m b0, cf, gen ^ axLf b0, cc, gen ^ axLc m b0, cpi], Lk, Returns []⟩,
-    ⟨fn_idx% «aggregate_claims_loop1», true,
-      [1, gen ^ m, gen ^ axCh m b0, gen ^ axLf b0, gen ^ axLc m b0, lamA cs h * lamA cs h, lamA cs h], Lk,
-      Returns []⟩,
-    ⟨fn_idx% «batch_sumcheck__L23», true, [0, gen ^ b0 * gen, bcClaimAt cs h m, gen ^ axPt m b0, tabs], Lk,
-      Returns [0, (aggRun cs h).1.2]⟩,
-    ⟨fn_idx% «aggregate_claims_loop2», true,
-      [1, gen ^ m, gen ^ axLf b0, gen ^ axLc m b0, gen ^ axPt1 m b0, gen ^ axCh m b0, gen ^ axW m b0, lamA cs h],
-      Lk, Returns []⟩]
+/-! ## Complete, placed -/
 
-theorem pin_val {σ : Val} {p : AggPins} (h : aggPinVs.map σ = p.vals) (i : ℕ) (hi : i < 52) :
+/-- `aggregate_claims`' frame runs, framed at `fp`: the seed's and the nonce's permutation's. -/
+def aggLfr (cert : FnId → V → ℕ) (fp : ℕ) (cs : List ChildClaims) (h : BatchingHints) : Layout :=
+  [(aggQ0 cert fp, cellsList (aggRow cs 0).state), (aggQN cert fp, cellsList (aggN cs h.lambdaGrindNonce))]
+
+/-- `aggregate_claims`' callees, framed at `fp`, the caller's words `Lc`. -/
+def aggKids (fs : FnId → ℕ) (cert : FnId → V → ℕ) (m fp : ℕ) (cpi cf cc tabs : E) (cs : List ChildClaims)
+    (h : BatchingHints) (Lc : Layout) : List KidDem :=
+  [⟨fn_idx% «aggregate_claims_loop0», true,
+      fun _ => [1, gen ^ m, gen ^ axAbs m (fp + fs fn_idx% «aggregate_claims»), cf,
+        gen ^ axLf (fp + fs fn_idx% «aggregate_claims»), cc, gen ^ axLc m (fp + fs fn_idx% «aggregate_claims»), cpi],
+      fun ps => l0Lin fs cert m (axAbs m (fp + fs fn_idx% «aggregate_claims»)) (axLf (fp + fs fn_idx% «aggregate_claims»))
+        (axLc m (fp + fs fn_idx% «aggregate_claims»)) (aggQ0 cert fp) cf cc cs Lc (ps.getLast?.getD 0),
+      fun ps rets Lout Ldem => rets = [] ∧ Ldem = [] ∧
+        Lout = [(rowRun fs cert (aggQ0 cert fp) (ps.getLast?.getD 0) m, cellsList (aggRow cs m).state)]⟩,
+    ⟨fn_idx% «aggregate_claims_loop1», true,
+      fun _ => [1, gen ^ m, gen ^ axCh m (fp + fs fn_idx% «aggregate_claims»), gen ^ axLf (fp + fs fn_idx% «aggregate_claims»),
+        gen ^ axLc m (fp + fs fn_idx% «aggregate_claims»), lamA cs h * lamA cs h, lamA cs h],
+      fun _ => l1Lin m (fp + fs fn_idx% «aggregate_claims») cf cc cs h Lc,
+      fun _ rets Lout Ldem => Returns [] rets Lout ∧ Ldem = []⟩,
+    ⟨fn_idx% «batch_sumcheck__L23», true,
+      fun _ => [gen ^ aggQN cert fp, gen ^ (fp + fs fn_idx% «aggregate_claims») * gen, bcClaimAt cs h m,
+        gen ^ axPt m (fp + fs fn_idx% «aggregate_claims»), tabs],
+      fun _ => bsLin (aggQN cert fp) (fp + fs fn_idx% «aggregate_claims») (axPt m (fp + fs fn_idx% «aggregate_claims»)) cs h,
+      fun _ rets Lout Ldem => RunOut (aggRun cs h).2.state [] [(aggRun cs h).1.2] rets Lout ∧ Ldem = []⟩,
+    ⟨fn_idx% «aggregate_claims_loop2», true,
+      fun _ => [1, gen ^ m, gen ^ axLf (fp + fs fn_idx% «aggregate_claims»), gen ^ axLc m (fp + fs fn_idx% «aggregate_claims»),
+        gen ^ axPt1 m (fp + fs fn_idx% «aggregate_claims»), gen ^ axCh m (fp + fs fn_idx% «aggregate_claims»),
+        gen ^ axW m (fp + fs fn_idx% «aggregate_claims»), lamA cs h],
+      fun _ => l2Lin m (fp + fs fn_idx% «aggregate_claims») cf cc cs h Lc,
+      fun _ rets Lout Ldem => Returns [] rets Lout ∧ Ldem = []⟩]
+
+theorem pin_val {σ : Val} {p : AggPins} (h : aggPinVs.map σ = p.vals) (i : ℕ) (hi : i < 44) :
     σ (pv i) = p.vals.getD i 0 := by
   have hl : i < aggPinVs.length := by simpa [aggPinVs] using hi
   rw [← h, List.getD_eq_getElem _ _ (by simpa using hl), List.getElem_map, pv, List.getD_eq_getElem _ _ hl]
@@ -407,67 +570,62 @@ theorem prm_val {σ : Val} {args : List E} (h : (fn% «aggregate_claims»).param
 
 theorem agg_params_length : (fn% «aggregate_claims»).params.length = 6 := by decide +kernel
 
-private theorem regionL_of_mem' {L : Layout} {b : ℕ} {xs : List E} (hq : (b, xs) ∈ L) {k : ℕ}
-    (hk : k < xs.length) : RegionL L (b + k) := ⟨(b, xs), hq, by simp, by simp; omega⟩
-
-/-- `aggregate_claims`' callees' predicates, `T0` its absorbing loop's, `T2` its sumcheck's. -/
-def aggTsW (T0 T2 : Tree → Prop) : List (Tree → Prop) := [T0, fun _ => True, T2, fun _ => True]
-
-private theorem kidsT_mono' : ∀ {cs : List Call} {Ts Ts' : List (Tree → Prop)} {ks : List Tree},
-    List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts' → KidsT cs Ts ks → KidsT cs Ts' ks
-  | _ :: _, _ :: _, _ :: _, _ :: _, .cons h hs, ⟨h1, h2⟩ => ⟨fun ht => h _ (h1 ht), kidsT_mono' hs h2⟩
-  | [], _, _, _, _, _ => trivial
-  | _ :: _, [], [], _, _, _ => trivial
-  | _ :: _, _ :: _, _ :: _, [], _, _ => trivial
-
-private theorem nodeHonest_monoTs {f : FnId} {Q Q' : Val → Prop} {cs : Val → List Call} {bs : Val → List ℕ}
-    {Ts Ts' : List (Tree → Prop)} {t : Tree} (h : NodeHonest coreProgram f Q cs bs Ts t)
-    (hT : List.Forall₂ (fun T T' => ∀ t, T t → T' t) Ts Ts') (hq : ∀ σ, Q σ → Q' σ) :
-    NodeHonest coreProgram f Q' cs bs Ts' t := by
-  obtain ⟨σ, ks, e, hQ, hc, hl, hk⟩ := h
-  exact ⟨σ, ks, e, hq σ hQ, hc, hT.length_eq ▸ hl, kidsT_mono' hT hk⟩
-
-/-- A node of honest shape whose absorbing loop and sumcheck satisfy predicates is one of `aggregate_claims`' honest
-shape. -/
-theorem aggHonest_of_W {m : ℕ} {cs : List ChildClaims} {h : BatchingHints} {Q : Val → Prop} {T0 T2 : Tree → Prop}
-    {t : Tree} (ht : NodeHonest coreProgram fn_idx% «aggregate_claims» Q
-      (fun σ ↦ calls (retEvs (fn% «aggregate_claims») σ)) (fun _ ↦ aggSizes m) (aggTsW T0 T2) t)
-    (hq : ∀ σ, Q σ → AggQ m cs h σ) : aggHonest m cs h t :=
-  nodeHonest_monoTs ht (.cons (fun _ _ => trivial) (.cons (fun _ h => h) (.cons (fun _ _ => trivial)
-    (.cons (fun _ h => h) .nil)))) hq
+/-- The frame runs fit `aggregate_claims`' frame, one value a cell. -/
+theorem aggLfr_fit (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (hri : RunsInj cert) (fp : ℕ) (cs : List ChildClaims)
+    (h : BatchingHints) :
+    Within (aggLfr cert fp cs h) fp (fs fn_idx% «aggregate_claims») ∧ DisjL (aggLfr cert fp cs h) := by
+  have f17 := hrf _ _ find_aggregate_claims (pv 42) (.n 17) ((List.range 12).map fun k => V.n (17 + 1 + k)) agg_run17
+  have f88 := hrf _ _ find_aggregate_claims (pv 11) (.n 88) ((List.range 12).map fun k => V.n (88 + 1 + k)) agg_run88
+  simp only [List.length_map, List.length_range] at f17 f88
+  have hl : ∀ S : KeccakState, (cellsList S).length = 13 := fun _ => rfl
+  refine ⟨fun q hq => ?_, ?_⟩
+  · simp only [aggLfr, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl
+    · refine ⟨by rw [aggQ0_eq]; omega, ?_⟩
+      rw [hl, aggQ0_eq]; omega
+    · refine ⟨by rw [aggQN_eq]; omega, ?_⟩
+      rw [hl, aggQN_eq]; omega
+  · simp only [aggLfr, DisjL, List.pairwise_cons, List.mem_cons, List.not_mem_nil, or_false, forall_eq,
+      List.Pairwise.nil, and_true, hl, aggQ0_eq, aggQN_eq, IsEmpty.forall_iff, implies_true]
+    have hj := hri _ _ find_aggregate_claims (pv 42) (.n 17) ((List.range 12).map fun k => V.n (17 + 1 + k)) (pv 11) (.n 88) ((List.range 12).map fun k => V.n (88 + 1 + k)) agg_run17 agg_run88
+    by_contra hc
+    rcases Nat.le_total (cert fn_idx% «aggregate_claims» (.n 17)) (cert fn_idx% «aggregate_claims» (.n 88)) with h1 | h1
+    · obtain ⟨k, hk, he⟩ : ∃ k < 13, cert fn_idx% «aggregate_claims» (.n 17) + k = cert fn_idx% «aggregate_claims» (.n 88) + 0 :=
+        ⟨cert fn_idx% «aggregate_claims» (.n 88) - cert fn_idx% «aggregate_claims» (.n 17), by omega, by omega⟩
+      have := hj k (by simpa using hk) 0 (by simp) he
+      have e := (run13_get 17 k (by simp [run13]; omega)).symm.trans (this.trans (run13_get 88 0 (by simp [run13])))
+      simp at e
+      omega
+    · obtain ⟨k, hk, he⟩ : ∃ k < 13, cert fn_idx% «aggregate_claims» (.n 17) + 0 = cert fn_idx% «aggregate_claims» (.n 88) + k :=
+        ⟨cert fn_idx% «aggregate_claims» (.n 17) - cert fn_idx% «aggregate_claims» (.n 88), by omega, by omega⟩
+      have := hj 0 (by simp) k (by simpa using hk) he
+      have e := (run13_get 17 0 (by simp [run13])).symm.trans (this.trans (run13_get 88 k (by simp [run13]; omega)))
+      simp at e
+      omega
 
 /-- **`aggregate_claims` is complete, placed, by a tree of honest shape popping the batching's hints,
-every node exact, within `aggB`**, its absorbing loop's tree satisfying `T0`, its sumcheck's `T2`: on `1 ≤ m ≤ 16`
-children whose words the caller's words `Lin` hold, the window tables at `tabs`, the hints of an
-accepting batching, writing the batching's claim, which `Lin` holds at `g^ds`; the absorbing rows'
-tokens any `tk`; the loop and the sumcheck complete by trees of `T0`, `T2` on any words holding the node's buffers. -/
-theorem aggregate_claims_completeAtTBRW (fs : FnId → ℕ) (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
+every node exact, within `aggB`**: on `1 ≤ m ≤ 16` children whose words the caller's words `Lin`
+hold, the window tables at `tabs`, the hints of an accepting batching, writing the batching's claim,
+which `Lin` holds at `g^ds`. -/
+theorem aggregate_claims_completeAtTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
+    (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (hri : RunsInj cert)
     (h26 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop1» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop1» + fs
           fn_idx% «aggregate_claims_loop1»))
     (h27 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop2» LoopPre
       (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs
           fn_idx% «aggregate_claims_loop2»))
+    (hbs : fs fn_idx% «batch_sumcheck__L23» ≤ SB fn_idx% «batch_sumcheck__L23»)
     {m : ℕ} (hm1 : 1 ≤ m) (hm16 : m ≤ 16) {cs : List ChildClaims} (hcl : cs.length = m) {h : BatchingHints}
     {out : BytecodeClaim} (hrl : h.sumcheckMessages.length = 23) (hb : Batch.batchCore cs h = some out)
-    {cpi cfresh ccarried tabs : E} {ds : ℕ} {Lin : Layout} (tk : ℕ → E)
+    {cpi cfresh ccarried tabs : E} {ds : ℕ} {Lin : Layout}
     (hcw : ∀ rd, MemL rd Lin → ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c])
     (htabs : ∀ rd, LowDef 16 rd → MemL rd Lin → WinTabs rd tabs)
     (htR : ∀ e < 2 ^ 11, ∃ i, (tabs * gen ^ e).limb 0 * addressOfIndex 0 = addressOfIndex i ∧ RegionL Lin i)
-    (hdst : (ds, out.toWords) ∈ Lin) (T0 : Tree → Prop)
-    (h0 : ∀ (b0 : ℕ) (Lk : Layout), (∀ rd, MemL rd Lk → AggMem rd m b0 cpi cfresh ccarried (gen ^ ds) cs h tk) →
-      CompleteAtDTB fs cert 16 fn_idx% «aggregate_claims_loop0» Lk
-        [1, gen ^ m, gen ^ axAbs m b0, cfresh, gen ^ axLf b0, ccarried, gen ^ axLc m b0, cpi] (Returns []) T0
-        (m * iterK fs SK fn_idx% «aggregate_claims_loop0» + fs fn_idx% «aggregate_claims_loop0»))
-    (T2 : Tree → Prop)
-    (h2 : ∀ (b0 : ℕ) (Lk : Layout), (∀ rd, MemL rd Lk → AggMem rd m b0 cpi cfresh ccarried (gen ^ ds) cs h tk) →
-      CompleteAtDTB fs cert 16 fn_idx% «batch_sumcheck__L23» Lk [0, gen ^ b0 * gen, bcClaimAt cs h m, gen ^ axPt m b0, tabs]
-        (Returns [0, (aggRun cs h).1.2]) T2 (SB fn_idx% «batch_sumcheck__L23»)) :
+    (hdst : (ds, out.toWords) ∈ Lin) :
     CompleteAtDTBR fs cert 16 fn_idx% «aggregate_claims» Lin [gen ^ m, cpi, cfresh, ccarried, gen ^ ds, tabs]
-      (Returns []) (fun rd t => ((aggHonest m cs h t ∧ t.pops coreProgram rd = Hints.batchPushes h) ∧
-        t.Every (ExactAt coreProgram rd)) ∧ NodeHonest coreProgram fn_idx% «aggregate_claims» (AggQR m cs h rd)
-          (fun σ ↦ calls (retEvs (fn% «aggregate_claims») σ)) (fun _ ↦ aggSizes m) (aggTsW T0 T2) t)
-      (aggB fs SB SK m) := by
+      (Returns []) (fun rd t => (aggHonest m h t ∧ t.pops coreProgram rd = Hints.batchPushes h) ∧
+        t.Every (ExactAt coreProgram rd)) (aggB fs SB SK m) := by
   obtain ⟨hout, -, -⟩ := batch_out hb
   subst hout
   have hm' : m < 2 ^ 64 - 1 := by omega
@@ -476,236 +634,306 @@ theorem aggregate_claims_completeAtTBRW (fs : FnId → ℕ) (cert : FnId → V �
   have hrs : (aggRun cs h).1.1.length = 23 := by rw [aggRun, bsRun_len, hrl]
   have hdl : (aggOut cs h).toWords.length = 24 := by
     simp only [aggOut, BytecodeClaim.toWords, List.length_append, hrs, List.length_singleton]
-  set Own : ℕ → Layout := fun fp => bufL (fp + fs fn_idx% «aggregate_claims») (aggSizes m)
-    (aggConts m cfresh ccarried cs h tk) with hOwn
-  have hM : ∀ fp rd, MemL rd (Own fp ++ Lin) →
-      AggMem rd m (fp + fs fn_idx% «aggregate_claims») cpi cfresh ccarried (gen ^ ds) cs h tk := fun fp rd hm => by
-    obtain ⟨h1, h2⟩ := Main.memL_append.mp hm
-    exact aggMem_of_memL h1 (reads_of_memL' h2 hdst) (hcw rd h2)
-  have hL : ∀ {g : FnId} (hT : TotalLeOn coreProgram fs g LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK g + fs g))
-      (rest rets : List E) (rd : Reader) (t : Tree), t.name = g →
-      t.Valid coreProgram rd ((1 : E) :: gen ^ m :: rest) rets → t.BufsOk coreProgram →
-      t.total fs ≤ m * iterK fs SK g + fs g := fun hT rest rets rd t hn hv hb => by
-    have := hT rd t _ rets hn (loopPre_gen (by omega) hm' rest) hv hb
-    simp only [List.getD_cons_succ, List.getD_cons_zero] at this
-    rwa [logG_gen_pow hm'] at this
-  refine CompleteAtDTBR.monoV (T := fun rd => NodeHonest coreProgram fn_idx% «aggregate_claims» (AggQR m cs h rd)
-    (fun σ ↦ calls (retEvs (fn% «aggregate_claims») σ)) (fun _ ↦ aggSizes m) (aggTsW T0 T2)) ?_ le_rfl
-    fun rd t _ hv ht => ?_
-  swap
-  · have ht' : aggHonest m cs h t := aggHonest_of_W ht fun _ hq => hq.1
-    refine ⟨⟨⟨ht', ?_⟩, aggHonest_exact ht' hv⟩, ht⟩
-    obtain ⟨σ, ks, rfl, ⟨hQ, hR⟩, -⟩ := ht
-    exact aggregate_claims_pops hrl hQ.2.1 hR _ _ _ _ hv
-  refine completeAt_walkDTBR find_aggregate_claims agg_loop 16 Lin _ [] (aggSizes m)
-    (fun _ => aggConts m cfresh ccarried cs h tk) (fun _ => aggConts_fit hrl)
-    (fun fp => aggKids m (fp + fs fn_idx% «aggregate_claims») cpi cfresh ccarried tabs cs h (Own fp ++ Lin))
-    (AggQR m cs h) (aggTsW T0 T2) (aggBs fs SB SK m) (aggKB fs SB SK m) (fun fp => ?_) (fun fp => ?_) (fun fp => by
-      simp [aggKids, aggTsW]) (fun fp k hk _ i hi => ?_) (fun fp rd h1 h2 k hk => ?_) ?_
+  have hO := completeAt_flatDem (cert := cert) (f := fn_idx% «aggregate_claims») find_aggregate_claims agg_loop 16 (fun _ => Lin)
+    [gen ^ m, cpi, cfresh, ccarried, gen ^ ds, tabs] agg_shape aggP_flat aggP_noLoadIte (aggSizes m)
+    (fun _ _ => []) (fun fp _ => aggLfr cert fp cs h) (fun fp _ => by simpa using (aggLfr_fit hrf hri fp cs h).1)
+    (fun fp _ => by simpa using (aggLfr_fit hrf hri fp cs h).2)
+    (fun fp => aggKids fs cert m fp cpi cfresh ccarried tabs cs h Lin) (aggBs fs SB SK m) (aggKB fs SB SK m)
+    (fun _ _ => True) (fun fp => ?_) (fun fp => by simp [aggKids, aggBs, aggKB, kidsDBound])
+    (fun fp fps _ _ => aggConts fs cert m fp (fps.headD 0) cfresh ccarried cs h) (fun _ _ _ _ => aggConts_fit hrl)
+    (fun _ _ _ _ => []) (fun _ _ _ _ => []) (fun _ rets Lout Ldem => Returns [] rets Lout ∧ Ldem = [])
+    (fun _ _ rd σ => AggQR m h rd σ) ?_
+  · refine CompleteAtDTBR.monoV (CompleteAtDem.toFBT (Out := fun _ => Returns []) hO) le_rfl fun rd t rets hv ht => ?_
+    obtain ⟨fp, fps, σ, ks, rfl, hQ, hk⟩ := ht
+    have hdo : ∀ s ∈ aggP, DispOk σ s := fun s hs => dispOk_straight σ (List.all_eq_true.mp aggP_straight s hs)
+    have hfc : (flatCalls aggP σ).length = 4 := by
+      rw [flatCalls, callSF_straight σ aggP_straight, List.length_map, aggP_calls]; rfl
+    have ht : aggHonest m h (.node fn_idx% «aggregate_claims» σ (aggSizes m) ks) :=
+      ⟨σ, ks, rfl, hQ.1, B1.calls_of_walk_flat find_aggregate_claims agg_shape aggP_flat hdo,
+        by rw [hfc]; rfl, hk⟩
+    exact ⟨⟨ht, aggregate_claims_pops hrl hQ.1.2.1 hQ.2 _ _ _ _ hv⟩, aggHonest_exact ht hv⟩
   · -- the callees
-    refine ⟨fun _ => ?_, fun _ => ?_, fun _ => ?_, fun _ => ?_, trivial⟩
-    · exact h0 _ _ (hM fp)
-    · exact (completeAt_of_rel_pureBatF aggPure (by simp [aggPureSet])
-        (fun rd _ hm => agg_l26 (by omega) hcl (hM fp rd hm)) 16 (hL h26 _ _)).toDTB
-    · exact h2 _ _ (hM fp)
-    · exact (completeAt_of_rel_pureBatF aggPure (by simp [aggPureSet])
-        (fun rd _ hm => agg_l27 (by omega) hcl hrl (hM fp rd hm)) 16 (hL h27 _ _)).toDTB
-  · simp [aggKids, kidsBoundL, aggBs, aggKB]
-  · simp only [aggKids, List.mem_cons, List.not_mem_nil, or_false] at hk
-    have hkL : k.Lin = Own fp ++ Lin := by rcases hk with rfl | rfl | rfl | rfl <;> rfl
-    rw [hkL] at hi
-    obtain ⟨q, hq, hq1, hq2⟩ := hi
-    rcases List.mem_append.mp hq with hq | hq
-    · exact Or.inr ⟨q, hq, hq1, hq2⟩
-    · exact Or.inl ⟨q, hq, hq1, hq2⟩
-  · simp only [aggKids, List.mem_cons, List.not_mem_nil, or_false] at hk
-    rcases hk with rfl | rfl | rfl | rfl <;> exact Main.memL_append.mpr ⟨h1, h2⟩
-  -- the node
-  intro fp outs ho rd hlow hB hLin
-  set b0 := fp + fs fn_idx% «aggregate_claims» with hb0
-  have hmem := hM fp rd (Main.memL_append.mpr ⟨hB, hLin⟩)
-  have hW := aggW_complete hlow.free_eq (by omega) hcl hrl hb hmem (gcRc_of_lowDef (by norm_num) hlow)
-    (htabs rd hlow hLin)
-  obtain ⟨σ, hp, hpins, hh⟩ := aggW_val ((aggW_iff rd _ _ _ _ _ _ _ _).mpr hW)
-  have P := pin_val hpins
-  have A := prm_val hp
-  have hK : AggK cs σ := by
-    obtain ⟨-, hrate⟩ := aggAbs_rate (by omega) hcl fun c hc => by
-      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hc
-      exact ⟨(hcw rd hLin j hj).1, (hcw rd hLin j hj).2.1⟩
-    refine ⟨?_, by rw [P 50 (by omega)]; rfl, by rw [P 51 (by omega)]; rfl,
-      by rw [P 9 (by omega), P 41 (by omega)]; rfl, by rw [P 10 (by omega), P 41 (by omega)]; rfl⟩
-    rw [P 42 (by omega), P 43 (by omega), P 44 (by omega), P 45 (by omega), P 46 (by omega), P 47 (by omega),
-      P 48 (by omega), P 49 (by omega), hrate]
-    obtain ⟨k, rfl⟩ : ∃ k, m = k + 1 := ⟨m - 1, by omega⟩
-    rfl
-  refine ⟨σ, _, hp, hh, fun es vs hw => ?_, ⟨A 0 (by rw [agg_params_length]; omega), P 1 (by omega),
-    ⟨fun i hi => ?_, by rw [P 17 (by omega), P 10 (by omega)]; rfl⟩, hK⟩,
-    by rw [P 0 (by omega)]; exact hmem.msgs⟩
-  swap
-  · rw [P (12 + i) (by omega), P 10 (by omega)]
-    obtain rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
-    all_goals rfl
-  rw [agg_shape, walk_straight σ [] aggP aggP_straight] at hw
-  obtain ⟨rfl, -⟩ : aggP.flatMap (slEvs σ) = es ∧ [] = vs := by injection hw with e1 e2; exact ⟨e1, e2⟩
-  obtain ⟨hpd, hpa, hpad, hpc⟩ := straight_parts σ _ aggP_straight
-  set p := aggPinsAt m b0 cs h tabs with hpdef
-  have v : ∀ i (hi : i < 52), σ (pv i) = p.vals.getD i 0 := P
-  have a : ∀ i (hi : i < 6), σ (prm i) = [gen ^ m, cpi, cfresh, ccarried, gen ^ ds, tabs].getD i 0 :=
-    fun i hi => A i (by rw [agg_params_length]; exact hi)
-  have hz : ∀ {sz x j : ℕ}, (sz, x) ∈ (aggSizes m).zip (bases b0 (aggSizes m)) → x ≤ j → j < x + sz →
-      ownData cert fp b0 fn_idx% «aggregate_claims» (aggSizes m) (aggP.flatMap (slEvs σ)) j :=
-    fun hq h1 h2 => Or.inl ⟨_, hq, h1, h2⟩
-  have zl : (aggSizes m).zip (bases b0 (aggSizes m)) = [(47, b0), (m, axLf b0), (m, axLc m b0),
-      (9 * (m + 1), axAbs m b0), (2 * (m + 1), axCh m b0), (23, axPt m b0), (23, axPt1 m b0), (m + 1, axW m b0)] :=
-    rfl
-  have hloc : ∀ (b k : ℕ), (gen ^ b).limb 0 * addressOfIndex k = addressOfIndex (b + k) := limb0_gen_pow_mul'
-  obtain ⟨o1, o2, o3, o4, rfl⟩ : ∃ o1 o2 o3 o4, outs = [o1, o2, o3, o4] := by
-    match outs, ho with
-    | [o1, o2, o3, o4], _ => exact ⟨o1, o2, o3, o4, rfl⟩
-  obtain ⟨h1, h2, h3, h4, -⟩ := ho
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · rw [hpa, aggP_allocs]
-    simp only [List.map_cons, List.map_nil, Sum.elim_inl, Sum.elim_inr, id]
-    rw [a 0 (by omega), v 4 (by omega), v 25 (by omega), v 36 (by omega)]
-    show [47, logG (gen ^ m), logG (gen ^ m), logG (gen ^ (9 * (m + 1))), logG (gen ^ (2 * (m + 1))), 23, 23,
-      logG (gen ^ (m + 1))] = aggSizes m
-    rw [logG_gen_pow hm', logG_gen_pow (by omega), logG_gen_pow (by omega), logG_gen_pow (by omega)]
-    rfl
-  · rw [hpd, aggP_allocs]
-    simp only [List.map_cons, List.map_nil]
-    rw [v 0 (by omega), v 2 (by omega), v 3 (by omega), v 5 (by omega), v 26 (by omega), v 31 (by omega),
-      v 35 (by omega), v 37 (by omega)]
-    simp only [aggSizes, bases, List.map_cons, List.map_nil, ← gen_pow_eq_ofK]
-    rfl
-  · intro q hq
-    rw [hpad, aggP_addrs] at hq
-    simp at hq
-  · rw [hpc, aggP_calls]
-    simp only [List.map_cons, List.map_nil, mkCall]
-    rw [v 6 (by omega), v 27 (by omega), v 38 (by omega)]
-    refine ⟨rfl, decide_eq_true hne, fun _ => ⟨?_, by rw [(h1 rfl).1]; rfl⟩,
-      rfl, decide_eq_true hne, fun _ => ⟨?_, by rw [(h2 rfl).1]; rfl⟩,
-      rfl, rfl, fun _ => ⟨?_, ?_⟩, rfl, decide_eq_true hne, fun _ => ⟨?_, by rw [(h4 rfl).1]; rfl⟩, trivial⟩
-    · simp only [List.map_cons, List.map_nil]
-      rw [v 7 (by omega), a 0 (by omega), v 5 (by omega), a 2 (by omega), v 2 (by omega), a 3 (by omega),
-        v 3 (by omega), a 1 (by omega)]
+    refine ⟨fun _ ps => ?_, fun _ ps => ?_, fun _ ps => ?_, fun _ ps => ?_, trivial⟩
+    · simpa only [aggKids, aggBs, List.headD_cons, List.getLast?_concat, Option.getD_some] using
+        l25_completeAt hrf 16 (by omega) hm' hcl hcw _ _ _ _
+    · exact l26_completeAtDem 16 h26 hm1 hm' hcl h hcw _
+    · exact bs_completeAtDem hrf 16 hbs hcl hrl _ _ _ tabs
+    · exact l27_completeAtDem 16 h27 hm1 hm' hcl hrl hcw _
+  · -- the node
+    intro fp fps (outs : List (List E × Layout)) dems hfl hdl _ ho
+    obtain ⟨p0, p1, p2, p3, rfl⟩ : ∃ p0 p1 p2 p3, fps = [p0, p1, p2, p3] := by
+      match fps, hfl with
+      | [p0, p1, p2, p3], _ => exact ⟨_, _, _, _, rfl⟩
+    obtain ⟨d0, d1, d2, d3, rfl⟩ : ∃ d0 d1 d2 d3, dems = [d0, d1, d2, d3] := by
+      match dems, hdl with
+      | [d0, d1, d2, d3], _ => exact ⟨_, _, _, _, rfl⟩
+    simp only [aggKids, atAllD, KidDem.at, Bool.cond_true, List.nil_append, List.getLast?_singleton,
+      Option.getD_some, List.headD_cons] at ho ⊢
+    rcases outs with _ | ⟨⟨r0, L0⟩, _ | ⟨⟨r1, L1⟩, _ | ⟨⟨r2, L2⟩, _ | ⟨⟨r3, L3⟩, _ | ⟨_, _⟩⟩⟩⟩⟩ <;>
+      simp only [OutsOk, and_false, and_true, true_implies] at ho
+    obtain ⟨⟨rfl, rfl, rfl⟩, ⟨⟨rfl, rfl⟩, rfl⟩, ⟨⟨q, rfl, rfl⟩, rfl⟩, ⟨⟨rfl, rfl⟩, rfl⟩⟩ := ho
+    refine ⟨by simp [Returns], fun rd hlow hFr hB hLin _ hTO => ?_⟩
+    have m0 := @List.mem_cons_self
+    have mc := @List.mem_cons_of_mem
+    have hBL := aggBufL (fs := fs) (cert := cert) m fp p0 cfresh ccarried cs h
+    have hS0 : ReadsAt rd (gen ^ aggQ0 cert fp) (cellsList (aggRow cs 0).state) := reads_of_memL hFr (m0 ..)
+    have hSN : ReadsAt rd (gen ^ aggQN cert fp) (cellsList (aggN cs h.lambdaGrindNonce)) :=
+      reads_of_memL hFr (mc _ (m0 ..))
+    have hSl : ReadsAt rd (gen ^ rowRun fs cert (aggQ0 cert fp) p0 m) (cellsList (aggRow cs m).state) :=
+      reads_of_memL hTO (by simp [takenOuts])
+    have hmem := aggMem_of_memL hB hS0 hSN hSl (reads_of_memL hLin hdst)
+    have hcw' := hcw rd hLin
+    have hp4 : (aggAbs cs).pend.length = 4 := by
+      have hrowm : aggRow cs m = aggAbs cs := by rw [aggRow, List.take_of_length_le (by omega)]; rfl
+      rw [← hrowm]; exact aggRow_pend hcw' m (by omega)
+    have hW := aggW_complete (cpi := cpi) (cf := cfresh) (cc := ccarried) (tf := ofK (addressOfIndex q)) (by omega)
+      hcl hrl hb hp4 hmem (gcRc_of_lowDef (by norm_num) hlow) (htabs rd hlow hLin)
+    obtain ⟨σ, hp, hpins, hh⟩ := aggW_val ((aggW_iff _ rd _ _ _ _ _ _ _ _).mpr hW)
+    have v := pin_val hpins
+    have a : ∀ i (hi : i < 6), σ (prm i) = [gen ^ m, cpi, cfresh, ccarried, gen ^ ds, tabs].getD i 0 :=
+      fun i hi => prm_val hp i (by rw [agg_params_length]; exact hi)
+    set b0 := fp + fs fn_idx% «aggregate_claims» with hb0
+    -- the regions of the buffers' entries
+    have own : ∀ {e : ℕ × List E}, e ∈ bufL b0 (aggSizes m) (aggConts fs cert m fp p0 cfresh ccarried cs h) →
+        ∀ i, e.1 ≤ i → i < e.1 + e.2.length →
+          RegionL (bufL b0 (aggSizes m) (aggConts fs cert m fp p0 cfresh ccarried cs h)) i :=
+      fun he i h1 h2 => ⟨_, he, h1, h2⟩
+    have hrs' := hrs
+    refine ⟨?_, ?_, σ, hp, fun s hs => dispOk_straight σ (List.all_eq_true.mp aggP_straight s hs), hh, ?_, ?_, ?_, ?_, ?_,
+      ?_, ⟨⟨a 0 (by omega), v 1 (by omega), fun i hi => ?_, by rw [v 17 (by omega), v 10 (by omega)]; rfl⟩,
+        by rw [v 0 (by omega)]; exact hmem.msgs⟩⟩
+    · -- the callees' words
+      have B : ∀ {e}, e ∈ [(b0, msgsWords h), (axLf b0, ptrTab m cfresh), (axLc m b0, ptrTab m ccarried),
+          (axAbs m b0, absWords fs cert m (aggQ0 cert fp) p0 cs), (axCh m b0, chainWords m cs h),
+          (axPt m b0, (aggRun cs h).1.1), (axPt1 m b0, (aggRun cs h).1.1.map (1 + ·)),
+          (axW m b0, (List.range (m + 1)).map (bcWeightAt cs h))] → ReadsAt rd (ofK (addressOfIndex e.1)) e.2 :=
+        fun he' => hB _ (by rw [hBL]; exact he')
+      have F0 : ReadsAt rd (ofK (addressOfIndex (aggQ0 cert fp))) (cellsList (aggRow cs 0).state) := hFr _ (m0 ..)
+      have FN : ReadsAt rd (ofK (addressOfIndex (aggQN cert fp))) (cellsList (aggN cs h.lambdaGrindNonce)) :=
+        hFr _ (mc _ (m0 ..))
+      have T1 : ReadsAt rd (ofK (addressOfIndex (b0 + 1))) (h.sumcheckMessages.flatMap fun g => [g.1, g.2]) := by
+        have := readsAt_tail (B (e := (b0, msgsWords h)) (m0 ..))
+        rwa [← gen_pow_eq_ofK, ← pow_succ, gen_pow_eq_ofK] at this
+      intro e he
+      simp only [Kid.lins, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.mem_append, l0Lin, l1Lin,
+        bsLin, l2Lin, List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with (rfl | rfl | rfl | rfl | he) | (rfl | rfl | rfl | he) | (rfl | rfl | rfl) |
+          (rfl | rfl | rfl | rfl | rfl | he)
+      · exact B (mc _ (mc _ (mc _ (m0 ..))))
+      · exact F0
+      · exact B (mc _ (m0 ..))
+      · exact B (mc _ (mc _ (m0 ..)))
+      · exact hLin _ he
+      · exact B (mc _ (mc _ (mc _ (mc _ (m0 ..)))))
+      · exact B (mc _ (m0 ..))
+      · exact B (mc _ (mc _ (m0 ..)))
+      · exact hLin _ he
+      · exact FN
+      · exact T1
+      · exact B (mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..))))))
+      · exact B (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..)))))))
+      · exact B (mc _ (mc _ (mc _ (mc _ (m0 ..)))))
+      · exact B (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..))))))))
+      · exact B (mc _ (m0 ..))
+      · exact B (mc _ (mc _ (m0 ..)))
+      · exact hLin _ he
+    · -- the callees read the caller's words, the runs and the buffers
+      have R : ∀ {L : Layout}, (∀ e ∈ L, e ∈ Lin ∨ e ∈ aggLfr cert fp cs h ∨
+          e ∈ bufL b0 (aggSizes m) (aggConts fs cert m fp p0 cfresh ccarried cs h)) → ∀ i, RegionL L i →
+          RegionL Lin i ∨ RegionL [] i ∨ RegionL (aggLfr cert fp cs h) i ∨
+            RegionL (bufL b0 (aggSizes m) (aggConts fs cert m fp p0 cfresh ccarried cs h)) i := by
+        intro L hL i ⟨e, he, h1, h2⟩
+        rcases hL e he with he | he | he
+        · exact Or.inl ⟨e, he, h1, h2⟩
+        · exact Or.inr (Or.inr (Or.inl ⟨e, he, h1, h2⟩))
+        · exact Or.inr (Or.inr (Or.inr ⟨e, he, h1, h2⟩))
+      have IB : ∀ {e}, e ∈ [(b0, msgsWords h), (axLf b0, ptrTab m cfresh), (axLc m b0, ptrTab m ccarried),
+          (axAbs m b0, absWords fs cert m (aggQ0 cert fp) p0 cs), (axCh m b0, chainWords m cs h),
+          (axPt m b0, (aggRun cs h).1.1), (axPt1 m b0, (aggRun cs h).1.1.map (1 + ·)),
+          (axW m b0, (List.range (m + 1)).map (bcWeightAt cs h))] →
+          e ∈ Lin ∨ e ∈ aggLfr cert fp cs h ∨
+            e ∈ bufL b0 (aggSizes m) (aggConts fs cert m fp p0 cfresh ccarried cs h) :=
+        fun he' => Or.inr (Or.inr (by rw [hBL]; exact he'))
+      have K0 := R (L := l0Lin fs cert m (axAbs m b0) (axLf b0) (axLc m b0) (aggQ0 cert fp) cfresh ccarried cs Lin p0 ++ [])
+        (fun e he => by
+          simp only [l0Lin, List.append_nil, List.mem_cons] at he
+          rcases he with rfl | rfl | rfl | rfl | he
+          · exact IB (mc _ (mc _ (mc _ (m0 ..))))
+          · exact Or.inr (Or.inl (m0 ..))
+          · exact IB (mc _ (m0 ..))
+          · exact IB (mc _ (mc _ (m0 ..)))
+          · exact Or.inl he)
+      have K1 := R (L := l1Lin m b0 cfresh ccarried cs h Lin ++ [])
+        (fun e he => by
+          simp only [l1Lin, List.append_nil, List.mem_cons] at he
+          rcases he with rfl | rfl | rfl | he
+          · exact IB (mc _ (mc _ (mc _ (mc _ (m0 ..)))))
+          · exact IB (mc _ (m0 ..))
+          · exact IB (mc _ (mc _ (m0 ..)))
+          · exact Or.inl he)
+      have K3 := R (L := l2Lin m b0 cfresh ccarried cs h Lin ++ [])
+        (fun e he => by
+          simp only [l2Lin, List.append_nil, List.mem_cons] at he
+          rcases he with rfl | rfl | rfl | rfl | rfl | he
+          · exact IB (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..)))))))
+          · exact IB (mc _ (mc _ (mc _ (mc _ (m0 ..)))))
+          · exact IB (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..))))))))
+          · exact IB (mc _ (m0 ..))
+          · exact IB (mc _ (mc _ (m0 ..)))
+          · exact Or.inl he)
+      have K2 : ∀ i, RegionL (bsLin (aggQN cert fp) b0 (axPt m b0) cs h ++ []) i →
+          RegionL Lin i ∨ RegionL [] i ∨ RegionL (aggLfr cert fp cs h) i ∨
+            RegionL (bufL b0 (aggSizes m) (aggConts fs cert m fp p0 cfresh ccarried cs h)) i := by
+        intro i ⟨e, he, h1, h2⟩
+        simp only [bsLin, List.append_nil, List.mem_cons, List.not_mem_nil, or_false] at he
+        rcases he with rfl | rfl | rfl
+        · exact Or.inr (Or.inr (Or.inl ⟨_, mc _ (m0 ..), h1, h2⟩))
+        · refine Or.inr (Or.inr (Or.inr ⟨(b0, msgsWords h), by rw [hBL]; exact m0 .., by dsimp only at h1 ⊢; omega, ?_⟩))
+          simp only [msgsWords, List.length_cons] at h2 ⊢; omega
+        · exact Or.inr (Or.inr (Or.inr ⟨_, by rw [hBL]; exact mc _ (mc _ (mc _ (mc _ (mc _ (m0 ..))))), h1, h2⟩))
+      simp only [RegionsOk]
+      refine ⟨fun _ i hi => ?_, fun _ i hi => ?_, fun _ i hi => ?_, fun _ i hi => ?_, trivial⟩
+      · exact Or.inl (K0 i hi)
+      · exact Or.inl (K1 i hi)
+      · exact Or.inl (K2 i hi)
+      · exact Or.inl (K3 i hi)
+    · -- the buffers' sizes
+      rw [aggP_allocs]
+      simp only [List.map_cons, List.map_nil, Sum.elim_inl, Sum.elim_inr, id]
+      rw [a 0 (by omega), v 4 (by omega), v 25 (by omega), v 36 (by omega)]
+      show [47, logG (gen ^ m), logG (gen ^ m), logG (gen ^ (9 * (m + 1))), logG (gen ^ (2 * (m + 1))), 23, 23,
+        logG (gen ^ (m + 1))] = aggSizes m
+      rw [logG_gen_pow hm', logG_gen_pow (by omega), logG_gen_pow (by omega), logG_gen_pow (by omega)]
       rfl
-    · simp only [List.map_cons, List.map_nil]
-      rw [v 28 (by omega), a 0 (by omega), v 26 (by omega), v 2 (by omega), v 3 (by omega), v 24 (by omega),
-        v 9 (by omega)]
+    · -- the buffers' pointers
+      rw [aggP_allocs]
+      simp only [List.map_cons, List.map_nil]
+      rw [v 0 (by omega), v 2 (by omega), v 3 (by omega), v 5 (by omega), v 26 (by omega), v 31 (by omega),
+        v 35 (by omega), v 37 (by omega)]
+      simp only [aggSizes, bases, List.map_cons, List.map_nil, ← gen_pow_eq_ofK]
       rfl
-    · simp only [List.map_cons, List.map_nil]
-      rw [v 11 (by omega), v 32 (by omega), v 30 (by omega), v 31 (by omega), a 5 (by omega)]
-      rfl
-    · simp only [List.map_cons, List.map_nil]
-      rw [v 33 (by omega), v 34 (by omega), (h3 rfl).1]
-      rfl
-    · simp only [List.map_cons, List.map_nil]
-      rw [v 39 (by omega), a 0 (by omega), v 2 (by omega), v 3 (by omega), v 35 (by omega), v 26 (by omega),
-        v 37 (by omega), v 9 (by omega)]
-      rfl
-  · intro A hA
-    rw [loadAddrs_straight σ _ aggP_straight] at hA
-    obtain ⟨⟨q, off⟩, hq, rfl⟩ := List.mem_map.mp hA
-    have hok := List.all_eq_true.mp aggP_loads _ hq
-    simp only [aggLoadOk, aggLoadPtrs, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
-      Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
-    rcases hok with ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ |
-      ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, ho1⟩, ho⟩ |
-      ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩
-    · rw [v 5 (by omega)]
-      exact ⟨_, hloc _ _, Or.inr (hz (sz := 9 * (m + 1)) (x := axAbs m b0) (by rw [zl]; simp) (by omega) (by omega))⟩
-    · rw [v 8 (by omega)]
-      refine ⟨axAbs m b0 + 9 * m + off, ?_, Or.inr (hz (sz := 9 * (m + 1)) (x := axAbs m b0) (by rw [zl]; simp)
-        (by omega) (by omega))⟩
-      show (gen ^ axAbs m b0 * gen ^ (9 * m)).limb 0 * addressOfIndex off = _
-      rw [← pow_add, hloc]
-    · rw [v 0 (by omega)]
-      exact ⟨_, hloc _ _, Or.inr (hz (sz := 47) (x := b0) (by rw [zl]; simp) (by omega) (by omega))⟩
-    · obtain rfl : off = 0 := by omega
-      obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 0) (lt_of_lt_of_le (by have := gcV_zero_lt (b := 2) (by rw [gcW_two, gcTop_two]) (powA cs h); rwa [gcTop_two] at this) (by norm_num))
-      rw [v 18 (by omega)]
-      exact ⟨i, hi, Or.inl hR⟩
-    · obtain rfl : off = 0 := by omega
-      obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 1 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
-      rw [v 19 (by omega)]
-      exact ⟨i, hi, Or.inl hR⟩
-    · obtain rfl : off = 0 := by omega
-      obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 2 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
-      rw [v 20 (by omega)]
-      exact ⟨i, hi, Or.inl hR⟩
-    · obtain rfl : off = 0 := by omega
-      obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 3 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
-      rw [v 21 (by omega)]
-      exact ⟨i, hi, Or.inl hR⟩
-    · obtain rfl : off = 0 := by omega
-      obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 4 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
-      rw [v 22 (by omega)]
-      exact ⟨i, hi, Or.inl hR⟩
-    · obtain rfl : off = 0 := by omega
-      obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 5 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
-      rw [v 23 (by omega)]
-      exact ⟨i, hi, Or.inl hR⟩
-    · rw [v 26 (by omega)]
-      exact ⟨_, hloc _ _, Or.inr (hz (sz := 2 * (m + 1)) (x := axCh m b0) (by rw [zl]; simp) (by omega) (by omega))⟩
-    · obtain rfl : off = 1 := by omega
-      rw [v 29 (by omega)]
-      refine ⟨axCh m b0 + 2 * m + 1, ?_, Or.inr (hz (sz := 2 * (m + 1)) (x := axCh m b0) (by rw [zl]; simp)
-        (by omega) (by omega))⟩
-      show (gen ^ axCh m b0 * gen ^ (2 * m)).limb 0 * addressOfIndex 1 = _
-      rw [← pow_add, hloc]
-    · rw [v 31 (by omega)]
-      exact ⟨_, hloc _ _, Or.inr (hz (sz := 23) (x := axPt m b0) (by rw [zl]; simp) (by omega) (by omega))⟩
-    · rw [v 35 (by omega)]
-      exact ⟨_, hloc _ _, Or.inr (hz (sz := 23) (x := axPt1 m b0) (by rw [zl]; simp) (by omega) (by omega))⟩
-    · rw [v 37 (by omega)]
-      exact ⟨_, hloc _ _, Or.inr (hz (sz := m + 1) (x := axW m b0) (by rw [zl]; simp) (by omega) (by omega))⟩
-    · rw [v 40 (by omega)]
-      refine ⟨axW m b0 + m + off, ?_, Or.inr (hz (sz := m + 1) (x := axW m b0) (by rw [zl]; simp)
-        (by omega) (by omega))⟩
-      show (gen ^ axW m b0 * gen ^ m).limb 0 * addressOfIndex off = _
-      rw [← pow_add, hloc]
-    · rw [a 4 (by omega)]
-      exact ⟨_, hloc _ _, Or.inl (regionL_of_mem' hdst (by rw [hdl]; omega))⟩
-
-
-/-- **`aggregate_claims` is complete, placed, by a tree of honest shape popping the batching's hints,
-every node exact, within `aggB`**: on `1 ≤ m ≤ 16` children whose words the caller's words `Lin`
-hold, the window tables at `tabs`, the hints of an accepting batching, writing the batching's claim,
-which `Lin` holds at `g^ds`; the absorbing rows' tokens any `tk`. -/
-theorem aggregate_claims_completeAtTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) (SB SK : FnId → ℕ)
-    (h25 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop0» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop0» + fs
-          fn_idx% «aggregate_claims_loop0»))
-    (h26 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop1» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop1» + fs
-          fn_idx% «aggregate_claims_loop1»))
-    (h27 : TotalLeOn coreProgram fs fn_idx% «aggregate_claims_loop2» LoopPre
-      (fun a => logG (a.getD 1 0) * iterK fs SK fn_idx% «aggregate_claims_loop2» + fs
-          fn_idx% «aggregate_claims_loop2»))
-    (hbs : TotalLe coreProgram fs fn_idx% «batch_sumcheck__L23» (fun _ => SB fn_idx% «batch_sumcheck__L23»))
-    {m : ℕ} (hm1 : 1 ≤ m) (hm16 : m ≤ 16) {cs : List ChildClaims} (hcl : cs.length = m) {h : BatchingHints}
-    {out : BytecodeClaim} (hrl : h.sumcheckMessages.length = 23) (hb : Batch.batchCore cs h = some out)
-    {cpi cfresh ccarried tabs : E} {ds : ℕ} {Lin : Layout} (tk : ℕ → E)
-    (hcw : ∀ rd, MemL rd Lin → ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c])
-    (htabs : ∀ rd, LowDef 16 rd → MemL rd Lin → WinTabs rd tabs)
-    (htR : ∀ e < 2 ^ 11, ∃ i, (tabs * gen ^ e).limb 0 * addressOfIndex 0 = addressOfIndex i ∧ RegionL Lin i)
-    (hdst : (ds, out.toWords) ∈ Lin) :
-    CompleteAtDTBR fs cert 16 fn_idx% «aggregate_claims» Lin [gen ^ m, cpi, cfresh, ccarried, gen ^ ds, tabs]
-      (Returns []) (fun rd t => (aggHonest m cs h t ∧ t.pops coreProgram rd = Hints.batchPushes h) ∧
-        t.Every (ExactAt coreProgram rd)) (aggB fs SB SK m) :=
-  (aggregate_claims_completeAtTBRW fs cert SB SK h26 h27 hm1 hm16 hcl hrl hb tk hcw htabs htR hdst
-    (fun _ => True) (fun b0 Lk hM => (completeAt_of_rel_pureBatF aggPure (by simp [aggPureSet])
-      (fun rd hfr hm => agg_l25 hfr (by omega) hcl (hM rd hm)) 16 fun rd t hn hv hb => by
-        have := h25 rd t _ [] hn (loopPre_gen (by omega) (by omega) _) hv hb
-        simp only [List.getD_cons_succ, List.getD_cons_zero] at this
-        rwa [logG_gen_pow (by omega)] at this).toDTB)
-    (fun _ => True) fun b0 Lk hM => (completeAt_of_rel_pureBatF aggPure (by simp [aggPureSet])
-      (fun rd hfr hm => agg_bs hfr hcl hrl (hM rd hm)) 16
-      (fun rd t hn hv hb => hbs rd t _ _ hn hv hb)).toDTB).mono le_rfl fun _ _ h => h.1
-
+    · -- the runs' addresses
+      intro e he
+      rw [aggP_addrs] at he
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl
+      · rw [v 42 (by omega)]
+        show gen ^ rowRun fs cert (aggQ0 cert fp) p0 0 = _
+        rw [gen_pow_eq_ofK]; rfl
+      · rw [v 11 (by omega)]
+        show gen ^ aggQN cert fp = _
+        rw [gen_pow_eq_ofK]; rfl
+    · -- the frame runs are the body's
+      intro i ⟨e, he, h1, h2⟩
+      simp only [aggLfr, List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl
+      · exact ⟨(.n 17, 13), List.mem_filterMap.mpr ⟨_, List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? aggP_run17,
+          List.mem_singleton_self _⟩, rfl⟩, by simp only [aggQ0_eq] at h1; exact h1, by
+            simp only [aggQ0_eq, cellsList, List.length_cons, List.length_nil] at h2; exact h2⟩
+      · exact ⟨(.n 88, 13), List.mem_filterMap.mpr ⟨_, List.mem_flatMap.mpr ⟨_, List.mem_of_getElem? aggP_run88,
+          List.mem_singleton_self _⟩, rfl⟩, by simp only [aggQN_eq] at h1; exact h1, by
+            simp only [aggQN_eq, cellsList, List.length_cons, List.length_nil] at h2; exact h2⟩
+    · -- the calls
+      rw [flatCalls, callSF_straight σ aggP_straight, aggP_calls]
+      simp only [List.map_cons, List.map_nil, mkCall, CallsMatch]
+      rw [v 6 (by omega), v 27 (by omega), v 38 (by omega)]
+      have hne' : ¬ (1 + gen ^ m = 0) := hne
+      refine ⟨by trivial, by simpa [AggPins.vals, aggPinsAt] using hne', fun _ => ⟨?_, by trivial⟩, by trivial,
+        by simpa [AggPins.vals, aggPinsAt] using hne', fun _ => ⟨?_, by trivial⟩, by trivial, by trivial,
+        fun _ => ⟨?_, ?_⟩, by trivial, by simpa [AggPins.vals, aggPinsAt] using hne',
+        fun _ => ⟨?_, by trivial⟩, trivial⟩
+      · rw [v 7 (by omega), a 0 (by omega), v 5 (by omega), a 2 (by omega), v 2 (by omega), a 3 (by omega),
+          v 3 (by omega), a 1 (by omega)]
+        rfl
+      · rw [v 28 (by omega), a 0 (by omega), v 26 (by omega), v 2 (by omega), v 3 (by omega), v 24 (by omega),
+          v 9 (by omega)]
+        rfl
+      · rw [v 11 (by omega), v 32 (by omega), v 30 (by omega), v 31 (by omega), a 5 (by omega)]
+        rfl
+      · rw [v 33 (by omega), v 34 (by omega)]
+        rfl
+      · rw [v 39 (by omega), a 0 (by omega), v 2 (by omega), v 3 (by omega), v 35 (by omega), v 26 (by omega),
+          v 37 (by omega), v 9 (by omega)]
+        rfl
+    · -- the loads
+      intro e he
+      have hok := List.all_eq_true.mp aggP_loads _ he
+      obtain ⟨pq, off⟩ := e
+      simp only [aggLoadOk, aggLoadPtrs, List.any_cons, List.any_nil, Bool.or_false, Bool.or_eq_true,
+        Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
+      have hloc := limb0_genPow
+      have O : ∀ {b : ℕ} {xs : List E}, (b, xs) ∈ [(b0, msgsWords h), (axLf b0, ptrTab m cfresh),
+          (axLc m b0, ptrTab m ccarried), (axAbs m b0, absWords fs cert m (aggQ0 cert fp) p0 cs),
+          (axCh m b0, chainWords m cs h), (axPt m b0, (aggRun cs h).1.1), (axPt1 m b0, (aggRun cs h).1.1.map (1 + ·)),
+          (axW m b0, (List.range (m + 1)).map (bcWeightAt cs h))] → ∀ j, b ≤ j → j < b + xs.length →
+          RegionL (bufL b0 (aggSizes m) (aggConts fs cert m fp p0 cfresh ccarried cs h)) j :=
+        fun hq j h1 h2 => by rw [hBL]; exact ⟨_, hq, h1, h2⟩
+      have hAW := absWords_length (fs := fs) (cert := cert) m (aggQ0 cert fp) p0 cs
+      rcases hok with ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, ho1⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ |
+        ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ |
+        ⟨⟨rfl, ho1⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩ | ⟨⟨rfl, -⟩, ho⟩
+      · rw [v 5 (by omega)]
+        exact ⟨_, hloc _ _, Or.inr (Or.inr (Or.inr (Or.inl (O (b := axAbs m b0) (xs := absWords fs cert m (aggQ0 cert fp) p0 cs) (by simp) _ (by omega) (by omega)))))⟩
+      · rw [v 8 (by omega)]
+        refine ⟨axAbs m b0 + 9 * m + off, ?_, Or.inr (Or.inr (Or.inr (Or.inl (O (b := axAbs m b0) (xs := absWords fs cert m (aggQ0 cert fp) p0 cs) (by simp) _ (by omega)
+          (by omega)))))⟩
+        show (gen ^ axAbs m b0 * gen ^ (9 * m)).limb 0 * addressOfIndex off = _
+        rw [← pow_add, hloc]
+      · rw [v 43 (by omega)]
+        refine ⟨_, hloc _ _, Or.inr (Or.inr (Or.inr (Or.inr ?_)))⟩
+        exact Or.inl ⟨rfl, _, List.mem_singleton_self _, by simp, by simp [cellsList]; omega⟩
+      · rw [v 0 (by omega)]
+        exact ⟨_, hloc _ _, Or.inr (Or.inr (Or.inr (Or.inl (O (b := b0) (xs := msgsWords h) (by simp) _ (by omega) (by simp [msgsWords]; omega)))))⟩
+      · obtain rfl : off = 0 := by omega
+        obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 0) (lt_of_lt_of_le (by have := gcV_zero_lt (b := 2) (by rw [gcW_two, gcTop_two]) (powA cs h); rwa [gcTop_two] at this) (by norm_num))
+        rw [v 18 (by omega)]
+        exact ⟨i, hi, Or.inl hR⟩
+      · obtain rfl : off = 0 := by omega
+        obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 1 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
+        rw [v 19 (by omega)]
+        exact ⟨i, hi, Or.inl hR⟩
+      · obtain rfl : off = 0 := by omega
+        obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 2 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
+        rw [v 20 (by omega)]
+        exact ⟨i, hi, Or.inl hR⟩
+      · obtain rfl : off = 0 := by omega
+        obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 3 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
+        rw [v 21 (by omega)]
+        exact ⟨i, hi, Or.inl hR⟩
+      · obtain rfl : off = 0 := by omega
+        obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 4 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
+        rw [v 22 (by omega)]
+        exact ⟨i, hi, Or.inl hR⟩
+      · obtain rfl : off = 0 := by omega
+        obtain ⟨i, hi, hR⟩ := htR (gcV 2 (powA cs h) 5 % 2 ^ 11) (Nat.mod_lt _ (by positivity))
+        rw [v 23 (by omega)]
+        exact ⟨i, hi, Or.inl hR⟩
+      · rw [v 26 (by omega)]
+        exact ⟨_, hloc _ _, Or.inr (Or.inr (Or.inr (Or.inl (O (b := axCh m b0) (xs := chainWords m cs h) (by simp) _ (by omega)
+          (by simp [chainWords, List.length_flatMap]; omega)))))⟩
+      · obtain rfl : off = 1 := by omega
+        rw [v 29 (by omega)]
+        refine ⟨axCh m b0 + 2 * m + 1, ?_, Or.inr (Or.inr (Or.inr (Or.inl (O (b := axCh m b0) (xs := chainWords m cs h) (by simp) _ (by omega)
+          (by simp [chainWords, List.length_flatMap]; omega)))))⟩
+        show (gen ^ axCh m b0 * gen ^ (2 * m)).limb 0 * addressOfIndex 1 = _
+        rw [← pow_add, hloc]
+      · rw [v 31 (by omega)]
+        exact ⟨_, hloc _ _, Or.inr (Or.inr (Or.inr (Or.inl (O (b := axPt m b0) (xs := (aggRun cs h).1.1) (by simp) _ (by omega) (by rw [hrs]; omega)))))⟩
+      · rw [v 35 (by omega)]
+        exact ⟨_, hloc _ _, Or.inr (Or.inr (Or.inr (Or.inl (O (b := axPt1 m b0) (xs := (aggRun cs h).1.1.map (1 + ·)) (by simp) _ (by omega)
+          (by rw [List.length_map, hrs]; omega)))))⟩
+      · rw [v 37 (by omega)]
+        exact ⟨_, hloc _ _, Or.inr (Or.inr (Or.inr (Or.inl (O (b := axW m b0) (xs := (List.range (m + 1)).map (bcWeightAt cs h)) (by simp) _ (by omega) (by simp; omega)))))⟩
+      · rw [v 40 (by omega)]
+        refine ⟨axW m b0 + m + off, ?_, Or.inr (Or.inr (Or.inr (Or.inl (O (b := axW m b0) (xs := (List.range (m + 1)).map (bcWeightAt cs h)) (by simp) _ (by omega)
+          (by simp; omega)))))⟩
+        show (gen ^ axW m b0 * gen ^ m).limb 0 * addressOfIndex off = _
+        rw [← pow_add, hloc]
+      · rw [a 4 (by omega)]
+        exact ⟨_, hloc _ _, Or.inl ⟨_, hdst, by simp, by simp; omega⟩⟩
+    · rw [v (12 + i) (by omega), v 10 (by omega)]
+      obtain rfl | rfl | rfl | rfl | rfl : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 := by omega
+      all_goals rfl
 
 end
 end LeanVM.Guest.B1.Main

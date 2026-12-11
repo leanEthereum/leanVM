@@ -132,7 +132,6 @@ def hOwn : List (List E) :=
   [(s.claims.xmss ++ (xPlan s w).duplicates).flatMap digestCells,
     (s.claims.sphincs ++ (sPlan s w).duplicates).flatMap digestCells,
     hCover s w,
-    (List.range 256).map fun v => word v 0,
     (w.children.map (·.statement.claims.daDigest) ++ [hOwnDa w]).flatMap digestCells,
     w.children.flatMap (fun c => digestCells (statementDigest iv c.statement)),
     w.children.flatMap (fun c => BytecodeClaim.toWords c.freshClaim),

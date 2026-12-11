@@ -23,7 +23,7 @@ import LeanVM.Guest.Data.ValNames.main_loop3
   its prelude checked by evaluation.
 * `main_loop3`: a raw leanSPHINCS signature `j`: a slot `s` below the leanSPHINCS region,
   `sp_cover[g^s] = n_raw_x · g^j` (`sp_cover = cover · lx_slots`),
-  the leanSPHINCS check (`verify_lean_sphincs(ls_table · g^(2s), byte_bits)`, inline, `l3Seg`).
+  the leanSPHINCS check (`verify_lean_sphincs(ls_table · g^(2s), tabs)`, inline, `l3Seg`).
   `l3Fn`: its body without the check (`loop3_split`); `l4_ok`: its prelude checked by evaluation.
 -/
 
@@ -64,7 +64,7 @@ theorem loop2_split : (fn% «main_loop2»).body = l2Pre ++ (l2Seg ++ l2Post) :=
 noncomputable def l2Fn : Fn := { fn% «main_loop2» with body := l2Pre ++ l2Post }
 
 def l3Ok (fn : Fn) : Bool :=
-  loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 5) &&
+  loopShapeF fn fn_idx% «main_loop2» && decide (fn.params.length = 6) &&
     rcBoundOk (atomsIn (loopPre fn)) (.n (val% «main_loop2» "idx")) (.n (val% «main_loop2» "lx_slots_g")) &&
     isMul (atomsIn (loopPre fn)) (.n (val% «main_loop2» "s2#0")) (.n (val% «main_loop2» "cover")) (.n (val% «main_loop2» "idx")) &&
     (atomsIn (loopPre fn)).any (isLoadAt (.n (val% «main_loop2» "xi")) (.n (val% «main_loop2» "s2#0")) 0) &&
