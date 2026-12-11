@@ -20,6 +20,12 @@ is normalised only in how it is written, by the rules of `normalise` below. `llv
 independent of the Lean development: it is LLVM's decoder, generated from LLVM's own description of
 the instruction set.
 
+`enc-dump` takes the instruction from the decoder `decodeArmWord`, not from `Encodes`: a relation
+does not compute. So the comparison is of the decoder's reading with `llvm-objdump`'s, and it is
+about `Encodes` through two theorems: `decodeArmWord_sound` (the word encodes what the decoder
+returns) and `Encodes.det` (it encodes nothing else). It is evidence for `Encodes` on the binary
+`enc-dump` was built from, with those theorems.
+
 `llvm-objdump` prints some instructions as an alias even with `no-aliases`: the bitfield aliases
 (`lsl`, `lsr`, `asr`, `ubfx`, `bfi`, …), the variable shifts under the names `lsl`, `lsr`, `asr`
 and `ror`, and `mov` of an immediate. `normalise` turns each back into the instruction, by the
@@ -35,6 +41,11 @@ with both readings; the forms of `Encodes` the file does not exercise; every dis
 script exits 1 on a disagreement. `--forms` writes `SphincsAsm/Witness/EncArmForms.lean`: for one
 word of each form the file exercises, a theorem that the word encodes an instruction by that
 constructor, which the Lean kernel checks from the constructor's hypotheses, without the decoder.
+Such a theorem says that the word meets the hypotheses of the constructor, not which instruction it
+gives: the disassembly beside it is a comment.
+
+No gate runs this script: it needs `llvm-objdump` and the linked file, and the report in the
+repository is one run of it.
 """
 
 import argparse
@@ -286,6 +297,8 @@ def main() -> None:
     version = next((l.strip() for l in version.splitlines() if "version" in l), "?")
     lines = [
         "The A64 encoding relation `Encodes` against llvm-objdump (run/enc_objdump_arm.py)",
+        "The instruction compared is the one `decodeArmWord` returns (`enc-dump`): by "
+        "`decodeArmWord_sound` and `Encodes.det` it is the one the word encodes.",
         f"ELF sha256 {hashlib.sha256(elf).hexdigest()}, {len(elf)} bytes",
         f"llvm-objdump: {version}",
         f"instruction words compared: {len(words)}, in {len(FNS)} functions "

@@ -92,7 +92,8 @@ path = "rustc/asm/xmss-wrapper-x86_64.s"
 name = "SphincsAsmStatement"
 globs = ["SphincsAsm.Statement.+"]
 
-# Root theorem witnesses pinning `SphincsAsm.Statement.{X64,Arm}.Theorems` to Lean's three axioms.
+# Root theorem witnesses pinning `SphincsAsm.Statement.{X64,Arm}.Theorems`, and the AArch64 statements for the bytes of
+# a file (`SphincsAsm.Statement.{BytesArm,FileArm,EncArm}`), to Lean's three axioms.
 [[lean_lib]]
 name = "SphincsAsm"
 roots = ["SphincsAsm.X64", "SphincsAsm.Arm", "SphincsAsm.BytesArm", "SphincsAsm.FileArm", "SphincsAsm.EncArm"]

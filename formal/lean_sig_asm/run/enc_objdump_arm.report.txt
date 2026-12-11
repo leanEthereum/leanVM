@@ -1,4 +1,5 @@
 The A64 encoding relation `Encodes` against llvm-objdump (run/enc_objdump_arm.py)
+The instruction compared is the one `decodeArmWord` returns (`enc-dump`): by `decodeArmWord_sound` and `Encodes.det` it is the one the word encodes.
 ELF sha256 7254c4081f861f521343c92219c40f9f742f5c0d6f69a15775c3177e7674dde1, 22936 bytes
 llvm-objdump: Homebrew LLVM version 22.1.4
 instruction words compared: 2970, in 9 functions (verify 1486, memcpy 19, memset 19, keccakF 228, update 90, finalize 101, hash 59, wots 876, tree 92)
