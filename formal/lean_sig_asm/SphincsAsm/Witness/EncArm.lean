@@ -14,9 +14,8 @@ public import SphincsAsm.EncArm
   under `Encodes`, an instruction that `armInstrMatches` accepts for the instruction the proved
   program has at that place. The Lean kernel ran the decoder on every word, in the chunks of
   `SphincsAsm.Witness.BytesArm` (`matchArmStrict_of_chunks`), and `decodeArmWord_sound` turns each
-  decoded instruction into the one the word encodes. No word is checked against a constructor of
-  `Encodes` directly; `SphincsAsm.Witness.EncArmForms` does that for one word of each encoding the
-  file uses.
+  decoded instruction into the one the word encodes. `SphincsAsm.Witness.EncArmWords` checks every
+  one of these words against a constructor of `Encodes` without the decoder.
 - `verifyConfinedEncOn`: the contract of `sphincs_verify` on the machine that decodes by `Encodes`,
   over the memory of the loaded file.
 -/

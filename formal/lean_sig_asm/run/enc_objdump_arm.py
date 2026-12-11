@@ -38,6 +38,7 @@ constructor, which the Lean kernel checks from the constructor's hypotheses, wit
 """
 
 import argparse
+import os
 import hashlib
 import re
 import struct
@@ -216,6 +217,7 @@ def main() -> None:
     ap.add_argument("--encoding", default="../elf/Elf/Arm/Encoding.lean")
     ap.add_argument("--report")
     ap.add_argument("--forms")
+    ap.add_argument("--words")
     a = ap.parse_args()
 
     elf = open(a.elf, "rb").read()
@@ -325,7 +327,74 @@ def main() -> None:
                     name = f"SphincsAsm.Witness.EncArmForms.{form}_word"
                     f.write(f"\n/-- info: '{name}' depends on axioms: [propext] -/\n"
                             f"#guard_msgs in\n#print axioms {name}\n")
+    if a.words:
+        write_words(a.words, words, enc)
     sys.exit(1 if bad else 0)
+
+
+# The Lean names of each function's bytes and program, in the order of `FNS`.
+LEAN = [("verifyBytes", "Sphincs.SphincsVerify.code"), ("memcpyBytes", "Common.Memcpy.code"),
+        ("memsetBytes", "Common.Memset.code"), ("keccakFBytes", "Common.KeccakF.code"),
+        ("updateBytes", "Common.Update.code"), ("finalizeBytes", "Common.Finalize.code"),
+        ("hashBytes", "Common.Hash.code"), ("wotsBytes", "Sphincs.WotsLeaf.code"),
+        ("treeBytes", "Sphincs.TreeFold.code")]
+CHUNK = 64
+
+
+def write_words(out: str, words, enc) -> None:
+    """`SphincsAsm/Witness/EncArmWords/F<n>P<m>.lean`: every word against its constructor."""
+    os.makedirs(out, exist_ok=True)
+    pins = []
+    for n, ((name, count), (bytes_, prog)) in enumerate(zip(FNS, LEAN)):
+        mine = [(pc, w) for f, pc, w in words if f == name]
+        assert len(mine) == count
+        for m in range(0, count, CHUNK):
+            part = mine[m:m + CHUNK]
+            thm = f"{name}_words{m // CHUNK}"
+            with open(os.path.join(out, f"F{n}P{m // CHUNK}.lean"), "w") as f:
+                f.write(WORDS_HEAD.format(n=n, prog=prog, lo=m, hi=m + len(part) - 1))
+                for k, (pc, w) in enumerate(part, m):
+                    form, params, _ = enc[(pc, w)]
+                    f.write(f"set_option maxRecDepth 100000 in\n"
+                            f"theorem {name}_w{k} : WordOk {bytes_} {prog} {k} {pc:#x} {w:#010x} := by\n"
+                            f"  word_ok (apply Encodes.{form}{' ' + params if params else ''})\n\n")
+                f.write(f"/-- Words {m} to {m + len(part) - 1}. -/\ntheorem {thm} :\n")
+                for k, (pc, w) in enumerate(part, m):
+                    sep = " ∧" if k < m + len(part) - 1 else " :="
+                    f.write(f"    WordOk {bytes_} {prog} {k} {pc:#x} {w:#010x}{sep}\n")
+                names = [f"{name}_w{k}" for k in range(m, m + len(part))]
+                body = ("⟨" + ", ".join(names) + "⟩") if len(names) > 1 else names[0]
+                lines, cur = [], " "
+                for tok in body.split(" "):
+                    if len(cur) + len(tok) + 1 > 100:
+                        lines.append(cur)
+                        cur = "   "
+                    cur += " " + tok
+                f.write("\n".join(lines + [cur]) + "\n")
+                full = f"SphincsAsm.Witness.EncArmWords.{thm}"
+                f.write(f"\nend SphincsAsm.Witness.EncArmWords\n\nend\n\n"
+                        f"/-- info: '{full}' depends on axioms: [propext, Classical.choice, Quot.sound] -/\n"
+                        f"#guard_msgs in\n#print axioms {full}\n")
+
+
+WORDS_HEAD = """module
+
+public import SphincsAsm.Witness.EncArmWords.Basic
+public import SphincsAsm.Witness.BytesArm.F{n}Bytes
+
+/-!
+# Words {lo} to {hi} of `{prog}` against the constructors of `Encodes`
+
+Written by `run/enc_objdump_arm.py`. No proof here uses the decoder `decodeArmWord`.
+-/
+
+public section
+
+namespace SphincsAsm.Witness.EncArmWords
+
+open NativeRustc NativeRustcArm NativeRustcArm.Encoding SphincsAsm.Witness.BytesArm
+
+"""
 
 
 FORMS_HEAD = """module
