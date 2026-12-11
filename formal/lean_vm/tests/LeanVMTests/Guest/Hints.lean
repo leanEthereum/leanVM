@@ -35,7 +35,7 @@ def signature : LeanXmss.SignatureFields :=
 def iv : Digest256 := keccak256 [1, 2, 3]
 
 def leaf : NodeStatement :=
-  ⟨⟨[LeanXmssClaim.toClaim (key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
+  ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
 def witness : NodeWitness :=
   ⟨[], [((key, message), signature.toSignature)], [], none, ⟨0, [], 0⟩⟩
@@ -56,7 +56,7 @@ test_runs runs := [
     get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]] &&
     get "fiat_shamir_iv" == [digestCells iv] &&
     get "signers_split" == [[count 0, count 0, count 1]] &&
-    get "claims" == [(LeanXmssClaim.toClaim (key, message)).toList] &&
+    get "claims" == [Prover.cellsOfBytes (LeanXmssClaim.bytes (key, message))] &&
     get "raw_index" == [[count 0]] &&
     get "leaf_defer" == [[5]] &&
     -- No blob matrix and no child: the node publishes its own slot, zeros.

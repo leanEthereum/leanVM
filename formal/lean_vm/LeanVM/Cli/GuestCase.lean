@@ -91,7 +91,7 @@ def statementR : R NodeStatement := do
   let sphincs ← many (claimR sphincsPublicKey?)
   expect "da"
   let da ← digestR
-  return ⟨⟨xmss.map LeanXmssClaim.toClaim, sphincs.map LeanSphincsClaim.toClaim, da⟩, ← deferR⟩
+  return ⟨⟨xmss, sphincs, da⟩, ← deferR⟩
 
 def childR : R Child := do
   expect "child"
