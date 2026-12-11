@@ -34,6 +34,7 @@ import Mathlib.Tactic.NormNum
   `increasing_getD`, `mStart_le_of`: what the gap walk asks of them;
 * `slotGaps_eq`: the gaps between slots, by index; `ccPops_mono_eq`, `ccPops_any_eq`: a list's entries on either walk
   are its slots' pushes;
+* `cellsCanonical_cells`: a list's claims' cells are canonical when each claim's are;
 * `kidTB_hXP`, `kidTB_hSP`: child `c`'s claim lists' digests within `ccBM fs SB` of its lists' lengths, on
   the walks the honest prover takes, by trees of honest shape (`ccHonest`) popping the slots' pushes;
 * `childListGoalsTBR_honest`: `ChildListGoalsTBR` with those predicates and bounds;
@@ -154,6 +155,13 @@ theorem hKid_cs_cells {c : ℕ} (hc : c < w.children.length) :
       digestHalves (claimListDigest LeanSphincsClaim.bytes w.children[c].statement.claims.sphincs) from
     getD_map_lt _ _ _ hc, sphincsList_cells]
   rfl
+
+/-- **A list's claims' cells are canonical** when each claim's five cells `f c` are. -/
+theorem cellsCanonical_cells {α : Type} {f : α → Claim} (hf : ∀ c, Canonical (f c)) (L : List α) :
+    B1.Digest.CellsCanonical (L.flatMap fun c ↦ (f c).toList) L.length := fun j hj ↦ by
+  rw [getD_flatMap_uniform (f := fun c ↦ (f c).toList) L (fun a _ ↦ claimCells_length (f a)) j hj _
+    (by decide), List.getD_eq_getElem _ _ (by simp [B1.Digest.claimCells]), Vector.getElem_toList]
+  exact hf L[j]
 
 /-- **`ChildDigestAny`, the tree also satisfying `X`.** -/
 def ChildDigestAnyX (fs : FnId → ℕ) (cert : FnId → V → ℕ) (X : Tree → Prop) : Prop :=
