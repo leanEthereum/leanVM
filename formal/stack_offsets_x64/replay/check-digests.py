@@ -125,13 +125,17 @@ def literal_argument(code, index):
 
 
 # The `drop`s of `EntrySetup.lean` and `StubFileBinding.lean` whose argument is not a number literal, by their exact
-# text: none of them reads a file at a fixed offset.
-NON_LITERAL_DROPS = ("BitVec.drop]", "l.drop k =", ").drop (k - 0x51b)")
+# text and their number of occurrences in each file: none of them reads a file at a fixed offset.
+NON_LITERAL_DROPS = {
+    "entry setup": {"BitVec.drop]": 3, "l.drop k =": 1, ").drop (k - 0x51b)": 1},
+    "stub binding": {},
+}
 
 
 def stub_offset_failures(sources, pinned, stub_offset):
     """A text check of `EntrySetup.lean` and `StubFileBinding.lean` with their comments removed. Every `drop` must
-    have a number literal argument (in any base, possibly in parentheses) or be one of `NON_LITERAL_DROPS`, and every
+    have a number literal argument (in any base, possibly in parentheses) or be one of the file's `NON_LITERAL_DROPS`,
+    which must occur exactly as many times as listed, and every
     `take` right after a literal `drop` must have a number literal argument. Each literal `drop` must be at an offset
     that this check places, with the length of the range there: `STUB_OFFSET` (555 bytes, the stub), its end
     `STUB_OFFSET + 555` (with no take), the file offsets of the stack table (784 bytes) and of the admission bytes
@@ -146,13 +150,17 @@ def stub_offset_failures(sources, pinned, stub_offset):
     for key in ("entry setup", "stub binding"):
         code = lean_code(sources[key])
         stub_reads = 0
+        allowed = dict.fromkeys(NON_LITERAL_DROPS[key], 0)
         for drop in re.finditer(r"\bdrop\b", code):
             argument = literal_argument(code, drop.end())
             if argument is None:
-                if not any(code[drop.start() - entry.index("drop") : drop.start() - entry.index("drop") + len(entry)]
-                           == entry for entry in NON_LITERAL_DROPS):
+                entry = next((entry for entry in allowed
+                              if code[drop.start() - entry.index("drop") :].startswith(entry)), None)
+                if entry is None:
                     text = code[drop.start() : drop.end() + 20].split("\n", 1)[0]
                     failures.append(f"{SOURCES[key]} drops a count that is not a number literal: {text}")
+                else:
+                    allowed[entry] += 1
                 continue
             offset, after = argument
             take = re.compile(r"(?:\s*\))*\s*\.take\b").match(code, after)
@@ -175,6 +183,10 @@ def stub_offset_failures(sources, pinned, stub_offset):
                 stub_reads += offset == stub_offset
         if not stub_reads:
             failures.append(f"{SOURCES[key]} reads the stub's bytes from no file offset")
+        for entry, count in allowed.items():
+            if count != NON_LITERAL_DROPS[key][entry]:
+                failures.append(f"{SOURCES[key]} has {count} drops of the form `{entry}`, not"
+                                f" {NON_LITERAL_DROPS[key][entry]}")
     splices = re.findall(rf"\.take\s+({LEAN_NAT})\s*\+\+\s*stockStubBytes\s*\+\+\s*[\w.']+\.drop\s+({LEAN_NAT})\b",
                          lean_code(sources["entry setup"]))
     if not splices:
@@ -329,6 +341,11 @@ def check_controls(sources, pinned):
          "(file.drop 0x2f0).take 555) = some e) (s : MachineData)",
          "(file.drop (752 + 1)).take 555) = some e) (s : MachineData)",
          f"{SOURCES['entry setup']} drops a count that is not a number literal: drop (752 + 1)).take 555"),
+        ("entry setup", "a second `l.drop k =` that reads the stub at 753 in stockStubFileEntryOutcome",
+         "stockStubOfSlice ((file.drop 0x2f0).take 555) = some e) (s : MachineData)",
+         "stockStubOfSlice ((file.drop 0x2f0).take 555) = some e)\n    (h : let l := file; let k := 753; l.drop k = s)"
+         " (s : MachineData)",
+         f"{SOURCES['entry setup']} has 2 drops of the form `l.drop k =`, not 1"),
     )
     for key, description, old, new, *expected in controls:
         changed = dict(sources, **{key: flip(sources[key], old, new)})
