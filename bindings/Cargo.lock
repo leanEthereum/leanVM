@@ -424,6 +424,7 @@ dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover",
  "keccak256",
+ "verifier",
 ]
 
 [[package]]
@@ -433,6 +434,7 @@ dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_armaes",
  "keccak256_armaes",
+ "verifier",
 ]
 
 [[package]]
@@ -442,6 +444,7 @@ dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_armsha3",
  "keccak256_armsha3",
+ "verifier",
 ]
 
 [[package]]
@@ -451,6 +454,7 @@ dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86avx2",
  "keccak256_x86avx2",
+ "verifier",
 ]
 
 [[package]]
@@ -460,6 +464,7 @@ dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86v3clmul",
  "keccak256_x86v3clmul",
+ "verifier",
 ]
 
 [[package]]
@@ -469,6 +474,7 @@ dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86v3gfni",
  "keccak256_x86v3gfni",
+ "verifier",
 ]
 
 [[package]]
@@ -478,6 +484,7 @@ dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86v4",
  "keccak256_x86v4",
+ "verifier",
 ]
 
 [[package]]
@@ -487,6 +494,7 @@ dependencies = [
  "experimental_parallel",
  "fiat_shamir_prover_x86v4gfni",
  "keccak256_x86v4gfni",
+ "verifier",
 ]
 
 [[package]]

@@ -504,19 +504,9 @@ pub mod x86_64 {
 }
 
 pub mod software {
-    /// Portable 64x64 carry-less product, used by fallback paths and as the reference.
-    pub const fn clmul(a: u64, b: u64) -> u128 {
-        let mut acc = 0u128;
-        let mut i = 0;
-        // Schoolbook: XOR in `b * x^i` for every set bit `i` of `a`.
-        while i < 64 {
-            if (a >> i) & 1 != 0 {
-                acc ^= (b as u128) << i;
-            }
-            i += 1;
-        }
-        acc
-    }
+    /// Portable 64x64 carry-less product, used by fallback paths and as the reference: the verifier's, by integer
+    /// multiplication.
+    pub use verifier::clmul;
 }
 
 #[cfg(test)]
@@ -536,7 +526,9 @@ mod tests {
 
     /// Reference product: schoolbook multiply, then bit-by-bit long division by the modulus.
     fn reference_mul(a: u64, b: u64) -> u64 {
-        let mut p = software::clmul(a, b);
+        let mut p = (0..64)
+            .filter(|i| (a >> i) & 1 != 0)
+            .fold(0u128, |p, i| p ^ (b as u128) << i);
         // Clear bits 127..64 from the top, each with one shifted copy of x^64 + 0x1B.
         for bit in (64..128).rev() {
             if (p >> bit) & 1 != 0 {

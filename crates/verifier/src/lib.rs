@@ -22,7 +22,7 @@ mod transcript;
 mod whir;
 
 pub use bytecode::Bytecode;
-pub use field::{E, K};
+pub use field::{E, K, clmul};
 pub use layout::{
     MAX_LOG_BYTECODE, MAX_LOG_MEMORY, MAX_STACKED_LOG, MAX_TABLE_LOG, MIN_LOG_MEMORY, MIN_STACKED_LOG, TAG,
     min_execution_stacked_log,
