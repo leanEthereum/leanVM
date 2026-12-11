@@ -111,6 +111,18 @@ theorem littleEndianBytes_eq_leBytes (n : Nat) (v : BitVec (8 * n)) :
     pow_mul]
   rfl
 
+/-- A word's bytes as `leBytes`. -/
+theorem wordBytes_eq_leBytes (w : UInt64) : wordBytes w = leBytes w.toNat 8 := by
+  apply List.ext_getElem (by simp [wordBytes, leBytes])
+  intro i h1 h2
+  have hi : i < 8 := by simpa [leBytes] using h2
+  simp only [wordBytes, leBytes, List.getElem_map, List.getElem_range]
+  apply UInt8.toNat_inj.mp
+  rw [UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.toUInt64_eq, UInt64.toNat_ofNat',
+    UInt8.toNat_ofNat', Nat.shiftRight_eq_div_pow, show 8 * i % 2 ^ 64 % 64 = 8 * i by omega,
+    pow_mul]
+  rfl
+
 /-- The little-endian number of a byte string (`u32::from_le_bytes`, `u128::from_le_bytes`). -/
 def leNat (b : List UInt8) : Nat := b.foldr (fun x acc ↦ x.toNat + 256 * acc) 0
 

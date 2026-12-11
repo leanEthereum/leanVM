@@ -1,0 +1,10 @@
+# Instruction sites of the proved x86-64 callees that no case of `diff_callees_cpu.py` executes.
+# The run fails if its sites differ; `--update-sites` rewrites this list.
+_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update+0x2e
+_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update+0x1c9
+_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update+0x1ce
+_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize+0x1af
+_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize+0x1b4
+_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize+0x1b6
+_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize+0x1b9
+_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize+0x1be

@@ -3,10 +3,11 @@ module
 public import Native.Bytes
 
 /-!
-# Shared canonical byte-slice codec primitives and injectivity lemmas
+# Byte-slice codec primitives
 
-Little-endian integer decoding (`leNatBytes`) and fixed-offset byte slicing (`sliceBytes`) shared by
-both `Native.Sphincs` and `Native.Xmss` wire decoders, together with their injectivity lemmas.
+Little-endian integer decoding (`leNatBytes`) and fixed-offset byte slicing (`sliceBytes`), which
+the `Native.Sphincs` wire decoders use (`Native/Sphincs/Layout.lean`), with lemmas on their bounds,
+lengths and injectivity.
 -/
 
 @[expose] public section

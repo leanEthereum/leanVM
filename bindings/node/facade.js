@@ -32,6 +32,7 @@ VrfKey.fromCacheBytes = native.vrfKeyFromCacheBytes
 
 // async: an invalid argument rejects the promise rather than throwing.
 const setup = async (threads) => native.setup(threads)
+const warmMemory = async (bytes) => native.warmMemory(bytes)
 Aggregate.fromBytes = async function fromBytes(data, claims) {
   const { xmss = [], sphincs = [] } = claims ?? {}
   return native.aggregateFromBytes(data, xmss, sphincs)
@@ -46,6 +47,7 @@ module.exports = {
   PROTOCOL_VERSION: native.PROTOCOL_VERSION,
   setup,
   setLowMemory: native.setLowMemory,
+  warmMemory,
   XmssSecretKey,
   xmssVerify: native.xmssVerify,
   SphincsSecretKey,

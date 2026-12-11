@@ -86,6 +86,15 @@ test('exports the protocol version', () => {
   assert.ok(Number.isInteger(lpq.PROTOCOL_VERSION) && lpq.PROTOCOL_VERSION >= 1)
 })
 
+test('warms memory', async () => {
+  await lpq.warmMemory(1 << 20)
+  await assert.rejects(lpq.warmMemory(-1), /bytes must be an integer/)
+  // Warming does nothing on Windows.
+  if (process.platform !== 'win32') {
+    await assert.rejects(lpq.warmMemory(Number.MAX_SAFE_INTEGER), /cannot allocate/)
+  }
+})
+
 test('setup keeps its first thread count', async () => {
   await assert.rejects(lpq.setup(-1), /threads must be an integer/)
   await lpq.setup()

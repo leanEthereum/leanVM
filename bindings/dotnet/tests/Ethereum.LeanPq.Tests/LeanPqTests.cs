@@ -250,6 +250,18 @@ public class LeanPqTests
     }
 
     [Test]
+    public void WarmsMemory()
+    {
+        LeanPq.WarmMemory(1 << 20);
+        Assert.Throws<ArgumentOutOfRangeException>(() => LeanPq.WarmMemory(-1));
+        // Warming does nothing on Windows.
+        if (!OperatingSystem.IsWindows())
+        {
+            Assert.Throws<LeanPqException>(() => LeanPq.WarmMemory(long.MaxValue));
+        }
+    }
+
+    [Test]
     public void SetupKeepsItsFirstThreadCount()
     {
         // 0 also passes after an earlier test's aggregation started the prover, with 0 threads.
