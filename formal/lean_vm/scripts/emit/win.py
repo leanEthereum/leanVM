@@ -68,7 +68,7 @@ def instr(i):
     if k == 'slot':
         return '(.slot %d %d %d)' % i[1:]
     if k == 'keccak':
-        return '(.keccak %s %s)' % (' '.join(str(x) for x in i[1:12]), G.BD.keccak_flags_text(i[12]))
+        return '(.keccak %s %s)' % (' '.join(str(x) for x in i[1:11]), G.BD.keccak_flags_text(i[11]))
     if k == 'fail':
         return '(.fail %d)' % i[1]
     raise ValueError(i)
@@ -164,7 +164,7 @@ def snapshots(prog, k):
 
 
 def counts(prog, k, at, acs=None):
-    """The completeness companion's counts (`CplK.OpCounts`, in `Opcode`'s order) and `pend` past the top-level statements
+    """The completeness companion's counts (`CplK.C6`, in `Opcode`'s order) and `pend` past the top-level statements
     before each statement offset in `at`: the sum of each statement's paths' most counts (`cplk.Chk.cnt_s`), the arms
     counted separately (`acs`) apart, and the `pend` the last of them leaves (`cplk.Chk.pend`)."""
     D = prog.D
@@ -292,7 +292,7 @@ def texts(P, k, header, guest, sig_imports, site):
           '    sels := nat_hex%% "%x", nx := %s }\n\n'
           % (P.j[k], sels(P.prog.D['core'][k][1]), lst(map(str, next_cells(P.prog, k)))))
     d += ''.join('/-- `%s`: the completeness counts at window %d. -/\n' % (k, i) +
-                 'def emitK%d : Emit.CplK.OpCounts := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i][0]))) for i in range(len(ws)))
+                 'def emitK%d : Emit.CplK.C6 := ⟨%s⟩\n\n' % (i, ', '.join(map(str, ks[i][0]))) for i in range(len(ws)))
     d += ('/-- `%s`: the named values at the entry. -/\n' % k +
           'noncomputable def emitN0 : ℕ := Emit.CplK.addN emitQ 0 core.params\n\n')
     # the named values as literals: a window's walk leaves them unevaluated (`CplK.hooks` forces

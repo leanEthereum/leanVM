@@ -81,25 +81,24 @@ checker's hypotheses, at `glob`, `fnOf j`, `coreOf j`, `certOf j`, `main = (j ==
 frame is `main`'s. -/
 def RunSound (j : ℕ) : Prop :=
   (certOf j).facts.fpOne = (j == 1) ∧
-  ∀ {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) (fp : K) (k : ℕ) (Prog : Program)
-    (cert : FnId → Cert) (A : FnId → K → List E → List E → Prop),
+  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : K) (k : ℕ) (Prog : Program) (cert : FnId → Cert)
+    (A : FnId → K → List E → List E → Prop),
     Prog.find? (coreOf j).id = some (coreOf j) → (certOf j).facts.pows.Ok → κ ≤ 32 →
-    KeccakTable guestProgram L R →
     ((certOf j).facts.fpOne = true → fp = 1) → cert (coreOf j).id = certOf j →
-    (∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L R i)
-      (Post Prog glob L R cert A i)) →
+    (∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L i)
+      (Post Prog glob L cert A i)) →
     JTHolds glob L → EnvHolds L fp (certOf j).facts.entryEnv → BndHolds L fp (certOf j).pre →
-    MemPre L fp (certOf j).mem → SemHolds glob L R fp (certOf j).sem →
-    (∀ i ≤ (certOf j).cuts.length, 0 < i → Stmt.HoldsList (RL Prog L R cert A) (rdG L R)
+    MemPre L fp (certOf j).mem → SemHolds glob L fp (certOf j).sem →
+    (∀ i ≤ (certOf j).cuts.length, 0 < i → Stmt.HoldsList (RL Prog L cert A) L.read
       (valG L fp (certOf j)) ((coreOf j).body.take ((certOf j).cutAt i).start) True (fun _ ↦ True) →
-        Local.CutKn glob L R fp (certOf j) i) →
+        Local.CutKn glob L fp (certOf j) i) →
     SafeReached guestProgram L k ⟨addressOfIndex (fnOf j).entryPc, fp⟩ →
-    BodyHoldsAt Prog L R cert A (coreOf j).id fp (frameWords L fp 2 (coreOf j).params.length)
+    BodyHoldsAt Prog L cert A (coreOf j).id fp (frameWords L fp 2 (coreOf j).params.length)
         (frameWords L fp (2 + (coreOf j).params.length) (certOf j).nret) ∧
       BndHolds L fp (certOf j).post ∧
       ((j == 1) = false → ∃ k' < k, ∃ r, retRegs L fp = some r ∧ SafeReached guestProgram L k' r) ∧
       InMem κ fp ∧ (coreOf j).params.map (valG L fp (certOf j)) = frameWords L fp 2 (coreOf j).params.length ∧
-      Stmt.HoldsList (RL Prog L R cert A) (rdG L R) (valG L fp (certOf j)) (coreOf j).body False
+      Stmt.HoldsList (RL Prog L cert A) L.read (valG L fp (certOf j)) (coreOf j).body False
         (fun rs ↦ rs = frameWords L fp (2 + (coreOf j).params.length) (certOf j).nret)
 
 /-- **Target (tracks B1 to B3)**: the emitter's checks give B2's soundness interface. -/

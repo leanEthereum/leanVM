@@ -97,17 +97,15 @@ and its scope `sc0`: a counted run to the return or to where the arm ends (`ArmE
 counts `c0` and the run's within the pair `P`'s and `w`. -/
 def ArmRun (j : ℕ) (X : Ctx) (σ : Val) (es : List Ev) (vs : List V) (one jn fpc : ℕ) (nx : List ℕ) (tJ : ℕ)
     (sc0 : Scope) (c0 : CplK.CS) (pre : List Ev) (o : Out) (P : St × CplK.CS) (w : Opcode → ℕ) (t : ℕ) : Prop :=
-  ∀ {Ps : Registers K → Prop} {Dk : ℕ → List (Registers K → Prop)} {κ : ℕ} (L : MemoryImage κ) (fp : ℕ)
-    (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
-    (ck : List (Opcode → ℕ)), MEnv j L fp σ es vs kfps hdr ck Ps Dk → ScOk X L fp sc0 →
+  ∀ {κ : ℕ} (L : MemoryImage κ) (fp : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
+    (ck : List (Opcode → ℕ)), MEnv j L fp σ es vs kfps hdr ck → ScOk X L fp sc0 →
     L.read (addressOfIndex fp * addressOfIndex one) = some (ofK 1) →
     L.read (addressOfIndex fp * addressOfIndex jn) = some (ofK (addressOfIndex (X.entry + tJ))) →
     L.read (addressOfIndex fp * addressOfIndex fpc) = some (ofK (addressOfIndex fp)) →
-    ∃ (r : Registers K) (cnt : Opcode → ℕ),
-      RunT guestProgram L Ps (evDems L j fp σ Dk (calls pre).length o.evs) (reg X fp t) r cnt ∧
+    ∃ (r : Registers K) (cnt : Opcode → ℕ), RunC guestProgram L (reg X fp t) r cnt ∧
       (∀ op, c0.cnt.f op + kS ck (calls pre).length op + cnt op ≤
         Eff P.2 P.1 op + kS ck (calls (pre ++ o.evs)).length op + w op) ∧
-      ((Done j L fp σ vs r ∧ ∃ e v, o = .ret e v) ∨ ((∃ e, o = .fall e) ∧ ArmEnd X L fp nx tJ r))
+      (Done j L fp σ vs r ∨ ((∃ e, o = .fall e) ∧ ArmEnd X L fp nx tJ r))
 
 /-- **The arms' walk on the path**, from arm `j0` on, the running companion `c` at least the header's
 counts and holding the counts of the arms from `j0` on if counted separately; `nx` the chain if
@@ -182,7 +180,7 @@ theorem arm_cons (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fpc tJ :
       obtain ⟨-, gA, rA⟩ := IH
       refine ⟨gA.mono hmayF (adv_nest sF qA.1).may, j0, st.pc, hx,
         (adv_nest sF qA.1).tbl.mem (aFA.tbl.mem ((adv_open1 sF).tbl.mem hFtbl)), ?_⟩
-      intro Ps Dk κ L fp kfps hdr ck M hsc0 _ _ _
+      intro κ L fp kfps hdr ck M hsc0 _ _ _
       dsimp only
       obtain ⟨r, ca, hr, hbd, hd⟩ := rA L fp kfps hdr ck M
         (by rw [show (open1 sF).sc = sF.sc from rfl, hFsc]; exact hsc0) _ ((at_reg rfl).mpr rfl)
@@ -196,7 +194,7 @@ theorem arm_cons (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fpc tJ :
         rw [costArms_pick hx, hw0]
         omega
       · rcases hd with hd | ⟨he, hr', -⟩
-        · exact Or.inl ⟨hd.1, done_ret eqA hWA S.nofail hd.2⟩
+        · exact Or.inl hd
         · exact Or.inr ⟨he, by show _ = reg X fp tJ; rw [(at_reg pqA).mp hr', ← hpcR]; rfl⟩
     · simp only [hx, ↓reduceIte] at hw
       exact absurd hw.symm ho
@@ -230,7 +228,7 @@ theorem arm_cons (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fpc tJ :
       obtain ⟨-, gA, rA⟩ := IH
       refine ⟨gA.mono hmayF fun z h ↦ mayLe_joinMM_left _ _ z (aAJ.may z h), j0, st.pc, hx,
         wR.tbl.mem (aAJ.tbl.mem (aFA.tbl.mem ((adv_open1 sF).tbl.mem hFtbl))), ?_⟩
-      intro Ps Dk κ L fp kfps hdr ck M hsc0 hone hjn hfpc
+      intro κ L fp kfps hdr ck M hsc0 hone hjn hfpc
       dsimp only
       obtain ⟨r, ca, hr, hbd, hd⟩ := rA L fp kfps hdr ck M
         (by rw [show (open1 sF).sc = sF.sc from rfl, hFsc]; exact hsc0) _ ((at_reg rfl).mpr rfl)
@@ -241,7 +239,7 @@ theorem arm_cons (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fpc tJ :
         rw [congrFun heIn op, hcnt hWA op] at h1
         exact h1
       rcases hd with hd | ⟨he, hr', -⟩
-      · refine ⟨r, ca, hr, fun op ↦ ?_, Or.inl ⟨hd.1, done_ret eqA hWA S.nofail hd.2⟩⟩
+      · refine ⟨r, ca, hr, fun op ↦ ?_, Or.inl hd⟩
         have := hb1 op; have := hJE op; have := mR.cnt op
         show _ ≤ Eff qR.2 qR.1 op + _ + _
         rw [costArms_pick hx, hw0]
@@ -249,8 +247,8 @@ theorem arm_cons (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fpc tJ :
       · have hr' := (at_reg pqA).mp hr'
         subst hr'
         have hJ := jumpsTo_go (pc := X.entry + sA.pc) (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone hjn hfpc
-        have rJ := run_jump S.code (Sfx.of_grows hWJ.gr S.sfx) hJ (S.ownPut M hWJ.gr)
-        refine ⟨_, _, (hr.trans rJ).congrD (List.append_nil _), fun op ↦ ?_, Or.inr ⟨he, rfl⟩⟩
+        have rJ := run_jump S.code (Sfx.of_grows hWJ.gr S.sfx) hJ
+        refine ⟨_, _, hr.trans rJ, fun op ↦ ?_, Or.inr ⟨he, rfl⟩⟩
         have := hb1 op; have := hJE op; have := mR.cnt op
         show _ ≤ Eff qR.2 qR.1 op + _ + _
         have : spanC sA (put (.jump one jn fpc) sA) op = spanC sA sJ op := rfl
@@ -264,7 +262,7 @@ theorem arm_cons (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fpc tJ :
         (by rw [hqR]; exact hWR) (by rw [hqR]; exact hokR) (by rw [hqR]; exact hpcR)
       rw [hqR] at gR htbl hrun
       refine ⟨gR.mono (MayLe.refl _) (mayLe_joinMM_right _ _), k, t, hxk, htbl, ?_⟩
-      intro Ps Dk κ L fp kfps hdr ck M h1 h2 h3 h4
+      intro κ L fp kfps hdr ck M h1 h2 h3 h4
       rw [costArms_skip hx]
       exact hrun L fp kfps hdr ck M h1 h2 h3 h4
 
@@ -366,7 +364,7 @@ theorem arm_cons_chain (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fp
       have hxk : σ (V.n ch.2.1) = ofK (addressOfIndex j0) := by rw [hidx, ← hxv]; exact hx
       refine ⟨gA.mono hmayF fun z h ↦ hmP z (aAJ.may z h), j0, st.pc, hx,
         htP.mem (aAJ.tbl.mem (aFA.tbl.mem ((adv_open1 sF).tbl.mem hFtbl))), ?_⟩
-      intro Ps Dk κ L fp kfps hdr ck M hsc0 hone _ hfpc
+      intro κ L fp kfps hdr ck M hsc0 hone _ hfpc
       obtain ⟨r, ca, hr, hbd, hd⟩ := rA L fp kfps hdr ck M
         (by rw [show (open1 sF).sc = sF.sc from rfl, hFsc]; exact hsc0) _ ((at_reg rfl).mpr rfl)
       rw [show (open1 sF).pc = st.pc by rw [← hFpc]; rfl] at hr
@@ -383,7 +381,7 @@ theorem arm_cons_chain (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fp
           have h3 := cnt_le_eff ((H).armOut sA sJ c0 c qA.2) sJ op
           omega
       rcases hd with hd | ⟨he, hr', hscA⟩
-      · refine ⟨r, ca, hr, fun op ↦ ?_, Or.inl ⟨hd.1, done_ret eqA hWA S.nofail hd.2⟩⟩
+      · refine ⟨r, ca, hr, fun op ↦ ?_, Or.inl hd⟩
         have := hb1 op; have := hJE op; have := heP op
         rw [costArms_pick hx, hw0]
         omega
@@ -405,12 +403,12 @@ theorem arm_cons_chain (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fp
           exact M.jt _ _ hjt
         have gJ : Grows sJ fin := hWJ.gr
         have gS : Grows sS fin := (grows_put _ _).trans gJ
-        have sAS : Seg X L fp Ps sA sS 0 := seg_put S.code (Sfx.of_grows gS S.sfx) (by intro _ _ _ h; cases h)
+        have sAS : Seg X L fp sA sS 0 := seg_put S.code (Sfx.of_grows gS S.sfx) (by intro _ _ _ h; cases h)
           fun _ ↦ ⟨_, _, hy, inK_ofK _, hen', hslot⟩
-        obtain ⟨rS, -⟩ := sAS hscA (S.ownP M gS)
+        obtain ⟨rS, -⟩ := sAS hscA
         have hJ := jumpsTo_go (pc := X.entry + sS.pc) (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone hen' hfpc
-        have rJ := run_jump S.code (Sfx.of_grows gJ S.sfx) hJ (S.ownPut M gJ)
-        refine ⟨_, _, ((hr.trans rS).trans rJ).congrD (by simp), fun op ↦ ?_, Or.inr ⟨he, ?_⟩⟩
+        have rJ := run_jump S.code (Sfx.of_grows gJ S.sfx) hJ
+        refine ⟨_, _, (hr.trans rS).trans rJ, fun op ↦ ?_, Or.inr ⟨he, ?_⟩⟩
         · have := hb1 op; have := hJE op; have := heP op
           have hsp : spanC sA sJ op = spanC sA sS op + spanC sS sJ op :=
             spanC_trans (grows_put _ _) (grows_put _ _) op
@@ -450,7 +448,7 @@ theorem arm_cons_chain (S : SEnv j X cl q fin σ es vs) (x : V) (first jn one fp
       (by rw [hqR]; exact weak_joinMM hW) (by rw [hqR]; exact hok) trivial
     rw [hqR] at gR htbl hrun
     refine ⟨gR.mono (MayLe.refl _) (mayLe_joinMM_right _ _), k, t, hxk, htbl, ?_⟩
-    intro Ps Dk κ L fp kfps hdr ck M h1 h2 h3 h4
+    intro κ L fp kfps hdr ck M h1 h2 h3 h4
     rw [costArms_skip hx]
     exact hrun L fp kfps hdr ck M h1 h2 h3 h4
 
@@ -501,16 +499,14 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
   have a2 : Adv st1 st2 := adv_matchHead X cl hm
   -- the header: from where the path stands, through the jump table, to the arm `k` the selector picks
   have hH : Grows st2 fin → matchOk X cl q s c.pend c.nm x = true →
-      ∀ {Ps : Registers K → Prop} {Dk : ℕ → List (Registers K → Prop)} {κ : ℕ} (L : MemoryImage κ) (fp' : ℕ)
-        (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
-        (ck : List (Opcode → ℕ)), MEnv j L fp' σ es vs kfps hdr ck Ps Dk → ScOk X L fp' st.sc →
-        ∀ r0, At X L fp' (st, c) r0 →
+      ∀ {κ : ℕ} (L : MemoryImage κ) (fp' : ℕ) (kfps : List ℕ) (hdr : Parameters.E × Parameters.E)
+        (ck : List (Opcode → ℕ)), MEnv j L fp' σ es vs kfps hdr ck → ScOk X L fp' st.sc → ∀ r0, At X L fp' (st, c) r0 →
       ScOk X L fp' st1.sc ∧ L.read (addressOfIndex fp' * addressOfIndex one) = some (ofK 1) ∧
         L.read (addressOfIndex fp' * addressOfIndex jn) = some (ofK (addressOfIndex (X.entry + tJ))) ∧
         L.read (addressOfIndex fp' * addressOfIndex fp) = some (ofK (addressOfIndex fp')) ∧
         ∀ k t, σ x = ofK (addressOfIndex k) → glob.jt.get (X.tblBase + s.tbl + k) = some (X.entry + t) →
-          ∃ cH : Opcode → ℕ, RunT guestProgram L Ps [] r0 (reg X fp' t) cH ∧ ∀ op, cH op ≤ spanC st st2 op := by
-    intro gE hmok Ps Dk κ L fp' kfps hdr ck M hsc r0 h0
+          ∃ cH : Opcode → ℕ, RunC guestProgram L r0 (reg X fp' t) cH ∧ ∀ op, cH op ≤ spanC st st2 op := by
+    intro gE hmok κ L fp' kfps hdr ck M hsc r0 h0
     simp only [matchOk, Bool.and_eq_true] at hmok
     obtain ⟨⟨hxok, hsel⟩, hm2⟩ := hmok
     obtain ⟨hxv, hxm⟩ := selN_mem hnm hsel
@@ -518,7 +514,7 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
     have hx := vread S M hxn hxok
     have hS := statOk_of (L := L) (fp := fp') S.stat fun p hp' h2 hf ↦ M.frame.stat p hp' h2 (S.fs ▸ hf)
     have g1 : Grows st1 fin := a2.gr.trans gE
-    have s1 : plumbsOk X q s.pre = true → Seg X L fp' Ps st st1 0 := fun hpre ↦ by
+    have s1 : plumbsOk X q s.pre = true → Seg X L fp' st st1 0 := fun hpre ↦ by
       rw [← hst1]
       exact seg_trans0 (adv_pop' hp).gr (adv_plumbsS _ _ _).gr
         (Seg.keeps ⟨hp'.1, hp'.2.1⟩ fun h ↦ by rw [hp'.2.2.1]; exact h)
@@ -548,7 +544,7 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
       have g40 : Grows (need (fpOk X st1.sc fp && holds st1.sc one 1 && st1.chain.isEmpty) 40 st1) fin :=
         (grows_need _ _ _).trans g2
       rw [(at_reg hpend).mp h0]
-      obtain ⟨r1, hsc1⟩ := s1 hpre hsc (S.ownP M g1)
+      obtain ⟨r1, hsc1⟩ := s1 hpre hsc
       have h40 := need_true g40 S.nofail
       simp only [Bool.and_eq_true] at h40
       have hfp := fpOk_sound hsc1 (S.hm M) h40.1.1
@@ -570,16 +566,16 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
           some (ofK (addressOfIndex (X.entry + t))) := by
         rw [limb_ofK0, gmul, show k + (X.tblBase + s.tbl) = X.tblBase + s.tbl + k by omega]
         exact M.jt _ _ hjt
-      have s14 : Seg X L fp' Ps st1 S4 0 :=
+      have s14 : Seg X L fp' st1 S4 0 :=
         seg_trans0 ((adv_need _ _ _).trans (adv_need _ _ _)).gr ((adv_put _ _).trans (adv_put _ _)).gr
           (seg_trans0 (adv_need _ _ _).gr (adv_need _ _ _).gr (seg_need g40 S.nofail) (seg_need g2 S.nofail)) <|
         seg_trans0 (adv_put _ _).gr (adv_put _ _).gr
           (seg_put S.code (Sfx.of_grows g3 S.sfx) noJump_set fun _ ↦ hjn') <|
           seg_put S.code (Sfx.of_grows g4 S.sfx) (by intro _ _ _ h; cases h) fun _ ↦
             ⟨_, _, hx, inK_ofK _, hen', hslot⟩
-      obtain ⟨r14, -⟩ := s14 hsc1 (S.ownP M g4)
+      obtain ⟨r14, -⟩ := s14 hsc1
       have hJ := jumpsTo_go (pc := X.entry + S4.pc) (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) hone hen' hfp
-      have rJ := run_jump S.code (Sfx.of_grows gE S.sfx) hJ (S.ownPut M gE)
+      have rJ := run_jump S.code (Sfx.of_grows gE S.sfx) hJ
       refine ⟨_, (r1.trans r14).trans rJ, fun op ↦ ?_⟩
       have g14 : Grows st1 S4 := (((adv_need _ _ _).trans (adv_need _ _ _)).trans
         ((adv_put _ _).trans (adv_put _ _))).gr
@@ -609,10 +605,10 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
         unfold PendAt at h0
         rw [hchain, hch1] at h0
         obtain ⟨hone, hjn, hfpc, hgo⟩ := h0
-        obtain ⟨-, hsc1⟩ := s1 (by rw [hpre0]; rfl) hsc (S.ownP M g1)
+        obtain ⟨-, hsc1⟩ := s1 (by rw [hpre0]; rfl) hsc
         refine ⟨hsc1, hone, hjn, hfpc, fun k t hxk hjt ↦ ⟨0, ?_, fun _ ↦ Nat.zero_le _⟩⟩
         rw [hgo k t (by rw [← h43.1, hx, hxk]) (by rw [← h43.2]; exact hjt)]
-        exact RunT.refl _
+        exact RunC.refl _
       next => cases hm
   have hmo : ∀ nx, (ra s.tbl jn one fp nx st1.sc st2 ((H).matchIn x st st2 c) 0 (st2, (H).matchIn x st st2 c)).2.ok =
       true → matchOk X cl q s c.pend c.nm x = true ∧ (chainStep X cl q s c.nm x).1 = true := fun nx h ↦ by
@@ -651,7 +647,7 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
     dsimp only at gE htbl hrun
     rw [hqE] at gE htbl hrun
     refine ⟨fun e _ ↦ hnm.mono e, gE.mono (fun z h ↦ (a1.trans a2).may z h) aER.may, ?_⟩
-    intro Ps Dk κ L fp' kfps hdr ck M hsc r0 h0
+    intro κ L fp' kfps hdr ck M hsc r0 h0
     obtain ⟨hsc1, hone, hjn, hfp, hgo⟩ := hH (wE.gr.trans hWE.gr) hmok L fp' kfps hdr ck M hsc r0 h0
     obtain ⟨pc, hsl, hjt⟩ := S.tbl _ (hW.tbl.mem (aER.tbl.mem htbl))
     have hpc : pc = X.entry + t := (Option.some.inj hsl).symm
@@ -668,7 +664,7 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
       simp only [Pi.add_apply]
       omega
     · rcases hd with hd | ⟨he, hr'⟩
-      · exact Or.inl ⟨hd.1, Or.inl hd.2⟩
+      · exact Or.inl hd
       · have hr' : r = reg X fp' tJ := hr'
         have hpF : ((H).matchOut c qE.2).pend = 0 := pE
         exact Or.inr ⟨he, (at_reg hpF).mpr (by rw [hr', hpcR]), by rw [need_eq hW.gr S.nofail]; exact hsc1⟩
@@ -698,7 +694,7 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
     dsimp only at gE htbl hrun
     rw [hqE] at gE htbl hrun
     refine ⟨fun e _ ↦ hnm.mono e, gE.mono (fun z h ↦ (a1.trans a2).may z h) aER.may, ?_⟩
-    intro Ps Dk κ L fp' kfps hdr ck M hsc r0 h0
+    intro κ L fp' kfps hdr ck M hsc r0 h0
     obtain ⟨hsc1, hone, hjn, hfp, hgo⟩ := hH (wE.gr.trans hWE.gr) hmok L fp' kfps hdr ck M hsc r0 h0
     obtain ⟨pc, hsl, hjt⟩ := S.tbl _ (hW.tbl.mem (aER.tbl.mem htbl))
     have hpc : pc = X.entry + t := (Option.some.inj hsl).symm
@@ -714,7 +710,7 @@ theorem stm_match (S : SEnv j X cl q fin σ es vs) (x : V) (arms : List (List St
       simp only [Pi.add_apply]
       omega
     · rcases hd with hd | ⟨he, hend⟩
-      · exact Or.inl ⟨hd.1, Or.inl hd.2⟩
+      · exact Or.inl hd
       · -- the end: the next `match`'s pending jump
         refine Or.inr ⟨he, ?_, hsc1⟩
         have hpF : ((H).matchOut c qE.2).pend ≠ 0 := pE hok

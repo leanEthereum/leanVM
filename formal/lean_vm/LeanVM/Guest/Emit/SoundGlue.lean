@@ -54,8 +54,7 @@ public section
 /-- The walk's environment of function `j` at frame `fp`, over the code `code` with the return
 continuation `kret`: the function's own (`walkEnv`), or a prefix of its code with none, for the
 statements before a cut (`prefix_holds`). -/
-@[expose] noncomputable def walkEnvC (j : ℕ) (X : Ctx) (A : Choices) {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) (fp : K)
-    (k : ℕ)
+@[expose] noncomputable def walkEnvC (j : ℕ) (X : Ctx) (A : Choices) {κ : ℕ} (L : MemoryImage κ) (fp : K) (k : ℕ)
     (Prog : Core.Program) (cert : FnId → Cert) (A' : FnId → K → List E → List E → Prop)
     (code : List OffsetInstruction) (kret : List E → Prop) : Env where
   X := X
@@ -65,18 +64,16 @@ statements before a cut (`prefix_holds`). -/
   code := code
   κ := κ
   L := L
-  R := R
   fp := fp
   Kb := k
-  CR := RL Prog L R cert A'
+  CR := RL Prog L cert A'
   kret := kret
   Q := True
 
 /-- The walk's environment of function `j` at frame `fp`. -/
-noncomputable abbrev walkEnv (j : ℕ) (X : Ctx) (A : Choices) {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) (fp : K)
-    (k : ℕ)
+noncomputable abbrev walkEnv (j : ℕ) (X : Ctx) (A : Choices) {κ : ℕ} (L : MemoryImage κ) (fp : K) (k : ℕ)
     (Prog : Core.Program) (cert : FnId → Cert) (A' : FnId → K → List E → List E → Prop) : Env :=
-  walkEnvC j X A L R fp k Prog cert A' (fnOf j).code (RetW L fp (certOf j) (coreOf j).params.length (j == 1) k)
+  walkEnvC j X A L fp k Prog cert A' (fnOf j).code (RetW L fp (certOf j) (coreOf j).params.length (j == 1) k)
 
 theorem CtxOf.pre {j : ℕ} {X : Ctx} (h : CtxOf j X) : X.pre = (certOf j).pre := h.2.2.2.2.2.1
 theorem CtxOf.sem {j : ℕ} {X : Ctx} (h : CtxOf j X) : X.sem = (certOf j).sem := h.2.2.2.2.2.2.1
@@ -94,12 +91,12 @@ theorem sigIs_spec {ss : List Sig} {f : FnId} {na nr : ℕ} (h : sigIs ss f na n
 
 /-- **The cuts' facts** at frame `fp`, those of the context's cuts starting before offset `B`: the
 bounds on memory they know and the tagged tuples they hand on. -/
-def CutsBelow (X : Ctx) {κ : ℕ} (L : MemoryImage κ) (R : KeccakRows) (fp : K) (B : ℕ) : Prop :=
-  ∀ c ∈ X.cuts, c.J < B → MemKnown L fp c.known ∧ MemIf L fp c.knownIf ∧ SemHolds glob L R fp c.sems
+def CutsBelow (X : Ctx) {κ : ℕ} (L : MemoryImage κ) (fp : K) (B : ℕ) : Prop :=
+  ∀ c ∈ X.cuts, c.J < B → MemKnown L fp c.known ∧ MemIf L fp c.knownIf ∧ SemHolds glob L fp c.sems
 
 section Facts
 
-variable {j : ℕ} {X : Ctx} {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {B pc : ℕ}
+variable {j : ℕ} {X : Ctx} {κ : ℕ} {L : MemoryImage κ} {fp : K} {B pc : ℕ}
 
 theorem mem_cutsAt {c : Check.Cut} (hc : c ∈ cutsAt X pc) : c ∈ X.cuts ∧ c.J ≤ pc := by
   unfold cutsAt at hc
@@ -107,7 +104,7 @@ theorem mem_cutsAt {c : Check.Cut} (hc : c ∈ cutsAt X pc) : c ∈ X.cuts ∧ c
   exact ⟨hc, Nat.ble_eq.mp hJ⟩
 
 /-- **The bounds on memory known at `pc`** (`memsAt`) hold, `pc` before `B`. -/
-theorem memsAt_holds (hX : CtxOf j X) (hmem : MemPre L fp (certOf j).mem) (hK : CutsBelow X L R fp B)
+theorem memsAt_holds (hX : CtxOf j X) (hmem : MemPre L fp (certOf j).mem) (hK : CutsBelow X L fp B)
     (hpc : pc < B) : MemIf L fp (memsAt X pc) := by
   intro m hm
   rcases List.mem_append.mp hm with hm | hm
@@ -121,8 +118,8 @@ theorem memsAt_holds (hX : CtxOf j X) (hmem : MemPre L fp (certOf j).mem) (hK : 
     · exact h2 m hm
 
 /-- **The tagged tuples known at `pc`** (`semsAt`) hold, `pc` before `B`. -/
-theorem semsAt_holds (hX : CtxOf j X) (hsem : SemHolds glob L R fp (certOf j).sem) (hK : CutsBelow X L R fp B)
-    (hpc : pc < B) : ∀ q ∈ semsAt X pc, SemRel glob q.1 (rdG L R) (q.2.map (wd L fp)) := by
+theorem semsAt_holds (hX : CtxOf j X) (hsem : SemHolds glob L fp (certOf j).sem) (hK : CutsBelow X L fp B)
+    (hpc : pc < B) : ∀ q ∈ semsAt X pc, SemRel glob q.1 L.read (q.2.map (wd L fp)) := by
   intro q hq
   rcases List.mem_append.mp hq with hq | hq
   · rw [hX.sem] at hq
@@ -252,10 +249,10 @@ offset holding, its condition not zero and a dispatch's selector at its arm, the
 hold of the frame the call set up. -/
 theorem semCallOk_sound {E : Env} {sc : Scope} (hS : ScopeHolds E sc) {pc : ℕ} {oc : Option ℕ}
     {sel : Option (ℕ × ℕ)} {f : FnId} {args : List ℕ} {nfp : ℕ} {loop : Bool} {pv : K}
-    (hsems : ∀ q ∈ semsAt E.X pc, SemRel glob q.1 (rdG E.L E.R) (q.2.map (wd E.L E.fp)))
+    (hsems : ∀ q ∈ semsAt E.X pc, SemRel glob q.1 E.L.read (q.2.map (wd E.L E.fp)))
     (h : semCallOk E.X sc pc oc sel f args = true) (hoc : ∀ c ∈ oc, wd E.L E.fp c ≠ 0)
     (hsel : ∀ p ∈ sel, CellIs E.L E.fp p.1 (.gp p.2)) (hf : CallFrame E nfp args loop pv) :
-    SemHolds glob E.L E.R pv (semOf E.X f) := by
+    SemHolds glob E.L pv (semOf E.X f) := by
   unfold semCallOk at h
   replace h := ((Bool.and_eq_true _ _).mp h).2
   intro s hs'
@@ -306,7 +303,7 @@ theorem semCallOk_sound {E : Env} {sc : Scope} (hS : ScopeHolds E sc) {pc : ℕ}
       obtain ⟨pcx, hxe⟩ := hS.avail _ _ hx
       have hsum := perm3_wd hm' (wd_xor (pc := pcx) hxe)
       have hc0 := hoc c rfl
-      have hw : SemRel glob tagNe (rdG E.L E.R) [wd E.L E.fp a, wd E.L E.fp b] := by
+      have hw : SemRel glob tagNe E.L.read [wd E.L E.fp a, wd E.L E.fp b] := by
         unfold SemRel SemRel0
         simp only [tagNe, show ¬ 2 ^ 32 ≤ 1 by omega, show ¬ 2 ^ 31 ≤ 1 by omega, ↓reduceIte,
           List.getD_cons_zero, List.getD_cons_succ]
@@ -338,16 +335,16 @@ theorem semCallOk_sound {E : Env} {sc : Scope} (hS : ScopeHolds E sc) {pc : ℕ}
 
 /-- **A callee's contract** as the walk reads it, at any code and continuation: the facts known are
 the cuts' before the code's end (`CutsBelow`). -/
-theorem calleeOk_of {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {k : ℕ}
+theorem calleeOk_of {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImage κ} {fp : K} {k : ℕ}
     {Prog : Core.Program} {cert : FnId → Cert} {A' : FnId → K → List E → List E → Prop}
     {code : List OffsetInstruction} {kret : List E → Prop}
     (hX : CtxOf j X) (hs : calleesOk X ((certOf j).callees.map glob.sig) = true)
     (hg : (certOf j).callees.all good = true)
-    (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L R i) (Post Prog glob L R cert A' i))
-    (hjt : JTHolds glob L) (hsem : SemHolds glob L R fp (certOf j).sem) (hpreJ : BndHolds L fp (certOf j).pre)
+    (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L i) (Post Prog glob L cert A' i))
+    (hjt : JTHolds glob L) (hsem : SemHolds glob L fp (certOf j).sem) (hpreJ : BndHolds L fp (certOf j).pre)
     (hmemJ : MemPre L fp (certOf j).mem)
     {f : FnId} {na nr : ℕ} (hsig : sigIs ((certOf j).callees.map glob.sig) f na nr = true) :
-    CalleeOk (walkEnvC j X A L R fp k Prog cert A' code kret) (CutsBelow X L R fp code.length) f na nr := by
+    CalleeOk (walkEnvC j X A L fp k Prog cert A' code kret) (CutsBelow X L fp code.length) f na nr := by
   obtain ⟨s, hsm, hname, hna, hnr⟩ := sigIs_spec hsig
   obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hsm
   have hgood := List.all_eq_true.mp hg i hi
@@ -359,7 +356,7 @@ theorem calleeOk_of {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImag
   have hpo := beq_iff_eq.mp hpo
   have hmem := beq_iff_eq.mp hmem
   unfold CalleeOk
-  refine ⟨Pre glob L R i, Post Prog glob L R cert A' i, fun e he ↦ ?_, fun pv hQ ↦ ?_,
+  refine ⟨Pre glob L i, Post Prog glob L cert A' i, fun e he ↦ ?_, fun pv hQ ↦ ?_,
     fun sc pc oc sel _ args loop pv hK hsc hpc hck hoc hsl hlen hloop hf ↦ ⟨hgood, hjt, ?_, ?_, ?_, ?_⟩⟩
   · obtain ⟨i', h1, h2, hn, he'⟩ := hX.2.2.2.1 f e he
     have : i = i' := by
@@ -432,7 +429,7 @@ theorem agrees_take {En : Env} {st : St} {n : ℕ} {kr : List E → Prop} (hA : 
 
 section Run
 
-variable {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImage κ} {R : KeccakRows} {fp : K} {k : ℕ} {Prog : Core.Program}
+variable {j : ℕ} {X : Ctx} {A : Choices} {κ : ℕ} {L : MemoryImage κ} {fp : K} {k : ℕ} {Prog : Core.Program}
   {cert : FnId → Cert} {A' : FnId → K → List E → List E → Prop}
 
 /-- **What every walk of function `j`'s body reads**, at any code and continuation: the code
@@ -442,18 +439,18 @@ theorem bodyHyps_of (hj : j < nFns) (hX : CtxOf j X) (hlocs : A.locs = (certOf j
     (hlen : (certOf j).locs.length < 2 ^ indexDepth)
     (hcells : ∀ c ∈ (certOf j).locs, c + 1 < 2 ^ indexDepth)
     (hs : calleesOk X ((certOf j).callees.map glob.sig) = true) (hg : (certOf j).callees.all good = true)
-    (hκ : κ ≤ 32) (hT : KeccakTable guestProgram L R) (hfp : X.main = true → fp = 1)
-    (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L R i) (Post Prog glob L R cert A' i))
+    (hκ : κ ≤ 32) (hfp : X.main = true → fp = 1)
+    (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L i) (Post Prog glob L cert A' i))
     (hjt : JTHolds glob L) (hpre : BndHolds L fp (certOf j).pre) (hmem : MemPre L fp (certOf j).mem)
-    (hsem : SemHolds glob L R fp (certOf j).sem) {n : ℕ} {kret : List E → Prop}
+    (hsem : SemHolds glob L fp (certOf j).sem) {n : ℕ} {kret : List E → Prop}
     (hret : ∀ vs : List Core.V, vs.length = (certOf j).nret →
-      (X.main = false → ∀ st k', RetFacts (walkEnvC j X A L R fp k Prog cert A' ((fnOf j).code.take n) kret) st k' vs →
-        kret (vs.map (walkEnvC j X A L R fp k Prog cert A' ((fnOf j).code.take n) kret).σ)) ∧
-      (X.main = true → kret (vs.map (walkEnvC j X A L R fp k Prog cert A' ((fnOf j).code.take n) kret).σ)))
+      (X.main = false → ∀ st k', RetFacts (walkEnvC j X A L fp k Prog cert A' ((fnOf j).code.take n) kret) st k' vs →
+        kret (vs.map (walkEnvC j X A L fp k Prog cert A' ((fnOf j).code.take n) kret).σ)) ∧
+      (X.main = true → kret (vs.map (walkEnvC j X A L fp k Prog cert A' ((fnOf j).code.take n) kret).σ)))
     (htail : (certOf j).nret = 0 → ∀ k' < k, ∀ r, retRegs L fp = some r → SafeReached guestProgram L k' r → kret []) :
-    BodyHyps (walkEnvC j X A L R fp k Prog cert A' ((fnOf j).code.take n) kret)
-      (CutsBelow X L R fp ((fnOf j).code.take n).length) ((certOf j).callees.map glob.sig) (certOf j).nret := by
-  refine ⟨⟨hX.2.2.1, hfp, ?_, hκ, hT⟩, fun _ ↦ by show BndHolds L fp X.pre; rw [hX.pre]; exact hpre,
+    BodyHyps (walkEnvC j X A L fp k Prog cert A' ((fnOf j).code.take n) kret)
+      (CutsBelow X L fp ((fnOf j).code.take n).length) ((certOf j).callees.map glob.sig) (certOf j).nret := by
+  refine ⟨⟨hX.2.2.1, hfp, ?_, hκ⟩, fun _ ↦ by show BndHolds L fp X.pre; rw [hX.pre]; exact hpre,
     fun hK _ hpc ↦ memsAt_holds hX hmem hK hpc, fun f na nr h ↦ calleeOk_of hX hs hg hC hjt hsem hpre hmem h,
     hret, htail,
     fun p ↦ ?_⟩
@@ -475,20 +472,20 @@ theorem prefix_holds (hj : j < nFns) (hX : CtxOf j X) (hlocs : A.locs = (certOf 
     (hlen : (certOf j).locs.length < 2 ^ indexDepth)
     (hcells : ∀ c ∈ (certOf j).locs, c + 1 < 2 ^ indexDepth)
     (hs : calleesOk X ((certOf j).callees.map glob.sig) = true) (hg : (certOf j).callees.all good = true)
-    (hκ : κ ≤ 32) (hT : KeccakTable guestProgram L R) (hfp : X.main = true → fp = 1)
-    (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L R i) (Post Prog glob L R cert A' i))
+    (hκ : κ ≤ 32) (hfp : X.main = true → fp = 1)
+    (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L i) (Post Prog glob L cert A' i))
     (hjt : JTHolds glob L) (hpre : BndHolds L fp (certOf j).pre) (hmem : MemPre L fp (certOf j).mem)
-    (hsem : SemHolds glob L R fp (certOf j).sem)
-    (hinit : ∀ code kret, Sim (walkEnvC j X A L R fp k Prog cert A' code kret)
+    (hsem : SemHolds glob L fp (certOf j).sem)
+    (hinit : ∀ code kret, Sim (walkEnvC j X A L fp k Prog cert A' code kret)
       (init (coreOf j).params.length X.main A.fp0 A.sites) k)
-    (hAg : Agrees (walkEnv j X A L R fp k Prog cert A') (Emit.run X (coreOf j) A))
+    (hAg : Agrees (walkEnv j X A L fp k Prog cert A') (Emit.run X (coreOf j) A))
     (har : arityOk (coreOf j) ((certOf j).callees.map glob.sig) = true)
     (hrets : retsL (certOf j).nret (coreOf j).body = true) {c : Check.Cut}
     (ce : cutEnd c.J (emitL X (locTrieFrom A.locs 0 .nil) A.fs (coreOf j).params.length
       ((coreOf j).body.take c.start) (init (coreOf j).params.length X.main A.fp0 A.sites)) = true)
-    (hK : CutsBelow X L R fp ((fnOf j).code.take c.J).length) :
-    Core.Stmt.HoldsList (RL Prog L R cert A') (rdG L R)
-      (walkEnvC j X A L R fp k Prog cert A' ((fnOf j).code.take c.J) (fun _ ↦ True)).σ
+    (hK : CutsBelow X L fp ((fnOf j).code.take c.J).length) :
+    Core.Stmt.HoldsList (RL Prog L cert A') L.read
+      (walkEnvC j X A L fp k Prog cert A' ((fnOf j).code.take c.J) (fun _ ↦ True)).σ
       ((coreOf j).body.take c.start) True (fun _ ↦ True) := by
   set P := emitL X (locTrieFrom A.locs 0 .nil) A.fs (coreOf j).params.length
     ((coreOf j).body.take c.start) (init (coreOf j).params.length X.main A.fp0 A.sites)
@@ -502,7 +499,7 @@ theorem prefix_holds (hj : j < nFns) (hX : CtxOf j X) (hlocs : A.locs = (certOf 
   have hPJ : P.pc ≤ c.J := by
     simp only [cutEnd, Bool.and_eq_true, Nat.ble_eq] at ce
     exact ce.2
-  have hAg' : Agrees (walkEnvC j X A L R fp k Prog cert A' ((fnOf j).code.take c.J) (fun _ ↦ True)) P :=
+  have hAg' : Agrees (walkEnvC j X A L fp k Prog cert A' ((fnOf j).code.take c.J) (fun _ ↦ True)) P :=
     agrees_take (hAg.of_grows hPg) (by omega)
   -- the prefix's calls and returns are the body's
   have hb : (retsL (certOf j).nret ((coreOf j).body.take c.start) &&
@@ -512,47 +509,9 @@ theorem prefix_holds (hj : j < nFns) (hX : CtxOf j X) (hlocs : A.locs = (certOf 
       aritiesL ((certOf j).callees.map glob.sig) ((coreOf j).body.drop c.start)) = true := by
     rw [← aritiesL_append, List.take_append_drop]; exact har
   simp only [Bool.and_eq_true] at hb ha
-  have hB := bodyHyps_of (n := c.J) (kret := fun _ ↦ True) hj hX hlocs hlen hcells hs hg hκ hT hfp hC hjt hpre hmem
+  have hB := bodyHyps_of (n := c.J) (kret := fun _ ↦ True) hj hX hlocs hlen hcells hs hg hκ hfp hC hjt hpre hmem
     hsem (fun _ _ ↦ ⟨fun _ _ _ _ ↦ trivial, fun _ ↦ trivial⟩) (fun _ _ _ _ _ _ ↦ trivial)
   exact (holdsListQ_true _ _ _).mp (blockSim_body hB _ ha.1 hb.1 _ k hK (hinit _ _) hAg' True fun _ _ ↦ trivial)
-
-/-- **Every cut's facts hold**, below any offset: each cut's prefix is walked on the code up to its offset
-(`cutsOk`, `prefix_holds`), where only earlier cuts' facts are read, by induction on the offset. -/
-theorem cutsBelow_of_emit (hj : j < nFns) (hX : CtxOf j X) (hlocs : A.locs = (certOf j).locs)
-    (hlen : (certOf j).locs.length < 2 ^ indexDepth)
-    (hcells : ∀ c ∈ (certOf j).locs, c + 1 < 2 ^ indexDepth)
-    (hs : calleesOk X ((certOf j).callees.map glob.sig) = true) (hg : (certOf j).callees.all good = true)
-    (hκ : κ ≤ 32) (hT : KeccakTable guestProgram L R) (hfp : X.main = true → fp = 1)
-    (hC : ∀ i, FunSpecLtReached guestProgram L k (glob.sig i).entry (Pre glob L R i) (Post Prog glob L R cert A' i))
-    (hjt : JTHolds glob L) (hpre : BndHolds L fp (certOf j).pre) (hmem : MemPre L fp (certOf j).mem)
-    (hsem : SemHolds glob L R fp (certOf j).sem)
-    (hinit : ∀ code kret, Sim (walkEnvC j X A L R fp k Prog cert A' code kret)
-      (init (coreOf j).params.length X.main A.fp0 A.sites) k)
-    (hAg : Agrees (walkEnv j X A L R fp k Prog cert A') (Emit.run X (coreOf j) A))
-    (har : arityOk (coreOf j) ((certOf j).callees.map glob.sig) = true)
-    (hrets : retsL (certOf j).nret (coreOf j).body = true) (hcut : cutsOk X (coreOf j) A = true)
-    (hknown : ∀ i ≤ (certOf j).cuts.length, 0 < i → Core.Stmt.HoldsList (RL Prog L R cert A') (rdG L R)
-      (valG L fp (certOf j)) ((coreOf j).body.take ((certOf j).cutAt i).start) True (fun _ ↦ True) →
-        Local.CutKn glob L R fp (certOf j) i) :
-    ∀ B, CutsBelow X L R fp B := by
-  have hσ : ∀ code kret, (walkEnvC j X A L R fp k Prog cert A' code kret).σ = valG L fp (certOf j) :=
-    fun code kret ↦ Env.σ_eq_valG (by show locTrieFrom A.locs 0 .nil = _; rw [hlocs]) hlen
-  intro B
-  induction B using Nat.strong_induction_on with
-  | _ B ih =>
-  intro c hc hJ
-  have hce := List.all_eq_true.mp hcut c hc
-  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem (hX.cuts c hc)
-  have hcutAt : (certOf j).cutAt (i + 1) = (certOf j).cuts[i] := nth_eq hi
-  have hlenJ : ((fnOf j).code.take (certOf j).cuts[i].J).length < B := by
-    rw [List.length_take]; omega
-  have hpfx := prefix_holds hj hX hlocs hlen hcells hs hg hκ hT hfp hC hjt hpre hmem hsem hinit hAg har hrets
-    hce (ih _ hlenJ)
-  rw [hσ] at hpfx
-  have hkn := hknown (i + 1) (by omega) (by omega) (by rw [hcutAt]; exact hpfx)
-  unfold CutKn at hkn
-  rw [hcutAt] at hkn
-  exact hkn
 
 end Run
 
@@ -561,15 +520,15 @@ end Run
 offset (`cutsOk`), where only earlier cuts' facts are read, by induction on the offset. -/
 theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : EmitAt j X A) : RunSound j := by
   obtain ⟨hX, hok, htab, hlocs, hfp1, -, hret, har, hent, hs, hg, hcut⟩ := h
-  refine ⟨hfp1, fun L R fp k Prog cert A' hfind hpows hκ hT hfp hcert hC hjt henv hpre hmem hsem hknown hsafe ↦ ?_⟩
+  refine ⟨hfp1, fun L fp k Prog cert A' hfind hpows hκ hfp hcert hC hjt henv hpre hmem hsem hknown hsafe ↦ ?_⟩
   simp only [retOk, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', List.isEmpty_iff, Nat.beq_eq] at hret
   obtain ⟨⟨⟨hlast, hrets⟩, hpost⟩, hmainret⟩ := hret
   simp only [entryOk, Bool.and_eq_true, Nat.blt_eq, List.all_eq_true, Bool.or_eq_true, Nat.beq_eq] at hent
   obtain ⟨⟨⟨hlen, hcells⟩, hrun⟩, hfp0⟩ := hent
   have hfpm : X.main = true → fp = 1 := fun hm ↦ hfp (by rw [hfp1]; exact hX.2.1 ▸ hm)
-  have hσ : ∀ code kret, (walkEnvC j X A L R fp k Prog cert A' code kret).σ = valG L fp (certOf j) :=
+  have hσ : ∀ code kret, (walkEnvC j X A L fp k Prog cert A' code kret).σ = valG L fp (certOf j) :=
     fun code kret ↦ Env.σ_eq_valG (by show locTrieFrom A.locs 0 .nil = _; rw [hlocs]) hlen
-  have hinit : ∀ code kret, Sim (walkEnvC j X A L R fp k Prog cert A' code kret)
+  have hinit : ∀ code kret, Sim (walkEnvC j X A L fp k Prog cert A' code kret)
       (init (coreOf j).params.length X.main A.fp0 A.sites) k := fun code kret ↦
     sim_init le_rfl (by show SafeReached guestProgram L k ⟨addressOfIndex X.entry, fp⟩; rw [hX.1]; exact hsafe)
       fun hc ↦ by
@@ -579,11 +538,28 @@ theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : 
         · rename_i hg
           exact henv _ _ hg
         · cases h0
-  set E := walkEnv j X A L R fp k Prog cert A' with hE
+  set E := walkEnv j X A L fp k Prog cert A' with hE
   have hAg : Agrees E (Emit.run X (coreOf j) A) := agrees_run hok htab hjt
   have hcode : (fnOf j).code.take (fnOf j).code.length = (fnOf j).code := List.take_length
-  have hcuts := cutsBelow_of_emit hj hX hlocs hlen hcells hs hg hκ hT hfpm hC hjt hpre hmem hsem hinit hAg har hrets
-    hcut hknown
+  -- each cut's facts, from its statements before it (`prefix_holds`), below any offset by induction:
+  -- a cut's prefix reads only the facts of the cuts before its offset
+  have hcuts : ∀ B, CutsBelow X L fp B := by
+    intro B
+    induction B using Nat.strong_induction_on with
+    | _ B ih =>
+    intro c hc hJ
+    have hce := List.all_eq_true.mp hcut c hc
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem (hX.cuts c hc)
+    have hcutAt : (certOf j).cutAt (i + 1) = (certOf j).cuts[i] := nth_eq hi
+    have hlenJ : ((fnOf j).code.take (certOf j).cuts[i].J).length < B := by
+      rw [List.length_take]; omega
+    have hpfx := prefix_holds hj hX hlocs hlen hcells hs hg hκ hfpm hC hjt hpre hmem hsem hinit hAg har hrets
+      hce (ih _ hlenJ)
+    rw [hσ] at hpfx
+    have hkn := hknown (i + 1) (by omega) (by omega) (by rw [hcutAt]; exact hpfx)
+    unfold CutKn at hkn
+    rw [hcutAt] at hkn
+    exact hkn
   -- the body
   have hnret0 : (j == 1) = true → (certOf j).nret = 0 := fun hm ↦ by
     rcases hmainret with h | h
@@ -594,7 +570,7 @@ theorem runSound_of_emit {j : ℕ} (hj : j < nFns) {X : Ctx} {A : Choices} (h : 
     · rw [h0] at h; cases h
     · exact h
   have hB := bodyHyps_of (n := (fnOf j).code.length)
-    (kret := RetW L fp (certOf j) (coreOf j).params.length (j == 1) k) hj hX hlocs hlen hcells hs hg hκ hT hfpm hC hjt
+    (kret := RetW L fp (certOf j) (coreOf j).params.length (j == 1) k) hj hX hlocs hlen hcells hs hg hκ hfpm hC hjt
     hpre hmem hsem (fun vs hl ↦ ⟨fun hm st k' hR ↦ ?_, fun hm ↦ ?_⟩) (fun h0 k' hk' r hr hs' ↦ ?_)
   rotate_left
   · refine ⟨by rw [hR.words, hl]; rfl, fun _ ↦ ?_, fun p hp ↦ hR.post p (by rw [← hX.post] at hp; exact hp)⟩

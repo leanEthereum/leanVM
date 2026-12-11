@@ -38,8 +38,6 @@ def hint_vals(h):
         return [h[1]]
     if k == 'allocDyn':
         return [h[1], h[2]]
-    if k == 'keccakFree':
-        return []
     raise ValueError(k)
 
 

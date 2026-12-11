@@ -36,7 +36,7 @@ theorem eff_le {c : CS} {st st' : St} (hb : Grows c.base st) (h : Grows st st') 
   unfold Eff; rw [spanC_trans hb h]; omega
 
 theorem spanC_pc {a b : St} (h : b.pc ≤ a.pc) (op : Opcode) : spanC a b op = 0 := by
-  unfold spanC spanAdd; simp only [Nat.sub_eq]; rw [Nat.sub_eq_zero_of_le h, outCnt_zero, OpCounts.zero_f]
+  unfold spanC spanAdd; simp only [Nat.sub_eq]; rw [Nat.sub_eq_zero_of_le h, outCnt_zero, C6.zero_f]
 
 section
 
@@ -146,7 +146,7 @@ theorem mono_sIteH (cv : Core.V) (z n : List Core.Stmt) (rz rn : St × CS → St
     unfold Eff
     dsimp only [hooks]
     rw [spanC_trans hB.base g]
-    have := OpCounts.le_max_right (spanAdd (nest st2 qA.1) sA' qA.2.cnt) qB.2.cnt op
+    have := C6.le_max_right (spanAdd (nest st2 qA.1) sA' qA.2.cnt) qB.2.cnt op
     omega
 
 /-- Past an arm: the running companion's base is past the arm, its verdict the arm's and more, its
@@ -156,7 +156,7 @@ theorem armOut_spec (sA sJ : St) (c0 r a : CS) :
       ∀ op, r.cnt.f op ≤ ((H).armOut sA sJ c0 r a).cnt.f op := by
   simp only [hooks]
   rcases r.ac with _ | ⟨b, bs⟩
-  · exact ⟨rfl, fun h ↦ by simp only [Bool.and_eq_true] at h; exact h.1, fun op ↦ OpCounts.le_max_left _ _ op⟩
+  · exact ⟨rfl, fun h ↦ by simp only [Bool.and_eq_true] at h; exact h.1, fun op ↦ C6.le_max_left _ _ op⟩
   · exact ⟨rfl, fun h ↦ by simp only [Bool.and_eq_true] at h; exact h.1.1, fun _ ↦ le_refl _⟩
 
 /-- Past an arm, the counts of the arms to come. -/
@@ -175,14 +175,14 @@ theorem armOut_le (sA sJ : St) (c0 r a : CS) (hok : ((H).armOut sA sJ c0 r a).ok
   simp only [hooks]
   rcases r.ac with _ | ⟨b, bs⟩
   · intro _
-    have := OpCounts.le_max_right r.cnt (spanAdd sA sJ a.cnt) op
+    have := C6.le_max_right r.cnt (spanAdd sA sJ a.cnt) op
     simp only [List.isEmpty_nil, Bool.cond_true, List.headD_nil, List.getD_nil]
     omega
   · intro hok
     simp only [Bool.and_eq_true] at hok
-    have := OpCounts.le_sound hok.2 op
+    have := C6.le_sound hok.2 op
     have := h0 op
-    simp only [List.isEmpty_cons, Bool.cond_false, List.headD_cons, OpCounts.zero_f]
+    simp only [List.isEmpty_cons, Bool.cond_false, List.headD_cons, C6.zero_f]
     omega
 
 /-- What a `match`'s arms' walk on pairs gives the running companion, at its base. -/

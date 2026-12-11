@@ -85,7 +85,7 @@ end
 public section
 
 variable {P : Core.Program} {rd : Reader} {Is : List Inst}
-variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {free : Registers K → Vector UInt8 18} {A : FnId → FnAl} {T : Tree}
+variable {prog : LeanIsaProgram} {κ : ℕ} {img : MemoryImage κ} {A : FnId → FnAl} {T : Tree}
 
 theorem calls_atoms_ret : ∀ (as : List Atom) {es : List Ev} {vs : List V} {σ : Val},
     walk σ (as.map Stmt.atom ⧺ [.ret []]) = .ret es vs → calls es = []
@@ -144,7 +144,7 @@ theorem stepRule_off (hP : ProgAl prog P A)
     (hIs : ∀ I ∈ Is, ∀ (i : ℕ) (k : Tree), I.t.kids[i]? = some k → ∃ J ∈ Is, J.t = k ∧ I.kidFps[i]? = some J.fp)
     {pc fp : ℕ} {done : List Pop} {e : Ent} {st : List Ent} {r' : Registers K}
     (h : RefOk P rd Is T (memOf img) (entOf A) (alOf A) pc fp (done, e :: st)) (hc : JumpCells img A e pc)
-    (hstep : step prog img free (regs pc fp) = some r')
+    (hstep : step prog img (regs pc fp) = some r')
     (hne' : r' ≠ Registers.final prog ∨ ∀ oc od of, (A e.I.t.name).code[pc - entOf A e.I.t.name]? = some (.jump oc od of) →
       (A e.I.t.name).X.selfAt of = false) :
     ∃ off, pc = entOf A e.I.t.name + off ∧ ∃ pc' fp' s', r' = regs pc' fp' ∧

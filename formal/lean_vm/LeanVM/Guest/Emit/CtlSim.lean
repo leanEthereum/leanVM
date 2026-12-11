@@ -110,9 +110,9 @@ theorem instrOk_setPc {X : Emit.Ctx} (hp : X.pows.Ok) {ins : OffsetInstruction} 
 /-- **A `SET` of a function offset that the run passes.** -/
 theorem run_setPc {E : Env} (hE : EnvOk E) {w k o t : ℕ} {ins : OffsetInstruction}
     (hw : E.code[w]? = some ins) (hok : instrOk E.X ins (.set o (.pc t)) = true)
-    (hs : SafeReached guestProgram E.L E.free k ⟨addressOfIndex (E.X.entry + w), E.fp⟩) :
+    (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + w), E.fp⟩) :
     ∃ k', k = k' + 1 ∧ CellIs E.L E.fp o (.gp (E.X.entry + t)) ∧
-      SafeReached guestProgram E.L E.free k' ⟨addressOfIndex (E.X.entry + w + 1), E.fp⟩ := by
+      SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + w + 1), E.fp⟩ := by
   obtain ⟨k0, rfl, hk0⟩ := instrOk_setPc hE.pows hok
   obtain ⟨k', rfl, hO, hs'⟩ := step_plain hE.fetch hw rfl hs
   refine ⟨k', rfl, ?_, hs'⟩
@@ -126,10 +126,10 @@ theorem run_jumpOne {E : Env} (hE : EnvOk E) {w k o d f t : ℕ} {ins : OffsetIn
     (hw : E.code[w]? = some ins) (hok : instrOk E.X ins (.jump o d f) = true)
     (ho : CellIs E.L E.fp o (.gp 0)) (hd : CellIs E.L E.fp d (.gp (E.X.entry + t)))
     (hf : CellIs E.L E.fp f (.fpg 0))
-    (hs : SafeReached guestProgram E.L E.free k ⟨addressOfIndex (E.X.entry + w), E.fp⟩) :
-    ∃ k', k = k' + 1 ∧ SafeReached guestProgram E.L E.free k' ⟨addressOfIndex (E.X.entry + t), E.fp⟩ := by
+    (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + w), E.fp⟩) :
+    ∃ k', k = k' + 1 ∧ SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + t), E.fp⟩ := by
   obtain rfl := instrOk_jump hok
-  obtain ⟨k', rfl, -, hs'⟩ := jump_next (free := E.free) hE.fetch hw ho hd hf hs
+  obtain ⟨k', rfl, -, hs'⟩ := jump_next hE.fetch hw ho hd hf hs
   exact ⟨k', rfl, hs'⟩
 
 /-- **A branch's `JUMP`**: its condition in `K`; the run falls through on `0`, else goes to the
@@ -137,12 +137,12 @@ known function offset, in the frame. -/
 theorem run_branch {E : Env} (hE : EnvOk E) {w k c d f t : ℕ} {ins : OffsetInstruction}
     (hw : E.code[w]? = some ins) (hok : instrOk E.X ins (.jump c d f) = true)
     (hd : CellIs E.L E.fp d (.gp (E.X.entry + t))) (hf : CellIs E.L E.fp f (.fpg 0))
-    (hs : SafeReached guestProgram E.L E.free k ⟨addressOfIndex (E.X.entry + w), E.fp⟩) :
+    (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + w), E.fp⟩) :
     ∃ k', k = k' + 1 ∧ IsInK (wd E.L E.fp c) ∧
-      (wd E.L E.fp c = 0 → SafeReached guestProgram E.L E.free k' ⟨addressOfIndex (E.X.entry + w + 1), E.fp⟩) ∧
-      (wd E.L E.fp c ≠ 0 → SafeReached guestProgram E.L E.free k' ⟨addressOfIndex (E.X.entry + t), E.fp⟩) := by
+      (wd E.L E.fp c = 0 → SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + w + 1), E.fp⟩) ∧
+      (wd E.L E.fp c ≠ 0 → SafeReached guestProgram E.L k' ⟨addressOfIndex (E.X.entry + t), E.fp⟩) := by
   obtain rfl := instrOk_jump hok
-  obtain ⟨k', c0, d0, f0, rfl, -, hc, hd', hf', hcK, -, -, hs'⟩ := step_jump (free := E.free) hE.fetch hw hs
+  obtain ⟨k', c0, d0, f0, rfl, -, hc, hd', hf', hcK, -, -, hs'⟩ := step_jump hE.fetch hw hs
   rw [wd_of hc]
   refine ⟨k', rfl, hcK, fun h0 ↦ by simpa [h0] using hs', fun h0 ↦ ?_⟩
   simp only [h0, ↓reduceIte] at hs'
@@ -192,7 +192,7 @@ theorem Sim.keep {E : Env} {st st' : Emit.St} {k : ℕ} (h : Sim E st k) (hpc : 
 
 /-- The run at a state with no chain pending. -/
 theorem Sim.mk' {E : Env} {st : Emit.St} {k : ℕ} (hle : k ≤ E.Kb) (hc : st.chain = [])
-    (hs : SafeReached guestProgram E.L E.free k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩)
+    (hs : SafeReached guestProgram E.L k ⟨addressOfIndex (E.X.entry + st.pc), E.fp⟩)
     (hsc : ScopeHolds E st.sc) (hpc : st.pc = st.out.length) : Sim E st k :=
   ⟨hle, RunAt.of_safe hc hs, hsc, hpc⟩
 
@@ -249,7 +249,7 @@ theorem stmtSim_ite {E : Env} {Kn : Prop} (hE : EnvOk E)
       IsInK (E.σ c) ∧ (E.σ c = 0 → ∃ k2, Sim E (open1 (put (.jump (cellOf E.loc c) bd fp)
         (put (.set bd (.pc tB)) (need (fpOk E.X st1.sc fp) 30 st1)))) k2) ∧
       (E.σ c ≠ 0 → ∃ k2, k2 ≤ E.Kb ∧
-        SafeReached guestProgram E.L E.free k2 ⟨addressOfIndex (E.X.entry + tB), E.fp⟩) := by
+        SafeReached guestProgram E.L k2 ⟨addressOfIndex (E.X.entry + tB), E.fp⟩) := by
     intro hAA
     have hfp : fpOk E.X st1.sc fp = true := need_true hAA (g2.trans hA0)
     obtain ⟨k1, -, hS1, hc1⟩ := hP1 sA hAA g1A
@@ -268,7 +268,7 @@ theorem stmtSim_ite {E : Env} {Kn : Prop} (hE : EnvOk E)
     have hc2 : (put (.jump (cellOf E.loc c) bd fp) (put (.set bd (.pc tB)) st1)).chain = [] := by
       rw [put_chain, put_chain]; exact hc1
     refine ⟨hK, fun h0' ↦ ⟨kb, Sim.mk' (by omega) hc2 ?_ ?_ ?_⟩, fun h0' ↦ ⟨kb, by omega, hnz h0'⟩⟩
-    · show SafeReached _ _ _ _ ⟨addressOfIndex (E.X.entry + (put _ (put _ st1)).pc), _⟩
+    · show SafeReached _ _ _ ⟨addressOfIndex (E.X.entry + (put _ (put _ st1)).pc), _⟩
       rw [put_pc, put_pc, show E.X.entry + (st1.pc + 1 + 1) = E.X.entry + (st1.pc + 1) + 1 by omega]
       exact h0 h0'
     · show ScopeHolds E (put _ (put _ st1)).sc
@@ -277,7 +277,7 @@ theorem stmtSim_ite {E : Env} {Kn : Prop} (hE : EnvOk E)
   -- the zero block's claim, the run at its end giving `M`
   have zero : Agrees E sA → ∀ (M : Prop) k2, Sim E (open1 (put (.jump (cellOf E.loc c) bd fp)
       (put (.set bd (.pc tB)) (need (fpOk E.X st1.sc fp) 30 st1)))) k2 → (∀ k', Sim E sZ k' → M) →
-      HoldsListQ E.Q E.CR E.rd E.σ z M E.kret := fun hAA M k2 hS2 hM ↦
+      HoldsListQ E.Q E.CR E.L.read E.σ z M E.kret := fun hAA M k2 hS2 hM ↦
     hz _ k2 hKn hS2 (by simp only [Env.B]; rw [hAe]; exact hAA.of_grows kZA.grows) M fun k' hk' ↦ by
       simp only [Env.B] at hk'; rw [hAe] at hk'; exact hM k' hk'
   cases hne : n.isEmpty with
@@ -507,7 +507,7 @@ theorem arm_atC (E : Env) (first jn one fpc en2 xn nf : ℕ) (r : List ℕ) (sc0
 
 /-- A table read by a selector `g^e`: the slot `base + e`'s word. -/
 theorem slot_read {κ : ℕ} {L : MemoryImage κ} {fp : K} {pc xc base en e a : ℕ}
-    (h : Guest.Holds L (fun _ ↦ 0) pc fp (.deref xc base en .cell)) (hx : CellIs L fp xc (.gp e))
+    (h : Guest.Holds L pc fp (.deref xc base en .cell)) (hx : CellIs L fp xc (.gp e))
     (hs : L.read (addressOfIndex (base + e)) = some (ofK (addressOfIndex a))) : CellIs L fp en (.gp a) := by
   obtain ⟨pv, v3, hp, -, h3, hv⟩ := h
   unfold CellIs at hx ⊢
@@ -536,7 +536,7 @@ structure ArmsIn (E : Env) (sc0 : Scope) (first jn one fpc tJ : ℕ) (st2 : Emit
   chain : st2.chain = []
   pc : st2.pc = st2.out.length
   land : ∀ a, E.L.read (addressOfIndex (E.X.tblBase + (first + e))) = some (ofK (addressOfIndex (E.X.entry + a))) →
-    ∃ kL, kL ≤ E.Kb ∧ SafeReached guestProgram E.L E.free kL ⟨addressOfIndex (E.X.entry + a), E.fp⟩
+    ∃ kL, kL ≤ E.Kb ∧ SafeReached guestProgram E.L kL ⟨addressOfIndex (E.X.entry + a), E.fp⟩
 
 /-- **Landing in arm `e`**: its start state, past `ste`, the run there. -/
 theorem ArmsIn.arm {E : Env} {sc0 : Scope} {first jn one fpc tJ : ℕ} {st2 : Emit.St} {e : ℕ}
@@ -563,7 +563,7 @@ theorem arms_join {E : Env} (hE : EnvOk E) {Kn : Prop} (hKn : Kn) {arms : List (
     (hAE : Agrees E (emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2))
     (htJ : (emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2).pc = tJ) {N : Prop}
     (hN : ∀ k', Sim E { emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2 with sc := sc0 } k' → N) :
-    HoldsListQ E.Q E.CR E.rd E.σ arms[e] N E.kret := by
+    HoldsListQ E.Q E.CR E.L.read E.σ arms[e] N E.kret := by
   have hgE := grows_emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2
   generalize hEe : emitArms E.X E.loc E.fs E.np first jn one fpc [] sc0 st2 0 arms st2 = sE at hAE htJ hN hgE
   have hat := fun e' (he' : e' < arms.length) ↦ arm_at E first jn one fpc sc0 st2 arms 0 st2 e' he' hI.chain
@@ -606,7 +606,7 @@ theorem arms_chain {E : Env} {Kn : Prop} (hKn : Kn) {arms : List (List Core.Stmt
     (hAE : Agrees E (emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2))
     {N : Prop} (hN : ∀ k', Sim E { emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2
       with sc := sc0, chain := [jn, fpc, one, tJ, xn, nf] } k' → N) :
-    HoldsListQ E.Q E.CR E.rd E.σ arms[e] N E.kret := by
+    HoldsListQ E.Q E.CR E.L.read E.σ arms[e] N E.kret := by
   have hgE := grows_emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2
   generalize hEe : emitArms E.X E.loc E.fs E.np first jn one fpc (en2 :: xn :: nf :: r) sc0 st2 0 arms st2 = sE
     at hAE hN hgE

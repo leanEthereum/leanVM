@@ -36,7 +36,7 @@ theorem derefsFrom_pc (nfp : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : St), (de
 section
 
 variable {κ : ℕ} {X : Ctx} {L : MemoryImage κ} {fp : ℕ} {E : List EInstr} {code : List OffsetInstruction}
-  {fin : St} {P : Registers K → Prop}
+  {fin : St}
 
 theorem noJump_deref' {x y z : ℕ} {m : DerefMode} : ∀ a b c, EInstr.deref x y z m ≠ .jump a b c := by
   intro _ _ _ h; cases h
@@ -53,10 +53,10 @@ theorem seg_derefsFrom (hc : CodeOk X E code) (hfin : Sfx E fin) {nfp kfp : ℕ}
     (hn : L.read (addressOfIndex fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfp))) :
     ∀ (o : ℕ) (cs : List ℕ) (st : St), (∀ k (hk : k < cs.length), ∃ w, L.read (addressOfIndex fp *
       addressOfIndex cs[k]) = some w ∧ L.read (addressOfIndex kfp * addressOfIndex (o + k)) = some w) →
-      Grows (derefsFrom nfp o cs st) fin → Seg X L fp P st (derefsFrom nfp o cs st) 0
+      Grows (derefsFrom nfp o cs st) fin → Seg X L fp st (derefsFrom nfp o cs st) 0
   | _, [], st, _, _ => Seg.refl st
   | o, c :: cs, st, hw, hg => by
-      show Seg X L fp P st (derefsFrom nfp (Nat.succ o) cs (put (.deref nfp o c .cell) st)) 0
+      show Seg X L fp st (derefsFrom nfp (Nat.succ o) cs (put (.deref nfp o c .cell) st)) 0
       have hg' : Grows (derefsFrom nfp (Nat.succ o) cs (put (.deref nfp o c .cell) st)) fin := hg
       obtain ⟨w, h1, h2⟩ := hw 0 (by simp)
       refine seg_trans0 (grows_put _ _) (adv_derefsFrom _ _ _ _).gr
@@ -68,10 +68,10 @@ theorem seg_derefsFrom (hc : CodeOk X E code) (hfin : Sfx E fin) {nfp kfp : ℕ}
 
 /-- The run of a `JUMP`: to where it goes. -/
 theorem run_jump (hc : CodeOk X E code) {oc od of : ℕ} {st : St} (hs : Sfx E (put (.jump oc od of) st)) {r : Registers K}
-    (hJ : JumpsTo L (X.entry + st.pc) (addressOfIndex fp) oc od of r) (hP : P (reg X fp st.pc)) :
-    RunT guestProgram L P [] (reg X fp st.pc) r (fun op ↦ spanC st (put (.jump oc od of) st) op) := by
+    (hJ : JumpsTo L (X.entry + st.pc) (addressOfIndex fp) oc od of r) :
+    RunC guestProgram L (reg X fp st.pc) r (fun op ↦ spanC st (put (.jump oc od of) st) op) := by
   obtain ⟨hE, -⟩ := Sfx.of_put hs
-  have h := runT_emittedJump (L := L) hc.lock hc.fetch hE hJ hP
+  have h := runC_emittedJump (L := L) hc.lock hc.fetch hE hJ
   unfold reg
   convert h using 1
   funext op
@@ -79,14 +79,14 @@ theorem run_jump (hc : CodeOk X E code) {oc od of : ℕ} {st : St} (hs : Sfx E (
 
 /-- **A `JUMP`, then back to the next offset**: a segment counting the run from where it goes. -/
 theorem seg_jumpTo (hc : CodeOk X E code) {oc od of : ℕ} {st : St} (hs : Sfx E (put (.jump oc od of) st))
-    {k : Opcode → ℕ} {D : List (Registers K → Prop)} (h : ScOk X L fp st.sc → ∃ r,
-      JumpsTo L (X.entry + st.pc) (addressOfIndex fp) oc od of r ∧ RunT guestProgram L P D r (reg X fp (st.pc + 1)) k) :
-    Seg X L fp P st (put (.jump oc od of) st) k D := by
-  intro hsc ho
+    {k : Opcode → ℕ} (h : ScOk X L fp st.sc → ∃ r, JumpsTo L (X.entry + st.pc) (addressOfIndex fp) oc od of r ∧
+      RunC guestProgram L r (reg X fp (st.pc + 1)) k) :
+    Seg X L fp st (put (.jump oc od of) st) k := by
+  intro hsc
   obtain ⟨r, hJ, hR⟩ := h hsc
   refine ⟨?_, hsc.put _⟩
   rw [put_pc]
-  exact (run_jump hc hs hJ (ho st.pc le_rfl (by rw [put_pc]; omega))).trans hR
+  exact (run_jump hc hs hJ).trans hR
 
 theorem jumpsTo_fall {pc oc od of : ℕ} {fp' : K} {d f : Parameters.E} (h0 : L.read (fp' * addressOfIndex oc) = some 0)
     (hd : L.read (fp' * addressOfIndex od) = some d) (hf : L.read (fp' * addressOfIndex of) = some f)
@@ -119,13 +119,13 @@ theorem seg_emitCall (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin
       some (ofK (addressOfIndex (X.entry + ((emitCall form f nfp en oc A R st).pc - R.length)))))
     (hd0 : ∃ v, L.read (addressOfIndex fp * addressOfIndex 0) = some v)
     {c0 : Parameters.E} (hoc : L.read (addressOfIndex fp * addressOfIndex oc) = some c0) (hK : IsInK c0)
-    {k : Opcode → ℕ} {Dc : List (Registers K → Prop)}
-    (hrun : c0 ≠ 0 → RunT guestProgram L P Dc ⟨addressOfIndex e, addressOfIndex kfp⟩
+    {k : Opcode → ℕ}
+    (hrun : c0 ≠ 0 → RunC guestProgram L ⟨addressOfIndex e, addressOfIndex kfp⟩
       (reg X fp ((emitCall form f nfp en oc A R st).pc - R.length)) k)
     (hR : c0 ≠ 0 → ∀ k (hk : k < R.length), ∃ w, L.read (addressOfIndex fp * addressOfIndex R[k]) = some w ∧
       L.read (addressOfIndex kfp * addressOfIndex (Nat.add 2 A.length + k)) = some w)
     (hR0 : c0 = 0 → R = []) :
-    Seg X L fp P st (emitCall form f nfp en oc A R st) (if c0 = 0 then 0 else k) (if c0 = 0 then [] else Dc) := by
+    Seg X L fp st (emitCall form f nfp en oc A R st) (if c0 = 0 then 0 else k) := by
   obtain ⟨v0, hv0⟩ := hd0
   unfold emitCall at hg h0 hrun ⊢
   simp only [h2, Bool.cond_false] at hg h0 hrun ⊢
@@ -152,32 +152,32 @@ theorem seg_emitCall (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin
   have gP : Grows P0 fin := aPD.gr.trans gD
   have gN : Grows N0 fin := aNP.gr.trans gP
   -- the stores, up to `S1`
-  have sN : Seg X L fp P st N0 0 := seg_need gN hnf
-  have sP : Seg X L fp P N0 P0 0 := seg_put hc (Sfx.of_grows gP hfin) noJump_set fun _ ↦ he
-  have sF : Seg X L fp P P0 (freshW nfp P0) 0 := Seg.keeps (keeps_freshW _ _) fun h ↦ by rw [freshW_sc]; exact h
-  have sD : Seg X L fp P (freshW nfp P0) D0 0 := seg_derefsFrom hc hfin hn 2 A _ hA gD
-  have sD1 : Seg X L fp P D0 S1 0 := by
+  have sN : Seg X L fp st N0 0 := seg_need gN hnf
+  have sP : Seg X L fp N0 P0 0 := seg_put hc (Sfx.of_grows gP hfin) noJump_set fun _ ↦ he
+  have sF : Seg X L fp P0 (freshW nfp P0) 0 := Seg.keeps (keeps_freshW _ _) fun h ↦ by rw [freshW_sc]; exact h
+  have sD : Seg X L fp (freshW nfp P0) D0 0 := seg_derefsFrom hc hfin hn 2 A _ hA gD
+  have sD1 : Seg X L fp D0 S1 0 := by
     rw [hS1] at g1 ⊢
     cases hb : Nat.beq (Nat.land form 1) 1 <;> simp only [hb, Bool.cond_true, Bool.cond_false] at g1 ⊢
     · exact Seg.refl _
     · exact seg_put hc (Sfx.of_grows g1 hfin) noJump_deref' fun _ ↦
         ⟨_, _, hn, inK_ofK _, hn, by rw [limb_ofK0]; exact hself hb⟩
-  have s01 : Seg X L fp P st S1 0 :=
+  have s01 : Seg X L fp st S1 0 :=
     seg_trans0 (adv_need _ _ _).gr (aNP.trans (aPD.trans aD1)).gr sN <|
       seg_trans0 aNP.gr (aPD.trans aD1).gr sP <|
         seg_trans0 (adv_freshW _ _).gr ((adv_derefsFrom _ _ _ _).trans aD1).gr sF <|
           seg_trans0 (adv_derefsFrom _ _ _ _).gr aD1.gr sD sD1
   -- the return registers
-  have s12 : Seg X L fp P S1 S2 0 :=
+  have s12 : Seg X L fp S1 S2 0 :=
     seg_put hc (Sfx.of_grows g2 hfin) noJump_deref' fun _ ↦ ⟨_, _, hn, inK_ofK _, hv0, by
       rw [limb_ofK0, derefSource]; exact h1⟩
   have hpc : S5.pc - R.length = S1.pc + 3 := by
     rw [hS5, derefsFrom_pc, hS4, hS3, hS2, put_pc, put_pc, put_pc]; omega
   rw [hpc] at h0 hrun
-  have s23 : Seg X L fp P S2 S3 0 :=
+  have s23 : Seg X L fp S2 S3 0 :=
     seg_put hc (Sfx.of_grows g3 hfin) noJump_deref' fun _ ↦ ⟨_, _, hn, inK_ofK _, hv0, by
       rw [limb_ofK0, derefSource_pc, hS2, put_pc, h0]; congr 3⟩
-  have s03 : Seg X L fp P st S3 0 :=
+  have s03 : Seg X L fp st S3 0 :=
     seg_trans0 ((adv_need _ _ _).trans (aNP.trans (aPD.trans aD1))).gr (a12.trans a23).gr s01
       (seg_trans0 a12.gr a23.gr s12 s23)
   have hd : L.read (addressOfIndex fp * addressOfIndex en) = some (ofK (addressOfIndex e)) := hent ▸ he
@@ -186,18 +186,17 @@ theorem seg_emitCall (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin
   · subst h0c
     have hR' := hR0 rfl
     subst hR'
-    have s34 : Seg X L fp P S3 S4 0 := seg_jumpTo hc (Sfx.of_grows g4 hfin) fun _ ↦
-      ⟨_, jumpsTo_fall hoc hd hn (inK_ofK _) (inK_ofK _), RunT.refl _⟩
+    have s34 : Seg X L fp S3 S4 0 := seg_jumpTo hc (Sfx.of_grows g4 hfin) fun _ ↦
+      ⟨_, jumpsTo_fall hoc hd hn (inK_ofK _) (inK_ofK _), RunC.refl _⟩
     simp only [ite_true]
     exact seg_trans0 ((adv_need _ _ _).trans (aNP.trans (aPD.trans (aD1.trans (a12.trans a23))))).gr a34.gr s03 s34
-  · have s34 : Seg X L fp P S3 S4 k Dc := seg_jumpTo hc (Sfx.of_grows g4 hfin) fun _ ↦
+  · have s34 : Seg X L fp S3 S4 k := seg_jumpTo hc (Sfx.of_grows g4 hfin) fun _ ↦
       ⟨_, jumpsTo_go h0c hK hoc hd hn, by rw [h3pc]; exact hrun h0c⟩
-    have s45 : Seg X L fp P S4 S5 0 := seg_derefsFrom hc hfin hn _ R _ (hR h0c) hg
+    have s45 : Seg X L fp S4 S5 0 := seg_derefsFrom hc hfin hn _ R _ (hR h0c) hg
     simp only [h0c, ite_false]
-    exact (((Seg.trans ((adv_need _ _ _).trans (aNP.trans (aPD.trans (aD1.trans (a12.trans a23))))).gr a34.gr s03
-      s34).trans
+    exact ((Seg.trans ((adv_need _ _ _).trans (aNP.trans (aPD.trans (aD1.trans (a12.trans a23))))).gr a34.gr s03 s34).trans
       ((((adv_need _ _ _).trans (aNP.trans (aPD.trans (aD1.trans (a12.trans a23))))).trans a34).gr) a45.gr s45).mono
-      (by funext op; simp)).congrD (by simp)
+      (by funext op; simp)
 
 
 /-- **A dispatch's code runs** (`emitDispatch`): the arguments stored, the callee's return registers
@@ -216,11 +215,10 @@ theorem seg_emitDispatch (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail
     (hx : L.read (addressOfIndex fp * addressOfIndex xc) = some (ofK (addressOfIndex kk)))
     (hen : L.read (addressOfIndex fp * addressOfIndex en) = some (ofK (addressOfIndex e)))
     (hslot : L.read (addressOfIndex kk * addressOfIndex (X.tblBase + first)) = some (ofK (addressOfIndex e)))
-    {k : Opcode → ℕ} {Dc : List (Registers K → Prop)}
-    (hrun : RunT guestProgram L P Dc ⟨addressOfIndex e, addressOfIndex kfp⟩ (reg X fp tJ) k)
+    {k : Opcode → ℕ} (hrun : RunC guestProgram L ⟨addressOfIndex e, addressOfIndex kfp⟩ (reg X fp tJ) k)
     (hR : ∀ k (hk : k < R.length), ∃ w, L.read (addressOfIndex fp * addressOfIndex R[k]) = some w ∧
       L.read (addressOfIndex kfp * addressOfIndex (Nat.add 2 A.length + k)) = some w) :
-    Seg X L fp P st (emitDispatch xc fs' first nfp jn en one tJ A R st) k Dc := by
+    Seg X L fp st (emitDispatch xc fs' first nfp jn en one tJ A R st) k := by
   obtain ⟨v0, hv0⟩ := hd0
   unfold emitDispatch at hg ⊢
   dsimp only at hg ⊢
@@ -250,12 +248,12 @@ theorem seg_emitDispatch (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail
   have hone := need_true gN hnf
   have hpc : S5.pc = tJ := by
     have := need_true g6 hnf; exact Nat.eq_of_beq_eq_true this
-  have s0D : Seg X L fp P st D0 0 :=
+  have s0D : Seg X L fp st D0 0 :=
     seg_trans0 (adv_need _ _ _).gr aN.gr (seg_need gN hnf) <|
       seg_trans0 (adv_freshW _ _).gr (adv_derefsFrom _ _ _ _).gr
         (Seg.keeps (keeps_freshW _ _) fun h ↦ by rw [freshW_sc]; exact h)
         (seg_derefsFrom hc hfin hn 2 A _ hA gD)
-  have sD4 : Seg X L fp P D0 S4 0 :=
+  have sD4 : Seg X L fp D0 S4 0 :=
     seg_trans0 (adv_put _ _).gr a14.gr
       (seg_put hc (Sfx.of_grows g1 hfin) noJump_deref' fun _ ↦ ⟨_, _, hn, inK_ofK _, hv0, by
         rw [limb_ofK0, derefSource]; exact h1⟩) <|
@@ -266,16 +264,16 @@ theorem seg_emitDispatch (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail
           rw [limb_ofK0]; exact h0⟩)
         (seg_put hc (Sfx.of_grows g4 hfin) (by intro _ _ _ h; cases h) fun _ ↦
           ⟨_, _, hx, inK_ofK _, hen, by rw [limb_ofK0]; exact hslot⟩)
-  intro hsc0 hown
-  have s45 : Seg X L fp P S4 S5 k Dc := seg_jumpTo hc (Sfx.of_grows g5 hfin) fun _ ↦ by
+  intro hsc0
+  have s45 : Seg X L fp S4 S5 k := seg_jumpTo hc (Sfx.of_grows g5 hfin) fun _ ↦ by
     have h1' := holds_sound hsc0 hone
     rw [imm_one, ← ofK_one, ← rd_add'] at h1'
     refine ⟨_, jumpsTo_go (by rw [ofK_one]; exact one_ne_zero) (inK_ofK 1) h1' hen hn, ?_⟩
     have : S4.pc + 1 = tJ := by rw [← hpc]; exact (put_pc _ _).symm
     rw [this]; exact hrun
-  have s56 : Seg X L fp P S5 S6 0 := seg_need g6 hnf
-  have s67 : Seg X L fp P S6 S7 0 := Seg.keeps ⟨rfl, rfl⟩ id
-  have s78 : Seg X L fp P S7 S8 0 := seg_derefsFrom hc hfin hn _ R _ hR hg
+  have s56 : Seg X L fp S5 S6 0 := seg_need g6 hnf
+  have s67 : Seg X L fp S6 S7 0 := Seg.keeps ⟨rfl, rfl⟩ id
+  have s78 : Seg X L fp S7 S8 0 := seg_derefsFrom hc hfin hn _ R _ hR hg
   have a0D : Adv st D0 := (adv_need _ _ _).trans aN
   have aD4 : Adv D0 S4 := (adv_put _ _).trans a14
   have a45 : Adv S4 S5 := adv_put _ _
@@ -286,7 +284,7 @@ theorem seg_emitDispatch (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail
     (Seg.trans (a0D.trans (aD4.trans (a45.trans a56))).gr a67.gr
       (Seg.trans (a0D.trans (aD4.trans a45)).gr a56.gr
         (Seg.trans (a0D.trans aD4).gr a45.gr (Seg.trans a0D.gr aD4.gr s0D sD4) s45) s56) s67) s78
-  exact ((this.mono (by funext op; simp)).congrD (by simp)) hsc0 hown
+  exact (this.mono (by funext op; simp)) hsc0
 
 
 /-- **A loop tail's stores into the next frame**, but those already there. -/
@@ -294,10 +292,10 @@ theorem seg_storesNext (hc : CodeOk X E code) (hfin : Sfx E fin) {nfp kfp fs' : 
     (hn : L.read (addressOfIndex fp * addressOfIndex nfp) = some (ofK (addressOfIndex kfp))) :
     ∀ (o : ℕ) (cs : List ℕ) (st : St), (∀ k (hk : k < cs.length), ∃ w, L.read (addressOfIndex fp *
       addressOfIndex cs[k]) = some w ∧ L.read (addressOfIndex kfp * addressOfIndex (o + k)) = some w) →
-      Grows (storesNext nfp fs' o cs st) fin → Seg X L fp P st (storesNext nfp fs' o cs st) 0
+      Grows (storesNext nfp fs' o cs st) fin → Seg X L fp st (storesNext nfp fs' o cs st) 0
   | _, [], st, _, _ => Seg.refl st
   | o, c :: cs, st, hw, hg => by
-      show Seg X L fp P st (storesNext nfp fs' (Nat.succ o) cs
+      show Seg X L fp st (storesNext nfp fs' (Nat.succ o) cs
         (bif Nat.beq c (Nat.add fs' o) then st else put (.deref nfp o c .cell) st)) 0
       have hg' : Grows (storesNext nfp fs' (Nat.succ o) cs
         (bif Nat.beq c (Nat.add fs' o) then st else put (.deref nfp o c .cell) st)) fin := hg
@@ -334,7 +332,7 @@ theorem seg_emitTail (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin
       L.read (addressOfIndex (fp + fs') * addressOfIndex 1) = some w)
     (h0 : ∃ w, L.read (addressOfIndex fp * addressOfIndex 0) = some w ∧
       L.read (addressOfIndex (fp + fs') * addressOfIndex 0) = some w) :
-    ∃ T, emitTail X fs' f mid scale nfp en fpc oc A st = put (.jump oc en nfp) T ∧ Seg X L fp P st T 0 ∧
+    ∃ T, emitTail X fs' f mid scale nfp en fpc oc A st = put (.jump oc en nfp) T ∧ Seg X L fp st T 0 ∧
       Adv st T ∧ (fpOk X st.sc fpc && has oc) = true := by
   unfold emitTail at hg ⊢
   refine ⟨_, rfl, ?_⟩
@@ -369,32 +367,32 @@ theorem seg_emitTail (hc : CodeOk X E code) (hfin : Sfx E fin) (hnf : NoFail fin
   have hok := need_true g0 hnf
   refine ⟨?_, (adv_need _ _ _).trans (a01.trans (a12.trans (a23.trans (a34.trans (a45.trans (a56.trans (a67.trans
     a78))))))), hok⟩
-  intro hsc0 hown
+  intro hsc0
   have hfpc := fpOk_sound hsc0 hm ((Bool.and_eq_true _ _).mp hok).1
   rw [← rd_add'] at hfpc
   obtain ⟨w1, h1a, h1b⟩ := h1
   obtain ⟨w0, h0a, h0b⟩ := h0
-  have s0 : Seg X L fp P st N0 0 := seg_need g0 hnf
-  have s1 : Seg X L fp P N0 T1 0 := seg_put hc (Sfx.of_grows g1 hfin) noJump_set fun _ ↦ hscale
-  have s2 : Seg X L fp P T1 T2 0 := seg_put hc (Sfx.of_grows g2 hfin) (by intro _ _ _ h; cases h) fun _ ↦
+  have s0 : Seg X L fp st N0 0 := seg_need g0 hnf
+  have s1 : Seg X L fp N0 T1 0 := seg_put hc (Sfx.of_grows g1 hfin) noJump_set fun _ ↦ hscale
+  have s2 : Seg X L fp T1 T2 0 := seg_put hc (Sfx.of_grows g2 hfin) (by intro _ _ _ h; cases h) fun _ ↦
     ⟨_, _, hfpc, hscale, by rw [hn]; simp only [immVal]; rw [gp_mul']⟩
-  have s3 : Seg X L fp P T2 T3 0 := seg_plumbs hc hfin hnf hS hhd hmid g3
-  have s4 : Seg X L fp P T3 T4 0 := seg_put hc (Sfx.of_grows g4 hfin) noJump_set fun _ ↦ he
-  have s5 : Seg X L fp P T4 T5 0 := seg_storesNext hc hfin hn 2 A _ hA g5
-  have s6 : Seg X L fp P T5 T6 0 := by
+  have s3 : Seg X L fp T2 T3 0 := seg_plumbs hc hfin hnf hS hhd hmid g3
+  have s4 : Seg X L fp T3 T4 0 := seg_put hc (Sfx.of_grows g4 hfin) noJump_set fun _ ↦ he
+  have s5 : Seg X L fp T4 T5 0 := seg_storesNext hc hfin hn 2 A _ hA g5
+  have s6 : Seg X L fp T5 T6 0 := by
     rw [hT6] at g6 ⊢
     cases hb : Nat.beq nfp (Nat.add fs' (Nat.add 2 A.length)) <;> simp only [hb, Bool.cond_true, Bool.cond_false] at g6 ⊢
     · exact seg_put hc (Sfx.of_grows g6 hfin) noJump_deref' fun _ ↦ holds_derefCell hn hn hself
     · exact Seg.refl _
-  have s7 : Seg X L fp P T6 T7 0 := seg_put hc (Sfx.of_grows g7 hfin) noJump_deref' fun _ ↦ holds_derefCell hn h1a h1b
-  have s8 : Seg X L fp P T7 T8 0 := seg_put hc (Sfx.of_grows g8 hfin) noJump_deref' fun _ ↦ holds_derefCell hn h0a h0b
+  have s7 : Seg X L fp T6 T7 0 := seg_put hc (Sfx.of_grows g7 hfin) noJump_deref' fun _ ↦ holds_derefCell hn h1a h1b
+  have s8 : Seg X L fp T7 T8 0 := seg_put hc (Sfx.of_grows g8 hfin) noJump_deref' fun _ ↦ holds_derefCell hn h0a h0b
   exact (seg_trans0 (adv_need _ _ _).gr (a01.trans (a12.trans (a23.trans (a34.trans (a45.trans (a56.trans (a67.trans
     a78))))))).gr s0 <| seg_trans0 a01.gr (a12.trans (a23.trans (a34.trans (a45.trans (a56.trans (a67.trans
     a78)))))).gr s1 <| seg_trans0 a12.gr (a23.trans (a34.trans (a45.trans (a56.trans (a67.trans a78))))).gr s2 <|
     seg_trans0 a23.gr (a34.trans (a45.trans (a56.trans (a67.trans a78)))).gr s3 <|
     seg_trans0 a34.gr (a45.trans (a56.trans (a67.trans a78))).gr s4 <|
     seg_trans0 a45.gr (a56.trans (a67.trans a78)).gr s5 <| seg_trans0 a56.gr (a67.trans a78).gr s6 <|
-    seg_trans0 a67.gr a78.gr s7 s8) hsc0 hown
+    seg_trans0 a67.gr a78.gr s7 s8) hsc0
 
 end
 
