@@ -18,11 +18,11 @@ permissions:
   contents: read
 
 # A new push cancels a pull request's run, never main's: a pull request's SDE lanes skip the end-to-end suites on a
-# host that would emulate them, and main's runs are where those suites always run, so each must finish. On main, a
-# run still waiting is replaced by the next push's, which runs every job. A cold run has its own group, so that a push
-# to main does not cancel it.
+# host that would emulate them, and main's runs are where those suites always run, so each must finish. Each push to
+# main has a group of its own, so it neither waits for nor replaces another push's run; cancel one by hand to save
+# runners. A cold run has its own group, so that a push to main does not cancel it.
 concurrency:
-  group: rust-${{ github.ref }}${{ (github.event_name == 'schedule' || inputs.cold) && '-cold' || '' }}
+  group: rust-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}${{ (github.event_name == 'schedule' || inputs.cold) && '-cold' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
@@ -107,13 +107,15 @@ jobs:
   # The stable prover's x86 lanes, which need VPCLMULQDQ: the test job's haswell selects the portable ones. Intel's
   # Software Development Emulator (SDE) runs the stable tree's tests on each chip, whatever CPU the runner has, and
   # stops on an instruction the chip lacks. Intel chips only: a `znver` build may emit AMD's SSE4a. On a runner without an
-  # extension of the chip that the code uses (`sde-host.py`), SDE runs far slower: there, a pull request skips the two
-  # end-to-end suites, which every other run runs.
+  # extension of the chip that the code uses (`sde-host.py`), SDE emulates it and runs far slower. So the job runs on
+  # the self-hosted runners of `lean-ax162`, as `lean.yml`'s `lean-vm-formalization`, whose CPU has the extensions. A pull
+  # request from a fork stays on GitHub's, where the CPU varies: there it skips the two end-to-end suites if one is
+  # missing.
   test-x86-lanes:
     name: Test (stable lanes, ${{ matrix.lane.name }})
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.rust != 'false' }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && 'lean-ax162' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -266,13 +268,11 @@ jobs:
           done
           if ((${#failed[@]})); then echo "::error::Clippy failed for: ${failed[*]}"; exit 1; fi
 
-  # The Apple silicon arms, and the code that `target_os = "macos"` selects, on a macOS runner. A pull request runs it
-  # only when it changes that code, the allocator or the dependencies (`affected.py`'s `macos`); main and the nightly
-  # always do.
+  # The Apple silicon arms, and the code that `target_os = "macos"` selects, on a macOS runner: in the nightly and
+  # manual runs only, so that neither a pull request nor a push to main waits for a macOS runner.
   isa-macos:
     name: Clippy (apple-m1)
-    needs: changes
-    if: ${{ !cancelled() && needs.changes.outputs.macos != 'false' }}
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     env:
       RUSTFLAGS: -C target-cpu=apple-m1
