@@ -87,6 +87,10 @@ PURE_ELF_STATEMENT_MODS = {
     "Elf.Arm.Restrict",
     "Elf.Arm.Spec.Mem",
     "Elf.Arm.BinaryBridge",
+    "Elf.Arm.ByteMachine",
+    "Elf.Arm.Loader",
+    "Elf.Arm.Encoding",
+    "Elf.Arm.EncMachine",
     "Elf.Infix",
 }
 

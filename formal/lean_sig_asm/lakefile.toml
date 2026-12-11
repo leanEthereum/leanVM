@@ -92,10 +92,11 @@ path = "rustc/asm/xmss-wrapper-x86_64.s"
 name = "SphincsAsmStatement"
 globs = ["SphincsAsm.Statement.+"]
 
-# Root theorem witnesses pinning `SphincsAsm.Statement.{X64,Arm}.Theorems` to Lean's three axioms.
+# Root theorem witnesses pinning `SphincsAsm.Statement.{X64,Arm}.Theorems`, and the AArch64 statements for the bytes of
+# a file (`SphincsAsm.Statement.{BytesArm,FileArm,EncArm}`), to Lean's three axioms.
 [[lean_lib]]
 name = "SphincsAsm"
-roots = ["SphincsAsm.X64", "SphincsAsm.Arm"]
+roots = ["SphincsAsm.X64", "SphincsAsm.Arm", "SphincsAsm.BytesArm", "SphincsAsm.FileArm", "SphincsAsm.EncArm"]
 
 # Shared byte, codec, and Keccak model facts (scheme-independent).
 # Statement-only definitions and end-theorem records (importing no proofs or Sym).
@@ -226,6 +227,16 @@ srcDir = "cli"
 [[lean_exe]]
 name = "run-elf-arm"
 root = "RunElfArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "run-bytes-arm"
+root = "RunBytesArm"
+srcDir = "cli"
+
+[[lean_exe]]
+name = "enc-dump"
+root = "EncDump"
 srcDir = "cli"
 
 [[lean_exe]]

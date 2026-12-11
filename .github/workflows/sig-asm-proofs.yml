@@ -95,7 +95,7 @@ jobs:
           (cd formal/elf && lake build)
           (cd formal/lean_sig_asm && lake build)
           (cd formal/lean_sig_asm && lake build SphincsAsmWitness)
-          (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
+          (cd formal/lean_sig_asm && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm run-bytes-arm enc-dump fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm)
           (cd formal/lean_sig_asm && lake build XmssAsmWitness)
       - name: Check leanXMSS's byte model and statement on its known answers
         run: (cd formal/lean_sig_asm && lake build check-xmss-bytes-kat && .lake/build/bin/check-xmss-bytes-kat ../../crates)
@@ -160,6 +160,24 @@ jobs:
             for t in "${names[@]}"; do
               grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$out.txt"
             done
+          done
+      # The contract of AArch64 `sphincs_verify` for the bytes of a static executable: on the byte machine, on a loaded
+      # file, and on the machine that decodes by the A64 encoding, with the witnesses on a linked file.
+      - name: Check the axiom footprint of the leanSPHINCS byte-machine theorems and their witnesses
+        working-directory: formal/lean_sig_asm
+        run: |
+          names=(SphincsAsm.BytesArm.loadedVerifyConfined SphincsAsm.FileArm.fileVerifyConfined
+            SphincsAsm.FileArm.fileBytesVerifyConfined SphincsAsm.FileArm.tablesFromFile_iff
+            SphincsAsm.EncArm.loadedVerifyConfinedEnc SphincsAsm.EncArm.fileVerifyConfinedEnc
+            SphincsAsm.EncArm.fileBytesVerifyConfinedEnc SphincsAsm.Witness.BytesArm.hypotheses_hold_together
+            SphincsAsm.Witness.FileArm.hypotheses_hold_together SphincsAsm.Witness.FileArm.verifyConfinedFileOn
+            SphincsAsm.Witness.EncArm.verifyConfinedFileEncOn)
+          out="$RUNNER_TEMP/axioms_bytes_arm"
+          { printf 'import %s\n' SphincsAsm.EncArm SphincsAsm.Witness.EncArm; printf '#print axioms %s\n' "${names[@]}"; } \
+            > "$out.lean"
+          lake env lean "$out.lean" | tee "$out.txt"
+          for t in "${names[@]}"; do
+            grep -qF "'$t' depends on axioms: [propext, Classical.choice, Quot.sound]" "$out.txt"
           done
       # The gates fail on a real change: a flipped verdict in `xmss.rs` against the pin, a changed instruction,
       # relocation or table byte against the ingestion, and a changed statement against its proof.

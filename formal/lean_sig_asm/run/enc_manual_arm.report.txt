@@ -1,0 +1,237 @@
+The A64 encoding relation `Encodes` against Arm's instruction set XML (run/enc_manual_arm.py)
+release: ISA_A64_xml_A_profile-2023-12
+constructors of Encodes: 111; disagreements: 0
+
+Constructors (name: manual page: the manual's encodings it agrees with):
+  nop: `NOP`: NOP_HI_hints
+      fixes 0xffffffff = 0xd503201f; reads nothing
+  adr: `ADR`: ADR_only_pcreladdr
+      fixes 0x9f000000 = 0x10000000; reads immlo[30:29] immhi[23:5] Rd[4:0]
+  adrp: `ADRP`: ADRP_only_pcreladdr
+      fixes 0x9f000000 = 0x90000000; reads immlo[30:29] immhi[23:5] Rd[4:0]
+  add_imm: `ADD (immediate)`: ADD_32_addsub_imm, ADD_64_addsub_imm
+      fixes 0x7f800000 = 0x11000000; reads sf[31] sh[22] imm12[21:10] Rn[9:5] Rd[4:0]
+  adds_imm: `ADDS (immediate)`: ADDS_32S_addsub_imm, ADDS_64S_addsub_imm
+      fixes 0x7f800000 = 0x31000000; reads sf[31] sh[22] imm12[21:10] Rn[9:5] Rd[4:0]
+  sub_imm: `SUB (immediate)`: SUB_32_addsub_imm, SUB_64_addsub_imm
+      fixes 0x7f800000 = 0x51000000; reads sf[31] sh[22] imm12[21:10] Rn[9:5] Rd[4:0]
+  subs_imm: `SUBS (immediate)`: SUBS_32S_addsub_imm, SUBS_64S_addsub_imm
+      fixes 0x7f800000 = 0x71000000; reads sf[31] sh[22] imm12[21:10] Rn[9:5] Rd[4:0]
+  and_imm: `AND (immediate)`: AND_32_log_imm, AND_64_log_imm
+      fixes 0x7f800000 = 0x12000000; reads sf[31] N[22] immr[21:16] imms[15:10] Rn[9:5] Rd[4:0]
+  orr_imm: `ORR (immediate)`: ORR_32_log_imm, ORR_64_log_imm
+      fixes 0x7f800000 = 0x32000000; reads sf[31] N[22] immr[21:16] imms[15:10] Rn[9:5] Rd[4:0]
+  eor_imm: `EOR (immediate)`: EOR_32_log_imm, EOR_64_log_imm
+      fixes 0x7f800000 = 0x52000000; reads sf[31] N[22] immr[21:16] imms[15:10] Rn[9:5] Rd[4:0]
+  ands_imm: `ANDS (immediate)`: ANDS_32S_log_imm, ANDS_64S_log_imm
+      fixes 0x7f800000 = 0x72000000; reads sf[31] N[22] immr[21:16] imms[15:10] Rn[9:5] Rd[4:0]
+  movn: `MOVN`: MOVN_32_movewide, MOVN_64_movewide
+      fixes 0x7f800000 = 0x12800000; reads sf[31] hw[22:21] imm16[20:5] Rd[4:0]
+  movz: `MOVZ`: MOVZ_32_movewide, MOVZ_64_movewide
+      fixes 0x7f800000 = 0x52800000; reads sf[31] hw[22:21] imm16[20:5] Rd[4:0]
+  movk: `MOVK`: MOVK_32_movewide, MOVK_64_movewide
+      fixes 0x7f800000 = 0x72800000; reads sf[31] hw[22:21] imm16[20:5] Rd[4:0]
+  sbfm: `SBFM`: SBFM_32M_bitfield, SBFM_64M_bitfield
+      fixes 0x7f800000 = 0x13000000; reads sf[31] N[22] immr[21:16] imms[15:10] Rn[9:5] Rd[4:0]
+  bfm: `BFM`: BFM_32M_bitfield, BFM_64M_bitfield
+      fixes 0x7f800000 = 0x33000000; reads sf[31] N[22] immr[21:16] imms[15:10] Rn[9:5] Rd[4:0]
+  ubfm: `UBFM`: UBFM_32M_bitfield, UBFM_64M_bitfield
+      fixes 0x7f800000 = 0x53000000; reads sf[31] N[22] immr[21:16] imms[15:10] Rn[9:5] Rd[4:0]
+  extr: `EXTR`: EXTR_32_extract, EXTR_64_extract
+      fixes 0x7fa00000 = 0x13800000; reads sf[31] N[22] Rm[20:16] imms[15:10] Rn[9:5] Rd[4:0]
+  b: `B`: B_only_branch_imm
+      fixes 0xfc000000 = 0x14000000; reads imm26[25:0]
+  bl: `BL`: BL_only_branch_imm
+      fixes 0xfc000000 = 0x94000000; reads imm26[25:0]
+  b_cond: `B.cond`: B_only_condbranch
+      fixes 0xff000010 = 0x54000000; reads imm19[23:5] cond[3:0]
+  cbz: `CBZ`: CBZ_32_compbranch, CBZ_64_compbranch
+      fixes 0x7f000000 = 0x34000000; reads sf[31] imm19[23:5] Rt[4:0]
+  cbnz: `CBNZ`: CBNZ_32_compbranch, CBNZ_64_compbranch
+      fixes 0x7f000000 = 0x35000000; reads sf[31] imm19[23:5] Rt[4:0]
+  tbz: `TBZ`: TBZ_only_testbranch
+      fixes 0x7f000000 = 0x36000000; reads b5[31] b40[23:19] imm14[18:5] Rt[4:0]
+  tbnz: `TBNZ`: TBNZ_only_testbranch
+      fixes 0x7f000000 = 0x37000000; reads b5[31] b40[23:19] imm14[18:5] Rt[4:0]
+  br: `BR`: BR_64_branch_reg
+      fixes 0xfffffc1f = 0xd61f0000; reads Rn[9:5]
+  blr: `BLR`: BLR_64_branch_reg
+      fixes 0xfffffc1f = 0xd63f0000; reads Rn[9:5]
+  ret: `RET`: RET_64R_branch_reg
+      fixes 0xfffffc1f = 0xd65f0000; reads Rn[9:5]
+  stp32: `STP`: STP_32_ldstpair_post, STP_32_ldstpair_pre, STP_32_ldstpair_off
+      fixes 0xfe400000 = 0x28000000; reads imm7[21:15] Rt2[14:10] Rn[9:5] Rt[4:0]
+  ldp32: `LDP`: LDP_32_ldstpair_post, LDP_32_ldstpair_pre, LDP_32_ldstpair_off
+      fixes 0xfe400000 = 0x28400000; reads imm7[21:15] Rt2[14:10] Rn[9:5] Rt[4:0]
+  stp64: `STP`: STP_64_ldstpair_post, STP_64_ldstpair_pre, STP_64_ldstpair_off
+      fixes 0xfe400000 = 0xa8000000; reads imm7[21:15] Rt2[14:10] Rn[9:5] Rt[4:0]
+  ldp64: `LDP`: LDP_64_ldstpair_post, LDP_64_ldstpair_pre, LDP_64_ldstpair_off
+      fixes 0xfe400000 = 0xa8400000; reads imm7[21:15] Rt2[14:10] Rn[9:5] Rt[4:0]
+  strb_uimm: `STRB (immediate)`: STRB_32_ldst_pos
+      fixes 0xffc00000 = 0x39000000; reads imm12[21:10] Rn[9:5] Rt[4:0]
+  ldrb_uimm: `LDRB (immediate)`: LDRB_32_ldst_pos
+      fixes 0xffc00000 = 0x39400000; reads imm12[21:10] Rn[9:5] Rt[4:0]
+  strh_uimm: `STRH (immediate)`: STRH_32_ldst_pos
+      fixes 0xffc00000 = 0x79000000; reads imm12[21:10] Rn[9:5] Rt[4:0]
+  ldrh_uimm: `LDRH (immediate)`: LDRH_32_ldst_pos
+      fixes 0xffc00000 = 0x79400000; reads imm12[21:10] Rn[9:5] Rt[4:0]
+  str32_uimm: `STR (immediate)`: STR_32_ldst_pos
+      fixes 0xffc00000 = 0xb9000000; reads imm12[21:10] Rn[9:5] Rt[4:0]
+  ldr32_uimm: `LDR (immediate)`: LDR_32_ldst_pos
+      fixes 0xffc00000 = 0xb9400000; reads imm12[21:10] Rn[9:5] Rt[4:0]
+  str64_uimm: `STR (immediate)`: STR_64_ldst_pos
+      fixes 0xffc00000 = 0xf9000000; reads imm12[21:10] Rn[9:5] Rt[4:0]
+  ldr64_uimm: `LDR (immediate)`: LDR_64_ldst_pos
+      fixes 0xffc00000 = 0xf9400000; reads imm12[21:10] Rn[9:5] Rt[4:0]
+  sturb: `STURB`: STURB_32_ldst_unscaled
+      fixes 0xffe00c00 = 0x38000000; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldurb: `LDURB`: LDURB_32_ldst_unscaled
+      fixes 0xffe00c00 = 0x38400000; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  sturh: `STURH`: STURH_32_ldst_unscaled
+      fixes 0xffe00c00 = 0x78000000; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldurh: `LDURH`: LDURH_32_ldst_unscaled
+      fixes 0xffe00c00 = 0x78400000; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  stur32: `STUR`: STUR_32_ldst_unscaled
+      fixes 0xffe00c00 = 0xb8000000; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldur32: `LDUR`: LDUR_32_ldst_unscaled
+      fixes 0xffe00c00 = 0xb8400000; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  stur64: `STUR`: STUR_64_ldst_unscaled
+      fixes 0xffe00c00 = 0xf8000000; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldur64: `LDUR`: LDUR_64_ldst_unscaled
+      fixes 0xffe00c00 = 0xf8400000; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  strb_post: `STRB (immediate)`: STRB_32_ldst_immpost
+      fixes 0xffe00c00 = 0x38000400; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldrb_post: `LDRB (immediate)`: LDRB_32_ldst_immpost
+      fixes 0xffe00c00 = 0x38400400; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  strh_post: `STRH (immediate)`: STRH_32_ldst_immpost
+      fixes 0xffe00c00 = 0x78000400; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldrh_post: `LDRH (immediate)`: LDRH_32_ldst_immpost
+      fixes 0xffe00c00 = 0x78400400; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  str32_post: `STR (immediate)`: STR_32_ldst_immpost
+      fixes 0xffe00c00 = 0xb8000400; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldr32_post: `LDR (immediate)`: LDR_32_ldst_immpost
+      fixes 0xffe00c00 = 0xb8400400; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  str64_post: `STR (immediate)`: STR_64_ldst_immpost
+      fixes 0xffe00c00 = 0xf8000400; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldr64_post: `LDR (immediate)`: LDR_64_ldst_immpost
+      fixes 0xffe00c00 = 0xf8400400; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  strb_pre: `STRB (immediate)`: STRB_32_ldst_immpre
+      fixes 0xffe00c00 = 0x38000c00; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldrb_pre: `LDRB (immediate)`: LDRB_32_ldst_immpre
+      fixes 0xffe00c00 = 0x38400c00; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  strh_pre: `STRH (immediate)`: STRH_32_ldst_immpre
+      fixes 0xffe00c00 = 0x78000c00; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldrh_pre: `LDRH (immediate)`: LDRH_32_ldst_immpre
+      fixes 0xffe00c00 = 0x78400c00; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  str32_pre: `STR (immediate)`: STR_32_ldst_immpre
+      fixes 0xffe00c00 = 0xb8000c00; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldr32_pre: `LDR (immediate)`: LDR_32_ldst_immpre
+      fixes 0xffe00c00 = 0xb8400c00; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  str64_pre: `STR (immediate)`: STR_64_ldst_immpre
+      fixes 0xffe00c00 = 0xf8000c00; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  ldr64_pre: `LDR (immediate)`: LDR_64_ldst_immpre
+      fixes 0xffe00c00 = 0xf8400c00; reads imm9[20:12] Rn[9:5] Rt[4:0]
+  strb_reg: `STRB (register)`: STRB_32B_ldst_regoff, STRB_32BL_ldst_regoff
+      fixes 0xffe00c00 = 0x38200800; reads Rm[20:16] Rn[9:5] Rt[4:0]
+  ldrb_reg: `LDRB (register)`: LDRB_32B_ldst_regoff, LDRB_32BL_ldst_regoff
+      fixes 0xffe00c00 = 0x38600800; reads Rm[20:16] Rn[9:5] Rt[4:0]
+  strh_reg: `STRH (register)`: STRH_32_ldst_regoff
+      fixes 0xffe00c00 = 0x78200800; reads Rm[20:16] option[15:13] S[12] Rn[9:5] Rt[4:0]
+  ldrh_reg: `LDRH (register)`: LDRH_32_ldst_regoff
+      fixes 0xffe00c00 = 0x78600800; reads Rm[20:16] option[15:13] S[12] Rn[9:5] Rt[4:0]
+  str32_reg: `STR (register)`: STR_32_ldst_regoff
+      fixes 0xffe00c00 = 0xb8200800; reads Rm[20:16] option[15:13] S[12] Rn[9:5] Rt[4:0]
+  ldr32_reg: `LDR (register)`: LDR_32_ldst_regoff
+      fixes 0xffe00c00 = 0xb8600800; reads Rm[20:16] option[15:13] S[12] Rn[9:5] Rt[4:0]
+  str64_reg: `STR (register)`: STR_64_ldst_regoff
+      fixes 0xffe00c00 = 0xf8200800; reads Rm[20:16] option[15:13] S[12] Rn[9:5] Rt[4:0]
+  ldr64_reg: `LDR (register)`: LDR_64_ldst_regoff
+      fixes 0xffe00c00 = 0xf8600800; reads Rm[20:16] option[15:13] S[12] Rn[9:5] Rt[4:0]
+  and_s: `AND (shifted register)`: AND_32_log_shift, AND_64_log_shift
+      fixes 0x7f200000 = 0x0a000000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  bic_s: `BIC (shifted register)`: BIC_32_log_shift, BIC_64_log_shift
+      fixes 0x7f200000 = 0x0a200000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  orr_s: `ORR (shifted register)`: ORR_32_log_shift, ORR_64_log_shift
+      fixes 0x7f200000 = 0x2a000000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  orn_s: `ORN (shifted register)`: ORN_32_log_shift, ORN_64_log_shift
+      fixes 0x7f200000 = 0x2a200000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  eor_s: `EOR (shifted register)`: EOR_32_log_shift, EOR_64_log_shift
+      fixes 0x7f200000 = 0x4a000000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  eon_s: `EON (shifted register)`: EON_32_log_shift, EON_64_log_shift
+      fixes 0x7f200000 = 0x4a200000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  ands_s: `ANDS (shifted register)`: ANDS_32_log_shift, ANDS_64_log_shift
+      fixes 0x7f200000 = 0x6a000000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  bics_s: `BICS (shifted register)`: BICS_32_log_shift, BICS_64_log_shift
+      fixes 0x7f200000 = 0x6a200000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  add_s: `ADD (shifted register)`: ADD_32_addsub_shift, ADD_64_addsub_shift
+      fixes 0x7f200000 = 0x0b000000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  adds_s: `ADDS (shifted register)`: ADDS_32_addsub_shift, ADDS_64_addsub_shift
+      fixes 0x7f200000 = 0x2b000000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  sub_s: `SUB (shifted register)`: SUB_32_addsub_shift, SUB_64_addsub_shift
+      fixes 0x7f200000 = 0x4b000000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  subs_s: `SUBS (shifted register)`: SUBS_32_addsub_shift, SUBS_64_addsub_shift
+      fixes 0x7f200000 = 0x6b000000; reads sf[31] shift[23:22] Rm[20:16] imm6[15:10] Rn[9:5] Rd[4:0]
+  add_ext: `ADD (extended register)`: ADD_32_addsub_ext, ADD_64_addsub_ext
+      fixes 0x7fe00000 = 0x0b200000; reads sf[31] Rm[20:16] option[15:13] imm3[12:10] Rn[9:5] Rd[4:0]
+  adds_ext: `ADDS (extended register)`: ADDS_32S_addsub_ext, ADDS_64S_addsub_ext
+      fixes 0x7fe00000 = 0x2b200000; reads sf[31] Rm[20:16] option[15:13] imm3[12:10] Rn[9:5] Rd[4:0]
+  sub_ext: `SUB (extended register)`: SUB_32_addsub_ext, SUB_64_addsub_ext
+      fixes 0x7fe00000 = 0x4b200000; reads sf[31] Rm[20:16] option[15:13] imm3[12:10] Rn[9:5] Rd[4:0]
+  subs_ext: `SUBS (extended register)`: SUBS_32S_addsub_ext, SUBS_64S_addsub_ext
+      fixes 0x7fe00000 = 0x6b200000; reads sf[31] Rm[20:16] option[15:13] imm3[12:10] Rn[9:5] Rd[4:0]
+  ccmn_imm: `CCMN (immediate)`: CCMN_32_condcmp_imm, CCMN_64_condcmp_imm
+      fixes 0x7fe00c10 = 0x3a400800; reads sf[31] imm5[20:16] cond[15:12] Rn[9:5] nzcv[3:0]
+  ccmp_imm: `CCMP (immediate)`: CCMP_32_condcmp_imm, CCMP_64_condcmp_imm
+      fixes 0x7fe00c10 = 0x7a400800; reads sf[31] imm5[20:16] cond[15:12] Rn[9:5] nzcv[3:0]
+  ccmn_reg: `CCMN (register)`: CCMN_32_condcmp_reg, CCMN_64_condcmp_reg
+      fixes 0x7fe00c10 = 0x3a400000; reads sf[31] Rm[20:16] cond[15:12] Rn[9:5] nzcv[3:0]
+  ccmp_reg: `CCMP (register)`: CCMP_32_condcmp_reg, CCMP_64_condcmp_reg
+      fixes 0x7fe00c10 = 0x7a400000; reads sf[31] Rm[20:16] cond[15:12] Rn[9:5] nzcv[3:0]
+  csel: `CSEL`: CSEL_32_condsel, CSEL_64_condsel
+      fixes 0x7fe00c00 = 0x1a800000; reads sf[31] Rm[20:16] cond[15:12] Rn[9:5] Rd[4:0]
+  csinc: `CSINC`: CSINC_32_condsel, CSINC_64_condsel
+      fixes 0x7fe00c00 = 0x1a800400; reads sf[31] Rm[20:16] cond[15:12] Rn[9:5] Rd[4:0]
+  csinv: `CSINV`: CSINV_32_condsel, CSINV_64_condsel
+      fixes 0x7fe00c00 = 0x5a800000; reads sf[31] Rm[20:16] cond[15:12] Rn[9:5] Rd[4:0]
+  csneg: `CSNEG`: CSNEG_32_condsel, CSNEG_64_condsel
+      fixes 0x7fe00c00 = 0x5a800400; reads sf[31] Rm[20:16] cond[15:12] Rn[9:5] Rd[4:0]
+  udiv: `UDIV`: UDIV_32_dp_2src, UDIV_64_dp_2src
+      fixes 0x7fe0fc00 = 0x1ac00800; reads sf[31] Rm[20:16] Rn[9:5] Rd[4:0]
+  sdiv: `SDIV`: SDIV_32_dp_2src, SDIV_64_dp_2src
+      fixes 0x7fe0fc00 = 0x1ac00c00; reads sf[31] Rm[20:16] Rn[9:5] Rd[4:0]
+  lslv: `LSLV`: LSLV_32_dp_2src, LSLV_64_dp_2src
+      fixes 0x7fe0fc00 = 0x1ac02000; reads sf[31] Rm[20:16] Rn[9:5] Rd[4:0]
+  lsrv: `LSRV`: LSRV_32_dp_2src, LSRV_64_dp_2src
+      fixes 0x7fe0fc00 = 0x1ac02400; reads sf[31] Rm[20:16] Rn[9:5] Rd[4:0]
+  asrv: `ASRV`: ASRV_32_dp_2src, ASRV_64_dp_2src
+      fixes 0x7fe0fc00 = 0x1ac02800; reads sf[31] Rm[20:16] Rn[9:5] Rd[4:0]
+  rorv: `RORV`: RORV_32_dp_2src, RORV_64_dp_2src
+      fixes 0x7fe0fc00 = 0x1ac02c00; reads sf[31] Rm[20:16] Rn[9:5] Rd[4:0]
+  rbit: `RBIT`: RBIT_32_dp_1src, RBIT_64_dp_1src
+      fixes 0x7ffffc00 = 0x5ac00000; reads sf[31] Rn[9:5] Rd[4:0]
+  rev16: `REV16`: REV16_32_dp_1src, REV16_64_dp_1src
+      fixes 0x7ffffc00 = 0x5ac00400; reads sf[31] Rn[9:5] Rd[4:0]
+  clz: `CLZ`: CLZ_32_dp_1src, CLZ_64_dp_1src
+      fixes 0x7ffffc00 = 0x5ac01000; reads sf[31] Rn[9:5] Rd[4:0]
+  cls: `CLS`: CLS_32_dp_1src, CLS_64_dp_1src
+      fixes 0x7ffffc00 = 0x5ac01400; reads sf[31] Rn[9:5] Rd[4:0]
+  rev_w: `REV`: REV_32_dp_1src
+      fixes 0xfffffc00 = 0x5ac00800; reads Rn[9:5] Rd[4:0]
+  rev32: `REV32`: REV32_64_dp_1src
+      fixes 0xfffffc00 = 0xdac00800; reads Rn[9:5] Rd[4:0]
+  rev_x: `REV`: REV_64_dp_1src
+      fixes 0xfffffc00 = 0xdac00c00; reads Rn[9:5] Rd[4:0]
+  madd: `MADD`: MADD_32A_dp_3src, MADD_64A_dp_3src
+      fixes 0x7fe08000 = 0x1b000000; reads sf[31] Rm[20:16] Ra[14:10] Rn[9:5] Rd[4:0]
+  msub: `MSUB`: MSUB_32A_dp_3src, MSUB_64A_dp_3src
+      fixes 0x7fe08000 = 0x1b008000; reads sf[31] Rm[20:16] Ra[14:10] Rn[9:5] Rd[4:0]
+
+Tables (name: values, the manual's table):
+  condCode: 16 values, the table of `cond` in b_cond.xml
+  shiftCode: 4 values, the table of `shift` in and_log_shift.xml
+  extendCode: 8 values, the table of `option` in add_addsub_ext.xml
+  memExtendCode: 4 values, the table of `option` in ldr_reg_gen.xml
+  immShiftCode: 2 values, the table of `sh` in add_addsub_imm.xml
+
+Disagreements:
+  none

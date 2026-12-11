@@ -95,6 +95,10 @@ def ArmElfLayout.labelTable (spec : ArmElfSpec) (lay : ArmElfLayout) : List (Lab
   (spec.codeFns.zip lay.codeAddrs).flatMap (fun (fn, va) => armProgramLabels va fn.2) ++
   (spec.rodataSecs.zip lay.rodataAddrs).map (fun (rd, va) => (rd.1, va))
 
+/-- The functions of `spec` with their addresses in `lay`, as `ByteMachine.Loaded` takes them. -/
+def ArmElfLayout.placedFns (spec : ArmElfSpec) (lay : ArmElfLayout) : List (Nat × Program) :=
+  (spec.codeFns.zip lay.codeAddrs).map fun p => (p.2, p.1.2)
+
 /-- Structural `Host` checks (section lengths, non-overlap/no-wrap, and global label uniqueness). -/
 def ArmElfLayout.structuralOk (spec : ArmElfSpec) (lay : ArmElfLayout) : Bool :=
   let secs := lay.sortedSections spec
@@ -504,6 +508,16 @@ def mkArmHost (spec : ArmElfSpec) (lay : ArmElfLayout) (hst : lay.structuralOk s
       simp only [ArmElfLayout.structuralOk, Bool.and_eq_true] at hst'
       exact flatSecsOk_addr_determines_offset (lay.flatLayout spec) (.int64 0)
         (lay.sortedSections spec) hne rfl hst'.1.2
+
+/-- The program of the host `mkArmHost` builds: the flattened program of the layout. -/
+theorem mkArmHost_prog (spec : ArmElfSpec) (lay : ArmElfLayout)
+    (hst : lay.structuralOk spec = true) :
+    (mkArmHost spec lay hst).prog = lay.flatProg spec := by rfl
+
+/-- The layout of the host `mkArmHost` builds: four bytes an instruction, from the first section. -/
+theorem mkArmHost_layout (spec : ArmElfSpec) (lay : ArmElfLayout)
+    (hst : lay.structuralOk spec = true) :
+    (mkArmHost spec lay hst).layout = lay.flatLayout spec := by rfl
 
 private theorem mkArmHost_nodup (spec : ArmElfSpec) (lay : ArmElfLayout)
     (hst : lay.structuralOk spec = true) :

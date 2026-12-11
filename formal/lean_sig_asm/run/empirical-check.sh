@@ -54,7 +54,7 @@ llvm_objcopy="${LLVM_OBJCOPY:-$(command -v llvm-objcopy || echo "$rust_llvm_bin/
 llvm_strip="${LLVM_STRIP:-$(command -v llvm-strip || echo "$rust_llvm_bin/llvm-strip")}"
 
 echo "=== 1. Build Lean empirical executables ==="
-(cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
+(cd "$native" && lake build check-sphincs-bytes-kat run-elf-x64 run-elf-arm run-bytes-arm fuzz-kraken-x64 check-linked-elf-x64 check-linked-elf-arm fuzz-decoder-x64 fuzz-decoder-arm lockstep-arm check-linked-elf-xmss-x64 check-linked-elf-xmss-arm)
 
 echo "=== 2. Lean end-to-end byte-decoder KAT evaluation ==="
 "$native/.lake/build/bin/check-sphincs-bytes-kat" "$crates"
@@ -286,6 +286,9 @@ cp "$tmp/arm_test" "$tmp/arm_stripped"
 "$llvm_strip" "$tmp/arm_stripped"
 "$native/.lake/build/bin/check-linked-elf-x64" "$native_so" "$tmp/native_stripped.so"
 "$native/.lake/build/bin/check-linked-elf-arm" --no-wrappers "$tmp/arm_test" "$tmp/arm_stripped"
+# The hypotheses of `FileVerifyConfined` on the static AArch64 link (it parses to a static executable that passes
+# `strictFileOk` for the closed specification), then `sphincs_verify` on the byte machine from the bytes of the file.
+"$native/.lake/build/bin/run-bytes-arm" --crates "$crates" --rejects "$tmp/arm_test"
 python3 "$here/test-check-linked-elf-lean.py"
 python3 "$here/fuzz-elf-decoders.py"
 python3 "$here/check-stack-budget.py"

@@ -86,6 +86,26 @@ formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm --allow-aarch64-adrp-re
 
 Zig rejects the `-Wl,--no-relax` that `bindings/native/build.rs` adds, so `LEAN_PQ_LINK_RELAX=allow` drops it, and Zig's linker may relax `adrp` pairs, which the checker accepts only with `--allow-aarch64-adrp-relax`.
 
+5. The witness of the AArch64 byte-machine statements, `SphincsAsm/Witness/{BytesArm,FileArm,EncArm}.lean` with the directories `BytesArm/` and `EncArmWords/` and `EncArmForms.lean` (library `SphincsAsmWitness`). It holds the bytes of one static link of `sphincs_verify`, so a change of any of the nine functions fails its build. No gate writes it again: do it by hand.
+
+   ```bash
+   cd formal/lean_sig_asm && lake build run-bytes-arm enc-dump
+   # The static link, as section 4 of run/empirical-check.sh makes it; keep the file.
+   clang --target=aarch64-unknown-linux-musl -c rustc/asm/signatures-aarch64.s -o /tmp/sig_arm.o
+   llvm-objcopy --keep-global-symbol=sphincs_verify --set-symbol-visibility=sphincs_verify=hidden /tmp/sig_arm.o
+   printf 'int sphincs_verify(void*,void*,void*); int _start(void){return sphincs_verify(0,0,0);}\n' \
+     | clang --target=aarch64-unknown-linux-musl -x c -c - -o /tmp/main_arm.o
+   "$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/{print $2}')/bin/rust-lld" \
+     -flavor gnu --no-relax -o /tmp/arm_test /tmp/main_arm.o /tmp/sig_arm.o
+   # Prints the layout: the nine code addresses, then the three tables and the six dead labels.
+   .lake/build/bin/run-bytes-arm --rejects /tmp/arm_test
+   python3 -I run/bytes_arm_witness.py /tmp/arm_test CODE_ADDRS RODATA_ADDRS SphincsAsm/Witness/BytesArm
+   python3 -I run/enc_objdump_arm.py /tmp/arm_test CODE_ADDRS --report run/enc_objdump_arm.report.txt \
+     --forms SphincsAsm/Witness/EncArmForms.lean --words SphincsAsm/Witness/EncArmWords
+   ```
+
+   `CODE_ADDRS` and `RODATA_ADDRS` are the two lists `run-bytes-arm` prints, comma-separated in decimal. The two scripts hold the number of directives and of instructions of each function (`FNS` in `bytes_arm_witness.py`, the table at the top of `enc_objdump_arm.py`): bring them in step with the new programs first. Four files are written by hand and hold values of the link: in `Witness/BytesArm.lean` the three table addresses; in `Witness/FileArm.lean` the headers `ehdr` and `phdrs`, the segments `textSeg` and `roSeg`, the size of `elfGap0` in `headers`, and the table addresses and sizes in `tables_seg`, `tables_slice` and `file_rodataOk`; `Witness/EncArm.lean` and `EncArmWords/Basic.lean` hold none. The linked bytes depend on the versions of `clang` and `rust-lld`, so another machine may give another file: the witness is of the link it was made from, whose hash is in `run/enc_objdump_arm.report.txt`.
+
 ## 3a. leanXMSS: one function, proved by region
 
 `xmss_verify` is one function with all of `lean_xmss` inlined, so its proof has no entry-and-callee split of its own: every change to `crates/lean_xmss`, and any change to `crates/keccak256` that the inliner sees, moves the whole function. Expect a different frame size, different registers and different stack offsets across the function even after a Rust edit that changes no behaviour (removing `th_hasher` from `keccak256` did this), and plan the repair as a re-index of every region, not as a local fix.
