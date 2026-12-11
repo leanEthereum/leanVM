@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.GuestConst
+public import Statement.LeanVmGuest
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 
@@ -79,6 +80,19 @@ def spCanonA (c : ℕ → E) : List E :=
 
 /-- The cells the guest hashes as the claim: `c[2] + c[15]` third. -/
 def canonCells (c : ℕ → E) : List E := [c 0, c 1, c 2 + c 15, c 3, c 4, c 5, c 6, c 7]
+
+/-- **The claim the guest writes for a leanXMSS check** (`verify_lean_xmss`) from its claim cells
+`cs`: cells `2` and `3`, cell `4` less FRAME's bytes plus `y` times cell `7` less the padding's, cell
+`5` less FRAME's bytes, cell `6`. -/
+def lxRaw (cs : List E) : Node.Claim :=
+  #v[cs.getD 2 0, cs.getD 3 0, cs.getD 4 0 + lxD3Frame + yTowerW * (cs.getD 7 0 + lxPad7),
+    cs.getD 5 0 + lxM0Frame, cs.getD 6 0]
+
+/-- **The claim the guest writes for a leanSPHINCS check** (`verify_lean_sphincs`): as `lxRaw`,
+cell `5` as it is. -/
+def spRaw (cs : List E) : Node.Claim :=
+  #v[cs.getD 2 0, cs.getD 3 0, cs.getD 4 0 + spD3Frame + yTowerW * (cs.getD 7 0 + spPad7),
+    cs.getD 5 0, cs.getD 6 0]
 
 theorem canonCells_eq_map (c : ℕ → E) :
     canonCells c = (List.range 8).map fun i ↦ if i = 2 then c 2 + c 15 else c i := by
