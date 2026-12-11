@@ -69,8 +69,7 @@ def address (layer tree type : Nat) (keyPair word2 word3 : Nat := 0) : List UInt
 def ofLittleEndianBytes (byteCount : Nat) (bytes : List UInt8) : BitVec (8 * byteCount) :=
   BitVec.ofNat (8 * byteCount) (bytes.foldr (fun byte acc ↦ byte.toNat + 256 * acc) 0)
 
-/-- `d_0 || ... || d_{n-1}`, 18 bytes each: a signature's chain values or path, or a one-time
-key's chain ends, which its leaf hashes. -/
+/-- `d_0 || ... || d_{n-1}`, 18 bytes each: a one-time key's chain ends, which its leaf hashes. -/
 def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
   (List.ofFn digests).flatMap (littleEndianBytes 18)
 
@@ -121,7 +120,6 @@ def walkChain {m : Type → Type} [Monad m] {stepFunctionCount : Nat}
       let previous ← walkChain step start steps value
       if h : start + steps < stepFunctionCount then step ⟨start + steps, h⟩ previous else pure 0
 
-/-- `left || right`: a Merkle node's children, concatenated. -/
 def nodePayload (left right : Digest) : HashInput :=
   littleEndianBytes 18 left ++ littleEndianBytes 18 right
 

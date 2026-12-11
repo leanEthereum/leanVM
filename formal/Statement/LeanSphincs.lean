@@ -473,9 +473,11 @@ namespace RandomPermutationModel
 open Rpm Rpm.SufCma
 
 /-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key,
-its public key, the signer from the secret key, the verifier, and the winning condition: a forgery
-the signer did not return (`SignerReturnedForgery`). -/
-def sufCmaScheme : Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
+its public key, the deterministic signer, the verifier, and the winning condition: a forgery the
+signer did not return (`SignerReturnedForgery`). The signature limit is the end statement's bound on
+the signing requests. -/
+def sufCmaScheme :
+    Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
   sampleSeed := sampleSecretKey
   generateKeys secretKey := (fun keys ↦ (keys.1, secretKey)) <$> keygen queryPermutation secretKey
   sign secretKey message := sign queryPermutation secretKey message

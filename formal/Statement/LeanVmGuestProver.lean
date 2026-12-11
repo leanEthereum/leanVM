@@ -241,12 +241,12 @@ def piece16 (limb : UInt64) : E := ofK (K.ofLane (limb &&& 0xffff))
 /-- A limb's low 32 bits as a value read's message cell `4` holds them: `(0, x^32 u)`. -/
 def piece32 (limb : UInt64) : E := E.ofLimbs 0 (K.ofLane ((limb &&& 0xffffffff) <<< 32))
 
-/-- **A raw signature's claim hint**, either scheme's, from its claim's cells `c` (`canonical_claim`,
-`lean_ethereum.py`): the cells, the third plus `z`'s low 16 bits (`piece16`); the cells the rows
-pinning them read where cells `3` to `5` hold limb pairs: `(0, x^32 u)` for `u` cell `3`'s low
-limb's top 32 bits, then `(c₃ high, c₄ low)`, `(c₄ high, c₅ low)` and `(c₅ high, 0)`; `z`'s next 32
-bits (`piece32`), `b4`, zero, `z`'s low 16 bits; then `rest`. `z` is the root's last 6 bytes, cell
-`4`'s low 48 bits. -/
+/-- **A raw signature's claim hint**, either scheme's, from its claim's cells `c`
+(`canonical_claim`, `lean_ethereum.py`): the cells, the third plus `z`'s low 16 bits (`piece16`);
+the cells the rows pinning them read where cells `3` to `5` hold limb pairs: `(0, x^32 u)` for `u`
+cell `3`'s low limb's top 32 bits, then `(c₃ high, c₄ low)`, `(c₄ high, c₅ low)` and `(c₅ high, 0)`;
+`z`'s next 32 bits (`piece32`), `b4`, zero, `z`'s low 16 bits; then `rest`. `z` is the root's last
+6 bytes, cell `4`'s low 48 bits. -/
 def claimHint (c : List E) (b4 : E) (rest : Entry) : Entry :=
   let cell (i : Nat) : E := c.getD i 0
   let z := (cell 4).c0.lane
