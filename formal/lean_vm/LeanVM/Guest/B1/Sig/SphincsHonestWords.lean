@@ -364,7 +364,7 @@ theorem sph_root_grid {k : ℕ} (hk : k < 19) :
   unfold spRoot
   by_cases h0 : k = 0
   · subst h0
-    rw [ite_eq_left rfl, honestGrid_zero]
+    rw [ite_eq_left rfl, honestGrid_zero (by rw [hl]; norm_num)]
     show yW * (Prover.keyGrid (shRoots pk m σ)).2.getD 0 0 = _
     simp only [Prover.keyGrid, List.getD_cons_zero]
     rw [y_mul_ofK]
@@ -373,7 +373,7 @@ theorem sph_root_grid {k : ℕ} (hk : k < 19) :
     by_cases h18 : k = spRootCells - 1
     · rw [ite_eq_left h18, h19] at *
       subst h18
-      rw [honestGrid_edge (by rw [hl]) (by rw [hl]; decide)]
+      rw [honestGrid_edge (by rw [hl]) (by rw [hl]; decide) (by norm_num)]
       show (Prover.keyGrid (shRoots pk m σ)).2.getD 1 0 + word 0 1 = _
       have hx : IsInK ((Prover.keyGrid (shRoots pk m σ)).2.getD 1 0) := by
         simp only [Prover.keyGrid, hl, show (8 + 18 * 16) % 16 = 8 from rfl, ↓reduceIte, List.getD_cons_succ,

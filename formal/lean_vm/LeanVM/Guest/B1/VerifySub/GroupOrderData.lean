@@ -21,8 +21,7 @@ open LeanVM.Protocol.Verifier LeanVM.Guest.B1.Tables
 abbrev nColGroups : ℕ := colGroupStart.length - 1
 
 /-- The committed columns' groups `colGroupOrder` numbers. -/
-def colGroupsH : List ℕ :=
-  Hints.runGroups 0 none ((committedCols nGlobalCols).map (Hints.colKey guestLogBytecode))
+def colGroupsH : List ℕ := Hints.runGroups 0 none ((committedCols nGlobalCols).map Hints.colKey)
 
 theorem cpC0_lt : ∀ j < nColGroups, cpC0 j < cpC0 (j + 1) := by decide +kernel
 
@@ -30,14 +29,9 @@ theorem colGroupsH_eq : ∀ j < nColGroups, ∀ x < nCommittedCols, cpC0 j ≤ x
     colGroupsH.getD x 0 = j := by
   decide +kernel
 
-/-- The framework's three block keys (`Hints.blockGroupOrder`): the state, the memory, the
-bytecode. -/
-def keysF : List ℕ :=
-  [Hints.kappaKey 0 0, Hints.kappaKey 1 0, Hints.kappaKey 0 guestLogBytecode]
-
-/-- A side's block keys, the framework's three first (push and pull): a table's blocks' key is its
-kappa source. -/
-def keysP : List ℕ := keysF ++ sideKappaSrc.drop keysF.length
+/-- A side's block keys, the framework's three first (push and pull): a table's block's key
+(`Hints.blockKey`) is its kappa source plus one. -/
+def keysP : List ℕ := [0, 1, 2] ++ (sideKappaSrc.drop 3).map (· + 1)
 
 /-- The push side's block groups (the pull side's as many). -/
 abbrev nSideGroups : ℕ := sideGroupStart.getD 1 0
@@ -61,7 +55,7 @@ abbrev countBlock0 : ℕ := bgs countGroup0
 abbrev nCountBlocks : ℕ := nBlocks - countBlock0
 
 /-- The count side's block keys. -/
-def keysC : List ℕ := blockKappaSrc.drop countBlock0
+def keysC : List ℕ := (blockKappaSrc.drop countBlock0).map (· + 1)
 
 /-- The count side's group `j`'s first block, in the side. -/
 def bgsC (j : ℕ) : ℕ := bgs (countGroup0 + j) - countBlock0

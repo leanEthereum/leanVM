@@ -515,17 +515,17 @@ theorem y_mul_ofK (a : K) : yW * ofK a = E.ofLimbs 0 a := by
   simp
 
 theorem SlData.lane_eq (D : SlData) :
-    D.lane = ofK (K.ofLane (littleEndianLane (Prover.paddedKeyInput D.ends) 5)) := by
+    D.lane = ofK (K.ofLane (littleEndianLane D.ends 0)) := by
   simp [SlData.lane, Prover.keyGrid]
 
 /-- The grid's cells as the call forms them: `y·lane`, then the hinted cells: the honest grid. -/
-theorem slSt_honest {rd : Reader} {D : SlData} {args : List E} (k : ℕ) :
+theorem slSt_honest {rd : Reader} {D : SlData} {args : List E} (k : ℕ) (hl : 8 ≤ D.ends.length) :
     (slSt k).eval (slHonest rd D args) = honestGrid D.ends k := by
   unfold slSt
   split
   · rename_i h; subst h
     show yW * D.lane = _
-    rw [D.lane_eq, y_mul_ofK, honestGrid_zero]
+    rw [D.lane_eq, y_mul_ofK, honestGrid_zero hl]
     simp [Prover.keyGrid]
   · rfl
 
@@ -552,7 +552,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     rw [SlData.ends_eq hsig]
     exact List.flatMap_congr fun i hi => by simp only [he, ite_eq_left (List.mem_range.mp hi)]
   have hlen : D.ends.length = 18 * 36 := by rw [hends, length_flatMap_range hel]
-  have hgrid : ∀ k, (slSt k).eval ρ = honestGrid D.ends k := slSt_honest
+  have hgrid : ∀ k, (slSt k).eval ρ = honestGrid D.ends k := fun k ↦ slSt_honest k (by rw [hlen]; norm_num)
   have hgridF : (fun k => (slSt k).eval ρ) = honestGrid D.ends := funext hgrid
   have hctr := SlData.ctr_length hsig
   have hd := SlData.d_lt (D := D)
@@ -604,7 +604,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   refine ⟨⟨⟨⟨sl_bytes hm hbb (c := fun j => (D.ctr.getD j 0).toNat) (fun j _ => (D.ctr.getD j 0).toNat_lt)
     (fun _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ _ => rfl), sl_enc hctr (fun _ _ => rfl)
     (by rw [show ρ (.m 1) = args.getD 4 0 from rfl]; exact hMt) (henc.trans rfl),
-    sl_lane (a := K.ofLane (littleEndianLane (Prover.paddedKeyInput D.ends) 5)) D.lane_eq⟩,
+    sl_lane (a := K.ofLane (littleEndianLane D.ends 0)) D.lane_eq⟩,
     sl_ranges hm (fun i _ => hd i) (fun _ _ => rfl) (fun _ _ _ _ => rfl)⟩,
     sl_digits D (fun i _ => hd i) (fun _ _ => rfl) hchain (fun _ => rfl) (fun _ => rfl) rfl rfl ?_⟩, hkeyRows⟩
   have e36 : D.digits = (List.range 36).map D.d := by

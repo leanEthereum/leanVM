@@ -160,12 +160,12 @@ noncomputable def xHonest (rd : Reader) (bb p : E) (pk : LeanXmss.PublicKeyField
   | .grp g => gen ^ xhByte pk m sig g
   | .rc g j => rangeW rd (xhByte pk m sig g) j
   | .cv i v u => if v = xhByte pk m sig (i / 4) then
-      (Prover.valueCells (xhChainAt pk m sig i (u / 2))).getD (u % 2) 0 else 0
+      (valueCells (xhChainAt pk m sig i (u / 2))).getD (u % 2) 0 else 0
   | .prod g => gen ^ ∑ j ∈ Finset.range (g + 1), digitSum4 (xhByte pk m sig j)
   | .encd g => xhEnc pk m sig g
   | .state j => keyStates (xhKeyP pk m sig) j
-  | .cur k => (Prover.valueCells (xhNode pk m sig (k / 2))).getD (k % 2) 0
-  | .sib k => (Prover.valueCells (xhSib sig (k / 2))).getD (k % 2) 0
+  | .cur k => (valueCells (xhNode pk m sig (k / 2))).getD (k % 2) 0
+  | .sib k => (valueCells (xhSib sig (k / 2))).getD (k % 2) 0
   | .q k => (Prover.lxQ sig.leafIndex.val).getD k 0
   | _ => 0
 
@@ -724,13 +724,13 @@ theorem xh_grid {k : ℕ} (hk : k < 83) :
   by_cases h0 : k = 0
   · subst h0
     simp only [↓reduceIte, Tm.eval, wordN_yTower]
-    rw [honestGrid_zero, ← hg, hK 0, ofK_eq_ofLimbs, mul_comm, ofLimbs_mul_y]
+    rw [honestGrid_zero (by rw [hl]; norm_num), ← hg, hK 0, ofK_eq_ofLimbs, mul_comm, ofLimbs_mul_y]
     simp only [mul_zero, add_zero]
     rfl
   by_cases h81 : k = 81
   · subst h81
     simp only [show (81 : ℕ) ≠ 0 by decide, ↓reduceIte, Tm.eval, wordN_yTower]
-    rw [honestGrid_edge (by rw [hl]) (by rw [hl]; norm_num [rate]), ← hg, hK 1, ofK_eq_ofLimbs, y_eq,
+    rw [honestGrid_edge (by rw [hl]) (by rw [hl]; norm_num [rate]) (by norm_num), ← hg, hK 1, ofK_eq_ofLimbs, y_eq,
       show ∀ a b c d : K, E.ofLimbs a b + E.ofLimbs c d = E.ofLimbs (a + c) (b + d) from fun _ _ _ _ => rfl,
       add_zero, zero_add, K.ofBits_one]
     rfl
@@ -782,11 +782,11 @@ theorem xh_key
   -- the cells' bytes are the leaf's padded input
   have h0 : (st 0).limb 0 = 0 := by
     simp only [hst]
-    rw [xh_grid (by norm_num), honestGrid_zero]
+    rw [xh_grid (by norm_num), honestGrid_zero (by rw [hlen]; norm_num)]
     rfl
   have h81 : (st 81).limb 1 = K.ofBits 1 := by
     simp only [hst]
-    rw [xh_grid (by norm_num), honestGrid_edge (by rw [hlen]) (by rw [hlen]; norm_num [rate])]
+    rw [xh_grid (by norm_num), honestGrid_edge (by rw [hlen]) (by rw [hlen]; norm_num [rate]) (by norm_num)]
     rfl
   have h82 : st 82 = word 0 (2 ^ 63) := by
     simp only [hst]
