@@ -388,7 +388,7 @@ done
 after_pre=() after_exes=(export pre) after_exes2=(exes) after_pre2=(exes2)
 after_core_ir=(exes) after_core_vsat=(core_ir) after_core_valnames=(exes)
 after_changes=(core_ir)
-after_vt=(core_ir) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
+after_vt=(core_ir core_valnames) after_cert=() after_cert_run=(exes2 core_vsat core_valnames changes vt)
 after_memory=(exes2 core_ir core_valnames)
 after_emit_k=()
 after_bridge_align=(cert) after_bridge_checks=(bridge_align)
