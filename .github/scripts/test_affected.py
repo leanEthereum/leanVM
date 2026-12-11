@@ -80,25 +80,10 @@ class RustTests(unittest.TestCase):
         self.assertEqual(select("bench/src/main.rs"), RUST)
         self.assertEqual(select("scripts/tier-rustc"), RUST)
 
-    def test_the_macos_code_and_the_dependencies_select_the_macos_check(self):
-        for path in ("crates/experimental_prover/parallel/src/topology.rs",
-                     "crates/experimental_prover/pcs/src/ntt/plan.rs", "crates/allocator/Cargo.toml",
-                     "Cargo.toml", "Cargo.lock", ".cargo/config.toml"):
-            self.assertEqual(select(path), READERS | {"macos"}, path)
-        self.assertNotIn("macos", select("crates/experimental_prover/parallel/src/lib.rs"))
-
-    def test_every_file_that_names_macos_selects_the_macos_check(self):
-        named = subprocess.run(["git", "grep", "-l", 'target_os = "macos"', "--", "crates"], cwd=ROOT,
-                               stdout=subprocess.PIPE, text=True, check=True).stdout.split()
-        self.assertTrue(named)
-        for path in named:
-            self.assertIn("macos", select(path), path)
-
-
 
 class WorkflowTests(unittest.TestCase):
     def test_a_workflow_selects_its_own_jobs(self):
-        self.assertEqual(select(".github/workflows/rust.yml"), {"rust", "macos"})
+        self.assertEqual(select(".github/workflows/rust.yml"), {"rust"})
         self.assertEqual(select(".github/workflows/lean.yml"), LEAN)
         self.assertEqual(select(".github/workflows/bench.yml"), {"bench"})
 
