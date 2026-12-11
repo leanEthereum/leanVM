@@ -196,13 +196,17 @@ pub fn parse_with_constants(
             // A constant array `NAME = [a, b, c]`: each element a compile-time
             // integer / field value. Not textually substituted, but carried to
             // lowering, indexed/measured there.
+            let mut parts = split_top(inner, ',');
+            // Python accepts `[]` and one trailing comma, which leave one empty
+            // part at the end.
+            parts.pop_if(|p| p.trim().is_empty());
             let mut elems = Vec::new();
-            for part in split_top(inner, ',') {
+            for part in parts {
                 let p = part.trim();
-                if p.is_empty() {
-                    continue; // tolerate a trailing comma
-                }
                 let err = |e: String| at(format!("global constant array `{name}`: {e}"));
+                if p.is_empty() {
+                    return Err(err("an empty element, which Python reads as a syntax error".into()));
+                }
                 let elem = if let Ok(n) = eval_const_int(p) {
                     crate::field::word(n)
                 } else if parse_expr(p).is_ok_and(|e| is_int_arith(&e)) {
