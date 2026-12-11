@@ -78,18 +78,18 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 /-- SHAKE input that binds the public parameter and signing PRF key to this range. -/
 def rangeKeyInput (sk : SecretKey) (first last : LeafIndex) : HashInput :=
   let tag := [0x6c, 0x65, 0x61, 0x6e, 0x58, 0x4d, 0x53, 0x53, 0, 0] ++
-    bigEndianBytes 4 (BitVec.ofNat 32 first.val) ++ bigEndianBytes 4 (BitVec.ofNat 32 last.val)
-  tag ++ addressBytes (keygenDomainFields .keys) ++ sk.bytes.toList
+    bigEndian 4 first.val ++ bigEndian 4 last.val
+  tag ++ keygenDomainAddress .keys ++ sk.bytes.toList
 
 /-- The public parameter and signing PRF key for the inclusive leaf range. -/
 def deriveRangeKeys (sk : SecretKey)
     (first last : LeafIndex) : m (PublicParameter × List UInt8) := do
-  let bytes ← shake256 π (rangeKeyInput sk first last) (18 + prfKeyByteCount)
+  let bytes ← shake256 π (rangeKeyInput sk first last) (18 + 32)
   return (ofLittleEndianBytes 18 (bytes.take 18), bytes.drop 18)
 
 /-- The digest of an absent subtree, derived at its level and index with address type eight. -/
 def surrogate (parameter : PublicParameter) (sk : SecretKey) (level j : Nat) : m Digest := do
-  let bytes ← shake256 π (thInput parameter (addressFields 8 0 level j) sk.bytes.toList) 18
+  let bytes ← shake256 π (hasherInput parameter (address 0 0 8 0 level j) sk.bytes.toList) 18
   return ofLittleEndianBytes 18 bytes
 
 /-- Leaf `nodeIndex` of the tree: the leaf hash of its one-time public key. -/

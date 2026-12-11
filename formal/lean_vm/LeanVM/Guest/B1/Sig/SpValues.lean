@@ -111,7 +111,7 @@ theorem indexWord_eq (v : ℕ) : indexWord v =
   apply UInt8.toNat_inj.mp
   rw [byteOf_toNat _ _ hk, UInt64.toNat_ofNat', lane_be4 (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide))
     (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide)) hk]
-  interval_cases k <;> simp [Sphincs.bigEndian]
+  interval_cases k <;> simp [HashSig.bigEndian]
 
 /-- **`treeWord v`** is the number of `BE24(v)` at lane bits `0` to `24`. -/
 theorem treeWord_eq (v : ℕ) : treeWord v = word (v / 2 ^ 16 % 256 + v / 2 ^ 8 % 256 * 2 ^ 8 + v % 256 * 2 ^ 16) 0 := by
@@ -120,7 +120,7 @@ theorem treeWord_eq (v : ℕ) : treeWord v = word (v / 2 ^ 16 % 256 + v / 2 ^ 8 
   apply UInt8.toNat_inj.mp
   rw [byteOf_toNat _ _ hk, UInt64.toNat_ofNat', lane_be3 (Nat.mod_lt _ (by decide)) (Nat.mod_lt _ (by decide))
     (Nat.mod_lt _ (by decide)) hk]
-  interval_cases k <;> simp [Sphincs.bigEndian]
+  interval_cases k <;> simp [HashSig.bigEndian]
 
 /-- **`be_word(v, lo, z)` is the address word of `(v 2^lo) >> z`.** -/
 theorem word_beWordN (v lo z : ℕ) : word (beWordN v lo z) 0 = indexWord (v * 2 ^ lo / 2 ^ z) := by
@@ -149,7 +149,7 @@ theorem indexWord_xor (a b : ℕ) : indexWord (a ^^^ b) = indexWord a + indexWor
     congrArg K.ofLane (eq_of_bytes fun k hk => ?_))).trans (ofK_add _ _)
   rw [byteOf_xor, byteOf_littleEndianLane _ hk, byteOf_littleEndianLane _ hk,
     byteOf_littleEndianLane _ hk]
-  interval_cases k <;> simp only [Sphincs.bigEndian] <;> simp <;>
+  interval_cases k <;> simp only [HashSig.bigEndian] <;> simp <;>
     first | exact toUInt8_div_xor a b 24 | exact toUInt8_div_xor a b 16 | exact toUInt8_div_xor a b 8
 
 /-- **`treeWord` is additive.** -/
@@ -158,7 +158,7 @@ theorem treeWord_xor (a b : ℕ) : treeWord (a ^^^ b) = treeWord a + treeWord b 
     congrArg K.ofLane (eq_of_bytes fun k hk => ?_))).trans (ofK_add _ _)
   rw [byteOf_xor, byteOf_littleEndianLane _ hk, byteOf_littleEndianLane _ hk,
     byteOf_littleEndianLane _ hk]
-  interval_cases k <;> simp only [Sphincs.bigEndian] <;> simp <;>
+  interval_cases k <;> simp only [HashSig.bigEndian] <;> simp <;>
     first | exact toUInt8_div_xor a b 16 | exact toUInt8_div_xor a b 8
 
 /-- A mask of `k` bits from bit `lo` keeps the number's bits `lo` to `lo + k - 1`. -/
@@ -371,15 +371,15 @@ theorem topW2_addr {b0 b1 b2 z : ℕ} (hb0 : b0 < 2 ^ 3) (hb1 : b1 < 2 ^ 8) (hz1
 `BE24(tree) ‖ t ‖ BE32(leaf)`. -/
 theorem keyLane_bytes (tree : ℕ) {t : ℕ} (ht8 : t < 2 ^ 8) (leaf : ℕ) :
     K.toBytes ((treeWord tree + indexWord leaf).limb 0 + K.ofBits (t * 2 ^ 24)) =
-      Sphincs.bigEndian 3 tree ++ Sphincs.bigEndian 1 t ++ Sphincs.bigEndian 4 leaf := by
-  have hl : (Sphincs.bigEndian 3 tree ++ Sphincs.bigEndian 1 t ++ Sphincs.bigEndian 4 leaf).length = 8 := by
-    simp [Sphincs.bigEndian]
+      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 t ++ HashSig.bigEndian 4 leaf := by
+  have hl : (HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 t ++ HashSig.bigEndian 4 leaf).length = 8 := by
+    simp [HashSig.bigEndian]
   rw [K.toBytes, wordBytes_eq_map]
   refine List.ext_getElem (by rw [hl]; simp) fun k h1 h2 => ?_
   have hk : k < 8 := by simpa using h1
   rw [List.getElem_map, List.getElem_range]
-  show byteOf ((littleEndianLane (Sphincs.bigEndian 3 tree) 0 ^^^
-    littleEndianLane (List.replicate 4 0 ++ Sphincs.bigEndian 4 leaf) 0) ^^^ UInt64.ofNat (t * 2 ^ 24)) k = _
+  show byteOf ((littleEndianLane (HashSig.bigEndian 3 tree) 0 ^^^
+    littleEndianLane (List.replicate 4 0 ++ HashSig.bigEndian 4 leaf) 0) ^^^ UInt64.ofNat (t * 2 ^ 24)) k = _
   rw [byteOf_xor, byteOf_xor, byteOf_littleEndianLane _ hk, byteOf_littleEndianLane _ hk]
   have ht : byteOf (UInt64.ofNat (t * 2 ^ 24)) k = if k = 3 then t.toUInt8 else 0 := by
     apply UInt8.toNat_inj.mp
@@ -390,7 +390,7 @@ theorem keyLane_bytes (tree : ℕ) {t : ℕ} (ht8 : t < 2 ^ 8) (leaf : ℕ) :
       rw [Nat.mod_eq_of_lt (show t * 2 ^ 24 < 2 ^ 64 by omega)]
       interval_cases k <;> first | exact absurd rfl h3 | (simp only [Nat.reducePow, Nat.reduceMul]; omega)
   rw [ht]
-  interval_cases k <;> simp [Sphincs.bigEndian]
+  interval_cases k <;> simp [HashSig.bigEndian]
 
 /-! ## The index's pieces -/
 

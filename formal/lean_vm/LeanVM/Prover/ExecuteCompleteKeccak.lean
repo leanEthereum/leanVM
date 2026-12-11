@@ -69,9 +69,9 @@ theorem Agree.written_lt {m : Mem} {M : ℕ → E} (h : Agree m M) {c : ℕ} (hw
 /-- **A `KECCAK` completes** where its cells are written and its placed write keeps `M`'s
 bytes. -/
 theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E} {r' : Registers K}
-    {om : Vector K 4} {otail ob8 ocap : K} {ox : Vector K 2} {f : KeccakFlags} {L : List ℕ}
+    {om : Fin 4 → K} {otail ob8 ocap : K} {ox : Fin 2 → K} {f : KeccakFlags} {L : List ℕ}
     {out : ℕ} (hs : Fine M s) (hrd : RefRd rd M)
-    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakCellOffset om otail ob8 ocap ox c)
+    (hL : List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap ox c)
       (List.finRange 17) L)
     (hsm : OpSmall (.keccak L.toArray out f))
     (hpc : s.pc < C.ops.size) (hsz : C.ops.size ≤ 2 ^ 30) (hnext : NextOk C r')

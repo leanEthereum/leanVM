@@ -2,6 +2,7 @@ module
 
 public import XmssSecurity.Proof.ChainSampling
 import Common.SequenceFin
+import Common.XmssCost
 import Common.Codec
 import XmssSecurity.SigningFailure.Window
 
@@ -107,19 +108,19 @@ theorem chain_opening (p : PublicParameter) (u : Position → Digest) (ends : En
 physical chain predecessor, independently of its payload. -/
 theorem chainInput_ne_other_domain (p : PublicParameter) (k : LeafIndex) (i : ChainIndex)
     (s : ChainStep) (v : Digest) (dom : HashDomain) (xs : HashInput)
-    (outside : (hashDomainFields dom).type ≠ 0) :
-    chainInput p k i s v ≠ thInput p (hashDomainFields dom) xs := by
+    (outside : (domainWords dom).type ≠ 0) :
+    chainInput p k i s v ≠ hasherInput p (hashDomainAddress dom) xs := by
   intro eq
-  simp only [chainInput, thInput, hasherInput, List.append_assoc, List.append_cancel_left_eq] at eq
-  have addr := (List.append_inj eq (by simp [addressBytes, bigEndianBytes])).1
-  exact outside (congrArg AddressFields.type (addressBytes_inj addr)).symm
+  simp only [chainInput, hasherInput, List.append_assoc, List.append_cancel_left_eq] at eq
+  have addr := (List.append_inj eq (by simp [Common.XmssCost.hashDomainAddress_length])).1
+  exact outside (congrArg XmssSecurity.TweakFields.type (domainWords_eq_of_address_eq addr)).symm
 
 theorem installed_structural (p : PublicParameter) (u : Position → Digest) (ends : Ends)
     (high : Position → BitVec 112) (dom : HashDomain) (xs : HashInput)
-    (outside : (hashDomainFields dom).type ≠ 0) :
+    (outside : (domainWords dom).type ≠ 0) :
     simulateQ (installed p u ends high) (tweakableHashWithHash p dom xs) =
       (tweakableHashWithHash p dom xs : OracleComp HashSpec Digest) := by
-  have miss : ¬ ∃ pos, key p u pos = thInput p (hashDomainFields dom) xs := by
+  have miss : ¬ ∃ pos, key p u pos = hasherInput p (hashDomainAddress dom) xs := by
     rintro ⟨⟨k,i,s⟩, eq⟩
     exact chainInput_ne_other_domain p k i s _ dom xs outside eq
   unfold tweakableHashWithHash thWithHash oracleHashWithHash
@@ -135,7 +136,7 @@ theorem installed_message (p root : Digest) (u : Position → Digest) (ends : En
   have miss (a : Position) : chainInput p a.1 a.2.1 a.2.2 (u a) ≠ digestInput rho p root m k := by
     intro eq
     have hlen := congrArg List.length eq
-    simp [chainInput, thInput, hasherInput, addressBytes, littleEndianBytes, bigEndianBytes,
+    simp [chainInput, hasherInput, hashDomainAddress, address, littleEndianBytes, bigEndian,
       digestInput, framedMessage, context] at hlen
   simp only [messageDigestWithHash, oracleHashWithHash, simulateQ_bind, simulateQ_HasQuery_query,
     simulateQ_pure, installed_miss p u ends high _ miss]

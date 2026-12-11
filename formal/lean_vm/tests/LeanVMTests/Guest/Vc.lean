@@ -216,28 +216,28 @@ example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12619)) = some (
 its value placed at byte `0` of the fresh slot `fp[57]`, `fp[58]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 49)) =
     some (OffsetInstruction.keccak 2 14 61 61 61 59 61 57 5 54
-        (.ofBits { outTwo := true, val := true, place := some 0 })).toLeanIsaInstruction :=
+        (.mk { outTwo := true, val := true, place := some 0 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 49) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A chain's last step, its value placed at byte `8` of the key grid's cells `fp[65]`,
 `fp[66]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 194)) =
     some (OffsetInstruction.keccak 2 16 302 61 61 59 61 65 299 60
-        (.ofBits { outTwo := true, val := true, place := some 4 })).toLeanIsaInstruction :=
+        (.mk { outTwo := true, val := true, place := some 4 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 194) (by decide +kernel) rfl (by decide +kernel)
 
 /-- A key's first block, its slots the zero run at `fp[61]`, writing its thirteen cells from
 `fp[1982]` in the odd layout. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12571)) =
     some (OffsetInstruction.keccak 2 20 65 66 67 71 61 1982 61 61
-        (.ofBits { outOdd := true, outAll := true })).toLeanIsaInstruction :=
+        (.mk { outOdd := true, outAll := true })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 12571) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last `KECCAK`, a key's last block, in the odd layout, its value placed at byte `0` of
 `fp[2083]`, `fp[2084]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 12616)) =
     some (OffsetInstruction.keccak 2085 2086 2036 2037 2038 2088 2043 2083 61 61
-        (.ofBits { odd := true, outTwo := true, place := some 0 })).toLeanIsaInstruction :=
+        (.mk { odd := true, outTwo := true, place := some 0 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 12616) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `statement_digest`, the function after `sp_layer`. -/
@@ -264,14 +264,14 @@ example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 68)) = some (
 slots at `fp[45]`, writing its state from `fp[49]` in the odd layout (`outAll`, `outOdd`). -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 34)) =
     some (OffsetInstruction.keccak 2 3 4 5 13 17 45 49 45 45
-        (.ofBits { outOdd := true, outAll := true })).toLeanIsaInstruction :=
+        (.mk { outOdd := true, outAll := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 34) (by decide +kernel) rfl (by decide +kernel)
 
 /-- Its last, the sponge's last block, in the odd layout, reading the previous state's capacity at
 `fp[102]`, writing the digest's two cells from `fp[42]`. -/
 example : guestProgram.fetch (addressOfIndex (stmtDigest.entryPc + 65)) =
     some (OffsetInstruction.keccak 106 107 108 109 110 115 102 42 45 45
-        (.ofBits { odd := true, outTwo := true })).toLeanIsaInstruction :=
+        (.mk { odd := true, outTwo := true })).toLeanIsaInstruction :=
   guest_fetch_of stmtDigest_mem (i := 65) (by decide +kernel) rfl (by decide +kernel)
 
 /-- `main`'s first instruction, `DEREF *(fp[2]·g^0) = fp[10]`. -/
@@ -284,7 +284,7 @@ example : guestProgram.fetch (addressOfIndex Data.f1.entryPc) = some (OffsetInst
 (`keccak([root_0, root_1], [z, 0], own_da[0:2])`), its two cells written from `fp[82]`. -/
 example : guestProgram.fetch (addressOfIndex (Data.f1.entryPc + 119)) =
     some (OffsetInstruction.keccak 77 78 79 85 84 89 85 82 85 85
-        (.ofBits { outTwo := true })).toLeanIsaInstruction :=
+        (.mk { outTwo := true })).toLeanIsaInstruction :=
   guest_fetch_of (f := Data.f1) (mem_functions (j := 1) rfl) (i := 119) (by decide +kernel) rfl
     (by decide +kernel)
 
@@ -316,10 +316,12 @@ example : keccakIns 2 14 61 61 61 59 61 5 54 =
 /-- The instruction's read cell `c` is at the offset `keccakIns` lists, its written cell `k` at
 `out + k`. -/
 example (c : Fin 17) :
-    keccakCellOffset #v[addressOfIndex 2, addressOfIndex 14, addressOfIndex 61, addressOfIndex 61]
-        (addressOfIndex 61) (addressOfIndex 59) (addressOfIndex 61) #v[addressOfIndex 5, addressOfIndex 54] c =
+    keccakInputCellOffset
+        (quad (addressOfIndex 2) (addressOfIndex 14) (addressOfIndex 61) (addressOfIndex 61))
+        (addressOfIndex 61) (addressOfIndex 59) (addressOfIndex 61)
+        (pair (addressOfIndex 5) (addressOfIndex 54)) c =
       addressOfIndex ((keccakIns 2 14 61 61 61 59 61 5 54).getD c 0) := by
-  rw [keccakCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
+  rw [keccakInputCellOffset_gpow, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
 
 example (k : ℕ) : g ^ k * addressOfIndex 57 = addressOfIndex (57 + k) := keccakOutOffset_gpow 57 k
 
@@ -535,7 +537,7 @@ def F0 : Facts := {}
 previous block's capacity at `fp[102..105]`, the zero slots at `fp[45]`, to the two cells
 `fp[42..43]`. -/
 def hashIns : OffsetInstruction :=
-  .keccak 106 107 108 109 110 115 102 42 45 45 (.ofBits { odd := true, outTwo := true })
+  .keccak 106 107 108 109 110 115 102 42 45 45 (.mk { odd := true, outTwo := true })
 
 /-- `statement_digest`, compiled. -/
 noncomputable abbrev hashFn : CompiledFunction := Data.functions[fn_idx% «statement_digest»]'(by decide +kernel)
@@ -1337,9 +1339,9 @@ noncomputable def sponge : List Stmt := [
   .atom (.keccak [.n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0, .n 0,
     .n 15, .n 15, .n 15, .n 15]
     [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13]
-    (.ofBits { outAll := true, outOdd := true } rfl)),
+    (.mk { outAll := true, outOdd := true } rfl)),
   .atom (.keccak [.n 1, .n 2, .n 3, .n 4, .n 5, .n 6, .n 7, .n 8, .n 9, .n 10, .n 11, .n 12, .n 13,
-    .n 15, .n 15, .n 15, .n 15] [.n 14] (.ofBits { odd := true } rfl)),
+    .n 15, .n 15, .n 15, .n 15] [.n 14] (.mk { odd := true } rfl)),
   .ret [.n 14]]
 
 /-- The first `KECCAK`'s output cells, in the odd layout. -/

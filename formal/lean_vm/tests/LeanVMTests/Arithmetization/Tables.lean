@@ -1265,9 +1265,10 @@ theorem readMem (mem : Array (Vector K 2)) (hs : mem.size = 32) (k : ℕ) (hk : 
 
 /-- Cell `c` is at the word `c + 2`. -/
 theorem kCellOffset (c : Fin 17) :
-    keccakCellOffset kOm (addressOfIndex 6) (addressOfIndex 10) (addressOfIndex 11) kOx c =
+    keccakInputCellOffset kOm.get (addressOfIndex 6) (addressOfIndex 10) (addressOfIndex 11) kOx.get c =
       addressOfIndex (c.val + 2) := by
-  fin_cases c <;> simp [keccakCellOffset, kOm, kOx, addressOfIndex, ← pow_add, ← pow_succ']
+  fin_cases c <;> simp [keccakInputCellOffset, kOm, kOx, Vector.get, addressOfIndex,
+    ← pow_add, ← pow_succ']
 
 /-- The cells the row writes: the first two. -/
 theorem kWrites {c : Fin 13} (h : kFlags1.writes c = true) : c = 0 ∨ c = 1 := by
@@ -1299,8 +1300,8 @@ theorem keccak_bindings_of (O : Vector K 35) (mem : Array (Vector K 2)) (hs : me
       writeCell kFlags1.toKeccakFlagBits (kRowOf O).outCol keccakRow.inwCol 0 0 1) :
     KeccakBindings (imageOf (dataOf mem)).2 (kRowOf O) kFlags1 where
   cells c := by
-    show (imageOf (dataOf mem)).2.read (1 * keccakCellOffset kOm (addressOfIndex 6)
-      (addressOfIndex 10) (addressOfIndex 11) kOx c) = some (kMsg c)
+    show (imageOf (dataOf mem)).2.read (1 * keccakInputCellOffset kOm.get (addressOfIndex 6)
+      (addressOfIndex 10) (addressOfIndex 11) kOx.get c) = some (kMsg c)
     rw [one_mul, kCellOffset]
     exact readMem _ hs _ (by omega) _ (hc c)
   writes c hc := by
@@ -1352,8 +1353,8 @@ def badCap : Array (Vector K 2) := kMem.set! 11 #v[1, 0]
 
 example : ¬ KeccakBindings (imageOf (dataOf badCap)).2 keccakRow kFlags1 := fun h ↦ by
   have h9 := h.cells 9
-  change (imageOf (dataOf badCap)).2.read (1 * keccakCellOffset kOm (addressOfIndex 6)
-    (addressOfIndex 10) (addressOfIndex 11) kOx 9) = _ at h9
+  change (imageOf (dataOf badCap)).2.read (1 * keccakInputCellOffset kOm.get (addressOfIndex 6)
+    (addressOfIndex 10) (addressOfIndex 11) kOx.get 9) = _ at h9
   rw [one_mul, kCellOffset, show ((9 : Fin 17) : ℕ) + 2 = 11 from rfl,
     readMem badCap (by decide +kernel) 11 (by decide) _ rfl] at h9
   exact absurd (Option.some.inj h9) (by decide +kernel)

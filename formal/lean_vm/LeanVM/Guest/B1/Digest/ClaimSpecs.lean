@@ -20,7 +20,7 @@ public import LeanVM.Guest.Data.NameStrings
 | function | meaning |
 | --- | --- |
 | `claim_list_digest` | Keccak-256 of the cells of the list, `CLAIM_CELLS` a claim (`claimListDigest`) |
-| `child_claim_list_digest` | the same over cells read at hinted slots of this node's table, each slot marked in the coverage table (by hinted indices, `child_claim_list_any`, or by hinted gaps, `child_claim_list_mono`) |
+| `child_claim_list_digest` | the same over cells read at hinted slots of this node's table, each slot marked in the coverage table (by hinted indices, `child_claim_list_any`, or by hinted gaps, `child_claim_list_mono`), each claim canonical |
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -69,19 +69,25 @@ def claim_list_digest_sound_Spec : Prop :=
 /-- The slot `e` lies below the log of the region's size `b`: `b = g^L`, `e < L < 2^33`. -/
 def SlotBelow (b : E) (e : ℕ) : Prop := ∃ L < 2 ^ 33, b = gen ^ L ∧ e < L
 
+/-- **The `n` claims of `cells` are canonical**, `claimCells` cells a claim: each claim's last cell
+is in `K`, its high limb zero (`claims_canonical`). -/
+def CellsCanonical (cells : List E) (n : ℕ) : Prop :=
+  ∀ j < n, (cells.getD (claimCells * j + (claimCells - 1)) 0).limb 1 = 0
+
 /-- **A child's claim list rebuilt from this node's table**: claim `j < n` sits at slot `o j` of
 the table at `entries` (its `claimCells` cells at `entries · g^(claimCells · o j)`), the slot below the log of
 `limit` and marked in the region's coverage slot `region · g^(o j)`. The walk by hinted indices
 (`child_claim_list_any`) marks claim `j` with `base · g^j`; the walk by hinted gaps
 (`child_claim_list_mono`, `mono`) marks every claim with `base`, its slots strictly increasing.
-`rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells. -/
+`rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells, and every claim is
+canonical (`claims_canonical`). -/
 def ChildListOut (rd : Reader) (entries region base limit : E) (n : ℕ) (rets : List E) : Prop :=
   ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E), cells.length = claimCells * n ∧
     (mono = true → ∀ i j, i < j → j < n → o i < o j) ∧
     (∀ j < n, SlotBelow limit (o j) ∧
       LoadHolds rd region (o j) (base * gen ^ (if mono then 0 else j)) ∧
       ∀ c < claimCells, LoadHolds rd entries (claimCells * o j + c) (cells.getD (claimCells * j + c) 0)) ∧
-    rets = digestCells (keccak256 (cellsBytes cells))
+    rets = digestCells (keccak256 (cellsBytes cells)) ∧ CellsCanonical cells n
 
 /-- **`child_claim_list_digest(entries, region, base, limit_g, n_g)`**: at `n_g = g^n`,
 `n < 2^32` (the caller's `assert_gpow`), the function returns the digest of the claims rebuilt at

@@ -107,7 +107,7 @@ theorem cm_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   simp only [mlpRef, List.map_cons, List.map_nil, List.cons.injEq] at hp
   obtain ⟨hx, -, hch, -⟩ := hp
   simp only [mlpRef, Cmd.satList_append] at hsat
-  obtain ⟨h1, h2, cells, -, hl, hcl, hcv, -⟩ := mlFrame_fwdAt hsat.1
+  obtain ⟨h1, h2, cells, -, hl, hcl, -, hcv, -⟩ := mlFrame_fwdAt hsat.1
   rw [← hx, ← hch] at h1 h2 hcv
   change LoadHolds r.img.read (monoRecAt ch q) _ _ at h1 h2 hcv
   obtain ⟨O, hOL, hr0⟩ := hrec q le_rfl hqn.le
@@ -243,7 +243,7 @@ theorem ml_read {r : Ref} (hr : r.Ok) (hO : MonoOk) {I : Inst}
   rw [hpar] at hp
   simp only [cmlRef, List.map_cons, List.map_nil, List.cons.injEq] at hp
   obtain ⟨hrcd, hrg, -, hlm, -⟩ := hp
-  obtain ⟨h1, h2, -, cells, hl, hcl, -, q, hend, hrc⟩ := cmlRef_fwdAt (by omega) hsat
+  obtain ⟨h1, h2, -, cells, hl, hcl, -, -, q, hend, hrc⟩ := cmlRef_fwdAt (by omega) hsat
   rw [← hrcd] at h1 h2
   obtain ⟨os, P, hlen, hat, hcvP, hPk, -, hrd⟩ := walk_reads hm hl hcl (loadHolds_unique h1 hRO.1)
     (loadHolds_unique h2 hRO.2) (by omega) (by omega) (by omega)

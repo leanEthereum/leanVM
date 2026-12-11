@@ -27,26 +27,17 @@ $(\kbc+5)\times16$ bytes & deferred bytecode point and value\\
 \end{center}
 The deferred claim lets recursion postpone an expensive polynomial evaluation until the final verification (\S\ref{sec:deferred-claims}).
 
-Each list digest is the hash of that scheme's claim list, five cells a claim (\S\ref{sec:prog-hashing}). A claim is its $72$ bytes $P\Vert\mathit{root}\Vert M$: the key's $18$-byte value $P$ (leanXMSS's public parameter, leanSPHINCS's $\mathrm{PK.seed}$), the key's $18$-byte root and the $36$-byte message $M$. Its five cells hold the following, at byte $0$ unless stated otherwise, every other byte zero:
-\begin{center}
-\begin{tabular}{@{}lll@{}}
-\hline
-cell & leanXMSS & leanSPHINCS\\
-\hline
-$0$ & \multicolumn{2}{l}{$P_{0..14}$ from byte $2$}\\
-$1$ & \multicolumn{2}{l}{$P_{14..18}\Vert\mathit{root}_{0..12}$}\\
-$2$ & $\mathit{root}_{12..18}$, $M_{30..36}$ from byte $8$ & $\mathit{root}_{12..18}$, $M_{32..36}$ from byte $8$\\
-$3$ & $M_{0..14}$ from byte $2$ & $M_{0..16}$\\
-$4$ & $M_{14..30}$ & $M_{16..32}$\\
-\hline
-\end{tabular}
-\end{center}
+Each list digest is the hash of that scheme's claim list, five cells a claim (\S\ref{sec:prog-hashing}). A claim is its $72$ bytes $P\Vert\mathit{root}\Vert M$: the key's $18$-byte value $P$ (leanXMSS's public parameter, leanSPHINCS's $\mathrm{PK.seed}$), the key's $18$-byte root and the $36$-byte message $M$. With $s=30$ for leanXMSS and $s=32$ for leanSPHINCS, its five cells hold the $80$ bytes
+\[
+\mathit{root}_{12..14}\Vert P\Vert\mathit{root}_{0..12}\;\Vert\;M_{s..32}\Vert M_{0..s}\;\Vert\;M_{32..36}\Vert\mathit{root}_{14..18}\Vert0^{8},
+\]
+so their only zero bytes are the high limb of cell $4$.
 A raw signature's check (\S\ref{sec:sig-verify}) holds the claim in eight \emph{claim cells}, $128$ bytes:
 \begin{itemize}
 \item $(P_{0..8},P_{8..16})$ and $(P_{16..18},0)$: $P$ as cells $0$ and $1$ of a hash input hold it, with the address bytes zero;
 \item six cells, two lanes each, of the message digest's padded block with the randomizer $R$ and the leaf index zero: lanes $2$ to $7$ and $10$ to $15$ of leanXMSS's $R\Vert P\Vert\mathit{root}\Vert\mathrm{FRAME}\Vert M\Vert\mathrm{BE}_{32}(\mathit{leaf})$, and lanes $2$ to $7$ and $12$ to $16$ of leanSPHINCS's $R\Vert P\Vert\mathit{root}\Vert\mathrm{FRAME}\Vert M$, the last high limb zero.
 \end{itemize}
-These lanes hold $P$, the key's root and $M$. The lanes left out are the same for every claim of a scheme. The claim's five cells are linear in its claim cells: its cells $0$, $1$ and $4$ are claim cells $2$, $3$ and $6$; its cell $3$ is claim cell $5$, less $\mathrm{FRAME}$'s two bytes for leanXMSS; its cell $2$ is claim cell $4$ plus $y$ times claim cell $7$, each less its constant bytes, so its low limb holds the root's last bytes and its high limb $M$'s. The native verifier checks that the published lists are strictly sorted (deduplicated), while the guest checks coverage alone. Every field above has a fixed width, so the preimage parses one way and the statement needs no length fields.
+These lanes hold $P$, the key's root and $M$. The lanes left out are the same for every claim of a scheme. The claim's five cells are linear in its claim cells and the pieces that pin them: its cells $0$, $1$ and $3$ are claim cells $2$, $3$ and $6$, the first with $\mathit{root}_{12..14}$ in $R$'s two bytes; its cell $2$ is claim cell $5$, with $M_{30..32}$ in place of $\mathrm{FRAME}$'s two bytes for leanXMSS; its cell $4$ is $M_{32..36}$ plus $x^{32}\,\mathit{root}_{14..18}$, both read as values. The native verifier checks that the published lists are strictly sorted (deduplicated), while the guest checks coverage alone. Every field above has a fixed width, so the preimage parses one way and the statement needs no length fields.
 
 \subsubsection{Checking coverage}
 
@@ -54,7 +45,7 @@ Every published claim needs support from a direct check or a recursively verifie
 
 Each occurrence of a supporting claim needs its own slot. If two children prove the same published claim, one occurrence uses its published slot and the other uses an extra slot. Every occurrence of a claim the parent omits uses an extra slot. These claims are still verified; only the published prefixes enter the parent's list digests.
 
-The prover supplies the extra claims and assigns each supporting occurrence to a slot. The guest checks that they match, confines the assignment to the correct region, and writes a distinct counter value there. Write-once memory prevents slot reuse. Requiring as many writes as slots ensures that every slot is covered, including every published claim. A raw signature's check pins every claim cell to the key's $P$, its root, the message and the claim's constants (\S\ref{sec:sig-verify}), and writes the claim's five cells, computed from them, into the slot it covers. So a claim is held only by a signature verifying exactly that key and message, or by a child. A child's claims are read from the slots it covers into the lists hashed into its statement. So every published claim is backed by a valid signature on its message under its key, directly or in a child.
+The prover supplies the extra claims and assigns each supporting occurrence to a slot. The guest checks that they match, confines the assignment to the correct region, and writes a distinct counter value there. Write-once memory prevents slot reuse. Requiring as many writes as slots ensures that every slot is covered, including every published claim. A raw signature's check pins every claim cell to the key's $P$, its root, the message and the claim's constants (\S\ref{sec:sig-verify}), and writes the claim's five cells, computed from them, into the slot it covers. So a claim is held only by a signature verifying exactly that key and message, or by a child. A child's claims are read from the slots it covers into the lists hashed into its statement, each claim's cell $4$ asserted in $\K$ (\S\ref{sec:prog-subfield-checks}), one \texttt{JUMP} for two claims, so every slot holds the cells of some key and message. So every published claim is backed by a valid signature on its message under its key, directly or in a child.
 
 \subsubsection{Verifying a signature}\label{sec:sig-verify}
 

@@ -26,7 +26,7 @@ same rate block and exposes only that prefix to the tree computation. -/
 @[expose] def surrogateWithHash (p : PublicParameter) (sk : SecretKey)
     (l j : Nat) : RangeHashComp Digest :=
   Prod.fst <$>
-      (keysOfOutput <$> shakeWithHash (thInput p (addressFields 8 0 l j) sk.bytes.toList) .keys)
+      (keysOfOutput <$> shakeWithHash (hasherInput p (address 0 0 8 0 l j) sk.bytes.toList) .keys)
 
 /-- Evaluate the range tree with SHAKE derivations and Keccak-256 compression. -/
 @[expose] def nodeWithHashes (r : LeafRange) (p : PublicParameter)
@@ -79,11 +79,11 @@ private theorem shake256_take (input : HashInput) (n length : Nat) (le : n ≤ l
 
 private theorem missing_sim (p : PublicParameter) (sk : SecretKey) (l j : Nat) :
     simulateQ σ (surrogateWithHash p sk l j) = surrogate queryPermutation p sk l j := by
-  let input := thInput p (addressFields 8 0 l j) sk.bytes.toList
+  let input := hasherInput p (address 0 0 8 0 l j) sk.bytes.toList
   have project := congrArg (Functor.map (f := OracleComp RandomPermutationOracles)
     (Prod.fst : PublicParameter × List UInt8 → PublicParameter)) (simulateQ_keyRead input)
   have take18 := congrArg (Functor.map (f := OracleComp RandomPermutationOracles)
-    (ofLittleEndianBytes 18)) (shake256_take input 18 (18 + prfKeyByteCount) (by decide)
+    (ofLittleEndianBytes 18)) (shake256_take input 18 (18 + 32) (by decide)
         (by decide))
   unfold surrogateWithHash surrogate
   rw [simulateQ_map]

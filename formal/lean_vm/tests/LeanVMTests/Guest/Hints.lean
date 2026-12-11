@@ -35,7 +35,7 @@ def signature : LeanXmss.SignatureFields :=
 def iv : Digest256 := keccak256 [1, 2, 3]
 
 def leaf : NodeStatement :=
-  ⟨⟨[LeanXmssClaim.toClaim (key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
+  ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
 def witness : NodeWitness :=
   ⟨[], [((key, message), signature.toSignature)], [], none, ⟨0, [], 0⟩⟩
@@ -56,7 +56,7 @@ test_runs runs := [
     get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]] &&
     get "fiat_shamir_iv" == [digestCells iv] &&
     get "signers_split" == [[count 0, count 0, count 1]] &&
-    get "claims" == [(LeanXmssClaim.toClaim (key, message)).toList] &&
+    get "claims" == [Prover.cellsOfBytes (LeanXmssClaim.bytes (key, message))] &&
     get "raw_index" == [[count 0]] &&
     get "leaf_defer" == [[5]] &&
     -- No blob matrix and no child: the node publishes its own slot, zeros.
@@ -79,10 +79,12 @@ test_runs runs := [
   -- chain's start is a chain's value, in chain order.
   ("the randomizer and the chain starts", fun _ ↦
     get "lx_rand" == [[cellOfBytes [7], count 0, count 0]] &&
-    (get "wots_chain").isSublist ((List.range 72).map fun i ↦ valueCells (BitVec.ofNat 144 i))),
+    (get "wots_chain").isSublist ((List.range 72).map fun i ↦
+      bytesCells (HashSig.littleEndianBytes 18 (BitVec.ofNat 144 i)))),
   -- The sibling of every node on the path, from the leaf up, `100 + l` at level `l`, one push.
   ("the path", fun _ ↦
-    get "lx_sibs" == [(List.range 32).flatMap fun l ↦ valueCells (BitVec.ofNat 144 (100 + l))]),
+    get "lx_sibs" == [(List.range 32).flatMap fun l ↦
+      bytesCells (HashSig.littleEndianBytes 18 (BitVec.ofNat 144 (100 + l)))]),
   -- The digits in one push, 18 groups of 4 (72 digits): an entry of 18 cells; the one-time public
   -- key's grid cells `1` to `80` and its two edges.
   ("the digits and the grid", fun _ ↦
@@ -103,7 +105,7 @@ test_runs runs := [
         (17, 2)),
   -- A digit group's index: its digits in base 4, the first most significant, in the exponent.
   ("a digit group's index", fun _ ↦
-    digitHints digitGroup [1, 2, 3, 0, 1] == [[count 108], [count 1]]),
+    digitHints [1, 2, 3, 0, 1] == [count 108, count 1]),
   -- A list of `n` claims splits into `n / 136` whole frames of eight groups, then the rest's whole
   -- groups of 17 and the claims after them; `exponent_bytes` puts each byte in the exponent.
   ("the list split and the exponent bytes", fun _ ↦

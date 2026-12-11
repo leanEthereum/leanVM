@@ -1397,7 +1397,7 @@ end LeanVMTests.Parameters.Whir
 * `BytecodeClaim.HasBytecodeShape` rejects a bytecode point one coordinate short (whose cells, hashed
   unpadded, also change the digest).
 * Known answers for the claim lists' digests (`claimListDigest` of each scheme's claims, each claim
-  the digest of its eight cells), computed by an independent transcription of the claims' cells and
+  its `80` bytes), computed by an independent transcription of the claims' cells and
   digests in Python (Keccak-256 written from FIPS 202, which also reproduces the Rust vectors'
   list digests below), and for the batching transcript's seed (`batchSeed`), computed by an
   independent transcription of `FiatShamirState` (`crates/fiat_shamir/src/lib.rs` at leanVM
@@ -1493,27 +1493,28 @@ def sphincs : List LeanSphincsClaim :=
       HashSig.littleEndianBytes 18 (BitVec.ofNat 144 1)),
     HashSig.Message.ofValue (BitVec.ofNat 288 (2 ^ 288 - 1)))]
 
--- The first leanXMSS claim as a statement carries it: two zero bytes, `P`, the root, two zero bytes,
--- the message's bytes `30` to `36`, four zero bytes, its bytes `0` to `30`.
-#guard xmss.head?.map LeanXmssClaim.toClaim = some #v[
-  E.ofLimbs (K.ofLane 0x4b5a697887960000) (K.ofLane 0xccddeeff0f1e2d3c),
+-- The first leanXMSS claim's bytes as five cells: the root's bytes `12` and `13`, `P`, the root's
+-- first `12` bytes, the message's bytes `30` and `31`, its bytes `0` to `30`, its last `4`, the
+-- root's last `4`, eight zero bytes.
+#guard xmss.head?.map (LeanVM.Guest.Prover.cellsOfBytes ·.bytes) = some [
+  E.ofLimbs (K.ofLane 0x4b5a6978879689ab) (K.ofLane 0xccddeeff0f1e2d3c),
   E.ofLimbs (K.ofLane 0x667788998899aabb) (K.ofLane 0xcdef001122334455),
-  E.ofLimbs (K.ofLane 0x00000123456789ab) (K.ofLane 0x0000deadbeef0011),
-  E.ofLimbs (K.ofLane 0xbacbdcedfe0f0000) (K.ofLane 0x32435465768798a9),
-  E.ofLimbs (K.ofLane 0xaabbccddeeff1021) (K.ofLane 0x2233445566778899)]
+  E.ofLimbs (K.ofLane 0xbacbdcedfe0f0011) (K.ofLane 0x32435465768798a9),
+  E.ofLimbs (K.ofLane 0xaabbccddeeff1021) (K.ofLane 0x2233445566778899),
+  E.ofLimbs (K.ofLane 0x01234567deadbeef) (K.ofLane 0x0000000000000000)]
 
-#guard claimListDigest (xmss.map LeanXmssClaim.toClaim) =
-  #v[0x56de5968388247e2, 0xa49c5218bcfd753c, 0xa21241501dedfae5, 0xcd54804e354f8bae]
+#guard claimListDigest LeanXmssClaim.bytes xmss =
+  #v[0xc42e573eb0c79349, 0x67101b4fe6a90c76, 0xba085da5ad65bd56, 0x333ef152c7da82d3]
 
-#guard claimListDigest (sphincs.map LeanSphincsClaim.toClaim) =
-  #v[0x8d7f48932dbce25c, 0x4b241a07f1bb93d4, 0x4c22f74fa03d0c9e, 0x7e27bdf6429dd37b]
+#guard claimListDigest LeanSphincsClaim.bytes sphincs =
+  #v[0xe8e10f366a0c834f, 0xf2ec6100e40f81ab, 0xe2b6e92abd045f29, 0x09ae4e37fa78fb32]
 
 -- Mutation: the two leanXMSS claims swapped.
-#guard claimListDigest (xmss.reverse.map LeanXmssClaim.toClaim) ≠
-  #v[0x56de5968388247e2, 0xa49c5218bcfd753c, 0xa21241501dedfae5, 0xcd54804e354f8bae]
+#guard claimListDigest LeanXmssClaim.bytes xmss.reverse ≠
+  #v[0xc42e573eb0c79349, 0x67101b4fe6a90c76, 0xba085da5ad65bd56, 0x333ef152c7da82d3]
 
 /- An empty list hashes the empty string. -/
-#guard claimListDigest [] =
+#guard claimListDigest LeanXmssClaim.bytes [] =
   #v[0x3c23f7860146d2c5, 0xc003c7dcb27d7e92, 0x3b2782ca53b600e5, 0x70a4855d04d8fa7b]
 
 /-! ### The batching's seed -/
@@ -1537,16 +1538,14 @@ proof of work (`batchLambdaGrindBits` is `2`). -/
 
 /-! ### The Rust vectors -/
 
-#guard claimListDigest (NodeVectors.xmss.map LeanXmssClaim.toClaim) = NodeVectors.xmssListDigest
-#guard claimListDigest (NodeVectors.sphincs.map LeanSphincsClaim.toClaim) =
-  NodeVectors.sphincsListDigest
+#guard claimListDigest LeanXmssClaim.bytes NodeVectors.xmss = NodeVectors.xmssListDigest
+#guard claimListDigest LeanSphincsClaim.bytes NodeVectors.sphincs = NodeVectors.sphincsListDigest
 #guard daClaimDigest NodeVectors.daClaim = NodeVectors.daDigest
 #guard zeroDigest = NodeVectors.daNone
 
 /-- The statement of the vectors' claims, deferring their claim. -/
 def vectorStatement : NodeStatement :=
-  ⟨⟨NodeVectors.xmss.map LeanXmssClaim.toClaim, NodeVectors.sphincs.map LeanSphincsClaim.toClaim,
-    NodeVectors.daDigest⟩, NodeVectors.defer⟩
+  ⟨⟨NodeVectors.xmss, NodeVectors.sphincs, NodeVectors.daDigest⟩, NodeVectors.defer⟩
 
 #guard statementDigest NodeVectors.iv vectorStatement = NodeVectors.statementDigest
 

@@ -34,8 +34,8 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Guest.Memory
 @[expose] public section
 
 /-- A value's two cells. -/
-theorem length_valueCells (v : HashSig.Digest) : (Prover.valueCells v).length = 2 := by
-  simp [Prover.valueCells, Prover.cellsOfBytes, HashSig.littleEndianBytes]
+theorem length_valueCells (v : HashSig.Digest) : (valueCells v).length = 2 := by
+  simp [valueCells_eq, Prover.cellsOfBytes, HashSig.littleEndianBytes]
 
 /-- Four digits, most significant first, folded back into their byte. -/
 theorem fold4_digits {v : ℕ} (hv : v < 256) :
@@ -47,8 +47,8 @@ theorem fold4_digits {v : ℕ} (hv : v < 256) :
 /-- **A digest's digit groups**, as the guest hints them, are its bytes in the exponent. -/
 theorem digits_groups (D : HashSig.Digest) :
     (List.range 18).map (fun g => gen ^ (D.toNat / 2 ^ (8 * g) % 256)) =
-      (Prover.digitHints Prover.digitGroup ((List.finRange LeanXmss.chainCount).map fun i ↦
-        (HashSig.digestDigits D i : HashSig.WinternitzDigit).val)).flatten := by
+      Prover.digitHints ((List.finRange LeanXmss.chainCount).map fun i ↦
+        (HashSig.digestDigits D i : HashSig.WinternitzDigit).val) := by
   set ds := (List.finRange LeanXmss.chainCount).map fun i ↦
     (HashSig.digestDigits D i : HashSig.WinternitzDigit).val with hds
   have hlen : ds.length = 72 := by simp [hds, LeanXmss.chainCount]
@@ -57,9 +57,7 @@ theorem digits_groups (D : HashSig.Digest) :
     simp only [hds, List.getElem_map, List.getElem_finRange]
     exact digestDigits_val _ hk
   unfold Prover.digitHints Prover.digitGroup
-  have hfl : ∀ (l : List ℕ) (f : ℕ → E), (l.map fun i => [f i]).flatten = l.map f := by
-    intro l f; induction l <;> simp_all
-  rw [hlen, show (72 + 4 - 1) / 4 = 18 from rfl, hfl]
+  rw [hlen, show (72 + 4 - 1) / 4 = 18 from rfl]
   refine List.map_congr_left fun g hg => ?_
   have hg := List.mem_range.mp hg
   have e : (ds.drop (4 * g)).take 4 = [ds[4 * g]'(by omega), ds[4 * g + 1]'(by omega), ds[4 * g + 2]'(by omega),
@@ -117,9 +115,9 @@ theorem xh_edgesHint :
 
 theorem xh_sibsHint :
     (List.range 64).map (fun k => xHonest rd bb p pk m sig (.sib k)) =
-      (List.finRange LeanXmss.logLifetime).flatMap fun l ↦ Prover.valueCells (sig.authenticationPath l) := by
-  have e : (List.finRange LeanXmss.logLifetime).flatMap (fun l ↦ Prover.valueCells (sig.authenticationPath l)) =
-      (List.range 32).flatMap fun l ↦ Prover.valueCells (xhSib sig l) := by
+      (List.finRange LeanXmss.logLifetime).flatMap fun l ↦ valueCells (sig.authenticationPath l) := by
+  have e : (List.finRange LeanXmss.logLifetime).flatMap (fun l ↦ valueCells (sig.authenticationPath l)) =
+      (List.range 32).flatMap fun l ↦ valueCells (xhSib sig l) := by
     show (List.finRange 32).flatMap _ = _
     have hr : (List.finRange 32).map Fin.val = List.range 32 :=
       List.ext_getElem (by simp) fun i _ _ => by simp
@@ -127,13 +125,13 @@ theorem xh_sibsHint :
     congr 1
     funext l
     have hl : l.val < LeanXmss.logLifetime := l.isLt
-    show _ = Prover.valueCells (xhSib sig l.val)
+    show _ = valueCells (xhSib sig l.val)
     simp only [xhSib, hl, ↓reduceDIte]
   rw [e]
   refine List.ext_getElem (by rw [length_flatMap_chunks _ (fun _ => length_valueCells _)]; simp) fun k h1 h2 => ?_
   have hk : k < 64 := by simpa using h1
   rw [List.getElem_map, List.getElem_range, ← List.getD_eq_getElem _ (0 : E) h2]
-  have h := getD_flatMap_range (fun l => Prover.valueCells (xhSib sig l)) (fun _ => length_valueCells _) (0 : E)
+  have h := getD_flatMap_range (fun l => valueCells (xhSib sig l)) (fun _ => length_valueCells _) (0 : E)
     (n := 32) (m := k / 2) (z := k % 2) (by omega) (Nat.mod_lt _ (by norm_num))
   rw [show 2 * (k / 2) + k % 2 = k by omega] at h
   rw [h]
@@ -146,22 +144,22 @@ theorem xh_randHint :
 
 theorem xh_digitsHint :
     (List.range 18).map (fun g => xHonest rd bb p pk m sig (.grp g)) =
-      (Prover.digitHints Prover.digitGroup ((List.finRange LeanXmss.chainCount).map fun i ↦
-        (HashSig.digestDigits (xhD pk m sig) i : HashSig.WinternitzDigit).val)).flatten :=
+      Prover.digitHints ((List.finRange LeanXmss.chainCount).map fun i ↦
+        (HashSig.digestDigits (xhD pk m sig) i : HashSig.WinternitzDigit).val) :=
   digits_groups _
 
 /-- **A walked chain's start** is its hint, on the arm its group takes. -/
 theorem xh_chainHint {i : ℕ} (hi : i < LeanXmss.chainCount) :
     [xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) 0),
       xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) 1)] =
-      Prover.valueCells (sig.chainValues ⟨i, hi⟩) := by
+      valueCells (sig.chainValues ⟨i, hi⟩) := by
   have e : xhChainAt pk m sig i 0 = sig.chainValues ⟨i, hi⟩ := by
     simp only [xhChainAt, hi, ↓reduceDIte]
     rfl
   have h0 : xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) 0) =
-      (Prover.valueCells (xhChainAt pk m sig i 0)).getD 0 0 := by simp [xHonest]
+      (valueCells (xhChainAt pk m sig i 0)).getD 0 0 := by simp [xHonest]
   have h1 : xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) 1) =
-      (Prover.valueCells (xhChainAt pk m sig i 0)).getD 1 0 := by simp [xHonest]
+      (valueCells (xhChainAt pk m sig i 0)).getD 1 0 := by simp [xHonest]
   rw [h0, h1, e]
   exact map_getD_range _ 0 (length_valueCells _)
 
@@ -180,14 +178,14 @@ def xhChainVal (i : ℕ) : HashSig.Digest :=
 /-- Group `g`'s arm's pops: the starts of its walked chains, the digit below `3`. -/
 noncomputable def chainPops (g : ℕ) : List Pop :=
   (List.range 4).filterMap fun r =>
-    if byteDigit (xhByte pk m sig g) r < 3 then some ("wots_chain", Prover.valueCells (xhChainVal sig (4 * g + r)))
+    if byteDigit (xhByte pk m sig g) r < 3 then some ("wots_chain", valueCells (xhChainVal sig (4 * g + r)))
     else none
 
 /-- The walked chains' starts as the hints push them, in chain order. -/
 noncomputable def chainHints : List Pop :=
   ((List.finRange LeanXmss.chainCount).filter fun i ↦
       (HashSig.digestDigits (xhD pk m sig) i : HashSig.WinternitzDigit).val < HashSig.chainLength - 1).map fun i ↦
-    ("wots_chain", Prover.valueCells (sig.chainValues i))
+    ("wots_chain", valueCells (sig.chainValues i))
 
 /-- The hints' first nine entries. -/
 noncomputable def hClaim : Pop := ("lx_claim", Prover.lxClaimHint (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))
@@ -199,11 +197,11 @@ noncomputable def hQ : Pop := ("lx_q", Prover.lxQ sig.leafIndex.val)
 noncomputable def hStream : Pop := ("lx_stream", (xhGrid pk m sig).1)
 noncomputable def hEdges : Pop := ("lx_stream_edges", (xhGrid pk m sig).2)
 noncomputable def hSibs : Pop := ("lx_sibs", (List.finRange LeanXmss.logLifetime).flatMap fun l ↦
-  Prover.valueCells (sig.authenticationPath l))
+  valueCells (sig.authenticationPath l))
 noncomputable def hRand : Pop := ("lx_rand", Prover.randomizerHint (HashSig.littleEndianBytes 18 sig.randomizer))
-noncomputable def hDigits : Pop := ("lx_digits", (Prover.digitHints Prover.digitGroup
+noncomputable def hDigits : Pop := ("lx_digits", Prover.digitHints
   ((List.finRange LeanXmss.chainCount).map fun i ↦
-    (HashSig.digestDigits (xhD pk m sig) i : HashSig.WinternitzDigit).val)).flatten)
+    (HashSig.digestDigits (xhD pk m sig) i : HashSig.WinternitzDigit).val))
 
 /-- The hints, entry by entry. -/
 theorem xmssHints_eq : Prover.xmssHints pk m sig =
@@ -237,7 +235,7 @@ theorem range_four_mul : ∀ n : ℕ, List.range (4 * n) = (List.range n).flatMa
 theorem chainPops_eq : (List.range 18).flatMap (chainPops pk m sig) = chainHints pk m sig := by
   set F : ℕ → Option Pop := fun i => if h : i < LeanXmss.chainCount then
     (if (HashSig.digestDigits (xhD pk m sig) (⟨i, h⟩ : Fin LeanXmss.chainCount) : HashSig.WinternitzDigit).val <
-      HashSig.chainLength - 1 then some ("wots_chain", Prover.valueCells (sig.chainValues ⟨i, h⟩)) else none)
+      HashSig.chainLength - 1 then some ("wots_chain", valueCells (sig.chainValues ⟨i, h⟩)) else none)
     else none with hF
   have e1 : chainHints pk m sig = (List.range 72).filterMap F := by
     rw [chainHints, map_filter_eq, ← finRange_val, List.filterMap_map]

@@ -152,7 +152,7 @@ structure KeccakBindings {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (f 
     Prop where
   /-- Each cell read holds the row's cell (`rowCells`). -/
   cells : ∀ c : Fin 17,
-    mem.read (r.fp * keccakCellOffset r.om r.otail r.ob8 r.ocap r.ox c) =
+    mem.read (r.fp * keccakInputCellOffset r.om.get r.otail r.ob8 r.ocap r.ox.get c) =
       some (rowCells f.toKeccakFlagBits r.lanes r.inwCol r.fill c)
   /-- Each cell the flags write holds the row's written cell (`writeCell`). -/
   writes : ∀ c : Fin 13, f.writes c = true →
@@ -189,7 +189,7 @@ theorem keccak_flags_of_decode {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 w z : K} {ins : Le
 theorem keccak_entry (om : Vector K 4) (otail ob8 ocap oout : K) (ox : Vector K 2)
     (f : KeccakFlags) :
     #v[Opcode.keccak.busCode] ++ #v[om[0], om[1], om[2], om[3], otail, ob8, ocap, oout, ox[0],
-      ox[1], keccakFlagWord f, 0] = busEntry (.keccak om otail ob8 ocap oout ox f) :=
+      ox[1], keccakFlagWord f, 0] = busEntry (.keccak om.get otail ob8 ocap oout ox.get f) :=
   Vector.toArray_inj.mp (List.append_toArray _ _)
 
 /-- The seventeen cells the circuit reads, of the lanes `L` and the input words `W`

@@ -41,8 +41,9 @@ private theorem fee_le_one (p : PublicParameter) (honest : StructuralSite → Ha
 
 private theorem fee_message (p : PublicParameter) (honest : StructuralSite → HashInput) (r p' root : Digest)
     (m : Message) (k : LeafIndex) :
-    collisionFee p honest (.inr (LeanXmss.digestInput r p' root m k)) = 0 := by
+    collisionFee p honest (.inr (Concrete.encodingHashInput p' root k m r)) = 0 := by
   classical
+  rw [← message_input]
   apply ite_eq_right
   rintro ⟨s,addr,_⟩
   exact atSite_ne_digest addr r p' root m k rfl

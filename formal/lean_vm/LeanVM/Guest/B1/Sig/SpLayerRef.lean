@@ -161,18 +161,18 @@ def slKeyLastIns : List (Tm LName) :=
 
 /-- The key's last block, into the leaf's fresh slot (`place_0`). -/
 def slKeyLast : Cmd LName :=
-  .keccak slKeyLastIns [lv (.leaf 0), lv (.leaf 1)] (.ofBits { odd := true, outTwo := true, place := some 0 })
+  .keccak slKeyLastIns [lv (.leaf 0), lv (.leaf 1)] (.mk { odd := true, outTwo := true, place := some 0 })
 
 /-- **The key's blocks** (`key_blocks`, then the last). -/
 def slKey : List (Cmd LName) :=
   .keccak ([lv .c0, slT spPkType] ++ (List.range 7).map slSt ++ zeroRun ++ zeroRun) (slStates 0)
-      (.ofBits { outAll := true, outOdd := true }) ::
+      (.mk { outAll := true, outOdd := true }) ::
   (List.range' 1 (spBlocks - 2)).map (fun b =>
     let m := 17 * b / 2 - 2
     let a0 := 13 * (b - 1)
     .keccak ((List.range 9).map (fun j => .add (slSt (m + j)) (slS (a0 + j))) ++
         (List.range 4).map (fun j => slS (a0 + 9 + j)) ++ zeroRun)
-      (slStates (a0 + 13)) (.ofBits { odd := b % 2 == 1, outAll := true, outOdd := (b + 1) % 2 == 1 } rfl)) ++
+      (slStates (a0 + 13)) (.mk { odd := b % 2 == 1, outAll := true, outOdd := (b + 1) % 2 == 1 } rfl)) ++
   [slKeyLast]
 
 /-- The names the function's parameters are. -/

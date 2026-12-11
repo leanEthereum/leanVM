@@ -983,13 +983,13 @@ theorem skBus_le {d : ℕ} (hd : d ≤ 36) : skBus.c0.price d ≤ 130000000 := b
 
 /-! ## The tables and the Keccak reduction -/
 
-theorem keccak_consts : keccakSegmentBits = 1 ∧ keccakLaneBits = 5 ∧ keccakDepth = 12 ∧
+theorem keccak_consts : keccakSegmentBits = 1 ∧ keccakDepth = 12 ∧
     keccakSegments = 2 ∧ kBits = 64 ∧ qkeccakSlotBits = 6 ∧ productBits = 47 ∧
     keccakLocalBits = 11 ∧ embedBits = 24 := by
   decide
 
 theorem skLayer_length (P : ℕ) : (skLayer P).length ≤ 6 * P + 131 := by
-  obtain ⟨-, -, -, -, -, -, h7, h8, -⟩ := keccak_consts
+  obtain ⟨-, -, -, -, -, h7, h8, -⟩ := keccak_consts
   have := skGrind_length (LeanVM.Protocol.Compile.grindingBits (productBits - 1))
   have := skGrind_length (LeanVM.Protocol.Compile.grindingBits 2)
   have := skSum_length 3 (List.replicate P true)
@@ -1000,7 +1000,7 @@ theorem skLayer_length (P : ℕ) : (skLayer P).length ≤ 6 * P + 131 := by
 
 /-- A Keccak layer's skeleton at a point of `P ≤ 64` coordinates. -/
 theorem skLayer_le {P : ℕ} (hP : P ≤ 64) : skLayer.c0.price P ≤ 27000 * P + 800000 := by
-  obtain ⟨-, -, -, -, -, -, h7, h8, h9⟩ := keccak_consts
+  obtain ⟨-, -, -, -, -, h7, h8, h9⟩ := keccak_consts
   have hpb : productBits.c0.price ≤ 100 := by
     have := op_le_word (o := .multiply) (a := 2) (b := embedBits) (by decide) (by decide)
     have := op_le_word (o := .truncatedSubtract) (a := 2 * embedBits) (b := 1) (by decide)
@@ -1033,7 +1033,7 @@ theorem skLayer_le {P : ℕ} (hP : P ≤ 64) : skLayer.c0.price P ≤ 27000 * P 
   kit_omega [dec_atoms]
 
 theorem skKeccak_length {L : ℕ} (hL : L ≤ 64) : (skKeccak L).length ≤ 7000 := by
-  obtain ⟨h1, -, h3, -, h5, h6, -, -, -⟩ := keccak_consts
+  obtain ⟨h1, h3, -, h5, h6, -, -, -⟩ := keccak_consts
   have := skGrind_length (LeanVM.Protocol.Compile.grindingBits keccakSegmentBits)
   have := skGrind_length (LeanVM.Protocol.Compile.grindingBits 2)
   have := skLayer_length (L - 4 + keccakSegmentBits)
@@ -1048,7 +1048,7 @@ theorem skKeccak_length {L : ℕ} (hL : L ≤ 64) : (skKeccak L).length ≤ 7000
 
 /-- The Keccak reduction's skeleton at an instance point of `L ≤ 64` coordinates. -/
 theorem skReduction_le {L : ℕ} (hL : L ≤ 64) : skReduction.c0.price L ≤ 40000000 := by
-  obtain ⟨h1, -, h3, -, h5, h6, -, -, -⟩ := keccak_consts
+  obtain ⟨h1, h3, -, h5, h6, -, -, -⟩ := keccak_consts
   have hdiv := op_le_word (o := .divide) (a := 24) (b := keccakDepth) (by decide) (by decide)
   have := op_le_word (o := .truncatedSubtract) (a := keccakSegments) (b := 1) (by decide)
     (by decide)

@@ -29,7 +29,7 @@ private abbrev leafFn (h : Hash) (p : PublicParameter) (ends : Ends) (j : Nat) :
   output h (leafInput p k (ends k))
 
 private abbrev nodeFn (h : Hash) (p : PublicParameter) (l j : Nat) (xs : HashInput) : Id Digest :=
-  output h (LeanXmss.thInput p (LeanXmss.hashDomainFields (.node (l+1) j)) xs)
+  output h (HashSig.hasherInput p (LeanXmss.hashDomainAddress (.node (l+1) j)) xs)
 
 private theorem tree_at (back : Hash) (p : PublicParameter) (u : Position → Digest) (ends : Ends)
     (high : Position → BitVec 112) (n j : Nat) (hn : n ≤ 32) (hj : j < 2^(32-n)) :
@@ -63,7 +63,7 @@ private theorem tree_at (back : Hash) (p : PublicParameter) (u : Position → Di
       simulateQ_bind,Common.bind_id,lt,dite_true]
     rw [← nodeHash_eq]
     change simulateQ back (tweakableHashWithHash p (.node (n+1) (Concrete.merkleNodeOfNat j).val) _) =
-      output h (LeanXmss.thInput p (LeanXmss.hashDomainFields (.node (n+1) j)) _)
+      output h (HashSig.hasherInput p (LeanXmss.hashDomainAddress (.node (n+1) j)) _)
     rw [val,← eval_hash]
     change _ = simulateQ (back.compose (installed p u ends high)) _
     rw [QueryImpl.simulateQ_compose,installed_structural p u ends high (.node (n+1) j) _ (by decide : (2 : BitVec 8) ≠ 0)]

@@ -21,7 +21,7 @@ import Mathlib.Data.List.GetD
 
 A load holds of the word memory holds there (`memWord`, `loadHolds_memWord`); a range check of
 `g^a` under `g^n` holds with its witnesses read from memory (`range_honest`); a `KECCAK` command
-holds when its words do (`keccak_sat`). A value's two cells as a hint gives them (`Prover.valueCells`)
+holds when its words do (`keccak_sat`). A value's two cells as a hint gives them (`valueCells`)
 are a canonical slot holding it (`valueCells_slot`).
 -/
 
@@ -114,11 +114,20 @@ theorem cellsOfBytes_slot {b : List UInt8} (hb : b.length = 18) :
       rw [hz, kOfBytes, laneOfBytes_wordBytes_append]
       exact K.ofBits_zero
 
+/-- An 18-byte value's two cells as the hints give them (`Prover.bytesCells`). -/
+def valueCells (v : HashSig.Digest) : Prover.Entry := Prover.bytesCells (HashSig.littleEndianBytes 18 v)
+
+theorem valueCells_eq (v : HashSig.Digest) :
+    valueCells v = Prover.cellsOfBytes (HashSig.littleEndianBytes 18 v ++ List.replicate 14 0) := by
+  have h : (HashSig.littleEndianBytes 18 v).length = 18 := by simp [HashSig.littleEndianBytes]
+  rw [valueCells, Prover.bytesCells, List.take_of_length_le h.le, h]
+
 /-- **A value's two cells** as the hints give them are a canonical slot holding it. -/
 theorem valueCells_slot (v : HashSig.Digest) :
-    slotValue ((Prover.valueCells v).getD 0 0) ((Prover.valueCells v).getD 1 0) = HashSig.littleEndianBytes 18 v ∧
-      SlotTail ((Prover.valueCells v).getD 1 0) :=
-  cellsOfBytes_slot (by simp [HashSig.littleEndianBytes])
+    slotValue ((valueCells v).getD 0 0) ((valueCells v).getD 1 0) = HashSig.littleEndianBytes 18 v ∧
+      SlotTail ((valueCells v).getD 1 0) := by
+  rw [valueCells_eq]
+  exact cellsOfBytes_slot (by simp [HashSig.littleEndianBytes])
 
 end
 end LeanVM.Guest.B1.Sig

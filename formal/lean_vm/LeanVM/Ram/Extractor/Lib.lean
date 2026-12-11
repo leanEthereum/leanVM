@@ -65,7 +65,6 @@ ram_rewrite LeanVM.Ram.Extractor.keccakVirtualColumnsLit
 ram_rewrite LeanVM.Ram.Extractor.columnKappasLit
 ram_rewrite LeanVM.Ram.Extractor.keccakSlotOfLit
 ram_rewrite LeanVM.Ram.Extractor.keccakInLit
-ram_rewrite LeanVM.Ram.Extractor.keccakFlagColumnLit
 ram_rewrite LeanVM.Ram.Extractor.opcodeCodeLit
 
 /-- A column's stack index, the default placement's `0` where none is placed. -/

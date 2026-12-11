@@ -12,6 +12,7 @@ import LeanVM.Ram.Rules.Flat
 import LeanVM.Guest.Fast.Search
 import LeanVM.Ram.Lang.Flat.Encode
 public import LeanVM.Guest.B1.Main.ClaimParse
+public import LeanVM.Guest.ClaimCells
 
 /-!
 # The fast decoder's library, for `ram_compile`
@@ -225,16 +226,16 @@ theorem beOnto_eq : ∀ (k n : ℕ) (tl : List UInt8),
       Nat.shiftRight_eq_div_pow, pow_one]
     simp
 
-/-- A bit vector's big-endian bytes, off its number (`beOnto`). -/
-theorem bigEndianBytes_eq (k : ℕ) (v : BitVec (8 * k)) :
-    HashSig.bigEndianBytes k v = beOnto k v.toNat [] := by
-  rw [beOnto_eq, List.append_nil, ← B1.Sig.bytesLE_eq]
-  apply List.ext_getElem (by simp [HashSig.bigEndianBytes, HashSig.littleEndianBytes])
+/-- A number's big-endian bytes, off the number (`beOnto`). -/
+theorem bigEndian_eq (k x : ℕ) : HashSig.bigEndian k x = beOnto k x [] := by
+  rw [beOnto_eq, List.append_nil]
+  apply List.ext_getElem (by simp [HashSig.bigEndian])
   intro i h1 h2
-  simp only [HashSig.bigEndianBytes, HashSig.littleEndianBytes, List.getElem_ofFn,
-    List.getElem_reverse, List.length_ofFn]
+  simp only [HashSig.bigEndian, List.length_map, List.length_reverse, List.length_range] at h1
+  simp only [HashSig.bigEndian, List.getElem_map, List.getElem_reverse, List.getElem_range,
+    List.length_range, B1.Sig.getElem_leBytes, B1.Sig.length_leBytes]
 
-ram_rewrite bigEndianBytes_eq
+ram_rewrite bigEndian_eq
 
 /-- A value's bytes at byte `2c` of two cells, off the cells' numbers (`bytesOnto`). -/
 theorem placedBytes_eq (c : Fin 8) (a b : E) :
@@ -328,6 +329,58 @@ theorem sphincsOfCells_eq (cells : List E) :
 
 ram_rewrite xmssOfCells_eq
 ram_rewrite sphincsOfCells_eq
+
+/-! ## A statement's claims from their five cells (`Guest/ClaimCells.lean`), the bytes read once -/
+
+/-- `36` bytes of `bs` in four runs: bytes `0` to `e₁` from `a₀`, `e₁` to `e₂` from `a₁`, `e₂` to
+`e₃` from `a₂`, the rest from `a₃`. -/
+def vec36Runs (bs : Array UInt8) (e₁ e₂ e₃ a₀ a₁ a₂ a₃ : ℕ) : Vector UInt8 36 :=
+  Vector.ofFn fun i ↦ bs.getD (if i.val < e₁ then a₀ + i.val else if i.val < e₂ then
+    a₁ + (i.val - e₁) else if i.val < e₃ then a₂ + (i.val - e₂) else a₃ + (i.val - e₃)) 0
+
+/-- A claim's five cells' `80` bytes, as an array. -/
+def claimBytesArr (c : Node.Claim) : Array UInt8 := (Node.cellBytes c).toArray
+
+/-- `36` bytes of a list at the positions `f`, the runs' (`vec36Runs`): off the list's array. -/
+theorem vec36Runs_eq (l : List UInt8) (e₁ e₂ e₃ a₀ a₁ a₂ a₃ : ℕ) (f : Fin 36 → ℕ)
+    (h : ∀ k : Fin 36, f k = if k.val < e₁ then a₀ + k.val else if k.val < e₂ then a₁ + (k.val - e₁)
+      else if k.val < e₃ then a₂ + (k.val - e₂) else a₃ + (k.val - e₃)) :
+    (Vector.ofFn fun k ↦ l.getD (f k) 0) = vec36Runs l.toArray e₁ e₂ e₃ a₀ a₁ a₂ a₃ := by
+  ext k hk
+  simp only [vec36Runs, Vector.getElem_ofFn, List.getD_toArray, h]
+
+/-- **A leanXMSS claim of five cells**, their bytes read once (`xmssOfClaim_eq`): the key
+`root ‖ P` (the root's bytes at `20`, `0` and `68`, `P` at `2`), the message at `34`, `32` and
+`64`. -/
+def xmssOfClaimR (c : Node.Claim) : Node.LeanXmssClaim :=
+  let bs := claimBytesArr c
+  (⟨vec36Runs bs 12 14 18 20 0 68 2⟩, ⟨vec36Runs bs 30 32 36 34 32 64 0⟩)
+
+/-- **A leanSPHINCS claim of five cells**, their bytes read once (`sphincsOfClaim_eq`): the key
+`P ‖ root` (`P` at `2`, the root's bytes at `20`, `0` and `68`), the message at `32`. -/
+def sphincsOfClaimR (c : Node.Claim) : Node.LeanSphincsClaim :=
+  let bs := claimBytesArr c
+  (⟨vec36Runs bs 18 30 32 2 20 0 68⟩, ⟨vec36Runs bs 36 36 36 32 0 0 0⟩)
+
+theorem xmssOfClaim_eq (c : Node.Claim) : Node.LeanXmssClaim.ofClaim c = xmssOfClaimR c := by
+  rw [Node.LeanXmssClaim.ofClaim, Node.LeanXmssClaim.ofBytes,
+    vec36Runs_eq _ 12 14 18 20 0 68 2 _ fun k ↦ by
+      have := k.isLt; unfold Node.claimRootAt; split_ifs <;> omega,
+    vec36Runs_eq _ 30 32 36 34 32 64 0 _ fun k ↦ by
+      have := k.isLt; unfold Node.claimMsgAt; split_ifs <;> omega]
+  rfl
+
+theorem sphincsOfClaim_eq (c : Node.Claim) :
+    Node.LeanSphincsClaim.ofClaim c = sphincsOfClaimR c := by
+  rw [Node.LeanSphincsClaim.ofClaim, Node.LeanSphincsClaim.ofBytes,
+    vec36Runs_eq _ 18 30 32 2 20 0 68 _ fun k ↦ by
+      have := k.isLt; unfold Node.claimRootAt; split_ifs <;> omega,
+    vec36Runs_eq _ 36 36 36 32 0 0 0 _ fun k ↦ by
+      have := k.isLt; unfold Node.claimMsgAt; split_ifs <;> omega]
+  rfl
+
+ram_rewrite xmssOfClaim_eq
+ram_rewrite sphincsOfClaim_eq
 
 end
 

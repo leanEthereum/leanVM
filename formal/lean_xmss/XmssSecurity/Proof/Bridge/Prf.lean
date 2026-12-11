@@ -37,16 +37,16 @@ def otsLabel (parameter : PublicParameter) (key : LeafIndex) : Label :=
 theorem labelOf_otsInput (parameter : PublicParameter) (key : LeafIndex) (secretKey : SecretKey) :
     labelOf (KeyGenerationAndSigning.otsInput parameter key secretKey) = otsLabel parameter key := by
   apply Vector.toList_inj.mp
-  simp only [otsLabel, KeyGenerationAndSigning.otsInput, thInput, hasherInput]
-  rw [labelOf_append _ _ (by simp [littleEndianBytes, addressBytes, bigEndianBytes]),
-    labelOf_append _ _ (by simp [littleEndianBytes, addressBytes, bigEndianBytes])]
+  simp only [otsLabel, KeyGenerationAndSigning.otsInput, hasherInput]
+  rw [labelOf_append _ _ (by simp [littleEndianBytes, keygenDomainAddress, address, bigEndian]),
+    labelOf_append _ _ (by simp [littleEndianBytes, keygenDomainAddress, address, bigEndian])]
 
 theorem labelOf_keysInput (secretKey : SecretKey) :
     labelOf (KeyGenerationAndSigning.keysInput secretKey) = keysLabel := by
   apply Vector.toList_inj.mp
   simp only [keysLabel, KeyGenerationAndSigning.keysInput]
-  rw [labelOf_append _ _ (by simp [keysTag, addressBytes, bigEndianBytes]),
-    labelOf_append _ _ (by simp [keysTag, addressBytes, bigEndianBytes])]
+  rw [labelOf_append _ _ (by simp [keysTag, keygenDomainAddress, address, bigEndian]),
+    labelOf_append _ _ (by simp [keysTag, keygenDomainAddress, address, bigEndian])]
 
 /-- A one-time key's label is not the keys label: their address types differ at byte `27`. -/
 theorem otsLabel_ne_keysLabel (parameter : PublicParameter) (key : LeafIndex) :
@@ -54,14 +54,12 @@ theorem otsLabel_ne_keysLabel (parameter : PublicParameter) (key : LeafIndex) :
   intro h
   have h27 := congrArg (fun l : Label ↦ l.toList[27]?) h
   simp only [otsLabel, keysLabel, KeyGenerationAndSigning.otsInput,
-    KeyGenerationAndSigning.keysInput, thInput, hasherInput] at h27
-  rw [labelOf_append _ _ (by simp [littleEndianBytes, addressBytes, bigEndianBytes]),
-    labelOf_append _ _ (by simp [keysTag, addressBytes, bigEndianBytes])] at h27
+    KeyGenerationAndSigning.keysInput, hasherInput] at h27
+  rw [labelOf_append _ _ (by simp [littleEndianBytes, keygenDomainAddress, address, bigEndian]),
+    labelOf_append _ _ (by simp [keysTag, keygenDomainAddress, address, bigEndian])] at h27
   rw [List.getElem?_append_right (by simp [littleEndianBytes]),
-    List.getElem?_append_right (by simp [keysTag, bigEndianBytes])] at h27
-  simp [littleEndianBytes, keysTag, addressBytes, bigEndianBytes, keygenDomainFields,
-    addressFields] at h27
-  exact absurd h27 (by decide)
+    List.getElem?_append_right (by simp [keysTag, bigEndian])] at h27
+  simp [littleEndianBytes, keysTag, keygenDomainAddress, address, bigEndian] at h27
 
 /-! ## Reads of the one-time keys' labels only
 

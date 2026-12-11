@@ -21,7 +21,7 @@ pairs: what `Rpm.SufCma.stronglyUnforgeable_iff_vcv` asks
 
 namespace Sphincs
 
-open HashSig (Message)
+open HashSig (HashInput Message)
 open HashSig.OverPermutation (map_natural mapM_natural shake256_natural)
 open LeanVM.Semantics (KeccakState)
 
@@ -41,20 +41,20 @@ theorem foldlM_natural {α β : Type} (f : β → α → m β) :
   | a :: l, init => by
     simp only [List.foldlM_cons, hbind, foldlM_natural f l]
 
-theorem keccak_natural (data : Bytes) : φ (keccak π data) = keccak (fun x ↦ φ (π x)) data := by
+theorem keccak_natural (data : HashInput) : φ (keccak π data) = keccak (fun x ↦ φ (π x)) data := by
   rw [keccak, map_natural φ hpure hbind,
     LeanVM.Protocol.KeccakHash.keccak256With_natural φ hpure hbind, keccak]
 
-theorem tweakableHash_natural (P address x : Bytes) :
+theorem tweakableHash_natural (P address x : HashInput) :
     φ (tweakableHash π P address x) = tweakableHash (fun x ↦ φ (π x)) P address x := by
   rw [tweakableHash, map_natural φ hpure hbind, keccak_natural φ hpure hbind, tweakableHash]
 
-theorem secrets_natural (P S : Bytes) (count : Nat) (address : Bytes) :
+theorem secrets_natural (P S : HashInput) (count : Nat) (address : HashInput) :
     φ (secrets π P S count address) = secrets (fun x ↦ φ (π x)) P S count address := by
-  rw [secrets, map_natural φ hpure hbind, shake, shake256_natural φ hpure hbind, secrets, shake]
+  rw [secrets, map_natural φ hpure hbind, shake256_natural φ hpure hbind, secrets]
 
-theorem merkleLevels_natural (node : Nat → Nat → Bytes → m Bytes) :
-    ∀ (height : Nat) (leaves : List Bytes),
+theorem merkleLevels_natural (node : Nat → Nat → HashInput → m HashInput) :
+    ∀ (height : Nat) (leaves : List HashInput),
       φ (merkleLevels node height leaves) =
         merkleLevels (fun z i x ↦ φ (node z i x)) height leaves
   | 0, _ => hpure _
@@ -62,28 +62,29 @@ theorem merkleLevels_natural (node : Nat → Nat → Bytes → m Bytes) :
     simp only [merkleLevels, hbind, hpure, mapM_natural φ hpure hbind,
       merkleLevels_natural node height leaves]
 
-theorem climb_natural (node : Nat → Nat → Bytes → m Bytes) (value : Bytes) (index : Nat)
-    (path : List Bytes) :
+theorem climb_natural (node : Nat → Nat → HashInput → m HashInput) (value : HashInput) (index : Nat)
+    (path : List HashInput) :
     φ (climb node value index path) = climb (fun z i x ↦ φ (node z i x)) value index path := by
   rw [climb, foldlM_natural φ hpure hbind, climb]
 
-theorem chain_natural (P : Bytes) (layer tree leaf i : Nat) (value : Bytes) (start stop : Nat) :
+theorem chain_natural (P : HashInput) (layer tree leaf i : Nat) (value : HashInput)
+    (start stop : Nat) :
     φ (chain π P layer tree leaf i value start stop) =
       chain (fun x ↦ φ (π x)) P layer tree leaf i value start stop := by
   simp only [chain, foldlM_natural φ hpure hbind, tweakableHash_natural φ hpure hbind]
 
-theorem digits_natural (P : Bytes) (layer tree leaf : Nat) (M counter : Bytes) :
+theorem digits_natural (P : HashInput) (layer tree leaf : Nat) (M counter : HashInput) :
     φ (digits π P layer tree leaf M counter) =
       digits (fun x ↦ φ (π x)) P layer tree leaf M counter := by
   simp only [digits, hbind, hpure, map_natural φ hpure hbind, keccak_natural φ hpure hbind]
 
-theorem wotsPublicKey_natural (P S : Bytes) (layer tree leaf : Nat) :
+theorem wotsPublicKey_natural (P S : HashInput) (layer tree leaf : Nat) :
     φ (wotsPublicKey π P S layer tree leaf) =
       wotsPublicKey (fun x ↦ φ (π x)) P S layer tree leaf := by
   simp only [wotsPublicKey, wotsSecrets, hbind, secrets_natural φ hpure hbind,
     mapM_natural φ hpure hbind, chain_natural φ hpure hbind, tweakableHash_natural φ hpure hbind]
 
-theorem wotsCounter_natural (P : Bytes) (layer tree leaf : Nat) (M : Bytes) :
+theorem wotsCounter_natural (P : HashInput) (layer tree leaf : Nat) (M : HashInput) :
     ∀ (attempts c : Nat),
       φ (wotsCounter π P layer tree leaf M attempts c) =
         wotsCounter (fun x ↦ φ (π x)) P layer tree leaf M attempts c
@@ -95,7 +96,7 @@ theorem wotsCounter_natural (P : Bytes) (layer tree leaf : Nat) (M : Bytes) :
     · exact hpure _
     · exact wotsCounter_natural P layer tree leaf M attempts (c + 1)
 
-theorem wotsSign_natural (P S : Bytes) (layer tree leaf : Nat) (M : Bytes) :
+theorem wotsSign_natural (P S : HashInput) (layer tree leaf : Nat) (M : HashInput) :
     φ (wotsSign π P S layer tree leaf M) = wotsSign (fun x ↦ φ (π x)) P S layer tree leaf M := by
   simp only [wotsSign, hbind, wotsCounter_natural φ hpure hbind]
   refine bind_congr fun r ↦ ?_
@@ -104,7 +105,8 @@ theorem wotsSign_natural (P S : Bytes) (layer tree leaf : Nat) (M : Bytes) :
   · simp only [wotsSecrets, hbind, hpure, secrets_natural φ hpure hbind,
       mapM_natural φ hpure hbind, chain_natural φ hpure hbind]
 
-theorem wotsPublicKeyFromSignature_natural (P : Bytes) (layer tree leaf : Nat) (M sig : Bytes) :
+theorem wotsPublicKeyFromSignature_natural (P : HashInput) (layer tree leaf : Nat)
+    (M sig : HashInput) :
     φ (wotsPublicKeyFromSignature π P layer tree leaf M sig) =
       wotsPublicKeyFromSignature (fun x ↦ φ (π x)) P layer tree leaf M sig := by
   simp only [wotsPublicKeyFromSignature, hbind, digits_natural φ hpure hbind]
@@ -114,44 +116,39 @@ theorem wotsPublicKeyFromSignature_natural (P : Bytes) (layer tree leaf : Nat) (
   · simp only [hbind, mapM_natural φ hpure hbind, chain_natural φ hpure hbind,
       map_natural φ hpure hbind, tweakableHash_natural φ hpure hbind]
 
-theorem treeNode_natural (P : Bytes) (layer tree z i : Nat) (x : Bytes) :
+theorem treeNode_natural (P : HashInput) (layer tree z i : Nat) (x : HashInput) :
     φ (treeNode π P layer tree z i x) = treeNode (fun x ↦ φ (π x)) P layer tree z i x :=
   tweakableHash_natural φ hpure hbind π _ _ _
 
-theorem forsNode_natural (P : Bytes) (tree leaf c z i : Nat) (x : Bytes) :
+theorem forsNode_natural (P : HashInput) (tree leaf c z i : Nat) (x : HashInput) :
     φ (forsNode π P tree leaf c z i x) = forsNode (fun x ↦ φ (π x)) P tree leaf c z i x :=
   tweakableHash_natural φ hpure hbind π _ _ _
 
-theorem forsSign_natural (P S : Bytes) (tree leaf : Nat) (indices : List Nat) :
+theorem forsSign_natural (P S : HashInput) (tree leaf : Nat) (indices : List Nat) :
     φ (forsSign π P S tree leaf indices) = forsSign (fun x ↦ φ (π x)) P S tree leaf indices := by
   simp only [forsSign, hbind, hpure, foldlM_natural φ hpure hbind, secrets_natural φ hpure hbind,
     mapM_natural φ hpure hbind, merkleLevels_natural φ hpure hbind, forsNode_natural φ hpure hbind,
     tweakableHash_natural φ hpure hbind]
 
-theorem forsPublicKeyFromSignature_natural (P : Bytes) (tree leaf : Nat) (indices : List Nat)
-    (sig : Bytes) :
+theorem forsPublicKeyFromSignature_natural (P : HashInput) (tree leaf : Nat) (indices : List Nat)
+    (sig : HashInput) :
     φ (forsPublicKeyFromSignature π P tree leaf indices sig) =
       forsPublicKeyFromSignature (fun x ↦ φ (π x)) P tree leaf indices sig := by
   simp only [forsPublicKeyFromSignature, hbind, mapM_natural φ hpure hbind,
     tweakableHash_natural φ hpure hbind, climb_natural φ hpure hbind, forsNode_natural φ hpure hbind]
 
-theorem messageDigest_natural (R P root message : Bytes) :
+theorem messageDigest_natural (R P root message : HashInput) :
     φ (messageDigest π R P root message) = messageDigest (fun x ↦ φ (π x)) R P root message := by
   simp only [messageDigest, hbind, hpure, keccak_natural φ hpure hbind]
 
 theorem keygen_natural (secretKey : SecretKey) :
     φ (keygen π secretKey) = keygen (fun x ↦ φ (π x)) secretKey := by
-  simp only [keygen, keygenBytes, hbind, hpure, shake, shake256_natural φ hpure hbind,
+  simp only [keygen, keygenBytes, hbind, hpure, shake256_natural φ hpure hbind,
     mapM_natural φ hpure hbind, wotsPublicKey_natural φ hpure hbind,
-    merkleLevels_natural φ hpure hbind, treeNode_natural φ hpure hbind, bind_assoc]
-  refine bind_congr fun o ↦ bind_congr fun leaves ↦ bind_congr fun kept ↦ ?_
-  split
-  · simp only [hbind, hpure, secrets_natural φ hpure hbind, foldlM_natural φ hpure hbind,
-      treeNode_natural φ hpure hbind, bind_assoc]
-  · simp only [hbind, hpure, foldlM_natural φ hpure hbind, treeNode_natural φ hpure hbind,
-      bind_assoc]
+    merkleLevels_natural φ hpure hbind, treeNode_natural φ hpure hbind,
+    secrets_natural φ hpure hbind, foldlM_natural φ hpure hbind, bind_assoc]
 
-theorem randomizer_natural (key : SigningKey) (message : Bytes) :
+theorem randomizer_natural (key : SigningKey) (message : HashInput) :
     ∀ (attempts R : Nat),
       φ (randomizer π key message attempts R) =
         randomizer (fun x ↦ φ (π x)) key message attempts R
@@ -163,7 +160,7 @@ theorem randomizer_natural (key : SigningKey) (message : Bytes) :
     · exact hpure _
     · exact randomizer_natural key message attempts _
 
-theorem signLayer_natural (key : SigningKey) (index layer : Nat) (M : Bytes) :
+theorem signLayer_natural (key : SigningKey) (index layer : Nat) (M : HashInput) :
     φ (signLayer π key index layer M) = signLayer (fun x ↦ φ (π x)) key index layer M := by
   simp only [signLayer, hbind, wotsSign_natural φ hpure hbind]
   refine bind_congr fun r ↦ ?_
@@ -204,7 +201,7 @@ theorem sign_natural (secretKey : SecretKey) (message : Message) :
     φ (sign π secretKey message) = sign (fun x ↦ φ (π x)) secretKey message := by
   simp only [sign, hbind, keygen_natural φ hpure hbind, signWithKey_natural φ hpure hbind]
 
-theorem verifyLayer_natural (P : Bytes) (index layer : Nat) (M sig : Bytes) :
+theorem verifyLayer_natural (P : HashInput) (index layer : Nat) (M sig : HashInput) :
     φ (verifyLayer π P index layer M sig) = verifyLayer (fun x ↦ φ (π x)) P index layer M sig := by
   simp only [verifyLayer, hbind, wotsPublicKeyFromSignature_natural φ hpure hbind]
   refine bind_congr fun r ↦ ?_

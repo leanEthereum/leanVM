@@ -148,7 +148,7 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- The sponge `ξ` is ground from: the state the bytecode sumcheck's last token names, its value
+/-- The sponge `ξ` is ground from: the state the bytecode sumcheck's last step leaves, its value
 waiting. -/
 def vtXiFs (S4 : KeccakState) (σ : Val) : Fs :=
   (⟨S4, []⟩ : Fs).absorb (σ (.n (val% «verify_tables» "x@8"))) dsObserve

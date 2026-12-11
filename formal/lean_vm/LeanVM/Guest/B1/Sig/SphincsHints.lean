@@ -61,14 +61,14 @@ theorem zip_range {α β : Type} {a : List α} {b : List β} {n : ℕ} (da : α)
     List.getElem?_eq_getElem (show i < b.length by omega)]
 
 /-- `n` chunks of `k` bytes. -/
-theorem length_chunks_mul {x : Sphincs.Bytes} {k n : ℕ} (hk : 0 < k) (hx : x.length = k * n) :
+theorem length_chunks_mul {x : HashSig.HashInput} {k n : ℕ} (hk : 0 < k) (hx : x.length = k * n) :
     (Sphincs.chunks x k).length = n := by
   simp only [Sphincs.chunks, List.length_map, List.length_range, hx]
   rw [show k * n + k - 1 = (k - 1) + k * n by omega, Nat.add_mul_div_left _ _ hk, Nat.div_eq_of_lt (by omega),
     Nat.zero_add]
 
 /-- Chunk `i` of `n` chunks of `k` bytes has `k` bytes. -/
-theorem length_chunk {x : Sphincs.Bytes} {k n i : ℕ} (hk : 0 < k) (hx : x.length = k * n) (hi : i < n) :
+theorem length_chunk {x : HashSig.HashInput} {k n i : ℕ} (hk : 0 < k) (hx : x.length = k * n) (hi : i < n) :
     ((Sphincs.chunks x k).getD i []).length = k := by
   have hl := length_chunks_mul hk hx
   rw [List.getD_eq_getElem _ _ (by omega)]
@@ -77,7 +77,7 @@ theorem length_chunk {x : Sphincs.Bytes} {k n i : ℕ} (hk : 0 < k) (hx : x.leng
   rw [Nat.mul_succ] at this
   omega
 
-theorem chunks_range {x : Sphincs.Bytes} {k n : ℕ} (hk : 0 < k) (hx : x.length = k * n) :
+theorem chunks_range {x : HashSig.HashInput} {k n : ℕ} (hk : 0 < k) (hx : x.length = k * n) :
     Sphincs.chunks x k = (List.range n).map fun z => (Sphincs.chunks x k).getD z [] :=
   (range_map_getD [] (length_chunks_mul hk hx)).symm
 
@@ -231,7 +231,7 @@ theorem fors_eq : ((shIndices pk m σ).zip (shOpenings σ)).flatMap (fun (q : �
 
 /-- The FORS key, as the hints compute it, signed by the bottom layer. -/
 theorem forsKey_eq : Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 (shP pk)
-    (Sphincs.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) (shRoots pk m σ)) =
+    (HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) (shRoots pk m σ)) =
     shSigned pk m σ 0 := rfl
 
 theorem length_shPart_drop {l : ℕ} (hl : l < 3) :
@@ -283,7 +283,7 @@ def rawLayer (l : ℕ) (s : List UInt8) : List Pop × List UInt8 :=
 /-- The FORS key from the roots `r`. -/
 def rawKey (r : List UInt8) : List UInt8 :=
   Id.run (Sphincs.tweakableHash (m := Id) keccakF1600 (shP pk)
-    (Sphincs.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) r)
+    (HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ)) r)
 
 theorem index_entry : [shIndex pk m σ % 2 ^ 5, shIndex pk m σ / 2 ^ 5 % 2 ^ 5, shIndex pk m σ / 2 ^ 10,
     shIndex pk m σ / 2 ^ 10 / 2 ^ 3, shIndex pk m σ / 2 ^ 10 / 2 ^ 11].map Prover.lowWord = (eIndex pk m σ).2 := rfl

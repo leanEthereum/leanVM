@@ -9,7 +9,8 @@ module
 
 public import LeanVM.Guest.Word
 public import LeanVM.Guest.GuestConst
-public import Statement.LeanVmGuest
+public import Statement.LeanVmGuestProver
+public import LeanVM.Guest.ClaimCells
 -- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
 import LeanVM.Guest.Data.Consts
 
@@ -18,8 +19,8 @@ import LeanVM.Guest.Data.Consts
 
 For a raw signature the guest hints its claim's cells `c[0..8]` and the pieces `c[8..]` the rows
 of `canonical_claim` and its callers read (`lx_claim`, 21 cells; `sp_claim`, 18); the claim's cells
-are `c[0], c[1], c[2] + c[15], c[3], …, c[7]` (`canonCells`), from which the check writes the claim
-(`lxRaw`, `spRaw`). The rows' seventeen cells are in
+are `c[0], c[1], c[2] + c[15], c[3], …, c[7]` (`canonCells`); the check writes the claim from `c`
+(`lxWrite`, `spWrite`), for an honest hint its cells' (`lxRaw`, `spRaw`). The rows' seventeen cells are in
 `KECCAK`'s order: message cells `0` to `8`, capacity cells `9` to `12`, slot `x0` `13` and `14`,
 slot `x1` `15` and `16`.
 -/
@@ -82,18 +83,24 @@ def spCanonA (c : ℕ → E) : List E :=
 /-- The claim's cells the rows pin: `c[2] + c[15]` third. -/
 def canonCells (c : ℕ → E) : List E := [c 0, c 1, c 2 + c 15, c 3, c 4, c 5, c 6, c 7]
 
-/-- **The claim the guest writes for a leanXMSS check** (`verify_lean_xmss`) from its claim cells
-`cs`: cells `2` and `3`, cell `4` less FRAME's bytes plus `y` times cell `7` less the padding's, cell
-`5` less FRAME's bytes, cell `6`. -/
-def lxRaw (cs : List E) : Node.Claim :=
-  #v[cs.getD 2 0, cs.getD 3 0, cs.getD 4 0 + lxD3Frame + yTowerW * (cs.getD 7 0 + lxPad7),
-    cs.getD 5 0 + lxM0Frame, cs.getD 6 0]
+/-- **The claim a leanXMSS check writes** (`verify_lean_xmss`) from its hint `c`: `c[2]`, `c[3]`,
+`c[5]` less FRAME's bytes plus `c[17]`, `c[6]`, then `c[18] + c[19] x^16 + c[12] y⁻¹`. -/
+def lxWrite (c : List E) : Node.Claim :=
+  #v[c.getD 2 0, c.getD 3 0, c.getD 5 0 + lxM0Frame + c.getD 17 0, c.getD 6 0,
+    c.getD 18 0 + c.getD 19 0 * x16W + c.getD 12 0 * yInvW]
 
-/-- **The claim the guest writes for a leanSPHINCS check** (`verify_lean_sphincs`): as `lxRaw`,
-cell `5` as it is. -/
-def spRaw (cs : List E) : Node.Claim :=
-  #v[cs.getD 2 0, cs.getD 3 0, cs.getD 4 0 + spD3Frame + yTowerW * (cs.getD 7 0 + spPad7),
-    cs.getD 5 0, cs.getD 6 0]
+/-- **The claim a leanSPHINCS check writes** (`verify_lean_sphincs`) from its hint `c`: `c[2]`,
+`c[3]`, `c[5]`, `c[6]`, then `c[7]` less the padding's bytes plus `c[12] y⁻¹`. -/
+def spWrite (c : List E) : Node.Claim :=
+  #v[c.getD 2 0, c.getD 3 0, c.getD 5 0, c.getD 6 0, c.getD 7 0 + spPad7 + c.getD 12 0 * yInvW]
+
+/-- **The claim the guest writes for a leanXMSS check** from its claim cells `cs`: `lxWrite` of
+their honest hint (`Prover.lxClaimHint`). -/
+def lxRaw (cs : List E) : Node.Claim := lxWrite (Prover.lxClaimHint cs)
+
+/-- **The claim the guest writes for a leanSPHINCS check** from its claim cells `cs`: `spWrite` of
+their honest hint (`Prover.spClaimHint`). -/
+def spRaw (cs : List E) : Node.Claim := spWrite (Prover.spClaimHint cs)
 
 theorem canonCells_eq_map (c : ℕ → E) :
     canonCells c = (List.range 8).map fun i ↦ if i = 2 then c 2 + c 15 else c i := by

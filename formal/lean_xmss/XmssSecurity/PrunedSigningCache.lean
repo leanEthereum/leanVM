@@ -61,7 +61,7 @@ private theorem erase_openings (r : LeafRange) (p root : Digest) (key : List UIn
   · exact .refl _ _
 
 private theorem cached_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
-    (size : key.length = prfKeyByteCount) (ref : RangeReference) (req : SigningRequest) :
+    (size : key.length = 32) (ref : RangeReference) (req : SigningRequest) :
     QueryCostAtMost (signCached r p root key ref req)
         (fun x => siteFee p (ref.eligibleInput r p) (.inr x)) 0 := by
   unfold signCached
@@ -95,7 +95,7 @@ theorem rangeStructuralCost_le (p : PublicParameter)
   · exact le_rfl
 
 private theorem serve_cached_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
-    (size : key.length = prfKeyByteCount) (ref : RangeReference) (a : RangeClient) (q : Nat)
+    (size : key.length = 32) (ref : RangeReference) (a : RangeClient) (q : Nat)
     (budget : QueryCostAtMost a (rangeStructuralCost p) q) :
     QueryCostAtMost (serveCached r p root key ref a) (siteFee p (ref.eligibleInput r p)) q := by
   apply serveWith_cost _ _ _ _ _ (cached_cost r p root key size ref) budget
@@ -115,7 +115,7 @@ has probability at most `(q+b)/2^144` in the Keccak-256 random oracle. The adver
 at most `q` on structural queries and may request signatures adaptively. Its continuation
 spends at most `b` on eligible queries. -/
 theorem pr_signed_structural_le {α : Type} (r : LeafRange) (p : PublicParameter)
-    (key : List UInt8) (size : key.length = prfKeyByteCount)
+    (key : List UInt8) (size : key.length = 32)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
     (a : PublicKey → RangeClient) (q b : Nat)
     (finish : RangeReference → PublicKey → Forgery → OracleComp (unifSpec + HashSpec) α)
@@ -187,7 +187,7 @@ private theorem verifier_site_cost (p : PublicParameter) (allow : StructuralSite
 eligible structural match in the final Keccak-256 random-oracle cache is at most
 `(q+102)/2^144` for `q` direct adversary queries and unrestricted signing requests. -/
 theorem pr_verified_structural_le (r : LeafRange) (p : PublicParameter)
-    (key : List UInt8) (size : key.length = prfKeyByteCount)
+    (key : List UInt8) (size : key.length = 32)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
     (a : PublicKey → RangeClient) (q : Nat)
         (direct : ∀ pk, QueryCostAtMost (a pk) rangeDirectCost q) :

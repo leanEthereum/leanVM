@@ -197,7 +197,7 @@ theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {rd 
     (hv : t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).nxd, (hm fs fp iv s w).a77, gen ^ (hm fs fp iv s w).nlx] rets) :
     t.pops coreProgram rd =
-      (xPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList) := by
+      (xPlan s w).duplicates.map fun c ↦ ("dup_claims", xCells c) := by
   have hb := regions_lt hl
   have ed : (hm fs fp iv s w).nxd = (xPlan s w).duplicates.length := rfl
   have hX : rX s w = s.claims.xmss.length + (xPlan s w).duplicates.length := rfl
@@ -210,7 +210,8 @@ theorem mfL1_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nxd ≠ 0) {rd 
   have hR := mf_reads fs fp iv s w hL (i := 0) (by omega)
   unfold hOwn at hR
   rw [List.getD_cons_zero] at hR
-  exact mfPops_table (cells := Vector.toList) claimCells_length hR
+  rw [xCells_toClaim]
+  exact mfPops_table (cells := fun c : LeanXmssClaim ↦ c.toClaim.toList) (fun c ↦ claimCells_length c.toClaim) hR
 
 /-- **`main_loop1` pops the duplicate leanSPHINCS claims' cells** on a memory holding `main`'s words. -/
 theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd : Reader}
@@ -218,7 +219,7 @@ theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd 
     (hv : t.Valid coreProgram rd
       [1, gen ^ (hm fs fp iv s w).nsd, (hm fs fp iv s w).a80, gen ^ (hm fs fp iv s w).nls] rets) :
     t.pops coreProgram rd =
-      (sPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList) := by
+      (sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c) := by
   have hb := regions_lt hl
   have ed : (hm fs fp iv s w).nsd = (sPlan s w).duplicates.length := rfl
   have hY : rY s w = s.claims.sphincs.length + (sPlan s w).duplicates.length := rfl
@@ -231,7 +232,9 @@ theorem mfL2_pops (hl : GuestLimits s w) (hn : (hm fs fp iv s w).nsd ≠ 0) {rd 
   have hR := mf_reads fs fp iv s w hL (i := 1) (by omega)
   unfold hOwn at hR
   rw [List.getD_cons_succ, List.getD_cons_zero] at hR
-  exact mfPops_table (cells := Vector.toList) claimCells_length hR
+  rw [sCells_toClaim]
+  exact mfPops_table (cells := fun c : LeanSphincsClaim ↦ c.toClaim.toList) (fun c ↦ claimCells_length c.toClaim)
+    hR
 
 end
 end LeanVM.Guest.B1.Main
@@ -305,11 +308,11 @@ open LeanVM.Guest.B1 (LowDef CompleteAtDTBR Returns completeAtDTBR_of_relAtInP_o
 
 /-- The duplicate leanXMSS claims' cells. -/
 def dupXPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
-  (xPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList)
+  (xPlan s w).duplicates.map fun c ↦ ("dup_claims", xCells c)
 
 /-- The duplicate leanSPHINCS claims' cells. -/
 def dupSPops (s : NodeStatement) (w : NodeWitness) : List Pop :=
-  (sPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList)
+  (sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c)
 
 /-- Raw leanXMSS signature `i`'s entries, `d0` past the end. -/
 noncomputable def xRawPop (s : NodeStatement) (w : NodeWitness) (d0 : LeanXmssClaim × LeanXmss.Signature) (i : ℕ) : List Pop :=
@@ -450,7 +453,7 @@ theorem mainGoalsRR_l4 (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w
 
 theorem mainSegs_d0 {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nxd = 0 then [] else q.p0 rd)
-      ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList)) := by
+      ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", xCells c)) := by
   rw [hq]
   split
   · next h => rw [List.eq_nil_of_length_eq_zero (show (xPlan s w).duplicates.length = 0 from h)]; exact SameStreams.refl _
@@ -458,7 +461,7 @@ theorem mainSegs_d0 {q : MainPops} (hq : ∀ rd, q.p0 rd = dupXPops s w) (rd : R
 
 theorem mainSegs_d1 {q : MainPops} (hq : ∀ rd, q.p1 rd = dupSPops s w) (rd : Reader) :
     SameStreams (if (hm fs 0 iv s w).nsd = 0 then [] else q.p1 rd)
-      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList)) := by
+      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c)) := by
   rw [hq]
   split
   · next h => rw [List.eq_nil_of_length_eq_zero (show (sPlan s w).duplicates.length = 0 from h)]; exact SameStreams.refl _

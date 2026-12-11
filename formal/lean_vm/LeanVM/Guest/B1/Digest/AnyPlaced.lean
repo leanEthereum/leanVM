@@ -56,11 +56,11 @@ theorem anyCall_of {f : FnId} {G nb : ℕ}
     (hB : 16 * (claimCells * G) = rate * nb) (hnb : 0 < nb) {κ : ℕ} (hlow : LowDef κ rd)
     {M c0 eP rg L N I0 B0 : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
     (hSB : 16 * (claimCells * I0) = rate * B0) (hM : M < 2 ^ 34) (hN : I0 + G * M ≤ N)
-    (hx : claimCells * (I0 + G * M) ≤ cells.length) (hL : L ≤ 2 ^ κ)
+    (hx : claimCells * (I0 + G * M) ≤ cells.length) (hL : L ≤ 2 ^ κ) (hcan : CellsCanonical cells N)
     (hmem : ChildMem rd rg eP L N o cells (fun j => base * gen ^ j)) (hrec : LoopRecs rd G nb c0 I0 B0 0 M cells) :
     AnyCallM rd f (gen ^ 0) (gen ^ M) (gen ^ eP) (gen ^ rg) (base * gen ^ I0) (gen ^ (L - 1)) (gen ^ c0) := by
   refine ⟨isInK_gen_add _ _, fun hne => (hiff rd 0 _ _ _ _ _ _).mpr ⟨M, ?_, rfl, fun j _ hj h => ?_,
-    fun j _ hj => ⟨_, _, caFrameAt_of hlow hB hnb hSB hmem ?_ ?_ hL fun i h1 h2 => hrec i (by omega) (by omega)⟩⟩⟩
+    fun j _ hj => ⟨_, _, caFrameAt_of hlow hB hnb hSB hmem ?_ ?_ hL hcan fun i h1 h2 => hrec i (by omega) (by omega)⟩⟩⟩
   · rcases Nat.eq_zero_or_pos M with h | h
     · exact absurd (e_add_eq_zero_iff.mpr (by rw [h])) hne
     · exact h
@@ -80,7 +80,7 @@ theorem pow_marks (base : E) (a b : ℕ) : base * (gen ^ a) ^ claimBig * (gen ^ 
 (`ChildMem`), the honest chain buffer at `g^c0`; the digest the list's. -/
 theorem anyAt_of (hlow : LowDef 23 rd) {n c0 eP rg L : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
     (hn : n < 2 ^ 23) (hL : L < 2 ^ 23) (hL0 : 0 < L) (hl : cells.length = claimCells * n)
-    (hmem : ChildMem rd rg eP L n o cells (fun j => base * gen ^ j))
+    (hcan : CellsCanonical cells n) (hmem : ChildMem rd rg eP L n o cells (fun j => base * gen ^ j))
     (hz : ReadsAt rd (gen ^ c0) (chainBuf cells (bigsOf n) (frames n))) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) :
     ChildAnyAt rd (gen ^ (L - 1)) (gen ^ c0)
@@ -106,7 +106,7 @@ theorem anyAt_of (hlow : LowDef 23 rd) {n c0 eP rg L : ℕ} {o : ℕ → ℕ} {c
   refine ⟨hlim, hz0, ?_, ?_, ?_, ⟨tb, htb⟩, ⟨tg, htg⟩⟩
   · have := anyCall_of child_claim_list_any_loop0_iff (by decide) (by decide) hlow (M := a) (c0 := c0) (I0 := 0)
       (B0 := 0) (o := o) (cells := cells) (base := base) (by decide) (by omega) (by omega)
-      (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hL.le hmem (fun j _ hj => by
+      (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hL.le hcan hmem (fun j _ hj => by
         have := hrec j (by omega)
         rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this)
     rwa [pow_zero, mul_one] at this
@@ -116,7 +116,7 @@ theorem anyAt_of (hlow : LowDef 23 rd) {n c0 eP rg L : ℕ} {o : ℕ → ℕ} {c
     have := anyCall_of child_claim_list_any_loop1_iff (by decide) (by decide) hlow (M := b)
       (c0 := c0 + keccakState * a) (I0 := claimBig * a) (B0 := bigBlocks * a) (o := o) (cells := cells) (base := base)
       (by simp only [claimCells, claimBig, rate, bigBlocks]; ring) (by omega) (by omega)
-      (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hL.le hmem (fun j _ hj => by
+      (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hL.le hcan hmem (fun j _ hj => by
         have := hrec (a + j) (by omega)
         rwa [recBlocks_add, recClaims_add, Nat.mul_add keccakState a j, ← Nat.add_assoc] at this)
     rw [pow_zero] at this
@@ -126,9 +126,9 @@ theorem anyAt_of (hlow : LowDef 23 rd) {n c0 eP rg L : ℕ} {o : ℕ → ℕ} {c
       (B := bigBlocks * a + groupBlocks * b) hlow
       (by simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring)
       (by have := hrec (a + b) le_rfl; rwa [recBlocks_add, recClaims_add] at this) hmem (by omega)
-      (by rw [hl, hn']) hL.le hd
-    obtain ⟨init, hst, hlo, hcl, hcm, hch⟩ := hat
-    exact ⟨r, hr17, gen_pow_eq_ofK r, init, hst, _, _, hlo, hcl, hcm, hch⟩
+      (by rw [hl, hn']) hL.le hcan hd
+    obtain ⟨init, hst, hlo, hcl, hcm, hcn, hch⟩ := hat
+    exact ⟨r, hr17, gen_pow_eq_ofK r, init, hst, _, _, hlo, hcl, hcm, hcn, hch⟩
 
 end Mem
 
@@ -207,6 +207,7 @@ theorem an_flatCalls {σ : Val} {n : ℕ}
 /-- **The callees are complete** within their bounds, by trees popping their claims' indices. -/
 theorem an_kidsDTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout} {eP rg L n c0 : ℕ} {o : ℕ → ℕ}
     {cells : List E} {base : E} (hn : n < 2 ^ 23) (hL : L < 2 ^ 23) (hl : cells.length = claimCells * n)
+    (hcan : CellsCanonical cells n)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun j => base * gen ^ j))
     (hR2 : ∀ j < n, RegionL Lin (rg + o j))
     (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) {d0 d1 : E}
@@ -239,7 +240,7 @@ theorem an_kidsDTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layou
   refine ⟨fun ht => ?_, fun ht => ?_, fun _ => ?_, trivial⟩
   · simp only [decide_eq_true_eq] at ht
     exact anyLoop0_completeAtBP fs cert (c0 := c0) (M := a) (N := n) (by omega) (by omega) (by omega)
-      (hx _ (by omega)) hL.le
+      (hx _ (by omega)) hL.le hcan
       (fun rd h => ⟨fun j _ hj => by
         have := (hmK rd h).1 j (by omega)
         rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this,
@@ -248,7 +249,7 @@ theorem an_kidsDTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layou
       (fun j hj c hc => hRl _ (hR3 j hj c hc))
   · simp only [decide_eq_true_eq] at ht
     exact anyLoop1_completeAtBP fs cert (c0 := c0 + keccakState * a) (a := a) (M := b) (N := n) (by omega)
-      (by omega) (by omega) (hx _ (by omega)) hL.le
+      (by omega) (by omega) (hx _ (by omega)) hL.le hcan
       (fun rd h => ⟨fun j _ hj => by
         have := (hmK rd h).1 (a + j) (by omega)
         rwa [recBlocks_add, recClaims_add, Nat.mul_add keccakState a j, ← Nat.add_assoc] at this, (hmK rd h).2⟩)
@@ -257,7 +258,7 @@ theorem an_kidsDTBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layou
   · exact ccl_completeAtBP fs cert (k := r) (stP := c0 + keccakState * (a + b)) (N := n)
       (S := claimBig * a + claimGroup * b) (B := bigBlocks * a + groupBlocks * b) hr17
       (by simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring) (by omega)
-      (by rw [hl, hn']) hL.le
+      (by rw [hl, hn']) hL.le hcan
       (fun rd h => ⟨by have := (hmK rd h).1 (a + b) le_rfl; rwa [recBlocks_add, recClaims_add] at this,
         (hmK rd h).2⟩)
       (fun i hi => by rw [Nat.add_assoc]; exact hRb _ (by rw [hfr]; simp only [keccakState] at hi ⊢; omega))
@@ -272,7 +273,8 @@ def AnQ (n : ℕ) (rd : Reader) (σ : Val) : Prop :=
 
 /-- **The valuation of the honest memory**: the map's of `anyRef`'s names at `anRho`. -/
 theorem an_sigma {Lin : Layout} {eP rg L n c0 : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
-    (hn0 : 0 < n) (hn : n < 2 ^ 23) (hL : L < 2 ^ 23) (hl : cells.length = claimCells * n) {d0 d1 : E}
+    (hn0 : 0 < n) (hn : n < 2 ^ 23) (hL : L < 2 ^ 23) (hl : cells.length = claimCells * n)
+    (hcan : CellsCanonical cells n) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) {rd : Reader}
     (hlow : LowDef 23 rd) (hcm : ChildMem rd rg eP L n o cells (fun j => base * gen ^ j))
     (hz : ReadsAt rd (gen ^ c0) (chainBuf cells (bigsOf n) (frames n))) (outs : List (List E × Layout))
@@ -299,7 +301,7 @@ theorem an_sigma {Lin : Layout} {eP rg L n c0 : ℕ} {o : ℕ → ℕ} {cells : 
   have hfr : frames n = a + b + 1 := rfl
   obtain ⟨hst, haddrs, hall, hnl, hnd⟩ := anPre_parts
   have hL0 : 0 < L := lt_of_le_of_lt (Nat.zero_le _) (hcm 0 hn0).1
-  have hat := anyAt_of hlow hn hL hL0 hl hcm hz hd
+  have hat := anyAt_of hlow hn hL hL0 hl hcan hcm hz hd
   obtain ⟨-, -, -, -, -, ⟨tb, htb⟩, ⟨tg, htg⟩⟩ := id hat
   set ρ := anRho (gen ^ eP) (gen ^ rg) base (gen ^ L) (gen ^ a) (gen ^ b) (gen ^ r) (gen ^ (L - 1)) (gen ^ c0) tb tg
     d0 d1 with hρ
@@ -393,7 +395,7 @@ theorem an_kidsPopsOk (o : ℕ → ℕ) (n : ℕ) (σ : Val) : KidsPopsOk (anyCa
 trees satisfying it (`hK`). -/
 theorem child_claim_list_any_completeAtTBQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
     {eP rg L n : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E} (hn0 : 0 < n) (hn : n < 2 ^ 23) (hL : L < 2 ^ 23)
-    (hl : cells.length = claimCells * n)
+    (hl : cells.length = claimCells * n) (hcan : CellsCanonical cells n)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun j => base * gen ^ j)) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells)))
     {Q : Reader → FnId → Val → Prop} (hQf : ∀ rd σ, Q rd fn_idx% «child_claim_list_any» σ)
@@ -428,7 +430,7 @@ theorem child_claim_list_any_completeAtTBQ (fs : FnId → ℕ) (cert : FnId → 
     (fun fp outs ho rd hlow hB hLin => by
       have hz : ReadsAt rd (gen ^ (fp + fs fn_idx% «child_claim_list_any»)) buf := by
         rw [hbufL] at hB; exact Da.reads_of_memL hB (List.mem_singleton_self _)
-      exact an_sigma hn0 hn hL hl hd hlow (hmem rd hLin) hz outs ho)
+      exact an_sigma hn0 hn hL hl hcan hd hlow (hmem rd hLin) hz outs ho)
   refine (key.monoV (by rw [← an_kidsBound fs Lin eP rg L n 0 base cells d0 d1]) fun rd t rets hv hH => ?_)
   obtain ⟨σ, ks, rfl, hQ, hcs, hlen, hkT⟩ := hH
   obtain ⟨hQa, hrest, hfc, hsk⟩ := hQ
@@ -464,7 +466,7 @@ their coverage slots at `g^rg` marked `base · g^j` (`ChildMem`), among the call
 `[d0, d1]` the list's. -/
 theorem child_claim_list_any_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
     {eP rg L n : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E} (hn0 : 0 < n) (hn : n < 2 ^ 23) (hL : L < 2 ^ 23)
-    (hl : cells.length = claimCells * n)
+    (hl : cells.length = claimCells * n) (hcan : CellsCanonical cells n)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun j => base * gen ^ j))
     (hR2 : ∀ j < n, RegionL Lin (rg + o j))
     (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) {d0 d1 : E}
@@ -472,8 +474,8 @@ theorem child_claim_list_any_completeAtTB (fs : FnId → ℕ) (cert : FnId → V
     CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_any» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
       (Returns [d0, d1]) (fun rd t => anyHonest n t ∧ t.pops coreProgram rd = idxPops o 0 n) (anyB fs n) :=
-  (child_claim_list_any_completeAtTBQ fs cert hn0 hn hL hl hmem hd (Q := fun _ _ _ => True)
-    (fun _ _ => trivial) fun _ => kidsDTBR_monoV _ _ _ _ (an_kidsDTBR fs cert hn hL hl hmem hR2 hR3 hd)
+  (child_claim_list_any_completeAtTBQ fs cert hn0 hn hL hl hcan hmem hd (Q := fun _ _ _ => True)
+    (fun _ _ => trivial) fun _ => kidsDTBR_monoV _ _ _ _ (an_kidsDTBR fs cert hn hL hl hcan hmem hR2 hR3 hd)
       fun i _ _ _ _ t _ _ _ _ _ _ _ h => getD_map_imp (fun _ hp => ⟨hp, Tree.every_true t⟩) i h).mono le_rfl
     fun _ _ h => h.1
 

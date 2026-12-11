@@ -321,8 +321,8 @@ def keyBlockIns (c0 t : Tm X) (grid state : ℕ → Tm X) (b : ℕ) : List (Tm X
 
 /-- Block `b`'s flags: its parity's layout, its state written whole in the next block's. -/
 def keyFlags (b : ℕ) : KeccakFlags :=
-  if b = 0 then .ofBits { outAll := true, outOdd := true }
-  else .ofBits { odd := b % 2 == 1, outAll := true, outOdd := (b + 1) % 2 == 1 } rfl
+  if b = 0 then .mk { outAll := true, outOdd := true }
+  else .mk { odd := b % 2 == 1, outAll := true, outOdd := (b + 1) % 2 == 1 } rfl
 
 /-- Block `b` of `key_blocks`. -/
 def keyBlock (c0 t : Tm X) (grid state : ℕ → Tm X) (b : ℕ) : Cmd X :=
@@ -337,8 +337,8 @@ theorem keyFlags_facts (b : ℕ) : (keyFlags b).val = false ∧ (keyFlags b).odd
     (keyFlags b).place = none ∧ (keyFlags b).outAll = true ∧ (keyFlags b).outOdd = inLayout (b + 1) := by
   unfold keyFlags inLayout
   by_cases hb : b = 0
-  · subst hb; simp [KeccakFlags.ofBits]
-  · simp [hb, KeccakFlags.ofBits]
+  · subst hb; simp
+  · simp [hb]
 
 /-- A block's evaluated reads, cell `c`. -/
 theorem cells13_keyBlockIns {b : ℕ} (c : Fin 13) :

@@ -328,7 +328,7 @@ def carrylessInputs : List (ℕ × ℕ) :=
 /-- The Keccak reduction's and the layout's constants, in the driver's order. -/
 def keccakConstants : List ℕ :=
   [keccakDepth, keccakSegments, keccakSegmentBits, qkeccakSlotBits, keccakMinStepsLog, keccakBits,
-    keccakLocalBits, keccakLaneBits, kBits, pack, embedBits, productBits, globalColumnCount,
+    keccakLocalBits, kBits, pack, embedBits, productBits, globalColumnCount,
     busBits, Whir.minLogStack, Whir.maxLogStack]
 
 /-! ### Constants and conventions -/
@@ -977,7 +977,7 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
     [0xbee80b8, 0x5d073452, 0x436b037e, 0x18ea27ac]
 
 #guard (keccakConstants) =
-    [12, 2, 1, 6, 9, 1600, 11, 5, 64, 16, 24, 47, 5, 4, 16, 30]
+    [12, 2, 1, 6, 9, 1600, 11, 64, 16, 24, 47, 5, 4, 16, 30]
 
 #guard (ringMapWidth) = 8
 

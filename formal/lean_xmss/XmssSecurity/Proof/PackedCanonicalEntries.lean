@@ -41,6 +41,7 @@ theorem packed_recorded_leaf (p : PublicParameter) (u : Position → Digest) (en
     (k : LeafIndex) : ∃ w, c (canonicalInput (Concrete.replayHash c) p u ends (.leaf k)) = some w := by
   obtain ⟨v,ok⟩ := seen_at p ends root c setup 0 k (by decide) k.isLt
   rw [endpointNode,Concrete.leafHash] at ok
+  rw [canonicalInput, leafInput, LeanXmss.hasherInput_hashDomainAddress, leaf_input]
   exact partial_tweak c p (.leaf k) (Concrete.leafPayload (ends k)) v ok
 
 /-- The cache contains the canonical input at each parent that occurs in the full tree. -/

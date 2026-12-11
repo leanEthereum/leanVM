@@ -68,7 +68,7 @@ supplied digest. A reachable real leaf uses the packed hash of its 72 endpoints.
     let k : LeafIndex := ⟨j % lifetime, Nat.mod_lt _ (by decide)⟩
     let ends ← openings p starts k (fun _ => chainLength-1)
     digestQuery (leafInput p k ends))
-    (fun l j x y => digestQuery (thInput p (hashDomainFields (.node l j)) (nodePayload x y)))
+    (fun l j x y => digestQuery (hasherInput p (hashDomainAddress (.node l j)) (nodePayload x y)))
     (fun l j => pure (missing l j))
 
 /-- The range tree at a leaf position. -/
@@ -91,7 +91,7 @@ theorem setupNode_succ (r : LeafRange) (p : PublicParameter)
     if IsReal r.first r.last (l+1) j then do
       let left ← setupNode r p starts missing l (2*j)
       let right ← setupNode r p starts missing l (2*j+1)
-      digestQuery (thInput p (hashDomainFields (.node (l+1) j)) (nodePayload left right))
+      digestQuery (hasherInput p (hashDomainAddress (.node (l+1) j)) (nodePayload left right))
     else pure (missing (l+1) j) := rfl
 
 /-- Setup returns the supplied surrogate directly when the subtree misses the range. -/

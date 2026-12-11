@@ -57,12 +57,12 @@ def daOpens (root : Digest256) (z : E) (w : LeanVM.Da.MatrixWitness) : Bool :=
 
 /-- Every raw signature of a kind verifies, and every claim of the kind is held as often as it is
 declared, by raw signatures or in the children's lists (the sub-multiset, by counts), each by name. -/
-def held {R W : Type} (children : List Child) (kind : String) (claims : List Claim)
-    (raws : List (R × W)) (verifies : R → W → Bool) (toClaim : R → Claim) (listOf : Child → List Claim) :
+def held {α W : Type} [BEq α] (children : List Child) (kind : String) (claims : List α)
+    (raws : List (α × W)) (verifies : α → W → Bool) (listOf : Child → List α) :
     List (String × Bool) :=
   raws.zipIdx.map (fun ((claim, σ), i) => (s!"{kind} raw signature {i} verifies", verifies claim σ)) ++
     claims.zipIdx.map fun (claim, i) => (s!"{kind} claim {i} held as often as declared",
-      claims.count claim ≤ (raws.map (toClaim ·.1)).count claim +
+      claims.count claim ≤ (raws.map (·.1)).count claim +
         (children.map fun ch => (listOf ch).count claim).sum)
 
 def digestEq (a b : Digest256) : Bool := a.toList == b.toList
@@ -78,10 +78,10 @@ def nodeRel (c : Case) : List (String × Bool) :=
       (s!"child {i}'s proof verifies", verifyDeferred bytecode c.iv (statementDigest c.iv ch.statement)
         ch.freshClaim ch.proof)]) ++
   held w.children "leanXMSS" s.claims.xmss w.xmssSignatures (fun cl σ
-      => LeanXmss.verifyWithKeccak cl.1 cl.2 σ) LeanXmssClaim.toClaim
+      => LeanXmss.verifyWithKeccak cl.1 cl.2 σ)
     (·.statement.claims.xmss) ++
   held w.children "leanSPHINCS" s.claims.sphincs w.sphincsSignatures (fun cl σ
-      => Sphincs.verifyWithKeccak cl.1 cl.2 σ) LeanSphincsClaim.toClaim
+      => Sphincs.verifyWithKeccak cl.1 cl.2 σ)
     (·.statement.claims.sphincs) ++
   (match w.daMatrix with
     | some (cl, m) =>

@@ -60,7 +60,7 @@ private theorem message_cost (p root : PublicParameter) (k : LeafIndex) (m : Mes
   have hz := ordinary p (digestInput r p root m k) (by
     intro a v eq
     have len := congrArg List.length eq
-    simp [chainInput,thInput,hasherInput,addressBytes,littleEndianBytes,bigEndianBytes,digestInput,framedMessage,context] at len)
+    simp [chainInput,hasherInput,hashDomainAddress,address,littleEndianBytes,bigEndian,digestInput,framedMessage,context] at len)
   unfold messageDigestWithHash
   exact ((isWeightBound_query (spec := HashSpec) (chainFee p) _).bind (b := 0)
     (fun _ => isWeightBound_pure _ _ 0)).mono (by rw [hz])
@@ -70,8 +70,8 @@ private theorem tweak_cost (p : PublicParameter) (d : HashDomain) (payload : Has
       (match d with | .chain .. => 1 | _ => 0) := by
   apply ((isWeightBound_query (spec := HashSpec) (chainFee p) _).bind (b := 0)
     fun _ => isWeightBound_pure _ _ 0).mono
-  have free (h : (hashDomainFields d).type ≠ 0) :
-      chainFee p (thInput p (hashDomainFields d) payload) = 0 :=
+  have free (h : (domainWords d).type ≠ 0) :
+      chainFee p (hasherInput p (hashDomainAddress d) payload) = 0 :=
     ordinary p _ fun _ _ => chainInput_ne_other_domain _ _ _ _ _ d payload h
   cases d with
   | chain => exact chainFee_le ..
@@ -152,7 +152,7 @@ theorem packedQueryWeight_le (x : HashInput) : packedQueryWeight x ≤ 2 := by
 /-- A verification spends at most 173 risk units, including the message digest on a rejection. -/
 theorem verify_packed_weight (pk : PublicKeyFields) (m : Message) (s : SignatureFields) :
     QueryCostAtMost (spec := HashSpec) (verifyWithHash pk m s) packedQueryWeight 173 := by
-  have tweak d payload (n : Nat) (h : packedQueryWeight (thInput pk.parameter (hashDomainFields d) payload) ≤ n) :
+  have tweak d payload (n : Nat) (h : packedQueryWeight (hasherInput pk.parameter (hashDomainAddress d) payload) ≤ n) :
       QueryCostAtMost (spec := HashSpec) (tweakableHashWithHash pk.parameter d payload) packedQueryWeight n :=
     ((isWeightBound_query (spec := HashSpec) packedQueryWeight _).bind (b := 0)
         fun _ => isWeightBound_pure _ _ 0).mono h
@@ -164,11 +164,11 @@ theorem verify_packed_weight (pk : PublicKeyFields) (m : Message) (s : Signature
     unfold leafHashWithHash
     apply tweak
     unfold packedQueryWeight
-    rw [Common.XmssCost.thInput_length, digestsPayload_length]
+    rw [Common.XmssCost.hashDomainInput_length, digestsPayload_length]
     decide
   · intro l j left right
     apply tweak
-    simp [packedQueryWeight, Common.XmssCost.thInput_length, nodePayload, littleEndianBytes]
+    simp [packedQueryWeight, Common.XmssCost.hashDomainInput_length, nodePayload, littleEndianBytes]
 
 end LeanXmss.Verification
 end

@@ -34,7 +34,7 @@ abbrev NodeTable := Nat → Nat → Digest
 
 /-- The addressed parent input formed from its two reference children. -/
 @[expose] def canonical (p : PublicParameter) (nodes : NodeTable) (l j : Nat) : HashInput :=
-  thInput p (hashDomainFields (.node (l+1) j)) (nodePayload (nodes l (2*j)) (nodes l (2*j+1)))
+  hasherInput p (hashDomainAddress (.node (l+1) j)) (nodePayload (nodes l (2*j)) (nodes l (2*j+1)))
 
 /-- The leaf and parent inputs at which a different path can meet the reference tree. -/
 @[expose] def eligible (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
@@ -98,7 +98,7 @@ theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes :
         by_contra ne
         exact miss x (pathRead l lt) ⟨.node ⟨l,lt⟩ j,loc,Or.inr ne,agree⟩
       have children := List.append_cancel_left (show
-          (littleEndianBytes 18 p ++ addressBytes (hashDomainFields (.node (l+1) j.val))) ++
+          (littleEndianBytes 18 p ++ hashDomainAddress (.node (l+1) j.val)) ++
             (if k.val.testBit l then nodePayload (path l) (value l)
              else nodePayload (value l) (path l)) =
           _ ++ nodePayload (nodes l (2*j.val)) (nodes l (2*j.val+1)) from same)

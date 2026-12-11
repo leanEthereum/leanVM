@@ -16,6 +16,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.CoreData
 public import Statement.LeanVmGuest
+public import LeanVM.Guest.ClaimCells
 public import LeanVM.Guest.B1.Main.FramesP
 public import LeanVM.Guest.B1.Main.Frames
 public import LeanVM.Guest.B1.VerifySub.Interface
@@ -46,8 +47,8 @@ callees are the deterministic functions whose `…_Spec`s are stated in `Digest/
 **The decoders** read `main`'s valuation and the memory:
 * `decIv σ`: the IV `fiat_shamir_iv`;
 * `decStmt σ rd`: the claims of the declared prefixes of the leanXMSS and leanSPHINCS tables, a
-  slot's five cells its claim (`claimAt`), the DA digest at the slot `da_pick` of `da_digests`,
-  the deferred claim at `defer_stmt`;
+  slot's five cells (`claimAt`) read as a key and a message (`xmssAt`, `sphincsAt`), the DA digest
+  at the slot `da_pick` of `da_digests`, the deferred claim at `defer_stmt`;
 * the children (child `c`'s statement read off the coverage table: its claims are the slots whose
   marks lie in its segment from its base `written[c]`, by slot for a gap-walked list, else by
   mark, `kidStmt`; its fresh claim at `child_fresh · g^(24c)`; its proof `wV` at its
@@ -161,9 +162,18 @@ def SubSoundW (bytecode : List K) (piOf : Reader → Val → FrameMap → Proof)
 `da_digests`, `child_pi`, `child_fresh`, `child_carried`, `written`, `defer_stmt`; the direct DA
 check's words `root_0`, `root_1`, `z`; `da_pick`; the window tables `s61.e.s0#1`. -/
 
-/-- The claim of slot `s` of the table at `p`: its five cells from `p · g^(5s)`. -/
+/-- The five cells of slot `s` of the table at `p`, from `p · g^(5s)`. -/
 noncomputable def claimAt (rd : Reader) (p : E) (s : ℕ) : Claim :=
   Vector.ofFn fun i ↦ cellAt rd p (5 * s + i)
+
+/-- The leanXMSS claim of slot `s` of the table at `p`: its five cells read as a key and a
+message. -/
+noncomputable def xmssAt (rd : Reader) (p : E) (s : ℕ) : LeanXmssClaim :=
+  LeanXmssClaim.ofClaim (claimAt rd p s)
+
+/-- The leanSPHINCS claim of slot `s` of the table at `p`. -/
+noncomputable def sphincsAt (rd : Reader) (p : E) (s : ℕ) : LeanSphincsClaim :=
+  LeanSphincsClaim.ofClaim (claimAt rd p s)
 
 /-- The mark in coverage slot `s`, as a log. -/
 noncomputable def markOf (rd : Reader) (σ : Val) (s : ℕ) : ℕ := gLog (cellAt rd (σ (.n (val% «main» "cover"))) s)
@@ -209,8 +219,8 @@ noncomputable def kidStmt (rd : Reader) (σ : Val) (c : ℕ) : NodeStatement :=
   let a := countOf rd σ c
   let b := countOf rd σ (c + 1)
   let nx := segCount rd σ 0 (lxSlots σ) a b
-  ⟨⟨(kidSlots rd σ 0 (lxSlots σ) a b).map (claimAt rd (σ (.n (val% «main» "lx_table")))),
-    (kidSlots rd σ (lxSlots σ) (lsSlots σ) (a + nx) b).map (claimAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
+  ⟨⟨(kidSlots rd σ 0 (lxSlots σ) a b).map (xmssAt rd (σ (.n (val% «main» "lx_table")))),
+    (kidSlots rd σ (lxSlots σ) (lsSlots σ) (a + nx) b).map (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
     daDigestAt rd σ c⟩,
    deferOfCells (readCells rd (σ (.n (val% «main» "child_carried")) * gen ^ (24 * c)) 24)⟩
 
@@ -231,8 +241,8 @@ def decIv (σ : Val) : Digest256 := digestOfCells (σ (.n (val% «main» "fiat_s
 /-- **The statement**: the declared claims at the leanXMSS and leanSPHINCS tables, the DA digest
 at the slot `da_pick` of `da_digests`, the deferred claim at `defer_stmt`. -/
 noncomputable def decStmt (σ : Val) (rd : Reader) : NodeStatement :=
-  ⟨⟨(List.range (gLog (σ (.n (val% «main» "meta[0]"))))).map (claimAt rd (σ (.n (val% «main» "lx_table")))),
-    (List.range (gLog (σ (.n (val% «main» "meta[3]"))))).map (claimAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
+  ⟨⟨(List.range (gLog (σ (.n (val% «main» "meta[0]"))))).map (xmssAt rd (σ (.n (val% «main» "lx_table")))),
+    (List.range (gLog (σ (.n (val% «main» "meta[3]"))))).map (sphincsAt rd (σ (.n (val% «main» "lean_sphincs_table")))),
     daDigestAt rd σ (gLog (σ (.n (val% «main» "da_pick"))))⟩,
    deferOfCells (readCells rd (σ (.n (val% «main» "defer_stmt"))) 24)⟩
 

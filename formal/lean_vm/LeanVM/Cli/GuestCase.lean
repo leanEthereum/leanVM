@@ -91,7 +91,7 @@ def statementR : R NodeStatement := do
   let sphincs ← many (claimR sphincsPublicKey?)
   expect "da"
   let da ← digestR
-  return ⟨⟨xmss.map LeanXmssClaim.toClaim, sphincs.map LeanSphincsClaim.toClaim, da⟩, ← deferR⟩
+  return ⟨⟨xmss, sphincs, da⟩, ← deferR⟩
 
 def childR : R Child := do
   expect "child"
@@ -116,7 +116,7 @@ def sphincsSigR : R (List UInt8) := do
   let fors ← (List.range Sphincs.forsTreeCount).mapM fun _ => do
     return (← bytesR) ++ (← many bytesR).flatten
   let layers ← Sphincs.layerHeights.mapM fun _ => do
-    return Sphincs.bigEndian 4 (← nat) ++ (← many bytesR).flatten ++ (← many bytesR).flatten
+    return HashSig.bigEndian 4 (← nat) ++ (← many bytesR).flatten ++ (← many bytesR).flatten
   return randomizer ++ fors.flatten ++ layers.flatten
 
 /-- `fields.toSignature`, its bytes computed once. -/

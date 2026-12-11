@@ -97,7 +97,7 @@ def shFors (ch z : ℕ) : List UInt8 :=
 /-- The FORS trees' roots and the FORS key. -/
 def shRoots : List UInt8 := (List.range Sphincs.forsTreeCount).flatMap fun ch => shFors pk m σ ch 10
 def shForsKey : List UInt8 :=
-  kHash (shP pk ++ Sphincs.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ) ++
+  kHash (shP pk ++ HashSig.address 0 (shTree pk m σ) Sphincs.AddressType.forsRoots (shLeaf pk m σ) ++
     shRoots pk m σ)
 
 /-! ## The hypertree -/
@@ -144,10 +144,10 @@ def shHint (i : ℕ) : E := (Prover.spClaimHint (shCells pk m)).getD i 0
 
 /-- The input of `canonical_claim`'s rows V1 and Q1, and of the check row A, at the honest hint. -/
 noncomputable def shCanonIn : KeccakState :=
-  (keccakInput (.ofBits { val := true, outAll := true }) (cellsOf (canonV1 (shHint pk m)))).getD
+  (keccakInput (.mk { val := true, outAll := true }) (cellsOf (canonV1 (shHint pk m)))).getD
     (Vector.replicate 25 0)
 noncomputable def shCanonAIn : KeccakState :=
-  (keccakInput (.ofBits { val := true }) (cellsOf (spCanonA (shHint pk m)))).getD (Vector.replicate 25 0)
+  (keccakInput (.mk { val := true }) (cellsOf (spCanonA (shHint pk m)))).getD (Vector.replicate 25 0)
 
 /-- `canonical_claim`'s state cell `j < 13`, Keccak-f of its rows' input, and the check row A's output
 cell, at `13`. -/
@@ -303,7 +303,7 @@ theorem sph_tcell_path {l : ℕ} (hl : l < 3) :
   have hi := shIndex_lt (pk := pk) (m := m) (σ := σ)
   obtain ⟨hep, hep1⟩ := sp_ep_bytes (sph_cs (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ)) hl
   have hkl : ∀ tree : ℕ, K.toBytes ((Prover.treeWord tree).limb 0 + K.ofBits spTreeType) =
-      Sphincs.bigEndian 3 tree ++ Sphincs.bigEndian 1 Sphincs.AddressType.tree ++ Sphincs.bigEndian 4 0 := by
+      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 Sphincs.AddressType.tree ++ HashSig.bigEndian 4 0 := by
     intro tree
     have e := keyLane_bytes tree (t := 2) (by norm_num) 0
     rwa [show Prover.indexWord 0 = 0 by simp [indexWord_eq, word_zero], add_zero] at e
@@ -364,7 +364,7 @@ theorem sph_root_grid {k : ℕ} (hk : k < 19) :
   unfold spRoot
   by_cases h0 : k = 0
   · subst h0
-    rw [ite_eq_left rfl, honestGrid_zero]
+    rw [ite_eq_left rfl, honestGrid_zero (by rw [hl]; norm_num)]
     show yW * (Prover.keyGrid (shRoots pk m σ)).2.getD 0 0 = _
     simp only [Prover.keyGrid, List.getD_cons_zero]
     rw [y_mul_ofK]
@@ -373,7 +373,7 @@ theorem sph_root_grid {k : ℕ} (hk : k < 19) :
     by_cases h18 : k = spRootCells - 1
     · rw [ite_eq_left h18, h19] at *
       subst h18
-      rw [honestGrid_edge (by rw [hl]) (by rw [hl]; decide)]
+      rw [honestGrid_edge (by rw [hl]) (by rw [hl]; decide) (by norm_num)]
       show (Prover.keyGrid (shRoots pk m σ)).2.getD 1 0 + word 0 1 = _
       have hx : IsInK ((Prover.keyGrid (shRoots pk m σ)).2.getD 1 0) := by
         simp only [Prover.keyGrid, hl, show (8 + 18 * 16) % 16 = 8 from rfl, ↓reduceIte, List.getD_cons_succ,

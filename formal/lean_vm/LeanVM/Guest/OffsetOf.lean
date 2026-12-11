@@ -9,7 +9,8 @@ public meta import Lean.Compiler.NoncomputableAttr
 `offset_blocks b₁ … bₙ` reads each block `LeanVM.Guest.Data.bᵢ : List LeanIsaInstruction` of the
 statement (`Statement/Data/`, imported with `import all`) and adds `bᵢ : List OffsetInstruction` in
 the current namespace: `.xor (a i) (a j) (a l)` becomes `.xor i j l`, `.setConstant (a o) (k k0 k1)`
-becomes `.set o k0 k1`, a `KECCAK`'s and a `RANGE`'s vector literals `#v[a i, …]` their offsets,
+becomes `.set o k0 k1`, a `KECCAK`'s `quad (a m₀) … (a m₃)` and `pair (a x₀) (a x₁)` and a
+`RANGE`'s vector literal `#v[a i, …]` their offsets,
 and so on, with the statement's own argument terms, so that
 `toLeanIsaInstruction` maps the new block back to the statement's up to unfolding `Data.a` and
 `Data.k`, which the kernel checks (`LeanVM.Guest.blocks_eq`) without evaluating a power of `g`.
@@ -31,6 +32,12 @@ def argsOf (f : Name) (n : Nat) (e : Expr) : Except String (Array Expr) := do
 
 /-- `i` of an operand `a i`. -/
 def operand (e : Expr) : Except String Expr := return (← argsOf `LeanVM.Guest.Data.a 1 e)[0]!
+
+/-- The `n` operands of `f (a i₁) … (a iₙ)`, `f` the statement's `quad` or `pair`. -/
+def appOperands (f : Name) (n : Nat) (e : Expr) : Except String (Array Expr) := do
+  let e := e.consumeMData
+  unless e.isAppOfArity f (n + 1) do throw s!"not {n} operands under {f}: {e}"
+  e.getAppArgs[1:n + 1].toArray.mapM operand
 
 /-- The elements of a list literal. -/
 partial def listElems (e : Expr) : Except String (Array Expr) := do
@@ -68,8 +75,9 @@ def toOffset (e : Expr) : Except String Expr := do
     return off `deref ((← xs[0:3].toArray.mapM operand).push xs[3]!)
   if n == isa ++ `keccak then
     let xs ← argsOf n 7 e
-    return off `keccak ((← vectorOperands xs[0]!) ++ (← xs[1:5].toArray.mapM operand) ++
-      (← vectorOperands xs[5]!) ++ #[xs[6]!])
+    return off `keccak ((← appOperands `LeanVM.Semantics.quad 4 xs[0]!) ++
+      (← xs[1:5].toArray.mapM operand) ++ (← appOperands `LeanVM.Semantics.pair 2 xs[5]!) ++
+      #[xs[6]!])
   if n == isa ++ `range then
     return off `range (← vectorOperands (← argsOf n 1 e)[0]!)
   throw s!"not an instruction of the guest's code: {e}"

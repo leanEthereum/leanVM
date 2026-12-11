@@ -76,12 +76,12 @@ theorem kstep_eq_kHash {pre x : List UInt8} (h : (pre ++ x).length < 136) :
   rw [kstep, kHash, keccak256_one _ h, outputValue_eq_take]
 
 /-- **leanXMSS's `Th` is a step** over the prefix `P ‖ A`. -/
-theorem kstep_th {pre : List UInt8} (P : HashSig.PublicParameter) (A : LeanXmss.AddressFields)
-    (x : List UInt8) (hpre : pre = HashSig.littleEndianBytes 18 P ++ LeanXmss.addressBytes A)
+theorem kstep_th {pre : List UInt8} (P : HashSig.PublicParameter) (A : List UInt8)
+    (x : List UInt8) (hpre : pre = HashSig.littleEndianBytes 18 P ++ A)
     (h : (pre ++ x).length < 136) :
     kstep pre x = HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A x)) := by
-  rw [le18_th _ _ _ (by rw [LeanXmss.thInput, HashSig.hasherInput, ← hpre]; exact h)]
-  rw [LeanXmss.thInput, HashSig.hasherInput, ← hpre]
+  rw [le18_th _ _ _ (by rw [HashSig.hasherInput, ← hpre]; exact h)]
+  rw [HashSig.hasherInput, ← hpre]
   rfl
 
 /-- **leanSPHINCS's tweakable hash is a step** over the prefix `P ‖ address`. -/

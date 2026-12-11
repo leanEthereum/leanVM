@@ -1,6 +1,8 @@
 module
 
 public import XmssSecurity.Proof.VerifierWitness
+public import XmssSecurity.Proof.Bridge.Verify
+import Common.XmssCost
 import Common.Codec
 import XmssSecurity.SigningFailure.Window
 
@@ -17,54 +19,36 @@ public section
 namespace LeanXmss.VerifierWitness
 open OracleSpec OracleComp HashSig HashSig.OverPermutation Verification
 
-/-- Equal fixed-width big-endian encodings represent equal words. -/
-theorem bigEndianBytes_injective (byteCount : Nat) : Function.Injective (bigEndianBytes byteCount) := by
-  intro left right heq
-  have hbytes :
-      (fun index : Fin byteCount =>
-          UInt8.ofBitVec (left.extractLsb' (8 * (byteCount - 1 - index.val)) 8)) =
-        (fun index : Fin byteCount =>
-          UInt8.ofBitVec (right.extractLsb' (8 * (byteCount - 1 - index.val)) 8)) :=
-    List.ofFn_injective heq
-  apply BitVec.eq_of_getLsbD_eq
-  intro bit hbit
-  let byte : Fin byteCount := ⟨byteCount - 1 - bit / 8, by omega⟩
-  have hbyte := congrFun hbytes byte
-  have hbyteBits := congrArg UInt8.toBitVec hbyte
-  have hlocal := congrArg (fun value => value.getLsbD (bit % 8)) hbyteBits
-  have hmod : bit % 8 < 8 := Nat.mod_lt bit (by omega)
-  have hposition : 8 * (byteCount - 1 - (byteCount - 1 - bit / 8)) + bit % 8 = bit := by
-    omega
-  simpa [byte, BitVec.getLsbD_extractLsb', hmod, hposition] using hlocal
+/-- Fixed-width words at the nonconstant positions of a verification address. -/
+@[expose] def domainWords : HashDomain → XmssSecurity.TweakFields
+  | .chain k i s => XmssSecurity.tweakFields 0 k i s
+  | .leaf k => XmssSecurity.tweakFields 1 k 0 0
+  | .node l j => XmssSecurity.tweakFields 2 0 l j
 
-theorem addressBytes_inj {t1 t2 : AddressFields} (h : addressBytes t1 = addressBytes t2) :
-    t1 = t2 := by
-  obtain ⟨type1, keyPair1, word21, word31⟩ := t1
-  obtain ⟨type2, keyPair2, word22, word32⟩ := t2
-  simp only [addressBytes, List.append_assoc] at h
-  obtain ⟨_, h⟩ := List.append_inj h (by simp [bigEndianBytes])
-  obtain ⟨_, h⟩ := List.append_inj h (by simp [bigEndianBytes])
-  obtain ⟨htype, h⟩ := List.append_inj h (by simp [bigEndianBytes])
-  obtain ⟨hkeyPair, h⟩ := List.append_inj h (by simp [bigEndianBytes])
-  obtain ⟨hword2, hword3⟩ := List.append_inj h (by simp [bigEndianBytes])
-  simp only [bigEndianBytes_injective 1 htype, bigEndianBytes_injective 4 hkeyPair, bigEndianBytes_injective 4 hword2,
-    bigEndianBytes_injective 4 hword3]
+private theorem address_eq_words (d : HashDomain) :
+    hashDomainAddress d = XmssSecurity.fieldBytes (domainWords d) := by
+  cases d <;> apply XmssSecurity.Bridge.address_eq_fieldBytes
+
+/-- Equal serialized verification addresses agree at every fixed-width word. -/
+theorem domainWords_eq_of_address_eq {d e : HashDomain} (h : hashDomainAddress d = hashDomainAddress e) :
+    domainWords d = domainWords e :=
+  XmssSecurity.fieldBytes_injective ((address_eq_words d).symm.trans (h.trans (address_eq_words e)))
 
 /-- A physical chain query identifies its key, chain, step and predecessor. -/
 theorem chainInput_inj (p : PublicParameter) {k l : LeafIndex} {i j : ChainIndex}
     {s t : ChainStep} {v w : Digest} (eq : chainInput p k i s v = chainInput p l j t w) :
     k = l ∧ i = j ∧ s = t ∧ v = w := by
-  simp only [chainInput, thInput, hasherInput, List.append_assoc, List.append_cancel_left_eq] at eq
-  have ⟨addr, payload⟩ := List.append_inj eq (by simp [addressBytes, bigEndianBytes])
-  have h := addressBytes_inj addr
+  simp only [chainInput, hasherInput, List.append_assoc, List.append_cancel_left_eq] at eq
+  have ⟨addr, payload⟩ := List.append_inj eq (by simp [Common.XmssCost.hashDomainAddress_length])
+  have h := domainWords_eq_of_address_eq addr
   have field {n : Nat} (bound : n ≤ 2^32) (a b : Fin n)
       (eq : BitVec.ofNat 32 a.val = BitVec.ofNat 32 b.val) : a = b := by
     apply Fin.ext
     simpa only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (lt_of_lt_of_le a.isLt bound),
       Nat.mod_eq_of_lt (lt_of_lt_of_le b.isLt bound)] using congrArg BitVec.toNat eq
-  exact ⟨field (by decide) k l (congrArg AddressFields.keyPair h),
-    field (by decide) i j (congrArg AddressFields.word2 h),
-    field (by decide) s t (congrArg AddressFields.word3 h),
+  exact ⟨field (by decide) k l (congrArg XmssSecurity.TweakFields.keyPair h),
+    field (by decide) i j (congrArg XmssSecurity.TweakFields.word2 h),
+    field (by decide) s t (congrArg XmssSecurity.TweakFields.word3 h),
     (ofLittleEndianBytes_littleEndianBytes_digest v).symm.trans
       ((congrArg (ofLittleEndianBytes 18) payload).trans (ofLittleEndianBytes_littleEndianBytes_digest w))⟩
 
@@ -84,7 +68,7 @@ private theorem step_cold (p : PublicParameter) (k : LeafIndex) (i : ChainIndex)
     (simulateQ randomOracle (tweakableHashWithHash p (.chain k i s) (littleEndianBytes 18 v))).run c =
       (fun w ↦ (low w,c.cacheQuery (chainInput p k i s v) w)) <$> ($ᵗ HashOutput) := by
   unfold tweakableHashWithHash thWithHash oracleHashWithHash
-  change c (thInput p (hashDomainFields (.chain k i s)) (littleEndianBytes 18 v)) = none at hc
+  change c (hasherInput p (hashDomainAddress (.chain k i s)) (littleEndianBytes 18 v)) = none at hc
   rw [simulateQ_bind, StateT.run_bind, simulateQ_HasQuery_query, randomOracle.run_eq, hc]
   simp only [simulateQ_pure, StateT.run_pure, bind_pure_comp]
   rfl

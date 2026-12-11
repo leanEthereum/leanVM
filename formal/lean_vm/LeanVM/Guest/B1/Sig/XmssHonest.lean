@@ -123,14 +123,14 @@ noncomputable def xhHint (i : ℕ) : E :=
 
 /-- The state `canonical_claim`'s rows `V1` and `Q1` read. -/
 noncomputable def xhCanonIn : KeccakState :=
-  (keccakInput (.ofBits { val := true, outAll := true }) (cellsOf (canonV1 (xhHint pk m)))).getD
+  (keccakInput (.mk { val := true, outAll := true }) (cellsOf (canonV1 (xhHint pk m)))).getD
     (Vector.replicate 25 0)
 
 /-- The states the value reads `A` and `B` read. -/
 noncomputable def xhCanonA : KeccakState :=
-  (keccakInput (.ofBits { val := true }) (cellsOf (lxCanonA (xhHint pk m)))).getD (Vector.replicate 25 0)
+  (keccakInput (.mk { val := true }) (cellsOf (lxCanonA (xhHint pk m)))).getD (Vector.replicate 25 0)
 noncomputable def xhCanonB : KeccakState :=
-  (keccakInput (.ofBits { val := true }) (cellsOf (lxCanonB (xhHint pk m)))).getD (Vector.replicate 25 0)
+  (keccakInput (.mk { val := true }) (cellsOf (lxCanonB (xhHint pk m)))).getD (Vector.replicate 25 0)
 
 /-- The one-time key's input cells: `EP0`, its T cell, its grid. -/
 noncomputable def xhKeyP : List E :=
@@ -160,12 +160,12 @@ noncomputable def xHonest (rd : Reader) (bb p : E) (pk : LeanXmss.PublicKeyField
   | .grp g => gen ^ xhByte pk m sig g
   | .rc g j => rangeW rd (xhByte pk m sig g) j
   | .cv i v u => if v = xhByte pk m sig (i / 4) then
-      (Prover.valueCells (xhChainAt pk m sig i (u / 2))).getD (u % 2) 0 else 0
+      (valueCells (xhChainAt pk m sig i (u / 2))).getD (u % 2) 0 else 0
   | .prod g => gen ^ ∑ j ∈ Finset.range (g + 1), digitSum4 (xhByte pk m sig j)
   | .encd g => xhEnc pk m sig g
   | .state j => keyStates (xhKeyP pk m sig) j
-  | .cur k => (Prover.valueCells (xhNode pk m sig (k / 2))).getD (k % 2) 0
-  | .sib k => (Prover.valueCells (xhSib sig (k / 2))).getD (k % 2) 0
+  | .cur k => (valueCells (xhNode pk m sig (k / 2))).getD (k % 2) 0
+  | .sib k => (valueCells (xhSib sig (k / 2))).getD (k % 2) 0
   | .q k => (Prover.lxQ sig.leafIndex.val).getD k 0
   | _ => 0
 
@@ -511,7 +511,7 @@ nodes' rows and, for the root, the claim's cells holding the key's root. -/
 theorem xh_node
     (hpre : ∀ z j, z < 256 → j < 2 ^ 32 →
       thPre (xHonest rd bb p pk m sig (.c 0)) (xTt.eval (xHonest rd bb p pk m sig)) (word (z * 2 ^ 24 + be32 j) 0) =
-        HashSig.littleEndianBytes 18 pk.parameter ++ LeanXmss.addressBytes (LeanXmss.addressFields 2 0 z j))
+        HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.address 0 0 2 0 z j)
     (hroot : placedBytes 2 (xHonest rd bb p pk m sig (.c 3)) (xHonest rd bb p pk m sig (.c 4)) =
       HashSig.littleEndianBytes 18 pk.root)
     (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true)
@@ -543,12 +543,12 @@ theorem xh_node
       (xTt.eval (xHonest rd bb p pk m sig)) ((xNodeAddr w (xhWin sig w) s).eval (xHonest rd bb p pk m sig)) ++ x).length < 136 := by
     intro x hx
     rw [hpz]
-    simp [hx, HashSig.littleEndianBytes, LeanXmss.addressBytes, HashSig.bigEndianBytes]
+    simp [hx, HashSig.littleEndianBytes, HashSig.address, HashSig.bigEndian]
   have hval : ∀ (x : List UInt8), x.length = 36 →
       kstep (thPre (xHonest rd bb p pk m sig (.c 0)) (xTt.eval (xHonest rd bb p pk m sig))
         ((xNodeAddr w (xhWin sig w) s).eval (xHonest rd bb p pk m sig))) x =
       HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 pk.parameter
-        (LeanXmss.addressFields 2 0 z (sig.leafIndex.val / 2 ^ z)) x)) :=
+        (HashSig.address 0 0 2 0 z (sig.leafIndex.val / 2 ^ z)) x)) :=
     fun x hx => kstep_th _ _ x hpz (hlen x hx)
   have hl36 : (HashSig.littleEndianBytes 18 (xhNode pk m sig (z - 1)) ++
       HashSig.littleEndianBytes 18 (xhSib sig (z - 1))).length = 36 := by simp [HashSig.littleEndianBytes]
@@ -562,7 +562,7 @@ theorem xh_node
   -- the node's value, its children in either order
   have hnz : ∀ (bit : Bool), sig.leafIndex.val.testBit (z - 1) = bit →
       HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 pk.parameter
-        (LeanXmss.addressFields 2 0 z (sig.leafIndex.val / 2 ^ z))
+        (HashSig.address 0 0 2 0 z (sig.leafIndex.val / 2 ^ z))
         (if bit then HashSig.littleEndianBytes 18 (xhSib sig (z - 1)) ++
             HashSig.littleEndianBytes 18 (xhNode pk m sig (z - 1))
           else HashSig.littleEndianBytes 18 (xhNode pk m sig (z - 1)) ++
@@ -651,7 +651,7 @@ theorem xh_chain
     (hpre : ∀ i j, i < 256 → j < 256 →
       thPre (xHonest rd bb p pk m sig (.c 0)) (xTc.eval (xHonest rd bb p pk m sig)) (word (chainAddr i j) 0) =
         HashSig.littleEndianBytes 18 pk.parameter ++
-          LeanXmss.addressBytes (LeanXmss.addressFields 0 sig.leafIndex.val i j))
+          HashSig.address 0 0 0 sig.leafIndex.val i j)
     (hgrid : ∀ i (h : i < LeanXmss.chainCount), gridAt xGrid (xHonest rd bb p pk m sig) i =
       HashSig.littleEndianBytes 18 (xmssTip pk.parameter sig (xhD pk m sig) ⟨i, h⟩))
     {i : ℕ} (hi : i < LeanXmss.chainCount) :
@@ -661,13 +661,13 @@ theorem xh_chain
   have hlen : (chainPre ((Tm.v (XName.c 0)).eval (xHonest rd bb p pk m sig)) (xTc.eval (xHonest rd bb p pk m sig)) i
       (xhDigit pk m sig i + k) ++ HashSig.littleEndianBytes 18 (xhChainAt pk m sig i k)).length < 136 := by
     rw [chainPre, Tm.eval, hpre i _ (by show i < 256; have : i < 72 := hi; omega) (by omega)]
-    simp [HashSig.littleEndianBytes, LeanXmss.addressBytes, HashSig.bigEndianBytes]
+    simp [HashSig.littleEndianBytes, HashSig.address, HashSig.bigEndian]
   simp only [slotAt, Tm.eval]
   simp only [Tm.eval] at hlen
   rw [(xh_cvSlot k).1, chainPre, kstep_th pk.parameter _ _
     (hpre i _ (by show i < 256; have : i < 72 := hi; omega) (by omega)) (by simpa [chainPre] using hlen)]
   have hstep : HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 pk.parameter
-      (LeanXmss.addressFields 0 sig.leafIndex.val i (xhDigit pk m sig i + k))
+      (HashSig.address 0 0 0 sig.leafIndex.val i (xhDigit pk m sig i + k))
       (HashSig.littleEndianBytes 18 (xhChainAt pk m sig i k)))) =
       HashSig.littleEndianBytes 18 (xhChainAt pk m sig i (k + 1)) := by
     simp only [xhChainAt, hi, ↓reduceDIte]
@@ -724,13 +724,13 @@ theorem xh_grid {k : ℕ} (hk : k < 83) :
   by_cases h0 : k = 0
   · subst h0
     simp only [↓reduceIte, Tm.eval, wordN_yTower]
-    rw [honestGrid_zero, ← hg, hK 0, ofK_eq_ofLimbs, mul_comm, ofLimbs_mul_y]
+    rw [honestGrid_zero (by rw [hl]; norm_num), ← hg, hK 0, ofK_eq_ofLimbs, mul_comm, ofLimbs_mul_y]
     simp only [mul_zero, add_zero]
     rfl
   by_cases h81 : k = 81
   · subst h81
     simp only [show (81 : ℕ) ≠ 0 by decide, ↓reduceIte, Tm.eval, wordN_yTower]
-    rw [honestGrid_edge (by rw [hl]) (by rw [hl]; norm_num [rate]), ← hg, hK 1, ofK_eq_ofLimbs, y_eq,
+    rw [honestGrid_edge (by rw [hl]) (by rw [hl]; norm_num [rate]) (by norm_num), ← hg, hK 1, ofK_eq_ofLimbs, y_eq,
       show ∀ a b c d : K, E.ofLimbs a b + E.ofLimbs c d = E.ofLimbs (a + c) (b + d) from fun _ _ _ _ => rfl,
       add_zero, zero_add, K.ofBits_one]
     rfl
@@ -766,11 +766,11 @@ theorem xh_key
     (hpre : ∀ a : E, a.limb 0 = 0 →
       thPre (xHonest rd bb p pk m sig (.c 0)) (xTpk.eval (xHonest rd bb p pk m sig)) a =
         HashSig.littleEndianBytes 18 pk.parameter ++
-          LeanXmss.addressBytes (LeanXmss.addressFields 1 sig.leafIndex.val 0 0)) :
+          HashSig.address 0 0 1 sig.leafIndex.val 0 0) :
     Cmd.SatList rd (xHonest rd bb p pk m sig)
       (keyBlocks (.v (.c 0)) xTpk xGrid (fun j => .v (.state j)) 9 ++
         [.keccak (keyBlockIns (.v (.c 0)) xTpk xGrid (fun j => .v (.state j)) 9) [.v (.cur 0), .v (.cur 1)]
-          (.ofBits { odd := true, outTwo := true, place := some 0 })]) := by
+          (.mk { odd := true, outTwo := true, place := some 0 })]) := by
   set ρ := xHonest rd bb p pk m sig with hρ
   set st : ℕ → E := fun k => (xGrid k).eval ρ with hst
   have hG : ∀ k < 17 * 9 / 2 + 7, (xmssKeyCells st).getD k 0 = (xGrid k).eval ρ :=
@@ -782,11 +782,11 @@ theorem xh_key
   -- the cells' bytes are the leaf's padded input
   have h0 : (st 0).limb 0 = 0 := by
     simp only [hst]
-    rw [xh_grid (by norm_num), honestGrid_zero]
+    rw [xh_grid (by norm_num), honestGrid_zero (by rw [hlen]; norm_num)]
     rfl
   have h81 : (st 81).limb 1 = K.ofBits 1 := by
     simp only [hst]
-    rw [xh_grid (by norm_num), honestGrid_edge (by rw [hlen]) (by rw [hlen]; norm_num [rate])]
+    rw [xh_grid (by norm_num), honestGrid_edge (by rw [hlen]) (by rw [hlen]; norm_num [rate]) (by norm_num)]
     rfl
   have h82 : st 82 = word 0 (2 ^ 63) := by
     simp only [hst]
@@ -799,12 +799,12 @@ theorem xh_key
     rw [xh_grid (by omega), xh_grid (by omega)]
   have hin := xmssKey_input ((Tm.v (XName.c 0)).eval ρ) (xTpk.eval ρ) h81 h82
   rw [hvals, show (Tm.v (XName.c 0)).eval ρ = ρ (.c 0) from rfl, hpre _ h0] at hin
-  have hkey := keyHash (B := 10) hin (by simp [hlen, HashSig.littleEndianBytes, LeanXmss.addressBytes,
-    HashSig.bigEndianBytes, rate])
+  have hkey := keyHash (B := 10) hin (by simp [hlen, HashSig.littleEndianBytes, HashSig.address,
+    HashSig.bigEndian, rate])
   -- the leaf
   have hleaf : HashSig.littleEndianBytes 18 (xhNode pk m sig 0) = kHash
       (HashSig.littleEndianBytes 18 pk.parameter ++
-        LeanXmss.addressBytes (LeanXmss.addressFields 1 sig.leafIndex.val 0 0) ++ xhValues pk m sig) := by
+        HashSig.address 0 0 1 sig.leafIndex.val 0 0 ++ xhValues pk m sig) := by
     rw [kHash, ← le18_keccakHash]
     have e : xhValues pk m sig = HashSig.digestsPayload (xmssTip pk.parameter sig (xhD pk m sig)) := by
       rw [xhValues, HashSig.digestsPayload, List.ofFn_eq_map]
@@ -821,7 +821,7 @@ theorem xh_key
     rw [hP]
     rfl
   obtain ⟨hb, hl⟩ := keyRows_holds (rd := rd) (n := 9)
-    (fl := .ofBits { odd := true, outTwo := true, place := some 0 })
+    (fl := .mk { odd := true, outTwo := true, place := some 0 })
     (insL := (keyBlockIns (.v (.c 0)) xTpk xGrid (fun j => .v (.state j)) 9).map (Tm.eval ρ))
     (by norm_num) hG hstates (by rfl) (by rfl) (by rfl) (by
       have h := keyIns_keyBlock (ρ := ρ) (c0 := .v (.c 0)) (t := xTpk) (grid := xGrid)
@@ -847,7 +847,7 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
     (hc7 : c7 = lanePair (xBlock pk M) 7)
     (hp : placedBytes 0 o0 o1 = HashSig.littleEndianBytes 18
       (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter pk.root k M R))) :
-    KeccakHolds (.ofBits { outTwo := true, place := some 0 })
+    KeccakHolds (.mk { outTwo := true, place := some 0 })
       ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F, c5, c6, c7 + word (2 ^ 56 * B2 + 2 ^ 48 * B3) (2 ^ 8 * B0 + B1),
         word (2 ^ 63) 0] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [o0, o1] := by
   have hlb := cellBytes_leafBytes hB0 hB1 hB2 hB3
@@ -868,7 +868,7 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
       · rw [hc6]; exact (add_zero _).symm
       · rw [hc7]; rfl
       · show word (2 ^ 63) 0 = _; rw [xBlock_close]; exact (add_zero _).symm)
-  refine (freshRow (f := .ofBits { outTwo := true, place := some 0 }) (by decide) (by decide)
+  refine (freshRow (f := .mk { outTwo := true, place := some 0 }) (by decide) (by decide)
     (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mpr ⟨fun j => by fin_cases j <;> rfl, ?_⟩
   refine (keccakWrites_placed (c := 0) (by decide)).mpr ?_
   show placedBytes 0 o0 o1 = _
@@ -908,7 +908,8 @@ pairs `1` to `3`, cells `5` to `7` its message's, `5` to `7`. -/
 theorem xCells_lanePair (i : ℕ) (h2 : 2 ≤ i) (h8 : i < 8) :
     (Node.LeanXmssClaim.cells (pk.toPublicKey, m)).getD i 0 =
       lanePair (xBlock pk m) (if i < 5 then i - 1 else i) := by
-  have hl : (LeanXmss.claimDigestInput pk m).length < rate := by rw [length_claimDigestInput]; decide
+  have hl : (LeanXmss.digestInput 0 pk.parameter pk.root m ⟨0, by decide⟩).length < rate := by
+    rw [length_digestInput]; decide
   simp only [Node.LeanXmssClaim.cells, LeanXmss.PublicKeyFields.toPublicKey_fields, Node.packedClaimCells, hl,
     ↓reduceIte]
   interval_cases i <;> rfl
@@ -957,16 +958,18 @@ theorem xh_digest : Cmd.Sat rd (xHonest rd bb p pk m sig) xDigCmd := by
   simp only [List.map_append, List.map_cons, List.map_nil, Tm.eval, hd1, hL, zeroRun, kClose]
   exact hrow
 
-/-- The claim's stores hold when the five words at the pointer are the claim its cells write. -/
-theorem xClaim_of {ρ : XName → E} (h : ClaimAt rd (ρ .signer) (lxRaw (xClaimCells.map (Tm.eval ρ)))) :
+/-- The claim's stores hold when the five words at the pointer are the claim the hint writes
+(`lxWrite`). -/
+theorem xClaim_of {ρ : XName → E} (h : ClaimAt rd (ρ .signer) #v[ρ (.c 2), ρ (.c 3),
+    ρ (.c 5) + lxM0Frame + ρ (.c 17), ρ (.c 6), ρ (.c 18) + ρ (.c 19) * x16W + ρ (.c 12) * yInvW]) :
     Cmd.SatList rd ρ xClaim :=
   ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide), trivial⟩
 
-/-- **The claim's five words at `p`**, the ones the claim's cells write (`lxRaw`). -/
+/-- **The claim's five words at `p`**, the ones the claim's cells write (`lxRaw`, `lxWrite` of their
+honest hint). -/
 theorem xh_claim (hc : ClaimAt rd p (lxRaw (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))) :
-    Cmd.SatList rd (xHonest rd bb p pk m sig) xClaim := by
-  rw [← xh_cs (rd := rd) (bb := bb) (p := p) (sig := sig)] at hc
-  exact xClaim_of hc
+    Cmd.SatList rd (xHonest rd bb p pk m sig) xClaim :=
+  xClaim_of hc
 
 /-! ## The dispatches -/
 
@@ -984,7 +987,7 @@ theorem xh_lxGroup
     (hpre : ∀ i j, i < 256 → j < 256 →
       thPre (xHonest rd bb p pk m sig (.c 0)) (xTc.eval (xHonest rd bb p pk m sig)) (word (chainAddr i j) 0) =
         HashSig.littleEndianBytes 18 pk.parameter ++
-          LeanXmss.addressBytes (LeanXmss.addressFields 0 sig.leafIndex.val i j))
+          HashSig.address 0 0 0 sig.leafIndex.val i j)
     (hgrid : ∀ i (h : i < LeanXmss.chainCount), gridAt xGrid (xHonest rd bb p pk m sig) i =
       HashSig.littleEndianBytes 18 (xmssTip pk.parameter sig (xhD pk m sig) ⟨i, h⟩))
     {g : ℕ} (hg : g < 18) :
@@ -1003,7 +1006,7 @@ theorem xh_groups
     (hpre : ∀ i j, i < 256 → j < 256 →
       thPre (xHonest rd bb p pk m sig (.c 0)) (xTc.eval (xHonest rd bb p pk m sig)) (word (chainAddr i j) 0) =
         HashSig.littleEndianBytes 18 pk.parameter ++
-          LeanXmss.addressBytes (LeanXmss.addressFields 0 sig.leafIndex.val i j))
+          HashSig.address 0 0 0 sig.leafIndex.val i j)
     (hgrid : ∀ i (h : i < LeanXmss.chainCount), gridAt xGrid (xHonest rd bb p pk m sig) i =
       HashSig.littleEndianBytes 18 (xmssTip pk.parameter sig (xhD pk m sig) ⟨i, h⟩))
     (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :
@@ -1024,7 +1027,7 @@ theorem xh_groups
 theorem xh_windowArm
     (hpre : ∀ z j, z < 256 → j < 2 ^ 32 →
       thPre (xHonest rd bb p pk m sig (.c 0)) (xTt.eval (xHonest rd bb p pk m sig)) (word (z * 2 ^ 24 + be32 j) 0) =
-        HashSig.littleEndianBytes 18 pk.parameter ++ LeanXmss.addressBytes (LeanXmss.addressFields 2 0 z j))
+        HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.address 0 0 2 0 z j)
     (hroot : placedBytes 2 (xHonest rd bb p pk m sig (.c 3)) (xHonest rd bb p pk m sig (.c 4)) =
       HashSig.littleEndianBytes 18 pk.root)
     (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true)
@@ -1040,7 +1043,7 @@ theorem xh_windowArm
 theorem xh_windows (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
     (hpre : ∀ z j, z < 256 → j < 2 ^ 32 →
       thPre (xHonest rd bb p pk m sig (.c 0)) (xTt.eval (xHonest rd bb p pk m sig)) (word (z * 2 ^ 24 + be32 j) 0) =
-        HashSig.littleEndianBytes 18 pk.parameter ++ LeanXmss.addressBytes (LeanXmss.addressFields 2 0 z j))
+        HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.address 0 0 2 0 z j)
     (hroot : placedBytes 2 (xHonest rd bb p pk m sig (.c 3)) (xHonest rd bb p pk m sig (.c 4)) =
       HashSig.littleEndianBytes 18 pk.root)
     (hv : Id.run (LeanXmss.Verification.verifyFields (m := Id) keccakF1600 pk m sig) = true) :

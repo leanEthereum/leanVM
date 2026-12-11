@@ -473,7 +473,7 @@ def flushesKeccakC : FlushesC :=
       FormC.sum (layoutLimbC (lane (pick h (LeanVM.Semantics.cellLanes false cell)))
           (lane (pick h (LeanVM.Semantics.cellLanes true cell))) (flag keccakFlagOdd)
           (some (c "fill")) ::
-        (keccakLimbTerms cell (h = 1)).map fun (fl, col) ↦ FormC.prod fl col)
+        (keccakLimbTerms cell (h = 1)).toList.map (FormC.prod val ·))
     f.memory (address cell) (keccakCnt + cell) values) f
   let f := (List.range keccakSlotCells).foldl (fun f k ↦
     let (lo, hi) := keccakSlotLimbs k

@@ -21,10 +21,14 @@ theorem rangeKeyInput_injective (sk : SecretKey) :
     Function.Injective (fun r : LeafRange => rangeKeyInput sk r.first r.last) := by
   rintro ⟨a,b,hab⟩ ⟨c,d,hcd⟩ eq
   simp only [rangeKeyInput,List.append_assoc,List.append_cancel_left_eq] at eq
-  obtain ⟨left,right⟩ := List.append_inj eq (by simp [bigEndianBytes])
-  have same {x y : LeafIndex} (h : bigEndianBytes 4 (BitVec.ofNat 32 x.val) =
-      bigEndianBytes 4 (BitVec.ofNat 32 y.val)) : x = y := by
-    have bits := congrArg BitVec.toNat (VerifierWitness.bigEndianBytes_injective 4 h)
+  obtain ⟨left,right⟩ := List.append_inj eq (by simp [bigEndian])
+  have same {x y : LeafIndex} (h : bigEndian 4 x.val =
+      bigEndian 4 y.val) : x = y := by
+    have encoded : XmssSecurity.bytesBE 4 (BitVec.ofNat 32 x.val) =
+        XmssSecurity.bytesBE 4 (BitVec.ofNat 32 y.val) := by
+      exact (XmssSecurity.Bridge.bytesBE_ofNat 4 x.val).trans
+        (h.trans (XmssSecurity.Bridge.bytesBE_ofNat 4 y.val).symm)
+    have bits := congrArg BitVec.toNat (XmssSecurity.bytesBE_injective 4 encoded)
     change x.val % lifetime = y.val % lifetime at bits
     exact Fin.ext (by simpa only [Nat.mod_eq_of_lt x.isLt,Nat.mod_eq_of_lt y.isLt] using bits)
   cases same left
@@ -36,9 +40,9 @@ set_option backward.isDefEq.respectTransparency false in
 /-- Distinct range parameters separate all addressed hash inputs, including the
 one-time-key derivations at an overlapping leaf and the surrogate-node derivations. -/
 theorem thInput_ne_of_parameter_ne {p t : PublicParameter} (different : p ≠ t)
-    (a b : AddressFields) (u v : HashInput) : thInput p a u ≠ thInput t b v := by
+    (a b : HashInput) (u v : HashInput) : hasherInput p a u ≠ hasherInput t b v := by
   intro same
-  simp only [thInput,hasherInput,List.append_assoc] at same
+  simp only [hasherInput,List.append_assoc] at same
   obtain ⟨eq,_⟩ := List.append_inj same (by simp only [length_littleEndianBytes])
   apply different
   simpa only [ofLittleEndianBytes_littleEndianBytes_digest]
@@ -249,7 +253,7 @@ theorem pr_range_shared_input_le (sk : SecretKey) (rs : List LeafRange) (c : Has
     Pr{let keys ← (simulateQ (RoSpec HashOutput ShakeOutput).romImpl
       (simulateQ (hashW cut) (rs.mapM (fun r => rangeKeys r sk)))).run' (QueryCache.addEquiv _ _ (c,
           d))}[
-        ¬keys.Pairwise (fun k t => ∀ a b u v, thInput k.1 a u ≠ thInput t.1 b v)] ≤
+        ¬keys.Pairwise (fun k t => ∀ a b u v, hasherInput k.1 a u ≠ hasherInput t.1 b v)] ≤
           (rs.length.choose 2 : Nat) / (2:ENNReal)^144 := by
   refine (prEvent_mono _ _ _ ?_).trans (pr_range_parameter_collision_le sk rs c d distinct fresh)
   intro keys shared unique

@@ -287,7 +287,7 @@ variable {bytecode : List K} {iv : Digest256} {s : NodeStatement} {w : NodeWitne
 /-- **Raw signature `i`'s slot is `coveragePlan`'s direct slot.** -/
 theorem rawXD_slot {i : ℕ} (hi : i < (hRawX s w).length) :
     (slotsOf (xPlan s w)).getD i 0 = (xPlan s w).directSlots.getD i 0 := by
-  obtain ⟨hk', hs, e, -⟩ := plan_raw s.claims.xmss ((hRawX s w).map (·.1.toClaim))
+  obtain ⟨hk', hs, e, -⟩ := plan_raw s.claims.xmss ((hRawX s w).map (·.1))
     (w.children.map (·.statement.claims.xmss)) (k := i) (by simpa using hi)
   exact (List.getD_eq_getElem _ _ hs).trans (e.trans (List.getD_eq_getElem _ _ hk').symm)
 
@@ -298,11 +298,11 @@ theorem gen_pow_count' {n : ℕ} : gen ^ n = Hints.count n := by
 theorem rawX_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation bytecode iv s w)
     (d0 : LeanXmssClaim × LeanXmss.Signature) :
     SameStreams ((List.range' 0 ((hRawX s w).length - 0)).flatMap (l2Pops (rawXD fs fp hn d0)))
-      ((w.xmssSignatures.zip (coveragePlan s.claims.xmss (w.xmssSignatures.map (·.1.toClaim))
+      ((w.xmssSignatures.zip (coveragePlan s.claims.xmss (w.xmssSignatures.map (·.1))
           (w.children.map (·.statement.claims.xmss))).directSlots).flatMap
         (fun (c, slot) ↦ ("raw_index", [Hints.count slot]) ::
             Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)) := by
-  have hlen := plan_raw_length s.claims.xmss (w.xmssSignatures.map (·.1.toClaim))
+  have hlen := plan_raw_length s.claims.xmss (w.xmssSignatures.map (·.1))
     (w.children.map (·.statement.claims.xmss))
   rw [List.length_map] at hlen
   rw [flatMap_range_getD _ _ d0 0 _ hlen.ge, Nat.sub_zero, ← List.range_eq_range']
@@ -481,13 +481,10 @@ lists', the duplicates', the raw signatures', the DA check's, the children's, th
 `statement_digest` popping nothing. -/
 theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
     {pe px ps p0 p1 p2 p3 pd p5 pa pst : List Pop} (he : pe = []) (hst : pst = [])
-    (hx : SameStreams px (Hints.listPushes "claims"
-      (s.claims.xmss.map (·.toList))))
-    (hs : SameStreams ps (Hints.listPushes "claims"
-      (s.claims.sphincs.map (·.toList))))
-    (h0 : SameStreams p0 ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList)))
-    (h1 : SameStreams p1
-      ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", c.toList)))
+    (hx : SameStreams px (Hints.listPushes "claims" (s.claims.xmss.map xCells)))
+    (hs : SameStreams ps (Hints.listPushes "claims" (s.claims.sphincs.map sCells)))
+    (h0 : SameStreams p0 ((xPlan s w).duplicates.map fun c ↦ ("dup_claims", xCells c)))
+    (h1 : SameStreams p1 ((sPlan s w).duplicates.map fun c ↦ ("dup_claims", sCells c)))
     (h2 : SameStreams p2 ((w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
         ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields)))
@@ -538,10 +535,9 @@ theorem main_pops_honest (fs : FnId → ℕ) (fp : ℕ) (hl : GuestLimits s w)
       Hints.count (sPlan s w).duplicates.length, Hints.count w.sphincsSignatures.length,
       Hints.count w.children.length, Hints.count ((w.daMatrix.map fun _ ↦ 1).getD 0)]),
       ("fiat_shamir_iv", digestCells iv)] ++
-    Hints.listPushes "claims" (s.claims.xmss.map (·.toList)) ++
-    Hints.listPushes "claims" (s.claims.sphincs.map (·.toList)) ++
-    ((xPlan s w).duplicates.map (·.toList) ++
-      (sPlan s w).duplicates.map (·.toList)).map ("dup_claims", ·) ++
+    Hints.listPushes "claims" (s.claims.xmss.map xCells) ++
+    Hints.listPushes "claims" (s.claims.sphincs.map sCells) ++
+    ((xPlan s w).duplicates.map xCells ++ (sPlan s w).duplicates.map sCells).map ("dup_claims", ·) ++
     (w.xmssSignatures.zip (xPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
         ("raw_index", [Hints.count slot]) :: Hints.xmssHints c.1.1.fields c.1.2 c.2.fields) ++

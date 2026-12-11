@@ -65,7 +65,7 @@ theorem selection_free (p root : Digest) (allow : StructuralSite → HashInput �
 
 /-- Reading the initial randomizer incurs zero structural fee. -/
 theorem base_free (p : PublicParameter) (allow : StructuralSite → HashInput → Prop)
-    (key : List UInt8) (keyLength : key.length = prfKeyByteCount) (m : Message) (k : LeafIndex) :
+    (key : List UInt8) (keyLength : key.length = 32) (m : Message) (k : LeafIndex) :
     QueryCostAtMost (randomizerBaseWithHash (m := OracleComp HashSpec) key p m k)
         (fun x => siteFee p allow (.inr x)) 0 := by
   classical
@@ -78,7 +78,7 @@ theorem base_free (p : PublicParameter) (allow : StructuralSite → HashInput �
 
 /-- A range signing request incurs zero authentication-path query cost. -/
 theorem sign_free (r : LeafRange) (p root : Digest) (key : List UInt8)
-    (keyLength : key.length = prfKeyByteCount) (starts : LeafIndex → ChainIndex → Digest)
+    (keyLength : key.length = 32) (starts : LeafIndex → ChainIndex → Digest)
     (nodes : NodeTable) (req : SigningRequest) :
     QueryCostAtMost (rangeSignWithHash r p root key starts nodes req)
       (fun x => pathFee r p nodes (.inr x)) 0 := by
@@ -138,7 +138,7 @@ private randomness have weight zero. -/
   | _ => 0
 
 private theorem serveRange_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
-    (keyLength : key.length = prfKeyByteCount) (starts : LeafIndex → ChainIndex → Digest)
+    (keyLength : key.length = 32) (starts : LeafIndex → ChainIndex → Digest)
     (nodes : NodeTable) (client : RangeClient) (q : Nat)
         (budget : QueryCostAtMost client rangeDirectCost q) :
     QueryCostAtMost (serveRange r p root key starts nodes client) (pathFee r p nodes) q := by
@@ -159,7 +159,7 @@ at most `q` direct Keccak-256 random-oracle queries and arbitrary signing reques
 acceptance outside the range or with an altered authentication path with probability
 at most `(q+33)/2^144`. -/
 theorem pr_signed_badPath_le (r : LeafRange) (p : PublicParameter) (key : List UInt8)
-    (keyLength : key.length = prfKeyByteCount) (starts : LeafIndex → ChainIndex → Digest)
+    (keyLength : key.length = 32) (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) (adversary : PublicKey → RangeClient) (q : Nat)
     (budget : ∀ pk, QueryCostAtMost (adversary pk) rangeDirectCost q) :
     Pr{let z ← setupCheckedPathGame r p starts missing (authenticPath r) (fun nodes pk =>

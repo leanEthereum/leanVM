@@ -74,7 +74,9 @@ private theorem raw_le_one_of_length (p root : PublicParameter) (honest : Struct
   classical
   have outside : ¬ ∃ v, pack v = x := by
     rintro ⟨⟨⟨p',root',k⟩,m,r⟩,rfl⟩
-    exact width (Common.XmssCost.Verification.digestInput_length r p' root' m k)
+    apply width
+    rw [pack, ← message_input]
+    exact Common.XmssCost.Verification.digestInput_length ..
   have ordinary : header x = none := by simp [header, Function.partialInv, outside]
   have zero : (∑ k ∈ Finset.univ.filter (fun k ↦ k ∉ log.map (fun z ↦ z.1.leafIndex)),
       headerCost (leafHeader p root k) (.inr x)) = 0 :=
@@ -96,7 +98,7 @@ private theorem raw_hidden_le_weight (p root : PublicParameter) (honest : Struct
       rintro a v rfl
       apply width
       left
-      simp [chainInput, Common.XmssCost.thInput_length, HashSig.littleEndianBytes]
+      simp [chainInput, Common.XmssCost.hashDomainInput_length, HashSig.littleEndianBytes]
     rw [noProbe, Nat.add_zero]
     exact raw_le_one_of_length p root honest log x (fun h => width (Or.inr h))
 

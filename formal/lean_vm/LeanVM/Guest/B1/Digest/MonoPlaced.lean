@@ -100,7 +100,7 @@ theorem lin_region {i : ℕ} (h : RegionL Lin i) : RegionL (Lin ++ [(c0, monoBuf
 
 /-- **The callees are complete** within their bounds, by trees popping their claims' gaps. -/
 theorem monoKids_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hL : L < 2 ^ 23) (hn : n < 2 ^ 23)
-    (hl : cells.length = claimCells * n)
+    (hl : cells.length = claimCells * n) (hcan : CellsCanonical cells n)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base))
     (hinc : ∀ j < n, mStart o j ≤ o j) (hend : mStart o n ≤ L) (hR2 : ∀ j < n, RegionL Lin (rg + o j))
     (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) {d0 d1 : E}
@@ -127,7 +127,7 @@ theorem monoKids_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hL : 
       (base := base) (c := c0) (rg := rg) (eP := eP) (L := L) (n := n) (s0 := 0) (b0 := 0) (M := a) (o := o)
       (cells := cells) hL (by omega) (by omega) (by decide)
       (fun rd h => ⟨hcm rd h, MonoHon.recs0 (hrecs rd h)⟩) hinc (by omega)
-      (by rw [hl]; exact Nat.mul_le_mul_left _ (by omega))
+      (by rw [hl]; exact Nat.mul_le_mul_left _ (by omega)) hcan
       (fun q hq i hi => by
         have := buf_region (Lin := Lin) (c0 := c0) (o := o) (rg := rg) (eP := eP) (cells := cells) (n := n)
           (i := monoRec * q + i) (by
@@ -142,7 +142,7 @@ theorem monoKids_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hL : 
       (L := L) (n := n) (s0 := claimBig * a) (b0 := bigBlocks * a) (M := b) (o := o) (cells := cells) hL (by omega)
       (by omega) (by simp only [claimCells, claimBig, rate, bigBlocks]; ring)
       (fun rd h => ⟨hcm rd h, MonoHon.recs1 (hrecs rd h)⟩) hinc (by omega)
-      (by rw [hl]; exact Nat.mul_le_mul_left _ (by omega))
+      (by rw [hl]; exact Nat.mul_le_mul_left _ (by omega)) hcan
       (fun q hq i hi => by
         have := buf_region (Lin := Lin) (c0 := c0) (o := o) (rg := rg) (eP := eP) (cells := cells) (n := n)
           (i := monoRec * a + monoRec * q + i) (by
@@ -154,7 +154,7 @@ theorem monoKids_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hL : 
     have := mlast_completeAtBP (fs := fs) (cert := cert) (k := r) (κ := 23) (by simp only [claimGroup] at hr17; omega)
       le_rfl (Lin := Lin ++ [(c0, monoBuf n o rg eP cells)]) (base := base) (rg := rg) (eP := eP) (L := L) (n := n)
       (s := startOf n (a + b)) (B := recBlocks a (a + b)) (rP := c0 + monoRec * (a + b)) (o := o) (cells := cells) hL
-      (fun i hi => hinc _ (by omega)) (by omega) hl (by rw [hs, show claimBig * a + claimGroup * b + r = n by omega]; exact hend)
+      (fun i hi => hinc _ (by omega)) (by omega) hl (by rw [hs, show claimBig * a + claimGroup * b + r = n by omega]; exact hend) hcan
       (by rw [hs, recBlocks_add]; simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring)
       (fun rd h => by
         obtain ⟨h1, h2, h3⟩ := hrecs rd h (a + b) (by rw [MonoHon.frames_eq])
@@ -201,8 +201,8 @@ def MbQ (n : ℕ) (rd : Reader) (σ : Val) : Prop :=
 
 /-- **The valuation of the honest memory**: the map's of `mbRef`'s names. -/
 theorem mb_sigma {Lin : Layout} {eP rg L n c0 : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
-    (hn : n < 2 ^ 23) (hL : L < 2 ^ 23) (hl : cells.length = claimCells * n) (hinc : ∀ j < n, mStart o j ≤ o j)
-    (hend : mStart o n ≤ L) {d0 d1 : E} (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) {rd : Reader}
+    (hn : n < 2 ^ 23) (hL : L < 2 ^ 23) (hl : cells.length = claimCells * n) (hcan : CellsCanonical cells n)
+    (hinc : ∀ j < n, mStart o j ≤ o j) (hend : mStart o n ≤ L) {d0 d1 : E} (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) {rd : Reader}
     (hlow : LowDef 23 rd) (hcm : ChildMem rd rg eP L n o cells (fun _ => base))
     (hz : ReadsAt rd (gen ^ c0) (monoBuf n o rg eP cells)) (outs : List (List E × Layout))
     (ho : OutsOk (monoKids Lin eP rg L n c0 o cells base d0 d1) outs) :
@@ -226,7 +226,7 @@ theorem mb_sigma {Lin : Layout} {eP rg L n c0 : ℕ} {o : ℕ → ℕ} {cells : 
   have ha' : a < 2 ^ 23 := by simp only [ha, bigsOf]; omega
   have hfr : frames n = a + b + 1 := rfl
   obtain ⟨hst, haddrs, hall, hnl, hnd⟩ := mbPre_parts
-  have hH : MonoHon rd rg eP L n c0 o cells base := ⟨hlow, hcm, monoBuf_recs hz, hn, hL, hl, hinc, hend⟩
+  have hH : MonoHon rd rg eP L n c0 o cells base := ⟨hlow, hcm, monoBuf_recs hz, hn, hL, hl, hinc, hend, hcan⟩
   obtain ⟨ρ, hpρ, hch, hsatC, hret⟩ := mbRef_bwd (hH.bodyAt hd)
   have hsat : Cmd.SatList rd ρ mbRef.body := (Cmd.satListC_iff _ (mb_callsOk rd)).mp hsatC
   obtain ⟨hp, -, hh⟩ := Map.checkC_bwd_at (pos := []) (kret := fun r => r = [d0, d1]) mb_linked rfl hsat hret
@@ -318,7 +318,7 @@ theorem mono_kidsPopsOk (o : ℕ → ℕ) (n : ℕ) (σ : Val) : KidsPopsOk (mon
 trees satisfying it (`hK`). -/
 theorem child_claim_list_mono_completeAtTBQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
     {eP rg L n : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E} (hn : n < 2 ^ 23) (hL : L < 2 ^ 23)
-    (hl : cells.length = claimCells * n)
+    (hl : cells.length = claimCells * n) (hcan : CellsCanonical cells n)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base))
     (hinc : ∀ j < n, mStart o j ≤ o j) (hend : mStart o n ≤ L) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells)))
@@ -354,7 +354,7 @@ theorem child_claim_list_mono_completeAtTBQ (fs : FnId → ℕ) (cert : FnId →
     (fun fp outs ho rd hlow hB hLin => by
       have hz : ReadsAt rd (gen ^ (fp + fs fn_idx% «child_claim_list_mono»)) (monoBuf n o rg eP cells) := by
         rw [hbufL] at hB; exact Da.reads_of_memL hB (List.mem_singleton_self _)
-      exact mb_sigma hn hL hl hinc hend hd hlow (hmem rd hLin) hz outs ho)
+      exact mb_sigma hn hL hl hcan hinc hend hd hlow (hmem rd hLin) hz outs ho)
   refine (key.monoV (by rw [← mono_kidsBound fs Lin eP rg L n 0 o cells base d0 d1]) fun rd t rets hv hH => ?_)
   obtain ⟨σ, ks, rfl, hQ, hcs, hlen, hkT⟩ := hH
   obtain ⟨hQa, hrest, hfc, hsk⟩ := hQ
@@ -389,7 +389,7 @@ theorem child_claim_list_mono_completeAtTBQ (fs : FnId → ℕ) (cert : FnId →
 (`ChildMem`, marks `base`), their slots and cells among the caller's words; the digest `[d0, d1]` the list's. -/
 theorem child_claim_list_mono_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout}
     {eP rg L n : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E} (hn : n < 2 ^ 23) (hL : L < 2 ^ 23)
-    (hl : cells.length = claimCells * n)
+    (hl : cells.length = claimCells * n) (hcan : CellsCanonical cells n)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base))
     (hinc : ∀ j < n, mStart o j ≤ o j) (hend : mStart o n ≤ L) (hR2 : ∀ j < n, RegionL Lin (rg + o j))
     (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) {d0 d1 : E}
@@ -397,9 +397,9 @@ theorem child_claim_list_mono_completeAtTB (fs : FnId → ℕ) (cert : FnId → 
     CompleteAtDTBR fs cert 23 fn_idx% «child_claim_list_mono» Lin
       [gen ^ eP, gen ^ rg, base, gen ^ L, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
       (Returns [d0, d1]) (fun rd t => monoHonest n t ∧ t.pops coreProgram rd = gapPops o 0 n) (monoB fs n) :=
-  (child_claim_list_mono_completeAtTBQ fs cert hn hL hl hmem hinc hend hd (Q := fun _ _ _ => True)
+  (child_claim_list_mono_completeAtTBQ fs cert hn hL hl hcan hmem hinc hend hd (Q := fun _ _ _ => True)
     (fun _ _ => trivial) fun _ => kidsDTBR_monoV _ _ _ _
-      (monoKids_complete fs cert hL hn hl hmem hinc hend hR2 hR3 hd)
+      (monoKids_complete fs cert hL hn hl hcan hmem hinc hend hR2 hR3 hd)
       fun i _ _ _ _ t _ _ _ _ _ _ _ h => getD_map_imp (fun _ hp => ⟨hp, Tree.every_true t⟩) i h).mono le_rfl
     fun _ _ h => h.1
 

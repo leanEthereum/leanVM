@@ -92,7 +92,8 @@ theorem packed_path_target (p : PublicParameter) (u : Position → Digest) (ends
     exact ancestor
   rw [partialTree]
   simp only [pathInput,sibling,show l.val < LeanXmss.logLifetime from l.isLt,dite_true,path,canonicalInput,packedParent,child_eq]
-  exact congrArg (LeanXmss.thInput p (LeanXmss.hashDomainFields (.node (l.val+1) (k.val/2^(l.val+1)))))
+  rw [← node_input, ← LeanXmss.hasherInput_hashDomainAddress]
+  exact congrArg (HashSig.hasherInput p (LeanXmss.hashDomainAddress (.node (l.val+1) (k.val/2^(l.val+1)))))
     (ordered_pair (node l.val) k.val l.val)
 
 end XmssSecurity.Bridge

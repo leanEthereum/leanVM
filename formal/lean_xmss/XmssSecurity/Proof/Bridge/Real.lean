@@ -602,10 +602,10 @@ def otsAt (parameter : PublicParameter) (key : LeafIndex) : {l : Label // AllLab
 
 theorem otsLabel_toList (parameter : PublicParameter) (key : LeafIndex) :
     (otsLabel parameter key).toList = bytesLE 18 parameter ++ fieldBytes (tweakFields 5 key.val 0 0) := by
-  simp only [otsLabel, otsInput, LeanXmss.thInput, HashSig.hasherInput]
-  rw [labelOf_append _ _ (by simp [HashSig.littleEndianBytes, LeanXmss.addressBytes,
-    HashSig.bigEndianBytes])]
-  rfl
+  simp only [otsLabel, otsInput, HashSig.hasherInput]
+  rw [labelOf_append _ _ (by simp [HashSig.littleEndianBytes, LeanXmss.keygenDomainAddress,
+    HashSig.address, HashSig.bigEndian])]
+  exact congrArg (bytesLE 18 parameter ++ ·) (address_eq_fieldBytes 5 key.val 0 0)
 
 theorem otsLabel_injective (parameter : PublicParameter) : Function.Injective (otsLabel parameter) := by
   intro key key' h

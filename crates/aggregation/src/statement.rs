@@ -171,31 +171,33 @@ pub(super) fn lean_xmss_claim_cells(claim: &LeanXmssClaim) -> [F128; CLAIM_CELLS
     lean_xmss_raw_cells(lean_xmss_claim_input(claim))
 }
 
-const LOW48: u64 = (1 << 48) - 1;
+const LOW16: u64 = 0xffff;
+const LOW32: u64 = 0xffff_ffff;
 
-/// The list cells of leanXMSS claim cells `c`, as the guest writes them from the pinned cells: `D1`, two zero bytes
-/// then `P[0..14]`; `D2`, `P[14..18] | root[0..12]`; `root[12..18]` from `D3` and `M[30..36]` from `M2` at bytes 0 and
-/// 8; `M0` less FRAME's bytes, two zero bytes then `M[0..14]`; `M1`, `M[14..30]`. Every other byte is zero.
+/// A claim's last cell from claim cells `c`: `M[32..36]` from `M2`, bytes 2 to 6 of its low limb for leanXMSS and 0 to
+/// 4 for leanSPHINCS, then `root[14..18]` from `D3`, its high limb zero. A child's claims are checked for that zero
+/// limb alone, so every claim cell sequence the guest hashes is a claim's.
+fn last_cell(c: [F128; CLAIM_INPUT], m_at: u32) -> F128 {
+    F128::new(((c[7].c0 >> m_at) & LOW32) | (((c[4].c0 >> 16) & LOW32) << 32), 0)
+}
+
+/// The list cells of leanXMSS claim cells `c`, as the guest writes them from the pinned cells: `D1` with `root[12..14]`
+/// for `R`'s bytes, then `P[0..14]`; `D2`, `P[14..18] | root[0..12]`; `M0` with `M[30..32]` for FRAME's bytes, then
+/// `M[0..14]`; `M1`, `M[14..30]`; then `M[32..36] | root[14..18]`, its high limb zero ([`last_cell`]).
 pub(super) fn lean_xmss_raw_cells(c: [F128; CLAIM_INPUT]) -> [F128; CLAIM_CELLS] {
     [
-        c[2],
+        c[2] + piece16(c[4].c0),
         c[3],
-        F128::new(c[4].c0 & LOW48, c[7].c0 & LOW48),
-        F128::new(c[5].c0 & !0xffff, c[5].c1),
+        F128::new((c[5].c0 & !LOW16) | (c[7].c0 & LOW16), c[5].c1),
         c[6],
+        last_cell(c, 16),
     ]
 }
 
-/// The list cells of leanSPHINCS claim cells `c`, as [`lean_xmss_raw_cells`]: `D1`, `D2`, `root[12..18]` and
-/// `M[32..36]` at bytes 0 and 8, `M0 = M[0..16]`, `M1 = M[16..32]`.
+/// The list cells of leanSPHINCS claim cells `c`, as [`lean_xmss_raw_cells`]: `root[12..14] | P[0..14]`,
+/// `P[14..18] | root[0..12]`, `M0 = M[0..16]`, `M1 = M[16..32]`, then `M[32..36] | root[14..18]`.
 pub(super) fn lean_sphincs_raw_cells(c: [F128; CLAIM_INPUT]) -> [F128; CLAIM_CELLS] {
-    [
-        c[2],
-        c[3],
-        F128::new(c[4].c0 & LOW48, c[7].c0 & 0xffff_ffff),
-        c[5],
-        c[6],
-    ]
+    [c[2] + piece16(c[4].c0), c[3], c[5], c[6], last_cell(c, 0)]
 }
 
 /// A leanXMSS claim's claim cells ([`packed_claim_cells`]), what the guest hints and pins: lanes 2 to 7

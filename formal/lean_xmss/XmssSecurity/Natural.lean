@@ -34,8 +34,8 @@ variable {m n : Type → Type} [Monad m] [LawfulMonad m] [Monad n] [LawfulMonad 
 
 include hpure hbind
 
-theorem th_natural (parameter : PublicParameter) (fields : AddressFields) (payload : HashInput) :
-    φ (th π parameter fields payload) = th (fun x ↦ φ (π x)) parameter fields payload := by
+theorem th_natural (parameter : PublicParameter) (address payload : HashInput) :
+    φ (th π parameter address payload) = th (fun x ↦ φ (π x)) parameter address payload := by
   simp only [th, hbind, hpure, keccakHash_natural φ hpure hbind]
 
 omit [LawfulMonad m] [LawfulMonad n] in

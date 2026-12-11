@@ -91,9 +91,9 @@ region's declared claims and its duplicates, as `coveragePlan` assigns them. Und
 def planSlots (statement : NodeStatement) (witness : NodeWitness) : ℕ :=
   let claims := statement.claims
   let children := witness.children
-  claims.xmss.length + (coveragePlan claims.xmss (witness.xmssSignatures.map (·.1.toClaim))
+  claims.xmss.length + (coveragePlan claims.xmss (witness.xmssSignatures.map (·.1))
       (children.map (·.statement.claims.xmss))).duplicates.length +
-    claims.sphincs.length + (coveragePlan claims.sphincs (witness.sphincsSignatures.map (·.1.toClaim))
+    claims.sphincs.length + (coveragePlan claims.sphincs (witness.sphincsSignatures.map (·.1))
       (children.map (·.statement.claims.sphincs))).duplicates.length
 
 end Coverage
@@ -106,7 +106,7 @@ variable {statement : NodeStatement} {witness : NodeWitness}
 children's lists. -/
 theorem _root_.LeanVM.Node.SignatureClaimsHeld.xmss_count_le
     (held : SignatureClaimsHeld statement witness) :
-    ∀ x, statement.claims.xmss.count x ≤ (witness.xmssSignatures.map (·.1.toClaim)).count x +
+    ∀ x, statement.claims.xmss.count x ≤ (witness.xmssSignatures.map (·.1)).count x +
       (witness.children.map fun child ↦ child.statement.claims.xmss.count x).sum := by
   intro x
   have h := List.Subperm.count_le held.2.2.1 x
@@ -116,7 +116,7 @@ theorem _root_.LeanVM.Node.SignatureClaimsHeld.xmss_count_le
 theorem _root_.LeanVM.Node.SignatureClaimsHeld.sphincs_count_le
     (held : SignatureClaimsHeld statement witness) :
     ∀ x, statement.claims.sphincs.count x ≤
-      (witness.sphincsSignatures.map (·.1.toClaim)).count x +
+      (witness.sphincsSignatures.map (·.1)).count x +
       (witness.children.map fun child ↦ child.statement.claims.sphincs.count x).sum := by
   intro x
   have h := List.Subperm.count_le held.2.2.2 x

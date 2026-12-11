@@ -24,7 +24,7 @@ use keccak256::{hash, hash_pair};
 use lean_da::{BLOB_SYMBOLS, CELL_SYMBOLS, CELLS_PER_ROW, Codeword, DA_MAX_ROWS, Hash};
 use lean_sphincs::LeanSphincsSignature;
 use lean_vm_core::StableProver;
-use lean_vm_core::cpu::{execute, from_scalar, layout_of, public_input_bytes, to_scalar};
+use lean_vm_core::cpu::{Fault, execute, from_scalar, layout_of, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use primitives::field::F128;
 use rand::SeedableRng;
@@ -233,7 +233,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "0770d7e38317b1640d866e5a27edaf496ed4fd9553e3d1404af9c5dcd2728aed"),
+        (6, "a910cf221327c015eb72c072c59df3a1682545dce9e32742d1a1ba4e46bfb1c2"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -293,16 +293,15 @@ fn lean_xmss_witness_is_the_native_verification() {
     let pp = pk_public_param(&pk);
     let (root, m) = (pk_root(&pk), &message);
     let raw = [
-        &[0, 0][..],
+        &root[12..14],
         &pp[..14],
         &pp[14..],
         &root[..12],
-        &root[12..],
-        &[0, 0],
-        &m[30..],
-        &[0, 0, 0, 0],
-        &m[..14],
-        &m[14..30],
+        &m[30..32],
+        &m[..30],
+        &m[32..],
+        &root[14..],
+        &[0; 8],
     ]
     .concat();
     assert_eq!(cell_bytes(lean_xmss_claim_cells(&(pk, message))), raw);
@@ -334,15 +333,14 @@ fn lean_sphincs_witness_is_the_native_verification() {
     let seed = pk_seed(&pk);
     let (root, m) = (pk_root(&pk), &message);
     let raw = [
-        &[0, 0][..],
+        &root[12..14],
         &seed[..14],
         &seed[14..],
         &root[..12],
-        &root[12..],
-        &[0, 0],
-        &m[32..],
-        &[0, 0, 0, 0],
         &m[..32],
+        &m[32..],
+        &root[14..],
+        &[0; 8],
     ]
     .concat();
     assert_eq!(cell_bytes(lean_sphincs_claim_cells(&(pk, message))), raw);
@@ -670,20 +668,21 @@ fn refused_source(refused: &str) -> (&'static str, &'static str) {
 /// cell.
 #[test]
 fn declared_claims_are_the_checked_bytes() {
-    // Cell and bit: the zero bytes before `P`, `P`, `P` and the root, the root, the zero bytes after it, the message's
-    // bytes in the third cell and the zero bytes after them, then the message cells, leanXMSS's from two zero bytes.
+    // Cell and bit: the root's bytes before `P`, `P`, `P` and the root, the message cells, the message's and the root's
+    // last bytes, then the zero bytes after them.
     let flips = [
         (0, 0),
         (0, 16),
         (1, 0),
         (1, 127),
         (2, 0),
-        (2, 48),
-        (2, 64),
-        (2, 120),
+        (2, 16),
+        (2, 127),
         (3, 0),
         (3, 127),
         (4, 0),
+        (4, 32),
+        (4, 64),
         (4, 127),
     ];
     let writes = [
@@ -2656,6 +2655,11 @@ fn aggregate_two_messages() {
     assert_eq!(node.0.lean_xmss, expected);
 }
 
+/// Claim `i` of a made-up list: distinct cells, the last one's high limb zero, as a claim's.
+fn test_claim(i: usize) -> [F128; CLAIM_CELLS] {
+    std::array::from_fn(|k| F128::new(i as u64 * 7919 + k as u64 + 1, (k as u64 + 1) % CLAIM_CELLS as u64))
+}
+
 /// A child list walked by gaps (`child_claim_list_mono`) moves strictly forward. A
 /// child may declare a claim twice, and a gap of `g^-1` would walk the copy back onto
 /// the slot it just covered, with the same coverage mark, so write-once memory alone
@@ -2675,8 +2679,7 @@ fn a_child_walk_cannot_step_back() {
 "#,
         20,
     );
-    let claim =
-        |i: u64| -> [F128; CLAIM_CELLS] { std::array::from_fn(|k| F128::new(i * 7919 + k as u64 + 1, k as u64)) };
+    let claim = test_claim;
     let table: Vec<F128> = [claim(0), claim(1)].concat();
     let walk = |child: &[[F128; CLAIM_CELLS]], gaps: &[F128]| {
         let mut hints = Hints::default();
@@ -2723,9 +2726,7 @@ fn claim_lists_hash_as_the_host_at_every_split() {
         "    hint_witness(table[0:{}], \"claims\")\n    cover = HeapBuf(GEN ** {SLOTS})\n    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g)",
         CLAIM_CELLS * SLOTS
     ));
-    let claim = |i: usize| -> [F128; CLAIM_CELLS] {
-        std::array::from_fn(|k| F128::new(i as u64 * 7919 + k as u64 + 1, k as u64))
-    };
+    let claim = test_claim;
     let big = CLAIM_GROUP * BIG_GROUPS;
     let shapes = [big, big + CLAIM_GROUP + 1, 2 * big + 2 * CLAIM_GROUP + 5];
     for n in (0..=2 * CLAIM_GROUP + 1).chain(shapes) {
@@ -2759,6 +2760,74 @@ fn claim_lists_hash_as_the_host_at_every_split() {
                 execute(&child, &hints.0, digest).is_ok(),
                 "child list of {n}, mono {mono}"
             );
+        }
+    }
+}
+
+/// A child's claim holds its zero bytes, its last cell's high limb: one byte of them set fails the guest's read of the
+/// list, on both walks, at each byte, for a claim checked with the next one or alone.
+#[test]
+fn a_child_claims_zero_bytes_are_checked() {
+    let n = CLAIM_GROUP + 3;
+    let guest = guest_snippet(
+        &format!(
+            r#"    n_g = hint_witness("n")
+    table = HeapBuf(GEN ** {cells})
+    hint_witness(table[0:{cells}], "claims")
+    cover = HeapBuf(GEN ** {n})
+    d0, d1 = child_claim_list_digest(table, cover, GEN ** 3, n_g, n_g)
+    public = GEN ** 0
+    assert public[1] == d0
+    assert public[GEN] == d1
+    return
+"#,
+            cells = CLAIM_CELLS * n
+        ),
+        20,
+    );
+    let pair = guest_line(
+        "assert_in_k(blk[CLAIM_CELLS * (2 * j) + CLAIM_CELLS - 1], blk[CLAIM_CELLS * (2 * j + 1) + CLAIM_CELLS - 1])",
+    );
+    let alone = guest_line("assert_in_k(blk[CLAIM_CELLS * n - 1], blk[CLAIM_CELLS * n - 1])");
+    let run = |claims: &[[F128; CLAIM_CELLS]], mono: bool| {
+        let mut hints = Hints::default();
+        hints.push("n", vec![count(n)]);
+        hints.push("claims", claims.as_flattened().to_vec());
+        hints.push("signers_split", list_split(n));
+        hints.push("child_mono", vec![count(usize::from(mono))]);
+        for i in 0..n {
+            let (stream, entry) = if mono {
+                ("child_claim_gap", 0)
+            } else {
+                ("child_claim_index", i)
+            };
+            hints.push(stream, vec![count(entry)]);
+        }
+        execute(&guest, &hints.0, claim_list_digest(claims.iter().copied()))
+    };
+    let honest: Vec<_> = (0..n).map(test_claim).collect();
+    // The group's first two claims, its last, alone, then the last group's second and third.
+    let claims = [
+        (0, pair),
+        (1, pair),
+        (CLAIM_GROUP - 1, alone),
+        (CLAIM_GROUP + 1, pair),
+        (n - 1, alone),
+    ];
+    for mono in [false, true] {
+        assert!(run(&honest, mono).is_ok(), "the honest list, mono {mono}");
+        for (i, line) in claims {
+            for b in 0..8 {
+                let mut forged = honest.clone();
+                forged[i][CLAIM_CELLS - 1] += F128::new(0, 1 << (8 * b));
+                let Err(refused) = run(&forged, mono) else {
+                    panic!("claim {i}, byte {b}, mono {mono}: accepted")
+                };
+                assert!(
+                    matches!(refused.fault, Fault::NotInK { .. }) && refused.site.ends_with(&format!("(line {line})")),
+                    "claim {i}, byte {b}, mono {mono}: {refused}"
+                );
+            }
         }
     }
 }

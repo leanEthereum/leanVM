@@ -35,7 +35,7 @@ theorem digest_read (h : Hash) (x t : HashInput) (read : Read h t (do return (�
   · simp [Read] at last
 
 private theorem read_hash (h : Hash) (p : PublicParameter) (d : HashDomain) (payload : HashSig.HashInput) :
-    Read h (thInput p (hashDomainFields d) payload) (tweakableHashWithHash p d payload) := by
+    Read h (hasherInput p (hashDomainAddress d) payload) (tweakableHashWithHash p d payload) := by
   apply (read_bind ..).2
   left
   change _ ∈ tableQueryLog (liftM (HashSpec.query _) : OracleComp HashSpec HashSig.HashOutput) _

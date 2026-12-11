@@ -14,10 +14,7 @@ write to either reaching both. The hints a `pc` carries (`Hint`) run before its 
 allocate (`St.nextFree`, a bump pointer from the end of `main`'s frame), pop witness streams, and
 compute advice the instructions go on to check.
 
-A `KECCAK` reads its seventeen cells, forms its input (`keccakInput`; a refused input faults at
-the cell `keccakInputFault` names) and writes its output: the first `written` cells in the layout
-`outOdd`, or, under a placed write, the output's value at its byte of the two output cells, the
-cells' other bytes as they were (zero if unwritten), both written once.
+Under a placed write, a `KECCAK` keeps its two output cells' other bytes, zero if unwritten.
 
 Nothing here is trusted for soundness: a run that halts gives a valid execution whatever the
 program, its hints and its streams (`lean_vm`, `LeanVM/Prover/ExecuteSound.lean`). For completeness
@@ -38,9 +35,8 @@ one difference: an instruction reading an unwritten cell fails here, where the d
 reads zero and records the read, an execution its prover refuses. The compiler's programs and the
 guest are such programs, and the differential tests compare the two on them
 (`lake exe leanvm-execute`, `lake exe guest-run --rust`). Elsewhere they differ:
-* an instruction that does not decode (`decode`: an operand, or a `KECCAK` cell's offset
-  `g^k · o`, no `g^o` with `o < 2^28`) fails here before the run, reached or not. The deployed
-  executor faults on reaching it, but for a `DEREF`
+* an instruction that does not decode (`decode`: an operand no `g^o` with `o < 2^28`) fails here
+  before the run, reached or not. The deployed executor faults on reaching it, but for a `DEREF`
   whose offset `o2` (a 32-bit word) is `2^28` or more: when the pointer has no logarithm in range,
   it reads the cell of the product `p·g^o2`'s logarithm, which a pointer such as `g^(-c)` brings
   in range, and runs on; on such a program the two differ even where the instruction is reached;
@@ -222,7 +218,7 @@ inductive Fault where
   | stepLimit
   | badInstruction
   /-- A `KECCAK` cell holds bits its read form pins otherwise (`keccakInput`'s guards). -/
-  | keccakInput (cell : Nat)
+  | keccakInput
 
 /-! ## The memory -/
 
@@ -319,7 +315,7 @@ def Mem.link (m : Mem) (a b : Nat) : Mem :=
 /-! ## The run -/
 
 /-- An instruction, its operands as offsets: `o = g^offset`. A `KECCAK`'s seventeen read cells
-(`keccakCellOffset`) and its first output cell, from `fp`. -/
+(`keccakInputCellOffset`) and its first output cell, from `fp`. -/
 inductive Op where
   | xor (a b c : Nat)
   | mul (a b c : Nat)
@@ -340,7 +336,7 @@ def decode : LeanIsaInstruction → Option Op
   | .deref o1 o2 o3 mode => return .deref (← offOf o1) (← offOf o2) (← offOf o3) mode
   | .jump c d f => return .jump (← offOf c) (← offOf d) (← offOf f)
   | .keccak om otail ob8 ocap oout ox flags => do
-    let ins ← (List.finRange 17).mapM fun c ↦ offOf (keccakCellOffset om otail ob8 ocap ox c)
+    let ins ← (List.finRange 17).mapM fun c ↦ offOf (keccakInputCellOffset om otail ob8 ocap ox c)
     return .keccak ins.toArray (← offOf oout) flags
 
 /-- The program and advice, tabulated. -/
@@ -529,21 +525,6 @@ def runHint (C : Ctx) (s : St) : Hint → Except Fault St
     let d ← cellAt s.fp dst
     s.withMem (·.put d (if v = 0 then 0 else v⁻¹))
 
-/-- The cell of the seventeen `keccakInput` refuses at first, as the deployed executor checks
-them: under `val`, the message cell holding a set bit of the values' lanes `5` to `8` and lane
-`9`'s low `32` bits (cell `l / 2` for lane `l`, the even layout), else slot cell `14` or `16` with
-a bit set past its value's `18` bytes; without `val`, the first slot cell not zero. -/
-def keccakInputFault (f : KeccakFlags) (cells : Fin 17 → E) : Nat :=
-  let slot (k : Nat) : E := cells ⟨(13 + k) % 17, Nat.mod_lt _ (by decide)⟩
-  if f.val then
-    let lane := Keccak.lane (stateOfCells (fun c ↦ cells (c.castLE (by decide))) f.odd)
-    let mask (l : Nat) : UInt64 := if l = 9 then 0xFFFFFFFF else 0xFFFFFFFFFFFFFFFF
-    match (List.range' 5 5).find? fun l ↦ lane l &&& mask l != 0 with
-    | some l => l / 2
-    | none =>
-      if ((slot 1).limb 0).lane >>> 16 != 0 || ((slot 1).limb 1).lane != 0 then 14 else 16
-  else 13 + ((List.range 4).find? (slot · != 0)).getD 0
-
 /-- Execute an instruction: fill the cells its relation determines, then check it. -/
 def runOp (C : Ctx) (s : St) : Op → Except Fault St
   | .xor a b c => do
@@ -599,8 +580,7 @@ def runOp (C : Ctx) (s : St) : Op → Except Fault St
     let cells ← ins.toList.mapM (cellAt s.fp)
     let words ← cells.mapM s.mem.read
     let cellOf (c : Fin 17) : E := words.getD c.val 0
-    let some input := keccakInput f cellOf
-      | throw (.keccakInput (cells.getD (keccakInputFault f cellOf) 0))
+    let some input := keccakInput f cellOf | throw .keccakInput
     let output := keccakF1600 input
     let base ← cellAt s.fp out
     let s ← s.withMem fun m ↦ do
@@ -650,11 +630,12 @@ covering `used`. -/
 def Mem.image (m : Mem) : (κ : Nat) × MemoryImage κ :=
   ⟨Nat.log2 m.used.nextPowerOfTwo, fun i ↦ m.peek i.val⟩
 
-/-- The executor on the tabulated program `C` (`Ctx.of prog adv`): the run from the empty memory,
-the public input written. The public input's writes to the empty memory cannot fail; they are
-checked as any write is. -/
-def executeIn (C : Ctx) (prog : LeanIsaProgram) (input : PublicInput) (adv : Advice) :
+/-- **The executor**: run `prog` on `input` with `adv`; the execution, or the `pc` and fault it
+failed at. The public input's writes to the empty memory cannot fail; they are checked as any
+write is. -/
+def execute (prog : LeanIsaProgram) (input : PublicInput) (adv : Advice) :
     Except (Nat × Fault) (Execution prog) := do
+  let C ← Ctx.of prog adv
   if maxCells ≤ adv.mainFrame then throw (0, .outOfMemory)
   let mem : Mem := ⟨#[], #[], #[], #[], max adv.mainFrame 2⟩
   let mem ← ((mem.put 0 input.word0).bind (·.put 1 input.word1)).mapError (0, ·)
@@ -662,11 +643,5 @@ def executeIn (C : Ctx) (prog : LeanIsaProgram) (input : PublicInput) (adv : Adv
     adv.mainFrame, ∅, 0⟩
   let ⟨κ, img⟩ := s.mem.image
   pure ⟨κ, img, s.steps⟩
-
-/-- **The executor**: run `prog` on `input` with `adv` (`executeIn` on the tabulated program);
-the execution, or the `pc` and fault it failed at. -/
-def execute (prog : LeanIsaProgram) (input : PublicInput) (adv : Advice) :
-    Except (Nat × Fault) (Execution prog) := do
-  executeIn (← Ctx.of prog adv) prog input adv
 
 end LeanVM.Prover.Exec

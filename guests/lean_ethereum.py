@@ -4170,7 +4170,7 @@ def canonical_claim(c, d3_frame):
     # slot pins c[1] to P's last bytes and zeros. V1's cells 4 to 7 are c[8..12]: (0, x^32 c[3]'s top 32 bits), then
     # the limb pairs (c[3] high, c[4] low), (c[4] high, c[5] low) and (c[5] high, 0), which Q1 pins; its slot x0 is
     # c[14:16], zero then c[15]. c[4] is root[12..18], c[15] then c[12]'s piece, then FRAME. Returns c[2] less c[15],
-    # the claim's cell.
+    # the digest's cell D1.
     state = StackBuf(KECCAK_STATE)
     keccak_row([0, 0, 0, 0, c[8], c[9], c[10], c[11], 0], state, x0=c[14:16], x1=c[0:2], val=1, out_all=1)
     keccak_row([0, 0, 0, 0, c[2], c[3], c[4], c[5], 0], state, odd=1, out_all=1)
@@ -4321,12 +4321,13 @@ def verify_lean_xmss(signer, tabs):
     keccak_row([0, 0, 0, 0, c[13], c[14], c[15], c[16], 0], spare[1:2], x0=c[17:19], x1=c[18:20], val=1)
     c[5] = LX_M0_FRAME + c[16] * GEN ** 16 + c[13] * Y_INV + c[20] * Y_TOWER
     c[7] = c[17] + c[18] * GEN ** 16 + c[19] * GEN ** 32 + LX_PAD7
-    # The claim's raw cells (`lean_xmss_raw_cells`): D1, D2, (root[12..18], M[30..36]), M0 less FRAME, M1.
-    signer[GEN ** 0] = c2
+    # The claim's cells (`lean_xmss_raw_cells`): D1 with root[12..14] for R's bytes, D2, M0 with M[30..32] for FRAME's,
+    # M1, then M[32..36] and root[14..18] in the low limb.
+    signer[GEN ** 0] = c[2]
     signer[GEN] = c[3]
-    signer[GEN ** 2] = c[4] + LX_D3_FRAME + Y_TOWER * (c[7] + LX_PAD7)
-    signer[GEN ** 3] = c[5] + LX_M0_FRAME
-    signer[GEN ** 4] = c[6]
+    signer[GEN ** 2] = c[5] + LX_M0_FRAME + c[17]
+    signer[GEN ** 3] = c[6]
+    signer[GEN ** 4] = c[18] + c[19] * GEN ** 16 + c[12] * Y_INV
     # A node's message cells 4 to 7: the padding past its values, then zeros.
     kn = StackBuf(4)
     kn[0] = PAD_NODE
@@ -4639,12 +4640,13 @@ def verify_lean_sphincs(signer, tabs):
     spare = StackBuf(1)
     keccak_row([0, 0, 0, 0, c[12], c[13], c[14], c[15], 0], spare, x0=c[15:17], x1=c[16:18], val=1)
     c[7] = c[16] + c[17] * GEN ** 16 + SP_PAD7
-    # The claim's raw cells (`lean_sphincs_raw_cells`): D1, D2, (root[12..18], M[32..36]), M[0..16], M[16..32].
-    signer[GEN ** 0] = c2
+    # The claim's cells (`lean_sphincs_raw_cells`): D1 with root[12..14] for R's bytes, D2, M[0..16], M[16..32], then
+    # M[32..36] and root[14..18] in the low limb.
+    signer[GEN ** 0] = c[2]
     signer[GEN] = c[3]
-    signer[GEN ** 2] = c[4] + SP_D3_FRAME + Y_TOWER * (c[7] + SP_PAD7)
-    signer[GEN ** 3] = c[5]
-    signer[GEN ** 4] = c[6]
+    signer[GEN ** 2] = c[5]
+    signer[GEN ** 3] = c[6]
+    signer[GEN ** 4] = c[7] + SP_PAD7 + c[12] * Y_INV
     kn = StackBuf(4)
     kn[0] = PAD_NODE
     kn[1] = 0
@@ -4902,6 +4904,18 @@ def child_claims(entries_ptr, region, marks, last_g, blk, n: Const):
         entry = entries_ptr * (off_hint ** CLAIM_CELLS)
         for c in unroll(0, CLAIM_CELLS):
             blk[CLAIM_CELLS * j + c] = entry[GEN ** c]
+    claims_canonical(blk, n)
+    return
+
+
+@inline
+def claims_canonical(blk, n: Const):
+    # Each of n claims in blk has its last cell in K: its high limb, the claim's zero bytes, is zero, so the cells are
+    # the claim of a key and a message (`lean_xmss_raw_cells`, `lean_sphincs_raw_cells`). One check covers two claims.
+    for j in unroll(0, n // 2):
+        assert_in_k(blk[CLAIM_CELLS * (2 * j) + CLAIM_CELLS - 1], blk[CLAIM_CELLS * (2 * j + 1) + CLAIM_CELLS - 1])
+    if const(n % 2 == 1):
+        assert_in_k(blk[CLAIM_CELLS * n - 1], blk[CLAIM_CELLS * n - 1])
     return
 
 
@@ -4974,6 +4988,7 @@ def child_claims_mono(cov, ent, mark, blk, out, n: Const):
         cov[GEN ** j] = mark
         for c in unroll(0, CLAIM_CELLS):
             blk[CLAIM_CELLS * j + c] = ent[GEN ** (CLAIM_CELLS * j + c)]
+    claims_canonical(blk, n)
     out[0] = cov * GEN ** n
     out[1] = ent * GEN ** (CLAIM_CELLS * n)
     return

@@ -121,10 +121,9 @@ theorem simulateQ_oracleHashWithHash (input : HashInput) :
   simp only [digestBytesEquivBitVec_apply, LeanVM.Protocol.Digest256.toBytes,
     Vector.toList]
 
-theorem simulateQ_thWithHash (parameter : PublicParameter) (fields : AddressFields)
-    (payload : HashInput) :
-    simulateQ σ (thWithHash (m := OracleComp TwoHash) parameter fields payload) =
-      th queryPermutation parameter fields payload := by
+theorem simulateQ_thWithHash (parameter : PublicParameter) (address payload : HashInput) :
+    simulateQ σ (thWithHash (m := OracleComp TwoHash) parameter address payload) =
+      th queryPermutation parameter address payload := by
   simp only [thWithHash, th, simulateQ_bind, simulateQ_pure, simulateQ_oracleHashWithHash]
 
 theorem simulateQ_tweakableHashWithHash (parameter : PublicParameter) (domain : HashDomain)
@@ -201,12 +200,12 @@ theorem simulateQ_shakeWithHash (input : HashInput) (read : ShakeRead) :
 /-- A key read at any SHAKE input yields the public parameter and the remaining PRF bytes. -/
 theorem simulateQ_keyRead (input : HashInput) :
     simulateQ σ (keysOfOutput <$> shakeWithHash (m := OracleComp TwoHash) input .keys) =
-      (do let b ← shake256 queryPermutation input (18 + prfKeyByteCount)
+      (do let b ← shake256 queryPermutation input (18 + 32)
           pure (ofLittleEndianBytes 18 (b.take 18), b.drop 18)) := by
   simp only [simulateQ_map, simulateQ_shakeWithHash, Functor.map_map, bind_pure_comp]
   refine shake256_map_congr _ _ _ _ _ fun b hb ↦ ?_
   have len := take_toList_shakeOutputOf ShakeRead.keys b (by
-    rw [hb]; simp [ShakeRead.bytes, prfKeyByteCount, chainCount])
+    rw [hb]; simp [ShakeRead.bytes, chainCount])
   simp only [keysOfOutput, ← hb, len]
 
 theorem simulateQ_deriveKeysWithHash (secretKey : SecretKey) :

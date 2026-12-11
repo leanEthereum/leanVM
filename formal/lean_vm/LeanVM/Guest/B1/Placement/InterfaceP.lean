@@ -27,12 +27,11 @@ then ascending first column: `stackOffsets`'s order), stores each group's base o
 and lays every column out from its group's base. It returns `g^(Σ 2^κ)` over the committed columns
 and the buffer of their `g^offset`.
 
-The committed columns are `placementsOf`'s: every global column but those with a `q_keccak` slot
-and the `KECCAK` virtual columns (`committedCols`), in global order. A committed column's source
-and adjustment are the specification's (`Prover.colKey`): the memory's columns the memory's, the
-bytecode's its log size `BYTECODE_LOG`, `q_keccak` the `KECCAK` table's plus its slot bits, a
-table's columns their table's. `columnKappas log_mem BYTECODE_LOG τ` are the sizes of all
-`nGlobalCols` columns.
+The committed columns are `placementsOf`'s: every global column but those with a `q_keccak` slot and
+the `KECCAK` virtual columns (`committedCols`), in global order. A committed column's source and
+adjustment are `colKappaKey`'s: the memory's columns the memory's, the bytecode's its log size
+`BYTECODE_LOG`, `q_keccak` the `KECCAK` table's plus its slot bits, a table's columns their table's.
+`columnKappas log_mem BYTECODE_LOG τ` are the sizes of all `nGlobalCols` columns.
 
 * `PCtx rd kappas off`: `off` holds `g^offset` per committed column;
 * `certify_placement_Spec`: under its precondition the function's relation gives the table
@@ -73,9 +72,14 @@ abbrev guestLogBytecode : ℕ := guest_const% BYTECODE_LOG
 /-- `N_COMMITTED_COLS`. -/
 abbrev nCommittedCols : ℕ := guest_const% N_COMMITTED_COLS
 
-/-- Committed column `c`'s kappa source as the specification keys it (`Prover.colKey`):
-`source + 64·adj`. -/
-def colKappaKey (c : ℕ) : ℕ := Prover.colKey guestLogBytecode ((committedCols nGlobalCols).getD c 0)
+/-- Committed column `c`'s kappa source and adjustment as one key, `source + 64·adj`: the memory's
+columns the memory's (`1`), the bytecode's final counts the constant's (`0`) plus `BYTECODE_LOG`,
+`q_keccak` the `KECCAK` table's plus its slot bits, a table's columns their table's (`2 + t`). -/
+def colKappaKey (c : ℕ) : ℕ :=
+  let c' := (committedCols nGlobalCols).getD c 0
+  if c' < 3 then 1 else if c' = 3 then 64 * guestLogBytecode
+  else if c' = 4 then 2 + opKeccak + 64 * qkeccakSlotBits
+  else 1 + (globalColumnBases.filter (· ≤ c')).length
 
 /-- `COL_KAPPA_SRC[c]`: the `kappa_base` entry of committed column `c` (`0` the constant, `1` the
 memory, `2 + t` table `t`). -/

@@ -35,15 +35,15 @@ open LeanVM.Protocol.Verifier LeanVM.Guest.Value.Keccak LeanVM.Protocol.KeccakHa
 /-! ## A climb's nodes -/
 
 /-- Node `z` of the climb from `v` at the index `s` over the siblings `sib`. -/
-def climbAt (node : ℕ → ℕ → Sphincs.Bytes → Id Sphincs.Bytes) (v : Sphincs.Bytes) (s : ℕ)
-    (sib : ℕ → Sphincs.Bytes) : ℕ → Sphincs.Bytes
+def climbAt (node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput) (v : HashSig.HashInput) (s : ℕ)
+    (sib : ℕ → HashSig.HashInput) : ℕ → HashSig.HashInput
   | 0 => v
   | z + 1 => Id.run (node (z + 1) (s / 2 ^ (z + 1))
       (if s / 2 ^ z % 2 = 0 then climbAt node v s sib z ++ sib z else sib z ++ climbAt node v s sib z))
 
 /-- **A climb reaches its last node.** -/
-theorem climb_climbAt (node : ℕ → ℕ → Sphincs.Bytes → Id Sphincs.Bytes) (v : Sphincs.Bytes) (s : ℕ)
-    (sib : ℕ → Sphincs.Bytes) (n : ℕ) :
+theorem climb_climbAt (node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput) (v : HashSig.HashInput) (s : ℕ)
+    (sib : ℕ → HashSig.HashInput) (n : ℕ) :
     Id.run (Sphincs.climb node v s ((List.range n).map sib)) = climbAt node v s sib n :=
   climb_of_nodes (cur := climbAt node v s sib) n fun _ _ => rfl
 
@@ -269,7 +269,7 @@ theorem sph_fors_key_holds (hre0 : IsInK (ρ (.re 0))) (hre1 : IsInK (ρ (.re 1)
     rw [keyHash (forsKey_input _ _ h18) hB, hpre, hsig]
   obtain ⟨hblocks, hL⟩ := keyRows_holds (rd := rd) (ρ := ρ) (c0 := sv (.c 0)) (t := spT0 spRootsType)
     (grid := spForsGrid) (state := spFk) (G := forsKeyCells st) (n := 2) (by decide) hG (fun k hk => hst k hk)
-    (fl := .ofBits { outTwo := true, place := some 0 }) (insL := spForsKeyLastIns.map (Tm.eval ρ))
+    (fl := .mk { outTwo := true, place := some 0 }) (insL := spForsKeyLastIns.map (Tm.eval ρ))
     (o0 := ρ (.signed 0 0)) (o1 := ρ (.signed 0 1)) rfl rfl rfl hLin hlast
   rw [spForsKey_eq, e, Cmd.satList_append]
   exact ⟨hblocks, keccak_sat (by rfl) (by rfl) hL, trivial⟩

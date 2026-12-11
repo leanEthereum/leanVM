@@ -191,10 +191,10 @@ theorem le18_keccakHash_one (data : List UInt8) (h : data.length < 136) :
   rw [le18_keccakHash, keccak256_one _ h, outputValue_eq_take]
 
 /-- **`Th` over Keccak-f[1600], its 18 bytes**: the output value of its input's padded block. -/
-theorem le18_th (P : HashSig.PublicParameter) (A : LeanXmss.AddressFields) (payload : List UInt8)
-    (h : (LeanXmss.thInput P A payload).length < 136) :
+theorem le18_th (P : HashSig.PublicParameter) (A : List UInt8) (payload : List UInt8)
+    (h : (HashSig.hasherInput P A payload).length < 136) :
     HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 P A payload)) =
-      outputValue (keccakF1600 (xorRate zeroState (padBlock (LeanXmss.thInput P A payload)))) :=
+      outputValue (keccakF1600 (xorRate zeroState (padBlock (HashSig.hasherInput P A payload)))) :=
   le18_keccakHash_one _ h
 
 /-- **The message digest's 18 bytes**: the output value of its 122-byte input's padded block. -/
@@ -205,7 +205,7 @@ theorem le18_messageDigest (P : HashSig.PublicParameter) (root : HashSig.Digest)
       outputValue (keccakF1600 (xorRate zeroState (padBlock (LeanXmss.digestInput R P root M key)))) :=
   le18_keccakHash_one _ (by
     simp [LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, HashSig.littleEndianBytes,
-      HashSig.bigEndianBytes])
+      HashSig.bigEndian])
 
 end
 end LeanVM.Guest.B1.Sig

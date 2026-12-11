@@ -274,11 +274,11 @@ the grid's value `i` its end, every step's prefix `P` and the chain step's addre
 theorem sl_chain {rd : Reader} {ρ : LName → E} (D : SlData) {i : ℕ} (hP : D.P.length = 18)
     (hv : (D.values.getD i []).length = 18)
     (hpre : ∀ j < spSteps, chainPre (ρ .c0) ((slT 0).eval ρ) i j =
-      D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
+      D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
     (hcv : ∀ u, ρ (.cv i (D.d i) u) = (Prover.bytesCells (D.chainAt i (u / 2))).getD (u % 2) 0)
     (hend : D.d i < spSteps → gridAt slSt ρ i = D.chainAt i (spSteps - D.d i)) :
     Cmd.SatList rd ρ (wotsChain (lv .c0) (slT 0) (fun u => lv (.cv i (D.d i) u)) slSt i (D.d i) spSteps) := by
-  have hw : ∀ k, D.chainAt i k = kWalk (fun j => D.P ++ Sphincs.address D.layer D.tree
+  have hw : ∀ k, D.chainAt i k = kWalk (fun j => D.P ++ HashSig.address D.layer D.tree
       Sphincs.AddressType.chain D.leaf i j) (D.d i) k (D.values.getD i []) := fun k =>
     sp_chain_kWalk hP _ _ _ _ k _ _ hv
   have hlen : ∀ k, (D.chainAt i k).length = 18 := by
@@ -293,7 +293,7 @@ theorem sl_chain {rd : Reader} {ρ : LName → E} (D : SlData) {i : ℕ} (hP : D
       show 2 * k % 2 = 0 by omega, show (2 * k + 1) % 2 = 1 by omega]
     exact bytesCells_slot (hlen k)
   refine wotsChain_honest (fun k _ => (hslot k).2) fun k hk => ?_
-  have hs := kWalk_succ (fun j => D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
+  have hs := kWalk_succ (fun j => D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.chain D.leaf i j)
     (D.d i) k (D.values.getD i [])
   rw [(hslot k).1, show (lv LName.c0 : Tm LName).eval ρ = ρ .c0 from rfl, hpre _ hk, hw, ← hs, ← hw]
   split_ifs with hl
@@ -393,7 +393,7 @@ theorem sl_key_holds {rd : Reader} {ρ : LName → E} (hlane : IsInK (ρ .lane))
     rw [show spBlocks - 1 + 1 = 6 from rfl, keyHash (otsKey_input _ _ st) hB, hpre, hleaf]
   obtain ⟨hblocks, hL⟩ := keyRows_holds (rd := rd) (ρ := ρ) (c0 := lv .c0) (t := slT spPkType) (grid := slKeyGrid)
     (state := slS) (G := otsKeyCells st) (n := spBlocks - 1) (by decide) hG (fun k hk => hst k hk)
-    (fl := .ofBits { odd := true, outTwo := true, place := some 0 }) (insL := slKeyLastIns.map (Tm.eval ρ))
+    (fl := .mk { odd := true, outTwo := true, place := some 0 }) (insL := slKeyLastIns.map (Tm.eval ρ))
     (o0 := ρ (.leaf 0)) (o1 := ρ (.leaf 1)) rfl rfl rfl hLin hlast
   rw [slKey_eq, e, Cmd.satList_append]
   exact ⟨hblocks, keccak_sat (by rfl) (by rfl) hL, trivial⟩
@@ -414,7 +414,7 @@ def lane : E := (Prover.keyGrid D.ends).2.getD 0 0
 
 /-- The key the layer reaches: the truncated hash of `P`, the key's address and the ends. -/
 def key : List UInt8 :=
-  kHash (D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.wotsPublicKey D.leaf ++ D.ends)
+  kHash (D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.wotsPublicKey D.leaf ++ D.ends)
 
 end SlData
 
@@ -468,7 +468,7 @@ theorem value_length (hsig : 652 ≤ D.sig.length) {i : ℕ} (hi : i < 36) : (D.
 
 theorem digits_eq : D.digits = (List.range 36).map fun i =>
     Sphincs.toNat (Id.run (Sphincs.keccak (m := Id) keccakF1600 (D.P ++
-      Sphincs.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
+      HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr))) /
       2 ^ (256 - 4 * (i + 1)) % 16 := rfl
 
 theorem d_lt (i : ℕ) : D.d i < 16 := by
@@ -515,17 +515,17 @@ theorem y_mul_ofK (a : K) : yW * ofK a = E.ofLimbs 0 a := by
   simp
 
 theorem SlData.lane_eq (D : SlData) :
-    D.lane = ofK (K.ofLane (littleEndianLane (Prover.paddedKeyInput D.ends) 5)) := by
+    D.lane = ofK (K.ofLane (littleEndianLane D.ends 0)) := by
   simp [SlData.lane, Prover.keyGrid]
 
 /-- The grid's cells as the call forms them: `y·lane`, then the hinted cells: the honest grid. -/
-theorem slSt_honest {rd : Reader} {D : SlData} {args : List E} (k : ℕ) :
+theorem slSt_honest {rd : Reader} {D : SlData} {args : List E} (k : ℕ) (hl : 8 ≤ D.ends.length) :
     (slSt k).eval (slHonest rd D args) = honestGrid D.ends k := by
   unfold slSt
   split
   · rename_i h; subst h
     show yW * D.lane = _
-    rw [D.lane_eq, y_mul_ofK, honestGrid_zero]
+    rw [D.lane_eq, y_mul_ofK, honestGrid_zero hl]
     simp [Prover.keyGrid]
   · rfl
 
@@ -552,7 +552,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
     rw [SlData.ends_eq hsig]
     exact List.flatMap_congr fun i hi => by simp only [he, ite_eq_left (List.mem_range.mp hi)]
   have hlen : D.ends.length = 18 * 36 := by rw [hends, length_flatMap_range hel]
-  have hgrid : ∀ k, (slSt k).eval ρ = honestGrid D.ends k := slSt_honest
+  have hgrid : ∀ k, (slSt k).eval ρ = honestGrid D.ends k := fun k ↦ slSt_honest k (by rw [hlen]; norm_num)
   have hgridF : (fun k => (slSt k).eval ρ) = honestGrid D.ends := funext hgrid
   have hctr := SlData.ctr_length hsig
   have hd := SlData.d_lt (D := D)
@@ -561,10 +561,10 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   set o := kHash (thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ D.ctr)
     with ho
   have hX : thPre (ρ .c0) ((slT spEncType).eval ρ) (word 0 0) ++ slotValue (ρ (.m 0)) (ρ (.m 1)) ++ D.ctr =
-      D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr := by
+      D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++ D.ctr := by
     rw [hpreE, show slotValue (ρ (.m 0)) (ρ (.m 1)) = D.signed from hM]
-  have hXlen : (D.P ++ Sphincs.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++
-      D.ctr).length < 136 := by simp [hP, hsl, hctr, Sphincs.address, Sphincs.bigEndian]
+  have hXlen : (D.P ++ HashSig.address D.layer D.tree Sphincs.AddressType.encoding D.leaf ++ D.signed ++
+      D.ctr).length < 136 := by simp [hP, hsl, hctr, HashSig.address, HashSig.bigEndian]
   have hdig : ∀ i < spV, D.d i = nibble o i := by
     intro i hi
     have hn := sp_digits_nibbles (P := D.P) D.layer D.tree D.leaf (M := D.signed) (counter := D.ctr) hXlen
@@ -604,7 +604,7 @@ theorem sl_honest {rd : Reader} {D : SlData} {args : List E} (hm : MemOK rd 256)
   refine ⟨⟨⟨⟨sl_bytes hm hbb (c := fun j => (D.ctr.getD j 0).toNat) (fun j _ => (D.ctr.getD j 0).toNat_lt)
     (fun _ _ => rfl) (fun _ _ _ _ => rfl) (fun _ _ => rfl), sl_enc hctr (fun _ _ => rfl)
     (by rw [show ρ (.m 1) = args.getD 4 0 from rfl]; exact hMt) (henc.trans rfl),
-    sl_lane (a := K.ofLane (littleEndianLane (Prover.paddedKeyInput D.ends) 5)) D.lane_eq⟩,
+    sl_lane (a := K.ofLane (littleEndianLane D.ends 0)) D.lane_eq⟩,
     sl_ranges hm (fun i _ => hd i) (fun _ _ => rfl) (fun _ _ _ _ => rfl)⟩,
     sl_digits D (fun i _ => hd i) (fun _ _ => rfl) hchain (fun _ => rfl) (fun _ => rfl) rfl rfl ?_⟩, hkeyRows⟩
   have e36 : D.digits = (List.range 36).map D.d := by

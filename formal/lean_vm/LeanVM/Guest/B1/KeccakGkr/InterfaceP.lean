@@ -46,7 +46,7 @@ The pack rounds of a layer run in two loops (`keccak_layer__L1_loop0` .. `keccak
 `slice_weight`, `keccak_slot_lanes`) have no core function of their
 own: they are lemmas of `B1/KeccakGkr/`.
 
-**Records.** A round record (`KR_*`) holds a sponge's token, a cursor and a claim, its fields
+**Records.** A round record (`KR_*`) holds a sponge's state, a cursor and a claim, its fields
 `KR_CAP = 11` words apart (`RoundRec`). A claim record (`KC_*`) holds a `KeccakClaim` in the guest's
 factored form (`ClaimRec`): its value, `κ = Σ μ`, a pointer to its point, its sixteen instance
 weights `μ`, and its position weights as a word table times a slice table, `firstWeights words` for

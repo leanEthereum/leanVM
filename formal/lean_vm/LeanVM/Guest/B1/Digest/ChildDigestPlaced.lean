@@ -485,16 +485,16 @@ theorem cc_empty {n : ℕ} {cells : List E} {d0 d1 : E} (hl : cells.length = cla
 
 /-- **`child_claim_list_digest` is complete on the walk by hinted indices.** -/
 theorem childDigestAny_ok (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestAny fs cert := by
-  intro κ Lin eP rg L n base o cells SB hκ hn hl hL hmem hR2 hR3 hLS d0 d1 hd
+  intro κ Lin eP rg L n base o cells SB hκ hn hl hcan hL hmem hR2 hR3 hLS d0 d1 hd
   exact cc_completeAt false hκ hn hLS d0 d1 (cc_empty hl hd)
-    (fun h0 => completeAtDTBR_lowMono (child_claim_list_any_completeAtTB fs cert (Nat.pos_of_ne_zero h0) hn hL hl hmem
+    (fun h0 => completeAtDTBR_lowMono (child_claim_list_any_completeAtTB fs cert (Nat.pos_of_ne_zero h0) hn hL hl hcan hmem
       hR2 hR3 hd) hκ)
 
 /-- **`child_claim_list_digest` is complete on the gap walk.** -/
 theorem childDigestMono_ok (fs : FnId → ℕ) (cert : FnId → V → ℕ) : ChildDigestMono fs cert := by
-  intro κ Lin eP rg L n base o cells SB hκ hn hl hL hinc hend hmem hR2 hR3 hLS d0 d1 hd
+  intro κ Lin eP rg L n base o cells SB hκ hn hl hcan hL hinc hend hmem hR2 hR3 hLS d0 d1 hd
   exact cc_completeAt true hκ hn hLS d0 d1 (cc_empty hl hd)
-    (fun h0 => completeAtDTBR_lowMono (child_claim_list_mono_completeAtTB fs cert hn hL hl hmem hinc hend hR2 hR3
+    (fun h0 => completeAtDTBR_lowMono (child_claim_list_mono_completeAtTB fs cert hn hL hl hcan hmem hinc hend hR2 hR3
       hd) hκ)
 
 end

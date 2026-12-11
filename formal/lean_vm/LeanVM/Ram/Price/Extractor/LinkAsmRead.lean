@@ -239,18 +239,18 @@ theorem readK4_price {i : ℕ} {f : Fin 4 → K} (h : At A i (CostMachine.encode
   ops3
   kit_omega [read_atoms]
 
-theorem readKVec_price {n i : ℕ} {v : Vector K n} (h : At A i (CostMachine.encode v))
-    (hA : A.size < 2 ^ 190) (hn : n ≤ 6) : readKVec.c0.price n A i ≤ 925 * n + 600 := by
+theorem readKFn_price {n i : ℕ} {f : Fin n → K} (h : At A i (CostMachine.encode f))
+    (hA : A.size < 2 ^ 190) (hn : n ≤ 6) : readKFn.c0.price n A i ≤ 925 * n + 600 := by
   have hs := at_le_size h
-  rw [CostMachine.encode_vector] at h hs
-  have hl : (v.toList.flatMap CostMachine.encode).length = n := by
-    simp [List.length_flatMap]
+  rw [CostMachine.encode_fun] at h hs
+  have hl : ((List.ofFn f).flatMap CostMachine.encode).length = n := by
+    simp [List.length_flatMap, List.sum_ofFn]
   have hr := readKs_at h
   have hc := readKs_price hA _ _ h
-  rw [Vector.length_toList] at hr hc
+  rw [List.length_ofFn] at hr hc
   have : arrOfList n = 25 * n + 34 := by simp only [arrOfList, LeanVM.Ram.A]
-  rw [readKVec.c0.price_eq, hr]
-  simp only [List.size_toArray, Vector.length_toList, ↓reduceDIte]
+  rw [readKFn.c0.price_eq, hr]
+  simp only [List.size_toArray, List.length_ofFn, ↓reduceDIte]
   ops3
   kit_omega [read_atoms]
 
@@ -394,29 +394,27 @@ theorem readK3_price {i : ℕ} {x : (K × K) × K} (h : At A i (CostMachine.enco
   simp only [readK_at h1, readK_at h2, readK_at h3, len_k, Nat.add_assoc, Nat.reduceAdd]
   kit_omega [read_atoms]
 
-theorem readKeccak_price {i : ℕ} {om : Vector K 4} {t b c o : K} {x : Vector K 2} {f : KeccakFlags}
+theorem readKeccak_price {i : ℕ} {om : Fin 4 → K} {t b c o : K} {x : Fin 2 → K} {f : KeccakFlags}
     (h : At A i (CostMachine.encode om ++ (CostMachine.encode t ++ (CostMachine.encode b ++
       (CostMachine.encode c ++ (CostMachine.encode o ++ (CostMachine.encode x ++
         CostMachine.encode f)))))))
     (hA : A.size < 2 ^ 190) : readKeccak.c0.price A i ≤ 34000 := by
-  have hv : (CostMachine.encode om).length = 4 := by
-    rw [CostMachine.encode_vector]; simp [List.length_flatMap, List.map_const']
-  have hx : (CostMachine.encode x).length = 2 := by
-    rw [CostMachine.encode_vector]; simp [List.length_flatMap, List.map_const']
+  have hv : (CostMachine.encode om).length = 4 := len_k4 om
+  have hx : (CostMachine.encode x).length = 2 := len_k2 x
   simp only [At.append, len_k, hv, hx, Nat.add_assoc, Nat.reduceAdd] at h
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
   have htbc : At A (i + 4) (CostMachine.encode (((t, b), c) : (K × K) × K)) := by
     change At _ _ ((CostMachine.encode t ++ CostMachine.encode b) ++ CostMachine.encode c)
     simp only [At.append, List.length_append, len_k, Nat.add_assoc, Nat.reduceAdd]
     exact ⟨⟨h2, h3⟩, h4⟩
-  have c1 := readKVec_price h1 hA (by norm_num)
+  have c1 := readKFn_price h1 hA (by norm_num)
   have c2 := readK3_price htbc hA
   have c3 := readK_price h5 hA
-  have c4 := readKVec_price h6 hA (by norm_num)
+  have c4 := readKFn_price h6 hA (by norm_num)
   have c5 := readKFlags_price h7 hA
   rw [readKeccak.c0.price_eq]
-  simp only [readKVec_at h1, hv, readK3_at htbc, len_k3, Nat.add_assoc, Nat.reduceAdd,
-    readK_at h5, len_k, readKVec_at h6, hx, readKFlags_at h7]
+  simp only [readKFn_at h1, hv, readK3_at htbc, len_k3, Nat.add_assoc, Nat.reduceAdd,
+    readK_at h5, len_k, readKFn_at h6, hx, readKFlags_at h7]
   have : ctor 7 = 97 := rfl
   kit_omega [read_atoms]
 

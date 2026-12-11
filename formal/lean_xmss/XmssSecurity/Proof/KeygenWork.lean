@@ -63,7 +63,7 @@ private theorem pays_hash (bytes : HashInput) : Pays (keccakHash queryPermutatio
   · exact pays_bind _ _ 1 0 (absorb ..) fun _ ↦ pays_zero _
   · exact fun _ ↦ pays_zero _
 
-private theorem pays_th (p : PublicParameter) (f : AddressFields) (xs : HashInput) :
+private theorem pays_th (p : PublicParameter) (f : HashInput) (xs : HashInput) :
     Pays (th queryPermutation p f xs) 1 :=
   pays_bind _ _ 1 0 (pays_hash _) fun _ ↦ pays_zero _
 

@@ -272,7 +272,9 @@ private theorem header_none_of_site {p : PublicParameter} {s : LeanXmss.Verifier
     {x : HashInput} (site : LeanXmss.VerifierWitness.AtSite p s x) : header x = none := by
   have outside : ¬ ∃ v, pack v = x := by
     rintro ⟨⟨⟨p',root,k⟩,m,r⟩,eq⟩
-    exact LeanXmss.VerifierWitness.atSite_ne_digest site r p' root m k eq.symm
+    apply LeanXmss.VerifierWitness.atSite_ne_digest site r p' root m k
+    rw [message_input]
+    exact eq.symm
   simp [header,Function.partialInv,outside]
 
 /-- Key generation has queried no packed message header when the adversary first receives

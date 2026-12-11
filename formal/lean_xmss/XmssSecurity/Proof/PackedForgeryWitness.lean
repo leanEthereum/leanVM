@@ -122,6 +122,7 @@ theorem packed_clean_witness (back : Hash) (p root : PublicParameter) (u : Posit
       exact Option.some.inj (sel.symm.trans hw) ▸ low
     · refine ⟨r,s,mem,leaf,?_,digest⟩
       intro same
+      simp only [messageInput, message_input] at same
       have fields := (Concrete.encodingHashInput_inj (parameter := p) (root := root) (leafIndex := k)
         (message := f.message) (randomness := sig.randomizer) (parameter' := p) (root' := root)
         (leafIndex' := k) (message' := r.message) (randomness' := s.randomness) same).2.2.2

@@ -39,13 +39,13 @@ inductive OffsetInstruction
   deriving DecidableEq
 
 /-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is
-`KeccakFlags`, the set ones only, its validity `rfl`: `(.ofBits { outTwo := true, place := some 3 } rfl)`. -/
+`KeccakFlags`, the set ones only, its validity `rfl`: `(.mk { outTwo := true, place := some 3 } rfl)`. -/
 def keccakFlagsTerm (f : KeccakFlags) : String :=
   let bits := [(f.odd, "odd"), (f.outOdd, "outOdd"), (f.outTwo, "outTwo"), (f.outAll, "outAll"),
     (f.val, "val")]
   let fields := (bits.filter (·.1)).map (s!"{·.2} := true") ++
     (f.place.toList.map fun c ↦ s!"place := some {c.val}")
-  "(.ofBits { " ++ ", ".intercalate fields ++ " } rfl)"
+  "(.mk { " ++ ", ".intercalate fields ++ " } rfl)"
 
 /-- The padding instruction, `SET fp[0] = 0`. -/
 def OffsetInstruction.padding : OffsetInstruction := .set 0 0 0
@@ -61,9 +61,10 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
   | .deref o1 o2 o3 mode => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3) mode
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
-      .keccak #v[addressOfIndex m0, addressOfIndex m1, addressOfIndex m2, addressOfIndex m3]
+      .keccak
+        (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
         (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) (addressOfIndex out)
-        #v[addressOfIndex x0, addressOfIndex x1] flags
+        (pair (addressOfIndex x0) (addressOfIndex x1)) flags
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :

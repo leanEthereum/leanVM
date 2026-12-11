@@ -62,8 +62,8 @@ def memoryOf (words : List (Nat × E)) (a : K) : Option E :=
 
 /-- The `KECCAK` with the flags `f`. -/
 def ins (f : KeccakFlags) : LeanIsaInstruction :=
-  .keccak (Vector.ofFn fun i ↦ addressOfIndex (2 + i.val)) (addressOfIndex 6) (addressOfIndex 10)
-    (addressOfIndex 11) (addressOfIndex 20) #v[addressOfIndex 15, addressOfIndex 17] f
+  .keccak (fun i ↦ addressOfIndex (2 + i.val)) (addressOfIndex 6) (addressOfIndex 10)
+    (addressOfIndex 11) (addressOfIndex 20) (pair (addressOfIndex 15) (addressOfIndex 17)) f
 
 /-- The seventeen cells: thirteen state cells, then the slots' four cells, zero past `slots`'s
 end. -/
@@ -333,7 +333,7 @@ def r4 : Fin 17 → E := cells17 c4
 
 /-- A placed write with or without `val`. -/
 def placed (val : Bool) (c : Fin 8) : KeccakFlags :=
-  KeccakFlags.ofBits { val, outTwo := true, place := some c } (by cases val <;> rfl)
+  KeccakFlags.mk { val, outTwo := true, place := some c } (by cases val <;> rfl)
 
 -- The test's own checks on its cells: a step holds no value byte and no padding in its message
 -- cells, a node's tail cell `4` holds byte `76`'s padding.
@@ -373,7 +373,7 @@ fails. A placed write in the odd input layout: the output `kOut` read back as th
 #guard (List.finRange 8).all fun c ↦ (List.finRange 8).all fun c' ↦
   c == c' || run1 (placed false c) r4 (placedOut c' fill' evenV) == none
 
-#guard run1 (KeccakFlags.ofBits { odd := true, outTwo := true, place := some 0 }) (cells17 kOut)
+#guard run1 (KeccakFlags.mk { odd := true, outTwo := true, place := some 0 }) (cells17 kOut)
   (placedOut 0 fill (valueOf (keccakF1600 (oddLanes kOut)))) = some ⟨g, 1⟩
 
 end LeanVMTests.Semantics.Keccak

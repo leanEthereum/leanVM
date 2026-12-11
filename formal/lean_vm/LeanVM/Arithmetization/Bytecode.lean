@@ -139,7 +139,7 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
       match keccakFlags? v[11] with
       | some flags =>
         if v[12] = 0 then
-          some (.keccak #v[v[1], v[2], v[3], v[4]] v[5] v[6] v[7] v[8] #v[v[9], v[10]] flags)
+          some (.keccak (quad v[1] v[2] v[3] v[4]) v[5] v[6] v[7] v[8] (pair v[9] v[10]) flags)
         else none
       | none => none
   | none => none
@@ -147,16 +147,14 @@ def decode (v : Vector K 13) : Option LeanIsaInstruction :=
 /-! ## Proof helpers -/
 
 /-- A four-vector is its four entries. -/
-private theorem vec4_self (v : Vector K 4) : #v[v[0], v[1], v[2], v[3]] = v := by
-  obtain ⟨⟨l⟩, hl⟩ := v
-  match l, hl with
-  | [_, _, _, _], _ => rfl
+private theorem quad_self (om : Fin 4 → K) : quad (om 0) (om 1) (om 2) (om 3) = om := by
+  funext i
+  fin_cases i <;> rfl
 
 /-- A two-vector is its two entries. -/
-private theorem vec2_self (v : Vector K 2) : #v[v[0], v[1]] = v := by
-  obtain ⟨⟨l⟩, hl⟩ := v
-  match l, hl with
-  | [_, _], _ => rfl
+private theorem pair_self (ox : Fin 2 → K) : pair (ox 0) (ox 1) = ox := by
+  funext i
+  fin_cases i <;> rfl
 
 /-! ## Load-bearing lemmas -/
 
@@ -211,11 +209,10 @@ private theorem oneNat_lt (o : Option (Fin 8)) : oneNat o < 256 := by
   · decide
   · exact lt_of_lt_of_le (Nat.pow_lt_pow_right (by decide) s.isLt) (by decide)
 
-private theorem term_bit (b : Bool) (k : ℕ) : (if b then 2 ^ k else 0) = 2 ^ k * bitNat b := by
-  cases b <;> simp [bitNat]
+private theorem toNat_bitNat (b : Bool) : b.toNat = bitNat b := by cases b <;> rfl
 
-private theorem term_one (o : Option (Fin 8)) (k : ℕ) :
-    (match o with | some s => 2 ^ (k + s.val) | none => 0) = 2 ^ k * oneNat o := by
+private theorem place_oneNat (o : Option (Fin 8)) :
+    (o.map fun c ↦ 2 ^ (5 + c.val)).getD 0 = 2 ^ 5 * oneNat o := by
   rcases o with _ | s <;> simp [oneNat, pow_add]
 
 private theorem wordBit_of {n k : ℕ} {b : Bool} (h : n / 2 ^ k % 2 = bitNat b) : wordBit n k = b := by
@@ -242,7 +239,7 @@ theorem keccakFlagWord_toNat (f : KeccakFlags) :
   have h1 := oneNat_lt place
   rcases place with _ | s <;>
   · simp only [oneNat] at h1
-    simp only [keccakFlagWord, flagNat, K.ofBits, term_bit, oneNat, pow_add]
+    simp only [keccakFlagWord, flagNat, K.ofBits, toNat_bitNat, place_oneNat, oneNat]
     refine (UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (b := 2 ^ 13) ?_ (by decide))).trans ?_ <;>
       omega
 
@@ -344,7 +341,7 @@ theorem keccakFlags?_eq_some_iff {w : K} {f : KeccakFlags} :
 theorem decode_entry (i : LeanIsaInstruction) : decode (busEntry i) = some i := by
   cases i with
   | keccak om otail ob8 ocap oout ox flags =>
-    simp [decode, busEntry, opcode?_code, vec4_self, vec2_self, keccakFlags?_word]
+    simp [decode, busEntry, opcode?_code, quad_self, pair_self, keccakFlags?_word]
   | _ => simp [decode, busEntry, opcode?_code, derefMode?_flags, ofLimbs_limb, Spare5]
 
 /-- `decode` is the exact inverse of `entry`: a vector decodes to an instruction only when it is
@@ -379,7 +376,7 @@ theorem decode_eq_some_iff {v : Vector K 13} {i : LeanIsaInstruction} : decode v
         cases h
         rw [keccakFlags?_eq_some_iff] at h11
         refine Vector.ext fun j hj ↦ ?_
-        interval_cases j <;> simp [busEntry, hop, h11, h12]
+        interval_cases j <;> simp [busEntry, hop, h11, h12, quad, pair]
       all_goals
         split_ifs at h with hz
         cases h

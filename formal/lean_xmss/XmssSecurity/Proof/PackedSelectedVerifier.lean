@@ -84,7 +84,7 @@ theorem selected_hash_cost (pk : PublicKeyFields) (s : SignatureFields) (word : 
   classical
   let wt (x : HashInput) := keptFee pk.parameter i (.inr x)
   have one x : wt x ≤ 1 := by change (if Kept pk.parameter i x then 1 else 0) ≤ 1; split <;> decide
-  have tweak (d : LeanXmss.HashDomain) xs n (lim : wt (LeanXmss.thInput pk.parameter (LeanXmss.hashDomainFields d) xs) ≤ n) :
+  have tweak (d : LeanXmss.HashDomain) xs n (lim : wt (HashSig.hasherInput pk.parameter (LeanXmss.hashDomainAddress d) xs) ≤ n) :
       QueryCostAtMost (spec := LeanXmss.HashSpec) (Verification.tweakableHashWithHash pk.parameter d xs) wt n :=
     ((isWeightBound_query (spec := LeanXmss.HashSpec) wt _).bind (b := 0) fun _ => isWeightBound_pure _ _ 0).mono lim
   have walk j start n v : QueryCostAtMost (spec := LeanXmss.HashSpec)

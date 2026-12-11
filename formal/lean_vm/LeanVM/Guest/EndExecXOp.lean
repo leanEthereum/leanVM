@@ -263,7 +263,7 @@ theorem runOp_used {C : Ctx} {s s' : St} {op : Op} {ins : LeanIsaInstruction} {�
       obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
       obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
       have hj' : j < l.length := by simpa using hj
-      have hkc : g ^ l[j] = keccakCellOffset om otail ob8 ocap ox ⟨j, by omega⟩ := by
+      have hkc : g ^ l[j] = keccakInputCellOffset om otail ob8 ocap ox ⟨j, by omega⟩ := by
         simpa using (List.forall₂_iff_get.mp hl).2 j (by simp; omega) hj'
       have h := readCells_some hcells ⟨j, by omega⟩
       rw [← hkc, ← pow_add] at h

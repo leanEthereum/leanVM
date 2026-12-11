@@ -291,13 +291,13 @@ def kf(**bits):
 
 
 def keccak_flags(e):
-    """A `KECCAK`'s flags term `(.ofBits { outTwo := true, place := some 3, ... })` (or `KeccakFlags.ofBits`) as a
+    """A `KECCAK`'s flags term `(.mk { outTwo := true, place := some 3, ... })` (or `KeccakFlags.mk`) as a
     `KF`."""
     h, a = head(e)
     # the generated data's validity proof, rfl, after the bits
     if len(a) == 2 and a[1] == ('id', 'rfl'):
         a = a[:1]
-    assert h in ('.ofBits', 'KeccakFlags.ofBits') and len(a) == 1 and a[0][0] == 'struct', e
+    assert h in ('.mk', 'KeccakFlags.mk') and len(a) == 1 and a[0][0] == 'struct', e
     d = {}
     for k, v in a[0][1]:
         if k == 'place':
@@ -314,7 +314,7 @@ def keccak_flags_text(f):
     """The Lean term of the flags `keccak_flags` reads (`Offset.keccakFlagsTerm`)."""
     xs = ['%s := true' % k for k in KF_BITS if getattr(f, k)]
     xs += ['place := some %d' % f.place] if f.place is not None else []
-    return '(.ofBits { %s })' % ', '.join(xs)
+    return '(.mk { %s })' % ', '.join(xs)
 
 
 def core_atom(e, env):

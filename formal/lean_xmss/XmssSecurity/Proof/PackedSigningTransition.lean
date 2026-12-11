@@ -86,6 +86,7 @@ theorem signing_registers_append (p : PublicParameter) (u : Position → Digest)
         by_contra bad
         simp [LeanXmss.Codeword.decode,bad] at dec
       subst sig
+      rw [messageInput, message_input] at ok
       exact ⟨_,valid_entry last _ ok,ok⟩
 
 private theorem fresh_sign_free (p : PublicParameter) (honest : StructuralSite → HashInput)
@@ -112,7 +113,8 @@ private theorem fresh_sign_free (p : PublicParameter) (honest : StructuralSite �
         apply Nat.le_zero.mpr
         apply ite_eq_right
         rintro (⟨s,loc,_⟩ | ⟨prior,sig,mem,head,_⟩)
-        · exact (atSite_ne_digest loc _ p ctx.root r.message r.leafIndex) rfl
+        · apply atSite_ne_digest loc _ p ctx.root r.message r.leafIndex
+          exact (message_input ..).symm
         · have index := Option.some.inj ((header_input ..).symm.trans head)
           exact fresh prior sig mem (congrArg (fun a : Slice => a.2.2) index)
       · exact fun _ => isWeightBound_pure _ _ 0

@@ -135,27 +135,27 @@ theorem le18_zero : HashSig.littleEndianBytes 18 (0 : HashSig.Randomizer) = List
   decide
 
 /-- The zero index's big-endian bytes. -/
-theorem be4_zero : HashSig.bigEndianBytes 4 (BitVec.ofNat 32 0) = List.replicate 4 0 := by decide
+theorem be4_zero : HashSig.bigEndian 4 0 = List.replicate 4 0 := by decide
 
 /-- leanXMSS's digest input: `R`, then `P ‖ root ‖ M'`, then `BE_32(e)`. -/
 theorem digestInput_split (R : HashSig.Randomizer) (P : HashSig.PublicParameter) (root : HashSig.Digest)
     (M : HashSig.Message) (k : LeanXmss.LeafIndex) :
     LeanXmss.digestInput R P root M k = HashSig.littleEndianBytes 18 R ++
       (HashSig.littleEndianBytes 18 P ++ HashSig.littleEndianBytes 18 root ++ LeanXmss.framedMessage M) ++
-      HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val) := by
+      HashSig.bigEndian 4 k.val := by
   simp only [LeanXmss.digestInput, List.append_assoc]
 
 theorem length_framedMessage (M : HashSig.Message) : (LeanXmss.framedMessage M).length = 64 := by
   simp [LeanXmss.framedMessage, LeanXmss.context]
 
-theorem length_be4 (n : ℕ) : (HashSig.bigEndianBytes 4 (BitVec.ofNat 32 n)).length = 4 := by
-  simp [HashSig.bigEndianBytes]
+theorem length_be4 (n : ℕ) : (HashSig.bigEndian 4 n).length = 4 := by
+  simp [HashSig.bigEndian]
 
 /-! ## leanXMSS's message digest -/
 
 /-- The leanXMSS claim's block: the digest input with `R` and the index zero, padded. -/
 def xBlock (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) : List UInt8 :=
-  padBlock (LeanXmss.claimDigestInput pk M)
+  padBlock (LeanXmss.digestInput 0 pk.parameter pk.root M ⟨0, by decide⟩)
 
 /-- **leanXMSS's digest row's block**: cells `0` to `8` the claim's block's lane pairs, cell `0`
 plus `R`'s first sixteen bytes `r0`, cell `1` plus its last two `r1`, cell `7` plus the index's four
@@ -164,7 +164,7 @@ theorem xmssDigest_block (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
     (k : LeanXmss.LeafIndex) {cells : List E} {r0 r1 lb : E} (hlen : cells.length = 9)
     (hr0 : cellBytes r0 = (HashSig.littleEndianBytes 18 R).take 16)
     (hr1 : cellBytes r1 = (HashSig.littleEndianBytes 18 R).drop 16 ++ List.replicate 14 0)
-    (hlb : cellBytes lb = List.replicate 6 0 ++ HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val) ++
+    (hlb : cellBytes lb = List.replicate 6 0 ++ HashSig.bigEndian 4 k.val ++
       List.replicate 6 0)
     (hc : ∀ i < 9, cells.getD i 0 =
       lanePair (xBlock pk M) i + [r0, r1, 0, 0, 0, 0, 0, lb, 0].getD i 0) :
@@ -172,24 +172,23 @@ theorem xmssDigest_block (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
   set Cm := HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.littleEndianBytes 18 pk.root ++
     LeanXmss.framedMessage M
   have hCm : Cm.length = 100 := by simp [Cm, length_framedMessage, HashSig.littleEndianBytes]
-  have hlenD : (HashSig.littleEndianBytes 18 R ++ Cm ++ HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val)).length = 122 := by
+  have hlenD : (HashSig.littleEndianBytes 18 R ++ Cm ++ HashSig.bigEndian 4 k.val).length = 122 := by
     simp [hCm, length_be4, HashSig.littleEndianBytes]
   have hD : (LeanXmss.digestInput R pk.parameter pk.root M k).length = 122 := by
     rw [digestInput_split]; exact hlenD
   have hle18 : (HashSig.littleEndianBytes 18 R).length = 18 := by simp [HashSig.littleEndianBytes]
   refine block_of_pairs hlen hc (by rw [length_padBlock _ (by rw [hD]; decide)]; rfl) fun j hj ↦ ?_
-  rw [digestInput_split, padBlock_xor (by rw [hlenD]; omega) hj, xBlock, LeanXmss.claimDigestInput,
-    digestInput_split]
+  rw [digestInput_split, padBlock_xor (by rw [hlenD]; omega) hj, xBlock, digestInput_split]
   rw [le18_zero, be4_zero, hle18, length_be4]
   congr 1
   have e : cellsBytes [r0, r1, 0, 0, 0, 0, 0, lb, 0] = HashSig.littleEndianBytes 18 R ++
-      List.replicate 100 0 ++ HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val) ++ List.replicate 22 0 := by
+      List.replicate 100 0 ++ HashSig.bigEndian 4 k.val ++ List.replicate 22 0 := by
     have z : cellBytes (0 : E) = List.replicate 16 0 := rfl
     simp only [cellsBytes_cons, cellsBytes_nil, hr0, hr1, hlb, z, List.append_nil]
     simp only [← List.append_assoc, List.take_append_drop, append_rep_rep]
   rw [e, hCm]
   set X := HashSig.littleEndianBytes 18 R ++ List.replicate 100 0 ++
-    HashSig.bigEndianBytes 4 (BitVec.ofNat 32 k.val) with hX
+    HashSig.bigEndian 4 k.val with hX
   have hXl : X.length = 122 := by simp [hX, hle18, length_be4]
   by_cases h122 : j < 122
   · rw [getD_append_left' (l := X) (by omega)]
@@ -243,7 +242,7 @@ significant) to `b3`. -/
 theorem cellBytes_leafBytes {b0 b1 b2 b3 : ℕ} (hb0 : b0 < 256) (hb1 : b1 < 256) (hb2 : b2 < 256)
     (hb3 : b3 < 256) :
     cellBytes (word (2 ^ 56 * b2 + 2 ^ 48 * b3) (2 ^ 8 * b0 + b1)) =
-      List.replicate 6 0 ++ HashSig.bigEndianBytes 4 (BitVec.ofNat 32 (idxOf b0 b1 b2 b3)) ++
+      List.replicate 6 0 ++ HashSig.bigEndian 4 (idxOf b0 b1 b2 b3) ++
         List.replicate 6 0 := by
   have e := toBytes_byteNum (bs := [0, 0, 0, 0, 0, 0, b3, b2]) rfl (by simp; omega)
   have e' := toBytes_byteNum (bs := [b1, b0, 0, 0, 0, 0, 0, 0]) rfl (by simp; omega)
@@ -252,8 +251,7 @@ theorem cellBytes_leafBytes {b0 b1 b2 b3 : ℕ} (hb0 : b0 < 256) (hb1 : b1 < 256
   rw [show 2 ^ 56 * b2 + 2 ^ 48 * b3 = 0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 *
     (0 + 256 * (b3 + 256 * (b2 + 256 * 0))))))) by omega, e,
     show 2 ^ 8 * b0 + b1 = b1 + 256 * (b0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 * (0 + 256 *
-      (0 + 256 * (0 + 256 * 0))))))) by omega, e', bigEndianBytes_ofNat,
-    Nat.mod_eq_of_lt (show idxOf b0 b1 b2 b3 < 2 ^ (8 * 4) by simp only [idxOf]; omega), bigEndian_four]
+      (0 + 256 * (0 + 256 * 0))))))) by omega, e', bigEndian_four]
   simp only [List.map_cons, List.map_nil, List.replicate, List.cons_append, List.nil_append,
     List.cons.injEq, and_true]
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, ?_, ?_, ?_, ?_, rfl, rfl, rfl, rfl, rfl, rfl⟩ <;>
@@ -288,22 +286,22 @@ theorem lanePair_padBlock_zero {d : List UInt8} (hd : d.length < 135) (hz : ∀ 
     hl 1 (by omega)]
   rfl
 
-theorem length_claimDigestInput (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
-    (LeanXmss.claimDigestInput pk M).length = 122 := by
-  simp [LeanXmss.claimDigestInput, LeanXmss.digestInput, length_framedMessage, HashSig.littleEndianBytes,
-    HashSig.bigEndianBytes]
+theorem length_digestInput (R : HashSig.Randomizer) (P : HashSig.PublicParameter)
+    (root : HashSig.Digest) (M : HashSig.Message) (k : LeanXmss.LeafIndex) :
+    (LeanXmss.digestInput R P root M k).length = 122 := by
+  simp [LeanXmss.digestInput, length_framedMessage, HashSig.littleEndianBytes, HashSig.bigEndian]
 
 theorem xBlock_zero (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
     lanePair (xBlock pk M) 0 = 0 := by
-  refine lanePair_padBlock_zero (by rw [length_claimDigestInput]; omega) (fun j hj ↦ ?_)
-    (by rw [length_claimDigestInput]; omega)
-  rw [LeanXmss.claimDigestInput, digestInput_split, le18_zero, List.append_assoc,
+  refine lanePair_padBlock_zero (by rw [length_digestInput]; omega) (fun j hj ↦ ?_)
+    (by rw [length_digestInput]; omega)
+  rw [digestInput_split, le18_zero, List.append_assoc,
     getD_append_left' (by simp; omega)]
   exact getD_replicate_zero _ _
 
 theorem xBlock_close (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
     lanePair (xBlock pk M) 8 = word (2 ^ 63) 0 :=
-  lanePair_padBlock_close (by rw [length_claimDigestInput]; omega)
+  lanePair_padBlock_close (by rw [length_digestInput]; omega)
 
 /-- Bytes `56` to `81` of the leanXMSS claim's block: the context's, inside `M'`. -/
 theorem xBlock_getD_ctx (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) {j : ℕ} (h1 : 56 ≤ j)
@@ -315,8 +313,8 @@ theorem xBlock_getD_ctx (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) {j
   have hCm : (HashSig.littleEndianBytes 18 pk.parameter ++ HashSig.littleEndianBytes 18 pk.root ++
       LeanXmss.framedMessage M).length = 100 := by simp [hP, hr, length_framedMessage]
   have hc : LeanXmss.context.length = 26 := rfl
-  rw [xBlock, padBlock_getD _ (by rw [length_claimDigestInput]; omega) (by omega),
-    length_claimDigestInput, ite_eq_left (by omega), LeanXmss.claimDigestInput, digestInput_split,
+  rw [xBlock, padBlock_getD _ (by rw [length_digestInput]; omega) (by omega),
+    length_digestInput, ite_eq_left (by omega), digestInput_split,
     getD_append3, ite_eq_right (by rw [h0]; omega), ite_eq_left (by rw [h0, hCm]; omega), h0,
     getD_append3, ite_eq_right (by rw [hP]; omega), ite_eq_right (by rw [hP, hr]; omega), hP, hr,
     LeanXmss.framedMessage, getD_append3]
@@ -354,14 +352,14 @@ theorem xmssDigest_row (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
     (hc4 : c4 = lanePair (xBlock pk M) 3) (hF : F = lanePair (xBlock pk M) 4)
     (hc5 : c5 = lanePair (xBlock pk M) 5) (hc6 : c6 = lanePair (xBlock pk M) 6)
     (hc7 : c7 = lanePair (xBlock pk M) 7)
-    (h : KeccakHolds (.ofBits { outTwo := true, place := some 0 })
+    (h : KeccakHolds (.mk { outTwo := true, place := some 0 })
       ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F, c5, c6, c7 + word (2 ^ 56 * B2 + 2 ^ 48 * B3) (2 ^ 8 * B0 + B1),
         word (2 ^ 63) 0] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [o0, o1]) :
     slotValue o0 o1 = HashSig.littleEndianBytes 18
       (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter pk.root
         ⟨idxOf B0 B1 B2 B3, idxOf_lt hB0 hB1 hB2 hB3⟩ M
         (rOf (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1])))) := by
-  have hw := ((freshRow (f := .ofBits { outTwo := true, place := some 0 }) (by decide) (by decide)
+  have hw := ((freshRow (f := .mk { outTwo := true, place := some 0 }) (by decide) (by decide)
     (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2
   have hp := (keccakWrites_placed (c := 0) (by decide)).mp hw
   set R := rOf (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1])
@@ -436,12 +434,12 @@ theorem sphincsDigest_row {P root M : List UInt8} (hP : P.length = 18) (hroot : 
     (hc4 : c4 = lanePair (spBlock P root M) 3) (hF0 : F0 = lanePair (spBlock P root M) 4)
     (hF1 : F1 = lanePair (spBlock P root M) 5) (hc5 : c5 = lanePair (spBlock P root M) 6)
     (hc6 : c6 = lanePair (spBlock P root M) 7) (hc7 : c7 = lanePair (spBlock P root M) 8)
-    (h : KeccakHolds (.ofBits { outTwo := true })
+    (h : KeccakHolds (.mk { outTwo := true })
       ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F0, F1, c5, c6, c7] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0])
       [o0, o1]) :
     (o0, o1) = digestHalves (keccak256
       (Sphincs.messageDigestInput (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]) P root M)) := by
-  have hw := ((freshRow (f := .ofBits { outTwo := true }) (by decide) (by decide)
+  have hw := ((freshRow (f := .mk { outTwo := true }) (by decide) (by decide)
     (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2
   set R := cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]
   have hRl : R.length = 18 := by simp [R]

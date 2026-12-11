@@ -123,7 +123,7 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
         Nat.add_comm 2 t, vt_tau_getD lm _ ht] at this
   -- the round count
   obtain ⟨n, hgn, hτn, hτex, hnm⟩ := vt_zc_n hμ Lm hrd h hτ hkbt hml hmu
-  -- the token chain: the fresh words, the bytecode share, xi, the table sumcheck, the evaluations
+  -- the sponge's chain: the fresh words, the bytecode share, xi, the table sumcheck, the evaluations
   set L := layoutOf bc lm rows with hL
   have hlb : L.logBytecode = 19 := vt_layout_logBytecode bc lm rows hbc
   obtain ⟨hfr, -, -, -, -, -⟩ := vt_fresh h hS0

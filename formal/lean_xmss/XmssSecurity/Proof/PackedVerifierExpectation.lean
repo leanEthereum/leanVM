@@ -86,9 +86,10 @@ private theorem verifierLoss_of_covered (pk : PublicKey) (f : Forgery) (u : Posi
       obtain ⟨a,v⟩ := pair
       have eq := (decodeProbe_eq_some ..).mp h
       exact (LeanXmss.VerifierWitness.atSite_ne_digest
-        (LeanXmss.VerifierWitness.chain_atSite pk.parameter a.1 a.2.1 a.2.2 v) _ _ _ _ _ eq).elim
+        (LeanXmss.VerifierWitness.chain_atSite pk.parameter a.1 a.2.1 a.2.2 v) _ _ _ _ _
+        (eq.trans (message_input pk.parameter pk.root f.leafIndex f.message f.signature.randomness).symm)).elim
   unfold verifierLoss
-  rw [LeanXmss.Verification.verify_eq_afterDigest,simulateQ_bind,simulateQ_spec_query,probe_bind]
+  rw [LeanXmss.Verification.verify_eq_afterDigest, message_input, simulateQ_bind,simulateQ_spec_query,probe_bind]
   change probeEval u (maskedHash pk.parameter ends high depth addr) c
     (fun w c' => probeEval u (tail w) c' (fun _ _ => 0)) ≤ _
   simp only [maskedHash,physicalProbe,disappear,simulateQ_pure,pure_bind]

@@ -48,7 +48,7 @@ theorem win_selected (pk : PublicKey) (u : Position → Digest) (ends : Ends)
     obtain ⟨x,site,w,sel,addr,ne,seen,same⟩ := packed_structural_witness_selected _ _ _ _ _ _ _ setup
       (le_of_mem_support_run _ _ hz) _ (toRealSig f.leafIndex f.signature) d dec hit (fun t ht => (reads t ht).2)
     have msg := installed_message_output (Concrete.replayHash last) pk.parameter pk.root u ends high f.leafIndex f.message (toRealSig f.leafIndex f.signature).randomizer
-    rw [msg] at dec
+    rw [msg, messageInput, message_input] at dec
     let xmsg := Concrete.encodingHashInput pk.parameter pk.root f.leafIndex f.message f.signature.randomness
     let i := selectedIndex u ends f (Concrete.replayHash last xmsg)
     have decoded : LeanXmss.Codeword.decode ((Concrete.replayHash last xmsg).extractLsb' 0 144) = some d := dec

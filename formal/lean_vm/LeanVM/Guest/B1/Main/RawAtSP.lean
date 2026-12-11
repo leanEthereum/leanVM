@@ -522,7 +522,7 @@ variable {fs : FnId → ℕ} {fp : ℕ} {bytecode : List K} {iv : Digest256} {s 
 /-- **Raw leanSPHINCS signature `j`'s slot is `coveragePlan`'s direct slot.** -/
 theorem rawSD_slot {j : ℕ} (hj : j < (hRawS s w).length) :
     (slotsOf (sPlan s w)).getD j 0 = (sPlan s w).directSlots.getD j 0 := by
-  obtain ⟨hk', hs, e, -⟩ := plan_raw s.claims.sphincs ((hRawS s w).map (·.1.toClaim))
+  obtain ⟨hk', hs, e, -⟩ := plan_raw s.claims.sphincs ((hRawS s w).map (·.1))
     (w.children.map (·.statement.claims.sphincs)) (k := j) (by simpa using hj)
   exact (List.getD_eq_getElem _ _ hs).trans (e.trans (List.getD_eq_getElem _ _ hk').symm)
 
@@ -530,11 +530,11 @@ theorem rawSD_slot {j : ℕ} (hj : j < (hRawS s w).length) :
 theorem rawS_pops_sameStreams (fs : FnId → ℕ) (fp : ℕ) (hn : NodeRelation bytecode iv s w)
     (d0 : LeanSphincsClaim × Sphincs.Signature) :
     SameStreams ((List.range' 0 ((hRawS s w).length - 0)).flatMap (l3Pops (rawSD fs fp hn d0)))
-      ((w.sphincsSignatures.zip (Coverage.coveragePlan s.claims.sphincs (w.sphincsSignatures.map (·.1.toClaim))
+      ((w.sphincsSignatures.zip (Coverage.coveragePlan s.claims.sphincs (w.sphincsSignatures.map (·.1))
           (w.children.map (·.statement.claims.sphincs))).directSlots).flatMap
         (fun (c, slot) ↦ ("sp_raw_index", [Hints.count slot]) ::
             Hints.sphincsHints c.1.1 c.1.2 c.2)) := by
-  have hlen := plan_raw_length s.claims.sphincs (w.sphincsSignatures.map (·.1.toClaim))
+  have hlen := plan_raw_length s.claims.sphincs (w.sphincsSignatures.map (·.1))
     (w.children.map (·.statement.claims.sphincs))
   rw [List.length_map] at hlen
   rw [flatMap_range_getD _ _ d0 0 _ hlen.ge, Nat.sub_zero, ← List.range_eq_range']

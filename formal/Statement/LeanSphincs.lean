@@ -7,8 +7,8 @@ public import Statement.HashSignatures
 
 The scheme specified in `doc/lean_sphincs`: SLH-DSA (FIPS 205) on Keccak-256, with WOTS+C as its
 one-time signature, a hypertree of layers of different heights, and a key that keeps a part of its
-top tree. Every value is a byte string (`Bytes`) and every hash is Keccak-256 (`keccak`) or SHAKE256
-(`shake`) over a permutation `π` of the Keccak state, in any monad.
+top tree. Every value is a byte string (`HashInput`) and every hash is Keccak-256 (`keccak`) or
+SHAKE256 (`shake256`) over a permutation `π` of the Keccak state, in any monad.
 
 * `n = 18`: every hash value (`P`, a node, a chain value, a secret, `R`) has 18 bytes. The tweakable
   hash `Th(P, ADRS, x)` is the first 18 bytes of Keccak-256 of `P ‖ ADRS ‖ x` (`tweakableHash`),
@@ -34,11 +34,11 @@ top tree. Every value is a byte string (`Bytes`) and every hash is Keccak-256 (`
 **The signer** makes the deployed signer's hash calls, call for call, from the secret key at each
 signature (`sign`): key generation (`keygen`: the key derivation, the kept part of the top tree, the
 surrogates), then the randomizer search, the digest, each FORS tree in tree order (its SHAKE256
-secrets, its leaves, its levels), the FORS key, then per layer from the bottom up the counter search,
-the chain starts, the chains, and for the two lower layers the tree rebuilt (its leaves' keys in leaf
-order, then its levels); the top layer's path is read from the kept levels and the surrogates. The
-deployed signer may compute independent calls in parallel: here they run in that order, with the
-same calls and inputs.
+secrets, its leaves, its levels), the FORS key, then per layer from the bottom up the counter
+search, the chain starts, the chains, and for the two lower layers the tree rebuilt (its leaves'
+keys in leaf order, then its levels); the top layer's path is read from the kept levels and the
+surrogates. The deployed signer may compute independent calls in parallel: here they run in that
+order, with the same calls and inputs.
 
 Then the SUF-CMA game of `Statement/SufCma.lean`, and the end statement
 `Sphincs.LeanSphincsStronglyUnforgeable`, proved by `Sphincs.leanSphincsStronglyUnforgeable`
@@ -49,11 +49,9 @@ Then the SUF-CMA game of `Statement/SufCma.lean`, and the end statement
 
 namespace Sphincs
 
-open HashSig (Message)
+open HashSig (HashInput Message bigEndian address)
+open HashSig.OverPermutation (shake256)
 open LeanVM.Semantics (KeccakState)
-
-/-- A byte string. -/
-abbrev Bytes := List UInt8
 
 /-! ### Parameters -/
 
@@ -61,9 +59,10 @@ abbrev Bytes := List UInt8
 def valueBytes : Nat := 18
 /-- The heights of the three layers' trees, the bottom layer first: 28 in all. -/
 def layerHeights : List Nat := [5, 5, 18]
-/-- The top layer, `2`, and its height, `18`. -/
+/-- The top layer, `2`. -/
 def topLayer : Nat := 2
-def topHeight : Nat := 18
+/-- The top layer's height. -/
+def topHeight : Nat := layerHeights.getD topLayer 0
 /-- `k`, the FORS trees. -/
 def forsTreeCount : Nat := 16
 /-- `a`, the height of a FORS tree. -/
@@ -90,11 +89,11 @@ def keptHeight : Nat := 10
 def signatureLimit : Nat := 340000
 
 /-- The scheme's tag, the 11 ASCII bytes of `leanSPHINCS`. -/
-def schemeTag : Bytes := [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43, 0x53]
+def schemeTag : HashInput := [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43, 0x53]
 
 /-- The context of a message, the 40 ASCII bytes of `leanSPHINCS:n18:h5.5.18:k16a10w16v36T340`: the
 parameter set. -/
-def contextString : Bytes :=
+def contextString : HashInput :=
   [0x6c, 0x65, 0x61, 0x6e, 0x53, 0x50, 0x48, 0x49, 0x4e, 0x43,
     0x53, 0x3a, 0x6e, 0x31, 0x38, 0x3a, 0x68, 0x35, 0x2e, 0x35,
     0x2e, 0x31, 0x38, 0x3a, 0x6b, 0x31, 0x36, 0x61, 0x31, 0x30,
@@ -102,7 +101,7 @@ def contextString : Bytes :=
 
 /-- FIPS 205's pure framing of a message under the context: `0x00 ‖ len(ctx) ‖ ctx`, the bytes
 before the message in `M'`. -/
-def messageFrame : Bytes := [0x00, 0x28] ++ contextString
+def messageFrame : HashInput := [0x00, contextString.length.toUInt8] ++ contextString
 
 /-! ### Address types: `0` to `6` are FIPS 205's -/
 
@@ -133,23 +132,13 @@ end AddressType
 
 /-! ### Bytes -/
 
-/-- `x` on `width` bytes, big-endian (FIPS 205's `toByte`). -/
-def bigEndian (width x : Nat) : Bytes :=
-  (List.range width).reverse.map fun i ↦ (x / 256 ^ i).toUInt8
-
 /-- The number of a byte string, big-endian (FIPS 205's `toInt`). -/
-def toNat (x : Bytes) : Nat := x.foldl (fun value byte ↦ 256 * value + byte.toNat) 0
+def toNat (x : HashInput) : Nat := x.foldl (fun value byte ↦ 256 * value + byte.toNat) 0
 
 /-- `x` cut into chunks of `size > 0` bytes, the last one shorter if `size` does not divide its
 length: chunk `i` is bytes `size i` to `size i + size - 1`. -/
-def chunks (x : Bytes) (size : Nat) : List Bytes :=
+def chunks (x : HashInput) (size : Nat) : List HashInput :=
   (List.range ((x.length + size - 1) / size)).map fun i ↦ (x.drop (size * i)).take size
-
-/-- FIPS 205's compressed address `ADRSc`, 22 bytes: the layer (1 byte, counted from the bottom), the
-tree (8), the type (1), then the key pair and two words (4 each), big-endian. -/
-def address (layer tree type : Nat) (keyPair word2 word3 : Nat := 0) : Bytes :=
-  bigEndian 1 layer ++ bigEndian 8 tree ++ bigEndian 1 type ++ bigEndian 4 keyPair ++
-    bigEndian 4 word2 ++ bigEndian 4 word3
 
 /-! ### The algorithms, over a permutation `π` of the Keccak state in any monad -/
 
@@ -158,25 +147,21 @@ section Algorithms
 variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-- **Keccak-256** over `π`: the 32 bytes of the digest. -/
-def keccak (data : Bytes) : m Bytes :=
+def keccak (data : HashInput) : m HashInput :=
   LeanVM.Protocol.KeccakHash.digestBytes <$> LeanVM.Protocol.KeccakHash.keccak256With π data
 
-/-- **SHAKE256** over `π`, read to `length` bytes. -/
-def shake (data : Bytes) (length : Nat) : m Bytes :=
-  HashSig.OverPermutation.shake256 π data length
-
 /-- `Th(P, ADRS, x)`: the first `n` bytes of Keccak-256 of `P ‖ ADRS ‖ x`. -/
-def tweakableHash (P address x : Bytes) : m Bytes :=
+def tweakableHash (P address x : HashInput) : m HashInput :=
   (·.take valueBytes) <$> keccak π (P ++ address ++ x)
 
 /-- `count` secrets from one SHAKE256 call on `P ‖ ADRS ‖ S`, `n` bytes each, in order. -/
-def secrets (P S : Bytes) (count : Nat) (address : Bytes) : m (List Bytes) :=
-  (chunks · valueBytes) <$> shake π (P ++ address ++ S) (count * valueBytes)
+def secrets (P S : HashInput) (count : Nat) (address : HashInput) : m (List HashInput) :=
+  (chunks · valueBytes) <$> shake256 π (P ++ address ++ S) (count * valueBytes)
 
 /-- The levels of a tree of height `height`, the leaves first, each level hashed left to right
 before the next: `node z i x` hashes the two children `x` of node `i` at height `z`. -/
-def merkleLevels (node : Nat → Nat → Bytes → m Bytes) :
-    (height : Nat) → List Bytes → m (List (List Bytes))
+def merkleLevels (node : Nat → Nat → HashInput → m HashInput) :
+    (height : Nat) → List HashInput → m (List (List HashInput))
   | 0, leaves => pure [leaves]
   | height + 1, leaves => do
       let levels ← merkleLevels node height leaves
@@ -187,38 +172,43 @@ def merkleLevels (node : Nat → Nat → Bytes → m Bytes) :
 
 /-- The root a leaf's value and its path reach: the sibling at height `z` first, the node at height
 `z + 1` hashing its children in index order. -/
-def climb (node : Nat → Nat → Bytes → m Bytes) (value : Bytes) (index : Nat) (path : List Bytes) :
-    m Bytes :=
+def climb (node : Nat → Nat → HashInput → m HashInput) (value : HashInput) (index : Nat)
+    (path : List HashInput) : m HashInput :=
   path.zipIdx.foldlM (fun value (sibling, z) ↦
     node (z + 1) (index / 2 ^ (z + 1))
       (if index / 2 ^ z % 2 = 0 then value ++ sibling else sibling ++ value)) value
 
+/-- Node `i` at height `z` of tree `tree` of layer `layer`. -/
+def treeNode (P : HashInput) (layer tree : Nat) : Nat → Nat → HashInput → m HashInput :=
+  fun z i x ↦ tweakableHash π P (address layer tree AddressType.tree 0 z i) x
+
 /-! #### WOTS+C: a key of `v` chains, at `(layer, tree, leaf)` -/
 
-/-- Chain `i` of the key from position `start` to `stop`: the step leaving position `j` hashes at the
-address carrying the chain `i` and the position `j`. -/
-def chain (P : Bytes) (layer tree leaf i : Nat) (value : Bytes) (start stop : Nat) : m Bytes :=
+/-- Chain `i` of the key from position `start` to `stop`: the step leaving position `j` hashes at
+the address carrying the chain `i` and the position `j`. -/
+def chain (P : HashInput) (layer tree leaf i : Nat) (value : HashInput) (start stop : Nat) :
+    m HashInput :=
   (List.range' start (stop - start)).foldlM
     (fun value j ↦ tweakableHash π P (address layer tree AddressType.chain leaf i j) value) value
 
-/-- The `v` digits of what the key signs under a counter, 4 bits each, the most significant first, of
-Keccak-256 of `P ‖ ADRS ‖ M ‖ counter`. -/
-def digits (P : Bytes) (layer tree leaf : Nat) (M counter : Bytes) : m (List Nat) := do
+/-- The `v` digits of what the key signs under a counter, 4 bits each, the most significant first,
+of Keccak-256 of `P ‖ ADRS ‖ M ‖ counter`. -/
+def digits (P : HashInput) (layer tree leaf : Nat) (M counter : HashInput) : m (List Nat) := do
   let h ← toNat <$> keccak π (P ++ address layer tree AddressType.encoding leaf ++ M ++ counter)
   pure ((List.range chainCount).map fun i ↦ h / 2 ^ (256 - 4 * (i + 1)) % 16)
 
 /-- The starts of the key's `v` chains: one SHAKE256 call. -/
-def wotsSecrets (P S : Bytes) (layer tree leaf : Nat) : m (List Bytes) :=
+def wotsSecrets (P S : HashInput) (layer tree leaf : Nat) : m (List HashInput) :=
   secrets π P S chainCount (address layer tree AddressType.wotsPrf leaf)
 
 /-- The key's leaf: each chain walked to its end, then the hash of the ends. -/
-def wotsPublicKey (P S : Bytes) (layer tree leaf : Nat) : m Bytes := do
+def wotsPublicKey (P S : HashInput) (layer tree leaf : Nat) : m HashInput := do
   let starts ← wotsSecrets π P S layer tree leaf
   let ends ← starts.zipIdx.mapM fun (x, i) ↦ chain π P layer tree leaf i x 0 (chainLength - 1)
   tweakableHash π P (address layer tree AddressType.wotsPublicKey leaf) ends.flatten
 
 /-- The least counter from `c` on whose digits sum to `T`, with the digits, in `attempts` tries. -/
-def wotsCounter (P : Bytes) (layer tree leaf : Nat) (M : Bytes) :
+def wotsCounter (P : HashInput) (layer tree leaf : Nat) (M : HashInput) :
     (attempts c : Nat) → m (Option (Nat × List Nat))
   | 0, _ => pure none
   | attempts + 1, c => do
@@ -227,38 +217,34 @@ def wotsCounter (P : Bytes) (layer tree leaf : Nat) (M : Bytes) :
       else wotsCounter P layer tree leaf M attempts (c + 1)
 
 /-- WOTS+C's signature of `M`: the counter, then each chain opened to its digit. -/
-def wotsSign (P S : Bytes) (layer tree leaf : Nat) (M : Bytes) : m (Option Bytes) := do
+def wotsSign (P S : HashInput) (layer tree leaf : Nat) (M : HashInput) : m (Option HashInput) := do
   let some (c, x) ← wotsCounter π P layer tree leaf M attemptLimit 0 | pure none
   let starts ← wotsSecrets π P S layer tree leaf
   let values ← starts.zipIdx.mapM fun (start, i) ↦ chain π P layer tree leaf i start 0 (x.getD i 0)
   pure (some (bigEndian 4 c ++ values.flatten))
 
 /-- The leaf a WOTS+C signature of `M` reaches, or nothing if its counter does not encode `M`. -/
-def wotsPublicKeyFromSignature (P : Bytes) (layer tree leaf : Nat) (M sig : Bytes) :
-    m (Option Bytes) := do
+def wotsPublicKeyFromSignature (P : HashInput) (layer tree leaf : Nat) (M sig : HashInput) :
+    m (Option HashInput) := do
   let x ← digits π P layer tree leaf M (sig.take 4)
   if x.sum ≠ targetSum then pure none else do
     let ends ← (chunks (sig.drop 4) valueBytes).zipIdx.mapM fun (value, i) ↦
       chain π P layer tree leaf i value (x.getD i 0) (chainLength - 1)
     some <$> tweakableHash π P (address layer tree AddressType.wotsPublicKey leaf) ends.flatten
 
-/-- Node `i` at height `z` of tree `tree` of layer `layer`. -/
-def treeNode (P : Bytes) (layer tree : Nat) : Nat → Nat → Bytes → m Bytes :=
-  fun z i x ↦ tweakableHash π P (address layer tree AddressType.tree 0 z i) x
-
 /-! #### FORS: `k` trees of `2^a` secrets under the leaf `(tree, leaf)` of the bottom layer -/
 
 /-- Node `i` at height `z` of FORS tree `c`, height `0` its leaves: the height in `word2`, the
 node's index among the instance's nodes of its height, `2^(a - z) c + i`, in `word3`. -/
-def forsNode (P : Bytes) (tree leaf c : Nat) : Nat → Nat → Bytes → m Bytes :=
-  fun z i x ↦
-    tweakableHash π P (address 0 tree AddressType.forsTree leaf z (c * 2 ^ (forsTreeHeight - z) + i))
-      x
+def forsNode (P : HashInput) (tree leaf c : Nat) : Nat → Nat → HashInput → m HashInput :=
+  fun z i x ↦ tweakableHash π P
+    (address 0 tree AddressType.forsTree leaf z (c * 2 ^ (forsTreeHeight - z) + i)) x
 
 /-- The FORS key and its signature: each tree built once, in tree order (its secrets, one SHAKE256
 call, its leaves, its levels), opening its secret `indices[c]` with its path; then the hash of the
 roots. -/
-def forsSign (P S : Bytes) (tree leaf : Nat) (indices : List Nat) : m (Bytes × Bytes) := do
+def forsSign (P S : HashInput) (tree leaf : Nat) (indices : List Nat) :
+    m (HashInput × HashInput) := do
   let (roots, sig) ← indices.zipIdx.foldlM (fun (roots, sig) (s, c) ↦ do
     let node := forsNode π P tree leaf c
     let sk ← secrets π P S (2 ^ forsTreeHeight)
@@ -268,13 +254,13 @@ def forsSign (P S : Bytes) (tree leaf : Nat) (indices : List Nat) : m (Bytes × 
     let path := (List.range forsTreeHeight).map fun z ↦
       (levels.getD z []).getD ((s / 2 ^ z).xor 1) []
     pure (roots ++ (levels.getD forsTreeHeight []).getD 0 [], sig ++ sk.getD s [] ++ path.flatten))
-    (([] : Bytes), ([] : Bytes))
+    (([] : HashInput), ([] : HashInput))
   let key ← tweakableHash π P (address 0 tree AddressType.forsRoots leaf) roots
   pure (key, sig)
 
 /-- The FORS key a FORS signature reaches at the leaf indices. -/
-def forsPublicKeyFromSignature (P : Bytes) (tree leaf : Nat) (indices : List Nat) (sig : Bytes) :
-    m Bytes := do
+def forsPublicKeyFromSignature (P : HashInput) (tree leaf : Nat) (indices : List Nat)
+    (sig : HashInput) : m HashInput := do
   let roots ← (indices.zip (chunks sig ((forsTreeHeight + 1) * valueBytes))).zipIdx.mapM
     fun ((s, opening), c) ↦ do
       let node := forsNode π P tree leaf c
@@ -285,14 +271,14 @@ def forsPublicKeyFromSignature (P : Bytes) (tree leaf : Nat) (indices : List Nat
 /-! #### The message digest: FIPS 205's `H_msg`, one call -/
 
 /-- **`R ‖ P ‖ root ‖ M'`**, the 132 bytes the digest hashes, `M'` the framed message. -/
-def messageDigestInput (R P root message : Bytes) : Bytes :=
+def messageDigestInput (R P root message : HashInput) : HashInput :=
   R ++ P ++ root ++ messageFrame ++ message
 
 /-- The index of the bottom leaf (28 bits: the tree's 23, then the leaf's 5) and the `k` FORS leaf
 indices of the digest of `message`: its first 20 bytes are the indices, `a` bits each, the most
 significant first; then bytes 20 to 22 and byte 23 give the tree and the leaf, big-endian, as FIPS
 205's Algorithm 19 reads them. -/
-def messageDigest (R P root message : Bytes) : m (Nat × List Nat) := do
+def messageDigest (R P root message : HashInput) : m (Nat × List Nat) := do
   let d ← keccak π (messageDigestInput R P root message)
   let bits := toNat (d.take 20)
   let index := toNat ((d.drop 20).take 3) % 2 ^ 23 * 2 ^ 5 + (d.getD 23 0).toNat % 2 ^ 5
@@ -323,8 +309,8 @@ structure PublicKey where
   bytes : Vector UInt8 36
 deriving DecidableEq
 
-/-- The public key of 36 bytes (zeros past their end). -/
-def PublicKey.ofBytes (bytes : Bytes) : PublicKey :=
+/-- The public key whose bytes are `bytes`, zeros past their end. -/
+def PublicKey.ofBytes (bytes : HashInput) : PublicKey :=
   ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
 
 /-- **A signature**: `signatureByteCount` bytes. -/
@@ -332,26 +318,23 @@ structure Signature where
   bytes : Vector UInt8 signatureByteCount
 deriving DecidableEq
 
-/-- The signature of `signatureByteCount` bytes (zeros past their end). -/
-def Signature.ofBytes (bytes : Bytes) : Signature :=
+/-- The signature whose bytes are `bytes`, zeros past their end. -/
+def Signature.ofBytes (bytes : HashInput) : Signature :=
   ⟨Vector.ofFn fun i ↦ bytes.getD i 0⟩
 
-/-- **The signing key** key generation builds once: the seed, `P`, `SK.prf`, the root, the kept
-height `b`, the levels of the top tree's first `2^b` leaves (the leaves first), and the surrogates
-above them. -/
+/-- **The signing key** key generation builds once: the seed, `P`, `SK.prf`, the root, the levels of
+the top tree's first `2^b` leaves (the leaves first), and the surrogates above them. -/
 structure SigningKey where
   /-- `S`, the seed. -/
-  seed : Bytes
+  seed : HashInput
   /-- `P`. -/
-  publicSeed : Bytes
+  publicSeed : HashInput
   /-- `SK.prf`, 32 bytes. -/
-  prfKey : Bytes
+  prfKey : HashInput
   /-- The root of the top tree. -/
-  root : Bytes
-  /-- `b`. -/
-  keptHeight : Nat
-  kept : List (List Bytes)
-  surrogates : List Bytes
+  root : HashInput
+  kept : List (List HashInput)
+  surrogates : List HashInput
 
 section Algorithms
 
@@ -359,45 +342,45 @@ variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
 
 /-! ### Key generation, signing, verification -/
 
-/-- **Key generation** of `S` for the kept height `b`: `P ‖ SK.prf`, SHAKE256 of
-`leanSPHINCS ‖ 0^6 ‖ b ‖ ADRS_keys ‖ S` read to `n + 32` bytes; the levels of the top tree's first
-`2^b` leaves; the `18 - b` surrogates above them, one SHAKE256 call; and the root, the kept part's
-top node folded with the surrogates. The public key `P ‖ root` depends on `b`. -/
-def keygenBytes (S : Bytes) (b : Nat) : m (Bytes × SigningKey) := do
-  let o ← shake π (schemeTag ++ List.replicate 6 0 ++ bigEndian 1 b ++ address 0 0 AddressType.keys ++ S)
-    (valueBytes + 32)
+/-- **Key generation** of `S`: `P ‖ SK.prf`, SHAKE256 of `leanSPHINCS ‖ 0^6 ‖ b ‖ ADRS_keys ‖ S`
+read to `n + 32` bytes; the levels of the top tree's first `2^b` leaves; the `18 - b` surrogates
+above them, one SHAKE256 call; and the root, the kept part's top node folded with the surrogates. -/
+def keygenBytes (S : HashInput) : m (HashInput × SigningKey) := do
+  let o ← shake256 π (schemeTag ++ List.replicate 6 0 ++ bigEndian 1 keptHeight ++
+    address 0 0 AddressType.keys ++ S) (valueBytes + 32)
   let P := o.take valueBytes
   let prf := o.drop valueBytes
   let node := treeNode π P topLayer 0
-  let leaves ← (List.range (2 ^ b)).mapM fun j ↦ wotsPublicKey π P S topLayer 0 j
-  let kept ← merkleLevels node b leaves
-  let surrogates ← if b < topHeight then
-      secrets π P S (topHeight - b) (address topLayer 0 AddressType.surrogate)
-    else pure []
+  let leaves ← (List.range (2 ^ keptHeight)).mapM fun j ↦ wotsPublicKey π P S topLayer 0 j
+  let kept ← merkleLevels node keptHeight leaves
+  let surrogates ←
+    secrets π P S (topHeight - keptHeight) (address topLayer 0 AddressType.surrogate)
   let root ← surrogates.zipIdx.foldlM
-    (fun root (surrogate, j) ↦ node (b + j + 1) 0 (root ++ surrogate))
-    ((kept.getD b []).getD 0 [])
-  pure (P ++ root, ⟨S, P, prf, root, b, kept, surrogates⟩)
+    (fun root (surrogate, j) ↦ node (keptHeight + j + 1) 0 (root ++ surrogate))
+    ((kept.getD keptHeight []).getD 0 [])
+  pure (P ++ root, ⟨S, P, prf, root, kept, surrogates⟩)
 
 /-- **`Gen`**: the public key of a secret key, with what signing reads. -/
 def keygen (secretKey : SecretKey) : m (PublicKey × SigningKey) := do
-  let (publicKey, signingKey) ← keygenBytes π secretKey.bytes.toList keptHeight
+  let (publicKey, signingKey) ← keygenBytes π secretKey.bytes.toList
   pure (PublicKey.ofBytes publicKey, signingKey)
 
 /-- The first randomizer from `R` on (big-endian, modulo `2^(8 n)`) whose index lands in the kept
 leaves, with its index and FORS leaf indices, in `attempts` tries. -/
-def randomizer (key : SigningKey) (message : Bytes) :
-    (attempts R : Nat) → m (Option (Bytes × Nat × List Nat))
+def randomizer (key : SigningKey) (message : HashInput) :
+    (attempts R : Nat) → m (Option (HashInput × Nat × List Nat))
   | 0, _ => pure none
   | attempts + 1, R => do
-      let (index, indices) ← messageDigest π (bigEndian valueBytes R) key.publicSeed key.root message
-      if (position index topLayer).2 < 2 ^ key.keptHeight then
+      let (index, indices) ←
+        messageDigest π (bigEndian valueBytes R) key.publicSeed key.root message
+      if (position index topLayer).2 < 2 ^ keptHeight then
         pure (some (bigEndian valueBytes R, index, indices))
       else randomizer key message attempts ((R + 1) % 2 ^ (8 * valueBytes))
 
 /-- The signature of one layer, its WOTS+C key signing `M`, and the root of its tree: a lower
 layer's tree is rebuilt, the top layer's path read from the kept levels and the surrogates. -/
-def signLayer (key : SigningKey) (index layer : Nat) (M : Bytes) : m (Option (Bytes × Bytes)) := do
+def signLayer (key : SigningKey) (index layer : Nat) (M : HashInput) :
+    m (Option (HashInput × HashInput)) := do
   let (tree, leaf) := position index layer
   let some wots ← wotsSign π key.publicSeed key.seed layer tree leaf M | pure none
   if layer < topLayer then
@@ -408,13 +391,13 @@ def signLayer (key : SigningKey) (index layer : Nat) (M : Bytes) : m (Option (By
     let path := (List.range height).map fun z ↦ (levels.getD z []).getD ((leaf / 2 ^ z).xor 1) []
     pure (some (wots ++ path.flatten, (levels.getD height []).getD 0 []))
   else
-    let path := (List.range key.keptHeight).map fun z ↦
+    let path := (List.range keptHeight).map fun z ↦
       (key.kept.getD z []).getD ((leaf / 2 ^ z).xor 1) []
     pure (some (wots ++ path.flatten ++ key.surrogates.flatten, key.root))
 
 /-- Signing on bytes: a message of 36 bytes, the randomizer from `PRF_msg`, the FORS key and
 signature, then the layers from the bottom up, each signing what the layer below gives. -/
-def signBytes (key : SigningKey) (message : Bytes) : m (Option Bytes) := do
+def signBytes (key : SigningKey) (message : HashInput) : m (Option HashInput) := do
   if message.length ≠ 36 then pure none else do
     let o ← keccak π (key.prfKey ++ key.publicSeed ++ messageFrame ++ message)
     let some (R, index, indices) ← randomizer π key message attemptLimit (toNat (o.take valueBytes))
@@ -437,7 +420,7 @@ def sign (secretKey : SecretKey) (message : Message) : m (Option Signature) := d
   signWithKey π key message
 
 /-- One layer of the verifier: the root that the layer's signature `sig` reaches from `M`. -/
-def verifyLayer (P : Bytes) (index layer : Nat) (M sig : Bytes) : m (Option Bytes) := do
+def verifyLayer (P : HashInput) (index layer : Nat) (M sig : HashInput) : m (Option HashInput) := do
   let (tree, leaf) := position index layer
   let some pk ← wotsPublicKeyFromSignature π P layer tree leaf M
       (sig.take (4 + chainCount * valueBytes))
@@ -447,7 +430,7 @@ def verifyLayer (P : Bytes) (index layer : Nat) (M sig : Bytes) : m (Option Byte
 
 /-- Verification on bytes: the lengths, the digest, the FORS key, then the layers from the bottom
 up, and the top layer's root compared with the public key's. -/
-def verifyBytes (pk message sig : Bytes) : m Bool := do
+def verifyBytes (pk message sig : HashInput) : m Bool := do
   if pk.length ≠ 2 * valueBytes ∨ message.length ≠ 36 ∨ sig.length ≠ signatureByteCount then
     pure false
   else do
@@ -489,10 +472,12 @@ namespace RandomPermutationModel
 
 open Rpm Rpm.SufCma
 
-/-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key, its
-public key, the signer from the secret key, the verifier, and the winning condition: a forgery the
-signer did not return (`SignerReturnedForgery`). -/
-def sufCmaScheme : Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
+/-- leanSPHINCS in the generic SUF-CMA game, over `π` (`queryPermutation`): a uniform secret key,
+its public key, the deterministic signer, the verifier, and the winning condition: a forgery the
+signer did not return (`SignerReturnedForgery`). The signature limit is the end statement's bound on
+the signing requests. -/
+def sufCmaScheme :
+    Scheme SecretKey PublicKey SecretKey Message (Option Signature) Forgery where
   sampleSeed := sampleSecretKey
   generateKeys secretKey := (fun keys ↦ (keys.1, secretKey)) <$> keygen queryPermutation secretKey
   sign secretKey message := sign queryPermutation secretKey message

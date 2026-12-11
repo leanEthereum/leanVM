@@ -292,12 +292,12 @@ theorem l5Segs_honest {bytecode : List K} {iv : Digest256} {s : NodeStatement} {
     SameStreams ((List.range' 0 w.children.length).flatMap fun c =>
       l5Seg (ex c) (es c) (px c) (ps c) (defer c) (da c) (pv c)) (childSeg bytecode iv s w) := by
   have hx : (xPlan s w).childSlots.length = w.children.length := by
-    have := congrArg List.length (plan_children_lengths s.claims.xmss (w.xmssSignatures.map (·.1.toClaim))
+    have := congrArg List.length (plan_children_lengths s.claims.xmss (w.xmssSignatures.map (·.1))
       (w.children.map (·.statement.claims.xmss)))
     simp only [List.length_map] at this
     exact this
   have hs : (sPlan s w).childSlots.length = w.children.length := by
-    have := congrArg List.length (plan_children_lengths s.claims.sphincs (w.sphincsSignatures.map (·.1.toClaim))
+    have := congrArg List.length (plan_children_lengths s.claims.sphincs (w.sphincsSignatures.map (·.1))
       (w.children.map (·.statement.claims.sphincs)))
     simp only [List.length_map] at this
     exact this

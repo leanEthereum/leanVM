@@ -100,7 +100,7 @@ private def trialInput (p root : Digest) (idx : LeafIndex) (msg : Message) (base
 
 private theorem trial_length (p root : Digest) (i : LeafIndex) (m : Message) (r : Randomizer) (j : Nat) :
     (trialInput p root i m r j).length = 122 := by
-  simp [trialInput, digestInput, framedMessage, context, HashSig.bigEndianBytes, littleEndianBytes]
+  simp [trialInput, digestInput, framedMessage, context, HashSig.bigEndian, littleEndianBytes]
 
 private def reverseDigest (d : Digest) : Digest :=
   ofLittleEndianBytes 18 (littleEndianBytes 18 d).reverse

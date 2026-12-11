@@ -52,7 +52,7 @@ def zeroRun : List (Tm X) := [kn 0, kn 0, kn 0, kn 0]
 def pad1 : List (Tm X) := [kn 1, kn 0]
 
 /-- The flags of an addressed hash: even layout, `val`, the two cells at byte `2 c`. -/
-def thFlags (c : Fin 8) : KeccakFlags := .ofBits { val := true, outTwo := true, place := some c } rfl
+def thFlags (c : Fin 8) : KeccakFlags := .mk { val := true, outTwo := true, place := some c } rfl
 
 /-- An addressed hash's seventeen read words: `EP0`, the T cell, the address word, a zero cell, the
 tail run, `CLOSE`, the zero capacity, the slots `x0` and `x1`. -/

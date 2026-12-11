@@ -273,24 +273,24 @@ def spBlk (P R M : ℕ → UInt8) (j : ℕ) : UInt8 :=
     (if j = 132 then 1 else 0) ^^^ (if j = 135 then 0x80 else 0)
 
 private theorem le18_zero : HashSig.littleEndianBytes 18 0 = List.replicate 18 0 := by decide
-private theorem be4_zero : HashSig.bigEndianBytes 4 (BitVec.ofNat 32 0) = List.replicate 4 0 := by decide
+private theorem be4_zero : HashSig.bigEndian 4 0 = List.replicate 4 0 := by decide
 private theorem length_lxFrame : lxFrame.length = 28 := by decide
 private theorem length_spFrame : spFrame.length = 42 := by decide
 
 set_option linter.unusedSimpArgs false in
 theorem lx_block (f : LeanXmss.PublicKeyFields) (M : HashSig.Message) (j : ℕ) :
-    (padBlock (LeanXmss.claimDigestInput f M)).getD j 0 =
+    (padBlock (LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩)).getD j 0 =
       lxBlk (fun k ↦ (HashSig.littleEndianBytes 18 f.parameter).getD k 0)
         (fun k ↦ (HashSig.littleEndianBytes 18 f.root).getD k 0) (fun k ↦ M.bytes.toList.getD k 0) j := by
-  have hx : LeanXmss.claimDigestInput f M = List.replicate 18 0 ++ (HashSig.littleEndianBytes 18 f.parameter ++
-      (HashSig.littleEndianBytes 18 f.root ++ (lxFrame ++ (M.bytes.toList ++ List.replicate 4 0)))) := by
-    simp only [LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage, lxFrame,
-      List.append_assoc]
+  have hx : LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩ =
+      List.replicate 18 0 ++ (HashSig.littleEndianBytes 18 f.parameter ++
+        (HashSig.littleEndianBytes 18 f.root ++ (lxFrame ++ (M.bytes.toList ++ List.replicate 4 0)))) := by
+    simp only [LeanXmss.digestInput, LeanXmss.framedMessage, lxFrame, List.append_assoc]
     rfl
   have l1 : (HashSig.littleEndianBytes 18 f.parameter).length = 18 := HashSig.length_littleEndianBytes _ _
   have l2 : (HashSig.littleEndianBytes 18 f.root).length = 18 := HashSig.length_littleEndianBytes _ _
   have l3 : M.bytes.toList.length = 36 := by simp
-  have hl : (LeanXmss.claimDigestInput f M).length = 122 := by
+  have hl : (LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩).length = 122 := by
     rw [hx]; simp [length_lxFrame, l1, l2]
   by_cases hj : j < 136
   · rw [getD_padBlock _ (by rw [hl]; decide) (by rw [rate]; exact hj), hl, hx]
@@ -365,11 +365,11 @@ def spTpl (P R M : ℕ → UInt8) (i : ℕ) : UInt8 :=
   if i < 18 then P i else if i < 32 then 0 else if i < 80 then spBlk P R M (i - 16) else spBlk P R M (i + 16)
 
 theorem length_lxIn (f : LeanXmss.PublicKeyFields) (M : HashSig.Message) :
-    (LeanXmss.claimDigestInput f M).length = 122 := by
+    (LeanXmss.digestInput 0 f.parameter f.root M ⟨0, by decide⟩).length = 122 := by
   have l18 : ∀ v : BitVec (8 * 18), (HashSig.littleEndianBytes 18 v).length = 18 :=
     fun v ↦ HashSig.length_littleEndianBytes 18 v
-  simp [LeanXmss.claimDigestInput, LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, l18,
-    HashSig.length_littleEndianBytes_digest, HashSig.bigEndianBytes]
+  simp [LeanXmss.digestInput, LeanXmss.framedMessage, LeanXmss.context, l18,
+    HashSig.length_littleEndianBytes_digest, HashSig.bigEndian]
 
 theorem lx_cellByte (cl : Node.LeanXmssClaim) {a r : ℕ} (ha : a < 8) (hr : r < 16) :
     cellByte (cl.cells.getD a 0) r =
@@ -706,27 +706,27 @@ theorem sp_shape_rows {c : ℕ → E} {fV fQ fA : KeccakFlags} {s sA : KeccakSta
 /-- **The canonical rows make the claim cells a leanXMSS claim's** (`verify_lean_xmss`): the claim
 read from them has them as its cells. -/
 theorem lx_canon_sound {c : ℕ → E} {outs oA oB : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (lxCanonA c) oA)
-    (hB : KeccakHolds (.ofBits {val := true}) (lxCanonB c) oB)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (lxCanonA c) oA)
+    (hB : KeccakHolds (.mk {val := true}) (lxCanonB c) oB)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
     (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
     (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
     (Node.LeanXmssClaim.ofCells (canonCells c)).cells = canonCells c := by
-  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .ofBits {val := true, outAll := true})
-    (f' := .ofBits {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
+  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
+    (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
   obtain ⟨sA, hA', -⟩ := hA
   obtain ⟨sB, hB', -⟩ := hB
-  exact lx_of_shape (h6 := c 6) (lx_shape_rows (fV := .ofBits {val := true, outAll := true})
-    (fQ := .ofBits {odd := true, outAll := true}) (fA := .ofBits {val := true}) (fB := .ofBits {val := true})
+  exact lx_of_shape (h6 := c 6) (lx_shape_rows (fV := .mk {val := true, outAll := true})
+    (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) (fB := .mk {val := true})
     rfl rfl rfl rfl hV' hQ' hA' hB' h4 h5 h7)
 
 theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (lxCanonA c) oA)
-    (hB : KeccakHolds (.ofBits {val := true}) (lxCanonB c) oB)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (lxCanonA c) oA)
+    (hB : KeccakHolds (.mk {val := true}) (lxCanonB c) oB)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
     (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
     (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
@@ -735,22 +735,22 @@ theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
 
 /-- **The canonical rows make the claim cells a leanSPHINCS claim's** (`verify_lean_sphincs`). -/
 theorem sp_canon_sound {c : ℕ → E} {outs oA : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (spCanonA c) oA)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (spCanonA c) oA)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
     (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
     (Node.LeanSphincsClaim.ofCells (canonCells c)).cells = canonCells c := by
-  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .ofBits {val := true, outAll := true})
-    (f' := .ofBits {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
+  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
+    (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
   obtain ⟨sA, hA', -⟩ := hA
-  exact sp_of_shape (h5 := c 5) (h6 := c 6) (sp_shape_rows (fV := .ofBits {val := true, outAll := true})
-    (fQ := .ofBits {odd := true, outAll := true}) (fA := .ofBits {val := true}) rfl rfl rfl hV' hQ' hA' h4 h7)
+  exact sp_of_shape (h5 := c 5) (h6 := c 6) (sp_shape_rows (fV := .mk {val := true, outAll := true})
+    (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) rfl rfl rfl hV' hQ' hA' h4 h7)
 
 theorem sp_canon_claim {c : ℕ → E} {outs oA : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (spCanonA c) oA)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (spCanonA c) oA)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
     (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
     ∃ cl : Node.LeanSphincsClaim, cl.cells = canonCells c :=

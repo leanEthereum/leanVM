@@ -84,7 +84,7 @@ private theorem checkpoint_valid (r : LeafRange) (p : PublicParameter) (key : Li
     exact (le_of_mem_support_roStep _ _ read).2
 
 private theorem clean_before (r : LeafRange) (p : PublicParameter) (key : List UInt8)
-    (size : key.length = prfKeyByteCount) (starts : LeafIndex → ChainIndex → Digest)
+    (size : key.length = 32) (starts : LeafIndex → ChainIndex → Digest)
     (missing : NodeTable) (a : PublicKey → RangeClient) (q : Nat)
     (direct : ∀ pk, QueryCostAtMost (a pk) (rangeStructuralCost p) q) :
     Pr{let z ← beforeChains r p key starts missing a}[SiteMatch p
@@ -148,7 +148,7 @@ or WOTS opening has probability at most `(q+36)/2^144`. The adversary may depend
 fixed parameter, PRF key, chain starts and surrogates, request signatures adaptively, and
 make up to `q` direct structural queries. -/
 theorem pr_noncanonical_accept_le_of_structural_cost (r : LeafRange) (p : PublicParameter)
-    (key : List UInt8) (size : key.length = prfKeyByteCount)
+    (key : List UInt8) (size : key.length = 32)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
     (a : PublicKey → RangeClient) (q : Nat) (direct : ∀ pk, QueryCostAtMost (a pk)
         (rangeStructuralCost p) q) :
@@ -170,7 +170,7 @@ outside the range or with an altered path or WOTS opening is at most `(q+36)/2^1
 adversary may depend on the fixed parameter, PRF key, chain starts and surrogates, and may
 make arbitrarily many signing requests. -/
 theorem pr_noncanonical_accept_le (r : LeafRange) (p : PublicParameter)
-    (key : List UInt8) (size : key.length = prfKeyByteCount)
+    (key : List UInt8) (size : key.length = 32)
     (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable)
     (a : PublicKey → RangeClient) (q : Nat)
         (direct : ∀ pk, QueryCostAtMost (a pk) rangeDirectCost q) :

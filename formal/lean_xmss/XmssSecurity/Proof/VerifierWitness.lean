@@ -29,7 +29,7 @@ abbrev Hash := QueryImpl HashSpec Id
 
 /-- Evaluating a tweakable hash uses the low 144 bits at its physical address. -/
 theorem eval_hash (h : Hash) (p : PublicParameter) (d : HashDomain) (xs : HashInput) :
-    simulateQ h (tweakableHashWithHash p d xs) = output h (thInput p (hashDomainFields d) xs) := by
+    simulateQ h (tweakableHashWithHash p d xs) = output h (hasherInput p (hashDomainAddress d) xs) := by
   simp only [thWithHash, oracleHashWithHash, simulateQ_bind, simulateQ_pure, simulateQ_HasQuery_query]
   rfl
 
@@ -49,7 +49,7 @@ private theorem ends_inj {x y : ChainIndex → Digest} (eq : digestsPayload x = 
 
 /-- Physical chain-step query at a given position and value. -/
 @[expose] def chainInput (p : PublicParameter) (k : LeafIndex) (i : ChainIndex) (s : ChainStep) (v : Digest) :=
-  thInput p (hashDomainFields (.chain k i s)) (littleEndianBytes 18 v)
+  hasherInput p (hashDomainAddress (.chain k i s)) (littleEndianBytes 18 v)
 
 /-- Iterate the verifier's chain oracle with a fixed hash function. -/
 @[expose] def walk (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainIndex) :=
@@ -79,13 +79,13 @@ theorem chain_witness (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : Chai
       · exact Or.inl eq
       · exact Or.inr ⟨j.castSucc, b, hit⟩
     · refine Or.inr ⟨Fin.last n, lt, fun eq ↦ same (digestBytes_inj ?_), ?_⟩
-      · simpa only [chainInput, thInput, hasherInput, List.append_cancel_left_eq,
+      · simpa only [chainInput, hasherInput, List.append_cancel_left_eq,
           Fin.val_last] using eq
       · simpa only [Fin.val_last, walk_succ h p k i a n _ lt] using meet
 
 /-- Physical hash input at a Merkle node with the children ordered by the leaf index. -/
 @[expose] def pathInput (p : PublicParameter) (k : LeafIndex) (l : Nat) (cur sibling : Digest) :=
-  thInput p (hashDomainFields (.node (l+1) (k.val / 2^(l+1))))
+  hasherInput p (hashDomainAddress (.node (l+1) (k.val / 2^(l+1))))
     (if k.val.testBit l then nodePayload sibling cur else nodePayload cur sibling)
 
 /-- Intermediate digests at successive levels of the verifier's authentication path. -/
@@ -104,7 +104,7 @@ theorem path_witness (h : Hash) (p : PublicParameter) (k : LeafIndex) (s t : Nat
   | zero => exact Or.inl ⟨meet, by omega⟩
   | succ n ih =>
     by_cases eq : pathInput p k n (fold h p k s n v) (s n) = pathInput p k n (fold h p k t n w) (t n)
-    · simp only [pathInput, thInput, hasherInput, List.append_cancel_left_eq] at eq
+    · simp only [pathInput, hasherInput, List.append_cancel_left_eq] at eq
       have both : fold h p k s n v = fold h p k t n w ∧ s n = t n := by
         split at eq
         · exact (eq_children_of_nodePayload_eq eq).symm
@@ -138,12 +138,12 @@ theorem walk_join (h : Hash) (p : PublicParameter) (k : LeafIndex) (i : ChainInd
 
 /-- All 72 chain endpoints are compressed at one leaf address. -/
 @[expose] def leafInput (p : PublicParameter) (k : LeafIndex) (ends : ChainIndex → Digest) :=
-  thInput p (hashDomainFields (.leaf k)) (digestsPayload ends)
+  hasherInput p (hashDomainAddress (.leaf k)) (digestsPayload ends)
 
 /-- At a fixed leaf the hash input uniquely identifies the entire vector of chain endpoints. -/
 theorem leafInput_inj {p : PublicParameter} {k : LeafIndex} {x y : ChainIndex → Digest}
     (eq : leafInput p k x = leafInput p k y) : x = y :=
-  ends_inj (by simpa only [leafInput, thInput, hasherInput, List.append_cancel_left_eq] using eq)
+  ends_inj (by simpa only [leafInput, hasherInput, List.append_cancel_left_eq] using eq)
 
 /-- A differing opening at the signed depth that recovers the reference endpoint gives
 a collision on a remaining step of that chain. -/
@@ -205,7 +205,7 @@ private theorem eval_fold (h : Hash) (p : PublicParameter) (k : LeafIndex) (path
 /-- The path digests are the deterministic fold with the scheme's node payload and addresses. -/
 theorem fold_eq (h : Hash) (p : PublicParameter) (k : LeafIndex) (s : Nat → Digest) (n : Nat) (v : Digest) :
     fold h p k s n v = foldPath (m := Id)
-      (fun l j xs ↦ output h (thInput p (hashDomainFields (.node (l+1) j)) xs)) k.val s n v := by
+      (fun l j xs ↦ output h (hasherInput p (hashDomainAddress (.node (l+1) j)) xs)) k.val s n v := by
   induction n with
   | zero => rfl
   | succ n ih => simp only [fold, pathInput, foldPath, Common.bind_id, ih]

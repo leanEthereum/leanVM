@@ -17,7 +17,7 @@ private theorem surrogate_cost (p : PublicParameter) (sk : SecretKey) (l j : Nat
     QueryCostAtMost (surrogate queryPermutation p sk l j) permutationCallCost 1 := by
   unfold surrogate
   refine ((TwoHash.shake256_cost _ _).bind fun _ ↦ isWeightBound_pure _ _ 0).mono ?_
-  rw [thInput_length]
+  rw [hasherInput_length _ _ _ (by simp [address, bigEndian])]
   simp
 
 private def nodeCalls (l : Nat) : Nat :=
@@ -66,7 +66,7 @@ theorem prunedKeygen_cost (sk : SecretKey) (first last : LeafIndex) :
   rw [deriveRangeKeys, split_key_read, bind_map_left]
   refine ((TwoHash.shake256_cost _ _).bind fun _ ↦
     (prunedNode_cost_le _ _ _ _ _ _ le_rfl).bind fun _ ↦ isWeightBound_pure _ _ 0).mono ?_
-  simp [keygenCost, rangeKeyInput, bigEndianBytes, addressBytes, prfKeyByteCount]
+  simp [keygenCost, rangeKeyInput, bigEndian, address, keygenDomainAddress]
 
 /-- One byte-level signing request fits the full-key signing budget, including root
 recomputation, authentication-path computation, and an exhausted randomizer search. -/
@@ -81,13 +81,13 @@ theorem prunedSign_cost (sk : SecretKey) (first last k : LeafIndex) (m : Message
       (prunedNode_cost_le _ _ _ _ _ _ le_rfl).bind (b := otsSignCost +
           treePathCost) fun root ↦ ?_).mono ?_
     · unfold prunedSignWithKeys
-      refine (otsSign_cost _ _ root _ _ _ (by simp [prfKeyByteCount])).bind fun o ↦ ?_
+      refine (otsSign_cost _ _ root _ _ _ (by simp)).bind fun o ↦ ?_
       rcases o with _ | ⟨_, _⟩
       · exact (isWeightBound_pure _ _ _).mono (Nat.zero_le treePathCost)
       · exact ((sequenceFin_cost treeNodeCost _ fun i ↦
           prunedNode_cost_le _ _ _ _ _ _ i.isLt.le).bind fun _ ↦ isWeightBound_pure _ _ 0).mono
             (by simp [treePathCost])
-    · simp [signCost, rangeKeyInput, bigEndianBytes, addressBytes, prfKeyByteCount]
+    · simp [signCost, rangeKeyInput, bigEndian, address, keygenDomainAddress]
   · exact (isWeightBound_pure _ _ _).mono (Nat.zero_le signCost)
 
 /-- Honest work has the same budget for every terminal transcript event and every private

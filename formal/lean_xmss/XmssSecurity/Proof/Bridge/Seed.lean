@@ -234,7 +234,7 @@ theorem rndInput_eq (parameter : PublicParameter) (prf : PrfKey) (request : Sign
       prf.toList ++ bytesLE 18 parameter ++ Concrete.encodingFrame ++
         request.message.bytes.toList ++ bytesBE 4 (BitVec.ofNat 32 request.leafIndex.val) := by
   simp only [rndInput, LeanXmss.KeyGenerationAndSigning.randomizerInput, LeanXmss.framedMessage,
-    List.append_assoc]
+    List.append_assoc, ← bytesBE_ofNat]
   rfl
 
 theorem length_rndInput (parameter : PublicParameter) (prf : PrfKey) (request : SignRequest) :

@@ -49,7 +49,7 @@ abbrev parse : ℕ := 1100
 /-- The core, per step: a state filed and stepped. -/
 abbrev coreStep : ℕ := 2 ^ 18
 /-- The core, per memory word: the lane table and the readers at counts `2^κ`. -/
-abbrev coreWord : ℕ := 7170000
+abbrev coreWord : ℕ := 7910000
 /-- The core's constant: the baby-step tables, the children's proofs, the tables, the entry. -/
 abbrev coreConst : ℕ := 46700000000
 /-- The flattening, per output number. -/

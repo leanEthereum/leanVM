@@ -35,7 +35,7 @@ private def frozenStarts (p : PublicParameter) (sk : SecretKey) (k : LeafIndex) 
   digestsOfPayload chainCount (cut .oneTimeKey (g (otsInput p k sk))).toList
 
 private def frozenMissing (p : PublicParameter) (sk : SecretKey) (l j : Nat) :=
-  (keysOfOutput (cut .keys (g (thInput p (addressFields 8 0 l j) sk.bytes.toList)))).1
+  (keysOfOutput (cut .keys (g (hasherInput p (address 0 0 8 0 l j) sk.bytes.toList)))).1
 
 private theorem hash_frozen (x : HashInput) :
     simulateQ (frozen g) (oracleHashWithHash (m := RangeHashComp) x) = HashSpec.query x := by
@@ -47,7 +47,7 @@ private theorem shake_frozen (x : HashInput) (k : ShakeRead) :
   rw [shakeWithHash,simulateQ_shakeQuery]
   rfl
 
-private theorem tweak_frozen (p : PublicParameter) (a : AddressFields) (xs : HashInput) :
+private theorem tweak_frozen (p : PublicParameter) (a : HashInput) (xs : HashInput) :
     simulateQ (frozen g) (thWithHash (m := RangeHashComp) p a xs) =
       thWithHash (m := OracleComp HashSpec) p a xs := by
   simp only [thWithHash,simulateQ_bind,simulateQ_pure,hash_frozen]
@@ -302,7 +302,7 @@ private theorem finish_probability (r : LeafRange) (p : PublicParameter) (root :
     simp only [PublicKeyFields.toPublicKey_fields]
 
 private theorem masked_cost (r : LeafRange) (p root : Digest) (key : List UInt8)
-    (size : key.length = prfKeyByteCount) (starts : LeafIndex → ChainIndex → Digest)
+    (size : key.length = 32) (starts : LeafIndex → ChainIndex → Digest)
     (nodes : NodeTable) (a : OracleComp S Forgery) (q : Nat)
     (cost : QueryCostAtMost a Common.TwoHash.advHashCalls q) :
     QueryCostAtMost (simulateQ (clientStep g (rangeSignWithHash r p root key starts nodes)) a)
@@ -351,8 +351,8 @@ private theorem per_seed (r : LeafRange) (a : PublicKey → OracleComp S Forgery
       (finished.evalDist_run c le_rfl).prEvent_eq _
     _ = _ := finish_probability r p root caller c
     _ ≤ _ := ?_
-  have size : keys.2.length = prfKeyByteCount := by
-    simp [keys,frozenKeys,keysOfOutput,ShakeRead.bytes,prfKeyByteCount,chainCount]
+  have size : keys.2.length = 32 := by
+    simp [keys,frozenKeys,keysOfOutput,ShakeRead.bytes,chainCount]
   have rootEq : nodes logLifetime 0 = root := resolved.eval h fun x w hw => by
     change c x = some w at hw
     simp [h,hw]

@@ -67,10 +67,11 @@ theorem packedWitness_cases (p root : Digest) (u : Position → Digest) (ends : 
     have vx := hx ▸ valid
     have vy := (same.trans hy) ▸ valid
     refine ⟨r,s,member,?_⟩
-    rw [leaf]
+    rw [leaf, ← message_input]
     refine ⟨Concrete.replayHash c y,valid_entry c y vy,(Concrete.replayHash c y).extractLsb' 0 144,?_,x,ne,?_,Concrete.replayHash c x,valid_entry c x vx,?_⟩
     · exact ite_eq_left vy
-    · exact (header_input p root k f.message sig.randomizer).trans (header_input p root k r.message s.randomness).symm
+    · simp only [x, message_input]
+      exact (header_input p root k f.message sig.randomizer).trans (header_input p root k r.message s.randomness).symm
     · exact (ite_eq_left vx).trans (congrArg some (hx.symm.trans (same.trans hy)))
 
 end XmssSecurity.Bridge

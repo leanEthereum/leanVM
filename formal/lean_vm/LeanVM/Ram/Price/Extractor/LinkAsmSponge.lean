@@ -410,9 +410,9 @@ theorem queryShapes_skSizes : queryShapes skSizes = [] := by
 
 /-! ## Small constants -/
 
-theorem finOfNat4_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c2.price a ≤ 47 := by
+theorem finOfNat4_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c0.price a ≤ 47 := by
   have := op_le_word (o := .modulo) (a := a) (b := 4) (by omega) (by decide)
-  rw [Fin.ofNat.c2.price_eq]; price_omega
+  rw [Fin.ofNat.c0.price_eq]; price_omega
 
 /-- **`publicInputDigest`**: four lanes. -/
 theorem publicInputDigest_price_le (input : PublicInput) :
@@ -435,6 +435,14 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
   cases i with
   | deref o1 o2 o3 mode => have := hd mode; dsimp only; price_omega
   | keccak om otail ob8 ocap oout ox flags =>
+    have h2 (a : ℕ) (ha : a < 2) : Fin.ofNat.c1.price a ≤ 47 := by
+      have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by decide)
+      rw [Fin.ofNat.c1.price_eq]; price_omega
+    have := h2 0 (by decide); have := h2 1 (by decide)
+    have := finOfNat4_price_le (a := 0) (by decide)
+    have := finOfNat4_price_le (a := 1) (by decide)
+    have := finOfNat4_price_le (a := 2) (by decide)
+    have := finOfNat4_price_le (a := 3) (by decide)
     have := flagBitsNat_price_le flags.toKeccakFlagBits
     have := op_le_word (o := .bitwiseAnd)
       ((LeanVM.Ram.Extractor.flagBitsNat_lt flags.toKeccakFlagBits).trans (by norm_num))

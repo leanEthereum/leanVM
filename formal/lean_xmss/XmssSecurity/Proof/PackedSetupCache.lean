@@ -66,7 +66,9 @@ theorem canonicalInput_atSite (h : Hash) (p : PublicParameter) (u : Position →
   cases s with
   | chain => exact chain_atSite ..
   | leaf => exact leaf_atSite ..
-  | node => exact node_atSite ..
+  | node level parent =>
+    simp only [canonicalInput, ← node_input, ← LeanXmss.hasherInput_hashDomainAddress]
+    exact node_atSite ..
 
 private theorem only_tweak (h : Hash) (p : PublicParameter) (d : HashDomain) (xs x : HashInput)
     (read : Read h x (Concrete.tweakableHash (m := OracleComp HashSpec) p d xs)) : x = tweakableHashInput p d xs :=
@@ -78,7 +80,9 @@ private theorem canonical_of_read (h : Hash) (p : PublicParameter) (u : Position
     ∃ s, x = canonicalInput h p u ends s := by
   induction n generalizing j with
   | zero =>
-    exact ⟨.leaf j,only_tweak h p (.leaf j) (Concrete.leafPayload (ends j)) x read⟩
+    refine ⟨.leaf j, ?_⟩
+    rw [canonicalInput, leafInput, LeanXmss.hasherInput_hashDomainAddress, leaf_input]
+    exact only_tweak h p (.leaf j) _ x read
   | succ n ih =>
     rw [endpointNode,read_bind] at read
     obtain left | right := read

@@ -63,14 +63,15 @@ private theorem after_submission (pk : PublicKey) (f : Forgery) (u : Position �
     rw [until_hashes]
     apply bind_congr
     intro o; cases o <;> rfl
-  have off : ∀ a : Position, chainInput p a.1 a.2.1 a.2.2 (u a) ≠ addr :=
-    fun a => atSite_ne_digest (chain_atSite p a.1 a.2.1 a.2.2 (u a)) _ _ _ _ _
+  have off : ∀ a : Position, chainInput p a.1 a.2.1 a.2.2 (u a) ≠ addr := by
+    rw [show addr = _ from (message_input p pk.root f.leafIndex f.message f.signature.randomness).symm]
+    exact fun a => atSite_ne_digest (chain_atSite p a.1 a.2.1 a.2.2 (u a)) _ _ _ _ _
   have action : hashAction p u ends high addr = hq (hs := HashSpec) addr := by
     dsimp only [hashAction]
     rw [installed_miss _ _ _ _ _ off]
     rfl
   dsimp only [v]
-  rw [LeanXmss.Verification.verify_eq_afterDigest,simulateQ_bind,until_bind,simulateQ_spec_query]
+  rw [LeanXmss.Verification.verify_eq_afterDigest, message_input, simulateQ_bind,until_bind,simulateQ_spec_query]
   change Pr{let z ← backed (if true && contactAt p u st.depths addr then pure none else
     hashAction p u ends high addr >>= fun w => installedUntilWith none p u ends high ctx true
       (simulateQ hashLift (tail w)) st (fun ok s => pure (some ((f,ok),s)))) c}[obs z] ≤ _

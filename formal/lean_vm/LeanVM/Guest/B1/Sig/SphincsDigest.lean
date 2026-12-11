@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Sig.SphincsMdBits
 public import LeanVM.Guest.B1.Sig.KDigest
 public import LeanVM.Guest.B1.Sig.ByteValue
 public import LeanVM.Guest.B1.Sig.SphincsSig
+import LeanVM.Guest.B1.Sig.ClaimWrite
 import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Field
 import Mathlib.Data.List.GetD
@@ -20,7 +21,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The claim's cells and `H_msg`
 
-The five words at `signer` are the raw claim of the claim's cells (`sp_claim_sound`). A
+The five words at `signer` are the raw claim of the claim's cells (`sp_claim_sound`, `sp_write_sound`). A
 canonical claim's cells (`Node.LeanSphincsClaim.cells`) hold `P`'s lanes `0` to `2` in cells `0`
 and `1`, and the lane pairs of the claim's block, the padded `0^18 ‖ P ‖ root ‖ M'`
 (`KDigest.spBlock`), in cells `2` to `7` (`spCell_canon`). So `EP0` holds `P`'s first sixteen bytes
@@ -44,16 +45,26 @@ variable {rd : Reader} {ρ : SphName → E}
 
 /-! ## The claim -/
 
-/-- The stored terms are the claim's raw cells (`spRaw`) of the claim's cells. -/
+/-- The claim the check writes from the hint at `ρ` (`spWrite`). -/
+def spWritten (ρ : SphName → E) : Node.Claim :=
+  #v[ρ (.c 2), ρ (.c 3), ρ (.c 5), ρ (.c 6), ρ (.c 7) + spPad7 + ρ (.c 12) * yInvW]
+
+/-- The stored terms are the claim the hint writes. -/
 theorem spRawTms_eval (ρ : SphName → E) {i : ℕ} (hi : i < 5) :
-    (spRawTms.getD i (kn 0)).eval ρ = (spRaw (spCs ρ)).toList.getD i 0 := by
+    (spRawTms.getD i (kn 0)).eval ρ = (spWritten ρ).toList.getD i 0 := by
   interval_cases i <;> rfl
 
-/-- **The claim at the pointer is the raw claim of the claim's cells**: the prologue's five stores. -/
+/-- **The claim at the pointer is the raw claim of the claim's cells**: the prologue's five stores
+write it from the hint, whose pieces `canonical_claim`'s rows and the check row A pin
+(`sp_write_sound`). -/
 theorem sp_claim_sound (hs : Cmd.SatList rd ρ sphincsRef) : ClaimAt rd (ρ .signer) (spRaw (spCs ρ)) := by
   obtain ⟨hpro, -⟩ := sp_ref_parts hs
   simp only [spPrologue, Cmd.satList_append, Cmd.satList_unroll] at hpro
-  obtain ⟨⟨⟨⟨⟨⟨-, hl⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
+  obtain ⟨⟨⟨⟨⟨⟨hc, hl⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
+  simp only [spCanon, Cmd.satList_cons, Cmd.satList_nil, and_true] at hc
+  obtain ⟨hV, hQ, h4, hA, -⟩ := hc
+  rw [show spCs ρ = canonCells (fun i => ρ (.c i)) from (canonCells_eq_map _).symm,
+    show spRaw (canonCells fun i => ρ (.c i)) = spWritten ρ from sp_write_sound hV.2.2 hQ.2.2 hA.2.2 h4]
   intro i hi
   have h := hl i (Nat.zero_le _) hi
   simp only [Cmd.satList_cons, Cmd.satList_nil, and_true] at h
@@ -117,7 +128,7 @@ theorem sp_c0_bytes {pk : Sphincs.PublicKey} {m : HashSig.Message}
 zero. -/
 theorem sp_ep_bytes {pk : Sphincs.PublicKey} {m : HashSig.Message}
     (hc : spCs ρ = Node.LeanSphincsClaim.cells (pk, m)) {l : ℕ} (hl : l < 3) :
-    K.toBytes (((spEpTm l).eval ρ).limb 0) = (spP pk).drop 16 ++ Sphincs.bigEndian 1 l ++ List.replicate 5 0 ∧
+    K.toBytes (((spEpTm l).eval ρ).limb 0) = (spP pk).drop 16 ++ HashSig.bigEndian 1 l ++ List.replicate 5 0 ∧
       ((spEpTm l).eval ρ).limb 1 = 0 := by
   have h1 := (spCell_canon hc).2.1
   have e : (spEpTm l).eval ρ = E.ofLimbs (K.ofLane (littleEndianLane (spP pk) 2) + K.ofBits (l * 2 ^ 16)) 0 := by
@@ -136,13 +147,13 @@ theorem sp_ep_bytes {pk : Sphincs.PublicKey} {m : HashSig.Message}
   refine ⟨?_, rfl⟩
   show (List.range 8).map (byteOf ((littleEndianLane (spP pk) 2) ^^^ UInt64.ofNat (l * 2 ^ 16))) = _
   have hP := length_spP pk
-  refine List.ext_getElem (by simp [Sphincs.bigEndian, hP]) fun k h1 h2 => ?_
+  refine List.ext_getElem (by simp [HashSig.bigEndian, hP]) fun k h1 h2 => ?_
   have hk : k < 8 := by simpa using h1
   rw [List.getElem_map, List.getElem_range, byteOf_xor, byteOf_lane _ _ hk]
   have hb := byteOf_ofNat_eq (n := l * 2 ^ 16) (m := if k = 2 then l else 0) hk (by
     interval_cases k <;> simp <;> omega)
   rw [hb, ← List.getD_eq_getElem _ 0 h2]
-  interval_cases k <;> simp [Sphincs.bigEndian, List.getD_eq_getElem?_getD, hP]
+  interval_cases k <;> simp [HashSig.bigEndian, List.getD_eq_getElem?_getD, hP]
 
 /-- **A canonical claim's root**: its cells `3` and `4` hold the key's root at byte `4`. -/
 theorem sp_root_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
@@ -225,7 +236,7 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader r
   have hP := length_spP pk
   have hR := length_spPkRoot pk
   have hM : m.bytes.toList.length = 36 := by simp
-  have h : KeccakHolds (.ofBits { outTwo := true })
+  have h : KeccakHolds (.mk { outTwo := true })
       ([ρ (.rand 0), ρ (.c 2) + ρ (.c 15) + word (b0 + 256 * b1) 0, ρ (.c 3), ρ (.c 4), spFrame0, spFrame1,
         ρ (.c 5), ρ (.c 6), ρ (.c 7)] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [ρ (.d 0), ρ (.d 1)] := by
     rw [← rand_bytes_word hb0 hb1, ← hr0, ← hr1]

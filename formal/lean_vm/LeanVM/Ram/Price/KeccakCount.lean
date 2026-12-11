@@ -43,17 +43,8 @@ theorem keccakCount_append (l l' : List LeanIsaInstruction) :
   List.countP_append
 
 /-- A `KECCAK` instruction is `12` numbers. -/
-theorem length_encode_keccak (om : Vector K 4) (t b c o : K) (x : Vector K 2) (f : KeccakFlags) :
-    (CostMachine.encode (LeanIsaInstruction.keccak om t b c o x f)).length = 12 := by
-  have hv : (CostMachine.encode om).length = 4 := by
-    rw [CostMachine.encode_vector]
-    simp [List.length_flatMap, List.map_const']
-  have hx : (CostMachine.encode x).length = 2 := by
-    rw [CostMachine.encode_vector]
-    simp [List.length_flatMap, List.map_const']
-  simp only [CostMachine.encode_keccak, List.length_cons, CostMachine.encode_prod,
-    List.length_append, hv, hx]
-  rfl
+theorem length_encode_keccak (om : Fin 4 → K) (t b c o : K) (x : Fin 2 → K) (f : KeccakFlags) :
+    (CostMachine.encode (LeanIsaInstruction.keccak om t b c o x f)).length = 12 := rfl
 
 /-- At most one `KECCAK` per `12` numbers. -/
 theorem twelve_mul_keccakCount_le :

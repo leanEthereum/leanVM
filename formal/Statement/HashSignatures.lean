@@ -4,23 +4,23 @@ public import Statement.SufCma
 public import Statement.Fast.Keccak
 
 /-!
-# Hash-based signatures: what leanXMSS and leanSPHINCS share
+# Hash-based signatures: what leanXMSS and leanSPHINCS share, and leanXMSS's values
 
-The types both schemes use, messages (`Message`, 36 bytes), hash outputs and Winternitz digits among
-them; their byte encodings and decodings (`littleEndianBytes`, `ofLittleEndianBytes`,
-`bigEndianBytes`); and, over a permutation `π` in any monad (namespace `HashSig.OverPermutation`),
-the hash `H` (`keccakHash`) and SHAKE256 (`shake256`). The 18-byte values below (`Digest`,
-`PublicParameter`, `digestsPayload`, `digestsOfPayload`, `digestDigits`, `hasherInput`,
-`truncateHash`, `walkChain`, `foldPath`, `buildTree`) are leanXMSS's; leanSPHINCS is stated on
-byte strings (`Statement/LeanSphincs.lean`), with these hashes and messages. Uniform bytes from coins
-(`uniformBytes`) are both schemes' secret keys.
+Both schemes' messages (`Message`, 36 bytes), big-endian bytes (`bigEndian`), FIPS 205's compressed
+address (`address`), the uniform bytes of their secret keys (`uniformBytes`), and SHAKE256 over a
+permutation `π` in any monad (`HashSig.OverPermutation.shake256`). The rest is leanXMSS's: its
+18-byte values (`Digest`, `PublicParameter`), their bytes (`littleEndianBytes`,
+`ofLittleEndianBytes`, `digestsPayload`, `digestsOfPayload`), its digits (`digestDigits`), its
+tweakable hash's input and truncation (`hasherInput`, `truncateHash`), and over `π` the hash `H`
+(`keccakHash`) and its chains, paths and tree (`walkChain`, `foldPath`, `buildTree`). leanSPHINCS
+is stated on byte strings (`Statement/LeanSphincs.lean`).
 -/
 
 @[expose] public section
 
 namespace HashSig
 
-/-! ## The sizes and types both schemes share -/
+/-! ## Sizes and types -/
 
 /-- `8 n`: a digest's bits (`144`, `n = 18` bytes), leanXMSS's. -/
 def digestBits : Nat := 144
@@ -28,7 +28,7 @@ def digestBits : Nat := 144
 def winternitzBits : Nat := 2
 /-- `w`: a chain's positions (`4`). -/
 def chainLength : Nat := 2 ^ winternitzBits
-/-- A digest: a tweakable hash's output, `n` bits (a chain value, a Merkle node, a root). -/
+/-- A digest: a tweakable hash's output, `8 n` bits (a chain value, a Merkle node, a root). -/
 abbrev Digest := BitVec digestBits
 /-- The hash `H`'s output, `256` bits, before truncation to a digest. -/
 abbrev HashOutput := BitVec 256
@@ -55,17 +55,21 @@ def littleEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List 
   List.ofFn fun index : Fin byteCount =>
     UInt8.ofBitVec (value.extractLsb' (8 * index.val) 8)
 
-/-- `BE_{8 byteCount}(value)`: the `byteCount` bytes of `value`, most significant first. -/
-def bigEndianBytes (byteCount : Nat) (value : BitVec (8 * byteCount)) : List UInt8 :=
-  List.ofFn fun index : Fin byteCount =>
-    UInt8.ofBitVec (value.extractLsb' (8 * (byteCount - 1 - index.val)) 8)
+/-- `x` on `width` bytes, big-endian (FIPS 205's `toByte`). -/
+def bigEndian (width x : Nat) : List UInt8 :=
+  (List.range width).reverse.map fun i ↦ (x / 256 ^ i).toUInt8
+
+/-- FIPS 205's compressed address `ADRSc`, 22 bytes: the layer (1 byte, counted from the bottom),
+the tree (8), the type (1), then the key pair and two words (4 each), big-endian. -/
+def address (layer tree type : Nat) (keyPair word2 word3 : Nat := 0) : List UInt8 :=
+  bigEndian 1 layer ++ bigEndian 8 tree ++ bigEndian 1 type ++ bigEndian 4 keyPair ++
+    bigEndian 4 word2 ++ bigEndian 4 word3
 
 /-- `LE^{-1}`: the bit vector whose `byteCount` little-endian bytes are `bytes`. -/
 def ofLittleEndianBytes (byteCount : Nat) (bytes : List UInt8) : BitVec (8 * byteCount) :=
   BitVec.ofNat (8 * byteCount) (bytes.foldr (fun byte acc ↦ byte.toNat + 256 * acc) 0)
 
-/-- `d_0 || ... || d_{n-1}`, 18 bytes each: a signature's chain values or path, or a one-time
-key's chain ends, which its leaf hashes. -/
+/-- `d_0 || ... || d_{n-1}`, 18 bytes each: a one-time key's chain ends, which its leaf hashes. -/
 def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
   (List.ofFn digests).flatMap (littleEndianBytes 18)
 
@@ -73,9 +77,9 @@ def digestsPayload {n : Nat} (digests : Fin n → Digest) : HashInput :=
 def digestsOfPayload (n : Nat) (bytes : List UInt8) : Fin n → Digest :=
   fun i ↦ ofLittleEndianBytes 18 ((bytes.drop (18 * i.val)).take 18)
 
-/-- The first `n` base-`2^w` digits of a digest, as FIPS 205's `base_2b` reads them: digit `i` is
-bits `6 - 2 (i mod 4)` and `7 - 2 (i mod 4)` of byte `⌊i / 4⌋`, each byte's most significant bits
-first; how far a WOTS+C signature opens chain `i`. -/
+/-- The first `n` base-`w` digits of a digest, as FIPS 205's `base_2b` reads them: digit `i` is
+bits `6 - 2 (i mod 4)` to `7 - 2 (i mod 4)` of byte `⌊i / 4⌋`; how far a WOTS+C signature opens
+chain `i`. -/
 def digestDigits {n : Nat} (digest : Digest) (i : Fin n) : WinternitzDigit :=
   (digest.extractLsb' (8 * (i.val / 4) + 6 - 2 * (i.val % 4)) winternitzBits).toFin
 
@@ -116,14 +120,12 @@ def walkChain {m : Type → Type} [Monad m] {stepFunctionCount : Nat}
       let previous ← walkChain step start steps value
       if h : start + steps < stepFunctionCount then step ⟨start + steps, h⟩ previous else pure 0
 
-/-- `left || right`: a Merkle node's children, concatenated. -/
 def nodePayload (left right : Digest) : HashInput :=
   littleEndianBytes 18 left ++ littleEndianBytes 18 right
 
 /-- Fold the leaf at index `leafIndex` and its path, the sibling at level `l` being
 `siblingAtLevel l`, up `levels` levels: the node at level `l + 1` is
-`node l (leafIndex / 2^(l + 1))` of its children in index order. Both schemes' Merkle paths fold
-this way. -/
+`node l (leafIndex / 2^(l + 1))` of its children in index order. -/
 def foldPath {m : Type → Type} [Monad m] (node : Nat → Nat → HashInput → m Digest)
     (leafIndex : Nat) (siblingAtLevel : Nat → Digest) : Nat → Digest → m Digest
   | 0, value => pure value
@@ -180,9 +182,8 @@ def squeezeWith : (more : Nat) → KeccakState → m (List UInt8)
     let rest ← squeezeWith more (← π state)
     pure (rateBytes state ++ rest)
 
-/-- **SHAKE256** (FIPS 202) over the permutation `π`, read to `outputBytes` bytes: absorb the
-padded input, then squeeze `⌊(outputBytes - 1) / 136⌋ + 1` blocks and keep their first
-`outputBytes` bytes. -/
+/-- **SHAKE256** (FIPS 202) over the permutation `π`: the first `outputBytes` bytes of its
+output. -/
 def shake256 (input : HashInput) (outputBytes : Nat) : m (List UInt8) := do
   let state ← shakeAbsorbWith π (input.length / rate) (Vector.replicate 25 0) input
   return (← squeezeWith π ((outputBytes - 1) / rate) state).take outputBytes

@@ -9,7 +9,7 @@ from vtanchor import CUR, EQP
 from vtconst import const
 N_EV = const('N_COL_EVALS')  # the evaluations read
 N_PERM = (N_EV - 1) // 4  # a permutation before each fourth evaluation but the first
-KECCAK = re.compile(r'\.atom \(\.keccak \[(.*?)\] \[(.*?)\] \(\.ofBits \{ outAll := true \}(?: rfl)?\)\)$')
+KECCAK = re.compile(r'\.atom \(\.keccak \[(.*?)\] \[(.*?)\] \(\.mk \{ outAll := true \}(?: rfl)?\)\)$')
 
 
 def nums(s):

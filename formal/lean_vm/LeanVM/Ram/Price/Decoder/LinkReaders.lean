@@ -24,10 +24,10 @@ import LeanVM.Ram.Price.Decoder.LinkBytes
 # The decoder's readers within their bounds: the statement
 
 `main`'s statement (`decStmtR`, `Guest/DecodeR/Main.lean`) compiled, under `ReadOK`: a claim is
-five words read (`claimRunR_le`), the DA digest two words (`daDigestR_le`), the deferred claim `24`
-words (`deferOfCells_le`). **`decStmtR_le`**: at most
-`(nx + ns)·(5·cW + 4000) + 40·cW + 3·cL + 300000`, `nx`, `ns` the claims read (the `gLogR`s of
-`main`'s words `0` and `3`).
+five words read (`claimRunR_le`) then read as a key and a message (`claimParse`), the DA digest two
+words (`daDigestR_le`), the deferred claim `24` words (`deferOfCells_le`). **`decStmtR_le`**: at
+most `(nx + ns)·(5·cW + 4000) + (nx + ns)·(claimParse + 600) + 40·cW + 3·cL + 300000`, `nx`,
+`ns` the claims read (the `gLogR`s of `main`'s words `0` and `3`).
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -63,6 +63,11 @@ theorem claimRunR_le : ∀ (n : ℕ) (a : K), n < 2 ^ 64 →
     link_norm
     link_omega
 
+omit h in
+theorem length_claimRunR : ∀ (n : ℕ) (a : K), (claimRunR d L a n).length = n
+  | 0, _ => rfl
+  | n + 1, _ => congrArg (· + 1) (length_claimRunR n _)
+
 /-- **The DA digest of slot `k < 2^34`**: two words. -/
 theorem daDigestR_le (p : E) {k : ℕ} (hk : k < 2 ^ 34) :
     Auto.LeanVM.Guest.DecodeR.daDigestR.c0.price d L p k ≤ 2 * cW + 53000 := by
@@ -81,7 +86,8 @@ theorem daDigestR_le (p : E) {k : ℕ} (hk : k < 2 ^ 34) :
 `main`'s words `0` and `3`), the DA digest, the deferred claim. -/
 theorem decStmtR_le {T : CellTabs} (hT : Small T.main) :
     decStmtRC.price T d L dl₀ pdl₀ ≤ (gLogR d dl₀ (mw T d L 0) + gLogR d dl₀ (mw T d L 3)) *
-      (5 * cW + 4000) + 40 * cW + 3 * cL + 300000 := by
+      (5 * cW + 4000) + (gLogR d dl₀ (mw T d L 0) + gLogR d dl₀ (mw T d L 3)) * (claimParse + 600) +
+      40 * cW + 3 * cL + 300000 := by
   have n0 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 0)
   have n3 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L 3)
   have n405 := gLogR_lt (d := d) (dl₀ := dl₀) (mw T d L (val% «main» "da_pick"))
@@ -92,11 +98,27 @@ theorem decStmtR_le {T : CellTabs} (hT : Small T.main) :
   have r3 := daDigestR_le h (mw T d L (val% «main» "da_digests")) n405
   have r4 := wordsFromR_le h 24 ((mw T d L (val% «main» "defer_stmt")).limb 0) (by omega)
   have r5 := deferOfCells_le (wordsFromR d L ((mw T d L (val% «main» "defer_stmt")).limb 0) 24)
+  have r6 := map_le Node.LeanXmssClaim.ofClaim (fun x ↦ decStmtRC.lam0.price x + capture 0)
+    (c := claimParse + 100) (claimRunR d L ((mw T d L (val% «main» "lx_table")).limb 0)
+      (gLogR d dl₀ (mw T d L 0))) fun x _ ↦ by
+    have := xmssOfClaimR_le x
+    rw [decStmtRC.lam0.price_eq]
+    link_norm
+    omega
+  have r7 := map_le Node.LeanSphincsClaim.ofClaim (fun x ↦ decStmtRC.lam1.price x + capture 0)
+    (c := claimParse + 100) (claimRunR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
+      (gLogR d dl₀ (mw T d L 3))) fun x _ ↦ by
+    have := sphincsOfClaimR_le x
+    rw [decStmtRC.lam1.price_eq]
+    link_norm
+    omega
+  simp only [length_claimRunR, loop_eq] at r6 r7
   rw [decStmtRC.price_eq]
   bound_by [mw_le h hT, gLogR_le h]
   generalize gLogR d dl₀ (mw T d L 0) = nx at *
   generalize gLogR d dl₀ (mw T d L 3) = ns at *
-  rw [Nat.add_mul]
+  unfold claimParse at *
+  rw [Nat.add_mul, Nat.add_mul]
   link_norm
   link_omega
 
@@ -250,7 +272,7 @@ theorem kidClaims_kidsR_le {κ : ℕ} (T : CellTabs) (d : Dict)
     have m2 := lowerBound_mono hs h0
     have m3 := lowerBound_mono hs (Nat.le_add_right (wc c) (Fast.countIn tx.1 (wc c) (wc (c + 1))))
     simp only [kidsR, kidClaims, List.map_cons, List.sum_cons, decKidR, kidStmtR,
-      length_claimsR, length_kidSlotsIn, hwc, List.length_cons] at ih ⊢
+      List.length_map, length_claimsR, length_kidSlotsIn, hwc, List.length_cons] at ih ⊢
     rw [show c + (outs.length + 1) = c + 1 + outs.length by omega]
     unfold Fast.countIn at *
     omega
@@ -360,7 +382,7 @@ theorem kidOutsK_price_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : 
 
 /-- The readers' price per memory word: a raw leanSPHINCS check and its split, a region's slot,
 a child's claim, a statement's claim. -/
-abbrev readersWord : ℕ := 7160000
+abbrev readersWord : ℕ := 7900000
 
 /-- The readers' constant price. -/
 abbrev readersConst : ℕ := 33900000000
@@ -468,12 +490,12 @@ theorem readers_le (hD : End.DecoderObligations) (hv : ValidExecution guestProgr
     (show 1074 + 306 + 1800 * B + 8100 ≤ 63480 by omega)
   have p3 := Nat.mul_le_mul_right (903000 + 2 * Dl) hs6
   have p5 := Nat.mul_le_mul_right (kidOutM + Dl) hs6
-  have p4 := Nat.mul_le_mul_left (2 * 1074 + 2000) (show n03 ≤ M by omega)
+  have p4 := Nat.mul_le_mul_left (5 * 1074 + 4000 + claimParse + 600) (show n03 ≤ M by omega)
   have p6 := Nat.mul_le_mul_right 2850000 hraw.1
   have p7 := Nat.mul_le_mul_right 7000000 hraw.2
-  have p8 := Nat.mul_le_mul_left (63480 + 78300 + 7000000) (show nx + ns ≤ M by omega)
+  have p8 := Nat.mul_le_mul_left (63480 + kidClaim + 7000000) (show nx + ns ≤ M by omega)
   rw [Nat.mul_comm n03] at e2
-  unfold readersConst readersWord kidOutM at *
+  unfold readersConst readersWord kidOutM kidClaim claimParse at *
   omega
 
 end

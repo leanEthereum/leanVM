@@ -21,8 +21,8 @@ A row's first `40` input bytes are `thPre c0 t a`: the claim's cell `EP0` (`P`'s
 bytes), the T cell (lane `2`: `P`'s last two bytes, the layer, five zero bytes of the tree; lane
 `3`: the tree's last three bytes, the type, the key pair, big endian) and the address word's low
 limb (lane `4`: `w2 ‖ w3`, big endian). Given those bytes they are `P ‖ address`
-(`thPre_address`, leanSPHINCS's `Sphincs.address`; `thPre_xmss`, leanXMSS's `addressBytes`, at
-layer and tree zero).
+(`thPre_address`, FIPS 205's `HashSig.address`; `thPre_xmss`, at layer and tree zero, leanXMSS's
+addresses).
 
 The guest's address words, `SET`s of a number: a chain step's `chainAddr i j`
 (`toBytes_chainAddr`) and a node's `z x^24 + be_word(j)` (`toBytes_nodeAddr`).
@@ -55,17 +55,17 @@ theorem byteOf_ofNat_lt {n k m : ℕ} (hn : n < 2 ^ 64) (hk : k < 8) (h : n / 2 
     byteOf (UInt64.ofNat n) k = m.toUInt8 :=
   byteOf_ofNat_eq hk (by rw [Nat.mod_eq_of_lt hn]; exact h)
 
-theorem bigEndian_one (x : ℕ) : Sphincs.bigEndian 1 x = [(x / 256 ^ 0).toUInt8] := rfl
+theorem bigEndian_one (x : ℕ) : HashSig.bigEndian 1 x = [(x / 256 ^ 0).toUInt8] := rfl
 
-theorem bigEndian_three (x : ℕ) : Sphincs.bigEndian 3 x =
+theorem bigEndian_three (x : ℕ) : HashSig.bigEndian 3 x =
     [(x / 256 ^ 2).toUInt8, (x / 256 ^ 1).toUInt8, (x / 256 ^ 0).toUInt8] := rfl
 
-theorem bigEndian_four (x : ℕ) : Sphincs.bigEndian 4 x =
+theorem bigEndian_four (x : ℕ) : HashSig.bigEndian 4 x =
     [(x / 256 ^ 3).toUInt8, (x / 256 ^ 2).toUInt8, (x / 256 ^ 1).toUInt8, (x / 256 ^ 0).toUInt8] := rfl
 
 /-- A tree below `2^24` takes the last three of its eight big-endian bytes. -/
 theorem bigEndian_tree {tree : ℕ} (ht : tree < 2 ^ 24) :
-    Sphincs.bigEndian 8 tree = List.replicate 5 0 ++ Sphincs.bigEndian 3 tree := by
+    HashSig.bigEndian 8 tree = List.replicate 5 0 ++ HashSig.bigEndian 3 tree := by
   have e : ∀ k, 3 ≤ k → tree / 256 ^ k = 0 := fun k hk ↦ Nat.div_eq_of_lt (by
     calc tree < 256 ^ 3 := by norm_num; omega
       _ ≤ 256 ^ k := Nat.pow_le_pow_right (by norm_num) hk)
@@ -75,19 +75,6 @@ theorem bigEndian_tree {tree : ℕ} (ht : tree < 2 ^ 24) :
   rw [e 7 (by norm_num), e 6 (by norm_num), e 5 (by norm_num), e 4 (by norm_num), e 3 le_rfl]
   rfl
 
-/-- `HashSig`'s big-endian bytes of a bit vector are `bigEndian`'s of its number. -/
-theorem bigEndianBytes_ofNat (n x : ℕ) :
-    HashSig.bigEndianBytes n (BitVec.ofNat (8 * n) x) = Sphincs.bigEndian n (x % 2 ^ (8 * n)) := by
-  apply List.ext_getElem (by simp [HashSig.bigEndianBytes, Sphincs.bigEndian])
-  intro i h1 h2
-  simp only [HashSig.bigEndianBytes, List.length_ofFn] at h1
-  simp only [HashSig.bigEndianBytes, List.getElem_ofFn, Sphincs.bigEndian, List.getElem_map,
-    List.getElem_reverse, List.getElem_range, List.length_range]
-  apply UInt8.toNat_inj.mp
-  simp only [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, BitVec.toNat_ofNat,
-    Nat.shiftRight_eq_div_pow, pow_mul, Nat.toUInt8]
-  norm_num
-
 /-! ## The prefix -/
 
 /-- **A row's prefix is `P ‖ address`** when `EP0` holds `P`'s first sixteen bytes, the T cell's
@@ -95,45 +82,32 @@ low limb `P`'s last two, the layer and zeros, its high limb the tree's last thre
 and the key pair, and the address word's low limb `w2 ‖ w3`, all big endian. -/
 theorem thPre_address {c0 t a : E} {P : List UInt8} {layer tree type keyPair w2 w3 : ℕ}
     (ht : tree < 2 ^ 24) (h0 : cellBytes c0 = P.take 16)
-    (h1 : K.toBytes (t.limb 0) = P.drop 16 ++ Sphincs.bigEndian 1 layer ++ List.replicate 5 0)
+    (h1 : K.toBytes (t.limb 0) = P.drop 16 ++ HashSig.bigEndian 1 layer ++ List.replicate 5 0)
     (h2 : K.toBytes (t.limb 1) =
-      Sphincs.bigEndian 3 tree ++ Sphincs.bigEndian 1 type ++ Sphincs.bigEndian 4 keyPair)
-    (h3 : K.toBytes (a.limb 0) = Sphincs.bigEndian 4 w2 ++ Sphincs.bigEndian 4 w3) :
-    thPre c0 t a = P ++ Sphincs.address layer tree type keyPair w2 w3 := by
-  rw [thPre, h0, cellBytes, h1, h2, h3, Sphincs.address, bigEndian_tree ht]
+      HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 type ++ HashSig.bigEndian 4 keyPair)
+    (h3 : K.toBytes (a.limb 0) = HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3) :
+    thPre c0 t a = P ++ HashSig.address layer tree type keyPair w2 w3 := by
+  rw [thPre, h0, cellBytes, h1, h2, h3, HashSig.address, bigEndian_tree ht]
   conv_rhs => rw [← List.take_append_drop 16 P]
   simp only [List.append_assoc]
 
-/-- **A leanXMSS row's prefix**: `thPre_address` at layer and tree zero, as `LeanXmss`'s address
-bytes. -/
+/-- **A leanXMSS row's prefix**: `thPre_address` at layer and tree zero. -/
 theorem thPre_xmss {c0 t a : E} {P : HashSig.PublicParameter} {type keyPair w2 w3 : ℕ}
-    (hty : type < 2 ^ 8) (hkp : keyPair < 2 ^ 32) (hw2 : w2 < 2 ^ 32) (hw3 : w3 < 2 ^ 32)
     (h0 : cellBytes c0 = (HashSig.littleEndianBytes 18 P).take 16)
     (h1 : K.toBytes (t.limb 0) =
-      (HashSig.littleEndianBytes 18 P).drop 16 ++ Sphincs.bigEndian 1 0 ++ List.replicate 5 0)
+      (HashSig.littleEndianBytes 18 P).drop 16 ++ HashSig.bigEndian 1 0 ++ List.replicate 5 0)
     (h2 : K.toBytes (t.limb 1) =
-      Sphincs.bigEndian 3 0 ++ Sphincs.bigEndian 1 type ++ Sphincs.bigEndian 4 keyPair)
-    (h3 : K.toBytes (a.limb 0) = Sphincs.bigEndian 4 w2 ++ Sphincs.bigEndian 4 w3) :
-    thPre c0 t a = HashSig.littleEndianBytes 18 P ++
-      LeanXmss.addressBytes (LeanXmss.addressFields type keyPair w2 w3) := by
-  rw [thPre_address (layer := 0) (tree := 0) (by norm_num)
-    h0 h1 h2 h3]
-  congr 1
-  simp only [LeanXmss.addressBytes, LeanXmss.addressFields, Sphincs.address]
-  have e1 := bigEndianBytes_ofNat 1 type
-  have e4 := bigEndianBytes_ofNat 4 keyPair
-  have e2 := bigEndianBytes_ofNat 4 w2
-  have e3 := bigEndianBytes_ofNat 4 w3
-  rw [Nat.mod_eq_of_lt (by omega)] at e1 e4 e2 e3
-  rw [← e1, ← e4, ← e2, ← e3]
-  rfl
+      HashSig.bigEndian 3 0 ++ HashSig.bigEndian 1 type ++ HashSig.bigEndian 4 keyPair)
+    (h3 : K.toBytes (a.limb 0) = HashSig.bigEndian 4 w2 ++ HashSig.bigEndian 4 w3) :
+    thPre c0 t a = HashSig.littleEndianBytes 18 P ++ HashSig.address 0 0 type keyPair w2 w3 :=
+  thPre_address (layer := 0) (tree := 0) (by norm_num) h0 h1 h2 h3
 
 /-! ## The guest's address words -/
 
 /-- **A chain step's address word** `i x^24 + j x^56`: `w2 = i`, `w3 = j`. -/
 theorem toBytes_chainAddr {i j : ℕ} (hi : i < 256) (hj : j < 256) :
     K.toBytes ((word (chainAddr i j) 0).limb 0) =
-      Sphincs.bigEndian 4 i ++ Sphincs.bigEndian 4 j := by
+      HashSig.bigEndian 4 i ++ HashSig.bigEndian 4 j := by
   show K.toBytes (K.ofBits (chainAddr i j)) = _
   rw [toBytes_ofBits, chainAddr, bigEndian_four, bigEndian_four]
   simp only [List.cons_append, List.nil_append, List.cons.injEq, and_true]
@@ -173,7 +147,7 @@ theorem toBytes_byteNum {bs : List ℕ} (h8 : bs.length = 8) (hb : ∀ b ∈ bs,
 /-- **A node's address word** `z x^24 + be_word(j)`: `w2 = z`, `w3 = j`. -/
 theorem toBytes_nodeAddr {z j : ℕ} (hz : z < 256) (hj : j < 2 ^ 32) :
     K.toBytes ((word (z * 2 ^ 24 + beWordN j 0 0) 0).limb 0) =
-      Sphincs.bigEndian 4 z ++ Sphincs.bigEndian 4 j := by
+      HashSig.bigEndian 4 z ++ HashSig.bigEndian 4 j := by
   obtain ⟨j0, j1, j2, j3, h0, h1, h2, h3, rfl⟩ : ∃ j0 j1 j2 j3, j0 < 256 ∧ j1 < 256 ∧ j2 < 256 ∧
       j3 < 256 ∧ j = j0 + 256 * j1 + 65536 * j2 + 16777216 * j3 :=
     ⟨j % 256, j / 256 % 256, j / 65536 % 256, j / 16777216, by omega, by omega, by omega, by omega,

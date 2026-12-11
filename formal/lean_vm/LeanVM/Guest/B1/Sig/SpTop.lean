@@ -73,8 +73,8 @@ theorem spThNode_sat {rd : Reader} {ρ : SphName → E} {t a : Tm SphName} {cur 
 
 /-- **A climb is its nodes**: when node `z + 1` is the hash of node `z` and the sibling `z` in the
 order of the index's bit `z`, the climb from node `0` over the first `n` siblings reaches node `n`. -/
-theorem climb_of_nodes {node : ℕ → ℕ → Sphincs.Bytes → Id Sphincs.Bytes} {index : ℕ}
-    {sib cur : ℕ → Sphincs.Bytes} :
+theorem climb_of_nodes {node : ℕ → ℕ → HashSig.HashInput → Id HashSig.HashInput} {index : ℕ}
+    {sib cur : ℕ → HashSig.HashInput} :
     ∀ n, (∀ z < n, cur (z + 1) = Id.run (node (z + 1) (index / 2 ^ (z + 1))
         (if index / 2 ^ z % 2 = 0 then cur z ++ sib z else sib z ++ cur z))) →
       Id.run (Sphincs.climb node (cur 0) index ((List.range n).map sib)) = cur n

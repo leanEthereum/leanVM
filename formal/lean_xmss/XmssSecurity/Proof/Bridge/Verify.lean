@@ -23,6 +23,36 @@ set_option backward.isDefEq.respectTransparency false
 
 /-! ## Hash inputs -/
 
+/-- The model's big-endian bytes of a number cut to the width are the statement's. -/
+theorem bytesBE_ofNat (n x : Nat) :
+    bytesBE n (BitVec.ofNat (8 * n) x) = HashSig.bigEndian n x := by
+  apply List.ext_getElem (by simp [bytesBE, HashSig.bigEndian])
+  intro i h1 _
+  simp only [bytesBE, List.length_ofFn] at h1
+  simp only [bytesBE, List.getElem_ofFn, HashSig.bigEndian, List.getElem_map,
+    List.getElem_reverse, List.getElem_range, List.length_range]
+  apply UInt8.toNat_inj.mp
+  simp only [UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat, BitVec.toNat_ofNat,
+    Nat.shiftRight_eq_div_pow, Nat.toUInt8]
+  rw [show (256 : Nat) = 2 ^ 8 from rfl, ← pow_mul]
+  apply Nat.eq_of_testBit_eq
+  intro b
+  simp only [Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
+  have e (m : ℕ) : (UInt8.ofNat m).toNat = m % 2 ^ 8 := by
+    simp [UInt8.ofNat, UInt8.toNat, BitVec.toNat_ofNat]
+  rw [e, Nat.testBit_mod_two_pow, Nat.testBit_div_two_pow]
+  by_cases hb : b < 8
+  · have : b + 8 * (n - 1 - i) < 8 * n := by omega
+    simp [hb, this]
+  · simp [hb]
+
+/-- The statement's address at layer and tree `0` is the model's. -/
+theorem address_eq_fieldBytes (type keyPair word2 word3 : Nat) :
+    HashSig.address 0 0 type keyPair word2 word3 =
+      fieldBytes (tweakFields type keyPair word2 word3) := by
+  simp only [HashSig.address, ← bytesBE_ofNat]
+  rfl
+
 theorem hash_eq {parameter : PublicParameter} {domain : LeanXmss.HashDomain} {domain' : HashDomain}
     {payload payload' : HashInput}
     (h : LeanXmss.tweakableHashInput parameter domain payload =
@@ -32,7 +62,7 @@ theorem hash_eq {parameter : PublicParameter} {domain : LeanXmss.HashDomain} {do
       (Concrete.tweakableHash parameter domain' payload' : OracleComp HashSpec Digest) := by
   unfold Concrete.tweakableHash LeanXmss.Verification.tweakableHashWithHash
       LeanXmss.Verification.thWithHash
-  rw [LeanXmss.thInput_hashDomainFields, h]
+  rw [LeanXmss.hasherInput_hashDomainAddress, h]
   rfl
 
 theorem chain_input (parameter : PublicParameter) (key : LeafIndex) (chain : ChainIndex)
@@ -41,14 +71,14 @@ theorem chain_input (parameter : PublicParameter) (key : LeafIndex) (chain : Cha
         (HashSig.littleEndianBytes 18 value) =
       tweakableHashInput parameter (.chain key chain step) (Concrete.valueBytes value) := by
   simp only [LeanXmss.tweakableHashInput, tweakableHashInput, LeanXmss.tweakBytes, tweakBytes,
-    LeanXmss.hashDomainFields, hashDomainFields]
+    LeanXmss.hashDomainAddress, hashDomainFields, address_eq_fieldBytes]
   rfl
 
 theorem leaf_input (parameter : PublicParameter) (key : LeafIndex) (payload : HashInput) :
     LeanXmss.tweakableHashInput parameter (.leaf key) payload =
       tweakableHashInput parameter (.leaf key) payload := by
   simp only [LeanXmss.tweakableHashInput, tweakableHashInput, LeanXmss.tweakBytes, tweakBytes,
-    LeanXmss.hashDomainFields, hashDomainFields]
+    LeanXmss.hashDomainAddress, hashDomainFields, address_eq_fieldBytes]
   rfl
 
 theorem node_input (parameter : PublicParameter) (level : MerkleLevel) (node : MerkleNode)
@@ -56,7 +86,7 @@ theorem node_input (parameter : PublicParameter) (level : MerkleLevel) (node : M
     LeanXmss.tweakableHashInput parameter (.node (level.val + 1) node.val) payload =
       tweakableHashInput parameter (.merkle level node) payload := by
   simp only [LeanXmss.tweakableHashInput, tweakableHashInput, LeanXmss.tweakBytes, tweakBytes,
-    LeanXmss.hashDomainFields, hashDomainFields]
+    LeanXmss.hashDomainAddress, hashDomainFields, address_eq_fieldBytes]
   rfl
 
 theorem message_input (parameter : PublicParameter) (root : Digest) (key : LeafIndex)
@@ -64,7 +94,7 @@ theorem message_input (parameter : PublicParameter) (root : Digest) (key : LeafI
     LeanXmss.digestInput randomness parameter root message key =
       Concrete.encodingHashInput parameter root key message randomness := by
   simp only [LeanXmss.digestInput, LeanXmss.framedMessage, Concrete.encodingHashInput,
-    Concrete.encodingFrame, List.append_assoc]
+    Concrete.encodingFrame, List.append_assoc, ← bytesBE_ofNat]
   rfl
 
 /-! ## Hashing routines -/

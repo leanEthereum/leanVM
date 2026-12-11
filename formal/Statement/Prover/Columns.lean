@@ -7,8 +7,8 @@ public import Statement.Prover.Witness
 
 From the rows of a run (`rowsOf`, `Witness.lean`) and the verifier's layout of its sizes
 (`buildLayout`): every column of the instance as an array, by the verifier's global column number
-(`colsOf`), the `KECCAK` states computed once per row for `qkeccak`, the `KECCAK` virtual columns
-from its rows; and the stack, each column written at its placement.
+(`colsOf`), the `KECCAK` states computed once per row for `qkeccak`; and the stack, each column
+written at its placement.
 `witness?` puts them together.
 -/
 
@@ -32,12 +32,12 @@ def tableColumn (R : Array (Array K)) (h i : Nat) : Array K :=
 def roundsOf (start e : Nat) (a : KeccakState) : KeccakState :=
   ((keccakRC.drop start).take e).foldl Keccak.round a
 
+/-- The zero state. -/
+def zeroState : KeccakState := Vector.replicate 25 0
+
 /-- The input state of row `x` of the `KECCAK` table: its input lanes. -/
 def inState (R : Array (Array K)) (x : Nat) : KeccakState :=
   Vector.ofFn fun l : Fin 25 ↦ (cellAt R x (keccakIn + l.val)).lane
-
-/-- The zero state, a padding row's input. -/
-def zeroState : KeccakState := Vector.replicate 25 0
 
 /-- The state after twelve rounds of every step of the `KECCAK` table at the height `2^h`, once
 per row; a padding row's is that of the zero state, computed once. -/
@@ -57,27 +57,21 @@ def qkeccakColumn (R : Array (Array K)) (h : Nat) (mids : Array KeccakState) : A
     else if k < 50 then laneK (mids.getD x zeroState) (k - 25)
     else cellAt R x (k - 50)
 
-/-- The number of global columns: the framework's and every table's. -/
-def columnCount : Nat := globalColumnCount + tableWidths.sum
-
-/-- The opcode table of a global column from `globalColumnCount` on: the last whose first
-column (`globalColumnBases`) it is past. -/
+/-- The opcode table of a global column from `5` on (by `globalColumnBases`). -/
 def tableIndexOf (c : Nat) : Nat :=
-  ((List.range tables.length).filter fun t ↦ globalColumnBases.getD t 0 ≤ c).length - 1
+  if c < 18 then 0 else if c < 31 then 1 else if c < 38 then 2 else if c < 52 then 3
+  else if c < 66 then 4 else 5
 
-/-- The `KECCAK` table's virtual column `i` (`keccakOut ≤ i < keccakCnt`) at the height `2^h`:
-an output word, the row's for a row of `R`, else the padding row's (`Table.padding`); an input
-word, the row's for a row of `R`, else `0`. -/
-def keccakVirtual (R : Array (Array K)) (h i : Nat) : Array K :=
+/-- The `KECCAK` table's output word column `i` (`keccakOut ≤ i < keccakInw`) at the height `2^h`:
+its rows' words, then the padding row's (`Table.padding`). -/
+def keccakOutColumn (R : Array (Array K)) (h i : Nat) : Array K :=
   let pad := outputWordsK (keccakF1600 zeroState)
   Array.ofFn (n := 2 ^ h) fun x ↦
-    if i < keccakInw then
-      (if x.val < R.size then cellAt R x.val i else pad.getD (i - keccakOut) 0)
-    else cellAt R x.val i
+    if x.val < R.size then cellAt R x.val i else pad.getD (i - keccakOut) 0
 
 /-- The column of global number `c`: the memory's two limbs and finalize counts `0 … 2`,
 `bytecodeFinalCounters` `3`, `qkeccak` `4`, then column `c - base` of the opcode table `c` falls
-in, the `KECCAK` virtual columns from its rows (`keccakVirtual`). -/
+in, a `KECCAK` output word's from its rows and the padding row (`keccakOutColumn`). -/
 def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
     (mids : Array KeccakState) (c : Nat) : Array K :=
   if c = 0 then Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb 0
@@ -88,15 +82,15 @@ def columnAt {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat)
   else
     let j := tableIndexOf c
     let i := c - globalColumnBases.getD j 0
-    if j = 5 ∧ keccakOut ≤ i ∧ i < keccakCnt then
-      keccakVirtual (acc.tabs.getD 5 #[]) (logs.getD 5 0) i
+    if j = 5 ∧ keccakOut ≤ i ∧ i < keccakInw then
+      keccakOutColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) i
     else tableColumn (acc.tabs.getD j #[]) (logs.getD j 0) i
 
-/-- **Every column of the instance**, by its global column number (`columnCount` of them); the
-`KECCAK` states after twelve rounds computed once per row, for `qkeccak`. -/
+/-- **Every column of the instance**, by its global column number (`194` of them); the
+`KECCAK` states computed once per row, for `qkeccak`. -/
 def colsOf {κ : Nat} (img : MemoryImage κ) (acc : Rows) (logs : List Nat) : Array (Array K) :=
   let mids := midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)
-  Array.ofFn (n := columnCount) fun c ↦ columnAt img acc logs mids c.val
+  Array.ofFn (n := 194) fun c ↦ columnAt img acc logs mids c.val
 
 /-! ## The stack -/
 
@@ -130,19 +124,17 @@ def buildWitness {κ : Nat} (img : MemoryImage κ) (acc : Rows) (layout : Layout
   ⟨acc.tabs.toList.map (·.size), layout, cols, stackArray layout cols⟩
 
 /-- **The prover's data of an execution**: `none` unless the trace has the public boundary of
-`input`, its run ends in the final state, its committed size is at most `2^30`, its `KECCAK` rows
-hold (`keccakTable`), and its sizes pass `buildLayout`. -/
+`input`, its run ends in the final state, its committed size is at most `2^30`, and its sizes pass
+`buildLayout`. -/
 def witness? (prog : LeanIsaProgram) (input : PublicInput) (t : Execution prog) : Option Witness :=
   if boundaryOK input t then
     let memIdx := powIndex t.logMemorySize
     match runSteps memIdx (powIndex prog.logSize) prog t with
     | some steps =>
       if committedSizeOf prog.logSize t.logMemorySize (opCount steps) ≤ maxCommitted then
-        match keccakTable memIdx t.memory (rowsOf memIdx t.memory prog.logSize steps) with
-        | some acc =>
-          (buildLayout (bytecodeWords prog) t.logMemorySize (acc.tabs.toList.map (·.size))).map
-            (buildWitness t.memory acc)
-        | none => none
+        let acc := rowsOf memIdx t.memory prog.logSize steps
+        (buildLayout (bytecodeWords prog) t.logMemorySize (acc.tabs.toList.map (·.size))).map
+          (buildWitness t.memory acc)
       else none
     | none => none
   else none

@@ -40,7 +40,7 @@ inductive StructuralSite where
 
 /-- A structural input has the site's packed address and the byte width of its payload. -/
 @[expose] def AtSite (p : PublicParameter) (s : StructuralSite) (x : HashInput) : Prop :=
-  ∃ payload, payload.length = payloadSize s ∧ x = thInput p (hashDomainFields (domain s)) payload
+  ∃ payload, payload.length = payloadSize s ∧ x = hasherInput p (hashDomainAddress (domain s)) payload
 
 private theorem fin_of_word {n : Nat} (h : n ≤ 2^32) (a b : Fin n)
     (same : BitVec.ofNat 32 a.val = BitVec.ofNat 32 b.val) : a = b := by
@@ -52,23 +52,23 @@ theorem structuralSite_unique {p : PublicParameter} {x : HashInput} {a b : Struc
     (ha : AtSite p a x) (hb : AtSite p b x) : a = b := by
   obtain ⟨u,ulen,rfl⟩ := ha
   obtain ⟨v,vlen,eq⟩ := hb
-  simp only [thInput, hasherInput, List.append_assoc, List.append_cancel_left_eq] at eq
-  have h := addressBytes_inj (List.append_inj eq (by simp [addressBytes,bigEndianBytes])).1
+  simp only [hasherInput, List.append_assoc, List.append_cancel_left_eq] at eq
+  have h := domainWords_eq_of_address_eq (List.append_inj eq (by simp [XmssCost.hashDomainAddress_length])).1
   clear ulen vlen eq
-  have tag := congrArg AddressFields.type h
-  cases a <;> cases b <;> try solve | simp [domain, hashDomainFields, addressFields] at tag
+  have tag := congrArg XmssSecurity.TweakFields.type h
+  cases a <;> cases b <;> try solve | simp [domain, domainWords, XmssSecurity.tweakFields] at tag
   case chain.chain k i s k' i' s' =>
-    have := fin_of_word (by decide) k k' (congrArg AddressFields.keyPair h)
-    have := fin_of_word (by decide) i i' (congrArg AddressFields.word2 h)
-    have := fin_of_word (by decide) s s' (congrArg AddressFields.word3 h)
+    have := fin_of_word (by decide) k k' (congrArg XmssSecurity.TweakFields.keyPair h)
+    have := fin_of_word (by decide) i i' (congrArg XmssSecurity.TweakFields.word2 h)
+    have := fin_of_word (by decide) s s' (congrArg XmssSecurity.TweakFields.word3 h)
     congr 1
   case leaf.leaf k k' =>
-    exact congrArg _ (fin_of_word (by decide) k k' (congrArg AddressFields.keyPair h))
+    exact congrArg _ (fin_of_word (by decide) k k' (congrArg XmssSecurity.TweakFields.keyPair h))
   case node.node l j l' j' =>
-    have parent := fin_of_word (by decide) j j' (congrArg AddressFields.word3 h)
+    have parent := fin_of_word (by decide) j j' (congrArg XmssSecurity.TweakFields.word3 h)
     have small (z : Fin logLifetime) : z.val + 1 < 2^32 := by
       have := z.isLt; change z.val < 32 at this; omega
-    have level := congrArg BitVec.toNat (congrArg AddressFields.word2 h)
+    have level := congrArg BitVec.toNat (congrArg XmssSecurity.TweakFields.word2 h)
     change (BitVec.ofNat 32 (l.val+1)).toNat = (BitVec.ofNat 32 (l'.val+1)).toNat at level
     simp only [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (small _), Nat.add_right_cancel_iff] at level
     exact congrArg₂ _ (Fin.ext level) parent
@@ -82,13 +82,13 @@ theorem leaf_atSite (p : PublicParameter) (k : LeafIndex) (ends : ChainIndex →
 
 theorem node_atSite (p : PublicParameter) (l : Fin logLifetime) (j : LeafIndex) (u v : Digest) :
     AtSite p (.node l j)
-      (thInput p (hashDomainFields (.node (l.val+1) j.val)) (nodePayload u v)) := by
+      (hasherInput p (hashDomainAddress (.node (l.val+1) j.val)) (nodePayload u v)) := by
   exact ⟨_,by simp [nodePayload, littleEndianBytes, payloadSize],rfl⟩
 
 private theorem length_atSite {p : PublicParameter} {s : StructuralSite} {x : HashInput}
     (atSite : AtSite p s x) : x.length = 40 + payloadSize s := by
   obtain ⟨payload, size, rfl⟩ := atSite
-  rw [XmssCost.thInput_length, size]
+  rw [XmssCost.hashDomainInput_length, size]
 
 /-- No structural query can also be a packed message digest, including one with a
 different public parameter or root. -/
@@ -103,11 +103,11 @@ theorem atSite_ne_digest {p : PublicParameter} {s : StructuralSite} {x : HashInp
 open KeyGenerationAndSigning in
 /-- A correctly sized randomizer PRF input has a different length from every structural input. -/
 theorem atSite_ne_randomizerInput {p : PublicParameter} {s : StructuralSite} {x : HashInput}
-    (loc : AtSite p s x) (key : List UInt8) (size : key.length = prfKeyByteCount)
+    (loc : AtSite p s x) (key : List UInt8) (size : key.length = 32)
     (m : Message) (k : LeafIndex) : x ≠ randomizerInput key p m k := by
   have len : (randomizerInput key p m k).length = 118 := by
-    simp [randomizerInput, framedMessage, context, littleEndianBytes, bigEndianBytes,
-      size, prfKeyByteCount]
+    simp [randomizerInput, framedMessage, context, littleEndianBytes, bigEndian,
+      size]
   intro same
   have width := (length_atSite loc).symm.trans ((congrArg List.length same).trans len)
   cases s <;> simp [payloadSize, chainCount] at width

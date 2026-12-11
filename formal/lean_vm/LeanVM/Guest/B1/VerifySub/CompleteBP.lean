@@ -26,14 +26,14 @@ open LeanVM.Parameters LeanVM.Guest.Value LeanVM.Protocol.Verifier LeanVM.Guest.
 @[expose] public section
 
 theorem pushKeys (rows : List ℕ) :
-    [Hints.kappaKey 0 0, Hints.kappaKey 1 0, Hints.kappaKey 0 19] ++ (vtPushBlocks rows).map Hints.blockKey = keysP := by
+    [0, 1, 2] ++ (vtPushBlocks rows).map Hints.blockKey = keysP := by
   have e : (vtPushBlocks rows).map Hints.blockKey = (vtPushBlocks []).map Hints.blockKey := by
     simp only [vtPushBlocks, List.map_flatten, List.map_ofFn, Function.comp_def, List.map_map, Hints.blockKey]
   rw [e]
   decide +kernel
 
 theorem pullKeys (rows : List ℕ) :
-    [Hints.kappaKey 0 0, Hints.kappaKey 1 0, Hints.kappaKey 0 19] ++ (vtPullBlocks rows).map Hints.blockKey = keysP := by
+    [0, 1, 2] ++ (vtPullBlocks rows).map Hints.blockKey = keysP := by
   have e : (vtPullBlocks rows).map Hints.blockKey = (vtPullBlocks []).map Hints.blockKey := by
     simp only [vtPullBlocks, List.map_flatten, List.map_ofFn, Function.comp_def, List.map_map, Hints.blockKey]
   rw [e]
@@ -157,7 +157,7 @@ theorem blockGroupOrder_eq {bc : List K} (hbc : bc.length = 2 ^ 23) (lm : ℕ) {
 theorem colGroupOrder_layoutOf {bc : List K} (hbc : bc.length = 2 ^ 23) (lm : ℕ) {rows : List ℕ}
     (hr : rows.length = 6) :
     Hints.colGroupOrder (layoutOf bc lm rows) = (cpGOrd lm (tableHeightsOf rows)).map (gen ^ ·) := by
-  refine colGroupOrder_eq (vt_tableHeightsOf_length hr) (vt_layout_logBytecode bc lm rows hbc) ?_
+  refine colGroupOrder_eq (vt_tableHeightsOf_length hr) ?_
   show (placementsOf (columnKappas lm (Nat.log2 bc.length - busBits) (tableHeightsOf rows))).1 = _
   rw [hbc, Nat.log2_two_pow]
   rfl

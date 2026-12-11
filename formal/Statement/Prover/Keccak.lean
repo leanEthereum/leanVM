@@ -6,9 +6,9 @@ public import Statement.Prover.KeccakLayer
 # The Keccak prover
 
 The honest prover of `verifyKeccak` and of the Keccak phase of `verifyExecution` (`keccakPhase`):
-the `KECCAK` table's claims (`keccakClaims`, which reads nothing), the twelve layers (`KeccakLayer.lean`) and the opening's sumcheck, a sum over the remaining cube of
-products of two folded tables (`openRound`, `openFold`, by `prodRound`), first over the step and
-then over the slot.
+the `KECCAK` table's claims (`keccakClaims`), the twelve layers (`KeccakLayer.lean`) and the
+opening's sumcheck, a sum over the remaining cube of products of two folded tables (`openRound`,
+`openFold`, by `prodRound`), first over the step and then over the slot.
 -/
 
 @[expose] public section

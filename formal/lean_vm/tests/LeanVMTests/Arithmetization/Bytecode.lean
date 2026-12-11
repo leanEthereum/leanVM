@@ -39,10 +39,10 @@ def derefPcI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex
 def derefFpI : LeanIsaInstruction := .deref (addressOfIndex 4) 1 (addressOfIndex 5) .fp
 def jumpI : LeanIsaInstruction := .jump (addressOfIndex 2) (addressOfIndex 3) (addressOfIndex 4)
 def keccakI : LeanIsaInstruction :=
-  .keccak #v[addressOfIndex 6, addressOfIndex 7, addressOfIndex 6, addressOfIndex 7]
+  .keccak (quad (addressOfIndex 6) (addressOfIndex 7) (addressOfIndex 6) (addressOfIndex 7))
     (addressOfIndex 8) (addressOfIndex 12) (addressOfIndex 13) (addressOfIndex 17)
-    #v[addressOfIndex 19, addressOfIndex 21]
-    (KeccakFlags.ofBits { val := true, outTwo := true, place := some 3 })
+    (pair (addressOfIndex 19) (addressOfIndex 21))
+    (KeccakFlags.mk { val := true, outTwo := true, place := some 3 })
 
 /-- Flag combinations, each layout, output and placed write. -/
 def sampleFlags : List KeccakFlags :=
@@ -127,8 +127,7 @@ example : (instructionSlots setI)[6] = K.ofBits 8 ∧ (instructionSlots setI)[7]
 #guard decode (busEntry derefFpI) = some derefFpI
 #guard decode (busEntry jumpI) = some jumpI
 #guard decode (busEntry keccakI) = some keccakI
--- The sample combinations round-trip through their words, and are valid: distinct, where
--- `KeccakFlags.ofBits` makes every invalid one `{}`.
+-- The sample combinations round-trip through their words, and are distinct.
 #guard sampleFlags.all fun f ↦ keccakFlags? (keccakFlagWord f) == some f
 #guard (sampleFlags.map (·.toKeccakFlagBits)).Nodup
 
