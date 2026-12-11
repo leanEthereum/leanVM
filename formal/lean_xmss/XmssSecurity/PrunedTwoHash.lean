@@ -1,6 +1,7 @@
 module
 
 public import XmssSecurity.PrunedCost
+public import Common.TwoHash.FixedOracle
 import Common.AdvBudget
 
 /-! # The hash-oracle comparison for the packed range-key game -/
@@ -124,6 +125,11 @@ theorem twoHashScheme_overPermutation (r : LeafRange) (win : QueryLog SigningOra
   · exact funext fun sk ↦ funext (sign_sim r sk)
   · exact funext fun pk ↦ funext fun f ↦ simulateQ_verifyWithHash pk.fields f.message f.signature.fields
 
+/-- The verifier accepts a submitted leaf outside the inclusive key range. -/
+def outsideRange (r : LeafRange) (f : Forgery) : Bool :=
+  !(decide (r.first.val ≤ f.signature.fields.leafIndex.val ∧
+    f.signature.fields.leafIndex.val ≤ r.last.val))
+
 /-- The concrete exterior-acceptance probability is at most the two-hash experiment's
 probability plus the sponge comparison for all permutation calls, including honest work.
 The ideal adversary is the simulator's translation of the same real caller. -/
@@ -131,18 +137,16 @@ theorem exterior_le_rom (r : LeafRange)
     (a : Rpm.SufCma.Adversary PublicKey SigningRequest (Option Signature) Forgery) (q n : Nat)
     (direct : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.adversaryPermutationCost q)
     (requests : ∀ pk, (a pk).QueryCostAtMost Rpm.SufCma.signingRequestCost n) :
-    let outside := fun f : Forgery ↦ !(decide (r.first.val ≤ f.signature.fields.leafIndex.val ∧
-      f.signature.fields.leafIndex.val ≤ r.last.val))
     let Q := Common.XmssCost.KeyGenerationAndSigning.keygenCost +
       (q + Common.XmssCost.KeyGenerationAndSigning.signCost * n) + Common.XmssCost.Verification.verifyCost
     let ideal := Common.TwoHash.romAdvOf digestBytesEquivBitVec XmssSecurity.xofReading
       fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)
     ENNReal.ofReal (Rpm.Pr (Rpm.run (Rpm.SufCma.forgeryGame
-      { scheme r with winningCondition := fun _ f ↦ outside f } a)) (· = true)) ≤
-      Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun _ f ↦ outside f)) ideal}[z.1 = true]
+      { scheme r with winningCondition := fun _ ↦ outsideRange r } a)) (· = true)) ≤
+      Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun _ ↦ outsideRange r)) ideal}[z.1 = true]
         + (Q : ENNReal)^2 / 2^509 := by
-  intro outside Q ideal
-  let win : QueryLog SigningOracleSpec → Forgery → Bool := fun _ f ↦ outside f
+  intro Q ideal
+  let win : QueryLog SigningOracleSpec → Forgery → Bool := fun _ ↦ outsideRange r
   let main := fun pk ↦ Rpm.SufCma.adversaryToOracleComp (a pk)
   have cost := game_cost_for_event r sampleSecretKeyVcv win main q n
     (fun pk ↦ by
@@ -158,11 +162,23 @@ theorem exterior_le_rom (r : LeafRange)
     exact cost
   have bound := (Common.TwoHash.forgeryGame_le_rom digestBytesEquivBitVec XmssSecurity.xofReading
     (twoHashScheme r win) main Q calls).1
-  rw [Rpm.Pr_run, (game_evalDistEq_for_event r (fun _ f ↦ outside f) a).prEvent_eq]
+  rw [Rpm.Pr_run, (game_evalDistEq_for_event r (fun _ ↦ outsideRange r) a).prEvent_eq]
   change Pr{let b ← runWithRandomPermutation (SufCma.forgeryGame
     { schemeVcv r with winningCondition := win } main)}[b = true] ≤ _
   rw [← over]
   exact bound
+
+/-- It suffices to bound the real two-hash caller with SHAKE answered by any fixed
+function. Keccak-256 retains its lazy cache and the caller keeps its private randomness. -/
+theorem romExterior_le_of_fixed_shake (r : LeafRange)
+    (main : PublicKey → OracleComp
+      (Common.TwoHash.World HashOutput ShakeOutput + SigningOracleSpec) Forgery) (b : ENNReal)
+    (fixed : ∀ g : HashInput → ShakeOutput,
+      let P := Common.TwoHash.romGame cut (twoHashScheme r (fun _ ↦ outsideRange r)) main
+      Pr{let z ← (simulateQ HashSpec.romImpl (simulateQ (Common.TwoHash.fixSecond g) P)).run' ∅}[z = true] ≤ b) :
+    Pr{let z ← Common.TwoHash.romExperiment cut (twoHashScheme r (fun _ ↦ outsideRange r)) main}[z.1 = true] ≤ b := by
+  rw [Common.TwoHash.prob_romExperiment]
+  exact Common.TwoHash.pr_le_of_fixed_second _ _ b fixed
 
 /-- info: 'LeanXmss.Pruned.exterior_le_rom' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
