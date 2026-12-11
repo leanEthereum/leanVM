@@ -22,7 +22,7 @@ b94c52c1c8bf779163caa782f0b23a05e49eb0269204b695f15b07a98f8b241d
 
 `src/` holds the entry crate (`entry.rs`), its runtime, its memory routines and a bare standard-library facade. What guards the object is `build.sh`'s check of its SHA-256, not the sources: the object records neither the contents nor the paths of `src/`, so a change that leaves the compiled code alone, such as a comment, an added line or another source directory, gives the same object, and a change to the code fails the check. The build copies `src/` to `doc/asm_verification/experiments/E-X1-coverage/src` in its output directory. The `x1` names stay: the crate name `x1entry`, the metadata values `x1entry` and `x1stdfacade` and the `x1_` exports in `src/` reach the object's symbols, so renaming any of them changes its hash, and the `x1_vm` cfg that `src/` tests keeps the name of the build that this one reproduces. The build compiles for `x86_64-unknown-none` with target CPU `x86-64`, the target's default relocation model and fat LTO. The files in `src/` are under the MIT license in [`src/LICENSE-MIT`](src/LICENSE-MIT).
 
-`replay.sh` writes into the output directory the ELF images, the section inventories, the relocations, the program headers and the disassembly of the entry stub. It reads sections with the pinned toolchain's `llvm-readobj` (`llvm-tools`).
+`replay.sh` writes into the output directory the ELF images, the section inventories, the relocations, the program headers and the disassembly of the entry stub. It reads sections with the pinned toolchain's `llvm-readobj` and disassembles with its `llvm-objdump` (`llvm-tools`).
 
 ## Input sections
 
@@ -71,7 +71,7 @@ In the inspection image only, it runs the image on case 4 until the stub stops i
 
 Each check has controls that change one value in a copy of the image, and each control must fail at the expected condition. In every image, the controls change the table entry for `n = 94` and each GOT slot. In the stock image, they change the range immediate, a branch displacement, a case pointer, a stub byte, a byte of the body, of the selector, of the admission bytes, of `memcpy`, of the stack table and of a case record, the read-execute segment's sizes, writable code, too few file-backed code bytes, overlapping load pages and a zero-fill range that ends before `selected_case`. Five more check the calls of `memcpy`: one moves `memcpy`'s symbol and its GOT word together to `0x4005e1`, a change that the GOT check from `nm` accepts, and four flip one bit of the displacement of one call each; each must fail the check from the bytes. One more sets the table entry for `n = 95` to zero in both the expected table and the image: the comparison of the two passes, and the table's digest must reject it.
 
-GNU and LLVM disassembly agree on the instruction boundaries and operands of both images. Both linked images have no relocations left.
+In both stock images, GNU objdump and the pinned toolchain's `llvm-objdump` decode the same instruction starts in every executable section, which `replay.sh` checks. The operands are not compared. Both linked images have no relocations left.
 
 ## The runs
 
