@@ -167,14 +167,14 @@ def xPieces : List (Cmd XName) :=
     .eq (xC 7) (.add (.add (.add (xC 17) (.mul (xC 18) (xPow 16))) (.mul (xC 19) (xPow 32)))
       (.const (wordN (guest_const% LX_PAD7))))]
 
-/-- The claim's five cells written at `signer` (`lean_xmss_raw_cells`): `D1`, `D2`, cell `4` with
-FRAME's bytes plus `y` times cell `7` with the padding's, cell `5` with FRAME's bytes, cell `6`. -/
+/-- The claim's five cells written at `signer` (`lean_xmss_raw_cells`, `lxWrite`): `c[2]`, `c[3]`,
+`c[5]` with FRAME's bytes plus `c[17]`, `c[6]`, then `c[18] + c[19] g^16 + c[12] Y_INV`. -/
 def xClaim : List (Cmd XName) :=
-  [.load xC2 (.v .signer) 0, .load (xC 3) (.v .signer) 1,
-    .load (.add (.add (xC 4) (.const (wordN (guest_const% LX_D3_FRAME))))
-      (.mul xY (.add (xC 7) (.const (wordN (guest_const% LX_PAD7)))))) (.v .signer) 2,
-    .load (.add (xC 5) (.const (wordN (guest_const% LX_M0_FRAME)))) (.v .signer) 3,
-    .load (xC 6) (.v .signer) 4]
+  [.load (xC 2) (.v .signer) 0, .load (xC 3) (.v .signer) 1,
+    .load (.add (.add (xC 5) (.const (wordN (guest_const% LX_M0_FRAME)))) (xC 17)) (.v .signer) 2,
+    .load (xC 6) (.v .signer) 3,
+    .load (.add (.add (xC 18) (.mul (xC 19) (xPow 16))) (.mul (xC 12) (.const (wordN (guest_const% Y_INV)))))
+      (.v .signer) 4]
 
 /-- `byte_value(tabs, rand[1 + j])`: the range check, then the window table's word. -/
 def xRandByte (j : ℕ) : List (Cmd XName) :=

@@ -27,7 +27,7 @@ as commands on named words (`LeanVM.Guest.Ref.Lang`).
 * `canonical_claim` (`spCanon`): rows V1 and Q1 write the same state from `P` as a value slot and
   from the claim's cells `2` to `5` in the odd layout, `c[4]` is rebuilt from its pieces; the check
   row A range checks the pieces of `c[7]`, which is rebuilt from them. The claim's five raw cells
-  (`spRaw` of the cells, `c[2]` plus `c[15]` third, `spC2`) are stored at `signer` (`spRawTms`).
+  (`spWrite` of the hint) are stored at `signer` (`spRawTms`).
 * `H_msg` is one even row over `R ‖ claim ‖ frame` (`R`'s last two bytes, range checked and read in
   the window table, added to `D1`), writing `d` (`out_two`).
 * FORS tree `ch` (`spForsTree`): its leaf index's two halves dispatched in turn. The low arm hashes
@@ -312,12 +312,11 @@ abbrev spSpare : Tm SphName := sv (.tmp 13)
 /-- The claim's cell `2`, `c[2] + c[15]`, which `canonical_claim` returns. -/
 def spC2 : Tm SphName := .add (sv (.c 2)) (sv (.c 15))
 
-/-- The claim's raw cells (`spRaw`): `spC2`, `c[3]`, `c[4] + SP_D3_FRAME + Y_TOWER (c[7] + SP_PAD7)`,
-`c[5]`, `c[6]`. -/
+/-- The claim's five cells (`lean_sphincs_raw_cells`, `spWrite`): `c[2]`, `c[3]`, `c[5]`, `c[6]`, then
+`c[7] + SP_PAD7 + c[12] Y_INV`. -/
 def spRawTms : List (Tm SphName) :=
-  [spC2, sv (.c 3),
-    .add (.add (sv (.c 4)) (.const spD3Frame)) (.mul (.const yTowerW) (.add (sv (.c 7)) (.const spPad7))),
-    sv (.c 5), sv (.c 6)]
+  [sv (.c 2), sv (.c 3), sv (.c 5), sv (.c 6),
+    .add (.add (sv (.c 7)) (.const spPad7)) (.mul (sv (.c 12)) (.const yInvW))]
 
 /-- Four zero cells, then the cells `a`, `b`, `c`, `d`, then a zero cell: a check row's message. -/
 def spMsg4 (a b c d : ℕ) : List (Tm SphName) :=

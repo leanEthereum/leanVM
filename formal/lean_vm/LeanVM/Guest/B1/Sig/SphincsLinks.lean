@@ -94,7 +94,7 @@ def elabSphincsMap : TermElab := fun stx _ => do
   return Ref.Elab.mapE (inferA (sphFnOf (← sphSegOfM a b)) sphFuncM)
 
 /-- The statements' cuts (`sphCuts`). -/
-def sphCutsM : List Nat := 174 :: List.replicate 5 21 ++ [34, 13, 16, 2]
+def sphCutsM : List Nat := 172 :: List.replicate 5 21 ++ [34, 13, 16, 2]
 
 /-- The commands' cuts (`sphRefCuts`). -/
 def sphRefCutsM : List Nat := 55 :: List.replicate 5 6 ++ [5, 2, 2, 1]
@@ -149,16 +149,16 @@ abbrev sphSigner : V := .n (val% «main_loop3» "s3#3")
 abbrev sphBb : V := .n (val% «main_loop3» "tabs")
 
 /-- The positions the elaborators below read the statements at. -/
-theorem sphPP_eq : sphPP = pos% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0" ∧ sphEndPos = 363 :=
+theorem sphPP_eq : sphPP = pos% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0" ∧ sphEndPos = 361 :=
   ⟨rfl, rfl⟩
 
 /-- The map, computed at elaboration. -/
-noncomputable def sphMap : Map SphName := sphincs_map% 11 363
+noncomputable def sphMap : Map SphName := sphincs_map% 11 361
 
 /-- The statements' pieces: the prologue with the first FORS tree, three trees a piece, the FORS key
 with the bottom layer, the middle layer, the top layer's call with its first window, its second
 window, its third with the digest's cells. -/
-def sphCuts : List ℕ := 174 :: List.replicate 5 21 ++ [34, 13, 16, 2]
+def sphCuts : List ℕ := 172 :: List.replicate 5 21 ++ [34, 13, 16, 2]
 
 /-- The commands' pieces, likewise. -/
 def sphRefCuts : List ℕ := 55 :: List.replicate 5 6 ++ [5, 2, 2, 1]
@@ -167,7 +167,7 @@ def sphRefCuts : List ℕ := 55 :: List.replicate 5 6 ++ [5, 2, 2, 1]
 abbrev sphN : ℕ := 11
 
 /-- The values known before each piece and after the last, computed at elaboration. -/
-def sphKs : List ℕ := sphincs_ks% 11 363
+def sphKs : List ℕ := sphincs_ks% 11 361
 
 /-- Each FORS tree's first `fq` value. -/
 def sphFq0 : List ℕ :=
