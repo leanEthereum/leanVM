@@ -42,17 +42,17 @@ def rangeSignWithHash (r : LeafRange) (p root : Digest) (key : List UInt8)
     return some (SignatureFields.toSignature ⟨k,rho,values,path⟩)
   else return none
 
-private theorem message_free (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
+private theorem message_free (p : PublicParameter) (allow : StructuralSite → HashInput → Prop)
     (k : LeafIndex) (m : Message) (root rho : Digest) :
-    pathFee r p nodes (.inr (digestInput rho p root m k)) = 0 := by
+    siteFee p allow (.inr (digestInput rho p root m k)) = 0 := by
   classical
   apply ite_eq_right
   rintro ⟨s,loc,_⟩
   exact atSite_ne_digest loc _ _ _ _ _ rfl
 
-private theorem selection_free (r : LeafRange) (p root : Digest) (nodes : NodeTable) (k : LeafIndex)
+private theorem selection_free (p root : Digest) (allow : StructuralSite → HashInput → Prop) (k : LeafIndex)
     (m : Message) (base : Randomizer) (n t : Nat) :
-    QueryCostAtMost (packedSelection p root k m base n t) (fun x => pathFee r p nodes (.inr x)) 0 := by
+    QueryCostAtMost (packedSelection p root k m base n t) (fun x => siteFee p allow (.inr x)) 0 := by
   induction n generalizing t with
   | zero => trivial
   | succ n ih =>
@@ -66,6 +66,19 @@ private theorem selection_free (r : LeafRange) (p root : Digest) (nodes : NodeTa
       · trivial
       · exact ih _
 
+private theorem base_free (p : PublicParameter) (allow : StructuralSite → HashInput → Prop)
+    (key : List UInt8) (keyLength : key.length = prfKeyByteCount) (m : Message) (k : LeafIndex) :
+    QueryCostAtMost (randomizerBaseWithHash (m := OracleComp HashSpec) key p m k) (fun x => siteFee p allow (.inr x)) 0 := by
+  classical
+  have zero : siteFee p allow (.inr (randomizerInput key p m k)) = 0 := by
+    apply ite_eq_right
+    rintro ⟨s,⟨payload,size,eq⟩,_⟩
+    have len := congrArg List.length eq
+    cases s <;> simp [randomizerInput,framedMessage,context,thInput,hasherInput,addressBytes,
+      littleEndianBytes,bigEndianBytes,size,payloadSize,chainCount,keyLength,prfKeyByteCount] at len
+  exact ((isWeightBound_query (spec := HashSpec) _ _).bind (b := 0)
+    (fun _ => isWeightBound_pure _ _ 0)).mono zero.le
+
 private theorem sign_free (r : LeafRange) (p root : Digest) (key : List UInt8)
     (keyLength : key.length = prfKeyByteCount) (starts : LeafIndex → ChainIndex → Digest)
     (nodes : NodeTable) (req : SigningRequest) :
@@ -76,17 +89,10 @@ private theorem sign_free (r : LeafRange) (p root : Digest) (key : List UInt8)
   dsimp only
   split
   · apply QueryCostAtMost.bind (a := 0) (b := 0)
-    · have zero : pathFee r p nodes (.inr (randomizerInput key p req.message req.leafIndex)) = 0 := by
-        apply ite_eq_right
-        rintro ⟨s,⟨payload,size,eq⟩,_⟩
-        have len := congrArg List.length eq
-        cases s <;> simp [randomizerInput,framedMessage,context,thInput,hasherInput,addressBytes,
-          littleEndianBytes,bigEndianBytes,size,payloadSize,chainCount,keyLength,prfKeyByteCount] at len
-      exact ((isWeightBound_query (spec := HashSpec) _ _).bind (b := 0)
-        (fun _ => isWeightBound_pure _ _ 0)).mono zero.le
+    · exact base_free _ _ key keyLength _ _
     · intro base
       apply QueryCostAtMost.bind (a := 0) (b := 0)
-      · apply (selection_free r p root nodes _ _ base _ _).bind (b := 0)
+      · apply (selection_free p root _ _ _ base _ _).bind (b := 0)
         rintro (_|⟨rho,d⟩)
         · trivial
         · exact (openings_free r p nodes starts _ _).bind (b := 0) fun _ => isWeightBound_pure _ _ 0

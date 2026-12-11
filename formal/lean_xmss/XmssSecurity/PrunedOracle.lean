@@ -45,13 +45,15 @@ private def eligible (r : LeafRange) (p : PublicParameter) (nodes : NodeTable)
 def PathHit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (x : HashInput) (w : HashOutput) : Prop :=
   ∃ s, AtSite p s x ∧ eligible r p nodes s x ∧ w.extractLsb' 0 144 = target nodes s
 
-/-- Every accepted path either hits an eligible cached target or uses a real leaf and all
-its canonical siblings. This implication holds for any reference table. -/
-theorem accepted_path_or_hit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (h : Hash)
+/-- Acceptance without a path hit fixes the physical leaf digest as well as its
+index and every authentication sibling. -/
+theorem accepted_leaf_or_path_hit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (h : Hash)
     (m : Message) (sig : SignatureFields)
     (ok : simulateQ h (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) = true) :
-    (r.first.val ≤ sig.leafIndex.val ∧ sig.leafIndex.val ≤ r.last.val) ∧
-      (∀ l : Fin logLifetime, sig.authenticationPath l = nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1)) ∨
+    (∃ d, Codeword.decode (output h (messageInput p (nodes logLifetime 0) sig.leafIndex m sig.randomizer)) = some d ∧
+      output h (leafInput p sig.leafIndex (recovered h p sig d)) = nodes 0 sig.leafIndex.val ∧
+      (r.first.val ≤ sig.leafIndex.val ∧ sig.leafIndex.val ≤ r.last.val) ∧
+      (∀ l : Fin logLifetime, sig.authenticationPath l = nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1))) ∨
     ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) ∧ PathHit r p nodes x (h x) := by
   let k := sig.leafIndex
   let path := sibling sig.authenticationPath
@@ -67,10 +69,10 @@ theorem accepted_path_or_hit (r : LeafRange) (p : PublicParameter) (nodes : Node
       False := hit ⟨x,read,matchVal⟩
   have descend (n : Nat) (bound : n ≤ logLifetime) (agree : value n = nodes n (idx n)) :
       (r.first.val ≤ k.val ∧ k.val ≤ r.last.val) ∧
-      ∀ l < n, path l = nodes l (idx l ^^^ 1) := by
+      value 0 = nodes 0 k.val ∧ ∀ l < n, path l = nodes l (idx l ^^^ 1) := by
     induction n with
     | zero =>
-      refine ⟨?_, by omega⟩
+      refine ⟨?_, by simpa [idx] using agree, by omega⟩
       by_contra outside
       apply miss leaf leafRead
       exact ⟨.leaf k,leaf_atSite ..,outside,by simpa only [value,fold,output,target,idx,Nat.pow_zero,Nat.div_one] using agree⟩
@@ -102,13 +104,24 @@ theorem accepted_path_or_hit (r : LeafRange) (p : PublicParameter) (nodes : Node
           rw [Nat.xor_one_of_even (Nat.even_iff.mpr (show idx l % 2 = 0 by omega))]
           exact ⟨curEq.trans (congrArg (nodes l) (by omega)), siblingEq.trans (congrArg (nodes l) (by omega))⟩
       have prev := ih (Nat.le_of_lt lt) both.1
-      refine ⟨prev.1, fun m hm => ?_⟩
+      refine ⟨prev.1, prev.2.1, fun m hm => ?_⟩
       rcases Nat.lt_or_eq_of_le (Nat.le_of_lt_succ hm) with before | rfl
-      · exact prev.2 m before
+      · exact prev.2.2 m before
       · exact both.2
   have finish := descend logLifetime le_rfl (by
     simpa only [idx,Nat.div_eq_of_lt (show k.val < 2^logLifetime from k.isLt)] using root)
-  exact ⟨finish.1, fun l => by simpa [path,sibling,l.isLt,idx] using finish.2 l.val l.isLt⟩
+  exact ⟨digits,dec,finish.2.1,finish.1, fun l => by simpa [path,sibling,l.isLt,idx] using finish.2.2 l.val l.isLt⟩
+
+/-- Every accepted path either hits an eligible cached target or uses a real leaf and all
+its canonical siblings. This implication holds for any reference table. -/
+theorem accepted_path_or_hit (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (h : Hash)
+    (m : Message) (sig : SignatureFields)
+    (ok : simulateQ h (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) = true) :
+    (r.first.val ≤ sig.leafIndex.val ∧ sig.leafIndex.val ≤ r.last.val) ∧
+      (∀ l : Fin logLifetime, sig.authenticationPath l = nodes l.val (sig.leafIndex.val / 2^l.val ^^^ 1)) ∨
+    ∃ x, Read h x (verifyWithHash ⟨nodes logLifetime 0,p⟩ m sig) ∧ PathHit r p nodes x (h x) := by
+  exact (accepted_leaf_or_path_hit r p nodes h m sig ok).imp_left
+    (fun ⟨_,_,_,inside,path⟩ => ⟨inside,path⟩)
 
 /-- The physical lookup on an accepted out-of-range path that matches its reference digest. -/
 theorem outside_read (r : LeafRange) (p : PublicParameter) (nodes : NodeTable) (h : Hash)

@@ -74,5 +74,44 @@ theorem setup_resolves_path (r : LeafRange) (p : PublicParameter)
   rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _), ← pow_add, Nat.sub_add_cancel l.isLt.le]
   exact k.isLt
 
+private theorem resolves_prefix {c : HashSpec.QueryCache} (p : PublicParameter) (k : LeafIndex)
+    (i : ChainIndex) (v : Digest) {z : Digest} (n t : Nat) (le : t ≤ n)
+    (full : Resolves c (Verification.chainWalkWithHash p k i 0 n v) z) :
+    ∃ y, Resolves c (Verification.chainWalkWithHash p k i 0 t v) y := by
+  induction n generalizing z with
+  | zero => obtain rfl := Nat.eq_zero_of_le_zero le; exact ⟨_,full⟩
+  | succ n ih =>
+    rcases Nat.lt_or_eq_of_le le with lt | rfl
+    · unfold Verification.chainWalkWithHash at full
+      rw [walkChain] at full
+      obtain ⟨y,hy,_⟩ := full.of_bind
+      exact ih (Nat.le_of_lt_succ lt) hy
+    · exact ⟨_,full⟩
+
+/-- At any real leaf the setup cache resolves every requested WOTS prefix. An
+honest signing request can return the selected openings without further oracle reads. -/
+theorem setup_resolves_openings (r : LeafRange) (p : PublicParameter)
+    (starts : LeafIndex → ChainIndex → Digest) (missing : NodeTable) (c : HashSpec.QueryCache) (root : Digest)
+    (resolved : Resolves c (setupNode r p starts missing logLifetime 0) root)
+    (k : LeafIndex) (inside : r.first.val ≤ k.val ∧ k.val ≤ r.last.val)
+    (steps : ChainIndex → Nat) (depth : ∀ i, steps i ≤ 3) :
+    Resolves c (sequenceFin fun i => Verification.chainWalkWithHash p k i 0 (steps i) (starts k i))
+      (fun i => (setupReference r p starts missing (fun x => (c x).getD 0)).chains k i (steps i)) := by
+  have leaf := setup_resolves_nodes _ _ _ _ _ _ resolved 0 k.val (by decide) (by exact k.isLt)
+  have real : IsReal r.first r.last 0 k.val := by simpa [IsReal] using inside
+  simp only [setupNode,ite_eq_left real,Nat.mod_eq_of_lt k.isLt] at leaf
+  obtain ⟨ends,walks,_⟩ := leaf.of_bind
+  change Resolves c (sequenceFin fun i => Verification.chainWalkWithHash p k i 0 (chainLength-1) (starts k i)) _ at walks
+  rw [XmssSecurity.Bridge.sequenceFin_eq] at walks ⊢
+  apply Resolves.sequenceFin
+  intro i
+  obtain ⟨y,hy⟩ := resolves_prefix p k i (starts k i) 3 (steps i) (depth i) (walks.of_sequenceFin i)
+  have eq := hy.eval (fun x => (c x).getD 0) (fun x w hw => by simp [hw])
+  change simulateQ (r := Id) (fun x => (c x).getD 0) (Verification.chainWalkWithHash p k i 0 (steps i) (starts k i)) = y at eq
+  rw [eval_walk] at eq
+  change Resolves c _ (walk (fun x => (c x).getD 0) p k i 0 (steps i) (starts k i))
+  rw [eq]
+  exact hy
+
 end LeanXmss.Pruned
 end

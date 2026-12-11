@@ -79,11 +79,9 @@ attribute [local irreducible] Verification.chainWalkWithHash Verification.treeFo
 
 /-- At most three priced chain queries, one leaf hash and 32 parent hashes occur
 after decoding. All other chains still run against the same oracle. -/
-theorem selected_remainder_cost (pk : PublicKeyFields) (s : SignatureFields) (word : HashOutput)
-    (u : Position → Digest) (ends : Ends) (high : Position → BitVec 112) (depth : Depths) (i : ChainIndex) :
-    QueryCostAtMost (stoppedHashes pk.parameter u ends high depth (Verification.afterDigest pk s word)) (keptFee pk.parameter i) 36 := by
+theorem selected_hash_cost (pk : PublicKeyFields) (s : SignatureFields) (word : HashOutput) (i : ChainIndex) :
+    QueryCostAtMost (Verification.afterDigest pk s word) (fun x => keptFee pk.parameter i (.inr x)) 36 := by
   classical
-  refine stopped_cost pk.parameter u ends high depth i (Verification.afterDigest pk s word) 36 ?_
   let wt (x : HashInput) := keptFee pk.parameter i (.inr x)
   have one x : wt x ≤ 1 := by change (if Kept pk.parameter i x then 1 else 0) ≤ 1; split <;> decide
   have tweak (d : LeanXmss.HashDomain) xs n (lim : wt (LeanXmss.thInput pk.parameter (LeanXmss.hashDomainFields d) xs) ≤ n) :
@@ -128,5 +126,12 @@ theorem selected_remainder_cost (pk : PublicKeyFields) (s : SignatureFields) (wo
         exact tweak _ _ _ (one _)
       · intro leaf
         exact (path logLifetime leaf).bind (b := 0) fun _ => isWeightBound_pure ..
+
+/-- Stopping verification on hidden contact preserves the selected-chain bound. -/
+theorem selected_remainder_cost (pk : PublicKeyFields) (s : SignatureFields) (word : HashOutput)
+    (u : Position → Digest) (ends : Ends) (high : Position → BitVec 112) (depth : Depths) (i : ChainIndex) :
+    QueryCostAtMost (stoppedHashes pk.parameter u ends high depth (Verification.afterDigest pk s word)) (keptFee pk.parameter i) 36 := by
+  exact stopped_cost _ _ _ _ _ _ _ _ (selected_hash_cost pk s word i)
+
 end XmssSecurity.Bridge.PackedAccounting
 end
