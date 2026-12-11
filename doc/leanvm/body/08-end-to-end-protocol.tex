@@ -69,12 +69,13 @@ The count tree pads the same way, and whatever its padding leaves are, $R_c\neq0
 
 \subsection{The \texttt{KECCAK} claims}\label{sec:e2e-keccak}
 
-The table sumcheck (\S\ref{sec:air}) ends at the \texttt{KECCAK} table's point $\tau=\fc_{<\kbatch}$ with values $\bar o_w$ on its $35$ output words and $\bar\iota_v$ on its $21$ input words (\S\ref{sec:tab-keccak}). The verifier samples $a\in\E^{7}$ and sets $e_i=\eq(a,i)$ for $i<128$, bit $k$ of $i$ against $a_k$. The output words take indices $0$ to $34$ and the input words $48$ to $68$. The Keccak reduction (Annex~\ref{annex:keccak}) starts from two claims at $\tau$, for which the prover sends nothing:
+The \texttt{KECCAK} table has two kinds of columns that no commitment holds (\S\ref{sec:tab-keccak}): its $35$ \emph{output words}, read from the permutation's output, and its $21$ \emph{input words}, runs of bits of committed slots. The table sumcheck (\S\ref{sec:air}) still uses them: it ends at the table's point $\tau=\fc_{<\kbatch}$ with a value claimed for each, $\bar o_w$ for output word $w<35$ and $\bar\iota_v$ for input word $v<21$. These $56$ values are proved by the Keccak reduction (Annex~\ref{annex:keccak}), which takes one claim on the output and one on the input words, both at $\tau$.
+
+To make two claims of the $56$, the verifier weights them with an $\eq$ table. It samples $a\in\E^7$ and sets $e_i=\eq(a,i)$ for $i<128$, bit $k$ of $i$ against $a_k$. Output word $w$ gets the weight $e_w$ and input word $v$ the weight $e_{48+v}$, two disjoint ranges of the $128$ indices. The claims are
 \[
   X=\sum_{w<35}e_w\,\bar o_w,\qquad I=\sum_{v<21}e_{48+v}\,\bar\iota_v.
 \]
-
-\paragraph{Soundness.} $X$ and $I$ are multilinear in $a$, which is drawn after the values they test, of total degree $7$, so a false $\bar o_w$ or $\bar\iota_v$ survives with probability at most $7/|\E|$ (Corollary~\ref{cor:idtest}). The same weights at $\tau$ pin the committed middle state (\S\ref{keccak:segments}). Let $\Delta$ be the difference between half $0$'s output and the middle state. A wrong middle state survives only where $\sum_{w<35}e_w\,\mle{\Delta_w}(\tau)$ vanishes, a nonzero polynomial ($\Delta_w\neq0$ for some lane $w$) of degree $7$ in $a$ and $1$ in each coordinate of $\tau$. The coordinates of $\tau$ are table-sumcheck challenges drawn after the commitment, so such a round's error is $4/|\E|$ rather than $3/|\E|$ (\S\ref{sec:air}). The public input's challenge, $a$ and the segment challenge $r_{\mathrm{seg}}$ (\S\ref{keccak:segments}) are one verifier message. After the commitment's OOD sample one candidate polynomial remains. If it is wrong only on the public input, it survives only through that challenge, $1/|\E|$; otherwise only through $a$ or $r_{\mathrm{seg}}$, $8/|\E|$. So the message's error is $8/|\E|$, and it does not grind (\S\ref{sec:grinding}).
+The prover sends nothing in this step: $X$ and $I$ are the verifier's own combinations of values it already holds.
 
 \subsection{Fiat-Shamir instantiation}\label{sec:e2e-fiat-shamir}
 
