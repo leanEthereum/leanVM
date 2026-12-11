@@ -268,7 +268,7 @@ theorem sph_prologue (hm : MemOK rd 256) (hbb : ByteBits rd bb)
   have hR : (shR σ).length = 18 := by
     simp only [shR, List.length_take, length_shSig]; rfl
   have hr := fun j (_ : j < 2) => UInt8.toNat_lt ((shR σ).getD (16 + j) 0)
-  have hcl := sp_claim_honest (rd := rd) (ρ := sphHonest rd bb p pk m σ) sph_cs hc
+  have hcl := sp_claim_honest (rd := rd) (ρ := sphHonest rd bb p pk m σ) hc
   unfold spPrologue
   simp only [Cmd.satList_append]
   refine ⟨⟨⟨⟨⟨⟨sph_canon, hcl⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩

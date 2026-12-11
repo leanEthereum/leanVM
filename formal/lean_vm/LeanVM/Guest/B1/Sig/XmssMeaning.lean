@@ -22,11 +22,13 @@ import LeanVM.Guest.Value.KeccakSponge
 import Mathlib.Tactic.IntervalCases
 import LeanVM.Guest.B1.Sig.ThRow
 public import LeanVM.Guest.B1.Sig.ClaimCanon
+import LeanVM.Guest.B1.Sig.ClaimWrite
 
 /-!
 # The claim's cells and the rows' prefixes
 
-* `xClaim_sound`: the five words at the pointer are the claim written from the eight claim cells.
+* `xClaim_sound`: the five words at the pointer are the claim written from the eight claim cells
+  (`lx_write_sound`).
 * `xCanon_claim`: `canonical_claim`'s rows and the value reads make those cells a claim's.
 * A key's and a message's cells (`LeanXmssClaim.cells`) hold `P` in cells `0` and `1`, the even
   layout's `EP0` and `EP1` (`xCells_P`), and the root at byte `4` of cells `3` and `4`
@@ -47,8 +49,15 @@ variable {rd : Reader} {ρ : XName → E}
 
 /-! ## The claim -/
 
-/-- **The claim at the pointer is the one written from the claim's cells** (`lxRaw`). -/
-theorem xClaim_sound (hs : Cmd.SatList rd ρ xClaim) : ClaimAt rd (ρ .signer) (lxRaw (xCs ρ)) := by
+/-- **The claim at the pointer is the one written from the claim's cells** (`lxRaw`): the check
+writes it from the hint (`lxWrite`), whose pieces `canonical_claim`'s rows and the value reads pin
+(`lx_write_sound`). -/
+theorem xClaim_sound (hc : Cmd.SatList rd ρ xCanon) (hp : Cmd.SatList rd ρ xPieces)
+    (hs : Cmd.SatList rd ρ xClaim) : ClaimAt rd (ρ .signer) (lxRaw (xCs ρ)) := by
+  obtain ⟨⟨-, -, hV⟩, ⟨-, -, hQ⟩, h4, -⟩ := hc
+  obtain ⟨⟨-, -, hA⟩, ⟨-, -, hB⟩, -, h7, -⟩ := hp
+  rw [show xCs ρ = canonCells fun i => ρ (.c i) from rfl,
+    lx_write_sound (c := fun i => ρ (.c i)) hV hQ hA hB h4 h7]
   obtain ⟨h0, h1, h2, h3, h4, -⟩ := hs
   intro i hi
   interval_cases i
@@ -480,7 +489,7 @@ theorem xmssRef_out (hs : Cmd.SatList rd ρ xmssRef) :
   rw [xPrologue] at hp
   simp only [Cmd.satList_append] at hp
   obtain ⟨⟨⟨⟨⟨⟨⟨hcan, hpcs⟩, hcl⟩, hinK, -⟩, hr0⟩, hr1⟩, hdig, -⟩, -⟩ := hp
-  refine ⟨xClaim_sound hcl, xCanon_claim hcan hpcs, fun pk m h hr hb => ?_⟩
+  refine ⟨xClaim_sound hcan hpcs hcl, xCanon_claim hcan hpcs, fun pk m h hr hb => ?_⟩
   obtain ⟨he0, he1⟩ := hinK
   -- the windows and the leaf index
   rw [Cmd.satList_unroll] at hw

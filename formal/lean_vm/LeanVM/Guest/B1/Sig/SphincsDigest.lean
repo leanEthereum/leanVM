@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Sig.SphincsMdBits
 public import LeanVM.Guest.B1.Sig.KDigest
 public import LeanVM.Guest.B1.Sig.ByteValue
 public import LeanVM.Guest.B1.Sig.SphincsSig
+import LeanVM.Guest.B1.Sig.ClaimWrite
 import LeanVM.Guest.Value.Tower
 import LeanVM.Parameters.Field
 import Mathlib.Data.List.GetD
@@ -20,7 +21,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The claim's cells and `H_msg`
 
-The five words at `signer` are the raw claim of the claim's cells (`sp_claim_sound`). A
+The five words at `signer` are the raw claim of the claim's cells (`sp_claim_sound`, `sp_write_sound`). A
 canonical claim's cells (`Node.LeanSphincsClaim.cells`) hold `P`'s lanes `0` to `2` in cells `0`
 and `1`, and the lane pairs of the claim's block, the padded `0^18 ‖ P ‖ root ‖ M'`
 (`KDigest.spBlock`), in cells `2` to `7` (`spCell_canon`). So `EP0` holds `P`'s first sixteen bytes
@@ -44,16 +45,26 @@ variable {rd : Reader} {ρ : SphName → E}
 
 /-! ## The claim -/
 
-/-- The stored terms are the claim's raw cells (`spRaw`) of the claim's cells. -/
+/-- The claim the check writes from the hint at `ρ` (`spWrite`). -/
+def spWritten (ρ : SphName → E) : Node.Claim :=
+  #v[ρ (.c 2), ρ (.c 3), ρ (.c 5), ρ (.c 6), ρ (.c 7) + spPad7 + ρ (.c 12) * yInvW]
+
+/-- The stored terms are the claim the hint writes. -/
 theorem spRawTms_eval (ρ : SphName → E) {i : ℕ} (hi : i < 5) :
-    (spRawTms.getD i (kn 0)).eval ρ = (spRaw (spCs ρ)).toList.getD i 0 := by
+    (spRawTms.getD i (kn 0)).eval ρ = (spWritten ρ).toList.getD i 0 := by
   interval_cases i <;> rfl
 
-/-- **The claim at the pointer is the raw claim of the claim's cells**: the prologue's five stores. -/
+/-- **The claim at the pointer is the raw claim of the claim's cells**: the prologue's five stores
+write it from the hint, whose pieces `canonical_claim`'s rows and the check row A pin
+(`sp_write_sound`). -/
 theorem sp_claim_sound (hs : Cmd.SatList rd ρ sphincsRef) : ClaimAt rd (ρ .signer) (spRaw (spCs ρ)) := by
   obtain ⟨hpro, -⟩ := sp_ref_parts hs
   simp only [spPrologue, Cmd.satList_append, Cmd.satList_unroll] at hpro
-  obtain ⟨⟨⟨⟨⟨⟨-, hl⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
+  obtain ⟨⟨⟨⟨⟨⟨hc, hl⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
+  simp only [spCanon, Cmd.satList_cons, Cmd.satList_nil, and_true] at hc
+  obtain ⟨hV, hQ, h4, hA, -⟩ := hc
+  rw [show spCs ρ = canonCells (fun i => ρ (.c i)) from (canonCells_eq_map _).symm,
+    show spRaw (canonCells fun i => ρ (.c i)) = spWritten ρ from sp_write_sound hV.2.2 hQ.2.2 hA.2.2 h4]
   intro i hi
   have h := hl i (Nat.zero_le _) hi
   simp only [Cmd.satList_cons, Cmd.satList_nil, and_true] at h

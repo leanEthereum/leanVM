@@ -46,15 +46,15 @@ variable {rd : Reader} {ρ : SphName → E}
 
 /-! ## The claim -/
 
-/-- **The claim's stores at the honest words**: the five words at the pointer are the raw claim of
-the cells. -/
-theorem sp_claim_honest {cs : List E} (hcs : spCs ρ = cs) (hc : ClaimAt rd (ρ .signer) (spRaw cs)) :
+/-- **The claim's stores at the honest words**: the five words at the pointer are the claim the hint
+writes. -/
+theorem sp_claim_honest (hc : ClaimAt rd (ρ .signer) (spWritten ρ)) :
     Cmd.SatList rd ρ (unroll 0 5 fun k => [.load (spRawTms.getD k (kn 0)) (sv .signer) k]) := by
   rw [Cmd.satList_unroll]
   intro i _ hi
   refine ⟨?_, trivial⟩
   show LoadHolds rd (ρ .signer) i ((spRawTms.getD i (kn 0)).eval ρ)
-  rw [spRawTms_eval ρ hi, hcs]
+  rw [spRawTms_eval ρ hi]
   exact hc i hi
 
 /-! ## `H_msg` -/

@@ -957,16 +957,18 @@ theorem xh_digest : Cmd.Sat rd (xHonest rd bb p pk m sig) xDigCmd := by
   simp only [List.map_append, List.map_cons, List.map_nil, Tm.eval, hd1, hL, zeroRun, kClose]
   exact hrow
 
-/-- The claim's stores hold when the five words at the pointer are the claim its cells write. -/
-theorem xClaim_of {ρ : XName → E} (h : ClaimAt rd (ρ .signer) (lxRaw (xClaimCells.map (Tm.eval ρ)))) :
+/-- The claim's stores hold when the five words at the pointer are the claim the hint writes
+(`lxWrite`). -/
+theorem xClaim_of {ρ : XName → E} (h : ClaimAt rd (ρ .signer) #v[ρ (.c 2), ρ (.c 3),
+    ρ (.c 5) + lxM0Frame + ρ (.c 17), ρ (.c 6), ρ (.c 18) + ρ (.c 19) * x16W + ρ (.c 12) * yInvW]) :
     Cmd.SatList rd ρ xClaim :=
   ⟨h 0 (by decide), h 1 (by decide), h 2 (by decide), h 3 (by decide), h 4 (by decide), trivial⟩
 
-/-- **The claim's five words at `p`**, the ones the claim's cells write (`lxRaw`). -/
+/-- **The claim's five words at `p`**, the ones the claim's cells write (`lxRaw`, `lxWrite` of their
+honest hint). -/
 theorem xh_claim (hc : ClaimAt rd p (lxRaw (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))) :
-    Cmd.SatList rd (xHonest rd bb p pk m sig) xClaim := by
-  rw [← xh_cs (rd := rd) (bb := bb) (p := p) (sig := sig)] at hc
-  exact xClaim_of hc
+    Cmd.SatList rd (xHonest rd bb p pk m sig) xClaim :=
+  xClaim_of hc
 
 /-! ## The dispatches -/
 
