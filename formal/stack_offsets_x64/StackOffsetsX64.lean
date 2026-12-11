@@ -140,3 +140,7 @@ at most: a deleted or renamed result fails the build and that check.
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.PanicPaths.bodyNounwindFmtCallReachesUd2
+
+/-- info: 'StackOffsetsX64.PanicPaths.bodyPanicTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.PanicPaths.bodyPanicTextAt

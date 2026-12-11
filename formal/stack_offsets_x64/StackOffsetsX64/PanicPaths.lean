@@ -32,7 +32,8 @@ execute the row. The runs below therefore stop by reaching `0x400580`, not by ex
 `panicText` is an executable at `0x400580` that places each row at its address, with zero bytes (`panicGap`) in
 place of the bytes between the ranges: other functions and padding, which the rows do not model and which differ
 between the linkers (GNU ld pads with NOPs, LLD with `int3`). `PanicAt e` requires each row alone at its address,
-and `panicTextAt` proves it for `panicText`.
+and `panicTextAt` proves it for `panicText`. `bodyPanicTextAt` shows that `Body.BodyAt e` and `PanicAt e` hold
+together, for the executable `bodyPanicText` that holds the body and the panic rows.
 
 ## The runs
 
@@ -52,7 +53,8 @@ The other registers, the status flags, the direction flag and every other byte o
 `Body.BodyAt e` as well, `bodyBoundsCheckCallReachesUd2` and `bodyNounwindFmtCallReachesUd2` start at the body's
 calls of `panic_bounds_check` at `0x4002da` and of `panic_nounwind_fmt` at `0x4002df`: the call first stores its
 return address, `0x4002df` or `0x4002e4`, at `r - 8`, and the run then continues as from the callee's entry with
-RSP `r - 8`. These runs store 40 and 24 bytes below `r`.
+RSP `r - 8`. These runs store 40 and 24 bytes below `r`. The rows of `slice_index_fail` at `0x4006b0` are laid out
+and replayed with their range, but no run theorem starts there.
 
 Each theorem's one premise on the state is that Kraken's memory holds the bytes that the run stores: the 16, 32,
 40 or 24 bytes below RSP, as one `Mem.loadInt` that returns a value. Kraken's store needs that, and otherwise ends
@@ -104,7 +106,9 @@ def panicText : Executable :=
   ⟨0x400580, (panicCode.zip ((panicCode.drop 1).map (·.1) ++ [0x4006d9])).flatMap
     fun ((pc, instr), next) => instr :: panicGap (pc + .ofNat instr.size) next⟩
 
-/-- The panic rows placed in `e`: at each row's address, `e` holds that row's directive alone. -/
+/-- The panic rows placed in `e`: at each row's address, `e` holds that row's directive alone. This includes the
+`ud2` row at `0x400580`, which no run theorem steps: it ties the address that the runs reach to the replayed `ud2`
+bytes. -/
 def PanicAt (e : Executable) : Prop :=
   ∀ pc instr, (pc, instr) ∈ panicCode → e.directivesAtAddress pc = [instr]
 
@@ -368,5 +372,35 @@ theorem bodyNounwindFmtCallReachesUd2 {e : Executable} (body : Body.BodyAt e) (p
   have below := below_of_loadInt (n := 24) present
   exact advance (bodyCallStep body (List.mem_of_getElem? (i := 115) rfl) s (below_mono below (by omega)))
     (nounwindFmtRun placed _ (below_callPush _ below))
+
+/-- The body and the panic rows in one executable at `0x400120`: `bodyText`'s directives, zero bytes from the end of
+the body at `0x4002e4` to `0x400580`, then `panicText`'s directives. -/
+def bodyPanicText : Executable :=
+  ⟨0x400120, Body.bodyText.program ++ panicGap 0x4002e4 0x400580 ++ panicText.program⟩
+
+private theorem bodyPanicBodyRows :
+    Body.bodyCode.all (fun (pc, instr) =>
+      decide (TextLookup.keysAt bodyPanicText pc = TextLookup.keys (Body.bodyLabelsAt pc ++ [instr]))) = true := by
+  decide +kernel
+
+private theorem bodyPanicLabels :
+    Body.bodyLabels.all (fun (name, addr) =>
+      decide (TextLookup.labelAt bodyPanicText name = some addr)) = true := by
+  decide +kernel
+
+private theorem bodyPanicRows :
+    panicCode.all (fun (pc, instr) =>
+      decide (TextLookup.keysAt bodyPanicText pc = TextLookup.keys [instr])) = true := by
+  decide +kernel
+
+/-- The premises `Body.BodyAt e` and `PanicAt e` of `bodyBoundsCheckCallReachesUd2` and
+`bodyNounwindFmtCallReachesUd2` hold together: `bodyPanicText` satisfies both. -/
+theorem bodyPanicTextAt : Body.BodyAt bodyPanicText ∧ PanicAt bodyPanicText :=
+  ⟨⟨fun _ _ row =>
+      TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp bodyPanicBodyRows _ row)),
+    fun _ _ label =>
+      TextLookup.label?_of_labelAt (of_decide_eq_true (List.all_eq_true.mp bodyPanicLabels _ label))⟩,
+   fun _ _ row =>
+      TextLookup.directivesAtAddress_of_keys (of_decide_eq_true (List.all_eq_true.mp bodyPanicRows _ row))⟩
 
 end StackOffsetsX64.PanicPaths
