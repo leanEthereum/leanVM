@@ -31,6 +31,7 @@ use core::arch::x86_64::*;
 use primitives::field::F128;
 use verifier::keccak::{BITS, EMBED_BITS, PRODUCT_BITS};
 
+use crate::gf2p8::{byte_map, powers};
 use crate::kernels::PACKS;
 use crate::prover::PAYLOAD_BITS;
 use crate::rmfe::RMFE;
@@ -53,45 +54,8 @@ const BIT_TRANSPOSE: i64 = 0x8040_2010_0804_0201_u64 as i64;
 /// The position that bit `i` of a column byte stands for, after the byte and bit transposes.
 const COLUMN_BIT_POSITION: [usize; 8] = [7, 6, 5, 4, 3, 2, 1, 0];
 
-/// The byte product: binary polynomials modulo `x^8 + x^4 + x^3 + x + 1`.
-const fn gf_mul(a: u8, b: u8) -> u8 {
-    let (mut a, mut product) = (a, 0);
-    let mut i = 0;
-    while i < 8 {
-        if b >> i & 1 == 1 {
-            product ^= a;
-        }
-        a = a << 1 ^ if a >> 7 == 1 { 0x1b } else { 0 };
-        i += 1;
-    }
-    product
-}
-
-/// `POWERS[i][n]` is point `i` to the power `n`. A point is the least of its eight conjugates, the
-/// roots of its irreducible, so no two share one; an element of a proper subfield has fewer.
-const POWERS: [[u8; 8 * POINTS]; POINTS] = {
-    let mut powers = [[1u8; 8 * POINTS]; POINTS];
-    let (mut i, mut t) = (0, 0u8);
-    while i < POINTS {
-        t += 1;
-        let (mut conjugate, mut least) = (t, true);
-        let mut k = 1;
-        while k < 8 {
-            conjugate = gf_mul(conjugate, conjugate);
-            least &= conjugate > t;
-            k += 1;
-        }
-        if least {
-            let mut n = 1;
-            while n < 8 * POINTS {
-                powers[i][n] = gf_mul(powers[i][n - 1], t);
-                n += 1;
-            }
-            i += 1;
-        }
-    }
-    powers
-};
+/// `POWERS[i][n]` is point `i` to the power `n`, for the points [`powers`] picks.
+const POWERS: [[u8; 8 * POINTS]; POINTS] = powers();
 
 /// The value at point `i` of the polynomial with coefficient bits `p`.
 const fn value(p: u32, i: usize) -> u8 {
@@ -103,22 +67,6 @@ const fn value(p: u32, i: usize) -> u8 {
         n += 1;
     }
     v
-}
-
-/// The matrix of the affine byte map sending bit `i` of a byte to `images[i]`: the map reads
-/// output bit `t` off matrix byte `7 - t`.
-const fn byte_map(images: [u8; 8]) -> u64 {
-    let mut matrix = 0u64;
-    let mut t = 0;
-    while t < 8 {
-        let mut i = 0;
-        while i < 8 {
-            matrix |= ((images[i] >> t & 1) as u64) << (8 * (7 - t) + i);
-            i += 1;
-        }
-        t += 1;
-    }
-    matrix
 }
 
 /// `EVAL[h][i]` sends byte `h` of a pack to its share of the value of the pack's embedding at
