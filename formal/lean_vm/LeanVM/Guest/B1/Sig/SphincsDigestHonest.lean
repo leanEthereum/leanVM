@@ -70,7 +70,7 @@ theorem sphincsDigest_holds {P root M : List UInt8} (hP : P.length = 18) (hroot 
     (hc6 : c6 = lanePair (spBlock P root M) 7) (hc7 : c7 = lanePair (spBlock P root M) 8)
     (ho : (o0, o1) = digestHalves (keccak256
       (Sphincs.messageDigestInput (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]) P root M))) :
-    KeccakHolds (.ofBits { outTwo := true })
+    KeccakHolds (.mk { outTwo := true })
       ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F0, F1, c5, c6, c7] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0])
       [o0, o1] := by
   set R := cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]
@@ -102,7 +102,7 @@ theorem sphincsDigest_holds {P root M : List UInt8} (hP : P.length = 18) (hroot 
       c5, c6, c7]))) = keccakF1600 (xorRate zeroState (padBlock (Sphincs.messageDigestInput R P root M))) := by
     rw [← hblk, show (136 : ℕ) = rate from rfl, xorRate_take]
   rw [keccak256_one _ hlenI, ← hO, digestHalves_digestOf] at ho
-  refine (freshRow (f := .ofBits { outTwo := true }) (by decide) (by decide)
+  refine (freshRow (f := .mk { outTwo := true }) (by decide) (by decide)
     (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mpr ⟨fun j => by fin_cases j <;> rfl, ?_⟩
   refine (keccakWrites_two (by decide) (by decide)).mpr ?_
   obtain ⟨h0, h1⟩ := Prod.ext_iff.mp ho

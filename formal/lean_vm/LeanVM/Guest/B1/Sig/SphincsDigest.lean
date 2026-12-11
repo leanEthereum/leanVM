@@ -225,7 +225,7 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader r
   have hP := length_spP pk
   have hR := length_spPkRoot pk
   have hM : m.bytes.toList.length = 36 := by simp
-  have h : KeccakHolds (.ofBits { outTwo := true })
+  have h : KeccakHolds (.mk { outTwo := true })
       ([ρ (.rand 0), ρ (.c 2) + ρ (.c 15) + word (b0 + 256 * b1) 0, ρ (.c 3), ρ (.c 4), spFrame0, spFrame1,
         ρ (.c 5), ρ (.c 6), ρ (.c 7)] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [ρ (.d 0), ρ (.d 1)] := by
     rw [← rand_bytes_word hb0 hb1, ← hr0, ← hr1]

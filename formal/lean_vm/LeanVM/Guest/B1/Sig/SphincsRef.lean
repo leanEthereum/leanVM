@@ -211,17 +211,17 @@ def spForsKeyLastIns : List (Tm SphName) :=
 
 /-- The FORS key's last block, into the bottom layer's signed slot (`place_0`). -/
 def spForsKeyLast : Cmd SphName :=
-  .keccak spForsKeyLastIns [sv (.signed 0 0), sv (.signed 0 1)] (.ofBits { outTwo := true, place := some 0 })
+  .keccak spForsKeyLastIns [sv (.signed 0 0), sv (.signed 0 1)] (.mk { outTwo := true, place := some 0 })
 
 /-- **The FORS key's three blocks**: the even row over `EP0`, `tr` and the grid's first seven cells;
 the next nine XORed into the state, odd; the last four, the state's next cells and `CLOSE`, into
 `signed0` (`place_0`). -/
 def spForsKey : List (Cmd SphName) :=
   [.keccak ([sv (.c 0), spT0 spRootsType] ++ (List.range 7).map spRoot ++ zeroRun ++ zeroRun)
-      ((List.range 13).map spFk) (.ofBits { outAll := true, outOdd := true }),
+      ((List.range 13).map spFk) (.mk { outAll := true, outOdd := true }),
     .keccak ((List.range 9).map (fun j => .add (spRoot (6 + j)) (spFk j)) ++
         (List.range 4).map (fun j => spFk (9 + j)) ++ zeroRun)
-      ((List.range 13).map fun j => spFk (13 + j)) (.ofBits { odd := true, outAll := true }),
+      ((List.range 13).map fun j => spFk (13 + j)) (.mk { odd := true, outAll := true }),
     spForsKeyLast]
 
 /-! ## The hypertree -/
@@ -330,12 +330,12 @@ def spMsg4 (a b c d : ℕ) : List (Tm SphName) :=
 `c[7] = c[16] + c[17] g^16 + SP_PAD7`. The constants are `ClaimCanonDefs`'. -/
 def spCanon : List (Cmd SphName) :=
   [.keccak (spMsg4 8 9 10 11 ++ zeroRun ++ [sv (.c 14), sv (.c 15), sv (.c 0), sv (.c 1)])
-      ((List.range 13).map spSt) (.ofBits { val := true, outAll := true }),
+      ((List.range 13).map spSt) (.mk { val := true, outAll := true }),
     .keccak (spMsg4 2 3 4 5 ++ zeroRun ++ zeroRun) ((List.range 13).map spSt)
-      (.ofBits { odd := true, outAll := true }),
+      (.mk { odd := true, outAll := true }),
     .eq (sv (.c 4)) (.add (.add (sv (.c 15)) (.mul (sv (.c 12)) (.const hi32x16W))) (.const spD3Frame)),
     .keccak (spMsg4 12 13 14 15 ++ zeroRun ++ [sv (.c 15), sv (.c 16), sv (.c 16), sv (.c 17)]) [spSpare]
-      (.ofBits { val := true }),
+      (.mk { val := true }),
     .eq (sv (.c 7)) (.add (.add (sv (.c 16)) (.mul (sv (.c 17)) (gk 16))) (.const spPad7))]
 
 /-- A byte hinted in the exponent (`byte_value`): its range check below `256`, then the byte
@@ -351,7 +351,7 @@ def spD1 : Tm SphName := .add (.add spC2 (sv (.rbyte 0))) (.mul (sv (.rbyte 1)) 
 cells, the claim's cells `5` to `7`; its two output cells. -/
 def spDigCmd : Cmd SphName :=
   .keccak ([sv (.rand 0), spD1, sv (.c 3), sv (.c 4), .const spFrame0, .const spFrame1, sv (.c 5),
-      sv (.c 6), sv (.c 7)] ++ zeroRun ++ zeroRun) [sv (.d 0), sv (.d 1)] (.ofBits { outTwo := true })
+      sv (.c 6), sv (.c 7)] ++ zeroRun ++ zeroRun) [sv (.d 0), sv (.d 1)] (.mk { outTwo := true })
 
 /-- The index windows' range checks' bounds: a byte, `32`, `8`, then bytes. -/
 def spWinBound (j : ℕ) : E := if j = 1 then bound32W else if j = 2 then bound8W else bound256W

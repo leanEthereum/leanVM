@@ -58,7 +58,7 @@ private def decFin8 (e : Expr) : MetaM (Option (Fin 8)) := do
       if h : n < 8 then return some ⟨n, h⟩ else throwError "decFin8: {e}"
   | _ => throwError "decFin8: {e}"
 
-/-- A `KECCAK`'s flags, from `KeccakFlags.ofBits` of `KeccakFlagBits.mk` (or a definition naming them). -/
+/-- A `KECCAK`'s flags, from `KeccakFlags.mk` of `KeccakFlagBits.mk` (or a definition naming them). -/
 private partial def decFlags (e : Expr) : MetaM LeanVM.Semantics.KeccakFlags := do
   let bits (e : Expr) : MetaM LeanVM.Semantics.KeccakFlagBits := do
     match e.getAppFnArgs with
@@ -67,7 +67,7 @@ private partial def decFlags (e : Expr) : MetaM LeanVM.Semantics.KeccakFlags := 
           (← decBool outAll) (← decBool val) (← decFin8 place)
     | _ => throwError "decFlags: {e}"
   match e.getAppFnArgs with
-  | (``LeanVM.Semantics.KeccakFlags.ofBits, #[b, _]) | (``LeanVM.Semantics.KeccakFlags.mk, #[b, _]) =>
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[b, _]) =>
       let b ← bits b
       if h : b.valid = true then return ⟨b, h⟩ else throwError "decFlags: an invalid combination {e}"
   | _ => match e with
@@ -142,12 +142,12 @@ def decFn (n : Name) : MetaM Fn := do
 def eE (w : E) : Expr :=
   mkApp2 (mkConst ``word) (mkNatLit (w.limb 0).toBitVec.toNat) (mkNatLit (w.limb 1).toBitVec.toNat)
 
-/-- The term of a `KECCAK`'s flags: `KeccakFlags.ofBits` of their bits, valid by `rfl`. -/
+/-- The term of a `KECCAK`'s flags: `KeccakFlags.mk` of their bits, valid by `rfl`. -/
 def flagsE (f : LeanVM.Semantics.KeccakFlags) : Expr :=
   let fin8 (o : Option (Fin 8)) : Expr := match o with
     | none => mkApp (mkConst ``Option.none [.zero]) (toTypeExpr (Fin 8))
     | some k => mkApp2 (mkConst ``Option.some [.zero]) (toTypeExpr (Fin 8)) (toExpr k)
-  mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.ofBits) (mkAppN (mkConst ``LeanVM.Semantics.KeccakFlagBits.mk)
+  mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.mk) (mkAppN (mkConst ``LeanVM.Semantics.KeccakFlagBits.mk)
     #[toExpr f.odd, toExpr f.outOdd, toExpr f.outTwo, toExpr f.outAll, toExpr f.val, fin8 f.place])
     (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
 

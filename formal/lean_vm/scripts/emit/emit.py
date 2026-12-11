@@ -1017,7 +1017,7 @@ MODES = {'.cell': 'cell', '.fp': 'fp', '.pc': 'pc'}
 
 
 def keccak_flags(toks):
-    """A compiled `KECCAK`'s flags, its words `(.ofBits { odd := true, ... })` split at spaces, as the
+    """A compiled `KECCAK`'s flags, its words `(.mk { odd := true, ... })` split at spaces, as the
     emitter writes them: a `bridge-cert/data.KF`."""
     import data as BD  # `bridge-cert/data.py`, on the path of every caller (`gen.py`)
     return BD.keccak_flags(BD.parse(' '.join(map(str, toks))))

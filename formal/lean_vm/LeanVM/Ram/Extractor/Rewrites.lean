@@ -67,7 +67,8 @@ open LeanVM.Semantics in
 theorem keccakFlagWordBits (flags : KeccakFlags) :
     LeanVM.Arithmetization.keccakFlagWord flags = K.ofBits (flagBitsNat flags.toKeccakFlagBits) := by
   obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, -⟩ := flags
-  simp only [LeanVM.Arithmetization.keccakFlagWord, flagBitsNat]
+  have ho : ∀ b : Bool, b.toNat = if b then 1 else 0 := fun b ↦ by cases b <;> rfl
+  simp only [LeanVM.Arithmetization.keccakFlagWord, flagBitsNat, ho, mul_ite, mul_one, mul_zero]
   congr 1
   rcases place with _ | c <;> simp [Nat.shiftLeft_eq, pow_add]
 

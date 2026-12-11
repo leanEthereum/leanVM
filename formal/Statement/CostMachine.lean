@@ -174,7 +174,7 @@ instance : Encode E := .via (·.limb)
 instance {n : Nat} : Encode (Vector α n) := .via (·.get)
 instance : Encode (Option α) := .via (·.toList)
 instance : Encode DerefMode := .via (·.ctorIdx)
-/-- A `KECCAK`'s flags as their flag word, the number whose bit `k` is flag `k`. -/
+/-- A `KECCAK`'s flags as their flag word (`keccakFlagWord`). -/
 instance : Encode KeccakFlags := .via fun f ↦ (LeanVM.Arithmetization.keccakFlagWord f).lane
 /-- A call of the permutation: `π x` as `0` then `x`, `π⁻¹ y` as `1` then `y`. -/
 instance : Encode Rpm.PermutationQuery where

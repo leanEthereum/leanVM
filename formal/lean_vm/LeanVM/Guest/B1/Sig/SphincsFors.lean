@@ -263,7 +263,7 @@ theorem sp_fors_key (hs : Cmd.SatList rd ρ spForsKey) (hre0 : IsInK (ρ (.re 0)
     rw [zero_add]
   have h := keyRows_sound (rd := rd) (ρ := ρ) (c0 := sv (.c 0)) (t := spT0 spRootsType) (grid := spForsGrid)
     (state := spFk) (G := forsKeyCells st) (n := 2) (by decide) hG hblocks
-    (fl := .ofBits { outTwo := true, place := some 0 }) (insL := spForsKeyLastIns.map (Tm.eval ρ))
+    (fl := .mk { outTwo := true, place := some 0 }) (insL := spForsKeyLastIns.map (Tm.eval ρ))
     (o0 := ρ (.signed 0 0)) (o1 := ρ (.signed 0 1)) rfl rfl rfl hlast.2.2 hLin
   have hB : (thPre ((sv (.c 0)).eval ρ) ((spT0 spRootsType).eval ρ) (st 0) ++
       (List.range 16).flatMap (gridValue st)).length / rate + 1 = 3 := by

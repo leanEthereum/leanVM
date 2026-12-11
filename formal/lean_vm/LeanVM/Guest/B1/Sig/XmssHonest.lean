@@ -123,14 +123,14 @@ noncomputable def xhHint (i : ℕ) : E :=
 
 /-- The state `canonical_claim`'s rows `V1` and `Q1` read. -/
 noncomputable def xhCanonIn : KeccakState :=
-  (keccakInput (.ofBits { val := true, outAll := true }) (cellsOf (canonV1 (xhHint pk m)))).getD
+  (keccakInput (.mk { val := true, outAll := true }) (cellsOf (canonV1 (xhHint pk m)))).getD
     (Vector.replicate 25 0)
 
 /-- The states the value reads `A` and `B` read. -/
 noncomputable def xhCanonA : KeccakState :=
-  (keccakInput (.ofBits { val := true }) (cellsOf (lxCanonA (xhHint pk m)))).getD (Vector.replicate 25 0)
+  (keccakInput (.mk { val := true }) (cellsOf (lxCanonA (xhHint pk m)))).getD (Vector.replicate 25 0)
 noncomputable def xhCanonB : KeccakState :=
-  (keccakInput (.ofBits { val := true }) (cellsOf (lxCanonB (xhHint pk m)))).getD (Vector.replicate 25 0)
+  (keccakInput (.mk { val := true }) (cellsOf (lxCanonB (xhHint pk m)))).getD (Vector.replicate 25 0)
 
 /-- The one-time key's input cells: `EP0`, its T cell, its grid. -/
 noncomputable def xhKeyP : List E :=
@@ -770,7 +770,7 @@ theorem xh_key
     Cmd.SatList rd (xHonest rd bb p pk m sig)
       (keyBlocks (.v (.c 0)) xTpk xGrid (fun j => .v (.state j)) 9 ++
         [.keccak (keyBlockIns (.v (.c 0)) xTpk xGrid (fun j => .v (.state j)) 9) [.v (.cur 0), .v (.cur 1)]
-          (.ofBits { odd := true, outTwo := true, place := some 0 })]) := by
+          (.mk { odd := true, outTwo := true, place := some 0 })]) := by
   set ρ := xHonest rd bb p pk m sig with hρ
   set st : ℕ → E := fun k => (xGrid k).eval ρ with hst
   have hG : ∀ k < 17 * 9 / 2 + 7, (xmssKeyCells st).getD k 0 = (xGrid k).eval ρ :=
@@ -821,7 +821,7 @@ theorem xh_key
     rw [hP]
     rfl
   obtain ⟨hb, hl⟩ := keyRows_holds (rd := rd) (n := 9)
-    (fl := .ofBits { odd := true, outTwo := true, place := some 0 })
+    (fl := .mk { odd := true, outTwo := true, place := some 0 })
     (insL := (keyBlockIns (.v (.c 0)) xTpk xGrid (fun j => .v (.state j)) 9).map (Tm.eval ρ))
     (by norm_num) hG hstates (by rfl) (by rfl) (by rfl) (by
       have h := keyIns_keyBlock (ρ := ρ) (c0 := .v (.c 0)) (t := xTpk) (grid := xGrid)
@@ -847,7 +847,7 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
     (hc7 : c7 = lanePair (xBlock pk M) 7)
     (hp : placedBytes 0 o0 o1 = HashSig.littleEndianBytes 18
       (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter pk.root k M R))) :
-    KeccakHolds (.ofBits { outTwo := true, place := some 0 })
+    KeccakHolds (.mk { outTwo := true, place := some 0 })
       ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F, c5, c6, c7 + word (2 ^ 56 * B2 + 2 ^ 48 * B3) (2 ^ 8 * B0 + B1),
         word (2 ^ 63) 0] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [o0, o1] := by
   have hlb := cellBytes_leafBytes hB0 hB1 hB2 hB3
@@ -868,7 +868,7 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
       · rw [hc6]; exact (add_zero _).symm
       · rw [hc7]; rfl
       · show word (2 ^ 63) 0 = _; rw [xBlock_close]; exact (add_zero _).symm)
-  refine (freshRow (f := .ofBits { outTwo := true, place := some 0 }) (by decide) (by decide)
+  refine (freshRow (f := .mk { outTwo := true, place := some 0 }) (by decide) (by decide)
     (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mpr ⟨fun j => by fin_cases j <;> rfl, ?_⟩
   refine (keccakWrites_placed (c := 0) (by decide)).mpr ?_
   show placedBytes 0 o0 o1 = _

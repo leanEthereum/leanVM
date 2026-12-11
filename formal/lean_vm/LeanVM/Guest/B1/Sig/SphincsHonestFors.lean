@@ -269,7 +269,7 @@ theorem sph_fors_key_holds (hre0 : IsInK (ρ (.re 0))) (hre1 : IsInK (ρ (.re 1)
     rw [keyHash (forsKey_input _ _ h18) hB, hpre, hsig]
   obtain ⟨hblocks, hL⟩ := keyRows_holds (rd := rd) (ρ := ρ) (c0 := sv (.c 0)) (t := spT0 spRootsType)
     (grid := spForsGrid) (state := spFk) (G := forsKeyCells st) (n := 2) (by decide) hG (fun k hk => hst k hk)
-    (fl := .ofBits { outTwo := true, place := some 0 }) (insL := spForsKeyLastIns.map (Tm.eval ρ))
+    (fl := .mk { outTwo := true, place := some 0 }) (insL := spForsKeyLastIns.map (Tm.eval ρ))
     (o0 := ρ (.signed 0 0)) (o1 := ρ (.signed 0 1)) rfl rfl rfl hLin hlast
   rw [spForsKey_eq, e, Cmd.satList_append]
   exact ⟨hblocks, keccak_sat (by rfl) (by rfl) hL, trivial⟩

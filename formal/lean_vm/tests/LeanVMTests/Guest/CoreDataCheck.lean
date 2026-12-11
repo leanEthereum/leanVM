@@ -108,10 +108,10 @@ def keccakFlagBits (e : Expr) : R LeanVM.Semantics.KeccakFlagBits := do
       return ⟨← bool odd, ← bool outOdd, ← bool outTwo, ← bool outAll, ← bool val, ← fin8 place⟩
   | _ => bad "KECCAK flag bits" e
 
-/-- A `KECCAK`'s flags, `KeccakFlags.ofBits` of their bits, a valid combination. -/
+/-- A `KECCAK`'s flags, `KeccakFlags.mk` of their bits, a valid combination. -/
 def keccakFlags (e : Expr) : R LeanVM.Semantics.KeccakFlags := do
   match ← app e with
-  | (``LeanVM.Semantics.KeccakFlags.ofBits, #[b, _]) | (``LeanVM.Semantics.KeccakFlags.mk, #[b, _]) =>
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[b, _]) =>
       let b ← keccakFlagBits b
       if h : b.valid = true then return ⟨b, h⟩ else bad "a valid KECCAK flag combination" e
   | _ => bad "KECCAK flags" e

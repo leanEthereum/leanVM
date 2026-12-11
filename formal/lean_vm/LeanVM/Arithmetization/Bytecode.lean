@@ -211,11 +211,10 @@ private theorem oneNat_lt (o : Option (Fin 8)) : oneNat o < 256 := by
   · decide
   · exact lt_of_lt_of_le (Nat.pow_lt_pow_right (by decide) s.isLt) (by decide)
 
-private theorem term_bit (b : Bool) (k : ℕ) : (if b then 2 ^ k else 0) = 2 ^ k * bitNat b := by
-  cases b <;> simp [bitNat]
+private theorem toNat_bitNat (b : Bool) : b.toNat = bitNat b := by cases b <;> rfl
 
-private theorem term_one (o : Option (Fin 8)) (k : ℕ) :
-    (match o with | some s => 2 ^ (k + s.val) | none => 0) = 2 ^ k * oneNat o := by
+private theorem place_oneNat (o : Option (Fin 8)) :
+    (o.map fun c ↦ 2 ^ (5 + c.val)).getD 0 = 2 ^ 5 * oneNat o := by
   rcases o with _ | s <;> simp [oneNat, pow_add]
 
 private theorem wordBit_of {n k : ℕ} {b : Bool} (h : n / 2 ^ k % 2 = bitNat b) : wordBit n k = b := by
@@ -242,7 +241,7 @@ theorem keccakFlagWord_toNat (f : KeccakFlags) :
   have h1 := oneNat_lt place
   rcases place with _ | s <;>
   · simp only [oneNat] at h1
-    simp only [keccakFlagWord, flagNat, K.ofBits, term_bit, oneNat, pow_add]
+    simp only [keccakFlagWord, flagNat, K.ofBits, toNat_bitNat, place_oneNat, oneNat]
     refine (UInt64.toNat_ofNat_of_lt' (lt_of_lt_of_le (b := 2 ^ 13) ?_ (by decide))).trans ?_ <;>
       omega
 

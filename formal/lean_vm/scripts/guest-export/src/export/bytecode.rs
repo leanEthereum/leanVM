@@ -93,7 +93,7 @@ pub fn lean_op(op: &Op) -> String {
                 fields.push(format!("place := some {}", o / 2));
             }
             format!(
-                "LeanIsaInstruction.keccak #v[a {m0}, a {m1}, a {m2}, a {m3}] (a {tail}) (a {b8}) (a {cap}) (a {out}) #v[a {x0}, a {x1}] (KeccakFlags.ofBits {{ {} }} rfl)",
+                "LeanIsaInstruction.keccak #v[a {m0}, a {m1}, a {m2}, a {m3}] (a {tail}) (a {b8}) (a {cap}) (a {out}) #v[a {x0}, a {x1}] (KeccakFlags.mk {{ {} }} rfl)",
                 fields.join(", ")
             )
         }

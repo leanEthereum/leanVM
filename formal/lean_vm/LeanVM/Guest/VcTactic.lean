@@ -61,11 +61,11 @@ where the condition meets the composed proof. The words are tracked as terms of 
 where generalizing would tell apart two terms that are one word of the body, `vc` computes again
 without generalizing (`trace.vc` says so).
 
-A `KECCAK`'s flags, `KeccakFlags.ofBits` of literal bits, are evaluated (`reduceKeccakFlags`),
-and its relation rewritten by `Vc.lean`'s rules: its input the state its state cells hold, both
-slots zero (`keccakHolds_plain`), or under `val` the state `valCells` hold (`keccakHolds_val`), and
-its written cells' words substituted (`keccakWrites_one`, `keccakWrites_two`, `keccakWrites_all`),
-so a chain of permutations is a deep word; a placed write stays an equation of bytes
+A `KECCAK`'s flags, `KeccakFlags.mk` of literal bits, reduce field by field, and its relation is
+rewritten by `Vc.lean`'s rules: its input the state its state cells hold, both slots zero
+(`keccakHolds_plain`), or under `val` the state `valCells` hold (`keccakHolds_val`), and its
+written cells' words substituted (`keccakWrites_one`, `keccakWrites_two`, `keccakWrites_all`), so a
+chain of permutations is a deep word; a placed write stays an equation of bytes
 (`keccakWrites_placed`).
 
 The auxiliary declarations bind a cut's variables, the goal's let-variables with their values, so a
@@ -74,21 +74,6 @@ word's type) and a rule may rely on its value. They are added with the kernel ch
 so that a failure fails the tactic and leaves the goal. The tactic does not type-check its proof
 itself, so `lake-build.py --dev` keeps the kernel on in every module that uses it.
 -/
-
-public section
-
-namespace LeanVM.Guest.Core.VcTactic
-
-open Lean Meta LeanVM.Semantics in
-/-- `KeccakFlags.ofBits b h` is `⟨b, h⟩`: the flags the generated code writes, whose fields then
-reduce. -/
-dsimproc reduceKeccakFlags (KeccakFlags.ofBits _ _) := fun e ↦ do
-  let_expr KeccakFlags.ofBits b h := e | return .continue
-  return .done (mkApp2 (mkConst ``KeccakFlags.mk) b h)
-
-end LeanVM.Guest.Core.VcTactic
-
-end
 
 public meta section
 
@@ -600,7 +585,7 @@ syntax (name := vcTac) "vc"
     true_and, and_assoc, false_and, and_false, exists_false, false_implies, implies_true,
     true_implies, not_false_eq_true, or_false, List.cons.injEq, List.length_cons, List.length_nil,
     List.take_succ_cons, List.take_zero, List.drop_succ_cons, List.drop_zero, reduceCtorEq,
-    Nat.reduceAdd, ↓reduceIte, reduceKeccakFlags, LeanVM.Semantics.KeccakFlagBits.written,
+    Nat.reduceAdd, ↓reduceIte, LeanVM.Semantics.KeccakFlagBits.written,
     keccakOutCount, keccakHolds_plain, keccakHolds_val, keccakWrites_one, keccakWrites_two,
     keccakWrites_all, keccakWrites_placed, word_zero_eq_zero, List.getD_cons_zero, List.getD_cons_succ,
     Bool.false_eq_true, Option.isNone_none, Option.isNone_some, Bool.not_false, Bool.not_true,

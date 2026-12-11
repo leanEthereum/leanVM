@@ -23,7 +23,7 @@ def offset_form(line):
     `f` the flags set, comma-separated, as the exporter names them (`odd`, `place=c`, ...; `-` for none)."""
     m = re.fullmatch(r"LeanIsaInstruction\.keccak #v\[a (\d+), a (\d+), a (\d+), a (\d+)\] "
                      r"\(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) #v\[a (\d+), a (\d+)\] "
-                     r"\(KeccakFlags\.ofBits \{ ?(.*?) ?\} rfl\)", line)
+                     r"\(KeccakFlags\.mk \{ ?(.*?) ?\} rfl\)", line)
     if m:
         g = m.groups()
         flags = []

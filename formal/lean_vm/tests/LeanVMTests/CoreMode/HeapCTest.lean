@@ -196,7 +196,7 @@ def loopPad : Fn where
     .ret []]
 
 /-- The flags of `openingRound`'s `KECCAK`s: all thirteen cells written. -/
-def kf : LeanVM.Semantics.KeccakFlags := .ofBits { outAll := true }
+def kf : LeanVM.Semantics.KeccakFlags := .mk { outAll := true }
 
 /-- A `KECCAK`'s seventeen read values: the nine message values, then `c` for the others (the heap
 check reads only its outputs). -/

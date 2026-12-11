@@ -587,7 +587,7 @@ theorem sl_key (hs : Cmd.SatList rd ρ slKey) (hlane : IsInK (ρ .lane)) :
     · fin_cases j <;> rfl
   have h := keyRows_sound (rd := rd) (ρ := ρ) (c0 := lv .c0) (t := slT spPkType) (grid := slKeyGrid)
     (state := slS) (G := otsKeyCells st) (n := spBlocks - 1) (by decide) hG hblocks
-    (fl := .ofBits { odd := true, outTwo := true, place := some 0 }) (insL := slKeyLastIns.map (Tm.eval ρ))
+    (fl := .mk { odd := true, outTwo := true, place := some 0 }) (insL := slKeyLastIns.map (Tm.eval ρ))
     (o0 := ρ (.leaf 0)) (o1 := ρ (.leaf 1)) rfl rfl rfl hlast.2.2 hLin
   have hB : (thPre ((lv .c0).eval ρ) ((slT spPkType).eval ρ) (st 0) ++
       (List.range 36).flatMap (gridValue st)).length / rate + 1 = 6 := by

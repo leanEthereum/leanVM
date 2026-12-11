@@ -261,7 +261,6 @@ theorem sph_canon : Cmd.SatList rd (sphHonest rd bb p pk m σ) spCanon := by
   subst hc0
   show sphHonest rd bb p pk m σ (.tmp 13) = _
   rw [sph_tmpA, eA]
-  rfl
 
 theorem sph_prologue (hm : MemOK rd 256) (hbb : ByteBits rd bb)
     (hc : ClaimAt rd p (spRaw (Node.LeanSphincsClaim.cells (pk, m)))) :

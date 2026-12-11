@@ -144,10 +144,10 @@ def shHint (i : ℕ) : E := (Prover.spClaimHint (shCells pk m)).getD i 0
 
 /-- The input of `canonical_claim`'s rows V1 and Q1, and of the check row A, at the honest hint. -/
 noncomputable def shCanonIn : KeccakState :=
-  (keccakInput (.ofBits { val := true, outAll := true }) (cellsOf (canonV1 (shHint pk m)))).getD
+  (keccakInput (.mk { val := true, outAll := true }) (cellsOf (canonV1 (shHint pk m)))).getD
     (Vector.replicate 25 0)
 noncomputable def shCanonAIn : KeccakState :=
-  (keccakInput (.ofBits { val := true }) (cellsOf (spCanonA (shHint pk m)))).getD (Vector.replicate 25 0)
+  (keccakInput (.mk { val := true }) (cellsOf (spCanonA (shHint pk m)))).getD (Vector.replicate 25 0)
 
 /-- `canonical_claim`'s state cell `j < 13`, Keccak-f of its rows' input, and the check row A's output
 cell, at `13`. -/

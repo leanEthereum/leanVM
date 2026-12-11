@@ -706,27 +706,27 @@ theorem sp_shape_rows {c : ℕ → E} {fV fQ fA : KeccakFlags} {s sA : KeccakSta
 /-- **The canonical rows make the claim cells a leanXMSS claim's** (`verify_lean_xmss`): the claim
 read from them has them as its cells. -/
 theorem lx_canon_sound {c : ℕ → E} {outs oA oB : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (lxCanonA c) oA)
-    (hB : KeccakHolds (.ofBits {val := true}) (lxCanonB c) oB)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (lxCanonA c) oA)
+    (hB : KeccakHolds (.mk {val := true}) (lxCanonB c) oB)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
     (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
     (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
     (Node.LeanXmssClaim.ofCells (canonCells c)).cells = canonCells c := by
-  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .ofBits {val := true, outAll := true})
-    (f' := .ofBits {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
+  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
+    (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
   obtain ⟨sA, hA', -⟩ := hA
   obtain ⟨sB, hB', -⟩ := hB
-  exact lx_of_shape (h6 := c 6) (lx_shape_rows (fV := .ofBits {val := true, outAll := true})
-    (fQ := .ofBits {odd := true, outAll := true}) (fA := .ofBits {val := true}) (fB := .ofBits {val := true})
+  exact lx_of_shape (h6 := c 6) (lx_shape_rows (fV := .mk {val := true, outAll := true})
+    (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) (fB := .mk {val := true})
     rfl rfl rfl rfl hV' hQ' hA' hB' h4 h5 h7)
 
 theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (lxCanonA c) oA)
-    (hB : KeccakHolds (.ofBits {val := true}) (lxCanonB c) oB)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (lxCanonA c) oA)
+    (hB : KeccakHolds (.mk {val := true}) (lxCanonB c) oB)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
     (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
     (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
@@ -735,22 +735,22 @@ theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
 
 /-- **The canonical rows make the claim cells a leanSPHINCS claim's** (`verify_lean_sphincs`). -/
 theorem sp_canon_sound {c : ℕ → E} {outs oA : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (spCanonA c) oA)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (spCanonA c) oA)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
     (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
     (Node.LeanSphincsClaim.ofCells (canonCells c)).cells = canonCells c := by
-  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .ofBits {val := true, outAll := true})
-    (f' := .ofBits {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
+  obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
+    (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
   obtain ⟨sA, hA', -⟩ := hA
-  exact sp_of_shape (h5 := c 5) (h6 := c 6) (sp_shape_rows (fV := .ofBits {val := true, outAll := true})
-    (fQ := .ofBits {odd := true, outAll := true}) (fA := .ofBits {val := true}) rfl rfl rfl hV' hQ' hA' h4 h7)
+  exact sp_of_shape (h5 := c 5) (h6 := c 6) (sp_shape_rows (fV := .mk {val := true, outAll := true})
+    (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) rfl rfl rfl hV' hQ' hA' h4 h7)
 
 theorem sp_canon_claim {c : ℕ → E} {outs oA : List E}
-    (hV : KeccakHolds (.ofBits {val := true, outAll := true}) (canonV1 c) outs)
-    (hQ : KeccakHolds (.ofBits {odd := true, outAll := true}) (canonQ1 c) outs)
-    (hA : KeccakHolds (.ofBits {val := true}) (spCanonA c) oA)
+    (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
+    (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
+    (hA : KeccakHolds (.mk {val := true}) (spCanonA c) oA)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
     (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
     ∃ cl : Node.LeanSphincsClaim, cl.cells = canonCells c :=

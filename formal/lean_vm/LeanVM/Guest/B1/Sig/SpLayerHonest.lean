@@ -393,7 +393,7 @@ theorem sl_key_holds {rd : Reader} {ρ : LName → E} (hlane : IsInK (ρ .lane))
     rw [show spBlocks - 1 + 1 = 6 from rfl, keyHash (otsKey_input _ _ st) hB, hpre, hleaf]
   obtain ⟨hblocks, hL⟩ := keyRows_holds (rd := rd) (ρ := ρ) (c0 := lv .c0) (t := slT spPkType) (grid := slKeyGrid)
     (state := slS) (G := otsKeyCells st) (n := spBlocks - 1) (by decide) hG (fun k hk => hst k hk)
-    (fl := .ofBits { odd := true, outTwo := true, place := some 0 }) (insL := slKeyLastIns.map (Tm.eval ρ))
+    (fl := .mk { odd := true, outTwo := true, place := some 0 }) (insL := slKeyLastIns.map (Tm.eval ρ))
     (o0 := ρ (.leaf 0)) (o1 := ρ (.leaf 1)) rfl rfl rfl hLin hlast
   rw [slKey_eq, e, Cmd.satList_append]
   exact ⟨hblocks, keccak_sat (by rfl) (by rfl) hL, trivial⟩

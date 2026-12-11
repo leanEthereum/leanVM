@@ -149,9 +149,9 @@ slots `c[14..16]` and `c[0..2]`) and row `Q1` (odd, its cells `4` to `7` `c[2..6
 `state`, then `c[4]` rebuilt from `c[15]`, `c[12]`'s piece and FRAME. -/
 def xCanon : List (Cmd XName) :=
   [.keccak ([kn 0, kn 0, kn 0, kn 0, xC 8, xC 9, xC 10, xC 11, kn 0] ++ zeroRun ++ [xC 14, xC 15, xC 0, xC 1])
-      ((List.range 13).map xCst) (.ofBits { val := true, outAll := true }),
+      ((List.range 13).map xCst) (.mk { val := true, outAll := true }),
     .keccak ([kn 0, kn 0, kn 0, kn 0, xC 2, xC 3, xC 4, xC 5, kn 0] ++ zeroRun ++ zeroRun)
-      ((List.range 13).map xCst) (.ofBits { odd := true, outAll := true }),
+      ((List.range 13).map xCst) (.mk { odd := true, outAll := true }),
     .eq (xC 4) (.add (.add (xC 15) (.mul (xC 12) (.const (wordN (guest_const% HI32_X16)))))
       (.const (wordN (guest_const% LX_D3_FRAME))))]
 
@@ -159,9 +159,9 @@ def xCanon : List (Cmd XName) :=
 pieces. -/
 def xPieces : List (Cmd XName) :=
   [.keccak ([kn 0, kn 0, xC 20, kn 0, xC 12, xC 13, xC 14, xC 15, kn 0] ++ zeroRun ++ [xC 15, xC 16, xC 16, xC 17])
-      [.v (.spare 0)] (.ofBits { val := true }),
+      [.v (.spare 0)] (.mk { val := true }),
     .keccak ([kn 0, kn 0, kn 0, kn 0, xC 13, xC 14, xC 15, xC 16, kn 0] ++ zeroRun ++ [xC 17, xC 18, xC 18, xC 19])
-      [.v (.spare 1)] (.ofBits { val := true }),
+      [.v (.spare 1)] (.mk { val := true }),
     .eq (xC 5) (.add (.add (.add (.const (wordN (guest_const% LX_M0_FRAME))) (.mul (xC 16) (xPow 16)))
       (.mul (xC 13) (.const (wordN (guest_const% Y_INV))))) (.mul (xC 20) xY)),
     .eq (xC 7) (.add (.add (.add (xC 17) (.mul (xC 18) (xPow 16))) (.mul (xC 19) (xPow 32)))
@@ -195,7 +195,7 @@ bytes, `CLOSE`; `place_0` into `digest`. -/
 def xDigCmd : Cmd XName :=
   .keccak ([.v (.rand 0), xD1, .v (.c 3), .v (.c 4), .const xFrame, .v (.c 5), .v (.c 6),
       .add (.v (.c 7)) xLeafBytes, kClose] ++ zeroRun ++ zeroRun)
-    [.v (.dig 0), .v (.dig 1)] (.ofBits { outTwo := true, place := some 0 })
+    [.v (.dig 0), .v (.dig 1)] (.mk { outTwo := true, place := some 0 })
 
 /-- `assert log groups[g] < 256`. -/
 def xGroupRange (g : ℕ) : Cmd XName :=
@@ -252,7 +252,7 @@ state in the next block's layout, the last `place_0` into the leaf's slot `cur[0
 def xKey : List (Cmd XName) :=
   keyBlocks (.v (.c 0)) xTpk xGrid xS 9 ++
     [.keccak (keyBlockIns (.v (.c 0)) xTpk xGrid xS 9) [.v (.cur 0), .v (.cur 1)]
-      (.ofBits { odd := true, outTwo := true, place := some 0 })]
+      (.mk { odd := true, outTwo := true, place := some 0 })]
 
 /-! ## The path -/
 

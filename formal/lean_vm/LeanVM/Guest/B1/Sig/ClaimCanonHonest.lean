@@ -108,15 +108,15 @@ theorem canon_v1_q1 {c : ℕ → E} (h8 : HiHalf (c 8)) (h15 : SlotTail (c 15)) 
     (l9 : (c 8).c1.lane ||| (c 0).c1.lane >>> 48 ||| (c 1).c0.lane <<< 16 = (c 3).c0.lane)
     (h9 : c 9 = E.ofLimbs (c 3).c1 (c 4).c0) (h10 : c 10 = E.ofLimbs (c 4).c1 (c 5).c0)
     (h11 : c 11 = E.ofLimbs (c 5).c1 0) :
-    ∃ s, keccakInput (.ofBits {val := true, outAll := true}) (cellsOf (canonV1 c)) = some s ∧
-      keccakInput (.ofBits {odd := true, outAll := true}) (cellsOf (canonQ1 c)) = some s := by
+    ∃ s, keccakInput (.mk {val := true, outAll := true}) (cellsOf (canonV1 c)) = some s ∧
+      keccakInput (.mk {odd := true, outAll := true}) (cellsOf (canonQ1 c)) = some s := by
   refine ⟨_, (keccakInput_val rfl _ _).2 ⟨⟨rfl, rfl, h8.1, h8.2, h15, h1⟩, rfl⟩,
     (keccakInput_noVal rfl _ _).2 ⟨fun k ↦ by fin_cases k <;> rfl, ?_⟩⟩
   apply Vector.ext
   intro i hi
   rw [getElem_stateOfCells _ _ _ hi, getElem_stateOfCells _ _ _ hi]
   interval_cases i <;>
-    simp [KeccakFlags.ofBits, valCells, Value.Keccak.stateCells, cellsOf, canonV1, canonQ1, laneCellIdx, laneLimb, laneLimbIdx, limb0,
+    simp [valCells, Value.Keccak.stateCells, cellsOf, canonV1, canonQ1, laneCellIdx, laneLimb, laneLimbIdx, limb0,
       limb1, word00, h14, h9, h10, h11, l7, l8, l9]
 
 /-- A check row's reads pass when they are range checks its cells pass (`ValReads`). -/
@@ -233,8 +233,8 @@ private theorem hint_v1_q1 {D3 x0 x1 x2 x3 x4 x5 : E} (h : CanonCommon D3 x0 x1 
     (e5 : c 5 = x5) (e8 : c 8 = E.ofLimbs 0 (K.ofLane (x3.c0.lane >>> 32 <<< 32)))
     (e9 : c 9 = E.ofLimbs x3.c1 x4.c0) (e10 : c 10 = E.ofLimbs x4.c1 x5.c0) (e11 : c 11 = E.ofLimbs x5.c1 0)
     (e14 : c 14 = 0) (e15 : c 15 = piece16 x4.c0.lane) :
-    ∃ s, keccakInput (.ofBits {val := true, outAll := true}) (cellsOf (canonV1 c)) = some s ∧
-      keccakInput (.ofBits {odd := true, outAll := true}) (cellsOf (canonQ1 c)) = some s := by
+    ∃ s, keccakInput (.mk {val := true, outAll := true}) (cellsOf (canonV1 c)) = some s ∧
+      keccakInput (.mk {odd := true, outAll := true}) (cellsOf (canonQ1 c)) = some s := by
   obtain ⟨h1, h2, h2', h3, -⟩ := h
   refine canon_v1_q1 (e8 ▸ hiHalf_shl32 _) (e15 ▸ slotTail_piece16 _) (e1 ▸ h1) e14 ?_ ?_ ?_
     (by rw [e9, e3, e4]) (by rw [e10, e4, e5]) (by rw [e11, e5])
@@ -269,10 +269,10 @@ private theorem canonCells_hint {x0 x1 x2 x3 x4 x5 x6 x7 : E} {c : ℕ → E} (e
   simp only [canonCells, e0, e1, e2, e3, e4, e5, e6, e7, e15, add_add_self]
 
 theorem lx_canon_complete (cl : Node.LeanXmssClaim) {c : ℕ → E} (hc : ∀ i, c i = (lxClaimHint cl.cells).getD i 0) :
-    (∃ s, keccakInput (.ofBits {val := true, outAll := true}) (cellsOf (canonV1 c)) = some s ∧
-      keccakInput (.ofBits {odd := true, outAll := true}) (cellsOf (canonQ1 c)) = some s) ∧
-    (∃ s, keccakInput (.ofBits {val := true}) (cellsOf (lxCanonA c)) = some s) ∧
-    (∃ s, keccakInput (.ofBits {val := true}) (cellsOf (lxCanonB c)) = some s) ∧
+    (∃ s, keccakInput (.mk {val := true, outAll := true}) (cellsOf (canonV1 c)) = some s ∧
+      keccakInput (.mk {odd := true, outAll := true}) (cellsOf (canonQ1 c)) = some s) ∧
+    (∃ s, keccakInput (.mk {val := true}) (cellsOf (lxCanonA c)) = some s) ∧
+    (∃ s, keccakInput (.mk {val := true}) (cellsOf (lxCanonB c)) = some s) ∧
     c 4 = c 15 + c 12 * hi32x16W + lxD3Frame ∧
     c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW ∧
     c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7 ∧
@@ -306,9 +306,9 @@ theorem lx_canon_complete (cl : Node.LeanXmssClaim) {c : ℕ → E} (hc : ∀ i,
     · simp [piece16]
 
 theorem sp_canon_complete (cl : Node.LeanSphincsClaim) {c : ℕ → E} (hc : ∀ i, c i = (spClaimHint cl.cells).getD i 0) :
-    (∃ s, keccakInput (.ofBits {val := true, outAll := true}) (cellsOf (canonV1 c)) = some s ∧
-      keccakInput (.ofBits {odd := true, outAll := true}) (cellsOf (canonQ1 c)) = some s) ∧
-    (∃ s, keccakInput (.ofBits {val := true}) (cellsOf (spCanonA c)) = some s) ∧
+    (∃ s, keccakInput (.mk {val := true, outAll := true}) (cellsOf (canonV1 c)) = some s ∧
+      keccakInput (.mk {odd := true, outAll := true}) (cellsOf (canonQ1 c)) = some s) ∧
+    (∃ s, keccakInput (.mk {val := true}) (cellsOf (spCanonA c)) = some s) ∧
     c 4 = c 15 + c 12 * hi32x16W + spD3Frame ∧
     c 7 = c 16 + c 17 * x16W + spPad7 ∧
     canonCells c = cl.cells := by

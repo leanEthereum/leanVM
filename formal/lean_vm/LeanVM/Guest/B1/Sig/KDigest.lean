@@ -353,14 +353,14 @@ theorem xmssDigest_row (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
     (hc4 : c4 = lanePair (xBlock pk M) 3) (hF : F = lanePair (xBlock pk M) 4)
     (hc5 : c5 = lanePair (xBlock pk M) 5) (hc6 : c6 = lanePair (xBlock pk M) 6)
     (hc7 : c7 = lanePair (xBlock pk M) 7)
-    (h : KeccakHolds (.ofBits { outTwo := true, place := some 0 })
+    (h : KeccakHolds (.mk { outTwo := true, place := some 0 })
       ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F, c5, c6, c7 + word (2 ^ 56 * B2 + 2 ^ 48 * B3) (2 ^ 8 * B0 + B1),
         word (2 ^ 63) 0] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0]) [o0, o1]) :
     slotValue o0 o1 = HashSig.littleEndianBytes 18
       (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter pk.root
         ⟨idxOf B0 B1 B2 B3, idxOf_lt hB0 hB1 hB2 hB3⟩ M
         (rOf (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1])))) := by
-  have hw := ((freshRow (f := .ofBits { outTwo := true, place := some 0 }) (by decide) (by decide)
+  have hw := ((freshRow (f := .mk { outTwo := true, place := some 0 }) (by decide) (by decide)
     (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2
   have hp := (keccakWrites_placed (c := 0) (by decide)).mp hw
   set R := rOf (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1])
@@ -435,12 +435,12 @@ theorem sphincsDigest_row {P root M : List UInt8} (hP : P.length = 18) (hroot : 
     (hc4 : c4 = lanePair (spBlock P root M) 3) (hF0 : F0 = lanePair (spBlock P root M) 4)
     (hF1 : F1 = lanePair (spBlock P root M) 5) (hc5 : c5 = lanePair (spBlock P root M) 6)
     (hc6 : c6 = lanePair (spBlock P root M) 7) (hc7 : c7 = lanePair (spBlock P root M) 8)
-    (h : KeccakHolds (.ofBits { outTwo := true })
+    (h : KeccakHolds (.mk { outTwo := true })
       ([r0, c2 + word (b0 + 256 * b1) 0, c3, c4, F0, F1, c5, c6, c7] ++ [0, 0, 0, 0] ++ [0, 0, 0, 0])
       [o0, o1]) :
     (o0, o1) = digestHalves (keccak256
       (Sphincs.messageDigestInput (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]) P root M)) := by
-  have hw := ((freshRow (f := .ofBits { outTwo := true }) (by decide) (by decide)
+  have hw := ((freshRow (f := .mk { outTwo := true }) (by decide) (by decide)
     (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2
   set R := cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]
   have hRl : R.length = 18 := by simp [R]

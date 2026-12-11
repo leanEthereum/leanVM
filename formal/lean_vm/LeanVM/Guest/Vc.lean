@@ -459,12 +459,11 @@ end
 /-! ## A `KECCAK`'s relation
 
 A `KECCAK` atom's condition is its relation (`Core.KeccakHolds`). Its flags are the program's,
-`KeccakFlags.ofBits` of literal bits, which `vc` evaluates (`VcTactic.reduceKeccakFlags`); the
-rules below then read its input, the state its thirteen state cells hold with both slots zero
-(`keccakHolds_plain`) or under `val` the state `valCells` hold (`keccakHolds_val`), and give each
-written cell's word as an equation (`keccakWrites_one`, `keccakWrites_two`, `keccakWrites_all`), so
-that `vc` substitutes it: a function of the cells read. A placed write stays an equation of bytes
-(`keccakWrites_placed`). -/
+`KeccakFlags.mk` of literal bits, whose fields `vc` reduces; the rules below then read its input,
+the state its thirteen state cells hold with both slots zero (`keccakHolds_plain`) or under `val`
+the state `valCells` hold (`keccakHolds_val`), and give each written cell's word as an equation
+(`keccakWrites_one`, `keccakWrites_two`, `keccakWrites_all`), so that `vc` substitutes it: a
+function of the cells read. A placed write stays an equation of bytes (`keccakWrites_placed`). -/
 
 /-- The thirteen state cells of a `KECCAK`, from the list of the words it reads (`0` past its end). -/
 def cells13 (ws : List E) (c : Fin 13) : E := ws.getD c.val 0
