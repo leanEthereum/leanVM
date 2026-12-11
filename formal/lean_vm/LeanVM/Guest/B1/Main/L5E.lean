@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Main.L5RPops
+public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
 public import LeanVM.Guest.B1.Main.MainHonestE
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.FreeMain
@@ -99,7 +100,7 @@ theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
     (hq : ∀ rd, q.p5 rd = l5PopsH px ps pv s w) : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
       ((hm fs fp iv s w).l5Args 1) (Returns [])
-      (mainPredsHP fs SB SK Bv Pvs s w q).withExact.P5 (mainBsH fs SB SK Bv s w).B5 := by
+      (mainPredsHP fs SB SK Bv Pvs iv s w q).withExact.P5 (mainBsH fs SB SK Bv s w).B5 := by
   intro h0
   have hnc16 := hl.children_le_sixteen
   have hV0 : VerifySubGoalsTBR fs cert fp iv s w
@@ -114,7 +115,7 @@ theorem mainGoalsRR_l5E (hbl : bytecode.length = 2 ^ 23) (hn : NodeRelation byte
   rw [hq rd, l5PopsH]
   have hv' : t.Valid coreProgram rd ((hm fs fp iv s w).l5Args (gen ^ 0)) rets := by
     rw [pow_zero]; exact hv
-  exact l5From_popsS (Cr := hP fs fp iv s w 7) (D := hP fs fp iv s w 4) (nk := w.children.length)
+  exact l5From_popsS (Cr := hP fs fp iv s w 6) (D := hP fs fp iv s w 3) (nk := w.children.length)
     (defer := fun c => (hKid s w c).defer) (da := fun c => (hKid s w c).da)
     (fun _ _ h => h.2) (fun _ _ h => h.2) (fun _ _ h => h.1.2) (by omega) rfl rfl rfl
     (fun c hc => ⟨(hk c hc).defer_len, ((hk c hc).mem rd hM).2.2.2.2.2.2, ((hk c hc).mem rd hM).2.2.1,

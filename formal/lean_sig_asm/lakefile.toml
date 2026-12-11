@@ -50,8 +50,24 @@ name = "rustcArmWrapperInputs"
 path = "rustc/asm/wrapper-aarch64.s"
 
 [[input_file]]
+name = "rustcArmAligns"
+path = "rustc/asm/signatures-aarch64.aligns"
+
+[[input_file]]
+name = "rustcArmWrapperAligns"
+path = "rustc/asm/wrapper-aarch64.aligns"
+
+[[input_file]]
 name = "rustcX64WrapperInputs"
 path = "rustc/asm/wrapper-x86_64.s"
+
+[[input_file]]
+name = "rustcX64Aligns"
+path = "rustc/asm/signatures-x86_64.aligns"
+
+[[input_file]]
+name = "rustcX64WrapperAligns"
+path = "rustc/asm/wrapper-x86_64.aligns"
 
 # Statement-only definitions and end-theorem records (importing no proofs or Sym).
 [[lean_lib]]
@@ -73,7 +89,7 @@ name = "NativeRustc"
 globs = ["NativeRustc.+"]
 
 # Shared x86-64 and AArch64 callee proofs (`memcpy`, `memset`, `keccak_f`, `Hasher::update`,
-# `Hasher::finalize`) and short-input Keccak helpers, built on `formal/elf`. No roots: a root
+# `Hasher::finalize`, `keccak256::hash`) and short-input Keccak helpers, built on `formal/elf`. No roots: a root
 # would claim every module below it, the `Code` modules too, which belong to the `*Code` libraries
 # (their `needs` make the assembly an input of each `Code` module's trace).
 [[lean_lib]]
@@ -82,14 +98,16 @@ roots = []
 globs = [
   "NativeRustcArm",
   "NativeRustcArm.Callees",
-  "NativeRustcArm.Hasher.+",
-  "NativeRustcArm.InlineTh.+",
   "NativeRustcArm.LayerRead.Glue",
-  "NativeRustcArm.Rodata",
   "NativeRustcArm.Sphincs",
   "NativeRustcArm.SphincsVerify.+",
+  "NativeRustcArm.TreeFold.+",
+  "NativeRustcArm.WotsLeaf.+",
   "NativeRustcArm.Wrapper.Exec",
   "NativeRustcArm.Wrapper.Proof",
+  "NativeRustcArm.Hasher.+",
+  "NativeRustcArm.InlineTh.+",
+  "NativeRustcArm.Rodata",
   "NativeRustcArm.KeccakF.+",
   "NativeRustcArm.Mem.+",
   "NativeRustcArm.Rodata",
@@ -104,14 +122,16 @@ roots = []
 globs = [
   "NativeRustcX64",
   "NativeRustcX64.Callees",
-  "NativeRustcX64.Hasher.+",
-  "NativeRustcX64.InlineTh.+",
   "NativeRustcX64.LayerRead.Glue",
-  "NativeRustcX64.Rodata",
   "NativeRustcX64.Sphincs",
   "NativeRustcX64.SphincsVerify.+",
+  "NativeRustcX64.TreeFold.+",
+  "NativeRustcX64.WotsLeaf.+",
   "NativeRustcX64.Wrapper.Exec",
   "NativeRustcX64.Wrapper.Proof",
+  "NativeRustcX64.Hasher.+",
+  "NativeRustcX64.InlineTh.+",
+  "NativeRustcX64.Rodata",
   "NativeRustcX64.KeccakF.+",
   "NativeRustcX64.Mem.+",
   "NativeRustcX64.Mem",
@@ -125,13 +145,13 @@ globs = [
 name = "NativeRustcArmCode"
 roots = ["NativeRustcArm.Code"]
 globs = ["NativeRustcArm.Code.*", "NativeRustcArm.Wrapper.Code.+"]
-needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs"]
+needs = ["@/rustcArmInputs", "@/rustcArmWrapperInputs", "@/rustcArmAligns", "@/rustcArmWrapperAligns"]
 
 [[lean_lib]]
 name = "NativeRustcX64Code"
 roots = ["NativeRustcX64.Code"]
 globs = ["NativeRustcX64.Code.*", "NativeRustcX64.Wrapper.Code.+"]
-needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs"]
+needs = ["@/rustcX64Inputs", "@/rustcX64WrapperInputs", "@/rustcX64Aligns", "@/rustcX64WrapperAligns"]
 
 [[lean_exe]]
 name = "print-rustc-code-arm"

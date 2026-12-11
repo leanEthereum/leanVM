@@ -64,7 +64,7 @@ theorem osAsgs_sound {m : ℕ} {f : FnId} {args : List E} (h : B1.osArgsOk m f a
   unfold osAsgs
   split_ifs at h ⊢
   · obtain ⟨r, hr, l, hl, hf, h9⟩ := h
-    refine ⟨[(8, (osLvR m r l).squeezes)], List.mem_flatMap.mpr ⟨r, List.mem_range.mpr hr,
+    refine ⟨[(4, (osLvR m r l).squeezes)], List.mem_flatMap.mpr ⟨r, List.mem_range.mpr hr,
       List.mem_filterMap.mpr ⟨l, List.mem_range.mpr hl, ite_eq_left hf⟩⟩, ?_⟩
     simpa using h9
   any_goals

@@ -17,11 +17,11 @@ on:
 permissions:
   contents: read
 
-# A new push cancels a pull request's run, never main's, whose runs save the caches. On main, a run still
-# waiting is replaced by the next push's, which runs every job (`changes`), so nothing is left unchecked. A cold run
-# has its own group, so that it neither waits for main's runs nor holds them.
+# A new push cancels a pull request's run, never main's, whose runs save the caches. Each push to main has a group of
+# its own, so it neither waits for nor replaces another push's run; cancel one by hand to save runners. A cold run has
+# its own group, so that it neither waits for main's runs nor holds them.
 concurrency:
-  group: lean-${{ github.ref }}${{ (github.event_name == 'schedule' || inputs.cold) && '-cold' || '' }}
+  group: lean-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}${{ (github.event_name == 'schedule' || inputs.cold) && '-cold' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # Pin the ISA, overriding `target-cpu=native` from the cargo configs, so a cached build (its proc
@@ -66,8 +66,8 @@ jobs:
 
   # The statement: definitions and end statements only (`Statement/`), what every other job proves. It
   # requires no package and imports only `Std.Data.HashMap`, beside Lean's prelude.
-  # It and the other light jobs run on GitHub's runners, so that none waits behind `lean-vm-formalization` on the
-  # self-hosted runner, which runs one job at a time.
+  # It and the other light jobs run on GitHub's runners, so that none waits for one of the self-hosted runner's few
+  # slots behind `lean-vm-formalization`.
   statement:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.statement != 'false' }}
@@ -138,6 +138,7 @@ jobs:
         run: python3 -I ../lake-build.py .
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh Statement
       - name: Save the Lake build
@@ -148,6 +149,10 @@ jobs:
             formal/Statement/.lake
           key: ${{ steps.lake-cache.outputs.cache-primary-key }}
 
+  # `common`, `lean-xmss-formalization`, `lean-sphincs-formalization` and `lean-da-formalization` keep no Lake build in
+  # GitHub's cache: each entry would hold its own copy of the same packages (VCVio, CompPoly and the rest). With the
+  # other jobs' entries they would pass the repository's 10 GB, and GitHub would evict the caches of the jobs that
+  # finish last. These jobs fetch Mathlib's build (`lake exe cache get`) and build the other packages on every run.
   common:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.common != 'false' }}
@@ -157,31 +162,10 @@ jobs:
       - name: Forbid proof escapes
         run: |
           python3 -I formal/tools/escape-scan.py formal/common
-      # Restored on every run; saved only from main (below), so a pull request's runs write no cache.
-      - name: Restore the Lake build
-        if: env.COLD != 'true'
-        id: lake-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            formal/common/.lake
-            !formal/common/.lake/packages/mathlib/.lake
-            formal/Statement/.lake/build
-          key: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-common-${{ runner.os }}-${{ hashFiles('formal/common/lean-toolchain', 'formal/common/lake-manifest.json', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/common
           use-github-cache: false
-      - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            formal/common/.lake
-            !formal/common/.lake/packages/mathlib/.lake
-            formal/Statement/.lake/build
-          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - name: Test the axiom footprint checker
         run: bash formal/tools/test-axiom-footprint.sh
       - name: Forbid deprecated API
@@ -202,6 +186,7 @@ jobs:
             LeanVM.Parameters.instFieldK LeanVM.Parameters.instFieldE 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh common
 
@@ -217,19 +202,6 @@ jobs:
       - name: Forbid proof escapes
         run: |
           python3 -I formal/tools/escape-scan.py formal/lean_xmss
-      # Restored on every run; saved only from main (below), so a pull request's runs write no cache.
-      - name: Restore the Lake build
-        if: env.COLD != 'true'
-        id: lake-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            formal/lean_xmss/.lake
-            !formal/lean_xmss/.lake/packages/mathlib/.lake
-            formal/common/.lake/build
-            formal/Statement/.lake/build
-          key: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/lean_xmss/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-xmss-${{ runner.os }}-${{ hashFiles('formal/lean_xmss/lean-toolchain', 'formal/lean_xmss/lake-manifest.json', 'formal/lean_xmss/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       # Installs the toolchain from `lean_xmss/lean-toolchain`, fetches the
       # mathlib cache, and runs `lake build` on the default targets, which
       # elaborate the root module and with it the `#guard_msgs` check, and
@@ -239,16 +211,6 @@ jobs:
         with:
           lake-package-directory: formal/lean_xmss
           use-github-cache: false
-      - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            formal/lean_xmss/.lake
-            !formal/lean_xmss/.lake/packages/mathlib/.lake
-            formal/common/.lake/build
-            formal/Statement/.lake/build
-          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       # Lake replays a cached module's warnings, so a second build lists every one.
       - name: Forbid deprecated API
         working-directory: formal/lean_xmss
@@ -266,6 +228,7 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh lean_xmss
       - uses: actions/upload-artifact@v4
@@ -282,21 +245,6 @@ jobs:
       - name: Forbid proof escapes
         run: |
           python3 -I formal/tools/escape-scan.py formal/lean_sphincs
-      # Without Mathlib's build, which `lake exe cache get` fetches, an entry takes
-      # a small share of the repository's cache. Only `main` saves one; every
-      # branch restores it, and GitHub drops it after a week unused.
-      - name: Restore the Lake build
-        if: env.COLD != 'true'
-        id: lake-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            formal/lean_sphincs/.lake
-            !formal/lean_sphincs/.lake/packages/mathlib/.lake
-            formal/common/.lake/build
-            formal/Statement/.lake/build
-          key: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/lean_sphincs/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-lean-sphincs-${{ runner.os }}-${{ hashFiles('formal/lean_sphincs/lean-toolchain', 'formal/lean_sphincs/lake-manifest.json', 'formal/lean_sphincs/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       - uses: leanprover/lean-action@v1
         with:
           lake-package-directory: formal/lean_sphincs
@@ -305,8 +253,8 @@ jobs:
       # Lean keeps its huge-page heap: `lake-build.py` disables transparent huge pages unless faults compact in the background.
       - name: Huge pages without synchronous compaction
         run: echo defer | sudo tee /sys/kernel/mm/transparent_hugepage/defrag
-      # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB:
-      # `lake-build.py` admits the modules by their recorded memory (`lean_sphincs/lake-build.tsv`).
+      # The kernel-checked certificates (`decide +kernel`) are the heavy modules: `lake-build.py`
+      # admits the modules by their recorded memory (`lean_sphincs/lake-build.tsv`).
       # Fails on any warning.
       - name: Build
         working-directory: formal/lean_sphincs
@@ -314,29 +262,19 @@ jobs:
           set -o pipefail
           python3 -I ../lake-build.py . 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Forbid deprecated API
-        run: "! grep -E '^warning: (Sphincs|FORS)/.*has been deprecated' \"$RUNNER_TEMP/build.log\""
+        run: "! grep -E '^warning: (Sphincs|LeanSphincs)/.*has been deprecated' \"$RUNNER_TEMP/build.log\""
       - name: Check the axiom footprint
         working-directory: formal/lean_sphincs
         run: |
           set -o pipefail
-          lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs FORS' \
+          lake env bash ../tools/axiom-footprint.sh lean_sphincs 'Sphincs LeanSphincs' \
             Sphincs.leanSphincsStronglyUnforgeable Sphincs.leanSphincsStronglyUnforgeable_iff_vcv \
-            FORS.Lifetimes.h26_layered_adversary \
-            FORS.h26_layered 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
+            leanSphincs.Rpm.standardUsers 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh lean_sphincs
-      - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            formal/lean_sphincs/.lake
-            !formal/lean_sphincs/.lake/packages/mathlib/.lake
-            formal/common/.lake/build
-            formal/Statement/.lake/build
-          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
           name: lean-sphincs-axioms
@@ -351,20 +289,6 @@ jobs:
       - name: Forbid proof escapes
         run: |
           python3 -I formal/tools/escape-scan.py formal/lean_da
-      # As for sphincs: VCVio and CompPoly build from source, so `main` saves the Lake build,
-      # without Mathlib's, which `lake exe cache get` fetches.
-      - name: Restore the Lake build
-        if: env.COLD != 'true'
-        id: lake-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            formal/lean_da/.lake
-            !formal/lean_da/.lake/packages/mathlib/.lake
-            formal/common/.lake/build
-            formal/Statement/.lake/build
-          key: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-${{ hashFiles('formal/lean_da/**/*.lean', 'formal/common/**/*.lean', 'formal/Statement/**/*.lean') }}
-          restore-keys: lake-lean-da-${{ runner.os }}-${{ hashFiles('formal/lean_da/lean-toolchain', 'formal/lean_da/lake-manifest.json', 'formal/lean_da/lakefile.*', 'formal/common/lakefile.*', 'formal/Statement/lakefile.*') }}-
       # Builds the default target, whose root module checks the front-page theorems' axioms with
       # `#guard_msgs`.
       - uses: leanprover/lean-action@v1
@@ -389,18 +313,9 @@ jobs:
             LeanDa.leanDaMembershipSound_iff_vcv 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh lean_da
-      - name: Save the Lake build
-        if: github.ref == 'refs/heads/main' && steps.lake-cache.outputs.cache-hit != 'true' && env.COLD != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            formal/lean_da/.lake
-            !formal/lean_da/.lake/packages/mathlib/.lake
-            formal/common/.lake/build
-            formal/Statement/.lake/build
-          key: ${{ steps.lake-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@v4
         with:
           name: lean-da-axioms
@@ -510,6 +425,7 @@ jobs:
           ! git status --porcelain --untracked-files=all | grep .
       - name: Replay every module through the kernel
         if: env.KERNEL_REPLAY == 'true'
+        timeout-minutes: 60
         working-directory: formal
         run: tools/kernel-replay.sh lean_vm
       # A manual run also proves the node case end to end with the statement's guest prover, on the Rust's

@@ -7,11 +7,13 @@
 module
 
 import LeanVM.Guest.B1.Place.ArmPops
+import LeanVM.Guest.B1.Place.ArmSlow
 import LeanVM.Guest.B1.Whir.QRecs
 import LeanVM.Guest.B1.Whir.Sound
 import LeanVM.Guest.B1.Common.MemSize
 import LeanVM.Guest.StmtsAppend
-public import LeanVM.Guest.B1.Place.ArmLift
+public import LeanVM.Guest.B1.Place.ArmShape
+public import LeanVM.Guest.B1.Place.ArmMuteDef
 import LeanVM.Guest.Memory.GuestWf
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.FactsAll
@@ -25,7 +27,7 @@ import LeanVM.Guest.B1.Whir.Flatness
 frames are classified by name: the head's `assert_small_g_power`, the named callees of the levels and the closing
 rounds, `level_positions`, `is_zero`, `fold_final_msg`, `level_residual` and `level_residual_slow`.
 
-`arm_lq_recs`: where the arm's body holds, such a frame's queries argument holds decoded records
+`arm_lq_recs`: where the arm's body holds on a table's reader, such a frame's queries argument holds decoded records
 and window pointers to path windows (`Whir.osLevel_recs` at its level, the level's facts from `candB_all`) and its
 tables argument is the arm's.
 -/
@@ -116,19 +118,19 @@ theorem lqTable_q992 : ∀ e ∈ lqTable, e.2.1 ≤ 992 := by decide +kernel
 /-- **The arm's `level_queries` frames receive decoded records**: where the arm's body holds at a valuation on the
 rate's selector and the window table, a frame naming the entry `e` of `lqTable` has, as its queries argument, cells
 whose records decode positions of `e`'s depths and name path windows, and as its tables argument the arm's. -/
-theorem arm_lq_recs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallRel}
-    (hle : CallRel.Le C (coreProgram.Rel L.read)) {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {fn : Fn}
+theorem arm_lq_recs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read)
+    {C : CallRel} (hle : CallRel.Le C (coreProgram.Rel rd)) {m ri : ℕ} (hm : m < 11) (hri : ri < 4) {fn : Fn}
     (hf : coreProgram.find? (openStackedName m) = some fn) {σ : Val} {rets : List E}
-    (hR : σ (.n osRate) = ofK (addressOfIndex ri)) (hwt : WinTabs L.read (σ (.n osTabs)))
-    (hh : Stmt.HoldsList C L.read σ fn.body False (· = rets)) {es : List Ev} {vs : List V}
+    (hR : σ (.n osRate) = ofK (addressOfIndex ri)) (hwt : WinTabs rd (σ (.n osTabs)))
+    (hh : Stmt.HoldsList C rd σ fn.body False (· = rets)) {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) {c' : Call} (hc : c' ∈ calls es)
     {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) (hcf : c'.f = e.1) :
-    QueryRecsOk L.read ((c'.args.map σ).getD 3 0) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 ∧
-      QWins L.read (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) ((c'.args.map σ).getD 3 0) (gen ^ (e.2.1 - 1)) ∧
+    QueryRecsOk rd ((c'.args.map σ).getD 3 0) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 ∧
+      QWins rd (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) ((c'.args.map σ).getD 3 0) (gen ^ (e.2.1 - 1)) ∧
       (c'.args.map σ).getD 5 0 = σ (.n osTabs) := by
-  have hwb := winTabs_kappa hκ L hwt
+  have hwb := winTabs_kappa hκ L (by rw [← hrd]; exact hwt)
   -- the body at the rate's rows
-  obtain ⟨fn', hf', -, hbody⟩ : FnIs (openStackedName m) (osParams 13) (osBody (osCfgR m ri)) := by
+  obtain ⟨fn', hf', -, hbody⟩ : FnIs (openStackedName m) (osParams 9) (osBody (osCfgR m ri)) := by
     have := osData_all m hm
     unfold OsData at this
     rwa [osBody_rate m ri] at this
@@ -162,7 +164,7 @@ theorem arm_lq_recs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallR
     (by rw [← hcf, mkCall_f'])
   -- the level's facts
   obtain ⟨cfg, hdc, hC⟩ := candB_sound (candB_all m ri hm hri)
-  have hcal := callees_of hκ hwb L hle (σ := σ)
+  have hcal := callees_of hκ hwb L hrd hle (σ := σ)
   have hsem := semOk_of hm hC
   have hrate : ∀ l < (osCfgR m ri).levels.length,
       LvRate σ (osCfgR m ri) l ((osCfgR m ri).levels.getD l default) := fun l _ ↦
@@ -172,7 +174,7 @@ theorem arm_lq_recs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {C : CallR
     (levelsOk_of (logN := m + minOpenLog) hcal hsem hle hrate 0 _ cfg List.drop_zero hlv) i hi
   rw [Nat.zero_add, levels_getElem_eq hi] at hpos
   -- the level's statements
-  have hok : AllOk C L.read σ (osLevel (osCfgR m ri) i (osLvA (osCfgR m ri) i) (osLvSt (osCfgR m ri) i)).1 :=
+  have hok : AllOk C rd σ (osLevel (osCfgR m ri) i (osLvA (osCfgR m ri) i) (osLvSt (osCfgR m ri) i)).1 :=
     fun s hs ↦ hA s (by
       have h1 : s ∈ (osLevel (osCfgR m ri) (0 + i) (osCfgR m ri).levels[i]
           (osLevels (osCfgR m ri) 0 ((osCfgR m ri).levels.take i) (osHead (osCfgR m ri)).2).2).1 := by

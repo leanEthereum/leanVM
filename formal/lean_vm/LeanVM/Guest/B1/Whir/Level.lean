@@ -30,8 +30,8 @@ import Mathlib.Algebra.BigOperators.Ring.List
 /-!
 # A non-final level
 
-`LvIn` is the guest's state at a level's start against the Spec's: the sponge it carries, the
-claim the guest's plus the deficit `recsDeficit` of the levels so far (each level's high-part
+`LvIn` is the guest's state at a level's start against the Spec's (the sponge, a pointer the
+level's theorems relate to the Spec's state, apart): the padding run once set, the claim the guest's plus the deficit `recsDeficit` of the levels so far (each level's high-part
 share of its queries, `λ² Σ_k λ^k novelEval(high, Ŵ(x_k))·Ŵ_μ(x_k)`, scaled by the `α`s drawn
 after it), the `α`s stored in `fold_challenges`, the commitments so far and the level's root in
 `level_roots`, the glued claims those of the records (`recGlued`).
@@ -258,10 +258,8 @@ def lvWidth (lvl : ℕ) (lv : OsLv) : ℕ := rowLen (if lvl = 0 then 1 else 0) l
 `row` words a leaf: level 0's leaves lead with the zeros `zeros` names, the others are whole. -/
 structure LvIn (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st : OsSt) (ws : WhirState)
     (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ) : Prop where
-  fs : st.fs.length = 5
   co : st.co ≤ 2
   pad : PadOk σ st.pad
-  pads : ∃ p, st.pad = some p
   mats : MatsOk σ st.mats
   claim : ws.claim = σ (.n st.claim) + recsDeficit recs ws.alphas
   glen : ws.alphas.length = lv.foldsOff
@@ -335,7 +333,7 @@ structure MidFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.L
   nf : lvl ≠ c.yrLevel
   fold : level.fold = lv.folds
   cols : logN - (lv.foldsOff + lv.folds) = lv.logCols
-  cols1 : 1 ≤ lv.logCols
+  cols2 : 2 ≤ lv.logCols
   depth : lv.depth = lv.logCols + level.logInvRate
   queries : level.queries = lv.queries
   q0 : 0 < lv.queries
@@ -383,7 +381,7 @@ structure MidCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ
   spf : ∀ a r, C (spfName lv.logCols) a r →
     MeaningSqueezePointFrom lv.logCols rd a r
   rate : LvRate σ c lvl lv
-  lp : ∀ a r, WinTabs rd (a.getD 7 0) → a.getD 8 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
+  lp : ∀ a r, WinTabs rd (a.getD 3 0) → a.getD 4 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
     MeaningLevelPositions lv.squeezes lv.depth lv.capDepth rd a r
   lq : FnIs (osQueriesName c lvl lv) (osParams 6) (osLqBody c lvl lv)
   q : QCalls rd C lvl lv

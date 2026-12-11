@@ -29,18 +29,13 @@ The instance is the certificates' (`B2C.fs`, `B2C.H`, `B2C.C`, `B2C.cert`) with 
 Every compiled function runs by the kernel's completeness checks (`cplRun_all`, `cplOk_all`),
 and every running instance's frame holds what its check reads (`frameHolds_cover`; the chained
 `match`es' targets by `Chained.chainOk_all`, `chainApart_of`), so the honest
-memory runs from `main`'s entry to the end (`b2cB2`) within the counts (`b2cCount`). With the
-checker's facts (`kFactsAll`), the counts' invariance under the re-choice of temporaries
-(`cntRetemp`, by `coreProgram_fresh`) and the jump table in `main`'s cells (`tableC_node`), every
-piece of `End.CompleteParts` but `main`'s completeness is proved:
-
-`guest_complete_b2c : MainComplete fs cert cnt b → GuestCompleteWithin b`, for every budget `b`.
+memory runs from `main`'s entry to the end (`b2cB2`) within the counts (`b2cCount`).
 -/
 
 namespace LeanVM.Guest.B2C
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.End (mainEntry GuestCompleteWithin MainComplete Budget)
+open LeanVM.Guest.End (mainEntry)
 
 @[expose] public section
 
@@ -64,23 +59,6 @@ theorem b2cCount : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» �
       run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
         ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤ cnt T op :=
   b2_count b2Hyps
-
-/-- **Every piece of completeness but `main`'s**, at the deployed instance. -/
-theorem completeParts_b2c {b : Budget} (hm : MainComplete fs cert cnt b) :
-    End.CompleteParts fs H C cert cnt b where
-  main := hm
-  kfacts := kFactsAll
-  cntRetemp := cntRetemp coreProgram_fresh
-  table := fun _ _ _ _ ht ↦ tableC_node ht
-  b2 := b2cB2
-  count := b2cCount
-
-/-- **The guest's completeness within a budget `b`, from `main`'s completeness within it** at the
-deployed frame sizes and certificate cells: `NodeRelation` within the limits, the children's openings agreeing
-and the node within `b` give a valid execution of the guest on
-the statement's digest of committed size at most `2^30`. -/
-theorem guest_complete_b2c {b : Budget} (hm : MainComplete fs cert cnt b) : GuestCompleteWithin b :=
-  End.guest_complete_of_parts (completeParts_b2c hm)
 
 end
 end LeanVM.Guest.B2C

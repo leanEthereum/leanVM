@@ -1,36 +1,38 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.VkCL
 
-  `verify_keccak`'s honest valuation on a memory holding its layout: the head and the first
-  claim's record.
+  `verify_keccak`'s layout on the honest data: its callees, its buffers, its frame runs, its oracle.
 -/
 
 module
 
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_keccak
-public import LeanVM.Guest.B1.KeccakGkr.VkCJ
 public import LeanVM.Guest.B1.KeccakGkr.VkCI
+public import LeanVM.Guest.B1.KeccakGkr.VkCJ
+public import LeanVM.Guest.B1.KeccakGkr.VkCHon
+public import LeanVM.Guest.B1.KeccakGkr.VkCW
+public import LeanVM.Guest.B1.Common.DemandsO
 public import LeanVM.Guest.Value.Bits
-import LeanVM.Guest.B1.KeccakGkr.VkCDK
-import Mathlib.Data.List.GetD
-import Mathlib.Tactic.IntervalCases
 
 /-!
-# The head and the first record, on the layout
+# The layout
 
-`D.val rd B …`: `verify_keccak`'s honest valuation (`vkσ`) at its arguments `D.args …`, the oracle
-`D.w B curE`. `D.Mem rd …`: the memory holds the buffers, the caller's words and the layers'
-buffers. `head_first`: there, the head and the first claim's record hold, and the values the rest
-reads are the honest ones.
--/
+For a `VkData` `D` (`vkData_of_run`), the caller's words at `curE`, `rhoE`, `wtsE`, `zvE`, `tbE`,
+and `verify_keccak`'s frame at `fp` (its buffers from `fp + fs verify_keccak`), with its callees'
+frame pointers `fps`, results `outs` and demands `dems`:
 
-/-!
-# The oracle
-
-`D.w B curE`: the values `Fwd.ev` takes from its oracle, honestly: the bits of `y = τ - 3`, the
-seven buffers' bases from `B`, the layers' and the openings' rounds' returns (the cursors from
-`curE`). `own_mem`: a memory holding the buffers holds each of them.
+* `D.kids`: the fifteen calls of `vkCalls` as callees with demands (`KidO`): the twelve layers
+  (layer `k` reads claim record `k` and writes record `k + 1`, both in the claims' buffer, its
+  sponge the run of the segment's permutation for the first, the run the layer before returns for
+  the others), the plain rounds over the pack (on the run of `gamma`'s permutation), the opening's
+  loop (from the run those rounds return, its first record in the records' buffer) and the plain
+  rounds over the slot (from the run the loop's last iteration keeps);
+* `D.Bs`: their bounds;
+* `D.own`: the three buffers' words (the opening's records, the claims' records, the instance's
+  equality table), `vkSizes`;
+* `D.Lret`, `D.Lfr`: the frame runs (the slices' last permutation's, returned; the segment's and
+  `gamma`'s);
+* `D.w`: the oracle of `vkσ`: the bits of `y = τ - 3`, the buffers' bases, the frame runs'
+  addresses and the callees' returns.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -38,197 +40,224 @@ namespace LeanVM.Guest.B1.VerifySub
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr
-open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public noncomputable section
 
-/-- Where step `s` ends. -/
-def stepE (s : ℕ) : ℕ :=
-  [484, 519, 553, 596, 637, 680, 713, 754, 792, 835, 876, 916].getD s 0
+/-- An equality tree's levels: `eqKernel` of the first `t` coordinates, `t = 1 … n`. -/
+def vkEqTab (rs : List E) (n : ℕ) : List E :=
+  ((List.range n).map fun t ↦ eqKernel (rs.take (t + 1))).flatten
 
-theorem stepE_eq : ∀ s < 12, stepT0 s (stepB s) + stepTailSz s = stepE s := by decide +kernel
+/-- The frame pointer a callee's prefix of frame pointers ends with. -/
+def lastFp (pre : List ℕ) : ℕ := pre.getLastD 0
+
+theorem lastFp_concat (ps : List ℕ) (p : ℕ) : lastFp (ps ++ [p]) = p := by
+  simp [lastFp]
+
+/-- The opening's records' buffer, `verify_keccak`'s first. -/
+def vkB54 (fs : FnId → ℕ) (fp : ℕ) : ℕ := fp + fs fn_idx% «verify_keccak»
+
+/-- Layer `k`'s buffers, from its frame pointer in `pre`. -/
+def layBase (fs : FnId → ℕ) (pre : List ℕ) (k : ℕ) : ℕ := pre.getD k 0 + fs (layerName (firstOf k))
+
+/-- Layer `k`'s sponge: the segment's permutation's run in the frame, or the run the layer before
+returns. -/
+def layerSp (cert : FnId → V → ℕ) (fp : ℕ) (pre : List ℕ) : ℕ → ℕ
+  | 0 => fp + cert fn_idx% «verify_keccak» (.n 68)
+  | k + 1 => layRunAt cert (firstOf k) (pre.getD k 0)
+
+/-- The address of the run the plain rounds over the pack return. -/
+def tE4 (outs : List (List E × Main.Layout)) : ℕ := ((outs.getD 12 ([], [])).2.headD (0, [])).1
 
 namespace VkData
 
-variable (D : VkData)
+variable (D : VkData) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
-/-- **The oracle.** -/
-def w (B curE : ℕ) (i : ℕ) : E :=
-  if 22 ≤ i ∧ i < 27 then Value.bitE ((D.τ - 3).testBit (i - 22))
-  else if i = 62 then ptr B
-  else if i = 87 then ptr (B + (D.τ - 3))
-  else if i = 156 then ptr (B + D.o201)
-  else if i = 158 then ptr (B + D.τ + 288)
-  else if i = 229 then ptr (B + D.o274)
-  else if i = 337 then ptr (B + D.τ + 380)
-  else if i = 1205 then ptr (B + D.τ + 382)
-  else if 919 ≤ i ∧ i < 926 then (D.oRets curE).getD (i - 919) 0
-  else if 1198 ≤ i ∧ i < 1205 then (D.iRets curE).getD (i - 1198) 0
-  else if 1328 ≤ i ∧ i < 1335 then (D.sRets curE).getD (i - 1328) 0
-  else match (List.range 12).find? (fun s ↦ stepE s - 6 ≤ i && i < stepE s) with
-    | some s => ((D.layer s).rets (firstOf s) (ptr (curE + D.lcur s))).getD (i - (stepE s - 6)) 0
+/-! ## The data -/
+
+/-- The claims' coordinates, `y = τ - 3`. -/
+def ny : ℕ := D.τ - 3
+
+/-- The opening loop's rounds, `m = τ - 4`. -/
+def nm : ℕ := D.τ - 4
+
+/-- Where layer `k` reads, past the cursor. -/
+def lcur (k : ℕ) : ℕ := 1 + k * (84 + 2 * D.ny)
+
+/-- The plain rounds over the pack: their state (`gamma`'s permutation), claim and messages. -/
+def S4 : KeccakState := D.g.2.state
+
+def v4 : E := D.L.1.value + D.g.1 * (D.committed + D.g.1 * D.inv)
+
+def ms4 : List (E × E) := D.ms.take 4
+
+def P4 : List E × E × Fs := plainRun D.ms4 D.v4 ⟨D.S4, []⟩
+
+/-- The opening loop: its state, rounds, `eq(rho, z)` on the pack, its coordinates. -/
+def S13 : KeccakState := D.P4.2.2.state
+
+def rounds : List (E × E) := (D.ms.drop 4).take D.nm
+
+def e0 : E := eqEval (D.inst.take 4) D.P4.1
+
+def lps : List E := (D.layer 11).chs (firstOf 11)
+
+def pts : List E := (D.inst ++ D.q.1).drop 4
+
+def P13 : List E × E × Fs := plainRun D.rounds D.P4.2.1 ⟨D.S13, []⟩
+
+/-- The plain rounds over the slot. -/
+def S14 : KeccakState := D.P13.2.2.state
+
+def ms6 : List (E × E) := D.ms.drop (4 + D.nm)
+
+def P6 : List E × E × Fs := plainRun D.ms6 D.P13.2.1 ⟨D.S14, []⟩
+
+/-! ## The frame and the buffers -/
+
+/-- The buffers' sizes: the opening's records, the claims' records, the equality table. -/
+def vkSizes : List ℕ := [5 * D.ny, 286, 30]
+
+/-- The claims' records' buffer and the equality table's. -/
+def b84 (fp : ℕ) : ℕ := vkB54 fs fp + 5 * D.ny
+
+def b88 (fp : ℕ) : ℕ := D.b84 fs fp + 286
+
+/-- Layer `k`'s next claim's record, pointing into its buffers. -/
+def outWs (pre : List ℕ) (k : ℕ) : List E :=
+  (D.layer k).outW (firstOf k) (ptr (layBase fs pre k)) (ptr (layBase fs pre k + (D.layer k).y + 44))
+    (ptr (layBase fs pre k + (D.layer k).y + 33)) (ptr (layBase fs pre k + (D.layer k).y + 69))
+
+/-- The first claim's record. -/
+def cw0 (rhoE wtsE : ℕ) : List E :=
+  [D.c0.value, sumE D.c0.mu, ptr (rhoE + 4), ptr wtsE, 0, 0] ++ D.c0.mu
+
+/-- The claims' records. -/
+def claims (rhoE wtsE : ℕ) (pre : List ℕ) : List E :=
+  D.cw0 rhoE wtsE ++ (List.range 12).flatMap (D.outWs fs pre)
+
+/-- **Where claim `k`'s record and buffers are.** -/
+def CL (fp rhoE wtsE : ℕ) (pre : List ℕ) : ℕ → ClaimLay
+  | 0 => ⟨D.b84 fs fp, D.cw0 rhoE wtsE, rhoE + 4, wtsE, D.cs, 0, [], 0⟩
+  | k + 1 => ⟨D.b84 fs fp + 22 * (k + 1), D.outWs fs pre k, layBase fs pre k,
+      layBase fs pre k + (D.layer k).y + 44,
+      lanesOut ((D.layer k).locPt (firstOf k)) ((D.layer k).beta (firstOf k)).1,
+      layBase fs pre k + (D.layer k).y + 33, (D.layer k).locPt (firstOf k),
+      layBase fs pre k + (D.layer k).y + 69⟩
+
+/-- The address of the run of the opening loop's final state, from its frame pointer in `pre`. -/
+def tEnd (pre : List ℕ) : ℕ := olEnd fs cert D.nm 0 (pre.getD 13 0)
+
+/-- The opening's first record. -/
+def rec0 (curE : ℕ) (outs : List (List E × Main.Layout)) : List E :=
+  [ptr (tE4 outs), ptr (curE + D.lcur 12 + 8), D.P4.2.1, 1, D.e0]
+
+/-- **The buffers' words**: the opening's records (the first and the loop's demand), the claims'
+records, the equality table of the instance's first four coordinates. -/
+def own (curE rhoE wtsE : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
+    (dems : List Main.Layout) : List (List E) :=
+  [(D.rec0 curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny),
+    (D.claims fs rhoE wtsE fps).take 286, (vkEqTab (D.inst.take 4) 4).take 30]
+
+/-! ## The callees -/
+
+/-- **Layer `k`.** -/
+def layKid (fp curE rhoE wtsE tbE : ℕ) (st : E) (k : ℕ) : KidO where
+  f := layerName (firstOf k)
+  taken := true
+  args pre := [ptr (layerSp cert fp pre k), (D.cells k).1, (D.cells k).2, ptr (curE + D.lcur k),
+    gen ^ (D.layer k).y, gen ^ ((D.layer k).y / 8), gen ^ ((D.layer k).y % 8),
+    ptr (D.CL fs fp rhoE wtsE pre k).bclaim, ptr (D.b84 fs fp + 22 * (k + 1)),
+    keccakIota D.τ k (D.layer k).c, ptr tbE, st]
+  Lin pre _ _ := layerLin (D.layer k) (firstOf k) (D.CL fs fp rhoE wtsE pre.dropLast k)
+    (layerSp cert fp pre.dropLast k) (curE + D.lcur k) (D.b84 fs fp + 22 * (k + 1)) tbE
+    (lastFp pre + fs (layerName (firstOf k)))
+  Out pre rets Lout Ldem := (rets = (D.layer k).rets (ptr (curE + D.lcur k))
+      (ptr (layRunAt cert (firstOf k) (lastFp pre))) ∧
+    ∃ rp : ℕ → E, Lout = layerBufs (D.layer k) (firstOf k) (ptr (curE + D.lcur k)) rp
+      (lastFp pre + fs (layerName (firstOf k))) ++
+      [(layRunAt cert (firstOf k) (lastFp pre), cellsList ((D.layer k).betaSt (firstOf k)))]) ∧
+    Ldem = []
+
+/-- **The plain rounds over the pack.** -/
+def kid4 (fp curE zvE tbE : ℕ) : KidO where
+  f := plainName 4
+  taken := true
+  args _ := [ptr (fp + cert fn_idx% «verify_keccak» (.n 650)), ptr (curE + D.lcur 12), D.v4, ptr zvE,
+    ptr tbE]
+  Lin _ _ _ := [(fp + cert fn_idx% «verify_keccak» (.n 650), cellsList D.S4),
+    (curE + D.lcur 12, D.ms4.flatMap fun m ↦ [m.1, m.2]), (zvE, D.P4.1)]
+  Out _ rets Lout Ldem := RunOut D.P4.2.2.state [] [ptr (curE + D.lcur 12) * gen ^ (2 * 4), D.P4.2.1]
+    rets Lout ∧ Ldem = []
+
+/-- **The opening's loop.** -/
+def kidL (fp curE rhoE zvE tbE : ℕ) : KidO where
+  f := fn_idx% «verify_keccak_loop0»
+  taken := true
+  args pre := [1, gen ^ D.rounds.length, ptr (vkB54 fs fp), ptr tbE, ptr (zvE + 4),
+    ptr (layBase fs pre 11), ptr (rhoE + 4)]
+  Lin pre outs _ := olLin D.S13 D.rounds D.P4.2.1 D.e0 D.lps D.pts (tE4 outs) (vkB54 fs fp)
+    (curE + D.lcur 12 + 8) (zvE + 4) (layBase fs pre.dropLast 11) (rhoE + 4)
+  Out pre := OlOut fs cert D.S13 D.rounds D.P4.2.1 D.e0 D.lps D.pts (vkB54 fs fp)
+    (curE + D.lcur 12 + 8) (lastFp pre)
+
+/-- **The plain rounds over the slot.** -/
+def kid6 (curE zvE tbE : ℕ) : KidO where
+  f := plainName 6
+  taken := true
+  args pre := [ptr (D.tEnd fs cert pre), ptr (curE + D.lcur 12 + 8 + 2 * D.nm), D.P13.2.1,
+    ptr (zvE + D.τ), ptr tbE]
+  Lin pre _ _ := [(D.tEnd fs cert pre.dropLast, cellsList D.S14),
+    (curE + D.lcur 12 + 8 + 2 * D.nm, D.ms6.flatMap fun m ↦ [m.1, m.2]), (zvE + D.τ, D.P6.1)]
+  Out _ rets Lout Ldem := RunOut D.P6.2.2.state []
+    [ptr (curE + D.lcur 12 + 8 + 2 * D.nm) * gen ^ (2 * 6), D.P6.2.1] rets Lout ∧ Ldem = []
+
+/-- **The fifteen callees**, in `vkCalls`' order. -/
+def kids (curE rhoE wtsE zvE tbE : ℕ) (st : E) (fp : ℕ) : List KidO :=
+  (List.range 12).map (D.layKid fs cert fp curE rhoE wtsE tbE st) ++
+    [D.kid4 cert fp curE zvE tbE, D.kidL fs cert fp curE rhoE zvE tbE, D.kid6 fs cert curE zvE tbE]
+
+/-- **Their bounds**, the layers' loops' frames at most `KP` and `KR` words. -/
+def Bs (KP KR : ℕ) : List ℕ :=
+  layerWords fs 1 D.ny KP KR :: List.replicate 11 (layerWords fs 0 D.ny KP KR) ++
+    [fs (plainName 4), (D.nm + 1) * fs fn_idx% «verify_keccak_loop0», fs (plainName 6)]
+
+/-! ## The frame runs, the results -/
+
+/-- The run returned: the slices' last permutation's. -/
+def Lret (fp : ℕ) : Main.Layout :=
+  [(fp + cert fn_idx% «verify_keccak» (.n (slP 715 15)), cellsList D.sF.perm)]
+
+/-- The runs kept: the segment's permutation's (the first layer's sponge) and `gamma`'s (the plain
+rounds' over the pack). -/
+def Lfr (fp : ℕ) : Main.Layout :=
+  [(fp + cert fn_idx% «verify_keccak» (.n 68), cellsList (D.layer 0).S),
+    (fp + cert fn_idx% «verify_keccak» (.n 650), cellsList D.S4)]
+
+/-- The returns: the run's address, the cursor past the words read. -/
+def rets (curE fp : ℕ) : List E :=
+  [ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 715 15))), ptr curE * gen ^ D.xs.length]
+
+/-! ## The oracle -/
+
+/-- The calls' returned values: `(value, call, position)`. -/
+def vkRetTab : List (ℕ × ℕ × ℕ) :=
+  (List.range vkCalls.length).flatMap fun k ↦
+    (List.range ((vkCalls.getD k default).2.2.2.length)).map fun j ↦
+      (((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx, k, j)
+
+/-- **The oracle**: the bits of `y`, the buffers' bases, the frame runs' addresses, the callees'
+returns. -/
+def w (fp : ℕ) (outs : List (List E × Main.Layout)) (i : ℕ) : E :=
+  if 15 ≤ i ∧ i < 20 then bitE (D.ny.testBit (i - 15))
+  else if i = 54 then ptr (vkB54 fs fp)
+  else if i = 84 then ptr (D.b84 fs fp)
+  else if i = 88 then ptr (D.b88 fs fp)
+  else if i = step0I then ptr (fp + cert fn_idx% «verify_keccak» (.n 68))
+  else if i = 668 then ptr (fp + cert fn_idx% «verify_keccak» (.n 650))
+  else if i = vkE + 6 then ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 715 15)))
+  else match vkRetTab.find? (fun r ↦ r.1 == i) with
+    | some r => ((outs.getD r.2.1 ([], [])).1).getD r.2.2 0
     | none => 0
-
-variable {D} {B curE : ℕ}
-
-theorem w_bits {j : ℕ} (hj : j < 5) : D.w B curE (22 + j) = Value.bitE ((D.τ - 3).testBit j) := by
-  simp only [w, Nat.le_add_right, true_and, show 22 + j < 27 by omega, ↓reduceIte,
-    Nat.add_sub_cancel_left]
-
-theorem w_o {j : ℕ} (hj : j < 7) : D.w B curE (919 + j) = (D.oRets curE).getD j 0 := by
-  interval_cases j <;> rfl
-
-theorem w_i {j : ℕ} (hj : j < 7) : D.w B curE (1198 + j) = (D.iRets curE).getD j 0 := by
-  interval_cases j <;> rfl
-
-theorem w_s {j : ℕ} (hj : j < 7) : D.w B curE (1328 + j) = (D.sRets curE).getD j 0 := by
-  interval_cases j <;> rfl
-
-theorem w_layer {s : ℕ} (hs : s < 12) {j : ℕ} (hj : j < 6) :
-    D.w B curE (stepE s - 6 + j) =
-      ((D.layer s).rets (firstOf s) (ptr (curE + D.lcur s))).getD j 0 := by
-  interval_cases s <;> interval_cases j <;> rfl
-
-theorem bufL_eq (h3 : 3 ≤ D.τ) (B : ℕ) (ls : ℕ → ℕ) :
-    bufL B D.sizes (D.own B ls) =
-      [(B, D.c0.point), (B + (D.τ - 3), D.rl), (B + D.o201, D.claims B ls),
-        (B + D.τ + 288, eqLevels (D.chis.take 4) 4), (B + D.o274, eqLevels D.rl 5),
-        (B + D.τ + 380, eqKernel D.seg), (B + D.τ + 382, eqLevels D.I.1 4)] := by
-  rw [bufL, bases_eq D B h3, own]
-  simp
-
-/-- **The buffers, each in memory.** -/
-theorem own_mem (h3 : 3 ≤ D.τ) {rd : Reader} {B : ℕ} {ls : ℕ → ℕ}
-    (hm : MemL rd (bufL B D.sizes (D.own B ls))) :
-    ReadsAt rd (ptr B) D.c0.point ∧ ReadsAt rd (ptr (B + (D.τ - 3))) D.rl ∧
-      ReadsAt rd (ptr (B + D.o201)) (D.claims B ls) ∧
-      ReadsAt rd (ptr (B + D.τ + 288)) (eqLevels (D.chis.take 4) 4) ∧
-      ReadsAt rd (ptr (B + D.o274)) (eqLevels D.rl 5) ∧
-      ReadsAt rd (ptr (B + D.τ + 380)) (eqKernel D.seg) ∧
-      ReadsAt rd (ptr (B + D.τ + 382)) (eqLevels D.I.1 4) := by
-  rw [bufL_eq h3] at hm
-  exact ⟨memL_entry hm (by simp), memL_entry hm (by simp), memL_entry hm (by simp),
-    memL_entry hm (by simp), memL_entry hm (by simp), memL_entry hm (by simp),
-    memL_entry hm (by simp)⟩
-
-end VkData
-
-end
-end LeanVM.Guest.B1.VerifySub
-
-namespace LeanVM.Guest.B1.VerifySub
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr Finset
-open LeanVM.Guest.B1.Main (MemL RegionL)
-
-@[expose] public noncomputable section
-
-namespace VkData
-
-variable (D : VkData)
-
-/-- `verify_keccak`'s arguments. -/
-def args (curE chiE olE zvE slE tbE stE : ℕ) : List E :=
-  D.f ++ [ptr curE, gen ^ D.τ, ptr chiE, ptr olE, ptr zvE, ptr slE, ptr tbE, ptr stE]
-
-/-- **The honest valuation.** -/
-def val (rd : Reader) (B curE chiE olE zvE slE tbE stE : ℕ) : Val :=
-  vkσ rd (D.w B curE) (D.args curE chiE olE zvE slE tbE stE)
-
-/-- The memory holds the buffers, the caller's words and the layers' buffers. -/
-structure Mem (rd : Reader) (B curE chiE olE zvE slE tbE : ℕ) (ls : ℕ → ℕ) : Prop where
-  own : MemL rd (bufL B D.sizes (D.own B ls))
-  lin : MemL rd (D.lin curE chiE olE zvE slE tbE)
-  lay : ∀ s < 12, MemL rd (layerBufs (D.layer s) (firstOf s) (ptr (curE + D.lcur s)) (ls s))
-
-variable {D}
-
-theorem op_getD (h : D.Ok) {i : ℕ} (hi : i < D.τ) : D.op.getD i 0 = D.chis.getD i 0 := by
-  rw [op_eq, List.getD_append _ _ _ _ (by rw [inst_length h]; exact hi),
-    inst_getD h hi]
-
-theorem c0_point_seg (h : D.Ok) : D.c0.point.getD (D.τ - 4) 0 = D.seg.getD 0 0 := by
-  have hl := inst_length h
-  simp only [c0, vkFirst]
-  rw [List.getD_append_right _ _ _ _ (by simp; omega)]
-  simp [hl]
-
-theorem c0_mu_eq (h : D.Ok) : D.c0.mu = eqKernel (D.chis.take 4) := by
-  have := h.1
-  simp only [c0, vkFirst, inst, List.take_take, show min 4 D.τ = 4 by omega]
-
-theorem claims_cw0 {B : ℕ} {ls : ℕ → ℕ} (h : D.Ok) {j : ℕ} (hj : j < 22) :
-    (D.claims B ls).getD j 0 = (D.cw0 B).getD j 0 := by
-  rw [claims, List.getD_append _ _ _ _ (by simp [cw0, c0_mu h]; omega)]
-
-theorem alloc_goodP {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {pre : List Stmt}
-    (hg : ∀ s ∈ pre, pinB s = false → GoodS rd S w σ s) :
-    ∀ x ∈ pre.filterMap Main.Stmt.allocSz, σ x.1 = w x.1.idx := by
-  intro x hx
-  obtain ⟨s, hs, hsx⟩ := List.mem_filterMap.mp hx
-  have h := hg s hs
-  cases s with
-  | atom a =>
-    cases a with
-    | hint hh =>
-      cases hh with
-      | alloc d n =>
-        simp only [Main.Stmt.allocSz, Option.some.injEq] at hsx
-        subst hsx
-        exact h rfl
-      | allocDyn d sz =>
-        simp only [Main.Stmt.allocSz, Option.some.injEq] at hsx
-        subst hsx
-        exact h rfl
-      | _ => simp [Main.Stmt.allocSz] at hsx
-    | _ => simp [Main.Stmt.allocSz] at hsx
-  | _ => simp [Main.Stmt.allocSz] at hsx
-
-theorem vk_ker2 : noStoreVia [.n (val% «verify_keccak» "cursor@1"), .n (val% «verify_keccak» "chi")] vkSt = true ∧
-    (vkFirstT ++ vkStepsT ++ vkOutT ++ vkInT ++ vkFinT).all (fun s ↦ !pinB s) = true :=
-  vk_stores.2.2.2
-
-variable {rd : Reader} {B curE chiE olE zvE slE tbE stE : ℕ} {ls : ℕ → ℕ}
-
-theorem args_length (h : D.Ok) : (D.args curE chiE olE zvE slE tbE stE).length = 13 := by
-  simp [args, h.2.2.2.2.1]
-
-/-- The facts every section starts from: the values by index, the equations, the arguments. -/
-theorem val_good (h : D.Ok) :
-    (∀ v, D.val rd B curE chiE olE zvE slE tbE stE v = D.val rd B curE chiE olE zvE slE tbE stE (.n v.idx)) ∧
-    (∀ s ∈ vkT, pinB s = false → GoodS rd vkSt (D.w B curE) (D.val rd B curE chiE olE zvE slE tbE stE) s) ∧
-    (∀ i < 13, D.val rd B curE chiE olE zvE slE tbE stE (.n i) = (D.args curE chiE olE zvE slE tbE stE).getD i 0) :=
-  ⟨fun v ↦ vkσ_idx v, fun _ hs hp ↦ vk_good (args_length h) hs hp,
-    fun _ hi ↦ vk_param (args_length h) hi⟩
-
-theorem val_tabs (h : D.Ok) : D.val rd B curE chiE olE zvE slE tbE stE (.n (val% «verify_keccak» "tabs")) = ptr tbE := by
-  rw [(val_good h).2.2 11 (by norm_num), args,
-    List.getD_append_right _ _ _ _ (by rw [h.2.2.2.2.1]; norm_num), h.2.2.2.2.1]
-  rfl
-
-theorem val_stream (h : D.Ok) : D.val rd B curE chiE olE zvE slE tbE stE (.n (val% «verify_keccak» "stream")) = ptr stE := by
-  rw [(val_good h).2.2 12 (by norm_num), args,
-    List.getD_append_right _ _ _ _ (by rw [h.2.2.2.2.1]; norm_num), h.2.2.2.2.1]
-  rfl
-
-/-- Every statement after the head satisfies its equations. -/
-theorem val_good' (h : D.Ok) {s : Stmt}
-    (hs : s ∈ vkFirstT ++ vkStepsT ++ vkOutT ++ vkInT ++ vkFinT) :
-    GoodS rd vkSt (D.w B curE) (D.val rd B curE chiE olE zvE slE tbE stE) s :=
-  (val_good h).2.1 s (by
-    rw [vkT]; simp only [List.append_assoc, List.mem_append] at hs ⊢; exact Or.inr hs)
-    (by have := List.all_eq_true.mp vk_ker2.2 s hs; simpa using this)
-
-theorem val_alloc (h : D.Ok) :
-    ∀ x ∈ vkAllocs, D.val rd B curE chiE olE zvE slE tbE stE x.1 = D.w B curE x.1.idx := by
-  have := alloc_goodP (pre := vkPre) (fun s hs hp ↦ (val_good (rd := rd) (B := B) (curE := curE)
-    (chiE := chiE) (olE := olE) (zvE := zvE) (slE := slE) (tbE := tbE) (stE := stE) h).2.1 s
-    (by rw [vkT_pre]; exact List.mem_append_left _ hs) hp)
-  rwa [vkPre_kernel.2.2.1] at this
 
 end VkData
 

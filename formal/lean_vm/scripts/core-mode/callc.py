@@ -31,24 +31,37 @@ def kinds(body, acc):
 
 
 def top_ok(s):
-    """A top-level statement `CoreMode.topOk` takes: a branch or `match` with no `ret` and no dispatch in it."""
+    """A top-level statement `CoreMode.topOk` takes: a branch with no `ret` in it, or a `match` with no `ret` and no
+    dispatch in it."""
     if s[0] not in ('ite', 'match'):
         return True
     acc = collections.Counter()
     for blk in (s[2], s[3]) if s[0] == 'ite' else s[2]:
         kinds(blk, acc)
-    return not acc['ret'] and not acc['dispatch']
+    return not acc['ret'] and (s[0] == 'ite' or not acc['dispatch'])
+
+
+def nest_sel(params, s):
+    """`CoreMode.nestSel` but for the selectors' cells: each dispatch nested in the branch `s` on a parameter."""
+    return s[0] != 'ite' or all(x[1] in params for b in (s[2], s[3]) for x in I.stmts(b) if x[0] == 'dispatch')
+
+
+def shape_ok(k):
+    """Body of atoms, branches, `match`es, calls and conditional calls and one final `ret`, the branches with no `ret`
+    in them, the dispatches nested in them on parameters, the `match`es with no `ret` or dispatch in them, not a loop
+    helper."""
+    params, body = CORE[k]
+    acc = kinds(body, collections.Counter())
+    return set(acc) <= {'a', 'ret', 'call', 'callIf', 'dispatch', 'ite', 'match'} and acc['ret'] == 1 and \
+        body[-1][0] == 'ret' and all(top_ok(s) and nest_sel(params, s) for s in body) and k not in I.IS_LOOP
 
 
 def candidates():
-    """Bodies of atoms, branches, `match`es, calls and conditional calls (at least one) and one final `ret`, the
-    branches with no `ret` or dispatch in them, not loop helpers."""
+    """The bodies `shape_ok` takes with a call (a call, a conditional call or a dispatch)."""
     out = []
     for k, (params, body) in sorted(CORE.items()):
         acc = kinds(body, collections.Counter())
-        if set(acc) <= {'a', 'ret', 'call', 'callIf', 'dispatch', 'ite', 'match'} and \
-                (acc['call'] or acc['callIf'] or acc['dispatch']) and acc['ret'] == 1 and \
-                body[-1][0] == 'ret' and all(top_ok(s) for s in body) and k not in I.IS_LOOP:
+        if (acc['call'] or acc['callIf'] or acc['dispatch']) and shape_ok(k):
             out.append(k)
     return out
 
@@ -870,24 +883,41 @@ def infer_one(k, S, allow=None, hcsig=None, sel=None):
         raise No('own signature dropped')
     sigOf = lambda g: sigs.get(I.callee(g), EM.C.EMPTY)
     sp = sel or split_of(k)
-    certs = []
-    for r in (range(sp[1]) if sp else [None]):
-        with I.at_arm(k, (sp[0], r) if sp else None), \
-                (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
-            G0 = own.clone()
-            I.SIGS[k] = G0
-            P = I.Pass(k, G0).run()
-            # (the inference may want more own preconditions than the signature states: the solver below, at `own`,
-            # decides)
-            H, Sv, pas = EM.solve(k, P, sigs, sigOf)
-            if (pas.fails or Sv.miss) and has_fa(body) and fa_past(k):
-                # with frame run cells past their runs, which the frame walk has written at the returns
-                # (`CoreMode.FAW`)
-                H, Sv, pas = EM.solve(k, P, sigs, sigOf, fa_past(k))
-            if pas.fails or Sv.miss:
-                raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
-                         str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
-        certs.append(H)
+
+    def arms(keep):
+        certs, fac_hit, far_hit = [], set(), set()
+        for r in (range(sp[1]) if sp else [None]):
+            with I.at_arm(k, (sp[0], r) if sp else None), \
+                    (EM.C.at_sel(sp[0], r) if sel else contextlib.nullcontext()):
+                G0 = own.clone()
+                I.SIGS[k] = G0
+                P = I.Pass(k, G0).run()
+                # (the inference may want more own preconditions than the signature states: the solver below, at
+                # `own`, decides)
+                H, Sv, pas = EM.solve(k, P, sigs, sigOf, keep=keep)
+                if (pas.fails or Sv.miss) and has_fa(body) and fa_past(k):
+                    # with frame run cells past their runs, which the frame walk has written at the returns
+                    # (`CoreMode.FAW`)
+                    H, Sv, pas = EM.solve(k, P, sigs, sigOf, fa_past(k), keep=keep)
+                if pas.fails or Sv.miss:
+                    raise No('unwitnessed: ' + ('arm %d: ' % r if sp else '') +
+                             str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
+            certs.append(H)
+            fac_hit |= Sv.fac_hit
+            far_hit |= Sv.far_hit
+        return certs, fac_hit, far_hit
+    # a witness with a residual `allow` rejects tried last
+    EM.RES_OK[0] = (lambda k_, r: allow(k_, [r])) if allow else None
+    try:
+        certs, fac_hit, far_hit = arms(None)
+        if sp and not sel:
+            # the arms share `HCert.fac` and `far`: those some arm's witnesses cite, every arm again
+            fac = [q for q in EM.fac_cands(CORE[k][1]) if q in fac_hit]
+            far = [q for q in EM.far_cands(CORE[k][1]) if q in far_hit]
+            if (len(fac), len(far)) != (len(certs[0].fac), len(certs[0].far)):
+                certs = arms((fac, far))[0]
+    finally:
+        EM.RES_OK[0] = None
     if sel:
         return dict(certs=certs, cs=hs)
     H = split_merge(k, certs, sp[0]) if sp else certs[0]
@@ -936,7 +966,7 @@ def arm_cert(H, r):
     out = _em().C.HCert(H.sig)
     out.reads, out.calls, out.rets, out.divs, out.hvs, out.eqs, out.dups = \
         A.reads, A.calls, A.rets, A.divs, A.hvs, A.eqs, A.dups
-    out.res, out.gargs, out.fas, out.ders = H.res, H.gargs, H.fas, H.ders
+    out.res, out.gargs, out.fas, out.ders, out.fac, out.far = H.res, H.gargs, H.fas, H.ders, H.fac, H.far
     return out
 
 
@@ -969,9 +999,9 @@ def split_merge(k, certs, x):
                 H.gargs.append(g)
             elif any(list(map(tuple, g2[2])) != list(map(tuple, g[2])) for g2 in same):
                 raise No('split: ghost words differ')
-        if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders:
+        if Hr.fas != certs[0].fas or Hr.ders != certs[0].ders or Hr.fac != certs[0].fac or Hr.far != certs[0].far:
             raise No('split: frame run cells or words at cells differ')
-    H.fas, H.ders = certs[0].fas, certs[0].ders
+    H.fas, H.ders, H.fac, H.far = certs[0].fas, certs[0].ders, certs[0].fac, certs[0].far
     H.sel, H.arms = x, arms
     # `CoreMode.readsArms`: each arm's reads name every read of the certificate its body loads
     for r, A in enumerate(arms):
@@ -1047,7 +1077,7 @@ def has_fa(body):
 def dsp_of(k, body):
     """`CFun.dsp`: each dispatch's callees by its call site's callee frame cell (`callsB`: every site of a dispatch's
     arguments and returns lists that dispatch's callees)."""
-    ds = [s for s in body if s[0] == 'dispatch']
+    ds = [s for s in I.stmts(body) if s[0] == 'dispatch']
     if not ds:
         return []
     import align
@@ -1075,6 +1105,7 @@ def results(verbose=False):
 
 
 def _results(verbose=False):
+    """Each candidate's result, or why not."""
     I.F.clear()
     I.F.update({'ptr', 'pfr'})
     S = route.sigs()
@@ -1285,7 +1316,7 @@ def windows(R, po, shared=frozenset()):
             fs = windows_of(k, R[k], po, epo, shared)
         return fs, log.getvalue()
     files = {}
-    for fs, log in pmap(one, sorted(k for k in R if k in heaploc.HEAPC)):
+    for fs, log in pmap(one, sorted(k for k in R if heaploc.in_heapc(k))):
         sys.stdout.write(log)
         files.update(fs)
     return files

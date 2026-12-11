@@ -53,6 +53,9 @@ jobs:
     name: leanSPHINCS proofs and ELF verifiers
     needs: proved-assembly
     uses: ./.github/workflows/sig-asm-proofs.yml
+    with:
+      hosted: true
+      cold: true
 
   elf-verifier-aarch64:
     name: ELF verifiers for AArch64 hosts
@@ -342,7 +345,7 @@ jobs:
             artifact: wheels-musllinux-aarch64
             container: python-alpine
     env:
-      SMOKE: import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(32); l.sphincs_verify(k.public_key, m, k.sign(m))
+      SMOKE: import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(36); l.sphincs_verify(k.public_key, m, k.sign(m))
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -360,7 +363,7 @@ jobs:
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: matrix.container == ''
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Sign, verify and aggregate through the installed wheel
         if: matrix.container == ''
         working-directory: ${{ runner.temp }}
@@ -501,7 +504,7 @@ jobs:
           name: check-linked-elf-bins
           path: ${{ env.CHECKERS }}
       - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the consumer holds and enters the proved code
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
@@ -534,7 +537,7 @@ jobs:
           name: check-linked-elf-bins-aarch64
           path: ${{ env.CHECKERS }}
       - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the consumer holds and enters the proved code
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
@@ -660,7 +663,7 @@ jobs:
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the consumer holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
@@ -797,7 +800,7 @@ jobs:
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the consumer holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
@@ -1089,7 +1092,7 @@ jobs:
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: runner.os == 'Linux' && matrix.platform.container == ''
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the packed addon holds and enters the proved code
         if: runner.os == 'Linux'
         env:
@@ -1105,7 +1108,7 @@ jobs:
               const lpq = require(process.argv[1])
               ;(async () => {
                 const key = await lpq.sphincsSecretKeyFromSeed(Buffer.alloc(32))
-                const message = Buffer.alloc(32)
+                const message = Buffer.alloc(36)
                 lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
               })().catch((error) => { console.error(error); process.exit(1) })' "$addon"
           fi
@@ -1212,7 +1215,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           if ! command -v clang >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
+            "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends clang
           fi
       - name: Build the native library
         run: sh bindings/java/scripts/build-native.sh ${{ matrix.platform.name }} native

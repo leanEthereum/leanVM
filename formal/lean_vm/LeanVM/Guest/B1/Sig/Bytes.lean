@@ -1,14 +1,14 @@
 /-
   LeanVM.Guest.B1.Sig.Bytes
 
-  The schemes' bit vectors as the guest's cells: a 128-bit value is the cell of its two
-  64-bit halves, its bytes are the cell's bytes, a hash's truncation is its first output cell, and
-  an address is the cell of its packed fields.
+  The guest's cells as 128-bit values and as bytes: a cell is its two 64-bit halves, and its bytes
+  are its limbs'.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.InterfaceP
+public import Statement.LeanXmss
+public import Statement.LeanSphincs
 public import LeanVM.Guest.KeccakBytes
 public import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Guest.Value.Tower
@@ -20,10 +20,9 @@ import Mathlib.Tactic.Ring
 /-!
 # Cells as the schemes' values
 
-The schemes hash byte strings `P || A || payload` of 16-byte fields (`HashSig.littleEndianBytes`,
-`Sphincs.bytesLE`), the guest hashes cells (`Value.Keccak.cellBytes`). A field `v : BitVec 128` is
-the cell `cellOf128 v`, and a cell `x` reads back as `cellVal x`, whose bytes are `x`'s
-(`bytesLE_cellVal`).
+The schemes hash byte strings `P || A || payload` (`HashSig.littleEndianBytes`), the guest hashes
+cells (`Value.Keccak.cellBytes`). A 128-bit value `v` is the cell `cellOf128 v`, and a cell
+`x` reads back as `cellVal x`, whose bytes are `x`'s (`bytesLE_cellVal`).
 
 Everything goes through `leBytes n k`, the `k` low little-endian bytes of `n`.
 -/
@@ -34,6 +33,18 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Verifier LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 
 @[expose] public section
+
+/-! ## Cells as 128-bit values -/
+
+/-- A cell's 128-bit value: limb `0` the low 64 bits, limb `1` the high. -/
+def cellVal (c : E) : BitVec 128 := (c.limb 1).toBitVec ++ (c.limb 0).toBitVec
+
+/-- The cell of a 128-bit value. -/
+def cellOf128 (v : BitVec 128) : E :=
+  E.ofLimbs (K.ofBitVec (v.extractLsb' 0 64)) (K.ofBitVec (v.extractLsb' 64 64))
+
+/-- The 256-bit value of two cells, the first low. -/
+def cellPairVal (lo hi : E) : BitVec 256 := cellVal hi ++ cellVal lo
 
 /-! ## Little-endian bytes of numbers -/
 
@@ -237,18 +248,7 @@ theorem keccakBits_toNat (I : List UInt8) :
   rw [Node.keccakBits, Node.digestBits, BitVec.toNat_ofNat, e, leNat_digestBytes,
     Nat.mod_eq_of_lt (by omega)]
 
-/-- **A hash's truncation is its first output cell.** -/
-theorem truncateHash_keccakBits (I : List UInt8) :
-    HashSig.truncateHash (Node.keccakBits I) = cellVal (digestHalves (keccak256 I)).1 := by
-  apply BitVec.eq_of_toNat_eq
-  have h : (HashSig.truncateHash (Node.keccakBits I)).toNat = (Node.keccakBits I).toNat % 2 ^ 128 := by
-    show ((Node.keccakBits I).toNat >>> 0) % 2 ^ 128 = _
-    rw [Nat.shiftRight_zero]
-  have h0 := cellNat_lt (digestHalves (keccak256 I)).1
-  rw [h, keccakBits_toNat, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h0]
-  exact (toNat_cellVal _).symm
-
-/-! ## Addresses -/
+/-! ## 128-bit cells -/
 
 /-- A cell's bytes from its 128-bit number. -/
 theorem cellNat_eOfNat128 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat128 n) = n := by
@@ -260,56 +260,6 @@ theorem cellNat_eOfNat128 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat128 n) = 
   rw [Nat.mod_eq_of_lt h2]
   have := Nat.mod_add_div n (2 ^ 64)
   omega
-
-/-- The number a leanXMSS address packs into (`address`, `lean_xmss/hash.rs`): `lo`, `hi`
-from bit 32, the type and step byte from bit 56; its high eight bytes are zero. -/
-def tweakNat (f : LeanXmss.TweakFields) : Nat :=
-  f.lo.toNat + 2 ^ 32 * f.hi.toNat + 2 ^ 56 * (f.step ++ f.tag).toNat
-
-/-- **An address's bytes are those of its packed number.** -/
-theorem addressBytes_eq (f : LeanXmss.TweakFields) :
-    LeanXmss.addressBytes f = leBytes (tweakNat f) 16 := by
-  have h1 := f.lo.isLt
-  have h2 := f.hi.isLt
-  have h3 := (f.step ++ f.tag).isLt
-  rw [LeanXmss.addressBytes, bytesLE_eq, bytesLE_eq, bytesLE_eq, bytesLE_eq]
-  simp only [BitVec.toNat_ofNat, BitVec.ofNat_eq_ofNat, Nat.zero_mod]
-  rw [show tweakNat f = f.lo.toNat + 256 ^ 4 * (f.hi.toNat + 256 ^ 3 * ((f.step ++ f.tag).toNat +
-      256 ^ 1 * 0)) by unfold tweakNat; ring,
-    show (16 : Nat) = 4 + (3 + (1 + 8)) from rfl,
-    leBytes_add_mul _ _ _ _ (by omega), leBytes_add_mul _ _ _ _ (by omega),
-    leBytes_add_mul _ _ _ _ (by omega)]
-  simp only [List.append_assoc]
-
-/-- The number an address's four fields pack into: `lo`, `hi` from bit 32, the type and step byte
-from bit 56. -/
-def addrNat (tag step hi lo : Nat) : Nat :=
-  lo % 2 ^ 32 + 2 ^ 32 * (hi % 2 ^ 24) + 2 ^ 56 * (tag % 32 + 32 * (step % 8))
-
-theorem addrNat_lt (tag step hi lo : Nat) : addrNat tag step hi lo < 2 ^ 64 := by
-  have := Nat.mod_lt lo (show 2 ^ 32 > 0 by norm_num)
-  have := Nat.mod_lt hi (show 2 ^ 24 > 0 by norm_num)
-  have := Nat.mod_lt tag (show 32 > 0 by norm_num)
-  have := Nat.mod_lt step (show 8 > 0 by norm_num)
-  unfold addrNat; omega
-
-/-- The type and step byte's number. -/
-theorem toNat_stepTag (tag step : Nat) :
-    (BitVec.ofNat 3 step ++ BitVec.ofNat 5 tag).toNat = tag % 32 + 32 * (step % 8) := by
-  rw [BitVec.toNat_append, BitVec.toNat_ofNat, BitVec.toNat_ofNat, Nat.shiftLeft_eq, mul_comm,
-    two_pow_mul_or (Nat.mod_lt _ (by norm_num))]
-  norm_num
-  ring
-
-theorem tweakNat_tweakFields (tag step hi lo : Nat) :
-    tweakNat (LeanXmss.tweakFields tag step hi lo) = addrNat tag step hi lo := by
-  simp only [tweakNat, LeanXmss.tweakFields, BitVec.toNat_ofNat, toNat_stepTag, addrNat]
-
-/-- **An address is the cell of its packed fields.** -/
-theorem fieldBytes_tweakFields (tag step hi lo : Nat) :
-    LeanXmss.addressBytes (LeanXmss.tweakFields tag step hi lo) =
-      cellBytes (eOfNat (addrNat tag step hi lo)) := by
-  rw [addressBytes_eq, tweakNat_tweakFields, cellBytes_eOfNat (addrNat_lt _ _ _ _)]
 
 end
 end LeanVM.Guest.B1.Sig

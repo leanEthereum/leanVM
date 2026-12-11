@@ -6,8 +6,8 @@ import LeanVMTests.Arithmetization.Statement
 
 * **The statements, by type**: a witness satisfying the constraint system has its sizes, stacks
   into a column satisfying `M3Honest` of the leanISA instance (`M3Holds`, and every padding row
-  holds its table's padding row, the `KECCAK` output lanes of a padding row being Keccak-f[1600]
-  of zero), and is read back off it.
+  is its table's padding row, the `KECCAK` output words of a padding row being those of
+  Keccak-f[1600] of zero), and is read back off it.
 * **The relation is inhabited.** The hand-built witness of the constraint statement's tests
   (`walk_satisfiedBy`) stacks into a column satisfying `M3Honest` of the leanISA instance.
 * **The round trip of the relations.** On admissible sizes, the witness read back off the stack of

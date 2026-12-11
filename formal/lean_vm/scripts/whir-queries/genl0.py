@@ -47,10 +47,10 @@ for k in range(4):
     # one declaration for the module's leaf runs: the kernel's cache then serves every body
     out.append('/-- The bodies are leaf runs: one decision, in which the kernel reads a value\'s number once. -/\n'
                'theorem l0Runs_%d :\n    (%s\n      true%s) = true := by\n  decide +kernel\n'
-               % (k, '\n      '.join('(runOkK %s (Fn.«%s».core).body %d [] &&' % (args, gen.key_of(n), np)
+               % (k, '\n      '.join('(runOkK %s (Fn.«%s».core).body %d [] [] &&' % (args, gen.key_of(n), np)
                                     for n, _, _, _, args, np in part), ')' * len(part)))
     for i, (n, tmpl, thm, run, args, np) in enumerate(part):
-        out.append('/-- `%s` is a leaf run. -/\ntheorem %s : runOk %s (%s) %d [] = true :=\n'
+        out.append('/-- `%s` is a leaf run. -/\ntheorem %s : runOk %s (%s) %d [] [] = true :=\n'
                    '  runOk_of_body %s (band_left %s)\n'
                    % (n, run, args, tmpl, np, thm, nest(i, 'l0Runs_%d' % k)))
     out.append('end\nend LeanVM.Guest.B1\n')

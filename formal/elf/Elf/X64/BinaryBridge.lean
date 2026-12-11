@@ -133,6 +133,11 @@ def X64ElfLayout.structuralOk (spec : X64ElfSpec) (lay : X64ElfLayout) : Bool :=
   flatSecsOk l secs 0 &&
   allDistinct ((progLabels prog).map labelKey)
 
+/-- The alignment of every function's entry: rustc's assembly aligns each function's section to it,
+and the ingestion (`RustcIngest.Arch.zeroAligns`) drops an alignment directive inside a function that
+pads zero bytes from there. -/
+abbrev functionAlign : Nat := 16
+
 /-- Check ELF bytes, segment permissions, decoded x86-64 instructions, `.rodata` bytes, and GOT slots. -/
 def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
     Except String Unit := do
@@ -151,6 +156,8 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
   let lookupGot := lay.lookupGot
   for (((name, prog), vaddr), expectedSzs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
     let totalSize := expectedSzs.foldl (· + ·) 0
+    if vaddr % functionAlign != 0 then
+      throw s!"code section `{name}` at {hexNat vaddr} is not {functionAlign}-byte aligned"
     if !elf.isExecNonWritable vaddr totalSize then
       throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) is not PF_X && !PF_W"
     if !elf.noRelasInRange vaddr totalSize then
