@@ -5,6 +5,9 @@ public import XmssSecurity.PackedBounds
 public import XmssSecurity.Correctness
 public import LeanXmss.PrunedCorrectness
 public import XmssSecurity.PrunedInterior
+public import XmssSecurity.PrunedFamily
+public import XmssSecurity.PrunedJointTargets
+public import XmssSecurity.PrunedSelectedBudget
 public import XmssSecurity.PrunedKeySchedule
 public import XmssSecurity.PrunedExteriorForgery
 public import XmssSecurity.PrunedWitness
@@ -45,7 +48,11 @@ and its 32 parents. For an out-of-range strong forgery,
 `LeanXmss.Pruned.pr_signed_badPath_le` bounds altered paths in the hash-oracle game.
 `LeanXmss.Pruned.rangeKeys_independent` gives the joint distribution of range key
 material derived from distinct fresh inputs in the two-hash model.
-The winning condition bounds the number of distinct signing leaves by the lifetime. -/
+`LeanXmss.Pruned.pr_noncanonical_accept_le` bounds acceptance outside the range or
+with any altered sibling or WOTS opening by `(q+36)/2^144` after adaptive range signing
+in the hash-oracle game with fixed key material.
+`LeanXmss.Pruned.familyScheme` uses one seed and one permutation for a fixed family of
+distinct ranges. The caller chooses a range for each signing request and for its submission. -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security

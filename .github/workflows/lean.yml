@@ -266,6 +266,9 @@ jobs:
             XmssSecurity.packed_direct_bound_103 XmssSecurity.packed_direct_bits_136 XmssSecurity.packed_direct_bound XmssSecurity.packed_direct_bits XmssSecurity.packed_setup_bound \
             LeanXmss.Pruned.verify_of_prunedSign LeanXmss.Pruned.exterior_bound LeanXmss.Pruned.exterior_forgery_bound \
             LeanXmss.Pruned.inside_byte_witness LeanXmss.Pruned.pr_signed_badPath_le LeanXmss.Pruned.range_forgery_le_rom \
+            LeanXmss.Pruned.RangeReference.accepted_or_match LeanXmss.Pruned.pr_verified_structural_le LeanXmss.Pruned.pr_family_site_match_le \
+            LeanXmss.Pruned.pr_noncanonical_accept_le LeanXmss.Pruned.pr_noncanonical_accept_le_of_structural_cost LeanXmss.Pruned.pr_derived_family_site_match_le \
+            LeanXmss.Pruned.familyGame_single LeanXmss.Pruned.familyWin_length_le LeanXmss.Pruned.family_full_direct_bits \
             LeanXmss.Pruned.rangeKeys_independent LeanXmss.Pruned.pr_two_parameters_equal LeanXmss.Pruned.pr_range_parameter_collision_le LeanXmss.Pruned.pr_range_shared_input_le \
             LeanXmss.Correctness.verify_of_sign LeanXmss.SigningFailure.pr_adaptive_sign_none_le \
             2>&1 | tee "$RUNNER_TEMP/axioms.txt"
