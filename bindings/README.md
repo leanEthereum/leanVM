@@ -58,6 +58,8 @@ Linux `x86_64` and `aarch64` bindings call the proved `leanSPHINCS` machine code
 
 Where this repository does the final link (`liblean_pq_native.so`, the Python wheels, the Node.js addons, the Java and .NET libraries), the release workflow checks each Linux artifact with the Lean checker before it publishes. The build scripts of `native`, `python` and `node` link every Linux shared library with `-Wl,--no-relax`, a wheel built from the sdist included. `LEAN_PQ_LINK_RELAX=allow` leaves the flag out, for a linker that rejects it, such as Zig's. One exception: the Java and .NET Linux `aarch64` library is linked by Zig, which can rewrite the `adrp` and `add` pairs, and its check accepts the rewritten form (`--allow-aarch64-adrp-relax`), which the proof does not cover.
 
+On Linux `x86_64`, the build script of `python`, and that of `node` for glibc targets, also link with `-Wl,-z,separate-code` and `-Wl,-e,0`. They give the library entry address 0 on a read-only page: the checker rejects a library whose entry address lies on an executable page, because such a file may run without a dynamic loader. `LEAN_PQ_LINK_RELAX=allow` does not leave these two flags out, so the linker must accept them. Zig's rejects `-z separate-code`.
+
 The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 22320 on `x86_64` and 22208 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
 
 Where your build does the final link, it must keep the instructions:
