@@ -6,12 +6,16 @@ compare the reassembled Lean rows with the same ranges, by digest or by the link
 README's table "Linked byte ranges" (`replay/README.md`) lists them. This script, which the gate runs, checks that:
 
 - the README's table lists exactly the ranges that `check-image.py` pins, with the same address, length, file
-  offset and digest, and the README states the digest of the case records that `check-image.py` pins;
+  offset and digest, where the stub's file offset is `check-image.py`'s `STUB_OFFSET` and that of every other range
+  is its address minus `0x400000`, and the README states the digest of the case records that `check-image.py` pins;
+- the Lean statements that take the stub's bytes from a file (`EntrySetup.lean`, `StubFileBinding.lean`) read them
+  at `STUB_OFFSET`, as many as the stub's length;
 - every range that a Lean replay compares (`LEAN_REPLAYED`) appears there with the address, length and digest that
   `check-image.py` pins, where a replay that holds the linked bytes counts with the SHA-256 of those bytes, and
   every digest literal of the Lean replays belongs to one of them.
 
-It then runs controls that each change one copy of one digest, address or byte in memory, and each must fail.
+It then runs controls that each change one copy of one digest, address, byte or file offset in memory, and each
+must fail.
 """
 import hashlib
 from pathlib import Path
@@ -28,6 +32,8 @@ SOURCES = {
     "README.md": "replay/README.md",
     "admission": "cli/AdmissionEncodingReplay.lean",
     "admission rows": "StackOffsetsX64/AdmissionImage.lean",
+    "entry setup": "StackOffsetsX64/EntrySetup.lean",
+    "stub binding": "StackOffsetsX64/StubFileBinding.lean",
     "body": "cli/BodyEncodingReplay.lean",
     "div": "cli/DivEncodingReplay.lean",
     "panic": "cli/PanicEncodingReplay.lean",
@@ -48,7 +54,8 @@ def byte_list(text):
 
 
 def pinned_ranges(source):
-    """The ranges that `check-image.py` pins, by name: address, length and digest, and the case records' digest."""
+    """The ranges that `check-image.py` pins, by name: address, length and digest, the case records' digest and the
+    stub's file offset."""
     namespace = {"__name__": "check_image"}
     exec(compile(source, "check-image.py", "exec"), namespace)
     ranges = {"stub": (namespace["STUB"][0], namespace["STUB"][1] - namespace["STUB"][0], namespace["STUB_SHA256"])}
@@ -56,7 +63,7 @@ def pinned_ranges(source):
         if name in ranges:
             raise ValueError(f"check-image.py pins {name} twice")
         ranges[name] = (start, size, digest)
-    return ranges, namespace["CASE_RECORDS_SHA256"]
+    return ranges, namespace["CASE_RECORDS_SHA256"], namespace["STUB_OFFSET"]
 
 
 def readme_ranges(source):
@@ -123,15 +130,16 @@ def lean_ranges(sources):
 def digest_failures(sources):
     """Every disagreement between the three copies, each as one message."""
     failures = []
-    pinned, case_records = pinned_ranges(sources["check-image.py"])
+    pinned, case_records, stub_offset = pinned_ranges(sources["check-image.py"])
     rows, section = readme_ranges(sources["README.md"])
-    expected_rows = sorted((start, start + size, start - 0x400000, size, digest)
-                           for start, size, digest in pinned.values())
+    expected_rows = sorted((start, start + size, stub_offset if name == "stub" else start - 0x400000, size, digest)
+                           for name, (start, size, digest) in pinned.items())
     for row in sorted(set(expected_rows) - set(rows)):
-        failures.append(f"README.md does not list the pinned range [{row[0]:#x}, {row[1]:#x}) with digest {row[4]}")
+        failures.append(f"README.md does not list the pinned range [{row[0]:#x}, {row[1]:#x}) at file offset"
+                        f" {row[2]:#x} with digest {row[4]}")
     for row in sorted(set(rows) - set(expected_rows)):
-        failures.append(f"README.md lists the range [{row[0]:#x}, {row[1]:#x}) with digest {row[4]}, which"
-                        " check-image.py does not pin")
+        failures.append(f"README.md lists the range [{row[0]:#x}, {row[1]:#x}) at file offset {row[2]:#x} with digest"
+                        f" {row[4]}, which check-image.py does not pin")
     if len(rows) != len(set(rows)):
         failures.append("README.md lists a linked range twice")
     if f"`{case_records}`" not in section:
@@ -146,6 +154,13 @@ def digest_failures(sources):
                             " check-image.py does not pin")
     for path, digest in unplaced:
         failures.append(f"{path} holds the digest {digest}, which check-digests.py does not place")
+    stub_size = pinned["stub"][1]
+    for key in ("entry setup", "stub binding"):
+        offsets = {int(offset, 16) for offset in re.findall(rf"\.drop ({HEX})\)\.take {stub_size}\b", sources[key])}
+        if offsets != {stub_offset}:
+            read = ", ".join(f"{offset:#x}" for offset in sorted(offsets)) or "none"
+            failures.append(f"{SOURCES[key]} reads the stub's {stub_size} bytes at file offsets {read}, while"
+                            f" check-image.py's STUB_OFFSET is {stub_offset:#x}")
     return failures
 
 
@@ -160,14 +175,16 @@ def check_controls(sources, pinned):
     changed_memset = ("f" if memset[0] != "f" else "e") + memset[1:]
     controls = (
         ("check-image.py", "the memset digest in check-image.py", memset, changed_memset,
-         f"README.md does not list the pinned range [0x400640, 0x40069e) with digest {changed_memset}"),
+         f"README.md does not list the pinned range [0x400640, 0x40069e) at file offset 0x640 with digest"
+         f" {changed_memset}"),
         ("README.md", "the memset digest in README.md", memset, changed_memset,
-         f"README.md lists the range [0x400640, 0x40069e) with digest {changed_memset}, which check-image.py does"
-         " not pin"),
+         f"README.md lists the range [0x400640, 0x40069e) at file offset 0x640 with digest {changed_memset}, which"
+         " check-image.py does not pin"),
         ("allocator", "the memset digest in AllocatorEncodingReplay.lean", memset, changed_memset,
          f"no Lean replay compares memset, [0x400640, 0x40069e), with digest {memset}"),
         ("README.md", "the memcpy row's address in README.md", "| `[0x4005e0, 0x400632)`", "| `[0x4005e1, 0x400633)`",
-         "README.md does not list the pinned range [0x4005e0, 0x400632) with digest " + pinned["memcpy"][2]),
+         "README.md does not list the pinned range [0x4005e0, 0x400632) at file offset 0x5e0 with digest "
+         + pinned["memcpy"][2]),
         ("div", "a byte of the divide at 0x40053e in DivEncodingReplay.lean", "(0x40053e, [0xf7, 0xf6])",
          "(0x40053e, [0xf7, 0xf1])",
          "no Lean replay compares allocator divl, [0x40053e, 0x400540), with digest " + pinned["allocator divl"][2]),
@@ -175,13 +192,20 @@ def check_controls(sources, pinned):
          "⟨0x400580, 0x400583,",
          "no Lean replay compares rust_begin_unwind ud2, [0x400580, 0x400582), with digest "
          + pinned["rust_begin_unwind ud2"][2]),
+        ("check-image.py", "the stub's file offset in check-image.py", "STUB_OFFSET = 0x2F0", "STUB_OFFSET = 0x2F1",
+         "README.md does not list the pinned range [0x4002f0, 0x40051b) at file offset 0x2f1 with digest "
+         + pinned["stub"][2],
+         f"{SOURCES['entry setup']} reads the stub's 555 bytes at file offsets 0x2f0, while check-image.py's"
+         " STUB_OFFSET is 0x2f1",
+         f"{SOURCES['stub binding']} reads the stub's 555 bytes at file offsets 0x2f0, while check-image.py's"
+         " STUB_OFFSET is 0x2f1"),
     )
-    for key, description, old, new, expected in controls:
+    for key, description, old, new, *expected in controls:
         changed = dict(sources, **{key: flip(sources[key], old, new)})
         failures = digest_failures(changed)
-        if expected not in failures:
+        if any(message not in failures for message in expected):
             raise RuntimeError(f"the digest check did not reject {description} as expected: {failures}")
-        print(f"Rejected {description}: {expected}")
+        print(f"Rejected {description}: {'; '.join(expected)}")
 
 
 def main():
@@ -189,7 +213,7 @@ def main():
     failures = digest_failures(sources)
     if failures:
         sys.exit("error: " + "\nerror: ".join(failures))
-    pinned, _ = pinned_ranges(sources["check-image.py"])
+    pinned, _, _ = pinned_ranges(sources["check-image.py"])
     print(f"check-image.py, the README's linked-range table and the Lean replays agree on the {len(pinned)} pinned"
           f" ranges; {len(pinned) - len(NOT_REPLAYED)} of them are compared by a Lean replay.")
     check_controls(sources, pinned)
