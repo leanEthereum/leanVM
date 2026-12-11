@@ -250,6 +250,25 @@ theorem hypotheses_hold_together :
     rw [tree_count] at h1 h2
     exact ⟨h1, treeBytes, h2, tree_ok⟩
 
+/-- **The loader's memory is the witness's code on the nine functions.** At every address of each
+function, the memory of the loaded file (`loadMem file`) holds the byte that the code memory `code`
+of `SphincsAsm.Witness.BytesArm` holds, which is the byte the kernel matched. -/
+theorem loadMem_eq_code :
+    ∀ p ∈ [(verifyAddr, verifyBytes), (memcpyAddr, BytesArm.memcpyBytes), (memsetAddr, BytesArm.memsetBytes), (keccakFAddr, keccakFBytes), (updateAddr, updateBytes), (finalizeAddr, finalizeBytes), (hashAddr, hashBytes), (wotsAddr, wotsBytes), (treeAddr, treeBytes)],
+      ∀ i, i < p.2.size → loadMem file (p.1 + i) = code (p.1 + i) := by
+  intro p hp i hi
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact (holds_of_slice file_static.2 verify_file i hi).trans (verify_holds i hi).symm
+  · exact (holds_of_slice file_static.2 memcpy_file i hi).trans (memcpy_holds i hi).symm
+  · exact (holds_of_slice file_static.2 memset_file i hi).trans (memset_holds i hi).symm
+  · exact (holds_of_slice file_static.2 keccakF_file i hi).trans (keccakF_holds i hi).symm
+  · exact (holds_of_slice file_static.2 update_file i hi).trans (update_holds i hi).symm
+  · exact (holds_of_slice file_static.2 finalize_file i hi).trans (finalize_holds i hi).symm
+  · exact (holds_of_slice file_static.2 hash_file i hi).trans (hash_holds i hi).symm
+  · exact (holds_of_slice file_static.2 wots_file i hi).trans (wots_holds i hi).symm
+  · exact (holds_of_slice file_static.2 tree_file i hi).trans (tree_holds i hi).symm
+
 /-- **The contract of `sphincs_verify` on the loaded file**: every run of the byte machine over the
 memory of the loaded file, from the entry of `sphincs_verify`, returns the verdict of
 `Sphincs.verifyWithKeccak`. -/
@@ -268,3 +287,7 @@ end
 /-- info: 'SphincsAsm.Witness.FileArm.verifyConfinedBytesOn' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms SphincsAsm.Witness.FileArm.verifyConfinedBytesOn
+
+/-- info: 'SphincsAsm.Witness.FileArm.loadMem_eq_code' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms SphincsAsm.Witness.FileArm.loadMem_eq_code

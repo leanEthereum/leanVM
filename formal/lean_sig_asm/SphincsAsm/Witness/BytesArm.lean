@@ -65,32 +65,32 @@ private theorem holds_tail {v v' : Nat} {b b' : ByteArray} {r : List (Nat × Byt
 def code : CodeMem :=
   segMem [(verifyAddr, verifyBytes), (memcpyAddr, memcpyBytes), (memsetAddr, memsetBytes), (keccakFAddr, keccakFBytes), (updateAddr, updateBytes), (finalizeAddr, finalizeBytes), (hashAddr, hashBytes), (wotsAddr, wotsBytes), (treeAddr, treeBytes)]
 
-private theorem verify_holds : Holds code verifyAddr verifyBytes :=
+theorem verify_holds : Holds code verifyAddr verifyBytes :=
   holds_head _ _ _
 
-private theorem memcpy_holds : Holds code memcpyAddr memcpyBytes :=
+theorem memcpy_holds : Holds code memcpyAddr memcpyBytes :=
   holds_tail (holds_head _ _ _)
     (by rw [memcpy_size, verify_size]; decide)
 
-private theorem memset_holds : Holds code memsetAddr memsetBytes :=
+theorem memset_holds : Holds code memsetAddr memsetBytes :=
   holds_tail (holds_tail (holds_head _ _ _)
     (by rw [memset_size, memcpy_size]; decide))
     (by rw [memset_size, verify_size]; decide)
 
-private theorem keccakF_holds : Holds code keccakFAddr keccakFBytes :=
+theorem keccakF_holds : Holds code keccakFAddr keccakFBytes :=
   holds_tail (holds_tail (holds_tail (holds_head _ _ _)
     (by rw [keccakF_size, memset_size]; decide))
     (by rw [keccakF_size, memcpy_size]; decide))
     (by rw [keccakF_size, verify_size]; decide)
 
-private theorem update_holds : Holds code updateAddr updateBytes :=
+theorem update_holds : Holds code updateAddr updateBytes :=
   holds_tail (holds_tail (holds_tail (holds_tail (holds_head _ _ _)
     (by rw [update_size, keccakF_size]; decide))
     (by rw [update_size, memset_size]; decide))
     (by rw [update_size, memcpy_size]; decide))
     (by rw [update_size, verify_size]; decide)
 
-private theorem finalize_holds : Holds code finalizeAddr finalizeBytes :=
+theorem finalize_holds : Holds code finalizeAddr finalizeBytes :=
   holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_head _ _ _)
     (by rw [finalize_size, update_size]; decide))
     (by rw [finalize_size, keccakF_size]; decide))
@@ -98,7 +98,7 @@ private theorem finalize_holds : Holds code finalizeAddr finalizeBytes :=
     (by rw [finalize_size, memcpy_size]; decide))
     (by rw [finalize_size, verify_size]; decide)
 
-private theorem hash_holds : Holds code hashAddr hashBytes :=
+theorem hash_holds : Holds code hashAddr hashBytes :=
   holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_head _ _ _)
     (by rw [hash_size, finalize_size]; decide))
     (by rw [hash_size, update_size]; decide))
@@ -107,7 +107,7 @@ private theorem hash_holds : Holds code hashAddr hashBytes :=
     (by rw [hash_size, memcpy_size]; decide))
     (by rw [hash_size, verify_size]; decide)
 
-private theorem wots_holds : Holds code wotsAddr wotsBytes :=
+theorem wots_holds : Holds code wotsAddr wotsBytes :=
   holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_head _ _ _)
     (by rw [wots_size, hash_size]; decide))
     (by rw [wots_size, finalize_size]; decide))
@@ -117,7 +117,7 @@ private theorem wots_holds : Holds code wotsAddr wotsBytes :=
     (by rw [wots_size, memcpy_size]; decide))
     (by rw [wots_size, verify_size]; decide)
 
-private theorem tree_holds : Holds code treeAddr treeBytes :=
+theorem tree_holds : Holds code treeAddr treeBytes :=
   holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_tail (holds_head _ _ _)
     (by rw [tree_size, wots_size]; decide))
     (by rw [tree_size, hash_size]; decide))
