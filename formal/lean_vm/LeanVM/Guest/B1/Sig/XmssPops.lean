@@ -12,12 +12,15 @@ import Mathlib.Data.List.GetD
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Ring
+public import LeanVM.Guest.GuestConst
+-- Private: `guest_const%` inserts literals, so importers need not see the guest's source.
+import LeanVM.Guest.Data.Consts
 
 /-!
 # `verify_lean_xmss`'s pushes, honestly
 
 The honest words of each run a hint fills are the entry the signature's hints push
-(`Prover.xmssHints`): the claim's cells (`xh_claimHint`), the index's shifts and windows
+(`Prover.xmssHints`): the claim's hint (`xh_claimHint`), the index's shifts and windows
 (`xh_indexHint`, `xh_windowsHint`), the Q cells (`xh_qHint`), the grid and its edges
 (`xh_gridHint`, `xh_edgesHint`), the siblings (`xh_sibsHint`), the randomizer (`xh_randHint`), the
 digit groups (`xh_digitsHint`), and a walked chain's start (`xh_chainHint`).
@@ -80,8 +83,9 @@ variable {rd : Reader} {bb p : E} {pk : LeanXmss.PublicKeyFields} {m : HashSig.M
   {sig : LeanXmss.SignatureFields}
 
 theorem xh_claimHint :
-    (List.range 8).map (fun i => xHonest rd bb p pk m sig (.c i)) = Node.LeanXmssClaim.cells (pk.toPublicKey, m) :=
-  map_getD_range _ 0 rfl
+    (List.range (guest_const% LX_CLAIM_HINT)).map (fun i => xHonest rd bb p pk m sig (.c i)) =
+      Prover.lxClaimHint (Node.LeanXmssClaim.cells (pk.toPublicKey, m)) :=
+  map_getD_range _ 0 (by simp [Prover.lxClaimHint, Prover.claimHint])
 
 theorem xh_indexHint :
     (List.range 4).map (fun w => xHonest rd bb p pk m sig (.his w)) =
@@ -186,7 +190,7 @@ noncomputable def chainHints : List Pop :=
     ("wots_chain", Prover.valueCells (sig.chainValues i))
 
 /-- The hints' first nine entries. -/
-noncomputable def hClaim : Pop := ("lx_claim", Node.LeanXmssClaim.cells (pk.toPublicKey, m))
+noncomputable def hClaim : Pop := ("lx_claim", Prover.lxClaimHint (Node.LeanXmssClaim.cells (pk.toPublicKey, m)))
 noncomputable def hIndex : Pop := ("lx_index", ((List.range (LeanXmss.logLifetime / Prover.lxWindow)).map fun v ↦
   sig.leafIndex.val / 2 ^ (Prover.lxWindow * v)).map fun x ↦ ofK (K.ofBits x))
 noncomputable def hWindows : Pop := ("lx_windows", ((List.range (LeanXmss.logLifetime / Prover.lxWindow)).map fun v ↦
@@ -206,7 +210,7 @@ theorem xmssHints_eq : Prover.xmssHints pk m sig =
     [hClaim pk m, hIndex sig, hWindows sig, hQ sig, hStream pk m sig, hEdges pk m sig, hSibs sig, hRand sig,
       hDigits pk m sig] ++ chainHints pk m sig := rfl
 
-/-- **A leanXMSS signature's hints as the guest pops them**: the claim's cells, the index, the
+/-- **A leanXMSS signature's hints as the guest pops them**: the claim's hint, the index, the
 windows, the grid and its edges, the randomizer, the digit groups, each group's walked chains'
 starts, the siblings, the Q cells. -/
 noncomputable def xmssPops : List Pop :=

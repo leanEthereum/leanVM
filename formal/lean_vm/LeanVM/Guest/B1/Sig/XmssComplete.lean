@@ -27,7 +27,8 @@ import LeanVM.Guest.Value.Bits
 On a memory holding its first `256` words, `main`'s byte table and, at the claim's pointer, the
 claim of a key and a message, a signature that verifies makes `xmssRef` hold at the honest words
 (`xmssRef_honest`): the rows' prefixes are the key's parameter and the scheme's addresses
-(`xTt_pre`, `xTc_pre`, `xTpk_pre` at the honest claim cells, `xh_claimHint`), the root the path
+(`xTt_pre`, `xTc_pre`, `xTpk_pre` at the honest claim cells, `xh_cs`), `canonical_claim`'s rows
+(`xh_canon`), the root the path
 writes is the claim's (`xCells_root`), the grid holds the chains' ends (`xh_gridValue`), the claim's
 sponge and the digest's row hold (`xh_claimSponge`, `xh_digest`).
 
@@ -51,7 +52,7 @@ variable {rd : Reader} {bb p : E} {pk : LeanXmss.PublicKeyFields} {m : HashSig.M
 
 /-- The honest claim cells are the claim's. -/
 theorem xh_xCs : xCs (xHonest rd bb p pk m sig) = Node.LeanXmssClaim.cells (pk.toPublicKey, m) :=
-  xh_claimHint
+  xh_cs
 
 /-- **`verify_lean_xmss`'s commands hold at the honest words** of a verifying signature. -/
 theorem xmssRef_honest (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true) (hb : ByteBits rd bb)
@@ -85,7 +86,8 @@ theorem xmssRef_honest (hm : ∀ i < 256, (rd (addressOfIndex i)).isSome = true)
   have hpro : Cmd.SatList rd (xHonest rd bb p pk m sig) xPrologue := by
     rw [xPrologue, xClaim]
     simp only [Cmd.satList_append]
-    exact ⟨⟨⟨⟨⟨⟨(xh_claimLoads (bb := bb) (sig := sig) hc).1, hsp⟩, ⟨xh_edges_inK, trivial⟩⟩,
+    exact ⟨⟨⟨⟨⟨⟨⟨xh_canon.1, xh_canon.2⟩, (xh_claimLoads (bb := bb) (sig := sig) hc).1, hsp⟩,
+      ⟨xh_edges_inK, trivial⟩⟩,
       xh_randByte (p := p) (pk := pk) (m := m) (sig := sig) hm hb (j := 0) (by decide)⟩,
       xh_randByte (p := p) (pk := pk) (m := m) (sig := sig) hm hb (j := 1) (by decide)⟩, ⟨hdig, trivial⟩⟩, hranges⟩
   rw [xmssRef]
