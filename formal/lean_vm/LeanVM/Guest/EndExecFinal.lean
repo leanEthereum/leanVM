@@ -7,6 +7,8 @@
 module
 
 import LeanVM.Guest.EndExecHonest
+import LeanVM.Guest.EndExecPlaced
+import LeanVM.Guest.EndExecPlacedGuest
 import LeanVM.Guest.ProverGuest
 public import LeanVM.Guest.CoreMode.Fam.Res
 import LeanVM.Guest.EndExecCore
@@ -31,13 +33,11 @@ import LeanVM.Guest.EndExecYWit
 import LeanVM.Guest.CoreMode.Fam.RefRun
 import LeanVM.Guest.EndExecYAl
 import LeanVM.Guest.EndExecYKeep
-public import LeanVM.Guest.EndExecFree
 import LeanVM.Guest.EndExecJumpCells
 import LeanVM.Guest.Bridge.ProgAl
 import LeanVM.Guest.Bridge.WitSound
 import LeanVM.Guest.Bridge.FrameMap
 import LeanVM.Guest.Start
-import LeanVM.Guest.CoreMode.KeccakOut
 
 /-!
 ## The witness streams' track on the deployed alignment
@@ -167,14 +167,13 @@ end LeanVM.Guest.EndExec
 function's `CoreMode.coreCerts`, closed by `assemble` from `CoreMode.coreFacts`: `assembled`, `CoreMode.mainOk_core`,
 with their residuals and termination facts), `main`'s exactness (`Budget.mainExactHyp`), the deployed alignment
 and its jumps (`Bridge.alignA`, `Bridge.progAl`, `Bridge.alignA_main`, `alLayout_alignA`, `jumpCells_at`), the
-`KECCAK` output runs (`outLt_all`, every guest `KECCAK` writing one, `keccakOutWritten`), the hinted values' track
-(`YFree`), the computed, witness and allocation hints (`hintComputed_alignA`,
+the computed, witness and allocation hints (`hintComputed_alignA`,
 `extraRef_alignA`, `hintWitness_alignA`, `witCells_alignA`, `pushShape`, `hintAlloc_alignA` on `allocGaps_guest`),
 the cells the hints use (`hintsUsed_alignA`), the hint
-tracks' invariant `YFin` (the witness streams' cursor `YCur`, the bump pointer `YAlloc` and the hinted values'
-machine `YFree`, kept, `keepY_alignA`, `keepY_allocA_guest`, `keepY_free`, and started, `initY_cur`, `initY_alloc`,
-`initY_free`, each given the others' premises by `KeepY.and`, `InitY.and`), and each frame an honest instance
-(`coreHonAll_X`).
+tracks' invariant `YFin` (the witness streams' cursor `YCur` and the bump pointer `YAlloc`, kept,
+`keepY_alignA`, `keepY_allocA_guest`, and started, `initY_cur`, `initY_alloc`, each given the other's
+premises by `KeepY.and`, `InitY.and`), each frame an honest instance (`coreHonAll_X`), and each
+placed write's fresh cells zero past its value on the reference (`placedZAll_of`, `placedZeroRef_X`).
 From it `honestAdvice_complete`, and `guestExecution_complete_holds` is `Statement/`'s
 `GuestExecutionComplete`, the statement's witness generation (`guestExecution`) being `guestRun honestAdvice`
 (`prover_guestExecution_eq`).
@@ -208,27 +207,9 @@ theorem KeepY.and {Y₁ Y₂ : Ref → St → Prop} (h₁ : KeepY Y₁) (h₂ : 
 theorem InitY.and {Y₁ Y₂ : Ref → St → Prop} (h₁ : InitY Y₁) (h₂ : InitY Y₂) :
     InitY fun r s ↦ Y₁ r s ∧ Y₂ r s := fun r hr C m hC hm ↦ ⟨h₁ r hr C m hC hm, h₂ r hr C m hC hm⟩
 
-/-- **The hinted values' track holds initially.** -/
-theorem initY_free : InitY YFree := fun _ _ C _ hC _ C' hC' ↦ by
-  obtain rfl : C' = C := Except.ok.inj (hC'.symm.trans hC)
-  exact FreeRef.init
-
-/-- **Each step keeps the hinted values' track.** -/
-theorem keepY_free : KeepY YFree := by
-  intro r hr C hC s op s1 s' hon hop e1 hm hmo e C' hC'
-  obtain rfl : C' = C := Except.ok.inj (hC'.symm.trans hC)
-  have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨-, -, -, -, -, hd⟩ :=
-    step_done hκ hC hm.fine (Mode.onRef_moves hm hon.2.2) (by rw [hm.pc]; exact hop) hmo e
-  exact FreeRef.step hC hon.2.2.fromInitial hop (hon.1.2.2 C hC) e1 e (hd.steps.trans hm.steps)
-
-/-- **Every guest `KECCAK` writes a cell of its output run** (`CoreMode.keccakOut_guest`, a kernel walk of the
-code). -/
-theorem keccakOutWritten : KeccakOutWritten := CoreMode.keccakOut_guest
-
-/-- **The hint tracks' invariant on the deployed alignment**: the witness streams' cursor, the
-bump pointer and the hinted values' machine. -/
-abbrev YFin (r : Ref) (s : St) : Prop := YCur alignA r s ∧ YAlloc alignA r s ∧ YFree r s
+/-- **The hint tracks' invariant on the deployed alignment**: the witness streams' cursor and the
+bump pointer. -/
+abbrev YFin (r : Ref) (s : St) : Prop := YCur alignA r s ∧ YAlloc alignA r s
 
 /-! ## The assembly -/
 
@@ -246,16 +227,17 @@ theorem execGaps :
     ExecGaps allCerts Fn.«main».modeCert Mode.guestE0 (XOf YFin) (fun _ ↦ ProAt) :=
   have h := assembled
   ExecGaps.ofR (A := alignA) h.1 CoreMode.mainOk_core Budget.mainExactHyp refRunExists
-    (hintAlloc_alignA sizesAt_guest allocReady_guest fun _ _ h ↦ h.2.1)
+    (hintAlloc_alignA sizesAt_guest allocReady_guest fun _ _ h ↦ h.2)
     (hintWitness_alignA (witCells_alignA witPtrRes_guest) pushShape fun _ _ h ↦ h.1)
     (hintComputed_alignA extraRef_alignA)
     h.2.2.1 h.2.2.2 Bridge.progAl Bridge.alignA_main alLayout_alignA jumpCells_at h.2.1
-    (outLt_all keccakOutWritten _) (fun _ _ h ↦ h.2.2)
     (hintsUsed_alignA sizesAt_guest allocReady_guest (witCells_alignA witPtrRes_guest) fun _ _ h ↦ h)
-    (KeepY.and (keepY_alignA fun _ _ h ↦ h) (KeepY.and keepY_allocA_guest keepY_free))
-    (InitY.and (initY_cur alignA) (InitY.and (initY_alloc alignA) initY_free))
+    (KeepY.and (keepY_alignA fun _ _ h ↦ h) keepY_allocA_guest)
+    (InitY.and (initY_cur alignA) (initY_alloc alignA))
     (coreHonAll_X h.1 h.2.1 Bridge.progAl Bridge.alignA_main
       jumpCells_at alLayout_alignA (fun _ _ h ↦ by rw [Bridge.alignA_of h]; rfl) anyLink_ok)
+    (placedZAll_of (placedZeroRef_X h.1 h.2.1 Bridge.progAl Bridge.alignA_main jumpCells_at alLayout_alignA
+      freshOk_guest))
 
 /-- **The executor runs the guest program to completion on the guest's advice.** -/
 theorem honestAdvice_complete : AdviceComplete honestAdvice :=

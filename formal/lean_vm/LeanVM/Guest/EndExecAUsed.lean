@@ -17,8 +17,6 @@ import LeanVM.Guest.Bridge.ProgAl
 import LeanVM.Guest.Bridge.JumpCells
 import LeanVM.Guest.Bridge.FrameMap
 import LeanVM.Guest.Mode.HintsCtx
-public import LeanVM.Guest.EndExecTok
-import LeanVM.Guest.Mode.KInvKeep
 import LeanVM.Prover.ExecuteSound
 
 /-!
@@ -32,7 +30,7 @@ frame's pc writes below `2^κ` (`usedOk_of`, then `hints_used`):
 * its runs from a buffer pointer are the reference's hint words there, below `2^κ`: a witness hint's
   (`witness_core`), a computed hint's (`heapComputed_alignA`);
 * an allocation's reservation ends within the tree (`hintAllocW_of`), its inputs written since its
-  run succeeded (`allocHintIn`), the cell it writes holding no token (`YTok`, `Mode.hintTok_of`).
+  run succeeded (`allocHintIn`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -100,7 +98,7 @@ theorem allocB_of_not {B : ℕ} {s : St} {h : Hint} (ha : isAllocHint h = false)
 
 /-- **The hints keep the cells used within the reference's `2^κ`**, on the deployed alignment. -/
 theorem hintsUsed_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) (hW : WitCells alignA)
-    {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YCur alignA r s ∧ YAlloc alignA r s ∧ YTok r s) : HintsUsed Y := by
+    {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YCur alignA r s ∧ YAlloc alignA r s) : HintsUsed Y := by
   intro r hr C hC s s1 hon e1 hm
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hu0 : s.mem.used ≤ 2 ^ r.κ := hon.1.2.1
@@ -122,7 +120,7 @@ theorem hintsUsed_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) (hW : Wi
     have hsz := (ctx_hints_size hC).trans (ctx_of_spec hC).1.symm
     rw [Array.getElem?_eq_none (by omega)]
     rfl
-  obtain ⟨done, e, st, htr, -, hch, -⟩ := (hY r s hon.1.2.2).2.1.2 (by omega) hon.2.2.1
+  obtain ⟨done, e, st, htr, -, hch, -⟩ := (hY r s hon.1.2.2).2.2 (by omega) hon.2.2.1
   have hE := htr.track.ents e List.mem_cons_self
   obtain ⟨rd, hHon, hHX⟩ := hr.honest
   obtain ⟨hI, j, bufs, kids, vs, hj, hIt, -⟩ := (htr.frames hr.name hHon hHX.covers) e List.mem_cons_self
@@ -175,16 +173,8 @@ theorem hintsUsed_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) (hW : Wi
     · exact heapB_of_alloc ha
   · cases ha : isAllocHint h
     · exact allocB_of_not ha
-    · -- the cell it writes holds no token
-      have htk : Mode.HintTok sx h := by
-        obtain ⟨τ, S, hT⟩ := hr.tok
-        obtain ⟨hT, -⟩ := hT C hC
-        obtain ⟨hL0, -⟩ := (hY r s hon.1.2.2).2.2 C hC τ S hT
-        have hL := Mode.KInvLive.hints_ref hT hon.2.2 (fun _ hx' ↦ List.mem_of_mem_take hx') hL0 hs0 hx hmw.2
-        refine Mode.hintTok_of hL (hT.hints sx hmw.2 ⟨s.steps, hon.2.2.lt, ?_⟩ h (by rw [hfx.pc]; exact hmem))
-        rw [hfx.pc, hfx.fp]; exact hon.2.2.fromInitial
-      exact (hintAllocW_of progAl advAl_alignA hS hR (fun r s h ↦ (hY r s h).2.1) r hr C hC s hon _ h _ hl sx hx hmw ha
-        (allocHintIn hfx.good ha h2') htk).2
+    · exact (hintAllocW_of progAl advAl_alignA hS hR (fun r s h ↦ (hY r s h).2) r hr C hC s hon _ h _ hl sx hx hmw ha
+        (allocHintIn hfx.good ha h2')).2
 
 end
 

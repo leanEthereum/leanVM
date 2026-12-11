@@ -62,7 +62,7 @@ structure MainSegs (fs : FnId → ℕ) (iv : Digest256) (s : NodeStatement) (w :
   r3 : SameStreams (if (hm fs 0 iv s w).nrs = 0 then [] else q.p3 rd)
     ((w.sphincsSignatures.zip (B1.Main.sPlan s w).directSlots).flatMap
       (fun (c, slot) ↦
-        ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1.fields c.1.2 c.2.fields))
+        ("sp_raw_index", [Hints.count slot]) :: Hints.sphincsHints c.1.1 c.1.2 c.2))
   da : w.daMatrix.isSome → SameStreams (q.pd rd) (daSeg w)
   kids : SameStreams (if (hm fs 0 iv s w).nc = 0 then [] else q.p5 rd)
     (childSeg bytecode iv s w)

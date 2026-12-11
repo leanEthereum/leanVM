@@ -39,40 +39,34 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec
 
 section Defs
 
-variable {κ : ℕ} (L : MemoryImage κ) (free : Registers K → Vector UInt8 18) (fp : K)
+variable {κ : ℕ} (L : MemoryImage κ) (fp : K)
 
 /-- What an instruction at pc `pc` checks when the run passes it: a `JUMP`'s cells are words of
-`K` (`Atom.jump`), any other instruction `Holds` with the hinted values `free`. -/
+`K` (`Atom.jump`), any other instruction `Holds`. -/
 def InsHolds (pc : ℕ) : OffsetInstruction → Prop
-  | .jump oc od of => (Exec.Atom.jump oc od of).Holds L free fp
-  | .xor a b c => Guest.Holds L free pc fp (.xor a b c)
-  | .mul a b c => Guest.Holds L free pc fp (.mul a b c)
-  | .set o k0 k1 => Guest.Holds L free pc fp (.set o k0 k1)
-  | .deref o1 o2 o3 m => Guest.Holds L free pc fp (.deref o1 o2 o3 m)
-  | .keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm flags =>
-    Guest.Holds L free pc fp (.keccak m0 m1 m2 m3 m4 m5 run b8 cap out imm flags)
+  | .jump oc od of => (Exec.Atom.jump oc od of).Holds L fp
+  | .xor a b c => Guest.Holds L pc fp (.xor a b c)
+  | .mul a b c => Guest.Holds L pc fp (.mul a b c)
+  | .set o k0 k1 => Guest.Holds L pc fp (.set o k0 k1)
+  | .deref o1 o2 o3 m => Guest.Holds L pc fp (.deref o1 o2 o3 m)
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
+    Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags)
 
 /-- What offset `w` of a function at `entry` with code `code` checks when the run passes it. -/
 def OffHolds (entry : ℕ) (code : List OffsetInstruction) (w : ℕ) : Prop :=
-  ∀ ins, code[w]? = some ins → InsHolds L free fp (entry + w) ins
-
-end Defs
-
-section Cells
-
-variable {κ : ℕ} (L : MemoryImage κ) (fp : K)
+  ∀ ins, code[w]? = some ins → InsHolds L fp (entry + w) ins
 
 /-- **A cell's known word**: `fp[o]` is the word `s` denotes (`Sym.val`). -/
 def CellIs (o : ℕ) (s : Sym) : Prop := L.read (fp * addressOfIndex o) = some (s.val fp)
 
-end Cells
+end Defs
 
 section Lemmas
 
-variable {κ : ℕ} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18} {fp : K}
+variable {κ : ℕ} {L : MemoryImage κ} {fp : K}
 
 theorem insHolds_of_nonJump {pc : ℕ} {ins : OffsetInstruction} (hj : ins.isJump = false)
-    (h : Guest.Holds L free pc fp ins) : InsHolds L free fp pc ins := by
+    (h : Guest.Holds L pc fp ins) : InsHolds L fp pc ins := by
   cases ins with
   | jump => simp [OffsetInstruction.isJump] at hj
   | _ => exact h
@@ -97,15 +91,15 @@ end Lemmas
 
 section Step
 
-variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {free : Registers K → Vector UInt8 18} {fp : K}
-  {entry : ℕ} {code : List OffsetInstruction}
+variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {fp : K} {entry : ℕ}
+  {code : List OffsetInstruction}
 
 /-- **A plain offset**: it holds, and the run goes on at the next one with a step fewer. -/
 theorem step_plain (hf : Fetches prog entry code) {w k : ℕ} {ins : OffsetInstruction}
     (hw : code[w]? = some ins) (hj : ins.isJump = false)
-    (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k', k = k' + 1 ∧ OffHolds L free fp entry code w ∧
-      SafeReached prog L free k' ⟨addressOfIndex (entry + w + 1), fp⟩ := by
+    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k', k = k' + 1 ∧ OffHolds L fp entry code w ∧
+      SafeReached prog L k' ⟨addressOfIndex (entry + w + 1), fp⟩ := by
   obtain ⟨hfe, hpc⟩ := hf w ins hw
   obtain ⟨k', rfl, hh, hs⟩ := h.fallThrough hfe hpc hj
   refine ⟨k', rfl, fun ins' hw' ↦ ?_, hs⟩
@@ -116,12 +110,11 @@ theorem step_plain (hf : Fetches prog entry code) {w k : ℕ} {ins : OffsetInstr
 `0`, at the registers it reads otherwise. -/
 theorem step_jump (hf : Fetches prog entry code) {w k oc od of : ℕ}
     (hw : code[w]? = some (.jump oc od of))
-    (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k' c d f, k = k' + 1 ∧ OffHolds L free fp entry code w ∧
+    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k' c d f, k = k' + 1 ∧ OffHolds L fp entry code w ∧
       L.read (fp * addressOfIndex oc) = some c ∧ L.read (fp * addressOfIndex od) = some d ∧
       L.read (fp * addressOfIndex of) = some f ∧ IsInK c ∧ IsInK d ∧ IsInK f ∧
-      SafeReached prog L free k'
-        (if c = 0 then ⟨addressOfIndex (entry + w + 1), fp⟩ else ⟨d.limb 0, f.limb 0⟩) := by
+      SafeReached prog L k' (if c = 0 then ⟨addressOfIndex (entry + w + 1), fp⟩ else ⟨d.limb 0, f.limb 0⟩) := by
   obtain ⟨hfe, hpc⟩ := hf w _ hw
   obtain ⟨k', r, rfl, ⟨c, d, f, hc, hd, hf', hcK, hdK, hfK, rfl⟩, hs⟩ := h.jump hfe hpc
   refine ⟨k', c, d, f, rfl, fun ins' hw' ↦ ?_, hc, hd, hf', hcK, hdK, hfK, hs⟩
@@ -131,9 +124,9 @@ theorem step_jump (hf : Fetches prog entry code) {w k oc od of : ℕ}
 /-- **A `JUMP` on a zero condition falls through.** -/
 theorem step_zero (hf : Fetches prog entry code) {w k oc od of : ℕ}
     (hw : code[w]? = some (.jump oc od of)) (h0 : L.read (fp * addressOfIndex oc) = some 0)
-    (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k', k = k' + 1 ∧ OffHolds L free fp entry code w ∧
-      SafeReached prog L free k' ⟨addressOfIndex (entry + w + 1), fp⟩ := by
+    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k', k = k' + 1 ∧ OffHolds L fp entry code w ∧
+      SafeReached prog L k' ⟨addressOfIndex (entry + w + 1), fp⟩ := by
   obtain ⟨k', c, d, f, rfl, hh, hc, -, -, -, -, -, hs⟩ := step_jump hf hw h
   obtain rfl : c = 0 := Option.some.inj (hc.symm.trans h0)
   exact ⟨k', rfl, hh, by simpa using hs⟩
@@ -141,10 +134,10 @@ theorem step_zero (hf : Fetches prog entry code) {w k oc od of : ℕ}
 /-- **A `JUMP` on a nonzero condition goes to the registers it reads.** -/
 theorem step_taken (hf : Fetches prog entry code) {w k oc od of : ℕ}
     (hw : code[w]? = some (.jump oc od of)) {c : E} (hc : L.read (fp * addressOfIndex oc) = some c)
-    (hc0 : c ≠ 0) (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k' d f, k = k' + 1 ∧ OffHolds L free fp entry code w ∧
+    (hc0 : c ≠ 0) (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k' d f, k = k' + 1 ∧ OffHolds L fp entry code w ∧
       L.read (fp * addressOfIndex od) = some d ∧ L.read (fp * addressOfIndex of) = some f ∧
-      IsInK d ∧ IsInK f ∧ SafeReached prog L free k' ⟨d.limb 0, f.limb 0⟩ := by
+      IsInK d ∧ IsInK f ∧ SafeReached prog L k' ⟨d.limb 0, f.limb 0⟩ := by
   obtain ⟨k', c', d, f, rfl, hh, hc', hd, hf', -, hdK, hfK, hs⟩ := step_jump hf hw h
   obtain rfl := Option.some.inj (hc'.symm.trans hc)
   exact ⟨k', d, f, rfl, hh, hd, hf', hdK, hfK, by simpa [hc0] using hs⟩
@@ -156,9 +149,8 @@ theorem step_kind (hf : Fetches prog entry code) {w k oc od of : ℕ}
     (hc0 : c ≠ 0) (x : Kind)
     (hx : ∀ d f, L.read (fp * addressOfIndex od) = some d → L.read (fp * addressOfIndex of) = some f →
       IsInK d → IsInK f → x.Regs L fp entry ⟨d.limb 0, f.limb 0⟩)
-    (h : SafeReached prog L free k ⟨addressOfIndex (entry + w), fp⟩) :
-    ∃ k' r, k = k' + 1 ∧ OffHolds L free fp entry code w ∧ x.Regs L fp entry r ∧
-      SafeReached prog L free k' r := by
+    (h : SafeReached prog L k ⟨addressOfIndex (entry + w), fp⟩) :
+    ∃ k' r, k = k' + 1 ∧ OffHolds L fp entry code w ∧ x.Regs L fp entry r ∧ SafeReached prog L k' r := by
   obtain ⟨k', d, f, rfl, hh, hd, hf', hdK, hfK, hs⟩ := step_taken hf hw hc hc0 h
   exact ⟨k', _, rfl, hh, hx d f hd hf' hdK hfK, hs⟩
 
@@ -188,8 +180,8 @@ theorem regs_call {od q e r : ℕ} (hd : CellIs L fp od (.gp e)) {d f : E}
 
 /-- **A call's return registers**: `DEREF fp[q]·g^0 ← pc` at pc `pc` and `DEREF fp[q]·g^1 ← fp`
 store `(g^(pc + 2), fp)` in the callee's frame, which returns there. -/
-theorem call_extra {pc pc' q h0 h1 : ℕ} (hpc : Guest.Holds L free pc fp (.deref q 0 h0 .pc))
-    (hfp : Guest.Holds L free pc' fp (.deref q 1 h1 .fp)) :
+theorem call_extra {pc pc' q h0 h1 : ℕ} (hpc : Guest.Holds L pc fp (.deref q 0 h0 .pc))
+    (hfp : Guest.Holds L pc' fp (.deref q 1 h1 .fp)) :
     ∃ p, L.read (fp * addressOfIndex q) = some p ∧ IsInK p ∧
       retRegs L (p.limb 0) = some ⟨addressOfIndex (pc + 2), fp⟩ := by
   obtain ⟨p, v3, hp, hpK, h3, hs⟩ := hpc

@@ -1,8 +1,7 @@
 /-
   LeanVM.Guest.EndExecXOp
 
-  An executor instruction along the reference: what it reads is written, and every cell it touches
-  is one the reference step reads.
+  An executor instruction along the reference touches only cells the reference step reads.
 -/
 
 module
@@ -19,11 +18,9 @@ import Mathlib.Tactic.NormNum
 /-!
 # An executor instruction along the reference
 
-`reads_of_runOp`: an instruction the executor completes found the cells it reads written (`Reads`:
-for a `MUL` solved backwards, its known operand nonzero, `ZNz`; for a `KECCAK`, the cells its flags read). `runOp_used`: on a state agreeing with
-the reference memory of a memory image of at most `2^28` words, an instruction the reference step
-executes from the state's registers touches only cells it reads, so it keeps the cells used within
-the image (`put_used`, `link_used`: what a write or a link adds to `used`).
+`runOp_used`: on a state agreeing with the reference memory of a memory image of at most `2^28`
+words, an instruction the reference step executes from the state's registers touches only cells it
+reads, so it keeps the cells used within the image (`put_used`, `link_used`: what a write or a link adds to `used`).
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -83,68 +80,6 @@ theorem foldl_ensure_used {B : ℕ} : ∀ (l : List ℕ) (m : Mem), m.used ≤ B
       have := hl c List.mem_cons_self
       simp only [Mem.ensure_used]; omega) fun x hx ↦ hl x (List.mem_cons_of_mem _ hx)
 
-/-! ## What an instruction reads -/
-
-/-- **An instruction the executor completes found its reads written.** -/
-theorem reads_of_runOp {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s') : Reads s op := by
-  cases op with
-  | xor a b c =>
-    simp only [runOp, bind_ok] at e
-    obtain ⟨ca, hca, cb, hcb, cc, hcc, va, hva, vb, hvb, -⟩ := e
-    obtain ⟨rfl, -⟩ := cellAt_ok hca
-    obtain ⟨rfl, -⟩ := cellAt_ok hcb
-    exact ⟨written_of_get (Mem.read_ok hva), written_of_get (Mem.read_ok hvb)⟩
-  | mul a b c =>
-    simp only [runOp, bind_ok] at e
-    obtain ⟨ca, hca, cb, hcb, cc, hcc, s1, hs1, -⟩ := e
-    obtain ⟨m, hm, -⟩ := St.withMem_ok hs1
-    obtain ⟨rfl, -⟩ := cellAt_ok hca
-    obtain ⟨rfl, -⟩ := cellAt_ok hcb
-    obtain ⟨rfl, -⟩ := cellAt_ok hcc
-    have hnz : ∀ o, s.mem.written (s.fp + o) = true → s.mem.peek (s.fp + o) ≠ 0 →
-        s.mem.written (s.fp + c) = true → ZNz s o c := fun o hw hne hwc ↦ by
-      obtain ⟨u, hu⟩ := Mem.get_of_written hw
-      exact ZNz.of_nzAt ⟨u, hu, by rw [Mem.peek_of_get hu] at hne; exact hne⟩ hwc
-    by_cases hwa : s.mem.written (s.fp + a) = true <;> by_cases hwb : s.mem.written (s.fp + b) = true
-    · exact Or.inl ⟨hwa, hwb⟩
-    · by_cases hwc : s.mem.written (s.fp + c) = true
-      · by_cases h0 : s.mem.peek (s.fp + a) = 0
-        · simp [hwa, hwb, hwc, h0, bind_ok] at hm
-        · exact Or.inr (Or.inl ⟨hwc, hwa, hnz _ hwa h0 hwc⟩)
-      · simp only [hwc, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_ok, pure_ok] at hm
-        obtain ⟨m1, rfl, va, hva, vb, hvb, -⟩ := hm
-        exact absurd (written_of_get (Mem.read_ok hvb)) hwb
-    · by_cases hwc : s.mem.written (s.fp + c) = true
-      · by_cases h0 : s.mem.peek (s.fp + b) = 0
-        · simp [hwa, hwb, hwc, h0, bind_ok] at hm
-        · exact Or.inr (Or.inr ⟨hwc, hwb, hnz _ hwb h0 hwc⟩)
-      · simp only [hwc, Bool.false_and, Bool.false_eq_true, ↓reduceIte, bind_ok, pure_ok] at hm
-        obtain ⟨m1, rfl, va, hva, -⟩ := hm
-        exact absurd (written_of_get (Mem.read_ok hva)) hwa
-    · simp only [hwa, hwb, bne_self_eq_false, Bool.and_false, Bool.false_eq_true, ↓reduceIte, bind_ok,
-        pure_ok] at hm
-      obtain ⟨m1, rfl, va, hva, -⟩ := hm
-      exact absurd (written_of_get (Mem.read_ok hva)) hwa
-  | set => trivial
-  | deref a o c mode =>
-    simp only [runOp, bind_ok] at e
-    obtain ⟨a1, ha1, p, hp, -⟩ := e
-    obtain ⟨rfl, -⟩ := cellAt_ok ha1
-    exact written_of_get (Mem.read_ok hp)
-  | jump c d f =>
-    simp only [runOp, bind_ok] at e
-    obtain ⟨ac, hac, ad, had, af, haf, vc', hvc', vc, -, vd', hvd', vd, -, vf', hvf', -⟩ := e
-    obtain ⟨rfl, -⟩ := cellAt_ok hac
-    obtain ⟨rfl, -⟩ := cellAt_ok had
-    obtain ⟨rfl, -⟩ := cellAt_ok haf
-    exact ⟨written_of_get (Mem.read_ok hvc'), written_of_get (Mem.read_ok hvd'),
-      written_of_get (Mem.read_ok hvf')⟩
-  | keccak ins out imm f =>
-    obtain ⟨cells, -, -, -, hget, -⟩ := keccak_ok e
-    simp only [Reads]
-    intro c hc
-    exact written_of_get (hget c hc)
-
 /-! ## The cells an instruction touches -/
 
 theorem foldlM_used {α : Type} {B : ℕ} (f : Mem → α → Except Fault Mem) (P : α → Prop)
@@ -169,9 +104,9 @@ theorem lt_of_read {κ : ℕ} (hκ : κ ≤ 28) {img : MemoryImage κ} {c : ℕ}
 /-- **An instruction touches only cells the reference step reads**: on a state agreeing with the
 reference memory, one the reference step executes keeps the cells used within its image. -/
 theorem runOp_used {C : Ctx} {s s' : St} {op : Op} {ins : LeanIsaInstruction} {κ : ℕ}
-    {img : MemoryImage κ} {free : Registers K → Vector UInt8 18} {r' : Registers K} (hκ : κ ≤ 28)
+    {img : MemoryImage κ} {r' : Registers K} (hκ : κ ≤ 28)
     (hs : Fine (refMem img) s) (hop : OpOf ins op) (e : runOp C s op = .ok s')
-    (hex : executeWith img.read free ⟨g ^ s.pc, g ^ s.fp⟩ ins = some r')
+    (hex : executeWith img.read ⟨g ^ s.pc, g ^ s.fp⟩ ins = some r')
     (hu : s.mem.used ≤ 2 ^ κ) : s'.mem.used ≤ 2 ^ κ := by
   have hr : ∀ c v, c < maxCells → img.read (g ^ c) = some v → c < 2 ^ κ := fun c v hc h ↦
     lt_of_read hκ (by unfold maxCells at hc; omega) h
@@ -313,79 +248,51 @@ theorem runOp_used {C : Ctx} {s s' : St} {op : Op} {ins : LeanIsaInstruction} {�
       show s3.mem.used ≤ _
       rw [LeanVM.Prover.Exec.St.logOr_mem h3, LeanVM.Prover.Exec.St.logOr_mem h2]
       exact hu1
-  | keccak kin out imm f =>
+  | keccak kin out f =>
     cases ins <;> simp only [OpOf] at hop
-    rename_i om orun ob8 ocap oout imm' f'
-    obtain ⟨rfl, rfl, hout, l, rfl, hl⟩ := hop
+    rename_i om otail ob8 ocap oout ox f'
+    obtain ⟨rfl, hout, l, rfl, hl⟩ := hop
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hex
     obtain ⟨cells', hcells, input', -, hw⟩ := hex
-    obtain ⟨cells, output, m1, hlt, -, -, -, -, hwlt, -, hm1, rfl⟩ := keccak_ok e
-    have hlen : l.length = 13 := by simpa using hl.length_eq.symm
+    obtain ⟨cells, output, m1, hlt, -, -, -, hwlt, -, hm1, rfl⟩ := keccak_ok e
+    have hlen : l.length = 17 := by simpa using hl.length_eq.symm
     -- the cells it reads, read by the reference
-    have hR : ∀ x ∈ kReads s.fp l.toArray f, x < 2 ^ κ := by
+    have hR : ∀ x ∈ kReads s.fp l.toArray, x < 2 ^ κ := by
       intro x hx
-      obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hx
-      have hu : f.unread c = false := by simpa using (List.mem_filter.mp hc).2
-      have h := (readCells_eq_some_iff _ _ _ _ _).mp hcells c
-      simp only [hu, Bool.false_eq_true, ↓reduceIte] at h
-      have hcl : c.val < l.length := by omega
-      have hkc : g ^ l[c.val] = keccakCellOffset om orun ob8 ocap c := by
-        simpa using (List.forall₂_iff_get.mp hl).2 c.val (by simp) hcl
+      have hxl := hlt x hx
+      obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
+      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hi
+      have hj' : j < l.length := by simpa using hj
+      have hkc : g ^ l[j] = keccakCellOffset om otail ob8 ocap ox ⟨j, by omega⟩ := by
+        simpa using (List.forall₂_iff_get.mp hl).2 j (by simp; omega) hj'
+      have h := readCells_some hcells ⟨j, by omega⟩
       rw [← hkc, ← pow_add] at h
-      have hk : kCell s.fp l.toArray c = s.fp + l[c.val] := by simp [kCell, hcl]
-      rw [hk]
-      exact hr _ _ (hk ▸ hlt c hu) h
+      exact hr _ _ hxl h
     -- the cells it writes, read by the reference
-    have hfoj : ∀ j : ℕ, g ^ s.fp * (g ^ j * oout) = g ^ (s.fp + (out + j)) :=
-      fun j ↦ by rw [← hout, ← pow_add, ← pow_add, Nat.add_comm j out]
-    have hfo0 : g ^ s.fp * oout = g ^ (s.fp + (out + 0)) := by rw [← hout, ← pow_add, Nat.add_zero]
-    have hfo1 : g ^ s.fp * (g * oout) = g ^ (s.fp + (out + 1)) := by rw [← hout, ← pow_succ', ← pow_add]
     have hWr : ∀ x ∈ kWrites s.mem s.fp out f output, x.1 < 2 ^ κ := by
       intro x hx
       have hxl := hwlt x.1 (List.mem_map_of_mem hx)
       unfold kWrites at hx
-      cases hst : f.st
-      · simp only [hst, Bool.false_eq_true, ↓reduceIte] at hx hw
-        rcases hsw : f.sw with _ | c
-        · simp only [hsw] at hx hw
-          rcases List.mem_append.mp hx with hx | hx
-          · cases hw0 : f.w0 <;> simp only [hw0, Bool.false_eq_true, ↓reduceIte, List.mem_singleton,
-              List.not_mem_nil] at hx
-            subst hx
-            have h : img.read (g ^ s.fp * oout) = some (firstOutputCell (keccakF1600 input')) := by
-              by_contra hn; simp [hw0, guard, hn] at hw
-            rw [hfo0] at h
-            exact hr _ _ (by simpa using hxl) (by simpa using h)
-          · cases hw1 : f.w1 <;> simp only [hw1, Bool.false_eq_true, ↓reduceIte, List.mem_singleton,
-              List.not_mem_nil] at hx
-            subst hx
-            have h : img.read (g ^ s.fp * (g * oout)) = some (secondOutputCell f.trunc (keccakF1600 input')) := by
-              by_contra hn
-              cases hw0 : f.w0 <;> simp [hw0, hw1, guard, hn] at hw
-            rw [hfo1] at h
-            exact hr _ _ hxl h
-        · simp only [hsw, Option.bind_eq_some_iff] at hx hw
-          obtain ⟨a, ha, b, hb, -⟩ := hw
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-          rcases hx with rfl | rfl
-          · rw [hfo0] at ha; exact hr _ _ (by simpa using hxl) (by simpa using ha)
-          · rw [hfo1] at hb; exact hr _ _ hxl hb
-      · simp only [hst, ↓reduceIte, List.mem_map] at hx hw
-        have hg : ∀ c : Fin 13, img.read (g ^ s.fp * (g ^ c.val * oout)) =
+      rcases hp : f.place with _ | c
+      · simp only [hp] at hx hw
+        have hg : ∀ c : Fin 13, c.val < f.written → img.read (g ^ s.fp * (g ^ c.val * oout)) =
             some (cellsOfState (keccakF1600 input') f.outOdd c) := by
           by_contra hn; simp [guard, hn] at hw
-        obtain ⟨c, -, rfl⟩ := hx
-        have h := hg c
-        rw [hfoj] at h
+        obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hx
+        have hk13 : k < 13 := lt_of_lt_of_le (List.mem_range.mp hk) (kWritten_le f)
+        have h := hg ⟨k, hk13⟩ (List.mem_range.mp hk)
+        rw [← hout, ← pow_add, ← pow_add, Nat.add_comm k out] at h
         exact hr _ _ hxl h
+      · simp only [hp, Option.bind_eq_some_iff] at hx hw
+        obtain ⟨a, ha, b, hb, -⟩ := hw
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+        rcases hx with rfl | rfl
+        · rw [← hout, ← pow_add] at ha; exact hr _ _ hxl ha
+        · rw [← hout, ← pow_succ', ← pow_add] at hb; exact hr _ _ hxl hb
     have hm1u : m1.used ≤ 2 ^ κ :=
       foldlM_used _ (fun x : ℕ × E ↦ x.1 < 2 ^ κ) (fun m x m' hx e hu ↦ by rw [put_used e]; omega) _ _ _
         hm1 hu hWr
-    refine foldl_ensure_used _ _ hm1u fun x hx ↦ ?_
-    rcases List.mem_append.mp hx with hx | hx
-    · exact hR x hx
-    · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-      exact hWr y hy
+    exact foldl_ensure_used _ _ hm1u hR
 
 end
 

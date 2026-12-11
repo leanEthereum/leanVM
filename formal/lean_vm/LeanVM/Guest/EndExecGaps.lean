@@ -23,12 +23,12 @@ open scoped ENNReal
 
 @[expose] public section
 
-/-- **Every node within the budget has a reference run** (`Ref.Ok`): its run on the honest memory valid with the
-honest hinted values (`refRunExists`, `CoreMode/Fam/Ref.lean`). -/
+/-- **Every node within the budget has a reference run** (`Ref.Ok`): its run on the honest memory valid, within the
+executor's `maxSteps` steps (`refRunExists`, `CoreMode/Fam/Ref.lean`). -/
 def RefRunExists : Prop :=
   ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w → ChildrenOk bytecode iv w →
     (Budget.deployedBudget (vsBoundAt Count.vsWordsOs vkBound)).size (work s w) ≤ 2 ^ 30 →
-      ∃ r : Ref, r.iv = iv ∧ r.s = s ∧ r.w = w ∧ r.Ok
+      ∃ r : Ref, r.iv = iv ∧ r.s = s ∧ r.w = w ∧ r.Ok ∧ r.n ≤ maxSteps
 
 /-- **What the executor's completeness on the guest rests on**, every field proved by `execGaps`
 (`EndExecFinal.lean`), for the certificates `Ks` (`main`'s `Km`, their program `E0`), the other tracks' invariant `X` and the
@@ -65,16 +65,16 @@ structure ExecGaps (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) (X Pro
   /-- Each certificate's residuals hold of the reference at the state's frame (the residuals by
   family: `ResFam`'s obligations from the honest-child hypotheses, `WalkKnown`, `LoadsIn` and
   `BufsOk`). -/
-  res : ∀ r, r.Ok → ResRef guestProgram r.img r.free r.n Ks (X r)
+  res : ∀ r, r.Ok → ResRef guestProgram r.img r.n Ks (X r)
   /-- Each function's termination facts at its entry, on the reference (from the loops' instances
   in the honest tree, through the frame-to-instance map in `X`). -/
   term : TermRef Ks X
-  /-- After the pc's hints, its stream-write cells written, a `DEREF`'s pointer and a taken `JUMP`'s frame are powers below `maxCells` on the
-  reference, and a `KECCAK` has its hinted value and its input and writes the reference's (`RefOk`, from the
-  reference step, as `ref_mul` reads a `MUL`). -/
+  /-- After the pc's hints, a `DEREF`'s pointer and a taken `JUMP`'s frame are powers below
+  `maxCells` on the reference, and a `KECCAK`'s input and writes are the reference's (`RefOk`, from
+  the reference step, as `ref_mul` reads a `MUL`). -/
   ref : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op, OnRun X r s →
     C.ops[s.pc]? = some op → ∀ s1, ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → SwW s1 op → RefOk (refMem r.img) s1 op
+      Moves (refMem r.img) s s1 → RefOk (refMem r.img) s1 op
   /-- Each step, its hints and its instruction, the instruction moded, keeps `X` (the tree track
   along the reference run, `RefTrace`, and the allocation track). -/
   keepOp : ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun X r s →
@@ -100,6 +100,9 @@ structure ExecGaps (Ks : List Mode.Cert) (Km : Mode.Cert) (E0 : Mode.Env) (X Pro
   run (the tree track's frame-to-instance map, `X`, and what the completeness check reads of the
   frame, `FrameHolds`). -/
   core : CoreHonAll Ks X
+  /-- A placed `KECCAK`'s cells the frame walk does not know written hold zero past its value on
+  the reference (the honest memory of a fresh slot). -/
+  placed : PlacedZAll Ks X
 
 end
 

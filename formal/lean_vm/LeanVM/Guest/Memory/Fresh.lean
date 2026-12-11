@@ -59,7 +59,6 @@ def hintUses : Hint → List V
   | .inverse x dst => [x, dst]
   | .alloc dst _ => [dst]
   | .allocDyn dst s => [dst, s]
-  | .keccakFree _ => []
 
 /-- The values an atom names, a range check's temporaries apart. -/
 def atomUses : Atom → List V
@@ -72,7 +71,7 @@ def atomUses : Atom → List V
   | .assertNe x inv p => [x, inv, p]
   | .rangeCheck x y _ _ k => [x, y, k]
   | .assertInK a b => [a, b]
-  | .keccak ins outs _ _ => ins ++ outs
+  | .keccak ins outs _ => ins ++ outs
   | .frameAddr p run => p :: run
   | .hint h => hintUses h
   | .touch _ p => [p]

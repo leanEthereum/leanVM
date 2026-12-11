@@ -67,14 +67,14 @@ theorem ptr_pow {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   obtain ⟨rd, hHon, hHX⟩ := hr.honest
   -- the tree's atoms hold on the reference
-  have hholds : ∀ a, Ev.atom a ∈ I.t.events coreProgram → a.Holds r.rd0 σ := by
+  have hholds : ∀ a, Ev.atom a ∈ I.t.events coreProgram → a.Holds r.img.read σ := by
     intro a ha
     have hv := hHX.covers.valid hHon.toHonest
     rcases insts_good r.T _ r.hdr hv I hI with ⟨args, rets, hv'⟩ | ⟨_, _, hph⟩
     · rw [hIt] at hv' ha
       obtain ⟨fn, hf, -, es, vs, hwk, -, hall, -⟩ := hv'
       rw [events_node hf hwk] at ha
-      exact Ev.Holds.toFree (hall _ ha)
+      exact hall _ ha
     · rw [hIt] at hph; cases hph
   -- in `K`
   have hK : IsInK (σ p) := by

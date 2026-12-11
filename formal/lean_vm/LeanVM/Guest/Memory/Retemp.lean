@@ -68,7 +68,7 @@ theorem atom_holds_congr : ∀ (a : Atom), (∀ v ∈ atomUses a ++ atomTmps a, 
       simp only [Atom.Holds, LoadHolds, h x (by simp [atomUses]), h y (by simp [atomUses]),
         h t1 (by simp [atomTmps]), h t2 (by simp [atomTmps]), h k (by simp [atomUses])]
   | .assertInK x y, h => by simp only [Atom.Holds, h x (by simp [atomUses]), h y (by simp [atomUses])]
-  | .keccak ins outs imm flags, h => by
+  | .keccak ins outs flags, h => by
       have hi : ins.map σ' = ins.map σ :=
         List.map_congr_left fun v hv => h v (by simp [atomUses, hv])
       have ho : outs.map σ' = outs.map σ :=
@@ -740,7 +740,7 @@ theorem readsAs_nuRead (hF : P.Fresh) (hdef : ∀ A, (rd0 A).isSome → (rd A).i
         | assertEq _ _ => exact (List.not_mem_nil hq).elim
         | assertNe _ _ _ => exact (List.not_mem_nil hq).elim
         | assertInK _ _ => exact (List.not_mem_nil hq).elim
-        | keccak _ _ _ _ => exact (List.not_mem_nil hq).elim
+        | keccak _ _ _ => exact (List.not_mem_nil hq).elim
         | hint _ => exact (List.not_mem_nil hq).elim
       · have hmem : Ev.atom a ∈ (Tree.node f σ [] []).events P := by
           show Ev.atom _ ∈ (Tree.node f σ bufs kids).events P

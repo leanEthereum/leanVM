@@ -122,11 +122,9 @@ theorem Covers.valid (h : Honest P fs H C hdr T rd args rets) {κ : ℕ} {L : Me
 
 /-- **The public boundary of the extension**: `main`'s header in words `0`, `1`. -/
 theorem HonestX.publicBoundary {input : PublicInput} {prog : Semantics.LeanIsaProgram}
-    {vs : List (Registers K × Vector UInt8 18)}
     (h : HonestX P fs H C (input.word0, input.word1) T rd args rets X) :
     HoldsPublicInput input
-      (⟨logMem (T.total fs), honestX P fs H C (input.word0, input.word1) T X, 0, vs⟩ :
-        Execution prog) := by
+      (⟨logMem (T.total fs), honestX P fs H C (input.word0, input.word1) T X, 0⟩ : Execution prog) := by
   obtain ⟨I, hI, -, hfp, hh⟩ := root_inst (P := P) (fs := fs) (H := H)
     (hdr := (input.word0, input.word1)) (T := T)
   obtain ⟨h0, h1⟩ := h.covers.read_hdr h.toHonest hI

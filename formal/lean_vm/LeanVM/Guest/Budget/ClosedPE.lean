@@ -16,7 +16,6 @@ import LeanVM.Guest.B1.Main.L5E
 import LeanVM.Guest.B1.Main.VsDeployedE
 import LeanVM.Guest.B2C.RunsInj
 public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Whir.CRecHosPE
 public import LeanVM.Guest.Budget.DeployedBudget
 public import LeanVM.Guest.Budget.ClosedDefs
 public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
@@ -287,8 +286,8 @@ loop's route R form its E form's.
 (`main_loop2_exactFree`, checked by chunks) and `main_loop3` by `mainGoalsRE_l4`, so `MainExactHyp` follows.
 
 `VsExactHyp`: each child's `verify_sub` call at the deployed instance by a tree also exact; `mainExactHypL5_of_vs`:
-`MainExactHypL5` from it (`mainGoalsRR_l5E`); `vsExactHyp_of`: `VsExactHyp` from `verify_sub`'s callees with computed
-hints exact (`VsKidsExact`, `verifySubGoalsTBR_deployedE`).
+`MainExactHypL5` from it (`mainGoalsRR_l5E`); `vsExactHyp`: `VsExactHyp` holds (`verifySubGoalsTBR_deployedE`);
+`mainExactHypL5`: so `MainExactHypL5` holds.
 -/
 
 namespace LeanVM.Guest.Budget
@@ -318,8 +317,8 @@ theorem mainCompletePE_deployed (hE : MainExactHyp) :
         l4 := B1.Main.mainGoalsRR_l4 hr hl Count.mainStatics.main fun _ => rfl
         dv := B1.Main.mainGoalsRR_dv B2C.fs B2C.cert 0 hr B2C.runsFit Count.mainStatics fun _ => rfl
         l5 := fun h0 => ((hE _ _ _ hr hl hok).l5 h0).mono le_rfl fun _ _ h => h.1
-        ag := B1.Main.mainGoalsRR_ag B2C.fs B2C.cert 0 bytecode_length hr hl Count.mainStatics fun _ => rfl })
-    hE (fun _ _ _ hr hl => B1.Main.mainGoalsRR_agE B2C.fs B2C.cert 0 bytecode_length hr hl Count.mainStatics fun _ => rfl)
+        ag := B1.Main.mainGoalsRR_ag B2C.fs B2C.cert 0 bytecode_length hr hl B2C.runsFit B2C.runsInj Count.mainStatics fun _ => rfl })
+    hE (fun _ _ _ hr hl => B1.Main.mainGoalsRR_agE B2C.fs B2C.cert 0 bytecode_length hr hl B2C.runsFit B2C.runsInj Count.mainStatics fun _ => rfl)
     (fun _ _ _ hr hl rd =>
       ⟨B1.Main.mainSegs_cx (fun _ => rfl) rd, B1.Main.mainSegs_cs (fun _ => rfl) rd,
         B1.Main.mainSegs_d0 (fun _ => rfl) rd, B1.Main.mainSegs_d1 (fun _ => rfl) rd,
@@ -374,15 +373,12 @@ theorem mainExactHypL5_of_vs (h : VsExactHyp) : MainExactHypL5 := fun iv s w hr 
   B1.Main.mainGoalsRR_l5E bytecode_length hr hl Count.mainStatics (h iv s w hr hok)
     (childListPopsHyp _ _ _ hr hl) fun _ => rfl
 
-/-- **`VsExactHyp` from `verify_sub`'s callees with computed hints exact** at `B2C.fs`. -/
-theorem vsExactHyp_of
-    (hK : B1.VerifySub.VsKidsExact B2C.fs B2C.cert 16 Count.vsWordsOs vkBound) : VsExactHyp :=
-  fun _ _ _ hr hok => B1.Main.verifySubGoalsTBR_deployedE hK hr hok
+/-- **Each child's `verify_sub` call at the deployed instance, every node exact.** -/
+theorem vsExactHyp : VsExactHyp :=
+  fun _ _ _ hr hok => B1.Main.verifySubGoalsTBR_deployedE hr hok
 
-/-- **The children's loop, every node exact**, given `verify_sub`'s callees with computed hints exact. -/
-theorem mainExactHypL5_of_kids
-    (hK : B1.VerifySub.VsKidsExact B2C.fs B2C.cert 16 Count.vsWordsOs vkBound) : MainExactHypL5 :=
-  mainExactHypL5_of_vs (vsExactHyp_of hK)
+/-- **The children's loop, every node exact.** -/
+theorem mainExactHypL5 : MainExactHypL5 := mainExactHypL5_of_vs vsExactHyp
 
 end
 end LeanVM.Guest.Budget

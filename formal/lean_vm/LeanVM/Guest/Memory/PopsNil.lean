@@ -21,9 +21,9 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- An atom that pops nothing: no witness hint, no `KECCAK`'s hinted value. -/
+/-- An atom that is no witness hint. -/
 def atomNoWit : Atom → Bool
-  | .hint (.witness ..) | .hint (.keccakFree ..) => false
+  | .hint (.witness ..) => false
   | _ => true
 
 mutual

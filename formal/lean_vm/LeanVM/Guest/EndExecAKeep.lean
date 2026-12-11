@@ -104,7 +104,7 @@ def AllocReady (A : FnId → FnAl) : Prop :=
     NcTop A e (s.pc - entOf A e.I.t.name) → Fine (refMem r.img) s → OnRef guestProgram r.img r.n s →
     ∀ (i : ℕ) (h : Hint) (sx : St), ((C.hints[s.pc]?).getD [])[i]? = some h →
       (((C.hints[s.pc]?).getD []).take i).foldlM (runHint C) s = .ok sx → MovesW (refMem r.img) s sx →
-      isAllocHint h = true → Mode.HintIn sx h → Mode.HintTok sx h →
+      isAllocHint h = true → Mode.HintIn sx h →
       sx.nextFree = cursorAt A e (s.pc - entOf A e.I.t.name) + ((treeSizes A e (s.pc - entOf A e.I.t.name)).take i).sum →
       HintOk C (refMem r.img) sx h ∧ AllocB (2 ^ r.κ) sx h
 
@@ -147,7 +147,7 @@ theorem runOp_nextFree {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s
   cases op with
   | xor a b c =>
     simp only [runOp, bind_ok, pure_ok] at e
-    obtain ⟨_, -, _, -, _, -, s1, h1, rfl⟩ := e
+    obtain ⟨_, -, _, -, _, -, _, -, _, -, s1, h1, rfl⟩ := e
     exact (withMem_nextFree h1).1
   | mul a b c =>
     simp only [runOp, bind_ok, pure_ok] at e
@@ -179,8 +179,8 @@ theorem runOp_nextFree {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s
       simp only [pure_ok] at e
       subst e
       exact (nf_logOr h3).trans ((nf_logOr h2).trans (withMem_nextFree h1).1)
-  | keccak ins tok out imm flags =>
-    obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, rfl⟩ := keccak_ok e
+  | keccak ins out flags =>
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, rfl⟩ := keccak_ok e
     rfl
 
 /-! ## `main`'s entry -/
@@ -375,9 +375,9 @@ theorem hintAllocW_of {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram 
     (hS : SizesAt A) (hR : AllocReady A) {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YAlloc A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-      MovesW (refMem r.img) s s1 → isAllocHint h = true → Mode.HintIn s1 h → Mode.HintTok s1 h →
+      MovesW (refMem r.img) s s1 → isAllocHint h = true → Mode.HintIn s1 h →
         HintOk C (refMem r.img) s1 h ∧ AllocB (2 ^ r.κ) s1 h := by
-  intro r hr C hC s hon pre h post hl s1 e1 hm ha hin htk
+  intro r hr C hC s hon pre h post hl s1 e1 hm ha hin
   have hYs := hY r s hon.1.2.2
   by_cases hpro : s.steps < proLen
   · have hpc : s.pc < proLen := by
@@ -396,7 +396,7 @@ theorem hintAllocW_of {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram 
   have hi : ((C.hints[s.pc]?).getD [])[pre.length]? = some h := by rw [hl]; simp
   have htake : ((C.hints[s.pc]?).getD []).take pre.length = pre := by rw [hl]; simp
   refine hR r hr C hC done e st s htr hch hnc hon.2.1 hon.2.2 pre.length h s1 hi (by rw [htake]; exact e1) hm ha
-    hin htk ?_
+    hin ?_
   have hs1 := hints_nextFree pre ((treeSizes A e (s.pc - entOf A e.I.t.name)).take pre.length) s s1
     ⟨hon.2.1.agree.wf, hon.2.1.dl⟩ e1 hm.2 (by
       rw [List.length_take]
@@ -419,10 +419,9 @@ theorem hintAlloc_of {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
     (hS : SizesAt A) (hR : AllocReady A) {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YAlloc A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → isAllocHint h = true → Mode.HintIn s1 h → Mode.HintTok s1 h →
-        HintOk C (refMem r.img) s1 h :=
-  fun r hr C hC s hon pre h post hl s1 e1 hm ha hin htk ↦
-    (hintAllocW_of hP hAd hS hR hY r hr C hC s hon pre h post hl s1 e1 hm.w ha hin htk).1
+      Moves (refMem r.img) s s1 → isAllocHint h = true → Mode.HintIn s1 h → HintOk C (refMem r.img) s1 h :=
+  fun r hr C hC s hon pre h post hl s1 e1 hm ha hin ↦
+    (hintAllocW_of hP hAd hS hR hY r hr C hC s hon pre h post hl s1 e1 hm.w ha hin).1
 
 /-! ## On the deployed alignment -/
 
@@ -435,8 +434,7 @@ theorem hintAlloc_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) {Y : Ref
     (hY : ∀ r s, Y r s → YAlloc alignA r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s, OnRun (XOf Y) r s → ∀ pre h post,
       (C.hints[s.pc]?).getD [] = pre ++ h :: post → ∀ s1, pre.foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → isAllocHint h = true → Mode.HintIn s1 h → Mode.HintTok s1 h →
-        HintOk C (refMem r.img) s1 h :=
+      Moves (refMem r.img) s s1 → isAllocHint h = true → Mode.HintIn s1 h → HintOk C (refMem r.img) s1 h :=
   hintAlloc_of progAl advAl_alignA hS hR hY
 
 end

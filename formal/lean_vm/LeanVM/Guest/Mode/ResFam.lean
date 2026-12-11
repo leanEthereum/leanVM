@@ -37,10 +37,9 @@ def ROp (M : ℕ → E) (fp : ℕ) : OffsetInstruction → Prop
 
 /-- **The reference's `XOR`**: at a state on the reference run whose instruction is
 `[c] = [a] + [b]`, the reference's words satisfy it. -/
-theorem ref_xor {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}
-    {free : Registers K → Vector UInt8 18} {C : Ctx}
+theorem ref_xor {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ} {C : Ctx}
     (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s : St} (hs : Fine (refMem img) s)
-    (hon : OnRef prog img free n s) {a b c : ℕ} (hop : C.ops[s.pc]? = some (.xor a b c)) :
+    (hon : OnRef prog img n s) {a b c : ℕ} (hop : C.ops[s.pc]? = some (.xor a b c)) :
     refMem img (s.fp + c) = refMem img (s.fp + a) + refMem img (s.fp + b) := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   obtain ⟨hlt, hrun⟩ := hon

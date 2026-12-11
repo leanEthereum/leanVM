@@ -253,9 +253,6 @@ theorem stepHint_sound {C : Ctx} {s s' : St} {A A' : Abs} {h : Hint} (hs : s.Goo
   | frameAddress offset =>
     cases hstep
     exact ⟨trivial, fun e _ ↦ hH.follows (runHint_follows hs e)⟩
-  | keccakFree name =>
-    cases hstep
-    exact ⟨trivial, fun e _ ↦ hH.follows (runHint_follows hs e)⟩
   | alloc ptr size =>
     cases hstep
     refine ⟨trivial, fun e _ ↦ ?_⟩

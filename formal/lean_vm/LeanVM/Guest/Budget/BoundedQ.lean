@@ -11,7 +11,9 @@ public import LeanVM.Guest.Memory.RelQ
 public import LeanVM.Guest.Budget.Bounded
 public import LeanVM.Guest.Memory.Retemp
 import LeanVM.Guest.Memory.GuestFresh
-import LeanVM.Guest.B1.Main.RelInQ
+import LeanVM.Guest.Memory.Restrict
+import LeanVM.Guest.Memory.Uniform
+import LeanVM.Guest.Memory.Placed
 import LeanVM.Guest.Memory.GuestWf
 
 /-!
@@ -20,7 +22,7 @@ import LeanVM.Guest.Memory.GuestWf
 `completeAt_of_rel_pureBat` builds a callee's tree from `Program.Rel` on a restricted reader, then
 moves it to every memory by re-choosing its temporaries (`transfer`). From `Program.RelQ` the tree
 satisfies `Tree.Every Q` (`Program.RelQ.tree`), and re-choosing keeps it when `Q` does not read the
-temporaries (`QOffTemps`, B1/Main/RelInQ's `every_retemp`).
+temporaries (`QOffTemps`, `every_retemp`).
 
 * `relAtInT_transfer_every`: `relAtIn_transfer` by a tree satisfying `Tree.Every Q`;
 * `completeAt_of_relQ_pureBat`: `completeAt_of_rel_pureBat` with `Tree.Every Q` of its trees.
@@ -39,6 +41,28 @@ def QOffTemps (P : Core.Program) (Q : FnId → Val → Prop) : Prop :=
 
 variable {P : Core.Program} {fs : FnId → ℕ} {ν : ℕ → FnId → Val → V → E} {Q : FnId → Val → Prop}
 
+mutual
+/-- **A predicate reading no temporary survives their re-choice.** -/
+theorem every_retemp (hQ : QOffTemps P Q) :
+    ∀ (t : Tree) (pos : ℕ × ℕ), t.Every Q → (t.retemp P fs ν pos).Every Q
+  | .node f σ bufs kids, pos, h => by
+    rw [Tree.every_node] at h
+    rw [retemp_node, Tree.every_node]
+    exact ⟨hQ f σ _ (fun v hv => by rw [retempVal, ite_eq_right hv]) h.1,
+      everyKids_retemp hQ _ kids h.2⟩
+  | .phantom f σ, pos, _ => by rw [retemp_phantom]; exact Tree.every_phantom
+
+/-- `every_retemp` for the callees. -/
+theorem everyKids_retemp (hQ : QOffTemps P Q) :
+    ∀ (ps : List (ℕ × ℕ)) (ks : List Tree), Tree.EveryKids Q ks →
+      Tree.EveryKids Q (Tree.retempKids P fs ν ps ks)
+  | _, [], h => by rw [retempKids_nil]; exact h
+  | [], k :: ks, h => by rw [Tree.retempKids]; exact h
+  | p :: ps, k :: ks, h => by
+    rw [Tree.EveryKids] at h
+    rw [retempKids_cons, Tree.EveryKids]
+    exact ⟨every_retemp hQ k p h.1, everyKids_retemp hQ ps ks h.2⟩
+end
 
 variable {cert : FnId → V → ℕ} {rd rd0 : Reader}
 
@@ -99,10 +123,11 @@ theorem completeAt_of_relQ_pureBat {S : List FnId} (hS : coreProgram.PureIn S) {
     (fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq) hE rd
     (fun i hi => hi.elim (fun hi => ?_) fun hd => (not_data_of_pure hS t hv hb (hn ▸ hg) _ i hd).elim)
     (fun A hA => ?_)
-  · rw [Main.memL_agree hL' h1 i hi, Main.restrict_of ⟨i, rfl, hi⟩]
+  · rw [Main.memL_agree hL' h1 i hi]; exact (Main.restrict_of ⟨i, rfl, hi⟩).symm
   · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
     obtain ⟨i, rfl, hi⟩ := hsupp _ _ hv
-    rw [Main.memL_agree hL' h1 i hi, ← Main.restrict_of (rd := rd1) (S := RegionL Lin) ⟨i, rfl, hi⟩, hv]
+    rw [Main.memL_agree hL' h1 i hi,
+      ((Main.restrict_of (rd := rd1) (S := RegionL Lin) ⟨i, rfl, hi⟩).symm.trans hv :)]
     rfl
 
 end

@@ -221,11 +221,6 @@ theorem runHint_nextFree {C : Ctx} {M : ℕ → E} {s s' : St} (hM : ∀ c v, s.
     obtain ⟨c, -, d, -, e⟩ := e
     rw [(withMem_nextFree e).1]
     rfl
-  | keccakFree name =>
-    simp only [runHint, bind_ok, pure_ok] at e
-    obtain ⟨⟨v, s1⟩, h1, rfl⟩ := e
-    show s1.nextFree = s.nextFree + 0
-    exact nf_pop h1
 
 /-- **The hints at a pc move `nextFree` by the sizes `ns`**, the `i`-th hint reserving `ns[i]`
 from the state the hints before it reach, all from a state whose cells written by their end hold
