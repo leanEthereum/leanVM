@@ -36,10 +36,12 @@ variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
 /-- **A block's state moved on**, from its fields. -/
 theorem osStep_of {σ σ' : Val} {st st' : OsSt} (hsf : st.Sf c) (hok : st.Ok c σ)
-    (hag : AgreeBelow st.k σ σ') (hk : st.k ≤ st'.k) (htk : st'.tok < st'.k) (hcb : st'.cb < st'.k)
-    (hcl : st'.claim < st'.k) (hco : st'.co < u128Bound) (hm : MatsOk σ' st'.mats)
-    (hmb : MatsBelow st'.k st'.mats) : OsStep c σ σ' st st' :=
-  ⟨⟨⟨⟨htk, hcb, hcl, hmb⟩, hco, by have := hsf.k; omega⟩, hm, (hok.agree hag).pad⟩, hk, hag⟩
+    (hag : AgreeBelow st.k σ σ') (hk : st.k ≤ st'.k) (hsp : st'.sp < st'.k)
+    (hrun : st'.run = true → st'.sp + 13 ≤ st'.k) (hcb : st'.cb < st'.k)
+    (hcl : st'.claim < st'.k) (hco : st'.co < u128Bound) (hpad : st'.pad = st.pad)
+    (hm : MatsOk σ' st'.mats) (hmb : MatsBelow st'.k st'.mats) : OsStep c σ σ' st st' :=
+  ⟨⟨⟨⟨hsp, hrun, hcb, hcl, fun p hp ↦ by have := hsf.below.pad p (hpad ▸ hp); omega, hmb⟩, hco,
+    by have := hsf.k; omega⟩, hm, hpad ▸ (hok.agree hag).pad⟩, hk, hag⟩
 
 /-! ## The high part -/
 
@@ -118,9 +120,10 @@ theorem osHsMid_complete {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : s
     fun C rd hH j _ h2 ↦ hmem C rd hH j (by omega)
   refine BlkA.monoH h.agree fun C rd hH σ' _ ⟨_, hag⟩ ↦ ?_
   have hok' := hok C rd hH
-  refine osStep_of hsf hok' hag kk ?_ ?_ ?_ hsf.co
+  refine osStep_of hsf hok' hag kk ?_ ?_ ?_ ?_ hsf.co rfl
     (matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi) ?_
-  · have := hsf.below.tok; show st.tok < K; omega
+  · have := hsf.below.sp; show st.sp < K; omega
+  · intro h; have := hsf.below.run h; show st.sp + 13 ≤ K; omega
   · have := hsf.below.cb; show st.cb < K; omega
   · have := hsf.below.claim; show st.claim < K; omega
   · intro m hm'; obtain ⟨a, b, d⟩ := hsf.below.mats m hm'
@@ -155,9 +158,10 @@ theorem osHsFinal_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf :
   rw [ek, el, eh]
   refine BlkA.monoH h.agree fun C rd hH σ' _ ⟨⟨⟨e0, e1⟩, _⟩, hag⟩ ↦ ?_
   have hok' := hok C rd hH
-  refine ⟨osStep_of hsf hok' hag (by omega) ?_ ?_ ?_ hsf.co
+  refine ⟨osStep_of hsf hok' hag (by omega) ?_ ?_ ?_ ?_ hsf.co rfl
     (matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi) ?_, e0, e1⟩
-  · have := hsf.below.tok; show st.tok < K; omega
+  · have := hsf.below.sp; show st.sp < K; omega
+  · intro h; have := hsf.below.run h; show st.sp + 13 ≤ K; omega
   · have := hsf.below.cb; show st.cb < K; omega
   · have := hsf.below.claim; show st.claim < K; omega
   · intro m hm'; obtain ⟨a, b, d⟩ := hsf.below.mats m hm'
@@ -318,9 +322,10 @@ theorem osQueries_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ :
       rw [ha _ (show g < g + 3 by omega), ha _ (show g + 1 < g + 3 by omega),
         ha _ (show osB c + 14 < g + 3 by omega), v0, v1, ha1 _ (show osB c + 14 < k by omega)]
       exact hroots C rd hH
-  have hfld : (osQueries c lvl lv st).2.tok = st.tok ∧ (osQueries c lvl lv st).2.cb = st.cb ∧
+  have hfld : (osQueries c lvl lv st).2.sp = st.sp ∧ (osQueries c lvl lv st).2.run = st.run ∧
+      (osQueries c lvl lv st).2.pad = st.pad ∧ (osQueries c lvl lv st).2.cb = st.cb ∧
       (osQueries c lvl lv st).2.co = st.co ∧ (osQueries c lvl lv st).2.claim = st.claim := by
-    unfold osQueries; dsimp only; split_ifs <;> exact ⟨rfl, rfl, rfl, rfl⟩
+    unfold osQueries; dsimp only; split_ifs <;> exact ⟨rfl, rfl, rfl, rfl, rfl, rfl⟩
   have ek : (osQueries c lvl lv st).2.k = g + 3 := rfl
   have em : (osQueries c lvl lv st).2.mats = hp.2.2.mats := rfl
   have elp : (osQueries c lvl lv st).2.lamPow = g + 2 := rfl
@@ -336,11 +341,12 @@ theorem osQueries_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ :
   obtain ⟨-, -, hm⟩ := ho5
   have hb := mb5
   have hok' := hok C rd hH
-  obtain ⟨etk, ecb, eco, ecl⟩ := hfld
+  obtain ⟨esp, erun, epad, ecb, eco, ecl⟩ := hfld
   have ev' : ∀ j < 3, σ' (.n (g + j)) = [r0, r1, lamPow].getD j 0 := ev
-  refine ⟨osStep_of hsf hok' hag (by rw [ek]; omega) ?_ ?_ ?_
-    (by rw [eco]; exact hsf.co) (by rw [em]; exact hm) ?_, ?_, ?_, ev' 2 (by omega)⟩
-  · rw [etk, ek]; have := hsf.below.tok; omega
+  refine ⟨osStep_of hsf hok' hag (by rw [ek]; omega) ?_ ?_ ?_ ?_
+    (by rw [eco]; exact hsf.co) epad (by rw [em]; exact hm) ?_, ?_, ?_, ev' 2 (by omega)⟩
+  · rw [esp, ek]; have := hsf.below.sp; omega
+  · intro h; rw [erun] at h; rw [esp, ek]; have := hsf.below.run h; omega
   · rw [ecb, ek]; have := hsf.below.cb; omega
   · rw [ecl, ek]; have := hsf.below.claim; omega
   · rw [em, ek]; intro m hm'; obtain ⟨a, b, d⟩ := hb m hm'
@@ -397,9 +403,10 @@ theorem osGlue_complete {lvl : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf c)
   rw [ek, ecl]
   refine BlkA.monoH b1.agree fun C rd hH σ' _ ⟨ev, hag⟩ ↦ ⟨?_, by simpa [glueVals] using ev 1 (by omega)⟩
   have hok' := hok C rd hH
-  refine osStep_of hsf hok' hag (show st.k ≤ st.k + 4 by omega) ?_ ?_ ?_ hsf.co
+  refine osStep_of hsf hok' hag (show st.k ≤ st.k + 4 by omega) ?_ ?_ ?_ ?_ hsf.co rfl
     (matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi) ?_
-  · have := hsf.below.tok; show st.tok < st.k + 4; omega
+  · have := hsf.below.sp; show st.sp < st.k + 4; omega
+  · intro h; have := hsf.below.run h; show st.sp + 13 ≤ st.k + 4; omega
   · have := hsf.below.cb; show st.cb < st.k + 4; omega
   · show st.k + 1 < st.k + 4; omega
   · intro m hm'; obtain ⟨a, b, d⟩ := hsf.below.mats m hm'

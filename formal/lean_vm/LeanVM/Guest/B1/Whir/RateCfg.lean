@@ -73,11 +73,18 @@ def osRateArm (k r : ℕ) (lv : OsLv) : List Stmt :=
     let a := if r = 0 then k + 2 * i else k + 8 + 4 * (r - 1) + i
     [osCst a (gw e), osCp (k + 2 * i + 1) a]).flatten
 
+/-- The first value of a level's rate arms: past the padding run where the level sets it and the
+closing lane. -/
+def osRatesK (st : OsSt) : ℕ := (osPad st.pad st.k).2.2 + 1
+
 theorem osRates_eq (c : OsCfg) (lvl : ℕ) (st : OsSt) : osRates c lvl st =
-    (.match_ (.n osRate) ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm st.k r lv) ::
-      [osMul (st.k + 8 + 4 * (ligNRates - 1)) (osQpos c) (st.k + 1)],
-     { st with k := st.k + 8 + 4 * (ligNRates - 1) + 1, lp := st.k + 8 + 4 * (ligNRates - 1),
-               rts := st.rts ++ [[st.k + 1, st.k + 3, st.k + 5, st.k + 7]] }) := rfl
+    ((osPad st.pad st.k).1 ⧺ (osCst (osPad st.pad st.k).2.2 (word (2 ^ 63) 0) ::
+      .match_ (.n osRate) ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm (osRatesK st) r lv) ::
+      [osMul (osRatesK st + 8 + 4 * (ligNRates - 1)) (osQpos c) (osRatesK st + 1)]),
+     { st with k := osRatesK st + 8 + 4 * (ligNRates - 1) + 1,
+               lp := osRatesK st + 8 + 4 * (ligNRates - 1), pad := some (osPad st.pad st.k).2.1,
+               rts := st.rts ++ [[osRatesK st + 1, osRatesK st + 3, osRatesK st + 5,
+                 osRatesK st + 7]] }) := rfl
 
 theorem osRateArm_val {rd : Reader} {σ : Val} {k r : ℕ} {lv : OsLv} (h : AtomsOk rd σ (osRateArm k r lv))
     (i : ℕ) (hi : i < 4) : σ (.n (k + 2 * i + 1)) = gw ((osRateVals lv).getD i 0) := by
@@ -104,18 +111,21 @@ theorem osRateArm_val {rd : Reader} {σ : Val} {k r : ℕ} {lv : OsLv} (h : Atom
 `queries·g^posOff`. -/
 theorem osRates_sound {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg} {lvl : ℕ} {lv : OsLv}
     {st : OsSt} (hr : LvRate σ c lvl lv) (hok : AllOk C rd σ (osRates c lvl st).1) :
-    (∀ i < 4, σ (.n (st.k + 2 * i + 1)) = gw ((osRateVals lv).getD i 0)) ∧
-      σ (.n (osRates c lvl st).2.lp) = σ (.n (osQpos c)) * gw lv.posOff := by
+    (∀ i < 4, σ (.n (osRatesK st + 2 * i + 1)) = gw ((osRateVals lv).getD i 0)) ∧
+      σ (.n (osRates c lvl st).2.lp) = σ (.n (osQpos c)) * gw lv.posOff ∧
+      AllOk C rd σ (osPad st.pad st.k).1 := by
   obtain ⟨ri, hri, hx, hlen, hlv⟩ := hr
   rw [osRates_eq] at hok ⊢
+  rw [allOk_append] at hok
+  obtain ⟨hpd, hok⟩ := hok
   simp only [allOk_cons, allOk_nil, and_true, StmtOk, holds_mul, osMul] at hok
-  obtain ⟨⟨j, hj, hjx, hA⟩, m0⟩ := hok
+  obtain ⟨-, ⟨j, hj, hjx, hA⟩, m0⟩ := hok
   have hjl : j < 4 := by simpa [hlen] using hj
   have hji : j = ri := gen_pow_inj (by omega) (by omega)
     (by rw [gen_pow_eq_ofK, gen_pow_eq_ofK, ← hjx, hx])
   subst hji
-  have harm : ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm st.k r lv)[j] =
-      osRateArm st.k j lv := by
+  have harm : ((c.lvAt lvl).zipIdx.map fun (lv, r) ↦ osRateArm (osRatesK st) r lv)[j] =
+      osRateArm (osRatesK st) j lv := by
     rw [List.getElem_map, List.getElem_zipIdx]
     simp only [Nat.zero_add]
     rw [← hlv, List.getD_eq_getElem _ _ (by omega)]
@@ -123,7 +133,7 @@ theorem osRates_sound {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg} {lvl : 
   have hv := osRateArm_val hA
   have h0 := hv 0 (by omega)
   simp only [Nat.mul_zero, Nat.add_zero] at h0
-  refine ⟨hv, ?_⟩
+  refine ⟨hv, ?_, hpd⟩
   simp only; rw [m0, h0]; rfl
 
 end

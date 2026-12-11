@@ -41,14 +41,15 @@ variable {rd : Reader} {σ : Val}
 /-! ## One pair -/
 
 /-- **A pair hash** (`keccak(a, b, node)` of two two-cell digests): one fresh block of 64 bytes, the
-zero/padding run `1, 0, 0, 0, 0` as cells `4` to `7` (its cells `0, 1, 1, 2`) and as the zero
-capacity (its cells `1` to `4`), `0x80 << 56` as cell `8`. Its relation is the pair's hash. -/
+zero/padding run `1, 0, 0, 0, 0` as the tail, cells `4` to `7` (its cells `0` to `3`), as the zero
+capacity (its cells `1` to `4`) and as the zero value slots (its cells `1` and `2`), `0x80 << 56`
+as cell `8`. Its relation is the pair's hash. -/
 theorem oqPair_holds_iff {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
     (hw : σ w = word (2 ^ 63) 0) :
-    (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 1), .n (pr + 2), w,
-      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] [o0, o1] 0
-      { w0 := true, w1 := true }).Holds rd σ ↔
+    (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,
+      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
+      .n (pr + 2)] [o0, o1] { outTwo := true }).Holds rd σ ↔
     HashesPair (σ c0) (σ c1) (σ c2) (σ c3) (σ o0) (σ o1) := by
   have z1 := hz 0 (by omega); have z2 := hz 1 (by omega); have z3 := hz 2 (by omega)
   have z4 := hz 3 (by omega)
@@ -56,12 +57,12 @@ theorem oqPair_holds_iff {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
   rw [show pr + 1 + 1 = pr + 2 by omega] at z2
   rw [show pr + 1 + 2 = pr + 3 by omega] at z3
   rw [show pr + 1 + 3 = pr + 4 by omega] at z4
-  have e : ([c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 1), .n (pr + 2), w, .n (pr + 1),
-      .n (pr + 2), .n (pr + 3), .n (pr + 4)] : List V).map σ =
-        Ref.hash2Ins (σ c0) (σ c1) (σ c2) (σ c3) := by
+  have e : ([c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w, .n (pr + 1),
+      .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
+      .n (pr + 2)] : List V).map σ = Ref.hash2Ins (σ c0) (σ c1) (σ c2) (σ c3) := by
     simp [Ref.hash2Ins, Ref.hash2Msgs, hpad, z1, z2, z3, z4, hw]
   rw [← Ref.hash2_iff]
-  show (_ ∧ _ ∧ ∃ v, KeccakHolds _ (List.map σ _) _ 0 v) ↔ _
+  show (_ ∧ _ ∧ KeccakHolds _ (List.map σ _) _) ↔ _
   rw [e]
   exact ⟨fun ⟨_, h1, h2⟩ ↦ ⟨by simp [Ref.hash2Ins, Ref.hash2Msgs], h1, h2⟩,
     fun ⟨_, h1, h2⟩ ↦ ⟨rfl, h1, h2⟩⟩
@@ -69,9 +70,9 @@ theorem oqPair_holds_iff {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
 theorem oqPair_hash {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
     (hw : σ w = word (2 ^ 63) 0)
-    (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 1), .n (pr + 2), w,
-      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] [o0, o1] 0
-      { w0 := true, w1 := true }).Holds rd σ) :
+    (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,
+      .n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4), .n (pr + 1), .n (pr + 2), .n (pr + 1),
+      .n (pr + 2)] [o0, o1] { outTwo := true }).Holds rd σ) :
     HashesPair (σ c0) (σ c1) (σ c2) (σ c3) (σ o0) (σ o1) :=
   (oqPair_holds_iff hpad hz hw).mp hK
 
@@ -113,18 +114,18 @@ theorem oqStep_sound {A d0 pr l c : ℕ} {bit : Bool}
         .n (oqNode A d0 l + 1)]
       else [V.n (oqNode A d0 l), .n (oqNode A d0 l + 1), .n (oqSib A l),
         .n (oqSib A l + 1)]) ++
-      [V.n pr, .n (pr + 1), .n (pr + 1), .n (pr + 2), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3),
-        .n (pr + 4)])
-    [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] 0 { w0 := true, w1 := true }) ∈ _)
+      [V.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3),
+        .n (pr + 4)] ++ oqZeroSlots pr)
+    [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] { outTwo := true }) ∈ _)
   simp only [Atom.Holds] at a0
   unfold NodeAt at hnode hsib ⊢
   cases bit
-  · simp only [Bool.false_eq_true, ↓reduceIte, List.cons_append, List.nil_append] at a1
+  · simp only [Bool.false_eq_true, ↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append] at a1
     obtain ⟨dl, dr, hl, hr, hp⟩ := hashesPair_digests (oqPair_hash hpad hz a0 a1)
     obtain rfl : dl = node := capDigestScalars_injective (hl.symm.trans hnode)
     obtain rfl : dr = sib := capDigestScalars_injective (hr.symm.trans hsib)
     exact hp
-  · simp only [↓reduceIte, List.cons_append, List.nil_append] at a1
+  · simp only [↓reduceIte, oqZeroSlots, List.cons_append, List.nil_append] at a1
     obtain ⟨dl, dr, hl, hr, hp⟩ := hashesPair_digests (oqPair_hash hpad hz a0 a1)
     obtain rfl : dl = sib := capDigestScalars_injective (hl.symm.trans hsib)
     obtain rfl : dr = node := capDigestScalars_injective (hr.symm.trans hnode)

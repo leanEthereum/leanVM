@@ -69,7 +69,7 @@ theorem osLevels_sound {V : FrameMap}
       (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ)
       (S : KeccakState),
       LevelsOk rd C σ c logN lvl (lv :: lvs) cfg → LvIn rd σ c lvl lv st ws recs R root row →
-      PtrOf rd (σ (.n st.sp)) S →
+      SpOf rd σ st S →
       AllOk C rd σ (osLevels c lvl (lv :: lvs) st).1 →
       AllOk C rd σ (osTail c (osLevels c lvl (lv :: lvs) st).2).1 →
       ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Digest256 × ℕ × ℕ × ℕ))
@@ -84,7 +84,7 @@ theorem osLevels_sound {V : FrameMap}
             σ (.n (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.claim) +
               T.prod * recsDeficit (recs ++ recs') (ws.alphas ++ gs)⟩
           ⟨S', []⟩ R' ∧
-        PtrOf rd (σ (.n (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.sp)) S' ∧
+        SpOf rd σ (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1 S' ∧
         (∀ phase ∈ osLevelsW rd V σ c lvl (lv :: lvs) st, PhaseAgrees keccak256 phase) ∧
         recs'.length = lvs.length ∧
         (∀ i (hi : i < recs'.length), RecStored rd σ c (lvl + i) ((lv :: lvs).getD i default) recs'[i]) ∧

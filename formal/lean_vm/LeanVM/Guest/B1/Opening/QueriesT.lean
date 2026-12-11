@@ -146,23 +146,27 @@ def oqIn (s : Oq) (kL k c : ℕ) : ℕ :=
 /-- Block `k`'s flags in the leaf hash: read in its layout; the state's thirteen cells written in
 the next block's layout, the last block the digest's two cells. -/
 def oqBlockFlags (s : Oq) (k : ℕ) : KeccakFlags :=
-  if k + 1 = s.B then ⟨{ odd := Keccak.inLayout k, w0 := true, w1 := true }, by
+  if k + 1 = s.B then ⟨{ odd := Keccak.inLayout k, outTwo := true }, by
     simp [KeccakFlagBits.valid]⟩
-  else ⟨{ odd := Keccak.inLayout k, st := true, outOdd := Keccak.inLayout (k + 1) }, by
+  else ⟨{ odd := Keccak.inLayout k, outAll := true, outOdd := Keccak.inLayout (k + 1) }, by
     simp [KeccakFlagBits.valid]⟩
 
+/-- The zero value slots of a hash row: the padding run's zeros, cells `1` and `2`, twice. -/
+def oqZeroSlots (pr : ℕ) : List V := [.n (pr + 1), .n (pr + 2), .n (pr + 1), .n (pr + 2)]
+
 /-- Block `k` of the leaf hash: block `0` reads the leaf's first nine cells over the zero capacity
-(the run's cells `1` to `4`), a later block the previous output's cells plus its own. -/
+(the run's cells `1` to `4`), a later block the previous output's cells plus its own; both with
+zero value slots. -/
 def oqBlockT (s : Oq) (pk : ℕ → ℕ) (pr kL k : ℕ) : List Stmt :=
   if k = 0 then
     [.atom (.keccak (((List.range 9).map fun c ↦ V.n (pk c)) ++
-        [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)])
-      ((List.range (oqOutN s 0)).map fun c ↦ .n (oqOut s kL 0 c)) 0 (oqBlockFlags s 0))]
+        [.n (pr + 1), .n (pr + 2), .n (pr + 3), .n (pr + 4)] ++ oqZeroSlots pr)
+      ((List.range (oqOutN s 0)).map fun c ↦ .n (oqOut s kL 0 c)) (oqBlockFlags s 0))]
   else
     ((List.range 9).map (oqXorT s pk pr kL k)).flatten ⧺
       [.atom (.keccak (((List.range 9).map fun c ↦ V.n (oqIn s kL k c)) ++
-          ((List.range 4).map fun c ↦ V.n (oqOut s kL (k - 1) (9 + c))))
-        ((List.range (oqOutN s k)).map fun c ↦ .n (oqOut s kL k c)) 0 (oqBlockFlags s k))]
+          ((List.range 4).map fun c ↦ V.n (oqOut s kL (k - 1) (9 + c))) ++ oqZeroSlots pr)
+        ((List.range (oqOutN s k)).map fun c ↦ .n (oqOut s kL k c)) (oqBlockFlags s k))]
 
 /-- The leaf hash of the cells at `pk`. -/
 def oqLeafT (s : Oq) (pk : ℕ → ℕ) (pr kL : ℕ) : List Stmt :=
@@ -221,18 +225,18 @@ def oqArmC (s : Oq) (A : ℕ) (pad : Bool) (i a r : ℕ) : ℕ :=
 
 /-- One level `l` of an arm: the node hashed with its sibling on the side the bit names
 (`keccak(node, sib)` at bit `0`, `keccak(sib, node)` at `1`) into the node above, one block in the
-even layout writing the digest's two cells: the zero/padding run at `pr` gives cells `4` to `7` (the
-run's cells `0, 1, 1, 2`) and the zero capacity (its cells `1` to `4`), the `0x80` constant at `c`
-cell `8`. -/
+even layout writing the digest's two cells: the zero/padding run at `pr` gives the tail, cells `4` to
+`7` (its cells `0` to `3`), the zero capacity (its cells `1` to `4`) and the zero value slots, the
+`0x80` constant at `c` cell `8`. -/
 def oqStepT (A d0 pr l c : ℕ) (bit : Bool) : List Stmt :=
   let n := oqNode A d0 l
   let sb := oqSib A l
   [.atom (.const (.n c) (word (2 ^ 63) 0)),
     .atom (.keccak ((if bit then [V.n sb, .n (sb + 1), .n n, .n (n + 1)]
         else [V.n n, .n (n + 1), .n sb, .n (sb + 1)]) ++
-      [V.n pr, .n (pr + 1), .n (pr + 1), .n (pr + 2), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3),
-        .n (pr + 4)])
-      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] 0 { w0 := true, w1 := true })]
+      [V.n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), .n c, .n (pr + 1), .n (pr + 2), .n (pr + 3),
+        .n (pr + 4)] ++ oqZeroSlots pr)
+      [.n (oqNode A d0 (l + 1)), .n (oqNode A d0 (l + 1) + 1)] { outTwo := true })]
 
 /-- Arm `a` of window `i` (`walk_window`): its six levels, the order bits `a`'s, then the node
 reached copied into the dispatch's result. The run's cells are numbered from `A`, the values after
@@ -242,8 +246,9 @@ def oqArmT (s : Oq) (A At : ℕ) (pad : Bool) (d0 pr i a : ℕ) : List Stmt :=
       oqStepT A d0 pr (6 * i + r) (oqArmC s At pad i a r) (a.testBit r)).flatten ⧺
     [.atom (.copy (.n (oqWk s At pad i + 6)) (.n (oqNode A d0 (6 * (i + 1)))))]
 
-/-- The value before the tie dispatch's first: the windows' dispatches' last. -/
-def oqTi (s : Oq) (A : ℕ) (pad : Bool) : ℕ := oqHo s A pad + oqWinLen * oqNpw s
+/-- The tie dispatch's `0x80` constant, the value before the dispatch's first: after the windows'
+dispatches. -/
+def oqTi (s : Oq) (A : ℕ) (pad : Bool) : ℕ := oqHo s A pad + oqWinLen * oqNpw s + 1
 
 /-- The cell of a run holding the path's window `j` (`walk_run`: the levels' nodes and siblings,
 the cap leaf's node, then the windows). -/
@@ -310,7 +315,7 @@ address, stored at `link[lo + 1]` for the next path; the record's windows' point
 run's pointer `prev`, loaded from `link[lo]` (`ld`, then `prev` is its cell `oqWp s A + 1`) or a
 value of the frame (the run before it in a level-0 iteration); the windows, the siblings hinted,
 the tie range checked, the padding run emitted (`pad`, then `pr` is its first cell) or reused at
-`pr`, the windows' dispatches and the tie's. -/
+`pr`, the windows' dispatches and the tie's, each run of dispatches after a `0x80` constant. -/
 def oqWalkT (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0 pr A : ℕ)
     (pad : Bool) : List Stmt :=
   [.atom (.frameAddr (.n A) (oqRun s A d0)), .atom (.load (.n A) link (lo + 1)),
@@ -326,7 +331,7 @@ def oqWalkT (s : Oq) (query link prev tie tabs cap flags : V) (ld : Bool) (lo d0
     [.atom (.const (.n (oqHo s (oqAt A ld) pad)) (word (2 ^ 63) 0))] ⧺
     ((List.range (oqNpw s)).map fun i ↦
       Stmt.match_ (.n (oqW s A + i)) ((List.range 64).map (oqArmT s A (oqAt A ld) pad d0 pr i))) ⧺
-    [.match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
+    [.atom (.const (.n (oqTi s (oqAt A ld) pad)) (word (2 ^ 63) 0)), .match_ tie ((List.range (s.pd + 2)).map (oqTieT s A (oqAt A ld) pad prev tabs cap flags d0))]
 
 /-- The cell a walk loads the previous run's pointer into. -/
 def oqPv (s : Oq) (A : ℕ) : V := .n (oqWp s A + 1)

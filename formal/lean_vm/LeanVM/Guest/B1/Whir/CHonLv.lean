@@ -258,15 +258,16 @@ def osRec : OsRec := match L.d with
   | .next _ W => W.osRec logN L.ix L.level L.s1 L.F L.rounds
   | .fin _ _ => default
 
-/-- **The guest's data of a non-final level**, given the root's cells and the pointer of
-`sent`. -/
-def midW (r0 r1 pS : E) : MidW :=
-  ⟨L.rw, L.nw.x0, L.nw.x1, L.nw.high, L.nw.n1, L.nw.y0, L.nw.nn, r0, r1, pS⟩
+/-- **The guest's data of a non-final level**, given the root's cells, the pointer of `sent` and
+the sponge's pointers `p` (`OsPtrs.mid`). -/
+def midW (r0 r1 pS : E) (p : E × E × E × E × E) : MidW :=
+  ⟨L.rw, L.nw.x0, L.nw.x1, L.nw.high, L.nw.n1, L.nw.y0, L.nw.nn, r0, r1, pS, p.1, p.2.1, p.2.2.1,
+    p.2.2.2.1, p.2.2.2.2⟩
 
-/-- **The guest's data of the final level**, given the root's cells and the pointer of the
-normalized lane. -/
-def finWD (r0 r1 pH : E) : FinWD :=
-  ⟨L.rw, L.fw.fold, L.fw.nn, r0, r1, pH⟩
+/-- **The guest's data of the final level**, given the root's cells, the pointer of the
+normalized lane and the sponge's pointers `p` (`OsPtrs.fin`). -/
+def finWD (r0 r1 pH : E) (p : E × E × E) : FinWD :=
+  ⟨L.rw, L.fw.fold, L.fw.nn, r0, r1, pH, p.1, p.2.1, p.2.2⟩
 
 /-- **The guest's claim at the level's start**: the Spec's plus the deficit of the records
 `recs` before it. -/

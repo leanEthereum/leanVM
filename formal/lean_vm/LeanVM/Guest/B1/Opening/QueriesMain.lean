@@ -96,7 +96,8 @@ theorem oqWalkT_flat (s : Oq) (query link prev tie tabs cap flags : V) (ld : Boo
     refine Or.inr ⟨_, _, rfl, fun arm ha ↦ ?_⟩
     obtain ⟨a, -, rfl⟩ := List.mem_map.mp ha
     exact oqArmT_atoms _ _ _ _ _ _ _ _
-  · rw [List.mem_singleton.mp h]
+  · rcases List.mem_pair.mp h with rfl | rfl
+    · exact Or.inl ⟨_, rfl⟩
     refine Or.inr ⟨_, _, rfl, fun arm ha ↦ ?_⟩
     obtain ⟨c, -, rfl⟩ := List.mem_map.mp ha
     exact oqTieT_atoms _ _ _ _ _ _ _ _ _ _

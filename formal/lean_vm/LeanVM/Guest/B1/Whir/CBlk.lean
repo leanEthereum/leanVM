@@ -191,8 +191,12 @@ theorem osMatP_noWin (plan : List (ℕ × ℕ × ℕ)) (mats : List OsMat) (base
 theorem osMat_noWin (base off k : ℕ) : (osMat base off k).1.all Stmt.noWin = true := by
   unfold osMat; split <;> rfl
 
+theorem osPad_noWin (pad : Option ℕ) (k : ℕ) : (osPad pad k).1.all Stmt.noWin = true := by
+  cases pad <;> rfl
+
 theorem osRates_noWin (c : OsCfg) (lvl : ℕ) (s : OsSt) : (osRates c lvl s).1.all Stmt.noWin = true := by
   unfold osRates
+  rw [List.all_append, osPad_noWin, Bool.true_and]
   refine noWin_cons rfl (noWin_cons (noWin_match fun arm harm => ?_) rfl)
   obtain ⟨⟨lv, r⟩, -, rfl⟩ := List.mem_map.mp harm
   exact noWin_flatten_map fun ⟨_, _⟩ => rfl
@@ -248,31 +252,28 @@ theorem call_blk {σ : Val} {r n : ℕ} {f : FnId} {args : List ℕ} (rets : Lis
 /-! ## The running state -/
 
 /-- **The running state's static facts**: the carried values and materializations below the next
-free value, the cursor's offset a word, the head's values (the fixed buffers', the zero run's)
-below it. -/
+free value, the cursor's offset a word, the head's values (the fixed buffers') below it. -/
 structure OsSt.Sf (c : OsCfg) (st : OsSt) : Prop where
   below : st.Below
   co : st.co < u128Bound
-  k : osZ c + 2 ≤ st.k
+  k : osHeadK c ≤ st.k
 
 /-- The fixed buffers' values lie below the next free value. -/
 theorem OsSt.Sf.kB {c : OsCfg} {st : OsSt} (h : st.Sf c) : osB c + 39 ≤ st.k := by
-  have := h.k; simp only [osZ, osPadV] at this; omega
+  have := h.k; simp only [osHeadK, ligNRates] at this; omega
 
-/-- **The running state's invariants**: its static facts, the materializations holding, the zero
-run's cells zero. -/
+/-- **The running state's invariants**: its static facts, the materializations holding, the
+padding run holding its constants once set. -/
 structure OsSt.Ok (c : OsCfg) (σ : Val) (st : OsSt) : Prop where
   sf : st.Sf c
   mats : MatsOk σ st.mats
-  pad : PadZ σ c
+  pad : PadOk σ st.pad
 
 /-- The state's invariants on a valuation agreeing below its next free value. -/
 theorem OsSt.Ok.agree {c : OsCfg} {σ σ' : Val} {st : OsSt} (h : st.Ok c σ)
-    (ha : AgreeBelow st.k σ σ') : st.Ok c σ' := by
-  have hk := h.sf.k
-  refine ⟨h.sf, matsOk_agree h.mats h.sf.below.mats fun i hi ↦ ha i hi, ?_⟩
-  obtain ⟨a, b⟩ := h.pad
-  exact ⟨by rw [ha _ (by omega)]; exact a, by rw [ha _ (by omega)]; exact b⟩
+    (ha : AgreeBelow st.k σ σ') : st.Ok c σ' :=
+  ⟨h.sf, matsOk_agree h.mats h.sf.below.mats fun i hi ↦ ha i hi,
+    OsSt.padOk_agree h.sf.below ha h.pad⟩
 
 /-- The cursor and claim on a valuation agreeing below the next free value. -/
 theorem OsSt.Sf.vals {c : OsCfg} {σ σ' : Val} {st : OsSt} (h : st.Sf c) (ha : AgreeBelow st.k σ σ') :

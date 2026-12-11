@@ -14,18 +14,20 @@ public import LeanVM.Guest.B1.Whir.Squeezes
 # `level_positions`, placed
 
 `level_positions__L{d}_L{cd}(w0, fs0, queries, tabs, g^S)` (`lpBody d cd loop`) allocates its
-squeeze run `sqz` (`S + 1` words), stores the token `fs0` in its row `1`, decodes the first word
+squeeze run `sqz` (`S + 1` words), stores the sponge's pointer `fs0` in its row `1`, decodes the first word
 `w0` (`decode_query_windows__L{d}_L{cd}`), runs its loop (`lpLoopBody d cd loop`, the squeeze
-loop's template at offset `0`) over the squeezes `1 .. S - 1`, each decoding the next squeeze's
-word and storing the next token, and returns the last row's token. The decoders are a group of callees
-placed after its frame and its run (`os_sq_groupE`): decoder `j`'s frame at `lpDecPos … fp j`,
-its windows a run of that frame, which the records' window pointers name.
+loop's template at offset `0`) over the squeezes `1 .. S - 1`, each permuting the state its row's pointer
+names, decoding the challenge and storing the pointer to its output run in the next row, and returns the
+last row's pointer. The decoders are a group of callees placed after its frame and its run (`os_sq_groupE`):
+decoder `j`'s frame at `lpDecPos … fp j`, its windows a run of that frame, which the records' window pointers
+name; the loop's iteration `t`'s output run in its frame (`sqStRuns`).
 
 **The statement** (`LpAtDE`, `LpAtE.lean`): with the helper at `fp`, on every memory holding the caller's words
-`Lin fp` (the window table at `tabs`, squeeze `j`'s positions `qwPosOf d (w j) i` in the records
-at `queries`, offset `j·(128/d) + i`, and the pointers into decoder `j`'s run `qWins` past them),
-the helper relates `[w 0, t0, queries, tabs, g^S]` to `[t0]` (every row of its squeeze run the
-token `t0`, the squeezes' words any), handing back the decoders' runs.
+`Lin fp` (the sponge `S0` at `fs0`, the window table at `tabs`, squeeze `j`'s positions `qwPosOf d (w j) i` in
+the records at `queries`, offset `j·(128/d) + i`, and the pointers into decoder `j`'s run `qWins` past them),
+squeeze `j ≥ 1`'s word the challenge of the squeeze state `j` from `S0`, the helper relates
+`[w 0, fs0, queries, tabs, g^S]` to the last row's pointer (`lpLast`), handing back the decoders' runs and the
+loop's output runs.
 -/
 
 namespace LeanVM.Guest.B1
@@ -34,6 +36,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 open LeanVM.Guest.B1.Whir
 open LeanVM.Protocol.Verifier hiding Layout
+open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
 
 @[expose] public section
 
@@ -50,10 +53,23 @@ def lpKidsAt (fs : FnId → ℕ) (name : FnId) (S fp : ℕ) : ℕ := fp + fs nam
 def lpDecPos (fs : FnId → ℕ) (name loop : FnId) (S d cd fp j : ℕ) : ℕ :=
   sqDecPos fs (lpLvP d cd) loop S (lpKidsAt fs name S fp) j
 
-/-- The decoders' runs: decoder `j`'s windows of squeeze `j`'s word `w j`. -/
-def lpRuns (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (S d cd : ℕ) (w : ℕ → E)
-    (fp : ℕ) : Layout :=
-  sqGroupRuns fs cert (lpLvP d cd) loop S (lpKidsAt fs name S fp) w
+/-- The loop's frame, `level_positions` entered at `fp`: past the first decoder's. -/
+def lpLoopAt (fs : FnId → ℕ) (name : FnId) (S d cd fp : ℕ) : ℕ :=
+  lpKidsAt fs name S fp + fs (dqwName d cd)
+
+/-- The pointer in row `1 + t` of the squeeze run: `fs0`, then the loop's iteration `t - 1`'s output run. -/
+def lpPtr (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (S d cd fp : ℕ) (t0 : E) (t : ℕ) : E :=
+  sqPtr fs cert loop (lpLoopAt fs name S d cd fp) t0 t
+
+/-- The pointer `level_positions` returns: its last row's. -/
+def lpLast (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (S d cd fp : ℕ) (t0 : E) : E :=
+  lpPtr fs cert name loop S d cd fp t0 (S - 1)
+
+/-- The decoders' runs, decoder `j`'s windows of squeeze `j`'s word `w j`, and the loop's output runs, the
+squeezes' states from `S0`. -/
+def lpRuns (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop : FnId) (S d cd : ℕ) (S0 : KeccakState)
+    (w : ℕ → E) (fp : ℕ) : Layout :=
+  sqGroupRuns fs cert (lpLvP d cd) loop S (lpKidsAt fs name S fp) S0 w
 
 /-- The words of `level_positions`: its frame, its squeeze run and its decoders' group. -/
 def lpN (fs : FnId → ℕ) (name loop : FnId) (S d cd : ℕ) : ℕ :=

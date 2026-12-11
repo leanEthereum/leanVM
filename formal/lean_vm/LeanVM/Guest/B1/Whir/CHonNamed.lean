@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Whir.CHonMemFin
 import LeanVM.Guest.B1.Whir.CHonMemLv
 import LeanVM.Guest.B1.Whir.CHonLvP
 import LeanVM.Guest.B1.Whir.Folds
+import LeanVM.Guest.B1.Whir.CHonLvs
 
 /-!
 # The named callees at their honest values
@@ -22,8 +23,9 @@ The calls' values of each block (`cvOf`, the body's at the honest data `cvLv` an
 arguments and returns: a plain block's call statements are its frames (`calls_plain`); level `l`'s frames before
 its positions are its `opening_message` and, at a non-final level, its `squeeze_point_from` (`osPreA_callS_mid`,
 `osPreA_callS_fin`), the closing rounds' their `opening_tail_round`s (`osTlCallsA_spec`). With the reads of the run's
-words (the cursor's words, `sent`, `final_msg`, `ood_z`), `named_of` gives `OsNamedA` at the run's sponges: level
-`l`'s message words `msgW l`, the closing rounds' words `h.Lf.fw.pairs`; `spP_of` gives the commitments' states.
+words (the cursor's words, `sent`, `final_msg`, `ood_z`: `BodyFacts.reads_mid`, `reads_fin`, `reads_tail`),
+`named_of` gives `OsNamedA` at the run's sponges: level
+`l`'s message words, the closing rounds' words, through the sponge's data `Sp` on the run (`SpFacts`).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -76,7 +78,8 @@ theorem osCommit_callS (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : ∃ a1 r
   unfold osCommit
   dsimp only
   simp only [List.filterMap_append, Arm.callS_atoms (Arm.osHeap_atoms _ _), Arm.callS_atoms (Arm.osCurS_atoms _),
-    Arm.callS_atoms (Arm.gcInlineT_atoms _ _ _ _), Arm.callS_atoms (Arm.osMatS_atoms _ _ _ _), List.nil_append]
+    Arm.callS_atoms (Arm.gcInlineT_atoms _ _ _ _), Arm.callS_atoms (Arm.osMatS_atoms _ _ _ _),
+    Arm.callS_atoms (Arm.osPtr_atoms _), Arm.callS_atoms (Arm.osPad_atoms _ _), List.nil_append]
   exact ⟨_, _, _, _, rfl, rfl, by simp [osRun], rfl, rfl⟩
 
 theorem osFinalMsg_callS (c : OsCfg) (lv : OsLv) (s : OsSt) : ∃ a r : List V,
@@ -84,7 +87,8 @@ theorem osFinalMsg_callS (c : OsCfg) (lv : OsLv) (s : OsSt) : ∃ a r : List V,
     a.length = 3 ∧ r.length = 4 := by
   unfold osFinalMsg
   dsimp only
-  simp only [List.filterMap_append, Arm.callS_atoms (Arm.osCurS_atoms _), List.nil_append]
+  simp only [List.filterMap_append, Arm.callS_atoms (Arm.osCurS_atoms _), Arm.callS_atoms (Arm.osPtr_atoms _),
+    List.nil_append]
   exact ⟨_, _, rfl, rfl, by simp [osRun]⟩
 
 theorem osPreA_split (c : OsCfg) (l : ℕ) :
@@ -139,35 +143,24 @@ theorem osTlCallsA_spec (c : OsCfg) :
   rw [cvOf_plain (Arm.osTail_plain _ _)]
   rfl
 
-/-- **The closing rounds' calls' values, round `j`'s**: its token and claim, the cursor `2j` words on, the table,
-and `opening_tail_round`'s returns from the state after the rounds before it. -/
-theorem tailCV_getElem? (tabs : E) : ∀ (pairs : List (E × E)) (S : KeccakState) (tok cl cur : E) (j : ℕ),
-    j < pairs.length → ∃ tk cl' : E, (tailCV tabs pairs S tok cl cur)[j]? = some
-      ([tk, cur * gen ^ (2 * j), cl', tabs] ++
-        tailRets ((pairs.take j).foldl tailState S) (cur * gen ^ (2 * j)) cl' (pairs.getD j (0, 0)))
-  | [], _, _, _, _, _, h => absurd h (by simp)
-  | p :: rest, S, tok, cl, cur, 0, _ => ⟨tok, cl, by simp [tailCV]⟩
-  | p :: rest, S, tok, cl, cur, j + 1, h => by
-    obtain ⟨tk, cl', e⟩ := tailCV_getElem? tabs rest (tailState S p) 0 ((tailRets S cur cl p).getD 2 0)
-      (cur * gen ^ 2) j (by simpa using h)
-    refine ⟨tk, cl', ?_⟩
+/-- **The closing rounds' calls' values, round `j`'s**: its sponge's pointer (`sp`, then the rounds'
+returned `ts`) and claim, the cursor `2j` words on, the table, and `opening_tail_round`'s returns
+from the state after the rounds before it. -/
+theorem tailCV_getElem? (tabs : E) : ∀ (pairs : List (E × E)) (S : KeccakState) (sp cl cur : E) (ts : List E)
+    (j : ℕ), j < pairs.length → ∃ cl' : E, (tailCV tabs pairs S sp cl cur ts)[j]? = some
+      ([(sp :: ts).getD j 0, cur * gen ^ (2 * j), cl', tabs] ++
+        tailRets ((pairs.take j).foldl tailState S) (cur * gen ^ (2 * j)) cl' (pairs.getD j (0, 0))
+          (ts.getD j 0))
+  | [], _, _, _, _, _, _, h => absurd h (by simp)
+  | p :: rest, S, sp, cl, cur, ts, 0, _ => ⟨cl, by simp [tailCV]⟩
+  | p :: rest, S, sp, cl, cur, ts, j + 1, h => by
+    obtain ⟨cl', e⟩ := tailCV_getElem? tabs rest (tailState S p) (ts.getD 0 0) ((tailRets S cur cl p (ts.getD 0 0)).getD 2 0)
+      (cur * gen ^ 2) ts.tail j (by simpa using h)
+    refine ⟨cl', ?_⟩
     have hp : cur * gen ^ 2 * gen ^ (2 * j) = cur * gen ^ (2 * (j + 1)) := by
       rw [mul_gen_pow_add]; congr 2; omega
-    simp only [tailCV, List.getElem?_cons_succ, e, List.take_succ_cons, List.foldl_cons, List.getD_cons_succ, hp]
-
-theorem osRoundsA_cap : ∀ (n : ℕ) (A : KeccakState) (xs : List E), osRoundsA n A xs = roundsCap n A xs
-  | 0, _, _ => rfl
-  | n + 1, _, _ => osRoundsA_cap n _ _
-
-namespace OsHD
-
-/-- **Level `l`'s message words and nonce**: at the final level its lane and the query nonce, else the next root's
-two cells, the high part and the out-of-domain nonce. -/
-noncomputable def msgW (h : OsHD) (l : ℕ) : List E × E :=
-  if l = h.c.yrLevel then (h.Lf.fw.fold, h.Lf.fw.nn)
-  else ((h.L l).nw.x0 :: (h.L l).nw.x1 :: (h.L l).nw.high, (h.L l).nw.n1)
-
-end OsHD
+    simp only [tailCV, List.getElem?_cons_succ, e, List.take_succ_cons, List.foldl_cons, List.getD_cons_succ, hp,
+      getD_cons_tail, getD_tail]
 
 namespace LvFacts
 
@@ -187,39 +180,169 @@ theorem mu_eq {l : ℕ} (hl : l < h.c.yrLevel) : (h.L l).mu h.logN = (osLvA h.c 
   rw [LvAt.s1, roundsSpec_alphas_length, F.gam l (by omega), hfold]
   exact hcols
 
-/-- The state level `l` starts from, by the levels' `λ` permutations. -/
-theorem lvStart {l : ℕ} (hl : l < h.c.levels.length) :
-    osLvStartA (h.SAt 0) (lvSp h.logN h.Ls) l = h.SAt l := by
-  cases l with
-  | zero => rfl
-  | succ l => exact (F.SAt_succ l hl).symm
-
-/-- **The state level `l`'s message starts from** is the run's, after its rounds. -/
-theorem msgIn {l : ℕ} (hl : l < h.c.levels.length) :
-    osMsgInA h.c (h.SAt 0) (lvSp h.logN h.Ls) l = (h.L l).S1 := by
-  have hy := F.yrE
-  have hS : h.SAt l = (h.L l).S := by simp only [OsHD.SAt, show l ≤ h.c.yrLevel by omega, ↓reduceIte]
-  unfold osMsgInA
-  rw [F.lvStart hl, osRoundsA_cap, hS, ← F.fold_eq hl]
-  rfl
-
 end LvFacts
+
+namespace SpFacts
+
+variable {h : OsHD} {Sp : OsSpD} (G : SpFacts h Sp)
+include G
+
+/-- **The state a non-final level's message starts from** is the run's, after its rounds, its words
+the run's. -/
+theorem msgMid {xs : List E} {lane : ℕ} {w : WhirEnd} (F : LvFacts h xs lane w) {l : ℕ} (hl : l < h.c.yrLevel) :
+    osMsgInA h.c Sp l = (h.L l).S1 ∧
+      osMsgA h.c Sp l = ((h.L l).nw.x0 :: (h.L l).nw.x1 :: (h.L l).nw.high, (h.L l).nw.n1) := by
+  have hy := F.yrE
+  have hne : l ≠ h.c.yrLevel := by omega
+  obtain ⟨erw, ex0, ex1, ehi, en1, -⟩ := G.mid l hl 0
+  refine ⟨?_, ?_⟩
+  · simp only [osMsgInA, hne, ↓reduceIte, MidW.S1, roundsTr_cap, erw, G.st l (by omega),
+      h.SAt_of (show l ≤ h.c.yrLevel by omega), ← F.fold_eq (by omega : l < h.c.levels.length)]
+    rfl
+  · simp only [osMsgA, hne, ↓reduceIte, MidW.msg, ex0, ex1, ehi, en1]
+    rfl
+
+/-- **The state the final level's message starts from** is the run's, after its rounds, its words
+the run's. -/
+theorem msgFin {xs : List E} {lane : ℕ} {w : WhirEnd} (F : LvFacts h xs lane w) :
+    osMsgInA h.c Sp h.c.yrLevel = h.Lf.S1 ∧ osMsgA h.c Sp h.c.yrLevel = (h.Lf.fw.fold, h.Lf.fw.nn) := by
+  have hy := F.yrE
+  obtain ⟨erw, ela, enq, -⟩ := G.fin 0
+  refine ⟨?_, ?_⟩
+  · simp only [osMsgInA, ↓reduceIte, FinWD.S1, roundsTr_cap, erw, G.st _ le_rfl, h.SAt_of le_rfl,
+      ← F.fold_eq (by omega : h.c.yrLevel < h.c.levels.length)]
+    rfl
+  · simp only [osMsgA, ↓reduceIte, ela, enq]
+    rfl
+
+end SpFacts
+
+
 
 namespace BodyFacts
 
 variable {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} (F : BodyFacts h args xs lane w)
 include F
 
+/-- **A non-final level's words in memory**: its message and nonce at its cursor past its rounds, its
+message in `sent`, its out-of-domain point at its `ood_z` slot. -/
+theorem reads_mid {b : ℕ} {cur : E} {l : ℕ} (hl : l < h.c.yrLevel) :
+    ∀ rd, OsMemC h.c b h.own cur xs rd →
+      ReadsAt rd (MidW.cur1 (h.c.levels.getD l default) (cur * gen ^ (xs.length - (h.xsAt l).length)))
+        (((h.L l).nw.x0 :: (h.L l).nw.x1 :: (h.L l).nw.high) ++ [(h.L l).nw.n1]) ∧
+      ReadsAt rd (osPtrA h.c b (11 + l)) ((h.L l).nw.x0 :: (h.L l).nw.x1 :: (h.L l).nw.high) ∧
+      ReadsAt rd (osPtrA h.c b 7 * gen ^ ((l + 1) * ligColsCap))
+        (challengeOf (omState ⟨(h.L l).S1, []⟩ ((h.L l).nw.x0 :: (h.L l).nw.x1 :: (h.L l).nw.high)
+            (some (h.L l).nw.n1)) ::
+          ((⟨omState ⟨(h.L l).S1, []⟩ ((h.L l).nw.x0 :: (h.L l).nw.x1 :: (h.L l).nw.high) (some (h.L l).nw.n1),
+            []⟩ : Fs).squeezeN ((osLvA h.c l).logCols - 1)).1) := by
+  have hy := F.lv.yrE
+  have hln : l < h.c.levels.length := by omega
+  have hS := F.lv.hs
+  obtain ⟨-, hfold, -, -, hdepth, hqueries, -, -, -, hsq, -⟩ := F.lv.mid l hl
+  have hmu := F.lv.mu_eq hl
+  have hdep : (h.c.levels.getD l default).depth = (h.L l).dp h.logN := by
+    rw [hdepth]; show _ = (h.L l).mu h.logN + _; rw [hmu]
+  obtain ⟨rw, W', hd, hrl7, -, hxsL, -, hnext, -, -, -⟩ := id (F.lv.step l hl)
+  have hLnw : (h.L l).nw = W' := by simp only [LvAt.nw, hd]
+  have hhl : W'.high.length = (osLvA h.c l).folds := by rw [hnext.hlen, hfold]
+  have hrwl : rw.length = 5 * (osLvA h.c l).folds := by rw [hrl7, hfold]
+  have hE := midEqs (F.lv.step l hl) hfold hmu hdep hqueries hsq 0 0 0 0 (0, 0, 0, 0, 0)
+  have hmsg : MidW.msg ((h.L l).midW 0 0 0 (0, 0, 0, 0, 0)) = W'.x0 :: W'.x1 :: W'.high := by
+    show (h.L l).nw.x0 :: (h.L l).nw.x1 :: (h.L l).nw.high = _
+    rw [hLnw]
+  have hn1 : ((h.L l).midW 0 0 0 (0, 0, 0, 0, 0)).n1 = W'.n1 := by
+    show (h.L l).nw.n1 = _
+    rw [hLnw]
+  rw [hLnw]
+  have hsuf : (h.L l).xs <:+ xs := by obtain ⟨p, hp⟩ := F.lv.suf l hln; exact ⟨p, hp.symm⟩
+  have hxa : h.xsAt l = (h.L l).xs := by simp only [OsHD.xsAt, show l ≤ h.c.yrLevel by omega, ↓reduceIte]
+  have hxs' : (h.L l).xs = rw ++ ((W'.x0 :: W'.x1 :: W'.high ++ [W'.n1]) ++ ([W'.y0, W'.nn] ++ (h.L (l + 1)).xs)) := by
+    rw [hxsL]; simp [NextW.words]
+  rintro rd ⟨hrdx, hm⟩
+  have hlen : 5 * (osLvA h.c l).folds + ((W'.x0 :: W'.x1 :: W'.high) ++ [W'.n1]).length ≤ (h.L l).xs.length := by
+    rw [hxs']; simp [hrwl]
+  have r1 := segR hrdx hsuf (k := 5 * (osLvA h.c l).folds) (m := ((W'.x0 :: W'.x1 :: W'.high) ++ [W'.n1]).length) hlen
+  rw [hxs', seg_eq hrwl.symm, ← hxs'] at r1
+  refine ⟨?_, ?_, ?_⟩
+  · simp only [MidW.cur1, hxa, mul_gen_pow_add]
+    exact r1
+  · have hrd := h.reads hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQposA; omega)
+      (by rw [h.ownW_sent hl, hS.sent hl]; simp only [OsHD.sentC, hLnw, List.length_cons, hhl]; omega)
+    rw [h.ownW_sent hl] at hrd
+    simpa only [OsHD.sentC, hLnw] using hrd
+  · have hz := h.ood_rows hS hm hl (F.lv.z0 l hl)
+    rw [← hE.z0] at hz
+    simpa only [hmsg, hn1] using hz
+
+/-- **The final level's words in memory**: its message and nonce at its cursor past its rounds, its
+message in `final_msg`. -/
+theorem reads_fin {b : ℕ} {cur : E} :
+    ∀ rd, OsMemC h.c b h.own cur xs rd →
+      ReadsAt rd (MidW.cur1 (h.c.levels.getD h.c.yrLevel default)
+        (cur * gen ^ (xs.length - (h.xsAt h.c.yrLevel).length))) (h.Lf.fw.fold ++ [h.Lf.fw.nn]) ∧
+      ReadsAt rd (osPtrA h.c b 0) h.Lf.fw.fold := by
+  have hy := F.lv.yrE
+  have hln : h.c.yrLevel < h.c.levels.length := by omega
+  have hS := F.lv.hs
+  obtain ⟨-, hfold, -⟩ := F.lv.fin
+  obtain ⟨rw, W', hd, hrl7, -, hxsL, -, -, -⟩ := id F.lv.last
+  have hLfw : h.Lf.fw = W' := by simp only [LvAt.fw, hd]
+  have hrwl : rw.length = 5 * (osLvA h.c h.c.yrLevel).folds := by rw [hrl7, hfold]
+  have hfl : W'.fold.length = h.c.yrLen + (osLvA h.c h.c.yrLevel).folds := by rw [← hLfw]; exact F.lv.lane
+  rw [hLfw]
+  have hsuf : h.Lf.xs <:+ xs := by obtain ⟨p, hp⟩ := F.lv.suf _ hln; exact ⟨p, hp.symm⟩
+  have hxa : h.xsAt h.c.yrLevel = h.Lf.xs := by simp only [OsHD.xsAt, le_refl, ↓reduceIte]
+  have hxs' : h.Lf.xs = rw ++ ((W'.fold ++ [W'.nn]) ++ tailWords W'.pairs) := by
+    rw [hxsL]; simp [FinW.words]
+  rintro rd ⟨hrdx, hm⟩
+  have hlen : 5 * (osLvA h.c h.c.yrLevel).folds + (W'.fold ++ [W'.nn]).length ≤ h.Lf.xs.length := by
+    rw [hxs']; simp [hrwl]
+  have r1 := segR hrdx hsuf (k := 5 * (osLvA h.c h.c.yrLevel).folds) (m := (W'.fold ++ [W'.nn]).length) hlen
+  rw [hxs', seg_eq hrwl.symm, ← hxs'] at r1
+  refine ⟨?_, ?_⟩
+  · simp only [MidW.cur1, hxa, mul_gen_pow_add]
+    exact r1
+  · have h2 : (osSizesL h.c).getD 0 0 = h.c.yrLen + (osLvA h.c h.c.yrLevel).folds := by
+      rw [hS.head (j := 0) (by omega)]; rfl
+    have hrd := h.reads hm (hS.headLt (j := 0) (by omega)) (by unfold osIxQposA; omega)
+      (by rw [h.ownW_fmsg, h2, OsHD.fmsgC, hLfw, hfl])
+    rw [h.ownW_fmsg, OsHD.fmsgC, hLfw] at hrd
+    exact hrd
+
+/-- **A closing round's words in memory**, at its cursor. -/
+theorem reads_tail {b : ℕ} {cur : E} {j : ℕ} (hj : j < h.c.yrLog) :
+    ∀ rd, OsMemC h.c b h.own cur xs rd →
+      ReadsAt rd (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length) * gen ^ (2 * j))
+        [(h.Lf.fw.pairs.getD j (0, 0)).1, (h.Lf.fw.pairs.getD j (0, 0)).2] := by
+  intro rd hrd
+  have hy := F.lv.yrE
+  have hn : ¬ h.c.levels.length ≤ h.c.yrLevel := by omega
+  have hxa : h.xsAt h.c.levels.length = tailWords h.Lf.fw.pairs := by simp only [OsHD.xsAt, hn, ↓reduceIte]
+  have hjp : j < h.Lf.fw.pairs.length := by rw [F.pl]; exact hj
+  have r := segR hrd.1 F.tsuf (k := 2 * j) (m := 2) (by rw [tailWords_length]; omega)
+  rw [tailWords_seg _ _ hjp] at r
+  rw [hxa, mul_gen_pow_add]
+  exact r
+
+end BodyFacts
+
+namespace BodyFacts
+
+variable {h : OsHD} {args xs : List E} {lane : ℕ} {w : WhirEnd} (F : BodyFacts h args xs lane w)
+  {Sp : OsSpD} (G : SpFacts h Sp)
+include F G
+
 /-- **A non-final level's message and out-of-domain point at their honest values.** -/
 theorem named_mid {b : ℕ} {cur tabs : E} {σ : Val} {l : ℕ} (hl : l < h.c.yrLevel)
     (hcv : cvOf (osLevel h.c l (h.c.levels.getD l default) (osStAt h.c l)).1 σ =
-      h.cvLv b tabs cur xs l (σ (.n osRate))) :
+      h.cvLv Sp b tabs cur xs l (σ (.n osRate))) :
     ∀ x ∈ (osPreA h.c l).filterMap Main.Stmt.callS,
       (∀ n nonce, osKindOf x.2.1 = some (.msg n nonce) →
-        OmHonA (OsMemQ h.c b h.own cur tabs xs) (osMsgInA h.c (h.SAt 0) (lvSp h.logN h.Ls) l) (h.msgW l) n
-          (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
+        OmHonA (OsMemC h.c b h.own cur xs) (osMsgInA h.c Sp l) (osMsgA h.c Sp l) n (osMsgPtrA h.c Sp l)
+          (osMsgRetA h.c Sp l) (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
       ∀ n, osKindOf x.2.1 = some (.spf n) →
-        SpfHonA (OsMemQ h.c b h.own cur tabs xs) (osMsgOutA h.c (h.SAt 0) (lvSp h.logN h.Ls) (h.msgW l) l) n
+        SpfHonA (OsMemC h.c b h.own cur xs) (osMsgOutA h.c Sp l) n (Sp.mid l).t1 (Sp.mid l).t2
           (x.2.2.1.map σ) (x.2.2.2.map σ) := by
   have hy := F.lv.yrE
   have hln : l < h.c.levels.length := by omega
@@ -249,52 +372,26 @@ theorem named_mid {b : ℕ} {cur tabs : E} {σ : Val} {l : ℕ} (hl : l < h.c.yr
   have hhl : W'.high.length = (osLvA h.c l).folds := by rw [hnext.hlen, hfold]
   have hrwl : rw.length = 5 * (osLvA h.c l).folds := by rw [hrl7, hfold]
   have hE := midEqs (F.lv.step l hl) hfold hmu hdep hqueries hsq (digestHalves (h.root l)).1
-    (digestHalves (h.root l)).2 (osPtrA h.c b (11 + l)) (h.claimAt l)
-  have hin := F.lv.msgIn hln
-  have hW : h.msgW l = (W'.x0 :: W'.x1 :: W'.high, W'.n1) := by
-    simp only [OsHD.msgW, hny, ↓reduceIte, hLnw]
+    (digestHalves (h.root l)).2 (osPtrA h.c b (11 + l)) (h.claimAt l) (midPtrs (Sp.mid l))
+  obtain ⟨hin, hM⟩ := G.msgMid F.lv hl
+  rw [hLnw] at hM
+  have hSA : h.SAt l = (h.L l).S := by simp only [OsHD.SAt, show l ≤ h.c.yrLevel by omega, ↓reduceIte]
   have hS1 : MidW.S1 (h.c.levels.getD l default) (h.SAt l) (h.claimAt l)
-      ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 (osPtrA h.c b (11 + l))) =
-      osMsgInA h.c (h.SAt 0) (lvSp h.logN h.Ls) l := by
-    have hSA : h.SAt l = (h.L l).S := by simp only [OsHD.SAt, show l ≤ h.c.yrLevel by omega, ↓reduceIte]
+      ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2 (osPtrA h.c b (11 + l))
+        (midPtrs (Sp.mid l))) = osMsgInA h.c Sp l := by
     rw [hin, hSA]
     exact hE.S1
   have hmsg : MidW.msg ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2
-      (osPtrA h.c b (11 + l))) = W'.x0 :: W'.x1 :: W'.high := by
+      (osPtrA h.c b (11 + l)) (midPtrs (Sp.mid l))) = W'.x0 :: W'.x1 :: W'.high := by
     show (h.L l).nw.x0 :: (h.L l).nw.x1 :: (h.L l).nw.high = _
     rw [hLnw]
   have hn1 : ((h.L l).midW (digestHalves (h.root l)).1 (digestHalves (h.root l)).2
-      (osPtrA h.c b (11 + l))).n1 = W'.n1 := by
+      (osPtrA h.c b (11 + l)) (midPtrs (Sp.mid l))).n1 = W'.n1 := by
     show (h.L l).nw.n1 = _
     rw [hLnw]
   -- the memory
-  have hsuf : (h.L l).xs <:+ xs := by obtain ⟨p, hp⟩ := F.lv.suf l hln; exact ⟨p, hp.symm⟩
-  have hxa : h.xsAt l = (h.L l).xs := by simp only [OsHD.xsAt, show l ≤ h.c.yrLevel by omega, ↓reduceIte]
-  have hxs' : (h.L l).xs = rw ++ ((W'.x0 :: W'.x1 :: W'.high ++ [W'.n1]) ++ ([W'.y0, W'.nn] ++ (h.L (l + 1)).xs)) := by
-    rw [hxsL]; simp [NextW.words]
-  have hmem : ∀ rd, OsMemQ h.c b h.own cur tabs xs rd →
-      ReadsAt rd (MidW.cur1 (h.c.levels.getD l default) (cur * gen ^ (xs.length - (h.xsAt l).length)))
-        ((W'.x0 :: W'.x1 :: W'.high) ++ [W'.n1]) ∧
-      ReadsAt rd (osPtrA h.c b (11 + l)) (W'.x0 :: W'.x1 :: W'.high) ∧
-      ReadsAt rd (osPtrA h.c b 7 * gen ^ ((l + 1) * ligColsCap))
-        (challengeOf (omState (h.L l).S1 (W'.x0 :: W'.x1 :: W'.high) (some W'.n1)) ::
-          ((⟨omState (h.L l).S1 (W'.x0 :: W'.x1 :: W'.high) (some W'.n1), []⟩ : Fs).squeezeN
-            ((osLvA h.c l).logCols - 1)).1) := by
-    rintro rd ⟨hrdx, -, hm⟩
-    have hlen : 5 * (osLvA h.c l).folds + ((W'.x0 :: W'.x1 :: W'.high) ++ [W'.n1]).length ≤ (h.L l).xs.length := by
-      rw [hxs']; simp [hrwl]
-    have r1 := segR hrdx hsuf (k := 5 * (osLvA h.c l).folds) (m := ((W'.x0 :: W'.x1 :: W'.high) ++ [W'.n1]).length) hlen
-    rw [hxs', seg_eq hrwl.symm, ← hxs'] at r1
-    refine ⟨?_, ?_, ?_⟩
-    · simp only [MidW.cur1, hxa, mul_gen_pow_add]
-      exact r1
-    · have hrd := h.reads hm (hS.sentLt (le_of_lt hl)) (by unfold osIxQposA; omega)
-        (by rw [h.ownW_sent hl, hS.sent hl]; simp only [OsHD.sentC, hLnw, List.length_cons, hhl]; omega)
-      rw [h.ownW_sent hl] at hrd
-      simpa only [OsHD.sentC, hLnw] using hrd
-    · have hz := h.ood_rows hS hm hl (F.lv.z0 l hl)
-      rw [← hE.z0] at hz
-      simpa only [hmsg, hn1] using hz
+  have hmem := F.reads_mid (b := b) (cur := cur) hl
+  rw [hLnw] at hmem
   intro x hx
   rw [hcs] at hx
   rcases List.mem_cons.mp hx with rfl | hx
@@ -302,34 +399,36 @@ theorem named_mid {b : ℕ} {cur tabs : E} {σ : Val} {l : ℕ} (hl : l < h.c.yr
     rw [kom] at hK
     obtain ⟨hn, -⟩ := OsKind.msg.inj (Option.some.inj hK)
     subst hn
-    show OmHonA _ _ _ _ (List.map σ a1) (List.map σ r1)
-    rw [hW]
-    exact ⟨by simp only [List.length_cons, hhl]; omega, _, _, _, 0, ea1,
-      by rw [er1, hS1, hmsg, hn1], fun rd hrd ↦ ⟨(hmem rd hrd).1, (hmem rd hrd).2.1⟩⟩
+    show OmHonA _ _ _ _ _ _ (List.map σ a1) (List.map σ r1)
+    rw [hM]
+    simp only [osMsgPtrA, osMsgRetA, hny, ↓reduceIte]
+    refine ⟨by simp only [List.length_cons, hhl]; omega, _, _, ea1, ?_,
+      fun rd hrd ↦ ⟨(hmem rd hrd).1, (hmem rd hrd).2.1⟩⟩
+    rw [er1, hS1, hmsg, hn1, hin]
+    rfl
   · rw [List.mem_singleton] at hx
     subst hx
     refine ⟨fun n nonce hK ↦ (by rw [kspf] at hK; cases hK), fun n hK ↦ ?_⟩
     rw [kspf] at hK
     obtain rfl := OsKind.spf.inj (Option.some.inj hK)
-    show SpfHonA _ _ _ (List.map σ a2) (List.map σ r2)
-    refine ⟨_, _, _, _, ea2, er2, fun rd hrd ↦ ?_⟩
+    show SpfHonA _ _ _ _ _ (List.map σ a2) (List.map σ r2)
+    refine ⟨_, _, ea2, er2, fun rd hrd ↦ ?_⟩
     have := (hmem rd hrd).2.2
-    rw [hW, osMsgOutA, hin]
-    simp only [hS1, hmsg, hn1, hin]
+    rw [osMsgOutA, hin, hM]
+    simp only [hS1, hmsg, hn1, hin] at this ⊢
     exact this
 
 /-- **The final level's message at its honest values.** -/
 theorem named_fin {b : ℕ} {cur tabs : E} {σ : Val}
     (hcv : cvOf (osLevel h.c h.c.yrLevel (h.c.levels.getD h.c.yrLevel default) (osStAt h.c h.c.yrLevel)).1 σ =
-      h.cvLv b tabs cur xs h.c.yrLevel (σ (.n osRate))) :
+      h.cvLv Sp b tabs cur xs h.c.yrLevel (σ (.n osRate))) :
     ∀ x ∈ (osPreA h.c h.c.yrLevel).filterMap Main.Stmt.callS,
       (∀ n nonce, osKindOf x.2.1 = some (.msg n nonce) →
-        OmHonA (OsMemQ h.c b h.own cur tabs xs) (osMsgInA h.c (h.SAt 0) (lvSp h.logN h.Ls) h.c.yrLevel)
-          (h.msgW h.c.yrLevel) n (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
+        OmHonA (OsMemC h.c b h.own cur xs) (osMsgInA h.c Sp h.c.yrLevel) (osMsgA h.c Sp h.c.yrLevel) n
+          (osMsgPtrA h.c Sp h.c.yrLevel) (osMsgRetA h.c Sp h.c.yrLevel) (x.2.2.1.map σ) (x.2.2.2.map σ)) ∧
       ∀ n, osKindOf x.2.1 = some (.spf n) →
-        SpfHonA (OsMemQ h.c b h.own cur tabs xs)
-          (osMsgOutA h.c (h.SAt 0) (lvSp h.logN h.Ls) (h.msgW h.c.yrLevel) h.c.yrLevel) n
-          (x.2.2.1.map σ) (x.2.2.2.map σ) := by
+        SpfHonA (OsMemC h.c b h.own cur xs) (osMsgOutA h.c Sp h.c.yrLevel) n (Sp.mid h.c.yrLevel).t1
+          (Sp.mid h.c.yrLevel).t2 (x.2.2.1.map σ) (x.2.2.2.map σ) := by
   have hy := F.lv.yrE
   have hln : h.c.yrLevel < h.c.levels.length := by omega
   have hS := F.lv.hs
@@ -355,36 +454,17 @@ theorem named_fin {b : ℕ} {cur tabs : E} {σ : Val}
   have hfl : W'.fold.length = h.c.yrLen + (osLvA h.c h.c.yrLevel).folds := by rw [← hLfw]; exact F.lv.lane
   have hE := finEqs F.lv.last hfold hdep hqueries hsq (digestHalves (h.root h.c.yrLevel)).1
     (digestHalves (h.root h.c.yrLevel)).2 (osPtrA h.c b (11 + h.c.yrLevel)) (h.claimAt h.c.yrLevel)
-  have hin := F.lv.msgIn hln
-  have hW : h.msgW h.c.yrLevel = (W'.fold, W'.nn) := by simp only [OsHD.msgW, ↓reduceIte, hLfw]
+    (finPtrs Sp.fin)
+  obtain ⟨hin, hM⟩ := G.msgFin F.lv
+  rw [hLfw] at hM
   have hS1 : FinWD.S1 (h.c.levels.getD h.c.yrLevel default) (h.SAt h.c.yrLevel) (h.claimAt h.c.yrLevel)
       (h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2
-        (osPtrA h.c b (11 + h.c.yrLevel))) = osMsgInA h.c (h.SAt 0) (lvSp h.logN h.Ls) h.c.yrLevel := by
+        (osPtrA h.c b (11 + h.c.yrLevel)) (finPtrs Sp.fin)) = osMsgInA h.c Sp h.c.yrLevel := by
     have hSA : h.SAt h.c.yrLevel = h.Lf.S := by simp only [OsHD.SAt, le_refl, ↓reduceIte]
     rw [hin, hSA]
     exact hE.S1
-  have hsuf : h.Lf.xs <:+ xs := by obtain ⟨p, hp⟩ := F.lv.suf _ hln; exact ⟨p, hp.symm⟩
-  have hxa : h.xsAt h.c.yrLevel = h.Lf.xs := by simp only [OsHD.xsAt, le_refl, ↓reduceIte]
-  have hxs' : h.Lf.xs = rw ++ ((W'.fold ++ [W'.nn]) ++ tailWords W'.pairs) := by
-    rw [hxsL]; simp [FinW.words]
-  have hmem : ∀ rd, OsMemQ h.c b h.own cur tabs xs rd →
-      ReadsAt rd (MidW.cur1 (h.c.levels.getD h.c.yrLevel default)
-        (cur * gen ^ (xs.length - (h.xsAt h.c.yrLevel).length))) (W'.fold ++ [W'.nn]) ∧
-      ReadsAt rd (osPtrA h.c b 0) W'.fold := by
-    rintro rd ⟨hrdx, -, hm⟩
-    have hlen : 5 * (osLvA h.c h.c.yrLevel).folds + (W'.fold ++ [W'.nn]).length ≤ h.Lf.xs.length := by
-      rw [hxs']; simp [hrwl]
-    have r1 := segR hrdx hsuf (k := 5 * (osLvA h.c h.c.yrLevel).folds) (m := (W'.fold ++ [W'.nn]).length) hlen
-    rw [hxs', seg_eq hrwl.symm, ← hxs'] at r1
-    refine ⟨?_, ?_⟩
-    · simp only [MidW.cur1, hxa, mul_gen_pow_add]
-      exact r1
-    · have h2 : (osSizesL h.c).getD 0 0 = h.c.yrLen + (osLvA h.c h.c.yrLevel).folds := by
-        rw [hS.head (j := 0) (by omega)]; rfl
-      have hrd := h.reads hm (hS.headLt (j := 0) (by omega)) (by unfold osIxQposA; omega)
-        (by rw [h.ownW_fmsg, h2, OsHD.fmsgC, hLfw, hfl])
-      rw [h.ownW_fmsg, OsHD.fmsgC, hLfw] at hrd
-      exact hrd
+  have hmem := F.reads_fin (b := b) (cur := cur)
+  rw [hLfw] at hmem
   intro x hx
   rw [hcs, List.mem_singleton] at hx
   subst hx
@@ -392,35 +472,36 @@ theorem named_fin {b : ℕ} {cur tabs : E} {σ : Val}
   rw [kom] at hK
   obtain ⟨hn, -⟩ := OsKind.msg.inj (Option.some.inj hK)
   subst hn
-  show OmHonA _ _ _ _ (List.map σ a) (List.map σ r)
-  rw [hW]
+  show OmHonA _ _ _ _ _ _ (List.map σ a) (List.map σ r)
+  rw [hM]
+  simp only [osMsgPtrA, osMsgRetA, ↓reduceIte]
   have hla : (h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2
-      (osPtrA h.c b (11 + h.c.yrLevel))).lane = W'.fold := by
+      (osPtrA h.c b (11 + h.c.yrLevel)) (finPtrs Sp.fin)).lane = W'.fold := by
     show h.Lf.fw.fold = _
     rw [hLfw]
   have hnq : (h.Lf.finWD (digestHalves (h.root h.c.yrLevel)).1 (digestHalves (h.root h.c.yrLevel)).2
-      (osPtrA h.c b (11 + h.c.yrLevel))).nq = W'.nn := by
+      (osPtrA h.c b (11 + h.c.yrLevel)) (finPtrs Sp.fin)).nq = W'.nn := by
     show h.Lf.fw.nn = _
     rw [hLfw]
-  exact ⟨hfl, _, _, _, 0, ea, by rw [er, hS1, hla, hnq], hmem⟩
+  refine ⟨hfl, _, _, ea, ?_, hmem⟩
+  rw [er, hS1, hla, hnq, hin]
+  rfl
 
 /-- **The closing rounds at their honest values.** -/
 theorem named_tail {b : ℕ} {cur tabs : E} {σ : Val}
-    (hcv : cvOf (osTail h.c (osLvsEnd h.c)).1 σ = tailCV tabs h.Lf.fw.pairs (h.SAt h.c.levels.length) 0
-      (h.claimAt h.c.levels.length) (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length))) :
+    (hcv : cvOf (osTail h.c (osLvsEnd h.c)).1 σ = tailCV tabs h.Lf.fw.pairs (h.SAt h.c.levels.length) Sp.fin.tq
+      (h.claimAt h.c.levels.length) (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) Sp.ts) :
     ∀ j < h.c.yrLog, ∀ x ∈ (osTlCallsA h.c)[j]?,
-      OtrHonA (OsMemQ h.c b h.own cur tabs xs) (osTailStA h.c (lvSp h.logN h.Ls) h.Lf.fw.pairs j)
-        (h.Lf.fw.pairs.getD j (0, 0)) (x.2.2.1.map σ) (x.2.2.2.map σ) := by
+      OtrHonA (OsMemC h.c b h.own cur xs) (osTailStA h.c Sp j) (Sp.tw.getD j (0, 0))
+        ((Sp.fin.tq :: Sp.ts).getD j 0) (Sp.ts.getD j 0) (x.2.2.1.map σ) (x.2.2.2.map σ) := by
   intro j hj x hx
   have hy := F.lv.yrE
   have hn : ¬ h.c.levels.length ≤ h.c.yrLevel := by omega
   have hxa : h.xsAt h.c.levels.length = tailWords h.Lf.fw.pairs := by simp only [OsHD.xsAt, hn, ↓reduceIte]
-  have hca : h.SAt h.c.levels.length = (lvSp h.logN h.Ls h.c.yrLevel).Q := by
-    simp only [OsHD.SAt, hn, ↓reduceIte]; rfl
   obtain ⟨hlen, hfr, hcvs⟩ := osTlCallsA_spec h.c
   have hjp : j < h.Lf.fw.pairs.length := by rw [F.pl]; exact hj
-  obtain ⟨tk, cl', e⟩ := tailCV_getElem? tabs h.Lf.fw.pairs (h.SAt h.c.levels.length) 0
-    (h.claimAt h.c.levels.length) (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) j hjp
+  obtain ⟨cl', e⟩ := tailCV_getElem? tabs h.Lf.fw.pairs (h.SAt h.c.levels.length) Sp.fin.tq
+    (h.claimAt h.c.levels.length) (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) Sp.ts j hjp
   rw [← hcv, hcvs σ, List.getElem?_map, Option.mem_def.mp hx, Option.map_some, Option.some.injEq] at e
   obtain ⟨h1, -, la, lr⟩ := hfr x (List.mem_of_getElem? (Option.mem_def.mp hx))
   have hfv : frameVs x = x.2.2.1 ++ x.2.2.2 := by
@@ -430,37 +511,26 @@ theorem named_tail {b : ℕ} {cur tabs : E} {σ : Val}
     rfl
   rw [hfv, List.map_append] at e
   obtain ⟨ea, er⟩ := List.append_inj e (by simp [la])
-  refine ⟨_, _, _, _, 0, ea, ?_, fun rd hrd ↦ ?_⟩
-  · rw [er, tailRets, osTailStA, ← hca]
-    rfl
-  · have r := segR hrd.1 F.tsuf (k := 2 * j) (m := 2) (by rw [tailWords_length]; omega)
-    rw [tailWords_seg _ _ hjp] at r
-    rw [hxa, mul_gen_pow_add]
-    exact r
+  have hst : (h.Lf.fw.pairs.take j).foldl tailState (h.SAt h.c.levels.length) = osTailStA h.c Sp j := by
+    rw [osTailStA, G.tw, G.S3]; rfl
+  rw [G.tw]
+  refine ⟨_, _, _, ea, ?_, fun rd hrd ↦ ?_⟩
+  · rw [er, tailRets, hst]
+  · exact F.reads_tail hj rd hrd
 
 /-- **The named callees at their honest values**, from the blocks' calls' values. -/
 theorem named_of {b : ℕ} {cur tabs : E} {σ : Val}
     (hlv : ∀ i < h.c.levels.length, cvOf (osLevel h.c i (h.c.levels.getD i default) (osStAt h.c i)).1 σ =
-      h.cvLv b tabs cur xs i (σ (.n osRate)))
-    (htl : cvOf (osTail h.c (osLvsEnd h.c)).1 σ = tailCV tabs h.Lf.fw.pairs (h.SAt h.c.levels.length) 0
-      (h.claimAt h.c.levels.length) (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length))) :
-    OsNamedA h.c b h.own cur tabs xs (h.SAt 0) (lvSp h.logN h.Ls) h.msgW h.Lf.fw.pairs σ := by
+      h.cvLv Sp b tabs cur xs i (σ (.n osRate)))
+    (htl : cvOf (osTail h.c (osLvsEnd h.c)).1 σ = tailCV tabs h.Lf.fw.pairs (h.SAt h.c.levels.length) Sp.fin.tq
+      (h.claimAt h.c.levels.length) (cur * gen ^ (xs.length - (h.xsAt h.c.levels.length).length)) Sp.ts) :
+    OsNamedA h.c b h.own cur xs Sp σ := by
   have hy := F.lv.yrE
-  refine ⟨fun l hl ↦ ?_, F.named_tail htl⟩
+  refine ⟨fun l hl ↦ ?_, F.named_tail G htl⟩
   by_cases hf : l = h.c.yrLevel
   · subst hf
-    exact F.named_fin (hlv _ hl)
-  · exact F.named_mid (by omega) (hlv l hl)
-
-/-- **A non-final level's commitment continues its out-of-domain point's squeezes.** -/
-theorem spP_of : ∀ l < h.c.yrLevel, (lvSp h.logN h.Ls l).P =
-    ((⟨osMsgOutA h.c (h.SAt 0) (lvSp h.logN h.Ls) (h.msgW l) l, []⟩ : Fs).squeezeN
-      ((osLvA h.c l).logCols - 1)).2.state := by
-  intro l hl
-  have hy := F.lv.yrE
-  rw [osMsgOutA, F.lv.msgIn (by omega), ← F.lv.mu_eq hl]
-  simp only [OsHD.msgW, show l ≠ h.c.yrLevel by omega, ↓reduceIte]
-  rfl
+    exact F.named_fin G (hlv _ hl)
+  · exact F.named_mid G (by omega) (hlv l hl)
 
 end BodyFacts
 

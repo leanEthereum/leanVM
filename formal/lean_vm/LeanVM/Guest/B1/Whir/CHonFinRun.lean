@@ -7,7 +7,8 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonInv
-public import LeanVM.Guest.B1.Whir.CHonFin
+public import LeanVM.Guest.B1.Whir.CHonStatic
+public import LeanVM.Guest.B1.Place.OsMean
 import LeanVM.Guest.B1.Whir.CHonStaticAll
 import LeanVM.Guest.B1.Whir.Vanish
 import LeanVM.Guest.B1.Whir.HsScale
@@ -20,7 +21,8 @@ import LeanVM.Guest.B1.Whir.SqLoop
 /-!
 # The finish's run facts
 
-On `hR : HonRun μ r … cfg Ls`, at `h := hdOf μ r lanes Ls`: the finish's static facts
+`RecRun h i`: what each non-final level's record holds on the run. On `hR : HonRun μ r … cfg Ls`,
+at `h := hdOf μ r lanes Ls`: the finish's static facts
 (`HonRun.finStatic_run`), each non-final level's record facts (`HonRun.recRun_run`), the final
 lane's length (`HonRun.hylen`, `HonRun.hfold`) and `fold_final_msg`'s kind (`HonRun.hffm`).
 -/
@@ -31,6 +33,24 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Gu
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
+
+/-- What each non-final level's record holds on the run. -/
+structure RecRun (h : OsHD) (i : ℕ) : Prop where
+  ix : (h.L i).ix = i
+  F : ((h.L i).osRec h.logN).F = ((h.c.levels.getD i default)).foldsOff + ((h.c.levels.getD i default)).folds
+  mu : ((h.L i).osRec h.logN).mu = ((h.c.levels.getD i default)).logCols
+  ql : ((h.L i).osRec h.logN).qs.length = ((h.c.levels.getD i default)).queries
+  hl : ((h.L i).osRec h.logN).high.length = ((h.c.levels.getD i default)).folds
+  z0 : ((h.L i).osRec h.logN).z0.length = ((h.c.levels.getD i default)).logCols
+  Q : ((h.c.levels.getD i default)).queries ≤ ((h.c.levels.getD i default)).squeezes * sqPer ((h.c.levels.getD i default))
+  qs : ∀ k < ((h.c.levels.getD i default)).queries, ((h.L i).osRec h.logN).qs.getD k 0 =
+    qwPosOf ((h.c.levels.getD i default)).depth ((h.L i).word h.logN (k / sqPer ((h.c.levels.getD i default)))) (k % sqPer ((h.c.levels.getD i default)))
+
+theorem OsHD.recs_getD (h : OsHD) (hL : h.Ls.length = h.c.levels.length) (hyr : h.c.yrLevel + 1 = h.c.levels.length)
+    {i : ℕ} (hi : i < h.c.yrLevel) : h.recs.getD i default = (h.L i).osRec h.logN := by
+  have hi' : i < h.Ls.length := by omega
+  simp only [OsHD.recs, lvsRecs, OsHD.L, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_take,
+    hi, ↓reduceIte, List.getElem?_eq_getElem hi', Option.map_some, Option.getD_some]
 
 theorem osNLevels_le : ∀ m < 11, osNLevels m ≤ 6 := by decide +kernel
 
@@ -118,7 +138,7 @@ theorem lvFin {i : ℕ} (hi : i < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
   obtain ⟨-, -, -, h1, -, -, -, hqu, -, -, -, -, h2, -, -, -, -, -, -, -, -, h3, -, -, -, -, -, -, -, -, -,
     h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := hR.mid hi
   rw [← e] at hv hs
-  exact ⟨h4, h5, h6, h7, h3, h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
+  exact ⟨h4, h5, h6, h7, h3, Nat.le_of_succ_le h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
 
 /-- **The finish's static facts.** -/
 theorem finStatic_run :

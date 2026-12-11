@@ -56,11 +56,11 @@ theorem os_addr_in_regionL {κ : ℕ} {M : Layout} {A : K} {v : E}
     rw [Main.addr_ofK]
     have hne : addressOfIndex (q.1 + k) ≠ A := fun he
         => hn (q.1 + k) he.symm ⟨q, hq, by omega, by omega⟩
-    show m2 _ = _
-    simp only [m2, hne, ↓reduceIte]
+    show rd2 _ = _
+    simp only [rd2, hne, ↓reduceIte]
     rw [← Main.addr_ofK]; exact (hL q hq k hk).2
-  have : m2 A = some v := hall rd2 hlow2 hL2
-  simp only [m2, ↓reduceIte, Option.some.injEq] at this
+  have : rd2 A = some v := hall rd2 hlow2 hL2
+  simp only [rd2, ↓reduceIte, Option.some.injEq] at this
   exact one_ne_zero (by linear_combination this : (1 : E) = 0)
 
 theorem os_bases_getD : ∀ (b : ℕ) (sizes : List ℕ) (j : ℕ), j < sizes.length →

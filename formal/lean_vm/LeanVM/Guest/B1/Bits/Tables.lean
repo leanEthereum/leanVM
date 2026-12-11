@@ -29,11 +29,11 @@ import Mathlib.Tactic.IntervalCases
 
 `exponent_tables()` (`lean_ethereum.py`) fills a fresh `HeapBuf` of `expTabN` words with constants
 the compiler folds: `expTabN` pairs `const`, `load`, the squares `0 .. 33` first, then the rank
-keys and the groups' sides `178 .. 240`, then the nibble shares `34 .. 177`, then the bit windows
+keys and the groups' sides `178 .. 235`, then the nibble shares `34 .. 177`, then the bit windows
 `236 + n`, then the split tables, a word of the first then a word of the second (`etOff`). The
 first `236` words (`etWordsN`, by offset) are the honest values in `K`, decided by the kernel over
 `etListK`, which computes them as the source does, one product a word: `squares`, `nibRuns`
-(`powRun` sixteen at a time), `powRun (g^248)`; window `n`'s word is `n`; a split table's word is
+(`powRun` sixteen at a time), `powRun (g^264)`; window `n`'s word is `n`; a split table's word is
 `0`, a power of two or `g^64` (`splitN`).
 
 * `exponent_tables_holds`: its core IR is its meaning (`ExpTables`, `ExpWinTab` and `ExpSplitTab`,
@@ -206,34 +206,34 @@ def etWordsN : List ℕ := [
   0x100baa100bb1aa0a, 0x1a00000144, 0x1ba1ba01505504, 0x1a001b5f4401441a, 0xa0eb1eea544fee41,
   0x15e0144001a1ce8, 0xf5ee551fbc9d4f5d, 0x1b4543b0eee81b44, 0xb89a98b89a98b894, 1, 0x10dbc,
   0x100514550, 0x10deeff7bf8c0, 0x11011011111b, 0x11d7617607b1dce4, 0x5555155e522c4b1c,
-  0x1631292a1c9f84e3, 0x10001011a1a015e, 0xbd0cab0bf4085307, 0x1b092fc78d4a92cc, 0xaa644ef5214e1933,
-  0xbbaeaefb0aefad57, 0xe43e44f979305954, 0x1b8c364e2acb3ea9, 0x561ccc67eda76752, 1,
-  0x15f0144001a114f, 0x1aad43011ba1e5, 0xe34916e80106e21d, 0x11cefef6be466, 0xab943b855d3d776b,
-  0x1c77b6cf4edf1bd0, 0x46923ddea5ce4e34, 0x5455145e48670f13, 0xfb7d34d8e2b804bb,
-  0xbbe0dfe164a4d5b4, 0x431d528b1f73a8a2, 0xc259794b79e2607, 0x5945c54c76a8d132, 0xf5cb8b3860386917,
-  0xb345180ffd7a5551, 1, 0xbaf1bebe1ae4ad02, 0xb0ef530df44bb042, 0xe1398cba3a3345d1,
-  0xe2170b43ee771735, 0xef974077ab2e410a, 0x195f74d8d767e0ec, 0xe7a9ce1b1009ddf5,
-  0x48380fd207a3b527, 0x1c041e035dbcddcb, 0x5f44de92a000c6c2, 0x46349d7a0998e7db,
-  0x4ccfb81392b73990, 0xb8cfaede33ecc098, 0x1cc1aa9d264d48e7, 0xb8c0690563b0c7a0, 1,
-  0xb6d535c542116f62, 0xa6df6baa62f965f5, 0x43cd877666280ea1, 0xb9df3947cea0ffe7,
-  0x4914ca4044188719, 0xa464732dc19282c6, 0xec96d1ac82c47367, 0xe1882807248fe588,
-  0xfc1a74c733a2f5ce, 0xa6cb1bf736b8b15a, 0x14653a240571ca31, 0xfdb09cb587733b25,
-  0x46c5665415338185, 0x5b728acb7e18bf24, 0x1257c0c0b80081b1, 1, 0x180d86953ed141c6,
-  0x1894566cd1db8abf, 0xe140c4c3e9685529, 0x4cc78bf4ea999e25, 0xa4a5d5d6667950d6,
-  0x485ba44760a67477, 0x130c212db28e3452, 0xe333308087e402ba, 0x47a0b59555acba5e,
-  0xb9a2b8ed7bac3b92, 0x17cd2ccc4fbbeca4, 0xa2c1e9a5b8a1a4c9, 0xb4812ccc0001799e,
-  0x5e734724690b7a6f, 0x4b4f8209fddb26fb, 1, 0x5c62236777028505, 0xb964dc682c67ddcd,
-  0xb8f3ae623e1592a, 0xb58ac9a23d208acb, 0x1a83edcac97c2423, 0x2b4930660ea1998, 0x12bc2b081f75d26c,
-  0xb3fcc2ab3699fc73, 0x1f0ccd02e5018031, 0x4debd5201f7c72a9, 0xfebd6e55fb0a04b, 0x146ae2f2da36409c,
-  0xf4cfd90774d917b7, 0x1a3fa5613bb31290, 0xa7c23c08867ab11f, 1, 0xb70000000000011f,
-  0xb6c700000001010f, 0x1daab70001110111, 0xb6db71c60001000f, 0x1db60da7101100, 0x1c6cababb6c60101,
-  0x1cbbb71cbabbb611, 0xb6db6db7c71c71d3, 0x5400010da6001aab, 0x44151d6db7dd076b,
-  0x1149ffa7161d1607, 0x59658b62aab0aab6, 0x541ce9bd53a1a0ab, 0x5932f4f4f3d31d71,
-  0x4311a60755e24316, 0xe6ce6ce6ce6ce798, 0xe400000000014be0, 0xeea40000015f4335,
-  0xbb44e4014aa3a509, 0xf4a54bfa1c7fcf35, 0x1ba1b449e3e84c00, 0x1a0eb78d0115add2,
-  0xf1e6101e59e74112, 0xe99e98ad82f29963, 0xf0015048a81d2657, 0xbbb558765eddf435,
-  0xfe0d11e423987bbe, 0xf8de266e07e613aa, 0xeab134a7160b1e57, 0xa1664f19bdd900c8,
-  0x829cea9886f08390, 0x4d8f634d8f625cdd, 0xb00000000100514a, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+  0x1631292a1c9f84e3, 0x10001011a1a015e, 0xbd0cab0bf4085307, 0x1b092fc78d4a92cc,
+  0xaa644ef5214e1933, 0xbbaeaefb0aefad57, 0xe43e44f979305954, 0x1b8c364e2acb3ea9,
+  0x561ccc67eda76752, 1, 0x15f0144001a114f, 0x1aad43011ba1e5, 0xe34916e80106e21d, 0x11cefef6be466,
+  0xab943b855d3d776b, 0x1c77b6cf4edf1bd0, 0x46923ddea5ce4e34, 0x5455145e48670f13,
+  0xfb7d34d8e2b804bb, 0xbbe0dfe164a4d5b4, 0x431d528b1f73a8a2, 0xc259794b79e2607,
+  0x5945c54c76a8d132, 0xf5cb8b3860386917, 0xb345180ffd7a5551, 1, 0xbaf1bebe1ae4ad02,
+  0xb0ef530df44bb042, 0xe1398cba3a3345d1, 0xe2170b43ee771735, 0xef974077ab2e410a,
+  0x195f74d8d767e0ec, 0xe7a9ce1b1009ddf5, 0x48380fd207a3b527, 0x1c041e035dbcddcb,
+  0x5f44de92a000c6c2, 0x46349d7a0998e7db, 0x4ccfb81392b73990, 0xb8cfaede33ecc098,
+  0x1cc1aa9d264d48e7, 0xb8c0690563b0c7a0, 1, 0xb6d535c542116f62, 0xa6df6baa62f965f5,
+  0x43cd877666280ea1, 0xb9df3947cea0ffe7, 0x4914ca4044188719, 0xa464732dc19282c6,
+  0xec96d1ac82c47367, 0xe1882807248fe588, 0xfc1a74c733a2f5ce, 0xa6cb1bf736b8b15a,
+  0x14653a240571ca31, 0xfdb09cb587733b25, 0x46c5665415338185, 0x5b728acb7e18bf24,
+  0x1257c0c0b80081b1, 1, 0x180d86953ed141c6, 0x1894566cd1db8abf, 0xe140c4c3e9685529,
+  0x4cc78bf4ea999e25, 0xa4a5d5d6667950d6, 0x485ba44760a67477, 0x130c212db28e3452,
+  0xe333308087e402ba, 0x47a0b59555acba5e, 0xb9a2b8ed7bac3b92, 0x17cd2ccc4fbbeca4,
+  0xa2c1e9a5b8a1a4c9, 0xb4812ccc0001799e, 0x5e734724690b7a6f, 0x4b4f8209fddb26fb, 1,
+  0x5c62236777028505, 0xb964dc682c67ddcd, 0xb8f3ae623e1592a, 0xb58ac9a23d208acb,
+  0x1a83edcac97c2423, 0x2b4930660ea1998, 0x12bc2b081f75d26c, 0xb3fcc2ab3699fc73,
+  0x1f0ccd02e5018031, 0x4debd5201f7c72a9, 0xfebd6e55fb0a04b, 0x146ae2f2da36409c,
+  0xf4cfd90774d917b7, 0x1a3fa5613bb31290, 0xa7c23c08867ab11f, 1, 0x1101100, 0x1010001010000,
+  0x110110111001aab, 0x1001a001b0000, 0xaa1a0b1ab001ab0, 0x11a1b001a5f445e, 0xbb0fb0fb0fa450e,
+  0x15e00001dac, 0x4bf4be1c77076c1b, 0x42efac1dad42f21b, 0xc91a51a451f29e3e, 0x15f0cf90da71154,
+  0x995e14b7975932f8, 0x43b1e24311a60753, 0xc8e6ce6ce6ce6cec, 0x14be84c, 0x15f433dac8c00,
+  0xa3a506a3a44c1d2e, 0x3cf2913c7f0082d9, 0xf43a0b05fe741d35, 0x2f1ac945daff2e04,
+  0x67da48a9ea49a8a5, 0x5db6da7cf9c707ca, 0x4be812067610cb, 0x664f2310d0aa2546, 0x9ccfbd5d1fb2e3dd,
+  0xbca6c5297049e2ea, 0xb170f3081c78a169, 0x475e36f0829cea9e, 0x22d34d8f634d8f61,
+  0xb00000000100514a, 0x1104554401050, 0x5115140114154b1b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
   1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]
 
 theorem length_etWordsN : etWordsN.length = 236 := by decide +kernel

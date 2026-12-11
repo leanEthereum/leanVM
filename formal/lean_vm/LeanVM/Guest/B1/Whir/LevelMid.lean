@@ -56,8 +56,8 @@ theorem rounds_eq {coefs : E} {n : ℕ} {rs rs' : List FoldRound} (hl : rs.lengt
 
 /-- The rates' values the level appends to `rts`. -/
 theorem osRates_rts (c : OsCfg) (lvl : ℕ) (st : OsSt) :
-    (osRates c lvl st).2.rts = st.rts ++ [[st.k + 2 * 0 + 1, st.k + 2 * 1 + 1,
-      st.k + 2 * 2 + 1, st.k + 2 * 3 + 1]] := rfl
+    (osRates c lvl st).2.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
+      osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] := rfl
 
 theorem rtOk_of {σ : Val} {k : ℕ} {lv : OsLv}
     (h : ∀ i < 4, σ (.n (k + 2 * i + 1)) = gw ((osRateVals lv).getD i 0)) :
@@ -74,7 +74,7 @@ theorem osLevelMid_sound {V : FrameMap}
     (hF : MidFacts c logN lvl lv level next lv') (hcal : MidCalls rd C σ c lvl lv)
     {st : OsSt} {ws : WhirState} {recs : List OsRec} {R : List (Digest256 × ℕ × ℕ × ℕ)} {root : Digest256}
     {row : ℕ} (hin : LvIn rd σ c lvl lv st ws recs R root row) {S : KeccakState}
-    (ht : PtrOf rd (σ (.n st.sp)) S)
+    (ht : SpOf rd σ st S)
     (hok : AllOk C rd σ (osLevel c lvl lv st).1) :
     ∃ (xs : List E) (ws' : WhirState) (r : OsRec) (root' : Digest256) (S' : KeccakState),
       xs.length = lvWords c lvl lv ∧ ReadsAt rd (st.cur σ) xs ∧
@@ -84,7 +84,7 @@ theorem osLevelMid_sound {V : FrameMap}
           ((osQCallOf c lvl lv (osPreQ c lvl lv st)).2.map σ)]
         R ws' ⟨S', []⟩
         (R ++ [(root', lv'.depth, lvWidth (lvl + 1) lv', lvWidth (lvl + 1) lv')]) ∧
-      PtrOf rd (σ (.n (osLevel c lvl lv st).2.sp)) S' ∧
+      SpOf rd σ (osLevel c lvl lv st).2 S' ∧
       LvIn rd σ c (lvl + 1) lv' (osLevel c lvl lv st).2 ws' (recs ++ [r])
         (R ++ [(root', lv'.depth, lvWidth (lvl + 1) lv', lvWidth (lvl + 1) lv')]) root'
         (lvWidth (lvl + 1) lv') ∧
@@ -130,17 +130,15 @@ theorem osLevelMid_sound {V : FrameMap}
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hoR, hoF⟩, hoM⟩, hoG⟩, hoS⟩, hoL⟩, hoH⟩, hoQ⟩, hoGl⟩ := hok
   set D := recsDeficit recs ws.alphas with hD
   -- the rates
-  obtain ⟨hrv, hlpv⟩ := osRates_sound hcal.rate hoR
+  obtain ⟨hrv, hlpv, hrpd⟩ := osRates_sound hcal.rate hoR
   have hpo : lv.posOff < u128Bound := hF.posOff
-  obtain ⟨_, _, _, _, _, hfe⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds rt.2
+  obtain ⟨_, _, _, _, _, _, hfe⟩ := osRounds_snd (c := c) lv.foldsOff lv.folds rt.2
   have hflp : f.2.lp = rt.2.lp := by rw [hfe]
   have hfrts : f.2.rts = rt.2.rts := by rw [hfe]
-  have hrtt : rt.2.sp = st.sp := rfl
-  have hrtp : rt.2.pad = st.pad := rfl
   -- the folds
   obtain ⟨xs0, gs, rounds, S0, hx0, hgl, hrl, hrd0, hrun0, ht0, hz0, hcur0, hm0, hco0, -, lg, lc⟩ :=
-    osRounds_sound hcal.gc hwt lv.folds lv.foldsOff rt.2 ws D S (by rw [hrtp]; exact hin.pad)
-      (by rw [hrtt]; exact ht) hin.claim hoF
+    osRounds_sound hcal.gc hwt lv.folds lv.foldsOff rt.2 ws D S (osPad_some hin.pad hrpd)
+      ht hin.claim hoF
   replace hcur0 : f.2.cur σ = st.cur σ * gen ^ (5 * lv.folds) := hcur0
   replace hrd0 : ReadsAt rd (st.cur σ) xs0 := hrd0
   have hmF : MatsOk σ f.2.mats := by rw [hm0]; exact hin.mats
@@ -164,8 +162,8 @@ theorem osLevelMid_sound {V : FrameMap}
   -- the positions
   have hsq5 := hF.sq5
   have hsqv : σ (.n ((gr.2.rts.getLast?.getD []).getD 1 0)) = gen ^ lv.squeezes := by
-    have e : gr.2.rts = st.rts ++ [[st.k + 2 * 0 + 1, st.k + 2 * 1 + 1,
-        st.k + 2 * 2 + 1, st.k + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
+    have e : gr.2.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
+        osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] := hfrts.trans (osRates_rts c lvl st)
     rw [e, List.getLast?_append, List.getLast?_singleton, Option.some_or]
     have := hrv 1 (by decide)
     simp only [Option.getD_some, List.getD_cons_succ, List.getD_cons_zero]
@@ -173,7 +171,7 @@ theorem osLevelMid_sound {V : FrameMap}
     exact gw_eq (by simp [osRateVals]; unfold u128Bound at *; omega)
   have hSq := osPositions_sound hcal.lp hcal.rate hwt
     (st := gr.2) (by rw [show gr.2.lp = rt.2.lp from hflp, hlpv, gw_eq hpo]) hsqv
-    (S := S') (show PtrOf rd (σ (.n m.2.sp)) S' from hC.sp) (w0 := challengeOf S')
+    (S := S') hC.sp (w0 := challengeOf S')
     (show σ (.n m.2.word0) = challengeOf S' from hC.word0) hoS
   -- λ
   set P := 128 / lv.depth with hP
@@ -185,7 +183,7 @@ theorem osLevelMid_sound {V : FrameMap}
   have hL := osLam_sound hsqp hsqt hcal.iz hoL
   have e3 : (⟨F3.state, []⟩ : Fs) = F3 := (fs_of_pend hF3p).symm
   have hlamL : σ (.n la.2.lam) = F3.squeeze.1 := by rw [hL.lam, e3]
-  have htokL : PtrOf rd (σ (.n la.2.sp)) F3.squeeze.2.state := by
+  have htokL : SpOf rd σ la.2 F3.squeeze.2.state := by
     have := hL.sp; rw [e3] at this; exact this
   -- the high part
   obtain ⟨hhs, hhse⟩ := osHsMid_sound hoH
@@ -302,11 +300,12 @@ theorem osLevelMid_sound {V : FrameMap}
   -- the reads
   have hxs1 : ReadsAt rd (st.cur σ) (xs0 ++ (x0 :: x1 :: high ++ [n1, y0, nn])) :=
     readsAt_append hrd0 (by rw [hx0, ← hcur0]; exact hC.reads)
-  have hrts' : g.2.rts = st.rts ++ [[st.k + 2 * 0 + 1, st.k + 2 * 1 + 1,
-      st.k + 2 * 2 + 1, st.k + 2 * 3 + 1]] := (hgrts.trans hfrts).trans (osRates_rts c lvl st)
+  have hrts' : g.2.rts = st.rts ++ [[osRatesK st + 2 * 0 + 1, osRatesK st + 2 * 1 + 1,
+      osRatesK st + 2 * 2 + 1, osRatesK st + 2 * 3 + 1]] := (hgrts.trans hfrts).trans (osRates_rts c lvl st)
+  have egrun : g.2.run = la.2.run := by rw [hge, hqe, hhse]
   have hsqe : F3.squeeze.2.pend = [] := rfl
   refine ⟨xs0 ++ (x0 :: x1 :: high ++ [n1, y0, nn]), ws', r, root', F3.squeeze.2.state, ?_, hxs1,
-    ?_, by rw [egtok]; exact htokL, ?_, ?_, ?_,
+    ?_, by unfold SpOf; rw [egtok, egrun]; exact htokL, ?_, ?_, ?_,
     ⟨gs, by simp [ws', glueLevel, ws1], hgl⟩, by rw [hW]; exact hag, _, hrts', rtOk_of hrv⟩
   · simp [lvWords, hnf, hx0, hC.high_len]
   · -- the run

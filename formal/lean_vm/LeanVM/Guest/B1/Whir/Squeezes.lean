@@ -170,7 +170,7 @@ structure SqOut (rd : Reader) (σ : Val) (c : OsCfg) (lv : OsLv) (st st' : OsSt)
   dec : ∀ j < lv.squeezes, MeaningDecodeQueryWindows lv.depth lv.capDepth rd
     [sqSample w0 S j, σ (.n (osQpos c)) * gen ^ (lv.posOff + j * (128 / lv.depth)),
       σ (.n osTabs)] []
-  sp : PtrOf rd (σ (.n st'.sp)) ((⟨S, []⟩ : Fs).squeezeN (lv.squeezes - 1)).2.state
+  sp : SpOf rd σ st' ((⟨S, []⟩ : Fs).squeezeN (lv.squeezes - 1)).2.state
   pad : st'.pad = st.pad
   mats : st'.mats = st.mats
   cur : st'.cur σ = st.cur σ

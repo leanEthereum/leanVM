@@ -22,8 +22,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none
-  runT_bind)
+open LeanVM.Guest.B1.Tables (TSt runT)
 open LeanVM.Guest.B1.VerifySub (NoCommit noCommit_iff)
 
 @[expose] public section
@@ -61,6 +60,83 @@ theorem qstT_nil_of_nc : ∀ (p : VerifierProgram α), NoCommitA p → ∀ st, q
 theorem qstT_bind_nc {β : Type} (f : α → VerifierProgram β) {p : VerifierProgram α} (hp : NoCommit p)
     {st : TSt} {a : α} {st' : TSt} (h : runT p st = some (a, st')) : qstT (p.bind f) st = qstT (f a) st' := by
   rw [qstT_bind f p st a st' h, qstT_nil_of_nc p ((noCommit_iff p).1 hp) st, List.nil_append]
+
+/-! ## On a `Sim` sponge -/
+
+/-- **A run from a `Sim` sponge** has the same steps, and ends where the other ends, on a `Sim` sponge. -/
+theorem qstT_sim : ∀ (p : VerifierProgram α) {F G : Fs}, F.Sim G → ∀ (g : Option E) (xs : List E)
+    (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)),
+    qstT p ⟨F, g, xs, os, R⟩ = qstT p ⟨G, g, xs, os, R⟩ ∧
+      ∀ r, runT p ⟨F, g, xs, os, R⟩ = some r →
+        ∃ G', runT p ⟨G, g, xs, os, R⟩ = some (r.1, { r.2 with sponge := G' }) ∧ r.2.sponge.Sim G'
+  | .ret a, F, G, h, g, xs, os, R => ⟨rfl, fun r hr ↦ by
+      cases hr
+      exact ⟨G, rfl, h⟩⟩
+  | .fail, _, _, _, _, _, _, _ => ⟨rfl, fun _ hr ↦ by cases hr⟩
+  | .read k, F, G, h, g, xs, os, R => by
+    match xs, g with
+    | [], _ => exact ⟨rfl, fun _ hr ↦ by cases hr⟩
+    | _ :: _, some _ => exact ⟨rfl, fun _ hr ↦ by cases hr⟩
+    | x :: xs, none => exact qstT_sim (k x) (h.absorb x dsObserve) none xs os R
+  | .sample k, F, G, h, g, xs, os, R => by
+    cases g with
+    | some c => exact qstT_sim (k c) h none xs os R
+    | none =>
+      show qstT (k F.squeeze.1) ⟨F.squeeze.2, none, xs, os, R⟩ = qstT (k G.squeeze.1) ⟨G.squeeze.2, none, xs, os, R⟩ ∧
+        ∀ r, runT (k F.squeeze.1) ⟨F.squeeze.2, none, xs, os, R⟩ = some r → ∃ G', runT (k G.squeeze.1)
+          ⟨G.squeeze.2, none, xs, os, R⟩ = some (r.1, { r.2 with sponge := G' }) ∧ r.2.sponge.Sim G'
+      rw [h.squeeze]
+      exact qstT_sim _ (Fs.Sim.refl _) none xs os R
+  | .grind bits k, F, G, h, g, xs, os, R => by
+    match xs, g with
+    | [], _ => exact ⟨rfl, fun _ hr ↦ by cases hr⟩
+    | _ :: _, some _ => exact ⟨rfl, fun _ hr ↦ by cases hr⟩
+    | n :: xs, none =>
+      show (if powOk bits (Keccak.lane (F.nonceState n) 2) = true then qstT k ⟨⟨F.nonceState n, []⟩,
+          some (challengeOf (F.nonceState n)), xs, os, R⟩ else []) =
+          (if powOk bits (Keccak.lane (G.nonceState n) 2) = true then qstT k ⟨⟨G.nonceState n, []⟩,
+          some (challengeOf (G.nonceState n)), xs, os, R⟩ else []) ∧
+        ∀ r, (if powOk bits (Keccak.lane (F.nonceState n) 2) = true then runT k ⟨⟨F.nonceState n, []⟩,
+          some (challengeOf (F.nonceState n)), xs, os, R⟩ else none) = some r → ∃ G',
+          (if powOk bits (Keccak.lane (G.nonceState n) 2) = true then runT k ⟨⟨G.nonceState n, []⟩,
+            some (challengeOf (G.nonceState n)), xs, os, R⟩ else none) = some (r.1, { r.2 with sponge := G' }) ∧
+            r.2.sponge.Sim G'
+      rw [h.nonceState]
+      split
+      · exact qstT_sim k (Fs.Sim.refl _) _ xs os R
+      · exact ⟨rfl, fun _ hr ↦ by cases hr⟩
+  | .commit hh ww rr k, F, G, h, g, xs, os, R => by
+    match xs, g with
+    | [], _ => exact ⟨rfl, fun _ hr ↦ by cases hr⟩
+    | [_], _ => exact ⟨rfl, fun _ hr ↦ by cases hr⟩
+    | _ :: _ :: _, some _ => exact ⟨rfl, fun _ hr ↦ by cases hr⟩
+    | x0 :: x1 :: xs, none =>
+      exact qstT_sim k ((h.absorb x0 dsObserve).absorb x1 dsObserve) none xs os _
+  | .query i ps k, F, G, h, g, xs, os, R => by
+    cases hR : R[i]? with
+    | none =>
+      refine ⟨?_, fun _ hr ↦ ?_⟩
+      · simp only [qstT, hR]
+      · simp [runT, hR] at hr
+    | some v =>
+      obtain ⟨root, height, width, row⟩ := v
+      cases os with
+      | nil =>
+        refine ⟨?_, fun _ hr ↦ ?_⟩
+        · simp only [qstT, hR]
+        · simp [runT, hR] at hr
+      | cons phase rest =>
+        cases hop : Id.run (openPhaseWithHash (m := Id) keccak256 root height width row ps phase) with
+        | none =>
+          refine ⟨?_, fun _ hr ↦ ?_⟩
+          · simp only [qstT, hR, hop]
+          · simp [runT, hR, hop] at hr
+        | some rows =>
+          obtain ⟨e, hr⟩ := qstT_sim (k rows) h g xs rest R
+          refine ⟨?_, fun r h' ↦ ?_⟩
+          · simp only [qstT, hR, hop, e]
+          · simp only [runT, hR, hop] at h' ⊢
+            exact hr r h'
 
 /-! ## Primitive by primitive -/
 
@@ -285,7 +361,10 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       rw [whirLevelsOpen] at h hT
       obtain ⟨p, st1, h1, h2, hq⟩ := rqe_bind_nc (Child.noCommit_foldRounds _ _) h hT
       rw [hxs] at h1
-      obtain ⟨rfl, rfl⟩ := rounds_plain hc hrl hrok h1
+      obtain ⟨rfl, hsim, est⟩ := rounds_plain hc hrl hrok h1
+      rw [est] at h2 hq
+      rw [(qstT_sim _ hsim _ _ _ _).1] at hq
+      obtain ⟨_, h2, -⟩ := (qstT_sim _ hsim _ _ _ _).2 _ h2
       set mu := logN - (rsSt level s S rw).alphas.length with hmu
       set d := mu + level.logInvRate with hd
       obtain ⟨fold, xs1, hfl, hs1, h, hq⟩ := rqe_readScalars (2 ^ mu + level.fold) _ _ rfl h2 hq
@@ -302,7 +381,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       have hcq : ∃ sp, Fs.CarriesGround ((W.qS (rsF level S rw)))
           (challengeOf (W.qS (rsF level S rw))) sp :=
         ⟨⟨W.qS (rsF level S rw), [], some (challengeOf (W.qS (rsF level S rw)))⟩, rfl, rfl, rfl⟩
-      have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
+      obtain ⟨F'', hF'', hfq⟩ := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
         ((W.qS (rsF level S rw))) (challengeOf (W.qS (rsF level S rw)))) hcq xs2 os R
       have e := hq1.symm.trans hfq
       simp only [Option.some.injEq, Prod.mk.injEq] at e
@@ -335,7 +414,10 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       rw [whirLevelsOpen] at h hT
       obtain ⟨p, st1, h1, h2, hq⟩ := rqe_bind_nc (Child.noCommit_foldRounds _ _) h hT
       rw [hxs, List.append_assoc] at h1
-      obtain ⟨rfl, rfl⟩ := rounds_plain hc hrl hrok h1
+      obtain ⟨rfl, hsim, est⟩ := rounds_plain hc hrl hrok h1
+      rw [est] at h2 hq
+      rw [(qstT_sim _ hsim _ _ _ _).1] at hq
+      obtain ⟨_, h2, -⟩ := (qstT_sim _ hsim _ _ _ _).2 _ h2
       set mu := logN - (rsSt level s S rw).alphas.length with hmu
       set d := mu + level.logInvRate with hd
       obtain ⟨x0, x1, xs1, hs1, -, h, hq⟩ := rqe_commitB h2 hq
@@ -373,7 +455,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       have hcq : ∃ sp, Fs.CarriesGround ((W.qS (rsF level S rw) mu))
           (challengeOf (W.qS (rsF level S rw) mu)) sp :=
         ⟨⟨W.qS (rsF level S rw) mu, [], some (challengeOf (W.qS (rsF level S rw) mu))⟩, rfl, rfl, rfl⟩
-      have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
+      obtain ⟨F'', hF'', hfq⟩ := runT_of_runsFromG (sampleQueries_runG d level.queries hl.hP hl.2.2
         ((W.qS (rsF level S rw) mu)) (challengeOf (W.qS (rsF level S rw) mu))) hcq
         xs' os (R ++ [(digestFromHalves (W.x0, W.x1),
           (levelHeight mu next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))])
@@ -381,6 +463,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
       obtain ⟨h, hq⟩ := rqe_sampleE_none h hq rfl
+      rw [hF''.squeeze] at h hq
       obtain ⟨root', height', width', row', phase, orest, rows, hR', hos', hop, h, hT'⟩ :=
         rqe_queryB h hq
       simp only at hos' hR'
@@ -399,7 +482,7 @@ theorem lvSteps_of_run (logN lane : ℕ) :
       rw [hood] at h hT'
       have ih := ih (index + 1)
         (W.glued logN index level (rsSt level s S rw) (rsF level S rw) (rsRounds level s S rw))
-        (W.F3 (rsF level S rw) mu d level.queries).squeeze.2.state (W.roots mu next R) xs' os' w ds r (carries_state _)
+        (W.F3 (rsF level S rw) mu d level.queries).squeeze.2.state (W.roots mu next R) xs' os' w ds _ (carries_state _)
         (fun l hl' ↦ hlv l (List.mem_cons_of_mem _ hl')) hD' h
       rw [hT']
       refine Eq.trans (congrArg (List.cons _) ih) ?_

@@ -31,12 +31,12 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
-/-- What a non-final level's batching challenge leaves, from the pointer naming `S`: `λ`
-and a pointer naming the state of `Fs.squeeze` of the carried sponge, `λ·μ = 1` where `λ ≠ 0`;
-the padding run set. -/
+/-- What a non-final level's batching challenge leaves, from the sponge holding `S`: `λ` and the
+sponge holding the state of `Fs.squeeze` of the carried sponge (its output run), `λ·μ = 1` where
+`λ ≠ 0`; the padding run set. -/
 structure LamOut (rd : Reader) (σ : Val) (S : KeccakState) (st st' : OsSt) : Prop where
   lam : σ (.n st'.lam) = (⟨S, []⟩ : Fs).squeeze.1
-  sp : PtrOf rd (σ (.n st'.sp)) (⟨S, []⟩ : Fs).squeeze.2.state
+  sp : SpOf rd σ st' (⟨S, []⟩ : Fs).squeeze.2.state
   pad : PadOk σ st'.pad
   inv : σ (.n st'.lam) ≠ 0 → σ (.n st'.lam) * σ (.n st'.lamInv) = 1
   cur : st'.cur σ = st.cur σ
@@ -46,7 +46,7 @@ structure LamOut (rd : Reader) (σ : Val) (S : KeccakState) (st st' : OsSt) : Pr
 
 /-- **A non-final level's batching challenge, soundly.** -/
 theorem osLam_sound {st : OsSt} (hp : PadOk σ st.pad) {S : KeccakState}
-    (ht : PtrOf rd (σ (.n st.sp)) S)
+    (ht : SpOf rd σ st S)
     (hiz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r)
     (hok : AllOk C rd σ (osLam st).1) : LamOut rd σ S st (osLam st).2 := by
   unfold osLam at hok ⊢
@@ -58,9 +58,9 @@ theorem osLam_sound {st : OsSt} (hp : PadOk σ st.pad) {S : KeccakState}
   have hz' : PadRunOk σ (p + 1 - 1) := by simpa using hz
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, stmtOk_call, holds_const, holds_mul,
     holds_add, osCst, osMul, osAdd] at hok
-  obtain ⟨hK, one, hiz0, hadd, hinv, hA⟩ := hok
-  have rK := osPerm_run (ps := []) rfl (by simp) rfl (by simp) hz' (by omega) (stLoadT_cap hst ht) hK
-  refine ⟨(runOf_osRun rK 0 (by omega)).trans (cellsOfState_zero _), addrT_ptrOf hA rK,
+  obtain ⟨hK, one, hiz0, hadd, hinv⟩ := hok
+  have rK := osPerm_run (ps := []) rfl (by simp) rfl (by simp) hz' (by omega) (osStIn_cap hst ht) hK
+  refine ⟨(runOf_osRun rK 0 (by omega)).trans (cellsOfState_zero _), rK,
     fun _ h ↦ by cases Option.some.inj h; exact hz, ?_, rfl, rfl, rfl, rfl⟩
   show σ (.n j) ≠ 0 → σ (.n j) * σ (.n (j + 16)) = 1
   intro h0

@@ -154,7 +154,7 @@ theorem osLanes_noLoad (c : OsCfg) : (osLanes c).filterMap ldT = [] := by
 `rd0`; `zeros`, `rest` and `spread` are the honest powers. -/
 theorem osLanes_complete (c : OsCfg) (σ : Val) {placed n e e' : ℕ}
     (hg : σ (.n osGTotal) = gen ^ placed) (hL : LanesH c placed n e e')
-    (rd0 : Reader) (hl0 : LowDef 11 rd0) (hag0 : ∀ C rd, H C rd → LowAgree rd rd0) (hfr : FreeHM M H) :
+    (rd0 : Reader) (hl0 : LowDef 11 rd0) (hag0 : ∀ C rd, H C rd → LowAgree rd rd0) :
     BlkA M H σ 9 (osB c + 11) (osLanes c) (fun σ' ↦
       σ' (.n (osZeros c)) = gen ^ (lanes0 - n) ∧ σ' (.n (osRest c)) = gen ^ e ∧
       σ' (.n (osSpread c)) = gen ^ (n * 2 ^ c.laneLog)) := by
@@ -203,7 +203,7 @@ theorem osLanes_complete (c : OsCfg) (σ : Val) {placed n e e' : ℕ}
   simp only [List.getD_cons_zero, List.getD_cons_succ] at a1 a2 a3 a4 a5 a6 a7 a8 a9
   -- the range check's witness on `rd`
   have hz5 : lanes0 - n < 2 ^ 5 := hL.z
-  have hrc := rcWit_spec (gcRc_of_lowDef (le_refl 11) ((hag0 C rd hH).lowDef (hfr C rd (.inl hH)) hl0) 5
+  have hrc := rcWit_spec (gcRc_of_lowDef (le_refl 11) ((hag0 C rd hH).lowDef hl0) 5
     (by decide)
     (lanes0 - n) hz5)
   rw [rcWit_agree (hag0 C rd hH) (by decide) hz5, ← hw] at hrc
@@ -246,10 +246,10 @@ def headVals (c : OsCfg) (P : ℕ → E) (sel pt ov : E) : List E :=
     gw c.nFolds, P 2, gw (2 * c.nFolds), P 3, gw c.levels.length, P 4, gw c.levels.length, P 5,
     gw (c.levels.length * hsStride), P 6, gw (c.levels.length * ligColsCap), P 7,
     gw c.levels.length, P 8, P 9] ++ (List.range ligNRates).map (fun r ↦ gw (c.posTotal.getD r 0)) ++
-    [P 9 * sel, pt, gw qFold, pt * gw qFold, P 10, ov, word 1 0, word 0 0, word 0 0]
+    [P 9 * sel, pt, gw qFold, pt * gw qFold, P 10, ov]
 
 theorem headVals_length (c : OsCfg) (P : ℕ → E) (sel pt ov : E) :
-    (headVals c P sel pt ov).length = 32 := by
+    (headVals c P sel pt ov).length = 29 := by
   simp [headVals, ligNRates]
 
 theorem holds_hint {rd : Reader} {σ : Val} (h : Hint) : (Atom.hint h).Holds rd σ ↔ True := Iff.rfl
@@ -269,16 +269,18 @@ def osHeadB (c : OsCfg) : List Stmt :=
       [osCst (b + 30 + r) (gw (c.posTotal.getD r 0)), osLd (b + 30 + r) (osPosTab c) r]).flatten ++
     [osMul t (osPosTab c) osRate, osLd (t + 1) t 0, osCst (t + 2) (gw qFold), osMul (t + 3) (t + 1) (t + 2),
       .atom (.hint (.allocDyn (.n (osQpos c)) (.n (t + 3))))] ++
-    osLanesChk c ++ [osCst (osPadV c) (word 1 0), osCst (osZ c) (word 0 0), osCst (osZ c + 1) (word 0 0)]
+    osLanesChk c
 
 theorem osHead_eq (c : OsCfg) : (osHead c).1 = osLanes c ++ osHeadB c := by
   simp only [osHead, osHeadB, List.append_assoc]
 
 /-- The head's state's static facts. -/
 theorem osHead_sf (c : OsCfg) : (osHead c).2.Sf c :=
-  ⟨⟨show 1 < osPadV c + 3 by simp only [osPadV]; omega, show 6 < osPadV c + 3 by simp only [osPadV]; omega,
-      show 2 < osPadV c + 3 by simp only [osPadV]; omega, fun m hm ↦ absurd hm (by simp [osHead])⟩,
-    by show 0 < u128Bound; unfold u128Bound; positivity, show osPadV c + 1 + 2 ≤ osPadV c + 3 by omega⟩
+  ⟨⟨show 1 < osHeadK c by simp only [osHeadK]; omega, fun h ↦ absurd h (by simp [osHead]),
+      show 6 < osHeadK c by simp only [osHeadK]; omega,
+      show 2 < osHeadK c by simp only [osHeadK]; omega, fun p hp ↦ absurd hp (by simp [osHead]),
+      fun m hm ↦ absurd hm (by simp [osHead])⟩,
+    by show 0 < u128Bound; unfold u128Bound; positivity, le_rfl⟩
 
 /-- **The head, honestly**: the lane count pinned at its honest data (`LanesH`), the fixed buffers
 at the pointers `P i`, the root's two cells (the arguments `3`, `4`) stored in `level_roots`
@@ -287,45 +289,42 @@ at the pointers `P i`, the root's two cells (the arguments `3`, `4`) stored in `
 theorem osHead_complete (c : OsCfg) (σ : Val) (P : ℕ → E) {ri placed n e e' : ℕ}
     (hsel : σ (.n osRate) = gen ^ ri) (hri : ri < ligNRates)
     (hg : σ (.n osGTotal) = gen ^ placed) (hL : LanesH c placed n e e')
-    (rd0 : Reader) (hl0 : LowDef 11 rd0) (hag0 : ∀ C rd, H C rd → LowAgree rd rd0) (hfr : FreeHM M H)
+    (rd0 : Reader) (hl0 : LowDef 11 rd0) (hag0 : ∀ C rd, H C rd → LowAgree rd rd0)
     (hr : ∀ C rd, HM M H C rd → LoadHolds rd (P 1) 0 (σ (.n 3)) ∧ LoadHolds rd (P 1) 1 (σ (.n 4)) ∧
       (∀ r < ligNRates, LoadHolds rd (P 9) r (gw (c.posTotal.getD r 0))) ∧
       C fn_idx% «assert_small_g_power» [gen ^ e, σ (.n osGSq)] [] ∧
       C fn_idx% «assert_small_g_power» [gen ^ e', σ (.n osGSq)] []) :
-    BlkA M H σ 9 (osPadV c + 3) (osHead c).1 (fun σ' ↦ (osHead c).2.Ok c σ' ∧
-      (∀ j < 32, σ' (.n (osB c + 11 + j)) =
+    BlkA M H σ 9 (osHeadK c) (osHead c).1 (fun σ' ↦ (osHead c).2.Ok c σ' ∧
+      (∀ j < 29, σ' (.n (osB c + 11 + j)) =
         (headVals c P (gen ^ ri) (gw (c.posTotal.getD ri 0)) (gen ^ e')).getD j 0) ∧
       σ' (.n (osZeros c)) = gen ^ (lanes0 - n) ∧ σ' (.n (osRest c)) = gen ^ e ∧
       AgreeBelow 9 σ σ') := by
   set L := headVals c P (gen ^ ri) (gw (c.posTotal.getD ri 0)) (gen ^ e') with hLd
-  have hlen : L.length = 32 := headVals_length _ _ _ _ _
+  have hlen : L.length = 29 := headVals_length _ _ _ _ _
   have hB : ∀ σ1, AgreeBelow 9 σ σ1 → (∀ C rd, HM M H C rd →
       σ1 (.n (osZeros c)) = gen ^ (lanes0 - n) ∧ σ1 (.n (osRest c)) = gen ^ e ∧
       σ1 (.n (osSpread c)) = gen ^ (n * 2 ^ c.laneLog)) →
-      BlkA M H σ1 (osB c + 11) (osPadV c + 3) (osHeadB c) (fun σ' ↦ (osHead c).2.Ok c σ' ∧
-        (∀ j < 32, σ' (.n (osB c + 11 + j)) = L.getD j 0) ∧
+      BlkA M H σ1 (osB c + 11) (osHeadK c) (osHeadB c) (fun σ' ↦ (osHead c).2.Ok c σ' ∧
+        (∀ j < 29, σ' (.n (osB c + 11 + j)) = L.getD j 0) ∧
         σ' (.n (osZeros c)) = gen ^ (lanes0 - n) ∧ σ' (.n (osRest c)) = gen ^ e) := by
     intro σ1 ha1 ho1
-    refine blk_lst L (by rw [hlen]; show osB c + 11 + 32 ≤ osB c + 30 + 4 + 6 + 3; omega)
+    refine blk_lst L (by rw [hlen]; show osB c + 11 + 29 ≤ osB c + 30 + 4 + 6; omega)
       fun C rd hH σ' ha hv ↦ ?_
     obtain ⟨z1, r1, s1⟩ := ho1 C rd hH
     have lo : ∀ i, i < osB c + 11 → σ' (.n i) = σ1 (.n i) := fun i hi ↦ ha i hi
     have b9 : 9 ≤ osB c := by rw [osB]; omega
     have lo0 : ∀ i, i < 9 → σ' (.n i) = σ (.n i) := fun i hi ↦ by
       rw [lo i (by omega), ha1 i hi]
-    have v : ∀ j < 32, σ' (.n (osB c + 11 + j)) = L.getD j 0 := fun j hj ↦ hv j (by omega)
-    have w : ∀ j, 11 ≤ j → j < 43 → σ' (.n (osB c + j)) = L.getD (j - 11) 0 := fun j h1 h2 ↦ by
+    have v : ∀ j < 29, σ' (.n (osB c + 11 + j)) = L.getD j 0 := fun j hj ↦ hv j (by omega)
+    have w : ∀ j, 11 ≤ j → j < 40 → σ' (.n (osB c + j)) = L.getD (j - 11) 0 := fun j h1 h2 ↦ by
       have := v (j - 11) (by omega)
       rwa [show osB c + 11 + (j - 11) = osB c + j by omega] at this
     have hz' : σ' (.n (osZeros c)) = gen ^ (lanes0 - n) := by
       rw [lo _ (by show osSpread c + 5 < osB c + 11; rw [osSpread, osB]; omega), z1]
     have er : σ' (.n (osRest c)) = gen ^ e := by
       rw [lo _ (by show osSpread c + 3 < osB c + 11; rw [osSpread, osB]; omega), r1]
-    refine ⟨?_, ⟨osHead_sf c, fun m hm ↦ absurd hm (by simp [osHead]), ?_⟩, v, hz', er⟩
-    rotate_left
-    · simp only [PadZ, osZ, osPadV, ligNRates, Nat.add_assoc, Nat.reduceAdd]
-      simp (disch := omega) only [w]
-      simp [hLd, headVals, ligNRates, List.range_succ, word_zero]
+    refine ⟨?_, ⟨osHead_sf c, fun m hm ↦ absurd hm (by simp [osHead]),
+      fun p hp ↦ absurd hp (by simp [osHead])⟩, v, hz', er⟩
     obtain ⟨l0, l1, lt, c1, c2⟩ := hr C rd hH
     have e0 : σ' (.n osRate) = gen ^ ri := by rw [lo0 _ (by decide), hsel]
     have lt' : LoadHolds rd (P 9 * gen ^ ri) 0 (gw (c.posTotal.getD ri 0)) := by
@@ -339,7 +338,7 @@ theorem osHead_complete (c : OsCfg) (σ : Val) (P : ℕ → E) {ri placed n e e'
       holds_const, holds_load, holds_mul, holds_hint, true_and, allOk_flatten, List.mem_map,
       List.mem_range, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂, List.map_cons,
       List.map_nil, e0, er, es, eg, esq, lo0 3 (by omega), lo0 4 (by omega)]
-    simp only [osZ, osPadV, osOver, osPosTab, osRoots, ligNRates, Nat.add_assoc, Nat.reduceAdd]
+    simp only [osOver, osPosTab, osRoots, ligNRates, Nat.add_assoc, Nat.reduceAdd]
     simp (disch := omega) only [w]
     simp only [hLd, headVals, ligNRates, List.range_succ]
     simp
@@ -349,16 +348,16 @@ theorem osHead_complete (c : OsCfg) (σ : Val) (P : ℕ → E) {ri placed n e e'
       interval_cases a <;> simp [hLd, headVals, ligNRates, List.range_succ]
     rw [e]
     exact ⟨by simp, by simpa using lt a (by simp [ligNRates]; omega)⟩
-  have h2 : osB c + 11 ≤ osPadV c + 3 := by show osB c + 11 ≤ osB c + 30 + 4 + 6 + 3; omega
+  have h2 : osB c + 11 ≤ osHeadK c := by show osB c + 11 ≤ osB c + 30 + 4 + 6; omega
   have h := BlkA.seq (M := M) (H := H) (by rw [osB]; omega) h2
-    (osLanes_complete c σ hg hL rd0 hl0 hag0 hfr) hB
+    (osLanes_complete c σ hg hL rd0 hl0 hag0) hB
   rw [osHead_eq]
   exact h.agree.mono fun σ' ⟨⟨_, ho, hv, hz, hr⟩, ha⟩ ↦ ⟨ho, hv, hz, hr, ha⟩
 
 /-- The head's heap buffers: buffer `i`'s size word at `osB c + 11 + 2i`, its pointer at
 `osB c + 12 + 2i`. -/
 theorem headVals_at {c : OsCfg} {P : ℕ → E} {sel pt ov : E} {σ' : Val} {qt : ℕ}
-    (h : ∀ j < 32, σ' (.n (osB c + 11 + j)) = (headVals c P sel pt ov).getD j 0) (i : ℕ) (hi : i < 9) :
+    (h : ∀ j < 29, σ' (.n (osB c + 11 + j)) = (headVals c P sel pt ov).getD j 0) (i : ℕ) (hi : i < 9) :
     σ' (.n (osB c + 11 + 2 * i)) = gw ((headSizes c qt).getD i 0) ∧
       σ' (.n (osB c + 12 + 2 * i)) = P i := by
   rw [h (2 * i) (by omega), show osB c + 12 + 2 * i = osB c + 11 + (2 * i + 1) by omega,

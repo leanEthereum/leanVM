@@ -103,15 +103,15 @@ structure CommitOut (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv)
   ys : st'.ys = [st'.ys.getD 0 0] ∧ σ (.n (st'.ys.getD 0 0)) = y0
   word0 : σ (.n st'.word0) = challengeOf (oodQ ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols y0 nn)
   pow0 : σ (.n st'.pow0) = powCell (oodQ ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols y0 nn)
-  sp : PtrOf rd (σ (.n st'.sp)) (oodQ ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols y0 nn)
+  sp : SpOf rd σ st' (oodQ ⟨S, []⟩ (x0 :: x1 :: high) n1 lv.logCols y0 nn)
   pad : PadOk σ st'.pad
   cur : st'.cur σ = st.cur σ * gen ^ (lv.folds + 5)
   mats : MatsOk σ st'.mats
   co : st'.co = 2
 
-/-- **A non-final level's message, soundly**, from the pointer naming `S`. -/
+/-- **A non-final level's message, soundly**, from the sponge holding `S`. -/
 theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad) {S : KeccakState}
-    (ht : PtrOf rd (σ (.n st.sp)) S) (hlc : 2 ≤ lv.logCols)
+    (ht : SpOf rd σ st S) (hlc : 2 ≤ lv.logCols)
     (hom : ∀ a r, C (omName (2 + lv.folds, 1)) a r →
       MeaningOpeningMessage (2 + lv.folds) 1 rd a r)
     (hgc : GcOk C rd σ) (hwt : WinTabs rd (σ (.n osTabs)))
@@ -124,8 +124,9 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
       CommitOut rd σ c lvl lv S st (osCommit c lvl lv st).2 x0 x1 high n1 y0 nn := by
   unfold osCommit at hok ⊢
   simp only [allOk_append] at hok
-  obtain ⟨-, hcu, hmsg, hgi, hld, ho0, hrest, hst, hpd, hK⟩ := hok
-  set s0 : OsSt := { st with k := st.k + 2 } with hs0
+  obtain ⟨-, hpt, hcu, hmsg, hgi, hld, ho0, hrest, hst, hpd, hK⟩ := hok
+  obtain ⟨hptr, -⟩ := osPtr_ptrOf (st := { st with k := st.k + 2 }) hpt ht
+  set s0 : OsSt := (osPtr { st with k := st.k + 2 }).2 with hs0
   set r := (osCurS s0).2.2.k with hr
   set g := r + 4 + gcLen levelOodGrind - 2 with hgdef
   set s1 : OsSt := { (osCurS s0).2.2 with k := g + 2 } with hs1
@@ -135,7 +136,7 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
   -- the message and the OOD nonce
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil, osRun,
     List.range_succ, List.range_zero, List.nil_append, List.cons_append, Nat.add_zero] at hmsg
-  obtain ⟨xs, hxl, hrd, hsent, n1, hn1, t1, ht1, hret⟩ := (hom _ _ hmsg).sound ht
+  obtain ⟨xs, hxl, hrd, hsent, n1, hn1, t1, ht1, hret⟩ := (hom _ _ hmsg).sound hptr
   obtain ⟨x0, x1, high, rfl⟩ : ∃ x0 x1 high, xs = x0 :: x1 :: high := by
     rcases xs with _ | ⟨x0, _ | ⟨x1, high⟩⟩
     · simp only [List.length_nil] at hxl; omega
@@ -183,7 +184,7 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
   have hz' : PadRunOk σ ((osPad (osMatS c.plan (osOodz c) ((lvl + 1) * ligColsCap) s1).2.2.pad
       (b + 11)).2.1 + 1 - 1) := by rw [Nat.add_sub_cancel]; exact hz
   simp only [allOk_cons, allOk_nil, and_true] at hK
-  obtain ⟨kK, kA⟩ := hK
+  have kK := hK
   have rK := osPerm_run (ps := [(y0, dsObserve), (nn, dsPowNonce)]) rfl (by simp) rfl
     (by simp [cy0, ky0, cnn, knn, word_dsObserve]; rfl) hz' (by omega)
     (stLoadT_cap hst htq.ptrOf) kK
@@ -207,7 +208,7 @@ theorem osCommit_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hp : PadOk σ st.pad
   dsimp only
   refine ⟨hxl', readsAt_append hrd h2, hsent, hx0 ▸ lr0, hx1 ▸ lr1, gok, ?_, ⟨rfl, rfl⟩,
     (runOf_osRun rK 0 (by omega)).trans (cellsOfState_zero _),
-    (runOf_osRun rK 1 (by omega)).trans (cellsOfState_one _), addrT_ptrOf kA rK,
+    (runOf_osRun rK 1 (by omega)).trans (cellsOfState_one _), rK,
     fun _ h ↦ by cases Option.some.inj h; exact hz, ?_, hm0, rfl⟩
   · rw [hPt]; exact rP1
   · show σ (.n (r + 3)) * gen ^ 2 = st.cur σ * gen ^ (lv.folds + 5)
@@ -227,12 +228,13 @@ structure FinalOut (rd : Reader) (σ : Val) (c : OsCfg) (n : ℕ) (S : KeccakSta
   word0 : σ (.n st'.word0) = challengeOf (((⟨S, []⟩ : Fs).absorbAll xs dsObserve).nonceState nn)
   pow0 : σ (.n st'.pow0) = powCell (((⟨S, []⟩ : Fs).absorbAll xs dsObserve).nonceState nn)
   sp : PtrOf rd (σ (.n st'.sp)) (((⟨S, []⟩ : Fs).absorbAll xs dsObserve).nonceState nn)
+  run : st'.run = false
   cur : st'.cur σ = st.cur σ * gen ^ (n + 1)
   mats : MatsOk σ st'.mats
   co : st'.co = 0
 
-/-- **The final level's message, soundly**, from the pointer naming `S`. -/
-theorem osFinalMsg_sound {lv : OsLv} {st : OsSt} {S : KeccakState} (ht : PtrOf rd (σ (.n st.sp)) S)
+/-- **The final level's message, soundly**, from the sponge holding `S`. -/
+theorem osFinalMsg_sound {lv : OsLv} {st : OsSt} {S : KeccakState} (ht : SpOf rd σ st S)
     (hom : ∀ a r, C (omName (c.yrLen + lv.folds, 1)) a r →
       MeaningOpeningMessage (c.yrLen + lv.folds) 1 rd a r)
     (hm : MatsOk σ st.mats) (hco : st.co < u128Bound)
@@ -240,15 +242,16 @@ theorem osFinalMsg_sound {lv : OsLv} {st : OsSt} {S : KeccakState} (ht : PtrOf r
     ∃ xs nn, FinalOut rd σ c (c.yrLen + lv.folds) S st (osFinalMsg c lv st).2 xs nn := by
   unfold osFinalMsg at hok ⊢
   simp only [allOk_append] at hok
-  obtain ⟨hcu, hcall⟩ := hok
-  have ecu := osCurS_val hco hcu
+  obtain ⟨hpt, hcu, hcall⟩ := hok
+  obtain ⟨hptr, hrun⟩ := osPtr_ptrOf hpt ht
+  have ecu := osCurS_val (s := (osPtr st).2) hco hcu
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil, osRun,
     List.range_succ, List.range_zero, List.nil_append, List.cons_append, Nat.add_zero] at hcall
-  obtain ⟨xs, hxl, hrd, hfmsg, nn, hnn, t1, ht1, hret⟩ := (hom _ _ hcall).sound ht
+  obtain ⟨xs, hxl, hrd, hfmsg, nn, hnn, t1, ht1, hret⟩ := (hom _ _ hcall).sound hptr
   simp only [↓reduceIte, omState, List.cons.injEq, and_true] at hret ht1 hnn
   obtain ⟨e0, e1, et1, ecur⟩ := hret
-  rw [ecu] at hrd hnn ecur
-  refine ⟨xs, nn, hxl, readsAt_append hrd ?_, hfmsg, e0, e1, et1 ▸ ht1.ptrOf, ?_, hm, rfl⟩
+  rw [ecu, show OsSt.cur σ (osPtr st).2 = st.cur σ from rfl] at hrd hnn ecur
+  refine ⟨xs, nn, hxl, readsAt_append hrd ?_, hfmsg, e0, e1, et1 ▸ ht1.ptrOf, hrun, ?_, hm, rfl⟩
   · intro k hk
     simp only [List.length_cons, List.length_nil] at hk
     interval_cases k
