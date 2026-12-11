@@ -2,7 +2,7 @@
 
 use super::cells::{count, pack_16_bytes, padded_lanes};
 use super::error::AggregateError;
-use super::statement::{lean_sphincs_claim_input, lean_xmss_claim_input};
+use super::statement::{lean_sphincs_claim_hint, lean_xmss_claim_hint};
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::to_scalar;
 use lean_xmss::internals::{self as lx, PREFIX_LEN};
@@ -183,7 +183,7 @@ pub(super) fn lean_xmss_q(index: u64) -> Vec<F128> {
         .collect()
 }
 
-/// One leanXMSS signature's witness: the cells its claim is the hash of, the leaf index shifted by each multiple of
+/// One leanXMSS signature's witness: its claim's hint ([`lean_xmss_claim_hint`]), the leaf index shifted by each multiple of
 /// `LX_WINDOW` and those windows in the exponent, each window above the first's part of the address words of a
 /// window's nodes, the one-time public key's grid ([`key_grid`]), the digest's bytes in the exponent, the randomizer,
 /// each walked chain's start and the path's siblings.
@@ -201,7 +201,7 @@ pub(super) fn lean_xmss_hints(
     let values = sig_chain_values(sig);
     let (grid, edges) = key_grid(chain_ends(pp, e, &x, values).as_flattened());
     let mut hints: SubHints = vec![
-        ("lx_claim", lean_xmss_claim_input(&(*pk, *message)).to_vec()),
+        ("lx_claim", lean_xmss_claim_hint(&(*pk, *message))),
         ("lx_index", windows.clone().map(|x| F128::new(x, 0)).collect()),
         (
             "lx_windows",
@@ -223,7 +223,7 @@ pub(super) fn lean_xmss_hints(
 const SP_TOP_WINDOWS: [u64; 3] = [7, 255 << 3, 127 << 11];
 const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 18);
 
-/// One leanSPHINCS signature's witness: its claim's packed cells, the index's pieces and the windows that spell it in
+/// One leanSPHINCS signature's witness: its claim's hint ([`lean_sphincs_claim_hint`]), the index's pieces and the windows that spell it in
 /// the exponent; `R`; each FORS leaf index's halves in the exponent; `H_msg`'s unused lane; the top leaf's windows as
 /// lane 3's tree number and as their parts of the address words of the nodes below them; each FORS tree's secret,
 /// siblings and its high half's part of the address words of the nodes below it; the FORS key's grid; then per layer,
@@ -270,7 +270,7 @@ pub(super) fn lean_sphincs_hints_at(
     let top_q = (1..=mid.trailing_zeros()).map(|z| index_word((l2 & mid) >> z));
     let top_q = top_q.chain((1..=high.trailing_zeros()).map(|z| index_word((l2 & high) >> z)));
     let mut hints: SubHints = vec![
-        ("sp_claim", lean_sphincs_claim_input(&(*pk, *message)).to_vec()),
+        ("sp_claim", lean_sphincs_claim_hint(&(*pk, *message))),
         ("sp_index", pieces.map(|v| F128::new(v, 0)).to_vec()),
         ("sp_index_windows", windows.map(|w| count(w as usize)).to_vec()),
         ("sp_rand", randomizer_hint(r)),

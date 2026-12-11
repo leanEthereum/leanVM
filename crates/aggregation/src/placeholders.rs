@@ -8,7 +8,8 @@ use super::claim_pool::{ClaimSite, claim_pool, coord_difference, coord_kind, coo
 use super::deferred::{BATCH_LAM_GRIND_BITS, RECURSION_AGG_LABEL};
 use super::hints::{DIGIT_GROUP, LX_WINDOW, SP_ROOTS, SP_WOTS_BLOCKS, SP_WOTS_STREAM, WOTS_BLOCKS, WOTS_STREAM};
 use super::statement::{
-    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, STATEMENT_HEADER, frame_cells, lean_xmss_frame_cell,
+    BIG_GROUPS, CLAIM_CELLS, CLAIM_GROUP, CLAIM_INPUT, LX_CLAIM_HINT, SP_CLAIM_HINT, STATEMENT_HEADER, frame_cells,
+    lean_sphincs_claim_constants, lean_xmss_claim_constants, lean_xmss_frame_cell,
 };
 use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::merkle::hash_to_scalars;
@@ -310,6 +311,9 @@ fn constants(ph: &mut Placeholders) {
         ("DIGIT_GROUP", &DIGIT_GROUP),
         ("V", &lx::V),
         ("CLAIM_INPUT", &CLAIM_INPUT),
+        ("LX_CLAIM_HINT", &LX_CLAIM_HINT),
+        ("SP_CLAIM_HINT", &SP_CLAIM_HINT),
+        ("HI32_X16", &(y_tower * F128::from(g_pow(16))).inv()),
         ("WOTS_STREAM", &WOTS_STREAM),
         ("WOTS_BLOCKS", &WOTS_BLOCKS),
         ("LX_TARGET_SUM", &lx::TARGET_SUM),
@@ -978,6 +982,11 @@ fn signature_placeholders(ph: &mut Placeholders) {
     // leanXMSS: FRAME's lanes 8 and 9 of the message digest's block, the cell no claim carries, and a node's and the
     // leaf's type as lane 3 holds it, its byte 3.
     ph.set("LX_FRAME", lean_xmss_frame_cell());
+    // The constant bytes of a claim's cells 4, 5 and 7: FRAME's first and last bytes, the zero leaf index and padding.
+    let constants = lean_xmss_claim_constants();
+    ph.set("LX_D3_FRAME", constants[4]);
+    ph.set("LX_M0_FRAME", constants[5]);
+    ph.set("LX_PAD7", constants[7]);
     ph.set("LX_NODE_TYPE", u64::from(lx::ADRS_TREE) << 24);
     ph.set("LX_LEAF_TYPE", u64::from(lx::ADRS_WOTS_PK) << 24);
 
@@ -985,6 +994,9 @@ fn signature_placeholders(ph: &mut Placeholders) {
     let [frame_0, frame_1] = frame_cells(&sp::FRAME);
     ph.set("SP_FRAME_0", frame_0);
     ph.set("SP_FRAME_1", frame_1);
+    let constants = lean_sphincs_claim_constants();
+    ph.set("SP_D3_FRAME", constants[4]);
+    ph.set("SP_PAD7", constants[7]);
     for (name, t) in [
         ("SP_PK_TYPE", sp::ADRS_WOTS_PK),
         ("SP_TREE_TYPE", sp::ADRS_TREE),
