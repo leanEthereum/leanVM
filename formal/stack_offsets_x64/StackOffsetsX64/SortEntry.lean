@@ -449,7 +449,7 @@ theorem driftSortRunsDivide {e : Executable} (placed : SortEntryAt e) (s : Machi
   have divAt : e.directivesAtAddress 0x400802 = [divqRsi] :=
     placed.directiveAt _ _ (List.mem_of_getElem? (i := 40) rfl)
   refine stepThen
-    ((DivSteps.sortDivqPow62 divAt _ ?low ?high s.regs.rsi.toNat ?divisor ?positive _).mpr fun status => ?_)
+    ((DivSteps.sortDivqPow62 [] divAt _ ?low ?high s.regs.rsi.toNat ?divisor ?positive _).mpr fun status => ?_)
   case low => rfl
   case high => rfl
   case divisor => rfl
