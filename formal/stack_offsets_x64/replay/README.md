@@ -166,7 +166,7 @@ Both linkers pass the alias and slot checks, an aligned allocation, word and byt
 
 `__rust_alloc` takes alignment 8 because `stack_offsets` passes 8 in RSI. In the linked helper, a zero upper half of `NEXT` selects `div esi`, and every allowed cursor meets that condition. The divisor comes from ESI, which is zero for an alignment of `2^32`: a separate process calls the helper with that alignment, outside the contract, and receives SIGFPE.
 
-Not proved: the ownership, return state and write footprint of every allocator run.
+These are tests of the linked code. In Lean, `StackOffsetsX64.Allocator` proves the runs that the project README lists. Not proved there: who owns a returned block, `memset`'s byte path, and the run of `__rust_alloc_zeroed` through `memset`.
 
 ## The sort's stack path
 

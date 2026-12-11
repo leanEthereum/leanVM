@@ -5,7 +5,7 @@ public import Kraken.X64.PrintATT
 /-!
 # The shared steps of the encoding replays
 
-The encoding replays (`cli/*EncodingReplay.lean`, run by `replay/replay-*.sh`) print Kraken directive rows with
+The encoding replays (`cli/*EncodingReplay.lean`, each run by its script in `replay/`) print Kraken directive rows with
 Kraken's AT&T printer, assemble them with GNU as and compare the bytes with the linked ones. This module holds the
 steps they share:
 
@@ -94,14 +94,14 @@ public def checkLabels (symbols : String) (labels : List (Label × Int64)) (cont
       throw (IO.userError s!"{context}Assembly label {name} has a different address")
 
 /-- The value of lowercase hexadecimal digits, or `none` if a character is not one. -/
-public def hexValue (text : String) : Option Nat :=
+def hexValue (text : String) : Option Nat :=
   text.foldl (fun value c => value.bind fun n =>
     if '0' ≤ c && c ≤ '9' then some (16 * n + (c.toNat - '0'.toNat))
     else if 'a' ≤ c && c ≤ 'f' then some (16 * n + (c.toNat - 'a'.toNat + 10))
     else none) (some 0)
 
 /-- The start offset of each instruction in an `objdump -d --no-show-raw-insn` listing. -/
-public def disassembledStarts (listing : String) : IO (List Nat) := do
+def disassembledStarts (listing : String) : IO (List Nat) := do
   let mut starts := []
   for line in listing.splitOn "\n" do
     if line.startsWith " " then

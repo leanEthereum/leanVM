@@ -35,9 +35,11 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   bytes below RSP present, a run reaches `drift::sort` and runs through its divide, with RAX `2^62 / n` and RDX
   `2^62 % n` (`sortEntryRunsDivide`).
 - The allocator (`StackOffsetsX64.Allocator`): for an arena cursor at most `0x78000000` in `NEXT`, `__rust_alloc`
-  with alignment 8 returns the cursor rounded up to 8 and advances `NEXT`, or returns zero; `__rust_alloc_zeroed`
-  advances `NEXT` and reaches `memset` with the block, zero and the size, or returns zero; `memset` fills an
-  eight-byte aligned destination whose length is a multiple of 8; and one state meets the premises of all three.
+  with alignment 8 returns the cursor rounded up to 8 and advances `NEXT`, or returns zero; for a nonzero such
+  cursor, a size that does not wrap past the rounded cursor (`noWrap`) and, when the block fits, `memset`'s address
+  in the GOT slot, `__rust_alloc_zeroed` advances `NEXT` and reaches `memset` with the block, zero and the size, or
+  returns zero; `memset` fills an eight-byte aligned destination whose length is a multiple of 8; and one state
+  meets the premises of all three.
 
 ## What is trusted
 
@@ -49,12 +51,13 @@ images `replay/check-image.py` checks outside Lean. The host calls of the stub a
 
 What `stack_offsets` computes; a safety property of every prefix of a run, since each theorem states what a run
 reaches or what a step gives; page permissions, which Kraken does not check, and the loader; the composition of the
-body's calls with the theorems about their callees; the `div %rsi` path of `__rust_alloc`; `memset`'s byte path;
+body's calls of `__rust_alloc`, `__rust_alloc_zeroed` and `driftsort_main` with the theorems about these callees; the `div %rsi` path of `__rust_alloc`; `memset`'s byte path;
 the insertion sort; and the rest of the sort code after the divide of `drift::sort`.
 
 ## Checks
 
-The six encoding replays (`replay/replay-*.sh`, through `cli/`) assemble the printed directives with GNU as and
+The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
+`replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed directives with GNU as and
 compare them with the linked bytes. The 50 results that `README.md` presents are pinned below, and `check-all.sh`
 names each of them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.

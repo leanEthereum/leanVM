@@ -21,7 +21,7 @@ there interprets the row alone.
 of a row of `code`, `e` holds the labels of `labels` bound there followed by the row, and `e` binds each label to
 its address. `RowsAt.of_check` derives it from `directivesCheck` and `labelsCheck`, which `decide +kernel`
 evaluates, and `DirectivesAt.executes_of_mem` and `RowsAt.executes` give the step of `e` at a row's address.
-`DirectivesAt` alone is the placement of rows that bind no label. `DirectivesAt.append` and `RowsAt.append` carry
+`DirectivesAt` is the part of `RowsAt` about the directives, without the label bindings. `DirectivesAt.append` and `RowsAt.append` carry
 the placement of rows from an executable of their own into one that holds other directives before and after
 them, under `appendCheck`, a closed check on addresses and labels that does not decide the rows again.
 -/
