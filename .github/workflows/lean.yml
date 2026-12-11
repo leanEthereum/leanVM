@@ -66,8 +66,8 @@ jobs:
 
   # The statement: definitions and end statements only (`Statement/`), what every other job proves. It
   # requires no package and imports only `Std.Data.HashMap`, beside Lean's prelude.
-  # It and the other light jobs run on GitHub's runners, so that none waits behind `lean-vm-formalization` on the
-  # self-hosted runner, which runs one job at a time.
+  # It and the other light jobs run on GitHub's runners, so that none waits for one of the self-hosted runner's few
+  # slots behind `lean-vm-formalization`.
   statement:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.statement != 'false' }}
