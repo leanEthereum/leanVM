@@ -26,8 +26,8 @@ as commands on named words (`LeanVM.Guest.Ref.Lang`).
 
 * `canonical_claim` (`spCanon`): rows V1 and Q1 write the same state from `P` as a value slot and
   from the claim's cells `2` to `5` in the odd layout, `c[4]` is rebuilt from its pieces; the check
-  row A range checks the pieces of `c[7]`, which is rebuilt from them. The claim's five raw cells
-  (`spWrite` of the hint) are stored at `signer` (`spRawTms`).
+  row A range checks the pieces of `c[7]`, which is rebuilt from them, and pins `c[13]` to zero. The
+  claim's five raw cells (`spWrite` of the hint) are stored at `signer` (`spRawTms`).
 * `H_msg` is one even row over `R ‖ claim ‖ frame` (`R`'s last two bytes, range checked and read in
   the window table, added to `D1`), writing `d` (`out_two`).
 * FORS tree `ch` (`spForsTree`): its leaf index's two halves dispatched in turn. The low arm hashes
@@ -325,7 +325,8 @@ def spMsg4 (a b c d : ℕ) : List (Tm SphName) :=
 /-- **`canonical_claim(c, SP_D3_FRAME)`, then the check row A and `c[7]`'s rebuild**: V1, even and
 `val`, over `c[8..12]`, the slots `x0 = c[14..16]` and `x1 = c[0..2]` (`P`), and Q1, odd, over
 `c[2..6]`, both writing the state's thirteen cells; `c[4] = c[15] + c[12] HI32_X16 + SP_D3_FRAME`; A,
-`val`, over `c[12..16]`, the slots `c[15..17]` and `c[16..18]`, into `spare`;
+`val`, over message cells 3 `c[13]` and 4 to 7 `c[12..16]`, the slots `c[15..17]` and `c[16..18]`,
+into `spare`;
 `c[7] = c[16] + c[17] g^16 + SP_PAD7`. The constants are `ClaimCanonDefs`'. -/
 def spCanon : List (Cmd SphName) :=
   [.keccak (spMsg4 8 9 10 11 ++ zeroRun ++ [sv (.c 14), sv (.c 15), sv (.c 0), sv (.c 1)])
@@ -333,7 +334,8 @@ def spCanon : List (Cmd SphName) :=
     .keccak (spMsg4 2 3 4 5 ++ zeroRun ++ zeroRun) ((List.range 13).map spSt)
       (.mk { odd := true, outAll := true }),
     .eq (sv (.c 4)) (.add (.add (sv (.c 15)) (.mul (sv (.c 12)) (.const hi32x16W))) (.const spD3Frame)),
-    .keccak (spMsg4 12 13 14 15 ++ zeroRun ++ [sv (.c 15), sv (.c 16), sv (.c 16), sv (.c 17)]) [spSpare]
+    .keccak ([kn 0, kn 0, kn 0, sv (.c 13), sv (.c 12), sv (.c 13), sv (.c 14), sv (.c 15), kn 0] ++ zeroRun ++
+        [sv (.c 15), sv (.c 16), sv (.c 16), sv (.c 17)]) [spSpare]
       (.mk { val := true }),
     .eq (sv (.c 7)) (.add (.add (sv (.c 16)) (.mul (sv (.c 17)) (gk 16))) (.const spPad7))]
 

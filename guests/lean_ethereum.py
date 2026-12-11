@@ -4633,12 +4633,13 @@ def verify_lean_sphincs(signer, tabs):
     # `signer` is one entry of the leanSPHINCS coverage table, written from the CLAIM_INPUT cells c, hinted and laid
     # out as a leanXMSS claim's: PK.seed as EP0, EP1, then H_msg's input cells D1, D2, D3, M0, M1, M2 with R
     # zero. D2 and D3 hold PK.root, which the top node writes, so the signature is the key's. `canonical_claim` pins
-    # EP1 to D3; a value read pins M2, M[32..36] as its slots' second cells c[16] and c[17], then the padding.
+    # EP1 to D3; a value read pins M2, M[32..36] as its slots' second cells c[16] and c[17], then the padding, and the
+    # unused c[13] to zero as message cell 3 (cells 4 to 7 stay c[12..16], read in place).
     c = StackBuf(SP_CLAIM_HINT)
     hint_witness(c, "sp_claim")
     c2 = canonical_claim(c, SP_D3_FRAME)
     spare = StackBuf(1)
-    keccak_row([0, 0, 0, 0, c[12], c[13], c[14], c[15], 0], spare, x0=c[15:17], x1=c[16:18], val=1)
+    keccak_row([0, 0, 0, c[13], c[12], c[13], c[14], c[15], 0], spare, x0=c[15:17], x1=c[16:18], val=1)
     c[7] = c[16] + c[17] * GEN ** 16 + SP_PAD7
     # The claim's cells (`lean_sphincs_raw_cells`): D1 with root[12..14] for R's bytes, D2, M[0..16], M[16..32], then
     # M[32..36] and root[14..18] in the low limb.

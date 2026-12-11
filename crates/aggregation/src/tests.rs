@@ -233,7 +233,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "a910cf221327c015eb72c072c59df3a1682545dce9e32742d1a1ba4e46bfb1c2"),
+        (6, "822830197f9d8f4c0552376925e2a89c3c5e46bb8f7860cb7effa3842cf1cc56"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -404,6 +404,7 @@ fn forged_lean_sphincs_hints_are_rejected() {
     // The first chain of the bottom layer the guest walks: a chain at its last digit is its own end, its value unread.
     let mut forgeries: Vec<Forgery> = vec![
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[2] += F128::new(1 << 9, 0)),
+        Box::new(|hints: &mut Hints| hints.entry_mut("sp_claim", 0)[13] += F128::new(0, 1 << 63)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_q", 3)[0] += F128::new(1 << 32, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_q", 12)[5] += F128::new(1 << 56, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_q", 0)[2] += F128::ONE),

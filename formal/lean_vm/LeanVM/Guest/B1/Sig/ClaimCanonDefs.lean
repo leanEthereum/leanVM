@@ -75,9 +75,10 @@ def lxCanonB (c : ℕ → E) : List E :=
   [word 0 0, word 0 0, word 0 0, word 0 0, c 13, c 14, c 15, c 16, word 0 0, word 0 0, word 0 0, word 0 0,
     word 0 0, c 17, c 18, c 18, c 19]
 
-/-- leanSPHINCS's check row A (`verify_lean_sphincs`). -/
+/-- leanSPHINCS's check row A (`verify_lean_sphincs`): message cell 3 `c[13]`, which the value read
+pins to zero, then `c[12..16]`. -/
 def spCanonA (c : ℕ → E) : List E :=
-  [word 0 0, word 0 0, word 0 0, word 0 0, c 12, c 13, c 14, c 15, word 0 0, word 0 0, word 0 0, word 0 0,
+  [word 0 0, word 0 0, word 0 0, c 13, c 12, c 13, c 14, c 15, word 0 0, word 0 0, word 0 0, word 0 0,
     word 0 0, c 15, c 16, c 16, c 17]
 
 /-- The claim's cells the rows pin: `c[2] + c[15]` third. -/
