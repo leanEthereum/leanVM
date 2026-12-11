@@ -4,6 +4,7 @@ public import XmssSecurity.EndRpm
 public import XmssSecurity.PackedBounds
 public import XmssSecurity.Correctness
 public import LeanXmss.PrunedCorrectness
+public import XmssSecurity.PrunedCost
 public import XmssSecurity.PrunedWitness
 public import XmssSecurity.PrunedHashReplay
 public import XmssSecurity.SigningFailure.Adaptive
@@ -33,7 +34,9 @@ adaptive choice of key, leaf and message on the shared permutation.
 
 For a contiguous range key, `LeanXmss.Pruned.pr_exteriorGameOfKey_le` bounds acceptance outside
 the range by `(q + 33)/2^144` after adaptive signing. Its SHAKE derivations are fixed before
-the independent Keccak-256 random oracle. -/
+the independent Keccak-256 random oracle. In the shared-permutation game,
+`LeanXmss.Pruned.forgeryGame_cost` bounds the honest work of every range by the full-key
+budget for the same number of signing requests. -/
 
 example : LeanXmss.RandomPermutationModel.LeanXmssStronglyUnforgeable :=
     XmssSecurity.leanXmss_rpm_security
