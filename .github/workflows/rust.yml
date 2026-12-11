@@ -160,8 +160,9 @@ jobs:
       - name: Test
         env:
           MISSING: ${{ steps.host.outputs.missing }}
+          CHIP: ${{ matrix.lane.chip }}
         run: |
-          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 ${{ matrix.lane.chip }} --"
+          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$SDE_PATH/sde64 $CHIP --"
           args=(--release --target x86_64-unknown-linux-gnu
                 -p stable_primitives -p stable_pcs -p stable_keccak_gkr -p stable_lean_vm_core)
           skip=()
@@ -257,16 +258,19 @@ jobs:
         run: |
           # Every CPU, a failed one included: the step fails at the end and names those that failed.
           failed=()
-          for spec in ${{ matrix.cpus }}; do
+          for spec in $CPUS; do
             cpu=${spec%%:*}
             features=${spec#"$cpu"}
             echo "::group::Clippy ($cpu)"
             RUSTFLAGS="-C target-cpu=$cpu${features:+ -C target-feature=${features#:}}" CARGO_TARGET_DIR="target/$cpu" \
-              cargo clippy --release --workspace --all-targets --target ${{ matrix.target }} -- -D warnings \
+              cargo clippy --release --workspace --all-targets --target "$RUST_TARGET" -- -D warnings \
               || failed+=("$cpu")
             echo "::endgroup::"
           done
           if ((${#failed[@]})); then echo "::error::Clippy failed for: ${failed[*]}"; exit 1; fi
+        env:
+          CPUS: ${{ matrix.cpus }}
+          RUST_TARGET: ${{ matrix.target }}
 
   # The Apple silicon arms, and the code that `target_os = "macos"` selects, on a macOS runner: in the nightly and
   # manual runs only, so that neither a pull request nor a push to main waits for a macOS runner.
