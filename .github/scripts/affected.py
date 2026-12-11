@@ -19,9 +19,9 @@ import sys
 import tomllib
 
 # One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`), every job of
-# `rust.yml` but `Clippy (apple-m1)`, which is `macos`, and `bench.yml`'s.
+# `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
 LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm"})
-GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "rust", "macos", "bench")
+GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "rust", "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -73,12 +73,7 @@ RULES = [
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
     # `lean_sig_asm`'s empirical check runs the proved verifier on them.
     (r"crates/lean_sphincs/tests/lean_sphincs/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
-    # The code that `target_os = "macos"` selects, the allocator, which jemalloc's build script compiles for macOS,
-    # and the dependencies: what only the macOS build of `Clippy (apple-m1)` can break.
-    (r"crates/(experimental_prover/(parallel/(Cargo\.toml|src/topology\.rs)|pcs/src/ntt/plan\.rs"
-     r"|primitives/src/lib\.rs)|bench_harness/src/lib\.rs|allocator/.*)|Cargo\.(toml|lock)|\.cargo/config\.toml",
-     RUST_READERS | {"macos"}, None),
-    (r"(crates|guests)/.*", RUST_READERS, None),
+    (r"(crates|guests)/.*|Cargo\.(toml|lock)|\.cargo/config\.toml", RUST_READERS, None),
     (r"bench/.*|scripts/.*|rustfmt\.toml", RUST, None),
     # `rust.yml` and `lean_vm` check that their generators wrote only ignored files.
     (r"\.gitignore", RUST | {"lean_vm"}, None),

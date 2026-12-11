@@ -22,8 +22,6 @@ on:
         value: ${{ jobs.affected.outputs.sig_asm }}
       rust:
         value: ${{ jobs.affected.outputs.rust }}
-      macos:
-        value: ${{ jobs.affected.outputs.macos }}
       bench:
         value: ${{ jobs.affected.outputs.bench }}
 
@@ -44,7 +42,6 @@ jobs:
       lean_vm: ${{ steps.affected.outputs.lean_vm }}
       sig_asm: ${{ steps.affected.outputs.sig_asm }}
       rust: ${{ steps.affected.outputs.rust }}
-      macos: ${{ steps.affected.outputs.macos }}
       bench: ${{ steps.affected.outputs.bench }}
     steps:
       - uses: actions/checkout@v4
