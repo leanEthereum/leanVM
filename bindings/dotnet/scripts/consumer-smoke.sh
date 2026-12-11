@@ -32,13 +32,12 @@ package=$(ls "$feed" | grep '^Ethereum\.LeanPq\..*\.nupkg$')
 version=${package#Ethereum.LeanPq.}
 version=${version%.nupkg}
 echo "Ethereum.LeanPq $version; bundled natives:"
-# The package's file names: bsdtar lists a zip, GNU tar (Linux, Git Bash) does not, and Python's zipfile does, under
-# `python3` or `python` (Windows).
-zip_names='import sys, zipfile; print(*zipfile.ZipFile(sys.argv[1]).namelist(), sep="\n")'
-list_package() {
-    tar -tf "$1" 2>/dev/null || python3 -c "$zip_names" "$1" 2>/dev/null || python -c "$zip_names" "$1"
-}
-list_package "$feed/$package" | grep -E '^runtimes/[^/]+/native/(lib)?lean_pq_native\.'
+# A Windows runner may have no `unzip`: Windows' own tar (bsdtar) reads a zip, Git Bash's GNU tar does not.
+if command -v unzip >/dev/null 2>&1; then
+    unzip -Z1 "$feed/$package"
+else
+    "$(cygpath -u "$SYSTEMROOT")/System32/tar.exe" -tf "$feed/$package"
+fi | grep -E '^runtimes/[^/]+/native/(lib)?lean_pq_native\.'
 
 mkdir -p "$consumer"
 cat > "$consumer/nuget.config" <<NUGET
@@ -78,10 +77,10 @@ using Ethereum.PostQuantum;
 
 Check(Environment.GetEnvironmentVariable("LEAN_PQ_NATIVE_PATH") is null, "LEAN_PQ_NATIVE_PATH must not be set");
 
-byte[] message = Filled(LeanPq.MessageLength, 0x42);
-byte[] other = Filled(LeanPq.MessageLength, 0x43);
-using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Filled(LeanPq.SeedLength, 1), 0, 15))
-using (SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Filled(LeanPq.SeedLength, 2)))
+byte[] message = Filled(0x42);
+byte[] other = Filled(0x43);
+using (XmssSecretKey xmss = XmssSecretKey.FromSeedPruned(Filled(1), 0, 15))
+using (SphincsSecretKey sphincs = SphincsSecretKey.FromSeed(Filled(2)))
 {
     byte[] xmssSignature = xmss.Sign(message, 0);
     Check(LeanPq.XmssVerify(xmss.GetPublicKey(), message, xmssSignature), "leanXMSS signature must verify");
@@ -110,9 +109,9 @@ if (File.Exists("/proc/self/maps"))
 }
 Console.WriteLine("signed and verified with leanXMSS and leanSPHINCS, aggregated both");
 
-static byte[] Filled(int length, byte value)
+static byte[] Filled(byte value)
 {
-    byte[] bytes = new byte[length];
+    byte[] bytes = new byte[32];
     Array.Fill(bytes, value);
     return bytes;
 }
