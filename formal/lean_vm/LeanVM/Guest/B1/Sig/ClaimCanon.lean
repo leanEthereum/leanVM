@@ -623,8 +623,8 @@ theorem canon_rows {c : ℕ → E} {fV fQ : KeccakFlags} {s : KeccakState} (hfV 
   exact ⟨t1, t1', t3, t3', r9, e7.symm, e8.symm, e9.symm⟩
 
 /-- **What a check row gives**: its cell 4 is `(0, x^32 u)`, its slots' second cells are 16 bits. -/
-theorem check_row {f : KeccakFlags} {s : KeccakState} {c2 c4 c5 c6 c7 x0 x1 x2 x3 : E} (hf : f.val = true)
-    (h : keccakInput f (cellsOf [word 0 0, word 0 0, c2, word 0 0, c4, c5, c6, c7, word 0 0, word 0 0, word 0 0,
+theorem check_row {f : KeccakFlags} {s : KeccakState} {c2 c3 c4 c5 c6 c7 x0 x1 x2 x3 : E} (hf : f.val = true)
+    (h : keccakInput f (cellsOf [word 0 0, word 0 0, c2, c3, c4, c5, c6, c7, word 0 0, word 0 0, word 0 0,
       word 0 0, word 0 0, x0, x1, x2, x3]) = some s) :
     c2.c1 = 0 ∧ c4.c0 = 0 ∧ c4.c1.lane &&& 0xFFFFFFFF = 0 ∧ x1.c0.lane >>> 16 = 0 ∧ x1.c1 = 0 ∧
       x3.c0.lane >>> 16 = 0 ∧ x3.c1 = 0 := by

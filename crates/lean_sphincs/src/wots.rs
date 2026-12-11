@@ -155,7 +155,7 @@ pub(crate) fn wots_public_leaves(sk: &ExpandedKey, key: &OtsKey, leaves: core::o
     )
 }
 
-/// The value of each chain at its digit's position.
+/// The value of each chain at its digit's position, for any digits: publish only a codeword's opening.
 #[cfg(feature = "std")]
 pub fn wots_open(sk: &ExpandedKey, key: &OtsKey, x: &[u8; V]) -> [Digest; V] {
     let secrets = wots_secrets(sk, key);

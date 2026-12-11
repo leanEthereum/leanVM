@@ -132,9 +132,9 @@ theorem lxCanonB_reads {c : ℕ → E} (h13 : HiHalf (c 13)) (h18 : SlotTail (c 
     (h19 : SlotTail (c 19)) : ValReads (cellsOf (lxCanonB c)) :=
   ⟨rfl, rfl, h13.1, h13.2, h18, h19⟩
 
-theorem spCanonA_reads {c : ℕ → E} (h12 : HiHalf (c 12)) (h16 : SlotTail (c 16))
+theorem spCanonA_reads {c : ℕ → E} (h13 : c 13 = 0) (h12 : HiHalf (c 12)) (h16 : SlotTail (c 16))
     (h17 : SlotTail (c 17)) : ValReads (cellsOf (spCanonA c)) :=
-  ⟨rfl, rfl, h12.1, h12.2, h16, h17⟩
+  ⟨rfl, h13, h12.1, h12.2, h16, h17⟩
 
 end Rows
 
@@ -160,7 +160,7 @@ theorem spClaimHint_cells {x0 x1 x2 x3 x4 x5 x6 x7 : E} {c : ℕ → E}
     c 0 = x0 ∧ c 1 = x1 ∧ c 2 = x2 + piece16 x4.c0.lane ∧ c 3 = x3 ∧ c 4 = x4 ∧ c 5 = x5 ∧ c 6 = x6 ∧
       c 7 = x7 ∧ c 8 = E.ofLimbs 0 (K.ofLane (x3.c0.lane >>> 32 <<< 32)) ∧ c 9 = E.ofLimbs x3.c1 x4.c0 ∧
       c 10 = E.ofLimbs x4.c1 x5.c0 ∧ c 11 = E.ofLimbs x5.c1 0 ∧ c 12 = piece32 (x4.c0.lane >>> 16) ∧
-      c 14 = 0 ∧ c 15 = piece16 x4.c0.lane ∧ c 16 = piece16 x7.c0.lane ∧
+      c 13 = 0 ∧ c 14 = 0 ∧ c 15 = piece16 x4.c0.lane ∧ c 16 = piece16 x7.c0.lane ∧
       c 17 = piece16 (x7.c0.lane >>> 16) := by
   simp only [hc]
   and_intros <;> rfl
@@ -314,9 +314,9 @@ theorem sp_canon_complete (cl : Node.LeanSphincsClaim) {c : ℕ → E} (hc : ∀
     canonCells c = cl.cells := by
   obtain ⟨x0, x1, x2, x3, x4, x5, x6, x7, hl, hcom, h7⟩ := sp_claim_facts cl
   rw [hl] at hc ⊢
-  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e14, e15, e16, e17⟩ := spClaimHint_cells hc
+  obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15, e16, e17⟩ := spClaimHint_cells hc
   refine ⟨hint_v1_q1 hcom e0 e1 e2 e3 e4 e5 e8 e9 e10 e11 e14 e15,
-    canon_check rfl (spCanonA_reads (e12 ▸ hiHalf_piece32 _) (e16 ▸ slotTail_piece16 _)
+    canon_check rfl (spCanonA_reads e13 (e12 ▸ hiHalf_piece32 _) (e16 ▸ slotTail_piece16 _)
       (e17 ▸ slotTail_piece16 _)),
     hint_d3 hcom e4 e12 e15, ?_, canonCells_hint e0 e1 e2 e3 e4 e5 e6 e7 e15⟩
   rw [e7, e16, e17, x16W_eq, mul_x_pow (by decide) rfl (piece16_lt _ (by decide))]

@@ -18,11 +18,11 @@ permissions:
   contents: read
 
 # A new push cancels a pull request's run, never main's: a pull request's SDE lanes skip the end-to-end suites on a
-# host that would emulate them, and main's runs are where those suites always run, so each must finish. On main, a
-# run still waiting is replaced by the next push's, which runs every job. A cold run has its own group, so that a push
-# to main does not cancel it.
+# host that would emulate them, and main's runs are where those suites always run, so each must finish. Each push to
+# main has a group of its own, so it neither waits for nor replaces another push's run; cancel one by hand to save
+# runners. A cold run has its own group, so that a push to main does not cancel it.
 concurrency:
-  group: rust-${{ github.ref }}${{ (github.event_name == 'schedule' || inputs.cold) && '-cold' || '' }}
+  group: rust-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}${{ (github.event_name == 'schedule' || inputs.cold) && '-cold' || '' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:

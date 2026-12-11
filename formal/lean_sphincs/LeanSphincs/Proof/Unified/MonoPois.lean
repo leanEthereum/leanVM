@@ -206,7 +206,7 @@ theorem creations_virtualOnce_eq_binFresh (U : Finset α) (hU : U.Nonempty)
       refine Finset.sum_congr rfl fun k hk => ?_
       rw [binW_succ_succ (lam * w) q k (Nat.lt_succ_iff.1 (Finset.mem_range.1 hk))]; ring
 
-/-- Exact Binomial–Fresh identity for `hTermO`. -/
+/-- Exact Binomial-Fresh identity for `hTermO`. -/
 theorem hTermO_eq_binFresh (U : Finset α) (hU : U.Nonempty)
     (w lam : ℝ≥0∞) (hw : w ≤ 1) (hlam : lam ≤ 1) (N q : ℕ) (f : Multiset α → ℝ≥0∞) :
     hTermO U w lam N q f =
@@ -242,7 +242,7 @@ theorem fresh_le_const (U : Finset α) (hU : U.Nonempty) {f : Multiset α → �
 
 end BinFresh
 
-/-! ### Section 2: Exact Multinomial–Poisson identity (`poisIID_eq_tsum_fresh`) -/
+/-! ### Section 2: Exact Multinomial-Poisson identity (`poisIID_eq_tsum_fresh`) -/
 
 section ExactPois
 
@@ -423,7 +423,7 @@ theorem fresh_singleton (l : ι) (F : Multiset ι → ℝ≥0∞) :
       rw [h1, fresh_singleton l F s (d + {l}), Multiset.replicate_succ, ← Multiset.singleton_add,
         add_assoc]
 
-/-- Exact Multinomial–Poisson identity over any non-empty duplicate-free list `ls` of indices! -/
+/-- Exact Multinomial-Poisson identity over any non-empty duplicate-free list `ls` of indices! -/
 theorem poisList_eq_tsum_fresh (μ : ℝ≥0) (hμ : 0 < μ) (F : Multiset ι → ℝ≥0∞) :
     ∀ (ls : List ι), ls.Nodup → ls ≠ [] → ∀ (d : Multiset ι),
       poisList μ ls (fun k => F (d + msOfList ls k)) 0 =
@@ -484,7 +484,7 @@ theorem poisList_eq_tsum_fresh (μ : ℝ≥0) (hμ : 0 < μ) (F : Multiset ι �
       have his : i ≤ s := Nat.lt_succ_iff.1 (Finset.mem_range.1 hi)
       rw [← mul_assoc, poisW_mul_poisW_eq μ ((ls.length : ℝ≥0) * μ) hpos s i his, hratio, mul_assoc]
 
-/-- Exact Multinomial–Poisson identity on `Finset.univ` for ANY `F : Multiset ι → ℝ≥0∞`! -/
+/-- Exact Multinomial-Poisson identity on `Finset.univ` for ANY `F : Multiset ι → ℝ≥0∞`! -/
 theorem poisIID_eq_tsum_fresh [Nonempty ι] (μ : ℝ≥0) (hμ : 0 < μ) (F : Multiset ι → ℝ≥0∞) :
     poisIID μ (fun k => F (msOf k)) 0 =
       ∑' s : ℕ, poisW ((Fintype.card ι : ℝ≥0) * μ) s * fresh Finset.univ F s 0 := by

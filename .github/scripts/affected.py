@@ -8,8 +8,8 @@
 selects every group on any event but a pull request, when the diff cannot be computed, for a file that no rule below
 recognizes, and for a change to itself, its test or `changes.yml`. A workflow, a local action or a script of `.github`
 selects the groups of the jobs that it holds or that use it, through reusable workflows, composite actions and scripts
-(`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run
-replaced in the queue (`concurrency`) may have held a change that the next push's diff does not show.
+(`github_groups`), and every group if no workflow reaches it. A push to `main` runs everything: a run cancelled by
+hand may have held a change that the next push's diff does not show.
 """
 
 import os
