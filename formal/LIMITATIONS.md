@@ -10,7 +10,7 @@ What the end statements (`Statement/Theorems.lean`) do not prove.
 ## The rest
 
 - Classical adversaries only, no quantum security.
-- leanXMSS's theorem is about the specification's key, one tree over all `2^32` one-time keys. A pruned key (a range of leaf indices, the subtrees outside it replaced by random surrogate nodes) is not the statement's scheme.
+- The trusted leanXMSS unforgeability statement covers the full tree of `2^32` leaves. For one fixed contiguous range, `LeanXmss.Pruned.verify_of_prunedSign` proves honest-signature correctness and `LeanXmss.Pruned.exterior_forgery_bound` bounds strong forgeries outside the range. Strong unforgeability inside a proper subrange remains open.
 - Each signature scheme's unforgeability game has one key (`Statement/SufCma.lean`, `forgeryGame`). Several keys of one seed, as pruned leanXMSS keys allow, are not covered.
 - The leanXMSS correctness theorem covers every signature returned by the full-key signer. Correctness of honest leanSPHINCS signatures remains open.
 - A statement's digest binds the statement only up to a Keccak-256 collision.

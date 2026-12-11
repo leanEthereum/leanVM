@@ -263,6 +263,7 @@ lean_xmss() {
     XmssSecurity.leanXmss_rpm_security XmssSecurity.leanXmssStronglyUnforgeable_iff_vcv \
     XmssSecurity.packed_direct_selected_bound XmssSecurity.packed_direct_bits_138 XmssSecurity.directQuerySecurity_iff_vcv XmssSecurity.packed_direct_min_bound XmssSecurity.packed_direct_bits_137 XmssSecurity.packed_direct_weighted_bound \
     XmssSecurity.packed_direct_bound_103 XmssSecurity.packed_direct_bits_136 XmssSecurity.packed_direct_bound XmssSecurity.packed_direct_bits XmssSecurity.packed_setup_bound \
+    LeanXmss.Pruned.verify_of_prunedSign LeanXmss.Pruned.exterior_bound LeanXmss.Pruned.exterior_forgery_bound \
     LeanXmss.Correctness.verify_of_sign LeanXmss.SigningFailure.pr_adaptive_sign_none_le
 }
 
@@ -388,6 +389,7 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-e
 # builds on its own.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
+  @lean-xmss-security/+LeanXmss.Tests.PrunedKeys
   @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-da-security/LeanDa)
 together() {
   local p
