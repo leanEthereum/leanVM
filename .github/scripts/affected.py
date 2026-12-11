@@ -71,6 +71,8 @@ RULES = [
     (r"formal/(?P<project>[^/]+)/.*", NONE, "project"),
     # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),
+    # `lean_sig_asm`'s empirical check runs the proved verifier on them.
+    (r"crates/lean_sphincs/tests/lean_sphincs/known_answer(_rejects)?\.hex", RUST_READERS | {"sig_asm"}, None),
     # The code that `target_os = "macos"` selects, the allocator, which jemalloc's build script compiles for macOS,
     # and the dependencies: what only the macOS build of `Clippy (apple-m1)` can break.
     (r"crates/(experimental_prover/(parallel/(Cargo\.toml|src/topology\.rs)|pcs/src/ntt/plan\.rs"
