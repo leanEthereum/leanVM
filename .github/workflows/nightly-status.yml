@@ -1,0 +1,31 @@
+name: Nightly status
+
+# Pull requests run Bindings CI only when they change the bindings (`bindings-ci.yml`); its nightly run builds and
+# tests every binding on main. While the latest such run is not a success, this check fails on every push to main.
+# A manual run on main (`workflow_dispatch`) runs every job too and counts as one, so a fix turns main green without
+# waiting for the next night.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  actions: read
+
+jobs:
+  bindings:
+    name: Bindings CI nightly
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the latest nightly run
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          latest=$(for event in schedule workflow_dispatch; do
+            gh run list --workflow bindings-ci.yml --event "$event" --branch main --status completed --limit 1 \
+              --json createdAt,conclusion,url --jq '.[] | "\(.createdAt) \(.conclusion) \(.url)"'
+          done | sort | tail -n 1)
+          if [ -z "$latest" ]; then echo "No nightly run yet."; exit 0; fi
+          echo "Latest nightly or manual run: $latest"
+          read -r _ conclusion _ <<< "$latest"
+          [ "$conclusion" = success ]
