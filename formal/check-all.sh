@@ -270,11 +270,13 @@ lean_sphincs() {
   build lean_sphincs '(Sphincs|LeanSphincs)/'
   axioms lean_sphincs "Sphincs LeanSphincs" Sphincs.leanSphincsStronglyUnforgeable \
     Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers
-  bg "lean_sphincs: the crates' known answers on the statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer (signature-kat)" signature_kat
-}
-signature_kat() {
-  (cd lean_sphincs && capped lake build signature-kat &&
-    .lake/build/bin/signature-kat ../../crates ../../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex)
+  # `together` builds it in lean_vm's workspace; on its own, the stage builds it here.
+  if [ -z "$axioms_in" ]; then
+    step "lean_sphincs: signature-kat, built"
+    python3 -I lake-build.py lean_sphincs signature-kat || fail "lean_sphincs: signature-kat does not build"
+  fi
+  bg "lean_sphincs: the crates' known answers on the statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer (signature-kat)" \
+    capped lean_sphincs/.lake/build/bin/signature-kat ../crates ../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
@@ -390,7 +392,8 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-e
 # builds on its own.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
-  @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-da-security/LeanDa)
+  @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-sphincs-security/signature-kat
+  @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles

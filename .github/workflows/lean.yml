@@ -271,7 +271,8 @@ jobs:
             Sphincs.leanSphincsStronglyUnforgeable Sphincs.leanSphincsStronglyUnforgeable_iff_vcv \
             leanSphincs.Rpm.standardUsers 2>&1 | tee "$RUNNER_TEMP/axioms.txt"
       # The statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer, on the crates'
-      # known answers: the only check of the Rust signers against a source the code under test did not write.
+      # known answers: the only check of leanSPHINCS's key generation and signer against a source the code under test
+      # did not write.
       - name: The crates' known answers on the statement's schemes (signature-kat)
         working-directory: formal/lean_sphincs
         run: |
