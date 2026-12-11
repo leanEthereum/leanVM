@@ -3,6 +3,7 @@ module
 public import StackOffsetsX64.EntrySetup
 public import StackOffsetsX64.Body
 public import StackOffsetsX64.DivSteps
+public import StackOffsetsX64.SortEntry
 
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
@@ -16,8 +17,10 @@ case's input pointer, RDX its length, RSP `0x10010ff8` and the return address `0
 `stack_offsets` reads its result's address from RDI comes from the pinned build's disassembly, not from these
 proofs, which state nothing about the direction flag or the buffer at `0x405008`. The linked `stack_offsets` body
 is laid out as Kraken directives (`StackOffsetsX64.Body`), and the three linked divides of `__rust_alloc` and
-`drift::sort` as Kraken directive rows with the steps of their instructions (`StackOffsetsX64.DivSteps`). The bytes
-of each directive rest on the encoding replays: `README.md` says what is proved, assumed and not proved.
+`drift::sort` as Kraken directive rows with the steps of their instructions (`StackOffsetsX64.DivSteps`). From
+`driftsort_main`, for a length from 1 to 512 and a present stack, a run reaches `drift::sort` and runs through its
+divide, with RAX `2^62 / n` and RDX `2^62 % n` (`StackOffsetsX64.SortEntry.sortEntryRunsDivide`). The bytes of each
+directive rest on the encoding replays: `README.md` says what is proved, assumed and not proved.
 
 The results that `README.md` presents are pinned below, and `check-all.sh` names each of them in its axiom
 footprint check, which also checks that every `StackOffsetsX64` declaration depends on Lean's three standard axioms
@@ -137,3 +140,29 @@ at most: a deleted or renamed result fails the build and that check.
 /-- info: 'StackOffsetsX64.DivSteps.sortDivqPow62' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.DivSteps.sortDivqPow62
+
+/-- info: 'StackOffsetsX64.SortEntry.sortEntryTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortEntry.sortEntryTextAt
+
+/-- info: 'StackOffsetsX64.SortEntry.sortEntryCallTargets' depends on axioms: [propext] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortEntry.sortEntryCallTargets
+
+/-- info: 'StackOffsetsX64.SortEntry.sortEntryBranchTargets' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortEntry.sortEntryBranchTargets
+
+/-- info: 'StackOffsetsX64.SortEntry.driftsortMainEntersDriftSort' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortEntry.driftsortMainEntersDriftSort
+
+/-- info: 'StackOffsetsX64.SortEntry.driftSortRunsDivide' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortEntry.driftSortRunsDivide
+
+/-- info: 'StackOffsetsX64.SortEntry.sortEntryRunsDivide' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.SortEntry.sortEntryRunsDivide

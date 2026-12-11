@@ -27,6 +27,8 @@ LINKED_RANGES = (
     ("allocator divq", 0x400535, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
     ("allocator divl", 0x40053E, 2, READ_EXECUTE, "f58d65f32161f59fadd3b2d2b8e93b22c4b45fe740be54047754ec134a449d5a"),
     ("sort divq", 0x400802, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
+    ("driftsort_main prefix", 0x4006E0, 100, READ_EXECUTE, "5b06bdd6d443aeda0bf88336b88bb1cbf319589d81de8ab3210ff66d1e946cfa"),
+    ("drift::sort prefix", 0x4007D0, 53, READ_EXECUTE, "1ec6375c8805ffb84a81baa579606736381096bd52002ca3a057471cebb94c48"),
 )
 # The first 16 bytes (pointer and length) of each of the 11 case records at 0x403000, concatenated.
 CASE_RECORDS = 0x403000
@@ -200,6 +202,8 @@ def check_linked_range_controls(data, image, layout):
         (0x535 + 2, "linked allocator divq does not match the pinned digest"),
         (0x53E + 1, "linked allocator divl does not match the pinned digest"),
         (0x802, "linked sort divq does not match the pinned digest"),
+        (0x6E0 + 0x5F, "linked driftsort_main prefix does not match the pinned digest"),
+        (0x7D0 + 0x11, "linked drift::sort prefix does not match the pinned digest"),
         (0x3000 + 8, "linked case records do not match the pinned digest"),
     )
     for offset, expected_error in controls:
@@ -214,7 +218,7 @@ def check_linked_range_controls(data, image, layout):
             raise RuntimeError(f"linked range check accepted a mutation in {image}: {expected_error}")
     print(
         f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
-        " divides and the case records"
+        " divides, the sort entry prefixes and the case records"
     )
 
 
@@ -373,7 +377,10 @@ def main():
             print(f"{name}: executable load segment maps file offset 0x2f0 at _start, stub matches pinned digest")
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
-            print(f"{name}: body, case selector, admission bytes, divides and case records match their pinned digests")
+            print(
+                f"{name}: body, case selector, admission bytes, divides, sort entry prefixes and case records match"
+                " their pinned digests"
+            )
             check_linked_range_controls(data, name, layout)
         phoff, headers, _ = layout
         header_end = phoff + len(headers) * PROGRAM_HEADER.size

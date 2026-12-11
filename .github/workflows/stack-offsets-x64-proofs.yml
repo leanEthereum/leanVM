@@ -65,6 +65,7 @@ jobs:
           formal/stack_offsets_x64/replay/replay-admission.sh --encoding
           formal/stack_offsets_x64/replay/replay-body.sh
           formal/stack_offsets_x64/replay/replay-div.sh
+          formal/stack_offsets_x64/replay/replay-sort-entry.sh
       # Every declaration of the project (`StackOffsetsX64.*`) depends on Lean's three standard axioms at most, and
       # each result that its README presents exists, as `check-all.sh` checks it.
       - name: Check the axiom footprint
@@ -82,7 +83,10 @@ jobs:
             StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero \
             StackOffsetsX64.DivSteps.divlEsiStep StackOffsetsX64.DivSteps.divlEsiFault StackOffsetsX64.DivSteps.divqRsiStep \
             StackOffsetsX64.DivSteps.divqRsiFault StackOffsetsX64.DivSteps.allocatorDivlCursor \
-            StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62
+            StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62 \
+            StackOffsetsX64.SortEntry.sortEntryTextAt StackOffsetsX64.SortEntry.sortEntryCallTargets \
+            StackOffsetsX64.SortEntry.sortEntryBranchTargets StackOffsetsX64.SortEntry.driftsortMainEntersDriftSort \
+            StackOffsetsX64.SortEntry.driftSortRunsDivide StackOffsetsX64.SortEntry.sortEntryRunsDivide
       - name: Replay every module through the kernel
         run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/stack_offsets_x64
       - name: Save the Lake build

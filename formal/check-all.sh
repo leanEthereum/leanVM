@@ -360,10 +360,12 @@ stack_offsets_x64() {
   build stack_offsets_x64 '(StackOffsetsX64)'
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . || fail "a lakefile sets an option that skips the kernel"
-  step "stack_offsets_x64: the stub bytes and the encodings (replay-admission.sh, replay-body.sh, replay-div.sh)"
+  step "stack_offsets_x64: the stub bytes and the encodings (replay-admission.sh, replay-body.sh, replay-div.sh," \
+    "replay-sort-entry.sh)"
   stack_offsets_x64/replay/replay-admission.sh --encoding || fail "stack_offsets_x64: replay-admission.sh"
   stack_offsets_x64/replay/replay-body.sh || fail "stack_offsets_x64: replay-body.sh"
   stack_offsets_x64/replay/replay-div.sh || fail "stack_offsets_x64: replay-div.sh"
+  stack_offsets_x64/replay/replay-sort-entry.sh || fail "stack_offsets_x64: replay-sort-entry.sh"
   axioms stack_offsets_x64 "StackOffsetsX64 $(modules_in stack_offsets_x64 '^$' StackOffsetsX64)" 'StackOffsetsX64.*' \
     StackOffsetsX64.Admission.stockStubFileEntryOutcome StackOffsetsX64.Admission.stockEntryOutcome \
     StackOffsetsX64.Admission.stockStubFileAdmissionOutcome StackOffsetsX64.Admission.stockAdmissionRunOutcome \
@@ -375,7 +377,10 @@ stack_offsets_x64() {
     StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero \
     StackOffsetsX64.DivSteps.divlEsiStep StackOffsetsX64.DivSteps.divlEsiFault StackOffsetsX64.DivSteps.divqRsiStep \
     StackOffsetsX64.DivSteps.divqRsiFault StackOffsetsX64.DivSteps.allocatorDivlCursor \
-    StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62
+    StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62 \
+    StackOffsetsX64.SortEntry.sortEntryTextAt StackOffsetsX64.SortEntry.sortEntryCallTargets \
+    StackOffsetsX64.SortEntry.sortEntryBranchTargets StackOffsetsX64.SortEntry.driftsortMainEntersDriftSort \
+    StackOffsetsX64.SortEntry.driftSortRunsDivide StackOffsetsX64.SortEntry.sortEntryRunsDivide
   replay stack_offsets_x64
 }
 
