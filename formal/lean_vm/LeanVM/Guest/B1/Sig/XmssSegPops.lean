@@ -46,8 +46,8 @@ abbrev xvQ : ℕ := val% «main_loop2» "q[0]"
 
 /-- The window table's two reads, `tabs · rand[1]` and `tabs · rand[2]`. -/
 def xTabPtrs : List ℕ :=
-  [val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i0:byte_value.s1#0",
-    val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i2:byte_value.s1#0"]
+  [val% «main_loop2» "s3.i4:verify_lean_xmss.s40.i0:byte_value.s1#0",
+    val% «main_loop2» "s3.i4:verify_lean_xmss.s40.i2:byte_value.s1#0"]
 
 /-- A run of `n` frame cells from `base`. -/
 def xRun (base n : ℕ) : Dest := .stack ((List.range n).map fun i => .n (base + i))
@@ -114,11 +114,11 @@ theorem x_selOk : ((List.range 18).all fun g => valOk xMap (val% «main_loop2» 
   decide +kernel
 
 theorem x_tabOk0 : valOk xMap (val% «main_loop2» "c[0]") (val% «main_loop2» "s5#0")
-    (.n (val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i0:byte_value.s1#0")) (.mul (.v .bb) (.v (.rand 1))) = true := by
+    (.n (val% «main_loop2» "s3.i4:verify_lean_xmss.s40.i0:byte_value.s1#0")) (.mul (.v .bb) (.v (.rand 1))) = true := by
   decide +kernel
 
 theorem x_tabOk1 : valOk xMap (val% «main_loop2» "c[0]") (val% «main_loop2» "s5#0")
-    (.n (val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i2:byte_value.s1#0")) (.mul (.v .bb) (.v (.rand 2))) = true := by
+    (.n (val% «main_loop2» "s3.i4:verify_lean_xmss.s40.i2:byte_value.s1#0")) (.mul (.v .bb) (.v (.rand 2))) = true := by
   decide +kernel
 
 theorem x_winOk : (List.range 4).all (fun w => (armsAt (topItemsS xSeg) (.n (xvWin + w))).all

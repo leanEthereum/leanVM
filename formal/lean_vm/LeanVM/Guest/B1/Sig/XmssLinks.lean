@@ -55,7 +55,7 @@ def xPreM : List V :=
   [.n (val% «main_loop2» "s3#1"), .n (val% «main_loop2» "tabs")] ++
     (List.range 4).map (fun w => .n (val% «main_loop2» "his[0]" + w)) ++
     (List.range 24).map (fun k => .n (val% «main_loop2» "q[0]" + k)) ++
-    [.n (val% «main_loop2» "s3.i2:verify_lean_xmss.s0#0[12]")]
+    [.n (val% «main_loop2» "s3.i4:verify_lean_xmss.s0#0[12]")]
 
 /-- The function of the segment: the values it starts from its parameters. -/
 def xFnOf (ss : List Stmt) : Fn := ⟨43, xPreM, ss ++ [.ret []]⟩
@@ -109,7 +109,7 @@ attribute [local term_elab xmssKsStx] elabXmssKs
 @[expose] public section
 
 /-- Where the check starts: the claim's cells' hint. -/
-def xPP : ℕ := pos% «main_loop2» "s3.i2:verify_lean_xmss.s0#0"
+def xPP : ℕ := pos% «main_loop2» "s3.i4:verify_lean_xmss.s0#0"
 
 /-- Where it ends: the counter's step. -/
 def xEndPos : ℕ := pos% «main_loop2» "s5#0"
@@ -146,7 +146,7 @@ before any command names them, the index's (the T cells and the digest's cell `7
 def xPre : List V :=
   [xSigner, xBb] ++ (List.range 4).map (fun w => .n (val% «main_loop2» "his[0]" + w)) ++
     (List.range 24).map (fun k => .n (val% «main_loop2» "q[0]" + k)) ++
-    [.n (val% «main_loop2» "s3.i2:verify_lean_xmss.s0#0[12]")]
+    [.n (val% «main_loop2» "s3.i4:verify_lean_xmss.s0#0[12]")]
 
 /-- The known values from those. -/
 def xK0 : ℕ := xKs.getD 0 0

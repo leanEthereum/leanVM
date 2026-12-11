@@ -35,7 +35,7 @@ open LeanVM.Guest.B1.Digest
 @[expose] public section
 
 /-- Where the leanXMSS check starts in `main_loop2`: the claim's first cell read. -/
-def l2Start : ℕ := pos% «main_loop2» "s3.i2:verify_lean_xmss.s0#0"
+def l2Start : ℕ := pos% «main_loop2» "s3.i4:verify_lean_xmss.s0#0"
 
 /-- Where it ends: the counter's step. -/
 def l2End : ℕ := pos% «main_loop2» "s5#0"

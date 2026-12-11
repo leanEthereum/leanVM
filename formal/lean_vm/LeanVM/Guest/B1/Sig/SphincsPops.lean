@@ -242,7 +242,7 @@ theorem sp_layer_complete {C : CallRel} {rd : Reader} {ρ : LName → E} {d : �
 /-! ## `verify_lean_sphincs`'s pops -/
 
 /-- The first value `sphSeg` defines, the claim's first cell. -/
-def sphLo : ℕ := val% «main_loop3» "s3.i2:verify_lean_sphincs.s0#0"
+def sphLo : ℕ := val% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0"
 
 /-- The first value after it, the counter's step. -/
 def sphHi : ℕ := val% «main_loop3» "s5#0"

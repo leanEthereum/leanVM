@@ -142,7 +142,7 @@ abbrev sphSigner : V := .n (val% «main_loop3» "s3#1")
 abbrev sphBb : V := .n (val% «main_loop3» "tabs")
 
 /-- The positions the elaborators below read the statements at. -/
-theorem sphPP_eq : sphPP = pos% «main_loop3» "s3.i2:verify_lean_sphincs.s0#0" ∧ sphEndPos = 353 :=
+theorem sphPP_eq : sphPP = pos% «main_loop3» "s3.i4:verify_lean_sphincs.s0#0" ∧ sphEndPos = 353 :=
   ⟨rfl, rfl⟩
 
 /-- The map, computed at elaboration. -/

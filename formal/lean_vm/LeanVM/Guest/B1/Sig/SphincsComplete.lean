@@ -193,13 +193,13 @@ theorem sph_seg_calls {σ σ' : Val} (hσ' : σ' = sphPatch σ (sphHonest rd (σ
 
 /-- The window table's two pointers in the check, `tabs · e` of its two `byte_value`s. -/
 def sphTabPtrs : List ℕ :=
-  [val% «main_loop3» "s3.i2:verify_lean_sphincs.s26.i0:byte_value.s1#0",
-    val% «main_loop3» "s3.i2:verify_lean_sphincs.s26.i2:byte_value.s1#0"]
+  [val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i0:byte_value.s1#0",
+    val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i2:byte_value.s1#0"]
 
 theorem sph_tab_terms :
-    ((sphMap.e (val% «main_loop3» "s3.i2:verify_lean_sphincs.s26.i0:byte_value.s1#0")).1.eqb
+    ((sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i0:byte_value.s1#0")).1.eqb
         (.mul (.v .bb) (.v (.rand 1))) &&
-      (sphMap.e (val% «main_loop3» "s3.i2:verify_lean_sphincs.s26.i2:byte_value.s1#0")).1.eqb
+      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i2:byte_value.s1#0")).1.eqb
         (.mul (.v .bb) (.v (.rand 2)))) = true := by decide +kernel
 
 /-- **The window table's pointers at the honest words** are the table's words below `256`: `R`'s

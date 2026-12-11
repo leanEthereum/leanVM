@@ -35,8 +35,8 @@ open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest.Memory
 
 /-- The window table's two pointers in the check, `tabs · e` of its two `byte_value`s. -/
 def l2TabPtrs : List ℕ :=
-  [val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i0:byte_value.s1#0",
-    val% «main_loop2» "s3.i2:verify_lean_xmss.s39.i2:byte_value.s1#0"]
+  [val% «main_loop2» "s3.i4:verify_lean_xmss.s40.i0:byte_value.s1#0",
+    val% «main_loop2» "s3.i4:verify_lean_xmss.s40.i2:byte_value.s1#0"]
 
 /-- A load of the claim's pointer (`s3#1`) at an offset below `CLAIM_CELLS`, or of a window table
 pointer at offset `0`; no other load. -/
@@ -74,8 +74,8 @@ set_option maxRecDepth 100000 in
 /-- **The check's statements of `main_loop2` load only the claim and the window table**, by the
 kernel. -/
 theorem loop2Seg_leafOk : Stmt.leafOkList segLoad (((fn% «main_loop2»).body.drop
-    (pos% «main_loop2» "s3.i2:verify_lean_xmss.s0#0")).take
-      (span% «main_loop2» "s3.i2:verify_lean_xmss.s0#0" "s5#0")) = true := by
+    (pos% «main_loop2» "s3.i4:verify_lean_xmss.s0#0")).take
+      (span% «main_loop2» "s3.i4:verify_lean_xmss.s0#0" "s5#0")) = true := by
   rw [← leafOkListT_eq segAtomK_eq]
   decide +kernel
 
