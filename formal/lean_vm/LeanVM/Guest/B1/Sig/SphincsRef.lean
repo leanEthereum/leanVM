@@ -23,7 +23,10 @@ its loop, with its `@inline` helpers expanded, each a definition here (`spThNode
 `spMdBits` for `sp_md_bits`, `spForsLow`, `spForsHigh`, `spForsTree`, `spLowPath`, `spTopWindow`),
 as commands on named words (`LeanVM.Guest.Ref.Lang`).
 
-* The claim's eight hinted cells hash to the two words at `signer` (`keccak_cells`, `sponge`).
+* `canonical_claim` (`spCanon`): rows V1 and Q1 write the same state from `P` as a value slot and
+  from the claim's cells `2` to `5` in the odd layout, `c[4]` is rebuilt from its pieces; the check
+  row A range checks the pieces of `c[7]`, which is rebuilt from them. The claim's cells, `c[2]` plus
+  `c[15]` third (`spC2`), hash to the two words at `signer` (`keccak_cells`, `sponge`).
 * `H_msg` is one even row over `R ‖ claim ‖ frame` (`R`'s last two bytes, range checked and read in
   the window table, added to `D1`), writing `d` (`out_two`).
 * FORS tree `ch` (`spForsTree`): its leaf index's two halves dispatched in turn. The low arm hashes
@@ -65,6 +68,12 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 /-- `g^31` and `g^7`, the bounds of range checks below `32` and `8`. -/
 def bound32W : E := word (2 ^ 31) 0
 def bound8W : E := word (2 ^ 7) 0
+
+/-- `HI32_X16`, a value read's cell `4` to its piece; `canonical_claim`'s frame bytes in `c[4]`
+(`SP_D3_FRAME`); `c[7]`'s constant bytes (`SP_PAD7`). -/
+def hi32x16W : E := wordN (guest_const% HI32_X16)
+def spD3Frame : E := wordN (guest_const% SP_D3_FRAME)
+def spPad7 : E := wordN (guest_const% SP_PAD7)
 
 /-- `H_msg`'s frame cells (`SP_FRAME_0`, `SP_FRAME_1`). -/
 def spFrame0 : E := wordN (guest_const% SP_FRAME_0)
@@ -301,14 +310,43 @@ def spLayers : List (Cmd SphName) :=
 
 /-! ## The prologue and the digest -/
 
+/-- `canonical_claim`'s state cell `j`, and the check row A's output cell (`spare`). -/
+abbrev spSt (j : ℕ) : Tm SphName := sv (.tmp j)
+abbrev spSpare : Tm SphName := sv (.tmp 13)
+
+/-- The claim's cell `2`, `c[2] + c[15]`, which `canonical_claim` returns. -/
+def spC2 : Tm SphName := .add (sv (.c 2)) (sv (.c 15))
+
+/-- The hashed cells: the hinted cells `0` to `7`, the third `spC2`. -/
+def spCellTms : List (Tm SphName) := (List.range 8).map fun i => if i = 2 then spC2 else sv (.c i)
+
+/-- Four zero cells, then the cells `a`, `b`, `c`, `d`, then a zero cell: a check row's message. -/
+def spMsg4 (a b c d : ℕ) : List (Tm SphName) :=
+  [kn 0, kn 0, kn 0, kn 0, sv (.c a), sv (.c b), sv (.c c), sv (.c d), kn 0]
+
+/-- **`canonical_claim(c, SP_D3_FRAME)`, then the check row A and `c[7]`'s rebuild**: V1, even and
+`val`, over `c[8..12]`, the slots `x0 = c[14..16]` and `x1 = c[0..2]` (`P`), and Q1, odd, over
+`c[2..6]`, both writing the state's thirteen cells; `c[4] = c[15] + c[12] HI32_X16 + SP_D3_FRAME`;
+A, `val`, over `c[12..16]`, the slots `c[15..17]` and `c[16..18]`, into `spare`;
+`c[7] = c[16] + c[17] g^16 + SP_PAD7`. -/
+def spCanon : List (Cmd SphName) :=
+  [.keccak (spMsg4 8 9 10 11 ++ zeroRun ++ [sv (.c 14), sv (.c 15), sv (.c 0), sv (.c 1)])
+      ((List.range 13).map spSt) (.ofBits { val := true, outAll := true }),
+    .keccak (spMsg4 2 3 4 5 ++ zeroRun ++ zeroRun) ((List.range 13).map spSt)
+      (.ofBits { odd := true, outAll := true }),
+    .eq (sv (.c 4)) (.add (.add (sv (.c 15)) (.mul (sv (.c 12)) (.const hi32x16W))) (.const spD3Frame)),
+    .keccak (spMsg4 12 13 14 15 ++ zeroRun ++ [sv (.c 15), sv (.c 16), sv (.c 16), sv (.c 17)]) [spSpare]
+      (.ofBits { val := true }),
+    .eq (sv (.c 7)) (.add (.add (sv (.c 16)) (.mul (sv (.c 17)) (gk 16))) (.const spPad7))]
+
 /-- A byte hinted in the exponent (`byte_value`): its range check below `256`, then the byte
 table's word. -/
 def spByte (j : ℕ) : List (Cmd SphName) :=
   [.range (sv (.rand (1 + j))) (sv (.rcr j 0)) (sv (.rcr j 1)) (sv (.rcr j 2)) (.const bound256W),
     .load (sv (.rbyte j)) (.mul (sv .bb) (sv (.rand (1 + j)))) 0]
 
-/-- `d1 = c[2] + R[16] + R[17] g^8`. -/
-def spD1 : Tm SphName := .add (.add (sv (.c 2)) (sv (.rbyte 0))) (.mul (sv (.rbyte 1)) (gk 8))
+/-- `d1 = c2 + R[16] + R[17] g^8`. -/
+def spD1 : Tm SphName := .add (.add spC2 (sv (.rbyte 0))) (.mul (sv (.rbyte 1)) (gk 8))
 
 /-- `H_msg`'s row: the even layout over `R[0..16]`, `D1`, the claim's cells `3`, `4`, the frame's two
 cells, the claim's cells `5` to `7`; its two output cells. -/
@@ -319,11 +357,12 @@ def spDigCmd : Cmd SphName :=
 /-- The index windows' range checks' bounds: a byte, `32`, `8`, then bytes. -/
 def spWinBound (j : ℕ) : E := if j = 1 then bound32W else if j = 2 then bound8W else bound256W
 
-/-- The prologue: the claim's words read and its cells hashed, the index windows' range checks,
-`R`'s bytes, `H_msg`, the FORS windows' range checks, the FORS grid's edges in `K`. -/
+/-- The prologue: the claim's cells pinned (`spCanon`), its words read and its cells hashed, the
+index windows' range checks, `R`'s bytes, `H_msg`, the FORS windows' range checks, the FORS grid's
+edges in `K`. -/
 def spPrologue : List (Cmd SphName) :=
-  [.load (sv (.sk 0)) (sv .signer) 0, .load (sv (.sk 1)) (sv .signer) 1] ++
-  sponge (fun _ => kn 0) ((List.range 8).map fun i => sv (.c i)) 8 [sv (.sk 0), sv (.sk 1)] ++
+  spCanon ++ [.load (sv (.sk 0)) (sv .signer) 0, .load (sv (.sk 1)) (sv .signer) 1] ++
+  sponge (fun _ => kn 0) spCellTms 8 [sv (.sk 0), sv (.sk 1)] ++
   unroll 0 5 (fun j =>
     [.range (sv (.win j)) (sv (.rcw j 0)) (sv (.rcw j 1)) (sv (.rcw j 2)) (.const (spWinBound j))]) ++
   unroll 0 2 spByte ++ [spDigCmd] ++

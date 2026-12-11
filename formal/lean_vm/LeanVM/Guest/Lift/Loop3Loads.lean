@@ -129,8 +129,8 @@ end Walk
 
 /-- The window table's two pointers in `main_loop3`, `tabs · e` of its two `byte_value`s. -/
 def l3TabPtrs : List ℕ :=
-  [val% «main_loop3» "s3.i2:verify_lean_sphincs.s22.i0:byte_value.s1#0",
-    val% «main_loop3» "s3.i2:verify_lean_sphincs.s22.i2:byte_value.s1#0"]
+  [val% «main_loop3» "s3.i2:verify_lean_sphincs.s26.i0:byte_value.s1#0",
+    val% «main_loop3» "s3.i2:verify_lean_sphincs.s26.i2:byte_value.s1#0"]
 
 /-- **`main_loop3`'s loads**: the cover word at `s2#1`, the claim's cells at `s3#1`, the window table at
 its two pointers; the pointer's fields compared by `Nat.beq`. -/
