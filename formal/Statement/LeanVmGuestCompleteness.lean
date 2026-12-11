@@ -21,18 +21,16 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Node
 /-! ## The deployed limits -/
 
 /-- **The deployed limits**: the node's fixed capacities, within which its run fits `2^30`
-committed words, and no other cells (`NodeWitness.xmssOtherCells`): the guest program hashes a
-signature's cells, and only a claim's have a signature an honest prover can make. `NodeRelation`
-gives the others: at most `maxRecursions` children (`batch`), a child's stack log at most `30` and
-rate in `[1, 4]` (`readAnnouncedSizes`), a blob matrix of at most `LeanDa.maxRows` rows
-(`MatrixWitness.Opens`), and the declared claims at most the claims held (`SignatureClaimsHeld`). -/
+committed words. `NodeRelation` gives the others: at most `maxRecursions` children (`batch`), a
+child's stack log at most `30` and rate in `[1, 4]` (`readAnnouncedSizes`), a blob matrix of at most
+`LeanDa.maxRows` rows (`MatrixWitness.Opens`), and the declared claims at most the claims held
+(`SignatureClaimsHeld`). -/
 structure DeployedLimits (statement : NodeStatement) (witness : NodeWitness) : Prop where
   atMost2Pow17ChildClaims :
     (witness.children.map fun child ↦
       child.statement.claims.xmss.length + child.statement.claims.sphincs.length).sum ≤ 2 ^ 17
   atMost2048Xmss : witness.xmssSignatures.length ≤ 2048
   atMost512Sphincs : witness.sphincsSignatures.length ≤ 512
-  noOtherCells : witness.xmssOtherCells = [] ∧ witness.sphincsOtherCells = []
 
 /-! ## The guest program's completeness -/
 

@@ -193,6 +193,43 @@ node's height (`indexWord`). -/
 def windowQ (index mask nodes : Nat) : Entry :=
   (List.range nodes).map fun z ↦ indexWord ((index &&& mask) / 2 ^ (z + 1))
 
+/-! ## A raw signature's claim -/
+
+/-- A limb's low 16 bits as a value slot's second cell holds them: `(u, 0)`. -/
+def piece16 (limb : UInt64) : E := ofK (K.ofLane (limb &&& 0xffff))
+
+/-- A limb's low 32 bits as a value read's message cell `4` holds them: `(0, x^32 u)`. -/
+def piece32 (limb : UInt64) : E := E.ofLimbs 0 (K.ofLane ((limb &&& 0xffffffff) <<< 32))
+
+/-- **A raw signature's claim hint**, either scheme's, from its claim's cells `c` (`canonical_claim`,
+`lean_ethereum.py`): the cells, the third plus `z`'s low 16 bits (`piece16`); the cells the rows
+pinning them read where cells `3` to `5` hold limb pairs: `(0, x^32 u)` for `u` cell `3`'s low
+limb's top 32 bits, then `(c₃ high, c₄ low)`, `(c₄ high, c₅ low)` and `(c₅ high, 0)`; `z`'s next 32
+bits (`piece32`), `b4`, zero, `z`'s low 16 bits; then `rest`. `z` is the root's last 6 bytes, cell
+`4`'s low 48 bits. -/
+def claimHint (c : List E) (b4 : E) (rest : Entry) : Entry :=
+  let cell (i : Nat) : E := c.getD i 0
+  let z := (cell 4).c0.lane
+  [cell 0, cell 1, cell 2 + piece16 z, cell 3, cell 4, cell 5, cell 6, cell 7,
+    E.ofLimbs 0 (K.ofLane ((cell 3).c0.lane >>> 32 <<< 32)), E.ofLimbs (cell 3).c1 (cell 4).c0,
+    E.ofLimbs (cell 4).c1 (cell 5).c0, E.ofLimbs (cell 5).c1 0, piece32 (z >>> 16), b4, 0,
+    piece16 z] ++ rest
+
+/-- A raw leanXMSS signature's claim hint (`lx_claim`, `verify_lean_xmss`), from its claim's cells
+`c` (`claimHint`): cell `5`'s message bytes `M[0…6)` as a 16-bit piece and a `piece32`, the latter
+`b4`; cell `7`'s low 48 bits, `M[30…36)`, as three 16-bit pieces; then cell `5`'s high limb. -/
+def lxClaimHint (c : List E) : Entry :=
+  let m0 := (c.getD 5 0).c0.lane >>> 16
+  let m2 := (c.getD 7 0).c0.lane
+  claimHint c (piece32 (m0 >>> 16))
+    [piece16 m0, piece16 m2, piece16 (m2 >>> 16), piece16 (m2 >>> 32), ofK (c.getD 5 0).c1]
+
+/-- A raw leanSPHINCS signature's claim hint (`sp_claim`, `verify_lean_sphincs`), from its claim's
+cells `c` (`claimHint`): cell `7`'s message bytes `M[32…36)` as two 16-bit pieces. -/
+def spClaimHint (c : List E) : Entry :=
+  let m2 := (c.getD 7 0).c0.lane
+  claimHint c 0 [piece16 m2, piece16 (m2 >>> 16)]
+
 /-! ## A leanXMSS signature -/
 
 /-- Each leanXMSS path window `m` above the first's part of the address words of the first
@@ -201,7 +238,7 @@ def lxQ (index : Nat) : Entry :=
   (List.range (LeanXmss.logLifetime / lxWindow - 1)).flatMap fun m ↦
     windowQ index ((2 ^ lxWindow - 1) * 2 ^ (lxWindow * (m + 1))) lxWindow
 
-/-- A leanXMSS signature's hints: the cells its claim is the hash of (`lx_claim`), the leaf index
+/-- A leanXMSS signature's hints: its claim's hint (`lx_claim`, `lxClaimHint`), the leaf index
 shifted by each multiple of `lxWindow` (`lx_index`) and those windows in the exponent
 (`lx_windows`), the windows' parts of the nodes' address words (`lx_q`, `lxQ`), the one-time public
 key's grid and edges (`lx_stream`, `lx_stream_edges`, `keyGrid`), the path's siblings from the leaf
@@ -220,7 +257,7 @@ def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
   let ends := chains.map fun i ↦ Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600
     pk.parameter index i (digit i) (σ.chainValues i))
   let grid := keyGrid (ends.flatMap (HashSig.littleEndianBytes 18))
-  [("lx_claim", LeanXmssClaim.cells (pk.toPublicKey, message)),
+  [("lx_claim", lxClaimHint (LeanXmssClaim.cells (pk.toPublicKey, message))),
     ("lx_index", shifts.map fun x ↦ ofK (K.ofBits x)),
     ("lx_windows", shifts.map fun x ↦ count (x % 2 ^ lxWindow)),
     ("lx_q", lxQ index.val),
@@ -269,7 +306,7 @@ def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) 
 /-- The top layer's leaf windows, as masks of its bits: `0` to `2`, `3` to `10` and `11` to `17`. -/
 def spTopWindows : List Nat := [2 ^ 3 - 1, (2 ^ 8 - 1) * 2 ^ 3, (2 ^ 7 - 1) * 2 ^ 11]
 
-/-- A leanSPHINCS signature's hints: the cells its claim is the hash of (`sp_claim`); the index's
+/-- A leanSPHINCS signature's hints: its claim's hint (`sp_claim`, `spClaimHint`); the index's
 pieces, the bottom leaf `l₀`, the middle leaf `l₁`, the top leaf `l₂` and `l₂` above its bits `3`
 and `11` (`sp_index`), and the digest's bytes that spell them in the exponent, byte `23`, byte `22`'s
 low `5` bits and its high `3`, bytes `21` and `20` (`sp_index_windows`); the randomizer
@@ -311,7 +348,7 @@ def sphincsHints (pk : Sphincs.PublicKey) (message : HashSig.Message) (σ : Sphi
   let walk := parts.zipIdx.foldl (fun (acc : List (String × Entry) × List UInt8) (part, layer) ↦
     let (pushes, next) := sphincsLayer P index layer part acc.2
     (acc.1 ++ pushes, next)) ([], forsKey)
-  [("sp_claim", LeanSphincsClaim.cells (pk, message)),
+  [("sp_claim", spClaimHint (LeanSphincsClaim.cells (pk, message))),
     ("sp_index", [l₀, l₁, l₂, l₂ / 2 ^ 3, l₂ / 2 ^ 11].map lowWord),
     ("sp_index_windows", [byte 23, byte 22 % 2 ^ 5, byte 22 / 2 ^ 5, byte 21, byte 20].map count),
     ("sp_rand", randomizerHint R),
