@@ -15,7 +15,10 @@ This file is a statement: it imports no proof, and every definition in it is tru
 theorems that mention the byte machine (`Elf.Arm.ByteMachine.{Match,Sim,Loaded}`). What is trusted:
 
 - `decodeArmWord` (`Elf.Binary.DecodeArm`) is the decode specification of the machine. Nothing here
-  proves that it agrees with the Arm architecture's encoding.
+  proves that it agrees with the Arm architecture's encoding. `Elf.Arm.EncMachine` is this machine
+  with the encoding relation `Encodes` (`Elf.Arm.Encoding`) in place of `decodeArmWord`, and
+  `Elf.Arm.EncMachine.Sim` carries the theorems about this machine to that one, so a statement on
+  `EncMachine` does not trust `decodeArmWord`.
 - `relativize`: `decodeArmWord` writes the target of a PC-relative instruction as the absolute
   address `.int64 a`, and Kraken reads a literal target `.int64 r` as the offset `r` from the
   instruction's address. `relativize pc` turns the first into the second.

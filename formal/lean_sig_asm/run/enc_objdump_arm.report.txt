@@ -1,0 +1,78 @@
+The A64 encoding relation `Encodes` against llvm-objdump (run/enc_objdump_arm.py)
+ELF sha256 7254c4081f861f521343c92219c40f9f742f5c0d6f69a15775c3177e7674dde1, 22936 bytes
+llvm-objdump: Homebrew LLVM version 22.1.4
+instruction words compared: 2970, in 9 functions (verify 1486, memcpy 19, memset 19, keccakF 228, update 90, finalize 101, hash 59, wots 876, tree 92)
+forms of Encodes: 111; exercised by the file: 59; disagreements: 0
+words compared by register and value only (`mov` of an immediate): 128
+
+Forms exercised (form, words, first word: address, word, Encodes, llvm-objdump):
+  adrp            11  0x210fc0 0x90ffff8a  `adrp x10, 2097152`  `adrp x10, 0x200000`
+  add_imm        369  0x21075c 0x910003fd  `add x29, sp, #0, lsl #0`  `add x29, sp, #0x0`
+  adds_imm         1  0x21092c 0xb1031b9c  `adds x28, x28, #198, lsl #0`  `adds x28, x28, #0xc6`
+  sub_imm         18  0x210760 0xd1401be9  `sub x9, sp, #6, lsl #12`  `sub x9, sp, #0x6, lsl #12`
+  subs_imm        30  0x21097c 0xf114411f  `subs xzr, x8, #1296, lsl #0`  `subs xzr, x8, #0x510`
+  and_imm         12  0x2110c8 0x927f0512  `and x18, x8, #6`  `and x18, x8, #0x6`
+  orr_imm          1  0x210724 0xb200c3e9  `orr x9, xzr, #72340172838076673`  `mov x9, #0x101010101010101`
+  eor_imm         13  0x2110d0 0xd2400a4b  `eor x11, x18, #7`  `eor x11, x18, #0x7`
+  ands_imm         2  0x2106b4 0xf240091f  `ands xzr, x8, #7`  `ands xzr, x8, #0x7`
+  movn             1  0x2107e0 0x9282b4fc  `movn x28, #5543, lsl #0`  `mov x28, #-0x15a8`
+  movz           126  0x2107d4 0x5282b74a  `movz w10, #5562, lsl #0`  `mov w10, #0x15ba`
+  bfm              5  0x211114 0x331f01b2  `bfm w18, w13, #31, #0`  `bfi w18, w13, #1, #1`
+  ubfm            25  0x2110c0 0xd343fd0d  `ubfm x13, x8, #3, #63`  `lsr x13, x8, #3`
+  extr            24  0x213058 0x93c85104  `extr x4, x8, x8, #20`  `extr x4, x8, x8, #0x14`
+  b               16  0x21152c 0x14000004  `b 2168124`  `b 0x21153c <sphincs_verify+0xdf8>`
+  bl              94  0x2108e4 0x97ffff72  `bl 2164396`  `bl 0x2106ac <memcpy>`
+  b_cond          60  0x210770 0x54ffffa1  `b.ne 2164580`  `b.ne 0x210764 <sphincs_verify+0x20>`
+  cbz             12  0x211538 0xb4000b9a  `cbz x26, 2168488`  `cbz x26, 0x2116a8 <sphincs_verify+0xf64>`
+  ret              9  0x211e78 0xd65f03c0  `ret x30`  `ret x30`
+  stp64          152  0x210744 0xa9ba7bfd  `stp x29, x30, [sp, #-96]!`  `stp x29, x30, [sp, #-0x60]!`
+  ldp64          155  0x21077c 0xa9402408  `ldp x8, x9, [x0, #0]`  `ldp x8, x9, [x0]`
+  strb_uimm       93  0x211284 0x390002bf  `strb wzr, [x21, #0]`  `strb wzr, [x21]`
+  ldrb_uimm      119  0x2111d8 0x394092a8  `ldrb w8, [x21, #36]`  `ldrb w8, [x21, #0x24]`
+  strh_uimm       63  0x2107c8 0x7900b7e8  `strh w8, [sp, #90]`  `strh w8, [sp, #0x5a]`
+  ldrh_uimm       62  0x210780 0x7940200a  `ldrh w10, [x0, #16]`  `ldrh w10, [x0, #0x10]`
+  str32_uimm      17  0x21095c 0xb9002be9  `str w9, [sp, #40]`  `str w9, [sp, #0x28]`
+  ldr32_uimm      19  0x210950 0xb9400369  `ldr w9, [x27, #0]`  `ldr w9, [x27]`
+  str64_uimm     266  0x2107a4 0xf90023e9  `str x9, [sp, #64]`  `str x9, [sp, #0x40]`
+  ldr64_uimm     392  0x210768 0xf94003ff  `ldr xzr, [sp, #0]`  `ldr xzr, [sp]`
+  sturb            3  0x2135e0 0x381ff3a9  `sturb w9, [x29, #-1]`  `sturb w9, [x29, #-0x1]`
+  ldurb            3  0x2135c8 0x385ff3a9  `ldurb w9, [x29, #-1]`  `ldurb w9, [x29, #-0x1]`
+  sturh           14  0x210830 0x780222c8  `sturh w8, [x22, #34]`  `sturh w8, [x22, #0x22]`
+  ldurh            9  0x210800 0x785c832a  `ldurh w10, [x25, #-56]`  `ldurh w10, [x25, #-0x38]`
+  stur32          16  0x2110b4 0xb80232aa  `stur w10, [x21, #35]`  `stur w10, [x21, #0x23]`
+  ldur32           1  0x2110a4 0xb840316a  `ldur w10, [x11, #3]`  `ldur w10, [x11, #0x3]`
+  stur64          74  0x2107b0 0xf804a3e8  `stur x8, [sp, #74]`  `stur x8, [sp, #0x4a]`
+  ldur64          29  0x21079c 0xf8412008  `ldur x8, [x0, #18]`  `ldur x8, [x0, #0x12]`
+  strb_post        2  0x2106cc 0x38001509  `strb w9, [x8], #1`  `strb w9, [x8], #0x1`
+  ldrb_post        2  0x2106c4 0x38401429  `ldrb w9, [x1], #1`  `ldrb w9, [x1], #0x1`
+  str64_post       1  0x2111d0 0xf800852b  `str x11, [x9], #8`  `str x11, [x9], #0x8`
+  strb_reg         4  0x2118c4 0x38376928  `strb w8, [x9, x23, lsl #0]`  `strb w8, [x9, x23]`
+  ldrb_reg        14  0x2110d8 0x386d6a8d  `ldrb w13, [x20, x13, lsl #0]`  `ldrb w13, [x20, x13]`
+  str64_reg        2  0x2106e4 0xf8286809  `str x9, [x0, x8, lsl #0]`  `str x9, [x0, x8]`
+  ldr64_reg        3  0x211268 0xf87c7b13  `ldr x19, [x24, x28, lsl #3]`  `ldr x19, [x24, x28, lsl #3]`
+  bic_s           28  0x211104 0x0a200150  `bic w16, w10, w0, lsl #0`  `bic w16, w10, w0`
+  orr_s           98  0x210794 0xaa0203f4  `orr x20, xzr, x2, lsl #0`  `orr x20, xzr, x2`
+  orn_s            1  0x211194 0x2a3003f0  `orn w16, wzr, w16, lsl #0`  `orn w16, wzr, w16`
+  eor_s          266  0x211414 0xca0901c9  `eor x9, x14, x9, lsl #0`  `eor x9, x14, x9`
+  ands_s           2  0x211334 0xea13017f  `ands xzr, x11, x19, lsl #0`  `ands xzr, x11, x19`
+  add_s          140  0x2107dc 0x8b0a005b  `add x27, x2, x10, lsl #0`  `add x27, x2, x10`
+  sub_s           12  0x211398 0x4b180108  `sub w8, w8, w24, lsl #0`  `sub w8, w8, w24`
+  subs_s          31  0x211540 0xeb08035f  `subs xzr, x26, x8, lsl #0`  `subs xzr, x26, x8`
+  subs_ext         1  0x21076c 0xeb2963ff  `subs xzr, sp, x9, lsl #0`  `subs xzr, sp, x9`
+  csel             9  0x211350 0x9a880189  `csel x9, x12, x8, eq`  `csel x9, x12, x8, eq`
+  lslv             3  0x21131c 0x9ad8216b  `lslv x11, x11, x24`  `lsl x11, x11, x24`
+  lsrv            12  0x2110f0 0x1ad225b2  `lsrv w18, w13, w18`  `lsr w18, w13, w18`
+  rev_w           13  0x210e58 0x5ac00916  `rev w22, w8`  `rev w22, w8`
+  rev_x            4  0x211258 0xdac00d08  `rev x8, x8`  `rev x8, x8`
+  madd             6  0x211288 0x9b092b96  `madd x22, x28, x9, x10`  `madd x22, x28, x9, x10`
+
+Forms not exercised by the file:
+  nop adr movk sbfm cbnz tbz tbnz br blr stp32
+  ldp32 strh_post ldrh_post str32_post ldr32_post ldr64_post strb_pre ldrb_pre strh_pre ldrh_pre
+  str32_pre ldr32_pre str64_pre ldr64_pre strh_reg ldrh_reg str32_reg ldr32_reg and_s eon_s
+  bics_s adds_s add_ext adds_ext sub_ext ccmn_imm ccmp_imm ccmn_reg ccmp_reg csinc
+  csinv csneg udiv sdiv asrv rorv rbit rev16 clz cls
+  rev32 msub
+
+Disagreements:
+  none

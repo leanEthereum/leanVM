@@ -234,6 +234,11 @@ root = "RunBytesArm"
 srcDir = "cli"
 
 [[lean_exe]]
+name = "enc-dump"
+root = "EncDump"
+srcDir = "cli"
+
+[[lean_exe]]
 name = "fuzz-kraken-x64"
 root = "FuzzKrakenX64"
 srcDir = "cli"
