@@ -77,10 +77,10 @@ def honestGrid (values : List UInt8) (k : ℕ) : E :=
 
 /-- Byte `r` of the honest grid's cell `k`: byte `32 + 16 k + r` of the padded input. -/
 theorem honestGrid_byte (values : List UInt8) (k : ℕ) {r : ℕ} (hr : r < 16) :
-    (E.toBytes (honestGrid values k)).getD r 0 = (paddedKeyInput values).getD (32 + 16 * k + r) 0 := by
+    (cellBytes (honestGrid values k)).getD r 0 = (paddedKeyInput values).getD (32 + 16 * k + r) 0 := by
   have hw : ∀ (B : List UInt8) (a i : ℕ), i < 8 → (wordBytes (littleEndianLane B a)).getD i 0 = B.getD (8 * a + i) 0 :=
     fun B a i hi ↦ by rw [getD_wordBytes _ hi, ← byteOf_lane B a hi]; rfl
-  simp only [E.toBytes, honestGrid, LeanVM.Guest.Value.ofLimbs_limb0, LeanVM.Guest.Value.ofLimbs_limb1,
+  simp only [cellBytes, honestGrid, LeanVM.Guest.Value.ofLimbs_limb0, LeanVM.Guest.Value.ofLimbs_limb1,
     K.toBytes, lane_ofLane]
   by_cases h8 : r < 8
   · rw [getD_append_left' (by simpa using h8), hw _ _ _ h8]
@@ -93,8 +93,8 @@ theorem gridValue_honest {values : List UInt8} {n i : ℕ} (hn : values.length =
     gridValue (honestGrid values) i = (values.drop (18 * i)).take 18 := by
   set m := (8 + 18 * i) / 16
   have hc : 2 * ((4 + i) % 8) + 16 * m = 8 + 18 * i := by omega
-  refine ext_getD (by simp [gridValue, placedBytes, E.toBytes, K.toBytes, hn]; omega) fun j hj ↦ ?_
-  have hj18 : j < 18 := by simp [gridValue, placedBytes, E.toBytes, K.toBytes] at hj; omega
+  refine ext_getD (by simp [gridValue, placedBytes, cellBytes, K.toBytes, hn]; omega) fun j hj ↦ ?_
+  have hj18 : j < 18 := by simp [gridValue, placedBytes, cellBytes, K.toBytes] at hj; omega
   have hpk : (paddedKeyInput values).getD (40 + 18 * i + j) 0 = values.getD (18 * i + j) 0 := by
     rw [paddedKeyInput_eq, getD_padBytes _ (by simp [rate, hn]; omega)]
     simp only [List.length_append, List.length_replicate, hn]
@@ -105,15 +105,15 @@ theorem gridValue_honest {values : List UInt8} {n i : ℕ} (hn : values.length =
   have hR : ((values.drop (18 * i)).take 18).getD j 0 = values.getD (18 * i + j) 0 := by
     simp [List.getD_eq_getElem?_getD, hj18, List.getElem?_drop]
   have hL : (gridValue (honestGrid values) i).getD j 0 =
-      (E.toBytes (honestGrid values m) ++ E.toBytes (honestGrid values (m + 1))).getD
+      (cellBytes (honestGrid values m) ++ cellBytes (honestGrid values (m + 1))).getD
         (2 * ((4 + i) % 8) + j) 0 := by
     simp [gridValue, placedBytes, List.getD_eq_getElem?_getD, hj18, List.getElem?_drop, m]
   rw [hL, hR, ← hpk]
   by_cases h16 : 2 * ((4 + i) % 8) + j < 16
-  · rw [getD_append_left' (by simp [E.toBytes, K.toBytes]; omega), honestGrid_byte _ _ h16]
+  · rw [getD_append_left' (by simp [cellBytes, K.toBytes]; omega), honestGrid_byte _ _ h16]
     congr 1; omega
-  · rw [getD_append_right' (by simp [E.toBytes, K.toBytes]; omega),
-      show (E.toBytes (honestGrid values m)).length = 16 by simp [E.toBytes, K.toBytes],
+  · rw [getD_append_right' (by simp [cellBytes, K.toBytes]; omega),
+      show (cellBytes (honestGrid values m)).length = 16 by simp [cellBytes, K.toBytes],
       honestGrid_byte _ _ (by omega)]
     congr 1; omega
 

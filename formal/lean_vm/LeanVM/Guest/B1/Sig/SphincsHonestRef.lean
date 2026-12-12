@@ -487,7 +487,7 @@ theorem sph_layers (hm : MemOK rd 256) (hbb : ByteBits rd bb)
 /-! ## The digest -/
 
 theorem sph_digest : Cmd.SatList rd (sphHonest rd bb p pk m σ) spDigest := by
-  have hD : (sphHonest rd bb p pk m σ (.d 0)).toBytes ++ (sphHonest rd bb p pk m σ (.d 1)).toBytes =
+  have hD : (cellBytes (sphHonest rd bb p pk m σ (.d 0))) ++ (cellBytes (sphHonest rd bb p pk m σ (.d 1))) =
       shDigest pk m σ := by
     rw [shDigest_eq, digestBytes_halves]
     rfl

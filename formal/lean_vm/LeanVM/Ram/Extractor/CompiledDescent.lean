@@ -9,7 +9,7 @@ import LeanVM.Ram.Extractor.CompiledWords
 /-!
 # The fast extractor compiled: the descent
 
-`Protocol/Whir/Fast/`'s erasure decoding on subsets (`erasureDecWith`) and the stack's lanes
+`Protocol/Whir/Fast/`'s erasure decoding on the window (`erasureDecWith`) and the stack's lanes
 (`stackA`).
 -/
 
@@ -21,10 +21,6 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Fast
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extraction.AS.Direct
 
 @[expose] public section
-
--- The recursions compiled on demand here, by the parameter they decrease: the compiler would
--- otherwise try the earlier parameters' measures first, compiling the body and its callees for each.
-ram_measure LeanVM.Protocol.Whir.Fast.firstNear := fun _ _ _ _ _ _ _ r ↦ r
 
 ram_compile erasureDecWithC := erasureDecWith
 

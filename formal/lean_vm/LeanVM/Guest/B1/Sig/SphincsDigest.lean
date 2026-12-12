@@ -173,7 +173,7 @@ theorem sp_root_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
     congr 1
     omega
   rw [h3, h4]
-  have hc2 : (lanePair (spB0 pk m) 2).toBytes ++ (lanePair (spB0 pk m) 3).toBytes =
+  have hc2 : (cellBytes (lanePair (spB0 pk m) 2)) ++ (cellBytes (lanePair (spB0 pk m) 3)) =
       cellsBytes [lanePair (spB0 pk m) 2, lanePair (spB0 pk m) 3] := by
     simp only [cellsBytes, List.flatMap_cons, List.flatMap_nil, List.append_nil]
     rfl
@@ -198,11 +198,11 @@ theorem sp_root_canon {pk : Sphincs.PublicKey} {m : HashSig.Message}
 
 /-- The digest's two cells' bytes. -/
 theorem digestBytes_halves (D : Digest256) :
-    digestBytes D = (digestHalves D).1.toBytes ++ (digestHalves D).2.toBytes := by
+    digestBytes D = (cellBytes (digestHalves D).1) ++ (cellBytes (digestHalves D).2) := by
   rcases D with ⟨⟨l⟩, hl⟩
   simp only [List.size_toArray] at hl
   match l, hl with
-  | [a, b, c, d], _ => simp [digestBytes, digestHalves, E.toBytes, K.toBytes]
+  | [a, b, c, d], _ => simp [digestBytes, digestHalves, cellBytes, K.toBytes]
 
 /-- The prologue's parts: `R`'s two bytes through the window table and `H_msg`'s row. -/
 theorem sp_prologue_dig (hs : Cmd.SatList rd ρ sphincsRef) :
@@ -243,7 +243,7 @@ theorem sp_messageDigest (hs : Cmd.SatList rd ρ sphincsRef) (hr : ImageReader r
     exact hdig.2.2
   have hd := sphincsDigest_row hP hR hM hb0 hb1 hc2 hc3 hc4 (sphincs_frame0 hP hR hM) (sphincs_frame1 hP hR hM)
     hc5 hc6 hc7 h
-  have hD : (ρ (.d 0)).toBytes ++ (ρ (.d 1)).toBytes = Id.run (Sphincs.keccak (m := Id) keccakF1600
+  have hD : (cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1))) = Id.run (Sphincs.keccak (m := Id) keccakF1600
       (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList)) := by
     rw [show Id.run (Sphincs.keccak (m := Id) keccakF1600
       (Sphincs.messageDigestInput (spRandBytes ρ) (spP pk) (spPkRoot pk) m.bytes.toList)) =

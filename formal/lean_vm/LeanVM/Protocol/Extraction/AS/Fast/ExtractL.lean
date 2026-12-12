@@ -2,7 +2,7 @@ module
 
 public import LeanVM.Protocol.Extraction.AS.Fast.FinishL
 public import LeanVM.Protocol.Extraction.AS.Fast.UpTo
-public import LeanVM.Protocol.Extraction.AS.Fast.HashIndex
+public import LeanVM.Protocol.Extraction.AS.Fast.SeedPath
 public import LeanVM.Protocol.Extraction.AS.TopL
 public import LeanVM.Protocol.Extraction.AS.Fast.Forward
 public import LeanVM.Protocol.Rpm.ExtractF
@@ -64,6 +64,17 @@ theorem replayF0D_cons (q : PermutationQuery KeccakState × KeccakState)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict) (n : ℕ) :
     replayF0D (q :: qs) d n = replayF0D qs (replayF0StepD d n q).1 (replayF0StepD d n q).2 := rfl
 
+theorem le_replayStepD (d : Dict) (n : ℕ) (q : PermutationQuery KeccakState × KeccakState) :
+    n ≤ (replayStepD d n q).2 := by
+  obtain ⟨q, z⟩ := q
+  cases q <;> simp only [replayStepD] <;> split_ifs <;> simp
+
+/-- The replay keeps its paths. -/
+theorem le_replayF0D : ∀ (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict)
+    (n : ℕ), n ≤ (replayF0D qs d n).2
+  | [], _, _ => le_rfl
+  | q :: qs, d, n => (le_replayStepD (f0StepD d q) n q).trans (le_replayF0D qs _ _)
+
 theorem replayF0D_append (L : List (PermutationQuery KeccakState × KeccakState))
     (q : PermutationQuery KeccakState × KeccakState) : ∀ (d : Dict) (n : ℕ),
     replayF0D (L ++ [q]) d n =
@@ -121,11 +132,14 @@ theorem WF.congr {d d' : Dict} {n : ℕ} (hw : WF d n) (h : SameReplay d d') : W
   have hn := h.nodeD
   have hp : ∀ i, pathBytesD d' i [] = pathBytesD d i [] := fun i ↦ by
     rw [pathBytesD_of_nodeD hn]
-  refine ⟨fun i h0 hi ↦ ?_, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj he ↦ ?_⟩
+  refine ⟨fun i h0 hi ↦ ?_, fun i hi ↦ ?_, fun k hk ↦ ?_, fun i hi j hj he ↦ ?_,
+    fun i h0 hi j h0' hj he ↦ ?_, fun i h0 hi ↦ ?_⟩
   · rw [hn, h tagIn (by simp)]; exact hw.node i h0 hi
   · rw [hn, hp]; exact hw.len i hi
   · rw [h tagCap (by simp)] at hk ⊢; rw [hn]; exact hw.cap k hk
   · rw [hp, hp] at he; exact hw.inj i hi j hj he
+  · rw [hn] at he; exact hw.inp i h0 hi j h0' hj he
+  · rw [nodeKey, h tagNode (by simp), ← nodeKey, hn]; exact hw.packed i h0 hi
 
 theorem sameReplay_f0StepD (d : Dict) (q : PermutationQuery KeccakState × KeccakState) :
     SameReplay d (f0StepD d q) :=
@@ -244,13 +258,7 @@ end LeanVM.Extraction.AS.Direct
 /-!
 # The extractor with lifted rounds, fast form
 
-`extractML` (`AS/TopL.lean`) with every table in one dictionary: the first forward answers in
-table `tagHash` (`fwdHStepD`), the transcript's replay booking its `F` answers in `tagFwd`
-(`replayF0D`), the seed (`seedHD`: the bytecode's digest through the first forward answers, the
-seed's permutation through the `F` answers), the cut verifier's replay up to the stuck
-point and the rest read without the sponge on the lite layout (`upToF`: `skelReplayUpToD`,
-`skelBlindD`, the known rounds from the body skeleton's length, `bodyKnownS`), the body's trace
-(`decBodyL`), and the finish (`finishFL`).
+`extractML` (`AS/TopL.lean`) with every table in one dictionary: the transcript's replay booking its `F` answers in `tagFwd` (`replayF0D`), the paths' inputs indexed (`inpIndexD`), the seed (`seedPD`: the bytes it hashes evaluated among the paths, its permutation through the `F` answers), then the cut verifier's replay up to the stuck point and the rest read without the sponge on the lite layout (`upToF`: `skelReplayUpToD`, `skelBlindD`, the known rounds from the body skeleton's length, `bodyKnownS`), or, without a seed, the whole proof read without the sponge (`blindF`), the body's trace (`decBodyL`), and the finish (`finishFL`).
 
 **`extractFL_eq`**: from `Dict.empty`, the fast extractor is `extractML`.
 -/
@@ -262,7 +270,6 @@ open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.So
 open LeanVM.Protocol.EndToEnd.Sound LeanVM.Protocol.Whir.Fast
 open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Ram Common
 open LeanVM.Prover (hatTable)
-open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 
 @[expose] public section
 
@@ -291,15 +298,31 @@ def upToF (d : Dict) (bc : List K) (s : ReplayState) :
         | none => none
         | some b₂ => some (a, b₂.1, 0, b₂.2.2)
 
-/-- **The transcript's first forward answers**, into table `tagHash`. -/
-def fwdHIndexD : List (PermutationQuery KeccakState × KeccakState) → Dict → Dict
-  | [], d => d
-  | q :: qs, d => fwdHIndexD qs (fwdHStepD d q)
+/-- **The replay with no sponge at all, fast form**: the sizes and the body read without the
+sponge on the lite layout. -/
+def blindF (bc : List K) (π : Proof) :
+    Option ((LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)) :=
+  match skelBlindD skSizes π [] with
+  | none => none
+  | some b₁ =>
+    match decSizesL bc b₁.1 with
+    | none => none
+    | some a => (skelBlindD (skBodyL a.1 a.2) b₁.2.1 b₁.2.2).map fun b₂ ↦ (a, b₂.1, 0, b₂.2.2)
 
-theorem fwdHIndexD_eq : ∀ (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict),
-    fwdHIndexD qs d = qs.foldl fwdHStepD d
-  | [], _ => rfl
-  | q :: qs, d => fwdHIndexD_eq qs (fwdHStepD d q)
+/-- The seed: the bytes it hashes evaluated among the replay's paths (`evalD`), its permutation
+read from `fwdD d`. -/
+def seedPD (d : Dict) (bc : List K) (pd : Digest256) : Option KeccakState :=
+  match evalD d (versionTag ++ bc.flatMap K.toBytes) with
+  | some iv => fwdD d (seedInput iv pd)
+  | none => none
+
+/-- **The extractor's replay, fast form**: from the seed up to the stuck point, or without the
+sponge where there is no seed. -/
+def replayXF (d : Dict) (bc : List K) (pd : Digest256) (π : Proof) :
+    Option ((LayoutLite × ℕ) × List EvP × ℕ × List (Digest256 × ℕ × ℕ × ℕ)) :=
+  match seedPD d bc pd with
+  | some seed => upToF d bc ⟨⟨seed, [], none⟩, π, []⟩
+  | none => blindF bc π
 
 /-- **The extractor with lifted rounds, fast form**, its tables in `d`: the dictionary it leaves,
 the execution. -/
@@ -309,21 +332,18 @@ def extractFDL (d : Dict) (prog : LeanIsaProgram) (input : PublicInput)
   let ht := hatTable
   let dc := derivConsts
   let kc := KConsts.std
-  let d := fwdHIndexD qs d
   let bc := bytecodeWordsF prog
   match replayInitD d with
   | (d, n) =>
     match replayF0D qs d n with
     | (d, n) =>
-      match seedHD d bc (publicInputDigest input) with
+      let d := inpIndexD n d
+      match replayXF d bc (publicInputDigest input) π with
       | none => (d, none)
-      | some seed =>
-        match upToF d bc ⟨⟨seed, [], none⟩, π, []⟩ with
+      | some u =>
+        match decBodyL u.1.1 u.1.2 u.2.1 with
         | none => (d, none)
-        | some u =>
-          match decBodyL u.1.1 u.1.2 u.2.1 with
-          | none => (d, none)
-          | some tr => finishFL prog input ht dc kc d n u.2.2.1 u.1.1 u.1.2 tr u.2.2.2
+        | some tr => finishFL prog input ht dc kc d n u.2.2.1 u.1.1 u.1.2 tr u.2.2.2
 
 /-- The sizes a replay up to the stuck point returns are those a history's checks admit. -/
 theorem sizes_of_replayUpToS {F : KeccakState → Option KeccakState} {bc : List K}
@@ -387,69 +407,124 @@ theorem upToF_eq (d : Dict) (bc : List K) (s : VerifierProgramState) :
     · simp
     · simp [UpTo.knownRounds, bodyKnown_zero hb]
 
-theorem keeps_foldl_fwdHStepD :
-    ∀ (qs : List (PermutationQuery KeccakState × KeccakState)) (d : Dict),
-      Keeps [tagHash] d (qs.foldl fwdHStepD d)
-  | [], _ => Keeps.refl _ _
-  | q :: qs, d => (keeps_fwdHStepD d q).trans (keeps_foldl_fwdHStepD qs _)
+/-- **The fast replay without the sponge is `blindReplay`**, on the lite layout and values. -/
+theorem blindF_eq (bc : List K) (π : Proof) :
+    blindF bc π = (blindReplay bc π).map fun u ↦
+      ((layoutLite u.sizes.1, u.sizes.2), u.body.map Ev.pair, u.knownRounds, u.roots) := by
+  unfold blindF blindReplay
+  rw [skelBlindD_eq]
+  rcases skelBlind skSizes π [] with _ | ⟨hb₁, rest₁, roots₁⟩
+  · rfl
+  simp only [Option.map_some, Option.bind_some]
+  rw [decSizesL_eq, ← decSizes_eq]
+  rcases ha : decSizes bc hb₁ with _ | a
+  · rfl
+  obtain ⟨lm, rows, hb⟩ := built_of_decSizes ha
+  simp only [Option.map_some, Option.bind_some]
+  rw [← skBody_built hb, skelBlindD_eq]
+  rcases skelBlind (skBody a.1 a.2) rest₁ roots₁ with _ | ⟨hb₂, rest₂, roots₂⟩
+  · rfl
+  · simp [UpTo.knownRounds, bodyKnown_zero hb]
+
+/-- The sizes the replay without the sponge returns are those a history's checks admit. -/
+theorem sizes_of_blindReplay {bc : List K} {π : Proof} {u : UpTo} (h : blindReplay bc π = some u) :
+    ∃ hist, decSizes bc hist = some u.sizes := by
+  unfold blindReplay at h
+  obtain ⟨b₁, -, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨a, ha, h⟩ := Option.bind_eq_some_iff.mp h
+  obtain ⟨b₂, -, rfl⟩ := Option.map_eq_some_iff.mp h
+  exact ⟨_, ha⟩
+
+/-- The sizes the extractor's replay returns are those a history's checks admit. -/
+theorem sizes_of_extractorReplay {bc : List K} {pd : Digest256} {π : Proof}
+    {H : Bytes → Option Digest256} {F : KeccakState → Option KeccakState} {u : UpTo}
+    (h : extractorReplay bc pd π H F = some u) : ∃ hist, decSizes bc hist = some u.sizes := by
+  unfold extractorReplay at h
+  split at h
+  · exact sizes_of_replayUpToS h
+  · exact sizes_of_blindReplay h
+
+/-- **The fast seed is the seed** on the transcript's evaluations and the dictionary's `F`. -/
+theorem seedPD_eq {T : List (PermutationQuery KeccakState × KeccakState)} {d : Dict} {n : ℕ}
+    (hS : ∀ B, Sim B (T.foldl (ReplayFast.step B) ReplayFast.init) d n) (hw : WF d n) (hn : 0 < n)
+    (hf : Fresh d tagInp) (bc : List K) (pd : Digest256) :
+    seedPD (inpIndexD n d) bc pd =
+      (leanVmSeed bc pd).run (lookupEvaluation (keccakEvaluationsOfTranscript T)) (fwdD d) := by
+  have hF : fwdD (inpIndexD n d) = fwdD d := by
+    funext x
+    unfold fwdD
+    rw [keeps_inpIndexD n d tagFwd (by decide) (by decide)]
+  rw [seedRun_leanVmSeed, seedPD, evalD_eq hS hw hn hf, hF]
+  unfold seedWithHash fiatShamirIvWithHash
+  cases lookupEvaluation (keccakEvaluationsOfTranscript T) (versionTag ++ bc.flatMap K.toBytes) <;>
+    rfl
+
+/-- **The fast extractor's replay is `extractorReplay`**, on the lite layout and values. -/
+theorem replayXF_eq {d : Dict} {bc : List K} {pd : Digest256} {π : Proof}
+    {H : Bytes → Option Digest256} (hs : seedPD d bc pd = (leanVmSeed bc pd).run H (fwdD d)) :
+    replayXF d bc pd π = (extractorReplay bc pd π H (fwdD d)).map fun u ↦
+      ((layoutLite u.sizes.1, u.sizes.2), u.body.map Ev.pair, u.knownRounds, u.roots) := by
+  unfold replayXF extractorReplay
+  rw [hs]
+  cases (leanVmSeed bc pd).run H (fwdD d) with
+  | none => exact blindF_eq bc π
+  | some seed => exact upToF_eq d bc (startState π seed)
 
 /-- **The fast extractor is `extractML`**, from the empty dictionary. -/
 theorem extractFL_eq (prog : LeanIsaProgram) (input : PublicInput)
     (qs : List (PermutationQuery KeccakState × KeccakState)) (π : Proof) :
     (extractFDL Dict.empty prog input qs π).2 = extractML prog input qs π := by
-  have hH : fwdHD (qs.foldl fwdHStepD Dict.empty) = fwdF (fwdIndex qs) :=
-    fwdHD_foldl qs fun _ ↦ rfl
-  have hk₀ := keeps_foldl_fwdHStepD qs Dict.empty
-  have hf₀ : ∀ t < 256, t ≠ tagHash → Fresh (qs.foldl fwdHStepD Dict.empty) t := fun t ht hn ↦
-    hk₀.fresh ht (by simpa using hn) fun _ ↦ rfl
-  have hfr : ∀ t ∈ replayTags, Fresh (qs.foldl fwdHStepD Dict.empty) t := fun t ht ↦
-    hf₀ t (by simp [replayTags, tagIn, tagOut, tagCap, tagNode] at ht; omega)
-      (by simp [replayTags, tagIn, tagOut, tagCap, tagNode] at ht; simp only [tagHash]; omega)
-  set d₀ := qs.foldl fwdHStepD Dict.empty with hd₀
-  have hF := fwdD_replayF0D qs hfr (hf₀ tagFwd (by decide) (by decide))
+  have hfr : ∀ t ∈ replayTags, Fresh Dict.empty t := fun t _ ↦ fresh_empty t
+  have hF := fwdD_replayF0D qs hfr (fresh_empty tagFwd)
   have hS : ∀ B, Sim B (qs.foldl (ReplayFast.step B) ReplayFast.init)
-      (replayF0D qs (replayInitD d₀).1 (replayInitD d₀).2).1
-      (replayF0D qs (replayInitD d₀).1 (replayInitD d₀).2).2 := fun B ↦
+      (replayF0D qs (replayInitD Dict.empty).1 (replayInitD Dict.empty).2).1
+      (replayF0D qs (replayInitD Dict.empty).1 (replayInitD Dict.empty).2).2 := fun B ↦
     (replayF0D_sim qs (Sim.init B hfr) (WF.init hfr)).1
   have hW := (replayF0D_sim (B := 0) qs (Sim.init 0 hfr) (WF.init hfr)).2
-  have hk₁ := (Keeps.set (ts := tagFwd :: replayTags) (by decide) (by simp) d₀ _ _).trans
-    (keeps_replayF0D qs (replayInitD d₀).1 (replayInitD d₀).2)
-  have hH' : fwdHD (replayF0D qs (replayInitD d₀).1 (replayInitD d₀).2).1 = fwdF (fwdIndex qs) := by
-    rw [← hH]
-    funext x
-    unfold fwdHD
-    rw [hk₁ tagHash (by decide) (by decide)]
-  have hp := hk₁.fresh (t := tagPre) (by decide) (by decide) (hf₀ tagPre (by decide) (by decide))
-  have hm := hk₁.fresh (t := tagMem) (by decide) (by decide) (hf₀ tagMem (by decide) (by decide))
-  have hc := hk₁.fresh (t := tagCode) (by decide) (by decide) (hf₀ tagCode (by decide) (by decide))
-  have hs : ∀ seed, (⟨⟨seed, [], none⟩, π, []⟩ : ReplayState) = .of (startState π seed) :=
-    fun _ ↦ rfl
+  have hk₁ := (Keeps.set (ts := tagFwd :: replayTags) (by decide) (by simp) Dict.empty _ _).trans
+    (keeps_replayF0D qs (replayInitD Dict.empty).1 (replayInitD Dict.empty).2)
+  have hn : 0 < (replayF0D qs (replayInitD Dict.empty).1 (replayInitD Dict.empty).2).2 :=
+    Nat.lt_of_lt_of_le Nat.one_pos (le_replayF0D qs _ _)
+  have hi := hk₁.fresh (t := tagInp) (by decide) (by decide) (fresh_empty tagInp)
+  have hp := hk₁.fresh (t := tagPre) (by decide) (by decide) (fresh_empty tagPre)
+  have hm := hk₁.fresh (t := tagMem) (by decide) (by decide) (fresh_empty tagMem)
+  have hc := hk₁.fresh (t := tagCode) (by decide) (by decide) (fresh_empty tagCode)
   unfold extractFDL extractML
-  simp only [fwdHIndexD_eq, ← hd₀]
-  generalize replayF0D qs (replayInitD d₀).1 (replayInitD d₀).2 = r at hF hS hW hH' hp hm hc
+  generalize replayInitD Dict.empty = r₀ at hF hS hW hn hi hp hm hc ⊢
+  obtain ⟨d₀, n₀⟩ := r₀
+  dsimp only at hF hS hW hn hi hp hm hc ⊢
+  generalize replayF0D qs d₀ n₀ = r at hF hS hW hn hi hp hm hc ⊢
   obtain ⟨d, n⟩ := r
-  dsimp only at hF hS hW hH' hp hm hc ⊢
-  rw [seedHD_eq, hH', hF, bytecodeWordsF_eq]
-  cases seedWithHash (keccak256With (m := Option) (fwdF (fwdIndex qs))) (RpmVcv.fwdF0 qs)
-    (bytecodeWords prog) (publicInputDigest input) with
+  dsimp only at hF hS hW hn hi hp hm hc ⊢
+  have hsame : SameReplay d (inpIndexD n d) :=
+    SameReplay.of_keeps (keeps_inpIndexD n d) fun t ht ↦ by
+      simp only [List.mem_singleton] at ht; subst ht; decide
+  have hFi : fwdD (inpIndexD n d) = fwdD d := by
+    funext x
+    unfold fwdD
+    rw [keeps_inpIndexD n d tagFwd (by decide) (by decide)]
+  have hs := seedPD_eq hS hW hn hi (bytecodeWords prog) (publicInputDigest input)
+  rw [← hFi] at hs
+  rw [bytecodeWordsF_eq, replayXF_eq hs, hFi, hF]
+  rcases hu : extractorReplay (bytecodeWords prog) (publicInputDigest input) π
+    (lookupEvaluation (keccakEvaluationsOfTranscript qs)) (RpmVcv.fwdF0 qs) with _ | u
+  · rfl
+  obtain ⟨hist, ha⟩ := sizes_of_extractorReplay hu
+  obtain ⟨lm, rows, hb⟩ := built_of_decSizes ha
+  have hadm : Whir.Admissible (layoutLite u.sizes.1).stackLog u.sizes.2 := by
+    have h := admissible_of_decSizesL (bc := bytecodeWords prog) (h := hist.map Ev.pair)
+      (a := (layoutLite u.sizes.1, u.sizes.2)) (by rw [decSizesL_eq, ← decSizes_eq, ha]; rfl)
+    exact h
+  simp only [Option.map_some, Option.bind_some]
+  rw [← decBodyP_built hb, ← decBody_eq]
+  cases decBody u.sizes.1 u.sizes.2 u.body with
   | none => rfl
-  | some seed =>
-    simp only [Option.bind_some, hs seed, upToF_eq, hF]
-    rcases hu : replayUpToS (RpmVcv.fwdF0 qs) (bytecodeWords prog) (startState π seed) with _ | u
-    · rfl
-    obtain ⟨hist, ha⟩ := sizes_of_replayUpToS hu
-    obtain ⟨lm, rows, hb⟩ := built_of_decSizes ha
-    have hadm : Whir.Admissible (layoutLite u.sizes.1).stackLog u.sizes.2 := by
-      have h := admissible_of_decSizesL (bc := bytecodeWords prog) (h := hist.map Ev.pair)
-        (a := (layoutLite u.sizes.1, u.sizes.2)) (by rw [decSizesL_eq, ← decSizes_eq, ha]; rfl)
-      exact h
-    simp only [Option.map_some, Option.bind_some]
-    rw [← decBodyP_built hb, ← decBody_eq]
-    cases decBody u.sizes.1 u.sizes.2 u.body with
-    | none => rfl
-    | some tr =>
-      simp only [Option.bind_some]
-      rw [finishFL_eq prog input qs hS hW hp hm hc _ _ _ _ _ hadm, finishLL_eq]
+  | some tr =>
+    simp only [Option.bind_some]
+    rw [finishFL_eq prog input qs (fun B ↦ (hS B).congr hsame) (hW.congr hsame)
+      ((keeps_inpIndexD n d).fresh (by decide) (by decide) hp)
+      ((keeps_inpIndexD n d).fresh (by decide) (by decide) hm)
+      ((keeps_inpIndexD n d).fresh (by decide) (by decide) hc) _ _ _ _ _ hadm, finishLL_eq]
 
 end
 
