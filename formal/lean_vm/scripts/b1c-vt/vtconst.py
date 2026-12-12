@@ -10,7 +10,7 @@ _CONSTS = open(os.path.join(DATA, 'Consts.lean')).read()
 
 
 def arr(name):
-    m = re.search(rf'def arr_{name} : List \(Nat × Nat\) :=\n\s*data% (\[.*?\])\n', _CONSTS, re.S)
+    m = re.search(rf'def arr_{name} : List \(Nat × Nat × Nat\) :=\n\s*data% (\[.*?\])\n', _CONSTS, re.S)
     return [x[0] for x in ast.literal_eval(m.group(1))]
 
 

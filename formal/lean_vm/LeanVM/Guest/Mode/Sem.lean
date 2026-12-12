@@ -78,7 +78,7 @@ def IdxVal (s : St) : Idx → ℕ → Prop
 /-- A known word's meaning. -/
 def ValOk (s : St) : Val → E → Prop
   | .m x, v => MonoVal s x v
-  | .imm k0 k1, v => v = OffsetInstruction.immediateWord k0 k1
+  | .imm k0 k1 k2, v => v = OffsetInstruction.immediateWord k0 k1 k2
   | .tab x d, v => ∃ u c, MonoVal s ⟨0, d, [(x, 1)]⟩ u ∧ Names u c ∧ s.mem.get c = some v
 
 /-- The heap cell `k` names holds a word `x` means. -/

@@ -212,23 +212,23 @@ def helpers(idx):
             thms.append((name, thm(name, 6, "lqBody " + " ".join(map(str, ps)))))
             lq.append((name, ps, inst(name)))
         elif name.startswith("level_residual__L"):
-            cols, nhs, hbits = nums(name, "level_residual__L")
+            (cols,) = nums(name, "level_residual__L")
             l1, l2 = loops(name)
             thms.append((name, thm(name, 6, f'lrBody {fid(l1)} {fid(l2)}')))
-            thms.append((l1, thm(l1, 7, f'lrLoop1Body {cols} {nhs} {hbits} {fid(l1)}')))
-            thms.append((l2, thm(l2, 7, f'lrLoop2Body {cols} {nhs} {hbits} {fid(l2)}')))
-            lr.append((name, cols, nhs, hbits, l1, l2, inst(name), inst(l1), inst(l2)))
+            thms.append((l1, thm(l1, 7, f'lrLoop1Body {cols} {fid(l1)}')))
+            thms.append((l2, thm(l2, 7, f'lrLoop2Body {cols} {fid(l2)}')))
+            lr.append((name, cols, l1, l2, inst(name), inst(l1), inst(l2)))
         elif name == "level_repeats":
             (loop,) = loops(name)
             thms.append((name, thm(name, 3, f'lrpBody {fid(loop)}')))
             thms.append((loop, thm(loop, 4, f'lrpLoopBody {fid(loop)}')))
             lrp.append((name, loop, inst(name), inst(loop)))
         elif name.startswith("final_folds__L"):
-            mu, nhs, hbits = nums(name, "final_folds__L")
+            (mu,) = nums(name, "final_folds__L")
             (loop,) = loops(name)
             thms.append((name, thm(name, 3, f'ffBody {fid(loop)}')))
-            thms.append((loop, thm(loop, 4, f'ffLoopBody {mu} {nhs} {hbits} {fid(loop)}')))
-            ff.append((name, mu, nhs, hbits, loop, inst(name), inst(loop)))
+            thms.append((loop, thm(loop, 4, f'ffLoopBody {mu} {fid(loop)}')))
+            ff.append((name, mu, loop, inst(name), inst(loop)))
     byPack = {}
     for f, x in thms:
         byPack.setdefault(pack_num(f), []).append((f, x))
@@ -256,9 +256,9 @@ def helpers(idx):
     s = lambda x: str(fid(x))
     lpT = ",\n".join(f"  ({s(n)}, {s(l)}, {d}, {cd})" for n, l, d, cd, *_ in lp)
     lqT = ",\n".join(f"  ({s(n)}, {', '.join(map(str, ps))})" for n, ps, _ in lq)
-    lrT = ",\n".join(f"  ({s(n)}, {c}, {h}, {b}, {s(l1)}, {s(l2)})" for n, c, h, b, l1, l2, *_ in lr)
+    lrT = ",\n".join(f"  ({s(n)}, {c}, {s(l1)}, {s(l2)})" for n, c, l1, l2, *_ in lr)
     lrpT = ",\n".join(f"  ({s(n)}, {s(l)})" for n, l, *_ in lrp)
-    ffT = ",\n".join(f"  ({s(n)}, {m}, {h}, {b}, {s(l)})" for n, m, h, b, l, *_ in ff)
+    ffT = ",\n".join(f"  ({s(n)}, {m}, {s(l)})" for n, m, l, *_ in ff)
     lsTy = "FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId"
     lsT, lsOk = chunked("lrsTable", lsTy, [f"  ({s(n)}, {p}, {y}, {v}, {s(m)}, {s(l1)}, {s(l2)}, {s(r)})"
                                           for n, p, y, v, m, l1, l2, r, *_ in lrs],
@@ -282,12 +282,11 @@ def helpers(idx):
 
 Each function is its index (`FnId`). `lpTable` (`level_positions`: index, loop, depth, cap depth), `lqTable`
 (`level_queries`: index, queries, base, folds, leaf cells, depth, cap depth, the final level's
-message log, lane length and index bits, and whether final), `lrTable` (`level_residual`: index,
-columns, high part's length and index bits, its two loops), `lrsTable`
+message log, and whether final), `lrTable` (`level_residual`: index, columns, its two loops), `lrsTable`
 (`level_residual_slow`: index, prefix, tail rounds, vanishing offset, its
 `level_residual_sum`, that one's two loops, their `residual_query_slow`), `rqsTable` (`residual_query_slow`: index, prefix, tail rounds, vanishing
 offset), `lrpTable` (`level_repeats`: index, its loop), `ffTable` (`final_folds`: index, the final level's
-message log, lane length and index bits, its loop). `Whir/HelperAll.lean` proves every entry its template's instance.
+message log, its loop). `Whir/HelperAll.lean` proves every entry its template's instance.
 -/
 
 /-- The `lpTable` table. -/
@@ -295,11 +294,11 @@ def lpTable : List (FnId × FnId × ℕ × ℕ) := [
 {lpT}]
 
 /-- The `lqTable` table. -/
-def lqTable : List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) := [
+def lqTable : List (FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ) := [
 {lqT}]
 
 /-- The `lrTable` table. -/
-def lrTable : List (FnId × ℕ × ℕ × ℕ × FnId × FnId) := [
+def lrTable : List (FnId × ℕ × FnId × FnId) := [
 {lrT}]
 
 /-- The `lrpTable` table. -/
@@ -307,7 +306,7 @@ def lrpTable : List (FnId × FnId) := [
 {lrpT}]
 
 /-- The `ffTable` table. -/
-def ffTable : List (FnId × ℕ × ℕ × ℕ × FnId) := [
+def ffTable : List (FnId × ℕ × FnId) := [
 {ffT}]
 
 {lsT}
@@ -318,7 +317,7 @@ def lpLoopOf (name : FnId) : FnId := ((lpTable.find? (·.1 = name)).map (·.2.1)
 
 /-- `level_residual`'s loops, by the specialization's index. -/
 def lrLoopsOf (name : FnId) : FnId × FnId :=
-  ((lrTable.find? (·.1 = name)).map (·.2.2.2.2)).getD (0, 0)
+  ((lrTable.find? (·.1 = name)).map (·.2.2)).getD (0, 0)
 """ + FTR
     imports = ("public import LeanVM.Guest.B1.Whir.HelperTables\npublic import LeanVM.Guest.B1.Whir.DataSpec\n"
                + "".join(f"public import LeanVM.Guest.B1.Whir.HelperFind{c}\n" for c in finds))
@@ -340,19 +339,19 @@ theorem lpTable_ok : ∀ e ∈ lpTable, FnIs e.1 (osParams 5) (lpBody e.2.2.1 e.
 set_option maxRecDepth 100000 in
 theorem lqTable_ok : ∀ e ∈ lqTable, FnIs e.1 (osParams 6)
     (lqBody e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.1
-      e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.2) :={lqOk}
+      e.2.2.2.2.2.2.2.2) :={lqOk}
 
 set_option maxRecDepth 100000 in
-theorem lrTable_ok : ∀ e ∈ lrTable, FnIs e.1 (osParams 6) (lrBody e.2.2.2.2.1 e.2.2.2.2.2) ∧
-    FnIs e.2.2.2.2.1 (osParams 7) (lrLoop1Body e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.1) ∧
-    FnIs e.2.2.2.2.2 (osParams 7) (lrLoop2Body e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2.2) :={lrOk}
+theorem lrTable_ok : ∀ e ∈ lrTable, FnIs e.1 (osParams 6) (lrBody e.2.2.1 e.2.2.2) ∧
+    FnIs e.2.2.1 (osParams 7) (lrLoop1Body e.2.1 e.2.2.1) ∧
+    FnIs e.2.2.2 (osParams 7) (lrLoop2Body e.2.1 e.2.2.2) :={lrOk}
 
 theorem lrpTable_ok : ∀ e ∈ lrpTable, FnIs e.1 (osParams 3) (lrpBody e.2) ∧
     FnIs e.2 (osParams 4) (lrpLoopBody e.2) :={lrpOk}
 
 set_option maxRecDepth 100000 in
-theorem ffTable_ok : ∀ e ∈ ffTable, FnIs e.1 (osParams 3) (ffBody e.2.2.2.2) ∧
-    FnIs e.2.2.2.2 (osParams 4) (ffLoopBody e.2.1 e.2.2.1 e.2.2.2.1 e.2.2.2.2) :={ffOk}
+theorem ffTable_ok : ∀ e ∈ ffTable, FnIs e.1 (osParams 3) (ffBody e.2.2) ∧
+    FnIs e.2.2 (osParams 4) (ffLoopBody e.2.1 e.2.2) :={ffOk}
 {lsOk}{rsOk}""" + FTR
     return out, len(thms), (len(lp), len(lq), len(lr), len(lrs), len(rs), len(lrp), len(ff))
 

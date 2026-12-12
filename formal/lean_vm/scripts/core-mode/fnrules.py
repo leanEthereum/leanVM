@@ -242,8 +242,8 @@ def guest_const(name):
 def guest_arr(name):
     """The guest's constant array `name` of numbers (`Data.arr_NAME`)."""
     t = open(CONSTS, encoding='utf-8').read()
-    body = re.search(r'def arr_%s : List \(Nat × Nat\) :=\s*data%% \[(.*?)\]' % name, t, re.S).group(1)
-    return [int(a) for a, _ in re.findall(r'\((\d+), (\d+)\)', body)]
+    body = re.search(r'def arr_%s : List \(Nat × Nat × Nat\) :=\s*data%% \[(.*?)\]' % name, t, re.S).group(1)
+    return [int(a) for a, _, _ in re.findall(r'\((\d+), (\d+), (\d+)\)', body)]
 
 
 _NAMES = {}

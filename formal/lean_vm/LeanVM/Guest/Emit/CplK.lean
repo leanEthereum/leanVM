@@ -145,14 +145,14 @@ def vsOk (vs : List Core.V) : Bool :=
   List.rec (motive := fun _ ↦ Bool) true (fun v _ r ↦ vOk cl q v && r) vs
 noncomputable def statImm (c : ℕ) (k : Imm) : Bool :=
   inF q c && (match getF q.stat c with
-    | some (.k k0 k1) => immOk X k0 k1 k
+    | some (.k k0 k1 k2) => immOk X k0 k1 k2 k
     | _ => false)
 noncomputable def statFpg (c e : ℕ) : Bool :=
   inF q c && (match getF q.stat c with
     | some (.fpg e') => Nat.beq e e'
     | _ => false)
 noncomputable def plumbOk1 : Plumb → Bool
-  | .const c k0 k1 => statImm X q c (.lit k0 k1)
+  | .const c k0 k1 k2 => statImm X q c (.lit k0 k1 k2)
   | .gp c e => statImm X q c (.gp e)
   | .selfFp a o => statFpg q a o && statFpg q o 0
   | .fa _ _ _ => true

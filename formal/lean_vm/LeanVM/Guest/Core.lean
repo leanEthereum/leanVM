@@ -374,12 +374,14 @@ def cellsOf (ws : List E) (c : Fin 17) : E := ws.getD c.val 0
 def keccakOutCount (f : KeccakFlags) : Nat := f.written
 
 /-- **What a `KECCAK` writes**, on the words `outs` of its output run, of its output `output`: under
-a placed write at byte `2c` the output's value at byte `2c` of the first two (`placedBytes`);
+a placed write at byte `2c` the output's value at byte `2c` of the first two (`placedBytes`), both with
+a zero limb `2`;
 otherwise the first `written` cells of the output in the layout `outOdd` (`cellsOfState`), as
 `executeWith` checks them. -/
 def KeccakWrites (f : KeccakFlags) (output : KeccakState) (outs : List E) : Prop :=
   match f.place with
-  | some c => placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue output
+  | some c => (outs.getD 0 0).limb 2 = 0 ∧ (outs.getD 1 0).limb 2 = 0 ∧
+      placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue output
   | none => ∀ c : Fin 13, c.val < f.written → outs.getD c.val 0 = cellsOfState output f.outOdd c
 
 /-- **A `KECCAK`**, on the words of its values: the input its read cells form (`keccakInput`)

@@ -53,7 +53,7 @@ variable (q : SQ) (cl : Core.V → ℕ) (rd : Core.Reader) (σ : Core.Val)
 words `Ψ`, once its cells are frame cells: a `SET` of a literal its constant, an `XOR` a sum, a
 `MUL` a product unless `c` is a frame address (`emitFa`'s product is of words the walk never names). -/
 def EntryOk (Ψ : ℕ → E) (Cl : ℕ → Prop) (fa : Trie (ℕ × ℕ × Bool)) (c : ℕ) : EInstr → Prop
-  | .set o (.lit a b) => 2 ≤ o → Cl o ∧ Ψ o = OffsetInstruction.immediateWord a b
+  | .set o (.lit a b d) => 2 ≤ o → Cl o ∧ Ψ o = OffsetInstruction.immediateWord a b d
   | .xor x y z => 2 ≤ x → 2 ≤ y → 2 ≤ z → Cl x ∧ Cl y ∧ Cl z ∧ Ψ z = Ψ x + Ψ y
   | .mul x y z => getF fa c = none → 2 ≤ x → 2 ≤ y → 2 ≤ z → Cl x ∧ Cl y ∧ Cl z ∧ Ψ z = Ψ x * Ψ y
   | _ => True
@@ -70,7 +70,7 @@ def LkOk (Ψ : ℕ → E) (Cl : ℕ → Prop) (lk : Trie (List (ℕ × ℕ))) : 
 structure Inv (p : St × SC) (Ψ : ℕ → E) (Cl : ℕ → Prop) : Prop where
   vn : ∀ i, ShareW.bitT p.2.vn i = true → 2 ≤ cl (V.n i) → Cl (cl (V.n i)) ∧ σ (V.n i) = Ψ (cl (V.n i))
   pend : ∀ c, Cl c → ShareW.bitT p.2.pend c = true
-  stat : ∀ c a b, getF q.stat c = some (a, b) → Cl c ∧ Ψ c = OffsetInstruction.immediateWord a b
+  stat : ∀ c a b d, getF q.stat c = some (a, b, d) → Cl c ∧ Ψ c = OffsetInstruction.immediateWord a b d
   av : AOk Ψ Cl p.1.sc
   lk : LkOk rd Ψ Cl p.2.lk
 
@@ -436,7 +436,7 @@ theorem astep_emitDispatch (xc : ℕ) (fs : List FnId) (first nfp jn en one tJ :
 /-- **A pooled constant into a fixed cell of that constant**, as `siteOk` checks it: its `SET`
 holds of the words. -/
 def PlOk (Ψ : ℕ → E) (Cl : ℕ → Prop) : Plumb → Prop
-  | .const c k0 k1 => 2 ≤ c → Cl c ∧ Ψ c = OffsetInstruction.immediateWord k0 k1
+  | .const c k0 k1 k2 => 2 ≤ c → Cl c ∧ Ψ c = OffsetInstruction.immediateWord k0 k1 k2
   | _ => True
 
 /-- `emitFa`'s product is filed under a frame address, which no `EntryOk` reads. -/
@@ -465,8 +465,8 @@ theorem astep_emitFa (X : Ctx) (src k p : ℕ) (st : St) : AStep Ψ Cl st (emitF
 
 theorem astep_plumb1 (X : Ctx) {p : Plumb} (hp : PlOk Ψ Cl p) (st : St) : AStep Ψ Cl st (plumb1 X p st) := by
   cases p with
-  | const c k0 k1 =>
-    exact (astep_put _ _).trans (astep_setAvail (i := .set c (.lit k0 k1)) (fun _ h2 ↦ hp h2) _)
+  | const c k0 k1 k2 =>
+    exact (astep_put _ _).trans (astep_setAvail (i := .set c (.lit k0 k1 k2)) (fun _ h2 ↦ hp h2) _)
   | gp c e => exact (astep_put _ _).trans (astep_setAvail (c := c) (i := .set c (.gp e)) (fun _ ↦ trivial) _)
   | selfFp q o =>
     refine AStep.trans (b := put (.deref q 0 o .cell) (put (.deref q 0 0 .fp) (freshW q st))) ?_
@@ -518,7 +518,7 @@ theorem perm3_sum {x y z p q r : ℕ} (h : perm3 x y z p q r = true) (he : Ψ z 
   · rw [he, add_comm, char2]
   · rw [he, add_assoc, CharTwo.add_self_eq_zero, add_zero]
 
-theorem imm_one : OffsetInstruction.immediateWord 1 0 = 1 := by rw [imm_of_ofBits K.ofBits_one, ofK_one]
+theorem imm_one : OffsetInstruction.immediateWord 1 0 0 = 1 := by rw [imm_of_ofBits K.ofBits_one, ofK_one]
 
 /-- **An atom's instructions hold** once its values hold their cells' words: the emitter files a
 `SET` of a constant, a sum, a product or an assertion's `1` only of the atom's own values. -/
@@ -530,7 +530,7 @@ theorem astep_emitAtomK (X : Ctx) (s : Site) {a : Core.Atom} (hS : Seen cl σ Ψ
   | const d x =>
     show AStep Ψ Cl st (atConst X cl s d x st)
     refine astep_cond _ (astep_need _ _ _) ((astep_put _ _).trans
-      (astep_fileUnless _ (i := .set (cl d) (.lit (limbNat x 0) (limbNat x 1)))
+      (astep_fileUnless _ (i := .set (cl d) (.lit (limbNat x 0) (limbNat x 1) (limbNat x 2)))
         (fun _ h2 ↦ ?_) _))
     obtain ⟨h1, h3⟩ := w d List.mem_cons_self h2
     exact ⟨h1, h3.trans ((ha : σ d = x).trans (eq_imm_of_limbs rfl rfl))⟩
@@ -679,8 +679,8 @@ theorem statC_spec {c k0 k1 : ℕ} (h : statC q c k0 k1 = true) : getF q.stat c 
     rw [he, h.1, h.2]
   · cases h
 
-theorem availSet_spec {sc : Scope} {o a b : ℕ} (h : availSet sc o (.lit a b) = true) :
-    getF sc.avail o = some (.set o (.lit a b)) := by
+theorem availSet_spec {sc : Scope} {o a b d : ℕ} (h : availSet sc o (.lit a b d) = true) :
+    getF sc.avail o = some (.set o (.lit a b d)) := by
   unfold availSet at h
   split at h
   · rename_i o' k' he
@@ -789,7 +789,7 @@ theorem atomS_spec (X : Ctx) {s : Site} {st1 : St} {a : Core.Atom} {c : SC} {Ψ 
   | const d x =>
     simp only [atomS] at hok ⊢
     refine fin (nm_spec hI hok fun h2 _ hj ↦ ?_) (by simp [atomUses])
-    have hx : σ d = OffsetInstruction.immediateWord (limbNat x 0) (limbNat x 1) :=
+    have hx : σ d = OffsetInstruction.immediateWord (limbNat x 0) (limbNat x 1) (limbNat x 2) :=
       (ha : σ d = x).trans (eq_imm_of_limbs rfl rfl)
     simp only [Bool.or_eq_true, Bool.and_eq_true] at hj
     rcases hj with hj | ⟨hf, hj⟩
@@ -1101,7 +1101,7 @@ theorem plOk_of {st : St} {c : SC} {Ψ : ℕ → E} {Cl : ℕ → Prop} (hI : In
     (hs : siteOk q s = true) : ∀ p ∈ s.pre ++ s.mid, PlOk Ψ Cl p := fun p hp ↦ by
   have := siteOk_spec hs p hp
   cases p with
-  | const c k0 k1 => exact fun _ ↦ hI.stat _ _ _ (statC_spec this)
+  | const c k0 k1 k2 => exact fun _ ↦ hI.stat _ _ _ _ (statC_spec this)
   | _ => trivial
 
 theorem plOk_pre {Ψ : ℕ → E} {Cl : ℕ → Prop} {s : Site} (h : ∀ p ∈ s.pre ++ s.mid, PlOk Ψ Cl p) :

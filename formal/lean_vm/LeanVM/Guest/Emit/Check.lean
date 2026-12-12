@@ -48,14 +48,14 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Exec LeanVM.Gu
 def entryOf (X : Ctx) (f : FnId) : Option ℕ := (X.entries.find? fun p ↦ p.1 == f).map (·.2)
 
 /-- A `SET` immediate's limbs against its symbolic form. -/
-noncomputable def immOk (X : Ctx) (k0 k1 : ℕ) : Imm → Bool
-  | .lit a b => Nat.beq k0 a && Nat.beq k1 b
-  | .gp e => Nat.beq k1 0 && gpOk X k0 e
-  | .pc t => Nat.beq k1 0 && gpOk X k0 (Nat.add X.entry t)
-  | .entry f => Nat.beq k1 0 && (match entryOf X f with
+noncomputable def immOk (X : Ctx) (k0 k1 k2 : ℕ) : Imm → Bool
+  | .lit a b c => Nat.beq k0 a && Nat.beq k1 b && Nat.beq k2 c
+  | .gp e => Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 e
+  | .pc t => Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 (Nat.add X.entry t)
+  | .entry f => Nat.beq k1 0 && Nat.beq k2 0 && (match entryOf X f with
       | some e => gpOk X k0 e
       | none => false)
-  | .halt => Nat.beq k1 0 && gpOk X k0 X.halt
+  | .halt => Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 X.halt
 
 /-- Equality of `DEREF` modes. -/
 def modeEq : DerefMode → DerefMode → Bool
@@ -74,7 +74,7 @@ noncomputable def instrOk (X : Ctx) : OffsetInstruction → EInstr → Bool
   | .xor a b c, .xor x y z => perm3 a b c x y z
   | .mul a b c, .mul x y z =>
       Nat.beq c z && ((Nat.beq a x && Nat.beq b y) || (Nat.beq a y && Nat.beq b x))
-  | .set o k0 k1, .set o' k => Nat.beq o o' && immOk X k0 k1 k
+  | .set o k0 k1 k2, .set o' k => Nat.beq o o' && immOk X k0 k1 k2 k
   | .deref o1 o2 o3 m, .deref p1 p2 p3 m' =>
       Nat.beq o1 p1 && Nat.beq o2 p2 && Nat.beq o3 p3 && modeEq m m'
   | .deref o1 o2 o3 m, .slot x first d =>

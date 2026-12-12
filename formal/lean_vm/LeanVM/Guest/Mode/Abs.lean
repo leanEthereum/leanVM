@@ -140,10 +140,10 @@ def Mono.ownCell (m : Mono) : Option ℕ :=
 
 /-! ## Words, exponents, runs -/
 
-/-- A frame cell's known word: a product, or the constant `k0 + k1·y` (`immediateWord`). -/
+/-- A frame cell's known word: a product, or the constant `k0 + k1·y + k2·y²` (`immediateWord`). -/
 inductive Val where
   | m (x : Mono)
-  | imm (k0 k1 : ℕ)
+  | imm (k0 k1 k2 : ℕ)
   /-- The word of the heap cell `x · g^d` names (a jump table's entry). -/
   | tab (x : Base) (d : ℕ)
   deriving DecidableEq, Repr
@@ -151,7 +151,7 @@ inductive Val where
 /-- Equality of words, as a `Bool`. -/
 def Val.beq : Val → Val → Bool
   | .m a, .m b => a.beq b
-  | .imm a b, .imm c d => a == c && b == d
+  | .imm a b c, .imm d e f => a == d && b == e && c == f
   | .tab x a, .tab y b => x.beq y && a == b
   | _, _ => false
 
@@ -598,7 +598,7 @@ structure Fun where
 def opOfOff : OffsetInstruction → Op
   | .xor a b c => .xor a b c
   | .mul a b c => .mul a b c
-  | .set o k0 k1 => .set o (OffsetInstruction.immediateWord k0 k1)
+  | .set o k0 k1 k2 => .set o (OffsetInstruction.immediateWord k0 k1 k2)
   | .deref a o c mode => .deref a o c mode
   | .jump c d f => .jump c d f
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
@@ -608,7 +608,9 @@ def opOfOff : OffsetInstruction → Op
 def jtRng (E : Env) : Rng := ⟨.one, .num E.jtLo, .num E.jtHi, 1, 0⟩
 
 /-- A `SET` immediate with a nonzero limb below `2^64`: a nonzero word. -/
-def immNz (k0 k1 : ℕ) : Bool := (k0 != 0 && decide (k0 < 2 ^ 64)) || (k1 != 0 && decide (k1 < 2 ^ 64))
+def immNz (k0 k1 k2 : ℕ) : Bool :=
+  (k0 != 0 && decide (k0 < 2 ^ 64)) || (k1 != 0 && decide (k1 < 2 ^ 64)) ||
+    (k2 != 0 && decide (k2 < 2 ^ 64))
 
 /-! ## One hint -/
 

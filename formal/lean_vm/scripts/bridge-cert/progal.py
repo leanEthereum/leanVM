@@ -107,6 +107,15 @@ def plumbs():
             for j, p in enumerate(re.findall(r'plumb0|Fn\.«[^»]+»\.plumb', body[:body.index(':: []')]))}
 
 
+def chunked(lst, n=128):
+    """A list literal of more than `n` entries as its chunks of `n` appended, so that its elaboration stays within
+    Lean's recursion depth."""
+    xs = re.findall(r'\(\d+, \d+\)', lst)
+    if len(xs) <= n:
+        return lst
+    return '(' + ' ++ '.join('[' + ', '.join(xs[i:i + n]) + ']' for i in range(0, len(xs), n)) + ')'
+
+
 def run(check):
     ctxs, lk = contexts(), links()
     names()  # each function's pack (`PACK`)
@@ -114,7 +123,7 @@ def run(check):
     extras, callees = ['[]'] * n, [[] for _ in range(n)]
     for j, (k, _, _) in lk.items():
         cells, ents, _ = ctxs[k]
-        extras[j] = cells
+        extras[j] = chunked(cells)
         # a callee's compiled index is its `FnId`
         callees[j] = [int(c) for c in re.findall(r'\((\d+), (?:\d+|Fn\.«[^»]+»\.entry)\)', ents)]
     files = {}

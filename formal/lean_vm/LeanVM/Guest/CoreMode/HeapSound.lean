@@ -220,13 +220,15 @@ theorem copyH_ok {st : HSt} (he : EnvOk σ st.env) {x y : V} (hxy : σ x = σ y)
 theorem powOf_ok {pows : PowTree} (hp : pows.Ok) {c : E} {e : ℕ} (h : powOf pows c = some e) :
     c = ofK (addressOfIndex e) := by
   unfold powOf at h
-  have hc : c = E.ofLimbs (K.ofBits (limbNat c 0)) (K.ofBits (limbNat c 1)) := by
+  have hc : c = E.ofLimbs (K.ofBits (limbNat c 0)) (K.ofBits (limbNat c 1)) (K.ofBits (limbNat c 2)) := by
     simp only [limbNat, K.ofBits_toNat]
     exact (ofLimbs_limb c).symm
-  cases h1 : Nat.beq (limbNat c 1) 0
+  cases h1 : Nat.beq (limbNat c 1) 0 && Nat.beq (limbNat c 2) 0
   · simp [h1] at h
   · rw [h1, Bool.cond_true] at h
-    rw [hc, Nat.eq_of_beq_eq_true h1, show K.ofBits 0 = 0 from rfl, ← ofK_eq_ofLimbs]
+    simp only [Bool.and_eq_true] at h1
+    rw [hc, Nat.eq_of_beq_eq_true h1.1, Nat.eq_of_beq_eq_true h1.2, show K.ofBits 0 = 0 from rfl,
+      ← ofK_eq_ofLimbs]
     congr 1
     cases h0 : Nat.beq (limbNat c 0) 1
     · rw [h0, Bool.cond_false] at h
