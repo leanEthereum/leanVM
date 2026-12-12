@@ -344,7 +344,7 @@ theorem cc_completeAtQ (mono : Bool) {κ : ℕ} (hκ : 23 ≤ κ) {Lin : Layout}
         (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])) := by
     by_cases h0 : n = 0
     · obtain ⟨f, hf'⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CcdName.run j)) (msg := [])
-        (out := [.v .d0, .v .d1]) rfl (HashR.honest [] (m := 2) (.inr rfl))
+        (out := [.v .d0, .v .d1]) rfl (HashR.honest [] (by simp) (m := 2) (.inr rfl))
       exact ⟨f, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
         (by simp only [List.map_cons, List.map_nil, Tm.eval, ccRho]; rw [hd h0]; rfl) fun _ => rfl⟩
     · exact ⟨fun _ => 0, _, _, _, fun h => absurd h h0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h h0⟩

@@ -62,7 +62,7 @@ def be24N (v lo : Nat) : Nat :=
 /-! ## Words of numbers -/
 
 theorem word_add_word (a b c d : ℕ) : word a b + word c d = word (a ^^^ c) (b ^^^ d) := by
-  rw [word, word, word, K.ofBits_xor, K.ofBits_xor]; rfl
+  rw [word, word, word, add_limbs, K.ofBits_xor, K.ofBits_xor, K.ofBits_zero, add_zero]
 
 theorem word_mul_two_pow {a s : ℕ} (h : 2 ^ s * a < 2 ^ 64) :
     word a 0 * word (2 ^ s) 0 = word (2 ^ s * a) 0 := by
@@ -183,7 +183,7 @@ theorem placedBytes_word {N : ℕ} (h : N < 2 ^ 64) :
     rw [show (UInt64.ofNat N >>> (8 * k).toUInt64).toUInt8 = byteOf (UInt64.ofNat N) k from rfl,
       byteOf_toNat _ _ hk, UInt64.toNat_ofNat', Nat.mod_eq_of_lt h]
     simp [Nat.toUInt8, UInt8.toNat_ofNat']
-  simp only [placedBytes, E.toBytes, K.toBytes, wordBytes, word, E.limb, Fin.val_zero, Nat.mul_zero,
+  simp only [placedBytes, K.toBytes, wordBytes, word, E.limb, Fin.val_zero, Nat.mul_zero,
     List.drop_zero]
   simp [K.ofBits, List.range_succ]
   exact ⟨hb 1 (by omega), hb 2 (by omega), hb 3 (by omega), hb 4 (by omega), hb 5 (by omega), hb 6 (by omega),

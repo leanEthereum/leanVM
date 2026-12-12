@@ -12,8 +12,8 @@ public import LeanVM.Guest.B1.Common.Sponge
 /-!
 # The sumcheck rounds as Spec runs
 
-* `runsTo_roundPolyNone`: `sumcheckRoundPoly` reads its coefficients, absorbing each, its grind
-  zero bits (`runsTo_grind0`); `runsTo_sumcheck_cons`, `runsTo_sumcheck_nil`: `sumcheck` round by
+* `runsTo_roundPolyNone`: `sumcheckRoundPoly` reads its coefficients, absorbing each;
+  `runsTo_sumcheck_cons`, `runsTo_sumcheck_nil`: `sumcheck` round by
   round.
 * `sumcheck_round4_run`: `MeaningSumcheckRound4`'s values are `sumcheck claim 4 [none]`.
 -/
@@ -25,16 +25,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- A grind of zero bits is no step. -/
-theorem runsTo_grind0 {bits : ℕ} (h : bits = 0) (s : Fs) :
-    RunsTo (VerifierProgram.grindProofOfWork bits) s [] () s := by
-  subst h
-  exact runsTo_ret () s
-
-/-- A plain round polynomial whose grind is zero bits (every deployed count, `count ≤ 9`): the
-constant, then the coefficients from `c2`, each absorbed. -/
+/-- A plain round polynomial: the constant, then the coefficients from `c2`, each absorbed. -/
 theorem runsTo_roundPolyNone (s : Fs) (claim c : E) (tail : List E) (count : ℕ)
-    (h : tail.length = count - 2) (hg : grindingBits (count - 1) = 0) :
+    (h : tail.length = count - 2) :
     RunsTo (sumcheckRoundPoly count claim none) s (c :: tail)
       (c :: (claim + sumE tail) :: tail) ((s.absorb c dsObserve).absorbAll tail dsObserve) := by
   have h1 := runsTo_readE s c
@@ -42,14 +35,9 @@ theorem runsTo_roundPolyNone (s : Fs) (claim c : E) (tail : List E) (count : ℕ
   rw [h] at h2
   refine (h1.bind (f := fun constant ↦ do
       let tail ← VerifierProgram.readScalars (count - 2)
-      VerifierProgram.grindProofOfWork (grindingBits (count - 1))
       return constant :: (claim + sumE tail) :: tail)
-    (h2.bind (f := fun t ↦ (do
-        VerifierProgram.grindProofOfWork (grindingBits (count - 1))
-        pure (c :: (claim + sumE t) :: t) : VerifierProgram (List E)))
-      ((runsTo_grind0 hg _).bind (f := fun _ ↦
-        (pure (c :: (claim + sumE tail) :: tail) : VerifierProgram (List E)))
-        (runsTo_ret _ _)))).of_eq rfl ?_ rfl rfl
+    (h2.bind (f := fun t ↦ (pure (c :: (claim + sumE t) :: t) : VerifierProgram (List E)))
+      (runsTo_ret _ _))).of_eq rfl ?_ rfl rfl
   simp
 
 /-- One round of `sumcheck`: its polynomial, a sample, the rounds after it. -/
@@ -80,7 +68,7 @@ theorem sumcheck_round4_run (S : KeccakState) (c0 c2 c3 claim : E) :
       ([s.squeeze.1], polyEval [c0, claim + sumE [c2, c3], c2, c3] s.squeeze.1) s.squeeze.2 := by
   intro s
   have h := runsTo_sumcheck_cons
-    (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2, c3] 4 rfl (by decide))
+    (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2, c3] 4 rfl)
     (runsTo_sumcheck_nil _ (polyEval [c0, claim + sumE [c2, c3], c2, c3]
       (((⟨S, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2, c3] dsObserve).squeeze.1) 4)
   exact h.of_eq rfl rfl rfl rfl

@@ -84,7 +84,7 @@ private def decV (e : Expr) : MetaM V := do
 
 private def decE (e : Expr) : MetaM E := do
   match e.getAppFnArgs with
-  | (``word, #[a, b]) => return word (← decNat a) (← decNat b)
+  | (``word, #[a, b, c]) => return word (← decNat a) (← decNat b) (← decNat c)
   | _ => throwError "decE: {e}"
 
 /-- The elements of a list term, through appends, chunks joined (`Core.flatR`) and the definitions it names. -/
@@ -140,7 +140,8 @@ def decFn (n : Name) : MetaM Fn := do
 
 /-- The term of a word, by its limbs. -/
 def eE (w : E) : Expr :=
-  mkApp2 (mkConst ``word) (mkNatLit (w.limb 0).toBitVec.toNat) (mkNatLit (w.limb 1).toBitVec.toNat)
+  mkApp3 (mkConst ``word) (mkNatLit (w.limb 0).toBitVec.toNat) (mkNatLit (w.limb 1).toBitVec.toNat)
+    (mkNatLit (w.limb 2).toBitVec.toNat)
 
 /-- The term of a `KECCAK`'s flags: `KeccakFlags.mk` of their bits, valid by `rfl`. -/
 def flagsE (f : LeanVM.Semantics.KeccakFlags) : Expr :=

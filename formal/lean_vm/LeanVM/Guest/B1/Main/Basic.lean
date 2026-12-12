@@ -58,8 +58,7 @@ theorem claims_bytes : ∀ (cells : List E) (n : ℕ), cells.length = 5 * n →
         List.getD_cons_succ]
     rw [List.range_succ_eq_map, List.map_cons, List.flatMap_cons, List.map_map, hs,
       ih rest (by simp at h; omega)]
-    simp [Node.cellBytes, cellsBytes, LeanVM.Guest.Value.Keccak.cellBytes, List.ofFn_succ, Vector.toList_ofFn,
-      E.toBytes]
+    simp [Node.cellBytes, cellsBytes, LeanVM.Guest.Value.Keccak.cellBytes, List.ofFn_succ, Vector.toList_ofFn]
 
 end
 end LeanVM.Guest.B1.Main
