@@ -103,14 +103,14 @@ theorem gl_xs_length {D : GkStepD} (h4 : ∀ c ∈ D.cs, c.length = 4) : 4 * D.c
 /-! ## The loops' body -/
 
 /-- The eight loops' body before the guarded call of the next iteration and the return. -/
-noncomputable def glLA : List Stmt := (glLoopFn 0 0).body.take 256
+noncomputable def glLA : List Stmt := (glLoopFn 0 0).body.take 504
 
 private theorem glLoop_bodyB : ∀ p < 4, ∀ o < 2,
-    stmtsEqb (glLoopFn p o).body (loopBody glLA 344 346 (glLoopName p o)) = true := by
+    stmtsEqb (glLoopFn p o).body (loopBody glLA 559 561 (glLoopName p o)) = true := by
   decide +kernel
 
 theorem glLoop_body {p o : ℕ} (hp : p < 4) (ho : o < 2) :
-    (glLoopFn p o).body = loopBody glLA 344 346 (glLoopName p o) :=
+    (glLoopFn p o).body = loopBody glLA 559 561 (glLoopName p o) :=
   stmtsEqb_sound (glLoop_bodyB p hp o ho)
 
 private theorem glLoop_paramsB : ∀ p < 4, ∀ o < 2, (glLoopFn p o).params = loopParams := by
@@ -131,21 +131,21 @@ theorem glLA_atoms : AllAtoms glLA := by
   | atom a => exact ⟨a, rfl⟩
   | _ => simp at this
 
-theorem glLA_addrS : glLA.filterMap Main.Stmt.addrS = [(.n 339, .n 312)] := by decide +kernel
+theorem glLA_addrS : glLA.filterMap Main.Stmt.addrS = [(.n 554, .n 524)] := by decide +kernel
 
 theorem glLA_allocSz : glLA.filterMap Main.Stmt.allocSz = [] := by decide +kernel
 
 theorem glLA_noLoadIte : glLA.all noLoadIte = true := by decide +kernel
 
-theorem glLA_run : Stmt.atom (.frameAddr (.n 339) (vRun 312 13)) ∈ glLA :=
-  gl_mem_of_eqb 245 (by decide +kernel)
+theorem glLA_run : Stmt.atom (.frameAddr (.n 554) (vRun 524 13)) ∈ glLA :=
+  gl_mem_of_eqb 493 (by decide +kernel)
 
-/-- The loops' loads: the record (`8`), the cursor's words (`15`), the capacity through the
-record's pointer (`14`), the eq factors (`12`) and the challenges' cells (`13`). -/
+/-- The loops' loads: the record (`7`), the cursor's words (`14`), the capacity through the
+record's pointer (`13`), the eq factors (`11`) and the challenges' cells (`12`). -/
 def glLoadB (q : V × ℕ) : Bool :=
-  (decide (q.1 = .n 8) && decide (q.2 < 6)) || (decide (q.1 = .n 15) && decide (q.2 < 32)) ||
-    (decide (q.1 = .n 14) && decide (8 ≤ q.2) && decide (q.2 < 13)) ||
-    (decide (q.1 = .n 12) && decide (q.2 < 8)) || (decide (q.1 = .n 13) && decide (q.2 < 8))
+  (decide (q.1 = .n 7) && decide (q.2 < 6)) || (decide (q.1 = .n 14) && decide (q.2 < 32)) ||
+    (decide (q.1 = .n 13) && decide (8 ≤ q.2) && decide (q.2 < 13)) ||
+    (decide (q.1 = .n 11) && decide (q.2 < 8)) || (decide (q.1 = .n 12) && decide (q.2 < 8))
 
 theorem glLA_loads : (glLA.filterMap Stmt.loadS).all glLoadB = true := by decide +kernel
 
@@ -169,14 +169,14 @@ record `k + 1 + i` at the run of iteration `k + i`, its frame `i` frames on from
 noncomputable def glRecs (fs : FnId → ℕ) (cert : FnId → V → ℕ) (f : FnId) (s : Fs) (st : GkrState)
     (D : GkStepD) (p ec m k a fp : ℕ) : List E :=
   glRecW s st D p ec k a ++ (List.range (m - k)).flatMap fun i ↦
-    glRecW s st D p ec (k + 1 + i) (fp + i * fs f + cert f (.n 312))
+    glRecW s st D p ec (k + 1 + i) (fp + i * fs f + cert f (.n 524))
 
 section
 variable {f : FnId} {s : Fs} {st : GkrState} {D : GkStepD} {p ec m : ℕ}
 
 theorem glRecs_succ {k : ℕ} (hk : k < m) (a fp : ℕ) :
     glRecs fs cert f s st D p ec m k a fp = glRecW s st D p ec k a ++
-      glRecs fs cert f s st D p ec m (k + 1) (fp + cert f (.n 312)) (fp + fs f) := by
+      glRecs fs cert f s st D p ec m (k + 1) (fp + cert f (.n 524)) (fp + fs f) := by
   unfold glRecs
   congr 1
   rw [show m - k = m - (k + 1) + 1 by omega, List.range_succ_eq_map, List.flatMap_cons,
@@ -186,7 +186,7 @@ theorem glRecs_succ {k : ℕ} (hk : k < m) (a fp : ℕ) :
   · congr 1
     funext i
     rw [show k + 1 + Nat.succ i = k + 1 + 1 + i by omega,
-      show fp + Nat.succ i * fs f + cert f (.n 312) = fp + fs f + i * fs f + cert f (.n 312) by
+      show fp + Nat.succ i * fs f + cert f (.n 524) = fp + fs f + i * fs f + cert f (.n 524) by
         rw [Nat.succ_mul]; ring]
 
 theorem glRecs_length : ∀ (d k : ℕ), m - k = d → ∀ a fp,
@@ -220,20 +220,20 @@ relation has its atoms holding, its guard and next argument, its run's address, 
 its words or its run. -/
 theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.length)
     (h4 : ∀ c ∈ D.cs, c.length = 4) (hlen : 2 * p + 8 * m ≤ st.point.length) (hE ec rowE : ℕ)
-    {nrow : List E} (hnrow : ∃ rest, nrow = (D.st' s st 2).point ++ rest) (tabs : E) :
+    {nrow : List E} (hnrow : ∃ rest, nrow = (D.st' s st 2).point ++ rest) :
     ∀ k < m, ∀ a fp rd, MemL rd (glLoopLin fs cert (glLoopName p o) s st D p m hE ec rowE nrow k a fp) →
-      ReadsAt rd (ptr (fp + cert (glLoopName p o) (.n 312))) (cellsList (glSt s st D p (k + 1))) →
+      ReadsAt rd (ptr (fp + cert (glLoopName p o) (.n 524))) (cellsList (glSt s st D p (k + 1))) →
       ∃ σ : Val, loopParams.map σ = [gen ^ k, gen ^ m, ptr hE, ptr (rowE + 2 * p),
-          ptr (rowE + 42 + 2 * p), tabs] ∧
-        (∀ x, Stmt.atom x ∈ glLA → x.Holds rd σ) ∧ σ (.n 344) = gen ^ k * gen + gen ^ m ∧
-        σ (.n 346) = gen ^ k * gen ∧ σ (.n 339) = ptr (fp + cert (glLoopName p o) (.n 312)) ∧
+          ptr (rowE + 42 + 2 * p)] ∧
+        (∀ x, Stmt.atom x ∈ glLA → x.Holds rd σ) ∧ σ (.n 559) = gen ^ k * gen + gen ^ m ∧
+        σ (.n 561) = gen ^ k * gen ∧ σ (.n 554) = ptr (fp + cert (glLoopName p o) (.n 524)) ∧
         ∀ q ∈ glLA.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
           (RegionL (glLoopLin fs cert (glLoopName p o) s st D p m hE ec rowE nrow k a fp) i ∨
-            RegionL [(fp + cert (glLoopName p o) (.n 312), cellsList (glSt s st D p (k + 1)))] i) := by
+            RegionL [(fp + cert (glLoopName p o) (.n 524), cellsList (glSt s st D p (k + 1)))] i) := by
   intro k hk a fp rd hL hrun
   set f := glLoopName p o with hf
   set Lin := glLoopLin fs cert f s st D p m hE ec rowE nrow k a fp with hLin
-  set t' := fp + cert f (.n 312) with ht'
+  set t' := fp + cert f (.n 524) with ht'
   obtain ⟨rest, rfl⟩ := hnrow
   -- the words
   have mA : (a, cellsList (glSt s st D p k)) ∈ Lin := .head _
@@ -252,7 +252,7 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
   -- records `k` and `k + 1`
   have erec : glRecs fs cert f s st D p ec m k a fp = glRecW s st D p ec k a ++
       (glRecW s st D p ec (k + 1) t' ++ (List.range (m - (k + 1))).flatMap fun i ↦
-        glRecW s st D p ec (k + 1 + 1 + i) (fp + fs f + i * fs f + cert f (.n 312))) := by
+        glRecW s st D p ec (k + 1 + 1 + i) (fp + fs f + i * fs f + cert f (.n 524))) := by
     rw [glRecs_succ hk]
     rfl
   have hrec' := hrec
@@ -299,49 +299,49 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
       rw [hsg, show 2 * p + 8 * k + 8 = 2 * p + 8 * (k + 1) by ring]
       exact R5
   -- the valuation
-  have hV := glIter_complete (C := fun _ _ _ ↦ True) (nm := f) (tabs := tabs) (gen_pow_isInK m) hI fun _ ↦ trivial
-  obtain ⟨σ, hpar, hH⟩ := (glLoop_sem p o hp ho _ rd _ _ _ _ _ _).mpr hV
+  have hV := glIter_complete (C := fun _ _ _ ↦ True) (nm := f) (gen_pow_isInK m) hI fun _ ↦ trivial
+  obtain ⟨σ, hpar, hH⟩ := (glLoop_sem p o hp ho _ rd _ _ _ _ _).mpr hV
   rw [glLoop_body hp ho, loopBody, holdsList_append] at hH
   have hA : ∀ x, Stmt.atom x ∈ glLA → x.Holds rd σ := ((holdsList_atoms glLA_atoms _ _).1 hH).1
   rw [glLoop_params hp ho] at hpar
   have hpar' := hpar
   simp only [loopParams, List.map_cons, List.map_nil, List.cons.injEq] at hpar'
-  obtain ⟨p0, p1, p2, p3, p4, -, -⟩ := hpar'
-  have m6 : σ (.n 6) = σ (.n 0) * σ (.n 0) := hA (.mul (.n 6) (.n 0) (.n 0)) (gl_mem_of_eqb 0 (by decide +kernel))
-  have m7 : σ (.n 7) = σ (.n 6) * σ (.n 0) := hA (.mul (.n 7) (.n 6) (.n 0)) (gl_mem_of_eqb 1 (by decide +kernel))
-  have m8 : σ (.n 8) = σ (.n 2) * σ (.n 7) := hA (.mul (.n 8) (.n 2) (.n 7)) (gl_mem_of_eqb 2 (by decide +kernel))
-  have m9 : σ (.n 9) = σ (.n 0) * σ (.n 0) := hA (.mul (.n 9) (.n 0) (.n 0)) (gl_mem_of_eqb 3 (by decide +kernel))
-  have m10 : σ (.n 10) = σ (.n 9) * σ (.n 9) := hA (.mul (.n 10) (.n 9) (.n 9)) (gl_mem_of_eqb 4 (by decide +kernel))
-  have m11 : σ (.n 11) = σ (.n 10) * σ (.n 10) := hA (.mul (.n 11) (.n 10) (.n 10)) (gl_mem_of_eqb 5 (by decide +kernel))
-  have m12 : σ (.n 12) = σ (.n 3) * σ (.n 11) := hA (.mul (.n 12) (.n 3) (.n 11)) (gl_mem_of_eqb 6 (by decide +kernel))
-  have m13 : σ (.n 13) = σ (.n 4) * σ (.n 11) := hA (.mul (.n 13) (.n 4) (.n 11)) (gl_mem_of_eqb 7 (by decide +kernel))
-  have l14 : LoadHolds rd (σ (.n 8)) 0 (σ (.n 14)) := hA (.load (.n 14) (.n 8) 0) (gl_mem_of_eqb 8 (by decide +kernel))
-  have l15 : LoadHolds rd (σ (.n 8)) 1 (σ (.n 15)) := hA (.load (.n 15) (.n 8) 1) (gl_mem_of_eqb 9 (by decide +kernel))
-  have l339 : LoadHolds rd (σ (.n 8)) 3 (σ (.n 339)) := hA (.load (.n 339) (.n 8) 3) (gl_mem_of_eqb 246 (by decide +kernel))
-  have c342 : σ (.n 342) = word 2 0 := hA (.const (.n 342) (word 2 0)) (gl_mem_of_eqb 251 (by decide +kernel))
-  have m343 : σ (.n 343) = σ (.n 0) * σ (.n 342) := hA (.mul (.n 343) (.n 0) (.n 342)) (gl_mem_of_eqb 252 (by decide +kernel))
-  have a344 : σ (.n 344) = σ (.n 343) + σ (.n 1) := hA (.add (.n 344) (.n 343) (.n 1)) (gl_mem_of_eqb 253 (by decide +kernel))
-  have c345 : σ (.n 345) = word 2 0 := hA (.const (.n 345) (word 2 0)) (gl_mem_of_eqb 254 (by decide +kernel))
-  have m346 : σ (.n 346) = σ (.n 0) * σ (.n 345) := hA (.mul (.n 346) (.n 0) (.n 345)) (gl_mem_of_eqb 255 (by decide +kernel))
+  obtain ⟨p0, p1, p2, p3, p4, -⟩ := hpar'
+  have m5 : σ (.n 5) = σ (.n 0) * σ (.n 0) := hA (.mul (.n 5) (.n 0) (.n 0)) (gl_mem_of_eqb 0 (by decide +kernel))
+  have m6 : σ (.n 6) = σ (.n 5) * σ (.n 0) := hA (.mul (.n 6) (.n 5) (.n 0)) (gl_mem_of_eqb 1 (by decide +kernel))
+  have m7 : σ (.n 7) = σ (.n 2) * σ (.n 6) := hA (.mul (.n 7) (.n 2) (.n 6)) (gl_mem_of_eqb 2 (by decide +kernel))
+  have m8 : σ (.n 8) = σ (.n 0) * σ (.n 0) := hA (.mul (.n 8) (.n 0) (.n 0)) (gl_mem_of_eqb 3 (by decide +kernel))
+  have m9 : σ (.n 9) = σ (.n 8) * σ (.n 8) := hA (.mul (.n 9) (.n 8) (.n 8)) (gl_mem_of_eqb 4 (by decide +kernel))
+  have m10 : σ (.n 10) = σ (.n 9) * σ (.n 9) := hA (.mul (.n 10) (.n 9) (.n 9)) (gl_mem_of_eqb 5 (by decide +kernel))
+  have m11 : σ (.n 11) = σ (.n 3) * σ (.n 10) := hA (.mul (.n 11) (.n 3) (.n 10)) (gl_mem_of_eqb 6 (by decide +kernel))
+  have m12 : σ (.n 12) = σ (.n 4) * σ (.n 10) := hA (.mul (.n 12) (.n 4) (.n 10)) (gl_mem_of_eqb 7 (by decide +kernel))
+  have l13 : LoadHolds rd (σ (.n 7)) 0 (σ (.n 13)) := hA (.load (.n 13) (.n 7) 0) (gl_mem_of_eqb 8 (by decide +kernel))
+  have l14 : LoadHolds rd (σ (.n 7)) 1 (σ (.n 14)) := hA (.load (.n 14) (.n 7) 1) (gl_mem_of_eqb 9 (by decide +kernel))
+  have l554 : LoadHolds rd (σ (.n 7)) 3 (σ (.n 554)) := hA (.load (.n 554) (.n 7) 3) (gl_mem_of_eqb 494 (by decide +kernel))
+  have c557 : σ (.n 557) = word 2 0 := hA (.const (.n 557) (word 2 0)) (gl_mem_of_eqb 499 (by decide +kernel))
+  have m558 : σ (.n 558) = σ (.n 0) * σ (.n 557) := hA (.mul (.n 558) (.n 0) (.n 557)) (gl_mem_of_eqb 500 (by decide +kernel))
+  have a559 : σ (.n 559) = σ (.n 558) + σ (.n 1) := hA (.add (.n 559) (.n 558) (.n 1)) (gl_mem_of_eqb 501 (by decide +kernel))
+  have c560 : σ (.n 560) = word 2 0 := hA (.const (.n 560) (word 2 0)) (gl_mem_of_eqb 502 (by decide +kernel))
+  have m561 : σ (.n 561) = σ (.n 0) * σ (.n 560) := hA (.mul (.n 561) (.n 0) (.n 560)) (gl_mem_of_eqb 503 (by decide +kernel))
   -- the pointers
-  have P8 : σ (.n 8) = ptr (hE + 3 * k) := by
-    rw [m8, m7, m6, p2, p0, ptr_add]; ring
-  have P11 : σ (.n 11) = gen ^ (8 * k) := by rw [m11, m10, m9, p0]; ring
-  have P12 : σ (.n 12) = ptr (rowE + 2 * p + 8 * k) := by rw [m12, P11, p3, ptr_add (rowE + 2 * p)]
-  have P13 : σ (.n 13) = ptr (rowE + 42 + 2 * p + 8 * k) := by
-    rw [m13, P11, p4, ptr_add (rowE + 42 + 2 * p)]
-  have P14 : σ (.n 14) = ptr a := by
-    rw [P8] at l14
-    exact loadHolds_unique l14 (by rw [ptr_add]; exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr R0)
-  have P15 : σ (.n 15) = ptr (ec + 4 * (2 * p + 8 * k)) := by
-    rw [P8] at l15
+  have P7 : σ (.n 7) = ptr (hE + 3 * k) := by
+    rw [m7, m6, m5, p2, p0, ptr_add]; ring
+  have P10 : σ (.n 10) = gen ^ (8 * k) := by rw [m10, m9, m8, p0]; ring
+  have P11 : σ (.n 11) = ptr (rowE + 2 * p + 8 * k) := by rw [m11, P10, p3, ptr_add (rowE + 2 * p)]
+  have P12 : σ (.n 12) = ptr (rowE + 42 + 2 * p + 8 * k) := by
+    rw [m12, P10, p4, ptr_add (rowE + 42 + 2 * p)]
+  have P13 : σ (.n 13) = ptr a := by
+    rw [P7] at l13
+    exact loadHolds_unique l13 (by rw [ptr_add]; exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr R0)
+  have P14 : σ (.n 14) = ptr (ec + 4 * (2 * p + 8 * k)) := by
+    rw [P7] at l14
     rw [ptr_add]
-    exact loadHolds_unique l15 (by rw [ptr_add]; exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr R1)
-  have P339 : σ (.n 339) = ptr t' := by
-    rw [P8] at l339
-    exact loadHolds_unique l339 (by rw [ptr_add]; exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr R3)
-  refine ⟨σ, hpar, hA, by rw [a344, m343, c342, word_gen, p0, p1], by rw [m346, c345, word_gen, p0],
-    P339, fun q hq ↦ ?_⟩
+    exact loadHolds_unique l14 (by rw [ptr_add]; exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr R1)
+  have P554 : σ (.n 554) = ptr t' := by
+    rw [P7] at l554
+    exact loadHolds_unique l554 (by rw [ptr_add]; exact (loadHolds_mul_gen_pow _ _ _ _ _).mpr R3)
+  refine ⟨σ, hpar, hA, by rw [a559, m558, c557, word_gen, p0, p1], by rw [m561, c560, word_gen, p0],
+    P554, fun q hq ↦ ?_⟩
   -- the loads
   have hb := List.all_eq_true.mp glLA_loads q hq
   have hxl := gl_xs_length (D := D) h4
@@ -350,12 +350,12 @@ theorem glIter_placed (hp : p < 4) (ho : o < 2) (hcl : D.cs.length = st.point.le
     (ec := ec) (m := m) (m - k) k rfl a fp
   simp only [glLoadB, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, or_assoc, and_assoc] at hb
   rcases hb with ⟨e, h⟩ | ⟨e, h⟩ | ⟨e, h1, h⟩ | ⟨e, h⟩ | ⟨e, h⟩ <;> rw [e]
-  · exact ⟨_, by rw [P8, gl_ptr_limb], Or.inl (gl_regionL mR (by omega) (by omega))⟩
-  · exact ⟨_, by rw [P15, gl_ptr_limb], Or.inl (gl_regionL mC (by omega) (by omega))⟩
-  · exact ⟨_, by rw [P14, gl_ptr_limb], Or.inl (gl_regionL mA (by omega)
+  · exact ⟨_, by rw [P7, gl_ptr_limb], Or.inl (gl_regionL mR (by omega) (by omega))⟩
+  · exact ⟨_, by rw [P14, gl_ptr_limb], Or.inl (gl_regionL mC (by omega) (by omega))⟩
+  · exact ⟨_, by rw [P13, gl_ptr_limb], Or.inl (gl_regionL mA (by omega)
       (by rw [show (cellsList (glSt s st D p k)).length = 13 from rfl]; omega))⟩
-  · exact ⟨_, by rw [P12, gl_ptr_limb], Or.inl (gl_regionL mP (by omega) (by omega))⟩
-  · exact ⟨_, by rw [P13, gl_ptr_limb], Or.inl (gl_regionL mN (by omega)
+  · exact ⟨_, by rw [P11, gl_ptr_limb], Or.inl (gl_regionL mP (by omega) (by omega))⟩
+  · exact ⟨_, by rw [P12, gl_ptr_limb], Or.inl (gl_regionL mN (by omega)
       (by rw [List.length_append, hnl]; omega))⟩
 
 /-! ## The loop -/
@@ -366,23 +366,23 @@ and the phantom frame of its tail. -/
 theorem glLoop_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (hp : p < 4) (ho : o < 2)
     (hcl : D.cs.length = st.point.length) (h4 : ∀ c ∈ D.cs, c.length = 4) (hm1 : 0 < m)
     (hm : m < 2 ^ 64 - 1) (hlen : 2 * p + 8 * m ≤ st.point.length) (hE ec rowE : ℕ) {nrow : List E}
-    (hnrow : ∃ rest, nrow = (D.st' s st 2).point ++ rest) (tabs : E) (a : ℕ) :
+    (hnrow : ∃ rest, nrow = (D.st' s st 2).point ++ rest) (a : ℕ) :
     CompleteAtDem fs cert κ (glLoopName p o)
       (glLoopLin fs cert (glLoopName p o) s st D p m hE ec rowE nrow 0 a)
-      [1, gen ^ m, ptr hE, ptr (rowE + 2 * p), ptr (rowE + 42 + 2 * p), tabs]
-      (fun fp rets Lout Ldem ↦ (rets = [] ∧ Lout = loopOut fs cert (glLoopName p o) 312 (glSt s st D p) m 0 fp) ∧
+      [1, gen ^ m, ptr hE, ptr (rowE + 2 * p), ptr (rowE + 42 + 2 * p)]
+      (fun fp rets Lout Ldem ↦ (rets = [] ∧ Lout = loopOut fs cert (glLoopName p o) 524 (glSt s st D p) m 0 fp) ∧
         Ldem = [])
       (fun _ _ ↦ True) (m * fs (glLoopName p o) + fs (tailKey (glLoopName p o))) := by
-  have hrun : cert (glLoopName p o) (.n 312) + 13 ≤ fs (glLoopName p o) := by
+  have hrun : cert (glLoopName p o) (.n 524) + 13 ≤ fs (glLoopName p o) := by
     have := hfit _ _ (glLoop_find p o hp ho) _ _ _ (by
       rw [glLoop_body hp ho, loopBody]
       exact gl_mem_blockAtoms (List.mem_append_left _ glLA_run))
     simpa using this
   have h := loopRuns_completeAtLR (glLoop_find p o hp ho) (glLoop_loopB p hp o ho) κ
     (glLoop_body hp ho) (glLoop_params hp ho) glLA_atoms glLA_run glLA_addrS glLA_allocSz glLA_noLoadIte
-    hrun hm (ptr hE) (ptr (rowE + 2 * p)) (ptr (rowE + 42 + 2 * p)) tabs (glSt s st D p)
+    hrun hm (ptr hE) (ptr (rowE + 2 * p)) (ptr (rowE + 42 + 2 * p)) (glSt s st D p)
     (glLoopLin fs cert (glLoopName p o) s st D p m hE ec rowE nrow)
-    (glIter_placed hp ho hcl h4 hlen hE ec rowE hnrow tabs) ?_ ?_ 0 (by omega) a
+    (glIter_placed hp ho hcl h4 hlen hE ec rowE hnrow) ?_ ?_ 0 (by omega) a
   · have h' := completeAt_ofLRDem (B := m * fs (glLoopName p o) + fs (tailKey (glLoopName p o))) h
       (fun x hx ↦ by simpa using hx)
     simpa using h'
@@ -405,7 +405,7 @@ theorem glLoop_completeAtDem (hfit : Lift.RunsFit fs cert) (κ : ℕ) (hp : p < 
     obtain ⟨q, hq, h1, h2⟩ := hi
     simp only [glLoopLin, List.mem_cons, List.not_mem_nil, or_false] at hq
     have hl := glRecs_length (fs := fs) (cert := cert) (f := glLoopName p o) (s := s) (st := st) (D := D)
-      (p := p) (ec := ec) (m := m) (m - (k + 1)) (k + 1) rfl (fp + cert (glLoopName p o) (.n 312))
+      (p := p) (ec := ec) (m := m) (m - (k + 1)) (k + 1) rfl (fp + cert (glLoopName p o) (.n 524))
       (fp + fs (glLoopName p o))
     have hl0 := glRecs_length (fs := fs) (cert := cert) (f := glLoopName p o) (s := s) (st := st) (D := D)
       (p := p) (ec := ec) (m := m) (m - k) k rfl a fp
