@@ -1,3 +1,4 @@
+use pcs::stack_open::StackClaim;
 use pcs::whir::ProverData;
 use primitives::field::F192;
 use primitives::hash::STATE_LANES;
@@ -123,11 +124,13 @@ fn batch_transcript(shape: Shape) -> ProverState {
     ProverState::new(iv, statement)
 }
 
-/// Commit to `stack`, the committed block's held words, and send the root: what precedes the output claim.
-fn commit_stack(ps: &mut ProverState, shape: Shape, stack: &[primitives::field::F64]) -> ProverData {
+/// Commit to `stack`, the committed block's held words, send the root and take its OOD sample ([`pcs::ood`]): what
+/// precedes the output claim.
+fn commit_stack(ps: &mut ProverState, shape: Shape, stack: &[primitives::field::F64]) -> (ProverData, StackClaim) {
     let (commitment, prover_data) = pcs::whir::commit(stack, shape.stack_log(), MIN_LOG_INV_RATE);
     ps.add_root(&commitment.root);
-    prover_data
+    let ood = pcs::ood::ood_sample(ps, stack, shape.stack_log());
+    (prover_data, ood)
 }
 
 /// The true claim on the batch of `inputs` at the instance and the lanes' weights drawn after the root: they pin
@@ -137,8 +140,8 @@ fn batch_output(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]
     OutputClaim::of_inputs(shape, inputs, instance, &ps.sample_vec(LANE_BITS))
 }
 
-/// Discharge the reduction's opening against the commitment to `stack`, the committed block's held words: its claims
-/// sit at offset 0.
+/// Discharge the reduction's opening and the OOD sample's claim, after it, against the commitment to `stack`, the
+/// committed block's held words: its claims sit at offset 0.
 fn open_commitment(
     ps: &mut ProverState,
     shape: Shape,
@@ -146,9 +149,10 @@ fn open_commitment(
     prover_data: ProverData,
     config: &WhirConfig,
     opening: Opening,
+    ood: StackClaim,
 ) {
     let ring = opening.into_pcs_claims(0);
-    pcs::stack_open::open_batch_mixed_whir_stacked(ps, shape.stack_log(), stack, prover_data, config, &[], &ring);
+    pcs::stack_open::open_batch_mixed_whir_stacked(ps, shape.stack_log(), stack, prover_data, config, &[ood], &ring);
 }
 
 fn verify(shape: Shape, proof: &[u8]) -> Result<(), VerifierError> {
@@ -168,7 +172,7 @@ fn prove(
     let config = verifier::derive_config(shape.stack_log(), MIN_LOG_INV_RATE).expect("WHIR configuration");
     let mut ps = batch_transcript(shape);
     let held = &committed[..shape.committed_len()];
-    let prover_data = commit_stack(&mut ps, shape, held);
+    let (prover_data, ood) = commit_stack(&mut ps, shape, held);
     let mut output = batch_output(&mut ps, shape, inputs);
     output.value += lane_error;
     ps.add_scalar(output.value);
@@ -179,18 +183,18 @@ fn prove(
         let slices = pcs::ring_switch::fold_1b_rows(committed, &eq_table(&opening.point));
         assert!(opening.slices == slices, "slices");
     }
-    open_commitment(&mut ps, shape, held.to_vec(), prover_data, &config, opening);
+    open_commitment(&mut ps, shape, held.to_vec(), prover_data, &config, opening, ood);
     ps.into_proof()
 }
 
-/// The scalars the reduction sends after the root, and the Keccak check that rejects a change to scalar `at`, if one
-/// does: the output's value and the committed outputs' value, both of which the first layer's product check meets,
-/// then the layers, then the opening.
+/// The scalars the proof sends after the root, and the Keccak check that rejects a change to scalar `at`, if one does:
+/// the OOD sample's value, then the output's value and the committed outputs' value, both of which the first layer's
+/// product check meets, then the layers, then the opening.
 fn keccak_checks(shape: Shape) -> (usize, impl Fn(usize) -> Option<VerifierError>) {
     // A sumcheck round sends one scalar less than its coefficients: two for the rounds of degree 2 and of degree 3
     // with an eq factor, three for the bit positions', of degree 3 with none.
     let layer = PRODUCT_BITS + 2 * shape.y_vars() + 3 * LOCAL_BITS + 3;
-    let (value, first) = (0, 1);
+    let (value, first) = (1, 2);
     let layers = first + 1;
     let outputs = layers + shape.depth() * layer;
     let slices = outputs + 2 * (shape.n_log() + shape.slot_log());
@@ -264,11 +268,11 @@ fn spare_slots_must_be_the_committed_ones() {
     let config = verifier::derive_config(shape.stack_log(), MIN_LOG_INV_RATE).expect("WHIR configuration");
     let mut ps = batch_transcript(shape);
     committed.truncate(shape.committed_len());
-    let prover_data = commit_stack(&mut ps, shape, &committed);
+    let (prover_data, ood) = commit_stack(&mut ps, shape, &committed);
     let output = batch_output(&mut ps, shape, &inputs);
     ps.add_scalar(output.value);
     let opening = witness.prove(&mut ps, &folded, &output);
-    open_commitment(&mut ps, shape, committed, prover_data, &config, opening);
+    open_commitment(&mut ps, shape, committed, prover_data, &config, opening, ood);
     verify(shape, &ps.into_proof()).expect_err("a spare slot that was not committed is rejected");
 }
 

@@ -60,13 +60,13 @@ fn prove(shape: Shape, inputs: &[[u64; STATE_LANES]], committed: &[F64], lane_er
     ps.into_proof()
 }
 
-/// The scalars the reduction sends, and the Keccak check that rejects a change to scalar `at`, if one meets it first.
-/// After the root come the output's value and the committed outputs' value, both of which the first layer's product
-/// check meets, then the layers, then the opening.
+/// The scalars the proof sends after the root, and the Keccak check that rejects a change to scalar `at`, if one meets
+/// it first: the OOD sample's value, then the output's value and the committed outputs' value, both of which the first
+/// layer's product check meets, then the layers, then the opening.
 fn keccak_checks(shape: Shape) -> (usize, impl Fn(usize) -> Option<VerifierError>) {
     // A sumcheck round of degree 2 or 3 sends two scalars; the bit position's, of degree 3 with no eq factor, three.
     let layer = PRODUCT_BITS + 2 * (shape.pack_vars() + shape.seg_log()) + 3 * LOCAL_BITS + 3;
-    let (value, first, layers) = (0, 1, 2);
+    let (value, first, layers) = (1, 2, 3);
     let outputs = layers + shape.depth() * layer;
     let slices = outputs + 2 * (shape.n_log() + shape.slot_log());
     let check = move |at: usize| {
@@ -98,8 +98,8 @@ fn end_to_end(n_instances: usize, depth: usize) {
     }
     let proof = prove(shape, &inputs, &committed, F192::ZERO);
     verify(shape, &proof).expect("an honest proof verifies");
-    // After the 32-byte root, the reduction's scalars come first, 24 bytes each, then the opening's, then its Merkle
-    // data.
+    // After the 32-byte root, the OOD value and the reduction's scalars come first, 24 bytes each, then the opening's,
+    // then its Merkle data.
     let (reduction, keccak_check) = keccak_checks(shape);
     let scalar = |at: usize| 32 + 24 * at;
     let scalars = (0..reduction)

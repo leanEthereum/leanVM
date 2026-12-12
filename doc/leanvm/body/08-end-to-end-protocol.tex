@@ -112,7 +112,8 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 
 \begin{enumerate}
 \item \textbf{Prover.} Stack (\S\ref{sec:stacking}) into $q$, in this order, the three memory limbs, the two finalize (memory / bytecode) counts, the committed Keccak states $\qkeccak$ (\S\ref{sec:tab-keccak}) and every table's committed columns, tables in opcode order, placed largest first with ties in that order, and send its commitment (Annex~\ref{annex:pcs}).
-\item \textbf{Verifier.} Receives the commitment to $q$. It takes no OOD sample: the PCS is only list binding (Annex~\ref{annex:pcs}).
+\item \textbf{Verifier.} Receives the commitment to $q$.
+\item \textbf{Prover \& Verifier.} The commitment's OOD sample, before any other challenge, with no grind (\S\ref{sec:protocol}): the verifier samples $z_0\in\E^{\nv_0}$, one challenge per variable of the stack, and the prover sends the stack's multilinear at $z_0$. Its claim binds the commitment to one polynomial (Theorem~\ref{thm:rbr}) and is the last one the opening batches.
 \end{enumerate}
 
 \paragraph{Bus.}
@@ -151,8 +152,8 @@ A prover may refuse executions within the caps, e.g.\ by bounding its steps; the
 \paragraph{Opening.}
 
 \begin{enumerate}
-\item \textbf{Prover \& Verifier.} Each pooled claim is one evaluation of a column at a point, its value already supplied; via the stacking selectors (\S\ref{sec:stacking}) it becomes a weighted sum $\sum_w W_j(w)\,\widetilde q(w)=c_j$ over the stacked witness. (The ring-switched claim arrives already in this form, its weight supported on the $\qkeccak$ region.)
-\item \textbf{Verifier.} Sends one batching challenge $\lambda\in\E$, drawn right after the ring-switching challenges with no prover message between: the seventeen are one verifier message (\S\ref{sec:pcs-params}). Claim $j$ takes the weight $\lambda^{j-1}$, the ring-switched claim first, then the pooled column claims in the order they joined the pool (the virtual columns' left out): the $J\le512$ weights are distinct powers of the one challenge (Theorem~\ref{thm:rbr}).
+\item \textbf{Prover \& Verifier.} Each pooled claim is one evaluation of a column at a point, its value already supplied; via the stacking selectors (\S\ref{sec:stacking}) it becomes a weighted sum $\sum_w W_j(w)\,\widetilde q(w)=c_j$ over the stacked witness. (The ring-switched claim arrives already in this form, its weight supported on the $\qkeccak$ region, and so does the OOD claim, of weight $\eq(z_0,\cdot)$.)
+\item \textbf{Verifier.} Sends one batching challenge $\lambda\in\E$, drawn right after the ring-switching challenges with no prover message between: the seventeen are one verifier message (\S\ref{sec:pcs-params}). Claim $j$ takes the weight $\lambda^{j-1}$, the ring-switched claim first, then the pooled column claims in the order they joined the pool (the virtual columns' left out), then the OOD claim: the $J\le512$ weights are distinct powers of the one challenge (Theorem~\ref{thm:rbr}).
 \item \textbf{Prover \& Verifier.} Fold the $J$ claims into $W_\lambda=\sum_j\lambda^{j-1} W_j$ and $C_\lambda=\sum_j\lambda^{j-1} c_j$, and run the inner-product PCS opening on $\sum_w W_\lambda(w)\,\widetilde q(w)=C_\lambda$ (Annex~\ref{annex:pcs}), the verifier evaluating $W_\lambda$ itself. This one opening discharges every pooled claim; there is no separate reduction sumcheck.
 \item \textbf{Verifier.} Evaluates $P$ at $(\zeta_{<\kbc},\fc^{\mathrm{bc}})$ and checks that it is $v$ (\S\ref{sec:e2e-bc}). It comes last, being a pass over the bytecode.
 \item \textbf{Verifier.} Accepts if every check above passed: the caps, the one bus root for both sides, the nonzero count root, every sumcheck's rounds and final value, the Keccak reduction's checks, the PCS opening, and the bytecode's value.
