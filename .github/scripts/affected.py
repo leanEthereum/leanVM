@@ -18,10 +18,13 @@ import subprocess
 import sys
 import tomllib
 
-# One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`), every job of
-# `rust.yml` but `Clippy (apple-m1)`, which no pull request runs, and `bench.yml`'s.
-LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm"})
-GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "rust", "bench")
+# One group per gated job: `lean.yml`'s Lean jobs (`sig_asm` is `lean-sig-asm-formalization`, `stack_offsets_x64`
+# is `lean-stack-offsets-x64-formalization`), every job of `rust.yml` but `Clippy (apple-m1)`, which no pull request
+# runs, and `bench.yml`'s.
+LEAN = frozenset({"statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm",
+                  "stack_offsets_x64"})
+GROUPS = ("statement", "common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "sig_asm", "stack_offsets_x64",
+          "rust", "bench")
 ALL = frozenset(GROUPS)
 NONE = frozenset()
 
@@ -35,20 +38,24 @@ PROJECT_GROUP = {
     "lean_vm": "lean_vm",
     "elf": "sig_asm",
     "lean_sig_asm": "sig_asm",
+    "stack_offsets_x64": "stack_offsets_x64",
 }
 
 RUST = frozenset({"rust", "bench"})
 # The jobs that read the Rust workspace: `statement` and `lean_vm` run `guest-export`, which writes `Statement/Data`
 # from it (no other project imports that data), and `lean_vm` checks its transcriptions against the Rust.
 RUST_READERS = RUST | {"statement", "lean_vm"}
-# `lakefile-scan.py` and `statement-scan.py` read every project: the `statement` and `sig_asm` jobs run them.
-SCANS = frozenset({"statement", "sig_asm"})
+# `lakefile-scan.py` reads every project's lakefile, manifest and `lean-toolchain`: the `statement`, `sig_asm` and
+# `stack_offsets_x64` jobs run it. `statement-scan.py` reads every project's statement files and CODEOWNERS: the
+# `statement` and `sig_asm` jobs run it, and the `stack_offsets_x64` job does not.
+SCANS = frozenset({"statement", "sig_asm", "stack_offsets_x64"})
+STATEMENT_SCANS = frozenset({"statement", "sig_asm"})
 
 # First match wins: (path pattern, groups, the name of the pattern's group whose match the map of that name in
 # `dependents` takes to the groups it adds).
 RULES = [
     (r"\.github/scripts/(test_)?affected\.py|\.github/workflows/changes\.yml", ALL, None),
-    (r"\.github/CODEOWNERS", SCANS, None),
+    (r"\.github/CODEOWNERS", STATEMENT_SCANS, None),
     # Run by hand (`AGENTS.md`, "Benchmarking"). No workflow reaches it, so, as for every such file, every group.
     (r"\.github/scripts/ci_report\.py", ALL, None),
     # The groups of the jobs that hold or use it: none for the other workflows, which have their own triggers, and for
@@ -67,7 +74,7 @@ RULES = [
     (r"formal/(?P<project>lean_vm)/scripts/(Cargo\.(toml|lock)|guest-export/.*)", {"statement"}, "project"),
     # A `lakefile.lean` too, which Lake can read instead of a `lakefile.toml`.
     (r"formal/(?P<project>[^/]+)/(lakefile\.(toml|lean)|lake-manifest\.json|lean-toolchain)", SCANS, "project"),
-    (r"formal/(?P<project>[^/]+)/(.+/)?Statement(/.*|\.lean)", SCANS, "project"),
+    (r"formal/(?P<project>[^/]+)/(.+/)?Statement(/.*|\.lean)", STATEMENT_SCANS, "project"),
     (r"formal/(?P<project>[^/]+)/.*", NONE, "project"),
     # `formal/lean_sig_asm/rustc/build.sh` compiles them into the assembly that `lean_sig_asm` proves.
     (r"crates/(keccak256|lean_xmss|lean_sphincs)/src/.*", RUST_READERS | {"sig_asm"}, None),

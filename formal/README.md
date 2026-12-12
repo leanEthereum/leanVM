@@ -6,6 +6,6 @@ Key file: [Theorems.lean](./Statement/Theorems.lean)
 
 ```sh
 cd formal
-./check-all.sh lean      # build and kernel-check every Lean project: no sorry, axioms Lean's three, and elf's and lean_sig_asm's modules replayed through the kernel (needs cargo: it first writes the files derived from the guest, which are not committed; and rustup: lean_sig_asm checks its pinned assembly)
+./check-all.sh lean      # build and kernel-check every Lean project: no sorry, axioms Lean's three, and the machine-code proofs' modules (elf, lean_sig_asm, stack_offsets_x64) replayed through the kernel (needs cargo: it first writes the files derived from the guest, which are not committed; rustup: lean_sig_asm checks its pinned assembly; and GNU binutils for x86-64, `as` among them: stack_offsets_x64 assembles its printed directives)
 ./check-all.sh vectors   # compare with this repository's Rust: verifier and prover (needs cargo)
 ```
