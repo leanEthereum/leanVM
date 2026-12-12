@@ -72,7 +72,6 @@ theorem vtEvA_load {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ vtEv
   rw [List.drop_zero, show 743 + 957 = 1700 from rfl]
   exact flatIte_load hn h
 
-set_option maxRecDepth 20000 in
 theorem vtP_loads_checkB : ((vtPre.drop 743).take 957).all (fun s ↦ match s with
     | .atom (.load _ p off) => vtBufsBIdx.any fun q ↦ decide (p = .n q.1) && decide (off < q.2)
     | _ => true) = true := by simp only [vtPre_drop]; decide +kernel

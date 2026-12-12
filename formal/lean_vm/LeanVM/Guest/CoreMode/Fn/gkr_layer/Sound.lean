@@ -123,11 +123,11 @@ theorem st_gl {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgr
     (ht : I.t = .node (B1.Tables.glLoopName p o) σ bufs kids) :
     ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + (2 + valf% «gkr_layer» "stream") < maxCells ∧
       σ (.n (valf% «gkr_layer» «_loop0» "cur")) = refMem r.img (a + (2 + valf% «gkr_layer» "stream")) * gen ^ q ∧ q + 32 ≤ 8192 := by
-  obtain ⟨a, k, m, q, hhd, ha10, -, -, hkm, -, hld, hroom⟩ := glLQ_all hr I hI p hp o ho σ bufs kids ht
+  obtain ⟨a, k, m, q, hhd, ha8, -, -, hkm, -, hld, hroom⟩ := glLQ_all hr I hI p hp o ho σ bufs kids ht
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
   obtain ⟨fn, hf, -, hb⟩ := gl_fnIs_loops p hp o ho
   obtain rfl : fn' = fn := Option.some.inj (hf'.symm.trans hf)
-  exact ⟨a, q, hhd, ha10, (gll_next hp ho hb hw hh hld).1, room_of hkm hroom⟩
+  exact ⟨a, q, hhd, ha8, (gll_next hp ho hb hw hh hld).1, room_of hkm hroom⟩
 
 end
 

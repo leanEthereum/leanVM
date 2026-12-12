@@ -471,9 +471,9 @@ theorem gl_cursR {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hm : m < 4) {layers ro
       LoadHolds rd layers (6 * (2 * (4 * m + p) + 2 - o + 2) + 1)
         (cur * gen ^ (4 * (2 * (4 * m + p) + 2 - o) + 12)) := by
   rw [glName, glLayer_iff p o hp ho] at h
-  obtain ⟨_, -, cur', hcur', hperm⟩ := h
+  obtain ⟨_, -, hperm⟩ := h
   rw [permFrom_iff (pend := []) (by simp)] at hperm
-  obtain ⟨_, -, _, -, _, -, _, -, pos, hpos, hloop⟩ := hperm
+  obtain ⟨_, -, cur', hcur', _, -, _, -, _, -, pos, hpos, hloop⟩ := hperm
   set j := 4 * m + p with hjdef
   have eL : layers * sqE (sqE (gen ^ j * gen ^ j * gen ^ (2 - o)) * (gen ^ j * gen ^ j * gen ^ (2 - o))) =
       layers * gen ^ (6 * (2 * j + 2 - o)) := by
@@ -517,15 +517,20 @@ theorem gl_cursR {p o m : ℕ} (hp : p < 4) (ho : o < 2) (hm : m < 4) {layers ro
   -- the tail's rounds and children, and the next slot
   rw [show 2 - o = (1 - o) + 1 by omega] at htail
   obtain ⟨_, _, -, -, -, -, -, _, -, -, hpostT⟩ := (gkLoopV_none_iff ..).mp htail
-  obtain ⟨e0, -, e1, -, e2, -, e3, -, hk⟩ := oddPad_imp hpostT
-  rw [permFrom_iff (pend := [(e0, Compile.dsObserve), (e1, Compile.dsObserve), (e2, Compile.dsObserve), (e3, Compile.dsObserve)]) (by simp),
-    startOf_some] at hk
+  have hk := oddPad_imp hpostT
+  unfold GlKidsV at hk
+  rw [packedFour_iff] at hk
+  obtain ⟨e0, -, e1, -, e2, -, e3, -, hk⟩ := hk
+  rw [permFrom_iff (pend := [(e0, Compile.dsObserve), (e1, Compile.dsObserve), (e2, Compile.dsObserve), (e3, Compile.dsObserve)])
+    (by simp), startOf_some] at hk
+  rw [packedFour_iff] at hk
   obtain ⟨e4, -, e5, -, e6, -, e7, -, hk⟩ := hk
-  rw [permFrom_iff (pend := [(e4, Compile.dsObserve), (e5, Compile.dsObserve), (e6, Compile.dsObserve), (e7, Compile.dsObserve)]) (by simp),
-    startOf_some] at hk
+  rw [permFrom_iff (pend := [(e4, Compile.dsObserve), (e5, Compile.dsObserve), (e6, Compile.dsObserve), (e7, Compile.dsObserve)])
+    (by simp), startOf_some] at hk
+  rw [packedFourP_iff] at hk
   obtain ⟨e8, -, e9, -, e10, -, e11, -, -, hk⟩ := hk
-  rw [permFrom_iff (pend := [(e8, Compile.dsObserve), (e9, Compile.dsObserve), (e10, Compile.dsObserve), (e11, Compile.dsObserve)]) (by simp),
-    startOf_some, permFrom_iff (pend := []) (by simp), startOf_some] at hk
+  rw [permFrom_iff (pend := [(e8, Compile.dsObserve), (e9, Compile.dsObserve), (e10, Compile.dsObserve), (e11, Compile.dsObserve)])
+    (by simp), startOf_some, permFrom_iff (pend := []) (by simp), startOf_some] at hk
   obtain ⟨-, -, hret⟩ := hk
   obtain ⟨_, -, -, hc13, -⟩ := retRun_iff.mp hret
   rw [loadHolds_mul_gen_pow, B1.word_two_pow (by omega)] at hc13
@@ -610,9 +615,9 @@ end Calls
 
 /-! ## `verify_bus_gkr`'s dispatch -/
 
-theorem vbgArm_noRet_t : Stmt.noRetList (core% «verify_bus_gkr» s386_t) = true := by decide +kernel
+theorem vbgArm_noRet_t : Stmt.noRetList (core% «verify_bus_gkr» s403_t) = true := by decide +kernel
 
-theorem vbgArm_noRet_e : Stmt.noRetList (core% «verify_bus_gkr» s386_e) = true := by decide +kernel
+theorem vbgArm_noRet_e : Stmt.noRetList (core% «verify_bus_gkr» s403_e) = true := by decide +kernel
 
 /-- **`verify_bus_gkr`'s tables and root slot**: at `g_bus_mu = g^d`, `d < 33`, `odd_g = g^(d % 2)`,
 `n_four = g^((d - 1) / 8)`, `rem_g = g^(((d - 1) / 2) % 4)`, `start_g = g^(2 - d % 2)`, and the root
@@ -690,8 +695,8 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
   have e174 : σ (.n (val% «verify_bus_gkr» "nxt")) = σ (.n (val% «verify_bus_gkr» "layers")) * gen ^ (6 * (2 - d % 2)) := by
     rw [m174, m172, m171, m170, e169, ← pow_add, ← pow_add, ← pow_add]
     ring_nf
-  have hi := tb_holds_slice hnr h ((pos% «verify_bus_gkr» "s27#1") + 1) [.ite (.n (val% «verify_bus_gkr» "s27#1")) (core% «verify_bus_gkr» s386_t)
-    (core% «verify_bus_gkr» s386_e)] (by decide +kernel)
+  have hi := tb_holds_slice hnr h ((pos% «verify_bus_gkr» "s27#1") + 1) [.ite (.n (val% «verify_bus_gkr» "s27#1")) (core% «verify_bus_gkr» s403_t)
+    (core% «verify_bus_gkr» s403_e)] (by decide +kernel)
   simp only [Stmt.HoldsList] at hi
   rw [tb_holds_ite_noRet _ _ _ vbgArm_noRet_t vbgArm_noRet_e] at hi
   obtain ⟨⟨-, hfour, htwo⟩, -⟩ := hi
@@ -702,9 +707,9 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
     have hf := hfour h0
     have b := fun n a heq => tb_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) vbgArm_noRet_t
       hf n a heq
-    have c261 := b 73 (.const (.n (val% «verify_bus_gkr» "s27.e.s9#0")) (word 16384 0)) (by decide +kernel)
-    have m262 := b 74 (.mul (.n (val% «verify_bus_gkr» "s27.e.s9#1")) (.n (val% «verify_bus_gkr» "cursor@1")) (.n (val% «verify_bus_gkr» "s27.e.s9#0"))) (by decide +kernel)
-    have l262 := b 75 (.load (.n (val% «verify_bus_gkr» "s27.e.s9#1")) (.n (val% «verify_bus_gkr» "nxt")) 1) (by decide +kernel)
+    have c261 := b 163 (.const (.n (val% «verify_bus_gkr» "s27.e.s9#0")) (word 16384 0)) (by decide +kernel)
+    have m262 := b 164 (.mul (.n (val% «verify_bus_gkr» "s27.e.s9#1")) (.n (val% «verify_bus_gkr» "cursor@1")) (.n (val% «verify_bus_gkr» "s27.e.s9#0"))) (by decide +kernel)
+    have l262 := b 165 (.load (.n (val% «verify_bus_gkr» "s27.e.s9#1")) (.n (val% «verify_bus_gkr» "nxt")) 1) (by decide +kernel)
     simp only [Atom.Holds] at c261 m262 l262
     rw [show (16384 : ℕ) = 2 ^ 14 by norm_num, LeanVM.Guest.B1.word_two_pow (by norm_num)] at c261
     rw [m262, c261] at l262
@@ -718,9 +723,9 @@ theorem vbg_ls {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader} 
     have hf := htwo hne
     have b := fun n a heq => tb_holds_atom (C := C) (rd := rd) (σ := σ) (kret := kret) vbgArm_noRet_e
       hf n a heq
-    have c353 := b 42 (.const (.n (val% «verify_bus_gkr» "s27.t.s7#0")) (word 256 0)) (by decide +kernel)
-    have m354 := b 43 (.mul (.n (val% «verify_bus_gkr» "s27.t.s7#1")) (.n (val% «verify_bus_gkr» "cursor@1")) (.n (val% «verify_bus_gkr» "s27.t.s7#0"))) (by decide +kernel)
-    have l354 := b 44 (.load (.n (val% «verify_bus_gkr» "s27.t.s7#1")) (.n (val% «verify_bus_gkr» "nxt")) 1) (by decide +kernel)
+    have c353 := b 87 (.const (.n (val% «verify_bus_gkr» "s27.t.s7#0")) (word 256 0)) (by decide +kernel)
+    have m354 := b 88 (.mul (.n (val% «verify_bus_gkr» "s27.t.s7#1")) (.n (val% «verify_bus_gkr» "cursor@1")) (.n (val% «verify_bus_gkr» "s27.t.s7#0"))) (by decide +kernel)
+    have l354 := b 89 (.load (.n (val% «verify_bus_gkr» "s27.t.s7#1")) (.n (val% «verify_bus_gkr» "nxt")) 1) (by decide +kernel)
     simp only [Atom.Holds] at c353 m354 l354
     rw [show (256 : ℕ) = 2 ^ 8 by norm_num, LeanVM.Guest.B1.word_two_pow (by norm_num)] at c353
     rw [m354, c353] at l354
