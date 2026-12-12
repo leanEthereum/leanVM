@@ -19,7 +19,7 @@ import Mathlib.Tactic.Ring
 /-!
 # Loops keeping a state run an iteration
 
-A six-parameter loop (`[g^k, g^m, a₂, a₃, a₄, a₅]`, iteration `k` of `m` continuing while
+A five-parameter loop (`[g^k, g^m, a₂, a₃, a₄]`, iteration `k` of `m` continuing while
 `g^(k+1) ≠ g^m`) whose body is atoms, one `frameAddr` of a 13-cell run `r`, then its self-call. Its
 iteration `k`'s frame at `fp`, the run sits at `fp + cert f r`, holding `St (k + 1)`.
 
@@ -102,7 +102,7 @@ theorem gen_succ_add_ne {k m : ℕ} (hk : k + 1 < m) (hm : m < 2 ^ 64 - 1) :
 
 /-- The six-parameter loop body: atoms, then the self-call on `[c_x, 1, …, 5]` guarded by `c₀`. -/
 def loopBody (pre : List Stmt) (c0 cx : ℕ) (f : FnId) : List Stmt :=
-  pre ++ [.callIf (.n c0) f [.n cx, .n 1, .n 2, .n 3, .n 4, .n 5], .ret []]
+  pre ++ [.callIf (.n c0) f [.n cx, .n 1, .n 2, .n 3, .n 4], .ret []]
 
 /-- **The iterations of a loop keeping one state run each, from `k` on**: iteration `k`'s
 words `Lin k a fp` (the run it starts from at `a`), its run at `fp + cert f r` holding
@@ -113,11 +113,11 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
     (hrun : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ pre)
     (hfa : pre.filterMap Main.Stmt.addrS = [(.n p, .n r)])
     (hal : pre.filterMap Main.Stmt.allocSz = []) (hnl : pre.all noLoadIte = true)
-    (hfit : cert f (.n r) + 13 ≤ fs f) {m : ℕ} (hm : m < 2 ^ 64 - 1) (a2 a3 a4 a5 : E)
+    (hfit : cert f (.n r) + 13 ≤ fs f) {m : ℕ} (hm : m < 2 ^ 64 - 1) (a2 a3 a4 : E)
     (St : ℕ → KeccakState) (Lin : ℕ → ℕ → ℕ → Main.Layout)
     (hit : ∀ k < m, ∀ a fp rd, MemL rd (Lin k a fp) →
       ReadsAt rd (ptr (fp + cert f (.n r))) (cellsList (St (k + 1))) →
-      ∃ σ : Val, loopParams.map σ = [gen ^ k, gen ^ m, a2, a3, a4, a5] ∧
+      ∃ σ : Val, loopParams.map σ = [gen ^ k, gen ^ m, a2, a3, a4] ∧
         (∀ x, Stmt.atom x ∈ pre → x.Holds rd σ) ∧ σ (.n c0) = gen ^ k * gen + gen ^ m ∧
         σ (.n cx) = gen ^ k * gen ∧ σ (.n p) = ptr (fp + cert f (.n r)) ∧
         ∀ q ∈ pre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
@@ -127,7 +127,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
       MemL rd (Lin (k + 1) (fp + cert f (.n r)) (fp + fs f)))
     (hreg : ∀ k, k + 1 < m → ∀ a fp i, RegionL (Lin (k + 1) (fp + cert f (.n r)) (fp + fs f)) i →
       RegionL (Lin k a fp) i ∨ RegionL [(fp + cert f (.n r), cellsList (St (k + 1)))] i) :
-    ∀ k < m, ∀ a, CompleteAtLRDem fs cert κ f (Lin k a) [gen ^ k, gen ^ m, a2, a3, a4, a5]
+    ∀ k < m, ∀ a, CompleteAtLRDem fs cert κ f (Lin k a) [gen ^ k, gen ^ m, a2, a3, a4]
       (fun fp rets Lout Ldem ↦ (rets = [] ∧ Lout = loopOut fs cert f r St m k fp) ∧ Ldem = [])
       (fun _ _ ↦ True) ((m - k) * fs f + fs (tailKey f))
       (· ≤ (m - k) * fs f + fs (tailKey f)) := by
@@ -143,15 +143,15 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
   have hlen : ∀ fp, (fp + cert f (.n r)) + (cellsList (St 0)).length ≤ fp + fs f := fun fp ↦ by
     rw [cellsList_length]; omega
   suffices step : ∀ k < m, (k + 1 < m → ∀ a', CompleteAtLRDem fs cert κ f (Lin (k + 1) a')
-      [gen ^ (k + 1), gen ^ m, a2, a3, a4, a5]
+      [gen ^ (k + 1), gen ^ m, a2, a3, a4]
       (fun fp rets Lout Ldem ↦ (rets = [] ∧ Lout = loopOut fs cert f r St m (k + 1) fp) ∧ Ldem = [])
       (fun _ _ ↦ True) ((m - (k + 1)) * fs f + fs (tailKey f))
       (· ≤ (m - (k + 1)) * fs f + fs (tailKey f))) → ∀ a, CompleteAtLRDem fs cert κ f (Lin k a)
-      [gen ^ k, gen ^ m, a2, a3, a4, a5]
+      [gen ^ k, gen ^ m, a2, a3, a4]
       (fun fp rets Lout Ldem ↦ (rets = [] ∧ Lout = loopOut fs cert f r St m k fp) ∧ Ldem = [])
       (fun _ _ ↦ True) ((m - k) * fs f + fs (tailKey f)) (· ≤ (m - k) * fs f + fs (tailKey f)) by
     have key : ∀ d k, k + 1 + d = m → ∀ a, CompleteAtLRDem fs cert κ f (Lin k a)
-        [gen ^ k, gen ^ m, a2, a3, a4, a5]
+        [gen ^ k, gen ^ m, a2, a3, a4]
         (fun fp rets Lout Ldem ↦ (rets = [] ∧ Lout = loopOut fs cert f r St m k fp) ∧ Ldem = [])
         (fun _ _ ↦ True) ((m - k) * fs f + fs (tailKey f)) (· ≤ (m - k) * fs f + fs (tailKey f)) := by
       intro d
@@ -171,7 +171,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
       rw [show m - k = 1 by omega, Nat.one_mul]
   rw [hB]
   refine CompleteAtLRDem.mono_T (loop_stepDem (fs := fs) (cert := cert) hf hl κ (Lin k a)
-    [gen ^ k, gen ^ m, a2, a3, a4, a5] hb hst hnl
+    [gen ^ k, gen ^ m, a2, a3, a4] hb hst hnl
     (fun fp _ ↦ [(fp + cert f (.n r), cellsList (St (k + 1)))]) (fun _ _ ↦ [])
     (fun fp _ q hq ↦ by
       simp only [List.append_nil, List.mem_singleton] at hq
@@ -179,7 +179,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
       exact ⟨by simp, by rw [cellsList_length]; omega⟩)
     (fun _ _ ↦ by simp [DisjL])
     (fun _ ↦ []) [] 0 (fun _ _ ↦ True) (fun _ ↦ trivial) (fun _ ↦ le_rfl) tk
-    (fun _ _ _ _ ↦ [gen ^ (k + 1), gen ^ m, a2, a3, a4, a5])
+    (fun _ _ _ _ ↦ [gen ^ (k + 1), gen ^ m, a2, a3, a4])
     (fun fp _ _ _ ↦ Lin (k + 1) (fp + cert f (.n r)))
     (fun fp rets Lout Ldem ↦ (rets = [] ∧ Lout = loopOut fs cert f r St m (k + 1) fp) ∧ Ldem = [])
     (fun _ _ _ _ h ↦ h.1.1) ((m - (k + 1)) * fs f + fs (tailKey f))
@@ -216,7 +216,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
   obtain ⟨σ, hp, hall, hc0, hcx, hpv, hlds⟩ := hit k hk a fp rd hLin hRun
   rw [loopParams] at hp
   simp only [List.map_cons, List.map_nil, List.cons.injEq] at hp
-  obtain ⟨p0, p1, p2, p3, p4, p5, -⟩ := hp
+  obtain ⟨p0, p1, p2, p3, p4, -⟩ := hp
   refine ⟨fun q hq ↦ by simp [atAllD, Kid.lins] at hq, fun h ↦ ?_, by simp [atAllD, RegionsOk],
     fun h i hi ↦ ?_, σ, ?_, fun s hs ↦ by obtain ⟨x, rfl⟩ := hat s hs; trivial, ?_, hal,
     ?_, fun i hi ↦ ⟨(.n r, 13), hruns σ, ?_⟩, by rw [hcalls]; simp [atAllD, CallsMatch], ?_, ?_,
@@ -230,7 +230,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
     · exact Or.inl h'
     · exact Or.inr (Or.inr (Or.inl (by simpa using h')))
   · rw [hpar, loopParams]
-    simp [p0, p1, p2, p3, p4, p5]
+    simp [p0, p1, p2, p3, p4]
   · rw [hb, loopBody, holdsList_append]
     refine ((holdsList_atoms hat _ _).2 ⟨hall, ?_⟩)
     simp only [Stmt.HoldsList, Stmt.Holds, List.map_nil]
@@ -254,7 +254,7 @@ theorem loopRuns_completeAtLR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = s
     · simp only [htk, h, decide_false, Bool.false_eq_true, iff_false, not_not]
       rw [← pow_succ, show k + 1 = m by omega]
       exact e_add_self _
-  · simp [hcx, p1, p2, p3, p4, p5, pow_succ]
+  · simp [hcx, p1, p2, p3, p4, pow_succ]
   · intro q hq
     obtain ⟨i, hi, h⟩ := hlds q hq
     refine ⟨i, hi, ?_⟩
