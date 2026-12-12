@@ -85,14 +85,12 @@ theorem retOK_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
       (verifyKeccakLayer logSteps step claim) := by
   rw [verifyKeccakLayer_packed]
   unfold verifyKeccakLayerPacked
-  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ ?_
+  refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
   refine (retOK_keccakPackRounds _ _).bind fun r hr ↦ ?_
   obtain ⟨value, point⟩ := r
   refine RetOK.bind_true fun r ↦ ?_
   obtain ⟨localPoint, value'⟩ := r
-  exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ RetOK.ret hr
+  exact RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.ret hr
 
 /-- The layers keep the length of the claim's point. -/
 theorem retOK_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : KeccakClaim),
@@ -106,10 +104,11 @@ theorem retOK_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : Ke
 theorem retOK_verifyKeccak (h : ℕ) (inst : List E) (output inputs : List E × E) :
     RetOK (fun r : List E × List E ↦ r.1.length = h + 6 ∧ r.2.length = 64)
       (verifyKeccak h inst output inputs) := by
-  rw [verifyKeccak_split]
+  rw [verifyKeccak_eq]
+  unfold gkrProg
   simp only [VerifierProgram.bind_eq]
   refine RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦
-    RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ RetOK.bind_true fun _ ↦ ?_
+    RetOK.bind_true fun _ ↦ ?_
   unfold openTail
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   exact (retOK_sumcheck 3 _ _).bind fun r hr ↦ (RetOK.readN kBits).bind fun sl hsl ↦
@@ -131,9 +130,9 @@ def vcol (j : ℕ) : ℕ := globalColumnBases.getD opKeccak 0 + keccakOut + j
 theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 56).map vcol := by
   decide +kernel
 
-theorem vcol_lt (j : ℕ) : vcol j = 107 + j := by
+theorem vcol_lt (j : ℕ) : vcol j = 114 + j := by
   unfold vcol
-  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 107 by decide +kernel]
+  rw [show globalColumnBases.getD opKeccak 0 + keccakOut = 114 by decide +kernel]
 
 variable (h : ℕ)
 
@@ -518,12 +517,12 @@ theorem errE_add (a b : ℕ) : errE a + errE b = errE (a + b) := by
 open Classical in
 /-- **The Keccak phase's specification**, for `h = P + 4` steps' variables: from `PhasePre` to
 `PhaseOut`, by the batch (`keccakClaimsSpec`, lead `L₀·keccakWordBits/|E|`) and the Keccak reduction
-(`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·46/|E|` after their grinds, every pack and
+(`gkrSpec`, lead `L₀/|E|`, the evaluation points `L₀·46/|E|`, every pack and
 position round `L₀·3/|E|`, `β`, `gamma` and the opening's rounds `L₀·2/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) (hcard : ∀ hh, (C hh).ncard ≤ L₀)
     (Wire : β → ColumnClaim → Prop) (qk : β → ℕ → K) (P : ℕ) (hW : VirtualReading (P + 4) Wire qk)
     (layout : Layout) (hτ : layout.tableLogHeights.getD opKeccak 0 = P + 4) (hT : T ≤ εmax)
-    (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * errE 46) ≤ εmax)
+    (h46 : (L₀ : ℝ≥0∞) * errE 46 ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * errE 3 ≤ εmax)
     (h2 : (L₀ : ℝ≥0∞) * errE 2 + (L₀ : ℝ≥0∞) * errE 2 ≤ εmax)
     (claims : List ColumnClaim) :

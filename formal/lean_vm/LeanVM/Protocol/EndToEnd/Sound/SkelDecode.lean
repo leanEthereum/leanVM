@@ -307,14 +307,13 @@ def skelReplay : List Op → List E → VerifierProgramState →
       (skelReplay sk [] { s with sponge := c.2, proof := rest }).map fun r ↦
         (.grind bits :: r.1, r.2)
     | _, _ => none
-  | .commit height width row :: sk, _, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest0), none => match takeScalar rest0 with
-      | some (x1, rest) => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
-        (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
-        let roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)]
+  | .commit height width row :: sk, _, s => match takeDigest s.proof, s.sponge.ground with
+    | some (root, rest), none =>
+      (absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve).bind fun sp0 ↦
+        (absorb (m := Option) F sp0 (digestHalves root).2 dsObserve).bind fun sp1 ↦
+        let roots := s.roots ++ [(root, height, width, row)]
         (skelReplay sk [] { s with sponge := sp1, proof := rest, roots := roots }).map fun r ↦
           (.commit height width (fun _ ↦ []) :: r.1, r.2)
-      | none => none
     | _, _ => none
   | .query i depth count :: sk, cs, s => match s.roots[i]? with
     | some (_, height, width, row) =>
@@ -393,26 +392,22 @@ theorem skelReplay_of_replayU {α : Type} :
   | .commit height width row k, s, cs, _, _, hx => by
     simp only [replayU] at hx
     split at hx
-    · rename_i x0 rest0 hs hg
-      split at hx
-      · rename_i x1 rest hs1
-        obtain ⟨sp0, hsp0, hx⟩ := Option.bind_eq_some_iff.mp hx
-        obtain ⟨sp1, hsp1, hx⟩ := Option.bind_eq_some_iff.mp hx
-        obtain ⟨h, hh, hr⟩ := skelReplay_of_replayU k _ [] hx
-        refine ⟨.commit height width (fun _ ↦ []) :: h,
-          by simpa [VerifierProgram.after] using hh, fun sk hf ↦ ?_⟩
-        rcases sk with _ | ⟨op, sk⟩
-        · rw [Fits] at hf
-          exact hf.elim
-        · rw [Fits] at hf
-          obtain ⟨hop, p', hp', hf⟩ := hf
-          cases op <;> try exact hop.elim
-          obtain ⟨rfl, rfl, rfl⟩ : height = _ ∧ width = _ ∧ row = _ := hop
-          simp only [VerifierProgram.after, and_self, ↓reduceIte, Option.some.injEq] at hp'
-          subst hp'
-          simp only [skelReplay, hs, hg, hs1, hsp0, hsp1, Option.bind_some, hr sk hf,
-            Option.map_some]
-      · simp at hx
+    · rename_i root rest hs hg
+      obtain ⟨sp0, hsp0, hx⟩ := Option.bind_eq_some_iff.mp hx
+      obtain ⟨sp1, hsp1, hx⟩ := Option.bind_eq_some_iff.mp hx
+      obtain ⟨h, hh, hr⟩ := skelReplay_of_replayU k _ [] hx
+      refine ⟨.commit height width (fun _ ↦ []) :: h,
+        by simpa [VerifierProgram.after] using hh, fun sk hf ↦ ?_⟩
+      rcases sk with _ | ⟨op, sk⟩
+      · rw [Fits] at hf
+        exact hf.elim
+      · rw [Fits] at hf
+        obtain ⟨hop, p', hp', hf⟩ := hf
+        cases op <;> try exact hop.elim
+        obtain ⟨rfl, rfl, rfl⟩ : height = _ ∧ width = _ ∧ row = _ := hop
+        simp only [VerifierProgram.after, and_self, ↓reduceIte, Option.some.injEq] at hp'
+        subst hp'
+        simp only [skelReplay, hs, hg, hsp0, hsp1, Option.bind_some, hr sk hf, Option.map_some]
     · simp at hx
   | .query i ps k, s, cs, _, _, hx => by
     simp only [replayU] at hx
@@ -470,15 +465,13 @@ theorem skelReplay_append : ∀ (sk₁ sk₂ : List Op) (cs : List E) (s : Verif
     | commit ht w row =>
       simp only [List.cons_append, skelReplay]
       split
-      · split
-        · rcases absorb (m := Option) F s.sponge _ dsObserve with _ | sp0
-          · rfl
-          · simp only [Option.bind_some]
-            rcases absorb (m := Option) F sp0 _ dsObserve with _ | sp1
-            · rfl
-            · simp only [Option.bind_some, skelReplay_append sk₁ sk₂]
-              rcases skelReplay F sk₁ _ _ with _ | r <;> simp [Function.comp_def, ctxStep]
+      · rcases absorb (m := Option) F s.sponge _ dsObserve with _ | sp0
         · rfl
+        · simp only [Option.bind_some]
+          rcases absorb (m := Option) F sp0 _ dsObserve with _ | sp1
+          · rfl
+          · simp only [Option.bind_some, skelReplay_append sk₁ sk₂]
+            rcases skelReplay F sk₁ _ _ with _ | r <;> simp [Function.comp_def, ctxStep]
       · rfl
     | query i depth count =>
       simp only [List.cons_append, skelReplay]
@@ -645,8 +638,8 @@ theorem skel_readCommitment (height width row : ℕ) :
 /-- The skeleton of one sumcheck round of `count` coefficients, with an equality factor or
 without. -/
 def skRound (count : ℕ) : Bool → List Op
-  | false => Op.read :: List.replicate (count - 2) Op.read ++ skGrind (grindingBits (count - 1))
-  | true => List.replicate (count - 1) Op.read ++ skGrind (grindingBits (count - 1 + 1))
+  | false => Op.read :: List.replicate (count - 2) Op.read
+  | true => List.replicate (count - 1) Op.read
 
 theorem skel_sumcheckRoundPoly (count : ℕ) (claim : E) (e : Option E) :
     SkelP (sumcheckRoundPoly count claim e) (skRound count e.isSome) fun _ ↦ True := by
@@ -655,13 +648,12 @@ theorem skel_sumcheckRoundPoly (count : ℕ) (claim : E) (e : Option E) :
     unfold sumcheckRoundPoly
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
     refine (skel_readScalar.bind fun _ _ ↦ (skel_readScalars _).bind fun _ _ ↦
-      (skel_grindProofOfWork _).bind fun _ _ ↦ SkelP.ret trivial).mono ?_ fun _ h ↦ h
+      SkelP.ret trivial).mono ?_ fun _ h ↦ h
     simp [skRound]
   | some f =>
     unfold sumcheckRoundPoly
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-    refine ((skel_readScalars _).bind fun _ _ ↦
-      (skel_grindProofOfWork _).bind fun _ _ ↦ SkelP.ret trivial).mono ?_ fun _ h ↦ h
+    refine ((skel_readScalars _).bind fun _ _ ↦ SkelP.ret trivial).mono ?_ fun _ h ↦ h
     simp [skRound]
 
 /-- The skeleton of a sumcheck of `count` coefficients a round, its rounds' equality factors
@@ -686,7 +678,7 @@ theorem skel_sumcheck (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
 def sqSamples (depth : ℕ) : ℕ → ℕ → ℕ
   | 0, _ => 0
   | fuel + 1, remaining =>
-    if remaining = 0 then 0 else 1 + sqSamples depth fuel (remaining - min (128 / depth) remaining)
+    if remaining = 0 then 0 else 1 + sqSamples depth fuel (remaining - min (192 / depth) remaining)
 
 /-! ### An opening after its positions -/
 
@@ -732,7 +724,7 @@ theorem SkelAt.sampleQueriesAux_bind {β : Type} (depth : ℕ) {sk : List Op} :
     · simp only [sampleQueriesAux, hr, ↓reduceIte, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
         VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
       refine (SkelAt.sample (sk := List.replicate (sqSamples depth fuel
-        (remaining - min (128 / depth) remaining)) .sample ++ sk) fun c ↦
+        (remaining - min (192 / depth) remaining)) .sample ++ sk) fun c ↦
         SkelAt.sampleQueriesAux_bind depth fuel _ (c :: cs) _ fun drawn hd ↦ ?_).mono
         (by rw [Nat.add_comm 1, List.replicate_succ]; rfl)
       have h1 := hf (c :: drawn) (by simp [sqSamples, hr, hd, Nat.add_comm])
@@ -771,11 +763,10 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 
 /-- The skeleton of a GKR step of `step` levels from a point of `L` coordinates. -/
-def skGkrStep (step : ℕ) (last : Bool) (L : ℕ) : List Op :=
-  skGrind (grindingBits (nTrees - 1)) ++ [Op.sample] ++ skSum (2 ^ step + 1) (List.replicate L true) ++
+def skGkrStep (step : ℕ) (L : ℕ) : List Op :=
+  [Op.sample] ++ skSum (2 ^ step + 1) (List.replicate L true) ++
     List.replicate (2 ^ step) Op.read ++ List.replicate (2 ^ step) Op.read ++
-    List.replicate (2 ^ step) Op.read ++ skGrind (grindingBits (if last then 2 * step else step)) ++
-    List.replicate step Op.sample
+    List.replicate (2 ^ step) Op.read ++ List.replicate step Op.sample
 
 theorem map_isSome_map_some (l : List E) :
     (l.map some).map Option.isSome = List.replicate l.length true := by
@@ -783,16 +774,16 @@ theorem map_isSome_map_some (l : List E) :
   | nil => rfl
   | cons a l ih => simp [ih, List.replicate_succ]
 
-theorem skel_gkrStep (step : ℕ) (last : Bool) (s : GkrState) :
-    SkelP (gkrStep step last s) (skGkrStep step last s.point.length)
+theorem skel_gkrStep (step : ℕ) (s : GkrState) :
+    SkelP (gkrStep step s) (skGkrStep step s.point.length)
       fun t ↦ t.point.length = step + s.point.length := by
   unfold gkrStep
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine ((skel_grindProofOfWork _).bind fun _ _ ↦ skel_sampleChallenge.bind fun c _ ↦
+  refine (skel_sampleChallenge.bind fun c _ ↦
     (skel_sumcheck _ _ (s.point.map some)).bind fun r hr ↦
     (skel_readScalars _).bind fun c0 _ ↦ (skel_readScalars _).bind fun c1 _ ↦
     (skel_readScalars _).bind fun c2 _ ↦ (skel_require _).bind fun _ _ ↦
-    (skel_grindProofOfWork _).bind fun _ _ ↦ (skel_sampleChallenges step).bind fun y hy ↦
+    (skel_sampleChallenges step).bind fun y hy ↦
     SkelP.ret (Q := fun t : GkrState ↦ t.point.length = step + s.point.length)
       (by simp only [List.length_map] at hr; simp [hy, hr])).mono ?_ fun _ h ↦ h
   simp only [skGkrStep, map_isSome_map_some, List.append_assoc, List.append_nil, List.nil_append]
@@ -800,24 +791,24 @@ theorem skel_gkrStep (step : ℕ) (last : Bool) (s : GkrState) :
 /-- The skeleton of the GKR walk over `n` levels from a point of `L` coordinates. -/
 def skGkrLayers : ℕ → ℕ → List Op
   | 0, _ => []
-  | 1, L => skGkrStep 1 true L
-  | n + 2, L => if n % 2 = 1 then skGkrStep 1 false L ++ skGkrLayers (n + 1) (1 + L)
-      else skGkrStep 2 (n = 0) L ++ skGkrLayers n (2 + L)
+  | 1, L => skGkrStep 1 L
+  | n + 2, L => if n % 2 = 1 then skGkrStep 1 L ++ skGkrLayers (n + 1) (1 + L)
+      else skGkrStep 2 L ++ skGkrLayers n (2 + L)
 
 theorem skel_gkrLayers : ∀ (n : ℕ) (s : GkrState),
     SkelP (gkrLayers n s) (skGkrLayers n s.point.length) fun _ ↦ True
   | 0, _ => SkelP.ret trivial
   | 1, s => by
     simp only [gkrLayers, VerifierProgram.bind_eq]
-    refine ((skel_gkrStep 1 true s).bind fun t _ ↦ SkelP.ret trivial).mono ?_ fun _ h ↦ h
+    refine ((skel_gkrStep 1 s).bind fun t _ ↦ SkelP.ret trivial).mono ?_ fun _ h ↦ h
     simp [skGkrLayers]
   | n + 2, s => by
     simp only [gkrLayers, VerifierProgram.bind_eq]
     split
-    · refine ((skel_gkrStep 1 false s).bind fun t ht ↦
+    · refine ((skel_gkrStep 1 s).bind fun t ht ↦
         (skel_gkrLayers (n + 1) t).mono (by rw [ht]) fun _ h ↦ h).mono ?_ fun _ h ↦ h
       simp [skGkrLayers, *]
-    · refine ((skel_gkrStep 2 _ s).bind fun t ht ↦
+    · refine ((skel_gkrStep 2 s).bind fun t ht ↦
         (skel_gkrLayers n t).mono (by rw [ht]) fun _ h ↦ h).mono ?_ fun _ h ↦ h
       simp [skGkrLayers, *]
 
@@ -844,15 +835,16 @@ theorem skel_bytecodeShare (weights bytecodeLow : List E) :
 
 /-- The skeleton of the bus phase at the push side's depth. -/
 def skBus (depth : ℕ) : List Op :=
-  skGrind (busGrindingBits depth) ++ List.replicate (2 ^ busBits) Op.sample ++ [Op.sample] ++
-    (Op.read :: Op.read :: skGkrLayers depth 0) ++ List.replicate 2 Op.read ++ [Op.read, Op.read] ++
+  List.replicate (2 ^ busBits) Op.sample ++ [Op.sample] ++
+    (Op.read :: Op.read :: skGkrLayers depth 0) ++ List.replicate 3 Op.read ++ [Op.read, Op.read] ++
     skBytecodeShare
 
 /-- The claims are on no `KECCAK` virtual column. -/
 def OffKeccak (claims : List Verifier.ColumnClaim) : Prop := ∀ c ∈ claims, c.column ∉ keccakVirtualColumns
 
 theorem bus_columns_off : memory0 ∉ keccakVirtualColumns ∧ memory1 ∉ keccakVirtualColumns ∧
-    memoryFinalCounters ∉ keccakVirtualColumns ∧ bytecodeFinalCounters ∉ keccakVirtualColumns := by
+    memory2 ∉ keccakVirtualColumns ∧ memoryFinalCounters ∉ keccakVirtualColumns ∧
+    bytecodeFinalCounters ∉ keccakVirtualColumns := by
   decide +kernel
 
 /-- The bytecode's value is checked without a transcript operation. -/
@@ -873,27 +865,28 @@ theorem skel_verifyBusBalance (layout : Verifier.Layout) :
       fun r ↦ r.forms.length = tables.length ∧ OffKeccak r.claims := by
   unfold verifyBusBalance
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_require _).bind fun _ _ ↦ (skel_grindProofOfWork _).bind fun _ _ ↦
+  exact ((skel_require _).bind fun _ _ ↦
     (skel_sampleChallenges _).bind fun _ _ ↦ skel_sampleChallenge.bind fun _ _ ↦
     (skel_verifyGkrGrandProducts _).bind fun r _ ↦
-    (skel_require _).bind fun _ _ ↦ (skel_readScalars 2).bind fun memory _ ↦
+    (skel_require _).bind fun _ _ ↦ (skel_readScalars 3).bind fun memory _ ↦
     skel_readScalar.bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦
     (skel_bytecodeShare _ _).bind fun r' _ ↦
     SkelP.ret (Q := fun r : BusResult ↦ r.forms.length = tables.length ∧ OffKeccak r.claims)
       ⟨by simp only [Claims.accumulateSide_length, List.length_map], by
-        obtain ⟨h0, h1, h2, h3⟩ := bus_columns_off
+        obtain ⟨h0, h1, h2, h3, h4⟩ := bus_columns_off
         intro c hc
         simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hc
         rcases hc with hc | rfl | rfl
         · obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
           simp only [List.getElem_zipWith]
           rw [List.length_zipWith] at hi
-          have : i < 2 := by simp at hi; omega
+          have : i < 3 := by simp at hi; omega
           interval_cases i
           · exact h0
           · exact h1
-        · exact h2
-        · exact h3⟩).mono (by simp [skBus, List.append_assoc]) fun _ h ↦ h
+          · exact h2
+        · exact h3
+        · exact h4⟩).mono (by simp [skBus, List.append_assoc]) fun _ h ↦ h
 
 /-- The bus phase's skeleton with its bytecode value checked by `ev` without a transcript
 operation. -/
@@ -1054,8 +1047,7 @@ theorem skel_tableSumcheckClaims (heights : List ℕ) (forms : List (List Form))
 
 /-- The skeleton of the table phase. -/
 def skTablePhase (heights : List ℕ) : List Op :=
-  skGrind (grindingBits ((tables.map Table.nConstraints).sum + nTrees - 1)) ++ [Op.sample] ++
-    skTableSumcheck heights
+  [Op.sample] ++ skTableSumcheck heights
 
 theorem skel_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult)
     (hbus : bus.forms.length = tables.length ∧ OffKeccak bus.claims) :
@@ -1063,10 +1055,10 @@ theorem skel_tablePhaseClaims (layout : Verifier.Layout) (bus : BusResult)
       fun cl ↦ KL (kLen layout.tableLogHeights) cl := by
   unfold tablePhaseClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_grindProofOfWork _).bind fun _ _ ↦ skel_sampleChallenge.bind fun _ _ ↦
+  exact (skel_sampleChallenge.bind fun _ _ ↦
     (skel_tableSumcheckClaims _ _ _ _ _ _ hbus.1).bind fun cl hcl ↦
       SkelP.ret (Q := fun cl ↦ KL (kLen layout.tableLogHeights) cl)
-        (KL.append (KL.of_off hbus.2) hcl)).mono (by simp [skTablePhase, List.append_assoc])
+        (KL.append (KL.of_off hbus.2) hcl)).mono (by simp [skTablePhase])
     fun _ h ↦ h
 
 /-! ### The public input -/
@@ -1077,21 +1069,22 @@ theorem skel_publicInputPhase (layout : Verifier.Layout) (publicInput : Digest25
   refine (skel_sampleChallenge.bind fun c _ ↦ (skel_liftOption _).mono rfl fun cl hcl ↦ ?_).mono
     rfl fun _ h ↦ h
   rw [publicClaimsOf_spec hcl]
-  obtain ⟨h0, h1, -, -⟩ := bus_columns_off
+  obtain ⟨h0, h1, h2, -, -⟩ := bus_columns_off
   intro c hc
   simp only [publicClaims, List.zipWith_cons_cons, List.zipWith_nil_left, List.map_cons,
     List.map_nil, List.mem_cons, List.not_mem_nil, or_false] at hc
-  rcases hc with rfl | rfl
+  rcases hc with rfl | rfl | rfl
   · exact h0
   · exact h1
+  · exact h2
 
 /-! ### The Keccak reduction -/
 
 /-- The skeleton of a Keccak layer at a point of `P` coordinates. -/
 def skLayer (P : ℕ) : List Op :=
-  List.replicate productBits Op.read ++ skGrind (grindingBits (productBits - 1)) ++ [Op.sample] ++
+  List.replicate productBits Op.read ++ [Op.sample] ++
     skSum 3 (List.replicate P true) ++ skSum 4 (List.replicate keccakLocalBits false) ++
-    List.replicate 3 Op.read ++ skGrind (grindingBits 2) ++ [Op.sample]
+    List.replicate 3 Op.read ++ [Op.sample]
 
 theorem skel_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
     SkelP (verifyKeccakLayer logSteps step claim) (skLayer claim.point.length)
@@ -1099,10 +1092,10 @@ theorem skel_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
   unfold verifyKeccakLayer
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   exact ((skel_readScalars _).bind fun _ _ ↦ (skel_require _).bind fun _ _ ↦
-    (skel_grindProofOfWork _).bind fun _ _ ↦ skel_sampleChallenge.bind fun _ _ ↦
+    skel_sampleChallenge.bind fun _ _ ↦
     (skel_sumcheck 3 _ (claim.point.map some)).bind fun r hr ↦ (skel_sumcheck 4 _ _).bind
       fun r' _ ↦ (skel_readScalars 3).bind fun _ _ ↦ (skel_require _).bind fun _ _ ↦
-    (skel_grindProofOfWork _).bind fun _ _ ↦ skel_sampleChallenge.bind fun _ _ ↦
+    skel_sampleChallenge.bind fun _ _ ↦
     SkelP.ret (Q := fun c : KeccakClaim ↦ c.point.length = claim.point.length)
       (by simpa using hr)).mono
     (by simp [skLayer, map_comp_isSome_some, List.append_assoc]) fun _ h ↦ h
@@ -1121,9 +1114,9 @@ theorem skel_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : Kec
 /-- The skeleton of the Keccak reduction at an instance point of `L` coordinates, the `KECCAK`
 table's log-height. -/
 def skReduction (L : ℕ) : List Op :=
-  skGrind (grindingBits keccakSegmentBits) ++ List.replicate keccakSegmentBits Op.sample ++
+  List.replicate keccakSegmentBits Op.sample ++
     [Op.read] ++ (List.range keccakDepth).flatMap (fun _ ↦ skLayer (L - 4 + keccakSegmentBits)) ++
-    skGrind (grindingBits 2) ++ [Op.sample] ++
+    [Op.sample] ++
     skSum 3 (List.replicate (L + qkeccakSlotBits) false) ++ List.replicate kBits Op.read
 
 theorem skel_verifyKeccak (inst : List E) (output inputs : List E × E) :
@@ -1131,12 +1124,12 @@ theorem skel_verifyKeccak (inst : List E) (output inputs : List E × E) :
       fun _ ↦ True := by
   unfold verifyKeccak
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_grindProofOfWork _).bind fun _ _ ↦ (skel_sampleChallenges _).bind fun seg hseg ↦
+  exact ((skel_sampleChallenges _).bind fun seg hseg ↦
     skel_readScalar.bind fun _ _ ↦
     ((skel_keccakLayers inst.length (List.range keccakDepth) _).mono
       (sk' := (List.range keccakDepth).flatMap fun _ ↦ skLayer (inst.length - 4 + keccakSegmentBits))
       (by simp [keccakFirstClaim, hseg]) fun _ h ↦ h).bind fun claim _ ↦
-    (skel_grindProofOfWork _).bind fun _ _ ↦ skel_sampleChallenge.bind fun _ _ ↦
+    skel_sampleChallenge.bind fun _ _ ↦
     (skel_sumcheck 3 _ _).bind fun _ _ ↦ (skel_readScalars kBits).bind fun _ _ ↦
     (skel_require _).bind fun _ _ ↦
     SkelP.ret (Q := fun _ : List E × List E ↦ True) trivial).mono
@@ -1183,24 +1176,13 @@ theorem skel_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifie
 
 /-! ### Around the front -/
 
-/-- The skeleton of the out-of-domain sample. -/
-def skOod (stackLog : ℕ) : List Op :=
-  skGrind Whir.oodGrindingBits ++ List.replicate stackLog Op.sample ++ [Op.read]
-
-theorem skel_readOod (stackLog : ℕ) : SkelP (readOod stackLog) (skOod stackLog) fun _ ↦ True := by
-  unfold readOod
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_grindProofOfWork _).bind fun _ _ ↦ (skel_sampleChallenges _).bind fun _ _ ↦
-    skel_readScalar.bind fun _ _ ↦ SkelP.ret (Q := fun _ : StackClaim ↦ True) trivial).mono
-    (by simp [skOod]) fun _ h ↦ h
-
 /-- The skeleton of ring switching. -/
-def skRing : List Op := skGrind Whir.batchGrindingBits ++ List.replicate (2 * ringMapWidth) Op.sample
+def skRing : List Op := List.replicate (2 * ringMapWidth) Op.sample
 
 theorem skel_ringSwitch (point s : List E) : SkelP (ringSwitch point s) skRing fun _ ↦ True := by
   rw [ringSwitch_eq]
-  exact ((skel_grindProofOfWork _).bind fun _ _ ↦ (skel_sampleChallenges _).bind fun _ _ ↦
-    (skel_liftOption _).weaken).mono (by simp [skRing]) fun _ h ↦ h
+  exact ((skel_sampleChallenges _).bind fun _ _ ↦ (skel_liftOption _).weaken).mono
+    (by simp [skRing]) fun _ h ↦ h
 
 /-- The skeleton of the front phases. -/
 def skFront (layout : Verifier.Layout) : List Op :=
@@ -1210,8 +1192,9 @@ def skFront (layout : Verifier.Layout) : List Op :=
 /-- **The front phases' skeleton**, fixed by the layout. -/
 theorem skel_frontProg (ev : List K → List E → E → VerifierProgram Unit)
     (hev : ∀ w p v, SkelP (ev w p v) [] fun _ ↦ True) (layout : Verifier.Layout)
-    (pd : Digest256) : SkelP (frontProg ev layout pd) (skFront layout) fun _ ↦ True := by
-  unfold frontProg
+    (pd : Digest256) : SkelP (EndToEnd.Front.frontProg ev layout pd) (skFront layout)
+      fun _ ↦ True := by
+  unfold EndToEnd.Front.frontProg
   simp only [VerifierProgram.bind_eq]
   exact ((skel_verifyBusBalanceEv ev hev layout).bind fun bus hbus ↦
     (skel_tablePhaseClaims layout bus hbus).bind fun cl hcl ↦
@@ -1225,9 +1208,9 @@ end
 /-!
 ## The opening's skeleton
 
-A fold round reads four scalars, grinds and samples two challenges; a level with a next one
-commits the next one's word, reads its high part, samples the out-of-domain point and the query
-positions and opens them, at the positions those samples give (`SkelAt.queries`); the final
+A level's fold rounds are a plain sumcheck of degree two, two reads and a challenge a round; a level
+with a next one commits the next one's word, samples the out-of-domain point, reads its value,
+grinds, samples the query positions and `λ`, and opens the positions, at the positions those samples give (`SkelAt.queries`); the final
 level, cut, reads the final polynomial. With the folds made before a level (`s.alphas.length`) and
 its index, the ladder fixes all of it, whatever the final step (`skel_whirLevelsGF_with`,
 `skel_whirLevelsGF`), so the cut opening's skeleton is fixed by the stack's size and the rate
@@ -1240,70 +1223,51 @@ section
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir.Sound
 
-/-- The skeleton of a fold round. -/
-def skFoldRound : List Op :=
-  List.replicate 4 Op.read ++ skGrind Whir.foldGrindingBits ++ [Op.sample, Op.sample]
+/-- The skeleton of a level's fold rounds: a plain sumcheck of degree two, one round a variable. -/
+abbrev skFolds (n : ℕ) : List Op := skSum 3 (List.replicate n false)
 
-/-- The skeleton of `n` fold rounds. -/
-def skFoldRounds : ℕ → List Op
-  | 0 => []
-  | n + 1 => skFoldRound ++ skFoldRounds n
+theorem skel_sumcheck3 (claim : E) (n : ℕ) :
+    SkelP (sumcheck claim 3 (List.replicate n none)) (skFolds n) fun r ↦ r.1.length = n :=
+  (skel_sumcheck 3 claim (List.replicate n none)).mono (by simp [skFolds, List.map_replicate])
+    fun r hr ↦ by rw [hr, List.length_replicate]
 
-theorem skel_foldRound (s : WhirState) :
-    SkelP (foldRound s) skFoldRound fun r ↦ r.1.alphas.length = s.alphas.length + 1 := by
-  unfold foldRound
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact (skel_readScalar.bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦ skel_readScalar.bind
-    fun _ _ ↦ skel_readScalar.bind fun _ _ ↦ (skel_grindProofOfWork _).bind fun _ _ ↦
-    skel_sampleChallenge.bind fun _ _ ↦ skel_sampleChallenge.bind fun _ _ ↦
-    SkelP.ret (Q := fun r : WhirState × FoldRound ↦ r.1.alphas.length = s.alphas.length + 1)
-      (by simp)).mono (by simp [skFoldRound]) fun _ h ↦ h
-
-theorem skel_foldRounds : ∀ (n : ℕ) (s : WhirState),
-    SkelP (foldRounds n s) (skFoldRounds n) fun r ↦ r.1.alphas.length = s.alphas.length + n
-  | 0, s => SkelP.ret rfl
-  | n + 1, s => by
-    unfold foldRounds
-    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-    exact ((skel_foldRound s).bind fun r hr ↦ (skel_foldRounds n r.1).bind fun r' hr' ↦
-      SkelP.ret (Q := fun r : WhirState × List FoldRound ↦
-        r.1.alphas.length = s.alphas.length + (n + 1))
-        (by show r'.1.alphas.length = s.alphas.length + (n + 1); omega)).mono
-      (by simp [skFoldRounds]) fun _ h ↦ h
+theorem skel_folds (n : ℕ) (s : WhirState) :
+    SkelP (sumcheck s.claim 3 (List.replicate n none)) (skFolds n)
+      fun r ↦ (roundsSt s r).alphas.length = s.alphas.length + n :=
+  (skel_sumcheck3 s.claim n).mono rfl
+    fun r hr ↦ by simp only [roundsSt, List.length_append, hr]
 
 /-- The skeleton of level `index` with a next one, after its folds, `A` the folds made: its
 opening is of commitment `index`, at the positions its own samples give. -/
 def skMidTail (logN index A : ℕ) (level next : Whir.Level) : List Op :=
-  [Op.commit (logN - A - next.fold + next.logInvRate) (2 * 2 ^ next.fold) (2 * 2 ^ next.fold)] ++
-    List.replicate level.fold Op.read ++ skGrind Whir.oodGrindingBits ++
+  [Op.commit (logN - A - next.fold + next.logInvRate) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)] ++
     List.replicate (logN - A) Op.sample ++ [Op.read] ++ skGrind Whir.queryGrindingBits ++
     List.replicate (sqSamples (logN - A + level.logInvRate) level.queries level.queries) Op.sample ++
     [Op.sample, Op.query index (logN - A + level.logInvRate) level.queries]
 
 theorem skel_midTailPre (logN index : ℕ) (level next : Whir.Level) (s : WhirState)
-    (rounds : List FoldRound) :
-    SkelP (midTailPre logN index level next s rounds)
-      (skMidTail logN index s.alphas.length level next) fun p ↦ p.2.alphas = s.alphas := by
+    (alphas : List E) :
+    SkelP (midTailPre logN index level next s alphas)
+      (skMidTail logN index s.alphas.length level next) fun s' ↦ s'.alphas = s.alphas := by
   unfold midTailPre midTailC
   simp only [VerifierProgram.bind_eq]
   refine ⟨?_, fun a ha ↦ ?_⟩
   · -- The query's proof of work empties the context, whatever it was.
-    exact (Skel.bind (skel_readCommitment _ _ _).1 fun _ _ ↦ Skel.bind (skel_readScalars _).1
-      fun _ _ ↦ Skel.bind (skel_grindProofOfWork _).1 fun _ _ ↦
+    exact (Skel.bind (skel_readCommitment _ _ _).1 fun _ _ ↦
       Skel.bind (skel_sampleChallenges _).1 fun _ _ ↦ Skel.bind skel_readScalar.1 fun _ _ _ ↦
       SkelAt.grindProofOfWork_bind (by decide)
         (SkelAt.queries _ _ _ fun _ _ _ ↦ SkelAt.ret [] _)).mono
-      (by simp [skMidTail, List.append_assoc])
-  · iterate 9 obtain ⟨_, -, ha⟩ := VerifierProgram.returns_bind ha
+      (by simp [skMidTail, levelHeight, List.append_assoc])
+  · iterate 7 obtain ⟨_, -, ha⟩ := VerifierProgram.returns_bind ha
     rw [VerifierProgram.returns_ret ha]
     rfl
 
 /-- The skeleton of the levels from level `index`, cut, `A` the folds made before them. -/
 def skLevels (logN : ℕ) : ℕ → ℕ → List Whir.Level → List Op
   | _, _, [] => []
-  | _, A, [level] => skFoldRounds level.fold ++
-      List.replicate (2 ^ (logN - (A + level.fold)) + level.fold) Op.read
-  | index, A, level :: next :: rest => skFoldRounds level.fold ++
+  | _, A, [level] => skFolds level.fold ++
+      List.replicate (2 ^ (logN - (A + level.fold))) Op.read
+  | index, A, level :: next :: rest => skFolds level.fold ++
       skMidTail logN index (A + level.fold) level next ++
       skLevels logN (index + 1) (A + level.fold) (next :: rest)
 
@@ -1312,14 +1276,14 @@ its folds. -/
 def skLevelsWith (logN : ℕ) (skFin : ℕ → ℕ → Whir.Level → List Op) :
     ℕ → ℕ → List Whir.Level → List Op
   | _, _, [] => []
-  | index, A, [level] => skFoldRounds level.fold ++ skFin index (A + level.fold) level
-  | index, A, level :: next :: rest => skFoldRounds level.fold ++
+  | index, A, [level] => skFolds level.fold ++ skFin index (A + level.fold) level
+  | index, A, level :: next :: rest => skFolds level.fold ++
       skMidTail logN index (A + level.fold) level next ++
       skLevelsWith logN skFin (index + 1) (A + level.fold) (next :: rest)
 
 theorem skLevels_eq (logN : ℕ) : ∀ (index A : ℕ) (levels : List Whir.Level),
     skLevels logN index A levels = skLevelsWith logN
-      (fun _ A level ↦ List.replicate (2 ^ (logN - A) + level.fold) .read) index A levels
+      (fun _ A _ ↦ List.replicate (2 ^ (logN - A)) .read) index A levels
   | _, _, [] => rfl
   | _, _, [_] => rfl
   | index, A, level :: next :: rest => by
@@ -1327,42 +1291,42 @@ theorem skLevels_eq (logN : ℕ) : ∀ (index A : ℕ) (levels : List Whir.Level
 
 /-- **The levels' skeleton**, the final step's given. -/
 theorem skel_whirLevelsGF_with (logN : ℕ)
-    (fin : ℕ → Whir.Level → WhirState → List FoldRound → VerifierProgram WhirTrace)
+    (fin : ℕ → Whir.Level → WhirState → List E → VerifierProgram WhirTrace)
     (skFin : ℕ → ℕ → Whir.Level → List Op)
-    (hfin : ∀ index level s rounds,
-      SkelP (fin index level s rounds) (skFin index s.alphas.length level) fun _ ↦ True) :
+    (hfin : ∀ index level s alphas,
+      SkelP (fin index level s alphas) (skFin index s.alphas.length level) fun _ ↦ True) :
     ∀ (index : ℕ) (levels : List Whir.Level) (s : WhirState),
       SkelP (whirLevelsGF logN fin index levels s)
         (skLevelsWith logN skFin index s.alphas.length levels) fun _ ↦ True
   | _, [], _ => SkelP.fail _ _
   | index, [level], s => by
     simp only [whirLevelsGF, VerifierProgram.bind_eq]
-    exact ((skel_foldRounds level.fold s).bind fun r hr ↦
-      (hfin index level r.1 r.2).mono (sk' := skFin index (s.alphas.length + level.fold) level)
+    exact ((skel_folds level.fold s).bind fun r hr ↦
+      (hfin index level (roundsSt s r) r.1).mono
+        (sk' := skFin index (s.alphas.length + level.fold) level)
         (by rw [hr]) fun _ h ↦ h).mono (by simp [skLevelsWith]) fun _ h ↦ h
   | index, level :: next :: rest, s => by
     simp only [whirLevelsGF, VerifierProgram.bind_eq]
-    rw [show (fun r : WhirState × List FoldRound ↦ midTailC logN index level next (fun high s' ↦
+    rw [show (fun r : List E × E ↦ midTailC logN index level next (fun s' ↦
         (whirLevelsGF logN fin (index + 1) (next :: rest) s').bind fun tr ↦
-          VerifierProgram.ret (WhirTrace.mid r.2 high tr)) r.1 r.2) =
-        fun r ↦ (midTailPre logN index level next r.1 r.2).bind fun p ↦
-          (whirLevelsGF logN fin (index + 1) (next :: rest) p.2).bind fun tr ↦
-            VerifierProgram.ret (WhirTrace.mid r.2 p.1 tr) from
+          VerifierProgram.ret (WhirTrace.mid r.1 tr)) (roundsSt s r) r.1) =
+        fun r ↦ (midTailPre logN index level next (roundsSt s r) r.1).bind fun s' ↦
+          (whirLevelsGF logN fin (index + 1) (next :: rest) s').bind fun tr ↦
+            VerifierProgram.ret (WhirTrace.mid r.1 tr) from
       funext fun r ↦ midTailC_eq_pre _ _ _ _ _ _ _]
-    exact ((skel_foldRounds level.fold s).bind fun r hr ↦
-      ((skel_midTailPre logN index level next r.1 r.2).mono
+    exact ((skel_folds level.fold s).bind fun r hr ↦
+      ((skel_midTailPre logN index level next (roundsSt s r) r.1).mono
         (sk' := skMidTail logN index (s.alphas.length + level.fold) level next) (by rw [hr])
         fun _ h ↦ h).bind fun p hp ↦
-      ((skel_whirLevelsGF_with logN fin skFin hfin (index + 1) (next :: rest) p.2).mono
+      ((skel_whirLevelsGF_with logN fin skFin hfin (index + 1) (next :: rest) p).mono
         (sk' := skLevelsWith logN skFin (index + 1) (s.alphas.length + level.fold) (next :: rest))
         (by rw [hp, hr]) fun _ h ↦ h).bind fun _ _ ↦
       SkelP.ret (Q := fun _ : WhirTrace ↦ True) trivial).mono
       (by simp [skLevelsWith, List.append_assoc]) fun _ h ↦ h
 
-theorem skel_finCut (logN index : ℕ) (level : Whir.Level) (s : WhirState)
-    (rounds : List FoldRound) :
-    SkelP (finCut logN index level s rounds)
-      (List.replicate (2 ^ (logN - s.alphas.length) + level.fold) .read) fun _ ↦ True := by
+theorem skel_finCut (logN index : ℕ) (level : Whir.Level) (s : WhirState) (alphas : List E) :
+    SkelP (finCut logN index level s alphas)
+      (List.replicate (2 ^ (logN - s.alphas.length)) .read) fun _ ↦ True := by
   unfold finCut
   simp only [VerifierProgram.bind_eq]
   exact ((skel_readScalars _).bind fun _ _ ↦
@@ -1409,7 +1373,7 @@ theorem skel_commitStack (logN logInvRate lanes : ℕ) :
 
 /-- The skeleton of the cut verifier's body at a layout and a rate. -/
 def skBody (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
-  skCommitStack layout.stackLog ρ layout.stackLanes ++ skOod layout.stackLog ++ skFront layout ++
+  skCommitStack layout.stackLog ρ layout.stackLanes ++ skFront layout ++
     skRing ++ ([Op.sample] ++ skWhir layout.stackLog ρ)
 
 /-- **The cut verifier's body's skeleton**, fixed by the layout and the rate. -/
@@ -1417,7 +1381,7 @@ theorem skel_veBodyCut (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     SkelP (veBodyCut computedBytecodeValue pd layout ρ) (skBody layout ρ) fun _ ↦ True := by
   unfold veBodyCut
   simp only [VerifierProgram.bind_eq]
-  exact ((skel_commitStack _ _ _).bind fun _ _ ↦ (skel_readOod _).bind fun _ _ ↦
+  exact ((skel_commitStack _ _ _).bind fun _ _ ↦
     (skel_frontProg _ skel_computedBytecodeValue layout pd).bind fun r _ ↦
     (skel_ringSwitch _ _).bind fun y _ ↦
     skel_verifyStackedOpeningCut _ _ _).mono (by simp [skBody, List.append_assoc]) fun _ h ↦ h
@@ -1444,8 +1408,8 @@ end
 reads the projection `g` of the value off the history. Sequencing splits the history at the first
 part's skeleton (`DecP.bind`), or drops the first part where the second part's projection does not
 depend on its value (`DecP.drop`). The cut opening's trace is read off its history
-(`dec_whirLevelsGF`): each fold round's two challenges, each level's high part, the final
-polynomial; the running claims, the verifier's arithmetic, are never computed.
+(`dec_whirLevelsGF`): each fold round's challenge and the final polynomial; the running claims,
+the verifier's arithmetic, are never computed.
 -/
 
 section
@@ -1552,53 +1516,33 @@ theorem dec_sampleChallenge : DecP VerifierProgram.sampleChallenge id fun h ↦
 
 /-! ### The opening's trace -/
 
-/-- A fold round's challenges, read off its history: after its reads and its proof of work. -/
-def decRound (h : List Ev) : Option FoldRound :=
-  let h' := h.drop (4 + (skGrind Whir.foldGrindingBits).length)
-  (h'.head?.bind Ev.sampleVal).bind fun alpha ↦
-    ((h'.drop 1).head?.bind Ev.sampleVal).map fun beta ↦ ⟨alpha, beta⟩
-
 theorem head?_take_one (h : List Ev) : (h.take 1).head? = h.head? := by
   rcases h with _ | ⟨e, t⟩ <;> rfl
 
-/-- A sample then a return: the projection of the value at the sample's challenge. -/
-theorem dec_sample_ret {β γ : Type} (k : E → β) (g : β → γ) :
-    DecP (VerifierProgram.sampleChallenge.bind fun c ↦ VerifierProgram.ret (k c)) g
-      fun h ↦ (h.head?.bind Ev.sampleVal).map fun c ↦ g (k c) := by
-  refine DecP.congr (DecP.bind skel_sampleChallenge dec_sampleChallenge
-    (d₂ := fun c _ ↦ some (g (k c))) fun c _ ↦ DecP.ret (k c) g) fun h ↦ ?_
-  simp only [List.length_singleton, head?_take_one]
-  rcases h.head?.bind Ev.sampleVal <;> rfl
-
-theorem dec_foldRound (s : WhirState) : DecP (foldRound s) Prod.snd decRound := by
-  unfold foldRound decRound
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine DecP.congr (DecP.drop skel_readScalar fun _ _ ↦ DecP.drop skel_readScalar fun _ _ ↦
-    DecP.drop skel_readScalar fun _ _ ↦ DecP.drop skel_readScalar fun _ _ ↦
-    DecP.drop (skel_grindProofOfWork _) fun _ _ ↦
-    DecP.bind skel_sampleChallenge dec_sampleChallenge
-      (d₂ := fun alpha h ↦ (h.head?.bind Ev.sampleVal).map fun beta ↦ (⟨alpha, beta⟩ : FoldRound))
-      fun alpha _ ↦ dec_sample_ret _ Prod.snd) fun h ↦ ?_
-  simp only [List.length_singleton, head?_take_one, List.drop_drop]
-
-/-- The fold rounds read off a fold-rounds history. -/
-def decRounds : ℕ → List Ev → Option (List FoldRound)
+/-- A level's fold challenges, read off its sumcheck's history: each round's two reads, then its
+sample. -/
+def decFolds : ℕ → List Ev → Option (List E)
   | 0, _ => some []
-  | n + 1, h => (decRound (h.take skFoldRound.length)).bind fun r ↦
-      (decRounds n ((h.drop skFoldRound.length).take (skFoldRounds n).length)).map fun rs ↦ r :: rs
+  | n + 1, h =>
+    let h' := h.drop (skRound 3 false).length
+    ((h'.take 1).head?.bind Ev.sampleVal).bind fun alpha ↦
+      (decFolds n ((h'.drop 1).take (skFolds n).length)).map fun alphas ↦ alpha :: alphas
 
-theorem dec_foldRounds : ∀ (n : ℕ) (s : WhirState),
-    DecP (foldRounds n s) Prod.snd (decRounds n)
-  | 0, s => DecP.ret _ _
-  | n + 1, s => by
-    unfold foldRounds
+theorem dec_folds : ∀ (n : ℕ) (claim : E),
+    DecP (sumcheck claim 3 (List.replicate n none)) Prod.fst (decFolds n)
+  | 0, _ => DecP.ret _ _
+  | n + 1, claim => by
+    rw [List.replicate_succ]
+    unfold sumcheck
     simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-    refine DecP.congr (DecP.bind (skel_foldRound s) (dec_foldRound s)
-      (d₂ := fun r h ↦ (decRounds n (h.take (skFoldRounds n).length)).map fun rs ↦ r :: rs)
-      fun r _ ↦ DecP.congr (DecP.bind (skel_foldRounds n r.1) (dec_foldRounds n r.1)
-        (d₂ := fun rs _ ↦ some (r.2 :: rs)) fun r' _ ↦ DecP.ret _ Prod.snd) fun h ↦ ?_) fun h ↦ ?_
-    · rcases decRounds n (h.take (skFoldRounds n).length) <;> rfl
-    · rfl
+    refine DecP.congr (DecP.drop (skel_sumcheckRoundPoly 3 claim none) fun m _ ↦
+      DecP.bind skel_sampleChallenge dec_sampleChallenge
+        (d₂ := fun alpha h ↦ (decFolds n (h.take (skFolds n).length)).map fun as ↦ alpha :: as)
+        fun alpha _ ↦ DecP.congr (DecP.bind (skel_sumcheck3 _ n) (dec_folds n _)
+          (d₂ := fun as _ ↦ some (alpha :: as)) fun r _ ↦ DecP.ret _ Prod.fst) fun h ↦ ?_)
+      fun h ↦ ?_
+    · rcases decFolds n (h.take (skFolds n).length) <;> rfl
+    · simp only [decFolds, Option.isSome_none, List.length_singleton]
 
 theorem dec_liftOption {α : Type} (o : Option α) : DecP (Verifier.liftOption o) id fun _ ↦ o := by
   intro h a ha
@@ -1611,53 +1555,32 @@ theorem dec_liftOption {α : Type} (o : Option α) : DecP (Verifier.liftOption o
     obtain ⟨-, rfl⟩ := after_ret_eq hb
     rfl
 
-/-- A level's high part read off its rest's history: after the commitment. -/
-def decHigh (fold : ℕ) (h : List Ev) : Option (List E) :=
-  ((h.drop 1).take fold).mapM Ev.readVal
-
-theorem dec_midTailPre (logN index : ℕ) (level next : Whir.Level) (s : WhirState)
-    (rounds : List FoldRound) :
-    DecP (midTailPre logN index level next s rounds) Prod.fst (decHigh level.fold) := by
-  unfold midTailPre midTailC decHigh
-  simp only [VerifierProgram.bind_eq]
-  refine DecP.congr (DecP.drop (skel_readCommitment _ _ _) fun _ _ ↦
-    DecP.bind (skel_readScalars _) (dec_readScalars _) (d₂ := fun high _ ↦ some high)
-      fun high _ ↦ DecP.of_returns fun a ha ↦ ?_) fun h ↦ ?_
-  · iterate 7 obtain ⟨_, -, ha⟩ := VerifierProgram.returns_bind ha
-    rw [VerifierProgram.returns_ret ha]
-    rfl
-  · simp only [List.length_singleton, List.length_replicate]
-    rcases ((h.drop 1).take level.fold).mapM Ev.readVal <;> rfl
-
-theorem dec_finCut (logN index : ℕ) (level : Whir.Level) (s : WhirState)
-    (rounds : List FoldRound) :
-    DecP (finCut logN index level s rounds) id fun h ↦
-      ((h.take (2 ^ (logN - s.alphas.length) + level.fold)).mapM Ev.readVal).map
-        (WhirTrace.final rounds) := by
+theorem dec_finCut (logN index : ℕ) (level : Whir.Level) (s : WhirState) (alphas : List E) :
+    DecP (finCut logN index level s alphas) id fun h ↦
+      ((h.take (2 ^ (logN - s.alphas.length))).mapM Ev.readVal).map (WhirTrace.final alphas) := by
   unfold finCut
   simp only [VerifierProgram.bind_eq]
   refine DecP.congr (DecP.bind (skel_readScalars _) (dec_readScalars _)
-    (d₂ := fun folded _ ↦ some (WhirTrace.final rounds folded)) fun _ _ ↦ DecP.ret _ id)
+    (d₂ := fun folded _ ↦ some (WhirTrace.final alphas folded)) fun _ _ ↦ DecP.ret _ id)
     fun h ↦ ?_
   simp only [List.length_replicate]
-  rcases (h.take (2 ^ (logN - s.alphas.length) + level.fold)).mapM Ev.readVal <;> rfl
+  rcases (h.take (2 ^ (logN - s.alphas.length))).mapM Ev.readVal <;> rfl
 
 /-- **The cut levels' trace read off their history**, from level `index`, `A` the folds made
 before them. -/
 def decLevels (logN : ℕ) : ℕ → ℕ → List Whir.Level → List Ev → Option WhirTrace
   | _, _, [], _ => none
   | _, A, [level], h =>
-    (decRounds level.fold (h.take (skFoldRounds level.fold).length)).bind fun rounds ↦
-      (((h.drop (skFoldRounds level.fold).length).take
-        (2 ^ (logN - (A + level.fold)) + level.fold)).mapM Ev.readVal).map (WhirTrace.final rounds)
+    (decFolds level.fold (h.take (skFolds level.fold).length)).bind fun alphas ↦
+      (((h.drop (skFolds level.fold).length).take
+        (2 ^ (logN - (A + level.fold)))).mapM Ev.readVal).map (WhirTrace.final alphas)
   | index, A, level :: next :: rest, h =>
-    (decRounds level.fold (h.take (skFoldRounds level.fold).length)).bind fun rounds ↦
-      let h' := h.drop (skFoldRounds level.fold).length
+    (decFolds level.fold (h.take (skFolds level.fold).length)).bind fun alphas ↦
+      let h' := h.drop (skFolds level.fold).length
       let Lm := (skMidTail logN index (A + level.fold) level next).length
-      (decHigh level.fold (h'.take Lm)).bind fun high ↦
-        (decLevels logN (index + 1) (A + level.fold) (next :: rest) ((h'.drop Lm).take
-          (skLevels logN (index + 1) (A + level.fold) (next :: rest)).length)).map fun tr ↦
-          WhirTrace.mid rounds high tr
+      (decLevels logN (index + 1) (A + level.fold) (next :: rest) ((h'.drop Lm).take
+        (skLevels logN (index + 1) (A + level.fold) (next :: rest)).length)).map fun tr ↦
+        WhirTrace.mid alphas tr
 
 theorem dec_whirLevelsGF (logN : ℕ) : ∀ (index : ℕ) (levels : List Whir.Level) (s : WhirState)
     (A : ℕ), s.alphas.length = A →
@@ -1666,42 +1589,39 @@ theorem dec_whirLevelsGF (logN : ℕ) : ∀ (index : ℕ) (levels : List Whir.Le
     rcases h with _ | ⟨e, h⟩ <;> simp [whirLevelsGF, VerifierProgram.after] at ha
   | index, [level], s, A, hA => by
     simp only [whirLevelsGF, VerifierProgram.bind_eq]
-    refine DecP.congr (DecP.bind (skel_foldRounds level.fold s) (dec_foldRounds level.fold s)
-      (d₂ := fun rounds h ↦ ((h.take (2 ^ (logN - (A + level.fold)) + level.fold)).mapM
-        Ev.readVal).map (WhirTrace.final rounds)) fun r hr ↦ ?_) fun h ↦ rfl
-    have := dec_finCut logN index level r.1 r.2
+    refine DecP.congr (DecP.bind (skel_folds level.fold s) (dec_folds level.fold s.claim)
+      (d₂ := fun alphas h ↦ ((h.take (2 ^ (logN - (A + level.fold)))).mapM
+        Ev.readVal).map (WhirTrace.final alphas)) fun r hr ↦ ?_) fun h ↦ rfl
+    have := dec_finCut logN index level (roundsSt s r) r.1
     rwa [hr, hA] at this
   | index, level :: next :: rest, s, A, hA => by
     simp only [whirLevelsGF, VerifierProgram.bind_eq]
-    rw [show (fun r : WhirState × List FoldRound ↦ midTailC logN index level next (fun high s' ↦
+    rw [show (fun r : List E × E ↦ midTailC logN index level next (fun s' ↦
         (whirLevelsGF logN (finCut logN) (index + 1) (next :: rest) s').bind fun tr ↦
-          VerifierProgram.ret (WhirTrace.mid r.2 high tr)) r.1 r.2) =
-        fun r ↦ (midTailPre logN index level next r.1 r.2).bind fun p ↦
-          (whirLevelsGF logN (finCut logN) (index + 1) (next :: rest) p.2).bind fun tr ↦
-            VerifierProgram.ret (WhirTrace.mid r.2 p.1 tr) from
+          VerifierProgram.ret (WhirTrace.mid r.1 tr)) (roundsSt s r) r.1) =
+        fun r ↦ (midTailPre logN index level next (roundsSt s r) r.1).bind fun s' ↦
+          (whirLevelsGF logN (finCut logN) (index + 1) (next :: rest) s').bind fun tr ↦
+            VerifierProgram.ret (WhirTrace.mid r.1 tr) from
       funext fun r ↦ midTailC_eq_pre _ _ _ _ _ _ _]
-    refine DecP.congr (DecP.bind (skel_foldRounds level.fold s) (dec_foldRounds level.fold s)
-      (d₂ := fun rounds h' ↦
-        (decHigh level.fold
-          (h'.take (skMidTail logN index (A + level.fold) level next).length)).bind
-          fun high ↦ (decLevels logN (index + 1) (A + level.fold) (next :: rest)
-            ((h'.drop (skMidTail logN index (A + level.fold) level next).length).take
-              (skLevels logN (index + 1) (A + level.fold) (next :: rest)).length)).map fun tr ↦
-            WhirTrace.mid rounds high tr) fun r hr ↦ ?_) fun h ↦ rfl
-    have hr' : r.1.alphas.length = A + level.fold := by rw [hr, hA]
-    refine DecP.congr (DecP.bind ((skel_midTailPre logN index level next r.1 r.2).mono
-        (sk' := skMidTail logN index (A + level.fold) level next) (by rw [hr']) fun _ h ↦ h)
-      (dec_midTailPre logN index level next r.1 r.2)
-      (d₂ := fun high h'' ↦ (decLevels logN (index + 1) (A + level.fold) (next :: rest)
+    refine DecP.congr (DecP.bind (skel_folds level.fold s) (dec_folds level.fold s.claim)
+      (d₂ := fun alphas h' ↦
+        (decLevels logN (index + 1) (A + level.fold) (next :: rest)
+          ((h'.drop (skMidTail logN index (A + level.fold) level next).length).take
+            (skLevels logN (index + 1) (A + level.fold) (next :: rest)).length)).map fun tr ↦
+          WhirTrace.mid alphas tr) fun r hr ↦ ?_) fun h ↦ rfl
+    have hr' : (roundsSt s r).alphas.length = A + level.fold := by rw [hr, hA]
+    refine DecP.drop (d := fun h'' ↦ (decLevels logN (index + 1) (A + level.fold) (next :: rest)
         (h''.take (skLevels logN (index + 1) (A + level.fold) (next :: rest)).length)).map
-          fun tr ↦
-          WhirTrace.mid r.2 high tr) fun p hp ↦ ?_) fun h ↦ rfl
-    have hp' : p.2.alphas.length = A + level.fold := by rw [hp, hr']
-    refine DecP.congr (DecP.bind ((skel_whirLevelsGF logN (index + 1) (next :: rest) p.2).mono
+          fun tr ↦ WhirTrace.mid r.1 tr)
+      ((skel_midTailPre logN index level next (roundsSt s r) r.1).mono
+        (sk' := skMidTail logN index (A + level.fold) level next) (by rw [hr']) fun _ h ↦ h)
+      fun p hp ↦ ?_
+    have hp' : p.alphas.length = A + level.fold := by rw [hp, hr']
+    refine DecP.congr (DecP.bind ((skel_whirLevelsGF logN (index + 1) (next :: rest) p).mono
         (sk' := skLevels logN (index + 1) (A + level.fold) (next :: rest)) (by rw [hp'])
         fun _ h ↦ h)
-      (dec_whirLevelsGF logN (index + 1) (next :: rest) p.2 (A + level.fold) hp')
-      (d₂ := fun tr _ ↦ some (WhirTrace.mid r.2 p.1 tr))
+      (dec_whirLevelsGF logN (index + 1) (next :: rest) p (A + level.fold) hp')
+      (d₂ := fun tr _ ↦ some (WhirTrace.mid r.1 tr))
       fun tr _ ↦ DecP.ret' _ id _ rfl) fun h ↦ ?_
     rcases decLevels logN (index + 1) (A + level.fold) (next :: rest)
       (h.take (skLevels logN (index + 1) (A + level.fold) (next :: rest)).length) <;> rfl
@@ -1724,8 +1644,7 @@ theorem dec_verifyStackedOpeningCut (stackLog ρ : ℕ) (claims : List StackClai
 
 /-- The skeleton of the cut body before the opening's trace. -/
 def skBodyHead (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
-  skCommitStack layout.stackLog ρ layout.stackLanes ++ skOod layout.stackLog ++ skFront layout ++
-    skRing ++ [Op.sample]
+  skCommitStack layout.stackLog ρ layout.stackLanes ++ skFront layout ++ skRing ++ [Op.sample]
 
 /-- The cut body's trace, read off its history. -/
 def decBody (layout : Verifier.Layout) (ρ : ℕ) (h : List Ev) : Option WhirTrace :=
@@ -1735,8 +1654,8 @@ theorem dec_veBodyCut (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     DecP (veBodyCut computedBytecodeValue pd layout ρ) id (decBody layout ρ) := by
   unfold veBodyCut
   simp only [VerifierProgram.bind_eq]
-  refine DecP.congr (DecP.drop (skel_commitStack _ _ _) fun _ _ ↦ DecP.drop (skel_readOod _)
-    fun _ _ ↦ DecP.drop (skel_frontProg _ skel_computedBytecodeValue layout pd) fun _ _ ↦
+  refine DecP.congr (DecP.drop (skel_commitStack _ _ _) fun _ _ ↦
+    DecP.drop (skel_frontProg _ skel_computedBytecodeValue layout pd) fun _ _ ↦
     DecP.drop (skel_ringSwitch _ _)
     fun _ _ ↦ dec_verifyStackedOpeningCut _ _ _) fun h ↦ ?_
   simp only [decBody, skBodyHead, List.drop_drop, List.length_append, List.length_singleton]

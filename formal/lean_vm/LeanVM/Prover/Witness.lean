@@ -205,46 +205,46 @@ open LeanVM.Protocol.Halting LeanVM.Protocol.Verifier
 /-! ### The typed rows, flattened -/
 
 theorem xorRow_toArray {F : Type} (r : XorRow F) : (toElements r).toArray =
-    #[r.pc, r.fp, r.oA, r.oB, r.oC, r.vA[0], r.vA[1], r.vB[0], r.vB[1], r.rA, r.rB, r.rC,
-      r.rbc] := by
+    #[r.pc, r.fp, r.oA, r.oB, r.oC, r.vA[0], r.vA[1], r.vA[2], r.vB[0], r.vB[1], r.vB[2], r.rA,
+      r.rB, r.rC, r.rbc] := by
   obtain ⟨pc, fp, oA, oB, oC, vA, vB, rA, rB, rC, rbc⟩ := r
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray]
   repeat rw [Vector.toList_append]
-  rw [vec2_toList, vec2_toList]
+  rw [vec3_toList, vec3_toList]
   simp
 
 theorem mulRow_toArray {F : Type} (r : MulRow F) : (toElements r).toArray =
-    #[r.pc, r.fp, r.oA, r.oB, r.oC, r.vA[0], r.vA[1], r.vB[0], r.vB[1], r.rA, r.rB, r.rC,
-      r.rbc] := by
+    #[r.pc, r.fp, r.oA, r.oB, r.oC, r.vA[0], r.vA[1], r.vA[2], r.vB[0], r.vB[1], r.vB[2], r.rA,
+      r.rB, r.rC, r.rbc] := by
   obtain ⟨pc, fp, oA, oB, oC, vA, vB, rA, rB, rC, rbc⟩ := r
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray]
   repeat rw [Vector.toList_append]
-  rw [vec2_toList, vec2_toList]
+  rw [vec3_toList, vec3_toList]
   simp
 
 theorem setRow_toArray {F : Type} (r : SetRow F) : (toElements r).toArray =
-    #[r.pc, r.fp, r.o, r.k[0], r.k[1], r.r, r.rbc] := by
+    #[r.pc, r.fp, r.o, r.k[0], r.k[1], r.k[2], r.r, r.rbc] := by
   obtain ⟨pc, fp, o, k, rr, rbc⟩ := r
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray]
   repeat rw [Vector.toList_append]
-  rw [vec2_toList]
+  rw [vec3_toList]
   simp
 
 theorem derefRow_toArray {F : Type} (r : DerefRow F) : (toElements r).toArray =
-    #[r.pc, r.fp, r.o1, r.o2, r.o3, r.fpc, r.ffp, r.p, r.v3[0], r.v3[1], r.r1, r.r2, r.r3,
-      r.rbc] := by
+    #[r.pc, r.fp, r.o1, r.o2, r.o3, r.fpc, r.ffp, r.p, r.v3[0], r.v3[1], r.v3[2], r.r1, r.r2,
+      r.r3, r.rbc] := by
   obtain ⟨pc, fp, o1, o2, o3, fpc, ffp, p, v3, r1, r2, r3, rbc⟩ := r
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray]
   repeat rw [Vector.toList_append]
-  rw [vec2_toList]
+  rw [vec3_toList]
   simp
 
 theorem jumpRow_toArray {F : Type} (r : JumpRow F) : (toElements r).toArray =
@@ -269,13 +269,13 @@ theorem keccakRow_toArray {F : Type} (r : KeccakRow F) : (toElements r).toArray 
   simp [Vector.toList_push, Vector.toList_toArray]
 
 theorem memRow_toArray {F : Type} (r : MemRow F) : (toElements r).toArray =
-    #[r.m[0], r.m[1], r.idx, r.cntFin] := by
+    #[r.m[0], r.m[1], r.m[2], r.idx, r.cntFin] := by
   obtain ⟨m, idx, cntFin⟩ := r
   simp [circuit_norm, explicit_provable_type, ProvableStruct.toComponents]
   apply Array.toList_inj.mp
   rw [Vector.toList_toArray]
   repeat rw [Vector.toList_append]
-  rw [vec2_toList]
+  rw [vec3_toList]
   simp
 
 theorem bytecodeRow_toArray {F : Type} (r : BytecodeRow F) : (toElements r).toArray =
@@ -957,7 +957,8 @@ theorem midStates_getD (R : Array (Array K)) (h x : ℕ) (hx : x < 2 ^ h) :
 /-- The memory block's cells. -/
 theorem memCell_trace (hb : TraceBounds t) (x : ℕ) (hx : x < 2 ^ t.logMemorySize) (k : ℕ) :
     cellOf (tableAt (traceWitness prog input t) 6) x k =
-      (#[(t.memory ⟨x, hx⟩).limb 0, (t.memory ⟨x, hx⟩).limb 1, addressOfIndex x,
+      (#[(t.memory ⟨x, hx⟩).limb 0, (t.memory ⟨x, hx⟩).limb 1, (t.memory ⟨x, hx⟩).limb 2,
+        addressOfIndex x,
         g ^ skelMemFin t.memory t.runSkels (addressOfIndex x)][k]?).getD 0 := by
   rw [cellOf, traceWitness_eq hb, skelWitness_tableAt_table]
   show ((List.ofFn fun i : Fin (2 ^ t.logMemorySize) ↦ rawRow (memRowOf t.memory i
@@ -999,8 +1000,8 @@ open Air.Flat (EnsembleWitness)
 
 /-! ### The executable dispatch -/
 
-/-- The opcode tables' first global columns follow the five framework columns. -/
-theorem globalColumnBases_ge : ∀ j : Fin 6, 5 ≤ globalColumnBases.getD j 0 := by decide +kernel
+/-- The opcode tables' first global columns follow the six framework columns. -/
+theorem globalColumnBases_ge : ∀ j : Fin 6, 6 ≤ globalColumnBases.getD j 0 := by decide +kernel
 
 /-- The table a column number of an opcode table falls in is that table. -/
 theorem tableIndexOf_base : ∀ j : Fin 6, ∀ i : Fin (width (opIdx j)),
@@ -1012,7 +1013,7 @@ theorem keccak_numbers : keccakOut = 41 ∧ keccakInw = 76 ∧ Verifier.keccakCn
 
 /-- The columns, by number. -/
 theorem colsOf_getD {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ) (n : ℕ)
-    (hn : n < 194) :
+    (hn : n < 201) :
     (colsOf img acc logs).getD n #[] =
       columnAt img acc logs (midStates (acc.tabs.getD 5 #[]) (logs.getD 5 0)) n := by
   simp only [colsOf, Array.getD_eq_getD_getElem?, Array.getElem?_ofFn, hn, dite_true,
@@ -1031,24 +1032,24 @@ theorem columnAt_base {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : Lis
   obtain ⟨h41, h76, -⟩ := keccak_numbers
   unfold columnAt
   rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
-    ite_eq_right (by omega), ite_eq_right (by omega)]
+    ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega)]
   simp only [hidx, Nat.add_sub_cancel_left, h41, h76]
 
 /-- The memory's limb columns, by number. -/
 theorem columnAt_limb {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (mids : Array KeccakState) (k : ℕ) (hk : k < 2) :
+    (mids : Array KeccakState) (k : ℕ) (hk : k < 3) :
     columnAt img acc logs mids k = Array.ofFn (n := 2 ^ κ) fun x ↦ (img x).limb ⟨k, hk⟩ := by
   interval_cases k <;> rfl
 
-theorem columnAt_two {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (mids : Array KeccakState) : columnAt img acc logs mids 2 = acc.mem := rfl
+theorem columnAt_mem {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
+    (mids : Array KeccakState) : columnAt img acc logs mids 3 = acc.mem := rfl
 
-theorem columnAt_three {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
-    (mids : Array KeccakState) : columnAt img acc logs mids 3 = acc.bc := rfl
+theorem columnAt_bc {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
+    (mids : Array KeccakState) : columnAt img acc logs mids 4 = acc.bc := rfl
 
-theorem columnAt_four {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
+theorem columnAt_qkeccak {κ : ℕ} (img : MemoryImage κ) (acc : Rows) (logs : List ℕ)
     (mids : Array KeccakState) :
-    columnAt img acc logs mids 4 = qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) mids :=
+    columnAt img acc logs mids 5 = qkeccakColumn (acc.tabs.getD 5 #[]) (logs.getD 5 0) mids :=
   rfl
 
 /-- An output word of `outWordsOf`, as the pass lists it. -/
@@ -1074,7 +1075,7 @@ theorem tabs_trace' (hv : ValidExecution prog input t) (hb : TraceBounds t) (j :
 
 /-- **The memory columns**, computed: the image's limbs and the finalize counts. -/
 theorem memColumn_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (logs : List ℕ)
-    (mids : Array KeccakState) (k : Fin 3) :
+    (mids : Array KeccakState) (k : Fin 4) :
     columnAt t.memory (traceRows t) logs mids k =
       (witnessColumn prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
         (traceWitness prog input t) (memCol k)).toArray := by
@@ -1098,27 +1099,27 @@ theorem memColumn_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) 
   obtain ⟨k, hk⟩ := k
   by_cases hx : x < 2 ^ t.logMemorySize
   · rw [ite_eq_left hx, memCell_trace hb x hx]
-    by_cases hk2 : k < 2
+    by_cases hk2 : k < 3
     · rw [columnAt_limb _ _ _ _ k hk2, Array.getElem?_ofFn, dite_eq_left_of_eq_true (eq_true hx)]
       interval_cases k <;> simp [memRowCell]
-    · obtain rfl : k = 2 := by omega
-      rw [columnAt_two, Array.getElem?_eq_getElem (by rw [hI.mem.1]; exact hx), hI.mem.2]
+    · obtain rfl : k = 3 := by omega
+      rw [columnAt_mem, Array.getElem?_eq_getElem (by rw [hI.mem.1]; exact hx), hI.mem.2]
       simp [memRowCell, skelMemFin]
   · rw [ite_eq_right hx]
-    by_cases hk2 : k < 2
+    by_cases hk2 : k < 3
     · rw [columnAt_limb _ _ _ _ k hk2, Array.getElem?_ofFn,
         dite_eq_right_of_eq_false (eq_false hx)]
-    · obtain rfl : k = 2 := by omega
-      rw [columnAt_two, Array.getElem?_eq_none (by rw [hI.mem.1]; omega)]
+    · obtain rfl : k = 3 := by omega
+      rw [columnAt_mem, Array.getElem?_eq_none (by rw [hI.mem.1]; omega)]
 
 /-- **The bytecode's finalize counts**, computed. -/
 theorem bfcntColumn_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (logs : List ℕ)
     (mids : Array KeccakState) :
-    columnAt t.memory (traceRows t) logs mids 3 =
+    columnAt t.memory (traceRows t) logs mids 4 =
       (witnessColumn prog (witnessSizes (traceWitness prog input t) (traceWitness_pos hv hb))
         (traceWitness prog input t) bfcntCol).toArray := by
   have hI := rowsInv_trace (input := input) hv
-  rw [columnAt_three]
+  rw [columnAt_bc]
   apply Array.ext_getElem?
   intro x
   rw [Vector.getElem?_toArray]
@@ -1311,7 +1312,7 @@ theorem cols_trace (hv : ValidExecution prog input t) (hb : TraceBounds t) (c : 
     obtain ⟨i, hi1⟩ := i
     obtain rfl : i = 0 := by change i < 1 at hi1; omega
     exact (congrArg (columnAt t.memory (traceRows t) logs _) refCol_keccakCol).trans
-      ((columnAt_four _ _ _ _).trans ((qkeccak_trace hv hb (hl 5 (by omega))).trans
+      ((columnAt_qkeccak _ _ _ _).trans ((qkeccak_trace hv hb (hl 5 (by omega))).trans
         (column_toArray_committed _ _ keccakCol not_isVirtual_keccakCol).symm))
   | j + 3, hj, i =>
     have hj6 : j < 6 := by omega
@@ -1495,16 +1496,16 @@ theorem column_at_placement (q : Column (leanIsaμ prog s)) (c : Col) (h : ¬ Is
 
 /-- The writes of the prover's stack: the placements of the instance's columns, with their
 arrays. -/
-theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 194) :
+theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 201) :
     ∀ a, a ∈ (verifierLayout prog s).placements.zip cols.toList ↔ ∃ c : Col,
       a = ((verifierLayout prog s).placements.getD (refCol c) none, cols.getD (refCol c) #[]) := by
-  have hlen : (verifierLayout prog s).placements.length = 194 := by
-    show (placementsOf (refKappas prog s)).1.length = 194
+  have hlen : (verifierLayout prog s).placements.length = 201 := by
+    show (placementsOf (refKappas prog s)).1.length = 201
     rw [placementsOf_pyKappas]
     simp [length_pyKappas]
-  have hz : ((verifierLayout prog s).placements.zip cols.toList).length = 194 := by
+  have hz : ((verifierLayout prog s).placements.zip cols.toList).length = 201 := by
     simp [hlen, hsize]
-  have hget : ∀ i (hi : i < 194),
+  have hget : ∀ i (hi : i < 201),
       ((verifierLayout prog s).placements.zip cols.toList)[i]'(hz ▸ hi) =
         ((verifierLayout prog s).placements.getD i none, cols.getD i #[]) := by
     intro i hi
@@ -1525,7 +1526,7 @@ theorem mem_zip_placements {cols : Array (Array K)} (hsize : cols.size = 194) :
 /-- **The stack the prover writes is the stack its columns are read off**: given each column's
 array is the instance's column of `q`, and `q` is zero past the blocks. -/
 theorem stackArray_eq (q : Column (leanIsaμ prog s)) (cols : Array (Array K))
-    (hsize : cols.size = 194)
+    (hsize : cols.size = 201)
     (hcols : ∀ c : Col, cols.getD (refCol c) #[] = ((inst prog s).column q c).values.toArray)
     (hzero : ∀ x (hx : x < 2 ^ leanIsaμ prog s), (blocks prog s).total ≤ x → q.values[x] = 0) :
     stackArray (verifierLayout prog s) cols = q.values.toArray := by
@@ -1703,7 +1704,7 @@ theorem buildWitness_spec (hv : ValidExecution prog input t)
     (verifierLayout prog (traceSizes prog input t))
   rw [verifierLayout_tableLogHeights] at hC hS
   have hsize :
-      (colsOf t.memory (traceRows t) (tableLogs (traceSizes prog input t))).size = 194 := by
+      (colsOf t.memory (traceRows t) (tableLogs (traceSizes prog input t))).size = 201 := by
     unfold colsOf
     exact Array.size_ofFn
   refine ⟨rowsList_trace hv hb, hL, fun c ↦ by rw [hC]; exact cols_trace hv hb c, ?_,

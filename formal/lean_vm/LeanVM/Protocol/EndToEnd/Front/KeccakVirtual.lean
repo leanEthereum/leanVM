@@ -24,7 +24,7 @@ its `q_keccak` words by `qkOf` (`qkOf_eq`). Word `x` of slot `slot` of the Kecca
 `q_keccak`'s word `x + 2^τ · slot` (`word_eq_qkOf`), so the region's states are the reduction's
 `inState` (`state_eq_inState`).
 
-The `56` virtual columns of `KECCAK` (`derivedCol k`, global column `107 + k`) hold, at step `x`
+The `56` virtual columns of `KECCAK` (`derivedCol k`, global column `114 + k`) hold, at step `x`
 (`virtCell`): output word `k` of twelve rounds from the committed middle state (`k < 35`), and
 input word `k - 35`, over the input lanes, `F` and `fill1` (`derived_getD`). So a virtual claim
 holds of a candidate exactly when the extension of `virtCell k` over the steps is its value
@@ -166,9 +166,9 @@ def virtCell (q : Column (verifierLayout prog s).stackLog) (k x : ℕ) : K :=
   if k < 35 then outQ prog s q x k
   else KeccakGkr.inWord (s.τ 5) (qkOf (verifierLayout prog s) q) x (k - 35)
 
-/-- The global column of virtual column `k` is `107 + k`. -/
-theorem refCol_derivedCol (k : Fin 56) : refCol (derivedCol k) = 107 + k.val := by
-  rw [derivedCol, refCol_opIdx 5, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 66 by decide]
+/-- The global column of virtual column `k` is `114 + k`. -/
+theorem refCol_derivedCol (k : Fin 56) : refCol (derivedCol k) = 114 + k.val := by
+  rw [derivedCol, refCol_opIdx 5, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 73 by decide]
   dsimp only
   omega
 
@@ -231,13 +231,13 @@ column `k` at `pt` (`τ_KECCAK` coordinates) holds of a candidate exactly when t
 the steps of `virtCell k` is the claimed value. -/
 theorem virtHolds_iff (q : Column (verifierLayout prog s).stackLog) (k : Fin 56) (pt : List E)
     (hl : pt.length = s.τ 5) (v : E) :
-    WireHolds prog s ⟨107 + k.val, pt, v⟩ q ↔
+    WireHolds prog s ⟨114 + k.val, pt, v⟩ q ↔
       KeccakGkr.stepMle (s.τ 5) pt (virtCell prog s q k.val) = v := by
   let z : Vector E (s.τ 5) := ⟨pt.toArray, by simpa using hl⟩
   have hz : z.toList = pt := by simp [z]
   have h := wireHolds_iff prog s (derivedCol k) z v q
   rw [refCol_derivedCol] at h
-  refine (show WireHolds prog s ⟨107 + k.val, pt, v⟩ q ↔ _ from h).trans ?_
+  refine (show WireHolds prog s ⟨114 + k.val, pt, v⟩ q ↔ _ from h).trans ?_
   have hs : ∀ x ∈ range (2 ^ s.τ 5), KeccakGkr.eqAt pt x *
       ofK (((leanIsaInstance prog s).column (toI prog s q) (derivedCol k)).values.getD x 0) =
       KeccakGkr.eqAt pt x * ofK (virtCell prog s q k.val x) :=

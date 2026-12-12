@@ -888,7 +888,7 @@ open LeanVM.Parameters LeanVM.Protocol CompPoly CMlPolynomialEval
 def arbitrary : Column 3 := ⟨#v[K.ofBits 9, K.ofBits 8, K.ofBits 7, K.ofBits 6, K.ofBits 5, K.ofBits 4, K.ofBits 3, K.ofBits 2]⟩
 
 /-- A point of `E` outside `K`. -/
-def u : E := E.ofLimbs 0 1
+def u : E := E.ofLimbs 0 1 0
 
 example : ¬ IsInK u := by decide
 
@@ -1147,8 +1147,8 @@ def nodes : Fin 3 → E := ![0, 1, y]
 /-- Unit weights on two coordinates. -/
 def wtOne : CoordWeights E Unit 2 := unitWeights
 
-/-- The word with limbs `c0`, `c1`. -/
-def e (c0 c1 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1)
+/-- The word with limbs `c0`, `c1`, `c2`. -/
+def e (c0 c1 c2 : ℕ) : E := E.ofLimbs (K.ofBits c0) (K.ofBits c1) (K.ofBits c2)
 
 /-! ### The plain sumcheck, by hand -/
 
@@ -1161,7 +1161,7 @@ def T : E := weightedSum V wtOne ctx
 def s0 : SumcheckRound.Stmt Unit E 0 := ((), (#v[], T))
 /-- The honest first round polynomial, by its coefficients: each guard evaluates its terms
 afresh, and the interpolation is the costly step. -/
-def q0 : SumcheckRound.Message E 2 := #v[e 0 2, e 0 2, e 2 4]
+def q0 : SumcheckRound.Message E 2 := #v[e 1 0 1, e 1 0 1, e 1 0 0]
 
 #guard q0 = roundPoly V wtOne nodes ctx 0 #v[]
 
@@ -1178,7 +1178,7 @@ def s1 : SumcheckRound.Stmt Unit E 1 :=
 #guard s1.2.2 = V.summand ctx #v[0, r0] + V.summand ctx #v[1, r0]
 #guard s1.2.2 = claim V wtOne ctx 1 #v[r0]
 
-def q1 : SumcheckRound.Message E 2 := #v[e 0x18 0x3e, e 0x7c 0xcb, e 0x5a 0x93]
+def q1 : SumcheckRound.Message E 2 := #v[e 0 1 1, e 0 0 1, e 0 0 0]
 
 #guard q1 = roundPoly V wtOne nodes ctx 1 s1.2.1
 
@@ -1224,7 +1224,7 @@ def Tn : E := weightedSum V wtEq ctx
   a * c * (1 * c)
 
 def n0 : SumcheckRound.Stmt Unit E 0 := ((), (#v[], Tn))
-def h0 : SumcheckRound.Message E 2 := #v[e 3 7, e 1 2, e 5 8]
+def h0 : SumcheckRound.Message E 2 := #v[e 1 1 1, e 0 0 1, e 0 1 1]
 
 #guard h0 = roundPoly V wtEq nodes ctx 0 #v[]
 
@@ -1234,7 +1234,7 @@ def h0 : SumcheckRound.Message E 2 := #v[e 3 7, e 1 2, e 5 8]
 
 def n1 : SumcheckRound.Stmt Unit E 1 :=
   SumcheckRound.next 0 n0 (SumcheckRound.evaluate 2 h0 r0) r0
-def h1 : SumcheckRound.Message E 2 := #v[e 0x18 0x3e, e 0x7c 0xcb, e 0x5a 0x93]
+def h1 : SumcheckRound.Message E 2 := #v[e 0 1 1, e 0 0 1, e 0 0 0]
 
 #guard h1 = roundPoly V wtEq nodes ctx 1 n1.2.1
 
@@ -1284,7 +1284,7 @@ def V3 : Virtual E Unit NoOracle Unit 2 3 where
 def nodes4 : Fin 4 → E := ![0, 1, y, y + 1]
 
 def T3 : E := weightedSum V3 wtOne ctx
-def k0 : SumcheckRound.Message E 3 := #v[e 5 9, e 9 0x14, e 8 0x17, e 5 9]
+def k0 : SumcheckRound.Message E 3 := #v[e 0 0 1, e 0 0 1, e 0 1 0, e 0 0 1]
 
 #guard k0 = roundPoly V3 wtOne nodes4 ctx 0 #v[]
 

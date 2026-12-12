@@ -332,8 +332,8 @@ theorem corr_sumcheckBy_lt {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
     obtain ⟨hlen, hev⟩ := hround pre st h hlt
     have hco : coeffsOf (count - 1) (fun x ↦ claimOf (pre ++ [x])) = round st :=
       coeffsOf_eq (by omega) (by omega) hev
-    simp only [sumcheckBy, hSumcheck, hco, ← wire_eq, Script.bind_assoc', roundGrind_eq hlen]
-    refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
+    simp only [sumcheckBy, hSumcheck, hco, ← wire_eq]
+    refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
     refine Corr.bind (fun a b hab ↦ ?_) _ _
       (corr_sumcheckBy_lt count hc hc' claimOf round fold Inv n hround hfold modes (pre ++ [c])
         (fold st c) (hfold pre st c h hlt) (by simp at hn ⊢; omega))
@@ -615,9 +615,8 @@ theorem corr_pack (hr : r.length = P + 1) : ∀ (rs acc : List E) (st : PackStat
     have hco : coeffsOf 2 (fun x ↦ FP T P s w r (acc ++ [x])) =
         packRound (kappaAt s) w.toArray st :=
       coeffsOf_eq (length_packRound _ _ _) (by norm_num) fun x ↦ packRound_eval hr h hlt x
-    simp only [List.map_cons, sumcheckBy, hPack, hco, ← wire_eq, Script.bind_assoc',
-      roundGrind_eq (length_packRound _ _ _)]
-    refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
+    simp only [List.map_cons, sumcheckBy, hPack, hco, ← wire_eq]
+    refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
     refine Corr.bind (fun a b hab ↦ ?_) _ _ (corr_pack hr rs (acc ++ [c]) (packFold st c)
       (packInv_fold hr h hlt c) (by simp [packFold, hrs]))
     obtain ⟨h1, h2, h3⟩ := hab
@@ -1050,7 +1049,7 @@ theorem corr_layer {P : ℕ} {col' col : ℕ → K} (hcol : ColAgree P col' col)
   obtain ⟨h1, h2, h3, h4⟩ := hab2
   obtain ⟨t0, t1, t2⟩ := posInv_full h2 h4
   refine corr_sendList (by rw [t0, t1, t2, h1]) ?_
-  refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun b ↦ ?_
+  refine Corr.bind_same _ fun b ↦ ?_
   refine corr_ret ⟨?_, keccakInstanceWeights_length s, hacc, keccakLinearTranspose_length _⟩
   rw [t0, t1, t2, h1, batchWeights_eq]
 
@@ -1115,10 +1114,10 @@ theorem hSumcheck_append (count : ℕ) (F : List E → E) :
     simp only [List.nil_append, hSumcheck, Script.ret_bind, List.append_nil]
     exact (Script.bind_ret _).symm
   | mode :: m1, m2, pre => by
-    simp only [List.cons_append, hSumcheck, Script.bind_assoc', Script.ret_bind]
-    refine congrArg _ (funext fun _ ↦ congrArg _ (funext fun _ ↦ congrArg _ (funext fun c ↦ ?_)))
+    simp only [List.cons_append, hSumcheck, Script.bind_assoc, Script.ret_bind]
+    refine congrArg _ (funext fun _ ↦ congrArg _ (funext fun c ↦ ?_))
     rw [hSumcheck_append count F m1 m2 (pre ++ [c])]
-    simp only [Script.bind_assoc', Script.ret_bind, List.append_assoc, List.cons_append,
+    simp only [Script.bind_assoc, Script.ret_bind, List.append_assoc, List.cons_append,
       List.nil_append]
 
 /-- A sumcheck after the challenges `y` is the sumcheck of the family at `y`. -/
@@ -1474,7 +1473,7 @@ theorem corr_open (hcol : ColAgree P col' col) (claim first : KeccakClaim)
       rw [hw o (Finset.mem_range.1 ho) z (Finset.mem_range.1 hz)]
   unfold openProve
   rw [List.replicate_add (P + 4) qkeccakSlotBits, hSumcheck_append]
-  simp only [Script.bind_assoc', Script.ret_bind, List.nil_append]
+  simp only [Script.bind_assoc, Script.ret_bind, List.nil_append]
   have hpk : (claim.point.take P).length = P := by simp [hshape.2.1]
   have h16 : 2 ^ (P + 4) = 2 ^ P * 16 := by rw [pow_add]; norm_num
   -- the step stage
@@ -1596,7 +1595,6 @@ theorem corr_keccak (hcol : ColAgree P col' col) {inst : List E} (hi : inst.leng
       (hKeccak P col inst output inputs) := by
   unfold keccakProve hKeccak
   simp only [Script.bind_eq]
-  refine Corr.bind_same _ fun _ ↦ ?_
   refine Corr.bind (fun seg seg' h ↦ ?_) _ _ (corr_sampleN keccakSegmentBits)
   obtain ⟨rfl, hs⟩ := h
   rw [keccakSegmentBits_eq] at hs
@@ -1605,7 +1603,7 @@ theorem corr_keccak (hcol : ColAgree P col' col) {inst : List E} (hi : inst.leng
   refine Corr.bind (fun c c' h ↦ ?_) _ _
     (corr_layers hcol 12 0 rfl _ (firstClaim_shape _ hi hs hw))
   obtain ⟨rfl, hsh⟩ := h
-  refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun gamma ↦ ?_
+  refine Corr.bind_same _ fun gamma ↦ ?_
   exact corr_open hcol c _ hsh hi inputs.1 gamma _ _
     (fun o _ z _ ↦ by rw [firstClaim_drop hi, firstClaim_weights, slotWeightOf_eq]; rfl)
     (fun o ho z hz ↦ inputSlotWeights_getD inputs.1 ho hz)

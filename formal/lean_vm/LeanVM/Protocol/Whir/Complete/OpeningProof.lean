@@ -44,24 +44,17 @@ theorem openingComplete : OpeningComplete := by
   simp only [verifyWhir, hc, Verifier.liftOption, VerifierProgram.bind_eq, VerifierProgram.ret_bind,
     List.head?_cons, Option.map_some, Option.getD_some]
   set scales := powers c claims.length
-  have hst : (stackTable μ q).toArray.size = (2 ^ (μ - laneBits) + 0) * 2 ^ laneBits := by
-    simp [← pow_add, Nat.sub_add_cancel hμ6]
-  have hbs : (basisTable μ scales claims).toArray.size = 2 ^ (μ - laneBits) * 2 ^ laneBits := by
-    simp [basisTable, ← pow_add, Nat.sub_add_cancel hμ6]
+  have hst : (stackTable μ q).toArray.size = 2 ^ laneBits * 2 ^ (μ - laneBits) := by
+    simp [← pow_add, Nat.add_sub_cancel' hμ6]
+  have hbs : (basisTable μ scales claims).toArray.size = 2 ^ laneBits * 2 ^ (μ - laneBits) := by
+    simp [basisTable, ← pow_add, Nat.add_sub_cancel' hμ6]
   refine follows_levelsA μ laneBits _ (⟨laneBits, R, q₀⟩ :: rest) 0 μ _ _ _ _ (stackWord μ R q)
     (2 ^ laneBits) (ladderOK_of_ladder hadm hc) rfl ?_
   intro level hl
   simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hl
   subst hl
-  refine ⟨rfl, hbs, hst, ?_, ?_, ?_, ?_, ?_⟩
-  · have : 2 ^ (μ - laneBits) ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) (by omega)
-    have : (2 : ℕ) ^ 30 + 6 ≤ 2 ^ 61 := by norm_num
-    simp only [laneBits] at *
-    omega
-  · rw [dot_values_eq_dot hμ6 q scales claims hholds,
-      dot_eq_sum _ _ (by simp [basisTable])]
-    simp only [List.size_toArray, Array.getD_eq_getD_getElem?, List.getElem?_toArray,
-      ← List.getD_eq_getElem?_getD]
+  refine ⟨rfl, hbs, hst, ?_, ?_, ?_, ?_⟩
+  · rw [dot_values_eq_dot hμ6 q scales claims hholds]
   · simp only [List.length_nil]; omega
   · intro x hx
     simp only [runW, List.nil_append, List.foldl_nil]
@@ -71,7 +64,7 @@ theorem openingComplete : OpeningComplete := by
   · intro p hp
     have h := laneCodes_eq (μ - laneBits) laneBits (stackTable μ q)
       (by simp [← pow_add, Nat.sub_add_cancel hμ6]) p
-    simp only [vfold, List.foldl_nil, lanesOfV, ite_true]
+    simp only [lanesOfV, ite_true]
     rw [readRow_stackWord hμ6 q hp]
     exact h
 

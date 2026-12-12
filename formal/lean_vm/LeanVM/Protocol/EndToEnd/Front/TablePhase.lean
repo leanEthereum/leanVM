@@ -182,9 +182,8 @@ end
 ## The bus phase on doom
 
 `verifyBusBalance layout` (`crates/verifier/src/bus.rs`) is the oracle protocol's `busPhase`
-(`LeanVM.Protocol.Bus`) on the wire, with two parts the protocol does not have: the grind before
-the fingerprint challenges (`busGrindingBits`, the challenges' error `2^{μ_bus}/|E|` discounted by
-it) and the bytecode share's sumcheck (`BusShare`), which returns only the true share, the
+(`LeanVM.Protocol.Bus`) on the wire, with a part the protocol does not have: the bytecode share's
+sumcheck (`BusShare`), which returns only the true share, the
 fingerprint's part the protocol computes from the public bytecode. Its parts are specified
 on the protocol's relations, in the calculus of verifier programs:
 
@@ -530,7 +529,7 @@ values, the bytecode's share and its evaluation (`shareProg`), and `k` of what w
 def busTailK {β : Type} (layout : Verifier.Layout) (k : BusWit → VerifierProgram β)
     (alphas : List E) (beta : E) (r : E × List E × List E) : VerifierProgram β := do
   VerifierProgram.require (r.1 ≠ 0)
-  let memory ← VerifierProgram.readScalars 2
+  let memory ← VerifierProgram.readScalars 3
   let mf ← VerifierProgram.readScalar
   let bf ← VerifierProgram.readScalar
   let (share, bytecodePoint, value) ← bytecodeShare alphas (r.2.1.take layout.logBytecode)
@@ -548,18 +547,14 @@ theorem shareProg_bind {β : Type} (weights low : List E) (words : List K)
   simp only [VerifierProgram.bind_eq, VerifierProgram.bind_assoc]
   congr 1
 
-/-- **The bus phase followed by `f`** is the depth's check, the grind, the fingerprint
-challenges, the grand product at the push side's depth, and the tail followed by `f` of the
+/-- **The bus phase followed by `f`** is the depth's check, the fingerprint challenges, the grand product at the push side's depth, and the tail followed by `f` of the
 result. -/
 theorem verifyBusBalance_bind_eq {β : Type} (layout : Verifier.Layout) (f : BusResult →
     VerifierProgram β) :
     (verifyBusBalanceEv computedBytecodeValue layout).bind f =
       (VerifierProgram.require
         ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)).bind
-        fun _ ↦ (VerifierProgram.grindProofOfWork
-          (busGrindingBits (busLayout [0, layout.logMemory, layout.logBytecode]
-            layout.push).depth)).bind fun _ ↦
-      abProg.bind fun ab ↦ (verifyGkrGrandProducts
+        fun _ ↦ abProg.bind fun ab ↦ (verifyGkrGrandProducts
         (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth).bind
         fun r ↦ busTailK layout (fun w ↦ f (w.result layout)) ab.1 ab.2 r := by
   rw [Complete.verifyBusBalanceEv_eq]
@@ -630,7 +625,7 @@ def BusWit.vals (w : BusWit) : Vector E I.busClaims := vecOf I.busClaims (w.memo
 /-- **The bus seam on the wire, at what was read**: the share is the bytecode's true share, and
 no candidate puts the protocol's output on the values read in the bus seam. -/
 def BusAt (w : BusWit) (h : List Ev) : Prop :=
-  w.point.length = I.μBus ∧ w.values.length = 3 ∧ w.memory.length = 2 ∧
+  w.point.length = I.μBus ∧ w.values.length = 3 ∧ w.memory.length = 3 ∧
     w.share = shareTotal (vecOf (2 ^ 4) w.alphas)
       (slotValues layout.bytecode (w.point.take layout.logBytecode)) ∧
     HDoom cands (Seam.bus I) (input, Bus.busOut hI (w.layer I input) (w.vals I)) h
@@ -638,7 +633,7 @@ def BusAt (w : BusWit) (h : List Ev) : Prop :=
 /-- `BusAt` from its parts. -/
 theorem busAt_of {alphas : List E} {beta : E} {point values memory : List E} {mf bf share : E}
     {bytecodePoint : List E} {value : E} {h : List Ev} (h1 : point.length = I.μBus) (h2 : values.length = 3)
-    (h3 : memory.length = 2)
+    (h3 : memory.length = 3)
     (h4 : share = shareTotal (vecOf (2 ^ 4) alphas)
       (slotValues layout.bytecode (point.take layout.logBytecode)))
     (h5 : HDoom cands (Seam.bus I) (input, Bus.busOut hI
@@ -672,11 +667,11 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
       (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩) h
   have hP : ∀ h x, P h → P (h ++ [Ev.read x]) := fun _ _ hp ↦ ⟨hp.1, hp.2.1, hp.2.2.append _⟩
   (Spec.require (Post := fun _ h ↦ P h) fun _ hp hc ↦ hp.resolve_left hc).bind' fun _ ↦
-  (readNSuccSpec P hP zero_le 1).bind' fun memory ↦
-  (Spec.readE (Post := fun _ h ↦ memory.length = 2 ∧ P h)
+  (readNSuccSpec P hP zero_le 2).bind' fun memory ↦
+  (Spec.readE (Post := fun _ h ↦ memory.length = 3 ∧ P h)
     (fun _ _ hp ↦ ⟨hp.1, hP _ _ hp.2⟩) zero_le).bind' fun mf ↦
   let P' : E → List Ev → Prop := fun bf h ↦ r.2.1.length = I.μBus ∧ r.2.2.length = 3 ∧
-    memory.length = 2 ∧
+    memory.length = 3 ∧
     HDoom cands (Seam.bus I) (input, Bus.busOut hI
       (layerStmtOf (input, (toAlpha alphas, beta)) I.μBus ⟨r.2.2, r.2.1⟩)
       (vecOf I.busClaims (memory ++ [mf, bf]))) h
@@ -702,8 +697,7 @@ noncomputable def busTailSpec {β : Type} {k : BusWit → VerifierProgram β}
 /-- **The bus phase, then a continuation** (`verify_bus_balance`, `bus.rs`): from the
 commitment's doom (no candidate satisfies `M3Holds`, `Seam.commit`) to the bus seam at what was
 read, then `f` of the result, specified from there by `K`, at the depth `μ_bus` of the push side.
-The fingerprint challenges are charged `L₀ · 2^{μ_bus} / |E|`, after the grind of
-`busGrindingBits μ_bus` bits (`hab`, the discounted bound); every later group of challenges (a
+The fingerprint challenges are charged `L₀ · 2^{μ_bus} / |E|`, the phase's lead; every later group of challenges (a
 sumcheck round's, the descendants' combination challenges with the next combiner, the bytecode
 share's rounds) at most `L₀ · 4 / |E|`. -/
 noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
@@ -716,17 +710,13 @@ noncomputable def busThenSpec {β : Type} {f : BusResult → VerifierProgram β}
     (hbc : layout.bytecode.length = 2 ^ (layout.logBytecode + busBits))
     (hlb : layout.logBytecode ≤ I.μBus) (o₀ : ∀ i, TheOracle I i)
     (hlt : abError I L₀ < 1)
-    (hab : (2 : ℝ≥0∞)⁻¹ ^ busGrindingBits I.μBus * (abError I L₀ + 0) ≤ εmax)
     (he : roundError L₀ 4 ≤ εmax) (hT : interpLead L₀ 2 (lambdaError L₀) ≤ εmax)
     (hlam : lambdaError L₀ + 0 ≤ εmax) (hs : roundError 1 2 + 0 ≤ εmax) :
     Spec ((verifyBusBalanceEv computedBytecodeValue layout).bind f)
-      (HDoom cands (Seam.commit I) input) Q εmax
-      (if busGrindingBits I.μBus = 0 then abError I L₀ + 0 else 0) T :=
+      (HDoom cands (Seam.commit I) input) Q εmax (abError I L₀ + 0) T :=
   Spec.congr (by rw [verifyBusBalance_bind_eq, hdepth]; rfl) <|
     (Spec.require (c := I.μBus < 64) (Post := fun _ h ↦ HDoom cands (Seam.commit I) input h)
       fun _ hp _ ↦ hp).bind' fun _ ↦
-    (Spec.grindP (Post := fun _ h ↦ HDoom cands (Seam.commit I) input h)
-      (busGrindingBits I.μBus) (fun _ hp ↦ hp.append _) hab).bind' fun _ ↦
     (abSpec16 I hI cands input hfin hcard hlt).bind' fun ab ↦
       if h : ab.1.length = 2 ^ busBits then
         ((gkrSpec I cands (input, (toAlpha ab.1, ab.2)) hI hfin hcard hμ he hT hlam).bind'
@@ -742,8 +732,7 @@ end
 ## The table sumcheck on doom
 
 `tablePhase layout bus` (`crates/verifier/src/lib.rs` and `bus.rs`) is the oracle
-protocol's `tableSumcheck` (`LeanVM.Protocol.TableSumcheck`) on the wire: a grind for the batch's
-degree, which the protocol does not have, the batching challenge `ξ`, the plain sumcheck of four coefficients per round (one left out on the wire), the evaluations
+protocol's `tableSumcheck` (`LeanVM.Protocol.TableSumcheck`) on the wire: the batching challenge `ξ`, the plain sumcheck of four coefficients per round (one left out on the wire), the evaluations
 of every table's columns, and the final check. Its doom is stated on the protocol's relations at the
 protocol's statement `(input, busOut …)` of what the bus phase read (`BusWit`):
 
@@ -909,29 +898,18 @@ noncomputable def tableSumcheckSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
       (fun _ ⟨evs, hs, hl, hc, hD⟩ ↦ ⟨ch, claim, evs, hs, hl, hc, hD⟩) (fun _ _ h ↦ h) le_rfl
       le_rfl le_rfl).mono (fun _ h ↦ h) (fun _ _ h ↦ h) le_rfl (sumcheckLead_mono _ zero_le) le_rfl
 
-open Classical in
-/-- The grind before `ξ`: for the batch's degree in `ξ`, its `n_constraints + N_TREES` powers less
-one (`lib.rs`). -/
-def xiGrindBits : ℕ := grindingBits (nCons + nTrees - 1)
-
 /-- **The table sumcheck** (`tablePhase`, `lib.rs`, `bus.rs`) after the bus phase
-read `w`: from the bus seam at `w` to the table seam on the wire. `ξ`, after a grind of
-`xiGrindBits` bits (`hxi`, the discounted bound), is charged `L₀ · (B + 2) / |E|`, each round
-`L₀ · 3 / |E|`. -/
+read `w`: from the bus seam at `w` to the table seam on the wire. `ξ`, the phase's lead, is charged
+`L₀ · (B + 2) / |E|`, each round `L₀ · 3 / |E|`. -/
 noncomputable def tablePhaseSpec (colOf : I.ColumnId → ℕ) (w : BusWit)
     (fid : TableFid I hI input layout colOf w) (hd : I.d ≤ 2) {L₀ : ℕ}
     (hfin : ∀ W, (cands W).Finite) (hcard : ∀ W, (cands W).ncard ≤ L₀) {T : ℝ≥0∞}
-    (he : roundError L₀ 3 ≤ εmax) (hT : T ≤ εmax)
-    (hxi : (2 : ℝ≥0∞)⁻¹ ^ xiGrindBits * (xiError I L₀ +
-      sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T) ≤ εmax) :
+    (he : roundError L₀ 3 ≤ εmax) (hT : T ≤ εmax) :
     Spec (tablePhaseClaims layout (w.result layout)) (BusAt I hI cands input layout w)
       (TablePost I cands input colOf) εmax
-      (if xiGrindBits = 0 then
-        xiError I L₀ + sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T
-      else 0) T :=
+      (xiError I L₀ + sumcheckLead (List.replicate (layout.tableLogHeights.foldl max 0) none) T)
+      T :=
   let s := busStmt I hI input w
-  (Spec.grindP (Post := fun _ h ↦ BusAt I hI cands input layout w h) xiGrindBits
-    (fun _ hp ↦ ⟨hp.1, hp.2.1, hp.2.2.1, hp.2.2.2.1, hp.2.2.2.2.append _⟩) hxi).bind' fun _ ↦
   (Spec.sampleE (xiError I L₀) (Post := fun ξ h ↦ HDoom cands
       (SumcheckRound.rel (tableFamily I) 0)
       ((s, ξ), (#v[], dot (fpsOf ξ) (w.result layout).totals)) h)
