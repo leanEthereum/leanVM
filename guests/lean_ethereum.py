@@ -3743,7 +3743,7 @@ def selector_tables(point, point1):
     return sel_eq
 
 
-def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem, tau_keccak_g, kappa_base, lam_cl, col_offsets, z_vals, c_table, point, point1, inner_total, yr_at_tail, sumcheck_target):
+def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem, tau_keccak_g, kappa_base, lam_cl, col_offsets, z_vals, c_table, point, point1, inner_total, yr_at_tail, sumcheck_target, ood_z, gmv):
     # Evaluate each transparent weight at the complete point in witness order.
     # A claim is its low point followed by the certified column's selector bits;
     # a q_keccak lane puts its slot's bits between the two.
@@ -3811,6 +3811,7 @@ def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem
                     assert kb[CLAIM_KAPPA_SRC[j]] * GEN ** nlow_adj == kb[COL_KAPPA_SRC[col]] * GEN ** COL_KAPPA_ADJ[col]
             inner_sum += lam_pow * low_eq * selectors[col]
             lam_pow *= lam_cl
+    lam_out = lam_pow
 
     # The Keccak reduction's claim on q_keccak, over the whole column and
     # ring-switched: it leads the batch at lam_cl^0.
@@ -3823,7 +3824,10 @@ def check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem
         if const(COL_KAPPA_ADJ[QKECCAK_COMMITTED_COL] != QKECCAK_SLOT_LOG):
             assert qkeccakv_g == kb[COL_KAPPA_SRC[QKECCAK_COMMITTED_COL]] * GEN ** COL_KAPPA_ADJ[QKECCAK_COMMITTED_COL]
     inner_sum += ring_switch_weight(z_vals, point1, c_table, qkeccakv_g) * selectors[QKECCAK_COMMITTED_COL]
-    assert inner_sum * yr_at_tail == sumcheck_target
+    # The OOD sample's claim, after the pool's: eq(z, .) over the stack's m variables.
+    ood_chain = HeapBuf(MAX_STACK_LOG + 1)
+    eq_prefix_chain(ood_chain, lam_out, ood_z, point1, gmv)
+    assert (inner_sum + ood_chain[gmv]) * yr_at_tail == sumcheck_target
 
 
 def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
@@ -3917,13 +3921,23 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     size_sel = gmv * LIG_MIN_SHIFT_INV  # g^(m - MIN)
     assert log(size_sel) < LIG_N_LOG_SIZES
 
+    # ---- the root's OOD sample (verifier read_ood) ----
+    # z of the stack's m variables, the first drawn by the permutation that takes the
+    # root's halves, then the stack's value at z.
+    sp, z_first = squeeze(sp, rate, (N_TABLES + 3) % 4 + 1)
+    ood_z = HeapBuf(MAX_STACK_LOG)
+    fs_out = fs_ptr(sp)
+    fs0 = match(log(size_sel), range(0, LIG_N_LOG_SIZES), lambda s: squeeze_point_from(fs_out, z_first, ood_z, LIG_MIN_LOG_SIZE + s))
+    # The value's permutation draws the first fingerprint weight.
+    rate = StackBuf(8)
+    ood_value, cursor = fs_next(rate, 0, cursor)
+    sp, w0 = squeeze(fs0, rate, 1)
+
     # ---- bus challenges ----
     # A tuple is fingerprinted linearly: slot x weighs its own challenge fp_w[x] (doc
-    # sec:gp). The first one's permutation takes the root's halves. The bus GKR's root-most
-    # layer is never its last, the push depth being at least BUS_MIN_MU, its least over
-    # executions of this bytecode.
+    # sec:gp). The bus GKR's root-most layer is never its last, the push depth being at
+    # least BUS_MIN_MU, its least over executions of this bytecode.
     assert log(g_bus_mu * INV_GEN ** BUS_MIN_MU) < SIZE_BITS
-    sp, w0 = squeeze(sp, rate, (N_TABLES + 3) % 4 + 1)
     no_rate = StackBuf(8)
     fp_w = HeapBuf(N_TUPLE_SLOTS)
     fp_w[GEN ** 0] = w0
@@ -3985,7 +3999,8 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     # from the seeded statement and rm, so `lam_cl` already depends on all of
     # them. Disjoint power ranges, as for the zc_xi-powers above:
     # the ring-switch claim takes lam_cl^0, the pool lam_cl^1 onward (bar the KECCAK
-    # virtual columns' claims, which the Keccak reduction consumed).
+    # virtual columns' claims, which the Keccak reduction consumed), and the OOD claim
+    # the power after the pool's last.
     sp, lam_cl = squeeze(sp, rate, 0)
     lam_pow = lam_cl
     for j in unroll(0, N_CLAIMS):
@@ -3998,6 +4013,8 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
                 else:
                     target += lam_pow * claim_pool[GEN ** j]
             lam_pow *= lam_cl
+    # The OOD sample's claim closes the batch.
+    target += lam_pow * ood_value
     # One arm per size, the rate passed on. Both are transcript-bound and range-checked
     # above, so a single compiled guest dispatches independently for every inner proof
     # in a mixed-rate batch.
@@ -4008,7 +4025,7 @@ def verify_sub(pi_0, pi_1, iv_0, iv_1, g_squares, defer_out):
     # is outside the recursively verified proof and intentionally unconstrained.
 
     # ---- generalized eval_b terminal (runtime claim shapes) ----
-    check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem, tau_keccak_g, kappa_base, lam_cl, col_offsets, z_vals, c_table, point, point1, inner_total, yr_at_tail, sumcheck_target)
+    check_opening_terminal(g_squares, zeta, chi, rm, g_bus_mu, g_zc_n, g_log_mem, tau_keccak_g, kappa_base, lam_cl, col_offsets, z_vals, c_table, point, point1, inner_total, yr_at_tail, sumcheck_target, ood_z, gmv)
 
     # ---- export this sub-proof's deferred-claim data to the caller (FRESH_*) ----
     for k in unroll(0, BYTECODE_LOG):

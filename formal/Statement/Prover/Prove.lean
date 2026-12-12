@@ -29,15 +29,24 @@ namespace LeanVM.Prover
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
 open LeanVM.Protocol.Verifier
 
+/-- **The honest prover of the commitment's out-of-domain sample** (`readOod`): the point `z` of the
+stack's `μ` variables, then the stack's multilinear at `z`; the point and the value. -/
+def oodFast (μ : Nat) (stack : Array K) : Script (List E × E) :=
+  (Script.sampleN μ).bind fun z ↦
+  let value := mleK stack z
+  (Script.sendE value).bind fun _ ↦ .ret (z, value)
+
 /-- **The honest script** of an execution's witness `W` at the rate `ρ` and the public input
 `publicInput`: the moves of `verifyExecution`, each phase's executable prover beside the
 verifier's phase (`Script.alongside`), which hands the next phase its result. The public-input
 phase sends nothing; the `KECCAK` virtual columns' claims, on no committed column, do not reach
-the stack (`ColumnClaim.onStack`). -/
+the stack (`ColumnClaim.onStack`); the commitment's out-of-domain claim joins the stacked opening's
+claims last. -/
 def honestScript (W : Witness) (ρ : Nat) (publicInput : Digest256) : Script Unit :=
   let layout := W.layout
   (Script.sendList (W.announce ρ)).bind fun _ ↦
   (Script.commitS (stackWordFast layout.stackLog ρ W.stack)).bind fun _ ↦
+  (oodFast layout.stackLog W.stack).bind fun ood ↦
   (Script.alongside (verifyBusBalance layout) (busFast layout W.cols)).bind
     fun bus ↦
   (Script.alongside (tablePhase layout bus) (tableFast W.cols layout.tableLogHeights bus)).bind
@@ -49,7 +58,7 @@ def honestScript (W : Witness) (ρ : Nat) (publicInput : Digest256) : Script Uni
   let claims := (bus.claims ++ tableColumnClaims evaluations ++ publicClaims).filter
     (fun c ↦ c.column ∉ keccakVirtualColumns)
   openingFast layout.stackLog ρ W.stack
-    (r.claim layout :: claims.map (ClaimDesc.column layout))
+    (r.claim layout :: claims.map (ClaimDesc.column layout) ++ [.ood ood.1 ood.2])
 
 /-- **leanVM's honest prover.** The proof of the execution `t` of `prog` on `input` at the rate
 `2^-ρ`, trying `fuel` nonces per proof of work; `none` for a trace that is no valid execution

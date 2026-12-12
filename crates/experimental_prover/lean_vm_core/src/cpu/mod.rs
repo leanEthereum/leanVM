@@ -246,7 +246,7 @@ pub fn prove(
         verifier::Digest(public_input_bytes(&public_input)).words(),
     );
 
-    // Announce the prover's sizes, then commit, before sampling any challenge.
+    // Announce the prover's sizes, then commit and take the commitment's OOD sample, before any other challenge.
     announce_public(&mut ps, w.log_mem, w.layout.rows, log_inv_rate);
     let committed = crate::stage!("Commit", || {
         pcs::commit(&mut ps, &w.q, w.layout.shape, log_inv_rate)

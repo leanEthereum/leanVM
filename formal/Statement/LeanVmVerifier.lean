@@ -139,8 +139,9 @@ namespace LeanVM.Protocol.Compile
 open LeanVM.Parameters
 
 /-- Every verifier message's round-by-round error, after its grind, is at most
-`2^-securityBits`. Outside the WHIR queries an error is at most `N·L / |E|`, `|E| = 2^192`, with
-`L < 2^10` the level-0 list size and `N < 2^39`, so no other message grinds. -/
+`2^-securityBits`. Outside the WHIR queries an error is at most `N / |E|`, `|E| = 2^192`, with
+`N < 2^39` (the stack's out-of-domain sample binds its commitment to one polynomial), so no other
+message grinds. -/
 def securityBits : Nat := 128
 
 end LeanVM.Protocol.Compile
