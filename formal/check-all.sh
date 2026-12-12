@@ -395,9 +395,10 @@ stack_offsets_x64() {
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
   step "stack_offsets_x64: the stub bytes, the encodings and the stack table (replay-admission.sh, replay-body.sh," \
-    "replay-stack-table.sh)"
+    "replay-div.sh, replay-stack-table.sh)"
   stack_offsets_x64/replay/replay-admission.sh --encoding || fail "stack_offsets_x64: replay-admission.sh"
   stack_offsets_x64/replay/replay-body.sh || fail "stack_offsets_x64: replay-body.sh"
+  stack_offsets_x64/replay/replay-div.sh || fail "stack_offsets_x64: replay-div.sh"
   stack_offsets_x64/replay/replay-stack-table.sh || fail "stack_offsets_x64: replay-stack-table.sh"
   axioms stack_offsets_x64 "StackOffsetsX64 $(modules_in stack_offsets_x64 '^$' StackOffsetsX64)" 'StackOffsetsX64.*' \
     StackOffsetsX64.Admission.stockStubFileEntryOutcome StackOffsetsX64.Admission.stockEntryOutcome \
@@ -407,7 +408,10 @@ stack_offsets_x64() {
     StackOffsetsX64.Admission.stockEntryFileSatisfiable StackOffsetsX64.Admission.stockEntrySucceeds \
     StackOffsetsX64.Admission.stockHostAtSatisfiable StackOffsetsX64.Admission.hostSetupCallSatisfiable \
     StackOffsetsX64.Body.bodyTextAt StackOffsetsX64.Body.bodyStep StackOffsetsX64.Body.bodyBranchTargets \
-    StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero
+    StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero \
+    StackOffsetsX64.DivSteps.divlEsiStep StackOffsetsX64.DivSteps.divlEsiFault StackOffsetsX64.DivSteps.divqRsiStep \
+    StackOffsetsX64.DivSteps.divqRsiFault StackOffsetsX64.DivSteps.allocatorDivlCursor \
+    StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62
   replay stack_offsets_x64
 }
 

@@ -26,7 +26,10 @@ LINKED_RANGES = (
     ("body", 0x400120, 452, READ_EXECUTE, "45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061"),
     ("case selector", 0x4003BE, 19, READ_EXECUTE, "e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b"),
     ("admission", 0x4003D1, 120, READ_EXECUTE, "91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4"),
+    ("allocator divq", 0x400535, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
+    ("allocator divl", 0x40053E, 2, READ_EXECUTE, "f58d65f32161f59fadd3b2d2b8e93b22c4b45fe740be54047754ec134a449d5a"),
     ("memcpy", 0x4005E0, 82, READ_EXECUTE, "9ef211901226fb82c3fc38513cc6f5a8c19233b5dc42c1cd6bd66d094c50e708"),
+    ("sort divq", 0x400802, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
     ("drift::sort", 0x4007D0, 1957, READ_EXECUTE, "4c6e1def672a75555200bd0757487aba8e294cf92ea1fd0b3583eb4c1c79b844"),
     ("stable::quicksort", 0x400F80, 2983, READ_EXECUTE,
      "520822c63d789afbc7b02949622108a7bf889b3a20136c81e4072c35619286a8"),
@@ -454,7 +457,10 @@ def check_linked_range_controls(data, image, layout):
         (0x120 + 0x10, "linked body does not match the pinned digest"),
         (0x3BE + 3, "linked case selector does not match the pinned digest"),
         (0x3D1 + 3, "linked admission does not match the pinned digest"),
+        (0x535 + 2, "linked allocator divq does not match the pinned digest"),
+        (0x53E + 1, "linked allocator divl does not match the pinned digest"),
         (0x5E0 + 0x20, "linked memcpy does not match the pinned digest"),
+        (0x802, "linked sort divq does not match the pinned digest"),
         (0x7D0 + 0x100, "linked drift::sort does not match the pinned digest"),
         (0xF80 + 0x100, "linked stable::quicksort does not match the pinned digest"),
         (0x49F8 + 8 * 95, "linked stack table does not match the pinned digest"),
@@ -471,8 +477,8 @@ def check_linked_range_controls(data, image, layout):
         else:
             raise RuntimeError(f"linked range check accepted a mutation in {image}: {expected_error}")
     print(
-        f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, memcpy, drift::sort,"
-        " stable::quicksort, the stack table and the case records"
+        f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
+        " divides, memcpy, drift::sort, stable::quicksort, the stack table and the case records"
     )
 
 
@@ -659,8 +665,8 @@ def main():
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
             print(
-                f"{name}: body, case selector, admission bytes, memcpy, drift::sort, stable::quicksort, stack table and"
-                " case records match their pinned digests"
+                f"{name}: body, case selector, admission bytes, divides, memcpy, drift::sort, stable::quicksort, stack"
+                " table and case records match their pinned digests"
             )
             check_linked_range_controls(data, name, layout)
             check_table_pin_control(data, symbols, expected, table_offset, name, layout)
