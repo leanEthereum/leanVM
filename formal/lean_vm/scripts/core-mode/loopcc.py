@@ -61,9 +61,9 @@ def infer_one(k, S):
         raise No('no self cell')
     if 0 not in G['entry'] or 1 not in G['entry']:
         raise No('header')
-    # `CoreMode.LoopOkC.rdFree`: a range check, `touch` or `frameAddr` reads memory only where the loop guarantees no
-    # pointer run
-    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch', 'frameAddr') for s in I.stmts(body))
+    # `CoreMode.LoopOkC.rdFree`: a range check or `touch` reads memory only where the loop guarantees no pointer run (a
+    # `frameAddr`'s cells are written at the tail call, `CoreMode.faTail`, which the frame walk checks)
+    mem_read = any(s[0] == 'a' and s[1][0] in ('rangeCheck', 'touch') for s in I.stmts(body))
     if mem_read and G['postLP']:
         raise No('memory read')
     # `CoreMode.tailPass`: the parameters' cells the tail call passes on unchanged
@@ -154,10 +154,15 @@ def infer_one(k, S):
     H, Sv, pas = EM.solve(k, P, sigs, sigOf)
     if pas.fails or Sv.miss:
         raise No('unwitnessed: ' + str(([('miss',) + m for m in Sv.miss] + list(pas.fails))[0])[:200])
-    # a loop guarantees no frame run cell (`CoreMode.LoopOkC.fas`)
-    H.fas = []
+    # frame run cells guaranteed at return only where the guarantees need them, beside a pointer run and each within
+    # its run (`CoreMode.LoopOkC.fas`)
+    fas, H.fas = H.fas, []
     if EM.check(k, H, sigOf) is not None:
-        raise No('recheck')
+        H.fas = fas
+        if not H.sig.postPR or not EM.C.fa_in(body, fas):
+            raise No('frame run cells')
+        if EM.check(k, H, sigOf) is not None:
+            raise No('recheck')
     # `CoreMode.hiRes`: a linked upper bound over the parameters, its exponent by a residual
     gl = callc.gl_of(k) or None
     for r in G['preR']:

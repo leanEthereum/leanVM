@@ -16,6 +16,7 @@ import LeanVM.Guest.B1.Whir.LqMarks
 public import LeanVM.Guest.B1.Whir.Facts
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.EndExecDefs
 import LeanVM.Guest.B1.Whir.HelperAll
 import Clean.Circuit.Basic
@@ -98,9 +99,9 @@ theorem lmQ_step (hr : r.Ok) :
     obtain ⟨e, he, rfl⟩ := List.mem_map.mp h
     -- the caller's records and tables, its body: the level's marks
     obtain ⟨hrec, hst⟩ := lqQ_all hr I hI e.1 σI bufsI kidsI hIt e he rfl
-    obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+    obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
     obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
-    obtain ⟨R, hRn, hR, hlast, hM⟩ := Whir.lq_marks (by omega) (le_trans (by decide) h23) r.img
+    obtain ⟨R, hRn, hR, hlast, hM⟩ := Whir.lq_marks (by omega) (le_trans (by decide) h23) r.img rfl
       (fun _ _ _ h ↦ Res.KidRel.rel h) he hfI hb hrec hst
     obtain ⟨hq1, hq11⟩ := Whir.lq_queries he
     -- the call's arguments, the callee's parameters

@@ -4,8 +4,11 @@ public import NativeRustcX64.Code.Common.Memcpy
 public import NativeRustcX64.Code.Common.Memset
 public import NativeRustcX64.Code.Sphincs.SphincsVerify
 public import NativeRustcX64.Code.Common.KeccakF
+public import NativeRustcX64.Code.Common.Hash
 public import NativeRustcX64.Code.Common.Update
 public import NativeRustcX64.Code.Common.Finalize
+public import NativeRustcX64.Code.Sphincs.WotsLeaf
+public import NativeRustcX64.Code.Sphincs.TreeFold
 public meta import RustcIngest.X64
 
 /-!

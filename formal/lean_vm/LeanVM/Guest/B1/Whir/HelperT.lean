@@ -17,7 +17,7 @@ import LeanVM.Guest.StmtsAppend
 Each is the body of a specialization at its compile-time constants, value by value as the
 expansion numbers it (`lean_ethereum.py`):
 
-* `lpBody d cd loop`: `level_positions(word0, fs0..fs4, positions, win_ptrs, tabs, squeezes_g)`
+* `lpBody d cd loop`: `level_positions(word0, fs0, queries, tabs, squeezes_g)`
   of a level of tree depth `d` and cap depth `cd`, the squeezes runtime: the first word decoded,
   then the loop `loop`; `lpLoopBody d cd loop`: the loop's iteration (one squeeze, decoded by
   `decode_query_windows__L{d}_L{cd}`), the pointers already shifted to the level's slots;
@@ -49,27 +49,22 @@ def osLoopCallR (name : FnId) (e0 nv : ℕ) (args : List ℕ) (k : ℕ) : List S
   [osCst k (gw e0), osAdd (k + 1) k nv, osCst (k + 2) (gw e0),
     .callIf (.n (k + 1)) name (.n (k + 2) :: .n nv :: args.map V.n)]
 
-/-- `level_positions` at `word0, fs0 .. fs4, queries, tabs, squeezes_g` (values `0 .. 8`),
-`squeezes_g = g^S` runtime: the squeeze run `sqz` (`HeapBuf((squeezes_g·g)^5)` at `14`), the capacity
-stored in its row `1`, the first word decoded, the loop over the other squeezes, the last row's
-capacity loaded and returned. -/
+/-- `level_positions` at `word0, fs0, queries, tabs, squeezes_g` (values `0 .. 4`), `squeezes_g = g^S`
+runtime: the squeeze run `sqz` (`HeapBuf(squeezes_g·g)` at `7`), the sponge's pointer stored in its
+row `1`, the first word decoded, the loop over the other squeezes, the last row's pointer loaded and
+returned. -/
 def lpBody (d cd : ℕ) (loop : FnId) : List Stmt :=
-  [osCst 9 (gw 1), osMul 10 8 9, osMul 11 10 10, osMul 12 11 11, osMul 13 12 10,
-    .atom (.hint (.allocDyn (.n 14) (.n 13)))] ⧺
-    ((List.range 5).map fun i ↦ osLd (1 + i) 14 (5 + i)) ⧺
-    [.call (dqwName d cd) [.n 0, .n 6, .n 7] []] ⧺
-    osLoopCallR loop 1 8 [14, 6, 7] 15 ⧺
-    [osMul 18 8 8, osMul 19 18 18, osMul 20 19 8, osMul 21 14 20] ⧺
-    ((List.range 5).map fun i ↦ osLd (22 + i) 21 i) ⧺
-    ((List.range 5).map fun i ↦ osCp (27 + i) (22 + i)) ⧺
-    [.ret ((List.range 5).map fun i ↦ .n (27 + i))]
+  [osCst 5 (gw 1), osMul 6 4 5, .atom (.hint (.allocDyn (.n 7) (.n 6))), osLd 1 7 1,
+    .call (dqwName d cd) [.n 0, .n 2, .n 3] []] ⧺
+    osLoopCallR loop 1 4 [7, 2, 3] 8 ⧺
+    [osMul 11 7 4, osLd 12 11 0, .ret [.n 12]]
 
 /-- A row of tree depth `d` and cap depth `cd`: the row `level_positions`' loop reads. -/
 def lpLv (d cd : ℕ) : OsLv := { (default : OsLv) with depth := d, capDepth := cd }
 
 /-- `level_positions`' loop, at `xs, bound, sqz, queries, tabs` (values `0 .. 4`), for a level of
-tree depth `d` and cap depth `cd`: the squeeze loop's template (`sqLoopBody`): the row `sqz·xs^5`,
-its capacity loaded, one squeeze, the next capacity stored, the positions and windows decoded
+tree depth `d` and cap depth `cd`: the squeeze loop's template (`sqLoopBody`): the row `sqz·xs`,
+its pointer loaded, one squeeze, the next pointer stored, the positions and windows decoded
 into the records at `queries·xs^(128/d)`, then the loop's tail. -/
 def lpLoopBody (d cd : ℕ) (name : FnId) : List Stmt := sqLoopBody (lpLv d cd) name
 

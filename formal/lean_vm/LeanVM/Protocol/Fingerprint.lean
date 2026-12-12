@@ -13,7 +13,7 @@ module
 public import Common.FieldLaws
 public import Statement.Field
 public import LeanVM.Protocol.ToArkLib.GrandProductPoly
-public import Mathlib.Data.ENNReal.Inv
+public import Mathlib.Basic.ENNReal.Inv
 
 /-!
 # Fingerprints and the products of the bus

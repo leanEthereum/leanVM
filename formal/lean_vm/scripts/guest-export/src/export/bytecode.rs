@@ -11,7 +11,7 @@
 //! functions' names, entry pcs and lengths (`headers`) and the statement's blocks.
 
 use super::*;
-use isa::{DerefMode, Op, OutCells};
+use isa::{DerefMode, Op};
 use std::fmt::Write as _;
 
 /// Where the data modules go, relative to `lean_vm/`: the statement's generated data.
@@ -74,17 +74,27 @@ pub fn lean_op(op: &Op) -> String {
             b8,
             cap,
             out,
-            in_odd,
-            out_odd,
-            out_cells,
+            x: [x0, x1],
+            flags,
         } => {
-            let out_cells = match out_cells {
-                OutCells::One => "one",
-                OutCells::Two => "two",
-                OutCells::All => "all",
-            };
+            // The flags set, by their `KeccakFlagBits` names; a placed write at byte `o` is `place := some (o / 2)`.
+            // Their validity is `rfl`, which the kernel checks.
+            let bits = [
+                (flags.in_odd, "odd"),
+                (flags.out_odd, "outOdd"),
+                (flags.out_two, "outTwo"),
+                (flags.out_all, "outAll"),
+                (flags.val, "val"),
+            ];
+            let mut fields: Vec<String> =
+                bits.iter().filter(|(b, _)| *b).map(|(_, n)| format!("{n} := true")).collect();
+            if let Some(o) = flags.place {
+                assert!(o % 2 == 0 && o < 16, "a placed write at byte {o}");
+                fields.push(format!("place := some {}", o / 2));
+            }
             format!(
-                "LeanIsaInstruction.keccak (quad (a {m0}) (a {m1}) (a {m2}) (a {m3})) (a {tail}) (a {b8}) (a {cap}) (a {out}) {in_odd} {out_odd} KeccakOutputCells.{out_cells}"
+                "LeanIsaInstruction.keccak (quad (a {m0}) (a {m1}) (a {m2}) (a {m3})) (a {tail}) (a {b8}) (a {cap}) (a {out}) (pair (a {x0}) (a {x1})) (KeccakFlags.mk {{ {} }} rfl)",
+                fields.join(", ")
             )
         }
     }

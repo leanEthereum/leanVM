@@ -128,7 +128,7 @@ theorem getD_fst_lt {l : List (ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (l.all f
     have := List.all_eq_true.mp h p (List.mem_of_getElem? hj)
     simpa using this
 
-theorem claimKappaSrc_lt (j : ℕ) : claimKappaSrc j < 8 := by
+theorem claimKappaSrc_lt (j : ℕ) : claimKappaSrc j < kbLen := by
   rw [claimKappaSrc, Bridge.getR_eq]
   exact getD_fst_lt (by decide) (by decide +kernel) j
 
@@ -137,7 +137,7 @@ theorem claimKappaAdj_lt (j : ℕ) : claimKappaAdj j < 64 := by
   exact getD_fst_lt (by decide) (by decide +kernel) j
 
 /-- A claim's low length's `g`-power. -/
-theorem claimKap_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ e i) {j r : ℕ}
+theorem claimKap_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {j r : ℕ}
     {rest : List Stmt} {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ ((claimKap j r).1 ++ rest) next kret) :
     σ (.n (claimKap j r).2.1) = gen ^ cLow e j ∧ Stmt.HoldsList C rd σ rest next kret := by
@@ -145,8 +145,8 @@ theorem claimKap_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen 
   exact ⟨by rw [claimKap, e1, he _ (claimKappaSrc_lt j), ← pow_add]; rfl, h⟩
 
 /-- **One claim's block**: the sum gains the claim's term, and the power is multiplied by
-`lam_cl` unless the claim is an output lane's. -/
-theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ e i) {j r acc lr : ℕ}
+`lam_cl` unless the claim is a `KECCAK` virtual column's. -/
+theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {j r acc lr : ℕ}
     {L : E} (hl : σ (.n lr) = L) {rest : List Stmt} {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ ((claimT j r acc lr).1 ++ rest) next kret) :
     σ (.n (claimT j r acc lr).2.2.1) = σ (.n acc) + claimTerm rd σ e L j ∧
@@ -178,7 +178,7 @@ theorem claimT_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ 
 /-- **The claims' blocks**: over the claims `s, …, s + n - 1`, the power `λ^(1 + rk s)` at `lr`
 and `rk` counting the kept claims, the sum's value is the start plus every claim's term at its
 power, and the final power is `λ^(1 + rk (s + n))`. -/
-theorem claimsT_sound {e : ℕ → ℕ} (he : ∀ i < 8, σ (.n (kbV i)) = gen ^ e i) {rk : ℕ → ℕ}
+theorem claimsT_sound {e : ℕ → ℕ} (he : ∀ i < kbLen, σ (.n (kbV i)) = gen ^ e i) {rk : ℕ → ℕ}
     {lam : E} (h9 : σ (.n (val% «check_opening_terminal» "lam_cl")) = lam) :
     ∀ (n s r acc lr : ℕ) {next : Prop} {kret : List E → Prop},
       (∀ j < s + n, rk (j + 1) = rk j + if termKind j < 4 then 1 else 0) →

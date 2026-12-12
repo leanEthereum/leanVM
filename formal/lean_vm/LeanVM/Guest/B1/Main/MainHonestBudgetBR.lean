@@ -129,9 +129,7 @@ theorem main_popsOf {m : MainIn} (hb : MainBounds (2 ^ 23) m) (hv : MVals rd σ 
 theorem spliceS_sameStreams : ∀ (xs : List (Option (String × Dest))) {ks ks' : List (List Pop)},
     List.Forall₂ SameStreams ks ks' → SameStreams (spliceS rd σ xs ks) (spliceS rd σ xs ks')
   | [], _, _, _ => SameStreams.refl _
-  | some (_, _) :: xs, _, _, h => fun s => by
-      simp only [spliceS, List.filter_cons]
-      rw [spliceS_sameStreams xs h s]
+  | some (_, _) :: xs, _, _, h => (SameStreams.refl [_]).append (spliceS_sameStreams xs h)
   | none :: xs, [], [], _ => by
       simp only [spliceS]
       exact (SameStreams.refl _).append (spliceS_sameStreams xs .nil)
@@ -212,9 +210,9 @@ open LeanVM.Guest.B1 (LowDef DisjL Within CompleteAtDTB CompleteAtDTBR Returns)
 @[expose] public section
 
 /-- **`main`'s callees' predicates for the budget, with their pops.** -/
-def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (Pvs : ℕ → Tree → Prop) (s : NodeStatement)
-    (w : NodeWitness) (q : MainPops) : MainPredsR :=
-  ((mainPredsH s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
+def mainPredsHP (fs : FnId → ℕ) (SB SK : FnId → ℕ) (Bv : ℕ → ℕ) (Pvs : ℕ → Tree → Prop) (iv : Digest256)
+    (s : NodeStatement) (w : NodeWitness) (q : MainPops) : MainPredsR :=
+  ((mainPredsH iv s w (hDvNH w) Pvs).withTotal fs (mainBsH fs SB SK Bv s w)).withPops q
 
 variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest256) (s : NodeStatement)
   (w : NodeWitness)
@@ -254,16 +252,19 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
   l3 : (hm fs fp iv s w).nrx ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop2» (hLmain fs fp iv s w)
       ([1, gen ^ (hm fs fp iv s w).nrx, gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77]) (Returns []) p.P2
+        (hm fs fp iv s w).a117, (hm fs fp iv s w).a77, (hm fs fp iv s w).tabsW])
+      (Returns []) p.P2
       ((hm fs fp iv s w).nrx * iterK fs SK fn_idx% «main_loop2» + fs fn_idx% «main_loop2»)
   l4 : (hm fs fp iv s w).nrs ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop3» (hLmain fs fp iv s w)
       [1, gen ^ (hm fs fp iv s w).nrs, gen ^ ((hm fs fp iv s w).nls + (hm fs fp iv s w).nsd),
         (hm fs fp iv s w).a117 * gen ^ ((hm fs fp iv s w).nlx + (hm fs fp iv s w).nxd),
-        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).a119] (Returns []) p.P3
+        gen ^ (hm fs fp iv s w).nrx, (hm fs fp iv s w).a80, (hm fs fp iv s w).tabsW]
+      (Returns []) p.P3
       ((hm fs fp iv s w).nrs * iterK fs SK fn_idx% «main_loop3» + fs fn_idx% «main_loop3»)
   dv : (hm fs fp iv s w).nd = 1 →
-    CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w) [(hm fs fp iv s w).a119]
+    CompleteAtDTBR fs cert 20 fn_idx% «da_verify» (hLmain fs fp iv s w)
+      [(hm fs fp iv s w).tabsW]
       (Returns (hm fs fp iv s w).daR) p.Pd b.Bd
   l5 : (hm fs fp iv s w).nc ≠ 0 →
     CompleteAtDTBR fs cert 23 fn_idx% «main_loop4» (hLmain fs fp iv s w)
@@ -272,7 +273,7 @@ structure MainGoalsRR (SK : FnId → ℕ) (p : MainPredsR) (b : MainBs) : Prop w
     CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
       [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
         (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-          (hm fs fp iv s w).et * word 133823759239872512 0] (Returns []) p.Pa b.Ba
+          (hm fs fp iv s w).tabsW] (Returns []) p.Pa b.Ba
 
 end
 end LeanVM.Guest.B1.Main

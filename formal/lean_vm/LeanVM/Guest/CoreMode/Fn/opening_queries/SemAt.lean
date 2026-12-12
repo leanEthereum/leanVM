@@ -75,7 +75,8 @@ theorem posOf_eq {rd : Reader} {Q x : E} {s : ℕ} (h : x = Q * gen ^ s) : recPo
 /-- **A loop's honest instance**: `n_last = g^(n-1)`, `N = g^N`, `x = g^i`, `i < N`, and a marked query among the top
 `c·(N - i)` by position is among the top `c·(N - i - 1)` or is the iteration's own: its first record's (cell `16`
 deeper, `17` at level 0) or, at level 0, its second's (cell `24`). -/
-theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     (hM : OqM r I) (hQ : OqQ r I) {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node p.2.1 σ bufs kids) :
     ∃ n N i, N < 2 ^ 32 ∧ n ≤ 2 ^ 32 ∧ 1 ≤ n ∧ σ (.n oqNLast) = gen ^ (n - 1) ∧ σ (.n oqN) = gen ^ N ∧
@@ -97,7 +98,7 @@ theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
   have hN32 : N < 2 ^ 32 := by omega
   -- the instance's body, in the program's relation, at a frame map naming its valuation
   obtain ⟨fm, fl, -, -, -, hfl, hpl, htail⟩ := oqFns_all p hp
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfl
   have hb' : Stmt.HoldsList (coreProgram.Rel r.img.read) r.img.read σ fl.body False (· = rets) :=
     holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) _ id (fun _ h ↦ h) hb
@@ -122,7 +123,7 @@ theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
         simp only [oqC, hne1, ↓reduceIte, pow_one, ← h10]
         exact (hA.mono fun a ha ↦ oqLoop0A_mem_walk ha).blockOk (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _)
           |>.atom oqWalkT_mem_prev
-      · obtain ⟨s, hs, h16, hmk⟩ := oqSlot_sound (L := r.img) (by omega) hn1 (by omega)
+      · obtain ⟨s, hs, h16, hmk⟩ := oqSlot_sound (L := r.img) (by omega) rfl hn1 (by omega)
           (fun a ha ↦ hA.atom (oqLoop0A_mem_slot ha)) hnl
         exact ⟨s, hs, by simp only [hne1, ↓reduceIte]; exact h16, hmk⟩
     · have hbody : fl.body = oqLoop1T p.2.2.2.oq level0RowsFns p.2.1 := by
@@ -137,10 +138,10 @@ theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
         rw [show σ (.n oqLinks) * σ (.n oqX) ^ 2 = σ (.n 11) by rw [h11, h10]; ring]
         exact (hA.mono fun a ha ↦ oqLoop1A_mem_walkA ha).blockOk (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _)
           |>.atom oqWalkT_mem_prev
-      · obtain ⟨s, hs, h17, hmk⟩ := oqSlot_sound (L := r.img) (k := 12) (by omega) hn1 (by omega)
+      · obtain ⟨s, hs, h17, hmk⟩ := oqSlot_sound (L := r.img) (k := 12) (by omega) rfl hn1 (by omega)
           (fun a ha ↦ hA.atom (by unfold oqLoop1A; simp only [List.mem_append]; tauto)) hnl
         exact ⟨s, hs, by simp only [hb1, ↓reduceIte]; exact h17, hmk⟩
-      · obtain ⟨s, hs, h24, hmk⟩ := oqSlot_sound (L := r.img) (k := 19) (by omega) hn1 (by omega)
+      · obtain ⟨s, hs, h24, hmk⟩ := oqSlot_sound (L := r.img) (k := 19) (by omega) rfl hn1 (by omega)
           (fun a ha ↦ hA.atom (by unfold oqLoop1A; simp only [List.mem_append]; tauto)) hnl
         exact ⟨s, hs, h24, hmk⟩
   -- the block holds; the loop returns `[]`
@@ -161,7 +162,7 @@ theorem loop_at {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePro
     exact (rel_iff_sem hfl _ _).mpr ⟨σ, rfl, hb''⟩
   have hVσ : V p.2.1 [gen ^ i, gen ^ N, σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8),
       σ (.n 9)] [] = σ := by rw [← hx, ← hNv, ← hps]; exact hV
-  obtain ⟨sl, hsl, hinc, hp0, hp1, hbelow⟩ := oq_sub (by omega) r.img hp hUV hi hNo hc hrec
+  obtain ⟨sl, hsl, hinc, hp0, hp1, hbelow⟩ := oq_sub (by omega) r.img rfl hp hUV hi hNo hc hrec
   rw [hVσ] at hp0 hp1
   have hAC : BlockOkC (fun _ _ _ ↦ True) r.img.read σ A := hA.monoC fun _ _ _ _ ↦ trivial
   obtain ⟨sa, hsa, ha, hma⟩ := hslA hAC
@@ -202,7 +203,8 @@ theorem oq_rows : ∀ p ∈ openingQueriesLoops, p.2.1 ≠ p.1 ∧ p.2.2.1 ≠ p
 
 /-- **The loop's obligations at an honest instance**, for core data of the deployed loop with the registry's
 contracts, its exempt runs those its entry allows, its ghost words the run before's pointer and the tie. -/
-theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     (hM : OqM r I) (hQ : OqQ r I) {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openingQueriesLoops)
     {σ : Val} {bufs : List ℕ} {kids : List Tree} (hIt : I.t = .node p.2.1 σ bufs kids) {Cf : CFun}
     (hfind : coreProgram.find? p.2.1 = some Cf.fn) (hsm : Cf.sm p.2.1 = some (oqLoopSem p.2.2.2.base p.2.2.2.pd))
@@ -235,10 +237,11 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts co
     have hbody : Cf.fn.body = oqLoop0T p.2.2.2.oq Cf.fn.id := by
       have h := htail; unfold OqTail at h; rw [hb0] at h; rw [hid]; exact h
     simp only [hne1, ↓reduceIte] at hg0 hg1 hR
-    refine oqLoop0_semF r.img hpd24 hbody hpl (by rw [hid, hsm, hb0]; rfl) hxpre hxpost' (by rw [hgh]; rfl) hg0
+    refine oqLoop0_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb0]; rfl) hxpre hxpost'
+      (by rw [hgh]; rfl) hg0
       hg1 ⟨es0, vs0, hw0⟩ hB.holds hN hn hn1 hnl' hNv' hx' hi fun j hj hm hge ↦ ?_
     rw [hQ'] at hm hge ⊢
-    have h := hR j hj hm (by rw [hb0]; simpa using hge)
+    have h := hR j hj hm (by rw [hb0, oqC_zero, one_mul]; exact hge)
     rw [hb0] at h
     simp only [oqC_zero, one_mul] at h
     rcases h with h | h | ⟨h, -⟩
@@ -248,10 +251,11 @@ theorem oqLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts co
   · have hbody : Cf.fn.body = oqLoop1T p.2.2.2.oq level0RowsFns Cf.fn.id := by
       have h := htail; unfold OqTail at h; rw [hb1] at h; rw [hid]; exact h.1
     simp only [hb1, ↓reduceIte] at hg0 hg1 hR
-    refine oqLoop1_semF r.img hpd24 hbody hpl (by rw [hid, hsm, hb1]; rfl) hsmR hxpre hxpost' (by rw [hgh]; rfl)
+    refine oqLoop1_semF r.img (rd := r.img.read) rfl hpd24 hbody hpl (by rw [hid, hsm, hb1]; rfl) hsmR hxpre hxpost'
+      (by rw [hgh]; rfl)
       hg0 hg1 ⟨es0, vs0, hw0⟩ hB.holds hN hn hn1 hnl' hNv' hx' hi fun j hj hm hge ↦ ?_
     rw [hQ'] at hm hge ⊢
-    have h := hR j hj hm (by simpa using hge)
+    have h := hR j hj hm (by rw [oqC_one]; exact hge)
     simp only [oqC_one] at h
     rcases h with h | h | ⟨-, h⟩
     · exact .inl h

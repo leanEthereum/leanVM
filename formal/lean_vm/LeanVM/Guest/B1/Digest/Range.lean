@@ -37,9 +37,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- A word read at offset `0` through a pointer of the memory is a power of `g` below `2^32`. -/
 theorem load_gpow {rd : Reader} (hm : MemOk rd) {x t : E} (h : LoadHolds rd x 0 t) :
     ∃ e < 2 ^ 32, x = gen ^ e := by
-  obtain ⟨κ, -, hκ, L, rfl⟩ := hm
+  obtain ⟨κ, -, hκ, L, hL⟩ := hm
   obtain ⟨hx, hr⟩ := h
-  rw [Parameters.addressOfIndex, pow_zero, mul_one] at hr
+  rw [Parameters.addressOfIndex, pow_zero, mul_one, hL] at hr
   obtain ⟨i, hi, -⟩ := (read_some_iff (by omega) L _ _).mp hr
   refine ⟨i, lt_of_lt_of_le i.2 (Nat.pow_le_pow_right (by decide) hκ), ?_⟩
   rw [eq_ofK_limb hx, hi, gen_pow_eq_ofK]

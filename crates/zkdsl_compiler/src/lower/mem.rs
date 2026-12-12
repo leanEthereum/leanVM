@@ -360,6 +360,16 @@ impl FnLower<'_> {
         base
     }
 
+    /// Cells `from..len` of `run`, which must hold `len` cells (else fail with `what`), as consecutive frame cells:
+    /// a stack run's in place, a heap run's copied through the stack.
+    pub(super) fn exact_run(&mut self, run: CellRun, len: u32, from: u32, what: &str) -> Off {
+        match run {
+            CellRun::Stack { base, len: l } if l == len => base + from,
+            CellRun::Heap { ptr, lo, len: l } if l == len => self.heap_to_stack(ptr, lo + from, len - from),
+            _ => self.fail(what),
+        }
+    }
+
     /// A fresh stack run holding the heap run of `len` cells at `ptr`'s g-power offset `lo`.
     pub(super) fn heap_to_stack(&mut self, ptr: Off, lo: u32, len: u32) -> Off {
         let run = self.alloc_stack(len);

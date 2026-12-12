@@ -7,25 +7,25 @@
 module
 
 public import LeanVM.Guest.B1.Sumcheck.Meaning
-import LeanVM.Guest.B1.Common.Run
+public import LeanVM.Guest.B1.Fs.Steps
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.KernelRfl
 import LeanVM.Guest.Vc
-import Statement.LeanDa
 
 /-!
 # `batch_sumcheck`
 
-`batch_sumcheck(fs0..fs4, msgs, running, point, tabs, 23)` (`guests/lean_ethereum.py`) copies the
-carried capacity, then per round `j` reads `g(1)`, `g(∞)` at `msgs[2j]`, `msgs[2j + 1]`, absorbs
-them, squeezes the challenge (`fs_grind_squeeze` at zero bits: one permutation, its cell `0`),
-stores it at `point[j]` and folds the degree-two round; it returns the last capacity and claim.
+`batch_sumcheck(fs0, msgs, running, point, tabs, 23)` (`guests/lean_ethereum.py`) per round `j`
+reads `g(1)`, `g(∞)` at `msgs[2j]`, `msgs[2j + 1]`, absorbs them, squeezes the challenge
+(`fs_grind_squeeze` at zero bits: one permutation, its cell `0`), stores it at `point[j]` and folds
+the degree-two round; it returns a pointer to the last state and the last claim.
 
-`vc` computes its condition: round by round, the two words read, the challenge stored, the
-permutation's cells in place of its outputs. `BsRounds` is that condition for `n` rounds from
-round `k`, which the kernel compares with the computed one (`kernel_rfl`), and `bsRounds_iff` its
-meaning (`bsRun`), by induction on `n`.
+`vc` computes its condition: round by round, the two words read, the permutation (`PermFrom`, the
+first from the five words loaded through `fs0`), the challenge stored, then the returned run
+(`RetRun`). `BsRounds` is that condition for `n` rounds from round `k`, which the kernel compares
+with the computed one (`kernel_rfl`), and `bsRounds_some_iff` its meaning (`bsRun`) after the first
+round, by induction on `n`.
 -/
 
 namespace LeanVM.Guest.B1
@@ -35,81 +35,129 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- A run from `p·g^j`, read one word at a time. -/
-private theorem readsAt_cons {rd : Reader} {p x : E} {j : ℕ} {xs : List E} :
-    ReadsAt rd (p * gen ^ j) (x :: xs) ↔
-      LoadHolds rd p j x ∧ ReadsAt rd (p * gen ^ (j + 1)) xs := by
-  simp only [ReadsAt, List.length_cons, Nat.forall_lt_succ_left', List.getElem_cons_zero,
-    List.getElem_cons_succ, loadHolds_mul_gen_pow, Nat.add_zero, Nat.add_assoc, Nat.add_comm 1]
-
 private theorem exists_length_succ {α : Type} {n : ℕ} {P : List α → Prop} :
     (∃ l : List α, l.length = n + 1 ∧ P l) ↔ ∃ x l, l.length = n ∧ P (x :: l) :=
   ⟨fun ⟨_ :: l, hl, h⟩ => ⟨_, l, by simpa using hl, h⟩,
     fun ⟨x, l, hl, h⟩ => ⟨x :: l, by simpa using hl, h⟩⟩
 
-/-- `n` rounds of `batch_sumcheck` from round `k` on the claim `claim` and the capacity `cap`,
-returning `rets`: each round's words read at `msgs`, its permutation's challenge stored at
-`point`, the round folded at it. -/
-private def BsRounds (rd : Reader) (msgs point : E) (rets : List E) : ℕ → ℕ → E → List E → Prop
-  | _, 0, claim, cap => cap ++ [claim] = rets
-  | k, n + 1, claim, cap =>
+/-- `n` rounds of `batch_sumcheck` from round `k` on the claim `claim` and the source `st`,
+returning `rets`: each round's words read at `msgs`, its permutation (`PermFrom`), its challenge
+stored at `point`, the round folded at it; then the returned run. -/
+private def BsRounds (rd : Reader) (fs0 msgs point : E) (rets : List E) :
+    ℕ → ℕ → E → Option KeccakState → Prop
+  | _, 0, claim, some S => RetRun rd S fun x ↦ [x, claim] = rets
+  | _, 0, _, none => False
+  | k, n + 1, claim, st =>
     ∃ a, LoadHolds rd msgs (2 * k) a ∧ ∃ b, LoadHolds rd msgs (2 * k + 1) b ∧
-      let F := cellsOfState (permOf ([a, word 0 1, b, word 0 1, 0, 0, 0, 0] ++ cap)) false
-      LoadHolds rd point k (F 0) ∧
-        BsRounds rd msgs point rets (k + 1) n ((b * F 0 + (claim + a + a + b)) * F 0 + (claim + a))
-          [F 8, F 9, F 10, F 11, F 12]
+      PermFrom rd fs0 (tagRate [(a, dsObserve), (b, dsObserve)]) st fun S ↦
+        LoadHolds rd point k (cellsOfState S false 0) ∧
+        BsRounds rd fs0 msgs point rets (k + 1) n
+          ((b * cellsOfState S false 0 + (claim + a + a + b)) * cellsOfState S false 0 + (claim + a))
+          (some S)
 
-/-- A round's sponge: its two words absorbed on the capacity, its permutation squeezed. -/
-private theorem bs_squeeze (cap : List E) (a b : E) :
-    (((⟨cap, []⟩ : Fs).absorb a dsObserve).absorb b dsObserve).squeeze =
-      let F := cellsOfState (permOf ([a, word 0 1, b, word 0 1, 0, 0, 0, 0] ++ cap)) false
-      (F 0, ⟨[F 8, F 9, F 10, F 11, F 12], []⟩) := by
-  have h : ((⟨cap, []⟩ : Fs).absorb a dsObserve).absorb b dsObserve =
-      ⟨cap, [(a, dsObserve), (b, dsObserve)]⟩ := by
-    simp [Fs.absorb, rateScalars]
-  rw [h, Fs.squeeze, perm_eq_cells _ (by simp), Keccak.challengeOf_cells]
-  rfl
+/-- A round of `bsRun` from a sponge with nothing waiting: the permutation of its two words, its
+challenge the cell `0`. -/
+private theorem bsRun_cons_eq (S0 : KeccakState) (a b : E) (rest : List (E × E)) (claim : E) :
+    bsRun ((a, b) :: rest) claim ⟨S0, []⟩ =
+      let P := (⟨S0, [(a, dsObserve), (b, dsObserve)]⟩ : Fs).perm
+      let r := cellsOfState P false 0
+      let res := bsRun rest ((b * r + (claim + a + a + b)) * r + (claim + a)) ⟨P, []⟩
+      ((r :: res.1.1, res.1.2), res.2) := by
+  have h : ((⟨S0, []⟩ : Fs).absorb a dsObserve).absorb b dsObserve =
+      ⟨S0, [(a, dsObserve), (b, dsObserve)]⟩ := by
+    rw [absorb_short S0 [] (by simp) _ dsObserve, absorb_short S0 _ (by simp) _ dsObserve]
+    rfl
+  rw [bsRun, h]
+  simp only [Fs.squeeze, cellsOfState_zero]
 
-/-- **`BsRounds` is `bsRun`**: `n` rounds from round `k`, their words read from `msgs[2k]`, their
-challenges stored from `point[k]`. -/
-private theorem bsRounds_iff (rd : Reader) (msgs point : E) (rets : List E) :
-    ∀ (n k : ℕ) (claim : E) (cap : List E),
-      BsRounds rd msgs point rets k n claim cap ↔
+/-- **`BsRounds` from a state is `bsRun`**: `n` rounds from round `k`, their words read from
+`msgs[2k]`, their challenges stored from `point[k]`. -/
+private theorem bsRounds_some_iff (rd : Reader) (fs0 msgs point : E) (rets : List E) :
+    ∀ (n k : ℕ) (claim : E) (S : KeccakState),
+      BsRounds rd fs0 msgs point rets k n claim (some S) ↔
         ∃ rounds : List (E × E), rounds.length = n ∧
           ReadsAt rd (msgs * gen ^ (2 * k)) (rounds.flatMap fun g ↦ [g.1, g.2]) ∧
-          let res := bsRun rounds claim ⟨cap, []⟩
-          ReadsAt rd (point * gen ^ k) res.1.1 ∧ rets = res.2.cap ++ [res.1.2]
-  | 0, _, _, _ => ⟨fun h => ⟨[], rfl, readsAt_nil _ _, readsAt_nil _ _, h.symm⟩,
-      fun ⟨[], _, _, _, h⟩ => h.symm⟩
-  | n + 1, k, claim, cap => by
+          ReadsAt rd (point * gen ^ k) (bsRun rounds claim ⟨S, []⟩).1.1 ∧
+          RetRun rd (bsRun rounds claim ⟨S, []⟩).2.state fun x ↦ [x, (bsRun rounds claim ⟨S, []⟩).1.2] = rets
+  | 0, k, claim, S => by
+    rw [BsRounds]
+    constructor
+    · intro h
+      exact ⟨[], rfl, readsAt_nil _ _, readsAt_nil _ _, h⟩
+    · rintro ⟨rounds, hl, -, -, h⟩
+      rw [List.length_eq_zero_iff.mp hl] at h
+      exact h
+  | n + 1, k, claim, S => by
     have h2 : 2 * k + 1 + 1 = 2 * (k + 1) := by omega
-    simp only [BsRounds, bsRounds_iff rd msgs point rets n, exists_length_succ, bsRun, bs_squeeze,
-      Prod.exists, List.flatMap_cons, List.cons_append, List.nil_append, readsAt_cons, h2]
-    exact ⟨fun ⟨a, ha, b, hb, hp, l, hl, hm, hr, hret⟩ =>
-        ⟨a, b, l, hl, ⟨ha, hb, hm⟩, ⟨hp, hr⟩, hret⟩,
-      fun ⟨a, b, l, hl, ⟨ha, hb, hm⟩, ⟨hp, hr⟩, hret⟩ => ⟨a, ha, b, hb, hp, l, hl, hm, hr, hret⟩⟩
+    rw [BsRounds]
+    constructor
+    · rintro ⟨a, ha, b, hb, hp⟩
+      rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve)]) (by simp), startOf_some] at hp
+      obtain ⟨hpt, hrest⟩ := hp
+      obtain ⟨rounds, hl, hm, hp', hr⟩ := (bsRounds_some_iff rd fs0 msgs point rets n (k + 1) _ _).mp hrest
+      refine ⟨(a, b) :: rounds, by simp [hl], ?_, ?_, ?_⟩
+      · rw [List.flatMap_cons, List.cons_append, List.cons_append, List.nil_append, readsAt_two_pow, h2]
+        exact ⟨ha, hb, hm⟩
+      · simp only [bsRun_cons_eq]
+        exact readsAt_cons_pow.mpr ⟨hpt, hp'⟩
+      · simp only [bsRun_cons_eq]
+        exact hr
+    · rintro ⟨_ | ⟨⟨a, b⟩, rounds⟩, hl, hm, hp', hr⟩
+      · simp at hl
+      rw [List.flatMap_cons, List.cons_append, List.cons_append, List.nil_append, readsAt_two_pow, h2] at hm
+      simp only [bsRun_cons_eq] at hp' hr
+      obtain ⟨hpt, hp'⟩ := readsAt_cons_pow.mp hp'
+      refine ⟨a, hm.1, b, hm.2.1, ?_⟩
+      rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve)]) (by simp), startOf_some]
+      exact ⟨hpt, (bsRounds_some_iff rd fs0 msgs point rets n (k + 1) _ _).mpr
+        ⟨rounds, by simpa using hl, hm.2.2, hp', hr⟩⟩
 
 /-- The meaning as the rounds' condition. -/
-private theorem meaningBatchSumcheck_iff (n : ℕ) (rd : Reader)
-    (f0 f1 f2 f3 f4 msgs running point tabs : E) (rets : List E) :
-    MeaningBatchSumcheck n rd [f0, f1, f2, f3, f4, msgs, running, point, tabs] rets ↔
-      BsRounds rd msgs point rets 0 n running [f0, f1, f2, f3, f4] := by
-  rw [bsRounds_iff, Nat.mul_zero, pow_zero, mul_one, mul_one]
-  rfl
+private theorem meaningBatchSumcheck_iff (n : ℕ) (rd : Reader) (fs0 msgs running point tabs : E)
+    (rets : List E) :
+    MeaningBatchSumcheck (n + 1) rd [fs0, msgs, running, point, tabs] rets ↔
+      BsRounds rd fs0 msgs point rets 0 (n + 1) running none := by
+  rw [BsRounds, MeaningBatchSumcheck]
+  constructor
+  · rintro ⟨_ | ⟨⟨a, b⟩, rounds⟩, hl, hm, ws, hw, hp', p, hs, hr⟩
+    · simp at hl
+    rw [List.flatMap_cons, List.cons_append, List.cons_append, List.nil_append, ← mul_one msgs,
+      ← pow_zero gen, readsAt_two_pow] at hm
+    simp only [Fs.ofWords, bsRun_cons_eq] at hp' hs hr
+    rw [← mul_one point, ← pow_zero gen, readsAt_cons_pow] at hp'
+    refine ⟨a, by simpa using hm.1, b, by simpa using hm.2.1, ?_⟩
+    rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve)]) (by simp)]
+    refine ⟨ws, hw, by simpa using hp'.1, (bsRounds_some_iff rd fs0 msgs point rets n 1 _ _).mpr
+      ⟨rounds, by simpa using hl, by simpa using hm.2.2, by simpa using hp'.2, retRun_iff.mpr ⟨p, hs, hr.symm⟩⟩⟩
+  · rintro ⟨a, ha, b, hb, hp⟩
+    rw [permFrom_iff (pend := [(a, dsObserve), (b, dsObserve)]) (by simp)] at hp
+    obtain ⟨ws, hw, hpt, hrest⟩ := hp
+    obtain ⟨rounds, hl, hm, hp', hr⟩ := (bsRounds_some_iff rd fs0 msgs point rets n 1 _ _).mp hrest
+    obtain ⟨p, hs, hr⟩ := retRun_iff.mp hr
+    refine ⟨(a, b) :: rounds, by simp [hl], ?_, ws, hw, ?_, p, ?_, ?_⟩
+    · rw [List.flatMap_cons, List.cons_append, List.cons_append, List.nil_append, ← mul_one msgs,
+        ← pow_zero gen, readsAt_two_pow]
+      exact ⟨by simpa using ha, by simpa using hb, by simpa using hm⟩
+    · simp only [Fs.ofWords, bsRun_cons_eq]
+      rw [← mul_one point, ← pow_zero gen, readsAt_cons_pow]
+      exact ⟨by simpa using hpt, by simpa using hp'⟩
+    · simp only [Fs.ofWords, bsRun_cons_eq]
+      exact hs
+    · simp only [Fs.ofWords, bsRun_cons_eq]
+      exact hr.symm
 
 /-- **`batch_sumcheck`'s core IR is its meaning.** -/
 theorem batch_sumcheck_holds : batch_sumcheck_Spec := by
   intro rd args rets
   rw [rel_iff_fnSem (coreProgram_find?_at (j := idx% «batch_sumcheck__L23») rfl)]
-  by_cases h : ∃ f0 f1 f2 f3 f4 msgs running point tabs,
-      args = [f0, f1, f2, f3, f4, msgs, running, point, tabs]
-  · obtain ⟨f0, f1, f2, f3, f4, msgs, running, point, tabs, rfl⟩ := h
-    rw [meaningBatchSumcheck_iff]
-    vc [keccakF_cells, word_zero]
+  by_cases h : ∃ fs0 msgs running point tabs, args = [fs0, msgs, running, point, tabs]
+  · obtain ⟨fs0, msgs, running, point, tabs, rfl⟩ := h
+    refine Iff.trans ?_ (meaningBatchSumcheck_iff 22 rd fs0 msgs running point tabs rets).symm
+    vc [word_zero, word_one]
     kernel_rfl
-  · refine iff_of_false (fun ⟨σ, hp, _⟩ => h ⟨_, _, _, _, _, _, _, _, _, hp.symm⟩) fun hm => h ?_
+  · refine iff_of_false (fun ⟨σ, hp, _⟩ => h ⟨_, _, _, _, _, hp.symm⟩) fun hm => h ?_
     match args, hm with
-    | [_, _, _, _, _, _, _, _, _], _ => exact ⟨_, _, _, _, _, _, _, _, _, rfl⟩
+    | [_, _, _, _, _], _ => exact ⟨_, _, _, _, _, rfl⟩
 
 end
 end LeanVM.Guest.B1

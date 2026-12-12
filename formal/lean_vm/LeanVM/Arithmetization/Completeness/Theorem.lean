@@ -8,6 +8,7 @@
 module
 
 import LeanVM.Arithmetization.Completeness.Satisfied
+public import LeanVM.Arithmetization.Runs
 public import LeanVM.Arithmetization.Completeness.Witness
 
 @[expose] public section
@@ -15,20 +16,18 @@ public import LeanVM.Arithmetization.Completeness.Witness
 /-!
 # Constraint completeness
 
-At leanVM `3a37fb6e1c7423e36b67d1cac4eda70c3ad4dd45`. The completeness direction for the proof
-system's constraint statement (`SatisfiedBy`). `constraintCompleteness`: a valid execution of at
-most `2^30` steps has a witness of the ensemble at its memory log-size, satisfying
-`SatisfiedBy prog input` and representing it.
+The completeness direction for the proof system's constraint statement (`SatisfiedBy`).
+`constraintCompleteness`: a valid execution of at most `2^30` steps has a witness of the ensemble at
+its memory log-size, satisfying `SatisfiedBy prog input` and representing it.
 
 **The witness.** The skeletons are the run's (`Execution.runSkels`: the states stepped from and the
-instructions fetched there), and nothing else: a table holds exactly its run rows, any number of
-them, and the protocol pads it to a power of two with public padding rows that are not on the bus
-(`doc/leanvm` §`sec:e2e-pad`). `skelWitness` (`Completeness.Witness`) writes one row per skeleton in
-the table of its opcode, the image as the memory block and the program as the bytecode block, with
-the read counts that make the three channel pairs balance (`Completeness.Bus`,
-`Completeness.Balance`), and the prover data Clean derives from the tables, whose image is the
-trace's (`imageOf_skelWitness`). `skelWitness_satisfiedBy` (`Completeness.Satisfied`) reduces `SatisfiedBy`
-to facts about the skeletons and the image, which this file proves:
+instructions fetched there), and nothing else: a
+table holds exactly its run rows, in run order, any number of them, and the protocol pads it to a
+power of two with public padding rows that are not on the bus (`doc/leanvm` §`sec:e2e-pad`).
+`skelWitness` (`Completeness.Witness`) writes one row per skeleton in the table of its opcode, the
+image as the memory block and the program as the bytecode block, with the read counts that make the
+three channel pairs balance. `skelWitness_satisfiedBy` (`Completeness.Satisfied`) reduces
+`SatisfiedBy` to facts about the skeletons and the image, which this file proves:
 
 * the skeletons are sound: the run's from the valid run (`skAt_ok`);
 * the state pair balances: the run's pushes and pulls rotate with the boundary's initial push and
@@ -36,14 +35,14 @@ to facts about the skeletons and the image, which this file proves:
 * every table is within the row cap (`Execution.count_runSkels`);
 * the memory window and the two public words, from `ValidExecution`.
 
-`AssignmentRepresents` follows from `skelWitness_rowSteps`: every skeleton is a row whose state
-pull is its state and push its successor, and the run's register sequence is the run's skeletons.
+The `KECCAK` table's validity holds row by row (`skelWitness_keccakTableValid`).
+`AssignmentRepresents` follows from `skelWitness_rowSteps`: every skeleton is a row whose state pull
+is its state and push its successor, and the run's register sequence is the run's skeletons.
 
 ## Wrong readings excluded
 
 * The row cap is not part of validity: a valid execution with more than `2^30` rows of one opcode
-  has no witness at all (`Caps`), which is why the theorem takes `hrows`
-  (`tests/LeanVMTests/Arithmetization/Completeness/Witness.lean`).
+  has no witness at all (`Caps`), which is why the theorem takes `hrows`.
 * The witness represents `t` itself, over its own image: no row reads or writes a cell the run
   does not, and the memory is not grown.
 -/
@@ -55,83 +54,29 @@ namespace LeanVM.Arithmetization
 open LeanVM.Parameters LeanVM.Semantics
 open Air.Flat (Component EnsembleWitness)
 
+/-! ## The run's skeletons -/
+
 section Run
 
 variable {prog : LeanIsaProgram}
-
-/-- The state after `k` steps of the run of `t`, the initial state if the run fails. -/
-noncomputable def stateAt (t : Execution prog) (k : ℕ) : Registers K :=
-  (run prog t.memory k Registers.initial).getD Registers.initial
 
 /-- The skeleton stepped from at step `k`: the state and the instruction fetched there. -/
 noncomputable def skAt (t : Execution prog) (k : ℕ) : Skel :=
   ⟨(stateAt t k).pc, (stateAt t k).fp, (prog.fetch (stateAt t k).pc).getD (.setConstant 0 0)⟩
 
-/-- A list all of whose entries map to `some` is the `filterMap` of the entries' values. -/
-theorem filterMap_eq_map_of {α β : Type} (p : α → Option β) (f : α → β) (l : List α)
-    (h : ∀ x ∈ l, p x = some (f x)) : l.filterMap p = l.map f := by
-  induction l with
-  | nil => rfl
-  | cons x l ih =>
-    rw [List.filterMap_cons, h x List.mem_cons_self, List.map_cons, ih fun y hy ↦
-      h y (List.mem_cons_of_mem _ hy)]
-
 variable {t : Execution prog}
-
-/-- The run to step `k ≤ steps` reaches `stateAt t k`. -/
-theorem run_stateAt (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog)) {k : ℕ}
-    (hk : k ≤ t.stepCount) : run prog t.memory k Registers.initial = some (stateAt t k) := by
-  obtain ⟨r, hr, -⟩ := run_prefix (m := k) (n := t.stepCount - k)
-    (by rwa [Nat.add_sub_cancel' hk])
-  simp [stateAt, hr]
-
-/-- Every step of a valid run is taken away from the final state, fetches and executes. -/
-theorem stateAt_step (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog))
-    {k : ℕ} (hk : k < t.stepCount) :
-    stateAt t k ≠ Registers.final prog ∧ step prog t.memory (stateAt t k) = some (stateAt t (k + 1)) := by
-  have h1 := run_stateAt hv (show k + 1 ≤ t.stepCount by omega)
-  have h0 := run_stateAt hv hk.le
-  rw [run_add, h0] at h1
-  have h1' : run prog t.memory 1 (stateAt t k) = some (stateAt t (k + 1)) := h1
-  have hne := ne_final_of_run_succ h1'
-  refine ⟨hne, ?_⟩
-  rw [run_succ_of_ne_final hne] at h1'
-  generalize step prog t.memory (stateAt t k) = s at h1' ⊢
-  cases s with
-  | none => simp at h1'
-  | some r => simpa using h1'
-
-end Run
-
-section Run
-
-variable {prog : LeanIsaProgram} {t : Execution prog}
-
-/-- The register sequence of a valid run is the states `stateAt t 0, …, stateAt t steps`. -/
-theorem regs_eq_map (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog)) :
-    t.regs = (List.range (t.stepCount + 1)).map (stateAt t) := by
-  unfold Execution.regs
-  exact filterMap_eq_map_of _ _ _ fun k hk ↦ by
-    simp only [run_stateAt hv (Nat.lt_succ_iff.mp (List.mem_range.mp hk))]
-
-/-- Every state stepped from fetches an instruction that executes to the next state. -/
-theorem stateAt_exec (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog))
-    {k : ℕ} (hk : k < t.stepCount) :
-    ∃ ins, prog.fetch (stateAt t k).pc = some ins ∧
-      execute t.memory (stateAt t k) ins = some (stateAt t (k + 1)) := by
-  obtain ⟨-, hs⟩ := stateAt_step hv hk
-  unfold step at hs
-  obtain ⟨ins, hf, hex⟩ := Option.bind_eq_some_iff.mp hs
-  exact ⟨ins, hf, hex⟩
 
 /-- The instruction of a skeleton of the run is the one fetched. -/
 theorem skAt_ins {k : ℕ} {ins : LeanIsaInstruction} (hf : prog.fetch (stateAt t k).pc = some ins) :
     (skAt t k).ins = ins := by
   simp only [skAt, hf, Option.getD_some]
 
+/-- The state of a skeleton of the run. -/
+theorem skAt_regs (k : ℕ) : (skAt t k).regs = stateAt t k := rfl
+
 /-- The skeletons of a valid run are those stepped from, one per step. -/
-theorem runSkels_eq (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog)) :
-    t.runSkels = (List.range t.stepCount).map (skAt t) := by
+theorem runSkels_eq (hv : run prog t.memory t.stepCount Registers.initial =
+    some (Registers.final prog)) : t.runSkels = (List.range t.stepCount).map (skAt t) := by
   unfold Execution.runSkels
   rw [regs_eq_map hv, List.range_succ, List.map_append, List.map_singleton, List.dropLast_concat,
     List.filterMap_map]
@@ -139,30 +84,35 @@ theorem runSkels_eq (hv : run prog t.memory t.stepCount Registers.initial = some
   obtain ⟨ins, hf, -⟩ := stateAt_exec hv (List.mem_range.mp hk)
   simp only [Function.comp_apply, hf, Option.map_some, skAt, Option.getD_some]
 
-/-- Every skeleton of a valid run is sound over the run's image. -/
-theorem skAt_ok (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog))
-    {k : ℕ} (hk : k < t.stepCount) : SkelOk prog t.memory (skAt t k) := by
+/-- A step of the run executes to the next state. -/
+theorem skAt_exec (hv : run prog t.memory t.stepCount Registers.initial =
+    some (Registers.final prog)) {k : ℕ} (hk : k < t.stepCount) :
+    execute t.memory (skAt t k).regs (skAt t k).ins =
+      some (stateAt t (k + 1)) := by
   obtain ⟨ins, hf, hex⟩ := stateAt_exec hv hk
-  refine ⟨?_, stateAt t (k + 1), ?_⟩
-  · show prog.fetch (stateAt t k).pc = some (skAt t k).ins
-    rw [skAt_ins hf]
-    exact hf
-  · show execute t.memory (stateAt t k) (skAt t k).ins = _
-    rw [skAt_ins hf]
-    exact hex
+  rw [skAt_ins hf, skAt_regs]
+  exact hex
+
+/-- **Every skeleton of a valid run is sound** over the run's image: it fetches and executes. -/
+theorem skAt_ok (hv : run prog t.memory t.stepCount Registers.initial =
+    some (Registers.final prog)) {k : ℕ} (hk : k < t.stepCount) :
+    SkelOk prog t.memory (skAt t k) := by
+  obtain ⟨ins, hf, -⟩ := stateAt_exec hv hk
+  refine ⟨?_, stateAt t (k + 1), skAt_exec hv hk⟩
+  rw [skAt_ins hf]
+  exact hf
 
 /-- The successor of a skeleton of the run is the next state. -/
-theorem nextOf_skAt (hv : run prog t.memory t.stepCount Registers.initial = some
-    (Registers.final prog))
-    {k : ℕ} (hk : k < t.stepCount) : nextOf t.memory (skAt t k) = stateAt t (k + 1) := by
-  obtain ⟨ins, hf, hex⟩ := stateAt_exec hv hk
-  show (execute t.memory (stateAt t k) (skAt t k).ins).getD (stateAt t k) = _
-  rw [skAt_ins hf, hex]
+theorem nextOf_skAt (hv : run prog t.memory t.stepCount Registers.initial =
+    some (Registers.final prog)) {k : ℕ} (hk : k < t.stepCount) :
+    nextOf t.memory (skAt t k) = stateAt t (k + 1) := by
+  rw [nextOf, skAt_exec hv hk]
   rfl
 
 /-- **The run's state pulls and pushes balance with the boundary**: the initial state is pushed,
 the final one pulled, and each state stepped to is stepped from. -/
-theorem runSkels_state_perm (hv : run prog t.memory t.stepCount Registers.initial = some (Registers.final prog)) :
+theorem runSkels_state_perm (hv : run prog t.memory t.stepCount Registers.initial =
+    some (Registers.final prog)) :
     (#[1, 1] :: t.runSkels.map fun sk ↦ #[(nextOf t.memory sk).pc, (nextOf t.memory sk).fp]).Perm
       (#[prog.pcFinal, 1] :: t.runSkels.map fun sk ↦ #[sk.pc, sk.fp]) := by
   obtain ⟨f, hf⟩ : ∃ f : ℕ → Array K, f = fun k ↦ #[(stateAt t k).pc, (stateAt t k).fp] :=
@@ -197,15 +147,14 @@ whose one state pull is its state and one state push its successor. -/
 theorem skelWitness_rowSteps (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
     (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
     (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows)
-    (hS : ∀ sk ∈ S, ∃ next, execute img sk.regs sk.ins = some next) {sk : Skel}
+    (hS : ∀ sk ∈ S, SkelOk prog img sk) {sk : Skel}
     (hsk : sk ∈ S) : RowSteps (skelWitness prog input img S hκ hrows) sk.regs (nextOf img sk) := by
-  have hR : ∀ r ∈ skelRows img S, ∃ next, execute img r.sk.regs r.sk.ins = some next :=
-    fun r hr ↦ hS _ (mem_mkRows_sk hr)
   obtain ⟨r, hr, rfl⟩ : ∃ r ∈ skelRows img S, r.sk = sk := by
     have h := hsk
     rw [← mkRows_sk img (fun _ ↦ 0) (fun _ ↦ 0) S] at h
     obtain ⟨r, hr, h⟩ := List.mem_map.mp h
     exact ⟨r, hr, h⟩
+  have hok : SkelOk prog img r.sk := hS _ (mem_mkRows_sk hr)
   -- The witness's table of the row's opcode: the opcode's table, but for its data.
   have hT : ∃ t ∈ (skelWitness prog input img S hκ hrows).tables,
       t.component = opComponent r.sk.ins.opcode ∧
@@ -218,30 +167,39 @@ theorem skelWitness_rowSteps (prog : LeanIsaProgram) (input : PublicInput) {κ :
     exact ⟨t, ht, congrArg Prod.fst he, congrArg Prod.snd he⟩
   obtain ⟨t, ht, hc, htab⟩ := hT
   have hrow : PRow.raw img r ∈ t.table := by
-    rw [htab]
+    rw [htab, opRows]
     exact List.mem_map.mpr ⟨r, List.mem_filter.mpr ⟨hr, by simp⟩, rfl⟩
+  have hsends := PRow.rowSends_raw hok t.data
   refine ⟨t, ht, PRow.raw img r, hrow, ?_, ?_⟩
-  · rw [rowMessagesOn_eq_rowSends, Air.Flat.Table.environment, hc,
-      PRow.rowSends_raw (hR r hr) t.data, Channel.toRaw_name,
-      PRow.sends_filter_of_ne img r (by simp [StatePull, MemPull]) (by simp [StatePull, MemPush])]
-    exact sendsOf_statePull _ _ _ _ _ _
-  · rw [rowMessagesOn_eq_rowSends, Air.Flat.Table.environment, hc,
-      PRow.rowSends_raw (hR r hr) t.data, Channel.toRaw_name,
-      PRow.sends_filter_of_ne img r (by simp [StatePush, MemPull]) (by simp [StatePush, MemPush])]
-    exact sendsOf_statePush _ _ _ _ _ _
+  · rw [rowMessagesOn_eq_rowSends, Air.Flat.Table.environment, hc, Channel.toRaw_name]
+    have hp := hsends StatePull.name
+    have e : chanOf StatePull.name (r.sends img) = [#[r.sk.pc, r.sk.fp]] := by
+      rw [chanOf, PRow.sends_filter_of_ne img r (by simp [StatePull, MemPull])
+        (by simp [StatePull, MemPush])]
+      exact sendsOf_statePull _ _ _ _ _ _
+    rw [e] at hp
+    exact List.perm_singleton.mp hp
+  · rw [rowMessagesOn_eq_rowSends, Air.Flat.Table.environment, hc, Channel.toRaw_name]
+    have hp := hsends StatePush.name
+    have e : chanOf StatePush.name (r.sends img) =
+        [#[(nextOf img r.sk).pc, (nextOf img r.sk).fp]] := by
+      rw [chanOf, PRow.sends_filter_of_ne img r (by simp [StatePush, MemPull])
+        (by simp [StatePush, MemPush])]
+      exact sendsOf_statePush _ _ _ _ _ _
+    rw [e] at hp
+    exact List.perm_singleton.mp hp
 
-/-- **The witness of a run represents its trace**: the image the data names is the
-trace's, and every step of the trace's register sequence is a row. -/
+/-- **The witness of a run represents its trace**: the image the data names is the trace's, and
+every step of the trace's register sequence is a row. -/
 theorem skelWitness_represents (prog : LeanIsaProgram) (input : PublicInput) {T : Execution prog}
     (hκ : T.logMemorySize ≤ maxLogMem)
-    (hv : run prog T.memory T.stepCount Registers.initial = some (Registers.final prog))
-    (S : List Skel) (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows)
-    (hS : ∀ sk ∈ S, ∃ next, execute T.memory sk.regs sk.ins = some next)
-    (hrun : ∀ k < T.stepCount, skAt T k ∈ S) :
-    AssignmentRepresents (skelWitness prog input T.memory S hκ hrows) T where
-  κ_eq := imageOf_fst_of_memRows (memRows_skelWitness prog input T.memory S hκ hrows) hκ
+    (hv : run prog T.memory T.stepCount Registers.initial =
+      some (Registers.final prog))
+    (hrows : ∀ op, Skel.count op T.runSkels ≤ 2 ^ maxLogRows) :
+    AssignmentRepresents (skelWitness prog input T.memory T.runSkels hκ hrows) T where
+  κ_eq := imageOf_fst_of_memRows (memRows_skelWitness prog input T.memory T.runSkels hκ hrows) hκ
   image_eq := fun i hi ↦
-    imageOf_apply_of_memRows (memRows_skelWitness prog input T.memory S hκ hrows) hκ i hi
+    imageOf_apply_of_memRows (memRows_skelWitness prog input T.memory T.runSkels hκ hrows) hκ i hi
   regs_embed := by
     intro k hk
     have hlen : T.regs.length = T.stepCount + 1 := Execution.regs_length hv
@@ -250,7 +208,14 @@ theorem skelWitness_represents (prog : LeanIsaProgram) (input : PublicInput) {T 
       simp
     have hk' : k < T.stepCount := by omega
     rw [e k (by omega), e (k + 1) hk]
-    have := skelWitness_rowSteps prog input T.memory S hκ hrows hS (hrun k hk')
+    have hS : ∀ sk ∈ T.runSkels, SkelOk prog T.memory sk := by
+      intro sk hsk
+      rw [runSkels_eq hv] at hsk
+      obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hsk
+      exact skAt_ok hv (List.mem_range.mp hj)
+    have hmem : skAt T k ∈ T.runSkels := by
+      rw [runSkels_eq hv]; exact List.mem_map_of_mem (List.mem_range.mpr hk')
+    have := skelWitness_rowSteps prog input T.memory T.runSkels hκ hrows hS hmem
     rwa [nextOf_skAt hv hk'] at this
 
 /-! ## The theorem -/
@@ -279,10 +244,7 @@ theorem constraintCompleteness_rows {prog : LeanIsaProgram} {input : PublicInput
   refine ⟨skelWitness prog input t.memory t.runSkels hcap hcount, ?_, ?_, ?_⟩
   · exact skelWitness_satisfiedBy prog input t.memory _ hmin hcap hS (runSkels_state_perm hrun)
       hcount hw0 hw1
-  · refine skelWitness_represents prog input hcap hrun _ hcount (fun sk hsk ↦ (hS sk hsk).2) ?_
-    intro k hk
-    rw [runSkels_eq hrun]
-    exact List.mem_map_of_mem (List.mem_range.mpr hk)
+  · exact skelWitness_represents prog input hcap hrun hcount
   · intro j
     rw [skelWitness_tableAt_table]
     fin_cases j
@@ -290,9 +252,8 @@ theorem constraintCompleteness_rows {prog : LeanIsaProgram} {input : PublicInput
 
 /-- **Constraint completeness**. A valid execution of at most `2^maxLogRows` steps has a witness,
 at the trace's memory log-size, satisfying the constraint statement and representing it: the rows
-of the run in the six tables, the image as the memory block and the program as the bytecode
-block, with the counts that balance the buses (`constraintCompleteness_rows`, which also gives
-the tables' row counts). -/
+of the run in the six tables, in run order, the image as the memory block and the program as the
+bytecode block, with the counts that balance the buses (`constraintCompleteness_rows`, which also gives the tables' row counts). -/
 theorem constraintCompleteness {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     (h : ValidExecution prog input t) (hsteps : t.stepCount ≤ 2 ^ maxLogRows) :
     ∃ w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize),

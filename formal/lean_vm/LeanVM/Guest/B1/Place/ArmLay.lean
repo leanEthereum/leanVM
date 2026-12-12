@@ -57,13 +57,13 @@ def sqEb (fs : FnId → ℕ) (cert : FnId → V → ℕ) (lv : OsLv) (L : FnId) 
 
 /-- Decoder `j`'s run is one of the group's. -/
 theorem sqGroupRuns_mem {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
-    {n p : ℕ} {w : ℕ → E} {j : ℕ} (hj : j < n) :
+    {n p : ℕ} {S0 : KeccakState} {w : ℕ → E} {j : ℕ} (hj : j < n) :
     (sqDecPos fs lv L n p j + cert (sqDecName lv) (.n (valf% «decode_query_windows» "wins[0]")),
-      qwRunList lv.depth lv.capDepth (w j)) ∈ sqGroupRuns fs cert lv L n p w := by
+      qwRunList lv.depth lv.capDepth (w j)) ∈ sqGroupRuns fs cert lv L n p S0 w := by
   unfold sqGroupRuns
   rcases j with _ | j
   · exact List.mem_append_left _ (by simp [qwRunL, sqDecPos])
-  · refine List.mem_append_right _ ?_
+  · refine List.mem_append_right _ (List.mem_append_right _ ?_)
     unfold sqRuns
     refine List.mem_flatten.mpr ⟨_, List.mem_map.mpr ⟨j, List.mem_range.mpr (by omega), rfl⟩, ?_⟩
     simp [qwRunL, sqDecPos, Nat.add_comm 1 j]
@@ -84,12 +84,13 @@ theorem sqEb_split {lv : OsLv} {n k t : ℕ} (hk : k < n * sqPer lv)
 
 /-- **Query `k`'s windows** in the group's runs. -/
 theorem sqGroup_wins {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
-    {n p : ℕ} {w : ℕ → E} {rd : Reader} (hm : MemL rd (sqGroupRuns fs cert lv L n p w)) {k t : ℕ}
+    {n p : ℕ} {S0 : KeccakState} {w : ℕ → E} {rd : Reader} (hm : MemL rd (sqGroupRuns fs cert lv L n p S0 w))
+    {k t : ℕ}
     (hk : k < n * sqPer lv) (ht : t < qwN lv.depth lv.capDepth) :
     LoadHolds rd (ofK (Parameters.addressOfIndex (sqEb fs cert lv L n p k))) t
       (gen ^ qwVal lv.depth lv.capDepth (qwPosOf lv.depth (w (k / sqPer lv)) (k % sqPer lv)) t) := by
   obtain ⟨hj, hlt⟩ := sqEb_split hk ht
-  have hr := hm _ (sqGroupRuns_mem (fs := fs) (cert := cert) (L := L) (p := p) (w := w) hj)
+  have hr := hm _ (sqGroupRuns_mem (fs := fs) (cert := cert) (L := L) (p := p) (S0 := S0) (w := w) hj)
   have hlen : (k % sqPer lv) * qwN lv.depth lv.capDepth + t <
       (qwRunList lv.depth lv.capDepth (w (k / sqPer lv))).length := by
     simpa [qwRunList] using hlt
@@ -99,10 +100,11 @@ theorem sqGroup_wins {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv}
   exact (loadHolds_ofK_iff (by unfold sqEb; ring)).mp this
 
 theorem sqGroup_region {fs : FnId → ℕ} {cert : FnId → V → ℕ} {lv : OsLv} {L : FnId}
-    {n p : ℕ} {w : ℕ → E} {k t : ℕ} (hk : k < n * sqPer lv) (ht : t < qwN lv.depth lv.capDepth) :
-    RegionL (sqGroupRuns fs cert lv L n p w) (sqEb fs cert lv L n p k + t) := by
+    {n p : ℕ} {S0 : KeccakState} {w : ℕ → E} {k t : ℕ} (hk : k < n * sqPer lv)
+    (ht : t < qwN lv.depth lv.capDepth) :
+    RegionL (sqGroupRuns fs cert lv L n p S0 w) (sqEb fs cert lv L n p k + t) := by
   obtain ⟨hj, hlt⟩ := sqEb_split hk ht
-  refine ⟨_, sqGroupRuns_mem (fs := fs) (cert := cert) (L := L) (p := p) (w := w) hj, ?_, ?_⟩
+  refine ⟨_, sqGroupRuns_mem (fs := fs) (cert := cert) (L := L) (p := p) (S0 := S0) (w := w) hj, ?_, ?_⟩
   · unfold sqEb; omega
   · simp only [qwRunList, List.length_map, List.length_range]
     unfold sqEb
@@ -315,20 +317,22 @@ theorem regionL_osLkA {c : OsCfg} {b : ℕ} {own : List (List E)} {q : List E} {
         simp only [hq]; omega
   · exact Or.inl ⟨x, hx, h1, h2⟩
 
-/-- **The dispatch relation on a memory holding the callees' words satisfies `OsHA`.** -/
+/-- **The dispatch relation on a memory holding the callees' words satisfies `OsHA`**, the
+sponge's runs held on every memory holding them. -/
 theorem osHA_of_lk {c : OsCfg} {b : ℕ} {own : List (List E)} {Lin : Layout} {cur tabs : E}
-    {xs : List E} (hl : own.length = (osSizesL c).length)
-    (hLin : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd cur xs ∧ WinTabs rd tabs) {rd : Reader}
+    {xs : List E} {Sp : OsSpD} (hl : own.length = (osSizesL c).length)
+    (hLin : ∀ rd, LowDef κ rd → MemL rd Lin → ReadsAt rd cur xs ∧ WinTabs rd tabs)
+    (hSp : ∀ rd, LowDef κ rd → MemL rd (osLkA c b own Lin) → OsSpMemA rd c Sp) {rd : Reader}
     (hlow : LowDef κ rd) (hm : MemL rd (osLkA c b own Lin)) :
-    OsHA (osCR rd (fun _ _ _ ↦ True) (OsXOk κ (osLkA c b own Lin))) rd c b own cur tabs xs := by
+    OsHA (osCR rd (fun _ _ _ ↦ True) (OsXOk κ (osLkA c b own Lin))) rd c b own cur tabs xs Sp := by
   obtain ⟨h1, h2⟩ := hLin rd hlow (memL_lin_of_lkA hm)
-  refine ⟨h1, h2, osMemA_of_lk hl hm, fun f K hK a r hp hx ↦ osCR_named hK hp ?_,
+  refine ⟨⟨h1, h2, osMemA_of_lk hl hm, hSp rd hlow hm⟩, fun f K hK a r hp hx ↦ osCR_named hK hp ?_,
     fun f a r hK ↦ osCR_special hK trivial⟩
   intro q hq
   obtain ⟨ws, hw, hr⟩ := hx q hq
   refine ⟨ws, hw, fun rd' hl' hm' ↦ ?_⟩
   obtain ⟨g1, g2⟩ := hLin rd' hl' (memL_lin_of_lkA hm')
-  exact hr rd' g1 g2 (osMemA_of_lk hl hm')
+  exact hr rd' ⟨g1, g2, osMemA_of_lk hl hm', hSp rd' hl' hm'⟩
 
 /-- A buffer's word, loaded. -/
 theorem osMemA_load {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)} (hM : OsMemA rd c b own)

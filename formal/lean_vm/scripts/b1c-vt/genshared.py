@@ -1,10 +1,12 @@
 # usage: python3 -I genshared.py  — writes Tables/Vt/SharedT.lean (verify_tables' shared selector
 # tables: each table's `shared_len`, its tables' allocations and its `shared_selector_tables` call)
-# from vt_ir.txt (dump.py). The anchors are found from the body: the six calls, and the statements
+# from vt_ir.txt (dump.py). The anchors are found from the body: the `N_TABLES` calls, and the statements
 # defining their arguments.
 import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from symev import IR, parse_atom, VT_LEAN
+from vtconst import KB, NT, P
+Z, MU, SQ, K2 = P['zeta'], P['g_bus_mu'], P['g_squares'], KB[2]
 
 W33 = 8589934592
 
@@ -21,14 +23,14 @@ def table(t, pc):
     # the three products just before the call
     zs = [atom(pc - 3), atom(pc - 2), atom(pc - 1)]
     assert [a[0] for a in zs] == ['mul'] * 3 and [a[1][0] for a in zs] == [zv, z1v, sqv], (pc, zs)
-    assert [a[1][2] for a in zs] == [28 + t] * 3 and zs[0][1][1] == 8 and zs[2][1][1] == 12, zs
+    assert [a[1][2] for a in zs] == [K2 + t] * 3 and zs[0][1][1] == Z and zs[2][1][1] == SQ, zs
     z1src = zs[1][1][1]
     # the allocations: `shared_len[t]` (a copy of `g^μ / τ_g`), its range check, `len1 = len·g`,
     # `shared_eq[t]` (a copy of an allocation of `len1^8`), `shared_g[t]` (of `len1^4`)
     pa = [p for p in IR if atom(p) == ('copy', [lenv, lenv - 1])]
     assert len(pa) == 1, (t, pa)
     pa = pa[0] - 1
-    want = [('mul', [9, lenv - 1, 28 + t]), ('copy', [lenv, lenv - 1])]
+    want = [('mul', [MU, lenv - 1, K2 + t]), ('copy', [lenv, lenv - 1])]
     assert [atom(pa), atom(pa + 1)] == want, (pa, IR[pa], IR[pa + 1])
     a2 = atom(pa + 2); assert a2[0] == 'const' and a2[1][1] == (W33, 0), IR[pa + 2]
     k = a2[1][0]
@@ -51,22 +53,22 @@ def table(t, pc):
 
 def tables():
     calls = [p for p in sorted(IR) if IR[p].startswith('.call fn_idx% «shared_selector_tables»')]
-    assert len(calls) == 6, calls
+    assert len(calls) == NT, calls
     T = [table(t, pc) for t, pc in enumerate(calls)]
     # the allocations are one run, table after table, and so are the calls
-    assert all(T[t + 1]['pa'] == T[t]['pa'] + 15 for t in range(5))
-    assert all(T[t + 1]['pc'] == T[t]['pc'] + 4 for t in range(5))
+    assert all(T[t + 1]['pa'] == T[t]['pa'] + 15 for t in range(NT - 1))
+    assert all(T[t + 1]['pc'] == T[t]['pc'] + 4 for t in range(NT - 1))
     assert len({x['z1src'] for x in T}) == 1
     return T
 
 
 def lemma(t, x):
-    p, pc, m = x['pa'], x['pc'], 28 + t
-    L = [f'  have a{p} := h.atomAt {p} (.mul (.n 9) (.n {x["raw"]}) (.n {m})) (by decide +kernel)',
+    p, pc, m = x['pa'], x['pc'], K2 + t
+    L = [f'  have a{p} := h.atomAt {p} (.mul (.n {MU}) (.n {x["raw"]}) (.n {m})) (by decide +kernel)',
          f'  have a{p + 1} := h.atomAt {p + 1} (.copy (.n {x["lenv"]}) (.n {x["raw"]})) (by decide +kernel)',
          f'  have a{p + 2} := h.atomAt {p + 2} (.const (.n {x["k"]}) (word {W33} 0)) (by decide +kernel)',
          f'  have a{p + 3} := h.atomAt {p + 3} {x["rc"][len(".atom "):]} (by decide +kernel)']
-    for i, (v, s) in enumerate([(x['zv'], 8), (x['z1v'], x['z1src']), (x['sqv'], 12)]):
+    for i, (v, s) in enumerate([(x['zv'], Z), (x['z1v'], x['z1src']), (x['sqv'], SQ)]):
         q = pc - 3 + i
         L.append(f'  have a{q} := h.atomAt {q} (.mul (.n {v}) (.n {s}) (.n {m})) (by decide +kernel)')
     args = f'[.n {x["eqv"]}, .n {x["gv"]}, .n {x["zv"]}, .n {x["z1v"]}, .n {x["sqv"]}, .n {x["lenv"]}]'
@@ -76,10 +78,10 @@ def lemma(t, x):
     L.append(f'  rw [← a{pc - 3}, ← a{pc - 2}, ← a{pc - 1}]')
     L.append('  simpa using hc')
     return (f'''theorem vt_sh{t} {{rd : Reader}} {{σ : Val}} (h : VtH rd σ) :
-    σ (.n 9) = σ (.n {x["lenv"]}) * σ (.n {m}) ∧ (Atom.rangeCheck {x["rc"][len(".atom (.rangeCheck "):-1]}).Holds rd σ ∧
+    σ (.n {MU}) = σ (.n {x["lenv"]}) * σ (.n {m}) ∧ (Atom.rangeCheck {x["rc"][len(".atom (.rangeCheck "):-1]}).Holds rd σ ∧
       σ (.n {x["k"]}) = vtW33 ∧
       coreProgram.Rel rd fn_idx% «shared_selector_tables» [σ (.n {x["eqv"]}), σ (.n {x["gv"]}),
-        σ (.n 8) * σ (.n {m}), σ (.n {x["z1src"]}) * σ (.n {m}), σ (.n 12) * σ (.n {m}), σ (.n {x["lenv"]})] [] := by
+        σ (.n {Z}) * σ (.n {m}), σ (.n {x["z1src"]}) * σ (.n {m}), σ (.n {SQ}) * σ (.n {m}), σ (.n {x["lenv"]})] [] := by
 ''' + '\n'.join(L))
 
 
@@ -102,8 +104,8 @@ public import LeanVM.Guest.CoreData
 /-!
 # The shared tables' statements
 
-Table `t` (`τ_g = kb[2 + t]`, the variable `28 + t`) first sizes its run, `shared_len[t]`
-(`vtShLen t`, `σ 9 = len · τ_g`, range checked below `g^34`), and allocates its tables,
+Table `t` (`τ_g = kb[2 + t]`, the variable `K2 + t`) first sizes its run, `shared_len[t]`
+(`vtShLen t`, `σ MU = len · τ_g`, range checked below `g^34`), and allocates its tables,
 `shared_eq[t]` and `shared_g[t]` (`vtEqV t`, `vtGV t`), of `8(n + 1)` and `4(n + 1)` cells for a run
 of `n` coordinates: `vtShAT t` lists these statements from `vtShA t`. Its `shared_selector_tables`
 call comes later, at `vtShC t`, after the products of `zeta`, `zeta1` and `g_squares` by `τ_g`
@@ -135,12 +137,12 @@ def defs(T):
         f'/-- Table `t`\'s first value, `g^μ / τ_g`, and its first product\'s, `ζ·τ_g`. -/\n'
         f'def vtShV (t : ℕ) : ℕ := {T[0]["raw"]} + 17 * t\n'
         f'def vtShZ (t : ℕ) : ℕ := {T[0]["zv"]} + 3 * t',
-        'theorem vtSh_vals : ∀ t < 6, vtShLen t = vtShV t + 1 ∧ vtEqV t = vtShV t + 12 ∧\n'
+        f'theorem vtSh_vals : ∀ t < {NT}, vtShLen t = vtShV t + 1 ∧ vtEqV t = vtShV t + 12 ∧\n'
         '    vtGV t = vtShV t + 16 := by decide',
         f'/-- Table `t`\'s run and allocations, from `vtShA t`. -/\n'
         f'def vtShAT (t : ℕ) : List Stmt :=\n'
         f'  let v := vtShV t\n'
-        f'  [.atom (.mul (.n 9) (.n v) (.n (28 + t))), .atom (.copy (.n (v + 1)) (.n v)),\n'
+        f'  [.atom (.mul (.n {MU}) (.n v) (.n ({K2} + t))), .atom (.copy (.n (v + 1)) (.n v)),\n'
         f'    .atom (.const (.n (v + 2)) vtW33),\n'
         f'    .atom (.rangeCheck (.n (v + 1)) (.n (v + 3)) (.n (v + 4)) (.n (v + 5)) (.n (v + 2))),\n'
         f'    .atom (.const (.n (v + 6)) (word 2 0)), .atom (.mul (.n (v + 7)) (.n (v + 1)) (.n (v + 6))),\n'
@@ -152,13 +154,13 @@ def defs(T):
         f'/-- Table `t`\'s products and call, from `vtShC t`. -/\n'
         f'def vtShCT (t : ℕ) : List Stmt :=\n'
         f'  let z := vtShZ t\n'
-        f'  [.atom (.mul (.n z) (.n 8) (.n (28 + t))), .atom (.mul (.n (z + 1)) (.n {z1}) (.n (28 + t))),\n'
-        f'    .atom (.mul (.n (z + 2)) (.n 12) (.n (28 + t))),\n'
+        f'  [.atom (.mul (.n z) (.n {Z}) (.n ({K2} + t))), .atom (.mul (.n (z + 1)) (.n {z1}) (.n ({K2} + t))),\n'
+        f'    .atom (.mul (.n (z + 2)) (.n {SQ}) (.n ({K2} + t))),\n'
         f'    .call fn_idx% «shared_selector_tables» [.n (vtEqV t), .n (vtGV t), .n z, .n (z + 1), .n (z + 2),\n'
         f'      .n (vtShLen t)] []]',
-        'theorem vtShAT_check : ∀ t < 6, stmtsEqb (vtShAT t) ((vtAt (vtShA t)).take 15) = true := by\n'
+        f'theorem vtShAT_check : ∀ t < {NT}, stmtsEqb (vtShAT t) ((vtAt (vtShA t)).take 15) = true := by\n'
         '  decide +kernel',
-        'theorem vtShCT_check : ∀ t < 6, stmtsEqb (vtShCT t) ((vtAt (vtShC t)).take 4) = true := by\n'
+        f'theorem vtShCT_check : ∀ t < {NT}, stmtsEqb (vtShCT t) ((vtAt (vtShC t)).take 4) = true := by\n'
         '  decide +kernel',
     ]
     # the uniform templates hold of the body
@@ -173,5 +175,5 @@ def defs(T):
 
 if __name__ == '__main__':
     T = tables()
-    body = HDR + '\n' + '\n\n'.join(defs(T)) + '\n\n' + '\n\n'.join(lemma(t, x) for t, x in enumerate(T))
+    body = HDR.replace('K2', str(K2)).replace('MU', str(MU)) + '\n' + '\n\n'.join(defs(T)) + '\n\n' + '\n\n'.join(lemma(t, x) for t, x in enumerate(T))
     open(os.path.join(VT_LEAN, 'SharedT.lean'), 'w').write(body + '\n\nend\nend LeanVM.Guest.B1.Tables\n')

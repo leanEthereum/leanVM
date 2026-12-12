@@ -208,7 +208,7 @@ theorem selGo_split {j : ℕ} {ps : List V} {B R : List Stmt} {c : V} {z n : Lis
       noRetTop P = true ∧ selBr j B (seenF seen P) z = true ∧ selBr j B (seenF seen P) n = true
   | seen, [], h => by
     simp only [List.nil_append, selGo, selGoK, Bool.and_eq_true] at h
-    exact ⟨rfl, h.1.1, h.1.2⟩
+    exact ⟨rfl, h.1.1, h.1.2.1⟩
   | seen, s :: P, h => by
     cases s with
     | atom b => exact selGo_split hm (seen := b :: seen) (P := P) h
@@ -248,8 +248,8 @@ theorem selGo_deep {j : ℕ} {ps : List V} {B : List Stmt} : ∀ {seen : List At
           · exact selBr_sub h.1.1 w hw _ hs x arms rfl
           · exact selBr_sub h.1.1 v' hv' _ (sub_stmtsSub hw hs) x arms rfl
         · rcases stmtsOf_cases hw with hw | ⟨v', hv', hw⟩
-          · exact selBr_sub h.1.2 w hw _ hs x arms rfl
-          · exact selBr_sub h.1.2 v' hv' _ (sub_stmtsSub hw hs) x arms rfl
+          · exact selBr_sub h.1.2.1 w hw _ hs x arms rfl
+          · exact selBr_sub h.1.2.1 v' hv' _ (sub_stmtsSub hw hs) x arms rfl
       | _ => simp [stmtsSub] at hw
     · rcases selGo_cons h with ⟨seen', h'⟩ | h'
       · exact selGo_deep h' u hu w hw x arms hs

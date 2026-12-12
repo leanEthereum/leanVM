@@ -84,6 +84,10 @@ theorem reqLawful_pullIf {M : TypeMap} [ProvableType M] {ch : Channel K M} (f : 
     (msg : M (Expression K)) (h : ch.toRaw ∈ rs) : ReqLawful gs rs (ch.pullIf f msg) :=
   reqLawful_interact h
 
+/-- A constraint has no interaction. -/
+theorem reqLawful_assertZero (e : Expression K) : ReqLawful gs rs (assertZero e) := fun _ ↦ by
+  simp [circuit_norm]
+
 theorem reqLawful_memRead (a c : Expression K) (v : Vector (Expression K) 2)
     (h₁ : MemPull.toRaw ∈ gs) (h₂ : MemPush.toRaw ∈ rs) : ReqLawful gs rs (memRead a c v) :=
   ReqLawful.bind (reqLawful_pull _ h₁) fun _ ↦ reqLawful_push _ h₂
@@ -104,6 +108,7 @@ macro "req_lawful" offset:term : tactic => `(tactic| (
   refine (show ReqLawful _ _ _ from ?_) $offset
   repeat' first
     | with_reducible refine ReqLawful.bind ?_ fun _ ↦ ?_
+    | with_reducible exact reqLawful_assertZero _
     | with_reducible refine reqLawful_memRead _ _ _ ?_ ?_
     | with_reducible refine reqLawful_memReadIf _ _ _ _ ?_ ?_
     | with_reducible refine reqLawful_bytecodeRead _ _ _ _ ?_ ?_

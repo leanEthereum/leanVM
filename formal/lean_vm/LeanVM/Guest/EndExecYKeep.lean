@@ -66,10 +66,10 @@ theorem refTrack_main {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram 
 /-- **An instruction along the reference, with what it leaves**: from a state on the reference run,
 moded, the executor's instruction goes to the reference step's registers, a state fine against the
 reference with its pc in the program. -/
-theorem step_done {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ} {C : Ctx}
-    (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St} {op : Op} (hs : Fine (refMem img) s)
-    (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op) (hmo : OpModed (refMem img) s op)
-    (e : runOp C s op = .ok s') :
+theorem step_done {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}
+    {C : Ctx} (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s' : St}
+    {op : Op} (hs : Fine (refMem img) s) (hon : OnRef prog img n s) (hop : C.ops[s.pc]? = some op)
+    (hmo : OpModed (refMem img) s op) (e : runOp C s op = .ok s') :
     ∃ r1 k, n - s.steps = k + 1 ∧ step prog img ⟨Parameters.g ^ s.pc, Parameters.g ^ s.fp⟩ = some r1 ∧
       run prog img k r1 = some (Registers.final prog) ∧ OpDone C (refMem img) s s' r1 := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
@@ -97,15 +97,14 @@ theorem initY_cur (A : FnId → FnAl) : InitY (YCur A) := by
 /-- **Each step keeps the witness streams' track.** -/
 theorem keepY_cur {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
     (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) (hAd : AdvAl A)
-    {Y : Ref → St → Prop} (hD : DerefPow Y) (hY : ∀ r s, Y r s → YCur A r s) :
+    {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YCur A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun (XOf Y) r s →
       C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → runOp C s1 op = .ok s' → YCur A r { s' with steps := s'.steps + 1 } := by
-  intro r hr C hC s op s1 s' hon hop e1 hm e
+      Moves (refMem r.img) s s1 → OpModed (refMem r.img) s1 op → runOp C s1 op = .ok s' →
+        YCur A r { s' with steps := s'.steps + 1 } := by
+  intro r hr C hC s op s1 s' hon hop e1 hm hmo e
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hYs := hY r s hon.1.2.2
-  have hmo : OpModed (refMem r.img) s1 op :=
-    Mode.opModed_of hm.fine.agree (reads_of_runOp e) ((refOk_X hP hmain hJ hD hr hC hon hop).congr hm.fp)
   obtain ⟨r1, k, hk, hstep, hrun1, hd⟩ :=
     step_done hκ hC hm.fine (Mode.onRef_moves hm hon.2.2) (by rw [hm.pc]; exact hop) hmo e
   have hst : s'.steps = s.steps := hd.steps.trans hm.steps
@@ -141,8 +140,7 @@ theorem keepY_cur {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
     obtain ⟨k0, t, hset, -⟩ := op_pro hC (show s.pc < proLen by omega)
     rw [hop] at hset
     cases hset
-    obtain ⟨hpc', hfp', -⟩ := Mode.runOp_next (⟨hm.fine.agree.wf, hm.fine.dl⟩ : s1.Good) hm.fine.fp
-      (by rw [hm.pc]; exact hpcS) e (fun _ _ _ ↦ nofun) (fun _ _ _ _ _ ↦ nofun)
+    obtain ⟨hpc', hfp'⟩ := Mode.runOp_set e
     obtain ⟨st, htr⟩ := refTrack_main hP hmain hr
     have h2 : s'.pc = mainEntry := by show s'.pc = proLen; rw [hpc', hm.pc]; omega
     refine ⟨[], st, ?_, fun S ↦ ?_⟩

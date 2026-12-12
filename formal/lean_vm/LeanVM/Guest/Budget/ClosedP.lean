@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Guest.B1.Main.MainGoalsHClTBP
+import LeanVM.Guest.B1.Digest.ChildDigestPlaced
 public import LeanVM.Guest.Count.Words
 public import LeanVM.Facts.Guest
 import LeanVM.Guest.Count.Instances
@@ -72,7 +73,8 @@ def ChildListPopsHyp : Prop :=
 
 /-- **`ChildListPopsHyp` holds** (`childListGoalsTBR_honest`). -/
 theorem childListPopsHyp : ChildListPopsHyp := fun _ _ _ _ hl =>
-  B1.Main.childListGoalsTBR_honest B2C.cert hl Count.mainStatics.ls
+  B1.Main.childListGoalsTBR_honest B2C.cert (B1.Digest.childDigestAny_ok _ _) (B1.Digest.childDigestMono_ok _ _) hl
+    Count.mainStatics.cl.ls
 
 end
 end LeanVM.Guest.Budget

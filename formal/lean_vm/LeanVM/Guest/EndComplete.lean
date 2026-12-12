@@ -24,9 +24,8 @@ a tree placed at `0` (`RelAtIn`'s tree) within the budget's
 instruction counts. The counts are bounded on that tree, the one completeness builds, not on every
 valid tree: `main`'s and its children's counts are hints, which a valid tree pins only up to
 Keccak-256 collisions. `KFactsAll` is the checker's certificate facts for every tree of `main` (`B1.Main.KFacts`), and `CntRetemp cnt` that the counts do not
-see the temporaries' values (`Tree.retemp`). `honest_of_main` gives
-`CompletePiecesWithin.honest`, by `honestAt_retemp`, keeping the tree
-the counts are bounded on.
+see the temporaries' values (`Tree.retemp`). `honest_of_main` gives an honest tree of `main` within the
+budget's words and instruction counts, by `honestAt_retemp`, keeping the tree the counts are bounded on.
 -/
 
 namespace LeanVM.Guest.End
@@ -63,27 +62,6 @@ def KFactsAll : Prop :=
 /-- **The instruction counts do not see the temporaries' values.** -/
 def CntRetemp : Prop :=
   ∀ (ν : ℕ → FnId → Val → V → E) (t : Tree), cnt (t.retemp coreProgram fs ν (0, t.block fs coreProgram.loop)) = cnt t
-
-/-- **What completeness within the budget `b` rests on, in its owners' forms.** -/
-structure CompleteParts : Prop where
-  /-- B1: `main`'s completeness within the budget. -/
-  main : MainComplete fs cert cnt b
-  /-- The checker: the certificate's facts. -/
-  kfacts : KFactsAll fs H C cert
-  /-- The checker: the counts do not see the temporaries. -/
-  cntRetemp : CntRetemp fs cnt
-  /-- `main`'s cells hold its jump table. -/
-  table : ∀ (I : Inst) σ bufs kids, I.t = .node fn_idx% «main» σ bufs kids → tableCells ⊆ C I
-  /-- The checker: `CompletePiecesWithin.b2`. -/
-  b2 : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
-    HonestAt coreProgram fs H C hdr T cert rd [] [] →
-      Reach guestProgram (honest coreProgram fs H C hdr T) ⟨addressOfIndex mainEntry, 1⟩ (Registers.final guestProgram)
-  /-- The checker: `CompletePiecesWithin.count`. -/
-  count : ∀ hdr (rd : Reader) (T : Tree), T.name = fn_idx% «main» →
-    HonestAt coreProgram fs H C hdr T cert rd [] [] → ∀ n,
-      run guestProgram (honest coreProgram fs H C hdr T) n Registers.initial = some (Registers.final guestProgram) →
-        ∀ op, (⟨_, honest coreProgram fs H C hdr T, n⟩ : Execution guestProgram).opcodeCount op ≤
-            cnt T op
 
 variable {fs H C cert cnt b}
 
@@ -138,13 +116,6 @@ theorem honest_of_main (hm : MainComplete fs cert cnt b) (hk : KFactsAll fs H C 
   rw [hc]
   exact hcntT op
 
-/-- **Completeness within the budget `b`, from its owners' forms.** -/
-theorem guest_complete_of_parts (h : CompleteParts fs H C cert cnt b) : GuestCompleteWithin b :=
-  guest_complete_within
-    { honest := honest_of_main h.main h.kfacts h.cntRetemp
-      table := h.table
-      b2 := h.b2
-      count := h.count }
-
 end
+
 end LeanVM.Guest.End

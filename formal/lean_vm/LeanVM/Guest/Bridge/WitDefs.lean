@@ -21,9 +21,10 @@ witness hint atom of the body at any depth: each value of a stack destination, a
 heap one, at its cell in `[2, n)` and no hint-only cell (`cellOkX`), a heap pointer possibly at a
 hint-only cell instead.
 
-`ptrOk sp p`: the spine `sp` pins the heap pointer `p`. In `K` by its allocation or a load through
-it; a word of the memory by a load through it at offset `0`, or a heap hint writing through it from
-offset `0`. A heap witness pointer the spine does not pin is left to the caller.
+`ptrOk sp ag p`: the spine `sp` and the arms `ag` of its branches (`armSpines`) pin the heap pointer
+`p`. In `K` by its allocation or a load through it; a word of the memory by a load through it at
+offset `0`, or a heap hint writing through it from offset `0`. A load is on the spine or in every arm
+of one of its branches (`pins`). A heap witness pointer they do not pin is left to the caller.
 
 `WitJ j`: compiled function `j` passes the check over its alignment's context `ctxOf j`; `witJ_of` from
 its pack's.
@@ -51,11 +52,16 @@ def heapPtr0 (a : Atom) : Option V :=
   | some (p, 0, _ + 1) => some p
   | _ => none
 
+/-- An atom passing `t` on the spine `sp`, or in every arm of one of the branches `ag`. -/
+def pins (sp : List Atom) (ag : List (List (List Atom))) (t : Atom → Bool) : Bool :=
+  sp.any t || ag.any fun g ↦ g.all fun arm ↦ arm.any t
+
 /-- **The spine pins a heap pointer**: in `K` by its allocation or a load through it, a word of
-the memory by a load through it at offset `0` or a heap hint writing from offset `0`. -/
-def ptrOk (sp : List Atom) (p : V) : Bool :=
-  (sp.any (fun a ↦ allocOf a == some p) || sp.any (fun a ↦ loadPtr a == some p)) &&
-    (sp.any (fun a ↦ loadPtr0 a == some p) || sp.any (fun a ↦ heapPtr0 a == some p))
+the memory by a load through it at offset `0` or a heap hint writing from offset `0`; a load on the
+spine `sp` or in every arm of one of its branches `ag` (`pins`). -/
+def ptrOk (sp : List Atom) (ag : List (List (List Atom))) (p : V) : Bool :=
+  (sp.any (fun a ↦ allocOf a == some p) || pins sp ag (fun a ↦ loadPtr a == some p)) &&
+    (pins sp ag (fun a ↦ loadPtr0 a == some p) || sp.any (fun a ↦ heapPtr0 a == some p))
 
 /-- A frame value at its cell of the context's map, in `[2, n)`, no hint-only cell, its number below
 `2^30`. -/
@@ -89,7 +95,7 @@ noncomputable def witHintK (X : AlignCtx) (n : ℕ) (h : Core.Hint) : Bool :=
 noncomputable def witAtomK (X : AlignCtx) (n : ℕ) (a : Atom) : Bool :=
   Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
-    (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (witHintK X n) (fun _ _ ↦ true) a
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (witHintK X n) (fun _ _ ↦ true) a
 
 /-- **Compiled function `j`'s witness hints pass the data check.** -/
 def WitJ (j : ℕ) : Prop := witChk (ctxOf j) (B2C.fsN j) (coreOf j).body = true

@@ -31,13 +31,14 @@ section Cov
 variable {sigOf : FnId → HSig} {H : HCert} {σ : Val} {rd : Reader}
 
 /-- An address an event of `es` writes. -/
-def EW (sigOf : FnId → HSig) (rd : Reader) (σ : Val) (es : List Ev) (x : K) : Prop := ∃ e ∈ es, EvW sigOf rd σ e x
+def EW (sigOf : FnId → HSig) (far : List (ℕ × ℕ × ℕ)) (rd : Reader) (σ : Val) (es : List Ev) (x : K) : Prop :=
+  ∃ e ∈ es, EvW sigOf far rd σ e x
 
 /-- **The needs of `es` are covered**: each event's in `W` or written by the events before it, once the calls
 before it have their callees' returned words (`EvM`, a property of the calls already made). -/
 def CovC (sigOf : FnId → HSig) (H : HCert) (rd : Reader) (σ : Val) (W : K → Prop) (es : List Ev) : Prop :=
   ∀ es1 e es2, es = es1 ++ e :: es2 → (∀ e' ∈ es1, EvM sigOf rd σ e') →
-    ReqOk sigOf H rd σ (fun x ↦ W x ∨ EW sigOf rd σ es1 x) e
+    ReqOk sigOf H rd σ (fun x ↦ W x ∨ EW sigOf H.far rd σ es1 x) e
 
 /-- The events hold, and each entered call's callee's returned words' monomials (`EvM`). -/
 def EvsOk (sigOf : FnId → HSig) (rd : Reader) (σ : Val) (es : List Ev) : Prop :=
@@ -64,11 +65,20 @@ theorem SigOk.mono {W W' : K → Prop} (hw : ∀ x, W x → W' x) {cs : List CCe
     (h : SigOk W cs rs ws) : SigOk W' cs rs ws :=
   ⟨fun c hc ↦ hw _ (h.1 c hc), fun r hr ↦ (h.2 r hr).mono hw⟩
 
+theorem CallReq.mono {W W' : K → Prop} (hw : ∀ x, W x → W' x) {g : FnId} {args : List V}
+    (h : CallReq sigOf H rd σ W g args) : CallReq sigOf H rd σ W' g args :=
+  ⟨fun k hk c hc ↦ hw _ (h.1 k hk c hc), fun hd ↦
+    ⟨(h.2 hd).1, SigOk.mono hw (h.2 hd).2.1, fun x hx ↦ hw _ ((h.2 hd).2.2 x hx)⟩⟩
+
+/-- A call's needs met in `W`, met in `W` or among its frame run cells (`ReqOk`'s call case). -/
+theorem CallReq.fac {W : K → Prop} {g : FnId} {args : List V} (h : CallReq sigOf H rd σ W g args) :
+    CallReq sigOf H rd σ (fun x ↦ W x ∨ FaC σ H.fac args x) g args :=
+  h.mono fun _ ↦ Or.inl
+
 theorem ReqOk.mono {W W' : K → Prop} (hw : ∀ x, W x → W' x) : ∀ {e : Ev}, ReqOk sigOf H rd σ W e →
     ReqOk sigOf H rd σ W' e
-  | .atom _, h => fun x hx ↦ hw x (h x hx)
-  | .call .., h => ⟨fun k hk c hc ↦ hw _ (h.1 k hk c hc), fun hd ↦
-      ⟨(h.2 hd).1, SigOk.mono hw (h.2 hd).2.1, fun x hx ↦ hw _ ((h.2 hd).2.2 x hx)⟩⟩
+  | .atom _, h => fun x hx ↦ (h x hx).imp_left (hw x)
+  | .call .., h => CallReq.mono (fun x hx ↦ hx.imp_left (hw x)) h
   | .inK _, _ => trivial
   | .skip .., _ => trivial
 
@@ -78,16 +88,16 @@ theorem CovC.mono {W W' : K → Prop} (hw : ∀ x, W x → W' x) {es : List Ev} 
 
 theorem covC_nil (W : K → Prop) : CovC sigOf H rd σ W [] := fun es1 _ _ he ↦ by simp at he
 
-theorem ew_append_left {es1 es2 : List Ev} {x : K} (h : EW sigOf rd σ es1 x) : EW sigOf rd σ (es1 ++ es2) x :=
+theorem ew_append_left {es1 es2 : List Ev} {x : K} (h : EW sigOf H.far rd σ es1 x) : EW sigOf H.far rd σ (es1 ++ es2) x :=
   let ⟨e, he, hx⟩ := h
   ⟨e, List.mem_append_left _ he, hx⟩
 
-theorem ew_append_right {es1 es2 : List Ev} {x : K} (h : EW sigOf rd σ es2 x) : EW sigOf rd σ (es1 ++ es2) x :=
+theorem ew_append_right {es1 es2 : List Ev} {x : K} (h : EW sigOf H.far rd σ es2 x) : EW sigOf H.far rd σ (es1 ++ es2) x :=
   let ⟨e, he, hx⟩ := h
   ⟨e, List.mem_append_right _ he, hx⟩
 
 theorem covC_append {W : K → Prop} {es1 es2 : List Ev} (h1 : CovC sigOf H rd σ W es1)
-    (h2 : (∀ e ∈ es1, EvM sigOf rd σ e) → CovC sigOf H rd σ (fun x ↦ W x ∨ EW sigOf rd σ es1 x) es2) :
+    (h2 : (∀ e ∈ es1, EvM sigOf rd σ e) → CovC sigOf H rd σ (fun x ↦ W x ∨ EW sigOf H.far rd σ es1 x) es2) :
     CovC sigOf H rd σ W (es1 ++ es2) := by
   intro p e q he hm
   rcases List.append_eq_append_iff.mp he with ⟨a', rfl, h⟩ | ⟨c', rfl, h⟩
@@ -135,14 +145,14 @@ def OutC (sigOf : FnId → HSig) (H : HCert) (σ : Val) (rd : Reader) (ws0 : Lis
     Prop :=
   (∀ es, o = .fall es → (∀ e ∈ es, e.Holds rd σ) → CovC sigOf H rd σ W es) ∧
   (∀ es vs, o = .ret es vs → (∀ e ∈ es, e.Holds rd σ) →
-    CovC sigOf H rd σ W es ∧ (EvsOk sigOf rd σ es → PostW sigOf H rd σ ws0 (fun x ↦ W x ∨ EW sigOf rd σ es x) vs))
+    CovC sigOf H rd σ W es ∧ (EvsOk sigOf rd σ es → PostW sigOf H rd σ ws0 (fun x ↦ W x ∨ EW sigOf H.far rd σ es x) vs))
 
 /-- **What a block's pass gives on the path**: its outcome's, and, falling through, the state at
 its end valid. -/
 def BlockC (sigOf : FnId → HSig) (H : HCert) (σ : Val) (rd : Reader) (ws0 : List E) (W : K → Prop) (o : Out)
     (st' : CSt) : Prop :=
   OutC sigOf H σ rd ws0 W o ∧
-    ∀ es, o = .fall es → EvsOk sigOf rd σ es → StOk rd (fun x ↦ W x ∨ EW sigOf rd σ es x) σ st'
+    ∀ es, o = .fall es → EvsOk sigOf rd σ es → StOk rd (fun x ↦ W x ∨ EW sigOf H.far rd σ es x) σ st'
 
 theorem PostW0.mono {ws0 : List E} {W W' : K → Prop} (hw : ∀ x, W x → W' x) {vs : List V}
     (h : PostW0 sigOf H rd σ ws0 W vs) : PostW0 sigOf H rd σ ws0 W' vs :=
@@ -161,7 +171,7 @@ theorem outC_pre {ws0 : List E} {W : K → Prop} {o : Out} (h : OutC sigOf H σ 
     OutC sigOf H σ rd ws0 W (o.pre [.inK c]) := by
   have key : ∀ es', CovC sigOf H rd σ W es' → CovC sigOf H rd σ W ([Ev.inK c] ++ es') := fun es' hc ↦
     covC_append (covC_single trivial) fun _ ↦ hc.mono fun _ ↦ Or.inl
-  have hew : ∀ es' x, (W x ∨ EW sigOf rd σ es' x) → (W x ∨ EW sigOf rd σ ([Ev.inK c] ++ es') x) := fun es' x hx ↦
+  have hew : ∀ es' x, (W x ∨ EW sigOf H.far rd σ es' x) → (W x ∨ EW sigOf H.far rd σ ([Ev.inK c] ++ es') x) := fun es' x hx ↦
     hx.imp_right ew_append_right
   refine ⟨fun es hw hh ↦ ?_, fun es vs hw hh ↦ ?_⟩
   · cases o with
@@ -184,12 +194,12 @@ theorem outC_pre {ws0 : List E} {W : K → Prop} {o : Out} (h : OutC sigOf H σ 
 theorem blockC_seq {ws0 : List E} {W : K → Prop} {o1 : Out} {ss : List Stmt} {st' : CSt}
     {W1 : List Ev → K → Prop} (h1 : OutC sigOf H σ rd ws0 W o1)
     (h2 : ∀ es, o1 = .fall es → EvsOk sigOf rd σ es →
-      (∀ x, W1 es x → W x ∨ EW sigOf rd σ es x) ∧ BlockC sigOf H σ rd ws0 (W1 es) (walk σ ss) st') :
+      (∀ x, W1 es x → W x ∨ EW sigOf H.far rd σ es x) ∧ BlockC sigOf H σ rd ws0 (W1 es) (walk σ ss) st') :
     BlockC sigOf H σ rd ws0 W (o1.seq (walk σ ss)) st' := by
   cases o1 with
   | fall es1 =>
-    have hW : ∀ es2 x, EvsOk sigOf rd σ es1 → (W1 es1 x ∨ EW sigOf rd σ es2 x) →
-        (W x ∨ EW sigOf rd σ (es1 ++ es2) x) := fun es2 x hh hx ↦ by
+    have hW : ∀ es2 x, EvsOk sigOf rd σ es1 → (W1 es1 x ∨ EW sigOf H.far rd σ es2 x) →
+        (W x ∨ EW sigOf H.far rd σ (es1 ++ es2) x) := fun es2 x hh hx ↦ by
       rcases hx with hx | hx
       · rcases (h2 es1 rfl hh).1 x hx with hx | hx
         · exact Or.inl hx
@@ -322,12 +332,15 @@ theorem hvDef_ok {st : CSt} (hs : StOk rd W σ st) {c : CCell} {d : V} (hd : rd 
   | .mrgE _ _ _ => hs
   | .ab _ _ _ => hs
   | .abx _ _ _ _ _ => hs
+  | .abp _ _ _ _ _ _ => hs
   | .evs _ _ _ => hs
   | .back _ _ _ => hs
   | .der _ _ _ _ _ _ => hs
   | .wnil => hs
   | .wcons _ _ => hs
   | .drv _ _ _ _ _ => hs
+  | .pfp _ _ => hs
+  | .rdp _ => hs
 
 /-- **The runs at a word read**: the cell `c` holding `m`'s word, its runs at words into the run scope. -/
 theorem promoteQ_ok {st : CSt} (hs : StOk rd W σ st) {c m : CCell} (hm : rd (c.addr σ) = some (m.valW (vw σ))) :
@@ -454,10 +467,11 @@ theorem instRM_ok {ms : List CCell} {ws : List E} (hms : MsOk (vw σ) ms (slotW 
 /-- A `mul`, not a division: `heapOk`'s. -/
 theorem atomH_part (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} {st1 : HSt}
     {a : Atom} (h1 : atomH X.toH st.toH a = some st1) (hs : StOk rd W σ st) (ha : a.Holds rd σ) :
-    (∀ x, Reads H σ a x → W x) ∧ StOk rd (fun x ↦ W x ∨ Writes σ a x) σ (st.ofH st1) := by
+    (∀ x, Reads H σ a x → W x ∨ FaR σ H.far a x) ∧ StOk rd (fun x ↦ W x ∨ AtW H.far σ a x) σ (st.ofH st1) := by
   obtain ⟨hr, he, hsc⟩ := atomH_ok (X := X.toH) (H := H) (rd := rd) hX.R hX.pre hX.pows hpre h1 hs.env hs.sc ha
   have h := hs.mono (W' := fun x ↦ W x ∨ Writes σ a x) fun _ ↦ Or.inl
-  exact ⟨hr, he, hsc, h.rs, h.ad, h.sv, h.src, h.pf, h.pr, h.cd, h.eqs, h.dq⟩
+  exact ⟨fun x hx ↦ .inl (hr x hx), (⟨he, hsc, h.rs, h.ad, h.sv, h.src, h.pf, h.pr, h.cd, h.eqs, h.dq⟩ :
+    StOk rd (fun x ↦ W x ∨ Writes σ a x) σ (st.ofH st1)).mono fun _ hx ↦ hx.imp_right Or.inl⟩
 
 theorem addS_fields (st : CSt) (k : ℕ) (a b : CCell) :
     (st.addS k a b).env = st.env ∧ (st.addS k a b).sc = st.sc ∧ (st.addS k a b).rs = st.rs ∧
@@ -479,10 +493,37 @@ theorem addS_adOk {σ : Val} {st : CSt} (had : AdOk σ st.ad) {k : ℕ} {a b : C
     · exact h
     · exact had k' p hp
 
+/-- **A frame run's address at a cell** (`pfaPush`): the pointer fact's cells are the frame run cells at the `load`
+(`FaR`). -/
+theorem pfaPush_ok (hX : XOk sigOf H rd f σ X) {W : K → Prop} {st : CSt} {c : CCell} {d p : V} {off : ℕ}
+    (hF : ∀ x, FaR σ H.far (.load d p off) x → W x) (hrd : rd (c.addr σ) = some (σ d)) (hs : StOk rd W σ st) :
+    StOk rd W σ (pfaPush X.far c d st) := by
+  unfold pfaPush
+  cases hk : vnum d with
+  | none => exact hs
+  | some k =>
+    dsimp only
+    obtain rfl := vnum_eq hk
+    cases hks : pfaKs X.far k with
+    | nil => dsimp only; exact hs
+    | cons i is =>
+      dsimp only
+      refine pushP_stOk hs (fun _ h ↦ h) fun x hx ↦ hF x ?_
+      obtain ⟨w, hw, o, ho, rfl⟩ := hx
+      have hw' : rd (c.addr σ) = some w := hw
+      rw [hrd, Option.some.injEq] at hw'
+      subst hw'
+      have ho' : o ∈ pfaKs X.far k := by rw [hks]; exact ho
+      simp only [pfaKs, List.mem_map, List.mem_filter, Bool.and_eq_true, Nat.beq_eq] at ho'
+      obtain ⟨⟨q1, q2, q3⟩, ⟨hq, h1, h2⟩, rfl⟩ := ho'
+      simp only at h1 h2
+      subst h1 h2
+      exact ⟨_, q3, by rw [← hX.far]; exact hq, rfl⟩
+
 /-- **An atom of the path**: its reads in `W`, the state after it valid with its writes. -/
 theorem atomC0_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {a : Atom}
     (h : atomC0 X st a = some st') (hs : StOk rd W σ st) (ha : a.Holds rd σ) :
-    (∀ x, Reads H σ a x → W x) ∧ StOk rd (fun x ↦ W x ∨ Writes σ a x) σ st' := by
+    (∀ x, Reads H σ a x → W x ∨ FaR σ H.far a x) ∧ StOk rd (fun x ↦ W x ∨ AtW H.far σ a x) σ st' := by
   by_cases hl : ∃ d p off, a = .load d p off
   · obtain ⟨d, p, off, rfl⟩ := hl
     have hrd : rd (cellAt σ p off) = some (σ d) := by simp only [Atom.Holds, LoadHolds] at ha; exact ha.2
@@ -493,28 +534,35 @@ theorem atomC0_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
       simp only [hm, CCell.seq_eq] at h
       have hcell := cellAt_shift σ (monoOf_ok hs.env hm) off
       have hrd' : rd ((m.shift off).addr σ) = some (σ d) := by rw [← hcell]; exact hrd
-      have hW : (fun x ↦ W x ∨ Writes σ (.load d p off) x) ((m.shift off).addr σ) :=
-        Or.inr (by rw [← hcell]; rfl)
+      have hW : (fun x ↦ W x ∨ AtW H.far σ (.load d p off) x) ((m.shift off).addr σ) :=
+        Or.inr (Or.inl (by rw [← hcell]; rfl))
+      have hF : ∀ x, FaR σ H.far (.load d p off) x → W x ∨ AtW H.far σ (.load d p off) x :=
+        fun _ hx ↦ Or.inr (Or.inr hx)
       cases hw : readWitT X.R d p off with
       | none =>
         simp only [hw, Option.some.injEq] at h
         subst h
-        refine ⟨fun x hx ↦ ?_, loadPush_ok (gwDef_ok (by rw [hX.sig]; exact hX.gw) hs hrd') (fun _ ↦ Or.inl) hW hrd'⟩
+        refine ⟨fun x hx ↦ ?_, pfaPush_ok hX hF hrd'
+          (loadPush_ok (gwDef_ok (by rw [hX.sig]; exact hX.gw) hs hrd') (fun _ ↦ Or.inl) hW hrd')⟩
         obtain ⟨hr, -⟩ := hx
         unfold HCert.readWit at hr
         rw [← hX.R, hw] at hr
         cases hr
       | some wt =>
         simp only [hw] at h
-        cases hp : ptOkD X st (m.shift off) wt with
+        cases hp : ptOkD X (pushL (farCells st.env X.far d) st) (m.shift off) wt with
         | false => rw [hp] at h; cases h
         | true =>
           simp only [hp, Bool.cond_true, CSt.seq_eq, Option.some.injEq] at h
           subst h
-          refine ⟨fun x hx ↦ ?_, loadPush_ok (gwDef_ok (by rw [hX.sig]; exact hX.gw) (hvDef_ok hs hrd' wt) hrd') (fun _ ↦ Or.inl) hW hrd'⟩
+          refine ⟨fun x hx ↦ ?_, pfaPush_ok hX hF hrd'
+            (loadPush_ok (gwDef_ok (by rw [hX.sig]; exact hX.gw) (hvDef_ok hs hrd' wt) hrd') (fun _ ↦ Or.inl) hW hrd')⟩
           obtain ⟨-, rfl⟩ := hx
           rw [hcell]
-          exact ptOkD_ok hX hpre hs hp
+          -- its frame run cells pushed, for its check only
+          have hsF : StOk rd (fun x ↦ W x ∨ FaR σ H.far (.load d p off) x) σ (pushL (farCells st.env X.far d) st) :=
+            pushL_ok hs (fun _ ↦ Or.inl) fun c hc ↦ Or.inr (farCells_ok hX hs.env c hc)
+          exact ptOkD_ok hX (fun c hc ↦ Or.inl (hpre c hc)) hsF hp
   by_cases hd : ∃ d x y, a = .add d x y
   · obtain ⟨d, x, y, rfl⟩ := hd
     refine ⟨fun x hx ↦ by simp [Reads] at hx, ?_⟩
@@ -531,7 +579,7 @@ theorem atomC0_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
           simp only [hk, hx, hy, Option.some.injEq] at h
           subst h
           obtain ⟨e1, e2, e3, e4, e5, e6, e7, e8, e9, e10⟩ := addS_fields st k mx my
-          have h := hs.mono (W' := fun z ↦ W z ∨ Writes σ (.add d x y) z) fun _ ↦ Or.inl
+          have h := hs.mono (W' := fun z ↦ W z ∨ AtW H.far σ (.add d x y) z) fun _ ↦ Or.inl
           refine ⟨e1 ▸ hs.env, e2 ▸ h.sc, e3 ▸ h.rs, addS_adOk hs.ad ?_, e4 ▸ hs.sv, e5 ▸ hs.src, e6 ▸ h.pf,
             e7 ▸ h.pr, e8 ▸ h.cd, e9 ▸ h.eqs, e10 ▸ h.dq⟩
           rw [← vnum_eq hk, show σ d = σ x + σ y from ha, ← val_eq, ← val_eq, ← monoOf_ok hs.env hx,
@@ -576,7 +624,7 @@ theorem atomC0_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
       | true =>
         rw [hb, Bool.cond_true, Option.some.injEq] at h
         subst h
-        refine ⟨fun x hx ↦ ?_, hs.mono fun _ ↦ Or.inl⟩
+        refine ⟨fun x hx ↦ .inl ?_, hs.mono fun _ ↦ Or.inl⟩
         obtain ⟨k, hk, rfl⟩ := hx
         rw [cellAt_shift σ (monoOf_ok hs.env hm)]
         exact bitsOk_ok hX hpre hs hb k (Nat.zero_le _) (by omega)
@@ -648,7 +696,7 @@ theorem eqAt_ok {st : CSt} (hs : StOk rd W σ st) {a : Atom} (ha : a.Holds rd σ
 /-- **An atom**: its reads written; the state after it valid with its writes. -/
 theorem atomC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {a : Atom}
     (h : atomC X st a = some st') (hs : StOk rd W σ st) (ha : a.Holds rd σ) :
-    (∀ x, Reads H σ a x → W x) ∧ StOk rd (fun x ↦ W x ∨ Writes σ a x) σ st' := by
+    (∀ x, Reads H σ a x → W x ∨ FaR σ H.far a x) ∧ StOk rd (fun x ↦ W x ∨ AtW H.far σ a x) σ st' := by
   unfold atomC at h
   rw [CSt.seq_eq] at h
   have hs0 := eqAt_ok (X := X) hs ha
@@ -680,7 +728,7 @@ theorem atomC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
             · rw [rep_const hl, Option.some.injEq] at h2
               omega
             · omega
-          refine Or.inr ⟨p, off, len, hd, j, hj, ?_⟩
+          refine Or.inr (Or.inl ⟨p, off, len, hd, j, hj, ?_⟩)
           rw [valW_shift, one_mul, mul_assoc, ← ofK_mul, addressOfIndex, addressOfIndex, ← pow_add, ← val_eq,
             ← monoOf_ok hs0.env hm, cellAt, limb0_mul_ofK, addressOfIndex]
     | _ => simp [longRun] at hl
@@ -920,9 +968,9 @@ theorem addDq_ok {st : CSt} (hs : StOk rd W σ st) {l : List (CCell × PRun)} (h
 /-- **A call**: its callee's preconditions written; the state after it valid with its writes. -/
 theorem callC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {g : FnId}
     {args rets : List V} (hs : StOk rd W σ st) (h : callC X st g args rets = some st') :
-    CallReq sigOf H rd σ W g args ∧
+    CallReq sigOf H rd σ (fun x ↦ W x ∨ FaC σ H.fac args x) g args ∧
       (EvM sigOf rd σ (.call g args rets) →
-        StOk rd (fun x ↦ W x ∨ EvW sigOf rd σ (.call g args rets) x) σ st') := by
+        StOk rd (fun x ↦ W x ∨ EvW sigOf H.far rd σ (.call g args rets) x) σ st') := by
   unfold callC at h
   cases ha : monos st.env args with
   | none => simp [ha] at h
@@ -1052,8 +1100,8 @@ theorem keepL_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
 with its events' writes (`e`, entered or not). -/
 theorem callIfC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st st' : CSt} {c : V}
     {g : FnId} {args : List V} (hs : StOk rd W σ st) (h : callIfC X st c g args = some st') :
-    (σ c ≠ 0 → CallReq sigOf H rd σ W g args) ∧
-      StOk rd (fun x ↦ W x ∨ EW sigOf rd σ [.inK c, if σ c = 0 then .skip g args else .call g args []] x) σ st' := by
+    (σ c ≠ 0 → CallReq sigOf H rd σ (fun x ↦ W x ∨ FaC σ H.fac args x) g args) ∧
+      StOk rd (fun x ↦ W x ∨ EW sigOf H.far rd σ [.inK c, if σ c = 0 then .skip g args else .call g args []] x) σ st' := by
   unfold callIfC at h
   cases ha : monos st.env args with
   | none => simp [ha] at h
@@ -1084,7 +1132,7 @@ theorem callIfC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (
             · rw [CCell.beq_eq h1, CCell.beq_eq h2]
             · rw [CCell.beq_eq h1, CCell.beq_eq h2, add_comm]
         have hcall : σ c ≠ 0 → ∀ x, PostSet rd (sigOf g) (args.map σ) x →
-            EW sigOf rd σ [.inK c, if σ c = 0 then .skip g args else .call g args []] x := fun h0 x hx ↦ by
+            EW sigOf H.far rd σ [.inK c, if σ c = 0 then .skip g args else .call g args []] x := fun h0 x hx ↦ by
           refine ⟨_, List.mem_cons_of_mem _ List.mem_cons_self, ?_⟩
           rw [ite_eq_right h0]
           simp only [EvW, List.append_nil]
@@ -1240,7 +1288,7 @@ theorem vpArm_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
     {ma : List CCell} {args : List V} (hma : MsOk (vw σ) ma (slotW (args.map σ))) (hla : ma.length = args.length)
     {g : FnId} {rets : List V} {vps : List (ℕ × List ℕ)} {wl wl' : List Wit}
     (h : vpArm X st ma g rets vps wl = some wl') (hM : RetMOk (sigOf g) (args.map σ) (rets.map σ)) :
-    VpOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call g args rets) y) σ rets vps := by
+    VpOk (fun y ↦ W y ∨ EvW sigOf H.far rd σ (.call g args rets) y) σ rets vps := by
   cases vps with
   | nil => intro j offs h; simp at h
   | cons p vps =>
@@ -1273,6 +1321,11 @@ theorem vpArm_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
 def AbOk (W' : K → Prop) (σ : Val) (j : ℕ) (abs : List AbE) : Prop :=
   ∀ e ∈ abs, RunF W' (vw σ) (abArmR j e).base (abArmR j e).stride (abArmR j e).lo (abArmR j e).hi
 
+/-- **A dispatch arm `j`'s pointer blocks hold** in `W'`: past the word at each cell of each run `abArmR j e`, written. -/
+def ApOk (rd : Reader) (W' : K → Prop) (σ : Val) (j : ℕ) (aps : List (AbE × List ℕ)) : Prop :=
+  ∀ e ∈ aps, ∀ a, RunSet (vw σ) (abArmR j e.1).base (abArmR j e.1).stride (abArmR j e.1).lo (abArmR j e.1).hi a →
+    ∀ x, PtrSet rd a e.2 x → W' x
+
 /-- A block's base or bound after the dispatch: at the taken arm `i`, arm `i`'s. -/
 theorem abBase_valW {w : ℕ → E} {mx : CCell} {i : ℕ} (hmi : mx.valW w = ofK (addressOfIndex i)) (c : CCell) (a : ℕ) :
     (c.shift (a * i)).valW w = (abBase mx c a).valW w := by
@@ -1303,18 +1356,32 @@ theorem abRuns_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c
         exact R
       · exact abRuns_ok hX hpre hs h p hp
 
-/-- **An arm's blocks**: written by the caller's events or the arm's call. -/
+theorem apRuns_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
+    (hs : StOk rd W σ st) {j : ℕ} : ∀ {aps : List (AbE × List ℕ)} {wl wl' : List Wit},
+      apRuns X st j aps wl = some wl' → ApOk rd W σ j aps
+  | [], _, _, _ => fun p hp ↦ by simp at hp
+  | e :: l, wl, wl', h => by
+    simp only [apRuns] at h
+    cases hr : ptrROk X st (abArmR j e.1) e.2 wl with
+    | none => rw [hr] at h; cases h
+    | some ws' =>
+      rw [hr] at h
+      intro p hp
+      rcases List.mem_cons.mp hp with rfl | hp
+      · exact ptrROk_ok hX hpre hs hr
+      · exact apRuns_ok hX hpre hs h p hp
+
+/-- **An arm's blocks and pointer blocks**: written by the caller's events or the arm's call. -/
 theorem abArm_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt} (hs : StOk rd W σ st)
     {ma : List CCell} {args : List V} (hma : MsOk (vw σ) ma (slotW (args.map σ))) (hla : ma.length = args.length)
-    {g : FnId} {rets : List V} {j : ℕ} {abs : List AbE} {wl wl' : List Wit}
-    (h : abArm X st ma g rets j abs wl = some wl') (hM : RetMOk (sigOf g) (args.map σ) (rets.map σ)) :
-    AbOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call g args rets) y) σ j abs := by
-  cases abs with
-  | nil => intro p hp; simp at hp
-  | cons p abs =>
-    unfold abArm at h
-    dsimp only at h
-    cases hr : monos st.env rets with
+    {g : FnId} {rets : List V} {j : ℕ} {abs : List AbE} {aps : List (AbE × List ℕ)} {wl wl' : List Wit}
+    (h : abArm X st ma g rets j abs aps wl = some wl') (hM : RetMOk (sigOf g) (args.map σ) (rets.map σ)) :
+    AbOk (fun y ↦ W y ∨ EvW sigOf H.far rd σ (.call g args rets) y) σ j abs ∧
+      ApOk rd (fun y ↦ W y ∨ EvW sigOf H.far rd σ (.call g args rets) y) σ j aps := by
+  unfold abArm at h
+  split at h
+  · exact ⟨fun p hp ↦ by simp at hp, fun p hp ↦ by simp at hp⟩
+  · cases hr : monos st.env rets with
     | none => rw [hr] at h; cases h
     | some mr0 =>
       rw [hr] at h
@@ -1334,20 +1401,27 @@ theorem abArm_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
       | some S =>
         rw [hpp] at h
         dsimp only at h
-        exact abRuns_ok (hX := hX) (hpre := fun c hc ↦ Or.inl (hpre c hc)) (pushPost_ok hm hs hpp) h
+        have hS := pushPost_ok hm hs hpp
+        cases ha : abRuns X S j abs wl with
+        | none => rw [ha] at h; cases h
+        | some w1 =>
+          rw [ha, Option.bind_some] at h
+          exact ⟨abRuns_ok (hX := hX) (hpre := fun c hc ↦ Or.inl (hpre c hc)) hS ha,
+            apRuns_ok (hX := hX) (hpre := fun c hc ↦ Or.inl (hpre c hc)) hS h⟩
 
 theorem reqArmsX_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.addr σ)) {st : CSt}
     (hs : StOk rd W σ st) {ms : List CCell} {args : List V} (hms : MsOk (vw σ) ms (slotW (args.map σ)))
     (hla : ms.length = args.length) {x : V} {mx : CCell} (hmx : mx.valW (vw σ) = σ x)
-    {rets : List V} {vps : List (ℕ × List ℕ)} {abs : List AbE} :
+    {rets : List V} {vps : List (ℕ × List ℕ)} {abs : List AbE} {aps : List (AbE × List ℕ)} :
     ∀ {j : ℕ} {gs : List FnId} {wl wl' : List Wit} {kept : List FnId},
-      reqArmsX X st ms args rets vps abs x mx j gs wl = some (wl', kept) → ∀ i (hi : i < gs.length),
+      reqArmsX X st ms args rets vps abs aps x mx j gs wl = some (wl', kept) → ∀ i (hi : i < gs.length),
         σ x = ofK (addressOfIndex (j + i)) →
-        gs[i] ∈ kept ∧ CallReq sigOf H rd σ W gs[i] args ∧
+        gs[i] ∈ kept ∧ CallReq sigOf H rd σ (fun y ↦ W y ∨ FaC σ H.fac args y) gs[i] args ∧
           (RetMOk (sigOf gs[i]) (args.map σ) (rets.map σ) →
-            VpOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call gs[i] args rets) y) σ rets vps) ∧
+            VpOk (fun y ↦ W y ∨ EvW sigOf H.far rd σ (.call gs[i] args rets) y) σ rets vps) ∧
           (RetMOk (sigOf gs[i]) (args.map σ) (rets.map σ) →
-            AbOk (fun y ↦ W y ∨ EvW sigOf rd σ (.call gs[i] args rets) y) σ (j + i) abs)
+            AbOk (fun y ↦ W y ∨ EvW sigOf H.far rd σ (.call gs[i] args rets) y) σ (j + i) abs ∧
+              ApOk rd (fun y ↦ W y ∨ EvW sigOf H.far rd σ (.call gs[i] args rets) y) σ (j + i) aps)
   | _, [], _, _, _, _, i, hi, _ => by simp at hi
   | j, g :: gs, wl, wl', kept, h, i, hi, hy => by
     simp only [reqArmsX] at h
@@ -1376,12 +1450,12 @@ theorem reqArmsX_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W 
         | some ws'' =>
         rw [hv] at h
         dsimp only at h
-        cases ha : abArm (X.ext (carm x j)) (condSt mx j st.cd st) ms g rets j abs ws'' with
+        cases ha : abArm (X.ext (carm x j)) (condSt mx j st.cd st) ms g rets j abs aps ws'' with
         | none => rw [ha] at h; cases h
         | some ws3 =>
         rw [ha] at h
         dsimp only at h
-        cases h2 : reqArmsX X st ms args rets vps abs x mx (j + 1) gs ws3 with
+        cases h2 : reqArmsX X st ms args rets vps abs aps x mx (j + 1) gs ws3 with
         | none => rw [h2] at h; cases h
         | some pr =>
           rw [h2] at h
@@ -1466,9 +1540,9 @@ theorem dispC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
     {x : V} {fs : List FnId} {args rets : List V} (hs : StOk rd W σ st)
     (h : dispC X st x fs args rets = some st') :
     ∀ i (hi : i < fs.length), σ x = ofK (addressOfIndex i) →
-      CallReq sigOf H rd σ W fs[i] args ∧
+      CallReq sigOf H rd σ (fun y ↦ W y ∨ FaC σ H.fac args y) fs[i] args ∧
       (EvM sigOf rd σ (.call fs[i] args rets) →
-        StOk rd (fun x' ↦ W x' ∨ EvW sigOf rd σ (.call fs[i] args rets) x') σ st') := by
+        StOk rd (fun x' ↦ W x' ∨ EvW sigOf H.far rd σ (.call fs[i] args rets) x') σ st') := by
   intro i hi hxi
   unfold dispC at h
   cases ha : monos st.env args with
@@ -1482,8 +1556,8 @@ theorem dispC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
       | some wl =>
         simp only [ha, hmx, hc] at h
         obtain ⟨hma, hla⟩ := monos_ok hs.env args ma ha
-        cases hq : reqArmsX X st ma args rets (vpHead wl).1 (abHead (vpHead wl).2).1 x mx 0 fs
-            (abHead (vpHead wl).2).2 with
+        cases hq : reqArmsX X st ma args rets (vpHead wl).1 (abHead (vpHead wl).2).1
+            (apHead (abHead (vpHead wl).2).2).1 x mx 0 fs (apHead (abHead (vpHead wl).2).2).2 with
         | none => simp [hq] at h
         | some pr =>
           obtain ⟨wl', kept⟩ := pr
@@ -1492,8 +1566,8 @@ theorem dispC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
           refine ⟨hreq, fun hM ↦ ?_⟩
           have hmxv : mx.valW (vw σ) = σ x := by rw [← val_eq, ← monoOf_ok hs.env hmx]
           have hvp := hvp hM.1
-          have hab := hab hM.1
-          generalize hgi : fs[i] = g at hgk hM hvp hab ⊢
+          obtain ⟨hab, hap⟩ := hab hM.1
+          generalize hgi : fs[i] = g at hgk hM hvp hab hap ⊢
           cases wl' with
           | cons _ _ => simp [hq] at h
           | nil =>
@@ -1559,11 +1633,20 @@ theorem dispC_ok (hX : XOk sigOf H rd f σ X) (hpre : ∀ c ∈ H.sig.pre, W (c.
                           fun _ h ↦ by simp at h⟩
                       rw [hgi, hX.sigOf] at e1' e2' e3' e4'
                       exact postE_ok hm e1' e2' e3' e4' (fun x hx ↦ Or.inr hx)
+                  have hmi : mx.valW (vw σ) = ofK (addressOfIndex i) := by rw [hmxv, hxi]
+                  refine pushPRL_ok ?_ (fun _ h ↦ h) fun q hq ↦ ?_
+                  swap
+                  · -- the pointer blocks' pointer runs: the taken arm's
+                    obtain ⟨⟨⟨q0, a, S, h0, b⟩, offs⟩, he, rfl⟩ := List.mem_map.mp hq
+                    have h1 := hap _ he
+                    simp only [abArmR, Nat.zero_add] at h1
+                    intro y hy
+                    simp only [abRun] at hy
+                    exact h1 y ((runSet_congr (abBase_valW hmi q0 a) rfl (abBase_valW hmi h0 b)).mpr hy)
                   refine pushRL_ok ?_ (fun _ h ↦ h) fun q hq ↦ ?_
                   swap
                   · -- the blocks' runs: the taken arm's, its index the selector's exponent
                     obtain ⟨e, he, rfl⟩ := List.mem_map.mp hq
-                    have hmi : mx.valW (vw σ) = ofK (addressOfIndex i) := by rw [hmxv, hxi]
                     obtain ⟨q0, a, S, h0, b⟩ := e
                     have h1 := hab _ he
                     simp only [abArmR, Nat.zero_add] at h1

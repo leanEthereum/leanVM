@@ -67,13 +67,13 @@ theorem RunsTo.toW {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
 theorem RunsToG.toW {α : Type} {p : VerifierProgram α} {s : Fs} {xs : List E} {a : α}
-    {cap : List E} {c : E} (h : RunsToG p s xs a cap c) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
-    RunsW s.Carries p xs [] roots a (Fs.CarriesGround cap c) roots :=
+    {S : KeccakState} {c : E} (h : RunsToG p s xs a S c) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+    RunsW s.Carries p xs [] roots a (Fs.CarriesGround S c) roots :=
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
-theorem RunsFromG.toW {α : Type} {p : VerifierProgram α} {cap : List E} {c : E} {xs : List E}
-    {a : α} {s' : Fs} (h : RunsFromG p cap c xs a s') (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
-    RunsW (Fs.CarriesGround cap c) p xs [] roots a s'.Carries roots :=
+theorem RunsFromG.toW {α : Type} {p : VerifierProgram α} {S : KeccakState} {c : E} {xs : List E}
+    {a : α} {s' : Fs} (h : RunsFromG p S c xs a s') (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+    RunsW (Fs.CarriesGround S c) p xs [] roots a s'.Carries roots :=
   fun sp hs rest orest ↦ h sp hs rest ([] ++ orest) roots
 
 theorem RunsWith.toW {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E}
@@ -92,15 +92,15 @@ theorem levelOodGrind_eq : levelOodGrind = Whir.oodGrindingBits := rfl
 theorem oodPt_eq (F : Fs) (xs : List E) (n1 : E) (mu : ℕ) :
     oodPt F xs n1 mu =
       (challengeOf ((F.absorbAll xs dsObserve).nonceState n1) ::
-          ((⟨capOf ((F.absorbAll xs dsObserve).nonceState n1), []⟩ : Fs).squeezeN (mu - 1)).1,
-        ((⟨capOf ((F.absorbAll xs dsObserve).nonceState n1), []⟩ : Fs).squeezeN (mu - 1)).2) := by
+          ((⟨(F.absorbAll xs dsObserve).nonceState n1, []⟩ : Fs).squeezeN (mu - 1)).1,
+        ((⟨(F.absorbAll xs dsObserve).nonceState n1, []⟩ : Fs).squeezeN (mu - 1)).2) := by
   simp only [oodPt, oodG, Fs.grindSqueeze_pos _ (show levelOodGrind ≠ 0 by decide)]
 
 /-- `n + 1` challenges from a ground challenge `c`: `c`, then `n` squeezes. -/
-theorem runsFromG_sampleN (n : ℕ) (cap : List E) (c : E) :
-    RunsFromG (VerifierProgram.sampleChallenges (n + 1)) cap c [] (c :: ((⟨cap, []⟩ : Fs).squeezeN n).1)
-      ((⟨cap, []⟩ : Fs).squeezeN n).2 :=
-  (runsFromG_sample cap c).bind (f := fun x ↦ do
+theorem runsFromG_sampleN (n : ℕ) (S : KeccakState) (c : E) :
+    RunsFromG (VerifierProgram.sampleChallenges (n + 1)) S c [] (c :: ((⟨S, []⟩ : Fs).squeezeN n).1)
+      ((⟨S, []⟩ : Fs).squeezeN n).2 :=
+  (runsFromG_sample S c).bind (f := fun x ↦ do
       let xs ← VerifierProgram.sampleChallenges n
       return x :: xs)
     ((runsTo_sampleN n _).bind (f := fun xs ↦ (pure (c :: xs) : VerifierProgram (List E)))
@@ -122,8 +122,8 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
       (Keccak.lane (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn) 2) = true)
     (qs : List ℕ) (hqs : qs = sqPositions (logN - s.alphas.length + level.logInvRate)
       (sqSample (challengeOf (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn))
-        (capOf (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn))) level.queries)
-    (F3 : Fs) (hF3 : F3 = ((⟨capOf (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn),
+        (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn)) level.queries)
+    (F3 : Fs) (hF3 : F3 = ((⟨oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn,
         []⟩ : Fs).squeezeN (sqCount (128 / (logN - s.alphas.length + level.logInvRate))
           level.queries - 1)).2)
     (os : List Opening) (hl : os.length = qs.length) (hrow : row ≤ width)
@@ -157,22 +157,22 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
   have h3 := RunsToG.toW (runsToG_grind hb0 F1 n1 (hok0.resolve_left hb0)) R'
   set S1 := F1.nonceState n1 with hS1
   obtain ⟨m, hm⟩ : ∃ m, mu = m + 1 := ⟨mu - 1, by omega⟩
-  have h4 : RunsW (Fs.CarriesGround (capOf S1) (challengeOf S1))
+  have h4 : RunsW (Fs.CarriesGround S1 (challengeOf S1))
       (VerifierProgram.sampleChallenges mu) [] [] R'
       (oodPt F (x0 :: x1 :: high) n1 mu).1 (oodPt F (x0 :: x1 :: high) n1 mu).2.Carries R' := by
     rw [oodPt_eq, hm, Nat.add_sub_cancel]
-    exact RunsFromG.toW (runsFromG_sampleN m (capOf S1) (challengeOf S1)) R'
+    exact RunsFromG.toW (runsFromG_sampleN m S1 (challengeOf S1)) R'
   set G := (oodPt F (x0 :: x1 :: high) n1 mu).2 with hG
   have h5 := RunsTo.toW (runsTo_readE G y0) R'
   have h6 := RunsToG.toW (runsToG_grind hb1 (G.absorb y0 dsObserve) nn hok1) R'
   set S := oodQ F (x0 :: x1 :: high) n1 mu y0 nn with hS
   have hSe : (G.absorb y0 dsObserve).nonceState nn = S := rfl
   rw [hSe] at h6
-  have h7 : RunsW (Fs.CarriesGround (capOf S) (challengeOf S))
+  have h7 : RunsW (Fs.CarriesGround S (challengeOf S))
       (sampleQueries (mu + level.logInvRate) level.queries) [] [] R' qs F3.Carries R' := by
     rw [hqs, hF3]
     exact RunsFromG.toW (sampleQueries_runG (mu + level.logInvRate) level.queries hP hQ
-      (capOf S) (challengeOf S)) R'
+      S (challengeOf S)) R'
   have h8 := RunsTo.toW (runsTo_sampleE F3) R'
   have h9 := RunsWith.toW (runsWith_queryP F3.squeeze.2 R' hi' hrow qs os hl hz hopen hidx)
   have h10 := RunsWith.toW (runsWith_ret (glueLevel s F3.squeeze.1 mu

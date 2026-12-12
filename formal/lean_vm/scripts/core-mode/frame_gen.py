@@ -5,7 +5,8 @@ oracle) with the kernel's check of its walk (`frameOk … = true`, from `CoreMod
 function in windows (`frameWin`), each its own module `FrameD{k}W{m}.lean`, from the cut states
 `frame.py` computes (its data `FrameD{k}.lean`, the chain `FrameL{k}.lean`). For a function on the core route, beside its walk, its frame interface's data
 (`envC`, its callees' signatures by key, `CoreMode.envOf`; `funC`, its entry, length, signature
-(`sigc.py`) and nonzero residuals). A function takes its oracle and stores from its pairing and its residual divisors
+(`sigc.py`) and nonzero residuals). A function's fresh cells (`FFun.fresh`) are the output cells of its placed
+`KECCAK`s its walk's state there has not written (`frame.Walk.fresh`). A function takes its oracle and stores from its pairing and its residual divisors
 from its own walk (`frame_run.own_nz`). The frame signatures are the frame layout's (`compiled.fsig`).
 Usage: python3 -I scripts/core-mode/frame_gen.py [--only PACK...] [--fns NAME...]"""
 import os, re, sys, collections, glob
@@ -224,13 +225,14 @@ def fnData(D, n, cuts):
         if n == 'main': cl.append('main')
         # a function with frame runs: its walk checked by the core route, with its states' frame run cells
         if coreir.frame_runs(CORE[f['ns']][1]): cl.append('whole')
+        if w.fresh: cl.append('fresh %s' % bitsLit(w.fresh))
         assert ln == f['count']
         return ('frame_fn%% %s %d [%s]%s\n' % (q(n), ln, ', '.join(callees), ''.join(' ' + c for c in cl))), defs, packs
     defs += envDefs(D, n, nzr)
     # the oracle's list is the pairing's (`offs_list%`, `CoreMode/FrameLit.lean`), so that the oracle's check is a lemma
-    lit = ('⟨%s, %s.entry, %d, %s.csig, %s, %d, %s, %s, %s, %s, %s, %s, (offs_list%% %s), %s, %d, %s⟩' % (
+    lit = ('⟨%s, %s.entry, %d, %s.csig, %s, %d, %s, %s, %s, %s, %s, %s, (offs_list%% %s), %s, %d, %s, %s⟩' % (
         facts, MG.fnq(n), ln, MG.fnq(n), sigTrie(sigs.values()), D['halt'], hints, nzT, tidxT, armsT, callsT, O,
-        O, S, cutW, cutT))
+        O, S, cutW, cutT, bitsLit(w.fresh)))
     return lit, defs, packs
 
 
@@ -343,24 +345,55 @@ def funDef(D, n, lit, defs):
             % (n, MG.fnq(n)))
 
 
+def frame_tab(files):
+    """`CoreMode.frameTab`: each compiled function's frame walk's function by its index, `none` off the core route,
+    the frame modules imported privately (its body is not exposed: `CfOk`'s readers need not rebuild with it)."""
+    import coredata
+    stmt = os.path.normpath(os.path.join(FD.ROOT, '..', '..', '..', 'Statement', 'Data'))
+    name = dict(coredata.name_strings(os.path.join(FD.ROOT, 'Data'))[0])
+    t = ''.join(open(f, encoding='utf-8').read() for f in sorted(glob.glob(os.path.join(stmt, 'AdviceHints*.lean'))))
+    adv = {m.group(1): int(m.group(2)) for m in
+           re.finditer(r'/-- `([^`]*)`: its entry, length and hints by pc\. -/\ndef adviceFn(\d+)', t)}
+    key = re.compile(r'^(?:namespace LeanVM\.Guest\.Fn\.|frame_fn% )«([^»]+)»(?:$| )', re.M)
+    mods, idx = [], {}
+    for path, text in sorted(files.items()):
+        m = re.fullmatch(r'.*/Pack/([^/]+)/(FrameD?\d+)\.lean', path)
+        if not m:
+            continue
+        ks = [k for k in key.findall(text) if k in name and name[k] in adv]
+        if ks:
+            mods.append('LeanVM.Guest.CoreMode.Pack.«%s».%s' % m.groups())
+            idx.update((adv[name[k]], k) for k in ks)
+    n = len(adv)
+    ents = ',\n  '.join('some Fn.«%s».frameFun' % idx[j] if j in idx else 'none' for j in range(n))
+    return (header('LeanVM.Guest.CoreMode.Gen.FrameTab', 'Each compiled function\'s frame walk\'s function, by its index.') +
+            'public import LeanVM.Guest.CoreMode.Frame\n' + ''.join('import %s\n' % m for m in mods) +
+            '\nnamespace LeanVM.Guest.CoreMode\n\nopen LeanVM.Guest\n\n'
+            '/-- **Each compiled function\'s frame walk\'s function**, by its index: the one its core route checks, '
+            '`none` off the route. -/\npublic noncomputable def frameTab : List (Option FFun) :=\n  [%s]\n\n'
+            'end LeanVM.Guest.CoreMode\n' % ents)
+
+
 def main(argv):
     only = None; fns_only = None
     if '--only' in argv: only = argv[argv.index('--only') + 1:]
     if '--fns' in argv: fns_only = argv[argv.index('--fns') + 1:]
     global ROUTE
-    import route, heap
-    ROUTE = route.route_sub()
+    import heap
+    import infer as I
+    routed, ROUTE = I.route_names()
     gen_pack = {k: v[0] for k, v in heap.pack_of().items()}
-    fns = MG.code()['fns']
-    for n, f in fns.items():
-        # a function the compiler names apart from its stable name (a loop helper `__loopN_f`): on the route by the latter
+    for n, f in MG.code()['fns'].items():
+        # a loop helper `__loopN_f`, named apart from its stable name: in the latter's pack
         if f['ns'] != n and f['ns'] in ROUTE:
-            ROUTE[n] = ROUTE[f['ns']]
             gen_pack[n] = gen_pack[f['ns']]
     off = [n for p, names in MG.packs().items() if not only or p in only for n in names
            if n not in ROUTE and (not fns_only or n in fns_only)]
     if off:
-        raise SystemExit('frame_gen: off the core route: %s' % ', '.join(sorted(off)))
+        genfiles.keep_going('frame_gen: off the core route: %s' % ', '.join(sorted(off)))
+        offs = set(off)
+        fns_only = [n for p, names in MG.packs().items() for n in names
+                    if n not in offs and (not fns_only or n in fns_only)]
     D = FD.load()
     files = {}
     stats = collections.Counter()
@@ -381,7 +414,13 @@ def main(argv):
         for k, g in enumerate(groups):
             body = []; packs = set(); gens = set()
             for n in g:
-                lit, defs, ps = fnData(D, n, [])
+                try:
+                    lit, defs, ps = fnData(D, n, [])
+                except Exception as e:
+                    if not genfiles.keeping():
+                        raise
+                    genfiles.keep_going('frame_gen: %s: the frame walk fails: %r' % (n, e))
+                    continue
                 packs |= ps
                 ns_ = D['fns'][n]['ns']
                 gens.add((gen_pack[n], ns_))
@@ -468,6 +507,8 @@ def main(argv):
             'public import LeanVM.Guest.Checked.PowTree\npublic import LeanVM.Guest.CoreMode.FrameKEq\n\n'
             'set_option Elab.async false\n\nnamespace LeanVM.Guest\n\nopen LeanVM.Guest.Exec\n\n'
             '@[expose] public section\n\n' + defs + '\nend\n\nend LeanVM.Guest\n')
+    if not only and '--fns' not in argv:
+        files[os.path.join(FD.ROOT, 'CoreMode', 'Gen', 'FrameTab.lean')] = frame_tab(files)
     files = {path: wrap(text) for path, text in files.items()}
     # a window, module or pack no longer written (fewer windows, a function moved, a pack gone)
     have = [] if only or fns_only else (glob.glob(os.path.join(OUT, '*', 'Frame*.lean')) +

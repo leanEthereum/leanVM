@@ -9,8 +9,7 @@ module
 import LeanVM.Guest.B1.Da.Weights
 import LeanVM.Guest.B1.Da.Padding
 public import LeanVM.Guest.B1.Da.VerifyMath
-import LeanVM.Guest.B1.Main.LoopsC
-import LeanVM.Guest.B1.Main.Facts
+import LeanVM.Guest.B1.Main.Unfolds
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.B1.Digest.Loops
@@ -217,7 +216,7 @@ variable {C : CallRel} {Vm : FrameMap}
 lies below `coreProgram.Rel`, on a memory image holding the count table at its argument, the
 returned words are the cells of a root and a challenge `z` that `dvWit σ Vm` opens. -/
 theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProgram.Rel rd))
-    (hm : MemOk rd) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "byte_bits"))))
+    (hm : MemOk rd) {σ : Val} {rets : List E} (hcw : CountWords rd (σ (.n (val% «da_verify» "tabs"))))
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «da_verify») False (fun rs => rs = rets)) :
     ∃ (root : Digest256) (z : E), (dvWit σ Vm).Opens root z ∧ rets = digestCells root ++ [z] := by
   have hok := dv_ok

@@ -67,7 +67,7 @@ theorem extractorFlatD_price_le_of (prog : LeanIsaProgram) (input : PublicInput)
       t.logMemorySize ≤ μ ∧ t.logMemorySize < 64) :
     extractorFlatDC.price Ram.Dict.empty
         (CostMachine.encodeLeanVmKnowledgeExtractorInputVcv prog input T π).toArray ≤
-      1100 * (CostMachine.encode prog).length +
+      3250 * (CostMachine.encode prog).length +
         1000 * ((permutationQueriesVcv T).flatMap CostMachine.encode).length +
         600 * (CostMachine.encode π).length + X + 2 ^ μ * 1200 + 9000 := by
   have hr := readExtractorInput_price_le prog input T π hA

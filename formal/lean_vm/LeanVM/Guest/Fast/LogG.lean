@@ -36,6 +36,25 @@ def logGTWith (lanes : List ℕ) (x : E) (bound : ℕ) : ℕ :=
 
 theorem logGTWith_gLanes : logGTWith gLanes = logGT := rfl
 
+theorem idxBelow_lt (w : ℕ) : ∀ (ts : List ℕ) (i m : ℕ), 0 < m → idxBelow w ts i m < i + m
+  | [], i, m, h => by simp only [idxBelow]; omega
+  | _ :: _, _, 0, h => absurd h (Nat.lt_irrefl 0)
+  | t :: ts, i, m + 1, _ => by
+    unfold idxBelow
+    split
+    · omega
+    · rcases Nat.eq_zero_or_pos m with rfl | hm
+      · cases ts <;> simp only [idxBelow] <;> omega
+      · have := idxBelow_lt w ts (i + 1) m hm
+        omega
+
+/-- The exponent read is below its bound. -/
+theorem logGTWith_lt (lanes : List ℕ) (x : E) {b : ℕ} (hb : 0 < b) : logGTWith lanes x b < b := by
+  unfold logGTWith
+  split
+  · simpa using idxBelow_lt _ lanes 0 b hb
+  · exact hb
+
 theorem lane_toNat_inj {a b : K} : a.lane.toNat = b.lane.toNat ↔ a = b := by
   constructor
   · intro h

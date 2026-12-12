@@ -1,6 +1,8 @@
 module
 
 public import Elf.X64.Sym
+public import Elf.X64.RepMovs
+public import Elf.X64.Frame
 
 /-!
 # Small checks of the x86-64 symbolic executor
@@ -99,5 +101,17 @@ example : (exec blk2 start2).map (fun r => (r.1.reg .rdx, r.1.reg .rbx)) =
       some (.ite (.cmp .eq .W64 (.reg .rsi) (.lit 0)) (.load 1 8 8) (.load 0 8 8))) := by
   rw [blk2_exec]
   rfl
+
+/-- info: 'NativeRustcX64.Sym.step1_rep_movsq' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms step1_rep_movsq
+
+/-- info: 'NativeRustcX64.dfKept_stripZmmsDf' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcX64.dfKept_stripZmmsDf
+
+/-- info: 'NativeRustcX64.Eventually.dfKept' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs in
+#print axioms NativeRustcX64.Eventually.dfKept
 
 end NativeRustcX64.Sym.Test.Small

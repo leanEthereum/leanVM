@@ -354,7 +354,7 @@ theorem lsKey {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId} (h
   obtain ⟨fr, hfr, hpr, hbr⟩ := rqsTable_ok _ hrqT
   obtain ⟨hpre, hinv⟩ := rqsTable_shapes _ hrqT
   have hrqF : FnIs rq (osParams 3) (rqsBody pre yr vo) := ⟨fr, hfr, hpr, hbr⟩
-  have hrq : ∀ rd, (∀ t < pre, LoadHolds rd F t (cs t)) → (∀ j < yr, LoadHolds rd T j (cs (pre + j))) →
+  have hrq : ∀ rd : Reader, (∀ t < pre, LoadHolds rd F t (cs t)) → (∀ j < yr, LoadHolds rd T j (cs (pre + j))) →
       ∀ x, coreProgram.Rel rd rq [x, F, T] [rqsW (pre + yr) vo cs x] := fun rd hf hy x ↦
     ⟨1, (B1.relN_succ_iff_fnSem hfr 0 _ _).mpr (rqs_complete hpre hinv (hpr.trans osParams_three) hbr hf hy)⟩
   obtain ⟨m, hm⟩ := res_key (sm := true) (lsumBody_res loop1 loop2 ▸ hsum)

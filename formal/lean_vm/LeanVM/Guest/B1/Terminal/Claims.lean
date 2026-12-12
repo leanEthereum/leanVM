@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Terminal.Blocks
 import LeanVM.Guest.B1.Terminal.Weights
+import LeanVM.Guest.B1.Placement.Kappas
 public import LeanVM.Guest.B1.Terminal.Layout
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.check_opening_terminal
@@ -24,11 +25,11 @@ import Mathlib.Tactic.Ring
 specification's claims (`ClaimFact`). `ClaimsCtx` collects what the head of `check_opening_terminal` and its precondition establish
 about the words the claims' blocks read: the selectors (`selProd` of each committed column's offset
 bits), the chains at `zeta` and `chi` (the points' weights), the slot points, the public input's
-chain, the columns' sizes (over the base `[0, log_mem, τ_0, …, τ_5]`, `kbExp`) and placements and
+chain, the columns' sizes (over the base `[0, log_mem, τ_0, …, τ_6]`, `kbExp`) and placements and
 the claims' points and their low lengths (`claimLow`). A claim's source and adjustment are its
 column's (`ChainFact`; a lane's are `KECCAK`'s height), so its low length is its column's size.
 `claimTerm_eq`: claim `j`'s term at `λ^(1 + poolRank j)` is that power times its weight on the
-stack, `0` for an output lane.
+stack, `0` for a `KECCAK` virtual column's.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -38,21 +39,26 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 
-/-- The claims' global columns: the bus's `0 .. 3`, the tables' `5 .. 157`, the public input's
-`0, 1`. -/
-def claimColOf (j : ℕ) : ℕ := if j < 4 then j else if j < 157 then j + 1 else j - 157
+/-- The claims' global columns: the bus's `0 .. 3`, the tables' `5 .. 193` (past `q_keccak`), the
+public input's `0, 1`. -/
+def claimColOf (j : ℕ) : ℕ :=
+  if j < 4 then j else if j < Tables.nPooled then j + 1 else j - Tables.nPooled
 
-theorem claimColumns_eq : Tables.claimColumns = (List.range 159).map claimColOf := by
+theorem claimColumns_eq : Tables.claimColumns = (List.range Tables.nClaims).map claimColOf := by
   decide +kernel
 
-theorem claimColumns_getD {j : ℕ} (hj : j < 159) : Tables.claimColumns.getD j 0 = claimColOf j := by
+theorem claimColumns_getD {j : ℕ} (hj : j < Tables.nClaims) : Tables.claimColumns.getD j 0 = claimColOf j := by
   rw [claimColumns_eq, List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map,
     List.getElem_range]
+
+/-- The pool's sizes: the bus's claims, then the tables', then the public input's two. -/
+theorem claims_sizes : Tables.nBusClaims < Tables.nPooled ∧ Tables.nPooled + 2 = Tables.nClaims := by
+  decide
 
 theorem gen_pow_inj_le {a b : ℕ} (ha : a ≤ 64) (hb : b ≤ 64) (h : gen ^ a = gen ^ b) : a = b :=
   gen_pow_inj (lt_of_le_of_lt ha (by norm_num)) (lt_of_le_of_lt hb (by norm_num)) h
 
-/-- The exponents of `kappa_base`: `[0, log_mem, τ_0, …, τ_5]`. -/
+/-- The exponents of `kappa_base`: `[0, log_mem, τ_0, …, τ_6]`. -/
 def kbExp (layout : Layout) (i : ℕ) : ℕ :=
   ([0, layout.logMemory] ++ layout.tableLogHeights).getD i 0
 
@@ -63,31 +69,31 @@ abbrev ChainFact (j : ℕ) : Prop :=
     Tables.colKappaSrc (termCol j) = claimKappaSrc j ∧ Tables.colKappaAdj (termCol j) = claimKappaAdj j
 
 /-- **What claim `j`'s kind says of it**, the source's arrays against the specification's claims:
-its sources are `Tables`', an output lane's kind is `4`, the bus's claims are `0 .. 3`, the
-tables' `4 .. 156`, the public input's `157, 158` on the memory's columns, and a lane's slot is its
-column's. -/
+its sources are `Tables`', a `KECCAK` virtual column's kind is `4`, the bus's claims are the first
+`N_BUS_CLAIMS`, the tables' the rest of the pool, the public input's the last two on the memory's
+columns, and a lane's slot is its column's. -/
 abbrev ClaimFact (j : ℕ) : Prop :=
-  termKind j < 5 ∧ (claimColOf j ∈ (List.range 25).map (106 + ·) ↔ termKind j = 4) ∧
+  termKind j < 5 ∧ (claimColOf j ∈ (List.range 56).map (107 + ·) ↔ termKind j = 4) ∧
     Tables.claimKappaSrc.getD j 0 = claimKappaSrc j ∧ Tables.claimKappaAdj j = claimKappaAdj j ∧
-    (termKind j = 0 → j < 4 ∧ ChainFact j) ∧
-    (termKind j = 1 → 4 ≤ j ∧ j < 157 ∧ ChainFact j) ∧
-    (termKind j = 2 → 157 ≤ j ∧ termCol j < 3 ∧ ChainFact j) ∧
-    (termKind j = 3 → 4 ≤ j ∧ j < 157 ∧ 66 ≤ claimColOf j ∧ claimColOf j < 158 ∧
+    (termKind j = 0 → j < Tables.nBusClaims ∧ ChainFact j) ∧
+    (termKind j = 1 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ ChainFact j) ∧
+    (termKind j = 2 → Tables.nPooled ≤ j ∧ termCol j < 3 ∧ ChainFact j) ∧
+    (termKind j = 3 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ 66 ≤ claimColOf j ∧ claimColOf j < 107 ∧
       slotOfCol (claimColOf j) = some (termSlot j) ∧ termSlot j < 64 ∧ claimKappaSrc j = 7 ∧
       claimKappaAdj j = 0)
 
 instance (j : ℕ) : Decidable (ClaimFact j) := by unfold ClaimFact ChainFact; infer_instance
 
-theorem claimFact_all : ∀ j < 159, ClaimFact j := by decide +kernel
+theorem claimFact_all : ∀ j < Tables.nClaims, ClaimFact j := by decide +kernel
 
-theorem claimCol_out {j : ℕ} (hj : j < 159) :
-    Tables.claimColumns.getD j 0 ∈ keccakOutputColumns ↔ termKind j = 4 := by
-  rw [claimColumns_getD hj, keccakOutputColumns_eq]
+theorem claimCol_out {j : ℕ} (hj : j < Tables.nClaims) :
+    Tables.claimColumns.getD j 0 ∈ keccakVirtualColumns ↔ termKind j = 4 := by
+  rw [claimColumns_getD hj, keccakVirtualColumns_eq]
   exact (claimFact_all j hj).2.1
 
-theorem termKind_lt {j : ℕ} (hj : j < 159) : termKind j < 5 := (claimFact_all j hj).1
+theorem termKind_lt {j : ℕ} (hj : j < Tables.nClaims) : termKind j < 5 := (claimFact_all j hj).1
 
-theorem cLow_kbExp (layout : Layout) {j : ℕ} (hj : j < 159) :
+theorem cLow_kbExp (layout : Layout) {j : ℕ} (hj : j < Tables.nClaims) :
     cLow (kbExp layout) j = claimLow layout j := by
   obtain ⟨-, -, hs, ha, -⟩ := claimFact_all j hj
   rw [cLow, claimLow, Tables.claimLowDim, hs, ha]
@@ -96,7 +102,7 @@ theorem cLow_kbExp (layout : Layout) {j : ℕ} (hj : j < 159) :
 /-- What the head and the precondition give the claims' blocks. -/
 structure ClaimsCtx (rd : Reader) (σ : Val) (layout : Layout) (kappas : List ℕ)
     (claims : List ColumnClaim) (zs chis x : List E) (rm : E) : Prop where
-  hkap : kappas.length = 158
+  hkap : kappas.length = Tables.nGlobalCols
   hKC : Tables.committedKappas kappas = (List.range Tables.nCommittedCols).map fun c ↦
     (0 :: layout.logMemory :: layout.tableLogHeights).getD (Tables.colKappaSrc c) 0 +
       Tables.colKappaAdj c
@@ -107,19 +113,19 @@ structure ClaimsCtx (rd : Reader) (σ : Val) (layout : Layout) (kappas : List �
   hq : 2 ^ (Tables.committedKappas kappas).getD 4 0 ∣
     (stackOffsets (Tables.committedKappas kappas)).1.getD 4 0
   hK4 : (Tables.committedKappas kappas).getD 4 0 = layout.tableLogHeights.getD opKeccak 0 + 6
-  hlane : ∀ g, 66 ≤ g → g < 158 → kappas.getD g 0 = layout.tableLogHeights.getD opKeccak 0
+  hlane : ∀ g, 66 ≤ g → g < 107 → kappas.getD g 0 = layout.tableLogHeights.getD opKeccak 0
   hmem : ∀ c < 3, (Tables.committedKappas kappas).getD c 0 = layout.logMemory
   hlm : 1 ≤ layout.logMemory
   hmem0 : (layout.placement memory0).variableCount = layout.logMemory
   hcols : claims.map (·.column) = Tables.claimColumns
   hzs : zs.length ≤ 40
   hchis : chis.length ≤ zs.length
-  hpz : ∀ j < 4, (claims.getD j default).point = zs.take (claims.getD j default).point.length
-  hpc : ∀ j, 4 ≤ j → j < 157 →
+  hpz : ∀ j < Tables.nBusClaims, (claims.getD j default).point = zs.take (claims.getD j default).point.length
+  hpc : ∀ j, Tables.nBusClaims ≤ j → j < Tables.nPooled →
     (claims.getD j default).point = chis.take (claims.getD j default).point.length
-  hpp : ∀ j, 157 ≤ j → j < 159 → (claims.getD j default).point =
+  hpp : ∀ j, Tables.nPooled ≤ j → j < Tables.nClaims → (claims.getD j default).point =
     rm :: List.replicate ((layout.placement memory0).variableCount - 1) 0
-  hlen : ∀ j < 157, (claims.getD j default).point.length = claimLow layout j
+  hlen : ∀ j < Tables.nPooled, (claims.getD j default).point.length = claimLow layout j
   hsel : ∀ c < Tables.nCommittedCols, σ (.n (selV c)) =
     selProd ((stackOffsets (Tables.committedKappas kappas)).1.getD c 0)
       ((Tables.committedKappas kappas).getD c 0)
@@ -142,17 +148,17 @@ theorem ClaimsCtx.kappa_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : 
   rw [T.hKC, List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]
 
 theorem claim_column {claims : List ColumnClaim} (hcols : claims.map (·.column) = Tables.claimColumns)
-    {j : ℕ} (hj : j < 159) : (claims.getD j default).column = claimColOf j := by
-  have hl : claims.length = 159 := by
+    {j : ℕ} (hj : j < Tables.nClaims) : (claims.getD j default).column = claimColOf j := by
+  have hl : claims.length = Tables.nClaims := by
     rw [← List.length_map (f := (·.column)), hcols, claimColumns_eq]; simp
   rw [← claimColumns_getD hj, ← hcols, List.getD_eq_getElem _ _ (by omega),
     List.getD_eq_getElem _ _ (by simp; omega), List.getElem_map]
 
 /-- A pooled claim on a committed column, its point a prefix of `A` read by the chain `ch`. -/
 theorem term_committed {layout : Layout} {kappas : List ℕ} {x : List E} {c : ColumnClaim}
-    {cc : ℕ} (hcc : cc < Tables.nCommittedCols) (hkap : kappas.length = 158)
+    {cc : ℕ} (hcc : cc < Tables.nCommittedCols) (hkap : kappas.length = Tables.nGlobalCols)
     (hP : layout.placements = (placementsOf kappas).1)
-    (hcol : c.column = (Tables.committedCols 158).getD cc 0)
+    (hcol : c.column = (Tables.committedCols Tables.nGlobalCols).getD cc 0)
     (hx : x.length = layout.stackLog) (hK : (Tables.committedKappas kappas).getD cc 0 ≤ layout.stackLog)
     (hlen : c.point.length = (Tables.committedKappas kappas).getD cc 0) {L chainV sel : E}
     (hch : chainV = eqEval c.point (x.take c.point.length))
@@ -182,7 +188,7 @@ theorem slotProd_eq {τ s : ℕ} {x : List E} {s1 s0 : ℕ → E} (h1 : ∀ k < 
 every `n` are `A`'s weight. -/
 theorem term_chain {rd : Reader} {σ : Val} {layout : Layout} {kappas : List ℕ}
     {claims : List ColumnClaim} {zs chis x : List E} {rm : E}
-    (T : ClaimsCtx rd σ layout kappas claims zs chis x rm) {j : ℕ} (hj : j < 157)
+    (T : ClaimsCtx rd σ layout kappas claims zs chis x rm) {j : ℕ} (hj : j < Tables.nPooled)
     (hf : ChainFact j) {A : List E} {ch : ℕ}
     (hpA : (claims.getD j default).point = A.take (claims.getD j default).point.length)
     (hch : ∀ n ≤ A.length, n ≤ layout.stackLog → valOf rd (σ (.n ch)) n = eqEval (A.take n) (x.take n))
@@ -190,6 +196,7 @@ theorem term_chain {rd : Reader} {σ : Val} {layout : Layout} {kappas : List ℕ
     L * valOf rd (σ (.n ch)) (cLow (kbExp layout) j) * σ (.n (selV (termCol j))) =
       L * wOf layout x (claims.getD j default) := by
   obtain ⟨hcc, hcolc, hsrc, hadj⟩ := hf
+  have hS := claims_sizes
   have hκ : (claims.getD j default).point.length =
       (Tables.committedKappas kappas).getD (termCol j) 0 := by
     rw [T.hlen j hj, ← cLow_kbExp layout (by omega), T.kappa_eq hcc, cLow, hsrc, hadj]
@@ -201,13 +208,14 @@ theorem term_chain {rd : Reader} {σ : Val} {layout : Layout} {kappas : List ℕ
   · rw [claim_column T.hcols (by omega), committedCols_getD hcc, hcolc]
   · rw [cLow_kbExp layout (by omega), ← T.hlen j hj, hch _ hpl (by rw [hκ]; exact hKj), ← hpA]
 
-/-- **Claim `j`'s term** is its batched weight on the stack, `0` on an output lane. -/
+/-- **Claim `j`'s term** is its batched weight on the stack, `0` on a `KECCAK` virtual column. -/
 theorem claimTerm_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List ℕ}
     {claims : List ColumnClaim} {zs chis x : List E} {lam rm : E}
-    (T : ClaimsCtx rd σ layout kappas claims zs chis x rm) {j : ℕ} (hj : j < 159) :
+    (T : ClaimsCtx rd σ layout kappas claims zs chis x rm) {j : ℕ} (hj : j < Tables.nClaims) :
     claimTerm rd σ (kbExp layout) (lam ^ (1 + poolRank j)) j =
-      if Tables.claimColumns.getD j 0 ∉ keccakOutputColumns then
+      if Tables.claimColumns.getD j 0 ∉ keccakVirtualColumns then
         lam ^ (1 + poolRank j) * wOf layout x (claims.getD j default) else 0 := by
+  have hS := claims_sizes
   have hcolj := claim_column T.hcols hj
   have hout := claimCol_out hj
   obtain ⟨-, -, -, -, f0, f1, f2, f3⟩ := claimFact_all j hj
@@ -217,19 +225,19 @@ theorem claimTerm_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List �
   rcases hk : termKind j with _ | _ | _ | _ | k
   · -- the bus's claims
     obtain ⟨hj4, hf⟩ := f0 hk
-    have hno : Tables.claimColumns.getD j 0 ∉ keccakOutputColumns := fun h ↦ by
+    have hno : Tables.claimColumns.getD j 0 ∉ keccakVirtualColumns := fun h ↦ by
       have := hout.mp h; omega
     simp only [claimTerm, hk, hno, not_false_eq_true, ↓reduceIte]
     exact term_chain T (by omega) hf (T.hpz j hj4) T.hzc _
   · -- the tables' claims
     obtain ⟨hj4, hj157, hf⟩ := f1 hk
-    have hno : Tables.claimColumns.getD j 0 ∉ keccakOutputColumns := fun h ↦ by
+    have hno : Tables.claimColumns.getD j 0 ∉ keccakVirtualColumns := fun h ↦ by
       have := hout.mp h; omega
     simp only [claimTerm, hk, hno, not_false_eq_true, ↓reduceIte]
     exact term_chain T hj157 hf (T.hpc j hj4 hj157) T.hrc _
   · -- the public input's claims
     obtain ⟨hj157, hc3, hcc, hcolc, -, -⟩ := f2 hk
-    have hno : Tables.claimColumns.getD j 0 ∉ keccakOutputColumns := fun h ↦ by
+    have hno : Tables.claimColumns.getD j 0 ∉ keccakVirtualColumns := fun h ↦ by
       have := hout.mp h; omega
     simp only [claimTerm, hk, hno, not_false_eq_true, ↓reduceIte]
     have hp := T.hpp j hj157 hj
@@ -242,7 +250,7 @@ theorem claimTerm_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List �
     · rw [T.hpi, hlen, T.hmem _ hc3, hp]
   · -- a `q_keccak` lane's claim
     obtain ⟨hj4, hj157, hg66, hg158, es, hslot, hsrc, hadj⟩ := f3 hk
-    have hno : Tables.claimColumns.getD j 0 ∉ keccakOutputColumns := fun h ↦ by
+    have hno : Tables.claimColumns.getD j 0 ∉ keccakVirtualColumns := fun h ↦ by
       have := hout.mp h; omega
     simp only [claimTerm, hk, hno, not_false_eq_true, ↓reduceIte]
     have hp := T.hpc j hj4 hj157
@@ -257,7 +265,8 @@ theorem claimTerm_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List �
         Placement.mk (layout.tableLogHeights.getD opKeccak 0)
           ((stackOffsets (Tables.committedKappas kappas)).1.getD 4 0 +
             termSlot j * 2 ^ layout.tableLogHeights.getD opKeccak 0) := by
-      rw [hcolj, placement_slot T.hkap T.hP hg158 es, T.hlane _ hg66 hg158]
+      rw [hcolj, placement_slot T.hkap T.hP (by rw [Tables.nGlobalCols_eq]; omega) es,
+        T.hlane _ hg66 hg158]
     have hq := T.hq
     rw [T.hK4] at hq
     rw [wOf_lane hpl' hκ T.hx hK4 hq hslot, T.hsel 4 (by decide), T.hK4,
@@ -265,7 +274,7 @@ theorem claimTerm_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List �
         (fun k hk ↦ T.hs0 k hk),
       cLow_kbExp layout hj, ← T.hlen j hj157, T.hrc _ hpl (by omega), ← hp, hκ]
     ring
-  · -- an output lane's claim
+  · -- a `KECCAK` virtual column's claim
     have h4 : termKind j = 4 := by have := termKind_lt hj; omega
     simp only [claimTerm, hk, hout.mpr h4, not_true_eq_false, ↓reduceIte]
 

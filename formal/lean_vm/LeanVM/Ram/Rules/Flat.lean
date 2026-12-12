@@ -6,15 +6,11 @@ import LeanVM.Ram.Rules.CoreData
 public import LeanVM.Ram.Runs
 
 /-!
-# Two functions compiled by hand, for `ram_given`
+# A function compiled by hand, for `ram_given`
 
-* `memoryVector L` has the encoding of `L`, the array of its words (`encodeValue_memoryVector`),
-  so its code is its argument (`memoryVectorBody`), where the compiler would build the vector by
-  a loop over its `2^κ` words: `memoryVector_ramRuns`;
-* a leanSPHINCS signature's layers are a dependent function of the layer, encoded as the array of
-  their values, which the compiler reads at an index only when the values' type does not depend
-  on it (`Rule.finFunApp`): `layerAt σ i` reads entry `i` (`layerAtBody`), `layerAt_ramRuns`, and
-  `layers_eq_layerAt` sends `σ.layers i` there.
+`memoryVector L` has the encoding of `L`, the array of its words (`encodeValue_memoryVector`), so
+its code is its argument (`memoryVectorBody`), where the compiler would build the vector by a loop
+over its `2^κ` words: `memoryVector_ramRuns`.
 -/
 
 namespace LeanVM.Ram.Lang.Flat
@@ -40,17 +36,6 @@ theorem encodeValue_memoryVector {κ : ℕ} (L : MemoryImage κ) :
 /-- `memoryVector`'s code: its argument, the memory's array. -/
 def memoryVectorBody : Term := .position 1
 
-/-- Layer `i` of a leanSPHINCS signature. -/
-def layerAt (σ : Sphincs.SignatureFields) (i : Sphincs.Layer) : Sphincs.LayerSignature i :=
-  σ.layers i
-
-theorem layers_eq_layerAt (σ : Sphincs.SignatureFields) (i : Sphincs.Layer) :
-    σ.layers i = layerAt σ i := rfl
-
-/-- `layerAt`'s code: entry `i` of the signature's layers, its field `2`. -/
-def layerAtBody : Term :=
-  .primitive .arrayGet [.field 2 (.position 0), .position 1, .literal (.constructor 0 [])]
-
 end
 
 end LeanVM.Ram.Lang.Flat
@@ -70,20 +55,6 @@ theorem memoryVector_ramRuns (hP : Includes P [(j, memoryVectorBody)]) {κ : ℕ
     RunsBody P j [encodeValue κ, encodeValue L] (encodeValue (memoryVector L)) Price.body := by
   rw [encodeValue_memoryVector]
   exact (RunsBody.intro (hP.get (List.mem_singleton_self _)) (Runs.var rfl)).of_eq (by simp)
-
-/-- **`layerAt`'s run**: the signature's field `2`, its entry `i`. -/
-theorem layerAt_ramRuns (hP : Includes P [(j, layerAtBody)]) (σ : Sphincs.SignatureFields)
-    (i : Sphincs.Layer) :
-    RunsBody P j [encodeValue σ, encodeValue i] (encodeValue (layerAt σ i))
-      (Price.field + Price.arrGet + Price.body) := by
-  have h0 : Runs P [encodeValue σ, encodeValue i] (.field 2 (.position 0))
-      (.array (Array.ofFn fun l ↦ encodeValue (σ.layers l))) (0 + Price.field) :=
-    Runs.field (Runs.var rfl) rfl
-  have h := Runs.arrGet (RunsList.cons h0 (RunsList.cons (Runs.var (i := 1) (v := .nat i.val) rfl)
-    (RunsList.cons (Runs.val (.constructor 0 [])) RunsList.nil)))
-  rw [show (Array.ofFn fun l ↦ encodeValue (σ.layers l)).getD i.val (.constructor 0 []) =
-    encodeValue (layerAt σ i) by simp [layerAt, Array.getD_eq_getD_getElem?]] at h
-  exact (RunsBody.intro (hP.get (List.mem_singleton_self _)) h).of_eq (by simp)
 
 end
 

@@ -35,6 +35,7 @@ import genfiles
 
 # the windows' sizes (`windows.py`)
 BUDGET, WIN, ATOMS, FIXW = windows.HEAP_BUDGET, windows.HEAP_WIN, windows.HEAP_ATOMS, windows.HEAP_FIXW
+STMTS = windows.HEAP_STMTS
 CXPART, CXDEC, SPART = windows.HEAP_CXPART, windows.HEAP_CXDEC, windows.HEAP_SPART
 # the callees' signatures as `CFun.sigOf` reads them (`sigW`), by function index
 SIGW = '(CoreMode.sigOfL core.id hcert.sig csigs)'
@@ -160,10 +161,11 @@ def entries(st):
 
 def cuts(costs, na, ents, budget):
     """Cut points `0 = a0 < a1 < .. < aN = len(costs)`, each window `[a, b)` at most `budget` (its statements' cost
-    and `W_ENT` per entry of its two states) and `ATOMS` atoms, or one statement."""
+    and `W_ENT` per entry of its two states), `ATOMS` atoms and `STMTS` statements, or one statement."""
     out, acc, accn = [0], 0, 0
     for i, (n, a) in enumerate(zip(costs, na)):
-        if (acc or accn) and (acc + n + W_ENT * (ents[out[-1]] + ents[i + 1]) > budget or accn + a > ATOMS):
+        if (acc or accn) and (acc + n + W_ENT * (ents[out[-1]] + ents[i + 1]) > budget or accn + a > ATOMS
+                                or i - out[-1] >= STMTS):
             out.append(i)
             acc = accn = 0
         acc += n
@@ -579,7 +581,7 @@ def emit(k, H, sts, cs, po, gen):
     cx += thm(groups[0]) if len(groups) == 1 else ''
     cx += (f'\n/-- The context, its tries stated. -/\n'
            f'noncomputable def cxL : CX := ⟨Fn.«{k}».pows, cxR, cxP, cxC, cxT, '
-           f'cxRS, cxDV, cxHV, hcert.gargs, sigW, hcert.sig, core.params, [], cxEQ, hcert.fas, hcert.ders⟩\n')
+           f'cxRS, cxDV, cxHV, hcert.gargs, sigW, hcert.sig, core.params, [], cxEQ, hcert.fas, hcert.ders, hcert.fac, hcert.far⟩\n')
     lit = 'cxOf_lit hcxR hcxP hcxC hcxT hcxRS hcxDV hcxHV hcxEQ'
     cx += f'\ntheorem hcx : cxOf Fn.«{k}».pows sigW core hcert = cxL :=\n  {lit}\n'
     # the states, in modules of at most `SPART` characters (the first in `Cx`, then `S<j>`, each importing the last),
@@ -615,7 +617,7 @@ def emit(k, H, sts, cs, po, gen):
         a, b = cs[i], cs[i + 1]
         w = HEADER(f'{base}.W{i}', what=f'Window {i} of `{k}`\'s heap check: statements {a} to {b - 1}.')
         w += f'public import {base}.{smod[i + 1]}\n'
-        w += imps + f'\nset_option Elab.async false\n\nnamespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n'
+        w += imps + f'\nset_option maxRecDepth 100000\nset_option Elab.async false\n\nnamespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n'
         w += f'@[expose] public section\n\n'
         w += (f'/-- Statements {a} to {b - 1}. -/\ntheorem win{i} : {wok} Fn.«{k}».pows sigW '
               f'core hcert (({blk}.drop {a}).take ({b} - {a})) st{i} st{i + 1} = true := {wprf(wok)}\n'
@@ -625,7 +627,7 @@ def emit(k, H, sts, cs, po, gen):
     ok = HEADER(f'{base}.Ok', what=f'`{k}`\'s heap check, from its {n} windows.')
     ok += ''.join(f'public import {base}.W{i}\n' for i in range(n))
     ok += f'public import LeanVM.Guest.CoreMode.HeapCWinF\n' + ('' if n else f'public import {base}.Cx\n')
-    ok += f'\nset_option Elab.async false\n\nnamespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
+    ok += f'\nset_option maxRecDepth 100000\nset_option Elab.async false\n\nnamespace {ns}.{sub}\n\nopen LeanVM.Guest.CoreMode\n\n@[expose] public section\n\n'
     ok += (f'/-- The parameters, the entry state. -/\ntheorem head_ok : headOkF Fn.«{k}».pows sigW core hcert st0 = '
            f'true := {wprf("headOkF")}\n\n')
     ok += (f'/-- Statements {cs[-2]} to the end. -/\ntheorem last_ok : lastOkF Fn.«{k}».pows sigW core hcert {cs[-2]} '

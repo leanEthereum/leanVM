@@ -25,14 +25,7 @@ open LeanVM.Guest.B1.Fwd LeanVM.Guest.B1.Tables
 
 @[expose] public section
 
-/-- Not a conditional call. -/
-def vsNoCallIfB : Stmt → Bool
-  | .callIf .. => false
-  | _ => true
-
 theorem vs_straight : vsCPre.all straightB = true := by decide +kernel
-
-theorem vs_noCallIf : vsCPre.all vsNoCallIfB = true := by decide +kernel
 
 theorem vs_side_of_not_needs {rd : Reader} {S : List Atom} {σ : Val} {a : Atom}
     (h : needsSide a = false) : Side rd S σ a := by
@@ -48,11 +41,13 @@ theorem vs_side_of_not_needs {rd : Reader} {S : List Atom} {σ : Val} {a : Atom}
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 /-- **The body holds** under the trivial call relation, from the atoms needing a side condition
-and the dispatches' indices. -/
+the dispatches' indices and
+the conditional call's condition in `K`. -/
 theorem vsCPre_holds_of (hl : args.length = 6)
     (hside : ∀ a, Stmt.atom a ∈ vsCPre → needsSide a = true → a.Holds rd (vsσ rd w args))
     (hdisp : ∀ x fs as rs, Stmt.dispatch x fs as rs ∈ vsCPre →
       ∃ j < fs.length, vsσ rd w args x = ofK (addressOfIndex j))
+    (hcif : ∀ c f as, Stmt.callIf c f as ∈ vsCPre → IsInK (vsσ rd w args c))
     {next : Prop} {kret : List E → Prop} (hn : next) :
     Stmt.HoldsList (fun _ _ _ ↦ True) rd (vsσ rd w args) vsCPre next kret := by
   refine holdsList_straightN vsCPre vs_straight (fun s hs ↦ ?_) hn
@@ -66,7 +61,7 @@ theorem vsCPre_holds_of (hl : args.length = 6)
   | dispatch x fs as rs =>
     obtain ⟨j, hj, hx⟩ := hdisp x fs as rs hs
     exact ⟨j, hj, hx, trivial⟩
-  | callIf c f as => simpa [vsNoCallIfB] using List.all_eq_true.mp vs_noCallIf _ hs
+  | callIf c f as => exact ⟨hcif c f as hs, fun _ ↦ trivial⟩
   | _ => simpa [straightB] using List.all_eq_true.mp vs_straight _ hs
 
 end

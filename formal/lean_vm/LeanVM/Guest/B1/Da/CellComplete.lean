@@ -42,14 +42,8 @@ private theorem check_bwd_at {X : Type} [DecidableEq X] [Coded X] {m : Map X} {f
     {C : CallRel} {rd : Reader} {ρ : X → E} {kret : List E → Prop}
     (hsat : Cmd.SatList rd ρ r.body) (hret : kret (r.rets.map (Tm.eval ρ))) :
     f.params.map (m.sig ρ) = r.params.map ρ ∧ (∀ p ∈ pos, m.sig ρ (.n p.1) = ρ p.2) ∧
-      Stmt.HoldsList C rd (m.sig ρ) f.body False kret := by
-  unfold Map.check at h
-  rw [Bool.and_eq_true] at h
-  split at h
-  · rw [Bool.and_eq_true] at h
-    exact Map.pieces_bwd_at (Kc := 0) (P := [f.body]) (Q := [r.body]) (Tm.eqbs_sound h.2.1)
-      (by simp) (by simp) h.2.2 hpos hsat hret
-  · exact absurd h.2 (by simp)
+      Stmt.HoldsList C rd (m.sig ρ) f.body False kret :=
+  Map.check_bwd_at h hpos hsat hret
 
 /-- **`da_verify_cell` is complete, its hinted symbols exposed**: a valuation of its parameter `lv`
 holding the symbols at `.n 1 ..= .n 128`, on which its body holds under every call relation,

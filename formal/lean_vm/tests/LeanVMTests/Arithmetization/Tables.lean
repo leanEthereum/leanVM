@@ -700,8 +700,9 @@ A classic test for kernel evaluation: the fixtures decide `E` arithmetic and `Re
 equalities in the kernel. One prover data serves the five small tables: a thirty-two-word image
 (`κ = 5`) holding the cells of one instruction per opcode, a `DEREF` in each of the three store
 modes and a `JUMP` on each branch, read through `imageOf` at literal indices as in the channel
-tests; `KECCAK`, whose row reads twenty-six cells, has a thirty-two-word image of its own. There is no program fixture: the tables are program-free, each row naming
-the instruction it executes in its own columns.
+tests; `KECCAK` has a thirty-two-word image of its own. There is no
+program fixture: the tables are program-free, each row naming the instruction it executes in its
+own columns.
 
 For each table: the honest row is bound (`*Bindings`, over `imageOf tabData`) and satisfies its
 functional specification (`*Spec`, with `execute` of the row's instruction decided in
@@ -715,22 +716,21 @@ computes the same two values (`#guard`, compiled).
 Rejections use actual rows and the tables' own theorems: the counterexample to a
 step-only contract, a `DEREF` row with the flag pair `(1, 1)`, executes from its registers
 and fails its bindings; a changed input limb (`XOR`, `MUL_NATIVE`), a changed immediate
-(`SET_CONSTANT`, which the cell does not hold), and an image cell with a nonzero free limb (`KECCAK`)
+(`SET_CONSTANT`, which the cell does not hold), and a wrong output cell in the image (`KECCAK`)
 fail the constraints `main` emits in every environment over the data, read
 back through each table's `soundness`; the two `JUMP` residuals reject the wrong witness `b = 1`
 at `v_cond = 0` (`flags_sound`). What a table does not reject is a row
 naming an instruction the program does not hold at its counter (an `XOR` row at `pc = g^2`
 with honest reads is accepted): that is the bus's, as it is for leanVM's AIRs, and the
-boundary tests reject it at the block. The `KECCAK` boundary: a bound row whose output lane is
-a wrong but canonical word, consistently in row and image, is locally complete (the table's
-`completeness`) and fails `KeccakRelation` and `KeccakSpec`, the failure the Keccak reduction
-(the verifier's GKR over the rounds) enforces.
+boundary tests reject it at the block. The `KECCAK` boundary: a row whose output word is a wrong
+but canonical word, consistently in row and image, is bound and fails `KeccakRowValid`, the
+component's assumption, which the Keccak reduction (the verifier's GKR over the rounds) enforces.
 
 The `MUL_NATIVE` row reproduces the executor's `mul_128bit_word` product (`cpu/mod.rs`)
 from the twelve-product coordinates (test at leanVM `a386121f`), and the `KECCAK` row the first
 permutation of the executor's `keccak_permutes_in_both_layouts` (`cpu/mod.rs` at leanVM
-`4af2cddd`): even layout in, odd layout out, the output lanes Keccak-f[1600] as the pinned
-verifier's `keccak_f` (`crates/verifier/src/hash.rs`) computes it.
+`4af2cddd`), its output words of Keccak-f[1600] as the pinned verifier's `keccak_f`
+(`crates/verifier/src/hash.rs`) computes it, its capacity read from four zero cells.
 -/
 
 namespace LeanVMTests.Arithmetization.Tables
@@ -1188,12 +1188,12 @@ booleanity of `b` alone would have accepted `b = 1`. -/
 example (w b : K) (h1 : b + 0 * w = 0) (h2 : 0 * (b + 1) = 0) : b = 0 := by
   simpa using flags_sound h1 h2
 
+
 /-! ### `KECCAK` -/
 
 -- The executor test `keccak_permutes_in_both_layouts` at leanVM 4af2cddd, its first permutation:
 -- the input lanes (the words `a, b, a, b`, the padding's first byte in lane `8`, its last bit in
--- lane `16`, a zero capacity), and their image under `keccak_f` (`hash.rs`, computed
--- outside Lean).
+-- lane `16`, a zero capacity).
 def kLin : Vector K 25 :=
   #v[K.ofBits 0x123456789abcdef, K.ofBits 0xfedcba9876543210, K.ofBits 0xdeadbeefcafebabe,
     K.ofBits 0xbadf00d0badf00d, K.ofBits 0x123456789abcdef, K.ofBits 0xfedcba9876543210,
@@ -1202,7 +1202,9 @@ def kLin : Vector K 25 :=
     K.ofBits 0x8000000000000000, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
     K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0]
 
-def kLout : Vector K 25 :=
+/-- The output words of the permutation of `kLin` (`outputWords`, `keccak_f` of `hash.rs`, computed
+outside Lean): the lanes, the piece (lane `2`'s low `16` bits), then the value's windows. -/
+def kOut1 : Vector K 35 :=
   #v[K.ofBits 0x8dbfafed17b66d45, K.ofBits 0x30fd63be3bf8b935, K.ofBits 0x77167d7a851a2a5a,
     K.ofBits 0xd9174937e0d9005e, K.ofBits 0xa6a08643e0752e62, K.ofBits 0x96fa9d5eb49e3867,
     K.ofBits 0xd3075d1a22781d5, K.ofBits 0x81ae728bf7328686, K.ofBits 0xf51da81b6f1b6499,
@@ -1211,31 +1213,49 @@ def kLout : Vector K 25 :=
     K.ofBits 0x3e20ee955c09012e, K.ofBits 0x8a928dc9e22c3dcf, K.ofBits 0x7f24a1dac6837929,
     K.ofBits 0xd22b33eacce5fcd2, K.ofBits 0x2b1e71fdcd52b881, K.ofBits 0x427618061608ac91,
     K.ofBits 0x44c480aa40bfdbf9, K.ofBits 0x7a29ee993739ddb0, K.ofBits 0xf7f9aa87f90247d1,
-    K.ofBits 0xe5177d767bf6bd92]
+    K.ofBits 0xe5177d767bf6bd92, K.ofBits 0x2a5a, K.ofBits 0x6d45000000000000,
+    K.ofBits 0x17b66d4500000000, K.ofBits 0xafed17b66d450000, K.ofBits 0xb9358dbfafed17b6,
+    K.ofBits 0x3bf8b9358dbfafed, K.ofBits 0x63be3bf8b9358dbf, K.ofBits 0x2a5a30fd63be3bf8,
+    K.ofBits 0x2a5a30fd63be, K.ofBits 0x2a5a30fd]
 
-/-- Output cell `c` in the odd layout: lane `0` alone in the high limb of cell `0`, then the lane
-pairs `(2c - 1, 2c)`. -/
-def kOutCell (L : Vector K 25) (c : ℕ) : Vector K 2 :=
-  if c = 0 then #v[0, L[0]] else #v[L.getD (2 * c - 1) 0, L.getD (2 * c) 0]
+/-- The row's flags: the even layout, writing two output cells. -/
+def kFlags1 : KeccakFlags := { outTwo := true }
 
-/-- The `KECCAK` image: `a, b` at `2, 3`, the tail at `4..7`, `b8` at `8` (its high limb
-`0x5555`, which holds no lane in the even layout, is free), the zero capacity at `9..12`, and the
-thirteen output cells at `13..25`. -/
-def kMemOf (L : Vector K 25) : Array (Vector K 2) :=
-  #[(#v[0, 0] : Vector K 2), #v[0, 0], #v[kLin[0], kLin[1]], #v[kLin[2], kLin[3]],
-    #v[kLin[8], 0], #v[0, 0], #v[0, 0], #v[0, 0], #v[kLin[16], K.ofBits 0x5555],
-    #v[0, 0], #v[0, 0], #v[0, 0], #v[0, 0]] ++
-  (List.range 13).toArray.map (kOutCell L) ++ (List.replicate 6 (#v[0, 0] : Vector K 2)).toArray
+/-- The row's lanes, as a state. -/
+def kLanes : KeccakState := Vector.ofFn fun l : Fin 25 ↦ kLin[l].lane
 
-def kMem : Array (Vector K 2) := kMemOf kLout
+/-- The row's input words (`inputWords`) under `kFlags1`'s word and the fill limb `0`. -/
+def kInw1 : Vector K 21 :=
+  Vector.ofFn fun i : Fin 21 ↦ inputWordK kLanes (keccakFlagWord kFlags1) 0 i
 
-/-- The honest `KECCAK` row at `pc = g^5`, `fp = 1`: `m = [2, 3, 2, 3]`, `tail = 4`, `b8 = 8`,
-`cap = 9`, `out = 13`, even in, odd out, all thirteen output cells written, the free limb
-`0x5555`, every count `1`. -/
-def keccakRow : KeccakRow K :=
-  ⟨addressOfIndex 5, 1, #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 2, addressOfIndex 3],
-      addressOfIndex 4, addressOfIndex 8, addressOfIndex 9, addressOfIndex 13, 0, 1, 1, 1,
-    K.ofBits 0x5555, kLin, kLout, Vector.replicate 26 1, 1⟩
+/-- The operands: the four cells at `2..5`, the tail at `6..9`, `b8` at `10`. -/
+def kOm : Vector K 4 := #v[addressOfIndex 2, addressOfIndex 3, addressOfIndex 4, addressOfIndex 5]
+
+/-- The value slots' operands: the slots at `15, 16` and `17, 18`. -/
+def kOx : Vector K 2 := #v[addressOfIndex 15, addressOfIndex 17]
+
+/-- The `KECCAK` row at `pc = g^5`, `fp = 1` with the output words `O`, every count `1`, the fill
+limb `fill = 0x5555`: its capacity cells at `11..14`, its slots at `15..18`, its outputs at
+`19, 20`. -/
+def kRowOf (O : Vector K 35) : KeccakRow K :=
+  ⟨addressOfIndex 5, 1, keccakFlagWord kFlags1, 0, kOm, addressOfIndex 6, addressOfIndex 10,
+    addressOfIndex 11, addressOfIndex 19, kOx, K.ofBits 0x5555, 0, kLin, O, kInw1,
+    Vector.replicate 30 1, 1⟩
+
+/-- The honest row. -/
+def keccakRow : KeccakRow K := kRowOf kOut1
+
+/-- The seventeen cells the row reads. -/
+def kMsg : Fin 17 → E :=
+  rowCells kFlags1.toKeccakFlagBits keccakRow.lanes keccakRow.inwCol (K.ofBits 0x5555)
+
+/-- The image: the seventeen cells at `2..18` (the capacity and the slots zero), the two output
+cells at `19, 20`. -/
+def kMem : Array (Vector K 2) :=
+  #[(#v[0, 0] : Vector K 2), #v[0, 0]] ++
+  ((List.finRange 17).map fun c ↦ (#v[(kMsg c).limb 0, (kMsg c).limb 1] : Vector K 2)).toArray ++
+  #[#v[kOut1[0], kOut1[1]], #v[kOut1[2], kOut1[3]]] ++
+    (List.replicate 11 (#v[0, 0] : Vector K 2)).toArray
 
 /-- The word at `g^k` of a thirty-two-word image, as a value `e` of its limbs. -/
 theorem readMem (mem : Array (Vector K 2)) (hs : mem.size = 32) (k : ℕ) (hk : k < 32) (e : E)
@@ -1243,142 +1263,127 @@ theorem readMem (mem : Array (Vector K 2)) (hs : mem.size = 32) (k : ℕ) (hk : 
     (imageOf (dataOf mem)).2.read (addressOfIndex k) = some e :=
   (readAt (dataOf_logSize hs) (dataOf_wellShaped hs) k _ hk rfl).trans (congrArg some h)
 
-/-- The memory index of read cell `c`. -/
-def kInIdx : Fin 13 → ℕ := ![2, 3, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+/-- Cell `c` is at the word `c + 2`. -/
+theorem kCellOffset (c : Fin 17) :
+    keccakInputCellOffset kOm.get (addressOfIndex 6) (addressOfIndex 10) (addressOfIndex 11) kOx.get c =
+      addressOfIndex (c.val + 2) := by
+  fin_cases c <;> simp [keccakInputCellOffset, kOm, kOx, Vector.get, addressOfIndex,
+    ← pow_add, ← pow_succ']
 
-theorem keccakRow_inOffset : ∀ c : Fin 13,
-    keccakRow.fp * keccakInputCellOffset keccakRow.oms keccakRow.otail keccakRow.ob8
-        keccakRow.ocap c =
-      addressOfIndex (kInIdx c) := by
-  simp only [K.mul_eq_ofBits_mulN]
-  decide +kernel
-
-theorem keccakRow_outOffset : ∀ c : Fin 13,
-    keccakRow.fp * (g ^ c.val * keccakRow.oout) = addressOfIndex (c.val + 13) := by
-  intro c
-  rw [addressOfIndex, LeanVM.Guest.Value.g_pow_eq_ofBits (by omega),
-    LeanVM.Guest.Value.g_pow_eq_ofBits (by omega), K.mul_eq_ofBits_mulN, K.mul_eq_ofBits_mulN]
+/-- The cells the row writes: the first two. -/
+theorem kWrites {c : Fin 13} (h : kFlags1.writes c = true) : c = 0 ∨ c = 1 := by
   revert c
-  decide +kernel
+  decide
 
-/-- The honest row is bound to the image. -/
-theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow false true .all := by
-  refine ⟨fun c ↦ ?_, fun c _ ↦ ?_⟩
-  · refine (congrArg (imageOf (dataOf kMem)).2.read (keccakRow_inOffset c)).trans ?_
-    fin_cases c <;> exact readMem _ (by decide +kernel) _ (by decide) _ (by decide +kernel)
-  · refine (congrArg (imageOf (dataOf kMem)).2.read (keccakRow_outOffset c)).trans ?_
-    fin_cases c <;> exact readMem _ (by decide +kernel) _ (by decide) _ (by decide +kernel)
-
-/-- The permutation of the input lanes is the executor's, in one kernel evaluation of
-Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
-theorem keccak_lanes :
-    ∀ l : Fin 25, stateLanes (keccakF1600 (laneState keccakRow.inLanes)) l = kLout[l] := by
+/-- The permutation of the row's lanes, as a state: one kernel evaluation of Keccak-f[1600], in its
+scalar form (`keccakF_eq_keccakFScalar`). -/
+theorem keccak_golden :
+    keccakF1600 keccakRow.lanes = Vector.ofFn fun l : Fin 25 ↦ kOut1[l.val].lane := by
   rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
   decide +kernel
 
-/-- The named assumption holds of the honest row. -/
-theorem keccak_relation : KeccakRelation keccakRow := by
-  funext l
-  exact (keccak_lanes l).symm
+/-- The row's words are its lanes': its output words the permutation's, its input words those of
+its lanes and flag word. -/
+theorem keccak_valid : KeccakRowValid keccakRow := by
+  unfold KeccakRowValid
+  rw [keccak_golden]
+  decide +kernel
 
-/-- The honest row's flags: even in, odd out, all thirteen cells. -/
-theorem keccak_flags : KeccakFlags keccakRow false true .all := ⟨rfl, rfl, rfl, rfl⟩
+/-- The row with the output words `O` is bound to an image holding its cells at `2..18` and its two
+output cells at `19, 20`. -/
+theorem keccak_bindings_of (O : Vector K 35) (mem : Array (Vector K 2)) (hs : mem.size = 32)
+    (hc : ∀ c : Fin 17, E.ofLimbs (mem[c.val + 2]'(by rw [hs]; omega))[0]
+      (mem[c.val + 2]'(by rw [hs]; omega))[1] = kMsg c)
+    (h19 : E.ofLimbs (mem[19]'(by rw [hs]; omega))[0] (mem[19]'(by rw [hs]; omega))[1] =
+      writeCell kFlags1.toKeccakFlagBits (kRowOf O).outCol keccakRow.inwCol 0 0 0)
+    (h20 : E.ofLimbs (mem[20]'(by rw [hs]; omega))[0] (mem[20]'(by rw [hs]; omega))[1] =
+      writeCell kFlags1.toKeccakFlagBits (kRowOf O).outCol keccakRow.inwCol 0 0 1) :
+    KeccakBindings (imageOf (dataOf mem)).2 (kRowOf O) kFlags1 where
+  cells c := by
+    show (imageOf (dataOf mem)).2.read (1 * keccakInputCellOffset kOm.get (addressOfIndex 6)
+      (addressOfIndex 10) (addressOfIndex 11) kOx.get c) = some (kMsg c)
+    rw [one_mul, kCellOffset]
+    exact readMem _ hs _ (by omega) _ (hc c)
+  writes c hc := by
+    show (imageOf (dataOf mem)).2.read (1 * (g ^ c.val * addressOfIndex 19)) = _
+    rcases kWrites hc with rfl | rfl
+    · rw [one_mul, Fin.val_zero, pow_zero, one_mul]
+      exact readMem _ hs 19 (by omega) _ h19
+    · rw [one_mul, Fin.val_one, pow_one, g_mul_gpow]
+      exact readMem _ hs 20 (by omega) _ h20
 
-/-- `KeccakSpec` on the honest row, through `keccak_refines_of`: bound, permuting, and the
-successor is `(g · g^5, 1)`. -/
+/-- The row is bound to the image. -/
+theorem keccak_bindings : KeccakBindings (imageOf (dataOf kMem)).2 keccakRow kFlags1 :=
+  keccak_bindings_of kOut1 kMem (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel)
+
+/-- `KeccakSpec` on the row: bound, to the fall-through. -/
 theorem keccak_spec : KeccakSpec keccakRow ⟨g * addressOfIndex 5, 1⟩ (dataOf kMem) :=
-  keccak_refines_of ⟨false, true, .all, keccak_flags, keccak_bindings⟩ keccak_relation
+  ⟨⟨kFlags1, rfl, keccak_bindings⟩, rfl⟩
 
-/-- The valid execution alone yields a satisfying row, with any counts. -/
+/-- The honest row satisfies the constraints `main` emits, with any counts. -/
 example : ConstraintsHold.Completeness (rowEnv (dataOf kMem))
-    ((keccakTable.main (const (keccakRowOf (imageOf (dataOf kMem)).2 (addressOfIndex 5) 1
-        keccakRow.oms
-      (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all
-        (Vector.replicate 26 1) 1))).operations 0) := by
-  obtain ⟨i, o, oc, ⟨hi, ho, ht, ha⟩, -, hexec⟩ := keccak_spec
-  cases i <;> cases o <;> cases oc <;>
-    first
-    | exact absurd hi (by decide +kernel)
-    | exact absurd ho (by decide +kernel)
-    | exact absurd ht (by decide +kernel)
-    | exact absurd ha (by decide +kernel)
-    | exact keccak_exec_complete hexec _ _
+    ((keccakTable.main (const keccakRow)).operations 0) :=
+  (keccakTable.completeness 0 (rowEnv (dataOf kMem)) (const _)
+    (by simp only [circuit_norm, keccakTable, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
+    _ ProvableType.eval_const_prover ⟨keccak_valid, kFlags1, rfl, keccak_bindings⟩).1
 
-/-- A nonzero free limb is rejected: an image whose first output cell (odd layout) has a nonzero
-low limb, which holds no lane, does not balance the row's read of it, so the constraints `main`
-emits on the honest row fail in every environment over that image. -/
-def badMem : Array (Vector K 2) := kMem.set! 13 #v[1, kLout[0]]
+/-- A changed output cell is rejected: an image whose first output cell holds a wrong word does
+not balance the row's write of it, so the constraints `main` emits on the honest row fail in every
+environment over that image. -/
+def badMem : Array (Vector K 2) := kMem.set! 19 #v[1, kOut1[1]]
 
 example (get : ℕ → K) :
     ¬ ConstraintsHold.Soundness ⟨get, dataOf badMem⟩
       ((keccakTable.main (const keccakRow)).operations 0) := by
   intro h
-  have hs : KeccakSpec keccakRow _ (dataOf badMem) :=
-    (keccakTable.soundness 0 ⟨get, dataOf badMem⟩ (const keccakRow) keccakRow
-      ProvableType.eval_const keccak_relation h).1
-  obtain ⟨i, o, oc, ⟨-, ho, -, -⟩, hb, -⟩ := hs
-  have h0 := hb.out_eq 0 (by cases oc <;> decide)
-  rw [keccakRow_outOffset 0] at h0
-  change (imageOf (dataOf badMem)).2.read (addressOfIndex 13) = _ at h0
-  rw [readMem badMem (by decide +kernel) 13 (by decide) _ rfl] at h0
-  cases o
-  · exact absurd ho (by decide +kernel)
-  · exact absurd (Option.some.inj h0) (by decide +kernel)
+  have hs := (keccakTable.soundness 0 ⟨get, dataOf badMem⟩ (const keccakRow) keccakRow
+    ProvableType.eval_const keccak_valid h).1
+  obtain ⟨f, hf, hb⟩ := hs.1
+  have h1 := keccakFlags?_word f
+  rw [← hf] at h1
+  obtain rfl : kFlags1 = f := Option.some.inj ((keccakFlags?_word kFlags1).symm.trans h1)
+  have h0 := hb.writes 0 (by decide)
+  change (imageOf (dataOf badMem)).2.read (1 * (g ^ 0 * addressOfIndex 19)) = _ at h0
+  rw [one_mul, pow_zero, one_mul, readMem badMem (by decide +kernel) 19 (by decide) _ rfl] at h0
+  exact absurd (Option.some.inj h0) (by decide +kernel)
 
-/-- The boundary with the Keccak reduction: an output lane holding a wrong but canonical word,
-consistently in the row and in the image. The row is bound and locally complete, and it fails
-the permutation relation and the functional specification: that failure is the Keccak GKR's to
-enforce. -/
-def wrongLout : Vector K 25 := kLout.set 0 (kLout[0] + 1)
+/-- A changed capacity cell is rejected: the row's capacity lanes are the cells it reads. -/
+def badCap : Array (Vector K 2) := kMem.set! 11 #v[1, 0]
 
-def keccakRow' : KeccakRow K := { keccakRow with lout := wrongLout }
+example : ¬ KeccakBindings (imageOf (dataOf badCap)).2 keccakRow kFlags1 := fun h ↦ by
+  have h9 := h.cells 9
+  change (imageOf (dataOf badCap)).2.read (1 * keccakInputCellOffset kOm.get (addressOfIndex 6)
+    (addressOfIndex 10) (addressOfIndex 11) kOx.get 9) = _ at h9
+  rw [one_mul, kCellOffset, show ((9 : Fin 17) : ℕ) + 2 = 11 from rfl,
+    readMem badCap (by decide +kernel) 11 (by decide) _ rfl] at h9
+  exact absurd (Option.some.inj h9) (by decide +kernel)
 
-/-- The wrong row is bound to the image holding its output lanes. -/
-theorem keccak'_bindings :
-    KeccakBindings (imageOf (dataOf (kMemOf wrongLout))).2 keccakRow' false true .all := by
-  refine ⟨fun c ↦ ?_, fun c _ ↦ ?_⟩
-  · refine (congrArg (imageOf (dataOf (kMemOf wrongLout))).2.read (keccakRow_inOffset c)).trans ?_
-    fin_cases c <;> exact readMem _ (by decide +kernel) _ (by decide) _ (by decide +kernel)
-  · refine (congrArg (imageOf (dataOf (kMemOf wrongLout))).2.read (keccakRow_outOffset c)).trans ?_
-    fin_cases c <;> exact readMem _ (by decide +kernel) _ (by decide) _ (by decide +kernel)
+/-- A flag word that is no valid combination binds the row under no flags: bits `2` and `3`, both
+`outTwo` and `outAll`. -/
+example (m : MemoryImage 5) : ¬ KeccakBound m { keccakRow with fword := K.ofBits 12 } := by
+  rintro ⟨f, hf, -⟩
+  have h := keccakFlags?_word f
+  rw [← hf] at h
+  exact Option.some_ne_none f (h.symm.trans (by decide +kernel : keccakFlags? (K.ofBits 12) = none))
 
-example : ConstraintsHold.Completeness (rowEnv (dataOf (kMemOf wrongLout)))
-    ((keccakTable.main (const keccakRow')).operations 0) :=
-  (keccakTable.completeness 0 (rowEnv (dataOf (kMemOf wrongLout))) (const _)
-    (by simp only [circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf, bytecodeRead, -BitVec.reduceNeg])
-    _ ProvableType.eval_const_prover ⟨false, true, .all, ⟨rfl, rfl, rfl, rfl⟩, keccak'_bindings⟩).1
+/-- The boundary with the Keccak reduction: an output word holding a wrong but canonical word,
+consistently in the row and in the image. The row is bound, and it fails `KeccakRowValid`, the
+component's assumption: that failure is the Keccak GKR's to enforce. -/
+def wrongOut : Vector K 35 := kOut1.set 0 (kOut1[0] + 1)
 
-theorem keccak'_no_relation : ¬ KeccakRelation keccakRow' := by
-  intro h
-  exact absurd ((congrFun h 0).trans (keccak_lanes 0)) (by decide +kernel)
+def keccakRow' : KeccakRow K := kRowOf wrongOut
 
-/-- Writing all thirteen cells, the wrong row fails the functional specification: every output lane
-is bound to a written cell, which the execution checks against Keccak-f[1600]. -/
-example (next : Registers K) : ¬ KeccakSpec keccakRow' next (dataOf (kMemOf wrongLout)) := fun h ↦
-  keccak'_no_relation (KeccakRefines.relation_of_all h rfl)
+def kMem' : Array (Vector K 2) := kMem.set! 19 #v[wrongOut[0], wrongOut[1]]
 
-/-- The same wrong lanes in a row writing output cell `0` alone (`out_cells = One`): lane `0` is
-in cell `0` (odd layout), so the row still fails; a wrong lane the row writes to no cell would not
-be seen by memory at all, and is the Keccak reduction's to reject (`KeccakRelation`). -/
-def keccakRowOne : KeccakRow K := { keccakRow' with outTwo := 0, outAll := 0 }
+theorem keccak'_bindings : KeccakBindings (imageOf (dataOf kMem')).2 keccakRow' kFlags1 :=
+  keccak_bindings_of wrongOut kMem' (by decide +kernel) (by decide +kernel) (by decide +kernel)
+    (by decide +kernel)
 
-example (next : Registers K) : ¬ KeccakSpec keccakRowOne next (dataOf (kMemOf wrongLout)) := by
-  rintro ⟨i, o, oc, ⟨-, ho, -, -⟩, hb, hexec⟩
-  obtain ⟨input, output, hin, hout, hcells, -⟩ :=
-    (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _ _ _).mp hexec
-  have h0 : output 0 = laneCells keccakRowOne.outLanes o 0 0 :=
-    Option.some.inj ((hout 0 (by cases oc <;> decide)).symm.trans (hb.out_eq 0 (by cases oc <;> decide)))
-  have hc := hcells 0 (by cases oc <;> decide)
-  have hinput : input = laneCells keccakRowOne.inLanes i keccakRowOne.free := by
-    funext c; exact Option.some.inj ((hin c).symm.trans (hb.in_eq c))
-  rw [h0, hinput, stateOfCells_laneCells, cellsOfState_eq_laneCells] at hc
-  cases o
-  · exact absurd ho (by decide +kernel)
-  · revert hc
-    show ¬ laneCells wrongLout.get true 0 0 =
-      laneCells (stateLanes (keccakF1600 (laneState keccakRow.inLanes))) true 0 0
-    rw [show stateLanes (keccakF1600 (laneState keccakRow.inLanes)) = kLout.get from
-      funext keccak_lanes]
-    decide +kernel
+theorem keccak'_not_valid : ¬ KeccakRowValid keccakRow' := by
+  rintro ⟨h, -⟩
+  have h0 := h 0
+  rw [show keccakRow'.lanes = keccakRow.lanes from rfl, keccak_golden] at h0
+  exact absurd h0 (by decide +kernel)
 
 end LeanVMTests.Arithmetization.Tables

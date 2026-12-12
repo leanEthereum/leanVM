@@ -102,17 +102,16 @@ structure QwEnv where
   run : E
   np : ℕ
   word : E
+  cells : List V
 
 /-- **An atom of a kind a placed proof covers**: its loads through `queries` at a position below
 `np` or at its window pointer, or through `tabs·g^e`, `e < 256`; its `frameAddr`s of runs from a
-cell `.n r` of `wins`, at `run` shifted to it; its hints windows of the word into frame cells,
-holding the executor's windows of `word` (`Hint.Exact`); no `HeapBuf`. -/
+cell `y` of the `wins` run `cells`, at `run` shifted to it; its hints windows of the word into frame
+cells, holding the executor's windows of `word` (`Hint.Exact`); no `HeapBuf`. -/
 def QwEnv.Ok (Q : QwEnv) (σ : Val) : Atom → Prop
   | .load _ q off => (σ q = Q.queries ∧ off < Q.np) ∨ (σ q = Q.queries ∧ ∃ j < Q.np, off = qWins + j) ∨
       ∃ e < 256, σ q = Q.tabs * gen ^ e ∧ off = 0
-  | .frameAddr q (r :: _) => r = .n r.idx ∧ (valf% «decode_query_windows» "wins[0]") ≤ r.idx ∧ r.idx < lit% qwK0 ∧
-      σ q = Q.run * gen ^ (r.idx - (valf% «decode_query_windows» "wins[0]"))
-  | .frameAddr _ [] => False
+  | .frameAddr q run => ∃ y < lit% qwCap, run.head? = Q.cells[y]? ∧ σ q = Q.run * gen ^ y
   | .hint (.windowsExp v start width count (.stack ds)) => v = .n (valf% «decode_query_windows» "squeezed_word") ∧
       ds.map σ = (List.range count).map fun i ↦
         ofK (g ^ ((LeanVM.Prover.Exec.wordNat Q.word >>> (start + i * width)) % 2 ^ width))
@@ -389,29 +388,47 @@ theorem qwSplit_complete {l : List E} {k : ℕ} (hl : l.length = k) {c : V} {sta
 
 /-! ## A window -/
 
-theorem qwWindow_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd base cut at0 i : ℕ}
-    {lo hi : Option V} {n : ℕ} {LO HI : E} (hw : (qwWin d cd i).2 ≤ 8)
+omit hT hlow in
+/-- **A window's cell**: a fresh value (`none`) takes the word it is given; a cell of the run already
+holds it. -/
+theorem qwCell_complete {l : List E} {k : ℕ} (hl : l.length = k) {w0 : Option ℕ} {at0 i : ℕ}
+    {X : E} {P : Val → Prop}
+    (hpre : QwStab l fun σ ↦ (w0.isSome = true → σ (qwCell w0 at0 i k) = X) ∧ P σ) :
+    QwExt l (qwNext w0 k) fun σ ↦ σ (qwCell w0 at0 i k) = X ∧ P σ := by
+  cases w0 with
+  | none =>
+    refine ⟨[X], by simp [qwNext, hl], fun t ↦ ⟨?_, ?_⟩⟩
+    · show Val.ofArgs (l ++ [X] ++ t) (.n k) = X
+      rw [qwOaN hl (m := [X]) (N := 1) rfl le_rfl (by omega)]; simp
+    · have := (hpre ([X] ++ t)).2
+      rwa [← List.append_assoc] at this
+  | some b => exact QwExt.nil (by simp [qwNext, hl]) (hpre.mono fun σ h ↦ ⟨h.1 rfl, h.2⟩)
+
+theorem qwWindow_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd base cut at0 : ℕ}
+    {w0 : Option ℕ} {i : ℕ} {lo hi : Option V} {n : ℕ} {LO HI : E} (hw : (qwWin d cd i).2 ≤ 8)
     (hn : n < 2 ^ (qwWin d cd i).2)
     (hnW : n = (eToNat Q.word >>> (base + (qwWin d cd i).1)) % 2 ^ (qwWin d cd i).2)
-    (hpre : QwStab l fun σ ↦ σ (.n ((valf% «decode_query_windows» "wins[0]") + at0 + i)) = gen ^ n ∧ σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs ∧
-      qwOpt σ lo = LO ∧ qwOpt σ hi = HI) :
-    QwExt l (qwWindow d cd base cut at0 i k lo hi).2.1 fun σ ↦
-      qwAK rd Q σ (qwWindow d cd base cut at0 i k lo hi).1 ∧
-      qwOpt σ (qwWindow d cd base cut at0 i k lo hi).2.2.1 =
+    (hpre : QwStab l fun σ ↦ (w0.isSome = true → σ (qwCell w0 at0 i k) = gen ^ n) ∧
+      σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs ∧ qwOpt σ lo = LO ∧ qwOpt σ hi = HI) :
+    QwExt l (qwWindow d cd base cut at0 w0 i k lo hi).2.1 fun σ ↦
+      (qwAK rd Q σ (qwWindow d cd base cut at0 w0 i k lo hi).1 ∧
+      qwOpt σ (qwWindow d cd base cut at0 w0 i k lo hi).2.2.1 =
         LO + qwLoT (qwWin d cd i).1 (qwWin d cd i).2 cut n ∧
-      qwOpt σ (qwWindow d cd base cut at0 i k lo hi).2.2.2 =
-        HI + qwHiT (qwWin d cd i).1 (qwWin d cd i).2 cut n := by
+      qwOpt σ (qwWindow d cd base cut at0 w0 i k lo hi).2.2.2 =
+        HI + qwHiT (qwWin d cd i).1 (qwWin d cd i).2 cut n) ∧ σ (qwCell w0 at0 i k) = gen ^ n := by
+  refine ((qwCell_complete hl hpre).bind fun m0 hm0 hpre' ↦ ?_).mono
+    fun σ ⟨⟨hc, _⟩, h⟩ ↦ ⟨h, hc⟩
   set off := (qwWin d cd i).1
   set w := (qwWin d cd i).2
   unfold qwWindow
   simp only
   by_cases h1 : off + w ≤ cut
   · rw [ite_pos' h1]
-    have h := ((qwRead_complete hT hlow hl (c := .n ((valf% «decode_query_windows» "wins[0]") + at0 + i)) (start := base + off) hw hn hnW
-      (hpre.mono fun σ h ↦ ⟨h.1, h.2.1⟩)).bind fun m1 hm1 hs1 ↦
+    have h := ((qwRead_complete hT hlow hm0 (c := qwCell w0 at0 i k) (start := base + off) hw hn hnW
+      (hpre'.mono fun σ h ↦ ⟨h.1, h.2.1⟩)).bind fun m1 hm1 hs1 ↦
       (qwScale_complete (rd := rd) (Q := Q) hm1 off (hs1.mono fun σ h ↦ h.2)).bind fun m2 hm2 hs2 ↦
         qwAcc_complete (rd := rd) (Q := Q) hm2 (acc := lo)
-          ((((hpre.ext m1).ext m2).and hs2).mono fun σ h ↦ ⟨h.1.2.2.1, h.2.2⟩)).and_stab hpre
+          ((((hpre'.ext m1).ext m2).and hs2).mono fun σ h ↦ ⟨h.1.2.2.1, h.2.2⟩)).and_stab hpre'
     refine h.mono fun σ ⟨⟨⟨hr, _⟩, ⟨hs, _⟩, ha, hav⟩, _, _, _, hhi⟩ ↦ ⟨?_, ?_, ?_⟩
     · exact qwAK_append.mpr ⟨qwAK_append.mpr ⟨hr, hs⟩, ha⟩
     · rw [hav, qwLoT, ite_pos' h1]
@@ -423,29 +440,29 @@ theorem qwWindow_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd base 
       have hdl : n / 2 ^ (cut - off) < 2 ^ (w - (cut - off)) := by
         rw [Nat.div_lt_iff_lt_mul (by positivity), ← Nat.pow_add, Nat.sub_add_cancel (by omega)]
         exact hn
-      have h := ((qwSplit_complete hT hlow hl (c := .n ((valf% «decode_query_windows» "wins[0]") + at0 + i)) (start := base + off)
+      have h := ((qwSplit_complete hT hlow hm0 (c := qwCell w0 at0 i k) (start := base + off)
         (show 1 ≤ cut - off by omega) (show cut - off < w by omega) hw hlt hdl
         (by rw [hnW, qw_split_lo (by omega)]) (by rw [hnW, qw_split_hi (by omega)])
-        (hpre.mono fun σ h ↦ ⟨by rw [h.1, Nat.mod_add_div], h.2.1⟩)).bind fun m1 hm1 hs1 ↦
+        (hpre'.mono fun σ h ↦ ⟨by rw [h.1, Nat.mod_add_div], h.2.1⟩)).bind fun m1 hm1 hs1 ↦
         (qwScale_complete (rd := rd) (Q := Q) hm1 off (hs1.mono fun σ h ↦ h.2.1)).bind
           fun m2 hm2 hs2 ↦
           (qwAcc_complete (rd := rd) (Q := Q) hm2 (acc := lo)
-            ((((hpre.ext m1).ext m2).and hs2).mono fun σ h ↦ ⟨h.1.2.2.1, h.2.2⟩)).bind
+            ((((hpre'.ext m1).ext m2).and hs2).mono fun σ h ↦ ⟨h.1.2.2.1, h.2.2⟩)).bind
             fun m3 hm3 hs3 ↦
             qwAcc_complete (rd := rd) (Q := Q) hm3 (acc := hi)
-              ((((hpre.ext m1).ext m2).ext m3).and ((hs1.ext m2).ext m3) |>.mono
+              ((((hpre'.ext m1).ext m2).ext m3).and ((hs1.ext m2).ext m3) |>.mono
                 fun σ h ↦ ⟨h.1.2.2.2, h.2.2.2⟩))
       refine h.mono fun σ ⟨⟨hr, _⟩, ⟨hs, _⟩, ⟨ha, hav⟩, hb, hbv⟩ ↦ ⟨?_, ?_, ?_⟩
       · exact qwAK_append.mpr ⟨qwAK_append.mpr ⟨qwAK_append.mpr ⟨hr, hs⟩, ha⟩, hb⟩
       · rw [hav, qwLoT, ite_neg' h1, ite_pos' h2]
       · rw [hbv, qwHiT, ite_neg' h1, ite_pos' h2]
     · rw [ite_neg' h2]
-      have h := ((qwRead_complete hT hlow hl (c := .n ((valf% «decode_query_windows» "wins[0]") + at0 + i)) (start := base + off) hw hn hnW
-        (hpre.mono fun σ h ↦ ⟨h.1, h.2.1⟩)).bind fun m1 hm1 hs1 ↦
+      have h := ((qwRead_complete hT hlow hm0 (c := qwCell w0 at0 i k) (start := base + off) hw hn hnW
+        (hpre'.mono fun σ h ↦ ⟨h.1, h.2.1⟩)).bind fun m1 hm1 hs1 ↦
         (qwScale_complete (rd := rd) (Q := Q) hm1 (off - cut) (hs1.mono fun σ h ↦ h.2)).bind
           fun m2 hm2 hs2 ↦
           qwAcc_complete (rd := rd) (Q := Q) hm2 (acc := hi)
-            ((((hpre.ext m1).ext m2).and hs2).mono fun σ h ↦ ⟨h.1.2.2.2, h.2.2⟩)).and_stab hpre
+            ((((hpre'.ext m1).ext m2).and hs2).mono fun σ h ↦ ⟨h.1.2.2.2, h.2.2⟩)).and_stab hpre'
       refine h.mono fun σ ⟨⟨⟨hr, _⟩, ⟨hs, _⟩, ha, hav⟩, _, _, hlo, _⟩ ↦ ⟨?_, ?_, ?_⟩
       · exact qwAK_append.mpr ⟨qwAK_append.mpr ⟨hr, hs⟩, ha⟩
       · rw [hlo, qwLoT, ite_neg' h1, ite_neg' h2, add_zero]
@@ -453,38 +470,45 @@ theorem qwWindow_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd base 
 
 /-! ## A position's windows -/
 
-theorem qwWindows_complete {d cd base cut at0 : ℕ} {ns : ℕ → ℕ} : ∀ (i m : ℕ) {l : List E} {k : ℕ},
-    l.length = k → ∀ {lo hi : Option V} {LO HI : E},
+theorem qwWindows_complete {d cd base cut at0 : ℕ} {w0 : Option ℕ} {ns : ℕ → ℕ} :
+    ∀ (i m : ℕ) {l : List E} {k : ℕ}, l.length = k → ∀ {lo hi : Option V} {LO HI : E},
     (∀ t < m, (qwWin d cd (i + t)).2 ≤ 8 ∧ ns (i + t) < 2 ^ (qwWin d cd (i + t)).2 ∧
       ns (i + t) = (eToNat Q.word >>> (base + (qwWin d cd (i + t)).1)) % 2 ^ (qwWin d cd (i + t)).2) →
-    QwStab l (fun σ ↦ (∀ t < m, σ (.n ((valf% «decode_query_windows» "wins[0]") + at0 + (i + t))) = gen ^ ns (i + t)) ∧ σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs ∧
-      qwOpt σ lo = LO ∧ qwOpt σ hi = HI) →
-    QwExt l (qwWindows d cd base cut at0 i m k lo hi).2.1 fun σ ↦
-      qwAK rd Q σ (qwWindows d cd base cut at0 i m k lo hi).1 ∧
-      qwOpt σ (qwWindows d cd base cut at0 i m k lo hi).2.2.1 = LO +
+    QwStab l (fun σ ↦ (∀ t < m, ∀ k', w0.isSome = true →
+        σ (qwCell w0 at0 (i + t) k') = gen ^ ns (i + t)) ∧
+      σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs ∧ qwOpt σ lo = LO ∧ qwOpt σ hi = HI) →
+    QwExt l (qwWindows d cd base cut at0 w0 i m k lo hi).2.1 fun σ ↦
+      qwAK rd Q σ (qwWindows d cd base cut at0 w0 i m k lo hi).1 ∧
+      qwOpt σ (qwWindows d cd base cut at0 w0 i m k lo hi).2.2.1 = LO +
         ∑ t ∈ Finset.range m, qwLoT (qwWin d cd (i + t)).1 (qwWin d cd (i + t)).2 cut (ns (i + t)) ∧
-      qwOpt σ (qwWindows d cd base cut at0 i m k lo hi).2.2.2 = HI +
-        ∑ t ∈ Finset.range m, qwHiT (qwWin d cd (i + t)).1 (qwWin d cd (i + t)).2 cut (ns (i + t))
+      qwOpt σ (qwWindows d cd base cut at0 w0 i m k lo hi).2.2.2 = HI +
+        ∑ t ∈ Finset.range m, qwHiT (qwWin d cd (i + t)).1 (qwWin d cd (i + t)).2 cut (ns (i + t)) ∧
+      ∀ t < m, σ ((qwCells d cd base cut at0 w0 i m k lo hi).getD t (.n 0)) = gen ^ ns (i + t)
   | _, 0, l, k, hl, lo, hi, LO, HI, _, h => QwExt.nil (by simp [qwWindows, hl]) (h.mono fun σ h ↦ by
       simp [qwWindows, qwAK_nil, h.2.2.1, h.2.2.2])
   | i, m + 1, l, k, hl, lo, hi, LO, HI, hb, h => by
-    simp only [qwWindows]
+    simp only [qwWindows, qwCells]
     have hb0 := hb 0 (by omega)
     simp only [Nat.add_zero] at hb0
-    have h1 := qwWindow_complete hT hlow hl (base := base) (cut := cut) (at0 := at0) (lo := lo)
-      (hi := hi) hb0.1 hb0.2.1 hb0.2.2 (h.mono fun σ h' ↦ ⟨by simpa using h'.1 0 (by omega), h'.2.1, h'.2.2.1,
-        h'.2.2.2⟩)
+    have h1 := qwWindow_complete hT hlow hl (base := base) (cut := cut) (at0 := at0) (w0 := w0)
+      (lo := lo) (hi := hi) hb0.1 hb0.2.1 hb0.2.2 (h.mono fun σ h' ↦
+        ⟨fun hs ↦ by simpa using h'.1 0 (by omega) k hs, h'.2.1, h'.2.2.1, h'.2.2.2⟩)
     have e : ∀ t, i + 1 + t = i + (t + 1) := fun t ↦ by omega
     have h2 := h1.bind fun m1 hm1 hs1 ↦
-      qwWindows_complete (ns := ns) (base := base) (cut := cut) (i + 1) m hm1
+      qwWindows_complete (ns := ns) (base := base) (cut := cut) (w0 := w0) (i + 1) m hm1
       (fun t ht ↦ by rw [e]; exact hb (t + 1) (by omega))
-      (((h.ext m1).and hs1).mono fun σ ⟨⟨hc, h3, _, _⟩, _, hlo, hhi⟩ ↦
-        ⟨fun t ht ↦ by rw [e]; exact hc (t + 1) (by omega), h3, hlo, hhi⟩)
-    refine h2.mono fun σ ⟨⟨hw, _, _⟩, hr, elo, ehi⟩ ↦ ⟨qwAK_append.mpr ⟨hw, hr⟩, ?_, ?_⟩
+      (((h.ext m1).and hs1).mono fun σ ⟨⟨hc, h3, _, _⟩, ⟨_, hlo, hhi⟩, _⟩ ↦
+        ⟨fun t ht k' hs ↦ by rw [e]; exact hc (t + 1) (by omega) k' hs, h3, hlo, hhi⟩)
+    refine h2.mono fun σ ⟨⟨⟨hw, _, _⟩, hc0⟩, hr, elo, ehi, hcs⟩ ↦
+      ⟨qwAK_append.mpr ⟨hw, hr⟩, ?_, ?_, fun t ht ↦ ?_⟩
     · simp only [e] at elo
       rw [elo, Finset.sum_range_succ', Nat.add_zero]; ring
     · simp only [e] at ehi
       rw [ehi, Finset.sum_range_succ', Nat.add_zero]; ring
+    · rcases t with _ | t
+      · simpa using hc0
+      · rw [List.getD_cons_succ, show i + (t + 1) = i + 1 + t by omega]
+        exact hcs t (by omega)
 
 /-! ## A position's store and pointer -/
 
@@ -579,62 +603,98 @@ theorem qwPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j base cut d :
         | trivial
         | refine ⟨?_, ?_⟩
 
-/-- What every position reads of the frame's first values: the arguments, the `wins` run's
-address and the words of the run where the memory holds them. -/
-def QwBase (rd : Reader) (Q : QwEnv) (σ : Val) : Prop :=
-  σ (.n (valf% «decode_query_windows» "queries")) = Q.queries ∧ σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs ∧
-    σ (.n (valf% «decode_query_windows» "s4#0")) = Q.run ∧ IsInK Q.run ∧
-    ∀ x < lit% qwCap, ∀ v, rd (Q.run.limb 0 * Parameters.addressOfIndex x) = some v →
-      v = σ (.n ((valf% «decode_query_windows» "wins[0]") + x))
+/-- What every position reads of the arguments. -/
+def QwBase (Q : QwEnv) (σ : Val) : Prop :=
+  σ (.n (valf% «decode_query_windows» "queries")) = Q.queries ∧ σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs
 
 omit hT hlow in
-theorem qwPtr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j n : ℕ} (hn : 1 ≤ n)
-    (hjn : j * n + n ≤ lit% qwCap) (hj : j < Q.np)
+theorem qw_limb_shift (run : E) (a x : ℕ) :
+    (run * gen ^ a).limb 0 * Parameters.addressOfIndex x = run.limb 0 * Parameters.addressOfIndex (a + x) := by
+  rw [gen_pow_eq_ofK, limb0_mul_ofK, mul_assoc, Parameters.addressOfIndex, Parameters.addressOfIndex,
+    ← pow_add, ← Parameters.addressOfIndex]
+
+omit hT hlow in
+/-- **Position `0`'s pointer**: the run's address taken, the tail's cells after it take the words `f`. -/
+theorem qwPtr0_complete {l : List E} {k : ℕ} (hl : l.length = k) {n : ℕ} (hn : n ≤ lit% qwCap)
+    {cells : List V} (hcl : cells.length = n) (hQc : Q.cells = cells ++ qwTail none 0 n k)
+    (hnp : 0 < Q.np) (hrunK : IsInK Q.run) (hptr : LoadHolds rd Q.queries (qWins + 0) Q.run)
+    {f : ℕ → E} (hf : ∀ x, n ≤ x → x < lit% qwCap → ∀ v,
+      rd (Q.run.limb 0 * Parameters.addressOfIndex x) = some v → v = f x)
+    (hpre : QwStab l fun σ ↦ σ (.n (valf% «decode_query_windows» "queries")) = Q.queries ∧
+      ∀ x < n, ∀ v, rd (Q.run.limb 0 * Parameters.addressOfIndex x) = some v →
+        v = σ (cells.getD x (.n 0))) :
+    QwExt l (k + 1 + (lit% qwCap - n)) fun σ ↦ qwAK rd Q σ (qwPtr 0 k (cells ++ qwTail none 0 n k)).1 ∧
+      ∀ x, n ≤ x → x < lit% qwCap → σ (.n (k + 1 + (x - n))) = f x := by
+  set m := Q.run :: (List.range (lit% qwCap - n)).map fun i ↦ f (n + i)
+  have hm : m.length = 1 + (lit% qwCap - n) := by simp [m]; omega
+  refine ⟨m, by simp [hl, hm]; omega, fun t ↦ ?_⟩
+  obtain ⟨h1, hc⟩ := hpre (m ++ t)
+  rw [← List.append_assoc] at h1 hc
+  have ek : Val.ofArgs (l ++ m ++ t) (.n k) = Q.run := by
+    rw [qwOaN hl hm le_rfl (by omega)]; simp [m]
+  have ex : ∀ x, n ≤ x → x < lit% qwCap → Val.ofArgs (l ++ m ++ t) (.n (k + 1 + (x - n))) = f x :=
+    fun x h1 h2 ↦ by
+      rw [qwOaN hl hm (by omega) (by omega), show k + 1 + (x - n) - k = (x - n) + 1 by omega]
+      simp only [m, List.getD_cons_succ]
+      rw [List.getD_eq_getElem _ _ (by simp; omega)]
+      simp only [List.getElem_map, List.getElem_range]
+      congr 1; omega
+  refine ⟨?_, ex⟩
+  simp only [qwPtr, qwAK_cons, qwAK_nil, Atom.Holds, QwEnv.Ok, and_true, ek, h1]
+  refine ⟨⟨⟨hrunK, fun x hx v hv ↦ ?_⟩, 0, by decide, by rw [hQc, List.head?_eq_getElem?], by simp⟩,
+    hptr, Or.inr (Or.inl ⟨trivial, 0, hnp, rfl⟩)⟩
+  have hxc : x < lit% qwCap := by
+    simp only [List.length_append, hcl, qwTail, List.length_map, List.length_range] at hx; omega
+  by_cases hxn : x < n
+  · rw [hc x hxn v hv, List.getElem_append_left (by omega), List.getD_eq_getElem _ _ (by omega)]
+  · rw [List.getElem_append_right (by omega)]
+    simp only [qwTail, List.getElem_map, List.getElem_range, hcl]
+    rw [hf x (by omega) hxc v hv, ex x (by omega) hxc]
+
+omit hT hlow in
+/-- **Position `j ≥ 1`'s pointer**: `addr` of the run's tail from its first window. -/
+theorem qwPtrS_complete {l : List E} {k : ℕ} (hl : l.length = k) {j n b : ℕ} (hj1 : 1 ≤ j)
+    (hn : 1 ≤ n) (hjn : j * n + n ≤ lit% qwCap) (hj : j < Q.np) {run : List V}
+    (hrun : run = (List.range (lit% qwCap - j * n)).map fun i ↦ V.n (b + j * n + i))
+    (hQc : Q.cells[j * n]? = some (.n (b + j * n)))
     (hptr : LoadHolds rd Q.queries (qWins + j) (Q.run * gen ^ (j * n)))
-    (hpre : QwStab l (QwBase rd Q)) :
-    QwExt l (qwPtr j n k).2.1 fun σ ↦ qwAK rd Q σ (qwPtr j n k).1 := by
-  unfold qwPtr
-  by_cases hj0 : j = 0
-  · subst hj0
-    simp only [↓reduceIte]
-    refine QwExt.nil hl (hpre.mono fun σ ⟨h1, _, h4, _⟩ ↦ ?_)
-    simp only [qwAK_cons, qwAK_nil, Atom.Holds, QwEnv.Ok, and_true]
-    rw [h1, h4]
-    simp only [Nat.zero_mul, pow_zero, mul_one, Nat.add_zero] at hptr
-    exact ⟨hptr, Or.inr (Or.inl ⟨rfl, 0, hj, rfl⟩)⟩
-  · simp only [hj0, ↓reduceIte]
-    obtain ⟨r, hr⟩ : ∃ r, lit% qwCap - j * n = r + 1 := ⟨lit% qwCap - j * n - 1, by omega⟩
-    refine ⟨[Q.run * gen ^ (j * n)], by simp [hl], fun t ↦ ?_⟩
-    obtain ⟨h1, _, _, hrun, hfr⟩ := hpre ([Q.run * gen ^ (j * n)] ++ t)
-    rw [← List.append_assoc] at h1 hfr
-    have e : Val.ofArgs (l ++ [Q.run * gen ^ (j * n)] ++ t) (.n k) = Q.run * gen ^ (j * n) := by
-      rw [qwOaN hl (m := [Q.run * gen ^ (j * n)]) (N := 1) rfl le_rfl (by omega)]; simp
-    rw [hr, List.range_succ_eq_map, List.map_cons]
-    simp only [qwAK_cons, qwAK_nil, Atom.Holds, QwEnv.Ok, and_true, e, h1]
-    refine ⟨⟨⟨isInK_mul hrun (gen_pow_isInK _), fun x hx v hv ↦ ?_⟩, ?_⟩, hptr,
-      Or.inr (Or.inl ⟨trivial, j, hj, rfl⟩)⟩
-    · have hx' : x < lit% qwCap - j * n := by simpa [hr] using hx
-      rw [gen_pow_eq_ofK, limb0_mul_ofK, mul_assoc, Parameters.addressOfIndex,
-        Parameters.addressOfIndex, ← pow_add, ← Parameters.addressOfIndex] at hv
-      rw [hfr (j * n + x) (by omega) v hv]
-      rcases x with _ | x
-      · simp
-      · simp [Nat.add_assoc]
-    · exact ⟨trivial, by omega, by omega,
-        by rw [show (valf% «decode_query_windows» "wins[0]") + j * n + 0 - (valf% «decode_query_windows» "wins[0]") = j * n by omega]⟩
+    (hpre : QwStab l fun σ ↦ σ (.n (valf% «decode_query_windows» "queries")) = Q.queries ∧ IsInK Q.run ∧
+      ∀ x, n ≤ x → x < lit% qwCap → ∀ v,
+        rd (Q.run.limb 0 * Parameters.addressOfIndex x) = some v → v = σ (.n (b + x))) :
+    QwExt l (k + 1) fun σ ↦ qwAK rd Q σ (qwPtr j k run).1 := by
+  subst hrun
+  obtain ⟨r, hr⟩ : ∃ r, lit% qwCap - j * n = r + 1 := ⟨lit% qwCap - j * n - 1, by omega⟩
+  refine ⟨[Q.run * gen ^ (j * n)], by simp [hl], fun t ↦ ?_⟩
+  obtain ⟨h1, hrunK, hfr⟩ := hpre ([Q.run * gen ^ (j * n)] ++ t)
+  rw [← List.append_assoc] at h1 hfr
+  have e : Val.ofArgs (l ++ [Q.run * gen ^ (j * n)] ++ t) (.n k) = Q.run * gen ^ (j * n) := by
+    rw [qwOaN hl (m := [Q.run * gen ^ (j * n)]) (N := 1) rfl le_rfl (by omega)]; simp
+  simp only [qwPtr, qwAK_cons, qwAK_nil, Atom.Holds, QwEnv.Ok, and_true, e, h1]
+  refine ⟨⟨⟨isInK_mul hrunK (gen_pow_isInK _), fun x hx v hv ↦ ?_⟩, j * n, by omega, ?_, rfl⟩, hptr,
+    Or.inr (Or.inl ⟨trivial, j, hj, rfl⟩)⟩
+  · have hx' : x < lit% qwCap - j * n := by simpa using hx
+    rw [qw_limb_shift] at hv
+    rw [hfr (j * n + x) (by
+      have : n ≤ j * n := Nat.le_mul_of_pos_left n hj1
+      omega) (by omega) v hv]
+    simp [Nat.add_assoc]
+  · rw [hQc, hr, List.range_succ_eq_map]
+    simp
 
 /-! ## A position -/
 
-theorem qwPos_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ} (hs : QwShape d cd)
-    {j : ℕ} (hj : j < 128 / d) {recon : Option V} {R : E} (hrec : recon = none → j = 0) {P : ℕ}
-    (hP : P < 2 ^ d) (hPW : P = qwPosOf d Q.word j) (hnp : Q.np = 128 / d)
+theorem qwPosPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ} (hs : QwShape d cd)
+    {w0 : Option ℕ} {j : ℕ} (hj : j < 128 / d) {recon : Option V} {R : E} (hrec : recon = none → j = 0)
+    {P : ℕ} (hP : P < 2 ^ d) (hPW : P = qwPosOf d Q.word j) (hnp : Q.np = 128 / d)
     (hpos : LoadHolds rd Q.queries j (eOfNat P))
-    (hptr : LoadHolds rd Q.queries (qWins + j) (Q.run * gen ^ (j * qwN d cd)))
-    (hpre : QwStab l fun σ ↦ (∀ i < qwN d cd, σ (.n ((valf% «decode_query_windows» "wins[0]") + j * qwN d cd + i)) = gen ^ qwVal d cd P i) ∧
-      QwBase rd Q σ ∧ qwOpt σ recon = R) :
-    QwExt l (qwPos d cd j k recon).2.1 fun σ ↦ qwAK rd Q σ (qwPos d cd j k recon).1 ∧
-      qwOpt σ (qwPos d cd j k recon).2.2 = R + eOfNat128 (2 ^ (j * d) * P) ∧
-      (qwPos d cd j k recon).2.2.isSome = true := by
+    (hpre : QwStab l fun σ ↦ (∀ i < qwN d cd, ∀ k', w0.isSome = true →
+        σ (qwCell w0 (j * qwN d cd) i k') = gen ^ qwVal d cd P i) ∧
+      QwBase Q σ ∧ qwOpt σ recon = R) :
+    QwExt l (qwPosPr d cd w0 j k recon).2.1 fun σ ↦ qwAK rd Q σ (qwPosPr d cd w0 j k recon).1 ∧
+      qwOpt σ (qwPosPr d cd w0 j k recon).2.2 = R + eOfNat128 (2 ^ (j * d) * P) ∧
+      (qwPosPr d cd w0 j k recon).2.2.isSome = true ∧
+      ∀ i < qwN d cd, σ ((qwCells d cd (j * d) (64 - j * d % 64) (j * qwN d cd) w0 0 (qwN d cd) k none
+        none).getD i (.n 0)) = gen ^ qwVal d cd P i := by
   have hd14 := hs.1
   have hd26 := hs.2.1
   have hwin := hs.2.2.2.2.2.1
@@ -643,46 +703,40 @@ theorem qwPos_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ} (
     have := Nat.div_mul_le_self 128 d
     have : (j + 1) * d ≤ 128 / d * d := Nat.mul_le_mul_right _ hj
     nlinarith
-  have hjn : j * qwN d cd + qwN d cd ≤ lit% qwCap := by
-    have := hs.2.2.1
-    have : (j + 1) * qwN d cd ≤ 128 / d * qwN d cd := Nat.mul_le_mul_right _ hj
-    nlinarith
-  simp only [qwPos]
+  simp only [qwPosPr]
   set cut := 64 - j * d % 64 with hcut
   have hcut64 : cut ≤ 64 := by omega
   have hns : ∀ t < qwN d cd, qwVal d cd P t < 2 ^ (qwWin d cd t).2 := fun t _ ↦ qwVal_lt _ _ _ _
   obtain ⟨sl, sh⟩ := qwSums hs hcut64 hns (qwN d cd) le_rfl
   rw [qw_pos_tS hs hP] at sl sh
   have hlos := (qwWindows_isSome (d := d) (cd := cd) (base := j * d) (cut := cut)
-    (at0 := j * qwN d cd) 0 (qwN d cd) k none none).1 (Or.inr ⟨0, hN1, by
+    (at0 := j * qwN d cd) (w0 := w0) 0 (qwN d cd) k none none).1 (Or.inr ⟨0, hN1, by
       rw [Nat.zero_add, ← qwOff_lt (by omega), hs.2.2.2.1]; omega⟩)
   have hhis : cut < d → _ := fun hc ↦ (qwWindows_isSome (d := d) (cd := cd) (base := j * d)
-    (cut := cut) (at0 := j * qwN d cd) 0 (qwN d cd) k none none).2 (Or.inr ⟨qwN d cd - 1,
+    (cut := cut) (at0 := j * qwN d cd) (w0 := w0) 0 (qwN d cd) k none none).2 (Or.inr ⟨qwN d cd - 1,
       by omega, by
         obtain ⟨-, -, he, -⟩ := hwin (qwN d cd - 1) (by omega)
         rw [Nat.zero_add, ← qwOff_lt (by omega), he, Nat.sub_add_cancel hN1, qwOff_top]
         exact hc⟩)
   have hW := qwWindows_complete hT hlow (ns := qwVal d cd P) (base := j * d) (cut := cut)
-    (at0 := j * qwN d cd) 0 (qwN d cd) hl (lo := none) (hi := none) (LO := 0) (HI := 0)
+    (at0 := j * qwN d cd) (w0 := w0) 0 (qwN d cd) hl (lo := none) (hi := none) (LO := 0) (HI := 0)
     (fun t ht ↦ by
       rw [Nat.zero_add]; exact ⟨(hwin t ht).2.1, hns t ht, by rw [hPW]; exact qwVal_posOf hs Q.word ht⟩)
-    (hpre.mono fun σ ⟨hc, hb, _⟩ ↦ ⟨fun t ht ↦ by rw [Nat.zero_add]; exact hc t ht, hb.2.1,
-      rfl, rfl⟩)
-  have h := (hW.bind fun m1 hm1 hs1 ↦
+    (hpre.mono fun σ ⟨hc, hb, _⟩ ↦ ⟨fun t ht k' hs ↦ by rw [Nat.zero_add]; exact hc t ht k' hs,
+      hb.2, rfl, rfl⟩)
+  have h := hW.bind fun m1 hm1 hs1 ↦
     (qwPr_complete hm1 (j := j) (base := j * d) (cut := cut) (d := d) (recon := recon) (P := P)
       (R := R)
-      (lo := ((qwWindows d cd (j * d) cut (j * qwN d cd) 0 (qwN d cd) k none none).2.2.1.getD (.n (valf% «decode_query_windows» "squeezed_word"))))
-      (hi := ((qwWindows d cd (j * d) cut (j * qwN d cd) 0 (qwN d cd) k none none).2.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))))
+      (lo := ((qwWindows d cd (j * d) cut (j * qwN d cd) w0 0 (qwN d cd) k none none).2.2.1.getD (.n (valf% «decode_query_windows» "squeezed_word"))))
+      (hi := ((qwWindows d cd (j * d) cut (j * qwN d cd) w0 0 (qwN d cd) k none none).2.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))))
       (fun h0 ↦ by rw [hrec h0, Nat.zero_mul]) hP (by omega) hd26 hbase rfl (by omega) hpos
-      (((hpre.ext m1).and hs1).mono fun σ ⟨⟨_, hb, hR⟩, _, elo, ehi⟩ ↦
-        ⟨?_, fun hc ↦ ?_, hb.1, hR⟩)).bind
-      fun m2 hm2 hs2 ↦ qwPtr_complete hm2 hN1 hjn (by omega) hptr
-        ((((hpre.ext m1).ext m2)).mono fun σ h ↦ h.2.1))
-  · refine h.mono fun σ ⟨⟨hw, _, _⟩, ⟨hp, hpv⟩, hq⟩ ↦ ⟨?_, hpv, ?_⟩
-    · exact qwAK_append.mpr ⟨qwAK_append.mpr ⟨hw, hp⟩, hq⟩
-    · unfold qwPr; split
-      · rfl
-      · split <;> rfl
+      (((hpre.ext m1).and hs1).mono fun σ ⟨⟨_, hb, hR⟩, _, elo, ehi, _⟩ ↦
+        ⟨?_, fun hc ↦ ?_, hb.1, hR⟩))
+  · refine h.mono fun σ ⟨⟨hw, _, _, hcs⟩, hp, hpv⟩ ↦ ⟨qwAK_append.mpr ⟨hw, hp⟩, hpv, ?_,
+      fun i hi ↦ by have := hcs i hi; rwa [Nat.zero_add] at this⟩
+    unfold qwPr; split
+    · rfl
+    · split <;> rfl
   · rw [qwOpt_getD (σ := σ) hlos, elo]
     simp only [zero_add] at sl ⊢
     rw [sl]
@@ -690,41 +744,101 @@ theorem qwPos_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ} (
     simp only [zero_add] at sh ⊢
     rw [sh]
 
-/-! ## The positions -/
+omit hT hlow in
+theorem qwPos_eq_split (d cd : ℕ) (w0 : Option ℕ) (j k : ℕ) (recon : Option V) :
+    qwPos d cd w0 j k recon = ((qwPosPr d cd w0 j k recon).1 ++
+      (qwPtr j (qwPosPr d cd w0 j k recon).2.1
+        (qwPosRun d cd w0 j k (qwPosPr d cd w0 j k recon).2.1)).1,
+      (qwPosPr d cd w0 j k recon).2.1 + 1 + qwFresh w0 (qwN d cd),
+      (qwPosPr d cd w0 j k recon).2.2) := rfl
 
-theorem qwPositions_complete {d cd : ℕ} (hs : QwShape d cd) {Ps : ℕ → ℕ}
+omit hT hlow in
+theorem qwCells_some (d cd base cut at0 b : ℕ) : ∀ i m k lo hi,
+    qwCells d cd base cut at0 (some b) i m k lo hi = (List.range m).map fun t ↦ V.n (b + at0 + (i + t))
+  | _, 0, _, _, _ => rfl
+  | i, m + 1, k, lo, hi => by
+    rw [qwCells, qwCells_some d cd base cut at0 b (i + 1) m, List.range_succ_eq_map]
+    simp only [qwCell, List.map_cons, List.map_map, Nat.add_zero]
+    congr 1
+    exact List.map_congr_left fun t _ ↦ by
+      simp only [Function.comp_apply]
+      congr 1; omega
+
+omit hT hlow in
+/-- Position `j ≥ 1`'s run: the run's cells from `j·qwN`, past the base. -/
+theorem qwPosRun_some (d cd b j k kp : ℕ) (h : j * qwN d cd + qwN d cd ≤ lit% qwCap) :
+    qwPosRun d cd (some b) j k kp =
+      (List.range (lit% qwCap - j * qwN d cd)).map fun i ↦ V.n (b + j * qwN d cd + i) := by
+  apply List.ext_getElem
+  · simp only [qwPosRun, List.length_append, length_qwCells, qwTail, List.length_map, List.length_range]
+    rw [Nat.add_mul, Nat.one_mul]; omega
+  · intro i h1 h2
+    simp only [qwPosRun, qwCells_some, qwTail] at h1 ⊢
+    rw [List.getElem_append]
+    split_ifs with hi
+    · simp
+    · simp only [List.length_map, List.length_range] at hi
+      simp only [List.getElem_map, List.getElem_range, List.length_map, List.length_range]
+      congr 1; rw [Nat.add_mul, Nat.one_mul]; omega
+
+theorem qwPosS_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ} (hs : QwShape d cd)
+    {b j : ℕ} (hj1 : 1 ≤ j) (hj : j < 128 / d) {recon : Option V} {R : E} (hrec : recon.isSome = true)
+    {P : ℕ} (hP : P < 2 ^ d) (hPW : P = qwPosOf d Q.word j) (hnp : Q.np = 128 / d)
+    (hpos : LoadHolds rd Q.queries j (eOfNat P))
+    (hptr : LoadHolds rd Q.queries (qWins + j) (Q.run * gen ^ (j * qwN d cd)))
+    (hQc : Q.cells[j * qwN d cd]? = some (.n (b + j * qwN d cd)))
+    (hpre : QwStab l fun σ ↦ (∀ i < qwN d cd, σ (.n (b + j * qwN d cd + i)) = gen ^ qwVal d cd P i) ∧
+      QwBase Q σ ∧ IsInK Q.run ∧ (∀ x, qwN d cd ≤ x → x < lit% qwCap → ∀ v,
+        rd (Q.run.limb 0 * Parameters.addressOfIndex x) = some v → v = σ (.n (b + x))) ∧
+      qwOpt σ recon = R) :
+    QwExt l (qwPos d cd (some b) j k recon).2.1 fun σ ↦ qwAK rd Q σ (qwPos d cd (some b) j k recon).1 ∧
+      qwOpt σ (qwPos d cd (some b) j k recon).2.2 = R + eOfNat128 (2 ^ (j * d) * P) ∧
+      (qwPos d cd (some b) j k recon).2.2.isSome = true := by
+  have hjn : j * qwN d cd + qwN d cd ≤ lit% qwCap := by
+    have := hs.2.2.1
+    have : (j + 1) * qwN d cd ≤ 128 / d * qwN d cd := Nat.mul_le_mul_right _ hj
+    nlinarith
+  rw [qwPos_eq_split]
+  have h := (qwPosPr_complete hT hlow hl hs (w0 := some b) hj (fun h0 ↦ by rw [h0] at hrec; simp at hrec)
+    hP hPW hnp hpos (hpre.mono fun σ ⟨hc, hb, _, _, hR⟩ ↦ ⟨fun i hi _ _ ↦ hc i hi, hb, hR⟩)).bind
+    fun m1 hm1 hs1 ↦ qwPtrS_complete hm1 hj1 (by unfold qwN; omega) hjn (by omega)
+      (qwPosRun_some d cd b j k (qwPosPr d cd (some b) j k recon).2.1 hjn) hQc hptr
+      ((hpre.ext m1).mono fun σ ⟨_, hb, hK, hf, _⟩ ↦ ⟨hb.1, hK, hf⟩)
+  simp only [qwFresh, Nat.add_zero]
+  exact h.mono fun σ ⟨⟨hp, hpv, hsome, _⟩, hq⟩ ↦ ⟨qwAK_append.mpr ⟨hp, hq⟩, hpv, hsome⟩
+
+/-! ## The positions past the first -/
+
+theorem qwPositions_complete {d cd : ℕ} (hs : QwShape d cd) {b : ℕ} {Ps : ℕ → ℕ}
     (hPs : ∀ j < 128 / d, Ps j < 2 ^ d) (hnp : Q.np = 128 / d)
     (hPsW : ∀ j < 128 / d, Ps j = qwPosOf d Q.word j)
     (hrd : ∀ j < 128 / d, LoadHolds rd Q.queries j (eOfNat (Ps j)) ∧
-      LoadHolds rd Q.queries (qWins + j) (Q.run * gen ^ (j * qwN d cd))) :
+      LoadHolds rd Q.queries (qWins + j) (Q.run * gen ^ (j * qwN d cd)))
+    (hQc : ∀ j < 128 / d, 1 ≤ j → Q.cells[j * qwN d cd]? = some (.n (b + j * qwN d cd))) :
     ∀ (j m : ℕ) {l : List E} {k : ℕ}, l.length = k → ∀ {recon : Option V} {R : E},
-    j + m ≤ 128 / d → (recon = none → j = 0) →
-    QwStab l (fun σ ↦ (∀ j' < 128 / d, ∀ i < qwN d cd,
-        σ (.n ((valf% «decode_query_windows» "wins[0]") + j' * qwN d cd + i)) = gen ^ qwVal d cd (Ps j') i) ∧
-      QwBase rd Q σ ∧ qwOpt σ recon = R) →
-    QwExt l (qwPositions d cd j m k recon).2.1 fun σ ↦ qwAK rd Q σ (qwPositions d cd j m k recon).1 ∧
-      qwOpt σ (qwPositions d cd j m k recon).2.2 =
+    1 ≤ j → j + m ≤ 128 / d → recon.isSome = true →
+    QwStab l (fun σ ↦ (∀ j' < 128 / d, 1 ≤ j' → ∀ i < qwN d cd,
+        σ (.n (b + j' * qwN d cd + i)) = gen ^ qwVal d cd (Ps j') i) ∧
+      QwBase Q σ ∧ IsInK Q.run ∧ (∀ x, qwN d cd ≤ x → x < lit% qwCap → ∀ v,
+        rd (Q.run.limb 0 * Parameters.addressOfIndex x) = some v → v = σ (.n (b + x))) ∧
+      qwOpt σ recon = R) →
+    QwExt l (qwPositions d cd (some b) j m k recon).2.1 fun σ ↦
+      qwAK rd Q σ (qwPositions d cd (some b) j m k recon).1 ∧
+      qwOpt σ (qwPositions d cd (some b) j m k recon).2.2 =
         R + ∑ t ∈ Finset.range m, eOfNat128 (2 ^ ((j + t) * d) * Ps (j + t)) ∧
-      (recon.isSome = true ∨ 1 ≤ m → (qwPositions d cd j m k recon).2.2.isSome = true)
-  | _, 0, l, k, hl, recon, R, _, _, h => QwExt.nil (by simp [qwPositions, hl]) (h.mono fun σ h ↦ by
-      refine ⟨by simp [qwPositions, qwAK_nil], by simp [qwPositions, h.2.2], fun h' ↦ ?_⟩
-      rcases h' with h' | h'
-      · exact h'
-      · omega)
-  | j, m + 1, l, k, hl, recon, R, hjm, hrec, h => by
+      (qwPositions d cd (some b) j m k recon).2.2.isSome = true
+  | _, 0, l, k, hl, recon, R, _, _, hrec, h => QwExt.nil (by simp [qwPositions, hl]) (h.mono fun σ h ↦
+      ⟨by simp [qwPositions, qwAK_nil], by simp [qwPositions, h.2.2.2.2], by simpa [qwPositions] using hrec⟩)
+  | j, m + 1, l, k, hl, recon, R, hj1, hjm, hrec, h => by
     simp only [qwPositions]
-    have h1 := qwPos_complete hT hlow hl hs (j := j) (by omega) hrec (hPs j (by omega)) (hPsW j (by omega)) hnp
-      (hrd j (by omega)).1 (hrd j (by omega)).2
-      (h.mono fun σ ⟨hc, hb, hR⟩ ↦ ⟨hc j (by omega), hb, hR⟩)
+    have h1 := qwPosS_complete hT hlow hl hs (b := b) hj1 (j := j) (by omega) hrec (hPs j (by omega))
+      (hPsW j (by omega)) hnp (hrd j (by omega)).1 (hrd j (by omega)).2 (hQc j (by omega) hj1)
+      (h.mono fun σ ⟨hc, hb, hK, hf, hR⟩ ↦ ⟨hc j (by omega) hj1, hb, hK, hf, hR⟩)
     have e : ∀ t, j + 1 + t = j + (t + 1) := fun t ↦ by omega
-    have h2 := h1.bind fun m1 hm1 hs1 ↦ qwPositions_complete hs hPs hnp hPsW hrd (j + 1) m hm1
-      (by omega) (fun h0 ↦ by
-        have := (hs1 []).2.2
-        rw [h0] at this
-        exact absurd this (by decide))
-      (((h.ext m1).and hs1).mono fun σ ⟨⟨hc, hb, _⟩, _, hv, _⟩ ↦ ⟨hc, hb, hv⟩)
-    refine h2.mono fun σ ⟨⟨hp, _, hsome⟩, hr, ev, esome⟩ ↦ ⟨qwAK_append.mpr ⟨hp, hr⟩, ?_,
-      fun _ ↦ esome (Or.inl hsome)⟩
+    have h2 := h1.bind fun m1 hm1 hs1 ↦ qwPositions_complete hs hPs hnp hPsW hrd hQc (j + 1) m hm1
+      (by omega) (by omega) (hs1 []).2.2
+      (((h.ext m1).and hs1).mono fun σ ⟨⟨hc, hb, hK, hf, _⟩, _, hv, _⟩ ↦ ⟨hc, hb, hK, hf, hv⟩)
+    refine h2.mono fun σ ⟨⟨hp, _, _⟩, hr, ev, esome⟩ ↦ ⟨qwAK_append.mpr ⟨hp, hr⟩, ?_, esome⟩
     simp only [e] at ev
     rw [ev, Finset.sum_range_succ', Nat.add_zero]; ring
 
@@ -776,18 +890,83 @@ end reads
 
 /-! ## The body -/
 
-/-- The honest frame's first words: the arguments, the `wins` run's address, the run (the honest
-windows `qwRunW`, then whatever the memory holds there). -/
-noncomputable def qwFrame0 (rd : Reader) (d cd : ℕ) (w queries tabs run : E) : List E :=
-  [w, queries, tabs, run] ++ (List.range lit% qwCap).map fun x ↦
-    if x < 128 / d * qwN d cd then qwRunW d cd w x
-    else (rd (run.limb 0 * Parameters.addressOfIndex x)).getD 0
+/-! ## Values only grow -/
 
-theorem qwRun_eq : qwRun = .n (valf% «decode_query_windows» "wins[0]") ::
-    (List.range (lit% qwCap - 1)).map (fun i ↦ V.n ((valf% «decode_query_windows» "wins[0]") + (i + 1))) := rfl
+theorem qwScale_k (x : V) (c k : ℕ) : k ≤ (qwScale x c k).2.1 := by
+  unfold qwScale; split <;> simp
 
-theorem qwRun_getElem {x : ℕ} (hx : x < qwRun.length) : qwRun[x] = .n ((valf% «decode_query_windows» "wins[0]") + x) := by
-  simp [qwRun]
+theorem qwAcc_k (acc : Option V) (t : V) (k : ℕ) : k ≤ (qwAcc acc t k).2.1 := by
+  cases acc <;> simp [qwAcc]
+
+theorem qwWindow_k (d cd base cut at0 : ℕ) (w0 : Option ℕ) (i k : ℕ) (lo hi : Option V) :
+    qwNext w0 k ≤ (qwWindow d cd base cut at0 w0 i k lo hi).2.1 := by
+  unfold qwWindow
+  simp only
+  split_ifs
+  · exact le_trans (le_trans (by simp [qwRead]) (qwScale_k _ _ _)) (qwAcc_k _ _ _)
+  · exact le_trans (le_trans (le_trans (by simp only [qwSplit]; omega) (qwScale_k _ _ _)) (qwAcc_k _ _ _))
+      (qwAcc_k _ _ _)
+  · exact le_trans (le_trans (by simp [qwRead]) (qwScale_k _ _ _)) (qwAcc_k _ _ _)
+
+theorem qwWindows_k_none (d cd base cut at0 : ℕ) : ∀ i m k lo hi,
+    k + m ≤ (qwWindows d cd base cut at0 none i m k lo hi).2.1
+  | _, 0, _, _, _ => by simp [qwWindows]
+  | i, m + 1, k, lo, hi => by
+    simp only [qwWindows]
+    have h1 := qwWindow_k d cd base cut at0 none i k lo hi
+    have h2 := qwWindows_k_none d cd base cut at0 (i + 1) m (qwWindow d cd base cut at0 none i k lo hi).2.1
+      (qwWindow d cd base cut at0 none i k lo hi).2.2.1 (qwWindow d cd base cut at0 none i k lo hi).2.2.2
+    simp only [qwNext] at h1
+    omega
+
+theorem qwPr_k (j base cut d k : ℕ) (lo hi : V) (recon : Option V) :
+    k ≤ (qwPr j base cut d k lo hi recon).2.1 := by
+  unfold qwPr; split
+  · simp
+  · split <;> simp
+
+/-- Position `0`'s pointer is past its windows' cells. -/
+theorem qwN_le_kp0 (d cd : ℕ) : qwN d cd ≤ (qwPosPr d cd none 0 lit% qwK0 none).2.1 := by
+  simp only [qwPosPr]
+  exact le_trans (le_trans (by omega) (qwWindows_k_none ..)) (qwPr_k ..)
+
+/-- Position `0`'s pointer value: past its windows, store and reconstruction term. -/
+def qwKp0 (d cd : ℕ) : ℕ := (qwPosPr d cd none 0 lit% qwK0 none).2.1
+
+/-- **The `wins` run**, as position `0`'s pointer takes its address: position `0`'s window cells, then
+the values after the pointer. -/
+def qwRun0 (d cd : ℕ) : List V := qwPosRun d cd none 0 lit% qwK0 (qwKp0 d cd)
+
+theorem length_qwRun0 {d cd : ℕ} (hs : QwShape d cd) : (qwRun0 d cd).length = lit% qwCap := by
+  have hN : qwN d cd ≤ lit% qwCap := by
+    have := hs.2.2.1
+    have : 1 ≤ 128 / d := (Nat.le_div_iff_mul_le (by have := hs.1; omega)).mpr (by have := hs.2.1; omega)
+    nlinarith
+  simp only [qwRun0, qwPosRun, List.length_append, length_qwCells, qwTail, List.length_map,
+    List.length_range]
+  omega
+
+theorem qwRun0_zero (d cd : ℕ) :
+    (qwRun0 d cd)[0]? = some (.n (valf% «decode_query_windows» "wins[0]")) := by
+  obtain ⟨n, hn⟩ : ∃ n, qwN d cd = n + 1 := ⟨qwN d cd - 1, by unfold qwN; omega⟩
+  simp only [qwRun0, qwPosRun, hn, qwCells, List.cons_append, List.getElem?_cons_zero, qwCell]
+
+theorem qwRun0_cons {d cd : ℕ} (hs : QwShape d cd) :
+    ∃ rs, qwRun0 d cd = .n (valf% «decode_query_windows» "wins[0]") :: rs ∧ rs.length + 1 = lit% qwCap := by
+  have h0 := qwRun0_zero d cd
+  have hl := length_qwRun0 hs
+  cases h : qwRun0 d cd with
+  | nil => rw [h] at hl; simp at hl
+  | cons r rs =>
+    rw [h] at h0 hl
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at h0
+    exact ⟨rs, by rw [h0], by simpa using hl⟩
+
+/-- Position `0`'s `frameAddr`, of the run, is a statement of the body. -/
+theorem qwRun0_mem (d cd : ℕ) :
+    Stmt.atom (.frameAddr (.n (qwKp0 d cd)) (qwRun0 d cd)) ∈ (qwPos d cd none 0 lit% qwK0 none).1 := by
+  rw [qwPos_eq_split]
+  exact List.mem_append_right _ (List.mem_cons.mpr (Or.inl rfl))
 
 /-- **`decode_query_windows` is complete, at a shape of its template**: on a reader defined below
 `2^8`, holding the window table at `tabs`, the honest windows in the run at `run` where it holds a
@@ -801,68 +980,91 @@ theorem qw_holds {d cd : ℕ} (hs : QwShape d cd) {rd : Reader} {w queries tabs 
       LoadHolds rd queries (qWins + j) (run * gen ^ (j * qwN d cd))) :
     ∃ σ : Val, [V.n (valf% «decode_query_windows» "squeezed_word"), .n (valf% «decode_query_windows» "queries"),
         .n (valf% «decode_query_windows» "tabs")].map σ = [w, queries, tabs] ∧
-      qwAK rd ⟨queries, tabs, run, 128 / d, w⟩ σ (qwBody d cd) ∧
+      qwAK rd ⟨queries, tabs, run, 128 / d, w, qwRun0 d cd⟩ σ (qwBody d cd) ∧
       ∀ C : CallRel, Stmt.HoldsList C rd σ (qwBody d cd) False (fun rs ↦ rs = []) := by
-  set Q : QwEnv := ⟨queries, tabs, run, 128 / d, w⟩ with hQ
+  set Q : QwEnv := ⟨queries, tabs, run, 128 / d, w, qwRun0 d cd⟩ with hQ
   have hT' : WinTabs rd Q.tabs := hT
   have hd14 := hs.1
   have hper : 128 / d * d ≤ 128 := Nat.div_mul_le_self 128 d
   have hper1 : 1 ≤ 128 / d := (Nat.le_div_iff_mul_le (by omega)).mpr (by have := hs.2.1; omega)
   have hM : 128 / d * qwN d cd ≤ lit% qwCap := hs.2.2.1
-  set l0 := qwFrame0 rd d cd w queries tabs run with hl0d
-  have hl0 : l0.length = lit% qwK0 := by simp [l0, qwFrame0]
-  have hl5 : [w, queries, tabs, run].length = (valf% «decode_query_windows» "wins[0]") := rfl
-  have hrl : ((List.range lit% qwCap).map fun x ↦
-      if x < 128 / d * qwN d cd then qwRunW d cd w x
-      else (rd (run.limb 0 * Parameters.addressOfIndex x)).getD 0).length = lit% qwCap := by simp
-  -- the run's words
-  have g : ∀ t x, x < lit% qwCap → Val.ofArgs (l0 ++ t) (.n ((valf% «decode_query_windows» "wins[0]") + x)) =
-      if x < 128 / d * qwN d cd then qwRunW d cd w x
-      else (rd (run.limb 0 * Parameters.addressOfIndex x)).getD 0 := fun t x hx ↦ by
-    rw [hl0d, qwFrame0, qwOaN hl5 hrl (by omega) (by omega), Nat.add_sub_cancel_left,
-      List.getD_eq_getElem _ _ (by simpa using hx)]
-    simp
-  have hfr : QwStab l0 fun σ ↦ ∀ x < lit% qwCap, ∀ v,
-      rd (run.limb 0 * Parameters.addressOfIndex x) = some v →
-      v = σ (.n ((valf% «decode_query_windows» "wins[0]") + x)) := fun t x hx v hv ↦ by
-    rw [g t x hx]
+  set N := 128 / d
+  have hN1 : 1 ≤ qwN d cd := by unfold qwN; omega
+  have hnN : qwN d cd ≤ N * qwN d cd := Nat.le_mul_of_pos_left _ (by omega)
+  set l0 : List E := [w, queries, tabs]
+  have hl0 : l0.length = lit% qwK0 := rfl
+  have hbase : QwStab l0 (QwBase Q) := fun t ↦ ⟨rfl, rfl⟩
+  have hw0 : QwStab l0 fun σ ↦ σ (.n (valf% «decode_query_windows» "squeezed_word")) = w := fun _ ↦ rfl
+  -- the tail's words: the honest windows, then what the memory holds
+  set f : ℕ → E := fun x ↦ if x < N * qwN d cd then qwRunW d cd w x
+    else (rd (run.limb 0 * Parameters.addressOfIndex x)).getD 0
+  have hf : ∀ x, qwN d cd ≤ x → x < lit% qwCap → ∀ v,
+      rd (run.limb 0 * Parameters.addressOfIndex x) = some v → v = f x := fun x _ _ v hv ↦ by
+    simp only [f]
     split_ifs with h
     · exact hrun.2 x h v hv
     · rw [hv]; rfl
-  have hbase : QwStab l0 (QwBase rd Q) := fun t ↦
-    ⟨rfl, rfl, rfl, hrun.1, hfr t⟩
-  have hcells : QwStab l0 fun σ ↦ ∀ j' < 128 / d, ∀ i < qwN d cd,
-      σ (.n ((valf% «decode_query_windows» "wins[0]") + j' * qwN d cd + i)) = gen ^ qwVal d cd (qwPosOf d w j') i := fun t j' hj' i hi ↦ by
-    have hx : j' * qwN d cd + i < 128 / d * qwN d cd := by
-      have : (j' + 1) * qwN d cd ≤ 128 / d * qwN d cd := Nat.mul_le_mul_right _ hj'
-      nlinarith
-    rw [Nat.add_assoc, g t _ (by omega), ite_pos' hx, qwRunW_at w hi]
-  have hw0 : QwStab l0 fun σ ↦ σ (.n (valf% «decode_query_windows» "squeezed_word")) = w := fun _ ↦ rfl
-  have hFA : QwStab l0 fun σ ↦ qwAK rd Q σ [.atom (.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun)] := fun t ↦ by
-    obtain ⟨_, _, h4, hrK, hf⟩ := hbase t
-    rw [qwAK_cons, qwAK_nil, and_true]
-    refine ⟨⟨by rw [h4]; exact hrK, fun x hx v hv ↦ ?_⟩, ?_⟩
-    · rw [qwRun_getElem hx]
-      rw [h4] at hv
-      exact hf x (by simpa [qwRun] using hx) v hv
-    · rw [qwRun_eq]
-      exact ⟨rfl, le_rfl, by decide, by rw [h4]; simp⟩
-  -- the positions, the rest
-  have hpos := qwPositions_complete (Q := Q) hT' hlow hs (Ps := qwPosOf d w)
-    (fun j _ ↦ qwPosOf_lt d w j) rfl (fun _ _ ↦ rfl) hrd 0 (128 / d) hl0 (recon := none) (R := 0) (by omega)
-    (fun _ ↦ rfl) ((hcells.and hbase).mono fun σ h ↦ ⟨h.1, h.2, rfl⟩)
-  have hall := (hpos.bind fun m1 hm1 hs1 ↦
-    qwRest_complete (Q := Q) hT' hlow hs (rs := qwRestOf d w) (fun r _ ↦ qwRestOf_lt d w r) (fun _ _ ↦ rfl) 0
-      (qwRestN d) hm1 (recon := (qwPositions d cd 0 (128 / d) lit% qwK0 none).2.2) (by omega)
-      (((hbase.ext m1).and hs1).mono fun σ h ↦ ⟨h.1.2.1, h.2.2.1⟩)).and_stab
-    ((hFA.and hw0).and hbase)
+  -- position 0
+  have h0 := (qwPosPr_complete (Q := Q) hT' hlow hl0 hs (w0 := none) (j := 0) (by omega) (recon := none)
+    (R := 0) (fun _ ↦ rfl) (qwPosOf_lt d w 0) rfl rfl (hrd 0 (by omega)).1
+    ((hbase.and hw0).mono fun σ h ↦ ⟨fun _ _ _ h ↦ by simp at h, h.1, rfl⟩)).bind fun m1 hm1 hs1 ↦
+    qwPtr0_complete (Q := Q) hm1 (n := qwN d cd) (by omega)
+      (cells := qwCells d cd (0 * d) (64 - 0 * d % 64) (0 * qwN d cd) none 0 (qwN d cd) (lit% qwK0) none
+        none) (length_qwCells ..) rfl
+      (by show 0 < N; omega) hrun.1 (by simpa using (hrd 0 (by omega)).2) hf
+      (((hbase.ext m1).and hs1).mono fun σ ⟨hb, _, _, _, hcs⟩ ↦ ⟨hb.1, fun x hx v hv ↦ by
+        have e3 : qwRunW d cd w x = gen ^ qwVal d cd (qwPosOf d w 0) x := by
+          simpa using qwRunW_at w (j := 0) hx
+        rw [hrun.2 x (by omega) v hv, e3]
+        exact (hcs x hx).symm⟩)
+  -- the base of the run's cells past position 0's
+  set k1 := (qwPos d cd none 0 lit% qwK0 none).2.1
+  set b := qwBase k1
+  have hk1 : k1 = (qwPosPr d cd none 0 lit% qwK0 none).2.1 + 1 + (lit% qwCap - qwN d cd) := rfl
+  have hbx : ∀ x, qwN d cd ≤ x → x < lit% qwCap →
+      b + x = (qwPosPr d cd none 0 lit% qwK0 none).2.1 + 1 + (x - qwN d cd) := fun x h1 h2 ↦ by
+    have := qwN_le_kp0 d cd
+    show qwBase k1 + x = _
+    rw [qwBase, hk1]; omega
+  have hQc : ∀ j < N, 1 ≤ j → Q.cells[j * qwN d cd]? = some (.n (b + j * qwN d cd)) := fun j hj hj1 ↦ by
+    have hjn : qwN d cd ≤ j * qwN d cd := Nat.le_mul_of_pos_left _ hj1
+    have hjN : j * qwN d cd + qwN d cd ≤ lit% qwCap := by
+      have : (j + 1) * qwN d cd ≤ N * qwN d cd := Nat.mul_le_mul_right _ hj
+      rw [Nat.add_mul, Nat.one_mul] at this; omega
+    show (qwRun0 d cd)[j * qwN d cd]? = _
+    simp only [qwRun0, qwPosRun, qwKp0]
+    rw [List.getElem?_append_right (by rw [length_qwCells]; omega), length_qwCells]
+    rw [hbx (j * qwN d cd) hjn (by omega)]
+    simp only [qwTail, List.getElem?_map,
+      List.getElem?_range (show j * qwN d cd - qwN d cd < lit% qwCap - qwN d cd by omega), Option.map_some]
+  -- the positions past the first, the rest
+  have hall := (h0.bind fun m2 hm2 hs2 ↦
+    (qwPositions_complete (Q := Q) hT' hlow hs (b := b) (Ps := qwPosOf d w)
+      (fun j _ ↦ qwPosOf_lt d w j) rfl (fun _ _ ↦ rfl) hrd hQc 1 (N - 1) hm2
+      (recon := (qwPos d cd none 0 lit% qwK0 none).2.2) (R := 0 + eOfNat128 (2 ^ (0 * d) * qwPosOf d w 0))
+      le_rfl (by omega) (hs2 []).1.2.2.1
+      ((((hbase.ext m2)).and hs2).mono fun σ ⟨hb, ⟨_, hv, _⟩, _, htl⟩ ↦
+        ⟨fun j' hj' hj1 i hi ↦ by
+          have hjn : qwN d cd ≤ j' * qwN d cd := Nat.le_mul_of_pos_left _ hj1
+          have hx : j' * qwN d cd + i < N * qwN d cd := by
+            have : (j' + 1) * qwN d cd ≤ N * qwN d cd := Nat.mul_le_mul_right _ hj'
+            rw [Nat.add_mul, Nat.one_mul] at this; omega
+          rw [Nat.add_assoc, hbx _ (by omega) (by omega), htl _ (by omega) (by omega)]
+          simp only [f, hx, ↓reduceIte]
+          exact qwRunW_at w hi,
+         hb, hrun.1, fun x h1 h2 v hv ↦ by rw [hbx x h1 h2, htl x h1 h2]; exact hf x h1 h2 v hv,
+         hv⟩)).bind fun m3 hm3 hs3 ↦
+    qwRest_complete (Q := Q) hT' hlow hs (rs := qwRestOf d w) (fun r _ ↦ qwRestOf_lt d w r)
+      (fun _ _ ↦ rfl) 0 (qwRestN d) hm3
+      (recon := (qwPositions d cd (some b) 1 (N - 1) k1 (qwPos d cd none 0 lit% qwK0 none).2.2).2.2)
+      (by omega) ((((hbase.ext m2).ext m3).and hs3).mono fun σ h ↦ ⟨h.1.2, h.2.2.1⟩)).and_stab
+    (hw0.and hbase)
   obtain ⟨m, -, hst⟩ := hall
   have H := hst []
   rw [List.append_nil] at H
   set σ := Val.ofArgs (l0 ++ m)
-  obtain ⟨⟨⟨hpA, -, hpsome⟩, hrA, hrv, hrsome⟩, ⟨hfa, hσ0⟩, hb⟩ := H
+  obtain ⟨⟨⟨⟨hp0A, hv0, hsome0, -⟩, hptA, -⟩, ⟨hpA, hpv, hpsome⟩, hrA, hrv, hrsome⟩, hσ0, hb⟩ := H
   -- the reconstruction is the word
-  set N := 128 / d
   set Vd := qwDigit d w
   have htop : ∀ t ≤ N, qwTop d t = t * d := fun t ht ↦ by
     unfold qwTop
@@ -885,14 +1087,24 @@ theorem qw_holds {d cd : ℕ} (hs : QwShape d cd) {rd : Reader} {w queries tabs 
       simp only [Vd, qwDigit, show ¬ t < 128 / d from h, ↓reduceIte]
       rw [Nat.add_sub_cancel_left]
       exact qwRestOf_lt d w _
-  have htot : qwOpt σ (qwRest d 0 (qwRestN d) (qwPositions d cd 0 N lit% qwK0 none).2.1
-      (qwPositions d cd 0 N lit% qwK0 none).2.2).2.2 = w := by
+  set pp := qwPositions d cd (some b) 1 (N - 1) k1 (qwPos d cd none 0 lit% qwK0 none).2.2
+  set rr := qwRest d 0 (qwRestN d) pp.2.1 pp.2.2
+  have hsum : 0 + eOfNat128 (2 ^ (0 * d) * qwPosOf d w 0) + ∑ t ∈ Finset.range (N - 1),
+      eOfNat128 (2 ^ ((1 + t) * d) * qwPosOf d w (1 + t)) =
+        ∑ t ∈ Finset.range N, eOfNat128 (2 ^ (t * d) * qwPosOf d w t) := by
+    obtain ⟨N', hN'⟩ : ∃ N', N = N' + 1 := ⟨N - 1, by omega⟩
+    rw [hN', Nat.add_sub_cancel, Finset.sum_range_succ', zero_add, add_comm]
+    congr 1
+    exact Finset.sum_congr rfl fun t _ ↦ by rw [show 1 + t = t + 1 by omega]
+  have htot : qwOpt σ rr.2.2 = w := by
     have hrec : eOfNat128 (tS (qwTop d) Vd (N + qwRestN d)) = w := by
       rw [qw_recon hs w, eOfNat128_eToNat]
-    rw [hrv]
+    have e := hrv
+    rw [hsum] at e
+    refine e.trans ?_
     conv_rhs => rw [← hrec]
     rw [← eOfNat128_tS ht _ le_rfl, Finset.sum_range_add]
-    simp only [zero_add]
+    simp only [Nat.zero_add]
     congr 1
     · exact Finset.sum_congr rfl fun t htt ↦ by
         have := Finset.mem_range.mp htt
@@ -902,26 +1114,30 @@ theorem qw_holds {d cd : ℕ} (hs : QwShape d cd) {rd : Reader} {w queries tabs 
         obtain ⟨e1, -⟩ := hrw t this
         simp only [Vd, qwDigit, show ¬ N + t < 128 / d by omega, ↓reduceIte]
         rw [show N + t - 128 / d = t from Nat.add_sub_cancel_left N t, e1]
-  have hsome := hrsome (hpsome (Or.inr hper1))
-  have hassert : σ ((qwRest d 0 (qwRestN d) (qwPositions d cd 0 N lit% qwK0 none).2.1
-      (qwPositions d cd 0 N lit% qwK0 none).2.2).2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) + σ (.n (valf% «decode_query_windows» "squeezed_word")) = 0 := by
-    rw [qwOpt_getD (σ := σ) hsome, htot, hσ0]
+  have hsome := hrsome hpsome
+  have hg : σ (rr.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) = w :=
+    (qwOpt_getD (σ := σ) hsome _).trans htot
+  have hassert : σ (rr.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) +
+      σ (.n (valf% «decode_query_windows» "squeezed_word")) = 0 := by
+    rw [hg, hσ0]
     exact e_add_eq_zero_iff.mpr rfl
+  have hp0 : qwAK rd Q σ (qwPos d cd none 0 lit% qwK0 none).1 := by
+    rw [qwPos_eq_split]; exact qwAK_append.mpr ⟨hp0A, hptA⟩
   have hAK : qwAK rd Q σ (qwBody d cd) := by
     unfold qwBody
     simp only
     rw [qwAK_append, qwAK_append, qwAK_append]
-    refine ⟨⟨⟨hfa, hpA⟩, hrA⟩, fun a ha ↦ ?_⟩
+    refine ⟨⟨⟨hp0, hpA⟩, hrA⟩, fun a ha ↦ ?_⟩
     simp only [List.mem_cons, Stmt.atom.injEq, List.mem_nil_iff, or_false, reduceCtorEq] at ha
     subst ha
     exact ⟨hassert, trivial⟩
   refine ⟨σ, ?_, hAK, fun C ↦ ?_⟩
-  · simp only [List.map_cons, List.map_nil, hσ0, hb.1, hb.2.1]
+  · simp only [List.map_cons, List.map_nil, hσ0, hb.1, hb.2]
     rfl
   · have hA := hAK
     unfold qwBody at hA ⊢
     simp only at hA ⊢
-    rw [holdsList_append, holdsList_atoms (allAtoms_of_all (qwBody_atoms d cd))]
+    rw [holdsList_append, holdsList_atoms (allAtoms_of_all (qwBody_atoms d cd _ _ _ _ _ _ _ _))]
     rw [qwAK_append] at hA
     refine ⟨fun a ha ↦ (hA.1 a ha).1, ?_⟩
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_nil]

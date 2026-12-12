@@ -22,8 +22,10 @@ ALIGN_WIN = 4096
 # atoms a window's pass and ghost check go through); a window's statements' share of its estimate at most
 # `HEAP_WIN - HEAP_FIXW` (the rest reads the context's tries); characters of a context literal's definitions
 # (`HEAP_CXPART`), of the certificate's lists one module's equations read (`HEAP_CXDEC`), of state literals
-# (`HEAP_SPART`) in one module
+# (`HEAP_SPART`) in one module; top-level statements in one window at most `HEAP_STMTS` (the kernel's recursion
+# goes through a window's statement list)
 HEAP_BUDGET, HEAP_WIN, HEAP_ATOMS, HEAP_FIXW = 90000, 100000, 15000, 40000
+HEAP_STMTS = 2000
 HEAP_CXPART, HEAP_CXDEC, HEAP_SPART = 250000, 150000, 250000
 # the loop helpers' range checks (`core-mode/loopcheck.py`): thousand heartbeats per range at most
 RANGE_BUDGET = 800000

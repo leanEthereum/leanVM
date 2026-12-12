@@ -10,14 +10,17 @@ import NativeRustcArm.Code.Common.Memset
 import NativeRustcArm.Code.Common.KeccakF
 import NativeRustcArm.Code.Common.Update
 import NativeRustcArm.Code.Common.Finalize
+import NativeRustcArm.Code.Common.Hash
 import NativeRustcArm.Code.Sphincs.SphincsVerify
-import NativeRustcArm.Sphincs
+import NativeRustcArm.Code.Sphincs.WotsLeaf
+import NativeRustcArm.Code.Sphincs.TreeFold
+import SphincsAsm.Statement.Arm
 
 /-!
 # AArch64 Kraken `step1` trace for the emulator lockstep (`lockstep-arm`)
 
-Runs `NativeRustcArm.Sphincs` from `sphincs_verify`'s entry with Kraken's `Directives.interp` (the
-step of `step1`) on the six proved programs placed at the addresses of a layout JSON, and writes
+Runs the nine proved functions (`SphincsAsm.Statement.Arm.verifyCodes`) from `sphincs_verify`'s
+entry with Kraken's `Directives.interp` (the step of `step1`) on the proved programs placed at the addresses of a layout JSON, and writes
 the state after each step to standard output, for `run/lockstep_arm.py` to compare with an
 emulator that runs the linked ELF's bytes.
 
@@ -30,7 +33,7 @@ starts from the same one.
 
 namespace LockstepArm
 
-open Lean NativeRustc.ElfWitness NativeRustcArm NativeRustcArm.SphincsVerifier
+open Lean NativeRustc.ElfWitness NativeRustcArm SphincsAsm.Statement SphincsAsm.Statement.Arm
 
 def stackTop : UInt64 := 0x70000000
 /-- Bytes below `stackTop` that hold `0xa5` at entry: more than the proved frame
@@ -101,22 +104,25 @@ def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UI
   let funcsJson ← IO.ofExcept (layoutJson.getObjVal? "funcs")
   let rodataJson ← IO.ofExcept (layoutJson.getObjVal? "rodata")
   let fnSpecs : List (String × Program) := [
-    ("memcpy", Common.Memcpy.code),
-    ("memset", Common.Memset.code),
-    ("sphincs_verify", Sphincs.SphincsVerify.code),
-    ("_RNvCsndc0WgnAaH_9keccak2568keccak_f", Common.KeccakF.code),
-    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update", Common.Update.code),
-    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize", Common.Finalize.code)
+    (Common.Memcpy.entryLabel, Common.Memcpy.code),
+    (Common.Memset.entryLabel, Common.Memset.code),
+    (Sphincs.SphincsVerify.entryLabel, Sphincs.SphincsVerify.code),
+    (Common.KeccakF.entryLabel, Common.KeccakF.code),
+    (Common.Update.entryLabel, Common.Update.code),
+    (Common.Finalize.entryLabel, Common.Finalize.code),
+    (Common.Hash.entryLabel, Common.Hash.code),
+    (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
+    (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)
   ]
   let mut secs : List (FlatSec Instr ConstExpr) := []
   for (sym, prog) in fnSpecs do
     let v ← IO.ofExcept ((← IO.ofExcept (funcsJson.getObjVal? sym)).getObjValAs? Nat "vaddr")
     secs := secs ++ [{ vaddr := v, prog := prog, dirSizes := [], byteLen := countArmInstrs prog * 4 }]
   let rc ← IO.ofExcept (rodataJson.getObjValAs? Nat "rc")
-  let lh ← IO.ofExcept (rodataJson.getObjValAs? Nat "lh")
+  let frame ← IO.ofExcept (rodataJson.getObjValAs? Nat "frame")
   secs := secs ++ [
-    { vaddr := rc, prog := [.label roundConstantsLabel, .byteArray ⟨rcBytes.toArray⟩], dirSizes := [], byteLen := rcBytes.length },
-    { vaddr := lh, prog := [.label layerHeightsLabel, .byteArray ⟨SphincsVerifier.layerHeightsBytes.toArray⟩], dirSizes := [], byteLen := SphincsVerifier.layerHeightsBytes.length }]
+    { vaddr := rc, prog := [.label roundConstantsLabel, .byteArray ⟨roundConstsBytes.toArray⟩], dirSizes := [], byteLen := roundConstsBytes.length },
+    { vaddr := frame, prog := [.label frameLabel, .byteArray ⟨frameBytes.toArray⟩], dirSizes := [], byteLen := frameBytes.length }]
   let sorted := sortByVaddr secs
   let exe : Executable := Kraken.Layout.apply (arm4Layout (flatStartAddr sorted)) (flattenProg (.int64 0) sorted)
   let mut pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive)) := {}
@@ -133,8 +139,9 @@ def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UI
       pend := #[]
   let labels : Labels := { label := fun l => labelMap.getD l (-1) }
   let slowLabels := Executable.labels exe
-  for l in [NativeRustcArm.Sphincs.SphincsVerify.entryLabel, "memcpy", "memset",
-      roundConstantsLabel, layerHeightsLabel] do
+  for l in [Sphincs.SphincsVerify.entryLabel, Common.Memcpy.entryLabel, Common.Memset.entryLabel,
+      Common.Hash.entryLabel, Sphincs.WotsLeaf.entryLabel, Sphincs.TreeFold.entryLabel,
+      roundConstantsLabel, frameLabel] do
     if labels.label l != slowLabels.label l then
       IO.eprintln s!"label mismatch for {l}"
       return 1
@@ -142,32 +149,33 @@ def run (layoutPath pkPath msgPath sigPath : String) (expected : UInt64) : IO UI
   let pk ← IO.FS.readBinFile pkPath
   let msg ← IO.FS.readBinFile msgPath
   let sig ← IO.FS.readBinFile sigPath
-  if pk.size != 32 || msg.size != 32 || sig.size != 7740 then
-    IO.eprintln s!"input sizes {pk.size}, {msg.size}, {sig.size}: expected 32, 32, 7740"
+  if pk.size != pkSize || msg.size != msgSize || sig.size != sigSize then
+    IO.eprintln s!"input sizes {pk.size}, {msg.size}, {sig.size}: expected {pkSize}, {msgSize}, {sigSize}"
     return 2
   let stackLow := stackTop - UInt64.ofNat stackRegion
   let mut d : DataMem := ∅
   d := storeArr d stackLow ⟨Array.replicate stackRegion 0xa5⟩
-  d := storeArr d (UInt64.ofNat rc) ⟨rcBytes.toArray⟩
-  d := storeArr d (UInt64.ofNat lh) ⟨SphincsVerifier.layerHeightsBytes.toArray⟩
+  d := storeArr d (UInt64.ofNat rc) ⟨roundConstsBytes.toArray⟩
+  d := storeArr d (UInt64.ofNat frame) ⟨frameBytes.toArray⟩
   d := storeArr d pkAddr pk
   d := storeArr d msgAddr msg
   d := storeArr d sigAddr sig
   let frameLow := stackTop - UInt64.ofNat sphincsStackSize
-  let readRegions : List (UInt64 × Nat) := [(frameLow, sphincsStackSize), (pkAddr, 32), (msgAddr, 32),
-    (sigAddr, 7740), (UInt64.ofNat rc, rcBytes.length), (UInt64.ofNat lh, SphincsVerifier.layerHeightsBytes.length)]
+  let readRegions : List (UInt64 × Nat) := [(frameLow, sphincsStackSize), (pkAddr, pkSize), (msgAddr, msgSize),
+    (sigAddr, sigSize), (UInt64.ofNat rc, roundConstsBytes.length),
+    (UInt64.ofNat frame, frameBytes.length)]
   let writeRegions : List (UInt64 × Nat) := [(frameLow, sphincsStackSize)]
   let regs : Reg64s := {
     SP := stackTop, X0 := pkAddr, X1 := msgAddr, X2 := sigAddr, X30 := retAddr
     X19 := calleeSaved 0, X20 := calleeSaved 1, X21 := calleeSaved 2, X22 := calleeSaved 3
     X23 := calleeSaved 4, X24 := calleeSaved 5, X25 := calleeSaved 6, X26 := calleeSaved 7
     X27 := calleeSaved 8, X28 := calleeSaved 9, X29 := calleeSaved 10 }
-  let entry : MachineState := ⟨{ regs := regs, dmem := d }, labels.label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩
+  let entry : MachineState := ⟨{ regs := regs, dmem := d }, labels.label Sphincs.SphincsVerify.entryLabel⟩
   let out ← IO.getStdout
   let mut st := entry
   out.write (record st)
   let ret : Int64 := Int64.ofBitVec retAddr.toBitVec
-  let maxSteps : Nat := 5000000
+  let maxSteps : Nat := 20000000
   let mut steps : Nat := 0
   while st.pc != ret do
     if steps ≥ maxSteps then

@@ -168,7 +168,7 @@ variable {rd : Reader} {σ : Val} {m : MainIn}
 
 theorem orc_cnt (hMV : MVals rd σ m) (j : ℕ) (hj : j < 8) :
     σ (.n j) = gen ^ m.cnt.getD j 0 := by
-  rw [hMV.orc j (by simp; omega)]
+  rw [hMV.orc j (List.mem_append_left _ (List.mem_map.mpr ⟨j, List.mem_range.mpr hj, Nat.zero_add j⟩))]
   simp [mOrc, hj]
 
 /-- A loop of `main` from `1` to `g^n`, entered. -/

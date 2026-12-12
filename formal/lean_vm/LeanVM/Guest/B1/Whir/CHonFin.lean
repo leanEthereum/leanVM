@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.CHonComp
 import LeanVM.Guest.B1.Whir.CHonMemFin
+public import LeanVM.Guest.B1.Whir.CHonFinRun
 public import LeanVM.Guest.B1.Whir.CHonCall
 public import LeanVM.Guest.B1.Whir.CFinM
 public import LeanVM.Guest.B1.Whir.CHonNames
@@ -33,27 +34,46 @@ open LeanVM.Guest.Value LeanVM.Guest.Memory LeanVM.Protocol LeanVM.Protocol.Veri
 
 @[expose] public section
 
+theorem osTailRound_k4 (tch j : ℕ) (st : OsSt) : st.k + 4 ≤ (osTailRound tch j st).2.k := by
+  have := osCurS_k (osPtr st).2
+  have h2 : st.k ≤ (osPtr st).2.k := by
+    show st.k ≤ if st.run then st.k + 1 else st.k
+    split <;> omega
+  show st.k + 4 ≤ _ + 4
+  omega
+
+theorem osTailRounds_k4 (tch : ℕ) : ∀ (n j : ℕ) (st : OsSt), st.k + 4 * n ≤ (osTailRounds tch j n st).2.k
+  | 0, _, _ => by simp [osTailRounds]
+  | n + 1, j, st => by
+    have := osTailRound_k4 tch j st
+    have := osTailRounds_k4 tch n (j + 1) (osTailRound tch j st).2
+    show st.k + 4 * (n + 1) ≤ (osTailRounds tch (j + 1) n (osTailRound tch j st).2).2.k
+    omega
+
 /-- The finish's start: the tail challenges' value and the claim below its next free value. -/
 theorem osFin_k {c : OsCfg} (hsf : (osLvsEnd c).Sf c) :
     osFinTch c < (osFinSt c).k ∧ (osFinSt c).claim < (osFinSt c).k ∧ osB c + 44 ≤ (osFinSt c).k := by
   set st := osLvsEnd c with hst
   set k := st.k with hk
   set s0 : OsSt := { st with k := k + 2 } with hs0
-  have hsf0 : s0.Sf c := ⟨hsf.fs, ⟨fun x hx ↦ by have := hsf.below.fs x hx; show x < k + 2; omega,
+  have hsf0 : s0.Sf c := ⟨⟨by have := hsf.below.sp; show st.sp < k + 2; omega,
+    fun h ↦ by have := hsf.below.run h; show st.sp + 13 ≤ k + 2; omega,
     by have := hsf.below.cb; show st.cb < k + 2; omega, by have := hsf.below.claim; show st.claim < k + 2; omega,
+    fun x hx ↦ by have := hsf.below.pad x hx; show x + 5 ≤ k + 2; omega,
     fun x hx ↦ by
       obtain ⟨a, b, d⟩ := hsf.below.mats x hx
       exact ⟨show x.out < k + 2 by omega, show x.src < k + 2 by omega, show x.base < k + 2 by omega⟩⟩,
-    hsf.co, fun p hp ↦ by have := hsf.padB p hp; show p + 4 < k + 2; omega,
-    by have := hsf.k; show osB c + 44 ≤ k + 2; omega⟩
+    hsf.co, by have := hsf.k; show osHeadK c ≤ k + 2; omega⟩
   set f := osTailRounds (k + 1) 0 c.yrLog s0 with hf
   have hsf1 : f.2.Sf c := osTailRounds_sf (k + 1) c.yrLog 0 s0 hsf0
-  have kj : k + 2 ≤ f.2.k := osTailRounds_k (k + 1) c.yrLog 0 s0
+  have kj : k + 2 + 4 * c.yrLog ≤ f.2.k := osTailRounds_k4 (k + 1) c.yrLog 0 s0
+  have hcap : 2 ≤ yrLogCap := by decide
   have e1 : osFinTch c = k + 1 := rfl
   have e2 : (osFinSt c).k = f.2.k + (yrLogCap - c.yrLog) := rfl
   have e3 : (osFinSt c).claim = f.2.claim := rfl
   have := hsf1.below.claim
-  have := hsf1.k
+  have := hsf.k
+  simp only [osHeadK, ligNRates] at this
   rw [e1, e2, e3]
   omega
 
@@ -74,24 +94,6 @@ theorem osFinishA_k {c : OsCfg} {st : OsSt} {tch : ℕ} (htch : tch < st.k)
   show st.k ≤ (osOodWeights c tch (c.levels.headD default).logCols 1 c.levels.tail none
     (osResiduals c st.rts tch (B + 1) (P2 + 1) (P2 + 3) (P2 + 5) 0 mid st.mats (B + 3)).2).2.2 + 6
   omega
-
-/-- What each non-final level's record holds on the run. -/
-structure RecRun (h : OsHD) (i : ℕ) : Prop where
-  ix : (h.L i).ix = i
-  F : ((h.L i).osRec h.logN).F = ((h.c.levels.getD i default)).foldsOff + ((h.c.levels.getD i default)).folds
-  mu : ((h.L i).osRec h.logN).mu = ((h.c.levels.getD i default)).logCols
-  ql : ((h.L i).osRec h.logN).qs.length = ((h.c.levels.getD i default)).queries
-  hl : ((h.L i).osRec h.logN).high.length = ((h.c.levels.getD i default)).folds
-  z0 : ((h.L i).osRec h.logN).z0.length = ((h.c.levels.getD i default)).logCols
-  Q : ((h.c.levels.getD i default)).queries ≤ ((h.c.levels.getD i default)).squeezes * sqPer ((h.c.levels.getD i default))
-  qs : ∀ k < ((h.c.levels.getD i default)).queries, ((h.L i).osRec h.logN).qs.getD k 0 =
-    qwPosOf ((h.c.levels.getD i default)).depth ((h.L i).word h.logN (k / sqPer ((h.c.levels.getD i default)))) (k % sqPer ((h.c.levels.getD i default)))
-
-theorem OsHD.recs_getD (h : OsHD) (hL : h.Ls.length = h.c.levels.length) (hyr : h.c.yrLevel + 1 = h.c.levels.length)
-    {i : ℕ} (hi : i < h.c.yrLevel) : h.recs.getD i default = (h.L i).osRec h.logN := by
-  have hi' : i < h.Ls.length := by omega
-  simp only [OsHD.recs, lvsRecs, OsHD.L, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_take,
-    hi, ↓reduceIte, List.getElem?_eq_getElem hi', Option.map_some, Option.getD_some]
 
 /-- **The finish's buffers in allocation order.** -/
 theorem bufsAt_fin {c : OsCfg} (hHS : HonStatic c) (b : ℕ) :
@@ -117,7 +119,8 @@ theorem bufsAt_fin {c : OsCfg} (hHS : HonStatic c) (b : ℕ) :
 
 /-- **`body_of`'s finish hypothesis**, at the honest data, the residual chains' returns bridged to
 `osLrRetA` at `D`. -/
-theorem fin_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → OsLvData} (hHS : HonStatic h.c)
+theorem fin_of {h : OsHD} {Sp : OsSpD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → OsLvData}
+    (hHS : HonStatic h.c)
     (hNm : HonNames h.c) (hF : FinStatic h.c h.G h.T h.recs) (hL : h.Ls.length = h.c.levels.length)
     (hrun : ∀ i < h.c.yrLevel, RecRun h i) (hylen : 2 ^ h.c.yrLog = h.c.yrLen)
     (hfold : h.c.yrLen ≤ h.Lf.fw.fold.length)
@@ -131,9 +134,9 @@ theorem fin_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → Os
       (∀ l < h.c.levels.length, RtVals σ (osFinSt h.c).rts (osFinSt h.c).k l (h.c.levels.getD l default)) →
       (∀ i < 9, σ (.n (osB h.c + 12 + 2 * i)) = osPtrA h.c b i) → σ (.n (osQpos h.c)) = osPtrA h.c b osIxQposA →
       σ (.n osTabs) = tabs → σ (.n (osFinTch h.c)) = osPtrA h.c b (12 + h.c.yrLevel) →
-      σ (.n (osFinSt h.c).claim) = (tailRun h.Lf.fw.pairs (h.capAt h.c.levels.length)
+      σ (.n (osFinSt h.c).claim) = (tailRun h.Lf.fw.pairs (h.SAt h.c.levels.length)
         (h.claimAt h.c.levels.length)).2.1 →
-      BlkA (OsM h.c b h.own cur tabs xs) (fun C rd ↦ OsHA C rd h.c b h.own cur tabs xs) σ (osFinSt h.c).k
+      BlkA (OsM h.c b h.own cur tabs xs Sp) (fun C rd ↦ OsHA C rd h.c b h.own cur tabs xs Sp) σ (osFinSt h.c).k
         (finEnd h.c (osFinSt h.c) (osFinTch h.c)) (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1
         (fun σ' ↦ (osFinSt h.c).k ≤ finEnd h.c (osFinSt h.c) (osFinTch h.c) ∧
           AllocsAt σ' (osFinishA h.c (osFinSt h.c) (osFinTch h.c)).1 = bufsAt h.c b (13 + h.c.yrLevel) 6 ∧
@@ -167,7 +170,7 @@ theorem fin_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → Os
   obtain ⟨k1, k2, k3⟩ := osFin_k hsf
   have hcl' : σ (.n (osFinSt c).claim) = h.tr.2.1 := by
     have hnn : ¬ n ≤ h.c.yrLevel := by rw [← hc]; omega
-    rw [hcl, OsHD.capAt, OsHD.claimAt]
+    rw [hcl, OsHD.SAt, OsHD.claimAt]
     simp only [hnn, ↓reduceIte]
     rfl
   have p2 : σ (.n (osFmsg c)) = osPtrA c b 0 := hp 0 (by omega)
@@ -179,14 +182,14 @@ theorem fin_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → Os
   have p10 : σ (.n (osOodSc c)) = osPtrA c b 8 := hp 8 (by omega)
   have p11 : σ (.n (osQpos c)) = osPtrA c b 10 := hqp
   have hTl : h.T.length ≤ yrLogCap := by rw [hF.Tl]; exact hHS.ylog
-  have hB := osFinishA_completeC (M := OsM c b h.own cur tabs xs) (H := fun C rd ↦ OsHA C rd c b h.own cur tabs xs)
+  have hB := osFinishA_completeC (M := OsM c b h.own cur tabs xs Sp) (H := fun C rd ↦ OsHA C rd c b h.own cur tabs xs Sp)
     (σ := σ) (G := h.G)
     (T := h.T) (recs := h.recs) (li := h.li) (Y := multilinearEval (h.Lf.fw.fold.take c.yrLen) h.T)
     (PT := osPtrA c b (13 + c.yrLevel)) (PT1 := osPtrA c b (14 + c.yrLevel)) (BD := osPtrA c b (15 + c.yrLevel))
     (LS := osPtrA c b (16 + c.yrLevel)) (LA := osPtrA c b (17 + c.yrLevel)) (ICH := osPtrA c b (18 + c.yrLevel))
     hF k1 k2 k3 hok.sf.below.mats (fun _ _ _ ↦ hok.mats) (osHA_izHM fun _ _ h ↦ h) (fun i hi ↦ hrv i (by omega)) fun C rd hH ↦ by
       replace hH := osHA_of_hm (fun _ _ h ↦ h) hH
-      have hm : OsMemA rd c b h.own := hH.2.2.1
+      have hm : OsMemA rd c b h.own := hH.1.2.2.1
       have i1 : 12 + c.yrLevel + 1 = 13 + c.yrLevel := by omega
       have i2 : 12 + c.yrLevel + 2 = 14 + c.yrLevel := by omega
       have i3 : 12 + c.yrLevel + 3 = 15 + c.yrLevel := by omega
@@ -228,10 +231,10 @@ theorem fin_of {h : OsHD} {b : ℕ} {cur tabs : E} {xs : List E} {D : ℕ → Os
         refine osH_named hH hffm (ffm_pre hml hF.Tl hrm (h.tail_reads hHS hm hTl)) fun q hq ↦ ?_
         simp only [OsKind.spec, foldFinalSpec, List.mem_cons, List.not_mem_nil, or_false] at hq
         rcases hq with rfl | rfl
-        · refine fixedAt_buf0 (hHS.headLt (j := 0) (by omega)) (by unfold osIxQposA; omega) ?_
+        · refine (fixedAt_buf0 (hHS.headLt (j := 0) (by omega)) (by unfold osIxQposA; omega) ?_).toS
           rw [h.own_getD (hHS.headLt (j := 0) (by omega)), OsHD.ownAt, fitTo_length, hs2, hylen]
           omega
-        · refine fixedAt_buf0 (hHS.finLt (k := 0) (by omega)) (by unfold osIxQposA; omega) ?_
+        · refine (fixedAt_buf0 (hHS.finLt (k := 0) (by omega)) (by unfold osIxQposA; omega) ?_).toS
           show c.yrLog ≤ (h.own.getD (12 + c.yrLevel + 0) []).length
           rw [h.own_getD (hHS.finLt (k := 0) (by omega)), OsHD.ownAt, fitTo_length, hHS.fin (k := 0) (by omega)]
           exact hHS.ylog

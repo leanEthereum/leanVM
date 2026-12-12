@@ -1,8 +1,8 @@
 /-
   LeanVM.Arithmetization.Statement
 
-  The constraint statement of leanISA: the ensemble of the six opcode tables, the two seed
-  blocks and the verifier; bus balance as a multiset equality; the checks the verifier makes
+  The constraint statement of leanISA: the ensemble of the six opcode tables, the two seed blocks
+  and the verifier; bus balance as a multiset equality; the checks the verifier makes
   on the announced instance; what the fixed columns and the derived prover data give; the relation
   `SatisfiedBy` that `constraintSoundness` and `constraintCompleteness` connect to
   `ValidExecution`; and what it means for a
@@ -39,8 +39,8 @@ announcement checks of `walk` and `build_layout`, which replace `read_public` of
 product"; `cpu/layout.rs`, the count channel of the six tables' read-count columns), the public words against the committed memory (§8.2,
 `08-end-to-end-protocol.tex`), the public parts of the bus the verifier forms itself, the
 index column and the program's share of the bytecode blocks (§8.6; §6.5,
-`06-bus-interactions.tex`), and the `KECCAK` validity the Keccak reduction proves
-(`walk` step 6, `verifier/src/lib.rs` at `40f877dc`). This file is the accept relation of
+`06-bus-interactions.tex`), and the `KECCAK` validity the verifier establishes outside the bus
+(`verifier/src/lib.rs`). This file is the accept relation of
 the M3 constraint system and its ensemble, a statement with no soundness or completeness theorem:
 it is what `constraintSoundness` and `constraintCompleteness` are about.
 
@@ -73,7 +73,7 @@ pulled on `pull` form the same multiset (§5.1 "Balance", `05-arithmetization.te
 `ringChar K = 2`, so a message pushed twice and never pulled has field-sum balance `2 = 0`.
 Balance counts every interaction once, whatever its multiplicity, as the M3 bus flushes it and
 as the Rust verifier does: every interaction has multiplicity `1` but the pull of a `KECCAK`
-gated output cell (`memReadIf`), of multiplicity `flag`, which is flushed at every flag; at flag
+gated cell (`memReadIf`), of multiplicity `flag`, which is flushed at every flag; at flag
 `0` its push is its own tuple, the pair cancels, and `Soundness.MemChannel` drops it before the
 lookup argument. The direction of an interaction is the channel it is on: the
 three pairs `(StatePull, StatePush)`, `(MemPull, MemPush)`, `(BytecodePull, BytecodePush)`; the
@@ -120,22 +120,23 @@ whole share of the two bytecode blocks" itself; `layout.rs`,
 (`SatisfiedBy.index_columns`, `seed_rows`, `bytecode_rows`); their per-row readings are
 `memRowOf_bindings` and `BytecodeBindings prog`.
 
-**The `KECCAK` validity.** `KeccakRowsValid w`, every row of the `KECCAK` table satisfies
-`KeccakRelation` (the component's `Assumptions`: its output lanes are Keccak-f[1600] of its input
-lanes), is the one conjunct the verifier enforces outside the bus: the table has no constraint on
-its lanes, and the permutation is proved by the Keccak reduction on the input lanes committed in
-`q_keccak` and the output lanes the table's claims hand it (`lib.rs` at `40f877dc`).
-Clean's `EnsembleWitness.Constraints` does not include a component's `Assumptions`, and its
+**The `KECCAK` validity.** `KeccakTableValid w` is what the verifier establishes of the `KECCAK`
+table outside the bus: every row's words are its lanes' (`KeccakRowValid`, the component's
+`Assumptions`: its output words are those of Keccak-f[1600] of its input lanes, by the Keccak
+reduction, and its input words those of its lanes, flag word and fill limb, by the same reduction
+at the table's point). Clean's
+`EnsembleWitness.Constraints` does not include a component's `Assumptions`, and its
 `AssumptionsConsistency` sources them from the public input alone, so the fact is a conjunct of the
-statement, and `assumptions_of_keccakRowsValid` turns it into the `w.Assumptions` that Clean's
-`Table.weakSoundness` takes. The conjunct stays: the proof system's adaptor discharges it from the Keccak
-region.
+statement, and `assumptions_of_keccakValid` turns it into the `w.Assumptions` that Clean's
+`Table.weakSoundness` takes. The conjunct stays: the proof system's adaptor discharges it from the
+Keccak region.
 
 **The statement.** `SatisfiedBy prog input w` is the relation the proof system proves and
 extracts (issue #13), a structure with named fields so that the soundness and completeness
 proofs project the conjunct they consume by name. Its `constraints` field is Clean's; only
-the `JUMP` table emits an assertion (`tables.rs`; the other seven components and the
-verifier have none), so the field reduces to the `JUMP` residuals on every `JUMP` row.
+the `JUMP` and `KECCAK` tables emit assertions (`tables.rs`; the other components and the
+verifier have none), so the field reduces to the `JUMP` residuals on every `JUMP` row and the
+`KECCAK` constraints on every `KECCAK` row.
 The `public_input_eq` field is read by no component: the lanes bind the run through
 `word0_eq` and `word1_eq`, the two public words at `g^0` and `g^1` of the image the data
 names (§8.2, the evaluation claim against the committed memory; spelled as
@@ -167,10 +168,10 @@ are proved in `LeanVM.Arithmetization.Soundness` (`mem_channel_sound`,
 * The count product covers the six tables' read counts and nothing else: `CountsNonzero`
   quantifies over `w.tables.take 6`, and a finalize count of `0` is rejected by balance alone
   (§6.2).
-* The permutation is not a constraint of the table and not a bus fact: `KeccakRowsValid` is
-  a conjunct of its own, discharged by the Keccak reduction, never by `w.Constraints` (which the
-  `KECCAK` table satisfies on every row) and never by balance (which binds the lanes to the cells,
-  not the output to the input).
+* The permutation is not a constraint of the table and not a bus fact: `KeccakTableValid` is
+  a conjunct of its own, discharged by the Keccak reduction, never by
+  `w.Constraints` and never by balance (which binds the lanes to the cells, not the output to the
+  input).
 * The program is in no committed column: it enters the ensemble through the verifier's sentinel
   and the bytecode block's fixed columns, which pin the block's public columns to it
   (`BytecodeRowsAreTheProgram prog`, a theorem). `log_mem` enters through the memory block's
@@ -183,14 +184,14 @@ are proved in `LeanVM.Arithmetization.Soundness` (`mem_channel_sound`,
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 open Air.Flat (Ensemble EnsembleWitness Component)
 
 /-! ## The components -/
 
 /-- An opcode table as a component: its rows are made by demand, one per step of the run, so it
 has no fixed cell, and its assumptions are its circuit's, the ensemble's to provide: `True` but for
-`KECCAK`, whose `KeccakRelation` the statement provides (`KeccakRowsValid`). Clean's witness
+`KECCAK`, whose `KeccakRowValid` the statement provides (`KeccakTableValid`). Clean's witness
 generator is not run on this ensemble (the rows are the Rust prover's, and in Lean
 `Completeness`'s): the demand mode answers no message (its guard is false) and its input is a
 placeholder, never read by soundness, which reads only fixed cells. -/
@@ -245,7 +246,7 @@ def leanIsaEnsemble (prog : LeanIsaProgram) (κ : ℕ) : Ensemble K PublicIO whe
     · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 3 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw] ⊆ _
       simp [List.subset_def]
-    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 26 MemPull.toRaw ++
+    · show [StatePull.toRaw, BytecodePull.toRaw] ++ List.replicate 30 MemPull.toRaw ++
         [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw, MemPull.toRaw] ⊆ _
       simp [List.subset_def]
     · show [MemPull.toRaw] ++ [MemPush.toRaw] ⊆ _
@@ -362,12 +363,10 @@ def BytecodeRowsAreTheProgram (prog : LeanIsaProgram)
 
 /-! ## The `KECCAK` validity -/
 
-/-- Every row of the `KECCAK` table satisfies the permutation relation on its lanes
-(`KeccakRelation`, the component's `Assumptions`): what the Keccak reduction proves
-(`lib.rs` at `40f877dc`). The one conjunct enforced outside the bus; the proof system
-discharges it from the Keccak region. -/
-def KeccakRowsValid (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :=
-  ∀ row ∈ keccakRows w, KeccakRelation (keccakRowAt w row)
+/-- **The `KECCAK` table's validity**, what the verifier establishes outside the bus: row `p`'s
+words are its lanes' (`KeccakRowValid`: the Keccak reduction). -/
+def KeccakTableValid (w : EnsembleWitness (leanIsaEnsemble prog κ)) : Prop :=
+  ∀ p (hp : p < (keccakRows w).length), KeccakRowValid (keccakRowAt w (keccakRows w)[p])
 
 /-! ## The statement -/
 
@@ -382,8 +381,8 @@ structure SatisfiedBy (prog : LeanIsaProgram) (input : PublicInput)
   /-- The public input is the run's: the four lanes (`PublicIO`). No component reads them; the
   run is bound to them by `word0_eq` and `word1_eq`. -/
   public_input_eq : w.publicInput = PublicIO.ofInput input
-  /-- Every component's constraints hold on every row (Clean): the `JUMP` residuals, the
-  other components having none. -/
+  /-- Every component's constraints hold on every row (Clean): the `JUMP` residuals and the
+  `KECCAK` constraints, the other components having none. -/
   constraints : w.Constraints
   /-- The state pair balances (§6.1). -/
   state_balanced : BalancedPair w StatePull.toRaw StatePush.toRaw
@@ -395,8 +394,8 @@ structure SatisfiedBy (prog : LeanIsaProgram) (input : PublicInput)
   counts_nonzero : CountsNonzero w
   /-- The announced sizes are within the caps (§6.2). -/
   caps : Caps w
-  /-- Every `KECCAK` row permutes. -/
-  keccak_valid : KeccakRowsValid w
+  /-- The `KECCAK` table is valid. -/
+  keccak_valid : KeccakTableValid w
   /-- The first word of the image is `input₀ + input₁·y` (§8.2). -/
   word0_eq : (imageOf w.data).2.read (addressOfIndex 0) = some input.word0
   /-- The second word of the image is `input₂ + input₃·y` (§8.2). -/
@@ -463,26 +462,23 @@ theorem tableAt_component (w : EnsembleWitness (leanIsaEnsemble prog κ)) (j : F
     (tableAt w j).component = (leanIsaEnsemble prog κ).tables[(j : ℕ)] :=
   (w.same_circuits j j.isLt).symm
 
-/-- The `KECCAK` validity is the whole of Clean's `w.Assumptions`: the `KECCAK` component's
-`Assumptions` is `KeccakRelation` and every other component's is `True`. This is the form
+/-- **Clean's `w.Assumptions` from the `KECCAK` validity**: every component's assumption is `True`
+but the `KECCAK` table's, `KeccakRowValid`, which the validity gives row by row. This is the form
 Clean's `Table.weakSoundness` takes in `constraintSoundness`. -/
-theorem assumptions_of_keccakRowsValid {w : EnsembleWitness (leanIsaEnsemble prog κ)}
-    (h : KeccakRowsValid w) : w.Assumptions := by
+theorem assumptions_of_keccakValid {w : EnsembleWitness (leanIsaEnsemble prog κ)}
+    (h : KeccakTableValid w) : w.Assumptions := by
   intro t ht
-  have hd : t.data = w.data := w.same_data t ht
   obtain ⟨j, rfl⟩ := mem_tables_iff.mp ht
   intro row hrow
   simp only [Component.RowAssumptions, Air.Flat.Table.environment]
   rw [tableAt_component]
   fin_cases j
-  · exact trivial
-  · exact trivial
-  · exact trivial
-  · exact trivial
-  · exact trivial
-  · rw [hd]; exact h row hrow
-  · exact trivial
-  · exact trivial
+  all_goals try exact trivial
+  obtain ⟨p, hp, rfl⟩ := List.getElem_of_mem hrow
+  have hv := h p hp
+  rw [keccakRowAt, Air.Flat.valueFromOffset_fromArray] at hv
+  rw [Component.rowInput, Air.Flat.valueFromOffset_fromArray]
+  exact hv
 
 /-- The image a representing witness names is the trace's, as one equality of dependent
 pairs. -/
@@ -728,7 +724,7 @@ theorem exists_run_of_balanced (h : SatisfiedBy prog input w) :
     ∃ n, run prog (imageOf w.data).2 n Regs.initial = some (Regs.final prog)
 ```
 
-The read bound `mem_channel_sound` needs is derived from `Caps` (`≤ 27 · 6 · 2^30`), never
+The read bound `mem_channel_sound` needs is derived from `Caps`, never
 assumed; there is no hypothesis on the program.
 -/
 

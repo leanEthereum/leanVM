@@ -238,11 +238,56 @@ theorem inKOk_sound (hB : BookHolds L fp B) {a b : ℕ} (h : inKOk B a b = true)
     exact ⟨hd, hf⟩
   · simp at hp
 
-theorem keccakOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {inOdd outOdd : Bool}
-    (h : keccakOk B ins outs inOdd outOdd = true) :
-    ins.length = 13 ∧ ∃ oc : KeccakOutputCells, outs.length = oc.cellCount ∧
-      KeccakCellsRelation (Core.cells13 (ins.map (wd L fp))) inOdd (Core.cells13 (outs.map (wd L fp)))
-        outOdd oc := by
+/-- A placed write's output run is at least two cells long: a placed write is a mode of the
+two-cell write (`KeccakFlagBits.valid`). -/
+theorem keccakOutCount_of_place {f : LeanVM.Semantics.KeccakFlags} {c : Fin 8} (hp : f.place = some c) :
+    2 ≤ Core.keccakOutCount f := by
+  have hv := f.valid
+  simp only [LeanVM.Semantics.KeccakFlagBits.valid, hp, Option.isNone_some, Bool.false_or] at hv
+  simp only [Core.keccakOutCount, LeanVM.Semantics.KeccakFlagBits.written]
+  split_ifs <;> simp_all
+
+/-- **A `KECCAK`'s relation** on the words of its cells, from the instruction's (`Guest.Holds`): its
+seventeen read cells' (`keccakIns` of its offsets) and its output run's (`keccakOuts`, as long as
+its flags say). -/
+theorem keccak_holds {pc m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : LeanVM.Semantics.KeccakFlags}
+    (h : Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f)) :
+    Core.KeccakHolds f ((keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).map (wd L fp))
+      ((keccakOuts out (Core.keccakOutCount f)).map (wd L fp)) := by
+  obtain ⟨cells, hr, input, hin, hw⟩ := h
+  have hc : Core.cellsOf ((keccakIns m0 m1 m2 m3 tail b8 cap x0 x1).map (wd L fp)) = cells := by
+    funext c
+    rw [Core.cellsOf, List.getD_eq_getElem?_getD, List.getElem?_map,
+      List.getElem?_eq_getElem (by simp [keccakIns]), Option.map_some, Option.getD_some,
+      List.getElem_eq_getD 0, keccakIns_getD _ _ _ _ _ _ _ _ _ c.isLt]
+    exact wd_of (hr c)
+  refine ⟨input, hc ▸ hin, ?_⟩
+  have hget : ∀ k < Core.keccakOutCount f,
+      ((keccakOuts out (Core.keccakOutCount f)).map (wd L fp)).getD k 0 = wd L fp (out + k) := by
+    intro k hk
+    rw [List.getD_eq_getElem?_getD, List.getElem?_map,
+      List.getElem?_eq_getElem (by simp [keccakOuts]; exact hk), Option.map_some, Option.getD_some,
+      List.getElem_eq_getD 0, keccakOuts_getD _ _ hk]
+  unfold KeccakWritesAt at hw
+  unfold Core.KeccakWrites
+  cases hp : f.place with
+  | some c =>
+    rw [hp] at hw
+    obtain ⟨a, ha, b, hb, hab⟩ := hw
+    have h2 := keccakOutCount_of_place hp
+    simp only
+    rw [hget 0 (by omega), hget 1 (by omega), Nat.add_zero, wd_of ha, wd_of hb]
+    exact hab
+  | none =>
+    rw [hp] at hw
+    intro c hc
+    rw [hget c.val (by simpa [Core.keccakOutCount] using hc)]
+    exact wd_of (hw c hc)
+
+theorem keccakOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {f : LeanVM.Semantics.KeccakFlags}
+    (h : keccakOk B ins outs f = true) :
+    ins.length = 17 ∧ outs.length = Core.keccakOutCount f ∧
+      Core.KeccakHolds f (ins.map (wd L fp)) (outs.map (wd L fp)) := by
   unfold keccakOk at h
   split at h
   · exact absurd h Bool.false_ne_true
@@ -250,28 +295,13 @@ theorem keccakOk_sound (hB : BookHolds L fp B) {ins outs : List ℕ} {inOdd outO
   obtain ⟨x, hx, hp⟩ := List.any_eq_true.mp h
   have hh := hB o x hx
   split at hp
-  · rename_i pc m0 m1 m2 m3 tail b8 cap out iO oO oC
+  · rename_i pc m0 m1 m2 m3 tail b8 cap out x0 x1 fl
     simp only [Bool.and_eq_true, beq_iff_eq] at hp
-    obtain ⟨⟨⟨⟨-, rfl⟩, rfl⟩, hins⟩, hout⟩ := hp
-    obtain ⟨input, output, hin, hout', hk⟩ := hh
-    have hlen : (o :: rest).length = oC.cellCount := by rw [hout, keccakOuts_length]
-    have ei : Core.cells13 (ins.map (wd L fp)) = input := by
-      funext c
-      rw [Core.cells13, hins, List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_eq_getElem (by simp [keccakIns]), Option.map_some, Option.getD_some,
-        List.getElem_eq_getD 0, keccakIns_getD _ _ _ _ _ _ _ c.isLt]
-      exact wd_of (hin c)
-    have eo : ∀ c : Fin 13, c.val < oC.cellCount →
-        Core.cells13 ((o :: rest).map (wd L fp)) c = output c := by
-      intro c hc
-      rw [Core.cells13, hout, List.getD_eq_getElem?_getD, List.getElem?_map,
-        List.getElem?_eq_getElem (by simp [keccakOuts]; exact hc), Option.map_some,
-        Option.getD_some, List.getElem_eq_getD 0, keccakOuts_getD _ _ hc]
-      exact wd_of (hout' c hc)
-    refine ⟨by rw [hins, keccakIns_eq]; rfl, oC, hlen, ?_⟩
-    rw [ei]
-    exact fun c hc ↦ (eo c hc).trans (hk c hc)
-  · exact absurd hp Bool.false_ne_true
+    obtain ⟨⟨⟨-, rfl⟩, hins⟩, hout⟩ := hp
+    refine ⟨by rw [hins, keccakIns_eq]; rfl, by rw [hout, keccakOuts_length], ?_⟩
+    rw [hins, hout]
+    exact keccak_holds (pc := pc) hh
+  · simp at hp
 
 theorem neOk_sound (hB : BookHolds L fp B) {x i p : ℕ} (h : neOk B x i p = true) :
     wd L fp p = wd L fp x * wd L fp i ∧ wd L fp p = 1 := by
@@ -436,9 +466,9 @@ theorem atomOk_sound {F : Exec.Facts} (hF : F.pows.Ok) (hB : BookHolds L fp B) {
   | assertNe x i p => exact neOk_sound hB h
   | rangeCheck x y t1 t2 k => exact rangeOk_sound hB h
   | assertInK a b => exact inKOk_sound hB h
-  | keccak ins outs inOdd outOdd =>
-    obtain ⟨h1, oc, h2, h3⟩ := keccakOk_sound hB h
-    refine ⟨by simpa [cellsOf] using h1, oc, by simpa [cellsOf] using h2, ?_⟩
+  | keccak ins outs flags =>
+    obtain ⟨h1, h2, h3⟩ := keccakOk_sound hB h
+    refine ⟨by simpa [cellsOf] using h1, by simpa [cellsOf] using h2, ?_⟩
     simp only [cellsOf, List.map_map] at h3
     exact h3
   | frameAddr p run => exact addrOk_sound hF hB hψ h
@@ -2008,7 +2038,7 @@ theorem atom_congr {a : Core.Atom} (h : ∀ v ∈ atomVals a, σ v = σ' v) :
     refine and_congr_right fun _ ↦ forall_congr' fun k ↦ forall_congr' fun hk ↦ ?_
     rw [h.2 _ (List.getElem_mem hk)]
   | hint => simp [Core.Atom.Holds]
-  | keccak ins outs inOdd outOdd =>
+  | keccak ins outs flags =>
     simp only [atomVals, List.mem_append] at h
     have hi : ins.map σ = ins.map σ' := List.map_congr_left fun v hv ↦ h v (.inl hv)
     have ho : outs.map σ = outs.map σ' := List.map_congr_left fun v hv ↦ h v (.inr hv)

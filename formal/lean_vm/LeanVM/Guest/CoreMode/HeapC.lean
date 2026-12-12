@@ -45,13 +45,20 @@ gives the object's cells; the semantics asks those preconditions where the cells
 
 **Frame runs at return.** The certificate may list cells of `frameAddr` runs (`HCert.fas`): cell `i` of a
 `frameAddr p run` whose `run[i]` an atom defines (`atomDst`), both among the top-level atoms before the body's
-first `ret` (`topAtoms`, `faOk`), so on every path that returns. They are pushed as write events at each `ret`,
-for its guarantees only (`faCells`): the frame cell holding `run[i]` is written by then (`FAW`, `PostOkC`).
+first `ret` (`topAtoms`, `faOk`), so on every path that returns. They are pushed as write events at each `ret`
+and a loop's tail, for its guarantees only (`faCells`): the frame cell holding `run[i]` is written by then (`FAW`,
+`PostOkC`).
+
+**Frame runs at calls.** The certificate may list cells of `frameAddr` runs at calls (`HCert.fac`, `(ks, kp, k)`): at a
+call on the values numbered `ks`, cell `k` of the `frameAddr (V.n kp) run`. They are pushed as write events before the
+call's preconditions are checked, for that check only (`facCells`, `reqG`): the frame walk's state at the call's `JUMP`
+has them written (`FaC`, `faCallOk`).
 
 **Runs split.** A run needed may be split at a symbolic index `k` (`catM`: `k·h` the upper bound's word by the
 kept equations, both exponents existing), merged from residues whose root is given (`mrgE`), and, after a
 dispatch on `x`, a block `⟨q, S, g^0, x·g^d⟩` that every kept arm `j` writes up to `j + d` (`ab`), or one whose base
-moves with the arm, `⟨q·x^a, S, g^0, hi·x^b⟩`, arm `j` writing `⟨q·g^(a·j), S, g^0, hi·g^(b·j)⟩` (`abx`).
+moves with the arm, `⟨q·x^a, S, g^0, hi·x^b⟩`, arm `j` writing `⟨q·g^(a·j), S, g^0, hi·g^(b·j)⟩` (`abx`); likewise a
+pointer run whose base moves with the arm (`abp`).
 
 **Loops.** A loop helper with `term = [(.val 0, end)]`: its shape (`loopShape`) checked, the pass over its body without the tail, the tail's `callIf` as a call, then its `ret []` (`tailC`): each guarantee written by the path, or, `end` being parameter `1` and the guarantee not over the counter, written by the path at the exit (`i' = end`, `i'` the next counter), the next iteration guaranteeing it otherwise; and a run `[counter, end)` over a base not over the counter is accumulated: the counter's point written by the path, the rest by the next iteration.
 
@@ -195,6 +202,10 @@ structure CX where
   fas : List (ℕ × ℕ)
   /-- The cells whose words are the values `DB + k` (`HCert.ders`). -/
   ders : List CCell
+  /-- The frame run cells at calls (`HCert.fac`). -/
+  fac : List (List ℕ × ℕ × ℕ)
+  /-- The frame run cells at reads (`HCert.far`). -/
+  far : List (ℕ × ℕ × ℕ)
 
 /-- `heapOk`'s part. -/
 def CX.toH (X : CX) : HX := ⟨X.pows, X.R, X.pre⟩
@@ -202,7 +213,7 @@ def CX.toH (X : CX) : HX := ⟨X.pows, X.R, X.pre⟩
 /-- The site under the further branch conditions `l`. -/
 def CX.ext (X : CX) (l : List CCond) : CX :=
   ⟨X.pows, X.R, X.pre, X.C, X.T, X.res, X.dv, X.hv, X.ga, X.sigOf, X.sig, X.params, l ++ X.path, X.eqk, X.fas,
-    X.ders⟩
+    X.ders, X.fac, X.far⟩
 
 /-- Two branch conditions are equal. -/
 def CCond.beq : CCond → CCond → Bool
@@ -449,8 +460,9 @@ noncomputable def ptsWR (X : CX) (st : CSt) (m : CCell) (offs : List ℕ) : List
   | ws => ptsW X st m offs ws
 
 /-- **A pointer fact needed**, the word at the cell `c` pointing to written cells at `offs`: a
-pointer fact in scope at `c` with them, a pointer run holding `c` with them, or `c`'s word named by a
-load event and the cells past it witnessed. The witnesses left. -/
+pointer fact in scope at `c` with them, a pointer run holding `c` with them, `c`'s word named by a
+load event and the cells past it witnessed, or `c` a cell of a pointer run with them extended by its point
+before it (`prepIdx`), that point's pointer fact witnessed. The witnesses left. -/
 noncomputable def ptrOk (X : CX) (st : CSt) (c : CCell) (offs : List ℕ) : List Wit → Option (List Wit)
   | .pf n :: ws => match getF st.pf n with
     | some p => bif p.1.beq c && subL offs p.2 then some ws else none
@@ -460,6 +472,9 @@ noncomputable def ptrOk (X : CX) (st : CSt) (c : CCell) (offs : List ℕ) : List
     | none => none
   | .word m :: ws => match getF st.sv m with
     | some p => bif p.1.beq c then ptsWR X st p.2 offs ws else none
+    | none => none
+  | .pfp r res :: ws => match getF st.pr r with
+    | some p => bif prepIdx (facts X st.env res) p.1 c && subL offs p.2 then ptrOk X st (prepQ p.1) offs ws else none
     | none => none
   | _ => none
 
@@ -482,14 +497,6 @@ noncomputable def ptrROk (X : CX) (st : CSt) (Q : PRun) (offs : List ℕ) : List
       then ptrPts X st Q.base Q.stride offs Q.lo.off (Q.hi.off - Q.lo.off) ws else none
   | _ => none
 
-/-- Signature cells at the slots `ms`, each with its witness: the witnesses left. -/
-noncomputable def reqP (X : CX) (st : CSt) (ms : List CCell) : List CCell → List Wit → Option (List Wit)
-  | [], ws => some ws
-  | c :: cs, w :: ws => match instC ms c with
-    | some c' => bif ptOk X st c' w then reqP X st ms cs ws else none
-    | none => none
-  | _ :: _, [] => none
-
 /-- Points needed at the cells `b·g^(S·j)`, `n` of them from `j`, one witness each: the witnesses
 left. -/
 noncomputable def ptsRun (X : CX) (st : CSt) (b : CCell) (S : ℕ) : ℕ → ℕ → List Wit → Option (List Wit)
@@ -510,11 +517,20 @@ def rootC (c : CCell) (S : ℕ) : CCell := ⟨c.bases.map fun b ↦ (b.1, b.2 / 
 /-- Residue `r` of a run of stride `S'` split in `S`: `base·g^(S'·r)`, stride `S'·S`, the bounds given. -/
 def mrgPart (Q : PRun) (S r : ℕ) (lo hi : CCell) : PRun := ⟨Q.base.shift (Q.stride * r), Q.stride * S, lo, hi⟩
 
-/-- Residues `r` to `r + n - 1`, one part each: the witnesses left. -/
+/-- **One part, or two**: `cat k` and the parts below and from the constant index `k` (`k < 2^62`, `runOk1` each), or
+one part (`runOk1`). The witnesses left. -/
+noncomputable def runOkC (X : CX) (st : CSt) (Q : PRun) : List Wit → Option (List Wit)
+  | .cat k :: ws => bif Nat.blt k capE then
+      (match runOk1 X st ⟨Q.base, Q.stride, Q.lo, ⟨[], k⟩⟩ ws with
+      | some ws' => runOk1 X st ⟨Q.base, Q.stride, ⟨[], k⟩, Q.hi⟩ ws'
+      | none => none) else none
+  | ws => runOk1 X st Q ws
+
+/-- Residues `r` to `r + n - 1`, one part or two each (`runOkC`): the witnesses left. -/
 noncomputable def mrgW (X : CX) (st : CSt) (Q : PRun) (S : ℕ) (lo hi : CCell) : ℕ → ℕ → List Wit →
     Option (List Wit)
   | _, 0, ws => some ws
-  | r, n + 1, ws => match runOk1 X st (mrgPart Q S r lo hi) ws with
+  | r, n + 1, ws => match runOkC X st (mrgPart Q S r lo hi) ws with
     | some ws' => mrgW X st Q S lo hi (r + 1) n ws'
     | none => none
 
@@ -524,10 +540,7 @@ noncomputable def mrgW (X : CX) (st : CSt) (Q : PRun) (S : ℕ) (lo hi : CCell) 
 `S`-th power the upper bound's word, `eqV`, or at least the upper bound, a fact `(hi, r^S·g)`). The witnesses
 left. -/
 noncomputable def runOk0 (X : CX) (st : CSt) (Q : PRun) : List Wit → Option (List Wit)
-  | .cat k :: ws => bif Nat.blt k capE then
-      (match runOk1 X st ⟨Q.base, Q.stride, Q.lo, ⟨[], k⟩⟩ ws with
-      | some ws' => runOk1 X st ⟨Q.base, Q.stride, ⟨[], k⟩, Q.hi⟩ ws'
-      | none => none) else none
+  | .cat k :: ws => runOkC X st Q (.cat k :: ws)
   | .mrg S res :: ws => bif Nat.blt 0 S && Q.lo.bases.isEmpty && Nat.beq (Q.lo.off % S) 0 && Nat.blt Q.lo.off capE &&
         ((rootC Q.hi S).pow S).beq Q.hi && hasExp (facts X st.env res) (rootC Q.hi S) then
       mrgW X st Q S ⟨[], Q.lo.off / S⟩ (rootC Q.hi S) 0 S ws else none
@@ -564,20 +577,39 @@ def Wit.toL : Wit → List Wit
   | _ => []
 
 /-- **A read's witness**: `ptOk`'s, or `der b S lo hi res ws`: the cell in the run `⟨b, S, lo, hi⟩` (`ptRun`, by these
-residuals' facts), the run made up by the chain `ws`, all of it (`runOk`). -/
+residuals' facts), the run made up by the chain `ws`, all of it (`runOk`), or `rdp ws`: the word read through has its
+pointer fact at the read's offset by the chain `ws`, all of it (`ptrOk`). -/
 noncomputable def ptOkD (X : CX) (st : CSt) (c : CCell) : Wit → Bool
   | .der b S lo hi res ws => ptRun (facts X st.env res) ⟨b, S, lo, hi⟩ c && match runOk X st ⟨b, S, lo, hi⟩ ws.toL with
     | some [] => true
     | _ => false
+  | .rdp ws => match srcOf st c with
+    | some a => match ptrOk X st a [c.off] ws.toL with
+      | some [] => true
+      | _ => false
+    | none => false
   | w => ptOk X st c w
 
+/-- Signature cells at the slots `ms`, each with its witness (`ptOkD`): the witnesses left. -/
+noncomputable def reqP (X : CX) (st : CSt) (ms : List CCell) : List CCell → List Wit → Option (List Wit)
+  | [], ws => some ws
+  | c :: cs, w :: ws => match instC ms c with
+    | some c' => bif ptOkD X st c' w then reqP X st ms cs ws else none
+    | none => none
+  | _ :: _, [] => none
+
+/-- **A run's cells, each a cell of another** (`ptRun`): constant bounds, at most `64` cells. -/
+def ptsIn (F : List (CCell × CCell)) (Q R : PRun) : Bool :=
+  constR Q && Nat.ble (Q.hi.off - Q.lo.off) 64 &&
+    (List.range (Q.hi.off - Q.lo.off)).all fun j ↦ ptRun F R (Q.base.shift (Q.stride * (Q.lo.off + j)))
+
 /-- **A run needed, inside one made up** (`drv b S lo hi res` and its witnesses): the run `⟨b, S, lo, hi⟩` by its
-witnesses (`runOk`), `Q` in it (`runRun` by these residuals' facts, or a residual `subR`); else `runOk`. The witnesses
-left. -/
+witnesses (`runOk`), `Q` in it (`runRun` by these residuals' facts, or a residual `subR`, or each of its cells,
+`ptsIn`); else `runOk`. The witnesses left. -/
 noncomputable def runOkD (X : CX) (st : CSt) (Q : PRun) : List Wit → Option (List Wit)
   | .drv b S lo hi res :: ws => match runOk X st ⟨b, S, lo, hi⟩ ws with
-    | some ws' => bif runRun (facts X st.env res) st.eqs Q ⟨b, S, lo, hi⟩ || subRun X st.env res Q ⟨b, S, lo, hi⟩
-        then some ws' else none
+    | some ws' => bif runRun (facts X st.env res) st.eqs Q ⟨b, S, lo, hi⟩ || subRun X st.env res Q ⟨b, S, lo, hi⟩ ||
+        ptsIn (facts X st.env res) Q ⟨b, S, lo, hi⟩ then some ws' else none
     | none => none
   | ws => runOk X st Q ws
 
@@ -636,16 +668,26 @@ noncomputable def derSt (X : CX) : List ℕ → CSt → CSt
     | some c => (st.setSrc (DB + k) c).seq fun st ↦ derSt X ks st
     | none => derSt X ks st
 
+/-- Write events of the cells, in order. -/
+noncomputable def pushL : List CCell → CSt → CSt
+  | [], st => st
+  | c :: cs, st => c.seq fun c ↦ (st.push c).seq fun st ↦ pushL cs st
+
+/-- **The frame run cells at a call** on `args` (`HCert.fac`): `(ks, kp, k)` with `ks` the arguments' numbers, the cell
+`V.n kp · g^k`, at the environment's monomials. -/
+noncomputable def facCells (env : Trie CCell) (fac : List (List ℕ × ℕ × ℕ)) (args : List V) : List CCell :=
+  (fac.filter fun q ↦ q.1 == args.map V.idx).map fun q ↦ ((getF env q.2.1).getD (baseC q.2.1)).shift q.2.2
+
 /-- **A callee's preconditions at a call** of `g` on `args` (monomials `ma`): the ghost monomials the
-certificate names, as many as `g` has ghosts, after the arguments; first, the cells of the words at cells they
-name (`derKs`) each witnessed, then the preconditions with those words loaded from their cells (`derSt`). The
-witnesses left. -/
-noncomputable def reqG (X : CX) (st : CSt) (ma : List CCell) (g : FnId) (args : List V) (ws : List Wit) :
+certificate names, as many as `g` has ghosts, after the arguments; the call's frame run cells pushed (`facCells`, for
+this check only); first, the cells of the words at cells they name (`derKs`) each witnessed, then the preconditions
+with those words loaded from their cells (`derSt`). The witnesses left. -/
+noncomputable def reqG (X : CX) (st0 : CSt) (ma : List CCell) (g : FnId) (args : List V) (ws : List Wit) :
     Option (List Wit) :=
   bif Nat.beq (gargsOf X.ga g args).length (X.sigOf g).ghosts then
-    (match derWs X st (derKs (gargsOf X.ga g args)) ws with
-    | some ws' => reqS X (derSt X (derKs (gargsOf X.ga g args)) st) (ma ++ gargsOf X.ga g args) (X.sigOf g) ws'
-    | none => none) else none
+    ((pushL (facCells st0.env X.fac args) st0).seq fun st ↦ match derWs X st (derKs (gargsOf X.ga g args)) ws with
+      | some ws' => reqS X (derSt X (derKs (gargsOf X.ga g args)) st) (ma ++ gargsOf X.ga g args) (X.sigOf g) ws'
+      | none => none) else none
 
 /-- A fact `(a, g^h)` with `h ≤ j`, `h < 2^62`: the exponent of `a` below `j`. -/
 def hasFU (F : List (CCell × CCell)) (a : CCell) (j : ℕ) : Bool :=
@@ -670,11 +712,6 @@ def instAllR (ms : List CCell) : List CRun → Option (List PRun)
   | r :: rs => match instR ms r, instAllR ms rs with
     | some q, some qs => some (q :: qs)
     | _, _ => none
-
-/-- Write events of the cells, in order. -/
-noncomputable def pushL : List CCell → CSt → CSt
-  | [], st => st
-  | c :: cs, st => c.seq fun c ↦ (st.push c).seq fun st ↦ pushL cs st
 
 /-- Runs into the scope, in order. -/
 noncomputable def pushRL : List PRun → CSt → CSt
@@ -812,6 +849,12 @@ def abHead : List Wit → List AbE × List Wit
   | .abx q a S hi b :: ws => ((q, a, S, hi, b) :: (abHead ws).1, (abHead ws).2)
   | ws => ([], ws)
 
+/-- A dispatch's leading `abp` entries (after its `ab`s and `abx`s), each a block and its offsets, and the witnesses
+after them. -/
+def apHead : List Wit → List (AbE × List ℕ) × List Wit
+  | .abp q a S hi b offs :: ws => (((q, a, S, hi, b), offs) :: (apHead ws).1, (apHead ws).2)
+  | ws => ([], ws)
+
 /-- Arm `j`'s run of a block. -/
 def abArmR (j : ℕ) (e : AbE) : PRun := ⟨e.1.shift (e.2.1 * j), e.2.2.1, ⟨[], 0⟩, e.2.2.2.1.shift (e.2.2.2.2 * j)⟩
 
@@ -822,24 +865,37 @@ noncomputable def abRuns (X : CX) (st : CSt) (j : ℕ) : List AbE → List Wit �
     | some ws' => abRuns X st j l ws'
     | none => none
 
-/-- **A dispatch arm `j`'s blocks** `abs` (`abArmR`), with the callee `g` on the arguments `ma`: in the state with the
-callee's guarantees pushed (as `vpArm`), each run witnessed. The witnesses left. -/
+/-- The pointer runs of a dispatch arm `j`'s pointer blocks, each with its witnesses: the witnesses left. -/
+noncomputable def apRuns (X : CX) (st : CSt) (j : ℕ) : List (AbE × List ℕ) → List Wit → Option (List Wit)
+  | [], ws => some ws
+  | e :: l, ws => match ptrROk X st (abArmR j e.1) e.2 ws with
+    | some ws' => apRuns X st j l ws'
+    | none => none
+
+/-- **A dispatch arm `j`'s blocks** `abs` and pointer blocks `aps` (`abArmR`), with the callee `g` on the arguments
+`ma`: in the state with the callee's guarantees pushed (as `vpArm`), each run, then each pointer run, witnessed. The
+witnesses left. -/
 noncomputable def abArm (X : CX) (st : CSt) (ma : List CCell) (g : FnId) (rets : List V) (j : ℕ)
-    (abs : List AbE) (ws : List Wit) : Option (List Wit) :=
-  match abs with
-  | [] => some ws
-  | _ :: _ => match monos st.env rets with
+    (abs : List AbE) (aps : List (AbE × List ℕ)) (ws : List Wit) : Option (List Wit) :=
+  match abs, aps with
+  | [], [] => some ws
+  | _, _ => match monos st.env rets with
     | some mr0 => match pushPost (X.sigOf g) (ma ++ setRM mr0 (instRM ma (X.sigOf g).retM)) st with
-      | some S => abRuns X S j abs ws
+      | some S => (abRuns X S j abs ws).bind (apRuns X S j aps)
       | none => none
     | none => none
 
 /-- `c·mx^a` (`c` itself for `a = 0`). -/
 def abBase (mx c : CCell) (a : ℕ) : CCell := bif Nat.beq a 0 then c else c.mul (mx.pow a)
 
-/-- The runs a dispatch's blocks give, `x`'s monomial `mx`: `⟨q·mx^a, S, g^0, hi·mx^b⟩`. -/
-def abPost (mx : CCell) (abs : List AbE) : List PRun :=
-  abs.map fun e ↦ ⟨abBase mx e.1 e.2.1, e.2.2.1, ⟨[], 0⟩, abBase mx e.2.2.2.1 e.2.2.2.2⟩
+/-- The run a dispatch's block gives, `x`'s monomial `mx`: `⟨q·mx^a, S, g^0, hi·mx^b⟩`. -/
+def abRun (mx : CCell) (e : AbE) : PRun := ⟨abBase mx e.1 e.2.1, e.2.2.1, ⟨[], 0⟩, abBase mx e.2.2.2.1 e.2.2.2.2⟩
+
+/-- The runs a dispatch's blocks give. -/
+def abPost (mx : CCell) (abs : List AbE) : List PRun := abs.map (abRun mx)
+
+/-- The pointer runs a dispatch's pointer blocks give, each with its offsets. -/
+def apPost (mx : CCell) (aps : List (AbE × List ℕ)) : List (PRun × List ℕ) := aps.map fun e ↦ (abRun mx e.1, e.2)
 
 /-- The cells of a dispatch's returned pointers, at the returned words' monomials `mr`. -/
 def vpCells (mr : List CCell) (vps : List (ℕ × List ℕ)) : List CCell :=
@@ -849,16 +905,17 @@ def vpCells (mr : List CCell) (vps : List (ℕ × List ℕ)) : List CCell :=
 
 /-- Each arm's preconditions at the slots `ms`, arm indices from `j`, an arm left out by `armSkip`;
 arm `j`'s seeing the guarantees of earlier dispatches' arms `j` on the same selector (`condSt`), then its
-returned pointers (`vpArm`) and blocks (`abArm`): the witnesses left and the arms kept. -/
+returned pointers (`vpArm`) and blocks and pointer blocks (`abArm`): the witnesses left and the arms kept. -/
 noncomputable def reqArmsX (X : CX) (st : CSt) (ms : List CCell) (args rets : List V) (vps : List (ℕ × List ℕ))
-    (abs : List AbE) (x : V) (mx : CCell) : ℕ → List FnId → List Wit → Option (List Wit × List FnId)
+    (abs : List AbE) (aps : List (AbE × List ℕ)) (x : V) (mx : CCell) :
+    ℕ → List FnId → List Wit → Option (List Wit × List FnId)
   | _, [], ws => some (ws, [])
   | j, g :: gs, ws => match armSkip X st mx j ws with
-    | some ws' => reqArmsX X st ms args rets vps abs x mx (j + 1) gs ws'
+    | some ws' => reqArmsX X st ms args rets vps abs aps x mx (j + 1) gs ws'
     | none => match reqG (X.ext (carm x j)) (condSt mx j st.cd st) ms g args ws with
       | some ws' => match vpArm (X.ext (carm x j)) (condSt mx j st.cd st) ms g rets vps ws' with
-        | some ws'' => match abArm (X.ext (carm x j)) (condSt mx j st.cd st) ms g rets j abs ws'' with
-          | some ws3 => (reqArmsX X st ms args rets vps abs x mx (j + 1) gs ws3).map fun p ↦ (p.1, g :: p.2)
+        | some ws'' => match abArm (X.ext (carm x j)) (condSt mx j st.cd st) ms g rets j abs aps ws'' with
+          | some ws3 => (reqArmsX X st ms args rets vps abs aps x mx (j + 1) gs ws3).map fun p ↦ (p.1, g :: p.2)
           | none => none
         | none => none
       | none => none
@@ -1041,21 +1098,22 @@ def meetVL (sigOf : FnId → HSig) (ms : List CCell) (gs : List FnId) : List CCe
 
 /-- **A dispatch** on `x`: every arm's preconditions but the arms a fact rules out (`armSkip`); the
 returned words' monomials every arm kept gives, then what every arm kept guarantees pushed (cells, runs,
-pointer facts, pointer runs), its returned pointers' cells (`vp`) and its blocks' runs (`ab`); and each arm's
-guarantees kept under the selector (`condE`). -/
+pointer facts, pointer runs), its returned pointers' cells (`vp`), its blocks' runs (`ab`) and its pointer blocks'
+pointer runs (`abp`); and each arm's guarantees kept under the selector (`condE`). -/
 noncomputable def dispC (X : CX) (st : CSt) (x : V) (fs : List FnId) (args rets : List V) : Option CSt :=
   match monos st.env args, monoOf st.env x, getF X.C st.nc with
-  | some ma, some mx, some ws => match reqArmsX X st ma args rets (vpHead ws).1 (abHead (vpHead ws).2).1 x mx 0 fs
-      (abHead (vpHead ws).2).2 with
+  | some ma, some mx, some ws => match reqArmsX X st ma args rets (vpHead ws).1 (abHead (vpHead ws).2).1
+      (apHead (abHead (vpHead ws).2).2).1 x mx 0 fs (apHead (abHead (vpHead ws).2).2).2 with
     | some ([], []) => some st.nextC
     | some ([], g :: gs) => (retDefs rets ((instRM ma (X.sigOf g).retM).filter
           (meetM (gs.map fun g' ↦ instRM ma (X.sigOf g').retM))) st.nextC).seq fun st1 ↦
         match monos st1.env rets with
         | some mr => match instArms X.sigOf (ma ++ mr) (g :: gs) with
-          | some (p :: ps, r :: rs) => some ((pushRL (abPost mx (abHead (vpHead ws).2).1) (pushL (vpCells mr (vpHead ws).1)
+          | some (p :: ps, r :: rs) => some ((pushPRL (apPost mx (apHead (abHead (vpHead ws).2).2).1)
+              (pushRL (abPost mx (abHead (vpHead ws).2).1) (pushL (vpCells mr (vpHead ws).1)
               (pushPtrM (instArmsP X.sigOf (ma ++ mr) (g :: gs))
               (pushRL (r.filter (meetR rs)) (svPut (meetVL X.sigOf (ma ++ mr) (g :: gs) (p.filter (meetC ps)) st1.n)
-                (pushL (p.filter (meetC ps)) st1)))))).addCd
+                (pushL (p.filter (meetC ps)) st1))))))).addCd
                 (bif Nat.blt fs.length capE then [⟨mx, condE X.sigOf (ma ++ mr) fs⟩] else []))
           | _ => none
         | none => none
@@ -1175,14 +1233,34 @@ noncomputable def divOf (X : CX) (st : CSt) (d q b : V) : Option (ℕ × CCell) 
     | _, _ => none
   | none => none
 
-/-- **An atom**: `heapOk`'s, a read's witness any of `ptOk`'s, a read through a load event of its
-cell taking the word stored (`hvDef`), a `mul` dividing out a listed quotient (`divOf`). -/
+/-- **The frame run cells at a read** into `d` (`HCert.far`): `(d, kp, k)`, the cell `V.n kp · g^k`, at the environment's
+monomials. -/
+noncomputable def farCells (env : Trie CCell) (far : List (ℕ × ℕ × ℕ)) (d : V) : List CCell :=
+  (far.filter fun q ↦ Nat.beq q.1 d.idx).map fun q ↦ ((getF env q.2.1).getD (baseC q.2.1)).shift q.2.2
+
+/-- **The cells of the frame run whose address is the value numbered `k`**, among the frame run cells at a `load` of
+`V.n k` (`HCert.far`, its entries `(k, k, i)`). -/
+def pfaKs (far : List (ℕ × ℕ × ℕ)) (k : ℕ) : List ℕ :=
+  (far.filter fun q ↦ Nat.beq q.1 k && Nat.beq q.2.1 k).map fun q ↦ q.2.2
+
+/-- **A frame run's address at the cell `c`**: past a `load d` of the run's own address, the pointer fact `(c, ks)`, `ks`
+its cells among the frame run cells at the `load` (`pfaKs`), which the frame walk has written at its `DEREF`. -/
+noncomputable def pfaPush (far : List (ℕ × ℕ × ℕ)) (c : CCell) (d : V) (st : CSt) : CSt :=
+  match vnum d with
+  | some k => match pfaKs far k with
+    | [] => st
+    | i :: is => st.pushP (c, i :: is)
+  | none => st
+
+/-- **An atom**: `heapOk`'s, a read's witness any of `ptOk`'s (its frame run cells pushed, `farCells`, for its check
+only), a read through a load event of its cell taking the word stored (`hvDef`), a frame run's address at its cell
+(`pfaPush`), a `mul` dividing out a listed quotient (`divOf`). -/
 noncomputable def atomC0 (X : CX) (st : CSt) : Atom → Option CSt
   | .load d p off => match monoOf st.env p with
     | some m => (m.shift off).seq fun c ↦ match readWitT X.R d p off with
-      | some w => bif ptOkD X st c w then (hvDef X st c d w).seq fun st1 ↦ some (loadPush (gwDef X.sig st1 c d) c d)
-          else none
-      | none => some (loadPush (gwDef X.sig st c d) c d)
+      | some w => bif ptOkD X (pushL (farCells st.env X.far d) st) c w then
+          (hvDef X st c d w).seq fun st1 ↦ some (pfaPush X.far c d (loadPush (gwDef X.sig st1 c d) c d)) else none
+      | none => some (pfaPush X.far c d (loadPush (gwDef X.sig st c d) c d))
     | none => none
   | .mul d a b => match divOf X st d a b, divOf X st d b a with
     | some p, _ => some (st.def p.1 p.2)
@@ -1411,8 +1489,8 @@ noncomputable def tailPR (X : CX) (st : CSt) (mp mx : List CCell) (ex : Bool) (e
             | none => none
           | _, _ => none) else none
 
-/-- **A loop's `ret []` after its tail call** `callIf c self (i' :: _)`, the loop's end `ei`. -/
-noncomputable def tailC (X : CX) (st : CSt) (args : List V) (ei : CIdx) : Bool :=
+/-- `tailC` once the frame run cells guaranteed at return are pushed. -/
+noncomputable def tailC1 (X : CX) (st : CSt) (args : List V) (ei : CIdx) : Bool :=
   match args, monos st.env X.params, getF X.T st.nt with
   | i' :: _, some mp, some ws => match monoOf st.env i' with
     | some mi => match tailP X st mp (setNth mp 1 mi) (CIdx.beq ei (.val 1)) X.sig.post ws with
@@ -1426,6 +1504,11 @@ noncomputable def tailC (X : CX) (st : CSt) (args : List V) (ei : CIdx) : Bool :
       | none => false
     | none => false
   | _, _, _ => false
+
+/-- **A loop's `ret []` after its tail call** `callIf c self (i' :: _)`, the loop's end `ei`: the frame run cells
+guaranteed at return pushed (`faCells`, as at a return, `retC`), then `tailC1`. -/
+noncomputable def tailC (X : CX) (st0 : CSt) (args : List V) (ei : CIdx) : Bool :=
+  (pushL (faCells st0.env X.fas) st0).seq fun st ↦ tailC1 X st args ei
 
 /-- A loop's end as `loopShape` takes it. -/
 def endOf : CIdx → Option (Option ℕ)
@@ -1543,14 +1626,20 @@ def dupC (ds : List ℕ) (c : V) : Bool := match vnum c with
   | none => false
 
 /-- **The continuations checked in each branch** (`HCert.dups`): a top-level `ite c z n` followed by `ss`, `c`
-listed, as `ite c (z ++ ss) (n ++ ss)` (one walk, `walk_dupB`). -/
-def dupB (ds : List ℕ) : List Stmt → List Stmt
+listed, as `ite c (k (z ++ ss)) (k (n ++ ss))`, `k` the branches' own (one walk, `walk_dupB`). -/
+def dupB (ds : List ℕ) (k : List Stmt → List Stmt) : List Stmt → List Stmt
   | [] => []
-  | .ite c z n :: ss => bif dupC ds c then [.ite c (z ++ ss) (n ++ ss)] else .ite c z n :: dupB ds ss
-  | s :: ss => s :: dupB ds ss
+  | .ite c z n :: ss => bif dupC ds c then [.ite c (k (z ++ ss)) (k (n ++ ss))] else .ite c z n :: dupB ds k ss
+  | s :: ss => s :: dupB ds k ss
 
-/-- The body the pass reads: `f.body`, its listed `ite`s' continuations in each branch (`dupB`). -/
-def bodyC (ds : List ℕ) (body : List Stmt) : List Stmt := bif ds.isEmpty then body else dupB ds body
+/-- `dupB` again in the branches, `n` levels deep. -/
+def dupN (ds : List ℕ) : ℕ → List Stmt → List Stmt
+  | 0, ss => ss
+  | n + 1, ss => dupB ds (dupN ds n) ss
+
+/-- The body the pass reads: `f.body`, its listed `ite`s' continuations in each branch, and so on in the branches
+(`dupN`, as deep as the list is long). -/
+def bodyC (ds : List ℕ) (body : List Stmt) : List Stmt := bif ds.isEmpty then body else dupN ds ds.length body
 
 /-- **The heap check with calls and loops, one certificate.** The parameters `V.n i`, the preconditions over them, no
 ghost value named, the entry state, then the pass over the body, or a loop helper's
@@ -1561,12 +1650,12 @@ noncomputable def heapOkC1 (pows : PowTree) (sigOf : FnId → HSig) (f : Fn) (H 
     faOk (topAtoms f.body) (dstKeys (topAtoms f.body)) H.fas &&
     H.readT.seq fun R ↦ (trieFrom H.sig.pre 0 .nil).seq fun P ↦ (trieFrom H.calls 0 .nil).seq fun C ↦
       (trieFrom H.rets 0 .nil).seq fun T ↦ (trieFrom H.res 0 .nil).seq fun RS ↦ (keysT H.divs .nil).seq fun DV ↦ (keysT H.hvs .nil).seq fun HV ↦ (keysT H.eqs .nil).seq fun EQ ↦
-        match initC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩ with
+        match initC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.fac, H.far⟩ with
         | some st0 => match H.sig.term with
-          | [] => (chkC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩
+          | [] => (chkC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.fac, H.far⟩
               (bodyC H.dups f.body) st0).isSome
           | [(.val 0, ei)] => H.sig.retM.isEmpty && H.sig.postV.isEmpty && H.sig.retEq.isEmpty && H.sig.postQ.isEmpty &&
-            loopC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders⟩ f ei st0
+            loopC ⟨pows, R, P, C, T, RS, DV, HV, H.gargs, sigOf, H.sig, f.params, [], EQ, H.fas, H.ders, H.fac, H.far⟩ f ei st0
           | _ => false
         | none => false
 

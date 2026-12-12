@@ -156,7 +156,15 @@ theorem honB_long {j : ℕ} {fn : Fn} {cs ss : List ℕ} (hc : BWins (cellsB j) 
 
 /-- **`faOkB` of a function with no `frameAddr`.** -/
 theorem faOkB_of_noFA {j : ℕ} {Cf : CFun} (h : noFA Cf.fn.body = true) : faOkB j Cf = true := by
-  simp [faOkB, faNeedK, faTail, h]
+  unfold faOkB
+  rw [noFA, stmtsAll_eq] at h
+  rw [stmtsAll_eq]
+  refine Bool.or_eq_true_iff.mpr (.inr (List.all_eq_true.mpr fun s hs ↦ ?_))
+  have hs' := List.all_eq_true.mp h s hs
+  unfold faCellB
+  split
+  · simp at hs'
+  · rfl
 
 end
 

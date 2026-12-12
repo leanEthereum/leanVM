@@ -177,7 +177,6 @@ private theorem addrOrLitInterpLoad_frame [Labels] {d₀ d₂₀ : DataMem} {m :
     | addr a => exact load_frame hf _ w hret h
     | pool _ => exact hret _ m d₂ hf h
 
-set_option maxHeartbeats 400000 in
 private theorem operation_interp_frame [Labels] {d₀ d₂₀ : DataMem} {w : RegWidth}
     (op : Operation w) (p : Std.Rco Int64) {m : MachineData} {d₂ : DataMem}
     (hf : MemFrame d₀ d₂₀ m.dmem d₂)

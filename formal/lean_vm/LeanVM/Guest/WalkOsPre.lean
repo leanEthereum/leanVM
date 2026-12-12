@@ -20,8 +20,8 @@ import LeanVM.Guest.Value.Bits
 * `qWins_of_lp`: from `level_positions`' meaning (`MeaningLevelPositions`, `Whir/LpSound`), the
   records at `queries` hold pointers to the path windows of every query its `S·128/d` decodes
   cover.
-* `lp_walk`: from a call of a specialization of `lpTable` at
-  `[w0, fs0..fs4, queries, tabs, g^S]`, `QWins` below `g^n` for `n + 1 ≤ S·128/d` records.
+* `lp_walk`: from a call of a specialization of `lpTable` at `[w0, t0, queries, tabs, g^S]`,
+  `QWins` below `g^n` for `n + 1 ≤ S·128/d` records.
 -/
 
 namespace LeanVM.Guest.End
@@ -37,7 +37,7 @@ variable {rd : Reader}
 cover, the record of query `e` at `queries·g^e`. -/
 theorem qWins_of_lp {S d cd n : ℕ} (hd : 1 ≤ 128 / d) (hq : n + 1 ≤ S * (128 / d)) (hn : n < 992)
     {args rets : List E} (h : MeaningLevelPositions S d cd rd args rets) :
-    QWins rd (d - cd) (args.getD 6 0) (gen ^ n) := by
+    QWins rd (d - cd) (args.getD 2 0) (gen ^ n) := by
   intro m e hm hm33 hem w hw
   obtain rfl : n = m := gen_pow_inj (by omega) (by omega) hm
   have hjj : e / (128 / d) < S := by
@@ -47,27 +47,30 @@ theorem qWins_of_lp {S d cd n : ℕ} (hd : 1 ≤ 128 / d) (hq : n + 1 ≤ S * (1
     have := Nat.div_add_mod e (128 / d)
     rw [Nat.mul_comm] at this
     omega
-  have hdec := h.1 (e / (128 / d)) hjj
+  obtain ⟨rs, t, -, hdec0, -⟩ := h
+  have hdec := hdec0 (e / (128 / d)) hjj
   simp only [MeaningDecodeQueryWindows] at hdec
   obtain ⟨-, p, hptr, hrun⟩ := hdec.2 (e % (128 / d)) (Nat.mod_lt _ (by omega))
   rw [loadHolds_mul_gen_pow, he] at hptr
   rw [loadHolds_unique hw hptr]
   exact winsP_of_run hrun
 
-/-- **A call of `level_positions`** of `lpTable` at `[w0, fs0..fs4, queries, tabs, g^S]`, the
-table at `tabs`: the records below `g^n` at `queries` hold pointers to path windows, `n + 1`
-queries its `S` squeezes cover. -/
-theorem lp_walk {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {e : FnId × FnId × ℕ × ℕ}
+/-- **A call of `level_positions`** of `lpTable` at `[w0, t0, queries, tabs, g^S]`, the table at
+`tabs`: the records below `g^n` at `queries` hold pointers to path windows, `n + 1` queries its
+`S` squeezes cover. -/
+theorem lp_walk {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) (hrd : rd = L.read)
+    {e : FnId × FnId × ℕ × ℕ}
     (he : e ∈ lpTable) {S n : ℕ} (hn : n < 992) (hcov : lpCovers S n e.2.2.1 e.2.2.2 = true)
-    {args rets : List E} (hwt : WinTabs L.read (args.getD 7 0)) (hSg : args.getD 8 0 = gen ^ S)
-    (hrel : coreProgram.Rel L.read e.1 args rets) :
-    QWins L.read (e.2.2.1 - e.2.2.2) (args.getD 6 0) (gen ^ n) := by
+    {args rets : List E} (hwt : WinTabs rd (args.getD 3 0)) (hSg : args.getD 4 0 = gen ^ S)
+    (hrel : coreProgram.Rel rd e.1 args rets) :
+    QWins rd (e.2.2.1 - e.2.2.2) (args.getD 2 0) (gen ^ n) := by
   obtain ⟨hf, hl⟩ := lpTable_ok e he
   simp only [lpCovers, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq, beq_iff_eq,
     List.contains_iff_mem] at hcov
   obtain ⟨⟨⟨⟨⟨hq, hper⟩, hpw⟩, hs0⟩, hso⟩, hshape⟩ := hcov
   have hm := Whir.lp_sound hf hl hpw hs0 hso
-    (fun a r ha hc ↦ decode_query_windows_all_holds _ hshape hκ L a r ha hc) hwt hSg hrel
+    (fun a r ha hc ↦ hrd ▸ decode_query_windows_all_holds _ hshape hκ L rd hrd a r (hrd ▸ ha) hc)
+    hwt hSg hrel
   exact qWins_of_lp hper hq hn hm
 
 end

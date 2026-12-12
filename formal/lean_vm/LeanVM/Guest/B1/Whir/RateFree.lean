@@ -51,15 +51,13 @@ theorem osB_wl : osB (c.withLevels L) = osB c := rfl
 
 theorem osSpread_wl : osSpread (c.withLevels L) = osSpread c := rfl
 
-theorem osRound_wl (cp last : Bool) (i : ℕ) (s : OsSt) :
-    osRound (c.withLevels L) cp last i s = osRound c cp last i s := by
-  dsimp only [osRound, osRoundCore, osFch, osCoefs, osPadV, osB_wl]
+theorem osRound_wl (i : ℕ) (s : OsSt) : osRound (c.withLevels L) i s = osRound c i s := by
+  dsimp only [osRound, osRoundCore, osFch, osCoefs, osB_wl]
 
-theorem osRounds_wl : ∀ (cp : Bool) (i n : ℕ) (s : OsSt),
-    osRounds (c.withLevels L) cp i n s = osRounds c cp i n s
-  | _, _, 0, _ => rfl
-  | cp, i, n + 1, s => by
-    simp only [osRounds, osRound_wl, osRounds_wl false (i + 1) n]
+theorem osRounds_wl : ∀ (i n : ℕ) (s : OsSt), osRounds (c.withLevels L) i n s = osRounds c i n s
+  | _, 0, _ => rfl
+  | i, n + 1, s => by
+    simp only [osRounds, osRound_wl, osRounds_wl (i + 1) n]
 
 theorem osGlue_wl (lvl : ℕ) (s : OsSt) : osGlue (c.withLevels L) lvl s = osGlue c lvl s := by
   dsimp only [osGlue, osOodSc, osBetas, osMus, osB_wl]
@@ -170,7 +168,7 @@ theorem osBody_wl : osBody (c.withLevels L) = osBody (c.withLevels (L.map OsLv.r
   simp only [osBody, osHead, osLanes, osLanesChk, osTail, osFinish, osLevels_wl, osBases_wl, osResiduals_wl,
     osOodWeights_wl, osPtBlks_congr _ (hpt _), List.length_map, getD_rf, headD_rf, OsLv.rf_folds,
     OsLv.rf_logCols, ← List.map_take, ← List.map_tail, List.map_map, osFmsg, osRoots, osPosTab, osQpos,
-    osOver, osPadV, osRest, osZeros, osSpread_wl, osB_wl]
+    osOver, osHeadK, osRest, osZeros, osSpread_wl, osB_wl]
   simp only [Function.comp_def, OsLv.rf_rf]
 
 /-- **The body reads the levels' rate-free columns alone.** -/

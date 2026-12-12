@@ -1,8 +1,8 @@
 const std = @import("std");
 const lpq = @import("lean_pq");
 
-const message: lpq.Message = [_]u8{0x42} ** 32;
-const other_message: lpq.Message = [_]u8{0x43} ** 32;
+const message: lpq.Message = [_]u8{0x42} ** 36;
+const other_message: lpq.Message = [_]u8{0x43} ** 36;
 
 test "leanXMSS signs and verifies" {
     const seed: lpq.Seed = [_]u8{1} ** 32;
@@ -90,10 +90,10 @@ test "secret keys round trip through bytes" {
 
 test "VRF key opens its slots" {
     const seed: lpq.Seed = [_]u8{9} ** 32;
-    var key = try lpq.VrfKey.initPruned(seed, 100, 200);
+    var key = try lpq.VrfKey.initPruned(seed, 100, 199);
     defer key.deinit();
     var expected_root: lpq.VrfRoot = undefined;
-    _ = try std.fmt.hexToBytes(&expected_root, "c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
+    _ = try std.fmt.hexToBytes(&expected_root, "3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
 
     const root = try key.root();
     try std.testing.expectEqual(expected_root, root);
@@ -106,20 +106,19 @@ test "VRF key opens its slots" {
 
     try std.testing.expectError(error.NativeFailure, key.proof(99));
     try std.testing.expectError(error.NativeFailure, key.proof(200));
-    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.initPruned(seed, 5, 5));
-    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.initPruned(seed, 0, (1 << 31) + 1));
+    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.initPruned(seed, 5, 4));
 }
 
 test "VRF key loads from its cache" {
     const allocator = std.testing.allocator;
     const seed: lpq.Seed = [_]u8{9} ** 32;
-    var key = try lpq.VrfKey.initPruned(seed, 100, 200);
+    var key = try lpq.VrfKey.initPruned(seed, 100, 199);
     defer key.deinit();
     const cache = try key.cacheToBytes(allocator);
     defer allocator.free(cache);
 
     var root: lpq.VrfRoot = undefined;
-    _ = try std.fmt.hexToBytes(&root, "c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
+    _ = try std.fmt.hexToBytes(&root, "3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
     var loaded = try lpq.VrfKey.fromCacheBytes(seed, root, cache);
     defer loaded.deinit();
     const reencoded = try loaded.cacheToBytes(allocator);
@@ -128,7 +127,7 @@ test "VRF key loads from its cache" {
     try lpq.vrfVerify(root, 150, &try loaded.proof(150));
 
     try std.testing.expectError(error.NativeFailure, lpq.VrfKey.fromCacheBytes(seed, root, cache[0 .. cache.len - 1]));
-    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.fromCacheBytes(seed, [_]u8{0} ** 32, cache));
+    try std.testing.expectError(error.NativeFailure, lpq.VrfKey.fromCacheBytes(seed, [_]u8{0} ** 36, cache));
 }
 
 test "aggregates recursively and round trips through bytes" {

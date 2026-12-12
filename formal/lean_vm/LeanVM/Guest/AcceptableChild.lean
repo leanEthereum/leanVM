@@ -230,8 +230,8 @@ open Coverage
 for every iv, statement and witness with `NodeRelation`, within the deployed limits
 (`DeployedLimits`), every child one the guest program accepts (`AcceptableChild`: at one of its
 opening arms, its openings agreeing), there is a valid execution of the guest program
-on the statement's digest of committed size at most `2^30`. Proved by
-`LeanVM.Guest.Budget.guest_complete_on_acceptable_children`. -/
+on the statement's digest of committed size at most `2^30`. The executor's run gives one
+(`LeanVM.Guest.EndExec.execute_guest_complete`). -/
 abbrev GuestCompleteOnAcceptableChildren : Prop :=
   ∀ (iv : Digest256) (statement : NodeStatement) (witness : NodeWitness),
     NodeRelation (bytecodeWords guestProgram) iv statement witness →

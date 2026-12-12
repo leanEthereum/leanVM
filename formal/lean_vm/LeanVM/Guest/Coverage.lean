@@ -115,7 +115,8 @@ theorem _root_.LeanVM.Node.SignatureClaimsHeld.xmss_count_le
 /-- Likewise for the leanSPHINCS claims. -/
 theorem _root_.LeanVM.Node.SignatureClaimsHeld.sphincs_count_le
     (held : SignatureClaimsHeld statement witness) :
-    ∀ x, statement.claims.sphincs.count x ≤ (witness.sphincsSignatures.map (·.1)).count x +
+    ∀ x, statement.claims.sphincs.count x ≤
+      (witness.sphincsSignatures.map (·.1)).count x +
       (witness.children.map fun child ↦ child.statement.claims.sphincs.count x).sum := by
   intro x
   have h := List.Subperm.count_le held.2.2.2 x

@@ -29,21 +29,21 @@ sphincs_verify_checked:
 	je	.LBB1_3
 	testq	%rdi, %rdi
 	je	.LBB1_2
-	cmpq	$32, %rsi
+	cmpq	$36, %rsi
 	jne	.LBB1_3
 	movl	$5, %eax
 	testq	%rcx, %rcx
 	je	.LBB1_3
 	testq	%rdx, %rdx
 	je	.LBB1_7
-	cmpq	$32, %rcx
+	cmpq	$36, %rcx
 	jne	.LBB1_3
 	movl	$7, %eax
 	testq	%r9, %r9
 	je	.LBB1_3
 	testq	%r8, %r8
 	je	.LBB1_11
-	cmpq	$7740, %r9
+	cmpq	$5646, %r9
 	jne	.LBB1_3
 	pushq	%rax
 	.cfi_def_cfa_offset 16

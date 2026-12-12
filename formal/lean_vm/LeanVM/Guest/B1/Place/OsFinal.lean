@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.ArmFinal
 public import LeanVM.Guest.B1.Place.LsKey
-public import LeanVM.Guest.B1.Place.ArmKids
+public import LeanVM.Guest.B1.Place.ArmSpec
 public import LeanVM.Guest.B1.Place.LrProof
 import LeanVM.Guest.B1.Place.LpBound
 public import LeanVM.Guest.B1.Whir.DataSpec

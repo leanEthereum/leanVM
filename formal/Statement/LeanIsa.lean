@@ -97,23 +97,50 @@ inductive DerefMode
   | fp
   deriving DecidableEq
 
-/-- How many of a `KECCAK`'s thirteen output cells it writes, from the first on: the first, the
-first two (a 256-bit digest), or all thirteen (a state a later block reads). The program fixes
-it, never the prover. -/
-inductive KeccakOutputCells
-  | one
-  | two
-  | all
+/-- A `KECCAK`'s flags, the bits of its flag word (`keccakFlagWord`), each one bit but `place`, one
+of eight bits or none. The program fixes them, never the prover.
+
+* `odd`: the message cells are read in the odd layout (`cellLanes`).
+* `outOdd`: the output's rate is written in the odd layout.
+* `outTwo`, `outAll`: the output's first two cells are written, or all thirteen; without either,
+  its first cell.
+* `val`: the input's bytes `40` to `57` are the value in the slot at `[o_x₀]`, its bytes `58` to
+  `75` the value in the slot at `[o_x₁]` (`keccakInput`).
+* `place`: `some c`, a placed write at byte `2c`: the output's first `18` bytes are bytes `2c` to
+  `2c + 17` of the two cells `[o_out]`, `[g · o_out]`, whose other bytes the step leaves to memory
+  (`placedBytes`). -/
+structure KeccakFlagBits where
+  odd : Bool := false
+  outOdd : Bool := false
+  outTwo : Bool := false
+  outAll : Bool := false
+  val : Bool := false
+  place : Option (Fin 8) := none
   deriving DecidableEq
 
-def KeccakOutputCells.cellCount : KeccakOutputCells → Nat
-  | .one => 1
-  | .two => 2
-  | .all => 13
+/-- The flag combinations the instruction set has: not both `outTwo` and `outAll`; a placed write
+only with `outTwo` and not `outOdd`; `val` only without `odd`. -/
+def KeccakFlagBits.valid (f : KeccakFlagBits) : Bool :=
+  !(f.outTwo && f.outAll) &&
+    (f.place.isNone || (f.outTwo && !f.outOdd)) &&
+    (!f.val || !f.odd)
+
+/-- The number of output cells a step writes: thirteen under `outAll`, two under `outTwo` (a placed
+write's two cells too), else one. -/
+def KeccakFlagBits.written (f : KeccakFlagBits) : Nat :=
+  if f.outAll then 13 else if f.outTwo then 2 else 1
+
+/-- A `KECCAK`'s flags: a valid combination (`KeccakFlagBits.valid`). -/
+structure KeccakFlags extends KeccakFlagBits where
+  valid : toKeccakFlagBits.valid = true := by decide
+  deriving DecidableEq
 
 /-- The four values `a, b, c, d` on `Fin 4`: a `KECCAK` instruction's offsets. -/
 def quad {α : Type} (a b c d : α) : Fin 4 → α := fun i ↦
   if i.val = 0 then a else if i.val = 1 then b else if i.val = 2 then c else d
+
+/-- The two values `a, b` on `Fin 2`: a `KECCAK` instruction's value-slot offsets. -/
+def pair {α : Type} (a b : α) : Fin 2 → α := fun i ↦ if i.val = 0 then a else b
 
 inductive LeanIsaInstruction
   /-- `[o_C] = [o_A] + [o_B]`. -/
@@ -127,13 +154,10 @@ inductive LeanIsaInstruction
   | deref (o1 o2 o3 : K) (mode : DerefMode)
   /-- `[o_c]`, `[o_d]`, `[o_f]` are in `K`; jump to `([o_d], [o_f])` if `[o_c] ≠ 0`. -/
   | jump (oc od of : K)
-  /-- One Keccak-f[1600] permutation of a state held in thirteen cells: the cells
-  `[o_m₀], …, [o_m₃]`, `[g^k · o_tail]` (`k < 4`), `[o_b8]`, `[g^k · o_cap]` (`k < 4`), read in the
-  layout `inOdd`, permute to thirteen cells in the layout `outOdd`, of which the first
-  `outCells.cellCount`, the cells `[g^k · o_out]` (`k < outCells.cellCount`), are written; the
-  others are left untouched (`KeccakCellsRelation`). -/
-  | keccak (om : Fin 4 → K) (otail ob8 ocap oout : K) (inOdd outOdd : Bool)
-      (outCells : KeccakOutputCells)
+  /-- One Keccak-f[1600] permutation of the input its seventeen cells form
+  (`keccakInputCellOffset`, `keccakInput`); its output's cells from `[o_out]` are those `flags`
+  name (`executeWith`). -/
+  | keccak (om : Fin 4 → K) (otail ob8 ocap oout : K) (ox : Fin 2 → K) (flags : KeccakFlags)
   deriving DecidableEq
 
 def LeanIsaInstruction.opcode : LeanIsaInstruction → Opcode
@@ -156,14 +180,17 @@ noncomputable def LeanIsaProgram.fetch (program : LeanIsaProgram) (pc : K) : Opt
 
 /-! ## `KECCAK`
 
-How the 25 lanes of a Keccak state are held in thirteen memory words, two lanes to a word, in the
-words' limbs `0` and `1`, one lane per limb (specification §2, the `KECCAK` paragraph):
+A `KECCAK` reads seventeen cells (specification §2, the `KECCAK` paragraph): a state in thirteen,
+its nine message cells (the rate) in the even or the odd layout then its four capacity cells, two
+lanes to a cell, one in each of limbs `0` and `1`; then two value slots of two cells each.
 
 * even layout: cell `c < 8` holds lanes `(2c, 2c + 1)`, cell `8` holds `(16, ·)`;
 * odd layout: cell `0` holds `(·, 0)`, cell `1 ≤ c ≤ 8` holds `(2c − 1, 2c)`;
 * both: cell `9 ≤ c < 13` holds `(2c − 1, 2c)`.
 
-A limb `·` holds no lane: it is ignored when read and zero when written. -/
+A limb `·` holds no lane: it is ignored when read and zero when written. A value is `18` bytes; a
+value slot holds one at its bytes `0` to `17` and zero at its bytes `18` to `31`, an output's value
+is its first `18` bytes (`outputValue`). -/
 
 /-- The lanes cell `c` holds in limbs `0` and `1`, in the layout `odd`; `none` marks a limb that
 holds no lane. -/
@@ -192,33 +219,54 @@ def cellsOfState (s : KeccakState) (odd : Bool) (c : Fin 13) : E :=
     | none => 0
   E.ofLimbs (limb (cellLanes odd c).1) (limb (cellLanes odd c).2)
 
-/-- What `KECCAK` checks: the first `outCells.cellCount` cells written are those cells, in the
-layout `outOdd`, of Keccak-f[1600] of the state the cells read hold in the layout `inOdd`; nothing
-is asked of a cell past them, which the instruction does not write. -/
-def KeccakCellsRelation (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E) (outOdd : Bool)
-    (outCells : KeccakOutputCells) : Prop :=
-  ∀ c : Fin 13, c.val < outCells.cellCount →
-      output c = cellsOfState (keccakF1600 (stateOfCells input inOdd)) outOdd c
+/-- The value an output carries: its first `18` bytes, lanes `0` and `1` and lane `2`'s low `16`
+bits. -/
+def outputValue (output : KeccakState) : List UInt8 :=
+  ((List.range 3).flatMap fun l ↦ Protocol.KeccakHash.wordBytes (Keccak.lane output l)).take 18
 
-instance {input : Fin 13 → E} {inOdd : Bool} {output : Fin 13 → E} {outOdd : Bool}
-    {outCells : KeccakOutputCells} :
-    Decidable (KeccakCellsRelation input inOdd output outOdd outCells) := by
-  unfold KeccakCellsRelation; infer_instance
-
-def keccakInputCellOffset (om : Fin 4 → K) (otail ob8 ocap : K) (c : Fin 13) : K :=
+/-- The offset of cell `c`: `o_m₀, …, o_m₃`, then `g^k · o_tail` for the message cell
+`4 + k`, then `o_b8`, then `g^k · o_cap` for the capacity cell `9 + k`, then `g^k · o_x₀` for the
+slot cell `13 + k` and `g^k · o_x₁` for the slot cell `15 + k`. -/
+def keccakInputCellOffset (om : Fin 4 → K) (otail ob8 ocap : K) (ox : Fin 2 → K)
+    (c : Fin 17) : K :=
   if h : c.val < 4 then om ⟨c.val, h⟩
   else if c.val < 8 then g ^ (c.val - 4) * otail
   else if c.val = 8 then ob8
-  else g ^ (c.val - 9) * ocap
+  else if c.val < 13 then g ^ (c.val - 9) * ocap
+  else if c.val < 15 then g ^ (c.val - 13) * ox 0
+  else g ^ (c.val - 15) * ox 1
 
-/-- Read the first `count` of the thirteen words at the frame-relative offsets `offset c`, in
-order; a word past them is not read and is `0`; `none` if any read fails. -/
-def readFirstCells (read : K → Option E) (fp : K) (offset : Fin 13 → K) (count : Nat) :
-    Option (Fin 13 → E) :=
-  (List.finRange 13).foldr (fun c acc ↦ if c.val < count then do
+/-- Read the seventeen words at the frame-relative offsets `offset c`; `none` if a read fails. -/
+def readCells (read : K → Option E) (fp : K) (offset : Fin 17 → K) : Option (Fin 17 → E) :=
+  (List.finRange 17).foldr (fun c acc ↦ do
     let v ← read (fp * offset c)
     let rest ← acc
-    pure fun c' ↦ if c' = c then v else rest c' else acc) (some fun _ ↦ 0)
+    pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0)
+
+/-- **A `KECCAK`'s input state** with the flags `f`, from its seventeen cells `cells`: the state the
+thirteen state cells hold in the layout `odd`; under `val` its bytes `40` to `57` the value in the
+slot of cells `13` and `14`, its bytes `58` to `75` the value in the slot of cells `15` and `16`,
+that is lanes `5`, `6`, `7` and `8` and lane `9`'s low `32` bits. `none` if, under `val`, the state
+cells' bits there or a slot's bytes `18` to `31` are not zero, or, without `val`, a slot cell is
+not zero. -/
+def keccakInput (f : KeccakFlags) (cells : Fin 17 → E) : Option KeccakState := do
+  let s := stateOfCells (fun c ↦ cells (c.castLE (by decide))) f.odd
+  let slot (k : Fin 4) : E := cells (Fin.natAdd 13 k)
+  if f.val then
+    let lane := Keccak.lane s
+    let w (k : Fin 4) (i : Fin 2) : UInt64 := ((slot k).limb i).lane
+    guard (lane 5 = 0 ∧ lane 6 = 0 ∧ lane 7 = 0 ∧ lane 8 = 0 ∧ lane 9 &&& 0xFFFFFFFF = 0)
+    guard (w 1 0 >>> 16 = 0 ∧ w 1 1 = 0 ∧ w 3 0 >>> 16 = 0 ∧ w 3 1 = 0)
+    pure (((((s.set 5 (w 0 0)).set 6 (w 0 1)).set 7 (w 1 0 ||| w 2 0 <<< 16)).set 8
+      (w 2 0 >>> 48 ||| w 2 1 <<< 16)).set 9 (lane 9 ||| w 2 1 >>> 48 ||| w 3 0 <<< 16))
+  else
+    guard (∀ k : Fin 4, slot k = 0)
+    pure s
+
+/-- The bytes `2c` to `2c + 17` of two cells' `32`, the first's first: where a placed write at
+byte `2c` puts an output's value. -/
+def placedBytes (c : Fin 8) (a b : E) : List UInt8 :=
+  ((a.toBytes ++ b.toBytes).drop (2 * c.val)).take 18
 
 /-! ## One step -/
 
@@ -246,8 +294,9 @@ def derefSource : DerefMode → Registers K → E → E
 return the next registers; `none` if a read or a check fails. A taken `JUMP` moves to any elements
 `(d, f)` of `K`, as in the specification and the verifier. The deployed executor also requires
 both to be powers `g^k`, the target's `k` inside the bytecode and the frame's below `2^28`, its own
-address space, and stops after `2^30 / 7` steps (`2^30` committed words over the narrowest table's
-`7` columns); nothing here bounds either: those are the executor's limits, not the statement's. -/
+address space, and stops after `min(2^30 / 7, (2^32 - 2) / 30)` steps (`2^30` committed words over
+the narrowest table's `7` columns, and every access count below `2^32 - 1` at `30` cells a step);
+nothing here bounds either: those are the executor's limits, not the statement's. -/
 def executeWith (read : K → Option E) (registers : Registers K) :
     LeanIsaInstruction → Option (Registers K)
   | .xor oA oB oC => do
@@ -279,10 +328,18 @@ def executeWith (read : K → Option E) (registers : Registers K) :
     let f ← read (registers.fp * of)
     guard (IsInK c ∧ IsInK d ∧ IsInK f)
     pure (if c = 0 then registers.next else ⟨d.limb 0, f.limb 0⟩)
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells => do
-    let input ← readFirstCells read registers.fp (keccakInputCellOffset om otail ob8 ocap) 13
-    let output ← readFirstCells read registers.fp (fun c ↦ g ^ c.val * oout) outCells.cellCount
-    guard (KeccakCellsRelation input inOdd output outOdd outCells)
+  | .keccak om otail ob8 ocap oout ox f => do
+    let cells ← readCells read registers.fp (keccakInputCellOffset om otail ob8 ocap ox)
+    let input ← keccakInput f cells
+    let output := keccakF1600 input
+    match f.place with
+    | some c =>
+      let a ← read (registers.fp * oout)
+      let b ← read (registers.fp * (g * oout))
+      guard (placedBytes c a b = outputValue output)
+    | none =>
+      guard (∀ c : Fin 13, c.val < f.written →
+        read (registers.fp * (g ^ c.val * oout)) = some (cellsOfState output f.outOdd c))
     pure registers.next
 
 noncomputable def execute {κ : Nat} (memory : MemoryImage κ) (registers : Registers K) :
@@ -375,17 +432,15 @@ def derefFlags : DerefMode → K × K
   | .pc => (1, 0)
   | .fp => (0, 1)
 
-def layoutFlagWord (b : Bool) : K := if b then 1 else 0
-
-/-- `KECCAK`'s output flags `(out_two, out_all)`: whether output cell `1` is written, and whether
-cells `2` to `12` are: `one ↦ (0, 0)`, `two ↦ (1, 0)`, `all ↦ (1, 1)`. -/
-def keccakOutputFlags (outCells : KeccakOutputCells) : K × K :=
-  (layoutFlagWord (outCells != .one), layoutFlagWord (outCells == .all))
+/-- `KECCAK`'s flag word: bit `0` `odd`, `1` `outOdd`, `2` `outTwo`, `3` `outAll`, `4` `val`,
+`5 + c` under `place = some c`. -/
+def keccakFlagWord (f : KeccakFlags) : K :=
+  K.ofBits (f.odd.toNat + 2 * f.outOdd.toNat + 4 * f.outTwo.toNat + 8 * f.outAll.toNat +
+    16 * f.val.toNat + (f.place.map fun c ↦ 2 ^ (5 + c.val)).getD 0)
 
 /-- The bus entry of an instruction, `(opcode, op₁, …, op₁₂)`: slots 3 to 15 of specification
 §8.1, the thirteen public columns: offsets as g-powers, a `SET` immediate as its two limbs, the
-`DEREF` store-mode flags and `KECCAK`'s layout and output flags as `0` or `1`, unused slots
-zero. -/
+`DEREF` store-mode flags as `0` or `1`, `KECCAK`'s ten offsets and flag word, unused slots zero. -/
 def busEntry : LeanIsaInstruction → Vector K 13
   | .xor oA oB oC => #v[Opcode.xor.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
   | .mulNative oA oB oC => #v[Opcode.mulNative.busCode, oA, oB, oC, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -395,10 +450,9 @@ def busEntry : LeanIsaInstruction → Vector K 13
       #v[Opcode.deref.busCode, o1, o2, o3, (derefFlags mode).1, (derefFlags mode).2, 0, 0, 0, 0,
         0, 0, 0]
   | .jump oc od of => #v[Opcode.jump.busCode, oc, od, of, 0, 0, 0, 0, 0, 0, 0, 0, 0]
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-      #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout,
-        layoutFlagWord inOdd, layoutFlagWord outOdd, (keccakOutputFlags outCells).1,
-        (keccakOutputFlags outCells).2]
+  | .keccak om otail ob8 ocap oout ox flags =>
+      #v[Opcode.keccak.busCode, om 0, om 1, om 2, om 3, otail, ob8, ocap, oout, ox 0, ox 1,
+        keccakFlagWord flags, 0]
 
 /-- The sixteen slots of an instruction (specification §8.1): the entry at slots 3 to 15, zero
 at slots 0 to 2. -/

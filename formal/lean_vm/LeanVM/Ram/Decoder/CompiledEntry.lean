@@ -12,7 +12,7 @@ import LeanVM.Ram.Compiler
 /-!
 # The fast decoder compiled: the witness, the decoder, the entry
 
-The witness (`decWitR`: the children of their walks, the raw signatures, the direct DA check), the
+The witness (`decWitR`: the children of their walks, the raw checks, the direct DA check), the
 decoder from a dictionary leaving it (`decodeSitesD`: `decodeSites` with the replay's dictionary
 returned and the children's walks from the bytecode's length, `kidOutsK`; `decodeSitesD_snd`), and
 the entry (`decoderFlatD`): the flat input read (`readDecoderInput`), the

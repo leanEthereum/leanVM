@@ -4,7 +4,7 @@ public import LeanVM.Ram.Decoder.CompiledWhir
 import LeanVM.Ram.Compiler
 import LeanVM.Ram.Decoder.CompiledLog
 import LeanVM.Ram.Decoder.CompiledReplay
-import LeanVM.Ram.Decoder.CompiledSigs
+public import LeanVM.Ram.Decoder.CompiledSigs
 public import LeanVM.Guest.DecodeR.DecodeSites
 public import LeanVM.Protocol.Extraction.AS.Lite
 import LeanVM.Guest.ValRef
@@ -17,7 +17,7 @@ import LeanVM.Guest.Data.ValNames.«main»
 runs an equal form:
 
 * a word's, a digest's and `K` words' bytes written out before a tail (`wordBytesOnto`,
-  `digestBytesOnto`, `ksBytesOnto`): no list of lists flattened;
+  `Ram/Decoder/CompiledSigs.lean`, `digestBytesOnto`, `ksBytesOnto`): no list of lists flattened;
 * the back of the proof as an accumulator: a phase's pruned bytes put before it a token at a time,
   each position's leaf and each level's pass computed once (`prunedK`), and the walk on them
   (`skelBytesK`, `skelBytesK_eq`), the front before the accumulated back; the compiler shares no
@@ -39,19 +39,6 @@ open LeanVM.Guest LeanVM.Guest.DecodeR LeanVM.Guest.Fast
 @[expose] public section
 
 /-! ## Bytes, written out -/
-
-/-- A word's eight bytes before `tl`. -/
-def wordBytesOnto (w : UInt64) (tl : Bytes) : Bytes :=
-  (w >>> 0).toUInt8 :: (w >>> 8).toUInt8 :: (w >>> 16).toUInt8 :: (w >>> 24).toUInt8 ::
-    (w >>> 32).toUInt8 :: (w >>> 40).toUInt8 :: (w >>> 48).toUInt8 :: (w >>> 56).toUInt8 :: tl
-
-/-- A word's bytes, written out. -/
-theorem wordBytes_lit (w : UInt64) : wordBytes w = wordBytesOnto w [] :=
-  rfl
-
-/-- A `K` word's bytes, written out. -/
-theorem kToBytes_lit (a : K) : K.toBytes a = wordBytesOnto a.lane [] :=
-  rfl
 
 /-- A digest's bytes before `tl`, its four words' written out. -/
 def digestBytesOnto (d : Digest256) (tl : Bytes) : Bytes :=
@@ -158,17 +145,24 @@ theorem prunedK_eq (height row : ℕ) (ops : List Opening) (acc : Bytes) :
 
 /-! ## The walk -/
 
+/-- A word's sixteen bytes before `tl`, through `wordBytesOnto` (`eBytesOnto_eq`): the extractor
+compiles `E.toBytes` through `wordBytes`, at a higher price. -/
+def eBytesOnto (x : E) (tl : Bytes) : Bytes :=
+  wordBytesOnto (x.limb 0).lane (wordBytesOnto (x.limb 1).lane tl)
+
+theorem eBytesOnto_eq (x : E) (tl : Bytes) : eBytesOnto x tl = x.toBytes ++ tl := rfl
+
 /-- `skelBytesF`, its front before its back and `acc`, the back accumulated: a phase's bytes by
 `prunedK`. -/
 def skelBytesK :
     List Op → List (Digest256 × ℕ × ℕ × ℕ) → List E → List (List Opening) → Bytes → Bytes
   | [], _, _, _, acc => acc
-  | .read :: sk, roots, x :: xs, os, acc => x.toBytes ++ skelBytesK sk roots xs os acc
+  | .read :: sk, roots, x :: xs, os, acc => eBytesOnto x (skelBytesK sk roots xs os acc)
   | .sample :: sk, roots, xs, os, acc => skelBytesK sk roots xs os acc
-  | .grind _ :: sk, roots, n :: xs, os, acc => n.toBytes ++ skelBytesK sk roots xs os acc
+  | .grind _ :: sk, roots, n :: xs, os, acc => eBytesOnto n (skelBytesK sk roots xs os acc)
   | .commit h w r :: sk, roots, x0 :: x1 :: xs, os, acc =>
-    x0.toBytes ++ x1.toBytes ++
-      skelBytesK sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os acc
+    eBytesOnto x0 (eBytesOnto x1
+      (skelBytesK sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os acc))
   | .query i _ _ :: sk, roots, xs, phase :: os, acc => match roots[i]? with
     | some (_, h, _, r) => skelBytesK sk roots xs os (prunedK h r phase acc)
     | none => acc
@@ -187,17 +181,17 @@ theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest256 × ℕ × �
     | read =>
       rcases xs with _ | ⟨x, xs⟩
       · simp [skelBytesK, skelBytesF]
-      · rw [skelBytesK, skelBytesF, ih, List.append_assoc]
+      · rw [skelBytesK, skelBytesF, eBytesOnto_eq, ih, List.append_assoc]
     | sample => rw [skelBytesK, skelBytesF, ih]
     | grind bits =>
       rcases xs with _ | ⟨x, xs⟩
       · simp [skelBytesK, skelBytesF]
-      · rw [skelBytesK, skelBytesF, ih, List.append_assoc]
+      · rw [skelBytesK, skelBytesF, eBytesOnto_eq, ih, List.append_assoc]
     | commit ht w r =>
       rcases xs with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
       · simp [skelBytesK, skelBytesF]
       · simp [skelBytesK, skelBytesF]
-      · rw [skelBytesK, skelBytesF, ih]
+      · rw [skelBytesK, skelBytesF, eBytesOnto_eq, eBytesOnto_eq, ih]
         simp only [List.append_assoc]
     | query i depth count =>
       rcases os with _ | ⟨phase, os⟩
@@ -340,12 +334,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.DecodeR LeanVM.Protocol.Com
 
 ram_measure LeanVM.Protocol.Compile.firstFrom := fun _ ops _ ↦ ops.length
 
-ram_rewrite wordBytes_lit
-ram_rewrite kToBytes_lit
 ram_rewrite digestBytes_lit
 ram_rewrite flatMap_kToBytes
-
-ram_compile wordBytesOntoC := wordBytesOnto
 
 ram_compile digestBytesOntoC := digestBytesOnto
 
@@ -364,6 +354,8 @@ ram_compile finalExtraFromC measure fun _ _ _ ls ↦ ls.length := finalExtraFrom
 ram_compile skWhirFullKC := skWhirFullK
 
 ram_compile decoderSkelNC := decoderSkelN
+
+ram_compile eBytesOntoC := eBytesOnto
 
 ram_compile skelBytesKC measure fun sk _ _ _ _ ↦ sk.length := skelBytesK
 

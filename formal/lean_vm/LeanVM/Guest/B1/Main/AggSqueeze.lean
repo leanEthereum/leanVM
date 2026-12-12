@@ -13,7 +13,7 @@ import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.aggregate_claims_loop1
 import LeanVM.Guest.Data.ValNames.aggregate_claims_loop2
 import LeanVM.Guest.B1.Digest.Lists
-public import LeanVM.Guest.B1.Main.Loops
+public import LeanVM.Guest.B1.Main.LoopsShared
 public import Statement.Verifier.Multilinear
 import LeanVM.Guest.B1.Common.Atoms
 import LeanVM.Guest.Value.Bits

@@ -195,7 +195,7 @@ theorem eff_sc (e : EInstr) (st : St) : (eff e st).sc = st.sc := by
       · exact rdC_sc _ _
   | slot x f d => exact (freshW_sc _ _).trans (rdC_sc _ _)
   | jump oc od of => exact ((rdC_sc _ _).trans (rdC_sc _ _)).trans (rdC_sc _ _)
-  | keccak m0 m1 m2 m3 t b8 cap out iO oO oc => exact (wDerefL_sc _ _).trans (rdL_sc _ _)
+  | keccak m0 m1 m2 m3 t b8 cap out x0 x1 f => exact (wDerefL_sc _ _).trans (rdL_sc _ _)
   | fail _ => rfl
 
 theorem put_sc (e : EInstr) (st : St) :

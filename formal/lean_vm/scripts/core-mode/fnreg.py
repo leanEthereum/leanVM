@@ -50,6 +50,9 @@ KINDS = {
                'the functions whose semantic contracts\' obligations are proved by hand, those with a contract and '
                'their callers, each with the runs it may have exempt from the static checks at entry and at return '
                '(`CoreMode.semB`)'),
+    'semReqs': ('Data', 'List (FnId × List CRun)', None,
+                'the runs a function\'s semantic obligations take as written at entry, each among its heap signature\'s '
+                '(`CoreMode.semB`, `FnReg.semReqOf`)'),
     'vgLoops': ('Data', 'List (FnId × List ℕ)', None,
                 'the functions whose ghost words are values of their own bodies: function, values (`CoreMode.vgK`)'),
     'fams': ('Fam', 'List (FnId × (Core.Fn → CRes → Bool))', 'EndExec.OwnOk',
@@ -118,6 +121,10 @@ def render():
         for k, (part, _, pred, _) in KINDS.items():
             if k in got.get(part, ()) and pred and k not in got.get('Sound', ()):
                 errs.append('CoreMode/Fn/%s: %s without its Sound.lean `%s_ok`' % (f, k, k))
+                if genfiles.keeping():
+                    # left out of the registry
+                    genfiles.keep_going('fnreg: ' + errs.pop())
+                    got[part] = got[part] - {k}
     if errs:
         raise SystemExit('fnreg:\n  ' + '\n  '.join(errs))
 

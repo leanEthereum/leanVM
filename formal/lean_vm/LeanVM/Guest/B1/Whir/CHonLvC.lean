@@ -30,24 +30,17 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-theorem rdCell_one (S : KeccakState) : rdCell S 1 = cellsOfState S false 1 := rfl
-
 /-- **A grind's lane** from its proof of work. -/
 theorem grind_lane {s : Fs} {bits : ℕ} (hb : bits ≠ 0) {n : E}
     (h : powOk bits (Keccak.lane (s.nonceState n) 2) = true) :
-    ((cellsOfState (s.nonceState n) false 1).limb 0).lane.toNat % 2 ^ bits = 0 :=
+    ((powCell (s.nonceState n)).limb 0).lane.toNat % 2 ^ bits = 0 :=
   (grindOk_iff hb n).mp (Or.inr h)
-
-theorem roundsTr_length : ∀ (n : ℕ) (fs : List E) (cl : E) (xs : List E), fs.length = 5 →
-    (roundsTr n fs cl xs).1.length = 5
-  | 0, _, _, _, h => h
-  | n + 1, _, _, _, _ => roundsTr_length n _ _ _ (roundRets_take_length _ _ _ _)
 
 /-! ## The cursor's words -/
 
 section Cursor
 
-variable {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} {xs ys : List E}
+variable {rd : K → Option E} {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E} {xs ys : List E}
 
 /-- The words `ys`, a suffix of the cursor's, from their offset. -/
 theorem readsAt_suffix (h : ReadsAt rd cur xs) (hs : ys <:+ xs) :
@@ -116,8 +109,8 @@ theorem foldsEnd_le (hS : HonStatic h.c) {l : ℕ} (hl : l < h.c.levels.length) 
 /-- Sample `j` of level `l`'s positions. -/
 def word (l j : ℕ) : E := (h.L l).word h.logN j
 
-/-- The carried capacity before level `l`, the closing rounds' after the levels. -/
-def capAt (l : ℕ) : List E := if l ≤ h.c.yrLevel then (h.L l).cap else (h.Lf.F3 h.logN).cap
+/-- The sponge's state before level `l`, the closing rounds' after the levels. -/
+def SAt (l : ℕ) : KeccakState := if l ≤ h.c.yrLevel then (h.L l).S else (h.Lf.F3 h.logN).state
 
 /-- The guest's claim before level `l`, after the final level's folds after the levels. -/
 def claimAt (l : ℕ) : E := if l ≤ h.c.yrLevel then h.gclAt l else h.cl1F

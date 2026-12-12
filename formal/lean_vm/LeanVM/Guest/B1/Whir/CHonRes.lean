@@ -6,9 +6,8 @@
 
 module
 
-import LeanVM.Guest.B1.Whir.CHonFinRun
-public import LeanVM.Guest.B1.Whir.CHonFin
-public import LeanVM.Guest.B1.Whir.CHonInv
+public import LeanVM.Guest.B1.Whir.CHonFinRun
+public import LeanVM.Guest.B1.Place.OsProtoSpec
 import LeanVM.Guest.B1.Whir.CHonMemFin
 import LeanVM.Guest.B1.Whir.CHonMemLv
 import LeanVM.Guest.B1.Whir.CHonStaticAll
@@ -102,11 +101,11 @@ theorem finRes_eq (hHS : HonStatic h.c) (hF : FinStatic h.c h.G h.T h.recs)
     have h9 := h.qry_size hHS
     refine Prod.ext ?_ ?_
     · show eOfNat _ = (osOwnA h.own 10).getD _ 0
-      rw [h.own_word (hHS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
+      rw [h.own_word (e := (h.c.levels.getD l default).posOff + k) (hHS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
         ownW_qry, h.qry_pos hHS (by omega) hQ, hr, hR.qs k hk']
       rfl
     · show (h.recs.getD l default).folds.getD k 0 = (osOwnA h.own 10).getD _ 0
-      rw [h.own_word (hHS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
+      rw [h.own_word (e := qFold + (h.c.levels.getD l default).posOff + k) (hHS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
         ownW_qry, h.qry_fold hHS (by omega) hQ, hr, LvAt.osRec_fold _ _ (by rw [hR.ql]; exact hk'),
         hR.ix, ← lanesOf_base]
       rfl
@@ -165,7 +164,7 @@ theorem finSlow_eq (hHS : HonStatic h.c) (hF : FinStatic h.c h.G h.T h.recs)
     have h9 := h.qry_size hHS
     have := hHS.posWins
     show eOfNat ((h.recs.getD l default).qs.getD k 0) = _
-    rw [h.own_word (hHS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
+    rw [h.own_word (e := (h.c.levels.getD l default).posOff + k) (hHS.headLt (j := 10) (by omega)) (by rw [h9]; omega),
       ownW_qry, h.qry_pos hHS (by omega) hQ, hr, hR.qs k hk]
     rfl
   · have hG := hF.Gl
@@ -212,15 +211,15 @@ theorem fld_resEq : ∀ l < (hdOf μ r lanes Ls).c.yrLevel,
 
 /-- **The slow sums on a run.** -/
 theorem fld_slowEq : ∀ l < (hdOf μ r lanes Ls).c.yrLevel,
-    (hdOf μ r lanes Ls).lamAt l = ((hdOf μ r lanes Ls).recs.getD l default).lam ∧
+    ((hdOf μ r lanes Ls).L l).lam (hdOf μ r lanes Ls).logN = ((hdOf μ r lanes Ls).recs.getD l default).lam ∧
     finZ (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).G (hdOf μ r lanes Ls).T (hdOf μ r lanes Ls).recs l =
       osZA (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).own l ∧
     finSlow (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).G (hdOf μ r lanes Ls).T (hdOf μ r lanes Ls).recs l =
-      osSlowRetA (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).own l ((hdOf μ r lanes Ls).lamAt l)
+      osSlowRetA (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).own l (((hdOf μ r lanes Ls).L l).lam (hdOf μ r lanes Ls).logN)
         (osZA (hdOf μ r lanes Ls).c (hdOf μ r lanes Ls).own l) := fun l hl ↦ by
   have hHS := honStatic_all _ _ hR.m11 hR.r4
-  have hlam : (hdOf μ r lanes Ls).lamAt l = ((hdOf μ r lanes Ls).recs.getD l default).lam := by
-    rw [(hdOf μ r lanes Ls).recs_getD hR.len hHS.yr hl, LvAt.osRec_lam]; rfl
+  have hlam : ((hdOf μ r lanes Ls).L l).lam (hdOf μ r lanes Ls).logN = ((hdOf μ r lanes Ls).recs.getD l default).lam := by
+    rw [(hdOf μ r lanes Ls).recs_getD hR.len hHS.yr hl, LvAt.osRec_lam]
   refine ⟨hlam, (hdOf μ r lanes Ls).finZ_eq hHS hl, ?_⟩
   rw [hlam]
   exact (hdOf μ r lanes Ls).finSlow_eq hHS hR.finStatic_run hR.len hR.recRun_run hl

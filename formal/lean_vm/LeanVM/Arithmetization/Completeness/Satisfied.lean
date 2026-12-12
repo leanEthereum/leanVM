@@ -32,7 +32,8 @@ bytecode pair the rows are the reads of one list of skeletons, numbered by the c
 seeds and finalizes; the six tables hold the rows in another order than the list, which is a
 permutation (`regroup_perm`). The state pair is the hypothesis `hstate` regrouped the same way.
 The `JUMP` table is the one component with constraints, and its two residuals hold of the honest
-witnesses (`flags_complete`).
+witnesses (`flags_complete`). The `KECCAK` table is valid row by row: each row's words are its
+lanes' (`keccakRowOf_valid`).
 
 ## Wrong readings excluded
 
@@ -50,39 +51,6 @@ namespace LeanVM.Arithmetization
 open LeanVM.Parameters LeanVM.Semantics
 open Air.Flat (Component EnsembleWitness)
 
-/-! ## What the bus carries -/
-
-/-- The messages on a channel of a list of interactions, as the filter of their name and message
-pairs. -/
-theorem msgs_eq_sends (l : List (Interaction K)) (c : RawChannel K) :
-    (l.filter (·.channel.name = c.name)).map (·.msg) =
-      (((l.map fun i ↦ (i.channel.name, i.msg)).filter (·.1 = c.name)).map (·.2)) := by
-  induction l with
-  | nil => rfl
-  | cons i l ih => by_cases h : i.channel.name = c.name <;> simp [h, ih]
-
-/-- The messages a witness sends on a channel: the filter of the verifier's two sends, then of the
-sends of every row of every table. -/
-theorem messagesOn_eq_sends {prog : LeanIsaProgram} {κ : ℕ}
-    (w : EnsembleWitness (leanIsaEnsemble prog κ)) (c : RawChannel K) :
-    messagesOn w c =
-      ((([(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] ++
-        w.tables.flatMap fun t ↦ t.table.flatMap fun row ↦
-          rowSends t.component (t.environment row)).filter (·.1 = c.name)).map (·.2)) := by
-  unfold messagesOn
-  rw [msgs_eq_sends]
-  congr 2
-  unfold EnsembleWitness.interactions
-  rw [List.map_append, List.map_flatMap]
-  congr 1
-  · exact verifier_sends prog _
-  · refine List.flatMap_congr fun t _ ↦ ?_
-    unfold Air.Flat.Table.interactions
-    rw [List.map_flatMap]
-    refine List.flatMap_congr fun row _ ↦ ?_
-    rw [Component.interactionsValues_eq]
-    rfl
-
 /-- The sends of the rows of a witness's tables, each table's rows read over the witness's data,
 which every table carries. -/
 theorem tables_sends_data {prog : LeanIsaProgram} {κ : ℕ}
@@ -94,19 +62,19 @@ theorem tables_sends_data {prog : LeanIsaProgram} {κ : ℕ}
   simp only [Air.Flat.Table.environment, w.same_data t ht]
   rfl
 
-/-- The sends of an opcode's rows, over any data, are those of the rows of `R`, when their
-instructions execute. -/
-theorem opRows_sends {κ : ℕ} (img : MemoryImage κ) (R : List PRow) (op : Opcode)
-    (data : ProverData K) (hR : ∀ r ∈ R, ∃ next, execute img r.sk.regs r.sk.ins = some next) :
-    (opRows img R op).flatMap
-        (fun row ↦ rowSends (opComponent op) (Environment.fromArray row data)) =
-      (R.filter fun r ↦ r.sk.ins.opcode = op).flatMap (PRow.sends img) := by
-  rw [opRows, List.flatMap_map]
-  refine List.flatMap_congr fun r hr ↦ ?_
+/-- The sends of an opcode's rows, over any data, are on every channel a permutation of those of
+the rows of `R`, when their skeletons are sound. -/
+theorem opRows_sends {κ : ℕ} {prog : LeanIsaProgram} (img : MemoryImage κ) (R : List PRow)
+    (op : Opcode) (data : ProverData K) (hR : ∀ r ∈ R, SkelOk prog img r.sk) (n : String) :
+    (chanOf n ((opRows img R op).flatMap
+        (fun row ↦ rowSends (opComponent op) (Environment.fromArray row data)))).Perm
+      (chanOf n ((R.filter fun r ↦ r.sk.ins.opcode = op).flatMap (PRow.sends img))) := by
+  rw [opRows, List.flatMap_map, chanOf_flatMap, chanOf_flatMap]
+  refine List.Perm.flatMap_left _ fun r hr ↦ ?_
   obtain ⟨hr1, hr2⟩ := List.mem_filter.mp hr
   simp only [decide_eq_true_eq] at hr2
   subst hr2
-  exact PRow.rowSends_raw (hR r hr1) data
+  exact PRow.rowSends_raw (hR r hr1) data n
 
 /-- The sends of the memory block: per cell, the seed push and the finalize pull. -/
 def memBlockSends {κ : ℕ} (img : MemoryImage κ) (fin : K → ℕ) : List (String × Array K) :=
@@ -144,22 +112,8 @@ theorem bcBlock_sends (prog : LeanIsaProgram) (fin : K → ℕ) (data : ProverDa
 
 /-! ## What each channel carries -/
 
-/-- The messages of the channel named `n` among a list of sends. -/
-def chanOf (n : String) (l : List (String × Array K)) : List (Array K) :=
-  (l.filter (·.1 = n)).map (·.2)
-
-/-- The messages of a concatenation. -/
-theorem chanOf_append (n : String) (l₁ l₂ : List (String × Array K)) :
-    chanOf n (l₁ ++ l₂) = chanOf n l₁ ++ chanOf n l₂ := by
-  simp only [chanOf, List.filter_append, List.map_append]
-
-/-- The messages of a `flatMap`. -/
-theorem chanOf_flatMap {α : Type} (n : String) (l : List α) (F : α → List (String × Array K)) :
-    chanOf n (l.flatMap F) = l.flatMap fun a ↦ chanOf n (F a) := by
-  simp only [chanOf, List.filter_flatMap, List.map_flatMap]
-
-/-- Everything the witness sends, in the ensemble's order: the verifier's two messages, the
-rows of the six tables, the memory block, the bytecode block. -/
+/-- Everything the witness sends, in the ensemble's order, up to the order of each table's rows:
+the verifier's two messages, the rows of the six tables, the memory block, the bytecode block. -/
 noncomputable def skelSends (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (S : List Skel) :
     List (String × Array K) :=
   [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] ++
@@ -167,21 +121,25 @@ noncomputable def skelSends (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImag
       ((skelRows img S).filter fun r ↦ r.sk.ins.opcode = op).flatMap (PRow.sends img)) ++
     memBlockSends img (skelMemFin img S) ++ bcBlockSends prog (skelBcFin S)
 
-/-- **The sends of the witness.** -/
+/-- **The sends of the witness**, on every channel up to order. -/
 theorem skelWitness_sends (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
     (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
-    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows)
-    (hS : ∀ sk ∈ S, ∃ next, execute img sk.regs sk.ins = some next) :
-    [(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] ++
+    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) (hS : ∀ sk ∈ S, SkelOk prog img sk)
+    (n : String) :
+    (chanOf n ([(StatePush.name, #[1, 1]), (StatePull.name, #[prog.pcFinal, 1])] ++
       ((skelWitness prog input img S hκ hrows).tables.flatMap fun t ↦ t.table.flatMap fun row ↦
-        rowSends t.component (t.environment row)) = skelSends prog img S := by
-  have hR : ∀ r ∈ skelRows img S, ∃ next, execute img r.sk.regs r.sk.ins = some next :=
-    fun r hr ↦ hS _ (mem_mkRows_sk hr)
+        rowSends t.component (t.environment row)))).Perm (chanOf n (skelSends prog img S)) := by
+  have hR : ∀ r ∈ skelRows img S, SkelOk prog img r.sk := fun r hr ↦ hS _ (mem_mkRows_sk hr)
   rw [tables_sends_data, skelWitness_flatMap (F := fun c rows ↦ rows.flatMap fun row ↦
     rowSends c (Environment.fromArray row (skelWitness prog input img S hκ hrows).data))]
-  simp only [skelTables, opTable, memBlock, bcBlock, ownTable, List.flatMap_cons, List.flatMap_nil,
-    List.append_nil, opRows_sends _ _ _ _ hR, memBlock_sends, bcBlock_sends, skelSends,
-    tableOpcodes, List.append_assoc]
+  simp only [skelTables, opTable, memBlock, bcBlock, ownTable, List.flatMap_cons,
+    List.flatMap_nil, List.append_nil, memBlock_sends, bcBlock_sends, skelSends,
+    tableOpcodes, List.append_assoc, chanOf_append]
+  refine List.Perm.append_left _ ?_
+  have h := fun op ↦ opRows_sends img (skelRows img S) op
+    (skelWitness prog input img S hκ hrows).data hR n
+  exact (h .xor).append ((h .mulNative).append ((h .setConstant).append ((h .deref).append
+    ((h .jump).append ((h .keccak).append (List.Perm.refl _))))))
 
 /-- **The six tables hold the rows of `R` regrouped by opcode**: on every channel their messages
 are a permutation of those of the rows in order. -/
@@ -201,13 +159,6 @@ theorem chanOf_tables_perm {κ : ℕ} (img : MemoryImage κ) (n : String) (R : L
   exact (regroup_perm tableOpcodes (fun r : PRow ↦ r.sk.ins.opcode) R (by decide)
     fun r _ ↦ mem_tableOpcodes _).flatMap_right _
 
-/-- A channel no send of the list names carries nothing. -/
-theorem chanOf_eq_nil {n : String} {l : List (String × Array K)} (h : ∀ x ∈ l, x.1 ≠ n) :
-    chanOf n l = [] := by
-  unfold chanOf
-  rw [List.filter_eq_nil_iff.mpr (fun x hx ↦ by simpa using h x hx)]
-  rfl
-
 /-- The witness's messages on a channel: the verifier's, the rows' of the six tables in
 order, the memory block's, the bytecode block's, up to the regrouping of the rows. -/
 theorem chanOf_skelSends_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryImage κ) (S : List Skel)
@@ -219,7 +170,8 @@ theorem chanOf_skelSends_perm (prog : LeanIsaProgram) {κ : ℕ} (img : MemoryIm
         chanOf n (bcBlockSends prog (skelBcFin S))) := by
   unfold skelSends
   simp only [chanOf_append]
-  exact (((chanOf_tables_perm img n (skelRows img S)).append_left _).append_right _).append_right _
+  exact (((chanOf_tables_perm img n (skelRows img S)).append_left _).append_right _).append_right
+    _
 
 /-! ### The blocks' channels -/
 
@@ -318,7 +270,7 @@ theorem perm_append_mid {α : Type} {a b c x y : List α} (h : (a ++ x).Perm (b 
 /-- **The memory pair balances**: the rows' reads, numbered by the chain, against the block's seeds
 and finalizes. -/
 theorem mem_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (hκ : κ ≤ maxLogMem) (img : MemoryImage κ)
-    (S : List Skel) (hS : ∀ sk ∈ S, ∃ next, execute img sk.regs sk.ins = some next) :
+    (S : List Skel) (hS : ∀ sk ∈ S, SkelOk prog img sk) :
     (chanOf MemPush.name (skelSends prog img S)).Perm
       (chanOf MemPull.name (skelSends prog img S)) := by
   have hκ64 : κ < 64 := by unfold maxLogMem at hκ; omega
@@ -326,8 +278,7 @@ theorem mem_pair_perm (prog : LeanIsaProgram) {κ : ℕ} (hκ : κ ≤ maxLogMem
       a ∈ (List.finRange (2 ^ κ)).map fun i : Fin (2 ^ κ) ↦ addressOfIndex (i : ℕ) := by
     intro a ha
     obtain ⟨sk, hsk, ha⟩ := List.mem_flatMap.mp ha
-    obtain ⟨next, hn⟩ := hS sk hsk
-    obtain ⟨w, hw⟩ := readAddrs_valid (pc := sk.pc) (fp := sk.fp) hn a ha
+    obtain ⟨w, hw⟩ := readAddrs_valid_of_ok (hS sk hsk) a ha
     obtain ⟨i, rfl, -⟩ := (MemoryImage.read_eq_some_iff hκ64 img).mp hw
     exact List.mem_map.mpr ⟨i, List.mem_finRange _, rfl⟩
   have hb := block_balance _ (gpow_keys_nodup κ (hκ.trans (by decide))) (memMsg img) _ hmem
@@ -496,8 +447,8 @@ theorem jumpRaw_constraints (r : JumpRow K) (w b : K) (h1 : b + r.vcond * w = 0)
       (Environment.fromArray (jumpRaw r w b) data) :=
   (jumpRaw_constraints_iff r w b data).mpr ⟨h1, h2⟩
 
-/-- **Every table of the witness satisfies its constraints**: only the `JUMP` table
-asserts anything, and its rows carry the honest inverse and indicator. -/
+/-- **Every table of the witness satisfies its constraints**: only the `JUMP` table asserts
+anything, and its rows carry the honest inverse and indicator. -/
 theorem skelWitness_constraints (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
     (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
     (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) :
@@ -522,11 +473,7 @@ theorem skelWitness_constraints (prog : LeanIsaProgram) (input : PublicInput) {�
       exact jumpRaw_constraints (jumpRowOf img pc fp oc od of _ _ _ _)
         (if (img.limbsAt (fp * oc))[0] = 0 then 0 else ((img.limbsAt (fp * oc))[0])⁻¹)
         (if (img.limbsAt (fp * oc))[0] = 0 then 0 else 1) h1 h2 _
-    | xor _ _ _ => simp [LeanIsaInstruction.opcode] at h
-    | mulNative _ _ _ => simp [LeanIsaInstruction.opcode] at h
-    | setConstant _ _ => simp [LeanIsaInstruction.opcode] at h
-    | deref _ _ _ _ => simp [LeanIsaInstruction.opcode] at h
-    | keccak _ _ _ _ _ _ _ => simp [LeanIsaInstruction.opcode] at h
+    | _ => simp [LeanIsaInstruction.opcode] at h
   · exact keccak_constraints _
   · exact mem_constraints κ _
   · exact bytecode_constraints prog _
@@ -537,7 +484,8 @@ theorem skelWitness_constraints (prog : LeanIsaProgram) (input : PublicInput) {�
 theorem sendsOf_counts_ne_zero {pc fp : K} {next : Registers K} {rbc : K} {e : Vector K 13}
     {reads : List (K × K × Vector K 2)} (hb : rbc ≠ 0) (hr : ∀ x ∈ reads, x.2.1 ≠ 0) :
     ∀ y ∈ sendsOf pc fp next rbc e reads,
-      (y.1 = MemPull.name ∨ y.1 = BytecodePull.name) → ∃ h : 1 < y.2.size, y.2[1] ≠ 0 := by
+      (y.1 = MemPull.name ∨ y.1 = BytecodePull.name) →
+        ∃ h : 1 < y.2.size, y.2[1] ≠ 0 := by
   intro y hy hn
   simp only [sendsOf, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
     List.mem_flatMap] at hy
@@ -549,25 +497,28 @@ theorem sendsOf_counts_ne_zero {pc fp : K} {next : Registers K} {rbc : K} {e : V
   · exact ⟨by simp [memMsgOf], by simpa [memMsgOf] using hr x hx⟩
   · simp [MemPush, MemPull, BytecodePull] at hn
 
-/-- A row of the witness has nonzero counts: they are powers of `g`. -/
+/-- A row of the witness has nonzero counts: they are powers of `g`, a cancelled pair's `1`. -/
 theorem PRow.sends_counts_ne_zero {κ : ℕ} (img : MemoryImage κ) (r : PRow) :
     ∀ y ∈ r.sends img,
-      (y.1 = MemPull.name ∨ y.1 = BytecodePull.name) → ∃ h : 1 < y.2.size, y.2[1] ≠ 0 := by
+      (y.1 = MemPull.name ∨ y.1 = BytecodePull.name) →
+        ∃ h : 1 < y.2.size, y.2[1] ≠ 0 := by
   intro y hy hn
-  rcases List.mem_append.mp hy with hy | hy
+  simp only [PRow.sends, canonSends, List.mem_append] at hy
+  rcases hy with hy | hy
   · refine sendsOf_counts_ne_zero (pow_ne_zero _ g_ne_zero) (fun x hx ↦ ?_) y hy hn
     simp only [readsOf, List.mem_mapIdx] at hx
     obtain ⟨j, -, rfl⟩ := hx
     exact pow_ne_zero _ g_ne_zero
-  · -- A cancelled pair's count is a count of the row, a power of `g`.
-    have hcnt : ∀ x ∈ skipsOf img r.sk.fp r.cnt r.sk.ins, x.2.1 ≠ 0 := by
+  · -- A cancelled pair's count is `1`.
+    have hcnt : ∀ x ∈ skipsOf img r.sk r.cnt, x.2.1 = 1 := by
       intro x hx
-      cases hins : r.sk.ins <;> rw [hins] at hx <;> simp only [skipsOf, List.not_mem_nil] at hx
-      obtain ⟨c, -, rfl⟩ := List.mem_map.mp hx
-      exact pow_ne_zero _ g_ne_zero
+      obtain ⟨⟨pc, fp, ins⟩, exps, bc⟩ := r
+      cases ins <;> simp only [skipsOf, List.not_mem_nil] at hx
+      obtain ⟨y, -, rfl⟩ := List.mem_map.mp hx
+      rfl
     simp only [skipSends, List.mem_flatMap, List.mem_cons, List.not_mem_nil, or_false] at hy
     obtain ⟨x, hx, rfl | rfl⟩ := hy
-    · exact ⟨by simp [memMsgOf], by simpa [memMsgOf] using hcnt x hx⟩
+    · exact ⟨by simp [memMsgOf], by simp [memMsgOf, hcnt x hx]⟩
     · simp [MemPush, MemPull, BytecodePull] at hn
 
 /-- An interaction of a table is among the sends of its rows. -/
@@ -584,11 +535,9 @@ theorem mem_interactions_sends (t : Air.Flat.Table K) {i : Interaction K}
 /-- **Every read pull of the six tables carries a nonzero count.** -/
 theorem skelWitness_counts_nonzero (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
     (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
-    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows)
-    (hS : ∀ sk ∈ S, ∃ next, execute img sk.regs sk.ins = some next) :
+    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) (hS : ∀ sk ∈ S, SkelOk prog img sk) :
     CountsNonzero (skelWitness prog input img S hκ hrows) := by
-  have hR : ∀ r ∈ skelRows img S, ∃ next, execute img r.sk.regs r.sk.ins = some next :=
-    fun r hr ↦ hS _ (mem_mkRows_sk hr)
+  have hR : ∀ r ∈ skelRows img S, SkelOk prog img r.sk := fun r hr ↦ hS _ (mem_mkRows_sk hr)
   intro t ht i hi hn h
   -- The first six tables of the witness are the opcode tables, but for their data.
   have hm : (t.component, t.table) ∈
@@ -609,38 +558,20 @@ theorem skelWitness_counts_nonzero (prog : LeanIsaProgram) (input : PublicInput)
   obtain ⟨hc', htab'⟩ := Prod.mk.inj he
   rw [← hc', ← htab'] at hmem
   simp only [Air.Flat.Table.environment] at hmem
-  rw [hc, htab, opRows_sends img _ op _ hR] at hmem
-  obtain ⟨r, -, hr⟩ := List.mem_flatMap.mp hmem
-  obtain ⟨h', hne⟩ := PRow.sends_counts_ne_zero img _ _ hr hn
-  exact hne
+  rw [hc, htab] at hmem
+  -- The interaction's message is on its channel, which the rows of `R` carry up to order.
+  have hch := (opRows_sends img _ op t.data hR i.channel.name).mem_iff.mp
+    (List.mem_map_of_mem (f := (·.2)) (List.mem_filter.mpr ⟨hmem, by simp⟩))
+  simp only [chanOf, List.mem_map, List.mem_filter, List.mem_flatMap] at hch
+  obtain ⟨y, ⟨⟨r, -, hr⟩, hyn⟩, hy⟩ := hch
+  simp only [decide_eq_true_eq] at hyn
+  obtain ⟨h', hne⟩ := PRow.sends_counts_ne_zero img _ _ hr (hyn ▸ hn)
+  have key : ∀ m : Array K, m = y.2 → ∀ hm : 1 < m.size, m[1] ≠ 0 := by
+    rintro m rfl hm
+    exact hne
+  exact key _ hy.symm h
 
 /-! ## The blocks, the compression and the words -/
-
-/-- **Every `KECCAK` row permutes**: the row of an executing instruction satisfies the relation
-its execution checks. -/
-theorem skelWitness_keccak_valid (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
-    (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
-    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows)
-    (hS : ∀ sk ∈ S, ∃ next, execute img sk.regs sk.ins = some next) :
-    KeccakRowsValid (skelWitness prog input img S hκ hrows) := by
-  intro row hrow
-  have hrow' : row ∈ opRows img (skelRows img S) .keccak := by
-    rw [keccakRows, skelWitness_tableAt_table prog input img S hκ hrows 5] at hrow
-    exact hrow
-  obtain ⟨⟨⟨pc, fp, ins⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hrow'
-  obtain ⟨hr1, hr2⟩ := List.mem_filter.mp hr
-  simp only [decide_eq_true_eq] at hr2
-  obtain ⟨next, hn⟩ := hS _ (mem_mkRows_sk hr1)
-  cases ins with
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-    simp only [PRow.raw, rowOf, rawRow]
-    rw [keccakRowAt_toElements]
-    exact keccakRowOf_relation ..
-  | xor _ _ _ => simp [LeanIsaInstruction.opcode] at hr2
-  | mulNative _ _ _ => simp [LeanIsaInstruction.opcode] at hr2
-  | setConstant _ _ => simp [LeanIsaInstruction.opcode] at hr2
-  | deref _ _ _ _ => simp [LeanIsaInstruction.opcode] at hr2
-  | jump _ _ _ => simp [LeanIsaInstruction.opcode] at hr2
 
 /-- **The public words are the image's first two words.** -/
 theorem skelWitness_words (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
@@ -687,16 +618,42 @@ theorem skelWitness_caps (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ
       rw [bcBlockRaw, List.length_ofFn]
       exact Nat.pow_le_pow_right (by norm_num) (prog.logSize_le.trans (by decide))
 
+/-! ## The `KECCAK` table -/
+
+/-- **The witness's `KECCAK` table is valid**: each row is a skeleton's `keccakRowOf`, whose words
+are its lanes'. -/
+theorem skelWitness_keccakTableValid (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
+    (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
+    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) :
+    KeccakTableValid (skelWitness prog input img S hκ hrows) := by
+  intro p hp
+  have hmem := List.getElem_mem hp
+  generalize (keccakRows (skelWitness prog input img S hκ hrows))[p] = row at hmem ⊢
+  have e : keccakRows (skelWitness prog input img S hκ hrows) =
+      opRows img (skelRows img S) .keccak := by
+    rw [keccakRows, skelWitness_tableAt_table prog input img S hκ hrows 5]
+    rfl
+  rw [e] at hmem
+  obtain ⟨⟨⟨pc, fp, ins⟩, exps, bc⟩, hr, rfl⟩ := List.mem_map.mp hmem
+  have h := (List.mem_filter.mp hr).2
+  simp only [decide_eq_true_eq] at h
+  cases ins with
+  | keccak om otail ob8 ocap oout ox f =>
+    simp only [PRow.raw, rowOf, rawRow, keccakRowAt_toElements]
+    exact keccakRowOf_valid ..
+  | _ => simp [LeanIsaInstruction.opcode] at h
+
 /-! ## The witness satisfies the statement -/
 
-/-- The messages the witness sends on a channel. -/
+/-- The messages the witness sends on a channel, up to order. -/
 theorem messagesOn_skelWitness (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}
     (img : MemoryImage κ) (S : List Skel) (hκ : κ ≤ maxLogMem)
-    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows)
-    (hS : ∀ sk ∈ S, ∃ next, execute img sk.regs sk.ins = some next) (c : RawChannel K) :
-    messagesOn (skelWitness prog input img S hκ hrows) c = chanOf c.name (skelSends prog img S) := by
-  rw [messagesOn_eq_sends, skelWitness_sends prog input img S hκ hrows hS]
-  rfl
+    (hrows : ∀ op, Skel.count op S ≤ 2 ^ maxLogRows) (hS : ∀ sk ∈ S, SkelOk prog img sk)
+    (c : RawChannel K) :
+    (messagesOn (skelWitness prog input img S hκ hrows) c).Perm
+      (chanOf c.name (skelSends prog img S)) := by
+  rw [messagesOn_eq_sends]
+  exact skelWitness_sends prog input img S hκ hrows hS c.name
 
 /-- **The witness of a list of skeletons satisfies the constraint statement.** When the skeletons
 `S` are sound for the program and the image, their state pulls and pushes balance with the
@@ -712,27 +669,21 @@ theorem skelWitness_satisfiedBy (prog : LeanIsaProgram) (input : PublicInput) {�
     (hw0 : img.read (addressOfIndex 0) = some input.word0)
     (hw1 : img.read (addressOfIndex 1) = some input.word1) :
     SatisfiedBy prog input (skelWitness prog input img S hκ hrows) := by
-  have hex : ∀ sk ∈ S, ∃ next, execute img sk.regs sk.ins = some next := fun sk h ↦ (hS sk h).2
   obtain ⟨hwa, hwb⟩ := skelWitness_words prog input img S hκ hrows hw0 hw1
-  have hm := messagesOn_skelWitness prog input img S hκ hrows hex
+  have hm := messagesOn_skelWitness prog input img S hκ hrows hS
+  have bal : ∀ (pull push : RawChannel K),
+      (chanOf push.name (skelSends prog img S)).Perm (chanOf pull.name (skelSends prog img S)) →
+      BalancedPair (skelWitness prog input img S hκ hrows) pull push :=
+    fun pull push h ↦ (hm push).trans (h.trans (hm pull).symm)
   exact
     { public_input_eq := rfl
       constraints := skelWitness_constraints prog input img S hκ hrows
-      state_balanced := by
-        unfold BalancedPair
-        rw [hm, hm]
-        exact state_pair_perm prog img S hstate
-      mem_balanced := by
-        unfold BalancedPair
-        rw [hm, hm]
-        exact mem_pair_perm prog hκ img S hex
-      bytecode_balanced := by
-        unfold BalancedPair
-        rw [hm, hm]
-        exact bc_pair_perm prog img S hS
-      counts_nonzero := skelWitness_counts_nonzero prog input img S hκ hrows hex
+      state_balanced := bal _ _ (state_pair_perm prog img S hstate)
+      mem_balanced := bal _ _ (mem_pair_perm prog hκ img S hS)
+      bytecode_balanced := bal _ _ (bc_pair_perm prog img S hS)
+      counts_nonzero := skelWitness_counts_nonzero prog input img S hκ hrows hS
       caps := skelWitness_caps prog input img S hκmin hκ hrows
-      keccak_valid := skelWitness_keccak_valid prog input img S hκ hrows hex
+      keccak_valid := skelWitness_keccakTableValid prog input img S hκ hrows
       word0_eq := hwa
       word1_eq := hwb }
 

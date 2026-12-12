@@ -84,6 +84,14 @@ def rstLoadOk : Atom → Bool
   | .load _ (.n 13) off => decide (off < 8)
   | _ => false
 
+theorem rstLoadOk_cases {a : Atom} (h : rstLoadOk a = true) : ∃ d off,
+    (a = .load d (.n 1) off ∧ off < 8) ∨ (a = .load d (.n 13) off ∧ off < 8) := by
+  unfold rstLoadOk at h
+  split at h
+  · exact ⟨_, _, Or.inl ⟨rfl, by simpa using h⟩⟩
+  · exact ⟨_, _, Or.inr ⟨rfl, by simpa using h⟩⟩
+  · simp at h
+
 theorem rst_needs : (rtAtoms rstPre).all (fun a => decide (a ∈ rstS) || !needsSide a ||
     rstLoadOk a) = true := by decide +kernel
 
@@ -231,15 +239,11 @@ theorem rst_sigma {rd : Reader} {bs bm b : ℕ} {s chs : List E} (hs : s.length 
     simp only [hns, Bool.not_true, Bool.or_false, Bool.or_eq_true, decide_eq_true_eq] at hok
     rcases hok with h | h
     · exact absurd h haS
-    · match a, h with
-      | .load d (.n 1) off, h =>
-        simp only [rstLoadOk, decide_eq_true_eq] at h
-        simp only [Side, ite_neg' haS, e1]
+    · obtain ⟨d, off, ⟨rfl, hl8⟩ | ⟨rfl, hl8⟩⟩ := rstLoadOk_cases h
+      · simp only [Side, ite_neg' haS, e1]
         exact rt_side_of_load (hmc off (by omega))
-      | .load d (.n 13) off, h =>
-        simp only [rstLoadOk, decide_eq_true_eq] at h
-        simp only [Side, ite_neg' haS, e13]
-        have := chain_load hch (j := 8) le_rfl h
+      · simp only [Side, ite_neg' haS, e13]
+        have := chain_load hch (j := 8) le_rfl hl8
         rw [← loadHolds_mul_gen_pow] at this
         exact rt_side_of_load this
   have hstores : ∀ a ∈ rtAtoms rstPre, a ∈ rstS → a.Holds rd σ := by

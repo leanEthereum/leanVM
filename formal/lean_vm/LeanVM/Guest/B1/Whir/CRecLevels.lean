@@ -238,7 +238,7 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) 
     (hlanes : lanes ≤ 2 ^ Whir.initialFold) {S : KeccakState}
     {root : Digest256} {target : E} {xs : List E} {os : List (List Opening)} {w : WhirEnd} {s' : Fs}
     {roots' : List (Digest256 × ℕ × ℕ × ℕ)}
-    (hrun : RunsWith (whirOpen μ r target) ⟨capOf S, []⟩ xs os [(root, stackRow μ r lanes)] w s' roots')
+    (hrun : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs os [(root, stackRow μ r lanes)] w s' roots')
     (hca : StepsAgree μ r lanes target S xs os root) :
     ∃ cfg Ls, HonRun μ r lanes target S root xs os w cfg Ls ∧
       Limits.queryStepsOf (whirOpen μ r target) ⟨⟨S, [], none⟩, xs, os, [(root, stackRow μ r lanes)]⟩ =
@@ -252,18 +252,18 @@ theorem honRunS_of {μ r lanes : ℕ} (h1 : minOpenLog ≤ μ) (h2 : μ ≤ 30) 
   cases hcfg'
   have hsteps : Limits.queryStepsOf (whirOpen μ r target)
       ⟨⟨S, [], none⟩, xs, os, [(root, stackRow μ r lanes)]⟩ =
-      lvSteps μ 0 (lvsAt μ 0 cfg ⟨target, [], []⟩ (capOf S) [(root, stackRow μ r lanes)] xs os ds) := by
-    have e := runT_of_runsWith hrun (carries_capOf S) [] []
+      lvSteps μ 0 (lvsAt μ 0 cfg ⟨target, [], []⟩ S [(root, stackRow μ r lanes)] xs os ds) := by
+    obtain ⟨_, -, e⟩ := runT_of_runsWith hrun (carries_state S) [] []
     simp only [List.append_nil] at e
-    refine (qstT_eq _ ⟨⟨capOf S, []⟩, none, xs, os, [(root, stackRow μ r lanes)]⟩ ⟨S, [], none⟩
+    refine (qstT_eq _ ⟨⟨S, []⟩, none, xs, os, [(root, stackRow μ r lanes)]⟩ ⟨S, [], none⟩
       ⟨rfl, rfl, rfl⟩).trans ?_
     unfold whirOpen at e ⊢
     obtain ⟨cfg', hc', e⟩ := rT_liftOption e
     rw [hcfg, Option.some.injEq] at hc'
     subst hc'
     rw [hcfg]
-    exact lvSteps_of_run μ _ cfg 0 _ _ _ xs os w ds _ (carries_capOf S) (ladderOk_of h1 h2 h3 h4 cfg hcfg) hD e
-  set Ls := lvsAt μ 0 cfg ⟨target, [], []⟩ (capOf S) [(root, stackRow μ r lanes)] xs os ds
+    exact lvSteps_of_run μ _ cfg 0 _ _ _ xs os w ds _ (carries_state S) (ladderOk_of h1 h2 h3 h4 cfg hcfg) hD e
+  set Ls := lvsAt μ 0 cfg ⟨target, [], []⟩ S [(root, stackRow μ r lanes)] xs os ds
   refine ⟨cfg, Ls, ⟨by unfold minOpenLog at *; omega, by omega, hcfg, hC, lvsAt_run _ _ _ _ _ _ _ _ _ _ _ hD,
     fun i hi root height width row hR ↦ ?_⟩, hsteps⟩
   -- level `i`'s step is among the run's, whose openings all agree

@@ -48,7 +48,7 @@ public def main (args : List String) : IO UInt32 := do
   if args == ["common-entries"] then
     for l in [NativeRustcX64.Common.Memcpy.entryLabel, NativeRustcX64.Common.Memset.entryLabel,
         NativeRustcX64.Common.KeccakF.entryLabel, NativeRustcX64.Common.Update.entryLabel,
-        NativeRustcX64.Common.Finalize.entryLabel] do
+        NativeRustcX64.Common.Finalize.entryLabel, NativeRustcX64.Common.Hash.entryLabel] do
       IO.println l
     return 0
   let prog? : Option (Program × Program × (String → Nat)) := match args with

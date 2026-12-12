@@ -2,13 +2,12 @@ module
 
 public import LeanVM.Guest.Mode.Sem
 public import LeanVM.Guest.Mode.Frame
-import LeanVM.Prover.ExecuteKeccak
 
 /-!
 # What an executor step writes, and the walk's state updated
 
-The words an instruction leaves (`mul_vals`, `set_vals`, `deref_vals`,
-`keccak_writes`), and each way the walk adds a fact, sound when the fact holds (`Holds.addW`, …).
+The words an instruction leaves (`mul_vals`, `set_vals`, `deref_vals`; a `KECCAK`'s,
+`keccak_writes`, in `Frame.lean`), and each way the walk adds a fact, sound when the fact holds (`Holds.addW`, …).
 -/
 
 namespace LeanVM.Guest.Mode
@@ -195,36 +194,6 @@ theorem deref_vals {C : Ctx} {s s' : St} {a o c : ℕ} {mode : DerefMode} (hs : 
     simp only [bind_ok, pure_ok] at hm'
     obtain ⟨m0, hm0, rfl⟩ := hm'
     exact (hens _).get _ _ (Mem.put_ok hwf hm0).2.2
-
-theorem keccak_writes {C : Ctx} {s s' : St} {ins : Array ℕ} {out : ℕ} {inOdd outOdd : Bool} {n : ℕ}
-    (hs : s.Good) (e : runOp C s (.keccak ins out inOdd outOdd n) = .ok s') :
-    s.mem ≤ s'.mem ∧ s'.fp = s.fp ∧ s'.pc = s.pc + 1 ∧
-      ∀ j < n, s'.mem.written (s.fp + (out + j)) = true := by
-  simp only [runOp, bind_ok] at e
-  obtain ⟨cells, hcells, input, -, outs, houts, s1, hs1, e⟩ := e
-  simp only [pure_ok] at e; subst e
-  obtain ⟨m, hm, rfl⟩ := St.withMem_ok hs1
-  rw [bind_ok] at hm
-  obtain ⟨m1, hm1, hm⟩ := hm
-  simp only [pure_ok] at hm; subst hm
-  have hfold := Mem.foldlM_ok _ (fun (x : ℕ × ℕ) (m : Mem) ↦ m.written x.1 = true)
-    (fun (x : ℕ × ℕ) (m m' : Mem) (h : m.written x.1 = true) (hle : m ≤ m') ↦ written_mono hle h)
-    (fun m x m' hm e ↦ by
-      obtain ⟨h1, h2, h3⟩ := Mem.put_ok hm e
-      exact ⟨h1, h2, written_of_get h3⟩) _ _ _ hs.wf hm1
-  have hens : ∀ (l : List ℕ) (m : Mem), m ≤ l.foldl Mem.ensure m := by
-    intro l
-    induction l with
-    | nil => exact fun m ↦ Mem.le_refl m
-    | cons x l ih => exact fun m ↦ Mem.le_trans (Mem.le_ensure _ _) (ih _)
-  have hf := exMapM_ok _ _ _ houts
-  refine ⟨Mem.le_trans hfold.1 (hens _ _), rfl, rfl, fun j hj ↦ ?_⟩
-  have hlen : outs.length = n := by rw [← hf.length_eq, List.length_range]
-  have h1 := forall₂_getElem hf (i := j) (by simp; omega) (by omega)
-  simp only [List.getElem_range] at h1
-  rw [← (cellAt_ok h1).1]
-  refine written_mono (hens _ _) (hfold.2.2 (outs[j]'(by omega), j) ?_)
-  exact List.mem_iff_getElem.mpr ⟨j, by simp; omega, by simp⟩
 
 end
 

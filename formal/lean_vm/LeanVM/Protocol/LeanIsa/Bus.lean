@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Protocol.LeanIsa
+import LeanVM.Parameters.Generator
 
 /-!
 # The leanISA bus as one bus
@@ -75,21 +76,24 @@ that side: the bus reads both off the channel's name. -/
 private theorem view_iff (ch : RawChannel K) (side : Side) (k : Fin 3) :
     (sideOf (channelDir ch) = side ∧ channelSep ch = addressOfIndex k) ↔
       ch.name = (channelOf side k).name := by
+  -- the pairs' separators compared by their indices, not as field elements
+  have hsep (j : ℕ) (hj : j < 3) : addressOfIndex j = addressOfIndex k ↔ j = k :=
+    gpow_injOn.eq_iff (Set.mem_Iio.mpr (by omega)) (Set.mem_Iio.mpr (by omega))
   unfold channelDir channelSep
   generalize ch.name = n
   simp only [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush]
   by_cases hn : n ∈ ["st.pull", "st.push", "mem.pull", "mem.push", "bc.pull", "bc.push"]
   · -- a channel of the bus: each case is closed
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
-    rcases hn with rfl | rfl | rfl | rfl | rfl | rfl <;> cases side <;> fin_cases k <;>
-      decide +kernel
+    rcases hn with rfl | rfl | rfl | rfl | rfl | rfl <;>
+      simp (disch := omega) only [String.reduceEq, or_false, or_true, ↓reduceIte, hsep] <;>
+      cases side <;> fin_cases k <;> decide +kernel
   · -- any other name: the separator is `0`, which no pair's is, and no pair's channel has it
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hn
     obtain ⟨a, b, c, d, e, f⟩ := hn
     simp only [a, b, c, d, e, f, or_self, ite_false]
-    refine iff_of_false (fun h ↦ absurd h.2.symm (by fin_cases k <;> decide +kernel)) fun h ↦ ?_
-    cases side <;> fin_cases k <;> simp_all [channelOf, pushOf, pullOf, Channel.toRaw, StatePull,
-      StatePush, MemPull, MemPush, BytecodePull, BytecodePush]
+    refine iff_of_false (fun h ↦ gpow_ne_zero _ h.2.symm) ?_
+    cases side <;> fin_cases k <;> assumption
 
 /-- A channel of the table has the separator of one of the three pairs. -/
 private theorem channelSep_of_mem {ch : RawChannel K} (h : (ch.name, ch.arity) ∈ channelTable) :

@@ -22,8 +22,11 @@ fn main() {
 
     let target_os = env::var("CARGO_CFG_TARGET_OS").unwrap_or_default();
     let target_arch = env::var("CARGO_CFG_TARGET_ARCH").unwrap_or_default();
+    let pointer_width = env::var("CARGO_CFG_TARGET_POINTER_WIDTH").unwrap_or_default();
+    let endian = env::var("CARGO_CFG_TARGET_ENDIAN").unwrap_or_default();
 
-    if target_os != "linux" {
+    // The proved code is for 64-bit little-endian Linux: any other target keeps the Rust verifier.
+    if target_os != "linux" || pointer_width != "64" || endian != "little" {
         return;
     }
 

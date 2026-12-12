@@ -18,7 +18,7 @@ The tactics and the small bounds every link of the decoder's prices uses:
 * the primitives on numbers of a few limbs, `g^c` off the two tables or by squaring (`cellPow_le`,
   with the extractor's kit's `powSq_le`);
 * a site's cell `176` (`siteAt_le`), its packed cells being small (`CellTabs.lean`);
-* a cell's number (`cellNat_le`), a digest of two cells (`digestOfCells_le`) or of two halves
+* a digest of two cells (`digestOfCells_le`) or of two halves
   (`digestFromHalves_le`).
 -/
 
@@ -175,19 +175,6 @@ theorem mem_siteList_lt {a : Array ℕ} (ha : Small a) {n c : ℕ} (h : c ∈ si
   simp [siteList]
 
 /-! ## Cells' numbers -/
-
-/-- **A cell's number** (`B1.Sig.cellNat`): its two limbs, `2^64` and its product, the sum. -/
-theorem cellNat_le (x : E) : Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price x ≤ 127 := by
-  have h0 := Guest.Value.kToNat_lt (x.limb 0)
-  have h1 := Guest.Value.kToNat_lt (x.limb 1)
-  have := op_shl_le_128 (a := 1) (b := 64) (by norm_num) (by norm_num) (by norm_num)
-  have := op_mul_le_128 (a := 2 ^ 64) (b := Protocol.Verifier.kToNat (x.limb 1)) (by norm_num)
-    (by omega) (by omega)
-  have := op_add_le_128 (a := Protocol.Verifier.kToNat (x.limb 0))
-    (b := 2 ^ 64 * Protocol.Verifier.kToNat (x.limb 1)) (by omega)
-  rw [Auto.LeanVM.Guest.B1.Sig.cellNat.c0.price_eq]
-  link_norm
-  omega
 
 /-- A digest of two cells (`B1.Main.digestOfCells`). -/
 theorem digestOfCells_le (a b : E) :

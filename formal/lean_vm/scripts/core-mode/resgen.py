@@ -16,7 +16,7 @@ def coreCount():
 # functions sized by their statements (`main_loop2` alone, in windows): the kernel's memory grows over a range. Each
 # range runs from its first function, by stable name, to the next range's
 DOWN_RANGES = ['main', 'main_loop2', 'main_loop3', 'block_selector__L9', 'open_stacked__L5', 'open_stacked__L7',
-               'open_stacked__L9', 'claim_list_chain_loop0', 'level_queries__L32_L0_L4_L16_L16_L4_L0_L0_L0_L0',
+               'open_stacked__L9', 'level_residual__L6_L4_L2', 'level_queries__L32_L0_L4_L16_L16_L4_L0_L0_L0_L0',
                'level_positions__L15_L3_loop0']
 # a range of one function walked in windows (`down.py`, `Res.downWins`): its function, the number of windows
 DOWN_WINDOWS = {'main_loop2': 2}

@@ -38,7 +38,7 @@ theorem bitsT_offsT {l : List ℕ} (hk : FK.keysOk l = true) : bitsT (offsT l) 0
 noncomputable def pairOkB (X : AlignCtx) (H : HCert) (Ol Sl : List ℕ) (body : List Stmt)
     (code : List OffsetInstruction) (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Bool :=
   FK.keysOk Ol && FK.keysOk Sl &&
-    (⟨X, H.readT, FK.ofNatsR Ol, FK.ofNatsR Sl⟩ : PairCtx).seq fun P ↦ alignPre P.X d && (pairRunK P body code d).isSome
+    (⟨X, H.readT, H.farK, FK.ofNatsR Ol, FK.ofNatsR Sl⟩ : PairCtx).seq fun P ↦ alignPre P.X d && (pairRunK P body code d).isSome
 
 theorem pairOk_of_B {X : AlignCtx} {H : HCert} {O S : Trie Unit} {Ol Sl : List ℕ} {body : List Stmt}
     {code : List OffsetInstruction} {d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)} (hO : O = offsT Ol)

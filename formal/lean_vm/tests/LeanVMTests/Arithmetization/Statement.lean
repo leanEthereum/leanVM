@@ -1,5 +1,8 @@
 import LeanVM.Arithmetization.Completeness.Basics
 import LeanVM.Arithmetization.Completeness.Satisfied
+import LeanVM.Arithmetization.Completeness.KeccakRow
+import LeanVM.Arithmetization.Completeness.Theorem
+import LeanVM.Arithmetization.Soundness.KeccakRow
 import LeanVM.Guest.Value.FieldBits
 import LeanVM.Parameters.MulN
 import LeanVM.GetElemDecide
@@ -15,21 +18,23 @@ tests, the executor's `mul_128bit_word` (`crates/leanvm_core/src/cpu/mod.rs` at 
 `4af2cddd`, `tests/LeanVMTests/Semantics/Execution.lean`), extended with closed walks: a `JUMP` to
 the sentinel after the three instructions, and three blocks run in frames disjoint from the
 program's own, each a loop ending in a `JUMP` back to its first instruction: one `XOR`, one
-`DEREF`, one `KECCAK`. The `KECCAK` row is the first permutation of the executor test
-`keccak_permutes_in_both_layouts` (`cpu/mod.rs` at leanVM `4af2cddd`): the input cells
-`a, b, a, b` (the two `m` pairs aliasing one another), the padding's first byte `0x01` in the
-tail's first cell, `b8 = (0x8000000000000000, 0x5555, 0)` whose high limb holds no lane in the
-even layout (the row's free limb), a zero capacity, and the thirteen output cells in the odd
-layout, the output lanes the pinned verifier's `keccak_f` computes
-(`crates/verifier/src/hash.rs`, computed outside Lean, as in the table and execution tests).
+`DEREF`, one `KECCAK`. The `KECCAK` row is a block in the even layout, the first permutation of
+the executor test `keccak_permutes_in_both_layouts` (`cpu/mod.rs` at leanVM `4af2cddd`): the nine
+message cells `a, b, a, b` (the four `m` operands aliasing one another), the padding's first
+byte `0x01`, three zero cells, and `b8 = (0x8000000000000000, 0x5555)` whose high limb holds no lane
+in the even layout (the row's fill limb), four zero capacity cells and two zero value slots; it
+writes two output cells, the output words of the pinned verifier's `keccak_f` (computed outside Lean, as in
+the table and execution tests). The ensemble's eight tables are the witness's: the six opcode
+tables, the memory block and the bytecode block.
 The statement accepts rows that are not steps of the run as long as the state pair balances (Prop.
 6.1: one walk from the initial to the final registers, and closed walks), and the fixture exercises
 that. The thirty-two-slot program `walkProg` runs four steps from `(1, 1)` to `(g^31, 1)`
-(`walk_run`, a `ValidExecution`), and its honest witness `walkW kLout 1 g memCnt` at the memory
+(`walk_run`, a `ValidExecution`), and its
+honest witness `walkW kOut 1 g memCnt` at the memory
 size `2^16` satisfies every conjunct of
 `SatisfiedBy` (`walk_satisfiedBy`) and represents the trace (`walk_represents`): the completeness
 instance for this program, by hand (`walk_t1_instance`). The witness is parametric in the
-`KECCAK` row's output lanes (written consistently in the row and in the image), the first
+`KECCAK` row's output words (written consistently in the row and in the image), the first
 `SET_CONSTANT` row's read count, the product row's read count of `x`, and the memory block's
 finalize counts, so that the rejections below are the honest witness with one thing changed.
 
@@ -45,8 +50,9 @@ through `instantiate` and `toSubcircuit`, which the kernel does not unfold. Ever
 sends are first put in the closed form of its `*_sends_gen` (`sends_closed`), so that each
 decision reads them off the rows' fields instead of evaluating the row and the circuit again, and
 their products of `K` on words (`K.mul_eq_ofBits_mulN`), which the kernel multiplies by native operations
-on `ℕ`. `KeccakRowsValid` is one kernel evaluation of Keccak-f[1600] (`keccak_lanes`), in the scalar form
-the hash compiles to.
+on `ℕ`. `KeccakTableValid` is one kernel evaluation of Keccak-f[1600] (`keccak_golden`), in the
+scalar form the hash compiles to; the closed walk's `KECCAK` step follows from the row bound to the
+image (`executeWith_keccak_of_row`).
 
 **Rejections**, each the honest witness with one thing changed, are `StatementRejections.lean`.
 -/
@@ -90,7 +96,9 @@ def kLin : Vector K 25 :=
     K.ofBits 0x8000000000000000, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0,
     K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0, K.ofBits 0x0]
 
-def kLout : Vector K 25 :=
+/-- The output words of the permutation of `kLin` (`outputWords`): the lanes, the piece (lane `2`'s
+low `16` bits), then the value's windows. -/
+def kOut : Vector K 35 :=
   #v[K.ofBits 0x8dbfafed17b66d45, K.ofBits 0x30fd63be3bf8b935, K.ofBits 0x77167d7a851a2a5a,
     K.ofBits 0xd9174937e0d9005e, K.ofBits 0xa6a08643e0752e62, K.ofBits 0x96fa9d5eb49e3867,
     K.ofBits 0xd3075d1a22781d5, K.ofBits 0x81ae728bf7328686, K.ofBits 0xf51da81b6f1b6499,
@@ -99,16 +107,19 @@ def kLout : Vector K 25 :=
     K.ofBits 0x3e20ee955c09012e, K.ofBits 0x8a928dc9e22c3dcf, K.ofBits 0x7f24a1dac6837929,
     K.ofBits 0xd22b33eacce5fcd2, K.ofBits 0x2b1e71fdcd52b881, K.ofBits 0x427618061608ac91,
     K.ofBits 0x44c480aa40bfdbf9, K.ofBits 0x7a29ee993739ddb0, K.ofBits 0xf7f9aa87f90247d1,
-    K.ofBits 0xe5177d767bf6bd92]
+    K.ofBits 0xe5177d767bf6bd92, K.ofBits 0x2a5a, K.ofBits 0x6d45000000000000,
+    K.ofBits 0x17b66d4500000000, K.ofBits 0xafed17b66d450000, K.ofBits 0xb9358dbfafed17b6,
+    K.ofBits 0x3bf8b9358dbfafed, K.ofBits 0x63be3bf8b9358dbf, K.ofBits 0x2a5a30fd63be3bf8,
+    K.ofBits 0x2a5a30fd63be, K.ofBits 0x2a5a30fd]
 
-/-- The thirteen output cells of the lanes `L` in the odd layout: lane `0` alone in the high limb
-of cell `0`, then the lane pairs `(2c - 1, 2c)`. At `kLout` they are the executor's (`kOut` of
-the execution tests). -/
-def outCells (L : Vector K 25) : List E :=
-  [E.ofLimbs 0 L[0], E.ofLimbs L[1] L[2], E.ofLimbs L[3] L[4], E.ofLimbs L[5] L[6],
-    E.ofLimbs L[7] L[8], E.ofLimbs L[9] L[10], E.ofLimbs L[11] L[12],
-    E.ofLimbs L[13] L[14], E.ofLimbs L[15] L[16], E.ofLimbs L[17] L[18],
-    E.ofLimbs L[19] L[20], E.ofLimbs L[21] L[22], E.ofLimbs L[23] L[24]]
+/-- The `KECCAK` row's flags: the even layout, writing two output cells. -/
+def kFlags : KeccakFlags := { outTwo := true }
+
+/-- The `KECCAK` row's input words (`inputWords`) under `kFlags`'s word: the flags' bits, then the
+lanes' windows. -/
+def kInw : Vector K 21 :=
+  #v[0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, K.ofBits 0xf00d, 0, K.ofBits 0x10badf00d0bad, 0, 0, 0,
+    0, 0]
 
 /-- The public input `[w(1), w(2)]`. -/
 def mulInput : PublicInput := ⟨![1, 0, K.ofBits 2, 0]⟩
@@ -122,7 +133,7 @@ sentinel (`3`), an `XOR` loop in frame `g^5` (`4`, `5`), a `DEREF` loop in the s
 (`10..30`) and the sentinel (`31`, not a `JUMP`). Each block's `JUMP` reads `c = 1`, its
 block's first counter `d`, and its own frame `f`. The `KECCAK` operands are the executor
 test's layout moved into the frame: `m = [0, 1, 0, 1]`, `tail = 2`, `b8 = 6`, `cap = 7`,
-`out = 11`, even layout in, odd layout out. -/
+`out = 11`, `x = [13, 15]`, a block in the even layout writing two output cells. -/
 def walkProg : LeanIsaProgram :=
   ⟨5, by decide, fun i ↦
     match (i : ℕ) with
@@ -134,38 +145,37 @@ def walkProg : LeanIsaProgram :=
     | 5 => .jump g (addressOfIndex 2) (addressOfIndex 6)
     | 6 => .deref (addressOfIndex 6) 1 1 .cell
     | 7 => .jump g (addressOfIndex 3) (addressOfIndex 6)
-    | 8 => .keccak ![1, g, 1, g] (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7) (addressOfIndex 11) false true
-        .all
+    | 8 => .keccak (quad 1 g 1 g) (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
+        (addressOfIndex 11) (pair (addressOfIndex 13) (addressOfIndex 15)) kFlags
     | 9 => .jump (addressOfIndex 24) (addressOfIndex 25) (addressOfIndex 26)
     | _ => .xor 1 1 1⟩
 
 /-- The forty-four cells the run and the loops touch, by index, the `KECCAK` output cells holding
-the lanes `L`; every other cell of the image is `0`. Frame `1`: the public words (`0`, `1`), the
+the words `L`; every other cell of the image is `0`. Frame `1`: the public words (`0`, `1`), the
 operands and the product (`2..4`), the sentinel `JUMP`'s `c, d, f` (`41..43`). Frame `g^5`: the
 `XOR` and `DEREF` cell (`5`), `c` (`6`), the two blocks' `d` (`7`, `8`), the pointer and `f`
-(`11`). Frame `g^14`: the `KECCAK` cells in the executor's layout, `a, b` (`14`, `15`), the tail
-(`16..19`), `b8` (`20`), the capacity (`21..24`), the output (`25..37`), and the block's
-`c, d, f` (`38..40`). -/
-def walkCells (L : Vector K 25) : Array E :=
+(`11`). Frame `g^14`: the `KECCAK` cells in the executor's layout, `a, b` (`14`, `15`), the
+padding and three zero cells, the tail (`16..19`), `b8` (`20`), the zero capacity cells
+(`21..24`), the first and second output cells (`25`, `26`), the zero value slots (`27..30`), and
+the block's `c, d, f` (`38..40`). -/
+def walkCells (L : Vector K 35) : Array E :=
   ([cellK 1, cellK (K.ofBits 2), mulX, mulY, mulXY,
     0, cellK 1, cellK (addressOfIndex 4), cellK (addressOfIndex 6), 0, 0, cellK (addressOfIndex
         5), 0, 0,
-    kA, kB, kPad, 0, 0, 0, kEnd, 0, 0, 0, 0] ++ outCells L ++
-    [cellK 1, cellK (addressOfIndex 8), cellK (addressOfIndex 14), cellK 1, cellK (addressOfIndex
+    kA, kB, kPad, 0, 0, 0, kEnd, 0, 0, 0, 0,
+    E.ofLimbs L[0] L[1], E.ofLimbs L[2] L[3], 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    cellK 1, cellK (addressOfIndex 8), cellK (addressOfIndex 14), cellK 1, cellK (addressOfIndex
         31), cellK 1]).toArray
 
 /-- The image, of `2^16` cells. -/
-def walkImage (L : Vector K 25) : MemoryImage 16 := fun i ↦ ((walkCells L)[(i : ℕ)]?).getD 0
-
-/-- The trace: four steps, over the honest image. -/
-def walkTrace : Execution walkProg := ⟨16, walkImage kLout, 4⟩
+def walkImage (L : Vector K 35) : MemoryImage 16 := fun i ↦ ((walkCells L)[(i : ℕ)]?).getD 0
 
 /-- The honest finalize counts `g^A[i]` of the touched cells; `1` elsewhere (`memCnt`). The
-`KECCAK` row reads `a` and `b` twice, every other cell of its frame once. -/
+`KECCAK` row reads `a` and `b` twice, every other cell it reads or writes once. -/
 def walkCounts : Array K :=
   #[1, 1, g ^ 2, g ^ 2, g, g ^ 5, g ^ 2, g, g, 1, 1, g ^ 3, 1, 1,
     g ^ 2, g ^ 2, g, g, g, g, g, g, g, g, g,
-    g, g, g, g, g, g, g, g, g, g, g, g, g,
+    g, g, g, g, g, g, 1, 1, 1, 1, 1, 1, 1,
     g, g, g, g, g, g]
 
 /-- The finalize count of cell `i`. -/
@@ -220,20 +230,23 @@ def jumpRow7 : JumpRow K := ⟨addressOfIndex 7, addressOfIndex 5, g, addressOfI
 
 -- Frame `g^14`: the `KECCAK` block.
 /-- The `KECCAK` row's read counts: the first reads of `a, b`, their second reads (the aliased
-`m` pairs), then the first read of every other cell. -/
-def kCnt : Vector K 26 :=
-  #v[1, 1, g, g, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
-/-- Slot `8`, the executor's `KECCAK` row in frame `g^14`, with output lanes `L` (`kLout` for the
-honest prover): even layout in (flag `0`), odd layout out (flag `1`), all thirteen output cells
-written (flags `1, 1`), the free limb `0x5555`. -/
-def kRow (L : Vector K 25) : KeccakRow K :=
-  ⟨addressOfIndex 8, addressOfIndex 14, #v[1, g, 1, g], addressOfIndex 2, addressOfIndex 6,
-      addressOfIndex 7, addressOfIndex 11, 0, 1, 1, 1, K.ofBits 0x5555, kLin,
-    L, kCnt, 1⟩
+`m` operands), then the first read or write of every other cell; the gated writes that are off
+count `1`. -/
+def kCnt : Vector K 30 :=
+  #v[1, 1, g, g, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+/-- Slot `8`, the executor's `KECCAK` row in frame `g^14`, with output words `L` (`kOut` for the
+honest prover): a block in the even layout (flags `kFlags`), the fill limb `0x5555`. -/
+def kRow (L : Vector K 35) : KeccakRow K :=
+  ⟨addressOfIndex 8, addressOfIndex 14, keccakFlagWord kFlags, 0, #v[1, g, 1, g],
+      addressOfIndex 2, addressOfIndex 6, addressOfIndex 7, addressOfIndex 11,
+      #v[addressOfIndex 13, addressOfIndex 15], K.ofBits 0x5555, 0, kLin, L, kInw, kCnt, 1⟩
 /-- Slot `9`, the `JUMP` back to slot `8`. -/
 def jumpRow9 : JumpRow K :=
   ⟨addressOfIndex 9, addressOfIndex 14, addressOfIndex 24, addressOfIndex 25, addressOfIndex 26, 1,
       addressOfIndex 8, addressOfIndex 14, 1, 1, 1, 1⟩
+
+/-- The trace: four steps, over the honest image. -/
+def walkTrace : Execution walkProg := ⟨16, walkImage kOut, 4⟩
 
 /-- The `JUMP` rows as raw rows `jumpRaw r 1 1`, their two local witnesses `w = 1`, `b = 1`
 (every condition is `1`), have the table's width. -/
@@ -247,18 +260,18 @@ theorem jumpRaws_size (rs : List (JumpRow K)) :
 
 /-- Row `i` of the memory block: `(mem[i], g^i, cnt i)`, the raw form of the typed row
 (`memRowOf`: the limbs first, as the committed columns). -/
-def memRowArr (L : Vector K 25) (cnt : ℕ → K) (i : Fin (2 ^ 16)) : Array K :=
+def memRowArr (L : Vector K 35) (cnt : ℕ → K) (i : Fin (2 ^ 16)) : Array K :=
   rawRow (memRowOf (walkImage L) i (cnt i))
 
 /-- The memory row's four cells, without evaluating the block's row list. -/
-theorem memRowArr_eq (L : Vector K 25) (cnt : ℕ → K) (i : Fin (2 ^ 16)) :
+theorem memRowArr_eq (L : Vector K 35) (cnt : ℕ → K) (i : Fin (2 ^ 16)) :
     memRowArr L cnt i =
       #[(walkImage L i).limb 0, (walkImage L i).limb 1, addressOfIndex i, cnt i] := by
   with_unfolding_all rfl
 
 /-- The memory block's rows, with any finalize counts, agree with its fixed index column: the
 block is preallocated, `2^16` rows, row `i` at `g^i`. -/
-theorem memRows_fixed (L : Vector K 25) (cnt : ℕ → K) :
+theorem memRows_fixed (L : Vector K 35) (cnt : ℕ → K) :
     (memComponent 16).FixedRowsMatch (List.ofFn (memRowArr L cnt)) := by
   show (List.ofFn (memRowArr L cnt)).length = (UInt64.ofNat (2 ^ 16)).toNat ∧
     ∀ i (hi : i < (List.ofFn (memRowArr L cnt)).length), (memMode 16).FixedAt
@@ -312,11 +325,11 @@ def derefT : Air.Flat.Table K := opT derefTable ([derefRow].map rawRow) (rawRows
 def jumpT : Air.Flat.Table K :=
   opT jumpTable ([jumpRow3, jumpRow5, jumpRow7, jumpRow9].map (jumpRaw · 1 1))
     (jumpRaws_size [jumpRow3, jumpRow5, jumpRow7, jumpRow9])
-/-- The `KECCAK` table: the one row, its output lanes `L`. -/
-def kT (L : Vector K 25) : Air.Flat.Table K :=
+/-- The `KECCAK` table: the one row, its output words `L`. -/
+def kT (L : Vector K 35) : Air.Flat.Table K :=
   opT keccakTable ([kRow L].map rawRow) (rawRows_size [kRow L])
 /-- The memory block, with finalize counts `cnt`. -/
-def memT (L : Vector K 25) (cnt : ℕ → K) : Air.Flat.Table K :=
+def memT (L : Vector K 35) (cnt : ℕ → K) : Air.Flat.Table K :=
   ownTable (memComponent 16) (List.ofFn (memRowArr L cnt))
     (by
       intro r hr
@@ -360,10 +373,10 @@ def mkW (ts : List (Air.Flat.Table K))
     simp only [List.getElem_of_eq (mkW_components ts hc).symm hi, List.getElem_map]
   same_data := Air.Flat.withDerivedData_data _ _
 
-/-- The witness, with the `KECCAK` row's output lanes `L` (in the row and in the image), the
+/-- The witness, with the `KECCAK` row's output words `L` (in the row and in the image), the
 first `SET_CONSTANT` row's read count `c`, the product row's read count of `x` `rA`, and the
-memory block's finalize counts `cnt`; the honest one is `walkW kLout 1 g memCnt`. -/
-def walkW (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+memory block's finalize counts `cnt`; the honest one is `walkW kOut 1 g memCnt`. -/
+noncomputable def walkW (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     EnsembleWitness (leanIsaEnsemble walkProg 16) :=
   mkW [xorT, mulT rA, setT c, derefT, jumpT, kT L, memT L cnt, bcT]
 
@@ -394,7 +407,7 @@ theorem mem_mkW {ts : List (Air.Flat.Table K)} {hc} {t : Air.Flat.Table K}
   obtain ⟨t₀, ht₀, he⟩ := hm
   exact ⟨t₀, ht₀, (congrArg Prod.fst he).symm, (congrArg Prod.snd he).symm⟩
 
-/-- The same among the first six tables. -/
+/-- The same among the six opcode tables. -/
 theorem mem_mkW_take {ts : List (Air.Flat.Table K)} {hc} {t : Air.Flat.Table K}
     (ht : t ∈ (mkW ts hc).tables.take 6) :
     ∃ t₀ ∈ ts.take 6, t.component = t₀.component ∧ t.table = t₀.table := by
@@ -416,17 +429,17 @@ theorem mkW_tableAt (ts : List (Air.Flat.Table K)) (hc) (j : Fin 8) (hj : (j : �
 
 /-- The three blocks the statement names, read off the witness. By `dsimp`, never by `rfl`: a
 definitional comparison of a stuck projection against a `List.ofFn` unrolls the `2^16` rows. -/
-theorem walk_table5 (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_table5 (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     (tableAt (walkW L c rA cnt) 5).table = [kRow L].map rawRow :=
   (mkW_tableAt [xorT, mulT rA, setT c, derefT, jumpT, kT L, memT L cnt, bcT] rfl 5 (by simp)).trans
     (by simp only [Fin.isValue, Fin.coe_ofNat_eq_mod, Nat.reduceMod, List.getElem_cons_succ,
       List.getElem_cons_zero, kT, opT, ownTable])
-theorem walk_table6 (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_table6 (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     memBlockRows (walkW L c rA cnt) = List.ofFn (memRowArr L cnt) :=
   (mkW_tableAt [xorT, mulT rA, setT c, derefT, jumpT, kT L, memT L cnt, bcT] rfl 6 (by simp)).trans
     (by simp only [Fin.isValue, Fin.coe_ofNat_eq_mod, Nat.reduceMod, List.getElem_cons_succ,
       List.getElem_cons_zero, memT, ownTable])
-theorem walk_table7 (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_table7 (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     bytecodeBlockRows (walkW L c rA cnt) = bcRows :=
   (mkW_tableAt [xorT, mulT rA, setT c, derefT, jumpT, kT L, memT L cnt, bcT] rfl 7 (by simp)).trans
     (by simp only [Fin.isValue, Fin.coe_ofNat_eq_mod, Nat.reduceMod, List.getElem_cons_succ,
@@ -438,7 +451,7 @@ Clean derives the `"mem"` table from the memory block (`memRows_data`): its rows
 cells, the limbs. -/
 
 /-- The `"mem"` table of the witness's data is the image's. -/
-theorem walk_memRows (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_memRows (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     memRows (walkW L c rA cnt).data = imageRows (walkImage L) := by
   rw [memRows_data, walk_table6, List.map_ofFn, imageRows, List.toArray_ofFn]
   congr 1
@@ -446,7 +459,7 @@ theorem walk_memRows (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
   exact rowPrefix_two_rawRow (walkW L c rA cnt) _
 
 /-- The image the data names, as one equality of dependent pairs. -/
-theorem walk_imageOf (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_imageOf (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     imageOf (walkW L c rA cnt).data = ⟨16, walkImage L⟩ :=
   imageOf_of_memRows (walk_memRows L c rA cnt) (by decide)
 
@@ -464,77 +477,143 @@ theorem fetch_one : walkProg.fetch 1 = some (.setConstant (addressOfIndex 2) mul
   simpa using fetch_at 0 (.setConstant (addressOfIndex 2) mulX)
 
 /-- The word at `g^k`. -/
-theorem read_at (L : Vector K 25) (k : ℕ) (v : E) (hk : k < 2 ^ 16 := by decide)
+theorem read_at (L : Vector K 35) (k : ℕ) (v : E) (hk : k < 2 ^ 16 := by decide)
     (hv : walkImage L ⟨k, hk⟩ = v := by rfl) : (walkImage L).read (addressOfIndex k) = some v := by
   rw [show addressOfIndex k = addressOfIndex ((⟨k, hk⟩ : Fin (2 ^ 16)) : ℕ) from rfl,
     MemoryImage.read_gpow (by decide), hv]
 
-theorem walk_step0 : step walkProg (walkImage kLout) ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
+theorem walk_step0 : step walkProg (walkImage kOut) ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨1, 1⟩) fetch_one]
-  show execute (walkImage kLout) ⟨1, 1⟩ (.setConstant (addressOfIndex 2) mulX) = _
-  simp only [execute, executeWith, one_mul, read_at kLout 2 mulX]
+  show execute (walkImage kOut) ⟨1, 1⟩ (.setConstant (addressOfIndex 2) mulX) = _
+  simp only [execute, executeWith, one_mul, read_at kOut 2 mulX]
   decide +kernel
 
-theorem walk_step1 : step walkProg (walkImage kLout) ⟨addressOfIndex 1, 1⟩ = some ⟨addressOfIndex 2,
+theorem walk_step1 : step walkProg (walkImage kOut) ⟨addressOfIndex 1, 1⟩ = some ⟨addressOfIndex 2,
     1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 1, 1⟩) (fetch_at 1 (.setConstant (addressOfIndex
       3) mulY))]
-  show execute (walkImage kLout) ⟨addressOfIndex 1, 1⟩ (.setConstant (addressOfIndex 3) mulY) = _
-  simp only [execute, executeWith, one_mul, read_at kLout 3 mulY]
+  show execute (walkImage kOut) ⟨addressOfIndex 1, 1⟩ (.setConstant (addressOfIndex 3) mulY) = _
+  simp only [execute, executeWith, one_mul, read_at kOut 3 mulY]
   decide +kernel
 
-theorem walk_step2 : step walkProg (walkImage kLout) ⟨addressOfIndex 2, 1⟩ = some ⟨addressOfIndex 3,
+theorem walk_step2 : step walkProg (walkImage kOut) ⟨addressOfIndex 2, 1⟩ = some ⟨addressOfIndex 3,
     1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 2, 1⟩) (fetch_at 2 (.mulNative (addressOfIndex 2)
       (addressOfIndex 3) (addressOfIndex 4)))]
-  show execute (walkImage kLout) ⟨addressOfIndex 2, 1⟩ (.mulNative (addressOfIndex 2)
+  show execute (walkImage kOut) ⟨addressOfIndex 2, 1⟩ (.mulNative (addressOfIndex 2)
       (addressOfIndex 3) (addressOfIndex 4)) = _
-  simp only [execute, executeWith, one_mul, read_at kLout 2 mulX, read_at kLout 3 mulY,
-    read_at kLout 4 mulXY]
+  simp only [execute, executeWith, one_mul, read_at kOut 2 mulX, read_at kOut 3 mulY,
+    read_at kOut 4 mulXY]
   decide +kernel
 
-theorem walk_step3 : step walkProg (walkImage kLout) ⟨addressOfIndex 3, 1⟩ = some ⟨addressOfIndex
+theorem walk_step3 : step walkProg (walkImage kOut) ⟨addressOfIndex 3, 1⟩ = some ⟨addressOfIndex
     31, 1⟩ := by
   rw [step_of_fetch_eq_some (r := ⟨addressOfIndex 3, 1⟩) (fetch_at 3 (.jump (addressOfIndex 41)
       (addressOfIndex 42) (addressOfIndex 43)))]
-  show execute (walkImage kLout) ⟨addressOfIndex 3, 1⟩ (.jump (addressOfIndex 41) (addressOfIndex
+  show execute (walkImage kOut) ⟨addressOfIndex 3, 1⟩ (.jump (addressOfIndex 41) (addressOfIndex
       42) (addressOfIndex 43)) = _
-  simp only [execute, executeWith, one_mul, read_at kLout 41 (cellK 1),
-    read_at kLout 42 (cellK (addressOfIndex 31)), read_at kLout 43 (cellK 1)]
+  simp only [execute, executeWith, one_mul, read_at kOut 41 (cellK 1),
+    read_at kOut 42 (cellK (addressOfIndex 31)), read_at kOut 43 (cellK 1)]
   decide +kernel
 
-theorem walk_run1 : run walkProg (walkImage kLout) 1 ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
+theorem walk_run1 : run walkProg (walkImage kOut) 1 ⟨1, 1⟩ = some ⟨addressOfIndex 1, 1⟩ := by
   simp (disch := decide +kernel) only [run_succ_of_ne, walk_step0, Option.bind_eq_bind,
     Option.bind_some, run_zero]
 
-theorem walk_run2 : run walkProg (walkImage kLout) 2 ⟨1, 1⟩ = some ⟨addressOfIndex 2, 1⟩ := by
+theorem walk_run2 : run walkProg (walkImage kOut) 2 ⟨1, 1⟩ = some ⟨addressOfIndex 2, 1⟩ := by
   simp (disch := decide +kernel) only [run_succ_of_ne, walk_step0, walk_step1,
     Option.bind_eq_bind, Option.bind_some, run_zero]
 
-theorem walk_run3 : run walkProg (walkImage kLout) 3 ⟨1, 1⟩ = some ⟨addressOfIndex 3, 1⟩ := by
+theorem walk_run3 : run walkProg (walkImage kOut) 3 ⟨1, 1⟩ = some ⟨addressOfIndex 3, 1⟩ := by
   simp (disch := decide +kernel) only [run_succ_of_ne, walk_step0, walk_step1, walk_step2,
     Option.bind_eq_bind, Option.bind_some, run_zero]
 
-theorem walk_run4 : run walkProg (walkImage kLout) 4 ⟨1, 1⟩ = some ⟨addressOfIndex 31, 1⟩ := by
+theorem walk_run4 : run walkProg (walkImage kOut) 4 ⟨1, 1⟩ = some ⟨addressOfIndex 31, 1⟩ := by
   simp (disch := decide +kernel) only [run_succ_of_ne, walk_step0, walk_step1, walk_step2,
     walk_step3, Option.bind_eq_bind, Option.bind_some, run_zero]
 
 /-- The run: four steps from `(1, 1)` to the final registers `(g^31, 1)`. -/
-theorem walk_run : run walkProg (walkImage kLout) 4 Registers.initial = some (Registers.final walkProg) :=
+theorem walk_run : run walkProg (walkImage kOut) 4 Registers.initial = some (Registers.final walkProg) :=
   walk_run4
 
 /-- The public words are in place. -/
 theorem walk_boundary : HoldsPublicInput mulInput walkTrace :=
-  ⟨(by decide : minLogMem ≤ 16), by decide, read_at kLout 0 (cellK 1), read_at kLout 1 (cellK (K.ofBits 2))⟩
+  ⟨(by decide : minLogMem ≤ 16), by decide, read_at kOut 0 (cellK 1), read_at kOut 1 (cellK (K.ofBits 2))⟩
+
+/-- The seventeen cells the `KECCAK` row reads. -/
+def kCells : Fin 17 → E := ![kA, kB, kA, kB, kPad, 0, 0, 0, kEnd, 0, 0, 0, 0, 0, 0, 0, 0]
+
+/-- The frame offset of the row's cell `c`: the aliased pairs, the tail, `b8`, the capacity, the
+slots. -/
+def kOff : Fin 17 → ℕ := ![0, 1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 13, 14, 15, 16]
+
+/-- `g · g^k` is `g^(k + 1)`. -/
+theorem g_mul_gpow (k : ℕ) : g * addressOfIndex k = addressOfIndex (k + 1) := (gpow_succ k).symm
+
+/-- `g^14 · g^k` is `g^(14 + k)`. -/
+theorem g14_mul (k : ℕ) : addressOfIndex 14 * addressOfIndex k = addressOfIndex (14 + k) :=
+  (pow_add g 14 k).symm
+
+/-- The row's cell `c` is at `g^(14 + kOff c)`. -/
+theorem kOffset_eq (c : Fin 17) : addressOfIndex 14 * keccakInputCellOffset #v[1, g, 1, g].get
+    (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
+      #v[addressOfIndex 13, addressOfIndex 15].get c = addressOfIndex (14 + kOff c) := by
+  fin_cases c <;> simp [keccakInputCellOffset, Vector.get, kOff, addressOfIndex, ← pow_add, ← pow_succ, ← pow_succ']
+
+/-- The row's seventeen reads are the image's cells. -/
+theorem walk_kReads (c : Fin 17) : (walkImage kOut).read (addressOfIndex 14 *
+    keccakInputCellOffset #v[1, g, 1, g].get (addressOfIndex 2) (addressOfIndex 6) (addressOfIndex 7)
+      #v[addressOfIndex 13, addressOfIndex 15].get c) = some (kCells c) := by
+  rw [kOffset_eq]
+  fin_cases c <;> exact read_at kOut _ _
+
+/-- The executor's input lanes permute to its output words (the table tests' `keccak_golden`):
+one kernel evaluation of Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
+theorem keccak_golden (L : Vector K 35) :
+    keccakF1600 (kRow L).lanes = Vector.ofFn fun l : Fin 25 ↦ kOut[l.val].lane := by
+  show keccakF1600 (Vector.ofFn fun l : Fin 25 ↦ kLin[l].lane) = _
+  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
+  decide +kernel
+
+/-- The honest `KECCAK` row's words are its lanes'. -/
+theorem kRow_valid : KeccakRowValid (kRow kOut) := by
+  unfold KeccakRowValid
+  rw [keccak_golden]
+  decide +kernel
+
+/-- The honest row's cells are the image's. -/
+theorem kRow_cells : ∀ c, kCells c = rowCells kFlags.toKeccakFlagBits (kRow kOut).lanes
+    (kRow kOut).inwCol (K.ofBits 0x5555) c := by
+  decide +kernel
+
+/-- The honest row is bound to the image under `kFlags`: its cells are the image's, its two output
+cells written. -/
+theorem kRow_bindings : KeccakBindings (walkImage kOut) (kRow kOut) kFlags where
+  cells c := (walk_kReads c).trans (congrArg some (kRow_cells c))
+  writes c hc := by
+    obtain rfl | rfl : c = 0 ∨ c = 1 := by revert c; decide
+    · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 0 * addressOfIndex 11)) = _
+      rw [pow_zero, one_mul, g14_mul]; exact read_at kOut 25 _ (hv := by decide +kernel)
+    · show (walkImage kOut).read (addressOfIndex 14 * (g ^ 1 * addressOfIndex 11)) = _
+      rw [pow_one, g_mul_gpow, g14_mul]; exact read_at kOut 26 _ (hv := by decide +kernel)
+
+/-- The closed walk's `KECCAK` is a step: the row is bound and valid. -/
+theorem walk_keccakStep :
+    executeWith (walkImage kOut).read ⟨(kRow kOut).pc, (kRow kOut).fp⟩
+        (.keccak (kRow kOut).om.get (kRow kOut).otail (kRow kOut).ob8 (kRow kOut).ocap
+          (kRow kOut).oout (kRow kOut).ox.get kFlags) = some (Registers.next ⟨(kRow kOut).pc, (kRow kOut).fp⟩) :=
+  executeWith_keccak_of_row kRow_bindings rfl kRow_valid
 
 /-- The extended program is a valid execution of the executor's on the same input. -/
-example : ValidExecution walkProg mulInput walkTrace := ⟨walk_boundary, walk_run⟩
+theorem walk_valid : ValidExecution walkProg mulInput walkTrace :=
+  ⟨walk_boundary, walk_run⟩
 
 /-- Its register sequence. -/
 theorem walk_regs :
     walkTrace.regs = [⟨1, 1⟩, ⟨addressOfIndex 1, 1⟩, ⟨addressOfIndex 2, 1⟩, ⟨addressOfIndex 3, 1⟩,
         ⟨addressOfIndex 31, 1⟩] := by
-  show (List.range 5).filterMap (fun n ↦ run walkProg (walkImage kLout) n ⟨1, 1⟩) = _
+  show (List.range 5).filterMap
+    (fun n ↦ run walkProg (walkImage kOut) n ⟨1, 1⟩) = _
   simp only [List.range_succ, List.range_zero, List.nil_append, List.filterMap_append,
     List.filterMap_cons, List.filterMap_nil, run_zero, walk_run1, walk_run2, walk_run3, walk_run4,
     List.singleton_append]
@@ -623,27 +702,27 @@ theorem messagesOn_mkW (ts : List (Air.Flat.Table K)) (hc) (c : RawChannel K) :
 
 /-- The same for the fixture, which is never unfolded: its default proof that the components are
 the ensemble's has the type of `rfl`. -/
-theorem messagesOn_walkW (L : Vector K 25) (c rA : K) (cnt : ℕ → K) (ch : RawChannel K) :
+theorem messagesOn_walkW (L : Vector K 35) (c rA : K) (cnt : ℕ → K) (ch : RawChannel K) :
     messagesOn (walkW L c rA cnt) ch =
       ((([(StatePush.name, #[1, 1]), (StatePull.name, #[walkProg.pcFinal, 1])] ++
         [xorT, mulT rA, setT c, derefT, jumpT, kT L, memT L cnt, bcT].flatMap fun t ↦
           sendsOver t (walkW L c rA cnt).data).filter (·.1 = ch.name)).map (·.2)) :=
   messagesOn_mkW _ _ ch
 
-theorem memT_table (L : Vector K 25) (cnt : ℕ → K) :
+theorem memT_table (L : Vector K 35) (cnt : ℕ → K) :
     (memT L cnt).table = List.ofFn (memRowArr L cnt) := by
   dsimp only [memT, ownTable]
 
 /-- The seed message of cell `i`: `(g^i, 1, mem[i])`. -/
-def seedMsg (L : Vector K 25) (i : Fin (2 ^ 16)) : Array K :=
+def seedMsg (L : Vector K 35) (i : Fin (2 ^ 16)) : Array K :=
   #[addressOfIndex i, 1, (walkImage L i).limb 0, (walkImage L i).limb 1]
 
 /-- The finalize message of cell `i`: `(g^i, cnt i, mem[i])`. -/
-def finMsg (L : Vector K 25) (cnt : ℕ → K) (i : Fin (2 ^ 16)) : Array K :=
+def finMsg (L : Vector K 35) (cnt : ℕ → K) (i : Fin (2 ^ 16)) : Array K :=
   #[addressOfIndex i, cnt i, (walkImage L i).limb 0, (walkImage L i).limb 1]
 
 /-- Row `i` of the memory block pushes its seed and pulls its finalize message, over any data. -/
-theorem memRow_sends (L : Vector K 25) (cnt : ℕ → K) (d : ProverData K) (i : Fin (2 ^ 16)) :
+theorem memRow_sends (L : Vector K 35) (cnt : ℕ → K) (d : ProverData K) (i : Fin (2 ^ 16)) :
     rowSends (memComponent 16) (Environment.fromArray (memRowArr L cnt i) d) =
       [(MemPush.name, seedMsg L i), (MemPull.name, finMsg L cnt i)] := by
   rw [rowSends_memComponent, memRowArr,
@@ -651,7 +730,7 @@ theorem memRow_sends (L : Vector K 25) (cnt : ℕ → K) (d : ProverData K) (i :
   rfl
 
 /-- The memory block sends nothing on a channel that is not its pair. -/
-theorem memT_filter (L : Vector K 25) (cnt : ℕ → K) (d : ProverData K) (n : String)
+theorem memT_filter (L : Vector K 35) (cnt : ℕ → K) (d : ProverData K) (n : String)
     (hn : n ≠ MemPush.name) (hn' : n ≠ MemPull.name) :
     (sendsOver (memT L cnt) d).filter (·.1 = n) = [] := by
   rw [List.filter_eq_nil_iff]
@@ -666,7 +745,7 @@ theorem memT_filter (L : Vector K 25) (cnt : ℕ → K) (d : ProverData K) (n : 
   · simpa using Ne.symm hn'
 
 /-- The memory block's pushes are the seeds of every cell, in order. -/
-theorem memT_pushes (L : Vector K 25) (cnt : ℕ → K) (d : ProverData K) :
+theorem memT_pushes (L : Vector K 35) (cnt : ℕ → K) (d : ProverData K) :
     ((sendsOver (memT L cnt) d).filter (·.1 = MemPush.toRaw.name)).map (·.2) =
       List.ofFn (seedMsg L) := by
   have h1 : ∀ i, ((rowSends (memComponent 16)
@@ -681,7 +760,7 @@ theorem memT_pushes (L : Vector K 25) (cnt : ℕ → K) (d : ProverData K) :
   rw [← List.map_eq_flatMap]
 
 /-- The memory block's pulls are the finalizes of every cell, in order. -/
-theorem memT_pulls (L : Vector K 25) (cnt : ℕ → K) (d : ProverData K) :
+theorem memT_pulls (L : Vector K 35) (cnt : ℕ → K) (d : ProverData K) :
     ((sendsOver (memT L cnt) d).filter (·.1 = MemPull.toRaw.name)).map (·.2) =
       List.ofFn (finMsg L cnt) := by
   have h1 : ∀ i, ((rowSends (memComponent 16)
@@ -719,7 +798,7 @@ abbrev untouched : ℕ := 65492
 theorem touched_add_untouched : touched + untouched = 2 ^ 16 := by decide
 
 /-- The seeds, split at the touched cells. -/
-theorem seeds_split (L : Vector K 25) : List.ofFn (seedMsg L) =
+theorem seeds_split (L : Vector K 35) : List.ofFn (seedMsg L) =
     (List.ofFn fun i : Fin touched ↦ seedMsg L (Fin.castAdd untouched i)) ++
       List.ofFn fun j : Fin untouched ↦ seedMsg L (Fin.natAdd touched j) := by
   rw [show List.ofFn (seedMsg L) = List.ofFn fun i : Fin (touched + untouched) ↦ seedMsg L i
@@ -728,28 +807,28 @@ theorem seeds_split (L : Vector K 25) : List.ofFn (seedMsg L) =
 
 /-- The seed message of touched cell `i`, its address `g^i` written as the word `2^i`
 (`g_pow_eq_ofBits`), which the kernel reads without multiplying in `K`. -/
-def seedLit (L : Vector K 25) (i : Fin touched) : Array K :=
+def seedLit (L : Vector K 35) (i : Fin touched) : Array K :=
   #[K.ofBits (2 ^ (i : ℕ)), 1, (walkImage L (Fin.castAdd untouched i)).limb 0,
     (walkImage L (Fin.castAdd untouched i)).limb 1]
 
 /-- The finalize message of touched cell `i`, its address written the same way. -/
-def finLit (L : Vector K 25) (cnt : ℕ → K) (i : Fin touched) : Array K :=
+def finLit (L : Vector K 35) (cnt : ℕ → K) (i : Fin touched) : Array K :=
   #[K.ofBits (2 ^ (i : ℕ)), cnt i, (walkImage L (Fin.castAdd untouched i)).limb 0,
     (walkImage L (Fin.castAdd untouched i)).limb 1]
 
-theorem seedMsg_castAdd (L : Vector K 25) (i : Fin touched) :
+theorem seedMsg_castAdd (L : Vector K 35) (i : Fin touched) :
     seedMsg L (Fin.castAdd untouched i) = seedLit L i := by
   rw [seedMsg, seedLit, Fin.val_castAdd, addressOfIndex,
     LeanVM.Guest.Value.g_pow_eq_ofBits (by omega)]
 
-theorem finMsg_castAdd (L : Vector K 25) (cnt : ℕ → K) (i : Fin touched) :
+theorem finMsg_castAdd (L : Vector K 35) (cnt : ℕ → K) (i : Fin touched) :
     finMsg L cnt (Fin.castAdd untouched i) = finLit L cnt i := by
   rw [finMsg, finLit, Fin.val_castAdd, addressOfIndex,
     LeanVM.Guest.Value.g_pow_eq_ofBits (by omega)]
 
 /-- The finalizes, split the same way: past the touched cells, with counts `1`, they are the
 seeds. -/
-theorem fins_split (L : Vector K 25) (cnt : ℕ → K) (h : ∀ i, touched ≤ i → cnt i = 1) :
+theorem fins_split (L : Vector K 35) (cnt : ℕ → K) (h : ∀ i, touched ≤ i → cnt i = 1) :
     List.ofFn (finMsg L cnt) =
       (List.ofFn fun i : Fin touched ↦ finMsg L cnt (Fin.castAdd untouched i)) ++
         List.ofFn fun j : Fin untouched ↦ seedMsg L (Fin.natAdd touched j) := by
@@ -775,10 +854,10 @@ theorem mkW_constraints (ts : List (Air.Flat.Table K)) (hc)
   rw [htab] at hrow
   exact h t₀ ht₀ row hrow _
 
-/-- Every component's constraints hold, for every count and every output lane: the counts are
-never constrained, only balanced (§6.2), and the `KECCAK` table has no constraint, so the
+/-- Every component's constraints hold, for every count and every output word: the counts are
+never constrained, only balanced (§6.2), and only the `JUMP` table has constraints, so the
 rejections below fail on their conjunct alone. The `JUMP` residuals hold with `w = b = 1`. -/
-theorem walk_constraints (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_constraints (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     (walkW L c rA cnt).Constraints := by
   refine mkW_constraints _ _ fun t ht ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
@@ -799,7 +878,7 @@ theorem walk_constraints (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
 /-- The state pair balances: the run's four steps against the boundary, and the three closed
 walks of the loops. -/
 theorem walk_state_balanced :
-    BalancedPair (walkW kLout 1 g memCnt) StatePull.toRaw StatePush.toRaw := by
+    BalancedPair (walkW kOut 1 g memCnt) StatePull.toRaw StatePush.toRaw := by
   unfold BalancedPair
   simp only [messagesOn_walkW, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.filter_append, List.map_append,
@@ -814,7 +893,7 @@ theorem walk_state_balanced :
 /-- The bytecode pair balances: every executed slot read once, the seeds and finalizes of all
 thirty-two. -/
 theorem walk_bytecode_balanced :
-    BalancedPair (walkW kLout 1 g memCnt) BytecodePull.toRaw BytecodePush.toRaw := by
+    BalancedPair (walkW kOut 1 g memCnt) BytecodePull.toRaw BytecodePush.toRaw := by
   unfold BalancedPair
   simp only [messagesOn_walkW, List.flatMap_cons, List.flatMap_nil, List.append_nil,
     List.filter_append, List.map_append,
@@ -827,7 +906,7 @@ theorem walk_bytecode_balanced :
 /-- The memory pair, reduced to the touched cells: with the block's seeds and finalizes split
 at cell `touched` and the untouched suffix cancelled, balance is a permutation the kernel
 decides, the touched cells' addresses written as words (`seedLit`, `finLit`). -/
-theorem mem_balanced_iff (L : Vector K 25) (c rA : K) (cnt : ℕ → K)
+theorem mem_balanced_iff (L : Vector K 35) (c rA : K) (cnt : ℕ → K)
     (h : ∀ i, touched ≤ i → cnt i = 1) :
     BalancedPair (walkW L c rA cnt) MemPull.toRaw MemPush.toRaw ↔
       ((List.filter (·.1 = MemPush.toRaw.name)
@@ -853,13 +932,13 @@ theorem mem_balanced_iff (L : Vector K 25) (c rA : K) (cnt : ℕ → K)
   exact List.perm_append_right_iff _
 
 /-- The memory pair balances. -/
-theorem walk_mem_balanced : BalancedPair (walkW kLout 1 g memCnt) MemPull.toRaw MemPush.toRaw := by
-  rw [mem_balanced_iff kLout 1 g memCnt fun _ ↦ memCnt_of_ge]
+theorem walk_mem_balanced : BalancedPair (walkW kOut 1 g memCnt) MemPull.toRaw MemPush.toRaw := by
+  rw [mem_balanced_iff kOut 1 g memCnt fun _ ↦ memCnt_of_ge]
   sends_closed
   perm_as_lists
   decide +kernel
 
-/-- The count product over the first six tables, read off their rows' sends. -/
+/-- The count product over the six opcode tables, read off their rows' sends. -/
 theorem mkW_countsNonzero (ts : List (Air.Flat.Table K)) (hc)
     (h : ∀ t ∈ ts.take 6, ∀ p ∈ sendsOver t (mkW ts hc).data,
       (p.1 = MemPull.name ∨ p.1 = BytecodePull.name) → ∀ h : 1 < p.2.size, p.2[1] ≠ 0) :
@@ -878,7 +957,7 @@ theorem mkW_countsNonzero (ts : List (Air.Flat.Table K)) (hc)
   exact h t₀ ht₀ _ hp hname hsz
 
 /-- Every read count is nonzero. -/
-theorem walk_countsNonzero : CountsNonzero (walkW kLout 1 g memCnt) :=
+theorem walk_countsNonzero : CountsNonzero (walkW kOut 1 g memCnt) :=
   mkW_countsNonzero _ _ (by
     simp only [List.take_succ_cons, List.take_zero, List.forall_mem_cons, List.not_mem_nil,
       IsEmpty.forall_iff, implies_true, and_true]
@@ -896,7 +975,7 @@ theorem mkW_caps (ts : List (Air.Flat.Table K)) (hc)
     exact h t₀ ht₀
 
 /-- The caps: `κ = 16`, heights `1, 1, 2, 1, 4, 1, 2^16, 2^5`; for every count and lane. -/
-theorem walk_caps (L : Vector K 25) (c rA : K) (cnt : ℕ → K) : Caps (walkW L c rA cnt) := by
+theorem walk_caps (L : Vector K 35) (c rA : K) (cnt : ℕ → K) : Caps (walkW L c rA cnt) := by
   refine mkW_caps _ _ fun t ht ↦ ?_
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -917,12 +996,12 @@ every witness now (`indexColumnsAreRowIndices`, `seedRowsAreTheImage`,
 fixed columns, not a hypothesis, carrying them. -/
 
 /-- The index column is the row index (§6.5), for every count and lane. -/
-theorem walk_indexColumns (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_indexColumns (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     IndexColumnsAreRowIndices (walkW L c rA cnt) :=
   indexColumnsAreRowIndices _ (by decide)
 
 /-- The same, read off the block's rows. -/
-example (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+example (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     IndexColumnsAreRowIndices (walkW L c rA cnt) := by
   intro i hi
   simp only [walk_table6]
@@ -930,83 +1009,72 @@ example (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
   rfl
 
 /-- The memory block's rows are the image the data names (§6.2), for every count and lane. -/
-theorem walk_seedRows (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_seedRows (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     SeedRowsAreTheImage (walkW L c rA cnt) :=
   seedRowsAreTheImage _ (by decide)
 
 /-- The bytecode block's rows are the program's (§8.6). -/
-theorem walk_bytecodeRows (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_bytecodeRows (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     BytecodeRowsAreTheProgram walkProg (walkW L c rA cnt) :=
   bytecodeRowsAreTheProgram _
 
 /-- The derived data is well shaped: its `"mem"` table has the `2^16` rows of the image. -/
-example (L : Vector K 25) (c rA : K) (cnt : ℕ → K) : WellShapedData (walkW L c rA cnt).data :=
+example (L : Vector K 35) (c rA : K) (cnt : ℕ → K) : WellShapedData (walkW L c rA cnt).data :=
   (walk_caps L c rA cnt).well_shaped
 
-/-- The executor's input lanes permute to its output lanes (the table tests' `keccak_lanes`):
-one kernel evaluation of Keccak-f[1600], in its scalar form (`keccakF_eq_keccakFScalar`). -/
-theorem keccak_lanes :
-    ∀ l : Fin 25, stateLanes (keccakF1600 (laneState fun l ↦ kLin[l])) l = kLout[l] := by
-  rw [LeanVM.Fast.Keccak.keccakF_eq_keccakFScalar]
-  decide +kernel
-
-/-- The honest `KECCAK` row satisfies the relation. -/
-theorem kRow_relation : KeccakRelation (kRow kLout) := by
-  funext l
-  exact (keccak_lanes l).symm
-
-/-- The `KECCAK` table is valid, for every count. -/
-theorem walk_keccakValid (c rA : K) (cnt : ℕ → K) : KeccakRowsValid (walkW kLout c rA cnt) := by
-  intro r hr
-  rw [keccakRows, walk_table5, List.map_singleton, List.mem_singleton] at hr
-  subst hr
-  rw [rawRow, keccakRowAt_toElements]
-  exact kRow_relation
+/-- The `KECCAK` table is valid, for every count: its one row's words are its lanes'. -/
+theorem walk_keccakValid (c rA : K) (cnt : ℕ → K) : KeccakTableValid (walkW kOut c rA cnt) := by
+  intro p hp
+  rw [keccakRows, walk_table5, List.length_map, List.length_singleton] at hp
+  obtain rfl : p = 0 := by omega
+  simp only [keccakRows, walk_table5, List.map_singleton, List.getElem_singleton, rawRow,
+    keccakRowAt_toElements]
+  exact kRow_valid
 
 /-- The two public words sit at `g^0` and `g^1` of the image the data names, whatever the output
 lanes. -/
-theorem walk_word0 (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_word0 (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     (imageOf (walkW L c rA cnt).data).2.read (addressOfIndex 0) = some mulInput.word0 := by
   rw [walk_imageOf]
   exact read_at L 0 mulInput.word0
 
-theorem walk_word1 (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_word1 (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     (imageOf (walkW L c rA cnt).data).2.read (addressOfIndex 1) = some mulInput.word1 := by
   rw [walk_imageOf]
   exact read_at L 1 mulInput.word1
 
 /-- The honest witness satisfies the constraint statement. -/
-theorem walk_satisfiedBy : SatisfiedBy walkProg mulInput (walkW kLout 1 g memCnt) where
+theorem walk_satisfiedBy : SatisfiedBy walkProg mulInput (walkW kOut 1 g memCnt) where
   public_input_eq := rfl
-  constraints := walk_constraints kLout 1 g memCnt
+  constraints := walk_constraints kOut 1 g memCnt
   state_balanced := walk_state_balanced
   mem_balanced := walk_mem_balanced
   bytecode_balanced := walk_bytecode_balanced
   counts_nonzero := walk_countsNonzero
-  caps := walk_caps kLout 1 g memCnt
+  caps := walk_caps kOut 1 g memCnt
   keccak_valid := walk_keccakValid 1 g memCnt
-  word0_eq := walk_word0 kLout 1 g memCnt
-  word1_eq := walk_word1 kLout 1 g memCnt
+  word0_eq := walk_word0 kOut 1 g memCnt
+  word1_eq := walk_word1 kOut 1 g memCnt
 
 /-- The former hypotheses follow from it. -/
-example : IndexColumnsAreRowIndices (walkW kLout 1 g memCnt) ∧
-    SeedRowsAreTheImage (walkW kLout 1 g memCnt) ∧
-    BytecodeRowsAreTheProgram walkProg (walkW kLout 1 g memCnt) :=
+example : IndexColumnsAreRowIndices (walkW kOut 1 g memCnt) ∧
+    SeedRowsAreTheImage (walkW kOut 1 g memCnt) ∧
+    BytecodeRowsAreTheProgram walkProg (walkW kOut 1 g memCnt) :=
   ⟨walk_satisfiedBy.index_columns, walk_satisfiedBy.seed_rows, walk_satisfiedBy.bytecode_rows⟩
 
 /-! ## The witness represents the trace -/
 
-theorem walk_table2 (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_table2 (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     (tableAt (walkW L c rA cnt) 2).table = [setRow0 c, setRow1].map rawRow :=
   (mkW_tableAt [xorT, mulT rA, setT c, derefT, jumpT, kT L, memT L cnt, bcT] rfl 2 (by simp)).trans
     (by simp only [Fin.isValue, Fin.coe_ofNat_eq_mod, Nat.reduceMod, List.getElem_cons_succ,
       List.getElem_cons_zero, setT, opT, ownTable])
-theorem walk_table1 (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_table1 (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     (tableAt (walkW L c rA cnt) 1).table = [mulRow rA].map rawRow :=
   (mkW_tableAt [xorT, mulT rA, setT c, derefT, jumpT, kT L, memT L cnt, bcT] rfl 1 (by simp)).trans
     (by simp only [Fin.isValue, Fin.coe_ofNat_eq_mod, Nat.reduceMod, List.getElem_cons_succ,
       List.getElem_cons_zero, mulT, opT, ownTable])
-theorem walk_table4 (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
+theorem walk_table4 (L : Vector K 35) (c rA : K) (cnt : ℕ → K) :
     (tableAt (walkW L c rA cnt) 4).table =
       [jumpRow3, jumpRow5, jumpRow7, jumpRow9].map (jumpRaw · 1 1) :=
   (mkW_tableAt [xorT, mulT rA, setT c, derefT, jumpT, kT L, memT L cnt, bcT] rfl 4 (by simp)).trans
@@ -1016,27 +1084,27 @@ theorem walk_table4 (L : Vector K 25) (c rA : K) (cnt : ℕ → K) :
 /-- Each of the run's four steps is one row's state pull and push. -/
 theorem walk_regs_embed :
     ∀ k (hk : k + 1 < walkTrace.regs.length),
-      RowSteps (walkW kLout 1 g memCnt) walkTrace.regs[k] walkTrace.regs[k + 1] := by
+      RowSteps (walkW kOut 1 g memCnt) walkTrace.regs[k] walkTrace.regs[k + 1] := by
   intro k hk
   have hk' : k < 4 := by rw [walk_regs] at hk; exact Nat.lt_of_succ_lt_succ hk
   simp only [walk_regs]
   interval_cases k
-  · show RowSteps (walkW kLout 1 g memCnt) ⟨1, 1⟩ ⟨addressOfIndex 1, 1⟩
+  · show RowSteps (walkW kOut 1 g memCnt) ⟨1, 1⟩ ⟨addressOfIndex 1, 1⟩
     exact ⟨_, tableAt_mem _ 2, rawRow (setRow0 1),
       by rw [walk_table2]; exact List.mem_cons_self,
       by rw [rowMessagesOn_eq_rowSends, tableAt_component]; decide +kernel,
       by rw [rowMessagesOn_eq_rowSends, tableAt_component]; decide +kernel⟩
-  · show RowSteps (walkW kLout 1 g memCnt) ⟨addressOfIndex 1, 1⟩ ⟨addressOfIndex 2, 1⟩
+  · show RowSteps (walkW kOut 1 g memCnt) ⟨addressOfIndex 1, 1⟩ ⟨addressOfIndex 2, 1⟩
     exact ⟨_, tableAt_mem _ 2, rawRow setRow1,
       by rw [walk_table2]; exact List.mem_cons_of_mem _ List.mem_cons_self,
       by rw [rowMessagesOn_eq_rowSends, tableAt_component]; decide +kernel,
       by rw [rowMessagesOn_eq_rowSends, tableAt_component]; decide +kernel⟩
-  · show RowSteps (walkW kLout 1 g memCnt) ⟨addressOfIndex 2, 1⟩ ⟨addressOfIndex 3, 1⟩
+  · show RowSteps (walkW kOut 1 g memCnt) ⟨addressOfIndex 2, 1⟩ ⟨addressOfIndex 3, 1⟩
     exact ⟨_, tableAt_mem _ 1, rawRow (mulRow g),
       by rw [walk_table1]; exact List.mem_cons_self,
       by rw [rowMessagesOn_eq_rowSends, tableAt_component]; decide +kernel,
       by rw [rowMessagesOn_eq_rowSends, tableAt_component]; decide +kernel⟩
-  · show RowSteps (walkW kLout 1 g memCnt) ⟨addressOfIndex 3, 1⟩ ⟨addressOfIndex 31, 1⟩
+  · show RowSteps (walkW kOut 1 g memCnt) ⟨addressOfIndex 3, 1⟩ ⟨addressOfIndex 31, 1⟩
     exact ⟨_, tableAt_mem _ 4, jumpRaw jumpRow3 1 1,
       by rw [walk_table4]; exact List.mem_cons_self,
       by rw [rowMessagesOn_eq_rowSends, tableAt_component]; decide +kernel,
@@ -1044,20 +1112,20 @@ theorem walk_regs_embed :
 
 /-- The honest witness represents the trace: the completeness instance for this program,
 by hand. -/
-theorem walk_represents : AssignmentRepresents (walkW kLout 1 g memCnt) walkTrace where
+theorem walk_represents : AssignmentRepresents (walkW kOut 1 g memCnt) walkTrace where
   κ_eq := imageOf_fst _ (by decide)
-  image_eq i hi := imageOf_apply_of_memRows (walk_memRows kLout 1 g memCnt) (by decide) i hi
+  image_eq i hi := imageOf_apply_of_memRows (walk_memRows kOut 1 g memCnt) (by decide) i hi
   regs_embed := walk_regs_embed
 
 /-- The completeness instance for this program: the trace is a valid execution, the
 witness satisfies the statement and represents the trace. -/
 theorem walk_t1_instance : ValidExecution walkProg mulInput walkTrace ∧
-    SatisfiedBy walkProg mulInput (walkW kLout 1 g memCnt) ∧
-      AssignmentRepresents (walkW kLout 1 g memCnt) walkTrace :=
-  ⟨⟨walk_boundary, walk_run⟩, walk_satisfiedBy, walk_represents⟩
+    SatisfiedBy walkProg mulInput (walkW kOut 1 g memCnt) ∧
+      AssignmentRepresents (walkW kOut 1 g memCnt) walkTrace :=
+  ⟨walk_valid, walk_satisfiedBy, walk_represents⟩
 
 /-- The image the witness names is the trace's, as one equality. -/
-example : imageOf (walkW kLout 1 g memCnt).data = ⟨16, walkImage kLout⟩ :=
+example : imageOf (walkW kOut 1 g memCnt).data = ⟨16, walkImage kOut⟩ :=
   assignmentRepresents_image walk_represents
 
 end LeanVMTests.Arithmetization.Statement

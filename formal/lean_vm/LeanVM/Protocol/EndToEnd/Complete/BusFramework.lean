@@ -439,6 +439,7 @@ theorem prod_framework_push (β : E) (w : List E) (hw : w.length = 16) :
       fun x ↦ memTab_getD β w hw _ x 1 (getD_onesList _ _ x.isLt),
     eq_map_finRange (bcTab prog β w (onesList prog.logSize)) _ (length_bcTab ..) _
       fun i ↦ bcTab_getD β w hw _ i 1 (getD_onesList _ _ i.isLt)]
+  simp only [mul_assoc]
   rfl
 
 /-- **The pull side's framework product** is the pull boundary tuples' fingerprint product. -/
@@ -454,6 +455,7 @@ theorem prod_framework_pull (β : E) (w : List E) (hw : w.length = 16) :
       fun x ↦ memTab_getD β w hw _ x _ (getD_colList_mem prog s q 2 x),
     eq_map_finRange (bcTab prog β w (colList prog s q bfcntCol)) _ (length_bcTab ..) _
       fun i ↦ bcTab_getD β w hw _ i _ (getD_colList prog s q bfcntCol i i.isLt)]
+  simp only [mul_assoc]
   rfl
 
 end Stack

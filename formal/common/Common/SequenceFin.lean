@@ -10,8 +10,8 @@ public import Mathlib.Algebra.BigOperators.Fin
 
 The statement's `sequenceFin` reads its result at an index directly, for compiled speed; the proofs
 take it, and their own copies of it, in the form `Fin.cases head tail` (`sequenceFin_succ`). The
-statement sums over `Fin n` as lists (`HashSig.digitSum`, `Sphincs.digestValue`), the proofs with
-Mathlib's `∑` (`digitSum_eq_sum`, `digestValue_eq_sum`). The lazy random oracle's tables of fresh
+statement sums over `Fin n` as lists (`HashSig.digitSum`), the proofs with
+Mathlib's `∑` (`digitSum_eq_sum`). The lazy random oracle's tables of fresh
 queries are in `Common.FreshTable`.
 -/
 

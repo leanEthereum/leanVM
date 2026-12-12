@@ -99,7 +99,7 @@ PREFIXES = {
     "common": ("Common",),
     "fast_fields": ("FastFields",),
     "lean_xmss": ("LeanXmss", "XmssSecurity"),
-    "lean_sphincs": ("Sphincs", "FORS"),
+    "lean_sphincs": ("Sphincs", "LeanSphincs"),
     "lean_da": ("PqDas", "LeanDa"),
     "lean_vm": ("LeanVM", "LeanVMTests"),
     "elf": ("Elf", "RustcIngest"),

@@ -35,9 +35,9 @@ honest parties and by the adversary. In the random-permutation model (RPM) `H` i
 The duplex discipline: every direct call `F x` absorbs a non-final block (`NF`, a block that no
 padding ends with) into the initial state of the sponge or into the answer of an earlier direct
 call, keeping the capacity. leanVM's duplex (`crates/verifier/src/transcript.rs`) does: its
-initial state is the zero state with lanes `0..8` overwritten, and each duplexing overwrites
-lanes `0..16` of the previous answer, so the absorbed block is zero in lane 16, the lane of the
-padding's last byte `0x80`.
+initial state is the zero state with lanes `0..8` set, and each duplexing adds (XORs) at most
+sixteen lanes into lanes `0..16` of the previous answer, so the absorbed block is zero in lane 16,
+the lane of the padding's last byte `0x80`.
 -/
 
 
@@ -384,7 +384,7 @@ most `q² / 2^509`, and the same bound moves ROM games to the RPM (`keccak256_tr
 With direct permutation calls in a duplex (leanVM's Fiat-Shamir transcript), the non-final
 blocks are those whose last byte (byte 135, the top byte of lane 16) has its top bit clear
 (`keccakNF`): the padding's last byte is `0x80` or `0x81` (`not_keccakNF_of_pad`), while a
-duplexing that overwrites lanes `0..16` and keeps lanes `16..25` absorbs a block whose lane 16
+duplexing that changes only lanes `0..16` and keeps lanes `16..25` absorbs a block whose lane 16
 is zero (`keccakNF_blockTo`). The two-oracle transfer then costs `q² / 2^508`
 (`keccak256_transfer2`).
 -/

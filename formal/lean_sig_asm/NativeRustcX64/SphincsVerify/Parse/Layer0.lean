@@ -1,16 +1,16 @@
 module
 
 public import NativeRustcX64.SphincsVerify.Parse.LayerGlue
-public import NativeRustcX64.SphincsVerify.Parse.LayerExec
+public import NativeRustcX64.SphincsVerify.Parse.OpenTurn
 
 /-!
-# The parse, part 3: the first layer (`b5` to `b13`, x86-64)
+# The parse, part 3: the first layer (`b5` to `b11`, x86-64)
 
-`b5` `memset`s the paths' scratch (`1720`, 288 bytes) and zeroes R15; `b6` copies layer 0's
-big-endian counter (`sigPtr + 4240`, 4 bytes) to `24(%rsp)`; `b7` copies layer 0's chain values
-(`sigPtr + 4244`, 1024 bytes) to `12780`; `b8` `memcpy`s them to `560`; `b9` copies layer 0's path
-(`sigPtr + 5268`, 128 bytes) to `1592` and `memcpy`s the chain values to `2024`; `b10` to `b13`
-`memcpy` them through `3048`, `11368`, `10344`, to `9320`. Result: `LS1` at `b14`.
+`b5` `memset`s the paths' scratch (`938`, 414 bytes). `b6` copies layer 0's big-endian counter
+(`sigPtr + 3186`, 4 bytes) to `24` and its chain values (`sigPtr + 3190`, 648 bytes) to `120`, and
+`memcpy`s them to `1352`. `b7` copies layer 0's path (`sigPtr + 3838`, 90 bytes) to `848` and
+`memcpy`s the chain values on to `7400`; `b8` to `b11` `memcpy` them through `6752`, `5168`, `8048`
+to `5816`. Result: `LS1` at `b12`.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof.Parse
@@ -20,25 +20,27 @@ open NativeRustc NativeRustc.Sphincs NativeRustc.Sphincs.ParseMem NativeRustcX64
 
 @[expose] public section
 
-/-- The 24 openings in rustc's layout. -/
-def opens (r : Run) : List UInt8 := ((List.range 24).map (obytesB r.sigB)).flatten
+/-- The 16 openings in rustc's layout. -/
+def opens (r : Run) : List UInt8 := ((List.range 16).map (obytesB r.sigB)).flatten
 
-/-- What the layers keep initially: `base3` and the 24 openings at `4072`. -/
-def L0 (r : Run) : List (Nat × Nat × List UInt8) := base3 r ++ [(4072, 4224, opens r)]
+/-- What the layers keep initially: `base3` and the 16 openings at `2000`. -/
+def L0 (r : Run) : List (Nat × Nat × List UInt8) := base3 r ++ [(2000, 3168, opens r)]
 
-/-- After `b6`: layer 0's counter (big-endian) spilled at `24`. -/
-def L0c (r : Run) : List (Nat × Nat × List UInt8) := L0 r ++ [(24, 4, slice r.sigB 4240 4)]
+/-- After `b6`: layer 0's counter (big-endian) at `24`. -/
+def L0c (r : Run) : List (Nat × Nat × List UInt8) := L0 r ++ [(24, 4, slice r.sigB 3186 4)]
 
-/-- After `b9`: layer 0's path at `1592`. -/
-def L0p (r : Run) : List (Nat × Nat × List UInt8) := L0c r ++ [(1592, 128, slice r.sigB 5268 128)]
+/-- After `b7`: layer 0's path at `848`. -/
+def L0p (r : Run) : List (Nat × Nat × List UInt8) := L0c r ++ [(848, 90, slice r.sigB 3838 90)]
 
-/-- After the first layer (`b14`): its path at `1592`, its chain values at `9320`. -/
-def L1 (r : Run) : List (Nat × Nat × List UInt8) :=
-  L0c r ++ [(1592, 128, slice r.sigB 5268 128), (9320, 1024, slice r.sigB 4244 1024)]
+/-- After the first layer (`b12`): also its chain values at `5816`. -/
+def L1 (r : Run) : List (Nat × Nat × List UInt8) := L0p r ++ [(5816, 648, slice r.sigB 3190 648)]
 
-/-- **At `b14`**: the first layer parsed; RBX `sigPtr`, R14 `1720(%rsp)`. -/
-def LS1 (r : Run) (m : MachineData) : Prop :=
-  r.Frame m ∧ Facts r m.dmem (L1 r) ∧ Run.RegIs m .rbx r.sigPtr ∧ Run.RegIs m .r14 (r.off 1720)
+/-- **At `b12`**: the first layer parsed; RBP `sigPtr`, R12 `0`, R15 `memcpy`, RBX `8048`, R13 `7400`,
+R14 `5168`. -/
+def LS1 (r : Run) [Labels] (m : MachineData) : Prop :=
+  r.Frame m ∧ Facts r m.dmem (L1 r) ∧ Run.RegIs m .rbp r.sigPtr ∧ Run.RegIs m .r12 0 ∧
+    Run.RegIs m .r15 (Labels.label "memcpy").toBitVec ∧ Run.RegIs m .rbx (r.off 8048) ∧
+    Run.RegIs m .r13 (r.off 7400) ∧ Run.RegIs m .r14 (r.off 5168)
 
 end
 
@@ -46,173 +48,205 @@ public section
 
 /-- Decides the first layer's facts' checks. -/
 macro "facts_dec'" : tactic => `(tactic| (
-  simp only [L1, L0p, L0c, L0, base3, List.cons_append, List.nil_append, List.singleton_append]
+  simp only [L1, L0p, L0c, L0, base3, List.cons_append, List.nil_append, List.singleton_append,
+    List.append_assoc]
   facts_dec))
 
-theorem regIs_saved {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
-    (hx : calleeSaved x = true) {v : BitVec 64} (h : Run.RegIs m₁ x v) : Run.RegIs m₂ x v :=
-  (hS.1 x hx).trans h
 
-theorem low4_saved {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) {x : Reg64}
-    (hx : calleeSaved x = true) {bs : List UInt8} (h : Low4 (reg m₁ x) bs) : Low4 (reg m₂ x) bs :=
-  h.of_eq (hS.1 x hx)
+/-- A slice of the raw signature has its length. -/
+theorem sig_len (r : Run) {k n : Nat} (h : k + n ≤ 5646) : (slice r.sigB k n).length = n :=
+  length_slice (by rw [r.hsig]; exact h)
 
 variable (r : Run) [Host]
 
-/-- Layer `l`'s counter bytes loaded from region 4 (`sigPtr`). -/
-theorem low4_sig_counter {m : MachineData} (hpre : r.Pre) (hS : SameOutside r.m0.dmem m.dmem r.StackArea)
-    {off : Nat} (hoff : off + 4 ≤ 7740) {vars : Nat → BitVec 64} {ret : BitVec 64} :
-    Low4 ((envExt m (regsSig r) vars ret).load 4 off 4) (slice r.sigB off 4) := by
-  refine Low4.load (length_slice (by rw [r.hsig]; omega)) ?_
-  simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hS hoff
-
-/-- **`b5` to `b8`**: paths scratch zeroed, counter 0 spilled at `24`, layer 0 chain values at `560`. -/
-theorem layer0_a (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : OS r 24 m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b9Offset ∧ r.Frame st.data ∧
-      Facts r st.data.dmem (L0c r) ∧
-      BytesAt st.data.dmem (r.off 560) (slice r.sigB 4244 1024) ∧
-      Run.RegIs st.data .rbx r.sigPtr ∧ Run.RegIs st.data .r14 (r.off 1720) ∧
-      Run.RegIs st.data .r13 (r.off 560) ∧
-      Run.RegIs st.data .r15 (Labels.label "memcpy").toBitVec) ⟨m, r.pc b5Offset⟩ := by
-  obtain ⟨hF, hfa, hop, hbx, -⟩ := h
+/-- **`b5`**: the scratch zeroed. -/
+theorem layer0_b5 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
+    (h : OS r 16 m) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b6Offset ∧ r.Frame st.data ∧
+      Facts r st.data.dmem (L0 r) ∧ Run.RegIs st.data .rbp r.sigPtr ∧ Run.RegIs st.data .r12 0)
+      ⟨m, r.pc b5Offset⟩ := by
+  obtain ⟨hF, hfa, hop, hbp, -, -, -⟩ := h
   have hL : Facts r m.dmem (L0 r) := by
     rw [L0, facts_append]
-    exact ⟨hfa, ⟨length_openingsB r.hsig le_rfl, hop⟩, trivial⟩
-  -- `b5`: memset(1720, 0, 288)
+    exact ⟨hfa, ⟨by unfold opens; rw [length_openingsB r.hsig le_rfl], hop⟩, trivial⟩
   refine memset_block r hp hpre hc b5_in_code (jn := b6Offset) rfl run_b5 (by decide) rfl hF trivial
-    (a := 1720) (n := 288) (by decide) fun m₁ hm₁ ↦
+    (a := 938) (n := 414) (by decide) fun m₁ hm₁ ↦
     ⟨regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide), fun m₂ hF₂ hS hout hc₁ ↦ ?_⟩
-  have hL₂ := Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout
-    (Facts.of_block r rfl hm₁ hL (by facts_dec')) (by facts_dec')
-  have hbx₂ := regIs_saved hS rfl ((hm₁.regs .rbx _ rfl).trans hbx)
-  have h14₂ := regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r14) rfl)
-  have h15₂ := regIs_saved hS rfl ((hm₁.regs .r15 _ rfl).trans rfl : Run.RegIs m₁ .r15 0)
-  -- `b6`: spill counter 0 from `4240(%rbx)` to `24(%rsp)`
-  have hk6 : b6.IsInfixAt (Host.prog) (r.k + b6Offset) := b6_in_code.trans hp.1 (List.cons_ne_nil _ _)
-  have hwf := wfSig r hpre hF₂.2.2.2 hF₂.2.2.1 (fun _ ↦ 0) 0
-  have hm₀ := match_sig r hpre hF₂ hbx₂ (k := []) (vars := fun _ ↦ 0) (ret := 0) trivial
-  refine exec_then_ro hk6 run_b6 hwf (fun _ h ↦ nomatch h) hm₀ fun st hm' hpc ↦ ?_
-  have hreg := keepsRegs_regs (rs := [.rsp, .rbx, .r14, .r15]) hm₀ hm' (by decide)
-  have hF₃ : r.Frame st.data := frame_of_block r hpre hF₂ rfl rfl hm' hwf rfl (by decide)
-  have hc0 : BytesAt st.data.dmem (r.off 24) (slice r.sigB 4240 4) :=
-    copy hm' (r := 0) (o := 24) (r' := 4) (o' := 4240) (n := 4) rfl (by decide) (by decide)
-      (length_slice (by rw [r.hsig]; decide))
-      (by simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF₂.2.2.1 (k := 4240) (n := 4) (by decide))
-  have hL₃ : Facts r st.data.dmem (L0c r) := by
-    rw [L0c, facts_append]
-    exact ⟨Facts.of_block r rfl hm' hL₂ (by facts_dec'), ⟨length_slice (by rw [r.hsig]; decide), hc0⟩, trivial⟩
-  have hpc' : st.pc = r.pc b7Offset := pc_next r hpc rfl
-  obtain ⟨m₃, pc⟩ := st
-  simp only at hpc'
-  subst hpc'
-  simp only at hF₃ hL₃ hreg
-  -- `b7`: copy 1024 chain bytes from `sigPtr + 4244` to `12780(%rsp)`
-  refine Eventually.bind (sig_loop r hp hpre b7_in_code (jn := b8Offset) rfl (hp.label label_3_at)
-    .r15 4244 (by decide) run_b7 rfl (by decide) (by decide)
-    (rs := [.rsp, .rbx, .r14]) (by decide) (by simp) (by simp) (L := L0c r) (by facts_dec')
-    (P := fun m ↦ Run.RegIs m .r14 (r.off 1720))
-    (fun m m' he h1 ↦ (he .r14 (by simp)).trans h1)
-    ⟨hF₃, hL₃, (hreg .rbx (by simp)).trans hbx₂, (hreg .r15 (by simp)).trans h15₂,
-      (hreg .r14 (by simp)).trans h14₂⟩)
-    fun ⟨m₄, pc⟩ ⟨hpc, hF₄, hL₄, hcv, hbx₄, h14₄⟩ ↦ ?_
-  simp only at hpc
-  subst hpc
-  -- `b8`: memcpy(560, 12780, 1024)
-  refine memcpy_pure r hp hpre hc b8_in_code (jn := b9Offset) rfl run_b8 (by decide) rfl hF₄ trivial
-    hL₄ (by facts_dec') (a := 560) (s := 12780) (n := 1024) (by facts_dec') hcv
-    (length_slice (by rw [r.hsig]; decide)) (by decide) (by decide) (by decide) (by decide)
-    fun m₅ hm₅ ↦ ⟨regIs_ptr0 r rfl hm₅ rfl, regIs_ptr0 r rfl hm₅ rfl, rdx_lit hm₅ rfl (by decide),
-      fun m₆ hF₆ hS hL₆ hB ↦ .done _ ⟨rfl, hF₆, hL₆, hB,
-        regIs_saved hS rfl ((hm₅.regs .rbx _ rfl).trans hbx₄),
-        regIs_saved hS rfl ((hm₅.regs .r14 _ rfl).trans h14₄),
-        regIs_saved hS rfl (regIs_ptr0 r rfl hm₅ (y := .r13) rfl),
-        regIs_saved hS rfl (hm₅.regs .r15 _ rfl)⟩⟩
+  refine .done _ ⟨rfl, hF₂, Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout
+    (Facts.of_block r rfl hm₁ hL (by facts_dec')) (by facts_dec'),
+    regIs_saved hS rfl ((hm₁.regs .rbp _ rfl).trans hbp), regIs_saved hS rfl (hm₁.regs .r12 _ rfl)⟩
 
-/-- **`b9` to `b13`**: layer 0's path at `1592`, its chain values at `9320`. -/
-theorem layer0_b (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : r.Frame m ∧ Facts r m.dmem (L0c r) ∧
-      BytesAt m.dmem (r.off 560) (slice r.sigB 4244 1024) ∧
-      Run.RegIs m .rbx r.sigPtr ∧ Run.RegIs m .r14 (r.off 1720) ∧
-      Run.RegIs m .r13 (r.off 560) ∧
-      Run.RegIs m .r15 (Labels.label "memcpy").toBitVec) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b14Offset ∧ LS1 r st.data) ⟨m, r.pc b9Offset⟩ := by
-  obtain ⟨hF, hL, hcv, hbx, h14, h13, h15⟩ := h
-  have hl : (slice r.sigB 4244 1024).length = 1024 := length_slice (by rw [r.hsig]; decide)
-  -- `b9`: path to `1592`, chain values to `2024`
-  refine memcpy_block_sig r hp hpre hc b9_in_code (jn := b10Offset) rfl run_b9 (by decide) rfl hF hbx
-    ⟨h13.trans (eval_base r rfl 560).symm, h15, trivial⟩ (a := 2024) (s := 560) (n := 1024)
+
+/-- **`b6`**: the counter at `24`, the chain values at `120` and `1352`. -/
+theorem layer0_b6 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
+    (h : r.Frame m ∧ Facts r m.dmem (L0 r) ∧ Run.RegIs m .rbp r.sigPtr ∧ Run.RegIs m .r12 0) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b7Offset ∧ r.Frame st.data ∧
+      Facts r st.data.dmem (L0c r) ∧ BytesAt st.data.dmem (r.off 1352) (slice r.sigB 3190 648) ∧
+      Run.RegIs st.data .rbp r.sigPtr ∧ Run.RegIs st.data .r12 0 ∧
+      Run.RegIs st.data .r15 (Labels.label "memcpy").toBitVec ∧ Run.RegIs st.data .rbx (r.off 1352))
+      ⟨m, r.pc b6Offset⟩ := by
+  obtain ⟨hF, hL, hbp, h12⟩ := h
+  have hl : (slice r.sigB 3190 648).length = 648 := sig_len r (by decide)
+  refine memcpy_block_sig r hp hpre hc b6_in_code (jn := b7Offset) (by decide +kernel) run_b6 (by decide +kernel) rfl hF hbp
+    trivial (a := 1352) (s := 120) (n := 648) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+      fun m₂ hF₂ hS hB hout hc₁ ↦ ?_⟩
+  have hc0 : BytesAt m₁.dmem (r.off 24) (slice r.sigB 3186 4) :=
+    copy hm₁ (r := 0) (o := 24) (r' := 4) (o' := 3186) (n := 4) rfl (by decide) (by decide)
+      (sig_len r (by decide)) (by
+        simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 3186) (n := 4) (by decide))
+  have hst : BytesAt m₁.dmem (r.off 120) (slice r.sigB 3190 648) :=
+    copy hm₁ (r := 0) (o := 120) (r' := 4) (o' := 3190) (n := 648) rfl (by decide) (by decide +kernel) hl
+      (by simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 3190) (n := 648) (by decide))
+  have hL₁ : Facts r m₁.dmem (L0c r ++ [(120, 648, slice r.sigB 3190 648)]) := by
+    rw [facts_append]
+    refine ⟨?_, ⟨hl, hst⟩, trivial⟩
+    rw [L0c, facts_append]
+    exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec'), ⟨sig_len r (by decide), hc0⟩, trivial⟩
+  have hL₂ := Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec')
+  rw [facts_append] at hL₂
+  have hB' : BytesAt m₂.dmem (r.off 1352) (slice r.sigB 3190 648) := by
+    rwa [← hl, bytesOf_of_bytesAt hst] at hB
+  exact .done _ ⟨rfl, hF₂, hL₂.1, hB', regIs_saved hS rfl ((hm₁.regs .rbp _ rfl).trans (by simp [Sym.eval, Env.base, regsSig, Run.frameRegs])),
+    regIs_saved hS rfl ((hm₁.regs .r12 _ rfl).trans h12), regIs_saved hS rfl (hm₁.regs .r15 _ rfl),
+    regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl)⟩
+
+
+/-- The registers every block of the layers keeps: RBP `sigPtr`, R12 `0`, R15 `memcpy`. -/
+@[expose] def RB (r : Run) [Labels] (m : MachineData) : Prop :=
+  Run.RegIs m .rbp r.sigPtr ∧ Run.RegIs m .r12 0 ∧ Run.RegIs m .r15 (Labels.label "memcpy").toBitVec
+
+omit [Host] in
+theorem RB.saved {r : Run} [Labels] {m₁ m₂ : MachineData} (hS : Saved m₁ m₂) (h : RB r m₁) :
+    RB r m₂ := ⟨regIs_saved hS rfl h.1, regIs_saved hS rfl h.2.1, regIs_saved hS rfl h.2.2⟩
+
+/-- **`b7`**: the path at `848`, the chain values on to `7400`. -/
+theorem layer0_b7 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
+    (h : r.Frame m ∧ Facts r m.dmem (L0c r) ∧ BytesAt m.dmem (r.off 1352) (slice r.sigB 3190 648) ∧
+      RB r m ∧ Run.RegIs m .rbx (r.off 1352)) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b8Offset ∧ r.Frame st.data ∧
+      Facts r st.data.dmem (L0p r) ∧ BytesAt st.data.dmem (r.off 7400) (slice r.sigB 3190 648) ∧
+      RB r st.data ∧ Run.RegIs st.data .rbx (r.off 1352) ∧ Run.RegIs st.data .r13 (r.off 7400))
+      ⟨m, r.pc b7Offset⟩ := by
+  obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hbx⟩ := h
+  have hl : (slice r.sigB 3190 648).length = 648 := sig_len r (by decide)
+  refine memcpy_block_sig r hp hpre hc b7_in_code (jn := b8Offset) rfl run_b7 (by decide) rfl hF hbp
+    ⟨hbx.trans (eval_base r rfl 1352).symm, h15, trivial⟩ (a := 7400) (s := 1352) (n := 648)
     (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
     ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
       fun m₂ hF₂ hS hB hout hc₁ ↦ ?_⟩
-  have hpath : BytesAt m₁.dmem (r.off 1592) (slice r.sigB 5268 128) :=
-    copy hm₁ (r := 0) (o := 1592) (r' := 4) (o' := 5268) (n := 128) rfl (by decide) (by decide)
-      (length_slice (by rw [r.hsig]; decide))
-      (by simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 5268) (n := 128) (by decide))
-  have hL₁ := Facts.of_block r rfl hm₁ hL (by facts_dec')
-  have hcv₁ := bytesAt_of_block r rfl hm₁ hcv (N := 1024) (by decide) hl.le (by decide)
-  have hL₂ : Facts r m₂.dmem (L0p r) := by
+  have hp0 : BytesAt m₁.dmem (r.off 848) (slice r.sigB 3838 90) :=
+    copy hm₁ (r := 0) (o := 848) (r' := 4) (o' := 3838) (n := 90) rfl (by decide) (by decide +kernel)
+      (sig_len r (by decide)) (by
+        simpa [Env.base, regsSig, Run.frameRegs] using sig_slice r hpre hF.2.2.1 (k := 3838) (n := 90) (by decide))
+  have hL₁ : Facts r m₁.dmem (L0p r) := by
     rw [L0p, facts_append]
-    exact ⟨Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec'),
-      ⟨length_slice (by rw [r.hsig]; decide), r.bytesAt_of_call hpre hc₁ (by decide) (Nat.zero_le _) hout
-        (by rw [length_slice (by rw [r.hsig]; decide)]; decide)
-        (by left; rw [length_slice (by rw [r.hsig]; decide)]; decide) hpath⟩, trivial⟩
-  have hB' : BytesAt m₂.dmem (r.off 2024) (slice r.sigB 4244 1024) := by
+    exact ⟨Facts.of_block r rfl hm₁ hL (by facts_dec'), ⟨sig_len r (by decide), hp0⟩, trivial⟩
+  have hcv₁ := bytesAt_of_block r rfl hm₁ hcv (N := 648) (by decide) hl.le (by decide)
+  have hB' : BytesAt m₂.dmem (r.off 7400) (slice r.sigB 3190 648) := by
     rwa [← hl, bytesOf_of_bytesAt hcv₁] at hB
-  have hbx₂ : Run.RegIs m₂ .rbx r.sigPtr :=
-    regIs_saved hS rfl ((hm₁.regs .rbx _ rfl).trans (by simp [Sym.eval, Env.base, regsSig, Run.frameRegs]))
-  have h14₂ := regIs_saved hS rfl ((hm₁.regs .r14 _ rfl).trans h14)
-  have hbp₂ := regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbp) rfl)
-  have h15₂ := regIs_saved hS rfl (hm₁.regs .r15 _ rfl : Run.RegIs m₁ .r15 (Labels.label "memcpy").toBitVec)
-  -- `b10`: to `3048`
-  refine memcpy_pure r hp hpre hc b10_in_code (jn := b11Offset) rfl run_b10 (by decide) rfl hF₂
-    ⟨hbp₂.trans (eval_base r rfl 2024).symm, h15₂, trivial⟩ hL₂ (by facts_dec') (a := 3048) (s := 2024)
-    (n := 1024) (by facts_dec') hB' hl (by decide) (by decide) (by decide) (by decide)
-    fun m₃ hm₃ ↦ ⟨regIs_ptr0 r rfl hm₃ rfl, regIs_ptr0 r rfl hm₃ rfl, rdx_lit hm₃ rfl (by decide),
-      fun m₄ hF₄ hS₄ hL₄ hB₄ ↦ ?_⟩
-  have hbx₄ := regIs_saved hS₄ rfl ((hm₃.regs .rbx _ rfl).trans hbx₂)
-  have h14₄ := regIs_saved hS₄ rfl ((hm₃.regs .r14 _ rfl).trans h14₂)
-  have h13₄ := regIs_saved hS₄ rfl (regIs_ptr0 r rfl hm₃ (y := .r13) rfl)
-  have h15₄ := regIs_saved hS₄ rfl (hm₃.regs .r15 _ rfl : Run.RegIs m₃ .r15 (Labels.label "memcpy").toBitVec)
-  -- `b11`: to `11368`
-  refine memcpy_pure r hp hpre hc b11_in_code (jn := b12Offset) rfl run_b11 (by decide) rfl hF₄
-    ⟨h13₄.trans (eval_base r rfl 3048).symm, h15₄, trivial⟩ hL₄ (by facts_dec') (a := 11368) (s := 3048)
-    (n := 1024) (by facts_dec') hB₄ hl (by decide) (by decide) (by decide) (by decide)
-    fun m₅ hm₅ ↦ ⟨regIs_ptr0 r rfl hm₅ rfl, regIs_ptr0 r rfl hm₅ rfl, rdx_lit hm₅ rfl (by decide),
-      fun m₆ hF₆ hS₆ hL₆ hB₆ ↦ ?_⟩
-  have hbx₆ := regIs_saved hS₆ rfl ((hm₅.regs .rbx _ rfl).trans hbx₄)
-  have h14₆ := regIs_saved hS₆ rfl ((hm₅.regs .r14 _ rfl).trans h14₄)
-  have hbp₆ := regIs_saved hS₆ rfl (regIs_ptr0 r rfl hm₅ (y := .rbp) rfl)
-  have h15₆ := regIs_saved hS₆ rfl (hm₅.regs .r15 _ rfl : Run.RegIs m₅ .r15 (Labels.label "memcpy").toBitVec)
-  -- `b12`: to `10344`
-  refine memcpy_pure r hp hpre hc b12_in_code (jn := b13Offset) rfl run_b12 (by decide) rfl hF₆
-    ⟨hbp₆.trans (eval_base r rfl 11368).symm, h15₆, trivial⟩ hL₆ (by facts_dec') (a := 10344) (s := 11368)
-    (n := 1024) (by facts_dec') hB₆ hl (by decide) (by decide) (by decide) (by decide)
-    fun m₇ hm₇ ↦ ⟨regIs_ptr0 r rfl hm₇ rfl, regIs_ptr0 r rfl hm₇ rfl, rdx_lit hm₇ rfl (by decide),
-      fun m₈ hF₈ hS₈ hL₈ hB₈ ↦ ?_⟩
-  have hbx₈ := regIs_saved hS₈ rfl ((hm₇.regs .rbx _ rfl).trans hbx₆)
-  have h14₈ := regIs_saved hS₈ rfl ((hm₇.regs .r14 _ rfl).trans h14₆)
-  have h13₈ := regIs_saved hS₈ rfl (regIs_ptr0 r rfl hm₇ (y := .r13) rfl)
-  have h15₈ := regIs_saved hS₈ rfl (hm₇.regs .r15 _ rfl : Run.RegIs m₇ .r15 (Labels.label "memcpy").toBitVec)
-  -- `b13`: to `9320`
-  refine memcpy_pure r hp hpre hc b13_in_code (jn := b14Offset) rfl run_b13 (by decide) rfl hF₈
-    ⟨h13₈.trans (eval_base r rfl 10344).symm, h15₈, trivial⟩ hL₈ (by facts_dec') (a := 9320) (s := 10344)
-    (n := 1024) (by facts_dec') hB₈ hl (by decide) (by decide) (by decide) (by decide)
-    fun m₉ hm₉ ↦ ⟨regIs_ptr0 r rfl hm₉ rfl, regIs_ptr0 r rfl hm₉ rfl, rdx_lit hm₉ rfl (by decide),
-      fun m₁₀ hF₁₀ hS₁₀ hL₁₀ hB₁₀ ↦ .done _ ⟨rfl, hF₁₀, ?_,
-        regIs_saved hS₁₀ rfl ((hm₉.regs .rbx _ rfl).trans hbx₈),
-        regIs_saved hS₁₀ rfl ((hm₉.regs .r14 _ rfl).trans h14₈)⟩⟩
-  rw [L1, ← List.singleton_append, ← List.append_assoc, facts_append]
-  exact ⟨hL₁₀, ⟨hl, hB₁₀⟩, trivial⟩
+  exact .done _ ⟨rfl, hF₂, Facts.of_call r hpre hc₁ (by decide) (Nat.zero_le _) hout hL₁ (by facts_dec'),
+    hB', RB.saved hS ⟨(hm₁.regs .rbp _ rfl).trans (by simp [Sym.eval, Env.base, regsSig, Run.frameRegs]),
+      (hm₁.regs .r12 _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩,
+    regIs_saved hS rfl ((hm₁.regs .rbx _ rfl).trans (eval_base r rfl 1352)),
+    regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r13) rfl)⟩
 
-/-- **The first layer**: from `OS 24` at `b5` to `LS1` at `b14`. -/
+
+/-- **`b8`**: `memcpy(6752, 7400, 648)`. -/
+theorem layer0_b8 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
+    (h : r.Frame m ∧ Facts r m.dmem (L0p r) ∧ BytesAt m.dmem (r.off 7400) (slice r.sigB 3190 648) ∧ RB r m ∧ Run.RegIs m .r13 (r.off 7400)) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b9Offset ∧ r.Frame st.data ∧
+      Facts r st.data.dmem (L0p r) ∧ BytesAt st.data.dmem (r.off 6752) (slice r.sigB 3190 648) ∧ RB r st.data ∧ Run.RegIs st.data .r13 (r.off 7400) ∧ Run.RegIs st.data .rbx (r.off 6752))
+      ⟨m, r.pc b8Offset⟩ := by
+  obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr13⟩ := h
+  have hl : (slice r.sigB 3190 648).length = 648 := sig_len r (by decide)
+  refine memcpy_pure r hp hpre hc b8_in_code (jn := b9Offset) rfl run_b8 (by decide) rfl hF
+    ⟨hr13.trans (eval_base r rfl 7400).symm, h15, trivial⟩ hL (by facts_dec') (a := 6752) (s := 7400) (n := 648) (by facts_dec') hcv hl
+    (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+      fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
+        RB.saved hS ⟨(hm₁.regs .rbp _ rfl).trans hbp, (hm₁.regs .r12 _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r13) rfl), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl)⟩⟩
+
+/-- **`b9`**: `memcpy(5168, 6752, 648)`. -/
+theorem layer0_b9 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
+    (h : r.Frame m ∧ Facts r m.dmem (L0p r) ∧ BytesAt m.dmem (r.off 6752) (slice r.sigB 3190 648) ∧ RB r m ∧ Run.RegIs m .rbx (r.off 6752) ∧ Run.RegIs m .r13 (r.off 7400)) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b10Offset ∧ r.Frame st.data ∧
+      Facts r st.data.dmem (L0p r) ∧ BytesAt st.data.dmem (r.off 5168) (slice r.sigB 3190 648) ∧ RB r st.data ∧ Run.RegIs st.data .rbx (r.off 6752) ∧ Run.RegIs st.data .r13 (r.off 7400) ∧ Run.RegIs st.data .r14 (r.off 5168))
+      ⟨m, r.pc b9Offset⟩ := by
+  obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hrbx, hr13⟩ := h
+  have hl : (slice r.sigB 3190 648).length = 648 := sig_len r (by decide)
+  refine memcpy_pure r hp hpre hc b9_in_code (jn := b10Offset) rfl run_b9 (by decide) rfl hF
+    ⟨hrbx.trans (eval_base r rfl 6752).symm, h15, trivial⟩ hL (by facts_dec') (a := 5168) (s := 6752) (n := 648) (by facts_dec') hcv hl
+    (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+      fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
+        RB.saved hS ⟨(hm₁.regs .rbp _ rfl).trans hbp, (hm₁.regs .r12 _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl), regIs_saved hS rfl ((hm₁.regs .r13 _ rfl).trans hr13), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r14) rfl)⟩⟩
+
+/-- **`b10`**: `memcpy(8048, 5168, 648)`. -/
+theorem layer0_b10 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
+    (h : r.Frame m ∧ Facts r m.dmem (L0p r) ∧ BytesAt m.dmem (r.off 5168) (slice r.sigB 3190 648) ∧ RB r m ∧ Run.RegIs m .r14 (r.off 5168) ∧ Run.RegIs m .r13 (r.off 7400)) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b11Offset ∧ r.Frame st.data ∧
+      Facts r st.data.dmem (L0p r) ∧ BytesAt st.data.dmem (r.off 8048) (slice r.sigB 3190 648) ∧ RB r st.data ∧ Run.RegIs st.data .r14 (r.off 5168) ∧ Run.RegIs st.data .r13 (r.off 7400) ∧ Run.RegIs st.data .rbx (r.off 8048))
+      ⟨m, r.pc b10Offset⟩ := by
+  obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hr14, hr13⟩ := h
+  have hl : (slice r.sigB 3190 648).length = 648 := sig_len r (by decide)
+  refine memcpy_pure r hp hpre hc b10_in_code (jn := b11Offset) rfl run_b10 (by decide) rfl hF
+    ⟨hr14.trans (eval_base r rfl 5168).symm, h15, trivial⟩ hL (by facts_dec') (a := 8048) (s := 5168) (n := 648) (by facts_dec') hcv hl
+    (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+      fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
+        RB.saved hS ⟨(hm₁.regs .rbp _ rfl).trans hbp, (hm₁.regs .r12 _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .r14) rfl), regIs_saved hS rfl ((hm₁.regs .r13 _ rfl).trans hr13), regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl)⟩⟩
+
+/-- **`b11`**: `memcpy(5816, 8048, 648)`. -/
+theorem layer0_b11 (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
+    (h : r.Frame m ∧ Facts r m.dmem (L0p r) ∧ BytesAt m.dmem (r.off 8048) (slice r.sigB 3190 648) ∧ RB r m ∧ Run.RegIs m .rbx (r.off 8048) ∧ Run.RegIs m .r13 (r.off 7400) ∧ Run.RegIs m .r14 (r.off 5168)) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b12Offset ∧ r.Frame st.data ∧
+      Facts r st.data.dmem (L0p r) ∧ BytesAt st.data.dmem (r.off 5816) (slice r.sigB 3190 648) ∧ RB r st.data ∧ Run.RegIs st.data .rbx (r.off 8048) ∧ Run.RegIs st.data .r13 (r.off 7400) ∧ Run.RegIs st.data .r14 (r.off 5168))
+      ⟨m, r.pc b11Offset⟩ := by
+  obtain ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hrbx, hr13, hr14⟩ := h
+  have hl : (slice r.sigB 3190 648).length = 648 := sig_len r (by decide)
+  refine memcpy_pure r hp hpre hc b11_in_code (jn := b12Offset) rfl run_b11 (by decide) rfl hF
+    ⟨hrbx.trans (eval_base r rfl 8048).symm, h15, trivial⟩ hL (by facts_dec') (a := 5816) (s := 8048) (n := 648) (by facts_dec') hcv hl
+    (by decide) (by decide) (by decide) (by decide) fun m₁ hm₁ ↦
+    ⟨regIs_ptr0 r rfl hm₁ rfl, regIs_ptr0 r rfl hm₁ rfl, rdx_lit hm₁ rfl (by decide),
+      fun m₂ hF₂ hS hL₂ hB ↦ .done _ ⟨rfl, hF₂, hL₂, hB,
+        RB.saved hS ⟨(hm₁.regs .rbp _ rfl).trans hbp, (hm₁.regs .r12 _ rfl).trans h12, hm₁.regs .r15 _ rfl⟩, regIs_saved hS rfl (regIs_ptr0 r rfl hm₁ (y := .rbx) rfl), regIs_saved hS rfl ((hm₁.regs .r13 _ rfl).trans hr13), regIs_saved hS rfl ((hm₁.regs .r14 _ rfl).trans hr14)⟩⟩
+
+/-- **The first layer**: from `OS 16` at `b5` to `LS1` at `b12`. -/
 theorem layer0_spec (hp : Placed code r.k) (hpre : r.Pre) (hc : Callees) {m : MachineData}
-    (h : OS r 24 m) :
-    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b14Offset ∧ LS1 r st.data) ⟨m, r.pc b5Offset⟩ :=
-  Eventually.bind (layer0_a r hp hpre hc h) fun ⟨m, pc⟩ ⟨hpc, h⟩ ↦ by
-    simp only at hpc
-    subst hpc
-    exact layer0_b r hp hpre hc h
+    (h : OS r 16 m) :
+    Eventually (step1 Host.exe) (fun st ↦ st.pc = r.pc b12Offset ∧ LS1 r st.data) ⟨m, r.pc b5Offset⟩ := by
+  refine Eventually.bind (layer0_b5 r hp hpre hc h) fun ⟨m, pc⟩ ⟨hpc, hF, hL, hbp, h12⟩ ↦ ?_
+  simp only at hpc
+  subst hpc
+  refine Eventually.bind (layer0_b6 r hp hpre hc ⟨hF, hL, hbp, h12⟩)
+    fun ⟨m, pc⟩ ⟨hpc, hF, hL, hcv, hbp, h12, h15, hbx⟩ ↦ ?_
+  simp only at hpc
+  subst hpc
+  refine Eventually.bind (layer0_b7 r hp hpre hc ⟨hF, hL, hcv, ⟨hbp, h12, h15⟩, hbx⟩)
+    fun ⟨m, pc⟩ ⟨hpc, hF, hL, hcv, hrb, hbx, h13⟩ ↦ ?_
+  simp only at hpc
+  subst hpc
+  refine Eventually.bind (layer0_b8 r hp hpre hc ⟨hF, hL, hcv, hrb, h13⟩)
+    fun ⟨m, pc⟩ ⟨hpc, hF, hL, hcv, hrb, h13, hbx⟩ ↦ ?_
+  simp only at hpc
+  subst hpc
+  refine Eventually.bind (layer0_b9 r hp hpre hc ⟨hF, hL, hcv, hrb, hbx, h13⟩)
+    fun ⟨m, pc⟩ ⟨hpc, hF, hL, hcv, hrb, hbx, h13, h14⟩ ↦ ?_
+  simp only at hpc
+  subst hpc
+  refine Eventually.bind (layer0_b10 r hp hpre hc ⟨hF, hL, hcv, hrb, h14, h13⟩)
+    fun ⟨m, pc⟩ ⟨hpc, hF, hL, hcv, hrb, h14, h13, hbx⟩ ↦ ?_
+  simp only at hpc
+  subst hpc
+  refine Eventually.bind (layer0_b11 r hp hpre hc ⟨hF, hL, hcv, hrb, hbx, h13, h14⟩)
+    fun ⟨m, pc⟩ ⟨hpc, hF, hL, hcv, hrb, hbx, h13, h14⟩ ↦ ?_
+  simp only at hpc
+  subst hpc
+  exact .done _ ⟨rfl, hF, by
+    rw [L1, facts_append]
+    exact ⟨hL, ⟨sig_len r (by decide), hcv⟩, trivial⟩,
+    hrb.1, hrb.2.1, hrb.2.2, hbx, h13, h14⟩
 
 end
 

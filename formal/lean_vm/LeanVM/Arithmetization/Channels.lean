@@ -46,7 +46,7 @@ channels rather than transcribing the tuples again (issue #13).
 **The channels** (specification §6, Theorem 6.4 and Corollary 6.5). A read is
 `pull (addr, count, v)` and `push (addr, g·count, v)` (§6.2 "Flush rules"). A *gated* read
 (`memReadIf`, the Rust's `memory_coords_if`, `tables.rs` at `40f877dc`, for a `KECCAK`
-output cell past the first) pushes the counter `count + flag·count·g + flag·count` instead: in
+cell its flags may leave unread) pushes the counter `count + flag·count·g + flag·count` instead: in
 characteristic two that is `g·count` at `flag = 1`, a read, and `count` at `flag = 0`, where the
 push is the pull's own tuple and the pair cancels; its pull is a `Channel.pullIf flag`, so a
 soundness proof may assume its guarantee only at `flag = 1`. The lookup theorem

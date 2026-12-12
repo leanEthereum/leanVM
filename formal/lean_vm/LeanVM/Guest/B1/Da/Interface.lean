@@ -64,10 +64,10 @@ def pairCells (nodes : List (E × E)) : List E := nodes.flatMap fun p ↦ [p.1, 
 /-! ## `da_verify` -/
 
 /-- **The count table** at `bb`: `bb[g^v] = v` for every count `v ≤ LeanDa.maxRows`, the words
-`da_verify` reads its count's off (`main`'s `byte_bits`). -/
+`da_verify` reads its count's off (`main`'s window table `tabs`). -/
 def CountWords (rd : Reader) (bb : E) : Prop := ∀ v ≤ LeanDa.maxRows, LoadHolds rd bb v (word v 0)
 
-/-- **`da_verify(byte_bits)`**: on the count table, a witness opens the claim of the returned root
+/-- **`da_verify(tabs)`**: on the count table, a witness opens the claim of the returned root
 and challenge `z` (`Da.MatrixWitness.Opens`), the three returned words the root's cells and `z`. -/
 def MeaningDaVerify (rd : Reader) : List E → List E → Prop
   | [bb], rets => CountWords rd bb → ∃ (w : LeanVM.Da.MatrixWitness) (root : Digest256) (z : E),

@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import genfiles  # noqa: E402
+import coredata  # noqa: E402
 
 LV = sys.argv[1]
 # (run as a script: the guest's data; imported, `asgs` and `stat_at` alone are read)
@@ -42,13 +43,10 @@ def _whir(f):
 def _abbrev(src, name):
     return int(re.search(r'abbrev %s : (?:Nat|ℕ) := (\d+)' % name, src).group(1))
 # `Whir/Config.lean`'s caps read the guest's constants (`guest_const%`), exported to `Data/Consts.lean`.
-_src = src
-def _const(name):
-    return int(re.search(r'def const_%s : Nat := (\d+)' % name, _src).group(1))
-COLS_CAP, YR_LOG_CAP, MAX_LEVELS, N_RATES = (_const(n) for n in (
+COLS_CAP, YR_LOG_CAP, MAX_LEVELS, N_RATES = (coredata.const(n) for n in (
     'LIG_LOG_MSG_COLS_CAP', 'YR_LOG_CAP', 'LIG_MAX_LEVELS', 'LIG_N_RATES'))
-HS_STRIDE = 2 ** _const('HIGH_BITS_CAP')
-N_SIZES, RES_BATCH, Q_FOLD = _const('LIG_N_LOG_SIZES'), _const('RES_BATCH'), _const('Q_FOLD')
+HS_STRIDE = 2 ** coredata.const('HIGH_BITS_CAP')
+N_SIZES, RES_BATCH, Q_FOLD = coredata.const('LIG_N_LOG_SIZES'), coredata.const('RES_BATCH'), coredata.const('Q_FOLD')
 POINT_CAP = _abbrev(_whir('Split.lean'), 'pointCap')
 # `level_positions`' parameter `squeezes_g`, which its words certificate reads
 SQUEEZES_G = gen.vscount.fnrules.param('level_positions', 'squeezes_g')

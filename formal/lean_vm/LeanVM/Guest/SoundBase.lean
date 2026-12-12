@@ -142,8 +142,8 @@ theorem sigSem_args {j : ℕ} (hj : j < nFns) :
 theorem vs_cuts : (certOf (fn_idx% «verify_sub»)).cuts.length = 3 := by decide +kernel
 
 /-- The bound of entry `c` of `kappa_base` (`lean_ethereum.py`): `kb[0] = g^0`, the
-memory's log and the six tables' heights `kb[1..6]` below `g^31`, and `kb[7]`, keccak's `τ`,
-below `g^25` (`τ + 6` is a column's log, at most `30`). -/
+memory's log and the tables' heights `kb[1..6]` below `g^31`, and `kb[7]`, keccak's `τ`, below
+`g^25` (`τ + 6` is a column's log, at most `30`). -/
 def vsKbBound (c : ℕ) : ℕ := [1, 31, 31, 31, 31, 31, 31, 25].getD c 0
 
 /-- `verify_sub`'s bound of the memory's log: entry `0` of `dims_g` (the value `vsDims`) among `g^e`,
@@ -185,28 +185,28 @@ theorem coreOf_verify_sub : coreOf (fn_idx% «verify_sub») = fn% «verify_sub»
 table's relation (tag `0`) on that call's return cell. -/
 theorem main_cut : (certOf 1).cuts.length = 1 ∧ ((certOf 1).cutAt 1).known = [] ∧
     ((certOf 1).cutAt 1).knownIf = [] ∧
-    ((certOf 1).cutAt 1).sems = [(0, [(certOf 1).locs.getD 46 0])] := by
+    ((certOf 1).cutAt 1).sems = [(0, [(certOf 1).locs.getD (val% «main» "g_squares") 0])] := by
   decide +kernel
 
 /-- `main`'s statement `g_squares` is its call of `exponent_tables`, before its cut, after no `ret`. -/
-theorem main_exp : (coreOf 1).body[34]? = some (.call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")]) := rfl
+theorem main_exp : (coreOf 1).body[pos% «main» "g_squares"]? = some (.call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")]) := rfl
 
-theorem main_exp_lt : 34 < ((certOf 1).cutAt 1).start := by decide +kernel
+theorem main_exp_lt : pos% «main» "g_squares" < ((certOf 1).cutAt 1).start := by decide +kernel
 
 theorem main_exp_noRet : Stmt.noRetList ((coreOf 1).body.take (pos% «main» "g_squares")) = true := by decide +kernel
 
 /-- The statements before `main`'s cut, at its call of `exponent_tables` (wherever the cut is). -/
 theorem main_call : (coreOf 1).body.take ((certOf 1).cutAt 1).start =
     (coreOf 1).body.take (pos% «main» "g_squares") ++ .call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")] ::
-      ((coreOf 1).body.take ((certOf 1).cutAt 1).start).drop 35 := by
+      ((coreOf 1).body.take ((certOf 1).cutAt 1).start).drop (pos% «main» "g_squares" + 1) := by
   have h1 := main_exp
   have h2 := main_exp_lt
   generalize (coreOf 1).body = l at h1 ⊢
   generalize ((certOf 1).cutAt 1).start = n at h2 ⊢
-  have h : (l.take n)[34]? = some (.call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")]) := by
+  have h : (l.take n)[pos% «main» "g_squares"]? = some (.call fn_idx% «exponent_tables» [] [.n (val% «main» "g_squares")]) := by
     rw [List.getElem?_take_of_lt h2, h1]
-  have hl : 34 < (l.take n).length := (List.getElem?_eq_some_iff.mp h).1
-  conv_lhs => rw [← List.take_append_drop 34 (l.take n)]
+  have hl : pos% «main» "g_squares" < (l.take n).length := (List.getElem?_eq_some_iff.mp h).1
+  conv_lhs => rw [← List.take_append_drop (pos% «main» "g_squares") (l.take n)]
   rw [List.take_take, Nat.min_eq_left h2.le, List.drop_eq_getElem_cons hl]
   congr 2
   exact (List.getElem?_eq_some_iff.mp h).2

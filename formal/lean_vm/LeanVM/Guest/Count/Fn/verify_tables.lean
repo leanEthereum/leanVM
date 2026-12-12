@@ -25,18 +25,19 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Memory Le
 
 theorem vtPairs_ok : (vtPairs.all fun p => wOkB p.2 p.1) = true := by decide +kernel
 
-theorem vtPairs_names : B1.Tables.vtKidS.filter (fun g => g != (fn_idx% verify_tables_loop0) &&
+/-- Each callee but those bounded apart has a words certificate in `vtPairs`, in any order. -/
+theorem vtPairs_names : (B1.Tables.vtKidS.filter (fun g => g != (fn_idx% verify_tables_loop0) &&
     g != fn_idx% «shared_selector_tables» &&
-    g != (fn_idx% shared_selector_tables_loop0)) =
-    vtPairs.map Prod.fst := by decide +kernel
+    g != (fn_idx% shared_selector_tables_loop0))).all
+    (fun g => (vtPairs.map Prod.fst).contains g) = true := by decide +kernel
 
 theorem vt_kids_totalLe : ∀ g ∈ B1.Tables.vtKidS, g ≠ (fn_idx% verify_tables_loop0) →
     g ≠ (fn_idx% shared_selector_tables_loop0) →
     g ≠ fn_idx% «shared_selector_tables» → TotalLe coreProgram B2C.fs g (fun _ => wSB g) := by
   intro g hg h1 h3 h2
   have hm : g ∈ vtPairs.map Prod.fst := by
-    rw [← vtPairs_names, List.mem_filter]
-    exact ⟨hg, by simp [h1, h2, h3]⟩
+    have h := List.all_eq_true.mp vtPairs_names g (List.mem_filter.mpr ⟨hg, by simp [h1, h2, h3]⟩)
+    simpa using h
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hm
   exact wSB_totalLe (List.all_eq_true.mp vtPairs_ok p hp)
 
@@ -79,8 +80,8 @@ theorem vt_kids_weightLe (op : Opcode) : ∀ g ∈ B1.Tables.vtKidS, g ≠ (fn_i
       WeightLe coreProgram (B2C.ωArm B2C.xmssArmC op) g (fun _ => kuSB op g) := by
   intro g hg h1 h3 h2
   have hm : g ∈ vtPairs.map Prod.fst := by
-    rw [← vtPairs_names, List.mem_filter]
-    exact ⟨hg, by simp [h1, h2, h3]⟩
+    have h := List.all_eq_true.mp vtPairs_names g (List.mem_filter.mpr ⟨hg, by simp [h1, h2, h3]⟩)
+    simpa using h
   obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hm
   exact kuSB_weightLe (List.all_eq_true.mp (vtPairs_okW op) p hp)
 
@@ -122,6 +123,8 @@ noncomputable def vtWords : B1.Tables.VtWords B2C.fs where
     (by simpa only [wSKt_eq] using wSKt_totalLeOn (j := idx% shared_selector_tables_loop0) (by decide +kernel)) sp_totalLe
     (B2C.fs_tailKey_le _)
   h10 := by simpa only [wSKt_eq] using wSKt_totalLeOn (j := idx% verify_tables_loop0) (by decide +kernel)
+  hK10 := by decide +kernel
+  htk10 := B2C.fs_tailKey_le _
 
 /-- **`verify_tables`' weights facts at the xmss arm's weights.** -/
 noncomputable def vtWeights : B1.Tables.VtWeights fun op => B2C.ωArm B2C.xmssArmC op where

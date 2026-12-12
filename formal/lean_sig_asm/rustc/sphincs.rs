@@ -7,12 +7,12 @@ use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature, MESSAGE_LEN, PUB_
 /// else 0.
 ///
 /// # Safety
-/// `pk`, `msg`, and `sig` are non-null and readable over `PUB_KEY_SIZE` (32), `MESSAGE_LEN` (32),
-/// and `SIG_SIZE` (7740) bytes respectively (any alignment), remain unchanged throughout the call,
+/// `pk`, `msg`, and `sig` are non-null and readable over `PUB_KEY_SIZE` (36), `MESSAGE_LEN` (36),
+/// and `SIG_SIZE` (5646) bytes respectively (any alignment), remain unchanged throughout the call,
 /// do not wrap the address space, and are disjoint from the callee's stack.
-/// The caller provides a valid ABI stack with at least 22,304 writable bytes below entry `RSP` on
-/// x86-64 (plus the 8-byte return address at `RSP`) or 22,192 writable bytes below 16-byte-aligned
-/// entry `SP` on AArch64.
+/// The caller provides a valid ABI stack with at least 17,152 writable bytes below entry `RSP` on
+/// x86-64 (plus the 8-byte return address at `RSP`) or 17,216 writable bytes below 16-byte-aligned
+/// entry `SP` on AArch64; on x86-64 the direction flag is clear, as the System V ABI requires.
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn sphincs_verify(
     pk: *const [u8; PUB_KEY_SIZE],

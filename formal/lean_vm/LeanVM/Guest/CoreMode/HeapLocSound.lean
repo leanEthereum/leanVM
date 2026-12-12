@@ -177,6 +177,7 @@ theorem reads_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.du
   | atom a =>
     subst hev
     intro x hx
+    refine .inl ?_
     unfold Reads at hx
     split at hx
     · rename_i d ptr off
@@ -197,8 +198,8 @@ theorem reads_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.du
     subst hev
     simp only [fin, Bool.and_eq_true] at hfin
     obtain ⟨hd, h1⟩ := hfin
-    exact callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_zero _)
-      (slotOk_garg σ args _) call_pre_view hst hI hd) h1
+    exact CallReq.fac (callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_zero _)
+      (slotOk_garg σ args _) call_pre_view hst hI hd) h1)
   | callIf cv f' args =>
     rcases hev with rfl | rfl
     · trivial
@@ -207,8 +208,8 @@ theorem reads_of {R : List CCond} (W : Wk (gRoot T pows sigOf f H R) (bodyC H.du
       split
       · trivial
       · rename_i hcv
-        exact callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_guardOf hcv)
-          (slotOk_garg σ args _) callIf_pre_view hst hI hd) h1
+        exact CallReq.fac (callReq_ok rfl (steps_pre (g := gRoot T pows sigOf f H R) h0 hp hG hpo (gd_guardOf hcv)
+          (slotOk_garg σ args _) callIf_pre_view hst hI hd) h1)
   | ite x z n => subst hev; trivial
   | match_ x arms => exact hev.elim
   | ret vs' => exact hev.elim

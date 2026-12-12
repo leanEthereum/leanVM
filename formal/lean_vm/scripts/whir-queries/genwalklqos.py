@@ -53,7 +53,8 @@ def os_witness(i):
         if not any(n.startswith('level_positions__L') for n in gen.dispatch_names(c)):
             continue
         args = [int(x) for x in re.findall(r'\.n (\d+)', c.split('] [')[1].split(']')[0])]
-        wv, sv = args[6], args[8]
+        # `level_positions(word0, fs0, queries, tabs, squeezes_g)`
+        wv, sv = args[2], args[4]
         pm = max(j for j in range(k) if chunks[j].startswith('  .match_ (.n 0)'))
         ss = []
         for arm in re.split(r'\n    \[', chunks[pm])[1:]:

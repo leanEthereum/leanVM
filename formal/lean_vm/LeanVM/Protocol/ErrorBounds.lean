@@ -21,13 +21,13 @@ open scoped ENNReal
 
 @[expose] public section
 
-theorem verifierQueries_eq : verifierQueries = 13708 := rfl
+theorem verifierQueries_eq : verifierQueries = 13776 := rfl
 
 theorem rpmError_eq (q : ℕ) :
     rpmError q = ((q ^ 2 : ℕ) : ℝ≥0∞) / ((2 ^ 508 : ℕ) : ℝ≥0∞) := by
   rw [rpmError, Nat.cast_pow, Nat.cast_pow, Nat.cast_ofNat]
 
-theorem verifierPermCalls_eq : verifierPermCalls = 13708 * 2 ^ 30 := rfl
+theorem verifierPermCalls_eq : verifierPermCalls = 13776 * 2 ^ 30 := rfl
 
 end
 

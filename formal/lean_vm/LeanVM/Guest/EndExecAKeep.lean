@@ -24,6 +24,7 @@ import LeanVM.Guest.EndExecXOp
 import LeanVM.Guest.Mode.HintsCtx
 import LeanVM.Guest.Mode.InvStep
 import LeanVM.Prover.ExecuteSound
+import LeanVM.Prover.ExecuteKeccak
 import LeanVM.Guest.B2C.Table
 import LeanVM.Guest.B2C.Frame
 import LeanVM.Guest.Bytecode
@@ -178,10 +179,9 @@ theorem runOp_nextFree {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s
       simp only [pure_ok] at e
       subst e
       exact (nf_logOr h3).trans ((nf_logOr h2).trans (withMem_nextFree h1).1)
-  | keccak ins out inOdd outOdd count =>
-    simp only [runOp, bind_ok, pure_ok] at e
-    obtain ⟨_, -, _, -, _, -, s1, h1, rfl⟩ := e
-    exact (withMem_nextFree h1).1
+  | keccak ins out flags =>
+    obtain ⟨-, -, -, -, -, -, -, -, -, -, rfl⟩ := keccak_ok e
+    rfl
 
 /-! ## `main`'s entry -/
 
@@ -248,16 +248,15 @@ theorem refTrack_mainA {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram
 
 /-- **Each step keeps the bump pointer's track**, from `SizesAt` and `CurArith`. -/
 theorem keepY_alloc {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
-    (hmain : entOf A fn_idx% «main» = mainEntry) (hJ : JumpCellsAt A) (hL : AlLayout A) (hAd : AdvAl A)
-    (hS : SizesAt A) (hCA : CurArith A) {Y : Ref → St → Prop} (hD : DerefPow Y) (hY : ∀ r s, Y r s → YAlloc A r s) :
+    (hmain : entOf A fn_idx% «main» = mainEntry) (hL : AlLayout A) (hAd : AdvAl A)
+    (hS : SizesAt A) (hCA : CurArith A) {Y : Ref → St → Prop} (hY : ∀ r s, Y r s → YAlloc A r s) :
     ∀ r, r.Ok → ∀ C, Ctx.of guestProgram r.adv = .ok C → ∀ s op s1 s', OnRun (XOf Y) r s →
       C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (runHint C) s = .ok s1 →
-      Moves (refMem r.img) s s1 → runOp C s1 op = .ok s' → YAlloc A r { s' with steps := s'.steps + 1 } := by
-  intro r hr C hC s op s1 s' hon hop e1 hm e
+      Moves (refMem r.img) s s1 → OpModed (refMem r.img) s1 op → runOp C s1 op = .ok s' →
+        YAlloc A r { s' with steps := s'.steps + 1 } := by
+  intro r hr C hC s op s1 s' hon hop e1 hm hmo e
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
   have hYs := hY r s hon.1.2.2
-  have hmo : OpModed (refMem r.img) s1 op :=
-    Mode.opModed_of hm.fine.agree (reads_of_runOp e) ((refOk_X hP hmain hJ hD hr hC hon hop).congr hm.fp)
   obtain ⟨r1, k, hk, hstep, hrun1, hd⟩ :=
     step_done hκ hC hm.fine (Mode.onRef_moves hm hon.2.2) (by rw [hm.pc]; exact hop) hmo e
   have hst : s'.steps = s.steps := hd.steps.trans hm.steps
@@ -293,8 +292,7 @@ theorem keepY_alloc {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A)
     obtain ⟨k0, t, hset, -⟩ := op_pro hC (show s.pc < proLen by omega)
     rw [hop] at hset
     cases hset
-    obtain ⟨hpc', hfp', -⟩ := Mode.runOp_next (⟨hm.fine.agree.wf, hm.fine.dl⟩ : s1.Good) hm.fine.fp
-      (by rw [hm.pc]; exact hpcS) e (fun _ _ _ ↦ nofun) (fun _ _ _ _ _ ↦ nofun)
+    obtain ⟨hpc', hfp'⟩ := Mode.runOp_set e
     obtain ⟨e0, htr, hcur, hch, hnc0, -, -, -⟩ := refTrack_mainA hP hmain hr
     have h2 : s'.pc = mainEntry := by show s'.pc = proLen; rw [hpc', hm.pc]; omega
     have hnf1 : s1.nextFree = s.nextFree := by
@@ -429,8 +427,7 @@ theorem hintAlloc_of {A : FnId → FnAl} (hP : ProgAl guestProgram coreProgram A
 
 /-- **Each step keeps `YAlloc alignA`**, from `SizesAt` and `CurArith` on the deployed alignment. -/
 theorem keepY_allocA (hS : SizesAt alignA) (hCA : CurArith alignA) : KeepY (YAlloc alignA) :=
-  keepY_alloc progAl alignA_main jumpCells_at alLayout_alignA advAl_alignA hS hCA (derefPow_all _)
-    fun _ _ h ↦ h
+  keepY_alloc progAl alignA_main alLayout_alignA advAl_alignA hS hCA fun _ _ h ↦ h
 
 /-- **`hintAlloc` on the deployed alignment**, from `SizesAt` and `AllocReady`. -/
 theorem hintAlloc_alignA (hS : SizesAt alignA) (hR : AllocReady alignA) {Y : Ref → St → Prop}

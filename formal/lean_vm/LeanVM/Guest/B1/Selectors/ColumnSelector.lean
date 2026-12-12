@@ -452,7 +452,8 @@ variable {C : CallRel} {σ : Val} {kret : List E → Prop}
 include hμ in
 /-- **A nibble**: its digit `g^u`, `u < 16`; the eq weight and the share it reads, at `g^u` past
 the tables' offsets; the running products. -/
-theorem holds_csNib {κ k : ℕ} (h : Stmt.HoldsList C Lm.read σ (csNibT κ k) True kret) :
+theorem holds_csNib {rd : Reader} (hrd : rd = Lm.read) {κ k : ℕ}
+    (h : Stmt.HoldsList C rd σ (csNibT κ k) True kret) :
     ∃ u < 16, σ (.n (3 + k)) = gen ^ u ∧
       ∃ xe xg, LoadHolds Lm.read (σ (.n (valf% «column_selector» "sel_eq"))) (u + (32 * (κ / 4 + k) + selEqOff (csW κ k - 1))) xe ∧
         LoadHolds Lm.read (σ (.n (valf% «column_selector» "sel_g"))) (u + 16 * (κ / 4 + k)) xg ∧
@@ -461,7 +462,7 @@ theorem holds_csNib {κ k : ℕ} (h : Stmt.HoldsList C Lm.read σ (csNibT κ k) 
   unfold csNibT at h
   rw [tb_holdsList_append_noRet rfl] at h
   obtain ⟨h1, h2⟩ := h
-  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h1
+  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, hrd] at h1
   obtain ⟨hc, ⟨r1, r2, r3⟩, hm, hl⟩ := h1
   obtain ⟨u, hu, hd⟩ := tb_rc_sound' hμ Lm (K := 16) (by omega) (by norm_num)
     (by rw [hc, word_g15]) r1 r2 r3
@@ -469,11 +470,11 @@ theorem holds_csNib {κ k : ℕ} (h : Stmt.HoldsList C Lm.read σ (csNibT κ k) 
   rw [hm, hd, loadHolds_mul_gen_pow] at hl
   by_cases hk : k = 0
   · subst hk
-    simp only [↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h2
+    simp only [↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, hrd] at h2
     obtain ⟨hm2, hl2⟩ := h2
     rw [hm2, hd, loadHolds_mul_gen_pow] at hl2
     refine ⟨_, _, hl, hl2, ?_, ?_⟩ <;> simp [csSel, csRb]
-  · simp only [hk, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true] at h2
+  · simp only [hk, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true, hrd] at h2
     obtain ⟨hs, hm2, hl2, hr⟩ := h2
     rw [hm2, hd, loadHolds_mul_gen_pow] at hl2
     exact ⟨_, _, hl, hl2, by simp only [csSel, hk, ↓reduceIte]; exact hs,
@@ -585,14 +586,14 @@ end Math
 
 /-- **`column_selector` is sound**. -/
 theorem column_selector_sound {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
-    {args rets : List E} (h : coreProgram.Rel Lm.read (lName columnSelectorS κ) args rets) :
-    ColSelOut κ Lm.read args rets := by
+    (rd : Reader) (hrd : rd = Lm.read) {args rets : List E}
+    (h : coreProgram.Rel rd (lName columnSelectorS κ) args rets) : ColSelOut κ rd args rets := by
   obtain ⟨fn, hf, hp, hb⟩ := csFound hκ
   obtain ⟨σ, hpar, hpre, hret⟩ := (tb_rel_pre hf hb (csPre_noRet κ) args rets).mp h
   rw [hp] at hpar
   simp only [List.map_cons, List.map_nil] at hpar hret
   subst hpar hret
-  simp only [ColSelOut]
+  simp only [ColSelOut, hrd]
   intro hG
   by_cases h32 : κ = 32
   · subst h32
@@ -614,7 +615,7 @@ theorem column_selector_sound {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ �
   set b := κ / 4 with hbdef
   have hN1 : 1 ≤ N := by simp only [hNdef, csN]; omega
   have hNb : b + N = 8 := by simp only [hNdef, hbdef, csN]; omega
-  have hNib : ∀ k < N, _ := fun k hk => holds_csNib hμ Lm (C := coreProgram.Rel Lm.read)
+  have hNib : ∀ k < N, _ := fun k hk => holds_csNib hμ Lm hrd (C := coreProgram.Rel rd)
     (σ := σ) (kret := fun rs => rs = [σ (.n (csRet κ))]) (κ := κ) (k := k)
     (hnibs _ (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩))
   choose u hu hd xe xg hxe hxg hsel hrb using hNib
@@ -678,7 +679,7 @@ theorem column_selector_sound {κ : ℕ} (hκ : κ < 31) {μ : ℕ} (hμ : μ �
     exact cs_sel_prod hκ' hu' hp hp1
 
 theorem column_selector_holds : column_selector_Spec :=
-  fun _ hκ _ hμ Lm _ _ h => column_selector_sound hκ hμ Lm h
+  fun _ hκ _ hμ Lm rd hrd _ _ h => column_selector_sound hκ hμ Lm rd hrd h
 
 end
 end LeanVM.Guest.B1.Tables

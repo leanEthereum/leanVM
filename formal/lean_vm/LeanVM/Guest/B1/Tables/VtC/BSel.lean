@@ -112,7 +112,7 @@ variable {rd : Reader} {wo : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd wo args
 
 /-- A slice read at `vtAt` holds when its statements beyond evaluation do. -/
-theorem vt_blockAt (hl : args.length = 21) (n : ℕ) (blk : List Stmt)
+theorem vt_blockAt (hl : args.length = 18) (n : ℕ) (blk : List Stmt)
     (heq : stmtsEqb blk ((vtAt n).take blk.length) = true)
     (h : ∀ s ∈ blk, autoB s = false → VSH (coreProgram.Rel rd) rd σv s) :
     ∀ s ∈ blk, VSH (coreProgram.Rel rd) rd σv s := by
@@ -133,7 +133,7 @@ theorem vshB_dispatch {σ : Val} {x : V} {fs : List FnId} {args' rets : List V} 
   ⟨j, hj, by rw [hx, gen_pow_eq_ofK], hr⟩
 
 /-- **A table block's selector, complete.** -/
-theorem vtc_selblock (hl : args.length = 21) {w b t pos : ℕ} {prev : Option ℕ}
+theorem vtc_selblock (hl : args.length = 18) {w b t pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtSelT w b t prev)
       ((vtAt pos).take (vtSelT w b t prev).length) = true)
     {point : List E} {d τ : ℕ} (hpl : point.length = d + τ) (hml : point.length < 33)
@@ -220,9 +220,9 @@ theorem vtc_selblock (hl : args.length = 21) {w b t pos : ℕ} {prev : Option �
       (rcases hs with rfl | rfl) <;> simp [autoB, pureB, hintB] at ha
 
 /-- **A framework block's selector, complete.** -/
-theorem vtc_fwblock (hl : args.length = 21) {w b kv pos : ℕ} {prev : Option ℕ}
+theorem vtc_fwblock (hl : args.length = 18) {w b kv pos : ℕ} {prev : Option ℕ}
     (hcheck : stmtsEqb (vtFwSelT w b kv prev) ((vtAt pos).take (vtFwSelT w b kv prev).length) =
-      true) (hw : 802 < w) (hkv : kv < w)
+      true) (hw : val% «verify_tables» "zeta1" < w) (hkv : kv < w)
     {point : List E} (hmu : σv (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
     (hz1 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
     (hidxc : ReadsAt rd (σv (.n (val% «verify_tables» "idxc_tab"))) vtIdxcList)
@@ -250,10 +250,10 @@ theorem vtc_fwblock (hl : args.length = 21) {w b kv pos : ℕ} {prev : Option �
   have g7 := hG (.atom (.mul (.n (w + 7)) (.n (w + 6)) (.n kv))) (by simp [vtFwSelT])
   have g8 := hG (.atom (.mul (.n (w + 8)) (.n (val% «verify_tables» "zeta1")) (.n kv))) (by simp [vtFwSelT])
   have g9 := hG (.atom (.mul (.n (w + 9)) (.n (val% «verify_tables» "idxc_tab")) (.n kv))) (by simp [vtFwSelT])
-  simp only [fixNe, GoodS, Good, show ¬ (w < 9 ∧ kv < 9) from fun h ↦ by omega,
+  simp only [fixNe, GoodS, Good, show ¬ (w < val% «verify_tables» "g_bus_mu" ∧ kv < val% «verify_tables» "g_bus_mu") from fun h ↦ by omega,
     show w + 6 < w + 7 ∧ kv < w + 7 from ⟨by omega, by omega⟩,
-    show (802 : ℕ) < w + 8 ∧ kv < w + 8 from ⟨by omega, by omega⟩,
-    show (767 : ℕ) < w + 9 ∧ kv < w + 9 from ⟨by omega, by omega⟩,
+    show val% «verify_tables» "zeta1" < w + 8 ∧ kv < w + 8 from ⟨by omega, by omega⟩,
+    show val% «verify_tables» "idxc_tab" < w + 9 ∧ kv < w + 9 from ⟨by omega, by omega⟩,
     show w + 1 < w + 2 by omega, ↓reduceIte] at g0 g1 g2 g6 g7 g8 g9
   have ew : σv (.n w) = gen ^ d := by
     rw [g0, hmu, hκ, hpl, ← pow_sub₀ _ gen_ne_zero (by omega : κ ≤ κ + d), Nat.add_sub_cancel_left]

@@ -25,8 +25,9 @@ fn public_api_end_to_end() {
         }
     }
 
-    // 2. Three leanSPHINCS signatures, each on its own message
+    // 2. Three leanSPHINCS signatures, each on its own message, far below a key's limit
     let mut lean_sphincs_input = Vec::new();
+    assert_eq!(lean_sphincs::SIGNATURE_LIMIT, 340_000);
     for signer in 0..3u8 {
         let secret_key = [signer; lean_sphincs::SECRET_KEY_LEN];
         let pub_key = lean_sphincs::key_gen(&secret_key);
@@ -120,6 +121,8 @@ fn public_api_end_to_end() {
 
 #[test]
 fn vrf_reveal() {
-    let key = lean_vrf::VrfKey::pruned([7; 32], 100..200).unwrap();
-    assert!(lean_vrf::verify_vrf_proof(&key.root(), 150, &key.proof(150).unwrap()));
+    let key = lean_vrf::VrfKey::pruned([7; 32], 100..=199).unwrap();
+    let root: lean_vrf::VrfValue = key.root();
+    assert_eq!(root.len(), lean_vrf::VRF_VALUE_LEN);
+    assert!(lean_vrf::verify_vrf_proof(&root, 150, &key.proof(150).unwrap()));
 }

@@ -33,7 +33,7 @@ keys and the groups' sides `178 .. 235`, then the nibble shares `34 .. 177`, the
 `236 + n`, then the split tables, a word of the first then a word of the second (`etOff`). The
 first `236` words (`etWordsN`, by offset) are the honest values in `K`, decided by the kernel over
 `etListK`, which computes them as the source does, one product a word: `squares`, `nibRuns`
-(`powRun` sixteen at a time), `powRun (g^247)`; window `n`'s word is `n`; a split table's word is
+(`powRun` sixteen at a time), `powRun (g^264)`; window `n`'s word is `n`; a split table's word is
 `0`, a power of two or `g^64` (`splitN`).
 
 * `exponent_tables_holds`: its core IR is its meaning (`ExpTables`, `ExpWinTab` and `ExpSplitTab`,
@@ -127,6 +127,8 @@ theorem getElem_nibRuns {R : Type} [Monoid R] (b : R) (J j u : ℕ) (hj : j < J)
 
 /-! ## The table's words -/
 
+private theorem sideGroupStart_eq : sideGroupStart = Data.arr_SIDE_GROUP_START.map (·.1) := by decide +kernel
+
 /-- A bus block group's side (`SIDE_GROUP_START`, `[0, 9, 18, 24]`). -/
 def groupSide (gi : ℕ) : ℕ := if gi < 9 then 0 else if gi < 18 then 1 else 2
 
@@ -196,8 +198,8 @@ def etWordsN : List ℕ := [
   0x1aad43011ba1e5, 0x11cefef6be466, 0x5455145e48670f13, 0xbaf1bebe1ae4ad02, 0xb0ef530df44bb042,
   0xe2170b43ee771735, 0x48380fd207a3b527, 0xb6d535c542116f62, 0xa6df6baa62f965f5,
   0xb9df3947cea0ffe7, 0xe1882807248fe588, 0x180d86953ed141c6, 0x1894566cd1db8abf,
-  0x4cc78bf4ea999e25, 0xe333308087e402ba, 0x5c62236777028505, 0xb964dc682c67ddcd, 1, 2, 4, 8,
-  0x10, 0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000, 1, 0x10000,
+  0x4cc78bf4ea999e25, 0xe333308087e402ba, 0x5c62236777028505, 0xb964dc682c67ddcd, 1, 2, 4, 8, 0x10,
+  0x20, 0x40, 0x80, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000, 1, 0x10000,
   0x100000000, 0x1000000000000, 0x1b, 0x1b0000, 0x1b00000000, 0x1b000000000000, 0x145, 0x1450000,
   0x14500000000, 0x145000000000000, 0x1db7, 0x1db70000, 0x1db700000000, 0x1db7000000000000, 1,
   0x11011, 0x101000101, 0x1110110110111, 0x100000001001a, 0x10110001100aa1a1, 0x100011a1b1a011a,
@@ -224,16 +226,15 @@ def etWordsN : List ℕ := [
   0x5c62236777028505, 0xb964dc682c67ddcd, 0xb8f3ae623e1592a, 0xb58ac9a23d208acb,
   0x1a83edcac97c2423, 0x2b4930660ea1998, 0x12bc2b081f75d26c, 0xb3fcc2ab3699fc73,
   0x1f0ccd02e5018031, 0x4debd5201f7c72a9, 0xfebd6e55fb0a04b, 0x146ae2f2da36409c,
-  0xf4cfd90774d917b7, 0x1a3fa5613bb31290, 0xa7c23c08867ab11f, 1, 0xdb80000000000082,
-  0x6db1c00000004045, 0xe3b556e00022202a, 0xdb6db71c6000100a, 0xedb06d388088, 0x1c71b2aeaedb1805,
-  0x6e39776e39757769, 0x79b6db6db7c71c75, 0x88aa000086d30000, 0x145105475b6df740,
-  0xeaa2293ff4e2c3aa, 0x58259658b62aab0d, 0x388aa0e74dea9d0f, 0xde5d64cbd3d3cf46,
-  0x63c486234c0eabc1, 0x84c8e6ce6ce6ce61, 0xdd0720000000000, 0x86d2fba90000005a,
-  0x689ff7689c802951, 0xbf4bf4a54bfa1c7, 0x72000dd0da24f1f, 0x4fbaf8683ade3402,
-  0x15f1fde3cc203cb2, 0xe8d469e99e98ad8a, 0xa572f800a82454, 0x619792eeed561d92,
-  0x8b49975fc1a23c89, 0x3d18fd6f8de266e2, 0x824f172f5589a535, 0xcc2071e285993c6d,
-  0x8ebc6de10539d53c, 0xd5e722d34d8f6347, 0x38edb5bb58000002, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1,
-  1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]
+  0xf4cfd90774d917b7, 0x1a3fa5613bb31290, 0xa7c23c08867ab11f, 1, 0x1101100, 0x1010001010000,
+  0x110110111001aab, 0x1001a001b0000, 0xaa1a0b1ab001ab0, 0x11a1b001a5f445e, 0xbb0fb0fb0fa450e,
+  0x15e00001dac, 0x4bf4be1c77076c1b, 0x42efac1dad42f21b, 0xc91a51a451f29e3e, 0x15f0cf90da71154,
+  0x995e14b7975932f8, 0x43b1e24311a60753, 0xc8e6ce6ce6ce6cec, 0x14be84c, 0x15f433dac8c00,
+  0xa3a506a3a44c1d2e, 0x3cf2913c7f0082d9, 0xf43a0b05fe741d35, 0x2f1ac945daff2e04,
+  0x67da48a9ea49a8a5, 0x5db6da7cf9c707ca, 0x4be812067610cb, 0x664f2310d0aa2546, 0x9ccfbd5d1fb2e3dd,
+  0xbca6c5297049e2ea, 0xb170f3081c78a169, 0x475e36f0829cea9e, 0x22d34d8f634d8f61,
+  0xb00000000100514a, 0x1104554401050, 0x5115140114154b1b, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1,
+  1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2]
 
 theorem length_etWordsN : etWordsN.length = 236 := by decide +kernel
 

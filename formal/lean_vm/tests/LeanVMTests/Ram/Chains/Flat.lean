@@ -10,8 +10,7 @@ import LeanVM.Ram.Compiler
 # Tests: `ram_compile` on the flat input's readers and the flat encoders
 
 `Ram/Lang/Flat/Read.lean`'s readers and `Ram/Lang/Flat/Encode.lean`'s encoders, under fresh names;
-`layerAt` and the decoder's memory vector, both compiled by hand (`ram_given`,
-`Ram/Rules/Flat.lean`).
+the decoder's memory vector, compiled by hand (`ram_given`, `Ram/Rules/Flat.lean`).
 -/
 
 namespace LeanVMTests.Ram.Chains
@@ -27,7 +26,6 @@ ram_compile readExecutionC := readExecution
 
 /-! ## The encoders -/
 
-ram_given layerAtC := LeanVM.Ram.layerAt_ramRuns
 ram_compile flatMemoryFromC measure fun n _ i _ ↦ n - i := @flatMemoryFrom
 ram_compile flatExecutionC := @flatExecution
 ram_compile flatSphincsRawsC := flatSphincsRaws
@@ -73,16 +71,6 @@ info: readExecutionC.price_eq : ∀ (prog : LeanIsaProgram) (a : Array ℕ) (i :
 -/
 #guard_msgs (whitespace := lax) in
 #check @readExecutionC.price_eq
-/--
-info: layerAtC.costSpec : ∀ (P : MachineProgram),
-  Includes P layerAtC.costDeps →
-    ∀ (σ : Sphincs.SignatureFields) (i : Sphincs.Layer),
-      LeanVM.Ram.RunsBody P layerAtC.costIdx [encodeValue σ, encodeValue i] (encodeValue (layerAt σ
-        i))
-        (layerAtC.price σ i)
--/
-#guard_msgs (whitespace := lax) in
-#check @layerAtC.costSpec
 /--
 info: flatSphincsRawsC.price_eq : ∀ (a : List (LeanVM.Node.LeanSphincsClaim × Sphincs.Signature))
   (a_1 : List ℕ),

@@ -437,7 +437,7 @@ theorem laneO_wordsA (μ R : ℕ) (qs : List (PermutationQuery KeccakState × Ke
     (roots : List (Digest256 × ℕ × ℕ × ℕ)) (i j : ℕ) (v : Fin (codesOf μ R i).n) :
     laneO i (roots.map fun x ↦ (x.2.1, x.2.2.1, wordM qs x.1 x.2.1 x.2.2.1)) (codesOf μ R i).n j v =
       (((wordsA μ R qs roots).getD i #[]).getD v #[]).getD j 0 := by
-  unfold laneO wordOf wordsA
+  unfold laneO Whir.Sound.wordOf wordsA
   by_cases hi : i < roots.length
   · have h1 : (roots.mapIdx fun i x ↦ Array.ofFn fun v : Fin (codesOf μ R i).n ↦
         (lanesOf i (leafAt (Fast.leavesOf qs x.2.2.1 x.2.1 x.1) x.2.1 x.2.2.1 v)).toArray).getD i #[] =

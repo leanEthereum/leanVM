@@ -23,7 +23,7 @@ computes it here, at elaboration, and writes it into a definition as literal dat
   generated packs' constructors, lists, appends and the definitions they name);
 * `mapE`: the term of a map, its entries in chunks (`Map.e`);
 * `cmdE`: the term of a reference function's command, so that a large one's pieces are literals
-  checked equal to it once each (`B1/Sig/SpWotsLinks.lean`).
+  checked equal to it once each (`B1/Sig/SpLayerLinks.lean`).
 
 Nothing here is trusted: the kernel checks the map written, and a wrong entry can only make a
 check fail.
@@ -48,6 +48,34 @@ private def decBool (e : Expr) : MetaM Bool := do
   if e.isConstOf ``Bool.true then return true
   if e.isConstOf ``Bool.false then return false
   throwError "decBool: {e}"
+
+/-- A shift or stream-write field: `none` or `some k`, `k < 8`. -/
+private def decFin8 (e : Expr) : MetaM (Option (Fin 8)) := do
+  match e.getAppFnArgs with
+  | (``Option.none, #[_]) => return none
+  | (``Option.some, #[_, k]) =>
+      let n ← decNat k
+      if h : n < 8 then return some ⟨n, h⟩ else throwError "decFin8: {e}"
+  | _ => throwError "decFin8: {e}"
+
+/-- A `KECCAK`'s flags, from `KeccakFlags.mk` of `KeccakFlagBits.mk` (or a definition naming them). -/
+private partial def decFlags (e : Expr) : MetaM LeanVM.Semantics.KeccakFlags := do
+  let bits (e : Expr) : MetaM LeanVM.Semantics.KeccakFlagBits := do
+    match e.getAppFnArgs with
+    | (``LeanVM.Semantics.KeccakFlagBits.mk, #[odd, outOdd, outTwo, outAll, val, place]) =>
+        return LeanVM.Semantics.KeccakFlagBits.mk (← decBool odd) (← decBool outOdd) (← decBool outTwo)
+          (← decBool outAll) (← decBool val) (← decFin8 place)
+    | _ => throwError "decFlags: {e}"
+  match e.getAppFnArgs with
+  | (``LeanVM.Semantics.KeccakFlags.mk, #[b, _]) =>
+      let b ← bits b
+      if h : b.valid = true then return ⟨b, h⟩ else throwError "decFlags: an invalid combination {e}"
+  | _ => match e with
+    | .const n _ =>
+        let some v := (← getEnv).find? n |>.bind (·.value?) | throwError "decFlags: {n}"
+        decFlags v
+    | .mdata _ e => decFlags e
+    | _ => throwError "decFlags: {e}"
 
 private def decV (e : Expr) : MetaM V := do
   match e.getAppFnArgs with
@@ -81,11 +109,13 @@ def decAtom (e : Expr) : MetaM Atom := do
   | (``Atom.mul, #[d, a, b]) => return .mul (← decV d) (← decV a) (← decV b)
   | (``Atom.copy, #[d, s]) => return .copy (← decV d) (← decV s)
   | (``Atom.load, #[d, p, o]) => return .load (← decV d) (← decV p) (← decNat o)
+  | (``Atom.touch, #[t, p]) => return .touch (← decV t) (← decV p)
   | (``Atom.assertEq, #[a, b]) => return .assertEq (← decV a) (← decV b)
   | (``Atom.rangeCheck, #[x, y, t1, t2, k]) =>
       return .rangeCheck (← decV x) (← decV y) (← decV t1) (← decV t2) (← decV k)
-  | (``Atom.keccak, #[i, o, a, b]) =>
-      return .keccak (← decList decV i) (← decList decV o) (← decBool a) (← decBool b)
+  | (``Atom.keccak, #[m, o, f]) =>
+      return .keccak (← decList decV m) (← decList decV o) (← decFlags f)
+  | (``Atom.assertInK, #[a, b]) => return .assertInK (← decV a) (← decV b)
   | (``Atom.hint, #[_]) => return .hint (.witness "" (.stack []))
   | _ => throwError "decAtom: {e.getAppFn}"
 
@@ -95,6 +125,10 @@ private partial def decStmt (e : Expr) : MetaM Stmt := do
   | (``Stmt.match_, #[x, arms]) => return .match_ (← decV x) (← decList (decList decStmt) arms)
   | (``Stmt.ite, #[c, z, n]) => return .ite (← decV c) (← decList decStmt z) (← decList decStmt n)
   | (``Stmt.ret, #[vs]) => return .ret (← decList decV vs)
+  | (``Stmt.callIf, #[c, f, args]) => return .callIf (← decV c) (← decNat f) (← decList decV args)
+  | (``Stmt.call, #[f, args, rets]) => return .call (← decNat f) (← decList decV args) (← decList decV rets)
+  | (``Stmt.dispatch, #[x, fs, args, rets]) =>
+    return .dispatch (← decV x) (← decList decNat fs) (← decList decV args) (← decList decV rets)
   | _ => throwError "decStmt: {e.getAppFn}"
 
 /-- The core function the constant `n` holds. -/
@@ -107,6 +141,15 @@ def decFn (n : Name) : MetaM Fn := do
 /-- The term of a word, by its limbs. -/
 def eE (w : E) : Expr :=
   mkApp2 (mkConst ``word) (mkNatLit (w.limb 0).toBitVec.toNat) (mkNatLit (w.limb 1).toBitVec.toNat)
+
+/-- The term of a `KECCAK`'s flags: `KeccakFlags.mk` of their bits, valid by `rfl`. -/
+def flagsE (f : LeanVM.Semantics.KeccakFlags) : Expr :=
+  let fin8 (o : Option (Fin 8)) : Expr := match o with
+    | none => mkApp (mkConst ``Option.none [.zero]) (toTypeExpr (Fin 8))
+    | some k => mkApp2 (mkConst ``Option.some [.zero]) (toTypeExpr (Fin 8)) (toExpr k)
+  mkApp2 (mkConst ``LeanVM.Semantics.KeccakFlags.mk) (mkAppN (mkConst ``LeanVM.Semantics.KeccakFlagBits.mk)
+    #[toExpr f.odd, toExpr f.outOdd, toExpr f.outTwo, toExpr f.outAll, toExpr f.val, fin8 f.place])
+    (mkApp2 (mkConst ``Eq.refl [1]) (mkConst ``Bool) (mkConst ``Bool.true))
 
 /-- The term of a term over names. -/
 def tmE {X : Type} [ToExpr X] : Tm X → Expr
@@ -128,11 +171,13 @@ partial def cmdE {X : Type} [ToExpr X] : Cmd X → Expr
   | .eq a b => mkApp3 (mkConst ``Cmd.eq) (toTypeExpr X) (tmE a) (tmE b)
   | .range x y t1 t2 k =>
       mkAppN (mkConst ``Cmd.range) #[toTypeExpr X, tmE x, tmE y, tmE t1, tmE t2, tmE k]
-  | .keccak ins outs i o =>
-      mkAppN (mkConst ``Cmd.keccak) #[toTypeExpr X, tmsE ins, tmsE outs, toExpr i, toExpr o]
+  | .keccak ins outs flags =>
+      mkAppN (mkConst ``Cmd.keccak) #[toTypeExpr X, tmsE ins, tmsE outs, flagsE flags]
+  | .inK a b => mkApp3 (mkConst ``Cmd.inK) (toTypeExpr X) (tmE a) (tmE b)
   | .match_ c arms => mkApp3 (mkConst ``Cmd.match_) (toTypeExpr X) (tmE c)
       (listE (mkApp (mkConst ``List [.zero]) (mkApp (mkConst ``Cmd) (toTypeExpr X)))
         (arms.map cmdsE))
+  | .call .. => mkStrLit "cmdE: a call's relation has no literal"
 where
   tmsE (ts : List (Tm X)) : Expr := listE (mkApp (mkConst ``Tm) (toTypeExpr X)) (ts.map tmE)
   cmdsE (cs : List (Cmd X)) : Expr := listE (mkApp (mkConst ``Cmd) (toTypeExpr X)) (cs.map cmdE)

@@ -258,8 +258,7 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
 /// A table's point, and its columns' evaluations there.
 pub type TableEvaluations = (Vec<E>, Vec<E>);
 
-/// A table sumcheck round is degree three and grinds for it. A challenge that is also a coordinate of the KECCAK
-/// table's point, at which the Keccak reduction pins the committed middle states, adds one: four, as many bits.
+// A round whose challenge is a KECCAK point coordinate adds one degree, the middle states' pin: it grinds as a round.
 const _: () = assert!(grinding_bits(3 + 1) == grinding_bits(3));
 
 pub fn table_sumcheck(
@@ -285,7 +284,9 @@ pub fn table_sumcheck(
 
     let mut rows = Vec::with_capacity(tables.len());
     for (table, &height) in tables.iter().zip(table_log_heights) {
-        rows.push((point[..height].to_vec(), transcript.next_scalars(table.width())?));
+        let point = point[..height].to_vec();
+        let values = transcript.next_scalars(table.width())?;
+        rows.push((point, values));
     }
     if transcript.checked() {
         let mut terminal = E::ZERO;

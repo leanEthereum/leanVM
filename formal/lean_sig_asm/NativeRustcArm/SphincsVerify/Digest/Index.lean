@@ -1,158 +1,148 @@
 module
 
-public import NativeRustcArm.SphincsVerify.Digest.Hash
-import Mathlib.Tactic.IntervalCases
+public import NativeRustcArm.SphincsVerify.Digest.Idx
 
 /-!
-# `digest_fields`' index: `b49`
+# The index words and the leaves' copy: `b31`
 
-`b49` reads bytes `30 .. 33` of `h_msg` (`16990 .. 16993`): X21 the index (the
-tree's 18 bits then the leaf's byte, `idxSym`, `idxSym_eval`), X19 its low byte, stores it at
-`17984` and copies the 24 leaves' words from `8640` to `17992` (`memcpy`): `AtFors` at `b50`
-(`index_spec`).
+`b31` reads the digest's bytes `20 .. 23`, stores the index at `12224`, the leaves' words from `6464`
+to `12232`, the index's words at `192`, `200`, `208`, the leaves' address at `216`, the leaf shifted
+by 24 at `232` and the tree's big-endian bytes at `240`, and sets the FORS loop's registers
+(`AtFors`).
 -/
 
 namespace NativeRustcArm.SphincsVerifyProof.Digest
 
 open NativeRustc NativeRustc.Sphincs NativeRustcArm.Sym LeanVM.Protocol.KeccakHash Native.Keccak
 
-@[expose] public section
-
-/-- X21 after `b49`: the index from `h_msg`'s bytes `30 .. 33`. -/
-def idxSym : Sym :=
-  .bin (.bfm 56 17) .W64 (.bin .and .W64 (.load 0 16993 1) (.lit 255))
-    (.bin .orr .W32 (.bin .orr .W32 (.un (.ubfm 24 23) .W32 (.load 0 16991 1))
-      (.un (.shift .LSL 16) .W32 (.load 0 16990 1))) (.load 0 16992 1))
-
-end
-
 public section
 
-theorem ofNat_toNat_u8 (a : UInt8) : BitVec.ofNat 64 a.toNat = a.toBitVec.setWidth 64 := by
-  rw [← BitVec.ofNat_toNat]
+theorem Run.leaves_eq (r : Run) : leavesBytes r.dg 16 = wordsBytes (r.leaves.map Nat.toUInt64) := by
+  unfold leavesBytes leafOf Run.leaves Run.digest messageDigest digestFields
+  simp only [List.map_map]
   rfl
 
-/-- **The index's bits.** -/
-theorem idxSym_eval [Labels] (env : Env) (a b c d : UInt8)
-    (ha : env.load 0 16990 1 = BitVec.ofNat 64 a.toNat)
-    (hb : env.load 0 16991 1 = BitVec.ofNat 64 b.toNat)
-    (hc : env.load 0 16992 1 = BitVec.ofNat 64 c.toNat)
-    (hd : env.load 0 16993 1 = BitVec.ofNat 64 d.toNat) :
-    idxSym.eval env = (digestInt [a, b, c] 18 <<< 8 ||| digestInt [d] 8).toBitVec := by
-  simp only [idxSym]
-  sym_simp
-  rw [ha, hb, hc, hd]
-  simp only [ofNat_toNat_u8, digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
-    UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt8.toBitVec_toUInt64]
-  generalize a.toBitVec = va
-  generalize b.toBitVec = vb
-  generalize c.toBitVec = vc
-  generalize d.toBitVec = vd
-  simp only [evalBFM, evalUBFM, maskOfLen, BitVec.take, RegWidth.bits]
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp only [MemWidth.bits] at hi
-  simp
-  interval_cases i <;> simp
+theorem wordBytes_eq_map (x : UInt64) : wordBytes x = (List.range 8).map (byteOf x.toBitVec) :=
+  (bytes_word x.toBitVec).symm
 
-/-- **The index's low byte** is its leaf's byte. -/
-theorem idx_low (a b c d : UInt8) :
-    BitVec.ofNat 64 d.toNat = ((digestInt [a, b, c] 18 <<< 8 ||| digestInt [d] 8) &&& 255).toBitVec := by
-  simp only [ofNat_toNat_u8, digestInt, List.foldl_cons, List.foldl_nil, UInt64.toBitVec_or,
-    UInt64.toBitVec_and, UInt64.toBitVec_shiftLeft, UInt8.toBitVec_toUInt64]
-  generalize a.toBitVec = va
-  generalize b.toBitVec = vb
-  generalize c.toBitVec = vc
-  generalize d.toBitVec = vd
-  apply BitVec.eq_of_getLsbD_eq
-  intro i hi
-  simp
-  interval_cases i <;> simp
+/-- **Digest bytes loaded**: `n` bytes from byte `k` of the digest `H` at `12872`, in an environment
+with the frame as region 0. -/
+theorem load_digest {r : Run} {m : MachineData} {env : Env} (hE : EnvF r m env) {H : List UInt8}
+    (h : BytesAt m.dmem (r.off 12872) H) (k n : Nat) (hk : k + n ≤ H.length) :
+    env.load 0 (12872 + k) n = BitVec.ofInt 64 (Int.ofBytes ((H.drop k).take n)) := by
+  rw [Env.load_of_bytesAt (bs := (H.drop k).take n) (by simp only [List.length_take, List.length_drop]; omega)]
+  rw [hE.1, Env.base_eq hE.2]
+  show BytesAt m.dmem (r.off (12872 + k)) _
+  rw [← Run.off_add]
+  exact bytesAt_slice h k n hk
 
-/-- Three bytes of a list. -/
-theorem slice_three (H : List UInt8) {k : Nat} (hk : k + 3 ≤ H.length) :
-    slice H k 3 = [H.getD k 0, H.getD (k + 1) 0, H.getD (k + 2) 0] := by
-  apply List.ext_getElem (by simp [slice]; omega)
-  intro i h1 h2
-  simp only [List.length_cons, List.length_nil] at h2
-  interval_cases i <;> simp [slice, List.getD_eq_getElem?_getD] <;>
-    rw [List.getElem?_eq_getElem (by omega), Option.getD_some]
+/-- Digest byte `k` loaded. -/
+theorem load_digest_one {r : Run} {m : MachineData} {env : Env} (hE : EnvF r m env) {H : List UInt8}
+    (hH : H.length = 32) (h : BytesAt m.dmem (r.off 12872) H) (k : Nat) (hk : k < 32) :
+    env.load 0 (12872 + k) 1 = BitVec.ofNat 64 (H.getD k 0).toNat := by
+  rw [load_digest hE h k 1 (by omega),
+    show (H.drop k).take 1 = [H.getD k 0] from (slice_digest H hH k 1 (by omega)).trans rfl]
+  simp [Int.ofBytes]
 
-/-- One byte of a list. -/
-theorem slice_one (H : List UInt8) {k : Nat} (hk : k + 1 ≤ H.length) :
-    slice H k 1 = [H.getD k 0] := by
-  apply List.ext_getElem (by simp [slice]; omega)
-  intro i h1 h2
-  simp only [List.length_cons, List.length_nil] at h2
-  interval_cases i
-  simp [slice, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega : k < H.length)]
-
-/-- **`digest_fields`' index** from bytes `30 .. 33`. -/
-theorem digestFields_fst (H : List UInt8) (hH : H.length = 64) :
-    (digestFields H).1 = digestInt [H.getD 30 0, H.getD 31 0, H.getD 32 0] 18 <<< 8 |||
-      digestInt [H.getD 33 0] 8 := by
-  rw [digestFields, slice_three H (by omega), slice_one H (by omega)]
-
-theorem idx_eq (r : Run) : r.idx = (digestFields (hMsgBytes r)).1 := by
-  rw [hMsgBytes_eq]
-  rfl
-
-theorem leaves_eq (r : Run) : r.leaves = (List.range 24).map (leafOf (hMsgBytes r)) := by
-  rw [hMsgBytes_eq]
-  rfl
-
-theorem leaves_bytes (r : Run) :
-    wordsBytes (r.leaves.map Nat.toUInt64) = leavesBytes (hMsgBytes r) 24 := by
-  rw [leaves_eq, List.map_map]
-  rfl
-
-/-- A byte of the frame, loaded. -/
-theorem frame_load_byte [Labels] {r : Run} {m : MachineData} {o : Nat} {H : List UInt8}
-    (h : BytesAt m.dmem (r.off o) H) {k o' : Nat} (hk : k < H.length) (ho : o + k = o') :
-    (r.env m).load 0 o' 1 = BitVec.ofNat 64 (H.getD k 0).toNat := by
-  subst ho
-  rw [Env.load_of_bytesAt (n := 1) (bs := [H.getD k 0]) rfl ?_]
-  · simp [Int.ofBytes]
-  · intro i hi
-    simp only [List.length_cons, List.length_nil, Nat.zero_add, Nat.lt_one_iff] at hi
-    subst hi
-    have := h k hk
-    rw [Run.off_add] at this
-    simpa [Run.off, List.getD_eq_getElem?_getD, hk] using this
+/-- Digest bytes `20` and `21` loaded together. -/
+theorem load_digest_two {r : Run} {m : MachineData} {env : Env} (hE : EnvF r m env) {H : List UInt8}
+    (hH : H.length = 32) (h : BytesAt m.dmem (r.off 12872) H) :
+    env.load 0 12892 2 = BitVec.ofNat 64 (H.getD 20 0).toNat |||
+      BitVec.ofNat 64 (H.getD 21 0).toNat <<< 8 := by
+  rw [show (12892 : Nat) = 12872 + 20 from rfl, load_digest hE h 20 2 (by omega),
+    show (H.drop 20).take 2 = [H.getD 20 0, H.getD 21 0] from
+      (slice_digest H hH 20 2 (by omega)).trans rfl]
+  exact ofBytes_two _ _
 
 variable [NativeRustcArm.Host]
 
-/-- **The index, the leaves copied**: `b49` to `b50`. -/
-theorem index_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hc : Callees)
-    (hpre : r.Pre) {m : MachineData} (hA : AfterLoop r (hMsgBytes r) m) :
-    Eventually (step1 NativeRustcArm.Host.exe) (fun st ↦ st.pc = r.pc NativeRustcArm.Sphincs.SphincsVerify.b50Offset ∧ r.AtFors st.data)
-      ⟨m, r.pc NativeRustcArm.Sphincs.SphincsVerify.b49Offset⟩ := by
-  obtain ⟨hK, hH, hL⟩ := hA
-  have hl := length_hMsgBytes r
-  have hLl : (leavesBytes (hMsgBytes r) 24).length = 192 := length_leavesBytes _ _
-  refine Run.memcpyCall r hp hpre hc Sphincs.SphincsVerify.b49_in_code rfl run_b49 rfl
-    (a := 17992) (b := 8640) (n := 192) hK (knownOK_nil m) rfl rfl rfl
-    ⟨by decide, by decide⟩ (by decide) (by decide) hLl fun m₁ hm₁ hK₁ hkb₁ ↦
-      ⟨hkb₁ 8640 _ (by omega) (by rw [hLl]; rfl) hL, fun m₂ hK₂ hS₂ _ hB₂ ↦ .done _ ⟨rfl, ?_⟩⟩
-  have l30 := frame_load_byte (r := r) (m := m) hH (k := 30) (by omega) rfl
-  have l31 := frame_load_byte (r := r) (m := m) hH (k := 31) (by omega) rfl
-  have l32 := frame_load_byte (r := r) (m := m) hH (k := 32) (by omega) rfl
-  have l33 := frame_load_byte (r := r) (m := m) hH (k := 33) (by omega) rfl
-  obtain ⟨hF₂, hI₂, h408⟩ := hK₂
-  refine ⟨hF₂, hI₂, ?_, ?_, regIs_of_saved hS₂ rfl (regIs_ptr hm₁ (y := .X24) (o := 17992) rfl),
-    regIs_of_saved hS₂ rfl (regIs_ptr hm₁ (y := .X20) (o := 8640) rfl),
-    regIs_of_saved hS₂ rfl (regIs_ptr hm₁ (y := .X23) (o := 15936) rfl), ?_, h408⟩
-  · refine regIs_of_saved hS₂ rfl ?_
+/-- **`b31`**: the index words, the tree's big-endian bytes, the leaves' copy and the FORS loop's
+registers. -/
+theorem words_spec (r : Run) (hp : Placed Sphincs.SphincsVerify.code r.k) (hpre : r.Pre)
+    {m : MachineData} (hA : AfterLoop r r.dg m) :
+    Eventually (step1 NativeRustcArm.Host.exe)
+      (fun st ↦ st.pc = r.pc Sphincs.SphincsVerify.b32Offset ∧ r.AtFors st.data)
+      ⟨m, r.pc Sphincs.SphincsVerify.b31Offset⟩ := by
+  obtain ⟨hK, h23, h25, hD, hL⟩ := hA
+  have hlen := Run.length_dg r
+  have hLl : (leavesBytes r.dg 16).length = 128 := by rw [length_leavesBytes]
+  have hE := envF_ofMachine r m [] (fun _ ↦ 0)
+  have h2 := load_digest_two hE hlen hD
+  have hc : (r.env m).load 0 12894 1 = BitVec.ofNat 64 (r.dg.getD 22 0).toNat :=
+    load_digest_one hE hlen hD 22 (by omega)
+  have hd : (r.env m).load 0 12895 1 = BitVec.ofNat 64 (r.dg.getD 23 0).toNat :=
+    load_digest_one hE hlen hD 23 (by omega)
+  have hlt := leaf0_lt r
+  rw [leaf0_eq] at hlt
+  refine Run.frameFallD r hp hpre Sphincs.SphincsVerify.b31_in_code
+    (j' := Sphincs.SphincsVerify.b32Offset) (by decide) (by decide) run_b31 (by decide) hK
+    (knownOK_nil m) fun m₁ hm₁ hK₁ hkb ↦ ?_
+  have w192 : r.WordAt m₁ 192 r.treeHi := by
+    have := hm₁.bytesAt_write (r := 0) (o := 192) (n := 8) (b := r.base) (sz := 14592) rfl
+      (by omega) (v := .un (.ubfm 59 58) .W64 (.un .rev .W64 treeT)) (by decide)
+    rw [treeHi_eval _ _ _ _ h2 hc, bytes_word] at this
+    show BytesAt m₁.dmem (r.off 192) (wordBytes (r.tree0 <<< 5))
+    rw [tree0_eq]
+    exact this
+  have w200 : r.WordAt m₁ 200 r.leaf0 := by
+    have := hm₁.bytesAt_write (r := 0) (o := 200) (n := 8) (b := r.base) (sz := 14592) rfl
+      (by omega) (v := .bin .and .W64 (.load 0 12895 1) (.lit 31)) (by decide)
+    rw [leaf_eval _ _ hd, bytes_word] at this
+    rw [Run.WordAt, leaf0_eq]
+    exact this
+  have w208 : r.WordAt m₁ 208 r.tree0 := by
+    have := hm₁.bytesAt_write (r := 0) (o := 208) (n := 8) (b := r.base) (sz := 14592) rfl
+      (by omega) (v := .un .rev .W64 treeT) (by decide)
+    rw [show Sym.eval _ (Sym.un .rev .W64 treeT) = _ from rev_tree_eval _ _ _ _ h2 hc,
+      bytes_word] at this
+    rw [Run.WordAt, tree0_eq]
+    exact this
+  have w216 : r.WordAt m₁ 216 (r.addr 12232) := by
+    have := hm₁.bytesAt_write (r := 0) (o := 216) (n := 8) (b := r.base) (sz := 14592) rfl
+      (by omega) (v := .ptr 0 12232) (by decide)
+    have e : Sym.eval (r.env m) (.ptr 0 12232) = r.off 12232 := eval_ptr0X hE 12232
+    rw [e, bytes_word] at this
+    exact this
+  have w232 : BytesAt m₁.dmem (r.off 232) (be32 r.leaf0.toUInt32) := by
+    have := hm₁.bytesAt_write (r := 0) (o := 232) (n := 4) (b := r.base) (sz := 14592) rfl
+      (by omega) (v := .un (.ubfm 8 7) .W32 (.bin .and .W64 (.load 0 12895 1) (.lit 31)))
+      (by decide)
+    rw [leaf24_eval _ _ hd, be32_leaf _ hlt] at this
+    rw [leaf0_eq]
+    exact this
+  have w240 : BytesAt m₁.dmem (r.off 240) (be64 r.tree0) := by
+    have := hm₁.bytesAt_write (r := 0) (o := 240) (n := 8) (b := r.base) (sz := 14592) rfl
+      (by omega) (v := treeT) (by decide)
+    rw [tree_eval _ _ _ _ h2 hc, bytes_rev64] at this
+    rw [tree0_eq]
+    exact this
+  have w12224 : r.WordAt m₁ 12224 r.idx := by
+    have := hm₁.bytesAt_write (r := 0) (o := 12224) (n := 8) (b := r.base) (sz := 14592) rfl
+      (by omega) (v := .bin (.bfm 59 58) .W64 (.load 0 12895 1) (.un .rev .W64 treeT)) (by decide)
+    rw [index_eval _ _ _ _ _ h2 hc hd, bytes_word] at this
+    rw [Run.WordAt, idx_eq_digest]
+    exact this
+  have wl : BytesAt m₁.dmem (r.off 12232) (wordsBytes (r.leaves.map Nat.toUInt64)) := by
+    rw [← Run.leaves_eq]
+    exact copy hm₁ (r := 0) (o := 12232) (r' := 0) (o' := 6464) (n := 128) rfl (by omega)
+      (by decide) hLl hL
+  have x17 : wordBytes (m₁.regs.getXReg .X17) = be64 r.tree0 := by
+    have h := hm₁.regs .X17 _ rfl
+    rw [wordBytes_eq_map, h]
+    show (List.range 8).map (byteOf (Sym.eval _ treeT)) = _
+    rw [tree_eval _ _ _ _ h2 hc, bytes_rev64, tree0_eq]
+  have x10 : Run.RegIs m₁ .X10 (r.leaf0 <<< 24).toBitVec := by
+    have h := hm₁.regs .X10 _ rfl
     unfold Run.RegIs
-    rw [hm₁.regs .X21 idxSym rfl, idxSym_eval _ _ _ _ _ l30 l31 l32 l33, idx_eq,
-      digestFields_fst _ hl]
-  · refine regIs_of_saved hS₂ rfl ?_
-    unfold Run.RegIs
-    rw [hm₁.regs .X19 (.load 0 16993 1) rfl, show Sym.eval (r.env m) (.load 0 16993 1) =
-      (r.env m).load 0 16993 1 from rfl, l33, idx_eq, digestFields_fst _ hl]
-    exact idx_low _ _ _ _
-  · rw [leaves_bytes]
-    exact hB₂
+    rw [h]
+    show Sym.eval _ (Sym.un (.ubfm 8 7) .W32 (.bin .and .W64 (.load 0 12895 1) (.lit 31))) = _
+    rw [leaf24_eval _ _ hd, leaf0_eq]
+  exact .done _ ⟨rfl, hK₁.1, hK₁.2, ⟨w192, w200, w208⟩, ⟨w216, w232, w240⟩,
+    ⟨regIs_lit hm₁ (y := .X8) (c := 198) rfl, regIs_lit hm₁ (y := .X9) (c := 3) rfl, x10,
+      regIs_ptrX hE hm₁ (y := .X11) (o := 288) rfl, regIs_ptrX hE hm₁ (y := .X13) (o := 12232) rfl,
+      x17, regIs_ptrX hE hm₁ (y := .X19) (o := 6664) rfl,
+      regIs_lit hm₁ (y := .X20) (c := 0) rfl, regIs_keep hm₁ rfl h23, regIs_keep hm₁ rfl h25,
+      regIs_lit hm₁ (y := .X28) (c := 136) rfl⟩, w12224, wl⟩
 
 end
 

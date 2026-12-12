@@ -91,13 +91,17 @@ class Cnt:
         import checker
         self.g, self.fam = g, fam
         S = g.closure(roots(g, fam))
-        self.certs = [checker.gen(g.fns, g.omega_cnt(k), only=S)[1] for k in range(6)]
-        self.om = [g.omega_cnt(k) for k in range(6)]
+        self.certs = [checker.gen(g.fns, g.omega_cnt(k), only=S)[1] for k in range(len(g.C))]
+        self.om = [g.omega_cnt(k) for k in range(len(g.C))]
         self._fs = g.fs_words()
         self._ratio = {}
 
     def stat(self, k, n):
-        c = self.certs[k][n]; assert c[0] == 'stat' and c[1] == [] and c[2][1] == [], (n, c); return c[2][0]
+        c = self.certs[k].get(n)
+        if c is None or not (c[0] == 'stat' and c[1] == [] and c[2][1] == []):
+            genfiles.keep_going('vscount: no static count of %s: %r' % (n, c))
+            return c[2][0] if c is not None and c[0] == 'stat' else 0
+        return c[2][0]
 
     def loop(self, k, n):
         c = self.certs[k][n]; assert c[0] == 'loop' and c[1] is None and c[2] == [] and c[3][1] == [], (n, c)
@@ -113,7 +117,7 @@ class Cnt:
             g = self.g
             fsN = lambda j: g.main_frame if j == 1 else max(2, g.fsz[j])
             J = sorted(g.by[n] for n in g.closure(ratio_group(r)))
-            A = [max(-(-1000 * g.pm[j + 1][k] // fsN(j + 1)) for j in J) for k in range(6)]
+            A = [max(-(-1000 * g.pm[j + 1][k] // fsN(j + 1)) for j in J) for k in range(len(g.C))]
             for n in ratio_group(r):
                 self._ratio[n] = A
         return self._ratio[r]
@@ -177,7 +181,7 @@ def write(g, OPS):
     `head` (`(order, doc, imports)`, the module's), `names`, `tables`, `check` (strings) and `out` (run once
     written)."""
     D = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count')
-    parts = [p for h in fnrules.hooks('count_parts') for p in h(g, OPS)]
+    parts = [p for ps in fnrules.each('count_parts', g, OPS) for p in ps]
     for hp in sorted((p for p in parts if 'head' in p), key=lambda p: p['head'][0]):
         M = hp['mod']
         ps = sorted((p for p in parts if p['mod'] == M), key=lambda p: p['key'])
@@ -198,4 +202,9 @@ def write(g, OPS):
                 % (pre, P.lower(), pre, lop, pre))
         for p in ps:
             if 'out' in p:
-                p['out']()
+                try:
+                    p['out']()
+                except Exception as e:
+                    if not genfiles.keeping():
+                        raise
+                    genfiles.keep_going('vscount: %s\'s part %s fails: %r' % (M, p['key'], e))

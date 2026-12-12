@@ -66,11 +66,15 @@ theorem loadsHold_of_allOk {C : CallRel} {rd : Reader} {σ : Val} {ss : List Stm
     LoadsHold rd σ ss := by
   intro q hq
   obtain ⟨s, hs, he⟩ := List.mem_filterMap.mp hq
-  match s, he with
-  | .atom (.load d p off), he =>
-    simp only [ldT, Option.some.injEq] at he
-    subst he
-    exact h _ hs
+  cases s with
+  | atom a =>
+    cases a with
+    | load d p off =>
+      simp only [ldT, Option.some.injEq] at he
+      subst he
+      exact h _ hs
+    | _ => simp [ldT] at he
+  | _ => simp [ldT] at he
 
 /-- **A block at fixed values**: some values `f` on `[k, k')`, independent of the call relation and
 the memory, make `ss` and `Out` hold wherever `H` does, its loads holding on every memory
@@ -187,8 +191,12 @@ theorem osMatP_noWin (plan : List (ℕ × ℕ × ℕ)) (mats : List OsMat) (base
 theorem osMat_noWin (base off k : ℕ) : (osMat base off k).1.all Stmt.noWin = true := by
   unfold osMat; split <;> rfl
 
+theorem osPad_noWin (pad : Option ℕ) (k : ℕ) : (osPad pad k).1.all Stmt.noWin = true := by
+  cases pad <;> rfl
+
 theorem osRates_noWin (c : OsCfg) (lvl : ℕ) (s : OsSt) : (osRates c lvl s).1.all Stmt.noWin = true := by
   unfold osRates
+  rw [List.all_append, osPad_noWin, Bool.true_and]
   refine noWin_cons rfl (noWin_cons (noWin_match fun arm harm => ?_) rfl)
   obtain ⟨⟨lv, r⟩, -, rfl⟩ := List.mem_map.mp harm
   exact noWin_flatten_map fun ⟨_, _⟩ => rfl
@@ -243,18 +251,19 @@ theorem call_blk {σ : Val} {r n : ℕ} {f : FnId} {args : List ℕ} (rets : Lis
 
 /-! ## The running state -/
 
-/-- **The running state's static facts**: five capacity cells, the carried values and
-materializations below the next free value, the cursor's offset a word, the zero run below it,
-the fixed buffers' values below it. -/
+/-- **The running state's static facts**: the carried values and materializations below the next
+free value, the cursor's offset a word, the head's values (the fixed buffers') below it. -/
 structure OsSt.Sf (c : OsCfg) (st : OsSt) : Prop where
-  fs : st.fs.length = 5
   below : st.Below
   co : st.co < u128Bound
-  padB : ∀ p, st.pad = some p → p + 4 < st.k
-  k : osB c + 44 ≤ st.k
+  k : osHeadK c ≤ st.k
 
-/-- **The running state's invariants**: its static facts, the materializations holding, the zero
-run's cells zero. -/
+/-- The fixed buffers' values lie below the next free value. -/
+theorem OsSt.Sf.kB {c : OsCfg} {st : OsSt} (h : st.Sf c) : osB c + 39 ≤ st.k := by
+  have := h.k; simp only [osHeadK, ligNRates] at this; omega
+
+/-- **The running state's invariants**: its static facts, the materializations holding, the
+padding run holding its constants once set. -/
 structure OsSt.Ok (c : OsCfg) (σ : Val) (st : OsSt) : Prop where
   sf : st.Sf c
   mats : MatsOk σ st.mats
@@ -262,19 +271,15 @@ structure OsSt.Ok (c : OsCfg) (σ : Val) (st : OsSt) : Prop where
 
 /-- The state's invariants on a valuation agreeing below its next free value. -/
 theorem OsSt.Ok.agree {c : OsCfg} {σ σ' : Val} {st : OsSt} (h : st.Ok c σ)
-    (ha : AgreeBelow st.k σ σ') : st.Ok c σ' := by
-  refine ⟨h.sf, matsOk_agree h.mats h.sf.below.mats fun i hi ↦ ha i hi, ?_⟩
-  intro p hp
-  have hb := h.sf.padB p hp
-  obtain ⟨a, b, c, d⟩ := h.pad p hp
-  rw [ha _ (by omega), ha _ (by omega), ha _ (by omega), ha _ (by omega)]
-  exact ⟨a, b, c, d⟩
+    (ha : AgreeBelow st.k σ σ') : st.Ok c σ' :=
+  ⟨h.sf, matsOk_agree h.mats h.sf.below.mats fun i hi ↦ ha i hi,
+    OsSt.padOk_agree h.sf.below ha h.pad⟩
 
-/-- The sponge, cursor and claim on a valuation agreeing below the next free value. -/
+/-- The cursor and claim on a valuation agreeing below the next free value. -/
 theorem OsSt.Sf.vals {c : OsCfg} {σ σ' : Val} {st : OsSt} (h : st.Sf c) (ha : AgreeBelow st.k σ σ') :
-    st.F σ' = st.F σ ∧ st.cur σ' = st.cur σ ∧ σ' (.n st.claim) = σ (.n st.claim) := by
-  obtain ⟨-, e2, e3, e4⟩ := OsSt.agree h.below ha
-  exact ⟨e2, e4, e3⟩
+    st.cur σ' = st.cur σ ∧ σ' (.n st.claim) = σ (.n st.claim) := by
+  obtain ⟨-, e3, e4⟩ := OsSt.agree h.below ha
+  exact ⟨e4, e3⟩
 
 end
 end LeanVM.Guest.B1.Whir

@@ -7,6 +7,8 @@
 module
 
 public meta import LeanVM.Guest.CoreRef
+public import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.Data.NameStrings
@@ -25,6 +27,16 @@ def vkCurs : List ℕ :=
     val% «verify_keccak» "cursor@8", val% «verify_keccak» "cursor@9", val% «verify_keccak» "cursor@10",
     val% «verify_keccak» "cursor@11", val% «verify_keccak» "cursor@12", val% «verify_keccak» "cursor@13"]
 
+/-- The most words read past a layer's returned cursor: the next layer's at entry (`keccak_layer`'s contract's `pre`),
+more than the opening's pack rounds'. -/
+def vkRd : ℕ := 48
+
+/-- **Its opening's last cursor**, the slot rounds' (loaded from the last round record). -/
+def vkOpen : ℕ := val% «verify_keccak» "sp@2~4"
+
+/-- The words read past `vkOpen`: the slot rounds' two a round, then the slices. -/
+def vkTail : ℕ := 2 * guest_const% QKECCAK_SLOT_LOG + guest_const% BASE_FIELD_BITS
+
 /-- The order of `g`: exponents are taken modulo it. -/
 def gOrd : ℕ := 2 ^ 64 - 1
 
@@ -32,7 +44,7 @@ def gOrd : ℕ := 2 ^ 64 - 1
 order), `pack_g`, `y_g`, the pack rounds' step `g^(y / 8)` and remainder `g^(y % 8)`, and their bits' factors. -/
 def vkTab (τ : ℕ) : List (ℕ × ℕ) :=
   [(val% «verify_keccak» "tau_g", τ), (val% «verify_keccak» "pack_g~0", gOrd - 4), (val% «verify_keccak» "pack_g", τ - 4),
-    (val% «verify_keccak» "s5#1", τ - 3), (val% «verify_keccak» "step_g@2", (τ - 3) / 8), (val% «verify_keccak» "rem_g@3", (τ - 3) % 8),
+    (val% «verify_keccak» "s4#1", τ - 3), (val% «verify_keccak» "step_g@2", (τ - 3) / 8), (val% «verify_keccak» "rem_g@3", (τ - 3) % 8),
     (val% «verify_keccak» "step_g@1", (τ - 3) / 8 % 2), (val% «verify_keccak» "step_g@2~3", 2 * ((τ - 3) / 16 % 2)),
     (val% «verify_keccak» "rem_g@1", (τ - 3) % 2), (val% «verify_keccak» "rem_g@2~3", 2 * ((τ - 3) / 2 % 2)),
     (val% «verify_keccak» "rem_g@3~3", 4 * ((τ - 3) / 4 % 2))]
@@ -71,13 +83,14 @@ def vkAt (τ : ℕ) : CRes → Bool
   | .under _ r => vkAt τ r
   | _ => false
 
-/-- **`verify_keccak`'s family** (`EndExec.vkQC_inst`): a read `c < (11 - s)·96 + 97` words past step `s`'s returned
-cursor (`vkCurs`), one of its stream's, parameter `stream`'s `[0, 8192)`; else a residual that holds at every `τ` of
-`[9, 28]` (`vkAt`); either under branch conditions. -/
+/-- **`verify_keccak`'s family** (`EndExec.vkQC_inst`): a read `c < vkRd` words past step `s`'s returned cursor
+(`vkCurs`), or `c < vkTail` past its opening's last cursor (`vkOpen`), one of its stream's, parameter `stream`'s
+`[0, 8192)`; else a residual that holds at every `τ` of `[9, 28]` (`vkAt`); either under branch conditions. -/
 def vkQC (fn : Fn) : CRes → Bool
   | .sub c q => fn.id == fn_idx% «verify_keccak» && decide (q = ⟨⟨[(val% «verify_keccak» "stream", 1)], 0⟩, 1, .num 0, .num 8192⟩) &&
       match c.bases with
-      | [(x, 1)] => (List.range 12).any fun s ↦ Nat.beq (vkCurs.getD s 0) x && decide (c.off < (11 - s) * 96 + 97)
+      | [(x, 1)] => ((List.range 12).any fun s ↦ Nat.beq (vkCurs.getD s 0) x && decide (c.off < vkRd)) ||
+          (Nat.beq x vkOpen && decide (c.off < vkTail))
       | _ => false
   | .under _ r => vkQC fn r
   | r => fn.id == fn_idx% «verify_keccak» && (List.range 20).all fun i ↦ vkAt (9 + i) r

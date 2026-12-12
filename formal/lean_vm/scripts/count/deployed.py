@@ -89,7 +89,7 @@ class W:
 def write(g, certs, ops):
     w = W(g, certs, ops)
     D = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count')
-    parts = [p for h in vscount.fnrules.hooks('deployed_parts') for p in h(w)]
+    parts = [p for ps in vscount.fnrules.each('deployed_parts', w) for p in ps]
     heads = sorted((p for p in parts if 'head' in p), key=lambda p: p['head'][0])
     for f in os.listdir(D):
         if re.fullmatch(r'Deployed\w*\.lean', f): os.remove(os.path.join(D, f))

@@ -518,7 +518,7 @@ theorem globalReturnedChainValueCovered_contains_returned
     (signature : Signature) (encoding : Encoding)
     (hreturned : SigningTranscript.Returned log request signature)
     (hdecode : TargetSum.decodeDigest
-      (Concrete.CacheView.encodingHash cache secretKey.parameter request.leafIndex
+      (Concrete.CacheView.encodingHash cache secretKey.parameter secretKey.root request.leafIndex
         (request.message, signature.randomness)) = some encoding)
     (chain : ChainIndex) :
     (chain, request.leafIndex, encoding chain) ∈
@@ -527,15 +527,16 @@ theorem globalReturnedChainValueCovered_contains_returned
     request signature encoding hreturned hdecode
 
 theorem globalReturnedChainValueCovered_of_comparableCaches
-    (parameter : PublicParameter)
+    (parameter : PublicParameter) (root : Digest)
     (leftCache rightCache : QueryCache HashSpec)
     (leftSecret rightSecret : SecretKey)
     (leftLog rightLog : QueryLog SigningSpec)
     (hleftParameter : leftSecret.parameter = parameter)
     (hrightParameter : rightSecret.parameter = parameter)
+    (hleftRoot : leftSecret.root = root) (hrightRoot : rightSecret.root = root)
     (hlogs : rightLog = leftLog)
     (hcaches : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput parameter) leftCache rightCache)
+      (GlobalSigningComparableHashInput parameter root) leftCache rightCache)
     (index : GlobalChainValueIndex)
     (hindex : index ∈
       GlobalReturnedChainValueCovered rightCache rightSecret rightLog) :
@@ -548,11 +549,11 @@ theorem globalReturnedChainValueCovered_of_comparableCaches
   rw [returnedChainValueCovered_iff] at hindex ⊢
   obtain ⟨request, signature, encoding, hreturned, hdecode, hleafIndex, hdigit⟩ := hindex
   have hhash :
-      Concrete.CacheView.encodingHash leftCache leftSecret.parameter
+      Concrete.CacheView.encodingHash leftCache leftSecret.parameter leftSecret.root
           request.leafIndex (request.message, signature.randomness) =
-        Concrete.CacheView.encodingHash rightCache rightSecret.parameter
+        Concrete.CacheView.encodingHash rightCache rightSecret.parameter rightSecret.root
           request.leafIndex (request.message, signature.randomness) := by
-    rw [hleftParameter, hrightParameter]
+    rw [hleftParameter, hrightParameter, hleftRoot, hrightRoot]
     unfold Concrete.CacheView.encodingHash Concrete.CacheView.digestAt
     rw [hcaches _ ⟨request.leafIndex, request.message, signature.randomness,
       rfl⟩]
@@ -651,7 +652,7 @@ theorem globalFilteredCausalAttackerHashPlan_reveal_mem_of_covered
     omega
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_support_covered
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (covered : Set GlobalChainValueIndex)
@@ -769,7 +770,7 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_o
       result.1.1 = some returnedSignature →
       TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash finalCache
-          keyView.secretKey.parameter request.leafIndex
+          keyView.secretKey.parameter keyView.secretKey.root request.leafIndex
           (request.message, returnedSignature.randomness)) = some encoding →
       (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
@@ -803,10 +804,10 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningAttempt_support_covered_o
       let returned := globalSignatureFullRevealResult table request
         encoding initialSignature encodedState
       have hstable : Concrete.CacheView.encodingHash finalCache
-          keyView.secretKey.parameter request.leafIndex
+          keyView.secretKey.parameter keyView.secretKey.root request.leafIndex
           (request.message, randomness) = encoded.1 := by
         apply Concrete.CacheReplay.encodingHash_eq_of_run_support_of_cache_le
-          keyView.secretKey.parameter state.cache encoded.2 finalCache
+          keyView.secretKey.parameter keyView.secretKey.root state.cache encoded.2 finalCache
             request.leafIndex request.message randomness encoded.1 hencoded
         simpa [Prod.map, returned, encodedState,
           globalSignatureFullRevealResult_cache]
@@ -837,7 +838,7 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_support_cove
       result.1.1 = some returnedSignature →
       TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash finalCache
-          keyView.secretKey.parameter request.leafIndex
+          keyView.secretKey.parameter keyView.secretKey.root request.leafIndex
           (request.message, returnedSignature.randomness)) = some encoding →
       (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
@@ -849,7 +850,7 @@ theorem simulate_eagerTrace_globalFilteredCausalSignBoundedAttempts_support_cove
     (fun state result => GlobalCausalRevealsCovered covered state → result.1.2.cache ≤ finalCache →
       (∀ returnedSignature encoding chain, result.1.1 = some returnedSignature →
         TargetSum.decodeDigest (Concrete.CacheView.encodingHash finalCache
-          keyView.secretKey.parameter request.leafIndex
+          keyView.secretKey.parameter keyView.secretKey.root request.leafIndex
           (request.message, returnedSignature.randomness)) = some encoding →
         (chain, request.leafIndex, encoding chain) ∈ covered) →
       GlobalCausalResultCovered covered result)
@@ -885,7 +886,7 @@ theorem simulate_eagerTrace_globalFilteredCausalSigningQuery_support_covered_of_
       result.1.1 = some returnedSignature →
       TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash finalCache
-          keyView.secretKey.parameter request.leafIndex
+          keyView.secretKey.parameter keyView.secretKey.root request.leafIndex
           (request.message, returnedSignature.randomness)) = some encoding →
       (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
@@ -929,7 +930,7 @@ theorem simulate_eagerTrace_globalCausalHashQuery_support_cache_le
     sample hsample'
 
 theorem simulate_eagerTrace_globalCausalAttackerHashQueryFromHigh_support_cache_le
-    (table high : GlobalChainValueIndex → Digest)
+    (table : GlobalChainValueIndex → Digest) (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (result : (HashOutput × GlobalCausalHashState) ×
@@ -1070,7 +1071,7 @@ theorem globalHighMonitoredBaseMappedAdversaryImpl_support_covered_of_final
         attackerActionFragment input result.1 →
       TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash finalCache
-          right.1.1.secretKey.parameter request.leafIndex
+          right.1.1.secretKey.parameter right.1.1.secretKey.root request.leafIndex
           (request.message, signature.randomness)) = some encoding →
       (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
@@ -1151,7 +1152,7 @@ theorem globalHighMonitoredMappedAdversaryImpl_support_covered_of_final
       AttackerAction.sign request (some signature) ∈ result.2.2 →
       TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash finalCache
-          right.1.1.secretKey.parameter request.leafIndex
+          right.1.1.secretKey.parameter right.1.1.secretKey.root request.leafIndex
           (request.message, signature.randomness)) = some encoding →
       (chain, request.leafIndex, encoding chain) ∈ covered)
     (hresult : result ∈ support
@@ -1253,7 +1254,7 @@ theorem simulate_globalHighMonitoredMappedAdversary_support_covered_of_final {α
       AttackerAction.sign request (some signature) ∈ finalTrace →
       TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash finalCache
-          right.1.1.secretKey.parameter request.leafIndex
+          right.1.1.secretKey.parameter right.1.1.secretKey.root request.leafIndex
           (request.message, signature.randomness)) = some encoding →
       (chain, request.leafIndex, encoding chain) ∈ covered)
     (result : α × GlobalMonitoredTracedState)
@@ -1660,12 +1661,15 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
         right.1.1.1.secretKey.parameter :=
       (programmedGlobal_secretKey_parameter_eq left.1 right.1 hrel.1
         hleftKeySupport hrightKeySupport).symm
+    have hroot : left.1.secretKey.root = right.1.1.1.secretKey.root :=
+      (programmedGlobal_secretKey_root_eq left.1 right.1 hrel.1
+        hleftKeySupport hrightKeySupport).symm
     have hforgery : left.2.1.1 = right.2.1.1 :=
       congrArg Prod.fst hgood.1
     have htrace : left.2.2.2 = right.2.2.2 := hgood.2.2
     have hdecodeLeft : TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash left.2.2.1
-          left.1.secretKey.parameter left.2.1.1.leafIndex
+          left.1.secretKey.parameter left.1.secretKey.root left.2.1.1.leafIndex
           (left.2.1.1.message, left.2.1.1.signature.randomness)) =
         some encoding := by
       simpa [sourceGlobalProgramResult, sourceGlobalExecutionResult,
@@ -1681,20 +1685,20 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
       exact hchainOrigin.1.forged_chain_coordinate_not_mem_returned encoding
         hdecodeLeft
     have hhash : Concrete.CacheView.encodingHash left.2.2.1
-          left.1.secretKey.parameter left.2.1.1.leafIndex
+          left.1.secretKey.parameter left.1.secretKey.root left.2.1.1.leafIndex
           (left.2.1.1.message, left.2.1.1.signature.randomness) =
         Concrete.CacheView.encodingHash right.2.2.1.causal.cache
-          left.1.secretKey.parameter left.2.1.1.leafIndex
+          left.1.secretKey.parameter left.1.secretKey.root left.2.1.1.leafIndex
           (left.2.1.1.message, left.2.1.1.signature.randomness) := by
       unfold Concrete.CacheView.encodingHash Concrete.CacheView.digestAt
       rw [hcausal.1 _ ⟨left.2.1.1.leafIndex, left.2.1.1.message,
         left.2.1.1.signature.randomness, rfl⟩]
     have hrightDecode : TargetSum.decodeDigest
         (Concrete.CacheView.encodingHash right.2.2.1.causal.cache
-          right.1.1.1.secretKey.parameter right.2.1.1.leafIndex
+          right.1.1.1.secretKey.parameter right.1.1.1.secretKey.root right.2.1.1.leafIndex
           (right.2.1.1.message, right.2.1.1.signature.randomness)) =
         some encoding := by
-      rw [← hparameter, ← hforgery, ← hhash]
+      rw [← hparameter, ← hroot, ← hforgery, ← hhash]
       exact hdecodeLeft
     have hencoding : actionTracedForgeryEncoding
         (globalHighMonitoredErasedResult right) = encoding := by
@@ -1702,12 +1706,13 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
       rw [show Concrete.CacheView.encodingHash
           (globalHighMonitoredErasedResult right).1.2.2
           (globalHighMonitoredErasedResult right).1.1.1.2.parameter
+          (globalHighMonitoredErasedResult right).1.1.1.2.root
           (globalHighMonitoredErasedResult right).1.2.1.forgery.leafIndex
           ((globalHighMonitoredErasedResult right).1.2.1.forgery.message,
             (globalHighMonitoredErasedResult
               right).1.2.1.forgery.signature.randomness) =
           Concrete.CacheView.encodingHash right.2.2.1.causal.cache
-            right.1.1.1.secretKey.parameter right.2.1.1.leafIndex
+            right.1.1.1.secretKey.parameter right.1.1.1.secretKey.root right.2.1.1.leafIndex
             (right.2.1.1.message, right.2.1.1.signature.randomness) by
         rfl]
       rw [hrightDecode]
@@ -1735,11 +1740,13 @@ theorem sourceGlobal_origin_implies_right_publicObservedHit
       intro hmem
       apply hsourceUnrevealed
       apply globalReturnedChainValueCovered_of_comparableCaches
-        left.1.secretKey.parameter left.2.2.1 right.2.2.1.causal.cache
+        left.1.secretKey.parameter left.1.secretKey.root left.2.2.1 right.2.2.1.causal.cache
           left.1.secretKey right.1.1.1.secretKey left.2.2.2.toSigningLog
             right.2.2.2.toSigningLog
       · rfl
       · exact hparameter.symm
+      · rfl
+      · exact hroot.symm
       · exact congrArg AttackerActionTrace.toSigningLog htrace.symm
       · exact hcausal.1
       · simpa [hforgery] using hmem
@@ -1814,7 +1821,7 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity.CappedChain
 
 variable (table : GlobalChainValueIndex → Digest) (keyView : ProgrammedGlobalChainKeygenView)
-  (edgeHigh : GlobalChainEdgeIndex → Digest)
+  (edgeHigh : GlobalChainEdgeIndex → HighPart)
 
 noncomputable def globalHighDirectUniformImpl :
     QueryImpl unifSpec
@@ -1864,11 +1871,11 @@ noncomputable def globalHighDirectVerifierImpl :
   globalHighDirectOracleImpl keyView edgeHigh
 
 abbrev GlobalHighDirectKeyResult :=
-  ProgrammedGlobalChainKeygenView × (GlobalChainEdgeIndex → Digest)
+  ProgrammedGlobalChainKeygenView × (GlobalChainEdgeIndex → HighPart)
 
 noncomputable def globalHighDirectKeygenAfterMaterial
     (parameter : PublicParameter) (material : GlobalChainTrajectoryMaterial)
-    (edgeHigh : GlobalChainEdgeIndex → Digest) :
+    (edgeHigh : GlobalChainEdgeIndex → HighPart) :
     ProbComp GlobalHighDirectKeyResult := do
   let run ← (simulateQ randomOracle (Concrete.honestKeygenFrom parameter material.1)).run
     material.2.2
@@ -2022,7 +2029,7 @@ theorem map_globalHighMonitored_erased_base
 theorem map_simulate_globalHighMonitored_verifier_erased_projection {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (state : GlobalMonitoredCausalState)
     (attackerTrace : AttackerActionTrace) :
@@ -2217,7 +2224,7 @@ theorem globalHighMonitoredMappedAdversaryImpl_support_actionTrace_eq
 
 theorem map_globalHighMonitored_adversary_full_query
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (input : (OracleWorld + SigningSpec).Domain)
     (state : GlobalMonitoredCausalState)
     (attackerTrace : AttackerActionTrace) :
@@ -2272,7 +2279,7 @@ theorem map_globalHighMonitored_adversary_full_query
 
 theorem globalHighDirectTracedVerifierImpl_run_eq {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (initialState : GlobalHighDirectTracedState) :
     (simulateQ (globalHighDirectTracedVerifierImpl keyView edgeHigh)
@@ -2307,7 +2314,7 @@ theorem globalHighMonitoredVerifierImpl_run_eq {α : Type _}
 theorem map_simulate_globalHighMonitored_verifier_full_projection {α : Type _}
     (keyView : ProgrammedGlobalChainKeygenView)
     (base : GlobalChainValueIndex → Digest)
-    (edgeHigh : GlobalChainEdgeIndex → Digest)
+    (edgeHigh : GlobalChainEdgeIndex → HighPart)
     (computation : OracleComp OracleWorld α)
     (state : GlobalMonitoredCausalState)
     (attackerTrace : AttackerActionTrace) :
@@ -2367,7 +2374,7 @@ open OracleComp.ProgramLogic.Relational
 namespace XmssSecurity.CappedChain
 
 variable (table : GlobalChainValueIndex → Digest) (keyView : ProgrammedGlobalChainKeygenView)
-  (edgeHigh : GlobalChainEdgeIndex → Digest)
+  (edgeHigh : GlobalChainEdgeIndex → HighPart)
 
 abbrev GlobalFirstLaneWorld :=
   FirstLaneOracleSimulation.World GlobalChainValueIndex
@@ -2408,7 +2415,7 @@ noncomputable def globalFirstLaneAttackerHashQueryAtLeafIndex
 
 @[irreducible]
 noncomputable def globalFirstLaneAttackerHashQueryByLeafIndex
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) : Option LeafIndex →
       OracleComp GlobalFirstLaneWorld (HashOutput × GlobalCausalHashState)
@@ -2419,18 +2426,18 @@ noncomputable def globalFirstLaneAttackerHashQueryByLeafIndex
 
 @[irreducible]
 noncomputable def globalFirstLaneAttackerHashQueryFromHighRun
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput) :
     GlobalCausalHashState →
       OracleComp GlobalFirstLaneWorld (HashOutput × GlobalCausalHashState) :=
   fun state => globalFirstLaneAttackerHashQueryByLeafIndex high secretKey input state
-    (encodingInputLeafIndex? secretKey.parameter input)
+    (encodingInputLeafIndex? secretKey.parameter secretKey.root input)
 
 theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_some
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) (leafIndex : LeafIndex)
-    (hleafIndex : encodingInputLeafIndex? secretKey.parameter input = some leafIndex) :
+    (hleafIndex : encodingInputLeafIndex? secretKey.parameter secretKey.root input = some leafIndex) :
     globalFirstLaneAttackerHashQueryFromHighRun high secretKey input state =
       globalFirstLaneAttackerHashQueryAtLeafIndex secretKey input state leafIndex := by
   unfold globalFirstLaneAttackerHashQueryFromHighRun
@@ -2439,10 +2446,10 @@ theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_some
   rfl
 
 theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_none
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
-    (hleafIndex : encodingInputLeafIndex? secretKey.parameter input = none) :
+    (hleafIndex : encodingInputLeafIndex? secretKey.parameter secretKey.root input = none) :
     globalFirstLaneAttackerHashQueryFromHighRun high secretKey input state =
       globalFirstLaneLiftRevealProbe
         ((globalCausalAttackerHashQueryFromHigh high secretKey input).run state) := by
@@ -2474,7 +2481,7 @@ noncomputable def globalFirstLaneEncodingHashQuery
     (secretKey : SecretKey) (leafIndex : LeafIndex) (message : Message)
     (randomness : Randomness) (state : GlobalCausalHashState) :
     OracleComp GlobalFirstLaneWorld (HashOutput × GlobalCausalHashState) :=
-  let input := Concrete.CacheView.encodingInput secretKey.parameter leafIndex
+  let input := Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex
     (message, randomness)
   match state.cache input with
   | some output => pure (output, state)
@@ -2503,7 +2510,7 @@ noncomputable def globalFirstLaneSignBoundedAttempts
   | 0, _trial, state => pure (none, state)
   | attempts + 1, trial, state => do
       let result ← globalFirstLaneSigningAttempt keyView request
-        (base + BitVec.ofNat randomnessBits trial) state
+        (Concrete.trialRandomness base trial) state
       match result.1 with
       | some signature => pure (some signature, result.2)
       | none =>
@@ -2524,7 +2531,7 @@ def globalFirstLaneUniformImpl :
   pure (output, state)
 
 noncomputable abbrev globalFirstLaneHashFromHighImpl
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) :
     QueryImpl HashSpec
       (StateT GlobalCausalHashState
@@ -2673,12 +2680,12 @@ theorem globalFirstLaneFreshEncodingQuery_hazardBound
         (p := FirstLaneOracleSimulation.IsHazardQuery) _ 0
 
 theorem globalFirstLaneAttackerHashQueryFromHigh_hazardBound
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) :
     (globalFirstLaneAttackerHashQueryFromHighRun high secretKey input state)
       |>.IsQueryBoundP FirstLaneOracleSimulation.IsHazardQuery 1 := by
-  cases hleafIndex : encodingInputLeafIndex? secretKey.parameter input with
+  cases hleafIndex : encodingInputLeafIndex? secretKey.parameter secretKey.root input with
   | none =>
       rw [globalFirstLaneAttackerHashQueryFromHighRun_eq_none high secretKey
         input state hleafIndex]
@@ -2707,7 +2714,7 @@ theorem globalFirstLaneEncodingHashQuery_hazardBound
     (globalFirstLaneEncodingHashQuery secretKey leafIndex message randomness state)
       |>.IsQueryBoundP FirstLaneOracleSimulation.IsHazardQuery 0 := by
   unfold globalFirstLaneEncodingHashQuery
-  let input := Concrete.CacheView.encodingInput secretKey.parameter leafIndex
+  let input := Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex
     (message, randomness)
   change (match state.cache input with
     | some output => pure (output, state)
@@ -2978,66 +2985,65 @@ theorem globalFirstLaneErase_freshEncodingQuery
 
 @[simp]
 theorem globalFirstLane_globalLeafInputData_encodingInput
-    (parameter : PublicParameter) (leafIndex : LeafIndex)
+    (parameter : PublicParameter) (root : Digest) (leafIndex : LeafIndex)
     (payload : Message × Randomness) :
     globalLeafInputData? parameter
-      (Concrete.CacheView.encodingInput parameter leafIndex payload) = none := by
+      (Concrete.CacheView.encodingInput parameter root leafIndex payload) = none := by
   unfold globalLeafInputData?
   split
   · rename_i hexists
     obtain ⟨data, hdata⟩ := hexists
-    have hdomain := domain_eq_of_tweakableHashInput_eq parameter hdata.symm
-    generalize data.leafIndex = key at hdomain
-    cases hdomain
+    exact absurd hdata
+      (Concrete.CacheView.encodingInput_ne_tweakableHashInput _ _ _ _ _ _ _ (by simp))
   · rfl
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_cached
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState) (output : HashOutput)
     (hcache : state.cache
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload) =
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload) =
         some output) :
     globalFirstLaneErase
       (globalFirstLaneAttackerHashQueryFromHighRun high secretKey
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
           state) =
       ((globalCausalAttackerHashQueryFromHigh high secretKey
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
           ).run state) := by
   rw [globalFirstLaneAttackerHashQueryFromHighRun_eq_some high secretKey
-    (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload) state
-    leafIndex (encodingInputLeafIndex?_encodingInput secretKey.parameter leafIndex payload)]
+    (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload) state
+    leafIndex (encodingInputLeafIndex?_encodingInput secretKey.parameter secretKey.root leafIndex payload)]
   rw [globalFirstLaneAttackerHashQueryAtLeafIndex_eq_cached _ _ _ _ _ hcache]
   have hplan : globalFilteredCausalAttackerHashPlan secretKey
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
         state = .cached output := by
     rw [globalFilteredCausalAttackerHashPlan, hcache]
   rw [globalCausalAttackerHashQueryFromHigh_run, hplan]
   change globalFirstLaneErase
       (pure (output, globalCausalRecordedState secretKey
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
           state)) = _
   simp [globalFirstLaneErase]
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh_source
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState)
     (hcache : state.cache
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload) =
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload) =
         none) :
     globalFirstLaneErase
       (globalFirstLaneAttackerHashQueryFromHighRun high secretKey
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
           state) = globalFirstLaneErasedFreshQuery
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
         (globalCausalRecordedState secretKey
-          (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+          (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
             state) := by
   rw [globalFirstLaneAttackerHashQueryFromHighRun_eq_some high secretKey
-    (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload) state
-    leafIndex (encodingInputLeafIndex?_encodingInput secretKey.parameter leafIndex payload)]
+    (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload) state
+    leafIndex (encodingInputLeafIndex?_encodingInput secretKey.parameter secretKey.root leafIndex payload)]
   rw [globalFirstLaneAttackerHashQueryAtLeafIndex_eq_fresh _ _ _ _ hcache]
   rw [globalFirstLaneErase_freshEncodingQuery]
 
@@ -3053,7 +3059,7 @@ theorem globalCausalHashQuery_eq_globalFirstLaneErasedFreshQuery
     Functor.map_map]
 
 theorem globalCausalAttackerHashQueryFromHigh_fresh_eq_hashQuery
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3064,7 +3070,7 @@ theorem globalCausalAttackerHashQueryFromHigh_fresh_eq_hashQuery
   rw [globalCausalAttackerHashQueryFromHigh_run, hplan]
 
 theorem globalCausalAttackerHashQueryFromHigh_fresh_eq_erasedFresh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
     (hplan : globalFilteredCausalAttackerHashPlan secretKey input state =
@@ -3079,20 +3085,20 @@ theorem globalCausalAttackerHashQueryFromHigh_fresh_eq_erasedFresh
         (globalCausalRecordedState secretKey input state) (by simpa using hcache))
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh_target
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState)
     (hcache : state.cache
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload) =
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload) =
         none) :
     ((globalCausalAttackerHashQueryFromHigh high secretKey
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
         ).run state) = globalFirstLaneErasedFreshQuery
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
       (globalCausalRecordedState secretKey
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
           state) := by
-  let input := Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload
+  let input := Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload
   change (globalCausalAttackerHashQueryFromHigh high secretKey input).run state =
     globalFirstLaneErasedFreshQuery input
       (globalCausalRecordedState secretKey input state)
@@ -3107,18 +3113,18 @@ theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh_target
     input state hplan hcache'
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState)
     (hcache : state.cache
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload) =
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload) =
         none) :
     globalFirstLaneErase
       (globalFirstLaneAttackerHashQueryFromHighRun high secretKey
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
           state) =
       ((globalCausalAttackerHashQueryFromHigh high secretKey
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
           ).run state) := by
   rw [globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh_source
     high secretKey leafIndex payload state hcache]
@@ -3126,19 +3132,19 @@ theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding_fresh
     high secretKey leafIndex payload state hcache).symm
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh_encoding
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (leafIndex : LeafIndex) (payload : Message × Randomness)
     (state : GlobalCausalHashState) :
     GlobalFirstLaneErases (α := HashOutput × GlobalCausalHashState)
       (globalFirstLaneAttackerHashQueryFromHighRun high secretKey
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
           state)
       ((globalCausalAttackerHashQueryFromHigh high secretKey
-        (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload)
+        (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload)
           ).run state) := by
   unfold GlobalFirstLaneErases
   cases hcache : state.cache
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex payload) with
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex payload) with
   | some output =>
       exact globalFirstLaneErase_attackerHashQueryFromHigh_encoding_cached
         high secretKey leafIndex payload state output hcache
@@ -3151,7 +3157,7 @@ noncomputable def globalFirstLaneErasedEncodingHashQuery
     (randomness : Randomness) (state : GlobalCausalHashState) :
     OracleComp (RevealProbeOracleSimulation.World GlobalChainValueIndex)
       (HashOutput × GlobalCausalHashState) := do
-  let input := Concrete.CacheView.encodingInput secretKey.parameter leafIndex
+  let input := Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex
     (message, randomness)
   let result ← RevealProbeOracleSimulation.liftProbComp
     ((randomOracle input).run state.cache)
@@ -3169,7 +3175,7 @@ theorem globalFirstLaneErase_encodingHashQuery
   unfold globalFirstLaneErasedEncodingHashQuery
   dsimp only
   cases hcache : state.cache
-      (Concrete.CacheView.encodingInput secretKey.parameter leafIndex
+      (Concrete.CacheView.encodingInput secretKey.parameter secretKey.root leafIndex
         (message, randomness)) with
   | some output =>
       simp [hcache, randomOracle, globalFirstLaneErase,
@@ -3199,7 +3205,7 @@ noncomputable def globalFirstLaneOriginalEncodingDigestQuery
       (Digest × GlobalCausalHashState) := do
   let result ← RevealProbeOracleSimulation.liftProbComp
     ((simulateQ randomOracle
-      (Concrete.encodingHash secretKey.parameter leafIndex message randomness)).run
+      (Concrete.encodingHash secretKey.parameter secretKey.root leafIndex message randomness)).run
         state.cache)
   pure (result.1, state.setCache result.2)
 
@@ -3213,7 +3219,7 @@ theorem globalFirstLaneErasedEncodingDigestQuery_eq_original
   simp [globalFirstLaneErasedEncodingDigestQuery,
     globalFirstLaneErasedEncodingHashQuery,
     globalFirstLaneOriginalEncodingDigestQuery, Concrete.encodingHash,
-    Concrete.tweakableHash, Concrete.oracleHash, Concrete.CacheView.encodingInput,
+    Concrete.oracleHash, Concrete.CacheView.encodingInput,
     RevealProbeOracleSimulation.liftProbComp,
     map_eq_bind_pure_comp, GlobalCausalHashState.setCache]
 
@@ -3226,7 +3232,7 @@ theorem globalFirstLaneOriginalEncodingDigestQuery_bind {α : Type _}
         randomness state >>= next =
       RevealProbeOracleSimulation.liftProbComp
           ((simulateQ randomOracle
-            (Concrete.encodingHash secretKey.parameter leafIndex message
+            (Concrete.encodingHash secretKey.parameter secretKey.root leafIndex message
               randomness)).run state.cache) >>= fun encoded =>
         next (encoded.1, state.setCache encoded.2) := by
   simp [globalFirstLaneOriginalEncodingDigestQuery]
@@ -3335,10 +3341,10 @@ theorem globalFirstLaneErase_signingQuery
     request state
 
 theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_lift_of_none
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState)
-    (hleafIndex : encodingInputLeafIndex? secretKey.parameter input = none) :
+    (hleafIndex : encodingInputLeafIndex? secretKey.parameter secretKey.root input = none) :
     globalFirstLaneAttackerHashQueryFromHighRun high secretKey input state =
       globalFirstLaneLiftRevealProbe
         ((globalCausalAttackerHashQueryFromHigh high secretKey input).run
@@ -3347,21 +3353,21 @@ theorem globalFirstLaneAttackerHashQueryFromHighRun_eq_lift_of_none
     state hleafIndex
 
 theorem globalFirstLaneErase_attackerHashQueryFromHigh
-    (high : GlobalChainValueIndex → Digest)
+    (high : GlobalChainValueIndex → HighPart)
     (secretKey : SecretKey) (input : HashInput)
     (state : GlobalCausalHashState) :
     GlobalFirstLaneErases (α := HashOutput × GlobalCausalHashState)
       (globalFirstLaneAttackerHashQueryFromHighRun high secretKey input state)
       ((globalCausalAttackerHashQueryFromHigh high secretKey input).run
         state) := by
-  cases hleafIndex : encodingInputLeafIndex? secretKey.parameter input with
+  cases hleafIndex : encodingInputLeafIndex? secretKey.parameter secretKey.root input with
   | none =>
       apply GlobalFirstLaneErases.of_eq_liftRevealProbe
       exact globalFirstLaneAttackerHashQueryFromHighRun_eq_lift_of_none high
         secretKey input state hleafIndex
   | some leafIndex =>
       obtain ⟨payload, hinput⟩ :=
-        exists_encodingInput_of_encodingInputLeafIndex?_eq_some secretKey.parameter
+        exists_encodingInput_of_encodingInputLeafIndex?_eq_some secretKey.parameter secretKey.root
           input leafIndex hleafIndex
       subst input
       exact globalFirstLaneErase_attackerHashQueryFromHigh_encoding high
@@ -4067,10 +4073,10 @@ theorem encodingObservation?_eq_of_globalSigningCachesAgree
     (input : (OracleWorld + SigningSpec).Domain)
     (initialLeft initialRight finalLeft finalRight : QueryCache HashSpec)
     (hinitial : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput secretKey.parameter)
+      (GlobalSigningComparableHashInput secretKey.parameter secretKey.root)
       initialLeft initialRight)
     (hfinal : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput secretKey.parameter)
+      (GlobalSigningComparableHashInput secretKey.parameter secretKey.root)
       finalLeft finalRight)
     (output : (OracleWorld + SigningSpec).Range input) :
     encodingObservation? secretKey input (initialLeft, []) output
@@ -4081,12 +4087,12 @@ theorem encodingObservation?_eq_of_globalSigningCachesAgree
   rcases input with (uniformOrHash | request)
   · rcases uniformOrHash with n | hashInput
     · rfl
-    · cases hleafIndex : encodingInputLeafIndex? secretKey.parameter hashInput with
+    · cases hleafIndex : encodingInputLeafIndex? secretKey.parameter secretKey.root hashInput with
       | none => simp [encodingObservation?, hleafIndex]
       | some leafIndex =>
           obtain ⟨payload, hpayload⟩ :=
             exists_encodingInput_of_encodingInputLeafIndex?_eq_some
-              secretKey.parameter hashInput leafIndex hleafIndex
+              secretKey.parameter secretKey.root hashInput leafIndex hleafIndex
           subst hashInput
           have hcache := hinitial _
             ⟨leafIndex, payload.1, payload.2, rfl⟩
@@ -4095,7 +4101,7 @@ theorem encodingObservation?_eq_of_globalSigningCachesAgree
     | none => rfl
     | some signature =>
         let hashInput := Concrete.CacheView.encodingInput
-          secretKey.parameter request.leafIndex
+          secretKey.parameter secretKey.root request.leafIndex
           (request.message, signature.randomness)
         have hinitialCache : initialLeft hashInput = initialRight hashInput :=
           hinitial hashInput ⟨request.leafIndex, request.message,
@@ -4110,10 +4116,10 @@ theorem encodingActionTraceUpdate_eq_of_globalSigningCachesAgree
     (input : (OracleWorld + SigningSpec).Domain)
     (initialLeft initialRight finalLeft finalRight : QueryCache HashSpec)
     (hinitial : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput secretKey.parameter)
+      (GlobalSigningComparableHashInput secretKey.parameter secretKey.root)
       initialLeft initialRight)
     (hfinal : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput secretKey.parameter)
+      (GlobalSigningComparableHashInput secretKey.parameter secretKey.root)
       finalLeft finalRight)
     (output : (OracleWorld + SigningSpec).Range input)
     (trace : EncodingActionTrace) :
@@ -4168,6 +4174,7 @@ theorem cappedBothTracedMappedAdversaryImpl_query_eq_sourceExactMap
 theorem encodingActionTraceUpdate_eq_of_parameter_eq
     (leftSecret rightSecret : SecretKey)
     (hparameter : leftSecret.parameter = rightSecret.parameter)
+    (hroot : leftSecret.root = rightSecret.root)
     (input : (OracleWorld + SigningSpec).Domain)
     (initialCache finalCache : QueryCache HashSpec)
     (output : (OracleWorld + SigningSpec).Range input)
@@ -4180,10 +4187,10 @@ theorem encodingActionTraceUpdate_eq_of_parameter_eq
   rcases input with (uniformOrHash | request)
   · rcases uniformOrHash with n | hashInput
     · rfl
-    · rw [hparameter]
+    · rw [hparameter, hroot]
   · cases output with
     | none => rfl
-    | some signature => rw [hparameter]
+    | some signature => rw [hparameter, hroot]
 
 theorem relTriple_programmed_globalHighMonitored_sourceExact_action
     (left : ProgrammedGlobalChainKeygenView)
@@ -4254,10 +4261,14 @@ theorem relTriple_programmed_globalHighMonitored_sourceExact_action
           leftResult.1 leftState.1.2
       have hparameter := programmedGlobal_secretKey_parameter_eq left right
         hrel hleftSupport hrightSupport
+      have hroot := programmedGlobal_secretKey_root_eq left right
+        hrel hleftSupport hrightSupport
       have hsecretUpdate := encodingActionTraceUpdate_eq_of_parameter_eq
         leftSecret right.1.1.secretKey
         (by simpa [leftSecret, Concrete.materializePrecomputation,
           Concrete.precomputedSecretKey] using hparameter.symm)
+        (by simpa [leftSecret, Concrete.materializePrecomputation,
+          Concrete.precomputedSecretKey] using hroot.symm)
         input rightState.1.causal.cache rightResult.2.1.causal.cache
         leftResult.1 leftState.1.2
       simpa [sourceExactQueryResult, hgood.1] using
@@ -4269,24 +4280,25 @@ theorem relTriple_programmed_globalHighMonitored_sourceExact_action
 theorem appendVerificationEncodingObservation_eq_of_globalSigningCachesAgree
     (leftSecret rightSecret : SecretKey)
     (hparameter : leftSecret.parameter = rightSecret.parameter)
+    (hroot : leftSecret.root = rightSecret.root)
     (forgery : Forgery)
     (initialLeft initialRight finalLeft finalRight : QueryCache HashSpec)
     (hinitial : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput leftSecret.parameter)
+      (GlobalSigningComparableHashInput leftSecret.parameter leftSecret.root)
       initialLeft initialRight)
     (hfinal : HashCachesAgreeOn
-      (GlobalSigningComparableHashInput leftSecret.parameter)
+      (GlobalSigningComparableHashInput leftSecret.parameter leftSecret.root)
       finalLeft finalRight)
     (trace : EncodingActionTrace) :
     appendVerificationEncodingObservation leftSecret forgery
         initialLeft finalLeft trace =
       appendVerificationEncodingObservation rightSecret forgery
         initialRight finalRight trace := by
-  let input := Concrete.CacheView.encodingInput leftSecret.parameter
+  let input := Concrete.CacheView.encodingInput leftSecret.parameter leftSecret.root
     forgery.leafIndex (forgery.message, forgery.signature.randomness)
-  let rightInput := Concrete.CacheView.encodingInput rightSecret.parameter
+  let rightInput := Concrete.CacheView.encodingInput rightSecret.parameter rightSecret.root
     forgery.leafIndex (forgery.message, forgery.signature.randomness)
-  have hinput : input = rightInput := by simp [input, rightInput, hparameter]
+  have hinput : input = rightInput := by simp [input, rightInput, hparameter, hroot]
   have hinitialCache : initialLeft input = initialRight input :=
     hinitial input ⟨forgery.leafIndex, forgery.message,
       forgery.signature.randomness, rfl⟩

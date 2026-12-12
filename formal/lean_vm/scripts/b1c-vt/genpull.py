@@ -5,10 +5,11 @@ import os, sys
 import sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from genforms import *
 from mk import write
+import vtconst as VC
 Dall=defs_window(0,WHI)
 out=[]
 pairs=[]  # per table: the pull and push selectors, the copies' positions
-for t in range(6):
+for t in range(NT):
     chP,_=chain(FV[str(t)][0],D); chQ,_=chain(D[FV[str(t)][1]][2][1],D)
     sp=[c[0] for c in chP]; sq=[c[0] for c in chQ]
     L=[f'theorem vtPullSels{t} {{rd : Reader}} {{σ : Val}} (h : VtP rd σ) :']
@@ -38,7 +39,7 @@ def wraps(head, toks, sep, tail='', width=118):
 def side(head, vs, tail):
     return wraps(head, [f'σ (.n {v})' for v in vs], ', ', tail)
 
-H=['/-- The pull blocks\' selectors are their push twins\' (`vtPullSels0 .. 5`). -/',
+H=[f'/-- The pull blocks\' selectors are their push twins\' (`vtPullSels0 .. {NT - 1}`). -/',
    'def VtPullSelsH (σ : Val) : Prop :=']
 H.append(' ∧\n'.join(side('  ([', sq, '] =') + '\n' + side('    [', sp, '])') for sq,sp,_ in pairs))
 out.append('\n'.join(H))
@@ -48,7 +49,7 @@ write('PullSels',"The pull side's table block selectors are the push side's, cop
 gs=[f'g{p}' for _,_,ps in pairs for p,_,_ in ps]
 P=['section', 'variable {rd : Reader} {w : ℕ → E} {args : List E}', '',
    '/-- **The pull side\'s selectors are the push side\'s**, honestly. -/',
-   'theorem vt_pull_good (hl : args.length = 21) : VtPullSelsH (vtσ rd w args) := by']
+   f'theorem vt_pull_good (hl : args.length = {len(VC.P)}) : VtPullSelsH (vtσ rd w args) := by']
 for _,_,ps in pairs:
     for p,a,b in ps:
         P.append(f'  have g{p} := (vt_goodL (rd := rd) (w := w) hl {p} [.atom (.copy (.n {a}) (.n {b}))]')

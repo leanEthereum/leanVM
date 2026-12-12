@@ -37,10 +37,10 @@ open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest refNConstraints)
 attribute [local instance] lexOrd
 
 /-- The tables' widths. -/
-def tableWidthsL : List ℕ := [13, 13, 7, 14, 14, 92]
+def tableWidthsL : List ℕ := [13, 13, 7, 14, 14, 128]
 
 /-- The tables' push counts. -/
-def pushCountsL : List ℕ := [5, 5, 3, 5, 5, 28]
+def pushCountsL : List ℕ := [5, 5, 3, 5, 5, 32]
 
 theorem tableWidthsL_eq : tables.map Table.width = tableWidthsL := by decide +kernel
 
@@ -66,7 +66,8 @@ theorem skTablePhase_eq (heights : List ℕ) : skTablePhase heights = skTablePha
 
 /-- The push side's depth. -/
 def pushDepthL (lm lb : ℕ) (heights : List ℕ) : ℕ :=
-  (stackOffsets ([0, lm, lb] ++ (heights.zip pushCountsL).flatMap fun x ↦ List.replicate x.2 x.1)).2
+  (stackOffsets ([0, lm, lb] ++
+    (heights.zip pushCountsL).flatMap fun x ↦ List.replicate x.2 x.1)).2
 
 theorem logRows_pushBlocks : ∀ (ts : List Table) (hs ns : List ℕ), hs.length ≤ ns.length →
     ((ts.zip (hs.zip ns)).flatMap fun x ↦ x.1.flushes.push.map fun c ↦

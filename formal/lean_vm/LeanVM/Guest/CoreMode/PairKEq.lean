@@ -24,7 +24,7 @@ open LeanVM.Guest.Check (getF)
 public section
 
 theorem stopLK_eq (a : Atom) : stopLK a = stopL a := by
-  cases a <;> first | rfl | exact (Bool.or_false _).symm
+  cases a <;> first | rfl | (simp only [stopL, isLoad, isKeccak, Bool.or_false]; rfl)
 
 theorem normStepK_eq {stopK stop : Atom → Bool} (hs : ∀ a, stopK a = stop a) (r : Zip → Option Zip) (z : Zip) :
     normStepK stopK r z = normStepG stop r z := by
@@ -79,16 +79,27 @@ theorem isReadK_eq (R : Trie (List (ℕ × ℕ × Wit))) (d p : V) (off : ℕ) :
     | none => rfl
     | some l => exact findReadB_eq p.idx off l
 
-theorem stopSK_eq (R : Trie (List (ℕ × ℕ × Wit))) (a : Atom) : stopSK R a = stopS R a := by
+theorem isFarK_any (d : V) : ∀ F : List ℕ, isFarK F d = F.any (Nat.beq d.idx)
+  | [] => rfl
+  | k :: F => by
+    show @Bool.rec (fun _ ↦ Bool) (isFarK F d) true (Nat.beq d.idx k) = _
+    rw [isFarK_any d F, List.any_cons]
+    cases Nat.beq d.idx k <;> rfl
+
+theorem isFarK_eq (F : List ℕ) (d p : V) (off : ℕ) : isFarK F d = isFarRead F (.load d p off) :=
+  isFarK_any d F
+
+theorem stopSK_eq (R : Trie (List (ℕ × ℕ × Wit))) (F : List ℕ) (a : Atom) : stopSK R F a = stopS R F a := by
   cases a with
   | load d p off =>
-    change @Bool.rec (fun _ ↦ Bool) true false (isReadK R d p off) = !isRead R (.load d p off)
-    rw [isReadK_eq]
-    cases isRead R (.load d p off) <;> rfl
-  | hint h => exact (Bool.or_false _).symm
+    change @Bool.rec (fun _ ↦ Bool) true (isFarK F d) (isReadK R d p off) = stopS R F (.load d p off)
+    rw [isReadK_eq, isFarK_eq F d p off]
+    simp only [stopS, flowAtom, isLoad, isKeccak, Bool.true_and, Bool.false_or, Bool.or_false]
+    cases isRead R (.load d p off) <;> cases isFarRead F (.load d p off) <;> rfl
+  | hint h => simp only [stopS, isLoad, isKeccak, isFarRead, Bool.false_and, Bool.or_false]; rfl
   | _ => rfl
 
-theorem nS_eqK (P : PairCtx) : normK (stopSK P.R) P.X.fuel = P.nS := normK_eq (stopSK_eq P.R) _
+theorem nS_eqK (P : PairCtx) : normK (stopSK P.R P.F) P.X.fuel = P.nS := normK_eq (stopSK_eq P.R P.F) _
 
 theorem locAtK_eq (X : AlignCtx) (i : ℕ) : locAtK X i = X.locAt i := by
   unfold locAtK AlignCtx.locAt
@@ -226,10 +237,11 @@ theorem scanStepK_eq (P : PairCtx) (o1 o2 o3 : ℕ) (r : Zip → Option (Zip × 
       | load d p off =>
         change scanLoadK P o1 o2 o3 r up k ss d p off = _
         unfold scanLoadK
-        rw [cellsAtK_eq, isReadK_eq, nL_eqK,
+        rw [cellsAtK_eq, isReadK_eq, isFarK_eq P.F d p off, nL_eqK,
           show zNext up k ss = (⟨up, k, .atom (.load d p off) :: ss⟩ : Zip).next ss from rfl]
-        simp only [scanStep]
+        simp only [scanStep, stopS, flowAtom, isLoad, isKeccak, Bool.true_and, Bool.false_or, Bool.or_false]
         cases cellsAt P.X o1 o2 o3 d p off <;> cases isRead P.R (.load d p off) <;>
+          cases isFarRead P.F (.load d p off) <;>
           cases P.nL ((⟨up, k, .atom (.load d p off) :: ss⟩ : Zip).next ss) <;> rfl
       | _ => rfl
     | _ => rfl
@@ -305,7 +317,7 @@ theorem visitK_eq (P : PairCtx) (ins : OffsetInstruction) (i i' : ℕ) (h1 : Lis
     cases ins with
     | jump oc od of =>
       change @Bool.rec (fun _ ↦ Option (St × Option (ℕ × Zip))) none (@Option.rec _ (fun _ ↦ Option (St × Option (ℕ × Zip)))
-        none (visitJump3 P i i' oc od of hs' rest tabs c z) (normK (stopSK P.R) P.X.fuel z)) (kindNoneK P i) = _
+        none (visitJump3 P i i' oc od of hs' rest tabs c z) (normK (stopSK P.R P.F) P.X.fuel z)) (kindNoneK P i) = _
       rw [kindNoneK_eq, nS_eqK]
       cases P.kindOk i none <;> cases P.nS z
       all_goals first | rfl | (simp only [visitJump3, jumpStepK_eq]; rfl)
@@ -328,6 +340,18 @@ theorem visitK_eq (P : PairCtx) (ins : OffsetInstruction) (i i' : ℕ) (h1 : Lis
         rw [kindNoneK_eq]
         simp only [plainStep]
         cases P.kindOk i none <;> rfl
+    | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+      change visitKeccak P i i' out f hs' rest tabs c z = _
+      unfold visitKeccak
+      rw [kindNoneK_eq, show locAtK P.X = P.X.locAt from funext (locAtK_eq P.X), nL_eqK, nS_eqK]
+      simp only [plainStep]
+      cases P.kindOk i none
+      · rfl
+      · cases P.nS z with
+        | none => rfl
+        | some z1 =>
+          dsimp only [Option.bind_some]
+          cases keccakStep P.X.locAt P.nL out f z1 <;> rfl
     | _ =>
       change visitOther P i i' hs' rest tabs c z = _
       unfold visitOther

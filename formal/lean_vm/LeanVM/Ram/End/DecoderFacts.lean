@@ -33,21 +33,23 @@ theorem decoderProgram_spec {input : PublicInput} {t : Execution guestProgram}
   rw [← decoderFlatD_encode hv]
   exact decoderProgram_runs _
 
-/-- **The decoder's price within the components'**: the input's, the core's, the output's. -/
-theorem decoder_price_le (input : PublicInput) (t : Execution guestProgram)
-    (hv : ValidExecution guestProgram input t) :
+/-- **The decoder's price within the components'**: the input's, the core's, the output's, the
+decoder's obligations holding. -/
+theorem decoder_price_le (hD : DecoderObligations) (input : PublicInput)
+    (t : Execution guestProgram) (hv : ValidExecution guestProgram input t) :
     decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray ≤
       Dec.parse * (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).length +
         Dec.core t.stepCount t.logMemorySize +
         Dec.flat * (CostMachine.encode (decode t.memory)).length := by
-  have h := Price.Dec.decoderPrice_le hv
+  have h := Price.Dec.decoderPrice_le hD hv
   unfold Price.Dec.decConst Price.Dec.readersConst Price.Dec.readersWord Price.Dec.dlB at h
   unfold Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord Dec.coreConst
   generalize 2 ^ t.logMemorySize = M at *
   omega
 
-/-- **The decoder's facts.** -/
-noncomputable def decoderFacts : DecoderFacts decoderProgram fun t ↦ decode t.memory where
+/-- **The decoder's facts**, its obligations holding. -/
+noncomputable def decoderFacts (hD : DecoderObligations) :
+    DecoderFacts decoderProgram fun t ↦ decode t.memory where
   supported := decoderProgram_supported
   size_le := by
     rw [decoderProgram_size]
@@ -57,7 +59,7 @@ noncomputable def decoderFacts : DecoderFacts decoderProgram fun t ↦ decode t.
     decide
   price t := decoderPrice (CostMachine.encodeGuestWitnessDecoderInput guestProgram t).toArray
   spec _ _ hv := ⟨_, decoderProgram_spec hv⟩
-  price_le := decoder_price_le
+  price_le := decoder_price_le hD
 
 end
 
@@ -70,9 +72,9 @@ statement's machine. -/
 @[expose] public def guestWitnessDecoderProgram : Program :=
   Ram.compile Ram.End.decoderProgram
 
-/-- **Knowledge soundness of the guest decoder's program.** -/
-public theorem guestWitnessDecoderProgram_sound :
+/-- **Knowledge soundness of the guest decoder's program**, its obligations holding. -/
+public theorem guestWitnessDecoderProgram_sound (hD : Guest.End.DecoderObligations) :
     Node.GuestKnowledgeSoundness guestWitnessDecoderProgram :=
-  Ram.End.guestKnowledge_of_decode Ram.End.decoderFacts
+  Ram.End.guestKnowledge_of_decode hD (Ram.End.decoderFacts hD)
 
 end LeanVM.CostMachine

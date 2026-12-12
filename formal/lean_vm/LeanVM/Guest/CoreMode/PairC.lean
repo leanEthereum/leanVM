@@ -33,19 +33,44 @@ public section
 variable {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ : Val} {ws0 : List E}
 
 theorem writtenC_append {a b : List Ev} {x : K} (h : WrittenC sigOf H rd σ ws0 (a ++ b) x) :
-    WrittenC sigOf H rd σ ws0 a x ∨ ∃ e ∈ b, EvW sigOf rd σ e x := by
+    WrittenC sigOf H rd σ ws0 a x ∨ ∃ e ∈ b, EvW sigOf H.far rd σ e x := by
   rcases h with h | ⟨e, he, hw⟩
   · exact Or.inl (Or.inl h)
   · rcases List.mem_append.mp he with he | he
     · exact Or.inl (Or.inr ⟨e, he, hw⟩)
     · exact Or.inr ⟨e, he, hw⟩
 
+/-- A read a read can pass (`stopS` false) reads no frame run cell (`HCert.far`). -/
+theorem not_faR_of_stopS {a : Atom} (h : stopS H.readT H.farK a = false) {x : K} : ¬ FaR σ H.far a x := by
+  cases a with
+  | load d p off =>
+    rintro ⟨kp, k, hq, -⟩
+    have hF : isFarRead H.farK (.load d p off) = true := by
+      simp only [isFarRead, List.any_eq_true, HCert.farK, List.mem_map, Nat.beq_eq]
+      exact ⟨d.idx, ⟨(d.idx, kp, k), hq, rfl⟩, rfl⟩
+    simp [stopS, hF] at h
+  | _ => exact id
+
+/-- A flow atom names no frame run cell. -/
+theorem not_faR_of_flow {far : List (ℕ × ℕ × ℕ)} {a : Atom} (h : flowAtom a = true) {x : K} : ¬ FaR σ far a x := by
+  intro hF
+  cases a <;> simp_all [flowAtom, FaR]
+
+/-- What a flow atom has written is its write. -/
+theorem writes_of_flow {far : List (ℕ × ℕ × ℕ)} {a : Atom} (h : flowAtom a = true) {x : K} (hw : AtW far σ a x) :
+    Writes σ a x :=
+  hw.resolve_right (not_faR_of_flow h)
+
+/-- An atom that is no heap event (`stopL`) has written nothing. -/
+theorem no_atW_of_stopL {far : List (ℕ × ℕ × ℕ)} {a : Atom} (h : stopL a = false) {x : K} : ¬ AtW far σ a x :=
+  fun hw ↦ hw.elim (no_writes_of_stopL h) fun hF ↦ by cases a <;> simp_all [stopL, isLoad, FaR]
+
 /-- **Atoms that are no stores add nothing to `WrittenC`** on a path whose needs are written before
 them, but those among `fs`. -/
 theorem written_extendC {fs : List Atom} : ∀ {as : List Atom} {pre rest : List Ev},
-    ReadsAt sigOf H rd σ ws0 pre (as.map Ev.atom ++ rest) → (∀ a ∈ as, a ∉ fs → stopS H.readT a = false) →
+    ReadsAt sigOf H rd σ ws0 pre (as.map Ev.atom ++ rest) → (∀ a ∈ as, a ∉ fs → stopS H.readT H.farK a = false) →
       ∀ {x : K}, WrittenC sigOf H rd σ ws0 (pre ++ as.map Ev.atom) x → WrittenC sigOf H rd σ ws0 pre x ∨
-        ∃ a ∈ fs, Writes σ a x
+        ∃ a ∈ fs, AtW H.far σ a x
   | [], pre, _, _, _, x, hx => Or.inl (by simpa using hx)
   | a :: as, pre, rest, hrw, hq, x, hx => by
     have hrw' : ReadsAt sigOf H rd σ ws0 (pre ++ [Ev.atom a]) (as.map Ev.atom ++ rest) :=
@@ -59,13 +84,15 @@ theorem written_extendC {fs : List Atom} : ∀ {as : List Atom} {pre rest : List
         subst he
         by_cases hf : a ∈ fs
         · exact Or.inr ⟨a, hf, hw⟩
-        · exact Or.inl (ReadsAt.head (es := as.map Ev.atom ++ rest) hrw
-            x (reads_of_writes (hq a List.mem_cons_self hf) hw))
+        · have hst := hq a List.mem_cons_self hf
+          have hw' : Writes σ a x := hw.resolve_right (not_faR_of_stopS hst)
+          exact Or.inl ((ReadsAt.head (es := as.map Ev.atom ++ rest) hrw
+            x (reads_of_writes hst hw')).resolve_right (not_faR_of_stopS hst))
     · exact Or.inr h
 
 /-- The atoms `as ++ bs` before a position stop no read but `as`' flow atoms. -/
-theorem stop_of_flow {as bs : List Atom} (hq : ∀ a ∈ as, flowAtom a = false → stopS H.readT a = false)
-    (hbs : ∀ a ∈ bs, stopS H.readT a = false) : ∀ a ∈ as ++ bs, a ∉ as.filter flowAtom → stopS H.readT a = false := by
+theorem stop_of_flow {as bs : List Atom} (hq : ∀ a ∈ as, flowAtom a = false → stopS H.readT H.farK a = false)
+    (hbs : ∀ a ∈ bs, stopS H.readT H.farK a = false) : ∀ a ∈ as ++ bs, a ∉ as.filter flowAtom → stopS H.readT H.farK a = false := by
   intro a ha hn
   rcases List.mem_append.mp ha with ha | ha
   · cases hfa : flowAtom a
@@ -76,21 +103,21 @@ theorem stop_of_flow {as bs : List Atom} (hq : ∀ a ∈ as, flowAtom a = false 
 /-- **The atoms `as ++ bs` add to `WrittenC` only what `as`' flow atoms write** (`written_extendC`). -/
 theorem written_flowC {as bs : List Atom} {pre rest : List Ev}
     (hrw : ReadsAt sigOf H rd σ ws0 pre ((as ++ bs).map Ev.atom ++ rest))
-    (hq : ∀ a ∈ as, flowAtom a = false → stopS H.readT a = false) (hbs : ∀ a ∈ bs, stopS H.readT a = false)
+    (hq : ∀ a ∈ as, flowAtom a = false → stopS H.readT H.farK a = false) (hbs : ∀ a ∈ bs, stopS H.readT H.farK a = false)
     {x : K} (hx : WrittenC sigOf H rd σ ws0 (pre ++ (as ++ bs).map Ev.atom) x) :
     WrittenC sigOf H rd σ ws0 pre x ∨ ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ (as ++ bs).map Ev.atom ∧ Writes σ a x := by
   rcases written_extendC (fs := as.filter flowAtom) hrw (stop_of_flow hq hbs) hx with h | ⟨a, ha, hwa⟩
   · exact Or.inl h
   · rw [List.mem_filter] at ha
-    exact Or.inr ⟨a, ha.1, ha.2, by simp [ha.1], hwa⟩
+    exact Or.inr ⟨a, ha.1, ha.2, by simp [ha.1], writes_of_flow ha.2 hwa⟩
 
 /-- **Atoms on the path add to `WrittenC` only what those among `fs` write.** -/
 theorem atoms_writtenC {fs as : List Atom} {ss : List Stmt} {pre es : List Ev} {vs : List V}
     (hp : walk σ (as.map Stmt.atom ++ ss) = .ret es vs) (hrw : ReadsAt sigOf H rd σ ws0 pre es)
-    (hq : ∀ a ∈ as, a ∉ fs → stopS H.readT a = false) :
+    (hq : ∀ a ∈ as, a ∉ fs → stopS H.readT H.farK a = false) :
     ∃ es', walk σ ss = .ret es' vs ∧ es = as.map Ev.atom ++ es' ∧
       ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ as.map Ev.atom) x → WrittenC sigOf H rd σ ws0 pre x ∨
-        ∃ a ∈ fs, Writes σ a x := by
+        ∃ a ∈ fs, AtW H.far σ a x := by
   obtain ⟨es', hes', rfl⟩ := walk_atoms_ret hp
   exact ⟨es', hes', rfl, fun x hx ↦ written_extendC (rest := es') (by simpa [List.append_assoc] using hrw) hq hx⟩
 
@@ -106,12 +133,13 @@ theorem pair_readC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
       List.Forall₂ (Pairs X) (as.filter flowAtom) (((d.2.2.lookup (X.entry + i)).getD []).filter isaFlowHint) ∧
       cellsAt X o1 o2 o3 dv pv off = true ∧ (H.readWit dv pv off).isSome ∧ Ev.atom (.load dv pv off) ∈ es ∧
       (WrittenC sigOf H rd σ ws0 pre (cellAt σ pv off) ∨
-        ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ es ∧ Writes σ a (cellAt σ pv off)) := by
+        (∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ es ∧ Writes σ a (cellAt σ pv off)) ∨
+        FaR σ H.far (.load dv pv off) (cellAt σ pv off)) := by
   obtain ⟨ins, as, p, hins', hpos, hq, hpairs, hcase⟩ := hok.step hat
   rw [hins] at hins'
   cases hins'
-  rcases hcase with ⟨-, ⟨o1', o2', o3', bs, dv, pv, off, cs, pos', heq, hz, hb, -, hcell, -, hO', -⟩ | ⟨-, -, hO'⟩⟩ |
-    ⟨oc, od, of, heq, -⟩
+  rcases hcase with ⟨-, ⟨o1', o2', o3', bs, dv, pv, off, cs, pos', heq, hz, hb, -, hcell, -, hO', -⟩ | ⟨-, -, hO', -⟩ |
+      hk⟩ | ⟨oc, od, of, heq, -⟩
   · simp only [OffsetInstruction.deref.injEq] at heq
     obtain ⟨rfl, rfl, rfl, -⟩ := heq
     have hrd : (H.readWit dv pv off).isSome = true := by rw [← hO', hO]
@@ -121,14 +149,16 @@ theorem pair_readC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     obtain ⟨es2, -, rfl⟩ := pre_eq_ret hes1
     refine ⟨as, dv, pv, off, hpairs, hcell, hrd, by simp, ?_⟩
     have hR : Reads H σ (.load dv pv off) (cellAt σ pv off) := ⟨hrd, rfl⟩
-    have hw := hrw ((as ++ bs).map Ev.atom) (.atom (.load dv pv off)) es2 (by simp) (evM_atoms _) _ hR
-    exact (written_flowC (rest := Ev.atom (.load dv pv off) :: es2) (by simpa [List.append_assoc] using hrw) hq hb
-      hw).imp_right fun ⟨a, ha, hf, hm, hwa⟩ ↦ ⟨a, ha, hf, List.mem_append_left _ hm, hwa⟩
+    rcases hrw ((as ++ bs).map Ev.atom) (.atom (.load dv pv off)) es2 (by simp) (evM_atoms _) _ hR with hw | hw
+    · exact (written_flowC (rest := Ev.atom (.load dv pv off) :: es2) (by simpa [List.append_assoc] using hrw) hq hb
+        hw).imp_right fun ⟨a, ha, hf, hm, hwa⟩ ↦ .inl ⟨a, ha, hf, List.mem_append_left _ hm, hwa⟩
+    · exact .inr (.inr hw)
   · rcases hO' with hO' | ⟨o1', o2', o3', heq, hj⟩
     · simp [hO] at hO'
     · simp only [OffsetInstruction.deref.injEq] at heq
       obtain ⟨rfl, rfl, rfl, -⟩ := heq
       simp [hjt] at hj
+  · simp at hk
   · cases heq
 
 /-- **Past an instruction other than a jump**, over `WrittenC`. -/
@@ -144,32 +174,34 @@ theorem pair_fallC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
         ∃ evs es', es = evs ++ es' ∧ walk σ pos' = .ret es' vs ∧ (∀ e ∈ evs, Quiet e) ∧
           ∀ x, WrittenC sigOf H rd σ ws0 (pre ++ evs) x →
           WrittenC sigOf H rd σ ws0 pre x ∨ (∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x) ∨
-          ∃ (o1 o2 o3 : ℕ) (dv pv : V) (off : ℕ), code[i]? = some (.deref o1 o2 o3 .cell) ∧ hasP S i = true ∧
-            cellsAt X o1 o2 o3 dv pv off = true ∧ Ev.atom (.load dv pv off) ∈ evs ∧ x = cellAt σ pv off := by
+          ∃ (o1 o2 o3 : ℕ) (dv pv : V) (off : ℕ), code[i]? = some (.deref o1 o2 o3 .cell) ∧
+            (hasP S i = true ∧ x = cellAt σ pv off ∨ FaR σ H.far (.load dv pv off) x) ∧
+            cellsAt X o1 o2 o3 dv pv off = true ∧ Ev.atom (.load dv pv off) ∈ evs := by
   obtain ⟨ins, as, p, hins, hpos, hq, hpairs, hcase⟩ := hok.step hat
   rcases hcase with ⟨-, hc⟩ | ⟨oc, od, of, rfl, -⟩
   swap
   · exact absurd hins (hnj oc od of)
-  have hfs : ∀ a ∈ as, a ∉ as.filter flowAtom → stopS H.readT a = false := fun a ha hn ↦ by
+  have hfs : ∀ a ∈ as, a ∉ as.filter flowAtom → stopS H.readT H.farK a = false := fun a ha hn ↦ by
     cases hfa : flowAtom a
     · exact hq a ha hfa
     · exact absurd (List.mem_filter.mpr ⟨ha, hfa⟩) hn
   have hflow : ∀ {σ : Val} {x : K} {evs : List Ev}, (∀ a ∈ as, Ev.atom a ∈ evs) →
-      (∃ a ∈ as.filter flowAtom, Writes σ a x) → ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x :=
+      (∃ a ∈ as.filter flowAtom, AtW H.far σ a x) → ∃ a ∈ as, flowAtom a = true ∧ Ev.atom a ∈ evs ∧ Writes σ a x :=
     fun hin ⟨a, ha, hw⟩ ↦ by
-      rw [List.mem_filter] at ha; exact ⟨a, ha.1, ha.2, hin a ha.1, hw⟩
-  rcases hc with ⟨o1, o2, o3, bs, dv, pv, off, cs, pos', rfl, hz, hb, hcs, hcell, hat', -, hS⟩ | ⟨hat', -, -⟩
+      rw [List.mem_filter] at ha; exact ⟨a, ha.1, ha.2, hin a ha.1, writes_of_flow ha.2 hw⟩
+  rcases hc with ⟨o1, o2, o3, bs, dv, pv, off, cs, pos', rfl, hz, hb, hcs, hcell, hat', -, hS⟩ | ⟨hat', -, -⟩ |
+    ⟨-, -, -, -, -, -, -, -, -, -, f, bs, ins', outs, cs, pos', -, hz, hb, hcs, -, -, hat', -, -⟩
   · refine ⟨pos', hat', as, hpairs, fun {σ pre es vs} hp hrw ↦ ?_⟩
     have hp' : walk σ ((as ++ bs ++ .load dv pv off :: cs).map Stmt.atom ++ pos') = .ret es vs := by
       rw [← hp, hpos, hz]; simp [List.append_assoc]
-    by_cases hr : (H.readWit dv pv off).isSome
-    · obtain ⟨es', hes', rfl, hW⟩ := atoms_writtenC (fs := as.filter flowAtom) hp' hrw (fun a ha hn ↦ by
+    by_cases hst : stopS H.readT H.farK (.load dv pv off) = false
+    · -- a read a read can pass: its cell written before it
+      obtain ⟨es', hes', rfl, hW⟩ := atoms_writtenC (fs := as.filter flowAtom) hp' hrw (fun a ha hn ↦ by
         simp only [List.mem_append, List.mem_cons] at ha
         rcases ha with (ha | ha) | rfl | ha
         · exact hfs a ha hn
         · exact hb a ha
-        · simp only [HCert.readWit] at hr
-          simp [stopS, flowAtom, isLoad, isRead, hr]
+        · exact hst
         · exact stopS_of_stopL (hcs a ha))
       refine ⟨(as ++ bs ++ .load dv pv off :: cs).map Ev.atom, es', rfl, hes', quiet_atoms _, fun x hx ↦ ?_⟩
       rcases hW x hx with h | h
@@ -190,7 +222,23 @@ theorem pair_fallC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
         · exact Or.inr (Or.inl (hflow (fun a ha ↦ by simp [ha]) ⟨a, ha, hwa⟩))
         · rw [List.mem_singleton] at ha
           subst ha
-          exact Or.inr (Or.inr ⟨o1, o2, o3, dv, pv, off, hins, by simpa [hr] using hS, hcell, by simp, hwa⟩)
+          rcases hwa with hwa | hF
+          swap
+          · -- a frame run cell at the `load` (`FaR`)
+            exact Or.inr (Or.inr ⟨o1, o2, o3, dv, pv, off, hins, .inr hF, hcell, by simp⟩)
+          by_cases hr : (H.readWit dv pv off).isSome
+          · -- a read at frame run cells: its cell written before it, or one of them
+            have hR : Reads H σ (.load dv pv off) x := ⟨hr, hwa⟩
+            have hrw' : ReadsAt sigOf H rd σ ws0 pre ((as ++ bs).map Ev.atom ++ Ev.atom (.load dv pv off) ::
+                (cs.map Ev.atom ++ es')) := by simpa [List.append_assoc] using hrw
+            rcases hrw' ((as ++ bs).map Ev.atom) (.atom (.load dv pv off)) (cs.map Ev.atom ++ es') rfl (evM_atoms _) x hR
+              with hw | hw
+            · rcases written_flowC (rest := Ev.atom (.load dv pv off) :: (cs.map Ev.atom ++ es'))
+                (by simpa [List.append_assoc] using hrw') hq hb hw with h | ⟨a, ha, hf, hm, hwa'⟩
+              · exact Or.inl h
+              · exact Or.inr (Or.inl ⟨a, ha, hf, by simp [ha], hwa'⟩)
+            · exact Or.inr (Or.inr ⟨o1, o2, o3, dv, pv, off, hins, .inr hw, hcell, by simp⟩)
+          · exact Or.inr (Or.inr ⟨o1, o2, o3, dv, pv, off, hins, .inl ⟨by simpa [hr] using hS, hwa⟩, hcell, by simp⟩)
   · refine ⟨p, hat', as, hpairs, fun {σ pre es vs} hp hrw ↦ ?_⟩
     rw [hpos] at hp
     obtain ⟨es', hes', rfl, hW⟩ := atoms_writtenC (fs := as.filter flowAtom) hp hrw hfs
@@ -198,6 +246,26 @@ theorem pair_fallC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
     rcases hW x hx with h | h
     · exact Or.inl h
     · exact Or.inr (Or.inl (hflow (fun a ha ↦ by simp [ha]) h))
+  · -- a `KECCAK`: its atom writes no heap cell
+    refine ⟨pos', hat', as, hpairs, fun {σ pre es vs} hp hrw ↦ ?_⟩
+    have hp' : walk σ ((as ++ bs ++ Atom.keccak ins' outs f :: cs).map Stmt.atom ++ pos') = .ret es vs := by
+      rw [← hp, hpos, hz]; simp [List.append_assoc]
+    obtain ⟨es', hes', rfl, hW⟩ := atoms_writtenC (fs := as.filter flowAtom ++ [Atom.keccak ins' outs f]) hp' hrw
+      (fun a ha hn ↦ by
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, not_or] at ha hn
+        rcases ha with (ha | ha) | ha | ha
+        · exact hfs a ha hn.1
+        · exact hb a ha
+        · exact absurd ha hn.2
+        · exact stopS_of_stopL (hcs a ha))
+    refine ⟨(as ++ bs ++ Atom.keccak ins' outs f :: cs).map Ev.atom, es', rfl, hes', quiet_atoms _, fun x hx ↦ ?_⟩
+    rcases hW x hx with h | ⟨a, ha, hwa⟩
+    · exact Or.inl h
+    · rcases List.mem_append.mp ha with ha | ha
+      · exact Or.inr (Or.inl (hflow (fun a ha ↦ by simp [ha]) ⟨a, ha, hwa⟩))
+      · rw [List.mem_singleton] at ha
+        subst ha
+        exact absurd hwa (by simp [AtW, Writes, FaR])
 
 /-! ## Bodies of atoms, calls and one return -/
 
@@ -240,7 +308,7 @@ theorem pair_retC {X : AlignCtx} {O S : Exec.Trie Unit} {body : List Stmt}
   rcases hW x (by simpa using hx) with h | ⟨a, ha, hwa⟩
   · exact Or.inl h
   · rw [List.mem_filter] at ha
-    exact Or.inr ⟨a, ha.1, ha.2, by simp [ha.1], hwa⟩
+    exact Or.inr ⟨a, ha.1, ha.2, by simp [ha.1], writes_of_flow ha.2 hwa⟩
 
 end
 

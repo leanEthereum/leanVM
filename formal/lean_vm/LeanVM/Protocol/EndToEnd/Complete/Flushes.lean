@@ -15,7 +15,8 @@ import CompPoly.Multivariate.Eval
 # The verifier tables are the instance's
 
 Fidelity of the six instruction tables of `crates/verifier/src/layout.rs` (`Flushes`, `flushes_arith`, `flushes_set`, `flushes_deref`, `flushes_jump`,
-`jump_constraints`, `keccak_cell_lanes`, `layout_limb`, `flushes_keccak`, `tables`), transcribed as
+`jump_constraints`, `keccak_cell_lanes`, `layout_limb`, `flushes_keccak`,
+`tables`), transcribed as
 `LeanVM.Protocol.Verifier.tables`, against the leanISA instance's opcode tables (`LeanIsa.flushes`,
 `LeanIsa.counts`, `LeanIsa.constraints` at `opIdx t`), which are Clean's components through
 `Component.toM3`.
@@ -26,7 +27,7 @@ Fidelity of the six instruction tables of `crates/verifier/src/layout.rs` (`Flus
 * `refCountColumns` (`FlushesCount.lean`): the verifier's count columns (`cnt*`) are the instance's
   count columns.
 * `refConstraints_eval`: the verifier's constraints of a row are the instance's constraint
-  polynomials on the row, in order; `refNConstraints`: only `JUMP` has any, two.
+  polynomials on the row, in order; `refNConstraints`: `JUMP` has two, the others none.
 * `refForm_terms`: every verifier flush has at most sixteen coordinates, each a form of terms of at
   most two column indices below the table's width.
 

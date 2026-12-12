@@ -243,7 +243,7 @@ noncomputable def resFamX (ix : AtomIx) (fn : Fn) (xc : List ℕ) : CRes → Boo
           | some N => decide (N + c.off ≤ n)
           | none => false)
     | _ => false) || (decide (n < capE) && (topProdI ix c.bases).any (· + c.off < n))
-  | .under cs r => resFamX ix fn xc r || negFam fn cs r
+  | .under cs r => resFamX ix fn xc r || negFam fn cs r || pathRc fn cs r
   | r => resFam fn xc r
 
 theorem resFamX_of (fn : Fn) (xc : List ℕ) :

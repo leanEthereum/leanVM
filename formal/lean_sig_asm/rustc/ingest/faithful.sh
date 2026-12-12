@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kraken's printers (`print-rustc-code-arm` and `print-rustc-code-x64`, which add only section and alignment
 # directives) print each program elaborated from committed assembly, for NativeRustcArm and NativeRustcX64:
-# `common`, the five shared functions' `Common.code`; `sphincs`, the `Sphincs.code`; `wrapper_bool` and
+# `common`, the six shared functions' `Common.code`; `sphincs`, the `Sphincs.code`; `wrapper_bool` and
 # `wrapper_checked`, the `Wrapper.Bool.code` and `Wrapper.Checked.code`. This script assembles each printed
 # program, and assembles rustc's assembly (rustc/asm/signatures-{aarch64,x86_64}.s and
 # rustc/asm/wrapper-{aarch64,x86_64}.s, which rustc/build.sh builds when missing) the same way.
@@ -38,8 +38,8 @@ for spec in "sphincs:sphincs_verify:signatures:" "wrapper_bool:sphincs_verify_bo
     entries=(--entry "$entry")
     if [ "$mode" = common ]; then
       mapfile -t names < <("$printer" common-entries)
-      if [ "${#names[@]}" -ne 5 ]; then
-        echo "error: print-rustc-code-$arch common-entries: ${#names[@]} entries, not 5" >&2
+      if [ "${#names[@]}" -ne 6 ]; then
+        echo "error: print-rustc-code-$arch common-entries: ${#names[@]} entries, not 6" >&2
         exit 1
       fi
       entries=()

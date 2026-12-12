@@ -16,7 +16,7 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Protocol.EndToEnd.Complete.Public
 public import LeanVM.Protocol.EndToEnd.Complete.Facts
-public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
+public import LeanVM.Protocol.EndToEnd.Complete.KeccakVirt
 import LeanVM.Protocol.Whir.Complete.OpeningProof
 public import LeanVM.Protocol.Whir.Complete.Opening
 public import LeanVM.Protocol.EndToEnd.Front.LayoutSizes
@@ -54,7 +54,7 @@ open LeanVM.Guest.Value (eOfNat_limb_one kToNat_eOfNat)
 /-! ## The announced scalars -/
 
 /-- **The honest announcement passes `readAnnouncedSizes`.** For sizes admissible for the program
-and a valid rate, the honest prover's eight scalars pass every check, and `readAnnouncedSizes`
+and a valid rate, the honest prover's scalars pass every check, and `readAnnouncedSizes`
 returns the verifier's layout at the sizes, and the rate. -/
 theorem follows_readSizes (prog : LeanIsaProgram) {s : Sizes} (hs : s.Admissible prog) {ρ : ℕ}
     (hρ : validRate ρ) (cs : Commits) :
@@ -185,9 +185,9 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 | `commitStack` | the stack's word, zero past the blocks | the commitments are `[stackCommit μ ρ q]` |
 | `readOod` | `hOod` | the out-of-domain claim holds and is multilinear |
 | `verifyBusBalance` | `Phases.bus` | `BusGood`; its claims are on the framework's columns |
-| `tablePhase` | `Phases.table` | the claims are true, the output lanes' the honest ones |
+| `tablePhase` | `Phases.table` | the claims are true, the virtual columns' the honest ones |
 | `publicInputPhase` | `hPub` | the claims are true, on the memory columns |
-| `keccakPhase` | `Phases.keccak` | true claims on no output lane, the true slices of `q_keccak` |
+| `keccakPhase` | `Phases.keccak` | true claims on no virtual column, the true slices of `q_keccak` |
 | `ringSwitch` | `Phases.ring` | the ring-switching claim holds and is multilinear |
 | `verifyStackedOpening` | `Whir.Complete.honestOpening` | accepts (`openingComplete`) |
 | `computedBytecodeValue` | nothing | holds (`BusGood.bytecodeValue`) |
@@ -199,8 +199,8 @@ proved steps (`follows_readSizes`, `follows_commitStack_leanIsa`, `follows_readO
 `Whir.Complete.openingComplete` (`Whir.Complete.OpeningProof`); the opening receives
 at most `maxStackedClaims` claims (counted in `follows_verifyExecution`). The bus's and the public
 input's claims are on the framework's columns whatever the run (`retOK_busColumns`,
-`retOK_publicColumns`, through `follows_retOK`), so the claims on the output lanes the Keccak phase
-checks are the table's. Between the commitment and
+`retOK_publicColumns`, through `follows_retOK`), so the claims on the virtual columns the Keccak
+phase checks are the table's. Between the commitment and
 the opening no phase commits, so the opening runs from the commitments `[stackCommit μ ρ q]` it
 needs.
 -/
@@ -233,20 +233,20 @@ structure Phases.Honest (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsa
   /-- The bus phase ends in a true result. -/
   bus : ∀ cs, Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ BusGood prog s q b) P.bus
     (verifyBusBalance (verifierLayout prog s)) cs
-  /-- The table sumcheck, from a true bus result, ends in true claims, its claims on the output
-  lanes the honest ones. -/
+  /-- The table sumcheck, from a true bus result, ends in true claims, its claims on the virtual
+  columns the honest ones. -/
   table : ∀ bus, BusGood prog s q bus → ∀ cs,
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
-        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 153 ∧ ∃ z : Vector E (s.τ 5),
-          tc.filter (fun c ↦ c.column ∈ keccakOutputColumns) = honestLanes prog s q z)
+        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 189 ∧ ∃ z : Vector E (s.τ 5),
+          tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z)
       (P.table bus) (tablePhaseClaims (verifierLayout prog s) bus) cs
-  /-- The Keccak phase, from true claims whose output lanes are the honest ones, ends in true
-  claims on no output lane and the true slices of `q_keccak`. -/
+  /-- The Keccak phase, from true claims whose virtual claims are the honest ones, ends in true
+  claims on no virtual column and the true slices of `q_keccak`. -/
   keccak : ∀ claims, TrueClaims prog s q claims → ∀ z : Vector E (s.τ 5),
-    lanesOf claims = honestLanes prog s q z → ∀ cs,
+    virtOf claims = honestVirt prog s q z → ∀ cs,
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧
-        (∀ c ∈ b.1, TrueClaim prog s q c ∧ c.column ∉ keccakOutputColumns) ∧
-        KeccakGkr.slicesTrue (s.τ 5) (qkH prog s q) b.2.1 b.2.2 ∧ b.1.length ≤ claims.length + 1)
+        (∀ c ∈ b.1, TrueClaim prog s q c ∧ c.column ∉ keccakVirtualColumns) ∧
+        KeccakGkr.slicesTrue (s.τ 5) (qkH prog s q) b.2.1 b.2.2 ∧ b.1.length ≤ claims.length)
       (P.keccak claims) (keccakPhaseClaims (verifierLayout prog s) claims) cs
   /-- Ring switching, from the true slices, ends in a true multilinear claim. -/
   ring : ∀ r : List E × List E, KeccakGkr.slicesTrue (s.τ 5) (qkH prog s q) r.1 r.2 → ∀ cs,
@@ -309,7 +309,8 @@ theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
   obtain ⟨⟨rfl, rfl, hpub, hpl⟩, hpcol⟩ := hc
   refine Follows.bind (fun cs₆ kr kr' hc ↦ ?_) _ _ _
     (hP.keccak _ (trueClaims_append htab hpub) z
-      (lanesOf_honest prog s q hbcol hpcol z hz) _)
+      (virtOf_honest prog s q (fun c hc ↦ (hbcol c hc).trans (by norm_num))
+        (fun c hc ↦ (hpcol c hc).trans (by norm_num)) z hz) _)
   obtain ⟨rfl, rfl, hkc, hsl, hkl⟩ := hc
   refine Follows.bind (fun cs₇ rs rs' hc ↦ ?_) _ _ _ (hP.ring (kr.2.1, kr.2.2) hsl _)
   obtain ⟨rfl, rfl, hrh, hrm⟩ := hc

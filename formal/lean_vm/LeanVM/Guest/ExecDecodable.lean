@@ -37,9 +37,9 @@ private noncomputable def offSmallR : OffsetInstruction → Bool
   | .set o _ _ => lt28 o
   | .deref a b c _ => lt28 a && lt28 b && lt28 c
   | .jump a b c => lt28 a && lt28 b && lt28 c
-  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ _ =>
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 _ =>
     lt28 m0 && lt28 m1 && lt28 m2 && lt28 m3 && lt28 (Nat.add tail 3) && lt28 b8 &&
-      lt28 (Nat.add cap 3) && lt28 out
+      lt28 (Nat.add cap 3) && lt28 out && lt28 (Nat.add x0 1) && lt28 (Nat.add x1 1)
 
 private theorem offSmall_of_offSmallR {ins : OffsetInstruction} (h : offSmallR ins = true) :
     offSmall ins = true := by
@@ -103,10 +103,10 @@ theorem decodable_of_offSmall {ins : OffsetInstruction} (h : offSmall ins = true
   | jump a b c =>
     simp only [offSmall, Bool.and_eq_true, decide_eq_true_eq] at h
     exact ⟨isOff_of h.1.1, isOff_of h.1.2, isOff_of h.2⟩
-  | keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
+  | keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
     simp only [offSmall, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at h
     refine ⟨fun c ↦ ?_, isOff_of h.2⟩
-    rw [keccakInOffset_gpow]
+    rw [keccakInputCellOffset_gpow]
     refine isOff_of (h.1 _ ?_)
     rw [keccakIns]
     exact List.mem_map.mpr ⟨c.val, List.mem_range.mpr c.isLt, rfl⟩

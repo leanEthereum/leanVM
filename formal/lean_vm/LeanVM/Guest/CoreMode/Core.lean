@@ -23,6 +23,7 @@ public import LeanVM.Guest.CoreMode.PairC
 public import LeanVM.Guest.Bridge.JumpCellsSound
 public import LeanVM.Guest.CoreMode.PairHeap
 public import LeanVM.Guest.Bridge.AlignJump
+public import LeanVM.Guest.CoreMode.FaCall
 
 /-!
 # The core route's frame interface
@@ -220,10 +221,33 @@ theorem faNeedK_eq (Cf : CFun) : faNeedK Cf = faNeed Cf := by
   unfold faNeedK faNeed
   cases noFA Cf.fn.body <;> cases noPost Cf.H.sig <;> cases Cf.H.fas.isEmpty <;> rfl
 
-/-- **A semantic contract over frame runs**: a function with a semantic contract whose body takes a frame run's
-address. At its tail call its entry set may be its frame runs' cells (`FaS`, `SemF.tail`), written by then
-(`faTailOk`). -/
-noncomputable def faTail (Cf : CFun) : Bool := (Cf.sm Cf.fn.id).isSome && !noFA Cf.fn.body
+/-- **Frame runs written at the tail call**: a function whose body takes a frame run's address, with a semantic
+contract (at its tail call its entry set may be its frame runs' cells, `FaS`, `SemF.tail`) or a loop helper
+guaranteeing a pointer run (its path's `frameAddr`s hold again at the next iteration's memory, `holds_memRd`): its
+frame runs' cells are written at its tail call (`faTailOk`). -/
+noncomputable def faTail (Cf : CFun) : Bool :=
+  ((Cf.sm Cf.fn.id).isSome || Cf.fn.loop && !Cf.H.sig.postPR.isEmpty) && !noFA Cf.fn.body
+
+/-- **Frame run cells within their runs**: each `(kp, i)` of `fas` is below the length of every `frameAddr (V.n kp) run`
+of the body (a loop helper's, whose frame runs' cells are written at its tail call, `faTailOk`). -/
+noncomputable def faIn (body : List Stmt) (fas : List (ℕ × ℕ)) : Bool :=
+  stmtsAll (fun s ↦ match s with
+    | .atom (.frameAddr p run) => fas.all fun q ↦
+        !(p.path.isEmpty && Nat.beq p.tag 0 && Nat.beq p.idx q.1) || Nat.blt q.2 run.length
+    | _ => true) body
+
+/-- **Frame run pointers read**: frame run cells guaranteed at return (`faNeed`), written at the tail call (`faTail`)
+or named at a call (`HCert.fac`); then each frame run's pointer is the address of its first value's cell
+(`HonB.fa`). -/
+noncomputable def faPtr (Cf : CFun) : Bool := faNeed Cf || faTail Cf || !(Cf.H.fac.isEmpty && Cf.H.far.isEmpty)
+
+/-- `faPtr` with the walk of the body last, for the kernel (`faPtrK_eq`). -/
+noncomputable def faPtrK (Cf : CFun) : Bool := !(Cf.H.fac.isEmpty && Cf.H.far.isEmpty) || faTail Cf || faNeedK Cf
+
+theorem faPtrK_eq (Cf : CFun) : faPtrK Cf = faPtr Cf := by
+  unfold faPtrK faPtr
+  rw [faNeedK_eq]
+  cases faNeed Cf <;> cases faTail Cf <;> cases (Cf.H.fac.isEmpty && Cf.H.far.isEmpty) <;> rfl
 
 /-- The returned values' count of a body's first `ret`. -/
 def retN (body : List Stmt) : ℕ :=
@@ -246,7 +270,7 @@ theorem WrittenS.writtenC {sigOf : FnId → HSig} {H : HCert} {rd : Reader} {σ 
     {x : K} (h : WrittenS sigOf H σ ws0 es x) : WrittenC sigOf H rd σ ws0 es x :=
   h.imp .inl fun ⟨e, he, hw⟩ ↦ ⟨e, he, by
     cases e with
-    | atom a => exact hw
+    | atom a => exact .inl hw
     | call f args rets => exact .inl hw
     | inK c => cases hw
     | skip f args => cases hw⟩
@@ -331,9 +355,8 @@ structure HonB (img : MemoryImage κ) (Cf : CFun) (fp : ℕ) (σ : Val) : Prop w
   path : ∃ es vs rd, walk σ Cf.fn.body = .ret es vs ∧ ∀ e ∈ es, e.Holds rd σ
   ptr : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ a p, Ev.atom a ∈ es → ptrOf a = some p →
     Rd img fp (Cf.X.locAt p.idx) = some (σ p)
-  /-- A frame run's pointer, the address of its first value's cell, where frame run cells are guaranteed
-  (`faNeed`) or a semantic contract's entry set may name them (`faTail`). -/
-  fa : (faNeed Cf || faTail Cf) = true → ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ p r rs,
+  /-- A frame run's pointer, the address of its first value's cell, where frame run cells are read (`faPtr`). -/
+  fa : faPtr Cf = true → ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ p r rs,
     Ev.atom (.frameAddr p (r :: rs)) ∈ es → σ p = ofK (addressOfIndex (fp + Cf.X.locAt r.idx))
   par : ∀ k < Cf.fn.params.length, Rd img fp (2 + k) = some (σ (V.n k))
   rets : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ v ∈ vs, Rd img fp (Cf.X.locAt v.idx) = some (σ v)
@@ -399,6 +422,11 @@ def CoreAt (img : MemoryImage κ) (Cf : CFun) (code : List OffsetInstruction) (i
 def UsedNext (C : Ctx) (img : MemoryImage κ) (Y : St → Prop) : Prop :=
   ∀ s op s1 s', Y s → C.ops[s.pc]? = some op → ((C.hints[s.pc]?).getD []).foldlM (Prover.Exec.runHint C) s = .ok s1 →
     Prover.Exec.Moves (refMem img) s s1 → runOp C s1 op = .ok s' → s'.mem.used ≤ 2 ^ κ
+
+/-- **A placed write keeps the reference's other bytes** at every offset of the function, in the frames of the
+states `Y` (`PlacedZAt`). -/
+def PlacedZ (img : MemoryImage κ) (Y : St → Prop) (K : Mode.Cert) (Cf : CFun) : Prop :=
+  ∀ s i, Y s → i < K.code.length → s.pc = K.F.entry + i → PlacedZAt (refMem img) Cf.frame K.code i s.fp
 
 /-- **Each frame of the function has an honest valuation** at the states `Y`. -/
 def CoreHon (img : MemoryImage κ) (Y : St → Prop) (K : Mode.Cert) (Cf : CFun) : Prop :=
@@ -1323,12 +1351,14 @@ def retS : Stmt → Bool
   | .ret _ => true
   | _ => false
 
-/-- A top-level statement: a return, a call, or one with no `ret` and no dispatch in it (calls and
-conditional calls may sit in its branches), one walk of its nested statements (`noRet_of_topOk`). -/
+/-- A top-level statement: a return, a call, a branch with no `ret` in it, or one with no `ret` and no dispatch in it
+(calls and conditional calls may sit in its branches, dispatches in a branch's), one walk of its nested statements
+(`noRet_of_topOk`). -/
 noncomputable def topOk : Stmt → Bool
   | .ret _ => true
   | .call .. => true
   | .dispatch .. => true
+  | .ite c z n => subAll (fun x ↦ !retS x) (.ite c z n)
   | s => subAll (fun x ↦ !retS x && !isDsp x) s
 
 /-- `Core.Stmt.noRet` by the nested statements. -/
@@ -1353,16 +1383,22 @@ theorem noRet_of_topOk {s : Stmt} (h : topOk s = true) (hr : ∀ vs, s ≠ .ret 
   | ret vs => exact absurd rfl (hr vs)
   | call => simp [Core.Stmt.noRet]
   | dispatch => simp [Core.Stmt.noRet]
+  | ite c z n =>
+    simp only [topOk, subAll_eq, List.all_eq_true, Bool.not_eq_true'] at h
+    rw [noRet_sub, Bool.and_eq_true, List.all_eq_true]
+    exact ⟨rfl, fun x hx ↦ by simp [h x hx]⟩
   | _ =>
     simp only [topOk, subAll_eq, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
     rw [noRet_sub, Bool.and_eq_true, List.all_eq_true]
     exact ⟨rfl, fun x hx ↦ by simp [(h x hx).1]⟩
 
-/-- A top-level statement has no `dispatch` nested in it. -/
-theorem noDsp_of_topOk {s : Stmt} (h : topOk s = true) : ∀ x ∈ Bridge.stmtsSub s, isDsp x = false := by
+/-- A top-level statement but a branch has no `dispatch` nested in it. -/
+theorem noDsp_of_topOk {s : Stmt} (h : topOk s = true) (hi : ∀ c z n, s ≠ .ite c z n) :
+    ∀ x ∈ Bridge.stmtsSub s, isDsp x = false := by
   cases s with
   | ret | call | dispatch | atom | callIf => simp [Bridge.stmtsSub]
-  | _ =>
+  | ite c z n => exact absurd rfl (hi c z n)
+  | match_ =>
     simp only [topOk, subAll_eq, List.all_eq_true, Bool.and_eq_true, Bool.not_eq_true'] at h
     exact fun x hx ↦ (h x hx).2
 
@@ -1627,9 +1663,14 @@ noncomputable def noRDK (s : Stmt) : Bool :=
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true)
     (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ false) (fun _ ↦ false)
 
+/-- `!retS s` by the recursor. -/
+noncomputable def noRK (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ false)
+
 /-- `topOk` by the recursors: one dispatch, the nested statements walked by `stmtsAll` and `armsAll`. -/
 noncomputable def topOkK (s : Stmt) : Bool :=
-  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ z n ↦ stmtsAll noRDK z && stmtsAll noRDK n)
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ z n ↦ stmtsAll noRK z && stmtsAll noRK n)
     (fun _ arms ↦ armsAll noRDK arms) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ ↦ true)
 
 /-- `body.all topOk` by the recursors (`allTopK_eq`). -/
@@ -1638,9 +1679,10 @@ noncomputable def allTopK (body : List Stmt) : Bool :=
 
 theorem allTopK_eq (body : List Stmt) : allTopK body = body.all topOk := by
   have hn : noRDK = fun x ↦ !retS x && !isDsp x := funext fun x ↦ by cases x <;> rfl
+  have hr : noRK = fun x ↦ !retS x := funext fun x ↦ by cases x <;> rfl
   have ht : ∀ s, topOkK s = topOk s := fun s ↦ by
     cases s with
-    | ite c z n => simp only [topOkK, topOk, subAll_eq, hn, stmtsAll_eq, Bridge.stmtsSub, List.all_append]
+    | ite c z n => simp only [topOkK, topOk, subAll_eq, hr, stmtsAll_eq, Bridge.stmtsSub, List.all_append]
     | match_ x arms => simp only [topOkK, topOk, subAll_eq, hn, armsAll_eq, Bridge.stmtsSub]
     | _ => rfl
   induction body with
@@ -1743,6 +1785,71 @@ noncomputable def faTailOk (Cf : CFun) (code : List OffsetInstruction) : Bool :=
   !faTail Cf || match retSt Cf.frame code (code.length - 2) with
     | some A => (runCells Cf.X Cf.fn.body).all A.hasW
     | none => false
+
+/-! ## Frame run cells at calls and reads -/
+
+/-- The frame offsets of a statement's frame run cells at a call on the values numbered `ks` (`HCert.fac`): `locAt r + k`
+of each `(ks, kp, k)`, the statement a `frameAddr (V.n kp) (r :: rs)`. -/
+noncomputable def facAt (X : Bridge.AlignCtx) (fac : List (List ℕ × ℕ × ℕ)) (ks : List ℕ) : Stmt → List ℕ
+  | .atom (.frameAddr p (r :: _)) =>
+    (fac.filter fun q ↦ q.1 == ks && p.path.isEmpty && Nat.beq p.tag 0 && Nat.beq p.idx q.2.1).map
+      fun q ↦ X.locAt r.idx + q.2.2
+  | _ => []
+
+/-- The frame offsets of the frame run cells at a call on the values numbered `ks`, every statement's (`facAt`). -/
+noncomputable def facOffs (X : Bridge.AlignCtx) (body : List Stmt) (fac : List (List ℕ × ℕ × ℕ)) (ks : List ℕ) :
+    List ℕ :=
+  stmtsFold (fun s acc ↦ facAt X fac ks s ++ acc) body []
+
+/-- The frame offsets of a statement's frame run cells at a read whose value's cell is `o` (`HCert.far`): `locAt r + k`
+of each `(d, kp, k)` with `locAt d = o`, the statement a `frameAddr (V.n kp) (r :: rs)`. -/
+noncomputable def farAt (X : Bridge.AlignCtx) (far : List (ℕ × ℕ × ℕ)) (o : ℕ) : Stmt → List ℕ
+  | .atom (.frameAddr p (r :: _)) =>
+    (far.filter fun q ↦ Nat.beq (X.locAt q.1) o && p.path.isEmpty && Nat.beq p.tag 0 && Nat.beq p.idx q.2.1).map
+      fun q ↦ X.locAt r.idx + q.2.2
+  | _ => []
+
+/-- The frame offsets of the frame run cells at a read whose value's cell is `o`, every statement's (`farAt`). -/
+noncomputable def farOffs (X : Bridge.AlignCtx) (body : List Stmt) (far : List (ℕ × ℕ × ℕ)) (o : ℕ) : List ℕ :=
+  stmtsFold (fun s acc ↦ farAt X far o s ++ acc) body []
+
+/-- The values a loop helper's tail call passes: its last `callIf`'s. -/
+def tailArgs (body : List Stmt) : List V :=
+  match body.reverse with
+  | .ret [] :: .callIf _ _ args :: _ => args
+  | _ => []
+
+/-- At offset `i`, the walk's state has the frame offsets `os` written. -/
+noncomputable def offsW (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (os : List ℕ) : Bool :=
+  os.isEmpty || match retSt Cf.frame code i with
+    | some A => os.all A.hasW
+    | none => false
+
+/-- At offset `i`, the walk's state has the frame run cells at a call on the values numbered `ks` written. -/
+noncomputable def facW (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (ks : List ℕ) : Bool :=
+  offsW Cf code i (facOffs Cf.X Cf.fn.body Cf.H.fac ks)
+
+/-- At offset `i`, the walk's state has the frame run cells at a read whose value's cell is `o` written. -/
+noncomputable def farW (Cf : CFun) (code : List OffsetInstruction) (i : ℕ) (o : ℕ) : Bool :=
+  offsW Cf code i (farOffs Cf.X Cf.fn.body Cf.H.far o)
+
+/-- **The frame run cells at calls and reads written** (`HCert.fac`, `HCert.far`): each of a `frameAddr` before every
+call or read naming it (`facDomL`); the walk's state at each `JUMP` through a call site's callee frame cell, and at a
+loop helper's tail call (its `JUMP` the code's second to last instruction), has the cells of the call's values
+written, and at each `DEREF` of mode `cell` the cells of the reads into its frame cell. -/
+noncomputable def faCallOk (Cf : CFun) (code : List OffsetInstruction) : Bool :=
+  Cf.H.fac.isEmpty && Cf.H.far.isEmpty || facDomL Cf.H.fac Cf.H.far [] Cf.fn.body &&
+    (List.range code.length).all fun i ↦ match code[i]? with
+      | some (.jump _ _ q) => (match getF Cf.X.sites q with
+          | some st => facW Cf code i st.args
+          | none => true) &&
+        (!(Cf.fn.loop && Nat.beq i (code.length - 2)) || facW Cf code i ((tailArgs Cf.fn.body).map V.idx))
+      | some (.deref _ _ o .cell) => farW Cf code i o
+      | _ => true
+
+theorem faCallOk_nil {Cf : CFun} (h : Cf.H.fac = []) (h' : Cf.H.far = []) (code : List OffsetInstruction) :
+    faCallOk Cf code = true := by
+  simp [faCallOk, h, h']
 
 /-- **The heap check of a function on the core route**: the check without calls (`heapOk`, `postOk`, straight
 line, its promised cells over parameters), or the check with calls (`HeapCSpec`, at its callees'
@@ -1942,6 +2049,8 @@ structure CoreOk (K : Mode.Cert) (Cf : CFun) : Prop where
   faret : faRetOk Cf K.code = true
   /-- The frame walk's residual divisors among the mode certificate's nonzero residuals. -/
   nzrc : nzrOk Cf K.F.res K.code = true
+  /-- The frame run cells at its calls written there. -/
+  facall : faCallOk Cf K.code = true
 
 /-- **The pairing meets its interface** at the core route's positions. -/
 theorem CoreOk.spec {K : Mode.Cert} {Cf : CFun} (h : CoreOk K Cf) :

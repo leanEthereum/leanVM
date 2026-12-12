@@ -150,6 +150,9 @@ pub(super) fn parse_expr(s: &str) -> Result<Expr, String> {
                         if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
                             return Err(format!("invalid keyword argument `{key}`"));
                         }
+                        if string_lit(value).is_some() {
+                            return Err(format!("no keyword takes a string literal: `{}`", value.trim()));
+                        }
                         Ok(Expr::Call(format!("__kw_{key}"), vec![parse_expr(value)?]))
                     } else {
                         parse_expr(a)

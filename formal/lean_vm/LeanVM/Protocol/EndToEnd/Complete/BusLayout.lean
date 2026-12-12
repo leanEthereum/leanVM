@@ -64,7 +64,8 @@ theorem verifyBusBalance_eq (layout : Verifier.Layout) :
       VerifierProgram.require
         ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)
       VerifierProgram.grindProofOfWork
-        (busGrindingBits (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
+        (busGrindingBits
+          (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
       let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
       let beta ← VerifierProgram.sampleChallenge
       let g ← verifyGkrGrandProducts
@@ -84,7 +85,8 @@ theorem verifyBusBalanceEv_eq (layout : Verifier.Layout) :
       VerifierProgram.require
         ((busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth < 64)
       VerifierProgram.grindProofOfWork
-        (busGrindingBits (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
+        (busGrindingBits
+          (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
       let weights ← VerifierProgram.sampleChallenges (2 ^ busBits)
       let beta ← VerifierProgram.sampleChallenge
       let g ← verifyGkrGrandProducts
@@ -205,7 +207,7 @@ theorem logSize_le_busDepth (prog : LeanIsaProgram) (s : Sizes) : prog.logSize �
   refine le_busDepth prog s ?_
   rw [blockTotal_sideSizes, fwLogs]
   simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, pow_zero]
-  exact le_add_right (le_add_left (le_add_left (le_add_right le_rfl)))
+  exact le_add_right (le_add_left (le_add_left le_rfl))
 
 theorem tau_le_busDepth (prog : LeanIsaProgram) (s : Sizes) (t : Fin 6) : s.τ t ≤ busDepth prog
     s := by

@@ -1,17 +1,17 @@
 #!/usr/bin/env python3
-"""Cold-path hardware differential check for the 5 proved leanSPHINCS callees on x86-64.
+"""Cold-path hardware differential check for the 6 proved leanSPHINCS callees on x86-64.
 
 Usage:
   diff_callees_cpu.py --unexecuted FILE [--update-sites] [--elf PATH] [--undef-seed N]
 
-Directly invokes `memcpy`, `memset`, `Hasher::update`, and `Hasher::finalize` (and transitively
-`keccak_f`) inside the real linked Linux x86-64 ELF (`liblean_pq_native.so`) across cold-path
+Directly invokes `memcpy`, `memset`, `Hasher::update`, `Hasher::finalize` and `keccak256::hash` (and
+transitively `keccak_f`) inside the real linked Linux x86-64 ELF (`liblean_pq_native.so`) across cold-path
 edge lengths (0, 1, 2, 3, 4, 7, 8, 9, 15, 16, 17, 31, 32, 33, 64, 135, 136, 137, 272, 273) and
 unaligned pointer offsets (+0, +1, +3, +5, +7) under `ptrace(PTRACE_SINGLESTEP)`, asserting
 bit-for-bit `rip`, 16 GPRs and every status flag that Kraken defines at every instruction, and the
 output buffer at return, against Kraken `step1`.
 
-The instruction sites of the five callees that no case executes must be exactly the committed list
+The instruction sites of those callees that no case executes must be exactly the committed list
 `--unexecuted` (`symbol+0xoffset` per line); `--update-sites` rewrites it.
 """
 
@@ -46,6 +46,7 @@ typedef void *(*memcpy_fn_t)(void *, const void *, size_t);
 typedef void *(*memset_fn_t)(void *, int, size_t);
 typedef void *(*update_fn_t)(void *, const void *, size_t);
 typedef void (*finalize_fn_t)(void *, const void *);
+typedef void (*hash_fn_t)(void *, const void *, size_t);
 
 struct BufDesc {
     uint64_t addr;
@@ -151,8 +152,8 @@ static void fill_pattern(uint8_t *buf, size_t len, uint8_t seed) {
 }
 
 int main(int argc, char **argv) {
-    if (argc < 10) {
-        fprintf(stderr, "usage: tracer ELF_SO FIRST_LOAD_DIFF MEMCPY_V MEMSET_V UPDATE_V FINALIZE_V OUT_DIR BATCH_JSON BIAS_OUT\n");
+    if (argc < 11) {
+        fprintf(stderr, "usage: tracer ELF_SO FIRST_LOAD_DIFF MEMCPY_V MEMSET_V UPDATE_V FINALIZE_V HASH_V OUT_DIR BATCH_JSON BIAS_OUT\n");
         return 2;
     }
     const char *elf_so = argv[1];
@@ -161,9 +162,10 @@ int main(int argc, char **argv) {
     uint64_t v_memset = strtoull(argv[4], NULL, 0);
     uint64_t v_update = strtoull(argv[5], NULL, 0);
     uint64_t v_finalize = strtoull(argv[6], NULL, 0);
-    const char *out_dir = argv[7];
-    const char *batch_json_path = argv[8];
-    const char *bias_out_path = argv[9];
+    uint64_t v_hash = strtoull(argv[7], NULL, 0);
+    const char *out_dir = argv[8];
+    const char *batch_json_path = argv[9];
+    const char *bias_out_path = argv[10];
 
     char elf_real[4096];
     if (!realpath(elf_so, elf_real)) { perror("realpath"); return 2; }
@@ -184,6 +186,7 @@ int main(int argc, char **argv) {
         memset_fn_t fn_memset = (memset_fn_t)(uintptr_t)(bias + v_memset);
         update_fn_t fn_update = (update_fn_t)(uintptr_t)(bias + v_update);
         finalize_fn_t fn_finalize = (finalize_fn_t)(uintptr_t)(bias + v_finalize);
+        hash_fn_t fn_hash = (hash_fn_t)(uintptr_t)(bias + v_hash);
 
         static uint8_t dst_buf[512] __attribute__((aligned(64)));
         static uint8_t src_buf[512] __attribute__((aligned(64)));
@@ -303,6 +306,29 @@ int main(int argc, char **argv) {
             write_all(pfd[1], &hdr, sizeof(hdr));
             raise(SIGSTOP);
             fn_finalize(out_buf + ooff, hasher_buf);
+        }
+
+        // 5. keccak256::hash: input lengths below one block, output at two alignments
+        const size_t hash_lens[] = {0, 1, 7, 8, 18, 36, 91, 134, 135};
+        for (size_t hi = 0; hi < sizeof(hash_lens)/sizeof(hash_lens[0]); hi++) {
+            size_t len = hash_lens[hi];
+            size_t ooff = (hi % 2) ? 3 : 0;
+            size_t soff = (hi % 3) ? 1 : 0;
+            fill_pattern(src_buf, sizeof(src_buf), (uint8_t)(0x90 + hi));
+            fill_pattern(out_buf, sizeof(out_buf), 0xdd);
+            memset(&hdr, 0, sizeof(hdr));
+            hdr.done = 0;
+            hdr.num_init = 2;
+            hdr.target_vaddr = bias + v_hash;
+            snprintf(hdr.callee, sizeof(hdr.callee), "_RNvCsndc0WgnAaH_9keccak2564hash");
+            snprintf(hdr.name, sizeof(hdr.name), "hash_n%zu_o%zu_s%zu", len, ooff, soff);
+            hdr.init_bufs[0] = (struct BufDesc){ (uint64_t)(uintptr_t)(out_buf + ooff), 32, 1, 0 };
+            hdr.init_bufs[1] = (struct BufDesc){ (uint64_t)(uintptr_t)(src_buf + soff), len, 0, 0 };
+            hdr.expect_addr = (uint64_t)(uintptr_t)(out_buf + ooff);
+            hdr.expect_len = 32;
+            write_all(pfd[1], &hdr, sizeof(hdr));
+            raise(SIGSTOP);
+            fn_hash(out_buf + ooff, src_buf + soff, len);
         }
 
         memset(&hdr, 0, sizeof(hdr));
@@ -496,6 +522,7 @@ def main():
                 hex(funcs["memset"][0]),
                 hex(funcs["_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update"][0]),
                 hex(funcs["_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize"][0]),
+                hex(funcs["_RNvCsndc0WgnAaH_9keccak2564hash"][0]),
                 str(tmp_p),
                 str(batch_json),
                 str(bias_txt),
@@ -532,7 +559,8 @@ def main():
         for case in json.loads(batch_json.read_text()):
             data = pathlib.Path(case["trace_bin"]).read_bytes()
             executed.update(struct.unpack_from("<Q", data, off)[0] - load_bias for off in range(0, len(data), 144))
-        callees = {k: v for k, v in funcs.items() if k != "sphincs_verify"}
+        exercised = ("memcpy", "memset", "keccak_f", "Hasher6update", "Hasher8finalize", "9keccak2564hash")
+        callees = {k: v for k, v in funcs.items() if k.endswith(exercised)}
         linked_layout.check_sites(
             args.unexecuted, linked_layout.site_names(callees, instr_sizes, "x86_64"), executed, args.update_sites
         )

@@ -10,6 +10,8 @@ public import LeanVM.Guest.B1.Place.OsProtoSpec
 public import LeanVM.Guest.B1.Place.OsMean
 public import LeanVM.Guest.B1.Whir.CTail
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.B1.Whir.CAtoms
 
 /-!
 # The named callees, honestly
@@ -29,12 +31,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 variable {C : CallRel} {rd : Reader} {c : OsCfg} {b : ℕ} {own : List (List E)} {cur tabs : E}
-  {xs : List E}
+  {xs : List E} {Sp : OsSpD}
 
 /-! ## Reads -/
 
-theorem readsAt_shift {p : E} {ys : List E} (h : ReadsAt rd p ys) (o m : ℕ) (hm : o + m ≤ ys.length) :
-    ReadsAt rd (p * gen ^ o) ((ys.drop o).take m) := fun k hk ↦ by
+theorem readsAt_shift {rd : K → Option E} {p : E} {ys : List E} (h : ReadsAt rd p ys) (o m : ℕ)
+    (hm : o + m ≤ ys.length) : ReadsAt rd (p * gen ^ o) ((ys.drop o).take m) := fun k hk ↦ by
   simp only [List.length_take, List.length_drop] at hk
   rw [loadHolds_mul_gen_pow, List.getElem_take, List.getElem_drop]
   exact h _ (by omega)
@@ -44,7 +46,7 @@ theorem readsAt_shift {p : E} {ys : List E} (h : ReadsAt rd p ys) (o m : ℕ) (h
 /-- **`m` words at `p` fixed** on every memory holding the caller's words. -/
 def FixedAt (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (p : E) (m : ℕ) :
     Prop :=
-  ∃ ws : List E, ws.length = m ∧ ∀ rd', ReadsAt rd' cur xs → WinTabs rd' tabs → OsMemA rd' c b own →
+  ∃ ws : List E, ws.length = m ∧ ∀ rd' : K → Option E, ReadsAt rd' cur xs → WinTabs rd' tabs → OsMemA rd' c b own →
     ReadsAt rd' p ws
 
 theorem fixedAt_cur {o m : ℕ} (h : o + m ≤ xs.length) : FixedAt c b own cur tabs xs (cur * gen ^ o) m :=
@@ -61,60 +63,95 @@ theorem fixedAt_buf0 {j m : ℕ} (hj : j < (osSizesL c).length) (hne : j ≠ osI
   have := fixedAt_buf (own := own) (cur := cur) (tabs := tabs) (xs := xs) (b := b) (o := 0) (m := m) hj hne (by omega)
   simpa using this
 
+/-- **`m` words at `p` fixed** on every memory holding the caller's words and the sponge's. -/
+def FixedAtS (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (Sp : OsSpD) (p : E)
+    (m : ℕ) : Prop :=
+  ∃ ws : List E, ws.length = m ∧ ∀ rd', OsMemQ c b own cur tabs xs Sp rd' → ReadsAt rd' p ws
+
+theorem FixedAt.toS {p : E} {m : ℕ} (h : FixedAt c b own cur tabs xs p m) :
+    FixedAtS c b own cur tabs xs Sp p m :=
+  let ⟨ws, hl, hw⟩ := h
+  ⟨ws, hl, fun rd' hm ↦ hw rd' hm.1 hm.2.1 hm.2.2.1⟩
+
+/-- A run held at `p` is its thirteen cells there. -/
+theorem RunHeld.readsAt {p : E} {S : KeccakState} (h : RunHeld rd p S) : ReadsAt rd p (cellsList S) :=
+  fun k hk ↦ by
+    have hk' : k < 13 := by simpa [cellsList] using hk
+    have := h k hk'
+    interval_cases k <;> exact this
+
+/-- **A run the sponge's memory holds is fixed.** -/
+theorem fixedAtS_run {p : E} {S : KeccakState}
+    (h : ∀ rd', OsMemQ c b own cur tabs xs Sp rd' → RunHeld rd' p S) :
+    FixedAtS c b own cur tabs xs Sp p 13 :=
+  ⟨cellsList S, rfl, fun rd' hm ↦ (h rd' hm).readsAt⟩
+
 /-- **A named callee holds** on its meaning, its loads fixed. -/
-theorem osH_named (hH : OsHA C rd c b own cur tabs xs) {f : FnId} {K : OsKind}
+theorem osH_named (hH : OsHA C rd c b own cur tabs xs Sp) {f : FnId} {K : OsKind}
     (hK : osKindOf f = some K) {a r : List E} (hp : K.Pre rd a r)
-    (hx : ∀ q ∈ K.spec, FixedAt c b own cur tabs xs (a.getD q.1 0) q.2) : C f a r :=
-  hH.2.2.2.1 f K hK a r hp hx
+    (hx : ∀ q ∈ K.spec, FixedAtS c b own cur tabs xs Sp (a.getD q.1 0) q.2) : C f a r :=
+  hH.2.1 f K hK a r hp hx
 
 /-- **A special callee holds**. -/
-theorem osH_special (hH : OsHA C rd c b own cur tabs xs) {f : FnId} (hK : osKindOf f = none)
+theorem osH_special (hH : OsHA C rd c b own cur tabs xs Sp) {f : FnId} (hK : osKindOf f = none)
     (a r : List E) : C f a r :=
-  hH.2.2.2.2 f a r hK
+  hH.2.2 f a r hK
 
 /-- **`is_zero` holds on every word**, a named callee of no loads. -/
-theorem osHA_iz : IsZeroC (fun C rd ↦ OsHA C rd c b own cur tabs xs) := fun _ _ hH w ↦
+theorem osHA_iz : IsZeroC (fun C rd ↦ OsHA C rd c b own cur tabs xs Sp) := fun _ _ hH w ↦
   osH_named hH osKindOf_isZero (show MeaningIsZero [w] [zeroOf w] from rfl) fun q hq ↦ by simp [OsKind.spec] at hq
 
 /-- **The memory facts of `OsHA`**, the call relation trivial. -/
-abbrev OsM (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) : Reader → Prop :=
-  fun rd ↦ OsHA (fun _ _ _ ↦ True) rd c b own cur tabs xs
+abbrev OsM (c : OsCfg) (b : ℕ) (own : List (List E)) (cur tabs : E) (xs : List E) (Sp : OsSpD) :
+    Reader → Prop :=
+  fun rd ↦ OsHA (fun _ _ _ ↦ True) rd c b own cur tabs xs Sp
 
 /-- `OsHA` on `HM` of its memory facts and a relation within `OsHA`. -/
-theorem osHA_of_hm {H : CallRel → Reader → Prop} (hH : ∀ C rd, H C rd → OsHA C rd c b own cur tabs xs)
-    (h : HM (OsM c b own cur tabs xs) H C rd) : OsHA C rd c b own cur tabs xs :=
+theorem osHA_of_hm {H : CallRel → Reader → Prop} (hH : ∀ C rd, H C rd → OsHA C rd c b own cur tabs xs Sp)
+    (h : HM (OsM c b own cur tabs xs Sp) H C rd) : OsHA C rd c b own cur tabs xs Sp :=
   h.elim (hH C rd) fun h ↦ by rw [h.2.1]; exact h.1
 
-theorem osHA_izHM {H : CallRel → Reader → Prop} (hH : ∀ C rd, H C rd → OsHA C rd c b own cur tabs xs) :
-    IsZeroC (HM (OsM c b own cur tabs xs) H) := fun C rd h w ↦ osHA_iz C rd (osHA_of_hm hH h) w
+theorem osHA_izHM {H : CallRel → Reader → Prop} (hH : ∀ C rd, H C rd → OsHA C rd c b own cur tabs xs Sp) :
+    IsZeroC (HM (OsM c b own cur tabs xs Sp) H) := fun C rd h w ↦ osHA_iz C rd (osHA_of_hm hH h) w
 
 /-! ## The meanings at the honest arguments -/
 
-theorem five_of {cap : List E} (h : cap.length = 5) :
-    ∃ f0 f1 f2 f3 f4, cap = [f0, f1, f2, f3, f4] := by
-  match cap, h with
-  | [f0, f1, f2, f3, f4], _ => exact ⟨f0, f1, f2, f3, f4, rfl⟩
+/-- A named `squeeze_point_from` squeezes at least twice. -/
+theorem spf_two {f : FnId} {n : ℕ} (hK : osKindOf f = some (.spf n)) : 2 ≤ n := by
+  have he := osKindEntry_ok hK
+  simp only [osKindEntryOk, Bool.and_eq_true, decide_eq_true_eq] at he
+  obtain ⟨hn, -⟩ := he
+  simp only [spfDeployed, List.mem_map, List.mem_range] at hn
+  omega
 
-/-- `opening_message` with a nonce. -/
-theorem omN_pre {cap ms : List E} {p out nn : E} {n : ℕ} (hc : cap.length = 5) (hl : ms.length = n)
-    (hr : ReadsAt rd p ms) (hn : LoadHolds rd p n nn) (ho : ReadsAt rd out ms) :
-    MeaningOpeningMessage n 1 rd (cap ++ [p, out]) (omRets cap ms (some nn) p (n + 1)) := by
-  obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
-  exact ⟨ms, hl, hr, ho, nn, fun _ ↦ hn, by simp [omRets]⟩
+/-- **`opening_message` with a nonce** through a pointer naming `S`, returning a run `t'` of the
+state it leaves. -/
+theorem omN_pre {S : KeccakState} {ms : List E} {t p out nn t' : E} {n : ℕ} (hS : PtrAt rd t S)
+    (hl : ms.length = n) (hr : ReadsAt rd p ms) (hn : LoadHolds rd p n nn) (ho : ReadsAt rd out ms)
+    (ht : StateAt rd t' (omState ⟨S, []⟩ ms (some nn))) :
+    MeaningOpeningMessage n 1 rd [t, p, out] (omRets S ms (some nn) p (n + 1) t') := by
+  have e : omState (Fs.ofWords (capOf S)) ms (if (1 : ℕ) = 1 then some nn else none) =
+      omState ⟨S, []⟩ ms (some nn) := by
+    rw [show (if (1 : ℕ) = 1 then some nn else none) = some nn from rfl, (sim_ofWords S).omState]
+  exact ⟨ms, hl, hr, ho, nn, fun _ ↦ hn, capOf S, hS.capAt, t', by rw [e]; exact ht, by rw [e]; rfl⟩
 
-/-- `squeeze_point_from`. -/
-theorem spf_pre {cap : List E} {first p : E} {n : ℕ} (hc : cap.length = 5)
-    (hr : ReadsAt rd p (first :: ((⟨cap, []⟩ : Fs).squeezeN (n - 1)).1)) :
-    MeaningSqueezePointFrom n rd (cap ++ [first, p]) ((⟨cap, []⟩ : Fs).squeezeN (n - 1)).2.cap := by
-  obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
-  exact ⟨hr, rfl⟩
+/-- **`squeeze_point_from`**, `n ≥ 2`, through a pointer naming `S`, returning a run `t'` of the
+state after its squeezes. -/
+theorem spf_pre {S : KeccakState} {n : ℕ} (hn : 2 ≤ n) {t t' first p : E} (hS : PtrAt rd t S)
+    (hr : ReadsAt rd p (first :: ((⟨S, []⟩ : Fs).squeezeN (n - 1)).1))
+    (ht : StateAt rd t' ((⟨S, []⟩ : Fs).squeezeN (n - 1)).2.state) :
+    MeaningSqueezePointFrom n rd [t, first, p] [t'] := by
+  obtain ⟨m, hm⟩ : ∃ m, n - 1 = m + 1 := ⟨n - 2, by omega⟩
+  rw [hm] at hr ht
+  refine ⟨capOf S, hS.capAt, ?_, t', ?_, rfl⟩ <;> rw [hm, (sim_ofWords S).squeezeN_succ] <;> assumption
 
-/-- `opening_tail_round`. -/
-theorem tail_pre {cap : List E} {p cl t : E} {pr : E × E} (hc : cap.length = 5)
-    (hr : ReadsAt rd p [pr.1, pr.2]) :
-    MeaningOpeningTailRound rd (cap ++ [p, cl, t]) (tailRets cap p cl pr) := by
-  obtain ⟨f0, f1, f2, f3, f4, rfl⟩ := five_of hc
-  exact ⟨pr.1, pr.2, hr, rfl⟩
+/-- **`opening_tail_round`** through a pointer naming `S`, returning a run `t'` of the state after
+it. -/
+theorem tail_pre {S : KeccakState} {t p cl x t' : E} {pr : E × E} (hS : PtrAt rd t S)
+    (hr : ReadsAt rd p [pr.1, pr.2]) (ht : StateAt rd t' (tailState S pr)) :
+    MeaningOpeningTailRound rd [t, p, cl, x] (tailRets S p cl pr t') := by
+  have e := ((sim_ofWords S).absorbAll [pr.1, pr.2] dsObserve).squeeze
+  exact ⟨pr.1, pr.2, hr, capOf S, hS.capAt, t', by rw [e]; exact ht, by rw [e]; rfl⟩
 
 /-- `fold_final_msg`. -/
 theorem ffm_pre {n : ℕ} {m ps : List E} {pm pp : E} (hm : m.length = 2 ^ n) (hp : ps.length = n)
@@ -123,10 +160,6 @@ theorem ffm_pre {n : ℕ} {m ps : List E} {pm pp : E} (hm : m.length = 2 ^ n) (h
   ⟨m, ps, hm, hp, hrm, hrp, rfl⟩
 
 /-! ## The fold rounds -/
-
-theorem roundRets_take_length (fs : List E) (cur cl : E) (w : List E) :
-    ((roundRets fs cur cl w).take 5).length = 5 := by
-  simp [roundRets, Fs.squeeze, capOf]
 
 theorem mul_gen_pow_add (p : E) (a b : ℕ) : p * gen ^ a * gen ^ b = p * gen ^ (a + b) := by
   rw [mul_assoc, ← pow_add]

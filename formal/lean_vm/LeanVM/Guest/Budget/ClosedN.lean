@@ -3,7 +3,7 @@
 
   The deployed budget with every number explicit: `verify_sub`'s words per child at its announced stack log, at the
   guest's 11 opening arms (`deployedBvAt`: the kernel's `Count.vsFixed` and the generated table `Count.osCs`,
-  `Count.vsBoundAt_eq`), and completeness within a larger budget (`guestComplete_mono`).
+  `Count.vsBoundAt_eq`).
 -/
 
 module
@@ -19,16 +19,9 @@ namespace LeanVM.Guest.Budget
 open LeanVM.Guest.Completeness
 
 open LeanVM.Node LeanVM.Parameters
-open LeanVM.Guest.End (GuestCompleteWithin bytecode bytecode_length)
+open LeanVM.Guest.End (bytecode bytecode_length)
 
 @[expose] public section
-
-/-- **Completeness within a larger budget**, larger on the nodes the hypotheses admit. -/
-theorem guestComplete_mono {b b' : NodeStatement → NodeWitness → ℕ} (h : End.GuestComplete b)
-    (hle : ∀ iv s w, NodeRelation bytecode iv s w → GuestLimits s w →
-      ChildrenOk bytecode iv w → b s w ≤ b' s w) :
-    End.GuestComplete b' :=
-  fun iv s w hr hl hok hb => h iv s w hr hl hok ((hle iv s w hr hl hok).trans hb)
 
 /-- A budget grows with `verify_sub`'s words at the work's children's shapes. Stated for any frame sizes and
 bounds: at the deployed ones the kernel would evaluate their closed sums while checking the arithmetic. -/

@@ -113,14 +113,15 @@ end Loop
 /-! ## The claim tables' duplicate slots -/
 
 /-- **The duplicate slots' loop** (`main_loop0`, `main_loop1`, `f` naming it), but its return: slot
-`x` of the table at parameter `2`, `4` words at `g^(4·(a + x))` past it, `a` the exponent of
+`x` of the table at parameter `2`, `claimCells` words at `g^(claimCells·(a + x))` past it, `a` the exponent of
 parameter `3`. -/
 def dupPre (f : FnId) : List Stmt := [
   .atom (.mul (.n (val% «main_loop0» «main_loop1» "dup~0")) (.n 3) (.n (val% «main_loop0» «main_loop1» "xd"))),
   .atom (.mul (.n (val% «main_loop0» «main_loop1» "dup~1")) (.n (val% «main_loop0» «main_loop1» "dup~0")) (.n (val% «main_loop0» «main_loop1» "dup~0"))),
   .atom (.mul (.n (val% «main_loop0» «main_loop1» "dup~2")) (.n (val% «main_loop0» «main_loop1» "dup~1")) (.n (val% «main_loop0» «main_loop1» "dup~1"))),
-  .atom (.mul (.n (val% «main_loop0» «main_loop1» "dup")) (.n 2) (.n (val% «main_loop0» «main_loop1» "dup~2"))),
-  .atom (.hint (.witness "dup_claims" (.heap (.n (val% «main_loop0» «main_loop1» "dup")) 0 4))),
+  .atom (.mul (.n (val% «main_loop0» «main_loop1» "dup~3")) (.n (val% «main_loop0» «main_loop1» "dup~2")) (.n (val% «main_loop0» «main_loop1» "dup~0"))),
+  .atom (.mul (.n (val% «main_loop0» «main_loop1» "dup")) (.n 2) (.n (val% «main_loop0» «main_loop1» "dup~3"))),
+  .atom (.hint (.witness "dup_claims" (.heap (.n (val% «main_loop0» «main_loop1» "dup")) 0 Digest.claimCells))),
   .atom (.const (.n (val% «main_loop0» «main_loop1» "s3#0")) (word 2 0)),
   .atom (.mul (.n (val% «main_loop0» «main_loop1» "s3#1")) (.n (val% «main_loop0» «main_loop1» "xd")) (.n (val% «main_loop0» «main_loop1» "s3#0"))),
   .atom (.add (.n (val% «main_loop0» «main_loop1» "s3#2")) (.n (val% «main_loop0» «main_loop1» "s3#1")) (.n (val% «main_loop0» «main_loop1» "bound"))),
@@ -145,18 +146,20 @@ theorem hintAddrs_ite_call {σ : Val} {p : Prop} [Decidable p] {f : FnId} {a r :
 theorem limb_gen_pow (m : ℕ) : (gen ^ m).limb 0 = addressOfIndex m := by
   rw [gen_pow_eq_ofK]; simp
 
+theorem claimCells_eq : Digest.claimCells = 5 := rfl
+
 theorem gen_succ_add_ne {x b : ℕ} (h : gen ^ x * gen + gen ^ b ≠ 0) : x + 1 ≠ b := by
   rintro rfl
   rw [← pow_succ, e_add_eq_zero_iff.mpr rfl] at h
   exact h rfl
 
 /-- **An iteration of the duplicate slots' loop**: its slot's words lie in the table's
-`4·(a + b)` words, and its tail call is the next slot's, below `b`. -/
+`claimCells·(a + b)` words, and its tail call is the next slot's, below `b`. -/
 theorem dupStep {rd : Reader} {f : FnId} {σ : Val} {es : List Ev} {vs : List V}
     (hw : walk σ (dupPre f ⧺ [.ret []]) = .ret es vs) (hh : ∀ e ∈ es, e.Holds rd σ)
     {x b β a : ℕ} (h0 : σ (.n (val% «main_loop0» «main_loop1» "xd")) = gen ^ x) (h1 : σ (.n (val% «main_loop0» «main_loop1» "bound")) = gen ^ b) (h2 : σ (.n 2) = gen ^ β)
     (h3 : σ (.n 3) = gen ^ a) (hxb : x < b) :
-    (∀ A ∈ heapHintAddrs σ es, ∃ i, A = addressOfIndex i ∧ β ≤ i ∧ i < β + 4 * (a + b)) ∧
+    (∀ A ∈ heapHintAddrs σ es, ∃ i, A = addressOfIndex i ∧ β ≤ i ∧ i < β + Digest.claimCells * (a + b)) ∧
       ∀ c ∈ calls es, c.taken = true →
         c.args.map σ = [gen ^ (x + 1), gen ^ b, gen ^ β, gen ^ a] ∧ x + 1 < b := by
   have hst : (dupPre f).all Stmt.straight = true := rfl
@@ -165,23 +168,26 @@ theorem dupStep {rd : Reader} {f : FnId} {σ : Val} {es : List Ev} {vs : List V}
   have hc := (straight_parts σ _ hst).2.2.2
   simp only [dupPre, List.flatMap_cons, List.flatMap_nil, slEvs, List.cons_append,
     List.nil_append, List.forall_mem_cons, Ev.Holds, Atom.Holds] at hh
-  obtain ⟨e4, e5, e6, e7, -, e8, e9, e10, e11, e12, -, -⟩ := hh
+  obtain ⟨e4, e5, e6, e6', e7, -, e8, e9, e10, e11, e12, -, -⟩ := hh
   rw [word_gen] at e8 e11
-  have v7 : σ (.n (val% «main_loop0» «main_loop1» "dup")) = gen ^ (β + 4 * (a + x)) := by
-    rw [e7, e6, e5, e4, h2, h3, h0, ← pow_add, ← pow_add, ← pow_add, ← pow_add]
+  have v7 : σ (.n (val% «main_loop0» «main_loop1» "dup")) = gen ^ (β + Digest.claimCells * (a + x)) := by
+    rw [e7, e6', e6, e5, e4, h2, h3, h0]
+    simp only [← pow_add]
+    rw [claimCells_eq]
     congr 1; ring
   refine ⟨fun A hA => ?_, fun c hcm ht => ?_⟩
   · obtain ⟨e, he, hA⟩ := List.mem_flatMap.mp hA
     simp only [dupPre, List.flatMap_cons, List.flatMap_nil, slEvs, List.cons_append, List.nil_append,
       List.mem_cons, List.not_mem_nil, or_false] at he
-    rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals try first | (rw [hintAddrs_ite_call] at hA; exact absurd hA List.not_mem_nil) |
       exact absurd hA List.not_mem_nil
     simp only [Ev.hintAddrs, hintDest?, destHeap?, Option.bind_some, List.mem_map, List.mem_range] at hA
     obtain ⟨k, hk, rfl⟩ := hA
-    refine ⟨β + 4 * (a + x) + k, ?_, by omega, by omega⟩
-    rw [v7, limb_gen_pow, Parameters.addressOfIndex, Parameters.addressOfIndex, Parameters.addressOfIndex,
-      ← pow_add]
+    rw [claimCells_eq] at hk ⊢
+    refine ⟨β + 5 * (a + x) + k, ?_, by omega, by omega⟩
+    rw [v7, claimCells_eq, limb_gen_pow, Parameters.addressOfIndex, Parameters.addressOfIndex,
+      Parameters.addressOfIndex, ← pow_add]
     congr 1; omega
   · rw [hc] at hcm
     simp only [dupPre, List.filterMap_cons, Stmt.callS, List.filterMap_nil, List.map_cons,
@@ -311,11 +317,11 @@ theorem l5Step {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
 
 /-! ## The loop helpers' invariants -/
 
-/-- The duplicate slots' loop's arguments: slot `x` of `b`, the table `4·(a + b)` words of `Q` at
+/-- The duplicate slots' loop's arguments: slot `x` of `b`, the table `claimCells·(a + b)` words of `Q` at
 `β`. -/
 def DupInv (Q : ℕ → Prop) (args : List E) : Prop :=
   ∃ x b β a, args = [gen ^ x, gen ^ b, gen ^ β, gen ^ a] ∧ x < b ∧
-    ∀ i, β ≤ i → i < β + 4 * (a + b) → Q i
+    ∀ i, β ≤ i → i < β + Digest.claimCells * (a + b) → Q i
 
 theorem dupLoopStep {rd : Reader} {Q : ℕ → Prop} {f : FnId} {fn : Fn}
     (hfn : fn.params = [.n (val% «main_loop0» «main_loop1» "xd"), .n (val% «main_loop0» «main_loop1» "bound"), .n 2, .n 3] ∧ fn.body = dupPre f ⧺ [.ret []]) :
@@ -362,13 +368,15 @@ def mHAtoms : List Atom := [
   .touch (.n (val% «main» "s10#0")) (.n (val% «main» "meta[0]")), .touch (.n (val% «main» "s11#0")) (.n (val% «main» "meta[1]")), .touch (.n (val% «main» "s13#0")) (.n (val% «main» "meta[3]")), .touch (.n (val% «main» "s14#0")) (.n (val% «main» "meta[4]")),
   .rangeCheck (.n (val% «main» "meta[6]")) (.n (val% «main» "s16#1")) (.n (val% «main» "s16#2")) (.n (val% «main» "s16#3")) (.n (val% «main» "s16#0")),
   .mul (.n (val% «main» "lx_slots_g")) (.n (val% «main» "meta[0]")) (.n (val% «main» "meta[1]")), .mul (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "meta[3]")) (.n (val% «main» "meta[4]")),
-  .mul (.n (val% «main» "lx_table_size~0")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lx_slots_g")), .mul (.n (val% «main» "lx_table_size")) (.n (val% «main» "lx_table_size~0")) (.n (val% «main» "lx_table_size~0")),
-  .mul (.n (val% «main» "lean_sphincs_table_size~0")) (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")), .mul (.n (val% «main» "lean_sphincs_table_size")) (.n (val% «main» "lean_sphincs_table_size~0")) (.n (val% «main» "lean_sphincs_table_size~0")),
+  .mul (.n (val% «main» "lx_table_size~0")) (.n (val% «main» "lx_slots_g")) (.n (val% «main» "lx_slots_g")), .mul (.n (val% «main» "lx_table_size~1")) (.n (val% «main» "lx_table_size~0")) (.n (val% «main» "lx_table_size~0")),
+  .mul (.n (val% «main» "lx_table_size")) (.n (val% «main» "lx_table_size~1")) (.n (val% «main» "lx_slots_g")),
+  .mul (.n (val% «main» "lean_sphincs_table_size~0")) (.n (val% «main» "lean_sphincs_slots_g")) (.n (val% «main» "lean_sphincs_slots_g")), .mul (.n (val% «main» "lean_sphincs_table_size~1")) (.n (val% «main» "lean_sphincs_table_size~0")) (.n (val% «main» "lean_sphincs_table_size~0")),
+  .mul (.n (val% «main» "lean_sphincs_table_size")) (.n (val% «main» "lean_sphincs_table_size~1")) (.n (val% «main» "lean_sphincs_slots_g")),
   .const (.n (val% «main» "s38#0")) (word 1 0), .add (.n (val% «main» "s38#1")) (.n (val% «main» "s38#0")) (.n (val% «main» "meta[1]")), .const (.n (val% «main» "s38#2")) (word 1 0),
   .const (.n (val% «main» "s39#0")) (word 1 0), .add (.n (val% «main» "s39#1")) (.n (val% «main» "s39#0")) (.n (val% «main» "meta[4]")), .const (.n (val% «main» "s39#2")) (word 1 0),
   .mul (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "meta[6]")) (.n (val% «main» "meta[6]")), .mul (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~0")) (.n (val% «main» "meta[6]")), .mul (.n (val% «main» "child_carried_size~2")) (.n (val% «main» "child_carried_size~1")) (.n (val% «main» "child_carried_size~1")),
   .mul (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~2")) (.n (val% «main» "child_carried_size~2")), .mul (.n (val% «main» "child_carried_size")) (.n (val% «main» "child_carried_size~3")) (.n (val% «main» "child_carried_size~3")),
-  .const (.n (val% «main» "s54#0")) (word 1 0), .add (.n (val% «main» "s54#1")) (.n (val% «main» "s54#0")) (.n (val% «main» "meta[6]")), .const (.n (val% «main» "s54#2")) (word 1 0)]
+  .const (.n (val% «main» "s53#0")) (word 1 0), .add (.n (val% «main» "s53#1")) (.n (val% «main» "s53#0")) (.n (val% «main» "meta[6]")), .const (.n (val% «main» "s53#2")) (word 1 0)]
 
 theorem mHAtoms_mem : ∀ a ∈ mHAtoms, a ∈ atomsIn mPre ∨ a ∈ atomsIn mMid := by decide +kernel
 
@@ -401,8 +409,8 @@ theorem mEvs_alloc {σ : Val} {d s : V} (h : ((d, .inr s) : V × (ℕ ⊕ V)) �
 theorem mEvs_callsX {σ : Val} {c : Call} (hc : c ∈ calls (mEvs σ)) (hx : c.f ∈ hintsX) :
     c = ⟨fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], [], decide (σ (.n (val% «main» "s38#1")) ≠ 0)⟩ ∨
       c = ⟨fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [], decide (σ (.n (val% «main» "s39#1")) ≠ 0)⟩ ∨
-      c = ⟨fn_idx% «main_loop4», [.n (val% «main» "s54#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
-        .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s54#1")) ≠ 0)⟩ := by
+      c = ⟨fn_idx% «main_loop4», [.n (val% «main» "s53#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"), .n (val% «main» "lean_sphincs_slots_g"),
+        .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [], decide (σ (.n (val% «main» "s53#1")) ≠ 0)⟩ := by
   obtain ⟨s1, s2, s2', s3, s4, s5, s6⟩ := mBlocks_straight
   have e1 := (straight_parts σ _ s1).2.2.2
   have e2 := (straight_parts σ _ s2).2.2.2
@@ -527,7 +535,7 @@ theorem main_hintsIn {κ : ℕ} (hκ : κ ≤ 30) {M : MemoryImage κ} {t : Tree
   have h2κ : (2 : ℕ) ^ κ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hall : ∀ a ∈ mHAtoms, a.Holds M.read σ := fun a ha => hes _ (mEvs_atom (mHAtoms_mem a ha))
   simp only [mHAtoms, List.forall_mem_cons, Atom.Holds] at hall
-  obtain ⟨t8, t9, t11, t12, ⟨r6, -⟩, m22, m23, m29, m30, m32, m33, c39, a40, c41, c42, a43, c44,
+  obtain ⟨t8, t9, t11, t12, ⟨r6, -⟩, m22, m23, mx0, mx1, m28, ms0, ms1, m29, c39, a40, c41, c42, a43, c44,
     m390, m391, m392, m393, m394, c400, a401, c402⟩ := hall
   rw [word_one] at c39 c41 c42 c44 c400 c402
   obtain ⟨a, ha, h0⟩ := gpow_of_loadHolds hκ64 t8
@@ -545,12 +553,12 @@ theorem main_hintsIn {κ : ℕ} (hκ : κ ≤ 30) {M : MemoryImage κ} {t : Tree
     rw [hs, gen_pow_eq_ofK, logG_spec hn] at hz
     exact ⟨β, by rw [hβ, gen_pow_eq_ofK], fun i h1 h2 => Or.inl ⟨_, hz, h1, h2⟩⟩
   obtain ⟨β0, hβ0, hQ0⟩ := hbuf (d := .n (val% «main» "lx_table")) (s := .n (val% «main» "lx_table_size")) (Or.inl (by rw [s1]; exact List.mem_cons_self))
-    (n := 4 * (a + b)) (by rw [m30, m29, m22, h0, h1, ← pow_add, ← pow_add, ← pow_add]; exact congrArg (gen ^ ·) (by ring))
-    (by have := pow30 (lt_of_lt_of_le ha h2κ) (lt_of_lt_of_le hb1 h2κ); omega)
+    (n := Digest.claimCells * (a + b)) (by rw [m28, mx1, mx0, m22, h0, h1]; simp only [← pow_add]; rw [claimCells_eq]; exact congrArg (gen ^ ·) (by ring))
+    (by have := pow30 (lt_of_lt_of_le ha h2κ) (lt_of_lt_of_le hb1 h2κ); rw [claimCells_eq]; omega)
   obtain ⟨β1, hβ1, hQ1⟩ := hbuf (d := .n (val% «main» "lean_sphincs_table")) (s := .n (val% «main» "lean_sphincs_table_size"))
     (Or.inl (by rw [s1]; exact List.mem_cons_of_mem _ List.mem_cons_self))
-    (n := 4 * (a' + b')) (by rw [m33, m32, m23, h3, h4, ← pow_add, ← pow_add, ← pow_add]; exact congrArg (gen ^ ·) (by ring))
-    (by have := pow30 (lt_of_lt_of_le ha' h2κ) (lt_of_lt_of_le hb' h2κ); omega)
+    (n := Digest.claimCells * (a' + b')) (by rw [m29, ms1, ms0, m23, h3, h4]; simp only [← pow_add]; rw [claimCells_eq]; exact congrArg (gen ^ ·) (by ring))
+    (by have := pow30 (lt_of_lt_of_le ha' h2κ) (lt_of_lt_of_le hb' h2κ); rw [claimCells_eq]; omega)
   obtain ⟨β4, hβ4, hQ4⟩ := hbuf (d := .n (val% «main» "child_carried")) (s := .n (val% «main» "child_carried_size"))
     (Or.inr (by rw [s3]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
     (n := 24 * c6) (by rw [m394, m393, m392, m391, m390, h6, ← pow_add, ← pow_add, ← pow_add,

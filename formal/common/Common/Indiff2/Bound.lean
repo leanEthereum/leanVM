@@ -2,7 +2,7 @@ module
 
 public import Common.Transfer
 public import Common.SimDefs
-public import Common.Indiff.Main
+public import Common.Indiff
 
 /-!
 # Bound

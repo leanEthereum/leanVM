@@ -70,8 +70,9 @@ def packageFile (rel : System.FilePath) : CommandElabM System.FilePath := do
 /-- The assembly is a Lake-tracked input of every reader module. -/
 def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (target ns path : String) : CommandElabM Unit := do
-  let arch := { base with ns, labels := true }
   let assembly ← IO.FS.readFile (← packageFile s!"rustc/asm/signatures-{target}.s")
+  let zeros ← IO.FS.readFile (← packageFile s!"rustc/asm/signatures-{target}.aligns")
+  let arch := { base with ns, labels := true, zeroAligns := some (← IO.ofExcept (parseZeroAligns zeros)) }
   let inputs := #[("xmss", assembly), ("sphincs", assembly)]
   let files ← filesForModule arch (← getEnv) {} inputs path
   let some (_, source) := files.find? (fun file => file.1 == path)
@@ -81,8 +82,9 @@ def elaborateModule {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
 /-- Ingest one function from `rustc/asm/{stem}-{target}.s` directly into the current module. -/
 def elaborateSingleFn {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
     (base : Arch I C) (stem target ns dir fnSym short : String) : CommandElabM Unit := do
-  let arch := { base with ns, labels := true }
   let assembly ← IO.FS.readFile (← packageFile s!"rustc/asm/{stem}-{target}.s")
+  let zeros ← IO.FS.readFile (← packageFile s!"rustc/asm/{stem}-{target}.aligns")
+  let arch := { base with ns, labels := true, zeroAligns := some (← IO.ofExcept (parseZeroAligns zeros)) }
   let fns ← IO.ofExcept (functions (assembly.splitOn "\n").toArray)
   let some rawFn := fns.find? (fun f => f.name == fnSym)
     | throwError "{stem}-{target}.s: missing function {fnSym}"

@@ -159,24 +159,23 @@ def kidsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option �
 /-! ## The witness -/
 
 /-- **`main`'s witness** (`decWitN`), the dictionary an argument, its children of the walks
-`outs`. -/
+`outs`, the raw checks as signatures (`sigsXmss`, `sigsSphincs`). -/
 def decWitR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option ℕ)
     (outs : List Bytes) : NodeWitness :=
   let rg := regionsR T d L dl₀
-  let nx := gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))
-  ⟨kidsR T d L dl₀ rg.1 rg.2 outs 0,
-    rawXmssR T d L rg.1 (l2ArgsR T d L) ((mw T d L (val% «main» "lx_table")).limb 0) nx
-      1 0,
-    rawSphincsR T d L rg.2 (mw T d L (val% «main» "lean_sphincs_table"))
-      (mw T d L (val% «main» "byte_bits")) nx (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 0,
-    daOptR T d L dl₀,
-    aggHintsR T d L (frR d (fn_idx% aggregate_claims)
+  { children := kidsR T d L dl₀ rg.1 rg.2 outs 0
+    xmssSignatures := sigsXmss (rawXmssR T d L (l2ArgsR T d L)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[2]"))) 1)
+    sphincsSignatures := sigsSphincs (rawSphincsR T d L (l3ArgsR T d L)
+      (gLogR d dl₀ (mw T d L (val% «main» "meta[5]"))) 1)
+    daMatrix := daOptR T d L dl₀
+    batchingHints := aggHintsR T d L (frR d (fn_idx% aggregate_claims)
       (mwList T d L [val% «main» "meta[6]", val% «main» "child_pi", val% «main» "child_fresh",
-        val% «main» "child_carried", val% «main» "defer_stmt", val% «main» "s61.e.s0#1"]) [])⟩
+        val% «main» "child_carried", val% «main» "defer_stmt", val% «main» "s60.e.s0#1"]) []) }
 
 theorem subArgsR_eq (d : Dict) (L : MemoryImage κ) (c : ℕ) :
     subArgsR cellTabs d L c = subArgs (rdR d L) (End.mainValWith (rdR d L)) c := by
-  simp only [subArgsR, subArgs, mw_eq, cellAt_eq]
+  simp only [subArgsR, subArgs, mw_eq d L, cellAt_eq d L]
 
 /-- **A child's walk off the sites is `decoderBytes`** of what `vsPiOfN` reads at the frame map
 `framesR`. -/
@@ -210,7 +209,7 @@ theorem decKidR_eq (bytecode : List K) (c : ℕ) :
         (cursorLenWith (dlR d dl₀)) := by
     rw [kidOutR_eq hls]
     rfl
-  rw [decKidR, decKid, kidStmtR_eq hdl L, hp, readCells_eq, limb0_mul_gen_pow, mw_eq]
+  rw [decKidR, decKid, kidStmtR_eq hdl L, hp, readCells_eq d L, limb0_mul_gen_pow, mw_eq d L]
 
 theorem kidsR_eq (bytecode : List K) : ∀ n c,
     kidsR cellTabs d L dl₀ (regionsR cellTabs d L dl₀).1 (regionsR cellTabs d L dl₀).2
@@ -223,33 +222,21 @@ theorem kidsR_eq (bytecode : List K) : ∀ n c,
     rw [kidOutsR, kidsR, kidsR_eq bytecode n (c + 1), List.range'_succ, List.map_cons,
       decKidR_eq hdl hls]
 
-theorem rawXmssR_eq : ∀ n k,
-    rawXmssR cellTabs d L (regionsR cellTabs d L dl₀).1 (l2ArgsR cellTabs d L)
-        ((mw cellTabs d L (val% «main» "lx_table")).limb 0) n (gen ^ k) k =
-      (List.range' k n).map (rawXmss (rdR d L) (End.mainValWith (rdR d L))
-        (fun args ↦ xmssSigOfN (framesR d L (fn_idx% main_loop2) args [])))
+omit hdl hls in
+theorem rawXmssR_eq (la : List E) : ∀ n k,
+    rawXmssR cellTabs d L la n (gen ^ k) =
+      (List.range' k n).map fun j ↦ xmssCheckR cellTabs d L (frR d (fn_idx% main_loop2) (gen ^ j :: la) [])
+  | 0, _ => rfl
+  | n + 1, k => by rw [rawXmssR, gen_pow_succ, rawXmssR_eq la n (k + 1), List.range'_succ, List.map_cons]
+
+omit hdl hls in
+theorem rawSphincsR_eq (la : List E) : ∀ n k,
+    rawSphincsR cellTabs d L la n (gen ^ k) =
+      (List.range' k n).map fun j ↦
+        sphincsCheckR cellTabs d L (frR d (fn_idx% main_loop3) (gen ^ j :: la) [])
   | 0, _ => rfl
   | n + 1, k => by
-    rw [rawXmssR, gen_pow_succ, rawXmssR_eq n (k + 1), List.range'_succ, List.map_cons,
-      regionsR_eq hdl L, slotIn_regionR (regionsR_fst hdl L), mw_eq, ← xmssAt_eq, l2ArgsR,
-      mwList_eq, xmssSigR_eq hls]
-    unfold rawXmss l2Args
-    simp only [List.map_cons, List.map_nil]
-
-theorem rawSphincsR_eq : ∀ n j,
-    rawSphincsR cellTabs d L (regionsR cellTabs d L dl₀).2
-        (mw cellTabs d L (val% «main» "lean_sphincs_table"))
-        (mw cellTabs d L (val% «main» "byte_bits"))
-        (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]"))) n j =
-      (List.range' j n).map (rawSphincs (rdR d L) (End.mainValWith (rdR d L))
-        (fun p ↦ sphincsSigOfN (framesR d L (fn_idx% verify_sig_lean_sphincs)
-          [p, End.mainValWith (rdR d L) (.n (val% «main» "byte_bits"))] []) (framesR d L)))
-  | 0, _ => rfl
-  | n + 1, j => by
-    rw [rawSphincsR, rawSphincsR_eq n (j + 1), List.range'_succ, List.map_cons]
-    rw [regionsR_eq hdl L, slotIn_regionR (regionsR_snd hdl L), mw_eq, mw_eq,
-      ← sphincsAt_eq, ← Value.gen_pow_eq_ofK, sphincsSigR_eq hls, gLogR_eq hdl, mw_eq]
-    rfl
+    rw [rawSphincsR, gen_pow_succ, rawSphincsR_eq la n (k + 1), List.range'_succ, List.map_cons]
 
 /-- **The witness off the sites is `decWitN`'s** at the frame map `framesR`. -/
 theorem decWitR_eq (bytecode : List K) :
@@ -257,23 +244,23 @@ theorem decWitR_eq (bytecode : List K) :
         (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[6]"))) 0) =
       decWitN bytecode (End.mainValWith (rdR d L)) (rdR d L) (framesR d L)
         (cursorLenWith (dlR d dl₀)) := by
+  have h1 : (1 : E) = gen ^ 0 := (pow_zero _).symm
   unfold decWitR decWitN decWit
   dsimp only
+  rw [h1, rawXmssR_eq, rawSphincsR_eq, ← List.range_eq_range', ← List.range_eq_range']
+  simp only [xmssCheckR_eq hls, sphincsCheckR_eq hls]
   rw [NodeWitness.mk.injEq]
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · rw [kidsR_eq hdl hls L, mw_eq, gLogR_eq hdl, ← List.range_eq_range']
+  · rw [kidsR_eq hdl hls L, mw_eq d L, gLogR_eq hdl, ← List.range_eq_range']
     rfl
-  · have h := rawXmssR_eq hdl hls L (gLogR d dl₀ (mw cellTabs d L (val% «main» "meta[2]"))) 0
-    rw [pow_zero, ← List.range_eq_range'] at h
-    rw [h, mw_eq, gLogR_eq hdl]
+  · simp only [l2ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
-  · rw [rawSphincsR_eq hdl hls L, ← List.range_eq_range', mw_eq,
-      gLogR_eq hdl]
+  · simp only [l3ArgsR, tabsR, mwList_eq d L, mw_eq d L, gLogR_eq hdl]
     rfl
   · unfold daOptR
-    simp only [mw_eq, gLogR_eq hdl, dvWitR_eq hdl]
+    simp only [tabsR, mw_eq d L, gLogR_eq hdl, dvWitR_eq hdl]
     rfl
-  · rw [aggHintsR_eq, mwList_eq]
+  · rw [aggHintsR_eq, mwList_eq d L]
     rfl
 
 end Witness

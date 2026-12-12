@@ -3,9 +3,9 @@
 
 use lean_sphincs::{MESSAGE_LEN, PUB_KEY_SIZE, SIG_SIZE};
 
-const _: () = assert!(PUB_KEY_SIZE == 32);
-const _: () = assert!(MESSAGE_LEN == 32);
-const _: () = assert!(SIG_SIZE == 7740);
+const _: () = assert!(PUB_KEY_SIZE == 36);
+const _: () = assert!(MESSAGE_LEN == 36);
+const _: () = assert!(SIG_SIZE == 5646);
 
 /// Whether this target links and runs the formally verified `sphincs_verify` assembly.
 pub const USING_PROVED_ASM: bool = cfg!(proved_sphincs_asm);
@@ -21,15 +21,15 @@ pub enum RawVerifyResult {
     InvalidSignature,
     /// The public key pointer was null with a non-zero length.
     PkNull,
-    /// The public key length was not `PUB_KEY_SIZE` (32 bytes).
+    /// The public key length was not `PUB_KEY_SIZE` (36 bytes).
     PkLen,
     /// The message pointer was null with a non-zero length.
     MsgNull,
-    /// The message length was not `MESSAGE_LEN` (32 bytes).
+    /// The message length was not `MESSAGE_LEN` (36 bytes).
     MsgLen,
     /// The signature pointer was null with a non-zero length.
     SigNull,
-    /// The signature length was not `SIG_SIZE` (7740 bytes).
+    /// The signature length was not `SIG_SIZE` (5646 bytes).
     SigLen,
 }
 
@@ -56,8 +56,8 @@ extern "C" {
 /// Verifies a leanSPHINCS signature over raw public key, message, and signature bytes.
 ///
 /// On Linux (`x86_64` and `aarch64`), this calls the formally verified `sphincs_verify_bool`
-/// wrapper, which requires at least `22,320` bytes of stack below the entry stack pointer on
-/// x86-64 (`22,208` bytes on `AArch64`; `16 + sphincsStackSize`).
+/// wrapper, which requires at least `17,168` bytes of stack below the entry stack pointer on
+/// x86-64 (`17,232` bytes on `AArch64`; `16 + sphincsStackSize`).
 #[must_use]
 pub fn verify_bytes(
     pk: &[u8; PUB_KEY_SIZE],
@@ -66,10 +66,10 @@ pub fn verify_bytes(
 ) -> bool {
     #[cfg(proved_sphincs_asm)]
     {
-        // SAFETY: `pk`, `msg`, and `sig` are non-null pointers to 32, 32, and 7740 readable
-        // bytes respectively. `sphincs_verify_bool` requires at least 22,320 bytes of stack on
-        // x86-64 (22,208 bytes on AArch64); standard OS thread stacks provide megabytes with a
-        // guard page (callers on tiny custom stacks without a guard page must reserve >= 23 KiB).
+        // SAFETY: `pk`, `msg`, and `sig` are non-null pointers to 36, 36, and 5646 readable
+        // bytes respectively. `sphincs_verify_bool` requires at least 17,168 bytes of stack on
+        // x86-64 (17,232 bytes on AArch64); standard OS thread stacks provide megabytes with a
+        // guard page (callers on tiny custom stacks without a guard page must reserve that much).
         // `sphincs_verify_bool` forwards the buffers to `sphincs_verify` and returns a boolean.
         unsafe { sphincs_verify_bool(pk, msg, sig) }
     }
@@ -85,13 +85,13 @@ pub fn verify_bytes(
 /// formally verified `sphincs_verify_checked` wrapper on Linux (`x86_64` and `aarch64`).
 ///
 /// # Safety
-/// When `pk_len == 32`, `msg_len == 32`, `sig_len == 7740`, and all three pointers are non-null,
-/// `pk`, `msg`, and `sig` must point to 32, 32, and 7740 readable bytes respectively, which stay
+/// When `pk_len == 36`, `msg_len == 36`, `sig_len == 5646`, and all three pointers are non-null,
+/// `pk`, `msg`, and `sig` must point to 36, 36, and 5646 readable bytes respectively, which stay
 /// unchanged until the call returns (no other thread writes them), on every target. Otherwise the
 /// input pointers are never dereferenced.
 ///
-/// On Linux the caller must also provide at least `22,320` bytes of stack below the entry stack
-/// pointer on x86-64 (`22,208` bytes on `AArch64`; `16 + sphincsStackSize`), and each of the three
+/// On Linux the caller must also provide at least `17,168` bytes of stack below the entry stack
+/// pointer on x86-64 (`17,232` bytes on `AArch64`; `16 + sphincsStackSize`), and each of the three
 /// buffers, as the proof of the Linux verifier assumes besides their being unchanged:
 /// - does not wrap around the end of the address space;
 /// - does not overlap that stack region below the entry stack pointer.

@@ -8,11 +8,12 @@
 module
 
 import LeanVM.Guest.B1.Digest.LoopComplete
-public import LeanVM.Guest.B1.Digest.ClaimListCChk
 import LeanVM.Guest.B1.Main.KidsT
 public import LeanVM.Guest.Budget.Bounded
 import LeanVM.Guest.B1.Main.RelAtInP
-public import LeanVM.Guest.B1.Main.MainPops
+public import LeanVM.Guest.B1.Main.SpliceS
+public import LeanVM.Guest.B1.Digest.LoopsDefs
+public import LeanVM.Guest.B1.Fwd.Canon
 public import LeanVM.Guest.Budget.BoundedL
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.B1.Da.LevelsComplete

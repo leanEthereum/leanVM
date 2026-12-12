@@ -70,9 +70,9 @@ def osTupOk (C : Cert) (body : List Stmt) (start : ℕ) (w : ℕ × ℕ × ℕ �
     t.2 == [C.locs.getD w.2.1 0, C.locs.getD 0 0] && Nat.blt w.1 start && Nat.blt w.2.2.1 w.1 &&
     match stmtAt body w.1, stmtAt body w.2.2.1 with
     | .dispatch x names args _, .match_ y arms =>
-        x == .n 0 && y == .n 0 && Nat.ble names.length 4 && Nat.ble arms.length 4 && args.length == 9 &&
-          args.getD 7 (.n 0) == .n B1.Whir.osTabs && args.getD 6 (.n 0) == .n w.2.1 &&
-          sqArmOk (arms.getD r []) (args.getD 8 (.n 0)) S &&
+        x == .n 0 && y == .n 0 && Nat.ble names.length 4 && Nat.ble arms.length 4 && args.length == 5 &&
+          args.getD 3 (.n 0) == .n B1.Whir.osTabs && args.getD 2 (.n 0) == .n w.2.1 &&
+          sqArmOk (arms.getD r []) (args.getD 4 (.n 0)) S &&
           lpTable.any fun e ↦ e.1 == names.getD r 0 && e.2.2.1 - e.2.2.2 == pd &&
             lpCovers S n e.2.2.1 e.2.2.2
     | _, _ => false

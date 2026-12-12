@@ -21,15 +21,19 @@ CACHE = os.environ.get('CORE_MODE_CACHE', os.path.join(HERE, '..', '..', '.lake'
 sys.setrecursionlimit(1000000)
 
 
+_GUEST = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest')
+# what the parse reads: the packs' cores, bundles, cells and signatures, the guest's data and the statement's
+# (`data.core_texts`, `data.bundles`, `compiled.load`), and the parsing scripts
+INPUTS = ([os.path.join(_GUEST, 'Pack', '*', f) for f in ('Core*.lean', 'Bundle.lean', 'Cells*.lean', 'Sig.lean')] +
+          [os.path.join(_GUEST, 'Data', f + '.lean') for f in ('Functions', 'FrameSizes', 'NameStrings', 'Pows')] +
+          [os.path.join(HERE, '..', '..', '..', 'Statement', 'Data', '*.lean'), os.path.join(HERE, 'coreir.py'),
+           os.path.join(HERE, 'compiled.py'), os.path.join(HERE, '..', 'bridge-cert', 'data.py')])
+
+
 def _inputs():
-    """The digest of what the parse reads: the guest's generated packs (but what guest-cert writes after them,
-    `memo.LATE`) and data, the statement's data, and the parsing scripts."""
-    guest = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest')
-    pats = [os.path.join(guest, 'Pack', '*', '*.lean'), os.path.join(guest, 'Data', '*.lean'),
-            os.path.join(HERE, '..', '..', '..', 'Statement', 'Data', '*.lean'), os.path.join(HERE, 'coreir.py'),
-            os.path.join(HERE, 'compiled.py'), os.path.join(HERE, '..', 'bridge-cert', 'data.py')]
+    """The digest of what the parse reads (`INPUTS`)."""
     h = hashlib.sha256()
-    for p in sorted(f for pat in pats for f in glob.glob(pat) if not memo.LATE.search(os.path.abspath(f))):
+    for p in sorted(f for pat in INPUTS for f in glob.glob(pat)):
         h.update(os.path.relpath(p, HERE).encode() + b'\0')
         with open(p, 'rb') as fh:
             h.update(hashlib.sha256(fh.read()).digest())

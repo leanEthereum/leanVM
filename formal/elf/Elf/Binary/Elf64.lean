@@ -11,7 +11,8 @@ Provides:
 - Authoritative `PT_DYNAMIC` parsing (`DT_SYMTAB`, `DT_STRTAB`, `DT_STRSZ`, `DT_HASH`,
   `DT_GNU_HASH`, `DT_RELA`/`DT_RELASZ`, `DT_JMPREL`/`DT_PLTRELSZ`), matching Linux `ld.so` even
   when section headers are stripped (`e_shnum == 0`), while rejecting `DT_TEXTREL`, `DF_TEXTREL`,
-  `DT_REL`, `DT_RELR`, and PLT relocations without `DT_PLTREL = DT_RELA`.
+  `DT_REL`, `DT_RELR`, PLT relocations without `DT_PLTREL = DT_RELA`, and a `PT_DYNAMIC` that ends
+  before its `DT_NULL`.
 - Optional section header parsing for `.symtab` discovery hints.
 - Virtual-address segment mapping (`vaddrToSlice`, `vaddrFlags`) with pairwise-disjoint `PT_LOAD`
   validation (`loadSegmentsDisjoint`).
@@ -20,9 +21,10 @@ Provides:
   relocations overlapping verified code or `.rodata` ranges (`noRelasInRange`, each relocation
   type taking its own write width, `relaWidth`), `PT_GNU_RELRO` coverage of writable GOT slots,
   apart from the words that lazy binding writes (`lazyBindWords`), in a file that a dynamic loader
-  starts (read-only GOT slots in one that may run without one, `runsWithoutLoader`), absence of
-  internal verifier symbols from `PT_DYNAMIC` `.dynsym`, and hardened `R_X86_64_RELATIVE`
-  (`symIdx == 0`, non-negative `addend`) or local static GOT slot resolution.
+  starts (read-only GOT slots in one that may run without one, `runsWithoutLoader`), GOT slots
+  outside `PT_DYNAMIC`, absence of internal verifier symbols from `PT_DYNAMIC` `.dynsym`, and
+  hardened `R_X86_64_RELATIVE` (`symIdx == 0`, non-negative `addend`) or local static GOT slot
+  resolution.
 - Rejection of dynamic relocation types outside a per-machine allow list, and of a static
   `ET_EXEC` whose relocation sections it cannot rule out.
 -/
@@ -395,10 +397,12 @@ def vaddrToFileOff (bs : ByteArray) (phdrs : List Phdr) (vaddr size : Nat) : Opt
   | some p => some (p.pOffset + (vaddr - p.pVaddr))
   | none => none
 
-/-- Parse `Elf64_Dyn` `(d_tag, d_val)` pairs from `PT_DYNAMIC`, stopping at `DT_NULL`. -/
+/-- Parse `Elf64_Dyn` `(d_tag, d_val)` pairs from `PT_DYNAMIC`, stopping at `DT_NULL`, which must
+lie inside the segment: the loader reads entries up to the first `DT_NULL`, whatever the segment's
+size. -/
 def parseDynEntriesAux (bs : ByteArray) (base : Nat) :
     Nat → Nat → List (UInt64 × UInt64) → Except String (List (UInt64 × UInt64))
-  | 0, _, acc => pure acc.reverse
+  | 0, _, _ => throw "PT_DYNAMIC has no DT_NULL"
   | rem + 1, idx, acc => do
     let off := base + idx * 16
     let some tag := readU64LE bs off | throw "truncated Elf64_Dyn d_tag"
@@ -458,9 +462,9 @@ def parseGnuHashCount (bs : ByteArray) (phdrs : List Phdr) (gnuHashVa : Nat) : E
       scanGnuChainAux bs startOff (maxRemBytes / 4) maxBucket
 
 /-- Parse `.dynsym` and all dynamic `Rela` tables authoritatively from `PT_DYNAMIC` (matching Linux
-`ld.so`), rejecting `DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`, and PLT entries without
+`ld.so`), rejecting `DT_TEXTREL`, `DF_TEXTREL`, `DT_REL`, `DT_RELR`, PLT entries without
 `DT_PLTREL = DT_RELA` (glibc skips `DT_JMPREL` without `DT_PLTREL`, musl takes the record size
-from it). -/
+from it), and a segment that ends before its `DT_NULL` (`parseDynEntriesAux`). -/
 def parseDynamic (bs : ByteArray) (ehdr : Ehdr) (phdrs : List Phdr) (shdrs : List Shdr) :
     Except String (List Sym × List Rela) := do
   let dynPhdrs := phdrs.filter (fun p => p.pType == PT_DYNAMIC)
@@ -851,7 +855,8 @@ def File.lazyBindWords (f : File) : List Nat :=
       else acc
     | none => []
 
-/-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, enforcing
+/-- Resolve an 8-byte GOT slot at `slotVaddr` to the value the loader leaves in it, outside
+`PT_DYNAMIC` (which glibc's loader writes with no relocation record, `DT_DEBUG` for one), enforcing
 `PT_GNU_RELRO` (with `page`-sized pages) on writable segments, where the slot must not overlap a
 word that lazy binding writes (`lazyBindWords`), and `relativeType`-only (`symIdx == 0`,
 `addend ≥ 0`) relocations: exactly one on `ET_DYN`, at most one on `ET_EXEC`, whose slot without a
@@ -863,6 +868,10 @@ def File.resolveGotSlot (f : File) (slotVaddr : Nat) (relativeType : UInt32 := R
     (page : Nat := PAGE_SIZE) : Except String Nat := do
   let some flags := f.vaddrFlags slotVaddr 8
     | throw s!"GOT slot {hexNat slotVaddr} not in any PT_LOAD segment"
+  if f.phdrs.any fun p =>
+      p.pType == PT_DYNAMIC && !decide (p.pVaddr + p.pMemsz ≤ slotVaddr ∨ slotVaddr + 8 ≤ p.pVaddr) then
+    throw s!"GOT slot {hexNat slotVaddr} overlaps PT_DYNAMIC, which the loader writes with no \
+      relocation"
   if (flags &&& PF_W) != 0 then
     if f.runsWithoutLoader page then
       throw s!"GOT slot {hexNat slotVaddr} of an executable without PT_INTERP is in a writable \

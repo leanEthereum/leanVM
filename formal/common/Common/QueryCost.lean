@@ -136,6 +136,32 @@ theorem isQueryBoundP_of_costAtMost {ι : Type} {spec : OracleSpec.{0, 0} ι} {�
     · simp only [hp, ite_false, Nat.sub_zero, not_false_eq_true, true_or, true_and] at h hk ⊢
       exact hk
 
+/-- **A weight's bound scales.** -/
+theorem QueryCostAtMost.mul_weight {oa : OracleComp spec α} {w : ι → ℕ} {a : ℕ} (k : ℕ)
+    (h : QueryCostAtMost oa w a) : QueryCostAtMost oa (fun t ↦ k * w t) (k * a) := by
+  induction oa using OracleComp.inductionOn generalizing a with
+  | pure x => trivial
+  | query_bind t k' ih =>
+    rw [isWeightBound_query_bind_iff] at h ⊢
+    refine ⟨Nat.mul_le_mul_left k h.1, fun u ↦ ?_⟩
+    rw [← Nat.mul_sub]
+    exact ih u (h.2 u)
+
+/-- Weight bounds add along a bind whose continuation is bounded on the support. -/
+theorem QueryCostAtMost.bind_of_support {w : ι → ℕ} {α β : Type} {oa : OracleComp spec α}
+    {ob : α → OracleComp spec β} {a b : ℕ} (ha : QueryCostAtMost oa w a)
+    (hb : ∀ x ∈ support oa, QueryCostAtMost (ob x) w b) : QueryCostAtMost (oa >>= ob) w (a + b) := by
+  induction oa using OracleComp.inductionOn generalizing a with
+  | pure x =>
+    simpa using (hb x (by simp)).mono (Nat.le_add_left b a)
+  | query_bind t k ih =>
+    rw [bind_assoc, isWeightBound_query_bind_iff]
+    rw [isWeightBound_query_bind_iff] at ha
+    refine ⟨ha.1.trans (Nat.le_add_right _ _), fun u ↦ ?_⟩
+    refine (ih u (ha.2 u) fun x hx ↦ hb x ?_).mono (by omega)
+    simp only [mem_support_bind_iff]
+    exact ⟨u, by simp, hx⟩
+
 namespace QueryCount
 
 variable {Index : Type} {spec : OracleSpec Index} {Result Next : Type}

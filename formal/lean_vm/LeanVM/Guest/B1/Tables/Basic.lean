@@ -52,7 +52,7 @@ theorem tb_rel_pre {P : Core.Program} {rd : Reader} {f : FnId} {fn : Fn} (hf : P
 /-! ## Memory -/
 
 /-- Words read at `p·g^a` are words read at `p` from offset `a`. -/
-theorem tbReadsAt_gen_pow_mul {rd : Reader} {p : E} {a : ℕ} {xs : List E} :
+theorem tbReadsAt_gen_pow_mul {rd : K → Option E} {p : E} {a : ℕ} {xs : List E} :
     ReadsAt rd (p * gen ^ a) xs ↔ ∀ k (hk : k < xs.length), LoadHolds rd p (a + k) xs[k] := by
   simp only [ReadsAt, loadHolds_mul_gen_pow]
 

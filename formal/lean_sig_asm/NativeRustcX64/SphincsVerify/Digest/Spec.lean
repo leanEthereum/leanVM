@@ -5,26 +5,31 @@ public import NativeRustcX64.SphincsVerify.Digest.Index
 /-!
 # Region 2, the digest: `DigestSpec` (x86-64)
 
-From `AtHMsg` at `b43` to `AtFors` at `b58`: `h_msg`'s hasher (`absorb_spec`), its two calls
-(`hash0_spec`, `hash1_spec`, `hMsg_spec`), `digest_fields`' leaves (`loop_spec`) and index, the
-FORS loop's registers (`index_spec`).
+From `AtHMsg` at `b28` to `AtFors` at `b32`: `keccak256::hash` of the `H_msg` input (`hash_step`),
+the alignment (`align_step`), `digest_fields`' leaves (`loop_spec`), then the index's words, the
+copy of the leaves and the FORS loop's registers (`copy_step`). The direction flag, clear at the
+start, is kept by every step (`DfKept`): the `rep movsq` of `b31` runs with it clear.
 -/
 
 namespace NativeRustcX64.SphincsVerifyProof
 
-open Digest
+open Digest NativeRustcX64.Sphincs.SphincsVerify
 
 public section
 
 /-- **Region 2, the digest** (x86-64). -/
 theorem digest_spec [Host] : DigestSpec := by
-  intro r hp hc hpre m hA
-  exact Run.stage r (absorb_spec r hp hc hpre hA) fun m₁ h₁ ↦
-    Run.stage r (hash0_spec r hp hc hpre h₁) fun m₂ h₂ ↦
-    Run.stage r (hash1_spec r hp hc hpre h₂) fun m₃ h₃ ↦
-    Run.stage r (hMsg_spec r hp hpre h₃) fun m₄ h₄ ↦
-    Run.stage r (loop_spec r hp hpre (length_hMsgBytes r) h₄) fun m₅ h₅ ↦
-    index_spec r hp hc hpre h₅
+  intro r hp hc hdfk hpre m ⟨hA, hdf⟩
+  have pre : Eventually (step1 Host.exe)
+      (fun st ↦ st.pc = r.pc b31Offset ∧ AfterLoop r (hdigest r) st.data) ⟨m, r.pc b28Offset⟩ :=
+    Run.stage r (hash_step r hp hc hpre hA) fun m₁ h₁ ↦
+      Run.stage r (align_step r hp hpre h₁) fun m₂ h₂ ↦
+        loop_spec r hp hpre (length_hdigest r) h₂
+  refine eventually_trans _ _ _ _ (Eventually.dfKept hdfk pre) fun st ⟨⟨hpc, hL⟩, hdf'⟩ ↦ ?_
+  obtain ⟨m₃, pc₃⟩ := st
+  simp only at hpc hdf'
+  subst hpc
+  exact copy_step r hp hpre hdfk hL (hdf'.trans hdf)
 
 end
 

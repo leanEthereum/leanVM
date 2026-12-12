@@ -1,9 +1,9 @@
 /-
   LeanVM.Guest.CoreMode.Fam.RefOk
 
-  The reference's part of each instruction's modedness (`RefOk`) from the reference step: a `MUL`
-  holds, and a `DEREF`'s address and a taken `JUMP`'s frame, when a power of `g` below `2^62`, are
-  below `maxCells`.
+  The reference's part of each instruction's modedness (`RefOk`) from the reference step, at the
+  state after the pc's hints: a `MUL` holds, and a `DEREF`'s address and a taken `JUMP`'s frame,
+  when a power of `g` below `2^62`, are below `maxCells`.
 -/
 
 module
@@ -93,20 +93,24 @@ theorem step_reads {prog : LeanIsaProgram} {adv : Advice} {C : Ctx} (hC : Ctx.of
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨v, hv, -⟩ := h
     exact ⟨_, hsm.1, v, hv⟩
-  · obtain ⟨-, -, -, -, l, rfl, hl⟩ := hdec
+  · obtain ⟨-, -, l, rfl, hl⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
-    obtain ⟨input, hin, -⟩ := h
+    obtain ⟨cells, hin, -⟩ := h
+    unfold readCells at hin
+    rw [List.finRange_succ, List.foldr_cons] at hin
+    simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at hin
+    obtain ⟨v, hv, -⟩ := hin
     rw [List.finRange_succ] at hl
     obtain ⟨k, l', hk, -, rfl⟩ := List.forall₂_cons_left_iff.mp hl
-    have hv := (readAllCells_eq_some_iff _ _ _ _).mp hin 0
     rw [← hk] at hv
     exact ⟨k, hsm.1 k (by simp), _, hv⟩
 
-/-- **`RefOk` from the reference step**, a taken `JUMP`'s frame a power below `2^62`. -/
+/-- **`RefOk` from the reference step**, at the state `s1` after the pc's hints: a taken `JUMP`'s frame
+a power below `2^62`. -/
 theorem refOk_of_pow {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : MemoryImage κ}
-    {C : Ctx} (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s : St} (hs : Fine (refMem img) s)
+    {C : Ctx} (hκ : κ ≤ 28) (hC : Ctx.of prog adv = .ok C) {s s1 : St} (hs : Fine (refMem img) s)
     (hon : OnRef prog img n s) {op : Op} (hop : C.ops[s.pc]? = some op)
-    (hp : PtrPow (refMem img) s op) : RefOk (refMem img) s op := by
+    (hp : PtrPow (refMem img) s op) (hm : Moves (refMem img) s s1) : RefOk (refMem img) s1 op := by
   obtain ⟨hsize, hdecC⟩ := ctx_of_spec hC
   obtain ⟨hlt, hrun⟩ := hon
   obtain ⟨hpc, hop'⟩ := Array.getElem?_eq_some_iff.mp hop
@@ -124,14 +128,15 @@ theorem refOk_of_pow {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : 
   rw [step_of_fetch_eq_some (prog.fetch_gpow ⟨s.pc, hpc2⟩), LeanVM.Semantics.execute] at hstep
   generalize prog.instructions ⟨s.pc, hpc2⟩ = ins at hstep hdec
   have hrd := refRd_img hκ img
+  have hfp1 : s1.fp = s.fp := hm.fp
   cases op with
   | deref a o c mode =>
     cases ins <;> simp only [OpOf] at hdec
     obtain ⟨rfl, rfl, rfl, rfl⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hstep
     obtain ⟨p, hp1, -, -, v3, -, v2, hv2, -⟩ := hstep
-    show ∃ b < maxCells, (refMem img (s.fp + a)).limb 0 * Parameters.g ^ o = Parameters.g ^ b
-    rw [(hrd.at hs.fp hsm.1 hp1).2]
+    show ∃ b < maxCells, (refMem img (s1.fp + a)).limb 0 * Parameters.g ^ o = Parameters.g ^ b
+    rw [hfp1, (hrd.at hs.fp hsm.1 hp1).2]
     obtain ⟨i, hi, -⟩ := (MemoryImage.read_eq_some_iff (by omega) img).mp hv2
     have hi' : (i : ℕ) < 2 ^ 28 := lt_of_lt_of_le i.isLt (Nat.pow_le_pow_right (by norm_num) hκ)
     exact ⟨i, by unfold maxCells; omega, by rw [hi]⟩
@@ -140,8 +145,8 @@ theorem refOk_of_pow {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : 
     obtain ⟨rfl, rfl, rfl⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hstep
     obtain ⟨va, ha, vb, hb, vc, hc, u, hg, -⟩ := hstep
-    show refMem img (s.fp + a) * refMem img (s.fp + b) = refMem img (s.fp + c)
-    rw [(hrd.at hs.fp hsm.1 ha).2, (hrd.at hs.fp hsm.2.1 hb).2, (hrd.at hs.fp hsm.2.2 hc).2]
+    show refMem img (s1.fp + a) * refMem img (s1.fp + b) = refMem img (s1.fp + c)
+    rw [hfp1, (hrd.at hs.fp hsm.1 ha).2, (hrd.at hs.fp hsm.2.1 hb).2, (hrd.at hs.fp hsm.2.2 hc).2]
     simp only [guard] at hg
     split_ifs at hg with hv
     exact hv.symm
@@ -150,6 +155,8 @@ theorem refOk_of_pow {prog : LeanIsaProgram} {adv : Advice} {κ n : ℕ} {img : 
     obtain ⟨rfl, rfl, rfl⟩ := hdec
     simp only [executeWith, Option.bind_eq_bind, Option.bind_eq_some_iff] at hstep
     obtain ⟨vc, hc, vd, -, vf, hf, -, -, e⟩ := hstep
+    show refMem img (s1.fp + c) ≠ 0 → ∃ k < maxCells, (refMem img (s1.fp + f)).limb 0 = Parameters.g ^ k
+    rw [hfp1]
     intro hnz
     change refMem img (s.fp + c) ≠ 0 → PowWord (refMem img (s.fp + f)) at hp
     have hcM := (hrd.at hs.fp hsm.1 hc).2

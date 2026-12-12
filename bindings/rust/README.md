@@ -7,7 +7,7 @@ The Rust facade that the Python, Node.js, Java, Go, Zig and Nim bindings wrap: l
 ```rust
 use lean_pq::{sphincs, xmss};
 
-let message = [0x42; 32];
+let message = [0x42; 36];
 
 let xmss_key = xmss::SecretKey::pruned([0x01; 32], 0..=1023)?; // a testnet key: from_seed(seed) is the specification's
 let signature = xmss_key.sign(&message, 7)?;
@@ -19,28 +19,28 @@ sphincs_key.public_key().verify(&message, &signature)?;
 # Ok::<(), lean_pq::Error>(())
 ```
 
-- Public keys, messages and secret keys (a seed) are 32 bytes.
+- Public keys and messages are 36 bytes; secret keys (a seed) are 32.
 - leanXMSS is stateful: a key has `2^32` leaf indices and must never sign two messages at the same one. Persist a high-water leaf index next to the key and advance it before publishing a signature.
 - Building a leanXMSS key (`generate`, `from_seed`, `from_bytes`) hashes all `2^32` one-time keys, which takes hours on one core: build it once and keep its cache (below). The build runs on one thread and can be neither interrupted nor resumed; building the cache in parts, on several threads and with checkpoints, is a coming addition.
 - `xmss::SecretKey::pruned(seed, first..=last)` builds a key over those leaf indices only, for testnets and custom setups as in the example: its public key is not the specification's, so keep the range with the seed. An empty range and a leaf index outside the range are errors.
-- leanSPHINCS is stateless; a key signs at most `2^30` messages.
+- leanSPHINCS is stateless; a key signs at most `sphincs::SIGNATURE_LIMIT` (340,000) messages. Building a key (`generate`, `from_seed`, `from_bytes`) hashes the first `2^10` one-time keys of the top tree, about 565 thousand Keccak permutations, and each `sign` hashes them again, before the signature's own hashing.
 - `to_bytes()` is the key's 32-byte seed, which is secret, so `from_bytes` rebuilds the specification's key. Restore a pruned leanXMSS key with `xmss::SecretKey::pruned` and its range, or from its cache.
-- `xmss::SecretKey::cache_to_bytes()` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (64 MiB for the specification's key). `xmss::SecretKey::from_cache_bytes(seed, &public_key, &cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key.
+- `xmss::SecretKey::cache_to_bytes()` returns the key's cache, which is not secret: its range and the lowest level of its tree the key stores (72 MiB for the specification's key). `xmss::SecretKey::from_cache_bytes(seed, &public_key, &cache)` loads the key, pruned or not, from it instead of building the tree again, checking it against the public key. Pass the authentic public key, never a copy stored beside the cache: the check does not tie the root to the seed, and a forged root makes the key sign again at a one-time key it already used.
 
 ## VRF
 
 ```rust
 use lean_pq::vrf;
 
-let key = vrf::Key::pruned([0x03; 32], 1000..2000)?; // a testnet range: Key::new(seed) is the whole tree
+let key = vrf::Key::pruned([0x03; 32], 1000..=1999)?; // a testnet range: Key::new(seed) is the whole tree
 let root = key.root();
 vrf::verify(&root, 1500, &key.proof(1500)?)?;
 # Ok::<(), lean_pq::Error>(())
 ```
 
-A key is a 32-byte seed. `Key::new(seed)` builds the `pq` specification's key, whose root, `compute_vrf_root(seed)`, depends on the seed alone; it hashes all `2^31` slots, which is slow, so keep its cache (below). `Key::pruned(seed, start..end)` builds a key over the slots `[start, end)` only, for testnets as in the example: its root is not the specification's, so keep the range with the seed. A proof costs about `3 sqrt(R)` hashes for `R` slots. A proof is 1024 bytes: the slot's secret, then its leaf's 31 siblings, which reveal no other secret. An empty range, a range past `2^31` and a slot outside the range are errors.
+A key is a 32-byte seed. `Key::new(seed)` builds the key over the full tree, whose root depends on the seed alone; it hashes all `2^32` slots, which is slow, so keep its cache (below). `Key::pruned(seed, first..=last)` builds a key over the slots `first` to `last` only, both included, for testnets as in the example: its root is not the full tree's, so keep the range with the seed. A key keeps its tree from one cached layer of about `sqrt(R)` nodes up to the root, for `R` slots. A proof rebuilds the slot's subtree below that layer: about `2 sqrt(R)` permutations, plus at most 272 for each batch of 1024 secrets in that subtree. A proof is 1188 bytes: the slot's 36-byte secret, then its leaf's 32 36-byte siblings, which reveal no other secret. An empty range and a slot outside the range are errors.
 
-`Key::cache_to_bytes()` encodes the key's cache, its range and cached layer (about `32 sqrt(R)` bytes, no secret), and `Key::from_cache_bytes(seed, &root, &cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
+`Key::cache_to_bytes()` encodes the key's cache, its range and cached layer (about `36 sqrt(R)` bytes, no secret), and `Key::from_cache_bytes(seed, &root, &cache)` rebuilds the key from its seed and that cache without hashing the range, failing if the cache does not lead to `root`.
 
 ## Aggregate
 
@@ -49,7 +49,7 @@ Aggregation is the default `aggregation` feature; without it the crate only sign
 ```rust,no_run
 use lean_pq::{aggregate, sphincs, xmss, Aggregate};
 
-let message = [0x42; 32];
+let message = [0x42; 36];
 let xmss_key = xmss::SecretKey::pruned([0x01; 32], 0..=1023)?;
 let sphincs_key = sphincs::SecretKey::from_seed([0x02; 32]);
 

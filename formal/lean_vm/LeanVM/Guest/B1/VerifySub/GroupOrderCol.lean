@@ -259,33 +259,38 @@ theorem placementsOf_length (kappas : List ℕ) : (placementsOf kappas).1.length
   unfold placementsOf
   simp
 
+private theorem cpC0_succ : ∀ j < 9, cpC0 j < cpC0 (j + 1) := by decide +kernel
+
+private theorem nColGroups_eq : nColGroups = 9 := by decide +kernel
+
 /-- **`colGroupOrder` is `certify_placement`'s honest group order**, as indices. -/
 theorem colGroupOrder_eq_count {layout : Layout} {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6)
     (hP : layout.placements = (placementsOf (columnKappas lm guestLogBytecode hs)).1) :
     Hints.colGroupOrder layout = (cpGOrd lm hs).map Hints.count := by
   have hk := columnKappas_length lm guestLogBytecode hs
-  have hcols : Hints.committedColumns layout = committedCols 158 := by
+  have hcols : Hints.committedColumns layout = committedCols nGlobalCols := by
     unfold Hints.committedColumns
     rw [hP, placementsOf_length, hk]
     rfl
-  have hKs : (cpKs lm hs).length = 94 := by rw [cpKs_eq hl]; simp
-  have h94 : (committedCols 158).length = 94 := committedCols_158_length
+  have hKs : (cpKs lm hs).length = nCommittedCols := by rw [cpKs_eq hl]; simp
   have hκ : ∀ j < 9, ∀ x, cpC0 j ≤ x → x < cpC0 (j + 1) → (cpKs lm hs).getD x 0 = cpKg lm hs j := by
     intro j hj x h1 h2
-    have hx : x < 94 := lt_of_lt_of_le h2 (cpC0_le j hj)
+    have hx : x < 99 := lt_of_lt_of_le h2 (cpC0_le j hj)
     obtain ⟨e1, e2⟩ := cp_group_const j hj x hx h1 h2
     rw [cpKs_eq hl, List.getD_eq_getElem _ _ (by simpa using hx), List.getElem_map, List.getElem_range]
     simp only [cpKc, cpKg, e1, e2, cpSrc, cpAdj]
   have h := runHeads_sortOff (cpKs lm hs) (m := 9) cpC0 (cpKg lm hs) 0 (colGroupsH.getD · 0)
-    (fun i => (layout.placement ((committedCols 158).getD i 0)).index) cpC0_zero (by rw [hKs]; rfl) cpC0_lt hκ
-    (fun j hj x h1 h2 => (colGroupsH_eq j hj x (lt_of_lt_of_le h2 (cpC0_le j hj)) h1 h2).trans (Nat.zero_add j).symm)
+    (fun i => (layout.placement ((committedCols nGlobalCols).getD i 0)).index) cpC0_zero (by rw [hKs]; decide +kernel)
+    cpC0_succ hκ
+    (fun j hj x h1 h2 => (colGroupsH_eq j (by rw [nColGroups_eq]; exact hj) x (lt_of_lt_of_le h2 (cpC0_le j hj)) h1 h2).trans (Nat.zero_add j).symm)
     (fun i hi => by
       rw [placement_committed hk hP (by rw [hKs] at hi; exact hi)]
       rfl)
   rw [hKs] at h
   simp only [Nat.zero_add, List.map_id'] at h
   dsimp only [Hints.colGroupOrder]
-  rw [hcols, h94]
+  rw [hcols, committedCols_length,
+    show Hints.runGroups 0 none ((committedCols nGlobalCols).map Hints.colKey) = colGroupsH from rfl]
   exact congrArg (List.map Hints.count) h
 
 theorem cpGOrd_lt {lm : ℕ} {hs : List ℕ} : ∀ n ∈ cpGOrd lm hs, n < 9 := fun _ hn =>

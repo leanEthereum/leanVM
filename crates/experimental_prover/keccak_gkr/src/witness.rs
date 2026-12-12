@@ -399,10 +399,8 @@ impl Witness {
         unsafe { Self::from_extents(shape, vec![extent], written, padding.map(|(extent, _)| extent)) }
     }
 
-    /// Write the committed lanes of every block into `committed`, laid out as `generate` does.
-    ///
-    /// - Block `g`'s lanes are `lanes[g]`.
-    /// - The blocks past them are the padding block.
+    /// Write the committed lanes of every block into `committed`, laid out as `generate` does: block `g`'s lanes are
+    /// `lanes[g]`, the blocks past them the padding block's.
     pub fn write_committed(shape: Shape, lanes: &[Vec<u64>], committed: &mut [MaybeUninit<F64>]) {
         let column = Column::new(shape, committed);
         let padding = (lanes.len() < shape.n_blocks()).then(|| block_lanes(shape.depth, &[]));

@@ -14,9 +14,9 @@ public import LeanVM.Guest.Check
 /-!
 # The sharing check's definitions
 
-Bit sets (`bitN`, `setBit`, `bitsOf`); a key's input cells (`keyCells`, `packCells`, `keccakOp`);
-the certificate's lists (`listsOk`: the fixed cells, temporaries and frame runs in the frame, one
-value per cell; `listed`, `listedT`); the cells kept apart (`apart`, `bitsNodup`, `siteCells`).
+Bit sets (`bitN`, `setBit`, `bitsOf`); the certificate's lists (`listsOk`: the fixed cells,
+temporaries and frame runs in the frame, one value per cell; `listed`, `listedT`); the cells kept
+apart (`apart`, `bitsNodup`, `siteCells`).
 Their facts are in `ShareFacts`, so that an edit of a proof rebuilds none of the kernel's checks.
 -/
 
@@ -37,24 +37,6 @@ def setBit (s n : ℕ) : ℕ := Nat.lor s (Nat.shiftLeft 1 n)
 
 /-- The bit set of a list. -/
 def bitsOf (l : List ℕ) : ℕ := l.foldl setBit 0
-
-/-- The cells of a list packed, cell `m` in the `m`-th base-`2^16` digit. -/
-def packCells : List ℕ → ℕ
-  | [] => 0
-  | c :: cs => Nat.add c (Nat.mul (packCells cs) 65536)
-
-/-! ## Atoms -/
-
-/-- The key of written cell `k` of a `KECCAK` in the layouts `inOdd`, `outOdd`: `4` to `55` for
-`k < 13`. -/
-def keccakOp (k : ℕ) (inOdd outOdd : Bool) : ℕ := 4 + 4 * k + 2 * inOdd.toNat + outOdd.toNat
-
-/-- A key's input cells, a sum's and a product's two in order. -/
-def keyCells (op : ℕ) (cs : List ℕ) : List ℕ :=
-  match op, cs with
-  | 0, [a, b] => bif Nat.ble a b then [a, b] else [b, a]
-  | 1, [a, b] => bif Nat.ble a b then [a, b] else [b, a]
-  | _, cs => cs
 
 /-! ## What the certificate lists -/
 

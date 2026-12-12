@@ -1,234 +1,291 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsComplete
 
-  `verify_sig_lean_sphincs` (`lean_ethereum.py`) is complete, loading
-  only the claim and the byte table (`verify_sig_lean_sphincs_complete_loads_of`), given its
-  blocks' completeness (`SphincsBlocksComplete`).
+  `verify_lean_sphincs` inline in `main_loop3`, and its layers' calls of `sp_layer`, completely: a
+  verifying signature's honest words make their statements hold, popping its hints.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsTopComplete
-import LeanVM.Guest.B1.Sig.SphincsData
-public import LeanVM.Guest.B1.Sig.SphincsLoads
+public import LeanVM.Guest.B1.Sig.SphincsPops
+public import LeanVM.Guest.B1.Sig.SphincsHonestRef
+public import LeanVM.Guest.B1.Sig.ClaimRaw
+public import LeanVM.Guest.B1.Sig.Frame
+public import LeanVM.Guest.Memory.Regions
+import LeanVM.Guest.B1.Sig.SphincsLinksAll
+import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
-import LeanVM.Guest.StmtsAppend
-import LeanVM.Guest.B1.Sig.SphincsGlue
-import LeanVM.Guest.B1.Sig.CompleteKit
+import LeanVM.Guest.Data.ValNames.main_loop3
+-- Read by the decided facts; they also keep `lake-build.py --dev`'s kernel on this module (`CORE_READ`).
+public import LeanVM.Guest.Pack.main_loop3.Core
+public import LeanVM.Guest.Pack.sp_layer.Core
 
 /-!
-# `verify_sig_lean_sphincs`, complete
+# `verify_lean_sphincs`, completely
 
-`G` is `lean_ethereum.py`. The body (`sBody_splitC`) is the statements before the root's check
-(`sPre`): the digest and FORS (`sBottom_complete`), the bottom layer, the middle layer's address
-(`sMidAddrs_vals`), the middle layer, the top layer's address (`sTopAddrs_vals`) and the top layer
-(`layer_stage_vals`); then `root[0] == pk_root` and the return. The statement's verification
-by stages (`verifyWithKeccak_iff_stages`) gives each layer's root from the one below, the FORS key
-at the bottom (`sForsKeyOf_eq`), the key's root at the top. The loads are the claim's and the byte
-table's (`listLoadsB` of `loadPtrs sPre`, `sBody_loads`). `sPre_complete_vals` also gives the three calls of
-`sp_wots`, the honest ones (`SpCallsAt`).
+`sphSeg` reads two values it does not define, the claim's pointer `sphSigner` and the window table
+`sphBb`, and defines values numbered `sphLo ..< sphHi` (`sph_frame`, decided). So names `ρ`
+satisfying `sphincsRef`, the pointer's and the table's words theirs, complete it
+(`sphincs_complete_of_sat`) wherever the call relation reads `sp_layer` as `spLayerR`: the
+valuation taking `sphMap.sig ρ` on `sphLo ..< sphHi` and `σ` elsewhere (`sphPatch`).
+
+A verifying signature's honest words (`sphHonest`) satisfy `sphincsRef` (`sphincsRef_honest`), so
+`verify_lean_sphincs_complete`: the statements hold and pop the signature's entries in the guest's
+order (`sphSegPops`, the hints stream by stream: `sphSegPops_sameStreams`), each layer's call
+splicing in its own (`spLayerPops`). Each call (`sph_seg_calls`) is on the words its argument terms
+take, and `sp_layer` is complete there (`sp_layer_honest`), loading only the window table's first
+`256` words. The check's own two loads of the window table are there too (`sphHonest_tab`).
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Value
-open LeanVM.Protocol.Verifier (eOfNat)
-open LeanVM.Protocol.KeccakHash
-
-open LeanVM.Guest.Memory (FallPops SplicePops)
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Guest.Memory LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-variable {C : CallRel} {rd : Reader}
+/-! ## The segment's values -/
 
-/-! ## The body's stages -/
+/-- A value `sphSeg` may name: the claim's pointer, the window table, or one numbered
+`sphLo ..< sphHi`. -/
+def sphValOk (v : V) : Bool :=
+  v == sphSigner || v == sphBb || (v.path == [] && v.tag == 0 && sphLo ≤ v.idx && v.idx < sphHi)
 
-/-- The statements before the root's check. -/
-def sPre : List Stmt :=
-  (sDigestBlock ++ (sForsAddrs ++ sForsB.1)) ⧺
-    (sLayerB.1 ++ (sMidAddrs ++ (sLayerM.1 ++ (sTopAddrs ++ sLayerT.1))))
-
-theorem sBody_splitC : sBody = sPre ⧺ [.atom (.assertEq sLayerT.2.2 sRoot), .ret []] := by
-  simp only [sBody, sAfterDigest, sPre, List.append_assoc]
-
-theorem sMidAddrs_seq : SeqOK 5398 sMidAddrs 5407 := seqB_ok (by decide +kernel)
-theorem sTopAddrs_seq : SeqOK 5556 sTopAddrs 5561 := seqB_ok (by decide +kernel)
-theorem sBottom_nb : NumBelow 5249 (Stmt.valsList (sDigestBlock ++ (sForsAddrs ++ sForsB.1))) :=
-  numBelow_of_nb (by decide +kernel)
-theorem sLayerB_nb : NumBelow 5398 (Stmt.valsList sLayerB.1) := numBelow_of_nb (by decide +kernel)
-theorem sLayerM_nb : NumBelow 5556 (Stmt.valsList sLayerM.1) := numBelow_of_nb (by decide +kernel)
-theorem sLayerT_le : 5561 ≤ sLayerT.2.1 := by decide +kernel
-theorem sLayerB_rootC : ∃ k < 5398, sLayerB.2.2 = .n k := ⟨(sLayerB.2.2).idx, by decide +kernel, by decide +kernel⟩
-theorem sLayerM_rootC : ∃ k < 5556, sLayerM.2.2 = .n k := ⟨(sLayerM.2.2).idx, by decide +kernel, by decide +kernel⟩
-theorem sAfterDigest_ptrs : loadPtrs (sForsAddrs ++ sForsB.1) = [] ∧ loadPtrs sMidAddrs = [] ∧
-    loadPtrs sTopAddrs = [] := by decide +kernel
-theorem sLayerB_ptrs : ∀ q ∈ loadPtrs sLayerB.1, q < 5398 := by decide +kernel
-theorem sLayerM_ptrs : ∀ q ∈ loadPtrs sLayerM.1, q < 5556 := by decide +kernel
-
-/-- **The body's loads**: through the claim's `n0` at an offset below `4`, or through a pointer of
-`sPre`'s byte reads. -/
-theorem sBody_loads : listLoadsB (loadPtrs sPre) (Fn.«verify_sig_lean_sphincs».core).body = true := by
+/-- **The values of `sphSeg`**: the claim's pointer, the window table, and those it defines. -/
+theorem sph_frame : (Stmt.valsList sphSeg).all sphValOk = true := by
   decide +kernel
 
-/-! ## The stages, complete -/
+/-- The pointer and the table lie below the values the segment defines. -/
+theorem sph_pre_lo : sphSigner.idx < sphLo ∧ sphBb.idx < sphLo := by decide
 
-/-- The root layer `0` reaches, signing the FORS key, as a cell. -/
-abbrev sRoot0 (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields) :
-    E :=
-  layerRootCell pk (digestIdx pk m sig) sig ⟨0, by decide⟩ (forsKeyCell pk m sig)
+/-- The valuation taking `sphMap.sig ρ` on `sphLo ..< sphHi` and `σ` elsewhere. -/
+noncomputable def sphPatch (σ : Val) (ρ : SphName → E) : Val := fun v =>
+  if v.path = [] ∧ v.tag = 0 ∧ sphLo ≤ v.idx ∧ v.idx < sphHi then sphMap.sig ρ v else σ v
 
-/-- The root layer `1` reaches, signing layer `0`'s root, as a cell. -/
-abbrev sRoot1 (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields) :
-    E :=
-  layerRootCell pk (digestIdx pk m sig) sig ⟨1, by decide⟩ (sRoot0 pk m sig)
+theorem sphPatch_in {σ : Val} {ρ : SphName → E} {k : ℕ} (h1 : sphLo ≤ k) (h2 : k < sphHi) :
+    sphPatch σ ρ (.n k) = sphMap.sig ρ (.n k) :=
+  ite_eq_left ⟨rfl, rfl, h1, h2⟩
 
-/-- **The entries of the statements before the root's check**, the three `sp_wots` calls' `k0`, `k1`, `k2`
-spliced in: the digest's and FORS's, then each layer's. -/
-def prePops (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields)
-    (k0 k1 k2 : List Pop) :
-    List Pop :=
-  bottomPops pk m sig ++ (layerPops pk m sig ⟨0, by decide⟩ (forsKeyCell pk m sig) k0 ++
-    (layerPops pk m sig ⟨1, by decide⟩ (sRoot0 pk m sig) k1 ++
-      layerPops pk m sig ⟨2, by decide⟩ (sRoot1 pk m sig) k2))
+theorem sphPatch_out {σ : Val} {ρ : SphName → E} {v : V} (h : v.idx < sphLo) : sphPatch σ ρ v = σ v :=
+  ite_eq_right fun ⟨_, _, h1, _⟩ => by omega
 
-theorem sMidAddrs_quiet : quiet sMidAddrs = true := rfl
-theorem sTopAddrs_quiet : quiet sTopAddrs = true := rfl
+/-- **`verify_lean_sphincs` is complete, given names satisfying its commands**: where `C` reads
+`sp_layer` as `spLayerR`, with the pointer's and the table's words the names', the statements hold
+of `sphPatch σ ρ`, which changes `σ` only on `sphLo ..< sphHi`. -/
+theorem sphincs_complete_of_sat {C : CallRel} {rd : Reader} {σ : Val} {ρ : SphName → E}
+    (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets)
+    (hs : Cmd.SatList rd ρ sphincsRef) (hsg : ρ .signer = σ sphSigner) (hbb : ρ .bb = σ sphBb) :
+    Completes C rd sphLo sphHi sphSeg σ (fun σ' => σ' = sphPatch σ ρ) := by
+  refine ⟨sphPatch σ ρ, fun v hv => ?_, rfl, fun next kret hn => ?_⟩
+  · refine ite_eq_right fun ⟨h1, h2, h3, h4⟩ => hv v.idx h3 h4 ?_
+    cases v
+    simp_all [V.n]
+  · have hb := sphincs_bwd_layer (C := C) (rest := []) (next := next) (kret := kret) hC hs
+      (by rw [Stmt.HoldsList]; exact hn)
+    rw [List.append_nil] at hb
+    refine (holdsList_congr sphSeg (fun v hv => ?_) next kret).mp hb
+    have hok := List.all_eq_true.mp sph_frame v hv
+    simp only [sphValOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hok
+    rcases hok with (rfl | rfl) | ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩⟩
+    · rw [sphPatch_out sph_pre_lo.1, ← hsg]
+      exact sphincs_sig_signer
+    · rw [sphPatch_out sph_pre_lo.2, ← hbb]
+      exact sphincs_sig_bb
+    · obtain ⟨p, t, k⟩ := v
+      simp only at h1 h2 h3 h4
+      subst h1 h2
+      exact (sphPatch_in h3 h4).symm
 
-/-- **The three layers' calls of `sp_wots` under `σ`** are the honest ones, each signing the value below. -/
-def SpCallsAt (pk : Sphincs.PublicKeyFields) (m : HashSig.Message) (sig : Sphincs.SignatureFields)
-    (σ : Val) : Prop :=
-  LayerCallAt pk m sig σ ⟨0, by decide⟩ (forsKeyCell pk m sig) ∧
-    LayerCallAt pk m sig σ ⟨1, by decide⟩ (sRoot0 pk m sig) ∧ LayerCallAt pk m sig σ ⟨2, by decide⟩ (sRoot1 pk m sig)
+/-! ## The honest check -/
 
-/-- **The statements before the root's check complete**, for a claim of `pk` and `m` at `n0`
-signed by `sig`, the byte table at `n1`: the top layer reaches the key's root, and the byte reads
-are the table's, and the three calls of `sp_wots` are the honest ones, and the bit run holds the bits of
-`H_msg`'s cells (`SBits`). -/
-theorem sPre_complete_vals (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm : MemOK rd 256)
-    {bb : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
-    (sig : Sphincs.SignatureFields)
-    (hv : Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true)
-    (σ : Val)
-    (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb)
-    (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo m) (msgHi m)) :
-    Completes C rd 2 sLayerT.2.1 sPre σ (fun σ' => σ' sLayerT.2.2 = cellOf128 pk.root ∧
-      σ' sRoot = cellOf128 pk.root ∧ TablePtrs bb σ' sPre ∧
-      (∀ k0 k1 k2, SplicePops rd σ' sPre [k0, k1, k2] (prePops pk m sig k0 k1 k2)) ∧ SpCallsAt pk m sig σ' ∧
-      SBits σ') := by
-  obtain ⟨r0, r1, h0, h1', h2⟩ := (verifyWithKeccak_iff_stages pk m sig).mp hv
-  rw [sForsKeyOf_eq] at h0
-  have hT8 := sLayerT_le
-  unfold sPre
-  refine Completes.append (m := (val% «verify_sig_lean_sphincs» "ctr[0]@1")) (by norm_num) (by omega) sBottom_nb
-    (sBottom_complete hB hm hbb pk m sig σ h1 hat) (fun σA heA ⟨hA, hAP, hAS⟩ => ?_)
-  have hA1 : σA (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb := by rw [heA.apply (Or.inl (by norm_num))]; exact h1
-  -- the bottom layer
-  obtain ⟨hr0, hL0⟩ := layer_stage_vals hB hC hm hbb (l := 0) (by norm_num) h0
-    σA hA1 hA hA.2.2.2.2.2.1 hA.2.2.2.2.2.2.1 hA.2.2.2.2.2.2.2
-  set R0 := layerRootCell pk (digestIdx pk m sig) sig ⟨0, by decide⟩ (forsKeyCell pk m sig)
-    with hR0d
-  refine Completes.append (m := (val% «verify_sig_lean_sphincs» "a0_m~0")) (by norm_num) (by omega) sLayerB_nb hL0
-    (fun σB heB ⟨hB0, hBp, hBs, hBc⟩ => ?_)
-  have tB : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@1"), σB (.n k) = σA (.n k) := fun k hk => heB.apply (Or.inl hk)
-  -- the middle layer's address
-  refine Completes.seq sMidAddrs_seq (by omega) (fun σC heC hAtC => ?_)
-  have tC : ∀ k < (val% «verify_sig_lean_sphincs» "a0_m~0"), σC (.n k) = σB (.n k) := fun k hk => heC.apply (Or.inl hk)
-  have tCA : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@1"), σC (.n k) = σA (.n k) := fun k hk => by rw [tC k (by omega), tB k hk]
-  have hAC := hA.congr tCA
-  obtain ⟨ha0C, ha1C⟩ := sMidAddrs_vals hAC.2.2.2.1.2.2.2.1 hAC.2.2.2.1.2.2.2.2 hAtC
-  have hsC : σC (sSignedOf 1) = R0 := by
-    obtain ⟨k, hk, ek⟩ := sLayerB_rootC
-    show σC sLayerB.2.2 = R0
-    rw [ek, tC k hk, ← ek]; exact hB0
-  -- the middle layer
-  rw [hr0] at h1'
-  obtain ⟨hr1, hL1⟩ := layer_stage_vals hB hC hm hbb (l := 1) (by norm_num) h1'
-    σC (by rw [tCA 1 (by norm_num)]; exact hA1) hAC ha0C ha1C hsC
-  set R1 := layerRootCell pk (digestIdx pk m sig) sig ⟨1, by decide⟩ R0 with hR1d
-  refine Completes.append (m := (val% «verify_sig_lean_sphincs» "key_t~0")) (by norm_num) (by omega) sLayerM_nb hL1
-    (fun σD heD ⟨hD1, hDp, hDs, hDc⟩ => ?_)
-  have tD : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@2"), σD (.n k) = σC (.n k) := fun k hk => heD.apply (Or.inl hk)
-  -- the top layer's address
-  refine Completes.seq sTopAddrs_seq (by omega) (fun σE heE hAtE => ?_)
-  have tE : ∀ k < (val% «verify_sig_lean_sphincs» "key_t~0"), σE (.n k) = σD (.n k) := fun k hk => heE.apply (Or.inl hk)
-  have tEC : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@2"), σE (.n k) = σC (.n k) := fun k hk => by rw [tE k (by omega), tD k hk]
-  have tEA : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@1"), σE (.n k) = σA (.n k) := fun k hk => by rw [tEC k (by omega), tCA k hk]
-  have hAE := hA.congr tEA
-  obtain ⟨ha0E, ha1E⟩ := sTopAddrs_vals hAE.2.2.2.1.2.2.2.1 hAE.2.2.2.1.2.2.2.2 hAtE
-  have hsE : σE (sSignedOf 2) = R1 := by
-    obtain ⟨k, hk, ek⟩ := sLayerM_rootC
-    show σE sLayerM.2.2 = R1
-    rw [ek, tE k hk, ← ek]; exact hD1
-  -- the top layer
-  rw [hr1] at h2
-  obtain ⟨hr2, hL2⟩ := layer_stage_vals hB hC hm hbb (l := 2) (by norm_num) h2
-    σE (by rw [tEA 1 (by norm_num)]; exact hA1) hAE ha0E ha1E hsE
-  have hR2 : layerRootCell pk (digestIdx pk m sig) sig ⟨2, by decide⟩ R1 = cellOf128 pk.root := by
-    rw [hr2, cellOf128_cellVal]
-  obtain ⟨σF, heF, ⟨hF2, hFp, hFs, hFc⟩, hhF⟩ := hL2
-  have tF : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@3"), σF (.n k) = σE (.n k) := fun k hk => heF.apply (Or.inl hk)
-  have tFA : ∀ k < (val% «verify_sig_lean_sphincs» "ctr[0]@1"), σF (.n k) = σA (.n k) := fun k hk => by rw [tF k (by omega), tEA k hk]
-  have tFB : ∀ k < (val% «verify_sig_lean_sphincs» "a0_m~0"), σF (.n k) = σB (.n k) := fun k hk => by
-    rw [tF k (by omega), tE k (by omega), tD k (by omega), tC k hk]
-  have tFD : ∀ k < (val% «verify_sig_lean_sphincs» "key_t~0"), σF (.n k) = σD (.n k) := fun k hk => by rw [tF k (by omega), tE k hk]
-  obtain ⟨-, -, hrA, -, hqA, -⟩ := hA
-  refine ⟨σF, heF, ⟨hF2.trans hR2, by rw [show sRoot = .n (val% «verify_sig_lean_sphincs» "pk_root") from rfl, tFA 3 (by norm_num)]; exact hrA,
-    ?_, fun k0 k1 k2 => ?_, ⟨hBc.congr (by decide) tFB, hDc.congr (by decide) tFD, hFc⟩,
-    hAS.congr fun k hk => tFA k (by omega)⟩, hhF⟩
-  swap
-  · have h := (SplicePops.of_fallPops (hAP.agree sBottom_nb fun k hk => (tFA k hk).symm)).append
-      (((hBs k0).agree sLayerB_nb fun k hk => (tFB k hk).symm).append
-        ((SplicePops.of_fallPops (fallPops_quiet (rd := rd) σF sMidAddrs_quiet)).append
-          (((hDs k1).agree sLayerM_nb fun k hk => (tFD k hk).symm).append
-            ((SplicePops.of_fallPops (fallPops_quiet (rd := rd) σF sTopAddrs_quiet)).append (hFs k2)))))
-    simp only [List.nil_append, List.singleton_append] at h
-    exact h
-  refine TablePtrs.append (TablePtrs.append (hqA.congr sDigestBlock_ptrs fun k hk => tFA k (by omega))
-    (TablePtrs.nil_of sAfterDigest_ptrs.1)) ?_
-  refine TablePtrs.append (hBp.congr sLayerB_ptrs tFB) (TablePtrs.append
-    (TablePtrs.nil_of sAfterDigest_ptrs.2.1) (TablePtrs.append (hDp.congr sLayerM_ptrs tFD)
-      (TablePtrs.append (TablePtrs.nil_of sAfterDigest_ptrs.2.2) hFp)))
+section Honest
 
-/-- **The statements before the root's check complete** (`sPre_complete_vals` without the calls). -/
-theorem sPre_complete (hB : SphincsBlocksComplete) (hC : SpWotsCalls C) (hm : MemOK rd 256)
-    {bb : E} (hbb : ByteBits rd bb) (pk : Sphincs.PublicKeyFields) (m : HashSig.Message)
-    (sig : Sphincs.SignatureFields)
-    (hv : Sphincs.verifyWithKeccak pk.toPublicKey m sig.toSignature = true)
-    (σ : Val)
-    (h1 : σ (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb)
-    (hat : ClaimAt rd (σ (.n (val% «verify_sig_lean_sphincs» "signer"))) (cellOf128 pk.publicSeed) (cellOf128 pk.root) (msgLo m) (msgHi m)) :
-    Completes C rd 2 sLayerT.2.1 sPre σ (fun σ' => σ' sLayerT.2.2 = cellOf128 pk.root ∧
-      σ' sRoot = cellOf128 pk.root ∧ TablePtrs bb σ' sPre ∧
-      ∀ k0 k1 k2, SplicePops rd σ' sPre [k0, k1, k2] (prePops pk m sig k0 k1 k2)) :=
-  (sPre_complete_vals hB hC hm hbb pk m sig hv σ h1 hat).mono le_rfl le_rfl
-    fun _ h => ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
+variable {rd : Reader} {pk : Sphincs.PublicKey} {m : HashSig.Message} {sig : Sphincs.Signature}
 
-/-- **`verify_sig_lean_sphincs` is complete, loading the claim and the byte table**, given its
-blocks' completeness. -/
-theorem verify_sig_lean_sphincs_complete_loads_of (hB : SphincsBlocksComplete) :
-    verify_sig_lean_sphincs_complete_loads_Spec := by
-  intro C rd p bb pk m sig hC hm hbb hat hv
-  let σ0 : Val := Function.update (Function.update (fun _ => (0 : E)) (.n (val% «verify_sig_lean_sphincs» "signer")) p) (.n (val% «verify_sig_lean_sphincs» "byte_bits")) bb
-  have e0 : σ0 (.n (val% «verify_sig_lean_sphincs» "signer")) = p := by
-    simp only [σ0]
-    rw [Function.update_of_ne (by simp), Function.update_self]
-  have e1 : σ0 (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb := Function.update_self ..
-  obtain ⟨σf, hef, ⟨hroot, hrt, hptrs, -⟩, hhf⟩ :=
-    sPre_complete hB hC hm hbb pk m sig hv σ0 e1 (by rw [e0]; exact hat)
-  have f0 : σf (.n (val% «verify_sig_lean_sphincs» "signer")) = p := by rw [hef.apply (Or.inl (by norm_num))]; exact e0
-  have f1 : σf (.n (val% «verify_sig_lean_sphincs» "byte_bits")) = bb := by rw [hef.apply (Or.inl (by norm_num))]; exact e1
-  refine ⟨σf, f0, f1, ?_, ?_⟩
-  · rw [sBody_eq, sBody_splitC, holdsList_append]
-    refine hhf _ _ ⟨?_, rfl⟩
-    show σf sLayerT.2.2 + σf sRoot = 0
-    rw [hroot, hrt]; exact e_add_self _
-  · intro es vs hw A hA
-    have hok := loads_of_walk sBody_loads hw
-    rcases loadAddrs_of_loadOk hok A hA with ⟨k, hk, e⟩ | ⟨q, hq, e⟩
-    · exact Or.inl ⟨k, hk, by rw [e, f0]⟩
-    · obtain ⟨v, hv256, ev⟩ := hptrs q hq
-      exact Or.inr ⟨v, hv256, by rw [e, ev, limb_mul_ofK (hbb 0 (by norm_num)).1]⟩
+/-- **`verify_lean_sphincs` is complete**: where `C` reads `sp_layer` as `spLayerR`, on a memory
+holding its first `256` words, the window table at `sphBb` and, at the pointer, the claim of `(pk, m)`
+(`spRaw` of its cells, `spRaw_cells`), when `sig` verifies `m` under `pk`, its statements hold of
+`sphPatch` of the honest words, which changes `σ` only on `sphLo ..< sphHi`; under any valuation
+agreeing with it below `sphHi` they pop `sphSegPops`, the layers' calls splicing in `spLayerPops`. -/
+theorem verify_lean_sphincs_complete {C : CallRel} {σ : Val}
+    (hC : ∀ args rets, C fn_idx% «sp_layer» args rets ↔ spLayerR rd args rets) (hm : MemOK rd 256)
+    (hbb : ByteBits rd (σ sphBb))
+    (hc : ClaimAt rd (σ sphSigner) (Node.LeanSphincsClaim.toClaim (pk, m)))
+    (hv : Sphincs.verifyWithKeccak pk m sig = true) :
+    Completes C rd sphLo sphHi sphSeg σ fun σ' =>
+      σ' = sphPatch σ (sphHonest rd (σ sphBb) (σ sphSigner) pk m sig) ∧
+        ∀ σ'', AgreeBelow sphHi σ' σ'' → SplicePops rd σ'' sphSeg
+          [spLayerPops pk m sig 0, spLayerPops pk m sig 1, spLayerPops pk m sig 2] (sphSegPops pk m sig) := by
+  rw [← spRaw_cells] at hc
+  refine (sphincs_complete_of_sat hC (sphincsRef_honest hm hbb hc hv) rfl rfl).mono le_rfl le_rfl
+    fun σ' h => ⟨h, fun σ'' hag => ?_⟩
+  subst h
+  rw [← sphSegPops_honest (rd := rd) (bb := σ sphBb) (p := σ sphSigner)]
+  exact sphincs_splicePops (fun k h1 h2 => by rw [← hag k h2, sphPatch_in h1 h2])
+    (fun i hi => ⟨_, shFw_lt hi, rfl⟩) (fun j hj => ⟨_, shWin_lt hj, rfl⟩) _ _ _
+
+/-! ## The calls -/
+
+/-- A call's argument or returned value: read through the map as its term, or the window table. -/
+noncomputable def sphArgOk (v : V) (t : Tm SphName) : Bool :=
+  valOk sphMap sphLo sphHi v t || (v == sphBb && t.eqb (.v .bb))
+
+/-- Values reading as terms, in turn. -/
+noncomputable def sphArgsOk (vs : List V) (ts : List (Tm SphName)) : Bool :=
+  vs.length == ts.length && (vs.zip ts).all fun q => sphArgOk q.1 q.2
+
+/-- The segment's three calls: `sp_layer` on layer `l`'s argument terms, into its leaf. -/
+noncomputable def sphCallsChk : Bool :=
+  (callsOf sphSeg).length == 3 && (List.range 3).all fun l =>
+    match (callsOf sphSeg)[l]? with
+    | some (f, a, r) => f == fn_idx% «sp_layer» && sphArgsOk a (spLayerArgs l) &&
+        sphArgsOk r ((spLayerRetNames l).map .v)
+    | none => false
+
+theorem sph_calls_chk : sphCallsChk = true := by decide +kernel
+
+theorem sphArgsOk_map {σ' : Val} {ρ : SphName → E}
+    (hσ : ∀ k, sphLo ≤ k → k < sphHi → σ' (.n k) = sphMap.sig ρ (.n k)) (hb : σ' sphBb = ρ .bb) :
+    ∀ {vs : List V} {ts : List (Tm SphName)}, sphArgsOk vs ts = true → vs.map σ' = ts.map (Tm.eval ρ)
+  | [], [], _ => rfl
+  | v :: vs, t :: ts, h => by
+    simp only [sphArgsOk, List.length_cons, beq_iff_eq, Nat.add_right_cancel_iff, List.zip_cons_cons,
+      List.all_cons, Bool.and_eq_true] at h
+    obtain ⟨hl, h1, h2⟩ := h
+    rw [List.map_cons, List.map_cons, sphArgsOk_map hσ hb (vs := vs) (ts := ts)
+      (by simp only [sphArgsOk, Bool.and_eq_true, beq_iff_eq]; exact ⟨hl, h2⟩)]
+    refine congrArg (· :: _) ?_
+    simp only [sphArgOk, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq] at h1
+    rcases h1 with h1 | ⟨rfl, h1⟩
+    · exact valOk_sound h1 ρ hσ
+    · rw [Tm.eqb_sound h1, hb]
+      rfl
+  | [], _ :: _, h | _ :: _, [], h => by simp [sphArgsOk] at h
+
+/-- **The segment's calls at the honest words**: layer `l`'s call of `sp_layer`, entered, on its
+arguments' words, returning into its leaf's. -/
+theorem sph_seg_calls {σ σ' : Val} (hσ' : σ' = sphPatch σ (sphHonest rd (σ sphBb) (σ sphSigner) pk m sig))
+    {es : List Ev} (hw : walk σ' sphSeg = .fall es) :
+    (calls es).map (fun c => (c.f, c.args.map σ', c.rets.map σ', c.taken)) = (List.range 3).map fun l =>
+      (fn_idx% «sp_layer», (spLayerArgs l).map (Tm.eval (sphHonest rd (σ sphBb) (σ sphSigner) pk m sig)),
+        [sphHonest rd (σ sphBb) (σ sphSigner) pk m sig (.leaf l 0),
+          sphHonest rd (σ sphBb) (σ sphSigner) pk m sig (.leaf l 1)], true) := by
+  set ρ := sphHonest rd (σ sphBb) (σ sphSigner) pk m sig
+  have hσ : ∀ k, sphLo ≤ k → k < sphHi → σ' (.n k) = sphMap.sig ρ (.n k) := fun k h1 h2 => by
+    rw [hσ', sphPatch_in h1 h2]
+  have hb : σ' sphBb = ρ .bb := by rw [hσ', sphPatch_out sph_pre_lo.2]; rfl
+  rw [calls_chkS sphSeg sphEx sph_chk hw, List.map_map]
+  have hc := sph_calls_chk
+  simp only [sphCallsChk, Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at hc
+  obtain ⟨hl, hc⟩ := hc
+  refine List.ext_getElem (by simp [hl]) fun l h1 h2 => ?_
+  simp only [List.length_map, List.length_range] at h2
+  have hl' := hc l h2
+  rw [List.getElem?_eq_getElem (by omega)] at hl'
+  simp only [List.getElem_map, List.getElem_range, Function.comp_apply]
+  generalize (callsOf sphSeg)[l] = c at hl'
+  obtain ⟨f, a, r⟩ := c
+  simp only [Bool.and_eq_true, beq_iff_eq] at hl'
+  obtain ⟨⟨rfl, ha⟩, hr⟩ := hl'
+  rw [sphArgsOk_map hσ hb ha, sphArgsOk_map hσ hb hr]
+  rfl
+
+/-! ## The window table's loads -/
+
+/-- The window table's two pointers in the check, `tabs · e` of its two `byte_value`s. -/
+def sphTabPtrs : List ℕ :=
+  [val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i0:byte_value.s1#0",
+    val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i2:byte_value.s1#0"]
+
+theorem sph_tab_terms :
+    ((sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i0:byte_value.s1#0")).1.eqb
+        (.mul (.v .bb) (.v (.rand 1))) &&
+      (sphMap.e (val% «main_loop3» "s3.i4:verify_lean_sphincs.s27.i2:byte_value.s1#0")).1.eqb
+        (.mul (.v .bb) (.v (.rand 2)))) = true := by decide +kernel
+
+/-- **The window table's pointers at the honest words** are the table's words below `256`: `R`'s
+last two bytes. -/
+theorem sphHonest_tab {bb p : E} :
+    ∀ k ∈ sphTabPtrs, ∃ v < 256, sphMap.sig (sphHonest rd bb p pk m sig) (.n k) = bb * gen ^ v := by
+  have h := sph_tab_terms
+  simp only [Bool.and_eq_true] at h
+  intro k hk
+  simp only [sphTabPtrs, List.mem_cons, List.not_mem_nil, or_false] at hk
+  rcases hk with rfl | rfl
+  · refine ⟨_, ((shR sig).getD 16 0).toNat_lt, ?_⟩
+    show (sphMap.e _).1.eval _ = _
+    rw [Tm.eqb_sound h.1]
+    rfl
+  · refine ⟨_, ((shR sig).getD 17 0).toNat_lt, ?_⟩
+    show (sphMap.e _).1.eval _ = _
+    rw [Tm.eqb_sound h.2]
+    rfl
+
+/-- What `sp_layer` loads: the window table at a counter byte's exponent. -/
+noncomputable def slLoad : Atom → Bool
+  | .load _ ⟨path, tag, idx⟩ off => path.isEmpty && tag == 0 && off == 0 &&
+      (List.range 4).any fun j => (slMap.e idx).1.eqb (.mul (.v .bb) (.v (.ctr j)))
+  | _ => true
+
+theorem sl_atoms_ok : (atomsOf Fn.«sp_layer».core.body.dropLast).all slLoad = true := by decide +kernel
+
+theorem loadAddr?_some {σ : Val} {e : Ev} {A : K} (h : Ev.loadAddr? σ e = some A) :
+    ∃ d p off, e = .atom (.load d p off) ∧ A = (σ p).limb 0 * addressOfIndex off := by
+  unfold Ev.loadAddr? at h
+  split at h
+  · rename_i d p off
+    exact ⟨d, p, off, rfl, (Option.some.inj h).symm⟩
+  · cases h
+
+/-- `x`'s low limb times `a`. -/
+theorem limb0_mul_ofK (x : E) (a : K) : (x * ofK a).limb 0 = x.limb 0 * a := by
+  conv_lhs => rw [Value.eq_ofLimbs x]
+  rw [Value.ofLimbs_mul_ofK, Value.ofLimbs_limb0]
+
+/-- **Layer `l`'s call of `sp_layer` at the honest words**: a valuation of its body on the call's
+arguments, under which the body holds returning the layer's leaf's words, popping `spLayerPops`,
+calling nothing, loading only the window table's first `256` words. -/
+theorem sp_layer_honest {C : CallRel} {bb p : E} (hm : MemOK rd 256) (hbb : ByteBits rd bb)
+    (hv : Sphincs.verifyWithKeccak pk m sig = true) {l : ℕ} (hl : l < 3) :
+    ∃ σl : Val, Fn.«sp_layer».core.params.map σl = (spLayerArgs l).map (Tm.eval (sphHonest rd bb p pk m sig)) ∧
+      Stmt.HoldsList C rd σl Fn.«sp_layer».core.body False
+        (· = [sphHonest rd bb p pk m sig (.leaf l 0), sphHonest rd bb p pk m sig (.leaf l 1)]) ∧
+      ∃ es vs, walk σl Fn.«sp_layer».core.body = .ret es vs ∧ calls es = [] ∧
+        evPops rd σl es = spLayerPops pk m sig l ∧
+        ∀ A ∈ loadAddrs σl es, ∃ v < 256, A = bb.limb 0 * addressOfIndex v := by
+  set ρ := sphHonest rd bb p pk m sig
+  set D := shD pk m sig l
+  obtain ⟨hsat, hret⟩ := sph_layer_honest (p := p) hm hbb hv hl
+  set ρl := slHonest rd D ((spLayerArgs l).map (Tm.eval ρ))
+  obtain ⟨h1, h2, es, vs, hwd, hw, hc, hp⟩ := sp_layer_complete (C := C) hsat (d := D.d) fun i _ => ⟨SlData.d_lt i, rfl⟩
+  have hP : D.P.length = 18 := length_shP
+  have hsig : 652 ≤ D.sig.length := by
+    have := length_shPart (σ := sig) hl
+    show 652 ≤ (shPart sig l).length
+    split_ifs at this <;> omega
+  have hpar : spLayerRef.params.map ρl = (spLayerArgs l).map (Tm.eval ρ) := by
+    simp only [spLayerRef, spLayerParams, spLayerArgs, List.map_cons, List.map_nil]
+    rfl
+  have hk : [ρ (.leaf l 0), ρ (.leaf l 1)] = spLayerRef.rets.map (Tm.eval ρl) := hret
+  rw [← hk] at h2
+  refine ⟨slMap.sig ρl, h1.trans hpar, h2, es, vs, hw, hc, hp.trans (slPops_honest hP hsig), ?_⟩
+  intro A hA
+  obtain ⟨e, he, hA⟩ := List.mem_filterMap.mp hA
+  obtain ⟨d, ⟨path, tag, idx⟩, off, rfl, rfl⟩ := loadAddr?_some hA
+  have hok := List.all_eq_true.mp sl_atoms_ok _ (atoms_chkS _ _ sl_chk hwd _ he)
+  simp only [slLoad, Bool.and_eq_true, List.isEmpty_iff, beq_iff_eq, List.any_eq_true, List.mem_range] at hok
+  obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, j, -, ht⟩ := hok
+  have e1 : slMap.sig ρl ⟨[], 0, idx⟩ = ρl .bb * ρl (.ctr j) := by
+    show (slMap.e idx).1.eval ρl = _
+    rw [Tm.eqb_sound ht]
+    rfl
+  refine ⟨(D.ctr.getD j 0).toNat, (D.ctr.getD j 0).toNat_lt, ?_⟩
+  rw [e1, show ρl (.ctr j) = ofK (addressOfIndex (D.ctr.getD j 0).toNat) from Value.gen_pow_eq_ofK _,
+    limb0_mul_ofK, show addressOfIndex 0 = 1 from pow_zero _, mul_one]
+  rfl
+
+end Honest
 
 end
 end LeanVM.Guest.B1.Sig

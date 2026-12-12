@@ -28,8 +28,6 @@ import LeanVM.Parameters.Generator
   `cap` steps.
 * `boundaryOK_iff`: the Boolean boundary is `HoldsPublicInput`; `candidateExecution_eq`: a
   stack's execution is the capped halting run of its memory image, filtered by the boundary.
-* `run_injective`: a halting run never repeats a state (from the repeat it would reach the final
-  state before its end, and halt there).
 
 The index is reasoned about through Lean core's `Std.HashMap` lemmas (`getElem?_insert`,
 `getElem?_insert_self`, `getElem?_empty`; Lean FRO, Apache-2.0).
@@ -266,29 +264,11 @@ theorem candidateExecution_eq {prog : LeanIsaProgram} (input : PublicInput) (lay
       (haltingRunC prog (memoryImage layout q) (stepCap layout)).filter (boundaryOK input) :=
   rfl
 
-/-! ## 5. A halting run never repeats a state -/
+/-! ## 5. Registers -/
 
 section Repeat
 
 variable {prog : LeanIsaProgram}
-
-/-- **A halting run never repeats a state**: from a repeated state the run would reach the final
-state before its end, where it halts. -/
-theorem run_injective {κ : ℕ} {L : MemoryImage κ} {N : ℕ}
-    (hv : run prog L N Registers.initial = some (Registers.final prog)) {i j : ℕ} (hij : i < j)
-    (hj : j ≤ N) {r : Registers K} (hi : run prog L i Registers.initial = some r)
-    (hj' : run prog L j Registers.initial = some r) : False := by
-  obtain ⟨e, rfl⟩ : ∃ e, N = j + e := ⟨N - j, by omega⟩
-  have hre : run prog L e r = some (Registers.final prog) := by
-    have h := hv
-    rw [run_add, hj'] at h
-    exact h
-  have h1 : run prog L (i + e) Registers.initial = some (Registers.final prog) := by
-    rw [run_add, hi]
-    exact hre
-  obtain ⟨r₁, h₁, hne⟩ := run_intermediate hv (show i + e < j + e by omega)
-  rw [h₁] at h1
-  exact hne (Option.some.inj h1)
 
 /-- Registers are equal when their components are. -/
 theorem regs_ext {r r' : Registers K} (h₁ : r.pc = r'.pc) (h₂ : r.fp = r'.fp) : r = r' := by

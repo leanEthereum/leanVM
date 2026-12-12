@@ -31,12 +31,21 @@ inductive OffsetInstruction
   | deref (o1 o2 o3 : ℕ) (mode : DerefMode)
   /-- If `fp[oc] ≠ 0`, `(pc, fp) := (fp[od], fp[of])`. -/
   | jump (oc od of : ℕ)
-  /-- `KECCAK`: the thirteen cells `fp[m0], …, fp[m3]`, `fp[tail + k]` (`k < 4`), `fp[b8]`,
-  `fp[cap + k]` (`k < 4`), in that order, hold a Keccak state in the layout `inOdd`, and the
-  cells `fp[out + k]` (`k < outCells.cellCount`) hold the first `outCells.cellCount` of the
-  thirteen cells of its Keccak-f[1600] in the layout `outOdd` (`KeccakCellsRelation`). -/
-  | keccak (m0 m1 m2 m3 tail b8 cap out : ℕ) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
+  /-- `KECCAK`: its nine message cells `fp[m0], …, fp[m3]`, `fp[tail + k]` (`k < 4`), `fp[b8]`, its
+  four capacity cells `fp[cap + k]` and its two value slots `fp[x0]`, `fp[x0 + 1]` and `fp[x1]`,
+  `fp[x1 + 1]` are read, and the output cells from `fp[out]` on are written, as `flags` say
+  (`executeWith`). -/
+  | keccak (m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ) (flags : KeccakFlags)
   deriving DecidableEq
+
+/-- A `KECCAK`'s flags as the Lean term the generated data writes where the expected type is
+`KeccakFlags`, the set ones only, its validity `rfl`: `(.mk { outTwo := true, place := some 3 } rfl)`. -/
+def keccakFlagsTerm (f : KeccakFlags) : String :=
+  let bits := [(f.odd, "odd"), (f.outOdd, "outOdd"), (f.outTwo, "outTwo"), (f.outAll, "outAll"),
+    (f.val, "val")]
+  let fields := (bits.filter (·.1)).map (s!"{·.2} := true") ++
+    (f.place.toList.map fun c ↦ s!"place := some {c.val}")
+  "(.mk { " ++ ", ".intercalate fields ++ " } rfl)"
 
 /-- The padding instruction, `SET fp[0] = 0`. -/
 def OffsetInstruction.padding : OffsetInstruction := .set 0 0 0
@@ -51,10 +60,11 @@ def OffsetInstruction.toLeanIsaInstruction : OffsetInstruction → LeanIsaInstru
   | .set o k0 k1 => .setConstant (addressOfIndex o) (OffsetInstruction.immediateWord k0 k1)
   | .deref o1 o2 o3 mode => .deref (addressOfIndex o1) (addressOfIndex o2) (addressOfIndex o3) mode
   | .jump oc od of => .jump (addressOfIndex oc) (addressOfIndex od) (addressOfIndex of)
-  | .keccak m0 m1 m2 m3 tail b8 cap out inOdd outOdd outCells =>
-      .keccak (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
-          (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) (addressOfIndex out)
-        inOdd outOdd outCells
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
+      .keccak
+        (quad (addressOfIndex m0) (addressOfIndex m1) (addressOfIndex m2) (addressOfIndex m3))
+        (addressOfIndex tail) (addressOfIndex b8) (addressOfIndex cap) (addressOfIndex out)
+        (pair (addressOfIndex x0) (addressOfIndex x1)) flags
 
 /-- The padding is the statement's: `SET fp[0] = 0`. -/
 theorem OffsetInstruction.padding_toLeanIsaInstruction :

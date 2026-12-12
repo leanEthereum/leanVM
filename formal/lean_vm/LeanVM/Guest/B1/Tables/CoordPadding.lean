@@ -12,8 +12,8 @@ public import LeanVM.Guest.Value.KeccakConst
 /-!
 # The padding row
 
-A table's padding row is zero but for the `KECCAK` table's output lanes, `keccakF1600` of the zero
-state. `paddingRow` is the row with that value written out; `padding_eq` (`keccakF_zero`). The
+A table's padding row is zero but for the `KECCAK` table's output words, those of `keccakF1600` of
+the zero state (`outputWords`). `paddingRow` is the row with that value written out; `padding_eq` (`keccakF_zero`). The
 baked `COORD_PADDING` is tied to it in `Vt.FormsPad`, and `Vt.SpecTotals` uses it for the padding sums.
 -/
 
@@ -27,8 +27,8 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-- `Table.padding` with `keccakF1600` of zeros evaluated. -/
 def paddingRow (t : Table) : List E :=
   (List.range t.width).map fun i ↦
-    if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + 25 then
-      eOfNat (Keccak.lane Keccak.keccakFZero (i - keccakOut)).toNat
+    if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + keccakOutputWords then
+      eOfNat ((outputWords Keccak.keccakFZero).getD (i - keccakOut) 0).toNat
     else 0
 
 theorem padding_eq (t : Table) : t.padding = paddingRow t := by

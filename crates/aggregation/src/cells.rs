@@ -7,15 +7,17 @@ pub(super) fn count(n: usize) -> F128 {
     F128::from(g_pow(n))
 }
 
-/// Bytes, each in the exponent: how the guest bounds a value it rebuilds
-/// (`sp_from_bytes`).
-pub(super) fn exponent_bytes(bytes: &[u8]) -> Vec<F128> {
-    bytes.iter().map(|&b| count(b.into())).collect()
-}
-
 /// A 16-byte native value as one cell, little-endian.
 pub(super) fn pack_16_bytes(bytes: &[u8]) -> F128 {
     u128::from_le_bytes(bytes[..16].try_into().unwrap()).into()
+}
+
+/// The lanes of `bytes` padded as Keccak-256 pads them, little endian, then a zero lane: a cell from the last lane on
+/// reads it as its high lane.
+pub(super) fn padded_lanes(bytes: &[u8]) -> Vec<u64> {
+    let padded: Vec<u8> = keccak256::pad(bytes).chain([0; 8]).collect();
+    let lanes = padded.as_chunks::<8>().0.iter();
+    lanes.map(|lane| u64::from_le_bytes(*lane)).collect()
 }
 
 /// A run of cells as the byte string the hash takes: each cell little-endian,

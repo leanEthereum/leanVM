@@ -517,7 +517,7 @@ theorem lr_relAtIn_pure_uniform {S : List FnId} (hS : coreProgram.PureIn S) {g :
   have hsupp := Main.restrict_supp' rd1 (RegionL Lk)
   obtain ⟨n, hn⟩ := relAtIn_uniform_pure (fs := fs) (cert := cert) coreProgram_fresh hS hg
     (Main.relIn_of_rel_supp coreProgram_wf hsupp (h rd1 hl1 h1))
-  refine ⟨n, fun fp rd _ hL ↦ hn fp rd (fun i hi ↦ ?_) (fun A hA ↦ ?_)⟩
+  refine ⟨n, fun fp rd hl hL ↦ hn fp rd (fun i hi ↦ ?_) (fun A hA ↦ ?_)⟩
   · rw [Main.memL_agree hL h1 i hi, Main.restrict_of ⟨i, rfl, hi⟩]
   · obtain ⟨v, hv⟩ := Option.isSome_iff_exists.mp hA
     obtain ⟨i, rfl, hi⟩ := hsupp _ _ hv
@@ -645,12 +645,12 @@ theorem res_keyX {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → (∀ i < q, LoadHolds rd P i (Pos i)) ∧
       (∀ s < n1, LoadHolds rd X1 s (f1 s)) ∧ ∀ c < n2, LoadHolds rd X2 c (f2 c))
     (hmemX : ∀ rd, LowDef κ rd → MemL rd Lin → ∀ i < nx, LoadHolds rd P (xo + i) (xv i))
-    (hl1 : ∀ rd CH, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ i < nx, LoadHolds rd P (xo + i) (xv i)) →
+    (hl1 : ∀ (rd : Reader) CH, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ i < nx, LoadHolds rd P (xo + i) (xv i)) →
       (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
       (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
       (∀ i ≤ q / resBatch, ResPair rd CH i (resAt F (0, resZ sm X3) Pos (resBatch * i))) →
       1 + gen ^ (q / resBatch) ≠ 0 → coreProgram.Rel rd loop1 [1, gen ^ (q / resBatch), P, CH, X1, X2, X3] [])
-    (hl2 : ∀ rd RS, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ i < nx, LoadHolds rd P (xo + i) (xv i)) →
+    (hl2 : ∀ (rd : Reader) RS, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ i < nx, LoadHolds rd P (xo + i) (xv i)) →
       (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
       (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
       (∀ t ≤ q % resBatch, ResPair rd RS t (resAt F (0, resZ sm X3) Pos (resBatch * (q / resBatch) + t))) →
@@ -744,11 +744,11 @@ theorem res_key {name loop1 loop2 : FnId} {sm : Bool} {S1 S2 : List FnId}
       (RegionL Lin))
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → (∀ i < q, LoadHolds rd P i (Pos i)) ∧
       (∀ s < n1, LoadHolds rd X1 s (f1 s)) ∧ ∀ c < n2, LoadHolds rd X2 c (f2 c))
-    (hl1 : ∀ rd CH, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
+    (hl1 : ∀ (rd : Reader) CH, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
       (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
       (∀ i ≤ q / resBatch, ResPair rd CH i (resAt F (0, resZ sm X3) Pos (resBatch * i))) →
       1 + gen ^ (q / resBatch) ≠ 0 → coreProgram.Rel rd loop1 [1, gen ^ (q / resBatch), P, CH, X1, X2, X3] [])
-    (hl2 : ∀ rd RS, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
+    (hl2 : ∀ (rd : Reader) RS, (∀ i < q, LoadHolds rd P i (Pos i)) → (∀ s < n1, LoadHolds rd X1 s (f1 s)) →
       (∀ c < n2, LoadHolds rd X2 c (f2 c)) →
       (∀ t ≤ q % resBatch, ResPair rd RS t (resAt F (0, resZ sm X3) Pos (resBatch * (q / resBatch) + t))) →
       1 + gen ^ (q % resBatch) ≠ 0 →

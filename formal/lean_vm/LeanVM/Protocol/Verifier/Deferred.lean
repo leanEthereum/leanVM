@@ -241,9 +241,7 @@ theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram
   refine .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
     .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun x ↦ ?_
   obtain ⟨_, _, _⟩ := x
-  refine .bind (.refl _) fun y ↦ ?_
-  obtain ⟨_, _⟩ := y
-  exact .bind (.refl _) fun _ ↦ hb ▸ hev _ _
+  exact .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ hb ▸ hev _ _
 
 /-- **The deferring verifier, its claims true, is the deployed verifier**: a proof the deferring
 verifier accepts under the deployed IV, with a true claim of the bytecode,

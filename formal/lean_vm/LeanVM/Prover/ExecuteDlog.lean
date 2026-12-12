@@ -156,21 +156,20 @@ def OpOf : LeanIsaInstruction → Op → Prop
   | .deref o1 o2 o3 mode, .deref a1 a2 a3 mode' =>
     g ^ a1 = o1 ∧ g ^ a2 = o2 ∧ g ^ a3 = o3 ∧ mode' = mode
   | .jump oc od of, .jump c d f => g ^ c = oc ∧ g ^ d = od ∧ g ^ f = of
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells, .keccak ins out inOdd' outOdd' count =>
-    inOdd' = inOdd ∧ outOdd' = outOdd ∧ count = outCells.cellCount ∧ g ^ out = oout ∧
+  | .keccak om otail ob8 ocap oout ox flags, .keccak ins out flags' =>
+    flags' = flags ∧ g ^ out = oout ∧
       ∃ l : List ℕ, ins = l.toArray ∧
-        List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap c)
-          (List.finRange 13) l
+        List.Forall₂ (fun c k ↦ g ^ k = keccakInputCellOffset om otail ob8 ocap ox c) (List.finRange 17) l
   | _, _ => False
 
 theorem decode_ok {ins : LeanIsaInstruction} {op : Op} (h : decode ins = some op) :
     OpOf ins op := by
   cases ins with
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
+  | keccak om otail ob8 ocap oout ox flags =>
     simp only [decode, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
       Option.some.injEq] at h
     obtain ⟨l, hl, k, hk, rfl⟩ := h
-    exact ⟨rfl, rfl, rfl, offOf_ok hk, l, rfl,
+    exact ⟨rfl, offOf_ok hk, l, rfl,
       (optMapM_ok _ _ _ hl).imp fun _ _ h ↦ offOf_ok h⟩
   | _ =>
     simp only [decode, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,

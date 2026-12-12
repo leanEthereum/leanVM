@@ -14,7 +14,7 @@ import LeanVM.Guest.StmtsAppend
 public import LeanVM.Guest.Budget.FlatShape
 public import LeanVM.Guest.B1.Terminal.KidsDep
 public import LeanVM.Guest.Budget.Bounded
-import LeanVM.Guest.B1.Tables.FlatAtT
+public import LeanVM.Guest.B1.Tables.FlatAtT
 
 /-!
 # Dependent callees within their bounds, by index, with predicates
@@ -25,7 +25,7 @@ satisfying `Ps[j]`. `kidsFromInT_of_depBPR`, `completeAt_flatDepRBPR`: the
 callees composed, and a flat function with them within `fs f + sizes.sum + Bs.sum`, by a node whose callees' trees
 satisfy those predicates, of the memory too.
 
-The same with predicates of the memory (`CompleteAtDTBR`, `Budget/Bounded`; `KidsDepBPR`, `kidsFromInT_of_depBPR`), a tree's pops being read through it: `completeAt_flatDepRBPR` also gives the node's valuation a property `Qn` the obligations prove of it on each memory (the honest valuation, its own buffers held).
+The same with predicates of the memory (`CompleteAtDTBR`, `Budget/Bounded`; `KidsDepBPR`, `kidsFromInT_of_depBPR`), a tree's pops being read through it: `completeAt_flatDepRBPR` also gives the node's valuation a property `Qn` the obligations prove of it on each memory (the honest valuation, its own buffers held). `completeAt_flatDepRBPRA`: the same with `frameAddr` runs in the frame (`Lfr`, each `frameAddr` the address of its run, `relAtInT_flatA`), which the callees and the loads may read; `completeAt_flatDepRBPR` is its case without runs.
 -/
 
 namespace LeanVM.Guest.B1
@@ -192,9 +192,89 @@ theorem kidsFromInT_of_depBPR (κ : ℕ) : ∀ (ks : List KidD) (names : List Fn
             simp only [hct, ht, Bool.false_eq_true, false_and, or_false] at this ⊢
             exact this
 
+/-- **A flat function with dependent callees and frame runs, by index, with the callees' own predicates of the
+memory**: `completeAt_flatDepRBPR` where the body keeps runs `Lfr fp` in its frame, each `frameAddr` the address of
+its run (`haddr`, every cell of `Lfr fp` in a run of the body's events), the callees and the loads reading them as
+they read the own buffers. -/
+theorem completeAt_flatDepRBPRA {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
+    (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args rets : List E)
+    {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
+    (hst : pre.all Stmt.flat = true) (hni : pre.all notIteB = true)
+    (sizes : List ℕ) (own : ℕ → List (List E))
+    (hown : ∀ fp, List.Forall₂ (fun c s => c.length ≤ s) (own fp) sizes)
+    (Lfr : ℕ → Layout) (hfw : ∀ fp, Within (Lfr fp) fp (fs f)) (hfd : ∀ fp, DisjL (Lfr fp))
+    (kids : ℕ → List KidD)
+    (names : List FnId) (Bs : List ℕ) (Ps : List (Reader → Tree → Prop)) (Qn : Reader → Val → Prop)
+    (hn : ∀ fp, List.Forall₂ (fun k n ↦ ∀ pv, (k pv).f = n) (kids fp) names)
+    (hkc : ∀ fp, KidsDepBPR fs cert κ (kids fp) Bs Ps)
+    (hkr : ∀ fp outs, OutsOk (kidsAt (kids fp) [] outs) outs →
+      RegionsOk (fun i => RegionL Lin i ∨ RegionL (Lfr fp ++ bufL (fp + fs f) sizes (own fp)) i) (fun _ => False)
+        (kidsAt (kids fp) [] outs) outs)
+    (hkm : ∀ fp outs, OutsOk (kidsAt (kids fp) [] outs) outs → ∀ rd, LowDef κ rd →
+      MemL rd (Lfr fp ++ bufL (fp + fs f) sizes (own fp)) → MemL rd Lin →
+      MemL rd (outsL (kidsAt (kids fp) [] outs) outs) → MemL rd (Kid.lins (kidsAt (kids fp) [] outs)))
+    (hσ : ∀ fp (outs : List (List E × Layout)), outs.length = (kids fp).length →
+      OutsOk (kidsAt (kids fp) [] outs) outs → ∀ rd,
+      LowDef κ rd → MemL rd (Lfr fp ++ bufL (fp + fs f) sizes (own fp)) → MemL rd Lin →
+      MemL rd (outsL (kidsAt (kids fp) [] outs) outs) →
+      ∃ σ : Val, Qn rd σ ∧ fn.params.map σ = args ∧ (∀ s ∈ pre, DispOk σ s) ∧
+        Stmt.HoldsList (fun _ _ _ => True) rd σ fn.body False (fun r => r = rets) ∧
+        (pre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = sizes ∧
+        ((pre.filterMap Main.Stmt.allocSz).map Prod.fst).map σ =
+          (bases (fp + fs f) sizes).map (fun b => ofK (addressOfIndex b)) ∧
+        (∀ q ∈ pre.filterMap Main.Stmt.addrS, σ q.1 = ofK (addressOfIndex (fp + cert f q.2))) ∧
+        (∀ i, RegionL (Lfr fp) i →
+          ∃ q ∈ runs (pre.flatMap (flEvs σ)), fp + cert f q.1 ≤ i ∧ i < fp + cert f q.1 + q.2) ∧
+        CallsMatch σ ((pre.filterMap (Stmt.callSF σ)).map (Main.mkCall σ))
+          (kidsAt (kids fp) [] outs) outs ∧
+        ∀ q ∈ pre.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 =
+            addressOfIndex i ∧
+          (RegionL Lin i ∨ RegionL (Lfr fp ++ bufL (fp + fs f) sizes (own fp)) i ∨
+            outRegion (kidsAt (kids fp) [] outs) outs i)) :
+    CompleteAtDTBR fs cert κ f Lin args (Returns rets)
+      (fun rd t => Budget.FlatShape coreProgram f (namedP fs names Bs (Ps.map (· rd))) t ∧
+        ∃ σ bufs ks, t = .node f σ bufs ks ∧ Qn rd σ)
+      (fs f + sizes.sum + Bs.sum) := by
+  intro fp
+  obtain ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, -, hK⟩ := kidsFromInT_of_depBPR (fs := fs) (cert := cert) κ
+    (kids fp) names Bs Ps [] (hn fp) (hkc fp) (fp + fs f + sizes.sum)
+  have hbw := bufL_within (fp + fs f) sizes (own fp) (hown fp)
+  have hwBL : Within (bufL (fp + fs f) sizes (own fp) ++ L) (fp + fs f) (sizes.sum + N) :=
+    within_append.mpr ⟨hbw.mono le_rfl (by omega), hW.mono (by omega) (by omega)⟩
+  have hdj := disj_append (hfd fp) (disj_append (bufL_disj _ _ _ (hown fp)) hD hbw hW le_rfl) (hfw fp) hwBL le_rfl
+  refine ⟨fs f + sizes.sum + N, Lfr fp ++ bufL (fp + fs f) sizes (own fp) ++ L, rets, [], by omega, ⟨rfl, rfl⟩,
+    ?_, by simpa only [List.nil_append, List.append_assoc] using hdj, fun rd hlow hL => ?_⟩
+  · rw [List.nil_append, List.append_assoc, within_append]
+    exact ⟨(hfw fp).mono le_rfl (by omega), hwBL.mono (by omega) (by omega)⟩
+  rw [List.nil_append] at hL
+  obtain ⟨hLm, hLin⟩ := Main.memL_append.mp hL
+  obtain ⟨hB, hLk⟩ := Main.memL_append.mp hLm
+  have hLo := memL_outsL hI hLk
+  obtain ⟨σ, hQ, hp, hdo, hh, hsz, hbuf, haddr, hruns, hcm, hld⟩ := hσ fp outs hlen ho rd hlow hB hLin hLo
+  have hown' : ∀ i, RegionL (Lfr fp ++ bufL (fp + fs f) sizes (own fp)) i →
+      ownData cert fp (fp + fs f) f sizes (pre.flatMap (flEvs σ)) i := by
+    rintro i ⟨q, hq, hi⟩
+    rcases List.mem_append.mp hq with hq | hq
+    · exact Or.inr (hruns i ⟨q, hq, hi⟩)
+    · exact Or.inl (bufL_region _ _ _ (hown fp) i ⟨q, hq, hi⟩)
+  obtain ⟨t, ht, ks, rfl, hkT⟩ := relAtInT_flatA (R := RegionL Lin) (D := RegionL []) hf hl hb hst hp hdo hh
+    hsz hbuf haddr _
+    (kidsFromInT_mono (fun i h => h.imp_right (hown' i))
+      (hK rd σ _ _ _ hcm hlow hLk (hkm fp outs ho rd hlow hB hLin hLo) (hkr fp outs ho)))
+    (fun q hq => (hld q (filterMap_of_loadsEv hni hq)).imp fun _ h =>
+      ⟨h.1, h.2.imp_right (Or.imp (hown' _) Or.inr)⟩)
+    (fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq)
+  refine ⟨_, ht, ⟨σ, _, ks, rfl, fun fn' es' vs' hf' hw' ↦ ?_⟩, σ, _, ks, rfl, hQ⟩
+  rw [calls_of_walk_flat hf hb hst hdo fn' es' vs' hf' hw']
+  refine ⟨?_, hkT⟩
+  refine (callsMatch_length hcm).trans_le ?_
+  rw [kidsAt_length _ _ _ hlen,
+    namedP_length (hn fp).length_eq (hkc fp).length.1 (by rw [List.length_map]; exact (hkc fp).length.2)]
+
 /-- **A flat function with dependent callees, by index, with the callees' own predicates of the memory**: within
 `fs f + sizes.sum + Bs.sum`, by a node of `f` whose `j`-th entered callee is a call of `names[j]` within `Bs[j]`
-words satisfying `Ps[j]` on the memory, its valuation satisfying `Qn` there. -/
+words satisfying `Ps[j]` on the memory, its valuation satisfying `Qn` there (`completeAt_flatDepRBPRA` without
+frame runs). -/
 theorem completeAt_flatDepRBPR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = some fn)
     (hl : coreProgram.loop f = false) (κ : ℕ) (Lin : Layout) (args rets : List E)
     {pre : List Stmt} {vs : List V} (hb : fn.body = pre ⧺ [.ret vs])
@@ -229,32 +309,13 @@ theorem completeAt_flatDepRBPR {f : FnId} {fn : Fn} (hf : coreProgram.find? f = 
     CompleteAtDTBR fs cert κ f Lin args (Returns rets)
       (fun rd t => Budget.FlatShape coreProgram f (namedP fs names Bs (Ps.map (· rd))) t ∧
         ∃ σ bufs ks, t = .node f σ bufs ks ∧ Qn rd σ)
-      (fs f + sizes.sum + Bs.sum) := by
-  intro fp
-  obtain ⟨N, L, outs, hNb, hlen, ho, hW, hD, hI, -, hK⟩ := kidsFromInT_of_depBPR (fs := fs) (cert := cert) κ
-    (kids fp) names Bs Ps [] (hn fp) (hkc fp) (fp + fs f + sizes.sum)
-  refine ⟨fs f + sizes.sum + N, bufL (fp + fs f) sizes (own fp) ++ L, rets, [], by omega, ⟨rfl, rfl⟩,
-    ?_, by simpa using disj_append (bufL_disj _ _ _ (hown fp)) hD (bufL_within _ _ _ (hown fp)) hW le_rfl,
-    fun rd hlow hL => ?_⟩
-  · simp only [List.nil_append, within_append]
-    exact ⟨(bufL_within _ _ _ (hown fp)).mono (by omega) (by omega), hW.mono (by omega) (by omega)⟩
-  simp only [List.nil_append] at hL
-  obtain ⟨hLm, hLin⟩ := Main.memL_append.mp hL
-  obtain ⟨hB, hLk⟩ := Main.memL_append.mp hLm
-  have hLo := memL_outsL hI hLk
-  obtain ⟨σ, hQ, hp, hdo, hh, hsz, hbuf, hcm, hld⟩ := hσ fp outs hlen ho rd hlow hB hLin hLo
-  obtain ⟨t, ht, ks, rfl, hkT⟩ := relAtInT_flat (R := RegionL Lin) (D := RegionL []) hf hl hb hst haddrs
-    (hown fp) hp hdo hh hsz hbuf _
-    (hK rd σ _ _ _ hcm hlow hLk (hkm fp outs ho rd hlow hB hLin hLo) (hkr fp outs ho))
-    (fun q hq => (hld q (filterMap_of_loadsEv hni hq)).imp fun _ h =>
-      ⟨h.1, h.2.imp_right (Or.imp_right Or.inr)⟩)
-    (fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq)
-  refine ⟨_, ht, ⟨σ, _, ks, rfl, fun fn' es' vs' hf' hw' ↦ ?_⟩, σ, _, ks, rfl, hQ⟩
-  rw [calls_of_walk_flat hf hb hst hdo fn' es' vs' hf' hw']
-  refine ⟨?_, hkT⟩
-  refine (callsMatch_length hcm).trans_le ?_
-  rw [kidsAt_length _ _ _ hlen,
-    namedP_length (hn fp).length_eq (hkc fp).length.1 (by rw [List.length_map]; exact (hkc fp).length.2)]
+      (fs f + sizes.sum + Bs.sum) :=
+  completeAt_flatDepRBPRA hf hl κ Lin args rets hb hst hni sizes own hown (fun _ => [])
+    (fun _ _ h => by simp at h) (fun _ => disj_nil) kids names Bs Ps Qn hn hkc hkr hkm
+    fun fp outs hlen ho rd hlow hB hLin hLo =>
+      let ⟨σ, hQ, hp, hdo, hh, hsz, hbuf, hcm, hld⟩ := hσ fp outs hlen ho rd hlow hB hLin hLo
+      ⟨σ, hQ, hp, hdo, hh, hsz, hbuf, fun q hq => by simp [haddrs] at hq,
+        fun i hi => by obtain ⟨q, hq, _⟩ := hi; simp at hq, hcm, hld⟩
 
 end
 end LeanVM.Guest.B1

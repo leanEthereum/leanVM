@@ -43,7 +43,7 @@ theorem isMultiaffine_of_multilinear {μ : ℕ} {w : List E → E} (hw : IsMulti
 theorem shape_word {μ R : ℕ} {cs : List (ℕ × ℕ × Word)} (h : ShapeOK₀ μ R cs) :
     firstWordC cs = some (wordOf cs 0) := by
   obtain ⟨-, W, hW, -⟩ := h
-  rw [firstWordC, wordOf, List.head?_eq_getElem?, hW]
+  rw [firstWordC, Sound.wordOf, List.head?_eq_getElem?, hW]
   rfl
 
 /-- The stack's root, as `commitStack` reads it, has level 0's shape. -/

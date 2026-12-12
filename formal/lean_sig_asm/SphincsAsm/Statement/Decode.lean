@@ -14,13 +14,13 @@ buffers.
 namespace SphincsAsm.Statement
 
 /-- Canonical byte length of a leanSPHINCS public key (`PK.seed || PK.root`). -/
-abbrev pkSize : Nat := 32
+abbrev pkSize : Nat := 36
 
 /-- Canonical byte length of a leanSPHINCS message. -/
-abbrev msgSize : Nat := 32
+abbrev msgSize : Nat := 36
 
 /-- Canonical byte length of a leanSPHINCS signature. -/
-abbrev sigSize : Nat := 7740
+abbrev sigSize : Nat := 5646
 
 end SphincsAsm.Statement
 

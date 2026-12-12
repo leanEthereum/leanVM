@@ -35,14 +35,8 @@ private theorem check_fwd_at {X : Type} [DecidableEq X] [Coded X] {m : Map X} {f
     {C : CallRel} {rd : Reader} {σ : Val} {kret : List E → Prop}
     (hb : Stmt.HoldsList C rd σ f.body False kret) :
     f.params.map σ = r.params.map (m.rho σ) ∧ (∀ p ∈ pos, m.rho σ p.2 = σ (.n p.1)) ∧
-      Cmd.SatList rd (m.rho σ) r.body ∧ kret (r.rets.map (Tm.eval (m.rho σ))) := by
-  unfold Map.check at h
-  rw [Bool.and_eq_true] at h
-  split at h
-  · rw [Bool.and_eq_true] at h
-    exact Map.pieces_fwd_at (Kc := 0) (P := [f.body]) (Q := [r.body]) h.1 ‹_›
-      (Tm.eqbs_sound h.2.1) (by simp) (by simp) h.2.2 hpos hb
-  · exact absurd h.2 (by simp)
+      Cmd.SatList rd (m.rho σ) r.body ∧ kret (r.rets.map (Tm.eval (m.rho σ))) :=
+  Map.check_fwd_at h hpos hb
 
 @[expose] public section
 

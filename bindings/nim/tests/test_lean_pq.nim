@@ -9,6 +9,10 @@ func filled(value: byte): array[32, byte] =
   for index in 0 ..< result.len:
     result[index] = value
 
+func filledMessage(value: byte): LeanPqMessage =
+  for index in 0 ..< result.len:
+    result[index] = value
+
 func claimKey(claim: LeanPqClaim): string =
   for value in claim.publicKey:
     result.add char(value)
@@ -23,17 +27,17 @@ func fromHex(text: string): seq[byte] =
     result.add byte(fromHex[uint8](text[index .. index + 1]))
 
 const
-  message = filled(0x42)
-  otherMessage = filled(0x43)
+  message = filledMessage(0x42)
+  otherMessage = filledMessage(0x43)
   knownAnswer = currentSourcePath().parentDir() / ".." / ".." / ".." / "crates" / "lean_sphincs" / "tests" /
     "lean_sphincs" / "known_answer.hex"
 
 suite "lean_pq":
   test "native record layouts":
     check:
-      sizeof(XmssSignedMessage) == 1620
-      sizeof(SphincsSignedMessage) == 7804
-      sizeof(LeanPqClaim) == 64
+      sizeof(XmssSignedMessage) == 1966
+      sizeof(SphincsSignedMessage) == 5718
+      sizeof(LeanPqClaim) == 72
 
   test "leanXMSS signs and verifies":
     let
@@ -93,9 +97,12 @@ suite "lean_pq":
       not sphincsVerify(publicKey, otherMessage, signature)
 
   test "leanSPHINCS reproduces the known answer":
-    var seed, knownMessage: array[32, byte]
-    for index in 0 ..< 32:
+    var
+      seed: array[32, byte]
+      knownMessage: LeanPqMessage
+    for index in 0 ..< seed.len:
       seed[index] = byte((37 * index + 11) mod 256)
+    for index in 0 ..< knownMessage.len:
       knownMessage[index] = byte((7 * index + 3) mod 256)
     let lines = readFile(knownAnswer).splitWhitespace()
     var
@@ -119,29 +126,28 @@ suite "lean_pq":
   test "VRF key opens its slots":
     let
       seed = filled(9)
-      key = VrfKey.initPruned(seed, 100, 200).expect("key")
+      key = VrfKey.initPruned(seed, 100, 199).expect("key")
       vrfRoot = key.root().expect("root")
       vrfProof = key.proof(150).expect("proof")
     check:
-      @vrfRoot == fromHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45")
+      @vrfRoot == fromHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8")
       vrfVerify(vrfRoot, 150, vrfProof)
       not vrfVerify(vrfRoot, 151, vrfProof)
       vrfVerify(vrfRoot, 100, key.proof(100).expect("proof"))
       vrfVerify(vrfRoot, 199, key.proof(199).expect("proof"))
       key.proof(99).isErr()
       key.proof(200).isErr()
-      VrfKey.initPruned(seed, 5, 5).isErr()
-      VrfKey.initPruned(seed, 0, (1'u32 shl 31) + 1).isErr()
+      VrfKey.initPruned(seed, 5, 4).isErr()
 
   test "VRF key loads from its cache":
     let
       seed = filled(9)
-      key = VrfKey.initPruned(seed, 100, 200).expect("key")
+      key = VrfKey.initPruned(seed, 100, 199).expect("key")
       cache = key.cacheToBytes().expect("cache")
       vrfRoot = key.root().expect("root")
       loaded = VrfKey.fromCacheBytes(seed, vrfRoot, cache).expect("loaded key")
     check:
-      @vrfRoot == fromHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45")
+      @vrfRoot == fromHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8")
       loaded.cacheToBytes().expect("cache") == cache
       vrfVerify(vrfRoot, 150, loaded.proof(150).expect("proof"))
       VrfKey.fromCacheBytes(seed, vrfRoot, cache.toOpenArray(0, cache.len - 2)).isErr()

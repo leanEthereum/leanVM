@@ -254,7 +254,7 @@ def checkNopPadding (bs : ByteArray) (off targetLen : Nat) : Bool :=
   targetLen > 0 && go off targetLen targetLen
 
 /-- Decode a single x86-64 scalar instruction at `(bs, off)` with virtual address `pc`.
-Returns `(decodedInstr, byteLen)`. Rejects VEX/EVEX/SSE/AVX/x87/`addr32` (`0x67`)/unknown opcodes. -/
+Returns `(decodedInstr, byteLen)`. Rejects VEX/EVEX/SSE/AVX/x87/`addr32` (`0x67`)/unknown opcodes, the `0xF3` prefix but for `rep movsb`/`movsl`/`movsq`, and the `0x66` prefix but for `mov m16, r16` and `mov m16, imm16`. -/
 def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat) := do
   let err {α : Type} (msg : String) : Except String α :=
     throw s!"x86-64 decode error at {hexNat pc} (off {off}): {msg}"
@@ -264,7 +264,34 @@ def decodeX64Instr (bs : ByteArray) (off pc : Nat) : Except String (Instr × Nat
   if let some nopLen := tryDecodeNop bs off then
     return (.regular .W64 .W64 (.nop nopLen), nopLen)
 
-  -- Reject legacy prefixes we never allow in proved code (0x67 addr32, segment overrides, LOCK, REP, 0x66 non-NOP)
+  -- The operand-size-prefixed forms: MOV m16, r16 (0x66, optional REX without W, 0x89 /r) and
+  -- MOV m16, imm16 (0x66, optional REX without W, 0xC7 /0), both with a memory operand
+  if firstByte.toNat == 0x66 then
+    let (rex, pos0) := parseRex bs (off + 1)
+    let some op16 := readU8 bs pos0 | err "truncated opcode after 0x66"
+    if op16 != 0x89 && op16 != 0xC7 then err s!"disallowed prefix byte {hexNat 0x66}"
+    if rex.w then err "REX.W with the 0x66 prefix"
+    let m ← decodeModRM .W16 rex bs (pos0 + 1)
+    let .mem _ := m.rm | err "register destination of the 16-bit mov"
+    if op16 == 0x89 then
+      let some src := decodeReg .W16 rex.present m.regField | err "invalid mov16 src"
+      return (.regular .W64 .W16 (.mov m.rm (.reg src)), m.nextOff - off)
+    else
+      if (m.regField &&& 7) != 0 then err s!"unsupported C7 /{(m.regField &&& 7)} with 0x66"
+      let some imm := readU16LE bs m.nextOff | err "truncated imm16"
+      let n := imm.toNat
+      let v : Int64 := if n ≥ 0x8000 then Int64.ofInt ((n : Int) - 0x10000) else Int64.ofNat n
+      return (.regular .W64 .W16 (.mov m.rm (.imm (.int64 v))), m.nextOff + 2 - off)
+
+  -- The `rep` string moves: REP (0xF3), an optional REX, then MOVSB (0xA4) or MOVSL/MOVSQ (0xA5)
+  if firstByte.toNat == 0xF3 then
+    let (rex, pos0) := parseRex bs (off + 1)
+    let some op := readU8 bs pos0 | err "truncated opcode after 0xF3"
+    if op != 0xA4 && op != 0xA5 then err s!"disallowed prefix byte {hexNat 0xF3}"
+    let w : Width := if op == 0xA4 then .W8 else if rex.w then .W64 else .W32
+    return (.regular .W64 w (.movs true), pos0 + 1 - off)
+
+  -- Reject legacy prefixes we never allow in proved code (0x67 addr32, segment overrides, LOCK, REP but for the string moves, 0x66 non-NOP)
   let fb := firstByte.toNat
   if fb == 0x67 || fb == 0x66 || fb == 0xF0 || fb == 0xF2 || fb == 0xF3 ||
      fb == 0x26 || fb == 0x2E || fb == 0x36 || fb == 0x3E || fb == 0x64 || fb == 0x65 then

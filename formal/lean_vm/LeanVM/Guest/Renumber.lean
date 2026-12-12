@@ -57,7 +57,7 @@ def Atom.rename (r : V → V) : Atom → Atom
   | .assertNe x inv p => .assertNe (r x) (r inv) (r p)
   | .rangeCheck x y t1 t2 k => .rangeCheck (r x) (r y) (r t1) (r t2) (r k)
   | .assertInK a b => .assertInK (r a) (r b)
-  | .keccak ins outs inOdd outOdd => .keccak (ins.map r) (outs.map r) inOdd outOdd
+  | .keccak ins outs flags => .keccak (ins.map r) (outs.map r) flags
   | .frameAddr p run => .frameAddr (r p) (run.map r)
   | .hint h => .hint (h.rename r)
   | .touch t p => .touch (r t) (r p)
@@ -149,7 +149,7 @@ def Atom.vals : Atom → List V
   | .assertEq a b | .assertInK a b => [a, b]
   | .assertNe x inv p => [x, inv, p]
   | .rangeCheck x y t1 t2 k => [x, y, t1, t2, k]
-  | .keccak ins outs _ _ => ins ++ outs
+  | .keccak ins outs _ => ins ++ outs
   | .frameAddr p run => p :: run
   | .hint h => h.vals
   | .touch t p => [t, p]

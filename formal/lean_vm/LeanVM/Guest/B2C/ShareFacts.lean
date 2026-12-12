@@ -16,10 +16,8 @@ import Mathlib.Tactic.NormNum
 /-!
 # The sharing check's facts
 
-Bit sets' facts (`bitN_eq`, `testBit_bitsOf`, `bitsNodup_spec`, `apart_spec`); an atom's facts as
-keys (`KeyHolds`: a sum, a product, a load, a `KECCAK` output cell, each a function of its inputs,
-`KeyHolds.unique`); paths that do not return (`walk_noRet`) and the atoms of a body (`lAtoms`,
-`walk_atoms`).
+Bit sets' facts (`bitN_eq`, `testBit_bitsOf`, `bitsNodup_spec`, `apart_spec`); paths that do not
+return (`walk_noRet`) and the atoms of a body (`lAtoms`, `walk_atoms`).
 -/
 
 namespace LeanVM.Guest.B2C
@@ -65,66 +63,6 @@ theorem testBit_lor' (x y i : ℕ) : (Nat.lor x y).testBit i = (x.testBit i || y
 
 theorem testBit_land' (x y i : ℕ) : (Nat.land x y).testBit i = (x.testBit i && y.testBit i) :=
   Nat.testBit_and x y i
-
-/-! ## Keys -/
-
-/-- **What a key says** of an output word and its inputs' words: a sum (`0`), a product (`1`), a
-load at offset `op - 56`, or written cell `k` of a `KECCAK` in the layouts `inOdd`, `outOdd`
-(`keccakOp k inOdd outOdd`) of its thirteen read cells. -/
-def KeyHolds (rd : Reader) (out : E) (op : ℕ) (ins : List E) : Prop :=
-  (op = 0 ∧ ∃ a b, ins = [a, b] ∧ out = a + b) ∨
-  (op = 1 ∧ ∃ a b, ins = [a, b] ∧ out = a * b) ∨
-  (56 ≤ op ∧ ∃ p, ins = [p] ∧ LoadHolds rd p (op - 56) out) ∨
-  (∃ (k : Fin 13) (inOdd outOdd : Bool), op = keccakOp k inOdd outOdd ∧
-    ∃ output : Fin 13 → E, KeccakCellsRelation (cells13 ins) inOdd output outOdd .all ∧ output k = out)
-
-theorem keccakOp_lt (k : Fin 13) (inOdd outOdd : Bool) : 4 ≤ keccakOp k inOdd outOdd ∧
-    keccakOp k inOdd outOdd < 56 := by
-  have := k.isLt
-  unfold keccakOp
-  cases inOdd <;> cases outOdd <;> simp <;> omega
-
-theorem keccakOp_inj {k k' : Fin 13} {a b a' b' : Bool}
-    (h : keccakOp k a b = keccakOp k' a' b') : k = k' ∧ a = a' ∧ b = b' := by
-  unfold keccakOp at h
-  cases a <;> cases b <;> cases a' <;> cases b' <;> simp at h <;>
-    first | exact ⟨Fin.ext (by omega), rfl, rfl⟩ | omega
-
-/-- `KECCAK`'s written cells are a function of the cells it reads. -/
-theorem keccakCells_output {input output output' : Fin 13 → E} {inOdd outOdd : Bool}
-    (h : KeccakCellsRelation input inOdd output outOdd .all)
-    (h' : KeccakCellsRelation input inOdd output' outOdd .all) :
-    output = output' := funext fun c ↦ (h c c.isLt).trans (h' c c.isLt).symm
-
-/-- **A key's output is a function of its inputs.** -/
-theorem KeyHolds.unique {rd : Reader} {x y : E} {op : ℕ} {ins : List E}
-    (hx : KeyHolds rd x op ins) (hy : KeyHolds rd y op ins) : x = y := by
-  rcases hx with ⟨rfl, a, b, rfl, rfl⟩ | ⟨rfl, a, b, rfl, rfl⟩ | ⟨hop, p, rfl, hl⟩ |
-      ⟨k, i, o, rfl, out, hk, rfl⟩
-  · rcases hy with ⟨-, a', b', h, rfl⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨k, i, o, h, -⟩
-    · simp only [List.cons.injEq, and_true] at h; rw [h.1, h.2]
-    · cases h
-    · omega
-    · have := keccakOp_lt k i o; omega
-  · rcases hy with ⟨h, -⟩ | ⟨-, a', b', h, rfl⟩ | ⟨h, -⟩ | ⟨k, i, o, h, -⟩
-    · cases h
-    · simp only [List.cons.injEq, and_true] at h; rw [h.1, h.2]
-    · omega
-    · have := keccakOp_lt k i o; omega
-  · rcases hy with ⟨h, -⟩ | ⟨h, -⟩ | ⟨-, p', h, hl'⟩ | ⟨k, i, o, h, -⟩
-    · omega
-    · omega
-    · simp only [List.cons.injEq, and_true] at h
-      subst h
-      exact Option.some.inj (hl.2.symm.trans hl'.2)
-    · have := keccakOp_lt k i o; omega
-  · have := keccakOp_lt k i o
-    rcases hy with ⟨h, -⟩ | ⟨h, -⟩ | ⟨h, -⟩ | ⟨k', i', o', h, out', hk', rfl⟩
-    · omega
-    · omega
-    · omega
-    · obtain ⟨rfl, rfl, rfl⟩ := keccakOp_inj h
-      rw [keccakCells_output hk hk']
 
 /-! ## Paths -/
 

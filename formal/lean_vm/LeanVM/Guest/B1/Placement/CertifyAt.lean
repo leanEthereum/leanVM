@@ -24,7 +24,7 @@ import Mathlib.Tactic.NormNum
 
 At frame pointer `fp` the buffers lie at `e10 = fp + fs fn_idx% «certify_placement»` (the groups' keys),
 `e11 = e10 + 9` (their sizes), `e136 = e11 + 9` (the group order), `e137 = e136 + 9` (the groups'
-bases) and `e293 = e137 + 9` (the columns' offsets, `94` words); the function returns the stack's
+bases) and `e293 = e137 + 9` (the columns' offsets, `N_COMMITTED_COLS` words); the function returns the stack's
 total and the offsets' pointer, and its returned layout is `cpOwn` there (`cpOut`).
 `certify_placement_completeAtBR`: complete on the base, squares and rank-key runs `cpLin`, for
 `κ ≥ 14`, on the honest valuation `cpσ` (`cp_body_holds`), every load in the inputs or the buffers
@@ -52,7 +52,7 @@ noncomputable def cpOwnL (lm : ℕ) (hs : List ℕ) : List (List E) :=
     (stackOffsets (cpKs lm hs)).1.map (gen ^ ·)]
 
 /-- The buffers' sizes. -/
-abbrev cpSizes : List ℕ := [9, 9, 9, 9, 94]
+abbrev cpSizes : List ℕ := [9, 9, 9, 9, nCommittedCols]
 
 theorem cp_bufL (lm : ℕ) (hs : List ℕ) (b : ℕ) :
     bufL b cpSizes (cpOwnL lm hs) = cpOwn lm hs b (b + 9) (b + 9 + 9) (b + 9 + 9 + 9)
@@ -67,7 +67,7 @@ theorem cp_flat : cpPre.all Stmt.flat = true := by decide +kernel
 theorem cp_addrs : cpPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
 
 theorem cp_allocs : cpPre.filterMap Main.Stmt.allocSz =
-    [(.n (val% «certify_placement» "group_key"), .inl 9), (.n (val% «certify_placement» "group_size"), .inl 9), (.n (val% «certify_placement» "group_order"), .inl 9), (.n (val% «certify_placement» "group_base"), .inl 9), (.n (val% «certify_placement» "col_off_g"), .inl 94)] := by
+    [(.n (val% «certify_placement» "group_key"), .inl 9), (.n (val% «certify_placement» "group_size"), .inl 9), (.n (val% «certify_placement» "group_order"), .inl 9), (.n (val% «certify_placement» "group_base"), .inl 9), (.n (val% «certify_placement» "col_off_g"), .inl nCommittedCols)] := by
   decide +kernel
 
 theorem cp_not_loop : coreProgram.loop fn_idx% «certify_placement» = false := by decide +kernel
@@ -143,13 +143,15 @@ theorem cp_regionL {L : Layout} {q : ℕ × List E} (hq : q ∈ L) {k : ℕ} (hk
     RegionL L (q.1 + k) := ⟨q, hq, by omega, by omega⟩
 
 /-- **Every load of the honest valuation lies in the inputs or the buffers.** -/
-theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) (hlm : lm ≤ 32)
+theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32)
     (hhs : ∀ h ∈ hs, h < 33) (h5 : hs.getD 5 0 ≤ 27) (ekb esq e10 e11 e136 e137 e293 : ℕ)
     (rd : Reader) {q : V × ℕ} (hq : q ∈ cpPre.filterMap Stmt.loadS) :
     ∃ i, (cpσ lm hs ekb esq e10 e11 e136 e137 e293 rd q.1).limb 0 * addressOfIndex q.2 =
         addressOfIndex i ∧
       (RegionL (cpLin lm hs ekb esq) i ∨ RegionL (cpOwn lm hs e10 e11 e136 e137 e293) i) := by
   set σ := cpσ lm hs ekb esq e10 e11 e136 e137 e293 rd with hσ
+  have e6 : nPlaceTables = 6 := rfl
+  have h99 : nCommittedCols = 99 := rfl
   have hKb : ∀ s < 8, RegionL (cpLin lm hs ekb esq) (ekb + s) := fun s h8 ↦
     cp_regionL (q := (ekb, 1 :: gen ^ lm :: hs.map (gen ^ ·))) (by simp [cpLin])
       (by simp [hl]; omega)
@@ -162,13 +164,13 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) (hlm : lm �
   have h11 : ∀ g < 9, RegionL (cpOwn lm hs e10 e11 e136 e137 e293) (e11 + g) := fun g hg ↦
     cp_regionL (q := (e11, (List.range 9).map fun g ↦ gen ^ cpSize lm hs g)) (by simp [cpOwn])
       (by simp; omega)
-  have h136 : ∀ g < 9, RegionL (cpOwn lm hs e10 e11 e136 e137 e293) (e136 + g) := fun g hg ↦
+  have hOrd : ∀ g < 9, RegionL (cpOwn lm hs e10 e11 e136 e137 e293) (e136 + g) := fun g hg ↦
     cp_regionL (q := (e136, (cpGOrd lm hs).map (gen ^ ·))) (by simp [cpOwn])
       (by simp [cpGOrd_length]; omega)
-  have h137 : ∀ g < 9, RegionL (cpOwn lm hs e10 e11 e136 e137 e293) (e137 + g) := fun g hg ↦
+  have hBase : ∀ g < 9, RegionL (cpOwn lm hs e10 e11 e136 e137 e293) (e137 + g) := fun g hg ↦
     cp_regionL (q := (e137, (List.range 9).map fun g ↦ gen ^ cpGP lm hs (cpRho lm hs g)))
       (by simp [cpOwn]) (by simp; omega)
-  have h293 : ∀ c < 94, RegionL (cpOwn lm hs e10 e11 e136 e137 e293) (e293 + c) := fun c hc ↦
+  have hOff : ∀ c < 99, RegionL (cpOwn lm hs e10 e11 e136 e137 e293) (e293 + c) := fun c hc ↦
     cp_regionL (q := (e293, (stackOffsets (cpKs lm hs)).1.map (gen ^ ·))) (by simp [cpOwn])
       (by simp [tb_stackOffsets_length, cpKs_length]; omega)
   have hκ : ∀ gi, cpKg lm hs gi < 34 := fun gi ↦ cpKc_lt hl hlm hhs h5 _
@@ -188,12 +190,12 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) (hlm : lm �
     show (σ (.n (cpZ gi))).limb 0 * addressOfIndex 0 = _
     rw [(hptr gi hgi).2, cp_limb_mul, Nat.add_zero]
   · exact ⟨e11 + gi, tb_addr_ofK _ _, Or.inr (h11 gi hgi)⟩
-  · exact ⟨e136 + 0, tb_addr_ofK _ _, Or.inr (h136 0 (by norm_num))⟩
+  · exact ⟨e136 + 0, tb_addr_ofK _ _, Or.inr (hOrd 0 (by norm_num))⟩
   · refine ⟨e10 + cpPi lm hs 0, ?_, Or.inr (h10 _ hp0)⟩
     rw [show σ (.n (val% «certify_placement» "key@1~0")) = ofK (addressOfIndex e10) * gen ^ cpPi lm hs 0 from
       cpσ_rank0 lm hs ekb esq _ _ _ _ _ rd (j := 5) (by norm_num), cp_limb_mul]
     rfl
-  · refine ⟨e137 + cpPi lm hs 0, ?_, Or.inr (h137 _ hp0)⟩
+  · refine ⟨e137 + cpPi lm hs 0, ?_, Or.inr (hBase _ hp0)⟩
     rw [show σ (.n (val% «certify_placement» "s10.u0.s4#1")) = ofK (addressOfIndex e137) * gen ^ cpPi lm hs 0 from
       cpσ_rank0 lm hs ekb esq _ _ _ _ _ rd (j := 8) (by norm_num), cp_limb_mul]
     rfl
@@ -201,7 +203,7 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) (hlm : lm �
     rw [show σ (.n (val% «certify_placement» "g_total@1~0")) = ofK (addressOfIndex e11) * gen ^ cpPi lm hs 0 from
       cpσ_rank0 lm hs ekb esq _ _ _ _ _ rd (j := 9) (by norm_num), cp_limb_mul]
     rfl
-  · exact ⟨e136 + (r + 1), tb_addr_ofK _ _, Or.inr (h136 _ (by omega))⟩
+  · exact ⟨e136 + (r + 1), tb_addr_ofK _ _, Or.inr (hOrd _ (by omega))⟩
   · have hp := cpPi_lt (lm := lm) (hs := hs) (r := r + 1) (by omega)
     refine ⟨e10 + cpPi lm hs (r + 1), ?_, Or.inr (h10 _ hp)⟩
     rw [show σ (.n (131 + 18 * (r + 1) + 5)) = ofK (addressOfIndex e10) * gen ^ cpPi lm hs (r + 1)
@@ -209,7 +211,7 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) (hlm : lm �
         (by norm_num), cp_limb_mul]
     rfl
   · have hp := cpPi_lt (lm := lm) (hs := hs) (r := r + 1) (by omega)
-    refine ⟨e137 + cpPi lm hs (r + 1), ?_, Or.inr (h137 _ hp)⟩
+    refine ⟨e137 + cpPi lm hs (r + 1), ?_, Or.inr (hBase _ hp)⟩
     rw [show σ (.n (131 + 18 * (r + 1) + 14)) =
         ofK (addressOfIndex e137) * gen ^ cpPi lm hs (r + 1)
       from cpσ_rank lm hs ekb esq _ _ _ _ _ rd (r := r + 1) (j := 14) (by omega) (by omega)
@@ -229,8 +231,8 @@ theorem cp_loads_ok {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) (hlm : lm �
     show (σ (.n (cpD gi))).limb 0 * addressOfIndex (cpAdj gi) = _
     rw [hc, cpColV, tb_ite_pos rfl, cp_limb_mul, Nat.add_assoc]
     rfl
-  · exact ⟨e137 + gi, tb_addr_ofK _ _, Or.inr (h137 gi hgi)⟩
-  · refine ⟨e293 + (cpC0 gi + j), tb_addr_ofK _ _, Or.inr (h293 _ ?_)⟩
+  · exact ⟨e137 + gi, tb_addr_ofK _ _, Or.inr (hBase gi hgi)⟩
+  · refine ⟨e293 + (cpC0 gi + j), tb_addr_ofK _ _, Or.inr (hOff _ ?_)⟩
     have := cpC0_le gi hgi; unfold cpLen at hj; omega
 
 /-- The honest valuation at buffers from `b`, the memory holding them. -/
@@ -241,7 +243,7 @@ def cpQn (lm : ℕ) (hs : List ℕ) (ekb esq : ℕ) (rd : Reader) (σ : Val) : P
 /-- **`certify_placement` complete, placed, within its bound, by its honest node**: its valuation the honest one at its buffers, which the
 memory holds (`cpQn`). -/
 theorem certify_placement_completeAtBR (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k : ℕ}
-    (hk : 14 ≤ k) {lm : ℕ} {hs : List ℕ} (hl : hs.length = 6) (hlm : lm ≤ 32)
+    (hk : 14 ≤ k) {lm : ℕ} {hs : List ℕ} (hl : hs.length = nPlaceTables) (hlm : lm ≤ 32)
     (hhs : ∀ h ∈ hs, h < 33) (h5 : hs.getD 5 0 ≤ 27) (ekb esq : ℕ) :
     CompleteAtDTBR fs cert k fn_idx% «certify_placement» (cpLin lm hs ekb esq)
       [ofK (addressOfIndex ekb), ofK (addressOfIndex esq)] (cpOut lm hs)

@@ -17,8 +17,8 @@ public import LeanVM.Guest.B1.VerifySub.Template
 # `verify_sub`, flat
 
 `vsCPre`: `verify_sub`'s statements before its final `ret []` (`vsT_splitPre`). They are flat
-(`vs_cflat`: atoms, calls, `callIf`s and one fused `match` of calls, no `ite`), place no address
-by a frame cell (`vs_caddrs`), and `verify_sub` is no loop. `vsEvL`: the evaluation list (each
+(`vs_cflat`: atoms, calls, `callIf`s and one fused `match` of calls, no `ite`), place three addresses
+of frame runs (`vs_caddrs`), and `verify_sub` is no loop. `vsEvL`: the evaluation list (each
 `assertNe` read as the product it checks); the checker accepts it from the `6` parameters
 (`vs_chk'`).
 -/
@@ -38,7 +38,10 @@ kernel_rfl vsT_splitPre : vsT = vsCPre ⧺ [.ret []]
 
 theorem vs_cflat : vsCPre.all Stmt.flat = true := by decide +kernel
 
-theorem vs_caddrs : vsCPre.filterMap Main.Stmt.addrS = [] := by decide +kernel
+/-- `verify_sub`'s three `frameAddr`s: the sponge states it hands `squeeze_point_from`, `verify_bus_gkr` and
+`open_stacked`, each a run of the `KECCAK` outputs it points at. -/
+theorem vs_caddrs : vsCPre.filterMap Main.Stmt.addrS = [(.n 370, .n 302), (.n 602, .n 589), (.n 2043, .n 1471)] := by
+  decide +kernel
 
 theorem vs_not_loop : coreProgram.loop fn_idx% «verify_sub» = false := by decide +kernel
 

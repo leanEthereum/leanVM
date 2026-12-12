@@ -15,12 +15,12 @@ import org.junit.jupiter.api.Test;
 class LeanPqTest {
     @Test
     void signsVerifiesAndRejectsAnotherMessage() {
-        byte[] message = bytes(0x42);
-        byte[] other = bytes(0x43);
+        byte[] message = message(0x42);
+        byte[] other = message(0x43);
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(1), 4, 9);
              SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(bytes(2))) {
             byte[] xmssSignature = xmss.sign(message, 7);
-            assertEquals(1556, xmssSignature.length);
+            assertEquals(1894, xmssSignature.length);
             assertTrue(LeanPq.xmssVerify(xmss.publicKey(), message, xmssSignature));
             assertFalse(LeanPq.xmssVerify(xmss.publicKey(), other, xmssSignature));
             assertEquals(4, xmss.firstLeafIndex());
@@ -35,7 +35,7 @@ class LeanPqTest {
             assertThrows(IllegalArgumentException.class, () -> XmssSecretKey.fromSeedPruned(bytes(1), 0, 1L << 32));
 
             byte[] sphincsSignature = sphincs.sign(message);
-            assertEquals(7740, sphincsSignature.length);
+            assertEquals(5646, sphincsSignature.length);
             assertTrue(LeanPq.sphincsVerify(sphincs.publicKey(), message, sphincsSignature));
             assertFalse(LeanPq.sphincsVerify(sphincs.publicKey(), other, sphincsSignature));
         }
@@ -43,7 +43,7 @@ class LeanPqTest {
 
     @Test
     void xmssSignsAtTheLastLeafIndex() {
-        byte[] message = bytes(0x42);
+        byte[] message = message(0x42);
         long last = (1L << 32) - 1;
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(1), last - 1, last)) {
             assertEquals(last - 1, xmss.firstLeafIndex());
@@ -62,7 +62,7 @@ class LeanPqTest {
 
     @Test
     void secretKeysRoundTripThroughBytes() {
-        byte[] message = bytes(7);
+        byte[] message = message(7);
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(3), 0, 15);
              XmssSecretKey restored = XmssSecretKey.fromSeedPruned(xmss.toBytes(), 0, 15)) {
             assertArrayEquals(xmss.publicKey(), restored.publicKey());
@@ -78,7 +78,7 @@ class LeanPqTest {
 
     @Test
     void xmssKeyLoadsFromItsTreeCache() {
-        byte[] message = bytes(7);
+        byte[] message = message(7);
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(7), 0, 15)) {
             byte[] cache = xmss.cacheToBytes();
             byte[] publicKey = xmss.publicKey();
@@ -107,11 +107,11 @@ class LeanPqTest {
 
     @Test
     void vrfMatchesThePinnedVector() {
-        byte[] root = HexFormat.of().parseHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
-        try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 200)) {
+        byte[] root = HexFormat.of().parseHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
+        try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 199)) {
             assertArrayEquals(root, key.root());
             byte[] proof = key.proof(150);
-            assertEquals(1024, proof.length);
+            assertEquals(1188, proof.length);
             assertTrue(LeanPq.vrfVerify(root, 150, proof));
             assertFalse(LeanPq.vrfVerify(root, 151, proof));
             assertFalse(LeanPq.vrfVerify(root, 150, Arrays.copyOf(proof, proof.length - 1)));
@@ -123,8 +123,8 @@ class LeanPqTest {
 
     @Test
     void vrfKeyLoadsFromItsCache() {
-        byte[] root = HexFormat.of().parseHex("c7e3eaa5a1af5e528e56beb589b4d1c579f5fb8939ddd7f6b1ce2141bc096b45");
-        try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 200)) {
+        byte[] root = HexFormat.of().parseHex("3f3f2837e2e503f3f7b29d1e4a4bae1ff527f0e296b949544bb6fec9f958b7598d1266b8");
+        try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 199)) {
             byte[] cache = key.cacheToBytes();
             try (VrfKey loaded = VrfKey.fromCacheBytes(bytes(9), root, cache)) {
                 assertArrayEquals(cache, loaded.cacheToBytes());
@@ -132,27 +132,27 @@ class LeanPqTest {
             }
             byte[] truncated = Arrays.copyOf(cache, cache.length - 1);
             assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), root, truncated));
-            assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[32], cache));
+            assertThrows(LeanPqException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[36], cache));
+            assertThrows(IllegalArgumentException.class, () -> VrfKey.fromCacheBytes(bytes(9), new byte[32], cache));
             assertThrows(IllegalArgumentException.class, () -> VrfKey.fromCacheBytes(new byte[31], root, cache));
         }
     }
 
     @Test
     void vrfRejectsBadInput() {
-        try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 200)) {
+        try (VrfKey key = VrfKey.fromSeedPruned(bytes(9), 100, 199)) {
             assertThrows(LeanPqException.class, () -> key.proof(99));
             assertThrows(LeanPqException.class, () -> key.proof(200));
         }
-        assertThrows(LeanPqException.class, () -> VrfKey.fromSeedPruned(bytes(9), 100, 100));
-        assertThrows(LeanPqException.class, () -> VrfKey.fromSeedPruned(bytes(9), 0, (1L << 31) + 1));
+        assertThrows(LeanPqException.class, () -> VrfKey.fromSeedPruned(bytes(9), 100, 99));
         assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeedPruned(bytes(9), 0, 1L << 32));
-        assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeedPruned(new byte[31], 100, 200));
+        assertThrows(IllegalArgumentException.class, () -> VrfKey.fromSeedPruned(new byte[31], 100, 199));
     }
 
     @Test
     void aggregatesBothSchemesRecursively() {
-        byte[] first = bytes(0x11);
-        byte[] second = bytes(0x22);
+        byte[] first = message(0x11);
+        byte[] second = message(0x22);
         try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(bytes(5), 0, 15);
              SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(bytes(6))) {
             byte[] xmssKey = xmss.publicKey();
@@ -186,7 +186,7 @@ class LeanPqTest {
                 assertThrows(LeanPqException.class,
                     () -> Aggregate.fromBytes(proof, xmssClaims, List.of()));
                 assertThrows(LeanPqException.class, () -> Aggregate.fromBytes(proof,
-                    List.of(new SignatureClaim(xmssKey, first), new SignatureClaim(xmssKey, bytes(0x33))), sphincsClaims));
+                    List.of(new SignatureClaim(xmssKey, first), new SignatureClaim(xmssKey, message(0x33))), sphincsClaims));
                 assertThrows(LeanPqException.class, () -> Aggregate.fromBytes(proof, sphincsClaims, xmssClaims));
 
                 // Re-aggregating the root can keep only some of its claims, each one it covers.
@@ -196,7 +196,7 @@ class LeanPqTest {
                     assertEquals(List.of(), only.sphincsClaims());
                 }
                 LeanPqException uncovered = assertThrows(LeanPqException.class, () -> LeanPq.aggregateOnly(
-                    List.of(root), List.of(), List.of(), List.of(new SignatureClaim(xmssKey, bytes(0x33))), List.of()));
+                    List.of(root), List.of(), List.of(), List.of(new SignatureClaim(xmssKey, message(0x33))), List.of()));
                 assertTrue(uncovered.getMessage().contains("not covered by the inputs"), uncovered.getMessage());
 
                 byte[] tampered = proof.clone();
@@ -238,7 +238,15 @@ class LeanPqTest {
     }
 
     private static byte[] bytes(int value) {
-        byte[] bytes = new byte[32];
+        return filled(32, value);
+    }
+
+    private static byte[] message(int value) {
+        return filled(36, value);
+    }
+
+    private static byte[] filled(int length, int value) {
+        byte[] bytes = new byte[length];
         Arrays.fill(bytes, (byte) value);
         return bytes;
     }

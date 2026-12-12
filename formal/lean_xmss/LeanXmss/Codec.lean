@@ -15,15 +15,15 @@ open HashSig
 
 /-! The byte count the statement states. -/
 
-example : signatureByteCount = 1556 := by decide
+example : signatureByteCount = 1894 := by decide
 
 /-! ## Public keys -/
 
-/-- The fields' bytes are 32 bytes. -/
+/-- The fields' bytes are 36 bytes. -/
 public theorem PublicKeyFields.length_toBytes (fields : PublicKeyFields) :
-    fields.toBytes.length = 32 := by
+    fields.toBytes.length = 36 := by
   rw [PublicKeyFields.toBytes, List.length_append, length_littleEndianBytes_digest fields.root,
-    length_littleEndianBytes 16 fields.parameter]
+    length_littleEndianBytes 18 fields.parameter]
 
 /-- A public key's bytes are its fields' bytes. -/
 public theorem PublicKeyFields.toPublicKey_bytes (fields : PublicKeyFields) :
@@ -75,8 +75,8 @@ public theorem SignatureFields.toSignature_fields (fields : SignatureFields) :
   have hr := length_littleEndianBytes_digest randomizer
   have hc := digestsPayload_length chainValues
   simp only [SignatureFields.toBytes, List.append_assoc]
-  rw [← List.drop_drop (j := 4) (i := 16), ← List.drop_drop (i := 16 * chainCount),
-    ← List.drop_drop (j := 4) (i := 16)]
+  rw [← List.drop_drop (j := 4) (i := 18), ← List.drop_drop (i := 18 * chainCount),
+    ← List.drop_drop (j := 4) (i := 18)]
   simp only [List.take_left' hi, List.drop_left' hi, List.take_left' hr, List.drop_left' hr,
     List.take_left' hc, List.drop_left' hc, ofLittleEndianBytes_littleEndianBytes,
     ofLittleEndianBytes_littleEndianBytes_digest, digestsOfPayload_digestsPayload,
@@ -100,8 +100,8 @@ public theorem Signature.fields_toBytes (signature : Signature) :
       (by simp only [List.length_take, List.length_drop]; omega),
     digestsPayload_digestsOfPayload (by simp only [List.length_take, List.length_drop]; omega),
     digestsPayload_digestsOfPayload (by rw [List.length_drop]; omega)]
-  conv => rhs; rw [← List.take_append_drop 4 list, ← List.take_append_drop 16 (list.drop 4),
-    ← List.take_append_drop (16 * chainCount) ((list.drop 4).drop 16)]
+  conv => rhs; rw [← List.take_append_drop 4 list, ← List.take_append_drop 18 (list.drop 4),
+    ← List.take_append_drop (18 * chainCount) ((list.drop 4).drop 18)]
   simp only [List.drop_drop, List.append_assoc, Nat.reduceAdd]
 
 /-- Writing a signature's fields gives the signature back. -/

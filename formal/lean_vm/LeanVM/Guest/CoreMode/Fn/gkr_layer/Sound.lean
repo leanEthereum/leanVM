@@ -16,13 +16,13 @@ import LeanVM.Guest.Data.ValNames.gkr_layer__L
 import LeanVM.Guest.Data.ValNames.gkr_layer__L_loop0
 import LeanVM.Guest.Data.ValNames.gkr_layer__L0_L0
 public import LeanVM.Guest.EndExecCoreFn
-public import LeanVM.Guest.B1.Gkr.GlT
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCursS
+public import LeanVM.Guest.B1.Sumcheck.Gkr
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.EndExecW
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.CoreLink
 import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.B1.Gkr.GlCurs
 import Clean.Circuit.Basic
 import Std.Tactic.BVDecide.Normalize.Prop
 
@@ -35,7 +35,7 @@ public section
 
 /-- **`gkr_layer`'s family holds** at an honest instance (`glQC`): `GlQ` puts its slot's cursor `q` words into its
 stream with room for the layer's `4L + 12`; the head rounds read past the slot's cursor (value `s4#0`), the tail past
-`8p + 32m` words on (`B1.Tables.gl_curs`). -/
+`8p + 32m` words on (`gl_cursS`). -/
 theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, CoreMode.glQC fn x = true → x.Holds σ
@@ -49,8 +49,8 @@ theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
     rw [hl] at hcs
     simp only [Option.any_some] at hcs
     -- the layer
-    obtain ⟨p, hp, o, ho, hn, rfl⟩ : ∃ p < 4, ∃ o < 2, fn.id = B1.Tables.glName p o ∧
-        cs = (if p = 0 then [] else [(valf% «gkr_layer» "s4#0", 8 * p)]) ++ [(val% «gkr_layer__L0_L0» "tcur" + B1.Tables.glD p, 20 - 4 * o)] := by
+    obtain ⟨p, hp, o, ho, hn, rfl⟩ : ∃ p < 4, ∃ o < 2, fn.id = glName p o ∧
+        cs = (if p = 0 then [] else [(valf% «gkr_layer» "s4#0", 8 * p)]) ++ [((glTail p o).2.2.2, 20 - 4 * o)] := by
       have hm := CoreMode.lookup_memL hl
       simp only [CoreMode.glCurs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
       rcases hm with ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩
@@ -58,16 +58,17 @@ theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
         ⟨2, by omega, 0, by omega, h1, rfl⟩, ⟨3, by omega, 0, by omega, h1, rfl⟩,
         ⟨0, by omega, 1, by omega, h1, rfl⟩, ⟨1, by omega, 1, by omega, h1, rfl⟩,
         ⟨2, by omega, 1, by omega, h1, rfl⟩, ⟨3, by omega, 1, by omega, h1, rfl⟩]
-    have hf' : f = B1.Tables.glName p o := by rw [← Program.id_of_find? hf, hn]
+    have hf' : f = glName p o := by rw [← Program.id_of_find? hf, hn]
     subst hf'
-    obtain ⟨fn', hfn', -, hb'⟩ := B1.fnIs_sound (B1.Tables.gl_fnIs_layers p hp o ho)
+    obtain ⟨fn', hfn', hpar', hb'⟩ := gl_fnIs_layers p hp o ho
     obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')
     obtain ⟨m, q, h3, hm, h4, h5, hsl, hroom⟩ := glQ_all hr I hI p hp o ho σ bufs kids ht
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
-    obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
-    rw [hb'] at hb
-    obtain ⟨e21, -, -, -, e77, -⟩ :=
-      B1.Tables.gl_curs (fun _ _ _ h ↦ Res.KidRel.rel h) hp ho hb h3 h4 h5 (by omega) hsl
+    obtain ⟨-, hbK⟩ := Res.holds_of_valid Res.fs_pos hv hf
+    obtain ⟨fnV, hfV, -, es, vs, hw, -, hh, -⟩ := hv
+    obtain rfl : fn = fnV := Option.some.inj (hf.symm.trans hfV)
+    obtain ⟨e21, -, e77⟩ := gl_cursS hp ho hm hf hpar' hb' hw hh
+      (holdsList_mono (fun _ _ _ h ↦ Res.KidRel.rel h) fn.body id (fun _ h ↦ h) hbK) h3 h4 h5 hsl
     have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
     obtain ⟨cb, co⟩ := c
     have key : ∀ (v k : ℕ), σ (.n v) = σ (.n (valf% «gkr_layer» "stream")) * Protocol.Verifier.gen ^ q * Protocol.Verifier.gen ^ k →
@@ -95,7 +96,7 @@ theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
           have hco' : co < 8 * p := hco
           exact key (valf% «gkr_layer» "s4#0") 0 (by rw [e21, pow_zero, mul_one]) (by omega) rfl
       · have hco' : co < 20 - 4 * o := hco
-        exact key (val% «gkr_layer__L0_L0» "tcur" + B1.Tables.glD p) (8 * p + 32 * m) e77 (by omega) rfl
+        exact key (glTail p o).2.2.2 (8 * p + 32 * m) e77 (by omega) rfl
     · cases hcs
   | .lt _ _, h | .nz _, h | .subR _ _, h | .subP _ _, h => by simp [CoreMode.glQC] at h
 
@@ -124,7 +125,7 @@ theorem st_gl {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgr
       σ (.n (valf% «gkr_layer» «_loop0» "cur")) = refMem r.img (a + (2 + valf% «gkr_layer» "stream")) * gen ^ q ∧ q + 32 ≤ 8192 := by
   obtain ⟨a, k, m, q, hhd, ha10, -, -, hkm, -, hld, hroom⟩ := glLQ_all hr I hI p hp o ho σ bufs kids ht
   obtain ⟨args, rets, fn', hf', -, es0, vs, hw, -, hh, -⟩ := inst_valid' hr hI ht
-  obtain ⟨fn, hf, -, hb⟩ := B1.fnIs_sound (B1.Tables.gl_fnIs_loops p hp o ho)
+  obtain ⟨fn, hf, -, hb⟩ := gl_fnIs_loops p hp o ho
   obtain rfl : fn' = fn := Option.some.inj (hf'.symm.trans hf)
   exact ⟨a, q, hhd, ha10, (gll_next hp ho hb hw hh hld).1, room_of hkm hroom⟩
 
@@ -142,7 +143,7 @@ public section
 /-- **Its `x_m`, below `4`** (`GlQ`). -/
 theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
   intro c hc r hr J hJ σ bufs kids hJt fn hf v hv
-  obtain ⟨p, hp, o, ho, rfl⟩ : ∃ p < 4, ∃ o < 2, c = (B1.Tables.glName p o, 3, none, 4) := by
+  obtain ⟨p, hp, o, ho, rfl⟩ : ∃ p < 4, ∃ o < 2, c = (glName p o, 3, none, 4) := by
     simp only [expFacts, List.mem_map, List.mem_cons, List.not_mem_nil, or_false] at hc
     obtain ⟨n, hn, rfl⟩ := hc
     rcases hn with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
@@ -150,7 +151,7 @@ theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := by
       ⟨1, by omega, 1, by omega, rfl⟩, ⟨2, by omega, 0, by omega, rfl⟩, ⟨2, by omega, 1, by omega, rfl⟩,
       ⟨3, by omega, 0, by omega, rfl⟩, ⟨3, by omega, 1, by omega, rfl⟩]
   dsimp only at hJt hf hv ⊢
-  obtain ⟨fn', hf', hp', -⟩ := B1.fnIs_sound (B1.Tables.gl_fnIs_layers p hp o ho)
+  obtain ⟨fn', hf', hp', -⟩ := gl_fnIs_layers p hp o ho
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   rw [hp', glParams_eq] at hv
   obtain rfl : V.n (valf% «gkr_layer» "x_m") = v := Option.some.inj hv

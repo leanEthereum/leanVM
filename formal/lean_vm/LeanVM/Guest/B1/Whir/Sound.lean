@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Whir.FactsSound
 import LeanVM.Guest.B1.Opening.QueriesAllW
 public import LeanVM.Guest.B1.Whir.InterfaceAt
 import LeanVM.Guest.B1.Whir.RoundSound
+import LeanVM.Guest.B1.Bits.Grind
 import LeanVM.Guest.B1.Whir.IsZero
 import LeanVM.Guest.B1.Whir.SlowSound
 import LeanVM.Guest.B1.Whir.FactsAll
@@ -55,25 +56,30 @@ theorem osCfgR_levels_getD {m ri l : ℕ} (h : l < osNLevels m) :
     (osCfgR m ri).levels.getD l default = osLvR m ri l := by
   simp [osCfgR, osLevelsR, List.getD_eq_getElem?_getD, h]
 
-/-- The deployed callees' meanings under a call relation below `coreProgram.Rel`. -/
-theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : MemoryImage κ) {C : CallRel}
-    (hle : CallRel.Le C (coreProgram.Rel L.read)) {σ : Val} : Callees L.read C σ := by
-  refine ⟨gcOk_of hκ (by have : winTabBits = 11 := rfl; omega) L,
-    fun p hp a r hc ↦ (opening_message_holds p hp L.read a r).mp (hle _ _ _ hc),
-    fun n hn a r hc ↦ (squeeze_point_from_holds n hn L.read a r).mp (hle _ _ _ hc),
-    fun p hp a r ha hc ↦ decode_query_windows_all_holds p hp hκ L a r ha hc,
-    fun p hp a r hc ↦ (verify_merkle_cap_holds p hp L.read a r).mp (hle _ _ _ hc),
+/-- The deployed callees' meanings under a call relation below `coreProgram.Rel`, on the reader of
+a memory image of `2^κ` words. -/
+theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd = L.read) {C : CallRel}
+    (hle : CallRel.Le C (coreProgram.Rel rd)) {σ : Val} : Callees rd C σ := by
+  refine ⟨gcOk_of fun b hb σ o w tabs ht h ↦
+      (gcInline_sound hκ (by have : winTabBits = 11 := rfl; omega) L hrd hb ht h).1,
+    fun p hp a r hc ↦ (opening_message_holds p hp rd a r).mp (hle _ _ _ hc),
+    fun n hn a r hc ↦ (squeeze_point_from_holds n hn rd a r).mp (hle _ _ _ hc),
+    fun p hp a r ha hc ↦ by
+      have := decode_query_windows_all_holds p hp hκ L rd hrd a r (by rw [← hrd]; exact ha) hc
+      rwa [← hrd] at this,
+    fun p hp a r hc ↦ (verify_merkle_cap_holds p hp rd a r).mp (hle _ _ _ hc),
     fun p hp V hU cd n h2 h8 h1 hn args hc h7 hrec hst ↦ by
       obtain ⟨fm, hfind, hpar, hhold⟩ := hU _ _ _ hc
-      exact opening_queries_all_sound p hp cd n h2 h8 h1 hn hκ L C V hU hle fm _ args [] hfind hpar
-        hhold h7 hrec hst,
-    fun n h1 hn a r hc ↦ lrp_sound hκ L lrp_fn.1 lrp_fn.2 h1
+      exact opening_queries_all_sound p hp cd n h2 h8 h1 hn hκ L rd hrd C V hU hle fm _ args []
+        hfind hpar hhold h7 hrec hst,
+    fun n h1 hn a r hc ↦ lrp_sound hκ L hrd lrp_fn.1 lrp_fn.2 h1
       (le_trans hn (Nat.pow_le_pow_right (by norm_num) (le_trans (by decide) hw))) (hle _ _ _ hc),
     fun e he h1 hb a r hc ↦ ff_sound (ffTable_ok e he).1 (ffTable_ok e he).2 h1 hb (hle _ _ _ hc),
-    fun a r hc ↦ (opening_tail_round_holds L.read a r).mp (hle _ _ _ hc),
-    fun p hp a r hc ↦ (fold_final_msg_holds p hp L.read a r).mp (hle _ _ _ hc),
-    fun a r hc ↦ (is_zero_iff L.read a r).mp (hle _ _ _ hc),
-    fun e he a r hc Q h8 ho ↦ lrsTable_sound L.read he (hle _ _ _ hc) h8 ho⟩
+    fun a r hc ↦ (opening_tail_round_holds rd a r).mp (hle _ _ _ hc),
+    fun p hp a r hc ↦ (fold_final_msg_holds p hp rd a r).mp (hle _ _ _ hc),
+    fun a r hc ↦ (is_zero_iff rd a r).mp (hle _ _ _ hc),
+    fun e he a r hc Q h8 ho ↦ lrsTable_sound rd he (hle _ _ _ hc) h8 ho⟩
 
 /-- Size `m`'s semantic facts at rate `ri`: the rate changes none of the columns they read. -/
 theorem semOk_of {m ri μ r : ℕ} (hm : m < ligNSizes) {cfg : List Whir.Level}
@@ -90,8 +96,8 @@ theorem semOk_of {m ri μ r : ℕ} (hm : m < ligNSizes) {cfg : List Whir.Level}
 
 /-- **`open_stacked` is sound with its witness named**, at every size and rate. -/
 theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
-  intro κ hκ hwb L C V hU hle μ r placed h1 h2 h3 h4 hpl root fs target root0 root1 cur tabs sq rets
-    fn σ hfs hroot hwt hst hexp hfind hp hh
+  intro κ hκ hwb L rd hrd C V hU hle μ r placed h1 h2 h3 h4 hpl root fs0 S target root0
+    root1 cur tabs sq rets fn σ hfs hroot hwt hst hexp hfind hp hh
   set m := μ - minOpenLog with hmdef
   set ri := r - 1 with hridef
   have hm : m < ligNSizes := by simp only [m, minOpenLog, ligNSizes]; omega
@@ -100,7 +106,7 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
   have hr : r = ri + 1 := by omega
   obtain ⟨cfg, hdc, hC⟩ := candB_sound (candB_all m ri hm hri)
   rw [← hμ, ← hr] at hdc hC
-  have hd : FnIs (openStackedName m) (osParams 13) (osBody (osCfgR m ri)) := by
+  have hd : FnIs (openStackedName m) (osParams 9) (osBody (osCfgR m ri)) := by
     have := osData_all m hm
     unfold OsData at this
     rwa [osBody_rate m ri] at this
@@ -109,22 +115,16 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
   cases hfind
   have hp' := hp
   rw [hps] at hp'
-  obtain ⟨f0, f1, f2, f3, f4, rfl⟩ : ∃ f0 f1 f2 f3 f4, fs = [f0, f1, f2, f3, f4] := by
-    match fs, hfs with
-    | [f0, f1, f2, f3, f4], _ => exact ⟨f0, f1, f2, f3, f4, rfl⟩
-  have h10 : σ (.n osTabs) = tabs := by
-    have := congrArg (·.getD 11 0) hp'
-    simpa [osParams] using this
   have hgt : σ (.n osGTotal) = gen ^ placed := by
-    have := congrArg (·.getD 9 0) hp'
+    have := congrArg (·.getD 5 0) hp'
     simpa [osParams] using this
   have hsq : σ (.n osGSq) = sq := by
-    have := congrArg (·.getD 12 0) hp'
+    have := congrArg (·.getD 8 0) hp'
     simpa [osParams] using this
   have h0 : σ (.n osRate) = ofK (addressOfIndex ri) := by
     have := congrArg (·.getD 0 0) hp'
     simpa [osParams, rateSel] using this
-  have hcal := callees_of hκ hwb L hle (σ := σ)
+  have hcal := callees_of hκ hwb L hrd hle (σ := σ)
   have hsem := semOk_of hm hC
   have hFS := finStatic_of hcal hsem hle hC (lsIn_all m hm ri hri)
   have hrate : ∀ i < (osCfgR m ri).levels.length,
@@ -133,8 +133,8 @@ theorem open_stacked_sound_w : open_stacked_sound_w_Spec open_stacked_osW := by
   obtain ⟨hmu, hshape, hoff0, hlane, -, -, -, -, -, -, -, -, -, hlv, hw0, hll⟩ := hC
   have hLOk := levelsOk_of (logN := μ) hcal hsem hle hrate 0 _ cfg List.drop_zero hlv
   exact open_generic hU hdc hmu hshape hoff0 hlane hw0 hLOk hFS
-    (osLanes_pin hκ (le_trans (by decide) hwb) L hle hll h2 hpl hgt (hsq ▸ hexp)) hps hbody
-    (by rfl) hroot hwt hst hp hh
+    (osLanes_pin hκ (le_trans (by decide) hwb) L hrd hle hll h2 hpl hgt (by rw [hsq, ← hrd]; exact hexp))
+    hps hbody hfs hroot hwt hst hp hh
 
 end
 end LeanVM.Guest.B1.Whir

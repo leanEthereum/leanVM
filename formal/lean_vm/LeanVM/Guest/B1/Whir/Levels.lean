@@ -61,17 +61,21 @@ theorem osLevels_cons_snd (c : OsCfg) (lvl : ℕ) (lv : OsLv) (rest : List OsLv)
     (osLevels c lvl (lv :: rest) s).2 = (osLevels c (lvl + 1) rest (osLevel c lvl lv s).2).2 := rfl
 
 /-- **The levels from `lvl` and the closing rounds, soundly.** -/
-theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
+theorem osLevels_sound {V : FrameMap}
+    (hU : UnfoldsV rd C V)
     (hwt : WinTabs rd (σ (.n osTabs))) (hst : SplitTabs rd (σ (.n osTabs)))
     {c : OsCfg} {logN : ℕ} (lane : ℕ) :
     ∀ (lvl : ℕ) (lv : OsLv) (lvs : List OsLv) (cfg : List Whir.Level) (st : OsSt) (ws : WhirState)
-      (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ),
+      (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ)
+      (S : KeccakState),
       LevelsOk rd C σ c logN lvl (lv :: lvs) cfg → LvIn rd σ c lvl lv st ws recs R root row →
+      SpOf rd σ st S →
       AllOk C rd σ (osLevels c lvl (lv :: lvs) st).1 →
       AllOk C rd σ (osTail c (osLevels c lvl (lv :: lvs) st).2).1 →
-      ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Digest256 × ℕ × ℕ × ℕ)),
+      ∃ (xs : List E) (recs' : List OsRec) (gs fold T : List E) (R' : List (Digest256 × ℕ × ℕ × ℕ))
+        (S' : KeccakState),
         xs.length = lvsWords c lvl (lv :: lvs) + 2 * c.yrLog ∧ ReadsAt rd (st.cur σ) xs ∧
-        RunsWith (whirLevelsOpen logN lane lvl cfg ws) (st.F σ) xs
+        RunsWith (whirLevelsOpen logN lane lvl cfg ws) ⟨S, []⟩ xs
           (osLevelsW rd V σ c lvl (lv :: lvs) st) R
           ⟨((ws.alphas ++ gs) ++ T).drop lane ++ ((ws.alphas ++ gs) ++ T).take lane,
             ((recs ++ recs').flatMap recGlued).foldl
@@ -79,7 +83,8 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
             multilinearEval (fold.take c.yrLen) T,
             σ (.n (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.claim) +
               T.prod * recsDeficit (recs ++ recs') (ws.alphas ++ gs)⟩
-          ((osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.F σ) R' ∧
+          ⟨S', []⟩ R' ∧
+        SpOf rd σ (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1 S' ∧
         (∀ phase ∈ osLevelsW rd V σ c lvl (lv :: lvs) st, PhaseAgrees keccak256 phase) ∧
         recs'.length = lvs.length ∧
         (∀ i (hi : i < recs'.length), RecStored rd σ c (lvl + i) ((lv :: lvs).getD i default) recs'[i]) ∧
@@ -91,12 +96,13 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
         T.length = c.yrLog ∧ MatsOk σ (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.mats ∧
         ∃ es, (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.rts = st.rts ++ es ∧
           es.length = lvs.length + 1 ∧ ∀ i < es.length, RtOk σ (es.getD i []) ((lv :: lvs).getD i default)
-  | lvl, lv, [], [level], st, ws, recs, R, root, row, hok, hin, hA, hT => by
+  | lvl, lv, [], [level], st, ws, recs, R, root, row, S, hok, hin, ht, hA, hT => by
     obtain ⟨hF, hcal⟩ := hok
     simp only [osLevels, List.append_nil] at hA hT
-    have ⟨xs, gs, fold, T, hxl, hrd, hgl, hfl, hTl, hrun, hfm, hTr, lg, hmT, hag, e, hre, hrt⟩ :=
-      osLevelLast_sound hU hwt hst hF hcal hin hA hT lane
-    refine ⟨xs, [], gs, fold, T, R, by simp [hxl, lvsWords], hrd, ?_, ?_, rfl,
+    have ⟨xs, gs, fold, T, S', hxl, hrd, hgl, hfl, hTl, hrun, htT, hfm, hTr, lg, hmT, hag, e, hre,
+      hrt⟩ := osLevelLast_sound hU hwt hst hF hcal hin ht hA hT lane
+    refine ⟨xs, [], gs, fold, T, R, S', by simp [hxl, lvsWords], hrd, ?_,
+      by simpa [osLevels] using htT, ?_, rfl,
       fun i hi ↦ absurd hi (by simp), hin.recF, by simp [hgl, lvsFolds], ?_, hfm, hfl, hTr, hTl,
       by simpa [osLevels] using hmT, [e], by simpa [osLevels] using hre, rfl, fun i hi ↦ ?_⟩
     · rw [whirLevelsOpen_last]
@@ -117,21 +123,22 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
         exact this
     · have : i = 0 := by simpa using hi
       subst this; simpa using hrt
-  | lvl, lv, lv' :: lvs, level :: next :: cfg, st, ws, recs, R, root, row, hok, hin, hA, hT => by
+  | lvl, lv, lv' :: lvs, level :: next :: cfg, st, ws, recs, R, root, row, S, hok, hin, ht, hA,
+      hT => by
     obtain ⟨hF, hcal, hrest⟩ := hok
     rw [osLevels_cons] at hA
     rw [osLevels_cons_snd] at hT ⊢
     rw [allOk_append] at hA
-    have ⟨xs1, ws1, r, root', hxl1, hrd1, hrun1, hin1, hrec, hcur1, ⟨gs1, hgs1, hgl1⟩, hag1, e1, hre1,
-      hrt1⟩ := osLevelMid_sound hU hwt hst hF hcal hin hA.1
-    have ⟨xs2, recs', gs2, fold, T, R', hxl2, hrd2, hrun2, hag2, hrl, hrecs, _, hgl2, hfch, hfm,
-      hfl, hTr, hTl, hmT, es, hes, hesl, hesr⟩ :=
-      osLevels_sound hU hwt hst lane (lvl + 1) lv' lvs (next :: cfg) (osLevel c lvl lv st).2 ws1
-        (recs ++ [r]) _ root' _ hrest hin1 hA.2 hT
+    have ⟨xs1, ws1, r, root', S1, hxl1, hrd1, hrun1, ht1, hin1, hrec, hcur1, ⟨gs1, hgs1, hgl1⟩,
+      hag1, e1, hre1, hrt1⟩ := osLevelMid_sound hU hwt hst hF hcal hin ht hA.1
+    have ⟨xs2, recs', gs2, fold, T, R', S', hxl2, hrd2, hrun2, htT, hag2, hrl, hrecs, _, hgl2, hfch,
+      hfm, hfl, hTr, hTl, hmT, es, hes, hesl, hesr⟩ :=
+      osLevels_sound hU hwt hst lane (lvl + 1) lv' lvs (next :: cfg) (osLevel c lvl lv st).2
+        ws1 (recs ++ [r]) _ root' _ S1 hrest hin1 ht1 hA.2 hT
     have eG : ws1.alphas ++ gs2 = ws.alphas ++ (gs1 ++ gs2) := by rw [hgs1, List.append_assoc]
     rw [eG] at hrun2 hfch
     rw [List.append_assoc] at hrun2
-    refine ⟨xs1 ++ xs2, r :: recs', gs1 ++ gs2, fold, T, R', ?_, ?_, ?_, ?_, by simp [hrl], ?_,
+    refine ⟨xs1 ++ xs2, r :: recs', gs1 ++ gs2, fold, T, R', S', ?_, ?_, ?_, htT, ?_, by simp [hrl], ?_,
       hin.recF, by simp [hgl1, hgl2, lvsFolds], hfch, hfm, ?_, hTr, hTl, hmT, e1 :: es, ?_, ?_, ?_⟩
     · simp only [List.length_append, hxl1, hxl2, lvsWords]; ring
     · exact readsAt_append hrd1 (by rw [← hcur1]; exact hrd2)
@@ -158,10 +165,10 @@ theorem osLevels_sound {V : FrameMap} (hU : UnfoldsV rd C V)
       · simpa using hrt1
       · have := hesr i (by simp at hi; omega)
         simpa using this
-  | _, _, [], [], _, _, _, _, _, _, hok, _, _, _ => absurd hok (by simp [LevelsOk])
-  | _, _, [], _ :: _ :: _, _, _, _, _, _, _, hok, _, _, _ => absurd hok (by simp [LevelsOk])
-  | _, _, _ :: _, [], _, _, _, _, _, _, hok, _, _, _ => absurd hok (by simp [LevelsOk])
-  | _, _, _ :: _, [_], _, _, _, _, _, _, hok, _, _, _ => absurd hok (by simp [LevelsOk])
+  | _, _, [], [], _, _, _, _, _, _, _, hok, _, _, _, _ => absurd hok (by simp [LevelsOk])
+  | _, _, [], _ :: _ :: _, _, _, _, _, _, _, _, hok, _, _, _, _ => absurd hok (by simp [LevelsOk])
+  | _, _, _ :: _, [], _, _, _, _, _, _, _, hok, _, _, _, _ => absurd hok (by simp [LevelsOk])
+  | _, _, _ :: _, [_], _, _, _, _, _, _, _, hok, _, _, _, _ => absurd hok (by simp [LevelsOk])
 
 end
 end LeanVM.Guest.B1.Whir

@@ -287,11 +287,11 @@ section Walk
 variable {σ : Val}
 
 /-- **`selGo`'s top-level selectors**: on a path that returns, the selector `x` of each top-level `match` is at its
-cell and used by an atom seen before it or on the path. -/
+cell, a parameter or used by an atom seen before it or on the path. -/
 theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (seen : List Atom) (ss : List Stmt) {es : List Ev} {vs : List V},
     CoreMode.selGo j ps B seen ss = true → ss.all CoreMode.topOk = true → walk σ ss = .ret es vs →
     ∀ x arms, Stmt.match_ x arms ∈ ss →
-      CoreMode.cellB j x = true ∧ ∃ a, (a ∈ seen ∨ Ev.atom a ∈ es) ∧ x ∈ Memory.atomUses a
+      CoreMode.cellB j x = true ∧ (x ∈ ps ∨ ∃ a, (a ∈ seen ∨ Ev.atom a ∈ es) ∧ x ∈ Memory.atomUses a)
   | _, [], _, _, _, _, _, _, _, hm => absurd hm List.not_mem_nil
   | seen, .atom b :: ss, es, vs, h, ht, hw, x, arms, hm => by
     simp only [CoreMode.selGo, CoreMode.selGoK] at h
@@ -300,24 +300,25 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
     obtain ⟨es', hw', rfl⟩ := pre_eq_ret hw
     rcases List.mem_cons.mp hm with h' | hm
     · cases h'
-    obtain ⟨hc, a, ha, hu⟩ := selGo_selM (b :: seen) ss h ht.2 hw' x arms hm
-    refine ⟨hc, a, ?_, hu⟩
+    obtain ⟨hc, hr⟩ := selGo_selM (b :: seen) ss h ht.2 hw' x arms hm
+    refine ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ?_, hu⟩⟩
     rcases ha with ha | ha
     · rcases List.mem_cons.mp ha with rfl | ha
       · exact Or.inr (by simp)
       · exact Or.inl ha
     · exact Or.inr (by simp [ha])
   | seen, .match_ y arms' :: ss, es, vs, h, ht, hw, x, arms, hm => by
-    simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
-    obtain ⟨⟨⟨hc, ⟨a, ha, hu⟩⟩, -⟩, h⟩ := h
+    simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true, Bool.or_eq_true, List.contains_iff_mem,
+      decide_eq_true_eq, List.any_eq_true] at h
+    obtain ⟨⟨⟨hc, hsel⟩, -⟩, h⟩ := h
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rcases List.mem_cons.mp hm with h' | hm
     · cases h'
-      exact ⟨hc, a, Or.inl ha, hu⟩
+      exact ⟨hc, hsel.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, Or.inl ha, hu⟩⟩
     · rw [walk] at hw
       rcases seq_eq_ret hw with ⟨es1, es2, -, h2, rfl⟩ | h1
-      · obtain ⟨hc', a', ha', hu'⟩ := selGo_selM seen ss h ht.2 h2 x arms hm
-        exact ⟨hc', a', ha'.imp id (List.mem_append_right _), hu'⟩
+      · obtain ⟨hc', hr⟩ := selGo_selM seen ss h ht.2 h2 x arms hm
+        exact ⟨hc', hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (List.mem_append_right _), hu⟩⟩
       · exact absurd h1 (CoreMode.walk1_noRetP _ (CoreMode.noRet_of_topOk ht.1) _ _)
   | seen, .ite c z n :: ss, es, vs, h, ht, hw, x, arms, hm => by
     simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
@@ -327,8 +328,8 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
     · cases h'
     · rw [walk] at hw
       rcases seq_eq_ret hw with ⟨es1, es2, -, h2, rfl⟩ | h1
-      · obtain ⟨hc', a', ha', hu'⟩ := selGo_selM seen ss h ht.2 h2 x arms hm
-        exact ⟨hc', a', ha'.imp id (List.mem_append_right _), hu'⟩
+      · obtain ⟨hc', hr⟩ := selGo_selM seen ss h ht.2 h2 x arms hm
+        exact ⟨hc', hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (List.mem_append_right _), hu⟩⟩
       · exact absurd h1 (CoreMode.walk1_noRetP _ (CoreMode.noRet_of_topOk ht.1) _ _)
   | seen, .ret vs' :: ss, es, vs, h, ht, hw, x, arms, hm => by
     simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
@@ -342,8 +343,8 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
     obtain ⟨es', hw', rfl⟩ := pre_eq_ret hw
     rcases List.mem_cons.mp hm with h' | hm
     · cases h'
-    obtain ⟨hc, a, ha, hu⟩ := selGo_selM seen ss h ht.2 hw' x arms hm
-    exact ⟨hc, a, ha.imp id (fun h ↦ by simp [h]), hu⟩
+    obtain ⟨hc, hr⟩ := selGo_selM seen ss h ht.2 hw' x arms hm
+    exact ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (fun h ↦ by simp [h]), hu⟩⟩
   | seen, .callIf c f args :: ss, es, vs, h, ht, hw, x, arms, hm => by
     simp only [CoreMode.selGo, CoreMode.selGoK] at h
     simp only [List.all_cons, Bool.and_eq_true] at ht
@@ -351,16 +352,16 @@ theorem selGo_selM {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
     obtain ⟨es', hw', rfl⟩ := pre_eq_ret hw
     rcases List.mem_cons.mp hm with h' | hm
     · cases h'
-    obtain ⟨hc, a, ha, hu⟩ := selGo_selM seen ss h ht.2 hw' x arms hm
-    exact ⟨hc, a, ha.imp id (fun h ↦ by simp [h]), hu⟩
+    obtain ⟨hc, hr⟩ := selGo_selM seen ss h ht.2 hw' x arms hm
+    exact ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (fun h ↦ by simp [h]), hu⟩⟩
   | seen, .dispatch y fs' args' rets' :: ss, es, vs, h, ht, hw, x, arms, hm => by
     simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rcases List.mem_cons.mp hm with h' | hm
     · cases h'
     obtain ⟨f, -, es', rfl, hw'⟩ := CoreMode.walk_dispatch_ret hw
-    obtain ⟨hc, a, ha, hu⟩ := selGo_selM seen ss h.2 ht.2 hw' x arms hm
-    exact ⟨hc, a, ha.imp id (fun h ↦ by simp [h]), hu⟩
+    obtain ⟨hc, hr⟩ := selGo_selM seen ss h.2 ht.2 hw' x arms hm
+    exact ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (fun h ↦ by simp [h]), hu⟩⟩
 
 /-- **`selGo`'s dispatches' selectors**: on a path that returns, the selector `x` of each `dispatch` of the body is
 at its cell, a parameter or used by an atom seen before it or on the path. -/
@@ -372,13 +373,17 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
   | seen, s :: ss, es, vs, h, ht, hw, x, fs, args, rets, hm => by
     simp only [List.all_cons, Bool.and_eq_true] at ht
     rw [stmtsOf, List.mem_cons, List.mem_append] at hm
-    -- a nested dispatch: none (`topOk`)
-    have hsub : Stmt.dispatch x fs args rets ∉ stmtsSub s := fun hs ↦ by
+    -- a nested dispatch: in a branch, on a parameter at its cell (`nestSel`); none in a `match` (`topOk`)
+    have hsub : Stmt.dispatch x fs args rets ∈ stmtsSub s → CoreMode.cellB j x = true ∧ x ∈ ps := fun hs ↦ by
       have h1 := ht.1
       cases s with
       | ret _ | call _ _ _ | dispatch _ _ _ _ | atom _ | callIf _ _ _ => simp [stmtsSub] at hs
-      | _ =>
-        simpa [CoreMode.isDsp] using CoreMode.noDsp_of_topOk h1 _ hs
+      | ite c z n =>
+        simp only [CoreMode.selGo, CoreMode.selGoK, Bool.and_eq_true] at h
+        have h2 := List.all_eq_true.mp h.1.2.2 _ (by rwa [stmtsSub] at hs)
+        simpa [CoreMode.dspP, List.contains_iff_mem] using h2
+      | match_ y arms =>
+        simpa [CoreMode.isDsp] using CoreMode.noDsp_of_topOk h1 (fun _ _ _ he ↦ by cases he) _ hs
     rcases hm with hm | hm | hm
     · -- the head
       subst hm
@@ -388,7 +393,8 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
       rcases hsel with hp | ⟨a, ha, hu⟩
       · exact ⟨hc, Or.inl hp⟩
       · exact ⟨hc, Or.inr ⟨a, Or.inl ha, hu⟩⟩
-    · exact absurd hm hsub
+    · obtain ⟨hc, hp⟩ := hsub hm
+      exact ⟨hc, Or.inl hp⟩
     · -- the tail
       cases s with
       | atom b =>
@@ -432,19 +438,21 @@ theorem selGo_selD {j : ℕ} {ps : List V} {B : List Stmt} {σ : Val} : ∀ (see
         exact ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, ha.imp id (fun h ↦ by simp [h]), hu⟩⟩
 
 /-- **A reached `match`'s selector**: at a cursor of the body from which the path's events are its last ones, a
-`match`'s selector is at its cell and used by an atom on the path (`selGo_selM` at the top level, `sel_nested` in a
-top-level `ite`'s branch; `selGo` leaves none elsewhere). -/
+`match`'s selector is at its cell, a parameter or used by an atom on the path (`selGo_selM` at the top level,
+`sel_nested`, used by an atom, in a top-level `ite`'s branch; `selGo` leaves none elsewhere). -/
 theorem selGo_reach {j : ℕ} {σ : Val} {body : List Stmt} {ps : List V}
     (hsel : CoreMode.selGo j ps body [] body = true) (htop : body.all CoreMode.topOk = true)
     {zs : Zip} {x : V} {arms : List (List Stmt)} {ss : List Stmt} {pre es : List Ev} {vs : List V}
     (hz : ZOk body zs) (hc : zs.cur = .match_ x arms :: ss) (hw : walk σ body = .ret (pre ++ es) vs)
     (hp : walk σ zs.pos = .ret es vs) :
-    CoreMode.cellB j x = true ∧ ∃ a, Ev.atom a ∈ pre ++ es ∧ x ∈ Memory.atomUses a := by
+    CoreMode.cellB j x = true ∧ (x ∈ ps ∨ ∃ a, Ev.atom a ∈ pre ++ es ∧ x ∈ Memory.atomUses a) := by
   rcases CoreMode.zok_cases hz hc with hm | ⟨t, c, u, hu, Q, hsub, hB, hpos⟩ | ⟨u, hu, w, hw', hs⟩
-  · obtain ⟨hcl, a, ha, hua⟩ := selGo_selM [] body hsel htop hw x arms hm
-    exact ⟨hcl, a, ha.resolve_left List.not_mem_nil, hua⟩
+  · obtain ⟨hcl, hr⟩ := selGo_selM [] body hsel htop hw x arms hm
+    exact ⟨hcl, hr.imp id fun ⟨a, ha, hua⟩ ↦ ⟨a, ha.resolve_left List.not_mem_nil, hua⟩⟩
   · cases u with
-    | ite c0 z n => exact CoreMode.sel_nested hsel htop hw hB hsub rfl (hpos ▸ hp)
+    | ite c0 z n =>
+      obtain ⟨hcl, hr⟩ := CoreMode.sel_nested hsel htop hw hB hsub rfl (hpos ▸ hp)
+      exact ⟨hcl, Or.inr hr⟩
     | match_ y as =>
       refine (CoreMode.selGo_arms hsel y as hu x arms (subBlock_sub (s := .match_ y as) (c := c) ?_)).elim
       rw [hsub]; simp
@@ -706,7 +714,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hcentry, heq, hentry]
   -- it is `Cf`'s function
   have hCfO : CoreMode.CfOk Cf := hCf
-  obtain ⟨j0, hj0, he0, hc0, hx0, hb0, hsm0, -⟩ := hCf
+  obtain ⟨j0, hj0, he0, hc0, -, hx0, hb0, hsm0, -⟩ := hCf
   obtain ⟨-, -, -, -, -, -, -, -, -, hjn⟩ := fn_of_idx hj
   have hjj : j = j0 := fnOf_entry_inj hjn hj0 (by rw [← B2C.entryOf_of hj, hentK, ← hent, he0])
   subst hjj
@@ -752,9 +760,10 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
         CoreMode.HonB r.img Cf s.fp σ' → CoreMode.SemF Cf r.img.read σ' := fun σ' hag hvg hB' ↦ by
       cases hsf : CoreMode.FnReg.semFns.lookup Cf.fn.id with
       | some x =>
-        obtain ⟨hxpre, hxpost, hfa⟩ := hCfO.semX hsf
+        obtain ⟨hxpre, hxpost, hfa, hreq⟩ := hCfO.semX hsf
         exact CoreMode.FnReg.semFns_ok _ (CoreMode.lookup_memL hsf) hr e.I hI e.σ bufs kids
-          (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0 hxpre hxpost hfa σ'
+          (by rw [Program.id_of_find? hfind]; exact hIt) Cf (by rw [Program.id_of_find? hfind]; exact hfind) hsm0 hxpre hxpost hfa
+          (by simpa [Program.id_of_find? hfind] using hreq) σ'
           hag hvg
           (by rw [hfpL]; exact hB')
       | none =>
@@ -945,7 +954,7 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
     rw [hfn, hw, Memory.Out.ret.injEq] at hw0
     obtain ⟨rfl, rfl⟩ := hw0
     have hmem := Bridge.walk_atomS (σ := e.σ) Cf.fn.body (by rw [hfn, hw]; exact hl)
-    simp only [CoreMode.faOkB, CoreMode.faNeedK_eq, CoreMode.stmtsAll_eq, hneed, Bool.not_true, Bool.false_or,
+    simp only [CoreMode.faOkB, CoreMode.faPtrK_eq, CoreMode.stmtsAll_eq, hneed, Bool.not_true, Bool.false_or,
       List.all_eq_true] at hfa0
     have hc := hfa0 _ hmem
     simp only [CoreMode.faCellB, Bool.and_eq_true, Option.isNone_iff_eq_none, decide_eq_true_eq] at hc
@@ -1050,8 +1059,8 @@ theorem coreHonAll_X {Ks : List Mode.Cert} {Km : Mode.Cert} {E0 : Mode.Env} {A :
       simp only [CoreMode.bodyCore, Bool.and_eq_true] at hbody
       rw [hwb, Memory.Out.ret.injEq] at hb'
       obtain ⟨hE, rfl⟩ := hb'
-      obtain ⟨hc, a, ha, hu⟩ := Bridge.selGo_reach (hc0 ▸ hselB) (hc0 ▸ hbody.2) hz hcur (hE ▸ hwb) hp'
-      exact hselU x ⟨hc, Or.inr ⟨a, Or.inr (hE ▸ ha), hu⟩⟩
+      obtain ⟨hc, hr⟩ := Bridge.selGo_reach (hc0 ▸ hselB) (hc0 ▸ hbody.2) hz hcur (hE ▸ hwb) hp'
+      exact hselU x ⟨hc, hr.imp id fun ⟨a, ha, hu⟩ ↦ ⟨a, Or.inr (hE ▸ ha), hu⟩⟩
     · have hnl : CoreMode.loopBC Cf.fn = false := by
         cases hl : CoreMode.loopBC Cf.fn
         · rfl

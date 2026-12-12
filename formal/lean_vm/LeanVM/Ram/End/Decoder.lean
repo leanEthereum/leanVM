@@ -9,7 +9,8 @@ import LeanVM.Ram.Side
 
 `GuestKnowledgeSoundness (compile P)` for any program `P` with the facts its compilation must
 provide (`DecoderFacts`) for a decoder of executions whose decodings explain the input and are
-short (`guestKnowledge_of_facts`), and for `decode` (`guestKnowledge_of_decode`).
+short (`guestKnowledge_of_facts`), and for `decode`, its obligations holding
+(`guestKnowledge_of_decode`).
 
 Its function `0` runs from the input array to the decoding's encoding at a price within the
 components' bounds, so within the draft budget (`decoder_total_le`), itself within the
@@ -55,10 +56,11 @@ theorem guestKnowledge_of_facts {P : MachineProgram} {decoder : Execution guestP
     (hc.trans (decoderBudget_le_statement t)), hx input t hv⟩
   exact decoder_heap_le F.layout hv.1.2.1 hv.stepCount_lt hn (Nat.le_of_add_right_le hc)
 
-/-- **`GuestKnowledgeSoundness` of a compiled program computing `decode`**. -/
-theorem guestKnowledge_of_decode {P : MachineProgram}
+/-- **`GuestKnowledgeSoundness` of a compiled program computing `decode`**, the decoder's
+obligations holding. -/
+theorem guestKnowledge_of_decode {P : MachineProgram} (hD : DecoderObligations)
     (F : DecoderFacts P fun t ↦ decode t.memory) : GuestKnowledgeSoundness (compile P) :=
-  guestKnowledge_of_facts F decoderExplains_decode decode_short
+  guestKnowledge_of_facts F (decoderExplains_decode hD) (decode_short hD)
 
 end
 

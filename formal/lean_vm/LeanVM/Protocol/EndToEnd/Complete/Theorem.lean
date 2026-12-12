@@ -7,6 +7,7 @@ public import LeanVM.Protocol.EndToEnd.Complete.Bus
 import LeanVM.Protocol.EndToEnd.Sound.Moves
 public import LeanVM.Protocol.EndToEnd.Complete.Table
 public import LeanVM.Protocol.EndToEnd.Complete.Ring
+public import LeanVM.Protocol.EndToEnd.Complete.KeccakPhase
 import LeanVM.Protocol.LeanIsa.Complete
 import LeanVM.Arithmetization.Completeness.Theorem
 public import LeanVM.Facts.Verifier
@@ -37,7 +38,8 @@ The bus phase (`verify_bus_balance`, `crates/verifier/src/bus.rs`) grinds
 * `blocks_total_eq_sum`: the stack's blocks total `Σ_c 2^κ_c` over the committed columns, grouped by
   table (`committedCount`).
 * `pushTotal_le_blocks`: the push side's leaves, `1 + 2^κ + 2^ℓ + Σ_t (pushes of t)·2^τ_t`, are at
-  most the stack's committed cells, `3·2^κ + 2^ℓ + 2^(τ_5 + 6) + Σ_t (committed columns of t)·2^τ_t`:
+  most the stack's committed cells,
+  `3·2^κ + 2^ℓ + 2^(τ_5 + 6) + Σ_t (committed columns of t)·2^τ_t`:
   each table pushes at most as many tuples per row as it commits columns (`pushes_le_committed`).
 * `busDepth_le_leanIsaμ`: so the depth is at most the stack's number of variables, and on
   admissible sizes at most `30` (`busDepth_le`).
@@ -122,8 +124,9 @@ leanVM. Its honest prover (`honestStrategy`) is assembled
 (`Complete.Assemble`) from the phases' honest scripts: the announcement, the commitment and its
 out-of-domain sample (`Complete.Sizes`), the bus (`Complete.Bus`, its depth below `64` by the
 part above), the table sumcheck (`Complete.Table`), the public input (`Complete.Public`), the
-Keccak phase (`Complete.KeccakPhase`, the Keccak reduction's honest
-prover `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR opening
+Keccak phase (`Complete.KeccakPhase`, the batch's and the Keccak reduction's honest provers
+`hClaims`, `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR
+opening
 (`Whir.Complete.Opening`, its completeness `Whir.Complete.openingComplete`).
 
 * `runI_leanVmProgram`: from a stack satisfying `M3Honest` of the leanISA instance (`M3Holds`,
@@ -137,8 +140,8 @@ prover `KeccakGkr.hKeccak`), ring switching (`Complete.Ring`) and the WHIR openi
   public digest, as soon as every proof-of-work search finds its nonce below `fuel`
   (`exists_prove_runProof`); at Keccak-256 and Keccak-f[1600] this is the deployed verifier
   `verify` (`exists_prove_verify`).
-* `leanVm_complete_of_execution`: a valid execution of at most `2^30` steps
-  (`constraintCompleteness`) has a witness representing it, at sizes for which, when they are
+* `leanVm_complete_of_execution`: a valid execution of at most `2^30` steps, its `KECCAK` table
+  exactly its run's (`constraintCompleteness`), has a witness representing it, at sizes for which, when they are
   admissible, the honest strategy wins.
 
 The honest prover's public statement is the public input's digest `publicInputDigest input`, whose

@@ -17,6 +17,7 @@ import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.Bridge.Pair
 import LeanVM.Guest.B2C.CellsHold
 import LeanVM.Guest.Memory.GuestFresh
+import LeanVM.Guest.Memory.Scope
 import Clean.Circuit.Explicit
 
 /-!
@@ -34,9 +35,9 @@ frame address holding on the reference), or a product of such; the tables' base 
 caller's carried values or the return of a call of `exponent_tables` on the path
 (`exponent_tables_holds`). `main` is listed nowhere.
 
-`witPtrRes_guest : WitPtrRes`: a heap witness pointer its spine does not pin is in `K` by the
-carried values (`carryG`), and its hint writes the memory from offset `0`, so the pointer is a
-power below `maxCells`.
+`witPtrRes_guest : WitPtrRes`: a heap witness pointer its spine does not pin is a carried heap pointer,
+or in `K` by the carried values (`carryG`) with its hint writing the memory from offset `0`; either way
+a power below `maxCells`.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -295,19 +296,32 @@ theorem witPtrRes_guest : WitPtrRes := by
   rw [hev] at hatom
   have hG := carry_all fn (List.mem_of_find?_eq_some hfn)
   simp only [carryG, Bool.and_eq_true] at hG
-  have hA := Bridge.blockAll_sound _ fn.body hG.2 _ (B2C.walk_atoms fn.body (by rw [hw]; exact hatom))
-  simp only [witAtomC, hpk, Bool.false_or, Bool.and_eq_true, beq_iff_eq, Nat.blt_eq] at hA
-  obtain ⟨⟨hk, rfl⟩, hlen⟩ := hA
+  obtain ⟨ctx, s, hs, hem, hctx⟩ := allB_body hG.2 hw _ hatom
+  have hs' : witAtomC fn (Bridge.spine fn.body) ctx (.hint (.witness S (.heap p off len))) = true := by
+    cases s with
+    | atom a =>
+      simp only [Memory.Emits] at hem
+      cases hem
+      simpa [Res.witS] using hs
+    | _ => simp [Memory.Emits] at hem
+  simp only [witAtomC, hpk, Bool.false_or, Bool.or_eq_true, Bool.and_eq_true, beq_iff_eq,
+    Nat.blt_eq, List.any_eq_true] at hs'
+  obtain ⟨⟨hk, hlen⟩, hoff⟩ := hs'
   -- in `K`, by the carried values
   have hK : IsInK (σ p) := by
     have := pin_sound hr hI hIt hfn hw hh (carryQ_all hr I hI) (kd := .inK) (a := p) hk
     exact this
-  -- a word of the memory, by the hint's first
-  obtain ⟨len', rfl⟩ : ∃ len', len = len' + 1 := ⟨len - 1, by omega⟩
+  -- a hint writing through `p` from offset `0` on the path: this one, or one of its context
+  obtain ⟨S', len', hat0⟩ : ∃ S' len', Ev.atom (.hint (.witness S' (.heap p 0 (len' + 1)))) ∈ es := by
+    rcases hoff with rfl | ⟨e, he, h0⟩
+    · exact ⟨S, len - 1, by rw [show len - 1 + 1 = len by omega]; exact hatom⟩
+    · obtain ⟨S', l, rfl⟩ := Res.hint0_spec h0
+      exact ⟨S', l, hctx _ he⟩
+  -- a word of the memory, by that hint's first
   have hA' : (σ p).limb 0 * addressOfIndex (0 + 0) ∈ hintWords coreProgram B2C.fs B2C.H r.hdr r.T := by
     refine List.mem_flatMap.mpr ⟨I, hI, ?_⟩
     simp only [Inst.hintAddrs, hIt]
-    refine List.mem_flatMap.mpr ⟨.atom (.hint (.witness S (.heap p 0 (len' + 1)))), by rw [← hIt, hev]; exact hatom, ?_⟩
+    refine List.mem_flatMap.mpr ⟨.atom (.hint (.witness S' (.heap p 0 (len' + 1)))), by rw [← hIt, hev]; exact hat0, ?_⟩
     simp only [Ev.hintAddrs]
     exact List.mem_map.mpr ⟨0, List.mem_range.mpr (Nat.succ_pos _), rfl⟩
   obtain ⟨w, -, hrd⟩ := hr.hintWords _ hA'

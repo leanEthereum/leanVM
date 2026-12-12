@@ -240,8 +240,8 @@ theorem CoreFacts.of {tab : List CoreMode.HcEnt} {nzs : List (FnId × V)} {Km : 
       obtain ⟨K', hK'', ht, hG', -⟩ := sigs e.K hK' (t, G) (Exec.Trie.mem_entries hG)
       obtain ⟨e', he', rfl⟩ := List.mem_map.1 hK''
       simp only at ht hG'
-      obtain ⟨j, -, -, -, hx, -, hsm, -⟩ := e.ok
-      obtain ⟨j', hj', hent', hfn', -, -, hsm', -⟩ := e'.ok
+      obtain ⟨j, -, -, -, -, hx, -, hsm, -⟩ := e.ok
+      obtain ⟨j', hj', hent', hfn', -, -, -, hsm', -⟩ := e'.ok
       rw [← hx] at hf
       obtain ⟨-, c, hc, hct, hcg⟩ := CoreMode.ctxOf_callee hf
       have hjc : j' = c := fnOf_entry_inj hj' hc (by rw [hent', e'.entry, ht, hct])

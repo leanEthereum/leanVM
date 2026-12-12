@@ -784,7 +784,7 @@ def rowsOf (layout : Verifier.Layout) (bus : BusResult) (point : List E) :
   List.zip tables (List.zip layout.tableLogHeights
     (List.zip bus.forms (Verifier.tableWeights layout.tableLogHeights bus.point point)))
 
-theorem tables_width_pos : ∀ t ∈ tables, 0 < t.width := by decide
+theorem tables_width_pos : ∀ t ∈ tables, 0 < t.width := by decide +kernel
 
 theorem rowsOf_width_pos (layout : Verifier.Layout) (bus : BusResult) (point : List E) :
     ∀ r ∈ rowsOf layout bus point, 0 < r.1.width := fun _ hr ↦

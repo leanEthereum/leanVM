@@ -7,6 +7,8 @@ public import LeanXmss.Vcv
 public import Sphincs.Vcv
 public import LeanDa.Vcv
 public import Statement.Theorems
+public import LeanVM.Guest.EndExecGaps
+import LeanVM.Ram.End.DecoderObligations
 import LeanVM.Protocol.EndToEnd.Complete.Rpm
 import LeanVM.Guest.Binding
 import LeanVM.Guest.EndExecFinal
@@ -23,7 +25,8 @@ import LeanDa.EndRpm
 # The end theorems at the compiled programs
 
 `theorems_hold_of`: `Statement.Theorems` at the compiled extractor and decoder, `compile PE` and
-`compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode`) and the stack's
+`compile PD`, from their facts (`ExtractorFacts`, `DecoderFacts` for `decode`, whose obligations
+hold: `decoderObligations_hold`) and the stack's
 (`StackFacts`), the end statements of the random-permutation model from their VCVio forms
 (`Protocol/ExperimentRpm.lean`, `Guest/Batch/End.lean`, the schemes' and LeanDA's).
 `LeanVM.theorems_hold` is this at the compiled programs. `LeanVM.theorems_iff_vcv`:
@@ -42,7 +45,7 @@ public theorem theorems_hold_of {PE PD : MachineProgram} (FE : ExtractorFacts PE
   leanVmKnowledgeSoundness :=
     LeanVM.knowledgeSoundness_extractorComputedBy (knowledgeSoundness_of_facts FE hS)
   leanVmCompleteness := LeanVM.completeness_of_vcv LeanVM.completeness_holds_vcv
-  guestKnowledgeSoundness := guestKnowledge_of_decode FD
+  guestKnowledgeSoundness := guestKnowledge_of_decode decoderObligations_hold FD
   statementDigestBinds := LeanVM.Guest.Binding.digest_binds
   guestExecutionComplete := LeanVM.Guest.EndExec.guestExecution_complete_holds
   batchingSound := LeanVM.Guest.Batch.batchingSound_holds

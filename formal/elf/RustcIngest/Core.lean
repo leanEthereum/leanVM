@@ -16,7 +16,8 @@ calls, jumps and references to other functions, without entering the two panic e
 `shortName`. A
 function of rustc's assembly starts at `name:` followed by `.Lfunc_begin<n>:` and ends at
 `.Lfunc_end<n>:`. Its text keeps instructions and labels, and the directives inside it the
-architecture keeps (`Arch.bodyDirective`: x86-64's loop alignment); its local labels are renamed after
+architecture keeps (`Arch.bodyDirective`: x86-64's loop alignment, but for an alignment directive that pads
+zero bytes: see `Arch.zeroAligns`); its local labels are renamed after
 the function (`.LBB<n>_<b>` to `.L<Fn>_<b>`, `.Ltmp<k>` to `.L<Fn>_tmp<k>` when an instruction refers
 to it, otherwise dropped, as is `.Lfunc_begin<n>`), so that a function rustc emits identically for two
 schemes ingests identically. Such a function is written once, under `Common/`, and the ingestion fails
@@ -113,6 +114,21 @@ structure AsmFn where
   name : String
   index : Nat
   lines : Array String
+
+/-- The table of `Arch.zeroAligns`: a line `SYMBOL COUNT INDICES` (`-` for none) per function, `#` comments. -/
+def parseZeroAligns (text : String) : Except String (Std.HashMap String (Nat × List Nat)) := do
+  let mut table := {}
+  for line in text.splitOn "\n" do
+    let line := trimStr line
+    if line.isEmpty || line.startsWith "#" then continue
+    let [sym, count, zeros] := line.splitOn " " | throw s!"bad zero-padding line: {line}"
+    let some count := count.toNat? | throw s!"bad count in {line}"
+    let indices ← if zeros == "-" then pure [] else
+      (zeros.splitOn ",").mapM fun z => match z.toNat? with
+        | some k => pure k
+        | none => throw s!"bad index in {line}"
+    table := table.insert sym (count, indices)
+  return table
 
 /-- The functions of rustc's assembly, in order. -/
 def functions (ls : Array String) : Except String (Array AsmFn) := do
@@ -325,6 +341,14 @@ structure Arch (I C : Type) where
   comment : String
   /-- A directive line inside a function: dropped (`none`), or kept as the given line. -/
   bodyDirective : String → Except String (Option String)
+  /-- An instruction line in the form Kraken's parser reads: rustc's spelling of an instruction that
+  Kraken writes otherwise, rewritten. -/
+  instrLine : String → Except String String := pure
+  /-- Per function symbol, the number of its body `.p2align` directives and the indices of those that pad
+  zero bytes in the assembler's layout (`rustc/ingest/zero_aligns.py`). Kraken's layout gives every directive
+  a positive size, so a directive that pads nothing has no place in a program: it is dropped, which leaves
+  the bytes of the function as they are. `none`: keep every alignment directive. -/
+  zeroAligns : Option (Std.HashMap String (Nat × List Nat)) := none
   /-- An instruction whose label operand `l` stands for `l + c`, `c` the addend its line wrote after the
   label (`adrp x0, l+8`, which Kraken's parser does not read): Kraken's term for `l + c` in place of `l`. -/
   addend : I → Int → Except String I := fun _ _ => throw "a label with an addend"
@@ -346,6 +370,7 @@ def isPanic (sym : String) : Bool := panicSuffixes.any fun p => sym.endsWith p
 def shortName (sym : String) : Option String :=
   if sym == "memcpy" then some "Memcpy"
   else if sym == "memset" then some "Memset"
+  else if sym == "bcmp" then some "Bcmp"
   else if sym.endsWith "9panicking9panic_fmt" then some "PanicFmt"
   else if sym.endsWith "5index16slice_index_fail" then some "SliceIndexFail"
   else if sym.endsWith "6option13unwrap_failed" then some "UnwrapFailed"
@@ -354,8 +379,9 @@ def shortName (sym : String) : Option String :=
   else if sym.endsWith "9keccak2568keccak_f" then some "KeccakF"
   else if sym.endsWith "6Hasher6update" then some "Update"
   else if sym.endsWith "6Hasher8finalize" then some "Finalize"
+  else if sym.endsWith "9keccak2564hash" then some "Hash"
   else if sym.endsWith "4wots9wots_leaf" then some "WotsLeaf"
-  else if sym.endsWith "14LayerSignature4read" then some "LayerRead"
+  else if sym.endsWith "6scheme9tree_fold" then some "TreeFold"
   else none
 
 /-- A scheme's entry: `<scheme>_verify`. -/
@@ -385,15 +411,26 @@ structure Fn (I C : Type) where
 local labels renamed. -/
 def cleanLines (arch : Arch I C) (f : AsmFn) (short : String) : Except String (Array String) := do
   let mut kept : Array String := #[]
+  let mut aligns := 0
   for raw in f.lines do
     let l := (trimStr (stripComment arch.comment raw)).replace "\t" " "
     if l.isEmpty then continue
     if l.startsWith "." && labelOf? l == none then
+      if l.startsWith ".p2align" then
+        aligns := aligns + 1
+        if let some table := arch.zeroAligns then
+          let some (_, zeros) := table[f.name]?
+            | throw s!"{f.name}: not in the zero-padding alignment table; run rustc/ingest/wrappers.sh"
+          if zeros.contains (aligns - 1) then continue
       match ← arch.bodyDirective l with
       | some l' => kept := kept.push l'
       | none => pure ()
       continue
-    kept := kept.push l
+    kept := kept.push (← arch.instrLine l)
+  if let some table := arch.zeroAligns then
+    if let some (count, _) := table[f.name]? then
+      if count != aligns then
+        throw s!"{f.name}: {aligns} alignment directives, the zero-padding table says {count}; run rustc/ingest/wrappers.sh"
   -- Local labels and the tokens instructions refer to.
   let defined := kept.filterMap labelOf? |>.filter (·.startsWith ".L")
   let referenced := kept.filter (labelOf? · == none) |>.flatMap localTokens

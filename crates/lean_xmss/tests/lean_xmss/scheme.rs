@@ -13,8 +13,8 @@ fn pruned(seed: &SecretKey, leaf_indices: std::ops::RangeInclusive<LeafIndex>) -
 /// A pruned key signs at every leaf index of its range: for one leaf, for ranges that end inside subtrees
 /// and span one or three of them, and at both ends of the tree. The leaf index rides the signature, so
 /// the verifier hashes at it: moved to a neighbour, or the message changed, the signature no longer verifies.
-/// Nor does it with one byte flipped in a chain value, in the first or the last path node, or in the public
-/// key: the root's first or last byte, or the public parameter.
+/// Nor does it with one bit flipped in the randomizer, the first or the last chain value, the first or the last path
+/// node, or in the public key: the root's first or last byte, or the public parameter.
 #[test]
 fn pruned_key_signs_and_verifies_in_its_range() {
     let message = test_message();
@@ -43,7 +43,9 @@ fn pruned_key_signs_and_verifies_in_its_range() {
             let mut other_message = message;
             other_message[0] ^= 1;
             assert!(!verify(&pk, &other_message, &signature));
-            for at in [4 + RANDOMIZER_LEN, SIG_SIZE - LOG_LIFETIME * N, SIG_SIZE - 1] {
+            let chains = 4 + RANDOMIZER_LEN;
+            let path = SIG_SIZE - LOG_LIFETIME * N;
+            for at in [4, chains - 1, chains, path - 1, path, SIG_SIZE - 1] {
                 let mut bytes = signature.to_bytes();
                 bytes[at] ^= 1;
                 let flipped = LeanXmssSignature::from_bytes(&bytes);
@@ -80,7 +82,7 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
     let params = [
         *pk_public_param(&pk),
         *pk_public_param(&other_pk),
-        public_param(&scheme_seed(&seed), &(0..=LeafIndex::MAX)),
+        key_values(&seed, &(0..=LeafIndex::MAX)).0,
     ];
     assert!(params[0] != params[1] && params[0] != params[2] && params[1] != params[2]);
     assert_ne!(pk.to_bytes()[..N], other_pk.to_bytes()[..N]);
@@ -89,16 +91,15 @@ fn pruned_keys_of_one_seed_have_their_own_parameters() {
     assert!(!verify(&other_pk, &message, &signature));
 }
 
-/// A pruned key's surrogate nodes are the specification's: the public keys that an independent Python implementation of
-/// `doc/lean_xmss`, "Pruned keys" included, gives for the seed `[k; 32]` over each range.
+/// A pruned key's public keys, surrogate nodes included, for the seed `[k; 32]` over each range: pinned.
 #[test]
-fn pruned_public_keys_match_the_specification() {
+fn pruned_public_keys_are_pinned() {
     let leaf_indices = [7..=7, 0..=2, 1020..=1030, u32::MAX - 2..=u32::MAX];
     let public_keys = [
-        "4865de9aa688a2f952ac8fff529cdea7611acd707e4659b6efcb6cf2e5b694f3",
-        "d062970d620b9d62d06a86fe42d174aab37639e62ea04b395ee50cb715482ffb",
-        "ebe3f836a8e87c41cbd1c12782b1d823cfae1d7d2f4df46e0b953ebce94dc4b3",
-        "326616e24bc683119524197988ecf016132d7fdb15dec7e875d617a5dc0ae018",
+        "38fb406952fa2455d940d0727ddde3bcbef3b6f5d60a127d710276b6893d9e81bd8e0bc3",
+        "f5ce96923fef829eb70517bcc4d115311f25e33c16a3d89397e8260294f609ce1fac7562",
+        "9dc856154ef3b9e617facb0cdf6f3417fdb24ff89e2f937f77e207861a3bb513f2e0a8ae",
+        "f116a42a6db9608d4eca851e31cd1fcc3a42b808797a84d801f326557a535698bbd5476a",
     ];
     for (k, (leaf_indices, public_key)) in leaf_indices.into_iter().zip(public_keys).enumerate() {
         let hex = |bytes: [u8; PUB_KEY_SIZE]| bytes.map(|byte| format!("{byte:02x}")).concat();
@@ -154,16 +155,147 @@ fn cache_round_trip() {
     assert!(LeanXmssExpandedSecretKey::from_cache_bytes(&seed, &other_pk, &bytes).is_none());
 }
 
-/// The address layout, and `Th` as the leanVM hash of `P | A | M`.
+/// The hash inputs byte by byte, from the layout alone, through `keccak256` directly: a chain step, a tree node, a
+/// one-time public key and the message digest with its digits, then a whole verification of a signature, with the
+/// key's derivation, the first randomizer and the revealed chain starts.
 #[test]
-fn address_layout() {
-    let tw = tweak(TWEAK_NODE, 0x12, 0x89abcdef).step(5);
-    assert_eq!(address(&tw)[..8], [0xef, 0xcd, 0xab, 0x89, 0x12, 0x00, 0x00, 0xa3]);
-    assert_eq!(address(&tw)[8..], [0; 8]);
+fn hash_layout() {
     let pp: PublicParam = std::array::from_fn(|i| i as u8 + 1);
-    let payload = [9u8; N];
-    let input = [&pp[..], &address(&tw), &payload].concat();
-    assert_eq!(th(&pp, &tw, &payload)[..], keccak256::hash(&input)[..N]);
+    let th = |input: &[u8]| -> Digest { keccak256::hash(input)[..N].try_into().unwrap() };
+    // `P | layer 0 | tree 0 | type | keypair | word2 | word3`, big endian.
+    let prefix = |typ: u8, keypair: u32, word2: u32, word3: u32| {
+        [
+            &pp[..],
+            &[0; 9],
+            &[typ],
+            &keypair.to_be_bytes(),
+            &word2.to_be_bytes(),
+            &word3.to_be_bytes(),
+        ]
+        .concat()
+    };
+    assert_eq!(
+        adrs(2, 0x0102_0304, 0x0506_0708, 0x090a_0b0c),
+        [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    );
+
+    let (e, value) = (0x89ab_cdef, [9u8; N]);
+    let input = [prefix(0, e, 17, 2), value.to_vec()].concat();
+    assert_eq!(input.len(), 58);
+    assert_eq!(chain_step(&pp, e, 17, 2, &value), th(&input));
+    let steps = chain(&pp, e, 17, 1, 2, value);
+    let one = th(&[prefix(0, e, 17, 1), value.to_vec()].concat());
+    assert_eq!(steps, th(&[prefix(0, e, 17, 2), one.to_vec()].concat()));
+
+    let (left, right) = ([3u8; N], [4u8; N]);
+    let input = [prefix(2, 0, 5, 0x0123_4567), left.to_vec(), right.to_vec()].concat();
+    assert_eq!(input.len(), 76);
+    assert_eq!(node(&pp, 5, 0x0123_4567, &[left, right]), th(&input));
+
+    let ends: [Digest; V] = std::array::from_fn(|i| [i as u8; N]);
+    let input = [prefix(1, e, 0, 0), ends.as_flattened().to_vec()].concat();
+    assert_eq!(input.len(), 1336);
+    assert_eq!(wots_pk(&pp, e, &ends), th(&input));
+
+    let (r, root): (Randomizer, Digest) = ([0x11; N], [0x22; N]);
+    let message: Message = std::array::from_fn(|i| i as u8);
+    let context = b"leanXMSS:n18:h32:w4v72T147";
+    let input = [&r[..], &pp, &root, &[0x00, 0x1a], context, &message, &e.to_be_bytes()].concat();
+    assert_eq!(input.len(), 122);
+    let digest = keccak256::hash(&input);
+    assert_eq!(message_digest(&r, &pp, &root, e, &message), digest);
+    let msb_first: Vec<u8> = digest[..N]
+        .iter()
+        .flat_map(|b| [b >> 6, (b >> 4) & 3, (b >> 2) & 3, b & 3])
+        .collect();
+    assert_eq!(digits(&digest).to_vec(), msb_first);
+
+    // A whole verification by the layout, with the key's derivation, its first randomizer and its revealed secrets.
+    let seed = [6; SECRET_KEY_LEN];
+    let sk = pruned(&seed, 0..=3);
+    let (pk, leaf_index) = (sk.public_key().to_bytes(), 2u32);
+    let bytes = sign(&sk, &test_message(), leaf_index).to_bytes();
+    let (root, pp) = (&pk[..N], &pk[N..]);
+    let prefix = |typ: u8, keypair: u32, word2: u32, word3: u32| {
+        [
+            pp,
+            &[0; 9],
+            &[typ],
+            &keypair.to_be_bytes(),
+            &word2.to_be_bytes(),
+            &word3.to_be_bytes(),
+        ]
+        .concat()
+    };
+    assert_eq!(bytes[..4], leaf_index.to_le_bytes());
+    let shake = |parts: &[&[u8]], len: usize| {
+        let mut out = vec![0; len];
+        keccak256::shake256(parts, &mut out);
+        out
+    };
+    // `P | SK.prf`: SHAKE256 of `"leanXMSS" | 0^2 | BE32(first) | BE32(last)`, the `KEYS` address, then the seed.
+    let block = [&b"leanXMSS"[..], &[0, 0], &0u32.to_be_bytes(), &3u32.to_be_bytes()].concat();
+    let keys = shake(&[&block, &prefix(9, 0, 0, 0)[N..], &seed], N + 32);
+    assert_eq!(keys[..N], *pp);
+    // `R = R_0 + i`, big endian, `R_0` the first `n` bytes of Keccak-256(SK.prf | P | FRAME | M | BE32(e)), `i < 2^32`.
+    let r_0 = [
+        &keys[N..],
+        pp,
+        &[0x00, 0x1a],
+        context,
+        &test_message(),
+        &leaf_index.to_be_bytes(),
+    ]
+    .concat();
+    assert_eq!(r_0.len(), 118);
+    let r_0 = keccak256::hash(&r_0);
+    let r = &bytes[4..4 + N];
+    let int = |bytes: &[u8]| bytes.iter().fold(0u128, |v, &b| v << 8 | u128::from(b));
+    assert_eq!(r[..2], r_0[..2]);
+    assert!(int(&r[2..]).wrapping_sub(int(&r_0[2..N])) < 1 << 32);
+    let starts = shake(&[&prefix(5, leaf_index, 0, 0), &seed], V * N);
+    let input = [
+        r,
+        pp,
+        root,
+        &[0x00, 0x1a],
+        context,
+        &test_message(),
+        &leaf_index.to_be_bytes(),
+    ]
+    .concat();
+    let digest = keccak256::hash(&input);
+    let x: Vec<u32> = digest[..N]
+        .iter()
+        .flat_map(|b| [b >> 6, (b >> 4) & 3, (b >> 2) & 3, b & 3])
+        .map(u32::from)
+        .collect();
+    assert_eq!(x.iter().sum::<u32>(), 147);
+    let values = bytes[4 + N..].chunks(N);
+    // A chain opened at digit 0 reveals its start.
+    for (i, value) in values.clone().take(V).enumerate().filter(|&(i, _)| x[i] == 0) {
+        assert_eq!(value, &starts[i * N..][..N]);
+    }
+    let ends: Vec<u8> = (0..V as u32)
+        .zip(values.clone())
+        .flat_map(|(i, value)| {
+            (x[i as usize]..3).fold(value.to_vec(), |v, j| {
+                th(&[prefix(0, leaf_index, i, j), v].concat()).to_vec()
+            })
+        })
+        .collect();
+    let leaf = th(&[prefix(1, leaf_index, 0, 0), ends].concat());
+    let path = values.skip(V);
+    let top = (1..=32u32).zip(path).fold(leaf, |current, (z, sibling)| {
+        let i = u64::from(leaf_index) >> (z - 1);
+        let pair = if i & 1 == 0 {
+            [&current[..], sibling].concat()
+        } else {
+            [sibling, &current[..]].concat()
+        };
+        th(&[prefix(2, 0, z, (i >> 1) as u32), pair].concat())
+    });
+    assert_eq!(top, root);
 }
 
 /// Detect changes to the encoding predicate through its grinding cost.
@@ -175,5 +307,5 @@ fn encoding_grinding_bits() {
     let hits = (0..n).filter(|_| codeword(&rng.random()).is_some()).count();
     let bits = (n as f64 / hits as f64).log2();
     println!("Average grinding bits: {bits:.1}");
-    assert!((16.6..17.6).contains(&bits), "grinding cost moved: {bits:.2} bits");
+    assert!((16.5..17.5).contains(&bits), "grinding cost moved: {bits:.2} bits");
 }

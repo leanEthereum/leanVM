@@ -27,8 +27,8 @@ through, range checked, or a product of such on the spine; the tables' base when
 caller's carried values or the return of a top-level call of `exponent_tables` (`scanCall`).
 
 `carryG fn`: every call site of `fn` passes each listed callee's carried facts (`siteC`), and each
-heap witness pointer of `fn` its spine does not pin (`Bridge.ptrOk`) is in `K` by `kOf`, written
-from offset `0`.
+heap witness pointer of `fn` its spine does not pin (`Bridge.ptrOk`) is in `K` by `kOf`, written from offset `0` by
+this hint or by one in its scope's context (`Memory.allB`), on every path through it.
 
 Nonzero values of `K` (powers of `g`, `g` generating `K^×`) are carried the same way, at the
 parameters `carriedNz` lists, checked in each statement's context (`Memory.allB`): `nzOf` pins a
@@ -45,7 +45,7 @@ pinned in its own body (`upChk`).
 namespace LeanVM.Guest.Res
 
 open LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
-open LeanVM.Guest.Bridge (spine allocOf loadPtr ptrOk blockAll)
+open LeanVM.Guest.Bridge (spine armSpines allocOf loadPtr ptrOk blockAll)
 
 @[expose] public section
 
@@ -62,7 +62,8 @@ def carried : List (FnId × ℕ × Kd) :=
     (fn_idx% «main_loop4», 9, .inK), (fn_idx% «main_loop4», 14, .tab), (fn_idx% «verify_sub», 4, .tab),
     (fn_idx% «log2_ceil_in_the_exponent__L0_L34», 1, .tab),
     (fn_idx% «log2_ceil_in_the_exponent__L16_L34», 1, .tab), (fn_idx% «certify_placement», 1, .tab),
-    (fn_idx% «verify_tables», 12, .tab)]
+    (fn_idx% «verify_tables», 8, .tab), (fn_idx% «claim_list_chain», 0, .inK),
+    (fn_idx% «claim_list_digest», 0, .inK)]
 
 /-- A function's carried values of a fact, and its loop counter for `K`. -/
 def cvars (fn : Fn) (kd : Kd) : List V :=
@@ -108,15 +109,36 @@ noncomputable def siteC (fn : Fn) (f : FnId) (args _rets : List V) : Bool :=
     | some a => pin fn c.2.2 a
     | none => false
 
-/-- A heap witness pointer: pinned by the spine, or in `K` by `kOf` and written from offset `0`. -/
-noncomputable def witAtomC (fn : Fn) (sp : List Atom) : Atom → Bool
+/-- An event a heap hint writing through `p` from offset `0`. -/
+def hint0 (p : V) : Ev → Bool
+  | .atom (.hint (.witness _ (.heap p' off len))) => decide (p' = p) && off == 0 && Nat.blt 0 len
+  | _ => false
+
+theorem hint0_spec {p : V} {e : Ev} (h : hint0 p e = true) :
+    ∃ S l, e = .atom (.hint (.witness S (.heap p 0 (l + 1)))) := by
+  unfold hint0 at h
+  split at h
+  · simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, Nat.blt_eq] at h
+    obtain ⟨⟨rfl, rfl⟩, hl⟩ := h
+    exact ⟨_, _ - 1, by rw [Nat.sub_add_cancel (Nat.succ_le_of_lt hl)]⟩
+  · cases h
+
+/-- A heap witness pointer: pinned by the spine, or in `K` by `kOf` and written from offset `0`, by this hint or by
+one among the events of its context `ctx` (`Memory.allB`'s: on every path through it). -/
+noncomputable def witAtomC (fn : Fn) (sp : List Atom) (ctx : List Ev) : Atom → Bool
   | .hint (.witness _ (.heap p off len)) =>
-      ptrOk sp p || (kOf (cvars fn .inK) sp kDepth p && off == 0 && Nat.blt 0 len)
+      ptrOk sp (armSpines fn.body) p ||
+        (kOf (cvars fn .inK) sp kDepth p && Nat.blt 0 len && (off == 0 || ctx.any (hint0 p)))
+  | _ => true
+
+/-- `witAtomC` of a statement, an atom's. -/
+noncomputable def witS (fn : Fn) (sp : List Atom) (ctx : List Ev) : Stmt → Bool
+  | .atom a => witAtomC fn sp ctx a
   | _ => true
 
 /-- **The carried facts' check of one function.** -/
 noncomputable def carryG (fn : Fn) : Bool :=
-  sitesB (siteC fn) fn.body && blockAll (witAtomC fn (spine fn.body)) fn.body
+  sitesB (siteC fn) fn.body && allB (witS fn (spine fn.body)) fn.body (spineE fn.body)
 
 /-! ## Nonzero values -/
 

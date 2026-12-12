@@ -32,15 +32,15 @@ sphincs_verify_checked:
 	.cfi_startproc
 	cbz	x1, .LBB1_10
 	cbz	x0, .LBB1_11
-	cmp	x1, #32
+	cmp	x1, #36
 	b.ne	.LBB1_10
 	cbz	x3, .LBB1_12
 	cbz	x2, .LBB1_13
-	cmp	x3, #32
+	cmp	x3, #36
 	b.ne	.LBB1_12
 	cbz	x5, .LBB1_14
 	cbz	x4, .LBB1_15
-	mov	w8, #7740
+	mov	w8, #5646
 	cmp	x5, x8
 	b.ne	.LBB1_14
 	stp	x29, x30, [sp, #-16]!

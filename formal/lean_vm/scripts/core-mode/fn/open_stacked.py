@@ -1,4 +1,5 @@
 """`open_stacked`'s rules: its arms, by stack log (`scripts/count`)."""
+import fnrules
 import re
 
 
@@ -40,6 +41,9 @@ def count_walk(C, k, n):
         else:
             assert st[0] in ('atom', 'ret', 'match'), (n, st[0])
     return t
+
+# a pointer to the sponge at entry (parameter 1) (`sigc.SPONGE`)
+SPONGE = {k: (1, None) for k in fnrules.names('open_stacked')}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

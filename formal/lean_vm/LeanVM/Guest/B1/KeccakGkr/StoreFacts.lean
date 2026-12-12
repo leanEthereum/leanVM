@@ -1,21 +1,18 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.StoreFacts
 
-  Kernel-checkable facts about a block's stores, and `keccak_layer`'s position rounds.
+  Kernel-checkable facts about a block's stores.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.LocalRounds
 public import LeanVM.Guest.B1.KeccakGkr.PackLoop
 
 /-!
 # Stores
 
 `noStoreVia ps S`: no store of `S` goes through a pointer of `ps` (`not_mem_of_noStoreVia`).
-`noneIn as S`: none of the atoms `as` is a store of `S` (`not_mem_of_noneIn`). `localS`:
-`keccak_layer`'s position rounds (`localRoundsT` from the cursor `o + 807`, the local point
-`o + 809`, the value `o + 808` and the capacity `o + 802 ..`, `o` the specialization's offset).
+`noneIn as S`: none of the atoms `as` is a store of `S` (`not_mem_of_noneIn`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -23,10 +20,6 @@ namespace LeanVM.Guest.B1.VerifySub
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 
 @[expose] public section
-
-/-- The position rounds. -/
-def localS (o : ℕ) : List Stmt :=
-  localRoundsT (.n (o + 807)) (.n (o + 809)) (.n (o + 808)) (cap5 (o + 802)) (o + 810) 11
 
 /-- No store goes through the pointers `ps`. -/
 def noStoreVia (ps : List V) (S : List Atom) : Bool := S.all fun a ↦ match a with

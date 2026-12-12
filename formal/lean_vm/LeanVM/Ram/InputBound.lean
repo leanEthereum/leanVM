@@ -322,8 +322,8 @@ theorem proof_length_of_accepts {program : LeanIsaProgram} {input : PublicInput}
   have hc := costLE_leanVmProgram (bytecodeWords program) (publicInputDigest input)
   have hb := run_consumes π (show 14 ≤ costHeight by decide) _ _ _ hc
     (fun _ he ↦ absurd he List.not_mem_nil) hr
-  rw [hs] at hb
-  exact hb.trans (show 16 * leanVmCost ≤ 2 ^ 20 by decide)
+  rw [hs, List.length_nil, Nat.add_zero] at hb
+  exact hb.trans (show 16 * leanVmCost ≤ 2 ^ 20 by decide +kernel)
 
 end Accepts
 
@@ -348,8 +348,9 @@ theorem encode_list_length_le {α : Type} [Encode α] (l : List α) (c : ℕ)
   omega
 
 theorem encode_instruction_length_le (i : LeanIsaInstruction) : (encode i).length ≤ 12 := by
-  cases i <;> simp [CostMachine.encode_E, CostMachine.encode_fun, CostMachine.encode_derefMode,
-    CostMachine.encode_keccakOutputCells]
+  cases i with
+  | keccak om t b c o x f => simp [CostMachine.encode_fun, CostMachine.encode_keccakFlags]
+  | _ => simp [CostMachine.encode_E, CostMachine.encode_derefMode]
 
 /-- The input's program: its log-size and `12` numbers an instruction at most. -/
 public theorem encode_program_length_le (program : LeanIsaProgram) :

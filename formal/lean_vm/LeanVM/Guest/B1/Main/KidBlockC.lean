@@ -10,7 +10,6 @@ module
 import LeanVM.Guest.B1.Da.LevelsComplete
 import LeanVM.Guest.B1.Digest.PairComplete
 public import LeanVM.Guest.B1.Fwd.Eval
-import LeanVM.Guest.B1.Digest.ClaimListCLast
 import LeanVM.Guest.B1.Da.AtBase
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main_loop4
@@ -146,6 +145,20 @@ open LeanVM.Guest.B1.Da (good_mul good_load)
 open LeanVM.Guest.B1 (LowDef)
 
 @[expose] public section
+
+private theorem load_holds_of {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {d p : V} {o : ℕ}
+    {v : E} (hS : Atom.load d p o ∉ S) (hg : Good rd S w σ (.load d p o)) (hv : LoadHolds rd (σ p) o v) :
+    (Atom.load d p o).Holds rd σ := by
+  rcases hg with h | h
+  · exact absurd h hS
+  · show LoadHolds rd (σ p) o (σ d)
+    rw [h, rdAt_of_load hv]; exact hv
+
+private theorem touch_holds_of {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val} {t p : V} {v : E}
+    (hg : Good rd S w σ (.touch t p)) (hv : LoadHolds rd (σ p) 0 v) : (Atom.touch t p).Holds rd σ := by
+  have h : σ t = rdAt rd (σ p) 0 := hg
+  show LoadHolds rd (σ p) 0 (σ t)
+  rw [h, rdAt_of_load hv]; exact hv
 
 /-- The oracle of `main_loop4`'s block. -/
 def l5W (ex es : ℕ) (cx0 cx1 cs0 cs1 p0 p1 : E) (j : ℕ) : E :=

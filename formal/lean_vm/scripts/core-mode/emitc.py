@@ -202,6 +202,9 @@ def conds_of(paths):
 
 # `callcres`: the residuals its families take (`None`: any)
 RES_FILTER = [None]
+# whether a family takes a residual of the solve under way, `(k, r)` (`callc.infer_one`'s `allow`; `None`: any): a
+# witness with a residual none takes is tried last
+RES_OK = [None]
 
 
 class Solver:
@@ -292,6 +295,10 @@ class Solver:
 
     def src(self, x):
         return [] if x is None else [self.use(*x)]
+
+    def taken(self, f):
+        """Every residual `f` lists taken by a family (`RES_OK`)."""
+        return RES_OK[0] is None or all(RES_OK[0](self.k, self.H.res[j]) for j in f)
 
     def fact(self, st, a, b):
         """Residuals giving the fact `(a, b)`: `[]` from the own term, `None` if none."""
@@ -526,14 +533,24 @@ class Solver:
                     if not f:
                         return ('run', r, [])
                     cands.append((len(f), r, f))
-        if cands:
+        ok = [x for x in cands if self.taken(x[2])]
+        if ok:
+            _, r, f = min(ok)
+            return ('run', r, f)
+        w = self.pt_more(st, c, depth)
+        if w is None and cands:
             _, r, f = min(cands)
             return ('run', r, f)
+        return w
+
+    def pt_more(self, st, c, depth):
+        """`pt`'s witnesses past a run in scope."""
+        X = self.X
         a = C.srcOf(st, c)
         if a is not None:
             for n in sorted(st.pf, reverse=True):
                 p = st.pf[n]
-                if p[0] == a and c[1] in p[1]:
+                if p[0] == a and c[1] in p[1] and n not in getattr(self, 'pfa', {}):
                     return ('pf', n)
             for r in sorted(st.pr, reverse=True):
                 p = st.pr[r]
@@ -619,11 +636,71 @@ class Solver:
             self._in_der = False
         return None
 
+    def back_run(self, st, Q):
+        """`Q`'s cells (constant bounds) the last ones of a run `R = ⟨B, S, g^0, J⟩` its witnesses make up, `B` a base of
+        stride `S > 1` in scope, `c·g^(S·k) = B·J^S` for `Q`'s first cell `c` (`ptsIn`, `ptBack`), the fact
+        `(g^(k - 1), J)` from the facts or stated (under the site's path): `(R, res, ws)`."""
+        if not C.constR(Q) or Q[3][1] - Q[2][1] > 64 or Q[3][1] <= Q[2][1] or getattr(self, '_in_der', False):
+            return None
+        c = C.cshift(Q[0], Q[1] * Q[2][1])
+        self._in_der = True
+        try:
+            seen = set()
+            # the bases with the fewest factors first: the longest run, its bound's fact the weakest
+            for r in sorted(st.rs, key=lambda r: (len(st.rs[r][0][0]), -r)):
+                B, Sr = st.rs[r][0], st.rs[r][1]
+                if Sr < 2 or (B, Sr) in seen:
+                    continue
+                seen.add((B, Sr))
+                if any(C.expOf(c[0], b) < e for b, e in B[0]) or B[1] <= c[1] or (B[1] - c[1]) % Sr:
+                    continue
+                rest = [(b, e - C.expOf(B[0], b)) for b, e in c[0] if e > C.expOf(B[0], b)]
+                if not rest or any(e % Sr for _, e in rest):
+                    continue
+                J = (tuple((b, e // Sr) for b, e in rest), 0)
+                k = (B[1] - c[1]) // Sr
+                R = (B, Sr, ((), 0), J)
+                if not C.ptsIn(self.X.facts(st.env, []) + [(((), k - 1), J)], Q, R):
+                    continue
+                ws = self.run(st, R)
+                if ws is None:
+                    continue
+                # the fact itself, not a stronger one (which may hold on fewer paths)
+                f = self.fact(st, ((), k - 1), J)
+                if f is None:
+                    f = self.derive(st, ((), k - 1), J, None)
+                self.stats['back-run'] += 1
+                return R, f, ws
+        finally:
+            self._in_der = False
+        return None
+
+    def drv_back(self, st, Q):
+        """`drv R res` (`back_run`)."""
+        x = self.back_run(st, Q)
+        return None if x is None else [('drv', x[0], x[1])] + x[2]
+
+    def der_back(self, st, c):
+        """`der R res ws` (`back_run` of the cell)."""
+        x = self.back_run(st, (c, 1, ((), 0), ((), 1)))
+        return None if x is None else ('der', x[0], x[1], tuple(x[2]))
+
+    def snap(self):
+        return list(self.H.res), dict(self.lean_res)
+
+    def restore(self, s):
+        self.H.res[:] = s[0]
+        self.lean_res.clear()
+        self.lean_res.update(s[1])
+
     def drv(self, st, Q):
         """`drv R res`: a needed run `Q` inside a run `R` its witnesses make up (`runOkD`), `R = ⟨B, 1, g^0, H⟩` from
         `Q`'s base's runs in scope."""
         if getattr(self, '_in_der', False):
             return None
+        w = self.drv_back(st, Q)
+        if w is not None:
+            return w
         self._in_der = True
         try:
             base, S, lo, hi = Q
@@ -638,6 +715,11 @@ class Solver:
                         if R not in cands:
                             cands.append(R)
                 cands.append((B, 1, ((), 0), C.cshift(hi, 1)))
+                if 'der' in I.F and st.rs[r][1:3] == (1, ((), 0)) and st.rs[r][3][0]:
+                    # the run with the points past it written at its bound times `v·g^k` (`negfold`), first
+                    for K, m in self.negfold_pts(st, B, st.rs[r][3]):
+                        if (B, 1, ((), 0), C.cshift(K, m)) not in cands:
+                            cands.insert(0, (B, 1, ((), 0), C.cshift(K, m)))
                 if 'chain' in I.F and B == base and S == 1:
                     # the run its pieces in scope make up (`infer.reach`)
                     k = I.reach(B, 1, list(st.rs.values()), st.c2s, C.cmul, C.cpow, C.cshift)
@@ -835,6 +917,48 @@ class Solver:
             return ('prep', r, q, sorted(set(f + f2)))
         return None
 
+    def prep_facts(self, st, R, c):
+        """`prepIdx`: `c` at an index of `R` (lower bound `g^0`) extended by its point before it, the residuals it
+        needs; or `None`."""
+        base, S, lo, hi = R
+        if lo != ((), 0) or S > base[1]:
+            return None
+        Q = C.prepQ(R)
+        J = C.idxOf(Q, c, S)
+        if c != C.cmul(Q, C.cpow(J, S)):
+            return None
+        if J[0] != hi[0] or J[1] > hi[1]:
+            return self.fact(st, J, C.cshift(hi, 1)) if 'lastres' in I.F else None
+        return sorted(set(self.factE(st, hi) + ([] if J == hi else self.factE(st, J))))
+
+    def pfp(self, st, c, offs, depth=0):
+        """`pfp r res` and the point before's witnesses: the pointer at `c`, a cell of the pointer run `r` extended by
+        its point before it, whose pointer fact those witnesses give (`ptrOk`)."""
+        if depth >= 2:
+            return None
+        for r in sorted(st.pr, reverse=True):
+            R, o = st.pr[r]
+            if not (C.subL(offs, o) and R[2] == ((), 0) and R[1] <= R[0][1] and
+                    c == C.cmul(C.prepQ(R), C.cpow(C.idxOf(C.prepQ(R), c, R[1]), R[1]))):
+                continue
+            q = self.ptr(st, C.prepQ(R), offs, depth + 1)
+            f = self.prep_facts(st, R, c) if q is not None else None
+            if f is not None:
+                self.stats['pfp'] += 1
+                return [('pfp', r, f)] + q
+        return None
+
+    def rdp(self, st, c):
+        """`rdp ws`: a read past the word loaded from the cell `srcOf` names, its pointer fact by `ws` (`pfp`'s)."""
+        a = C.srcOf(st, c)
+        ws = self.pfp(st, a, [c[1]]) if a is not None else None
+        return None if ws is None else ('rdp', tuple(ws))
+
+    def pt_rd(self, st, c):
+        """A read's witness (`ptOkD`): `pt`'s, or `rdp`."""
+        w = self.pt(st, c)
+        return w if w is not None else self.rdp(st, c)
+
     def run1(self, st, Q):
         """A run needed, one part (`runOk1`): a run in scope, a residual `subR`, empty, its points."""
         for r in sorted(st.rs, reverse=True):
@@ -859,6 +983,9 @@ class Solver:
         if w is not None:
             return w
         w = self.negshiftR(st, Q) if 'der' in I.F else None
+        if w is not None:
+            return w
+        w = self.negfold(st, Q) if 'der' in I.F else None
         if w is not None:
             return w
         w = self.coarse(st, Q)
@@ -927,6 +1054,45 @@ class Solver:
             res = ('subR', q, Rr)
             self.stats['negshiftR'] += 1
             return [('run', r, [self.use(('negshiftR', q, Rr, g), ('under', g, res) if g else res)])]
+        return None
+
+    def negfold_pts(self, st, B, H):
+        """The points past the run `⟨B, 1, g^0, H⟩` written at `B·H·v·g^k`, `v` a constant `g^-k`: each `(H·v·g^k, m)`,
+        `m` the points from there."""
+        out = []
+        for v, k in sorted(I.neg_pows(self.P).items()):
+            K = C.cmul(H, (((v, 1),), k))
+            P = C.cmul(B, K)
+            m = 0
+            while m < 64 and C.cshift(P, m) in st.c2s:
+                m += 1
+            if m:
+                out.append((K, m))
+        return out
+
+    def negfold(self, st, Q):
+        """`Q = ⟨B, 1, g^0, H·v·g^k⟩`, `v` a constant `g^-k`, and a run `⟨B, 1, g^0, H⟩` in scope: the same cells, the
+        residual `subR Q R` stated (under the site's path)."""
+        base, S, lo, hi = Q
+        if S != 1 or lo != ((), 0) or not hi[0]:
+            return None
+        neg = I.neg_pows(self.P)
+        for v, e in hi[0]:
+            k = neg.get(v)
+            if e != 1 or k is None or hi[1] < k:
+                continue
+            H = (tuple(x for x in hi[0] if x != (v, e)), hi[1] - k)
+            for r in sorted(st.rs, reverse=True):
+                R = st.rs[r]
+                if R != (base, 1, ((), 0), H):
+                    continue
+                g = tuple(dict.fromkeys(self.X.path))
+                q, Rr = (base, 1, ('num', 0), self.idx(st, hi)), (base, 1, ('num', 0), self.idx(st, H))
+                if C.runF(st.env, q) != Q or C.runF(st.env, Rr) != R:
+                    continue
+                res = ('subR', q, Rr)
+                self.stats['negfold'] += 1
+                return [('run', r, [self.use(('negfold', q, Rr, g), ('under', g, res) if g else res)])]
         return None
 
     def divides(self, st, h, H):
@@ -1049,6 +1215,15 @@ class Solver:
                 vs = [(b, e) for b, e in R[3][0] if neg.get(b) == R[0][1] - base[1] and e == 1]
                 if len(vs) == 1:
                     ks.append((tuple(x for x in R[3][0] if x != vs[0]), R[3][1]))
+            if neg and 'der' in I.F and R[0] == base and R[1] == S0 == 1 and R[2] == ((), 0) and R[3][0]:
+                # a run whose points past it are written at its bound times `v·g^k` (`negfold`): split there
+                ks += [K for K, _ in self.negfold_pts(st, base, R[3])]
+        # a factor of the upper bound (or of its word by a kept equation) that is `g^0` by a kept equation: the part
+        # below it has no cell
+        for hb in [hi] + [N for a_, b_ in st.eqs for M, N in ((a_, b_), (b_, a_)) if M == hi]:
+            for b, e in hb[0]:
+                if C.eqV(st.eqs, (((b, 1),), 0), ((), 0)):
+                    ks.append((((b, e),), 0))
         for k in dict.fromkeys(ks):
             if k == hi or not k[0] and not k[1]:
                 continue
@@ -1081,6 +1256,13 @@ class Solver:
 
     def run0(self, st, Q):
         """A run needed, one level (`runOk0`): one part, `cat k`, `mrg S`, `mrgE S r`."""
+        ws = self.runC(st, Q)
+        if ws is not None:
+            return ws
+        return self.mrg(st, Q)
+
+    def runC(self, st, Q):
+        """One part, or `cat k` and its two parts (`runOkC`)."""
         ws = self.run1(st, Q)
         if ws is not None:
             return ws
@@ -1100,6 +1282,11 @@ class Solver:
             if b is not None:
                 self.stats['cat'] += 1
                 return [('cat', k)] + a + b
+        return None
+
+    def mrg(self, st, Q):
+        """`mrg S`, `mrgE S r`: the residue runs of a stride in scope, each one part or `cat k` (`runOkC`)."""
+        base, S0, lo, hi = Q
         # `mrg S`: the residue runs of a stride in scope
         Ss = sorted({R[1] // S0 for R in st.rs.values() if R[0][0] == base[0] and S0 and R[1] % S0 == 0
                      and R[1] > S0})
@@ -1132,7 +1319,7 @@ class Solver:
                     continue
                 ws = [('mrg', S, f)]
             for r in range(S):
-                w = self.run1(st, C.mrgPart(Q, S, r, ((), lo[1] // S), rt))
+                w = self.runC(st, C.mrgPart(Q, S, r, ((), lo[1] // S), rt))
                 if w is None:
                     break
                 ws += w
@@ -1141,18 +1328,22 @@ class Solver:
                 return ws
         return None
 
-    def ptr(self, st, c, offs):
+    def ptr(self, st, c, offs, depth=0):
         """A pointer fact needed (`ptrOk`)."""
+        pfa = getattr(self, 'pfa', {})
         for n in sorted(st.pf, reverse=True):
             p = st.pf[n]
-            if p[0] == c and C.subL(offs, p[1]):
+            if n not in pfa and p[0] == c and C.subL(offs, p[1]):
                 return [('pf', n)]
+        later = None
         for r in sorted(st.pr, reverse=True):
             p = st.pr[r]
             if C.subL(offs, p[1]):
                 f = self.in_run(st, p[0], c)
                 if f is not None:
-                    return [('pfr', r, f)]
+                    if self.taken(f):
+                        return [('pfr', r, f)]
+                    later = later or [('pfr', r, f)]
         for n in sorted(st.sv):
             q = st.sv[n]
             if q[0] == c:
@@ -1171,16 +1362,26 @@ class Solver:
                     ws.append(w)
                 else:
                     return ws
-        return None
+        w = self.pfp(st, c, offs, depth)
+        if w is None:
+            # last, a store of a frame run's address (`heapc.pfaKs`), whose cells the certificate then names
+            for n in sorted(st.pf, reverse=True):
+                p = st.pf[n]
+                if n in pfa and p[0] == c and C.subL(offs, p[1]):
+                    return [('pf', n)]
+        return w or later
 
     def ptrR(self, st, Q, offs):
         """A pointer run needed (`ptrROk`)."""
+        later = None
         for r in sorted(st.pr, reverse=True):
             p = st.pr[r]
             if C.subL(offs, p[1]):
                 f = self.run_in(st, Q, p[0])
                 if f is not None:
-                    return [('pfr', r, f)]
+                    if self.taken(f):
+                        return [('pfr', r, f)]
+                    later = later or [('pfr', r, f)]
         if C.emptyE(st.eqs, Q):
             return [('empty',)]
         if C.constR(Q) and Q[3][1] - Q[2][1] <= PTSMAX:
@@ -1188,17 +1389,28 @@ class Solver:
             for j in range(Q[2][1], Q[3][1]):
                 w = self.ptr(st, C.cshift(Q[0], Q[1] * j), offs)
                 if w is None:
-                    return None
+                    return later
                 ws += w
             return ws
-        return None
+        return later
 
     def reqs(self, st, ms, G, where):
         """Witnesses of a signature's preconditions at the slots `ms`."""
         ws = []
         for c in G.pre:
             t = C.instC(ms, c)
-            w = self.pt(st, t) if t is not None else None
+            s0 = self.snap()
+            w = self.pt_rd(st, t) if t is not None else None
+            if t is not None and (w is None or w[0] == 'run' and w[2]) and ('der' in I.F or 'chain' in I.F):
+                # a cell some indices below a run's bound by a residual: the run from `g^0` made up instead, if its
+                # pieces are in scope (`der_back`)
+                s1 = self.snap()
+                self.restore(s0)
+                w2 = self.der_back(st, t)
+                if w2 is not None:
+                    w = w2
+                else:
+                    self.restore(s1)
             if w is None:
                 self.miss.append((where, 'pre', t))
                 return None
@@ -1235,7 +1447,7 @@ class Solver:
     def read(self, pas, st, c, d, key):
         if key in self.H.reads:
             w = self.H.reads[key]
-            return w if C.ptOk(self.X, st, c, w) else None
+            return w if C.ptOkD(self.X, st, c, w) else None
         want = self.envrec.get(d)
         w = None
         if want is not None and d not in st.env:
@@ -1250,7 +1462,13 @@ class Solver:
                     self.X.hv.add(d)
                     self.stats['hv'] += 1
         if w is None:
-            w = self.pt(st, c)
+            w = self.pt_rd(st, c)
+        if w is None and 'der' in I.F:
+            # the cell in a run made up from its pieces in scope (`der_back`), as for a call's precondition
+            s0 = self.snap()
+            w = self.der_back(st, c)
+            if w is None:
+                self.restore(s0)
         if w is None:
             self.miss.append(('read', key, c))
         self.H.reads[key] = w if w is not None else ('fail',)
@@ -1294,10 +1512,77 @@ class Solver:
             return
         self.H.gargs.append((g, list(args), ms))
 
+    def fac_used(self, args, ns, ws):
+        """The frame run cells at a call (`HCert.fac`, pushed at the serials `ns`) its witnesses `ws` cite."""
+        if not ns or ws is None:
+            return
+        keyed = [q for q in self.H.fac if list(q[0]) == list(args)]
+        used = set()
+
+        def scan(w):
+            if isinstance(w, tuple):
+                if len(w) == 2 and w[0] == 'ev' and isinstance(w[1], int) and w[1] in ns:
+                    used.add(w[1])
+                for x in w:
+                    scan(x)
+            elif isinstance(w, list):
+                for x in w:
+                    scan(x)
+        scan(ws)
+        for n in used:
+            self.fac_hit.add(tuple(map(lambda x: tuple(x) if isinstance(x, list) else x, keyed[n - ns[0]])))
+
+    def pfa_pushed(self, n, d, p):
+        """The pointer fact `p` at serial `n`, a store of the frame run address `d` (`heapc.pfaKs`)."""
+        self.__dict__.setdefault('pfa', {})[n] = (d, p)
+
+    def pfa_hits(self):
+        """The frame run cells at the stores of frame run addresses whose pointer fact a witness cites (`('pf', n)`),
+        into `far_hit`."""
+        pfa = getattr(self, 'pfa', {})
+        if not pfa:
+            return
+        cited = set()
+
+        def scan(x):
+            if isinstance(x, (tuple, list)):
+                if len(x) == 2 and x[0] == 'pf' and isinstance(x[1], int):
+                    cited.add(x[1])
+                for y in x:
+                    scan(y)
+        scan(list(self.H.reads.values()))
+        scan(self.H.calls)
+        scan(self.H.rets)
+        # a fact kept at a join is the first block's: every store giving the same fact is cited with it
+        facts = {pfa[n][1] for n in cited if n in pfa}
+        for d, p in pfa.values():
+            if p in facts:
+                self.far_hit.update(q for q in self.H.far if q[0] == d and q[1] == d)
+
+    def far_used(self, d, ns, w):
+        """The frame run cells at a read into `d` (`HCert.far`, pushed at the serials `ns`) its witness `w` cites."""
+        if not ns:
+            return
+        keyed = [q for q in self.H.far if q[0] == d]
+        used = set()
+
+        def scan(x):
+            if isinstance(x, (tuple, list)):
+                if len(x) == 2 and x[0] == 'ev' and isinstance(x[1], int) and x[1] in ns:
+                    used.add(x[1])
+                for y in x:
+                    scan(y)
+        scan(w)
+        for n in used:
+            self.far_hit.add(tuple(keyed[n - ns[0]]))
+
     def call(self, pas, st, site, g, args, ma):
         self.ghosts(g, args, st)
         ga = C.gargsOf(self.H.gargs, g, args)
+        # the call's frame run cells pushed, for its preconditions only (`reqG`)
+        st, ns = C.fac_st(self.X, st, args)
         ws = self.reqs(st, ma + ga, self.X.sigOf(g), site)
+        self.fac_used(args, ns, ws)
         assert len(self.H.calls) == st.nc, (len(self.H.calls), st.nc)
         self.H.calls.append(ws if ws is not None else [('fail',)])
         return ws
@@ -1365,7 +1650,9 @@ class Solver:
             ga = C.gargsOf(self.H.gargs, g, args)
             sj = C.condSt(mx, j, st.cd, st)
             nm = len(self.miss)
-            w = pas.under(('arm', x, j), lambda: self.reqs(sj, ma + ga, self.X.sigOf(g), ('dispatch', g, j)))
+            sjf, ns = C.fac_st(self.X, sj, args)
+            w = pas.under(('arm', x, j), lambda: self.reqs(sjf, ma + ga, self.X.sigOf(g), ('dispatch', g, j)))
+            self.fac_used(args, ns, w)
             if w is None and 'lastres' in I.F and j > 0:
                 # none: the selector's bound below `j` stated (for a family to prove), this arm and the rest skipped
                 del self.miss[nm:]
@@ -1418,6 +1705,22 @@ class Solver:
                 abs_.append(('abx',) + tuple(e))
                 abw.append(per)
                 self.stats['abx'] += 1
+        # pointer blocks moving with the arm (`abp`): arm `j` makes `⟨q·g^(a·j), S, 0, hi·g^(b·j)⟩` a pointer run
+        for e, offs in (self.abx_cands(st, mx, ptr=True) if 'armsub' in I.F else ()):
+            per = []
+            for j, g in enumerate(fs):
+                if arms_j[j] is None or arms_j[j][0] == 'skip':
+                    per.append([])
+                    continue
+                sj = C.condSt(mx, j, st.cd, st)
+                w = pas.under(('arm', x, j), lambda: self.ab_arm(sj, ma, g, rets, C.abArmR(j, e), offs))
+                if w is None:
+                    break
+                per.append(w)
+            else:
+                abs_.append(('abp',) + tuple(e) + (list(offs),))
+                abw.append(per)
+                self.stats['abp'] += 1
         ws = [('vp', vps[t][0], list(vps[t][1])) for t in keep] + abs_
         for j, a in enumerate(arms):
             if a[0] == 'skip':
@@ -1433,9 +1736,10 @@ class Solver:
         self.H.calls.append(ws if ok else [('fail',)])
         return ws if ok else None
 
-    def abx_cands(self, st, mx):
+    def abx_cands(self, st, mx, ptr=False):
         """The own guarantees over the selector `x` (`x·g^0` a value's own base) as blocks moving with the arm: a cell
-        `q·x^a` the run `⟨q·x^a, 1, 0, g⟩`, a run `⟨q·x^a, S, 0, hi·x^b⟩`, at the parameters' monomials."""
+        `q·x^a` the run `⟨q·x^a, 1, 0, g⟩`, a run `⟨q·x^a, S, 0, hi·x^b⟩`, at the parameters' monomials; with `ptr`,
+        the own pointer facts and pointer runs so, each with its offsets."""
         if len(mx[0]) != 1 or mx[0][0][1] != 1 or mx[1]:
             return []
         v = mx[0][0][0]
@@ -1447,28 +1751,32 @@ class Solver:
         def split(c):
             e = dict(c[0]).get(v, 0)
             return (tuple(b for b in c[0] if b[0] != v), c[1]), e
-        for c in G.post:
+        cs = [(c, ()) for c in G.post] if not ptr else [(c, tuple(o)) for c, o in G.postP]
+        rs = [(r, ()) for r in G.postR] if not ptr else [(r, tuple(o)) for r, o in G.postPR]
+        for c, o in cs:
             c2 = C.instC(ms, c)
             if c2 is not None:
                 q, a = split(c2)
                 if a:
-                    out.append((q, a, 1, ((), 1), 0))
-        for r in G.postR:
+                    out.append(((q, a, 1, ((), 1), 0), o))
+        for r, o in rs:
             r2 = C.instR(ms, r)
             if r2 is not None and r2[2] == ((), 0):
                 (q, a), (hi, b) = split(r2[0]), split(r2[3])
                 if a or b:
-                    out.append((q, a, r2[1], hi, b))
-        return list(dict.fromkeys(out))
+                    out.append(((q, a, r2[1], hi, b), o))
+        out = list(dict.fromkeys(out))
+        return out if ptr else [e for e, _ in out]
 
-    def ab_arm(self, st, ma, g, rets, Q):
-        """A block's run in the arm's state with the callee's guarantees pushed (`abArm`)."""
+    def ab_arm(self, st, ma, g, rets, Q, offs=None):
+        """A block's run in the arm's state with the callee's guarantees pushed (`abArm`); with `offs`, a pointer
+        block's pointer run."""
         G = self.X.sigOf(g)
         mr = C.setRM(C.monos(st.env, rets), C.instRM(ma, G.retM))
         S = st.copy()
         if not C.pushPost(G, ma + mr, S):
             return None
-        return self.run(S, Q)
+        return self.run(S, Q) if offs is None else self.ptrR(S, Q, offs)
 
     def vp_arm(self, st, ma, g, rets, vps):
         """Per returned pointer, its cells' witnesses in the arm's state with the callee's guarantees pushed."""
@@ -1524,7 +1832,7 @@ class Solver:
         for i, c in enumerate(G.post):
             t = C.instC(ms, c)
             want = C.instC(ms, pv[i]) if i in pv else None
-            w = self.pt(st, t, want=want) if t is not None else None
+            w = (self.pt(st, t, want=want) if want is not None else self.pt_rd(st, t)) if t is not None else None
             if w is None and want is not None:
                 self.miss.append(('ret', 'postV', t, want))
                 return self.ret_done(None)
@@ -1655,21 +1963,113 @@ class Solver:
 
 # ---- one function
 
-def solve(k, P, sigs, sigOf, fa_extra=()):
+def solve(k, P, sigs, sigOf, fa_extra=(), keep=None):
     """`k`'s certificate at the signatures, its frame runs' cells those of its body and `fa_extra`; at its arm
-    (`infer.ARM`), the pass over the body at the arm, the frame runs' cells the body's."""
+    (`infer.ARM`), the pass over the body at the arm, the frame runs' cells the body's. `keep`: the frame run cells at
+    calls and at reads `(fac, far)` to name, as given."""
     params, body = I.CORE[k][0], I.arm_body(k)
+    if keep is not None:
+        H, S, pas = solve1(k, P, sigs, sigOf, fa_extra, params, body, *keep)
+        compact(H)
+        return H, S, pas
+    cands, fcands = fac_cands(I.CORE[k][1]), far_cands(I.CORE[k][1])
+    H, S, pas = solve1(k, P, sigs, sigOf, fa_extra, params, body, cands, fcands)
+    # at an arm of a split (`infer.ARM`) every arm keeps all the candidates: the arms share `HCert.fac` and `far`
+    # (`callc.py` passes again with those some arm cites, `keep`)
+    used = cands if k in I.ARM else [q for q in cands if q in S.fac_hit]
+    fused = fcands if k in I.ARM else [q for q in fcands if q in S.far_hit]
+    if len(used) < len(cands) or len(fused) < len(fcands):
+        if used or fused:
+            # the frame run cells the witnesses cite alone, the pass again (their serials move)
+            H, S, pas = solve1(k, P, sigs, sigOf, fa_extra, params, body, used, fused)
+        else:
+            H.fac, H.far = [], []
+    compact(H)
+    return H, S, pas
+
+
+def solve1(k, P, sigs, sigOf, fa_extra, params, body, fac, far=()):
+    """One pass of `solve` with the frame run cells at calls `fac` and at reads `far`."""
     H = C.HCert(sigs[k])
     H.fas = C.fa_pairs(I.CORE[k][1]) + list(fa_extra)
+    H.fac = [(list(q[0]), q[1], q[2]) for q in fac]
+    H.far = [tuple(q) for q in far]
     H.dups = sorted(getattr(P, 'dups', ()))
     S = Solver(k, P, H, sigs)
     S.miss = []
+    S.fac_hit = set()
+    S.far_hit = set()
     X_ = C.X(dict(I.POWS), H, sigOf, params, S)
     S.X = X_
     # `heapc.heapOkC` builds its own `X`: run the pass on ours
     pas = run_pass(X_, params, body)
-    compact(H)
+    S.pfa_hits()
     return H, S, pas
+
+
+def far_cands(body):
+    """Candidate frame run cells at reads (`HCert.far`): at each `load d p off`, cell `off` of each `KECCAK`-output frame
+    run whose `frameAddr` comes before it in its block or an enclosing one (`CoreMode.facDomL`)."""
+    outs, out = set(), []
+
+    def blk(ss, seen):
+        seen = list(seen)
+        for s in ss:
+            t = s[0]
+            if t == 'a':
+                a = s[1]
+                if a[0] == 'keccak':
+                    outs.update(a[2])
+                elif a[0] == 'frameAddr' and a[2] and all(v in outs for v in a[2]):
+                    seen.append((a[1], len(a[2])))
+                elif a[0] == 'load':
+                    for kp, n in seen:
+                        if a[3] < n and (a[1], kp, a[3]) not in out:
+                            out.append((a[1], kp, a[3]))
+                        # a store of the run's address: each of its cells (`heapc.pfaKs`)
+                        if a[1] == kp:
+                            out.extend([(kp, kp, j) for j in range(n) if (kp, kp, j) not in out])
+            elif t == 'ite':
+                blk(s[2], seen)
+                blk(s[3], seen)
+            elif t == 'match':
+                for arm in s[2]:
+                    blk(arm, seen)
+    blk(body, [])
+    return out
+
+
+def fac_cands(body):
+    """Candidate frame run cells at calls (`HCert.fac`): at each call, `callIf` and dispatch on `args`, each cell of a
+    `frameAddr kp run` before it in its block or an enclosing one (`CoreMode.facDomL`) whose run is a `KECCAK`'s outputs
+    (written there, which the frame walk knows at the call's `JUMP`)."""
+    outs, out = set(), []
+
+    def blk(ss, seen):
+        seen = list(seen)
+        for s in ss:
+            t = s[0]
+            if t == 'a':
+                a = s[1]
+                if a[0] == 'keccak':
+                    outs.update(a[2])
+                elif a[0] == 'frameAddr' and a[2] and all(v in outs for v in a[2]):
+                    seen.append((a[1], len(a[2])))
+            elif t == 'ite':
+                blk(s[2], seen)
+                blk(s[3], seen)
+            elif t == 'match':
+                for arm in s[2]:
+                    blk(arm, seen)
+            elif t in ('call', 'callIf', 'dispatch'):
+                args = s[2] if t == 'call' else s[3]
+                for kp, n in seen:
+                    for kk in range(n):
+                        q = (tuple(args), kp, kk)
+                        if q not in out:
+                            out.append(q)
+    blk(body, [])
+    return out
 
 
 def wit_res(w, f):
@@ -1697,6 +2097,10 @@ def wit_res(w, f):
         return (k, w[1], [f(i) for i in w[2]])
     if k == 'der':
         return (k, w[1], [f(i) for i in w[2]], tuple(wit_res(x, f) for x in w[3]))
+    if k == 'pfp':
+        return (k, w[1], [f(i) for i in w[2]])
+    if k == 'rdp':
+        return (k, tuple(wit_res(x, f) for x in w[1]))
     return w
 
 
@@ -1838,6 +2242,8 @@ def lwit(w):
         return f'.ab {lcell(w[1])} {w[2]} {w[3]}'
     if k == 'abx':
         return f'.abx {lcell(w[1])} {w[2]} {w[3]} {lcell(w[4])} {w[5]}'
+    if k == 'abp':
+        return f'.abp {lcell(w[1])} {w[2]} {w[3]} {lcell(w[4])} {w[5]} {lnums(w[6])}'
     if k == 'der':
         (b, S, lo, hi), res, ws = w[1], w[2], w[3]
         chain = '.wnil'
@@ -1847,6 +2253,13 @@ def lwit(w):
     if k == 'drv':
         (b, S, lo, hi), res = w[1], w[2]
         return f'.drv {lcell(b)} {S} {lcell(lo)} {lcell(hi)} {lnums(res)}'
+    if k == 'pfp':
+        return f'.pfp {w[1]} {lnums(w[2])}'
+    if k == 'rdp':
+        chain = '.wnil'
+        for x in reversed(w[1]):
+            chain = f'(.wcons ({lwit(x)}) {chain})'
+        return f'.rdp {chain}'
     raise ValueError(w)
 
 
@@ -2043,6 +2456,10 @@ def lcert(H, sig_only=False, data=False):
         out += f'  sel := {H.sel}\n  arms := [{", ".join(names)}]\n'
     if H.fas:
         out += '  fas := [' + wrap(f'({a}, {b})' for a, b in H.fas) + ']\n'
+    if getattr(H, 'fac', None):
+        out += '  fac := [' + wrap(f'([{", ".join(map(str, ks))}], {a}, {b})' for ks, a, b in H.fac) + ']\n'
+    if getattr(H, 'far', None):
+        out += '  far := [' + wrap(f'({d}, {a}, {b})' for d, a, b in H.far) + ']\n'
     if H.ders:
         out += '  ders := [' + wrap(map(lcell, H.ders)) + ']\n'
     if H.gargs:

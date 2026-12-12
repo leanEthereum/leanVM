@@ -51,7 +51,7 @@ theorem rho_used : ∀ l < 25, kRho l ∈ shiftUsed ∧ (kRho l + 1) % 64 ∈ sh
 /-- **A later claim's weight section**. -/
 theorem weightOk_zero (o : ℕ) : WeightOk 0 o := by
   intro C rd σ c y locPt next kret hcr hlocL hloc hf h
-  obtain ⟨-, -, -, -, -, -, lp, lanes, hlp, hlen, hlanes, lc, sl, loc, hlc, hlocL', hlocR, -, -, hw⟩ :=
+  obtain ⟨-, -, -, -, -, -, lp, lanes, hlp, hlanes, hlen, lc, sl, loc, hlc, hlocL', hlocR, -, -, hw⟩ :=
     hcr
   simp only [weightT, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte, holdsList_append, Stmt.HoldsList,
     Stmt.Holds, Atom.Holds] at h
@@ -60,15 +60,15 @@ theorem weightOk_zero (o : ℕ) : WeightOk 0 o := by
   rw [← loadHolds_unique l3 hlp] at hlanes
   rw [← loadHolds_unique l4 hlc] at hlocR
   obtain ⟨hld, hsh, h⟩ := shiftsT_holds h
-  obtain ⟨hv, hn⟩ := formAll_holds hlanes hlen h
+  obtain ⟨hv, hcp, hn⟩ := formAll_holds hlanes hlen h
   refine ⟨?_, hn⟩
-  have ha : ((List.range 6).map fun t ↦ σ (.n (o + 1242 + 11 * t))) = loc.take 6 := by
+  have ha : ((List.range 6).map fun t ↦ σ (.n (o + 1268 + 11 * t))) = loc.take 6 := by
     apply List.ext_getElem (by simp [hlocL'])
     intro t h1 h2
     simp only [List.length_map, List.length_range] at h1
     rw [List.getElem_map, List.getElem_range, List.getElem_take]
     exact loadHolds_unique (hld t h1).1 (hlocR t (by omega))
-  have hb : ((List.range 6).map fun t ↦ σ (.n (o + 1242 + 11 * t + 1))) = locPt.take 6 := by
+  have hb : ((List.range 6).map fun t ↦ σ (.n (o + 1268 + 11 * t + 1))) = locPt.take 6 := by
     apply List.ext_getElem (by simp [hlocL])
     intro t h1 h2
     simp only [List.length_map, List.length_range] at h1
@@ -76,7 +76,7 @@ theorem weightOk_zero (o : ℕ) : WeightOk 0 o := by
     exact loadHolds_unique (hld t h1).2 (hloc t (by omega))
   rw [ha, hb] at hsh
   simp only [weightVal, show (0 : ℕ) ≠ 1 by decide, ↓reduceIte]
-  rw [hv, hw, later_dot locPt (loc.take 6) lanes hlocL
+  rw [hcp, hv, hw, later_dot locPt (loc.take 6) lanes hlocL
     (by simp [hlocL'])]
   refine formVal_congr (fun l hl ↦ hf l hl) (fun l hl ↦ ⟨?_, ?_⟩)
   · exact hsh _ (rho_used l hl).1

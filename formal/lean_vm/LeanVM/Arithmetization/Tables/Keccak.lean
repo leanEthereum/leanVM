@@ -1,9 +1,9 @@
 /-
   LeanVM.Arithmetization.Tables.Keccak
 
-  The `KECCAK` table: one Clean component per row, sound and complete for the relation the row
-  refines, its bindings to an image together with `execute` of the instruction it names, under
-  the named assumption that the Keccak reduction proves the permutation on the row's lanes.
+  The `KECCAK` table: one Clean component per row, sound and complete for the row's bindings to an
+  image under the flags its bytecode entry names; the permutation and the input and output words
+  are the table's validity, which the verifier establishes outside the bus.
 -/
 
 module
@@ -16,476 +16,660 @@ public import Clean.Utils.Tactics.CircuitProofStart
 import Mathlib.Algebra.CharP.Two
 public import LeanVM.Arithmetization.Channels
 import LeanVM.GetElemDecide
+import Mathlib.Tactic.IntervalCases
+import Mathlib.Tactic.Abel
+
+
 
 @[expose] public section
 
 /-!
 # The `KECCAK` table
 
-At Clean pin `b41c196b`. The
-columns are `keccak_columns` (`crates/verifier/src/layout.rs`;
-`crates/lean_vm_core/src/tables.rs`, `keccakt`) and the flushes `flushes_keccak`
-(`layout.rs`; `tables.rs`),
-matching specification §7.6 (`doc/leanvm/body/07-instruction-tables.tex`). There is no table constraint: the permutation is
-proved by the Keccak reduction (`verify_keccak`) on the input lanes committed to `q_keccak` and
-the output lanes the table's claims hand it.
+The columns are `keccakColumns` (`Statement/Verifier/Layout.lean`), the flushes `flushesKeccak`;
+the table has no constraints.
 
-**The row** `KeccakRow` is the column list: `pc, fp`; the operands `o_m₀, …, o_m₃` (`om`),
-`o_tail, o_b8, o_cap, o_out`; the two layout flags `odd_in, odd_out`; the two output flags
-`out_two, out_all`; the read limb holding no lane (`free`); the 25 input lanes (`lin`) and the 25 output lanes (`lout`); one memory count per
-cell, the thirteen read then the thirteen written or cancelled (`cnt`); the bytecode count
-`r_bc`. A cell's
-limb holding lane `a` in the even layout and `b` in the odd one is `a + flag·a + flag·b`
-(`layout_limb`, `layout.rs`): `a` at `flag = 0`, `b` at `flag = 1`; a cell is exactly
-its two limbs.
+**The row** `KeccakRow` is the column list: `pc, fp`, the flag word `F` (`fword`), the placed
+write's fill `fill1`; the operands `o_m₀, …, o_m₃` (`om`), `o_tail`, `o_b8`, `o_cap`, `o_out`,
+`o_x₀`, `o_x₁` (`ox`); the read limb's fill `fill` and the placed write's fill `fill0`; the 25 input
+lanes (`lin`), the 35 output words (`out`), the 21 input words (`inw`: the flags, bits of `F`, then
+words of the lanes and of `fill1`); a memory count per cell (`cnt`: the thirteen state cells and
+the four value-slot cells read, then the thirteen cells written) and the bytecode count `rbc`.
 
-**The output cells.** Output cell `0` is a read (`memRead`); cell `1` is a read gated by
-`out_two` and cells `2..13` reads gated by `out_all` (`memReadIf`, the Rust's `memory_coords_if`):
-the push's counter is `count + flag·count·g + flag·count`, which is `g·count` at `flag = 1`, a
-read, and the pull's own `count` at `flag = 0`, where the push and the pull are one tuple and the
-pair cancels, touching no cell. The flags reach the row only through the bytecode read, as the
-public program's (`decode` of the pulled entry gives `keccakOutputFlags outCells`, each `0` or
-`1`), so the prover cannot choose them; a gated pull carries its guarantee at `flag = 1` only.
+**The flushes** are `flushesKeccak`'s: the state step, the bytecode read, the seventeen cells read
+and the thirteen gated writes (`memReadIf` on `outTwo + outAll`, then `outAll`).
 
-**The relation.** `KeccakBindings mem r inOdd outOdd outCells` binds the row to an image: the
-thirteen cells read hold the input lanes in the layout `inOdd` (`laneCells`, the free limb the
-column `free`), the first `outCells.cellCount` cells written hold the output lanes in the layout
-`outOdd` (the free limb zero); nothing binds a cell past them. `KeccakRefines mem r next` says the
-row's flags are the bits `inOdd`, `outOdd` and the output flags of `outCells`, the row is bound,
-and the machine executes `KECCAK` with the row's operands, these layouts and `outCells` to
-`next`; `KeccakRefines.bindings` reads the flags, the bindings and the successor `(g·pc, fp)` off
-it, and `keccak_refines_of` is its converse given `KeccakRelation r` (the output lanes are
-Keccak-f[1600] of the input lanes). A row writing one or two cells binds no more lanes, so the
-relation is never read off `KeccakRefines`: it is the reduction's.
-
-**The boundary.** `KeccakRelation r` is the table's `Assumptions` field: the component proves the
-memory binding, and the Keccak reduction discharges the permutation for the composed system.
-The layout and output flags are read from the bytecode guarantee (the pulled entry decodes, so
-they are `0` or `1`, and the output pair one of `(0, 0)`, `(1, 0)`, `(1, 1)`): the one use the
-table makes of it.
+**The relation.** `KeccakBound mem r` binds the row to an image under the flags its flag word is
+(`KeccakBindings`), given the row's input and output words (`KeccakRowValid`, the component's
+assumption). The permutation is a fact about the table, the statement's `KeccakTableValid`.
 -/
 
 namespace LeanVM.Arithmetization
 
-open LeanVM.Parameters LeanVM.Semantics
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol.Verifier
 
 /-! ## The row -/
 
-/-- The `KECCAK` columns, in the order of `keccak_columns` (`layout.rs`). -/
-structure KeccakRow (F : Type) where
+/-- The `KECCAK` columns, in the order of `keccakColumns`. -/
+structure KeccakRow (α : Type) where
   /-- The program counter. -/
-  pc : F
+  pc : α
   /-- The frame pointer. -/
-  fp : F
-  /-- The operands `o_m₀, …, o_m₃` of the four addressed cells. -/
-  om : Vector F 4
-  /-- The operand `o_tail`: four consecutive cells. -/
-  otail : F
+  fp : α
+  /-- The flag word `F`. -/
+  fword : α
+  /-- The placed write's fill `fill1`. -/
+  fill1 : α
+  /-- The operands `o_m₀, …, o_m₃` of the four addressed message cells. -/
+  om : Vector α 4
+  /-- The operand `o_tail`: the message cells `4` to `7`. -/
+  otail : α
   /-- The operand `o_b8`. -/
-  ob8 : F
+  ob8 : α
   /-- The operand `o_cap`: the four capacity cells. -/
-  ocap : F
-  /-- The operand `o_out`: the output cells, of which the first one, two or thirteen are
-  written. -/
-  oout : F
-  /-- The layout flag of the cells read. -/
-  oddIn : F
-  /-- The layout flag of the cells written. -/
-  oddOut : F
-  /-- Whether output cell `1` is written (`out_two`). -/
-  outTwo : F
-  /-- Whether output cells `2..13` are written (`out_all`). -/
-  outAll : F
-  /-- The read limb that holds no lane. -/
-  free : F
+  ocap : α
+  /-- The operand `o_out`: the cells written. -/
+  oout : α
+  /-- The operands `o_x₀`, `o_x₁`: the two value slots. -/
+  ox : Vector α 2
+  /-- The fill `fill` of a read limb holding no lane. -/
+  fill : α
+  /-- The placed write's fill `fill0`. -/
+  fill0 : α
   /-- The input state's lanes. -/
-  lin : Vector F 25
-  /-- The output state's lanes. -/
-  lout : Vector F 25
-  /-- The read counts: the thirteen cells read, then the thirteen output cells. -/
-  cnt : Vector F 26
+  lin : Vector α 25
+  /-- The output words (`outputWords`). -/
+  out : Vector α 35
+  /-- The input words (`inputWords`). -/
+  inw : Vector α 21
+  /-- The read counts: the seventeen cells read, then the thirteen writes. -/
+  cnt : Vector α 30
   /-- The read count of the bytecode entry at `pc`. -/
-  rbc : F
+  rbc : α
   deriving ProvableStruct
 
-/-- The input lanes of a row. -/
-def KeccakRow.inLanes (r : KeccakRow K) : Fin 25 → K := fun l ↦ r.lin[l]
+/-- The input state of a row. -/
+def KeccakRow.lanes (r : KeccakRow K) : KeccakState := Vector.ofFn fun l ↦ r.lin[l].lane
 
-/-- The output lanes of a row. -/
-def KeccakRow.outLanes (r : KeccakRow K) : Fin 25 → K := fun l ↦ r.lout[l]
+/-- Input word `v`, zero past them. -/
+def KeccakRow.inwCol (r : KeccakRow K) (v : ℕ) : K := if h : v < 21 then r.inw[v] else 0
 
-/-- The four addressed operands of a row. -/
-def KeccakRow.oms (r : KeccakRow K) : Fin 4 → K := fun i ↦ r.om[i]
+/-- Output word `w`, zero past them. -/
+def KeccakRow.outCol (r : KeccakRow K) (w : ℕ) : K := if h : w < 35 then r.out[w] else 0
 
-/-- The permutation on a row's lanes, as the Keccak reduction proves it: the output lanes are
-Keccak-f[1600] of the input lanes. The named assumption of the table. -/
-def KeccakRelation (r : KeccakRow K) : Prop :=
-  r.outLanes = stateLanes (keccakF1600 (laneState r.inLanes))
+/-- **A row's words are its lanes'**: its output words are those of Keccak-f[1600] of its input
+lanes, its input words those of its lanes, flag word and fill limb (the Keccak reduction). -/
+def KeccakRowValid (r : KeccakRow K) : Prop :=
+  (∀ w : Fin 35, r.out[w] = outputWordK (keccakF1600 r.lanes) w) ∧
+    ∀ v : Fin 21, r.inw[v] = inputWordK r.lanes r.fword r.fill1 v
+
+theorem laneK_lanes (r : KeccakRow K) {l : ℕ} (hl : l < 25) : laneK r.lanes l = r.lin[l] := by
+  simp [laneK, KeccakRow.lanes, lane_ofFn _ hl]
+
+/-! ## The flags -/
+
+/-- A bit as a word. -/
+def bitK (b : Bool) : K := if b then 1 else 0
+
+theorem bitK_mul (b : Bool) (x : K) : bitK b * x = if b then x else 0 := by
+  cases b <;> simp [bitK]
+
+theorem mul_bitK (x : K) (b : Bool) : x * bitK b = if b then x else 0 := by
+  cases b <;> simp [bitK]
+
+theorem bitK_bit (b : Bool) : bitK b = 0 ∨ bitK b = 1 := by
+  cases b <;> simp [bitK]
+
+theorem eq_true_of_bitK {b : Bool} (h : bitK b = 1) : b = true := by
+  cases b
+  · exact absurd h (by simp [bitK])
+  · rfl
+
+/-- A flag word's flags as words: input word `k < 13` of a row whose flag word is the combination
+`f`'s is `f`'s bit `k`. -/
+theorem inputWordK_flag (L : KeccakState) (f : KeccakFlags) (fill1 : K) {k : ℕ} (hk : k < 13) :
+    inputWordK L (keccakFlagWord f) fill1 k = bitK (keccakFlagBit f.toKeccakFlagBits k) := by
+  rw [inputWordK_eq L _ fill1 (by omega), ← wordBit_keccakFlagWord f hk]
+  have hw : inputWordWindows k = [⟨flagSlot, k, 1, 0⟩] := by
+    simp [inputWordWindows, keccakFlagCount, hk]
+  rw [hw]
+  generalize (keccakFlagWord f).lane = x
+  apply K.ext_lane
+  simp only [wordOf, List.foldl_cons, List.foldl_nil, ↓reduceIte]
+  have hk64 : (k.toUInt64).toNat = k := by
+    rw [Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega)]
+  have hb : (x >>> k.toUInt64 &&& 1).toNat = x.toNat / 2 ^ k % 2 := by
+    rw [UInt64.toNat_and, UInt64.toNat_shiftRight, hk64, Nat.mod_eq_of_lt (by omega),
+      Nat.shiftRight_eq_div_pow, UInt64.toNat_one, Nat.and_one_is_mod]
+  unfold bitK wordBit
+  apply UInt64.toNat_inj.mp
+  rcases Nat.mod_two_eq_zero_or_one (x.toNat / 2 ^ k) with h | h <;> simp_all
 
 /-! ## The relation -/
 
-/-- The row's bindings to an image, in the layouts `inOdd`, `outOdd`, writing the output cells
-`outCells`: the cells read hold the input lanes, the first `outCells.cellCount` cells written the
-output lanes. -/
-structure KeccakBindings {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (inOdd outOdd : Bool)
-    (outCells : KeccakOutputCells) : Prop where
-  /-- Cell `c` read holds the input lanes' cell `c` in the layout `inOdd`. -/
-  in_eq : ∀ c : Fin 13, mem.read (r.fp * keccakInputCellOffset r.oms r.otail r.ob8 r.ocap c) =
-    some (laneCells r.inLanes inOdd r.free c)
-  /-- Cell `c` written, `c < outCells.cellCount`, holds the output lanes' cell `c` in the layout
-  `outOdd`. -/
-  out_eq : ∀ c : Fin 13, c.val < outCells.cellCount → mem.read (r.fp * (g ^ c.val * r.oout)) =
-    some (laneCells r.outLanes outOdd 0 c)
+/-- The row's bindings to an image under the flags `f`. -/
+structure KeccakBindings {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (f : KeccakFlags) :
+    Prop where
+  /-- Each cell read holds the row's cell (`rowCells`). -/
+  cells : ∀ c : Fin 17,
+    mem.read (r.fp * keccakInputCellOffset r.om.get r.otail r.ob8 r.ocap r.ox.get c) =
+      some (rowCells f.toKeccakFlagBits r.lanes r.inwCol r.fill c)
+  /-- Each cell the flags write holds the row's written cell (`writeCell`). -/
+  writes : ∀ c : Fin 13, f.writes c = true →
+    mem.read (r.fp * (g ^ c.val * r.oout)) =
+      some (writeCell f.toKeccakFlagBits r.outCol r.inwCol r.fill0 r.fill1 c)
 
-/-- The row's flags are the layouts `inOdd`, `outOdd` and the output flags of `outCells`. -/
-def KeccakFlags (r : KeccakRow K) (inOdd outOdd : Bool) (outCells : KeccakOutputCells) : Prop :=
-  r.oddIn = layoutFlagWord inOdd ∧ r.oddOut = layoutFlagWord outOdd ∧
-    r.outTwo = (keccakOutputFlags outCells).1 ∧ r.outAll = (keccakOutputFlags outCells).2
+/-- The row's flag word is a combination's and the row is bound to the image under it. -/
+def KeccakBound {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) : Prop :=
+  ∃ f : KeccakFlags, r.fword = keccakFlagWord f ∧ KeccakBindings mem r f
 
-/-- The relation a `KECCAK` row refines: its flags are the layouts `inOdd`, `outOdd` and the output
-cells `outCells`, it is bound to the image, and from its registers the machine executes the
-instruction it names to `next`. -/
-def KeccakRefines {κ : ℕ} (mem : MemoryImage κ) (r : KeccakRow K) (next : Registers K) : Prop :=
-  ∃ inOdd outOdd outCells, KeccakFlags r inOdd outOdd outCells ∧
-    KeccakBindings mem r inOdd outOdd outCells ∧
-    execute mem ⟨r.pc, r.fp⟩ (.keccak r.oms r.otail r.ob8 r.ocap r.oout inOdd outOdd outCells) =
-      some next
-
-/-- `KeccakRefines` gives the flags, the bindings and the successor `(g·pc, fp)`. Not the
-permutation on the lanes: a row writing one or two cells binds only those, and the permutation is
-the Keccak reduction's (`KeccakRelation`, the table's assumption). -/
-theorem KeccakRefines.bindings {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
-    {next : Registers K} (h : KeccakRefines mem r next) :
-    (∃ inOdd outOdd outCells, KeccakFlags r inOdd outOdd outCells ∧
-      KeccakBindings mem r inOdd outOdd outCells) ∧ next = Registers.next ⟨r.pc, r.fp⟩ := by
-  obtain ⟨inOdd, outOdd, outCells, hf, hb, hexec⟩ := h
-  obtain ⟨-, -, -, -, -, hnext⟩ :=
-    (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _ _ _).mp hexec
-  exact ⟨⟨inOdd, outOdd, outCells, hf, hb⟩, hnext⟩
-
-/-- A row writing all thirteen output cells (`out_all = 1`) binds every output lane, so
-`KeccakRefines` gives the permutation on its lanes; a row writing one or two cells does not, and
-there the permutation is the Keccak reduction's alone. -/
-theorem KeccakRefines.relation_of_all {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
-    {next : Registers K} (h : KeccakRefines mem r next) (hall : r.outAll = 1) :
-    KeccakRelation r := by
-  obtain ⟨inOdd, outOdd, oc, ⟨-, -, -, ha⟩, hb, hexec⟩ := h
-  have hoc : oc = .all := by
-    cases oc
-    · exact absurd (ha.symm.trans hall) (by simp [keccakOutputFlags, layoutFlagWord])
-    · exact absurd (ha.symm.trans hall) (by simp [keccakOutputFlags, layoutFlagWord])
-    · rfl
-  subst hoc
-  obtain ⟨input, output, hin, hout, hcells, -⟩ :=
-    (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _ _ _).mp hexec
-  have hinput : input = laneCells r.inLanes inOdd r.free := by
-    funext c; exact Option.some.inj ((hin c).symm.trans (hb.in_eq c))
-  have houtput : output = laneCells r.outLanes outOdd 0 := by
-    funext c; exact Option.some.inj ((hout c c.isLt).symm.trans (hb.out_eq c c.isLt))
-  have h2 := hcells
-  rw [hinput, houtput] at h2
-  unfold KeccakCellsRelation at h2
-  rw [stateOfCells_laneCells] at h2
-  have h3 : laneCells r.outLanes outOdd 0 =
-      laneCells (stateLanes (keccakF1600 (laneState r.inLanes))) outOdd 0 := by
-    funext c; rw [h2 c c.isLt, cellsOfState_eq_laneCells]
-  exact laneCells_eq_iff.mp h3
-
-/-- **A bound row whose lanes permute refines `KECCAK`**, to the successor `(g·pc, fp)`. -/
-theorem keccak_refines_of {κ : ℕ} {mem : MemoryImage κ} {r : KeccakRow K}
-    (hb : ∃ inOdd outOdd outCells, KeccakFlags r inOdd outOdd outCells ∧
-      KeccakBindings mem r inOdd outOdd outCells) (hrel : KeccakRelation r) :
-    KeccakRefines mem r (Registers.next ⟨r.pc, r.fp⟩) := by
-  obtain ⟨inOdd, outOdd, outCells, hf, hb⟩ := hb
-  refine ⟨inOdd, outOdd, outCells, hf, hb, ?_⟩
-  refine (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _ _ _).mpr
-    ⟨laneCells r.inLanes inOdd r.free, laneCells r.outLanes outOdd 0, hb.in_eq, hb.out_eq,
-      fun c _ ↦ ?_, rfl⟩
-  rw [stateOfCells_laneCells, cellsOfState_eq_laneCells, ← hrel]
-
-/-! ## The adapter to the prover data -/
-
-/-- The table's `Spec`: the row refines `KeccakRefines` over the image the prover data names. -/
+/-- The table's `Spec`: the row is bound over the image the prover data names, and it pushes the
+successor `(g·pc, fp)`. -/
 def KeccakSpec (r : KeccakRow K) (next : Registers K) (data : ProverData K) : Prop :=
-  KeccakRefines (imageOf data).2 r next
+  KeccakBound (imageOf data).2 r ∧ next = Registers.next ⟨r.pc, r.fp⟩
 
 /-! ## Proof helpers -/
 
 /-- The tuple of a `KECCAK` bytecode read, flat. -/
-theorem keccak_tuple (c o0 o1 o2 o3 o4 o5 o6 o7 f1 f2 f3 f4 : K) :
-    #v[c] ++ #v[o0, o1, o2, o3, o4, o5, o6, o7, f1, f2, f3, f4] =
-      #v[c, o0, o1, o2, o3, o4, o5, o6, o7, f1, f2, f3, f4] :=
+theorem keccak_tuple (c o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 o10 o11 : K) :
+    #v[c] ++ #v[o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11] =
+      #v[c, o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, o10, o11] :=
   Vector.toArray_inj.mp (List.append_toArray _ _)
 
-/-- The bytecode tuple of a row, its operands spelled out, is `entry` of the instruction it names. -/
-private theorem keccak_entry' (a0 a1 a2 a3 otail ob8 ocap oout : K) (inOdd outOdd : Bool)
-    (outCells : KeccakOutputCells) :
-    #v[Opcode.keccak.busCode] ++ #v[a0, a1, a2, a3, otail, ob8, ocap, oout, layoutFlagWord inOdd,
-      layoutFlagWord outOdd, (keccakOutputFlags outCells).1, (keccakOutputFlags outCells).2] =
-        busEntry (.keccak ![a0, a1, a2, a3] otail ob8 ocap oout inOdd outOdd outCells) :=
-  Vector.toArray_inj.mp (List.append_toArray _ _)
-
-/-- A decoding `KECCAK` tuple has `0/1` layout flags and the output flags of an output-cell
-choice. -/
-theorem keccak_flags_of_decode {c o0 o1 o2 o3 o4 o5 o6 o7 f1 f2 f3 f4 : K}
-    {ins : LeanIsaInstruction} (hc : c = Opcode.keccak.busCode)
-    (h : decode #v[c, o0, o1, o2, o3, o4, o5, o6, o7, f1, f2, f3, f4] = some ins) :
-    ∃ b1 b2 oc, f1 = layoutFlagWord b1 ∧ f2 = layoutFlagWord b2 ∧
-      f3 = (keccakOutputFlags oc).1 ∧ f4 = (keccakOutputFlags oc).2 := by
-  subst hc
+/-- A decoding `KECCAK` tuple's flag word is a combination's. -/
+theorem keccak_flags_of_decode {o0 o1 o2 o3 o4 o5 o6 o7 o8 o9 w z : K} {ins : LeanIsaInstruction}
+    (h : decode #v[Opcode.keccak.busCode, o0, o1, o2, o3, o4, o5, o6, o7, o8, o9, w, z] =
+      some ins) : ∃ f, w = keccakFlagWord f := by
   simp only [decode, Vector.getElem_mk, List.getElem_toArray, List.getElem_cons_zero,
     List.getElem_cons_succ, opcode?_code] at h
-  rcases h1 : flag? f1 with _ | b1 <;> rcases h2 : flag? f2 with _ | b2 <;>
-    rcases h3 : outCells? f3 f4 with _ | oc <;>
-    simp only [h1, h2, h3, reduceCtorEq] at h
-  obtain ⟨h3, h4⟩ := Prod.mk.inj (outCells?_eq_some_iff.mp h3)
-  exact ⟨b1, b2, oc, flag?_eq_some_iff.mp h1, flag?_eq_some_iff.mp h2, h3, h4⟩
+  rcases hf : keccakFlags? w with _ | f <;> simp only [hf, reduceCtorEq] at h
+  exact ⟨f, keccakFlags?_eq_some_iff.mp hf⟩
 
-/-- A choice writing cell `c + 1` has `out_two = 1`. -/
-theorem gate_two {oc : KeccakOutputCells} {c : ℕ} (h : c + 1 < oc.cellCount) :
-    (keccakOutputFlags oc).1 = 1 := by
-  cases oc <;> simp_all [KeccakOutputCells.cellCount, keccakOutputFlags, layoutFlagWord]
+/-- The bytecode tuple of a row is `busEntry` of its instruction. -/
+theorem keccak_entry (om : Vector K 4) (otail ob8 ocap oout : K) (ox : Vector K 2)
+    (f : KeccakFlags) :
+    #v[Opcode.keccak.busCode] ++ #v[om[0], om[1], om[2], om[3], otail, ob8, ocap, oout, ox[0],
+      ox[1], keccakFlagWord f, 0] = busEntry (.keccak om.get otail ob8 ocap oout ox.get f) :=
+  Vector.toArray_inj.mp (List.append_toArray _ _)
 
-/-- A choice writing cell `c + 2` has `out_all = 1`. -/
-theorem gate_all {oc : KeccakOutputCells} {c : ℕ} (h : c + 2 < oc.cellCount) :
-    (keccakOutputFlags oc).2 = 1 := by
-  cases oc <;> simp_all [KeccakOutputCells.cellCount, keccakOutputFlags, layoutFlagWord]
+/-- The seventeen cells the circuit reads, of the lanes `L` and the input words `W`
+(`flushesKeccak`). -/
+def keccakCells (L : Vector K 25) (W : Vector K 21) (fill : K) (c : Fin 17) : E :=
+  match c.val with
+  | 0 => ⟨L[0] + W[0] * L[0] + W[0] * fill,
+    L[1] + W[0] * L[1] + W[0] * L[0]⟩
+  | 1 => ⟨L[2] + W[0] * L[2] + W[0] * L[1],
+    L[3] + W[0] * L[3] + W[0] * L[2]⟩
+  | 2 => ⟨L[4] + W[0] * L[4] + W[0] * L[3],
+    L[5] + W[0] * L[5] + W[0] * L[4] + W[4] * L[5]⟩
+  | 3 => ⟨L[6] + W[0] * L[6] + W[0] * L[5] + W[4] * L[6],
+    L[7] + W[0] * L[7] + W[0] * L[6] + W[4] * L[7]⟩
+  | 4 => ⟨L[8] + W[0] * L[8] + W[0] * L[7] + W[4] * L[8],
+    L[9] + W[0] * L[9] + W[0] * L[8] + W[4] * W[14]⟩
+  | 5 => ⟨L[10] + W[0] * L[10] + W[0] * L[9],
+    L[11] + W[0] * L[11] + W[0] * L[10]⟩
+  | 6 => ⟨L[12] + W[0] * L[12] + W[0] * L[11],
+    L[13] + W[0] * L[13] + W[0] * L[12]⟩
+  | 7 => ⟨L[14] + W[0] * L[14] + W[0] * L[13],
+    L[15] + W[0] * L[15] + W[0] * L[14]⟩
+  | 8 => ⟨L[16] + W[0] * L[16] + W[0] * L[15],
+    fill + W[0] * fill + W[0] * L[16]⟩
+  | 9 => ⟨L[17],
+    L[18]⟩
+  | 10 => ⟨L[19],
+    L[20]⟩
+  | 11 => ⟨L[21],
+    L[22]⟩
+  | 12 => ⟨L[23],
+    L[24]⟩
+  | 13 => ⟨W[4] * L[5],
+    W[4] * L[6]⟩
+  | 14 => ⟨W[4] * W[13],
+    0⟩
+  | 15 => ⟨W[4] * W[15],
+    W[4] * W[16]⟩
+  | 16 => ⟨W[4] * W[17],
+    0⟩
+  | _ => 0
 
-/-- `out_two = 1` writes cell `1`. -/
-theorem of_gate_two {oc : KeccakOutputCells} (h : (keccakOutputFlags oc).1 = 1) :
-    1 < oc.cellCount := by
-  cases oc <;> simp_all [KeccakOutputCells.cellCount, keccakOutputFlags, layoutFlagWord]
+/-- The thirteen cells the circuit writes from `[o_out]` (`flushesKeccak`). -/
+def keccakWrites (O : Vector K 35) (W : Vector K 21) (fill0 fill1 : K) : Fin 13 → E
+  | 0 => ⟨O[0] + W[1] * O[0] + W[5] * (O[0] + O[0]) + W[6] * (O[28] + W[18] + O[0]) + W[7] * (O[27] + W[19] + O[0]) + W[8] * (O[26] + W[20] + O[0]) + W[9] * (fill0 + O[0]) + W[10] * (fill0 + O[0]) + W[11] * (fill0 + O[0]) + W[12] * (fill0 + O[0]),
+    O[1] + W[1] * O[1] + W[1] * O[0] + W[5] * (O[1] + O[1]) + W[6] * (O[31] + O[1]) + W[7] * (O[30] + O[1]) + W[8] * (O[29] + O[1]) + W[9] * (O[0] + O[1]) + W[10] * (O[28] + W[18] + O[1]) + W[11] * (O[27] + W[19] + O[1]) + W[12] * (O[26] + W[20] + O[1])⟩
+  | 1 => ⟨O[2] + W[1] * O[2] + W[1] * O[1] + W[5] * (O[25] + fill1 + W[18] + O[2]) + W[6] * (O[34] + fill1 + W[19] + O[2]) + W[7] * (O[33] + fill1 + W[20] + O[2]) + W[8] * (O[32] + O[2]) + W[9] * (O[1] + O[2]) + W[10] * (O[31] + O[2]) + W[11] * (O[30] + O[2]) + W[12] * (O[29] + O[2]),
+    O[3] + W[1] * O[3] + W[1] * O[2] + W[5] * (fill0 + O[3]) + W[6] * (fill0 + O[3]) + W[7] * (fill0 + O[3]) + W[8] * (fill0 + O[3]) + W[9] * (O[25] + fill1 + W[18] + O[3]) + W[10] * (O[34] + fill1 + W[19] + O[3]) + W[11] * (O[33] + fill1 + W[20] + O[3]) + W[12] * (O[32] + O[3])⟩
+  | 2 => ⟨O[4] + W[1] * O[4] + W[1] * O[3],
+    O[5] + W[1] * O[5] + W[1] * O[4]⟩
+  | 3 => ⟨O[6] + W[1] * O[6] + W[1] * O[5],
+    O[7] + W[1] * O[7] + W[1] * O[6]⟩
+  | 4 => ⟨O[8] + W[1] * O[8] + W[1] * O[7],
+    O[9] + W[1] * O[9] + W[1] * O[8]⟩
+  | 5 => ⟨O[10] + W[1] * O[10] + W[1] * O[9],
+    O[11] + W[1] * O[11] + W[1] * O[10]⟩
+  | 6 => ⟨O[12] + W[1] * O[12] + W[1] * O[11],
+    O[13] + W[1] * O[13] + W[1] * O[12]⟩
+  | 7 => ⟨O[14] + W[1] * O[14] + W[1] * O[13],
+    O[15] + W[1] * O[15] + W[1] * O[14]⟩
+  | 8 => ⟨O[16] + W[1] * O[16] + W[1] * O[15],
+    W[1] * O[16]⟩
+  | 9 => ⟨O[17],
+    O[18]⟩
+  | 10 => ⟨O[19],
+    O[20]⟩
+  | 11 => ⟨O[21],
+    O[22]⟩
+  | 12 => ⟨O[23],
+    O[24]⟩
 
-/-- `out_all = 1` writes every cell. -/
-theorem of_gate_all {oc : KeccakOutputCells} (h : (keccakOutputFlags oc).2 = 1) (c : Fin 13) :
-    c.val < oc.cellCount := by
-  cases oc <;> simp_all [KeccakOutputCells.cellCount, keccakOutputFlags, layoutFlagWord]
+/-- A column vector read as a function, zero past it. -/
+def colOf {n : ℕ} (V : Vector K n) (i : ℕ) : K := if h : i < n then V[i] else 0
 
-/-- Fix a layout: its flag is `0` or `1`, and each limb `a + flag·a + flag·b` a read carries
-(`layout_limb`) is the lane `a` of the even layout or `b` of the odd one. -/
-local macro "layout_limbs" loc:(Lean.Parser.Tactic.location)? : tactic =>
-  `(tactic| simp only [layoutFlagWord, Bool.false_eq_true, ↓reduceIte, zero_mul, one_mul,
-    add_zero, zero_add, CharTwo.add_self_eq_zero] $[$loc]?)
+private theorem ofLane_lane' (a : K) : K.ofLane a.lane = a := rfl
+
+set_option hygiene false in
+/-- Rewrites a cell's flag columns by the flags and unfolds `rowCells`. -/
+local macro "cell_simp" : tactic => `(tactic| simp (disch := omega) [keccakCells, rowCells,
+  cellLanes, rowLimb, cellExtra, slotValue, laneK, lane_ofFn, colOf, h0, h4, bitK_mul, mul_bitK,
+  iwLo16In7, iwLo32In9, iwW58, iwW66, iwW74, keccakFlagCount, CharTwo.add_self_eq_zero,
+  ofLane_lane'] <;> (try split_ifs) <;>
+  first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> abel) | abel)
+
+set_option hygiene false in
+/-- Rewrites the writes' flag columns by the flags and unfolds `writeCell`. -/
+local macro "write_simp" : tactic => `(tactic| (simp (disch := omega) [keccakWrites, writeCell,
+  placeLimbs, outLimb, cellLanes, colOf, h, bitK_mul, iwFillLo, keccakFlagCount] <;>
+  simp only [add_assoc, add_comm, add_left_comm, CharTwo.add_self_eq_zero, CharTwo.add_cancel_left,
+    add_zero, zero_add, and_self, and_true, true_and] <;> try abel))
+
+/-- **The circuit's cells are the row's** (`rowCells`), under flags that are a combination's
+bits. -/
+theorem keccakCells_eq (f : KeccakFlags) (L : Vector K 25) (W : Vector K 21) (fill : K)
+    (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k)) (c : Fin 17) :
+    keccakCells L W fill c =
+      rowCells f.toKeccakFlagBits (Vector.ofFn fun l : Fin 25 ↦ L[l].lane) (colOf W) fill c := by
+  have h0 := hW 0 (by decide)
+  have h4 := hW 4 (by decide)
+  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
+  simp only [keccakFlagBit] at h0 h4
+  cases odd <;> cases val <;> fin_cases c <;> cell_simp
+
+private theorem keccakWrites_eq_01 (f : KeccakFlags) (O : Vector K 35) (W : Vector K 21)
+    (fill0 fill1 : K) (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k))
+    (c : Fin 13) (hc : c.val < 2) :
+    keccakWrites O W fill0 fill1 c =
+      writeCell f.toKeccakFlagBits (colOf O) (colOf W) fill0 fill1 c := by
+  have h := fun k (hk : k < 13) ↦ hW k hk
+  have hp := fun {j : Fin 8} ↦ KeccakFlagBits.place_facts (c := j) f.valid
+  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
+  simp only [keccakFlagBit] at h hp
+  obtain ⟨c, hc'⟩ := c
+  simp only at hc
+  obtain rfl | rfl : c = 0 ∨ c = 1 := by omega
+  all_goals
+    rcases place with _ | ⟨u, hu⟩
+    · cases outOdd <;> write_simp
+    · obtain ⟨-, rfl, -⟩ := hp rfl
+      interval_cases u <;> write_simp
+
+private theorem keccakWrites_eq_rest (f : KeccakFlags) (O : Vector K 35) (W : Vector K 21)
+    (fill0 fill1 : K) (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k))
+    (c : Fin 13) (hc : 2 ≤ c.val) :
+    keccakWrites O W fill0 fill1 c =
+      writeCell f.toKeccakFlagBits (colOf O) (colOf W) fill0 fill1 c := by
+  have h := fun k (hk : k < 13) ↦ hW k hk
+  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
+  simp only [keccakFlagBit] at h
+  fin_cases c
+  · exact absurd hc (by decide)
+  · exact absurd hc (by decide)
+  all_goals rcases place with _ | s <;> cases outOdd <;> write_simp
+
+/-- **The circuit's writes are the row's** (`writeCell`), under flags that are a combination's
+bits. -/
+theorem keccakWrites_eq (f : KeccakFlags) (O : Vector K 35) (W : Vector K 21) (fill0 fill1 : K)
+    (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k)) (c : Fin 13) :
+    keccakWrites O W fill0 fill1 c =
+      writeCell f.toKeccakFlagBits (colOf O) (colOf W) fill0 fill1 c := by
+  rcases Nat.lt_or_ge c.val 2 with hc | hc
+  · exact keccakWrites_eq_01 f O W fill0 fill1 hW c hc
+  · exact keccakWrites_eq_rest f O W fill0 fill1 hW c hc
+
+/-- The write gates, `outTwo + outAll` and `outAll`, are bits: whether the cell is written. -/
+theorem keccak_gates (f : KeccakFlags) (W : Vector K 21)
+    (hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k)) :
+    W[2] + W[3] = bitK (f.writes 1) ∧ ∀ c : Fin 13, 2 ≤ c.val → W[3] = bitK (f.writes c) := by
+  rw [hW 2 (by decide), hW 3 (by decide)]
+  obtain ⟨⟨odd, outOdd, outTwo, outAll, val, place⟩, hv⟩ := f
+  simp only [keccakFlagBit, KeccakFlagBits.writes]
+  refine ⟨?_, fun c hc ↦ ?_⟩
+  · simp only [KeccakFlagBits.valid, Bool.and_eq_true, Bool.not_eq_true'] at hv
+    cases outTwo <;> cases outAll <;> simp_all [bitK, CharTwo.add_self_eq_zero]
+  · have h0 : (c.val == 0) = false := by simp; omega
+    have h1 : (c.val == 1) = false := by simp; omega
+    simp [h0, h1]
+
+/-- **A row's bindings, from what its circuit checks**: under its words (`KeccakRowValid`), the
+decoded bytecode entry and the reads its gates make give the flags and the bindings, and its gates
+are bits. -/
+theorem keccak_bound_of {κ : ℕ} {mem : MemoryImage κ}
+    {pc fp F fill1 otail ob8 ocap oout fill fill0 rbc : K} {om : Vector K 4} {ox : Vector K 2}
+    {L : Vector K 25} {O : Vector K 35} {W : Vector K 21} {cnt : Vector K 30}
+    (hv : KeccakRowValid
+      ⟨pc, fp, F, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W, cnt, rbc⟩)
+    {ins : LeanIsaInstruction}
+    (hdec : decode (#v[Opcode.keccak.busCode] ++ #v[om[0], om[1], om[2], om[3], otail, ob8, ocap,
+      oout, ox[0], ox[1], F, 0]) = some ins)
+    (h0 : mem.read (fp * om[0]) = some ⟨L[0] + W[0] * L[0] + W[0] * fill,
+      L[1] + W[0] * L[1] + W[0] * L[0]⟩)
+    (h1 : mem.read (fp * om[1]) = some ⟨L[2] + W[0] * L[2] + W[0] * L[1],
+      L[3] + W[0] * L[3] + W[0] * L[2]⟩)
+    (h2 : mem.read (fp * om[2]) = some ⟨L[4] + W[0] * L[4] + W[0] * L[3],
+      L[5] + W[0] * L[5] + W[0] * L[4] + W[4] * L[5]⟩)
+    (h3 : mem.read (fp * om[3]) = some ⟨L[6] + W[0] * L[6] + W[0] * L[5] + W[4] * L[6],
+      L[7] + W[0] * L[7] + W[0] * L[6] + W[4] * L[7]⟩)
+    (h4 : mem.read (fp * ((g ^ 0) * otail)) = some ⟨L[8] + W[0] * L[8] + W[0] * L[7] + W[4] * L[8],
+      L[9] + W[0] * L[9] + W[0] * L[8] + W[4] * W[14]⟩)
+    (h5 : mem.read (fp * ((g ^ 1) * otail)) = some ⟨L[10] + W[0] * L[10] + W[0] * L[9],
+      L[11] + W[0] * L[11] + W[0] * L[10]⟩)
+    (h6 : mem.read (fp * ((g ^ 2) * otail)) = some ⟨L[12] + W[0] * L[12] + W[0] * L[11],
+      L[13] + W[0] * L[13] + W[0] * L[12]⟩)
+    (h7 : mem.read (fp * ((g ^ 3) * otail)) = some ⟨L[14] + W[0] * L[14] + W[0] * L[13],
+      L[15] + W[0] * L[15] + W[0] * L[14]⟩)
+    (h8 : mem.read (fp * ob8) = some ⟨L[16] + W[0] * L[16] + W[0] * L[15],
+      fill + W[0] * fill + W[0] * L[16]⟩)
+    (h9 : mem.read (fp * ((g ^ 0) * ocap)) = some ⟨L[17],
+      L[18]⟩)
+    (h10 : mem.read (fp * ((g ^ 1) * ocap)) = some ⟨L[19],
+      L[20]⟩)
+    (h11 : mem.read (fp * ((g ^ 2) * ocap)) = some ⟨L[21],
+      L[22]⟩)
+    (h12 : mem.read (fp * ((g ^ 3) * ocap)) = some ⟨L[23],
+      L[24]⟩)
+    (h13 : mem.read (fp * ((g ^ 0) * ox[0])) = some ⟨W[4] * L[5],
+      W[4] * L[6]⟩)
+    (h14 : mem.read (fp * ((g ^ 1) * ox[0])) = some ⟨W[4] * W[13],
+      0⟩)
+    (h15 : mem.read (fp * ((g ^ 0) * ox[1])) = some ⟨W[4] * W[15],
+      W[4] * W[16]⟩)
+    (h16 : mem.read (fp * ((g ^ 1) * ox[1])) = some ⟨W[4] * W[17],
+      0⟩)
+    (w0 : mem.read (fp * ((g ^ 0) * oout)) = some ⟨O[0] + W[1] * O[0] + W[5] * (O[0] + O[0]) + W[6] * (O[28] + W[18] + O[0]) + W[7] * (O[27] + W[19] + O[0]) + W[8] * (O[26] + W[20] + O[0]) + W[9] * (fill0 + O[0]) + W[10] * (fill0 + O[0]) + W[11] * (fill0 + O[0]) + W[12] * (fill0 + O[0]),
+      O[1] + W[1] * O[1] + W[1] * O[0] + W[5] * (O[1] + O[1]) + W[6] * (O[31] + O[1]) + W[7] * (O[30] + O[1]) + W[8] * (O[29] + O[1]) + W[9] * (O[0] + O[1]) + W[10] * (O[28] + W[18] + O[1]) + W[11] * (O[27] + W[19] + O[1]) + W[12] * (O[26] + W[20] + O[1])⟩)
+    (w1 : W[2] + W[3] = 1 → mem.read (fp * ((g ^ 1) * oout)) = some ⟨O[2] + W[1] * O[2] + W[1] * O[1] + W[5] * (O[25] + fill1 + W[18] + O[2]) + W[6] * (O[34] + fill1 + W[19] + O[2]) + W[7] * (O[33] + fill1 + W[20] + O[2]) + W[8] * (O[32] + O[2]) + W[9] * (O[1] + O[2]) + W[10] * (O[31] + O[2]) + W[11] * (O[30] + O[2]) + W[12] * (O[29] + O[2]),
+      O[3] + W[1] * O[3] + W[1] * O[2] + W[5] * (fill0 + O[3]) + W[6] * (fill0 + O[3]) + W[7] * (fill0 + O[3]) + W[8] * (fill0 + O[3]) + W[9] * (O[25] + fill1 + W[18] + O[3]) + W[10] * (O[34] + fill1 + W[19] + O[3]) + W[11] * (O[33] + fill1 + W[20] + O[3]) + W[12] * (O[32] + O[3])⟩)
+    (w2 : W[3] = 1 → mem.read (fp * ((g ^ 2) * oout)) = some ⟨O[4] + W[1] * O[4] + W[1] * O[3],
+      O[5] + W[1] * O[5] + W[1] * O[4]⟩)
+    (w3 : W[3] = 1 → mem.read (fp * ((g ^ 3) * oout)) = some ⟨O[6] + W[1] * O[6] + W[1] * O[5],
+      O[7] + W[1] * O[7] + W[1] * O[6]⟩)
+    (w4 : W[3] = 1 → mem.read (fp * ((g ^ 4) * oout)) = some ⟨O[8] + W[1] * O[8] + W[1] * O[7],
+      O[9] + W[1] * O[9] + W[1] * O[8]⟩)
+    (w5 : W[3] = 1 → mem.read (fp * ((g ^ 5) * oout)) = some ⟨O[10] + W[1] * O[10] + W[1] * O[9],
+      O[11] + W[1] * O[11] + W[1] * O[10]⟩)
+    (w6 : W[3] = 1 → mem.read (fp * ((g ^ 6) * oout)) = some ⟨O[12] + W[1] * O[12] + W[1] * O[11],
+      O[13] + W[1] * O[13] + W[1] * O[12]⟩)
+    (w7 : W[3] = 1 → mem.read (fp * ((g ^ 7) * oout)) = some ⟨O[14] + W[1] * O[14] + W[1] * O[13],
+      O[15] + W[1] * O[15] + W[1] * O[14]⟩)
+    (w8 : W[3] = 1 → mem.read (fp * ((g ^ 8) * oout)) = some ⟨O[16] + W[1] * O[16] + W[1] * O[15],
+      W[1] * O[16]⟩)
+    (w9 : W[3] = 1 → mem.read (fp * ((g ^ 9) * oout)) = some ⟨O[17],
+      O[18]⟩)
+    (w10 : W[3] = 1 → mem.read (fp * ((g ^ 10) * oout)) = some ⟨O[19],
+      O[20]⟩)
+    (w11 : W[3] = 1 → mem.read (fp * ((g ^ 11) * oout)) = some ⟨O[21],
+      O[22]⟩)
+    (w12 : W[3] = 1 → mem.read (fp * ((g ^ 12) * oout)) = some ⟨O[23],
+      O[24]⟩) :
+    KeccakBound mem ⟨pc, fp, F, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W, cnt,
+        rbc⟩ ∧
+      (W[2] + W[3] = 0 ∨ W[2] + W[3] = 1) ∧ (W[3] = 0 ∨ W[3] = 1) := by
+  obtain ⟨-, hinw⟩ := hv
+  rw [keccak_tuple] at hdec
+  obtain ⟨f, rfl⟩ := keccak_flags_of_decode hdec
+  have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
+    (hinw ⟨k, by omega⟩).trans (inputWordK_flag _ f _ hk)
+  have hc := keccakCells_eq f L W fill hW
+  have hwr := keccakWrites_eq f O W fill0 fill1 hW
+  obtain ⟨gw1, gw⟩ := keccak_gates f W hW
+  refine ⟨⟨f, rfl, fun c ↦ ?_, fun c hcw ↦ ?_⟩, ?_⟩
+  · refine Eq.trans ?_ (congrArg some (hc c))
+    fin_cases c
+    exacts [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16]
+  · refine Eq.trans ?_ (congrArg some (hwr c))
+    fin_cases c
+    · exact w0
+    · exact w1 (gw1.trans ((congrArg bitK hcw).trans rfl))
+    · exact w2 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w3 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w4 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w5 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w6 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w7 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w8 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w9 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w10 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w11 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+    · exact w12 ((gw _ (by decide)).trans ((congrArg bitK hcw).trans rfl))
+  · rw [gw1, gw 2 (by decide)]
+    exact ⟨bitK_bit _, bitK_bit _⟩
+
+/-- **What a bound row's circuit checks**: the decoded bytecode entry and the reads its gates
+make, from its words and its bindings. -/
+theorem keccak_holds_of {κ : ℕ} {mem : MemoryImage κ}
+    {pc fp F fill1 otail ob8 ocap oout fill fill0 rbc : K} {om : Vector K 4} {ox : Vector K 2}
+    {L : Vector K 25} {O : Vector K 35} {W : Vector K 21} {cnt : Vector K 30}
+    (hv : KeccakRowValid
+      ⟨pc, fp, F, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W, cnt, rbc⟩)
+    (h : KeccakBound mem
+      ⟨pc, fp, F, fill1, om, otail, ob8, ocap, oout, ox, fill, fill0, L, O, W, cnt, rbc⟩) :
+    (∃ ins, decode (#v[Opcode.keccak.busCode] ++ #v[om[0], om[1], om[2], om[3], otail, ob8, ocap,
+        oout, ox[0], ox[1], F, 0]) = some ins) ∧
+      (mem.read (fp * om[0]) = some ⟨L[0] + W[0] * L[0] + W[0] * fill,
+      L[1] + W[0] * L[1] + W[0] * L[0]⟩) ∧
+      (mem.read (fp * om[1]) = some ⟨L[2] + W[0] * L[2] + W[0] * L[1],
+      L[3] + W[0] * L[3] + W[0] * L[2]⟩) ∧
+      (mem.read (fp * om[2]) = some ⟨L[4] + W[0] * L[4] + W[0] * L[3],
+      L[5] + W[0] * L[5] + W[0] * L[4] + W[4] * L[5]⟩) ∧
+      (mem.read (fp * om[3]) = some ⟨L[6] + W[0] * L[6] + W[0] * L[5] + W[4] * L[6],
+      L[7] + W[0] * L[7] + W[0] * L[6] + W[4] * L[7]⟩) ∧
+      (mem.read (fp * ((g ^ 0) * otail)) = some ⟨L[8] + W[0] * L[8] + W[0] * L[7] + W[4] * L[8],
+      L[9] + W[0] * L[9] + W[0] * L[8] + W[4] * W[14]⟩) ∧
+      (mem.read (fp * ((g ^ 1) * otail)) = some ⟨L[10] + W[0] * L[10] + W[0] * L[9],
+      L[11] + W[0] * L[11] + W[0] * L[10]⟩) ∧
+      (mem.read (fp * ((g ^ 2) * otail)) = some ⟨L[12] + W[0] * L[12] + W[0] * L[11],
+      L[13] + W[0] * L[13] + W[0] * L[12]⟩) ∧
+      (mem.read (fp * ((g ^ 3) * otail)) = some ⟨L[14] + W[0] * L[14] + W[0] * L[13],
+      L[15] + W[0] * L[15] + W[0] * L[14]⟩) ∧
+      (mem.read (fp * ob8) = some ⟨L[16] + W[0] * L[16] + W[0] * L[15],
+      fill + W[0] * fill + W[0] * L[16]⟩) ∧
+      (mem.read (fp * ((g ^ 0) * ocap)) = some ⟨L[17],
+      L[18]⟩) ∧
+      (mem.read (fp * ((g ^ 1) * ocap)) = some ⟨L[19],
+      L[20]⟩) ∧
+      (mem.read (fp * ((g ^ 2) * ocap)) = some ⟨L[21],
+      L[22]⟩) ∧
+      (mem.read (fp * ((g ^ 3) * ocap)) = some ⟨L[23],
+      L[24]⟩) ∧
+      (mem.read (fp * ((g ^ 0) * ox[0])) = some ⟨W[4] * L[5],
+      W[4] * L[6]⟩) ∧
+      (mem.read (fp * ((g ^ 1) * ox[0])) = some ⟨W[4] * W[13],
+      0⟩) ∧
+      (mem.read (fp * ((g ^ 0) * ox[1])) = some ⟨W[4] * W[15],
+      W[4] * W[16]⟩) ∧
+      (mem.read (fp * ((g ^ 1) * ox[1])) = some ⟨W[4] * W[17],
+      0⟩) ∧
+      (mem.read (fp * ((g ^ 0) * oout)) = some ⟨O[0] + W[1] * O[0] + W[5] * (O[0] + O[0]) + W[6] * (O[28] + W[18] + O[0]) + W[7] * (O[27] + W[19] + O[0]) + W[8] * (O[26] + W[20] + O[0]) + W[9] * (fill0 + O[0]) + W[10] * (fill0 + O[0]) + W[11] * (fill0 + O[0]) + W[12] * (fill0 + O[0]),
+      O[1] + W[1] * O[1] + W[1] * O[0] + W[5] * (O[1] + O[1]) + W[6] * (O[31] + O[1]) + W[7] * (O[30] + O[1]) + W[8] * (O[29] + O[1]) + W[9] * (O[0] + O[1]) + W[10] * (O[28] + W[18] + O[1]) + W[11] * (O[27] + W[19] + O[1]) + W[12] * (O[26] + W[20] + O[1])⟩) ∧
+      (W[2] + W[3] = 1 → mem.read (fp * ((g ^ 1) * oout)) = some ⟨O[2] + W[1] * O[2] + W[1] * O[1] + W[5] * (O[25] + fill1 + W[18] + O[2]) + W[6] * (O[34] + fill1 + W[19] + O[2]) + W[7] * (O[33] + fill1 + W[20] + O[2]) + W[8] * (O[32] + O[2]) + W[9] * (O[1] + O[2]) + W[10] * (O[31] + O[2]) + W[11] * (O[30] + O[2]) + W[12] * (O[29] + O[2]),
+      O[3] + W[1] * O[3] + W[1] * O[2] + W[5] * (fill0 + O[3]) + W[6] * (fill0 + O[3]) + W[7] * (fill0 + O[3]) + W[8] * (fill0 + O[3]) + W[9] * (O[25] + fill1 + W[18] + O[3]) + W[10] * (O[34] + fill1 + W[19] + O[3]) + W[11] * (O[33] + fill1 + W[20] + O[3]) + W[12] * (O[32] + O[3])⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 2) * oout)) = some ⟨O[4] + W[1] * O[4] + W[1] * O[3],
+      O[5] + W[1] * O[5] + W[1] * O[4]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 3) * oout)) = some ⟨O[6] + W[1] * O[6] + W[1] * O[5],
+      O[7] + W[1] * O[7] + W[1] * O[6]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 4) * oout)) = some ⟨O[8] + W[1] * O[8] + W[1] * O[7],
+      O[9] + W[1] * O[9] + W[1] * O[8]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 5) * oout)) = some ⟨O[10] + W[1] * O[10] + W[1] * O[9],
+      O[11] + W[1] * O[11] + W[1] * O[10]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 6) * oout)) = some ⟨O[12] + W[1] * O[12] + W[1] * O[11],
+      O[13] + W[1] * O[13] + W[1] * O[12]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 7) * oout)) = some ⟨O[14] + W[1] * O[14] + W[1] * O[13],
+      O[15] + W[1] * O[15] + W[1] * O[14]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 8) * oout)) = some ⟨O[16] + W[1] * O[16] + W[1] * O[15],
+      W[1] * O[16]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 9) * oout)) = some ⟨O[17],
+      O[18]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 10) * oout)) = some ⟨O[19],
+      O[20]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 11) * oout)) = some ⟨O[21],
+      O[22]⟩) ∧
+      (W[3] = 1 → mem.read (fp * ((g ^ 12) * oout)) = some ⟨O[23],
+      O[24]⟩) := by
+  obtain ⟨-, hinw⟩ := hv
+  obtain ⟨f, rfl, hb⟩ := h
+  have hW : ∀ k (hk : k < 13), W[k] = bitK (keccakFlagBit f.toKeccakFlagBits k) := fun k hk ↦
+    (hinw ⟨k, by omega⟩).trans (inputWordK_flag _ f _ hk)
+  have hc := keccakCells_eq f L W fill hW
+  have hwr := keccakWrites_eq f O W fill0 fill1 hW
+  obtain ⟨gw1, gw⟩ := keccak_gates f W hW
+  have hr := fun c ↦ (hb.cells c).trans (congrArg some (hc c).symm)
+  have hw := fun c hcw ↦ (hb.writes c hcw).trans (congrArg some (hwr c).symm)
+  have hg := fun (c : Fin 13) (hc : 2 ≤ c.val) (hg : W[3] = 1) ↦
+    hw c (eq_true_of_bitK ((gw c hc).symm.trans hg))
+  refine ⟨⟨_, by rw [keccak_entry]; exact decode_entry _⟩, hr 0, hr 1, hr 2, hr 3, hr 4, hr 5,
+    hr 6, hr 7, hr 8, hr 9, hr 10, hr 11, hr 12, hr 13, hr 14, hr 15, hr 16,
+    hw 0 (by simp [KeccakFlagBits.writes]), fun h1 ↦ hw 1 (eq_true_of_bitK (gw1.symm.trans h1)),
+    hg 2 (by decide), hg 3 (by decide), hg 4 (by decide), hg 5 (by decide), hg 6 (by decide),
+    hg 7 (by decide), hg 8 (by decide), hg 9 (by decide), hg 10 (by decide), hg 11 (by decide),
+    hg 12 (by decide)⟩
 
 /-! ## The table -/
 
-/-- **The `KECCAK` table without its assumption** (`flushes_keccak`, `layout.rs`): state step,
-bytecode read of `(KECCAK, o_m₀, …, o_m₃, o_tail, o_b8, o_cap, o_out, odd_in, odd_out, out_two,
-out_all)`, the thirteen cells read, output cell `0` written, cell `1` written as `out_two` says and
-cells `2..13` as `out_all` says (`memReadIf`), each as `(lo, hi)` in its layout. Returns the pushed
-successor `(g·pc, fp)`; sound for the flags, the bindings and the fall-through alone, whatever the
-output lanes hold (the reduction-blind reading of a row). -/
-def keccakTableFree : GeneralFormalCircuit K KeccakRow Registers where
-  -- The table's name in leanVM (`TABLES`, `cpu/mod.rs`), unique in the ensemble (Clean keys
-  -- the prover data by it).
+set_option maxHeartbeats 400000 in
+/-- **The `KECCAK` table** (`flushesKeccak`): the state step, the bytecode read, the seventeen
+cells read and the thirteen gated writes. Returns the pushed successor `(g·pc, fp)`. -/
+def keccakTable : GeneralFormalCircuit K KeccakRow Registers where
   name := "KECCAK"
   main r := do
     let next : Var Registers K := ⟨Expression.const g * r.pc, r.fp⟩
     StatePull.pull ⟨r.pc, r.fp⟩
     StatePush.push next
     bytecodeRead r.pc r.rbc (Expression.const Opcode.keccak.busCode)
-      #v[r.om[0], r.om[1], r.om[2], r.om[3], r.otail, r.ob8, r.ocap, r.oout, r.oddIn, r.oddOut,
-        r.outTwo, r.outAll]
-    memRead (r.fp * r.om[0]) r.cnt[0] #v[r.lin[0] + r.oddIn * r.lin[0] + r.oddIn * r.free, r.lin[1] + r.oddIn * r.lin[1] + r.oddIn * r.lin[0]]
-    memRead (r.fp * r.om[1]) r.cnt[1] #v[r.lin[2] + r.oddIn * r.lin[2] + r.oddIn * r.lin[1], r.lin[3] + r.oddIn * r.lin[3] + r.oddIn * r.lin[2]]
-    memRead (r.fp * r.om[2]) r.cnt[2] #v[r.lin[4] + r.oddIn * r.lin[4] + r.oddIn * r.lin[3], r.lin[5] + r.oddIn * r.lin[5] + r.oddIn * r.lin[4]]
-    memRead (r.fp * r.om[3]) r.cnt[3] #v[r.lin[6] + r.oddIn * r.lin[6] + r.oddIn * r.lin[5], r.lin[7] + r.oddIn * r.lin[7] + r.oddIn * r.lin[6]]
-    memRead (r.fp * (Expression.const (g ^ 0) * r.otail)) r.cnt[4] #v[r.lin[8] + r.oddIn * r.lin[8] + r.oddIn * r.lin[7], r.lin[9] + r.oddIn * r.lin[9] + r.oddIn * r.lin[8]]
-    memRead (r.fp * (Expression.const (g ^ 1) * r.otail)) r.cnt[5] #v[r.lin[10] + r.oddIn * r.lin[10] + r.oddIn * r.lin[9], r.lin[11] + r.oddIn * r.lin[11] + r.oddIn * r.lin[10]]
-    memRead (r.fp * (Expression.const (g ^ 2) * r.otail)) r.cnt[6] #v[r.lin[12] + r.oddIn * r.lin[12] + r.oddIn * r.lin[11], r.lin[13] + r.oddIn * r.lin[13] + r.oddIn * r.lin[12]]
-    memRead (r.fp * (Expression.const (g ^ 3) * r.otail)) r.cnt[7] #v[r.lin[14] + r.oddIn * r.lin[14] + r.oddIn * r.lin[13], r.lin[15] + r.oddIn * r.lin[15] + r.oddIn * r.lin[14]]
-    memRead (r.fp * r.ob8) r.cnt[8] #v[r.lin[16] + r.oddIn * r.lin[16] + r.oddIn * r.lin[15], r.free + r.oddIn * r.free + r.oddIn * r.lin[16]]
-    memRead (r.fp * (Expression.const (g ^ 0) * r.ocap)) r.cnt[9] #v[r.lin[17], r.lin[18]]
-    memRead (r.fp * (Expression.const (g ^ 1) * r.ocap)) r.cnt[10] #v[r.lin[19], r.lin[20]]
-    memRead (r.fp * (Expression.const (g ^ 2) * r.ocap)) r.cnt[11] #v[r.lin[21], r.lin[22]]
-    memRead (r.fp * (Expression.const (g ^ 3) * r.ocap)) r.cnt[12] #v[r.lin[23], r.lin[24]]
-    memRead (r.fp * (Expression.const (g ^ 0) * r.oout)) r.cnt[13] #v[r.lout[0] + r.oddOut * r.lout[0], r.lout[1] + r.oddOut * r.lout[1] + r.oddOut * r.lout[0]]
-    memReadIf r.outTwo (r.fp * (Expression.const (g ^ 1) * r.oout)) r.cnt[14] #v[r.lout[2] + r.oddOut * r.lout[2] + r.oddOut * r.lout[1], r.lout[3] + r.oddOut * r.lout[3] + r.oddOut * r.lout[2]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 2) * r.oout)) r.cnt[15] #v[r.lout[4] + r.oddOut * r.lout[4] + r.oddOut * r.lout[3], r.lout[5] + r.oddOut * r.lout[5] + r.oddOut * r.lout[4]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 3) * r.oout)) r.cnt[16] #v[r.lout[6] + r.oddOut * r.lout[6] + r.oddOut * r.lout[5], r.lout[7] + r.oddOut * r.lout[7] + r.oddOut * r.lout[6]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 4) * r.oout)) r.cnt[17] #v[r.lout[8] + r.oddOut * r.lout[8] + r.oddOut * r.lout[7], r.lout[9] + r.oddOut * r.lout[9] + r.oddOut * r.lout[8]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 5) * r.oout)) r.cnt[18] #v[r.lout[10] + r.oddOut * r.lout[10] + r.oddOut * r.lout[9], r.lout[11] + r.oddOut * r.lout[11] + r.oddOut * r.lout[10]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 6) * r.oout)) r.cnt[19] #v[r.lout[12] + r.oddOut * r.lout[12] + r.oddOut * r.lout[11], r.lout[13] + r.oddOut * r.lout[13] + r.oddOut * r.lout[12]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 7) * r.oout)) r.cnt[20] #v[r.lout[14] + r.oddOut * r.lout[14] + r.oddOut * r.lout[13], r.lout[15] + r.oddOut * r.lout[15] + r.oddOut * r.lout[14]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 8) * r.oout)) r.cnt[21] #v[r.lout[16] + r.oddOut * r.lout[16] + r.oddOut * r.lout[15], r.oddOut * r.lout[16]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 9) * r.oout)) r.cnt[22] #v[r.lout[17], r.lout[18]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 10) * r.oout)) r.cnt[23] #v[r.lout[19], r.lout[20]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 11) * r.oout)) r.cnt[24] #v[r.lout[21], r.lout[22]]
-    memReadIf r.outAll (r.fp * (Expression.const (g ^ 12) * r.oout)) r.cnt[25] #v[r.lout[23], r.lout[24]]
+      #v[r.om[0], r.om[1], r.om[2], r.om[3], r.otail, r.ob8, r.ocap, r.oout, r.ox[0], r.ox[1],
+        r.fword, 0]
+    memRead (r.fp * r.om[0]) r.cnt[0]
+      #v[r.lin[0] + r.inw[0] * r.lin[0] + r.inw[0] * r.fill,
+        r.lin[1] + r.inw[0] * r.lin[1] + r.inw[0] * r.lin[0]]
+    memRead (r.fp * r.om[1]) r.cnt[1]
+      #v[r.lin[2] + r.inw[0] * r.lin[2] + r.inw[0] * r.lin[1],
+        r.lin[3] + r.inw[0] * r.lin[3] + r.inw[0] * r.lin[2]]
+    memRead (r.fp * r.om[2]) r.cnt[2]
+      #v[r.lin[4] + r.inw[0] * r.lin[4] + r.inw[0] * r.lin[3],
+        r.lin[5] + r.inw[0] * r.lin[5] + r.inw[0] * r.lin[4] + r.inw[4] * r.lin[5]]
+    memRead (r.fp * r.om[3]) r.cnt[3]
+      #v[r.lin[6] + r.inw[0] * r.lin[6] + r.inw[0] * r.lin[5] + r.inw[4] * r.lin[6],
+        r.lin[7] + r.inw[0] * r.lin[7] + r.inw[0] * r.lin[6] + r.inw[4] * r.lin[7]]
+    memRead (r.fp * (Expression.const (g ^ 0) * r.otail)) r.cnt[4]
+      #v[r.lin[8] + r.inw[0] * r.lin[8] + r.inw[0] * r.lin[7] + r.inw[4] * r.lin[8],
+        r.lin[9] + r.inw[0] * r.lin[9] + r.inw[0] * r.lin[8] + r.inw[4] * r.inw[14]]
+    memRead (r.fp * (Expression.const (g ^ 1) * r.otail)) r.cnt[5]
+      #v[r.lin[10] + r.inw[0] * r.lin[10] + r.inw[0] * r.lin[9],
+        r.lin[11] + r.inw[0] * r.lin[11] + r.inw[0] * r.lin[10]]
+    memRead (r.fp * (Expression.const (g ^ 2) * r.otail)) r.cnt[6]
+      #v[r.lin[12] + r.inw[0] * r.lin[12] + r.inw[0] * r.lin[11],
+        r.lin[13] + r.inw[0] * r.lin[13] + r.inw[0] * r.lin[12]]
+    memRead (r.fp * (Expression.const (g ^ 3) * r.otail)) r.cnt[7]
+      #v[r.lin[14] + r.inw[0] * r.lin[14] + r.inw[0] * r.lin[13],
+        r.lin[15] + r.inw[0] * r.lin[15] + r.inw[0] * r.lin[14]]
+    memRead (r.fp * r.ob8) r.cnt[8]
+      #v[r.lin[16] + r.inw[0] * r.lin[16] + r.inw[0] * r.lin[15],
+        r.fill + r.inw[0] * r.fill + r.inw[0] * r.lin[16]]
+    memRead (r.fp * (Expression.const (g ^ 0) * r.ocap)) r.cnt[9]
+      #v[r.lin[17],
+        r.lin[18]]
+    memRead (r.fp * (Expression.const (g ^ 1) * r.ocap)) r.cnt[10]
+      #v[r.lin[19],
+        r.lin[20]]
+    memRead (r.fp * (Expression.const (g ^ 2) * r.ocap)) r.cnt[11]
+      #v[r.lin[21],
+        r.lin[22]]
+    memRead (r.fp * (Expression.const (g ^ 3) * r.ocap)) r.cnt[12]
+      #v[r.lin[23],
+        r.lin[24]]
+    memRead (r.fp * (Expression.const (g ^ 0) * r.ox[0])) r.cnt[13]
+      #v[r.inw[4] * r.lin[5],
+        r.inw[4] * r.lin[6]]
+    memRead (r.fp * (Expression.const (g ^ 1) * r.ox[0])) r.cnt[14]
+      #v[r.inw[4] * r.inw[13],
+        0]
+    memRead (r.fp * (Expression.const (g ^ 0) * r.ox[1])) r.cnt[15]
+      #v[r.inw[4] * r.inw[15],
+        r.inw[4] * r.inw[16]]
+    memRead (r.fp * (Expression.const (g ^ 1) * r.ox[1])) r.cnt[16]
+      #v[r.inw[4] * r.inw[17],
+        0]
+    memRead (r.fp * (Expression.const (g ^ 0) * r.oout)) r.cnt[17]
+      #v[r.out[0] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[0] + r.out[0]) + r.inw[6] * (r.out[28] + r.inw[18] + r.out[0]) + r.inw[7] * (r.out[27] + r.inw[19] + r.out[0]) + r.inw[8] * (r.out[26] + r.inw[20] + r.out[0]) + r.inw[9] * (r.fill0 + r.out[0]) + r.inw[10] * (r.fill0 + r.out[0]) + r.inw[11] * (r.fill0 + r.out[0]) + r.inw[12] * (r.fill0 + r.out[0]),
+        r.out[1] + r.inw[1] * r.out[1] + r.inw[1] * r.out[0] + r.inw[5] * (r.out[1] + r.out[1]) + r.inw[6] * (r.out[31] + r.out[1]) + r.inw[7] * (r.out[30] + r.out[1]) + r.inw[8] * (r.out[29] + r.out[1]) + r.inw[9] * (r.out[0] + r.out[1]) + r.inw[10] * (r.out[28] + r.inw[18] + r.out[1]) + r.inw[11] * (r.out[27] + r.inw[19] + r.out[1]) + r.inw[12] * (r.out[26] + r.inw[20] + r.out[1])]
+    memReadIf (r.inw[2] + r.inw[3]) (r.fp * (Expression.const (g ^ 1) * r.oout)) r.cnt[18]
+      #v[r.out[2] + r.inw[1] * r.out[2] + r.inw[1] * r.out[1] + r.inw[5] * (r.out[25] + r.fill1 + r.inw[18] + r.out[2]) + r.inw[6] * (r.out[34] + r.fill1 + r.inw[19] + r.out[2]) + r.inw[7] * (r.out[33] + r.fill1 + r.inw[20] + r.out[2]) + r.inw[8] * (r.out[32] + r.out[2]) + r.inw[9] * (r.out[1] + r.out[2]) + r.inw[10] * (r.out[31] + r.out[2]) + r.inw[11] * (r.out[30] + r.out[2]) + r.inw[12] * (r.out[29] + r.out[2]),
+        r.out[3] + r.inw[1] * r.out[3] + r.inw[1] * r.out[2] + r.inw[5] * (r.fill0 + r.out[3]) + r.inw[6] * (r.fill0 + r.out[3]) + r.inw[7] * (r.fill0 + r.out[3]) + r.inw[8] * (r.fill0 + r.out[3]) + r.inw[9] * (r.out[25] + r.fill1 + r.inw[18] + r.out[3]) + r.inw[10] * (r.out[34] + r.fill1 + r.inw[19] + r.out[3]) + r.inw[11] * (r.out[33] + r.fill1 + r.inw[20] + r.out[3]) + r.inw[12] * (r.out[32] + r.out[3])]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 2) * r.oout)) r.cnt[19]
+      #v[r.out[4] + r.inw[1] * r.out[4] + r.inw[1] * r.out[3],
+        r.out[5] + r.inw[1] * r.out[5] + r.inw[1] * r.out[4]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 3) * r.oout)) r.cnt[20]
+      #v[r.out[6] + r.inw[1] * r.out[6] + r.inw[1] * r.out[5],
+        r.out[7] + r.inw[1] * r.out[7] + r.inw[1] * r.out[6]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 4) * r.oout)) r.cnt[21]
+      #v[r.out[8] + r.inw[1] * r.out[8] + r.inw[1] * r.out[7],
+        r.out[9] + r.inw[1] * r.out[9] + r.inw[1] * r.out[8]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 5) * r.oout)) r.cnt[22]
+      #v[r.out[10] + r.inw[1] * r.out[10] + r.inw[1] * r.out[9],
+        r.out[11] + r.inw[1] * r.out[11] + r.inw[1] * r.out[10]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 6) * r.oout)) r.cnt[23]
+      #v[r.out[12] + r.inw[1] * r.out[12] + r.inw[1] * r.out[11],
+        r.out[13] + r.inw[1] * r.out[13] + r.inw[1] * r.out[12]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 7) * r.oout)) r.cnt[24]
+      #v[r.out[14] + r.inw[1] * r.out[14] + r.inw[1] * r.out[13],
+        r.out[15] + r.inw[1] * r.out[15] + r.inw[1] * r.out[14]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 8) * r.oout)) r.cnt[25]
+      #v[r.out[16] + r.inw[1] * r.out[16] + r.inw[1] * r.out[15],
+        r.inw[1] * r.out[16]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 9) * r.oout)) r.cnt[26]
+      #v[r.out[17],
+        r.out[18]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 10) * r.oout)) r.cnt[27]
+      #v[r.out[19],
+        r.out[20]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 11) * r.oout)) r.cnt[28]
+      #v[r.out[21],
+        r.out[22]]
+    memReadIf (r.inw[3]) (r.fp * (Expression.const (g ^ 12) * r.oout)) r.cnt[29]
+      #v[r.out[23],
+        r.out[24]]
     pure next
-  -- The push channels: their requirements are vacuous, the obligation is `Spec`. And the memory
-  -- pull: a gated pull of multiplicity `flag` requires the flag to be `0` or `1`, which the
-  -- soundness proof gives, the flags being an entry's (`decode`).
   channelsWithRequirements := [StatePush.toRaw, MemPush.toRaw, BytecodePush.toRaw, MemPull.toRaw]
   requirementsChannelsLawful input offset := by req_lawful offset
-  -- No assumption: the flags, the bindings and the fall-through hold whatever the output lanes hold.
-  Spec r next data := (∃ inOdd outOdd outCells, KeccakFlags r inOdd outOdd outCells ∧
-    KeccakBindings (imageOf data).2 r inOdd outOdd outCells) ∧ next = Registers.next ⟨r.pc, r.fp⟩
-  -- The local premise: the flags are layouts and output cells, and the cells read and written are
-  -- bound.
-  ProverAssumptions r data _ := ∃ inOdd outOdd outCells, KeccakFlags r inOdd outOdd outCells ∧
-    KeccakBindings (imageOf data).2 r inOdd outOdd outCells
+  Assumptions r _ := KeccakRowValid r
+  Spec := KeccakSpec
+  ProverAssumptions r data _ := KeccakRowValid r ∧ KeccakBound (imageOf data).2 r
   soundness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
       memRead, memReadIf, bytecodeRead]
-    obtain ⟨_, _, hom, _, _, _, _, hoi, hoo, hot, hoa, _, hlin, hlout, _, _⟩ := h_input
-    subst hom hlin hlout
-    simp only [← Vector.getElem_map (Expression.eval env)] at h_holds
-    obtain ⟨⟨ins, hdec⟩, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15,
-      h16, h17, h18, h19, h20, h21, h22, h23, h24, h25⟩ := h_holds
-    rw [keccak_tuple] at hdec
-    obtain ⟨inOdd, outOdd, oc, hfi, hfo, hft, hfa⟩ := keccak_flags_of_decode rfl hdec
-    refine ⟨⟨⟨inOdd, outOdd, oc, ⟨hfi, hfo, hft, hfa⟩, ⟨fun c ↦ ?_, fun c hc ↦ ?_⟩⟩, rfl⟩,
-      ?_⟩
-    -- Cell `c` read is the pull `h_c`, its limbs those of the layout.
-    · subst hfi
-      cases inOdd <;> layout_limbs at h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
-      all_goals
-        fin_cases c
-        exacts [h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12]
-    -- Cell `c` written is the pull `h_{13+c}`, gated by a flag the choice of cells sets.
-    · subst hfo hft hfa
-      cases outOdd <;> layout_limbs at h13 h14 h15 h16 h17 h18 h19 h20 h21 h22 h23 h24 h25
-      all_goals
-        fin_cases c
-        exacts [h13, h14 (gate_two hc), h15 (gate_all hc), h16 (gate_all hc), h17 (gate_all hc),
-          h18 (gate_all hc), h19 (gate_all hc), h20 (gate_all hc), h21 (gate_all hc),
-          h22 (gate_all hc), h23 (gate_all hc), h24 (gate_all hc), h25 (gate_all hc)]
-    · -- The gated pulls' requirements: the flags, the multiplicities, are `0` or `1`.
-      obtain ⟨b1, b2⟩ := keccakOutputFlags_bits oc
-      rw [hft, hfa]
-      rcases b1 with b1 | b1 <;> rcases b2 with b2 | b2 <;> simp [b1, b2]
+    obtain ⟨_, _, _, _, hom, _, _, _, _, hox, _, _, hlin, hout, hinw, _, _⟩ := h_input
+    simp only [← Vector.getElem_map (Expression.eval env), hom, hox, hlin, hout, hinw] at h_holds
+    obtain ⟨⟨ins, hdec⟩, h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16,
+      w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12⟩ := h_holds
+    have hb := keccak_bound_of (pc := input_pc) (cnt := input_cnt) (rbc := input_rbc)
+      h_assumptions hdec h0 h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12 h13 h14 h15 h16 w0 w1 w2 w3 w4
+      w5 w6 w7 w8 w9 w10 w11 w12
+    refine ⟨⟨hb.1, rfl⟩, ?_⟩
+    simp only [← Vector.getElem_map (Expression.eval env), hinw]
+    exact hb.2
   completeness := by
     circuit_proof_start [StatePull, StatePush, MemPull, MemPush, BytecodePull, BytecodePush,
       memRead, memReadIf, bytecodeRead]
-    obtain ⟨inOdd, outOdd, oc, ⟨hfi, hfo, hft, hfa⟩, hb⟩ := h_assumptions
-    obtain ⟨_, _, hom, _, _, _, _, hoi, hoo, hot, hoa, _, hlin, hlout, _, _⟩ := h_input
-    subst hom hlin hlout hfi hfo hft hfa
-    simp only [← Vector.getElem_map (Expression.eval env.toEnvironment)]
-    refine ⟨⟨_, by rw [keccak_entry']; exact decode_entry _⟩, ?_⟩
-    -- Each read is a binding, its limbs those of the layout.
-    cases inOdd <;> cases outOdd <;> layout_limbs <;>
-      exact ⟨hb.in_eq 0, hb.in_eq 1, hb.in_eq 2, hb.in_eq 3, hb.in_eq 4, hb.in_eq 5, hb.in_eq 6,
-        hb.in_eq 7, hb.in_eq 8, hb.in_eq 9, hb.in_eq 10, hb.in_eq 11, hb.in_eq 12,
-        hb.out_eq 0 (by cases oc <;> decide), fun hg ↦ hb.out_eq 1 (of_gate_two hg),
-        fun hg ↦ hb.out_eq 2 (of_gate_all hg 2), fun hg ↦ hb.out_eq 3 (of_gate_all hg 3),
-        fun hg ↦ hb.out_eq 4 (of_gate_all hg 4), fun hg ↦ hb.out_eq 5 (of_gate_all hg 5),
-        fun hg ↦ hb.out_eq 6 (of_gate_all hg 6), fun hg ↦ hb.out_eq 7 (of_gate_all hg 7),
-        fun hg ↦ hb.out_eq 8 (of_gate_all hg 8), fun hg ↦ hb.out_eq 9 (of_gate_all hg 9),
-        fun hg ↦ hb.out_eq 10 (of_gate_all hg 10), fun hg ↦ hb.out_eq 11 (of_gate_all hg 11),
-        fun hg ↦ hb.out_eq 12 (of_gate_all hg 12)⟩
-
-/-- The `KECCAK` table: `keccakTableFree` sound under `KeccakRelation`, the Keccak reduction's
-proof of the permutation on the row's lanes, for `KeccakSpec`. -/
-def keccakTable : GeneralFormalCircuit K KeccakRow Registers :=
-  { keccakTableFree with
-    Assumptions r _ := KeccakRelation r
-    Spec := KeccakSpec
-    soundness := by
-      intro offset env input_var input h_input h_assumptions h_holds
-      obtain ⟨⟨hb, hnext⟩, hreq⟩ :=
-        keccakTableFree.soundness offset env input_var input h_input trivial h_holds
-      refine ⟨?_, hreq⟩
-      rw [hnext]
-      exact keccak_refines_of hb h_assumptions }
-
-/-! ## Rows from executions -/
-
-/-- The cells a `KECCAK` with these operands reads at `fp` over the image, the zero word where a
-read fails. -/
-noncomputable def keccakInputCells {κ : ℕ} (mem : MemoryImage κ) (fp : K) (om : Fin 4 → K)
-    (otail ob8 ocap : K) (c : Fin 13) : E :=
-  (mem.read (fp * keccakInputCellOffset om otail ob8 ocap c)).getD 0
-
-/-- The row of an execution of `KECCAK om o_tail o_b8 o_cap o_out inOdd outOdd outCells` from
-`(pc, fp)` over the image `mem`: the registers, the operands, the layout and output flags, the
-input lanes the cells read hold and their free limb, the output lanes Keccak-f[1600] of them (all
-twenty-five, as the Rust fills `V_OUT` with the input permuted again, `tables.rs`, whatever
-`outCells`), and the counts as parameters. Noncomputable: it reads the image. -/
-noncomputable def keccakRowOf {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om : Fin 4 → K)
-    (otail ob8 ocap oout : K) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
-    (cnt : Vector K 26) (rbc : K) : KeccakRow K :=
-  let input := keccakInputCells mem fp om otail ob8 ocap
-  let S := stateOfCells input inOdd
-  ⟨pc, fp, #v[om 0, om 1, om 2, om 3], otail, ob8, ocap, oout, layoutFlagWord inOdd,
-    layoutFlagWord outOdd, (keccakOutputFlags outCells).1, (keccakOutputFlags outCells).2,
-    freeLimb input inOdd, Vector.ofFn (stateLanes S), Vector.ofFn (stateLanes (keccakF1600 S)), cnt,
-    rbc⟩
-
-/-- The operands of `keccakRowOf` are the instruction's. -/
-theorem keccakRowOf_oms {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om : Fin 4 → K)
-    (otail ob8 ocap oout : K) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
-    (cnt : Vector K 26) (rbc : K) :
-    (keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd outCells cnt rbc).oms = om := by
-  funext i; fin_cases i <;> rfl
-
-/-- The lanes of `keccakRowOf` permute: its output lanes are Keccak-f[1600] of its input lanes. -/
-theorem keccakRowOf_relation {κ : ℕ} (mem : MemoryImage κ) (pc fp : K) (om : Fin 4 → K)
-    (otail ob8 ocap oout : K) (inOdd outOdd : Bool) (outCells : KeccakOutputCells)
-    (cnt : Vector K 26) (rbc : K) :
-    KeccakRelation (keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd outCells cnt rbc) := by
-  have hin : (keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd outCells cnt rbc).inLanes =
-      stateLanes (stateOfCells (keccakInputCells mem fp om otail ob8 ocap) inOdd) := by
-    funext l; simp [keccakRowOf, KeccakRow.inLanes]
-  unfold KeccakRelation
-  rw [hin, laneState_stateLanes]
-  funext l; simp [keccakRowOf, KeccakRow.outLanes]
-
-/-- A valid execution of `KECCAK` binds `keccakRowOf`, with any counts: its input cells are the
-cells of the lanes they hold, and its written output cells are the cells of Keccak-f[1600] of those
-lanes. -/
-theorem keccakRowOf_bindings {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fin 4 → K}
-    {otail ob8 ocap oout : K} {inOdd outOdd : Bool} {outCells : KeccakOutputCells}
-    {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout inOdd outOdd outCells) =
-      some next)
-    (cnt : Vector K 26) (rbc : K) :
-    KeccakBindings mem (keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd outCells cnt rbc)
-      inOdd outOdd outCells := by
-  obtain ⟨input, output, hin, hout, hcells, -⟩ :=
-    (execute_keccak_eq_some_iff _ _ _ _ _ _ _ _ _ _ _).mp hexec
-  have hinput : keccakInputCells mem fp om otail ob8 ocap = input := by
-    funext c; simp [keccakInputCells, hin c]
-  set R := keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd outCells cnt rbc with hR
-  have hlanes : R.inLanes = stateLanes (stateOfCells input inOdd) := by
-    funext l; simp [hR, keccakRowOf, KeccakRow.inLanes, hinput]
-  have hlout : R.outLanes = stateLanes (keccakF1600 (stateOfCells input inOdd)) := by
-    funext l; simp [hR, keccakRowOf, KeccakRow.outLanes, hinput]
-  have hfree : R.free = freeLimb input inOdd := by
-    simp [hR, keccakRowOf, hinput]
-  refine ⟨fun c ↦ ?_, fun c hc ↦ ?_⟩
-  · rw [hlanes, hfree, laneCells_stateOfCells input inOdd, hR, keccakRowOf_oms]
-    exact hin c
-  · rw [hlout, ← cellsOfState_eq_laneCells, ← hcells c hc]
-    exact hout c hc
-
-/-- A valid execution of `KECCAK` is represented by `keccakRowOf`, with any counts
-(`keccakRowOf_bindings`); its flags are the instruction's. -/
-theorem keccakRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp : K} {om : Fin 4 → K}
-    {otail ob8 ocap oout : K} {inOdd outOdd : Bool} {outCells : KeccakOutputCells}
-    {next : Registers K}
-    (hexec : execute mem ⟨pc, fp⟩ (.keccak om otail ob8 ocap oout inOdd outOdd outCells) =
-      some next)
-    (cnt : Vector K 26) (rbc : K) :
-    KeccakRefines mem (keccakRowOf mem pc fp om otail ob8 ocap oout inOdd outOdd outCells cnt rbc)
-      next :=
-  ⟨inOdd, outOdd, outCells, ⟨rfl, rfl, rfl, rfl⟩, keccakRowOf_bindings hexec cnt rbc, by
-    rw [keccakRowOf_oms]; exact hexec⟩
-
-/-- Every valid `KECCAK` execution has a satisfying row, from the execution alone. -/
-theorem keccak_exec_complete {data : ProverData K} {pc fp : K} {om : Fin 4 → K}
-    {otail ob8 ocap oout : K} {inOdd outOdd : Bool} {outCells : KeccakOutputCells}
-    {next : Registers K}
-    (hexec : execute (imageOf data).2 ⟨pc, fp⟩
-      (.keccak om otail ob8 ocap oout inOdd outOdd outCells) = some next)
-    (cnt : Vector K 26) (rbc : K) :
-    ConstraintsHold.Completeness (rowEnv data)
-      ((keccakTable.main (const (keccakRowOf (imageOf data).2 pc fp om otail ob8 ocap oout inOdd
-        outOdd outCells cnt rbc))).operations 0) := by
-  obtain ⟨i, o, oc, hf, hb, -⟩ := keccakRowOf_refines hexec cnt rbc
-  exact (keccakTable.completeness 0 (rowEnv data) (const _)
-    (by simp only [circuit_norm, keccakTable, keccakTableFree, memRead, memReadIf, bytecodeRead,
-      -BitVec.reduceNeg])
-    _ ProvableType.eval_const_prover ⟨i, o, oc, hf, hb⟩).1
+    obtain ⟨_, _, _, _, hom, _, _, _, _, hox, _, _, hlin, hout, hinw, _, _⟩ := h_input
+    simp only [← Vector.getElem_map (Expression.eval env.toEnvironment), hom, hox, hlin, hout,
+      hinw]
+    exact keccak_holds_of h_assumptions.1 h_assumptions.2
 
 end LeanVM.Arithmetization

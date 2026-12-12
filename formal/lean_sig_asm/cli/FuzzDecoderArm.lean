@@ -8,8 +8,8 @@ import SphincsAsm.Statement.BinaryArm
 
 Subcommands:
 - `sweep <elfPath>`: verifies `<elfPath>` with `checkLinkedElfArm`, then sweeps EVERY single-bit
-  flip (`0..31`) across EVERY 32-bit instruction word of EVERY proved AArch64 function (all 8
-  functions), reporting any mutated word still accepted by `armInstrMatches`, tagged `ext` when
+  flip (`0..31`) across EVERY 32-bit instruction word of EVERY function of the linked-ELF
+  specification, reporting any mutated word still accepted by `armInstrMatches`, tagged `ext` when
   only `spec.allowExt` accepts it and `own` otherwise.
 - `decode-batch`: reads lines of `<hex_pc> <hex_u32>` from stdin, runs `decodeArmWord`, and emits
   `OK <arm_asm>` or `ERR <reason>` for independent differential verification against

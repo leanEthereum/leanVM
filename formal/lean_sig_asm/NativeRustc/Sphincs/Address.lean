@@ -1,87 +1,73 @@
 module
 
 public import NativeRustc.Sphincs.Model
-public import NativeRustc.Digest
+public import NativeRustc.Digest18
 public import Statement.LeanSphincs
 
 /-!
-# The address is FIPS 205's
+# The address and the tweakable hash are the statement's
 
-`u32::to_be_bytes` and `u64::to_be_bytes` are `bigEndianBytes` (`be32_eq`, `be64_eq`); every
-address the Rust code builds is `adrsBytes` of its eight words (`withType_eq`, ...,
-`OtsKey.adrs_eq`), which is the statement's `Address.toBytes` (`adrsBytes_eq`); the key of an
-index is the statement's (`OtsKey.ofIndex_tree`, `OtsKey.ofIndex_leaf`).
+`bigEndian`, the statement's big-endian bytes, is `u32::to_be_bytes` and `u64::to_be_bytes` of the
+number cut to the width (`bigEndian_four`, `bigEndian_eight`); the statement's address is the Rust
+code's `adrs` (`address_eq`), and its tweakable hash, in `Id` over Keccak-f[1600], is `th`
+(`run_tweakableHash`). The statement's loops in `Id` are folds and maps (`foldlM_id`, `mapM_id`).
 -/
 
 @[expose] public section
 
 namespace NativeRustc.Sphincs
 
-open _root_.Sphincs HashSig
+open NativeRustc.Keccak Native.Keccak
 
 /-! ## Big-endian bytes -/
 
-/-- **`u32::to_be_bytes`** is `bigEndianBytes 4`. -/
-theorem be32_eq (x : UInt32) : be32 x = bigEndianBytes 4 (BitVec.ofNat 32 x.toNat) := by
-  have hx := x.toNat_lt
-  apply List.ext_getElem (by simp [be32, bigEndianBytes])
-  intro i h1 h2
-  have hi : i < 4 := by simpa [be32] using h1
-  apply UInt8.toNat_inj.mp
-  interval_cases i <;>
-    simp [be32, bigEndianBytes, UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat,
-      UInt32.toNat_toUInt8, UInt32.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+theorem bigEndian_one (x : Nat) : _root_.HashSig.bigEndian 1 x = [x.toUInt8] := by
+  simp [_root_.HashSig.bigEndian]
 
-/-- **`u64::to_be_bytes`** is `bigEndianBytes 8`. -/
-theorem be64_eq (x : UInt64) : be64 x = bigEndianBytes 8 (BitVec.ofNat 64 x.toNat) := by
-  have hx := x.toNat_lt
-  apply List.ext_getElem (by simp [be64, bigEndianBytes])
-  intro i h1 h2
-  have hi : i < 8 := by simpa [be64] using h1
-  apply UInt8.toNat_inj.mp
-  interval_cases i <;>
-    simp [be64, bigEndianBytes, UInt8.toNat_ofBitVec, BitVec.extractLsb'_toNat,
-      UInt64.toNat_toUInt8, UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
+/-- **`u32::to_be_bytes`** of a number cut to 32 bits. -/
+theorem bigEndian_four (x : Nat) : _root_.HashSig.bigEndian 4 x = be32 x.toUInt32 := by
+  simp only [_root_.HashSig.bigEndian, be32, show List.range 4 = [0, 1, 2, 3] from rfl]
+  simp only [List.reverse_cons, List.reverse_nil, List.nil_append, List.map_cons, List.map_nil,
+    List.cons_append, List.cons.injEq, and_true]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
+    simp [UInt32.toNat_shiftRight, Nat.shiftRight_eq_div_pow, Nat.toUInt32, UInt32.toNat_ofNat] <;>
+    omega
 
-/-! ## Addresses -/
+/-- **`u64::to_be_bytes`** of a number cut to 64 bits. -/
+theorem bigEndian_eight (x : Nat) : _root_.HashSig.bigEndian 8 x = be64 x.toUInt64 := by
+  simp only [_root_.HashSig.bigEndian, be64, show List.range 8 = [0, 1, 2, 3, 4, 5, 6, 7] from rfl]
+  simp only [List.reverse_cons, List.reverse_nil, List.nil_append, List.map_cons, List.map_nil,
+    List.cons_append, List.cons.injEq, and_true]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> apply UInt8.toNat_inj.mp <;>
+    simp [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow, Nat.toUInt64, UInt64.toNat_ofNat] <;>
+    omega
 
-/-- The 32 bytes of the address of the eight words: the layer, zero, the tree (two words), the
-type, the key pair, the chain or tree height, the hash or tree index. -/
-def adrsBytes (layer : UInt32) (tree : UInt64) (t kp ch h : UInt32) : List UInt8 :=
-  be32 layer ++ (be32 0 ++ (be64 tree ++ (be32 t ++ (be32 kp ++ (be32 ch ++ be32 h)))))
+/-- **The statement's address** is `adrs` of the numbers cut to the words' widths. -/
+theorem address_eq (layer tree type keyPair word2 word3 : Nat) :
+    _root_.HashSig.address layer tree type keyPair word2 word3 =
+      adrs layer tree.toUInt64 type.toUInt8 keyPair.toUInt32 word2.toUInt32 word3.toUInt32 := by
+  simp only [_root_.HashSig.address, adrs, bigEndian_one, bigEndian_four, bigEndian_eight,
+    List.nil_append, List.cons_append, List.append_assoc]
 
-theorem withType_eq (layer : UInt32) (tree : UInt64) (t kp ch h t' : UInt32) :
-    withType (adrsBytes layer tree t kp ch h) t' = adrsBytes layer tree t' 0 0 0 := (rfl)
-
-theorem withChain_eq (layer : UInt32) (tree : UInt64) (t kp ch h ch' : UInt32) :
-    withChain (adrsBytes layer tree t kp ch h) ch' = adrsBytes layer tree t kp ch' h := (rfl)
-
-theorem withTreeHeight_eq (layer : UInt32) (tree : UInt64) (t kp ch h ch' : UInt32) :
-    withTreeHeight (adrsBytes layer tree t kp ch h) ch' = adrsBytes layer tree t kp ch' h := (rfl)
-
-theorem withHash_eq (layer : UInt32) (tree : UInt64) (t kp ch h h' : UInt32) :
-    withHash (adrsBytes layer tree t kp ch h) h' = adrsBytes layer tree t kp ch h' := (rfl)
-
-theorem withTreeIndex_eq (layer : UInt32) (tree : UInt64) (t kp ch h h' : UInt32) :
-    withTreeIndex (adrsBytes layer tree t kp ch h) h' = adrsBytes layer tree t kp ch h' := (rfl)
-
-/-- A key's address of type `t`. -/
-theorem OtsKey.adrs_eq (key : OtsKey) (t : UInt32) :
-    key.adrs t = adrsBytes key.layer.toUInt32 key.tree t key.leaf 0 0 := (rfl)
-
-/-- A key's tree's address. -/
-theorem OtsKey.treeAdrs_eq (key : OtsKey) :
-    key.treeAdrs = adrsBytes key.layer.toUInt32 key.tree 0 0 0 0 := (rfl)
-
-/-- **The address's bytes are the statement's** for the words' numbers. -/
-theorem adrsBytes_eq {layer : UInt32} {tree : UInt64} {t kp ch h : UInt32} {aty : AddressType}
-    {layerN treeN kpN chN hN : Nat} (hl : layer.toNat = layerN) (htr : tree.toNat = treeN)
-    (ht : t.toNat = aty.word) (hkp : kp.toNat = kpN) (hch : ch.toNat = chN) (hh : h.toNat = hN) :
-    adrsBytes layer tree t kp ch h = (makeAddress layerN treeN aty kpN chN hN).toBytes := by
-  subst hl htr hkp hch hh
-  rw [adrsBytes, Address.toBytes, makeAddress, be32_eq, be32_eq, be64_eq, be32_eq, be32_eq, be32_eq,
-    be32_eq, ht]
-  simp only [List.append_assoc]
+/-- **`th` is the statement's tweakable hash** in `Id` over Keccak-f[1600]. -/
+theorem run_tweakableHash (P a x : List UInt8) :
+    Id.run (_root_.Sphincs.tweakableHash (m := Id) LeanVM.Semantics.keccakF1600 P a x) =
+      th P a x :=
   rfl
+
+/-! ## The statement's loops in `Id` -/
+
+theorem foldlM_id {α β : Type} (f : β → α → Id β) (b : β) :
+    ∀ l : List α, Id.run (l.foldlM f b) = l.foldl (fun a x ↦ Id.run (f a x)) b
+  | [] => rfl
+  | x :: l => foldlM_id f (f b x) l
+
+theorem mapM_id {α β : Type} (f : α → Id β) :
+    ∀ l : List α, Id.run (l.mapM f) = l.map (fun x ↦ Id.run (f x))
+  | [] => rfl
+  | x :: l => by
+    rw [List.mapM_cons, List.map_cons]
+    simp only [Id.run_bind, Id.run_pure]
+    rw [mapM_id f l]
 
 end NativeRustc.Sphincs

@@ -93,9 +93,11 @@ FEATURES = {
     'nohs': 'no read of a run\'s bound shifted by one (`fact` at `hi + 1`)',
     'rcpts': 'an index a top-level range check bounds among the points it can be (`CoreMode.rcPts`)',
     'vthi': 'a run up to a bound over bases before one up to a constant',
+    'fam': 'facts from top-level range checks and the function\'s own families, and runs its own families place '
+           '(`callcres.fam_facts`, `fam_runs`), after every other source',
 }
 # the features the core route turns on per function (`callc.py`, `callcres.py`): off by default
-PER_FN = {'der', 'jt', 'lastres', 'nohs', 'rcpts', 'vthi'}
+PER_FN = {'der', 'fam', 'jt', 'lastres', 'nohs', 'rcpts', 'vthi'}
 F = set(FEATURES) - PER_FN
 WRAP = [True]
 # `arm_blocks` reads the arms' runs too (set by `callc.py` only, so `emitc.py`'s certificates do not move)
@@ -1746,36 +1748,43 @@ DUPCALL = [False]
 
 
 def dup_guards(key):
-    """The guards of the top-level `ite`s whose continuation goes into each branch (`HCert.dups`): a function (not a
-    loop) whose `ite c` on `c = p + k` (`p` a parameter, `k` a constant) is followed only by atoms and its `ret`."""
+    """The guards of the `ite`s whose continuation goes into each branch (`HCert.dups`): a function (not a loop) whose
+    `ite c` on `c = p + k` (`p` a parameter, `k` a constant) is followed only by atoms and its `ret`; again in each
+    branch with that continuation (`dupN`)."""
     params, body = CORE[key][0], arm_body(key)
     if key in IS_LOOP:
         return []
-    adds, consts = {}, set()
-    for i, s in enumerate(body):
-        if s[0] == 'a' and s[1][0] == 'add':
-            adds[s[1][1]] = (s[1][2], s[1][3])
-        elif s[0] == 'a' and s[1][0] == 'const':
-            consts.add(s[1][1])
-        elif s[0] == 'ite':
-            rest = body[i + 1:]
-            a = adds.get(s[1])
-            if rest and rest[-1][0] == 'ret' and all(t[0] == 'a' for t in rest[:-1]) and a is not None and \
-                    any(x < len(params) for x in a) and any(x in consts for x in a):
-                return [s[1]]
-            # (`callc`'s bodies with calls in branches: the last `ite`, its continuation atoms, calls and its `ret`)
-            if DUPCALL[0] and rest and rest[-1][0] == 'ret' and all(t[0] in ('a', 'call', 'callIf') for t in rest[:-1]):
-                return [s[1]]
-    return []
+    out = []
+
+    def go(body, adds, consts):
+        adds, consts = dict(adds), set(consts)
+        for i, s in enumerate(body):
+            if s[0] == 'a' and s[1][0] == 'add':
+                adds[s[1][1]] = (s[1][2], s[1][3])
+            elif s[0] == 'a' and s[1][0] == 'const':
+                consts.add(s[1][1])
+            elif s[0] == 'ite':
+                rest = body[i + 1:]
+                a = adds.get(s[1])
+                if rest and rest[-1][0] == 'ret' and all(t[0] == 'a' for t in rest[:-1]) and a is not None and \
+                        any(x < len(params) for x in a) and any(x in consts for x in a):
+                    out.append(s[1])
+                    go(list(s[2]) + list(rest), adds, consts)
+                    go(list(s[3]) + list(rest), adds, consts)
+                    return
+                # (`callc`'s bodies with calls in branches: the last `ite`, its continuation atoms, calls and its `ret`)
+                if DUPCALL[0] and not out and rest and rest[-1][0] == 'ret' and \
+                        all(t[0] in ('a', 'call', 'callIf') for t in rest[:-1]):
+                    out.append(s[1])
+                    return
+    go(list(body), {}, set())
+    return list(dict.fromkeys(out))
 
 
 def dup_body(ds, ss):
-    """`dupB` (`heapc.dupB`)."""
-    for i, s in enumerate(ss):
-        if s[0] == 'ite' and s[1] in ds:
-            rest = list(ss[i + 1:])
-            return list(ss[:i]) + [('ite', s[1], list(s[2]) + rest, list(s[3]) + rest)]
-    return ss
+    """`dupN` (`heapc.dupB`)."""
+    import heapc
+    return heapc.dupB(ds, ss)
 
 
 # ---- inference of one function
@@ -2346,5 +2355,18 @@ def main():
         print('  res', len(P.res), cut(P.res))
 
 
-if __name__ == '__main__':
-    main()
+# ---- the route by name
+
+def route_names():
+    """The functions on the core route, by name, and the route keyed by name too: a loop helper `__loopN_f`, which the
+    compiler names apart from its stable name, by the latter's entry."""
+    import route
+    import frame_data as FD
+    R, D = route.route_sub(), FD.load()
+    names = []
+    for n, g in D['fns'].items():
+        rt = R.get(n) or R.get(g['ns'])
+        if rt:
+            R[n] = rt
+            names.append(n)
+    return sorted(names), R

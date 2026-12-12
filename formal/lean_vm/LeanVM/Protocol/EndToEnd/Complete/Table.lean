@@ -146,9 +146,9 @@ def pairsAt (bus : BusResult) (r : List E) : List ((Table × ℕ × List Form ×
   [tableRow prog s q bus r 0, tableRow prog s q bus r 1, tableRow prog s q bus r 2,
     tableRow prog s q bus r 3, tableRow prog s q bus r 4, tableRow prog s q bus r 5]
 
-/-- The tables' claims are one per column, `153` of them. -/
+/-- The tables' claims are one per column, `189` of them. -/
 theorem length_termsPure_pairsAt (bus : BusResult) (cp fp r : List E) :
-    (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).2.length = 153 := by
+    (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).2.length = 189 := by
   rw [termsPure_snd]
   simp only [pairsAt, tableRow, evalsAt, List.flatMap_cons, List.flatMap_nil, List.length_append,
     List.length_map, List.length_zipIdx, List.length_finRange, List.nil_append, List.append_nil]
@@ -349,10 +349,10 @@ theorem getD_rowEvals (t : Fin 6) (y : Fin (2 ^ s.τ t)) (i : ℕ) :
     simp only [hi, ↓reduceDIte]
 
 /-- **The cube sum of the honest summand** is the target `Σ_side ξ^side · total_side`, when the
-constraints vanish on `JUMP`'s rows. -/
+constraints vanish on every row. -/
 theorem sum_summand {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List E)
     (hfp : fp.length = 3)
-    (hcons : ∀ y : Fin (2 ^ s.τ 4), consPart cp 4 (rowEvals prog s q 4 y) = 0) :
+    (hcons : ∀ (t : Fin 6) (y : Fin (2 ^ s.τ t)), consPart cp t (rowEvals prog s q t y) = 0) :
     ∑ x ∈ range (2 ^ nRounds s), summand prog s q cp fp bus (boolPoint (nRounds s) x) =
       dot fp bus.totals := by
   have hform : ∀ (t : Fin 6) (y : Fin (2 ^ s.τ t)),
@@ -389,12 +389,7 @@ theorem sum_summand {bus : BusResult} (hb : BusGood prog s q bus) (cp fp : List 
       (fun r ↦ consPart cp t (evalsAt prog s q t r) + formPart fp bus t (evalsAt prog s q t r))
       (fun r ↦ by simp only [evalsAt, List.take_take, min_self])]
     refine sum_congr rfl fun y _ ↦ ?_
-    rw [evalsAt_boolPoint, hform]
-    congr 1
-    by_cases ht : t = 4
-    · subst ht
-      rw [hcons, zero_add]
-    · simp only [consPart, ht, ↓reduceIte, zero_add]
+    rw [evalsAt_boolPoint, hform, hcons, zero_add]
   simp only [summand_eq]
   rw [sum_comm]
   simp only [htab]
@@ -603,40 +598,42 @@ theorem claimOf_split (cp fp : List E) (bus : BusResult) (ext : List E)
   · rw [h1 y hy 0]; simp [boolPoint]
   · rw [h1 y hy 1]; simp [boolPoint]
 
-/-- On a stack satisfying `M3Holds`, `JUMP`'s constraints vanish on every row (the verifier's
+/-- On a stack satisfying `M3Holds`, the constraints vanish on every row (the verifier's
 constraints are the instance's, `refConstraints_eval`). -/
 theorem consPart_rowEvals {input : PublicInput} (hq : M3Holds (inst prog s) input q)
-    (cp : List E) (y : Fin (2 ^ s.τ 4)) : consPart cp 4 (rowEvals prog s q 4 y) = 0 := by
-  have h := refConstraints_eval 4 (rowCell prog s q 4 y)
-  have hz : ∀ x ∈ (LeanIsa.constraints (opIdx 4)).map
-      (fun P ↦ ofK (P.eval (rowCell prog s q 4 y))), x = 0 := by
+    (cp : List E) (t : Fin 6) (y : Fin (2 ^ s.τ t)) : consPart cp t (rowEvals prog s q t y) = 0 := by
+  have hz : ∀ x ∈ (tables.getD t default).constraints (rowEvals prog s q t y), x = 0 := by
+    rw [show rowEvals prog s q t y =
+      (List.finRange (width (opIdx t))).map fun i ↦ ofK (rowCell prog s q t y i) from rfl,
+      refConstraints_eval t (rowCell prog s q t y)]
     intro x hx
     obtain ⟨P, hP, rfl⟩ := List.mem_map.mp hx
-    have hv : P.eval (rowCell prog s q 4 y) = 0 := hq.1 (opIdx 4) P hP y
+    have hv : P.eval (rowCell prog s q t y) = 0 := hq.1 (opIdx t) P hP y
     rw [hv]
     simp
-  simp only [consPart, ↓reduceIte]
-  apply dot_eq_zero_of_forall
-  rw [show jumpConstraints (rowEvals prog s q 4 y) =
-    (tables.getD ((4 : Fin 6) : ℕ) default).constraints
-      ((List.finRange (width (opIdx 4))).map fun i ↦ ofK (rowCell prog s q 4 y i)) from rfl, h]
-  exact hz
+  unfold consPart
+  split_ifs with h4
+  · subst h4
+    exact dot_eq_zero_of_forall _ _ hz
+  · rfl
 
-/-! ## The output lanes' claims -/
+/-! ## The virtual columns' claims -/
 
-/-- **The honest claims on the output lanes**: lane `l`'s claim on its global column `106 + l`,
-at the point `z` of the `KECCAK` table's coordinates, with the derived column's true value. -/
-def honestLanes (z : Vector E (s.τ 5)) : List Verifier.ColumnClaim :=
-  (List.finRange 25).map fun l ↦ ⟨106 + l.val, z.toList, colEval prog s q (outCol l) z⟩
+/-- `KECCAK`'s virtual column `j` (`j < 56`: the output words, then the input words): its column
+`41 + j`. -/
+def virtIdx (j : Fin 56) : Fin (width (opIdx 5)) := ⟨41 + j, by rw [width_keccak]; omega⟩
 
-/-- Output lane `l`'s column of the `KECCAK` table, `40 + l`. -/
-def outIdx (l : Fin 25) : Fin (width (opIdx 5)) := ⟨40 + l, by rw [width_keccak]; omega⟩
+/-- **The honest claims on the virtual columns**: column `41 + j` of `KECCAK` on its global
+column, at the point `z` of the table's coordinates, with its true value. -/
+def honestVirt (z : Vector E (s.τ 5)) : List Verifier.ColumnClaim :=
+  (List.finRange 56).map fun j ↦
+    ⟨globalColumnBases.getD 5 0 + 41 + j.val, z.toList, colEval prog s q ⟨opIdx 5, virtIdx j⟩ z⟩
 
-/-- The output lanes are, among the `KECCAK` table's columns, its `40`th to `64`th. -/
-theorem finRange_filter_out :
+/-- The virtual columns are, among the `KECCAK` table's columns, its `41`st to `96`th. -/
+theorem finRange_filter_virt :
     (List.finRange (width (opIdx 5))).filter
-        (fun i ↦ globalColumnBases.getD 5 0 + i.val ∈ keccakOutputColumns) =
-      (List.finRange 25).map outIdx := by
+        (fun i ↦ globalColumnBases.getD 5 0 + i.val ∈ keccakVirtualColumns) =
+      (List.finRange 56).map virtIdx := by
   decide +kernel
 
 /-- The indexed entries of a list over `Fin n`. -/
@@ -646,65 +643,58 @@ theorem zipIdx_map_finRange {α : Type} (n : ℕ) (f : Fin n → α) :
   intro i h1 h2
   simp [List.getElem_zipIdx]
 
-/-- The tables before `KECCAK` claim only columns below its output lanes. -/
-theorem base_lt (t : Fin 6) (ht : t.val < 5) (c : ℕ) (hc : c < width (opIdx t)) :
-    globalColumnBases.getD t 0 + c < 106 := by
+/-- The tables but `KECCAK` claim no virtual column. -/
+theorem base_not_virt (t : Fin 6) (ht : t ≠ 5) (c : ℕ) (hc : c < width (opIdx t)) :
+    globalColumnBases.getD t 0 + c ∉ keccakVirtualColumns := by
   revert t c; decide +kernel
 
-/-- The `KECCAK` table's columns start at the global column `66`. -/
-theorem base_keccak : globalColumnBases.getD 5 0 = 66 := by decide
-
-/-- The claims of a table before `KECCAK` hold no output lane. -/
-theorem filter_tableRow_lt (bus : BusResult) (pt : List E) (t : Fin 6) (ht : t.val < 5) :
+/-- The claims of a table but `KECCAK` hold no virtual column. -/
+theorem filter_tableRow_ne (bus : BusResult) (pt : List E) (t : Fin 6) (ht : t ≠ 5) :
     ((tableRow prog s q bus pt t).2.zipIdx.map fun (value, column) ↦
         (⟨globalColumnBases.getD (tableRow prog s q bus pt t).1.1.opcode 0 + column,
           pt.take (tableRow prog s q bus pt t).1.2.1, value⟩ : Verifier.ColumnClaim)).filter
-      (fun c ↦ c.column ∈ keccakOutputColumns) = [] := by
+      (fun c ↦ c.column ∈ keccakVirtualColumns) = [] := by
   refine List.filter_eq_nil_iff.mpr fun x hx ↦ ?_
   obtain ⟨⟨value, column⟩, hmem, rfl⟩ := List.mem_map.mp hx
   have hc : column < width (opIdx t) := by
     have := (List.mk_mem_zipIdx_iff_getElem?.mp hmem)
     rw [List.getElem?_eq_some_iff] at this
     simpa [tableRow, evalsAt] using this.1
-  have hlt := base_lt t ht column hc
-  simp only [tableRow, opcode_tables_getD t, keccakOutputColumns_eq, List.mem_map,
-    List.mem_range, decide_eq_true_eq, not_exists, not_and]
-  intro l hl he
-  omega
+  simp only [tableRow, opcode_tables_getD t, decide_eq_true_eq]
+  exact base_not_virt t ht column hc
 
-/-- **The honest claims on the output lanes**: the table phase's claims on the output lanes are,
-in lane order, the honest claims at the point's first `τ_KECCAK` coordinates. -/
-theorem lanes_termsPure (bus : BusResult) (cp fp pt : List E) (hpt : s.τ 5 ≤ pt.length) :
+/-- **The honest claims on the virtual columns**: the table phase's claims on the virtual columns
+are, in order, the honest claims at the point's first `τ_KECCAK` coordinates. -/
+theorem virt_termsPure (bus : BusResult) (cp fp pt : List E) (hpt : s.τ 5 ≤ pt.length) :
     (termsPure cp fp pt (pairsAt prog s q bus pt) 0 0 []).2.filter
-        (fun c ↦ c.column ∈ keccakOutputColumns) =
-      honestLanes prog s q ⟨(pt.take (s.τ 5)).toArray, by simp; omega⟩ := by
+        (fun c ↦ c.column ∈ keccakVirtualColumns) =
+      honestVirt prog s q ⟨(pt.take (s.τ 5)).toArray, by simp; omega⟩ := by
   rw [termsPure_snd, List.nil_append]
   simp only [pairsAt, List.flatMap_cons, List.flatMap_nil, List.append_nil, List.filter_append]
-  rw [filter_tableRow_lt prog s q bus pt 0 (by decide), filter_tableRow_lt prog s q bus pt 1
-    (by decide), filter_tableRow_lt prog s q bus pt 2 (by decide), filter_tableRow_lt prog s q bus
-    pt 3 (by decide), filter_tableRow_lt prog s q bus pt 4 (by decide)]
+  rw [filter_tableRow_ne prog s q bus pt 0 (by decide), filter_tableRow_ne prog s q bus pt 1
+    (by decide), filter_tableRow_ne prog s q bus pt 2 (by decide), filter_tableRow_ne prog s q bus
+    pt 3 (by decide), filter_tableRow_ne prog s q bus pt 4 (by decide)]
   simp only [List.nil_append]
   simp only [tableRow, evalsAt, opcode_tables_getD 5, zipIdx_map_finRange, List.map_map,
     List.filter_map]
-  have hf := finRange_filter_out
-  rw [show ((fun c : Verifier.ColumnClaim ↦ decide (c.column ∈ keccakOutputColumns)) ∘
+  rw [show ((fun c : Verifier.ColumnClaim ↦ decide (c.column ∈ keccakVirtualColumns)) ∘
       ((fun (x : E × ℕ) ↦ match x with
         | (value, column) => (⟨globalColumnBases.getD (5 : Fin 6) 0 + column,
           pt.take (s.τ 5), value⟩ : Verifier.ColumnClaim)) ∘
         fun i : Fin (width (opIdx 5)) ↦ (multilinearEval (tableColList prog s q 5 i)
           (pt.take (s.τ 5)), i.val))) =
-      fun i ↦ decide (globalColumnBases.getD 5 0 + i.val ∈ keccakOutputColumns) from rfl, hf,
-    List.map_map, honestLanes]
-  refine List.map_congr_left fun l _ ↦ ?_
+      fun i ↦ decide (globalColumnBases.getD 5 0 + i.val ∈ keccakVirtualColumns) from rfl,
+    finRange_filter_virt, List.map_map, honestVirt]
+  refine List.map_congr_left fun j _ ↦ ?_
   simp only [Function.comp_apply]
-  have hv : colEval prog s q (outCol l)
+  have hv : colEval prog s q ⟨opIdx 5, virtIdx j⟩
       (⟨(pt.take (s.τ 5)).toArray, by simp; omega⟩ : Vector E (s.τ 5)) =
-      multilinearEval (tableColList prog s q 5 (outIdx l)) (pt.take (s.τ 5)) :=
-    colEval_opIdx prog s q 5 (outIdx l) _
-  rw [hv, show globalColumnBases.getD ((5 : Fin 6) : ℕ) 0 = 66 from base_keccak]
-  simp only [outIdx, Vector.toList_mk]
+      multilinearEval (tableColList prog s q 5 (virtIdx j)) (pt.take (s.τ 5)) :=
+    colEval_opIdx prog s q 5 (virtIdx j) _
+  rw [hv]
+  simp only [virtIdx, Vector.toList_mk]
   congr 1
-  omega
+  exact (Nat.add_assoc _ _ _).symm
 
 -- `Follows` stays folded: unifying the steps' lemmas would otherwise unfold it along both programs.
 attribute [local irreducible] Follows in
@@ -714,8 +704,8 @@ bus result, every check of `tablePhase` passes and every claim it returns is tru
 theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) input q)
     (bus : BusResult) (hb : BusGood prog s q bus) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
-        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 153 ∧ ∃ z : Vector E (s.τ 5),
-          tc.filter (fun c ↦ c.column ∈ keccakOutputColumns) = honestLanes prog s q z)
+        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 189 ∧ ∃ z : Vector E (s.τ 5),
+          tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z)
       (hTable prog s q bus) (tablePhaseClaims (verifierLayout prog s) bus) cs := by
   unfold tablePhaseClaims tableSumcheckClaims hTable
   simp only [VerifierProgram.bind_eq]
@@ -751,13 +741,13 @@ theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) inp
         (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2) ∧
         ∃ tc, bus.claims ++
           (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2 =
-            bus.claims ++ tc ∧ tc.length = 153 ∧ ∃ z : Vector E (s.τ 5),
-              tc.filter (fun c ↦ c.column ∈ keccakOutputColumns) = honestLanes prog s q z :=
+            bus.claims ++ tc ∧ tc.length = 189 ∧ ∃ z : Vector E (s.τ 5),
+              tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z :=
       ⟨trueClaims_append hb.claims
         (trueClaims_termsPure prog s q bus (cpOf xi) (fpOf xi) r.1.reverse
           (by rw [List.length_reverse, hlen])), _, rfl,
         length_termsPure_pairsAt prog s q bus _ _ _, _,
-        lanes_termsPure prog s q bus _ _ r.1.reverse
+        virt_termsPure prog s q bus _ _ r.1.reverse
           (by rw [List.length_reverse, hlen]; exact τ_le_nRounds s 5)⟩
     have hP := width_pairsAt prog s q bus r.1.reverse
     generalize pairsAt prog s q bus r.1.reverse = P at hcheck hgood hP ⊢

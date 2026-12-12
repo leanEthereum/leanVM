@@ -1,485 +1,218 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.BBc
 
-  `verify_tables`' bytecode share on the honest valuation: the share and the slot sumcheck's
-  first round read, its challenge squeezed, the three `opening_tail_round` calls, the slot point
-  stored in `bc_point`, the value read, and the closing check.
+  `verify_tables`' bytecode share on the honest valuation: the slot sumcheck's permutations, the
+  `frameAddr` of the first one's run, its three `opening_tail_round` calls and their challenges'
+  stores into `bc_point`, the value read through the returned cursor, the weights' fold and the
+  closing check.
 -/
 
 module
 
-import LeanVM.Guest.B1.Tables.VtC.BGlue
-import LeanVM.Guest.B1.Tables.Vt.BcShare
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_tables
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.B1.Tables.VtC.Hon
-public import LeanVM.Guest.B1.Fs.Templates
+public import LeanVM.Guest.B1.Tables.VtC.BGlueGen
+public import LeanVM.Guest.B1.Fs.TailRoundP
 import LeanVM.Guest.B1.Fs.TailRound
-import LeanVM.Guest.B1.Tables.Vt.Fresh
-import LeanVM.Protocol.EndToEnd.Complete.BusShare
-import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Value.Bits
+public import LeanVM.Protocol.EndToEnd.Complete.BusShare
 
 /-!
 # The bytecode share, honestly
 
-The honest share from the sponge `F0` after the four framework words and the ten words `w` the
-stream holds after them (`S`, the first round's `c0`, `c2`, the three tail rounds' two words each,
-the value): `vtBcF` absorbs the first three, `vtBcR0` is the first challenge, `vtBcCl1` the first
-round's claim at it, `vtBcR1 .. vtBcR3` the tail rounds (`bcRound`: the capacity after, the claim,
-the challenge), `vtBcPoint` the four challenges.
+Statements `1598 ..< 1714` (`vtB_glue_1598`, `vtB_glue_1622`): the share's words and the slot
+sumcheck's first round absorbed onto the sponge `fs0` names (its capacity cells read through it),
+the first challenge, the `frameAddr` of its run, three `opening_tail_round` calls on it, each
+challenge stored into `bc_point`, the value read through the last returned cursor, then the fold of
+the sixteen weights at `fp_w` at the slot point `vtBcPt` and the check against the last claim.
 
-`vtB_fresh`: on a memory holding the four framework words and `w` at the cursor, the honest
-valuation reads them, and its first challenge and the capacity after it are `F0`'s.
-`vtB_bc`: with `bc_point` holding `vtBcPoint`, the oracle returning the tail rounds' words and the
-last claim accepted, the share's stores, calls, value read and closing check hold.
+`vtB_bcFold`: the fold is `dot (eqKernel point) weights` times the value
+(`multilinearEval_eq_dot`). `vtB_bc`: the slice holds when the memory holds the capacity cells, the
+run, the slot point and the weights, the calls' returns are their meaning, and the last claim is the
+accepted one.
 -/
 
 namespace LeanVM.Guest.B1.Tables
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile
-open LeanVM.Protocol.Verifier
+open LeanVM.Guest.B1.Fwd LeanVM.Protocol LeanVM.Protocol.Verifier
 open LeanVM.Protocol.EndToEnd.Complete (multilinearEval_eq_dot)
 
 @[expose] public section
 
-/-! ## The honest share -/
-
-/-- A plain round of `sumcheck _ 3` on the capacity `cap` at the claim, its words `a`, `b`: the
-capacity after, the next claim and the challenge. -/
-def bcRound (cap : List E) (claim a b : E) : List E × E × E :=
-  (((⟨cap, []⟩ : Fs).absorbAll [a, b] dsObserve).squeeze.2.cap,
-    a + ((⟨cap, []⟩ : Fs).absorbAll [a, b] dsObserve).squeeze.1 *
-      (claim + (1 + ((⟨cap, []⟩ : Fs).absorbAll [a, b] dsObserve).squeeze.1) * b),
-    ((⟨cap, []⟩ : Fs).absorbAll [a, b] dsObserve).squeeze.1)
-
-/-- The sponge after the share and the first round's two words. -/
-def vtBcF (F0 : Fs) (w : List E) : Fs := F0.absorbAll (w.take 3) dsObserve
-
-/-- The first challenge. -/
-def vtBcR0 (F0 : Fs) (w : List E) : E := (vtBcF F0 w).squeeze.1
-
-/-- The first round's claim at it. -/
-def vtBcCl1 (F0 : Fs) (w : List E) : E :=
-  w.getD 1 0 + vtBcR0 F0 w * (w.getD 0 0 + (1 + vtBcR0 F0 w) * w.getD 2 0)
-
-/-- The first tail round. -/
-def vtBcR1 (F0 : Fs) (w : List E) : List E × E × E :=
-  bcRound (vtBcF F0 w).squeeze.2.cap (vtBcCl1 F0 w) (w.getD 3 0) (w.getD 4 0)
-
-/-- The second tail round. -/
-def vtBcR2 (F0 : Fs) (w : List E) : List E × E × E :=
-  bcRound (vtBcR1 F0 w).1 (vtBcR1 F0 w).2.1 (w.getD 5 0) (w.getD 6 0)
-
-/-- The third tail round. -/
-def vtBcR3 (F0 : Fs) (w : List E) : List E × E × E :=
-  bcRound (vtBcR2 F0 w).1 (vtBcR2 F0 w).2.1 (w.getD 7 0) (w.getD 8 0)
-
-/-- The slot point: the four challenges. -/
-def vtBcPoint (F0 : Fs) (w : List E) : List E :=
-  [vtBcR0 F0 w, (vtBcR1 F0 w).2.2, (vtBcR2 F0 w).2.2, (vtBcR3 F0 w).2.2]
-
-/-- A ten-word list is its ten entries. -/
-theorem vt_list10 (w : List E) (hw : w.length = 10) :
-    w = [w.getD 0 0, w.getD 1 0, w.getD 2 0, w.getD 3 0, w.getD 4 0, w.getD 5 0, w.getD 6 0,
-      w.getD 7 0, w.getD 8 0, w.getD 9 0] := by
-  match w, hw with
-  | [_, _, _, _, _, _, _, _, _, _], _ => rfl
+/-- The slot point: the first challenge, then the three tail rounds'. -/
+def vtBcPt (σ : Val) : List E := [σ (.n 1576), σ (.n 1601), σ (.n 1605), σ (.n 1609)]
 
 section
 variable {rd : Reader} {wo : ℕ → E} {args : List E}
 
 local notation "σv" => vtσ rd wo args
 
-/-- An atom that holds by evaluation alone, read at `vtAt`. -/
-theorem vtB_pureAt (hl : args.length = 21) (n : ℕ) (a : Atom)
-    (heq : stmtsEqb [.atom a] ((vtAt n).take 1) = true) (hp : pureB a = true := by decide) :
-    a.Holds rd σv := by
-  have hg := vt_goodAt (rd := rd) (w := wo) hl n _ heq
-  rw [fixNe_atom] at hg
-  cases a with
-  | assertNe x i p => simp [pureB] at hp
-  | _ => exact holds_of_pure (S := vtSL) (w := wo) hp hg
+/-- A list of length `16` is its sixteen entries. -/
+theorem vtB_list16 (w : List E) (hw : w.length = 16) :
+    w = (List.range 16).map fun i ↦ w.getD i 0 := by
+  apply List.ext_getElem (by simp [hw])
+  intro i h1 h2
+  simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1]
 
-/-- The sponge after the four framework words, from the carried capacity. -/
-def vtF0 (args xs : List E) : Fs :=
-  (⟨[args.getD 0 0, args.getD 1 0, args.getD 2 0, args.getD 3 0, args.getD 4 0], []⟩ : Fs).absorbAll
-    xs dsObserve
-
-/-- A stream read's word and its two cells, from the cursor's words. -/
-theorem vtB_next (hl : args.length = 21) {pos off b : ℕ} {x : E}
-    (hcheck : stmtsEqb (fsNextT (.n (val% «verify_tables» "cursor@1")) off b) ((vtAt pos).take 3) = true)
-    (hS : Atom.load (.n b) (.n (val% «verify_tables» "cursor@1")) off ∉ vtSL) (hx : LoadHolds rd (args.getD 5 0) off x) :
-    σv (.n b) = x ∧ FsPackOk σv (.n b) (b + 1) dsObserve := by
-  have hc : stmtsEqb (fsNextT (.n (val% «verify_tables» "cursor@1")) off b)
-      ((vtPre.drop pos).take (fsNextT (.n (val% «verify_tables» "cursor@1")) off b).length) = true := by
-    rw [vtPre_drop]; exact hcheck
-  obtain ⟨-, e, hv⟩ := vtc_fsNext (wo := wo) hl hc hS (by rw [vt_param hl (by norm_num)]; exact hx)
-  refine ⟨e, ?_, ?_⟩
-  · have h0 := hv 0 (by norm_num)
-    simp only [Nat.add_zero] at h0
-    rw [h0, e]; rfl
-  · exact hv 1 (by norm_num)
+theorem vt_addAt (hl : args.length = 18) (n : ℕ) {d x y : V}
+    (heq : stmtsEqb [.atom (.add d x y)] ((vtAt n).take 1) = true) : σv d = σv x + σv y :=
+  vt_goodAt (rd := rd) (w := wo) hl n _ heq
 
 set_option maxRecDepth 10000 in
-/-- **The share's first words and its first challenge**, honestly: the four framework words and
-the share's three at the cursor are read; the first challenge (`1551`) and the capacity after it
-(`1559 .. 1563`) are `F0`'s. -/
-theorem vtB_fresh (hl : args.length = 21) {xs w : List E} (hxl : xs.length = 4)
-    (hwl : w.length = 10) (hcur : ReadsAt rd (args.getD 5 0) (xs ++ w)) :
-    [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2")), σv (.n (val% «verify_tables» "x@3")), σv (.n (val% «verify_tables» "x@4"))] = xs ∧
-      σv (.n (val% «verify_tables» "x@5")) = w.getD 0 0 ∧ σv (.n (val% «verify_tables» "x@6")) = w.getD 1 0 ∧ σv (.n (val% «verify_tables» "x@7")) = w.getD 2 0 ∧
-      σv (.n (val% «verify_tables» "nxt[0]@2")) = vtBcR0 (vtF0 args xs) w ∧
-      [σv (.n (val% «verify_tables» "nxt[8]@2")), σv (.n (val% «verify_tables» "nxt[9]@2")), σv (.n (val% «verify_tables» "nxt[10]@2")), σv (.n (val% «verify_tables» "nxt[11]@2")), σv (.n (val% «verify_tables» "nxt[12]@2"))] =
-        (vtBcF (vtF0 args xs) w).squeeze.2.cap ∧
-      σv (.n (val% «verify_tables» "bc_msg[0]")) = σv (.n (val% «verify_tables» "x@5")) ∧ σv (.n (val% «verify_tables» "bc_msg[1]")) = σv (.n (val% «verify_tables» "x@6")) ∧ σv (.n (val% «verify_tables» "bc_msg[2]")) = σv (.n (val% «verify_tables» "x@7")) := by
-  have hlen : (xs ++ w).length = 14 := by simp [hxl, hwl]
-  have hc : ∀ k (hk : k < 14), LoadHolds rd (args.getD 5 0) k ((xs ++ w).getD k 0) := fun k hk ↦ by
-    rw [List.getD_eq_getElem (xs ++ w) 0 (by rw [hlen]; exact hk)]
-    exact hcur k (by rw [hlen]; exact hk)
-  obtain ⟨l0, p0⟩ := vtB_next (wo := wo) hl (pos := 843) (b := 857) (by decide +kernel) (by decide +kernel) (hc 0 (by norm_num))
-  obtain ⟨l1, p1⟩ := vtB_next (wo := wo) hl (pos := 848) (b := 861) (by decide +kernel) (by decide +kernel) (hc 1 (by norm_num))
-  obtain ⟨l2, p2⟩ := vtB_next (wo := wo) hl (pos := 1202) (b := 1163) (by decide +kernel) (by decide +kernel) (hc 2 (by norm_num))
-  obtain ⟨l3, p3⟩ := vtB_next (wo := wo) hl (pos := 1217) (b := 1177) (by decide +kernel) (by decide +kernel) (hc 3 (by norm_num))
-  obtain ⟨l4, p4⟩ := vtB_next (wo := wo) hl (pos := 1611) (b := 1537) (by decide +kernel) (by decide +kernel) (hc 4 (by norm_num))
-  obtain ⟨l5, p5⟩ := vtB_next (wo := wo) hl (pos := 1615) (b := 1541) (by decide +kernel) (by decide +kernel) (hc 5 (by norm_num))
-  obtain ⟨l6, p6⟩ := vtB_next (wo := wo) hl (pos := 1619) (b := 1545) (by decide +kernel) (by decide +kernel) (hc 6 (by norm_num))
-  have c20 := vtB_pureAt (rd := rd) (wo := wo) hl 0 (.copy (.n (val% «verify_tables» "sp[0]@1")) (.n (val% «verify_tables» "fs0"))) (by decide +kernel)
-  have c21 := vtB_pureAt (rd := rd) (wo := wo) hl 1 (.copy (.n (val% «verify_tables» "sp[1]@1")) (.n (val% «verify_tables» "fs1"))) (by decide +kernel)
-  have c22 := vtB_pureAt (rd := rd) (wo := wo) hl 2 (.copy (.n (val% «verify_tables» "sp[2]@1")) (.n (val% «verify_tables» "fs2"))) (by decide +kernel)
-  have c23 := vtB_pureAt (rd := rd) (wo := wo) hl 3 (.copy (.n (val% «verify_tables» "sp[3]@1")) (.n (val% «verify_tables» "fs3"))) (by decide +kernel)
-  have c24 := vtB_pureAt (rd := rd) (wo := wo) hl 4 (.copy (.n (val% «verify_tables» "sp[4]@1")) (.n (val% «verify_tables» "fs4"))) (by decide +kernel)
-  have k1 : (Atom.keccak [.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"), .n (val% «verify_tables» "rate[2]@1"), .n (val% «verify_tables» "rate[3]@1"), .n (val% «verify_tables» "rate[4]@1"), .n (val% «verify_tables» "rate[5]@1"), .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1"), .n (val% «verify_tables» "sp[0]@1"),
-      .n (val% «verify_tables» "sp[1]@1"), .n (val% «verify_tables» "sp[2]@1"), .n (val% «verify_tables» "sp[3]@1"), .n (val% «verify_tables» "sp[4]@1")] (vtOuts 1524) false false).Holds rd σv :=
-    vtB_keccakAt (wo := wo) hl 1610 (by decide +kernel)
-  have z6 := vtB_pureAt (rd := rd) (wo := wo) hl 1623 (.const (.n (val% «verify_tables» "rate[6]@2")) (word 0 0)) (by decide +kernel)
-  have z7 := vtB_pureAt (rd := rd) (wo := wo) hl 1624 (.const (.n (val% «verify_tables» "rate[7]@2")) (word 0 0)) (by decide +kernel)
-  have k2 : (Atom.keccak [.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"), .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n (val% «verify_tables» "rate[4]@2"), .n (val% «verify_tables» "rate[5]@2"), .n (val% «verify_tables» "rate[6]@2"), .n (val% «verify_tables» "rate[7]@2"),
-      .n (val% «verify_tables» "nxt[8]@1"), .n (val% «verify_tables» "nxt[9]@1"), .n (val% «verify_tables» "nxt[10]@1"), .n (val% «verify_tables» "nxt[11]@1"), .n (val% «verify_tables» "nxt[12]@1")] (vtOuts 1551) false false).Holds rd σv :=
-    vtB_keccakAt (wo := wo) hl 1625 (by decide +kernel)
-  have d43 := vtB_pureAt (rd := rd) (wo := wo) hl 1614 (.copy (.n (val% «verify_tables» "bc_msg[0]")) (.n (val% «verify_tables» "x@5"))) (by decide +kernel)
-  have d47 := vtB_pureAt (rd := rd) (wo := wo) hl 1618 (.copy (.n (val% «verify_tables» "bc_msg[1]")) (.n (val% «verify_tables» "x@6"))) (by decide +kernel)
-  have d51 := vtB_pureAt (rd := rd) (wo := wo) hl 1622 (.copy (.n (val% «verify_tables» "bc_msg[2]")) (.n (val% «verify_tables» "x@7"))) (by decide +kernel)
-  simp only [Atom.Holds, word_zero] at c20 c21 c22 c23 c24 z6 z7 d43 d47 d51
-  have p : ∀ i < (val% «verify_tables» "sp[0]@1"), σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
-  generalize vtσ rd wo args = σ at *
-  obtain ⟨hP1, hC1⟩ := vt_keccak k1
-  obtain ⟨hP2, hC2⟩ := vt_keccak k2
-  have e0 := fsPackT_cells p0
-  have e1 := fsPackT_cells p1
-  have e2 := fsPackT_cells p2
-  have e3 := fsPackT_cells p3
-  have e4 := fsPackT_cells p4
-  have e5 := fsPackT_cells p5
-  have e6 := fsPackT_cells p6
-  have hxs : xs = [σ (.n (val% «verify_tables» "x@1")), σ (.n (val% «verify_tables» "x@2")), σ (.n (val% «verify_tables» "x@3")), σ (.n (val% «verify_tables» "x@4"))] := by
-    rw [l0, l1, l2, l3]
-    match xs, hxl with
-    | [a, b, c, d], _ => rfl
-  have hw3 : w.take 3 = [σ (.n (val% «verify_tables» "x@5")), σ (.n (val% «verify_tables» "x@6")), σ (.n (val% «verify_tables» "x@7"))] := by
-    rw [l4, l5, l6, vt_list10 w hwl]
-    simp [hxl]
-  have hargs : [args.getD 0 0, args.getD 1 0, args.getD 2 0, args.getD 3 0, args.getD 4 0] =
-      [σ (.n (val% «verify_tables» "fs0")), σ (.n (val% «verify_tables» "fs1")), σ (.n (val% «verify_tables» "fs2")), σ (.n (val% «verify_tables» "fs3")), σ (.n (val% «verify_tables» "fs4"))] := by
-    rw [p 0 (by norm_num), p 1 (by norm_num), p 2 (by norm_num), p 3 (by norm_num),
-      p 4 (by norm_num)]
-  -- the four framework words, and their permutation
-  set S4 : Fs := ⟨[σ (.n (val% «verify_tables» "fs0")), σ (.n (val% «verify_tables» "fs1")), σ (.n (val% «verify_tables» "fs2")), σ (.n (val% «verify_tables» "fs3")), σ (.n (val% «verify_tables» "fs4"))],
-    [(σ (.n (val% «verify_tables» "x@1")), dsObserve), (σ (.n (val% «verify_tables» "x@2")), dsObserve), (σ (.n (val% «verify_tables» "x@3")), dsObserve),
-      (σ (.n (val% «verify_tables» "x@4")), dsObserve)]⟩ with hS4d
-  have hS4 : vtF0 args xs = S4 := by
-    rw [vtF0, hargs, hxs, absorbAll_short _ _ _ (by simp)]; rfl
-  have hin1 : ([.n (val% «verify_tables» "rate[0]@1"), .n (val% «verify_tables» "rate[1]@1"), .n (val% «verify_tables» "rate[2]@1"), .n (val% «verify_tables» "rate[3]@1"), .n (val% «verify_tables» "rate[4]@1"), .n (val% «verify_tables» "rate[5]@1"), .n (val% «verify_tables» "rate[6]@1"), .n (val% «verify_tables» "rate[7]@1"), .n (val% «verify_tables» "sp[0]@1"),
-      .n (val% «verify_tables» "sp[1]@1"), .n (val% «verify_tables» "sp[2]@1"), .n (val% «verify_tables» "sp[3]@1"), .n (val% «verify_tables» "sp[4]@1")] : List V).map σ = rateOf S4.pend ++ S4.cap := by
-    rw [rateOf_eq_cells _ (by simp [hS4d])]
-    simp only [hS4d, List.map_cons, List.map_nil, pendCells, List.flatMap_cons, List.flatMap_nil,
-      List.length_cons, List.length_nil, List.cons_append, List.nil_append, List.append_nil,
-      ← e0, ← e1, ← e2, ← e3, c20, c21, c22, c23, c24]
-    rfl
-  rw [hin1] at hC1
-  have hcap : capOf S4.perm = [σ (.n (val% «verify_tables» "nxt[8]@1")), σ (.n (val% «verify_tables» "nxt[9]@1")), σ (.n (val% «verify_tables» "nxt[10]@1")), σ (.n (val% «verify_tables» "nxt[11]@1")),
-      σ (.n (val% «verify_tables» "nxt[12]@1"))] := by
-    rw [Fs.perm, ← hC1]; rfl
-  -- the share and the round's coefficients, after the permutation
-  set S7 : Fs := ⟨capOf S4.perm, [(σ (.n (val% «verify_tables» "x@5")), dsObserve), (σ (.n (val% «verify_tables» "x@6")), dsObserve),
-    (σ (.n (val% «verify_tables» "x@7")), dsObserve)]⟩ with hS7d
-  have hS7 : vtBcF (vtF0 args xs) w = S7 := by
-    have h1 : S4.absorb (σ (.n (val% «verify_tables» "x@5"))) dsObserve =
-        ⟨capOf S4.perm, [(σ (.n (val% «verify_tables» "x@5")), dsObserve)]⟩ := by
-      simp [Fs.absorb, hS4d, rateScalars]
-    rw [vtBcF, hS4, hw3, Fs.absorbAll_cons, h1, absorbAll_short _ _ _ (by simp)]
-    rfl
-  have hin2 : ([.n (val% «verify_tables» "rate[0]@2"), .n (val% «verify_tables» "rate[1]@2"), .n (val% «verify_tables» "rate[2]@2"), .n (val% «verify_tables» "rate[3]@2"), .n (val% «verify_tables» "rate[4]@2"), .n (val% «verify_tables» "rate[5]@2"), .n (val% «verify_tables» "rate[6]@2"), .n (val% «verify_tables» "rate[7]@2"), .n (val% «verify_tables» "nxt[8]@1"),
-      .n (val% «verify_tables» "nxt[9]@1"), .n (val% «verify_tables» "nxt[10]@1"), .n (val% «verify_tables» "nxt[11]@1"), .n (val% «verify_tables» "nxt[12]@1")] : List V).map σ = rateOf S7.pend ++ S7.cap := by
-    rw [rateOf_eq_cells _ (by simp [hS7d])]
-    simp only [hS7d, hcap, List.map_cons, List.map_nil, pendCells, List.flatMap_cons,
-      List.flatMap_nil, List.length_cons, List.length_nil, List.cons_append, List.nil_append,
-      List.append_nil, ← e4, ← e5, ← e6, z6, z7]
-    rfl
-  rw [hin2] at hP2 hC2
-  refine ⟨hxs.symm, ?_, ?_, ?_, ?_, ?_, d43, d47, d51⟩
-  · rw [l4, List.getD_append_right _ _ _ _ (by omega)]; simp [hxl]
-  · rw [l5, List.getD_append_right _ _ _ _ (by omega)]; simp [hxl]
-  · rw [l6, List.getD_append_right _ _ _ _ (by omega)]; simp [hxl]
-  · rw [vtBcR0, hS7]
-    simp only [Fs.squeeze, Fs.perm]
-    exact challengeT_value (s0 := .n (val% «verify_tables» "nxt[0]@2")) (b := 1551) rfl (hP2 0 (by omega))
-  · rw [hS7]
-    simp only [Fs.squeeze, Fs.perm]
-    have e : ∀ k, 1551 + 8 + k = 1559 + k := fun k => by omega
-    simp only [e] at hC2
-    rw [← hC2]
-    rfl
-
-/-- A call's returns are the oracle's. -/
-theorem vtB_callRets (hl : args.length = 21) (n : ℕ) {f : FnId} {as rs : List V}
-    (heq : stmtsEqb [.call f as rs] ((vtAt n).take 1) = true) :
-    rs.map σv = rs.map fun v ↦ wo v.idx := by
-  have g := vt_goodAt (rd := rd) (w := wo) hl n _ heq
-  exact List.map_congr_left fun v hv ↦ g v hv
-
-theorem vt_range8 (wo : ℕ → E) (b : ℕ) : (List.range 8).map (fun i ↦ wo (b + i)) =
-    [wo b, wo (b + 1), wo (b + 2), wo (b + 3), wo (b + 4), wo (b + 5), wo (b + 6), wo (b + 7)] := by
-  simp [List.range_succ]
-
-set_option maxRecDepth 10000 in
-/-- **The bytecode share, honestly**: with the cursor holding the four framework words and the
-share's ten, `fp_w` the sixteen slot weights, `bc_point` the honest slot point, the oracle
-returning the three tail rounds' words, and the last claim accepted, the share's stores into
-`bc_point`, its three `opening_tail_round` calls, its read of the value and its closing check
-hold; the share, the value, the last round's capacity and the cursor after it are the honest
-ones. -/
-theorem vtB_bc (hl : args.length = 21) {xs w weights : List E} (hxl : xs.length = 4)
-    (hwl : w.length = 10) (hcur : ReadsAt rd (args.getD 5 0) (xs ++ w))
-    (hW16 : weights.length = 16) (hW : ReadsAt rd (args.getD 13 0) weights)
-    (hpt : ReadsAt rd (args.getD 19 0) (vtBcPoint (vtF0 args xs) w))
-    (hw1 : (List.range 8).map (fun i ↦ wo (1572 + i)) = (vtBcR1 (vtF0 args xs) w).1 ++
-      [args.getD 5 0 * gen ^ 7 * gen ^ 2, (vtBcR1 (vtF0 args xs) w).2.1,
-        (vtBcR1 (vtF0 args xs) w).2.2])
-    (hw2 : (List.range 8).map (fun i ↦ wo (1580 + i)) = (vtBcR2 (vtF0 args xs) w).1 ++
-      [args.getD 5 0 * gen ^ 7 * gen ^ 2 * gen ^ 2, (vtBcR2 (vtF0 args xs) w).2.1,
-        (vtBcR2 (vtF0 args xs) w).2.2])
-    (hw3 : (List.range 8).map (fun i ↦ wo (1588 + i)) = (vtBcR3 (vtF0 args xs) w).1 ++
-      [args.getD 5 0 * gen ^ 7 * gen ^ 2 * gen ^ 2 * gen ^ 2, (vtBcR3 (vtF0 args xs) w).2.1,
-        (vtBcR3 (vtF0 args xs) w).2.2])
-    (hacc : (vtBcR3 (vtF0 args xs) w).2.1 =
-      dot (eqKernel (vtBcPoint (vtF0 args xs) w)) weights * w.getD 9 0) :
-    VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (val% «verify_tables» "nxt[0]@2")) (.n (val% «verify_tables» "bc_point")) 0)) ∧
-    VSH (coreProgram.Rel rd) rd σv (.call fn_idx% «opening_tail_round» [.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"),
-      .n (val% «verify_tables» "nxt[12]@2"), .n (val% «verify_tables» "bfs0@1~9"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"),
-      .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")]) ∧
-    VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (val% «verify_tables» "bc_r@1")) (.n (val% «verify_tables» "bc_point")) 1)) ∧
-    VSH (coreProgram.Rel rd) rd σv (.call fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"),
-      .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"),
-      .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")]) ∧
-    VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (val% «verify_tables» "bc_r@2")) (.n (val% «verify_tables» "bc_point")) 2)) ∧
-    VSH (coreProgram.Rel rd) rd σv (.call fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"),
-      .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "bfs1@3"), .n (val% «verify_tables» "bfs2@3"), .n (val% «verify_tables» "bfs3@3"), .n (val% «verify_tables» "bfs4@3"), .n (val% «verify_tables» "cursor@4"),
-      .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")]) ∧
-    VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (val% «verify_tables» "bc_r@3")) (.n (val% «verify_tables» "bc_point")) 3)) ∧
-    VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (val% «verify_tables» "x@8")) (.n (val% «verify_tables» "cursor@4")) 0)) ∧
-    VSH (coreProgram.Rel rd) rd σv (.atom (.assertEq (.n (val% «verify_tables» "bc_claim@4")) (.n (val% «verify_tables» "s50#0")))) ∧
-    σv (.n (val% «verify_tables» "x@5")) = w.getD 0 0 ∧ σv (.n (val% «verify_tables» "x@8")) = w.getD 9 0 ∧
-    [σv (.n (val% «verify_tables» "bfs0@3")), σv (.n (val% «verify_tables» "bfs1@3")), σv (.n (val% «verify_tables» "bfs2@3")), σv (.n (val% «verify_tables» "bfs3@3")), σv (.n (val% «verify_tables» "bfs4@3"))] =
-      (vtBcR3 (vtF0 args xs) w).1 ∧
-    σv (.n (val% «verify_tables» "cursor@4")) = args.getD 5 0 * gen ^ 13 := by
-  obtain ⟨-, e40, e44, e48, e67, ecap, d43, d47, d51⟩ := vtB_fresh (wo := wo) hl hxl hwl hcur
-  have p : ∀ i < (val% «verify_tables» "sp[0]@1"), σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
-  have hlen : (xs ++ w).length = 14 := by simp [hxl, hwl]
-  have hc : ∀ k (hk : k < 10), LoadHolds rd (args.getD 5 0) (4 + k) (w.getD k 0) := fun k hk ↦ by
-    have := hcur (4 + k) (by rw [hlen]; omega)
-    rw [List.getElem_append_right (by omega)] at this
-    simp only [hxl, Nat.add_sub_cancel_left] at this
-    rwa [List.getD_eq_getElem w 0 (by omega)]
-  have hw13 : ∀ i < 16, LoadHolds rd (σv (.n (val% «verify_tables» "fp_w"))) i (weights.getD i 0) := fun i hi ↦ by
-    rw [p 13 (by norm_num), List.getD_eq_getElem weights 0 (by omega)]; exact hW i (by omega)
-  have hpt19 : ∀ i < 4, LoadHolds rd (σv (.n (val% «verify_tables» "bc_point"))) i ((vtBcPoint (vtF0 args xs) w).getD i 0) :=
-    fun i hi ↦ by
-      have h4 : (vtBcPoint (vtF0 args xs) w).length = 4 := rfl
-      rw [p 19 (by norm_num), List.getD_eq_getElem (vtBcPoint (vtF0 args xs) w) 0 (by omega)]
-      exact hpt i (by omega)
-  -- the calls' returns
-  have r1 := vtB_callRets (rd := rd) (wo := wo) hl 1635 (f := fn_idx% «opening_tail_round»)
-    (as := [.n (val% «verify_tables» "nxt[8]@2"), .n (val% «verify_tables» "nxt[9]@2"), .n (val% «verify_tables» "nxt[10]@2"), .n (val% «verify_tables» "nxt[11]@2"), .n (val% «verify_tables» "nxt[12]@2"), .n (val% «verify_tables» "bfs0@1~9"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")])
-    (rs := [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")])
-    (by decide +kernel)
-  have r2 := vtB_callRets (rd := rd) (wo := wo) hl 1637 (f := fn_idx% «opening_tail_round»)
-    (as := [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "bfs1@1"), .n (val% «verify_tables» "bfs2@1"), .n (val% «verify_tables» "bfs3@1"), .n (val% «verify_tables» "bfs4@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")])
-    (rs := [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")])
-    (by decide +kernel)
-  have r3 := vtB_callRets (rd := rd) (wo := wo) hl 1639 (f := fn_idx% «opening_tail_round»)
-    (as := [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "bfs1@2"), .n (val% «verify_tables» "bfs2@2"), .n (val% «verify_tables» "bfs3@2"), .n (val% «verify_tables» "bfs4@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")])
-    (rs := [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "bfs1@3"), .n (val% «verify_tables» "bfs2@3"), .n (val% «verify_tables» "bfs3@3"), .n (val% «verify_tables» "bfs4@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")])
-    (by decide +kernel)
-  simp only [List.map_cons, List.map_nil] at r1 r2 r3
-  rw [vt_range8] at hw1 hw2 hw3
-  obtain ⟨q1, u1, v1, s1⟩ := vt_split8 (C := (vtBcR1 (vtF0 args xs) w).1) rfl (r1.trans hw1)
-  obtain ⟨q2, u2, v2, s2⟩ := vt_split8 (C := (vtBcR2 (vtF0 args xs) w).1) rfl (r2.trans hw2)
-  obtain ⟨q3, u3, v3, s3⟩ := vt_split8 (C := (vtBcR3 (vtF0 args xs) w).1) rfl (r3.trans hw3)
-  -- the value
-  have hm : LoadHolds rd (σv (.n (val% «verify_tables» "cursor@4"))) 0 (w.getD 9 0) := by
-    rw [u3, loadHolds_mul_gen_pow, loadHolds_mul_gen_pow, loadHolds_mul_gen_pow,
-      loadHolds_mul_gen_pow]
-    exact hc 9 (by norm_num)
-  obtain ⟨e1905, l1951⟩ := vt_readAt (rd := rd) (w := wo) hl 1646 (d := .n (val% «verify_tables» "x@8")) (p := .n (val% «verify_tables» "cursor@4"))
-    (off := 0) (by decide +kernel) (by decide +kernel) hm
-  -- the round's arithmetic and the fold of `fp_w`
-  have a1932 := vtB_pureAt (rd := rd) (wo := wo) hl 1627 (.const (.n (val% «verify_tables» "bc_claim@1~0")) (word 1 0)) (by decide +kernel)
-  have a1933 := vtB_pureAt (rd := rd) (wo := wo) hl 1628 (.add (.n (val% «verify_tables» "bc_claim@1~1")) (.n (val% «verify_tables» "bc_claim@1~0")) (.n (val% «verify_tables» "nxt[0]@2"))) (by decide +kernel)
-  have a1934 := vtB_pureAt (rd := rd) (wo := wo) hl 1629 (.mul (.n (val% «verify_tables» "bc_claim@1~2")) (.n (val% «verify_tables» "bc_claim@1~1")) (.n (val% «verify_tables» "bc_msg[2]"))) (by decide +kernel)
-  have a1935 := vtB_pureAt (rd := rd) (wo := wo) hl 1630 (.add (.n (val% «verify_tables» "bc_claim@1~3")) (.n (val% «verify_tables» "bc_msg[0]")) (.n (val% «verify_tables» "bc_claim@1~2"))) (by decide +kernel)
-  have a1936 := vtB_pureAt (rd := rd) (wo := wo) hl 1631 (.mul (.n (val% «verify_tables» "bc_claim@1~4")) (.n (val% «verify_tables» "nxt[0]@2")) (.n (val% «verify_tables» "bc_claim@1~3"))) (by decide +kernel)
-  have a1937 := vtB_pureAt (rd := rd) (wo := wo) hl 1632 (.add (.n (val% «verify_tables» "bc_claim@1")) (.n (val% «verify_tables» "bc_msg[1]")) (.n (val% «verify_tables» "bc_claim@1~4"))) (by decide +kernel)
-  have a1938 := vtB_pureAt (rd := rd) (wo := wo) hl 1633 (.const (.n (val% «verify_tables» "bfs0@1~8")) (word 128 0)) (by decide +kernel)
-  have a1939 := vtB_pureAt (rd := rd) (wo := wo) hl 1634 (.mul (.n (val% «verify_tables» "bfs0@1~9")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "bfs0@1~8"))) (by decide +kernel)
-  have c0 := vtB_pureAt (rd := rd) (wo := wo) hl 1641 (.copy (.n (val% «verify_tables» "sp[0]@2")) (.n (val% «verify_tables» "bfs0@3"))) (by decide +kernel)
-  have c1 := vtB_pureAt (rd := rd) (wo := wo) hl 1642 (.copy (.n (val% «verify_tables» "sp[1]@2")) (.n (val% «verify_tables» "bfs1@3"))) (by decide +kernel)
-  have c2 := vtB_pureAt (rd := rd) (wo := wo) hl 1643 (.copy (.n (val% «verify_tables» "sp[2]@2")) (.n (val% «verify_tables» "bfs2@3"))) (by decide +kernel)
-  have c3 := vtB_pureAt (rd := rd) (wo := wo) hl 1644 (.copy (.n (val% «verify_tables» "sp[3]@2")) (.n (val% «verify_tables» "bfs3@3"))) (by decide +kernel)
-  have c4 := vtB_pureAt (rd := rd) (wo := wo) hl 1645 (.copy (.n (val% «verify_tables» "sp[4]@2")) (.n (val% «verify_tables» "bfs4@3"))) (by decide +kernel)
-  have cv := vtB_pureAt (rd := rd) (wo := wo) hl 1647 (.copy (.n (val% «verify_tables» "rate[0]@3")) (.n (val% «verify_tables» "x@8"))) (by decide +kernel)
-  have a1957 := vtB_pureAt (rd := rd) (wo := wo) hl 1652 (.add (.n (val% «verify_tables» "s48.u0.s1#1")) (.n (val% «verify_tables» "w_lo@1")) (.n (val% «verify_tables» "s48.u0.s1#0"))) (by decide +kernel)
-  have a1958 := vtB_pureAt (rd := rd) (wo := wo) hl 1653 (.mul (.n (val% «verify_tables» "s48.u0.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s48.u0.s1#1"))) (by decide +kernel)
-  have a1959 := vtB_pureAt (rd := rd) (wo := wo) hl 1654 (.add (.n (val% «verify_tables» "w_fold[0]")) (.n (val% «verify_tables» "w_lo@1")) (.n (val% «verify_tables» "s48.u0.s1#2"))) (by decide +kernel)
-  have a1962 := vtB_pureAt (rd := rd) (wo := wo) hl 1657 (.add (.n (val% «verify_tables» "s48.u1.s1#1")) (.n (val% «verify_tables» "w_lo@2")) (.n (val% «verify_tables» "s48.u1.s1#0"))) (by decide +kernel)
-  have a1963 := vtB_pureAt (rd := rd) (wo := wo) hl 1658 (.mul (.n (val% «verify_tables» "s48.u1.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s48.u1.s1#1"))) (by decide +kernel)
-  have a1964 := vtB_pureAt (rd := rd) (wo := wo) hl 1659 (.add (.n (val% «verify_tables» "w_fold[1]")) (.n (val% «verify_tables» "w_lo@2")) (.n (val% «verify_tables» "s48.u1.s1#2"))) (by decide +kernel)
-  have a1967 := vtB_pureAt (rd := rd) (wo := wo) hl 1662 (.add (.n (val% «verify_tables» "s48.u2.s1#1")) (.n (val% «verify_tables» "w_lo@3")) (.n (val% «verify_tables» "s48.u2.s1#0"))) (by decide +kernel)
-  have a1968 := vtB_pureAt (rd := rd) (wo := wo) hl 1663 (.mul (.n (val% «verify_tables» "s48.u2.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s48.u2.s1#1"))) (by decide +kernel)
-  have a1969 := vtB_pureAt (rd := rd) (wo := wo) hl 1664 (.add (.n (val% «verify_tables» "w_fold[2]")) (.n (val% «verify_tables» "w_lo@3")) (.n (val% «verify_tables» "s48.u2.s1#2"))) (by decide +kernel)
-  have a1972 := vtB_pureAt (rd := rd) (wo := wo) hl 1667 (.add (.n (val% «verify_tables» "s48.u3.s1#1")) (.n (val% «verify_tables» "w_lo@4")) (.n (val% «verify_tables» "s48.u3.s1#0"))) (by decide +kernel)
-  have a1973 := vtB_pureAt (rd := rd) (wo := wo) hl 1668 (.mul (.n (val% «verify_tables» "s48.u3.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s48.u3.s1#1"))) (by decide +kernel)
-  have a1974 := vtB_pureAt (rd := rd) (wo := wo) hl 1669 (.add (.n (val% «verify_tables» "w_fold[3]")) (.n (val% «verify_tables» "w_lo@4")) (.n (val% «verify_tables» "s48.u3.s1#2"))) (by decide +kernel)
-  have a1977 := vtB_pureAt (rd := rd) (wo := wo) hl 1672 (.add (.n (val% «verify_tables» "s48.u4.s1#1")) (.n (val% «verify_tables» "w_lo@5")) (.n (val% «verify_tables» "s48.u4.s1#0"))) (by decide +kernel)
-  have a1978 := vtB_pureAt (rd := rd) (wo := wo) hl 1673 (.mul (.n (val% «verify_tables» "s48.u4.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s48.u4.s1#1"))) (by decide +kernel)
-  have a1979 := vtB_pureAt (rd := rd) (wo := wo) hl 1674 (.add (.n (val% «verify_tables» "w_fold[4]")) (.n (val% «verify_tables» "w_lo@5")) (.n (val% «verify_tables» "s48.u4.s1#2"))) (by decide +kernel)
-  have a1982 := vtB_pureAt (rd := rd) (wo := wo) hl 1677 (.add (.n (val% «verify_tables» "s48.u5.s1#1")) (.n (val% «verify_tables» "w_lo@6")) (.n (val% «verify_tables» "s48.u5.s1#0"))) (by decide +kernel)
-  have a1983 := vtB_pureAt (rd := rd) (wo := wo) hl 1678 (.mul (.n (val% «verify_tables» "s48.u5.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s48.u5.s1#1"))) (by decide +kernel)
-  have a1984 := vtB_pureAt (rd := rd) (wo := wo) hl 1679 (.add (.n (val% «verify_tables» "w_fold[5]")) (.n (val% «verify_tables» "w_lo@6")) (.n (val% «verify_tables» "s48.u5.s1#2"))) (by decide +kernel)
-  have a1987 := vtB_pureAt (rd := rd) (wo := wo) hl 1682 (.add (.n (val% «verify_tables» "s48.u6.s1#1")) (.n (val% «verify_tables» "w_lo@7")) (.n (val% «verify_tables» "s48.u6.s1#0"))) (by decide +kernel)
-  have a1988 := vtB_pureAt (rd := rd) (wo := wo) hl 1683 (.mul (.n (val% «verify_tables» "s48.u6.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s48.u6.s1#1"))) (by decide +kernel)
-  have a1989 := vtB_pureAt (rd := rd) (wo := wo) hl 1684 (.add (.n (val% «verify_tables» "w_fold[6]")) (.n (val% «verify_tables» "w_lo@7")) (.n (val% «verify_tables» "s48.u6.s1#2"))) (by decide +kernel)
-  have a1992 := vtB_pureAt (rd := rd) (wo := wo) hl 1687 (.add (.n (val% «verify_tables» "s48.u7.s1#1")) (.n (val% «verify_tables» "w_lo@8")) (.n (val% «verify_tables» "s48.u7.s1#0"))) (by decide +kernel)
-  have a1993 := vtB_pureAt (rd := rd) (wo := wo) hl 1688 (.mul (.n (val% «verify_tables» "s48.u7.s1#2")) (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "s48.u7.s1#1"))) (by decide +kernel)
-  have a1994 := vtB_pureAt (rd := rd) (wo := wo) hl 1689 (.add (.n (val% «verify_tables» "w_fold[7]")) (.n (val% «verify_tables» "w_lo@8")) (.n (val% «verify_tables» "s48.u7.s1#2"))) (by decide +kernel)
-  have a1996 := vtB_pureAt (rd := rd) (wo := wo) hl 1691 (.add (.n (val% «verify_tables» "s49.u1.s1.u0.s2#0")) (.n (val% «verify_tables» "w_fold[0]")) (.n (val% «verify_tables» "w_fold[1]"))) (by decide +kernel)
-  have a1997 := vtB_pureAt (rd := rd) (wo := wo) hl 1692 (.mul (.n (val% «verify_tables» "s49.u1.s1.u0.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s49.u1.s1.u0.s2#0"))) (by decide +kernel)
-  have a1998 := vtB_pureAt (rd := rd) (wo := wo) hl 1693 (.add (.n (val% «verify_tables» "w_fold[8]")) (.n (val% «verify_tables» "w_fold[0]")) (.n (val% «verify_tables» "s49.u1.s1.u0.s2#1"))) (by decide +kernel)
-  have a1999 := vtB_pureAt (rd := rd) (wo := wo) hl 1694 (.add (.n (val% «verify_tables» "s49.u1.s1.u1.s2#0")) (.n (val% «verify_tables» "w_fold[2]")) (.n (val% «verify_tables» "w_fold[3]"))) (by decide +kernel)
-  have a2000 := vtB_pureAt (rd := rd) (wo := wo) hl 1695 (.mul (.n (val% «verify_tables» "s49.u1.s1.u1.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s49.u1.s1.u1.s2#0"))) (by decide +kernel)
-  have a2001 := vtB_pureAt (rd := rd) (wo := wo) hl 1696 (.add (.n (val% «verify_tables» "w_fold[9]")) (.n (val% «verify_tables» "w_fold[2]")) (.n (val% «verify_tables» "s49.u1.s1.u1.s2#1"))) (by decide +kernel)
-  have a2002 := vtB_pureAt (rd := rd) (wo := wo) hl 1697 (.add (.n (val% «verify_tables» "s49.u1.s1.u2.s2#0")) (.n (val% «verify_tables» "w_fold[4]")) (.n (val% «verify_tables» "w_fold[5]"))) (by decide +kernel)
-  have a2003 := vtB_pureAt (rd := rd) (wo := wo) hl 1698 (.mul (.n (val% «verify_tables» "s49.u1.s1.u2.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s49.u1.s1.u2.s2#0"))) (by decide +kernel)
-  have a2004 := vtB_pureAt (rd := rd) (wo := wo) hl 1699 (.add (.n (val% «verify_tables» "w_fold[10]")) (.n (val% «verify_tables» "w_fold[4]")) (.n (val% «verify_tables» "s49.u1.s1.u2.s2#1"))) (by decide +kernel)
-  have a2005 := vtB_pureAt (rd := rd) (wo := wo) hl 1700 (.add (.n (val% «verify_tables» "s49.u1.s1.u3.s2#0")) (.n (val% «verify_tables» "w_fold[6]")) (.n (val% «verify_tables» "w_fold[7]"))) (by decide +kernel)
-  have a2006 := vtB_pureAt (rd := rd) (wo := wo) hl 1701 (.mul (.n (val% «verify_tables» "s49.u1.s1.u3.s2#1")) (.n (val% «verify_tables» "rj@1")) (.n (val% «verify_tables» "s49.u1.s1.u3.s2#0"))) (by decide +kernel)
-  have a2007 := vtB_pureAt (rd := rd) (wo := wo) hl 1702 (.add (.n (val% «verify_tables» "w_fold[11]")) (.n (val% «verify_tables» "w_fold[6]")) (.n (val% «verify_tables» "s49.u1.s1.u3.s2#1"))) (by decide +kernel)
-  have a2009 := vtB_pureAt (rd := rd) (wo := wo) hl 1704 (.add (.n (val% «verify_tables» "s49.u2.s1.u0.s2#0")) (.n (val% «verify_tables» "w_fold[8]")) (.n (val% «verify_tables» "w_fold[9]"))) (by decide +kernel)
-  have a2010 := vtB_pureAt (rd := rd) (wo := wo) hl 1705 (.mul (.n (val% «verify_tables» "s49.u2.s1.u0.s2#1")) (.n (val% «verify_tables» "rj@2")) (.n (val% «verify_tables» "s49.u2.s1.u0.s2#0"))) (by decide +kernel)
-  have a2011 := vtB_pureAt (rd := rd) (wo := wo) hl 1706 (.add (.n (val% «verify_tables» "w_fold[12]")) (.n (val% «verify_tables» "w_fold[8]")) (.n (val% «verify_tables» "s49.u2.s1.u0.s2#1"))) (by decide +kernel)
-  have a2012 := vtB_pureAt (rd := rd) (wo := wo) hl 1707 (.add (.n (val% «verify_tables» "s49.u2.s1.u1.s2#0")) (.n (val% «verify_tables» "w_fold[10]")) (.n (val% «verify_tables» "w_fold[11]"))) (by decide +kernel)
-  have a2013 := vtB_pureAt (rd := rd) (wo := wo) hl 1708 (.mul (.n (val% «verify_tables» "s49.u2.s1.u1.s2#1")) (.n (val% «verify_tables» "rj@2")) (.n (val% «verify_tables» "s49.u2.s1.u1.s2#0"))) (by decide +kernel)
-  have a2014 := vtB_pureAt (rd := rd) (wo := wo) hl 1709 (.add (.n (val% «verify_tables» "w_fold[13]")) (.n (val% «verify_tables» "w_fold[10]")) (.n (val% «verify_tables» "s49.u2.s1.u1.s2#1"))) (by decide +kernel)
-  have a2016 := vtB_pureAt (rd := rd) (wo := wo) hl 1711 (.add (.n (val% «verify_tables» "s49.u3.s1.u0.s2#0")) (.n (val% «verify_tables» "w_fold[12]")) (.n (val% «verify_tables» "w_fold[13]"))) (by decide +kernel)
-  have a2017 := vtB_pureAt (rd := rd) (wo := wo) hl 1712 (.mul (.n (val% «verify_tables» "s49.u3.s1.u0.s2#1")) (.n (val% «verify_tables» "rj@3")) (.n (val% «verify_tables» "s49.u3.s1.u0.s2#0"))) (by decide +kernel)
-  have a2018 := vtB_pureAt (rd := rd) (wo := wo) hl 1713 (.add (.n (val% «verify_tables» "w_fold[14]")) (.n (val% «verify_tables» "w_fold[12]")) (.n (val% «verify_tables» "s49.u3.s1.u0.s2#1"))) (by decide +kernel)
-  have a2019 := vtB_pureAt (rd := rd) (wo := wo) hl 1714 (.mul (.n (val% «verify_tables» "s50#0")) (.n (val% «verify_tables» "w_fold[14]")) (.n (val% «verify_tables» "x@8"))) (by decide +kernel)
-  have w0 := (vt_readAt (rd := rd) (w := wo) hl 1650 (d := (.n (val% «verify_tables» "w_lo@1"))) (by decide +kernel) (by decide +kernel) (hw13 0 (by norm_num))).1
-  have w1 := (vt_readAt (rd := rd) (w := wo) hl 1651 (d := (.n (val% «verify_tables» "s48.u0.s1#0"))) (by decide +kernel) (by decide +kernel) (hw13 1 (by norm_num))).1
-  have w2 := (vt_readAt (rd := rd) (w := wo) hl 1655 (d := (.n (val% «verify_tables» "w_lo@2"))) (by decide +kernel) (by decide +kernel) (hw13 2 (by norm_num))).1
-  have w3 := (vt_readAt (rd := rd) (w := wo) hl 1656 (d := (.n (val% «verify_tables» "s48.u1.s1#0"))) (by decide +kernel) (by decide +kernel) (hw13 3 (by norm_num))).1
-  have w4 := (vt_readAt (rd := rd) (w := wo) hl 1660 (d := (.n (val% «verify_tables» "w_lo@3"))) (by decide +kernel) (by decide +kernel) (hw13 4 (by norm_num))).1
-  have w5 := (vt_readAt (rd := rd) (w := wo) hl 1661 (d := (.n (val% «verify_tables» "s48.u2.s1#0"))) (by decide +kernel) (by decide +kernel) (hw13 5 (by norm_num))).1
-  have w6 := (vt_readAt (rd := rd) (w := wo) hl 1665 (d := (.n (val% «verify_tables» "w_lo@4"))) (by decide +kernel) (by decide +kernel) (hw13 6 (by norm_num))).1
-  have w7 := (vt_readAt (rd := rd) (w := wo) hl 1666 (d := (.n (val% «verify_tables» "s48.u3.s1#0"))) (by decide +kernel) (by decide +kernel) (hw13 7 (by norm_num))).1
-  have w8 := (vt_readAt (rd := rd) (w := wo) hl 1670 (d := (.n (val% «verify_tables» "w_lo@5"))) (by decide +kernel) (by decide +kernel) (hw13 8 (by norm_num))).1
-  have w9 := (vt_readAt (rd := rd) (w := wo) hl 1671 (d := (.n (val% «verify_tables» "s48.u4.s1#0"))) (by decide +kernel) (by decide +kernel) (hw13 9 (by norm_num))).1
-  have w10 := (vt_readAt (rd := rd) (w := wo) hl 1675 (d := (.n (val% «verify_tables» "w_lo@6"))) (by decide +kernel) (by decide +kernel) (hw13 10 (by norm_num))).1
-  have w11 := (vt_readAt (rd := rd) (w := wo) hl 1676 (d := (.n (val% «verify_tables» "s48.u5.s1#0"))) (by decide +kernel) (by decide +kernel) (hw13 11 (by norm_num))).1
-  have w12 := (vt_readAt (rd := rd) (w := wo) hl 1680 (d := (.n (val% «verify_tables» "w_lo@7"))) (by decide +kernel) (by decide +kernel) (hw13 12 (by norm_num))).1
-  have w13 := (vt_readAt (rd := rd) (w := wo) hl 1681 (d := (.n (val% «verify_tables» "s48.u6.s1#0"))) (by decide +kernel) (by decide +kernel) (hw13 13 (by norm_num))).1
-  have w14 := (vt_readAt (rd := rd) (w := wo) hl 1685 (d := (.n (val% «verify_tables» "w_lo@8"))) (by decide +kernel) (by decide +kernel) (hw13 14 (by norm_num))).1
-  have w15 := (vt_readAt (rd := rd) (w := wo) hl 1686 (d := (.n (val% «verify_tables» "s48.u7.s1#0"))) (by decide +kernel) (by decide +kernel) (hw13 15 (by norm_num))).1
-  have l0 := (vt_readAt (rd := rd) (w := wo) hl 1649 (d := (.n (val% «verify_tables» "r0"))) (by decide +kernel) (by decide +kernel) (hpt19 0 (by norm_num))).1
-  have l1 := (vt_readAt (rd := rd) (w := wo) hl 1690 (d := (.n (val% «verify_tables» "rj@1"))) (by decide +kernel) (by decide +kernel) (hpt19 1 (by norm_num))).1
-  have l2 := (vt_readAt (rd := rd) (w := wo) hl 1703 (d := (.n (val% «verify_tables» "rj@2"))) (by decide +kernel) (by decide +kernel) (hpt19 2 (by norm_num))).1
-  have l3 := (vt_readAt (rd := rd) (w := wo) hl 1710 (d := (.n (val% «verify_tables» "rj@3"))) (by decide +kernel) (by decide +kernel) (hpt19 3 (by norm_num))).1
-  simp only [Atom.Holds] at a1932 a1933 a1934 a1935 a1936 a1937 a1938 a1939 c0 c1 c2 c3
-  simp only [Atom.Holds] at c4 cv a1957 a1958 a1959 a1962 a1963 a1964 a1967 a1968 a1969 a1972
-  simp only [Atom.Holds] at a1973 a1974 a1977 a1978 a1979 a1982 a1983 a1984 a1987 a1988 a1989 a1992
-  simp only [Atom.Holds] at a1993 a1994 a1996 a1997 a1998 a1999 a2000 a2001 a2002 a2003 a2004 a2005
-  simp only [Atom.Holds] at a2006 a2007 a2009 a2010 a2011 a2012 a2013 a2014 a2016 a2017 a2018 a2019
-  simp only [vtBcPoint, List.getD_cons_zero, List.getD_cons_succ] at l0 l1 l2 l3
-  have p5 := p 5 (by norm_num)
-  generalize vtσ rd wo args = σ at *
-  have h1875 : σ (.n (val% «verify_tables» "bfs0@1~9")) = args.getD 5 0 * gen ^ 7 := by
-    rw [a1939, a1938, p5, show (128 : ℕ) = 2 ^ 7 by norm_num, word_two_pow (by norm_num)]
-  have h1873 : σ (.n (val% «verify_tables» "bc_claim@1")) = vtBcCl1 (vtF0 args xs) w := by
-    rw [a1937, a1936, a1935, a1934, a1933, a1932, word_one, d43, d47, d51, e40, e44, e48, e67,
-      vtBcCl1]
-  have e1972 : σ (.n (val% «verify_tables» "w_fold[14]")) = multilinearEval ((List.range 16).map fun i ↦ weights.getD i 0)
-      (vtBcPoint (vtF0 args xs) w) := by
-    rw [a2018, a2017, a2016, a2011, a2010, a2009, a2014, a2013, a2012, a1998, a1997, a1996,
-      a2001, a2000, a1999, a2004, a2003, a2002, a2007, a2006, a2005, a1959, a1958, a1957,
-      a1964, a1963, a1962, a1969, a1968, a1967, a1974, a1973, a1972, a1979, a1978, a1977,
-      a1984, a1983, a1982, a1989, a1988, a1987, a1994, a1993, a1992, l0, l1, l2, l3,
-      w0, w1, w2, w3, w4, w5, w6, w7, w8, w9, w10, w11, w12, w13, w14, w15]
-    simp only [vtBcPoint, multilinearEval, List.range_succ, List.range_zero,
+/-- **The weights' fold** at the slot point, times the value: `dot (eqKernel point) weights · x`. -/
+theorem vtB_bcFold (hl : args.length = 18) (hpt : ReadsAt rd (σv (.n 16)) (vtBcPt σv))
+    {weights : List E} (hwl : weights.length = 16) (hW : ReadsAt rd (σv (.n 9)) weights) :
+    σv (.n 1678) = dot (eqKernel (vtBcPt σv)) weights * σv (.n 1610) := by
+  have hw : ∀ i (hi : i < 16), LoadHolds rd (σv (.n 9)) i (weights.getD i 0) := fun i hi ↦ by
+    rw [List.getD_eq_getElem _ _ (by omega)]; exact hW i (by omega)
+  have e1647 := (vt_readAt (rd := rd) (w := wo) hl 1647 (d := .n 1613) (p := .n 16) (off := 0)
+    (by decide +kernel) (by decide +kernel) (hpt 0 (by simp [vtBcPt]))).1
+  have e1648 := (vt_readAt (rd := rd) (w := wo) hl 1648 (d := .n 1614) (p := .n 9) (off := 0)
+    (by decide +kernel) (by decide +kernel) (hw 0 (by norm_num))).1
+  have e1649 := (vt_readAt (rd := rd) (w := wo) hl 1649 (d := .n 1615) (p := .n 9) (off := 1)
+    (by decide +kernel) (by decide +kernel) (hw 1 (by norm_num))).1
+  have e1650 := vt_addAt (rd := rd) (wo := wo) hl 1650 (d := .n 1616) (x := .n 1614) (y := .n 1615) (by decide +kernel)
+  have e1651 := vt_mulAt (rd := rd) (w := wo) hl 1651 (d := 1617) (x := 1613) (y := 1616) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1652 := vt_addAt (rd := rd) (wo := wo) hl 1652 (d := .n 1618) (x := .n 1614) (y := .n 1617) (by decide +kernel)
+  have e1653 := (vt_readAt (rd := rd) (w := wo) hl 1653 (d := .n 1619) (p := .n 9) (off := 2)
+    (by decide +kernel) (by decide +kernel) (hw 2 (by norm_num))).1
+  have e1654 := (vt_readAt (rd := rd) (w := wo) hl 1654 (d := .n 1620) (p := .n 9) (off := 3)
+    (by decide +kernel) (by decide +kernel) (hw 3 (by norm_num))).1
+  have e1655 := vt_addAt (rd := rd) (wo := wo) hl 1655 (d := .n 1621) (x := .n 1619) (y := .n 1620) (by decide +kernel)
+  have e1656 := vt_mulAt (rd := rd) (w := wo) hl 1656 (d := 1622) (x := 1613) (y := 1621) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1657 := vt_addAt (rd := rd) (wo := wo) hl 1657 (d := .n 1623) (x := .n 1619) (y := .n 1622) (by decide +kernel)
+  have e1658 := (vt_readAt (rd := rd) (w := wo) hl 1658 (d := .n 1624) (p := .n 9) (off := 4)
+    (by decide +kernel) (by decide +kernel) (hw 4 (by norm_num))).1
+  have e1659 := (vt_readAt (rd := rd) (w := wo) hl 1659 (d := .n 1625) (p := .n 9) (off := 5)
+    (by decide +kernel) (by decide +kernel) (hw 5 (by norm_num))).1
+  have e1660 := vt_addAt (rd := rd) (wo := wo) hl 1660 (d := .n 1626) (x := .n 1624) (y := .n 1625) (by decide +kernel)
+  have e1661 := vt_mulAt (rd := rd) (w := wo) hl 1661 (d := 1627) (x := 1613) (y := 1626) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1662 := vt_addAt (rd := rd) (wo := wo) hl 1662 (d := .n 1628) (x := .n 1624) (y := .n 1627) (by decide +kernel)
+  have e1663 := (vt_readAt (rd := rd) (w := wo) hl 1663 (d := .n 1629) (p := .n 9) (off := 6)
+    (by decide +kernel) (by decide +kernel) (hw 6 (by norm_num))).1
+  have e1664 := (vt_readAt (rd := rd) (w := wo) hl 1664 (d := .n 1630) (p := .n 9) (off := 7)
+    (by decide +kernel) (by decide +kernel) (hw 7 (by norm_num))).1
+  have e1665 := vt_addAt (rd := rd) (wo := wo) hl 1665 (d := .n 1631) (x := .n 1629) (y := .n 1630) (by decide +kernel)
+  have e1666 := vt_mulAt (rd := rd) (w := wo) hl 1666 (d := 1632) (x := 1613) (y := 1631) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1667 := vt_addAt (rd := rd) (wo := wo) hl 1667 (d := .n 1633) (x := .n 1629) (y := .n 1632) (by decide +kernel)
+  have e1668 := (vt_readAt (rd := rd) (w := wo) hl 1668 (d := .n 1634) (p := .n 9) (off := 8)
+    (by decide +kernel) (by decide +kernel) (hw 8 (by norm_num))).1
+  have e1669 := (vt_readAt (rd := rd) (w := wo) hl 1669 (d := .n 1635) (p := .n 9) (off := 9)
+    (by decide +kernel) (by decide +kernel) (hw 9 (by norm_num))).1
+  have e1670 := vt_addAt (rd := rd) (wo := wo) hl 1670 (d := .n 1636) (x := .n 1634) (y := .n 1635) (by decide +kernel)
+  have e1671 := vt_mulAt (rd := rd) (w := wo) hl 1671 (d := 1637) (x := 1613) (y := 1636) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1672 := vt_addAt (rd := rd) (wo := wo) hl 1672 (d := .n 1638) (x := .n 1634) (y := .n 1637) (by decide +kernel)
+  have e1673 := (vt_readAt (rd := rd) (w := wo) hl 1673 (d := .n 1639) (p := .n 9) (off := 10)
+    (by decide +kernel) (by decide +kernel) (hw 10 (by norm_num))).1
+  have e1674 := (vt_readAt (rd := rd) (w := wo) hl 1674 (d := .n 1640) (p := .n 9) (off := 11)
+    (by decide +kernel) (by decide +kernel) (hw 11 (by norm_num))).1
+  have e1675 := vt_addAt (rd := rd) (wo := wo) hl 1675 (d := .n 1641) (x := .n 1639) (y := .n 1640) (by decide +kernel)
+  have e1676 := vt_mulAt (rd := rd) (w := wo) hl 1676 (d := 1642) (x := 1613) (y := 1641) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1677 := vt_addAt (rd := rd) (wo := wo) hl 1677 (d := .n 1643) (x := .n 1639) (y := .n 1642) (by decide +kernel)
+  have e1678 := (vt_readAt (rd := rd) (w := wo) hl 1678 (d := .n 1644) (p := .n 9) (off := 12)
+    (by decide +kernel) (by decide +kernel) (hw 12 (by norm_num))).1
+  have e1679 := (vt_readAt (rd := rd) (w := wo) hl 1679 (d := .n 1645) (p := .n 9) (off := 13)
+    (by decide +kernel) (by decide +kernel) (hw 13 (by norm_num))).1
+  have e1680 := vt_addAt (rd := rd) (wo := wo) hl 1680 (d := .n 1646) (x := .n 1644) (y := .n 1645) (by decide +kernel)
+  have e1681 := vt_mulAt (rd := rd) (w := wo) hl 1681 (d := 1647) (x := 1613) (y := 1646) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1682 := vt_addAt (rd := rd) (wo := wo) hl 1682 (d := .n 1648) (x := .n 1644) (y := .n 1647) (by decide +kernel)
+  have e1683 := (vt_readAt (rd := rd) (w := wo) hl 1683 (d := .n 1649) (p := .n 9) (off := 14)
+    (by decide +kernel) (by decide +kernel) (hw 14 (by norm_num))).1
+  have e1684 := (vt_readAt (rd := rd) (w := wo) hl 1684 (d := .n 1650) (p := .n 9) (off := 15)
+    (by decide +kernel) (by decide +kernel) (hw 15 (by norm_num))).1
+  have e1685 := vt_addAt (rd := rd) (wo := wo) hl 1685 (d := .n 1651) (x := .n 1649) (y := .n 1650) (by decide +kernel)
+  have e1686 := vt_mulAt (rd := rd) (w := wo) hl 1686 (d := 1652) (x := 1613) (y := 1651) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1687 := vt_addAt (rd := rd) (wo := wo) hl 1687 (d := .n 1653) (x := .n 1649) (y := .n 1652) (by decide +kernel)
+  have e1688 := (vt_readAt (rd := rd) (w := wo) hl 1688 (d := .n 1654) (p := .n 16) (off := 1)
+    (by decide +kernel) (by decide +kernel) (hpt 1 (by simp [vtBcPt]))).1
+  have e1689 := vt_addAt (rd := rd) (wo := wo) hl 1689 (d := .n 1655) (x := .n 1618) (y := .n 1623) (by decide +kernel)
+  have e1690 := vt_mulAt (rd := rd) (w := wo) hl 1690 (d := 1656) (x := 1654) (y := 1655) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1691 := vt_addAt (rd := rd) (wo := wo) hl 1691 (d := .n 1657) (x := .n 1618) (y := .n 1656) (by decide +kernel)
+  have e1692 := vt_addAt (rd := rd) (wo := wo) hl 1692 (d := .n 1658) (x := .n 1628) (y := .n 1633) (by decide +kernel)
+  have e1693 := vt_mulAt (rd := rd) (w := wo) hl 1693 (d := 1659) (x := 1654) (y := 1658) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1694 := vt_addAt (rd := rd) (wo := wo) hl 1694 (d := .n 1660) (x := .n 1628) (y := .n 1659) (by decide +kernel)
+  have e1695 := vt_addAt (rd := rd) (wo := wo) hl 1695 (d := .n 1661) (x := .n 1638) (y := .n 1643) (by decide +kernel)
+  have e1696 := vt_mulAt (rd := rd) (w := wo) hl 1696 (d := 1662) (x := 1654) (y := 1661) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1697 := vt_addAt (rd := rd) (wo := wo) hl 1697 (d := .n 1663) (x := .n 1638) (y := .n 1662) (by decide +kernel)
+  have e1698 := vt_addAt (rd := rd) (wo := wo) hl 1698 (d := .n 1664) (x := .n 1648) (y := .n 1653) (by decide +kernel)
+  have e1699 := vt_mulAt (rd := rd) (w := wo) hl 1699 (d := 1665) (x := 1654) (y := 1664) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1700 := vt_addAt (rd := rd) (wo := wo) hl 1700 (d := .n 1666) (x := .n 1648) (y := .n 1665) (by decide +kernel)
+  have e1701 := (vt_readAt (rd := rd) (w := wo) hl 1701 (d := .n 1667) (p := .n 16) (off := 2)
+    (by decide +kernel) (by decide +kernel) (hpt 2 (by simp [vtBcPt]))).1
+  have e1702 := vt_addAt (rd := rd) (wo := wo) hl 1702 (d := .n 1668) (x := .n 1657) (y := .n 1660) (by decide +kernel)
+  have e1703 := vt_mulAt (rd := rd) (w := wo) hl 1703 (d := 1669) (x := 1667) (y := 1668) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1704 := vt_addAt (rd := rd) (wo := wo) hl 1704 (d := .n 1670) (x := .n 1657) (y := .n 1669) (by decide +kernel)
+  have e1705 := vt_addAt (rd := rd) (wo := wo) hl 1705 (d := .n 1671) (x := .n 1663) (y := .n 1666) (by decide +kernel)
+  have e1706 := vt_mulAt (rd := rd) (w := wo) hl 1706 (d := 1672) (x := 1667) (y := 1671) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1707 := vt_addAt (rd := rd) (wo := wo) hl 1707 (d := .n 1673) (x := .n 1663) (y := .n 1672) (by decide +kernel)
+  have e1708 := (vt_readAt (rd := rd) (w := wo) hl 1708 (d := .n 1674) (p := .n 16) (off := 3)
+    (by decide +kernel) (by decide +kernel) (hpt 3 (by simp [vtBcPt]))).1
+  have e1709 := vt_addAt (rd := rd) (wo := wo) hl 1709 (d := .n 1675) (x := .n 1670) (y := .n 1673) (by decide +kernel)
+  have e1710 := vt_mulAt (rd := rd) (w := wo) hl 1710 (d := 1676) (x := 1674) (y := 1675) (by norm_num) (by norm_num) (by decide +kernel)
+  have e1711 := vt_addAt (rd := rd) (wo := wo) hl 1711 (d := .n 1677) (x := .n 1670) (y := .n 1676) (by decide +kernel)
+  have e1712 := vt_mulAt (rd := rd) (w := wo) hl 1712 (d := 1678) (x := 1677) (y := 1610) (by norm_num) (by norm_num) (by decide +kernel)
+  have ef : σv (.n 1677) = multilinearEval ((List.range 16).map fun i ↦ weights.getD i 0)
+      (vtBcPt σv) := by
+    simp only [e1647, e1648, e1649, e1650, e1651, e1652, e1653, e1654, e1655, e1656, e1657, e1658, e1659, e1660, e1661, e1662, e1663, e1664, e1665, e1666, e1667, e1668, e1669, e1670, e1671, e1672, e1673, e1674, e1675, e1676, e1677, e1678, e1679, e1680, e1681, e1682, e1683, e1684, e1685, e1686, e1687, e1688, e1689, e1690, e1691, e1692, e1693, e1694, e1695, e1696, e1697, e1698, e1699, e1700, e1701, e1702, e1703, e1704, e1705, e1706, e1707, e1708, e1709, e1710, e1711]
+    simp only [vtBcPt, multilinearEval, List.range_succ, List.range_zero,
       List.map_cons, List.map_nil, List.nil_append, List.cons_append, List.foldl_cons,
-      List.foldl_nil, foldPairs, List.headD_cons]
+      List.foldl_nil, foldPairs, List.headD_cons, List.getElem_cons_zero, List.getElem_cons_succ]
     ring
-  have h1973 : σ (.n (val% «verify_tables» "s50#0")) = dot (eqKernel (vtBcPoint (vtF0 args xs) w)) weights * w.getD 9 0 := by
-    rw [a2019, e1972, e1905, ← vt_list16 weights hW16,
-      multilinearEval_eq_dot weights _ hW16 (by simp [vtBcPoint])]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, l1951, ?_, e40, e1905, q3, ?_⟩
-  · show LoadHolds rd (σ (.n (val% «verify_tables» "bc_point"))) 0 (σ (.n (val% «verify_tables» "nxt[0]@2")))
-    rw [e67]; exact hpt19 0 (by norm_num)
-  · show coreProgram.Rel rd fn_idx% «opening_tail_round» [σ (.n (val% «verify_tables» "nxt[8]@2")), σ (.n (val% «verify_tables» "nxt[9]@2")), σ (.n (val% «verify_tables» "nxt[10]@2")),
-      σ (.n (val% «verify_tables» "nxt[11]@2")), σ (.n (val% «verify_tables» "nxt[12]@2")), σ (.n (val% «verify_tables» "bfs0@1~9")), σ (.n (val% «verify_tables» "bc_claim@1")), σ (.n (val% «verify_tables» "tabs"))] [σ (.n (val% «verify_tables» "bfs0@1")), σ (.n (val% «verify_tables» "bfs1@1")),
-      σ (.n (val% «verify_tables» "bfs2@1")), σ (.n (val% «verify_tables» "bfs3@1")), σ (.n (val% «verify_tables» "bfs4@1")), σ (.n (val% «verify_tables» "cursor@2")), σ (.n (val% «verify_tables» "bc_claim@2")), σ (.n (val% «verify_tables» "bc_r@1"))]
-    rw [opening_tail_round_holds]
-    refine ⟨w.getD 3 0, w.getD 4 0, fun k hk ↦ ?_, ?_⟩
-    · simp only [List.length_cons, List.length_nil] at hk
-      rw [h1875, loadHolds_mul_gen_pow]
-      interval_cases k
-      · exact hc 3 (by norm_num)
-      · exact hc 4 (by norm_num)
-    · rw [r1.trans hw1, ecap, h1875, h1873]
-      rfl
-  · show LoadHolds rd (σ (.n (val% «verify_tables» "bc_point"))) 1 (σ (.n (val% «verify_tables» "bc_r@1")))
-    rw [s1]; exact hpt19 1 (by norm_num)
-  · show coreProgram.Rel rd fn_idx% «opening_tail_round» [σ (.n (val% «verify_tables» "bfs0@1")), σ (.n (val% «verify_tables» "bfs1@1")), σ (.n (val% «verify_tables» "bfs2@1")),
-      σ (.n (val% «verify_tables» "bfs3@1")), σ (.n (val% «verify_tables» "bfs4@1")), σ (.n (val% «verify_tables» "cursor@2")), σ (.n (val% «verify_tables» "bc_claim@2")), σ (.n (val% «verify_tables» "tabs"))] [σ (.n (val% «verify_tables» "bfs0@2")), σ (.n (val% «verify_tables» "bfs1@2")),
-      σ (.n (val% «verify_tables» "bfs2@2")), σ (.n (val% «verify_tables» "bfs3@2")), σ (.n (val% «verify_tables» "bfs4@2")), σ (.n (val% «verify_tables» "cursor@3")), σ (.n (val% «verify_tables» "bc_claim@3")), σ (.n (val% «verify_tables» "bc_r@2"))]
-    rw [opening_tail_round_holds]
-    refine ⟨w.getD 5 0, w.getD 6 0, fun k hk ↦ ?_, ?_⟩
-    · simp only [List.length_cons, List.length_nil] at hk
-      rw [u1, loadHolds_mul_gen_pow, loadHolds_mul_gen_pow]
-      interval_cases k
-      · exact hc 5 (by norm_num)
-      · exact hc 6 (by norm_num)
-    · rw [r2.trans hw2, q1, u1, v1]
-      rfl
-  · show LoadHolds rd (σ (.n (val% «verify_tables» "bc_point"))) 2 (σ (.n (val% «verify_tables» "bc_r@2")))
-    rw [s2]; exact hpt19 2 (by norm_num)
-  · show coreProgram.Rel rd fn_idx% «opening_tail_round» [σ (.n (val% «verify_tables» "bfs0@2")), σ (.n (val% «verify_tables» "bfs1@2")), σ (.n (val% «verify_tables» "bfs2@2")),
-      σ (.n (val% «verify_tables» "bfs3@2")), σ (.n (val% «verify_tables» "bfs4@2")), σ (.n (val% «verify_tables» "cursor@3")), σ (.n (val% «verify_tables» "bc_claim@3")), σ (.n (val% «verify_tables» "tabs"))] [σ (.n (val% «verify_tables» "bfs0@3")), σ (.n (val% «verify_tables» "bfs1@3")),
-      σ (.n (val% «verify_tables» "bfs2@3")), σ (.n (val% «verify_tables» "bfs3@3")), σ (.n (val% «verify_tables» "bfs4@3")), σ (.n (val% «verify_tables» "cursor@4")), σ (.n (val% «verify_tables» "bc_claim@4")), σ (.n (val% «verify_tables» "bc_r@3"))]
-    rw [opening_tail_round_holds]
-    refine ⟨w.getD 7 0, w.getD 8 0, fun k hk ↦ ?_, ?_⟩
-    · simp only [List.length_cons, List.length_nil] at hk
-      rw [u2, loadHolds_mul_gen_pow, loadHolds_mul_gen_pow, loadHolds_mul_gen_pow]
-      interval_cases k
-      · exact hc 7 (by norm_num)
-      · exact hc 8 (by norm_num)
-    · rw [r3.trans hw3, q2, u2, v2]
-      rfl
-  · show LoadHolds rd (σ (.n (val% «verify_tables» "bc_point"))) 3 (σ (.n (val% «verify_tables» "bc_r@3")))
-    rw [s3]; exact hpt19 3 (by norm_num)
-  · show σ (.n (val% «verify_tables» "bc_claim@4")) + σ (.n (val% «verify_tables» "s50#0")) = 0
-    rw [e_add_eq_zero_iff, v3, h1973, hacc]
-  · rw [u3]; ring
+  rw [e1712, ef, ← vtB_list16 weights hwl, multilinearEval_eq_dot weights _ hwl rfl]
+
+set_option maxRecDepth 10000 in
+/-- **The bytecode share, honestly**: with the memory holding `fs0`'s capacity cells, the cursor's
+seven words, the first permutation's run at the `frameAddr` pointer, the slot point at `bc_point`,
+the sixteen weights at `fp_w` and a word at the last returned cursor, the three
+`opening_tail_round` calls' returns their meaning, and the last claim the accepted one, statements
+`1598 ..< 1714` hold. -/
+theorem vtB_bc (hl : args.length = 18) {C : ℕ → E} (hcur : ∀ i < 7, LoadHolds rd (σv (.n 1)) i (C i))
+    (hcap : ∀ i < 5, ∃ v, LoadHolds rd (σv (.n 0)) (8 + i) v)
+    (hfa : ∀ k < 13, LoadHolds rd (σv (.n 1595)) k (σv (.n (1576 + k))))
+    (hpt : ReadsAt rd (σv (.n 16)) (vtBcPt σv))
+    {weights : List E} (hwl : weights.length = 16) (hW : ReadsAt rd (σv (.n 9)) weights)
+    (hT1 : MeaningOpeningTailRound rd [σv (.n 1595), σv (.n 1597), σv (.n 1594), σv (.n 15)]
+      [σv (.n 1598), σv (.n 1599), σv (.n 1600), σv (.n 1601)])
+    (hT2 : MeaningOpeningTailRound rd [σv (.n 1598), σv (.n 1599), σv (.n 1600), σv (.n 15)]
+      [σv (.n 1602), σv (.n 1603), σv (.n 1604), σv (.n 1605)])
+    (hT3 : MeaningOpeningTailRound rd [σv (.n 1602), σv (.n 1603), σv (.n 1604), σv (.n 15)]
+      [σv (.n 1606), σv (.n 1607), σv (.n 1608), σv (.n 1609)])
+    (h8 : ∃ v, LoadHolds rd (σv (.n 1607)) 0 v)
+    (hacc : σv (.n 1608) = dot (eqKernel (vtBcPt σv)) weights * σv (.n 1610)) :
+    ∀ s ∈ (vtPre.drop 1598).take 116, VSH (coreProgram.Rel rd) rd σv s := by
+  have hW16 : ∀ i < 16, LoadHolds rd (σv (.n 9)) i (weights.getD i 0) := fun i hi ↦ by
+    rw [List.getD_eq_getElem _ _ (by omega)]; exact hW i (by omega)
+  have hpt4 : ∀ i < 4, LoadHolds rd (σv (.n 16)) i ((vtBcPt σv).getD i 0) := fun i hi ↦ by
+    rw [List.getD_eq_getElem _ _ (by simp [vtBcPt]; omega)]; exact hpt i (by simp [vtBcPt]; omega)
+  have rd0 : ∀ i < 5, VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (1537 + i)) (.n 0) (8 + i))) := by
+    intro i hi
+    obtain ⟨v, hv⟩ := hcap i hi
+    interval_cases i
+    · exact (vt_readAt hl 1600 (by decide +kernel) (by decide +kernel) hv).2
+    · exact (vt_readAt hl 1601 (by decide +kernel) (by decide +kernel) hv).2
+    · exact (vt_readAt hl 1602 (by decide +kernel) (by decide +kernel) hv).2
+    · exact (vt_readAt hl 1603 (by decide +kernel) (by decide +kernel) hv).2
+    · exact (vt_readAt hl 1604 (by decide +kernel) (by decide +kernel) hv).2
+  have hfa' : VSH (coreProgram.Rel rd) rd σv (.atom (.frameAddr (.n 1595) [.n 1576, .n 1577, .n 1578, .n 1579, .n 1580, .n 1581, .n 1582, .n 1583, .n 1584, .n 1585, .n 1586, .n 1587, .n 1588])) := by
+    rw [show ([.n 1576, .n 1577, .n 1578, .n 1579, .n 1580, .n 1581, .n 1582, .n 1583, .n 1584, .n 1585, .n 1586, .n 1587, .n 1588] : List V) = (List.range 13).map fun k ↦ .n (1576 + k) from rfl]
+    refine ⟨(hfa 0 (by norm_num)).1, fun k hk v hv ↦ ?_⟩
+    simp only [List.length_map, List.length_range] at hk
+    rw [(hfa k hk).2] at hv
+    simp only [Option.some.injEq] at hv
+    simp [← hv]
+  have hp : ∀ i (hi : i < 4), LoadHolds rd (σv (.n 16)) i ((vtBcPt σv)[i]'(by simp [vtBcPt]; omega)) :=
+    fun i hi ↦ hpt i (by simp [vtBcPt]; omega)
+  obtain ⟨v8, h8⟩ := h8
+  have hfold := vtB_bcFold hl hpt hwl hW
+  refine forall_slice_join (a := 1598) (l1 := 24) (l2 := 92)
+    (vtB_glue_1598 hl hcur (rd0 0 (by norm_num)) (rd0 1 (by norm_num)) (rd0 2 (by norm_num))
+      (rd0 3 (by norm_num)) (rd0 4 (by norm_num)))
+    (vtB_glue_1622 hl hW16 hpt4 (vsh_store (d := .n 1576) (hp 0 (by norm_num)) (by simp [vtBcPt])) hfa'
+      ((opening_tail_round_holds rd _ _).mpr hT1) (vsh_store (d := .n 1601) (hp 1 (by norm_num)) (by simp [vtBcPt]))
+      ((opening_tail_round_holds rd _ _).mpr hT2) (vsh_store (d := .n 1605) (hp 2 (by norm_num)) (by simp [vtBcPt]))
+      ((opening_tail_round_holds rd _ _).mpr hT3) (vsh_store (d := .n 1609) (hp 3 (by norm_num)) (by simp [vtBcPt]))
+      (vt_readAt hl 1644 (by decide +kernel) (by decide +kernel) h8).2 ?_)
+  show σv _ + σv _ = 0
+  rw [hacc, hfold]; exact e_add_self _
 
 end
 

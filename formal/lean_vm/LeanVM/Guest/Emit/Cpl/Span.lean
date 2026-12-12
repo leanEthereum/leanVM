@@ -116,7 +116,7 @@ theorem keeps_eff (i : EInstr) (st : St) : Keeps st (eff i st) := by
       · exact keeps_rdC _ _
   | slot x f d => exact (keeps_rdC _ _).trans (keeps_freshW _ _)
   | jump oc od of => exact ((keeps_rdC _ _).trans (keeps_rdC _ _)).trans (keeps_rdC _ _)
-  | keccak m0 m1 m2 m3 t b8 cap out iO oO oc => exact (keeps_rdL _ _).trans (keeps_wDerefL _ _)
+  | keccak m0 m1 m2 m3 t b8 cap out x0 x1 f => exact (keeps_rdL _ _).trans (keeps_wDerefL _ _)
   | fail _ => exact Keeps.refl _
 
 theorem keeps_fileLoad (i : EInstr) (st : St) : Keeps st (fileLoad i st) := by

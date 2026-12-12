@@ -1,29 +1,31 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.VkCA
 
-  `verify_keccak`'s head, completely: `y` in the exponent, the copies, the point, the squeezes, the
-  committed word.
+  `verify_keccak`'s head, completely: `y` in the exponent, the opening's rounds, the segment's
+  squeeze, the committed word.
 -/
 
 module
 
 import LeanVM.Guest.B1.KeccakGkr.VkHead
 public import LeanVM.Guest.B1.KeccakGkr.VkCSpec
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_keccak
 public import LeanVM.Guest.B1.KeccakGkr.LayerCBlock
 public import LeanVM.Guest.Value.Bits
 import LeanVM.Guest.B1.KeccakGkr.FsComplete
+import LeanVM.Guest.B1.KeccakGkr.Lib
 import Mathlib.Data.List.GetD
-import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.IntervalCases
 
 /-!
 # The head, completely
 
-`vkBits_complete`: on a valuation satisfying the equations of `vkBitsT` but its pins, the bits of
-`y = τ - 3` hinted, `y` in the exponent (`y_g`, `step_g = g^(y/8)`, `rem_g = g^(y%8)`) is computed and the
-section holds (its pins and its check).
+On a valuation satisfying the equations of the body (`GoodS`, the honest valuation `vkσ`):
+
+* `vkBits_complete`: the bits of `y = τ - 3` hinted, `y` in the exponent (`y_g`,
+  `step_g = g^(y/8)`, `rem_g = g^(y%8)`) is computed and the section holds (its pins, its check);
+* `vkHead_complete`: from a pointer whose memory holds `capOf S0` at `8..12`, the segment's
+  squeeze is the permutation of the five loaded words (its run from `68` holds `(⟨S0, []⟩).perm`),
+  the committed word is read at the cursor, and the head holds once the segment's store does.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -38,297 +40,186 @@ variable {C : CallRel} {rd : Reader} {S : List Atom} {w : ℕ → E} {σ : Val}
 
 theorem bitE_mul_self (b : Bool) : bitE b * bitE b = bitE b := by cases b <;> simp [bitE]
 
-theorem word3 : word 3 0 = gen ^ 2 ^ 0 + 1 := by
-  rw [word_eOfNat, show (3 : ℕ) = 2 ^ 1 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one,
-    ← word_eOfNat, word_two_pow (by decide)]; simp
-
-theorem word5 : word 5 0 = gen ^ 2 ^ 1 + 1 := by
-  rw [word_eOfNat, show (5 : ℕ) = 2 ^ 2 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one,
-    ← word_eOfNat, word_two_pow (by decide)]; norm_num
-
-theorem word17 : word 17 0 = gen ^ 2 ^ 2 + 1 := by
-  rw [word_eOfNat, show (17 : ℕ) = 2 ^ 4 ^^^ 1 from rfl, eOfNat_xor, eOfNat_one,
-    ← word_eOfNat, word_two_pow (by decide)]; norm_num
-
 theorem mulG {d x y : ℕ} (hx : x < d) (hy : y < d)
     (h : Good rd S w σ (.mul (.n d) (.n x) (.n y))) : σ (.n d) = σ (.n x) * σ (.n y) := by
   simp only [Good] at h
   rwa [ite_pos' ⟨hx, hy⟩] at h
 
-theorem div8_bits {y : ℕ} (hy : y < 32) :
-    bitsVal (fun j ↦ y.testBit (j + 3)) 2 = y / 8 := by
+theorem div8_bits {y : ℕ} (hy : y < 32) : bitsVal (fun j ↦ y.testBit (j + 3)) 2 = y / 8 := by
   interval_cases y <;> rfl
 
-theorem mod8_bits {y : ℕ} (hy : y < 32) :
-    bitsVal (fun j ↦ y.testBit j) 3 = y % 8 := by
+theorem mod8_bits {y : ℕ} (hy : y < 32) : bitsVal (fun j ↦ y.testBit j) 3 = y % 8 := by
   interval_cases y <;> rfl
 
-/-- **`y` in the exponent, completely**: `step_g = g^(y/8)` (value 34), `rem_g = g^(y%8)` (48). -/
+/-- **`y` in the exponent, completely**: `step_g = g^(y/8)` (`28`), `rem_g = g^(y%8)` (`42`). -/
 theorem vkBits_complete {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
-    (hg : ∀ s ∈ vkBitsT, pinB s = false → GoodS rd S w σ s) (h6 : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
-    (hbits : ∀ j < 5, σ (.n ((val% «verify_keccak» "y_bits[0]") + j)) = bitE ((τ - 3).testBit j)) :
-    σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4) ∧ σ (.n (val% «verify_keccak» "s5#1")) = gen ^ (τ - 3) ∧
-      σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 3) / krStep) ∧ σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 3) % krStep) ∧
+    (hg : ∀ s ∈ vkBitsT, pinB s = false → GoodS rd S w σ s) (h2 : σ (.n 2) = gen ^ τ)
+    (hbits : ∀ j < 5, σ (.n (15 + j)) = bitE ((τ - 3).testBit j)) :
+    σ (.n 12) = gen ^ (τ - 4) ∧ σ (.n 14) = gen ^ (τ - 3) ∧
+      σ (.n 28) = gen ^ ((τ - 3) / krStep) ∧ σ (.n 42) = gen ^ ((τ - 3) % krStep) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ vkBitsT next kret := by
   have gd : ∀ a, Stmt.atom a ∈ vkBitsT → pinB (.atom a) = false → Good rd S w σ a :=
-    fun a h hp ↦ hg _ h hp
-  have c16 := gd (.const (.n (val% «verify_keccak» "pack_g~0")) (word 8070450532247928836 0)) (by simp [vkBitsT]) rfl
-  have m17 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "pack_g")) (.n (val% «verify_keccak» "tau_g")) (.n (val% «verify_keccak» "pack_g~0"))) (by simp [vkBitsT]) rfl)
-  have c18 := gd (.const (.n (val% «verify_keccak» "s5#0")) (word 2 0)) (by simp [vkBitsT]) rfl
-  have m19 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "s5#1")) (.n (val% «verify_keccak» "pack_g")) (.n (val% «verify_keccak» "s5#0"))) (by simp [vkBitsT]) rfl)
-  have c25 := gd (.const (.n (val% «verify_keccak» "step_g@1~0")) (word 1 0)) (by simp [vkBitsT]) rfl
-  have c26 := gd (.const (.n (val% «verify_keccak» "step_g@1~1")) (word 3 0)) (by simp [vkBitsT]) rfl
-  have m27 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "step_g@1~2")) (.n (val% «verify_keccak» "y_bits[3]")) (.n (val% «verify_keccak» "step_g@1~1"))) (by simp [vkBitsT]) rfl)
-  have a28 := gd (.add (.n (val% «verify_keccak» "step_g@1")) (.n (val% «verify_keccak» "step_g@1~0")) (.n (val% «verify_keccak» "step_g@1~2"))) (by simp [vkBitsT]) rfl
-  have c29 := gd (.const (.n (val% «verify_keccak» "step_g@2~0")) (word 1 0)) (by simp [vkBitsT]) rfl
-  have c30 := gd (.const (.n (val% «verify_keccak» "step_g@2~1")) (word 5 0)) (by simp [vkBitsT]) rfl
-  have m31 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "step_g@2~2")) (.n (val% «verify_keccak» "y_bits[4]")) (.n (val% «verify_keccak» "step_g@2~1"))) (by simp [vkBitsT]) rfl)
-  have a32 := gd (.add (.n (val% «verify_keccak» "step_g@2~3")) (.n (val% «verify_keccak» "step_g@2~0")) (.n (val% «verify_keccak» "step_g@2~2"))) (by simp [vkBitsT]) rfl
-  have m33 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "step_g@2")) (.n (val% «verify_keccak» "step_g@1")) (.n (val% «verify_keccak» "step_g@2~3"))) (by simp [vkBitsT]) rfl)
-  have c34 := gd (.const (.n (val% «verify_keccak» "rem_g@1~0")) (word 1 0)) (by simp [vkBitsT]) rfl
-  have c35 := gd (.const (.n (val% «verify_keccak» "rem_g@1~1")) (word 3 0)) (by simp [vkBitsT]) rfl
-  have m36 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "rem_g@1~2")) (.n (val% «verify_keccak» "y_bits[0]")) (.n (val% «verify_keccak» "rem_g@1~1"))) (by simp [vkBitsT]) rfl)
-  have a37 := gd (.add (.n (val% «verify_keccak» "rem_g@1")) (.n (val% «verify_keccak» "rem_g@1~0")) (.n (val% «verify_keccak» "rem_g@1~2"))) (by simp [vkBitsT]) rfl
-  have c38 := gd (.const (.n (val% «verify_keccak» "rem_g@2~0")) (word 1 0)) (by simp [vkBitsT]) rfl
-  have c39 := gd (.const (.n (val% «verify_keccak» "rem_g@2~1")) (word 5 0)) (by simp [vkBitsT]) rfl
-  have m40 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "rem_g@2~2")) (.n (val% «verify_keccak» "y_bits[1]")) (.n (val% «verify_keccak» "rem_g@2~1"))) (by simp [vkBitsT]) rfl)
-  have a41 := gd (.add (.n (val% «verify_keccak» "rem_g@2~3")) (.n (val% «verify_keccak» "rem_g@2~0")) (.n (val% «verify_keccak» "rem_g@2~2"))) (by simp [vkBitsT]) rfl
-  have m42 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "rem_g@2")) (.n (val% «verify_keccak» "rem_g@1")) (.n (val% «verify_keccak» "rem_g@2~3"))) (by simp [vkBitsT]) rfl)
-  have c43 := gd (.const (.n (val% «verify_keccak» "rem_g@3~0")) (word 1 0)) (by simp [vkBitsT]) rfl
-  have c44 := gd (.const (.n (val% «verify_keccak» "rem_g@3~1")) (word 17 0)) (by simp [vkBitsT]) rfl
-  have m45 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "rem_g@3~2")) (.n (val% «verify_keccak» "y_bits[2]")) (.n (val% «verify_keccak» "rem_g@3~1"))) (by simp [vkBitsT]) rfl)
-  have a46 := gd (.add (.n (val% «verify_keccak» "rem_g@3~3")) (.n (val% «verify_keccak» "rem_g@3~0")) (.n (val% «verify_keccak» "rem_g@3~2"))) (by simp [vkBitsT]) rfl
-  have m47 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "rem_g@3")) (.n (val% «verify_keccak» "rem_g@2")) (.n (val% «verify_keccak» "rem_g@3~3"))) (by simp [vkBitsT]) rfl)
-  have m48 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "s11#0")) (.n (val% «verify_keccak» "step_g@2")) (.n (val% «verify_keccak» "step_g@2"))) (by simp [vkBitsT]) rfl)
-  have m49 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "s11#1")) (.n (val% «verify_keccak» "s11#0")) (.n (val% «verify_keccak» "s11#0"))) (by simp [vkBitsT]) rfl)
-  have m50 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "s11#2")) (.n (val% «verify_keccak» "s11#1")) (.n (val% «verify_keccak» "s11#1"))) (by simp [vkBitsT]) rfl)
-  have m51 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "s11#3")) (.n (val% «verify_keccak» "s11#2")) (.n (val% «verify_keccak» "rem_g@3"))) (by simp [vkBitsT]) rfl)
-  have c52 := gd (.const (.n (val% «verify_keccak» "s11#4")) (word 2 0)) (by simp [vkBitsT]) rfl
-  have m53 := mulG (by norm_num) (by norm_num) (gd (.mul (.n (val% «verify_keccak» "s11#5")) (.n (val% «verify_keccak» "pack_g")) (.n (val% «verify_keccak» "s11#4"))) (by simp [vkBitsT]) rfl)
-  simp only [Good] at c16 c18 c25 c26 a28 c29 c30 a32 c34 c35 a37 c38 c39 a41 c43 c44 a46 c52
-  set y := τ - 3 with hy
-  have hy32 : y < 32 := by omega
-  have b0 := hbits 0 (by norm_num)
-  have b1 := hbits 1 (by norm_num)
-  have b2 := hbits 2 (by norm_num)
-  have b3 := hbits 3 (by norm_num)
+    fun a h hp ↦ hg (.atom a) h hp
+  have cst : ∀ d e, Stmt.atom (.const (.n d) e) ∈ vkBitsT → σ (.n d) = e :=
+    fun d e hd ↦ gd (.const (.n d) e) hd rfl
+  have mul : ∀ d x y, Stmt.atom (.mul (.n d) (.n x) (.n y)) ∈ vkBitsT → x < d → y < d →
+      σ (.n d) = σ (.n x) * σ (.n y) := fun d x y hd hx hy ↦
+    mulG hx hy (gd _ hd (by simp [pinB]; omega))
+  have add : ∀ d x y, Stmt.atom (.add (.n d) (.n x) (.n y)) ∈ vkBitsT →
+      σ (.n d) = σ (.n x) + σ (.n y) := fun d x y hd ↦ gd (.add (.n d) (.n x) (.n y)) hd rfl
+  have c11 := cst 11 (word 8070450532247928836 0) (by simp [vkBitsT])
+  have m12 := mul 12 2 11 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have c13 := cst 13 (word 2 0) (by simp [vkBitsT])
+  have m14 := mul 14 12 13 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have c20 := cst 20 (word 1 0) (by simp [vkBitsT]); have c21 := cst 21 (word 3 0) (by simp [vkBitsT])
+  have m22 := mul 22 18 21 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have a23 := add 23 20 22 (by simp [vkBitsT])
+  have c24 := cst 24 (word 1 0) (by simp [vkBitsT]); have c25 := cst 25 (word 5 0) (by simp [vkBitsT])
+  have m26 := mul 26 19 25 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have a27 := add 27 24 26 (by simp [vkBitsT])
+  have m28 := mul 28 23 27 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have c29 := cst 29 (word 1 0) (by simp [vkBitsT]); have c30 := cst 30 (word 3 0) (by simp [vkBitsT])
+  have m31 := mul 31 15 30 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have a32 := add 32 29 31 (by simp [vkBitsT])
+  have c33 := cst 33 (word 1 0) (by simp [vkBitsT]); have c34 := cst 34 (word 5 0) (by simp [vkBitsT])
+  have m35 := mul 35 16 34 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have a36 := add 36 33 35 (by simp [vkBitsT])
+  have m37 := mul 37 32 36 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have c38 := cst 38 (word 1 0) (by simp [vkBitsT]); have c39 := cst 39 (word 17 0) (by simp [vkBitsT])
+  have m40 := mul 40 17 39 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have a41 := add 41 38 40 (by simp [vkBitsT])
+  have m42 := mul 42 37 41 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have m43 := mul 43 28 28 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have m44 := mul 44 43 43 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have m45 := mul 45 44 44 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have m46 := mul 46 45 42 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have c47 := cst 47 (word 2 0) (by simp [vkBitsT])
+  have m48 := mul 48 12 47 (by simp [vkBitsT]) (by norm_num) (by norm_num)
+  have b0 := hbits 0 (by norm_num); have b1 := hbits 1 (by norm_num)
+  have b2 := hbits 2 (by norm_num); have b3 := hbits 3 (by norm_num)
   have b4 := hbits 4 (by norm_num)
   simp only [Nat.add_zero, Nat.reduceAdd] at b0 b1 b2 b3 b4
-  have h17 : σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4) := by
-    rw [m17, h6, c16, show τ = τ - 4 + 4 by omega, pow_add, mul_assoc, mul_comm (gen ^ 4),
+  set y := τ - 3 with hy
+  have hy32 : y < 32 := by omega
+  have h12 : σ (.n 12) = gen ^ (τ - 4) := by
+    rw [m12, h2, c11, show τ = τ - 4 + 4 by omega, pow_add, mul_assoc, mul_comm (gen ^ 4),
       word_ginv4_mul, mul_one]
     congr 1
-  have h19 : σ (.n (val% «verify_keccak» "s5#1")) = gen ^ (τ - 3) := by
-    rw [m19, h17, c18, word_gen, ← pow_succ]; congr 1; omega
-  have h33 : σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ (y / 8) := by
-    rw [m33, a32, m31, c30, c29, a28, m27, c26, c25, b3, b4, word_one, word3, word5,
+  have h14 : σ (.n 14) = gen ^ y := by
+    rw [m14, h12, c13, word_gen, ← pow_succ]; congr 1; omega
+  have h28 : σ (.n 28) = gen ^ (y / 8) := by
+    rw [m28, a27, m26, c25, c24, a23, m22, c21, c20, b3, b4, word_one, word_3, word_5,
       ← div8_bits hy32, ← prod_bitE_gen_pow]
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-  have h47 : σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ (y % 8) := by
-    rw [m47, a46, m45, c44, c43, m42, a41, m40, c39, c38, a37, m36, c35, c34, b0, b1, b2, word_one,
-      word3, word5, word17, ← mod8_bits hy32, ← prod_bitE_gen_pow]
+  have h42 : σ (.n 42) = gen ^ (y % 8) := by
+    rw [m42, a41, m40, c39, c38, m37, a36, m35, c34, c33, a32, m31, c30, c29, b0, b1, b2, word_one,
+      word_3, word_5, word_17, ← mod8_bits hy32, ← prod_bitE_gen_pow]
     simp only [Finset.prod_range_succ, Finset.prod_range_zero, one_mul]
-  have h51 : σ (.n (val% «verify_keccak» "s11#3")) = gen ^ y := by
-    rw [m51, m50, m49, m48, h33, h47]
+  have h46 : σ (.n 46) = gen ^ y := by
+    rw [m46, m45, m44, m43, h28, h42]
     simp only [← pow_add]
     congr 1; omega
-  refine ⟨h17, h19, by simpa only [krStep] using h33, by simpa only [krStep] using h47,
+  refine ⟨h12, h14, by simpa only [krStep] using h28, by simpa only [krStep] using h42,
     fun {next kret} hn ↦ ?_⟩
   simp only [vkBitsT, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
-  refine ⟨c16, m17, c18, m19, trivial, ?_, ?_, ?_, ?_, ?_, c25, c26, m27, a28, c29, c30, m31, a32,
-    m33, c34, c35, m36, a37, c38, c39, m40, a41, m42, c43, c44, m45, a46, m47, m48, m49, m50, m51,
-    c52, m53, ?_, hn⟩
+  refine ⟨c11, m12, c13, m14, trivial, ?_, ?_, ?_, ?_, ?_, c20, c21, m22, a23, c24, c25, m26, a27,
+    m28, c29, c30, m31, a32, c33, c34, m35, a36, m37, c38, c39, m40, a41, m42, m43, m44, m45, m46,
+    c47, m48, ?_, hn⟩
   · rw [b0, bitE_mul_self]
   · rw [b1, bitE_mul_self]
   · rw [b2, bitE_mul_self]
   · rw [b3, bitE_mul_self]
   · rw [b4, bitE_mul_self]
-  · rw [h51, m53, c52, h17, word_gen, ← pow_succ, show τ - 4 + 1 = y by omega]
+  · rw [h46, m48, c47, h12, word_gen, ← pow_succ, show τ - 4 + 1 = y by omega]
     exact e_add_self _
 
-/-- **A squeeze with nothing waiting, completely.** -/
-theorem sqZero_complete {capb o : ℕ} (hσ : ∀ v, σ v = σ (.n v.idx))
-    (hr : resid (atomsL (sqZeroT capb o)) = [])
-    (hg : ∀ s ∈ sqZeroT capb o, GoodS rd S w σ s) (hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]") + k)) = 0) :
-    σ (.n o) = (⟨(cap5 capb).map σ, []⟩ : Fs).squeeze.1 ∧
-      (cap5 (o + 8)).map σ = (⟨(cap5 capb).map σ, []⟩ : Fs).squeeze.2.cap ∧
-      ∀ {next : Prop} {kret : List E → Prop}, next →
-        Stmt.HoldsList C rd σ (sqZeroT capb o) next kret := by
-  have hall : (sqZeroT capb o).all isAtom = true := by simp [sqZeroT, keccakA, isAtom]
-  have H : ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList C rd σ (sqZeroT capb o) next kret :=
-    fun hn ↦ block_holds hall hσ hg (by rw [hr]; simp) hn
-  obtain ⟨q1, q2, -⟩ := sqZeroT_holds rfl hz (H (next := True) (kret := fun _ ↦ True) trivial)
-  exact ⟨q1, q2, H⟩
+/-- The loads of the head that read memory: through the pointer `fs0` and the cursor. -/
+def headRdB : Atom → Bool
+  | .load _ (.n 0) _ | .load _ (.n 1) _ => true
+  | _ => false
 
-theorem sq_kernel0 : resid (atomsL (sqZeroT 13 74)) = [] := by
-  decide +kernel
+theorem vkSt_head : vkSt.all (fun a ↦ !headRdB a) = true := by decide +kernel
 
-theorem sq_kernelL : ∀ i < 5,
-    resid (atomsL (sqZeroT (if i = 0 then 82 else 83 + 13 * i) (88 + 13 * i))) = [] := by
-  decide +kernel
+theorem head_notSt {d : V} {p off : ℕ} (hp : p = 0 ∨ p = 1) : Atom.load d (.n p) off ∉ vkSt := by
+  intro h
+  have := List.all_eq_true.mp vkSt_head _ h
+  rcases hp with rfl | rfl <;> simp [headRdB] at this
 
-/-- **`verify_keccak`'s head, completely.** -/
-theorem vkHead_complete (hσ : ∀ v, σ v = σ (.n v.idx))
-    (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd S w σ s)
-    (hS7 : ∀ d off, Atom.load d (.n (val% «verify_keccak» "chi")) off ∉ S) (hS5 : ∀ d off, Atom.load d (.n (val% «verify_keccak» "cursor@1")) off ∉ S)
-    {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h6 : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
-    (hbits : ∀ j < 5, σ (.n ((val% «verify_keccak» "y_bits[0]") + j)) = bitE ((τ - 3).testBit j)) {chis : List E}
-    (hchi : ReadsAt rd (σ (.n (val% «verify_keccak» "chi"))) chis) (h4 : 4 ≤ chis.length) {committed : E}
-    (hcur : LoadHolds rd (σ (.n (val% «verify_keccak» "cursor@1"))) 0 committed) :
-    σ (.n (val% «verify_keccak» "pack_g")) = gen ^ (τ - 4) ∧ σ (.n (val% «verify_keccak» "s5#1")) = gen ^ (τ - 3) ∧
-    σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 3) / krStep) ∧ σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 3) % krStep) ∧
-    (∀ i < 4, σ (.n ((val% «verify_keccak» "s14.u0.s0#0") + i)) = chis.getD i 0) ∧
-    σ (.n (val% «verify_keccak» "s17#1")) = 1 + σ (.n (val% «verify_keccak» "pack_g")) ∧ σ (.n (val% «verify_keccak» "s17#2")) = 1 ∧ σ (.n (val% «verify_keccak» "s17#4")) = σ (.n (val% «verify_keccak» "chi")) * gen ^ 4 ∧
-    σ (.n (val% «verify_keccak» "segment")) = σ (.n (val% «verify_keccak» "point")) * σ (.n (val% «verify_keccak» "pack_g")) ∧
-    (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeezeN 1 =
-      ([σ (.n (val% «verify_keccak» "nxt[0]@1"))], ⟨(cap5 82).map σ, []⟩) ∧
-    (⟨(cap5 82).map σ, []⟩ : Fs).squeezeN 5 =
-      ((List.range 5).map (fun i ↦ σ (.n (88 + 13 * i))), ⟨(cap5 148).map σ, []⟩) ∧
-    σ (.n (val% «verify_keccak» "x@1")) = committed ∧ FsPackOk σ (.n (val% «verify_keccak» "x@1")) (153 + 1) dsObserve ∧
-    (σ (.n (val% «verify_keccak» "value_rate[0]")), σ (.n (val% «verify_keccak» "value_rate[1]"))) = Keccak.scalarCells committed dsObserve ∧
-    ∀ {next : Prop} {kret : List E → Prop},
-      (∀ i < 4, LoadHolds rd (σ (.n (val% «verify_keccak» "z_vals"))) i (σ (.n ((val% «verify_keccak» "s14.u0.s0#0") + i)))) →
-      LoadHolds rd (σ (.n (val% «verify_keccak» "segment"))) 0 (σ (.n (val% «verify_keccak» "nxt[0]@1"))) →
-      (∀ i < 5, LoadHolds rd (σ (.n (val% «verify_keccak» "r_lane"))) i (σ (.n (88 + 13 * i)))) → next →
-      Stmt.HoldsList (fun _ _ _ ↦ True) rd σ vkHeadT next kret := by
-  have hnp2 : (copyWordsT (.n (val% «verify_keccak» "chi")) (.n (val% «verify_keccak» "z_vals")) 0 0 56 4 ++ vkPointT ++ vkSqueezesT ++
-      fsNextT (.n (val% «verify_keccak» "cursor@1")) 0 (val% «verify_keccak» "x@1")).all (fun s ↦ !pinB s) = true := by decide +kernel
-  have gx : ∀ s, s ∈ copyWordsT (.n (val% «verify_keccak» "chi")) (.n (val% «verify_keccak» "z_vals")) 0 0 56 4 ++ vkPointT ++ vkSqueezesT ++
-      fsNextT (.n (val% «verify_keccak» "cursor@1")) 0 (val% «verify_keccak» "x@1") → GoodS rd S w σ s := fun s hs ↦
-    hg s (by simp only [vkHeadT, List.mem_append] at hs ⊢; tauto)
-      (by have := List.all_eq_true.mp hnp2 s hs; simpa using this)
-  -- the copies
-  have gcp : ∀ i < 5, σ (.n ((val% «verify_keccak» "sp[0]@1") + i)) = σ (.n i) := fun i hi ↦
-    hg (.atom (.copy (.n (13 + i)) (.n i))) (by
-      simp only [vkHeadT, List.mem_append, List.mem_map, List.mem_range]
-      exact Or.inl (Or.inl (Or.inl (Or.inl (Or.inl ⟨i, hi, rfl⟩))))) rfl
-  -- the bits
-  obtain ⟨h18, h20, h34, h48, HB⟩ := vkBits_complete (C := fun _ _ _ ↦ True) hτ1 hτ2
-    (fun s hs hp ↦ hg s (by simp only [vkHeadT, List.mem_append]; tauto) hp) h6 hbits
-  -- the copied words
-  have gcw : ∀ s ∈ copyWordsT (.n (val% «verify_keccak» "chi")) (.n (val% «verify_keccak» "z_vals")) 0 0 56 4, GoodS rd S w σ s := fun s hs ↦
-    gx s (by simp only [List.mem_append]; tauto)
-  have e55 : ∀ i < 4, σ (.n ((val% «verify_keccak» "s14.u0.s0#0") + i)) = chis.getD i 0 := by
-    intro i hi
-    have g := gcw (.atom (.load (.n (56 + i)) (.n (val% «verify_keccak» "chi")) (0 + i))) (by
-      simp only [copyWordsT, List.mem_flatten, List.mem_map, List.mem_range]
-      exact ⟨_, ⟨i, hi, rfl⟩, by simp⟩)
-    exact load_val (w := w) g (hS7 _ _)
-      (by rw [zero_add, List.getD_eq_getElem _ _ (by omega)]; exact hchi i (by omega))
-  -- the point
-  have gp : ∀ s ∈ vkPointT, GoodS rd S w σ s := fun s hs ↦
-    gx s (by simp only [List.mem_append]; tauto)
-  have gp' := gp
-  simp only [vkPointT, List.forall_mem_cons, List.not_mem_nil, IsEmpty.forall_iff, implies_true,
-    and_true, GoodS] at gp'
-  obtain ⟨c59, m60, -, c62, a63, c64, c65, m66, -, m67, c68, z69, z70, z71, z72⟩ := gp'
-  have m60' := mulG (by norm_num) (by norm_num) m60
-  have m66' := mulG (by norm_num) (by norm_num) m66
-  have m67' := mulG (by norm_num) (by norm_num) m67
-  simp only [Good] at c59 c62 a63 c64 c65 c68 z69 z70 z71 z72
-  have hz : ∀ k < 4, σ (.n ((val% «verify_keccak» "s19.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s1.t.s0#0[1]") + k)) = 0 := by
-    intro k hk
-    interval_cases k
-    · rw [z69, word_zero]
-    · rw [z70, word_zero]
-    · rw [z71, word_zero]
-    · rw [z72, word_zero]
-  have e63 : σ (.n (val% «verify_keccak» "s17#1")) = 1 + σ (.n (val% «verify_keccak» "pack_g")) := by rw [a63, c62, word_one]
-  have e66 : σ (.n (val% «verify_keccak» "s17#4")) = σ (.n (val% «verify_keccak» "chi")) * gen ^ 4 := by rw [m66', c65, word_16]
-  -- the squeezes
-  have gsq : ∀ s ∈ vkSqueezesT, GoodS rd S w σ s := fun s hs ↦
-    gx s (by simp only [List.mem_append]; tauto)
+theorem vkHeadRest_noPin : (vkRoundsT ++ vkSegT).all (fun s ↦ !pinB s) = true := by decide +kernel
+
+/-- **`verify_keccak`'s head, completely**, from the pointer `fs0` whose words `8..12` are
+`capOf S0` and the committed word at the cursor. -/
+theorem vkHead_complete (hg : ∀ s ∈ vkHeadT, pinB s = false → GoodS rd vkSt w σ s)
+    {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (h2 : σ (.n 2) = gen ^ τ)
+    (hbits : ∀ j < 5, σ (.n (15 + j)) = bitE ((τ - 3).testBit j)) {S0 : KeccakState}
+    (hfs : ∀ j < 5, LoadHolds rd (σ (.n 0)) (8 + j) ((capOf S0).getD j 0)) {committed : E}
+    (hcur : LoadHolds rd (σ (.n 1)) 0 committed) :
+    σ (.n 12) = gen ^ (τ - 4) ∧ σ (.n 14) = gen ^ (τ - 3) ∧
+    σ (.n 28) = gen ^ ((τ - 3) / krStep) ∧ σ (.n 42) = gen ^ ((τ - 3) % krStep) ∧
+    σ (.n 57) = σ (.n 3) * gen ^ τ ∧ PadRunOk σ 63 ∧
+    RunOf σ (vRun 68 13) (⟨S0, []⟩ : Fs).perm ∧ σ (.n 68) = challengeOf (⟨S0, []⟩ : Fs).perm ∧
+    σ (.n 81) = committed ∧ FsPackOk σ (.n 81) 82 dsObserve ∧
+    ∀ {next : Prop} {kret : List E → Prop}, LoadHolds rd (σ (.n 57)) 0 (σ (.n 68)) → next →
+      Stmt.HoldsList C rd σ vkHeadT next kret := by
+  have gx : ∀ a, Stmt.atom a ∈ vkRoundsT ++ vkSegT → Good rd vkSt w σ a := fun a ha ↦
+    hg (.atom a) (by simp only [vkHeadT, List.mem_append] at ha ⊢; tauto)
+      (by simpa using List.all_eq_true.mp vkHeadRest_noPin _ ha)
+  obtain ⟨h12, h14, h28, h42, HB⟩ := vkBits_complete (C := C) hτ1 hτ2
+    (fun s hs hp ↦ hg s (by simp only [vkHeadT, List.mem_append]; tauto) hp) h2 hbits
+  -- the rounds
+  have c49 : σ (.n 49) = word 2 0 := gx (.const (.n 49) _) (by simp [vkRoundsT])
+  have m50 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 50) (.n 12) (.n 49)) (by simp [vkRoundsT]))
+  have m51 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 51) (.n 50) (.n 50)) (by simp [vkRoundsT]))
+  have m52 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 52) (.n 51) (.n 51)) (by simp [vkRoundsT]))
+  have m53 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 53) (.n 52) (.n 50)) (by simp [vkRoundsT]))
+  -- the point and the segment
+  have c55 : σ (.n 55) = word 16 0 := gx (.const (.n 55) _) (by simp [vkSegT])
+  have m56 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 56) (.n 3) (.n 55)) (by simp [vkSegT]))
+  have m57 := mulG (by norm_num) (by norm_num) (gx (.mul (.n 57) (.n 56) (.n 12)) (by simp [vkSegT]))
+  have h57 : σ (.n 57) = σ (.n 3) * gen ^ τ := by
+    rw [m57, m56, c55, h12, show (16 : ℕ) = 2 ^ 4 from rfl, word_two_pow (by norm_num), mul_assoc,
+      ← pow_add, show 4 + (τ - 4) = τ by omega]
+  -- the five loads through `fs0`
+  have hld : ∀ j < 5, σ (.n (58 + j)) = (capOf S0).getD j 0 := by
+    intro j hj
+    exact load_val (gx (.load (.n (58 + j)) (.n 0) (8 + j)) (by
+      simp only [vkSegT, stLoadT, List.mem_append, List.mem_cons]
+      interval_cases j <;> simp)) (head_notSt (Or.inl rfl)) (hfs j hj)
+  have hcap : CapV σ (vRun 58 5) S0 := by
+    unfold CapV
+    refine List.ext_getElem (by simp [capOf]) fun j h1 h2 ↦ ?_
+    have hj : j < 5 := by simpa using h1
+    rw [List.getElem_map, getElem_vRun, hld j hj, List.getD_eq_getElem _ _ (by simpa [capOf] using hj)]
+  -- the padding run
+  have hpad : PadRunOk σ 63 := by
+    refine ⟨gx (.const (.n 63) _) (by simp [vkSegT, padRunT]), gx (.const (.n 64) _) (by simp [vkSegT, padRunT]),
+      gx (.const (.n 65) _) (by simp [vkSegT, padRunT]), gx (.const (.n 66) _) (by simp [vkSegT, padRunT]),
+      gx (.const (.n 67) _) (by simp [vkSegT, padRunT])⟩
+  have hz : σ (.n 64) = 0 ∧ σ (.n (64 + 1)) = 0 := ⟨hpad.2.1, hpad.2.2.1⟩
   -- the segment's squeeze
-  have hcap12 : (cap5 13).map σ = [σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))] := by
-    simp only [cap5, List.map_cons, List.map_nil]
-    rw [gcp 0 (by omega), gcp 1 (by omega), gcp 2 (by omega), gcp 3 (by omega), gcp 4 (by omega)]
-  have gs0 : ∀ s ∈ sqZeroT 13 74, GoodS rd S w σ s := fun s hs ↦
-    gsq s (List.mem_append_left _ (List.mem_append_left _ hs))
-  obtain ⟨q0c, q0p, H0⟩ := sqZero_complete (C := fun _ _ _ ↦ True) hσ sq_kernel0 gs0 hz
-  rw [hcap12] at q0c q0p
-  -- the lanes' squeezes
-  have step : ∀ i < 5,
-      σ (.n (88 + 13 * i)) =
-          (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.1 ∧
-        (cap5 (88 + 13 * i + 8)).map σ =
-          (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap ∧
-        ∀ {next : Prop} {kret : List E → Prop}, next →
-          Stmt.HoldsList (fun _ _ _ ↦ True) rd σ
-            (sqZeroT (if i = 0 then 82 else 83 + 13 * i) (88 + 13 * i)) next kret := by
-    intro i hi
-    exact sqZero_complete hσ (sq_kernelL i hi)
-      (fun s hs ↦ gsq s (List.mem_append_right _ (List.mem_flatten.mpr
-        ⟨_, List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩, List.mem_append_left _ hs⟩))) hz
-  have q1 : (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeezeN 1 =
-      ([σ (.n (val% «verify_keccak» "nxt[0]@1"))], ⟨(cap5 82).map σ, []⟩) := by
-    simp only [Fs.squeezeN]
-    rw [← q0c]
-    have : (⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeeze.2 =
-        ⟨(cap5 82).map σ, []⟩ := by
-      rw [show ((⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeeze.2) =
-        ⟨(⟨[σ (.n (val% «verify_keccak» "fs0@1")), σ (.n (val% «verify_keccak» "fs1@1")), σ (.n (val% «verify_keccak» "fs2@1")), σ (.n (val% «verify_keccak» "fs3@1")), σ (.n (val% «verify_keccak» "fs4@1"))], []⟩ : Fs).squeeze.2.cap, []⟩ from rfl,
-        ← q0p]
-    rw [this]
-  have q5 : (⟨(cap5 82).map σ, []⟩ : Fs).squeezeN 5 =
-      ((List.range 5).map (fun i ↦ σ (.n (88 + 13 * i))), ⟨(cap5 148).map σ, []⟩) := by
-    have st : ∀ i < 5, σ (.n (88 + 13 * i)) =
-          (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.1 ∧
-        (cap5 (96 + 13 * i)).map σ =
-          (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap := by
-      intro i hi
-      obtain ⟨a, b, -⟩ := step i hi
-      exact ⟨a, by rw [← b]; congr 2; omega⟩
-    have hs : ∀ i < 5, (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
-        ⟨(cap5 (96 + 13 * i)).map σ, []⟩ := by
-      intro i hi
-      rw [show (⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2 =
-        ⟨(⟨(cap5 (if i = 0 then 82 else 83 + 13 * i)).map σ, []⟩ : Fs).squeeze.2.cap, []⟩ from rfl,
-        ← (st i hi).2]
-    have s0 := st 0 (by omega); have s1 := st 1 (by omega); have s2 := st 2 (by omega)
-    have s3 := st 3 (by omega); have s4 := st 4 (by omega)
-    have h0 := hs 0 (by omega); have h1 := hs 1 (by omega); have h2 := hs 2 (by omega)
-    have h3 := hs 3 (by omega); have h4 := hs 4 (by omega)
-    simp only [↓reduceIte, Nat.reduceMul, Nat.reduceAdd, Nat.one_ne_zero,
-      OfNat.ofNat_ne_zero] at s0 s1 s2 s3 s4 h0 h1 h2 h3 h4
-    simp only [Fs.squeezeN, List.range_succ, List.range_zero, List.nil_append, List.map_cons,
-      List.map_nil, List.cons_append, Nat.reduceMul, Nat.reduceAdd]
-    rw [h0, h1, h2, h3, h4, ← s0.1, ← s1.1, ← s2.1, ← s3.1, ← s4.1]
+  have hk := keccakA_complete (ins := rateIns 0 [] 64 ++ vRun 58 5) (outs := vRun 68 13) (z := 64)
+    (by simp [rateIns]) (by simp) (gx _ (by simp [vkSegT, permA])) hz
+  have hr : (rateIns 0 [] 64).map σ = rateOf (⟨S0, []⟩ : Fs).pend :=
+    rateIns_words (σ := σ) (ps := []) (rate := []) (z := 64) (by simp) (by simp) hpad (by omega)
+      (by simp)
+  have hrun := permV (s := ⟨S0, []⟩) hr hcap hz hk
+  have c68 := (runOf_vRun hrun).1
   -- the committed word
-  have gfs : ∀ s ∈ fsNextT (.n (val% «verify_keccak» "cursor@1")) 0 (val% «verify_keccak» "x@1"), GoodS rd S w σ s := fun s hs ↦
-    gx s (List.mem_append_right _ hs)
-  obtain ⟨fv, fcells, FN⟩ := fsNext_complete (C := fun _ _ _ ↦ True) gfs (hS5 _ _) hcur
-  have fpk : FsPackOk σ (.n (val% «verify_keccak» "x@1")) (153 + 1) dsObserve :=
-    ((holds_fsNextT _ _ _ _ _).1 (FN (next := True) (kret := fun _ ↦ True) trivial)).1.2
-  refine ⟨h18, h20, h34, h48, e55, e63, by rw [c64, word_one], e66, m67', q1, q5, fv, fpk,
-    fcells, fun {next kret} lw l86 lr hn ↦ ?_⟩
-  rw [vkHeadT, holdsList_append, holdsList_append, holdsList_append, holdsList_append,
-    holdsList_append, holdsList_map_atoms]
-  refine ⟨fun i hi ↦ by simp only [Atom.Holds]; exact gcp i hi, HB ?_⟩
-  -- the copied words
-  rw [copyWordsT, holdsList_range_flatten _ _ (fun _ ↦ rfl)]
-  refine ⟨fun i hi ↦ ?_, ?_⟩
-  · simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
-    refine ⟨?_, by rw [zero_add]; exact lw i hi⟩
-    rw [zero_add, e55 i hi, List.getD_eq_getElem _ _ (by omega)]
-    exact hchi i (by omega)
-  -- the point
-  simp only [vkPointT, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
-  refine ⟨c59, m60', trivial, c62, a63, c64, c65, m66', ?_, fun _ ↦ trivial, m67', c68, z69, z70,
-    z71, z72, ?_⟩
-  · rw [e63, h18]
-    exact isInK_add ((isInK_iff _).mpr ⟨1, ofK_one.symm⟩) ((isInK_iff _).mpr ⟨_, gen_pow_eq_ofK _⟩)
-  -- the squeezes
-  rw [vkSqueezesT, holdsList_append, holdsList_append, holdsList_range_flatten _ _ (fun _ ↦ rfl)]
-  refine H0 ?_
-  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds]
-  refine ⟨l86, trivial, fun i hi ↦ ?_, ?_⟩
-  · rw [holdsList_append]
-    refine (step i hi).2.2 ?_
-    simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, and_true]
-    exact lr i hi
-  -- the committed word
-  exact FN hn
+  have l81 : σ (.n 81) = committed :=
+    load_val (gx (.load (.n 81) (.n 1) 0) (by simp [vkSegT, fsNextT])) (head_notSt (Or.inr rfl)) hcur
+  have p81 : FsPackOk σ (.n 81) 82 dsObserve :=
+    ⟨gx (.copy (.n 82) (.n 81)) (by simp [vkSegT, fsNextT, fsPackT]),
+      gx (.const (.n 83) _) (by simp [vkSegT, fsNextT, fsPackT])⟩
+  refine ⟨h12, h14, h28, h42, h57, hpad, hrun, c68, l81, p81, fun {next kret} l68 hn ↦ ?_⟩
+  rw [vkHeadT, holdsList_append, holdsList_append]
+  refine HB ?_
+  simp only [vkRoundsT, vkSegT, holdsList_append, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
+  refine ⟨c49, m50, m51, m52, m53, trivial, c55, m56, m57, ?_⟩
+  refine (holds_stLoadT _ _ _ _).2 ⟨fun j hj ↦ by rw [hld j hj]; exact hfs j hj, ?_⟩
+  refine (holds_padRunT _ _ _).2 ⟨hpad, ?_⟩
+  simp only [permA, Stmt.Holds]
+  refine ⟨hk, l68, ?_⟩
+  exact (holds_fsNextT _ _ _ _ _).2 ⟨⟨by rw [l81]; exact hcur, p81⟩, hn⟩
 
 end
 end LeanVM.Guest.B1.VerifySub
