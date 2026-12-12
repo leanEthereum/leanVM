@@ -188,11 +188,10 @@ theorem streamW_length :
   omega
 
 /-- The root's halves are the stream buffer's words `8` and `9`. -/
-theorem streamW_root (F : VsSigFacts S) :
+theorem streamW_root :
     (vsStreamW (Coverage.childStream bytecode iv c)).getD 8 0 = S.x0 ∧
       (vsStreamW (Coverage.childStream bytecode iv c)).getD 9 0 = S.x1 := by
   have := S.stream_length
-  have := F.hxsO
   rw [streamW_getD_of (bytecode := bytecode) (iv := iv) (c := c) (by omega),
     streamW_getD_of (bytecode := bytecode) (iv := iv) (c := c) (by omega), sp_streamHead S (by omega),
     sp_streamHead S (by omega), show (8 : ℕ) = 8 + 0 from rfl, show (9 : ℕ) = 8 + 1 from rfl,
@@ -335,7 +334,7 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
         List.getD_append _ _ _ _ (by simp [S.hrowsL]; exact hi), List.getD_cons_succ]
       exact vs_rdg hr (by simp [S.hrowsL]; exact hi)
     hargs := hargs
-    hroot := by rw [(S.streamW_root F).1, (S.streamW_root F).2]; exact S.hx01
+    hroot := by rw [S.streamW_root.1, S.streamW_root.2]; exact S.hx01
     rate := S.rate
     logMem := S.logMem
     hr1 := S.hr1

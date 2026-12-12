@@ -338,7 +338,9 @@ structure VsChain {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSeg
   ood : (List.range 13).map (fun k ↦ σ (.n (343 + k))) = cellsList S.oodSt
   oodCh : σ (.n 358) = challengeOf S.oodSt
   bus : (List.range 13).map (fun k ↦ σ (.n (639 + k))) = cellsList S.s3.state
+  beta : σ (.n 654) = S.wb.2
   lam : (List.range 13).map (fun k ↦ σ (.n (1496 + k))) = cellsList S.s7.perm
+  lamCh : σ (.n 1511) = S.s7.squeeze.1
   fpw : (List.range 16).map (fun i ↦ σ (.n (vsFpwV i))) = S.wb.1
   maps : (List.range 16).map (fun i ↦ σ (.n (vsCh i))) = S.rchs
   ctab : (List.range 64).map (fun j ↦ σ (.n (vsCtabV j))) =
@@ -703,10 +705,25 @@ theorem sp_oodCh (H : VsSpongeIn S rd w args) : ς (.n 358) = challengeOf S.oodS
       (by simp [challengeT, spAutoB, needsSide]) trivial)).1
   exact runOf_challenge (sp_oodRun H) hc
 
+/-- The bus challenges' last is their last permutation's challenge. -/
+theorem sp_beta (H : VsSpongeIn S rd w args) : ς (.n 654) = S.wb.2 := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 639) (.n 640) 652 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 425) (by decide +kernel) hs)
+      (by simp [challengeT, spAutoB, needsSide]) trivial)).1
+  rw [runOf_challenge (sp_busRuns H 15 (by omega)) hc, S.bus_inv.2.1, squeezeN_succ']
+  rfl
+
+/-- The batching challenge is the batching permutation's challenge. -/
+theorem sp_lamCh (H : VsSpongeIn S rd w args) : ς (.n 1511) = S.s7.squeeze.1 := by
+  have hc := ((holds_challengeT (C := fun _ _ _ ↦ True) (.n 1496) (.n 1497) 1509 True (fun _ ↦ True)).1
+    (sp_holdsAuto H.hl (sp_base H) _ (fun s hs ↦ vs_mem_slice (n := 1194) (by decide +kernel) hs)
+      (by simp [challengeT, spAutoB, needsSide]) trivial)).1
+  exact runOf_challenge (sp_maps H).2 hc
+
 /-- **The honest sponge**: on the honest valuation, its runs and challenges are the child's. -/
 theorem vs_chain (H : VsSpongeIn S rd w args) : VsChain S ς := by
   have hm := sp_maps H
-  refine ⟨sp_runCells (sp_oodRun H), sp_oodCh H, ?_, sp_runCells hm.2, sp_fpw H, hm.1, ?_⟩
+  refine ⟨sp_runCells (sp_oodRun H), sp_oodCh H, ?_, sp_beta H, sp_runCells hm.2, sp_lamCh H, sp_fpw H, hm.1, ?_⟩
   · rw [H.hs3]
     exact sp_runCells (b := 639) (sp_busRuns H 15 (by omega))
   · rw [← hm.1]; exact sp_ctab H.hl
