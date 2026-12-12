@@ -183,14 +183,14 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
     simp only [vtRows]
     rw [List.map_fst_zip (by simp [vt_tableHeightsOf_length hr, hforms, hF7,
       LeanVM.Protocol.EndToEnd.Complete.length_tableWeights, tables])]
-  have hpts : (termsPure ((powers (σ (.n (val% «verify_tables» "nxt[0]@3"))) 5).take 2) ((powers (σ (.n (val% «verify_tables» "nxt[0]@3"))) 5).drop 2) pts.reverse
+  have hpts : (termsPure ((powers (σ (.n (val% «verify_tables» "challenge@2"))) 5).take 2) ((powers (σ (.n (val% «verify_tables» "challenge@2"))) 5).drop 2) pts.reverse
       (List.zip (vtRows (tableHeightsOf rows) bus.forms point pts) evs) 0 0 []).1 =
       σ (.n (val% «verify_tables» "claim")) := by
     rw [hforms]
     exact vt_asm_final hμ Lm hrd h bc hbc hz hmu hml hE hidxc hlm hr hτ hkb hwl16 hW hgn hτn hnm hpl
       hcprod hpeq hchi
   -- the table phase
-  have hξ : (s0.grindSqueeze vtXiBits 0).1 = σ (.n (val% «verify_tables» "nxt[0]@3")) := hxi.symm
+  have hξ : (s0.grindSqueeze vtXiBits 0).1 = σ (.n (val% «verify_tables» "challenge@2")) := hxi.symm
   have htot : bus.totals = [σ (.n (val% «verify_tables» "bus_table_total[0]")), σ (.n (val% «verify_tables» "bus_table_total[1]")),
       σ (.n (val% «verify_tables» "bus_table_total[2]"))] := by
     simp only [hbus, vtBus, hv3, List.getD_cons_zero, List.getD_cons_succ]
