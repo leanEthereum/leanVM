@@ -418,6 +418,7 @@ structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : 
   xmono : k.mx = true → ∀ i j, i < j → j < k.ex → k.ox i < k.ox j
   xdig : [k.cx0, k.cx1] = digestCells (keccak256 (cellsBytes k.cellsx))
   xcanon : CellsCanonical k.cellsx k.ex
+  xtops : ∀ x ∈ k.cellsx, x.limb 2 = 0
   slen : k.cellss.length = claimCells * k.es
   srec : ∀ j < k.es, SlotBelow (σ (.n (val% «main» "lean_sphincs_slots_g"))) (k.os j) ∧
     LoadHolds rd (σ (.n (val% «main» "sp_cover"))) (k.os j) (k.base * gen ^ k.ex * gen ^ (if k.ms then 0 else j)) ∧
@@ -426,6 +427,7 @@ structure KidOk (C : CallRel) (rd : Reader) (σ : Val) (c : ℕ) (k : KidRec) : 
   smono : k.ms = true → ∀ i j, i < j → j < k.es → k.os i < k.os j
   sdig : [k.cs0, k.cs1] = digestCells (keccak256 (cellsBytes k.cellss))
   scanon : CellsCanonical k.cellss k.es
+  stops : ∀ x ∈ k.cellss, x.limb 2 = 0
   da0 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * c) k.d0
   da1 : LoadHolds rd (σ (.n (val% «main» "da_digests"))) (2 * c + 1) k.d1
   deflen : k.defer.length = 24
@@ -451,16 +453,16 @@ theorem kid_rec {rd : Reader} (hm : MemOk rd)
   obtain ⟨base, cx0, cx1, cs0, cs1, d0, d1, p0, p1, ex, es, hb, hex, hes, hcx, hcs, hd0, hd1, hsd,
     hp0, hp1, hsub, hnext⟩ := MF.children c hc
   -- the leanXMSS records
-  obtain ⟨mx, ox, cellsx, hlx, hmonox, hrecx, hdigx, hcanx⟩ :=
+  obtain ⟨mx, ox, cellsx, hlx, hmonox, hrecx, hdigx, hcanx, htopx⟩ :=
     hccl rd hm _ _ hcx ex (by omega) rfl
   -- the leanSPHINCS records
-  obtain ⟨ms, os, cellss, hls, hmonos, hrecs, hdigs, hcans⟩ :=
+  obtain ⟨ms, os, cellss, hls, hmonos, hrecs, hdigs, hcans, htops⟩ :=
     hccl rd hm _ _ hcs es (by omega) rfl
   -- the statement's digest
   obtain ⟨defer, hdlen, hdefr, hpdig⟩ := (statement_digest_sound rd _ _ hsd)
   refine ⟨⟨base, cx0, cx1, cs0, cs1, d0, d1, p0, p1, ex, es, ox, cellsx, os, cellss, defer, mx, ms⟩,
     ?_⟩
-  refine ⟨?_, ?_, ⟨hex, hes⟩, hlx, hrecx, hmonox, hdigx, hcanx, hls, hrecs, hmonos, hdigs, hcans,
+  refine ⟨?_, ?_, ⟨hex, hes⟩, hlx, hrecx, hmonox, hdigx, hcanx, htopx, hls, hrecs, hmonos, hdigs, hcans, htops,
     ?_, ?_, hdlen, ?_, hpdig.2, ?_, ?_, ?_⟩
   · have := loadHolds_gen_pow_iff.mp hb; simpa using this
   · have := loadHolds_gen_pow_iff.mp hnext; exact this
