@@ -207,7 +207,7 @@ theorem oqIter0_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape} (hs :
   have hq64 : q < 2 ^ 64 := lt_of_lt_of_le hq (Nat.pow_le_pow_right (by norm_num)
     (show sh.pd + cd ≤ 64 by omega))
   have hx0 : LoadHolds rd (σ (.n 16)) 0 (eOfNat q) := by
-    rw [hq16, loadHolds_mul_gen_pow, Nat.zero_add]; exact hpos
+    rw [hq16, loadHolds_mul_gen_pow, Nat.add_zero]; exact hpos
   have hw : oqQueryW s rd σ = (q, oqRow s oqB0 σ, oqSibsOf s.pd (oqA0 s) σ) := by
     unfold oqQueryW
     rw [recPos_of_load hq64 hx0]
@@ -252,7 +252,7 @@ theorem oqPath1_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape}
   rw [← Nat.add_assoc] at hstore
   have hq64 : q < 2 ^ 64 := lt_of_lt_of_le hq (Nat.pow_le_pow_right (by norm_num)
     (show sh.pd + cd ≤ 64 by omega))
-  rw [recPos_of_load hq64 (by rw [hquery, loadHolds_mul_gen_pow, Nat.zero_add]; exact hpos)]
+  rw [recPos_of_load hq64 (by rw [hquery, loadHolds_mul_gen_pow, Nat.add_zero]; exact hpos)]
   rw [hquery, loadHolds_mul_gen_pow, Nat.add_comm] at hv
   refine ⟨slot, ⟨hslot, hq, hpos, hmark, ?_, ?_,
     oqSibsOf_length _ _ _, fun _ ↦ ⟨z, hz32, hzeros, hrz⟩⟩, _, _, hprev, hstore, hrun, t0, t1⟩

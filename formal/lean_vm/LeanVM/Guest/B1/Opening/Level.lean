@@ -232,9 +232,10 @@ theorem cap_anc {D : ℕ} (hD : 2 ≤ D) {cap flags r0 r1 : E}
         rcases Nat.lt_or_ge (j + 1) D with h | h
         · exact Or.inr (chain (j + 1) (by omega) h)
         · left; rw [show j + 1 = D by omega]; exact capAnc_last hp
-      obtain ⟨dl, dr, hl', hr', hpar⟩ := hashesPair_digests
-        (hh (capAnc D p (j + 1)) (by have := Nat.one_le_two_pow (n := D - (j + 1)); omega)
-          (by omega) hflag)
+      obtain ⟨htops, hhp⟩ := hh (capAnc D p (j + 1))
+        (by have := Nat.one_le_two_pow (n := D - (j + 1)); omega) (by omega) hflag
+      obtain ⟨dl, dr, hl', hr', hpar⟩ := hashesPair_digests (htops 0 (by omega))
+        (htops 1 (by omega)) (htops 2 (by omega)) (htops 3 (by omega)) hhp
       have hlen : ((capSibsOf rd cap D p).take j).length = j := by
         rw [List.length_take, capSibsOf_length]; omega
       rw [take_capSibsOf_succ (by omega), climbD_snoc, hlen]
@@ -268,7 +269,7 @@ theorem cap_anc {D : ℕ} (hD : 2 ≤ D) {cap flags r0 r1 : E}
             (memRead rd cap (2 * capSib D p j + 1)) = dl := by
           rw [hsib, hcell _ (by omega) (by omega), hcell _ (by omega) (by omega),
             show 2 * (2 * A) = 4 * A by ring]
-          simp only [Prod.ext_iff] at hl'
+          simp only [Prod.ext_iff, Nat.add_zero] at hl'
           rw [hl'.1, hl'.2, digestOfCells_halves]
         simp only [show ¬ (p / 2 ^ j % 2 = 0) by omega, ↓reduceIte]
         rw [← hy, hdl]
