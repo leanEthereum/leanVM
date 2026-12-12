@@ -500,29 +500,34 @@ theorem vs_st1At : ∀ j < 5, stmtsEqb [vsLd (371 + j) 361 (8 + j)] ((vsCPre.dro
 theorem vs_st2At : ∀ j < 5, stmtsEqb [vsLd (721 + j) 717 (8 + j)] ((vsCPre.drop (518 + j)).take 1) = true ∧
     Atom.load (.n (721 + j)) (.n 717) (8 + j) ∉ vsSL := by decide +kernel
 
-/-- **`vsKecBase`'s words are `KECCAK` cells** on the honest valuation. -/
-theorem vs_base (D : VsSecData rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 := by
+/-- **`vsKecBase`'s words are `KECCAK` cells** on the honest valuation, from the digests' halves, the
+root's halves and the loaded states' cells. -/
+theorem vs_baseOf (hl : args.length = 6) (hargs : ∀ i < 4, (args.getD i 0).limb 2 = 0)
+    (h8 : ∃ v, LoadHolds rd (w 25) 8 v ∧ v.limb 2 = 0) (h9 : ∃ v, LoadHolds rd (w 25) 9 v ∧ v.limb 2 = 0)
+    (hst1 : ∀ j < 5, ∃ v, LoadHolds rd (w 361) (8 + j) v ∧ v.limb 2 = 0)
+    (hst2 : ∀ j < 5, ∃ v, LoadHolds rd (w 717) (8 + j) v ∧ v.limb 2 = 0) :
+    ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 := by
   have hpk : ∀ k < 9, (ς (.n (vsPkX k + 4))).limb 2 = 0 := fun k hk ↦ by
     obtain ⟨h1, h2⟩ := vs_packAt k hk
     have hk2 : 2 ≤ vsPkX k := by unfold vsPkX vsRB; split_ifs <;> omega
-    have := (fsPack_cells_limb2 h2 (vs_goodL (rd := rd) (w := w) D.hl h1)).1
+    have := (fsPack_cells_limb2 h2 (vs_goodL (rd := rd) (w := w) hl h1)).1
     rwa [show vsPkX k - 1 + 5 = vsPkX k + 4 by omega] at this
   have hst : ∀ {p b n j : ℕ}, j < 5 → (∃ v, LoadHolds rd (w p) (8 + j) v ∧ v.limb 2 = 0) →
       p ∈ vsWVars → stmtsEqb [vsLd (b + j) p (8 + j)] ((vsCPre.drop n).take 1) = true →
       Atom.load (.n (b + j)) (.n p) (8 + j) ∉ vsSL → (ς (.n (b + j))).limb 2 = 0 := by
     intro p b n j hj ⟨v, hv, hz⟩ hw hpos hS
-    rw [vsg_rdAt (vs_goodL D.hl hpos _ List.mem_cons_self) hS, vs_w D.hl hw, rdAt_of_load hv]
+    rw [vsg_rdAt (vs_goodL hl hpos _ List.mem_cons_self) hS, vs_w hl hw, rdAt_of_load hv]
     exact hz
   have h1 : ∀ j < 5, (ς (.n (371 + j))).limb 2 = 0 := fun j hj ↦
-    hst hj (D.hst1 j hj) (by decide) (vs_st1At j hj).1 (vs_st1At j hj).2
+    hst hj (hst1 j hj) (by decide) (vs_st1At j hj).1 (vs_st1At j hj).2
   have h2 : ∀ j < 5, (ς (.n (721 + j))).limb 2 = 0 := fun j hj ↦
-    hst hj (D.hst2 j hj) (by decide) (vs_st2At j hj).1 (vs_st2At j hj).2
+    hst hj (hst2 j hj) (by decide) (vs_st2At j hj).1 (vs_st2At j hj).2
   have hr : ∀ k, k = 8 ∨ k = 9 → (ς (.n (vsWv k))).limb 2 = 0 := by
     rintro k (rfl | rfl)
-    · rw [vs_ws D.hl (by omega), rdAt_of_load (D.hws 8 (by omega))]; exact D.hroot.1
-    · rw [vs_ws D.hl (by omega), rdAt_of_load (D.hws 9 (by omega))]; exact D.hroot.2
+    · obtain ⟨v, hv, hz⟩ := h8; rw [vs_ws hl (by omega), rdAt_of_load hv]; exact hz
+    · obtain ⟨v, hv, hz⟩ := h9; rw [vs_ws hl (by omega), rdAt_of_load hv]; exact hz
   have ha : ∀ i < 4, (ς (.n i)).limb 2 = 0 := fun i hi ↦ by
-    rw [vsC_param D.hl (by omega)]; exact D.hargs i hi
+    rw [vsC_param hl (by omega)]; exact hargs i hi
   intro v hv
   simp only [vsKecBase, List.mem_cons, List.not_mem_nil, or_false] at hv
   rcases hv with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl |
@@ -552,6 +557,10 @@ theorem vs_base (D : VsSecData rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).lim
   · exact h2 2 (by omega)
   · exact h2 3 (by omega)
   · exact h2 4 (by omega)
+
+/-- **`vsKecBase`'s words are `KECCAK` cells** on the honest valuation of `VsSecData`. -/
+theorem vs_base (D : VsSecData rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 :=
+  vs_baseOf D.hl D.hargs ⟨_, D.hws 8 (by omega), D.hroot.1⟩ ⟨_, D.hws 9 (by omega), D.hroot.2⟩ D.hst1 D.hst2
 
 set_option maxRecDepth 8000 in
 /-- **Every atom needing a side condition holds.** -/
