@@ -94,60 +94,70 @@ theorem layer_ret (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) {k : 
 /-- **Layer `0`'s frame.** -/
 theorem layer0_args (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
     (vkCalls.getD 0 default).2.2.1.map (D.σA fs cert rd A fp outs) =
-      (D.layKid fs cert fp A.curE A.rhoE A.wtsE A.tbE A.stream 0).args (fps.take 0) := by
-  obtain ⟨-, h28, h42, -, -, h81, hp81⟩ := u_head h hc
+      (D.layKid fs cert fp A.curE A.rhoE A.wtsE A.stream 0).args (fps.take 0) := by
+  obtain ⟨-, h27, h41, -, -, -, -, hcl⟩ := u_head h hc
   obtain ⟨hio, t1, t3, t5⟩ := u_step0 h hc
-  obtain ⟨-, p1, -, -, -, -, -, -, -, p9, p10⟩ := σA_params (D := D) (fs := fs) (cert := cert) (rd := rd)
+  obtain ⟨-, p1, -, -, -, -, -, -, -, p9⟩ := σA_params (D := D) (fs := fs) (cert := cert) (rd := rd)
     (A := A) (fp := fp) (outs := outs)
-  obtain ⟨-, b84, bS, -⟩ := u_bases (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp)
+  obtain ⟨-, b92, bS, -⟩ := u_bases (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp)
     (outs := outs)
   have hy := D.layer_y h (k := 0) (by omega)
   have e2 : D.σA fs cert rd A fp outs (.n (step0I + 2)) = _ := t1
   have e4 : D.σA fs cert rd A fp outs (.n (step0I + 4)) = _ := t3
   have e6 : D.σA fs cert rd A fp outs (.n (step0I + 6)) = _ := t5
-  rw [show (vkCalls.getD 0 default).2.2.1 = [.n step0I, .n 82, .n 83, .n (step0I + 2), .n (step0I + 4),
-      .n 28, .n 42, .n 84, .n (step0I + 6), .n (step0I - 1), .n 9, .n 10] from rfl]
-  simp only [layKid, layerSp, cells, CL, List.map_cons, List.map_nil, ↓reduceIte, scalarCells_eq,
-    List.cons.injEq, and_true]
-  refine ⟨bS, by rw [hp81.1, h81], hp81.2, ?_, ?_, ?_, ?_, b84, ?_, hio, p9, p10⟩
+  rw [show (vkCalls.getD 0 default).2.2.1 = [.n step0I, .n 89, .n 91, .n (step0I + 2), .n (step0I + 4),
+      .n 27, .n 41, .n 92, .n (step0I + 6), .n (step0I - 1), .n 9] from rfl]
+  simp only [layKid]
+  simp only [layerSp]
+  simp only [cells, ↓reduceIte]
+  simp only [CL]
+  simp only [List.map_cons, List.map_nil]
+  simp only [List.cons.injEq, and_true]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  · exact bS
+  · rw [← hcl]
+  · rw [← hcl]
   · rw [e2, p1, ← pow_one gen, ptr_mul_gen_pow]; simp [lcur]
   · rw [e4, hy]
-  · rw [h28, hy, krStep_eq]
-  · rw [h42, hy, krStep_eq]
-  · rw [e6, b84, ptr_mul_gen_pow]
+  · rw [h27, hy, krStep_eq]
+  · rw [h41, hy, krStep_eq]
+  · exact b92
+  · rw [e6, b92, ptr_mul_gen_pow]
+  · exact hio
+  · exact p9
 
 /-- **Layer `k ≥ 1`'s frame.** -/
 theorem layerK_args (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems))) {k : ℕ} (h1 : 1 ≤ k)
     (hk : k < 12) :
     (vkCalls.getD k default).2.2.1.map (D.σA fs cert rd A fp outs) =
-      (D.layKid fs cert fp A.curE A.rhoE A.wtsE A.tbE A.stream k).args (fps.take k) := by
-  obtain ⟨-, h28, h42, -⟩ := u_head h hc
+      (D.layKid fs cert fp A.curE A.rhoE A.wtsE A.stream k).args (fps.take k) := by
+  obtain ⟨-, h27, h41, -⟩ := u_head h hc
   obtain ⟨hio, h0, h1', h3, h5, h7⟩ := u_stepK h hc hl h1 hk
   obtain ⟨ecb, epn⟩ := u_chain h hc hl k h1 hk
   obtain ⟨ec, etok, ecur⟩ := step_calls k h1 hk
   obtain ⟨r0, r1⟩ := layer_ret h hc (k := k - 1) (by omega) (layers_rets _ (by omega))
-  obtain ⟨-, -, -, -, -, -, -, -, -, p9, p10⟩ := σA_params (D := D) (fs := fs) (cert := cert) (rd := rd)
+  obtain ⟨-, -, -, -, -, -, -, -, -, p9⟩ := σA_params (D := D) (fs := fs) (cert := cert) (rd := rd)
     (A := A) (fp := fp) (outs := outs)
-  obtain ⟨-, b84, -⟩ := u_bases (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp)
+  obtain ⟨-, b92, -⟩ := u_bases (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp)
     (outs := outs)
   have hy := D.layer_y h (k := k) (by omega)
   rw [← etok] at r0
   rw [← ecur] at r1
   rw [ec, show stepCall k (stepB k) (stepArgs k).1 (stepArgs k).2.1 =
     (none, fn_idx% «keccak_layer__L0», [.n (stepArgs k).1, .n (stepTI k (stepB k)),
-      .n (stepTI k (stepB k) + 1), .n (stepArgs k).2.1, .n (stepTI k (stepB k) + 3), .n 28, .n 42,
-      .n (stepTI k (stepB k) + 5), .n (stepTI k (stepB k) + 7), .n (stepTI k (stepB k) - 1), .n 9, .n 10],
+      .n (stepTI k (stepB k) + 1), .n (stepArgs k).2.1, .n (stepTI k (stepB k) + 3), .n 27, .n 41,
+      .n (stepTI k (stepB k) + 5), .n (stepTI k (stepB k) + 7), .n (stepTI k (stepB k) - 1), .n 9],
       [.n (stepTI k (stepB k) + 8), .n (stepTI k (stepB k) + 9)]) from rfl]
   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
   simp only [Nat.add_sub_cancel] at r0 r1
   simp only [layKid, layerSp, cells, CL, List.map_cons, List.map_nil, Nat.add_one_ne_zero, ↓reduceIte,
     List.cons.injEq, and_true]
-  refine ⟨by rw [r0, getD_take_lt (by omega)], h0, h1', r1, by rw [h3, hy], by rw [h28, hy, krStep_eq],
-    by rw [h42, hy, krStep_eq], ?_, ?_, hio, p9, p10⟩
-  · rw [h5, ecb, b84, ptr_mul_gen_pow, ptr_mul_gen_pow]
+  refine ⟨by rw [r0, getD_take_lt (by omega)], h0, h1', r1, by rw [h3, hy], by rw [h27, hy, krStep_eq],
+    by rw [h41, hy, krStep_eq], ?_, ?_, hio, p9⟩
+  · rw [h5, ecb, b92, ptr_mul_gen_pow, ptr_mul_gen_pow]
     exact congrArg ptr (by omega)
-  · rw [h7, epn, b84, ptr_mul_gen_pow, ptr_mul_gen_pow]
+  · rw [h7, epn, b92, ptr_mul_gen_pow, ptr_mul_gen_pow]
     exact congrArg ptr (by ring)
 
 /-- **The frames are the callees.** -/
@@ -160,11 +170,11 @@ theorem calls_match (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   have hlen : (D.kidsAt fs cert A fp fps outs dems).length = 15 := by
     rw [kidsAt, length_atAllO _ _ _ _ _ _ _ (by rw [hc.fps_len, hkl]) (by rw [hc.outs_len, hkl])
       (by rw [hc.dems_len, hkl]), hkl]
-  obtain ⟨e644, e667, n698, e699, e701, e703, e695, e708, e709, e710, e711⟩ := u_open h hc hl
-  obtain ⟨h12, -⟩ := u_head h hc
-  obtain ⟨-, -, -, p3, -, -, -, p7, -, p9, -⟩ := σA_params (D := D) (fs := fs) (cert := cert) (rd := rd)
+  obtain ⟨e652, e678, n709, e710, e712, e714, e706, e719, e720, e721, e722⟩ := u_open h hc hl
+  obtain ⟨h11, -⟩ := u_head h hc
+  obtain ⟨-, -, -, -, -, -, -, p7, -, -⟩ := σA_params (D := D) (fs := fs) (cert := cert) (rd := rd)
     (A := A) (fp := fp) (outs := outs)
-  obtain ⟨b54, -, -, b668⟩ := u_bases (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp)
+  obtain ⟨b53, -, -, b679⟩ := u_bases (D := D) (fs := fs) (cert := cert) (rd := rd) (A := A) (fp := fp)
     (outs := outs)
   rw [flatCalls, vkPre_callSF]
   refine callsMatch_ofI (by rw [List.length_map, lc, hlen]) (by rw [hlen, hc.outs_len])
@@ -177,7 +187,7 @@ theorem calls_match (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     ← List.getD_eq_getElem _ ([], []) ho]
   simp only [kidsA]
   by_cases hk : i < 12
-  · rw [kids_layer _ _ _ _ _ _ _ hk]
+  · rw [kids_layer _ _ _ _ _ _ hk]
     have hd : vkCalls.getD i default = (none, (vkCalls.getD i default).2.1, (vkCalls.getD i default).2.2.1,
         (vkCalls.getD i default).2.2.2) := by interval_cases i <;> rfl
     rw [hd]
@@ -192,21 +202,19 @@ theorem calls_match (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
   · obtain rfl | rfl | rfl : i = 12 ∨ i = 13 ∨ i = 14 := by omega
     · rw [kids_12]
       refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩⟩
-      · show [D.σA fs cert rd A fp outs (.n 668), D.σA fs cert rd A fp outs (.n 644),
-          D.σA fs cert rd A fp outs (.n 667), D.σA fs cert rd A fp outs (.n 7),
-          D.σA fs cert rd A fp outs (.n 9)] = _
-        rw [b668, e644, e667, p7, p9]; rfl
+      · show [D.σA fs cert rd A fp outs (.n 679), D.σA fs cert rd A fp outs (.n 652),
+          D.σA fs cert rd A fp outs (.n 678), D.σA fs cert rd A fp outs (.n 7)] = _
+        rw [b679, e652, e678, p7]; rfl
       · show (vkCalls.getD 12 default).2.2.2.map _ = _
         exact rets_map (by norm_num) (by rw [u_kid4 hc, l12]; rfl)
     · rw [kids_13]
       refine ⟨rfl, ?_, fun _ ↦ ⟨?_, ?_⟩⟩
-      · show decide (D.σA fs cert rd A fp outs (.n 698) ≠ 0) = true
-        exact decide_eq_true n698
-      · show [D.σA fs cert rd A fp outs (.n 699), D.σA fs cert rd A fp outs (.n 12),
-          D.σA fs cert rd A fp outs (.n 54), D.σA fs cert rd A fp outs (.n 9),
-          D.σA fs cert rd A fp outs (.n 701), D.σA fs cert rd A fp outs (.n 695),
-          D.σA fs cert rd A fp outs (.n 703)] = _
-        rw [e699, h12, b54, p9, e701, e695, e703]
+      · show decide (D.σA fs cert rd A fp outs (.n 709) ≠ 0) = true
+        exact decide_eq_true n709
+      · show [D.σA fs cert rd A fp outs (.n 710), D.σA fs cert rd A fp outs (.n 11),
+          D.σA fs cert rd A fp outs (.n 53), D.σA fs cert rd A fp outs (.n 712),
+          D.σA fs cert rd A fp outs (.n 706), D.σA fs cert rd A fp outs (.n 714)] = _
+        rw [e710, h11, b53, e712, e706, e714]
         simp only [kidL, rounds_len h, nm]
       · show ([] : List V).map _ = _
         have ho := ctx_out hc (k := 13) (by omega)
@@ -214,10 +222,9 @@ theorem calls_match (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems)
         rw [ho.1]; rfl
     · rw [kids_14]
       refine ⟨rfl, rfl, fun _ ↦ ⟨?_, ?_⟩⟩
-      · show [D.σA fs cert rd A fp outs (.n 709), D.σA fs cert rd A fp outs (.n 710),
-          D.σA fs cert rd A fp outs (.n 711), D.σA fs cert rd A fp outs (.n 708),
-          D.σA fs cert rd A fp outs (.n 9)] = _
-        rw [e709, e710, e711, e708, p9]; rfl
+      · show [D.σA fs cert rd A fp outs (.n 720), D.σA fs cert rd A fp outs (.n 721),
+          D.σA fs cert rd A fp outs (.n 722), D.σA fs cert rd A fp outs (.n 719)] = _
+        rw [e720, e721, e722, e719]; rfl
       · show (vkCalls.getD 14 default).2.2.2.map _ = _
         obtain ⟨q, hq, -⟩ := ctx_kid6 hc
         exact rets_map (by norm_num) (by rw [hq, l14]; rfl)

@@ -243,7 +243,7 @@ theorem ChildAnyM.out (hm : MemOk rd) {e reg base lim b g r d0 d1 : E}
     cellsCanonical_append (by rw [List.length_append, hcA.1, hcB.1, Nat.mul_add])
       (cellsCanonical_append hcA.1 hcA.2 hcB.2) hcnT
   refine ⟨a, bb, k, hk, rfl, rfl, rfl, hamin, hbmin, false, o, A ++ B ++ cs, ?_,
-    fun h => absurd h (by simp), fun J hJ => ?_, HashR.sound2 hhash, hcan⟩
+    fun h => absurd h (by simp), fun J hJ => ?_, HashR.sound2 hhash, hcan, hhash.tops⟩
   · rw [List.length_append, hAB, hcl]; ring
   · obtain ⟨h1, h2, h3⟩ := ho J hJ
     exact ⟨h1, by simpa using h2, h3⟩

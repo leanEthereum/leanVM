@@ -55,8 +55,7 @@ noncomputable def rcBound (as : List Atom) (v : V) : Option ℕ :=
     | _ => none
 
 /-- The exponent of a word `g^z`: `1`'s, or one the guest's powers name (`powOf`). -/
-noncomputable def powOf1 (c : E) : Option ℕ :=
-  if (c.limb 1 = 0 ∧ c.limb 2 = 0) ∧ c.limb 0 = 1 then some 0 else powOf c
+noncomputable def powOf1 (c : E) : Option ℕ := if c.limb 1 = 0 ∧ c.limb 2 = 0 ∧ c.limb 0 = 1 then some 0 else powOf c
 
 /-- The top-level selectors of a block before its first statement that may return: each one's value
 and count of arms. -/

@@ -118,8 +118,8 @@ theorem holdsList_mem {C : CallRel} {σ : Val} : ∀ {ss : List Stmt}, Stmt.noRe
 /-! ## The loops' records -/
 
 /-- **The eight-round loop's records**: record `j` holds the cursor `16 j` words on, `j ≤ n`. -/
-theorem pack_cur {first : ℕ} (hf : first < 2) {sg rec pp pt tb cur : E} {n : ℕ} (hn : n < 32)
-    (hsg : sg = gen ^ n) (hloop : 1 + sg ≠ 0 → coreProgram.Rel rd (packLoopName first) [1, sg, rec, pp, pt, tb] [])
+theorem pack_cur {first : ℕ} (hf : first < 2) {sg rec pp pt cur : E} {n : ℕ} (hn : n < 32)
+    (hsg : sg = gen ^ n) (hloop : 1 + sg ≠ 0 → coreProgram.Rel rd (packLoopName first) [1, sg, rec, pp, pt] [])
     (h0 : LoadHolds rd rec krCap cur) :
     ∀ j ≤ n, LoadHolds rd (rec * gen ^ j) krCap (cur * gen ^ (16 * j)) := by
   have hlt : n < ordG := by unfold ordG; omega
@@ -129,9 +129,9 @@ theorem pack_cur {first : ℕ} (hf : first < 2) {sg rec pp pt tb cur : E} {n : �
   | succ j ih =>
     have hne := gen_pow_ne_one (h := n) (by omega) hlt
     obtain ⟨fn, hfn, hb, hp⟩ := find_pack8 hf
-    have hs := loop_sound (P := coreProgram) (f := packLoopName first) (ps := [sg, rec, pp, pt, tb])
+    have hs := loop_sound (P := coreProgram) (f := packLoopName first) (ps := [sg, rec, pp, pt])
       (N := sg) (m := n) (B := Pack8Step rd rec pp pt)
-      (fun d x h' => pack8_step hfn hb hp d x sg rec pp pt tb h') hsg hlt
+      (fun d x h' => pack8_step hfn hb hp d x sg rec pp pt h') hsg hlt
       0 (by rw [pow_zero]; exact hloop (by rw [hsg]; exact hne)) j (Nat.zero_le _) (by omega)
     obtain ⟨t, cur', cl, rs, ms, h0', -, -, -, -, h1, -⟩ := hs
     have e : cur' = cur * gen ^ (16 * j) := loadHolds_unique h0'.2.1 (by simpa using ih (by omega))
@@ -142,8 +142,8 @@ theorem pack_cur {first : ℕ} (hf : first < 2) {sg rec pp pt tb cur : E} {n : �
     exact h1
 
 /-- **The remainder loop's records**: record `j` holds the cursor `2 j` words on, `j ≤ m`. -/
-theorem rem_cur {first : ℕ} (hf : first < 2) {rg rec pp pt tb cur : E} {m : ℕ} (hm : m < 32)
-    (hrg : rg = gen ^ m) (hrem : 1 + rg ≠ 0 → coreProgram.Rel rd (remLoopName first) [1, rg, rec, pp, tb, pt] [])
+theorem rem_cur {first : ℕ} (hf : first < 2) {rg rec pp pt cur : E} {m : ℕ} (hm : m < 32)
+    (hrg : rg = gen ^ m) (hrem : 1 + rg ≠ 0 → coreProgram.Rel rd (remLoopName first) [1, rg, rec, pp, pt] [])
     (h0 : LoadHolds rd rec krCap cur) :
     ∀ j ≤ m, LoadHolds rd (rec * gen ^ j) krCap (cur * gen ^ (2 * j)) := by
   have hlt : m < ordG := by unfold ordG; omega
@@ -153,9 +153,9 @@ theorem rem_cur {first : ℕ} (hf : first < 2) {rg rec pp pt tb cur : E} {m : �
   | succ j ih =>
     have hne := gen_pow_ne_one (h := m) (by omega) hlt
     obtain ⟨fn, hfn, hb, hp⟩ := find_packRem hf
-    have hs := loop_sound (P := coreProgram) (f := remLoopName first) (ps := [rg, rec, pp, tb, pt])
+    have hs := loop_sound (P := coreProgram) (f := remLoopName first) (ps := [rg, rec, pp, pt])
       (N := rg) (m := m) (B := PackRemStep rd rec pp pt)
-      (fun d x h' => packRem_step hfn hb hp d x rg rec pp tb pt h') hrg hlt
+      (fun d x h' => packRem_step hfn hb hp d x rg rec pp pt h') hrg hlt
       0 (by rw [pow_zero]; exact hrem (by rw [hrg]; exact hne)) j (Nat.zero_le _) (by omega)
     obtain ⟨t, cur', cl, rs, ms, h0', -, -, -, -, h1, -⟩ := hs
     have e : cur' = cur * gen ^ (2 * j) := loadHolds_unique h0'.2.1 (by simpa using ih (by omega))

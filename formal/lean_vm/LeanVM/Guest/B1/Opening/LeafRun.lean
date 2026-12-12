@@ -135,7 +135,7 @@ def topsIf (k : ℕ) (ts : List (ℕ × ℕ)) (c : Bool) : List (ℕ × ℕ) := 
 
 /-- The ranges of values with a zero top limb after an atom: a constant with one, a sum or copy of
 such values, a product of one by a hinted word, a `KECCAK`'s outputs. -/
-def topsOf (k : ℕ) (hs ts : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ)
+def leafTopsOf (k : ℕ) (hs ts : List (ℕ × ℕ)) : Atom → List (ℕ × ℕ)
   | .const _ c => topsIf k ts (decide (c.limb 2 = 0))
   | .add _ a b => topsIf k ts (topOk hs ts a && topOk hs ts b)
   | .mul _ a b => topsIf k ts (hinted hs a && topOk hs ts b || topOk hs ts a && hinted hs b)
@@ -150,7 +150,7 @@ def runOk (spec : List (ℕ × ℕ × ℕ)) (sts : List (ℕ × ℕ)) :
   | .atom a :: ss, k, hs, zs, ts =>
     atomOk spec sts k hs zs ts a &&
       runOk spec sts ss (k + (a.defs sts).length) (hintsOf k hs a) (zerosOf k zs a)
-        (topsOf k hs ts a)
+        (leafTopsOf k hs ts a)
   | .ret vs :: ss, k, _, _, _ => ss.isEmpty && vs.all (below k)
   | _ :: _, _, _, _, _ => false
 
@@ -441,10 +441,10 @@ theorem topOk_limb2 (hI : RunInv rd spec sts hs zs ts k σ) {v : V} (hv : topOk 
     exact (hI.top r hr).2 j h1 h2
 
 /-- **A run keeps `RunInv`'s top limbs**: the values below `k` keep theirs, and a new one has a
-zero top limb when `topsOf` adds it. -/
+zero top limb when `leafTopsOf` adds it. -/
 theorem _root_.LeanVM.Guest.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
     (hI : RunInv rd spec sts hs zs ts k σ) {r : ℕ × ℕ}
-    (hr : r ∈ topsOf k hs ts a) :
+    (hr : r ∈ leafTopsOf k hs ts a) :
     r.2 ≤ k + (a.defs sts).length ∧
       ∀ j, r.1 ≤ j → j < r.2 → (a.run sts rd h σ (.n j)).limb 2 = 0 := by
   have old : r ∈ ts → r.2 ≤ k + (a.defs sts).length ∧
@@ -507,7 +507,7 @@ theorem _root_.LeanVM.Guest.Core.Atom.run_tops {a : Atom} (hok : atomOk spec sts
 /-- **A run keeps `RunInv`**, the hinted words in `K`. -/
 theorem _root_.LeanVM.Guest.Core.Atom.run_inv {a : Atom} (hok : atomOk spec sts k hs zs ts a = true)
     (hK : ∀ v, IsInK (h v)) (hI : RunInv rd spec sts hs zs ts k σ) :
-    RunInv rd spec sts (hintsOf k hs a) (zerosOf k zs a) (topsOf k hs ts a) (k + (a.defs sts).length)
+    RunInv rd spec sts (hintsOf k hs a) (zerosOf k zs a) (leafTopsOf k hs ts a) (k + (a.defs sts).length)
       (a.run sts rd h σ) := by
   refine ⟨fun q hq ↦ by have := hI.lt q hq; omega, fun s hs ↦ by have := hI.st s hs; omega,
     fun q hq ↦ ?_, fun r hr ↦ ?_, fun j hj ↦ ?_, fun r hr ↦ Atom.run_tops hok hI hr⟩
@@ -908,7 +908,7 @@ theorem topOkK_eq (hs ts : List (ℕ × ℕ)) : topOkK hs ts = topOk hs ts := by
 theorem atomK_eq (a : Atom) (nx : ℕ → LeafSets → Bool) :
     atomK a spec sts k (hs, zs, ts) nx =
       (atomOk spec sts k hs zs ts a &&
-        nx (k + (a.defs sts).length) (hintsOf k hs a, zerosOf k zs a, topsOf k hs ts a)) := by
+        nx (k + (a.defs sts).length) (hintsOf k hs a, zerosOf k zs a, leafTopsOf k hs ts a)) := by
   cases a with
   | const d c =>
     show andK% (isNK k d) (succK k fun k' ↦
@@ -919,29 +919,29 @@ theorem atomK_eq (a : Atom) (nx : ℕ → LeafSets → Bool) :
     show andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b)
       (succK k fun k' ↦ nx k' (hs, zs, topsIf k ts (topOkK hs ts a && topOkK hs ts b))))) = _
     simp [andK_eq, isNK_eq, belowK_eq, succK_eq, topOkK_eq, atomOk, Atom.defs, hintsOf, zerosOf,
-      topsOf, Bool.and_assoc]
+      leafTopsOf, Bool.and_assoc]
   | mul d a b =>
     show andK% (isNK k d) (andK% (belowK k a) (andK% (belowK k b)
       (succK k fun k' ↦ nx k' (hs, zs, topsIf k ts
         (hintedK hs a && topOkK hs ts b || topOkK hs ts a && hintedK hs b))))) = _
     simp [andK_eq, isNK_eq, belowK_eq, succK_eq, topOkK_eq, hintedK_eq, atomOk, Atom.defs, hintsOf,
-      zerosOf, topsOf, Bool.and_assoc]
+      zerosOf, leafTopsOf, Bool.and_assoc]
   | copy d a =>
     show andK% (isNK k d) (andK% (belowK k a)
       (succK k fun k' ↦ nx k' (hs, zs, topsIf k ts (topOkK hs ts a)))) = _
     simp [andK_eq, isNK_eq, belowK_eq, succK_eq, topOkK_eq, atomOk, Atom.defs, hintsOf, zerosOf,
-      topsOf, Bool.and_assoc]
+      leafTopsOf, Bool.and_assoc]
   | load d p off =>
     show Bool.rec (motive := fun _ ↦ Bool)
       (andK% (isNK k d) (andK% (loadOkK spec p off) (succK k fun k' ↦ nx k' (hs, zs, ts))))
       (andK% (belowK k d) (nx k (hs, zs, ts))) (storeAtK sts p off) = _
     simp only [andK_eq, isNK_eq, belowK_eq, loadOkK_eq, storeAtK_eq, succK_eq]
     cases hsa : storeAt sts p off <;>
-      simp [atomOk, Atom.defs, hintsOf, zerosOf, topsOf, hsa, Bool.and_assoc]
+      simp [atomOk, Atom.defs, hintsOf, zerosOf, leafTopsOf, hsa, Bool.and_assoc]
   | assertInK a b =>
     show andK% (hintedK hs a) (andK% (hintedK hs b) (andK% (belowK k a)
       (andK% (belowK k b) (nx k (hs, zs, ts))))) = _
-    simp [andK_eq, hintedK_eq, belowK_eq, atomOk, Atom.defs, hintsOf, zerosOf, topsOf,
+    simp [andK_eq, hintedK_eq, belowK_eq, atomOk, Atom.defs, hintsOf, zerosOf, leafTopsOf,
       Bool.and_assoc]
   | keccak ins outs f =>
     show (Nat.beq ins.length 17 && Nat.beq outs.length (keccakOutCount f) && plainB f &&
@@ -949,7 +949,7 @@ theorem atomK_eq (a : Atom) (nx : ℕ → LeafSets → Bool) :
       ListK.allK ins (topOkK hs ts) &&
       consecK outs k fun k' ↦ nx k' (hs, zs, (k, k') :: ts)) = _
     simp [consecK_eq, belowK_eq, zeroAtK_eq, topOkK_eq, ListK.allK_eq, atomOk, Atom.defs, hintsOf,
-      zerosOf, topsOf, Bool.and_assoc]
+      zerosOf, leafTopsOf, Bool.and_assoc]
   | hint x =>
     cases x with
     | witness s d =>

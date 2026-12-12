@@ -39,6 +39,10 @@ KR_SLOTS, KR_CAP = fnrules.guest_const('KR_SLOTS'), fnrules.guest_const('KR_CAP'
 KR_FS, _SP = fnrules.guest_const('KR_FS'), range(8, fnrules.guest_const('KECCAK_STATE'))
 
 
+# a pack loop's parameters: its counter, its bound, the records, the previous point, the point
+LOOP_PARAMS = 5
+
+
 def _loop(bound, rounds, prev, point, step):
     """Its pack loop over the frame cells of its parameters `bound`, `rounds`, `prev`, `point` (its counter `x` the
     parameter `0`, `loopcc.py`): the record `rounds·x` read, the next one `rounds·x·g` written; the previous point
@@ -49,7 +53,7 @@ def _loop(bound, rounds, prev, point, step):
     fs = run(cell(KR_CAP * KR_FS, [(2, 1), (rounds, 1)]), num(0), num(1), 1, 0)
     fs1 = run(cell(0, [(rounds, 1)]), x, b, 1, KR_CAP * KR_FS + 1)
     return sig(
-        range(8), 8, [],
+        range(2 + LOOP_PARAMS), 2 + LOOP_PARAMS, [],
         pre=[cell(KR_CAP * s, [(2, 1), (rounds, 1)]) for s in range(KR_SLOTS)],
         preR=[run(cell(0, [(prev, 1)]), x, b, step, q) for q in range(step)] +
         ['⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + STREAM), fs],

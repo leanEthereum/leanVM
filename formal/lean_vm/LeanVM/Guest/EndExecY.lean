@@ -231,7 +231,7 @@ theorem runOp_cursor {C : Ctx} {s s' : St} {op : Op} (e : runOp C s op = .ok s')
     simp only [runOp, bind_ok] at e
     obtain ⟨_, -, p, -, e⟩ := e
     split_ifs at e
-    · exact absurd e (by intro h; cases h)
+    all_goals try exact absurd e (by intro h; cases h)
     obtain ⟨⟨a2, s1⟩, h1, e⟩ := bind_ok.mp e
     simp only [bind_ok, pure_ok] at e
     obtain ⟨_, -, s2, h2, rfl⟩ := e

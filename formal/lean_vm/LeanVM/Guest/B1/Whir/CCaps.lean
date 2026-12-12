@@ -125,6 +125,14 @@ noncomputable def capCell (k : ℕ) : E :=
     else (digestHalves (nodeD depth batch (k / 2))).2
   else 0
 
+/-- A cap cell is a `KECCAK` cell: a digest half or zero. -/
+theorem capCell_limb2 (k : ℕ) : (capCell depth batch k).limb 2 = 0 := by
+  unfold capCell
+  split_ifs
+  · exact (digestHalves_limb2 _).1
+  · exact (digestHalves_limb2 _).2
+  · rfl
+
 open Classical in
 /-- The honest cap's flag of node `k` (cap depth `cd`): `1` on a node of the cap below the root on
 an opening's climb. -/
@@ -284,7 +292,7 @@ theorem cap_meaning {cd : ℕ} (hcd : 2 ≤ cd) (hcdd : cd ≤ depth) {root : Di
             (Nat.pow_lt_pow_iff_right (by omega)).mp (Nat.lt_of_le_of_lt hge hk2)
           exact ⟨a, ha, l' - 1, by omega, by rw [show l' - 1 + 1 = l' by omega]; exact e⟩
         · exact absurd e hf
-    exact climb_hashes hag ha (hq a ha).2.1 hl
+    exact ⟨fun j _ ↦ capCell_limb2 _ _ _, climb_hashes hag ha (hq a ha).2.1 hl⟩
   · have zero : ∀ c, k = c / 2 → capFl depth batch cd c = 0 := by
       intro c hc
       rcases capFl_cases (depth := depth) (batch := batch) cd c with ⟨-, a, ha, l', h1, h2, e⟩ |

@@ -67,7 +67,9 @@ theorem runId_of_allRet {α : Type} {P : α → Prop} {p : VerifierProgram α} (
     intro st r e
     simp only [runId, runTyped] at e
     split at e
-    · exact ih e
+    · split at e
+      · exact ih e
+      · cases e
     · cases e
   | query _ ih =>
     intro st r e

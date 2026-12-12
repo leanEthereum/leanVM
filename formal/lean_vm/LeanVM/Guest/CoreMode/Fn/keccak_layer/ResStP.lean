@@ -35,14 +35,14 @@ import Mathlib.Tactic.IntervalCases
 # The pack rounds' cursors
 
 `LoopQ r J`: at an instance of `keccak_layer__L{first}`'s eight-round loop (`rem = false`) or its
-remainder loop, its header names a frame `a` whose cell `13` (the layer's stream) holds `st`, its
+remainder loop, its header names a frame `a` whose cell `12` (the layer's stream) holds `st`, its
 counter is `g^j` below its bound `g^n`, `n < 32`, and its record `rounds·g^j` holds at `11` (`krCap`)
 the cursor `st·g^q` with room for its `S (n - j)` words (`S = stStep rem`, sixteen or two).
 
 `loopQ_all`: at every honest instance, by `Res.insts_down`, given `LayQ` at the layers (`LayQAll`). The loops' callers are the layer and the
 loop itself (`Res.termCallers_all`). The layer calls a loop only at its site (`lay_sites`), so the
 callee's header names the layer's frame and its arguments are the layer's: the counter `1`, the
-bound `step_g` or `rem_g`, the first record's cursor `48` words past the layer's (`layer_setup`), the
+bound `step_g` or `rem_g`, the first record's cursor `47` words past the layer's (`layer_setup`), the
 remainder loop's record `16 (y / 8)` words further (`pack_cur`), and `LayQ` gives the room. A tail
 call keeps the header and steps the counter (`Res.loop_path`); the iteration's step moves the cursor
 (`stLoop_next`). The counter lies below the bound at every instance (`loop_ctr_lt`).
@@ -79,9 +79,9 @@ def laySiteP (first : ℕ) (g : FnId) (args rets : List V) : Bool :=
 /-- **A loop's cursor in the layer's stream.** -/
 def LoopQ (r : Ref) (J : Inst) : Prop :=
   ∀ f σ bufs kids, J.t = .node f σ bufs kids → ∀ first < 2, ∀ rem, f = stLoop first rem →
-    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 13 < maxCells ∧ σ (.n 0) = gen ^ j ∧
+    ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 12 < maxCells ∧ σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j < n ∧ n < 32 ∧
-      LoadHolds r.img.read (σ (.n 2) * σ (.n 0)) krCap (refMem r.img (a + 13) * gen ^ q) ∧
+      LoadHolds r.img.read (σ (.n 2) * σ (.n 0)) krCap (refMem r.img (a + 12) * gen ^ q) ∧
       q + stStep rem * (n - j) ≤ 8192
 
 end
@@ -160,7 +160,7 @@ theorem layIdx_eq {first : ℕ} (hf : first < 2) : idxOf (layerName first) = som
   interval_cases first <;> decide +kernel
 
 theorem layIdx_facts {first : ℕ} (hf : first < 2) :
-    cellJ (layIdx first) (.n (valf% «keccak_layer» "stream")) = 13 ∧ 13 < fsN (layIdx first) ∧ (coreOf (layIdx first)).loop = false := by
+    cellJ (layIdx first) (.n (valf% «keccak_layer» "stream")) = 12 ∧ 12 < fsN (layIdx first) ∧ (coreOf (layIdx first)).loop = false := by
   interval_cases first <;> decide +kernel
 
 /-- **The layer calls its loops only at their sites.** -/
@@ -178,7 +178,7 @@ theorem lay_site {first : ℕ} (hf : first < 2) (rem : Bool) {c : Call} (ha : c.
 theorem packSetupT_noRet {first : ℕ} (hf : first < 2) : Stmt.noRetList (packSetupT (layOff first) first) = true := by
   interval_cases first <;> decide +kernel
 
-/-- **The layer's pack rounds' setup**: the first record's cursor `48` words past the layer's, the
+/-- **The layer's pack rounds' setup**: the first record's cursor `47` words past the layer's, the
 eight-round loop's call, the remainder loop's record, the counters' `1`. -/
 theorem layer_setup {first : ℕ} (hf : first < 2) {C : CallRel} {σ : Val} {kret : List E → Prop}
     {body : List Stmt} (hbd : body = layerT first) (h : Stmt.HoldsList C rd σ body False kret) :
@@ -220,9 +220,9 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
   rw [hpl] at hpar
   have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
   -- the counter below the bound, at the callee
-  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 13 < maxCells ∧ σ (.n 0) = gen ^ j ∧
+  suffices H : ∃ a j n q, J.hdr.2 = ofK (addressOfIndex a) ∧ a + 12 < maxCells ∧ σ (.n 0) = gen ^ j ∧
       σ (.n 1) = gen ^ n ∧ j ≤ n ∧ n < 32 ∧
-      LoadHolds r.img.read (σ (.n 2) * σ (.n 0)) krCap (refMem r.img (a + 13) * gen ^ q) ∧
+      LoadHolds r.img.read (σ (.n 2) * σ (.n 0)) krCap (refMem r.img (a + 12) * gen ^ q) ∧
       q + stStep rem * (n - j) ≤ 8192 by
     obtain ⟨a, j, n, q, h1, h2, h3, h4, h5, h6, h7, h8⟩ := H
     obtain ⟨j', hj', h0'⟩ := loop_ctr_lt hr hJS hJt (hfL ▸ hfl) hll hel hpl h4 (by omega)
@@ -244,7 +244,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     obtain rfl : fnI = coreOf (layIdx first) := by rw [hci']; exact Option.some.inj (hfI.symm.trans hfi)
     obtain ⟨fL, hfL', hbL, hpL⟩ := layer_fn hf
     obtain rfl : coreOf (layIdx first) = fL := Option.some.inj (hfI.symm.trans hfL')
-    obtain ⟨h13, h13', hloopL⟩ := layIdx_facts hf
+    obtain ⟨h12, h12', hloopL⟩ := layIdx_facts hf
     -- the site
     have hs := List.all_eq_true.mp (Res.calls_sites (lay_sites hf) hw c hc) rem (by cases rem <;> simp)
     rw [hcf, hfL] at hs
@@ -259,11 +259,11 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     -- the stream at the layer's frame
     have hfb := inst_fb hr hI (by rw [hIt]) hjL
     have hF0 := inst_frame hr hI hIt hjL hw
-    have hp11 : V.n 11 ∈ (coreOf (layIdx first)).params := by rw [hpL]; simp
-    obtain ⟨hlt13, hm13⟩ := ref_read hr (by rw [h13]; omega)
-      (hF0.val (.n 11) (List.mem_append_left _ (List.mem_append_left _ hp11)) (by rw [h13]; omega)
-        (by rw [h13]; omega))
-    rw [h13] at hlt13 hm13
+    have hp10 : V.n 10 ∈ (coreOf (layIdx first)).params := by rw [hpL]; simp
+    obtain ⟨hlt12, hm12⟩ := ref_read hr (by rw [h12]; omega)
+      (hF0.val (.n 10) (List.mem_append_left _ (List.mem_append_left _ hp10)) (by rw [h12]; omega)
+        (by rw [h12]; omega))
+    rw [h12] at hlt12 hm12
     -- the layer's cursor and its setup
     obtain ⟨p, y, e7, hy, h9, h10, hroom⟩ := hLay r hr I hI _ σI bufsI kidsI hIt first hf rfl
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
@@ -277,9 +277,9 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     · simp only [stArgs, loopParams, Bool.false_eq_true, ↓reduceIte, List.map_cons, List.map_nil,
         List.cons.injEq] at hpar
       obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
-      refine ⟨I.fp, 0, y / krStep, p + 48, hhd, hlt13, by rw [p0, e791, pow_zero], by rw [p1, h9],
+      refine ⟨I.fp, 0, y / krStep, p + 47, hhd, hlt12, by rw [p0, e791, pow_zero], by rw [p1, h9],
         Nat.zero_le _, by omega, ?_, ?_⟩
-      · rw [p2, p0, e791, mul_one, hm13]
+      · rw [p2, p0, e791, mul_one, hm12]
         rw [e7, mul_assoc, ← pow_add] at hrec0
         exact hrec0
       · simp only [stStep, Bool.false_eq_true, ↓reduceIte]
@@ -287,9 +287,9 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     · simp only [stArgs, loopParams, ↓reduceIte, List.map_cons, List.map_nil, List.cons.injEq] at hpar
       obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
       have hP := pack_cur hf hd.1 h9 (fun hne ↦ Res.KidRel.rel (hloopC hne)) hrec0 _ le_rfl
-      refine ⟨I.fp, 0, y % krStep, p + 48 + 16 * (y / krStep), hhd, hlt13, by rw [p0, e803, pow_zero],
+      refine ⟨I.fp, 0, y % krStep, p + 47 + 16 * (y / krStep), hhd, hlt12, by rw [p0, e803, pow_zero],
         by rw [p1, h10], Nat.zero_le _, by omega, ?_, ?_⟩
-      · rw [p2, p0, e803, mul_one, e792, h9, hm13]
+      · rw [p2, p0, e803, mul_one, e792, h9, hm12]
         rw [e7, mul_assoc, mul_assoc, ← pow_add, ← pow_add, ← Nat.add_assoc] at hP
         exact hP
       · simp only [stStep, ↓reduceIte]
@@ -306,7 +306,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     simp only [loopParams, List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -, -, -⟩ := hpar
     -- the iteration's cursor
-    obtain ⟨a, jI, n, q, hhdI, ha13, h0I, h1I, hjn, hn, hldI, hroomI⟩ := hQI fI σI bufsI kidsI hIt first hf rem hfL
+    obtain ⟨a, jI, n, q, hhdI, ha12, h0I, h1I, hjn, hn, hldI, hroomI⟩ := hQI fI σI bufsI kidsI hIt first hf rem hfL
     obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
     have hrel := Tree.Valid.rel _ hv
     unfold Tree.Valid at hv
@@ -318,7 +318,7 @@ theorem loopQ_step (hr : r.Ok) (hLay : LayQAll) :
     simp only [Tree.name] at hrel
     rw [hfL] at hrel
     have hnext := stLoop_next hf rem hrel h0I hldI
-    refine ⟨a, jI + 1, n, q + stStep rem, by rw [hhdr, hH, hhdI], ha13, ?_, by rw [p1, h1I], by omega, hn, ?_,
+    refine ⟨a, jI + 1, n, q + stStep rem, by rw [hhdr, hH, hhdI], ha12, ?_, by rw [p1, h1I], by omega, hn, ?_,
       room_step hjn hroomI⟩
     · rw [p0, hi0, h0I, ← Value.gen_pow_eq_ofK, ← pow_add]
     · rw [p2, p0, hi0, h0I, ← Value.gen_pow_eq_ofK, ← pow_add, pow_add gen q, ← mul_assoc]

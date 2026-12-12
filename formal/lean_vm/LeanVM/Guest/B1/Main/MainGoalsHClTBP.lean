@@ -161,7 +161,7 @@ theorem cellsCanonical_cells {α : Type} {f : α → Claim} (hf : ∀ c, Canonic
     B1.Digest.CellsCanonical (L.flatMap fun c ↦ (f c).toList) L.length := fun j hj ↦ by
   rw [getD_flatMap_uniform (f := fun c ↦ (f c).toList) L (fun a _ ↦ claimCells_length (f a)) j hj _
     (by decide), List.getD_eq_getElem _ _ (by simp [B1.Digest.claimCells]), Vector.getElem_toList]
-  exact hf L[j]
+  exact ⟨(hf L[j]).1, (hf L[j]).2 4⟩
 
 /-- **`ChildDigestAny`, the tree also satisfying `X`.** -/
 def ChildDigestAnyX (fs : FnId → ℕ) (cert : FnId → V → ℕ) (X : Tree → Prop) : Prop :=

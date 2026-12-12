@@ -38,7 +38,7 @@ def leaf : NodeStatement :=
   ⟨⟨[(key, message)], [], zeroDigest⟩, ⟨List.replicate 23 0, 5⟩⟩
 
 def witness : NodeWitness :=
-  ⟨[], [((key, message), signature.toSignature)], [], none, ⟨0, [], 0⟩⟩
+  ⟨[], [((key, message), signature.toSignature)], [], none, ⟨[], 0⟩⟩
 
 def streams : Streams := honestStreams [] iv leaf witness
 
