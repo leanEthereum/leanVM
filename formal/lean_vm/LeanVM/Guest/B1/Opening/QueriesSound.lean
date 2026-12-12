@@ -26,7 +26,7 @@ import Mathlib.Tactic.NormNum
 * `oqIter0_sound`: a deeper iteration's body gives its path (`PathAt` of `oqQueryW`);
 * `paths_assemble`: paths at the indices `k < D` of `links`, whose first cell is `0`, are
   `MeaningOpeningQueries`' paths: the first lands on its cap leaf, each later one is tied to the
-  one before it, and all read the same rounds.
+  one before it.
 -/
 
 namespace LeanVM.Guest.B1
@@ -38,26 +38,20 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 variable {κ : ℕ} {L : MemoryImage κ} {rd : Reader} {σ : Val}
 
-/-! ## The row's lanes -/
+/-! ## The row's cells -/
 
-theorem extRow_limbs : ∀ cs : List E, extRow (cs.flatMap fun c ↦ [c.limb 0, c.limb 1]) = cs
-  | [] => rfl
-  | c :: cs => by
-    rw [List.flatMap_cons, List.cons_append, List.cons_append, List.nil_append, extRow, extRow_limbs cs,
-      ofLimbs_limb]
+/-- A deeper row's cells, as hinted. -/
+def oqCells (s : Oq) (b : ℕ) (σ : Val) : List E := (List.range s.ncells).map fun j ↦ σ (.n (b + j))
 
-theorem length_oqRow {s : Oq} (hb : s.base ≠ 1) (b : ℕ) (σ : Val) :
+theorem length_oqRow_rowLen {s : Oq} (hb : s.base ≠ 1) (hf : 1 ≤ s.folds) (b : ℕ) (σ : Val) :
     (oqRow s b σ).length = rowLen s.base s.folds := by
-  unfold oqRow rowLen Oq.I
-  simp [hb, List.length_flatMap, mul_comm]
-
-/-- The lanes of a deeper row are its cells. -/
-theorem lanesOf_oqRow {s : Oq} {b : ℕ} (hb : s.base ≠ 1) :
-    lanesOf s.base (oqRow s b σ) = oqCells s b σ := by
-  unfold lanesOf oqRow oqCells
-  simp only [hb, ↓reduceIte]
-  have := extRow_limbs ((List.range s.I).map fun j ↦ σ (.n (b + j)))
-  rwa [List.flatMap_map] at this
+  rw [length_oqRow]
+  have hI : s.I = 2 ^ s.folds := rfl
+  have h2 : 2 ∣ s.I := by
+    rw [hI, show s.folds = s.folds - 1 + 1 by omega, pow_succ]; exact dvd_mul_left _ _
+  simp only [Oq.ncells, hb, ↓reduceIte, rowLen]
+  rw [← hI]
+  omega
 
 /-- A record holding the position `q` reads as `q`. -/
 theorem recPos_of_load {rd : Reader} {query : E} {q : ℕ} (hq : q < 2 ^ 64)
@@ -70,8 +64,8 @@ theorem recPos_of_load {rd : Reader} {query : E} {q : ℕ} (hq : q < 2 ^ 64)
 `links[k]` and its own at `links[k + 1]`, as the next path reads it; it lands on its cap leaf when
 the previous run is `0`, and is tied to the path whose run it reads. -/
 def PathAt (sh : OqShape) (cd n : ℕ) (rd : Reader) (capL flagsL queries zeros links : E)
-    (rounds : List FoldRound) (k slot : ℕ) (w : QW) : Prop :=
-  PathOpens sh cd n rd queries zeros rounds slot w ∧
+    (eqw : E) (k slot : ℕ) (w : QW) : Prop :=
+  PathOpens sh cd n rd queries zeros eqw slot w ∧
     ∃ prev p : E, LoadHolds rd links k prev ∧ LoadHolds rd links (k + 1) p ∧
       RunHolds rd p sh.pd cd w ∧ (prev = 0 → CapPinned rd sh.pd capL flagsL w) ∧
       ∀ w0 : QW, w0.1 < 2 ^ (sh.pd + cd) → RunHolds rd prev sh.pd cd w0 →
@@ -101,7 +95,7 @@ theorem oqSlot_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {n : ℕ} (hn1 : 1 �
 /-! ## The walk -/
 
 /-- **A walk on a record naming a position**: the record `queries·g^slot` of a slot below `n`
-holds a position `q` (the word read at its first cell) and its windows; the walk's run is at
+holds a position `q` (its first cell's word `eOfNat q`) and its windows; the walk's run is at
 `link[lo + 1]` and the previous one at `link[lo]`; the next path reads the run (`RunHolds`), and
 the tie holds (`oqTie_sound`). -/
 theorem oqWalk_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq}
@@ -112,9 +106,9 @@ theorem oqWalk_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq}
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
     (hT : SplitTabs rd (σ tabs)) {queries : E} {slot : ℕ} (hslot : slot < n)
     (hrecs : QueryRecsOk rd queries n (s.pd + cd) cd)
-    (hquery : σ query = queries * gen ^ slot) {x : E} (hx : LoadHolds rd (σ query) 0 x)
+    (hquery : σ query = queries * gen ^ slot)
     {row : List K} (hleaf : NodeAt σ d0 (merkleLeafDigest row)) :
-    ∃ q < 2 ^ (s.pd + cd), x = eOfNat q ∧ LoadHolds rd queries slot (eOfNat q) ∧
+    ∃ q < 2 ^ (s.pd + cd), LoadHolds rd queries slot (eOfNat q) ∧
       LoadHolds rd (σ link) lo (σ prev) ∧
       LoadHolds rd (σ link) (lo + 1) (σ (.n A)) ∧
       RunHolds rd (σ (.n A)) s.pd cd (q, row, oqSibsOf s.pd A σ) ∧
@@ -127,14 +121,11 @@ theorem oqWalk_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq}
     hW.atom (oqWalkT_mem_wins (s := s) (query := query) (link := link) (prev := prev) (tie := tie)
       (tabs := tabs) (cap := cap) (flags := flags) (ld := ld) (lo := lo) (d0 := d0) (pr := pr)
       (A := A) (pad := pad))
-  rw [hquery, loadHolds_mul_gen_pow] at hw hx
-  rw [Nat.add_zero] at hx
-  rw [Nat.add_comm] at hw
-  obtain ⟨q, hq, rfl, hrun⟩ := hrecs slot hslot x _ hx hw
+  rw [hquery, loadHolds_mul_gen_pow, Nat.add_comm] at hw
+  obtain ⟨q, hq, hx, hrun⟩ := hrecs slot hslot _ hw
   have hc := walkCells_of hpd hW hpad hz hrun hleaf
   obtain ⟨t0, t1⟩ := oqTie_sound hκ hrd hpd hcd8 hW hT hq hc
-  exact ⟨q, hq, rfl, hx, hprev, hW.atom oqWalkT_mem_store, runHolds_of hrd hW hc,
-    t0, t1⟩
+  exact ⟨q, hq, hx, hprev, hW.atom oqWalkT_mem_store, runHolds_of hrd hW hc, t0, t1⟩
 
 /-! ## A deeper iteration -/
 
@@ -150,8 +141,12 @@ theorem oqLoop0A_mem_pad {s : Oq} {a : Stmt} (h : a ∈ oqPadT (oqK1 s oqB0)) :
     a ∈ oqLoop0A s := by
   unfold oqLoop0A; simp only [List.mem_append]; tauto
 
-theorem oqLoop0A_mem_fold {s : Oq} {a : Stmt}
-    (h : a ∈ oqFoldT s (.n oqCoefs) (.n (oqX0 s)) oqB0 (oqX0 s + 1)) : a ∈ oqLoop0A s := by
+theorem oqLoop0A_mem_splits {s : Oq} {a : Stmt} (h : a ∈ oqSplitsT s oqB0 (oqS0 s)) :
+    a ∈ oqLoop0A s := by
+  unfold oqLoop0A; simp only [List.mem_append]; tauto
+
+theorem oqLoop0A_mem_dot {s : Oq} {a : Stmt}
+    (h : a ∈ dotT (.n oqEqw) (oqD0 s) (oqLane (oqS0 s)) s.I) : a ∈ oqLoop0A s := by
   unfold oqLoop0A; simp only [List.mem_append]; tauto
 
 theorem oqLoop0A_mem_walk {s : Oq} {a : Stmt}
@@ -169,66 +164,62 @@ theorem oqIter0_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape} (hs :
     (hrecs : QueryRecsOk rd (σ (.n oqQueries)) n (sh.pd + cd) cd)
     (hT : SplitTabs rd (σ (.n oqTabs))) {lk : E} {k : ℕ}
     (hlk : σ (.n oqLinks) * σ (.n oqX) = lk * gen ^ k) :
-    ∃ (rounds : List FoldRound) (slot : ℕ), rounds.length = sh.folds ∧
-      RoundsAt rd (σ (.n oqCoefs)) rounds ∧
-      PathAt sh cd n rd (σ (.n oqCap)) (σ (.n oqFlags)) (σ (.n oqQueries)) (σ (.n oqZeros)) lk
-        rounds k slot (oqQueryW sh.oq rd σ) := by
+    ∃ slot : ℕ, PathAt sh cd n rd (σ (.n oqCap)) (σ (.n oqFlags)) (σ (.n oqQueries))
+      (σ (.n oqZeros)) lk (σ (.n oqEqw)) k slot (oqQueryW sh.oq rd σ) := by
   set s := sh.oq with hsd
   have hsb : s.base ≠ 1 := by show sh.base ≠ 1; omega
   have hfo : 1 ≤ s.folds := by rcases hs with ⟨-, h⟩ | ⟨-, h⟩ <;> omega
   -- the slot
   obtain ⟨slot, hslot, hq16, hmark⟩ := oqSlot_sound hκ hrd hn1 hn
     (fun a ha ↦ hA.atom (oqLoop0A_mem_slot ha)) hnl
-  -- the padding run and the leaf
+  -- the padding run and the leaf, its cells' top limbs zero
   obtain ⟨hpad, hz⟩ := oqPad_values (fun a ha ↦ hA.atom (oqLoop0A_mem_pad ha))
+  have hLeaf : ∀ a, Stmt.atom a ∈ oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqKL s oqB0 true) →
+      a.Holds rd σ := fun a ha ↦ hA.atom (oqLoop0A_mem_leaf ha)
   have hleaf : (σ (.n (oqOut s (oqKL s oqB0 true) (s.B - 1) 0)),
       σ (.n (oqOut s (oqKL s oqB0 true) (s.B - 1) 1))) =
         digestHalves (merkleLeafDigest (oqRow s oqB0 σ)) := by
-    refine oqLeaf_sound hs (fun a ha ↦ hA.atom (oqLoop0A_mem_leaf ha)) hpad hz
-      (cs := oqCells s oqB0 σ) (by simp [oqCells, Oq.ncells, hsb])
-      (fun j hj ↦ by simp [oqCells, List.getD_eq_getElem?_getD,
-        show j < s.I by simpa [Oq.ncells, hsb] using hj]) ?_
+    refine oqLeaf_sound hs hLeaf hpad hz (cs := oqCells s oqB0 σ) (by simp [oqCells])
+      (fun j hj ↦ by simp [oqCells, List.getD_eq_getElem?_getD, hj]) ?_
     rw [cellsBytes_limbs]
     simp [oqRow, oqCells, List.flatMap_map]
+  have htop := oqLeaf_tops hs hLeaf
   have hdig1 : oqDig s oqB0 true + 1 = oqOut s (oqKL s oqB0 true) (s.B - 1) 1 := by
     simp only [oqDig, oqOut]; split_ifs <;> omega
   have hnode : NodeAt σ (oqDig s oqB0 true) (merkleLeafDigest (oqRow s oqB0 σ)) := by
     unfold NodeAt; rw [hdig1]; exact hleaf
   -- the fold
-  obtain ⟨hRA, hval⟩ := oqFold_sound hfo (fun a ha ↦ hA.atom (oqLoop0A_mem_fold ha))
-  have hx0 : LoadHolds rd (σ (.n 16)) 0 (σ (.n (oqX0 s))) :=
-    hA.atom (a := .load (.n (oqX0 s)) (.n 16) 0) (by unfold oqLoop0A; simp)
+  have hval := fun {alphas : List E} (hal : alphas.length = s.folds) (hE : EqwAt rd (σ (.n oqEqw)) alphas) ↦
+    oqFold_sound hsb hfo (fun a ha ↦ hA.atom (oqLoop0A_mem_splits ha))
+      (fun a ha ↦ hA.atom (oqLoop0A_mem_dot ha)) htop hal hE
   have hfold : LoadHolds rd (σ (.n 16)) qFold (σ (.n (oqV0 s))) :=
     hA.atom (a := .load (.n (oqV0 s)) (.n 16) qFold) (by unfold oqLoop0A; simp)
   -- the walk
   have hW : BlockOk rd σ (oqWalkT s (.n 16) (.n 10) (oqPv s (oqA0 s)) (.n 12) (.n oqTabs)
       (.n oqCap) (.n oqFlags) true 0 (oqDig s oqB0 true) (oqK1 s oqB0) (oqA0 s) false) :=
     hA.mono fun a ha ↦ oqLoop0A_mem_walk ha
-  obtain ⟨q, hq, hxq, hpos, hprev, hstore, hrun, t0, t1⟩ := oqWalk_sound hκ hrd (s := s) hpd hcd8 hW
-    (hW.atom oqWalkT_mem_prev) hpad hz hT hslot hrecs hq16 hx0 hnode
+  obtain ⟨q, hq, hpos, hprev, hstore, hrun, t0, t1⟩ := oqWalk_sound hκ hrd (s := s) hpd hcd8 hW
+    (hW.atom oqWalkT_mem_prev) hpad hz hT hslot hrecs hq16 hnode
   have h10 : σ (.n 10) = σ (.n oqLinks) * σ (.n oqX) :=
     hA.atom (a := .mul (.n 10) (.n oqLinks) (.n oqX)) (by unfold oqLoop0A; simp)
   rw [h10, hlk, loadHolds_mul_gen_pow] at hprev hstore
   rw [Nat.add_zero] at hprev
   have hq64 : q < 2 ^ 64 := lt_of_lt_of_le hq (Nat.pow_le_pow_right (by norm_num)
     (show sh.pd + cd ≤ 64 by omega))
+  have hx0 : LoadHolds rd (σ (.n 16)) 0 (eOfNat q) := by
+    rw [hq16, loadHolds_mul_gen_pow, Nat.zero_add]; exact hpos
   have hw : oqQueryW s rd σ = (q, oqRow s oqB0 σ, oqSibsOf s.pd (oqA0 s) σ) := by
     unfold oqQueryW
-    rw [recPos_of_load hq64 (by rw [← hxq]; exact hx0)]
+    rw [recPos_of_load hq64 hx0]
   rw [hq16, loadHolds_mul_gen_pow, Nat.add_comm] at hfold
-  refine ⟨oqRounds s (oqX0 s + 1) σ, slot, by simp [oqRounds, hsd, OqShape.oq], hRA, ?_⟩
+  refine ⟨slot, ?_⟩
   rw [hw]
-  refine ⟨⟨hslot, hq, hpos, hmark, ?_, length_oqRow hsb _ _, oqSibsOf_length _ _ _,
+  refine ⟨⟨hslot, hq, hpos, hmark, ?_, length_oqRow_rowLen hsb hfo _ _, oqSibsOf_length _ _ _,
     fun h1 ↦ absurd h1 (by omega)⟩, _, _, hprev, hstore, hrun, t0, t1⟩
-  have e : σ (.n (oqV0 s)) = qwFold sh.base (oqRounds s (oqX0 s + 1) σ)
-      (q, oqRow s oqB0 σ, oqSibsOf s.pd (oqA0 s) σ) := by
-    show σ (.n (oqVal s (oqX0 s + 1))) = _
-    rw [hval, hxq]
-    unfold qwFold
-    rw [foldRow_eq]
-    show _ = foldRowE (lanesOf s.base (oqRow s oqB0 σ)) _ _
-    rw [lanesOf_oqRow hsb]
-    rfl
+  intro alphas hal hE
+  have e : σ (.n (oqV0 s)) = qwFold sh.base alphas (q, oqRow s oqB0 σ, oqSibsOf s.pd (oqA0 s) σ) := by
+    rw [qwFold, hb]
+    exact hval hal hE
   rw [← e]
   exact hfold
 
@@ -244,34 +235,30 @@ theorem oqPath1_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape}
     (hW : BlockOk rd σ (oqWalkT sh.oq query link prev tie tabs cap flags ld lo d0 pr A pad))
     (hprev : LoadHolds rd (σ link) lo (σ prev))
     (hpad : σ (.n pr) = word 1 0) (hz : ∀ i < 4, σ (.n (pr + 1 + i)) = 0)
-    (hT : SplitTabs rd (σ tabs)) {queries zeros coefs : E} {slot : ℕ} (hslot : slot < n)
+    (hT : SplitTabs rd (σ tabs)) {queries zeros eqw : E} {slot : ℕ} (hslot : slot < n)
     (hrecs : QueryRecsOk rd queries n (sh.pd + cd) cd)
     (hquery : σ query = queries * gen ^ slot)
-    (hmark : LoadHolds rd queries (qMark + slot) 1) {x v : E}
-    (hx : LoadHolds rd (σ query) 0 x) (hv : LoadHolds rd (σ query) qFold v) {z : ℕ}
+    (hmark : LoadHolds rd queries (qMark + slot) 1) {v : E}
+    (hv : LoadHolds rd (σ query) qFold v) {z : ℕ}
     (hz32 : z < l0Zeros) (hzeros : zeros = gen ^ z) {row : List K}
-    (hrow : L0RowOk rd z coefs x row (σ (.n d0)) (σ (.n (d0 + 1))) v) {lk : E} {k : ℕ}
+    (hrow : L0RowOk rd z eqw row (σ (.n d0)) (σ (.n (d0 + 1))) v) {lk : E} {k : ℕ}
     (hlk : σ link = lk * gen ^ k) :
-    ∃ (rounds : List FoldRound) (slot' : ℕ), rounds.length = sh.folds ∧
-      RoundsAt rd coefs rounds ∧
-      PathAt sh cd n rd (σ cap) (σ flags) queries zeros lk rounds (k + lo) slot'
-        (recPos rd (σ query), row, oqSibsOf sh.pd A σ) := by
-  obtain ⟨hrl, hrz, hdig, rounds, hrn, hRA, hfv⟩ := hrow
-  obtain ⟨q, hq, hxq, hpos, hprev, hstore, hrun, t0, t1⟩ := oqWalk_sound hκ hrd (s := sh.oq) hpd
-    hcd8 hW hprev hpad hz hT hslot hrecs hquery hx (row := row) hdig
+    ∃ slot' : ℕ, PathAt sh cd n rd (σ cap) (σ flags) queries zeros lk eqw (k + lo) slot'
+      (recPos rd (σ query), row, oqSibsOf sh.pd A σ) := by
+  obtain ⟨hrl, hrz, hdig, hfv⟩ := hrow
+  obtain ⟨q, hq, hpos, hprev, hstore, hrun, t0, t1⟩ := oqWalk_sound hκ hrd (s := sh.oq) hpd
+    hcd8 hW hprev hpad hz hT hslot hrecs hquery (row := row) hdig
   rw [hlk, loadHolds_mul_gen_pow] at hprev hstore
   rw [← Nat.add_assoc] at hstore
   have hq64 : q < 2 ^ 64 := lt_of_lt_of_le hq (Nat.pow_le_pow_right (by norm_num)
     (show sh.pd + cd ≤ 64 by omega))
-  rw [recPos_of_load hq64 (by rw [← hxq]; exact hx)]
+  rw [recPos_of_load hq64 (by rw [hquery, loadHolds_mul_gen_pow, Nat.zero_add]; exact hpos)]
   rw [hquery, loadHolds_mul_gen_pow, Nat.add_comm] at hv
-  refine ⟨rounds, slot, by rw [hrn, hf6], hRA, ⟨hslot, hq, hpos, hmark, ?_, ?_,
+  refine ⟨slot, ⟨hslot, hq, hpos, hmark, ?_, ?_,
     oqSibsOf_length _ _ _, fun _ ↦ ⟨z, hz32, hzeros, hrz⟩⟩, _, _, hprev, hstore, hrun, t0, t1⟩
-  · have e : v = qwFold sh.base rounds (q, row, oqSibsOf sh.pd A σ) := by
-      rw [hfv, hxq, hb1]
-      unfold qwFold
-      rw [foldRow_eq]
-      rfl
+  · intro alphas hal hE
+    have e : v = qwFold sh.base alphas (q, row, oqSibsOf sh.pd A σ) := by
+      rw [hfv alphas (by rw [hal, hf6]) hE, qwFold, hb1]
     rw [← e]
     exact hv
   · show row.length = rowLen sh.base sh.folds
@@ -281,38 +268,23 @@ theorem oqPath1_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {sh : OqShape}
 /-! ## The paths of a level -/
 
 /-- **Paths at the indices below `D` of `links`, whose first cell is `0`, are a level's paths**:
-with one list of rounds and one of slots, every path opens its slot's query, the first lands on
-its cap leaf, and each later one is tied to the one before it. -/
+with one list of slots, every path opens its slot's query, the first lands on its cap leaf, and
+each later one is tied to the one before it. -/
 theorem paths_assemble {sh : OqShape} {cd n : ℕ} {rd : Reader}
-    {capL flagsL coefs queries zeros links : E} {ws : List QW}
+    {capL flagsL queries zeros links eqw : E} {ws : List QW}
     (h0 : LoadHolds rd links 0 0)
-    (hall : ∀ k < ws.length, ∃ (rounds : List FoldRound) (slot : ℕ), rounds.length = sh.folds ∧
-      RoundsAt rd coefs rounds ∧
-      PathAt sh cd n rd capL flagsL queries zeros links rounds k slot (ws.getD k default)) :
-    ∃ (rounds : List FoldRound) (slots : List ℕ), rounds.length = sh.folds ∧
-      slots.length = ws.length ∧
-      (0 < ws.length → RoundsAt rd coefs rounds ∧
-        CapPinned rd sh.pd capL flagsL (ws.getD 0 default)) ∧
+    (hall : ∀ k < ws.length, ∃ slot : ℕ,
+      PathAt sh cd n rd capL flagsL queries zeros links eqw k slot (ws.getD k default)) :
+    ∃ slots : List ℕ, slots.length = ws.length ∧
+      (0 < ws.length → CapPinned rd sh.pd capL flagsL (ws.getD 0 default)) ∧
       (∀ k < ws.length,
-        PathOpens sh cd n rd queries zeros rounds (slots.getD k 0) (ws.getD k default)) ∧
+        PathOpens sh cd n rd queries zeros eqw (slots.getD k 0) (ws.getD k default)) ∧
       ∀ k, k + 1 < ws.length →
         PathTied rd sh.pd capL flagsL (ws.getD k default) (ws.getD (k + 1) default) := by
-  rcases Nat.eq_zero_or_pos ws.length with hD | hD
-  · exact ⟨List.replicate sh.folds ⟨0, 0⟩, [], by simp, by simp [hD], fun h ↦ by omega,
-      fun k hk ↦ by omega, fun k hk ↦ by omega⟩
-  obtain ⟨rounds, -, hrl, hRA, -⟩ := hall 0 hD
-  -- every path reads these rounds
-  have hall' : ∀ k < ws.length, ∃ slot : ℕ,
-      PathAt sh cd n rd capL flagsL queries zeros links rounds k slot (ws.getD k default) := by
-    intro k hk
-    obtain ⟨r, slot, hl, hR, hp⟩ := hall k hk
-    obtain rfl : r = rounds := roundsAt_unique hR hRA (hl.trans hrl.symm)
-    exact ⟨slot, hp⟩
-  choose! sl hsl using hall'
+  choose! sl hsl using hall
   have hget : ∀ k < ws.length, ((List.range ws.length).map sl).getD k 0 = sl k := fun k hk ↦ by
     simp [List.getD_eq_getElem?_getD, hk]
-  refine ⟨rounds, (List.range ws.length).map sl, hrl, by simp, fun _ ↦ ⟨hRA, ?_⟩, fun k hk ↦ ?_,
-    fun k hk ↦ ?_⟩
+  refine ⟨(List.range ws.length).map sl, by simp, fun hD ↦ ?_, fun k hk ↦ ?_, fun k hk ↦ ?_⟩
   · obtain ⟨-, prev, p, hprev, -, -, hcap, -⟩ := hsl 0 hD
     exact hcap (loadHolds_unique hprev h0)
   · rw [hget k hk]; exact (hsl k hk).1

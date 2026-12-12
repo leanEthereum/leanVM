@@ -444,19 +444,18 @@ theorem isChain_of_getElem {α : Type} {R : α → α → Prop} : ∀ l : List �
 cap's check to the root, at a cap depth `2 ≤ cd`, the openings
 `ws.map (toOpening rd cap cd (pd + cd))` have strictly increasing positions, neighbours that
 agree, each of path length `pd + cd` at a position below `2^(pd + cd)` and passing
-`openOneWithHash` against the root; for some rounds read at `coefs` and slots, opened path `k`'s
-slot is a query's, whose record holds the opening's position, the mark `1` and the fold of its
-row; at level 0 every row leads with the zeros `zeros` names. -/
+`openOneWithHash` against the root; for some slots, opened path `k`'s slot is a query's, whose
+record holds the opening's position, the mark `1` and the fold of its row at any challenges whose
+eq table `eqw` holds; at level 0 every row leads with the zeros `zeros` names. -/
 theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
-    {cap flags capL flagsL coefs queries tabs nG oddG nLast zeros r0 r1 : E} {rets : List E}
+    {cap flags capL flagsL eqw queries tabs nG oddG nLast zeros r0 r1 : E} {rets : List E}
     {root : Digest256}
     (hm : MeaningOpeningQueries sh cd n N odd rd ws
-      [capL, flagsL, coefs, queries, tabs, nG, oddG, nLast, zeros] rets)
+      [capL, flagsL, eqw, queries, tabs, nG, oddG, nLast, zeros] rets)
     (hcapL : capL = cap * gen ^ 2 ^ (cd + 1)) (hflagsL : flagsL = flags * gen ^ 2 ^ cd)
     (hcap : MeaningVerifyMerkleCap cd rd [cap, flags] [r0, r1])
     (hroot : (r0, r1) = digestHalves root) (hcd : 2 ≤ cd) :
-    ∃ (rounds : List FoldRound) (slots : List ℕ), rounds.length = sh.folds ∧
-      slots.length = ws.length ∧ (0 < ws.length → RoundsAt rd coefs rounds) ∧
+    ∃ slots : List ℕ, slots.length = ws.length ∧
       ((ws.map (toOpening rd cap cd (sh.pd + cd))).map (·.leafIndex)).IsChain (· < ·) ∧
       (ws.map (toOpening rd cap cd (sh.pd + cd))).IsChain (PairAgrees keccak256 (sh.pd + cd)) ∧
       (∀ o ∈ ws.map (toOpening rd cap cd (sh.pd + cd)), o.path.length = sh.pd + cd ∧
@@ -466,17 +465,18 @@ theorem level_opened {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
       (∀ k < ws.length, slots.getD k 0 < n ∧
         LoadHolds rd queries (slots.getD k 0) (eOfNat (ws.getD k default).1) ∧
         LoadHolds rd queries (qMark + slots.getD k 0) 1 ∧
-        LoadHolds rd queries (qFold + slots.getD k 0) (qwFold sh.base rounds (ws.getD k default))) ∧
+        ∀ alphas : List E, alphas.length = sh.folds → EqwAt rd eqw alphas →
+          LoadHolds rd queries (qFold + slots.getD k 0) (qwFold sh.base alphas (ws.getD k default))) ∧
       (sh.base = 1 → ∀ w ∈ ws, ∃ z < l0Zeros, zeros = gen ^ z ∧
         w.2.1.take z = List.replicate z 0) := by
-  obtain ⟨-, -, -, -, -, -, rounds, slots, hrl, hsl, h0, hopen, htie⟩ := hm
+  obtain ⟨-, -, -, -, -, -, slots, hsl, h0, hopen, htie⟩ := hm
   subst hcapL hflagsL
   have hlen : ∀ k < ws.length, (ws.getD k default).2.2.length = sh.pd := fun k hk ↦
     (hopen k hk).2.2.2.2.2.2.1
-  have hpin := capPinned_all (fun h ↦ (h0 h).2) hlen htie
+  have hpin := capPinned_all h0 hlen htie
   have hg : ∀ k (hk : k < ws.length), ws.getD k default = ws[k] := fun k hk ↦
     List.getD_eq_getElem _ _ hk
-  refine ⟨rounds, slots, hrl, hsl, fun h ↦ (h0 h).1, ?_, ?_, ?_, fun k hk ↦ ?_, fun hb ↦ ?_⟩
+  refine ⟨slots, hsl, ?_, ?_, ?_, fun k hk ↦ ?_, fun hb ↦ ?_⟩
   · refine isChain_of_getElem _ fun k hk ↦ ?_
     simp only [List.length_map] at hk
     simp only [List.getElem_map]

@@ -92,23 +92,26 @@ def qwFold (base : ℕ) (alphas : List E) (w : QW) : E :=
 /-- An opened path's node at level `l`: its leaf's digest climbed `l` levels. -/
 def qwNode (w : QW) (l : ℕ) : Digest256 := climbNode (merkleLeafDigest w.2.1) w.1 w.2.2 l
 
-/-- **The records name positions**: record `j < n`'s word `queries[j]` is `eOfNat q` and its
-window pointer `queries[qWins + j]` names a frame run holding `q`'s windows `g^(qwVal …)`, for
-some `q < 2^depth` (what `decode_query_windows` writes, `MeaningDecodeQueryWindows`). -/
+/-- **The records name positions**: record `j < n` whose window pointer `queries[qWins + j]` is `bp`
+holds a position `q < 2^depth`, its word `queries[j] = eOfNat q`, and `bp` names a frame run holding
+`q`'s windows `g^(qwVal …)` (what `decode_query_windows` writes, `MeaningDecodeQueryWindows`). -/
 def QueryRecsOk (rd : Reader) (queries : E) (n depth cd : ℕ) : Prop :=
-  ∀ j < n, ∀ x bp, LoadHolds rd queries j x → LoadHolds rd queries (qWins + j) bp →
-    ∃ q < 2 ^ depth, x = eOfNat q ∧ FrameRun rd bp (qwN depth cd) fun i ↦ gen ^ qwVal depth cd q i
+  ∀ j < n, ∀ bp, LoadHolds rd queries (qWins + j) bp →
+    ∃ q < 2 ^ depth, LoadHolds rd queries j (eOfNat q) ∧
+      FrameRun rd bp (qwN depth cd) fun i ↦ gen ^ qwVal depth cd q i
 
 /-- **An opened position** of shape `sh` at a level of `n` queries and cap depth `cd`, the slot
 `slot` with the witness `w = (q, row, sibs)`: the slot is a query's, whose record holds the
-position `q < 2^(pd + cd)`, the mark `1` and the row's fold at `alphas`; the row and the
+position `q < 2^(pd + cd)`, the mark `1` and the row's fold at any `folds` challenges whose eq
+table `eqw` holds (`EqwAt`); the row and the
 siblings have the shape's lengths, and at level 0 the row leads with the `z` zeros `zeros = g^z`
 names. -/
 def PathOpens (sh : OqShape) (cd n : ℕ) (rd : Reader) (queries zeros : E)
-    (alphas : List E) (slot : ℕ) (w : QW) : Prop :=
+    (eqw : E) (slot : ℕ) (w : QW) : Prop :=
   slot < n ∧ w.1 < 2 ^ (sh.pd + cd) ∧ LoadHolds rd queries slot (eOfNat w.1) ∧
     LoadHolds rd queries (qMark + slot) 1 ∧
-    LoadHolds rd queries (qFold + slot) (qwFold sh.base alphas w) ∧
+    (∀ alphas : List E, alphas.length = sh.folds → EqwAt rd eqw alphas →
+      LoadHolds rd queries (qFold + slot) (qwFold sh.base alphas w)) ∧
     w.2.1.length = rowLen sh.base sh.folds ∧ w.2.2.length = sh.pd ∧
     (sh.base = 1 → ∃ z < l0Zeros, zeros = gen ^ z ∧ w.2.1.take z = List.replicate z 0)
 
@@ -139,21 +142,21 @@ def PathTied (rd : Reader) (pd : ℕ) (capL flagsL : E) (w w' : QW) : Prop :=
 def oqCount (odd base N : ℕ) : ℕ := if base = 1 then odd + 2 * N else N
 
 /-- **`opening_queries`, its opened positions those of `ws`**, of shape `sh` at a level of `n`
-queries and cap depth `cd`, the level's challenges `alphas`, on `[capL, flagsL, eqw, queries,
+queries and cap depth `cd`, on `[capL, flagsL, eqw, queries,
 tabs, n_iters_g, odd_g, n_last, zeros]`, the loop's `N` iterations and `odd ≤ base`:
 `n_iters_g = g^N`, at level 0 `odd_g = g^odd` (deeper the function does not read it), `ws` has
 `oqCount odd base N` paths; for some slots, path `k` opens its slot's query (`PathOpens`, its fold
-at `alphas` where the caller's `eqw` holds their eq table, `EqwAt`), the first lands on its cap
+at any challenges whose eq table `eqw` holds, `EqwAt`), the first lands on its cap
 leaf (`CapPinned`) and each later one is tied to the one before it (`PathTied`). -/
-def MeaningOpeningQueries (sh : OqShape) (cd n N odd : ℕ) (rd : Reader) (alphas : List E)
-    (ws : List QW) : List E → List E → Prop
-  | [capL, flagsL, _, queries, _, nG, oddG, _, zeros], rets =>
+def MeaningOpeningQueries (sh : OqShape) (cd n N odd : ℕ) (rd : Reader) (ws : List QW) :
+    List E → List E → Prop
+  | [capL, flagsL, eqw, queries, _, nG, oddG, _, zeros], rets =>
       rets = [] ∧ nG = gen ^ N ∧ N < ordG ∧ (sh.base = 1 → oddG = gen ^ odd) ∧ odd ≤ sh.base ∧
         ws.length = oqCount odd sh.base N ∧
         ∃ slots : List ℕ, slots.length = ws.length ∧
           (0 < ws.length → CapPinned rd sh.pd capL flagsL (ws.getD 0 default)) ∧
           (∀ k < ws.length,
-            PathOpens sh cd n rd queries zeros alphas (slots.getD k 0) (ws.getD k default)) ∧
+            PathOpens sh cd n rd queries zeros eqw (slots.getD k 0) (ws.getD k default)) ∧
           ∀ k, k + 1 < ws.length →
             PathTied rd sh.pd capL flagsL (ws.getD k default) (ws.getD (k + 1) default)
   | _, _ => False

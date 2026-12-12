@@ -137,7 +137,7 @@ theorem oqLoop1A_flatC (s : Oq) (rows : List FnId) : FlatC (oqLoop1A s rows) := 
 /-- `opening_first`'s body but its return. -/
 def oqFirstA (s : Oq) (row : List FnId) : List Stmt :=
   oqSlotT (.n oqFQueries) (.n oqFNLast) 8 ⧺
-    [.dispatch (.n oqFZeros) row [.n oqFCoefs, .n 13] [.n 15, .n 16]] ⧺
+    [.dispatch (.n oqFZeros) row [.n oqFEqw, .n 13] [.n 15, .n 16]] ⧺
     oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs) (.n oqFCap) (.n oqFFlags)
       true 0 15 (oqBd s oqAf + 4) oqAf true
 
