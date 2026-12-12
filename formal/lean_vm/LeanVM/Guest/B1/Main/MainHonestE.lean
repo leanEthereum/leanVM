@@ -158,7 +158,7 @@ theorem mainGoalsTBR_honestE {SB SK : FnId → ℕ} {Pvs : ℕ → Tree → Prop
     fun hn => (((hg.l2 hn).toR.withPopsN fun rd hl hL t rets htn hv _ => hPS.l2 hn rd hl hL t rets htn hv).andEvery
       (everyAll_exact main_loop1_exactFree).everyOn).mono le_rfl fun _ _ h => ⟨h.1.2, h.2⟩,
     hR.l3, hR.l4, hR.dv, hR.l5, hR.ag,
-    (hg.st.toR.andEvery (everyOn_exactOk statement_digest_exactOk)).mono le_rfl
+    (hg.st.toR.andEvery (everyOn_exactOk Digest.statement_digest_exactOk)).mono le_rfl
       fun _ _ h => ⟨trivial, h.2⟩⟩
 
 /-- **`main`'s completeness on the honest run within its words, every node exact**: the callees' trees

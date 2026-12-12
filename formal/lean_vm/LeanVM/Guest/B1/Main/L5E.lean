@@ -79,7 +79,7 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → 
     rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
     · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
-    · exact every_exact_of_ok statement_digest_exactOk htv hn
+    · exact every_exact_of_ok Digest.statement_digest_exactOk htv hn
     · exact hPv c t hT
     · exact ih (c + 1) t _ _ htv hT
 
