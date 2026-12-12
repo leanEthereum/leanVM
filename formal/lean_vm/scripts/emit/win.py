@@ -31,7 +31,7 @@ CHUNK = 2048
 # a module checks its windows one after another, so its memory is its largest window's
 PER_MODULE = 12000
 # the functions longer than `packs.MAX_FN` that are checked by windows
-WINDOWED = ('sp_layer', 'main_loop2', 'main_loop3')
+WINDOWED = ('sp_layer', 'main_loop2', 'main_loop3', 'verify_tables')
 
 
 def windowed(prog, k, max_fn):

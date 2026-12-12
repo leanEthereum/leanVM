@@ -26,7 +26,6 @@ set_option linter.unusedSectionVars false
 
 namespace LeanDa
 
-open LeanVM.Parameters (K.toBytes E.toBytes)
 open LeanVM.Semantics (KeccakState)
 open LeanVM.Protocol.KeccakHash (keccak256With littleEndianLane)
 
@@ -65,39 +64,18 @@ def CellOpening.toBytes (opening : CellOpening) : ByteOpening :=
 
 /-! ## The challenge's sponge as the proofs read it
 
-`lean_da`'s proofs read the membership challenge's duplex (`verifier/src/transcript.rs`)
-in this form, LeanDA's own transcription: the tags in `K`, the root's words as
-symbols of its bytes. The challenge needs only the sponge's seeding and its grind: the root is its
-public input, no scalar is observed, and each nonce is absorbed into a copy of the seeded sponge
-and permuted (`nonceInput`), the answer's lane `2` its proof of work and lanes `0, 1` the
-challenge it draws. The statement draws the challenge with the leanVM verifier's sponge
-(`Verifier/Transcript.lean`'s `Sponge`, `seedInput`, `absorbNonce`, `squeeze`); `membershipChallengeM_eq_withHash`
-(`LeanDa.WithHashBridge`) proves the two the same. -/
+`lean_da`'s proofs read the membership challenge's duplex (`verifier/src/transcript.rs`) in this
+form, LeanDA's own transcription. The challenge needs only the sponge's seeding and one squeeze:
+the root is its public input, no scalar is observed, and the squeeze permutes the seeded answer with
+its rate zeroed (`squeezeInput`), its answer's lanes `0 … 3` drawing the challenge. The statement
+draws the challenge with the leanVM verifier's sponge (`Verifier/Transcript.lean`'s `seedInput`,
+`squeeze`); `membershipChallengeM_eq_withHash` (`LeanDa.WithHashBridge`) proves the two the same. -/
 
 /-- Lanes of the rate. -/
 def rateLanes : Nat := 16
 
 /-- Word `i` of a digest, its little-endian bytes `8 i … 8 i + 7` (`Digest::words`). -/
 def digestWord (d : DigestBytes) (i : Nat) : K := K.ofLane (littleEndianLane d.toList i)
-
-/-- **The sponge** (`Sponge`): the lanes the last permutation left, and the scalars absorbed
-since with their tags (`pending[..n_pending]`; the challenge absorbs one nonce at a time). -/
-structure Sponge where
-  /-- The lanes the last permutation left (`state`). -/
-  state : KeccakState
-  /-- The waiting scalars and their tags, in order. -/
-  pending : List (E × K)
-
-/-- The rate lanes the waiting scalars fill: scalar `i`'s two limbs, a zero lane and its tag in
-lanes `4 i … 4 i + 3`. -/
-def rateWords (pending : List (E × K)) : List K :=
-  pending.flatMap fun x ↦ [x.1.limb 0, x.1.limb 1, 0, x.2]
-
-/-- The lanes a duplexing permutes: the waiting scalars over the rate, the rest of the rate zero,
-the capacity kept (`duplex`). -/
-def duplexInput (s : Sponge) : KeccakState :=
-  Vector.ofFn fun i : Fin 25 ↦
-    if (i : Nat) < rateLanes then ((rateWords s.pending).getD i 0).lane else s.state[i]
 
 /-- The lanes of a fresh sponge: the IV's words in lanes `0 … 3`, the public input's in `4 … 7`. -/
 def freshSpongeInput (iv publicInput : DigestBytes) : KeccakState :=
@@ -106,36 +84,15 @@ def freshSpongeInput (iv publicInput : DigestBytes) : KeccakState :=
     else if (i : Nat) < 8 then (digestWord publicInput (i - 4)).lane
     else 0
 
-/-- `DS_POW_NONCE`, the tag of a grinding nonce (`transcript.rs`). -/
-def powTag : K := K.ofBits 4
+/-- **The state a squeeze permutes** from the seeded answer `y` (`duplex` with nothing absorbed):
+the rate zero, `y`'s capacity kept. -/
+def squeezeInput (y : KeccakState) : KeccakState :=
+  Vector.ofFn fun i : Fin 25 ↦ if (i : Nat) < rateLanes then 0 else y[i]
 
-/-- **The state a nonce is permuted from** (`absorb_nonce` on a copy of the seeded sponge whose
-last state is `y`): the nonce `E::new(nonce, 0)` with its tag over the rate, `y`'s capacity kept. -/
-def nonceInput (y : KeccakState) (nonce : Nat) : KeccakState :=
-  duplexInput ⟨y, [(LeanVM.Protocol.Verifier.eOfNat nonce, powTag)]⟩
-
-/-- The challenge an answer draws: its lanes `0, 1` (`E::new(state[0], state[1])`). -/
-def chalOfState (y : KeccakState) : E := ⟨K.ofLane y[0], K.ofLane y[1]⟩
-
-section Duplex
-
-variable {m : Type → Type} [Monad m] (π : KeccakState → m KeccakState)
-
-/-- A sponge seeded with one permutation of `freshSpongeInput` (`Sponge::new`). -/
-def Sponge.newWith (iv publicInput : DigestBytes) : m Sponge := do
-  let state ← π (freshSpongeInput iv publicInput)
-  pure ⟨state, []⟩
-
-/-- **The nonce search** from the seeded state `y`, from `nonce` with `fuel` nonces left
-(`membership_challenge`, `verifier/src/da.rs`): the first nonce whose answer's lane `2` has
-a valid proof of work gives the challenge its answer draws; past the last nonce, none. -/
-def grindMWithHash (y : KeccakState) : Nat → Nat → m (Option E)
-  | _, 0 => pure none
-  | nonce, fuel + 1 => do
-    let o ← π (nonceInput y nonce)
-    if powValid o[2] then pure (some (chalOfState o)) else grindMWithHash y (nonce + 1) fuel
-
-end Duplex
+/-- The challenge an answer draws: its lanes `0 … 3` as `Σ_(i<4) lane_i·y^i`, whose limbs are
+`lane₀ + lane₃`, `lane₁ + lane₃` and `lane₂` (`challengeOf`). -/
+def chalOfState (y : KeccakState) : E :=
+  ⟨K.ofLane (y[0] ^^^ y[3]), K.ofLane (y[1] ^^^ y[3]), K.ofLane y[2]⟩
 
 /-! ## The commitment with a hash of its own -/
 
@@ -145,7 +102,8 @@ abbrev hashOver (π : KeccakState → KeccakState) (bytes : List UInt8) : Digest
   Id.run (keccakDigestBytes π bytes)
 
 /-- Cell `j` of a codeword given as a list of symbols. -/
-def listCell (row : List E) (j : Nat) : List E := (row.drop (j * cellSymbols)).take cellSymbols
+def listCell (row : List Symbol) (j : Nat) : List Symbol :=
+  (row.drop (j * cellSymbols)).take cellSymbols
 
 section Pure
 
@@ -199,16 +157,16 @@ termination_by nodes.length
 decreasing_by simp only [treeLevelWithHash, List.length_map, List.length_range]; omega
 
 /-- The digest of cell `j` of a codeword (`hash_cells`). -/
-def listCellDigestWithHash (row : List E) (j : Nat) : DigestBytes :=
-  H ((listCell row j).flatMap E.toBytes)
+def listCellDigestWithHash (row : List Symbol) (j : Nat) : DigestBytes :=
+  H ((listCell row j).flatMap Symbol.toBytes)
 
 /-- The blob root of a codeword: the Merkle root of its `128` cell digests, built level by level
 (`blob_merkle_nodes`, `fill_levels`). -/
-def listBlobRootWithHash (row : List E) : DigestBytes :=
+def listBlobRootWithHash (row : List Symbol) : DigestBytes :=
   treeRootWithHash H ((List.range cellsPerRow).map (listCellDigestWithHash H row))
 
 /-- The digest of the zero cell (`root_of_padding_blob`'s leaves). -/
-def paddingCellWithHash : DigestBytes := H ((List.replicate cellSymbols 0).flatMap E.toBytes)
+def paddingCellWithHash : DigestBytes := H ((List.replicate cellSymbols 0).flatMap Symbol.toBytes)
 
 /-- The blob root of the zero codeword, which pads the tree over the blob roots
 (`root_of_padding_blob`, `commit.rs`). -/
@@ -218,7 +176,7 @@ def paddingBlobRootWithHash : DigestBytes :=
 /-- **The commitment to a matrix of codewords, as the crate computes it** (`BlobMatrix::commitment`):
 the rows padded to `maxRows` with zero codewords, the tree over their blob roots, hashed with the
 row count. -/
-def commitCodewordsWithHash (rows : List (List E)) : DigestBytes :=
+def commitCodewordsWithHash (rows : List (List Symbol)) : DigestBytes :=
   H (pairBytes (treeRootWithHash H (rows.map (listBlobRootWithHash H) ++
     List.replicate (maxRows - rows.length) (paddingBlobRootWithHash H))) (countBytes rows.length))
 
@@ -230,7 +188,7 @@ end Pure
 and `commitCells_eq_withHash`). The
 blob roots in the crate's order, each tree built level by level, as compiled code computes it
 fast. -/
-def commitCodewords (π : KeccakState → KeccakState) (rows : List (List E)) : DigestBytes :=
+def commitCodewords (π : KeccakState → KeccakState) (rows : List (List Symbol)) : DigestBytes :=
   commitCodewordsWithHash (hashOver π) rows
 
 section Monadic
@@ -240,11 +198,12 @@ variable {m : Type → Type} [Monad m] (H : List UInt8 → m DigestBytes)
 
 /-- **The challenge `z` of a root** (`membership_challenge`, `verifier/src/da.rs`): the
 transcript's sponge seeded with the hash of the label as its IV and the root as its public input
-(`Sponge::new`), then the nonce search (`grindMWithHash`). -/
-def membershipChallengeMWithHash (root : DigestBytes) : m (Option E) := do
+(`Sponge::new`), then squeezed once. -/
+def membershipChallengeMWithHash (root : DigestBytes) : m E := do
   let iv ← H membershipLabel
-  let s ← Sponge.newWith P iv root
-  grindMWithHash P s.state 0 nonceCount
+  let y ← P (freshSpongeInput iv root)
+  let o ← P (squeezeInput y)
+  pure (chalOfState o)
 
 /-- Climb from `node` at index `idx` along the siblings `path`. -/
 def walkMWithHash : Nat → DigestBytes → List DigestBytes → m DigestBytes
@@ -292,12 +251,12 @@ end Monadic
 monad: the cells commit to the root and pass the membership test on the root's challenge, drawn
 by the deployed duplex (`membershipChallengeWith`). In the games `H` is Keccak-256 over `π`
 (`keccak256OverPermutation`) and `P` is `π` (`queryPermutation`). -/
-noncomputable def relationMWithHash {m : Type → Type} [Monad m] (H : List UInt8 → m DigestBytes)
+def relationMWithHash {m : Type → Type} [Monad m] (H : List UInt8 → m DigestBytes)
     (P : KeccakState → m KeccakState) {r : Nat} (root : DigestBytes) (c : Fin (r * 128) → Cell) :
       m Bool := do
   let z ← membershipChallengeMWithHash H P root
   let d ← commitCellsMWithHash H c
-  pure (decide (d = root) && membershipCheckOpt z c)
+  pure (decide (d = root) && membershipCheck z c)
 
 end LeanDa
 
