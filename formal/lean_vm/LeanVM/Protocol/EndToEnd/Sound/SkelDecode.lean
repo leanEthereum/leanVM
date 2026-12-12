@@ -1176,6 +1176,14 @@ theorem skel_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifie
 
 /-! ### Around the front -/
 
+/-- The skeleton of the out-of-domain sample: its point, its value. -/
+def skOod (stackLog : ℕ) : List Op := List.replicate stackLog Op.sample ++ [Op.read]
+
+theorem skel_readOod (stackLog : ℕ) : SkelP (readOod stackLog) (skOod stackLog) fun _ ↦ True := by
+  rw [Front.readOod_eq]
+  exact ((skel_sampleChallenges _).bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦
+    SkelP.ret (Q := fun _ : StackClaim ↦ True) trivial).mono (by simp [skOod]) fun _ h ↦ h
+
 /-- The skeleton of ring switching. -/
 def skRing : List Op := List.replicate (2 * ringMapWidth) Op.sample
 
@@ -1373,7 +1381,7 @@ theorem skel_commitStack (logN logInvRate lanes : ℕ) :
 
 /-- The skeleton of the cut verifier's body at a layout and a rate. -/
 def skBody (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
-  skCommitStack layout.stackLog ρ layout.stackLanes ++ skFront layout ++
+  skCommitStack layout.stackLog ρ layout.stackLanes ++ skOod layout.stackLog ++ skFront layout ++
     skRing ++ ([Op.sample] ++ skWhir layout.stackLog ρ)
 
 /-- **The cut verifier's body's skeleton**, fixed by the layout and the rate. -/
@@ -1381,7 +1389,7 @@ theorem skel_veBodyCut (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     SkelP (veBodyCut computedBytecodeValue pd layout ρ) (skBody layout ρ) fun _ ↦ True := by
   unfold veBodyCut
   simp only [VerifierProgram.bind_eq]
-  exact ((skel_commitStack _ _ _).bind fun _ _ ↦
+  exact ((skel_commitStack _ _ _).bind fun _ _ ↦ (skel_readOod _).bind fun _ _ ↦
     (skel_frontProg _ skel_computedBytecodeValue layout pd).bind fun r _ ↦
     (skel_ringSwitch _ _).bind fun y _ ↦
     skel_verifyStackedOpeningCut _ _ _).mono (by simp [skBody, List.append_assoc]) fun _ h ↦ h
@@ -1644,7 +1652,8 @@ theorem dec_verifyStackedOpeningCut (stackLog ρ : ℕ) (claims : List StackClai
 
 /-- The skeleton of the cut body before the opening's trace. -/
 def skBodyHead (layout : Verifier.Layout) (ρ : ℕ) : List Op :=
-  skCommitStack layout.stackLog ρ layout.stackLanes ++ skFront layout ++ skRing ++ [Op.sample]
+  skCommitStack layout.stackLog ρ layout.stackLanes ++ skOod layout.stackLog ++ skFront layout ++
+    skRing ++ [Op.sample]
 
 /-- The cut body's trace, read off its history. -/
 def decBody (layout : Verifier.Layout) (ρ : ℕ) (h : List Ev) : Option WhirTrace :=
@@ -1654,8 +1663,8 @@ theorem dec_veBodyCut (pd : Digest256) (layout : Verifier.Layout) (ρ : ℕ) :
     DecP (veBodyCut computedBytecodeValue pd layout ρ) id (decBody layout ρ) := by
   unfold veBodyCut
   simp only [VerifierProgram.bind_eq]
-  refine DecP.congr (DecP.drop (skel_commitStack _ _ _) fun _ _ ↦
-    DecP.drop (skel_frontProg _ skel_computedBytecodeValue layout pd) fun _ _ ↦
+  refine DecP.congr (DecP.drop (skel_commitStack _ _ _) fun _ _ ↦ DecP.drop (skel_readOod _)
+    fun _ _ ↦ DecP.drop (skel_frontProg _ skel_computedBytecodeValue layout pd) fun _ _ ↦
     DecP.drop (skel_ringSwitch _ _)
     fun _ _ ↦ dec_verifyStackedOpeningCut _ _ _) fun h ↦ ?_
   simp only [decBody, skBodyHead, List.drop_drop, List.length_append, List.length_singleton]

@@ -166,12 +166,15 @@ def keccakCost (L N : ℕ) : ℕ :=
   4 * keccakSegmentBits + 1 + keccakDepth * keccakLayerCost L + 4 +
     (N + qkeccakSlotBits) * roundCost 3 + kBits
 
+/-- The cost of the commitment's out-of-domain sample: its point and its value. -/
+def oodCost : ℕ := 4 * Whir.maxLogStack + 1
+
 /-- The cost of ring switching: sixteen challenges. -/
 def ringCost : ℕ := 4 * (2 * ringMapWidth)
 
 /-- **The cost of the leanVM verifier program**, phase by phase, in quarters of a query. -/
 def leanVmCost : ℕ :=
-  8 + 2 + busCost + tableCost + 4 + 4 * keccakWordBits + keccakCost 27 30 + ringCost +
+  8 + 2 + oodCost + busCost + tableCost + 4 + 4 * keccakWordBits + keccakCost 27 30 + ringCost +
     (4 + whirBound)
 
 /-! ## Sumcheck rounds -/
@@ -892,6 +895,15 @@ theorem ladder_cost (μ logInvRate : ℕ) (levels : List Whir.Level)
     exact ⟨hk.1.1.1, hk.1.1.2, hk.1.2, hk.2⟩
   · simp [Whir.ladder, hadm] at h
 
+/-- The commitment's out-of-domain sample costs its point and its value. -/
+theorem costs_readOod {height : ℕ} (stackLog : ℕ) (h : stackLog ≤ Whir.maxLogStack) :
+    VerifierProgram.Costs height (readOod stackLog) oodCost fun _ ↦ True := by
+  rw [readOod_eq]
+  exact VerifierProgram.Costs.seq (VerifierProgram.Costs.sampleN _) (fun _ _ ↦
+    VerifierProgram.Costs.seq VerifierProgram.Costs.readE
+      (fun _ _ ↦ (costs_liftOption _ _).mono le_rfl fun _ _ ↦ trivial) (by
+      unfold oodCost; omega)) (by unfold oodCost; omega)
+
 /-! ## The whole program -/
 
 /-- **The cost of `verify_execution`**, for a check of the fixed polynomial's value that costs
@@ -904,15 +916,16 @@ theorem costs_verifyExecution (ev : List K → List E → E → VerifierProgram 
   unfold leanVmCost
   refine VerifierProgram.Costs.seq (costs_readSizes bytecode) (fun p hp ↦ ?_) (by omega)
   obtain ⟨layout, logInverseRate⟩ := p
-  obtain ⟨hl, -, -, -, -⟩ := hp
+  obtain ⟨hl, -, -, -, hmax⟩ := hp
   refine VerifierProgram.Costs.seq (costs_commitStack _ _ (fun levels h ↦ (ladder_cost _ _ levels
-      h).2.1) hl.stackLanes_le) (fun _ _ ↦
+      h).2.1) hl.stackLanes_le) (fun _ _ ↦ VerifierProgram.Costs.seq (costs_readOod _ hmax)
+    (fun ood _ ↦
     VerifierProgram.Costs.seq (costs_verifyBusBalance_le hl) (fun bus hbus ↦
         VerifierProgram.Costs.seq
       (costs_tablePhase hl bus hbus) (fun claims hcl ↦ VerifierProgram.Costs.seq
         (costs_publicInputPhase layout publicInput) (fun publicClaims hpc ↦
           VerifierProgram.Costs.seq (costs_keccakPhase layout _ ?_ ?_) (fun r _ ↦ ?_) ?_) ?_)
-              ?_) ?_) ?_
+              ?_) ?_) ?_) ?_
   · intro c hc hcol
     rcases List.mem_append.mp hc with hc | hc
     · exact hcl c hc hcol
@@ -972,9 +985,9 @@ program's cost in quarters. -/
 def leanVmQueryBound : ℕ := 1 + 1 + leanVmCost / 4
 
 /-- The bound, evaluated. -/
-theorem leanVmQueryBound_eq : leanVmQueryBound = 12737 := by decide +kernel
+theorem leanVmQueryBound_eq : leanVmQueryBound = 12767 := by decide +kernel
 
-/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 12737` queries** to the random
+/-- **The compiled leanVM verifier makes at most `leanVmQueryBound = 12767` queries** to the random
 oracles on every proof, for every bytecode and public input: the hypothesis `hV` of `romSound`
 at the leanVM program and seed. -/
 theorem isTotalQueryBound_leanVm (bytecode : List K) (publicInput : Digest256) (π : Proof) :

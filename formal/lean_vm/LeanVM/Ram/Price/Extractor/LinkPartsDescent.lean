@@ -26,8 +26,7 @@ public section
 theorem shaped_of_traceShaped {μ ρ : ℕ} : ∀ (tr : WhirTrace) (i : ℕ), TraceShaped μ ρ tr i →
     Shaped μ ρ (fun i ↦ 2 ^ ℓOf μ ρ i) tr i
   | .final _ _, _, ⟨h1, h2, h3⟩ => ⟨h1, h2, h3, le_rfl⟩
-  | .mid _ _ rest, i, ⟨h1, h2, h3, h4⟩ =>
-    ⟨h1, h2, h3, le_rfl, shaped_of_traceShaped rest (i + 1) h4⟩
+  | .mid _ rest, i, ⟨h1, h2, h3⟩ => ⟨h1, h2, le_rfl, shaped_of_traceShaped rest (i + 1) h3⟩
 
 theorem linkParts_desc (μ ρ : ℕ) (words : List AV) (kn : ℕ) (tr : WhirTrace) (hkn : kn < 2 ^ 64)
     (h : Whir.Admissible μ ρ) (ht : TraceShaped μ ρ tr 0) (hw : WordsShaped μ ρ words) :
