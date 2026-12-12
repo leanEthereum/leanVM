@@ -212,6 +212,41 @@ theorem vtc_fsNext (hl : args.length = 17) {cur : V} {off b pos : ℕ}
     exact ⟨by rw [e]; exact ofK_isInK _, by rw [e]; exact ofK_isInK _⟩
   all_goals simp [autoB, pureB] at ha
 
+/-- **`fs_pack`'s cells are `KECCAK` cells** on the honest valuation, whatever the word: the
+evaluator hints the word's top limb. -/
+theorem vtc_packTopM (hl : args.length = 17) {x : V} {b t : ℕ} (hx : x.idx < b)
+    (hmem : ∀ s ∈ fsPackT x b t, s ∈ vtPre) :
+    (vtσ rd wo args (.n (b + 5))).limb 2 = 0 ∧ (vtσ rd wo args (.n (b + 7))).limb 2 = 0 := by
+  have hG : ∀ s ∈ fsPackT x b t, GoodS rd vtSL wo (vtσ rd wo args) (fixNe s) :=
+    fun s hs ↦ vt_goodS hl (hmem s hs)
+  set σ := vtσ rd wo args
+  have g0 := hG (.atom (.const (.n b) (word 0 1))) (by simp [fsPackT])
+  have g1 := hG (.atom (.mul (.n (b + 1)) x (.n b))) (by simp [fsPackT])
+  have g2 := hG (.atom (.hint (.limbs (.n (b + 1)) [.n (b + 2)]))) (by simp [fsPackT])
+  have g3 := hG (.atom (.const (.n (b + 3)) (word 0 0 1))) (by simp [fsPackT])
+  have g4 := hG (.atom (.mul (.n (b + 4)) (.n (b + 3)) (.n (b + 2)))) (by simp [fsPackT])
+  have g5 := hG (.atom (.add (.n (b + 5)) x (.n (b + 4)))) (by simp [fsPackT])
+  have g6 := hG (.atom (.const (.n (b + 6)) (word 0 t))) (by simp [fsPackT])
+  have g7 := hG (.atom (.add (.n (b + 7)) (.n (b + 2)) (.n (b + 6)))) (by simp [fsPackT])
+  simp only [fixNe, GoodS, Good] at g0 g1 g2 g3 g4 g5 g6 g7
+  rw [ite_eq_left (by omega)] at g1
+  rw [ite_eq_left (by omega)] at g4
+  have e2 : σ (.n (b + 2)) = ofK ((σ x).limb 2) := by
+    have := g2 0 (by simp)
+    simp only [List.getElem_cons_zero, limbAt] at this
+    rw [this, g1, g0, dite_eq_left (by omega)]
+    exact congrArg ofK (mul_y_limb0 _)
+  have h := fsPack_honest (σ x) t
+  refine ⟨?_, ?_⟩
+  · rw [g5, g4, g3, e2, word_y_sq]; exact h.2.1
+  · rw [g7, e2, g6]; exact h.2.2
+
+/-- `vtc_packTopM` at a position. -/
+theorem vtc_packTop (hl : args.length = 17) {x : V} {b t pos : ℕ} (hx : x.idx < b)
+    (hcheck : stmtsEqb (fsPackT x b t) ((vtAt pos).take (fsPackT x b t).length) = true) :
+    (vtσ rd wo args (.n (b + 5))).limb 2 = 0 ∧ (vtσ rd wo args (.n (b + 7))).limb 2 = 0 :=
+  vtc_packTopM hl hx fun _ hs ↦ vt_mem_slice (vtPre_drop pos ▸ hcheck) hs
+
 end
 
 end
