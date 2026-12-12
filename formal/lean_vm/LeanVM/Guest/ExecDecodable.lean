@@ -34,7 +34,7 @@ private noncomputable def lt28 (x : ℕ) : Bool := Nat.blt x (2 ^ 28)
 private noncomputable def offSmallR : OffsetInstruction → Bool
   | .xor a b c => lt28 a && lt28 b && lt28 c
   | .mul a b c => lt28 a && lt28 b && lt28 c
-  | .set o _ _ => lt28 o
+  | .set o _ _ _ => lt28 o
   | .deref a b c _ => lt28 a && lt28 b && lt28 c
   | .jump a b c => lt28 a && lt28 b && lt28 c
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 _ =>

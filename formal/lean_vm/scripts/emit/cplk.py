@@ -23,9 +23,11 @@ LEAN_VM = os.path.normpath(os.path.join(HERE, '..', '..'))
 def _lit(s):
     s = re.sub(r'\(nat_lit (\d+)\)', r'\1', s)
     s = s.replace('⟨', '(').replace('⟩', ')')
-    s = re.sub(r'\(\.k (\d+) (\d+)\)', r"('k', \1, \2)", s)
+    # a constant `(.k k0 k1 k2)` as `('k', k0, k1 + 2^64·k2)` (`compiled.set_imm`)
+    k = lambda m: "('k', %s, %d)" % (m.group(1), int(m.group(2)) | int(m.group(3)) << 64)
+    s = re.sub(r'\(\.k (\d+) (\d+) (\d+)\)', k, s)
     s = re.sub(r'\(\.fpg (\d+)\)', r"('fpg', \1)", s)
-    s = re.sub(r'\.k (\d+) (\d+)', r"('k', \1, \2)", s)
+    s = re.sub(r'\.k (\d+) (\d+) (\d+)', k, s)
     s = re.sub(r'\.fpg (\d+)', r"('fpg', \1)", s)
     return ast.literal_eval(s)
 

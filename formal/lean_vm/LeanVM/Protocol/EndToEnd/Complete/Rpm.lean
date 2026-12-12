@@ -8,7 +8,6 @@ import LeanVM.Protocol.LeanIsa.Complete
 public import LeanVM.Protocol.Compile.Rom.Complete
 public import LeanVM.Protocol.Errors
 public import Clean.Circuit.Explicit
-import LeanVM.Guest.ExperimentBridge
 import LeanVM.Protocol.ExperimentBridge
 import VCVio.EvalDist.Monad.Basic
 
@@ -141,15 +140,15 @@ private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
 private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
     IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 25)) := by
   have hV : ∀ proof, IsTotalQueryBound
-      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13776 := by
+      (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 12737 := by
     intro proof
     have h := isTotalQueryBound_leanVm (bytecodeWords c.program) (publicInputDigest c.input) proof
     rwa [leanVmQueryBound_eq, ← verifier_eq] at h
   rcases proveThenVerify_cases c with h | ⟨w, s, -, h⟩
-  · exact (congrArg (IsTotalQueryBound · _) h).mpr ((hV _).mono (by norm_num [completenessQueries]))
+  · exact (congrArg (IsTotalQueryBound · _) h).mpr ((hV _).mono (by norm_num [completenessQueries, verifierQueries]))
   · exact (congrArg (IsTotalQueryBound · _) h).mpr
       ((isTotalQueryBound_bind (isTotalQueryBound_romHonestComp _ _ _ _) hV).mono
-        (by norm_num [completenessQueries]))
+        (by norm_num [completenessQueries, verifierQueries]))
 
 /-! ## The experiment with the two calls -/
 

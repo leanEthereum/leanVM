@@ -266,9 +266,10 @@ def _bool(e):
 
 
 def _word(e):
+    """A word `(word c0 c1)` or `(word c0 c1 c2)` as `(c0, c1 + 2^64·c2)`: in `K` exactly when the second is `0`."""
     h, a = head(e)
     assert h == 'word', e
-    return (a[0], a[1])
+    return (a[0], a[1] | (a[2] << 64 if len(a) > 2 else 0))
 
 
 KF_BITS = ('odd', 'outOdd', 'outTwo', 'outAll', 'val')

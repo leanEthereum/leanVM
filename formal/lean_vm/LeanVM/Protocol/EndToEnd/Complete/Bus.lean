@@ -86,7 +86,7 @@ def pushTabs (β : E) (w : List E) : ℕ → List E
 /-- The pull side's leaf tables. -/
 def pullTabs (β : E) (w : List E) : ℕ → List E
   | 0 => stateTab β w (Verifier.gpow (2 ^ prog.logSize - 1))
-  | 1 => memTab prog s q β w (colList prog s q (memCol 2))
+  | 1 => memTab prog s q β w (colList prog s q (memCol 3))
   | 2 => bcTab prog β w (colList prog s q bfcntCol)
   | b + 3 => tableTab prog s q β w ((pullBlocks s).getD b default)
 
@@ -451,11 +451,12 @@ theorem sum_zip_range (l : List BusBlock) (f : ℕ → E) (g : E × BusBlock →
 /-- The honest memory limbs at the bus point. -/
 def memVals (point : List E) : List E :=
   [multilinearEval (colList prog s q (memCol 0)) (point.take s.logMem),
-    multilinearEval (colList prog s q (memCol 1)) (point.take s.logMem)]
+    multilinearEval (colList prog s q (memCol 1)) (point.take s.logMem),
+    multilinearEval (colList prog s q (memCol 2)) (point.take s.logMem)]
 
 /-- The honest memory finalize counts at the bus point. -/
 def mfVal (point : List E) : E :=
-  multilinearEval (colList prog s q (memCol 2)) (point.take s.logMem)
+  multilinearEval (colList prog s q (memCol 3)) (point.take s.logMem)
 
 /-- The honest bytecode finalize counts at the bus point. -/
 def bfVal (point : List E) : E :=
@@ -501,7 +502,7 @@ theorem fw_pull (L : Verifier.Layout) (hlb : L.logBytecode = prog.logSize) (w : 
     have hz := length_take_of_le ((logMem_le_busDepth prog s).trans hp)
     simp only [pullTabs, fwLogs, fingerprints, memVals, List.getD_cons_succ, List.getD_cons_zero]
     rw [multilinearEval_memTab prog s q β _ (by rw [hw]; norm_num) _
-      (length_colList prog s q (memCol 2)) _ hz]
+      (length_colList prog s q (memCol 3)) _ hz]
     rfl
   | 2, _ => by
     have hz := length_take_of_le ((logSize_le_busDepth prog s).trans hp)
@@ -631,10 +632,11 @@ theorem trueClaims_honestBus (alphas : List E) (β : E) (p bp : List E)
   simp only [honestBus, busOut, memVals, mfVal, bfVal, List.zipWith_cons_cons,
     List.zipWith_nil_left,
     List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hcl
-  rcases hcl with rfl | rfl | rfl | rfl
+  rcases hcl with rfl | rfl | rfl | rfl | rfl
   · exact trueClaim_col prog s q (memCol 0) _ (refCol_memCol 0).symm _ hm
   · exact trueClaim_col prog s q (memCol 1) _ (refCol_memCol 1).symm _ hm
   · exact trueClaim_col prog s q (memCol 2) _ (refCol_memCol 2).symm _ hm
+  · exact trueClaim_col prog s q (memCol 3) _ (refCol_memCol 3).symm _ hm
   · exact trueClaim_col prog s q bfcntCol _ refCol_bfcntCol.symm _ hb
 
 /-- The table blocks' coordinates have degree at most two. -/
@@ -721,13 +723,12 @@ end Honest
 
 /-! ## The honest prover -/
 
-/-- **The honest prover of the bus phase**: pass the grind for the push tree's depth, receive the
-sixteen slot weights `w` and `β`, run the honest GKR over the three sides' leaves, send the memory
-limbs' and the two finalize counts' extensions at the bus point, then prove the program's share of
-the bytecode leaf; return the verifier's bus result. -/
+/-- **The honest prover of the bus phase**: receive the sixteen slot weights `w` and `β`, run the
+honest GKR over the three sides' leaves, send the memory limbs' and the two finalize counts'
+extensions at the bus point, then prove the program's share of the bytecode leaf; return the
+verifier's bus result. -/
 noncomputable def hBus (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s)) :
     Script BusResult :=
-  (Script.grindBits (busGrindingBits (busDepth prog s))).bind fun _ ↦
   (Script.sampleN (2 ^ busBits)).bind fun w ↦ Script.sampleE.bind fun beta ↦
   (hGkr (busDepth prog s) (pushLeaves prog s q w beta) (pullLeaves prog s q w beta)
     (countLeaves prog s q)).bind fun g ↦
@@ -752,9 +753,7 @@ theorem follows_verifyBusBalance {prog : LeanIsaProgram} {s : Sizes} {input : Pu
   rw [verifyBusBalance_eq, busLayout_depth_verifier, hBus]
   simp only [VerifierProgram.require, hD, ↓reduceIte, VerifierProgram.ret_bind,
     VerifierProgram.bind_eq]
-  refine Follows.bind (fun cs₀ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ cs)
-  subst h
-  refine Follows.bind (fun cs₁ a b h ↦ ?_) _ _ _ (Follows.sampleN_sampleN _ (2 ^ busBits))
+  refine Follows.bind (fun cs₁ a b h ↦ ?_) _ _ _ (Follows.sampleN_sampleN cs (2 ^ busBits))
   obtain ⟨rfl, rfl, hlen⟩ := h
   have hlen' : a.length = 16 := hlen
   refine Follows.bind (fun cs₂ c c' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE cs₁)

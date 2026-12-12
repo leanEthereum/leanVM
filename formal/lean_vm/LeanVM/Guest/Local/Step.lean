@@ -47,7 +47,7 @@ def InsHolds (pc : ℕ) : OffsetInstruction → Prop
   | .jump oc od of => (Exec.Atom.jump oc od of).Holds L fp
   | .xor a b c => Guest.Holds L pc fp (.xor a b c)
   | .mul a b c => Guest.Holds L pc fp (.mul a b c)
-  | .set o k0 k1 => Guest.Holds L pc fp (.set o k0 k1)
+  | .set o k0 k1 k2 => Guest.Holds L pc fp (.set o k0 k1 k2)
   | .deref o1 o2 o3 m => Guest.Holds L pc fp (.deref o1 o2 o3 m)
   | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags =>
     Guest.Holds L pc fp (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 flags)

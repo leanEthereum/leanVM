@@ -207,7 +207,7 @@ kernel's step instantiates only the case it takes. -/
 noncomputable def jumpStep (ins : OffsetInstruction) : (ℕ → List (ℕ × ℕ × ℕ × ℕ)) → ℕ → List (ℕ × ℕ × ℕ × ℕ) :=
   OffsetInstruction.rec (motive := fun _ ↦ (ℕ → List (ℕ × ℕ × ℕ × ℕ)) → ℕ → List (ℕ × ℕ × ℕ × ℕ))
     (fun _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) (fun _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r)
-    (fun _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) (fun _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r)
+    (fun _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) (fun _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r)
     (fun oc od of r i ↦ (i, oc, od, of) :: Exec.natSeq (Nat.succ i) r)
     (fun _ _ _ _ _ _ _ _ _ _ _ r i ↦ Exec.natSeq (Nat.succ i) r) ins
 

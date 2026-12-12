@@ -397,7 +397,7 @@ variable {rd : Reader} {σ : Val}
 theorem powWord_spec {w : E} {e : ℕ} (h : powWord w e = true) :
     w = ofK (addressOfIndex e) ∧ e < 2 ^ 20 := by
   simp only [powWord, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨he, h1⟩, h0⟩ := h
+  obtain ⟨⟨⟨he, h1⟩, h2⟩, h0⟩ := h
   have h0' : w.limb 0 = addressOfIndex e := by
     split at h0
     · rename_i h64
@@ -410,6 +410,7 @@ theorem powWord_spec {w : E} {e : ℕ} (h : powWord w e = true) :
   fin_cases i
   · simpa using h0'
   · simpa using h1
+  · simpa using h2
 
 /-- A `HeapBuf` event of a path: its pointer and size are at one index of the path's lists. -/
 theorem alloc_index {e : Ev} {d : V} {m : ℕ} (hd : e.allocDst? = some d) (hm : e.alloc? σ = some m) :

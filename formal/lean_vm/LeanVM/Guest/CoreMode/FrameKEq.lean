@@ -146,16 +146,18 @@ theorem nextK_eq (run : FRun) (i : ℕ) (c : HC) (cur : Option FSt) (pend : FPen
     nextK run i c cur pend = run (i + 1) c cur pend := by
   simp only [nextK, optF_eq, headSeq_eq]
 
-theorem immNzK_eq (k0 k1 : ℕ) : immNzK k0 k1 = Mode.immNz k0 k1 := by
+theorem immNzK_eq (k0 k1 k2 : ℕ) : immNzK k0 k1 k2 = Mode.immNz k0 k1 k2 := by
   simp only [immNzK, Mode.immNz, Trie.rec_eq_cond, beq_dec, blt_dec]
   have e0 : (k0 != 0) = !decide (k0 = 0) := by cases h : decide (k0 = 0) <;> simp_all
   have e1 : (k1 != 0) = !decide (k1 = 0) := by cases h : decide (k1 = 0) <;> simp_all
-  rw [e0, e1]
-  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> simp [h0, h1]
+  have e2 : (k2 != 0) = !decide (k2 = 0) := by cases h : decide (k2 = 0) <;> simp_all
+  rw [e0, e1, e2]
+  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> by_cases h2 : k2 = 0 <;> simp [h0, h1, h2]
 
-theorem symOfK_eq (F : Facts) (k0 k1 : ℕ) : symOfK F k0 k1 = F.symOf k0 k1 := by
+theorem symOfK_eq (F : Facts) (k0 k1 k2 : ℕ) : symOfK F k0 k1 k2 = F.symOf k0 k1 k2 := by
   simp only [symOfK, Facts.symOf, Trie.rec_eq_cond, findK_eq, beq_dec]
-  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> by_cases h2 : k0 = 1 <;> simp [h0, h1, h2]
+  by_cases h0 : k0 = 0 <;> by_cases h1 : k1 = 0 <;> by_cases h3 : k2 = 0 <;> by_cases h2 : k0 = 1 <;>
+    simp [h0, h1, h2, h3]
   cases F.pows.find k0 <;> rfl
 
 /-! ## Jumps -/
@@ -394,17 +396,18 @@ theorem execF_xor (F : Facts) (pc : ℕ) (A : FSt) (a b c : ℕ) :
   simp only [execF, nonJump]
   split <;> rfl
 
-theorem execF_set (F : Facts) (pc : ℕ) (A : FSt) (o k0 k1 : ℕ) :
-    execF F pc A (.set o k0 k1) =
-      { A with st := (A.st.push ((F.symOf k0 k1).elim A.st.env fun v ↦ A.st.env.set v envDepth o) A.st.mem pc
-        (.set o k0 k1)) } := by
+theorem execF_set (F : Facts) (pc : ℕ) (A : FSt) (o k0 k1 k2 : ℕ) :
+    execF F pc A (.set o k0 k1 k2) =
+      { A with st := (A.st.push ((F.symOf k0 k1 k2).elim A.st.env fun v ↦ A.st.env.set v envDepth o) A.st.mem
+        pc (.set o k0 k1 k2)) } := by
   simp only [execF, nonJump]
-  have h1 : ∀ X : FSt, addCopies X (if k0 = 1 ∧ k1 = 0 then neFacts o A.st.prev else []) = X := fun X ↦ by
+  have h1 : ∀ X : FSt,
+      addCopies X (if k0 = 1 ∧ k1 = 0 ∧ k2 = 0 then neFacts o A.st.prev else []) = X := fun X ↦ by
     split
     · exact addCopies_neFacts _ _ _
     · rfl
   rw [h1]
-  cases F.symOf k0 k1 <;> rfl
+  cases F.symOf k0 k1 k2 <;> rfl
 
 theorem execF_mul (F : Facts) (pc : ℕ) (A : FSt) (a b c : ℕ) :
     execF F pc A (.mul a b c) =
@@ -449,11 +452,11 @@ theorem iMul_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : 
     cases h2 : A.divOk b o <;> cases h3 : A.nzOf a <;> cases h4 : A.nzOf b <;>
     simp [execF_mul, FSt.addW, FSt.addNz, mulCp]
 
-theorem iSet_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (o k0 k1 : ℕ) :
-    iSet Fn run i c pend A o k0 k1 = contF run i c (offB Fn i A (.set o k0 k1) pend) := by
+theorem iSet_eq (Fn : FFun) (run : FRun) (i : ℕ) (c : HC) (pend : FPend) (A : FSt) (o k0 k1 k2 : ℕ) :
+    iSet Fn run i c pend A o k0 k1 k2 = contF run i c (offB Fn i A (.set o k0 k1 k2) pend) := by
   simp only [iSet, offB, stepF, contF, Trie.rec_eq_cond, goK_eq, badd_eq, immNzK_eq, symOfK_eq, setF_eq,
     Option.map_some, Option.bind_some, execF_set, Nat.add_eq]
-  cases Mode.immNz k0 k1 <;> cases Fn.F.symOf k0 k1 <;> simp [FSt.addW, FSt.addNz]
+  cases Mode.immNz k0 k1 k2 <;> cases Fn.F.symOf k0 k1 k2 <;> simp [FSt.addW, FSt.addNz]
 
 theorem cellMem_eq {β : Type} (pc : ℕ) (A : FSt) (a o d : ℕ) (k : Trie Sym → List (ℕ × ℕ × Sym) → β) :
     cellMem A a o d k = k (derefMem pc A.st a o d .cell).1 (derefMem pc A.st a o d .cell).2 := by

@@ -249,8 +249,8 @@ noncomputable def lNil (st : St) : St :=
 
 /-- `emitAtom` at `.const`. -/
 noncomputable def atConst (X : Ctx) (cl : Core.V → ℕ) (s : Site) (d : Core.V) (x : E) (st : St) : St :=
-      bif Nat.beq s.form 1 then need (availSet st.sc (cl d) (.lit (limbNat x 0) (limbNat x 1))) 10 st
-      else setConst (Nat.beq s.form 4) (cl d) (limbNat x 0) (limbNat x 1) st
+      bif Nat.beq s.form 1 then need (availSet st.sc (cl d) (.lit (limbNat x 0) (limbNat x 1) (limbNat x 2))) 10 st
+      else setConst (Nat.beq s.form 4) (cl d) (limbNat x 0) (limbNat x 1) (limbNat x 2) st
 
 /-- `emitAtom` at `.add`. -/
 noncomputable def atAdd (X : Ctx) (cl : Core.V → ℕ) (s : Site) (d : Core.V) (a : Core.V) (b : Core.V) (st : St) : St :=
@@ -285,10 +285,10 @@ noncomputable def atAssertEq (X : Ctx) (cl : Core.V → ℕ) (s : Site) (a : Cor
 
 /-- `emitAtom` at `.assertNe`. -/
 noncomputable def atAssertNe (X : Ctx) (cl : Core.V → ℕ) (s : Site) (x : Core.V) (i : Core.V) (p : Core.V) (st : St) : St :=
-      setAvail (cl p) (.set (cl p) (.lit 1 0))
+      setAvail (cl p) (.set (cl p) (.lit 1 0 0))
         (bif Nat.beq s.form 1 then
-          put (.mul (cl x) (cl i) (cl p)) (put (.set (cl p) (.lit 1 0)) st)
-        else push (.set (cl p) (.lit 1 0)) (put (.mul (cl x) (cl i) (cl p)) st))
+          put (.mul (cl x) (cl i) (cl p)) (put (.set (cl p) (.lit 1 0 0)) st)
+        else push (.set (cl p) (.lit 1 0 0)) (put (.mul (cl x) (cl i) (cl p)) st))
 
 /-- `emitAtom` at `.rangeCheck`. -/
 noncomputable def atRangeCheck (X : Ctx) (cl : Core.V → ℕ) (s : Site) (x : Core.V) (y : Core.V) (t1 : Core.V) (t2 : Core.V) (k : Core.V) (st : St) : St :=
@@ -518,16 +518,16 @@ theorem entryOfK_go (f : FnId) : ∀ (l : List (FnId × ℕ)),
 theorem entryOfK_eq (X : Ctx) (f : FnId) : entryOfK X f = entryOf X f := entryOfK_go f X.entries
 
 /-- `immOk` with `entryOfK`. -/
-noncomputable def immOkK (X : Ctx) (k0 k1 : ℕ) : Imm → Bool
-  | .lit a b => Nat.beq k0 a && Nat.beq k1 b
-  | .gp e => Nat.beq k1 0 && gpOk X k0 e
-  | .pc t => Nat.beq k1 0 && gpOk X k0 (Nat.add X.entry t)
-  | .entry f => Nat.beq k1 0 && (match entryOfK X f with
+noncomputable def immOkK (X : Ctx) (k0 k1 k2 : ℕ) : Imm → Bool
+  | .lit a b c => Nat.beq k0 a && Nat.beq k1 b && Nat.beq k2 c
+  | .gp e => Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 e
+  | .pc t => Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 (Nat.add X.entry t)
+  | .entry f => Nat.beq k1 0 && Nat.beq k2 0 && (match entryOfK X f with
       | some e => gpOk X k0 e
       | none => false)
-  | .halt => Nat.beq k1 0 && gpOk X k0 X.halt
+  | .halt => Nat.beq k1 0 && Nat.beq k2 0 && gpOk X k0 X.halt
 
-theorem immOkK_eq (X : Ctx) (k0 k1 : ℕ) (k : Imm) : immOkK X k0 k1 k = immOk X k0 k1 k := by
+theorem immOkK_eq (X : Ctx) (k0 k1 k2 : ℕ) (k : Imm) : immOkK X k0 k1 k2 k = immOk X k0 k1 k2 k := by
   cases k with
   | entry f => simp only [immOkK, immOk, entryOfK_eq]; rfl
   | _ => rfl
@@ -553,8 +553,8 @@ def okMul (a b c : ℕ) : EInstr → Bool
   | _ => false
 
 /-- `instrOk` at a `SET`. -/
-noncomputable def okSet (X : Ctx) (o k0 k1 : ℕ) : EInstr → Bool
-  | .set o' k => Nat.beq o o' && immOkK X k0 k1 k
+noncomputable def okSet (X : Ctx) (o k0 k1 k2 : ℕ) : EInstr → Bool
+  | .set o' k => Nat.beq o o' && immOkK X k0 k1 k2 k
   | _ => false
 
 /-- `instrOk` at a `DEREF`. -/
@@ -578,7 +578,7 @@ def okKeccak (m0 m1 m2 m3 t b8 cap out x0 x1 : ℕ) (f : LeanVM.Semantics.Keccak
 /-- `instrOk`, one dispatch on each side. -/
 noncomputable def instrOkK (X : Ctx) (i : OffsetInstruction) (e : EInstr) : Bool :=
   OffsetInstruction.casesOn (motive := fun _ ↦ Bool) i (fun a b c ↦ okXor a b c e) (fun a b c ↦ okMul a b c e)
-    (fun o k0 k1 ↦ okSet X o k0 k1 e) (fun o1 o2 o3 m ↦ okDeref X o1 o2 o3 m e) (fun a b c ↦ okJump a b c e)
+    (fun o k0 k1 k2 ↦ okSet X o k0 k1 k2 e) (fun o1 o2 o3 m ↦ okDeref X o1 o2 o3 m e) (fun a b c ↦ okJump a b c e)
     (fun m0 m1 m2 m3 t b8 cap out x0 x1 f ↦ okKeccak m0 m1 m2 m3 t b8 cap out x0 x1 f e)
 
 theorem instrOkK_eq (X : Ctx) (i : OffsetInstruction) (e : EInstr) : instrOkK X i e = instrOk X i e := by

@@ -45,7 +45,7 @@ def nat(n):
 
 def imm(m):
     if m[0] == 'lit':
-        return '(.lit %d %d)' % (m[1], m[2])
+        return '(.lit %d %d %d)' % (m[1], m[2] & (2 ** 64 - 1), m[2] >> 64)
     if m[0] in ('gp', 'pc'):
         return '(.%s %d)' % (m[0], m[1])
     if m[0] == 'entry':
