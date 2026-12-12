@@ -56,9 +56,10 @@ impl Cell {
     };
 }
 
-/// The write-once data memory: `len` cells, a power of two. Cells past those the run
-/// touched are unwritten and never accessed.
+/// The write-once data memory: `len` cells, a power of two. A cell the run never touched is
+/// unwritten and reads as zero, wherever it lies.
 pub struct Memory {
+    /// The pages of the run's memory; a page the run never touched is empty.
     pages: Vec<Vec<Cell>>,
     len: usize,
 }
@@ -91,7 +92,9 @@ impl Memory {
     pub(crate) fn cell(&self, i: usize) -> Cell {
         self.pages
             .get(i >> PAGE_LOG)
-            .map_or(Cell::UNWRITTEN, |page| page[i & ((1 << PAGE_LOG) - 1)])
+            .and_then(|page| page.get(i & ((1 << PAGE_LOG) - 1)))
+            .copied()
+            .unwrap_or(Cell::UNWRITTEN)
     }
 }
 
@@ -274,9 +277,11 @@ fn run_at(base: u32, offset: u32, len: u32) -> Result<u32, Fault> {
     }
 }
 
-/// The memory while the program runs: whole pages up to the highest cell reached.
+/// The memory while the program runs, a page at a time.
 #[derive(Default)]
 struct Mem {
+    /// The pages, each empty until the run accesses or reserves one of its cells. A cell far past the others
+    /// allocates its own page, and the pages between stay empty.
     pages: Vec<Vec<Cell>>,
     /// One past the highest cell accessed or reserved.
     used: usize,
@@ -289,14 +294,16 @@ struct Mem {
 }
 
 impl Mem {
-    /// Cover cell `idx`.
+    /// Cover cell `idx`: allocate its page if it is empty, and count the cell in `used`.
     fn ensure(&mut self, idx: usize) {
-        if idx >= self.used {
-            self.used = idx + 1;
-            while self.pages.len() <= idx >> PAGE_LOG {
-                self.pages.push(vec![Cell::UNWRITTEN; 1 << PAGE_LOG]);
-            }
+        let page = idx >> PAGE_LOG;
+        if self.pages.len() <= page {
+            self.pages.resize_with(page + 1, Vec::new);
         }
+        if self.pages[page].is_empty() {
+            self.pages[page] = vec![Cell::UNWRITTEN; 1 << PAGE_LOG];
+        }
+        self.used = self.used.max(idx + 1);
     }
 
     /// Cell `c`, covered.
@@ -306,10 +313,10 @@ impl Mem {
         &mut self.pages[c >> PAGE_LOG][c & ((1 << PAGE_LOG) - 1)]
     }
 
-    /// Cell `c`, if its page exists.
+    /// Cell `c`, if its page is allocated.
     fn cell(&self, c: u32) -> Option<&Cell> {
         let c = c as usize;
-        (self.pages.get(c >> PAGE_LOG)).map(|page| &page[c & ((1 << PAGE_LOG) - 1)])
+        (self.pages.get(c >> PAGE_LOG)).and_then(|page| page.get(c & ((1 << PAGE_LOG) - 1)))
     }
 
     fn written(&self, cell: u32) -> bool {
@@ -946,5 +953,37 @@ fn report_profile(program: &Program, p: &[u64], steps: usize) {
             pretty_integer(c),
             pretty_f64(100.0 * *c as f64 / steps as f64)
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A cell at the top of the address space allocates its page and no page below it, the cells between read as
+    /// unwritten zeros, before and after the memory becomes the image, and a page skipped that way is allocated when
+    /// the run reaches it.
+    #[test]
+    fn a_far_cell_allocates_one_page() {
+        let mut m = Mem::default();
+        m.put(3, F128::ONE).unwrap();
+        let far = MAX_CELLS - 1;
+        assert!(!m.written(far));
+        m.put(far, F128::ONE).unwrap();
+        let allocated = m.pages.iter().filter(|page| !page.is_empty()).count();
+        assert_eq!(allocated, 2);
+        assert_eq!(m.used, MAX_CELLS as usize);
+        let between = 1 << PAGE_LOG;
+        assert!(!m.written(between));
+        let image = Memory {
+            pages: m.pages.clone(),
+            len: m.used.next_power_of_two(),
+        };
+        assert_eq!(image.word(3), F128::ONE);
+        assert_eq!(image.word(far as usize), F128::ONE);
+        assert_eq!(image.word(between as usize), F128::ZERO);
+        m.put(between, F128::ONE).unwrap();
+        assert_eq!(m.pages.iter().filter(|page| !page.is_empty()).count(), 3);
+        assert_eq!(m.get(between), F128::ONE);
     }
 }
