@@ -70,6 +70,17 @@ theorem bind_ret (p : Script α) : p.bind ret = p := by
   | commit w k ih => simp only [bind, ih]
   | query k ih => simp only [bind, ih]
 
+/-- `bind` is associative. -/
+theorem bind_assoc {γ : Type} (p : Script α) (f : α → Script β) (g : β → Script γ) :
+    (p.bind f).bind g = p.bind fun a ↦ (f a).bind g := by
+  induction p with
+  | ret a => rfl
+  | send x k ih => simp only [bind, ih]
+  | sample k ih => simp only [bind, ih]
+  | grind k ih => simp only [bind, ih]
+  | commit w k ih => simp only [bind, ih]
+  | query k ih => simp only [bind, ih]
+
 /-! ### Replay along a history -/
 
 /-- One event of a history, read by a script node of the matching kind. -/
