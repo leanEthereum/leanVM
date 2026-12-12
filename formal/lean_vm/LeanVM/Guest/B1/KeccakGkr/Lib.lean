@@ -227,6 +227,14 @@ theorem CapV.length {cap : List V} {S : KeccakState} (h : CapV σ cap S) : cap.l
   have := congrArg List.length h
   rwa [List.length_map, length_capOf] at this
 
+/-- **The capacity values of a state are `KECCAK` cells.** -/
+theorem capV_limb2 {cap : List V} {S : KeccakState} (h : CapV σ cap S) :
+    ∀ v ∈ cap, (σ v).limb 2 = 0 := by
+  intro v hv
+  have hm : σ v ∈ capOf S := by rw [← h]; exact List.mem_map_of_mem hv
+  simp only [capOf, List.mem_cons, List.not_mem_nil, or_false] at hm
+  rcases hm with e | e | e | e | e <;> rw [e] <;> exact cellsOfState_limb2 _ _ _
+
 /-- **The five loads through a pointer naming `S`** (`stLoadT`) hold its `capOf`. -/
 theorem capV_of_load {p : V} {b : ℕ} {S : KeccakState} (h : StLoadOk rd σ p b)
     (hp : PtrOf rd (σ p) S) : CapV σ (vRun b 5) S :=
