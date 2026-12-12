@@ -91,7 +91,7 @@ theorem term_step_new {G : List Ev → Prop} (C : CertG P G) {εmax : ℝ≥0∞
       have h1 : (∑ u, ind (Fresh (ℓ ++ [.inr (t, u)]) u) *
           term C.D (ℓ ++ [.inr (t, u)]) (Shape.st h p (some (b, n)), u)) /
             Fintype.card KeccakState ≤
-          ind (C.D h) * ((∑ u, ind (powOk b (Keccak.lane u 2) = true) *
+          ind (C.D h) * ((∑ u, ind (powOk b (Keccak.lane u 3) = true) *
             escAt C.D (challengeOf u) h p) / Fintype.card KeccakState) := by
         rw [← mul_div_assoc, Finset.mul_sum]
         refine ENNReal.div_le_div_right (Finset.sum_le_sum fun u _ ↦ ?_) _

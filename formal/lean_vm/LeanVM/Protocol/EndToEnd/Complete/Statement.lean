@@ -25,9 +25,9 @@ bounds the probability that the verifier rejects the honest prover's proof
 (`completeness_le`), by the statement's `completenessError`, which is `completenessError`
 evaluated (`completenessError_eq`):
 
-  `completenessError fuel = (13778 + 55097 · (2^27 + 2·fuel + 2)) · (1 - 2^-25)^fuel`,
+  `completenessError fuel = (12739 + 50942 · (2^29 + 2·fuel + 2)) · (1 - 2^-17)^fuel`,
 
-below `2^-257` at a fuel of `2^35` nonces per proof of work (`statement_completenessError_le`).
+below `2^-257` at a fuel of `2^25` nonces per proof of work (`statement_completenessError_le`).
 `completeness_holds` is `LeanVM.CompletenessRom`, with the honest prover `honestProverRom`.
 -/
 
@@ -62,9 +62,10 @@ noncomputable def honestProverRom (prog : LeanIsaProgram) (input : PublicInput) 
 /-- The statement's completeness error is `completenessError`, evaluated. -/
 theorem completenessError_eq (fuel : ℕ) :
     LeanVM.completenessError fuel = completenessError fuel := by
-  have hc : leanVmCost = 55097 := by decide +kernel
-  have hQ : completenessQueries fuel = 13778 + 55097 * (2 ^ 29 + 2 * fuel + 2) := by
-    rw [completenessQueries, proverFactor, costHeight, hc, leanVmQueryBound_eq]
+  have hc : leanVmCost = 50942 := by decide +kernel
+  have hQ : completenessQueries fuel = LeanVM.completenessQueries fuel := by
+    rw [completenessQueries, LeanVM.completenessQueries, proverFactor, costHeight, hc,
+      leanVmQueryBound_eq, LeanVM.verifierQueries]
     ring
   rw [LeanVM.completenessError, completenessError, hQ]
   rfl
@@ -92,11 +93,11 @@ theorem completeness_le {prog : LeanIsaProgram} {input : PublicInput} {t : Execu
   rw [romExperiment_map, prEvent_map]
   exact h
 
-/-- **The numbers**: at a fuel of `2^35` nonces per proof of work, the statement's completeness
+/-- **The numbers**: at a fuel of `2^25` nonces per proof of work, the statement's completeness
 error is below `2^-257`. -/
 theorem statement_completenessError_le :
-    LeanVM.completenessError (2 ^ 35) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 :=
-  completenessError_two_pow_35_le
+    LeanVM.completenessError (2 ^ 25) ≤ (2 : ℝ≥0∞)⁻¹ ^ 257 :=
+  completenessError_two_pow_25_le
 
 /-- **Completeness holds**, with the honest prover `honestComp` (which always makes a proof). -/
 theorem completeness_holds : LeanVM.CompletenessRom :=

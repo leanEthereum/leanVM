@@ -102,7 +102,7 @@ theorem completeness_of_choice (h : CompletenessVcv) {α : Type}
     (choice : α → CompletenessChoice)
     (prover : α → OracleComp RandomPermutationOracles (Option Proof)) (V : α → Prop)
     (hV : ∀ a, V a → (choice a).Valid ∧ prover a = Prover.prove queryPermutation (choice a).program
-      (choice a).input (choice a).execution (choice a).ρ (2 ^ 35)) :
+      (choice a).input (choice a).execution (choice a).ρ (2 ^ 25)) :
     Pr{let outcome ← runWithRandomPermutation do
         let a ← adversary
         let accepted ←
@@ -127,12 +127,12 @@ theorem completeness_fixed (h : CompletenessVcv) {program : LeanIsaProgram} {inp
     {execution : Execution program} {ρ : ℕ} (hv : ValidExecution program input execution)
     (hcap : execution.committedSize ≤ 2 ^ 30) (hρ : 1 ≤ ρ ∧ ρ ≤ 4) :
     Pr{let v ← runWithRandomPermutation (proveAndVerify queryPermutation program input
-        (Prover.prove queryPermutation program input execution ρ (2 ^ 35)))}[v = false] ≤
+        (Prover.prove queryPermutation program input execution ρ (2 ^ 25)))}[v = false] ≤
       (2 : ℝ≥0∞)⁻¹ ^ 256 := by
   have hexp : completenessExperimentVcv (pure ⟨program, input, execution, ρ⟩) =
       (fun v ↦ (⟨program, input, execution, ρ⟩, v)) <$> runWithRandomPermutation
         (proveAndVerify queryPermutation program input
-          (Prover.prove queryPermutation program input execution ρ (2 ^ 35))) := by
+          (Prover.prove queryPermutation program input execution ρ (2 ^ 25))) := by
     unfold completenessExperimentVcv runWithRandomPermutation
     rw [pure_bind, bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run'_eq, StateT.run_map,
       Functor.map_map, Functor.map_map]

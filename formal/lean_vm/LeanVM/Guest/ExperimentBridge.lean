@@ -17,7 +17,7 @@ model's oracles; the proofs' run the two calls against the model
 
 * `batchingStreamSound_of_withHash`: the adversary, then the batching over `π`, is the adversary's run
   with its transcript recorded, then the batching with the two calls, the transcript forgotten
-  (`logged_run_forget`).
+  (`logged_run_forget`, `LeanVM.Protocol.ExperimentBridge`).
 -/
 
 open OracleComp OracleSpec
@@ -29,21 +29,6 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.KeccakHa
 open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Protocol.Compile.Rom
 open Common (RandomPermutationOracles OracleQueryLog PermutationEdges queryPermutation
   loggedOracles lazyRandomPermutationOracles runWithRandomPermutation)
-
-/-- **The adversary run with its permutation queries recorded, the record forgotten**, is its run
-against the lazy permutation. -/
-theorem logged_run_forget {α : Type} (A : OracleComp RandomPermutationOracles α) :
-    ∀ (E : PermutationEdges KeccakState) (T : PermutationTranscript),
-      (fun p : α × (PermutationEdges KeccakState × PermutationTranscript) ↦ (p.1, p.2.1)) <$>
-        (simulateQ loggedRandomPermutationOracles A).run (E, T) =
-      (simulateQ lazyRandomPermutationOracles A).run E := by
-  induction A using OracleComp.inductionOn with
-  | pure x => intro E T; simp
-  | query_bind t k ih =>
-    intro E T
-    rcases t with n | q
-    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
-    · simp [loggedRandomPermutationOracles, lazyRandomPermutationOracles, ih]
 
 namespace Guest
 

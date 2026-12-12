@@ -276,9 +276,10 @@ theorem image_sigma_eq {κ κ' : ℕ} (h : κ = κ') (f : MemoryImage κ) (g : M
   funext i
   exact hfg i
 
-/-- The word of the image at index `x`: the two limb columns' cells. -/
+/-- The word of the image at index `x`: the three limb columns' cells. -/
 abbrev imageWord (x : Fin (2 ^ s.logMem)) : E :=
   E.ofLimbs (cell prog s q (memCol 0) x) (cell prog s q (memCol 1) x)
+    (cell prog s q (memCol 2) x)
 
 /-- Within the memory cap, the image the witness's data names is the memory columns, word by
 word, at the announced memory size. -/
@@ -292,16 +293,18 @@ theorem imageOf_witnessOf (h : s.logMem ≤ maxLogMem) :
   have hi : (i : ℕ) < 2 ^ s.logMem := hsz ▸ (i.isLt.trans_le (by
     rw [hsz, Nat.log_pow (by norm_num), Nat.min_eq_left h]))
   simp [imageRows, hi]
-  exact ⟨rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl⟩
 
-/-- The two public lines fix the first two cells of the two limb columns. -/
+/-- The three public lines fix the first two cells of the three limb columns. -/
 theorem publicLines_cells {input : PublicInput}
     (hp : (leanIsaInstance prog s).PublicLinesHold input q) :
     cell0 prog s q 0 = input.lanes 0 ∧ cell1 prog s q 0 = input.lanes 2 ∧
-      cell0 prog s q 1 = input.lanes 1 ∧ cell1 prog s q 1 = input.lanes 3 := by
-  have h0 := hp _ (List.mem_cons_self (l := [_]))
-  have h1 := hp _ (List.mem_cons_of_mem _ (List.mem_cons_self (l := [])))
-  exact ⟨h0.1, h0.2, h1.1, h1.2⟩
+      cell0 prog s q 1 = input.lanes 1 ∧ cell1 prog s q 1 = input.lanes 3 ∧
+      cell0 prog s q 2 = 0 ∧ cell1 prog s q 2 = 0 := by
+  have h0 := hp _ (List.mem_cons_self (l := [_, _]))
+  have h1 := hp _ (List.mem_cons_of_mem _ (List.mem_cons_self (l := [_])))
+  have h2 := hp _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_self (l := []))))
+  exact ⟨h0.1, h0.2, h1.1, h1.2, h2.1, h2.2⟩
 
 /-! ## The constraints and the caps -/
 
@@ -378,7 +381,7 @@ theorem satisfiedBy_witnessOf {input : PublicInput} (hs : s.Admissible prog)
   have hA := agrees_witnessOf prog s q hκ hr
   have hpairs := (balanced_iff_pairs hA).mp hbal
   have himg := imageOf_witnessOf prog s q hmax
-  obtain ⟨c00, c01, c10, c11⟩ := publicLines_cells prog s q hpl
+  obtain ⟨c00, c01, c10, c11, c20, c21⟩ := publicLines_cells prog s q hpl
   refine ⟨?_, constraints_witnessOf prog s q hκ hr hcv, hpairs 0, hpairs 1, hpairs 2,
     (countsNonzero_iff hA).mpr hcnt, caps_witnessOf prog s q hs,
     keccakTableValid_witnessOf prog s q haux, ?_, ?_⟩
@@ -387,15 +390,15 @@ theorem satisfiedBy_witnessOf {input : PublicInput} (hs : s.Admissible prog)
   · rw [himg]
     have := MemoryImage.read_gpow hκ (imageWord prog s q) ⟨0, Nat.two_pow_pos _⟩
     refine this.trans ?_
-    show some (E.ofLimbs (cell0 prog s q 0) (cell0 prog s q 1)) = _
-    rw [c00, c10]
+    show some (E.ofLimbs (cell0 prog s q 0) (cell0 prog s q 1) (cell0 prog s q 2)) = _
+    rw [c00, c10, c20]
     rfl
   · rw [himg]
     have := MemoryImage.read_gpow hκ (imageWord prog s q)
       ⟨1, Nat.one_lt_two_pow s.logMem_pos.ne'⟩
     refine this.trans ?_
-    show some (E.ofLimbs (cell1 prog s q 0) (cell1 prog s q 1)) = _
-    rw [c01, c11]
+    show some (E.ofLimbs (cell1 prog s q 0) (cell1 prog s q 1) (cell1 prog s q 2)) = _
+    rw [c01, c11, c21]
     rfl
 
 end

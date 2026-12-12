@@ -112,7 +112,8 @@ theorem peek_pow {m : Mem} {M : ℕ → E} (hm : ∀ c v, m.get c = some v → M
   have hv : m.peek c = ofK (g ^ k) := E.ext fun i ↦ by
     fin_cases i
     · simp [hk]
-    · simpa using h1
+    · simpa using h1.1
+    · simpa using h1.2
   have hMc : M c = ofK (g ^ k) := by
     cases hg : m.get c with
     | none =>

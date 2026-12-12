@@ -91,7 +91,8 @@ theorem heapBase_val {s s1 : St} {c b : ℕ} {what : String} (hs : s.Good)
   refine ⟨f, hmem, p, hp, E.ext fun i ↦ ?_, hb⟩
   fin_cases i
   · simp [hg]
-  · simpa using h1
+  · simpa using h1.1
+  · simpa using h1.2
 
 theorem bitsBase_val {s s1 : St} {d : BitsDest} {len : ℕ} {what : String} {b : ℕ} (hs : s.Good)
     (h : bitsBase s d len what = .ok (b, s1)) (hd : DestIn s d) :

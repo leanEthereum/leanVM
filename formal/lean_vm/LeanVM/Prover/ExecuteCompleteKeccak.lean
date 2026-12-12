@@ -126,12 +126,13 @@ theorem keccak_complete {C : Ctx} {M : ℕ → E} {s : St} {rd : K → Option E}
       · have := (hrdo 0 _ (by norm_num) (hall ⟨0, by decide⟩ hw1)).1
         rwa [Nat.add_zero] at this
     · obtain ⟨a, ha, b, hb, u, hu, -⟩ := hw
-      have hv := guard_of hu
+      obtain ⟨ha2, hb2, hv⟩ := guard_of hu
       obtain ⟨hla, hma⟩ := hrdo 0 a (by norm_num) (by rw [pow_zero, one_mul]; exact ha)
       obtain ⟨hlb, hmb⟩ := hrdo 1 b (by norm_num) (by rw [pow_one]; exact hb)
       rw [Nat.add_zero] at hla hma
       have hp := hplace c hc
-      have hcells := placedCells_placedBytes c hp.1 hp.2
+      have hcells := placedCells_placedBytes c (by rw [hma]; exact ha2) (by rw [hmb]; exact hb2)
+        hp.1 hp.2
       rw [hma, hmb, hv] at hcells
       refine ⟨?_, hla⟩
       simp only [List.mem_cons, List.not_mem_nil, or_false]
