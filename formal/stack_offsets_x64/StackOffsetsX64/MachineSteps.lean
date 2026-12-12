@@ -7,7 +7,7 @@ import all Kraken.Mem
 /-!
 # Steps of instruction forms and facts about memory
 
-The lemmas that the runs of the allocator, the sort entry, the panic paths and the divides share.
+The lemmas that the runs of the allocator, the sort entry, the panic paths, the divides and the body's calls share.
 
 * Register views: `get_low64`, `get_low32`, `get_low8` read a 64-, 32- or 8-bit view of a register, and
   `set_low64`, `set_low32`, `set_low8` write one, in terms of `Reg64s.get64` and `Reg64s.set64`.
@@ -17,8 +17,8 @@ The lemmas that the runs of the allocator, the sort entry, the panic paths and t
   instruction, for any executable that executes that instruction at `pc` (`TextLookup.Executes`). A lemma whose
   instruction writes the status flags takes `P` for every value of the flags, with the flags that the run reads
   given as equivalences (`testSelf64Step`, `cmp64RRStep`, `cmp64RIStep`, `or8RRStep`, `shrImm64Step`,
-  `testImm8Step`). A lemma whose instruction reads or writes memory takes the eight bytes it touches as a premise:
-  Kraken requires them present.
+  `testImm8Step`). A lemma whose instruction reads or writes memory, `call` and `ret` included, takes the eight bytes
+  it touches as a premise: Kraken requires them present.
 * Runs: `stepThen` continues a run after one step.
 * Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent`
   what an eight-byte store leaves alone, `loadStoreSame` and `loadStoreNat` the load of the bytes just stored,
@@ -266,6 +266,20 @@ theorem retStep {ra : Int64}
   rw [h]; interpret
   simp only [Reg64s.get64, slot]
   simpa [Kraken.Effects.All, Reg64s.set64] using post
+
+/-- The step of `call` to the numeric displacement `rel`, when the eight bytes below RSP are present: the return
+address `pc + n`, the next row's, stored at RSP - 8, RSP lowered by 8, at `pc + n + rel`. -/
+theorem callRelStep {rel : Int64} {old : Int}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.call (.rel (.int64 rel)))), n⟩)
+    (s : MachineData) (slot : s.dmem.loadInt (s.regs.rsp.toBitVec - 8) 8 = some old) (P : MachineState → Prop)
+    (post : P ⟨{ s with
+      regs := { s.regs with rsp := s.regs.rsp - 8 }
+      dmem := s.dmem.storeInt (s.regs.rsp.toBitVec - 8) 8 (pc + .ofNat n).toBitVec.toInt }, pc + .ofNat n + rel⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret
+  have rsp : s.regs.get64 .rsp - Width.W64.bytesv = s.regs.rsp.toBitVec - 8 := rfl
+  simp only [rsp, slot]
+  exact post
 
 /-- The step of `shr $k,%d` on a 64-bit register, for a count of 32: the zero flag set exactly when the result is
 zero. -/

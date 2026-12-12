@@ -78,7 +78,7 @@ the rows from file bytes: the correspondence rests on the encoding replay (`repl
 
 namespace StackOffsetsX64.PanicPaths
 
-open MachineSteps (loadInt_isSome storeKeepsPresent)
+open MachineSteps (callRelStep loadInt_isSome storeKeepsPresent)
 
 /-- The 13 rows of the four linked panic ranges: each row's address and its sized directive. The row at
 `0x400580` is the raw `ud2` bytes `0f 0b`. -/
@@ -166,17 +166,13 @@ private theorem movStep [Kraken.Labels] (s : MachineData) (pc : Int64) (post : M
   rw [source]
   rfl
 
-private theorem callStep [Kraken.Labels] (s : MachineData) (pc rel : Int64)
-    (present : (s.dmem.loadInt (s.regs.rsp.toBitVec - 8) 8).isSome) (post : MachineState → Prop) :
-    (Directives.interp [⟨.instr (.regular .W64 .W64 (.call (.rel (.int64 rel)))), 5⟩] s pc
-        (fun pc s => .done ⟨s, pc⟩)).All post ↔
-      post ⟨callPush s (pc + 5), pc + 5 + rel⟩ := by
+/-- The step of a `call` at `pc` to the displacement `rel`, as `callPush`. -/
+private theorem callStep {e : Executable} {pc rel : Int64}
+    (h : TextLookup.Executes e pc ⟨.instr (.regular .W64 .W64 (.call (.rel (.int64 rel)))), 5⟩) (s : MachineData)
+    (present : (s.dmem.loadInt (s.regs.rsp.toBitVec - 8) 8).isSome) :
+    step1 e ⟨s, pc⟩ (· = ⟨callPush s (pc + 5), pc + 5 + rel⟩) := by
   obtain ⟨_, old⟩ := Option.isSome_iff_exists.mp present
-  simp only [Directives.interp, Directive.interp, Instr.interp, Operation.interp, RelRegOrMem.interp,
-    ConstExpr.interp!, MachineData.store, Kraken.Effects.All, Kraken.Effects.All_require_write_access]
-  have rsp : s.regs.get64 .rsp - Width.W64.bytesv = s.regs.rsp.toBitVec - 8 := rfl
-  simp only [rsp, Width.bytes, old]
-  rfl
+  exact callRelStep h s old _ rfl
 
 /-- The `n` bytes below `top` are present in `m`. -/
 private def Below (m : DataMem) (top : BitVec 64) (n : Nat) : Prop :=
@@ -256,9 +252,8 @@ private theorem frameCallRun {e : Executable} (placed : PanicAt e) {pc mov call 
   refine advance (t := ⟨framePush s, mov + 3⟩)
     ((placed.executes_of_mem movRow _ _).mpr ((movStep _ mov _).mpr rfl)) ?_
   rw [callAt]
-  refine advance ((placed.executes_of_mem callRow _ _).mpr
-    ((callStep (framePush s) call rel (loadInt_of_below (below_framePush (n := 8) present) (by omega)) _).mpr
-      rfl)) ?_
+  refine advance (callStep (placed.executes_of_mem callRow) (framePush s)
+    (loadInt_of_below (below_framePush (n := 8) present) (by omega))) ?_
   rw [retAt, targetAt]
   exact next
 
@@ -320,11 +315,8 @@ theorem capacityOverflowReachesUd2 {e : Executable} (placed : PanicAt e) (s : Ma
 private theorem bodyCallStep {e : Executable} (body : Body.BodyAt e) {pc rel : Int64}
     (row : (pc, ⟨.instr (.regular .W64 .W64 (.call (.rel (.int64 rel)))), 5⟩) ∈ Body.bodyCode)
     (s : MachineData) (present : Below s.dmem s.regs.rsp.toBitVec 8) :
-    step1 e ⟨s, pc⟩ (· = ⟨callPush s (pc + 5), pc + 5 + rel⟩) := by
-  unfold step1
-  rw [Body.bodyStep body row]
-  letI := e.labels
-  exact (callStep s pc rel (loadInt_of_below present (by omega)) _).mpr rfl
+    step1 e ⟨s, pc⟩ (· = ⟨callPush s (pc + 5), pc + 5 + rel⟩) :=
+  callStep (body.directiveAt.executes_of_mem row) s (loadInt_of_below present (by omega))
 
 /-- From the body's call of `panic_bounds_check` at `0x4002da`, under `Body.BodyAt e` and `PanicAt e`: if memory
 holds the 40 bytes below RSP, the run reaches `0x400580` in the state that `panicBoundsCheckReachesUd2` gives from

@@ -7,6 +7,7 @@ public import StackOffsetsX64.PanicPaths
 public import StackOffsetsX64.SortEntry
 public import StackOffsetsX64.Allocator
 public import StackOffsetsX64.AllocatorContracts
+public import StackOffsetsX64.BodyCalls
 
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
@@ -47,6 +48,12 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   at or above the cursor, with `NEXT` the end of the block, exactly the block's bytes zero and every byte outside
   the block and `NEXT` unchanged, or, when the block would end above `0x78000000`, null with memory unchanged; and
   one state meets every premise.
+- The body's calls of the allocators (`StackOffsetsX64.BodyCalls`): one executable places the body, the three
+  allocator functions and the panic rows together; from the call of `__rust_alloc` at `0x40014b`, and from
+  `0x40021b`, the row before the call of `__rust_alloc_zeroed`, for any state there, the run reaches the return
+  address with the callee's result, the return address kept at RSP - 8, under explicit premises on `NEXT`, the stack
+  bytes of the call and, for the zeroed call, the size in R12, the GOT slot and the block; and from either return
+  address with RAX zero, the run reaches the first `ud2` at `0x400580`.
 
 ## What is trusted
 
@@ -57,15 +64,17 @@ images `replay/check-image.py` checks outside Lean. The host calls of the stub a
 ## What is not proved
 
 What `stack_offsets` computes; a safety property of every prefix of a run, since each theorem states what a run
-reaches or what a step gives; page permissions, which Kraken does not check, and the loader; the composition of the
-body's calls of `__rust_alloc`, `__rust_alloc_zeroed` and `driftsort_main` with the theorems about these callees; the `div %rsi` path of `__rust_alloc`; `memset`'s byte path;
-the insertion sort; and the rest of the sort code after the divide of `drift::sort`.
+reaches or what a step gives; page permissions, which Kraken does not check, and the loader; that the body reaches
+its calls of `__rust_alloc` and `__rust_alloc_zeroed` in states that meet the premises of `BodyCalls`, and what it
+does after they return; the composition of its call of `driftsort_main` with the theorems about the sort entry; the
+`div %rsi` path of `__rust_alloc`; `memset`'s byte path; the insertion sort; and the rest of the sort code after the
+divide of `drift::sort`.
 
 ## Checks
 
 The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
 `replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed directives with GNU as and
-compare them with the linked bytes. The 53 results that `README.md` presents are pinned below, and `check-all.sh`
+compare them with the linked bytes. The 58 results that `README.md` presents are pinned below, and `check-all.sh`
 names each of them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
@@ -309,3 +318,26 @@ on Lean's three standard axioms at most: a deleted or renamed result fails the b
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Allocator.rustAllocZeroedPremisesSatisfiable
+
+/-- info: 'StackOffsetsX64.BodyCalls.fixtureTextAt' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.BodyCalls.fixtureTextAt
+
+/-- info: 'StackOffsetsX64.BodyCalls.bodyAllocCallReturns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.BodyCalls.bodyAllocCallReturns
+
+/-- info: 'StackOffsetsX64.BodyCalls.bodyZeroedCallReturns' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.BodyCalls.bodyZeroedCallReturns
+
+/-- info: 'StackOffsetsX64.BodyCalls.bodyAllocNullReachesUd2' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.BodyCalls.bodyAllocNullReachesUd2
+
+/-- info: 'StackOffsetsX64.BodyCalls.bodyZeroedNullReachesUd2' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.BodyCalls.bodyZeroedNullReachesUd2
