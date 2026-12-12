@@ -642,7 +642,7 @@ theorem own_digest (hm : MemOk rd)
   have hda : digestBytes (decStmt σ rd).claims.daDigest =
       cellsBytes [σ (.n (val% «main» "own_0~2")), σ (.n (val% «main» "own_0~3"))] := by
     rw [eD]; exact (daDigestAt_of_loads p0 p1).2
-  rw [hrets, statementDigest_parts (digestBytes_decIv σ) hxd hsd hda hdef]
+  rw [hrets.2, statementDigest_parts (digestBytes_decIv σ) hxd hsd hda hdef]
 
 /-- **Every declared leanXMSS claim, with its multiplicity, is a raw check's claim or in a child's
 list.** -/
@@ -772,8 +772,8 @@ theorem da_rel {bytecode : List K} {wX : List E → List E × LeanXmss.Signature
       [(digestHalves root).1, (digestHalves root).2] ++ [E.ofLimbs (z.limb 0) (z.limb 1) 0, ofK (z.limb 2)] by
         rw [r0, r1, r2]; rfl,
       cellsBytes, List.flatMap_append, ← cellsBytes, ← digestBytes_eq_cells]
-    have e0 : K.toBytes 0 = List.replicate 8 0 := by decide +kernel
-    simp [cellBytes, E.toBytes, e0, List.append_assoc]
+    simp [Keccak.cellBytes, E.toBytes, List.append_assoc]
+    decide +kernel
   · have hd0 : lg σ 7 = 0 := by omega
     have hdec : (decWit σ rd wX wS wD wV wA).daMatrix = none := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]
