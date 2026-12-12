@@ -21,8 +21,9 @@ The lemmas that the runs of the allocator, the sort entry, the panic paths and t
   Kraken requires them present.
 * Runs: `stepThen` continues a run after one step.
 * Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent`
-  what an eight-byte store leaves alone, `loadStoreSame` the load of the bytes just stored, `loadInt_isSome` when a
-  load returns a value, and `toIntSmall` the signed value of a word below `2 ^ 63`.
+  what an eight-byte store leaves alone, `loadStoreSame` and `loadStoreNat` the load of the bytes just stored,
+  `loadInt_congr` that a load depends only on the bytes it reads, `loadInt_isSome` when a load returns a value,
+  and `toIntSmall` the signed value of a word below `2 ^ 63`.
 -/
 
 @[expose] public section
@@ -467,6 +468,31 @@ theorem loadStoreSame (m : DataMem) (a : BitVec 64) (v : Int) :
     rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; omega
   rw [offset, List.getElem?_eq_getElem (by simp [Int.toBytes_length]; omega)]
   rfl
+
+private theorem rangeGet (l : List UInt8) (n : Nat) (h : l.length = n) :
+    ((List.range n).map fun i => l[i]?) = l.map some := by
+  subst h
+  apply List.ext_getElem (by simp)
+  intro i h1 h2
+  simp
+
+/-- The eight-byte load at `a` after an eight-byte store of a natural number `v` below `2 ^ 64` at `a` reads `v`. -/
+theorem loadStoreNat (m : DataMem) (a : BitVec 64) (v : Nat) (small : v < 2 ^ 64) :
+    (m.storeInt a 8 v).loadInt a 8 = some (v : Int) := by
+  rw [loadStoreSame, rangeGet _ _ (Int.toBytes_length _ _), List.mapM_map,
+    show (id ∘ some : UInt8 → Option UInt8) = pure from rfl, List.mapM_pure, List.map_id']
+  change some (Int.ofBytes (Int.toBytes 8 v)) = _
+  rw [ofBytes_toBytes, Int.take]
+  congr 1
+  omega
+
+/-- Two memories whose `n` bytes from `a` agree give the same load of `n` bytes at `a`. -/
+theorem loadInt_congr {m m' : DataMem} {a : BitVec 64} {n : Nat}
+    (same : ∀ i < n, m.get? (a + BitVec.ofNat 64 i) = m'.get? (a + BitVec.ofNat 64 i)) :
+    m.loadInt a n = m'.loadInt a n := by
+  simp only [Mem.loadInt, Mem.loadBytes]
+  congr 2
+  exact List.map_congr_left fun i hi => same i (List.mem_range.mp hi)
 
 /-- `mapM` over a list succeeds exactly when `f` succeeds on every element. -/
 theorem mapM_isSome {α β : Type} (f : α → Option β) : ∀ {l : List α},

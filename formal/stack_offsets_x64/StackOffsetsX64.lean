@@ -42,10 +42,11 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   reaches `memset` with the block, zero and the size, or returns zero; `memset` fills an eight-byte aligned
   destination whose length is a multiple of 8; and one state meets the premises of all three.
 - The contract of `__rust_alloc_zeroed` (`StackOffsetsX64.AllocatorContracts`): for a request of `8 * count` bytes,
-  under explicit premises on `NEXT`, the GOT slot, the return slot and the block's bytes, `__rust_alloc_zeroed` and
-  `memset` together return either the cursor rounded up to 8, which is aligned and at or above the cursor, with
-  `NEXT` past the block, exactly the block's bytes zero and every other byte unchanged, or, when the block would
-  end above `0x78000000`, null with memory unchanged; and one state meets every premise.
+  under explicit premises on `NEXT`, the GOT slot, the return slot and the block's bytes, with the block apart from
+  `NEXT`, `__rust_alloc_zeroed` and `memset` together return either the cursor rounded up to 8, which is aligned and
+  at or above the cursor, with `NEXT` the end of the block, exactly the block's bytes zero and every byte outside
+  the block and `NEXT` unchanged, or, when the block would end above `0x78000000`, null with memory unchanged; and
+  one state meets every premise.
 
 ## What is trusted
 
