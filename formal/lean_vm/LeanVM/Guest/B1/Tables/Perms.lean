@@ -74,22 +74,43 @@ theorem perm_ptr_of {rd : Reader} {σ : Val} {rate : List V} {o c : ℕ} {p : V}
   refine permA_carried (by simp) ?_ hk
   rw [List.map_append, hrate, stLoadT_capOf hl hp]
 
-/-- `perm_next_of` from a block holding the atom. -/
+/-- **The words a sponge permutation's atom reads are `KECCAK` cells**: their top limbs are zero. -/
+theorem permLimbs_of {rd : Reader} {σ : Val} {C : CallRel} {ins : List V} {o z : ℕ}
+    (hi : ins.length = 13) {next : Prop} {kret : List E → Prop}
+    (h : Stmt.HoldsList C rd σ [permA ins (vRun o 13) z] next kret) :
+    ∀ v ∈ ins, (σ v).limb 2 = 0 := by
+  simp only [permA, Stmt.HoldsList, Stmt.Holds] at h
+  obtain ⟨hk, -⟩ := h
+  rw [holds_keccak_fs (by simp [hi, zeroSlots]) (by simp)] at hk
+  intro v hv
+  obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hv
+  have := hk.1 ⟨i, by omega⟩
+  rwa [List.getElem_append_left hi'] at this
+
+/-- `perm_next_of` from a block holding the atom, the rate's words given its cells' zero top
+limbs. -/
 theorem perm_next {rd : Reader} {σ : Val} {C : CallRel} {rate : List V} {o b z : ℕ}
-    {S : KeccakState} {pend : List (E × ℕ)} (hr : rate.length = 8) (hrate : rate.map σ = rateOf pend)
+    {S : KeccakState} {pend : List (E × ℕ)} (hr : rate.length = 8)
+    (hrate : (∀ v ∈ rate, (σ v).limb 2 = 0) → rate.map σ = rateOf pend)
     (hS : RunOf σ (vRun b 13) S) (hk : ∃ kret, Stmt.HoldsList C rd σ [permA (rate ++ vRun (b + 8) 5)
       (vRun o 13) z] True kret) : RunOf σ (vRun o 13) (⟨S, pend⟩ : Fs).perm := by
   obtain ⟨_, hk⟩ := hk
-  exact perm_next_of hrate hS (permHolds_of (by simp [hr]) hk).1
+  have hz := permLimbs_of (by simp [hr]) hk
+  exact perm_next_of (hrate fun v hv ↦ hz v (List.mem_append_left _ hv)) hS
+    (permHolds_of (by simp [hr]) hk).1
 
-/-- `perm_ptr_of` from a block holding the atom. -/
+/-- `perm_ptr_of` from a block holding the atom, the rate's words given its cells' zero top
+limbs. -/
 theorem perm_ptr {rd : Reader} {σ : Val} {C : CallRel} {rate : List V} {o c z : ℕ} {p : V}
-    {S : KeccakState} {pend : List (E × ℕ)} (hr : rate.length = 8) (hrate : rate.map σ = rateOf pend)
+    {S : KeccakState} {pend : List (E × ℕ)} (hr : rate.length = 8)
+    (hrate : (∀ v ∈ rate, (σ v).limb 2 = 0) → rate.map σ = rateOf pend)
     (hp : PtrOf rd (σ p) S) (hl : StLoadOk rd σ p c)
     (hk : ∃ kret, Stmt.HoldsList C rd σ [permA (rate ++ vRun c 5) (vRun o 13) z] True kret) :
     RunOf σ (vRun o 13) (⟨S, pend⟩ : Fs).perm := by
   obtain ⟨_, hk⟩ := hk
-  exact perm_ptr_of hrate hp hl (permHolds_of (by simp [hr]) hk).1
+  have hz := permLimbs_of (by simp [hr]) hk
+  exact perm_ptr_of (hrate fun v hv ↦ hz v (List.mem_append_left _ hv)) hp hl
+    (permHolds_of (by simp [hr]) hk).1
 
 end
 end LeanVM.Guest.B1.Tables

@@ -39,9 +39,9 @@ call.
 # `sumcheck_round4`
 
 `sumcheck_round4` is inlined into its caller: the record's pointer, cursor and claim loaded, the
-three stream words read and packed, the pointer's five state cells loaded, the permutation
-(`fs_grind_squeeze` at zero bits), its address stored as the next record's pointer, the challenge
-(cell `0`) and the fold, in the guest's Horner form (`round4_eval`). The window table is not read.
+three stream words read and packed, the pointer's five state cells loaded, the permutation, its
+challenge (`challenge_from_state`), its address stored as the next record's pointer, and the fold,
+in the guest's Horner form (`round4_eval`).
 -/
 
 namespace LeanVM.Guest.B1
@@ -71,32 +71,32 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 @[expose] public section
 
-/-- `verify_tables_loop0`'s atoms, `sumcheck_round4` inlined on the record `rounds·x^3` (value `8`):
-the record's pointer (`11`), the three words read, the pointer's five state cells (`stLoadT`), the
-padding run, the permutation, its address stored as the next record's pointer. -/
+/-- `verify_tables_loop0`'s atoms, `sumcheck_round4` inlined on the record `rounds·x^3` (value `7`):
+the record's cursor (`8`), claim (`9`) and pointer (`10`), the three words read and packed (`fsNextT`),
+the pointer's five state cells (`stLoadT`), the third word's tail run, the padding run, the
+permutation, its challenge (`challengeT`), its address stored as the next record's pointer. -/
 def l10Atoms : List Stmt :=
-  [.atom (.mul (.n 6) (.n 0) (.n 0)), .atom (.mul (.n 7) (.n 6) (.n 0)), .atom (.mul (.n 8) (.n 2) (.n 7)),
-    .atom (.load (.n 9) (.n 8) 1), .atom (.load (.n 10) (.n 8) 2), .atom (.load (.n 11) (.n 8) 0),
-    .atom (.load (.n 12) (.n 9) 0), .atom (.copy (.n 13) (.n 12)), .atom (.const (.n 14) (word 0 1)),
-    .atom (.load (.n 15) (.n 9) 1), .atom (.copy (.n 16) (.n 15)), .atom (.const (.n 17) (word 0 1)),
-    .atom (.load (.n 18) (.n 9) 2), .atom (.copy (.n 19) (.n 18)), .atom (.const (.n 20) (word 0 1))] ⧺
-  stLoadT (.n 11) 21 ⧺ tail3T (.n 19) (.n 20) 26 ⧺ padRunT 30 ⧺
-  [permA (rateIns 3 [.n 13, .n 14, .n 16, .n 17, .n 19, .n 20] 26 ++ vRun 21 5) (vRun 35 13) 31,
-    addrT 48 (vRun 35 13), .atom (.load (.n 48) (.n 8) 3),
-    .atom (.const (.n 49) (word 1 0)), .atom (.add (.n 50) (.n 49) (.n 35)), .atom (.mul (.n 51) (.n 50) (.n 18)),
-    .atom (.add (.n 52) (.n 15) (.n 51)), .atom (.mul (.n 53) (.n 50) (.n 52)), .atom (.add (.n 54) (.n 10) (.n 53)),
-    .atom (.mul (.n 55) (.n 35) (.n 54)), .atom (.add (.n 56) (.n 12) (.n 55)),
-    .atom (.mul (.n 57) (.n 4) (.n 0)), .atom (.load (.n 35) (.n 57) 0),
-    .atom (.const (.n 58) (word 8 0)), .atom (.mul (.n 59) (.n 9) (.n 58)),
-    .atom (.load (.n 59) (.n 8) 4), .atom (.load (.n 56) (.n 8) 5),
-    .atom (.mul (.n 60) (.n 5) (.n 0)), .atom (.load (.n 61) (.n 60) 0), .atom (.mul (.n 62) (.n 61) (.n 35)),
-    .atom (.mul (.n 63) (.n 5) (.n 0)), .atom (.load (.n 62) (.n 63) 1),
-    .atom (.const (.n 64) (word 2 0)), .atom (.mul (.n 65) (.n 0) (.n 64)), .atom (.add (.n 66) (.n 65) (.n 1)),
-    .atom (.const (.n 67) (word 2 0)), .atom (.mul (.n 68) (.n 0) (.n 67))]
+  [.atom (.mul (.n 5) (.n 0) (.n 0)), .atom (.mul (.n 6) (.n 5) (.n 0)), .atom (.mul (.n 7) (.n 2) (.n 6)),
+    .atom (.load (.n 8) (.n 7) 1), .atom (.load (.n 9) (.n 7) 2), .atom (.load (.n 10) (.n 7) 0)] ⧺
+  fsNextT (.n 8) 0 11 ⧺ fsNextT (.n 8) 1 20 ⧺ fsNextT (.n 8) 2 29 ⧺
+  stLoadT (.n 10) 38 ⧺ tail3T (.n 35) (.n 37) 43 ⧺ padRunT 47 ⧺
+  [permA (rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 43 ++ vRun 38 5) (vRun 52 13) 48] ⧺
+  challengeT (.n 52) (.n 53) 65 ⧺
+  [addrT 68 (vRun 52 13), .atom (.load (.n 68) (.n 7) 3),
+    .atom (.const (.n 69) (word 1 0)), .atom (.add (.n 70) (.n 69) (.n 67)), .atom (.mul (.n 71) (.n 70) (.n 29)),
+    .atom (.add (.n 72) (.n 20) (.n 71)), .atom (.mul (.n 73) (.n 70) (.n 72)), .atom (.add (.n 74) (.n 9) (.n 73)),
+    .atom (.mul (.n 75) (.n 67) (.n 74)), .atom (.add (.n 76) (.n 11) (.n 75)),
+    .atom (.mul (.n 77) (.n 3) (.n 0)), .atom (.load (.n 67) (.n 77) 0),
+    .atom (.const (.n 78) (word 8 0)), .atom (.mul (.n 79) (.n 8) (.n 78)),
+    .atom (.load (.n 79) (.n 7) 4), .atom (.load (.n 76) (.n 7) 5),
+    .atom (.mul (.n 80) (.n 4) (.n 0)), .atom (.load (.n 81) (.n 80) 0), .atom (.mul (.n 82) (.n 81) (.n 67)),
+    .atom (.mul (.n 83) (.n 4) (.n 0)), .atom (.load (.n 82) (.n 83) 1),
+    .atom (.const (.n 84) (word 2 0)), .atom (.mul (.n 85) (.n 0) (.n 84)), .atom (.add (.n 86) (.n 85) (.n 1)),
+    .atom (.const (.n 87) (word 2 0)), .atom (.mul (.n 88) (.n 0) (.n 87))]
 
 /-- `verify_tables_loop0`'s body: its atoms, the next iteration, the return. -/
 def l10Body : List Stmt :=
-  l10Atoms ⧺ [.callIf (.n 66) fn_idx% «verify_tables_loop0» [.n 68, .n 1, .n 2, .n 3, .n 4, .n 5], .ret []]
+  l10Atoms ⧺ [.callIf (.n 86) fn_idx% «verify_tables_loop0» [.n 88, .n 1, .n 2, .n 3, .n 4], .ret []]
 
 theorem l10_atomsB : l10Atoms.all (fun s ↦ match s with | .atom _ => true | _ => false) = true := by
   decide +kernel
@@ -106,13 +106,13 @@ theorem l10_atoms : AllAtoms l10Atoms := fun s hs ↦ by
   cases s <;> simp_all
 
 noncomputable def l10Check : Bool :=
-  fnIs coreProgram (fn_idx% «verify_tables_loop0») ((List.range 6).map V.n)
+  fnIs coreProgram (fn_idx% «verify_tables_loop0») ((List.range 5).map V.n)
     l10Body
 
 theorem l10Check_eq : l10Check = true := by decide +kernel
 
 theorem l10Found : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables_loop0» = some fn ∧
-    fn.params = (List.range 6).map V.n ∧ fn.body = l10Body := by
+    fn.params = (List.range 5).map V.n ∧ fn.body = l10Body := by
   exact fnIs_sound l10Check_eq
 
 /-- What an iteration at `x` gives: the round on the record `rounds·x^3`, the next record's
@@ -120,7 +120,7 @@ pointer, cursor and claim, the challenge at `rk·x`, the running product. -/
 def L10B (rd : Reader) (rounds rkb cprod x : E) : Prop :=
   ∃ cur claim ncur nclaim rk : E, LoadHolds rd (rounds * x ^ 3) 1 cur ∧
     LoadHolds rd (rounds * x ^ 3) 2 claim ∧
-    MeaningSumcheckRound4 rd [rounds * x ^ 3, cur, claim, tabs] [ncur, nclaim, rk] ∧
+    MeaningSumcheckRound4 rd [rounds * x ^ 3, cur, claim] [ncur, nclaim, rk] ∧
     LoadHolds rd (rounds * x ^ 3) 4 ncur ∧ LoadHolds rd (rounds * x ^ 3) 5 nclaim ∧
     LoadHolds rd (rkb * x) 0 rk ∧
     ∃ cp, LoadHolds rd (cprod * x) 0 cp ∧ LoadHolds rd (cprod * x) 1 (cp * rk)
