@@ -38,10 +38,11 @@ degree `d` on the agreement set `cols`, as `interpDecC`. -/
 abbrev Decoder := (n d m : ℕ) → AV → List (Fin n) → Option AV
 
 /-- **The decoder's contract**: `interpDecC`'s answer where the descent calls it, on
-`2^(κ+R) < 2^64` columns, a word of `2^(κ+R)` columns and increasing columns. -/
+`2^(κ+R) < 2^64` columns, below `d + 1`, a word of `2^(κ+R)` columns and increasing columns. -/
 def DecSpec (dec : Decoder) : Prop :=
-  ∀ κ R d m (QA : AV) (cols : List (Fin (2 ^ (κ + R)))), κ + R < 64 → QA.size = 2 ^ (κ + R) →
-    cols.Pairwise (· < ·) → dec (2 ^ (κ + R)) d m QA cols = interpDecC (2 ^ (κ + R)) d m QA cols
+  ∀ κ R d m (QA : AV) (cols : List (Fin (2 ^ (κ + R)))), κ + R < 64 → d + 1 < 2 ^ (κ + R) →
+    QA.size = 2 ^ (κ + R) → cols.Pairwise (· < ·) →
+    dec (2 ^ (κ + R)) d m QA cols = interpDecC (2 ^ (κ + R)) d m QA cols
 
 /-! ## Within a level -/
 
@@ -107,7 +108,7 @@ def descRevF (dec : Decoder) (n d A : ℕ) : List AV → ℕ → AV → Option (
   | _, m, VA => some (m, VA)
 
 theorem descRevF_eq {dec : Decoder} (hdec : DecSpec dec) {κ R : ℕ} (h : κ + R < 64)
-    (d A : ℕ) (OA : AV) : ∀ (rrev : List E) (m : ℕ) (VA : AV),
+    (d A : ℕ) (hd : d + 1 < 2 ^ (κ + R)) (OA : AV) : ∀ (rrev : List E) (m : ℕ) (VA : AV),
       descRevF dec (2 ^ (κ + R)) d A (foldsRev (2 ^ (κ + R)) OA rrev) m VA =
         descRevC (2 ^ (κ + R)) d A OA rrev m VA
   | [], m, VA => rfl
@@ -118,11 +119,11 @@ theorem descRevF_eq {dec : Decoder} (hdec : DecSpec dec) {κ R : ℕ} (h : κ + 
           foldsAC (2 ^ (κ + R)) rrev.reverse OA :: Ps := by
       rw [foldsRev, hP, List.headD_cons]
     rw [hr, descRevF, descRevC, agreeF_foldStep,
-      hdec κ R d m _ _ h (size_foldsAC _ _ _) (pairwise_agreeC _ _ _ _ _)]
+      hdec κ R d m _ _ h hd (size_foldsAC _ _ _) (pairwise_agreeC _ _ _ _ _)]
     refine ite_congr rfl (fun _ ↦ ?_) fun _ ↦ rfl
     refine congrArg (Option.bind _) (funext fun TA ↦ ?_)
     rw [← hP]
-    exact descRevF_eq hdec h d A OA rrev (m + 1) TA
+    exact descRevF_eq hdec h d A hd OA rrev (m + 1) TA
 
 /-! ## The levels' shapes -/
 
