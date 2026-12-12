@@ -65,7 +65,7 @@ structure BusGood (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ pro
     Prop where
   /-- The framework claims are true. -/
   claims : TrueClaims prog s q b.claims
-  /-- Four framework claims: the memory's two limbs and the two finalize counts. -/
+  /-- Five framework claims: the memory's three limbs and the two finalize counts. -/
   claims_length : b.claims.length = 5
   /-- The point covers every table's coordinates. -/
   point_length : ∀ t : Fin 6, s.τ t ≤ b.point.length
