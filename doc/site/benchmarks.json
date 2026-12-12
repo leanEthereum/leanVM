@@ -1,6 +1,6 @@
 {
-  "commit": "6243f4436",
-  "proof_kib": { "aggregation": 201, "recursion": 291 },
+  "commit": "ae8153db6",
+  "proof_kib": { "aggregation": 202, "recursion": 291 },
   "machines": [
     {
       "name": "ASUS NUC 14 Pro",
