@@ -145,7 +145,7 @@ theorem kc_chain {rd : Reader} {σ : Val} {S : KeccakState} (has : ∀ a ∈ kcA
       has _ (List.mem_of_getElem? (kc_perms k hk))
     have hlc : (kcCapV k).length = 5 := by cases k <;> rfl
     rw [holds_keccak_fs (by simp [kcIns, hlc]) (by simp [kcOuts])] at hK
-    have hc := hK.2 c
+    have hc := hK.2.2 c
     have hins : (kcIns k).map σ = [0, 0, 0, 0, 0, 0, 0, 0] ++ capOf X ++ [0, 0, 0, 0] := by
       simp only [kcIns, List.map_append, hX, List.map_cons, List.map_nil, hz0, hz1, hz2, hz3]
     rw [hins, permOf_zeroRate] at hc
@@ -185,6 +185,7 @@ theorem kc_challenge {rd : Reader} {σ : Val} {S : KeccakState} (has : ∀ a ∈
   have c0 := kc_chain has hS k hk 0
   have c1 := kc_chain has hS k hk 1
   simp only [Fin.val_zero, Fin.val_one, Nat.add_zero] at c0 c1
+  rw [show 14 + 16 * k + 1 = 15 + 16 * k by omega] at c1
   rw [a3, a2, a1, c0, c1, word_y_sq, ← Value.Keccak.challengeOf_cells]
 
 /-- The challenges `keccak_claims` squeezes from `⟨S, []⟩`, and the sponge after them. -/
@@ -216,7 +217,7 @@ theorem keccak_claims_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ)
   have hil : ins.length = 21 := hi
   refine completeAtDTB_of_bufLeaf (coreProgram_find?_at (j := idx% «keccak_claims») rfl) kc_straight kc_ok κ
     le_rfl (fun q hq t ht => ?_) hfit fun fp =>
-    ⟨[ofK (addressOfIndex (fp + cert fn_idx% «keccak_claims» (.n 92))), dot (kcEs S) ins, dot (kcCs S) outs],
+    ⟨[ofK (addressOfIndex (fp + cert fn_idx% «keccak_claims» (.n 110))), dot (kcEs S) ins, dot (kcCs S) outs],
       cellsList (kcRs S).2.state, (kcRs S).1, ⟨_, rfl, rfl⟩, by simp [cellsList],
       squeezeN_length _ _, rfl, fun rd _ hm => ⟨?_, fun σ hp has d off hd => ?_⟩⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
@@ -227,7 +228,7 @@ theorem keccak_claims_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ)
     · exact ⟨wtE + t, Main.addr_ofK _ _, ⟨_, .tail _ (.tail _ (.head _)), by simp, by simp [hcl, hel]; omega⟩⟩
   · exact keccak_claims_complete ho hi (ptrAt_of_readsCells (hm (fsE, cellsList S) (by simp)))
       (hm (wE, outs ++ ins) (by simp)) (hm (fp + fs fn_idx% «keccak_claims», (kcRs S).1) (by simp)) (hm (wtE, kcCs S ++ kcEs S) (by simp))
-      (stateAt_of_readsCells (hm (fp + cert fn_idx% «keccak_claims» (.n 92), cellsList (kcRs S).2.state)
+      (stateAt_of_readsCells (hm (fp + cert fn_idx% «keccak_claims» (.n 110), cellsList (kcRs S).2.state)
         (by simp)))
   · rw [kc_params] at hp
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hp
