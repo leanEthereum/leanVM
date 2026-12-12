@@ -67,11 +67,12 @@ theorem mem_of_defAt : ∀ {l : List Atom} {k : ℕ} {a : Atom}, defAt l k = som
       cases h'
       exact List.mem_cons_self
 
-/-- **A `KECCAK` without `val` or a placed write, reading words with zero top limbs, its slots zero,
-has its side condition** when it writes its flags' count of outputs. -/
-theorem keccak_side {rd : Reader} {S : List Atom} {σ : Val} {ins outs : List V} {f : KeccakFlags}
-    (hl : ins.length = 17) (hv : f.val = false) (hp : f.place = none) (ho : outs.length = keccakOutCount f)
-    (ht : ∀ v ∈ ins, (σ v).limb 2 = 0) (hz : ∀ v ∈ ins.drop 13, σ v = 0) : Side rd S σ (.keccak ins outs f) := by
+/-- **A `KECCAK` without `val` reading words with zero top limbs, its slots zero, has an input.** Stated on
+`keccakInput`, not on the atom's `Side`: elaborating a term against `Side` of a `KECCAK` makes `whnf`
+evaluate `keccakInput`. -/
+theorem keccak_isSome {σ : Val} {ins : List V} {f : KeccakFlags} (hl : ins.length = 17) (hv : f.val = false)
+    (ht : ∀ v ∈ ins, (σ v).limb 2 = 0) (hz : ∀ v ∈ ins.drop 13, σ v = 0) :
+    (keccakInput f (cellsOf (ins.map σ))).isSome = true := by
   have htz : TopsZero (cellsOf (ins.map σ)) := fun c => by
     have hc : c.val < ins.length := by rw [hl]; exact c.isLt
     show ((ins.map σ).getD c.val 0).limb 2 = 0
@@ -87,11 +88,7 @@ theorem keccak_side {rd : Reader} {S : List Atom} {σ : Val} {ins outs : List V}
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hk, Option.map_some,
       Option.getD_some]
     exact hz _ hm
-  have hk := (keccakInput_noVal hv (cellsOf (ins.map σ)) _).mpr ⟨htz, hsl, rfl⟩
-  show KecSide rd σ ins outs f
-  unfold KecSide
-  rw [ite_eq_left ⟨Option.isSome_iff_exists.mpr ⟨_, hk⟩, hp⟩]
-  exact ho
+  exact Option.isSome_iff_exists.mpr ⟨_, (keccakInput_noVal hv (cellsOf (ins.map σ)) _).mpr ⟨htz, hsl, rfl⟩⟩
 
 set_option maxRecDepth 20000 in
 /-- **`main`'s honest valuation holds** on a memory defined below `M` words, at least `17`, holding
@@ -364,8 +361,13 @@ theorem main_core {rd : Reader} {m : MainIn} {M : ℕ}
       exact ⟨ofK_isInK _, ofK_isInK _⟩
     | keccak ins outs f =>
       simp only [mSideOk, Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', Option.isNone_iff_eq_none] at hok
-      obtain ⟨⟨⟨hi, hv⟩, hp⟩, ho⟩ := hok
-      exact keccak_side (by rw [hi]; rfl) hv hp ho (fun v h => htops v (hi ▸ h)) (fun v h => hslots v (hi ▸ h))
+      have hi : ins = mDaIns := hok.1.1.1
+      have hin := keccak_isSome (σ := σ) (by rw [hi]; rfl) hok.1.1.2 (fun v h => htops v (hi ▸ h))
+        (fun v h => hslots v (hi ▸ h))
+      show KecSide rd σ ins outs f
+      unfold KecSide
+      rw [ite_eq_left ⟨hin, hok.1.2⟩]
+      exact hok.2
     | _ => simp [mSideOk] at hok
   -- the stores' words
   have hleafc : ∀ k < 23, σ (.n ((val% «main» "s60.t.s1.u0.s0#0") + k)) = 0 := by
