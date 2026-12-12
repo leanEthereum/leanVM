@@ -269,7 +269,9 @@ lean_sphincs() {
   # The kernel-checked certificates (`decide +kernel`) are the heavy modules.
   build lean_sphincs '(Sphincs|LeanSphincs)/'
   axioms lean_sphincs "Sphincs LeanSphincs" Sphincs.leanSphincsStronglyUnforgeable \
-    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers
+    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers \
+    Sphincs.Correctness.verify_keygen_signWithKey Sphincs.Correctness.verify_keygen_sign \
+    Sphincs.Correctness.verifyWithKeccak_keygen_sign
   # `together` builds it in lean_vm's workspace; on its own, the stage builds it here.
   if [ -z "$axioms_in" ]; then
     step "lean_sphincs: signature-kat, built"

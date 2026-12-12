@@ -1,6 +1,7 @@
 module
 
 public import Sphincs.Security
+public import Sphincs.Correctness
 
 /-! # The end theorem of leanSPHINCS
 
@@ -25,6 +26,24 @@ example : Sphincs.LeanSphincsStronglyUnforgeable := Sphincs.leanSphincsStronglyU
 [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms Sphincs.leanSphincsStronglyUnforgeable_iff_vcv
+
+/-! leanSPHINCS correctness: the public key verifies every signature signing returns, over any pure
+permutation and over Keccak-f[1600]. -/
+
+/-- info: 'Sphincs.Correctness.verify_keygen_signWithKey' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Sphincs.Correctness.verify_keygen_signWithKey
+
+/-- info: 'Sphincs.Correctness.verify_keygen_sign' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Sphincs.Correctness.verify_keygen_sign
+
+/-- info: 'Sphincs.Correctness.verifyWithKeccak_keygen_sign' depends on axioms:
+[propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms Sphincs.Correctness.verifyWithKeccak_keygen_sign
 
 /-! The statement's sizes, as its docstrings give them, and its bound below one for a nonzero
 budget. -/
