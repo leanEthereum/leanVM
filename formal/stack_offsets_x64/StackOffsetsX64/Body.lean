@@ -8,8 +8,9 @@ import StackOffsetsX64.TextLookup
 # The linked `stack_offsets` body as Kraken directive rows
 
 `bodyCode` lays out the linked body of `verifier::multilinear::stack_offsets` as 116 rows `(pc, Sized
-Directive)`: 114 instructions and two multi-byte NOPs that LLVM inserted to align loop heads. The linked
-body lies at address `0x400120` and file offset `0x120`, 452 bytes long. Each row's start and size come from
+Directive)`: 114 instructions and two multi-byte NOPs that LLVM inserted to align loop heads.
+`replay/strict.ld` places the function's input section in the `.fixture` output section, which GNU ld and LLD
+both put at address `0x400120` and file offset `0x120`, 452 bytes long. Each row's start and size come from
 the linked disassembly; the encoding replay (`replay/replay-body.sh`) checks each row's start and size against
 the reassembled rows.
 
@@ -56,8 +57,8 @@ does. The encoding replay renders these rows as GNU as `.nops n`.
 These rows and lemmas do not cover the six callees, the panic paths behind `panic_bounds_check` and
 `panic_nounwind_fmt`, the GOT slots or other data of the image. They do not prove the function's behavior or
 its stack use. No Lean theorem derives these rows from file bytes: the correspondence rests on the encoding
-replay (`replay/replay-body.sh`, which runs `cli/BodyEncodingReplay.lean`) and on the pinned digest of the
-linked slice.
+replay (`replay/replay-body.sh`, which runs `cli/BodyEncodingReplay.lean`) and on the digest of the linked
+slice (`replay/README.md`).
 -/
 
 @[expose] public section

@@ -17,6 +17,11 @@ name = "StackOffsetsX64"
 globs = ["StackOffsetsX64", "StackOffsetsX64.+"]
 
 [[lean_exe]]
+name = "stack-table"
+root = "StackTable"
+srcDir = "cli"
+
+[[lean_exe]]
 name = "body-encoding"
 root = "BodyEncodingReplay"
 srcDir = "cli"

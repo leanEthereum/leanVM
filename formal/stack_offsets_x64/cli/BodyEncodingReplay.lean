@@ -12,7 +12,8 @@ written relative to the label right after it (`call .Lafter_N+(d)`). GNU as asse
 0x120` with `--fatal-warnings`. The replay rejects any relocation, checks each row's start and size and each
 label's address, and checks that the bytes end at `0x2e4`. `objdump` must decode the reassembled body into one
 instruction per row that is not a label. The SHA-256 of the 452 reassembled bytes must be the pinned digest of
-the linked body slice at `[0x400120, 0x4002e4)`.
+the linked body slice at `[0x400120, 0x4002e4)`, which `replay/README.md` shows how to compute from both
+linked images.
 
 Three controls each change one row: the first call's displacement plus one, the BSR destination `%rbx`
 instead of `%rcx`, and the base-less LEA's scale 4 instead of 8. Each control must fail the digest and
