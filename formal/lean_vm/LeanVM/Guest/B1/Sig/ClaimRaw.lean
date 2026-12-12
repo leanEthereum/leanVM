@@ -49,14 +49,22 @@ private theorem cellByte_piece16 (w : UInt64) {r : ℕ} (hr : r < 16) :
 private theorem cellByte_piece16_x16 (w : UInt64) {r : ℕ} (hr : r < 16) :
     cellByte (Prover.piece16 w * x16W) r = if 2 ≤ r ∧ r < 4 then byteOf w (r - 2) else 0 := by
   have h := slotTail_piece16 w
-  rw [mul_x16W h.2 h.1, cellByte_eq _ hr]
+  rw [mul_x16W h.2 rfl h.1, cellByte_eq _ hr]
   interval_cases r <;> simp [Prover.piece16, ofK, byteOf_shl16]
 
 /-- A `piece32` times `y⁻¹`: the word's first four bytes at bytes `4` to `8`. -/
 private theorem cellByte_piece32_yInv (w : UInt64) {r : ℕ} (hr : r < 16) :
     cellByte (Prover.piece32 w * yInvW) r = if 4 ≤ r ∧ r < 8 then byteOf w (r - 4) else 0 := by
-  rw [mul_yInvW rfl, cellByte_eq _ hr]
+  rw [mul_yInvW rfl rfl, cellByte_eq _ hr]
   interval_cases r <;> simp [Prover.piece32, byteOf_shl32]
+
+private theorem claimOfBytes_limb2 (bytes : List UInt8) {i : ℕ} (hi : i < 5) :
+    (Node.claimOfBytes bytes)[i].limb 2 = 0 := by
+  rw [Node.claimOfBytes, Vector.getElem_ofFn]
+  rfl
+
+private theorem lxM0Frame_limb2 : lxM0Frame.limb 2 = 0 := rfl
+private theorem spPad7_limb2 : spPad7.limb 2 = 0 := rfl
 
 /-! ## leanXMSS -/
 
@@ -76,13 +84,28 @@ private theorem lx_toClaim_byte (cl : Node.LeanXmssClaim) {i b : ℕ} (hi : i < 
   rw [Node.LeanXmssClaim.toClaim, claimOfBytes_byte _ hi hb, Node.LeanXmssClaim.bytes,
     Node.getD_claimBytes (by simp) (by simp) (by omega), lx_param, lx_root]
 
+private theorem lxRaw_limb2 (cl : Node.LeanXmssClaim) {i : ℕ} (hi : i < 5) : (lxRaw cl.cells)[i].limb 2 = 0 := by
+  have hz : ∀ a, (cl.cells.getD a 0).limb 2 = 0 := limb2_getD (packedClaimCells_limb2 _ _ _)
+  interval_cases i
+  · show (cl.cells.getD 2 0 + Prover.piece16 (cl.cells.getD 4 0).c0.lane).limb 2 = 0
+    simp [-List.getD_eq_getElem?_getD, limb_add, hz, Prover.piece16]
+  · exact hz 3
+  · show (cl.cells.getD 5 0 + lxM0Frame + Prover.piece16 (cl.cells.getD 7 0).c0.lane).limb 2 = 0
+    simp [-List.getD_eq_getElem?_getD, limb_add, hz, Prover.piece16, lxM0Frame_limb2]
+  · exact hz 6
+  · show (Prover.piece16 ((cl.cells.getD 7 0).c0.lane >>> 16) +
+        Prover.piece16 ((cl.cells.getD 7 0).c0.lane >>> 32) * x16W +
+        Prover.piece32 ((cl.cells.getD 4 0).c0.lane >>> 16) * yInvW).limb 2 = 0
+    rw [mul_x16W (slotTail_piece16 _).2 rfl (slotTail_piece16 _).1, mul_yInvW rfl rfl]
+    simp [limb_add, Prover.piece16]
+
 theorem lxRaw_cells (cl : Node.LeanXmssClaim) : lxRaw cl.cells = cl.toClaim := by
   have hb : ∀ a k : ℕ, a < 8 → k < 8 → byteOf (cl.cells[a]?.getD 0).c0.lane k =
       lxTpl (fun k ↦ (HashSig.littleEndianBytes 18 cl.1.fields.parameter).getD k 0)
         (fun k ↦ (HashSig.littleEndianBytes 18 cl.1.fields.root).getD k 0)
         (fun k ↦ cl.2.bytes.toList.getD k 0) (16 * a + k) := fun a k ha hk ↦ by
     rw [← List.getD_eq_getElem?_getD, ← cellByte_lo _ hk, lx_cellByte cl ha (by omega)]
-  refine Vector.ext fun i hi ↦ eq_of_cellByte fun r hr ↦ ?_
+  refine Vector.ext fun i hi ↦ eq_of_cellByte (lxRaw_limb2 cl hi) (claimOfBytes_limb2 _ hi) fun r hr ↦ ?_
   rw [lx_toClaim_byte cl hi hr]
   interval_cases i
   · show cellByte (cl.cells.getD 2 0 + Prover.piece16 (cl.cells.getD 4 0).c0.lane) r = _
@@ -113,12 +136,24 @@ private theorem sp_toClaim_byte (cl : Node.LeanSphincsClaim) {i b : ℕ} (hi : i
   rw [Node.LeanSphincsClaim.toClaim, claimOfBytes_byte _ hi hb, Node.LeanSphincsClaim.bytes,
     Node.getD_claimBytes (by simp) (by simp) (by omega)]
 
+private theorem spRaw_limb2 (cl : Node.LeanSphincsClaim) {i : ℕ} (hi : i < 5) : (spRaw cl.cells)[i].limb 2 = 0 := by
+  have hz : ∀ a, (cl.cells.getD a 0).limb 2 = 0 := limb2_getD (packedClaimCells_limb2 _ _ _)
+  interval_cases i
+  · show (cl.cells.getD 2 0 + Prover.piece16 (cl.cells.getD 4 0).c0.lane).limb 2 = 0
+    simp [-List.getD_eq_getElem?_getD, limb_add, hz, Prover.piece16]
+  · exact hz 3
+  · exact hz 5
+  · exact hz 6
+  · show (cl.cells.getD 7 0 + spPad7 + Prover.piece32 ((cl.cells.getD 4 0).c0.lane >>> 16) * yInvW).limb 2 = 0
+    rw [mul_yInvW rfl rfl]
+    simp [-List.getD_eq_getElem?_getD, limb_add, hz, spPad7_limb2]
+
 theorem spRaw_cells (cl : Node.LeanSphincsClaim) : spRaw cl.cells = cl.toClaim := by
   have hb : ∀ a k : ℕ, a < 8 → k < 8 → byteOf (cl.cells[a]?.getD 0).c0.lane k =
       spTpl (fun k ↦ (cl.1.bytes.toList.take 18).getD k 0) (fun k ↦ (cl.1.bytes.toList.drop 18).getD k 0)
         (fun k ↦ cl.2.bytes.toList.getD k 0) (16 * a + k) := fun a k ha hk ↦ by
     rw [← List.getD_eq_getElem?_getD, ← cellByte_lo _ hk, sp_cellByte cl ha (by omega)]
-  refine Vector.ext fun i hi ↦ eq_of_cellByte fun r hr ↦ ?_
+  refine Vector.ext fun i hi ↦ eq_of_cellByte (spRaw_limb2 cl hi) (claimOfBytes_limb2 _ hi) fun r hr ↦ ?_
   rw [sp_toClaim_byte cl hi hr]
   interval_cases i
   · show cellByte (cl.cells.getD 2 0 + Prover.piece16 (cl.cells.getD 4 0).c0.lane) r = _

@@ -50,7 +50,7 @@ theorem vk_valOk {q : SQ} {u : V} {c : ℕ} (hb : q.bad = Nat.lor q.F.fpg q.F.tc
 /-- An entry of `statCst`: a fixed cell with that constant. -/
 theorem statCst_mem {P : B2C.Plumb} {c a b d : ℕ} (h : getF (statCst P) c = some (a, b, d)) :
     (c, PC.k a b d) ∈ P.stat := by
-  have key : ∀ (l : List (ℕ × PC)) (t : Trie (ℕ × ℕ)), getF (l.foldl (fun t q ↦ match q.2 with
+  have key : ∀ (l : List (ℕ × PC)) (t : Trie (ℕ × ℕ × ℕ)), getF (l.foldl (fun t q ↦ match q.2 with
       | .k a b d => setF (a, b, d) envDepth t q.1
       | .fpg _ => t) t) c = some (a, b, d) → (c, PC.k a b d) ∈ l ∨ getF t c = some (a, b, d) := fun l ↦ by
     induction l with
@@ -61,7 +61,7 @@ theorem statCst_mem {P : B2C.Plumb} {c a b d : ℕ} (h : getF (statCst P) c = so
       · exact Or.inl (List.mem_cons_of_mem _ h)
       · obtain ⟨o, pc⟩ := p
         cases pc with
-        | k a' b' =>
+        | k a' b' d' =>
           rcases Check.getF_setF h with ⟨rfl, e⟩ | h
           · cases e; exact Or.inl List.mem_cons_self
           · exact Or.inr h
@@ -84,7 +84,7 @@ theorem inv_base {cf : Core.Fn} {A : Choices} {P : B2C.Plumb} {cl' : ℕ → ℕ
       (fun c ↦ ∃ a b d, (c, PC.k a b d) ∈ P.stat) where
   vn i hi := by
     rw [show (base (sqOf cf A P cl' lkc)).vn = 0 from rfl, ShareW.bitT_zero] at hi; cases hi
-  pend c := fun ⟨a, b, hm⟩ ↦ by
+  pend c := fun ⟨a, b, d, hm⟩ ↦ by
     show bitN (Nat.shiftLeft (statKOf P) 64) (Nat.add c 64) = true
     rw [bitN_eq, show Nat.shiftLeft (statKOf P) 64 = statKOf P <<< 64 from rfl, Nat.testBit_shiftLeft]
     simp only [ge_iff_le, Nat.add_eq, Nat.le_add_left, decide_true, Nat.add_sub_cancel, Bool.true_and]
@@ -249,8 +249,8 @@ theorem shareOk_of_emitOkK2CLS {j : ℕ} {X : Ctx} {jt : Trie ℕ} {A : Choices}
   refine ⟨fun hw he ↦ ?_, fun v hv ↦ ?_, fun v hv ↦ ?_, ⟨htmp, htIn, htFun, fun p r rs ha k hk ↦ ?_,
     hrIn, hrFun, fun p hp q hq he ↦ ?_⟩, hap, hlists⟩
   · obtain ⟨Ψ, h1, h2⟩ := path_of_walkK X A.fs np hnf (inv_base rfl) hok hg hw he
-    refine ⟨Ψ, fun v hv h2' ↦ by rw [← hcl] at h2' ⊢; exact h1 v hv h2', fun o a b hm' ↦ ?_⟩
-    rw [h2 o ⟨a, b, hm'⟩]
+    refine ⟨Ψ, fun v hv h2' ↦ by rw [← hcl] at h2' ⊢; exact h1 v hv h2', fun o a b d hm' ↦ ?_⟩
+    rw [h2 o ⟨a, b, d, hm'⟩]
     simp only [ShareW.psi0, ShareW.statCst_of hlists hm']
   · simp only [List.mem_append] at hv
     rcases hv with hv | hv
