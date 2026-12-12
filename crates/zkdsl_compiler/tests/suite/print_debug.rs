@@ -1,10 +1,8 @@
 //! `print(...)`: a prover-side debug print: must compile, execute during
 //! witness generation, and leave proving/verification untouched.
 
-use crate::common::compile;
-use lean_vm_core::cpu::{prove, verify};
+use crate::common::prove_and_verify;
 use primitives::field::{F64, F128};
-use zkdsl_compiler::parse;
 
 #[test]
 fn print_is_constraint_free() {
@@ -22,8 +20,6 @@ def main():
     p[GEN] = b[1]
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     let want = [F128::from(F64(5) * primitives::field::g_pow(1)), F128::from(F64(3))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("prints must not disturb proving");
+    prove_and_verify(src, &[], want);
 }

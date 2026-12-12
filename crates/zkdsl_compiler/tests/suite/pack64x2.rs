@@ -1,5 +1,5 @@
-use crate::common::compile;
-use lean_vm_core::cpu::{execute, prove, verify};
+use crate::common::{compile, prove_and_verify};
+use lean_vm_core::cpu::execute;
 use primitives::field::{F64, F128};
 use zkdsl_compiler::parse;
 
@@ -23,12 +23,11 @@ def main():
     let program = compile(&parse(src).expect("parse"));
     let witness = [("ab".to_string(), vec![vec![F128::from(F64(5)), F128::from(F64(7))]])];
     let want = [F128::new(5, 7), F128::new(5, 7)];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
+    prove_and_verify(src, &witness, want);
     let counts = execute(&program, &witness, want).unwrap().rows();
     assert_eq!(
         (counts[0], counts[1], counts[4]),
         (1, 1, 2),
         "XOR, MUL and JUMP lowering"
     );
-    verify(&program, &want, &proof).expect("pack64x2 program verifies");
 }

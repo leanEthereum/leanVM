@@ -8,9 +8,8 @@
 //! Since these DSL scalars are K-embedded F128 cells, a `StackBuf(2)` written
 //! cell-by-cell holds the lanes `[v0, 0, v1, 0]`.
 
-use crate::common::compile;
-use crate::common::f128_literal;
-use lean_vm_core::cpu::{execute, prove, verify};
+use crate::common::{compile, compile_error, f128_literal, prove_and_verify};
+use lean_vm_core::cpu::execute;
 use primitives::field::{F64, F128, g_pow};
 use zkdsl_compiler::parse;
 
@@ -32,17 +31,10 @@ fn scalar_cells(values: impl IntoIterator<Item = u64>) -> Vec<u8> {
         .collect()
 }
 
-/// Prove and verify `src` against the public input `want`.
-fn proves(src: &str, want: [F128; 2]) {
-    let program = compile(&parse(src).expect("parse"));
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("verifies");
-}
-
 /// A size-2 `StackBuf` fed to `keccak` as a self-hash `keccak(h, h)`, then the
-/// digest's two 128-bit cells published to `m[0], m[1]`. Proves and verifies, and
-/// a wrong published digest is rejected: so the whole path (StackBuf load →
-/// aliased keccak → stack read → publish) is exercised end-to-end.
+/// digest's two 128-bit cells published to `m[0], m[1]`. Proves and verifies, so the
+/// whole path (StackBuf load → aliased keccak → stack read → publish) is exercised
+/// end-to-end.
 #[test]
 fn stack_buf_keccak_self_hash() {
     let src = "\
@@ -57,14 +49,12 @@ def main():
     p[GEN] = c[1]
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
 
     // Each cell holds one scalar in its low lane.
     let want = hash_cells(&scalar_cells([5, 7, 5, 7]));
 
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
+    prove_and_verify(src, &[], want);
     assert_eq!(mix(src, want)[5], 1, "one KECCAK instruction");
-    verify(&program, &want, &proof).expect("StackBuf self-hash verifies");
 }
 
 /// A 304-byte message is three blocks: a block pair of seventeen cells absorbed with no
@@ -88,7 +78,7 @@ def main():
 ";
     let want = hash_cells(&scalar_cells(1..=19));
     assert_eq!(mix(src, want)[5], 3);
-    proves(src, want);
+    prove_and_verify(src, &[], want);
 }
 
 /// A message on either side of a block's end, 135 and 136 bytes: the padding's last
@@ -118,7 +108,7 @@ def main():
     let src = src
         .replace("TWO_0", &f128_literal(two[0]))
         .replace("TWO_1", &f128_literal(two[1]));
-    proves(&src, hash_cells(&bytes));
+    prove_and_verify(&src, &[], hash_cells(&bytes));
 }
 
 /// A message ending inside a cell: 52 bytes, the padding's first byte at byte 4
@@ -137,7 +127,7 @@ def main():
 ";
     let mut bytes = scalar_cells(1..=3);
     bytes.extend_from_slice(&305419896u32.to_le_bytes());
-    proves(src, hash_cells(&bytes));
+    prove_and_verify(src, &[], hash_cells(&bytes));
 }
 
 /// `keccak_cells` hashes a whole run: 20 cells, 320 bytes, are three blocks, the last
@@ -167,7 +157,7 @@ def main():
     let src = src
         .replace("HEAP_0", &f128_literal(heap[0]))
         .replace("HEAP_1", &f128_literal(heap[1]));
-    proves(&src, hash_cells(&scalar_cells(1..=20)));
+    prove_and_verify(&src, &[], hash_cells(&scalar_cells(1..=20)));
 }
 
 /// A list comprehension names scattered cells as a message, here every second cell of a
@@ -186,7 +176,7 @@ def main():
     p[GEN] = out[1]
     return
 ";
-    proves(src, hash_cells(&scalar_cells((0..20).map(|k| 2 * k + 1))));
+    prove_and_verify(src, &[], hash_cells(&scalar_cells((0..20).map(|k| 2 * k + 1))));
 }
 
 /// A state carried through the heap, the shape a hash in a runtime loop has: the
@@ -211,7 +201,7 @@ def main():
     return
 "
         );
-        proves(&src, hash_cells(&scalar_cells(1..=19)));
+        prove_and_verify(&src, &[], hash_cells(&scalar_cells(1..=19)));
     }
 }
 
@@ -246,7 +236,7 @@ def main():
     primitives::hash::keccak_f(&mut h);
     let want = [F128::new(h[0], h[1]), F128::new(h[2], h[3])];
     assert_eq!(mix(src, want)[5], 2);
-    proves(src, want);
+    prove_and_verify(src, &[], want);
 }
 
 /// Two `val` rows: a chain step reading its value from a slot and the padding run `[1, 0]`, its digest's 18 bytes
@@ -339,7 +329,7 @@ def main():
         list(&node),
     );
     assert_eq!(mix(&src, want)[5], 2);
-    proves(&src, want);
+    prove_and_verify(&src, &[], want);
 }
 
 /// A padding run first materialized in an untaken runtime branch must not leak
@@ -364,10 +354,8 @@ def main():
 ";
     let want = hash_cells(&scalar_cells(1..=4));
     for flag in [0, 1] {
-        let program = compile(&parse(src).expect("parse"));
         let witness = [("flag".to_string(), vec![vec![F128::new(flag, 0)]])];
-        let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &want, &proof).expect("post-join padding run is initialized on both paths");
+        prove_and_verify(src, &witness, want);
     }
 }
 
@@ -392,10 +380,8 @@ def main():
 ";
     let want = hash_cells(&scalar_cells(1..=4));
     for flag in [0, 1] {
-        let program = compile(&parse(src).expect("parse"));
         let witness = [("flag".to_string(), vec![vec![F128::new(flag, 0)]])];
-        let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &want, &proof).expect("each branch initializes its padding run");
+        prove_and_verify(src, &witness, want);
     }
 }
 
@@ -443,9 +429,7 @@ fn keccak_row_invalid_flags_are_rejected() {
         let source = format!(
             "def main():\n    out = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], out, {flags})\n    return\n"
         );
-        let ast = parse(&source).unwrap();
-        let error = std::panic::catch_unwind(|| zkdsl_compiler::compile(&ast)).unwrap_err();
-        let error = error.downcast_ref::<String>().unwrap();
+        let error = compile_error(&source);
         assert!(error.contains("line 3: keccak_row's flags"), "{flags}: {error}");
     }
 }
@@ -467,9 +451,7 @@ fn keccak_out_over_its_reads_is_rejected() {
         "def main():\n    t = StackBuf(13)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t, cap=t[9:13], out_all=1)\n    return\n",
         "def main():\n    t = StackBuf(3)\n    keccak_row([0, 0, 0, 0, 0, 0, 0, 0, 0], t[0:2], x1=t[1:3], val=1, out_two=1)\n    return\n",
     ] {
-        let ast = parse(source).unwrap();
-        let error = std::panic::catch_unwind(|| zkdsl_compiler::compile(&ast)).unwrap_err();
-        let error = error.downcast_ref::<String>().unwrap();
+        let error = compile_error(source);
         assert!(error.contains("a keccak writes a cell it reads"), "{error}");
     }
 }
@@ -490,12 +472,10 @@ def main():
     p[GEN] = sa[1]
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     // `+` is XOR: 3 ^ 4 = 7. Published: (sa[2], sa[1]) = (7, 4).
     let want = [F128::from(F64(7)), F128::from(F64(4))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
+    prove_and_verify(src, &[], want);
     assert_eq!(mix(src, want)[5], 0, "no KECCAK here");
-    verify(&program, &want, &proof).expect("StackBuf indexing verifies");
 }
 
 /// A normal (non-`@inline`) function may return a StackBuf. Its cells cross the
@@ -585,10 +565,8 @@ fn stack_buf_index_overflow_rejected() {
 #[test]
 fn stack_buf_rebind_to_scalar() {
     let src = "def main():\n    x = StackBuf(2)\n    x = 5\n    p = 1\n    p[1] = x\n    p[GEN] = x\n    return\n";
-    let program = compile(&parse(src).expect("parse"));
     let want = [F128::from(F64(5)), F128::from(F64(5))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("rebound-scalar program verifies");
+    prove_and_verify(src, &[], want);
 }
 
 /// A StackBuf from the enclosing scope referenced inside a `for` loop is captured
@@ -629,7 +607,6 @@ def step(state, v):
     keccak(state, tg, nb)
     return nb, v
 ";
-    let program = compile(&parse(src).expect("parse"));
 
     // x == v == 9 (the scalar return), so both steps use tag 9; the second hashes the
     // returned StackBuf, holding the first digest.
@@ -637,9 +614,8 @@ def step(state, v):
     second.extend(scalar_cells([9, 3]));
     let want = hash_cells(&second);
 
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
+    prove_and_verify(src, &[], want);
     assert_eq!(mix(src, want)[5], 2, "two KECCAK instructions (one per inlined step)");
-    verify(&program, &want, &proof).expect("inline StackBuf+scalar tuple return verifies");
 }
 
 /// Deferred stores made by a runtime branch must initialize buffers allocated
@@ -716,12 +692,10 @@ def step(state, cursor):
     keccak(state, tg, nb)
     return nb, x, cursor * GEN
 ";
-    let program = compile(&parse(src).expect("parse"));
     // a = hb[0] = 10, b = hb[1] = 20, v = hb[2] = 30 read through the cursor
     // returned twice-advanced. a + b is XOR: 10 ^ 20 = 30.
     let want = [F128::from(F64(30)), F128::from(F64(30))];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("inline advanced-cursor return verifies");
+    prove_and_verify(src, &[], want);
 }
 
 /// `x = [a, b, c, d]`: the list-literal StackBuf initializer: allocates the run
@@ -743,12 +717,10 @@ def main():
     p[GEN] = out[1]
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     // s = [7, 5] after the swap → words [7,0,5,0]; t = [7 ^ 5, 3] = [2, 3] → [2,0,3,0].
     let want = hash_cells(&scalar_cells([7, 5, 2, 3]));
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
+    prove_and_verify(src, &[], want);
     assert_eq!(mix(src, want)[5], 1, "one KECCAK instruction");
-    verify(&program, &want, &proof).expect("list-literal StackBuf verifies");
 }
 
 /// A list literal anywhere but the RHS of an assignment is rejected with a
@@ -850,10 +822,8 @@ def main():
 #[test]
 fn heap_index_boundary_ok() {
     let src = "def main():\n    hb = HeapBuf(8)\n    hb[GEN ** 7] = 5\n    row = hb * GEN ** 4\n    y = row[GEN ** 3]\n    assert y == 5\n    return\n";
-    let program = compile(&parse(src).expect("parse"));
     let pi = [F128::from(F64(3)), F128::from(F64(4))];
-    let (proof, _) = prove(&program, &[], pi, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &pi, &proof).expect("boundary access verifies");
+    prove_and_verify(src, &[], pi);
 }
 
 /// A store into a run PARAMETER is the write-once assertion, not a fresh store.
@@ -880,13 +850,9 @@ def main():
     p[GEN] = b[1]
     return
 ";
-    let ast = parse(pin).expect("parse");
     // The honest prover hints what the callee asserts, and it verifies.
-    let program = compile(&ast);
     let witness = [("adv".to_string(), vec![vec![g_pow(5).into(), g_pow(6).into()]])];
-    let want = [g_pow(5).into(), g_pow(6).into()];
-    let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the honest hint matches the pin");
+    prove_and_verify(pin, &witness, [g_pow(5).into(), g_pow(6).into()]);
 }
 
 /// A multi-cell value can cross a call in BOTH directions.
@@ -915,10 +881,8 @@ def main():
     p[GEN] = r[1]
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     let want = [g_pow(2).into(), g_pow(1).into()];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("the run went in and the swapped run came back");
+    prove_and_verify(src, &[], want);
 
     // The shape is checked at the call, in both directions of mismatch.
     for (arg, want) in [
@@ -931,11 +895,7 @@ def main():
         let src = format!(
             "def f(s: StackBuf(2)):\n    return s[0]\n\ndef main():\n    {arg}\n    p = GEN ** 0\n    p[1] = r\n    p[GEN] = GEN ** 0\n    return\n"
         );
-        let ast = parse(&src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted: {arg}");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&src);
         assert!(msg.contains(want), "got `{msg}`");
     }
 }
@@ -956,10 +916,8 @@ def main():
     p[GEN] = hb[GEN ** 2]
     return
 ";
-    let program = compile(&parse(src).expect("parse"));
     let want = [F128::from(g_pow(5)); 2];
-    let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-    verify(&program, &want, &proof).expect("three spellings of cell 2 agree");
+    prove_and_verify(src, &[], want);
 }
 
 /// An integer index is rejected however it is spelled. `hb[4]` was, while `hb[2 * 2]`, `hb[2 ** 2]`,
@@ -970,11 +928,7 @@ def main():
 fn an_integer_heap_index_is_rejected_however_it_is_spelled() {
     for idx in ["4", "2 * 2", "2 ** 2", "const(4)", "len(A)", "2 * A[1]"] {
         let src = format!("A = [1, 2, 3, 5]\n\ndef main():\n    hb = HeapBuf(8)\n    hb[{idx}] = 7\n    return\n");
-        let ast = parse(&src).expect("parses");
-        let Err(err) = std::panic::catch_unwind(|| compile(&ast)) else {
-            panic!("accepted: hb[{idx}]");
-        };
-        let msg = err.downcast_ref::<String>().map(String::as_str).unwrap_or("");
+        let msg = compile_error(&src);
         assert!(msg.contains("is a plain integer naming cell 2"), "got `{msg}`");
     }
 
