@@ -12,6 +12,7 @@ public import LeanVM.Guest.Fast.SphincsTables
 public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Opening.Level0T
 public import LeanVM.Guest.B1.Whir.Calls
+public import LeanVM.Guest.B1.Whir.Witness
 import Clean.Circuit.Explicit
 import Mathlib.Data.List.GetD
 
@@ -92,10 +93,10 @@ def aggWords : Site := line 2 (fn_idx% aggregate_claims)
 arguments and returns (`vsOsArgs`, `vsOsRets`). -/
 def vsWords : List ℕ :=
   [val% «verify_sub» "size_sel", val% «verify_sub» "rate_sel", val% «verify_sub» "stream",
-    val% «verify_sub» "sumcheck_target~3",
-    val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "target@141",
+    val% «verify_sub» "cursor@3",
+    val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "target@149",
     val% «verify_sub» "x@9", val% «verify_sub» "x@10", val% «verify_sub» "g_total",
-    val% «verify_sub» "sumcheck_target~3", val% «verify_sub» "sumcheck_target~5",
+    val% «verify_sub» "cursor@3", val% «verify_sub» "sumcheck_target~3",
     val% «verify_sub» "g_squares",
     val% «verify_sub» "sumcheck_target", val% «verify_sub» "point", val% «verify_sub» "point1",
     val% «verify_sub» "inner_total", val% «verify_sub» "yr_at_tail"]
@@ -139,16 +140,18 @@ def osCallWords : Site :=
       appN (osCallAt (q / osMaxCalls) (q % osMaxCalls)).args
         (osCallAt (q / osMaxCalls) (q % osMaxCalls)).rets⟩
 
-/-- The `level_queries` words a dispatch of base `base` reads (`levelOsN`): the cap's leaves and
-their flags, the hinted `g^iters` and `odd_g`, `g^(n - 1)`, the cap. -/
-def lqVals (base : ℕ) : List ℕ :=
-  [lqCapL base, lqFlagsL base, lqItersG, lqOddG base, lqLast base, lqCap]
+/-- The `level_queries` words a dispatch `c` reads (`levelOsN`): its `opening_queries` call's
+arguments (`lqOqArgsV`: the cap's leaves and their flags, the eq table's last row, the caller's
+queries and tables, the hinted `g^iters` and `odd_g`, `g^(n - 1)`, the zeros), then the cap. -/
+def lqVals (c : OsCall) : List ℕ :=
+  (lqOqArgsV c.queries c.base (oqShapeAt c.sh).folds c.cd).map (·.idx) ++
+    [lqCap (eqEnd (oqShapeAt c.sh).folds)]
 
-/-- Row `j · osMaxCalls + ci`, read `t < 6`: the dispatch's `level_queries` word `t` (`lqVals`). -/
+/-- Row `j · osMaxCalls + ci`, read `t < 10`: the dispatch's `level_queries` word `t` (`lqVals`). -/
 def lqWords : Site :=
-  .rows (osCallsTab.length * osMaxCalls) 6 fun q ↦ natSeq q fun q ↦
+  .rows (osCallsTab.length * osMaxCalls) 10 fun q ↦ natSeq q fun q ↦
     ⟨(osCallAt (q / osMaxCalls) (q % osMaxCalls)).lq, 0,
-      lqVals (osCallAt (q / osMaxCalls) (q % osMaxCalls)).base⟩
+      lqVals (osCallAt (q / osMaxCalls) (q % osMaxCalls))⟩
 
 /-- The number of `opening_queries` shapes. -/
 def nShapes : ℕ := openingQueriesLoops.length

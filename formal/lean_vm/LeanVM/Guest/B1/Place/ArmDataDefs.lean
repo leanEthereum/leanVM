@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.ArmCalls
 public import LeanVM.Guest.B1.Place.OsPlace
+public import LeanVM.Guest.B1.Place.OsMean
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.OqKey
 import LeanVM.Guest.B1.Whir.TableKeys

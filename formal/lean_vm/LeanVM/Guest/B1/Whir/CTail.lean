@@ -201,12 +201,14 @@ theorem osTailRounds_completeA {tch : ℕ} : ∀ (pairs : List (E × E)) (j : �
         σ' (.n (osTailRounds tch j pairs.length st).2.claim) = (tailRun pairs S (σ (.n st.claim))).2.1 ∧
         (osTailRounds tch j pairs.length st).2.cur σ' = st.cur σ * gen ^ (2 * pairs.length) ∧
         cvOf (osTailRounds tch j pairs.length st).1 σ' =
-          tailCV pairs S a0 (σ (.n st.claim)) (st.cur σ) ts)
+          tailCV pairs S a0 (σ (.n st.claim)) (st.cur σ) ts ∧
+        (pairs ≠ [] → σ' (.n (osTailRounds tch j pairs.length st).2.sp) = ts.getD (pairs.length - 1) 0 ∧
+          (osTailRounds tch j pairs.length st).2.run = false))
   | [], j, st, σ, S, a0, ts, hsf, hok, _, _, _, _ => by
     refine BlkA.ofHM (fun _ ↦ 0) fun C rd hH ↦ BlkF.nil fun σ' ha ↦ ?_
     obtain ⟨-, ecl, ec⟩ := OsSt.agree hsf.below ha
     exact ⟨⟨(hok C rd hH).agree ha, le_rfl, ha⟩, ecl,
-      show st.cur σ' = st.cur σ * gen ^ (2 * 0) by rw [ec]; simp, rfl⟩
+      show st.cur σ' = st.cur σ * gen ^ (2 * 0) by rw [ec]; simp, rfl, fun h ↦ absurd rfl h⟩
   | p :: rest, j, st, σ, S, a0, ts, hsf, hok, htch, hS, ha0, hT => by
     set st1 := (osTailRound tch j st).2 with hst1
     set rets := tailRets S (st.cur σ) (σ (.n st.claim)) p (ts.getD 0 0) with hrets
@@ -227,7 +229,9 @@ theorem osTailRounds_completeA {tch : ℕ} : ∀ (pairs : List (E × E)) (j : �
       (osTailRounds tch (j + 1) rest.length st1).2.cur σ' = st.cur σ * gen ^ (2 * (p :: rest).length) ∧
       cvOf (osTailRounds tch (j + 1) rest.length st1).1 σ' =
         tailCV rest (tailState S p) (ts.getD 0 0) (rets.getD 2 0) (st.cur σ * gen ^ 2)
-          ts.tail)
+          ts.tail ∧
+      (rest ≠ [] → σ' (.n (osTailRounds tch (j + 1) rest.length st1).2.sp) = ts.tail.getD (rest.length - 1) 0 ∧
+        (osTailRounds tch (j + 1) rest.length st1).2.run = false))
       fun σ1 ha1 ho1 ↦ ?_) fun σ' hh ↦ ?_
     · obtain ⟨hsf1, hrun1⟩ := osTailRound_sf tch j st hsf
       have hih := osTailRounds_completeA rest (j + 1) st1 σ1 (tailState S p) (ts.getD 0 0) ts.tail hsf1
@@ -243,22 +247,28 @@ theorem osTailRounds_completeA {tch : ℕ} : ∀ (pairs : List (E × E)) (j : �
           obtain ⟨_, _, ecl, ecur, _⟩ := ho1 C rd hH
           rw [ecl, ecur, ha1 _ htch]
           exact (hT C rd hH).2.2
-      refine BlkA.monoH hih fun C rd hH σ' ha ⟨ho, ecl, ecur, ecv⟩ ↦ ?_
+      refine BlkA.monoH hih fun C rd hH σ' ha ⟨ho, ecl, ecur, ecv, esp⟩ ↦ ?_
       obtain ⟨st1o, _, ecl1, ecur1, -⟩ := ho1 C rd hH
       rw [ecl1, tailRets_claim] at ecl
       rw [ecl1, ecur1] at ecv
       refine ⟨⟨ho.ok, le_trans hk1 ho.le, fun i hi ↦ (ho.agree i (by omega)).trans
-        (st1o.agree i hi)⟩, ?_, ?_, ecv⟩
+        (st1o.agree i hi)⟩, ?_, ?_, ecv, esp⟩
       · rw [ecl]; rfl
       · rw [ecur, ecur1, mul_assoc, ← pow_add]
         congr 2
         simp only [List.length_cons]
         ring
-    · obtain ⟨⟨-, -, -, -, cv1⟩, ho, ecl, ecur, ecv⟩ := hh
-      refine ⟨ho, ecl, ecur, ?_⟩
-      show cvOf ((osTailRound tch j st).1 ++ _) σ' = _
-      rw [cvOf_append, cv1, ecv]
-      rfl
+    · obtain ⟨⟨-, sp1, -, -, cv1⟩, ho, ecl, ecur, ecv, esp⟩ := hh
+      refine ⟨ho, ecl, ecur, ?_, fun _ ↦ ?_⟩
+      · show cvOf ((osTailRound tch j st).1 ++ _) σ' = _
+        rw [cvOf_append, cv1, ecv]
+        rfl
+      · rcases rest with _ | ⟨q, rest⟩
+        · exact ⟨sp1, (osTailRound_sf tch j st hsf).2⟩
+        · obtain ⟨e1, e2⟩ := esp (List.cons_ne_nil _ _)
+          refine ⟨?_, e2⟩
+          rw [e1]
+          cases ts <;> simp
 
 theorem osTailRounds_sf (tch : ℕ) : ∀ (n j : ℕ) (st : OsSt), st.Sf c → (osTailRounds tch j n st).2.Sf c
   | 0, _, _, h => h
@@ -332,7 +342,7 @@ theorem osTail_complete {c : OsCfg} {st : OsSt} (σ : Val) (hsf : st.Sf c)
     have h := osTailRounds_completeA (M := M) (H := H) (tch := k + 1) pairs 0 s0 σ1 S a0 ts hsf0 hok0
       (show k + 1 < k + 2 by omega) hS0 ha00 hT0
     rw [hlen] at h
-    refine h.monoH fun C rd hH σ' _ ⟨ho, ecl', ecur', ecv'⟩ ↦ ?_
+    refine h.monoH fun C rd hH σ' _ ⟨ho, ecl', ecur', ecv', _⟩ ↦ ?_
     rw [show σ1 (.n s0.claim) = σ (.n st.claim) from ecl] at ecl'
     rw [show σ1 (.n s0.claim) = σ (.n st.claim) from ecl,
       show s0.cur σ1 = st.cur σ from ec] at ecv'
