@@ -17,6 +17,7 @@ public import LeanVM.Guest.StmtsAppend
 import LeanVM.Guest.B1.Common.Run
 public import LeanVM.Guest.B1.Sumcheck.MeaningP
 public import LeanVM.Guest.B1.Fs.Templates
+import LeanVM.Guest.B1.Tables.Perms
 public import LeanVM.Guest.CoreData
 import LeanVM.Guest.Vc
 import Mathlib.Logic.Equiv.PartialEquiv
@@ -125,7 +126,7 @@ def L10B (rd : Reader) (rounds rkb cprod x : E) : Prop :=
     LoadHolds rd (rkb * x) 0 rk ∧
     ∃ cp, LoadHolds rd (cprod * x) 0 cp ∧ LoadHolds rd (cprod * x) 1 (cp * rk)
 
-/-- **An iteration of `verify_tables_loop0`.** -/
+/-- **An iteration of `verify_tables_loop0`**, from its body's templates. -/
 theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
     (h : coreProgram.relN rd (d + 1) fn_idx% «verify_tables_loop0» (x :: [N, rounds, rkb,
         cprod]) []) :
@@ -133,22 +134,93 @@ theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
       (x * gen + N ≠ 0 →
         coreProgram.relN rd d fn_idx% «verify_tables_loop0» (x * gen :: [N, rounds, rkb,
             cprod]) []) := by
-  revert h
-  rw [B1.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_tables_loop0») rfl)]
-  vc [B1.word_gen, word_zero, word_one, word_eight]
-  simp only [show x * x * x = x ^ 3 by ring]
-  rintro ⟨x9, l9, x10, l10, x11, l11, x12, l12, x15, l15, x18, l18, x21, l21, x22, l22, x23, l23,
-    x24, l24, x25, l25, x44, hK, hst, l44, lrk, lnc, lncl, x57, lcp, lcp1, -, hn, -⟩
-  rw [round4_eval] at lncl
-  refine ⟨⟨x9, x10, _, _, _, l9, l10, ?_, lnc, lncl, lrk, x57, lcp, lcp1⟩, hn⟩
-  simp (disch := simp) only [MeaningSumcheckRound4, ofWords_absorbAll_squeeze]
-  refine ⟨x11, x12, x15, x18, l11, fun k hk ↦ ?_, [x21, x22, x23, x24, x25],
-    capAt_iff.mpr ⟨_, _, _, _, _, rfl, l21, l22, l23, l24, l25⟩, x44, stateAt_iff.mpr ⟨hK, hst⟩, l44, rfl⟩
-  simp only [List.length_cons, List.length_nil] at hk
-  interval_cases k
-  · exact l12
-  · exact l15
-  · exact l18
+  obtain ⟨fn, hf, hp, hb⟩ := l10Found
+  obtain ⟨σ, hpar, hbody⟩ := (B1.relN_succ_iff hf d _ _).mp h
+  rw [hp, show ((List.range 5).map V.n).map σ =
+    [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4)] from rfl] at hpar
+  simp only [List.cons.injEq, and_true] at hpar
+  obtain ⟨e0, e1, e2, e3, e4⟩ := hpar
+  rw [hb, l10Body, l10Atoms] at hbody
+  simp only [holdsList_append, holds_fsNextT, holds_stLoadT, holds_tail3T, holds_padRunT,
+    holds_challengeT, Stmt.HoldsList, Stmt.Holds, permA, addrT] at hbody
+  obtain ⟨m5, m6, m7, l8, l9, l10, ⟨f0, p0⟩, ⟨f1, p1⟩, ⟨f2, p2⟩, hst, ht3, hpad, hk, hc, ha, hrec,
+    c69, a70, m71, a72, m73, a74, m75, a76, m77, lrk, c78, m79, lnc, lncl, m80, lcp, m82, m83, lcp1,
+    c84, m85, a86, c87, m88, -, hcall, -⟩ := hbody
+  simp only [Atom.Holds] at m5 m6 m7 l8 l9 l10 hrec c69 a70 m71 a72 m73 a74 m75 a76 m77 lrk c78 m79
+  simp only [Atom.Holds] at lnc lncl m80 lcp m82 m83 lcp1 c84 m85 a86 c87 m88
+  -- the permutation: its words are `KECCAK` cells, its output the next state
+  have hz : σ (.n 48) = 0 ∧ σ (.n (48 + 1)) = 0 := ⟨hpad.2.1, hpad.2.2.1⟩
+  rw [holds_keccak_permA (by simp [rateIns]) (by simp) hz] at hk
+  obtain ⟨hlimb, hout⟩ := hk
+  have hl : ∀ i (hi : i < 13), (σ ((rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 43 ++
+      vRun 38 5)[i]'(by simp [rateIns]; omega))).limb 2 = 0 := fun i hi ↦ hlimb ⟨i, hi⟩
+  have z17 := hl 0 (by omega)
+  have z26 := hl 2 (by omega)
+  have z43 := hl 4 (by omega)
+  simp only [rateIns, List.cons_append, List.nil_append, List.take, vRun, List.getElem_cons_zero,
+    List.getElem_cons_succ] at z17 z26 z43
+  rw [ht3.1] at z43
+  have c0 := fsPackT_cells p0 z17
+  have c1 := fsPackT_cells p1 z26
+  have c2 := fsPackT_cells p2 z43
+  set ws : List E := [σ (.n 38), σ (.n 39), σ (.n 40), σ (.n 41), σ (.n 42)] with hws
+  have hrate : (rateIns 3 [.n 17, .n 19, .n 26, .n 28, .n 35, .n 37] 43 ++ vRun 38 5).map σ =
+      rateOf [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve), (σ (.n 29), dsObserve)] ++ ws := by
+    rw [List.map_append, rateIns_words_three (ps := [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
+      (σ (.n 29), dsObserve)]) rfl ht3 (by
+        simp only [pendCells, List.flatMap_cons, List.flatMap_nil, List.cons_append, List.nil_append,
+          ← c0, ← c1, ← c2]
+        rfl)]
+    rfl
+  have hrun := permA_loaded (by simp) hrate (fun c ↦ hout c)
+  have hcap : CapAt rd (σ (.n 10)) ws := by
+    have hw : ∀ j < 5, (σ (.n (38 + j))).limb 2 = 0 := fun j hj ↦ by
+      interval_cases j
+      · exact hl 8 (by omega)
+      · exact hl 9 (by omega)
+      · exact hl 10 (by omega)
+      · exact hl 11 (by omega)
+      · exact hl 12 (by omega)
+    refine capAt_iff.mpr ⟨_, _, _, _, _, rfl, hst 0 (by omega), hst 1 (by omega), hst 2 (by omega),
+      hst 3 (by omega), hst 4 (by omega), hw 0 (by omega), hw 1 (by omega), hw 2 (by omega),
+      hw 3 (by omega), hw 4 (by omega)⟩
+  have hsq : ((Fs.ofWords ws).absorbAll [σ (.n 11), σ (.n 20), σ (.n 29)] dsObserve).squeeze =
+      (challengeOf (⟨ofCap ws, [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
+        (σ (.n 29), dsObserve)]⟩ : Fs).perm, ⟨(⟨ofCap ws, [(σ (.n 11), dsObserve),
+        (σ (.n 20), dsObserve), (σ (.n 29), dsObserve)]⟩ : Fs).perm, []⟩) := by
+    rw [Fs.ofWords, absorbAll_short _ _ _ (by simp)]
+    rfl
+  have hch := runOf_challenge hrun hc
+  have hch67 : σ (.n 67) = challengeOf (⟨ofCap ws, [(σ (.n 11), dsObserve), (σ (.n 20), dsObserve),
+      (σ (.n 29), dsObserve)]⟩ : Fs).perm := hch
+  have hstate := addrT_stateAt (by simp) ha hrun
+  rw [e0] at m5 m6
+  rw [e2] at m7
+  rw [m6, m5, show x * x * x = x ^ 3 by ring] at m7
+  rw [m7] at l8 l9 l10 hrec lncl lnc
+  refine ⟨⟨σ (.n 8), σ (.n 9), σ (.n 79), σ (.n 76), σ (.n 67), l8, l9, ?_, ?_, lncl, ?_,
+    σ (.n 81), ?_, ?_⟩, fun hne ↦ ?_⟩
+  · simp only [MeaningSumcheckRound4]
+    refine ⟨σ (.n 10), σ (.n 11), σ (.n 20), σ (.n 29), l10, fun k hk ↦ ?_, ws, hcap, ?_⟩
+    · simp only [List.length_cons, List.length_nil] at hk
+      interval_cases k
+      · exact f0
+      · exact f1
+      · exact f2
+    · rw [hsq]
+      refine ⟨σ (.n 68), hstate, hrec, ?_⟩
+      have h76 : σ (.n 76) = σ (.n 11) + σ (.n 67) * (σ (.n 9) + (1 + σ (.n 67)) *
+          (σ (.n 20) + (1 + σ (.n 67)) * σ (.n 29))) := by
+        rw [a76, m75, a74, m73, a72, m71, a70, c69, word_one]
+      rw [m79, c78, word_eight, h76, round4_eval, hch67]
+  · exact lnc
+  · rw [m77, e3, e0] at lrk; exact lrk
+  · rw [m80, e4, e0] at lcp; exact lcp
+  · rw [m83, e4, e0, m82] at lcp1; exact lcp1
+  · have e86 : σ (.n 86) = x * gen + N := by rw [a86, m85, c84, e0, e1, B1.word_gen]
+    have e88 : σ (.n 88) = x * gen := by rw [m88, c87, e0, B1.word_gen]
+    have := hcall (by rw [e86]; exact hne)
+    simpa only [List.map_cons, List.map_nil, e88, e1, e2, e3, e4] using this
 
 end
 end LeanVM.Guest.B1.Tables
