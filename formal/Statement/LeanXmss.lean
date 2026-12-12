@@ -452,11 +452,11 @@ def sufCmaScheme :
       ¬SignerReturnedForgery SigningRequest.message log forgery.message forgery.signature)
 
 /-- The additive constant of leanXMSS's bound, in units of `2^-143`. -/
-def securitySlack : Nat := 2 ^ 32
+def securitySlack : Nat := 288
 
 /-- **leanXMSS in the random-permutation model**: an adversary that itself makes at most `q` calls
 of `π` and `π⁻¹` and at most `lifetime = 2^32` signing requests forges with probability at most
-`(q + 2^32) / 2^143` (`StronglyUnforgeable` at 143 bits). The signer's hashing, its randomizer
+`(q + 288) / 2^143` (`StronglyUnforgeable` at 143 bits). The signer's hashing, its randomizer
 grinding included, key generation and the forgery's verification are not charged to `q`. The
 adversary chooses each request's leaf index, and a run that requests one twice is a loss
 (`NoLeafIndexReused`), which makes the bound of `2^32` requests implied. Keys, messages and

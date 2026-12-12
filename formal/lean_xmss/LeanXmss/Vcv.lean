@@ -47,7 +47,7 @@ noncomputable def sufCmaSchemeVcv :
     decide (SigningTranscript.NoLeafIndexReusedVcv log ∧
       ¬SignerReturnedForgery SigningRequest.message log forgery.message forgery.signature)
 
-/-- `LeanXmssStronglyUnforgeable` in VCVio: its game and the bound `(q + 2^32) / 2^143` in
+/-- `LeanXmssStronglyUnforgeable` in VCVio: its game and the bound `(q + 288) / 2^143` in
 `ℝ≥0∞`. -/
 abbrev LeanXmssStronglyUnforgeableVcv : Prop :=
   StronglyUnforgeable sufCmaSchemeVcv lifetime securitySlack 143
