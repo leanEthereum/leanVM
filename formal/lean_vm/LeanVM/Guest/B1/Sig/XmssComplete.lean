@@ -200,23 +200,18 @@ theorem xmss_fallPops {σ σ'' : Val} (hag : AgreeBelow xHi (xPatch σ (xHonest 
     induction l <;> simp_all [shapeItems]
   have hpre := itemsOk_pops (rd := read) ρ hσ _ _ x_preOk
   have hpost := itemsOk_pops (rd := read) ρ hσ _ _ x_postOk
-  have hwins : (List.range 4).flatMap (fun w => shapeItems sel A (.inr (.n (xvWin + w)))) = [] := by
-    have hw := List.all_eq_true.mp x_winOk
-    refine List.flatMap_eq_nil_iff.mpr fun w hw' => ?_
-    have hwa := List.all_eq_true.mp (hw w hw')
+  -- a dispatch whose arms pop nothing pops nothing: the groups' and the windows'
+  have hnil : ∀ x, ((A x).all fun a => armItems a == some []) = true → shapeItems sel A (.inr x) = [] := by
+    intro x hx
     simp only [shapeItems]
     rw [List.getD_eq_getElem?_getD]
-    cases e : (A (.n (xvWin + w)))[sel (.n (xvWin + w))]? with
+    cases e : (A x)[sel x]? with
     | none => rfl
-    | some a => rw [Option.getD_some, beq_iff_eq.mp (hwa a (List.mem_of_getElem? e))]; rfl
-  have hgroups : (List.range 18).flatMap (fun g => shapeItems sel A (.inr (.n (xvGrp + g)))) = [] := by
-    refine List.flatMap_eq_nil_iff.mpr fun g hg => ?_
-    have hga := List.all_eq_true.mp (x_groupOk (List.mem_range.mp hg))
-    simp only [shapeItems]
-    rw [List.getD_eq_getElem?_getD]
-    cases e : (A (.n (xvGrp + g)))[sel (.n (xvGrp + g))]? with
-    | none => rfl
-    | some a => rw [Option.getD_some, beq_iff_eq.mp (hga a (List.mem_of_getElem? e))]; rfl
+    | some a => rw [Option.getD_some, beq_iff_eq.mp (List.all_eq_true.mp hx a (List.mem_of_getElem? e))]; rfl
+  have hwins : (List.range 4).flatMap (fun w => shapeItems sel A (.inr (.n (xvWin + w)))) = [] :=
+    List.flatMap_eq_nil_iff.mpr fun w hw => hnil _ (List.all_eq_true.mp x_winOk w hw)
+  have hgroups : (List.range 18).flatMap (fun g => shapeItems sel A (.inr (.n (xvGrp + g)))) = [] :=
+    List.flatMap_eq_nil_iff.mpr fun g hg => hnil _ (List.all_eq_true.mp x_groupOk g hg)
   rw [hwins, hgroups]
   simp only [List.map_nil, List.append_nil]
   rw [hid, hid, hpre, hpost]

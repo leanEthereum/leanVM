@@ -381,16 +381,5 @@ noncomputable def armOk (m : Map X) (lo hi : Nat) (arm : List Stmt) (es : List (
   | some is => itemsOk m lo hi is es
   | none => false
 
-theorem armOk_pops {m : Map X} {lo hi : Nat} (ρ : X → E) {σ : Val}
-    (hσ : ∀ k, lo ≤ k → k < hi → σ (.n k) = m.sig ρ (.n k)) {arm : List Stmt} {es : List (String × List (Tm X))}
-    (h : armOk m lo hi arm es = true) :
-    ((armItems arm).getD []).map (itemPop rd σ) = es.map fun e => (e.1, e.2.map (Tm.eval ρ)) := by
-  unfold armOk at h
-  split at h
-  · rename_i is he
-    rw [he, Option.getD_some]
-    exact itemsOk_pops ρ hσ is es h
-  · simp at h
-
 end
 end LeanVM.Guest.B1.Sig

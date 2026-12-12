@@ -23,8 +23,7 @@ The check writes the claim its eight claim cells (`xCs`) hold at its pointer (`l
 
 Every byte of the signature is a hinted word's (`xSigOf`): the leaf index the windows spell, the
 randomizer (`rand[0]`'s sixteen bytes, then `rand[1]` and `rand[2]` in the exponent), each chain's
-value (its hinted start in the arm its group's dispatch takes, or, at its top digit, its end in the
-key's grid), each sibling.
+value (its hinted start, or, at its top digit, its end in the key's grid), each sibling.
 -/
 
 namespace LeanVM.Guest.B1.Sig

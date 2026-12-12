@@ -20,8 +20,9 @@ reference commands over `LName` and `SphName` as literals at elaboration (`Lean.
 
 `sp_layer`'s names are numbered in the order their owners occur in its body, so that its owners'
 numbers ascend (`LeanVM.Guest.Ref.ascending`): the digits, the chains' starts, the digits' range
-checks, then per digit `i`, chain `i`'s slot cells in arm `0`,
-then the encoding's cell and the product every arm writes, then the other arms' slot cells.
+checks, then per digit `i`, chain `i`'s slot cells in arm `0`, then the encoding's cell and the
+product every arm writes, then the other arms' slot cells. A chain's start is `start (2 i)`,
+`start (2 i + 1)`: the numbers of `cv i v 0` and `cv i v 1` are unused.
 `verify_lean_sphincs`'s are distinct numbers, family by family.
 -/
 

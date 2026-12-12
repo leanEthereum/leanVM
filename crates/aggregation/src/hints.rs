@@ -184,7 +184,7 @@ pub(super) fn lean_xmss_q(index: u64) -> Vec<F128> {
 /// One leanXMSS signature's witness: its claim's hint ([`lean_xmss_claim_hint`]), the leaf index shifted by each multiple of
 /// `LX_WINDOW` and those windows in the exponent, each window above the first's part of the address words of a
 /// window's nodes, the one-time public key's grid ([`key_grid`]), the digest's bytes in the exponent, the randomizer,
-/// each walked chain's start and the path's siblings.
+/// every chain's start ([`chain_starts`]) and the path's siblings.
 pub(super) fn lean_xmss_hints(
     pk: &LeanXmssPublicKey,
     sig: &LeanXmssSignature,
@@ -224,8 +224,8 @@ const _: () = assert!(lean_sphincs::internals::LAYER_HEIGHTS[2] == 18);
 /// the exponent; `R`; each FORS leaf index's halves in the exponent; `H_msg`'s unused lane; the top leaf's windows as
 /// lane 3's tree number and as their parts of the address words of the nodes below them; each FORS tree's secret,
 /// siblings and its high half's part of the address words of the nodes below it; the FORS key's grid; then per layer,
-/// bottom first, the counter's bytes in the exponent, the key's grid, its codeword's digits in the exponent, each walked
-/// chain's start and the path's siblings.
+/// bottom first, the counter's bytes in the exponent, the key's grid, its codeword's digits in the exponent, every
+/// chain's start ([`chain_starts`]) and the path's siblings.
 pub(super) fn lean_sphincs_hints(
     pk: &LeanSphincsPublicKey,
     sig: &LeanSphincsSignature,

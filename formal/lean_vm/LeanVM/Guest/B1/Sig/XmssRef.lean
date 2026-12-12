@@ -40,7 +40,8 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 
 @[expose] public section
 
-/-- Dense numbers for the link's bit sets, in the order the names first occur. -/
+/-- Numbers for the link's bit sets, ascending in the order the names first occur. A chain's start
+is `start (2 i)`, `start (2 i + 1)`: the numbers of `cv i v 0` and `cv i v 1` are unused. -/
 instance : Coded XName where
   code
     | .signer => 0

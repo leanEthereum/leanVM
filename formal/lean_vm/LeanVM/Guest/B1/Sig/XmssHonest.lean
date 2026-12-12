@@ -37,7 +37,7 @@ import Mathlib.Tactic.Ring
 `xHonest` gives each name the word an honest run holds for a key `pk`, a message `m` and a
 signature `sig`, over a memory `rd`, the byte table at `bb` and the claim at `p`: the hints'
 words (the claim's hint, the index's shifts and windows, the grid and its edges, the
-randomizer, the digit groups, the siblings, the Q cells, the walked chains' starts), the range
+randomizer, the digit groups, the siblings, the Q cells, the chains' starts), the range
 checks' words from memory, the codeword's products and encodings, and each `KECCAK`'s
 written words, the cells of the value its hash is: a chain's steps on the arm its group takes
 (`xhChainAt`), the path's nodes (`xhNode`), `canonical_claim`'s rows and the value reads (the

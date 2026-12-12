@@ -120,34 +120,7 @@ theorem x_winOk : (List.range 4).all (fun w => (armsAt (topItemsS xSeg) (.n (xvW
     fun a => armItems a == some []) = true := by
   decide +kernel
 
-theorem x_groupOk0 : xGroupOk 0 = true := by decide +kernel
-theorem x_groupOk1 : xGroupOk 1 = true := by decide +kernel
-theorem x_groupOk2 : xGroupOk 2 = true := by decide +kernel
-theorem x_groupOk3 : xGroupOk 3 = true := by decide +kernel
-theorem x_groupOk4 : xGroupOk 4 = true := by decide +kernel
-theorem x_groupOk5 : xGroupOk 5 = true := by decide +kernel
-theorem x_groupOk6 : xGroupOk 6 = true := by decide +kernel
-theorem x_groupOk7 : xGroupOk 7 = true := by decide +kernel
-theorem x_groupOk8 : xGroupOk 8 = true := by decide +kernel
-theorem x_groupOk9 : xGroupOk 9 = true := by decide +kernel
-theorem x_groupOk10 : xGroupOk 10 = true := by decide +kernel
-theorem x_groupOk11 : xGroupOk 11 = true := by decide +kernel
-theorem x_groupOk12 : xGroupOk 12 = true := by decide +kernel
-theorem x_groupOk13 : xGroupOk 13 = true := by decide +kernel
-theorem x_groupOk14 : xGroupOk 14 = true := by decide +kernel
-theorem x_groupOk15 : xGroupOk 15 = true := by decide +kernel
-theorem x_groupOk16 : xGroupOk 16 = true := by decide +kernel
-theorem x_groupOk17 : xGroupOk 17 = true := by decide +kernel
-
-theorem x_groupOk {g : ℕ} (hg : g < 18) : xGroupOk g = true := by
-  match g, hg with
-  | 0, _ => exact x_groupOk0 | 1, _ => exact x_groupOk1 | 2, _ => exact x_groupOk2
-  | 3, _ => exact x_groupOk3 | 4, _ => exact x_groupOk4 | 5, _ => exact x_groupOk5
-  | 6, _ => exact x_groupOk6 | 7, _ => exact x_groupOk7 | 8, _ => exact x_groupOk8
-  | 9, _ => exact x_groupOk9 | 10, _ => exact x_groupOk10 | 11, _ => exact x_groupOk11
-  | 12, _ => exact x_groupOk12 | 13, _ => exact x_groupOk13 | 14, _ => exact x_groupOk14
-  | 15, _ => exact x_groupOk15 | 16, _ => exact x_groupOk16 | 17, _ => exact x_groupOk17
-  | n + 18, h => exact absurd h (by omega)
+theorem x_groupOk : (List.range 18).all xGroupOk = true := by decide +kernel
 
 end
 end LeanVM.Guest.B1.Sig

@@ -247,6 +247,15 @@ fn stream_entries(hints: &[(&str, Vec<F128>)], name: &str) -> Vec<Vec<F128>> {
         .collect()
 }
 
+/// The bottom layer's first chain the guest walks, off its digits (`sp_digits` entry 0): a chain at its last digit is its
+/// own end, its start in `wots_chain` entry 0 unread.
+fn first_walked_sp_chain(hints: &mut Hints) -> usize {
+    let digits = hints.entry_mut("sp_digits", 0);
+    (digits.iter())
+        .position(|&d| usize::from(byte(d)) < lean_sphincs::internals::CHAIN_LEN - 1)
+        .expect("a walked chain")
+}
+
 /// The byte a hint holds in the exponent.
 fn byte(e: F128) -> u8 {
     (0..=u8::MAX)
@@ -401,8 +410,6 @@ fn forge_grid_byte(grid: &'static str, edges: &'static str, entry: usize, g: usi
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     let signers = get_lean_sphincs_signers::<StableProver>(1);
-    // `wots_chain` entry 0 holds the bottom layer's chain starts; its cells 0 and 1 are chain 0's, which this signer's
-    // digit there has the guest walk: a chain at its last digit is its own end, its start unread.
     let mut forgeries: Vec<Forgery> = vec![
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[2] += F128::new(1 << 9, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_claim", 0)[13] += F128::new(0, 1 << 63)),
@@ -429,8 +436,14 @@ fn forged_lean_sphincs_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 13)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_ctr", 1)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::new(1 << 16, 0)),
+        Box::new(|hints: &mut Hints| {
+            let i = first_walked_sp_chain(hints);
+            hints.entry_mut("wots_chain", 0)[2 * i + 1] += F128::ONE
+        }),
+        Box::new(|hints: &mut Hints| {
+            let i = first_walked_sp_chain(hints);
+            hints.entry_mut("wots_chain", 0)[2 * i + 1] += F128::new(1 << 16, 0)
+        }),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_sibs", 5)[4] += F128::new(0, 1 << 60)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_sibs", 5)[3] += F128::new(1 << 16, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_sibs", 1)[5] += F128::new(1 << 16, 0)),

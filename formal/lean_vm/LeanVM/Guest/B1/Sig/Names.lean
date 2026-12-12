@@ -15,7 +15,7 @@ import LeanVM.Protocol.KeccakHash
 
 A reference function (`XmssRef`, `SphincsRef`, `SpLayerRef`) names the words of a guest function's
 variables. The hinted ones carry the signature (`XmssSig`, `SphincsSig`): its randomizer, its
-chain starts (`cv i v 0`, `cv i v 1`, the hinted run of chain `i` in arm `v` of its dispatch), its
+chain starts (`start k`, chain `i`'s at `k = 2 i, 2 i + 1`, hinted in one run), its
 siblings, its FORS secrets, its counters, and the key grids whose cells hold the chain ends a
 digit at its top leaves unwalked.
 

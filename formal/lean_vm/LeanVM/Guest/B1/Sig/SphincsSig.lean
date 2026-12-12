@@ -23,8 +23,8 @@ Every byte of the signature is a hinted word's (`spSigBytes`), in the statement'
 (`Sphincs.verifyBytes`): `R` (`rand[0]`'s sixteen bytes, then `rand[1]` and `rand[2]` in the
 exponent); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter
 (`ctr[j]` in the exponent), its chains' values and its siblings. A layer's counter and chains are
-names of its `sp_layer` call (`ρl l`): a chain's value is its hinted start in the arm its digit's
-dispatch takes, or, at its top digit, its end in the key's grid.
+names of its `sp_layer` call (`ρl l`): a chain's value is its hinted start, or, at its top digit,
+its end in the key's grid.
 -/
 
 namespace LeanVM.Guest.B1.Sig
