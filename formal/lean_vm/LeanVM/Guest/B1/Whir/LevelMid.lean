@@ -259,7 +259,7 @@ theorem osLevelMid_sound {V : FrameMap}
   have hg1 : ws1.alphas.length = lv.foldsOff + lv.folds := by simp [ws1, hin.glen, hFo.glen]
   have hmu : logN - ws1.alphas.length = lv.logCols := by rw [hg1]; exact hF.cols
   set lam := F3.squeeze.1 with hlamd
-  have hrun1 := levelNext_run logN lvl level next ws1 gs F0 R hin.R x0 x1 y0 nn
+  have hrun1 := levelNext_run logN lvl level next ws1 gs F0 R hin.R x0 x1 y0 nn hC.top.1 hC.top.2
     (by rw [hmu, ← hF.depth]; exact hF.P1) (by rw [hF.queries]; exact hF.q0)
     (by rw [hmu]; exact hgok) qs (by rw [hmu, ← hF.depth, hF.queries])
     F3 (by rw [hmu, ← hF.depth, hF.queries]) os hosl hin.rowLe hlead
