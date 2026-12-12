@@ -7,12 +7,14 @@ import all Kraken.Mem
 /-!
 # Steps of instruction forms and facts about memory
 
-The lemmas that the runs of the allocator, the sort entry, the panic paths and the divides share.
+Lemmas about the steps of instruction forms and about memory, for the runs of this project's modules. Helpers that
+only this module uses are private.
 
-* Register views: `get_low64`, `get_low32`, `get_low8` read a 64-, 32- or 8-bit view of a register, and
-  `set_low64`, `set_low32`, `set_low8` write one, in terms of `Reg64s.get64` and `Reg64s.set64`.
-* Flags: `borrows`, `differenceZero` and `isZero` give the carry and zero flags that Kraken computes as decisions
-  about the operands, and `flagIff` turns such a flag equation into an equivalence.
+* Register views: `get_low64`, `get_low32` and the private `get_low8` read a 64-, 32- or 8-bit view of a register,
+  and `set_low64`, `set_low32`, `set_low8` write one, in terms of `Reg64s.get64` and `Reg64s.set64`. The `set`
+  lemmas hold by `rfl`, so `simp` uses them without leaving them in the proof terms.
+* Flags: `borrows` and the private `differenceZero` and `isZero` give the carry and zero flags that Kraken computes
+  as decisions about the operands, and the private `flagIff` turns such a flag equation into an equivalence.
 * Steps: for one instruction form each, a lemma of the shape `step1 e ⟨s, pc⟩ P` from `P` at the state after the
   instruction, for any executable that executes that instruction at `pc` (`TextLookup.Executes`). A lemma whose
   instruction writes the status flags takes `P` for every value of the flags, with the flags that the run reads
@@ -22,8 +24,8 @@ The lemmas that the runs of the allocator, the sort entry, the panic paths and t
 * Runs: `stepThen` continues a run after one step.
 * Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent`
   what an eight-byte store leaves alone, `loadStoreSame` and `loadStoreNat` the load of the bytes just stored,
-  `loadInt_congr` that a load depends only on the bytes it reads, `loadInt_isSome` when a load returns a value,
-  and `toIntSmall` the signed value of a word below `2 ^ 63`.
+  `loadInt_congr` that a load depends only on the bytes it reads, `loadInt_isSome` when a load returns a value
+  (through the private `mapM_isSome`), and `toIntSmall` the signed value of a word below `2 ^ 63`.
 -/
 
 @[expose] public section
@@ -46,7 +48,7 @@ theorem get_low32 (regs : Reg64s) (r : Reg64) :
   simp
 
 /-- The 8-bit view of a register is its low byte. -/
-theorem get_low8 (regs : Reg64s) (r : Reg64) :
+private theorem get_low8 (regs : Reg64s) (r : Reg64) :
     regs.get (.low r .W8) = (regs.get64 r).setWidth 8 := by
   simp only [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Width.bits]
   ext i hi
@@ -74,18 +76,18 @@ theorem borrows (a b : BitVec 64) :
   by_cases lt : a.toNat < b.toNat <;> simp [lt, BitVec.unsigned] <;> omega
 
 /-- `a - b` is zero exactly when `a = b`. -/
-theorem differenceZero (a b : BitVec 64) : (a - b == BitVec.zero 64) = decide (a = b) := by
+private theorem differenceZero (a b : BitVec 64) : (a - b == BitVec.zero 64) = decide (a = b) := by
   by_cases eq : a = b
   · simp [eq]
   · have : a - b ≠ 0#64 := by bv_omega
     simp [eq, this, BitVec.zero_eq]
 
 /-- The zero test of a word, as a decision. -/
-theorem isZero (x : BitVec 64) : (x == 0#64) = decide (x = 0#64) := by
+private theorem isZero (x : BitVec 64) : (x == 0#64) = decide (x = 0#64) := by
   by_cases zero : x = 0#64 <;> simp [zero]
 
 /-- A flag that is the decision of `P` is set exactly when `P` holds. -/
-theorem flagIff {b : Bool} {P : Prop} [Decidable P] (h : b = decide P) : b = true ↔ P := by
+private theorem flagIff {b : Bool} {P : Prop} [Decidable P] (h : b = decide P) : b = true ↔ P := by
   rw [h]
   exact decide_eq_true_iff
 
@@ -495,7 +497,7 @@ theorem loadInt_congr {m m' : DataMem} {a : BitVec 64} {n : Nat}
   exact List.map_congr_left fun i hi => same i (List.mem_range.mp hi)
 
 /-- `mapM` over a list succeeds exactly when `f` succeeds on every element. -/
-theorem mapM_isSome {α β : Type} (f : α → Option β) : ∀ {l : List α},
+private theorem mapM_isSome {α β : Type} (f : α → Option β) : ∀ {l : List α},
     (l.mapM f).isSome ↔ ∀ x ∈ l, (f x).isSome
   | [] => by simp
   | x :: l => by
