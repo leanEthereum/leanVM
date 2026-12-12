@@ -160,7 +160,7 @@ theorem lrsLoop1_complete {name rq : FnId} (hfn : FnIs name (osParams 7) (lrsLoo
   refine res1_complete (st := lrsSteps rq (7 + batchLen) (List.range resBatch) (7 + batchLen + 3)
     (7 + batchLen + 4) (7 + batchLen + 5)) hfn
     (by simp [res1A, osBatchPow, osPowSteps_flat, Stmt.flat, osLoopTailA, lrsSteps_flat])
-    (by rw [hend]; omega) hn0 hpos hrc fun j _ σ0 h0 hp hs ↦ ?_
+    (by rw [hend]; omega) rfl hn0 hpos hrc fun j _ σ0 h0 hp hs ↦ ?_
   set ps := (List.range resBatch).map fun i ↦ Pos (resBatch * j + i)
   refine ⟨fun i ↦ (lrsVals (rqsW n vo cs) lam ps (σ0 (7 + batchLen + 3), σ0 (7 + batchLen + 4))).getD
     (i - (7 + batchLen + 5)) 0, fun σ hb ha ↦ ?_⟩
@@ -361,7 +361,7 @@ theorem lsKey {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId} (h
     (ls_pureIn hl1 (lrsLoop1_pure rq loop1) hrqF) List.mem_cons_self
     (ls_pureIn hl2 (lrsLoop2_pure rq loop2) hrqF) List.mem_cons_self
     (F := lrsStep (rqsW (pre + yr) vo cs) lam) (f1 := cs) (f2 := fun j ↦ cs (pre + j)) hQo fs cert κ
-    (Lin := Lin) (P := P) (X1 := F) (X2 := T) (X3 := lam) (n1 := pre) (n2 := yr) (fun q hq t ht ↦ by
+    (Lin := Lin) (P := P) (X1 := F) (X2 := T) (xs := [lam]) (n1 := pre) (n2 := yr) rfl (fun q hq t ht ↦ by
       obtain ⟨i, h1, h2⟩ := hreg q hq t ht
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
       rcases hq with rfl | rfl | rfl <;> exact ⟨i, h1, h2⟩) hmem
@@ -373,9 +373,10 @@ theorem lsKey {e : FnId × ℕ × ℕ × ℕ × FnId × FnId × FnId × FnId} (h
         rw [loadHolds_mul_gen_pow]; exact hP _ (by omega)) hrs hg) (fp + fs name)
   refine ⟨m, fun rd hl hL ↦ ?_⟩
   have hS := hm rd hl (by rwa [lsLb, ite_eq_right h10] at hL)
-  have hret : resOut true (resAt (lrsStep (rqsW (pre + yr) vo cs) lam) (0, resZ true lam) p Q) =
+  have hret : resOut true (resAt (lrsStep (rqsW (pre + yr) vo cs) lam) (0, resZ true [F, T, lam]) p Q) =
       [slowVal Q (pre + yr) vo p cs lam 1] := by
-    simp only [resOut, resZ, resAt, lrs_fold, slowVal, ite_eq_right h10, lrsAcc]
+    simp only [resOut, resZ, List.getD_cons_succ, List.getD_cons_zero, resAt, lrs_fold, slowVal, ite_eq_right h10,
+      lrsAcc]
     rfl
   rw [hret] at hS
   have h := lrs_relAtIn1 hlrs fs cert hS (fun i hi ↦ hi)
