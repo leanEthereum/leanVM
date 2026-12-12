@@ -84,10 +84,17 @@ theorem cellsOfBytes_two {B : List UInt8} (hB : B.length = 32) :
       ProverGuest.cellOfBytes_eq (by simp [hB])]
     simp
 
+/-- A mapped list's words have zero top limbs when the map's values do. -/
+theorem map_getD_limb2 {α : Type} {f : α → E} (hf : ∀ a, (f a).limb 2 = 0) (l : List α) (j : ℕ) :
+    ((l.map f).getD j 0).limb 2 = 0 := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map]
+  rcases l[j]? with _ | a
+  · exact limb_zero 2
+  · exact hf a
+
 /-- A cell read from bytes has a zero top limb. -/
-theorem cellsOfBytes_limb2 (B : List UInt8) (j : ℕ) : ((Prover.cellsOfBytes B).getD j 0).limb 2 = 0 := by
-  rw [Prover.cellsOfBytes, List.getD_eq_getElem?_getD, List.getElem?_map]
-  cases (List.range (B.length / 16))[j]? <;> rfl
+theorem cellsOfBytes_limb2 (B : List UInt8) (j : ℕ) : ((Prover.cellsOfBytes B).getD j 0).limb 2 = 0 :=
+  map_getD_limb2 (fun _ ↦ rfl) _ j
 
 theorem bytesCells_limb2 (v : List UInt8) (j : ℕ) : ((Prover.bytesCells v).getD j 0).limb 2 = 0 :=
   cellsOfBytes_limb2 _ j

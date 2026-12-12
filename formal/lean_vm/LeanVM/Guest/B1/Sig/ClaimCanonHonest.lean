@@ -259,14 +259,25 @@ local macro "row_tops" ht:term:max : tactic => `(tactic| (
   and_intros <;> first | exact $ht _ | rfl))
 
 /-- The hint's words have zero top limbs when the claim's cells do. -/
-local macro "hint_tops" hc:ident hz:ident : tactic => `(tactic| (
-  intro i
-  rw [$hc:ident]
-  refine limb2_getD ?_ i
+local macro "hint_tops" hz:ident : tactic => `(tactic| (
   simp only [List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true] at $hz:ident
   simp only [lxClaimHint, spClaimHint, claimHint, List.cons_append, List.nil_append, List.forall_mem_cons,
     List.not_mem_nil, false_implies, implies_true, and_true]
   and_intros <;> simp [limb_add, limb_zero, piece16, piece32, $hz:ident]))
+
+/-- A leanXMSS claim's hint's words have zero top limbs. -/
+theorem lx_hint_limb2 (cl : Node.LeanXmssClaim) (i : ℕ) : ((lxClaimHint cl.cells).getD i 0).limb 2 = 0 := by
+  obtain ⟨x0, x1, x2, x3, x4, x5, x6, x7, hl, -, -, -, hz⟩ := lx_claim_facts cl
+  rw [hl] at hz ⊢
+  refine limb2_getD ?_ i
+  hint_tops hz
+
+/-- A leanSPHINCS claim's hint's words have zero top limbs. -/
+theorem sp_hint_limb2 (cl : Node.LeanSphincsClaim) (i : ℕ) : ((spClaimHint cl.cells).getD i 0).limb 2 = 0 := by
+  obtain ⟨x0, x1, x2, x3, x4, x5, x6, x7, hl, -, -, hz⟩ := sp_claim_facts cl
+  rw [hl] at hz ⊢
+  refine limb2_getD ?_ i
+  hint_tops hz
 
 /-- V1 and Q1 on a claim hint's cells (`claimHint`). -/
 private theorem hint_v1_q1 {D3 x0 x1 x2 x3 x4 x5 : E} (h : CanonCommon D3 x0 x1 x2 x3 x4) {c : ℕ → E}
@@ -319,9 +330,9 @@ theorem lx_canon_complete (cl : Node.LeanXmssClaim) {c : ℕ → E} (hc : ∀ i,
     c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW ∧
     c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7 ∧
     canonCells c = cl.cells := by
-  obtain ⟨x0, x1, x2, x3, x4, x5, x6, x7, hl, hcom, h5, h7, hz⟩ := lx_claim_facts cl
-  rw [hl] at hc hz ⊢
-  have ht : ∀ i, (c i).limb 2 = 0 := by hint_tops hc hz
+  have ht : ∀ i, (c i).limb 2 = 0 := fun i ↦ by rw [hc]; exact lx_hint_limb2 cl i
+  obtain ⟨x0, x1, x2, x3, x4, x5, x6, x7, hl, hcom, h5, h7, -⟩ := lx_claim_facts cl
+  rw [hl] at hc ⊢
   obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15, e16, e17, e18, e19, e20⟩ :=
     lxClaimHint_cells hc
   refine ⟨hint_v1_q1 hcom ht e0 e1 e2 e3 e4 e5 e8 e9 e10 e11 e14 e15,
@@ -357,9 +368,9 @@ theorem sp_canon_complete (cl : Node.LeanSphincsClaim) {c : ℕ → E} (hc : ∀
     c 4 = c 15 + c 12 * hi32x16W + spD3Frame ∧
     c 7 = c 16 + c 17 * x16W + spPad7 ∧
     canonCells c = cl.cells := by
-  obtain ⟨x0, x1, x2, x3, x4, x5, x6, x7, hl, hcom, h7, hz⟩ := sp_claim_facts cl
-  rw [hl] at hc hz ⊢
-  have ht : ∀ i, (c i).limb 2 = 0 := by hint_tops hc hz
+  have ht : ∀ i, (c i).limb 2 = 0 := fun i ↦ by rw [hc]; exact sp_hint_limb2 cl i
+  obtain ⟨x0, x1, x2, x3, x4, x5, x6, x7, hl, hcom, h7, -⟩ := sp_claim_facts cl
+  rw [hl] at hc ⊢
   obtain ⟨e0, e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, e12, e13, e14, e15, e16, e17⟩ := spClaimHint_cells hc
   refine ⟨hint_v1_q1 hcom ht e0 e1 e2 e3 e4 e5 e8 e9 e10 e11 e14 e15,
     canon_check rfl (by row_tops ht) (spCanonA_reads e13 (e12 ▸ hiHalf_piece32 _) (e16 ▸ slotTail_piece16 _)
