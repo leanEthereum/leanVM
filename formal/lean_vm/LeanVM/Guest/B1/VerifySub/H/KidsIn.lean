@@ -261,7 +261,7 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
     · exact Or.inl (subOf_self hr2)
-    · exact Or.inl (st (S.sub_xsG b hbl))
+    · exact Or.inl (st (S.sub_xsG b))
     · exact Or.inl (own 5 (by norm_num))
   · change q ∈ ((S.gkRun (outs.take 9)).1, cellsList (S.gkSt (outs.take 9))) ::
       [(S.cT (bases b vsSizes), S.H.curW), (vb (bases b vsSizes) 5, S.H.point), (vb (bases b vsSizes) 3, S.H.dimsW),
@@ -279,7 +279,7 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
     · have h := (S.gkRun_spec hc (by rw [hg, h1]; rfl) (by rw [hg]; exact hm)).2
       rw [hg] at h
       exact Or.inr ⟨8, by norm_num, e8, subOf_self h⟩
-    · have h := st (S.sub_xsT b hbl)
+    · have h := st (S.sub_xsT b)
       rw [(S.H_run (congrArg Fs.pend (S.gkr_inv hbl).2.1)).2.1] at h
       exact Or.inl h
     · exact Or.inl (own 5 (by norm_num))
@@ -320,7 +320,7 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
       rw [vs_take_getDV outs (show 9 < 11 by norm_num)]
       exact Or.inr ⟨9, by norm_num, e9, vs_runIn (by rw [h1]; rfl) h2⟩
     · obtain ⟨P, R, hx, hP⟩ := S.kWords_in hbl
-      have h := subOf_sub (st (S.sub_xsT b hbl)) P.length (S.kOuts ++ S.kIns)
+      have h := subOf_sub (st (S.sub_xsT b)) P.length (S.kOuts ++ S.kIns)
         (by rw [hx]; simp) (by rw [hx, List.append_assoc, List.drop_left, List.take_left])
       rw [show S.cT (bases b vsSizes) + P.length = S.cL (bases b vsSizes) by
         unfold ChildSegs.cL ChildSegs.cE; omega] at h
@@ -339,7 +339,7 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
       obtain ⟨q11, h1, h2⟩ := hO
       rw [vs_take_getDV outs (show 11 < 12 by norm_num)]
       exact Or.inr ⟨11, by norm_num, e11, vs_runIn (by rw [h1]; rfl) h2⟩
-    · exact Or.inl (st (S.sub_xsKk b hbl))
+    · exact Or.inl (st (S.sub_xsKk b))
     · exact Or.inl (own 14 (by norm_num))
     · exact Or.inl (own 15 (by norm_num))
     · exact Or.inl (own 12 (by norm_num))
@@ -354,7 +354,7 @@ theorem vs_kidIn {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     rcases hq with rfl | rfl | rfl
     · exact Or.inl (subOf_self hr3)
-    · exact Or.inl (st (S.sub_xsW b hbl))
+    · exact Or.inl (st (S.sub_xsW b))
     · exact Or.inl hE
   · classical
     change q ∈ (if S.termOk (outs.take 15) then (ChildSegs.cpRes (outs.take 15)).2 ++
