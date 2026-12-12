@@ -245,11 +245,11 @@ theorem oqTie_sound (hκ : κ ≤ 32) (hrd : rd = L.read) {s : Oq} (hpd : s.pd =
       simp only [List.mem_append]; exact Or.inl (Or.inr ha)))
     have hsl : (oqSibsOf s.pd A σ).length = s.pd := oqSibsOf_length _ _ _
     refine ⟨p1, p0, pb, ?_, ?_, fun l hl hlp ↦ ?_⟩
-    · exact (nodeAt_oqSibsOf ht σ).unique (nodeAt_of_halves
+    · exact (nodeAt_oqSibsOf ht σ (hc.sib t ht).1 (hc.sib t ht).2).unique (nodeAt_of_halves
         (((hrun.2 _ _ s0).1 t ht.le).1 rfl) (((hrun.2 _ _ s1).1 t ht.le).2 rfl))
     · exact (nodeAt_of_halves (((hrun.2 _ _ n0).2.1 t ht).1 rfl)
         (((hrun.2 _ _ n1).2.1 t ht).2 rfl)).unique (hc.node t ht.le)
-    · exact (nodeAt_oqSibsOf hlp σ).unique (nodeAt_of_halves
+    · exact (nodeAt_oqSibsOf hlp σ (hc.sib l hlp).1 (hc.sib l hlp).2).unique (nodeAt_of_halves
         (((hrun.2 _ _ (a0 l hl hlp)).2.1 l hlp).1 rfl)
         (((hrun.2 _ _ (a1 l hl hlp)).2.1 l hlp).2 rfl))
 

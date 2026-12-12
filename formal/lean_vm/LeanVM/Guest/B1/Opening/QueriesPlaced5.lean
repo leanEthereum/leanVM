@@ -74,7 +74,7 @@ def oqLoop1B : List Stmt :=
 
 /-- The rows' dispatch. -/
 def oqLoop1D (rows : List FnId) : Stmt :=
-  .dispatch (.n oqZeros) rows [.n oqCoefs, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]
+  .dispatch (.n oqZeros) rows [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]
 
 /-- The first walk's run's address. -/
 def oqLoop1FaA (s : Oq) : Atom := .frameAddr (.n oqAa) (oqRun s oqAa 26)
@@ -102,7 +102,7 @@ theorem oqLoop1A_eq (s : Oq) (rows : List FnId) :
 /-- **A level-0 iteration's events**, its rows' arm `f`. -/
 noncomputable def oqLoop1Ev (s : Oq) (f : FnId) (σ : Val) : List Ev :=
   oqLoop1B.flatMap (fmEvs σ) ++
-    ([.call f [.n oqCoefs, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] ++
+    ([.call f [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] ++
       ([.atom (oqLoop1FaA s)] ++ ((oqLoop1RA s).flatMap (fmEvs σ) ++
         ([.atom (oqLoop1FaB s)] ++ ((oqLoop1RB s).flatMap (fmEvs σ) ++
           (oqGuardA (oqEnd s (oqAbt s) false)).flatMap (fmEvs σ))))))
@@ -223,13 +223,13 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
         ([("merkle_slots", [gen ^ slotA, gen ^ tieA]), ("merkle_slots", [gen ^ slotB, gen ^ tieB])] ++
           kR ++ oqSibsE s.pd wA.2.2 ++ oqSibsE s.pd wB.2.2) ∧
       calls (oqLoop1Ev s rows[z]! σ) =
-        [⟨rows[z]!, [.n oqCoefs, .n 17, .n 24], [.n 26, .n 27, .n 28, .n 29], true⟩] ∧
+        [⟨rows[z]!, [.n oqEqw, .n 17, .n 24], [.n 26, .n 27, .n 28, .n 29], true⟩] ∧
       allocs σ (oqLoop1Ev s rows[z]! σ) = [] ∧ allocDsts (oqLoop1Ev s rows[z]! σ) = [] ∧
       addrs (oqLoop1Ev s rows[z]! σ) = [(.n oqAa, .n 26), (.n (oqAb s), .n 28)] ∧
       runs (oqLoop1Ev s rows[z]! σ) =
         [(.n 26, 4 * s.pd + oqNpw s + 3), (.n 28, 4 * s.pd + oqNpw s + 3)] ∧
       σ (.n oqAa) = raA ∧ σ (.n (oqAb s)) = raB ∧
-      [V.n oqCoefs, .n 17, .n 24].map σ = [coefs, queries * gen ^ slotA, queries * gen ^ slotB] ∧
+      [V.n oqEqw, .n 17, .n 24].map σ = [coefs, queries * gen ^ slotA, queries * gen ^ slotB] ∧
       [V.n 26, .n 27, .n 28, .n 29].map σ =
         [(digestHalves (merkleLeafDigest wA.2.1)).1, (digestHalves (merkleLeafDigest wA.2.1)).2,
           (digestHalves (merkleLeafDigest wB.2.1)).1, (digestHalves (merkleLeafDigest wB.2.1)).2] ∧
@@ -247,7 +247,7 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
   have p3 : σ (.n oqQueries) = queries := p 3 (by omega)
   have p4 : σ (.n oqNLast) = gen ^ (n - 1) := p 4 (by omega)
   have p5 : σ (.n oqZeros) = gen ^ z := p 5 (by omega)
-  have p6 : σ (.n oqCoefs) = coefs := p 6 (by omega)
+  have p6 : σ (.n oqEqw) = coefs := p 6 (by omega)
   have p7 : σ (.n oqTabs) = tabs := p 7 (by omega)
   have p8 : σ (.n oqCap) = cap := p 8 (by omega)
   have p9 : σ (.n oqFlags) = flags := p 9 (by omega)
@@ -312,7 +312,7 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
     rw [c0, c1]
     rfl
   have hdisp : Run rd σ (InR fun i ↦ R i ∨ Own i) [oqLoop1D rows]
-      [.call rows[z]! [.n oqCoefs, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] [kR] kR :=
+      [.call rows[z]! [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] [kR] kR :=
     Run.dispatch hz hrows (by rw [p5, gen_pow_eq_ofK]) _ _ kR
   have hrun := (Run.block hB0).append (hdisp.append ((Run.atom (Q := InR fun i ↦ R i ∨ Own i)
     hfaA (fun _ _ _ e ↦ by cases e)).append ((Run.block hRA).append
@@ -357,7 +357,7 @@ def oqFirstR (s : Oq) : List Stmt :=
 
 theorem oqFirstA_eq (s : Oq) (row : List FnId) :
     oqFirstA s row = oqSlotT (.n oqFQueries) (.n oqFNLast) 8 ++
-      ([.dispatch (.n oqFZeros) row [.n oqFCoefs, .n 13] [.n 15, .n 16]] ++
+      ([.dispatch (.n oqFZeros) row [.n oqFEqw, .n 13] [.n 15, .n 16]] ++
         (.atom (oqFirstFa s) :: oqFirstR s)) := by
   rw [oqFirstA, oqWalkT_eq, oqFirstR, oqFirstFa]
   simp only [List.append_assoc, List.cons_append, List.nil_append]
@@ -365,7 +365,7 @@ theorem oqFirstA_eq (s : Oq) (row : List FnId) :
 /-- **`opening_first`'s events**, its row's arm `f`. -/
 noncomputable def oqFirstEv (s : Oq) (f : FnId) (σ : Val) : List Ev :=
   (oqSlotT (.n oqFQueries) (.n oqFNLast) 8).flatMap (fmEvs σ) ++
-    ([.call f [.n oqFCoefs, .n 13] [.n 15, .n 16]] ++
+    ([.call f [.n oqFEqw, .n 13] [.n 15, .n 16]] ++
       ([.atom (oqFirstFa s)] ++ (oqFirstR s).flatMap (fmEvs σ)))
 
 theorem oqFirstFa_run (s : Oq) :
@@ -398,12 +398,12 @@ theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
     oqFirstParams.map σ = [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z] ∧
       Run rd σ (InR fun i ↦ R i ∨ Own i) (oqFirstA s row) (oqFirstEv s row[z]! σ) [kR]
         ([("merkle_slots", [gen ^ slot, gen ^ tie])] ++ kR ++ oqSibsE s.pd w.2.2) ∧
-      calls (oqFirstEv s row[z]! σ) = [⟨row[z]!, [.n oqFCoefs, .n 13], [.n 15, .n 16], true⟩] ∧
+      calls (oqFirstEv s row[z]! σ) = [⟨row[z]!, [.n oqFEqw, .n 13], [.n 15, .n 16], true⟩] ∧
       allocs σ (oqFirstEv s row[z]! σ) = [] ∧ allocDsts (oqFirstEv s row[z]! σ) = [] ∧
       addrs (oqFirstEv s row[z]! σ) = [(.n oqAf, .n 15)] ∧
       runs (oqFirstEv s row[z]! σ) = [(.n 15, 4 * s.pd + oqNpw s + 3)] ∧
       σ (.n oqAf) = ra ∧
-      [V.n oqFCoefs, .n 13].map σ = [coefs, queries * gen ^ slot] ∧
+      [V.n oqFEqw, .n 13].map σ = [coefs, queries * gen ^ slot] ∧
       [V.n 15, .n 16].map σ =
         [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2] := by
   set W := posWV rd s cd tabs cap flags tie w pw ra prev bp with hW
@@ -431,7 +431,7 @@ theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
       show oqAf + o - 17 = o by omega]
   have p0 : σ (.n oqFCap) = cap := p 0 (by omega)
   have p1 : σ (.n oqFFlags) = flags := p 1 (by omega)
-  have p2 : σ (.n oqFCoefs) = coefs := p 2 (by omega)
+  have p2 : σ (.n oqFEqw) = coefs := p 2 (by omega)
   have p3 : σ (.n oqFQueries) = queries := p 3 (by omega)
   have p4 : σ (.n oqFLinks) = links := p 4 (by omega)
   have p5 : σ (.n oqFTabs) = tabs := p 5 (by omega)
@@ -459,8 +459,8 @@ theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
     rw [c0, c1]
     rfl
   have hdisp : Run rd σ (InR fun i ↦ R i ∨ Own i)
-      [.dispatch (.n oqFZeros) row [.n oqFCoefs, .n 13] [.n 15, .n 16]]
-      [.call row[z]! [.n oqFCoefs, .n 13] [.n 15, .n 16]] [kR] kR :=
+      [.dispatch (.n oqFZeros) row [.n oqFEqw, .n 13] [.n 15, .n 16]]
+      [.call row[z]! [.n oqFEqw, .n 13] [.n 15, .n 16]] [kR] kR :=
     Run.dispatch hz hrow (by rw [p7, gen_pow_eq_ofK]) _ _ kR
   have hrun := (Run.block hS).append (hdisp.append ((Run.atom (Q := InR fun i ↦ R i ∨ Own i)
     hfa (fun _ _ _ e ↦ by cases e)).append (Run.block hRk)))

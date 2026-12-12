@@ -70,9 +70,9 @@ def claim_list_digest_sound_Spec : Prop :=
 def SlotBelow (b : E) (e : ℕ) : Prop := ∃ L < 2 ^ 33, b = gen ^ L ∧ e < L
 
 /-- **The `n` claims of `cells` are canonical**, `claimCells` cells a claim: each claim's last cell
-is in `K`, its high limb zero (`claims_canonical`). -/
+is in `K` (`claims_canonical`). -/
 def CellsCanonical (cells : List E) (n : ℕ) : Prop :=
-  ∀ j < n, (cells.getD (claimCells * j + (claimCells - 1)) 0).limb 1 = 0
+  ∀ j < n, IsInK (cells.getD (claimCells * j + (claimCells - 1)) 0)
 
 /-- **A child's claim list rebuilt from this node's table**: claim `j < n` sits at slot `o j` of
 the table at `entries` (its `claimCells` cells at `entries · g^(claimCells · o j)`), the slot below the log of

@@ -97,8 +97,8 @@ noncomputable def xhNode (z : ℕ) : HashSig.Digest :=
 
 /-- The encoding after group `g`: the digest's bytes so far in their cell. -/
 noncomputable def xhEnc (g : ℕ) : E :=
-  if g < 16 then eOfNat128 ((xhD pk m sig).toNat % 2 ^ (8 * (g + 1)))
-  else eOfNat128 ((xhD pk m sig).toNat / 2 ^ 128 % 2 ^ (8 * (g - 15)))
+  if g < 16 then eOfNat192 ((xhD pk m sig).toNat % 2 ^ (8 * (g + 1)))
+  else eOfNat192 ((xhD pk m sig).toNat / 2 ^ 128 % 2 ^ (8 * (g - 15)))
 
 /-- The path's sibling at level `l`. -/
 def xhSib (l : ℕ) : HashSig.Digest :=
@@ -267,12 +267,12 @@ theorem prodTerm_eval {ρ : XName → E} {f : ℕ → ℕ} {g : ℕ}
       ← pow_add, Finset.sum_range_succ]
 
 /-- The encoding constant of byte `v`, as a 128-bit number. -/
-theorem encConst_eq {g v : ℕ} (hv : v < 256) : encConst g v = eOfNat128 (v * 2 ^ (8 * (g % 16))) := by
+theorem encConst_eq {g v : ℕ} (hv : v < 256) : encConst g v = eOfNat192 (v * 2 ^ (8 * (g % 16))) := by
   have hg := Nat.mod_lt g (show 0 < 16 by norm_num)
   unfold encConst
   split
   · rename_i h8
-    rw [word_eOfNat, eOfNat128_of_lt]
+    rw [word_eOfNat, eOfNat192_of_lt]
     calc v * 2 ^ (8 * (g % 16)) < 2 ^ 8 * 2 ^ (8 * (g % 16)) := by
           exact Nat.mul_lt_mul_of_pos_right (by norm_num; omega) (by positivity)
       _ = 2 ^ (8 + 8 * (g % 16)) := by rw [pow_add]
@@ -281,15 +281,15 @@ theorem encConst_eq {g v : ℕ} (hv : v < 256) : encConst g v = eOfNat128 (v * 2
     have e : v * 2 ^ (8 * (g % 16)) = 2 ^ 64 * (v * 2 ^ (8 * (g % 16 - 8))) := by
       rw [show 8 * (g % 16) = 64 + 8 * (g % 16 - 8) by omega, pow_add]
       ring
-    rw [e, eOfNat128_two_pow_64_mul]
+    rw [e, eOfNat192_two_pow_64_mul]
     rfl
 
 /-- Adding byte `g` of `n` at its place to `n`'s bytes below it. -/
-theorem eOfNat128_mod_succ (n g : ℕ) :
-    eOfNat128 (n % 2 ^ (8 * g)) + eOfNat128 (n / 2 ^ (8 * g) % 256 * 2 ^ (8 * g)) =
-      eOfNat128 (n % 2 ^ (8 * (g + 1))) := by
+theorem eOfNat192_mod_succ (n g : ℕ) :
+    eOfNat192 (n % 2 ^ (8 * g)) + eOfNat192 (n / 2 ^ (8 * g) % 256 * 2 ^ (8 * g)) =
+      eOfNat192 (n % 2 ^ (8 * (g + 1))) := by
   have hr : n % 2 ^ (8 * g) < 2 ^ (8 * g) := Nat.mod_lt _ (by positivity)
-  rw [add_comm, ← eOfNat128_xor, mul_comm, two_pow_mul_xor hr]
+  rw [add_comm, ← eOfNat192_xor, mul_comm, two_pow_mul_xor hr]
   congr 1
   rw [show 8 * (g + 1) = 8 * g + 8 by ring, pow_add, Nat.mod_mul]
   ring_nf
@@ -311,15 +311,15 @@ theorem xh_encTerm {g : ℕ} (hg : g < 18) :
     (encTerm g (xhByte pk m sig g)).eval (xHonest rd bb p pk m sig) = xhEnc pk m sig g := by
   have hb := xhByte_lt (pk := pk) (m := m) (sig := sig) g
   have key : 0 < g → g ≠ 16 →
-      xhEnc pk m sig (g - 1) + eOfNat128 (xhByte pk m sig g * 2 ^ (8 * (g % 16))) = xhEnc pk m sig g := by
+      xhEnc pk m sig (g - 1) + eOfNat192 (xhByte pk m sig g * 2 ^ (8 * (g % 16))) = xhEnc pk m sig g := by
     intro h0 h16
     by_cases hl : g < 16
-    · have e := eOfNat128_mod_succ (xhD pk m sig).toNat g
+    · have e := eOfNat192_mod_succ (xhD pk m sig).toNat g
       simp only [xhEnc, show g - 1 < 16 by omega, hl, ↓reduceIte, Nat.sub_add_cancel h0,
         Nat.mod_eq_of_lt hl, xhByte]
       exact e
     · obtain rfl : g = 17 := by omega
-      have e := eOfNat128_mod_succ ((xhD pk m sig).toNat / 2 ^ 128) 1
+      have e := eOfNat192_mod_succ ((xhD pk m sig).toNat / 2 ^ 128) 1
       simp only [xhEnc, xhByte]
       norm_num [Nat.div_div_eq_div_mul] at e ⊢
       exact e
@@ -334,7 +334,7 @@ theorem xh_encTerm {g : ℕ} (hg : g < 18) :
     split
     · rename_i h0
       simp only [Tm.eval, hprev]
-      rw [← key, h0, Nat.zero_mul, eOfNat128_zero, add_zero]
+      rw [← key, h0, Nat.zero_mul, eOfNat192_zero, add_zero]
     · simp only [Tm.eval, hprev, encConst_eq hb, key]
 
 end Codeword
@@ -877,14 +877,14 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
 
 /-- A digest's two cells, its low 16 bytes and its last 2. -/
 theorem encCells (Dg : HashSig.Digest) :
-    placedBytes 0 (eOfNat128 (Dg.toNat % 2 ^ 128)) (eOfNat128 (Dg.toNat / 2 ^ 128 % 2 ^ 16)) =
+    placedBytes 0 (eOfNat192 (Dg.toNat % 2 ^ 128)) (eOfNat192 (Dg.toNat / 2 ^ 128 % 2 ^ 16)) =
       HashSig.littleEndianBytes 18 Dg := by
   have hD144 : Dg.toNat < 2 ^ 144 := Dg.isLt
   have hlo : Dg.toNat % 2 ^ 128 < 2 ^ 128 := Nat.mod_lt _ (by positivity)
   have hhi : Dg.toNat / 2 ^ 128 % 2 ^ 16 < 2 ^ 128 := lt_of_lt_of_le (Nat.mod_lt _ (by positivity)) (by norm_num)
   rw [placedBytes, show (2 * (0 : Fin 8).val) = 0 from rfl, List.drop_zero]
   show (cellBytes _ ++ cellBytes _).take 18 = _
-  rw [cellBytes_eq_leBytes, cellBytes_eq_leBytes, cellNat_eOfNat128 hlo, cellNat_eOfNat128 hhi,
+  rw [cellBytes_eq_leBytes, cellBytes_eq_leBytes, cellNat_eOfNat192 hlo, cellNat_eOfNat192 hhi,
     ← leBytes_add_mul _ _ 16 16 (by norm_num; omega),
     show HashSig.littleEndianBytes 18 Dg = leBytes Dg.toNat 18 from bytesLE_eq 18 _]
   rw [← leBytes_append _ 18 14, List.take_left' (by simp), ← leBytes_mod]
@@ -896,9 +896,9 @@ theorem encCells (Dg : HashSig.Digest) :
 /-- **The digest's cells**: the encodings hold the digest at byte `0`. -/
 theorem xh_digCells :
     placedBytes 0 (xhEnc pk m sig 15) (xhEnc pk m sig 17) = HashSig.littleEndianBytes 18 (xhD pk m sig) := by
-  have e15 : xhEnc pk m sig 15 = eOfNat128 ((xhD pk m sig).toNat % 2 ^ 128) := by
+  have e15 : xhEnc pk m sig 15 = eOfNat192 ((xhD pk m sig).toNat % 2 ^ 128) := by
     simp only [xhEnc, show (15 : ℕ) < 16 by decide, ↓reduceIte]
-  have e17 : xhEnc pk m sig 17 = eOfNat128 ((xhD pk m sig).toNat / 2 ^ 128 % 2 ^ 16) := by
+  have e17 : xhEnc pk m sig 17 = eOfNat192 ((xhD pk m sig).toNat / 2 ^ 128 % 2 ^ 16) := by
     simp only [xhEnc, show ¬ (17 : ℕ) < 16 by decide, ↓reduceIte]
   rw [e15, e17]
   exact encCells _

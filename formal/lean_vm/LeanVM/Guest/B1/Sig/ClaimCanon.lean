@@ -443,8 +443,9 @@ theorem cellsBytesRange_getD (H : List E) {a b k : ℕ} (hk : k < b - a) :
 
 private theorem length_cellsBytesRange {H : List E} (hl : H.length = 8) {a b : ℕ} (hb : b ≤ 128) :
     (Node.cellsBytesRange H a b).length = b - a := by
-  have : (H.flatMap E.toBytes).length = 128 := by
-    rw [show H.flatMap E.toBytes = cellsBytes H from rfl, length_cellsBytes, hl]
+  have : (H.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).length = 128 := by
+    rw [show (H.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)) = cellsBytes H from rfl,
+      length_cellsBytes, hl]
   simp only [Node.cellsBytesRange, List.length_take, List.length_drop, this]
   omega
 

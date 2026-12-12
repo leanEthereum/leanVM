@@ -246,7 +246,7 @@ theorem pins_atom {S : ℕ} (hS : Pins σ S) {a : Atom} (ha : a.Holds rd σ) : P
     obtain ⟨-, -, input, hin, -⟩ := ha
     simp only [pinAtom]
     split_ifs with hv
-    · obtain ⟨hr, -⟩ := (keccakInput_val hv _ input).mp hin
+    · obtain ⟨-, hr, -⟩ := (keccakInput_val hv _ input).mp hin
       have h14 := hr.2.2.2.2.1
       have h16 := hr.2.2.2.2.2
       refine pins_putOpt (pins_putOpt hS fun v hv' ↦ ?_) fun v hv' ↦ ?_
@@ -255,7 +255,7 @@ theorem pins_atom {S : ℕ} (hS : Pins σ S) {a : Atom} (ha : a.Holds rd σ) : P
       · have := cellsOf_map (σ := σ) hv' (by decide)
         exact this ▸ h16
     · have hv' : f.val = false := by simpa using hv
-      obtain ⟨hz, -⟩ := (keccakInput_noVal hv' _ input).mp hin
+      obtain ⟨-, hz, -⟩ := (keccakInput_noVal hv' _ input).mp hin
       have hk : ∀ (k : ℕ) (hk : k < 4) (v : V), ins[13 + k]? = some v → SlotTail (σ v) := by
         intro k hk v h
         have := cellsOf_map (σ := σ) h (by omega)

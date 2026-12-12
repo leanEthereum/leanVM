@@ -355,7 +355,7 @@ theorem oqMain1_relAtInP (hP : coreProgram.Wf) (fs : FnId → ℕ) (cert : FnId 
     .atom (.const (.n 16) (word 1 0)), .atom (.add (.n 17) (.n oqMOdd) (.n 16))] with hB2d
   set B4 : List Stmt := [.atom (.const (.n 18) (word 2 0)),
     .atom (.assertEq (.n oqMOdd) (.n 18))] with hB4d
-  set fargs : List V := [.n oqMCap, .n oqMFlags, .n oqMCoefs, .n oqMQueries, .n 14, .n oqMTabs,
+  set fargs : List V := [.n oqMCap, .n oqMFlags, .n oqMEqw, .n oqMQueries, .n 14, .n oqMTabs,
     .n oqMNLast, .n oqMZeros] with hfargs
   set B3 : List Stmt := [.atom (.mul (.n 19) (.n 14) (.n oqMOdd)),
     .atom (.const (.n 20) (word 1 0)), .atom (.add (.n 21) (.n 20) (.n oqMN)),

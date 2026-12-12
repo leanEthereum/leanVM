@@ -135,7 +135,8 @@ theorem ffNe_val {mu : ℕ} (hmu : 1 ≤ mu) {hsv : List E} (hlen : hsv.length =
                        rfl) hc
   refine (osNovelEval_sound Nat.one_le_two_pow hlen hH hne).trans
     (novelSum_congr _ _ _ fun j hj ↦ ?_)
-  rw [hws j (by omega)]
+  rw [show (ffC mu).2.1 = (ffChain (mu * (mu + 1) / 2) (mu - 1) 0 5 [5] 6).2.1 from rfl,
+    hws j (by omega)]
   exact residualChain_osVals_le _ (by omega) j (by omega)
 
 /-- **One iteration of the loop at `x`**: the query at `queries·x` has a position whose `ffVal` its

@@ -1409,7 +1409,7 @@ open LeanVM.Protocol.Compile LeanVM.Protocol.Verifier LeanVM.Guest.Value
 #guard bitsVal (Nat.testBit 0b1011) 4 = 11
 #guard (∑ i ∈ Finset.range 4, bitE (Nat.testBit 11 i) * coordBasis i) = eOfNat 11
 #guard (∑ i ∈ Finset.range 4, bitE (Nat.testBit 11 i) * coordBasis (62 + i)) =
-  eOfNat128 (2 ^ 62 * 11)
+  eOfNat192 (2 ^ 62 * 11)
 #guard (∏ j ∈ Finset.range 4, (1 + bitE (Nat.testBit 11 j) * (gen ^ 2 ^ j + 1))) = gen ^ 11
 -- Without booleanity the bits are not unique: `x·e_0 = e_1`, and `x` fails `b·b = b`.
 #guard eOfNat 2 * coordBasis 0 + 0 * coordBasis 1 = 0 * coordBasis 0 + 1 * coordBasis 1
@@ -1688,12 +1688,12 @@ def w : E := E.ofLimbs (K.ofBits 0x1111) (K.ofBits 0x2222)
 #guard gen ^ 63 = eOfNat (2 ^ 63)
 #guard coordBasis 70 = E.ofLimbs 0 (K.ofBits 64)
 #guard coordBasis 127 = E.ofLimbs 0 (K.ofBits (2 ^ 63))
-#guard eToNat (eOfNat128 (2 ^ 100 + 7)) = 2 ^ 100 + 7
+#guard eToNat (eOfNat192 (2 ^ 100 + 7)) = 2 ^ 100 + 7
 -- Products by the coordinate basis in each limb.
-#guard coordBasis 70 * eOfNat 5 = eOfNat128 (2 ^ 70 * 5)
-#guard coordBasis 63 * eOfNat 2 ≠ eOfNat128 (2 ^ 64)
+#guard coordBasis 70 * eOfNat 5 = eOfNat192 (2 ^ 70 * 5)
+#guard coordBasis 63 * eOfNat 2 ≠ eOfNat192 (2 ^ 64)
 -- A reduction: `x^63 · x` is not the word `2^64`.
-#guard gen ^ 64 ≠ eOfNat128 (2 ^ 64)
+#guard gen ^ 64 ≠ eOfNat192 (2 ^ 64)
 
 -- The disjoint-bit split: a multiple of `2^s` plus a value below `2^s` is their sum, an
 -- overlapping split an XOR.
