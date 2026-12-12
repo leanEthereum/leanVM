@@ -60,7 +60,7 @@ def runT {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | none => runT (k s.sponge.squeeze.1) { s with sponge := s.sponge.squeeze.2 }
   | .grind bits k, s => match s.stream, s.ground with
     | n :: xs, none =>
-      if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
+      if powOk bits (Keccak.lane (s.sponge.nonceState n) 3) then
         runT k { s with
           sponge := Fs.mk (s.sponge.nonceState n) []
           ground := some (challengeOf (s.sponge.nonceState n))
@@ -379,13 +379,13 @@ theorem runT_of_runId {α : Type} (p : VerifierProgram α) : ∀ (st : TSt) (sp 
     | n :: xs, none, h =>
       have hs' : s.Carries ⟨S, P, none⟩ := ⟨h1, h2, rfl⟩
       rw [run_grind_carried b k hs' n xs os roots] at h
-      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 2) = true
+      by_cases hp : powOk b (Keccak.lane (s.nonceState n) 3) = true
       · simp only [hp, ↓reduceIte] at h
         obtain ⟨s', e, e'⟩ := ih ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)),
           xs, os, roots⟩ ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩
           a t h
         refine ⟨s', ?_, e'⟩
-        show (if powOk b (Keccak.lane (s.nonceState n) 2) = true then
+        show (if powOk b (Keccak.lane (s.nonceState n) 3) = true then
           runT k ⟨Fs.mk (s.nonceState n) [], some (challengeOf (s.nonceState n)), xs, os,
             roots⟩ else none) = _
         simp only [hp, ↓reduceIte]

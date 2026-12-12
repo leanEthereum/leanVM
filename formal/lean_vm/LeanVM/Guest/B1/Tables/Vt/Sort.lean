@@ -10,6 +10,9 @@ module
 public import LeanVM.Guest.B1.Tables.Vt.SortT
 import LeanVM.Guest.B1.Tables.GroupCert
 public import LeanVM.Guest.CoreData
+public import LeanVM.Guest.GuestConst
+public import LeanVM.Guest.ExpTables
+import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 import LeanVM.Guest.B1.Placement.Common
@@ -57,10 +60,12 @@ theorem vtWGrp_eq : vtWGrp = ofK (Parameters.addressOfIndex 23) := by
   rw [vtWGrp, show (8388608 : ℕ) = 2 ^ 23 by norm_num, word_two_pow (by norm_num),
     gen_pow_eq_ofK]
 
-theorem vtWRank_eq : vtWRank = ofK (Parameters.addressOfIndex 8975) := by
+/-- `RANK_KEY_BOUND`: the rank keys' bound, `SIZE_BITS · RANK_STRIDE`. -/
+abbrev rankKeyBound : ℕ := guest_const% RANK_KEY_BOUND
+
+theorem vtWRank_eq : vtWRank = ofK (Parameters.addressOfIndex (rankKeyBound - 1)) := by
   rw [vtWRank, word_eOfNat]
-  show ofK (K.ofBits 9414953302798063670) = ofK (Parameters.addressOfIndex 8975)
-  rw [show K.ofBits 9414953302798063670 = Parameters.addressOfIndex 8975 by decide +kernel]
+  exact congrArg ofK (by decide +kernel)
 
 /-- Rank `r`'s group size read. -/
 def vtSz (v0 r : ℕ) : ℕ := if r = 0 then v0 + 12 else vtRv v0 r + 18
@@ -87,7 +92,7 @@ def VtRankFacts (rd : Reader) (σ : Val) (v0 s r : ℕ) : Prop :=
     LoadHolds rd (σ (.n (val% «verify_tables» "group_size")) * σ (.n (vtRv v0 r))) 0 (σ (.n (vtSz v0 r))) ∧
     σ (.n (vtGout v0 r)) = σ (.n (vtGin v0 r)) * σ (.n (vtSz v0 r)) ∧
     (r = 0 → σ (.n (vtGin v0 r)) = 1) ∧
-    (1 ≤ r → ∃ d < 8976, σ (.n (vtRv v0 (r - 1) + 8)) = gen ^ (d + 1) * σ (.n (vtRv v0 r + 8)))
+    (1 ≤ r → ∃ d < rankKeyBound, σ (.n (vtRv v0 (r - 1) + 8)) = gen ^ (d + 1) * σ (.n (vtRv v0 r + 8)))
 
 section
 variable {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ)
@@ -127,7 +132,7 @@ theorem vt_rank {rd : Reader} (hrd : rd = Lm.read) {σ : Val} {v0 R0 s r : ℕ} 
   refine ⟨vt_rc hμ Lm hrd (K := 24) (by omega) (by norm_num) (by rw [c1, vtWGrp_eq]) rc2,
     by rw [← m6, ← c5]; exact l5, by rw [← m7]; exact l8, by rw [← m16]; exact lgin,
     by rw [← m17]; exact l18, m19, fun h => absurd h hr0, fun _ => ?_⟩
-  obtain ⟨d, hd, hdv⟩ := vt_rc hμ Lm hrd (K := 8976) (by omega) (by norm_num)
+  obtain ⟨d, hd, hdv⟩ := vt_rc hμ Lm hrd (K := rankKeyBound) (by omega) (by norm_num)
     (by rw [c9, vtWRank_eq]) rc12
   refine ⟨d, hd, ?_⟩
   have h10 : σ (.n (vtRv v0 r + 10)) = gen ^ (d + 1) := by
@@ -160,7 +165,7 @@ theorem vt_side_cert {rd : Reader} {σ : Val} {n m G0 base v0 s : ℕ} (κs : Li
     (hside : ∀ e < 24, LoadHolds rd (σ (.n (val% «verify_tables» "g_squares"))) (212 + e) (word (vtGroupSide e) 0))
     (hsideS : ∀ e < 24, vtGroupSide e = s → G0 ≤ e ∧ e < G0 + m) (hs : s < 3)
     (hkey : ∀ j < m, ∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) (G0 + j) key ∧
-      key * gen ^ (base + st j) = gen ^ (kg j * 264))
+      key * gen ^ (base + st j) = gen ^ (kg j * rankStride))
     (hsz : ∀ j < m, LoadHolds rd (σ (.n (val% «verify_tables» "group_size"))) (G0 + j) (gen ^ ((st (j + 1) - st j) * 2 ^ kg j)))
     (hkg : ∀ j < m, kg j < 34) (hrun : ∀ j < m, st j < st (j + 1))
     (hgrp : ∀ x < n, grp x < m ∧ st (grp x) ≤ x ∧ x < st (grp x + 1))
@@ -184,7 +189,7 @@ theorem vt_side_cert {rd : Reader} {σ : Val} {n m G0 base v0 s : ℕ} (κs : Li
   have hoe : ∀ r < m, G0 + o r = e r := fun r hr => by have := hes r hr; simp only [ho_def]; omega
   have ho : ∀ r < m, o r < m := fun r hr => by have := hes r hr; simp only [ho_def]; omega
   -- the keys, in the exponent
-  set keyN : ℕ → ℕ := fun j => kg j * 264 + 165 - (base + st j) with hkeyN
+  set keyN : ℕ → ℕ := fun j => kg j * rankStride + 165 - (base + st j) with hkeyN
   have hkv : ∀ r < m, σ (.n (vtRv v0 r + 8)) * gen ^ 165 = gen ^ keyN (o r) := fun r hr => by
     obtain ⟨key, hk1, hk2⟩ := hkey (o r) (ho r hr)
     have h4 := (hfacts r hr).2.2.1
@@ -286,7 +291,7 @@ its ranks' facts, the groups' keys and sizes, the bases and steps, every block's
 theorem vt_side_offsets {rd : Reader} {σ : Val} {lm : ℕ} {τ : ℕ → ℕ}
     (hκ34 : ∀ k < 15, vtKap lm τ (vtB0 k) < 34)
     (hG : ∀ k < 15, (∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
-      key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * 264)) ∧
+      key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * rankStride)) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "group_size"))) (vtGi k) (gen ^ (vtLen k * 2 ^ vtKap lm τ (vtB0 k))))
     (hB : ∀ k < 15, LoadHolds rd (σ (.n (val% «verify_tables» "group_base"))) (vtGi k)
         (σ (.n (vtBoffData.getD k default).2.2.2)) ∧
@@ -385,7 +390,7 @@ theorem vt_sort {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {l
                               exact this k hk)
   -- the groups' keys and sizes
   have hG : ∀ k < 15, (∃ key, LoadHolds rd (σ (.n (val% «verify_tables» "group_key"))) (vtGi k) key ∧
-      key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * 264)) ∧
+      key * gen ^ vtB0 k = gen ^ (vtKap lm τ (vtB0 k) * rankStride)) ∧
       LoadHolds rd (σ (.n (val% «verify_tables» "group_size"))) (vtGi k) (gen ^ (vtLen k * 2 ^ vtKap lm τ (vtB0 k))) := by
     intro k hk
     obtain ⟨key, rk, sz, sq, hk1, hrk1, hke, hsz1, hsq1, hszv⟩ := vt_grps h k hk
@@ -431,16 +436,16 @@ theorem vt_sort {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {l
       exact this
   -- one side, from its group and block layout (all checked by evaluation)
   have side := vt_side_offsets hκ34 hG hB hsideT
-  have hP := side 0 0 0 9 58 103 0 (by norm_num) (by norm_num) (fun r hr => by
+  have hP := side 0 0 0 9 58 vtPushV0 0 (by norm_num) (by norm_num) (fun r hr => by
       rcases Nat.eq_zero_or_pos r with rfl | hr0
-      · obtain ⟨k, hs⟩ := h.sliceAt 104 _ vtPush0_check
+      · obtain ⟨k, hs⟩ := h.sliceAt vtPushP0 _ vtPush0_check
         exact vt_rank0 hμ Lm hrd hs
       · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtPush_check r hr hr0)
         exact vt_rank hμ Lm hrd hr0 hs)
     (by decide +kernel) (by decide +kernel) (by decide +kernel) (by decide +kernel)
-  have hC := side 116 18 9 6 49 405 2 (by norm_num) (by norm_num) (fun r hr => by
+  have hC := side 116 18 9 6 49 vtCountV0 2 (by norm_num) (by norm_num) (fun r hr => by
       rcases Nat.eq_zero_or_pos r with rfl | hr0
-      · obtain ⟨k, hs⟩ := h.sliceAt 402 _ vtCount0_check
+      · obtain ⟨k, hs⟩ := h.sliceAt vtCountP0 _ vtCount0_check
         exact vt_rank0 hμ Lm hrd hs
       · obtain ⟨k, hs⟩ := h.sliceAt _ _ (vtCount_check r hr hr0)
         exact vt_rank hμ Lm hrd hr0 hs)
