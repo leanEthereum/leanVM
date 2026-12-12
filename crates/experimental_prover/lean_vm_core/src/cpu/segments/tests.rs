@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use super::super::execute::{Execution, Lanes, execute_as};
 use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
 use super::{FIRST, LOOPS, LOW};
-use isa::RHint;
+use isa::{KeccakFlags, RHint};
 use primitives::field::{F128, g_pow};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
@@ -63,8 +63,10 @@ fn main(frame0: usize) -> usize {
 }
 
 /// The loop over `iterations`, its first frame at `frame0`, with `prefix` run in main's frame before it. With `heap`,
-/// each iteration allocates two buffers of `HEAP / 2` cells, at its first instruction and after its `DEREF`s.
-fn program(frame0: usize, iterations: &[Iteration], heap: bool, prefix: [Op; 2]) -> Run {
+/// each iteration allocates two buffers of `HEAP / 2` cells, at its first instruction and after its `DEREF`s. With
+/// `keccak`, each iteration runs a `KECCAK` of its hinted cells after its `DEREF`s, into its frame cell 50, its value
+/// slots at cells 52 and 53.
+fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, prefix: [Op; 2]) -> Run {
     let mut code = vec![set(7, F128::ZERO); 64];
     code[0] = set(frame0, word(7));
     code[1] = set(2, F128::ONE);
@@ -73,25 +75,40 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, prefix: [Op; 2])
     code[4] = set(310, word(7));
     code[5..7].copy_from_slice(&prefix);
     code[7] = Op::Jump { oc: 2, od: 3, of: 4 };
-    code[8] = set(4, word(7));
-    code[9] = set(5, F128::ONE);
-    // Back-solve the next frame's first cell: the loop's one argument.
-    code[10] = Op::Mul {
-        a: STRIDE as u32,
-        b: 5,
-        c: 4,
-    };
-    code[11] = deref(1, 0);
-    for k in 0..4 {
-        code[12 + k as usize] = deref(8 + k, 24 + k);
+    let mut body = vec![
+        set(4, word(7)),
+        set(5, F128::ONE),
+        // Back-solve the next frame's first cell: the loop's one argument.
+        Op::Mul {
+            a: STRIDE as u32,
+            b: 5,
+            c: 4,
+        },
+        deref(1, 0),
+    ];
+    body.extend((0..4).map(|k| deref(8 + k, 24 + k)));
+    if keccak {
+        // The value slots, which a row without `val` reads as zero.
+        body.extend([set(52, F128::ZERO), set(53, F128::ZERO)]);
+        body.push(Op::Keccak {
+            m: [1, 2, 3, 4],
+            tail: 8,
+            b8: 5,
+            cap: 8,
+            out: 50,
+            x: [52, 52],
+            flags: KeccakFlags::default(),
+        });
     }
-    code[16] = set(6, address(MARKER as usize));
-    code[17] = Op::Jump { oc: 3, od: 6, of: 2 };
+    body.extend([set(6, address(MARKER as usize)), Op::Jump { oc: 3, od: 6, of: 2 }]);
     // The exit path, in the last iteration's frame.
-    code[18] = set(7, address(63));
-    code[19] = set(30, address(5000));
-    code[20] = deref(30, 31);
-    code[21] = Op::Jump { oc: 5, od: 7, of: 5 };
+    body.extend([
+        set(7, address(63)),
+        set(30, address(5000)),
+        deref(30, 31),
+        Op::Jump { oc: 5, od: 7, of: 5 },
+    ]);
+    code[MARKER as usize..][..body.len()].copy_from_slice(&body);
     let stack = |name: &str, base, len| RHint::WitnessStack {
         name: name.into(),
         base,
@@ -142,20 +159,35 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, prefix: [Op; 2])
     (program, streams)
 }
 
+/// A prefix that touches no cell of the loop's.
+fn no_prefix() -> [Op; 2] {
+    [set(311, word(9)), set(312, word(7))]
+}
+
 fn plain(frame0: usize, iterations: &[Iteration], heap: bool) -> Run {
-    program(frame0, iterations, heap, [set(311, word(9)), set(312, word(7))])
+    program(frame0, iterations, heap, false, no_prefix())
 }
 
-fn execute((program, witness): &Run, segments: bool) -> Result<Execution, ExecError> {
-    execute_as(program, witness, [F128::ZERO; 2], &mut |_: &Lanes| {}, segments)
+/// The run, and the `KECCAK` steps it handed on, in order.
+fn execute((program, witness): &Run, segments: bool) -> (Result<Execution, ExecError>, Vec<Lanes>) {
+    let mut steps = Vec::new();
+    let run = execute_as(
+        program,
+        witness,
+        [F128::ZERO; 2],
+        &mut |l: &Lanes| steps.push(*l),
+        segments,
+    );
+    (run, steps)
 }
 
-/// How the run with segments differs from the serial one (memory image, counts, write states, rows, or error), if it
-/// does, and the loops it dispatched and merged.
+/// How the run with segments differs from the serial one (memory image, counts, write states, rows, `KECCAK` steps, or
+/// error), if it does, and the loops it dispatched and merged.
 fn divergence(run: &Run) -> (Option<String>, (usize, usize)) {
-    let serial = execute(run, false);
+    let (serial, serial_steps) = execute(run, false);
     LOOPS.set((0, 0));
-    let d = match (serial, execute(run, true)) {
+    let (segmented, steps) = execute(run, true);
+    let d = match (serial, segmented) {
         (Ok(s), Ok(e)) => {
             let cells = (0..s.mem_used).all(|i| s.mem.cell(i) == e.mem.cell(i));
             let same = (s.cycles, s.mem_used, s.mem.len(), &s.unconstrained_reads, &s.trace)
@@ -166,6 +198,7 @@ fn divergence(run: &Run) -> (Option<String>, (usize, usize)) {
         (Ok(_), Err(e)) => Some(format!("error `{e}`, the serial run succeeds")),
         (Err(s), Ok(_)) => Some(format!("succeeds, serial error `{s}`")),
     };
+    let d = d.or_else(|| (steps != serial_steps).then(|| "hands on other `KECCAK` steps".into()));
     (d, LOOPS.get())
 }
 
@@ -198,6 +231,13 @@ fn plain_loop_runs_as_segments() {
     }
 }
 
+/// Moves the frames of iterations `k..` a frame further: iteration i's `loop` entry gives iteration i + 1's frame.
+fn shift_frames(run: &mut Run, frame0: usize, k: usize) {
+    for (i, entry) in run.1[0].1.iter_mut().enumerate().skip(k - 1) {
+        entry[1] = address(frame0 + (i + 2) * STRIDE);
+    }
+}
+
 /// A loop whose frames lie a frame further from iteration `k` on runs serially, without dispatching a segment, when the
 /// serial run checks iteration `k`'s start: for `k` from 3 to `FIRST`. From `FIRST + 1`, which a segment runs, it
 /// dispatches and falls back.
@@ -205,51 +245,97 @@ fn plain_loop_runs_as_segments() {
 fn unpredicted_start_is_not_dispatched() {
     let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
     for k in 3..=FIRST + 1 {
-        let (program, mut streams) = plain(FRAME0, &iterations, false);
-        // Iteration i's entry gives iteration i + 1's frame.
-        for (i, entry) in streams[0].1.iter_mut().enumerate().skip(k - 1) {
-            entry[1] = address(FRAME0 + (i + 2) * STRIDE);
-        }
+        let mut run = plain(FRAME0, &iterations, false);
+        shift_frames(&mut run, FRAME0, k);
         let dispatched = if k > FIRST { merges() } else { 0 };
-        assert_eq!(
-            divergence(&(program, streams)),
-            (None, (dispatched, 0)),
-            "from iteration {k}"
-        );
+        assert_eq!(divergence(&run), (None, (dispatched, 0)), "from iteration {k}");
     }
 }
 
-/// An iteration the serial run checks links a cell of the first segment's own frame, which that segment writes: the
-/// segments see memory as they find it, so the run is the serial one, wherever the frames lie.
+/// A loop whose iteration `k` alone runs in a spare frame, past the others, runs serially without dispatching a
+/// segment, for `k` from 3 to `FIRST`: the serial run checks each of these starts, not only the last. At `k = FIRST`
+/// the check is what starts the first segment where the serial run is: without it the segments merge into another run.
 #[test]
-fn checked_iteration_linking_a_segment_cell_is_serial() {
-    for frame0 in [FRAME0, LOWER[0], LOWER[1]] {
-        for i in 2..FIRST {
+fn detoured_start_is_not_dispatched() {
+    let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+    for k in 3..=FIRST {
+        let mut run = plain(FRAME0, &iterations, false);
+        run.1[0].1[k - 1][1] = address(FRAME0 + (ITERATIONS + 1) * STRIDE);
+        assert_eq!(divergence(&run), (None, (0, 0)), "iteration {k}");
+    }
+}
+
+/// A loop whose prefix accesses iteration `k`'s argument cell, so that the cell's count is not the predicted one, runs
+/// serially without dispatching a segment, for `k` from 3 to `FIRST`. The frames lie below `LOW`, where every segment
+/// takes its first frame's arguments from the prediction.
+#[test]
+fn unpredicted_argument_is_not_dispatched() {
+    let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+    let frame0 = LOWER[0];
+    for k in 3..=FIRST {
+        let prefix = [set(311, address(frame0 + k * STRIDE)), deref(311, 310)];
+        let run = program(frame0, &iterations, false, false, prefix);
+        assert_eq!(divergence(&run), (None, (0, 0)), "iteration {k}");
+    }
+}
+
+/// An iteration the serial run checks touches the frame of a segment, which writes that cell: it links a cell of the
+/// first segment's frame, or writes the argument cell of a later segment's first frame. The segments see memory as
+/// the dispatch finds it, so the run is the serial one. The frames lie above `LOW`, where a segment owns its frames.
+#[test]
+fn checked_iteration_touching_a_segment_frame_is_serial() {
+    let fp = |i: usize| FRAME0 + i * STRIDE;
+    for i in 2..FIRST {
+        let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+        iterations[i].ptrs[0] = fp(FIRST) + 30;
+        iterations[FIRST].wptrs[0] = fp(FIRST) + 30;
+        let run = plain(FRAME0, &iterations, false);
+        assert_eq!(divergence(&run).0, None, "link from iteration {i}");
+        for b in FIRST + 1..ITERATIONS - 1 {
             let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
-            let cell = frame0 + FIRST * STRIDE + 30;
-            iterations[i].ptrs[0] = cell;
-            iterations[FIRST].wptrs[0] = cell;
-            let run = plain(frame0, &iterations, false);
-            assert_eq!(divergence(&run).0, None, "frame0 {frame0}, iteration {i}");
+            iterations[i].wptrs[0] = fp(i) + 24;
+            iterations[i].ptrs[0] = fp(b);
+            let run = plain(FRAME0, &iterations, false);
+            assert_eq!(divergence(&run).0, None, "write from iteration {i} into frame {b}");
         }
     }
 }
 
-/// A segment sees its own cells as memory holds them when the loop starts, so a run whose prefix writes or links a
+/// A loop with a `KECCAK` row an iteration hands on the serial run's steps, in order, when its segments merge and when
+/// they fall back to the serial rerun, which hands on only the steps the first run did not.
+#[test]
+fn keccak_steps_are_the_serial_ones() {
+    let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+    let mut run = program(FRAME0, &iterations, false, true, no_prefix());
+    let (serial, steps) = execute(&run, false);
+    assert!(serial.is_ok(), "{:?}", serial.err());
+    assert_eq!(steps.len(), ITERATIONS);
+    assert_eq!(divergence(&run), (None, (merges(), merges())), "merged");
+    shift_frames(&mut run, FRAME0, FIRST + 1);
+    assert_eq!(divergence(&run), (None, (merges(), 0)), "fallen back");
+}
+
+/// A segment sees its own cells as memory holds them when the loop dispatches, so a run whose prefix writes or links a
 /// later iteration's frame gives the serial result, for every frame a segment may start at. Writing a frame's argument
 /// cell makes the iteration before it conflict at its `MUL`; linking an own cell with a low cell carries the
 /// iteration's later write to the low cell.
 #[test]
 fn prefix_touching_own_cells_is_serial() {
     let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
-    for b in 3..ITERATIONS - 1 {
+    for b in FIRST..ITERATIONS - 1 {
         let fp = FRAME0 + b * STRIDE;
-        let argument = program(FRAME0, &iterations, false, [set(311, word(9)), set(fp, word(9))]);
-        assert_eq!(execute(&argument, false).err().map(|e| e.pc), Some(10), "frame {b}");
+        let argument = program(FRAME0, &iterations, false, false, [set(311, word(9)), set(fp, word(9))]);
+        assert_eq!(execute(&argument, false).0.err().map(|e| e.pc), Some(10), "frame {b}");
         let mut linked = iterations.clone();
         linked[b].wptrs[0] = fp + 25;
-        let link = program(FRAME0, &linked, false, [set(311, address(fp + 25)), deref(311, 305)]);
-        assert_eq!(execute(&link, false).unwrap().mem.word(305), word(7), "frame {b}");
+        let link = program(
+            FRAME0,
+            &linked,
+            false,
+            false,
+            [set(311, address(fp + 25)), deref(311, 305)],
+        );
+        assert_eq!(execute(&link, false).0.unwrap().mem.word(305), word(7), "frame {b}");
         for (name, run) in [("argument", argument), ("link", link)] {
             assert_eq!(divergence(&run).0, None, "{name} in frame {b}");
         }
@@ -291,7 +377,7 @@ fn random_links_and_stores_merge_as_serial() {
             })
             .collect();
         let run = plain(frame0, &iterations, heap);
-        failing += usize::from(execute(&run, false).is_err());
+        failing += usize::from(execute(&run, false).0.is_err());
         let (d, (dispatched, ok)) = divergence(&run);
         assert_eq!(d, None, "case {case}");
         (merged, fell_back) = (merged + ok, fell_back + dispatched - ok);

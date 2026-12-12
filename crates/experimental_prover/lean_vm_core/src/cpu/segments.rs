@@ -36,13 +36,16 @@ const LOW: u32 = 1 << 16;
 /// Fewest iterations per segment: fewer cost more to merge than they save.
 const MIN_ITERATIONS: usize = 8;
 
-/// The first iteration a segment runs. The serial run checks the predicted starts of iterations 3 to `FIRST`: a loop
-/// whose iterations pop a varying number of entries, or grow the heap by a varying amount, mispredicts a later start,
-/// and a dispatch on it runs its segments only to throw them away and run the whole program again serially.
+/// The first iteration a segment runs. The serial run checks the predicted starts and arguments of iterations 3 to
+/// `FIRST`, each, before it dispatches. A loop whose iterations pop a varying number of entries, or grow the heap by a
+/// varying amount, mispredicts a later start, and a dispatch on it runs its segments only to throw them away and run
+/// the whole program again serially; each further check costs one iteration run serially and lets fewer such loops
+/// through. The check of iteration `FIRST` also starts the first segment where the serial run is
+/// (`detoured_start_is_not_dispatched`).
 const FIRST: usize = 5;
 
-/// Whether a stream of `entries` may be a loop's that runs as segments: the iterations up to [`FIRST`], two segments,
-/// and the last.
+/// Whether a stream of `entries` may be a loop's that runs as segments: the [`FIRST`] iterations before the segments,
+/// two segments, and the last.
 pub(super) fn may_be_loop(entries: usize) -> bool {
     entries > FIRST + 2 * MIN_ITERATIONS
 }
@@ -225,6 +228,8 @@ pub(super) fn run(
         if segments < 2 || !reserved || pred.dnf != heap0 || reach >= u64::from(MAX_CELLS) {
             continue;
         }
+        // The first segment starts from the prediction for iteration `FIRST`: its check is what makes that the serial
+        // run's state.
         for k in 3..=FIRST {
             if !walk(plan, m, run, step, stop(k))? {
                 break 'loops;
@@ -283,6 +288,10 @@ fn dispatch(
     bounds: &[usize],
 ) -> bool {
     let segments = bounds.len() - 1;
+    debug_assert!(
+        start_of(run) == pred.start(bounds[0]),
+        "the first segment starts where the run is"
+    );
     // Where the segments' own cells begin: below it, every cell is as the dispatch found it.
     let par_lo = pred
         .own(bounds[0], bounds[segments])
