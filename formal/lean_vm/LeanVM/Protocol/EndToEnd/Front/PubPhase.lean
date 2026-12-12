@@ -26,8 +26,9 @@ followed by a return (`publicInputPhase_eq`).
 the ArkLib phase (`publicInputPhase`) reads an empty message and pools, for every line, the value
 it computes from the statement, the line through its two cells. When the instance's statement is
 the digest's (`digestHalves publicInput = (input.word0, input.word1)`, `PublicInput.ofDigest`),
-those values are the program's limbs (`lineValue_eq_pubLimb`): the program's two claims are the
-phase's two line claims (`lineClaim_eq`). No mismatch.
+those values are the program's limbs (`lineValue_eq_pubLimb`; limb `2` of both halves is zero, as
+is the third line): the program's three claims are the phase's three line claims (`lineClaim_eq`).
+No mismatch.
 
 **The specification** (`pubPhaseSpec`). Doom quantifies over the candidates `C h₀` bound by the
 history (for the leanVM program, the candidates of the level-0 commitment, `Candidates`); `toI`
@@ -48,7 +49,7 @@ The phase makes no prover move, so its challenge joins the group of the challeng
 the specification's lead is `L₀/|E|` plus the follower's.
 
 **What the layout must give** (bridge A, `pubLayoutHyp`): a claim of the program on memory
-column `j < 2` at the public point `(r, 0, …, 0)` holds of a candidate only if the instance's claim
+column `j < 3` at the public point `(r, 0, …, 0)` holds of a candidate only if the instance's claim
 on `MEM_j` at `linePoint r` holds of its reading `toI`.
 
 **At every Keccak region.** The fidelity and the specification are stated at
@@ -74,16 +75,16 @@ def pubPoint (layout : Verifier.Layout) (r : E) : List E :=
 
 /-- The program's value of memory limb `ℓ` at the challenge: the line through limb `ℓ` of the
 digest's two halves, `multilinear_eval([first.c_ℓ, second.c_ℓ], [r])` (`lib.rs`). -/
-def pubLimb (publicInput : Digest256) (r : E) (ℓ : Fin 2) : E :=
+def pubLimb (publicInput : Digest256) (r : E) (ℓ : Fin 3) : E :=
   multilinearEval [ofK ((digestHalves publicInput).1.limb ℓ),
     ofK ((digestHalves publicInput).2.limb ℓ)] [r]
 
-/-- The program's claims: the two limbs on the two memory columns at the public point
+/-- The program's claims: the three limbs on the three memory columns at the public point
 (`lib.rs`). -/
 def pubClaims (layout : Verifier.Layout) (publicInput : Digest256) (r : E) :
     List Verifier.ColumnClaim :=
   List.zipWith (fun column value ↦ ⟨column, pubPoint layout r, value⟩)
-    [memory0, memory1] (([0, 1] : List (Fin 2)).map (pubLimb publicInput r))
+    [memory0, memory1, memory2] (([0, 1, 2] : List (Fin 3)).map (pubLimb publicInput r))
 
 /-- The public-input phase is a challenge, then the claims. -/
 theorem publicInputPhase_eq (layout : Verifier.Layout) (publicInput : Digest256) :
@@ -92,7 +93,7 @@ theorem publicInputPhase_eq (layout : Verifier.Layout) (publicInput : Digest256)
           r) := rfl
 
 /-- The limb, computed: `(1 + r)·h₀,ℓ + r·h₁,ℓ`. -/
-theorem pubLimb_eq (publicInput : Digest256) (r : E) (ℓ : Fin 2) :
+theorem pubLimb_eq (publicInput : Digest256) (r : E) (ℓ : Fin 3) :
     pubLimb publicInput r ℓ =
       (1 + r) * ofK ((digestHalves publicInput).1.limb ℓ) +
         r * ofK ((digestHalves publicInput).2.limb ℓ) := by
@@ -107,10 +108,10 @@ variable (prog : LeanIsaProgram) (s : LeanIsa.Sizes)
   {fl : Option (KeccakRegion (LeanIsa.shape prog s))}
 
 /-- **The phase's line values are the program's limbs.** When the statement is the digest's, the
-value the ArkLib phase computes for line `j` (`MEMORY_0, MEMORY_1`) is the program's limb
+value the ArkLib phase computes for line `j` (`MEMORY_0, MEMORY_1, MEMORY_2`) is the program's limb
 `j`. -/
 theorem lineValue_eq_pubLimb {publicInput : Digest256} {input : PublicInput}
-    (hinput : digestHalves publicInput = (input.word0, input.word1)) (r : E) (j : Fin 2) :
+    (hinput : digestHalves publicInput = (input.word0, input.word1)) (r : E) (j : Fin 3) :
     PublicInput.lineValue (leanIsaWith prog s fl) r
       ((leanIsaWith prog s fl).publicLines input)[j] = pubLimb publicInput r j := by
   rw [pubLimb_eq, hinput]
@@ -120,7 +121,7 @@ theorem lineValue_eq_pubLimb {publicInput : Digest256} {input : PublicInput}
 /-- The phase's claim on line `j` is the program's claim on memory column `j`, read on the
 instance: `MEM_j` at `linePoint r`, at the program's limb. -/
 theorem lineClaim_eq {publicInput : Digest256} {input : PublicInput}
-    (hinput : digestHalves publicInput = (input.word0, input.word1)) (r : E) (j : Fin 2) :
+    (hinput : digestHalves publicInput = (input.word0, input.word1)) (r : E) (j : Fin 3) :
     PublicInput.lineClaim (leanIsaWith prog s fl) r
       ((leanIsaWith prog s fl).publicLines input)[j] =
       ⟨LeanIsa.memCol j.castSucc, PublicInput.linePoint s.logMem_pos r,
@@ -156,10 +157,10 @@ def PubPostWith (publicClaims : List Verifier.ColumnClaim) (h : List Ev) : Prop 
     (leanIsaWith prog s fl).auxAt pt.toList (toI q))
 
 /-- **What the public-input phase needs of the layout** (bridge A): the program's claim on memory
-column `j < 2` at the public point holds of a candidate only if the instance's claim on `MEM_j` at
+column `j < 3` at the public point holds of a candidate only if the instance's claim on `MEM_j` at
 `(r, 0, …, 0)` holds of its reading. -/
 def pubLayoutHypWith : Prop :=
-  ∀ (j : Fin 2) (r v : E) (q : Column layout.stackLog),
+  ∀ (j : Fin 3) (r v : E) (q : Column layout.stackLog),
     H ⟨j.val, pubPoint layout r, v⟩ q →
       Protocol.ColumnClaim.Holds (toI q)
         (⟨LeanIsa.memCol j.castSucc, (PublicInput.linePoint s.logMem_pos r : Vector E s.logMem), v⟩ :
@@ -217,12 +218,12 @@ theorem good_imp_state (hlayout : pubLayoutHypWith prog s fl layout toI H)
     Vector.toList_replicate, List.mem_append, List.mem_replicate, List.mem_map] at hc
   rcases hc with ⟨-, rfl⟩ | ⟨l, hl, rfl⟩
   · rfl
-  · obtain ⟨j, rfl⟩ : ∃ j : Fin 2, ((leanIsaWith prog s fl).publicLines input)[j] = l := by
+  · obtain ⟨j, rfl⟩ : ∃ j : Fin 3, ((leanIsaWith prog s fl).publicLines input)[j] = l := by
       obtain ⟨j, hj, hjl⟩ := List.mem_iff_getElem.mp hl
       exact ⟨⟨j, by simpa using hj⟩, by simpa using hjl⟩
     rw [lineClaim_eq prog s (fl := fl) hinput r j]
     refine hlayout j r _ q (hcl _ ?_)
-    fin_cases j <;> simp [pubClaims, memory0, memory1]
+    fin_cases j <;> simp [pubClaims, memory0, memory1, memory2]
 
 /-! ## The escape -/
 
