@@ -24,7 +24,7 @@ name; the loop's iteration `t`'s output run in its frame (`sqStRuns`).
 
 **The statement** (`LpAtDE`, `LpAtE.lean`): with the helper at `fp`, on every memory holding the caller's words
 `Lin fp` (the sponge `S0` at `fs0`, the window table at `tabs`, squeeze `j`'s positions `qwPosOf d (w j) i` in
-the records at `queries`, offset `j·(128/d) + i`, and the pointers into decoder `j`'s run `qWins` past them),
+the records at `queries`, offset `j·(192/d) + i`, and the pointers into decoder `j`'s run `qWins` past them),
 squeeze `j ≥ 1`'s word the challenge of the squeeze state `j` from `S0`, the helper relates
 `[w 0, fs0, queries, tabs, g^S]` to the last row's pointer (`lpLast`), handing back the decoders' runs and the
 loop's output runs.
@@ -76,13 +76,13 @@ def lpN (fs : FnId → ℕ) (name loop : FnId) (S d cd : ℕ) : ℕ :=
   fs name + (S + 1) + (fs (dqwName d cd) + sqTot fs (lpLvP d cd) loop (S - 1) 0)
 
 /-- The caller's words `level_positions` reads, on a memory: the window table at `tabs`, and in
-the records at `queries`, at offset `j·(128/d) + i`, squeeze `j`'s position `i` (of its word `w j`)
+the records at `queries`, at offset `j·(192/d) + i`, squeeze `j`'s position `i` (of its word `w j`)
 and, `qWins` past it, the pointer into decoder `j`'s run (its frame at `dfp j`). -/
 def LpMem (cert : FnId → V → ℕ) (S d cd : ℕ) (dfp : ℕ → ℕ) (w : ℕ → E)
     (queries tabs : E) (rd : Reader) : Prop :=
-  WinTabs rd tabs ∧ ∀ j < S, ∀ i < 128 / d,
-    LoadHolds rd queries (j * (128 / d) + i) (eOfNat (qwPosOf d (w j) i)) ∧
-    LoadHolds rd queries (qWins + (j * (128 / d) + i))
+  WinTabs rd tabs ∧ ∀ j < S, ∀ i < 192 / d,
+    LoadHolds rd queries (j * (192 / d) + i) (eOfNat (qwPosOf d (w j) i)) ∧
+    LoadHolds rd queries (qWins + (j * (192 / d) + i))
       (qwPtrAt cert (dqwName d cd) (dfp j) d cd i)
 
 end
