@@ -79,9 +79,9 @@ theorem VtMem.bcp (M : VtMem H B cert fs S₀ fp fps rd) : ReadsAt rd (ptr B.bcp
 
 /-- The bytecode share's words, at the cursor. -/
 theorem VtMem.bcWord (h : H.Ok) (M : VtMem H B cert fs S₀ fp fps rd) {i : ℕ} (hi : i < 10) :
-    LoadHolds rd (ptr B.cur) (4 + i) (H.bcW.getD i 0) := by
+    LoadHolds rd (ptr B.cur) (5 + i) (H.bcW.getD i 0) := by
   have m := (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).1
-  have := m (4 + i) (by simp [h.hx5, h.hbcW]; omega)
+  have := m (5 + i) (by simp [h.hx5, h.hbcW]; omega)
   rw [List.getElem_append_right (by simp [h.hx5])] at this
   simp only [h.hx5, Nat.add_sub_cancel_left] at this
   rw [List.getD_eq_getElem _ _ (by rw [h.hbcW]; exact hi)]
@@ -89,26 +89,38 @@ theorem VtMem.bcWord (h : H.Ok) (M : VtMem H B cert fs S₀ fp fps rd) {i : ℕ}
 
 theorem vtAB_param {i : ℕ} (hi : i < 17) : σh (.n i) = (H.args B).getD i 0 := vt_param rfl hi
 
-/-- **Statements `0 ..< 1628`**, and the share's second permutation's run. -/
+/-- **Statements `0 ..< vtFreshEnd`**, the share's second permutation's run and its challenge. -/
 theorem vtAB_share (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
-    (∀ s ∈ vtPre.take 1628, VSH (coreProgram.Rel rd) rd σh s) ∧ VtHS 0 1628 rd σh ∧
-      σh (.n 1625) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧
-      RunOf σh (vRun 1576 13) (H.bcR 1).1.state := by
+    (∀ s ∈ vtPre.take vtFreshEnd, VSH (coreProgram.Rel rd) rd σh s) ∧ VtHS 0 vtFreshEnd rd σh ∧
+      σh (.n (val% «verify_tables» "challenge@1")) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧
+      RunOf σh (vRun 1625 13) (H.bcR 1).1.state := by
   have hl : (H.args B).length = 17 := rfl
   have hw : ∀ i < 1650, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   have P0 := vtP_holds H B cert fs S₀ fp le_rfl h hs M.low M.linP hw
   have m0 := M.fs0
   have p0 : σh (.n 0) = ptr B.fsE := vtAB_param (by norm_num)
   have p1 : σh (.n 1) = ptr B.cur := vtAB_param (by norm_num)
-  have S1 := vtB_share0 (rd := rd) (w := vtWo H B cert fs fp fps) hl
-    (fun i hi ↦ ⟨_, by rw [p0]; exact m0 (8 + i) (by simp [cellsList]; omega)⟩)
-    (fun i hi ↦ ⟨_, by rw [p1]; exact M.bcWord h (by omega)⟩)
-  have hall := forall_slice_join (a := 0) (l1 := 1650) (l2 := 30) (by simpa using P0) S1
-  have hS : VtHS 0 1628 rd σh := VtHS.of_vsh (by simpa using hall)
+  -- the first permutation's outputs are `KECCAK` cells
+  have hP : VtHS 0 1651 rd σh := VtHS.of_vsh (by simpa using P0)
+  have ka := hP.atomAt 1220 (.keccak ([.n 827, .n 829, .n 837, .n 839, .n 847, .n 849, .n 1175, .n 1177, .n 1191,
+    .n 1192, .n 1193, .n 1194, .n 1195] ++ zeroSlots 1197) (vRun 1201 13) fsFlags) (by decide +kernel)
+  have hst : ∀ k < 5, (σh (.n (1209 + k))).limb 2 = 0 := fun k hk ↦ by
+    have := (keccakHolds_fs.mp ka.2.2).2.2 ⟨8 + k, by omega⟩
+    simp only [vRun, List.map_map, List.getD_eq_getElem?_getD, List.getElem?_map,
+      List.getElem?_range (show 8 + k < 13 by omega), Option.map_some, Option.getD_some, Function.comp_apply] at this
+    rw [show 1209 + k = 1201 + (8 + k) by omega, this]
+    exact cellsOfState_limb2 _ _ _
+  have hcur8 : ∀ i < 8, LoadHolds rd (σh (.n 1)) i ((H.xs5 ++ H.bcW).getD i 0) := fun i hi ↦ by
+    have m := (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).1
+    rw [p1, List.getD_eq_getElem _ _ (by simp [h.hx5, h.hbcW]; omega)]
+    exact m i (by simp [h.hx5, h.hbcW]; omega)
+  have S1 := vtB_share0 (rd := rd) (w := vtWo H B cert fs fp fps) hl hcur8 hst
+  have hall := forall_slice_join (a := 0) (l1 := 1651) (l2 := vtFreshEnd - 1651) (by simpa using P0) S1
+  have hS : VtHS 0 vtFreshEnd rd σh := VtHS.of_vsh (by simpa using hall)
   have hcur : ReadsAt rd (σh (.n 1)) (H.xs5 ++ H.bcW) := by
     rw [p1]; exact (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).1
-  obtain ⟨e1576, hrun, -⟩ := vt_share_run h.toR hS hS₀ (by rw [p0]; exact (vt_stateAt_cells m0).ptrOf) hcur
-  exact ⟨by simpa using hall, hS, e1576, hrun⟩
+  obtain ⟨ech, hrun, -⟩ := vt_share_run h.toR hS hS₀ (by rw [p0]; exact (vt_stateAt_cells m0).ptrOf) hcur
+  exact ⟨by simpa using hall, hS, ech, hrun⟩
 
 /-- The tail rounds' returns: the oracle's. -/
 theorem vtAB_otrRet {k c : ℕ} (hk : k < 3) (hc : c < 4) :

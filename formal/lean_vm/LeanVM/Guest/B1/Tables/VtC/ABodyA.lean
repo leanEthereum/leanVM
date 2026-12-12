@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Tables.VtC.AIdent
 public import LeanVM.Guest.B1.Tables.VtC.AObl
 import LeanVM.Guest.B1.Tables.VtC.BGlue
+import LeanVM.Guest.B1.Tables.VtC.BGlueGen
 import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
@@ -17,8 +18,8 @@ import LeanVM.Guest.Data.ValNames.verify_tables
 /-!
 # Up to the first tail round
 
-`vtShareRest`, `vtB_share0`: statements `1598 ..< 1628` (the share's two permutations and the reads they
-absorb) hold by evaluation on a memory holding `fs0`'s capacity cells and the cursor's words `4 ..< 7`.
+`vtB_share0`: statements `1651 ..< vtFreshEnd` (the share's three words, the second permutation and its
+challenge) hold by evaluation on a memory holding the cursor's eight words.
 `vt_tail_bcR`: the tail rounds' data (`VtHonest.kidsIn`) are the slot sumcheck's rounds `1 ..< 4`
 (`VtHonest.bcR`). `vt_share_run`: on the stream words, the share's second permutation's run is the state
 before round `1`, its challenge round `0`'s.
@@ -32,51 +33,57 @@ open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
-/-- The statements of `1598 ..< 1628` evaluation does not settle. -/
-noncomputable def vtShareRest : List Stmt := [
-    .atom (.load (.n 1595) (.n 0) 8), .atom (.load (.n 1538) (.n 0) 9), .atom (.load (.n 1539) (.n 0) 10),
-    .atom (.load (.n 1540) (.n 0) 11), .atom (.load (.n 1605) (.n 0) 12),
-    .atom (.keccak ([.n 823, .n 822, .n 840, .n 842, .n 1178, .n 1150, .n 1163, .n 1196, .n 1595, .n 1538,
-      .n 1539, .n 1540, .n 1605] ++ zeroSlots 1543) (vRun 1547 13) fsFlags),
-    .atom (.load (.n 1605) (.n 1) 4), .atom (.load (.n 1615) (.n 1) 5), .atom (.load (.n 1568) (.n 1) 6),
-    .atom (.keccak ([.n 1561, .n 1562, .n 1624, .n 1638, .n 1572, .n 1573, .n 1574, .n 1575, .n 1555, .n 1556,
-      .n 1557, .n 1558, .n 1559] ++ zeroSlots 1543) (vRun 1576 13) fsFlags)]
-
-theorem vtShareRest_eq : stmtsEqb (((vtAt 1651).take 30).filter (fun s ↦ !autoB s)) vtShareRest = true := by
-  decide +kernel
-
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
 local notation "σv" => vtσ rd w args
 
-/-- **Statements `1598 ..< 1628`**: `fs0`'s capacity cells and the cursor's words `4 ..< 7` read. -/
-theorem vtB_share0 (hl : args.length = 17) (hcap : ∀ i < 5, ∃ v, LoadHolds rd (σv (.n 0)) (8 + i) v)
-    (hc : ∀ i < 3, ∃ v, LoadHolds rd (σv (.n 1)) (4 + i) v) :
-    ∀ s ∈ (vtPre.drop 1598).take 30, VSH (coreProgram.Rel rd) rd σv s := by
-  have hz : σv (.n 1609) = 0 ∧ σv (.n (1543 + 1)) = 0 :=
-    ⟨(vt_constAt hl 1669 (by decide +kernel)).trans word_zero, (vt_constAt hl 1672 (by decide +kernel)).trans word_zero⟩
-  refine vt_blockR hl 1651 30 vtShareRest vtShareRest_eq fun s hs _ ↦ ?_
-  simp only [vtShareRest, List.mem_cons, List.not_mem_nil, or_false] at hs
-  obtain ⟨v0, h0⟩ := hcap 0 (by norm_num)
-  obtain ⟨v1, h1⟩ := hcap 1 (by norm_num)
-  obtain ⟨v2, h2⟩ := hcap 2 (by norm_num)
-  obtain ⟨v3, h3⟩ := hcap 3 (by norm_num)
-  obtain ⟨v4, h4⟩ := hcap 4 (by norm_num)
-  obtain ⟨u0, c0⟩ := hc 0 (by norm_num)
-  obtain ⟨u1, c1⟩ := hc 1 (by norm_num)
-  obtain ⟨u2, c2⟩ := hc 2 (by norm_num)
-  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
-  · exact (vt_readAt hl 1653 (by decide +kernel) (by decide +kernel) h0).2
-  · exact (vt_readAt hl 1601 (by decide +kernel) (by decide +kernel) h1).2
-  · exact (vt_readAt hl 1602 (by decide +kernel) (by decide +kernel) h2).2
-  · exact (vt_readAt hl 1603 (by decide +kernel) (by decide +kernel) h3).2
-  · exact (vt_readAt hl 1664 (by decide +kernel) (by decide +kernel) h4).2
-  · exact vtB_keccakAt hl 1610 (by decide +kernel) rfl rfl hz
-  · exact (vt_readAt hl 1611 (by decide +kernel) (by decide +kernel) c0).2
-  · exact (vt_readAt hl 1675 (by decide +kernel) (by decide +kernel) c1).2
-  · exact (vt_readAt hl 1619 (by decide +kernel) (by decide +kernel) c2).2
-  · exact vtB_keccakAt hl 1627 (by decide +kernel) rfl rfl hz
+/-- **Statements `1651 ..< vtFreshEnd`**: the share's three words read at the cursor, the second
+permutation and its challenge, the first permutation's state cells `KECCAK` cells. -/
+theorem vtB_share0 (hl : args.length = 17) {C : ℕ → E} (hcur : ∀ i < 8, LoadHolds rd (σv (.n 1)) i (C i))
+    (hst : ∀ k < 5, (σv (.n (1209 + k))).limb 2 = 0) :
+    ∀ s ∈ (vtPre.drop 1651).take (vtFreshEnd - 1651), VSH (coreProgram.Rel rd) rd σv s := by
+  have f6 := vtc_fsNext (rd := rd) (wo := w) hl (cur := .n 1) (off := 5) (b := 1595) (pos := 1653)
+    (by decide +kernel) (by decide +kernel) (hcur 5 (by norm_num))
+  have f7 := vtc_fsNext (rd := rd) (wo := w) hl (cur := .n 1) (off := 6) (b := 1605) (pos := 1664)
+    (by decide +kernel) (by decide +kernel) (hcur 6 (by norm_num))
+  have f8 := vtc_fsNext (rd := rd) (wo := w) hl (cur := .n 1) (off := 7) (b := 1615) (pos := 1675)
+    (by decide +kernel) (by decide +kernel) (hcur 7 (by norm_num))
+  have hpk : ∀ b ∈ [1214, 1595, 1605, 1615], (σv (.n (b + 6))).limb 2 = 0 ∧ (σv (.n (b + 8))).limb 2 = 0 := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro b (rfl | rfl | rfl | rfl)
+    · exact vtc_packTop hl (x := .n 1214) (b := 1215) (t := dsObserve) (pos := 1222) (by simp) (by decide +kernel)
+    · exact vtc_packTop hl (x := .n 1595) (b := 1596) (t := dsObserve) (pos := 1654) (by simp) (by decide +kernel)
+    · exact vtc_packTop hl (x := .n 1605) (b := 1606) (t := dsObserve) (pos := 1665) (by simp) (by decide +kernel)
+    · exact vtc_packTop hl (x := .n 1615) (b := 1616) (t := dsObserve) (pos := 1676) (by simp) (by decide +kernel)
+  have hk : ∀ v ∈ [.n 1220, .n 1222, .n 1601, .n 1603, .n 1611, .n 1613, .n 1621, .n 1623, .n 1209, .n 1210,
+      .n 1211, .n 1212, .n 1213], (σv v).limb 2 = 0 := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+    · exact (hpk 1214 (by simp)).1
+    · exact (hpk 1214 (by simp)).2
+    · exact (hpk 1595 (by simp)).1
+    · exact (hpk 1595 (by simp)).2
+    · exact (hpk 1605 (by simp)).1
+    · exact (hpk 1605 (by simp)).2
+    · exact (hpk 1615 (by simp)).1
+    · exact (hpk 1615 (by simp)).2
+    · exact hst 0 (by norm_num)
+    · exact hst 1 (by norm_num)
+    · exact hst 2 (by norm_num)
+    · exact hst 3 (by norm_num)
+    · exact hst 4 (by norm_num)
+  have hz : σv (.n 1197) = 0 ∧ σv (.n (1197 + 1)) = 0 :=
+    ⟨(vt_constAt hl 1216 (by decide +kernel)).trans word_zero, (vt_constAt hl 1217 (by decide +kernel)).trans word_zero⟩
+  refine forall_slice_join (a := 1651) (l1 := 34) (l2 := 5)
+    (vtB_glue_1651 hl hcur (f6.1 _ (by simp [fsNextT, fsPackT])) (f7.1 _ (by simp [fsNextT, fsPackT]))
+      (f8.1 _ (by simp [fsNextT, fsPackT])))
+    (vt_blockR hl 1685 5 [.atom (.keccak ([.n 1220, .n 1222, .n 1601, .n 1603, .n 1611, .n 1613, .n 1621, .n 1623,
+      .n 1209, .n 1210, .n 1211, .n 1212, .n 1213] ++ zeroSlots 1197) (vRun 1625 13) fsFlags)] (by decide +kernel)
+      fun s hs _ ↦ ?_)
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+  subst hs
+  exact vtB_keccakAt hl 1686 (by decide +kernel) rfl rfl hz hk
 
 end
 
@@ -125,15 +132,16 @@ end
 
 /-- **The share's second permutation's run is the state before the slot sumcheck's round `1`**, and its
 challenge round `0`'s, on the stream's words from a state with `H.S`'s capacity. -/
-theorem vt_share_run {H : VtHonest} (h : H.OkR) {rd : Reader} {σ : Val} (hs : VtHS 0 1628 rd σ)
+theorem vt_share_run {H : VtHonest} (h : H.OkR) {rd : Reader} {σ : Val} (hs : VtHS 0 vtFreshEnd rd σ)
     {S₀ : KeccakState} (hS₀ : capOf S₀ = capOf H.S) (ht : PtrOf rd (σ (.n 0)) S₀)
     (hcur : ReadsAt rd (σ (.n 1)) (H.xs5 ++ H.bcW)) :
-    σ (.n 1625) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧ RunOf σ (vRun 1576 13) (H.bcR 1).1.state ∧
+    σ (.n (val% «verify_tables» "challenge@1")) = bcCh (bcS0 H.s1 H.bcW) H.share (bcWs H.bcW) 0 ∧
+      RunOf σ (vRun 1625 13) (H.bcR 1).1.state ∧
       vtFreshWords σ = H.xs5 ++ H.bcW.take 3 := by
   obtain ⟨hr, hc, hrun⟩ := vt_freshR hs ht
   have hw : vtFreshWords σ = H.xs5 ++ H.bcW.take 3 := by
-    have hl7 : (H.xs5 ++ H.bcW.take 3).length = 7 := by simp [h.hx5, h.hbcW]
-    apply List.ext_getElem (by simp [vtFreshWords, hl7])
+    have hl8 : (H.xs5 ++ H.bcW.take 3).length = 8 := by simp [h.hx5, h.hbcW]
+    apply List.ext_getElem (by simp [vtFreshWords, hl8])
     intro i h1 h2
     have a := (hr i h1).2
     have b := (hcur i (by simp [h.hx5, h.hbcW] at h2 ⊢; omega)).2

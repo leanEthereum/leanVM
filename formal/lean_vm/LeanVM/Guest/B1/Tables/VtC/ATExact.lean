@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Tables.VtC.AObl
 public import LeanVM.Guest.Exact.Atoms
 import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.Exact.Free
+public import LeanVM.Guest.Exact.Pins
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
@@ -205,7 +206,7 @@ def vtTBitA (b : ℕ) : Atom := .hint (.bitsExp (.n (vtBoffV b)) 34 (.heap (.n (
 /-- The two limbs hints. -/
 def vtTLimbA : List Atom := [.hint (.limbs (.n 2) [.n 7743]), .hint (.limbs (.n 3) [.n 7747])]
 
-/-- **`verify_tables`' computed hints not pinned by the next atom.** -/
+/-- **`verify_tables`' computed hints `pinsAll` does not pin.** -/
 def vtTSites : List Atom :=
   (List.range 3).map vtTBitA ++
     (List.range 55).map (fun i ↦ vtTDigA (vtPushSel.getD i default).1 (vtPushSel.getD i default).2.2.1
@@ -213,7 +214,7 @@ def vtTSites : List Atom :=
     (List.range 49).map (fun i ↦ vtTDigA (vtCountSel.getD i default).1 (vtCountSel.getD i default).2.2.1
       (vtCountSel.getD i default).2.2.2.1) ++ vtTLimbA
 
-theorem vt_sites_okT : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ vtTSites)) pinsInverse
+theorem vt_sites_okT : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ vtTSites)) pinsAll []
     (core% «verify_tables» body) = true := by
   decide +kernel
 
@@ -268,6 +269,7 @@ theorem bitsExp_exactT {rd : Reader} {σ : Val} {v p : V} {off : ℕ} {P : E} (h
   rw [e, offBits]
   exact List.map_congr_left fun j _ ↦ bitE_eq_bitWord _
 
+set_option maxRecDepth 20000 in
 /-- **The limbs hints are exact** on the honest valuation: it evaluates them. -/
 theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
     ∀ a ∈ vtTLimbA, a.Exact rd (vtσ rd w args) := by
@@ -335,9 +337,9 @@ theorem vtT_root_exact {H : VtHonest} (hs : VtShape H) {B : VtBases} {cert : FnI
   obtain ⟨fn', hf', -, hb⟩ := vtFound
   have e : fn = fn' := Option.some.inj (hf.symm.trans hf')
   subst e
-  have hpin : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ vtTSites)) pinsInverse fn.body = true := by
+  have hpin : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ vtTSites)) pinsAll [] fn.body = true := by
     rw [hb, ← verify_tables_body]; exact vt_sites_okT
-  exact exactAt_of_walk hf hw (exact_of_sites hpin hw hes fun a ha _ ↦ vt_sites_exactT hs hq a ha)
+  exact exactAt_of_walk hf hw (exact_of_pins_sites hpin hw hes fun a ha _ ↦ vt_sites_exactT hs hq a ha)
 
 end
 end LeanVM.Guest.B1.Tables
