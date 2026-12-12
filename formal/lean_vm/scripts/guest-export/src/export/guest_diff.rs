@@ -16,7 +16,7 @@ use lean_da::BLOB_SYMBOLS;
 use isa::Prover;
 use lean_vm_core::StableProver;
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
-use primitives::field::F128;
+use primitives::field::F192;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
 use rand::rngs::StdRng;
@@ -25,7 +25,7 @@ use std::fmt::Write as _;
 
 thread_local! {
     /// The streams of the last node this thread aggregated, as the `FORGE` hook saw them.
-    static INSTALLED: std::cell::RefCell<Vec<(String, Vec<Vec<F128>>)>> = const { std::cell::RefCell::new(Vec::new()) };
+    static INSTALLED: std::cell::RefCell<Vec<(String, Vec<Vec<F192>>)>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Have the next node this thread aggregates record its streams in `INSTALLED`, unchanged.
@@ -48,11 +48,11 @@ impl Out {
         write!(self.0, "{n} ").unwrap();
     }
 
-    fn e(&mut self, x: F128) {
-        write!(self.0, "{:x} {:x} ", x.c0, x.c1).unwrap();
+    fn e(&mut self, x: F192) {
+        write!(self.0, "{:x} {:x} {:x} ", x.c0, x.c1, x.c2).unwrap();
     }
 
-    fn es(&mut self, xs: &[F128]) {
+    fn es(&mut self, xs: &[F192]) {
         self.n(xs.len());
         for &x in xs {
             self.e(x);
@@ -195,7 +195,7 @@ fn export(
         let fresh_value = from_scalar(unified_guest().bytecode().evaluate(&summary.bytecode_point).unwrap());
         gen_verify(kbc(), &summary).expect("the child fits");
         out.tag("fresh");
-        let point: Vec<F128> = summary.bytecode_point.iter().copied().map(from_scalar).collect();
+        let point: Vec<F192> = summary.bytecode_point.iter().copied().map(from_scalar).collect();
         out.es(&point);
         out.e(fresh_value);
         out.tag("proof");
@@ -236,7 +236,7 @@ fn export(
             for row in (0..matrix.n_blobs()).filter_map(|i| matrix.row(i)) {
                 out.n(row.len());
                 for &w in row {
-                    out.e(F128::from(w));
+                    out.e(F192::new(w as u64, (w >> 64) as u64, 0));
                 }
             }
         }
@@ -245,7 +245,7 @@ fn export(
     out.tag("batch");
     let rounds = |name: &str| stream(name).map_or(vec![], |e| e[0].clone());
     out.es(&rounds("bc_sumcheck_msgs"));
-    out.es(&stream("bc_star_hint").map_or(vec![F128::ZERO], |e| e[0].clone()));
+    out.es(&stream("bc_star_hint").map_or(vec![F192::ZERO], |e| e[0].clone()));
 
     out.tag("streams");
     out.n(streams.len());
@@ -272,7 +272,7 @@ fn export(
 /// The node's run as `scripts/export-prover-traces-rust.sh` writes a case, for `lake exe leanvm-execute`:
 /// the guest's bytecode, the public input, the advice (the installed streams) and the Rust interpreter's
 /// execution.
-fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F128>>)], public_input: [F128; 2]) {
+fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F192>>)], public_input: [F192; 2]) {
     let program = unified_guest();
     let exec = lean_vm_core::cpu::execute(program, streams, public_input).expect("the node executes");
     std::fs::create_dir_all(dir).unwrap();
@@ -285,7 +285,7 @@ fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F128>>)],
     std::fs::write(dir.join("advice.txt"), program.export_hints(&scalar_streams)).unwrap();
     let memory: Vec<u8> = (0..exec.mem.len())
         .map(|i| exec.mem.word(i))
-        .flat_map(|w| [w.c0, w.c1])
+        .flat_map(|w| [w.c0, w.c1, w.c2])
         .flat_map(u64::to_le_bytes)
         .collect();
     std::fs::write(dir.join("memory.bin"), memory).unwrap();

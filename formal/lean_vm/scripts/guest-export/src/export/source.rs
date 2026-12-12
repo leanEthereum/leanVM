@@ -28,6 +28,7 @@ fn expr(e: &Expr) -> String {
     let bin = |c: &str, a: &Expr, b: &Expr| format!("(.{c} {} {})", expr(a), expr(b));
     match e {
         Expr::Lit(n) => format!("(.lit {n})"),
+        Expr::WideLit(w) => format!("(.wide {} {} {})", w.c0, w.c1, w.c2),
         Expr::Gen => ".gen".into(),
         Expr::GPow(k) => format!("(.gpow {k})"),
         Expr::GenPow(x) => format!("(.genPow {})", expr(x)),
@@ -223,10 +224,10 @@ fn render_consts(ast: &Ast, consts: &[(String, String)], kbc: usize) -> String {
         writeln!(out, "/-- The global constant `{name}`. -/\ndef const_{name} : Nat := {value}\n").unwrap();
     }
     for (name, values) in &ast.const_arrays {
-        let items = list(values.iter().map(|v| format!("({}, {})", v.c0, v.c1)));
+        let items = list(values.iter().map(|&v| word(v)));
         writeln!(
             out,
-            "/-- The constant array `{name}`. -/\ndef arr_{name} : List (Nat × Nat) :=\n  data% {items}\n"
+            "/-- The constant array `{name}`. -/\ndef arr_{name} : List (Nat × Nat × Nat) :=\n  data% {items}\n"
         )
         .unwrap();
     }
@@ -276,8 +277,9 @@ fn render(ast: &Ast) -> String {
     out
 }
 
+/// A word as its three limbs.
 fn word(x: E) -> String {
-    format!("({}, {})", x.c0, x.c1)
+    format!("({}, {}, {})", x.c0, x.c1, x.c2)
 }
 
 /// The compiler's test programs, read from the tree of `lean_vm` (the directory `root`), each with the public input and
@@ -296,15 +298,15 @@ fn render_programs(root: &Path) -> String {
          test programs, `crates/zkdsl_compiler/tests/programs/*.py`.\n-/\n\nimport LeanVM.Guest.Source\n\n\
          namespace LeanVMTests.Guest.Programs\n\nopen LeanVM.Guest.Source\n\n/-- A test program: its AST, \
          the public input it publishes and its witness streams, each word as its limbs. -/\n\
-         structure TestProgram where\n  name : String\n  program : Program\n  publicInput : List (Nat × Nat)\n  \
-         streams : List (String × List (List (Nat × Nat)))\n\n",
+         structure TestProgram where\n  name : String\n  program : Program\n  publicInput : List (Nat × Nat × Nat)\n  \
+         streams : List (String × List (List (Nat × Nat × Nat)))\n\n",
     );
     let mut names = Vec::new();
     for path in paths {
         let file = path.file_stem().unwrap().to_string_lossy().into_owned();
         let src = std::fs::read_to_string(&path).unwrap();
         let ast = parse(&src).unwrap();
-        let mut public = vec![E::new(0, 0); 2];
+        let mut public = vec![E::new(0, 0, 0); 2];
         let mut streams: BTreeMap<String, Vec<Vec<E>>> = BTreeMap::new();
         for line in src.lines().map(str::trim) {
             if let Some(rest) = line.strip_prefix("# public_input:") {
@@ -321,7 +323,7 @@ fn render_programs(root: &Path) -> String {
             format!(
                 "({}, {})",
                 string(name),
-                list(values.iter().map(|v| format!("({}, {})", v.c0, v.c1)))
+                list(values.iter().map(|&v| word(v)))
             )
         }));
         let streams = list(streams.iter().map(|(k, es)| {
