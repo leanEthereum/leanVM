@@ -10,6 +10,7 @@ module
 import LeanVM.Protocol.Compile.Prog
 public import LeanVM.Protocol.Verifier.Phases
 public import LeanVM.Protocol.RunWithHash
+public import LeanVM.Protocol.EndToEnd.Claims
 import Mathlib.Data.List.GetD
 import Mathlib.Tactic.FinCases
 
@@ -38,11 +39,6 @@ open LeanVM.Semantics LeanVM.Protocol.Compile
 @[expose] public section
 
 /-! ## The claim-list form -/
-
-/-- A column claim as a claim on the stack, at its column's placement. -/
-def ColumnClaim.stackClaim (c : ColumnClaim) (layout : Layout) : StackClaim :=
-  let point := (layout.placement c.column).stackPoint c.point layout.stackLog
-  (fun x ↦ eqEval point x, c.value)
 
 /-- `tableTerms`, collecting the column claims of the evaluations. -/
 def tableTermsClaims (constraintPowers formPowers point : List E) :
