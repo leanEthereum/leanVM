@@ -45,7 +45,7 @@ hinted cells holding `h`'s words, when its stores hold at every valuation on tho
 hints that satisfies its other atoms. -/
 theorem relAtInP_of_run {P : Program} (hP : P.Wf) {f : FnId} {fn : Fn} (hf : P.find? f = some fn)
     {spec : List (ℕ × ℕ × ℕ)} {sts : List (ℕ × ℕ)} {k : ℕ}
-    (hpar : fn.params = (List.range k).map V.n) (hok : runOk spec sts fn.body k [] [] = true)
+    (hpar : fn.params = (List.range k).map V.n) (hok : runOk spec sts fn.body k [] [] [] = true)
     (hspk : ∀ q ∈ spec, q.1 < k) (hstk : ∀ s ∈ sts, s.1 < k) {R : ℕ → Prop}
     {args : List E} (hargs : args.length = k) {h : Val} (hK : ∀ v, IsInK (h v))
     (hptr : ∀ q ∈ spec, IsInK (args.getD q.1 0) ∧ ∀ off, q.2.1 ≤ off → off < q.2.2 →
@@ -61,11 +61,11 @@ theorem relAtInP_of_run {P : Program} (hP : P.Wf) {f : FnId} {fn : Fn} (hf : P.f
       walk τ fn.body = .ret es vs ∧ (∀ a, Stmt.atom a ∈ fn.body → a.Holds rd τ) ∧
       (∀ s cells, Stmt.atom (.hint (.witness s (.stack cells))) ∈ fn.body → ∀ v ∈ cells, τ v = h v) ∧
       RelAtInP P fs cert rd R (fun _ ↦ False) fp (fs f) f args (vs.map τ) (evPops rd τ es) := by
-  obtain ⟨A, vs, hbody, hA⟩ := runOk_atoms _ _ _ _ hok
-  have hI : RunInv rd spec sts [] [] k (fun v ↦ args.getD v.idx 0) :=
+  obtain ⟨A, vs, hbody, hA⟩ := runOk_atoms _ _ _ _ _ hok
+  have hI : RunInv rd spec sts [] [] [] k (fun v ↦ args.getD v.idx 0) :=
     ⟨hspk, hstk, fun q hq ↦ ⟨(hptr q hq).1, fun off hlo hhi ↦ ((hptr q hq).2 off hlo hhi).1⟩,
-      fun r hr ↦ absurd hr (by simp), fun j hj ↦ absurd hj (by simp)⟩
-  obtain ⟨τ, h1, h2, h3⟩ := exists_run hK fn.body k [] [] _ hok hI
+      fun r hr ↦ absurd hr (by simp), fun j hj ↦ absurd hj (by simp), fun r hr ↦ absurd hr (by simp)⟩
+  obtain ⟨τ, h1, h2, h3⟩ := exists_run hK fn.body k [] [] [] _ hok hI
   have hp : fn.params.map τ = args := by
     rw [hpar, List.map_map]
     refine List.ext_getElem (by simp [hargs]) fun i hi1 hi2 ↦ ?_
