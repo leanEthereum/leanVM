@@ -175,7 +175,7 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 theorem stream_eq (hbl : bytecode.length = 2 ^ 23) : vsStreamW (Coverage.childStream bytecode iv c) =
     sizeWords S.logMem S.rowsN S.rate ++ [S.x0, S.x1] ++ [S.oodN, S.oodV] ++ [S.busN] ++ S.xsG ++
       S.xsT ++ S.xsKk ++ [S.ringN] ++ S.xsW ++ streamPad (Coverage.childStream bytecode iv c) := by
-  rw [vsStreamW, streamPad, S.hstream, S.ood_inv.1, (S.bus_inv hbl).1, S.ring_inv.1, S.hxsK, S.xsKc_nil]
+  rw [vsStreamW, streamPad, S.hstream, S.ood_inv.1, S.bus_inv.1, S.ring_inv.1, S.hxsK, S.xsKc_nil]
   simp only [List.append_assoc, List.nil_append]
 
 variable (b : ℕ)
