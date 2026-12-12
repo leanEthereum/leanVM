@@ -163,7 +163,7 @@ theorem readMemory_c0_le {κ : ℕ} {f : MemoryImage κ} {i : ℕ} (h : At A i (
   have h' : At A i ((List.ofFn f).flatMap CostMachine.encode) := h
   have hc := readEs_price hA (List.ofFn f) i h'
   have hr := readEs_at h'
-  have hl : (CostMachine.encode f).length = 2 * 2 ^ κ := by
+  have hl : (CostMachine.encode f).length = 3 * 2 ^ κ := by
     change ((List.ofFn f).flatMap CostMachine.encode).length = _
     simp [List.length_flatMap, Function.comp_def, Nat.mul_comm]
   rw [List.length_ofFn] at hc hr
