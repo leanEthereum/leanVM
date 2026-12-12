@@ -24,7 +24,7 @@ Transcribed from:
   elsewhere;
 * `crates/isa/src/program.rs` (`encode`): the thirteen public program columns, the opcode then
   twelve operand slots (`BYTECODE_OPERANDS = 12`), offsets as g-powers, a `SET` immediate as its
-  two limbs, the `DEREF` store-mode flags as `0` or `1`, `KECCAK`'s ten offsets and flag word,
+  three limbs, the `DEREF` store-mode flags as `0` or `1`, `KECCAK`'s ten offsets and flag word,
   unused slots zero; `Program::from` stacks them at slots `3..16` (`OPCODE_SLOT = 3`);
 * `crates/isa/src/lib.rs`: the `DEREF` store mode as the flag pair
   `(f_pc, f_fp)`, `cell = (0, 0)`, `pc = (1, 0)`, `fp = (0, 1)`;
@@ -47,8 +47,8 @@ loading/correspondence theorem. Those interfaces require separate coverage or re
 
 ## Wrong readings excluded
 
-* `SET_CONSTANT`'s two limbs ride slots 5 and 6, coordinates 2 and 3 of the entry; coordinate 4,
-  the slot `DEREF` uses for `f_pc`, is a spare zero; `KECCAK`'s eleven operands ride slots 4 to 14
+* `SET_CONSTANT`'s three limbs ride slots 5, 6 and 7, coordinates 2, 3 and 4 of the entry, the
+  last the slot `DEREF` uses for `f_pc`; `KECCAK`'s eleven operands ride slots 4 to 14
   and its slot 15 is a spare zero (`decode_entry` on every constructor).
 * The flag pair `(1, 1)` decodes to nothing, and so does every pair that is not one of the
   three.

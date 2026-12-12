@@ -531,6 +531,12 @@ def writeCell (f : KeccakFlagBits) (O W : ℕ → K) (fill0 fill1 : K) (c : Fin 
   | some pc, 1 => E.ofLimbs (placeLimbs O W fill0 fill1 pc)[2] (placeLimbs O W fill0 fill1 pc)[3] 0
   | _, _ => E.ofLimbs lo hi 0
 
+/-- A written cell has a zero limb `2`. -/
+@[simp] theorem writeCell_limb_two (f : KeccakFlagBits) (O W : ℕ → K) (fill0 fill1 : K)
+    (c : Fin 13) : (writeCell f O W fill0 fill1 c).limb 2 = 0 := by
+  unfold writeCell
+  split <;> rfl
+
 /-- **The state's cells, written without a placed write**: the output's cells in the layout
 `outOdd`. -/
 theorem writeCell_state (f : KeccakFlagBits) (S : KeccakState) (W : ℕ → K) (fill0 fill1 : K)

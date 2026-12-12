@@ -10,6 +10,7 @@ module
 public import LeanVM.Semantics.KeccakCells
 public import Statement.Prover.Witness
 import Mathlib.Tactic.IntervalCases
+import Common.FieldLaws
 import Mathlib.Tactic.FinCases
 import Mathlib.Data.Fintype.Basic
 
@@ -56,18 +57,21 @@ theorem byteOf_not_lowBytes {o k : ℕ} (ho : o ≤ 8) (hk : k < 8) :
 /-- The bytes of the two cells `(a0, a1)`, `(b0, b1)` from byte `2c`, as `placedBytes` reads
 them. -/
 theorem placedBytes_lanes (c : Fin 8) (a0 a1 b0 b1 : UInt64) :
-    placedBytes c (E.ofLimbs (K.ofLane a0) (K.ofLane a1)) (E.ofLimbs (K.ofLane b0) (K.ofLane b1)) =
+    placedBytes c (E.ofLimbs (K.ofLane a0) (K.ofLane a1) 0)
+      (E.ofLimbs (K.ofLane b0) (K.ofLane b1) 0) =
       ((((List.range 8).map (byteOf a0) ++ (List.range 8).map (byteOf a1)) ++
         ((List.range 8).map (byteOf b0) ++ (List.range 8).map (byteOf b1))).drop (2 * c.val)).take
           18 := by
-  simp only [placedBytes, E.toBytes, K.toBytes, wordBytes_eq_map, E.limb]
+  simp only [placedBytes, K.toBytes, wordBytes_eq_map, E.limb]
   rfl
 
 set_option hygiene false in
 /-- One placed write's cells, byte by byte. -/
 local macro "placed_cells" : tactic => `(tactic| (
-  obtain ⟨⟨a0⟩, ⟨a1⟩⟩ := a
-  obtain ⟨⟨b0⟩, ⟨b1⟩⟩ := b
+  obtain ⟨⟨a0⟩, ⟨a1⟩, a2⟩ := a
+  obtain ⟨⟨b0⟩, ⟨b1⟩, b2⟩ := b
+  obtain rfl : a2 = 0 := ha
+  obtain rfl : b2 = 0 := hb
   simp only [LeanVM.Prover.keccakFills, hs, Prod.mk.injEq] at hf
   obtain ⟨-, rfl, rfl⟩ := hf
   have o0 := hO 0 (by decide)
@@ -89,10 +93,10 @@ local macro "placed_cells" : tactic => `(tactic| (
   simp only [Nat.add_zero] at w0
   rw [placedBytes_lanes] at o0 o1 o25 o26 o27 o28 o29 o30 o31 o32 o33 o34
   simp only [placeLimbs]
-  refine ⟨congrArg₂ E.ofLimbs (K.ext_lane (eq_of_bytes fun k hk ↦ ?_))
-    (K.ext_lane (eq_of_bytes fun k hk ↦ ?_)),
-    congrArg₂ E.ofLimbs (K.ext_lane (eq_of_bytes fun k hk ↦ ?_))
-    (K.ext_lane (eq_of_bytes fun k hk ↦ ?_))⟩ <;>
+  refine ⟨E.ext_c (K.ext_lane (eq_of_bytes fun k hk ↦ ?_))
+    (K.ext_lane (eq_of_bytes fun k hk ↦ ?_)) rfl,
+    E.ext_c (K.ext_lane (eq_of_bytes fun k hk ↦ ?_))
+    (K.ext_lane (eq_of_bytes fun k hk ↦ ?_)) rfl⟩ <;>
   interval_cases k <;>
   simp [o0, o1, o25, o26, o27, o28, o29, o30, o31, o32, o33, o34, w0, w1,
     w2, E.limb, byteOf_valueWindow, byteOf_lowBytes, byteOf_not_lowBytes, List.range_succ,
@@ -103,11 +107,12 @@ theorem placedCells_eq_0 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place 
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill, fill0, fill1))
     (hO : ∀ w ∈ placeWords, Ow w =
       K.ofLane (valueWindow (placedBytes 0 a b) (placeOffset w)))
-    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))))
+    (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
     a = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 0)[0]
-        (placeLimbs Ow Wf fill0 fill1 0)[1] ∧
+        (placeLimbs Ow Wf fill0 fill1 0)[1] 0 ∧
       b = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 0)[2]
-        (placeLimbs Ow Wf fill0 fill1 0)[3] := by
+        (placeLimbs Ow Wf fill0 fill1 0)[3] 0 := by
   placed_cells
 
 theorem placedCells_eq_1 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place = some 1)
@@ -115,11 +120,12 @@ theorem placedCells_eq_1 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place 
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill, fill0, fill1))
     (hO : ∀ w ∈ placeWords, Ow w =
       K.ofLane (valueWindow (placedBytes 1 a b) (placeOffset w)))
-    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))))
+    (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
     a = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 1)[0]
-        (placeLimbs Ow Wf fill0 fill1 1)[1] ∧
+        (placeLimbs Ow Wf fill0 fill1 1)[1] 0 ∧
       b = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 1)[2]
-        (placeLimbs Ow Wf fill0 fill1 1)[3] := by
+        (placeLimbs Ow Wf fill0 fill1 1)[3] 0 := by
   placed_cells
 
 theorem placedCells_eq_2 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place = some 2)
@@ -127,11 +133,12 @@ theorem placedCells_eq_2 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place 
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill, fill0, fill1))
     (hO : ∀ w ∈ placeWords, Ow w =
       K.ofLane (valueWindow (placedBytes 2 a b) (placeOffset w)))
-    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))))
+    (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
     a = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 2)[0]
-        (placeLimbs Ow Wf fill0 fill1 2)[1] ∧
+        (placeLimbs Ow Wf fill0 fill1 2)[1] 0 ∧
       b = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 2)[2]
-        (placeLimbs Ow Wf fill0 fill1 2)[3] := by
+        (placeLimbs Ow Wf fill0 fill1 2)[3] 0 := by
   placed_cells
 
 theorem placedCells_eq_3 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place = some 3)
@@ -139,11 +146,12 @@ theorem placedCells_eq_3 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place 
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill, fill0, fill1))
     (hO : ∀ w ∈ placeWords, Ow w =
       K.ofLane (valueWindow (placedBytes 3 a b) (placeOffset w)))
-    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))))
+    (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
     a = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 3)[0]
-        (placeLimbs Ow Wf fill0 fill1 3)[1] ∧
+        (placeLimbs Ow Wf fill0 fill1 3)[1] 0 ∧
       b = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 3)[2]
-        (placeLimbs Ow Wf fill0 fill1 3)[3] := by
+        (placeLimbs Ow Wf fill0 fill1 3)[3] 0 := by
   placed_cells
 
 theorem placedCells_eq_4 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place = some 4)
@@ -151,11 +159,12 @@ theorem placedCells_eq_4 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place 
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill, fill0, fill1))
     (hO : ∀ w ∈ placeWords, Ow w =
       K.ofLane (valueWindow (placedBytes 4 a b) (placeOffset w)))
-    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))))
+    (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
     a = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 4)[0]
-        (placeLimbs Ow Wf fill0 fill1 4)[1] ∧
+        (placeLimbs Ow Wf fill0 fill1 4)[1] 0 ∧
       b = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 4)[2]
-        (placeLimbs Ow Wf fill0 fill1 4)[3] := by
+        (placeLimbs Ow Wf fill0 fill1 4)[3] 0 := by
   placed_cells
 
 theorem placedCells_eq_5 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place = some 5)
@@ -163,11 +172,12 @@ theorem placedCells_eq_5 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place 
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill, fill0, fill1))
     (hO : ∀ w ∈ placeWords, Ow w =
       K.ofLane (valueWindow (placedBytes 5 a b) (placeOffset w)))
-    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))))
+    (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
     a = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 5)[0]
-        (placeLimbs Ow Wf fill0 fill1 5)[1] ∧
+        (placeLimbs Ow Wf fill0 fill1 5)[1] 0 ∧
       b = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 5)[2]
-        (placeLimbs Ow Wf fill0 fill1 5)[3] := by
+        (placeLimbs Ow Wf fill0 fill1 5)[3] 0 := by
   placed_cells
 
 theorem placedCells_eq_6 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place = some 6)
@@ -175,11 +185,12 @@ theorem placedCells_eq_6 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place 
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill, fill0, fill1))
     (hO : ∀ w ∈ placeWords, Ow w =
       K.ofLane (valueWindow (placedBytes 6 a b) (placeOffset w)))
-    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))))
+    (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
     a = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 6)[0]
-        (placeLimbs Ow Wf fill0 fill1 6)[1] ∧
+        (placeLimbs Ow Wf fill0 fill1 6)[1] 0 ∧
       b = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 6)[2]
-        (placeLimbs Ow Wf fill0 fill1 6)[3] := by
+        (placeLimbs Ow Wf fill0 fill1 6)[3] 0 := by
   placed_cells
 
 theorem placedCells_eq_7 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place = some 7)
@@ -187,11 +198,12 @@ theorem placedCells_eq_7 (f : KeccakFlags) (cells : Fin 17 → E) (hs : f.place 
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill, fill0, fill1))
     (hO : ∀ w ∈ placeWords, Ow w =
       K.ofLane (valueWindow (placedBytes 7 a b) (placeOffset w)))
-    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))))
+    (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
     a = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 7)[0]
-        (placeLimbs Ow Wf fill0 fill1 7)[1] ∧
+        (placeLimbs Ow Wf fill0 fill1 7)[1] 0 ∧
       b = E.ofLimbs (placeLimbs Ow Wf fill0 fill1 7)[2]
-        (placeLimbs Ow Wf fill0 fill1 7)[3] := by
+        (placeLimbs Ow Wf fill0 fill1 7)[3] 0 := by
   placed_cells
 
 /-- **A placed write's cells are the cells a row writes**: when the bytes of the cells `a`, `b` at
@@ -203,20 +215,21 @@ theorem placedCells_eq (f : KeccakFlags) (cells : Fin 17 → E) (c : Fin 8) (hs 
     (hf : LeanVM.Prover.keccakFills f cells a b = (fill, fill0, fill1))
     (hO : ∀ w ∈ placeWords, Ow w =
       K.ofLane (valueWindow (placedBytes c a b) (placeOffset w)))
-    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1)))) :
+    (hW : ∀ i < 3, Wf (iwFillLo + i) = K.ofLane (fill1.lane &&& LeanVM.Prover.lowBytes (2 * (i + 1))))
+    (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
     a = writeCell f.toKeccakFlagBits Ow Wf fill0 fill1 0 ∧
       b = writeCell f.toKeccakFlagBits Ow Wf fill0 fill1 1 := by
   unfold writeCell
   rw [hs]
   fin_cases c
-  exacts [placedCells_eq_0 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW,
-    placedCells_eq_1 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW,
-    placedCells_eq_2 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW,
-    placedCells_eq_3 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW,
-    placedCells_eq_4 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW,
-    placedCells_eq_5 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW,
-    placedCells_eq_6 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW,
-    placedCells_eq_7 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW]
+  exacts [placedCells_eq_0 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW ha hb,
+    placedCells_eq_1 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW ha hb,
+    placedCells_eq_2 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW ha hb,
+    placedCells_eq_3 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW ha hb,
+    placedCells_eq_4 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW ha hb,
+    placedCells_eq_5 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW ha hb,
+    placedCells_eq_6 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW ha hb,
+    placedCells_eq_7 f cells hs a b Ow Wf fill fill0 fill1 hf hO hW ha hb]
 
 end LeanVM.Arithmetization
 

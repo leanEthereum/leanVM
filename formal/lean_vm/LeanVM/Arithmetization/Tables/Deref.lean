@@ -31,9 +31,9 @@ public program stores `LeanIsaInstruction` values; this does not supply a raw-pr
 correspondence theorem.
 
 **The row** `DerefRow` is the column list: `pc, fp`; the operands `o₁, o₂, o₃`; the flags
-`f_pc, f_fp`; the pointer `p`, a single `K` limb; the local word `v₃` as two limbs; the memory
+`f_pc, f_fp`; the pointer `p`, a single `K` limb; the local word `v₃` as three limbs; the memory
 counts `r₁, r₂, r₃`; the bytecode count `r_bc`. The target word is never a column: its limbs
-ride the target read as `(f̄·v₃₀ + f_pc·(g²·pc) + f_fp·fp, f̄·v₃₁)` with
+ride the target read as `(f̄·v₃₀ + f_pc·(g²·pc) + f_fp·fp, f̄·v₃₁, f̄·v₃₂)` with
 `f̄ = 1 + f_pc + f_fp`, the flag-selected source of §7.4, which `storeCoords_eval` identifies
 with `derefSource` at each of the three flag settings.
 
@@ -70,7 +70,7 @@ prover data, from the execution alone.
 
 ## Wrong readings excluded
 
-* The pointer read carries a literal zero above its low limb (`memory_k`, `tables.rs`),
+* The pointer read carries literal zeros above its low limb (`memory_k`, `tables.rs`),
   so a pointer word outside `K` cannot balance the bus; `step` asserts `IsInK p` the same way.
 * The local cell is read in every mode, `pc` and `fp` modes included:
   `memRead (fp·o₃)` is unconditional, as is the third read of `execute`, and `DerefBindings`
@@ -107,7 +107,7 @@ structure DerefRow (F : Type) where
   /-- The pointer `p`, the low limb of the word at `fp · o₁`. -/
   p : F
   /-- The local word at `fp · o₃`, as limbs. -/
-  v3 : Vector F 2
+  v3 : Vector F 3
   /-- The read count of the pointer cell. -/
   r1 : F
   /-- The read count of the target cell. -/
@@ -123,12 +123,13 @@ structure DerefRow (F : Type) where
 /-- The store coordinates evaluate to `derefSource` at each flag setting
 (specification §7.4; `tables.rs`): the local word in `cell` mode, `g²·pc` in `pc` mode,
 `fp` in `fp` mode. -/
-theorem storeCoords_eval (mode : DerefMode) (pc fp v30 v31 : K) :
+theorem storeCoords_eval (mode : DerefMode) (pc fp v30 v31 v32 : K) :
     E.ofLimbs
         ((1 + (derefFlags mode).1 + (derefFlags mode).2) * v30 +
           (derefFlags mode).1 * (g ^ 2 * pc) + (derefFlags mode).2 * fp)
-        ((1 + (derefFlags mode).1 + (derefFlags mode).2) * v31) =
-      derefSource mode ⟨pc, fp⟩ (E.ofLimbs v30 v31) := by
+        ((1 + (derefFlags mode).1 + (derefFlags mode).2) * v31)
+        ((1 + (derefFlags mode).1 + (derefFlags mode).2) * v32) =
+      derefSource mode ⟨pc, fp⟩ (E.ofLimbs v30 v31 v32) := by
   cases mode <;>
     simp only [derefFlags, derefSource, ofK_eq_ofLimbs, add_zero, zero_add, one_mul, zero_mul,
       CharTwo.add_self_eq_zero]
@@ -142,9 +143,9 @@ structure DerefBindings {κ : ℕ} (mem : MemoryImage κ) (r : DerefRow K) (mode
   /-- The row's flags are the mode's. -/
   flags_eq : derefFlags mode = (r.fpc, r.ffp)
   /-- The pointer cell `fp · o₁` holds `p`, a word in `K`. -/
-  ptr_eq : mem.read (r.fp * r.o1) = some (E.ofLimbs r.p 0)
+  ptr_eq : mem.read (r.fp * r.o1) = some (E.ofLimbs r.p 0 0)
   /-- The local cell `fp · o₃` holds the row's word `v₃`. -/
-  local_eq : mem.read (r.fp * r.o3) = some (E.ofLimbs r.v3[0] r.v3[1])
+  local_eq : mem.read (r.fp * r.o3) = some (E.ofLimbs r.v3[0] r.v3[1] r.v3[2])
 
 /-- The relation a `DEREF` row refines: for some store mode, the row is bound to the image and
 from its registers the machine executes the instruction it names in that mode,
@@ -160,7 +161,7 @@ theorem deref_refines_iff {κ : ℕ} (mem : MemoryImage κ) (r : DerefRow K) (ne
     DerefRefines mem r next ↔
       ∃ mode, DerefBindings mem r mode ∧
         mem.read (r.p * r.o2) =
-          some (derefSource mode ⟨r.pc, r.fp⟩ (E.ofLimbs r.v3[0] r.v3[1])) ∧
+          some (derefSource mode ⟨r.pc, r.fp⟩ (E.ofLimbs r.v3[0] r.v3[1] r.v3[2])) ∧
         next = Registers.next ⟨r.pc, r.fp⟩ := by
   constructor
   · rintro ⟨mode, ⟨hflags, h1, h3⟩, hexec⟩
@@ -219,10 +220,10 @@ def derefTable : GeneralFormalCircuit K DerefRow Registers where
     StatePush.push next
     bytecodeRead r.pc r.rbc (Expression.const Opcode.deref.busCode)
       #v[r.o1, r.o2, r.o3, r.fpc, r.ffp, 0, 0, 0, 0, 0, 0, 0]
-    memRead (r.fp * r.o1) r.r1 #v[r.p, 0]
+    memRead (r.fp * r.o1) r.r1 #v[r.p, 0, 0]
     memRead (r.p * r.o2) r.r2
       #v[fbar * r.v3[0] + r.fpc * (Expression.const (g ^ 2) * r.pc) + r.ffp * r.fp,
-         fbar * r.v3[1]]
+         fbar * r.v3[1], fbar * r.v3[2]]
     memRead (r.fp * r.o3) r.r3 r.v3
     pure next
   -- The push channels: their requirements are vacuous, the obligation is `Spec`.
@@ -290,10 +291,10 @@ theorem derefRowOf_refines {κ : ℕ} {mem : MemoryImage κ} {pc fp o1 o2 o3 : K
   obtain ⟨p, hp, u, hu, v3, hv3, -⟩ := h
   have hin := guard_eq_some hu
   refine ⟨mode, ⟨rfl, ?_, ?_⟩, hexec⟩
-  · show mem.read (fp * o1) = some (E.ofLimbs (mem.limbsAt (fp * o1))[0] 0)
+  · show mem.read (fp * o1) = some (E.ofLimbs (mem.limbsAt (fp * o1))[0] 0 0)
     rw [MemoryImage.limbsAt_getElem_zero hp, ofLimbs_of_isInK hin]; exact hp
   · show mem.read (fp * o3) = some (E.ofLimbs (mem.limbsAt (fp * o3))[0]
-      (mem.limbsAt (fp * o3))[1])
+      (mem.limbsAt (fp * o3))[1] (mem.limbsAt (fp * o3))[2])
     rw [MemoryImage.ofLimbs_limbsAt hv3]; exact hv3
 
 /-- Every valid `DEREF` execution has a satisfying row, from the execution alone: the
