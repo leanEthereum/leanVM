@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.CoreMode.Fn.open_stacked.LqQDefs
 public import LeanVM.Guest.CoreMode.Fn.open_stacked.Data
 import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.ResGkrS
+import LeanVM.Guest.CoreMode.Fn.verify_bus_gkr.GlCaller
 import LeanVM.Guest.CoreMode.Fam.MonoChain
 import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.LoopIdx
@@ -37,7 +38,7 @@ import Std.Tactic.BVDecide.Normalize.Bool
 `OsQ r J`: at an instance of an arm of `open_stacked`, the rate's selector names a rate and the tables parameter
 holds the window and split tables. `osQ_all`: at every honest instance, from `verify_sub`, the arms' only caller
 (`os_callers`): its call passes `rate_sel` and `tabs = g_squares·g^236` (`vs_os_sites`, `vs_tabs`), `rate_sel` a
-rate's by its front (`B1.VerifySub.vs_front`), the tables carried (`carryQ_all`).
+rate's by its sizes (`B1.VerifySub.vsSizesT_holds`), the tables carried (`carryQ_all`).
 
 `lqQ_all`, `lqW_all`: `LqQ` and `LqW` at every honest instance, by one step (`lq_step`). A `level_queries`
 specialization's only callers are the arms (`lq_callers`); an arm's frame naming it is a level's dispatch, whose
@@ -104,7 +105,7 @@ theorem lq_notLoop : ∀ e ∈ Whir.lqTable, (Data.loopsJ (e.1 - 1)).1 = false :
 theorem vs_os_sites :
     Res.sitesB (fun f args _ ↦ !arms.contains f ||
       (args[0]? == some (.n (val% «verify_sub» "rate_sel")) &&
-        args[11]? == some (.n (val% «verify_sub» "sumcheck_target~4")))) VerifySub.vsT = true := by
+        args[7]? == some (.n (val% «verify_sub» "sumcheck_target~5")))) VerifySub.vsT = true := by
   decide +kernel
 
 /-- `verify_sub`'s sections before its tail return nothing. -/
@@ -117,7 +118,7 @@ theorem vsPre_noRet : Stmt.noRetList (VerifySub.vsHeadT ++ (VerifySub.vsReadsT +
 /-- **`verify_sub`'s `tabs` for `open_stacked`** is `g_squares·g^236`. -/
 theorem vs_tabs {C : CallRel} {rd : Reader} {σ : Val} {rets : List E}
     (h : Stmt.HoldsList C rd σ VerifySub.vsT False (fun rs ↦ rs = rets)) :
-    σ (.n (val% «verify_sub» "sumcheck_target~4")) =
+    σ (.n (val% «verify_sub» "sumcheck_target~5")) =
       σ (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt := by
   rw [VerifySub.vsT_split] at h
   simp only [← List.append_assoc] at h
@@ -127,7 +128,7 @@ theorem vs_tabs {C : CallRel} {rd : Reader} {σ : Val} {rets : List E}
   rw [VerifySub.vsTailT] at h
   simp only [holdsList_append, VerifySub.vsTabsT, Stmt.HoldsList, Stmt.Holds, VerifySub.vsMul, VerifySub.vsConst,
     Atom.Holds] at h
-  obtain ⟨-, -, c, m, -⟩ := h
+  obtain ⟨-, -, -, c, m, -⟩ := h
   rw [m, c, VerifySub.vsWinWord_eq]
 
 variable {r : Ref}
@@ -160,25 +161,34 @@ theorem osQ_step (hr : r.Ok) :
   simp only [hcf, hmem, Bool.not_true, Bool.false_or, Bool.and_eq_true, beq_iff_eq] at hs
   obtain ⟨fn', hfn', hps, -⟩ := Whir.osData_all m hm
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hfn')
-  have hget : ∀ k v, c.args[k]? = some v → k < 13 → σ (.n k) = σI v := fun k v hv hk ↦ by
+  have hget : ∀ k v, c.args[k]? = some v → k < 9 → σ (.n k) = σI v := fun k v hv hk ↦ by
     have := congrArg (fun l ↦ l[k]?) hpar
     simp only [hps, Whir.osParams, List.getElem?_map, hv, Option.map_some, List.getElem?_range hk] at this
     exact Option.some.inj this
-  -- its body: the front, the tabs
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  -- its body: the rate by the sizes, the tabs
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
   rw [VerifySub.vs_body] at hb
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨hexp, hwin, hsplit⟩ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab)
+  obtain ⟨-, hwin, hsplit⟩ := carryQ_all hr I hI _ σI bufsI kidsI hIt _ hfI (fn_idx% «verify_sub», 4, .tab)
     (by decide) rfl (.n (val% «verify_sub» "g_squares")) (by rw [VerifySub.vs_params]; rfl)
-  obtain ⟨⟨F⟩, -⟩ := VerifySub.vs_front (by omega) r.img (fun _ _ _ h ↦ Res.KidRel.rel h)
-    (bytecode := List.replicate (2 ^ 23) 0) List.length_replicate hexp hwin hb
+  obtain ⟨lir, hl1, hl4, h50⟩ : ∃ lir, 1 ≤ lir ∧ lir ≤ 4 ∧
+      σI (.n (val% «verify_sub» "rate_sel")) = gen ^ (lir - 1) := by
+    have h := hb
+    rw [VerifySub.vsT_split, holdsList_append] at h
+    obtain ⟨-, -, h⟩ := VerifySub.vsHeadT_holds h
+    rw [holdsList_append] at h
+    obtain ⟨-, -, -, h⟩ := VerifySub.vsReadsT_holds h
+    rw [holdsList_append] at h
+    obtain ⟨lir, -, hl1, hl4, -, h50, -⟩ :=
+      VerifySub.vsSizesT_holds (by omega) r.img rfl (fun _ _ _ h ↦ Res.KidRel.rel h) h
+    exact ⟨lir, hl1, hl4, h50⟩
   have ht : σ (.n Whir.osTabs) = σI (.n (val% «verify_sub» "g_squares")) * gen ^ winTabAt := by
-    rw [hget 11 _ hs.2 (by norm_num), vs_tabs hb]
-  refine ⟨⟨F.lir - 1, by have := F.hl1; have := F.hl4; omega, ?_⟩, ?_, ?_⟩
-  · rw [hget 0 _ hs.1 (by norm_num), F.h66, Value.gen_pow_eq_ofK]
-  · rw [ht]; exact VerifySub.winTabs_of hwin
-  · rw [ht]; exact splitTabs_of_expSplitTab hsplit
+    rw [hget 7 _ hs.2 (by norm_num), vs_tabs hb]
+  refine ⟨⟨lir - 1, by omega, ?_⟩, ?_, ?_⟩
+  · rw [hget 0 _ hs.1 (by norm_num), h50, Value.gen_pow_eq_ofK]
+  · rw [ht]; exact winTabs_of_expWinTab hwin
+  · rw [ht]; exact splitTabs_of_expSplitTab (rd := r.img.read) hsplit
 
 /-- **The rate and the tables at every honest instance of an arm.** -/
 theorem osQ_all (hr : r.Ok) : ∀ J ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, OsQ r J := by
@@ -210,10 +220,11 @@ theorem lq_step (hr : r.Ok) :
   obtain ⟨m, hm, rfl⟩ := mem_arms h
   -- its rate, its tables, its body
   obtain ⟨⟨ri, hri, hR⟩, hwt, hst⟩ := osQ_all hr I hI m hm σI bufsI kidsI hIt
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
   have hκ : r.κ ≤ 28 := logMemorySize_le_28 (e := r.exec) hr.size
-  obtain ⟨hrec, hwin, h5⟩ := Arm.arm_lq_recs (by omega) r.img (fun _ _ _ h ↦ Res.KidRel.rel h) hm hri hfI hR hwt hb
+  obtain ⟨hrec, hwin, h5⟩ := Arm.arm_lq_recs (by omega) r.img rfl
+    (fun _ _ _ h ↦ Res.KidRel.rel h) hm hri hfI hR hwt hb
     hw hc he hcf
   -- the callee's parameters are the call's argument words
   obtain ⟨fn', hfn', hps, -⟩ := Whir.lqTable_ok e he

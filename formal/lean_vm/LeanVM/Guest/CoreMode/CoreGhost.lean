@@ -83,7 +83,8 @@ noncomputable def ngAtomG (a : Atom) : Bool :=
     (fun d a b ↦ ltGB d && ltGB a && ltGB b) (fun d s ↦ ltGB d && ltGB s) (fun d p _ ↦ ltGB d && ltGB p)
     (fun a b ↦ ltGB a && ltGB b) (fun x i p ↦ ltGB x && ltGB i && ltGB p)
     (fun x y t1 t2 k ↦ ltGB x && ltGB y && ltGB k && ltGB t1 && ltGB t2) (fun a b ↦ ltGB a && ltGB b)
-    (fun ins outs _ _ ↦ ListK.allK ins ltGB && ListK.allK outs ltGB) (fun p run ↦ ltGB p && ListK.allK run ltGB)
+    (fun ins outs _ ↦ ListK.allK ins ltGB && ListK.allK outs ltGB)
+    (fun p run ↦ ltGB p && ListK.allK run ltGB)
     (fun h ↦ ListK.allK (hintUses h) ltGB) (fun t p ↦ ltGB p && ltGB t)
 
 /-- **A statement's own values below `GB`** (`ownVars`), tested in place rather than listed (`ngStmtG_eq`). -/

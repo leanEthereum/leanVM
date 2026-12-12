@@ -8,6 +8,7 @@
 module
 
 import LeanVM.Guest.B1.Placement.Kappas
+public import LeanVM.Guest.B1.Terminal.Template
 public import LeanVM.Guest.B1.Placement.InterfaceP
 import LeanVM.Facts.Layout
 import Mathlib.Data.List.GetD
@@ -19,7 +20,7 @@ import Mathlib.Algebra.Ring.Divisibility.Basic
 # The layout
 
 `placementsOf kappas` places the committed columns (`committedCols`, all but the
-`KECCAK` columns with a `q_keccak` slot and its output lanes) at `stackOffsets`'s offsets and each
+`KECCAK` columns with a `q_keccak` slot and its virtual columns) at `stackOffsets`'s offsets and each
 slotted column at `q_keccak`'s offset plus its slot's `2^κ` words (`placement_committed`,
 `placement_slot`). Every offset is below
 `2^stackLog` (`stackOffsets_lt`), every size at most `stackLog` (`size_le_stackOffsets`), and every
@@ -34,60 +35,85 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- `KECCAK`'s output lanes are global columns `106 .. 130`. -/
-theorem keccakOutputColumns_eq : keccakOutputColumns = (List.range 25).map (106 + ·) := by
+/-- `KECCAK`'s virtual columns (the output and input words) are global columns `107 .. 162`. -/
+theorem keccakVirtualColumns_eq : keccakVirtualColumns = (List.range 56).map (107 + ·) := by
   decide +kernel
 
-/-- The `q_keccak` slots of the global columns (`keccakSlot`): the input lanes
-`81 .. 105` at slots `0 .. 24`, `KECCAK`'s fourteen operand and flag columns `66 .. 79` at slots
-`50 .. 63`. -/
+/-- The `q_keccak` slots of the global columns (`keccakSlot`): the input lanes `82 .. 106` at
+slots `0 .. 24`, `KECCAK`'s first fourteen committed columns `66 .. 79` at slots `50 .. 63`. -/
 def slotOfCol (c : ℕ) : Option ℕ :=
-  if 81 ≤ c ∧ c < 106 then some (c - 81) else if 66 ≤ c ∧ c < 80 then some (c - 16) else none
+  if 82 ≤ c ∧ c < 107 then some (c - 82) else if 66 ≤ c ∧ c < 80 then some (c - 16) else none
 
 theorem keccakSlot_eq_all :
-    (List.range 158).all (fun c ↦ keccakSlot c == slotOfCol c) = true := by
-  decide +kernel
+    (List.range Tables.nGlobalCols).all (fun c ↦ keccakSlot c == slotOfCol c) = true := by
+  rw [Tables.nGlobalCols_eq]; decide +kernel
 
-theorem keccakSlot_eq {c : ℕ} (hc : c < 158) : keccakSlot c = slotOfCol c := by
+theorem keccakSlot_eq {c : ℕ} (hc : c < Tables.nGlobalCols) : keccakSlot c = slotOfCol c := by
   have := List.all_eq_true.mp keccakSlot_eq_all c (List.mem_range.mpr hc)
   simpa using this
 
-/-- Committed column `cc`'s global column: `0 .. 65`, then `KECCAK`'s free column `80`, then its
-read counts `131 .. 157`. -/
-def colOfCommitted (cc : ℕ) : ℕ := if cc < 66 then cc else if cc = 66 then 80 else cc + 64
+/-- Committed column `cc`'s global column: `0 .. 65`, then `KECCAK`'s other committed columns
+`80`, `81`, then its columns past the virtual ones, `163 .. 193`. -/
+def colOfCommitted (cc : ℕ) : ℕ := if cc < 66 then cc else if cc < 68 then cc + 14 else cc + 95
 
 theorem committedCols_idxOf_all :
     (List.range Tables.nCommittedCols).all
-      (fun cc ↦ (Tables.committedCols 158).idxOf ((Tables.committedCols 158).getD cc 0) == cc) =
-      true := by
-  rw [Tables.committedCols_158]; decide +kernel
+      (fun cc ↦ (Tables.committedCols Tables.nGlobalCols).idxOf
+        ((Tables.committedCols Tables.nGlobalCols).getD cc 0) == cc) = true := by
+  rw [Tables.committedCols_global]; decide +kernel
 
 theorem committedCols_idxOf {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
-    (Tables.committedCols 158).idxOf ((Tables.committedCols 158).getD cc 0) = cc := by
+    (Tables.committedCols Tables.nGlobalCols).idxOf
+      ((Tables.committedCols Tables.nGlobalCols).getD cc 0) = cc := by
   have := List.all_eq_true.mp committedCols_idxOf_all cc (List.mem_range.mpr hcc)
   simpa using this
 
+theorem committedCols_getD_all :
+    (List.range Tables.nCommittedCols).all
+      (fun c ↦ (Tables.committedCols Tables.nGlobalCols).getD c 0 == colOfCommitted c) = true := by
+  rw [Tables.committedCols_global]; decide +kernel
+
 /-- Committed column `cc`'s global column. -/
 theorem committedCols_getD {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
-    (Tables.committedCols 158).getD cc 0 = colOfCommitted cc := by
-  have hcc' : cc < 94 := hcc
-  have hall : (List.range 94).all (fun c ↦ (Tables.committedCols 158).getD c 0 == colOfCommitted c) =
-      true := by
-    rw [Tables.committedCols_158]; decide +kernel
-  simpa using List.all_eq_true.mp hall cc (List.mem_range.mpr hcc')
+    (Tables.committedCols Tables.nGlobalCols).getD cc 0 = colOfCommitted cc := by
+  simpa using List.all_eq_true.mp committedCols_getD_all cc (List.mem_range.mpr hcc)
 
 theorem colOfCommitted_all :
-    (List.range Tables.nCommittedCols).all (fun cc ↦ decide (colOfCommitted cc < 158) &&
+    (List.range Tables.nCommittedCols).all (fun cc ↦ decide (colOfCommitted cc < Tables.nGlobalCols) &&
       slotOfCol (colOfCommitted cc) == none &&
-      decide (colOfCommitted cc ∉ keccakOutputColumns)) = true := by
-  rw [keccakOutputColumns_eq]; decide +kernel
+      decide (colOfCommitted cc ∉ keccakVirtualColumns)) = true := by
+  rw [keccakVirtualColumns_eq, Tables.nGlobalCols_eq]; decide +kernel
 
 theorem colOfCommitted_facts {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
-    colOfCommitted cc < 158 ∧ slotOfCol (colOfCommitted cc) = none ∧
-      colOfCommitted cc ∉ keccakOutputColumns := by
+    colOfCommitted cc < Tables.nGlobalCols ∧ slotOfCol (colOfCommitted cc) = none ∧
+      colOfCommitted cc ∉ keccakVirtualColumns := by
   have := List.all_eq_true.mp colOfCommitted_all cc (List.mem_range.mpr hcc)
   simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at this
   exact ⟨this.1.1, this.1.2, this.2⟩
+
+/-- The guest's tables of the committed columns' `kappa_base` sources and adjustments
+(`COL_KAPPA_SRC`, `COL_KAPPA_ADJ`, `colSrcT`, `colAdjT`) are the placement's. -/
+theorem colT_all :
+    (List.range Tables.nCommittedCols).all (fun c ↦ colSrcT c == Tables.colKappaSrc c &&
+      colAdjT c == Tables.colKappaAdj c) = true := by
+  simp only [Tables.colKappaSrc, Tables.colKappaAdj, Tables.colKappaKey, Tables.committedCols_global]
+  decide +kernel
+
+theorem colT_bounds_all :
+    (List.range Tables.nCommittedCols).all (fun c ↦ decide (colSrcT c < kbLen) &&
+      decide (colAdjT c < 64)) = true := by
+  decide +kernel
+
+/-- Every committed column's source is a `kappa_base` entry and its adjustment a word's bit. -/
+theorem colT_bounds {c : ℕ} (hc : c < Tables.nCommittedCols) : colSrcT c < kbLen ∧ colAdjT c < 64 := by
+  have := List.all_eq_true.mp colT_bounds_all c (List.mem_range.mpr hc)
+  simpa using this
+
+theorem colT_eq {c : ℕ} (hc : c < Tables.nCommittedCols) :
+    colSrcT c = Tables.colKappaSrc c ∧ colAdjT c = Tables.colKappaAdj c := by
+  have := List.all_eq_true.mp colT_all c (List.mem_range.mpr hc)
+  simp only [Bool.and_eq_true, beq_iff_eq] at this
+  exact this
 
 /-- The placements, column by column. -/
 theorem placementsOf_getD (kappas : List ℕ) {g : ℕ} (hg : g < kappas.length) :
@@ -97,7 +123,7 @@ theorem placementsOf_getD (kappas : List ℕ) {g : ℕ} (hg : g < kappas.length)
           ((stackOffsets (Tables.committedKappas kappas)).1.getD
             ((Tables.committedCols kappas.length).idxOf qkeccak) 0 + slot * 2 ^ kappas.getD g 0))
       | none =>
-        if g ∈ keccakOutputColumns then none else some (Placement.mk (kappas.getD g 0)
+        if g ∈ keccakVirtualColumns then none else some (Placement.mk (kappas.getD g 0)
           ((stackOffsets (Tables.committedKappas kappas)).1.getD
             ((Tables.committedCols kappas.length).idxOf g) 0)) := by
   unfold placementsOf Tables.committedKappas Tables.committedCols
@@ -110,9 +136,10 @@ theorem placementsOf_snd (kappas : List ℕ) :
   rfl
 
 /-- **A committed column's placement**: its size and `stackOffsets`'s offset. -/
-theorem placement_committed {layout : Layout} {kappas : List ℕ} (hl : kappas.length = 158)
-    (hP : layout.placements = (placementsOf kappas).1) {cc : ℕ} (hcc : cc < Tables.nCommittedCols) :
-    layout.placement ((Tables.committedCols 158).getD cc 0) =
+theorem placement_committed {layout : Layout} {kappas : List ℕ}
+    (hl : kappas.length = Tables.nGlobalCols) (hP : layout.placements = (placementsOf kappas).1) {cc : ℕ}
+    (hcc : cc < Tables.nCommittedCols) :
+    layout.placement ((Tables.committedCols Tables.nGlobalCols).getD cc 0) =
       Placement.mk ((Tables.committedKappas kappas).getD cc 0)
         ((stackOffsets (Tables.committedKappas kappas)).1.getD cc 0) := by
   have hg := committedCols_getD hcc
@@ -121,25 +148,25 @@ theorem placement_committed {layout : Layout} {kappas : List ℕ} (hl : kappas.l
   rw [Layout.placement, hP, placementsOf_getD _ (by rw [hl]; exact hglt), keccakSlot_eq hglt, hs, hl,
     committedCols_idxOf hcc]
   simp only [ho, ↓reduceIte, Option.getD_some]
-  have hlen : cc < (Tables.committedCols 158).length := by
-    rw [Tables.committedCols_158_length]; exact hcc
+  have hlen : cc < (Tables.committedCols Tables.nGlobalCols).length := by
+    rw [Tables.committedCols_length]; exact hcc
   have e : (Tables.committedKappas kappas).getD cc 0 =
-      kappas.getD ((Tables.committedCols 158).getD cc 0) 0 := by
+      kappas.getD ((Tables.committedCols Tables.nGlobalCols).getD cc 0) 0 := by
     rw [Tables.committedKappas, hl, List.getD_eq_getElem _ _ (by simpa using hlen),
       List.getElem_map, List.getD_eq_getElem _ _ hlen]
   rw [e]
 
 /-- **A slotted column's placement** (an input lane or a spare slot's column): its size,
 `q_keccak`'s offset plus its slot's `2^κ` words. -/
-theorem placement_slot {layout : Layout} {kappas : List ℕ} (hl : kappas.length = 158)
-    (hP : layout.placements = (placementsOf kappas).1) {g s : ℕ} (hg : g < 158)
+theorem placement_slot {layout : Layout} {kappas : List ℕ} (hl : kappas.length = Tables.nGlobalCols)
+    (hP : layout.placements = (placementsOf kappas).1) {g s : ℕ} (hg : g < Tables.nGlobalCols)
     (hs : slotOfCol g = some s) :
     layout.placement g =
       Placement.mk (kappas.getD g 0) ((stackOffsets (Tables.committedKappas kappas)).1.getD 4 0 +
           s * 2 ^ kappas.getD g 0) := by
   have h4 := committedCols_idxOf (cc := 4) (by decide)
   rw [committedCols_getD (by decide)] at h4
-  rw [Layout.placement, hP, placementsOf_getD _ (by omega), keccakSlot_eq hg, hs, hl]
+  rw [Layout.placement, hP, placementsOf_getD _ (by rw [hl]; exact hg), keccakSlot_eq hg, hs, hl]
   rw [show qkeccak = 4 from rfl, show colOfCommitted 4 = 4 from rfl] at *
   rw [h4]
   rfl

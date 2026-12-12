@@ -7,7 +7,7 @@
 
 module
 
-public import LeanVM.Guest.B1.Digest.ChildListDefs
+public import LeanVM.Guest.B1.Digest.AtomIdx
 public import LeanVM.Guest.B1.Digest.Steps
 public import LeanVM.Guest.B1.Digest.Chain
 
@@ -15,8 +15,7 @@ public import LeanVM.Guest.B1.Digest.Chain
 # Loops with calls; range checks by evaluation: the checks
 
 The definitions of `Digest/Loops.lean` (`rcBoundOk`, `rcConstOk`, `splitLoopF`, `loopShapeF`,
-`loopPre`), apart from their proofs, which read the child claim lists' (`Digest/ChildList`): `main`'s
-proofs evaluate these checks, so they build beside the claim lists'.
+`loopPre`), apart from their proofs: `main`'s and `lean_da`'s proofs evaluate these checks.
 -/
 
 namespace LeanVM.Guest.B1.Digest
@@ -25,6 +24,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
+
+/-- A statement is an atom. -/
+def isAtomS : Stmt → Bool
+  | .atom _ => true
+  | _ => false
 
 /-- `x` is range-checked against `b · g⁻¹` (`assert log x < log b`). -/
 def rcBoundOk (atoms : List Atom) (x b : V) : Bool :=

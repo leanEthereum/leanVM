@@ -4,6 +4,7 @@ import LeanVM.Guest.DecodeR.CoverFacts
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
 public import LeanVM.Guest.DecodeR.Main
+public import LeanVM.Guest.EndFinal
 import LeanVM.Guest.B1.Main.Decode
 import LeanVM.Guest.Value.Bits
 
@@ -37,7 +38,7 @@ variable {input : PublicInput} {t : Execution guestProgram}
 
 /-- **The counts on a valid execution**: the claims of both schemes and both regions' slots
 below the memory's size, each scheme's raw signatures too, at most `16` children. -/
-theorem counts_valid (hv : ValidExecution guestProgram input t) :
+theorem counts_valid (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
     gLog (End.mainValWith t.memory.read (.n 0)) + gLog (End.mainValWith t.memory.read (.n 3)) <
         2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 22)) +
@@ -45,9 +46,9 @@ theorem counts_valid (hv : ValidExecution guestProgram input t) :
       gLog (End.mainValWith t.memory.read (.n 2)) < 2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 5)) < 2 ^ t.logMemorySize ∧
       gLog (End.mainValWith t.memory.read (.n 6)) ≤ 16 := by
-  have MF := mainFacts_valid hv
+  have MF := mainFacts_valid hD hv
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
-  have hT := total_lt hκ MF
+  have hT := total_lt hκ (L := t.memory) rfl MF
   generalize End.mainValWith t.memory.read = σ at MF hT ⊢
   have hpow : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hc := fun v hv ↦ MF.counts v hv
@@ -85,15 +86,15 @@ theorem le_of_injOn_range {n m : ℕ} (f : ℕ → ℕ) (hf : ∀ i < n, f i < m
 
 /-- **Each raw signature owns a slot of its region** (`raw_slots`: the slot holds its mark, so
 distinct signatures own distinct slots): each scheme's raw signatures are at most its slots. -/
-theorem raws_le_slots (hv : ValidExecution guestProgram input t) :
+theorem raws_le_slots (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) :
     gLog (End.mainValWith t.memory.read (.n 2)) ≤ gLog (End.mainValWith t.memory.read (.n 22)) ∧
       gLog (End.mainValWith t.memory.read (.n 5)) ≤
         gLog (End.mainValWith t.memory.read (.n 23)) := by
-  have MF := mainFacts_valid hv
+  have MF := mainFacts_valid hD hv
   have hκ : t.logMemorySize ≤ 30 := hv.1.2.1
   have hpow : 2 ^ t.logMemorySize ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
-  have hT := total_lt hκ MF
-  obtain ⟨-, h22, h2, h5, -⟩ := counts_valid hv
+  have hT := total_lt hκ (L := t.memory) rfl MF
+  obtain ⟨-, h22, h2, h5, -⟩ := counts_valid hD hv
   generalize End.mainValWith t.memory.read = σ at MF hT h22 h2 h5 ⊢
   unfold LXS LSS at hT
   obtain ⟨rx, rs, hrx, hrs⟩ := raw_slots MF
@@ -115,18 +116,18 @@ theorem raws_le_slots (hv : ValidExecution guestProgram input t) :
 
 /-- **`main`'s running counts rise**: on a valid execution, the claims before child `c + 1`
 (`written[c + 1]`'s exponent) are at least those before child `c` (`written_eq`). -/
-theorem written_mono (hv : ValidExecution guestProgram input t) {c : ℕ}
+theorem written_mono (hD : End.DecoderObligations) (hv : ValidExecution guestProgram input t) {c : ℕ}
     (hc : c < gLog (End.mainValWith t.memory.read (.n 6))) :
     gLog (memAt t.memory.read (End.mainValWith t.memory.read (.n (val% «main» "written"))) c) ≤
       gLog (memAt t.memory.read
         (End.mainValWith t.memory.read (.n (val% «main» "written"))) (c + 1)) := by
   have hm : MemOk t.memory.read := ⟨t.logMemorySize, hv.1.1,
     (by have := hv.1.2.1; unfold maxLogMem at this; omega), t.memory, rfl⟩
-  have MF := mainFacts_valid hv
+  have MF := mainFacts_valid hD hv
   generalize End.mainValWith t.memory.read = σ at MF hc ⊢
   obtain ⟨Kr, hK⟩ : ∃ Kr : ℕ → KidRec, ∀ c < lg σ 6, KidOk (Located.RLg t.memory)
       t.memory.read σ c (Kr c) := by
-    choose! Kr hK using kid_rec hm MF
+    choose! Kr hK using kid_rec hm hD.childClaimList MF
     exact ⟨Kr, hK⟩
   rw [← lg_eq_gLog] at hc
   have a1 := a_lt MF hK (c := c) (by omega)
@@ -143,14 +144,15 @@ theorem gLogR_cell {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2
     (k c : ℕ) :
     gLogR d dl₀ (wordR d L ((mw cellTabs d L k).limb 0 * addressOfIndex c)) =
       gLog (memAt L.read (End.mainValWith L.read (.n k)) c) := by
-  rw [mw_eq, gLogR_eq (dlR_spec hd hN hdl), wordR, rdR_eq hd hN hκ]
+  rw [mw_eq d L, gLogR_eq (dlR_spec hd hN hdl), wordR, rdR_eq hd hN hκ]
   rfl
 
 /-- **`main`'s word `k`'s count off a dictionary holding the lane table** is `main`'s. -/
 theorem gLogR_mw {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 ^ 64 - 1) {κ : ℕ}
     (hκ : 2 ^ κ ≤ N) {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) (L : MemoryImage κ)
-    (k : ℕ) : gLogR d dl₀ (mw cellTabs d L k) = gLog (End.mainValWith L.read (.n k)) := by
-  rw [mw_eq, gLogR_eq (dlR_spec hd hN hdl), rdR_eq hd hN hκ]
+    (k : ℕ) :
+    gLogR d dl₀ (mw cellTabs d L k) = gLog (End.mainValWith L.read (.n k)) := by
+  rw [mw_eq d L, gLogR_eq (dlR_spec hd hN hdl), rdR_eq hd hN hκ]
 
 end
 

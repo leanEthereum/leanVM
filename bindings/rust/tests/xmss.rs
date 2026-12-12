@@ -7,7 +7,7 @@ use proptest::prelude::*;
 
 #[test]
 fn signs_and_verifies_across_its_range_only() {
-    let message = [0x42; 32];
+    let message = [0x42; 36];
 
     // Two ranges: one across a boundary of the level the key stores, one ending at the last leaf.
     for range in [4090..=4100, LeafIndex::MAX - 3..=LeafIndex::MAX] {
@@ -55,7 +55,7 @@ fn a_pruned_public_key_depends_on_the_range() {
 fn verify_rejects_another_message_and_another_key() {
     let key = SecretKey::pruned([2; 32], 0..=7).unwrap();
     let other_key = SecretKey::pruned([3; 32], 0..=7).unwrap();
-    let message = [0x42; 32];
+    let message = [0x42; 36];
     let signature = key.sign(&message, 7).unwrap();
 
     // Mutation: change the message, then the key.
@@ -65,7 +65,7 @@ fn verify_rejects_another_message_and_another_key() {
     //
     // Both name the leaf index the signature claims.
     for (public_key, message) in [
-        (key.public_key(), [0x43; 32]),
+        (key.public_key(), [0x43; 36]),
         (other_key.public_key(), message),
     ] {
         let error = public_key.verify(&message, &signature).unwrap_err();
@@ -84,15 +84,15 @@ fn secret_key_encodes_as_its_seed() {
     // The seed and the range regenerate the same key, which signs verifiably.
     let restored = SecretKey::pruned(key.to_bytes(), key.leaf_indices()).unwrap();
     assert_eq!(restored.public_key(), key.public_key());
-    let signature = restored.sign(&[7; 32], 9).unwrap();
-    key.public_key().verify(&[7; 32], &signature).unwrap();
+    let signature = restored.sign(&[7; 36], 9).unwrap();
+    key.public_key().verify(&[7; 36], &signature).unwrap();
 }
 
 #[test]
 fn key_loads_from_its_tree_cache() {
     let seed = [5; 32];
     let key = SecretKey::pruned(seed, 4000..=4200).unwrap();
-    let message = [0x42; 32];
+    let message = [0x42; 36];
     let leaf_index = 4100;
 
     // The cache holds the range and one level of the tree.
@@ -142,14 +142,14 @@ fn debug_output_never_contains_the_seed() {
 proptest! {
     #[test]
     fn public_key_bytes_round_trip(bytes in any::<[u8; PUBLIC_KEY_LEN]>()) {
-        // Decoding is a plain split, so every 32-byte string round-trips exactly.
+        // Decoding is a plain split, so every 36-byte string round-trips exactly.
         let key = PublicKey::from_bytes(&bytes).unwrap();
         prop_assert_eq!(key.to_bytes(), bytes);
     }
 
     #[test]
     fn signature_bytes_round_trip(bytes in vec(any::<u8>(), SIGNATURE_LEN)) {
-        // Every 1556-byte string decodes, and re-encodes to itself.
+        // Every 1894-byte string decodes, and re-encodes to itself.
         let signature = Signature::from_bytes(&bytes).unwrap();
         prop_assert_eq!(&signature.to_bytes()[..], &bytes[..]);
 
@@ -164,9 +164,9 @@ proptest! {
 
         // Fixture state: each decoder accepts exactly one length.
         //
-        //     public key   32
+        //     public key   36
         //     secret key   32
-        //     signature    1556
+        //     signature    1894
         // A 32-byte secret key is left undecoded: decoding it builds the whole tree.
         let secret_key = (len != 32).then(|| SecretKey::from_bytes(&bytes).err()).flatten();
         let cases = [

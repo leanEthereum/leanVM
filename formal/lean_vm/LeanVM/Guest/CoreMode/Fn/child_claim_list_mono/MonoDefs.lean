@@ -18,12 +18,9 @@ public import LeanVM.Guest.Data.NameStrings
 
 `child_claim_list_mono` (index `o`) holds `entries`, `region`, `limit` in cells `2`, `3`, `5`, and
 calls its frame loops and its last claims at fixed arguments, each a site of its plumbing
-(`monoOriginB`). Its callees are called only by it or, a loop, by itself, and it only by
-`child_claim_list_digest` (`monoCallers`, the callers' check `callersG`).
-
-Claim `jj` of a walk reads the four cells from `[ent]·∏_{i ≤ jj} [gap_i]^4 · g^(4 jj)`, the gaps
-at `.n (g0 + 10 i)`, `ent` the walk's table pointer: the frame loops' `.n 12` (`g0 = 13`, 136 or
-17 claims), the last claims' `rec[14]`, a heap word through `.n 0` (`g0 = 6`, `k` claims).
+(`monoOriginB`): the big frames' loop (`_loop0`) on `chain`, the groups' (`_loop1`) on `mid`, and the
+last claims on `last` (`monoMlArgs`). Its callees are called only by it or, a loop, by itself, and it
+only by `child_claim_list_digest` (`monoCallers`, the callers' check `callersG`).
 -/
 
 namespace LeanVM.Guest.Res
@@ -38,21 +35,36 @@ open LeanVM.Guest.B1.Digest (mlNames)
 `child_claim_list_mono`, it by `child_claim_list_digest`. -/
 noncomputable def monoCallers : List (FnId × FnId) :=
   ([fn_idx% «child_claim_list_mono_loop0», fn_idx% «child_claim_list_mono_loop1»] ++ mlNames).map
-    (·, fn_idx% «child_claim_list_mono») ++ [(fn_idx% «child_claim_list_mono», fn_idx% «child_claim_list_digest»)]
+      (·, fn_idx% «child_claim_list_mono») ++
+    [(fn_idx% «child_claim_list_mono», fn_idx% «child_claim_list_digest»)]
+
+/-- The last claims' arguments: the last record, the region, the mark, the bound. -/
+noncomputable def monoMlArgs : List V :=
+  [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"),
+    .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")]
 
 /-- A call site of `child_claim_list_mono`'s callees: the frame loops and the last claims at their
 arguments, each a site of its plumbing. -/
 noncomputable def monoSiteB (o : ℕ) (f : FnId) (args rets : List V) : Bool :=
-  (f != fn_idx% «child_claim_list_mono_loop0» || (args == [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")] && siteB o args rets)) &&
-  (f != fn_idx% «child_claim_list_mono_loop1» || (args == [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")] && siteB o args rets)) &&
-  (!mlNames.contains f || (args == [.n (val% «child_claim_list_mono» "last"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g")] && siteB o args rets))
+  (f != fn_idx% «child_claim_list_mono_loop0» ||
+    (args == [.n (val% «child_claim_list_mono» "s4#2"), .n (val% «child_claim_list_mono» "bigs"),
+      .n (val% «child_claim_list_mono» "chain"), .n (val% «child_claim_list_mono» "base")] && siteB o args rets)) &&
+  (f != fn_idx% «child_claim_list_mono_loop1» ||
+    (args == [.n (val% «child_claim_list_mono» "s6#2"), .n (val% «child_claim_list_mono» "groups"),
+      .n (val% «child_claim_list_mono» "mid"), .n (val% «child_claim_list_mono» "base")] && siteB o args rets)) &&
+  (!mlNames.contains f || (args == monoMlArgs && siteB o args rets))
 
 /-- **`child_claim_list_mono`'s check**: its cells `2`, `3`, `5` and its call sites. -/
 noncomputable def monoOriginB : Bool :=
   let o := fn_idx% «child_claim_list_mono»
   (coreOf o).id == fn_idx% «child_claim_list_mono» && !(coreOf o).loop &&
-  decide ((coreOf o).params = [.n (val% «child_claim_list_mono» "entries_ptr"), .n (val% «child_claim_list_mono» "region"), .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g"), .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "groups"), .n (val% «child_claim_list_mono» "rest")]) &&
-  cellJ o (.n (val% «child_claim_list_mono» "entries_ptr")) == 2 && cellJ o (.n (val% «child_claim_list_mono» "region")) == 3 && cellJ o (.n (val% «child_claim_list_mono» "limit_g")) == 5 && Nat.blt 5 (fsN o) &&
+  decide ((coreOf o).params = [.n (val% «child_claim_list_mono» "entries_ptr"), .n (val% «child_claim_list_mono» "region"),
+    .n (val% «child_claim_list_mono» "base"), .n (val% «child_claim_list_mono» "limit_g"),
+    .n (val% «child_claim_list_mono» "bigs"), .n (val% «child_claim_list_mono» "groups"),
+    .n (val% «child_claim_list_mono» "rest")]) &&
+  cellJ o (.n (val% «child_claim_list_mono» "entries_ptr")) == 2 &&
+  cellJ o (.n (val% «child_claim_list_mono» "region")) == 3 &&
+  cellJ o (.n (val% «child_claim_list_mono» "limit_g")) == 5 && Nat.blt 5 (fsN o) &&
   sitesB (monoSiteB o) (coreOf o).body
 
 /-- A frame loop's check: no call of itself before its tail. -/

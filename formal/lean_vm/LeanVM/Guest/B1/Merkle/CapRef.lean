@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Ref.Verified
 public import LeanVM.Guest.B1.Merkle.Meaning
+import LeanVM.Guest.Ref.Keccak
 import Mathlib.Tactic.Ring
 
 /-!
@@ -98,7 +99,7 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
         fun k _ hk ↦ by omega, fun k _ hk ↦ by omega, rfl⟩
       obtain rfl | rfl : k = 2 ∨ k = 3 := by omega
       exacts [h2, h3]
-    · simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, and_true] at hb
+    · simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, Ref.hash2_iff, and_true] at hb
       obtain ⟨hA, hB⟩ := hb
       refine ⟨fun k ↦ ρ (.runs (k - 2)), fun k ↦ ρ (.flag k), fun k h2 hk ↦ ?_, fun k h2 hk ↦ ?_,
         fun k h1 hk hf ↦ ?_, fun k h2 hk hf ↦ ?_, by simp [capRef, hD, Tm.eval]⟩
@@ -130,7 +131,7 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
       exact ⟨capVal cap flags cell fl, rfl,
         ⟨hcell 2 le_rfl (by norm_num), hcell 3 (by norm_num) (by norm_num), trivial⟩, rfl⟩
     · refine ⟨capVal cap flags cell fl, rfl, ?_, by simp [capRef, hD, Tm.eval, capVal]⟩
-      simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, and_true,
+      simp only [capRef, ne_eq, hD, not_false_eq_true, ↓reduceIte, ref_norm, Ref.hash2_iff, and_true,
         capVal]
       refine ⟨fun n h1 h2 ↦ ⟨?_, ?_⟩, fun n h1 h2 ↦ ?_⟩
       · rw [show 2 * (n - 1) + 2 = 2 * n by omega]

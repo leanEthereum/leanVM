@@ -128,8 +128,8 @@ end LeanVMTests.Protocol.EndToEnd.Front.Stack
 
 * **Flushes at values in `E`.** At values of a table's columns outside `K`, every opcode table's
   verifier flushes evaluate to the instance's flush polynomials evaluated by `eval₂`, in order
-  (`refFlush_evalE`), `KECCAK`'s twenty-eight flushes of a side included; `JUMP`'s constraints
-  likewise (`jumpConstraints_evalE`).
+  (`refFlush_evalE`), `KECCAK`'s flushes of a side included; `JUMP`'s constraints likewise
+  (`jumpConstraints_evalE`).
 * **The instance's shape.** The sumcheck tables are the six opcode tables, `B = 2`, and the
   boundary columns are the memory columns and `BYTECODE_FINAL_COUNTERS`.
 * **The weights.** The verifier's sixteen slot weights are the protocol's fingerprint weights.
@@ -176,7 +176,7 @@ def instVals (t : Fin 6) (side : Side) : List (List E) :=
 #guard refVals 3 .pull == instVals 3 .pull
 #guard refVals 4 .push == instVals 4 .push
 #guard refVals 4 .pull == instVals 4 .pull
-#guard (Complete.refSide 5 .push).length == 28 && (Complete.refSide 5 .pull).length == 28
+#guard (Complete.refSide 5 .push).length == 32 && (Complete.refSide 5 .pull).length == 32
 #guard refVals 5 .push == instVals 5 .push
 #guard refVals 5 .pull == instVals 5 .pull
 
@@ -264,7 +264,7 @@ example (input : PublicInput) (ξ : E) :
       powerBatch (claimed I₁ (busStmt I₁ (leanIsa_conditions _ _) input w₀)) ξ :=
   target_leanIsa _ _ input w₀ (by simp [w₀]) rfl rfl rfl ξ
 
-#guard cpsOf yE == [1, yE]
+#guard cpsOf yE == (List.range 2).map (yE ^ ·)
 #guard fpsOf yE == [yE ^ 2, yE ^ 3, yE ^ 4]
 
 end LeanVMTests.Protocol.EndToEnd.Front.TableFid

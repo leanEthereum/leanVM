@@ -23,13 +23,13 @@ public import LeanVM.Guest.B1.Da.Interface
 /-!
 # `da_verify`, checked
 
-`da_verify(byte_bits)`: the blob count and the padding rows' (`da_padding`), the hinted challenge
+`da_verify(tabs)`: the blob count and the padding rows' (`da_padding`), the hinted challenge
 `z`, the dual codeword's builders (`da_vector`), the columns' weights (`da_weights`, unrolled:
 `weights[h]` is `da_expand__L6_L7` from the column's leaf of the tree above, its factors shifted by
 the column's offsets), the blobs (`da_verify_loop0`: `da_verify_blob` on the weights, its root at
 `roots·x²`), the padding blobs (`da_pad`, whose loop `da_pad_loop0` writes `DA_PAD_BLOB` at
 `roots·n_blob²·x²`), the tree over the `DA_MAX_ROWS` blob roots (`dlTop`), and its root hashed with
-the count's word, read at `byte_bits·n_blob` (`pairHashVOk`).
+the count's word, read at `tabs·n_blob` (`pairHashVOk`).
 -/
 
 namespace LeanVM.Guest.B1.Da
@@ -83,21 +83,26 @@ def dpadOk (fn : Fn) : Bool := decide (fn.params = [.n (val% «da_pad» "roots")
 
 /-- `keccak([a, b], [c, d])`, its digest's two cells `o0`, `o1`. -/
 noncomputable def pairHashVOk (atoms : List Atom) (a b c d o0 o1 : V) : Bool :=
-  (pairSpec a b c d atoms).check atoms &&
-    decide ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 0 = o0) &&
-    decide ((pairSpec a b c d atoms).outV ((pairSpec a b c d atoms).nb - 1) 1 = o1)
+  (pairSpec a b c d atoms).check atoms && decide ((pairSpec a b c d atoms).lastOuts = [o0, o1])
 
+/-- **`keccak([a, b], [c, d])`, its digest's two cells.** -/
 theorem pairHashV_sound {rd : Reader} {σ : Val} {atoms : List Atom} {a b c d o0 o1 : V}
     (h : pairHashVOk atoms a b c d o0 o1 = true) (hat : ∀ x ∈ atoms, x.Holds rd σ) :
     (σ o0, σ o1) = digestHalves (keccak256 (cellsBytes [σ a, σ b, σ c, σ d])) := by
   simp only [pairHashVOk, Bool.and_eq_true, decide_eq_true_eq] at h
-  obtain ⟨⟨hc, rfl⟩, rfl⟩ := h
-  have hd := chain_final hc rfl hat (pre := []) (n := 0) rfl
-    (fun c => (cellsOfState_zero false c).symm)
-  have hv : ((pairSpec a b c d atoms).vals σ).take ((pairSpec a b c d atoms).len / 16) =
-      [σ a, σ b, σ c, σ d] := by simp [pairSpec, ChainSpec.vals, srcVal]
-  rw [hv, List.nil_append] at hd
-  exact hd
+  obtain ⟨hc, he⟩ := h
+  have hs := (ChainSpec.check_parts hc).1
+  simp only [ChainSpec.shapeOk, pairSpec, ↓reduceIte, Bool.and_eq_true, beq_iff_eq] at hs
+  have hH : HashR [σ a, σ b, σ c, σ d] ((pairSpec a b c d atoms).lastOuts.map σ) := by
+    have := ChainSpec.chainR hc hat
+    simp only [ChainSpec.words, ChainSpec.vals, pairSpec, ↓reduceIte, List.map_cons, List.map_nil, srcVal] at this
+    rw [HashR, show 16 * [σ a, σ b, σ c, σ d].length / rate + 1 = 64 / rate + 1 from rfl, ← hs.2.1.1.1]
+    exact this
+  have hd := HashR.sound hH (.inr (by rw [List.length_map, he]; rfl))
+  rw [he] at hd
+  simp only [List.map_cons, List.map_nil, List.length_cons, List.length_nil, digestCells, List.take_succ_cons,
+    List.take_zero, List.cons.injEq, and_true] at hd
+  exact Prod.ext hd.1 hd.2
 
 /-! ## The weights -/
 
@@ -147,7 +152,7 @@ noncomputable def dvP : List Stmt := (Fn.body fn% «da_verify»).dropLast
 noncomputable def dvOk : Bool :=
   let P := dvP
   let A := atomsIn P
-  decide ((fn% «da_verify»).params = [.n (val% «da_verify» "byte_bits")]) &&
+  decide ((fn% «da_verify»).params = [.n (val% «da_verify» "tabs")]) &&
   stmtsEqb (Fn.body fn% «da_verify») (P ⧺ [.ret [.n (val% «da_verify» "s11#0"), .n (val% «da_verify» "s11#0[1]"), .n (val% «da_verify» "s11#0[2]")]]) &&
   P.all Stmt.flat &&
   hasCall P fn_idx% «da_padding» [.n (val% «da_verify» "n_blob_g")] [.n (val% «da_verify» "gap_g")] &&
@@ -156,7 +161,7 @@ noncomputable def dvOk : Bool :=
   guardOk P (.n (val% «da_verify» "s6#1")) fn_idx% «da_verify_loop0» (.n (val% «da_verify» "s6#2")) (.n (val% «da_verify» "n_blob_g")) [.n (val% «da_verify» "weights"), .n (val% «da_verify» "roots")] &&
   hasCall P fn_idx% «da_pad» [.n (val% «da_verify» "roots"), .n (val% «da_verify» "n_blob_g"), .n (val% «da_verify» "gap_g")] [] &&
   hasCall P dlTop [.n (val% «da_verify» "roots")] [.n (val% «da_verify» "r0"), .n (val% «da_verify» "r1")] &&
-  isMul A (.n (val% «da_verify» "s10#0")) (.n (val% «da_verify» "byte_bits")) (.n (val% «da_verify» "n_blob_g")) && A.any (isLoadAt (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#0")) 0) &&
+  isMul A (.n (val% «da_verify» "s10#0")) (.n (val% «da_verify» "tabs")) (.n (val% «da_verify» "n_blob_g")) && A.any (isLoadAt (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#0")) 0) &&
   A.any (isConstAt (.n (val% «da_verify» "s10#2[1]")) 0 0) && pairHashVOk A (.n (val% «da_verify» "r0")) (.n (val% «da_verify» "r1")) (.n (val% «da_verify» "s10#1")) (.n (val% «da_verify» "s10#2[1]")) (.n (val% «da_verify» "commitment[0]")) (.n (val% «da_verify» "commitment[1]")) &&
   A.any (isCopyAt (.n (val% «da_verify» "s11#0")) (.n (val% «da_verify» "commitment[0]"))) && A.any (isCopyAt (.n (val% «da_verify» "s11#0[1]")) (.n (val% «da_verify» "commitment[1]"))) &&
   A.any (isCopyAt (.n (val% «da_verify» "s11#0[2]")) (.n (val% «da_verify» "z")))
