@@ -72,12 +72,12 @@ theorem good_add {d x y : ℕ} (h : GoodS rd S w σ (.atom (.add (.n d) (.n x) (
 theorem good_const {d : ℕ} {e : E} (h : GoodS rd S w σ (.atom (.const (.n d) e))) :
     σ (.n d) = e := h
 
-theorem n_ne_piChain {k : ℕ} (h : k ≠ 24) : (Core.V.n k) ≠ .n (val% «check_opening_terminal» "pi_chain") := fun e => h (by injection e)
+theorem n_ne_piChain {k : ℕ} (h : k ≠ val% «check_opening_terminal» "pi_chain") : (Core.V.n k) ≠ .n (val% «check_opening_terminal» "pi_chain") := fun e => h (by injection e)
 
 /-! ## The blocks -/
 
 /-- **A low length's `g`-power, completely**: `kb[src]·g^adj`, no load. -/
-theorem kapT_complete {src adj r : ℕ} (hsrc : src < kbLen) (hadj : adj < 64) (hr : 41 < r)
+theorem kapT_complete {src adj r : ℕ} (hsrc : src < kbLen) (hadj : adj < 64) (hr : kbV kbLen < r)
     (hg : ∀ s ∈ (kapT src adj r).1, GoodS rd S w σ s) :
     (∀ s ∈ (kapT src adj r).1, Fwd.SHolds C rd σ s) ∧
       (kapT src adj r).1.filterMap Stmt.loadS = [] ∧
@@ -211,7 +211,7 @@ def ClaimIn (rd : Reader) (σ : Val) (R : ℕ → Prop) (e : ℕ → ℕ) (j : �
   | _ => True
 
 /-- The claims' first value lies past the head's. -/
-theorem claimsStart_gt : 43 < claimsStart := by decide +kernel
+theorem claimsStart_gt : kbV kbLen < claimsStart := by decide +kernel
 
 theorem termCol_lt_all : ∀ j < Tables.nClaims, termCol j < Tables.nCommittedCols := by decide +kernel
 
@@ -249,7 +249,7 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
     have hkap := fun (hgk : ∀ s ∈ (kapT (claimKappaSrc j) (claimKappaAdj j) r).1,
         GoodS rd S w σ s) =>
       kapT_complete (C := C) (claimKappaSrc_lt j) (claimKappaAdj_lt j)
-        (show 43 < r by have := claimsStart_gt; omega) hgk
+        (show kbV kbLen < r by have := claimsStart_gt; omega) hgk
     have ekr : ∀ (hgk : ∀ s ∈ (kapT (claimKappaSrc j) (claimKappaAdj j) r).1, GoodS rd S w σ s),
         σ (.n (kapT (claimKappaSrc j) (claimKappaAdj j) r).2.1) = gen ^ cLow e j := fun hgk => by
       rw [(hkap hgk).2.2.1, he _ (claimKappaSrc_lt j), ← pow_add]; rfl

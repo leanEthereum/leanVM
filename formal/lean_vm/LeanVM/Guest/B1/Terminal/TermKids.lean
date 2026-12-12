@@ -202,7 +202,8 @@ log `m` and `KECCAK`'s `τ`.
 
 The honest buffers: `eqPrefixW s as bs`, the prefix products `eq_prefix_chain` writes from the seed
 `s`; `piW`, the public input's chain. `termKids`: the callees in order, each column selector reading the selector
-tables' result (`selKid`), the last the ring switch's weight; each is complete, placed, within its bound (`termKids_completeB`, `Terminal/TermCompleteB`).
+tables' result (`selKid`); the last the out-of-domain claim's chain, seeded with the next power of `λ`; each is complete,
+placed, within its bound (`termKids_completeB`, `Terminal/TermCompleteB`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -228,24 +229,26 @@ structure TermBases where
   ct : ℕ
   pt : ℕ
   pt1 : ℕ
+  oz : ℕ
 
 /-- `check_opening_terminal`'s arguments, its pointers at their bases. -/
-def termArgs (B : TermBases) (rm gmu gzcn glm gtau lamCl inner yr target : E) : List E :=
+def termArgs (B : TermBases) (rm gmu gzcn glm gtau lamCl inner yr target gm : E) : List E :=
   [ofK (addressOfIndex B.gsq), ofK (addressOfIndex B.zeta), ofK (addressOfIndex B.chi), rm, gmu,
     gzcn, glm, gtau, ofK (addressOfIndex B.kb), lamCl, ofK (addressOfIndex B.off),
     ofK (addressOfIndex B.zv), ofK (addressOfIndex B.ct), ofK (addressOfIndex B.pt),
-    ofK (addressOfIndex B.pt1), inner, yr, target]
+    ofK (addressOfIndex B.pt1), inner, yr, target, ofK (addressOfIndex B.oz), gm]
 
 /-- **The caller's words the terminal reads**: the bus point (`nz` words) and the tables' point
 (`nc`), the base `kappa_base`, the columns' offsets, the selector's nibble shares at
 `g_squares·g^34`, the ring switch's point (`τ + 6` words), the ring map's coefficients, the
-terminal point and its complements. -/
-def TermRegion (B : TermBases) (nz nc τ : ℕ) (i : ℕ) : Prop :=
+terminal point and its complements, the out-of-domain point (`nm` words). -/
+def TermRegion (B : TermBases) (nz nc τ nm : ℕ) (i : ℕ) : Prop :=
   (B.zeta ≤ i ∧ i < B.zeta + nz) ∨ (B.chi ≤ i ∧ i < B.chi + nc) ∨
     (B.kb ≤ i ∧ i < B.kb + kbLen) ∨ (B.off ≤ i ∧ i < B.off + Tables.nCommittedCols) ∨
     (B.gsq + 34 ≤ i ∧ i < B.gsq + 34 + 128) ∨
     (B.zv ≤ i ∧ i < B.zv + (τ + 6)) ∨
-    (B.ct ≤ i ∧ i < B.ct + 64) ∨ (B.pt ≤ i ∧ i < B.pt + 40) ∨ (B.pt1 ≤ i ∧ i < B.pt1 + 40)
+    (B.ct ≤ i ∧ i < B.ct + 64) ∨ (B.pt ≤ i ∧ i < B.pt + 40) ∨ (B.pt1 ≤ i ∧ i < B.pt1 + 40) ∨
+    (B.oz ≤ i ∧ i < B.oz + nm)
 
 /-- A goal `TermRegion … i`, one range at a time by `omega` (on the whole disjunction `omega` splits on every
 range). -/
@@ -258,7 +261,8 @@ macro "term_region" : tactic => `(tactic| (unfold TermRegion; first
   | (iterate 5 right); left; exact ⟨by omega, by omega⟩
   | (iterate 6 right); left; exact ⟨by omega, by omega⟩
   | (iterate 7 right); left; exact ⟨by omega, by omega⟩
-  | (iterate 8 right); exact ⟨by omega, by omega⟩
+  | (iterate 8 right); left; exact ⟨by omega, by omega⟩
+  | (iterate 9 right); exact ⟨by omega, by omega⟩
   | omega))
 
 /-- The honest data the terminal's callees use. -/
@@ -274,6 +278,9 @@ structure TermData where
   ringPoint : List E
   coeffs : List E
   x : List E
+  ood : List E
+  gm : E
+  sO : E
   KC : List ℕ
   OF : List ℕ
   m : ℕ
@@ -362,10 +369,14 @@ noncomputable def termKids (Lin : Main.Layout) (D : TermData) (b0 : ℕ) : List 
       [ofK (addressOfIndex D.B.zv), ofK (addressOfIndex D.B.pt1), ofK (addressOfIndex D.B.ct),
         D.gtau * slotW],
       [(D.B.zv, D.ringPoint), (D.B.pt1, (p1Of D.x).take (D.τ + 6)), (D.B.ct, D.coeffs)],
-      Returns [ringWeight D.ringPoint (((p1Of D.x).take (D.τ + 6)).map (1 + ·)) D.coeffs]⟩]
+      Returns [ringWeight D.ringPoint (((p1Of D.x).take (D.τ + 6)).map (1 + ·)) D.coeffs]⟩,
+    fun _ => ⟨fn_idx% «eq_prefix_chain», true,
+      [ofK (addressOfIndex (b0 + 105)), D.sO, ofK (addressOfIndex D.B.oz), ofK (addressOfIndex D.B.pt1),
+        D.gm],
+      (b0 + 105, eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length)) :: Lin, Returns []⟩]
 
 theorem termKids_length (Lin : Main.Layout) (D : TermData) (b0 : ℕ) :
-    (termKids Lin D b0).length = Tables.nCommittedCols + 5 := by
+    (termKids Lin D b0).length = Tables.nCommittedCols + 6 := by
   simp [termKids]
 
 /-! ## Each callee, complete -/
@@ -395,15 +406,17 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- The terminal's buffers' honest words. -/
 def termOwn (D : TermData) : List (List E) :=
   [eqPrefixW (word 1 0) D.zs ((p1Of D.x).take D.zs.length),
-    eqPrefixW (word 1 0) D.chis ((p1Of D.x).take D.chis.length), piW D.rm (p1Of D.x) D.m]
+    eqPrefixW (word 1 0) D.chis ((p1Of D.x).take D.chis.length), piW D.rm (p1Of D.x) D.m,
+    eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length)]
 
 /-- The terminal's buffers, placed from `b0`. -/
 def termBufs (D : TermData) (b0 : ℕ) : Main.Layout :=
   [(b0, eqPrefixW (word 1 0) D.zs ((p1Of D.x).take D.zs.length)),
     (b0 + 35, eqPrefixW (word 1 0) D.chis ((p1Of D.x).take D.chis.length)),
-    (b0 + 70, piW D.rm (p1Of D.x) D.m)]
+    (b0 + 70, piW D.rm (p1Of D.x) D.m),
+    (b0 + 105, eqPrefixW D.sO D.ood ((p1Of D.x).take D.ood.length))]
 
-theorem termBuf_eq (D : TermData) (b0 : ℕ) : bufL b0 [35, 35, 35] (termOwn D) =
+theorem termBuf_eq (D : TermData) (b0 : ℕ) : bufL b0 [35, 35, 35, 31] (termOwn D) =
     termBufs D b0 := by
   simp [bufL, bases, termOwn, termBufs, Nat.add_assoc]
 
@@ -462,10 +475,10 @@ theorem termKid3 (Lin : Main.Layout) (D : TermData) (b0 : ℕ) (outs : List (Lis
 
 /-- **The callees read the caller's words, the buffers and `selector_tables`' result.** -/
 theorem termKids_regions (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
-    (hreg : ∀ i, TermRegion D.B D.zs.length D.chis.length D.τ i → RegionL Lin i)
+    (hreg : ∀ i, TermRegion D.B D.zs.length D.chis.length D.τ D.ood.length i → RegionL Lin i)
     (hτ : D.τ + 6 ≤ 34) (hrl : D.ringPoint.length = D.τ + 6) (hcf : D.coeffs.length = 64)
     (hxl : D.x.length ≤ 32) (outs : List (List E × Main.Layout)) :
-    RegionsOk (fun i => RegionL Lin i ∨ RegionL (bufL b0 [35, 35, 35] (termOwn D)) i)
+    RegionsOk (fun i => RegionL Lin i ∨ RegionL (bufL b0 [35, 35, 35, 31] (termOwn D)) i)
       (fun _ => False) (kidsAt (termKids Lin D b0) [] outs) outs := by
   have hpl : (p1Of D.x).length = 40 := p1Of_length (by simp only [termPointCap]; omega)
   have hpt : (padPoint D.x).length = 40 := padPoint_length (by simp only [termPointCap]; omega)
@@ -488,7 +501,7 @@ theorem termKids_regions (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
   have buf : ∀ q, q ∈ termBufs D b0 → q.1 ≤ i ∧ i < q.1 + q.2.length →
       RegionL Lin i ∨ RegionL (termBufs D b0) i :=
     fun q hq h => Or.inr ⟨q, hq, h⟩
-  rcases hmem with ((rfl | rfl | rfl | rfl) | ⟨c, hc, rfl⟩) | rfl
+  rcases hmem with ((rfl | rfl | rfl | rfl) | ⟨c, hc, rfl⟩) | rfl | rfl
   · rcases regionL_cons_iff hi with h | h
     · exact Or.inl (buf _ (by simp [termBufs]) h)
     · exact Or.inl (Or.inl h)
@@ -519,12 +532,15 @@ theorem termKids_regions (Lin : Main.Layout) (D : TermData) (b0 : ℕ)
     · simp only [hrl] at h; term_region
     · simp only [List.length_take, hpl] at h; term_region
     · simp only [hcf] at h; term_region
+  · rcases regionL_cons_iff hi with h | h
+    · exact Or.inl (buf _ (by simp [termBufs]) h)
+    · exact Or.inl (Or.inl h)
 
 /-- **The callees' words are in memory**, given the caller's, the buffers and the entered callees'
 results. -/
 theorem termKids_mem (Lin : Main.Layout) (D : TermData) (b0 : ℕ) {rd : Reader}
     (outs : List (List E × Main.Layout))
-    (hB : MemL rd (bufL b0 [35, 35, 35] (termOwn D))) (hL : MemL rd Lin)
+    (hB : MemL rd (bufL b0 [35, 35, 35, 31] (termOwn D))) (hL : MemL rd Lin)
     (hO : MemL rd (outsL (kidsAt (termKids Lin D b0) [] outs) outs))
     (hst : MemL rd (Tables.stLin D.B.pt D.B.pt1 (pt32 D.x) (pt132 D.x)))
     (hgt : MemL rd [(D.B.gsq + 34, gTabW)])
@@ -545,7 +561,7 @@ theorem termKids_mem (Lin : Main.Layout) (D : TermData) (b0 : ℕ) {rd : Reader}
       rcases List.mem_cons.mp hq' with rfl | hq'
       · exact hB _ hq
       · exact hL _ hq'
-  rcases hmem with ((rfl | rfl | rfl | rfl) | ⟨c, hc, rfl⟩) | rfl
+  rcases hmem with ((rfl | rfl | rfl | rfl) | ⟨c, hc, rfl⟩) | rfl | rfl
   · exact cons _ (by simp [termBufs])
   · exact cons _ (by simp [termBufs])
   · exact cons _ (by simp [termBufs])
@@ -562,6 +578,7 @@ theorem termKids_mem (Lin : Main.Layout) (D : TermData) (b0 : ℕ) {rd : Reader}
       rw [@ite_neg' _ _ (Classical.propDecidable _) _ _ hn]
       intro q hq; simp at hq
   · exact hrs
+  · exact cons _ (by simp [termBufs])
 
 end
 end LeanVM.Guest.B1.VerifySub
