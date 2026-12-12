@@ -3,7 +3,7 @@
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import re
-from symev import IR, parse_atom, VT_LEAN
+from symev import IR, parse_atom, VT_LEAN, wtxt
 from vtconst import KB, P, arr, const
 
 def atom(p): return parse_atom(IR[p])
@@ -43,7 +43,7 @@ def lean_atom(a):
     op, args = a
     if op in ('mul', 'add'): return f'.{op} (.n {args[0]}) (.n {args[1]}) (.n {args[2]})'
     if op == 'load': return f'.load (.n {args[0]}) (.n {args[1]}) {args[2]}'
-    if op == 'const': return f'.const (.n {args[0]}) (word {args[1][0]} {args[1][1]})'
+    if op == 'const': return f'.const (.n {args[0]}) ({wtxt(args[1])})'
     raise ValueError(a)
 
 def group_lemma(gi, key, size):
