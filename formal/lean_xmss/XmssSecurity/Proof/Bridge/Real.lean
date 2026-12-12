@@ -10,20 +10,27 @@ public import Common.Codec
 The one-hash game (`ShakeBridge.game1K`) reads the chain starts of `P`'s one-time keys in the table
 `g` (`startsOf`): under it, key generation is the model's (`tab_treeNode`), and once the model's key
 generation has run over the programmed randomizer bases of `SK.prf`, the real signer erases to the
-table signer (`Prepared.erases_sign`). The randomizer bases name `SK.prf`: dropping them costs one
-guess of `SK.prf` per hash call after key generation (`tableGame_le_clean`). `P`, `SK.prf` and the
-chain starts are uniform (`evalDist_keys`, `evalDist_startsOf`).
+table signer (`Prepared.erases_sign`), the adversary's ticks counted alike (`evalDist_game1K`).
+The randomizer bases name `SK.prf`, inputs of 118 bytes: dropping them changes an event of the game
+by at most one guess of `SK.prf` per expected extra-shaped query of the clean game
+(`tableGame_event_le`), so the win by as much and the ticks' expectation by at most `q + V` times as
+much, `q` the adversary's own calls and `V` the verification's (`tableGame_le_clean`). `P`, `SK.prf`
+and the chain starts are uniform (`evalDist_keys`, `evalDist_startsOf`): the one-hash game, plus a
+guess per expected tick, is at most the clean game plus `2 + (q + V) 2^-256` guesses per expected
+extra-shaped query (`game1_le_clean`).
 
 In parts:
 
 * The real algorithms over a table
-* Their hash calls
 * The real signer under the prepared cache
 * The real game under the prepared cache
-* The game's hash calls
 * Presampling the randomizer bases
+* The one-hash adversary's own calls, translated
+* The table signer makes no extra-shaped query
+* The table game, its ticks counted
 * Dropping the randomizer bases
 * The keys and the chain starts are uniform
+* From the one-hash game to the clean table game
 -/
 
 @[expose] public section
@@ -32,7 +39,7 @@ open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.Bridge
 
-open Seeded DeterministicSigning ShakeBridge LeanXmss.KeyGenerationAndSigning
+open Seeded DeterministicSigning ShakeBridge LeanXmss.KeyGenerationAndSigning Common.QueryCount
 
 set_option backward.isDefEq.respectTransparency false
 
@@ -110,65 +117,6 @@ theorem tab_root (parameter : PublicParameter) :
   tab_treeNode g parameter 32 le_rfl 0 (by decide)
 
 end Algorithms
-
-/-! ## Their hash calls -/
-
-/-- The hash calls of a model node at `level`: the chains and leaves below it, and its inner
-nodes. -/
-def nodeQueries (level : Nat) : Nat := 2 ^ level * (216 + 1) + 2 ^ level - 1
-
-/-- The hash calls of key generation: the tree. -/
-def keygenQueries : Nat := nodeQueries 32
-
-theorem queryCount_oracleHash (x : HashInput) :
-    QueryCount (Concrete.oracleHash x : OracleComp HashSpec HashOutput) 1 := by
-  change QueryCount (liftM (HashSpec.query x) : OracleComp HashSpec HashOutput) 1
-  rw [← bind_pure (liftM (HashSpec.query x) : OracleComp HashSpec HashOutput)]
-  exact .query x _ 0 fun a => .pure a
-
-theorem queryCount_tweakableHash (parameter : PublicParameter) (domain : HashDomain)
-    (payload : HashInput) :
-    QueryCount (Concrete.tweakableHash parameter domain payload : OracleComp HashSpec Digest) 1 :=
-  (queryCount_oracleHash _).bind fun _ => .pure _
-
-theorem queryCount_chainWalk (parameter : PublicParameter) (key : LeafIndex) (chain : ChainIndex)
-    (start steps : Nat) (hsteps : start + steps ≤ chainLength - 1) (value : Digest) :
-    QueryCount (Concrete.chainWalk parameter key chain start steps value : OracleComp HashSpec Digest)
-      steps := by
-  induction steps with
-  | zero => exact .pure _
-  | succ steps ih =>
-      rw [Concrete.chainWalk]
-      refine (ih (by omega)).bind fun previous => ?_
-      rw [dite_eq_left (show start + steps < chainLength - 1 by omega)]
-      exact queryCount_tweakableHash _ _ _
-
-theorem queryCount_treeNode (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest)
-    (level : Nat) (hlevel : level ≤ treeHeight) (node : MerkleNode) :
-    QueryCount (Concrete.treeNode parameter secret level node : OracleComp HashSpec Digest)
-      (nodeQueries level) := by
-  induction level generalizing node with
-  | zero =>
-      rw [Concrete.treeNode_zero_eq]
-      unfold Concrete.leafAt Concrete.oneTimePublicKey
-      rw [show nodeQueries 0 = numChains * 3 + 1 by decide]
-      exact (QueryCount.sequenceFin fun chain => queryCount_chainWalk parameter _ chain 0
-        (chainLength - 1) (by decide) _).bind fun _ => queryCount_tweakableHash _ _ _
-  | succ level ih =>
-      rw [Concrete.treeNode_succ_eq]
-      simp only [dite_eq_left (show level < treeHeight by omega)]
-      have hcount : nodeQueries (level + 1) = nodeQueries level + (nodeQueries level + 1) := by
-        simp only [nodeQueries, pow_succ]
-        have : 1 ≤ 2 ^ level := Nat.one_le_two_pow
-        omega
-      rw [hcount]
-      exact (ih (by omega) _).bind fun _ => (ih (by omega) _).bind fun _ =>
-        queryCount_tweakableHash _ _ _
-
-theorem queryCount_honestRun (d : Derivations) : QueryCount (honestRun d) keygenQueries :=
-  queryCount_treeNode _ _ _ le_rfl _
-
-theorem keygenQueries_eq : keygenQueries = 2 ^ 32 * 218 - 1 := by decide
 
 /-! ## The real signer under the prepared cache
 
@@ -406,36 +354,184 @@ theorem run_preparation (prf : PrfKey) (parameter : PublicParameter)
   simp only [bind_assoc, pure_bind, simulateQ_bind, simulateQ_pure, StateT.run_bind,
     StateT.run_pure]
 
-theorem mem_support_preparation (prf : PrfKey) (d : Derivations) (r : Digest × QueryLog HashSpec)
-    (cache : QueryCache HashSpec)
-    (hr : (r, cache) ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run
-      (progCache prf d))) :
-    ((d, r), cache) ∈ support ((simulateQ randomOracle
-      (preparation prf d.parameter d.secret)).run ∅) := by
-  rw [OracleComp.support_eq_of_evalDistEq (run_preparation prf _ _), mem_support_bind_iff]
-  refine ⟨d.rnd, @mem_support_uniformSample _ randomizerOutputsSampleableType d.rnd, ?_⟩
-  rw [mem_support_bind_iff]
-  exact ⟨(r, cache), hr, by simp⟩
+/-- A computation querying only inputs of `S` leaves the cache unchanged off `S`. -/
+theorem OnlyQueries.run_apply_of_not {S : HashInput → Prop} {α : Type}
+    {c : OracleComp HashSpec α} (hc : OnlyQueries S c) (C : QueryCache HashSpec)
+    {p : α × QueryCache HashSpec} (hp : p ∈ support ((simulateQ randomOracle c).run C))
+    {x : HashInput} (hx : ¬S x) : p.2 x = C x := by
+  induction hc generalizing C with
+  | pure a =>
+      simp only [simulateQ_pure, StateT.run_pure, support_pure, Set.mem_singleton_iff] at hp
+      rw [hp]
+  | query y hy next _ ih =>
+      simp only [simulateQ_bind, simulateQ_spec_query, StateT.run_bind, mem_support_bind_iff] at hp
+      obtain ⟨a, ha, hp⟩ := hp
+      rw [ih a.1 a.2 hp]
+      have hne : x ≠ y := fun h => hx (h ▸ hy)
+      cases hC : C y with
+      | none =>
+          rw [QueryImpl.withCaching_run_none _ hC, support_map] at ha
+          obtain ⟨u, -, rfl⟩ := ha
+          exact QueryCache.cacheQuery_of_ne _ _ hne
+      | some u =>
+          rw [QueryImpl.withCaching_run_some _ hC, support_pure, Set.mem_singleton_iff] at ha
+          rw [ha]
+
+/-- The prepared cache holds no tick. -/
+theorem prepared_tick_none (prf : PrfKey) (d : Derivations)
+    {p : (Digest × QueryLog HashSpec) × QueryCache HashSpec}
+    (hp : p ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run (progCache prf d))) :
+    p.2 tickInput = none := by
+  rw [run_progCache, support_map] at hp
+  obtain ⟨p', hp', rfl⟩ := hp
+  have hrnd : ∀ request, tickInput ≠ rndInput d.parameter prf request := fun request h => by
+    have := length_rndInput d.parameter prf request
+    rw [← h] at this
+    simp at this
+  have hnot : ¬Tweakable tickInput := fun h => by
+    obtain ⟨⟨_, _, _, h⟩, _⟩ := h
+    have := congrArg List.length h
+    simp only [tickInput, List.length_nil, length_tweakableHashInput] at this
+    omega
+  dsimp only
+  rw [overlay_of_none (progCache_of_not hrnd)]
+  exact OnlyQueries.run_apply_of_not (honestRun_tweakable d).withQueryLog ∅ hp' hnot
+
+/-! ## The one-hash adversary's own calls, translated -/
+
+/-- The one-hash adversary's own hash calls: at most `q` on every path. -/
+def OwnBound1 (main1 : Adversary1) (q : Nat) : Prop :=
+  ∀ pk, IsQueryBoundP (main1 pk) (fun input => input matches .inl (.inr _)) q
+
+theorem realOwn_iff (t : (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields).Domain) :
+    (t matches .inl (.inr _)) = true ↔ OnWorld IsWorldHashQuery t := by
+  rcases t with (_ | _) | _ <;> simp [OnWorld, IsWorldHashQuery]
+
+/-- The translation forwards each world query once and adds none. -/
+theorem adversaryImpl_own (p : OracleWorld.Domain → Prop) [DecidablePred p] {α : Type}
+    (computation : OracleComp (LeanXmss.OracleWorld + LeanXmss.SigningOracleSpecFields) α) :
+    ∀ n : ℕ, IsQueryBoundP computation (OnWorld p) n →
+      IsQueryBoundP (simulateQ adversaryImpl computation) (OnWorld p) n := by
+  induction computation using OracleComp.inductionOn with
+  | pure value => intro n _; exact isQueryBoundP_pure _ _ _
+  | query_bind input next ih =>
+      intro n h
+      rw [isQueryBoundP_query_bind_iff] at h
+      rw [simulateQ_query_bind]
+      cases input with
+      | inl input =>
+          change IsQueryBoundP (liftM ((OracleWorld + SigningSpec).query (.inl input)) >>= fun u =>
+            simulateQ adversaryImpl (next u)) _ n
+          rw [isQueryBoundP_query_bind_iff]
+          exact ⟨h.1, fun answer => ih answer _ (h.2 answer)⟩
+      | inr request =>
+          change IsQueryBoundP ((Option.map (toRealSig request.leafIndex) <$>
+            liftM ((OracleWorld + SigningSpec).query (.inr (toModelReq request)))) >>= fun u =>
+              simulateQ adversaryImpl (next u)) _ n
+          rw [map_eq_bind_pure_comp, bind_assoc, isQueryBoundP_query_bind_iff,
+            ite_eq_right (not_onWorld_inr _ _)]
+          have hnext := fun answer => h.2 answer
+          rw [ite_eq_right (not_onWorld_inr _ _)] at hnext
+          exact ⟨Or.inl (not_onWorld_inr _ _), fun answer => by
+            simpa only [Function.comp_apply, pure_bind] using ih _ n (hnext _)⟩
+
+/-! ## The table signer makes no extra-shaped query -/
+
+theorem not_extraShape_encodingHashInput (parameter : PublicParameter) (root : Digest)
+    (leafIndex : LeafIndex) (message : Message) (randomness : Randomness) :
+    ¬ExtraShape (Concrete.encodingHashInput parameter root leafIndex message randomness) := by
+  rintro (h | h)
+  · simp [Concrete.length_encodingHashInput] at h
+  · have := congrArg List.length h
+    simp [Concrete.length_encodingHashInput] at this
+
+theorem precomputedSignAttempt_extra_zero (secretKey : XmssSecurity.SecretKey) (leafIndex : LeafIndex)
+    (message : Message) (randomness : Randomness) :
+    IsQueryBoundP (Concrete.precomputedSignAttempt secretKey leafIndex message randomness :
+      OracleComp HashSpec (Option Signature)) (fun x => hashBad ExtraShape (.inr x)) 0 := by
+  unfold Concrete.precomputedSignAttempt Concrete.encodingHash Concrete.oracleHash
+  rw [HasQuery.instOfMonadLift_query, bind_assoc, isQueryBoundP_query_bind_iff]
+  refine ⟨Or.inl (not_extraShape_encodingHashInput _ _ _ _ _), fun u => ?_⟩
+  simp only [pure_bind]
+  split <;> exact isQueryBoundP_pure _ _ _
+
+theorem tableSignFrom_extra_zero (base : Randomness) (secretKey : XmssSecurity.SecretKey)
+    (leafIndex : LeafIndex) (message : Message) :
+    ∀ attempts trial, IsQueryBoundP (tableSignFrom base secretKey leafIndex message attempts trial :
+      OracleComp HashSpec (Option Signature)) (fun x => hashBad ExtraShape (.inr x)) 0
+  | 0, _ => isQueryBoundP_pure _ _ _
+  | attempts + 1, trial => by
+      rw [tableSignFrom]
+      refine isQueryBoundP_bind_zero _ _ (precomputedSignAttempt_extra_zero _ _ _ _) fun result => ?_
+      split
+      · exact isQueryBoundP_pure _ _ _
+      · exact tableSignFrom_extra_zero base secretKey leafIndex message attempts (trial + 1)
+
+theorem tableSign_extra_zero (randomizers : RandomizerOutputs) (secretKey : XmssSecurity.SecretKey)
+    (request : SignRequest) :
+    IsQueryBoundP (liftM (tableSign randomizers secretKey request.leafIndex request.message :
+      OracleComp HashSpec (Option Signature)) : OracleComp OracleWorld _) (hashBad ExtraShape) 0 :=
+  IsQueryBoundP.liftComp_subSpec (q := hashBad ExtraShape) (fun _ => Iff.rfl)
+    (tableSignFrom_extra_zero _ _ _ _ _ _)
+
+/-! ## The table game, its ticks counted -/
+
+/-- The model's game after key generation over the derivations `d`, with the table signer. -/
+noncomputable def gameRestOf (main1 : Adversary1) (d : Derivations)
+    (result : Digest × QueryLog HashSpec) : OracleComp OracleWorld Bool :=
+  Seeded.gameRest (tableScheme d.rnd) (toModelAdversary main1) (modelPublicKey d result)
+    (modelSecretKey d result)
+
+/-- The game after key generation makes at most the adversary's own calls and the verification's
+ticks. -/
+theorem gameRestOf_tick (main1 : Adversary1) (q : Nat) (hown : OwnBound1 main1 q) (d : Derivations)
+    (result : Digest × QueryLog HashSpec) :
+    IsQueryBoundP (gameRestOf main1 d result) Tick (q + verifyHashCalls) := by
+  unfold gameRestOf Seeded.gameRest
+  refine (isQueryBoundP_bind (n := q) (m := verifyHashCalls + 0)
+    (writer_run_bound Tick Tick _ (fun t => ?_) (fun request => ?_) _ q ?_) fun result _ => ?_).mono
+      (by omega)
+  · change IsQueryBoundP ((fun a => (a, (∅ : QueryLog SigningSpec))) <$>
+      (liftM (OracleWorld.query t) : OracleComp OracleWorld _)) Tick _
+    rw [isQueryBoundP_map_iff, ← bind_pure (liftM _), isQueryBoundP_query_bind_iff]
+    refine ⟨?_, fun _ => isQueryBoundP_pure _ _ _⟩
+    by_cases h : Tick t <;> simp [h]
+  · simp only [QueryImpl.add_apply_inr, signingOracle, QueryImpl.run_withLogging_apply, tableScheme]
+    exact isQueryBoundP_bind_zero _ _ ((tableSign_extra_zero d.rnd _ request).of_imp
+      fun _ h => tick_extraShape h) fun _ => isQueryBoundP_pure _ _ _
+  · have h := adversaryImpl_own IsWorldHashQuery _ q
+      ((isQueryBoundP_congr_pred realOwn_iff).mp (hown (toRealPk (modelPublicKey d result))))
+    unfold toModelAdversary
+    rw [isQueryBoundP_map_iff]
+    refine h.of_imp fun t ht => ?_
+    rcases t with (_ | x) | _
+    · exact absurd ht id
+    · exact rfl
+    · exact absurd ht id
+  · refine isQueryBoundP_bind (n := verifyHashCalls) (m := 0) (IsQueryBoundP.of_imp (fun t ht => ?_)
+      (isQueryBoundP_liftM_of_total _ _ (total_verify _ _ _ _))) fun _ _ => isQueryBoundP_pure _ _ _
+    rcases t with _ | _
+    · exact absurd ht id
+    · exact rfl
 
 /-- The table game: the randomizer bases of `SK.prf` drawn and programmed, the model key prepared
-over them, then the model's game with the table signer. -/
+over them, then the model's game with the table signer, its ticks counted. -/
 noncomputable def tableGame (main1 : Adversary1) (parameter : PublicParameter)
-    (secret : LeafIndex → ChainIndex → Digest) (prf : PrfKey) : ProbComp Bool := do
+    (secret : LeafIndex → ChainIndex → Digest) (prf : PrfKey) : ProbComp (Bool × ℕ) := do
   let rnd ← sampleRandomizerOutputs
   let r ← (simulateQ randomOracle (honestRun ⟨parameter, secret, rnd⟩).withQueryLog).run
     (progCache prf ⟨parameter, secret, rnd⟩)
-  (simulateQ romImpl (Seeded.gameRest (tableScheme rnd) (toModelAdversary main1)
-    (modelPublicKey ⟨parameter, secret, rnd⟩ r.1) (modelSecretKey ⟨parameter, secret, rnd⟩ r.1))).run' r.2
+  (simulateQ romImpl (counted Tick (gameRestOf main1 ⟨parameter, secret, rnd⟩ r.1))).run' r.2
 
 theorem lift_hash_romImpl {α : Type} (c : OracleComp HashSpec α) :
     simulateQ romImpl (liftM c : OracleComp OracleWorld α) = simulateQ randomOracle c :=
   QueryImpl.simulateQ_add_liftM_right _ _ c
 
-/-- The one-hash game is the table game over the table's chain starts. -/
+/-- The one-hash game, its ticks counted, is the table game over the table's chain starts. -/
 theorem evalDist_game1K (g : Table) (parameter : PublicParameter) (prf : PrfKey)
     (main1 : Adversary1) :
-    ((simulateQ romImpl (game1K g (parameter, prf.toList) main1 : OracleComp OracleWorld Bool)).run'
-        ∅) =ᵈ tableGame main1 parameter (startsOf g parameter) prf := by
+    ((simulateQ romImpl (counted Tick (game1K g (parameter, prf.toList) main1))).run' ∅) =ᵈ
+      tableGame main1 parameter (startsOf g parameter) prf := by
   refine (evalDist_presample_computation _
     (liftM (preparation prf parameter (startsOf g parameter)) : OracleComp OracleWorld _) ∅).trans ?_
   rw [lift_hash_romImpl]
@@ -448,97 +544,128 @@ theorem evalDist_game1K (g : Table) (parameter : PublicParameter) (prf : PrfKey)
   intro r hr
   have h := prepared_of_mem prf _ r.1 r.2 hr
   rw [StateT.run'_eq, StateT.run'_eq]
-  exact ((h.erases_game (g := g) rfl main1).evalDist_run r.2 le_rfl).map _
+  refine (((h.erases_game (g := g) rfl main1).counted Tick fun t ht => ?_).evalDist_run r.2 le_rfl).map _
+  rcases t with _ | x
+  · exact absurd ht id
+  · show r.2 x = none
+    rw [show x = tickInput from ht]
+    exact prepared_tick_none prf _ hr
 
 /-! ## Dropping the randomizer bases -/
 
-/-- A budget of `q` hash calls of the one-hash game, from every table, `P` and `SK.prf`. -/
-def SeededBudget (main1 : Adversary1) (q : Nat) : Prop :=
-  ∀ (g : Table) (parameter : PublicParameter) (prf : PrfKey),
-    HashQueryBound (game1K g (parameter, prf.toList) main1 : OracleComp OracleWorld Bool) ∅ q
+/-- A game's win probability plus one `2^-256` guess per expected tick. -/
+noncomputable def tickValue (game : ProbComp (Bool × ℕ)) : ℝ≥0∞ :=
+  Pr{let x ← game}[x.1 = true] +
+    1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * ∑' x, Pr{let y ← game}[y = x] * (x.2 : ℝ≥0∞)
 
-/-- The budget `q` leaves `q - K` hash calls after key generation. -/
-theorem afterKeygen_budget (main1 : Adversary1) (q : Nat) (hbound : SeededBudget main1 q)
-    (g : Table) (prf : PrfKey) (d : Derivations) (hd : startsOf g d.parameter = d.secret)
-    (r : Digest × QueryLog HashSpec) (cache : QueryCache HashSpec)
-    (hr : (r, cache) ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run
-      (progCache prf d))) :
-    keygenQueries ≤ q ∧
-      HashQueryBound (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary main1)
-        (modelPublicKey d r) (modelSecretKey d r)) cache (q - keygenQueries) := by
-  have hprep := hashQueryBound_after_preparation _
-    (liftM (preparation prf d.parameter d.secret) : OracleComp OracleWorld _) ∅ q
-    (hbound g d.parameter prf) ((d, r), cache) (by
-      rw [lift_hash_romImpl]
-      exact mem_support_preparation prf d r cache hr)
-  have h := prepared_of_mem prf d r cache hr
-  have hrun : (simulateQ romImpl (countHashQueries (liftM (Concrete.honestKeygen d.parameter d.secret :
-      OracleComp HashSpec Digest) : OracleComp OracleWorld Digest))).run cache =
-        pure ((r.1, keygenQueries), cache) :=
-    run_countHashQueries_lift_of_resolves (queryCount_honestRun d) h.resolves
-  rw [game1K_eq, hd] at hprep
-  have hfirst := hashQueryBound_bind _ _ cache q hprep ((r.1, keygenQueries), cache) (by
-    rw [hrun]
-    simp)
-  exact ⟨hfirst.1, (h.erases_rest hd main1).hashQueryBound cache le_rfl _ hfirst.2⟩
+theorem tickValue_congr {game game' : ProbComp (Bool × ℕ)} (h : game =ᵈ game') :
+    tickValue game = tickValue game' := by
+  unfold tickValue
+  rw [h.prEvent_eq]
+  exact congrArg _ (congrArg _ (tsum_congr fun x => by rw [h.prEvent_eq (· = x)]))
 
-/-- The model's game from the clean cache, for a fixed `P` and chain starts. -/
+theorem tickValue_bind {α : Type} (mx : ProbComp α) (f : α → ProbComp (Bool × ℕ)) :
+    tickValue (mx >>= f) = ∑' a, Pr{let x ← mx}[x = a] * tickValue (f a) := by
+  unfold tickValue
+  rw [OracleComp.prEvent_bind_eq_tsum, OracleComp.tsum_prEvent_bind_mul, ← ENNReal.tsum_mul_left,
+    ← tsum_add]
+  exact tsum_congr fun a => by ring
+
+/-- The model's game from the clean cache, for fixed `P` and chain starts, its ticks counted. -/
 noncomputable def cleanGameAt (main1 : Adversary1) (parameter : PublicParameter)
-    (secret : LeafIndex → ChainIndex → Digest) : ProbComp Bool := do
+    (secret : LeafIndex → ChainIndex → Digest) : ProbComp (Bool × ℕ) := do
   let rnd ← sampleRandomizerOutputs
   let p ← (simulateQ randomOracle (honestRun ⟨parameter, secret, rnd⟩).withQueryLog).run ∅
-  (simulateQ romImpl (Seeded.gameRest (tableScheme rnd) (toModelAdversary main1)
-    (modelPublicKey ⟨parameter, secret, rnd⟩ p.1) (modelSecretKey ⟨parameter, secret, rnd⟩ p.1))).run' p.2
+  (simulateQ romImpl (counted Tick (gameRestOf main1 ⟨parameter, secret, rnd⟩ p.1))).run' p.2
 
-theorem cleanGame_eq (main1 : Adversary1) :
-    cleanGame main1 = Concrete.samplePublicParameter >>= fun parameter =>
-      Concrete.sampleSecret >>= fun secret => cleanGameAt main1 parameter secret := by
-  simp only [cleanGame, cleanGameAt, drawDerivations, bind_assoc, pure_bind]
+/-- The clean game's expected extra-shaped queries, for fixed `P` and chain starts. -/
+noncomputable def cleanExtraAt (main1 : Adversary1) (parameter : PublicParameter)
+    (secret : LeafIndex → ChainIndex → Digest) : ℝ≥0∞ :=
+  ∑' rnd, Pr{let x ← sampleRandomizerOutputs}[x = rnd] *
+    ∑' p, Pr{let x ← (simulateQ randomOracle (honestRun ⟨parameter, secret, rnd⟩).withQueryLog).run ∅}[x = p] *
+      expectedSimulatedQueryCount romImpl (hashBad ExtraShape)
+        (gameRestOf main1 ⟨parameter, secret, rnd⟩ p.1) p.2
 
-/-- The budget after key generation, from the clean cache. -/
-theorem cleanBudget (main1 : Adversary1) (q : Nat) (hq : q < 2 ^ 256)
-    (hbound : SeededBudget main1 q) (g : Table) (d : Derivations)
-    (hd : startsOf g d.parameter = d.secret)
-    {p : (Digest × QueryLog HashSpec) × QueryCache HashSpec}
-    (hp : p ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run ∅)) :
-    HashQueryBound (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary main1)
-      (modelPublicKey d p.1) (modelSecretKey d p.1)) p.2 (q - keygenQueries) :=
-  hashQueryBound_of_seed_caches guessBound_prfHit _ (q - keygenQueries) []
-    (fun prf => overlay (progCache prf d) p.2) p.2 (by simp only [List.length_nil]; omega)
-    (fun prf _ => agreeOutside_overlay_progCache prf d p.2)
-    (fun prf _ => (afterKeygen_budget main1 q hbound g prf d hd p.1 _ (mem_support_progCache hp)).2)
+theorem prEvent_bind_le_add_tsum {α β : Type} (mx : ProbComp α) (f g : α → ProbComp β)
+    (p : β → Prop) (e : α → ℝ≥0∞)
+    (h : ∀ a ∈ support mx, Pr{let x ← f a}[p x] ≤ Pr{let x ← g a}[p x] + e a) :
+    Pr{let x ← mx >>= f}[p x] ≤ Pr{let x ← mx >>= g}[p x] + ∑' a, Pr{let x ← mx}[x = a] * e a := by
+  rw [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_bind_eq_tsum, ← tsum_add]
+  refine tsum_le_tsum fun a => ?_
+  by_cases ha : a ∈ support mx
+  · exact (mul_le_mul' le_rfl (h a ha)).trans_eq (mul_add ..)
+  · simp [(prEvent_eq_zero_of_not_mem_support _) ha]
 
-/-- Dropping the programmed randomizer bases costs a guess of `SK.prf` per hash call after key
-generation. -/
-theorem tableGame_le_clean (main1 : Adversary1) (q : Nat) (hq : q < 2 ^ 256)
-    (hbound : SeededBudget main1 q) (g : Table) (parameter : PublicParameter) :
-    Pr{let x ← samplePrf >>= tableGame main1 parameter (startsOf g parameter)}[x = true] ≤
-      Pr{let x ← cleanGameAt main1 parameter (startsOf g parameter)}[x = true] +
-        ((q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-  have hswap : (samplePrf >>= tableGame main1 parameter (startsOf g parameter)) =ᵈ (do
+/-- One draw of the bases and one prepared run: dropping the programmed bases costs a guess of
+`SK.prf` per expected extra-shaped query. -/
+theorem cacheChange_at (main1 : Adversary1) (d : Derivations)
+    (p : (Digest × QueryLog HashSpec) × QueryCache HashSpec) (event : Bool × ℕ → Prop) :
+    Pr{let x ← samplePrf >>= fun prf => (simulateQ romImpl (counted Tick (gameRestOf main1 d p.1))).run'
+        (overlay (progCache prf d) p.2)}[event x] ≤
+      Pr{let x ← (simulateQ romImpl (counted Tick (gameRestOf main1 d p.1))).run' p.2}[event x] +
+        1 / ((2 ^ 256 : Nat) : ℝ≥0∞) *
+          expectedSimulatedQueryCount romImpl (hashBad ExtraShape) (gameRestOf main1 d p.1) p.2 := by
+  have hagree : ∀ prf, AgreeOutside (fun input => PrfHit input prf) (overlay (progCache prf d) p.2) p.2 :=
+    fun prf => agreeOutside_overlay_progCache prf d p.2
+  have h := probEvent_sampled_cache_change_le shapedGuessBound_prfHit
+    (counted Tick (gameRestOf main1 d p.1)) (fun prf => overlay (progCache prf d) p.2) p.2 hagree event
+  rwa [expectedSimulatedQueryCount_counted] at h
+
+/-- Dropping the programmed randomizer bases changes an event of the counted game by at most a
+guess of `SK.prf` per expected extra-shaped query of the clean game. -/
+theorem tableGame_event_le (main1 : Adversary1) (parameter : PublicParameter)
+    (secret : LeafIndex → ChainIndex → Digest) (event : Bool × ℕ → Prop) :
+    Pr{let x ← samplePrf >>= tableGame main1 parameter secret}[event x] ≤
+      Pr{let x ← cleanGameAt main1 parameter secret}[event x] +
+        1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * cleanExtraAt main1 parameter secret := by
+  have hswap : (samplePrf >>= tableGame main1 parameter secret) =ᵈ (do
       let rnd ← sampleRandomizerOutputs
-      let p ← (simulateQ randomOracle (honestRun ⟨parameter, startsOf g parameter, rnd⟩).withQueryLog).run ∅
+      let p ← (simulateQ randomOracle (honestRun ⟨parameter, secret, rnd⟩).withQueryLog).run ∅
       let prf ← samplePrf
-      (simulateQ romImpl (Seeded.gameRest (tableScheme rnd) (toModelAdversary main1)
-        (modelPublicKey ⟨parameter, startsOf g parameter, rnd⟩ p.1)
-        (modelSecretKey ⟨parameter, startsOf g parameter, rnd⟩ p.1))).run'
-          (overlay (progCache prf ⟨parameter, startsOf g parameter, rnd⟩) p.2)) := by
+      (simulateQ romImpl (counted Tick (gameRestOf main1 ⟨parameter, secret, rnd⟩ p.1))).run'
+          (overlay (progCache prf ⟨parameter, secret, rnd⟩) p.2)) := by
     unfold tableGame
     simp_rw [run_progCache, bind_map_left]
     refine (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans ?_
     apply EvalDistEq.bind_right
     intro rnd
     exact OracleComp.EvalDistEq.bind_bind_swap _ _ _
-  refine (hswap.prEvent_eq (· = true)).trans_le ?_
-  unfold cleanGameAt
-  apply OracleComp.prEvent_bind_congr_le_add
-  intro rnd _
-  apply OracleComp.prEvent_bind_congr_le_add
-  intro p hp
-  exact probEvent_random_cache_change_le guessBound_prfHit _
-    (fun prf => overlay (progCache prf ⟨parameter, startsOf g parameter, rnd⟩) p.2) p.2
-    (fun prf => agreeOutside_overlay_progCache prf _ p.2) (q - keygenQueries)
-    (cleanBudget main1 q hq hbound g _ rfl hp) _
+  refine (hswap.prEvent_eq event).trans_le ?_
+  refine (prEvent_bind_le_add_tsum _ _ _ _ _ fun rnd _ => prEvent_bind_le_add_tsum _ _ _ _ _ fun p _ =>
+    cacheChange_at main1 ⟨parameter, secret, rnd⟩ p event).trans (le_of_eq ?_)
+  rw [cleanExtraAt, ← ENNReal.tsum_mul_left]
+  refine congrArg _ (tsum_congr fun rnd => ?_)
+  simp only [← ENNReal.tsum_mul_left]
+  exact tsum_congr fun p => by ring
+
+/-- **Dropping the randomizer bases**: the win and the expected ticks move by at most a guess of
+`SK.prf` per expected extra-shaped query of the clean game, the ticks by at most `q + V` such guesses
+each. -/
+theorem tableGame_le_clean (main1 : Adversary1) (q : Nat) (hown : OwnBound1 main1 q)
+    (parameter : PublicParameter) (secret : LeafIndex → ChainIndex → Digest) :
+    tickValue (samplePrf >>= tableGame main1 parameter secret) ≤
+      tickValue (cleanGameAt main1 parameter secret) +
+        1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * (1 + (q + verifyHashCalls : ℕ) * (1 / ((2 ^ 256 : Nat) : ℝ≥0∞))) *
+          cleanExtraAt main1 parameter secret := by
+  have hbound : ∀ x ∈ support (samplePrf >>= tableGame main1 parameter secret),
+      x.2 ≤ q + verifyHashCalls := by
+    intro x hx
+    simp only [tableGame, mem_support_bind_iff] at hx
+    obtain ⟨_, -, rnd, -, r, -, hx⟩ := hx
+    exact counted_snd_le romImpl Tick _ _ r.2 (gameRestOf_tick main1 q hown _ _) x hx
+  have hcount := tsum_count_le_of_tail (samplePrf >>= tableGame main1 parameter secret)
+    (cleanGameAt main1 parameter secret) Prod.snd (q + verifyHashCalls)
+    (1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * cleanExtraAt main1 parameter secret) hbound
+    fun k => tableGame_event_le main1 parameter secret fun x => k < x.2
+  have hwin := tableGame_event_le main1 parameter secret fun x => x.1 = true
+  unfold tickValue
+  calc _ ≤ (Pr{let x ← cleanGameAt main1 parameter secret}[x.1 = true] +
+          1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * cleanExtraAt main1 parameter secret) +
+        1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * (∑' x, Pr{let y ← cleanGameAt main1 parameter secret}[y = x] *
+          (x.2 : ℝ≥0∞) + ((q + verifyHashCalls : ℕ) : ℝ≥0∞) *
+            (1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * cleanExtraAt main1 parameter secret)) :=
+        add_le_add hwin (mul_le_mul' le_rfl hcount)
+    _ = _ := by ring
 
 /-! ## The keys and the chain starts are uniform -/
 
@@ -743,32 +870,110 @@ theorem evalDist_keys {β : Type} (F : PublicParameter × List UInt8 → ProbCom
 
 /-! ## From the one-hash game to the clean table game -/
 
-/-- **The one-hash game is at most the clean table game**, plus a guess of `SK.prf` per hash call
-after key generation. -/
-theorem game1_le_clean (main1 : Adversary1) (q : Nat) (hq : q < 2 ^ 256)
-    (hbound : SeededBudget main1 q) :
-    Pr{let b ← ($ᵗ Table : ProbComp _) >>= fun g ↦
-        (simulateQ LeanXmss.HashSpec.romImpl (game1 g main1)).run' ∅}[b = true] ≤
+theorem tsum_mul_eq_of_evalDistEq {β : Type} {mx my : ProbComp β} (h : mx =ᵈ my) (f : β → ℝ≥0∞) :
+    ∑' r, Pr{let x ← mx}[x = r] * f r = ∑' r, Pr{let x ← my}[x = r] * f r :=
+  tsum_congr fun r => by rw [h.prEvent_eq (· = r)]
+
+/-- A uniform table's chain starts weigh as uniform chain starts. -/
+theorem tsum_startsOf (parameter : PublicParameter) (h : (LeafIndex → ChainIndex → Digest) → ℝ≥0∞) :
+    ∑' g, Pr{let x ← ($ᵗ Table : ProbComp Table)}[x = g] * h (startsOf g parameter) =
+      ∑' secret, Pr{let x ← Concrete.sampleSecret}[x = secret] * h secret := by
+  calc _ = ∑' secret, Pr{let x ← ($ᵗ Table : ProbComp Table) >>= fun g =>
+          (pure (startsOf g parameter) : ProbComp _)}[x = secret] * h secret := by
+        rw [OracleComp.tsum_prEvent_bind_mul]
+        simp only [OracleComp.tsum_prEvent_pure_mul]
+    _ = ∑' secret, Pr{let x ← Concrete.sampleSecret >>= fun secret =>
+          (pure secret : ProbComp _)}[x = secret] * h secret :=
+        tsum_mul_eq_of_evalDistEq (evalDist_startsOf parameter fun secret => (pure secret : ProbComp _)) h
+    _ = _ := by rw [bind_pure]
+
+/-- The clean game's expected extra-shaped queries after key generation. -/
+noncomputable def cleanExtraQueries (main1 : Adversary1) : ℝ≥0∞ :=
+  ∑' parameter, Pr{let x ← Concrete.samplePublicParameter}[x = parameter] *
+    ∑' secret, Pr{let x ← Concrete.sampleSecret}[x = secret] * cleanExtraAt main1 parameter secret
+
+theorem run'_fst_counted {β : Type} (computation : OracleComp OracleWorld β) (cache : QueryCache HashSpec) :
+    Prod.fst <$> (simulateQ romImpl (counted Tick computation)).run' cache =
+      (simulateQ romImpl computation).run' cache := by
+  conv_rhs => rw [← counted_forget Tick computation]
+  simp only [simulateQ_map, StateT.run'_eq, StateT.run_map, Functor.map_map]
+
+theorem cleanGame_eq_at (main1 : Adversary1) :
+    cleanGame main1 = Concrete.samplePublicParameter >>= fun parameter =>
+      Concrete.sampleSecret >>= fun secret => Prod.fst <$> cleanGameAt main1 parameter secret := by
+  simp only [cleanGame, cleanGameAt, drawDerivations, gameRestOf, bind_assoc, pure_bind, map_bind,
+    run'_fst_counted]
+
+/-- The clean game's ticks are among its extra-shaped queries. -/
+theorem tickValue_cleanGameAt_le (main1 : Adversary1) (parameter : PublicParameter)
+    (secret : LeafIndex → ChainIndex → Digest) :
+    tickValue (cleanGameAt main1 parameter secret) ≤
+      Pr{let x ← Prod.fst <$> cleanGameAt main1 parameter secret}[x = true] +
+        1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * cleanExtraAt main1 parameter secret := by
+  unfold tickValue
+  rw [prEvent_map]
+  refine add_le_add le_rfl (mul_le_mul' le_rfl ?_)
+  unfold cleanGameAt cleanExtraAt
+  rw [OracleComp.tsum_prEvent_bind_mul]
+  refine tsum_le_tsum fun rnd => mul_le_mul' le_rfl ?_
+  rw [OracleComp.tsum_prEvent_bind_mul]
+  refine tsum_le_tsum fun p => mul_le_mul' le_rfl ?_
+  rw [StateT.run'_eq, OracleComp.tsum_prEvent_map_mul, ← expectedSimulatedQueryCount_eq_counted]
+  exact expectedSimulatedQueryCount_mono romImpl (fun _ ht => tick_extraShape ht) _ _
+
+/-- **The one-hash game is at most the clean table game**, its ticks and the guesses of `SK.prf`
+paid at `2^-256` per expected extra-shaped query of the clean game, the ticks' cross term at most
+`q + V` such guesses each. -/
+theorem game1_le_clean (main1 : Adversary1) (q : Nat) (hown : OwnBound1 main1 q) :
+    tickValue (($ᵗ Table : ProbComp _) >>= fun g ↦
+        (simulateQ romImpl (counted Tick (game1 g main1))).run' ∅) ≤
       Pr{let x ← cleanGame main1}[x = true] +
-        ((q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-  rw [game1_split, ((evalDist_keys fun keys => ($ᵗ Table : ProbComp _) >>= fun g ↦
-    (simulateQ LeanXmss.HashSpec.romImpl (game1K g keys main1)).run' ∅).prEvent_eq _), cleanGame_eq]
-  apply OracleComp.prEvent_bind_congr_le_add
-  intro parameter _
-  have hgame : ∀ prf g, ((simulateQ LeanXmss.HashSpec.romImpl
-      (game1K g (parameter, prf.toList) main1)).run' ∅) =ᵈ
-        tableGame main1 parameter (startsOf g parameter) prf :=
-    fun prf g => evalDist_game1K g parameter prf main1
-  calc _ = Pr{let b ← ($ᵗ Table : ProbComp _) >>= fun g ↦ samplePrf >>= fun prf ↦
-        tableGame main1 parameter (startsOf g parameter) prf}[b = true] :=
-        ((OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans
-          (EvalDistEq.bind_right _ fun g => EvalDistEq.bind_right _ fun prf => hgame prf g)).prEvent_eq _
-    _ ≤ Pr{let b ← ($ᵗ Table : ProbComp _) >>= fun g ↦
-        cleanGameAt main1 parameter (startsOf g parameter)}[b = true] +
-        ((q - keygenQueries : Nat) : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
-      OracleComp.prEvent_bind_congr_le_add fun g _ => tableGame_le_clean main1 q hq hbound g parameter
+        1 / ((2 ^ 256 : Nat) : ℝ≥0∞) * (2 + (q + verifyHashCalls : ℕ) * (1 / ((2 ^ 256 : Nat) : ℝ≥0∞))) *
+          cleanExtraQueries main1 := by
+  set ε := 1 / ((2 ^ 256 : Nat) : ℝ≥0∞)
+  set K := ε * (1 + ((q + verifyHashCalls : ℕ) : ℝ≥0∞) * ε)
+  have hchain : (($ᵗ Table : ProbComp _) >>= fun g ↦
+      (simulateQ romImpl (counted Tick (game1 g main1))).run' ∅) =ᵈ
+      (Concrete.samplePublicParameter >>= fun parameter => ($ᵗ Table : ProbComp _) >>= fun g =>
+        samplePrf >>= tableGame main1 parameter (startsOf g parameter)) := by
+    refine (game1_split (counted Tick) main1).trans ?_
+    refine (evalDist_keys fun keys => ($ᵗ Table : ProbComp _) >>= fun g ↦
+      (simulateQ romImpl (counted Tick (game1K g keys main1))).run' ∅).trans ?_
+    refine EvalDistEq.bind_right _ fun parameter => ?_
+    exact (OracleComp.EvalDistEq.bind_bind_swap _ _ _).trans
+      (EvalDistEq.bind_right _ fun g => EvalDistEq.bind_right _ fun prf =>
+        evalDist_game1K g parameter prf main1)
+  rw [tickValue_congr hchain, tickValue_bind]
+  calc _ ≤ ∑' parameter, Pr{let x ← Concrete.samplePublicParameter}[x = parameter] *
+        ∑' g, Pr{let x ← ($ᵗ Table : ProbComp Table)}[x = g] *
+          (Pr{let x ← Prod.fst <$> cleanGameAt main1 parameter (startsOf g parameter)}[x = true] +
+            (ε + K) * cleanExtraAt main1 parameter (startsOf g parameter)) := by
+        refine tsum_le_tsum fun parameter => mul_le_mul' le_rfl ?_
+        rw [tickValue_bind]
+        refine tsum_le_tsum fun g => mul_le_mul' le_rfl ?_
+        refine (tableGame_le_clean main1 q hown parameter _).trans ?_
+        refine (add_le_add (tickValue_cleanGameAt_le main1 parameter _) le_rfl).trans (le_of_eq ?_)
+        ring
+    _ = ∑' parameter, Pr{let x ← Concrete.samplePublicParameter}[x = parameter] *
+        ∑' secret, Pr{let x ← Concrete.sampleSecret}[x = secret] *
+          (Pr{let x ← Prod.fst <$> cleanGameAt main1 parameter secret}[x = true] +
+            (ε + K) * cleanExtraAt main1 parameter secret) := by
+        refine tsum_congr fun parameter => congrArg (_ * ·) ?_
+        exact tsum_startsOf parameter fun secret =>
+          Pr{let x ← Prod.fst <$> cleanGameAt main1 parameter secret}[x = true] +
+            (ε + K) * cleanExtraAt main1 parameter secret
+    _ = (∑' parameter, Pr{let x ← Concrete.samplePublicParameter}[x = parameter] *
+          ∑' secret, Pr{let x ← Concrete.sampleSecret}[x = secret] *
+            Pr{let x ← Prod.fst <$> cleanGameAt main1 parameter secret}[x = true]) +
+          (ε + K) * cleanExtraQueries main1 := by
+        rw [cleanExtraQueries]
+        simp only [mul_add, tsum_add, mul_left_comm _ (ε + K), ENNReal.tsum_mul_left]
     _ = _ := by
-      rw [(evalDist_startsOf parameter (cleanGameAt main1 parameter)).prEvent_eq]
+        rw [cleanGame_eq_at, OracleComp.prEvent_bind_eq_tsum]
+        simp only [OracleComp.prEvent_bind_eq_tsum]
+        congr 1
+        simp only [K]
+        ring
 
 end XmssSecurity.Bridge
 end

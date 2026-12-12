@@ -13,8 +13,8 @@ Key generation and the signer call SHAKE256 only on inputs that end with the sec
 `S`, these calls are VCVio's hidden-seed derivations (`SecretEncoding`): the honest parts query
 labels (`labGame`), and the real game answers a label `l` at the public point `l || S`. The ideal
 game answers labels from an independent table and never reads `S`; the two differ only when the
-adversary's own SHAKE256 call ends with `S`, at most `q` guesses of 256 bits
-(`real_le_ideal`).
+adversary's own SHAKE256 call ends with `S`, one guess of 256 bits per expected SHAKE256 call of the
+adversary (`real_le_ideal`).
 
 In parts:
 
@@ -357,23 +357,8 @@ instance {ιW ιS : Type} (pW : ιW → Prop) [DecidablePred pW] :
   | .inl w => inferInstanceAs (Decidable (pW w))
   | .inr _ => inferInstanceAs (Decidable False)
 
-/-- An adversary's SHAKE256 call. -/
-abbrev AdvShake (t : (World HashOutput ShakeOutput).Domain) : Prop := (t matches .inr (.inr _)) = true
-
 /-- A public SHAKE256 call of the game with labels. -/
 abbrev ShakeQuery (t : LWorld.Domain) : Prop := (t matches .inl (.inr (.inr _))) = true
-
-theorem lab_bound {α : Type} (computation : OracleComp TwoHash α) :
-    IsQueryBoundP (simulateQ lab computation) ShakeQuery 0 := by
-  induction computation using OracleComp.inductionOn with
-  | pure a => simp
-  | query_bind t k ih =>
-    rw [simulateQ_query_bind]
-    have h0 : IsQueryBoundP (lab t) ShakeQuery 0 := by
-      rcases t with input | call
-      · simp [lab, ShakeQuery]
-      · simp [lab, ShakeQuery, isQueryBoundP_map_iff]
-    simpa using isQueryBoundP_bind h0 fun u _ ↦ ih u
 
 /-- A computation of the world and requests, its world queries forwarded and its requests
 answered without `pV`-queries, makes as many `pV`-queries as it makes `pW`-queries. -/
@@ -411,23 +396,6 @@ theorem writer_run_bound {ιW ιS ιV : Type} {W : OracleSpec ιW} {S : OracleSp
       exact (isQueryBoundP_bind (hsign r) fun x _ ↦
         (isQueryBoundP_map_iff _ _ _).2 (ih x.1 _ (hnext x.1))).mono (by omega)
 
-theorem labGame_bound (q : ℕ) (hq : ∀ pk, IsQueryBoundP (main pk) (OnW AdvShake) q) :
-    IsQueryBoundP (labGame main) ShakeQuery q := by
-  have hpure : ∀ {α : Type} (computation : OracleComp TwoHash α) {β : Type} (f : α → β),
-      IsQueryBoundP (simulateQ lab computation >>= fun a ↦ (pure (f a) : OracleComp LWorld β))
-        ShakeQuery 0 := fun computation _ f ↦
-    (isQueryBoundP_bind (n := 0) (m := 0) (lab_bound computation) fun _ _ ↦ by simp)
-  unfold labGame
-  refine (isQueryBoundP_bind (n := 0) (m := q) (lab_bound _) fun keys _ ↦ ?_).mono (by omega)
-  obtain ⟨pk, sk⟩ := keys
-  dsimp only
-  refine (isQueryBoundP_bind (n := q) (m := 0) (writer_run_bound AdvShake ShakeQuery _
-    (fun t ↦ ?_) (fun request ↦ ?_) (main pk) q (hq pk)) fun result _ ↦ ?_).mono (by omega)
-  · rcases t with n | input | input <;> simp [forwardL, AdvShake, ShakeQuery]
-  · simp only [signingL, QueryImpl.add_apply_inr, QueryImpl.run_withLogging_apply]
-    exact hpure _ _
-  · exact hpure _ _
-
 /-! ## The real game against the ideal one -/
 
 /-- A public point names at most one secret key: its last 32 bytes. -/
@@ -452,15 +420,18 @@ theorem run'_realRest :
   rw [SecretEncoding.realImpl, QueryImpl.simulateQ_compose, derive_labGame]
 
 /-- **SHAKE256 eliminated**: the ROM game is won at most as often as the game with labels against
-the ideal derivations, plus a guess of the 256-bit secret key per SHAKE256 call of the
+the ideal derivations, plus a guess of the 256-bit secret key per expected SHAKE256 call of the
 adversary. -/
-theorem real_le_ideal (q : ℕ) (hq : ∀ pk, IsQueryBoundP (main pk) (OnW AdvShake) q) :
+theorem real_le_ideal :
     Pr{let r ← romExperiment cut scheme main}[r.1 = true] ≤
       Pr{let z ← (simulateQ (SecretEncoding.idealImpl Pub Label ShakeOutput)
-        (labGame main)).run (∅, ∅)}[z.1 = true] + q * ((2 ^ 256 : ℕ) : ℝ≥0∞)⁻¹ := by
+        (labGame main)).run (∅, ∅)}[z.1 = true] +
+        ((2 ^ 256 : ℕ) : ℝ≥0∞)⁻¹ * expectedSimulatedQueryCount (SecretEncoding.idealImpl Pub Label ShakeOutput)
+          ShakeQuery (labGame main) (∅, ∅) := by
   rw [prob_romExperiment, romGame_eq, run'_realRest]
-  have h := encoding.prEvent_realImpl_le_add_mul (ms := sampleSecretKeyVcv) guess_le
-    (p := ShakeQuery) (fun _ _ ↦ rfl) (labGame_bound main q hq) (fun _ z ↦ z.1 = true)
+  have h := encoding.prEvent_realImpl_le_add_mul_expectedSimulatedQueryCount
+    (ms := sampleSecretKeyVcv) guess_le (p := ShakeQuery) (fun _ _ ↦ rfl) (labGame main)
+    (fun _ z ↦ z.1 = true)
   refine le_trans (le_of_eq ?_) (h.trans (le_of_eq ?_))
   · simp only [map_eq_bind_pure_comp, bind_assoc, Function.comp_def, pure_bind]
   · congr 1
@@ -546,23 +517,18 @@ theorem eager_run (g : {l : Label // AllLabels l} → ShakeOutput) {α : Type}
       simp [QueryImpl.parallelStateT, Functor.map_map, Prod.map, hfst]
     · simp [QueryImpl.apply_compose, assoc, labT, Common.eagerImpl, hs l]
 
-/-- **The labels drawn in advance**: the ideal game is the public random oracles' game with the
-labels read in a uniform table. -/
-theorem ideal_eq_table :
-    Pr{let z ← (simulateQ (SecretEncoding.idealImpl Pub Label ShakeOutput)
-        (labGame main)).run (∅, ∅)}[z.1 = true] =
-      Pr{let b ← ($ᵗ ({l : Label // AllLabels l} → ShakeOutput) : ProbComp _) >>= fun g ↦
-        (simulateQ Pub.romImpl (simulateQ (labT g) (labGame main))).run' ∅}[b = true] := by
-  have h := congrArg (fun p ↦ Prod.fst <$> p) (collapse (labGame main) (∅, ∅))
+/-- **The labels drawn in advance**: a computation against the ideal derivations is one against the
+public random oracles with the labels read in a uniform table. -/
+theorem ideal_eq_table {β : Type} (oa : OracleComp LWorld β) :
+    ((simulateQ (SecretEncoding.idealImpl Pub Label ShakeOutput) oa).run' (∅, ∅)) =ᵈ
+      (($ᵗ ({l : Label // AllLabels l} → ShakeOutput) : ProbComp _) >>= fun g ↦
+        (simulateQ Pub.romImpl (simulateQ (labT g) oa)).run' ∅) := by
+  have h := congrArg (fun p ↦ Prod.fst <$> p) (collapse oa (∅, ∅))
   simp only [Functor.map_map, Prod.map_fst, id_eq, QueryCache.addEquiv_empty] at h
-  rw [show Pr{let z ← (simulateQ (SecretEncoding.idealImpl Pub Label ShakeOutput)
-      (labGame main)).run (∅, ∅)}[z.1 = true] = Pr{let b ← Prod.fst <$>
-        (simulateQ (SecretEncoding.idealImpl Pub Label ShakeOutput) (labGame main)).run (∅, ∅)}[
-          b = true] by simp only [map_eq_bind_pure_comp, bind_assoc, Function.comp_def, pure_bind],
-    h, ← StateT.run'_eq]
-  refine ((Common.run'_romImpl_evalDistEq_eager AllLabels _ _).prEvent_eq _).trans ?_
-  refine congrArg (fun mx : ProbComp Bool ↦ Pr{let b ← mx}[b = true]) (bind_congr fun g ↦ ?_)
-  have h2 := congrArg (fun p ↦ Prod.fst <$> p) (eager_run g (labGame main) ∅)
+  rw [StateT.run'_eq, h, ← StateT.run'_eq]
+  have key : ∀ {mx my : ProbComp β}, mx = my → mx =ᵈ my := fun h ↦ h ▸ EvalDistEq.rfl
+  refine (Common.run'_romImpl_evalDistEq_eager AllLabels _ _).trans (key (bind_congr fun g ↦ ?_))
+  have h2 := congrArg (fun p ↦ Prod.fst <$> p) (eager_run g oa ∅)
   simp only [Functor.map_map, Prod.map_fst, id_eq, QueryCache.addEquiv_empty] at h2
   rw [StateT.run'_eq, StateT.run'_eq, h2]
 
@@ -582,6 +548,16 @@ noncomputable def intS : QueryImpl (World HashOutput ShakeOutput)
   | .inl n => liftM (OracleWorld.query (.inl n))
   | .inr (.inl m) => liftM (OracleWorld.query (.inr m))
   | .inr (.inr m) => StateT.mk fun c ↦ liftM ((ShakeP.randomOracle m).run c)
+
+/-- As `intS`, each SHAKE256 call first marked by a Keccak-256 call at the empty input, its answer
+discarded: the one-hash adversary's ticks. -/
+noncomputable def intST : QueryImpl (World HashOutput ShakeOutput)
+    (StateT ShakeP.QueryCache (OracleComp OracleWorld))
+  | .inl n => liftM (OracleWorld.query (.inl n))
+  | .inr (.inl m) => liftM (OracleWorld.query (.inr m))
+  | .inr (.inr m) => StateT.mk fun c ↦
+      (liftM (OracleWorld.query (.inr [])) : OracleComp OracleWorld _) >>= fun _ ↦
+        liftM ((ShakeP.randomOracle m).run c)
 
 theorem internalize_run {α : Type} (oa : OracleComp (World HashOutput ShakeOutput) α)
     (cS : ShakeP.QueryCache) (cK : HashSpec.QueryCache) :
@@ -620,13 +596,13 @@ def tabH : QueryImpl TwoHash (OracleComp HashSpec)
   | .inr call => pure (cut call.2 (g ⟨labelOf call.1, trivial⟩))
 
 theorem honest_run {α : Type} (computation : OracleComp TwoHash α) (c : ShakeP.QueryCache) :
-    (simulateQ intS (simulateQ (labT g) (simulateQ lab computation))).run c =
+    (simulateQ intST (simulateQ (labT g) (simulateQ lab computation))).run c =
       (·, c) <$> (liftM (simulateQ (tabH g) computation) : OracleComp OracleWorld α) := by
   induction computation using OracleComp.inductionOn generalizing c with
   | pure a => simp
   | query_bind t k ih =>
     rcases t with m | call
-    · simp [lab, labT, intS, tabH, ih]
+    · simp [lab, labT, intST, tabH, ih]
       rfl
     · simp [lab, labT, tabH, ih]
 
@@ -638,10 +614,10 @@ def liftLeft {ι₁ ι₂ : Type} {spec₁ : OracleSpec ι₁} {spec₂ : Oracle
 /-- The adversary's SHAKE256 calls answered by a lazy random oracle of its own. -/
 noncomputable def intA : QueryImpl (World HashOutput ShakeOutput + SigningOracleSpecFields)
     (StateT ShakeP.QueryCache (OracleComp (OracleWorld + SigningOracleSpecFields)))
-  | .inl t => StateT.mk fun c ↦ liftLeft ((intS t).run c)
+  | .inl t => StateT.mk fun c ↦ liftLeft ((intST t).run c)
   | .inr request => liftM ((OracleWorld + SigningOracleSpecFields).query (.inr request))
 
-/-- **The one-hash adversary**: the adversary with its SHAKE256 internalized. -/
+/-- **The one-hash adversary**: the adversary with its SHAKE256 internalized, each call ticked. -/
 noncomputable def adv1 (pk : PublicKeyFields) :
     OracleComp (OracleWorld + SigningOracleSpecFields) ForgeryFields :=
   (simulateQ intA (main pk)).run' ∅
@@ -682,14 +658,14 @@ def forward2 : QueryImpl (World HashOutput ShakeOutput)
   QueryImpl.ofLift _ _
 
 theorem adversary_run (sk : SignerKey) (pk : PublicKeyFields) (c : ShakeP.QueryCache) :
-    (simulateQ intS (simulateQ (labT g) (simulateQ (forwardL + signingL sk) (main pk)).run)).run c =
+    (simulateQ intST (simulateQ (labT g) (simulateQ (forwardL + signingL sk) (main pk)).run)).run c =
       (fun z ↦ ((z.1.1, z.2), z.1.2)) <$> (simulateQ (QueryImpl.ofLift OracleWorld
         (WriterT (QueryLog SigningOracleSpecFields) (OracleComp OracleWorld)) + signing1 g sk)
           ((simulateQ intA (main pk)).run c)).run := by
   rw [simulateQ_writer_run (labT g) (forwardL + signingL sk) (forward2 + signingT g sk)]
   · have h := Common.SufCma.simulateQ_state_writer_comm intA (QueryImpl.ofLift OracleWorld
       (WriterT (QueryLog SigningOracleSpecFields) (OracleComp OracleWorld)) + signing1 g sk)
-      (QueryImpl.id' OracleWorld) (forward2 + signingT g sk) intS ?_ (main pk) c
+      (QueryImpl.id' OracleWorld) (forward2 + signingT g sk) intST ?_ (main pk) c
     · rw [simulateQ_id'] at h
       rw [h, Functor.map_map]
       simp
@@ -705,8 +681,8 @@ theorem adversary_run (sk : SignerKey) (pk : PublicKeyFields) (c : ShakeP.QueryC
     · simp only [signingL, signingT, QueryImpl.add_apply_inr, QueryImpl.run_withLogging_apply,
         simulateQ_bind, simulateQ_pure]
 
-theorem intS_labGame :
-    (simulateQ intS (simulateQ (labT g) (labGame main))).run' ∅ = game1 g (adv1 main) := by
+theorem intST_labGame :
+    (simulateQ intST (simulateQ (labT g) (labGame main))).run' ∅ = game1 g (adv1 main) := by
   unfold labGame game1 adv1
   simp only [simulateQ_bind, simulateQ_pure, StateT.run'_eq, StateT.run_bind, honest_run,
     bind_map_left, map_bind]
@@ -716,29 +692,6 @@ theorem intS_labGame :
   rw [adversary_run, bind_map_left, simulateQ_map, WriterT.run_map, bind_map_left]
   refine bind_congr fun result ↦ ?_
   simp
-
-/-- **The game with one hash**: with the labels read in `g`, the game of the public random
-oracles is the one-hash game against `adv1`. -/
-theorem labT_eq_game1 :
-    (simulateQ Pub.romImpl (simulateQ (labT g) (labGame main))).run' ∅ =
-      (simulateQ HashSpec.romImpl (game1 g (adv1 main))).run' ∅ := by
-  have h := congrArg (fun p ↦ Prod.fst <$> p) (internalize_run (simulateQ (labT g) (labGame main))
-    ∅ ∅)
-  simp only [Functor.map_map, QueryCache.addEquiv_empty] at h
-  rw [StateT.run'_eq, ← h, ← intS_labGame, StateT.run'_eq, StateT.run'_eq, simulateQ_map,
-    StateT.run_map, Functor.map_map]
-
-/-- **SHAKE256 eliminated**: the ROM game is won at most as often as the one-hash game over a
-uniform table of the labels' answers against `adv1`, plus a guess of the secret key per SHAKE256 call
-of the adversary. -/
-theorem real_le_game1 (q : ℕ) (hq : ∀ pk, IsQueryBoundP (main pk) (OnW AdvShake) q) :
-    Pr{let r ← romExperiment cut scheme main}[r.1 = true] ≤
-      Pr{let b ← ($ᵗ ({l : Label // AllLabels l} → ShakeOutput) : ProbComp _) >>= fun g ↦
-        (simulateQ HashSpec.romImpl (game1 g (adv1 main))).run' ∅}[b = true] +
-        q * ((2 ^ 256 : ℕ) : ℝ≥0∞)⁻¹ := by
-  refine (real_le_ideal main q hq).trans (le_of_eq ?_)
-  rw [ideal_eq_table]
-  simp_rw [labT_eq_game1]
 
 /-! ## The one-hash algorithms
 
