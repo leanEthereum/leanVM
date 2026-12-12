@@ -204,7 +204,7 @@ theorem KnowledgeSoundnessVcv.of_imp {E₁ E₂ : StraightLineExtractorVcv}
 /-- **Knowledge soundness holds** (in the random-permutation model), for `transcriptExtractor`. -/
 theorem knowledgeSoundness_holds_vcv : KnowledgeSoundnessVcv transcriptExtractor :=
   KnowledgeSoundnessVcv.of_imp (fun _ _ _ _ _ h ↦ Extraction.AS.extractML_of_AS h)
-    (knowledgeSoundnessAS_holds Protocol.Whir.Sound.newtonExactDecoder)
+    (knowledgeSoundnessAS_holds Protocol.Whir.Sound.interpDecoder)
 
 end
 
