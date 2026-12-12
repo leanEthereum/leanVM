@@ -45,40 +45,40 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 /-- The loop's block but its tail: the query's pointer and `ffDefs`, in order, then the
 assertion. -/
-theorem ffLoopA_eq (mu nhs hbits : ℕ) :
-    ffLoopA mu nhs hbits = ([osMul 4 2 0] ++ ffDefs mu nhs hbits) ++
-      [.atom (.assertEq (.n (ffC mu).2.2) (.n (ffNe mu nhs hbits).2.1))] := by
+theorem ffLoopA_eq (mu : ℕ) :
+    ffLoopA mu = ([osMul 4 2 0] ++ ffDefs mu) ++
+      [.atom (.assertEq (.n (ffC mu).2.2) (.n (ffNe mu).2.1))] := by
   simp [ffLoopA, ffDefs]
 
 /-- **What the placement reads of `final_folds`' loop's block**: the next counter `x·g` and the
 test `x·g + N` at its end, flat atoms placing and popping nothing, and the loads of the query's
 position and fold and of the lane's coefficients. -/
-theorem ffPre_chk {mu nhs hbits : ℕ} (hnhs : 0 < nhs) :
-    genMulOk (atomsIn (ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2))
-        (.n ((ffNe mu nhs hbits).2.2 + 4)) (.n 0) = true ∧
-      addOf (atomsIn (ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2))
-        (.n ((ffNe mu nhs hbits).2.2 + 2)) = some (.n ((ffNe mu nhs hbits).2.2 + 1), .n 1) ∧
-      genMulOk (atomsIn (ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2))
-        (.n ((ffNe mu nhs hbits).2.2 + 1)) (.n 0) = true ∧
-      (ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2).all Digest.Stmt.flat = true ∧
-      (ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2).all isAtomS = true ∧
-      (atomsIn (ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2)).all atomUnplaced =
+theorem ffPre_chk {mu : ℕ} :
+    genMulOk (atomsIn (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2))
+        (.n ((ffNe mu).2.2 + 4)) (.n 0) = true ∧
+      addOf (atomsIn (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2))
+        (.n ((ffNe mu).2.2 + 2)) = some (.n ((ffNe mu).2.2 + 1), .n 1) ∧
+      genMulOk (atomsIn (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2))
+        (.n ((ffNe mu).2.2 + 1)) (.n 0) = true ∧
+      (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2).all Digest.Stmt.flat = true ∧
+      (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2).all isAtomS = true ∧
+      (atomsIn (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2)).all atomUnplaced =
         true ∧
-      (ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2).filterMap Main.Stmt.popS = [] ∧
-      ∀ q ∈ (ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2).filterMap Stmt.loadS,
-        (q.1 = .n 4 ∧ (q.2 = 0 ∨ q.2 = qFold)) ∨ (q.1 = .n 3 ∧ ∃ c < nhs, q.2 = 0 + c) := by
-  obtain ⟨hD, hL⟩ := ffDefs_ssa mu nhs hbits hnhs
-  have hS : SsaP 4 ([osMul 4 2 0] ++ ffDefs mu nhs hbits) (ffNe mu nhs hbits).2.2 :=
+      (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2).filterMap Main.Stmt.popS = [] ∧
+      ∀ q ∈ (ffLoopA mu ++ osLoopTailA (ffNe mu).2.2).filterMap Stmt.loadS,
+        (q.1 = .n 4 ∧ (q.2 = 0 ∨ q.2 = qFold)) ∨ (q.1 = .n 3 ∧ ∃ c < 2 ^ mu, q.2 = 0 + c) := by
+  obtain ⟨hD, hL⟩ := ffDefs_ssa mu
+  have hS : SsaP 4 ([osMul 4 2 0] ++ ffDefs mu) (ffNe mu).2.2 :=
     (SsaP.mul le_rfl (by omega) (by omega) .nil).append hD
   obtain ⟨p1, p2, p3, p4⟩ := hS.plain
   rw [ffLoopA_eq]
-  have hadd : ∀ x, (ffNe mu nhs hbits).2.2 ≤ x → addOf (atomsIn (([osMul 4 2 0] ++
-      ffDefs mu nhs hbits) ++ [.atom (.assertEq (.n (ffC mu).2.2) (.n (ffNe mu nhs hbits).2.1))]))
+  have hadd : ∀ x, (ffNe mu).2.2 ≤ x → addOf (atomsIn (([osMul 4 2 0] ++
+      ffDefs mu) ++ [.atom (.assertEq (.n (ffC mu).2.2) (.n (ffNe mu).2.1))]))
       (.n x) = none := fun x hx ↦ by
     rw [atomsIn_append, addOf_append, hS.addOf_none hx]
     rfl
-  have hmul : ∀ x, (ffNe mu nhs hbits).2.2 ≤ x → mulOf (atomsIn (([osMul 4 2 0] ++
-      ffDefs mu nhs hbits) ++ [.atom (.assertEq (.n (ffC mu).2.2) (.n (ffNe mu nhs hbits).2.1))]))
+  have hmul : ∀ x, (ffNe mu).2.2 ≤ x → mulOf (atomsIn (([osMul 4 2 0] ++
+      ffDefs mu) ++ [.atom (.assertEq (.n (ffC mu).2.2) (.n (ffNe mu).2.1))]))
       (.n x) = none := fun x hx ↦ by
     rw [atomsIn_append, mulOf_append, hS.mulOf_none hx]
     rfl
@@ -93,9 +93,9 @@ theorem ffPre_chk {mu nhs hbits : ℕ} (hnhs : 0 < nhs) :
   · rw [List.filterMap_append, List.filterMap_append, p4]
     rfl
   · rw [List.filterMap_append, List.filterMap_append,
-      show ([Stmt.atom (.assertEq (.n (ffC mu).2.2) (.n (ffNe mu nhs hbits).2.1))]).filterMap
+      show ([Stmt.atom (.assertEq (.n (ffC mu).2.2) (.n (ffNe mu).2.1))]).filterMap
         Stmt.loadS = [] from rfl,
-      show (osLoopTailA (ffNe mu nhs hbits).2.2).filterMap Stmt.loadS = [] from rfl,
+      show (osLoopTailA (ffNe mu).2.2).filterMap Stmt.loadS = [] from rfl,
       List.append_nil, List.append_nil] at hq
     obtain ⟨hq1, hq2⟩ := hS.loads q hq
     rcases hL q.1.idx q.2 hq2 with ⟨h4, h⟩ | ⟨h3, h⟩
@@ -108,21 +108,21 @@ def FfReg (Rg : ℕ → Prop) (eq ehs n nhs : ℕ) : Prop :=
   (∀ s < n, Rg (eq + s) ∧ Rg (eq + s + qFold)) ∧ ∀ c < nhs, Rg (ehs + c)
 
 /-- **The loop's block at the counter `g^j`**, popping nothing. -/
-theorem ff_blocks {mu nhs hbits : ℕ} {fn : Fn} (hps : fn.params = osParams 4)
-    (hpre : loopPre fn = ffLoopA mu nhs hbits ++ osLoopTailA (ffNe mu nhs hbits).2.2)
-    (hnhs : 1 ≤ nhs) (hb : hbits ≤ mu + 1) {hsv : List E} (hlen : hsv.length = nhs) {κ : ℕ}
+theorem ff_blocks {mu : ℕ} {fn : Fn} (hps : fn.params = osParams 4)
+    (hpre : loopPre fn = ffLoopA mu ++ osLoopTailA (ffNe mu).2.2)
+    (hmu : 1 ≤ mu) {hsv : List E} (hlen : hsv.length = 2 ^ mu) {κ : ℕ}
     {Lin : Layout} {eq ehs n : ℕ} {Pos : ℕ → E}
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → (∀ s < n, LoadHolds rd (ofK (addressOfIndex eq)) s (Pos s)) ∧
       (∀ s < n, LoadHolds rd (ofK (addressOfIndex eq)) (qFold + s)
-        (ffVal mu nhs hbits hsv (Pos s))) ∧
-      ∀ c < nhs, LoadHolds rd (ofK (addressOfIndex ehs)) c (hsv.getD c 0))
-    (hreg : FfReg (RegionL Lin) eq ehs n nhs) :
+        (ffVal mu hsv (Pos s))) ∧
+      ∀ c < 2 ^ mu, LoadHolds rd (ofK (addressOfIndex ehs)) c (hsv.getD c 0))
+    (hreg : FfReg (RegionL Lin) eq ehs n (2 ^ mu)) :
     ∀ j < n, LoopBlockInP κ fn Lin j (gen ^ n)
       [ofK (addressOfIndex eq), ofK (addressOfIndex ehs)] [] := by
   intro j hj rd hlow hLin
   obtain ⟨hpos, hfold, hH⟩ := hmem rd hlow hLin
-  obtain ⟨σ, e1, e2, -, -⟩ := ffLoop_iter hnhs hb hlen (N := gen ^ n) hj hpos hfold hH
-  obtain ⟨-, -, -, -, -, -, cP, cL⟩ := ffPre_chk (mu := mu) (nhs := nhs) (hbits := hbits) hnhs
+  obtain ⟨σ, e1, e2, -, -⟩ := ffLoop_iter hmu hlen (N := gen ^ n) hj hpos hfold hH
+  obtain ⟨-, -, -, -, -, -, cP, cL⟩ := ffPre_chk (mu := mu)
   -- the query's pointer and the lane's
   have h0 : σ (.n 0) = gen ^ j := by simpa [osParams] using congrArg (fun l ↦ l.getD 0 0) e1
   have h2 : σ (.n 2) = ofK (addressOfIndex eq) := by
@@ -156,26 +156,26 @@ theorem ff_blocks {mu nhs hbits : ℕ} {fn : Fn} (hps : fn.params = osParams 4)
 
 /-- **`final_folds`' loop is complete, placed, popping nothing**: from the counter `1`, by a tree
 of exactly one frame per query and the tail of its last call. -/
-theorem ffLoop_completeAtEP {mu nhs hbits : ℕ} {loop : FnId}
-    (hl : FnIs loop (osParams 4) (ffLoopBody mu nhs hbits loop)) (hnhs : 1 ≤ nhs)
-    (hb : hbits ≤ mu + 1) {hsv : List E} (hlen : hsv.length = nhs) {κ : ℕ} {Lin : Layout}
+theorem ffLoop_completeAtEP {mu : ℕ} {loop : FnId}
+    (hl : FnIs loop (osParams 4) (ffLoopBody mu loop)) (hmu : 1 ≤ mu)
+    {hsv : List E} (hlen : hsv.length = 2 ^ mu) {κ : ℕ} {Lin : Layout}
     {eq ehs n : ℕ} (hn : n < 2 ^ 34) (hn0 : 0 < n) {Pos : ℕ → E}
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → (∀ s < n, LoadHolds rd (ofK (addressOfIndex eq)) s (Pos s)) ∧
       (∀ s < n, LoadHolds rd (ofK (addressOfIndex eq)) (qFold + s)
-        (ffVal mu nhs hbits hsv (Pos s))) ∧
-      ∀ c < nhs, LoadHolds rd (ofK (addressOfIndex ehs)) c (hsv.getD c 0))
-    (hreg : FfReg (RegionL Lin) eq ehs n nhs) :
+        (ffVal mu hsv (Pos s))) ∧
+      ∀ c < 2 ^ mu, LoadHolds rd (ofK (addressOfIndex ehs)) c (hsv.getD c 0))
+    (hreg : FfReg (RegionL Lin) eq ehs n (2 ^ mu)) :
     CompleteAtEP fs cert κ loop Lin [1, gen ^ n, ofK (addressOfIndex eq), ofK (addressOfIndex ehs)]
       (Returns []) (n * fs loop + fs (tailKey loop)) (fun _ ↦ []) := by
   obtain ⟨fn, hf, hps, hb'⟩ := hl
   rw [ffLoopBody_split] at hb'
-  obtain ⟨c1, c2, c3, cF, cA, cU, -, -⟩ := ffPre_chk (mu := mu) (nhs := nhs) (hbits := hbits) hnhs
+  obtain ⟨c1, c2, c3, cF, cA, cU, -, -⟩ := ffPre_chk (mu := mu)
   have hshape := loopShapeF_of_body hb' cF (by rw [hps]; decide) (by rw [hps]; rfl)
     (by rw [hps]; rfl) (by rw [hps]; rfl) c1 c2 c3
   have hpre := Da.loopPre_of_body hb' cF
   have h := loopA_completeAtEP fs cert hf hshape (by rw [hpre]; exact cA) (by rw [hpre]; exact cU)
     (Lin := Lin) (κ := κ) (N := gen ^ n) (rest := [ofK (addressOfIndex eq), ofK (addressOfIndex ehs)])
-    (m := n) rfl hn (bp := fun _ ↦ []) (ff_blocks hps hpre hnhs hb hlen hmem hreg) 0 hn0
+    (m := n) rfl hn (bp := fun _ ↦ []) (ff_blocks hps hpre hmu hlen hmem hreg) 0 hn0
   rw [pow_zero, Nat.sub_zero, List.flatMap_eq_nil_iff.mpr fun _ _ ↦ rfl] at h
   exact h
 
@@ -185,16 +185,16 @@ def ffN (name loop : FnId) (n : ℕ) : ℕ := fs name + (n * fs loop + fs (tailK
 
 /-- **`final_folds` is complete, placed, popping nothing**: at `queries = g^eq`, `hs = g^ehs` and
 `n` queries, by a tree of exactly `ffN` words. -/
-theorem final_folds_completeAtEP {κ mu nhs hbits : ℕ} {name loop : FnId}
+theorem final_folds_completeAtEP {κ mu : ℕ} {name loop : FnId}
     (hf : FnIs name (osParams 3) (ffBody loop))
-    (hl : FnIs loop (osParams 4) (ffLoopBody mu nhs hbits loop)) (hnhs : 1 ≤ nhs)
-    (hb : hbits ≤ mu + 1) {n : ℕ} (hn : n < 2 ^ 34) {Lin : Layout} {eq ehs : ℕ} {hsv : List E}
-    {Pos : ℕ → E} (hlen : hsv.length = nhs)
+    (hl : FnIs loop (osParams 4) (ffLoopBody mu loop)) (hmu : 1 ≤ mu)
+    {n : ℕ} (hn : n < 2 ^ 34) {Lin : Layout} {eq ehs : ℕ} {hsv : List E}
+    {Pos : ℕ → E} (hlen : hsv.length = 2 ^ mu)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → (∀ s < n, LoadHolds rd (ofK (addressOfIndex eq)) s (Pos s)) ∧
       (∀ s < n, LoadHolds rd (ofK (addressOfIndex eq)) (qFold + s)
-        (ffVal mu nhs hbits hsv (Pos s))) ∧
-      ∀ c < nhs, LoadHolds rd (ofK (addressOfIndex ehs)) c (hsv.getD c 0))
-    (hreg : FfReg (RegionL Lin) eq ehs n nhs) :
+        (ffVal mu hsv (Pos s))) ∧
+      ∀ c < 2 ^ mu, LoadHolds rd (ofK (addressOfIndex ehs)) c (hsv.getD c 0))
+    (hreg : FfReg (RegionL Lin) eq ehs n (2 ^ mu)) :
     CompleteAtEP fs cert κ name Lin [ofK (addressOfIndex eq), ofK (addressOfIndex ehs), gen ^ n]
       (Returns []) (ffN fs name loop n) (fun _ ↦ []) := by
   -- the two functions differ: their parameters do
@@ -212,7 +212,7 @@ theorem final_folds_completeAtEP {κ mu nhs hbits : ℕ} {name loop : FnId}
     (cargs := [.n 5, .n 2, .n 0, .n 1]) (by rw [hbody]; rfl) rfl rfl rfl rfl rfl rfl
     (σ := Val.ofArgs [ofK (addressOfIndex eq), ofK (addressOfIndex ehs), gen ^ n, 1, 1 + gen ^ n, 1])
     (congrArg _ hps) (fun rd a ha ↦ ?_) ?_
-    (fun h0 ↦ ffLoop_completeAtEP fs cert hl hnhs hb hlen hn
+    (fun h0 ↦ ffLoop_completeAtEP fs cert hl hmu hlen hn
       (Nat.pos_of_ne_zero fun h ↦ h0 ((one_add_gen_pow_eq_zero hn).mpr h)) hmem hreg)
     (fun h0 ↦ ?_)
   · have ha' : a ∈ [Atom.const (.n 3) (gw 0), .add (.n 4) (.n 3) (.n 2), .const (.n 5) (gw 0)] := ha
