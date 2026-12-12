@@ -19,6 +19,7 @@ import LeanVM.Protocol.EndToEnd.Front.LayoutArith
 import LeanVM.Protocol.Whir.Complete.Tables
 public import LeanVM.Protocol.RingVerifier
 public import LeanVM.Protocol.EndToEnd.Claims
+public import LeanVM.Protocol.EndToEnd.Front.OodBind
 import LeanVM.Protocol.Whir.Sound.Prob
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 
@@ -38,7 +39,7 @@ before `g`, and a single challenge can cancel a nonzero family's first pairing):
 `(maxStackedClaims + 1)·L₀/|E|`, which the boundary before it carries.
 
 The specification is stated for a set `S` of candidates (the assembly passes the stack word's
-candidates, at most `L₀`), a predicate `G` of the claims they
+candidate the OOD sample leaves, `oodCands`, at most one), a predicate `G` of the claims they
 must also meet, each candidate's true slices `z q`, and a reading `RC` of the returned ring claim
 on a candidate, assumed to hold only at a bad challenge list (`RingClaimBad`; for the verifier's
 claim on the stack, `Front.ringClaim_holds_iff`):
@@ -48,8 +49,8 @@ claim on the stack, `Front.ringClaim_holds_iff`):
 * `escRet_ring_le`: the group escapes with probability at most `L₀ · 2/|E|`;
 * `ringSpec`: the phase.
 
-A program of samples makes no prover move (`SamplesOnly`, `SamplesOnly.noMove`): what
-`Spec.ofNoMove` asks of the sixteen draws.
+The sixteen draws make no prover move (`SamplesOnly.noMove`, `OodBind`): what `Spec.ofNoMove`
+asks.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Front
@@ -58,43 +59,6 @@ open LeanVM.Parameters LeanVM.Protocol.Compile LeanVM.Protocol.Ring VerifierProg
 open scoped ENNReal
 
 @[expose] public section
-
-/-! ## Programs of samples -/
-
-/-- Every node of the program is a sample, a return or a rejection. -/
-inductive SamplesOnly {α : Type} : VerifierProgram α → Prop where
-  | ret (a : α) : SamplesOnly (VerifierProgram.ret a)
-  | sample {k : E → VerifierProgram α} : (∀ c, SamplesOnly (k c)) →
-      SamplesOnly (VerifierProgram.sample k)
-
-theorem SamplesOnly.after {α : Type} {p q : VerifierProgram α} (hp : SamplesOnly p) :
-    ∀ {l : List Ev}, p.after l = some q → SamplesOnly q := by
-  intro l
-  induction l generalizing p with
-  | nil => intro h; simp [VerifierProgram.after] at h; exact h ▸ hp
-  | cons e l ih =>
-    intro h
-    cases hp with
-    | ret a => cases e <;> simp [VerifierProgram.after] at h
-    | sample hk =>
-      cases e <;> simp [VerifierProgram.after] at h
-      exact ih (hk _) h
-
-theorem SamplesOnly.bind {α β : Type} {p : VerifierProgram α} {f : α → VerifierProgram β}
-    (hp : SamplesOnly p) (hf : ∀ a, SamplesOnly (f a)) : SamplesOnly (p.bind f) := by
-  induction hp with
-  | ret a => exact hf a
-  | sample _ ih => exact SamplesOnly.sample ih
-
-theorem samplesOnly_sampleN : ∀ n, SamplesOnly (sampleChallenges n)
-  | 0 => SamplesOnly.ret []
-  | n + 1 => (SamplesOnly.sample fun c ↦ SamplesOnly.ret c).bind fun _ ↦
-      (samplesOnly_sampleN n).bind fun _ ↦ SamplesOnly.ret _
-
-/-- A program of samples makes no prover move: the hypothesis of `Spec.ofNoMove`. -/
-theorem SamplesOnly.noMove {α : Type} {p : VerifierProgram α} (hp : SamplesOnly p) {h₀ l : List Ev}
-    {q : VerifierProgram α} (_ : p.Reach h₀ l) (ha : p.after l = some q) : ¬ q.IsMove := by
-  cases hp.after ha <;> simp [VerifierProgram.IsMove]
 
 section Ring
 

@@ -237,7 +237,7 @@ theorem verifyExecution_le {ev ev' : List K → List E → E → VerifierProgram
   obtain ⟨layout, r⟩ := x
   have hb : layout.bytecode = bytecode := readSizes_bytecode hx
   refine .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦
-    .bind (.refl _) fun _ ↦ .bind (.refl _) fun x ↦ ?_
+    .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ .bind (.refl _) fun x ↦ ?_
   obtain ⟨_, _, _⟩ := x
   exact .bind (.refl _) fun _ ↦ .bind (.refl _) fun _ ↦ hb ▸ hev _ _
 

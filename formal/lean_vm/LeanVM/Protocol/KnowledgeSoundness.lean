@@ -50,27 +50,27 @@ open scoped ENNReal
 
 /-- **The agreement-set extractor on a transcript of permutation queries**: on its Keccak-256
 evaluations and its `F` answers. -/
-noncomputable def transcriptExtractorASWithHash (D : NearDecoder) (prog : LeanIsaProgram)
+noncomputable def transcriptExtractorASWithHash (D : ExactDecoder) (prog : LeanIsaProgram)
     (input : PublicInput) (T : PermutationTranscript) (proof : Proof) : Option (Execution prog) :=
   Protocol.EndToEnd.Sound.extractAS D prog input (lookupEvaluation (keccakEvaluationsOfTranscript T))
     ((keccakEvaluationsOfTranscript T).map (·.1)) (RpmVcv.fwdF0 T) proof
 
 /-- **The agreement-set extractor in the random-permutation model**, on the adversary's
 transcript, its coins left out. -/
-noncomputable def transcriptExtractorAS (D : NearDecoder) : StraightLineExtractorVcv :=
+noncomputable def transcriptExtractorAS (D : ExactDecoder) : StraightLineExtractorVcv :=
   fun prog input T proof ↦
     transcriptExtractorASWithHash D prog input (permutationQueriesVcv T) proof
 
 /-- The adversary breaks soundness for the agreement-set extractor, in the experiment with the two
 calls. -/
-def BreaksASWithHash (D : NearDecoder) (z : ExperimentOutcomeWithHash) : Prop :=
+def BreaksASWithHash (D : ExactDecoder) (z : ExperimentOutcomeWithHash) : Prop :=
   z.accepted ∧ ¬ ∃ t, transcriptExtractorASWithHash D z.program z.input z.transcript z.proof = some t ∧
     ValidExecution z.program z.input t
 
 namespace RpmVcv
 
 /-- Coins do not help against the agreement-set extractor in the random-oracle model. -/
-theorem knowledgeSoundnessAS_coins (D : NearDecoder)
+theorem knowledgeSoundnessAS_coins (D : ExactDecoder)
     {B : OracleComp (unifSpec + KeccakCalls) (ProgramAndInput × Proof)} {Q : ℕ}
     (hB : Common.QueryCostAtMost B hashCalls Q) :
     Pr{let z ← experimentCoins B}[Breaks (extractorAS D) z] ≤ soundnessErrorAS Q := by
@@ -83,7 +83,7 @@ theorem knowledgeSoundnessAS_coins (D : NearDecoder)
 /-- **The random-oracle game of the transfer is bounded by the random-oracle experiment** of the
 transfer's adversary, for the agreement-set extractor: the transcript's evaluations are the
 cache's hash answers and its `F` answers the cache's, so the two extractors return the same. -/
-theorem romGame_leAS (D : NearDecoder) (A : DetAdversary) :
+theorem romGame_leAS (D : ExactDecoder) (A : DetAdversary) :
     Pr{let a ← Common.romRun2 (simulateQ Common.hInF (pure ()) >>= fun x ↦
         Common.advS2 Common.keccakPadding Common.KState.zero ((fun _ ↦ advR A) x) >>= fun a ↦
           (fun _ z ↦ postR z) x a)}[BreaksASWithHash D a] ≤
@@ -132,7 +132,7 @@ theorem romGame_leAS (D : NearDecoder) (A : DetAdversary) :
 
 /-- **Knowledge soundness in the random-permutation model, for the agreement-set extractor**, for
 a deterministic adversary of at most `Q` queries to `π` and `π⁻¹`. -/
-theorem knowledgeSoundnessRpmAS (D : NearDecoder) {A : DetAdversary} {Q : ℕ}
+theorem knowledgeSoundnessRpmAS (D : ExactDecoder) {A : DetAdversary} {Q : ℕ}
     (hA : A.IsTotalQueryBound Q) :
     Pr{let z ← detExperiment A}[BreaksASWithHash D z] ≤
       soundnessErrorAS Q + rpmError (Q + verifierPermCalls) := by
@@ -144,7 +144,7 @@ theorem knowledgeSoundnessRpmAS (D : NearDecoder) {A : DetAdversary} {Q : ℕ}
   exact knowledgeSoundnessAS_coins D (isWeightBound_romAdv hA)
 
 /-- The same, for an adversary with coins. -/
-theorem knowledgeSoundnessRpmAS_coins (D : NearDecoder) {B : RandomPermutationAdversaryVcv} {Q : ℕ}
+theorem knowledgeSoundnessRpmAS_coins (D : ExactDecoder) {B : RandomPermutationAdversaryVcv} {Q : ℕ}
     (hB : Common.QueryCostAtMost B Common.permutationCallCost Q) :
     Pr{let z ← soundnessExperimentWithHash B}[BreaksASWithHash D z] ≤
       soundnessErrorAS Q + rpmError (Q + verifierPermCalls) := by
@@ -156,7 +156,7 @@ end RpmVcv
 /-- **Knowledge soundness holds for the agreement-set extractor** (in the random-permutation
 model), over any near-tuple decoder, with the end statement's bound: `soundnessRpmAS_le_statement`
 up to `2^128` queries, `Ram.one_le_knowledgeSoundnessBoundVcv` past them. -/
-theorem knowledgeSoundnessAS_holds (D : NearDecoder) :
+theorem knowledgeSoundnessAS_holds (D : ExactDecoder) :
     KnowledgeSoundnessVcv (transcriptExtractorAS D) := by
   intro A Q hQ
   rcases le_or_gt Q (2 ^ 128) with hcap | hcap
@@ -204,7 +204,7 @@ theorem KnowledgeSoundnessVcv.of_imp {E₁ E₂ : StraightLineExtractorVcv}
 /-- **Knowledge soundness holds** (in the random-permutation model), for `transcriptExtractor`. -/
 theorem knowledgeSoundness_holds_vcv : KnowledgeSoundnessVcv transcriptExtractor :=
   KnowledgeSoundnessVcv.of_imp (fun _ _ _ _ _ h ↦ Extraction.AS.extractML_of_AS h)
-    (knowledgeSoundnessAS_holds Protocol.Whir.Sound.newtonNearDecoder)
+    (knowledgeSoundnessAS_holds Protocol.Whir.Sound.interpDecoder)
 
 end
 
