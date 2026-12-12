@@ -357,21 +357,26 @@ theorem sp_head8 : ∀ j < 3, (spHead S).getD (8 + j) 0 = [S.x0, S.x1, S.oodV].g
   rw [spHead, List.getD_append_right _ _ _ _ (by rw [sp_sizeWords_length]; omega), sp_sizeWords_length,
     show 8 + j - 8 = j by omega]
 
+/-- The digests' halves are `KECCAK` cells. -/
+theorem vs_argsLimb {args : List E} {iv pi : Digest256} (hpi : (args.getD 0 0, args.getD 1 0) = digestHalves pi)
+    (hiv : (args.getD 2 0, args.getD 3 0) = digestHalves iv) : ∀ i < 4, (args.getD i 0).limb 2 = 0 := by
+  intro i hi
+  have h1 := congrArg Prod.fst hpi
+  have h2 := congrArg Prod.snd hpi
+  have h3 := congrArg Prod.fst hiv
+  have h4 := congrArg Prod.snd hiv
+  simp only at h1 h2 h3 h4
+  interval_cases i
+  · rw [h1]; exact (sp_halvesLimb _).1
+  · rw [h2]; exact (sp_halvesLimb _).2
+  · rw [h3]; exact (sp_halvesLimb _).1
+  · rw [h4]; exact (sp_halvesLimb _).2
+
 /-- **The words the permutations read first are `KECCAK` cells**: the digests' halves, the root's, the
 loaded states'. -/
 theorem sp_base (H : VsSpongeIn S rd w args) : ∀ v ∈ vsKecBase, (ς (.n v)).limb 2 = 0 := by
-  refine vs_baseOf H.hl (fun i hi ↦ ?_) ⟨_, H.hws 8 (by omega), ?_⟩ ⟨_, H.hws 9 (by omega), ?_⟩
+  refine vs_baseOf H.hl (vs_argsLimb H.hpi H.hiv) ⟨_, H.hws 8 (by omega), ?_⟩ ⟨_, H.hws 9 (by omega), ?_⟩
     (fun j hj ↦ ⟨_, H.h361 j hj, sp_capLimb _ j⟩) (fun j hj ↦ ?_)
-  · have h1 := congrArg Prod.fst H.hpi
-    have h2 := congrArg Prod.snd H.hpi
-    have h3 := congrArg Prod.fst H.hiv
-    have h4 := congrArg Prod.snd H.hiv
-    simp only at h1 h2 h3 h4
-    interval_cases i
-    · rw [h1]; exact (sp_halvesLimb _).1
-    · rw [h2]; exact (sp_halvesLimb _).2
-    · rw [h3]; exact (sp_halvesLimb _).1
-    · rw [h4]; exact (sp_halvesLimb _).2
   · rw [show (8 : ℕ) = 8 + 0 from rfl, sp_head8 0 (by omega)]; exact S.hx01.1
   · rw [show (9 : ℕ) = 8 + 1 from rfl, sp_head8 1 (by omega)]; exact S.hx01.2
   · obtain ⟨T, -, hP⟩ := H.h717
