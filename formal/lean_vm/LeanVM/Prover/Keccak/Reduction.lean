@@ -332,7 +332,7 @@ theorem corr_sumcheckBy_lt {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
     obtain ⟨hlen, hev⟩ := hround pre st h hlt
     have hco : coeffsOf (count - 1) (fun x ↦ claimOf (pre ++ [x])) = round st :=
       coeffsOf_eq (by omega) (by omega) hev
-    simp only [sumcheckBy, hSumcheck, hco, ← wire_eq, Script.bind_assoc', roundGrind_eq hlen]
+    simp only [sumcheckBy, hSumcheck, hco, ← wire_eq, Script.bind_assoc]
     refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
     refine Corr.bind (fun a b hab ↦ ?_) _ _
       (corr_sumcheckBy_lt count hc hc' claimOf round fold Inv n hround hfold modes (pre ++ [c])
@@ -615,8 +615,7 @@ theorem corr_pack (hr : r.length = P + 1) : ∀ (rs acc : List E) (st : PackStat
     have hco : coeffsOf 2 (fun x ↦ FP T P s w r (acc ++ [x])) =
         packRound (kappaAt s) w.toArray st :=
       coeffsOf_eq (length_packRound _ _ _) (by norm_num) fun x ↦ packRound_eval hr h hlt x
-    simp only [List.map_cons, sumcheckBy, hPack, hco, ← wire_eq, Script.bind_assoc',
-      roundGrind_eq (length_packRound _ _ _)]
+    simp only [List.map_cons, sumcheckBy, hPack, hco, ← wire_eq, Script.bind_assoc]
     refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
     refine Corr.bind (fun a b hab ↦ ?_) _ _ (corr_pack hr rs (acc ++ [c]) (packFold st c)
       (packInv_fold hr h hlt c) (by simp [packFold, hrs]))
@@ -1115,10 +1114,10 @@ theorem hSumcheck_append (count : ℕ) (F : List E → E) :
     simp only [List.nil_append, hSumcheck, Script.ret_bind, List.append_nil]
     exact (Script.bind_ret _).symm
   | mode :: m1, m2, pre => by
-    simp only [List.cons_append, hSumcheck, Script.bind_assoc', Script.ret_bind]
+    simp only [List.cons_append, hSumcheck, Script.bind_assoc, Script.ret_bind]
     refine congrArg _ (funext fun _ ↦ congrArg _ (funext fun _ ↦ congrArg _ (funext fun c ↦ ?_)))
     rw [hSumcheck_append count F m1 m2 (pre ++ [c])]
-    simp only [Script.bind_assoc', Script.ret_bind, List.append_assoc, List.cons_append,
+    simp only [Script.bind_assoc, Script.ret_bind, List.append_assoc, List.cons_append,
       List.nil_append]
 
 /-- A sumcheck after the challenges `y` is the sumcheck of the family at `y`. -/
@@ -1474,7 +1473,7 @@ theorem corr_open (hcol : ColAgree P col' col) (claim first : KeccakClaim)
       rw [hw o (Finset.mem_range.1 ho) z (Finset.mem_range.1 hz)]
   unfold openProve
   rw [List.replicate_add (P + 4) qkeccakSlotBits, hSumcheck_append]
-  simp only [Script.bind_assoc', Script.ret_bind, List.nil_append]
+  simp only [Script.bind_assoc, Script.ret_bind, List.nil_append]
   have hpk : (claim.point.take P).length = P := by simp [hshape.2.1]
   have h16 : 2 ^ (P + 4) = 2 ^ P * 16 := by rw [pow_add]; norm_num
   -- the step stage
