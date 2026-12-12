@@ -16,8 +16,8 @@ import Mathlib.Tactic.Ring
 # Exact on every valid path
 
 `PathExactFn fn`: every path of `fn`'s body holding on a memory is exact on it. It holds of a body whose computed hints
-are pinned by the next atom but a list of sites, each exact on every path that holds (`pathExact_of_sites`), as a
-`bits` hint whose words are its word's bits (`bits_exact_of_eq`).
+are pinned by the next atom (`pathExact_of_sites`), or by the atoms around them (`pathExact_of_pins`), but a list of
+sites, each exact on every path that holds, as a `bits` hint whose words are its word's bits (`bits_exact_of_eq`).
 
 `ExactOk`: the least set holding the functions exact for free (`exactFree`) and every function whose body is
 `PathExactFn` and whose callees are itself or in the set. It is call-closed with exact paths
@@ -42,6 +42,14 @@ theorem pathExact_of_sites {fn : Fn} {sites : List Atom}
     (h : ∀ (rd : Reader) (σ : Val) (es : List Ev) (vs : List V), walk σ fn.body = .ret es vs →
       (∀ e ∈ es, e.Holds rd σ) → ∀ a ∈ sites, Ev.atom a ∈ es → a.Exact rd σ) : PathExactFn fn :=
   fun rd σ es vs hw hes => exact_of_sites hpin hw hes (h rd σ es vs hw hes)
+
+/-- `pathExact_of_sites` with the context: the computed hints but `sites` pass `pinsAll` (`Exact/Pins.lean`, the
+`limbs` hints of `fs_pack` and `challenge_lanes` among them). -/
+theorem pathExact_of_pins {fn : Fn} {sites : List Atom}
+    (hpin : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ sites)) pinsAll [] fn.body = true)
+    (h : ∀ (rd : Reader) (σ : Val) (es : List Ev) (vs : List V), walk σ fn.body = .ret es vs →
+      (∀ e ∈ es, e.Holds rd σ) → ∀ a ∈ sites, Ev.atom a ∈ es → a.Exact rd σ) : PathExactFn fn :=
+  fun rd σ es vs hw hes => exact_of_pins_sites hpin hw hes (h rd σ es vs hw hes)
 
 /-- **The functions exact on every valid tree**: those exact for free, and those whose paths are exact calling only
 themselves or functions of the set. -/
