@@ -319,7 +319,7 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     kidStmtR.c0.price T d L dl₀ pdl₀ tx ts c ≤
       (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * kidClaim +
         (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * kidClaim + 453317 + 2 * Dl := by
-  have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
+  have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)
   have := cellPow_le (c := c) (k := 34) (by omega) (by omega)
   have := cellPow_le (c := c + 1) (k := 35) (by omega) (by omega)
@@ -370,7 +370,7 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
 /-- Child `c < 2^34`'s `verify_sub` call's words. -/
 theorem subArgs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {c : ℕ} (hc : c < 2 ^ 34) : subArgsR.c0.price T d L c ≤ 337017 := by
-  have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
+  have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have := cellPow_le (c := 2 * c) (k := 36) (by omega) (by omega)
   have := cellPow_le (c := 2 * c + 1) (k := 36) (by omega) (by omega)
   have := powSqE_le gen 39 (24 * c) (by omega) (by omega)
