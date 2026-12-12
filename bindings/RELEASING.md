@@ -4,8 +4,9 @@
 
 1. Commits have conventional-commit titles (`feat:`, `fix:`, `chore:`, ...). Every commit counts toward the bindings' version but one touching only `.github/`, `bench/`, `doc/` or `formal/`. `!` marks a break of a public API or a stored format, and a `PROTOCOL_VERSION` bump is titled `feat(protocol):`. Before 1.0 both move the minor version (0.19 to 0.20); a `fix:` moves the patch.
 2. On `main`, release-please keeps a release pull request open. It bumps the version in `bindings/Cargo.toml` and in every file `release-please-config.json` lists (in READMEs, inside `x-release-please` blocks), and writes `bindings/CHANGELOG.md`.
-3. Merging it tags `bindings-vX.Y.Z`, and `bindings-release.yml` runs on the tag and publishes every package below.
+3. GitHub holds the release pull request's workflow runs until a maintainer approves them. It merges once `Release CI` (`release-gate.yml`) passes: Rust and Lean on the commit of `main` it is based on, its own Rust and Lean jobs, and the Bindings CI on every platform, which a push to `main` dispatches on its head. Merging it tags `bindings-vX.Y.Z`, and `bindings-release.yml` runs on the tag and publishes every package below.
 
+- A commit pushed to the release branch by hand gets no Bindings CI on every platform: dispatch it with `gh workflow run bindings-ci.yml --ref release-please--branches--main--components--bindings`, then re-run `Release CI`.
 - Dispatching `bindings-release.yml` from a branch is a dry run at its `version` input, 0.0.0 by default: everything builds and is checked, nothing is published.
 - PyPI, npm and NuGet skip versions already published, so a failed run can be re-dispatched on the same tag: `gh workflow run bindings-release.yml --ref bindings-vX.Y.Z`. Maven Central accepts a version only once.
 
