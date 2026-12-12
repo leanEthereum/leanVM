@@ -15,7 +15,7 @@ public import Statement.Verifier.RingSwitch
 # The verifier's ring switching
 
 `LeanVM.Protocol.Verifier.ringSwitch point s` (`crates/verifier/src/ring_switch.rs` at
-leanVM) grinds `batchGrindingBits`, draws sixteen challenges, `f` the first eight and `g`
+leanVM) draws sixteen challenges, `f` the first eight and `g`
 the last eight, and returns the target and the weight. Its helpers transcribe the Rust as
 `RingMap`'s do, `frobenius8` by a power rather than by squarings:
 
@@ -24,7 +24,7 @@ the last eight, and returns the target and the weight. Its helpers transcribe th
 * `verifier_ringTarget`, `verifier_ringCoefficients`: so are the target and the coefficients;
 * `verifier_ringWeight`: the weight at points of `μ` coordinates is
   `Σ_k c_k eq(r^(2^k), r')` (`idxSum`), the extension `ringWeight_mle` computes;
-* `ringSwitch_eq`: the program is the grind, the sixteen challenges, and `RingMap`'s target and
+* `ringSwitch_eq`: the program is the sixteen challenges, and `RingMap`'s target and
   coefficients at their halves;
 * `card_ringBad_le`, `ringBad_ratio_le`: slice claims `s ≠ z` meet the honest value
   `Σ_i x^i Φ(z_i)` at no more than `2·|E|^15` of the `|E|^16` challenge lists, a fraction
@@ -128,14 +128,13 @@ theorem verifier_ringWeight {μ : ℕ} (r r' : Fin μ → E) (cs : List E) :
 
 /-! ## The program -/
 
-/-- **The statement's ring switching** is the grind, the sixteen challenges, and for the claim
+/-- **The statement's ring switching** is the sixteen challenges, and for the claim
 `(point, s)` `RingMap`'s target and coefficients at their two halves. -/
 theorem ringSwitch_eq (point s : List E) :
     Verifier.ringSwitch point s =
-      (Compile.VerifierProgram.grindProofOfWork Whir.batchGrindingBits).bind fun _ ↦
-        (Compile.VerifierProgram.sampleChallenges 16).bind fun ch ↦
-          Compile.VerifierProgram.ret (ringTarget s (ch.take 8) (ch.drop 8),
-            fun r' ↦ Verifier.ringWeight point r' (ringCoefficients (ch.take 8) (ch.drop 8))) := by
+      (Compile.VerifierProgram.sampleChallenges 16).bind fun ch ↦
+        Compile.VerifierProgram.ret (ringTarget s (ch.take 8) (ch.drop 8),
+          fun r' ↦ Verifier.ringWeight point r' (ringCoefficients (ch.take 8) (ch.drop 8))) := by
   rw [Verifier.ringSwitch, ← verifier_ringTarget, ← verifier_ringCoefficients]
   rfl
 
