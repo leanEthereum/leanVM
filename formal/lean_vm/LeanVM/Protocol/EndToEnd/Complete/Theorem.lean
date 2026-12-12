@@ -31,15 +31,14 @@ namespace LeanVM.Protocol.EndToEnd.Complete
 /-!
 ## The depth of the bus
 
-The bus phase (`verify_bus_balance`, `crates/verifier/src/bus.rs`) grinds
-`busGrindingBits(D) = grindingBits(2^D)` bits before its fingerprint, `D` the push tree's depth
-(`bus_grinding_bits`, `bus.rs`), and requires `D < 64`.
+The bus phase (`verify_bus_balance`, `crates/verifier/src/bus.rs`) requires the push tree's depth
+`D < 64`.
 
 * `blocks_total_eq_sum`: the stack's blocks total `Σ_c 2^κ_c` over the committed columns, grouped by
   table (`committedCount`).
 * `pushTotal_le_blocks`: the push side's leaves, `1 + 2^κ + 2^ℓ + Σ_t (pushes of t)·2^τ_t`, are at
   most the stack's committed cells,
-  `3·2^κ + 2^ℓ + 2^(τ_5 + 6) + Σ_t (committed columns of t)·2^τ_t`:
+  `4·2^κ + 2^ℓ + 2^(τ_5 + 6) + Σ_t (committed columns of t)·2^τ_t`:
   each table pushes at most as many tuples per row as it commits columns (`pushes_le_committed`).
 * `busDepth_le_leanIsaμ`: so the depth is at most the stack's number of variables, and on
   admissible sizes at most `30` (`busDepth_le`).
@@ -77,17 +76,17 @@ theorem pushes_le_committed :
     ∀ t : Fin 6, (refSide t .push).length ≤ committedCount ⟨t.val + 3, by omega⟩ := by
   decide +kernel
 
-/-- The framework's committed columns: three of the memory, one of the bytecode, one
+/-- The framework's committed columns: four of the memory, one of the bytecode, one
 `QKECCAK`. -/
 theorem committedCount_framework :
-    committedCount 0 = 3 ∧ committedCount 1 = 1 ∧ committedCount 2 = 1 := by
+    committedCount 0 = 4 ∧ committedCount 1 = 1 ∧ committedCount 2 = 1 := by
   decide +kernel
 
 /-- **The push side's leaves are at most the stack's committed cells.** -/
 theorem pushTotal_le_blocks (prog : LeanIsaProgram) (s : Sizes) :
     blockTotal (sideSizes (fwLogs prog s) (pushBlocks s)) ≤ (blocks prog s).total := by
   have hsplit : ∑ j : Fin 9, committedCount j * 2 ^ height prog s j =
-      3 * 2 ^ s.logMem + (2 ^ prog.logSize + (2 ^ (s.τ 5 + 6) +
+      4 * 2 ^ s.logMem + (2 ^ prog.logSize + (2 ^ (s.τ 5 + 6) +
         ∑ t : Fin 6, committedCount ⟨t.val + 3, by omega⟩ * 2 ^ s.τ t)) := by
     rw [Fin.sum_univ_succ (n := 8), Fin.sum_univ_succ (n := 7), Fin.sum_univ_succ (n := 6)]
     obtain ⟨c0, c1, c2⟩ := committedCount_framework
