@@ -3,6 +3,7 @@ module
 public import Kraken.X64.OmniSemantics
 public import Kraken.X64.Parser
 public import StackOffsetsX64.AdmissionGuards
+import StackOffsetsX64.MachineSteps
 import all Kraken.Mem
 
 /-!
@@ -159,22 +160,13 @@ theorem returnAddressWriteStep (e : Executable) (code : callSetupAt e) (s : Mach
   simp only [entryStack, Width.bytes, mapped]
   rfl
 
-private theorem storeKeepsByte (m : Mem 64) (start address : BitVec 64) (value : Int)
-    (outside : 8 ≤ (address - start).toNat) :
-    (m.storeInt start 8 value).get? address = m.get? address := by
-  change (m ∪ (Int.toBytes 8 value).At start)[address]? = m[address]?
-  rw [Std.ExtHashMap.getElem?_union, get?_At]
-  · rw [List.getElem?_eq_none (by simpa [Int.toBytes_length] using outside)]
-    rfl
-  · simp [Int.toBytes_length]
-
 private theorem selectedStorePreservesReturnSlot (m : Mem 64) (v : Int) :
     (m.storeInt 0x405028#64 8 v).loadInt 0x10010ff8#64 8 = m.loadInt 0x10010ff8#64 8 := by
   simp only [Mem.loadInt, Mem.loadBytes]
   congr 2
   apply List.map_congr_left
   intro i hi
-  apply storeKeepsByte
+  apply MachineSteps.storeKeepsByte
   have below : i < 8 := List.mem_range.mp hi
   simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat]
   omega
