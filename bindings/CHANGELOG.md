@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.24.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.23.0...bindings-v0.24.0) (2026-12-12)
+
+
+### Features
+
+* **protocol:** the segment executor checks a loop's prediction before it dispatches, and a signature pops every chain's start in one entry ([#1128](https://github.com/leanEthereum/leanVM/issues/1128)) ([44a303f](https://github.com/leanEthereum/leanVM/commit/44a303ff23b86e6db5d5f55f0d9f358747e4bb2c))
+
+
+### Bug Fixes
+
+* **formal:** the linked-ELF checkers reject a GOT slot inside PT_DYNAMIC ([#1122](https://github.com/leanEthereum/leanVM/issues/1122)) ([14f595e](https://github.com/leanEthereum/leanVM/commit/14f595eed72e942b271642134d14b288f0ba16d4))
+
 ## [0.23.0](https://github.com/leanEthereum/leanVM/compare/bindings-v0.22.0...bindings-v0.23.0) (2026-12-11)
 
 
