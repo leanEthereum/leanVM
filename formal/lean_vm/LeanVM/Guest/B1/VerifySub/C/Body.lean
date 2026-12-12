@@ -446,17 +446,17 @@ theorem vsSPfa_holds (D : VsSecData rd w args) : ∀ a ∈ vsSPfa, a.Holds rd ς
   · exact vs_fa_holds (by rw [vs_w D.hl (by decide)]; exact D.hfr2)
   · exact vs_fa_holds (by rw [vs_w D.hl (by decide)]; exact D.hfr3)
 
-theorem vsSPpk_holds (D : VsSecData rd w args) : ∀ a ∈ vsSPpk, Stmt.atom a ∈ vsCPre → a.Holds rd ς := by
+theorem vsSPpk_holds (hl : args.length = 6) : ∀ a ∈ vsSPpk, Stmt.atom a ∈ vsCPre → a.Holds rd ς := by
   intro a ha hs
   obtain ⟨k, hk, rfl⟩ := List.mem_map.1 ha
   rw [List.mem_range] at hk
   have hh : ∀ k < 9, stmtsEqb [.atom (.hint (.limbs (.n (vsPkX k)) [.n (vsPkV k)]))]
       ((vsCPre.drop (vsPkPos k)).take 1) = true := by decide +kernel
-  have hg := vs_goodL (rd := rd) (w := w) D.hl (hh k hk) _ List.mem_cons_self
+  have hg := vs_goodL (rd := rd) (w := w) hl (hh k hk) _ List.mem_cons_self
   simp only [GoodS, Good] at hg
   have e := hg 0 (by simp)
   simp only [List.getElem_cons_zero, limbAt, show 0 < 3 by decide, ↓reduceDIte] at e
-  refine holds_of_good (S := vsSL) (w := w) (vs_goodS (rd := rd) (w := w) D.hl hs) ?_
+  refine holds_of_good (S := vsSL) (w := w) (vs_goodS (rd := rd) (w := w) hl hs) ?_
   simp only [Fwd.Side]
   rw [e]
   exact ⟨ofK_isInK _, ofK_isInK _⟩
@@ -591,7 +591,7 @@ theorem vs_sideHolds (D : VsSecData rd w args) :
     · exact vsSP_fresh_holds D a (by simp [ha]) hs
     · exact vsSPout_holds D a ha
     · exact vsSPfa_holds D a ha
-    · exact vsSPpk_holds D a ha hs
+    · exact vsSPpk_holds D.hl a ha hs
   · cases a with
     | keccak ins outs f => exact vs_keccakHolds D.hl (vs_base D) hs
     | _ => simp [isKeccakA] at hk
