@@ -121,7 +121,7 @@ theorem slicesT_holds {cur dst ptr : V} {b : ℕ} {S : KeccakState} (ht : PtrOf 
   have T : ∀ g < 16, ∀ j < 4, (σ (.n (slB b (4 * g + j) + 6))).limb 2 = 0 := fun g hg j hj ↦
     permV_cells (ins := slCells b g ++ slCap b g)
       (by have : (slCap b g).length = 5 := by unfold slCap; split <;> simp
-          simp [slCells, this]) hz (G g hg).2.2 _
+          simp [slCells, this, List.range_succ]) hz (G g hg).2.2 _
       (List.mem_append_left _ (slCells_mem hj))
   set f : ℕ → E := fun z ↦ σ (.n (slB b z)) with hf'
   have hw : ∀ g, slWords σ b g = (List.range 4).map fun j ↦ f (4 * g + j) := fun g ↦ rfl

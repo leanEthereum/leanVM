@@ -19,15 +19,15 @@ public import LeanVM.Guest.Data.NameStrings
 # The Keccak GKR reduction: the interface
 
 `verify_keccak` (`guests/lean_ethereum.py`, G below) runs the specification's `verifyKeccak` at
-the `KECCAK` table's point and claims (`keccakClaims`, `keccak_claims`) and squeezes the last four
-slices waiting: the ring switch's first challenge, which `verify_sub` takes.
+the `KECCAK` table's point and claims (`keccakClaims`, `keccak_claims`) and permutes the last four
+slices waiting, which the specification permutes at its next absorb.
 Its callees:
 
 | function | meaning |
 | --- | --- |
 | `keccak_plain_rounds__L{n}` | `n` plain rounds of degree two (`sumcheck _ 3 (replicate n none)`) |
 | `keccak_layer__L{first}` | `verifyKeccakLayer` on a claim record |
-| `verify_keccak` | `verifyKeccak`, then the full queue squeezed |
+| `verify_keccak` | `verifyKeccak`, then the full queue permuted |
 
 A sponge travels as one word, a pointer to its last permutation's state (`PtrOf`). The meaning of
 `keccak_plain_rounds` is its relation, its first permutation continuing the sponge of the five
@@ -244,29 +244,27 @@ def layerName : ℕ → FnId
 /-- `KR_STEP`: the pack rounds' first loop runs eight rounds an iteration. -/
 abbrev krStep : ℕ := guest_const% KR_STEP
 
-/-- **`keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs, stream,
-first)`**: on the window table `tabs` (`WinTabs`, which `s`'s grind reads),
+/-- **`keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, stream, first)`**:
 for every reading of its arguments as the claim `c` on points of `y = 8·⌊y/8⌋ + y % 8` coordinates
 (`y_g = g^y`, `step_g = g^⌊y/8⌋`, `rem_g = g^(y % 8)`) whose record is at `claim`, the step
 `step`'s `ι` term (`keccakIota`), and with `first = 1` the committed outputs' word `w` waiting in
-the sponge (rate cells `p0`, `p1`): from any sponge `S` the pointer `fs0` names, the stream words
+the sponge (rate cells `p0`, `p1`, packed by `fs_pack` on a hinted top limb `l` in `K`): from any sponge `S` the pointer `fs0` names, the stream words
 `xs` at the cursor run `verifyKeccakLayer (y + 3) step c` to the claim `c'`, whose record the
 function writes at `out`, ending at a sponge `S'` with nothing waiting; it returns a pointer
 naming `S'` and the cursor past `xs`. -/
 def MeaningKeccakLayer (first : ℕ) (rd : Reader) : List E → List E → Prop
-  | [fs0, p0, p1, cur, yg, sg, rg, claim, out, iota, tabs, _], rets =>
+  | [fs0, p0, p1, cur, yg, sg, rg, claim, out, iota, _], rets =>
       ∀ S : KeccakState, PtrOf rd fs0 S →
-      WinTabs rd tabs → ∀ (y step : ℕ) (c : KeccakClaim) (w : E), 1 ≤ y → y < 32 → yg = gen ^ y →
+      ∀ (y step : ℕ) (c : KeccakClaim) (w : E), 1 ≤ y → y < 32 → yg = gen ^ y →
         sg = gen ^ (y / krStep) → rg = gen ^ (y % krStep) → ClaimRec rd (first = 1) claim c y →
-        (first = 1 → (p0, p1) = Keccak.scalarCells w dsObserve) →
+        (first = 1 → ∃ l, IsInK l ∧ p0 = w + y * y * l ∧ p1 = l + word 0 dsObserve) →
         iota = keccakIota (y + 3) step c →
         ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState) (t' : E), ReadsAt rd cur xs ∧
           RunsTo (verifyKeccakLayer (y + 3) step c) (plainStart first S w) xs c' ⟨S', []⟩ ∧
           PtrOf rd t' S' ∧ ClaimRec rd false out c' y ∧ rets = [t', cur * gen ^ xs.length]
   | _, _ => False
 
-/-- `keccak_layer`'s two specializations are sound on the reader `rd` (proved on a memory image,
-where `grind_check` has its meaning). -/
+/-- `keccak_layer`'s two specializations are sound on the reader `rd`. -/
 def keccak_layer_SpecP (P : Program) (rd : Reader) : Prop :=
   ∀ first < 2, ∀ (args rets : List E),
     P.Rel rd (layerName first) args rets → MeaningKeccakLayer first rd args rets

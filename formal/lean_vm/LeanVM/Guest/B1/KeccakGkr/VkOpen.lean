@@ -124,13 +124,13 @@ theorem vkOpenT_holds {S2 : KeccakState} (ht : PtrOf rd (σ (.n 651)) S2) {τ : 
   simp only [permA, Stmt.HoldsList, Stmt.Holds] at h
   obtain ⟨hk, h⟩ := h
   obtain ⟨hch, h⟩ := (holds_challengeT _ _ _ _ _).1 h
-  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil] at h
+  simp only [Atom.Holds, List.map_cons, List.map_nil] at h
   simp only [addrT, Stmt.Holds] at h
   obtain ⟨l663, e664, e665, e666, e667, hA, cA, h⟩ := h
   -- gamma
   have hr : (rateIns 0 [] 63).map σ = rateOf (⟨S2, []⟩ : Fs).pend :=
     rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) (by simp) hpad (by omega)
-      (by simp)
+      rfl
   have hrun := permV (s := ⟨S2, []⟩) hr (capV_of_load hst ht) ⟨hpad.2.1, hpad.2.2.1⟩ hk
   have c650 := runOf_challengeT hrun hch
   have q2 : PtrOf rd (σ (.n 679)) (⟨S2, []⟩ : Fs).squeeze.2.state :=

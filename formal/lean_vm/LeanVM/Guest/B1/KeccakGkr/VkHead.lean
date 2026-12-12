@@ -145,14 +145,12 @@ theorem vkSeg_holds {S : KeccakState} (ht : PtrOf rd (σ (.n 0)) S) {next : Prop
   obtain ⟨hpad, h⟩ := (holds_padRunT _ _ _).1 h
   simp only [permA, Stmt.Holds] at h
   obtain ⟨hk, h⟩ := h
-  obtain ⟨hch, h⟩ := (holds_challengeT _ _ _ _ _).1 h
-  simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨l82, h⟩ := h
+  obtain ⟨hch, l82, h⟩ := (holds_challengeT _ _ _ _ _).1 h
   obtain ⟨⟨l83, p83⟩, hn⟩ := (holds_fsNextT _ _ _ _ _).1 h
   have hz : σ (.n 63) = 0 ∧ σ (.n (63 + 1)) = 0 := ⟨hpad.2.1, hpad.2.2.1⟩
   have hr : (rateIns 0 [] 63).map σ = rateOf (⟨S, []⟩ : Fs).pend :=
     rateIns_words (σ := σ) (ps := []) (rate := []) (z := 63) (by simp) (by simp) hpad (by omega)
-      (by simp)
+      rfl
   have hrun := permV (s := ⟨S, []⟩) hr (capV_of_load hst ht) hz hk
   have c82 := runOf_challengeT hrun hch
   refine ⟨?_, hpad, by rw [c82]; rfl, hrun, l82, ⟨l83, p83⟩, hn⟩
