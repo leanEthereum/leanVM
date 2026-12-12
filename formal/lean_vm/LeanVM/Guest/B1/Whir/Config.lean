@@ -40,9 +40,9 @@ namespace LeanVM.Guest.B1.Whir
 @[expose] public section
 
 /-- Entry `i` of a constant array, its low limb, read by the recursors (`lig_eq`). -/
-def lig (a : List (Nat × Nat)) (i : Nat) : Nat := (elemR a i (0, 0)).1
+def lig (a : List (Nat × Nat × Nat)) (i : Nat) : Nat := (elemR a i (0, 0, 0)).1
 
-theorem lig_eq (a : List (Nat × Nat)) (i : Nat) : lig a i = (a.getD i (0, 0)).1 := by
+theorem lig_eq (a : List (Nat × Nat × Nat)) (i : Nat) : lig a i = (a.getD i (0, 0, 0)).1 := by
   rw [lig, elemR_getD]
 
 /-- `LIG_MAX_LEVELS`: the rows of a size in the per-level tables. -/
@@ -60,9 +60,6 @@ abbrev ligColsCap : Nat := guest_const% LIG_LOG_MSG_COLS_CAP
 
 /-- `YR_LOG_CAP`: the length of `tail_challenges`. -/
 abbrev yrLogCap : Nat := guest_const% YR_LOG_CAP
-
-/-- `2 ^ HIGH_BITS_CAP`: the stride of a level's high part in `level_hs`. -/
-abbrev hsStride : Nat := 2 ^ guest_const% HIGH_BITS_CAP
 
 /-- One level's row of the tables. -/
 structure OsLv where
@@ -84,8 +81,6 @@ structure OsLv where
   squeezes : Nat
   /-- `LIG_LOG_MSG_COLS`: the message log after the level's folds. -/
   logCols : Nat
-  /-- `LIG_HIGH_BITS`: the index bits of the level's high part. -/
-  highBits : Nat
   /-- `LIG_RESIDUAL_PREFIX_LEN`: the fold challenges of the level's induced weight. -/
   prefixLen : Nat
   /-- `LIG_RESIDUAL_FOLD_OFF`: the first of them. -/
@@ -106,7 +101,7 @@ def osLvR (m r lvl : Nat) : OsLv :=
     queries := lig Data.arr_LIG_QUERIES j, depth := lig Data.arr_LIG_TREE_DEPTH j,
     leafCells := lig Data.arr_LIG_LEAF_CELLS i, posOff := lig Data.arr_LIG_POS_OFF j,
     capDepth := lig Data.arr_LIG_CAP_DEPTH j, squeezes := lig Data.arr_LIG_SQUEEZES j,
-    logCols := cols, highBits := lig Data.arr_LIG_HIGH_BITS i,
+    logCols := cols,
     prefixLen := lig Data.arr_LIG_RESIDUAL_PREFIX_LEN i,
     resFoldOff := lig Data.arr_LIG_RESIDUAL_FOLD_OFF i, vanish := cols * (cols + 1) / 2 }
 
@@ -123,7 +118,7 @@ structure OsCfg where
   levelsAt : List (List OsLv)
   /-- `LIG_YR_LEVEL`: the final level, the last. -/
   yrLevel : Nat
-  /-- `LIG_YR_LOG_LEN`: the final lane's low part's log length, the closing rounds. -/
+  /-- `LIG_YR_LOG_LEN`: the final polynomial's log length, the closing rounds. -/
   yrLog : Nat
   /-- `LIG_YR_LEN`. -/
   yrLen : Nat

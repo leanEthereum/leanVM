@@ -22,7 +22,7 @@ public import LeanVM.Guest.Data.NameStrings
 # The template of `decode_query_windows` (`guests/lean_ethereum.py`)
 
 `decode_query_windows(word, queries, tabs, d, cd)` hints the squeezed word's bits in windows: each
-of the `128 / d` positions `j` (from bit `j·d`) in `qwN d cd` windows (`qwWin`: the path bits six
+of the `192 / d` positions `j` (from bit `j·d`) in `qwN d cd` windows (`qwWin`: the path bits six
 at a time from the bottom, then the cap leaf's index), each hinted as `g^n` into the frame run
 `wins` (`qwCap` cells), range checked below
 `2^w` and read back as `n`'s bit pattern through the table `tabs` (`tabs[g^n] = n`), shifted to
@@ -46,8 +46,8 @@ open LeanVM.Parameters LeanVM.Guest.Core LeanVM.Guest
 
 @[expose] public section
 
-/-- `COORD_BASIS[i]` as the data writes it. -/
-def cbWord (i : ℕ) : E := word (2 ^ i % 2 ^ 64) (2 ^ i / 2 ^ 64 % 2 ^ 64)
+/-- `COORD_BASIS[i]` as the data writes it: the word whose bit `i` is set. -/
+def cbWord (i : ℕ) : E := word (2 ^ i % 2 ^ 64) (2 ^ i / 2 ^ 64 % 2 ^ 64) (2 ^ i / 2 ^ 128 % 2 ^ 64)
 
 /-- `QUERY_WINDOWS_CAP`: the cells of the `wins` run. -/
 def qwCap : ℕ := guest_const% QUERY_WINDOWS_CAP
@@ -77,7 +77,7 @@ def FrameRun (rd : K → Option E) (p : E) (n : ℕ) (f : ℕ → E) : Prop :=
   IsInK p ∧ ∀ i < n, ∀ v, rd (p.limb 0 * Parameters.addressOfIndex i) = some v → v = f i
 
 /-- The range check's bound for a window of `w` bits: `g^(2^w - 1)`. -/
-def qwBound (w : ℕ) : E := E.ofLimbs (gpowK (2 ^ w - 1)) 0
+def qwBound (w : ℕ) : E := E.ofLimbs (gpowK (2 ^ w - 1)) 0 0
 
 /-- `x·COORD_BASIS[c]` from `k`, the unit factor folded: the statements, the next free value and
 the product. -/
@@ -231,12 +231,12 @@ def qwPositions (d cd : ℕ) (w0 : Option ℕ) : ℕ → ℕ → ℕ → Option 
     (r.1 ++ rest.1, rest.2)
 
 /-- The rest windows' count: 7-bit windows over the bits above the last position. -/
-def qwRestN (d : ℕ) : ℕ := (128 - 128 / d * d + 6) / 7
+def qwRestN (d : ℕ) : ℕ := (192 - 192 / d * d + 6) / 7
 
 /-- Rest window `i`'s start and width. -/
 def qwRestWin (d i : ℕ) : ℕ × ℕ :=
-  let start := 128 / d * d + 7 * i
-  (start, if start + 7 ≤ 128 then 7 else 128 - start)
+  let start := 192 / d * d + 7 * i
+  (start, if start + 7 ≤ 192 then 7 else 192 - start)
 
 /-- Rest windows `i ..< i + n` from `k`, onto the reconstruction `recon`. -/
 def qwRest (d : ℕ) : ℕ → ℕ → ℕ → Option V → List Stmt × ℕ × Option V
@@ -255,7 +255,7 @@ def qwBase (k : ℕ) : ℕ := k - lit% qwCap
 /-- **The expansion of `decode_query_windows__L{d}_L{cd}`.** -/
 def qwBody (d cd : ℕ) : List Stmt :=
   let p0 := qwPos d cd none 0 lit% qwK0 none
-  let p := qwPositions d cd (some (qwBase p0.2.1)) 1 (128 / d - 1) p0.2.1 p0.2.2
+  let p := qwPositions d cd (some (qwBase p0.2.1)) 1 (192 / d - 1) p0.2.1 p0.2.2
   let r := qwRest d 0 (qwRestN d) p.2.1 p.2.2
   p0.1 ⧺ p.1 ⧺ r.1 ⧺
     [.atom (.assertEq (r.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) (.n (valf% «decode_query_windows» "squeezed_word"))), .ret []]
