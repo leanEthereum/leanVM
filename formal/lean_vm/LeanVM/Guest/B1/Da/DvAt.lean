@@ -411,7 +411,8 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 theorem dv_completeAtB_z (hrf : Lift.RunsFit fs cert) {SB SK : FnId → ℕ} (hS : DvStaticB fs SB SK)
     {r L : ℕ} (hr1 : 1 ≤ r) (hr : r ≤ LeanDa.maxRows) (hL : 2 ^ L = LeanDa.maxRows)
     {syms : ℕ → ℕ → List E} (hsl : ∀ i j, (syms i j).length = 128)
-    (hst : ∀ i j, ∀ c ∈ syms i j, c.limb 2 = 0) {z : E} (hdot : ∀ i < r, ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
+    (hst : ∀ i j, ∀ c ∈ syms i j, c.limb 2 = 0)
+    {z : E} (hdot : ∀ i < r, ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
       dualAt z (128 * h + e) * (syms i h).getD e 0 = 0)
     {Lin : Layout} {tb : ℕ} (hbt : ∀ rd, MemL rd Lin → CountWords rd (gen ^ tb))
     (hbr : ∀ v ≤ LeanDa.maxRows, RegionL Lin (tb + v)) :

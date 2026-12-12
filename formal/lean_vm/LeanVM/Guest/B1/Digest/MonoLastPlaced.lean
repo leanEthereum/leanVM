@@ -276,7 +276,8 @@ the digest the list's. -/
 theorem mlast_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {k κ : ℕ} (hk : k < 17)
     (hκ : 23 ≤ κ) {Lin : Layout} {base : E} {rg eP L n s B rP : ℕ} {o : ℕ → ℕ} {cells : List E} (hL : L < 2 ^ 23)
     (hinc : ∀ i < k, mStart o (s + i) ≤ o (s + i)) (hsk : s + k = n) (hl : cells.length = claimCells * n)
-    (hend : mStart o (s + k) ≤ L) (hcan : CellsCanonical cells n) (hcs : ∀ x ∈ cells, x.limb 2 = 0) (hSB : 16 * (claimCells * s) = rate * B)
+    (hend : mStart o (s + k) ≤ L) (hcan : CellsCanonical cells n) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hSB : 16 * (claimCells * s) = rate * B)
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base) ∧
       RecState rd (gen ^ rP) (absorbChunks B zeroState (cellsBytes (cells.take (claimCells * s)))) ∧
       LoadHolds rd (gen ^ rP) keccakState (gen ^ (rg + mStart o s)) ∧

@@ -73,7 +73,8 @@ theorem caFrameAt_of {κ : ℕ} (hlow : LowDef κ rd) {G nb : ℕ} (hB : 16 * (c
     (hnb : 0 < nb) {c0 eP rg L N I0 B0 q : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
     (hSB : 16 * (claimCells * I0) = rate * B0) (hmem : ChildMem rd rg eP L N o cells (fun j => base * gen ^ j))
     (hN : I0 + G * (q + 1) ≤ N) (hx : claimCells * (I0 + G * (q + 1)) ≤ cells.length) (hL : L ≤ 2 ^ κ)
-    (hcan : CellsCanonical cells N) (hcs : ∀ x ∈ cells, x.limb 2 = 0) (hrec : LoopRecs rd G nb c0 I0 B0 q (q + 1) cells) :
+    (hcan : CellsCanonical cells N) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hrec : LoopRecs rd G nb c0 I0 B0 q (q + 1) cells) :
     CaFrameAt G nb rd (gen ^ c0) (gen ^ eP) (gen ^ rg) (base * gen ^ I0) (gen ^ (L - 1)) (gen ^ q)
       ((List.range G).map fun j => gen ^ o (I0 + G * q + j))
       ((List.range (claimCells * G)).map fun i => cells.getD (claimCells * (I0 + G * q) + i) 0) := by

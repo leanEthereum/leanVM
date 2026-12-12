@@ -165,7 +165,8 @@ theorem cellNH_pops {syms : List E} (hsl : syms.length = 128) {t : Tree} (ht : c
 
 /-- **The cell check placed on its completing valuation**: its weights `ws` at `g^b`, which `Lin` holds. -/
 theorem cell_placedF {Lin : Layout} {b : ℕ} (syms : List E) (ws : List E) (hsl : syms.length = 128)
-    (hst : ∀ c ∈ syms, c.limb 2 = 0) (hwl : ws.length = 128) (hreads : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ b) ws)
+    (hst : ∀ c ∈ syms, c.limb 2 = 0) (hwl : ws.length = 128)
+    (hreads : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ b) ws)
     (hreg : ∀ e < 128, RegionL Lin (b + e)) :
     PlacedF fs cert 16 fn_idx% «da_verify_cell» Lin [gen ^ b] (cellRets syms ws) (cellNH syms) := by
   have hok := cellp_ok
@@ -419,9 +420,11 @@ theorem cellL_completeAtTB {B : ℕ}
     intro t
     induction t with
     | zero =>
-      exact fun k hk => cellL_stepLF (by omega) (hsl k) (hst k) hBm hWm (hCm k (by omega)) fun h' => absurd h' (by omega)
+      exact fun k hk => cellL_stepLF (by omega) (hsl k) (hst k) hBm hWm (hCm k (by omega))
+        fun h' => absurd h' (by omega)
     | succ t ih =>
-      exact fun k hk => cellL_stepLF (by omega) (hsl k) (hst k) hBm hWm (hCm k (by omega)) fun _ => ih (k + 1) (by omega)
+      exact fun k hk => cellL_stepLF (by omega) (hsl k) (hst k) hBm hWm (hCm k (by omega))
+        fun _ => ih (k + 1) (by omega)
   have h0 := (key 127 0 rfl).toF
   rw [pow_zero] at h0
   exact h0.toDTB fun rd t rets hn hv hb => hT rd t _ rets hn rfl hv hb

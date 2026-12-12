@@ -248,7 +248,8 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     have := hL.planSlotsBelow2Pow23
     simp only [Coverage.planSlots] at this
     omega
-  exact mainGoalClTB fs cert fp iv s w (i := 0) (by omega) LeanXmssClaim.cellBytes_toClaim LeanXmssClaim.canonical_toClaim
+  exact mainGoalClTB fs cert fp iv s w (i := 0) (by omega) LeanXmssClaim.cellBytes_toClaim
+    LeanXmssClaim.canonical_toClaim
     (dups := (xPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
 
 /-- **`claim_list_digest` on the leanSPHINCS table's declared claims.** -/
@@ -258,7 +259,8 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     have := hL.planSlotsBelow2Pow23
     simp only [Coverage.planSlots] at this
     omega
-  exact mainGoalClTB fs cert fp iv s w (i := 1) (by omega) LeanSphincsClaim.cellBytes_toClaim LeanSphincsClaim.canonical_toClaim
+  exact mainGoalClTB fs cert fp iv s w (i := 1) (by omega) LeanSphincsClaim.cellBytes_toClaim
+    LeanSphincsClaim.canonical_toClaim
     (dups := (sPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
 
 end

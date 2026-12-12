@@ -61,7 +61,8 @@ theorem anyCall_of {f : FnId} {G nb : ℕ}
     (hmem : ChildMem rd rg eP L N o cells (fun j => base * gen ^ j)) (hrec : LoopRecs rd G nb c0 I0 B0 0 M cells) :
     AnyCallM rd f (gen ^ 0) (gen ^ M) (gen ^ eP) (gen ^ rg) (base * gen ^ I0) (gen ^ (L - 1)) (gen ^ c0) := by
   refine ⟨isInK_gen_add _ _, fun hne => (hiff rd 0 _ _ _ _ _ _).mpr ⟨M, ?_, rfl, fun j _ hj h => ?_,
-    fun j _ hj => ⟨_, _, caFrameAt_of hlow hB hnb hSB hmem ?_ ?_ hL hcan hcs fun i h1 h2 => hrec i (by omega) (by omega)⟩⟩⟩
+    fun j _ hj => ⟨_, _, caFrameAt_of hlow hB hnb hSB hmem ?_ ?_ hL hcan hcs
+      fun i h1 h2 => hrec i (by omega) (by omega)⟩⟩⟩
   · rcases Nat.eq_zero_or_pos M with h | h
     · exact absurd (e_add_eq_zero_iff.mpr (by rw [h])) hne
     · exact h
@@ -81,7 +82,8 @@ theorem pow_marks (base : E) (a b : ℕ) : base * (gen ^ a) ^ claimBig * (gen ^ 
 (`ChildMem`), the honest chain buffer at `g^c0`; the digest the list's. -/
 theorem anyAt_of (hlow : LowDef 23 rd) {n c0 eP rg L : ℕ} {o : ℕ → ℕ} {cells : List E} {base : E}
     (hn : n < 2 ^ 23) (hL : L < 2 ^ 23) (hL0 : 0 < L) (hl : cells.length = claimCells * n)
-    (hcan : CellsCanonical cells n) (hcs : ∀ x ∈ cells, x.limb 2 = 0) (hmem : ChildMem rd rg eP L n o cells (fun j => base * gen ^ j))
+    (hcan : CellsCanonical cells n) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hmem : ChildMem rd rg eP L n o cells (fun j => base * gen ^ j))
     (hz : ReadsAt rd (gen ^ c0) (chainBuf cells (bigsOf n) (frames n))) {d0 d1 : E}
     (hd : [d0, d1] = digestCells (keccak256 (cellsBytes cells))) :
     ChildAnyAt rd (gen ^ (L - 1)) (gen ^ c0)

@@ -155,7 +155,8 @@ theorem monoKids_complete (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hL : 
     have := mlast_completeAtBP (fs := fs) (cert := cert) (k := r) (κ := 23) (by simp only [claimGroup] at hr17; omega)
       le_rfl (Lin := Lin ++ [(c0, monoBuf n o rg eP cells)]) (base := base) (rg := rg) (eP := eP) (L := L) (n := n)
       (s := startOf n (a + b)) (B := recBlocks a (a + b)) (rP := c0 + monoRec * (a + b)) (o := o) (cells := cells) hL
-      (fun i hi => hinc _ (by omega)) (by omega) hl (by rw [hs, show claimBig * a + claimGroup * b + r = n by omega]; exact hend) hcan hcs
+      (fun i hi => hinc _ (by omega)) (by omega) hl (by rw [hs, show claimBig * a + claimGroup * b + r = n by omega]; exact hend)
+      hcan hcs
       (by rw [hs, recBlocks_add]; simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring)
       (fun rd h => by
         obtain ⟨h1, h2, h3⟩ := hrecs rd h (a + b) (by rw [MonoHon.frames_eq])

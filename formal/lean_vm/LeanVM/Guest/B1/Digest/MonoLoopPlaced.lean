@@ -151,7 +151,8 @@ theorem monoLoop_completeAtBP (fs : FnId → ℕ) (cert : FnId → V → ℕ) {f
     (hmem : ∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base) ∧
       MonoRecs rd c rg eP o cells (fun j => s0 + G * j) (fun j => b0 + nb * j) M)
     (hinc : ∀ i < n, mStart o i ≤ o i) (hn : s0 + G * M ≤ n) (hx : claimCells * (s0 + G * M) ≤ cells.length)
-    (hcan : CellsCanonical cells n) (hcs : ∀ x ∈ cells, x.limb 2 = 0) (hR1 : ∀ q ≤ M, ∀ i < monoRec, RegionL Lin (c + monoRec * q + i))
+    (hcan : CellsCanonical cells n) (hcs : ∀ x ∈ cells, x.limb 2 = 0)
+    (hR1 : ∀ q ≤ M, ∀ i < monoRec, RegionL Lin (c + monoRec * q + i))
     (hR2 : ∀ j < n, RegionL Lin (rg + o j)) (hR3 : ∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) :
     CompleteAtDTBR fs cert κ f Lin [gen ^ 0, gen ^ M, gen ^ c, base] (Returns [])
       (fun rd t => t.pops coreProgram rd = gapPops o s0 (G * M)) (M * fs f + fs (tailKey f)) := by
