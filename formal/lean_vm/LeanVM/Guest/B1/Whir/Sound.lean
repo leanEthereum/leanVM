@@ -15,7 +15,7 @@ import LeanVM.Guest.B1.Whir.IsZero
 import LeanVM.Guest.B1.Whir.SlowSound
 import LeanVM.Guest.B1.Whir.FactsAll
 import LeanVM.Guest.B1.Whir.DataAll
-import LeanVM.Guest.B1.Whir.HsScale
+import LeanVM.Guest.B1.Whir.Vanish
 import LeanVM.Guest.B1.Bits.QueryWindowsAll
 import LeanVM.Guest.B1.Merkle.CapLinksAll
 import LeanVM.Guest.B1.Fs.MessageComplete

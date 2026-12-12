@@ -74,7 +74,7 @@ import LeanVM.Guest.B1.Opening.WalkTie
 import LeanVM.Guest.B1.Opening.Witness
 import LeanVM.Guest.B1.Sumcheck.MeaningP
 import LeanVM.Guest.B1.Sumcheck.Run
-import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.B1.Fs.Templates
 import LeanVM.Guest.B1.Whir.Bases
 import LeanVM.Guest.B1.Whir.CAtoms
@@ -112,7 +112,6 @@ import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Whir.Flatness
 import LeanVM.Guest.B1.Whir.Folds
 import LeanVM.Guest.B1.Whir.HelperT
-import LeanVM.Guest.B1.Whir.HsScale
 import LeanVM.Guest.B1.Whir.Interface
 import LeanVM.Guest.B1.Whir.InterfaceW
 import LeanVM.Guest.B1.Whir.Lam
@@ -317,7 +316,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.Flatness, []),
     (`LeanVM.Guest.B1.Whir.Folds, []),
     (`LeanVM.Guest.B1.Whir.HelperT, []),
-    (`LeanVM.Guest.B1.Whir.HsScale, []),
     (`LeanVM.Guest.B1.Whir.Interface, []),
     (`LeanVM.Guest.B1.Whir.InterfaceW, []),
     (`LeanVM.Guest.B1.Whir.Lam, []),

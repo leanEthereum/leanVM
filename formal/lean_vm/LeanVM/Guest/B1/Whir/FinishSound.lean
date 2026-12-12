@@ -18,10 +18,10 @@ import Mathlib.Data.List.GetD
 # The finish, soundly
 
 `osFinish_sound`: from `FinishIn` (the non-final levels' records in memory, every `α` in
-`fold_challenges`, the tail challenges, the final lane, the static facts), the statements of
+`fold_challenges`, the tail challenges, the final polynomial, the static facts), the statements of
 `osFinish` before its return give the returned values: the guest's closing claim plus the
 deficit times the closing challenges, the point buffers, the glued weight at the terminal point,
-and the final lane's low part at the tail challenges.
+and the final polynomial at the tail challenges.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -33,7 +33,7 @@ open LeanVM.Guest.Value LeanVM.Protocol LeanVM.Protocol.Verifier
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
-instance : Inhabited OsRec := ⟨⟨0, 0, 0, [], [], [], []⟩⟩
+instance : Inhabited OsRec := ⟨⟨0, 0, 0, [], [], []⟩⟩
 
 /-- What the finish reads. -/
 structure FinishIn (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (tch : ℕ)
@@ -46,11 +46,10 @@ structure FinishIn (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (tch : ℕ
   stored : ∀ i < c.yrLevel, RecStored rd σ c i (c.levels.getD i default) (recs.getD i default)
   lv : ∀ i < c.yrLevel, LvFin c (c.levels.getD i default) (c.levels.getD (i + 1) default)
   res : ∀ i < c.yrLevel, ∀ a r,
-    a.getD 4 0 = gen ^ ((c.levels.getD i default).queries / resBatch) →
-    a.getD 5 0 = gen ^ ((c.levels.getD i default).queries % resBatch) →
+    a.getD 3 0 = gen ^ ((c.levels.getD i default).queries / resBatch) →
+    a.getD 4 0 = gen ^ ((c.levels.getD i default).queries % resBatch) →
     C (osResidualName (c.levels.getD i default)) a r →
-    MeaningLevelResidual (c.levels.getD i default).queries (c.levels.getD i default).logCols
-      (c.levels.getD i default).folds (c.levels.getD i default).highBits rd a r
+    MeaningLevelResidual (c.levels.getD i default).queries (c.levels.getD i default).logCols rd a r
   nlen : c.levels.length ≤ 64
   Gl : G.length = c.nFolds
   fch : ∀ j (h : j < G.length), LoadHolds rd (σ (.n (osFch c))) j G[j]
@@ -158,7 +157,7 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
   set kk := od.2.2 with hkk
   simp only [allOk_append] at hok
   obtain ⟨hA, hpt, -, -, -, hB, -, hI, hR, hO, hE⟩ := hok
-  -- the final lane at the tail challenges
+  -- the final polynomial at the tail challenges
   simp only [allOk_cons, allOk_nil, and_true, stmtOk_call, List.map_cons, List.map_nil] at hA
   obtain ⟨hcall, -, -⟩ := hA
   have hM := hF.ffm _ _ hcall
@@ -211,11 +210,10 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
   rw [z0, word_zero] at l0
   -- the residuals
   set D : ℕ → ℕ → E := fun i ↦ dZ (lvA i) (lvA i).logCols (X i) with hD
-  set hsv : ℕ → List E := fun i ↦ hsvOf (lvA i) (r i) with hhsv
   set Pos : ℕ → ℕ → E := fun i k ↦ eOfNat ((r i).qs.getD k 0) with hPos
   set Fold : ℕ → ℕ → E := fun i k ↦ (r i).folds.getD k 0 with hFold
   have hRin : ∀ i (hi : i < (c.levels.take c.yrLevel).length), ResIn rd C σ c st.rts tch (P2 + 1) (0 + i)
-      (c.levels.take c.yrLevel)[i] (D (0 + i)) (hsv (0 + i)) (Pos (0 + i)) (Fold (0 + i)) (li (0 + i))
+      (c.levels.take c.yrLevel)[i] (D (0 + i)) (Pos (0 + i)) (Fold (0 + i)) (li (0 + i))
       (X (0 + i)) := by
     intro i hi
     rw [hmidl] at hi
@@ -233,20 +231,14 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
     refine ⟨by rw [hR 0 (by decide)]; exact gw_eq hL.posOff,
       by rw [hR 2 (by decide)]; exact gw_eq hqd, by rw [hR 3 (by decide)]; exact gw_eq hqm,
       hF.res i hi, hF.slow i hi, hF.iz, hL.van,
-      ⟨hL.ml1, hL.nhs, hL.b3, hL.bn, fun s hs ↦ ?_, by simp [hsv, hsvOf], fun c' hc ↦ ?_⟩,
+      ⟨hL.ml1, fun s hs ↦ ?_⟩,
       lt_of_le_of_lt (Nat.mul_le_mul_right ligColsCap (show i ≤ 64 by omega)) (by decide),
-      lt_of_le_of_lt (Nat.mul_le_mul_right hsStride (show i ≤ 64 by omega)) (by decide),
       lt_of_le_of_lt (show (lvA i).resFoldOff ≤ pointCap by
         have := hL.rfo; have := hL.le; have := hF.mu40; omega) (by decide),
       fun k hk ↦ hS.pos k hk, fun k hk ↦ hS.fold k hk, hli1 i hi, fun t ht ↦ ?_, fun j hj ↦ ?_⟩
     · have := (hBo i hi).1 s (by rw [hL.pre]; exact hs)
       rw [hL.pre] at this
       exact this
-    · rw [show (hsv i).getD c' 0 = (r i).high.getD c' 0 *
-          word (hsScale (lvA i).vanish (lvA i).highBits c' (vanishInv ((lvA i).vanish + (lvA i).logCols))) 0 by
-        simp only [hsv, hsvOf]
-        rw [List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]]
-      exact hS.hs c' hc
     · have := hXsrc i hi t (by omega)
       simp only [coordSrc, ht, ↓reduceIte] at this
       exact this
@@ -254,12 +246,12 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
       simp only [coordSrc, show ¬ (lvA i).prefixLen + j < (lvA i).prefixLen by omega, ↓reduceIte,
         Nat.add_sub_cancel_left] at this
       exact this
-  have hRout := osResiduals_sound D hsv Pos Fold li X (c.levels.take c.yrLevel) 0 st.mats (bs.2 + 3) hmats
+  have hRout := osResiduals_sound D Pos Fold li X (c.levels.take c.yrLevel) 0 st.mats (bs.2 + 3) hmats
     hRin hR
   have hch := ich_chain (σ := σ) (ich := bs.2 + 1) (ls := P2 + 3) (la := P2 + 5)
     (claim := σ (.n st.claim)) y
-    (fun i ↦ (resAll (lvA i) (D i) (hsv i) (Pos i) (Fold i) (li i)).1)
-    (fun i ↦ (resAll (lvA i) (D i) (hsv i) (Pos i) (Fold i) (li i)).2)
+    (fun i ↦ (resAll (lvA i) (D i) (Pos i) (Fold i) (li i)).1)
+    (fun i ↦ (resAll (lvA i) (D i) (Pos i) (Fold i) (li i)).2)
     (fun i ↦ resSlow c (lvA i) (Pos i) (X i) (r i).lam
       (zeroOf (∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), X i t)))
     (fun i ↦ β i * ∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), (X i t * invW (lvA i) t))
@@ -329,19 +321,19 @@ theorem osFinish_sound {c : OsCfg} {st : OsSt} {tch : ℕ}
   -- each level's terms
   have hterms : ∀ i < y,
       β i * (∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), (X i t * invW (lvA i) t)) *
-          (resAll (lvA i) (D i) (hsv i) (Pos i) (Fold i) (li i)).1 +
+          (resAll (lvA i) (D i) (Pos i) (Fold i) (li i)).1 +
           resSlow c (lvA i) (Pos i) (X i) (r i).lam
             (zeroOf (∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), X i t)) =
         (r i).lam * (r i).lam *
           inducedWeight (r i).mu (r i).qs (powers (r i).lam (r i).qs.length) (ptFrom G T (r i).F) ∧
       β i * (∏ t ∈ Finset.range ((lvA i).prefixLen + c.yrLog), X i t) *
-          (resAll (lvA i) (D i) (hsv i) (Pos i) (Fold i) (li i)).2 =
+          (resAll (lvA i) (D i) (Pos i) (Fold i) (li i)).2 =
         T.prod * ((r i).lam ^ 2 * recH (r i) * (G.drop (r i).F).prod) ∧
       W i = (r i).lam * eqEval (r i).z0 (ptFrom G T (r i).F) := by
     intro i hi
     have hL := hLF i hi
     have hS := hRS i hi
-    have h := lvl_terms hL hF.Gl hF.Tl hS.F hS.mu hS.qlen hS.hlen hS.z0len (hli2 i hi)
+    have h := lvl_terms hL hF.Gl hF.Tl hS.F hS.mu hS.qlen hS.z0len (hli2 i hi)
     simp only [resSlow]
     rw [hL.pre]
     exact ⟨h.1, h.2.1, h.2.2⟩
