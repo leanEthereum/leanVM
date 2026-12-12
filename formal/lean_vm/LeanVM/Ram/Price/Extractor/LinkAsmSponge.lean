@@ -4,6 +4,7 @@ import LeanVM.Ram.Price.Extractor.LinkKeys
 public import LeanVM.Ram.Extractor.CompiledEntry
 public import LeanVM.Ram.Price.Extractor.AsmSponge
 import LeanVM.Ram.Price.Extractor.LinkAsmBytes
+import LeanVM.Ram.Price.Extractor.LinkAsmRead
 public import LeanVM.Ram.Price.Extractor.LinkKit
 
 /-!
@@ -409,32 +410,23 @@ theorem queryShapes_skSizes : queryShapes skSizes = [] := by
 
 /-! ## Small constants -/
 
-theorem finOfNat_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c0.price a ≤ 47 := by
+theorem finOfNat4_price_le {a : ℕ} (ha : a < 4) : Fin.ofNat.c0.price a ≤ 47 := by
   have := op_le_word (o := .modulo) (a := a) (b := 4) (by omega) (by decide)
   rw [Fin.ofNat.c0.price_eq]; price_omega
 
 /-- **`publicInputDigest`**: four lanes. -/
 theorem publicInputDigest_price_le (input : PublicInput) :
     LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price input ≤ 863 := by
-  have := finOfNat_price_le (a := 0) (by decide)
-  have := finOfNat_price_le (a := 1) (by decide)
-  have := finOfNat_price_le (a := 2) (by decide)
-  have := finOfNat_price_le (a := 3) (by decide)
+  have := finOfNat4_price_le (a := 0) (by decide)
+  have := finOfNat4_price_le (a := 1) (by decide)
+  have := finOfNat4_price_le (a := 2) (by decide)
+  have := finOfNat4_price_le (a := 3) (by decide)
   rw [LeanVM.Ram.Auto.LeanVM.publicInputDigest.c0.price_eq]; price_omega
 
 /-! ## The bytecode's words -/
 
-theorem layoutFlagWord_price_le (b : Bool) :
-    LeanVM.Ram.Auto.LeanVM.Arithmetization.layoutFlagWord.c0.price b ≤ 54 := by
-  rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.layoutFlagWord.c0.price_eq]; split <;> price_omega
-
 theorem busEntry_price_le (i : LeanIsaInstruction) :
-    LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 2193 := by
-  have h0 := finOfNat_price_le (a := 0) (by decide)
-  have h1 := finOfNat_price_le (a := 1) (by decide)
-  have h2 := finOfNat_price_le (a := 2) (by decide)
-  have h3 := finOfNat_price_le (a := 3) (by decide)
-  have hf := layoutFlagWord_price_le
+    LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price i ≤ 6200 := by
   have hd (m : DerefMode) :
       LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price m ≤ 91 := by
     rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.derefFlags.c0.price_eq]
@@ -442,14 +434,25 @@ theorem busEntry_price_le (i : LeanIsaInstruction) :
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.busEntry.c0.price_eq]
   cases i with
   | deref o1 o2 o3 mode => have := hd mode; dsimp only; price_omega
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-    have := hf inOdd; have := hf outOdd; have := hf true; have := hf false
-    cases outCells <;> dsimp only <;> price_omega
+  | keccak om otail ob8 ocap oout ox flags =>
+    have h2 (a : ℕ) (ha : a < 2) : Fin.ofNat.c1.price a ≤ 47 := by
+      have := op_le_word (o := .modulo) (a := a) (b := 2) (by omega) (by decide)
+      rw [Fin.ofNat.c1.price_eq]; price_omega
+    have := h2 0 (by decide); have := h2 1 (by decide)
+    have := finOfNat4_price_le (a := 0) (by decide)
+    have := finOfNat4_price_le (a := 1) (by decide)
+    have := finOfNat4_price_le (a := 2) (by decide)
+    have := finOfNat4_price_le (a := 3) (by decide)
+    have := flagBitsNat_price_le flags.toKeccakFlagBits
+    have := op_le_word (o := .bitwiseAnd)
+      ((LeanVM.Ram.Extractor.flagBitsNat_lt flags.toKeccakFlagBits).trans (by norm_num))
+      (b := 18446744073709551615) (by norm_num)
+    dsimp only; price_omega
   | _ => dsimp only; price_omega
 
 /-- `instructionSlots`: its bus entry, sixteen slots. -/
 theorem instructionSlots_price_le (i : LeanIsaInstruction) :
-    LeanVM.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price i ≤ 3904 := by
+    LeanVM.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price i ≤ 7911 := by
   have := busEntry_price_le i
   rw [LeanVM.Ram.Auto.LeanVM.Arithmetization.instructionSlots.c0.price_eq]; price_omega
 
@@ -466,7 +469,7 @@ theorem bytecodeWordsF_price_le (prog : LeanIsaProgram) :
     simp only [op, opBody, LeanVM.CostMachine.Op.price, LeanVM.CostMachine.Op.eval]
     price_omega
   rw [bytecodeWordsFC.price_eq, length_ofFnFrom]
-  refine le_trans (b := field + 22 + closure 1 + loop (2 ^ prog.logSize) 3902 + call 3 +
+  refine le_trans (b := field + 22 + closure 1 + loop (2 ^ prog.logSize) 7909 + call 3 +
     arrOfList (2 ^ prog.logSize) + field + 22 + loop (2 ^ prog.logSize) 0 + call 2 +
     closure 3 + loop 16 0 + call 2 + loop 16 (674 * 2 ^ prog.logSize + 290) + call 2 +
     (loop (16 * 2 ^ prog.logSize) 0 + loop 16 stop) + call 1 + letIn + letIn + body) ?_ ?_

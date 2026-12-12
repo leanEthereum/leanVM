@@ -389,12 +389,21 @@ noncomputable def nzrK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC)
   Option.casesOn (motive := fun _ ↦ FRes) (getF Fn.nzr i) (insK Fn sb ob run i c ins pend A)
     fun os ↦ forceK (addNzs A os) (insK Fn sb ob run i c ins pend)
 
-/-- The hints `hs` at offset `i`, then the rest. -/
+/-- `freshF`. -/
+noncomputable def freshK (Fn : FFun) (A : FSt) (ins : OffsetInstruction) : Bool :=
+  OffsetInstruction.casesOn (motive := fun _ ↦ Bool) ins (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ _ ↦ true) (fun _ _ _ ↦ true) fun _ _ _ _ _ _ _ out _ _ f ↦
+      Option.casesOn (motive := fun _ ↦ Bool) f.place true fun _ ↦
+        (bhas A.w out ||! bhas Fn.fresh out) &&! (bhas A.w (Nat.succ out) ||! bhas Fn.fresh (Nat.succ out))
+
+/-- A placed `KECCAK`'s fresh cells (`freshK`), the hints `hs` at offset `i`, then the rest. -/
 noncomputable def offK (Fn : FFun) (sb ob : ℕ) (run : FRun) (i : ℕ) (c : HC) (ins : OffsetInstruction)
     (pend : FPend) (hs : List Hint) (A : FSt) : FRes :=
-  List.casesOn (motive := fun _ ↦ FRes) hs (nzrK Fn sb ob run i c ins pend A) fun h t ↦
-    Option.casesOn (motive := fun _ ↦ FRes) (stepHintsF A (h :: t)) none fun A ↦
-      forceK A (nzrK Fn sb ob run i c ins pend)
+  bif! freshK Fn A ins then
+    List.casesOn (motive := fun _ ↦ FRes) hs (nzrK Fn sb ob run i c ins pend A) fun h t ↦
+      Option.casesOn (motive := fun _ ↦ FRes) (stepHintsF A (h :: t)) none fun A ↦
+        forceK A (nzrK Fn sb ob run i c ins pend)
+  else none
 
 /-- `hintsC`. -/
 noncomputable def hintsK (c : HC) (pc : ℕ) : List Hint :=

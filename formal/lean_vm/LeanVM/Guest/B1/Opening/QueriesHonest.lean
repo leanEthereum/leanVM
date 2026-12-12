@@ -8,6 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Opening.QueriesLeaf
+public import LeanVM.Guest.B1.Opening.LeafRun
 public import LeanVM.Facts.MerkleLeaf
 public import Statement.Verifier.Whir
 import Mathlib.Data.List.GetD
@@ -144,13 +145,13 @@ def P (m : ℕ) : E :=
   if m < d.s.ncells then d.cell m
   else if m = d.s.ncells then (if m = d.s.lc then oqW81 d.s else word 1 0) else oqW80 d.s
 
-/-- The leaf hash's state before block `k`, as the cells block `k - 1` writes. -/
+/-- The leaf hash's state before block `k`, as the cells block `k - 1` writes (`leafOutCell`). -/
 def leafO : ℕ → Fin 13 → E
   | 0, _ => 0
-  | k + 1, c => cellsOfState (keccakF1600 (stateOfCells (fun c' ↦
+  | k + 1, c => leafOutCell (oqBlockFlags d.s k) (keccakF1600 (stateOfCells (fun c' ↦
       if k = 0 then (if c'.val < 9 then d.P c'.val else 0)
       else if c'.val < 9 then leafO k c' + d.P (17 * k / 2 + c'.val) else leafO k c')
-      (inLayout k))) (outLayout d.s.B k) c
+      (inLayout k))) c.val
 
 /-- The cells the leaf's block `k` reads. -/
 def leafI (k : ℕ) (c : Fin 13) : E :=

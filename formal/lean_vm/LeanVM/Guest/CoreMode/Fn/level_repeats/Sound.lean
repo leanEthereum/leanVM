@@ -106,29 +106,30 @@ theorem lrpLoop_walk (σ : Val) (name : FnId) :
 /-- **The loop's obligations** at a frame of repeat `d < R` of a level of `n` queries with the level's marks: for core
 data whose body is the template, whose contract is `lrpLoopSem`, whose one run exempt at entry is `lrpLoopXpre` at the
 ghost word the hinted opener's slot, none at return. -/
-theorem lrpLoop_semF {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {Cf : CFun} {σ : Val} {n R d : ℕ}
+theorem lrpLoop_semF {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader} (hrd : rd = L.read)
+    {Cf : CFun} {σ : Val} {n R d : ℕ}
     (hbody : Cf.fn.body = lrpLoopBody Cf.fn.id) (hpar : Cf.fn.params = osParams 4)
     (hsm : Cf.sm Cf.fn.id = some lrpLoopSem) (hxpre : ∀ q ∈ Cf.xpre, q = lrpLoopXpre)
     (hxpost : Cf.xpost = []) (hgh : Cf.H.sig.ghosts = 1) (hg : σ (.n GB) = σ (.n 5))
-    (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds L.read σ)
+    (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ)
     (hn1 : 1 ≤ n) (hn : n ≤ 2 ^ κ) (hn32 : n ≤ 2 ^ 32) (hd : d < R) (hR : R < 2 ^ 32)
     (h0 : σ (.n 0) = gen ^ d) (h1 : σ (.n 1) = gen ^ R) (h2 : σ (.n 2) = gen ^ (n - 1))
-    (hM : LevelMarks L.read (σ (.n 3)) n R) : SemF Cf L.read σ := by
+    (hM : LevelMarks rd (σ (.n 3)) n R) : SemF Cf rd σ := by
   have hw := lrpLoop_walk σ Cf.fn.id
   rw [← hbody] at hw
   have hps : Cf.fn.params.map σ = [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3)] := by rw [hpar]; rfl
   have hta : lrpTailArgs.map σ = [σ (.n (19 + 4)), σ (.n 1), σ (.n 2), σ (.n 3)] := rfl
   -- the iteration's values
-  have hA : AllOk (fun _ _ _ ↦ False) L.read σ (lrpLoopA ++ osLoopTailA 19) :=
+  have hA : AllOk (fun _ _ _ ↦ False) rd σ (lrpLoopA ++ osLoopTailA 19) :=
     allOk_of_evs lrpAtoms_atoms fun e he ↦ hholds _ _ hw e (List.mem_append_left _ he)
   obtain ⟨hA1, hA2⟩ := allOk_append.mp hA
   obtain ⟨r, hr, o, ho, -, e5, e12, -, hmo, hmr⟩ :=
-    lrpLoop_slots hκ L hn1 hn σ (σ (.n 0)) (σ (.n 1)) (σ (.n 3)) (by rw [← h2]; rfl) hA1
+    lrpLoop_slots hκ L hn1 hn hrd σ (σ (.n 0)) (σ (.n 1)) (σ (.n 3)) (by rw [← h2]; rfl) hA1
   have hmr := hmr d h0
   obtain ⟨t2, t4⟩ := osLoopTailA_val hA2
   have h23 : σ (.n (19 + 4)) = gen ^ (d + 1) := by rw [t4, h0, ← pow_succ]
   -- the own entry set is the level's opened queries' folds
-  have hopen : ∀ y, Opened L.read (σ (.n 3)) n y → OpenedAt 3 2 L.read (Cf.fn.params.map σ) y := fun y h ↦ by
+  have hopen : ∀ y, Opened rd (σ (.n 3)) n y → OpenedAt 3 2 rd (Cf.fn.params.map σ) y := fun y h ↦ by
     rw [hps]
     exact ⟨n - 1, by omega, h2, by rw [show n - 1 + 1 = n by omega]; exact h⟩
   -- an event of the path that is a call is the tail call, taken
@@ -182,7 +183,7 @@ theorem lrpLoop_semF {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {Cf : CFu
     have em : σ (.n 2) = gen ^ m := em
     have ed : σ (.n 0) = gen ^ d0 := ed
     have eR : σ (.n 1) = gen ^ R0 := eR
-    have hrep : Repeated L.read (σ (.n 3)) (m + 1) d0 R0 y := hrep
+    have hrep : Repeated rd (σ (.n 3)) (m + 1) d0 R0 y := hrep
     obtain rfl : m = n - 1 := exp_inj hm (by omega) (em.symm.trans h2)
     obtain rfl : d = d0 := exp_inj (by omega) hd0 (h0.symm.trans ed)
     obtain rfl : R = R0 := exp_inj hR hR0 (h1.symm.trans eR)
@@ -411,7 +412,7 @@ theorem lrpLoop_semAt {r : Ref} (hr : r.Ok) {I : Inst} (hLm : LmQ r I) {σ : Val
   have h23 : 23 ≤ r.κ := twentyThree_le_logMem _
   have hnκ : n ≤ 2 ^ r.κ := le_trans hn11 (Nat.pow_le_pow_right (by norm_num) (by omega))
   obtain ⟨hgh, hσg⟩ := hvg _ hvk
-  refine lrpLoop_semF (n := n) (R := R) (d := d) (by omega) r.img (by rw [hid]; exact hb) hps
+  refine lrpLoop_semF (n := n) (R := R) (d := d) (by omega) r.img rfl (by rw [hid]; exact hb) hps
     (by rw [hid]; exact hsm) (fun q hq ↦ beq_iff_eq.mp (hxpre q hq))
     (List.eq_nil_iff_forall_not_mem.mpr fun q hq ↦ Bool.false_ne_true (hxpost q hq)) hgh
     ((hσg 0 _ rfl).trans (hag (.n 5) (by decide)).symm) hholds hn1 hnκ (by omega) hd (by omega)
@@ -449,10 +450,10 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
     ⟨semOf_of_mem (FnReg.sems_of_level_repeats _ (by simp [sems])),
       semOf_of_mem (FnReg.sems_of_level_repeats _ (by simp [sems]))⟩
   rcases hc with rfl | rfl
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ σ' hag _ hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag _ hB
     exact lrp_semAt (lmQ_all hr I hI) hIt hfind (by rw [hsm]; exact hs.1) (by rw [hsm]; exact hs.2) hxpre hxpost
       hag hB.holds
-  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ σ' hag hvg hB
+  · intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost _ _ σ' hag hvg hB
     exact lrpLoop_semAt hr (lmQ_all hr I hI) hIt hfind (by rw [hsm]; exact hs.2)
       (by rw [CoreMode.vgK, Program.id_of_find? hfind]; rfl) hxpre hxpost hag hvg hB.holds
 

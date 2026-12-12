@@ -2,86 +2,65 @@
   LeanVM.Guest.B1.KeccakGkr.VkCJ
 
   What the kernel checks of `verify_keccak`'s body as a flat function: its statements, buffers,
-  calls.
+  frame runs, calls.
 -/
 
 module
 
-public import LeanVM.Guest.B1.KeccakGkr.VkCCK.Steps
+public import LeanVM.Guest.B1.Exact.VkExact
 public import LeanVM.Guest.B1.Tables.FlatAt
 public import LeanVM.Guest.Data.NameStrings
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_keccak
-import LeanVM.Guest.KernelLit
-import LeanVM.Guest.StmtsAppend
 
 /-!
 # The body, flat
 
-`vkT = vkPre ++ [.ret vkVs]` (`vkT_pre`). `vkPre_kernel`: its statements are flat, it takes no
-frame addresses, its seven buffers (`vkAllocs`); it dispatches nothing, so its calls are `vkCalls`
-(`vkPre_callSF`).
+`vkT = vkPre ++ [.ret vkVs]` (`vkT_pre`, `Exact.VkExact`). `vkPre_kernel`: its statements are
+flat, load nothing in a branch, keep three sponge states in frame runs (`vkAddrs`: the segment's
+permutation's, handed to the first layer; `gamma`'s, handed to the plain rounds over the pack; the
+slices' last, returned), allocate three buffers (`vkAllocs`: the opening's records, `(pack_g·g)^5`
+words; the claims' records; the instance's equality table), and dispatch nothing, so its calls
+are `vkCalls` (`vkPre_callSF`): the twelve layers, the plain rounds over the pack, the opening's
+loop and the plain rounds over the slot.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Guest.Memory
-open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- The inputs' check and the return but the return. -/
-def vkFinPre : List Stmt := vkFinT.dropLast
-
-/-- The returned values. -/
-def vkVs : List V := [.n (val% «verify_keccak» "s82#0"), .n (val% «verify_keccak» "s82#0[1]"), .n (val% «verify_keccak» "s82#0[2]"), .n (val% «verify_keccak» "s82#0[3]"), .n (val% «verify_keccak» "s82#0[4]"), .n (val% «verify_keccak» "s82#0[5]"), .n (val% «verify_keccak» "s82#0[6]")]
-
-/-- The body but its return. -/
-def vkPre : List Stmt := vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOutT ⧺ vkInT ⧺ vkFinPre
-
-open LeanVM.Guest.KernelLit in
-kernel_rfl vkFinT_pre : vkFinT = vkFinPre ⧺ [.ret vkVs]
-
-theorem vkT_pre : vkT = vkPre ⧺ [.ret vkVs] := by
-  rw [vkT, vkPre, vkFinT_pre]; simp only [List.append_assoc]
-
 /-- The buffers. -/
-def vkAllocs : List (V × (ℕ ⊕ V)) :=
-  [(.n (val% «verify_keccak» "point"), .inr (.n (val% «verify_keccak» "point~1"))), (.n (val% «verify_keccak» "r_lane"), .inl 5), (.n (val% «verify_keccak» "claims"), .inl 286), (.n (val% «verify_keccak» "mu_tree"), .inl 30), (.n (val% «verify_keccak» "lane_tree"), .inl 62),
-    (.n (val% «verify_keccak» "segment_tree"), .inl 2), (.n (val% «verify_keccak» "low_tree"), .inl 30)]
+def vkAllocs : List (V × (ℕ ⊕ V)) := [(.n 54, .inr (.n 53)), (.n 84, .inl 286), (.n 88, .inl 30)]
 
-/-- Not a dispatch. -/
-def vkNoDispB : Stmt → Bool
-  | .dispatch .. => false
-  | _ => true
+/-- The frame runs' pointers and first values. -/
+def vkAddrs : List (V × V) :=
+  [(.n step0I, .n 68), (.n 668, .n 650), (.n (vkE + 6), .n (slP 715 15))]
 
-/-- Step `s`'s call's arguments and returns. -/
-def stepCall (s : ℕ) : Option V × FnId × List V × List V :=
-  let T := stepT0 s (stepB s)
-  if s = 0 then
-    (none, layerName 1, (stepCap s).map V.n ++ [V.n (val% «verify_keccak» "value_rate[0]"), .n (val% «verify_keccak» "value_rate[1]"), .n (T + 1), .n (T + 3), .n (val% «verify_keccak» "step_g@2"),
-      .n (val% «verify_keccak» "rem_g@3"), .n (val% «verify_keccak» "claims"), .n (T + 5), .n (T - 1), .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "stream")], (List.range 6).map fun j ↦ V.n (T + 6 + j))
-  else
-    (none, layerName 0, (stepCap s).map V.n ++ [V.n T, .n (T + 1), .n (stepCur s), .n (T + 3),
-      .n (val% «verify_keccak» "step_g@2"), .n (val% «verify_keccak» "rem_g@3"), .n (T + 5), .n (T + 7), .n (T - 1), .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "stream")], (List.range 6).map fun j ↦ V.n (T + 8 + j))
+/-- Step `s ≥ 1`'s call, from `b`, on the pointer `tok` and the cursor `cur`. -/
+def stepCall (s b tok cur : ℕ) : Option V × FnId × List V × List V :=
+  let e := iotaSegEnd s (flipsEnd s (b + 6))
+  (none, fn_idx% «keccak_layer__L0»,
+    [.n tok, .n e, .n (e + 1), .n cur, .n (e + 3), .n 28, .n 42, .n (e + 5), .n (e + 7), .n (e - 1),
+      .n 9, .n 10], [.n (e + 8), .n (e + 9)])
 
 /-- **The calls.** -/
 def vkCalls : List (Option V × FnId × List V × List V) :=
-  [(some (V.n (val% «verify_keccak» "s17#1")), fn_idx% «verify_keccak_loop0», [V.n (val% «verify_keccak» "s17#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "point"), .n (val% «verify_keccak» "s17#4")], [])] ++
-    (List.range 12).map stepCall ++
-    [(none, fn_idx% «keccak_plain_rounds__L6_L0», [V.n (val% «verify_keccak» "fs0@13"), .n (val% «verify_keccak» "fs1@13"), .n (val% «verify_keccak» "fs2@13"), .n (val% «verify_keccak» "fs3@13"), .n (val% «verify_keccak» "fs4@13"), .n (val% «verify_keccak» "fs0@14~7"),
-        .n (val% «verify_keccak» "fs0@14~8"), .n (val% «verify_keccak» "cursor@13"), .n (val% «verify_keccak» "x@1"), .n (val% «verify_keccak» "out_slot"), .n (val% «verify_keccak» "tabs")], (List.range 7).map fun j ↦ V.n ((val% «verify_keccak» "fs0@14") + j)),
-      (some (V.n (val% «verify_keccak» "s57#1")), fn_idx% «verify_keccak_loop1», [V.n (val% «verify_keccak» "s57#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "s57#4"), .n (val% «verify_keccak» "point")], []),
-      (none, fn_idx% «keccak_plain_rounds__L4_L1», [V.n (val% «verify_keccak» "fs0@14"), .n (val% «verify_keccak» "fs1@14"), .n (val% «verify_keccak» "fs2@14"), .n (val% «verify_keccak» "fs3@14"), .n (val% «verify_keccak» "fs4@14"), .n (val% «verify_keccak» "word_rate[0]"),
-        .n (val% «verify_keccak» "word_rate[1]"), .n (val% «verify_keccak» "fs0@15~8"), .n (val% «verify_keccak» "fs0@15~9"), .n (val% «verify_keccak» "fs0@15~11"), .n (val% «verify_keccak» "tabs")], (List.range 7).map fun j ↦ V.n ((val% «verify_keccak» "fs0@15") + j)),
-      (none, fn_idx% «keccak_plain_rounds__L6_L0», [V.n (val% «verify_keccak» "fs0@15"), .n (val% «verify_keccak» "fs1@15"), .n (val% «verify_keccak» "fs2@15"), .n (val% «verify_keccak» "fs3@15"), .n (val% «verify_keccak» "fs4@15"), .n (val% «verify_keccak» "fs0@16~7"),
-        .n (val% «verify_keccak» "fs0@16~8"), .n (val% «verify_keccak» "cursor@15"), .n (val% «verify_keccak» "low_value"), .n (val% «verify_keccak» "in_slot"), .n (val% «verify_keccak» "tabs")], (List.range 7).map fun j ↦ V.n ((val% «verify_keccak» "fs0@16") + j)),
-      (some (V.n (val% «verify_keccak» "s81#1")), fn_idx% «verify_keccak_loop2», [V.n (val% «verify_keccak» "s81#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "s81#4"), .n (val% «verify_keccak» "last_point")], [])]
+  [(none, fn_idx% «keccak_layer__L1»,
+      [.n step0I, .n 82, .n 83, .n (step0I + 2), .n (step0I + 4), .n 28, .n 42, .n 84, .n (step0I + 6),
+        .n (step0I - 1), .n 9, .n 10], [.n (step0I + 7), .n (step0I + 8)]),
+    stepCall 1 257 255 256, stepCall 2 288 286 287, stepCall 3 318 316 317, stepCall 4 357 355 356,
+    stepCall 5 394 392 393, stepCall 6 433 431 432, stepCall 7 462 460 461, stepCall 8 499 497 498,
+    stepCall 9 533 531 532, stepCall 10 572 570 571, stepCall 11 609 607 608,
+    (none, fn_idx% «keccak_plain_rounds__L4», [.n 668, .n 644, .n 667, .n 7, .n 9],
+      [.n 669, .n 670, .n 671]),
+    (some (.n 698), fn_idx% «verify_keccak_loop0», [.n 699, .n 12, .n 54, .n 9, .n 701, .n 695, .n 703], []),
+    (none, fn_idx% «keccak_plain_rounds__L6», [.n 709, .n 710, .n 711, .n 708, .n 9],
+      [.n 712, .n 713, .n 714])]
 
 theorem vkPre_kernel :
-    vkPre.all Stmt.flat = true ∧ vkPre.filterMap Main.Stmt.addrS = [] ∧
-    vkPre.filterMap Main.Stmt.allocSz = vkAllocs ∧ vkPre.all vkNoDispB = true ∧
+    vkPre.all Stmt.flat = true ∧ vkPre.all noLoadIte = true ∧
+    vkPre.filterMap Main.Stmt.addrS = vkAddrs ∧ vkPre.filterMap Main.Stmt.allocSz = vkAllocs ∧
     vkPre.filterMap Main.Stmt.callS = vkCalls := by
   decide +kernel
 
@@ -94,14 +73,9 @@ theorem vk_callSF_of_noDisp (σ : Val) {s : Stmt} (h : vkNoDispB s = true) :
 theorem vkPre_callSF (σ : Val) : vkPre.filterMap (Stmt.callSF σ) = vkCalls := by
   rw [← vkPre_kernel.2.2.2.2]
   exact List.filterMap_congr fun _ hs ↦
-    vk_callSF_of_noDisp σ (List.all_eq_true.mp vkPre_kernel.2.2.2.1 _ hs)
+    vk_callSF_of_noDisp σ (List.all_eq_true.mp vkPre_flat.2 _ hs)
 
-theorem vkPre_disp (σ : Val) : ∀ s ∈ vkPre, DispOk σ s := by
-  intro s hs
-  have h := List.all_eq_true.mp vkPre_kernel.2.2.2.1 s hs
-  cases s with
-  | dispatch x fs args rets => simp [vkNoDispB] at h
-  | _ => trivial
+theorem vk_loop : coreProgram.loop fn_idx% «verify_keccak» = false := by decide +kernel
 
 end
 end LeanVM.Guest.B1.VerifySub

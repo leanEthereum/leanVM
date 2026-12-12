@@ -1,114 +1,45 @@
 /-
   LeanVM.Guest.CoreMode.Fn.verify_keccak.Sound
 
-  `verify_keccak`'s own routing facts and families, sound (`CoreMode/FnReg.lean`): its family.
-
-  `verify_keccak`'s family (`CoreMode.vkQC`) sound at its honest instances.
-
-  `verify_keccak`'s values at an honest frame: its table's log-height, its cursor, the pack rounds'
-  split, and its layers' returned cursors.
+  `verify_keccak`'s own routing facts and families, sound (`CoreMode/FnReg.lean`) given `VkQ` at its instances
+  (`VkQAll`, from its caller `verify_sub`): its exponent fact, its loop's cursor, its family.
 -/
 
 module
 
-public import LeanVM.Guest.CoreMode.Fn.verify_keccak.Fam
+public import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
 public import LeanVM.Guest.EndExecCoreFn
-import Clean.Circuit.Basic
-import Std.Tactic.BVDecide.Normalize.Prop
+public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
+import LeanVM.Guest.CoreMode.Fn.verify_sub.Calls
+import LeanVM.Guest.CoreMode.Fam.MonoChain
+import LeanVM.Guest.CoreMode.Fam.RefAll
+import LeanVM.Guest.CoreMode.HeapCRun
+import LeanVM.Guest.CoreMode.CoreLink
+import LeanVM.Guest.EndExecW
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_keccak
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.CoreMode.Fn.verify_sub.Front
-public import LeanVM.Guest.CoreMode.Fam.RefDefs
-public import LeanVM.Guest.B1.KeccakGkr.VkT
-import LeanVM.Guest.CoreMode.Fn.verify_keccak.ResSt
-import LeanVM.Guest.CoreMode.Fam.MonoChain
-import LeanVM.Guest.EndExecW
-import LeanVM.Guest.CoreMode.Fam.RefAll
-import LeanVM.Guest.CoreMode.CoreLink
-import LeanVM.Guest.CoreMode.HeapCRun
-import LeanVM.Guest.B1.KeccakGkr.VkHolds
-import LeanVM.Guest.B1.KeccakGkr.VkBody
-import LeanVM.Guest.B1.KeccakGkr.VkHead
+import LeanVM.Guest.Data.ValNames.verify_keccak_loop0
 import LeanVM.Parameters.Generator
-import Mathlib.RingTheory.SimpleRing.Principal
-import Std.Tactic.BVDecide.Normalize.BitVec
-public import LeanVM.Guest.CoreMode.Fn.keccak_layer.ResStL
-import Clean.Circuit.Expression
-import LeanVM.Guest.CoreMode.Fam.FamDefs
-
-/-!
-# `verify_keccak`'s returned cursors
-
-`vk_rets`: step `s` of `verify_keccak`'s body gets back from its layer the cursor
-`1 + (s + 1)·(84 + 2(τ - 3))` words past its own (`vk_curs`, `layer_ret`).
--/
-
-namespace LeanVM.Guest.EndExec
-
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B1.VerifySub
-open LeanVM.Guest.B2C (cellJ fsN idxOf)
-open LeanVM.Guest.Bridge (FnAl)
-open LeanVM.Guest.Res (topAtoms)
-open LeanVM.Protocol.Verifier (gen)
-open LeanVM.Prover.Exec
-
-public section
-
-/-- **`verify_keccak`'s returned cursors**: step `s`'s layer returns the cursor
-`1 + (s + 1)·(84 + 2(τ - 3))` words past `verify_keccak`'s. -/
-theorem vk_rets {rd : Reader} {C : CallRel} (hC : CallRel.Le C (coreProgram.Rel rd)) {σ : Val}
-    {kret : List E → Prop} {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28) (htg : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ)
-    {body : List Stmt} (hbd : body = vkT) (hb : Stmt.HoldsList C rd σ body False kret) :
-    ∀ s < 12, σ ((vkCall s).2.2.getD 5 (.n (val% «verify_keccak» "fs0@1"))) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ (1 + (s + 1) * (84 + 2 * (τ - 3))) := by
-  obtain ⟨h33, h47, hcur⟩ := vk_curs hC hτ1 hτ2 htg hbd hb
-  rw [hbd, vkT, holdsList_append, holdsList_append, holdsList_append, holdsList_append, holdsList_append] at hb
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, hb⟩ := vkHeadT_holds hτ1 hτ2 htg hb
-  rw [holdsList_noRet _ vkFirstT_noRet] at hb
-  replace hb := hb.2
-  rw [holdsList_noRet _ vkStepsT_noRet] at hb
-  obtain ⟨-, hc⟩ := holdsList_mem vkStepsT_noRet hb.1
-  intro s hs
-  have hcl := hc _ _ _ (vkCall_mem hs)
-  have hf := List.all_eq_true.mp vkCall_facts s (List.mem_range.mpr hs)
-  simp only [Bool.and_eq_true, beq_iff_eq, Bool.or_eq_true] at hf
-  obtain ⟨⟨⟨⟨⟨⟨⟨hl16, h7⟩, h9⟩, h10⟩, -⟩, hl6⟩, -⟩, hname⟩ := hf
-  rw [hname] at hcl
-  have hfirst : (if s = 0 then 1 else 0) < 2 := by split <;> omega
-  obtain ⟨ws, hws⟩ := layer_ret hfirst (y := τ - 3) (by omega) (hC _ _ _ hcl)
-    (by rw [getD_map_V (by omega), h9]; exact h33) (by rw [getD_map_V (by omega), h10]; exact h47)
-  have hlw : ws.length = 5 := by
-    have := congrArg List.length hws
-    simp only [List.length_map, List.length_append, List.length_singleton] at this
-    omega
-  have e := congrArg (·.getD ws.length 0) hws
-  rw [getD_snoc, hlw, getD_map_V (by omega), getD_map_V (by omega), h7, hcur s hs, mul_assoc,
-    ← pow_add] at e
-  rw [e]
-  congr 2
-  ring
-
-variable {A : FnId → FnAl} {r : Ref} {K : Mode.Cert} {i : ℕ} {e : Bridge.Ent} {j : ℕ}
-
-end
-
-end LeanVM.Guest.EndExec
+import Mathlib.Tactic.IntervalCases
+import LeanVM.Guest.Data.ValNames.«verify_keccak»
 
 /-!
 # `verify_keccak`'s family
 
-`vk_factors`: the hinted bits of `y = τ - 3` give each factor of `step_g` and `rem_g`, and `INV_GEN^4` is `g⁻⁴`.
-`vk_inst`: at an honest instance of `verify_keccak`, `τ ∈ [9, 28]`, each value `vkE τ` knows the word `g^(vkE τ v)`,
-and step `s`'s layer returns its cursor `p + 1 + (s + 1)·(84 + 2(τ - 3))` words into its stream, with room for its
-reads (`VkQ`, `vk_rets`). `vkEv_val`: a cell over known values is `g` to its `vkEv` (modulo the order of `g`).
-`vkAt_sound`: a residual `vkAt τ` decides holds there; `vkQC_inst`, the family.
+`layRet_all`: `keccak_layer`'s returned cursors (`layer_ret`). `vk_inst`: at an honest instance of `verify_keccak`,
+`τ ∈ [9, 28]`, each value `vkE τ` knows the word `g^(vkE τ v)`, step `s`'s layer returns its cursor
+`p + 1 + (s + 1)·(84 + 2(τ - 3))` words into its stream and its opening's last cursor lies `8 + 2(τ - 4)` words past the
+last one, with room for its reads (`VkQ`, `vk_layers`, `vk_open`). `vkEv_val`: a cell over known values is `g` to its
+`vkEv` (modulo the order of `g`). `vkAt_sound`: a residual `vkAt τ` decides holds there; `vkQC_inst`, the family.
+`vkL_cur`: its loop's cursor (`VkLQ`).
 -/
 
 namespace LeanVM.Guest.EndExec
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Guest.B1
-open LeanVM.Guest.B1.VerifySub LeanVM.Guest.Value
+open LeanVM.Guest.Value LeanVM.Guest.B1.Whir
+open LeanVM.Prover.Exec (maxCells refMem)
 open LeanVM.Guest.CoreMode (CRes CCell CRun CIdx LtF capE idxC vw prodW vkE vkEv vkU vkK vkAt vkQC vkCurs gOrd
   rep_of)
 open LeanVM.Protocol.Verifier (gen)
@@ -120,121 +51,111 @@ theorem gen_pow_mod_ord (n : ℕ) : gen ^ (n % gOrd) = gen ^ n := by
   simp only [addressOfIndex, gOrd]
   rw [← orderOf_g, pow_mod_orderOf]
 
-/-- A Boolean bit's factor `1 + b·(g^k + 1)` is `g^(k·b)`. -/
-theorem bit_factor {b : E} (hb : b * b = b) (k : ℕ) :
-    1 + b * (gen ^ k + 1) = gen ^ (k * (decide (b = 1)).toNat) := by
-  rw [bitE_of_mul_self hb]
-  cases hd : decide (b = 1) <;> simp [bitE]
-  rw [add_comm, add_assoc, CharTwo.add_self_eq_zero, add_zero]
-
-/-- **`y`'s bits' factors**: `step_g`'s and `rem_g`'s factors are `g` to `y`'s bits (times their weights), and
-`INV_GEN^4` is `g⁻⁴` (`vkBits_holds`'s atoms). -/
-theorem vk_factors {C : CallRel} {rd : Reader} {σ : Val} {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
-    (htg : σ (.n (val% «verify_keccak» "tau_g")) = gen ^ τ) {next : Prop} {kret : List E → Prop}
-    (h : Stmt.HoldsList C rd σ vkBitsT next kret) :
-    σ (.n (val% «verify_keccak» "pack_g~0")) * gen ^ 4 = 1 ∧ σ (.n (val% «verify_keccak» "step_g@1")) = gen ^ ((τ - 3) / 8 % 2) ∧ σ (.n (val% «verify_keccak» "step_g@2~3")) = gen ^ (2 * ((τ - 3) / 16 % 2)) ∧
-      σ (.n (val% «verify_keccak» "rem_g@1")) = gen ^ ((τ - 3) % 2) ∧ σ (.n (val% «verify_keccak» "rem_g@2~3")) = gen ^ (2 * ((τ - 3) / 2 % 2)) ∧
-      σ (.n (val% «verify_keccak» "rem_g@3~3")) = gen ^ (4 * ((τ - 3) / 4 % 2)) := by
-  obtain ⟨-, -, h35, h49, -⟩ := vkBits_holds hτ1 hτ2 htg h
-  simp only [vkBitsT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
-  obtain ⟨e17, e18, e19, e20, -, b0, b1, b2, b3, b4, e26, e27, e28, e29, e30, e31, e32, e33, e34,
-    e35, e36, e37, e38, e39, e40, e41, e42, e43, e44, e45, e46, e47, e48, -⟩ := h
-  have f30 : σ (.n (val% «verify_keccak» "step_g@1")) = gen ^ (2 ^ 0 * (decide (σ (.n (val% «verify_keccak» "y_bits[3]")) = 1)).toNat) := by
-    rw [← bit_factor b3.symm, e29, e28, e27, e26, word_one, word_3]
-  have f34 : σ (.n (val% «verify_keccak» "step_g@2~3")) = gen ^ (2 ^ 1 * (decide (σ (.n (val% «verify_keccak» "y_bits[4]")) = 1)).toNat) := by
-    rw [← bit_factor b4.symm, e33, e32, e31, e30, word_one, word_5]
-  have f39 : σ (.n (val% «verify_keccak» "rem_g@1")) = gen ^ (2 ^ 0 * (decide (σ (.n (val% «verify_keccak» "y_bits[0]")) = 1)).toNat) := by
-    rw [← bit_factor b0.symm, e38, e37, e36, e35, word_one, word_3]
-  have f43 : σ (.n (val% «verify_keccak» "rem_g@2~3")) = gen ^ (2 ^ 1 * (decide (σ (.n (val% «verify_keccak» "y_bits[1]")) = 1)).toNat) := by
-    rw [← bit_factor b1.symm, e42, e41, e40, e39, word_one, word_5]
-  have f48 : σ (.n (val% «verify_keccak» "rem_g@3~3")) = gen ^ (2 ^ 2 * (decide (σ (.n (val% «verify_keccak» "y_bits[2]")) = 1)).toNat) := by
-    rw [← bit_factor b2.symm, e47, e46, e45, e44, word_one, word_17]
-  have hq : (decide (σ (.n (val% «verify_keccak» "y_bits[3]")) = 1)).toNat + 2 * (decide (σ (.n (val% «verify_keccak» "y_bits[4]")) = 1)).toNat = (τ - 3) / krStep := by
-    have : σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((decide (σ (.n (val% «verify_keccak» "y_bits[3]")) = 1)).toNat + 2 * (decide (σ (.n (val% «verify_keccak» "y_bits[4]")) = 1)).toNat) := by
-      rw [e34, f30, f34, ← pow_add]; congr 1; simp
-    rw [this] at h35
-    have h1 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[3]")) = 1))
-    have h2 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[4]")) = 1))
-    exact gen_pow_inj (by omega) (by simp only [krStep]; omega) h35
-  have hr : (decide (σ (.n (val% «verify_keccak» "y_bits[0]")) = 1)).toNat + 2 * (decide (σ (.n (val% «verify_keccak» "y_bits[1]")) = 1)).toNat +
-      4 * (decide (σ (.n (val% «verify_keccak» "y_bits[2]")) = 1)).toNat = (τ - 3) % krStep := by
-    have : σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((decide (σ (.n (val% «verify_keccak» "y_bits[0]")) = 1)).toNat + 2 * (decide (σ (.n (val% «verify_keccak» "y_bits[1]")) = 1)).toNat +
-        4 * (decide (σ (.n (val% «verify_keccak» "y_bits[2]")) = 1)).toNat) := by
-      rw [e48, e43, f39, f43, f48, ← pow_add, ← pow_add]; congr 1; simp
-    rw [this] at h49
-    have h1 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[0]")) = 1))
-    have h2 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[1]")) = 1))
-    have h3 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[2]")) = 1))
-    exact gen_pow_inj (by omega) (by simp only [krStep]; omega) h49
-  simp only [krStep] at hq hr
-  have h1 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[3]")) = 1))
-  have h2 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[4]")) = 1))
-  have h3 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[0]")) = 1))
-  have h4 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[1]")) = 1))
-  have h5 := Bool.toNat_le (decide (σ (.n (val% «verify_keccak» "y_bits[2]")) = 1))
-  refine ⟨by rw [e17]; exact word_ginv4_mul, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [f30]; congr 1; omega
-  · rw [f34]; congr 1; omega
-  · rw [f39]; congr 1; omega
-  · rw [f43]; congr 1; omega
-  · rw [f48]; congr 1; omega
-
 /-- `INV_GEN^4`'s word is `g` to the order less four. -/
 theorem ginv4_pow {x : E} (h : x * gen ^ 4 = 1) : x = gen ^ (gOrd - 4) := by
   have h1 : gen ^ (gOrd - 4) * gen ^ 4 = 1 := by
     rw [← pow_add, show gOrd - 4 + 4 = gOrd by decide, ← gen_pow_mod_ord, Nat.mod_self, pow_zero]
   exact mul_right_cancel₀ (gen_pow_ne_zero 4) (h.trans h1.symm)
 
-/-- **`verify_keccak` at an honest instance**: `τ ∈ [9, 28]`, each value `vkE τ` knows the word `g^(vkE τ v)`, and
-step `s`'s layer returns its cursor `p + 1 + (s + 1)·(84 + 2(τ - 3))` words into its stream, with room (`VkQ`). -/
-theorem vk_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+/-- **`keccak_layer`'s returned cursors** (`layer_ret`). -/
+theorem layRet_all (rd : Reader) : LayRet rd := by
+  intro f hf args rets y hy h h5 h6
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hf
+  have hk : B1.VerifySub.krStep = 8 := rfl
+  rcases hf with rfl | rfl
+  · exact layer_ret (first := 0) (by decide) hy h (by rw [hk]; exact h5) (by rw [hk]; exact h6)
+  · exact layer_ret (first := 1) (by decide) hy h (by rw [hk]; exact h5) (by rw [hk]; exact h6)
+
+theorem vkCurs_layer : ∀ s < 12, vkCurs.getD s 0 = (vkLayer.getD s (0, 0, 0, 0)).2.2.2 := by decide
+
+theorem vkOpen_eq : CoreMode.vkOpen = val% «verify_keccak» "sp@2~4" := rfl
+
+/-- **`verify_keccak` at an honest instance**: `τ ∈ [9, 28]`, each value `vkE τ` knows the word `g^(vkE τ v)`, step
+`s`'s layer returns its cursor `p + 1 + (s + 1)·(84 + 2(τ - 3))` words into its stream, its opening's last cursor
+`p + 1 + 12·(84 + 2(τ - 3)) + 8 + 2(τ - 4)`, with room (`VkQ`). -/
+theorem vk_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) (hn : fn.id = fn_idx% «verify_keccak») :
-    ∃ τ p, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkNeed τ ≤ 8192 ∧ (∀ v e, vkE τ v = some e → vw σ v = gen ^ e) ∧
-      ∀ s < 12, vw σ (vkCurs.getD s 0) = vw σ 12 * gen ^ (p + 1 + (s + 1) * (84 + 2 * (τ - 3))) := by
+    ∃ τ p, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkWords τ ≤ 8192 ∧ (∀ v e, vkE τ v = some e → vw σ v = gen ^ e) ∧
+      (∀ s < 12, vw σ (vkCurs.getD s 0) = vw σ (val% «verify_keccak» "stream") *
+        gen ^ (p + 1 + (s + 1) * (84 + 2 * (τ - 3)))) ∧
+      vw σ CoreMode.vkOpen = vw σ (val% «verify_keccak» "stream") *
+        gen ^ (p + 1 + 12 * (84 + 2 * (τ - 3)) + 8 + 2 * (τ - 4)) := by
   have hf' : f = fn_idx% «verify_keccak» := by rw [← Program.id_of_find? hf, hn]
   subst hf'
-  obtain rfl : fn = fn% «verify_keccak» := Option.some.inj (hf.symm.trans find_vk)
-  obtain ⟨p, τ, e5, e6, hτ9, hτ28, hroom⟩ := vkQ_all hr I hI σ bufs kids ht
+  obtain rfl : fn = Fn.«verify_keccak».core := Option.some.inj (hf.symm.trans vk_find)
+  obtain ⟨p, τ, e1, e2, hτ9, hτ28, hroom⟩ := hQ r hr I hI σ bufs kids ht
+  have hτ28' : τ ≤ 28 := hτ28
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
   have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
-  obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv find_vk
-  have hrets := vk_rets (fun _ _ _ h ↦ Res.KidRel.rel h) hτ9 hτ28 e6 vk_body hb
-  have hb' := hb
-  rw [vk_body, vkT, holdsList_append, holdsList_append, holdsList_append, holdsList_append,
-    holdsList_append] at hb'
-  obtain ⟨h19, h21, h35, h49, -⟩ := vkHeadT_holds hτ9 hτ28 e6 hb'
-  have hbits := hb'
-  rw [vkHeadT, holdsList_append, holdsList_append, holdsList_append, holdsList_append,
-    holdsList_append, holdsList_map_atoms] at hbits
-  obtain ⟨-, hbits⟩ := hbits
-  obtain ⟨f18, f30, f34, f39, f43, f48⟩ := vk_factors hτ9 hτ28 e6 hbits
-  refine ⟨τ, p, hτ9, hτ28, hroom, fun v e he ↦ ?_, fun s hs ↦ ?_⟩
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv vk_find
+  have hA := vk_allOk hb
+  obtain ⟨f11, h12, h14, h28, h42, f23, f27, f32, f36, f41⟩ := vk_exps hA hτ9 hτ28' e2
+  have hlay := vk_layers (fun _ _ _ h ↦ Res.KidRel.rel h) (layRet_all _) hA hτ9 hτ28' e2
+  obtain ⟨-, hopen⟩ := vk_open (fun _ _ _ h ↦ Res.KidRel.rel h) hA hτ9 hτ28' e2
+  have h635 : σ (.n (val% «verify_keccak» "cursor@13")) = σ (.n (val% «verify_keccak» "cursor@1")) * gen ^ (1 + 12 * (84 + 2 * (τ - 3))) := hlay 11 (by decide)
+  refine ⟨τ, p, hτ9, hτ28', hroom, fun v e he ↦ ?_, fun s hs ↦ ?_, ?_⟩
   · have hm := CoreMode.lookup_memL he
     simp only [CoreMode.vkTab, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
     simp only [CoreMode.vw]
-    simp only [krStep] at h35 h49
     rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-    · exact e6
-    · exact ginv4_pow f18
-    · exact h19
-    · exact h21
-    · exact h35
-    · exact h49
-    · exact f30
-    · exact f34
-    · exact f39
-    · exact f43
-    · exact f48
-  · have := hrets s hs
-    have hv : (vkCall s).2.2.getD 5 (.n (val% «verify_keccak» "fs0@1")) = V.n (vkCurs.getD s 0) :=
-      beq_iff_eq.mp (List.all_eq_true.mp vkCall_rets s (List.mem_range.mpr hs))
-    rw [hv, e5] at this
-    simp only [CoreMode.vw]
-    rw [this, mul_assoc, ← pow_add]
+    · exact e2
+    · exact ginv4_pow f11
+    · exact h12
+    · exact h14
+    · exact h28
+    · exact h42
+    · exact f23
+    · exact f27
+    · exact f32
+    · exact f36
+    · exact f41
+  · simp only [CoreMode.vw]
+    rw [vkCurs_layer s hs, hlay s hs, e1, mul_assoc, ← pow_add]
     congr 2
     omega
+  · simp only [CoreMode.vw, vkOpen_eq]
+    rw [hopen, h635, e1, mul_assoc, mul_assoc, ← pow_add, ← pow_add]
+    congr 2
+    omega
+
+/-- **Its layers' cursors at an honest instance** (for `keccak_layer`'s `LayQ`): step `s`'s layer is called on the
+cursor `p + 1 + s·(84 + 2y)` words into its stream (`vkLayer`'s third value), `y = τ - 3`, with `step_g = g^(y / 8)` and
+`rem_g = g^(y % 8)` (`vkLayer_calls`: its arguments `3`, `5`, `6`), and room for its words. -/
+theorem vk_layer_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {σ : Val} {bufs : List ℕ} {kids : List Tree}
+    (ht : I.t = .node fn_idx% «verify_keccak» σ bufs kids) :
+    ∃ p τ, 9 ≤ τ ∧ τ ≤ 28 ∧ p + vkWords τ ≤ 8192 ∧ σ (.n (val% «verify_keccak» "step_g@2")) = gen ^ ((τ - 3) / 8) ∧
+      σ (.n (val% «verify_keccak» "rem_g@3")) = gen ^ ((τ - 3) % 8) ∧ ∀ s < 12, σ (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.1) =
+        σ (.n (val% «verify_keccak» "stream")) * gen ^ (p + 1 + s * (84 + 2 * (τ - 3))) := by
+  obtain ⟨p, τ, e1, e2, hτ9, hτ28, hroom⟩ := hQ r hr I hI σ bufs kids ht
+  have hτ28' : τ ≤ 28 := hτ28
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv vk_find
+  have hA := vk_allOk hb
+  obtain ⟨-, -, -, h28, h42, -⟩ := vk_exps hA hτ9 hτ28' e2
+  have hlay := vk_layers (fun _ _ _ h ↦ Res.KidRel.rel h) (layRet_all _) hA hτ9 hτ28' e2
+  have e240 : σ (.n (val% «verify_keccak» "fs0@1~3")) = word 2 0 :=
+    stmtOk_at hA (pos% «verify_keccak» "fs0@1~3") (.atom (.const (.n (val% «verify_keccak» "fs0@1~3")) (word 2 0)))
+      (by decide +kernel)
+  have e241 : σ (.n (val% «verify_keccak» "fs0@1~4")) =
+      σ (.n (val% «verify_keccak» "cursor@1")) * σ (.n (val% «verify_keccak» "fs0@1~3")) :=
+    stmtOk_at hA (pos% «verify_keccak» "fs0@1~4") (.atom (.mul (.n (val% «verify_keccak» "fs0@1~4"))
+      (.n (val% «verify_keccak» "cursor@1")) (.n (val% «verify_keccak» "fs0@1~3")))) (by decide +kernel)
+  obtain ⟨h0, hch⟩ := vkLayer_chain
+  refine ⟨p, τ, hτ9, hτ28', hroom, h28, h42, fun s hs ↦ ?_⟩
+  rcases s with _ | s
+  · rw [h0, e241, e240, word_gen, e1, mul_assoc, ← pow_succ]
+    congr 2
+    ring
+  · have hc := List.all_eq_true.mp hch s (List.mem_range.mpr (by omega))
+    rw [beq_iff_eq] at hc
+    rw [hc, hlay s (by omega), e1, mul_assoc, ← pow_add]
+    congr 2
+    ring
 
 variable {τ : ℕ} {σ : Val}
 
@@ -347,51 +268,90 @@ theorem vkAt_sound (hE : ∀ v e, vkE τ v = some e → vw σ v = gen ^ e) : ∀
   | .nz _, h | .sub _ _, h | .subP _ _, h => by simp [vkAt] at h
 
 /-- A residual `vkAt` decides at every `τ ∈ [9, 28]` holds at an honest instance of `verify_keccak`. -/
-theorem vkAll_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+theorem vkAll_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {x : CRes}
     (h : (fn.id == fn_idx% «verify_keccak» && (List.range 20).all fun i ↦ vkAt (9 + i) x) = true) : x.Holds σ := by
   simp only [Bool.and_eq_true, beq_iff_eq, List.all_eq_true, List.mem_range] at h
-  obtain ⟨τ, p, h9, h28, -, hE, -⟩ := vk_inst hr hI ht hf h.1
+  obtain ⟨τ, p, h9, h28, -, hE, -⟩ := vk_inst hQ hr hI ht hf h.1
   have := h.2 (τ - 9) (by omega)
   rw [show 9 + (τ - 9) = τ by omega] at this
   exact vkAt_sound hE x this
 
 /-- **`verify_keccak`'s family holds** at an honest instance (`vkQC`): its reads past its layers' returned cursors
-inside its stream (`vk_inst`), and the residuals true at every `τ ∈ [9, 28]` (`vkAt_sound`). -/
-theorem vkQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
+and its opening's last cursor inside its stream (`vk_inst`), and the residuals true at every `τ ∈ [9, 28]`
+(`vkAt_sound`). -/
+theorem vkQC_inst (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) : ∀ x : CRes, vkQC fn x = true → x.Holds σ
-  | .under gs r', h => fun _ ↦ vkQC_inst hr hI ht hf r' h
+  | .under gs r', h => fun _ ↦ vkQC_inst hQ hr hI ht hf r' h
   | .sub c q, h => by
     simp only [vkQC, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at h
     obtain ⟨⟨hn, rfl⟩, h⟩ := h
-    obtain ⟨τ, p, h9, h28, hroom, -, hcur⟩ := vk_inst hr hI ht hf hn
+    obtain ⟨τ, p, h9, h28, hroom, -, hcur, hop⟩ := vk_inst hQ hr hI ht hf hn
+    have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
     obtain ⟨cb, co⟩ := c
-    simp only at h
-    split at h
-    · rename_i x hcb
-      obtain ⟨s, hs, hsx⟩ := List.any_eq_true.mp h
-      simp only [List.mem_range, Bool.and_eq_true, Nat.beq_eq, decide_eq_true_eq] at hs hsx
-      obtain ⟨hx, hoff⟩ := hsx
-      have hc := hcur s hs
-      rw [hx] at hc
-      have hcap : (8192 : ℕ) < capE := by rw [CoreMode.capE_eq]; norm_num
-      have hroom' : p + 1 + (s + 1) * (84 + 2 * (τ - 3)) + co < 8192 := by
-        unfold vkNeed at hroom
-        interval_cases s <;> omega
-      refine ⟨0, 8192, p + 1 + (s + 1) * (84 + 2 * (τ - 3)) + co,
-        CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num), CoreMode.rep_const hcap, Nat.zero_le _, hroom', ?_⟩
-      subst hcb
-      simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, pow_one, mul_one, one_mul, hc,
+    -- the cell `[x]·g^co`
+    obtain ⟨x, rfl, h⟩ : ∃ x, cb = [(x, 1)] ∧
+        (((List.range 12).any fun s ↦ Nat.beq (vkCurs.getD s 0) x && decide (co < CoreMode.vkRd)) ||
+          (Nat.beq x CoreMode.vkOpen && decide (co < CoreMode.vkTail))) = true := by
+      rcases cb with _ | ⟨⟨x, k⟩, _ | ⟨y, tl⟩⟩
+      · simp at h
+      · by_cases hk : k = 1
+        · subst hk; exact ⟨x, rfl, h⟩
+        · simp [hk] at h
+      · simp at h
+    -- `x` is the stream times `g^k`, `k + co < 8192`
+    suffices H : ∃ k, vw σ x = vw σ (val% «verify_keccak» "stream") * gen ^ k ∧ k + co < 8192 by
+      obtain ⟨k, hk, hkr⟩ := H
+      refine ⟨0, 8192, k + co, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num), CoreMode.rep_const hcap,
+        Nat.zero_le _, hkr, ?_⟩
+      simp only [CoreMode.CCell.addrW, CoreMode.CCell.valW, CoreMode.prodW, pow_one, mul_one, one_mul, hk,
         ← Value.gen_pow_eq_ofK, addressOfIndex]
       rw [mul_assoc, ← pow_add]
       ring_nf
-    · cases h
-  | .lt a b, h => vkAll_inst hr hI ht hf h
-  | .subR a b, h => vkAll_inst hr hI ht hf h
-  | .nz a, h => vkAll_inst hr hI ht hf h
-  | .subP a b, h => vkAll_inst hr hI ht hf h
+    simp only [Bool.or_eq_true, List.any_eq_true, List.mem_range, Bool.and_eq_true, Nat.beq_eq,
+      decide_eq_true_eq] at h
+    simp only [vkWords, CoreMode.vkTail] at hroom
+    rcases h with ⟨s, hs, hx, hoff⟩ | ⟨hx, hoff⟩
+    · refine ⟨_, by rw [← hx]; exact hcur s hs, ?_⟩
+      simp only [CoreMode.vkRd] at hoff
+      interval_cases s <;> omega
+    · refine ⟨_, by rw [hx]; exact hop, ?_⟩
+      simp only [CoreMode.vkTail] at hoff
+      omega
+  | .lt a b, h => vkAll_inst hQ hr hI ht hf h
+  | .subR a b, h => vkAll_inst hQ hr hI ht hf h
+  | .nz a, h => vkAll_inst hQ hr hI ht hf h
+  | .subP a b, h => vkAll_inst hQ hr hI ht hf h
+
+/-- **Its loop's cursor** at an honest instance: the stream at `verify_keccak`'s frame times `g^q`, room for a round
+(`VkLQ`). -/
+theorem vkL_cur (hQ : VkQAll) {r : Ref} (hr : r.Ok) {I : Inst}
+    (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T) {bufs : List ℕ} {kids : List Tree}
+    (ht : I.t = .node fn_idx% «verify_keccak_loop0» σ bufs kids) :
+    ∃ a q, I.hdr.2 = ofK (addressOfIndex a) ∧ a + vkD < maxCells ∧
+      σ (.n (val% «verify_keccak_loop0» "cur")) = refMem r.img (a + vkD) * gen ^ q ∧ q + 2 ≤ 8192 := by
+  obtain ⟨a, j, n, q, hhd, haD, h0, -, hjn, -, hld, hroom⟩ :=
+    vkLQ_all hr hQ (layRet_all _) I hI σ bufs kids ht
+  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
+  obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv vkL_find
+  rw [vkL_body, holdsList_append, holdsList_flat _ vkLA_flat] at hb
+  have hA := hb.1
+  have e7 : σ (.n (val% «verify_keccak_loop0» "rd~0")) = σ (.n (val% «verify_keccak_loop0» "xt")) * σ (.n (val% «verify_keccak_loop0» "xt")) :=
+    stmtOk_at hA 0 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~0")) (.n (val% «verify_keccak_loop0» "xt")) (.n (val% «verify_keccak_loop0» "xt")))) (by decide +kernel)
+  have e8 : σ (.n (val% «verify_keccak_loop0» "rd~1")) = σ (.n (val% «verify_keccak_loop0» "rd~0")) * σ (.n (val% «verify_keccak_loop0» "rd~0")) :=
+    stmtOk_at hA 1 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~1")) (.n (val% «verify_keccak_loop0» "rd~0")) (.n (val% «verify_keccak_loop0» "rd~0")))) (by decide +kernel)
+  have e9 : σ (.n (val% «verify_keccak_loop0» "rd~2")) = σ (.n (val% «verify_keccak_loop0» "rd~1")) * σ (.n (val% «verify_keccak_loop0» "xt")) :=
+    stmtOk_at hA 2 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd~2")) (.n (val% «verify_keccak_loop0» "rd~1")) (.n (val% «verify_keccak_loop0» "xt")))) (by decide +kernel)
+  have e10 : σ (.n (val% «verify_keccak_loop0» "rd")) = σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "rd~2")) :=
+    stmtOk_at hA 3 (.atom (.mul (.n (val% «verify_keccak_loop0» "rd")) (.n (val% «verify_keccak_loop0» "rounds")) (.n (val% «verify_keccak_loop0» "rd~2")))) (by decide +kernel)
+  have l12 : LoadHolds r.img.read (σ (.n (val% «verify_keccak_loop0» "rd"))) 1 (σ (.n (val% «verify_keccak_loop0» "cur"))) :=
+    stmtOk_at hA 5 (.atom (.load (.n (val% «verify_keccak_loop0» "cur")) (.n (val% «verify_keccak_loop0» "rd")) 1)) (by decide +kernel)
+  rw [show σ (.n (val% «verify_keccak_loop0» "rd")) = σ (.n (val% «verify_keccak_loop0» "rounds")) * σ (.n (val% «verify_keccak_loop0» "xt")) ^ 5 by rw [e10, e9, e8, e7]; ring] at l12
+  exact ⟨a, q, hhd, haD, loadHolds_unique l12 hld, by omega⟩
 
 end
 
@@ -404,10 +364,34 @@ open LeanVM.Protocol.Verifier (gen)
 
 public section
 
-/-- **Its family** (`vkQC_inst`). -/
-theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
+/-- **Its exponent fact** (`VkQ`), given `VkQ` at its instances. -/
+theorem expFacts_ok_of (hQ : VkQAll) : ∀ c ∈ expFacts, ExpOk c := by
+  simp only [expFacts, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
+  intro r hr J hJ σ bufs kids ht fn hf v hv
+  obtain rfl : fn = Fn.«verify_keccak».core := Option.some.inj (hf.symm.trans vk_find)
+  have hv2 : (Fn.«verify_keccak».core).params[2]? = some (.n (val% «verify_keccak» "tau_g")) := rfl
+  obtain rfl := Option.some.inj (hv2.symm.trans hv)
+  obtain ⟨p, τ, -, e2, -, hτ, -⟩ := hQ r hr J hJ σ bufs kids ht
+  exact ⟨τ, by simp only [vkTauMax] at hτ ⊢; omega, e2⟩
+
+/-- **Its loop's cursor** (`vkL_cur`), given `VkQ` at its instances. -/
+theorem stLoops_ok_of (hQ : VkQAll) : ∀ c ∈ stLoops, StLoopOk c := by
+  simp only [stLoops, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
+  exact ⟨by decide, by unfold CoreMode.GB; decide, fun hr I hI σ bufs kids ht fn hf ↦ vkL_cur hQ hr hI ht⟩
+
+/-- **Its family** (`vkQC_inst`), given `VkQ` at its instances. -/
+theorem fams_ok_of (hQ : VkQAll) : ∀ c ∈ fams, OwnOk c := by
   simp only [fams, List.mem_cons, List.not_mem_nil, or_false, forall_eq]
-  exact fun hr I hI σ bufs kids ht fn hf x h ↦ vkQC_inst hr hI ht hf x h
+  exact fun hr I hI σ bufs kids ht fn hf x h ↦ vkQC_inst hQ hr hI ht hf x h
+
+/-- **Its exponent fact**, its cursor and table height from `verify_sub` (`vkQ_all`). -/
+theorem expFacts_ok : ∀ c ∈ expFacts, ExpOk c := expFacts_ok_of vkQ_all
+
+/-- **Its loop's cursor**, from `verify_sub`'s (`vkQ_all`). -/
+theorem stLoops_ok : ∀ c ∈ stLoops, StLoopOk c := stLoops_ok_of vkQ_all
+
+/-- **Its family**, from `verify_sub`'s cursor (`vkQ_all`). -/
+theorem fams_ok : ∀ c ∈ fams, OwnOk c := fams_ok_of vkQ_all
 
 end
 

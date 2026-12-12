@@ -26,7 +26,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-- **`gkr_layer__L{p}_L{o}`'s cursors** (`EndExec.gl_curs`): the value its layer record's cursor is loaded to (`s4#0`),
+/-- **`gkr_layer__L{p}_L{o}`'s cursors** (`EndExec.gl_cursS`): the value its layer record's cursor is loaded to (`s4#0`),
 read `8p` words past (its first `2p` rounds), and its last record's (`tcur`), read `4 (2 - o) + 12` words past (its last
 rounds and the children). -/
 def glCurs : List (FnId × List (ℕ × ℕ)) :=

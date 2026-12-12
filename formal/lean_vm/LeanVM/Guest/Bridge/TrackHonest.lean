@@ -7,7 +7,6 @@
 module
 
 import LeanVM.Guest.EndComplete
-import LeanVM.Guest.Budget.FinalP
 public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Memory
 
@@ -21,7 +20,6 @@ namespace LeanVM.Guest.Bridge
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
 open LeanVM.Guest.End (MainComplete Budget work hdrOf bytecode KFactsAll CntRetemp)
-open LeanVM.Guest.Budget (MainCompleteP)
 open LeanVM.Guest.B1 (LowDef)
 open LeanVM.Guest.B1.Main (KFacts imageOf LConsistent Layout MemL)
 

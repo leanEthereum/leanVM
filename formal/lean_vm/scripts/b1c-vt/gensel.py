@@ -5,14 +5,43 @@ import os, sys, re
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from symev import IR, parse_atom, VT_LEAN
 
-GSTART = [0, 1, 2, 3, 8, 13, 16, 21, 26, 54, 55, 56, 57, 62, 67, 70, 75, 80, 108, 112, 116, 118, 122, 126, 153]
-BOFF0 = {0: 287, 1: 290, 2: 293, 3: 296, 4: 303, 5: 310, 6: 315, 7: 322, 8: 329,
-         18: 524, 19: 530, 20: 536, 21: 540, 22: 546, 23: 552}
+from vtconst import KB, NT, arr
+
+GSTART = arr('BLOCK_GROUP_START')
+SGS = arr('SIDE_GROUP_START')
+SBS = arr('SIDE_BLOCK_START')
+COUNT_SIDE = 2
+
+
+def group_base():
+    """`group_base`'s buffer: the third of the four buffers the body allocates first."""
+    allocs = [int(m.group(1)) for p in sorted(IR)[:20] for m in [re.match(r'\.atom \(\.hint \(\.alloc \(\.n (\d+)\) \d+\)\)$', IR[p])] if m]
+    return allocs[2]
+
+
+def boff0():
+    """Each push and count group's first block's `block_off`, its read of `group_base`."""
+    gb, out = group_base(), {}
+    for s in (0, COUNT_SIDE):
+        for gi in range(SGS[s], SGS[s + 1]):
+            ps = [p for p in sorted(IR) if re.match(r'\.atom \(\.load \(\.n \d+\) \(\.n %d\) %d\)$' % (gb, gi), IR[p])]
+            assert len(ps) == 1, (gi, ps)
+            out[gi] = parse_atom(IR[ps[0]])[1][0]
+    return out
+
+
+BOFF0 = boff0()
+
 
 def boffvar():
     m = {}
     for gi, v in BOFF0.items():
-        for b in range(GSTART[gi], GSTART[gi + 1]): m[v + b - GSTART[gi]] = b
+        for b in range(GSTART[gi], GSTART[gi + 1]):
+            k = v + b - GSTART[gi]
+            if b > GSTART[gi]:  # `block_off[b] = block_off[b - 1] * step`: consecutive values
+                assert any(parse_atom(IR[p]) and parse_atom(IR[p])[0] == 'mul' and parse_atom(IR[p])[1][:2] == [k, k - 1]
+                           for p in IR), (gi, b, k)
+            m[k] = b
     return m
 
 def nums(s): return [int(x) for x in re.findall(r'\.n (\d+)', s)]
@@ -20,7 +49,7 @@ def nums(s): return [int(x) for x in re.findall(r'\.n (\d+)', s)]
 def shared():
     """each table's `shared_len`, `shared_eq`, `shared_g`, from its `shared_selector_tables` call"""
     calls = [nums(IR[p]) for p in sorted(IR) if IR[p].startswith('.call fn_idx% «shared_selector_tables»')]
-    assert len(calls) == 6
+    assert len(calls) == NT
     return [c[5] for c in calls], [c[0] for c in calls], [c[1] for c in calls]
 
 def main():
@@ -29,11 +58,11 @@ def main():
     rows = []
     for p in sorted(IR):
         s = IR[p]
-        m = re.match(r'\.atom \(\.hint \(\.digitsExp \(\.n (\d+)\) 34 9 4 0 \(some \(\.n (\d+)\)\) \(\.heap \(\.n (\d+)\) 0 9\)\)\)', s)
+        m = re.match(r'\.atom \(\.hint \(\.digitsExp \(\.n (\d+)\) \d+ (\d+) 4 0 \(some \(\.n (\d+)\)\) \(\.heap \(\.n (\d+)\) 0 \d+\)\)\)', s)
         if not m: continue
-        off, kv, w = int(m.group(1)), int(m.group(2)), int(m.group(3))
-        b = bv[off]; t = kv - 28
-        assert IR[p - 1] == f'.atom (.hint (.alloc (.n {w}) 9))', (p, IR[p - 1])
+        off, nib, kv, w = int(m.group(1)), int(m.group(2)), int(m.group(3)), int(m.group(4))
+        b = bv[off]; t = KB.index(kv) - 2
+        assert IR[p - 1] == f'.atom (.hint (.alloc (.n {w}) {nib}))', (p, IR[p - 1])
         q = p + 1
         d = IR[q]; assert d.startswith('.dispatch (.n %d)' % shlen[t]), (q, d)
         assert nums(d)[-5:] == [w, eqv[t], gv[t], w + 1, w + 2], (q, nums(d))
@@ -45,8 +74,12 @@ def main():
         else:
             assert a == ('copy', [w + 3, w + 1]); prev = None
         rows.append((b, p - 1, w, t, prev))
-    push = [r for r in rows if r[0] < 54]; count = [r for r in rows if r[0] >= 108]
-    assert [r[0] for r in push] == list(range(3, 54)) and [r[0] for r in count] == list(range(108, 153))
+    push = [r for r in rows if r[0] < SBS[1]]; count = [r for r in rows if r[0] >= SBS[COUNT_SIDE]]
+    # the shared tables' blocks: a table's source (`2 + t`), unadjusted
+    src, adj = arr('BLOCK_KAPPA_SRC'), arr('BLOCK_KAPPA_ADJ')
+    shares = lambda lo, hi: [b for b in range(lo, hi) if src[b] // 2 != 0 and adj[b] == 0]
+    assert [r[0] for r in push] == shares(SBS[0], SBS[1]), [r[0] for r in push]
+    assert [r[0] for r in count] == shares(SBS[COUNT_SIDE], SBS[COUNT_SIDE + 1]), [r[0] for r in count]
     return push, count
 
 def lit(rows):
@@ -80,7 +113,7 @@ A table block `b` of table `t` (`vtSelT`): the hinted `g`-power digits of its ce
 `block_off[b]` (`vtBoffV b`) above `τ_t`, the `block_selector_tab` arm `μ - τ_t` (dispatched on
 `shared_len[t]`) on the digits and the table's shared tables `shared_eq[t]`, `shared_g[t]`, the
 returned `g`-power asserted to be the offset, and the running `selector_sum`. `vtPushSel`,
-`vtCountSel` list the push side's blocks `3 .. 53` and the count side's `108 .. 152`: block, first
+`vtCountSel` list the push side's blocks `PUSH_LO .. PUSH_HI` and the count side's `COUNT_LO .. COUNT_HI`: block, first
 statement, the digits' buffer, table and the previous running sum.
 -/
 
@@ -106,7 +139,7 @@ def vtSelTail (w t : ℕ) : Option ℕ → List Stmt
 /-- A table block's statements. -/
 def vtSelT (w b t : ℕ) (prev : Option ℕ) : List Stmt :=
   [.atom (.hint (.alloc (.n w) 9)),
-    .atom (.hint (.digitsExp (.n (vtBoffV b)) 34 9 4 0 (some (.n (28 + t))) (.heap (.n w) 0 9))),
+    .atom (.hint (.digitsExp (.n (vtBoffV b)) 34 9 4 0 (some (.n (KB2 + t))) (.heap (.n w) 0 9))),
     .dispatch (.n (vtShLen t)) vtBstNames [.n w, .n (vtEqV t), .n (vtGV t)]
       [.n (vtSelE w t), .n (vtSelE w t + 1)],
     .atom (.assertEq (.n (vtSelE w t + 1)) (.n (vtBoffV b)))] ++ vtSelTail w t prev
@@ -114,7 +147,8 @@ def vtSelT (w b t : ℕ) (prev : Option ℕ) : List Stmt :=
 
 if __name__ == '__main__':
     push, count = main()
-    body = HDR
+    body = (HDR.replace('KB2', str(KB[2])).replace('PUSH_LO', str(push[0][0])).replace('PUSH_HI', str(push[-1][0]))
+            .replace('COUNT_LO', str(count[0][0])).replace('COUNT_HI', str(count[-1][0])))
     for name, rows in (('vtPushSel', push), ('vtCountSel', count)):
         body += f'\ndef {name} : List (ℕ × ℕ × ℕ × ℕ × Option ℕ) :=\n{lit(rows)}\n'
     for name in ('vtPushSel', 'vtCountSel'):

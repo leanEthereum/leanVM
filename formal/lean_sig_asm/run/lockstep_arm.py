@@ -10,7 +10,7 @@ key with one bit flipped), runs `lockstep-arm`, which executes the proved progra
 `Directives.interp` at the ELF's addresses, and Unicorn on the ELF's bytes from the same entry
 state, and compares, after every instruction, the PC, `X0` to `X30`, `SP` and `NZCV`; then, at
 return, the stack region. Fails on the first difference. The three inputs run in parallel
-processes. Their lines print in this order. The instruction sites of the six proved functions
+processes. Their lines print in this order. The instruction sites of the nine proved functions
 that no input executes must be exactly the committed list `--unexecuted` (`symbol+0xoffset` per
 line); `--update-sites` rewrites it.
 """
@@ -181,7 +181,7 @@ def main():
     )
     lines = [l.strip() for l in kat.read_text().splitlines() if l.strip()]
     pk, sig = bytes.fromhex(lines[0]), bytes.fromhex(lines[1])
-    msg = bytes((7 * i + 3) & 0xFF for i in range(32))
+    msg = bytes((7 * i + 3) & 0xFF for i in range(36))
 
     def flip(data, i):
         out = bytearray(data)
@@ -192,7 +192,7 @@ def main():
     inputs = [
         ("valid", pk, sig, 1),
         ("tampered-sig-3000", pk, flip(sig, 3000), 0),
-        ("tampered-pk-31", flip(pk, 31), sig, 0),
+        ("tampered-pk-35", flip(pk, 35), sig, 0),
     ]
     elf_bytes = elf_path.read_bytes()
     executed = set()

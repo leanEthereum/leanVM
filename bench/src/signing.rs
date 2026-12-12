@@ -12,7 +12,7 @@ use rand::{Rng, SeedableRng, rngs::StdRng};
 const LEAN_XMSS_LEAVES: lean_xmss::LeafIndex = 1 << 10;
 
 /// The message every key signs.
-const MESSAGE: [u8; 32] = [0x5A; 32];
+const MESSAGE: lean_xmss::Message = [0x5A; lean_xmss::MESSAGE_LEN];
 
 /// Key `k`'s secret key: fixed per scheme and index.
 fn secret_key(scheme: u64, k: usize) -> [u8; 32] {

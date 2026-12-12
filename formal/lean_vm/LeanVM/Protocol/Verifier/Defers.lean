@@ -58,11 +58,10 @@ def prefixProg (bytecode : List K) (publicInput : Digest256) : VerifierProgram P
   let claims := bus.claims ++ tableColumnClaims evaluations
   let publicClaims ← publicInputPhase layout publicInput
   let claims := claims ++ publicClaims
-  let (outputs, keccakPoint, keccakSlices) ← keccakPhase layout evaluations
-  let claims := claims ++ outputs
-  let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
+  let (point, slices) ← keccakPhase layout evaluations
+  let (target, weight) ← ringSwitch point slices
   verifyStackedOpening layout.stackLog logInverseRate
-    (ringSwitchClaim layout ringTarget ringWeight :: claims.filterMap (·.onStack layout) ++ [ood])
+    (ringSwitchClaim layout target weight :: claims.filterMap (·.onStack layout) ++ [ood])
   return ⟨layout, bus.bytecodePoint, bus.bytecodeValue⟩
 
 /-- **The verifier, split at its evaluation of the bytecode.** -/
@@ -77,10 +76,10 @@ theorem execSplit (ev : List K → List E → E → VerifierProgram Unit) (bytec
   simp only
   refine congrArg _ (funext fun _ ↦ congrArg _ (funext fun _ ↦ congrArg _ (funext fun _ ↦
     congrArg _ (funext fun _ ↦ congrArg _ (funext fun _ ↦ congrArg _ (funext fun k ↦ ?_))))))
-  obtain ⟨outputs, keccakPoint, keccakSlices⟩ := k
+  obtain ⟨point, slices⟩ := k
   simp only
   refine congrArg _ (funext fun rs ↦ ?_)
-  obtain ⟨ringTarget, ringWeight⟩ := rs
+  obtain ⟨target, weight⟩ := rs
   simp only [VerifierProgram.ret_bind]
 
 /-- The prefix returns a layout of the bytecode it read. -/
@@ -91,8 +90,8 @@ theorem prefix_bytecode {bytecode : List K} {publicInput : Digest256} {y : Pre}
   obtain ⟨ls, hls, h⟩ := VerifierProgram.returns_bind h
   have hb := readSizes_bytecode hls
   iterate 5 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨⟨_, _, _⟩, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨_, _⟩, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   rw [VerifierProgram.returns_ret h]
   exact hb

@@ -12,6 +12,8 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.CoreMode.Fam.ParamRef
 public import LeanVM.Guest.B1.Tables.InterfaceP
 public import LeanVM.Guest.Data.Source
+import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
 
 namespace LeanVM.Guest.Res
 
@@ -44,7 +46,7 @@ open LeanVM.Guest LeanVM.Guest.Core
 def expFacts : List (FnId × ℕ × Option ℕ × ℕ) :=
   [(fn_idx% «check_opening_terminal», param% check_opening_terminal "tau_keccak_g", none, 31),
     (fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base", some 0, 1)] ++
-  ((List.range 7).map fun k ↦
+  ((List.range (guest_const% N_TABLES + 1)).map fun k ↦
     (fn_idx% «check_opening_terminal», param% check_opening_terminal "kappa_base", some (k + 1), 31)) ++
   [(fn_idx% «check_opening_terminal», param% check_opening_terminal "gmv", none, 31)]
 
