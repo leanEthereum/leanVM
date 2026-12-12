@@ -64,6 +64,11 @@ def vtPubClaims (L : Layout) (pi : Digest256) (rm : E) : List ColumnClaim :=
       multilinearEval [ofK ((digestHalves pi).1.limb limb),
         ofK ((digestHalves pi).2.limb limb)] [rm])
 
+/-- The public input's claim on limb `2`: a digest half's top limb is zero. -/
+theorem vt_pubLimb2 (pi : Digest256) (rm : E) :
+    multilinearEval [ofK ((digestHalves pi).1.limb 2), ofK ((digestHalves pi).2.limb 2)] [rm] = 0 := by
+  simp [digestHalves, multilinearEval, foldPairs]
+
 /-- **All the claims** `tablesSeg` returns. -/
 def vtAllClaims (bc : List K) (lm : ℕ) (rows : List ℕ) (pi : Digest256) (point pts cp fp : List E)
     (forms3 : List (List Form)) (σ : Val) : List ColumnClaim :=
@@ -223,11 +228,10 @@ theorem vt_asm_claims {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd 
         ⟨memory1, σ (.n (val% «verify_tables» "challenge@3")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0,
           multilinearEval [ofK ((σ (.n (val% «verify_tables» "pi_0"))).limb 1), ofK ((σ (.n (val% «verify_tables» "pi_1"))).limb 1)] [σ (.n (val% «verify_tables» "challenge@3"))]⟩,
         ⟨memory2, σ (.n (val% «verify_tables» "challenge@3")) :: List.replicate (((layoutOf bc lm rows).placement memory0).variableCount - 1) 0, 0⟩] := by
-    rw [vtPubClaims, hpi']
-    simp only [List.map_cons, List.map_nil, List.zipWith_cons_cons, List.zipWith_nil_left]
-    congr 3
-    simp only [multilinearEval, List.foldl, foldPairs, List.headD]
-    rw [hpi.symm ▸ digestHalves_limb2]
+    rw [vtPubClaims]
+    simp only [List.map_cons, List.map_nil, List.zipWith_cons_cons, List.zipWith_nil_left,
+      vt_pubLimb2]
+    rw [hpi']
   have hT := vt_tab_claims hr hf cp fp point pts σ
   have hS : vtAllClaims bc lm rows pi point pts cp fp forms3 σ =
       [⟨memory0, point.take lm, σ (.n (val% «verify_tables» "x@1"))⟩, ⟨memory1, point.take lm, σ (.n (val% «verify_tables» "x@2"))⟩,
