@@ -7,7 +7,7 @@ public import Statement.Prover.Columns
 # The bus phase, executable
 
 The prover of `verifyBusBalance` from the instance's columns `cols` (by global column number):
-the grind and the fingerprint, sixteen slot weights and `β`; the three sides' leaves filled
+the fingerprint, sixteen slot weights and `β`; the three sides' leaves filled
 straight into arrays, each side's blocks end to end in `stackOffsets`' order (`stackA`) and padded
 with ones; the batched GKR over the three trees (`gkrA`); the framework
 columns' extensions at the point (`mleK`); the bytecode's share and its sumcheck
