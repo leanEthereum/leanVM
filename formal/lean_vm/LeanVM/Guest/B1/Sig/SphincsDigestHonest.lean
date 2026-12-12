@@ -149,7 +149,7 @@ theorem sp_dig_honest {pk : Sphincs.PublicKey} {m : HashSig.Message}
   have hM : m.bytes.toList.length = 36 := by simp
   have h := sphincsDigest_holds hP hRt hM hb0 hb1 hc2 hc3 hc4 (sphincs_frame0 hP hRt hM)
     (sphincs_frame1 hP hRt hM) hc5 hc6 hc7 (o0 := ρ (.d 0)) (o1 := ρ (.d 1)) (r0 := ρ (.rand 0))
-    (by rw [hRe]; exact hd)
+    (by rw [hr0]; rfl) (by rw [hRe]; exact hd)
   rw [← rand_bytes_word hb0 hb1, ← hrb0, ← hrb1] at h
   exact ⟨rfl, rfl, h⟩
 
@@ -334,7 +334,7 @@ theorem sp_cells_bits {x z : E} (hk : ∀ s < 37, spKv ρ s < 2 ^ spN s)
 
 /-- **The digest's cells are the constants' sums** when the steps' values are the fields of their
 first 24 bytes (`sp_field` and `sp_digest_cells` back). -/
-theorem sp_cells_honest {x z : E}
+theorem sp_cells_honest {x z : E} (hx : x.limb 2 = 0)
     (hf : ∀ s < 37, Sphincs.toNat (((cellBytes x) ++ (cellBytes z)).take 24) / 2 ^ spE s % 2 ^ spN s = spKv ρ s) :
     x = wordN (spCellN ρ 0) ∧ z.limb 0 = K.ofBits (spCellN ρ 1) := by
   have hk : ∀ s < 37, spKv ρ s < 2 ^ spN s := fun s hs => by
@@ -358,18 +358,19 @@ theorem sp_cells_honest {x z : E}
       show 8 * ((16 + i / 8) % 16) + i % 8 = i by omega] at e
     exact e.symm
   refine ⟨?_, l2⟩
-  rw [eq_ofLimbs x, l0, l1]
+  rw [eq_ofLimbs_of_limb2 hx, l0, l1]
   rfl
 
 /-- **The digest's commands at the honest words**: the steps' values the fields of the digest's
 first 24 bytes, the accumulators the constants' sums, `junk` the digest's last lane. -/
-theorem sp_digest_honest {k : ℕ → ℕ} (hK : ∀ s < 37, spKv ρ s = k s)
+theorem sp_digest_honest {k : ℕ → ℕ} (hK : ∀ s < 37, spKv ρ s = k s) (hd0 : (ρ (.d 0)).limb 2 = 0)
+    (hd1 : (ρ (.d 1)).limb 2 = 0)
     (hf : ∀ s < 37, Sphincs.toNat (((cellBytes (ρ (.d 0))) ++ (cellBytes (ρ (.d 1)))).take 24) / 2 ^ spE s % 2 ^ spN s = k s)
     (hA : ∀ q < 2, ∀ s < 37, spWrites q s = true → ρ (.acc q s) = spAccH k q s)
     (hj : ρ .junk = ofK ((ρ (.d 1)).limb 1)) :
     Cmd.SatList rd ρ spDigest := by
   have hf' : ∀ s < 37, _ = spKv ρ s := fun s hs => (hf s hs).trans (hK s hs).symm
-  obtain ⟨h0, h1⟩ := sp_cells_honest hf'
+  obtain ⟨h0, h1⟩ := sp_cells_honest hd0 hf'
   have hk : ∀ s < 37, spKv ρ s < 2 ^ spN s := fun s hs => by
     rw [← hf' s hs]; exact Nat.mod_lt _ (by positivity)
   have hz : ∀ q < 2, ∀ s < 37, spWrites q s = false → spCst s (k s) q = 0 := fun q hq s hs hw =>
@@ -387,10 +388,10 @@ theorem sp_digest_honest {k : ℕ → ℕ} (hK : ∀ s < 37, spKv ρ s = k s)
     by rw [hA 0 (by omega) 25 (by omega) rfl, e0, h0], ?_⟩
   rw [hA 1 (by omega) 36 (by omega) rfl, e1, hj]
   have hy : yW = word 0 1 := rfl
-  rw [hy, mul_comm, show ofK ((ρ (.d 1)).limb 1) = E.ofLimbs ((ρ (.d 1)).limb 1) 0 from rfl, sp_y_mul_low]
+  rw [hy, mul_comm, show ofK ((ρ (.d 1)).limb 1) = E.ofLimbs ((ρ (.d 1)).limb 1) 0 0 from rfl, sp_y_mul_low]
   have hk0 : K.ofBits 0 = 0 := rfl
   rw [wordN, word, Nat.mod_eq_of_lt hN1, Nat.div_eq_of_lt hN1, hk0]
-  refine E.ext_limbs ?_ ?_ <;> simp [limb_add, h1]
+  refine E.ext_limbs ?_ ?_ ?_ <;> simp [limb_add, h1, hd1]
 
 end
 end LeanVM.Guest.B1.Sig
