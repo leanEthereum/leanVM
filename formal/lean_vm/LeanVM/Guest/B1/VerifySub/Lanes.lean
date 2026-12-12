@@ -17,16 +17,16 @@ import Mathlib.Data.List.GetD
 /-!
 # The virtual columns among the claims
 
-`tablesSeg` returns one claim per column (`claims`), `195` in `claimColumns`'s order, the
+`tablesSeg` returns one claim per column (`claims`), `203` in `claimColumns`'s order, the
 `KECCAK` row's `56` virtual columns among them, at one point (`tablesSeg_lanes`): slots
-`106 .. 161` (from `KECCAK_OUT_POOL`), in column order, and no other slot is virtual
+`113 .. 168` (from `KECCAK_OUT_POOL`), in column order, and no other slot is virtual
 (`claimColumns_*`, by the kernel).
 
-* `filter_lanes_eq`, `filter_notLanes_eq`: the virtual claims are slots `106 .. 161`, the rest
-  slots `0 .. 105` and `162 .. 194`.
+* `filter_lanes_eq`, `filter_notLanes_eq`: the virtual claims are slots `113 .. 168`, the rest
+  slots `0 .. 112` and `169 .. 202`.
 * `lanes_facts`: `keccakPhaseClaims`' check holds; the virtual claims' point is the table
   sumcheck's, cut to the `KECCAK` table's height `taus[5]`; the output words and the input words
-  `keccakClaims` takes are the `56` values at `col_eval_words·g^102`.
+  `keccakClaims` takes are the `56` values at `col_eval_words·g^108`.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -132,23 +132,23 @@ theorem allRet_tablesSeg (ev : List K → List E → E → VerifierProgram Unit)
 
 /-! ## The claims' columns -/
 
-theorem claimColumns_length : Tables.claimColumns.length = 195 := by decide +kernel
+theorem claimColumns_length : Tables.claimColumns.length = 203 := by decide +kernel
 
-theorem claimColumns_front : ∀ x ∈ Tables.claimColumns.take 106, x ∉ keccakVirtualColumns := by
+theorem claimColumns_front : ∀ x ∈ Tables.claimColumns.take 113, x ∉ keccakVirtualColumns := by
   decide +kernel
 
-theorem claimColumns_lanes : (Tables.claimColumns.drop 106).take 56 = keccakVirtualColumns := by
+theorem claimColumns_lanes : (Tables.claimColumns.drop 113).take 56 = keccakVirtualColumns := by
   decide +kernel
 
-theorem claimColumns_back : ∀ x ∈ Tables.claimColumns.drop 162, x ∉ keccakVirtualColumns := by
+theorem claimColumns_back : ∀ x ∈ Tables.claimColumns.drop 169, x ∉ keccakVirtualColumns := by
   decide +kernel
 
-theorem claimKappaSrc_lanes : ∀ k < 56, Tables.claimKappaSrc.getD (106 + k) 0 = 7 := by
+theorem claimKappaSrc_lanes : ∀ k < 56, Tables.claimKappaSrc.getD (113 + k) 0 = 7 := by
   decide +kernel
 
 theorem claims_split {claims : List ColumnClaim} :
-    claims = claims.take 106 ++ ((claims.drop 106).take 56 ++ claims.drop 162) := by
-  rw [show claims.drop 162 = (claims.drop 106).drop 56 by simp [List.drop_drop],
+    claims = claims.take 113 ++ ((claims.drop 113).take 56 ++ claims.drop 169) := by
+  rw [show claims.drop 169 = (claims.drop 113).drop 56 by simp [List.drop_drop],
     List.take_append_drop, List.take_append_drop]
 
 theorem mem_column {claims l : List ColumnClaim} {f : List ColumnClaim → List ColumnClaim}
@@ -158,45 +158,45 @@ theorem mem_column {claims l : List ColumnClaim} {f : List ColumnClaim → List 
   rw [← hf, ← hl]
   exact List.mem_map_of_mem hc
 
-/-- **The virtual claims are slots `106 .. 161`.** -/
+/-- **The virtual claims are slots `113 .. 168`.** -/
 theorem filter_lanes_eq {claims : List ColumnClaim}
     (hcol : claims.map (·.column) = Tables.claimColumns) :
-    claims.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = (claims.drop 106).take 56 := by
+    claims.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = (claims.drop 113).take 56 := by
   conv_lhs => rw [claims_split (claims := claims)]
   rw [List.filter_append, List.filter_append, List.filter_eq_nil_iff.2, List.filter_eq_self.2,
     List.filter_eq_nil_iff.2, List.nil_append, List.append_nil]
   · intro c hc
-    have := mem_column (f := (·.drop 162)) (g := (·.drop 162)) (List.map_drop ..) rfl hc
+    have := mem_column (f := (·.drop 169)) (g := (·.drop 169)) (List.map_drop ..) rfl hc
     rw [hcol] at this
     simpa using claimColumns_back _ this
   · intro c hc
-    have := mem_column (f := fun l ↦ (l.drop 106).take 56) (g := fun l ↦ (l.drop 106).take 56)
+    have := mem_column (f := fun l ↦ (l.drop 113).take 56) (g := fun l ↦ (l.drop 113).take 56)
       (by rw [List.map_take, List.map_drop]) rfl hc
     rw [hcol, claimColumns_lanes] at this
     simpa using this
   · intro c hc
-    have := mem_column (f := (·.take 106)) (g := (·.take 106)) (List.map_take ..) rfl hc
+    have := mem_column (f := (·.take 113)) (g := (·.take 113)) (List.map_take ..) rfl hc
     rw [hcol] at this
     simpa using claimColumns_front _ this
 
-/-- **The claims the opening keeps are slots `0 .. 105` and `162 .. 194`.** -/
+/-- **The claims the opening keeps are slots `0 .. 112` and `169 .. 202`.** -/
 theorem filter_notLanes_eq {claims : List ColumnClaim}
     (hcol : claims.map (·.column) = Tables.claimColumns) :
-    claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns) = claims.take 106 ++ claims.drop 162 := by
+    claims.filter (fun c ↦ c.column ∉ keccakVirtualColumns) = claims.take 113 ++ claims.drop 169 := by
   conv_lhs => rw [claims_split (claims := claims)]
   rw [List.filter_append, List.filter_append, List.filter_eq_self.2, List.filter_eq_nil_iff.2,
     List.filter_eq_self.2, List.nil_append]
   · intro c hc
-    have := mem_column (f := (·.drop 162)) (g := (·.drop 162)) (List.map_drop ..) rfl hc
+    have := mem_column (f := (·.drop 169)) (g := (·.drop 169)) (List.map_drop ..) rfl hc
     rw [hcol] at this
     simpa using claimColumns_back _ this
   · intro c hc
-    have := mem_column (f := fun l ↦ (l.drop 106).take 56) (g := fun l ↦ (l.drop 106).take 56)
+    have := mem_column (f := fun l ↦ (l.drop 113).take 56) (g := fun l ↦ (l.drop 113).take 56)
       (by rw [List.map_take, List.map_drop]) rfl hc
     rw [hcol, claimColumns_lanes] at this
     simpa using this
   · intro c hc
-    have := mem_column (f := (·.take 106)) (g := (·.take 106)) (List.map_take ..) rfl hc
+    have := mem_column (f := (·.take 113)) (g := (·.take 113)) (List.map_take ..) rfl hc
     rw [hcol] at this
     simpa using claimColumns_front _ this
 
@@ -211,27 +211,27 @@ theorem keccakWord_counts : keccakOutputWords = 35 ∧ keccakInputWords = 21 := 
 
 /-- **The virtual claims**: `keccakPhaseClaims`' check holds; their point is the table sumcheck's
 `chis`, cut to the `KECCAK` table's height `taus[5]`; the output words and the input words it hands
-`keccakClaims` are the `56` values at `col_eval_words·g^102`. -/
+`keccakClaims` are the `56` values at `col_eval_words·g^108`. -/
 theorem lanes_facts {claims : List ColumnClaim} {row : List E × List E}
     (hv : claims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) = laneClaims row)
-    (hcl : claims.length = 195)
+    (hcl : claims.length = 203)
     (hcol : claims.map (·.column) = Tables.claimColumns) {chis : List E}
     {logMem : ℕ} {taus : List ℕ}
     (hpts : ∀ j (p : List E), (claims.map (·.point))[j]? = some p →
       (j < Tables.nPooled → p.length = Tables.claimLowDim logMem taus j) ∧
       (Tables.nBusClaims ≤ j → j < Tables.nPooled → p = chis.take p.length))
     {cew : E}
-    (hcew : ReadsAt rd cew (((claims.drop 4).take 189).map (·.value))) :
+    (hcew : ReadsAt rd cew (((claims.drop 5).take 195).map (·.value))) :
     let virt := claims.filter fun c ↦ c.column ∈ keccakVirtualColumns
     (virt.map (·.column) = keccakVirtualColumns ∧ ∀ c ∈ virt, c.point = (virt.headD default).point) ∧
     (virt.headD default).point = chis.take (taus.getD 5 0) ∧
-    ReadsAt rd (cew * gen ^ 102) (vsKeccakWords virt) := by
+    ReadsAt rd (cew * gen ^ 108) (vsKeccakWords virt) := by
   intro virt
   have hvirt : virt = laneClaims row := hv
-  have hdrop : (claims.drop 106).take 56 = laneClaims row := by
+  have hdrop : (claims.drop 113).take 56 = laneClaims row := by
     rw [← filter_lanes_eq hcol]; exact hv
   have hlen : (laneClaims row).length = 56 := by simp [laneClaims]
-  have hk : ∀ k (hk : k < 56), (laneClaims row)[k]'(by omega) = claims[106 + k]'(by omega) := by
+  have hk : ∀ k (hk : k < 56), (laneClaims row)[k]'(by omega) = claims[113 + k]'(by omega) := by
     intro k hk
     have := congrArg (·[k]?) hdrop
     simp only [List.getElem?_take, hk, ↓reduceIte, List.getElem?_drop] at this
@@ -240,13 +240,13 @@ theorem lanes_facts {claims : List ColumnClaim} {row : List E × List E}
   have hpt0 : row.1 = chis.take (taus.getD 5 0) := by
     have e0 : ((laneClaims row)[0]'(by omega)).point = row.1 := rfl
     rw [← e0, hk 0 (by omega)]
-    obtain ⟨h1, h2⟩ := hpts 106 claims[106].point (by
-      simp only [List.getElem?_map, List.getElem?_eq_getElem (show 106 < claims.length by omega),
+    obtain ⟨h1, h2⟩ := hpts 113 claims[113].point (by
+      simp only [List.getElem?_map, List.getElem?_eq_getElem (show 113 < claims.length by omega),
         Option.map_some])
     have hl := h1 (by decide)
-    have hdim : Tables.claimLowDim logMem taus 106 = taus.getD 5 0 := by
+    have hdim : Tables.claimLowDim logMem taus 113 = taus.getD 5 0 := by
       simp only [Tables.claimLowDim, claimKappaSrc_lanes 0 (by omega)]
-      rw [show Tables.claimKappaAdj 106 = 0 by decide +kernel]
+      rw [show Tables.claimKappaAdj 113 = 0 by decide +kernel]
       rfl
     rw [h2 (by decide) (by decide), hl, hdim]
   refine ⟨⟨?_, fun c hc ↦ ?_⟩, ?_, ?_⟩
@@ -257,11 +257,11 @@ theorem lanes_facts {claims : List ColumnClaim} {row : List E × List E}
   · rw [hvirt]; exact hpt0
   · obtain ⟨h1, h3⟩ := keccakVirtual_cols
     obtain ⟨c1, c3⟩ := keccakWord_counts
-    have hval : ∀ k < 56, (virt.map (·.value)).getD k 0 = claims[106 + k]!.value := by
+    have hval : ∀ k < 56, (virt.map (·.value)).getD k 0 = claims[113 + k]!.value := by
       intro k hk'
       rw [hvirt, List.getD_eq_getElem _ _ (by rw [List.length_map, hlen]; omega), List.getElem_map,
-        hk k hk', getElem!_pos claims (106 + k) (by omega)]
-    have heq : vsKeccakWords virt = (List.range 56).map fun k ↦ claims[106 + k]!.value := by
+        hk k hk', getElem!_pos claims (113 + k) (by omega)]
+    have heq : vsKeccakWords virt = (List.range 56).map fun k ↦ claims[113 + k]!.value := by
       rw [show (56 : ℕ) = 35 + 21 from rfl, List.range_add, List.map_append, List.map_map,
         vsKeccakWords, c1, c3]
       refine congrArg₂ (· ++ ·) ?_ ?_
@@ -273,10 +273,10 @@ theorem lanes_facts {claims : List ColumnClaim} {row : List E × List E}
     rw [heq, readsAt_gen_pow_mul]
     intro k hk
     simp only [List.length_map, List.length_range] at hk
-    have := hcew (102 + k) (by simp [hcl]; omega)
+    have := hcew (108 + k) (by simp [hcl]; omega)
     simp only [List.getElem_map, List.getElem_take, List.getElem_drop, List.getElem_range] at this ⊢
-    rw [getElem!_pos claims (106 + k) (by omega)]
-    simpa [show 4 + (102 + k) = 106 + k by omega] using this
+    rw [getElem!_pos claims (113 + k) (by omega)]
+    simpa [show 5 + (108 + k) = 113 + k by omega] using this
 
 end
 end LeanVM.Guest.B1.VerifySub

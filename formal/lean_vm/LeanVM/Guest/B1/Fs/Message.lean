@@ -138,7 +138,7 @@ theorem MeaningSqueezePointFrom.sound {n : ℕ} (hn : 2 ≤ n) {rd : Reader} {fs
   exact ⟨hp, p, hs, rfl⟩
 
 /-- The deployed `squeeze_point_from__L{n}`. -/
-def spfDeployed : List ℕ := (List.range 19).map (· + 6)
+def spfDeployed : List ℕ := (List.range 25).map (· + 6)
 
 /-- `P`'s relation at `squeeze_point_from__L{n}` is its meaning, for every deployed `n`. -/
 def squeeze_point_from_SpecP (P : Program) : Prop :=
