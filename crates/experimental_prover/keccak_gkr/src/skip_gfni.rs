@@ -18,6 +18,7 @@ use core::arch::x86_64::*;
 use primitives::hash::positions::row_positions;
 use verifier::keccak::{BITS, EMBED_BITS};
 
+use crate::gf2p8::{byte_map, powers};
 use crate::kernels::{GROUP, SLOTS, slot};
 use crate::rmfe::RMFE;
 use crate::witness::BLOCK_WORDS;
@@ -95,61 +96,8 @@ fn mul(a: V, b: V) -> V {
     width!(_mm512_gf2p8mul_epi8(a, b), _mm256_gf2p8mul_epi8(a, b))
 }
 
-/// The byte product: binary polynomials modulo `x^8 + x^4 + x^3 + x + 1`.
-const fn gf_mul(a: u8, b: u8) -> u8 {
-    let (mut a, mut product) = (a, 0);
-    let mut i = 0;
-    while i < 8 {
-        if b >> i & 1 == 1 {
-            product ^= a;
-        }
-        a = a << 1 ^ if a >> 7 == 1 { 0x1b } else { 0 };
-        i += 1;
-    }
-    product
-}
-
-/// `POWERS[i][n]` is point `i` to the power `n`. A point is the least of its eight conjugates, the
-/// roots of its irreducible, so no two share one; an element of a proper subfield has fewer.
-const POWERS: [[u8; 8 * POINTS]; POINTS] = {
-    let mut powers = [[1u8; 8 * POINTS]; POINTS];
-    let (mut i, mut t) = (0, 0u8);
-    while i < POINTS {
-        t += 1;
-        let (mut conjugate, mut least) = (t, true);
-        let mut k = 1;
-        while k < 8 {
-            conjugate = gf_mul(conjugate, conjugate);
-            least &= conjugate > t;
-            k += 1;
-        }
-        if least {
-            let mut n = 1;
-            while n < 8 * POINTS {
-                powers[i][n] = gf_mul(powers[i][n - 1], t);
-                n += 1;
-            }
-            i += 1;
-        }
-    }
-    powers
-};
-
-/// The matrix of the affine byte map sending bit `i` of a byte to `images[i]`: the map reads
-/// output bit `t` off matrix byte `7 - t`.
-const fn byte_map(images: [u8; 8]) -> u64 {
-    let mut matrix = 0u64;
-    let mut t = 0;
-    while t < 8 {
-        let mut i = 0;
-        while i < 8 {
-            matrix |= ((images[i] >> t & 1) as u64) << (8 * (7 - t) + i);
-            i += 1;
-        }
-        t += 1;
-    }
-    matrix
-}
+/// `POWERS[i][n]` is point `i` to the power `n`, for the points [`powers`] picks.
+const POWERS: [[u8; 8 * POINTS]; POINTS] = powers();
 
 /// A GF(2)-linear map from a byte to a byte per point (or per byte of a polynomial), as affine
 /// byte maps: quadword `k` of register `m` is the matrix to byte `LANES * m + k`, which a register
