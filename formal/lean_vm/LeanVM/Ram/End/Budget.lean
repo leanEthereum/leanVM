@@ -16,7 +16,7 @@ for the decoder), and its heap stays below `heapCap`.
   `1742500·μ·2^μ` on the deployed table, the run, the words and the seed `5451724·2^μ`, `196608`
   a permutation query), at a stack of at least `2^16` (so `2^μ ≤ μ·2^μ / 16`), on an input of at
   most `inputBoundAt μ N` numbers (the program's `2^ℓ` instructions within the stack, `ℓ ≤ μ`) and
-  an output of at most `2·2^μ + 2` (the memory within the stack);
+  an output of at most `3·2^μ + 2` (the memory within the stack);
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
   `flat·o`), on an input of at most `6815747 + 2·2^κ` numbers and an output of at most
   `outBound` (`11726491 + 12040·2^κ`); the constants are the proved ones
@@ -83,10 +83,10 @@ theorem heapBound_le {P : MachineProgram} {n c : ℕ}
 
 /-- **The extractor's RAM price within its budget**: function `0`'s run within
 `extractorPriceBound μ N`, and `Price.io`, at a stack of at least `2^16`, on an input of at most
-`inputBoundAt μ N` numbers and an output of at most `2·2^μ + 2`. -/
+`inputBoundAt μ N` numbers and an output of at most `3·2^μ + 2`. -/
 theorem extractor_total_le {P : MachineProgram} {μ N n o c : ℕ}
     (hL : (layoutOf P).heapBase < 2 ^ 24) (hμ : 16 ≤ μ) (hc : c ≤ extractorPriceBound μ N)
-    (hn : n ≤ inputBoundAt μ N) (ho : o ≤ 2 * 2 ^ μ + 2) :
+    (hn : n ≤ inputBoundAt μ N) (ho : o ≤ 3 * 2 ^ μ + 2) :
     c + Price.io P n o ≤ CostMachine.leanVmKnowledgeExtractorBudget μ N := by
   have hM : 16 * 2 ^ μ ≤ μ * 2 ^ μ := Nat.mul_le_mul_right _ hμ
   have hq : μ * 2 ^ (μ + 21) = μ * 2 ^ μ * 2097152 := by rw [pow_add]; ring

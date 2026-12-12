@@ -138,12 +138,12 @@ def KnowledgeSoundnessCapped (extractor : StraightLineExtractorVcv) : Prop :=
       knowledgeSoundnessBoundVcv Q
 
 /-- **Past `2^128` queries the bound of `KnowledgeSoundnessVcv` exceeds one**: its first term alone
-is above `2^128 · 2^-125 = 8`. -/
+is at least `2^128 · 2^-128 = 1`. -/
 theorem one_le_knowledgeSoundnessBoundVcv {Q : ℕ} (hQ : 2 ^ 128 < Q) :
     1 ≤ knowledgeSoundnessBoundVcv Q := by
   unfold knowledgeSoundnessBoundVcv
   exact le_add_right (Common.one_le_mul_inv_two_pow (le_add_right (by
-    exact_mod_cast (by norm_num : 2 ^ 125 ≤ 2 ^ 128).trans hQ.le)))
+    exact_mod_cast hQ.le)))
 
 /-- **`KnowledgeSoundnessVcv` is its form capped at `2^128` queries.** -/
 theorem knowledgeSoundness_iff_capped_vcv (extractor : StraightLineExtractorVcv) :

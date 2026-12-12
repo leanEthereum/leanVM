@@ -16,7 +16,8 @@ grows (`skTarget_mono`).
 * `hitPast_of_skTarget`: without failure, where the replay of a skeleton on the log's answers
   returns from a state holding the answer of an entry, a challenge drawn past the adversary's log
   `ℓ₀` that passes its proof of work and lies in its bad set is a hit of its target. The challenge
-  is drawn past `ℓ₀` where an input at or before its permutation's is missing from `ℓ₀`.
+  is drawn past `ℓ₀` where the entry the replay starts from is past `ℓ₀`, or an input at or
+  before its permutation's is missing from `ℓ₀`.
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Sound
@@ -250,14 +251,11 @@ theorem powOk_of_replayU {α : Type} : ∀ (p : VerifierProgram α) (s : Verifie
       simp only [opStep] at hstep
       simp only [replayU] at hx
       split at hstep
-      · rename_i x0 rest0 hs hg
-        split at hstep
-        · rename_i x1 rest hs1
-          obtain ⟨sp0, hsp0, hstep⟩ := Option.bind_eq_some_iff.mp hstep
-          obtain ⟨sp1, hsp1, rfl⟩ := Option.map_eq_some_iff.mp hstep
-          simp only [hs, hg, hs1, hsp0, hsp1, Option.bind_some] at hx
-          exact key _ hx (by simp [VerifierProgram.after])
-        · cases hstep
+      · rename_i root rest hs hg
+        obtain ⟨sp0, hsp0, hstep⟩ := Option.bind_eq_some_iff.mp hstep
+        obtain ⟨sp1, hsp1, rfl⟩ := Option.map_eq_some_iff.mp hstep
+        simp only [hs, hg, hsp0, hsp1, Option.bind_some] at hx
+        exact key _ hx (by simp [VerifierProgram.after])
       · cases hstep
     | query i ps k =>
       cases op <;> try exact hop.elim
@@ -340,12 +338,13 @@ theorem hitPast_of_skTarget (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ 
     (hr : skelReplay (lookF ℓ) sk cs s = some (h, s')) (hs : OutAt ℓ i₀ s.sponge.state) {m : ℕ}
     {op : Op} (hop : sk[m]? = some op) {h₁ : List Ev} {s₁ : VerifierProgramState}
     (h₁r : skelReplay (lookF ℓ) (sk.take m) cs s = some (h₁, s₁)) {t u : KeccakState}
-    (ht : opChalIn (lookF ℓ) op s₁ = some t) (hu : lookF ℓ t = some u) {xm : KeccakState}
-    (hxm : xm ∈ skelIn (lookF ℓ) (sk.take m) cs s ++ opPreIn op s₁ ++ [t])
-    (hmiss : lookF ℓ₀ xm = none) (bad : List Ev → Finset E)
-    (hpow : powOk (opBits op) (Keccak.lane u 2) = true) (hbad : challengeOf u ∈ bad h₁)
+    (ht : opChalIn (lookF ℓ) op s₁ = some t) (hu : lookF ℓ t = some u)
+    (hfresh : ℓ₀.length ≤ i₀ ∨ ∃ xm ∈ skelIn (lookF ℓ) (sk.take m) cs s ++ opPreIn op s₁ ++ [t],
+      lookF ℓ₀ xm = none) (bad : List Ev → Finset E)
+    (hpow : powOk (opBits op) (Keccak.lane u 3) = true) (hbad : challengeOf u ∈ bad h₁)
     {ι : Type} (T : Log → ι → Option GrindTarget) (i : ι)
-    (hT : ∀ ℓ', ℓ₀ <+: ℓ' → T ℓ' i = skTarget (lookF ℓ') sk cs s m bad) :
+    (hT : ∀ ℓ', ℓ₀ <+: ℓ' → ℓ' <+: ℓ → i₀ < ℓ'.length →
+      T ℓ' i = skTarget (lookF ℓ') sk cs s m bad) :
     HitPastG (GrindTargetHit T) ℓ₀.length ℓ := by
   obtain ⟨i', hc, -⟩ := skel_chainTo hf hr hs
   -- The replay's inputs: the prefix's, the operation's before its challenge's, its challenge's.
@@ -370,8 +369,10 @@ theorem hitPast_of_skTarget (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ 
     rw [skelIn_take_drop h₁r, hd, skelIn_cons_of_step _ hst, opIn_eq_of_chalIn ht]
     simp only [List.append_assoc, List.cons_append, List.nil_append]
   rw [hsplit] at hc
-  obtain ⟨j, -, hj, hbefore⟩ := ChainTo.before _ hc
+  obtain ⟨j, hi₀j, hj, hbefore⟩ := ChainTo.before _ hc
   have hk : ℓ₀.length ≤ j := by
+    rcases hfresh with hfresh | ⟨xm, hxm, hmiss⟩
+    · omega
     rcases List.mem_append.mp hxm with hxm | hxm
     · obtain ⟨j', hj'j, hj'⟩ := hbefore xm hxm
       have := le_of_firstAt_none hpre hj' hmiss
@@ -404,7 +405,8 @@ theorem hitPast_of_skTarget (hf : ¬ Fail σ ℓ) {ℓ₀ : Log} (hpre : ℓ₀ 
     | commit _ _ _ => cases ht
     | query _ _ _ => cases ht
   have hTj : T (ℓ.take j) i = some ⟨t, opBits op, bad h₁⟩ := by
-    rw [hT _ hpre', skTarget, h₁r', Option.bind_some, hop, Option.bind_some, ht', Option.map_some]
+    rw [hT _ hpre' (List.take_prefix _ _) (by rw [List.length_take]; exact lt_min hi₀j (hi₀j.trans hj.1)),
+      skTarget, h₁r', Option.bind_some, hop, Option.bind_some, ht', Option.map_some]
   obtain ⟨hjl, v, hej, hn⟩ := hj
   have hv : v = u := by
     have := (lookF_eq_some_iff ℓ t v).mpr ⟨j, hjl, hej, hn⟩
