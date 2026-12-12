@@ -17,8 +17,8 @@ public import LeanVM.Guest.B1.Tables.VtC.ADefs
 `ChildSegs.gkSt pv`: the state whose run `verify_bus_gkr` returned at its result `0`, a state of the
 capacity of `S.s4.state` (`gkSt_cap`); `verify_tables` reads only its capacity.
 
-`ChildSegs.ownW`: the eighteen own buffers' honest words, in allocation order (`vsAllocVars`): `claim_pool`,
-the stream padded, `table_rows`, `dims_g`, `kappa_base`, `zeta`, `ood_z`, `ood_value`, `fp_w`, `chi`,
+`ChildSegs.ownW`: the seventeen own buffers' honest words, in allocation order (`vsAllocVars`): `claim_pool`,
+the stream padded, `table_rows`, `dims_g`, `kappa_base`, `zeta`, `ood_z`, `fp_w`, `chi`,
 `idx_tab`, `bc_point`, `z_vals`, `slices`, `rho` (the `KECCAK` table's point's first `τ` coordinates, then
 one squeeze of the state `keccak_claims` returns), `word_weights` (`keccak_claims`' weights), the ring
 map's challenges, `c_table`.
@@ -37,7 +37,7 @@ namespace ChildSegs
 variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
 
 /-- `verify_bus_gkr`'s result among the results before. -/
-def gkRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD 8 ([], [])
+def gkRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD 6 ([], [])
 
 open Classical in
 /-- **The run `verify_bus_gkr` returned**: the address its result `0` names and a state of `S.s4.state`'s
@@ -80,10 +80,10 @@ noncomputable def rhoW : List E := S.kPt.take S.τ ++ ((⟨S.kcSt, []⟩ : Fs).s
 /-- **The own buffers' honest words**, in allocation order. -/
 noncomputable def ownW : List (List E) :=
   [S.H.poolW, vsStreamW (Coverage.childStream bytecode iv c), S.rowsN.map eOfNat, vsDimsW S.logMem S.hs,
-    vsKbW S.logMem S.hs, S.rG.2.1, S.oodZ, [S.oodV], S.wb.1, S.H.chiW, Tables.vtIdxcW, S.H.slots,
+    vsKbW S.logMem S.hs, S.rG.2.1, S.oodZ, S.wb.1, S.H.chiW, Tables.vtIdxcW, S.H.slots,
     S.kc.2.1, S.kc.2.2, S.rhoW, S.kcWs, S.rchs, S.ctab]
 
-theorem ownW_length : S.ownW.length = 18 := rfl
+theorem ownW_length : S.ownW.length = 17 := rfl
 
 end ChildSegs
 
