@@ -33,8 +33,9 @@ open LeanVM.Parameters
 
 /-! ## The rows -/
 
-/-- `HI32_X16`: a value read's cell 4, `(0, x^32 u)`, times it is `x^16 u`. -/
-def hi32x16W : E := word (guest_const% HI32_X16 % 2 ^ 64) (guest_const% HI32_X16 / 2 ^ 64)
+/-- `HI32_X16 = x⁻¹⁶·y⁻¹`: a value read's cell 4, `x^32 u·y`, times it is `x^16 u`. -/
+def hi32x16W : E :=
+  word (guest_const% HI32_X16 % 2 ^ 64) (guest_const% HI32_X16 / 2 ^ 64 % 2 ^ 64) (guest_const% HI32_X16 / 2 ^ 128)
 /-- `LX_D3_FRAME`: FRAME's bytes in a leanXMSS claim's cell 4. -/
 def lxD3Frame : E := word (guest_const% LX_D3_FRAME % 2 ^ 64) (guest_const% LX_D3_FRAME / 2 ^ 64)
 /-- `LX_M0_FRAME`: FRAME's bytes in a leanXMSS claim's cell 5. -/
@@ -45,8 +46,8 @@ def lxPad7 : E := word (guest_const% LX_PAD7 % 2 ^ 64) (guest_const% LX_PAD7 / 2
 def spD3Frame : E := word (guest_const% SP_D3_FRAME % 2 ^ 64) (guest_const% SP_D3_FRAME / 2 ^ 64)
 /-- `SP_PAD7`: a leanSPHINCS claim's cell 7's constant bytes. -/
 def spPad7 : E := word (guest_const% SP_PAD7 % 2 ^ 64) (guest_const% SP_PAD7 / 2 ^ 64)
-/-- `Y_INV`, `y⁻¹`. -/
-def yInvW : E := word (guest_const% Y_INV % 2 ^ 64) (guest_const% Y_INV / 2 ^ 64)
+/-- `Y_INV`, `y⁻¹ = y² + 1`. -/
+def yInvW : E := word (guest_const% Y_INV % 2 ^ 64) (guest_const% Y_INV / 2 ^ 64 % 2 ^ 64) (guest_const% Y_INV / 2 ^ 128)
 /-- `Y_TOWER`, `y`. -/
 def yTowerW : E := word (guest_const% Y_TOWER % 2 ^ 64) (guest_const% Y_TOWER / 2 ^ 64)
 /-- `GEN ** 16`. -/
