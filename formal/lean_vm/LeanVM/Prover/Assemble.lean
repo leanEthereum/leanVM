@@ -221,7 +221,8 @@ theorem toList_memTabA (hcols : ColsOk prog s q cols) {N : ℕ} (hN : 2 ^ s.logM
   have hy := y.isLt
   have hk : y.1 < 2 ^ kappa prog s (memCol 0) := hy
   rw [getD_powsA_gen (by omega), hcnt y hy, ← cell_eq hcols (memCol 0) hk,
-    ← cell_eq hcols (memCol 1) hk, refCol_memCol, refCol_memCol]
+    ← cell_eq hcols (memCol 1) hk, ← cell_eq hcols (memCol 2) hk, refCol_memCol, refCol_memCol,
+    refCol_memCol]
   rfl
 
 /-- The bytecode block's leaves, `cnt` its counts. -/
@@ -243,7 +244,7 @@ end
 ## Ring switching
 
 `corr_ringFast`: `ringFast point slices` makes the moves of the specification's
-`hRing point slices` (a grind and sixteen challenges, nothing sent), and the specification's
+`hRing point slices` (sixteen challenges, nothing sent), and the specification's
 result is the target with the weight `ringWeight point · (ringCoefficients f g)` of the
 executable's result.
 -/
@@ -273,7 +274,6 @@ theorem corr_ringFast (point slices : List E) :
         a.g.length = 8)
       (ringFast point slices) (hRing point slices) := by
   simp only [ringFast, hRing, Script.bind_eq, Script.pure_eq, show ringMapWidth = 8 from rfl]
-  refine Corr.bind_same _ fun _ ↦ ?_
   refine Corr.bind (fun a b h ↦ ?_) _ _ (corr_sampleN _)
   obtain ⟨rfl, hl⟩ := h
   refine Corr.ret_ret ⟨?_, rfl, by simp [hl], by simp [hl]⟩
@@ -309,7 +309,7 @@ def Script.AllRet {α : Type} (P : α → Prop) : Script α → Prop
   | .ret a => P a
   | .send _ k => Script.AllRet P k
   | .sample k => ∀ c, Script.AllRet P (k c)
-  | .grind _ k => Script.AllRet P k
+  | .grind k => Script.AllRet P k
   | .commit _ k => Script.AllRet P k
   | .query k => ∀ rows, Script.AllRet P (k rows)
 
@@ -319,7 +319,7 @@ theorem Script.AllRet.bind {α β : Type} {P : α → Prop} {Q : β → Prop} {f
   | .ret a, h => hk a h
   | .send _ k, h => Script.AllRet.bind hk k h
   | .sample k, h => fun c ↦ Script.AllRet.bind hk (k c) (h c)
-  | .grind _ k, h => Script.AllRet.bind hk k h
+  | .grind k, h => Script.AllRet.bind hk k h
   | .commit _ k, h => Script.AllRet.bind hk k h
   | .query k, h => fun rows ↦ Script.AllRet.bind hk (k rows) (h rows)
 
@@ -341,7 +341,7 @@ theorem Corr.bind_allRet {α γ δ : Type} {P : α → Prop} {S : γ → δ → 
   | .ret a, h => hk a h
   | .send _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
   | .sample k, h => fun c ↦ Corr.bind_allRet hk (k c) (h c)
-  | .grind _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
+  | .grind k, h => Corr.bind_allRet hk k h
   | .commit _ k, h => ⟨rfl, Corr.bind_allRet hk k h⟩
   | .query k, h => fun rows ↦ Corr.bind_allRet hk (k rows) (h rows)
 
@@ -368,8 +368,8 @@ theorem corr_sumcheckBy_lt {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
     obtain ⟨hlen, hev⟩ := hround pre st h hlt
     have hco : coeffsOf (count - 1) (fun x ↦ claimOf (pre ++ [x])) = round st :=
       coeffsOf_eq (by omega) (by omega) hev
-    simp only [sumcheckBy, hSumcheck, hco, ← wire_eq, Script.bind_assoc]
-    refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
+    simp only [sumcheckBy, hSumcheck, hco, ← wire_eq]
+    refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
     refine Corr.bind (fun a b hab ↦ ?_) _ _
       (corr_sumcheckBy_lt count hc hc' claimOf round fold Inv N hround hfold modes (pre ++ [c])
         (fold st c) (hfold pre st c h hlt)
@@ -644,11 +644,11 @@ coordinates, its values the layers' extensions there. -/
 theorem corr_gkrStep {L₀ L₁ L₂ : List E} {D k h : ℕ} (h₀ : L₀.length = 2 ^ D)
     (h₁ : L₁.length = 2 ^ D) (h₂ : L₂.length = 2 ^ D) {T₀ T₁ T₂ : Array E}
     (hT₀ : T₀.toList = up k L₀) (hT₁ : T₁.toList = up k L₁) (hT₂ : T₂.toList = up k L₂)
-    (s : GkrState) (hs : s.point.length + k + h = D) (hh : h ≤ 2) (last : Bool) :
+    (s : GkrState) (hs : s.point.length + k + h = D) (hh : h ≤ 2) :
     Corr (fun a b ↦ a = b ∧ b.point.length + k = D ∧
         b.values = [multilinearEval (up k L₀) b.point, multilinearEval (up k L₁) b.point,
           multilinearEval (up k L₂) b.point])
-      (gkrStepA T₀ T₁ T₂ h last s) (hStep L₀ L₁ L₂ k h last s) := by
+      (gkrStepA T₀ T₁ T₂ h s) (hStep L₀ L₁ L₂ k h s) := by
   have hC : ∀ L : List E, L.length = 2 ^ D → (up k L).length = 2 ^ (h + s.point.length) :=
     fun L hL ↦ length_up k (h + s.point.length) L (by rw [hL]; congr 1; omega)
   have hC' : ∀ L : List E, L.length = 2 ^ D → ∀ pre : List E, pre.length < s.point.length →
@@ -659,7 +659,7 @@ theorem corr_gkrStep {L₀ L₁ L₂ : List E} {D k h : ℕ} (h₀ : L₀.length
     have : 2 ^ 2 + 1 ≤ 2 ^ 128 := by norm_num
     omega
   unfold gkrStepA hStep
-  refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
+  refine Corr.bind_same _ fun c ↦ ?_
   have hround : ∀ pre st, StepInv (up k L₀) (up k L₁) (up k L₂) h s.point pre st →
       pre.length < s.point.length → (gkrRound h c st).length = 2 ^ h + 1 ∧
         ∀ x, polyEval (gkrRound h c st) x =
@@ -694,7 +694,7 @@ theorem corr_gkrStep {L₀ L₁ L₂ : List E} {D k h : ℕ} (h₀ : L₀.length
   rw [hlen, Nat.sub_self] at hI₀ hI₁ hI₂
   rw [toList_eq_child hI₀, toList_eq_child hI₁, toList_eq_child hI₂, hab]
   refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦
-    Corr.bind_same _ fun _ ↦ Corr.bind_allRet (fun y hy ↦ ?_) _ (allRet_sampleN h)
+    Corr.bind_allRet (fun y hy ↦ ?_) _ (allRet_sampleN h)
   have hx : b.1.length = s.point.length := by rw [← hab, hlen]
   refine ⟨rfl, by simp only [List.length_append, hy, hx]; omega, ?_⟩
   simp only
@@ -724,7 +724,7 @@ theorem corr_gkrLayers {L₀ L₁ L₂ : List E} {D : ℕ} (h₀ : L₀.length =
     simp only [gkrLayersA, hLayers]
     refine Corr.bind (fun a b hab ↦ ?_) _ _
       (corr_gkrStep h₀ h₁ h₂ (hA₀ 0 (by omega)) (hA₁ 0 (by omega)) (hA₂ 0 (by omega)) s
-        (by omega) (by norm_num) true)
+        (by omega) (by norm_num))
     obtain ⟨rfl, hpl, hv⟩ := hab
     exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ 0 a ⟨hpl, fun _ ↦ hv⟩
   | n + 2, s, hQ => by
@@ -733,12 +733,12 @@ theorem corr_gkrLayers {L₀ L₁ L₂ : List E} {D : ℕ} (h₀ : L₀.length =
     split_ifs
     · refine Corr.bind (fun a b hab ↦ ?_) _ _
         (corr_gkrStep h₀ h₁ h₂ (hA₀ (n + 1) (by omega)) (hA₁ (n + 1) (by omega))
-          (hA₂ (n + 1) (by omega)) s (by omega) (by norm_num) false)
+          (hA₂ (n + 1) (by omega)) s (by omega) (by norm_num))
       obtain ⟨rfl, hpl, hv⟩ := hab
       exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ (n + 1) a ⟨hpl, fun _ ↦ hv⟩
     · refine Corr.bind (fun a b hab ↦ ?_) _ _
         (corr_gkrStep h₀ h₁ h₂ (hA₀ n (by omega)) (hA₁ n (by omega)) (hA₂ n (by omega)) s
-          (by omega) (by norm_num) (n = 0))
+          (by omega) (by norm_num))
       obtain ⟨rfl, hpl, hv⟩ := hab
       exact corr_gkrLayers h₀ h₁ h₂ hA₀ hA₁ hA₂ n a ⟨hpl, fun _ ↦ hv⟩
 
@@ -863,11 +863,11 @@ theorem toList_pullLeaves (hcols : ColsOk prog s q cols) (alphas : List E) (β :
       (powsA gen (2 ^ max (verifierLayout prog s).logMemory (verifierLayout prog s).logBytecode))
       β alphas
       fun y ↦ ofK ((cols.getD memoryFinalCounters #[]).getD y 0)).toList =
-      memTab prog s q β alphas (colList prog s q (memCol 2))
+      memTab prog s q β alphas (colList prog s q (memCol 3))
     rw [layout_logMemory, layout_logBytecode]
     exact toList_memTabA hcols (Nat.pow_le_pow_right (by norm_num) (le_max_left _ _)) β _ _ _
       fun y hy ↦ by
-      have h := cell_eq hcols (memCol 2) (y := y) hy
+      have h := cell_eq hcols (memCol 3) (y := y) hy
       rw [refCol_memCol] at h
       exact h
   | 2, _ =>
@@ -1008,7 +1008,7 @@ end Share
 
 /-! ### The phase -/
 
-attribute [local irreducible] Corr Script.grindBits in
+attribute [local irreducible] Corr in
 /-- **The bus phase makes the moves of `hBus`**, from the instance's columns as arrays. -/
 theorem corr_busFast {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
     {cols : Array (Array K)} (hcols : ColsOk prog s q cols) :
@@ -1016,7 +1016,6 @@ theorem corr_busFast {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ 
   unfold busFast hBus
   dsimp only
   rw [busLayout_depth_verifier]
-  refine Corr.bind_same _ fun _ ↦ ?_
   refine Corr.bind (fun w w' hw ↦ ?_) _ _ (corr_sampleN _)
   obtain ⟨rfl, hlen⟩ := hw
   have hw16 : w.length = 16 := hlen
@@ -1029,20 +1028,22 @@ theorem corr_busFast {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ 
       (fun k hk ↦ by rw [getD_treeLayers _ _ k hk, toList_pullLeaves hcols])
       (fun k hk ↦ by rw [getD_treeLayers _ _ k hk, toList_countLeaves hcols]))
   obtain ⟨rfl, hpl, -⟩ := hg
-  have hm : ∀ (i : Fin 3) (z : List E),
+  have hm : ∀ (i : Fin 4) (z : List E),
       mleK (cols.getD (i : ℕ) #[]) z = multilinearEval (colList prog s q (memCol i)) z :=
     fun i z ↦ by rw [← refCol_memCol]; exact mleK_col hcols _ z
   have h0 : ∀ z, mleK (cols.getD memory0 #[]) z =
       multilinearEval (colList prog s q (memCol 0)) z := hm 0
   have h1 : ∀ z, mleK (cols.getD memory1 #[]) z =
       multilinearEval (colList prog s q (memCol 1)) z := hm 1
-  have h2 : ∀ z, mleK (cols.getD memoryFinalCounters #[]) z =
+  have h2 : ∀ z, mleK (cols.getD memory2 #[]) z =
       multilinearEval (colList prog s q (memCol 2)) z := hm 2
+  have h3 : ∀ z, mleK (cols.getD memoryFinalCounters #[]) z =
+      multilinearEval (colList prog s q (memCol 3)) z := hm 3
   have hb : ∀ z, mleK (cols.getD bytecodeFinalCounters #[]) z =
       multilinearEval (colList prog s q bfcntCol) z := fun z ↦ by
     rw [← refCol_bfcntCol]; exact mleK_col hcols _ z
   unfold memVals mfVal bfVal
-  rw [h0, h1, h2, hb, layout_logMemory, layout_logBytecode]
+  rw [h0, h1, h2, h3, hb, layout_logMemory, layout_logBytecode]
   refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ ?_
   have hz : (g.2.1.take prog.logSize).length = prog.logSize :=
     length_take_of_le (hpl ▸ logSize_le_busDepth prog s)
@@ -1504,8 +1505,8 @@ theorem corr_sumcheckBy_le {σ : Type} (count : ℕ) (hc : 1 ≤ count) (hc' : c
     obtain ⟨hlen, hev⟩ := hround pre st h hlt
     have hco : coeffsOf (count - 1) (fun x ↦ claimOf (pre ++ [x])) = round st :=
       coeffsOf_eq (by omega) (by omega) hev
-    simp only [sumcheckBy, hSumcheck, hco, ← wire_eq, Script.bind_assoc]
-    refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
+    simp only [sumcheckBy, hSumcheck, hco, ← wire_eq]
+    refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun c ↦ ?_
     refine Corr.bind (fun a b hab ↦ ?_) _ _
       (corr_sumcheckBy_le count hc hc' claimOf round fold Inv N hround hfold modes (pre ++ [c])
         (fold st c) (hfold pre st c h hlt)
@@ -1817,13 +1818,13 @@ theorem corr_tableFast (cols : Array (Array K))
     (hb : BusGood prog s q bus) :
     Corr (fun _ _ ↦ True) (tableFast cols logs bus) (hTable prog s q bus) := by
   subst hlogs
-  show Corr _ ((Script.grindBits (grindingBits (xiCount - 1))).bind fun _ ↦ Script.sampleE.bind fun xi ↦
+  show Corr _ (Script.sampleE.bind fun xi ↦
       (sumcheckBy (tableRound bus.point (tableLogs s) (tableTermsOf xi bus)
           (tableSigmas bus.point (tableLogs s) (tableTermsOf xi bus) (tableInit cols)))
         (tableFold bus.point (tableLogs s)) (List.replicate (nRounds s) none)
         ⟨tableInit cols, Array.replicate 6 1, nRounds s⟩).bind fun r ↦
       Script.sendList (tableEvals r.2))
-    ((Script.grindBits (grindingBits (xiCount - 1))).bind fun _ ↦ Script.sampleE.bind fun xi ↦
+    (Script.sampleE.bind fun xi ↦
       (hSumcheck 4 (claimOf prog s q (cpOf xi) (fpOf xi) bus) (List.replicate (nRounds s) none)
         []).bind fun r ↦
       (Script.sendList ((pairsAt prog s q bus r.1.reverse).flatMap (·.2))).bind fun _ ↦
@@ -1890,7 +1891,7 @@ theorem corr_tableFast (cols : Array (Array K))
     generalize nRounds s = n at hs hk ⊢
     exact Corr.bind hk _ _ hs
   generalize nRounds s = n at key ⊢
-  exact Corr.bind_same _ fun _ ↦ Corr.bind_same Script.sampleE key
+  exact Corr.bind_same Script.sampleE key
 
 end
 
@@ -2132,19 +2133,6 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
       · rfl
     · obtain ⟨h1, h2⟩ := addFull_spec μ (ClaimDesc.ring layout target point f g).denote.1 s acc
       exact ⟨by rw [h1, hs], fun y hy ↦ h2 y (by rw [hs]; exact hy)⟩
-  | ood z value =>
-    simp only [addClaim]
-    split
-    · rename_i hz
-      obtain ⟨h1, h2⟩ := addSlice_spec 0 (eqTable z) s (eqTable z).size acc
-      refine ⟨by rw [h1, hs], fun y hy ↦ ?_⟩
-      have hy' : y < (eqTable z).size := by rw [size_eqTable, hz]; exact hy
-      rw [h2 y (by rw [hs]; exact hy), ite_T ⟨Nat.zero_le _, by omega⟩, Nat.sub_zero,
-        getD_eqTable_eqKernel, Complete.getD_eqKernel _ _ (by rw [hz]; exact hy), hz]
-      simp only [ClaimDesc.denote]
-      rw [eqEval_comm]
-    · obtain ⟨h1, h2⟩ := addFull_spec μ (ClaimDesc.ood z value).denote.1 s acc
-      exact ⟨by rw [h1, hs], fun y hy ↦ h2 y (by rw [hs]; exact hy)⟩
 
 theorem basisNat_aux (μ : ℕ) : ∀ (L : List (E × ClaimDesc)) (acc : Array E), acc.size = 2 ^ μ →
     (L.foldl (fun acc sd ↦ addClaim μ acc sd.1 sd.2) acc).size = 2 ^ μ ∧
@@ -2342,8 +2330,7 @@ end KeccakGkr
   (`LeanVM.Prover.honestScript`) of the execution's witness (`witness?`) makes the moves of the
   specification's honest script `honestProver prog s ρ q (leanVmPhases prog s q)` at the
   witness `skelWitness prog input t.image t.runSkels`, its sizes and its stack: the announcement,
-  the stack's commitment (`stackWordFast_eq`), its out-of-domain sample (`corr_oodFast`: the
-  stack's extension off its array, `mleK_stack`), the bus (`corr_busFast`), the table sumcheck
+  the stack's commitment (`stackWordFast_eq`), the bus (`corr_busFast`), the table sumcheck
   (`corr_tableFast`, which needs the bus's result true: `BusGood`), the public input, the Keccak
   phase (`corr_keccakPhase`, which needs the virtual claims' point of the table's height), ring
   switching (`corr_ringFast`) and the opening (`corr_openingFast`). Each of the first four runs
@@ -2372,7 +2359,7 @@ theorem AllRet.mono {P Q : α → Prop} (hPQ : ∀ a, P a → Q a) :
   | .ret a, h => hPQ a h
   | .send _ k, h => AllRet.mono hPQ k h
   | .sample k, h => fun c ↦ AllRet.mono hPQ (k c) (h c)
-  | .grind _ k, h => AllRet.mono hPQ k h
+  | .grind k, h => AllRet.mono hPQ k h
   | .commit _ k, h => AllRet.mono hPQ k h
   | .query k, h => fun rows ↦ AllRet.mono hPQ (k rows) (h rows)
 
@@ -2383,7 +2370,7 @@ def Script.NoQuery {α : Type} : Script α → Prop
   | .ret _ => True
   | .send _ k => Script.NoQuery k
   | .sample k => ∀ c, Script.NoQuery (k c)
-  | .grind _ k => Script.NoQuery k
+  | .grind k => Script.NoQuery k
   | .commit _ k => Script.NoQuery k
   | .query _ => False
 
@@ -2392,7 +2379,7 @@ theorem Script.NoQuery.bind {α β : Type} {f : α → Script β} (hk : ∀ a, S
   | .ret a, _ => hk a
   | .send _ k, h => Script.NoQuery.bind hk k h
   | .sample k, h => fun c ↦ Script.NoQuery.bind hk (k c) (h c)
-  | .grind _ k, h => Script.NoQuery.bind hk k h
+  | .grind k, h => Script.NoQuery.bind hk k h
   | .commit _ k, h => Script.NoQuery.bind hk k h
   | .query _, h => h.elim
 
@@ -2426,19 +2413,15 @@ theorem nq_grindBits (b : ℕ) : Script.NoQuery (Script.grindBits b) := by
   unfold Script.grindBits
   split <;> trivial
 
-theorem nq_grindSample (b : ℕ) : Script.NoQuery (Script.grindSample b) := by
-  unfold Script.grindSample Script.sampleE
-  split <;> exact fun _ ↦ trivial
-
 /-- One step of a script of sends, grinds and challenges: a primitive, or split a `bind`. -/
 macro "nqstep" : tactic => `(tactic| first
   | exact nq_ret _ | exact noQuery_sendList _ | exact nq_sendE _ | exact nq_grindBits _
-  | exact nq_grindSample _ | exact nq_sampleE | exact noQuery_sampleN _
+  | exact nq_sampleE | exact noQuery_sampleN _
   | refine nq_bind ?_ fun _ ↦ ?_)
 
 /- The scripts are kept folded: a failed match must not evaluate a grind's bits or a sumcheck's
 rounds. -/
-attribute [local irreducible] Script.bind Script.grindBits Script.grindSample Script.sendList
+attribute [local irreducible] Script.bind Script.grindBits Script.sendList
   Script.sampleN Script.sendE Script.sampleE
 
 theorem noQuery_hSumcheck (count : ℕ) (claimOf : List E → E) :
@@ -2446,14 +2429,14 @@ theorem noQuery_hSumcheck (count : ℕ) (claimOf : List E → E) :
   | [], _ => trivial
   | _ :: modes, pre => by
     simp only [hSumcheck]
-    exact nq_bind (nq_bind (noQuery_sendList _) fun _ ↦ nq_grindBits _) fun _ ↦
+    exact nq_bind (noQuery_sendList _) fun _ ↦
       nq_bind nq_sampleE fun c ↦ nq_bind (noQuery_hSumcheck count claimOf modes (pre ++ [c]))
         fun _ ↦ nq_ret _
 
 attribute [local irreducible] hSumcheck
 
-theorem noQuery_hStep (L₀ L₁ L₂ : List E) (k step : ℕ) (last : Bool) (s : GkrState) :
-    Script.NoQuery (hStep L₀ L₁ L₂ k step last s) := by
+theorem noQuery_hStep (L₀ L₁ L₂ : List E) (k step : ℕ) (s : GkrState) :
+    Script.NoQuery (hStep L₀ L₁ L₂ k step s) := by
   unfold hStep
   repeat' (first | exact noQuery_hSumcheck _ _ _ _ | nqstep)
 
@@ -2464,12 +2447,12 @@ theorem noQuery_hLayers (L₀ L₁ L₂ : List E) :
   | 0, _ => trivial
   | 1, s => by
     simp only [hLayers]
-    exact nq_bind (noQuery_hStep _ _ _ _ _ _ _) fun _ ↦ noQuery_hLayers L₀ L₁ L₂ 0 _
+    exact nq_bind (noQuery_hStep _ _ _ _ _ _) fun _ ↦ noQuery_hLayers L₀ L₁ L₂ 0 _
   | n + 2, s => by
     simp only [hLayers]
     split
-    · exact nq_bind (noQuery_hStep _ _ _ _ _ _ _) fun _ ↦ noQuery_hLayers L₀ L₁ L₂ (n + 1) _
-    · exact nq_bind (noQuery_hStep _ _ _ _ _ _ _) fun _ ↦ noQuery_hLayers L₀ L₁ L₂ n _
+    · exact nq_bind (noQuery_hStep _ _ _ _ _ _) fun _ ↦ noQuery_hLayers L₀ L₁ L₂ (n + 1) _
+    · exact nq_bind (noQuery_hStep _ _ _ _ _ _) fun _ ↦ noQuery_hLayers L₀ L₁ L₂ n _
 
 theorem noQuery_hGkr (D : ℕ) (L₀ L₁ L₂ : List E) : Script.NoQuery (hGkr D L₀ L₁ L₂) := by
   unfold hGkr
@@ -2511,7 +2494,7 @@ theorem noQuery_hPack (F : List E → E) :
   | [], _ => trivial
   | _ :: rs, acc => by
     simp only [hPack]
-    exact nq_bind (nq_bind (noQuery_sendList _) fun _ ↦ nq_grindBits _) fun _ ↦
+    exact nq_bind (noQuery_sendList _) fun _ ↦
       nq_bind nq_sampleE fun c ↦ nq_bind (noQuery_hPack F rs (acc ++ [c])) fun _ ↦ nq_ret _
 
 attribute [local irreducible] hPack
@@ -2571,11 +2554,10 @@ theorem corr_alongside {α β γ : Type} [Inhabited β] {R : Commits → α → 
     intro H P cs hn hc hf
     cases H <;> cases P <;> simp only [Corr, Follows, Script.alongside] at hc hf ⊢
     exact fun c ↦ ih c _ _ _ (hn c) (hc c) (hf c)
-  | grind o k ih =>
+  | grind k ih =>
     intro H P cs hn hc hf
     cases H <;> cases P <;> simp only [Corr, Follows, Script.alongside] at hc hf ⊢
-    obtain ⟨rfl, hc⟩ := hc
-    exact ⟨rfl, ih _ _ _ hn hc hf⟩
+    exact ih _ _ _ hn hc hf
   | commit w k ih =>
     intro H P cs hn hc hf
     cases H <;> cases P <;> simp only [Corr, Follows, Script.alongside] at hc hf ⊢
@@ -2598,7 +2580,7 @@ theorem follows_of_bind_ret {α β γ : Type} {R : Commits → α → γ → Pro
   | sample k ih =>
     intro P cs h; cases P <;> simp only [Follows, VerifierProgram.bind] at h ⊢
     exact fun c ↦ ih c _ _ (h c)
-  | grind o k ih =>
+  | grind k ih =>
     intro P cs h; cases P <;> simp only [Follows, VerifierProgram.bind] at h ⊢; exact ih _ _ h
   | commit W k ih =>
     intro P cs h; cases P <;> simp only [Follows, VerifierProgram.bind] at h ⊢
@@ -2623,7 +2605,7 @@ theorem follows_and_allRet {α β : Type} {R : Commits → α → β → Prop} {
   | sample k ih =>
     intro P cs h hq; cases P <;> simp only [Follows] at h ⊢
     cases hq with | sample hk => exact fun c ↦ ih c _ _ (h c) (hk c)
-  | grind o k ih =>
+  | grind k ih =>
     intro P cs h hq; cases P <;> simp only [Follows] at h ⊢
     cases hq with | grind hk => exact ih _ _ h hk
   | commit W k ih =>
@@ -2645,31 +2627,6 @@ theorem layoutOk_verifierLayout {prog : LeanIsaProgram} {s : Sizes} (h : LayoutO
   simp only [h, ↓reduceIte] at e
   exact Claims.buildLayout_ok e
 
-/-! ### The commitment's out-of-domain sample -/
-
-/-- The stack's extension off its array is the out-of-domain claim's value. -/
-theorem mleK_stack {μ : ℕ} (q : Column μ) (z : List E) (hz : z.length = μ) :
-    mleK q.values.toArray z = oodValue q z := by
-  rw [mleK_eq, Whir.Complete.multilinearEval_eq_sum μ _ z (by simp) hz, Finset.sum_range, oodValue]
-  refine Finset.sum_congr rfl fun x _ ↦ ?_
-  have hs : (x : ℕ) < q.values.toArray.size := by simp
-  rw [mul_comm, Whir.Complete.eqEval_comm, List.getD_eq_getElem _ _ (by simp), List.getElem_map,
-    Array.getElem_toList]
-  simp only [Vector.getD, Array.getD, hs, ↓reduceDIte]
-  rfl
-
-/-- **The executable out-of-domain sample makes the specification's moves**, and the
-specification's claim is the executable's point and value. -/
-theorem corr_oodFast {μ : ℕ} (q : Column μ) :
-    Corr (fun a b ↦ b = (fun x ↦ eqEval a.1 x, a.2)) (oodFast μ q.values.toArray) (hOod q) := by
-  unfold oodFast hOod
-  refine Corr.bind_same _ fun _ ↦ ?_
-  refine Corr.bind (fun a b h ↦ ?_) _ _ (corr_sampleN μ)
-  obtain ⟨rfl, hl⟩ := h
-  dsimp only
-  rw [mleK_stack q a hl]
-  exact Corr.bind_same _ fun _ ↦ Corr.ret_ret rfl
-
 /-! ### The honest script makes the specification's moves -/
 
 section Honest
@@ -2681,7 +2638,7 @@ theorem getD_tableLogs_keccak (s : Sizes) : (tableLogs s).getD opKeccak 0 = s.τ
 
 attribute [local irreducible] Corr Script.bind Script.NoQuery Script.alongside hBus hTable hPub
   hKeccakPhase hRing honestOpening busFast tableFast KeccakGkr.keccakPhaseProve ringFast
-  openingFast hOod oodFast in
+  openingFast in
 /-- **The honest script makes the specification's moves** at the execution's witness, its
 sizes and its stack. -/
 theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30)
@@ -2708,9 +2665,6 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
   simp only [Script.bind_eq, Script.bind_assoc, hWann, stackLog_verifierLayout, hWstack,
     Enc.stackWordFast_eq hμ]
   refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ ?_
-  -- the commitment's out-of-domain sample
-  refine Corr.bind (fun ood ood' hood ↦ ?_) _ _ (corr_oodFast q)
-  subst hood
   -- the bus, beside `verifyBusBalance`
   refine Corr.bind (fun _ bus hb ↦ ?_) _ _ (corr_alongside _ _ _ [] (noQuery_hBus prog s q)
     (corr_busFast hcols) (follows_and_allRet _ _ _
@@ -2753,14 +2707,12 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
   refine Corr.bind (fun r rs hr ↦ ?_) _ _ (corr_ringFast kr.1 kr.2)
   obtain ⟨rfl, -, -, -⟩ := hr
   have hcl : ∀ L : List ColumnClaim, (RingOut.claim r (verifierLayout prog s) ::
-      L.map (ClaimDesc.column (verifierLayout prog s)) ++ [ClaimDesc.ood ood.1 ood.2]).map
-        ClaimDesc.denote =
+      L.map (ClaimDesc.column (verifierLayout prog s))).map ClaimDesc.denote =
       openingClaims prog s (r.target, fun rPrime ↦ ringWeight r.point rPrime
-        (Protocol.Ring.ringCoefficients r.f r.g)) L (fun x ↦ eqEval ood.1 x, ood.2) := by
+        (Protocol.Ring.ringCoefficients r.f r.g)) L := by
     intro L
-    simp only [openingClaims, RingOut.claim, ClaimDesc.denote, List.map_cons, List.map_append,
-      List.map_map, Function.comp_def, Protocol.Ring.verifier_ringCoefficients, List.map_nil,
-      List.cons_append]
+    simp only [openingClaims, RingOut.claim, ClaimDesc.denote, List.map_cons, List.map_map,
+      Function.comp_def, Protocol.Ring.verifier_ringCoefficients]
     rfl
   rw [← hcl, ← Script.bind_ret (openingFast _ _ _ _)]
   exact Corr.bind (fun _ _ _ ↦ by unfold Corr; trivial) _ _ (corr_openingFast ρ q _)
