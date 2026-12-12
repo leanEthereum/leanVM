@@ -19,14 +19,15 @@
 //! rides the proof.
 //!
 //! Security: every supported rate ([`MIN_LOG_INV_RATE`]..=[`MAX_LOG_INV_RATE`]) uses
-//! list decoding and round-by-round soundness ([`crate::SECURITY_BITS`]). The root commitment takes no OOD sample:
-//! the PCS is list binding. Each deeper commitment takes one inside the opening. The base-field
+//! list decoding with OOD binding and round-by-round soundness ([`crate::SECURITY_BITS`]). L0 takes its OOD sample
+//! right after its root ([`::pcs::ood`]); each deeper commitment takes one inside the opening. The base-field
 //! commitment only shrinks the level-0 symbols to 8 bytes; every random
 //! ingredient is sampled from `E`.
 
 use crate::transcript::ProverState;
 use primitives::field::F64;
 
+use ::pcs::ood::ood_sample;
 use ::pcs::stack_open::open_batch_mixed_whir_stacked;
 pub use ::pcs::stack_open::{RingSwitchClaim, RingSwitchOpen, StackClaim};
 use ::pcs::whir::{ProverData, commit as whir_commit};
@@ -54,11 +55,13 @@ pub struct Committed {
     pub mu: usize,
     /// L0 inverse-rate logarithm bound into the transcript before this commitment.
     pub log_inv_rate: usize,
+    /// The OOD sample's claim ([`::pcs::ood`]), which the opening discharges after the caller's.
+    pub ood: StackClaim,
 }
 
 /// Commit a `K`-valued witness of `2^μ` words (`μ ≥ MIN_STACKED_LOG`, from
-/// `placements_of`), and bind its root into the transcript
-/// before any challenge is sampled.
+/// `placements_of`), bind its root into the transcript
+/// before any challenge is sampled, and take its OOD sample ([`::pcs::ood`]).
 ///
 /// `witness` is the stack truncated to the lane blocks that carry data
 /// ([`crate::cpu::StackShape::committed_len`]); the zero tail past them is
@@ -77,10 +80,12 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
     );
     let (commitment, prover_data) = whir_commit(witness, mu, log_inv_rate);
     ps.add_root(&commitment.root);
+    let ood = ood_sample(ps, witness, mu);
     Committed {
         prover_data,
         mu,
         log_inv_rate,
+        ood,
     }
 }
 
@@ -103,12 +108,14 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
 /// There is no plain (non-ring-switch) path: the witness ALWAYS carries a `q_keccak`
 /// sub-block (§cpu), so every opening is stacked.
 ///
-/// The opening consumes the commitment: it frees the codeword and tree once the L0 queries are answered.
+/// The OOD sample's claim follows `points`. The opening consumes the commitment: it frees the codeword and tree once
+/// the L0 queries are answered.
 pub fn open(ps: &mut ProverState, c: Committed, q: Vec<F64>, points: &[StackClaim], ring: &RingSwitchOpen) {
     let lane_block = 1usize << (c.mu - LOG_BATCH);
     assert_eq!(q.len() % lane_block, 0, "witness must be whole committed lanes");
     assert!(q.len() <= 1usize << c.mu, "witness must fit the announced size");
     let cfg = verifier::derive_config(c.mu, c.log_inv_rate)
         .unwrap_or_else(|e| panic!("whir config for mu={}, log_inv_rate={}: {e}", c.mu, c.log_inv_rate));
-    open_batch_mixed_whir_stacked(ps, c.mu, q, c.prover_data, &cfg, points, ring)
+    let points = [points, &[c.ood]].concat();
+    open_batch_mixed_whir_stacked(ps, c.mu, q, c.prover_data, &cfg, &points, ring)
 }

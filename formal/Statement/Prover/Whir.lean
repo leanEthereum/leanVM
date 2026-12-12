@@ -60,14 +60,18 @@ inductive ClaimDesc where
   | ring (layout : Layout) (target : E) (point f g : List E)
   /-- A column claim. -/
   | column (layout : Layout) (claim : ColumnClaim)
+  /-- The stack commitment's out-of-domain claim: the stack's multilinear at `z` is `value`. -/
+  | ood (z : List E) (value : E)
 
 /-- **The stack claim a description stands for**: the ring-switching claim with the weight
-`ringWeight point · (ringCoefficients f g)`, or the column claim on the stack. -/
+`ringWeight point · (ringCoefficients f g)`, the column claim on the stack, or the out-of-domain
+claim. -/
 def ClaimDesc.denote : ClaimDesc → StackClaim
   | .ring layout target point f g =>
     ringSwitchClaim layout target fun rPrime ↦ ringWeight point rPrime (ringCoefficients f g)
   | .column layout c =>
     (fun x ↦ eqEval ((layout.placement c.column).stackPoint c.point layout.stackLog) x, c.value)
+  | .ood z value => (fun x ↦ eqEval z x, value)
 
 /-- The ring-switching claim of ring switching's result. -/
 def RingOut.claim (r : RingOut) (layout : Layout) : ClaimDesc :=
@@ -111,7 +115,8 @@ def addFull (μ : Nat) (w : List E → E) (s : E) (acc : Array E) : Array E :=
   Array.ofFn (n := acc.size) fun y ↦ acc.getD y.val 0 + s * w (cubePoint μ y.val)
 
 /-- Add `s` times a claim's weight on the cube of `2^μ` positions, in the stack's order: a column
-claim's equality kernel on its block, the ring claim's `Φ ∘ eq` on the block of `q_keccak`. -/
+claim's equality kernel on its block, the ring claim's `Φ ∘ eq` on the block of `q_keccak`, the
+out-of-domain claim's equality kernel on the whole stack. -/
 def addClaim (μ : Nat) (acc : Array E) (s : E) (d : ClaimDesc) : Array E :=
   match d with
   | .column layout c =>
@@ -126,6 +131,11 @@ def addClaim (μ : Nat) (acc : Array E) (s : E) (d : ClaimDesc) : Array E :=
         g.length = ringMapWidth then
       let vals := (eqTable point).map (ringPhi f g)
       addSlice (blockOff μ pl.variableCount pl.index) vals s vals.size acc
+    else addFull μ d.denote.1 s acc
+  | .ood z _ =>
+    if z.length = μ then
+      let vals := eqTable z
+      addSlice 0 vals s vals.size acc
     else addFull μ d.denote.1 s acc
 
 /-- The batched weight `Σ_k s_k·w_k` on the cube, in the stack's order. -/

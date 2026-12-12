@@ -39,7 +39,7 @@ variable {σ : Val}
 /-- `opening_first`'s block: its slot, its row's dispatch, its walk. -/
 theorem oqFirstA_calls {s : Oq} {row : List FnId} {args rets : List V} :
     (∀ f, Stmt.call f args rets ∉ oqFirstA s row) ∧ ∀ x fs, Stmt.dispatch x fs args rets ∈ oqFirstA s row →
-      fs = row ∧ args = [.n oqFCoefs, .n 13] ∧ rets = [.n 15, .n 16] := by
+      fs = row ∧ args = [.n oqFEqw, .n 13] ∧ rets = [.n 15, .n 16] := by
   have hW := oqWalkT_flat s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs) (.n oqFCap) (.n oqFFlags)
     true 0 15 (oqBd s oqAf + 4) oqAf true
   have hS := flat_of_atoms (oqSlotT_atoms (.n oqFQueries) (.n oqFNLast) 8)
@@ -108,7 +108,7 @@ theorem oqFirst_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
     (hAC.mono fun a ha ↦ oqFirstA_mem_walk ha).blockOk (oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _)
   have hstore : LoadHolds rd (σ (.n oqFLinks)) 1 (σ (.n oqAf)) := hW.atom oqWalkT_mem_store
   have hprev : LoadHolds rd (σ (.n oqFLinks)) 0 (σ (oqPv s oqAf)) := hW.atom oqWalkT_mem_prev
-  have hdisp : Stmt.dispatch (.n oqFZeros) row [.n oqFCoefs, .n 13] [.n 15, .n 16] ∈ oqFirstA s row := by
+  have hdisp : Stmt.dispatch (.n oqFZeros) row [.n oqFEqw, .n 13] [.n 15, .n 16] ∈ oqFirstA s row := by
     unfold oqFirstA; simp
   refine
     { own := fun S hS ↦ ?_

@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Whir.LevelB
 
-  A level's high part, queries and glue (`osHsMid`, `osHsFinal`, `osQueries`, `osGlue`), soundly,
+  A level's final polynomial, queries and glue (`osHsFinal`, `osQueries`, `osGlue`), soundly,
   block by block.
 -/
 
@@ -13,14 +13,13 @@ import LeanVM.Guest.B1.Whir.Commit
 import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
-# A level's high part, queries and glue
+# A level's final polynomial, queries and glue
 
 * `osHsCoefs_val`: each coefficient read from `src` and stored at `dst` times its normalizer
-  `word (sc c) 0`; `osHsMid_sound`, `osHsFinal_sound`: a non-final level's high part (from `sent`
-  into `level_hs`) and the final lane (from `final_msg` into a fresh `hs`).
+  `word (sc c) 0`; `osHsFinal_sound`: the final polynomial (from `final_msg` into a fresh `hs`).
 * `osQueries_sound`: the dispatch on the rate into `level_queries` on `λ` (`0` at the final
-  level), the round coefficients, the high part, the queries' cells, `zeros` and the window table;
-  its returned root's cells those in `level_roots`.
+  level), the level's alphas, the final polynomial (`0` at a non-final level), the queries' cells,
+  `zeros` and the window table; its returned root's cells those in `level_roots`.
 * `osGlue_sound`: the claim plus `λ·y0`, `λ` into `ood_scalars`, `λ²·λ^n` into `level_scales`,
   `1/(λ + is_zero(λ))` into `level_lam_invs`.
 -/
@@ -35,14 +34,14 @@ open LeanVM.Protocol.Verifier
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
-/-! ## The high part -/
+/-! ## The final polynomial -/
 
-/-- **The scaled coefficients** (`osHsCoefs`): coefficient `c` read from `src·g^(si + c)` and
-stored at `dst·g^(di + c)` times its normalizer `word (sc c) 0`. -/
-theorem osHsCoefs_val (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
-    ∀ (n i k : ℕ), AllOk C rd σ (osHsCoefs src dst sc si di n i k).1 →
-      ∀ c, i ≤ c → c < i + n → ∃ v, LoadHolds rd (σ (.n src)) (si + c) v ∧
-        LoadHolds rd (σ (.n dst)) (di + c) (v * word (sc c) 0)
+/-- **The scaled coefficients** (`osHsCoefs`): coefficient `c` read from `src·g^c` and stored at
+`dst·g^c` times its normalizer `word (sc c) 0`. -/
+theorem osHsCoefs_val (src dst : ℕ) (sc : ℕ → ℕ) :
+    ∀ (n i k : ℕ), AllOk C rd σ (osHsCoefs src dst sc n i k).1 →
+      ∀ c, i ≤ c → c < i + n → ∃ v, LoadHolds rd (σ (.n src)) c v ∧
+        LoadHolds rd (σ (.n dst)) c (v * word (sc c) 0)
   | 0, _, _, _, c, h1, h2 => absurd h2 (by omega)
   | n + 1, i, k, hok, c, h1, h2 => by
     simp only [osHsCoefs, allOk_append] at hok
@@ -58,32 +57,21 @@ theorem osHsCoefs_val (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
           holds_const, holds_mul, osLd, osCst, osMul] at h0
         obtain ⟨l, cs, m, st⟩ := h0
         exact ⟨_, l, by rw [m, cs] at st; exact st⟩
-    · exact osHsCoefs_val src dst sc si di n (i + 1) _ hok.2 c (by omega) (by omega)
+    · exact osHsCoefs_val src dst sc n (i + 1) _ hok.2 c (by omega) (by omega)
 
-/-- **A non-final level's high part, normalized**: coefficient `c` of the high part
-read from `sent` past the root, stored in `level_hs` times its normalizer. -/
-theorem osHsMid_sound {lvl : ℕ} {lv : OsLv} {st : OsSt} (hok : AllOk C rd σ (osHsMid c lvl lv st).1) :
-    (∀ i < lv.folds, ∃ v, LoadHolds rd (σ (.n st.sent)) (2 + i) v ∧
-      LoadHolds rd (σ (.n (osHs c))) (lvl * hsStride + i)
-        (v * word (hsScale lv.vanish lv.highBits i (vanishInv (lv.vanish + lv.logCols))) 0)) ∧
-      (osHsMid c lvl lv st).2 = { st with k := (osHsMid c lvl lv st).2.k } :=
-  ⟨fun i hi ↦ osHsCoefs_val _ _ _ _ _ _ _ _ hok i (Nat.zero_le _) (by omega), rfl⟩
-
-/-- **The final lane, normalized**: coefficient `c` read from `final_msg`, stored in
-a fresh `hs` times its normalizer. -/
+/-- **The final polynomial, normalized**: coefficient `c` read from `final_msg`, stored in a fresh
+`hs` times its normalizer. -/
 theorem osHsFinal_sound {c : OsCfg} {lv : OsLv} {st : OsSt}
     (hok : AllOk C rd σ (osHsFinal c lv st).1) :
-    (∀ i < c.yrLen + lv.folds, ∃ v, LoadHolds rd (σ (.n (osFmsg c))) i v ∧
+    (∀ i < c.yrLen, ∃ v, LoadHolds rd (σ (.n (osFmsg c))) i v ∧
       LoadHolds rd (σ (.n (osHsFinal c lv st).2.hs)) i
-        (v * word (hsScale lv.vanish (c.yrLog + 1) i 1) 0)) ∧
+        (v * word (hsScale lv.vanish c.yrLog i 1) 0)) ∧
       (osHsFinal c lv st).2 = { st with
         k := (osHsFinal c lv st).2.k
         hs := (osHsFinal c lv st).2.hs } := by
   unfold osHsFinal at hok ⊢
   simp only [allOk_append] at hok
-  refine ⟨fun i hi ↦ ?_, rfl⟩
-  have := osHsCoefs_val _ _ _ _ _ _ _ _ hok.2 i (Nat.zero_le _) (by omega)
-  simpa using this
+  exact ⟨fun i hi ↦ osHsCoefs_val _ _ _ _ _ _ hok.2 i (Nat.zero_le _) (by omega), rfl⟩
 
 /-! ## The glue -/
 
@@ -107,19 +95,18 @@ theorem osGlue_sound {lvl : ℕ} {st : OsSt} (hok : AllOk C rd σ (osGlue c lvl 
 
 /-! ## The queries -/
 
-/-- The `level_queries` call's arguments: `λ` (`0` at the final level), the round coefficients,
-the high part, the level's queries' cells, `zeros`, the window table. -/
+/-- The `level_queries` call's arguments: `λ` (`0` at the final level), the level's alphas, the
+final polynomial normalized (`0` at a non-final level), the level's queries' cells, `zeros`, the
+window table. -/
 def osQArgs (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st : OsSt) : List E :=
-  [if lvl = c.yrLevel then 0 else σ (.n st.lam),
-    σ (.n (osCoefs c)) * gen ^ (2 * lv.foldsOff),
-    if lvl = c.yrLevel then σ (.n st.hs) else σ (.n (osHs c)) * gen ^ (lvl * hsStride),
+  [if lvl = c.yrLevel then 0 else σ (.n st.lam), σ (.n (osFch c)) * gen ^ lv.foldsOff,
+    if lvl = c.yrLevel then σ (.n st.hs) else 0,
     σ (.n (osQpos c)) * gen ^ lv.posOff, σ (.n (osZeros c)), σ (.n osTabs)]
 
 /-- **The level's queries**: the dispatch on the rate into `level_queries` on its arguments,
 the root it returns that in `level_roots`. -/
 theorem osQueries_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (hr : LvRate σ c lvl lv)
-    (hm : MatsOk σ st.mats) (hf : 2 * lv.foldsOff < u128Bound)
-    (hh : lvl * hsStride < u128Bound) (hlp : σ (.n st.lp) = σ (.n (osQpos c)) * gen ^ lv.posOff)
+    (hm : MatsOk σ st.mats) (hf : lv.foldsOff < u128Bound) (hlp : σ (.n st.lp) = σ (.n (osQpos c)) * gen ^ lv.posOff)
     (hok : AllOk C rd σ (osQueries c lvl lv st).1) :
     (osQCallOf c lvl lv st).1.map σ = osQArgs σ c lvl lv st ∧
       C (osQueriesName c lvl lv) (osQArgs σ c lvl lv st) ((osQCallOf c lvl lv st).2.map σ) ∧
@@ -148,11 +135,11 @@ theorem osQueries_sound {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (hr : Lv
       rw [hli, ecf, hlp, word_zero]
     · simp [osRun, List.range_succ]
   · simp only [hfin, ↓reduceIte] at hcf hhp hli hC l0 l1 ⊢
+    simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, osCst] at hhp
     obtain ⟨ecf, hm3⟩ := osMatS_val' hcf hm hf
-    obtain ⟨ehp, hm4⟩ := osMatS_val' hhp hm3 hh
-    refine (fun ha ↦ ⟨ha, ha ▸ hC, ⟨_, _, ?_, l0, l1⟩, hm4, rfl⟩) ?_
+    refine (fun ha ↦ ⟨ha, ha ▸ hC, ⟨_, _, ?_, l0, l1⟩, hm3, rfl⟩) ?_
     · simp only [List.map_cons, List.map_nil, osQArgs, hfin, ↓reduceIte]
-      rw [ecf, ehp, hlp]
+      rw [ecf, hhp, hlp, word_zero]
     · simp [osRun, List.range_succ]
 
 end

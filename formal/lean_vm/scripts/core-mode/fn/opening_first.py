@@ -5,7 +5,7 @@ _Q = fnrules.rule('opening_queries')
 reads, win, n_win = _Q.reads, _Q.win, _Q.n_win
 
 
-# `opening_first(cap, flags, coefs, queries, links, tabs, n_last, zeros)`: what a path reads and `links·g^0`, the
+# `opening_first(cap, flags, eqw, queries, links, tabs, n_last, zeros)`: what a path reads and `links·g^0`, the
 # path's run stored at `links·g^1`, its windows written.
 def _contract(folds, path_depth):
     pre, preR, preP = reads(folds, path_depth, 4, 5, 7, 8)

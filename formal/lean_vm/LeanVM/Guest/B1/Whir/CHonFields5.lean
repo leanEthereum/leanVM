@@ -7,7 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Whir.CHonFields4
-public import LeanVM.Guest.B1.Whir.HsScale
+public import LeanVM.Guest.B1.Whir.Vanish
 import LeanVM.Guest.B1.Whir.CHonRes
 import LeanVM.Guest.B1.Whir.CHonFinRun
 import LeanVM.Guest.B1.Whir.CHonMemLv

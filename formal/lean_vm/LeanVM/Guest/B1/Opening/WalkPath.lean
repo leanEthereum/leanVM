@@ -133,6 +133,7 @@ level `l ≤ pd` the leaf's digest climbed `l` levels by the hinted siblings. -/
 structure WalkCells (s : Oq) (cd : ℕ) (σ : Val) (A d0 q : ℕ) (leaf : Digest256) : Prop where
   win : ∀ j ≤ oqNpw s, σ (.n (oqW s A + j)) = gen ^ qwVal (s.pd + cd) cd q j
   node : ∀ l ≤ s.pd, NodeAt σ (oqNode A d0 l) (climbNode leaf q (oqSibsOf s.pd A σ) l)
+  sib : ∀ l < s.pd, (σ (.n (oqSib A l))).limb 2 = 0 ∧ (σ (.n (oqSib A l + 1))).limb 2 = 0
 
 theorem qwNp_add (pd cd : ℕ) : qwNp (pd + cd) cd = pd / 6 := by
   rw [qwNp, Nat.add_sub_cancel]
@@ -156,12 +157,15 @@ theorem walkCells_of {s : Oq} (hpd : s.pd = 6 * oqNpw s) {cd : ℕ}
   have hnp : qwNp (s.pd + cd) cd = oqNpw s := qwNp_add _ _
   have hwin : ∀ j ≤ oqNpw s, σ (.n (oqW s A + j)) = gen ^ qwVal (s.pd + cd) cd q j := fun j hj ↦
     hwins.2 j (by rw [qwN, hnp]; omega) _ (hW.atom (oqWalkT_mem_window hj)).2
-  refine ⟨hwin, oqPath_nodes hpd hW hpad hz (fun i hi ↦ ?_) hleaf⟩
-  refine ⟨qwVal (s.pd + cd) cd q i, ?_, hwin i hi.le, fun r hr ↦ ?_⟩
-  · rw [qwVal_path (by rw [hnp]; exact hi)]
-    exact Nat.mod_lt _ (by norm_num)
-  · rw [qwVal_path (by rw [hnp]; exact hi)]
-    exact testBit_window q i r hr
+  have hw' : ∀ i < oqNpw s, ∃ v < 64, σ (.n (oqW s A + i)) = gen ^ v ∧
+      ∀ r < 6, v.testBit r = q.testBit (6 * i + r) := fun i hi ↦ by
+    refine ⟨qwVal (s.pd + cd) cd q i, ?_, hwin i hi.le, fun r hr ↦ ?_⟩
+    · rw [qwVal_path (by rw [hnp]; exact hi)]
+      exact Nat.mod_lt _ (by norm_num)
+    · rw [qwVal_path (by rw [hnp]; exact hi)]
+      exact testBit_window q i r hr
+  have hp := oqPath_nodes hpd hW hpad hz hw' hleaf
+  exact ⟨hwin, fun l hl ↦ (hp l hl).1, fun l hl ↦ (hp l hl.le).2 hl⟩
 
 /-! ## The run -/
 
@@ -237,13 +241,13 @@ theorem runHolds_of (hrd : rd = L.read) {s : Oq} {cd : ℕ} {query link prev tie
       rw [e, show A + 4 * l - 1 + 1 = A + (4 * l + 1) - 1 by omega] at hn
       exact (Prod.ext_iff.mp hn).2
   · rintro rfl
-    have hn := nodeAt_oqSibsOf (A := A) hl σ
+    have hn := nodeAt_oqSibsOf (A := A) hl σ (hc.sib l hl).1 (hc.sib l hl).2
     unfold NodeAt at hn
     rw [hread _ v h (by omega), ite_neg' (by omega), ite_neg' (by omega)]
     rw [show oqSib A l = A + (4 * l + 2) - 1 by unfold oqSib; omega] at hn
     exact (Prod.ext_iff.mp hn).1
   · rintro rfl
-    have hn := nodeAt_oqSibsOf (A := A) hl σ
+    have hn := nodeAt_oqSibsOf (A := A) hl σ (hc.sib l hl).1 (hc.sib l hl).2
     unfold NodeAt at hn
     rw [hread _ v h (by omega), ite_neg' (by omega), ite_neg' (by omega)]
     rw [show oqSib A l + 1 = A + (4 * l + 3) - 1 by unfold oqSib; omega] at hn

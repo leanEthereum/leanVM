@@ -66,7 +66,7 @@ def oqLoop0B (s : Oq) : List Stmt :=
     oqRowT oqB0 s.I ⧺ oqPadT (oqK1 s oqB0) ⧺
     oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqKL s oqB0 true) ⧺
     [.atom (.load (.n (oqX0 s)) (.n 16) 0)] ⧺
-    oqFoldT s (.n oqCoefs) (.n (oqX0 s)) oqB0 (oqX0 s + 1) ⧺
+    oqFoldT s (.n oqEqw) (.n (oqX0 s)) oqB0 (oqX0 s + 1) ⧺
     [.atom (.load (.n (oqV0 s)) (.n 16) qFold)]
 
 /-- A deeper iteration's run's address. -/
@@ -189,7 +189,7 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
   have p3 : σ (.n oqQueries) = queries := p 3 (by omega)
   have p4 : σ (.n oqNLast) = gen ^ (n - 1) := p 4 (by omega)
   have p5 : σ (.n oqZeros) = zeros := p 5 (by omega)
-  have p6 : σ (.n oqCoefs) = coefs := p 6 (by omega)
+  have p6 : σ (.n oqEqw) = coefs := p 6 (by omega)
   have p7 : σ (.n oqTabs) = tabs := p 7 (by omega)
   have p8 : σ (.n oqCap) = cap := p 8 (by omega)
   have p9 : σ (.n oqFlags) = flags := p 9 (by omega)
