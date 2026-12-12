@@ -324,7 +324,7 @@ def batchingGame (adversary : BatchingAdversary) :
 and `π⁻¹` on every path (`Rpm.permutationCallCost`, its coins free), against the lazily sampled
 permutation, the batching defers a claim that holds of the guest program's bytecode while a child's
 claim is false with probability at most `(Q + 2^9) / 2^187 + 5 (Q + 2^9)² / 2^256`: each of its
-challenges escapes with probability at most `(2 · maxRecursions - 3) / |E| ≤ 2^-187`. -/
+challenges escapes with probability at most `(2 · maxRecursions - 1) / |E| ≤ 2^-187`. -/
 def BatchingSound : Prop :=
   let bytecode := bytecodeWords guestProgram
   ∀ (adversary : BatchingAdversary) (Q : Nat),

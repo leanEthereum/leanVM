@@ -288,13 +288,9 @@ pub(crate) trait Table: Sync {
     fn padding(&self) -> Vec<F64> {
         vec![F64::ZERO; self.n_committed_columns()]
     }
-    /// How many identities [`constraint`](Table::constraint) folds, the length of this table's range of `xi`-powers
-    /// (§sec:air). None but for `JUMP`: a value that rides the bus as a coordinate needs no identity (§sec:m3).
-    fn n_constraints(&self) -> usize {
-        0
-    }
     /// The table's identities as one degree-2 form over its local columns, identity `i` weighted by `pows[i]`, this
-    /// table's [`n_constraints`](Table::n_constraints) `xi`-powers. It vanishes on every valid row (§sec:air).
+    /// table's range of `xi`-powers, as many as the verifier's table has constraints. It vanishes on every valid row
+    /// (§sec:air). It is empty but for `JUMP`: a value that rides the bus as a coordinate needs no identity (§sec:m3).
     fn constraint(&self, pows: &[F192]) -> Form {
         assert!(pows.is_empty(), "a table with constraints must state them");
         Form::new(self.n_committed_columns())
@@ -599,9 +595,6 @@ impl Table for JumpTable {
     fn count_columns(&self) -> Range<usize> {
         jump::RC..jump::RBC + 1
     }
-    fn n_constraints(&self) -> usize {
-        2 // the two indicator identities; the selections ride the state push
-    }
     /// `b = cond·w` and `cond·(b+1) = 0` (§sec:tab-jump), weighted `pows[0]` and `pows[1]`.
     ///
     /// The two relations together force `b = [cond ≠ 0]`: when `cond ≠ 0` the second
@@ -692,8 +685,8 @@ impl Table for JumpTable {
 /// whose capacity lanes the four cells from `cap` give; under `val` input bytes 40..76 are the two value slots' `x`.
 /// It writes the output state's first cell from `out`, its first two under `out_two`, all thirteen under `out_all`, or
 /// under a placed write the output's 18 bytes into two cells. The input lanes are `q_keccak`'s slots, and the output
-/// and input words' claims go to the Keccak reduction ([`crate::cpu::keccak_value`]). No identity: a row reads only
-/// memory and the bytecode.
+/// and input words' claims go to the Keccak reduction ([`verifier::layout::keccak_column`]). No identity: a row reads
+/// only memory and the bytecode.
 struct KeccakTable;
 
 pub(crate) mod keccakt {
@@ -1013,12 +1006,7 @@ mod tests {
             assert_eq!(theirs.opcode, t, "the verifier lists table {t} in opcode order");
             let padding: Vec<E> = ours.padding().into_iter().map(|v| E::new(v.0, 0, 0)).collect();
             assert_eq!(padding, theirs.padding, "table {t}: padding row");
-            assert_eq!(
-                ours.n_constraints(),
-                theirs.n_constraints(),
-                "table {t}: identity count"
-            );
-            let pows: Vec<F192> = (0..ours.n_constraints()).map(|_| rng.random()).collect();
+            let pows: Vec<F192> = (0..theirs.n_constraints()).map(|_| rng.random()).collect();
             for _ in 0..ROWS {
                 let row: Vec<F192> = (0..ours.n_committed_columns()).map(|_| rng.random()).collect();
                 let lifted: Vec<E> = row.iter().map(|&v| to_e(v)).collect();
