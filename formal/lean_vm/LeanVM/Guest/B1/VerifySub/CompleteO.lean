@@ -85,7 +85,7 @@ theorem verify_sub_completeO {bytecode : List K} {iv : Digest256} {c : Child} {S
       (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.τ Krho Bg B14 W b).sum) :=
   verify_sub_completeE H hfit hap hinj (by omega) sqE Q own hown Lin args _ W hg hl14 hT htk hτ hτ64 b P hQ hk hPE
     (vsObl_of S hl hkr hkm (vsBodyOk_hon S H F hl h0 h1 ha4 hκ hOw hol hexp h))
-    (fun _ _ hq ↦ vsQnV_disp hq) (fun _ _ hq ↦ vsQnV_grindExact hq)
+    (fun _ _ hq ↦ vsQnV_disp hq) (fun _ _ hq ↦ vsQnV_limbExact hq)
 
 end
 end LeanVM.Guest.B1.VerifySub

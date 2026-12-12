@@ -73,7 +73,7 @@ theorem vsRunFacts (hbl : bytecode.length = 2 ^ 23) : VsRunFacts S where
   hdE := S.d_eq hbl
   hst := S.stackTotal_le hbl
   hbp := S.busPow hbl
-  hs3 := S.s3_pend hbl
+  hs3 := S.s3_pend
   hring := S.ring_inv.2.2.1
   hsl := S.kcS_length
   hrchs := S.rchs_length
@@ -90,7 +90,7 @@ theorem vsSigFacts (hbl : bytecode.length = 2 ^ 23) : VsSigFacts S where
   oodPow := S.oodPow
   ringPow := S.ringPow
   hxsO := by rw [S.ood_inv.1]; rfl
-  hxsB := by rw [(S.bus_inv hbl).1]; rfl
+  hxsB := by rw [S.bus_inv.1]; rfl
   hzl := (S.gkr_inv hbl).2.2.1
   hxsT := by
     rw [(S.H_run (S.s4_pend hbl)).2.2.2]
