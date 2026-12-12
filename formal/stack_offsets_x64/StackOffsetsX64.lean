@@ -6,6 +6,7 @@ public import StackOffsetsX64.DivSteps
 public import StackOffsetsX64.PanicPaths
 public import StackOffsetsX64.SortEntry
 public import StackOffsetsX64.Allocator
+public import StackOffsetsX64.AllocatorContracts
 
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
@@ -40,6 +41,11 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   `memset`'s address in the GOT slot, `__rust_alloc_zeroed` sets `NEXT` to the rounded cursor plus the size and
   reaches `memset` with the block, zero and the size, or returns zero; `memset` fills an eight-byte aligned
   destination whose length is a multiple of 8; and one state meets the premises of all three.
+- The contract of `__rust_alloc_zeroed` (`StackOffsetsX64.AllocatorContracts`): for a request of `8 * count` bytes,
+  under explicit premises on `NEXT`, the GOT slot, the return slot and the block's bytes, `__rust_alloc_zeroed` and
+  `memset` together return either the cursor rounded up to 8, which is aligned and at or above the cursor, with
+  `NEXT` past the block, exactly the block's bytes zero and every other byte unchanged, or, when the block would
+  end above `0x78000000`, null with memory unchanged; and one state meets every premise.
 
 ## What is trusted
 
@@ -58,7 +64,7 @@ the insertion sort; and the rest of the sort code after the divide of `drift::so
 
 The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
 `replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed directives with GNU as and
-compare them with the linked bytes. The 50 results that `README.md` presents are pinned below, and `check-all.sh`
+compare them with the linked bytes. The 53 results that `README.md` presents are pinned below, and `check-all.sh`
 names each of them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
@@ -288,3 +294,17 @@ on Lean's three standard axioms at most: a deleted or renamed result fails the b
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.Allocator.allocatorPremisesSatisfiable
+
+/-- info: 'StackOffsetsX64.Allocator.alignUp8Bounds' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.alignUp8Bounds
+
+/-- info: 'StackOffsetsX64.Allocator.rustAllocZeroedReturns' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.rustAllocZeroedReturns
+
+/-- info: 'StackOffsetsX64.Allocator.rustAllocZeroedPremisesSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Allocator.rustAllocZeroedPremisesSatisfiable

@@ -20,9 +20,9 @@ The lemmas that the runs of the allocator, the sort entry, the panic paths and t
   `testImm8Step`). A lemma whose instruction reads or writes memory takes the eight bytes it touches as a premise:
   Kraken requires them present.
 * Runs: `stepThen` continues a run after one step.
-* Memory: `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent` give what an eight-byte store leaves alone,
-  `loadStoreSame` the load of the bytes just stored, `loadInt_isSome` when a load returns a value, and `toIntSmall`
-  the signed value of a word below `2 ^ 63`.
+* Memory: `storeIntGet` gives each byte after a store, `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent`
+  what an eight-byte store leaves alone, `loadStoreSame` the load of the bytes just stored, `loadInt_isSome` when a
+  load returns a value, and `toIntSmall` the signed value of a word below `2 ^ 63`.
 -/
 
 @[expose] public section
@@ -422,6 +422,20 @@ theorem storeKeepsByte (m : DataMem) (start address : BitVec 64) (value : Int)
   · rw [List.getElem?_eq_none (by simpa [Int.toBytes_length] using outside)]
     rfl
   · simp [Int.toBytes_length]
+
+/-- The byte at `address` after a store of `n` bytes of `value` at `start`: byte `address - start` of `value`, least
+significant first, when `address` is among the `n` bytes from `start`, modulo `2 ^ 64`, and the byte before the
+store otherwise. -/
+theorem storeIntGet (m : DataMem) (start address : BitVec 64) (n : Nat) (value : Int) (fits : n ≤ 2 ^ 64) :
+    (m.storeInt start n value).get? address =
+      if (address - start).toNat < n then (Int.toBytes n value)[(address - start).toNat]? else m.get? address := by
+  change (m ∪ (Int.toBytes n value).At start)[address]? = _
+  rw [Std.ExtHashMap.getElem?_union, get?_At _ _ _ (by simpa [Int.toBytes_length] using fits)]
+  split
+  · rw [List.getElem?_eq_getElem (by simpa [Int.toBytes_length])]
+    rfl
+  · rw [List.getElem?_eq_none (by rw [Int.toBytes_length]; omega)]
+    rfl
 
 /-- An eight-byte store at `start` leaves the eight-byte load at `address` unchanged when the two ranges are
 apart and the higher one ends below `2 ^ 64`. -/

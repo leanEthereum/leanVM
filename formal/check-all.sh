@@ -420,7 +420,9 @@ stack_offsets_x64() {
     StackOffsetsX64.Allocator.allocatorRipTargets StackOffsetsX64.Allocator.rustAllocReturns \
     StackOffsetsX64.Allocator.rustAllocZeroedReachesMemsetOrReturnsNull \
     StackOffsetsX64.Allocator.memsetQwordIteration StackOffsetsX64.Allocator.memsetFills \
-    StackOffsetsX64.Allocator.allocatorTextAt StackOffsetsX64.Allocator.allocatorPremisesSatisfiable
+    StackOffsetsX64.Allocator.allocatorTextAt StackOffsetsX64.Allocator.allocatorPremisesSatisfiable \
+    StackOffsetsX64.Allocator.alignUp8Bounds StackOffsetsX64.Allocator.rustAllocZeroedReturns \
+    StackOffsetsX64.Allocator.rustAllocZeroedPremisesSatisfiable
   replay stack_offsets_x64
 }
 

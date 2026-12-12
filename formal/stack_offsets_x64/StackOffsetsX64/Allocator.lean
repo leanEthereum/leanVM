@@ -39,11 +39,10 @@ allocation advances it only up to `HEAP_END`, `0x78000000`.
 * `allocatorTextAt` and `allocatorPremisesSatisfiable`: one executable places the body and the three functions
   together, and one machine state with it meets every premise of the three run theorems at once.
 
-Not proved here: the composition of `__rust_alloc_zeroed` with `memset` through the GOT jump, although the body's
-only call of `__rust_alloc_zeroed`, at `0x40021e`, passes `8 * n` (`lea r12,[rbx*8]` at `0x40013b`) and gets an
-aligned block, which meets `memsetFills`'s length and alignment premises. Also not proved: `__rust_alloc` with a cursor of `2 ^ 32` or more (its `div %rsi` path) or another alignment; `memset`'s
-byte path for an unaligned destination or length; any statement over every prefix of a run; and the page
-permissions of the image.
+`StackOffsetsX64.AllocatorContracts` composes `__rust_alloc_zeroed` with `memset` through the GOT jump, for the
+requests of `8 * n` bytes that the body makes. Not proved: `__rust_alloc` with a cursor of `2 ^ 32` or more (its
+`div %rsi` path) or another alignment; `memset`'s byte path for an unaligned destination or length; any statement
+over every prefix of a run; and the page permissions of the image.
 -/
 
 @[expose] public section
@@ -788,9 +787,27 @@ theorem allocatorTextAt :
 
 /-- The witness memory: `NEXT` holds `0x20000000`, the stack slot `0x10010ff8` the return address `0x400449`, the
 GOT slot `0x404d10` `memset`'s address, and the qword at `0x20000000` zero. -/
-private def witnessMemory : DataMem :=
+def witnessMemory : DataMem :=
   ((((∅ : DataMem).storeInt 0x405000#64 8 0x20000000).storeInt 0x10010ff8#64 8 0x400449).storeInt
     0x404d10#64 8 0x400640).storeInt 0x20000000#64 8 0
+
+/-- The four words of `witnessMemory`: `0x20000000` in `NEXT`, `0x400449` at `0x10010ff8`, `0x400640` in the GOT
+slot `0x404d10` and zero at `0x20000000`. -/
+theorem witnessMemoryLoads :
+    witnessMemory.loadInt 0x405000#64 8 = some (0x20000000 : Int) ∧
+      witnessMemory.loadInt 0x10010ff8#64 8 = some ((0x400449 : Int64).toBitVec.toNat : Int) ∧
+      witnessMemory.loadInt 0x404d10#64 8 = some ((0x400640 : Int64).toBitVec.toNat : Int) ∧
+      witnessMemory.loadInt 0x20000000#64 8 = some 0 := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rw [witnessMemory, storeKeepsLoad _ _ _ _ (by decide), storeKeepsLoad _ _ _ _ (by decide),
+      storeKeepsLoad _ _ _ _ (by decide), loadStoreSame]
+    rfl
+  · rw [witnessMemory, storeKeepsLoad _ _ _ _ (by decide), storeKeepsLoad _ _ _ _ (by decide), loadStoreSame]
+    rfl
+  · rw [witnessMemory, storeKeepsLoad _ _ _ _ (by decide), loadStoreSame]
+    rfl
+  · rw [witnessMemory, loadStoreSame]
+    rfl
 
 /-- The witness state: RDI `0x20000000`, the size for the allocators and the destination for `memset`; RSI 8,
 the alignment; RDX 8, the length; RSP `0x10010ff8`. -/
@@ -817,19 +834,7 @@ theorem allocatorPremisesSatisfiable :
         (∀ k < count, s.regs.rsp.toNat + 8 ≤ s.regs.rdi.toNat + 8 * k ∧ s.regs.rdi.toNat + 8 * k + 8 ≤ 2 ^ 64 ∨
           s.regs.rdi.toNat + 8 * k + 8 ≤ s.regs.rsp.toNat ∧ s.regs.rsp.toNat + 8 ≤ 2 ^ 64)) ∧
       alignUp8 cursor + s.regs.rdi.toNat ≤ 0x78000000 ∧ 0 < count := by
-  have next : witnessMemory.loadInt 0x405000#64 8 = some (0x20000000 : Int) := by
-    rw [witnessMemory, storeKeepsLoad _ _ _ _ (by decide), storeKeepsLoad _ _ _ _ (by decide),
-      storeKeepsLoad _ _ _ _ (by decide), loadStoreSame]
-    rfl
-  have stack : witnessMemory.loadInt 0x10010ff8#64 8 = some ((0x400449 : Int64).toBitVec.toNat : Int) := by
-    rw [witnessMemory, storeKeepsLoad _ _ _ _ (by decide), storeKeepsLoad _ _ _ _ (by decide), loadStoreSame]
-    rfl
-  have got : witnessMemory.loadInt 0x404d10#64 8 = some ((0x400640 : Int64).toBitVec.toNat : Int) := by
-    rw [witnessMemory, storeKeepsLoad _ _ _ _ (by decide), loadStoreSame]
-    rfl
-  have qword : witnessMemory.loadInt 0x20000000#64 8 = some 0 := by
-    rw [witnessMemory, loadStoreSame]
-    rfl
+  obtain ⟨next, stack, got, qword⟩ := witnessMemoryLoads
   refine ⟨allocatorText, witnessState, 0x20000000, 1, 0x400449, allocatorTextAt,
     ⟨next, by decide, rfl, stack, fun _ => by decide⟩,
     ⟨by decide, by decide, fun _ => got, fun _ => stack⟩,
