@@ -155,14 +155,14 @@ theorem multilinearEval_basisTable {μ : ℕ} (hμ : laneBits ≤ μ) (scales : 
 /-! ## The opening -/
 
 /-- **The honest prover of the stacked opening** (`verify_stacked_opening`, then `verify_whir`):
-receive the batching challenge, then run the statement's levels from the stack table and the
-basis table. -/
+receive the batching challenge, then run the statement's levels from the basis table and the
+stack table. -/
 def honestOpening (μ R : ℕ) (q : Column μ) (claims : List StackClaim) : Script Unit := do
   let c ← Script.sampleE
   let scales := powers c claims.length
   match Whir.ladder μ R with
   | none => return ()
-  | some config => levelsA μ config (stackTable μ q).toArray (basisTable μ scales claims).toArray
+  | some config => levelsA μ config (basisTable μ scales claims).toArray (stackTable μ q).toArray
 
 /-- The commitment the opening opens at level `0`: the stack's word, `2^(μ−6+R)` leaves of `64`
 words. -/

@@ -29,7 +29,7 @@ and `π⁻¹` chooses the statement, the execution and the rate, and the honest 
 * There, the potential `powPot` of the log, which sums over its proof-of-work positions the chance
   that the untried nonces all fail, is at least `1` where the honest proof of a valid choice is
   rejected (`one_le_powPot_at`), and each of the `Q + completenessQueries` queries raises it in
-  expectation by at most `missK 27 ^ 2^35` (`Rom.prEvent_romExperiment_le_powPot`).
+  expectation by at most `missProb 17 ^ 2^25` (`Rom.prEvent_romExperiment_le_powPot`).
 
 The errors are within `completenessBoundVcv Q` (`completenessErrors_le`); the bound on a fixed
 statement follows (`completeness_fixed`, `Complete/Fixed.lean`).
@@ -47,7 +47,7 @@ open Air.Flat (EnsembleWitness)
 
 /-- **A rejection of the honest proof costs a whole proof of work.** If, with every query
 answered from the log `ℓ`, the specification's honest prover at an honest witness outputs a proof
-the verifier rejects, the potential of `ℓ` at `27` bits is at least `1`. -/
+the verifier rejects, the potential of `ℓ` at WHIR's `17` query bits is at least `1`. -/
 private theorem one_le_powPot_at {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
     {ρ : ℕ} {w : EnsembleWitness (leanIsaEnsemble prog t.logMemorySize)} {s : Sizes}
     (hw : HonestFor prog input t ρ w s) {fuel : ℕ} (hfuel : fuel ≤ 2 ^ 64) (hfuel0 : fuel ≠ 0)
@@ -58,13 +58,13 @@ private theorem one_le_powPot_at {prog : LeanIsaProgram} {input : PublicInput} {
     (hV : simulateQ (lookImpl ℓ) (verifierComp (leanVmSeed (bytecodeWords prog)
       (publicInputDigest input)) (leanVmVerifierProgram (bytecodeWords prog)
         (publicInputDigest input)) π) = some false) :
-    1 ≤ powPot 27 fuel ℓ := by
+    1 ≤ powPot Whir.queryGrindingBits fuel ℓ := by
   obtain ⟨hρ, hw', hs', hadm', -⟩ := hw
   have hrun := runI_leanVmProgram hadm' hρ (m3Honest_stackOf hw' hs') (zeroPastBlocks_stackOf w)
   generalize leanVmProver prog s ρ (stackOf prog s w) = S at hrun hA
   exact Rom.one_le_powPot_of_look hfuel hfuel0 (Sound.grindThenSample_leanVmProgram _ _)
     (fun chal ↦ (hrun chal).1) (fun chal ↦ (hrun chal).2)
-    (fun _ _ _ hg _ ↦ ((moves_leanVm_twentySeven prog _).after hg).1) hA hV
+    (fun _ _ _ hg _ ↦ ((Sound.moves_leanVmProgram_le le_rfl _ _).after hg).1) hA hV
 
 end LeanVM.Protocol.EndToEnd.Complete
 
@@ -76,14 +76,14 @@ open LeanVM.Prover
 open Common (RandomPermutationOracles queryPermutation lazyRandomPermutationOracles
   runWithRandomPermutation)
 open LeanVM.Protocol.LeanIsa (stackOf)
-open LeanVM.Protocol.Compile.Rom (missK)
+open LeanVM.Protocol.Compile.Rom (missProb)
 
 /-! ## The honest prover then the verifier, on a choice -/
 
 /-- The honest prover then the verifier on a choice, with the two calls; no proof is the empty
 proof. -/
 def proveThenVerify (c : CompletenessChoice) : OracleComp KeccakCalls Bool :=
-  (·.getD []) <$> proverWithHash c.program c.input c.execution c.ρ (2 ^ 35) >>=
+  (·.getD []) <$> proverWithHash c.program c.input c.execution c.ρ (2 ^ 25) >>=
     verifierWithHash callKeccak256 callKeccakF1600 c.program c.input
 
 /-- On a valid choice within the cap, the honest prover is the specification's at the execution's
@@ -96,7 +96,7 @@ private theorem proveThenVerify_valid {c : CompletenessChoice}
         (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input))
         (leanVmProver c.program (traceSizes c.program c.input c.execution) c.ρ
           (stackOf c.program (traceSizes c.program c.input c.execution)
-            (traceWitness c.program c.input c.execution))) (2 ^ 35) >>=
+            (traceWitness c.program c.input c.execution))) (2 ^ 25) >>=
         verifierWithHash callKeccak256 callKeccakF1600 c.program c.input := by
   rw [proveThenVerify, proverWithHash, prove_eq_honestComp hv hcap hρ, ← honestComp_eq_getD]
 
@@ -107,15 +107,15 @@ private theorem proveThenVerify_cases (c : CompletenessChoice) :
       ∃ w s, Guest.Child.ChildFor c.program c.input c.execution c.ρ w s ∧ proveThenVerify c =
         Rom.honestComp (leanVmSeed (bytecodeWords c.program) (publicInputDigest c.input))
           (leanVmVerifierProgram (bytecodeWords c.program) (publicInputDigest c.input))
-          (leanVmProver c.program s c.ρ (stackOf c.program s w)) (2 ^ 35) >>=
+          (leanVmProver c.program s c.ρ (stackOf c.program s w)) (2 ^ 25) >>=
           verifierWithHash callKeccak256 callKeccakF1600 c.program c.input := by
-  rcases childSpec_prove c.program c.input c.execution c.ρ (2 ^ 35) with h | ⟨w, s, hw, h⟩
+  rcases childSpec_prove c.program c.input c.execution c.ρ (2 ^ 25) with h | ⟨w, s, hw, h⟩
   · left
-    rw [proveThenVerify, show proverWithHash c.program c.input c.execution c.ρ (2 ^ 35) = pure none
+    rw [proveThenVerify, show proverWithHash c.program c.input c.execution c.ρ (2 ^ 25) = pure none
       from h, map_pure, pure_bind]
     rfl
   · exact .inr ⟨w, s, hw, by
-      rw [proveThenVerify, show proverWithHash c.program c.input c.execution c.ρ (2 ^ 35) = _
+      rw [proveThenVerify, show proverWithHash c.program c.input c.execution c.ρ (2 ^ 25) = _
         from h, ← honestComp_eq_getD]⟩
 
 /-- The honest prover then the verifier follow the duplex discipline. -/
@@ -129,7 +129,7 @@ private theorem duplexVm_proveThenVerify (c : CompletenessChoice) :
 
 /-- The honest prover then the verifier make at most `completenessPermCalls` permutation calls. -/
 private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
-    Common.QueryCostAtMost (proveThenVerify c) hashBlocks (completenessPermCalls (2 ^ 35)) := by
+    Common.QueryCostAtMost (proveThenVerify c) hashBlocks (completenessPermCalls (2 ^ 25)) := by
   rcases proveThenVerify_cases c with h | ⟨w, s, hw, h⟩
   · refine (congrArg (Common.QueryCostAtMost · hashBlocks _) h).mpr
       ((isWeightBound_verifier c.program c.input _).mono ?_)
@@ -139,7 +139,7 @@ private theorem isWeightBound_proveThenVerify (c : CompletenessChoice) :
 
 /-- The honest prover then the verifier make at most `completenessQueries` oracle calls. -/
 private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
-    IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 35)) := by
+    IsTotalQueryBound (proveThenVerify c) (completenessQueries (2 ^ 25)) := by
   have hV : ∀ proof, IsTotalQueryBound
       (verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof) 13776 := by
     intro proof
@@ -155,7 +155,7 @@ private theorem isTotalQueryBound_proveThenVerify (c : CompletenessChoice) :
 
 /-- The prover then the verifier on a choice, with the two calls, `none` a rejection. -/
 private def proveThenVerify? (c : CompletenessChoice) : OracleComp KeccakCalls Bool := do
-  match ← proverWithHash c.program c.input c.execution c.ρ (2 ^ 35) with
+  match ← proverWithHash c.program c.input c.execution c.ρ (2 ^ 25) with
   | none => pure false
   | some proof => verifierWithHash callKeccak256 callKeccakF1600 c.program c.input proof
 
@@ -163,7 +163,7 @@ private def proveThenVerify? (c : CompletenessChoice) : OracleComp KeccakCalls B
 against the model's answers to the two calls. -/
 private theorem lazy_proveThenVerify (c : CompletenessChoice) :
     simulateQ lazyRandomPermutationOracles (proveAndVerify queryPermutation c.program c.input
-        (Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 35))) =
+        (Prover.prove queryPermutation c.program c.input c.execution c.ρ (2 ^ 25))) =
       simulateQ keccakCallsOverRandomPermutation (proveThenVerify? c) := by
   rw [proveAndVerify, ← simulateQ_lazy_keccakCallsOverQueryPermutation, proveThenVerify?,
     prover_queryPermutation]
@@ -214,19 +214,20 @@ theorem completenessExperiment_evalDistEq (B : CompletenessAdversaryVcv) :
 /-- **The proof's errors are within the bound**: the random-oracle term at most
 `(Q + 2^52) · 2^-320`, the transfer's at most `(Q + 2^82)^2 · 2^-508`. -/
 theorem completenessErrors_le (Q : ℕ) :
-    ((Q + completenessQueries (2 ^ 35) : ℕ) : ℝ≥0∞) * missK 27 ^ (2 ^ 35) +
-        rpmError (Q + completenessPermCalls (2 ^ 35)) ≤
+    ((Q + completenessQueries (2 ^ 25) : ℕ) : ℝ≥0∞) * missProb Whir.queryGrindingBits ^ (2 ^ 25) +
+        rpmError (Q + completenessPermCalls (2 ^ 25)) ≤
       completenessBoundVcv Q := by
-  have hq : completenessQueries (2 ^ 35) ≤ 2 ^ 52 := by norm_num [completenessQueries]
-  have hp : completenessPermCalls (2 ^ 35) ≤ 2 ^ 82 := by
-    norm_num [completenessPermCalls, completenessQueries]
-  have hq' : ((Q + completenessQueries (2 ^ 35) : ℕ) : ℝ≥0∞) ≤ Q + 2 ^ 52 := by
+  have hq : completenessQueries (2 ^ 25) ≤ 2 ^ 52 := by
+    norm_num [completenessQueries, verifierQueries]
+  have hp : completenessPermCalls (2 ^ 25) ≤ 2 ^ 82 := by
+    norm_num [completenessPermCalls, completenessQueries, verifierQueries]
+  have hq' : ((Q + completenessQueries (2 ^ 25) : ℕ) : ℝ≥0∞) ≤ Q + 2 ^ 52 := by
     exact_mod_cast Nat.add_le_add_left hq Q
-  have hp' : ((Q + completenessPermCalls (2 ^ 35) : ℕ) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by
+  have hp' : ((Q + completenessPermCalls (2 ^ 25) : ℕ) : ℝ≥0∞) ≤ Q + 2 ^ 82 := by
     exact_mod_cast Nat.add_le_add_left hp Q
   rw [completenessBoundVcv, rpmError, ENNReal.div_eq_inv_mul, ENNReal.inv_pow,
     mul_comm _ (_ ^ 2)]
-  exact add_le_add (mul_le_mul' hq' missK_pow_le)
+  exact add_le_add (mul_le_mul' hq' missProb_pow_le)
     (mul_le_mul' (pow_le_pow_left₀ bot_le hp' 2) le_rfl)
 
 end LeanVM.RpmVcv
@@ -251,7 +252,8 @@ theorem completeness_holds_vcv : CompletenessVcv := by
   have hE : (fun w : (CompletenessChoice × Bool) × KeccakCalls.QueryCache ↦ E w.1) =
       fun w ↦ w.1.1.Valid ∧ w.1.2 = false :=
     rfl
-  have h3 := Rom.prEvent_romExperiment_le_powPot (bits := 27) (fuel := 2 ^ 35) (by norm_num)
+  have h3 := Rom.prEvent_romExperiment_le_powPot (bits := Whir.queryGrindingBits) (fuel := 2 ^ 25)
+    (by decide)
     (by norm_num) A' proveThenVerify hA' isTotalQueryBound_proveThenVerify CompletenessChoice.Valid
     fun ℓ c hc _ hrej ↦ by
       rw [proveThenVerify_valid hc.1 hc.2.1 hc.2.2, simulateQ_bind] at hrej

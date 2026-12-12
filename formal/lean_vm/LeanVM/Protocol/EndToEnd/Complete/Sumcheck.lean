@@ -24,7 +24,8 @@ The verifier program's `sumcheck claim count modes` (`LeanVM.Protocol.Verifier.s
 `crates/verifier/src/transcript.rs`) reads,
 per round, a polynomial of `count` coefficients with one coefficient left out: in plain mode
 (`none`) the linear one, in equality mode (`some r`) the constant one, which it derives from the
-running claim. Then it samples the challenge and moves to the polynomial's value there.
+running claim. Then it checks the grind for the round's degree (`roundBits`, zero bits at every
+round the verifier runs), samples the challenge and moves to the polynomial's value there.
 
 The honest prover is given the *claims* as a function `claimOf` of the challenges drawn so far:
 the running claim after the challenges `pre`. It is honest for the rounds `modes` from `pre` when
@@ -184,7 +185,7 @@ theorem follows_sumcheckRoundPoly (count : ℕ) (claim : E) (mode : Option E) (c
     (hlen : coeffs.length = count) (hcount : 2 ≤ count)
     (hsplit : RoundSplit mode claim (polyEval coeffs 0) (polyEval coeffs 1)) (cs : Commits) :
     Follows (fun cs' _ b ↦ cs' = cs ∧ b = coeffs)
-      ((Script.sendList (wire mode coeffs)).bind fun _ ↦ Script.ret ())
+      (Script.sendList (wire mode coeffs))
       (sumcheckRoundPoly count claim mode) cs := by
   obtain ⟨c0, c1, rest, rfl⟩ : ∃ c0 c1 rest, coeffs = c0 :: c1 :: rest := by
     match coeffs, hlen with
@@ -198,7 +199,7 @@ theorem follows_sumcheckRoundPoly (count : ℕ) (claim : E) (mode : Option E) (c
     simp only [RoundSplit, List.sum_cons] at hsplit
     simp only [wire, List.headD_cons, List.drop_succ_cons, List.drop_zero, Script.sendList,
       sumcheckRoundPoly, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind]
-    rw [← hrest]
+    rw [← hrest, ← Script.bind_ret (Script.sendList rest)]
     refine Follows.bind (fun cs' _ b h ↦ ?_) _ _ _ (Follows.sendList_readN cs rest)
     obtain ⟨rfl, hb⟩ := h
     subst hb
@@ -211,7 +212,7 @@ theorem follows_sumcheckRoundPoly (count : ℕ) (claim : E) (mode : Option E) (c
     have hl : (c1 :: rest).length = count - 1 := by simp; omega
     simp only [wire, List.drop_succ_cons, List.drop_zero, sumcheckRoundPoly,
         VerifierProgram.bind_eq]
-    rw [← hl]
+    rw [← hl, ← Script.bind_ret (Script.sendList (c1 :: rest))]
     refine Follows.bind (fun cs' _ b h ↦ ?_) _ _ _ (Follows.sendList_readN cs (c1 :: rest))
     obtain ⟨rfl, hb⟩ := h
     subst hb
@@ -229,8 +230,8 @@ noncomputable def hSumcheck (count : ℕ) (claimOf : List E → E) :
     List (Option E) → List E → Script (List E × E)
   | [], pre => .ret ([], claimOf pre)
   | mode :: modes, pre =>
-    ((Script.sendList (wire mode (coeffsOf (count - 1) fun x ↦ claimOf (pre ++ [x])))).bind
-      fun _ ↦ Script.ret ()).bind fun _ ↦ Script.sampleE.bind fun c ↦
+    (Script.sendList (wire mode (coeffsOf (count - 1) fun x ↦ claimOf (pre ++ [x])))).bind
+      fun _ ↦ Script.sampleE.bind fun c ↦
         (hSumcheck count claimOf modes (pre ++ [c])).bind fun r ↦ .ret (c :: r.1, r.2)
 
 /-- **The honest rounds follow the program's.** If every next claim is a polynomial of degree
