@@ -160,7 +160,7 @@ theorem xHonest_tab {rd : Reader} {bb p : E} {pk : LeanXmss.PublicKeyFields} {m 
     exact ⟨_, UInt8.toNat_lt ((xhRand sig).getD 17 0), e⟩
 
 /-- **`verify_lean_xmss` pops its signature's hints** under a valuation agreeing below `xHi` with
-the honest one: each group's dispatch the starts of its walked chains. -/
+the honest one. -/
 theorem xmss_fallPops {σ σ'' : Val} (hag : AgreeBelow xHi (xPatch σ (xHonest read bb p pk m sig)) σ'') :
     FallPops read σ'' xSeg (xmssPops pk m sig) := by
   set ρ := xHonest read bb p pk m sig with hρ
@@ -209,28 +209,20 @@ theorem xmss_fallPops {σ σ'' : Val} (hag : AgreeBelow xHi (xPatch σ (xHonest 
     cases e : (A (.n (xvWin + w)))[sel (.n (xvWin + w))]? with
     | none => rfl
     | some a => rw [Option.getD_some, beq_iff_eq.mp (hwa a (List.mem_of_getElem? e))]; rfl
-  have hgroups : ((List.range 18).flatMap fun g => shapeItems sel A (.inr (.n (xvGrp + g)))).map (itemPop read σ'') =
-      (List.range 18).flatMap (chainPops pk m sig) := by
-    rw [List.map_flatMap]
-    refine List.flatMap_congr fun g hg => ?_
-    have hg := List.mem_range.mp hg
-    have hok := List.all_eq_true.mp (x_groupOk hg)
-    simp only [shapeItems, hselG g hg]
-    rw [armOk_pops ρ hσ (hok _ (List.mem_range.mpr (xhByte_lt g))), chainNames, chainPops, List.map_filterMap]
-    refine List.filterMap_congr fun r hr => ?_
-    have hr := List.mem_range.mp hr
-    have hi : 4 * g + r < LeanXmss.chainCount := by show 4 * g + r < 72; omega
-    have hc := xh_chainHint (rd := read) (bb := bb) (p := p) (pk := pk) (m := m) (sig := sig) hi
-    rw [show (4 * g + r) / 4 = g by omega] at hc
-    split
-    · simp only [Option.map_some, List.map_cons, List.map_nil, Tm.eval]
-      rw [hc]
-      simp [xhChainVal, hi]
-    · rfl
-  rw [hwins, List.map_nil, List.append_nil, hgroups, hid, hid, hpre, hpost]
+  have hgroups : (List.range 18).flatMap (fun g => shapeItems sel A (.inr (.n (xvGrp + g)))) = [] := by
+    refine List.flatMap_eq_nil_iff.mpr fun g hg => ?_
+    have hga := List.all_eq_true.mp (x_groupOk (List.mem_range.mp hg))
+    simp only [shapeItems]
+    rw [List.getD_eq_getElem?_getD]
+    cases e : (A (.n (xvGrp + g)))[sel (.n (xvGrp + g))]? with
+    | none => rfl
+    | some a => rw [Option.getD_some, beq_iff_eq.mp (hga a (List.mem_of_getElem? e))]; rfl
+  rw [hwins, hgroups]
+  simp only [List.map_nil, List.append_nil]
+  rw [hid, hid, hpre, hpost]
   simp only [xPreExp, xPostExp, List.map_cons, List.map_nil, List.map_map, Function.comp_def, Tm.eval]
   rw [xh_claimHint, xh_indexHint, xh_windowsHint, xh_gridHint, xh_edgesHint, xh_randHint, xh_digitsHint,
-    xh_sibsHint, xh_qHint]
+    xh_startsHint, xh_sibsHint, xh_qHint]
   rfl
 
 /-- **`verify_lean_xmss` is complete**: on a memory holding its first `256` words, the window table

@@ -55,11 +55,10 @@ theorem spCs_eq (ρ : SphName → E) : spCs ρ =
 noncomputable def spDigit (ρl : LName → E) (i : ℕ) : ℕ := logG (ρl (.dig i)) 16
 
 /-- In a layer's call, chain `i`'s value: its end in the key's grid at its top digit (the grid's
-cells as the call computes them, `slSt`: the first `y·lane`), else its hinted start in its digit's
-arm. -/
+cells as the call computes them, `slSt`: the first `y·lane`), else its hinted start. -/
 noncomputable def spChainValue (ρl : LName → E) (i : ℕ) : List UInt8 :=
   if spDigit ρl i = 15 then gridValue (fun k => (slSt k).eval ρl) i
-  else slotValue (ρl (.cv i (spDigit ρl i) 0)) (ρl (.cv i (spDigit ρl i) 1))
+  else slotValue (ρl (.start (2 * i))) (ρl (.start (2 * i + 1)))
 
 /-- In a layer's call, the counter's four bytes, hinted in the exponent. -/
 noncomputable def spCounterBytes (ρl : LName → E) : List UInt8 :=

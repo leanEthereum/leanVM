@@ -19,7 +19,8 @@ their maps' owners own as a bit set of the names' numbers (`Coded`), and write t
 reference commands over `LName` and `SphName` as literals at elaboration (`Lean.ToExpr`).
 
 `sp_layer`'s names are numbered in the order their owners occur in its body, so that its owners'
-numbers ascend (`LeanVM.Guest.Ref.ascending`): per digit `i`, chain `i`'s slot cells in arm `0`,
+numbers ascend (`LeanVM.Guest.Ref.ascending`): the digits, the chains' starts, the digits' range
+checks, then per digit `i`, chain `i`'s slot cells in arm `0`,
 then the encoding's cell and the product every arm writes, then the other arms' slot cells.
 `verify_lean_sphincs`'s are distinct numbers, family by family.
 -/
@@ -31,7 +32,7 @@ open LeanVM.Guest.Ref
 @[expose] public section
 
 /-- Where digit `i`'s names start in `sp_layer`'s numbering. -/
-def lDigitBase (i : ℕ) : ℕ := 213 + 512 * i
+def lDigitBase (i : ℕ) : ℕ := 285 + 512 * i
 
 instance : Coded LName where
   code
@@ -47,19 +48,20 @@ instance : Coded LName where
     | .st k => 27 + k
     | .lane => 68
     | .dig i => 69 + i
-    | .rc i k => 105 + 3 * i + k
+    | .start k => 105 + k
+    | .rc i k => 177 + 3 * i + k
     | .cv i v u => lDigitBase i + 32 * v + u
     | .encd i => lDigitBase i + 30
     | .prod i => lDigitBase i + 31
-    | .state j => 18645 + j
-    | .leaf j => 18901 + j
-    | .tenc => 18903
-    | .tc => 18904
-    | .tpk => 18905
-    | .counter => 18906
-    | .cs j => 18907 + j
-    | .xs j => 18909 + j
-    | .tmp k => 19165 + k
+    | .state j => 18717 + j
+    | .leaf j => 18973 + j
+    | .tenc => 18975
+    | .tc => 18976
+    | .tpk => 18977
+    | .counter => 18978
+    | .cs j => 18979 + j
+    | .xs j => 18981 + j
+    | .tmp k => 19237 + k
 
 instance : Coded SphName where
   code

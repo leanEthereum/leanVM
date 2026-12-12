@@ -107,12 +107,10 @@ pub(super) fn randomizer_hint(r: &[u8; lx::N]) -> Vec<F128> {
     vec![pack_16_bytes(r), count(r[16].into()), count(r[17].into())]
 }
 
-/// The starts of the chains a verifier walks, those below digit `top`, in order.
-pub(super) fn chain_starts(x: &[u8], values: &[[u8; lx::N]], top: u8) -> impl Iterator<Item = Vec<F128>> {
-    x.iter()
-        .zip(values)
-        .filter(move |&(&d, _)| d < top)
-        .map(|(_, value)| value_cells(value))
+/// Every chain's start, in order, [`value_cells`] each: one `wots_chain` entry. The guest does not read the start of a
+/// chain at the top digit.
+pub(super) fn chain_starts(values: &[[u8; lx::N]]) -> Vec<F128> {
+    values.iter().flat_map(value_cells).collect()
 }
 
 /// A path's siblings from the leaf's level up, [`value_cells`] each.
@@ -214,8 +212,7 @@ pub(super) fn lean_xmss_hints(
         ("lx_rand", randomizer_hint(sig_randomizer(sig))),
         ("lx_digits", digit_hints(&x, DIGIT_GROUP, lx::CHAIN_LEN)),
     ];
-    let top = (lx::CHAIN_LEN - 1) as u8;
-    hints.extend(chain_starts(&x, values, top).map(|start| ("wots_chain", start)));
+    hints.push(("wots_chain", chain_starts(values)));
     Ok(hints)
 }
 
@@ -316,7 +313,7 @@ pub(super) fn lean_sphincs_hints_at(
         hints.push(("sp_stream", grid));
         hints.push(("sp_stream_lane", edges));
         hints.push(("sp_digits", digit_hints(&x, 1, CHAIN_LEN)));
-        hints.extend(chain_starts(&x, values, (CHAIN_LEN - 1) as u8).map(|start| ("wots_chain", start)));
+        hints.push(("wots_chain", chain_starts(values)));
         let path = sig_path(sig, layer);
         hints.push(("sp_sibs", sibling_cells(path)));
         signed = tree_fold(seed, &key, wots_pk(seed, &key, &ends), path);

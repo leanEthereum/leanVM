@@ -53,10 +53,10 @@ noncomputable def xIdx (ρ : XName → E) : ℕ :=
 noncomputable def xDigit (ρ : XName → E) (i : ℕ) : ℕ := byteDigit (xArm ρ (i / 4)) (i % 4)
 
 /-- Chain `i`'s value: its end in the key's grid as the key's rows read it (`xGrid`: the hinted
-cells, and the edges the check builds) at its top digit, else its hinted start in its group's arm. -/
+cells, and the edges the check builds) at its top digit, else its hinted start. -/
 noncomputable def xChainValue (ρ : XName → E) (i : ℕ) : List UInt8 :=
   if xDigit ρ i = 3 then gridValue (fun k => (xGrid k).eval ρ) i
-  else slotValue (ρ (.cv i (xArm ρ (i / 4)) 0)) (ρ (.cv i (xArm ρ (i / 4)) 1))
+  else slotValue (ρ (.start (2 * i))) (ρ (.start (2 * i + 1)))
 
 /-- The randomizer's bytes: `rand[0]`'s sixteen, then the bytes `rand[1]` and `rand[2]` spell in
 the exponent. -/

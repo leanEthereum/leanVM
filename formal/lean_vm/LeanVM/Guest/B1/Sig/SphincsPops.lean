@@ -181,16 +181,13 @@ theorem lastRet_eq {x : Option Stmt} {vs : List V} (h : lastRet x = some vs) : x
 /-- A run of `n` names' terms. -/
 def runE {Y : Type} (n : ℕ) (f : ℕ → Y) : List (Tm Y) := (List.range n).map fun j => .v (f j)
 
-/-- Arm `v` of digit `i`: the chain's start, below the last digit. -/
-def slArm (i v : ℕ) : List (String × List (Tm LName)) :=
-  if v < 15 then [("wots_chain", runE 2 (.cv i v))] else []
-
 /-- `sp_layer`'s expected pops: its counter's bytes in the exponent, its grid but the first cell,
-the grid's edge lane, its digits, then each digit's dispatch. -/
+the grid's edge lane, its digits, every chain's start, then each digit's dispatch, which pops
+nothing. -/
 def slEx : List (PopExp LName) :=
   [.item "sp_ctr" (runE 4 .ctr), .item "sp_stream" (runE 40 fun k => .st (k + 1)),
-    .item "sp_stream_lane" [.v .lane], .item "sp_digits" (runE 36 .dig)] ++
-    (List.range 36).map fun i => .mat (.v (.dig i)) 16 (slArm i)
+    .item "sp_stream_lane" [.v .lane], .item "sp_digits" (runE 36 .dig), .item "wots_chain" (runE 72 .start)] ++
+    (List.range 36).map fun i => .mat (.v (.dig i)) 16 fun _ => []
 
 /-- Where `sp_layer`'s values end. -/
 abbrev slHi : ℕ := 2 ^ 32
@@ -494,14 +491,6 @@ theorem expPops_map_nc {α : Type} {ρ : X → E} (f : α → PopExp X) (hf : �
     rw [List.map_cons, show f x :: l.map f = [f x] ++ l.map f from rfl, expPops_append_nc _ _ _ (hf x),
       expPops_map_nc f hf l, List.flatMap_cons]
 
-/-- A filter of a map, as a flat map. -/
-theorem map_filter_map {α β γ : Type} (g : α → β) (p : β → Bool) (f : β → γ) :
-    ∀ l : List α, ((l.map g).filter p).map f = l.flatMap fun x => if p (g x) then [f (g x)] else []
-  | [] => rfl
-  | x :: l => by
-    rw [List.map_cons, List.filter_cons, List.flatMap_cons, ← map_filter_map g p f l]
-    split <;> simp
-
 variable {D : SlData}
 
 theorem SlData.ctr_eq (hsig : 652 ≤ D.sig.length) : D.ctr = (List.range 4).map fun j => D.ctr.getD j 0 :=
@@ -527,41 +516,36 @@ theorem SlData.chainAt_zero (i : ℕ) : D.chainAt i 0 = D.values.getD i [] := by
 theorem slPops_honest {rd : Reader} {args : List E} (hP : D.P.length = 18) (hsig : 652 ≤ D.sig.length) :
     slPops (slHonest rd D args) = slHints D := by
   have hl := SlData.length_ends hP hsig
-  rw [slPops, slEx, expPops_append_nc _ _ _ rfl, expPops_map_nc _ (fun _ => rfl)]
-  simp only [slHints, expPops, List.append_nil]
-  congr 1
-  · refine congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ rfl)))
-    · show ("sp_ctr", (List.range 4).map fun j => Prover.count (D.ctr.getD j 0).toNat) = _
-      rw [Prover.exponentBytes, SlData.ctr_eq hsig, List.map_map]
-      rfl
-    · refine Prod.ext rfl ?_
-      show (List.range 40).map (fun k => honestGrid D.ends (k + 1)) = _
-      rw [← range_map_getD 0 (show (Prover.keyGrid D.ends).1.length = 40 by simp [Prover.keyGrid, hl])]
-      exact List.map_congr_left fun k hk =>
-        (honestGrid_hint _ (by omega) (by rw [hl]; simp at hk; omega)).symm
-    · refine Prod.ext rfl ?_
-      show [D.lane] = _
-      simp [SlData.lane, Prover.keyGrid, hl]
-    · refine Prod.ext rfl ?_
-      show (List.range 36).map (fun i => Prover.count (D.d i)) = _
-      rw [← range_map_getD 0 SlData.length_digits, List.map_map]
-      rfl
-  · rw [zip_range [] 0 (SlData.length_values hsig) SlData.length_digits, map_filter_map]
-    refine List.flatMap_congr fun i hi => ?_
-    have h16 := SlData.d_lt (D := D) i
-    have hlog : Memory.logG ((Tm.v (LName.dig i)).eval (slHonest rd D args)) = D.d i := by
-      show Memory.logG (Prover.count (D.d i)) = _
-      rw [show Prover.count (D.d i) = gen ^ D.d i from rfl, Value.gen_pow_eq_ofK, Memory.logG_spec (by omega)]
-    rw [hlog, show D.digits.getD i 0 = D.d i from rfl]
-    by_cases h : D.d i < 15
-    · have h' : D.d i < Sphincs.chainLength - 1 := h
-      simp only [slArm, h, h', decide_true, ↓reduceIte, List.map_cons, List.map_nil]
-      refine congrArg (· :: []) (Prod.ext rfl ?_)
-      show [slHonest rd D args (.cv i (D.d i) 0), slHonest rd D args (.cv i (D.d i) 1)] = _
-      simp only [slHonest, ↓reduceIte, Nat.reduceDiv, Nat.reduceMod, SlData.chainAt_zero, bytesCells_pair]
-      rfl
-    · have h' : ¬ D.d i < Sphincs.chainLength - 1 := h
-      simp only [slArm, h, h', decide_false, Bool.false_eq_true, ↓reduceIte, List.map_nil]
+  -- the digits' dispatches pop nothing
+  have h0 : (List.range 36).flatMap (fun i => expPops (slHonest rd D args)
+      [PopExp.mat (Tm.v (LName.dig i)) 16 fun _ => []] []) = [] :=
+    List.flatMap_eq_nil_iff.mpr fun _ _ => rfl
+  rw [slPops, slEx, expPops_append_nc _ _ _ rfl, expPops_map_nc _ (fun _ => rfl), h0, List.append_nil]
+  simp only [slHints, expPops]
+  refine congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_ (congrArg₂ List.cons ?_
+    (congrArg₂ List.cons ?_ rfl))))
+  · show ("sp_ctr", (List.range 4).map fun j => Prover.count (D.ctr.getD j 0).toNat) = _
+    rw [Prover.exponentBytes, SlData.ctr_eq hsig, List.map_map]
+    rfl
+  · refine Prod.ext rfl ?_
+    show (List.range 40).map (fun k => honestGrid D.ends (k + 1)) = _
+    rw [← range_map_getD 0 (show (Prover.keyGrid D.ends).1.length = 40 by simp [Prover.keyGrid, hl])]
+    exact List.map_congr_left fun k hk =>
+      (honestGrid_hint _ (by omega) (by rw [hl]; simp at hk; omega)).symm
+  · refine Prod.ext rfl ?_
+    show [D.lane] = _
+    simp [SlData.lane, Prover.keyGrid, hl]
+  · refine Prod.ext rfl ?_
+    show (List.range 36).map (fun i => Prover.count (D.d i)) = _
+    rw [← range_map_getD 0 SlData.length_digits, List.map_map]
+    rfl
+  · refine Prod.ext rfl ?_
+    show (List.range 72).map (fun k => (Prover.bytesCells (D.chainAt (k / 2) 0)).getD (k % 2) 0) =
+      D.values.flatMap Prover.bytesCells
+    rw [flatMap_bytesCells (SlData.length_values hsig)]
+    refine List.map_congr_left fun k _ => ?_
+    rw [SlData.chainAt_zero, bytesCells_pair]
+    rcases Nat.mod_two_eq_zero_or_one k with h | h <;> simp [h]
 
 set_option maxRecDepth 20000 in
 /-- **The check's honest entries** are `sphSegPops`, each layer's spliced in. -/

@@ -4204,18 +4204,22 @@ def be24(v: Const, lo: Const):
 
 
 @inline
-def wots_chain(c0, tc, stream, i: Const, d: Const, steps: Const):
+def wots_chain(c0, tc, stream, starts, i: Const, d: Const, steps: Const):
     # Chain i of `steps` steps, either scheme's, from digit d to its end: step j hashes (T cell tc, address word (i, j))
-    # and the value in its slot, the first the hinted start, each later one the slot the step before wrote. Byte 58's
-    # padding is the slot x1, [1, 0]. The last step writes the end at byte 40 + 18 i of the key's input: grid cells m
-    # and m + 1, at byte (8 + 2 i) % 16.
+    # and the value in its slot, the first the hinted start starts[2 i..2 i + 2], each later one the slot the step
+    # before wrote. Byte 58's padding is the slot x1, [1, 0]. The last step writes the end at byte 40 + 18 i of the
+    # key's input: grid cells m and m + 1, at byte (8 + 2 i) % 16.
     if const(d != steps):
         m = (8 + 18 * i) // 16
-        run = StackBuf(2)
-        hint_witness(run, "wots_chain")
         for j in unroll(d, steps):
             a = const(i * 2 ** 24 + j * 2 ** 56)
-            if const(j + 1 == steps):
+            if const(j == d):
+                if const(j + 1 == steps):
+                    keccak_row([c0, tc, a, 0, 0, 0, 0, 0, CLOSE], stream[m:m + 2], x0=starts[2 * i:2 * i + 2], x1=[1, 0], val=1, out_two=1, place=(8 + 2 * i) % 16)
+                else:
+                    run = StackBuf(2)
+                    keccak_row([c0, tc, a, 0, 0, 0, 0, 0, CLOSE], run, x0=starts[2 * i:2 * i + 2], x1=[1, 0], val=1, out_two=1, place=0)
+            elif const(j + 1 == steps):
                 keccak_row([c0, tc, a, 0, 0, 0, 0, 0, CLOSE], stream[m:m + 2], x0=run[0:2], x1=[1, 0], val=1, out_two=1, place=(8 + 2 * i) % 16)
             else:
                 nxt = StackBuf(2)
@@ -4254,11 +4258,11 @@ def key_blocks(c0, t, grid, states, n: Const):
 
 
 @inline
-def lx_group(c0, tc, stream, powers, product, encoded, g: Const, v: Const):
+def lx_group(c0, tc, stream, starts, powers, product, encoded, g: Const, v: Const):
     # The DIGIT_GROUP chains of byte g of the digest at the digits of its value v, most significant first. Folds the
     # digits' sum into `product`, in the exponent, and v into `encoded` where the digest holds byte g.
     for r in unroll(0, DIGIT_GROUP):
-        wots_chain(c0, tc, stream, const(DIGIT_GROUP * g + r), const(v // CHAIN_LENGTH ** (DIGIT_GROUP - 1 - r) % CHAIN_LENGTH), CHAIN_STEPS)
+        wots_chain(c0, tc, stream, starts, const(DIGIT_GROUP * g + r), const(v // CHAIN_LENGTH ** (DIGIT_GROUP - 1 - r) % CHAIN_LENGTH), CHAIN_STEPS)
     return product * powers[DIGIT_SUMS[v]], encoded + const(v * 2 ** (8 * (g % CELL_GROUPS)))
 
 
@@ -4382,6 +4386,10 @@ def verify_lean_xmss(signer, tabs):
     # arm walking its chains' remaining steps; the digits' sum must be the target, and the bytes the digest's.
     groups = StackBuf(V // DIGIT_GROUP)
     hint_witness(groups, "lx_digits")
+    # Every chain's start, in one entry, so that every signature pops as much and a loop over signatures runs as
+    # segments. The start of a chain at the top digit is unread.
+    starts = StackBuf(2 * V)
+    hint_witness(starts, "wots_chain")
     for g in unroll(0, V // DIGIT_GROUP):
         assert log(groups[g]) < DIGIT_GROUPS
     powers = StackBuf(DIGIT_GROUP * CHAIN_STEPS + 1)
@@ -4391,9 +4399,9 @@ def verify_lean_xmss(signer, tabs):
     encoded_lo = 0
     encoded_hi = 0
     for g in unroll(0, CELL_GROUPS):
-        digit_product, encoded_lo = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c[0], tc, stream, powers, digit_product, encoded_lo, g, v))
+        digit_product, encoded_lo = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c[0], tc, stream, starts, powers, digit_product, encoded_lo, g, v))
     for g in unroll(CELL_GROUPS, V // DIGIT_GROUP):
-        digit_product, encoded_hi = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c[0], tc, stream, powers, digit_product, encoded_hi, g, v))
+        digit_product, encoded_hi = match(log(groups[g]), range(0, DIGIT_GROUPS), lambda v: lx_group(c[0], tc, stream, starts, powers, digit_product, encoded_hi, g, v))
     digest[0] = encoded_lo
     digest[1] = encoded_hi
     assert digit_product == GEN ** LX_TARGET_SUM
@@ -4523,10 +4531,10 @@ def sp_fors_tree(c0, tf, kn, fw, roots, acc, acc_next, ch: Const):
 
 
 @inline
-def sp_digit(c0, tc, stream, product, encoded, i: Const, v: Const):
+def sp_digit(c0, tc, stream, starts, product, encoded, i: Const, v: Const):
     # Chain i of the encoding at its digit v. Folds v into `product`, in the exponent, and into `encoded` where the
     # encoding holds digit i: byte i // 2, its high nibble for an even i.
-    wots_chain(c0, tc, stream, i, v, SP_CHAIN_STEPS)
+    wots_chain(c0, tc, stream, starts, i, v, SP_CHAIN_STEPS)
     return product * GEN ** v, encoded + const(v * 2 ** (8 * (i // 2 % SP_CELL_GROUPS) + 4 * (1 - i % 2)))
 
 
@@ -4557,15 +4565,18 @@ def sp_layer(c0, ep1, key, m0, m1, tabs):
     stream[0] = Y_TOWER * lane
     digits = StackBuf(SP_V)
     hint_witness(digits, "sp_digits")
+    # Every chain's start, in one entry, as `verify_lean_xmss` pops them.
+    starts = StackBuf(2 * SP_V)
+    hint_witness(starts, "wots_chain")
     for i in unroll(0, SP_V):
         assert log(digits[i]) < SP_CHAIN_LENGTH
     digit_product = 1
     encoded_lo = 0
     encoded_hi = 0
     for i in unroll(0, 2 * SP_CELL_GROUPS):
-        digit_product, encoded_lo = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, tc, stream, digit_product, encoded_lo, i, v))
+        digit_product, encoded_lo = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, tc, stream, starts, digit_product, encoded_lo, i, v))
     for i in unroll(2 * SP_CELL_GROUPS, SP_V):
-        digit_product, encoded_hi = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, tc, stream, digit_product, encoded_hi, i, v))
+        digit_product, encoded_hi = match(log(digits[i]), range(0, SP_CHAIN_LENGTH), lambda v: sp_digit(c0, tc, stream, starts, digit_product, encoded_hi, i, v))
     enc[0] = encoded_lo
     enc[1] = encoded_hi
     assert digit_product == GEN ** SP_TARGET_SUM
