@@ -204,12 +204,12 @@ theorem queries_open {sh : OqShape} {cd n N odd : ℕ} {ws : List QW}
     rw [← hmap] at hpw
     exact phaseAgrees_of_chain ((List.pairwise_map.mp hpw).imp fun h ↦ Nat.le_of_lt h) hchain hin
       fun o ho ↦ (hop o (hin o ho)).1
-  · obtain ⟨w, -, e, hp, hf⟩ := hat s hs
+  · obtain ⟨w, -, e, -, hf⟩ := hat s hs
     have hleaf : (os.map (·.leaf)).getD s [] = w.2.1 := by
       rw [List.getD_eq_getElem _ _ (by simp [os]; exact hs)]
       simp only [os, List.getElem_map, List.getElem_range, e]
       rfl
-    rw [hleaf, ← hp]
+    rw [hleaf]
     exact hf
   · obtain ⟨-, -, w, hw, rfl, -⟩ := hos o ho
     exact hz hb w hw

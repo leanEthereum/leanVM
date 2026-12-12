@@ -57,8 +57,8 @@ def BatchingSoundWithHash : Prop :=
     Pr{let z ← runAdversaryThen A fun z ↦
          runBatchingWithHash callKeccak256 callKeccakF1600 (boundedBatchingProgram M bytecode) z.2}[
       z.1.2 = true ∧ StreamChildClaimFalse bytecode M z.1.1.2] ≤
-      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 8 : ℕ) *
-          (2 : ℝ≥0∞)⁻¹ ^ 130 +
+      (((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) + 1) * (max (2 * M - 3) 2 : ℕ) *
+          (2 : ℝ≥0∞)⁻¹ ^ 192 +
         5 * ((QA + batchingQueryBound bytecode M : ℕ) : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
 end Batch

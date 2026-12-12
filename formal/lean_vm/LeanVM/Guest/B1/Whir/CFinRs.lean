@@ -25,12 +25,8 @@ open LeanVM.Guest.Value LeanVM.Protocol.Verifier
 variable {M : Reader → Prop} {H : CallRel → Reader → Prop} {c : OsCfg}
 
 /-- A level's residual's static facts. -/
-structure ResStatic (lv : OsLv) (hsv : List E) : Prop where
+structure ResStatic (lv : OsLv) : Prop where
   cols : 1 ≤ lv.logCols
-  nhs : 1 ≤ lv.folds
-  b3 : lv.highBits ≤ 3
-  bn : lv.highBits ≤ lv.logCols + 1
-  len : hsv.length = lv.folds
   nbu : lv.queries / resBatch < u128Bound
   nb64 : 2 * (lv.queries / resBatch + 1) < 2 ^ 64 - 1
 
@@ -44,7 +40,7 @@ def resB (c : OsCfg) (ich ls la lvl h hh sl a : ℕ) : List Stmt :=
 
 theorem resB_complete {ich ls la lvl h hh sl a : ℕ} {σ : Val} {i0 i1 s b af P Q SL : E}
     (hich : ich < a) (hls : ls < a) (hla : la < a) (hh1 : h < a) (hh2 : hh < a) (hsl : sl < a)
-    (ha36 : osB c + 44 ≤ a)
+    (ha36 : osB c + 36 ≤ a)
     (hv : ∀ C rd, HM M H C rd → σ (.n h) = P ∧ σ (.n hh) = Q ∧ σ (.n sl) = SL)
     (hm : ∀ C rd, HM M H C rd → LoadHolds rd (σ (.n ich)) (2 * lvl) i0 ∧
       LoadHolds rd (σ (.n ls)) lvl s ∧ LoadHolds rd (σ (.n ich)) (2 * lvl + 1) i1 ∧
@@ -74,7 +70,7 @@ theorem resB_complete {ich ls la lvl h hh sl a : ℕ} {σ : Val} {i0 i1 s b af P
   simp only [resB, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_mul, holds_add,
     osLd, osMul, osAdd]
   rw [v0, v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, ha _ hich, ha _ hls, ha _ hla,
-    ha _ (show (osBetas c) < a by show osB c + 20 < a; omega), ha _ hh1, ha _ hh2, ha _ hsl, e1, e2, e3]
+    ha _ (show (osBetas c) < a by show osB c + 18 < a; omega), ha _ hh1, ha _ hh2, ha _ hsl, e1, e2, e3]
   exact ⟨m0, m1, rfl, rfl, rfl, m5, m2, m3, m4, rfl, rfl, rfl, m6⟩
 
 end

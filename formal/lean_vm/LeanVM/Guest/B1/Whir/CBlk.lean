@@ -259,7 +259,7 @@ structure OsSt.Sf (c : OsCfg) (st : OsSt) : Prop where
   k : osHeadK c ≤ st.k
 
 /-- The fixed buffers' values lie below the next free value. -/
-theorem OsSt.Sf.kB {c : OsCfg} {st : OsSt} (h : st.Sf c) : osB c + 39 ≤ st.k := by
+theorem OsSt.Sf.kB {c : OsCfg} {st : OsSt} (h : st.Sf c) : osB c + 36 ≤ st.k := by
   have := h.k; simp only [osHeadK, ligNRates] at this; omega
 
 /-- **The running state's invariants**: its static facts, the materializations holding, the

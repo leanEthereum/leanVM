@@ -268,16 +268,16 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
   have hdot : ∀ i < r, ∑ h ∈ Finset.range 128, ∑ e ∈ Finset.range 128,
       dualAt z (128 * h + e) * (symsP i h).getD e 0 = 0 := by
     intro i hi
-    refine Eq.trans ?_ (blob i hi).2.1
+    refine Eq.trans ?_ (blob i hi).2.2.1
     refine Finset.sum_congr rfl fun h hh => ?_
     rw [hsP i h hi (Finset.mem_range.mp hh), dvSyms]
   have hblob : ∀ i < r, LoadHolds rd (σ (.n (val% «da_verify» "roots"))) (2 * i) (digestHalves (blobLeaf r symsP i)).1 ∧
       LoadHolds rd (σ (.n (val% «da_verify» "roots"))) (2 * i + 1) (digestHalves (blobLeaf r symsP i)).2 := by
     intro i hi
     obtain ⟨-, k0, k1⟩ := L1 i hi
-    have hroot := (blob i hi).2.2
-    have hc : mRoot 7 (fun h => keccak256 ((blobSyms Vm (σ (.n (val% «da_verify» "weights"))) (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b0")))
-        (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b1"))) h).flatMap E.toBytes)) = mRoot 7 (cellD symsP i) :=
+    have hroot := (blob i hi).2.2.2
+    have hc : mRoot 7 (fun h => keccak256 (Value.Keccak.cellsBytes (blobSyms Vm (σ (.n (val% «da_verify» "weights"))) (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b0")))
+        (dvBlobV σ Vm i (.n (val% «da_verify_loop0» "b1"))) h))) = mRoot 7 (cellD symsP i) :=
       mRoot_congr 7 fun h hh => by simp only [cellD, hsP i h hi (by norm_num at hh; omega)]; rfl
     rw [hc] at hroot
     rw [shift2] at k0 k1
@@ -316,7 +316,10 @@ theorem da_verify_sound_w (hVm : UnfoldsV rd C Vm) (hle : CallRel.Le C (coreProg
       daRoot_cells (by rw [maxRows_eq]; exact hr)]
   refine ⟨daRoot r (guest_const% DA_LOG_MAX_ROWS) symsP, z, ?_, ?_⟩
   · rw [dvWit, hrows]
-    exact opens_of hr1 (by rw [maxRows_eq]; exact hr) (by rw [maxRows_eq]; norm_num) hsL hdot
+    refine opens_of hr1 (by rw [maxRows_eq]; exact hr) (by rw [maxRows_eq]; norm_num) hsL
+      (fun i hi h hh => ?_) hdot
+    rw [hsP i h hi hh]
+    exact (blob i hi).2.1 h hh
   rw [← hret, copy_sound hcp26 hat, copy_sound hcp27 hat, copy_sound hcp28 hat]
   simp only [Prod.ext_iff] at hroot
   simp [digestCells, ← hroot.1, ← hroot.2, z]

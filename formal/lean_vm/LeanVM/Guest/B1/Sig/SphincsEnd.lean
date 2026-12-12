@@ -132,24 +132,19 @@ theorem indexWord_zero : indexWord 0 = 0 := by simp [indexWord_eq, word_zero]
 theorem treeWord_zero : treeWord 0 = 0 := by simp [treeWord_eq, word_zero]
 
 /-- A tree word is in `K`. -/
-theorem inK_treeWord (a : ℕ) : IsInK (treeWord a) := by
-  unfold IsInK treeWord
-  rw [ofK_eq_ofLimbs]
-  rfl
+theorem inK_treeWord (a : ℕ) : IsInK (treeWord a) := (isInK_iff _).mpr ⟨_, rfl⟩
 
 /-- A tree word plus a leaf word is in `K`. -/
-theorem inK_tree_index (a b : ℕ) : IsInK (treeWord a + indexWord b) := by
-  unfold IsInK
-  rw [limb_add, treeWord, indexWord, ofK_eq_ofLimbs, ofK_eq_ofLimbs]
-  simp
+theorem inK_tree_index (a b : ℕ) : IsInK (treeWord a + indexWord b) :=
+  (isInK_iff _).mpr ⟨_, (ofK_add _ _).symm⟩
 
 /-- **A T cell's limbs**: `ep + y (x + t)` with `ep`'s high limb zero and `x` in `K`. -/
 theorem tcell_limbs {ep x : E} (hep : ep.limb 1 = 0) (hx : IsInK x) (t : ℕ) :
     (ep + yW * (x + word t 0)).limb 0 = ep.limb 0 ∧ (ep + yW * (x + word t 0)).limb 1 = x.limb 0 + K.ofBits t := by
-  have hX : x + word t 0 = E.ofLimbs (x.limb 0 + K.ofBits t) 0 := by
+  have hX : x + word t 0 = E.ofLimbs (x.limb 0 + K.ofBits t) 0 0 := by
     conv_lhs => rw [eq_ofK_limb hx]
     rw [ofK_eq_ofLimbs]
-    show E.ofLimbs (x.limb 0 + K.ofBits t) (0 + K.ofBits 0) = _
+    show E.ofLimbs (x.limb 0 + K.ofBits t) (0 + K.ofBits 0) (0 + K.ofBits 0) = _
     rw [show K.ofBits 0 = 0 from rfl, add_zero]
   rw [hX, show yW = word 0 1 from rfl, sp_y_mul_low, limb_add, limb_add]
   simp [hep]
@@ -324,11 +319,11 @@ rebuilds of `c[4]` and `c[7]` (`sp_canon_claim`). -/
 theorem sp_cells_claim (hs : Cmd.SatList rd ρ sphincsRef) : ∃ cl : Node.LeanSphincsClaim, cl.cells = spCs ρ := by
   obtain ⟨hpro, -⟩ := sp_ref_parts hs
   simp only [spPrologue, Cmd.satList_append] at hpro
-  obtain ⟨⟨⟨⟨⟨⟨hc, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hpro
-  simp only [spCanon, Cmd.satList_cons, Cmd.satList_nil, and_true] at hc
+  obtain ⟨⟨⟨⟨⟨⟨hc, -⟩, -⟩, -⟩, hdig⟩, -⟩, -⟩ := hpro
+  simp only [spCanon, Cmd.satList_cons, Cmd.satList_nil, and_true] at hc hdig
   obtain ⟨hV, hQ, h4, hA, h7⟩ := hc
   rw [show spCs ρ = canonCells (fun i => ρ (.c i)) from (canonCells_eq_map _).symm]
-  exact sp_canon_claim hV.2.2 hQ.2.2 hA.2.2 h4 h7
+  exact sp_canon_claim hV.2.2 hQ.2.2 hA.2.2 h4 h7 (keccakHolds_tops hdig.2.2 7)
 
 /-! ## Linked -/
 

@@ -30,7 +30,7 @@ public import LeanVM.Guest.B1.Place.OsKidsB
 public import LeanVM.Guest.B1.Place.ArmDataDefs
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 public import LeanVM.Guest.B1.Fs.SqueezePointC
-public import LeanVM.Guest.B1.Fs.TailRoundC
+public import LeanVM.Guest.B1.Fs.PlainRoundC
 public import LeanVM.Guest.B1.Common.Demands
 public import LeanVM.Guest.B1.Place.KidsDemT
 import Mathlib.Data.List.GetD
@@ -284,7 +284,7 @@ def runsS (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (D : ℕ �
     (osLvA c l).depth (osLvA c l).capDepth (D l).S (sqSample (D l).w0 (D l).S) p
 
 theorem winPtrsA_length (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (l p : ℕ) :
-    (winPtrsA fs cert c l p).length = (osLvA c l).squeezes * (128 / (osLvA c l).depth) := by
+    (winPtrsA fs cert c l p).length = (osLvA c l).squeezes * (192 / (osLvA c l).depth) := by
   simp only [winPtrsA, sqWinPtrs, List.length_map, List.length_range]
   rfl
 
@@ -294,7 +294,7 @@ theorem winW_eq (fs : FnId → ℕ) (cert : FnId → V → ℕ) (c : OsCfg) (b0 
 
 /-- Query `k`'s windows' pointer, `qWins` past its position. -/
 theorem regionL_winW {c : OsCfg} {b0 l p k : ℕ}
-    (hk : k < (osLvA c l).squeezes * (128 / (osLvA c l).depth)) :
+    (hk : k < (osLvA c l).squeezes * (192 / (osLvA c l).depth)) :
     RegionL (winW fs cert c b0 l p) (baseA c b0 osIxQposA + (osLvA c l).posOff + (qWins + k)) := by
   rw [winW_eq]
   refine ⟨_, List.mem_singleton_self _, ?_, ?_⟩
@@ -336,8 +336,8 @@ theorem osOpened_of (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : �
 
 /-- A query's position's word in the queries' cells. -/
 theorem osPos_word (H : OsHonestA c args cur tabs xs tgt inn res pt pt1) {l : ℕ} (hl : l < c.levels.length)
-    (hqS : (osLvA c l).queries ≤ (osLvA c l).squeezes * (128 / (osLvA c l).depth))
-    (hper : 0 < 128 / (osLvA c l).depth) {k : ℕ} (hk : k < (osLvA c l).queries) :
+    (hqS : (osLvA c l).queries ≤ (osLvA c l).squeezes * (192 / (osLvA c l).depth))
+    (hper : 0 < 192 / (osLvA c l).depth) {k : ℕ} (hk : k < (osLvA c l).queries) :
     (osOwnA H.own osIxQposA).getD ((osLvA c l).posOff + k) 0 = eOfNat (H.qs l k) := by
   have hper' : 0 < osPerA c l := hper
   have hj : k / osPerA c l < (osLvA c l).squeezes :=

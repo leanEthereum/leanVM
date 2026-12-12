@@ -163,7 +163,20 @@ theorem wordBytes_valLanes_append {p q r s c : UInt64} (hp : p >>> 16 = 0) (hs :
         ((wordBytes c).drop 4 ++ rest)))) := by
   simpa only [List.append_assoc] using congrArg (· ++ rest) (wordBytes_valLanes hp hs hc)
 
+/-- A `KECCAK` that holds reads cells with zero top limbs. -/
+theorem keccakHolds_tops {f : KeccakFlags} {ins outs : List E} (h : KeccakHolds f ins outs) :
+    TopsZero (cellsOf ins) := by
+  obtain ⟨s, hs, -⟩ := h
+  cases hv : f.val
+  · exact ((keccakInput_noVal hv _ _).mp hs).1
+  · exact ((keccakInput_val hv _ _).mp hs).1
+
 /-! ## Value slots -/
+
+/-- The bytes a placed write holds: the two cells' bytes from byte `2 c`. -/
+theorem placedBytes_cellBytes (c : Fin 8) (a b : E) :
+    placedBytes c a b = ((cellBytes a ++ cellBytes b).drop (2 * c.val)).take 18 := by
+  simp only [placedBytes, cellBytes, List.append_assoc]
 
 /-- A slot's value: its first cell's sixteen bytes, then its second cell's first two. -/
 theorem slotValue_eq (a b : E) :
@@ -178,6 +191,13 @@ the address word `a`, a zero cell, the tail run `t0..t3`, `CLOSE`, the zero capa
 def thWords (c0 t a t0 t1 t2 t3 s0 s1 u0 u1 : E) : List E :=
   [c0, t, a, word 0 0, t0, t1, t2, t3, word (2 ^ 63) 0, word 0 0, word 0 0, word 0 0, word 0 0,
     s0, s1, u0, u1]
+
+/-- A row's cells have zero top limbs when its words do. -/
+theorem thWords_tops {c0 t a t0 t1 t2 t3 s0 s1 u0 u1 : E} (h0 : c0.limb 2 = 0) (h1 : t.limb 2 = 0)
+    (h2 : a.limb 2 = 0) (h3 : t0.limb 2 = 0) (h4 : t1.limb 2 = 0) (h5 : t2.limb 2 = 0) (h6 : t3.limb 2 = 0)
+    (h7 : s0.limb 2 = 0) (h8 : s1.limb 2 = 0) (h9 : u0.limb 2 = 0) (h10 : u1.limb 2 = 0) :
+    TopsZero (cellsOf (thWords c0 t a t0 t1 t2 t3 s0 s1 u0 u1)) := fun k ↦ by
+  fin_cases k <;> first | assumption | rfl
 
 variable {X : Type}
 

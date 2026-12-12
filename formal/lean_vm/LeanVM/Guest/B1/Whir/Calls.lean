@@ -48,6 +48,14 @@ def osQCallOf (c : OsCfg) (lvl : ℕ) (lv : OsLv) (s : OsSt) : List V × List V 
     else ([osCst cf.2.2.k (word 0 0)], cf.2.2.k, { cf.2.2 with k := cf.2.2.k + 1 })
   ([li.2.1, cf.2.1, hp.2.1, s.lp, osZeros c, osTabs].map V.n, osRun hp.2.2.k 3)
 
+/-- The cell of `g^squeezes`, the last level's second `level_rate` value. -/
+def osSqCell (s : OsSt) : ℕ := (s.rts.getLast?.getD []).getD 1 0
+
+/-- The arguments and returns of `osPositions c lvl s`'s dispatch into `level_positions`: the
+sponge's pointer, materialized (`osPtr`). -/
+def osPosCall (s : OsSt) : List V × List V :=
+  ([s.word0, (osPtr s).2.sp, s.lp, osTabs, osSqCell s].map V.n, [.n (osPtr s).2.k])
+
 /-- The base of level `lvl`'s rows: `1` at level `0`. -/
 abbrev lvBase (lvl : ℕ) : ℕ := if lvl = 0 then 1 else 0
 
@@ -82,3 +90,28 @@ def oqShapeAt (i : ℕ) : OqShape := (openingQueriesLoops[i]?.map (·.2.2.2)).ge
 
 end
 end LeanVM.Guest.B1.Whir
+
+namespace LeanVM.Guest.B1
+
+open LeanVM.Guest.Core LeanVM.Guest.B1.Whir
+
+@[expose] public section
+
+/-- Level `l` of a configuration. -/
+abbrev osLvA (c : OsCfg) (l : ℕ) : OsLv := c.levels.getD l default
+
+/-- The state entering level `l`. -/
+def osLvSt (c : OsCfg) (l : ℕ) : OsSt := (osLevels c 0 (c.levels.take l) (osHead c).2).2
+
+/-- A non-final level's call of `level_residual_slow`: its arguments and returns. -/
+def osSlowCall1 (c : OsCfg) (rts : List (List ℕ)) (tch bd lvl : ℕ) (lv : OsLv) (mats : List OsMat) (k : ℕ) :
+    List V × List V :=
+  let rt := rts.getD lvl []
+  let bp := osMatP c.plan mats bd (lvl * ligColsCap) (k + 1)
+  let m2 := osMatsAfter c.plan mats bd (lvl * ligColsCap) (k + 1)
+  let j := bp.2.2
+  let fp := osMatP c.plan m2 (osFch c) lv.resFoldOff (j + 5)
+  ([.n k, .n fp.2.1, .n tch, .n fp.2.2, .n (j + 4), .n (rt.getD 2 0), .n (rt.getD 3 0)], osRun (fp.2.2 + 1) 1)
+
+end
+end LeanVM.Guest.B1

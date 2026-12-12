@@ -15,7 +15,7 @@ first-order with the dictionary `d` read and never captured:
   (`absorbD_eq`, `squeezeD_eq`, `absorbNonceD_eq`); a duplex builds the waiting scalars' lanes once
   (`duplexInputD`);
 * a Keccak-256 block's lanes in one walk (`blockLanes`, `blockInput`), read from the data itself,
-  not its first block cut off; the hash on its own table reads them (`HashIndex.lean`);
+  not its first block cut off; the seed's walk reads them (`SeedPath.lean`);
 * `skelReplayD`: the skeleton's replay at `fwdD d`, its events as pairs (`Ev.pair`), on the state
   without the record of what a run read (`ReplayState`): the replay reads the sponge, the bytes and
   the roots only; what it leaves, `skelReplayD_spec`. The partial replay performs one (`UpTo.lean`).
@@ -218,17 +218,14 @@ def skelReplayD (d : Dict) : List Op → List E → ReplayState → Option (List
         (skelReplayD d sk [] ⟨c.2, rest, s.roots⟩).map fun r ↦ ((none, none) :: r.1, r.2)
       | none => none
     | _, _ => none
-  | .commit height width row :: sk, _, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest0), none =>
-      match takeScalar rest0 with
-      | some (x1, rest) =>
-        match absorbD d s.sponge x0 dsObserve with
-        | some sp0 =>
-          match absorbD d sp0 x1 dsObserve with
-          | some sp1 =>
-            let roots := s.roots ++ [(KeccakHash.digestFromHalves (x0, x1), height, width, row)]
-            (skelReplayD d sk [] ⟨sp1, rest, roots⟩).map fun r ↦ ((none, none) :: r.1, r.2)
-          | none => none
+  | .commit height width row :: sk, _, s => match takeDigest s.proof, s.sponge.ground with
+    | some (root, rest), none =>
+      match absorbD d s.sponge (KeccakHash.digestHalves root).1 dsObserve with
+      | some sp0 =>
+        match absorbD d sp0 (KeccakHash.digestHalves root).2 dsObserve with
+        | some sp1 =>
+          let roots := s.roots ++ [(root, height, width, row)]
+          (skelReplayD d sk [] ⟨sp1, rest, roots⟩).map fun r ↦ ((none, none) :: r.1, r.2)
         | none => none
       | none => none
     | _, _ => none
@@ -298,22 +295,19 @@ theorem skelReplayD_spec {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : Repl
       · simp [ht, hg] at h
     | commit height width row =>
       simp only [skelReplayD] at h
-      rcases ht : takeScalar s.proof with _ | ⟨x0, rest0⟩
+      rcases ht : takeDigest s.proof with _ | ⟨root, rest⟩
       · simp [ht] at h
       rcases hg : s.sponge.ground with _ | g
-      · rcases ht1 : takeScalar rest0 with _ | ⟨x1, rest⟩
-        · simp [ht, hg, ht1] at h
-        rcases hv : absorbD d s.sponge x0 dsObserve with _ | sp0
-        · simp [ht, hg, ht1, hv] at h
-        rcases hu : absorbD d sp0 x1 dsObserve with _ | sp1
-        · simp [ht, hg, ht1, hv, hu] at h
-        simp only [ht, hg, ht1, hv, hu, Option.map_eq_some_iff] at h
+      · rcases hv : absorbD d s.sponge (KeccakHash.digestHalves root).1 dsObserve with _ | sp0
+        · simp [ht, hg, hv] at h
+        rcases hu : absorbD d sp0 (KeccakHash.digestHalves root).2 dsObserve with _ | sp1
+        · simp [ht, hg, hv, hu] at h
+        simp only [ht, hg, hv, hu, Option.map_eq_some_iff] at h
         obtain ⟨r', h', rfl⟩ := h
         obtain ⟨hl, hr, hp⟩ := skelReplayD_spec sk _ _ h'
-        obtain ⟨p0, -, hp0⟩ := takeScalar_eq_some ht
-        obtain ⟨p1, -, hp1⟩ := takeScalar_eq_some ht1
+        obtain ⟨p0, -, hp0⟩ := takeDigest_eq_some ht
         exact ⟨by simp [hl], by simpa [skelShapes] using hr,
-          hp.trans (by dsimp only; rw [hp0, hp1, List.length_append, List.length_append]; omega)⟩
+          hp.trans (by dsimp only; rw [hp0, List.length_append]; omega)⟩
       · simp [ht, hg] at h
     | query i depth count =>
       simp only [skelReplayD] at h

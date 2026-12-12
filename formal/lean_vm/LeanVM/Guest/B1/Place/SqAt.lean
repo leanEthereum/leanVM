@@ -51,9 +51,9 @@ open LeanVM.Guest.B1.Whir
 def sqDecName (lv : OsLv) : FnId :=
   dqwName lv.depth lv.capDepth
 
-/-- The decoder call's arguments: the squeezed word, the iteration's records, the window table. -/
+/-- The decoder call's arguments: the squeeze's challenge, the iteration's records, the window table. -/
 def sqDecArgs (lv : OsLv) : List V :=
-  [.n (valf% «level_positions» «_loop0» "nxt[0]"), .n (sqLoopE lv),
+  [.n (valf% «level_positions» «_loop0» "s3.i0:squeeze.s1.i0:challenge_from_state.s0#2"), .n (sqLoopE lv),
     .n (valf% «level_positions» «_loop0» "tabs")]
 
 /-- The tail call's arguments. -/
@@ -116,7 +116,7 @@ theorem sqLoopPre_allocs (lv : OsLv) (name : FnId) :
   rfl
 
 theorem sqLoopPre_addrs (lv : OsLv) (name : FnId) :
-    (sqLoopPre lv name).filterMap Main.Stmt.addrS = [(.n 30, .n 17)] := by
+    (sqLoopPre lv name).filterMap Main.Stmt.addrS = [(.n 33, .n 17)] := by
   simp only [sqLoopPre, sqLoopA, List.filterMap_append,
     fm_pow_nil Main.Stmt.addrS (fun _ _ _ => rfl),
     List.append_nil]
@@ -165,9 +165,9 @@ squeeze's state `(⟨S, []⟩ : Fs).perm`), its guard, its tail's arguments, the
 pointer `t'` it stores. -/
 def SqIterF (lv : OsLv) (X N sqz queries tabs t t' : E) (S : KeccakState) (σ : Val) : Prop :=
   (osParams 5).map σ = [X, N, sqz, queries, tabs] ∧ σ (.n 5) = sqz * X ∧
-    (sqDecArgs lv).map σ = [challengeOf (⟨S, []⟩ : Fs).perm, queries * X ^ (128 / lv.depth), tabs] ∧
+    (sqDecArgs lv).map σ = [challengeOf (⟨S, []⟩ : Fs).perm, queries * X ^ (192 / lv.depth), tabs] ∧
     σ (.n (sqLoopE lv + 1 + 2)) = X * gen + N ∧
-    (sqTailArgs lv).map σ = [X * gen, N, sqz, queries, tabs] ∧ σ (.n 6) = t ∧ σ (.n 30) = t'
+    (sqTailArgs lv).map σ = [X * gen, N, sqz, queries, tabs] ∧ σ (.n 6) = t ∧ σ (.n 33) = t'
 
 /-- **One iteration's honest values** at `x = X`, on a memory holding at its row `sqz·X` the pointer `t`
 to the sponge `S` and after it the pointer `t'` to a run of the squeeze's state: the loop's body before its

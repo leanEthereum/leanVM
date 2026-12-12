@@ -1,19 +1,19 @@
 /-
   LeanVM.Guest.B1.Whir.CRounds
 
-  The template's fold rounds, honestly: the materialized pointers, the rounds' honest returns and
-  what the memory holds for them.
+  The running state honestly: its values below its next free value, the sponge, the materialized
+  pointers.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Whir.CVal
-public import LeanVM.Guest.B1.Whir.Folds
+public import LeanVM.Guest.B1.Whir.Commit
 import Mathlib.Tactic.IntervalCases
 import Mathlib.Logic.Equiv.PartialEquiv
 
 /-!
-# The fold rounds, honestly
+# The running state, honestly
 
 * `OsSt.Below`: the state's carried values (its sponge, cursor, claim, padding run) and
   materializations lie below its next free value.
@@ -24,10 +24,6 @@ import Mathlib.Logic.Equiv.PartialEquiv
   (`RunHeld.ptrAt`).
 * `osCurS_blk`, `osMatS_blk`: a materialized pointer (the cursor; a fixed buffer's, as the plan
   says) at its values (`matVal`, `matPVal`), the base times `g^off`, the materializations kept.
-* `roundState`, `roundClaimOf`: the state a fold round leaves from the sponge's state `S` and its
-  five words, and its claim (`opening_round`'s meaning's formula).
-* `roundsTr`: the state and claim after `n` rounds; `RoundsMem`: what the memory holds for them;
-  `RoundsOut`: what they leave (`Whir/CRoundsA` proves the inline rounds).
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -175,64 +171,12 @@ theorem osMatS_blk {P : List (ℕ × ℕ × ℕ)} {base off : ℕ} {s : OsSt} (�
 theorem osMatS_k (P : List (ℕ × ℕ × ℕ)) (base off : ℕ) (s : OsSt) :
     s.k ≤ (osMatS P base off s).2.2.k := osMatP_next _ _ _ _ _
 
-/-! ## One round -/
-
-/-- The round's point coordinate `α`, then its `α`, `β`, from the state `S` and its five words. -/
-def roundChs (S : KeccakState) (xs : List E) : E × E × E :=
-  let m := [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]
-  let n2 := xs.getD 4 0
-  ((rdG2 S m n2).1, (rdG2 S m n2).1, (rdG2 S m n2).2.squeeze.1)
-
-/-- The state a fold round (`opening_round`, inline) leaves, after `β`. -/
-def roundState (S : KeccakState) (xs : List E) : KeccakState :=
-  (rdG2 S [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0] (xs.getD 4 0)).2.squeeze.2.state
-
-/-- The claim a fold round leaves (`opening_round`'s meaning's formula). -/
-def roundClaimOf (S : KeccakState) (claim : E) (xs : List E) : E :=
-  roundClaim claim (roundChs S xs).1 (roundChs S xs).2.2 (xs.getD 0 0) (xs.getD 1 0) (xs.getD 2 0)
-    (xs.getD 3 0)
-
-/-- The round's grind passes. -/
-def RoundGrinds (S : KeccakState) (xs : List E) : Prop :=
-  (rdS2 S [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0, xs.getD 3 0]).GrindOk
-    _root_.LeanVM.Parameters.Whir.foldGrindingBits (xs.getD 4 0)
-
 theorem osMat_ptr_lt (base off k : ℕ) (hb : base < k) : (osMat base off k).2.1 < (osMat base off k).2.2 := by
   unfold osMat; split_ifs <;> dsimp only <;> omega
 
 theorem osMatS_ptr_lt (P : List (ℕ × ℕ × ℕ)) (base off : ℕ) (s : OsSt) (hb : base < s.k) :
     (osMatS P base off s).2.1 < (osMatS P base off s).2.2.k := by
   simp only [osMatS, osMatP]; split_ifs <;> dsimp only <;> omega
-
-/-! ## The rounds -/
-
-/-- **The honest rounds**: from the state `S` and the claim `cl`, on the words `xs`, `n` rounds'
-state and claim. -/
-def roundsTr : ℕ → KeccakState → E → List E → KeccakState × E
-  | 0, S, cl, _ => (S, cl)
-  | n + 1, S, cl, xs => roundsTr n (roundState S (xs.take 5)) (roundClaimOf S cl (xs.take 5)) (xs.drop 5)
-
-/-- What the memory holds for `n` rounds from `i`: each round's grind passes, its `α` at
-`fch·g^i`, its `α, β` at `coefs·g^(2i)`. -/
-def RoundsMem (rd : K → Option E) (fch coefs : E) : ℕ → ℕ → KeccakState → E → List E → Prop
-  | 0, _, _, _, _ => True
-  | n + 1, i, S, cl, xs =>
-    RoundGrinds S (xs.take 5) ∧
-      LoadHolds rd (fch * gen ^ i) 0 (roundChs S (xs.take 5)).1 ∧
-      LoadHolds rd (coefs * gen ^ (2 * i)) 0 (roundChs S (xs.take 5)).2.1 ∧
-      LoadHolds rd (coefs * gen ^ (2 * i)) 1 (roundChs S (xs.take 5)).2.2 ∧
-      RoundsMem rd fch coefs n (i + 1) (roundState S (xs.take 5)) (roundClaimOf S cl (xs.take 5))
-        (xs.drop 5)
-
-/-- What the rounds leave: the claim `r.2` (`r.1` is the sponge's state). -/
-structure RoundsOut (σ σ' : Val) (st st' : OsSt) (r : KeccakState × E) (n : ℕ) : Prop where
-  cur : st'.cur σ' = st.cur σ * gen ^ (5 * n)
-  claim : σ' (.n st'.claim) = r.2
-  co : st'.co = st.co + 5 * n
-  below : st'.Below
-  mats : MatsOk σ' st'.mats
-  pad : PadOk σ' st'.pad
-  k : st.k ≤ st'.k
 
 end
 end LeanVM.Guest.B1.Whir

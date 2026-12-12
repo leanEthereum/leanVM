@@ -47,6 +47,16 @@ structure PathSlots (ρ : SphName → E) (l n : ℕ) (P : List UInt8) (tree idx 
   sibT : ∀ z < n, SlotTail (ρ (.sib l (2 * z + 1)))
   curV : ∀ z, 1 ≤ z → z < n → slotValue (ρ (.cur l (2 * z))) (ρ (.cur l (2 * z + 1))) = pathAt P l tree idx v sib z
   curT : ∀ z, 1 ≤ z → z < n → SlotTail (ρ (.cur l (2 * z + 1)))
+  leafZ : ∀ j, (ρ (.leaf l j)).limb 2 = 0
+  sibZ : ∀ k, (ρ (.sib l k)).limb 2 = 0
+  curZ : ∀ k, (ρ (.cur l k)).limb 2 = 0
+
+theorem PathSlots.spCurZ {l n : ℕ} {P : List UInt8} {tree idx : ℕ} {v : List UInt8} {sib : ℕ → List UInt8}
+    (hS : PathSlots ρ l n P tree idx v sib) (k : ℕ) : ((spCur l k).eval ρ).limb 2 = 0 := by
+  unfold spCur
+  split
+  · exact hS.leafZ _
+  · exact hS.curZ _
 
 /-- Node `z < n`'s slot, `spCur`: the leaf at `0`, else the node's. -/
 theorem PathSlots.cur {l n : ℕ} {P : List UInt8} {tree idx : ℕ} {v : List UInt8} {sib : ℕ → List UInt8}
@@ -71,7 +81,9 @@ theorem sph_path_node_holds {l z bit : ℕ} (hz : 1 ≤ z) {T A : Tm SphName}
     (hpre : thPre (ρ (.c 0)) (T.eval ρ) (A.eval ρ) =
       P ++ HashSig.address l tree Sphincs.AddressType.tree 0 z (idx / 2 ^ z))
     (ha : (A.eval ρ).limb 1 = 0) (hbit : bit = idx / 2 ^ (z - 1) % 2)
-    (hout : placedBytes c (o0.eval ρ) (o1.eval ρ) = pathAt P l tree idx v sib z) :
+    (hout : placedBytes c (o0.eval ρ) (o1.eval ρ) = pathAt P l tree idx v sib z) (hat : (A.eval ρ).limb 2 = 0)
+    (hc0t : (ρ (.c 0)).limb 2 = 0) (hTt : (T.eval ρ).limb 2 = 0) (ho0t : (o0.eval ρ).limb 2 = 0)
+    (ho1t : (o1.eval ρ).limb 2 = 0) :
     (spThNode T A (spCur l) (fun k => sv (.sib l k)) z bit out).Sat rd ρ := by
   obtain ⟨z, rfl⟩ : ∃ z', z = z' + 1 := ⟨z - 1, by omega⟩
   have e2 : 2 * (z + 1) - 2 = 2 * z := by omega
@@ -81,7 +93,8 @@ theorem sph_path_node_holds {l z bit : ℕ} (hz : 1 ≤ z) {T A : Tm SphName}
   have hst := hS.sibT z (by omega)
   have hsz : (sib z).length = 18 := by rw [← hsv]; exact length_slotValue _ _
   rw [Nat.add_sub_cancel] at hbit
-  refine spThNode_holds ho ha (by rw [e1]; exact hc.2) (by rw [e1]; exact hst) ?_
+  refine spThNode_holds ho ha (by rw [e1]; exact hc.2) (by rw [e1]; exact hst) ?_ hc0t hTt hat hS.spCurZ
+    (fun k => hS.sibZ k) ho0t ho1t
   rw [hout, hpre, e2, e1]
   show _ = kstep _ (nodeOrder bit (slotValue ((spCur l (2 * z)).eval ρ) ((spCur l (2 * z + 1)).eval ρ))
     (slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))))
@@ -110,7 +123,9 @@ theorem sph_low_arm_holds {l : ℕ} {nArms b : ℕ} (hb : b < nArms) {P : List U
     (hS : PathSlots ρ l 5 P tree (b % 32) v sib)
     (hroot : slotValue (ρ (.signed (l + 1) 0)) (ρ (.signed (l + 1) 1)) = pathAt P l tree (b % 32) v sib 5)
     (hwin : ρ (.win l) = gpow b) (hhx : ρ (.hx l) = word (b % 32) 0)
-    (hacc : ρ (.acc 1 (32 + l)) = (spAccTerm 1 (32 + l) (b * 2 ^ (8 * (7 - l)))).eval ρ) :
+    (hacc : ρ (.acc 1 (32 + l)) = (spAccTerm 1 (32 + l) (b * 2 ^ (8 * (7 - l)))).eval ρ)
+    (hc0t : (ρ (.c 0)).limb 2 = 0) (hTt : ((spTl l).eval ρ).limb 2 = 0) (hs0 : (ρ (.signed (l + 1) 0)).limb 2 = 0)
+    (hs1 : (ρ (.signed (l + 1) 1)).limb 2 = 0) :
     Cmd.Sat rd ρ (.match_ (sv (.win l)) ((List.range nArms).map (spLowArm l))) := by
   refine match_arm (by simpa using hb) hwin ?_
   rw [List.getElem_map, List.getElem_range]
@@ -130,11 +145,11 @@ theorem sph_low_arm_holds {l : ℕ} {nArms b : ℕ} (hb : b < nArms) {P : List U
   by_cases h5 : z = 5
   · subst h5
     refine sph_path_node_holds (out := some ([sv (.signed (l + 1) 0), sv (.signed (l + 1) 1)], 0))
-      (by omega) rfl hP hv hS le_rfl hpre (by rw [hA]; rfl) hbit hroot
+      (by omega) rfl hP hv hS le_rfl hpre (by rw [hA]; rfl) hbit hroot (by rw [hA]; rfl) hc0t hTt hs0 hs1
   · rw [ite_eq_right h5]
     have hc' := hS.cur (z := z) (by omega)
     refine sph_path_node_holds (out := none) (by omega) rfl hP hv hS (by omega) hpre (by rw [hA]; rfl) hbit
-      hc'.1
+      hc'.1 (by rw [hA]; rfl) hc0t hTt (hS.spCurZ _) (hS.spCurZ _)
 
 /-! ## The top layer's windows -/
 
@@ -156,7 +171,9 @@ theorem sph_top_arm_holds {w : ℕ} (hw : w < 3) {b : ℕ} (hb : b < spTopArms w
        else if w = 2 then unroll 1 12 fun z => [.eq (sv (.qt (z + 2))) (kn (beWordN (b % 128) 11 z))]
        else [])))
     (hwin : ρ (.win (w + 2)) = gpow b) (hhx : ρ (.hx (w + 2)) = (spTopIdx w b).eval ρ)
-    (hacc : ρ (.acc 1 (34 + w)) = (spAccTerm 1 (34 + w) (b * 2 ^ spTopAt w)).eval ρ) :
+    (hacc : ρ (.acc 1 (34 + w)) = (spAccTerm 1 (34 + w) (b * 2 ^ spTopAt w)).eval ρ)
+    (hc0t : (ρ (.c 0)).limb 2 = 0) (hTt : ((spTl 2).eval ρ).limb 2 = 0) (h3 : (ρ (.c 3)).limb 2 = 0)
+    (h4 : (ρ (.c 4)).limb 2 = 0) :
     Cmd.Sat rd ρ (.match_ (sv (.win (w + 2))) ((List.range (spTopArms w)).map (spTopArm w))) := by
   refine match_arm (by simpa using hb) hwin ?_
   rw [List.getElem_map, List.getElem_range, spTopArm, spTopWindow, Cmd.satList_append, Cmd.satList_append,
@@ -174,7 +191,7 @@ theorem sph_top_arm_holds {w : ℕ} (hw : w < 3) {b : ℕ} (hb : b < spTopArms w
       A.eval ρ = word (z * 2 ^ 24 + beWordN (L / 2 ^ z) 0 0) 0 → bit = L / 2 ^ (z - 1) % 2 →
       (spThNode (spTl 2) A (spCur 2) (fun k => sv (.sib 2 k)) z bit none).Sat rd ρ := fun hz1 hz hA hbit =>
     sph_path_node_holds (out := none) hz1 rfl hP hv hS (by omega) (hpre (by omega) hA)
-      (by rw [hA]; rfl) hbit (hS.cur (z := _) hz).1
+      (by rw [hA]; rfl) hbit (hS.cur (z := _) hz).1 (by rw [hA]; rfl) hc0t hTt (hS.spCurZ _) (hS.spCurZ _)
   rw [Cmd.satList_unroll]
   intro r _ hr
   simp only [Cmd.satList_cons, Cmd.satList_nil, and_true]
@@ -227,7 +244,7 @@ theorem sph_top_arm_holds {w : ℕ} (hw : w < 3) {b : ℕ} (hb : b < spTopArms w
     · rw [ite_eq_left (show (2 : ℕ) = 2 ∧ r + 1 = 7 from ⟨rfl, h6⟩)]
       have e18 : 11 + r + 1 = 18 := by omega
       refine sph_path_node_holds (out := some ([sv (.c 3), sv (.c 4)], 2)) (by omega) rfl hP hv hS
-        (by omega) (hpre (by omega) hA) (by rw [hA]; rfl) hbit ?_
+        (by omega) (hpre (by omega) hA) (by rw [hA]; rfl) hbit ?_ (by rw [hA]; rfl) hc0t hTt h3 h4
       rw [e18]
       exact hroot
     · rw [ite_eq_right (show ¬ ((2 : ℕ) = 2 ∧ r + 1 = 7) by omega)]
