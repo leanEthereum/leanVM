@@ -20,7 +20,7 @@ the level-0 OOD sample call:
 
 | function | meaning |
 | --- | --- |
-| `opening_message__L{n}_L{nonce}` | `n` stream words read, absorbed and stored at `out`, then (`nonce = 1`) a grinding nonce, then the permutation; it returns that permutation's challenge cell (the next challenge), its second cell (its proof of work), a pointer to its state and the cursor (`MeaningOpeningMessage`) |
+| `opening_message__L{n}_L{nonce}` | `n` stream words read, absorbed and stored at `out`, then (`nonce = 1`) a grinding nonce, then the permutation; it returns that permutation's challenge (the next challenge), its proof-of-work lane (`powLane`, `challenge_lanes`), a pointer to its state and the cursor (`MeaningOpeningMessage`) |
 | `squeeze_point_from__L{n}` | the first challenge given (a message's permutation drew it), `n - 1` more (`MeaningSqueezePointFrom`) |
 
 A meaning states the function's relation exactly: its first permutation reads the five words
@@ -30,7 +30,7 @@ naming the sponge `S` (`PtrOf`) the words are `capOf S` and the sponge `S`'s
 (`MeaningOpeningMessage.sound`, `MeaningSqueezePointFrom.sound`). In the Spec, a message without a
 nonce, then a sample, is `readScalars n` then `sampleChallenge`; with a nonce, `readScalars n` then a
 grind leaves the challenge ground (`RunsToG`), which the next sample returns
-(`runsFromG_sample`); the caller checks the proof of work (`grind_check` on the second cell,
+(`runsFromG_sample`); the caller checks the proof of work (`grind_check` on the lane,
 `grindOk_iff`).
 -/
 
@@ -72,7 +72,7 @@ theorem Fs.Sim.omState {s t : Fs} (h : s.Sim t) (xs : List E) (nonce : Option E)
 /-- **`opening_message(fs0, cursor, out, n, nonce)`**: the `n` stream words at the cursor, also
 stored at `out`, absorbed on the sponge of the five words `ws` loaded through `fs0`; with
 `nonce = 1` the word after them is a grinding nonce, absorbed with `dsPowNonce`; then the last
-permutation, of state `omState`. It returns that state's challenge cell, its second cell, a
+permutation, of state `omState`. It returns that state's challenge, its proof-of-work lane, a
 pointer to its run and the cursor past what it read. -/
 def MeaningOpeningMessage (n nonce : ℕ) (rd : Reader) : List E → List E → Prop
   | [fs0, cur, out], rets =>
@@ -80,11 +80,11 @@ def MeaningOpeningMessage (n nonce : ℕ) (rd : Reader) : List E → List E → 
         ∃ nn : E, (nonce = 1 → LoadHolds rd cur n nn) ∧ ∃ ws, CapAt rd fs0 ws ∧ ∃ p,
           StateAt rd p (omState (Fs.ofWords ws) xs (if nonce = 1 then some nn else none)) ∧
           rets = [challengeOf (omState (Fs.ofWords ws) xs (if nonce = 1 then some nn else none)),
-            powCell (omState (Fs.ofWords ws) xs (if nonce = 1 then some nn else none)), p,
+            powLane (omState (Fs.ofWords ws) xs (if nonce = 1 then some nn else none)), p,
             cur * gen ^ (n + nonce)]
   | _, _ => False
 
-/-- **`opening_message` through a pointer naming `S`**: the cells returned are those of
+/-- **`opening_message` through a pointer naming `S`**: the values returned are those of
 `omState` from `⟨S, []⟩`, and the pointer returned is a run of it. -/
 theorem MeaningOpeningMessage.sound {n nonce : ℕ} {rd : Reader} {fs0 cur out : E} {rets : List E}
     {S : KeccakState} (h : MeaningOpeningMessage n nonce rd [fs0, cur, out] rets)
@@ -93,14 +93,14 @@ theorem MeaningOpeningMessage.sound {n nonce : ℕ} {rd : Reader} {fs0 cur out :
       ∃ nn : E, (nonce = 1 → LoadHolds rd cur n nn) ∧ ∃ p,
         StateAt rd p (omState ⟨S, []⟩ xs (if nonce = 1 then some nn else none)) ∧
         rets = [challengeOf (omState ⟨S, []⟩ xs (if nonce = 1 then some nn else none)),
-          powCell (omState ⟨S, []⟩ xs (if nonce = 1 then some nn else none)), p,
+          powLane (omState ⟨S, []⟩ xs (if nonce = 1 then some nn else none)), p,
           cur * gen ^ (n + nonce)] := by
   obtain ⟨xs, hl, hc, ho, nn, hn, ws, hw, p, hp, rfl⟩ := h
   rw [hw.eq_capOf ht, (sim_ofWords S).omState] at hp ⊢
   exact ⟨xs, hl, hc, ho, nn, hn, p, hp, rfl⟩
 
 /-- The deployed messages: `(n, nonce)` of every `opening_message__L{n}_L{nonce}`. -/
-def omDeployed : List (ℕ × ℕ) := [(1, 1), (6, 1), (8, 1), (12, 1), (20, 1), (36, 1)]
+def omDeployed : List (ℕ × ℕ) := [(4, 1), (8, 1), (16, 1), (32, 1)]
 
 /-- `P`'s relation at `opening_message__L{n}_L{nonce}` is its meaning, for every deployed
 message. -/
@@ -138,7 +138,7 @@ theorem MeaningSqueezePointFrom.sound {n : ℕ} (hn : 2 ≤ n) {rd : Reader} {fs
   exact ⟨hp, p, hs, rfl⟩
 
 /-- The deployed `squeeze_point_from__L{n}`. -/
-def spfDeployed : List ℕ := (List.range 25).map (· + 6)
+def spfDeployed : List ℕ := (List.range 19).map (· + 6)
 
 /-- `P`'s relation at `squeeze_point_from__L{n}` is its meaning, for every deployed `n`. -/
 def squeeze_point_from_SpecP (P : Program) : Prop :=
