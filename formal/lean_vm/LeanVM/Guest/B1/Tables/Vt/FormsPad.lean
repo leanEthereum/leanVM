@@ -24,8 +24,8 @@ open LeanVM.Protocol.EndToEnd.Complete (canon refSideC FormC termsEval Coef)
 /-- `paddingRow` over `K`. -/
 def paddingRowK (t : Table) : List K :=
   (List.range t.width).map fun i ↦
-    if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + 25 then
-      K.ofBits (Keccak.lane Keccak.keccakFZero (i - keccakOut)).toNat
+    if t.opcode = opKeccak ∧ keccakOut ≤ i ∧ i < keccakOut + keccakOutputWords then
+      K.ofBits ((outputWords Keccak.keccakFZero).getD (i - keccakOut) 0).toNat
     else 0
 
 theorem paddingRow_eq (t : Table) : paddingRow t = (paddingRowK t).map ofK := by
@@ -91,10 +91,11 @@ def vtPads04 : List (List ℕ) :=
   [[1, 0, 0], [4, 0, 0, 16, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0]]
 
 def vtPads05 : List (List ℕ) :=
-  [[1, 0, 0], [4, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
+  [[1, 0, 0], [4, 0, 0, 32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
     [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
     [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
-    [2, 0, 0, 0, 0], [2, 0, 0, 17376452488221285863, 9571781953733019530],
+    [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0], [2, 0, 0, 0, 0],
+    [2, 0, 0, 17376452488221285863, 9571781953733019530],
     [2, 0, 0, 15391093639620504046, 13624874521033984333],
     [2, 0, 0, 10027350355371872343, 18417369716475457492],
     [2, 0, 0, 10448040663659726788, 10113917136857017974],
@@ -141,8 +142,12 @@ theorem vtPadTie5 :
 
 /-- The tables' count columns (`refCountColumns`). -/
 def vtCountCols : List (List ℕ) :=
-  [[9, 10, 11, 12], [9, 10, 11, 12], [5, 6], [10, 11, 12, 13], [8, 9, 10, 11],
-    (List.range 27).map (65 + ·)]
+  [[9, 10, 11, 12],
+    [9, 10, 11, 12],
+    [5, 6],
+    [10, 11, 12, 13],
+    [8, 9, 10, 11],
+    (List.range 31).map (97 + ·)]
 
 /-- The count columns are zero on their table's padding row. -/
 theorem vtPadCount : (List.range 6).all (fun t ↦ (vtCountCols.getD t []).all fun l ↦

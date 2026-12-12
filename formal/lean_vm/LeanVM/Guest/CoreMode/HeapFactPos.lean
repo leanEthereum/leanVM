@@ -377,7 +377,7 @@ theorem mem_walk1P_self (p : ℕ) : ∀ (s : Stmt) {e : Ev}, walk1P σ p s ≠ .
 mutual
 theorem mem_walk1P : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx}, AtS p s q s' c' → RunsS σ p s q →
     walk1P σ p s ≠ .stuck → ∀ {e : Ev}, EvAt σ s' e → (q, e) ∈ (walk1P σ p s).evs
-  | p, .ite x z n, q, s', c', .zero h, hr, hs, e, he => by
+  | p, _, q, s', c', @AtS.zero _ x z n _ _ _ h, hr, hs, e, he => by
       have hq := atL_range h
       simp only [RunsS] at hr
       rcases hr with rfl | ⟨h0, hr⟩ | ⟨h0, hr⟩
@@ -385,7 +385,7 @@ theorem mem_walk1P : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx}, 
       · rw [walk1P, ite_eq_left h0] at hs ⊢
         exact OutP.mem_pre_r (mem_walkP h hr (OutP.pre_ne hs) he)
       · have := runsL_range hr; omega
-  | p, .ite x z n, q, s', c', .nonzero h, hr, hs, e, he => by
+  | p, _, q, s', c', @AtS.nonzero _ x z n _ _ _ h, hr, hs, e, he => by
       have hq := atL_range h
       simp only [RunsS] at hr
       rcases hr with rfl | ⟨h0, hr⟩ | ⟨h0, hr⟩
@@ -393,7 +393,7 @@ theorem mem_walk1P : ∀ {p : ℕ} {s : Stmt} {q : ℕ} {s' : Stmt} {c' : Ctx}, 
       · have := runsL_range hr; omega
       · rw [walk1P, ite_eq_right h0] at hs ⊢
         exact OutP.mem_pre_r (mem_walkP h hr (OutP.pre_ne hs) he)
-  | p, .match_ x arms, q, s', c', .arm h, hr, hs, e, he => by
+  | p, _, q, s', c', @AtS.arm _ x arms _ _ _ h, hr, hs, e, he => by
       have hq := atA_range h
       simp only [RunsS] at hr
       rcases hr with rfl | hr
@@ -496,7 +496,7 @@ theorem wAt_mono {q q' : ℕ} (h : q ≤ q') {x : K} (hx : WAt sigOf H rd σ ws0
 
 /-- **A statement's own events are written from the next position**, on a path that does not get stuck. -/
 theorem wAt_after {c : Ctx} {q : ℕ} {s : Stmt} {c' : Ctx} (hat : AtL c p ss q s c') (hr : RunsL σ p ss q)
-    (hs : walk σ ss ≠ .stuck) {e : Ev} (he : EvAt σ s e) {x : K} (hx : EvW sigOf rd σ e x) :
+    (hs : walk σ ss ≠ .stuck) {e : Ev} (he : EvAt σ s e) {x : K} (hx : EvW sigOf H.far rd σ e x) :
     WAt sigOf H rd σ ws0 p ss (q + 1) x :=
   .inr ⟨e, mem_before (mem_walkP hat hr (walkP_ne_stuck hs) he) (Nat.lt_succ_self q), hx⟩
 
@@ -596,7 +596,7 @@ theorem HFact.w_after_load {c : Ctx} {q : ℕ} {d : V} {k off : ℕ} {c' : Ctx}
     (hat : AtL c p ss q (.atom (.load d (V.n k) off)) c') (hr : RunsL σ p ss q) (hs : walk σ ss ≠ .stuck)
     {W : K → Prop} {m : CCell} (hm : (HFact.env k m).Holds rd W σ) :
     (HFact.w (m.shift off)).Holds rd (WAt sigOf H rd σ ws0 p ss (q + 1)) σ :=
-  wAt_after hat hr hs rfl (show (m.shift off).addr σ = cellAt σ (V.n k) off from (cellAt_env hm off).symm)
+  wAt_after hat hr hs rfl (Or.inl (show (m.shift off).addr σ = cellAt σ (V.n k) off from (cellAt_env hm off).symm))
 
 /-- **A call's guarantees at its words are written after it** (`callC`'s pushes). -/
 theorem wAt_call {c : Ctx} {q : ℕ} {f : FnId} {args rets : List V} {c' : Ctx}

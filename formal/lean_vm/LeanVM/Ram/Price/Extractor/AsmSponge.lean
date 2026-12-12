@@ -205,7 +205,7 @@ theorem bytecodeWordsM_le (ℓ : ℕ) : bytecodeWordsM ℓ ≤ 2 ^ ℓ * bcPerM 
 /-- The models at `A = 3`: a duplex about `2^16`, a block `2^17.5`, the seed `2^19` per
 instruction, a replay operation `2^17.3`, a commitment `2^17.7` more. -/
 theorem sponge_eq : duplexM = 64729 ∧ absorbBlockM = 188679 ∧ seedPerM = 516416 ∧
-    seedBaseM = 670787 ∧ bcPerM = 25485 ∧ bcBaseM = 30152 ∧ skelOpM = 154969 ∧
+    seedBaseM = 670787 ∧ bcPerM = 33677 ∧ bcBaseM = 30152 ∧ skelOpM = 154969 ∧
     commitOpM 64 = 207142 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 

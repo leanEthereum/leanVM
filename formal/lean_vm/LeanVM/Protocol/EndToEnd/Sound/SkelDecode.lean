@@ -848,12 +848,12 @@ def skBus (depth : ℕ) : List Op :=
     (Op.read :: Op.read :: skGkrLayers depth 0) ++ List.replicate 2 Op.read ++ [Op.read, Op.read] ++
     skBytecodeShare
 
-/-- The claims are on no `KECCAK` output column. -/
-def OffKeccak (claims : List Verifier.ColumnClaim) : Prop := ∀ c ∈ claims, c.column ∉ keccakOutputColumns
+/-- The claims are on no `KECCAK` virtual column. -/
+def OffKeccak (claims : List Verifier.ColumnClaim) : Prop := ∀ c ∈ claims, c.column ∉ keccakVirtualColumns
 
-theorem bus_columns_off : memory0 ∉ keccakOutputColumns ∧ memory1 ∉ keccakOutputColumns ∧
-    memoryFinalCounters ∉ keccakOutputColumns ∧ bytecodeFinalCounters ∉ keccakOutputColumns := by
-  decide
+theorem bus_columns_off : memory0 ∉ keccakVirtualColumns ∧ memory1 ∉ keccakVirtualColumns ∧
+    memoryFinalCounters ∉ keccakVirtualColumns ∧ bytecodeFinalCounters ∉ keccakVirtualColumns := by
+  decide +kernel
 
 /-- The bytecode's value is checked without a transcript operation. -/
 theorem skel_computedBytecodeValue (w : List K) (p : List E) (v : E) :
@@ -866,7 +866,7 @@ theorem skel_claimedBytecodeValue (claim : BytecodeClaim) (w : List K) (p : List
   (skel_require _).weaken
 
 /-- **The bus phase's skeleton**, at the push side's depth: its forms one per table, its claims on
-no `KECCAK` output column. -/
+no `KECCAK` virtual column. -/
 theorem skel_verifyBusBalance (layout : Verifier.Layout) :
     SkelP (verifyBusBalance layout)
       (skBus (busLayout [0, layout.logMemory, layout.logBytecode] layout.push).depth)
@@ -915,8 +915,9 @@ end
 
 The table sumcheck reads each table's evaluations, one table per form the bus left
 (`skel_tableSumcheckClaims`); its claims on the `KECCAK` output columns are at the `KECCAK`
-table's point, of `kLen` coordinates (`KL`). The Keccak reduction's skeleton is fixed by that
-length (`skel_verifyKeccak`), so the front program's is fixed by the layout (`skel_frontProg`).
+table's point, of `kLen` coordinates (`KL`). The batch of its claims samples a fixed number of
+challenges (`skel_keccakClaims`) and the Keccak reduction's skeleton is fixed by that length
+(`skel_verifyKeccak`), so the front program's is fixed by the layout (`skel_frontProg`).
 -/
 
 section
@@ -924,9 +925,9 @@ section
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 
-/-- The claims on `KECCAK` output columns are at points of `L` coordinates. -/
+/-- The claims on `KECCAK` virtual columns are at points of `L` coordinates. -/
 def KL (L : ℕ) (claims : List Verifier.ColumnClaim) : Prop :=
-  ∀ c ∈ claims, c.column ∈ keccakOutputColumns → c.point.length = L
+  ∀ c ∈ claims, c.column ∈ keccakVirtualColumns → c.point.length = L
 
 theorem KL.of_off {L : ℕ} {cl : List Verifier.ColumnClaim} (h : OffKeccak cl) : KL L cl :=
   fun c hc hk ↦ absurd hk (h c hc)
@@ -937,9 +938,9 @@ theorem KL.append {L : ℕ} {a b : List Verifier.ColumnClaim} (ha : KL L a) (hb 
   · exact ha c hc hk
   · exact hb c hc hk
 
-/-- Only the `KECCAK` table's columns are `KECCAK` output columns. -/
+/-- Only the `KECCAK` table's columns are `KECCAK` virtual columns. -/
 theorem table_columns_keccak : ∀ t ∈ tables, ∀ j < t.width,
-    globalColumnBases.getD t.opcode 0 + j ∈ keccakOutputColumns → t.opcode = opKeccak := by
+    globalColumnBases.getD t.opcode 0 + j ∈ keccakVirtualColumns → t.opcode = opKeccak := by
   decide +kernel
 
 /-- A table's opcode is its index. -/
@@ -986,6 +987,24 @@ theorem skel_tableTermsClaims (cp fp pt : List E) (L : ℕ) :
 
 /-- The `KECCAK` table's point's length: its log-height, at most the sumcheck's rounds. -/
 def kLen (heights : List ℕ) : ℕ := min (heights.getD opKeccak 0) (heights.foldl max 0)
+
+/-- A fold of `max` bounds its start and every element. -/
+theorem le_foldl_max : ∀ (l : List ℕ) (b : ℕ), b ≤ l.foldl max b ∧ ∀ x ∈ l, x ≤ l.foldl max b
+  | [], _ => ⟨le_rfl, by simp⟩
+  | a :: l, b => by
+    obtain ⟨h1, h2⟩ := le_foldl_max l (max b a)
+    refine ⟨(le_max_left _ _).trans h1, fun x hx ↦ ?_⟩
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact (le_max_right _ _).trans h1
+    · exact h2 x hx
+
+/-- The `KECCAK` table's log-height is at most the tallest. -/
+theorem kLen_eq (heights : List ℕ) : kLen heights = heights.getD opKeccak 0 := by
+  refine min_eq_left ?_
+  rw [List.getD_eq_getElem?_getD]
+  rcases h : heights[opKeccak]? with _ | x
+  · exact Nat.zero_le _
+  · exact (le_foldl_max heights 0).2 x (List.mem_of_getElem? h)
 
 /-- The skeleton of the table sumcheck. -/
 def skTableSumcheck (heights : List ℕ) : List Op :=
@@ -1099,63 +1118,68 @@ theorem skel_keccakLayers (logSteps : ℕ) : ∀ (steps : List ℕ) (claim : Kec
       ((skel_keccakLayers logSteps steps c).mono (by rw [hc]) fun _ h ↦ h.trans hc)).mono
       (by simp) fun _ h ↦ h
 
-/-- The skeleton of `open`. -/
-def skOpen : List Op := skSum 3 (List.replicate qkeccakSlotBits false)
+/-- The skeleton of the Keccak reduction at an instance point of `L` coordinates, the `KECCAK`
+table's log-height. -/
+def skReduction (L : ℕ) : List Op :=
+  skGrind (grindingBits keccakSegmentBits) ++ List.replicate keccakSegmentBits Op.sample ++
+    [Op.read] ++ (List.range keccakDepth).flatMap (fun _ ↦ skLayer (L - 4 + keccakSegmentBits)) ++
+    skGrind (grindingBits 2) ++ [Op.sample] ++
+    skSum 3 (List.replicate (L + qkeccakSlotBits) false) ++ List.replicate kBits Op.read
 
-theorem skel_keccakOpen (logSteps : ℕ) (claim : KeccakClaim) (first count : ℕ) (value : E) :
-    SkelP (keccakOpen logSteps claim first count value) skOpen fun _ ↦ True := by
-  unfold keccakOpen
-  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact ((skel_sumcheck 3 _ _).bind fun _ _ ↦
-    SkelP.ret (Q := fun _ : List E × List E × E ↦ True) trivial).mono (by simp [skOpen])
-    fun _ h ↦ h
-
-/-- The skeleton of the Keccak reduction at an instance point of `L` coordinates. -/
-def skKeccak (L : ℕ) : List Op :=
-  skGrind (grindingBits (keccakSegmentBits + keccakLaneBits)) ++
-    List.replicate keccakSegmentBits Op.sample ++ List.replicate keccakLaneBits Op.sample ++ [Op.read] ++
-    (List.range keccakDepth).flatMap (fun _ ↦ skLayer (L - 4 + keccakSegmentBits)) ++
-    skOpen ++ [Op.read] ++ skSum 3 (List.replicate 4 false) ++ skOpen ++ List.replicate kBits Op.read
-
-theorem skel_verifyKeccak (logSteps : ℕ) (inst output : List E) :
-    SkelP (verifyKeccak logSteps inst output) (skKeccak inst.length) fun _ ↦ True := by
+theorem skel_verifyKeccak (inst : List E) (output inputs : List E × E) :
+    SkelP (verifyKeccak inst.length inst output inputs) (skReduction inst.length)
+      fun _ ↦ True := by
   unfold verifyKeccak
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   exact ((skel_grindProofOfWork _).bind fun _ _ ↦ (skel_sampleChallenges _).bind fun seg hseg ↦
-    (skel_sampleChallenges _).bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦
-    ((skel_keccakLayers logSteps (List.range keccakDepth) _).mono
+    skel_readScalar.bind fun _ _ ↦
+    ((skel_keccakLayers inst.length (List.range keccakDepth) _).mono
       (sk' := (List.range keccakDepth).flatMap fun _ ↦ skLayer (inst.length - 4 + keccakSegmentBits))
       (by simp [keccakFirstClaim, hseg]) fun _ h ↦ h).bind fun claim _ ↦
-    (skel_keccakOpen _ _ _ _ _).bind fun _ _ ↦ skel_readScalar.bind fun _ _ ↦
-    (skel_require _).bind fun _ _ ↦ (skel_sumcheck 3 _ _).bind fun _ _ ↦
-    (skel_keccakOpen _ _ _ _ _).bind fun _ _ ↦ (skel_readScalars kBits).bind fun _ _ ↦
+    (skel_grindProofOfWork _).bind fun _ _ ↦ skel_sampleChallenge.bind fun _ _ ↦
+    (skel_sumcheck 3 _ _).bind fun _ _ ↦ (skel_readScalars kBits).bind fun _ _ ↦
     (skel_require _).bind fun _ _ ↦
-    SkelP.ret (Q := fun _ : List Verifier.ColumnClaim × List E × List E ↦ True) trivial).mono
-    (by simp only [skKeccak, List.append_assoc, List.cons_append,
+    SkelP.ret (Q := fun _ : List E × List E ↦ True) trivial).mono
+    (by simp only [skReduction, List.append_assoc, List.cons_append,
       List.nil_append, List.append_nil, List.map_replicate, Option.isSome_none]) fun _ h ↦ h
 
+theorem skel_keccakClaims (out input : List E) :
+    SkelP (keccakClaims out input) (List.replicate keccakWordBits Op.sample) fun _ ↦ True := by
+  unfold keccakClaims
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
+  exact ((skel_sampleChallenges _).bind fun _ _ ↦
+    SkelP.ret (Q := fun _ : (List E × E) × (List E × E) ↦ True) trivial).mono
+    (by simp) fun _ h ↦ h
+
+/-- The skeleton of the Keccak phase at the `KECCAK` table's point of `L` coordinates: the batch
+of the table's claims (`keccakClaims`), then the Keccak reduction at that point. -/
+def skKeccak (L : ℕ) : List Op := List.replicate keccakWordBits Op.sample ++ skReduction L
+
 theorem skel_keccakPhaseClaims (layout : Verifier.Layout) (claims : List Verifier.ColumnClaim)
-    {L : ℕ} (hc : KL L claims) :
+    {L : ℕ} (hc : KL L claims) (hL : layout.tableLogHeights.getD opKeccak 0 = L) :
     SkelP (keccakPhaseClaims layout claims) (skKeccak L) fun _ ↦ True := by
   unfold keccakPhaseClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   exact ((skel_require _).bind fun _ hreq ↦
-    ((skel_verifyKeccak _ _ _).mono (sk' := skKeccak L) (by
-      have hlen : ((claims.filter fun c ↦ decide (c.column ∈ keccakOutputColumns)).headD
-          default).point.length = L := by
-        obtain ⟨hmap, -⟩ := hreq
-        rcases hl : claims.filter (fun c ↦ decide (c.column ∈ keccakOutputColumns)) with
-          _ | ⟨c, rest⟩
-        · rw [hl] at hmap
-          simp [keccakOutputColumns] at hmap
-        · have hcm : c ∈ claims.filter (fun c ↦ decide (c.column ∈ keccakOutputColumns)) := by
-            rw [hl]; exact List.mem_cons_self
-          obtain ⟨hcm, hck⟩ := List.mem_filter.mp hcm
-          rw [hl, List.headD_cons]
-          exact hc c hcm (of_decide_eq_true hck)
-      rw [hlen]) fun _ h ↦ h).bind fun _ _ ↦
+    have hlen : ((claims.filter fun c ↦ decide (c.column ∈ keccakVirtualColumns)).headD
+        default).point.length = L := by
+      obtain ⟨hmap, -⟩ := hreq
+      rcases hl : claims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) with
+        _ | ⟨c, rest⟩
+      · rw [hl] at hmap
+        exact absurd hmap (by decide +kernel)
+      · have hcm : c ∈ claims.filter (fun c ↦ decide (c.column ∈ keccakVirtualColumns)) := by
+          rw [hl]; exact List.mem_cons_self
+        obtain ⟨hcm, hck⟩ := List.mem_filter.mp hcm
+        rw [hl, List.headD_cons]
+        exact hc c hcm (of_decide_eq_true hck)
+    (skel_keccakClaims _ _).bind fun sh _ ↦
+    (show SkelP (verifyKeccak (layout.tableLogHeights.getD opKeccak 0)
+        ((claims.filter fun c ↦ decide (c.column ∈ keccakVirtualColumns)).headD default).point
+        sh.1 sh.2) (skReduction L) fun _ ↦ True by
+      rw [hL, ← hlen]; exact skel_verifyKeccak _ _ _).bind fun _ _ ↦
     SkelP.ret (Q := fun _ : List Verifier.ColumnClaim × List E × List E ↦ True) trivial).mono
-    (by simp) fun _ h ↦ h
+    (by simp [skKeccak]) fun _ h ↦ h
 
 /-! ### Around the front -/
 
@@ -1192,7 +1216,8 @@ theorem skel_frontProg (ev : List K → List E → E → VerifierProgram Unit)
   exact ((skel_verifyBusBalanceEv ev hev layout).bind fun bus hbus ↦
     (skel_tablePhaseClaims layout bus hbus).bind fun cl hcl ↦
     (skel_publicInputPhase layout pd).bind fun pc hpc ↦
-    skel_keccakPhaseClaims layout _ (KL.append hcl (KL.of_off hpc))).mono
+    skel_keccakPhaseClaims layout _ (KL.append hcl (KL.of_off hpc))
+      (kLen_eq layout.tableLogHeights).symm).mono
     (by simp [skFront, List.append_assoc]) fun _ h ↦ h
 
 end

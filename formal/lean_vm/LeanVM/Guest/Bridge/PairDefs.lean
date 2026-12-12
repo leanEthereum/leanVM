@@ -74,6 +74,17 @@ noncomputable def spine : List Stmt → List Atom
   | .match_ _ arms :: ss => bif noRetArms arms then spine ss else []
   | _ => []
 
+/-- **A body's top-level branches**: for each `if` and `match` on its spine (none of whose arms returns), the
+spines of its arms. A returning path runs one arm of each whole (`armSpines_on_path`). -/
+noncomputable def armSpines : List Stmt → List (List (List Atom))
+  | .atom _ :: ss => armSpines ss
+  | .call .. :: ss => armSpines ss
+  | .callIf .. :: ss => armSpines ss
+  | .dispatch .. :: ss => armSpines ss
+  | .ite _ z n :: ss => bif noRet z && noRet n then [spine z, spine n] :: armSpines ss else []
+  | .match_ _ arms :: ss => bif noRetArms arms then arms.map spine :: armSpines ss else []
+  | _ => []
+
 /-- An allocation atom's pointer. -/
 def allocOf : Atom → Option V
   | .hint (.alloc d _) => some d
@@ -152,7 +163,7 @@ noncomputable def pairAtomK (extra : List (ℕ × ℕ)) (loc : ℕ → ℕ) (n :
     (a : Atom) : Bool :=
   Atom.rec (motive := fun _ ↦ Bool) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true) (fun _ _ ↦ true)
-    (fun _ _ _ _ ↦ true) (fun _ _ ↦ true) (pairHintK extra loc n pa ph) (fun _ _ ↦ true) a
+    (fun _ _ _ ↦ true) (fun _ _ ↦ true) (pairHintK extra loc n pa ph) (fun _ _ ↦ true) a
 
 /-- **`pairChkAt`'s kernel form**: the spine's lists computed once, when a buffer is read, the atoms by the
 recursor. -/

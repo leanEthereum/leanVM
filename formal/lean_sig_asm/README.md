@@ -11,10 +11,10 @@ The statement files are in `SphincsAsm/Statement/`. They import no proof (`forma
 | File | Defines |
 | --- | --- |
 | `Decode.lean` | `pkSize`, `msgSize`, `sigSize` |
-| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them; `roundConstsBytes` and `layerHeightsBytes`, the tables in rustc's assembly that the loader places (`tableAt`) |
+| `X64.lean`, `Arm.lean` | `VerifyCorrect`, `VerifyConfined`, `WrapperBoolConfined`, `WrapperBoolCorrect`, `WrapperCheckedInvalid`, `WrapperCheckedInvalidCorrect`, `WrapperCheckedValidConfined`, `WrapperCheckedValidCorrect`, `sphincsStackSize`, `wrapperStackSize`, and the record `Theorems` of all of them; `roundConstsBytes` and, on AArch64, `frameBytes`, the read-only data in rustc's assembly that the loader places (`tableAt`); `pkSize` 36, `msgSize` 36 and `sigSize` 5646 are in `Decode.lean` |
 | `BinaryX64.lean`, `BinaryArm.lean` | `WrapperMode`, `sphincs{X64,Arm}ElfSpecFor`, `WrapperTheoremsOn`, and `LinkedElfVerifyConfined mode`: the conclusions of `VerifyConfined` and of the selected wrappers' confined theorems on the `Host` built from any layout that `verify{X64,Arm}Elf` accepts |
 
-Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (`checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` labels and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
+Their local import closure includes `Elf.{X64,Arm}.{Basic,Data,Restrict,Spec.*}`, `Elf.Arm.Host`, `Elf.{X64,Arm}.BinaryBridge`, `Elf.Binary.*`, `Elf.ElfWitness`, `Native.Sphincs.Layout` (`checkedErrorCode`), `NativeRustc{X64,Arm}.Rodata.Names` (the `.rodata` label `roundConstantsLabel`, on AArch64 `frameLabel`, and `deadLabels`), and the ingested programs `NativeRustc{X64,Arm}.{Code,Wrapper.Code}.*`.
 
 ## Theorems
 
@@ -38,8 +38,9 @@ Each function meets its contract (`Spec entry Pre Post`) wherever its code is pl
 | `keccak_f` | `keccakF_spec` | `keccakF_spec` |
 | `Hasher::update` | `Hasher.Update.update_spec` | `Hasher.Update.update_spec` |
 | `Hasher::finalize` | `Hasher.Finalize.finalize_spec` | `Hasher.Finalize.finalize_spec` |
+| `keccak256::hash` | `Hasher.Hash.hash_spec` | `Hasher.Hash.hash_spec` |
 
-`update_spec` takes the contracts of `memcpy` and `keccak_f` as hypotheses, and `finalize_spec` takes those and, on x86-64, the contract of `memset`. `callees` (`Callees.lean`) closes them: from the five `Placed` facts alone, it gives `Callees`, the five contracts each at its function's entry.
+`update_spec` takes the contracts of `memcpy` and `keccak_f` as hypotheses, `finalize_spec` takes those and, on x86-64, the contract of `memset`, and `hash_spec` takes all three. `callees` (`Callees.lean`) closes them: from the six `Placed` facts alone, it gives `Callees`, the six contracts each at its function's entry. `hash_spec` says that the 32 bytes at the output become `Keccak.hashBytes`, the statement's Keccak-256 (`keccak256`) of the input. rustc compiles `keccak256::hash` for its callers' lengths, all shorter than a block: one padded block, right for lengths below 135 on AArch64 (it reads both pad bytes before it writes either) and below 136 on x86-64, which `HashPre` asks.
 
 - `Common.rc_data` (`Rodata.lean`): the table at `roundConstantsLabel` in the data of the shared functions' program (`Common.rodata`, ingested from rustc's assembly) is Keccak's round constants (`rcBytes`), checked by the kernel. `RcAt.of_table` derives `RcAt` from that table (`rcTable`) at its label, so a loader that places rustc's data meets it.
 - `Common.<Fn>.code_noZmmsDf` (x86-64): no shared function writes the vector registers or the direction flag, which the contracts do not mention; `Eventually.lift_stripZmmsDf` (`Elf.X64.Frame`) turns this into their preservation.
@@ -48,7 +49,7 @@ The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms 
 
 ## The shared functions: what a caller establishes
 
-A call meets the callee's precondition. Every precondition reads the arguments from the registers at entry. `Mapped` says that the bytes are data memory, `NoWrap` that they do not wrap around the address space, and `Apart` that two ranges are disjoint. The stack budgets are the constants `keccakFStack`, `updateStack` and `finalizeStack` of `Spec/Keccak.lean`. `RcAt` says that the 192 bytes of the round constants are at their label and apart from the stack. `HasherHolds` says that the 344 bytes at `h` are a hasher that has absorbed some input.
+A call meets the callee's precondition. Every precondition reads the arguments from the registers at entry. `Mapped` says that the bytes are data memory, `NoWrap` that they do not wrap around the address space, and `Apart` that two ranges are disjoint. The stack budgets are the constants `keccakFStack`, `updateStack`, `finalizeStack` and `hashStack` of `Spec/Keccak.lean`. `RcAt` says that the 192 bytes of the round constants are at their label and apart from the stack. `HasherHolds` says that the 344 bytes at `h` are a hasher that has absorbed some input.
 
 | contract | x86-64 (`Elf/X64/Spec/Mem.lean`, `NativeRustcX64/Spec/Keccak.lean`) | AArch64 (`Elf/Arm/Spec/Mem.lean`, `NativeRustcArm/Spec/Keccak.lean`) |
 | --- | --- | --- |
@@ -57,8 +58,10 @@ A call meets the callee's precondition. Every precondition reads the arguments f
 | `KeccakFPre` | `StackOk m keccakFStack`; `RcAt`; the 200-byte state `Mapped`, `NoWrap`, `Apart` from the stack and from the round constants | `StackOk m keccakFStack` (SP 16-byte aligned); `RcAt`; the state as on x86-64 |
 | `UpdatePre` | `StackOk m updateStack`; `RcAt`; `HasherHolds` at `h`; `h` (344 bytes) and `data` (`n` bytes) `Mapped`, `NoWrap`, `Apart` from each other and from the stack; `h` `Apart` from the round constants; `GotAt` for `memcpy`'s GOT slot, apart from the stack and `h` | as on x86-64, without `GotAt` |
 | `FinalizePre` | `StackOk m finalizeStack`; `RcAt`; `HasherHolds` at `h`; `h` (344 bytes) and `out` (32 bytes) `Mapped`, `NoWrap`, `Apart` from each other and from the stack; `out` `Apart` from the round constants; `GotAt` for the GOT slots of `memcpy` and `memset`, apart from the stack, `out` and `h` | as on x86-64, without `GotAt` |
+| `HashPre` | the length `n` below 136; `StackOk m hashStack`; `RcAt`; `data` (`n` bytes) and `out` (32 bytes) `Mapped`, `NoWrap`, `Apart` from the stack; `GotAt` for the GOT slots of `memcpy` and `memset`, apart from the stack | `n` below 135; the rest as on x86-64, without `GotAt` |
 
 - `memcpy`'s contract needs `dst` and `src` disjoint, so it does not cover `dst = src`.
+- `HashPre` does not separate `out` from `data` or the round constants: `keccak256::hash` writes the output after its last read of both.
 - The AArch64 `Spec` ends when the program counter reaches the return address in X30, so it holds before the function returns when X30 points into the function's own code: at step 0 when X30 is the entry, and after a few steps when it is a later instruction. An end theorem that should mean that the function ran also assumes that the return address lies outside the placed code; `retOf m ≠ entry` excludes only step 0.
 
 ## Trusted parts
@@ -116,7 +119,7 @@ formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 - `formal/tools/kernel-replay.sh formal/elf formal/lean_sig_asm` runs the kernel replay alone, after a build: `formal/tools/KernelReplay.lean` adds the full declarations of every module of both projects, and of their Kraken closure, again through the kernel.
 - `run/empirical-check.sh` runs the checks on concrete inputs and binaries: the known-answer vectors, live snapshots and kernel-checked witnesses, the x86-64 CPU comparisons, the AArch64 lockstep against Unicorn, the linked-ELF checkers and their tests, the gate mutation tests, and Kraken's own tests. It needs `clang`, `llvm`, `gdb`, Go, and Python's `unicorn` package; `--callers python,node` also needs the Python and Node.js bindings built.
 
-`.github/workflows/sig-asm-proofs.yml` runs all three, and the scanner tests, in one job.
+`.github/workflows/sig-asm-proofs.yml` runs the first and the third, and the scanner tests, in one job, and the kernel replay too on scheduled and manual runs.
 
 ## What the theorems do not cover
 
@@ -126,4 +129,4 @@ formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 - **Linked files**: the theorems are about the programs at a layout. `check-linked-elf-{x64,arm}` checks that a linked file holds them at the layout it reports; no theorem is about the file's bytes ([`TCB.md`](TCB.md)).
 - **Operations other than `verify`**: key generation, signing and the serialization writers.
 
-The theorems take the key, the message and the signature as the byte types of `formal/Statement/LeanSphincs.lean` (`Sphincs.PublicKey`, `HashSig.Message`, `Sphincs.Signature`), so the statement reads their fields with its own readers. `cli/CheckSphincsBytesKat.lean` checks `Sphincs.verifyWithKeccak` on bytes against the fixed-size EthLib vectors and `known_answer.hex`.
+The theorems take the key, the message and the signature as the byte types of `formal/Statement/LeanSphincs.lean` (`Sphincs.PublicKey`, `HashSig.Message`, `Sphincs.Signature`), so the statement reads their fields with its own readers.

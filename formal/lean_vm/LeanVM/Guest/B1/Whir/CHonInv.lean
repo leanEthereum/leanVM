@@ -51,7 +51,7 @@ structure HonRun (μ r lanes : ℕ) (target : E) (S : KeccakState) (root : Diges
   r4 : r - 1 < 4
   hcfg : Whir.ladder μ r = some cfg
   cand : CandOk (μ - minOpenLog) (r - 1) μ r cfg
-  run : LvsAtRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ (capOf S)
+  run : LvsAtRun μ ((cfg.head?.map (·.fold)).getD 0) 0 cfg ⟨target, [], []⟩ S
     [(root, stackRow μ r lanes)] xs os w Ls
   agree : ∀ i < Ls.length, ∀ root height width row, (Ls.getD i default).R[i]? = some (root, height, width, row) →
     Guest.Limits.OpeningsAgree height (((Ls.getD i default).qs μ).zip (Ls.getD i default).phase)
@@ -151,7 +151,7 @@ theorem last : LvAt.FinStep μ ((cfg.head?.map (·.fold)).getD 0) (osCfgR (μ - 
   exact this
 
 /-- The first level's start. -/
-theorem start : (Ls.getD 0 default).s = ⟨target, [], []⟩ ∧ (Ls.getD 0 default).cap = capOf S ∧
+theorem start : (Ls.getD 0 default).s = ⟨target, [], []⟩ ∧ (Ls.getD 0 default).S = S ∧
     (Ls.getD 0 default).R = [(root, stackRow μ r lanes)] ∧ (Ls.getD 0 default).xs = xs := by
   have := hR.run.start (by rw [hR.len]; have := hR.n2; omega)
   exact ⟨this.1, this.2.1, this.2.2.1, this.2.2.2.1⟩

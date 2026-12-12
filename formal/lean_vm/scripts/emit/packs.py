@@ -5,7 +5,7 @@
   `emit_ok`, `emitOk` and `tablesOk` decided together by the kernel, in modules of about `PER_MODULE` instructions,
   a small pack's with the packs after it (in the first's directory);
 * `Emit/Glue/Fn{b}.lean`: each such function's `EmitAt j`, through its links to the program (`Checked/Link*`);
-* `Emit/All.lean`: every function's `RunSound` from `EmitSound`, its windows' static checks and its completeness, from
+* `Emit/All.lean`: every function's `EmitAt` (`emitAt_all`) and `RunSound` from `EmitSound`, its windows' static checks and its completeness, from
   the emitter's modules. It fails if a function is off the emitter: no other check covers it.
 
 A function is on the emitter when it conforms (`conform.check`) with its selectors bounded (`Emit.selOk`), its code
@@ -439,8 +439,8 @@ class Packs:
                              for b in range(nb))
             return blocks, '  have h2 : j < %d := h2\n  %s' % (n + 1, top(0, nb))
 
-        def sound(j):
-            return '(fun hS ↦ hS %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
+        def emits(j):
+            return '⟨_, _, Glue.emitAt%d⟩' % j
 
         def static(j):
             return '(emit_static %d (by decide) (by decide) _ _ Glue.emitAt%d)' % (j, j)
@@ -448,22 +448,28 @@ class Packs:
         def complete(j):
             return 'Glue.cplOk%d' % j
 
-        sb, st = split('runSoundOf', 'RunSound', sound, 'EmitSound → ', ' hS')
+        eb, et = split('emitAtOf', 'EmitAtSome', emits, '', '')
         cb, ct = split('cplOf', 'B2C.CplOk', complete, '', '')
         def share(j):
             return 'Glue.shareOk%d' % j
         hb, ht = split('shareOf', 'B2C.ShareOk', share, '', '')
         tb, tt = split('staticOf', 'StaticAt', static, '', '')
         return (header('LeanVM.Guest.Emit.All',
-                       '`RunSound`, the windows\' static checks, the completeness and the sharing facts of '
+                       'Every function\'s `EmitAt` and `RunSound`, the windows\' static checks, the completeness and the sharing facts of '
                        'every compiled function, from the verified emitter\'s checks.') +
                 'public import LeanVM.Guest.Emit.Glue\npublic import LeanVM.Guest.Emit.EmitStatic\n' +
                 ''.join('import %s\n' % m for m in glue_mods) +
                 '\nnamespace LeanVM.Guest.Emit\n\nopen LeanVM.Guest.Check\n\n'
-                '@[expose] public section\n\n' + sb +
+                '@[expose] public section\n\n'
+                '/-- Function `j` passes the emitter\'s checks at some context and choices. -/\n'
+                'abbrev EmitAtSome (j : ℕ) : Prop := ∃ X A, EmitAt j X A\n\n' + eb +
+                '/-- **Every function passes the emitter\'s checks** (its pack\'s `EmitAt`). -/\n'
+                'theorem emitAt_all : ∀ j, 1 ≤ j → j < nFns → EmitAtSome j := fun j h1 h2 ↦\n' +
+                et + '\n\n'
                 '/-- **Every function\'s `RunSound`**, given the emitter\'s soundness. -/\n'
-                'theorem runSound_all (hS : EmitSound) : ∀ j, 1 ≤ j → j < nFns → RunSound j := fun j h1 h2 ↦\n' +
-                st + '\n\n'
+                'theorem runSound_all (hS : EmitSound) : ∀ j, 1 ≤ j → j < nFns → RunSound j := fun j h1 h2 ↦\n'
+                '  let ⟨X, A, h⟩ := emitAt_all j h1 h2\n'
+                '  hS j h1 h2 X A h\n\n'
                 '/-- Function `j`\'s windows pass their static checks. -/\n'
                 'def StaticAt (j : ℕ) : Prop := StaticOk (coreOf j) (certOf j)\n\n' + tb +
                 '/-- **Every function\'s windows pass their static checks** (`emit_static`). -/\n'

@@ -230,26 +230,32 @@ theorem decIvR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small
   link_norm
   link_omega
 
-/-- **A run of a site's cells read off a frame** (`fwSitesFrom`), `n` of them. -/
-theorem fwSitesFrom_le (h : ReadOK d L dl₀ pdl₀ cW cL) (fo : Option K) {a : Array ℕ}
-    (ha : Small a) : ∀ n k, k + n < 2 ^ 62 →
-      Auto.LeanVM.Guest.DecodeR.fwSitesFrom.c0.price d L fo a k n ≤ n * (cW + 1600) + 100
-  | 0, k, _ => by
-    rw [Auto.LeanVM.Guest.DecodeR.fwSitesFrom.c0.price_eq]
-    simp only [Nat.rec_zero]
-    bound_ops
-    link_norm
+/-! ## Primitives on numbers below `2^192` -/
+
+theorem limbs_le_three' {x : ℕ} (h : x < 2 ^ 192) : limbs x ≤ 3 :=
+  (LeanVM.Ram.Lang.limbs_le_iff (L := 3) (by omega)).2 h
+
+/-- A primitive on a number below `2^192` and a word, whose result is at most the first: `27`. -/
+theorem op_le_192 {o : PrimitiveOperation} {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 64)
+    (ho : o = .modulo ∨ o = .divide ∨ o = .equal ∨ o = .bitwiseAnd ∨ o = .truncatedSubtract) :
+    op o a b ≤ 27 := by
+  have h1 := limbs_le_three' ha
+  have h2 := limbs_eq_one hb
+  have h3 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.div_le_self a b) ha)
+  have h4 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.and_le_left (n := a) (m := b)) ha)
+  have h5 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.sub_le a b) ha)
+  have h6 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.mul_div_le a b) ha)
+  have h7 := limbs_le_three' (Nat.lt_of_le_of_lt (Nat.sub_le a (b * (a / b))) ha)
+  have h8 := limbs_le_three' (show a ^^^ b < 2 ^ 192 from Nat.xor_lt_two_pow ha (by omega))
+  rcases ho with rfl | rfl | rfl | rfl | rfl <;>
+    simp only [op, opBody, Op.price, Op.eval, fetch, put, A, h2, Nat.mul_one, Nat.one_mul] <;>
     omega
-  | n + 1, k, hk => by
-    have := fwSitesFrom_le h fo ha n (k + 1) (by omega)
-    have := siteAt_le ha (k := k) (by omega)
-    have := fwR_le h fo (siteAt_lt14 ha k)
-    rw [Auto.LeanVM.Guest.DecodeR.fwSitesFrom.c0.price_eq]
-    simp only [Nat.lt_add_one, ↓reduceIte]
-    bound_ops
-    link_norm
-    rw [Nat.succ_mul]
-    omega
+
+/-- The dictionary's read and write at a key below `2^191`: `28`, `34`. -/
+theorem dict_le_191 {k : ℕ} (hk : k < 2 ^ 191) : Price.dictGet k ≤ 28 ∧ Price.dictSet k ≤ 34 := by
+  have := limbs_le_three' (x := k + 1) (by omega)
+  simp only [Price.dictGet, Price.dictSet, Price.dictCell, fetch, put, A]
+  omega
 
 /-! ## Logarithms off the lane table, cells -/
 

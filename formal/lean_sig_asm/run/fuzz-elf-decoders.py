@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Independent differential fuzzer and exhaustive 6,201-instruction mutation sweep for
+"""Independent differential fuzzer and exhaustive 6,989-instruction mutation sweep for
 `Elf.Binary.DecodeX64` and `Elf.Binary.DecodeArm`.
 
 Uses `llvm-objdump` and `clang` as independent industry-standard oracles (always available in CI),
@@ -489,7 +489,9 @@ def run_x64_diff_fuzz(clang: str, llvm_objdump: str, llvm_objcopy: str, so_path:
             raise AssertionError(
                 f"x86-64 length mismatch on {raw[:max(llen, olen)].hex()}: Lean len={llen} (`{lean_asm}`), llvm-objdump len={olen} (`{omnem} {oops}`)"
             )
-        if forbidden_re.search(f"{omnem} {oops}"):
+        # `rep movsb`, `rep movsl` and `rep movsq` are the one `rep` form the decoder accepts.
+        rep_movs = omnem == "rep" and re.fullmatch(r"movs[blq]\b.*", oops) is not None
+        if not rep_movs and forbidden_re.search(f"{omnem} {oops}"):
             raise AssertionError(f"x86-64 DecodeX64 accepted forbidden instruction `{omnem} {oops}` ({raw[:llen].hex()})")
         cins = None
         if md is not None:
@@ -739,7 +741,7 @@ def main() -> int:
             print(f"aarch64 corpus sha256 {corpus_digest([f'{w:08x}' for w in arm_words])}")
             return 0
         print(
-            f"Running independent decoder differential fuzzing & 6,201-instruction sweep "
+            f"Running independent decoder differential fuzzing & 6,989-instruction sweep "
             f"(llvm-objdump={llvm_objdump}, capstone={'yes' if capstone else 'no'})"
         )
         self_test(clang, llvm_objcopy)

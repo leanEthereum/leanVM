@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.Kids
 
-  `verify_tables`' callees and theirs: a set placing nothing (`Program.PureIn`).
+  `verify_tables`' callees and theirs: the two keeping a sponge state in their frame, and a set placing nothing
+  (`Program.PureIn`).
 -/
 
 module
@@ -12,14 +13,14 @@ public import LeanVM.Guest.CoreData
 public import LeanVM.Guest.Memory.Placed
 
 /-!
-# `verify_tables`' callees place nothing
+# `verify_tables`' callees
 
-`vtKidS`: the functions `verify_tables` calls, directly or not (`padding_weight`,
-`plus_one_run`, `shared_selector_tables`, `sel_partial_nibble`, `block_selector(_tab)`,
-`index_mle`, `verify_tables_loop0`, `shared_selector_tables_loop0`,
-`opening_tail_round`, `eq_prefix_chain_rev`, `eq_prefix_run_rev`, their specializations). `vt_kids_pure`: no
-`HeapBuf` hint or `frameAddr` in their bodies, every callee in the set (`pureInB`, checked by the
-kernel), so each is placed anywhere from its relation (`completeAt_of_rel_pureD`).
+`vtKidS`: the functions `verify_tables` calls, directly or not. `vtFrameKidS`: `verify_tables_loop0` and
+`opening_tail_round`, each writing a permutation's output run in its frame (`frameAddr`). `vtPureKidS`: the others
+(`padding_weight`, `plus_one_run`, `shared_selector_tables`, `sel_partial_nibble`, `block_selector(_tab)`,
+`index_mle`, `shared_selector_tables_loop0`, `eq_prefix_chain_rev`, `eq_prefix_run_rev`, their specializations).
+`vt_kids_pure`: no `HeapBuf` hint or `frameAddr` in their bodies, every callee in the set (`pureInB`, checked by
+the kernel), so each is placed anywhere from its relation (`completeAt_of_rel_pureD`).
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -28,9 +29,11 @@ open LeanVM.Guest.Core LeanVM.Guest.Memory
 
 @[expose] public section
 
-/-- `verify_tables`' callees, directly or not. -/
-def vtKidS : List FnId := [
-  fn_idx% «verify_tables_loop0»,
+/-- `verify_tables`' callees keeping a sponge state in their frame. -/
+def vtFrameKidS : List FnId := [fn_idx% «verify_tables_loop0», fn_idx% «opening_tail_round»]
+
+/-- `verify_tables`' other callees, directly or not. -/
+def vtPureKidS : List FnId := [
   fn_idx% «shared_selector_tables_loop0»,
   fn_idx% «block_selector__L0»,
   fn_idx% «block_selector__L1»,
@@ -168,7 +171,6 @@ def vtKidS : List FnId := [
   fn_idx% «index_mle__L7»,
   fn_idx% «index_mle__L8»,
   fn_idx% «index_mle__L9»,
-  fn_idx% «opening_tail_round»,
   fn_idx% «padding_weight__L0»,
   fn_idx% «padding_weight__L1»,
   fn_idx% «padding_weight__L10»,
@@ -240,7 +242,10 @@ def vtKidS : List FnId := [
   fn_idx% «sel_partial_nibble__L3»,
   fn_idx% «shared_selector_tables»]
 
-theorem vt_kids_pure : coreProgram.PureIn vtKidS := pureIn_of_pureInB (by decide +kernel)
+/-- `verify_tables`' callees, directly or not. -/
+def vtKidS : List FnId := vtFrameKidS ++ vtPureKidS
+
+theorem vt_kids_pure : coreProgram.PureIn vtPureKidS := pureIn_of_pureInB (by decide +kernel)
 
 end
 end LeanVM.Guest.B1.Tables

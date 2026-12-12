@@ -307,8 +307,8 @@ def flatWitness (w : NodeWitness) (tail : List ℕ) : List ℕ :=
 
 theorem flatWitness_eq (w : NodeWitness) (tail : List ℕ) :
     flatWitness w tail = encode w ++ tail := by
-  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatSphincsRaws_eq, flatXmssRaws_eq,
-    flatChildren_eq]
+  rw [flatWitness, flatHints_eq, flatDaMatrix_eq, flatSphincsRaws_eq,
+    flatXmssRaws_eq, flatChildren_eq]
   rw [encode_nodeWitness w]
   simp only [List.append_assoc]
 

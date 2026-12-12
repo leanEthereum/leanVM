@@ -74,18 +74,12 @@ theorem osReadN_of_readsAt {p : E} {xs : List E} (h : ReadsAt rd p xs) :
 
 theorem osHead_roots {c : OsCfg} (h : AllOk C rd σ (osHead c).1) :
     LoadHolds rd (σ (.n (osRoots c))) 0 (σ (.n (valf% «open_stacked» "commit_root_0"))) ∧ LoadHolds rd (σ (.n (osRoots c))) 1 (σ (.n (valf% «open_stacked» "commit_root_1"))) := by
-  have m1 : osLd 7 (osRoots c) 0 ∈ (osHead c).1 := by simp [osHead]
-  have m2 : osLd 8 (osRoots c) 1 ∈ (osHead c).1 := by simp [osHead]
+  have m1 : osLd 3 (osRoots c) 0 ∈ (osHead c).1 := by simp [osHead]
+  have m2 : osLd 4 (osRoots c) 1 ∈ (osHead c).1 := by simp [osHead]
   exact ⟨(holds_load _ _ _).mp (h _ m1), (holds_load _ _ _).mp (h _ m2)⟩
 
 theorem osHead_st (c : OsCfg) : (osHead c).2 =
-    { k := osPadV c + 5, fs := [1, 2, 3, 4, 5], cb := osCur, co := 0, claim := 6, pad := some (osPadV c),
-      mats := [] } := rfl
-
-theorem osHead_pad {c : OsCfg} (h : AllOk C rd σ (osHead c).1) : PadOk σ (some (osPadV c)) := by
-  have hp : AllOk C rd σ (osPad none (osPadV c)).1 := fun s hs ↦ h s (by
-    unfold osHead; simp [hs])
-  exact osPad_ok (fun p hp ↦ by simp at hp) hp
+    { k := osHeadK c, sp := 1, cb := osCur, co := 0, claim := 2, pad := none, mats := [] } := rfl
 
 /-- The head's lane count statements (`osLanes`, `osLanesChk`). -/
 theorem osHead_lanes {c : OsCfg} (h : AllOk C rd σ (osHead c).1) :
@@ -122,7 +116,8 @@ structure FinStaticS (rd : Reader) (C : CallRel) (c : OsCfg) : Prop where
 selector, its finish's facts and its head's pin of the lane count (`hpin`, `osLanes_pin`), a call
 establishes `OpenOutW` at the witness's words and openings, each level's openings agreeing where
 they meet. -/
-theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V)
+theorem open_generic {V : FrameMap}
+    (hU : UnfoldsV rd C V)
     {c : OsCfg} {μ r lanes : ℕ} {cfg : List Whir.Level} (hdc : Whir.ladder μ r = some cfg)
     (hmu : c.nFolds + c.yrLog = μ)
     (hshape : stackShape μ r = ((c.levels.headD default).depth, lvWidth 0 (c.levels.headD default)))
@@ -132,24 +127,21 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V)
     (hLOk : LevelsOk rd C σ c μ 0 c.levels cfg) (hFS : FinStaticS rd C c)
     (hpin : AllOk C rd σ (osLanes c) → AllOk C rd σ (osLanesChk c) →
       lanes ≤ lanes0 ∧ lanes0 - lanes < zeroLanesCap ∧ σ (.n (osZeros c)) = gen ^ (lanes0 - lanes))
-    {fn : Fn} (hfp : fn.params = osParams 13) (hfb : fn.body = osBody c)
-    {root : Digest256} {sel : E} {fs : List E} {target root0 root1 gtot cur tabs sq : E}
+    {fn : Fn} (hfp : fn.params = osParams 9) (hfb : fn.body = osBody c)
+    {root : Digest256} {sel fs0 : E} {S : KeccakState} {target root0 root1 gtot cur tabs sq : E}
     {rets : List E}
-    (hfs : fs.length = 5) (hroot : (root0, root1) = digestHalves root) (hwt : WinTabs rd tabs)
+    (hfs : PtrOf rd fs0 S) (hroot : (root0, root1) = digestHalves root) (hwt : WinTabs rd tabs)
     (hst : SplitTabs rd tabs)
-    (hp : fn.params.map σ = sel :: fs ++ [target, root0, root1, gtot, cur, tabs, sq])
+    (hp : fn.params.map σ = [sel, fs0, target, root0, root1, gtot, cur, tabs, sq])
     (hh : Stmt.HoldsList C rd σ fn.body False (fun rs ↦ rs = rets)) :
-    OpenOutW rd μ r lanes root fs target cur rets
+    OpenOutW rd μ r lanes root S target cur rets
       (osReadN rd (σ (.n (valf% «open_stacked» "cursor@1"))) (osWordsLen c))
       (osLevelsW rd V σ c 0 c.levels (osHead c).2) := by
   -- the parameters
-  obtain ⟨f0, f1, f2, f3, f4, rfl⟩ : ∃ f0 f1 f2 f3 f4, fs = [f0, f1, f2, f3, f4] := by
-    match fs, hfs with
-    | [f0, f1, f2, f3, f4], _ => exact ⟨f0, f1, f2, f3, f4, rfl⟩
   rw [hfp] at hp
   simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
     List.nil_append, List.cons_append, List.cons.injEq, and_true] at hp
-  obtain ⟨-, p0, p1, p2, p3, p4, p5, p6, p7, -, p8, p9, -⟩ := hp
+  obtain ⟨-, p1, p5, p6, p7, -, p8, p9, -⟩ := hp
   -- the body
   rw [hfb, osBody_eq, holdsList_flat_ret _ (osBodyA_flat c)] at hh
   obtain ⟨hA, hret⟩ := hh
@@ -163,16 +155,15 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V)
   rw [hhead] at hshape hoff0 hlane
   -- level 0's start
   obtain ⟨hr0, hr1⟩ := osHead_roots hH
-  have hwt' : WinTabs rd (σ (.n osTabs)) := by rw [show osTabs = 11 from rfl, p9]; exact hwt
-  have hst' : SplitTabs rd (σ (.n osTabs)) := by rw [show osTabs = 11 from rfl, p9]; exact hst
+  have hwt' : WinTabs rd (σ (.n osTabs)) := by rw [show osTabs = 7 from rfl, p9]; exact hwt
+  have hst' : SplitTabs rd (σ (.n osTabs)) := by rw [show osTabs = 7 from rfl, p9]; exact hst
   obtain ⟨hl1, hl2⟩ := osHead_lanes hH
   obtain ⟨hln, hlz, hzv⟩ := hpin hl1 hl2
   rw [hhead] at hw0
   have hin : LvIn rd σ c 0 lv0 (osHead c).2 ⟨target, [], []⟩ [] [(root, stackRow μ r lanes)] root
       lanes := by
-    have hpd := osHead_pad hH
     rw [osHead_st]
-    refine ⟨rfl, Nat.zero_le _, hpd, ⟨_, rfl⟩, matsOk_nil σ, ?_, ?_,
+    refine ⟨Nat.zero_le _, (fun _ h ↦ by cases h), matsOk_nil σ, ?_, ?_,
       fun j h ↦ absurd h (by simp), rfl, ?_, by rw [hw0]; exact hln,
       fun _ ↦ by rw [hw0]; exact ⟨hlz, hzv⟩, fun h ↦ absurd rfl h, ?_, ?_, rfl,
       fun r hr ↦ absurd hr (by simp), rfl⟩
@@ -182,9 +173,11 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V)
     · rw [p6] at hr0; rw [← hroot]; exact hr0
     · rw [p7] at hr1; rw [← hroot]; exact hr1
   rw [hlv] at hL hT hLOk
-  obtain ⟨xs, recs', gs, fold, T, R', hxl, hrd, hrun, hag, hrl, hrecs, -, hgl, hfch, hfm, hfl, hTr,
-    hTl, hmT, es, hes, hesl, hesr⟩ :=
-    osLevels_sound hU hwt' hst' lv0.folds 0 lv0 rest cfg _ _ [] _ root _ hLOk hin hL hT
+  have ht0 : SpOf rd σ (osHead c).2 S := by
+    show PtrOf _ _ _; rw [osHead_st]; simp only; rw [p1]; exact hfs
+  obtain ⟨xs, recs', gs, fold, T, R', S', hxl, hrd, hrun, -, hag, hrl, hrecs, -, hgl, hfch, hfm, hfl,
+    hTr, hTl, hmT, es, hes, hesl, hesr⟩ :=
+    osLevels_sound hU hwt' hst' lv0.folds 0 lv0 rest cfg _ _ [] _ root _ S hLOk hin ht0 hL hT
   simp only [List.nil_append] at hrun hfch hfch
   -- the finish
   have hy : c.yrLevel = rest.length := by rw [hFS.yr, hlv]; simp
@@ -218,17 +211,14 @@ theorem open_generic {V : FrameMap} (hU : UnfoldsV rd C V)
     exact osReadN_of_readsAt hrd
   rw [hwords, hlv]
   -- the run and the returns
-  have hF0 : (osHead c).2.F σ = ⟨[f0, f1, f2, f3, f4], []⟩ := by
-    rw [osHead_st]; simp [OsSt.F, p0, p1, p2, p3, p4]
-  rw [hF0] at hrun
-  have hrun2 : RunsWith (whirOpen μ r target) ⟨[f0, f1, f2, f3, f4], []⟩ xs
+  have hrun2 : RunsWith (whirOpen μ r target) ⟨S, []⟩ xs
       (osLevelsW rd V σ c 0 (lv0 :: rest) (osHead c).2) [(root, stackRow μ r lanes)]
       ⟨rotPt gs T lv0.folds,
         (recs'.flatMap recGlued).foldl (fun w g ↦ w + g.scalar * g.weightAt ((gs ++ T).drop g.foldStart)) 0,
         multilinearEval (fold.take c.yrLen) T,
         σ (.n (osTail c (osLevels c 0 (lv0 :: rest) (osHead c).2).2).2.1.claim) +
           T.prod * recsDeficit recs' gs⟩
-      ((osTail c (osLevels c 0 (lv0 :: rest) (osHead c).2).2).2.1.F σ) R' := by
+      ⟨S', []⟩ R' := by
     rw [whirOpen_eq hdc, hlane]; exact hrun
   refine ⟨_, _, R', hrd, hrun2, ?_, hag, pt, pt1, ?_, hpt, hpt1⟩
   · simp [hgl, hTl, ← hFS.nF, hlv, ← hmu]; have := hFS.lane; rw [hhead, ← hFS.nF, hlv] at this
@@ -323,7 +313,7 @@ theorem lvFin_of {c : OsCfg} {logN lvl : ℕ} {lv lv' : OsLv} {level next : Whir
     LvFin c lv lv' := by
   have ⟨_, _, _, h1, _, _, _, hqu, _, _, _, _, h2, _, _, _, _, _, _, _, _, h3, _, _, _, _, _, _, _,
     _, _, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
-  exact ⟨h4, h5, h6, h7, h3, h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
+  exact ⟨h4, h5, h6, h7, h3, le_trans (by decide) h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
 
 /-- **The levels' facts and callees** from the checked facts and the rows at the rate's
 selector. -/
@@ -412,7 +402,8 @@ theorem finStatic_of {rd : Reader} {C : CallRel} {σ : Val} {m ri μ r : ℕ} {c
     rw [Nat.zero_add] at hm
     have ⟨_, _, _, h1, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
       hlr, _, _, _, _, _, h2, h3, h4, _, _⟩ := hm
-    exact lr_sound (lrOk_fn hlr).1 (lrOk_fn hlr).2.1 (lrOk_fn hlr).2.2 hlr.2.1 hlr.2.2 h1 h2 h3 h4
+    exact lr_sound (lrOk_fn hlr).1 (lrOk_fn hlr).2.1 (lrOk_fn hlr).2.2 hlr.2.1 hlr.2.2
+      (le_trans (by decide) h1) h2 h3 h4
       hB hR (hle _ _ _ hc)
   · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
     rw [Nat.zero_add] at hm

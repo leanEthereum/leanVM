@@ -40,7 +40,9 @@ one of `Exec`'s kinds: a forward jump; a table jump through a cell to the offset
 callee frame cell `q` must have its callees' entry cells written past it (and the self frame
 pointer of a loop), its return point getting the cells every callee guarantees; a return with the
 signature's return cells written; a loop's tail call into `fp·g^e`, its entry cells, self frame
-pointer and header held there; `main`'s halting jump.
+pointer and header held there; `main`'s halting jump. At a placed `KECCAK`, each output cell the path's
+state before the offset's hints has not written is one of the function's fresh cells (`FFun.fresh`,
+`freshF`), which the honest memory's proof reads.
 
 Everything is structural recursion over lists and tries keyed by `ℕ`; the kernel decides the walk in the
 form of `FrameK.lean` (`FK.frameOkK`), proved equal to it (`FrameKEq.lean`). The written
@@ -197,6 +199,9 @@ structure FFun where
   cutW : ℕ
   /-- The live path and pending groups at the cuts, the cut at offset `k * cutW` by `k`. -/
   cuts : Trie (Option FSt × List (ℕ × List ℕ × FSt))
+  /-- The fresh cells (`Bits`): the output cells of its placed `KECCAK`s the walk's state there may not have
+  written (`freshF`). -/
+  fresh : ℕ
 
 /-- The cut at offset `i`, if any: looked up only at a multiple of the stride, so that the pass, which
 asks at every offset, pays a division there and a trie walk only at the cuts. -/
@@ -271,9 +276,9 @@ noncomputable def oneOf (A : FSt) (a b c : ℕ) : Trie ℕ :=
   else if isOne (A.st.env.get b) then A.one.set a envDepth c
   else A.one
 
-/-- The cells a `KECCAK` reads (`keccakIns`), as bits. -/
-def keccakMask (m0 m1 m2 m3 tail b8 cap : ℕ) : ℕ :=
-  2 ^ m0 ||| 2 ^ m1 ||| 2 ^ m2 ||| 2 ^ m3 ||| 15 <<< tail ||| 2 ^ b8 ||| 15 <<< cap
+/-- The cells a `KECCAK` reads (`LeanVM.Guest.keccakIns`), as bits. -/
+def keccakMask (m0 m1 m2 m3 tail b8 cap x0 x1 : ℕ) : ℕ :=
+  2 ^ m0 ||| 2 ^ m1 ||| 2 ^ m2 ||| 2 ^ m3 ||| 15 <<< tail ||| 2 ^ b8 ||| 15 <<< cap ||| 3 <<< x0 ||| 3 <<< x1
 
 /-- A `DEREF` of mode `cell` through frame cell `a` at offset `o`, frame side `c`: a store when `c`
 is written, a load when the heap cell is known written or the oracle says so, else a link. -/
@@ -322,9 +327,9 @@ noncomputable def stepF (O : ℕ) (S : Trie Unit) (i : ℕ) (A : FSt) : OffsetIn
   | .set o k0 k1 => some (if Mode.immNz k0 k1 then (A.addW o).addNz o else A.addW o)
   | .deref a o c mode =>
     if A.hasW a && (!has S i || A.hasW c || ownW A a o) then some (derefF O i A a o c mode) else none
-  | .keccak m0 m1 m2 m3 tail b8 cap out _ _ outCells =>
-    if Bits.sub (keccakMask m0 m1 m2 m3 tail b8 cap) A.w then
-      some { A with w := Bits.addRun A.w out outCells.cellCount }
+  | .keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f =>
+    if Bits.sub (keccakMask m0 m1 m2 m3 tail b8 cap x0 x1) A.w then
+      some { A with w := Bits.addRun A.w out f.written }
     else none
   | .jump .. => none
 
@@ -499,24 +504,33 @@ noncomputable def jumpF (Fn : FFun) (i : ℕ) (A : FSt) (x : Exit) (pend : FPend
     else none
   | none => none
 
-/-- **One path at offset `i`**: its hints `hs`, the residuals, the instruction. What falls through,
-and the pending edges. -/
+/-- A placed `KECCAK`'s output cells are each written in the path's state `A` or one of the function's fresh
+cells. -/
+def freshF (Fn : FFun) (A : FSt) : OffsetInstruction → Bool
+  | .keccak _ _ _ _ _ _ _ out _ _ f =>
+    f.place.isNone || (A.hasW out || Bits.has Fn.fresh out) && (A.hasW (out + 1) || Bits.has Fn.fresh (out + 1))
+  | _ => true
+
+/-- **One path at offset `i`**: a placed `KECCAK`'s fresh cells (`freshF`), its hints `hs`, the residuals,
+the instruction. What falls through, and the pending edges. -/
 noncomputable def offF (Fn : FFun) (i : ℕ) (hs : List Hint) (A : FSt) (ins : OffsetInstruction)
     (pend : FPend) : Option (Option FSt × FPend) :=
-  match stepHintsF A hs with
-  | none => none
-  | some A =>
-    let A := addNzs A ((Fn.nzr.get i).getD [])
-    match ins with
-    | .jump c d f =>
-      if A.hasW c && A.hasW d && A.hasW f then
-        optSeq (A.st.env.get c) fun cv ↦
-          if isZero cv then some (some A, pend)
-          else if isNonzero cv then
-            (jumpF Fn i A (jumpExit Fn.F Fn.entry Fn.len i A.st d f) pend).map fun p ↦ (none, p)
-          else (jumpF Fn i A (jumpExit Fn.F Fn.entry Fn.len i A.st d f) pend).map fun p ↦ (some A, p)
-      else none
-    | ins => (stepF Fn.Ob Fn.S i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend)
+  if freshF Fn A ins then
+    match stepHintsF A hs with
+    | none => none
+    | some A =>
+      let A := addNzs A ((Fn.nzr.get i).getD [])
+      match ins with
+      | .jump c d f =>
+        if A.hasW c && A.hasW d && A.hasW f then
+          optSeq (A.st.env.get c) fun cv ↦
+            if isZero cv then some (some A, pend)
+            else if isNonzero cv then
+              (jumpF Fn i A (jumpExit Fn.F Fn.entry Fn.len i A.st d f) pend).map fun p ↦ (none, p)
+            else (jumpF Fn i A (jumpExit Fn.F Fn.entry Fn.len i A.st d f) pend).map fun p ↦ (some A, p)
+        else none
+      | ins => (stepF Fn.Ob Fn.S i A ins).map fun A ↦ (some (execF Fn.F (Fn.entry + i) A ins), pend)
+  else none
 
 /-- At offset `i`: the live path met with the edges into it. -/
 noncomputable def joinF (i : ℕ) (cur : Option FSt) (pend : FPend) : Option FSt × FPend :=

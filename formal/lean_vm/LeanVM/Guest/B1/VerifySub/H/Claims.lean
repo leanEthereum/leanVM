@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Tables.Vt.AsmForms
 # The honest claims
 
 `termsPure_snd`: the table loop's claims, table by table. For an accepted honest run
-(`VtHonest.Ok`, six row counts): `claims_split` (the bus's four, the tables' `153`, the public
+(`VtHonest.Ok`, six row counts): `claims_split` (the bus's four, the tables' `189`, the public
 input's two), `vtH_columns` (`claimColumns`), `vtH_values` (the framework words, the evaluations,
 `pcW`), `vtH_points` (by position: the bus point cut to `logMemory` three times and to
 `logBytecode` once, then evaluation `k`'s table's height of `chiW`, then the public input's
@@ -86,13 +86,22 @@ theorem flatMap_rows {Y : Type} (F : Table → ℕ → List E → List Y) (G : T
 /-- Evaluation `k`'s table, by the tables' widths. -/
 def vsEvTab (k : ℕ) : ℕ :=
   (List.replicate 13 0 ++ List.replicate 13 1 ++ List.replicate 7 2 ++ List.replicate 14 3 ++
-    List.replicate 14 4 ++ List.replicate 92 5).getD k 0
+    List.replicate 14 4 ++ List.replicate 128 5).getD k 0
 
-theorem vsEvTab_blocks : (List.range 153).map vsEvTab =
+theorem vsEvTab_blocks : (List.range 189).map vsEvTab =
     List.replicate 13 0 ++ List.replicate 13 1 ++ List.replicate 7 2 ++ List.replicate 14 3 ++
-      List.replicate 14 4 ++ List.replicate 92 5 := by decide +kernel
+      List.replicate 14 4 ++ List.replicate 128 5 := by decide +kernel
 
-theorem tables_widths_list : tables.map (·.width) = vtW6 := by decide +kernel
+theorem tables_widths_list : tables.map (·.width) = vtWd := by decide +kernel
+
+theorem flatMap_snd_zip {α Y : Type} : ∀ (a : List α) (b : List (List Y)), a.length = b.length →
+    (List.zip a b).flatMap (fun q ↦ q.2) = b.flatten
+  | [], [], _ => rfl
+  | _ :: a, y :: b, h => by
+    simp only [List.zip_cons_cons, List.flatMap_cons, List.flatten_cons]
+    rw [flatMap_snd_zip a b (by simpa using h)]
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
 
 theorem flatMap_zip_fst {Y : Type} (g : Table → List Y) :
     ∀ (ts : List Table) (hs : List ℕ), ts.length ≤ hs.length →
@@ -119,25 +128,24 @@ namespace VtHonest
 
 variable {H : VtHonest}
 
-theorem evsT_lengths (h : H.Ok) (hr : H.rows.length = 6) : H.evsT.map List.length = vtW6 := by
-  have hl : H.evsT.length = 6 := by rw [h.hevl, vt_rowsT_length hr]
+theorem evsT_lengths (h : H.Ok) (hr : H.rows.length = 6) : H.evsT.map List.length = vtWd := by
+  have hl : H.evsT.length = 6 := by rw [h.hevl, rowsT_length H hr]
   apply List.ext_getElem (by simp [hl]; rfl)
   intro i h1 h2
   simp only [List.length_map] at h1
-  have hz : (H.rowsT[i]'(by rw [vt_rowsT_length hr]; omega), H.evsT[i]) ∈
+  have hz : (H.rowsT[i]'(by rw [rowsT_length H hr]; omega), H.evsT[i]) ∈
       List.zip H.rowsT H.evsT := by
     rw [List.mem_iff_getElem]
-    exact ⟨i, by simp [vt_rowsT_length hr, hl]; omega, by simp⟩
+    exact ⟨i, by simp [rowsT_length H hr, hl]; omega, by simp⟩
   have hw := h.hevw _ hz
-  simp only at hw
-  have ht1 : (H.rowsT[i]'(by rw [vt_rowsT_length hr]; omega)).1 = tables.getD i default := by
+  have ht1 : (H.rowsT[i]'(by rw [rowsT_length H hr]; omega)).1 = tables.getD i default := by
     have := congrArg (·[i]?) (rowsT_fst H hr)
     simp only [List.getElem?_map] at this
-    rw [List.getElem?_eq_getElem (by rw [vt_rowsT_length hr]; omega),
+    rw [List.getElem?_eq_getElem (by rw [rowsT_length H hr]; omega),
       List.getElem?_eq_getElem (show i < tables.length by show i < 6; omega)] at this
     simp only [Option.map_some, Option.some.injEq] at this
     rw [this, List.getD_eq_getElem]
-  rw [List.getElem_map, hw, ht1, vt_tables_widths i (by omega), List.getD_eq_getElem _ 0 h2]
+  rw [List.getElem_map, hw, ht1, vtWd_eq i (by omega), List.getD_eq_getElem _ 0 h2]
 
 theorem rowsT_heights (hr : H.rows.length = 6) :
     H.rowsT.map (·.2.1) = tableHeightsOf H.rows := by
@@ -178,8 +186,16 @@ theorem vtH_values (h : H.Ok) :
   have h6 : H.rowsT.length = H.evsT.length := by rw [h.hevl]
   rw [claims_split h, List.map_append, List.map_append, busH_claims_values h, List.map_flatMap]
   simp only [rowClaims_values]
-  rw [vt_flatMap_snd, List.map_snd_zip (by omega)]
+  rw [flatMap_snd_zip _ _ h6]
   rfl
+
+theorem busH_claims_columns (h : H.Ok) :
+    H.busH.claims.map (·.column) = [memory0, memory1, memoryFinalCounters, bytecodeFinalCounters] := by
+  have h2 := xs4_two h.hx4
+  simp only [VtHonest.busH, vtBus, vtBusClaims, List.map_append, List.map_cons, List.map_nil]
+  generalize H.xs4.take 2 = m at h2
+  match m, h2 with
+  | [a, b], _ => rfl
 
 theorem pclaims_columns : H.pclaims.map (·.column) = [memory0, memory1] := rfl
 
@@ -189,24 +205,20 @@ theorem pclaims_points :
 
 /-- **The honest claims' columns.** -/
 theorem vtH_columns (h : H.Ok) (hr : H.rows.length = 6) : H.claims.map (·.column) = claimColumns := by
-  rw [claims_split h, List.map_append, List.map_append, pclaims_columns, List.map_flatMap]
+  rw [claims_split h, List.map_append, List.map_append, pclaims_columns, busH_claims_columns h, List.map_flatMap]
   simp only [rowClaims_columns]
   rw [flatMap_rows (fun t _ ev ↦ (List.range ev.length).map (globalColumnBases.getD t.opcode 0 + ·))
     (fun t _ ↦ (List.range t.width).map (globalColumnBases.getD t.opcode 0 + ·))
     (fun t _ ev hl ↦ by rw [hl]) tables H.rowsT H.evsT (rowsT_fst H hr)
     (by rw [evsT_lengths h hr, tables_widths_list])]
   rw [flatMap_zip_fst (fun t ↦ (List.range t.width).map (globalColumnBases.getD t.opcode 0 + ·))
-    tables _ (by simp [vt_rowsT_length hr]; decide)]
-  have h2 := xs4_two h.hx4
-  simp only [VtHonest.busH, vtBus, vtBusClaims, List.map_append, List.map_cons, List.map_nil]
-  generalize H.xs4.take 2 = m at h2
-  match m, h2 with
-  | [a, b], _ => rfl
+    tables _ (by simp [rowsT_length H hr]; decide)]
+  rfl
 
 /-- **The honest claims' points**, by position. -/
 theorem vtH_points (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 23) :
     H.claims.map (·.point) = List.replicate 3 (H.point.take H.lm) ++ [H.point.take 19] ++
-      (List.range 153).map (fun k ↦ H.chiW.take (vtHt H.rows (vsEvTab k))) ++
+      (List.range 189).map (fun k ↦ H.chiW.take (vtHt H.rows (vsEvTab k))) ++
       List.replicate 2 (H.rm :: List.replicate ((H.L.placement memory0).variableCount - 1) 0) := by
   have hlb : H.L.logBytecode = 19 := by
     show Nat.log2 H.bc.length - busBits = 19
@@ -225,14 +237,17 @@ theorem vtH_points (h : H.Ok) (hr : H.rows.length = 6) (hbc : H.bc.length = 2 ^ 
   rw [hchi]
   simp only [VtHonest.busH, vtBus, vtBusClaims, List.map_append, List.map_cons, List.map_nil, hlb,
     hlm]
-  have e : (List.range 153).map (fun k ↦ H.pts.reverse.take (vtHt H.rows (vsEvTab k))) =
-      ((List.range 153).map vsEvTab).map (fun t ↦ H.pts.reverse.take (vtHt H.rows t)) := by
+  have e : (List.range 189).map (fun k ↦ H.pts.reverse.take (vtHt H.rows (vsEvTab k))) =
+      ((List.range 189).map vsEvTab).map (fun t ↦ H.pts.reverse.take (vtHt H.rows t)) := by
     rw [List.map_map]; rfl
   rw [e, vsEvTab_blocks]
   generalize H.xs4.take 2 = m at h2
   match hhs : tableHeightsOf H.rows, hsl, m, h2 with
   | [h0, h1, h2, h3', h4, h5], _, [a, b], _ =>
-    simp [vtW6, vtHt, hhs, List.replicate_succ]
+    simp only [vtWd, vtHt, hhs, List.zip_cons_cons, List.zip_nil_left, List.flatMap_cons, List.flatMap_nil,
+      List.map_append, List.map_replicate, List.getD_cons_zero, List.getD_cons_succ, List.append_nil,
+      List.append_assoc]
+    rfl
 
 end VtHonest
 

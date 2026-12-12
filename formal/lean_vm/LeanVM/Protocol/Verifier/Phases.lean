@@ -181,14 +181,14 @@ theorem publicInputPhase_eq (layout : Layout) (publicInput : Digest256) :
 
 /-! ## Step 7: ring switching and the stacked opening -/
 
-/-- The ring switch's target and weight at its challenges. -/
+/-- The ring switch's target and weight for the claim `(point, s)` at its challenges. -/
 def ringResult (point s challenges : List E) : E × (List E → E) :=
   let f := challenges.take ringMapWidth
   let g := challenges.drop ringMapWidth
   let coefficients := ringCoefficients f g
   (ringTarget s f g, fun rPrime ↦ ringWeight point rPrime coefficients)
 
-/-- What `ringSwitch` makes of its challenges. -/
+/-- What `ringSwitch` makes of its challenges: the claim's `ringResult`. -/
 def ringOf (point s challenges : List E) : Option (E × (List E → E)) :=
   some (ringResult point s challenges)
 

@@ -13,7 +13,6 @@ public import LeanVM.Guest.Bridge.StepRule
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Bridge.JumpCells
 public import LeanVM.Guest.Memory.HonestX
-import LeanVM.Guest.Budget.FinalP
 import LeanVM.Guest.Bridge.ProgAl
 import LeanVM.Guest.Bridge.FrameMap
 import LeanVM.Guest.Bridge.JumpCellsPack
@@ -292,8 +291,6 @@ end LeanVM.Guest.Bridge
 namespace LeanVM.Guest.Bridge
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory LeanVM.Node
-open LeanVM.Guest.End (Budget work hdrOf bytecode mainEntry)
-open LeanVM.Guest.Budget (MainCompleteP)
 
 public section
 

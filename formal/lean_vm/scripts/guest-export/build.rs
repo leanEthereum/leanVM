@@ -1,12 +1,15 @@
 //! The overlay: leanVM's `aggregation` crate, its sources copied into `OUT_DIR` (the guest with them, its
 //! `include_str!` pointed at the copy) and compiled as this crate's module `aggregation`, with one line appended to its
-//! root that declares this crate's `src/export/` as its child module `lean_export`. Nothing under `crates/` is written.
+//! root that declares a copy of this crate's `src/export/` as its child module `lean_export`. Nothing under `crates/`
+//! is written. The sources are named relative to this crate (cargo runs the script here), so a copy of a built tree
+//! reruns it when its sources differ.
 
 use std::path::{Path, PathBuf};
 
 /// leanVM, relative to this crate: this repository. `LEANVM_DIR` overrides it.
 const DEFAULT_LEANVM: &str = "../../../..";
 
+/// `from`'s files copied into `to`, each one's change rerunning the script.
 fn copy_dir(from: &Path, to: &Path) {
     std::fs::create_dir_all(to).unwrap();
     for entry in std::fs::read_dir(from).unwrap() {
@@ -83,11 +86,7 @@ fn widen_tuple_fields(l: &str) -> String {
 fn main() {
     println!("cargo:rerun-if-env-changed=LEANVM_DIR");
     println!("cargo:rerun-if-changed=build.rs");
-    let manifest = PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap());
-    let leanvm = std::env::var("LEANVM_DIR").map(PathBuf::from).unwrap_or_else(|_| manifest.join(DEFAULT_LEANVM));
-    let leanvm = leanvm
-        .canonicalize()
-        .unwrap_or_else(|e| panic!("leanVM's tree {}: {e}", leanvm.display()));
+    let leanvm = PathBuf::from(std::env::var("LEANVM_DIR").unwrap_or_else(|_| DEFAULT_LEANVM.into()));
     let crate_dir = leanvm.join("crates/aggregation");
     let out = PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("aggregation");
     // A fresh copy: a file leanVM moved or removed must not linger from an earlier pin.
@@ -148,12 +147,9 @@ fn main() {
             .collect();
         std::fs::write(f, text).unwrap();
     }
-    let export = manifest.join("src/export/mod.rs");
+    copy_dir(Path::new("src/export"), &out.join("src/lean_export"));
     let mut text = std::fs::read_to_string(&aggregation).unwrap();
-    text.push_str(&format!(
-        "\n// Appended by leanvm-guest-export's build.rs.\n#[path = {:?}]\npub mod lean_export;\n",
-        export.display().to_string()
-    ));
+    text.push_str("\n// Appended by leanvm-guest-export's build.rs.\n#[path = \"lean_export/mod.rs\"]\npub mod lean_export;\n");
     std::fs::write(&aggregation, text).unwrap();
 
     // leanVM's `zkdsl_compiler` as this crate's module `compiler_overlay`, for the exporters that
@@ -169,9 +165,6 @@ fn main() {
         let text = std::fs::read_to_string(&f).unwrap();
         std::fs::write(&f, text.replace("crate::", "crate::compiler_overlay::")).unwrap();
     }
-
-    // The leanVM checkout the data is exported from.
-    println!("cargo:rustc-env=LEANVM_DIR={}", leanvm.display());
 
     let overlay = format!(
         "#[path = {:?}]\npub mod aggregation;\n\n#[path = {:?}]\npub mod compiler_overlay;\n",

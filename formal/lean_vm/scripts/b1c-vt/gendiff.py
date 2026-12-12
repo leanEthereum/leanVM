@@ -4,6 +4,8 @@ import os, sys, re, ast
 # LeanVM/Guest/Data/Consts.lean, and the kernel's check that pull = push + difference, term by term.
 # Library: `DT[t]` (table t's difference terms per pull block), `blocks(sd, t)`.
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, '..'))
+from coredata import const  # noqa: E402
 SRC = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'Data', 'Consts.lean')
 VT_LEAN = os.path.join(HERE, '..', '..', 'LeanVM', 'Guest', 'B1', 'Tables', 'Vt')
 
@@ -19,6 +21,7 @@ USED = ('BLOCK_TABLE', 'BLOCK_SIDE', 'BLOCK_COORD_OFF', 'BLOCK_COORD_COUNT', 'CO
         'COORD_TERM_COUNT', 'COORD_DIFF_OFF', 'COORD_DIFF_COUNT', 'TERM_TYPE', 'TERM_CONST',
         'TERM_COL_A', 'TERM_COL_B')
 A = load_arrays()
+NT = const('N_TABLES')
 
 def term(tj):
     ty, c, a, b = (A[k][tj] for k in ('TERM_TYPE', 'TERM_CONST', 'TERM_COL_A', 'TERM_COL_B'))
@@ -37,7 +40,7 @@ def blocks(sd, t, diff=False):
             out.append([[term(A[off][o + i] + j) for j in range(A[cnt][o + i])] for i in range(n)])
     return out
 
-DT = {t: blocks(1, t, diff=True) for t in range(6)}
+DT = {t: blocks(1, t, diff=True) for t in range(NT)}
 
 def lit(blks):
     def coord(c): return '[' + ', '.join('([' + ', '.join(map(str, m)) + '], ' + str(v) + ')' for m, v in c) + ']'
@@ -138,12 +141,12 @@ end LeanVM.Guest.B1.Tables
 
 if __name__ == '__main__':
     out = [HDR, LIB]
-    for t in range(6):
+    for t in range(NT):
         P, Q, D = blocks(0, t), blocks(1, t), DT[t]
         assert len(P) == len(Q) == len(D) and all(len(p) == len(q) == len(d) for p, q, d in zip(P, Q, D))
         out.append(f'\n/-- Table {t}\'s pull blocks less their push twins\'. -/\n'
                    f'def vtDTerms{t} : List (List (List (List ℕ × ℕ))) :=\n  {lit(D)}\n')
-    for t in range(6):
+    for t in range(NT):
         out.append(f'\ntheorem vtPull{t} : vtPullOk vtBTerms0{t} vtBTerms1{t} vtDTerms{t} = true := by\n'
                    f'  decide +kernel\n')
     open(os.path.join(VT_LEAN, 'FormsDiff.lean'), 'w').write(''.join(out) + FTR)

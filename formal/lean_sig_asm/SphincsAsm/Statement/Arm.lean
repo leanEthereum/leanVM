@@ -18,6 +18,9 @@ public import NativeRustcArm.Code.Common.Memset
 public import NativeRustcArm.Code.Common.KeccakF
 public import NativeRustcArm.Code.Common.Update
 public import NativeRustcArm.Code.Common.Finalize
+public import NativeRustcArm.Code.Common.Hash
+public import NativeRustcArm.Code.Sphincs.WotsLeaf
+public import NativeRustcArm.Code.Sphincs.TreeFold
 public import NativeRustcArm.Wrapper.Code.Bool
 public import NativeRustcArm.Wrapper.Code.Checked
 
@@ -36,12 +39,12 @@ namespace SphincsAsm.Statement.Arm
 
 open NativeRustc NativeRustcArm LeanVM.Protocol.KeccakHash SphincsAsm.Statement
 
-/-- Byte length of the three-entry `LAYER_HEIGHTS` table (`[8, 8, 10]` as 64-bit words). -/
-abbrev layerHeightsSize : Nat := 24
+/-- The bytes rustc's assembly holds at the `FRAME` label, in leanSPHINCS's program. -/
+abbrev frameBytes : List UInt8 :=
+  tableAt NativeRustcArm.frameLabel Sphincs.rodata
 
-/-- The bytes rustc's assembly holds at the `LAYER_HEIGHTS` label, in leanSPHINCS's program. -/
-abbrev layerHeightsBytes : List UInt8 :=
-  tableAt NativeRustcArm.layerHeightsLabel Sphincs.rodata
+/-- Byte length of the framed context. -/
+abbrev frameSize : Nat := frameBytes.length
 
 /-- The bytes rustc's assembly holds at the Keccak round-constants label, in the shared functions'
 program. -/
@@ -51,14 +54,14 @@ abbrev roundConstsBytes : List UInt8 :=
 /-- Byte length of the 24 Keccak-f[1600] round constants (192 bytes). -/
 abbrev roundConstsSize : Nat := roundConstsBytes.length
 
-/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (22,192 bytes). -/
-abbrev sphincsStackSize : Nat := 22192
+/-- Total stack bytes below entry SP used by `sphincs_verify` and its callees (17,216 bytes). -/
+abbrev sphincsStackSize : Nat := 17216
 
 /-- Address of the Keccak round constants table in `.rodata`. -/
 abbrev roundConstsAddr [Labels] : BitVec 64 := (label NativeRustcArm.roundConstantsLabel).toBitVec
 
-/-- Address of the `LAYER_HEIGHTS` table in `.rodata`. -/
-abbrev layerHeightsAddr [Labels] : BitVec 64 := (label NativeRustcArm.layerHeightsLabel).toBitVec
+/-- Address of the framed context in `.rodata`. -/
+abbrev frameAddr [Labels] : BitVec 64 := (label NativeRustcArm.frameLabel).toBitVec
 
 /-- Lowest address of the `stackSize`-byte stack frame below entry SP. -/
 abbrev stackBottom (m : MachineData) (stackSize : Nat) : BitVec 64 :=
@@ -78,21 +81,25 @@ of the function (`NativeRustcArm.Spec`). A caller's return address lies in the c
 def RetOutside [NativeRustcArm.Host] (m : MachineData) (Fs : List (List Directive)) : Prop :=
   ∀ F ∈ Fs, ∀ k, Placed F k → ∀ j < F.length, retOf m ≠ NativeRustcArm.Host.addrOf (k + j)
 
-/-- The code that a call of `sphincs_verify` runs: its own and its five callees'. -/
+/-- The code that a call of `sphincs_verify` runs: its own and its eight callees'. -/
 abbrev verifyCodes : List (List Directive) :=
   [Sphincs.SphincsVerify.code, Common.Memcpy.code, Common.Memset.code, Common.KeccakF.code,
-    Common.Update.code, Common.Finalize.code]
+    Common.Update.code, Common.Finalize.code, Common.Hash.code, Sphincs.WotsLeaf.code,
+    Sphincs.TreeFold.code]
 
 /-- Functional correctness, write framing, and AAPCS64 ABI preservation of AArch64 `sphincs_verify`. -/
 def VerifyCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
-    {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
     (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
     (_hpMemset : Placed Common.Memset.code kMemset)
     (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
     (_hpUpdate : Placed Common.Update.code kUpdate)
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
+    (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -101,7 +108,7 @@ def VerifyCorrect : Prop :=
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
-    (_hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes
+    (_hFrame : ReadOnlyBuf initState.dmem frameAddr frameBytes
       initState sphincsStackSize)
     (_hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList
       initState sphincsStackSize)
@@ -121,13 +128,16 @@ def VerifyCorrect : Prop :=
 /-- Full correctness with every byte outside the declared stack, input, and `.rodata` regions unmapped. -/
 def VerifyConfined : Prop :=
   ∀ [NativeRustcArm.Host]
-    {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    {kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
     (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
     (_hpMemset : Placed Common.Memset.code kMemset)
     (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
     (_hpUpdate : Placed Common.Update.code kUpdate)
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
+    (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize)
     (msgBytes : Vector UInt8 msgSize)
     (sigBytes : Vector UInt8 sigSize)
@@ -136,7 +146,7 @@ def VerifyConfined : Prop :=
     (_hStackOk : StackOk initState sphincsStackSize)
     (_hRoundConsts : ReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes
       initState sphincsStackSize)
-    (_hLayerHeights : ReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes
+    (_hFrame : ReadOnlyBuf initState.dmem frameAddr frameBytes
       initState sphincsStackSize)
     (_hPkBuf : ReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList
       initState sphincsStackSize)
@@ -149,7 +159,7 @@ def VerifyConfined : Prop :=
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
       (roundConstsAddr, roundConstsSize),
-      (layerHeightsAddr, layerHeightsSize)]
+      (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
@@ -161,7 +171,7 @@ def VerifyConfined : Prop :=
         Saved confinedState finalState.data)
       ⟨confinedState, label NativeRustcArm.Sphincs.SphincsVerify.entryLabel⟩
 
-/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 22192 = 22208`). -/
+/-- Total stack bytes below entry SP used by the AArch64 wrappers (`16 + 17216 = 17232`). -/
 abbrev wrapperStackSize : Nat := 16 + sphincsStackSize
 
 /-- Non-wrapping read-only byte buffer at `addr`, disjoint from the wrapper's stack span below entry SP. -/
@@ -173,7 +183,7 @@ def WrapperReadOnlyBuf (dmem : DataMem) (addr : BitVec 64) (bytes : List UInt8)
 /-- Confinement, correctness, and AAPCS64 ABI preservation of AArch64 `sphincs_verify_bool`. -/
 def WrapperBoolConfined : Prop :=
   ∀ [NativeRustcArm.Host]
-    {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpBool : Placed NativeRustcArm.Wrapper.Bool.code kBool)
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
     (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -181,12 +191,15 @@ def WrapperBoolConfined : Prop :=
     (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
     (_hpUpdate : Placed Common.Update.code kUpdate)
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
+    (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
     (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Bool.code :: verifyCodes))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
+    (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState),
@@ -194,7 +207,7 @@ def WrapperBoolConfined : Prop :=
       (stackBottom initState wrapperStackSize, wrapperStackSize),
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X1.toBitVec, msgSize),
       (initState.regs.X2.toBitVec, sigSize),
-      (roundConstsAddr, roundConstsSize), (layerHeightsAddr, layerHeightsSize)]
+      (roundConstsAddr, roundConstsSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
@@ -229,7 +242,7 @@ def WrapperCheckedInvalid : Prop :=
 /-- Valid pointer/length execution of AArch64 `sphincs_verify_checked`, composed with `verify_confined`. -/
 def WrapperCheckedValidConfined : Prop :=
   ∀ [NativeRustcArm.Host]
-    {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
     (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -237,6 +250,9 @@ def WrapperCheckedValidConfined : Prop :=
     (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
     (_hpUpdate : Placed Common.Update.code kUpdate)
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
+    (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
     (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Checked.code :: verifyCodes))
@@ -245,7 +261,7 @@ def WrapperCheckedValidConfined : Prop :=
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
+    (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X4.toBitVec sigBytes.toList initState),
@@ -253,7 +269,7 @@ def WrapperCheckedValidConfined : Prop :=
       (stackBottom initState wrapperStackSize, wrapperStackSize),
       (initState.regs.X0.toBitVec, pkSize), (initState.regs.X2.toBitVec, msgSize),
       (initState.regs.X4.toBitVec, sigSize),
-      (roundConstsAddr, roundConstsSize), (layerHeightsAddr, layerHeightsSize)]
+      (roundConstsAddr, roundConstsSize), (frameAddr, frameSize)]
     let confinedState := { initState with dmem := restrictMemory initState.dmem allowedRegions }
     (∀ addr, ¬ ReadRegions allowedRegions addr → confinedState.dmem.get? addr = none) ∧
     Eventually (step1 NativeRustcArm.Host.exe)
@@ -268,7 +284,7 @@ def WrapperCheckedValidConfined : Prop :=
 /-- Full-memory correctness, write framing, and AAPCS64 ABI preservation of AArch64 `sphincs_verify_bool`. -/
 def WrapperBoolCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
-    {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    {kBool kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpBool : Placed NativeRustcArm.Wrapper.Bool.code kBool)
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
     (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -276,12 +292,15 @@ def WrapperBoolCorrect : Prop :=
     (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
     (_hpUpdate : Placed Common.Update.code kUpdate)
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
+    (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
     (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Bool.code :: verifyCodes))
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
+    (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X1.toBitVec msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec sigBytes.toList initState),
@@ -315,7 +334,7 @@ def WrapperCheckedInvalidCorrect : Prop :=
 /-- Full-memory valid pointer/length execution of AArch64 `sphincs_verify_checked`. -/
 def WrapperCheckedValidCorrect : Prop :=
   ∀ [NativeRustcArm.Host]
-    {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize : Nat}
+    {kChk kVerify kMemcpy kMemset kKeccakF kUpdate kFinalize kHash kWots kTree : Nat}
     (_hpChk : Placed NativeRustcArm.Wrapper.Checked.code kChk)
     (_hpVerify : Placed Sphincs.SphincsVerify.code kVerify)
     (_hpMemcpy : Placed Common.Memcpy.code kMemcpy)
@@ -323,6 +342,9 @@ def WrapperCheckedValidCorrect : Prop :=
     (_hpKeccakF : Placed Common.KeccakF.code kKeccakF)
     (_hpUpdate : Placed Common.Update.code kUpdate)
     (_hpFinalize : Placed Common.Finalize.code kFinalize)
+    (_hpHash : Placed Common.Hash.code kHash)
+    (_hpWots : Placed Sphincs.WotsLeaf.code kWots)
+    (_hpTree : Placed Sphincs.TreeFold.code kTree)
     (pkBytes : Vector UInt8 pkSize) (msgBytes : Vector UInt8 msgSize) (sigBytes : Vector UInt8 sigSize)
     (initState : MachineData)
     (_hRet : RetOutside initState (NativeRustcArm.Wrapper.Checked.code :: verifyCodes))
@@ -331,7 +353,7 @@ def WrapperCheckedValidCorrect : Prop :=
       initState.regs.X4.toBitVec initState.regs.X5.toBitVec = none)
     (_hStackOk : StackOk initState wrapperStackSize)
     (_hRoundConsts : WrapperReadOnlyBuf initState.dmem roundConstsAddr roundConstsBytes initState)
-    (_hLayerHeights : WrapperReadOnlyBuf initState.dmem layerHeightsAddr layerHeightsBytes initState)
+    (_hFrame : WrapperReadOnlyBuf initState.dmem frameAddr frameBytes initState)
     (_hPkBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X0.toBitVec pkBytes.toList initState)
     (_hMsgBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X2.toBitVec msgBytes.toList initState)
     (_hSigBuf : WrapperReadOnlyBuf initState.dmem initState.regs.X4.toBitVec sigBytes.toList initState),
