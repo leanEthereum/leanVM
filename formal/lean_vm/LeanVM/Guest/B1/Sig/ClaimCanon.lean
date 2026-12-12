@@ -712,8 +712,21 @@ theorem sp_shape_rows {c : ℕ → E} {fV fQ fA : KeccakFlags} {s sA : KeccakSta
   rw [h7, cellByte_add, cellByte_add, mul_x16W t17' u17 t17, spPad7_byte r hr]
   interval_cases r <;> simp [cellByte_lo, cellByte_hi, byteOf_shl16, t16', b16, b17]
 
+/-- **The claim cells' top limbs are zero**: rows V1 and Q1 read cells `0` to `5` and `c[15]`, given
+cells `6` and `7`'s. -/
+theorem canon_tops {c : ℕ → E} {fV fQ : KeccakFlags} {s : KeccakState} (hfV : fV.val = true)
+    (hfQ : fQ.odd = true) (hV : keccakInput fV (cellsOf (canonV1 c)) = some s)
+    (hQ : keccakInput fQ (cellsOf (canonQ1 c)) = some s) (h6 : (c 6).limb 2 = 0) (h7 : (c 7).limb 2 = 0) :
+    ∀ x ∈ canonCells c, x.limb 2 = 0 := by
+  have tV := ((keccakInput_val hfV _ _).mp hV).1
+  have tQ := ((keccakInput_noVal (val_of_odd hfQ) _ _).mp hQ).1
+  have t2 : (c 2).limb 2 = 0 := tQ 4
+  have t15 : (c 15).limb 2 = 0 := tV 14
+  simp only [canonCells, List.forall_mem_cons, List.not_mem_nil, false_implies, implies_true, and_true]
+  exact ⟨tV 15, tV 16, by rw [limb_add, t2, t15, add_zero], tQ 5, tQ 6, tQ 7, h6, h7⟩
+
 /-- **The canonical rows make the claim cells a leanXMSS claim's** (`verify_lean_xmss`): the claim
-read from them has them as its cells. -/
+read from them has them as its cells, given cell `6`'s zero top limb (no row reads it). -/
 theorem lx_canon_sound {c : ℕ → E} {outs oA oB : List E}
     (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
     (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
@@ -721,15 +734,22 @@ theorem lx_canon_sound {c : ℕ → E} {outs oA oB : List E}
     (hB : KeccakHolds (.mk {val := true}) (lxCanonB c) oB)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
     (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
-    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) (ht : ∀ x ∈ canonCells c, x.limb 2 = 0) :
+    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) (h6 : (c 6).limb 2 = 0) :
     (Node.LeanXmssClaim.ofCells (canonCells c)).cells = canonCells c := by
   obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
     (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
   obtain ⟨sA, hA', -⟩ := hA
   obtain ⟨sB, hB', -⟩ := hB
+  obtain ⟨-, -, -, -, -, -, -, -, -, -, u17⟩ := check_row (f := .mk {val := true}) rfl hA'
+  obtain ⟨-, -, -, t18, t18', t19, t19', -, -, u18, u19⟩ := check_row (f := .mk {val := true}) rfl hB'
+  have h7t : (c 7).limb 2 = 0 := by
+    rw [h7, limb_add, limb_add, limb_add, mul_x16W t18' u18 t18, mul_x32W t19' u19 t19,
+      show (c 17).limb 2 = 0 from u17, Value.ofLimbs_limb2, Value.ofLimbs_limb2, show lxPad7.limb 2 = 0 from rfl]
+    simp only [add_zero]
   exact lx_of_shape (h6 := c 6) (lx_shape_rows (fV := .mk {val := true, outAll := true})
     (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) (fB := .mk {val := true})
-    rfl rfl rfl rfl hV' hQ' hA' hB' h4 h5 h7) ht
+    rfl rfl rfl rfl hV' hQ' hA' hB' h4 h5 h7) (canon_tops (fV := .mk {val := true, outAll := true})
+    (fQ := .mk {odd := true, outAll := true}) rfl rfl hV' hQ' h6 h7t)
 
 theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
     (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
@@ -738,9 +758,9 @@ theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
     (hB : KeccakHolds (.mk {val := true}) (lxCanonB c) oB)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
     (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
-    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) (ht : ∀ x ∈ canonCells c, x.limb 2 = 0) :
+    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) (h6 : (c 6).limb 2 = 0) :
     ∃ cl : Node.LeanXmssClaim, cl.cells = canonCells c :=
-  ⟨_, lx_canon_sound hV hQ hA hB h4 h5 h7 ht⟩
+  ⟨_, lx_canon_sound hV hQ hA hB h4 h5 h7 h6⟩
 
 /-- **The canonical rows make the claim cells a leanSPHINCS claim's** (`verify_lean_sphincs`). -/
 theorem sp_canon_sound {c : ℕ → E} {outs oA : List E}
@@ -748,22 +768,29 @@ theorem sp_canon_sound {c : ℕ → E} {outs oA : List E}
     (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
     (hA : KeccakHolds (.mk {val := true}) (spCanonA c) oA)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
-    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) (ht : ∀ x ∈ canonCells c, x.limb 2 = 0) :
+    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) (h6 : (c 6).limb 2 = 0) :
     (Node.LeanSphincsClaim.ofCells (canonCells c)).cells = canonCells c := by
   obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
     (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
   obtain ⟨sA, hA', -⟩ := hA
+  obtain ⟨-, -, -, -, -, t17, t17', -, -, u16, u17⟩ := check_row (f := .mk {val := true}) rfl hA'
+  have h7t : (c 7).limb 2 = 0 := by
+    rw [h7, limb_add, limb_add, mul_x16W t17' u17 t17, show (c 16).limb 2 = 0 from u16, Value.ofLimbs_limb2,
+      show spPad7.limb 2 = 0 from rfl]
+    simp only [add_zero]
   exact sp_of_shape (h5 := c 5) (h6 := c 6) (sp_shape_rows (fV := .mk {val := true, outAll := true})
-    (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) rfl rfl rfl hV' hQ' hA' h4 h7) ht
+    (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) rfl rfl rfl hV' hQ' hA' h4 h7)
+    (canon_tops (fV := .mk {val := true, outAll := true}) (fQ := .mk {odd := true, outAll := true}) rfl rfl
+      hV' hQ' h6 h7t)
 
 theorem sp_canon_claim {c : ℕ → E} {outs oA : List E}
     (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
     (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
     (hA : KeccakHolds (.mk {val := true}) (spCanonA c) oA)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
-    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) (ht : ∀ x ∈ canonCells c, x.limb 2 = 0) :
+    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) (h6 : (c 6).limb 2 = 0) :
     ∃ cl : Node.LeanSphincsClaim, cl.cells = canonCells c :=
-  ⟨_, sp_canon_sound hV hQ hA h4 h7 ht⟩
+  ⟨_, sp_canon_sound hV hQ hA h4 h7 h6⟩
 
 end Sound
 

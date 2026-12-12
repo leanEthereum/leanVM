@@ -278,6 +278,24 @@ def otsKeyCells (st : ℕ → E) : List E := (List.range 41).map st ++ otsPad
 /-- The FORS key's cells: its grid's `19`, then `forsPad`. -/
 def forsKeyCells (st : ℕ → E) : List E := (List.range 19).map st ++ forsPad
 
+/-- A key's cells have zero top limbs when its grid's and its padding's do. -/
+theorem cellsPad_limb2 {st : ℕ → E} {L : List E} (hst : ∀ k, (st k).limb 2 = 0)
+    (hL : ∀ j, (L.getD j 0).limb 2 = 0) (N k : ℕ) : (((List.range N).map st ++ L).getD k 0).limb 2 = 0 := by
+  by_cases hk : k < N
+  · rw [List.getD_append _ _ _ _ (by simpa using hk), List.getD_eq_getElem _ _ (by simpa using hk),
+      List.getElem_map, List.getElem_range]
+    exact hst k
+  · rw [List.getD_append_right _ _ _ _ (by simp; omega)]
+    exact hL _
+
+theorem otsPad_limb2 (j : ℕ) : (otsPad.getD j 0).limb 2 = 0 := by
+  unfold otsPad
+  rcases j with _ | _ | _ | _ | _ | _ | _ | _ | j <;> rfl
+
+theorem forsPad_limb2 (j : ℕ) : (forsPad.getD j 0).limb 2 = 0 := by
+  unfold forsPad
+  rcases j with _ | _ | _ | _ | _ | j <;> rfl
+
 theorem getD_map_range (st : ℕ → E) {N k : ℕ} (hk : k < N) : ((List.range N).map st).getD k 0 = st k := by
   rw [List.getD_eq_getElem _ _ (by simpa using hk)]
   simp

@@ -84,6 +84,14 @@ theorem cellsOfBytes_two {B : List UInt8} (hB : B.length = 32) :
       ProverGuest.cellOfBytes_eq (by simp [hB])]
     simp
 
+/-- A cell read from bytes has a zero top limb. -/
+theorem cellsOfBytes_limb2 (B : List UInt8) (j : ℕ) : ((Prover.cellsOfBytes B).getD j 0).limb 2 = 0 := by
+  rw [Prover.cellsOfBytes, List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases (List.range (B.length / 16))[j]? <;> rfl
+
+theorem bytesCells_limb2 (v : List UInt8) (j : ℕ) : ((Prover.bytesCells v).getD j 0).limb 2 = 0 :=
+  cellsOfBytes_limb2 _ j
+
 /-- A `K` word read from bytes holds them back. -/
 theorem toBytes_kOfBytes {x : List UInt8} (h : 8 ≤ x.length) : K.toBytes (kOfBytes x) = x.take 8 :=
   wordBytes_laneOfBytes h

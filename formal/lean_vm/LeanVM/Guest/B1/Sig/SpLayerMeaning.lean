@@ -466,15 +466,14 @@ structure SpLayerCells (ρ : LName → E) (P : HashSig.HashInput) (l tree leaf :
   keyT : ∀ t < 256, K.toBytes ((ρ .key).limb 0 + K.ofBits (t * 2 ^ 24)) =
     HashSig.bigEndian 3 tree ++ HashSig.bigEndian 1 t ++ HashSig.bigEndian 4 leaf
 
-private theorem y_mul_ofLimbs (t : K) : word 0 1 * E.ofLimbs t 0 0 = E.ofLimbs 0 t 0 := by
+theorem y_mul_ofLimbs (t : K) : word 0 1 * E.ofLimbs t 0 0 = E.ofLimbs 0 t 0 := by
   rw [show word 0 1 = y from rfl, mul_comm, Value.ofLimbs_mul_y, add_zero]
 
-/-- **A T cell's limbs**: `ep1`'s low limb, then the key's low limb with the type `T`. -/
-theorem slT_limbs {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) (T : ℕ) :
-    ((slT T).eval ρ).limb 0 = (ρ .ep1).limb 0 ∧
-      ((slT T).eval ρ).limb 1 = (ρ .key).limb 0 + K.ofBits T := by
-  have hk : ρ .key = E.ofLimbs ((ρ .key).limb 0) 0 0 := by
-    rw [← ofK_eq_ofLimbs]; exact eq_ofK_limb hc.key
+/-- **A T cell**, `ep1 + y (key + T)` with the key in `K`. -/
+theorem slT_eval (hk : IsInK (ρ .key)) (T : ℕ) :
+    (slT T).eval ρ = ρ .ep1 + E.ofLimbs 0 ((ρ .key).limb 0 + K.ofBits T) 0 := by
+  have hk' : ρ .key = E.ofLimbs ((ρ .key).limb 0) 0 0 := by
+    rw [← ofK_eq_ofLimbs]; exact eq_ofK_limb hk
   have hX : (if T = 0 then lv .key else .add (lv .key) (kn T) : Tm LName).eval ρ =
       E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) 0 0 := by
     split
@@ -482,14 +481,24 @@ theorem slT_limbs {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells
       subst h
       show ρ .key = _
       rw [show K.ofBits 0 = 0 from rfl, add_zero]
-      exact hk
+      exact hk'
     · show ρ .key + E.ofLimbs (K.ofBits T) (K.ofBits 0) (K.ofBits 0) = _
-      nth_rewrite 1 [hk]
+      nth_rewrite 1 [hk']
       show E.ofLimbs ((ρ .key).limb 0 + K.ofBits T) (0 + K.ofBits 0) (0 + K.ofBits 0) = _
       rw [show K.ofBits 0 = 0 from rfl, add_zero]
   have e : (slT T).eval ρ = ρ .ep1 + word 0 1 * (if T = 0 then lv .key else .add (lv .key) (kn T) : Tm LName).eval ρ :=
     rfl
-  rw [e, hX, y_mul_ofLimbs, limb_add, limb_add]
+  rw [e, hX, y_mul_ofLimbs]
+
+/-- A T cell's top limb is zero when `ep1`'s is. -/
+theorem slT_limb2 (hep : (ρ .ep1).limb 2 = 0) (hk : IsInK (ρ .key)) (T : ℕ) : ((slT T).eval ρ).limb 2 = 0 := by
+  rw [slT_eval hk, limb_add, hep, Value.ofLimbs_limb2, add_zero]
+
+/-- **A T cell's limbs**: `ep1`'s low limb, then the key's low limb with the type `T`. -/
+theorem slT_limbs {P : HashSig.HashInput} {l tree leaf : ℕ} (hc : SpLayerCells ρ P l tree leaf) (T : ℕ) :
+    ((slT T).eval ρ).limb 0 = (ρ .ep1).limb 0 ∧
+      ((slT T).eval ρ).limb 1 = (ρ .key).limb 0 + K.ofBits T := by
+  rw [slT_eval hc.key, limb_add, limb_add]
   simp [hc.epHi]
 
 /-- The encoding row's prefix: `P ‖ ADRS(layer, tree, encoding, leaf)`. -/
