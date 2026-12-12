@@ -1,6 +1,7 @@
 module
 
 import LeanVM.Ram.Price.Extractor.LinkAsmDecode
+public import LeanVM.Ram.Price.Extractor.LinkKit
 public import LeanVM.Ram.Price.Extractor.AsmKit
 public import LeanVM.Ram.Extractor.CompiledUpTo
 public import LeanVM.Ram.Extractor.CompiledRunner
@@ -12,7 +13,7 @@ What the skeleton's replay pays to pass over the proof's bytes (`ram_compile`,
 `Ram/Extractor/CompiledDecode.lean`), each walk through the equal form the compiler takes
 (`Ram/Extractor/Rewrites.lean`, `Ram/Extractor/Lib.lean`):
 
-* a scalar, **`takeScalar_le`**: two words of eight bytes, each taken in one walk
+* a scalar, **`takeScalar_le`**: three words of eight bytes, each taken in one walk
   (`takeBytesWalk_le`) and folded in one pass (`leWordGo_price_le`);
 * an opening's bytes dropped from the back, **`dropBytesBack_le`**: `backByteM` a byte before
   them;
@@ -109,18 +110,27 @@ theorem takeWord_le (bytes : Bytes) : takeWord.c0.price bytes ≤ 8100 := by
   rw [takeWord.c0.price_eq]
   price_omega
 
-/-- A scalar of sixteen bytes: two words. -/
-theorem takeScalar_le (bytes : Bytes) : takeScalar.c0.price bytes ≤ 18600 := by
+/-- A scalar of twenty-four bytes: three words. -/
+theorem takeScalar_le (bytes : Bytes) : takeScalar.c0.price bytes ≤ 30000 := by
   have hw := takeWord_le bytes
   have hb := optionBind_le (takeWord bytes)
     (fun __x ↦ do
       let __x_1 ← takeWord __x.2
-      pure (E.ofLimbs __x.1 __x_1.1, __x_1.2))
-    (fun x ↦ takeScalar.c0.lam0.price x + capture 0) (c := 9400) fun x ↦ by
+      let __x_2 ← takeWord __x_1.2
+      pure (E.ofLimbs __x.1 __x_1.1 __x_2.1, __x_2.2))
+    (fun x ↦ takeScalar.c0.lam0.price x + capture 0) (c := 20000) fun x ↦ by
       have := takeWord_le x.2
-      have := optionBind_le (takeWord x.2) (fun __x ↦ pure (E.ofLimbs x.1 __x.1, __x.2))
-        (fun y ↦ takeScalar.c0.lam0.lam0.price x.1 y + capture 1) (c := 200) fun y ↦ by
-          rw [takeScalar.c0.lam0.lam0.price_eq]; price_omega
+      have := optionBind_le (takeWord x.2)
+        (fun __x_1 ↦ do
+          let __x_2 ← takeWord __x_1.2
+          pure (E.ofLimbs x.1 __x_1.1 __x_2.1, __x_2.2))
+        (fun y ↦ takeScalar.c0.lam0.lam0.price x.1 y + capture 1) (c := 10000) fun y ↦ by
+          have := takeWord_le y.2
+          have := optionBind_le (takeWord y.2) (fun __x ↦ pure (E.ofLimbs x.1 y.1 __x.1, __x.2))
+            (fun z ↦ takeScalar.c0.lam0.lam0.lam0.price y.1 x.1 z + capture 2) (c := 500)
+            fun z ↦ by rw [takeScalar.c0.lam0.lam0.lam0.price_eq]; price_omega
+          rw [takeScalar.c0.lam0.lam0.price_eq]
+          price_omega
       rw [takeScalar.c0.lam0.price_eq]
       price_omega
   rw [takeScalar.c0.price_eq]
@@ -139,42 +149,74 @@ theorem op_mod_le_wide {a b : ℕ} (ha : a < 2 ^ 128) (hb : b < 2 ^ 128) :
   simp only [op, opBody]
   omega
 
+/-- An operation on numbers below `2^192`, its result too: at most nine limb operations. -/
+theorem opPrice_le_nine {o : LeanVM.CostMachine.Op} {a b : ℕ} (ha : a < 2 ^ 192)
+    (hb : b < 2 ^ 192) (hr : o.eval a b < 2 ^ 192) : o.price a b ≤ 9 := by
+  have la := Price.limbs_le (m := 3) (by omega) ha
+  have lb := Price.limbs_le (m := 3) (by omega) hb
+  have lr := Price.limbs_le (m := 3) (by omega) hr
+  have := Nat.mul_le_mul la lb
+  cases o <;> simp only [LeanVM.CostMachine.Op.price] <;> omega
+
+/-- `%` on numbers below `2^192`: a quotient, a product, a difference. -/
+theorem op_mod_le_three {a b : ℕ} (ha : a < 2 ^ 192) (hb : b < 2 ^ 192) :
+    op .modulo a b ≤ 2 * fetch + 27 + put := by
+  have hq : a / b < 2 ^ 192 := lt_of_le_of_lt (Nat.div_le_self _ _) ha
+  have hm : b * (a / b) < 2 ^ 192 := lt_of_le_of_lt (Nat.mul_div_le _ _) ha
+  have h1 := opPrice_le_nine (o := .div) ha hb hq
+  have h2 := opPrice_le_nine (o := .mul) hb hq hm
+  have h3 := opPrice_le_nine (o := .sub) ha hm (lt_of_le_of_lt (Nat.sub_le _ _) ha)
+  simp only [op, opBody]
+  omega
+
 /-! ## The positions -/
 
-/-- A challenge as a number: two limbs. -/
-theorem eToNat_price_le (e : E) : eToNat.c0.price e ≤ 150 := by
+/-- A challenge as a number: three limbs. -/
+theorem eToNat_price_le (e : E) : eToNat.c0.price e ≤ 300 := by
   have h0 := kToNat_lt (e.limb 0)
   have h1 := kToNat_lt (e.limb 1)
-  have s1 := op_le_lin (o := .shiftLeft) (a := 1) (b := 64) (k := 2) (by norm_num) (by norm_num)
+  have h2 := kToNat_lt (e.limb 2)
+  have s1 := op_le_lin (o := .shiftLeft) (a := 1) (b := 64) (k := 3) (by norm_num) (by norm_num)
     (by norm_num) (.inr (.inl ⟨rfl, by norm_num⟩))
-  have s2 : op .multiply (2 ^ 64) (kToNat (e.limb 1)) ≤ 2 * fetch + 4 + put := by
-    have := opPrice_le_four (o := .mul) (a := 2 ^ 64) (b := kToNat (e.limb 1)) (by norm_num)
-      (by omega) (by show 2 ^ 64 * kToNat (e.limb 1) < 2 ^ 128; omega)
+  have s2 : op .multiply (2 ^ 64) (kToNat (e.limb 1)) ≤ 2 * fetch + 9 + put := by
+    have := opPrice_le_nine (o := .mul) (a := 2 ^ 64) (b := kToNat (e.limb 1)) (by norm_num)
+      (by omega) (by show 2 ^ 64 * kToNat (e.limb 1) < 2 ^ 192; omega)
     simp only [op, opBody]
     omega
   have s3 := op_le_lin (o := .add) (a := kToNat (e.limb 0)) (b := 2 ^ 64 * kToNat (e.limb 1))
-    (k := 2) (by norm_num) (by omega) (by omega) (.inl ⟨rfl, by omega⟩)
+    (k := 3) (by norm_num) (by omega) (by omega) (.inl ⟨rfl, by omega⟩)
+  have s4 := op_le_lin (o := .shiftLeft) (a := 1) (b := 128) (k := 3) (by norm_num)
+    (by norm_num) (by norm_num) (.inr (.inl ⟨rfl, by norm_num⟩))
+  have s5 : op .multiply (2 ^ 128) (kToNat (e.limb 2)) ≤ 2 * fetch + 9 + put := by
+    have := opPrice_le_nine (o := .mul) (a := 2 ^ 128) (b := kToNat (e.limb 2)) (by norm_num)
+      (by omega) (by show 2 ^ 128 * kToNat (e.limb 2) < 2 ^ 192; omega)
+    simp only [op, opBody]
+    omega
+  have s6 := op_le_lin (o := .add) (a := kToNat (e.limb 0) + 2 ^ 64 * kToNat (e.limb 1))
+    (b := 2 ^ 128 * kToNat (e.limb 2)) (k := 3) (by norm_num) (by omega) (by omega)
+    (.inl ⟨rfl, by omega⟩)
   rw [eToNat.c0.price_eq]
   price_omega
 
-theorem eToNat_lt (e : E) : eToNat e < 2 ^ 128 := by
+theorem eToNat_lt (e : E) : eToNat e < 2 ^ 192 := by
   have := kToNat_lt (e.limb 0)
   have := kToNat_lt (e.limb 1)
+  have := kToNat_lt (e.limb 2)
   unfold eToNat
   omega
 
-/-- One position of a challenge: `depth ≤ 64` bits from bit `j·depth ≤ 128`. -/
-theorem positionsLam_le (c : E) {depth j : ℕ} (hd : depth ≤ 64) (hj : j * depth ≤ 128)
-    (hj' : j < 2 ^ 64) : positionsOf.c0.lam0.price c depth j ≤ 330 := by
+/-- One position of a challenge: `depth ≤ 64` bits from bit `j·depth ≤ 192`. -/
+theorem positionsLam_le (c : E) {depth j : ℕ} (hd : depth ≤ 64) (hj : j * depth ≤ 192)
+    (hj' : j < 2 ^ 64) : positionsOf.c0.lam0.price c depth j ≤ 500 := by
   have he := eToNat_price_le c
   have hv := eToNat_lt c
   have hp : 2 ^ depth ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) hd
   have o1 := op_le_word (o := .multiply) (a := j) (b := depth) hj' (by omega)
-  have o2 := op_le_lin (o := .shiftRight) (a := eToNat c) (b := j * depth) (k := 2) (by norm_num)
+  have o2 := op_le_lin (o := .shiftRight) (a := eToNat c) (b := j * depth) (k := 3) (by norm_num)
     hv (by omega) (.inr (.inr (.inr (.inr (.inr rfl)))))
-  have o3 := op_le_lin (o := .shiftLeft) (a := 1) (b := depth) (k := 2) (by norm_num)
+  have o3 := op_le_lin (o := .shiftLeft) (a := 1) (b := depth) (k := 3) (by norm_num)
     (by norm_num) (by omega) (.inr (.inl ⟨rfl, by rw [Nat.one_shiftLeft]; omega⟩))
-  have o4 := op_mod_le_wide (a := eToNat c >>> (j * depth)) (b := 2 ^ depth)
+  have o4 := op_mod_le_three (a := eToNat c >>> (j * depth)) (b := 2 ^ depth)
     (lt_of_le_of_lt (Nat.shiftRight_le _ _) hv) (by omega)
   rw [positionsOf.c0.lam0.price_eq]
   price_omega
@@ -182,7 +224,7 @@ theorem positionsLam_le (c : E) {depth j : ℕ} (hd : depth ≤ 64) (hj : j * de
 /-- **The positions of an opening**: a round per challenge, a step per position. -/
 theorem positionsOf_price_le {depth : ℕ} (hd : depth ≤ 64) : ∀ (fuel rem : ℕ) (cs : List E),
     fuel < 2 ^ 64 → rem < 2 ^ 64 →
-      positionsOf.c0.price depth fuel rem cs ≤ fuel * 1700 + rem * 1800 + 150
+      positionsOf.c0.price depth fuel rem cs ≤ fuel * 1700 + rem * 2000 + 150
   | 0, rem, cs, _, _ => by
     have := op_eq0_le_word (a := 0) (by norm_num)
     rw [positionsOf.c0.price_eq]
@@ -194,35 +236,46 @@ theorem positionsOf_price_le {depth : ℕ} (hd : depth ≤ 64) : ∀ (fuel rem :
     rw [positionsOf.c0.price_eq]
     price_omega
   | fuel + 1, rem, c :: cs, hf, hr => by
-    have ih := positionsOf_price_le hd fuel (rem - min (128 / depth) rem) cs (by omega)
+    have ih := positionsOf_price_le hd fuel (rem - min (192 / depth) rem) cs (by omega)
       (lt_of_le_of_lt (Nat.sub_le _ _) hr)
     have := op_eq0_le_word (a := fuel + 1) (by omega)
     have := op_le_word (o := .truncatedSubtract) (a := fuel + 1) (b := 1) (by omega) (by norm_num)
     have := op_eq0_le_word (a := rem) hr
-    have hq : 128 / depth ≤ 128 := Nat.div_le_self _ _
-    have := op_le_word (o := .divide) (a := 128) (b := depth) (by norm_num) (by omega)
-    have := op_lt_le_word (a := rem) (b := 128 / depth) (by omega)
-    have hnr : min (128 / depth) rem ≤ rem := Nat.min_le_right _ _
-    have := rangeLoop_le (min (128 / depth) rem) [] (by omega)
+    have hq : 192 / depth ≤ 192 := Nat.div_le_self _ _
+    have := op_le_word (o := .divide) (a := 192) (b := depth) (by norm_num) (by omega)
+    have := op_lt_le_word (a := rem) (b := 192 / depth) (by omega)
+    have hnr : min (192 / depth) rem ≤ rem := Nat.min_le_right _ _
+    have := rangeLoop_le (min (192 / depth) rem) [] (by omega)
     have hm := map_le (fun j ↦ eToNat c >>> (j * depth) % 2 ^ depth)
-      (fun j ↦ positionsOf.c0.lam0.price c depth j + capture 2) (c := 330)
-      (List.range (min (128 / depth) rem)) fun j hj ↦ by
-        have hj' : j < 128 / depth := by have := List.mem_range.mp hj; omega
+      (fun j ↦ positionsOf.c0.lam0.price c depth j + capture 2) (c := 500)
+      (List.range (min (192 / depth) rem)) fun j hj ↦ by
+        have hj' : j < 192 / depth := by have := List.mem_range.mp hj; omega
         have := positionsLam_le c hd (j := j)
           ((Nat.mul_le_mul_right _ hj'.le).trans (Nat.div_mul_le_self _ _)) (by omega)
         price_omega
     rw [List.length_range] at hm
-    have := op_le_word (o := .truncatedSubtract) (a := rem) (b := min (128 / depth) rem) hr
+    have := op_le_word (o := .truncatedSubtract) (a := rem) (b := min (192 / depth) rem) hr
       (by omega)
-    have ha := append_le (positionsOf depth fuel (rem - min (128 / depth) rem) cs)
-      ((List.range (min (128 / depth) rem)).map fun j ↦ eToNat c >>> (j * depth) % 2 ^ depth)
+    have ha := append_le (positionsOf depth fuel (rem - min (192 / depth) rem) cs)
+      ((List.range (min (192 / depth) rem)).map fun j ↦ eToNat c >>> (j * depth) % 2 ^ depth)
     rw [List.length_map, List.length_range] at ha
     rw [positionsOf.c0.price_eq]
     simp only [Nat.lt_add_one, ↓reduceIte, loop_eq] at *
-    generalize min (128 / depth) rem = n at *
+    generalize min (192 / depth) rem = n at *
     split_ifs <;> price_omega
 
 /-! ## The distinct positions -/
+
+/-- `l.any p`, each test within `c`, its closure, cell and arguments. -/
+theorem any_le {α : Type} (p : α → Bool) (pp : α → ℕ) {c : ℕ} :
+    ∀ l : List α, (∀ x ∈ l, pp x ≤ c + room) → List.any.c0.price l p pp ≤ loop l.length c
+  | [], _ => by rw [List.any.c0.price_nil]; link_norm; link_omega
+  | x :: l, h => by
+    have := any_le p pp l fun y hy ↦ h y (List.mem_cons_of_mem _ hy)
+    have hx := h x List.mem_cons_self
+    rw [List.any.c0.price_cons, List.length_cons]
+    simp only [loop, Nat.succ_mul] at this ⊢
+    split <;> link_norm <;> link_omega
 
 /-- **Duplicates erased**, the elements and the kept ones within `P`, at most `m` in all: each
 element against the kept ones. -/
