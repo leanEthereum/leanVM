@@ -270,6 +270,13 @@ lean_sphincs() {
   build lean_sphincs '(Sphincs|LeanSphincs)/'
   axioms lean_sphincs "Sphincs LeanSphincs" Sphincs.leanSphincsStronglyUnforgeable \
     Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers
+  # `together` builds it in lean_vm's workspace; on its own, the stage builds it here.
+  if [ -z "$axioms_in" ]; then
+    step "lean_sphincs: signature-kat, built"
+    python3 -I lake-build.py lean_sphincs signature-kat || fail "lean_sphincs: signature-kat does not build"
+  fi
+  bg "lean_sphincs: the crates' known answers on the statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer (signature-kat)" \
+    capped lean_sphincs/.lake/build/bin/signature-kat ../crates ../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
@@ -385,7 +392,8 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-e
 # builds on its own.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
-  @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-da-security/LeanDa)
+  @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-sphincs-security/signature-kat
+  @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
@@ -487,7 +495,6 @@ vectors() {
   bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
-  # leanSPHINCS's key generation and signing are run by hand (lean_sphincs' `lake exe signature-kat`)
   bg "leanvm: the known answers and both schemes' rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
