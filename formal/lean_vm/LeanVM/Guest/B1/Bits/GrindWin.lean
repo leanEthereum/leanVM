@@ -31,9 +31,11 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 theorem wordNat_window (w : E) {s n : ℕ} (h : s + n ≤ 64) :
     (LeanVM.Prover.Exec.wordNat w >>> s) % 2 ^ n = kToNat (w.limb 0) / 2 ^ s % 2 ^ n := by
   have e : LeanVM.Prover.Exec.wordNat w = kToNat (w.limb 0) + 2 ^ s * (2 ^ n * (2 ^ (64 - s - n) *
-      kToNat (w.limb 1))) := by
+      (kToNat (w.limb 1) + 2 ^ 64 * kToNat (w.limb 2)))) := by
     rw [← Nat.mul_assoc, ← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add,
-      show s + n + (64 - s - n) = 64 by omega]
+      show s + n + (64 - s - n) = 64 by omega, Nat.mul_add, ← Nat.mul_assoc, ← Nat.pow_add]
+    show _ = kToNat (w.limb 0) + (2 ^ 64 * kToNat (w.limb 1) + 2 ^ (64 + 64) * kToNat (w.limb 2))
+    rw [← Nat.add_assoc]
     rfl
   rw [e, Nat.shiftRight_eq_div_pow, Nat.add_mul_div_left _ _ (by positivity), Nat.add_mul_mod_self_left]
 
@@ -75,7 +77,7 @@ theorem gcInline_exact_of_vals {rd0 : Reader} {σ : Val} {b o : ℕ} (hb : b ∈
     rcases hs0 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [Stmt.rename] at e0 <;> subst e0 <;>
       exact ⟨_, rfl, fun _ ↦ trivial⟩
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs0
-    rcases hs0 with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp only [Stmt.rename] at e0 <;> subst e0 <;>
+    rcases hs0 with rfl | rfl | rfl <;> simp only [Stmt.rename] at e0 <;> subst e0 <;>
       exact ⟨_, rfl, fun _ ↦ trivial⟩
 
 end

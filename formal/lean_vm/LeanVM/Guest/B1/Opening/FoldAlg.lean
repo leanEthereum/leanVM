@@ -9,7 +9,8 @@ module
 
 public import Statement.Verifier.Whir
 import LeanVM.Protocol.Keccak.Multilinear
-import Common.FieldLaws
+public import Mathlib.Algebra.BigOperators.Intervals
+public import Common.FieldLaws
 
 /-!
 # A query's fold, algebraically
@@ -52,9 +53,9 @@ theorem foldRow_eq_multilinearEval (values alphas : List E) :
 theorem foldRow_eq_sum (values alphas : List E) (h : values.length = 2 ^ alphas.length) :
     foldRow values alphas =
       ∑ l ∈ range (2 ^ alphas.length), (eqKernel alphas).getD l 0 * values.getD l 0 := by
-  rw [foldRow_eq_multilinearEval, KeccakGkr.multilinearEval_eq alphas values h]
+  rw [foldRow_eq_multilinearEval, LeanVM.Protocol.KeccakGkr.multilinearEval_eq alphas values h]
   refine Finset.sum_congr rfl fun l hl ↦ ?_
-  rw [KeccakGkr.eqKernel_getD, if_pos (Finset.mem_range.mp hl)]
+  rw [LeanVM.Protocol.KeccakGkr.eqKernel_getD, ite_eq_left (Finset.mem_range.mp hl)]
 
 /-- **The guest's running dot product**: `acc 0 = w 0·v 0`, `acc (l + 1) = acc l + w (l + 1)·v (l + 1)`
 for `l + 1 < n`; then `acc (n - 1) = Σ_(l < n) w l·v l`. -/
