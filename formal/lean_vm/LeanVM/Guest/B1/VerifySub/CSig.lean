@@ -134,11 +134,10 @@ structure VsSigFacts {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
   hs31 : ∀ h ∈ S.hs, h < 31
   hτ : S.hs.getD 5 0 = S.τ
   hμ : S.μs = max 16 (log2Ceil (Tables.stackTotal S.kappas))
-  hxsO : S.xsO.length = 2
-  hxsB : S.xsB.length = 1
+  hxsO : S.xsO.length = 1
+  hxsB : S.xsB.length = 0
   hzl : S.rG.2.1.length = S.d
   hxsT : Tables.nColEvals ≤ S.xsT.length
-  hxsR : 0 < S.xsR.length
 
 /-- **The own buffers' words the valuation reads**, in `vsAllocVars`' order. -/
 structure VsOwnShape {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
@@ -314,7 +313,7 @@ noncomputable def vs_secData : VsSecData rd (vsWo 0 bs ra outs) args := by
   obtain ⟨r360, r655, r2102⟩ := vsWo_runs 0 bs ra outs
   have hS : ReadsAt rd (ptr (bs.getD 1 0)) (vsStreamW (Coverage.childStream bytecode iv c)) := by
     have := hown 1 (by norm_num); rwa [Ow.stream] at this
-  have := F.hxsO; have := F.hxsB; have := F.hxsT; have := F.hxsR
+  have := F.hxsO; have := F.hxsB; have := F.hxsT
   have hSl := S.streamW_length
   have h112 : vsWo 0 bs ra outs 112 = gen ^ S.rate := by
     rw [wr (j := 0) (k := 0) (n := 112) (by norm_num) (by decide) rfl, o0]; rfl
