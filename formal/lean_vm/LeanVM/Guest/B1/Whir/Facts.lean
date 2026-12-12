@@ -111,10 +111,10 @@ instance (lv : OsLv) : Decidable (LrOk lv) :=
     rw [lr_mem, lrLoopsOf_eq]
 
 /-- The final level's `final_folds` specialization, in `ffTable`. -/
-def FfOk (c : OsCfg) (lv : OsLv) : Prop :=
+def FfOk (lv : OsLv) : Prop :=
   (lv.logCols, ffLoopK lv.logCols) ∈ ffTable.map (·.2)
 
-instance (c : OsCfg) (lv : OsLv) : Decidable (FfOk c lv) := by
+instance (lv : OsLv) : Decidable (FfOk lv) := by
   unfold FfOk; infer_instance
 
 /-- `level_repeats`' loop. -/
@@ -186,8 +186,9 @@ def FinOkF (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level) : Prop 
   2 * (lv.foldsOff + lv.folds) < u128Bound ∧ 2 * lv.folds + 4 < u128Bound ∧
   digitsVal (osPowDigits lv.queries) 1 = lv.queries ∧
   QshOk lvl lv ∧
-  (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧ lv.vanish = c.yrLog * (c.yrLog + 1) / 2 ∧
-  FfOk c lv ∧ c.yrLog < 64 ∧ lv.logCols = c.yrLog ∧
+  (lv.queries ≤ 2 ^ 11 ∧ lv.queries / (1 + lvBase lvl) < 128) ∧ lv.depth ≤ 64 ∧
+  lv.vanish = c.yrLog * (c.yrLog + 1) / 2 ∧
+  FfOk lv ∧ c.yrLog < 64 ∧ lv.logCols = c.yrLog ∧
   -- the callees' names
   (c.yrLen, 1) ∈ omDeployed ∧
   LpOk lv ∧ LqOk c lvl lv ∧
