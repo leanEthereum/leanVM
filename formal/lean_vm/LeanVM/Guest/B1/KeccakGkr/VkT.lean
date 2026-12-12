@@ -417,7 +417,7 @@ def foldT (src : ℕ → ℕ) (b : ℕ) (a : V) : List Stmt :=
 
 /-! ## The check -/
 
-/-- The slot's equality weight of slot `j` (`eqfT` from `1120`). -/
+/-- The slot's equality weight of slot `j` (`eqfT` from `1518`). -/
 def vkSlotW (j : ℕ) : ℕ := eqfVal 1518 6 slotsUsed 5 j
 
 /-- The inputs' lane weights from `b`, the last claim's segment weights at `w0`, `w1`: per lane
@@ -435,7 +435,7 @@ def inLaneV (l : ℕ) : ℕ := 1659 + 4 * l
 /-- The shifts of the slices' values. -/
 def vkSh (r : ℕ) : ℕ := foldVal (fun j ↦ 1757 + j) 1821 6 r
 
-/-- The byte prefix `prefix[k]`, `k ≤ 8`, of `prefixT`: `prefix[0] = 0` at `2827`. -/
+/-- The byte prefix `prefix[k]`, `k ≤ 8`, of `prefixT`: `prefix[0] = 0` at `3225`. -/
 def prefixV (k : ℕ) : ℕ := if k = 0 then 3225 else 3255 + 32 * (k - 1)
 
 /-- Byte `j` of the slices from `b` by Horner, its value at `b + 28`. -/
@@ -447,7 +447,7 @@ def byteT (b j : ℕ) : List Stmt :=
       .atom (.load (.n (c + 2)) (.n 8) (8 * j + 6 - u)),
       .atom (.add (.n (c + 3)) (.n (c + 1)) (.n (c + 2)))]).flatten
 
-/-- **The byte prefixes** `prefix[k] = Σ_(z < 8k) x^z·s_z`, from `2827`. -/
+/-- **The byte prefixes** `prefix[k] = Σ_(z < 8k) x^z·s_z`, from `3225`. -/
 def prefixT : List Stmt :=
   [.atom (.const (.n 3225) 0)] ⧺ byteT 3226 0 ⧺ [.atom (.copy (.n 3255) (.n 3254))] ⧺
   ((List.range 7).map fun i ↦
@@ -457,7 +457,7 @@ def prefixT : List Stmt :=
         .atom (.mul (.n (b + 30)) (.n (b + 28)) (.n (b + 29))),
         .atom (.add (.n (b + 31)) (.n (prefixV (i + 1))) (.n (b + 30)))]).flatten
 
-/-- The committed outputs' lanes from `3082`, the segment's weight `161`: per lane
+/-- The committed outputs' lanes from `3480`, the segment's weight `169`: per lane
 `seg·slot[25 + l]` (copied: `outLaneV l`) and the lane words' sum `Σ_l lane·weights[l]`. -/
 def outLanesT : List Stmt :=
   [.atom (.mul (.n 3480) (.n 169) (.n (vkSlotW 25))), .atom (.copy (.n 3481) (.n 3480)),
@@ -466,7 +466,7 @@ def outLanesT : List Stmt :=
     let b := 3484 + 5 * i
     [.atom (.mul (.n b) (.n 169) (.n (vkSlotW (26 + i)))), .atom (.copy (.n (b + 1)) (.n b)),
       .atom (.load (.n (b + 2)) (.n 4) (i + 1)), .atom (.mul (.n (b + 3)) (.n b) (.n (b + 2))),
-      .atom (.add (.n (b + 4)) (.n (if i = 0 then 3085 else b - 1)) (.n (b + 3)))]).flatten
+      .atom (.add (.n (b + 4)) (.n (if i = 0 then 3483 else b - 1)) (.n (b + 3)))]).flatten
 
 /-- The committed outputs' lane `l` weight. -/
 def outLaneV (l : ℕ) : ℕ := if l = 0 then 3481 else 3485 + 5 * (l - 1)
@@ -510,7 +510,7 @@ def owinLanesT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
 /-- The lanes with windows. -/
 def owinLanes : List ℕ := (List.range 25).filter fun l ↦ owinsOf l ≠ []
 
-/-- **The committed outputs' total** from `3216`: the lane words times `prefix[8]`, then the
+/-- **The committed outputs' total** from `3614`: the lane words times `prefix[8]`, then the
 windows. -/
 def totalT : List Stmt × ℕ × ℕ :=
   let w := owinLanesT owinLanes 3605 3604
@@ -553,7 +553,7 @@ def iwinT : List ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ
       .atom (.mul (.n m) (.n s.2.2) (.n r)), .atom (.add (.n (m + 1)) (.n acc) (.n m))] ++ rest.1,
       rest.2.1, rest.2.2)
 
-/-- **The input words' sum** from `3304`: the flags times the flag slot's weight, then the
+/-- **The input words' sum** from `3702`: the flags times the flag slot's weight, then the
 window groups. -/
 def inputsT : List Stmt × ℕ × ℕ :=
   let w := iwinT (List.range iwinFrom.length) (flagsV 3702 + 2) (flagsV 3702 + 1)
@@ -564,13 +564,13 @@ def inputsT : List Stmt × ℕ × ℕ :=
 /-- The first value after the input words' sum. -/
 def vkE : ℕ := inputsT.2.1
 
-/-- **The final check** from `1120`: the slot's weights, the inputs' lanes, the shifts, `μ(z)`,
+/-- **The final check** from `1518`: the slot's weights, the inputs' lanes, the shifts, `μ(z)`,
 `keccak_form`, the prefixes, the committed outputs, the input words, the check, the return. -/
 def vkFinT : List Stmt :=
   eqfT (.n 719) 0 6 slotsUsed 1518 ⧺
   [.atom (.mul (.n 1651) (.n 706) (.n 11))] ⧺ eqfLevel0T (.n 1651) 0 1652 ⧺ inLanesT 1654 1655 1656 ⧺
   [.atom (.load (.n 1756) (.n 92) 268)] ⧺
-  (List.range 64).map (fun z ↦ .atom (.load (.n (1359 + z)) (.n 8) z)) ⧺
+  (List.range 64).map (fun z ↦ .atom (.load (.n (1757 + z)) (.n 8) z)) ⧺
   foldT (fun j ↦ 1757 + j) 1821 (.n 1756) ⧺
   eqfT (.n 7) 0 4 16 2919 ⧺
   dotLoadsT ((List.range 16).map (eqfVal 2919 4 16 3)) (.n 92) 270 2960 ⧺
