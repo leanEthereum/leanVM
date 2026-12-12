@@ -26,6 +26,7 @@ unexpected_cfgs = { level = "warn", check-cfg = ["cfg(leanvm_tier)"] }
 keccak256 = { package = "keccak256_x86avx2", path = "../keccak256" }
 parallel = { package = "experimental_parallel", path = "../../../experimental_prover/parallel" }
 fiat_shamir_prover = { package = "fiat_shamir_prover_x86avx2", path = "../fiat_shamir_prover" }
+verifier = { path = "../../../verifier" }
 
 [features]
 test-util = []

@@ -241,6 +241,32 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     })
 }
 
+/// Where the bus forms' xi-powers start in the table sumcheck's batch: after every table's constraints, one power each,
+/// then one power per bus tree, shared by every table. Shared, the batch's target is `sum_s xi^(base + s) * total_s`,
+/// which the verifier derives from the trees' leaf claims: a power per table would not factor through the trees'
+/// totals, and nothing would pin the tables' share of the bus.
+pub fn xi_form_base(tables: &[Table]) -> usize {
+    tables.iter().map(Table::n_constraints).sum()
+}
+
+/// The batch's xi-powers: one per constraint, then one per bus tree. The batch is degree their count less one in xi.
+pub fn n_xi_powers(tables: &[Table]) -> usize {
+    xi_form_base(tables) + N_TREES
+}
+
+/// Where each table's range of xi-powers starts: the tables' constraints in table order, from power 0. For the provers
+/// and the guest: `table_sumcheck` walks the same ranges with a cursor.
+pub fn xi_offsets(tables: &[Table]) -> Vec<usize> {
+    let mut start = 0;
+    tables
+        .iter()
+        .map(|table| {
+            start += table.n_constraints();
+            start - table.n_constraints()
+        })
+        .collect()
+}
+
 /// A table's point, and its columns' evaluations there.
 pub type TableEvaluations = (Vec<E>, Vec<E>);
 
