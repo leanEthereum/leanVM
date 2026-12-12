@@ -129,7 +129,7 @@ noncomputable def rdAt (rd : Reader) (p : E) (k : Nat) : E := (rd (p.limb 0 * ad
     k)).getD 0
 
 /-- Limb `j` of a word, in `K`. -/
-def limbAt (x : E) (j : Nat) : E := if h : j < 2 then ofK (x.limb ⟨j, h⟩) else 0
+def limbAt (x : E) (j : Nat) : E := if h : j < 3 then ofK (x.limb ⟨j, h⟩) else 0
 
 /-- The oracle's words of `n` values from `.n c`. -/
 def orc (w : Nat → E) (c n : Nat) : List E := (List.range n).map fun j => w (c + j)
@@ -207,6 +207,13 @@ def Good (rd : Reader) (S : List Atom) (w : Nat → E) (σ : Val) : Atom → Pro
   | .hint (.log2Ceil _ _ _ d) | .hint (.alloc d _) | .hint (.allocDyn d _) => σ d = w d.idx
   | .hint _ => True
 
+/-- A `KECCAK`'s side condition: its output count when its input exists and it writes no placed
+value, else its relation. -/
+def SideKec (rd : Reader) (σ : Val) (ins outs : List V) (f : KeccakFlags) : Prop :=
+  match keccakInput f (cellsOf (ins.map σ)), f.place with
+  | some _, none => outs.length = keccakOutCount f
+  | _, _ => Atom.Holds rd σ (.keccak ins outs f)
+
 /-- **The side condition of an atom**: what its relation asks beyond `Good`. -/
 def Side (rd : Reader) (S : List Atom) (σ : Val) : Atom → Prop
   | .mul d x y => if x.idx < d.idx ∧ y.idx < d.idx then True else σ y ≠ 0
@@ -221,9 +228,7 @@ def Side (rd : Reader) (S : List Atom) (σ : Val) : Atom → Prop
         (rd ((σ y).limb 0 * addressOfIndex 0)).isSome ∧ (if k.idx < y.idx then σ x ≠ 0 else True)
   | .frameAddr p run => Atom.Holds rd σ (.frameAddr p run)
   | .touch _ p => IsInK (σ p) ∧ (rd ((σ p).limb 0 * addressOfIndex 0)).isSome
-  | .keccak ins outs f => match keccakInput f (cellsOf (ins.map σ)), f.place with
-      | some _, none => outs.length = keccakOutCount f
-      | _, _ => Atom.Holds rd σ (.keccak ins outs f)
+  | .keccak ins outs f => SideKec rd σ ins outs f
   | _ => True
 
 theorem load_of_rdAt {rd : Reader} {p d : E} {off : Nat} (hd : d = rdAt rd p off) (hp : IsInK p)
@@ -276,17 +281,26 @@ theorem holds_of_good {rd : Reader} {S : List Atom} {w : Nat → E} {σ : Val} {
   | assertInK x y => exact hs
   | keccak ins outs f =>
     obtain ⟨h1, -, h3⟩ := hg
-    rcases hk : keccakInput f (cellsOf (ins.map σ)) with _ | input <;>
-      rcases hp : f.place with _ | pc <;> simp only [Side, hk, hp] at hs
+    change SideKec rd σ ins outs f at hs
+    unfold SideKec at hs
+    generalize hk : keccakInput f (cellsOf (ins.map σ)) = r at hs
+    generalize hp : f.place = pl at hs
+    rcases r with _ | input
     · exact hs
-    · exact hs
-    · refine ⟨h1, hs, input, hk, ?_⟩
-      simp only [KeccakWrites, hp]
-      intro c hc
-      have hcl : c.val < outs.length := by rw [hs]; exact hc
-      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hcl), Option.getD_some,
-        List.getElem_map, h3 c hcl]
-      simp [kecOut, hk, hp, c.isLt]
+    rcases pl with _ | pc
+    · have hs' : outs.length = keccakOutCount f := hs
+      have hw : KeccakWrites f (keccakF1600 input) (outs.map σ) := by
+        unfold KeccakWrites
+        rw [hp]
+        intro c hc
+        have hcl : c.val < outs.length := by rw [hs']; exact hc
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simpa using hcl), Option.getD_some,
+          List.getElem_map, h3 c hcl]
+        unfold kecOut
+        rw [hk, hp]
+        exact dite_eq_left c.isLt
+      have hh : KeccakHolds f (ins.map σ) (outs.map σ) := ⟨input, hk, hw⟩
+      exact ⟨h1, hs', hh⟩
     · exact hs
   | frameAddr p run => exact hs
   | hint h => trivial

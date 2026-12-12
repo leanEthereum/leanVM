@@ -44,9 +44,9 @@ its callers re-pack. A permutation is one `KECCAK` reading the rate cells and th
   guest's side of it);
 * `ofCap ws`: a state whose capacity lanes are those the five words `ws` loaded from a pointer hold
   (`fs_perm` from `fs0`), so that a meaning states its permutations on words it read;
-* `Fs.nonceState s n`, `Fs.grindSqueeze s bits n`, `Fs.GrindOk s bits n`: a grind of `bits` then
-  a challenge (`fs_grind_squeeze`): the permutation that absorbs the nonce `n`, its challenge and
-  state, and its proof of work passing (`runsTo_grindSample`, `Common/Run.lean`);
+* `Fs.nonceState s n`, `Fs.GrindOk s bits n`: a grind of `bits` (`fs_absorb_nonce`, then
+  `grind_check`): the permutation that absorbs the nonce `n`, and its proof of work passing
+  (`runsToG_grind`, `Common/Run.lean`);
 * `runId`: the deployed reading of a Spec program (`Compile.run` at `keccak256`, `keccakF1600`);
 * `RunsTo p s xs a s'`: from any sponge the guest carries as `s`, the Spec program `p` reads
   exactly the stream words `xs`, returns `a` and leaves a sponge the guest carries as `s'`, on any
@@ -130,21 +130,25 @@ theorem PtrOf.loads {rd : Reader} {p : E} {S : KeccakState} (h : PtrOf rd p S) {
       Option.getD_some]
 
 /-- **The five words `ws` a permutation loads through `p`** (`state=sp`, `sp` a pointer): word `j`
-at `p·g^(8 + j)`. -/
+at `p·g^(8 + j)`, a `KECCAK` cell (its top limb zero). -/
 def CapAt (rd : Reader) (p : E) (ws : List E) : Prop :=
-  ws.length = 5 ∧ ∀ j < 5, LoadHolds rd p (8 + j) (ws.getD j 0)
+  ws.length = 5 ∧ ∀ j < 5, LoadHolds rd p (8 + j) (ws.getD j 0) ∧ (ws.getD j 0).limb 2 = 0
 
 /-- **The words loaded through a pointer naming `S`** are `capOf S`. -/
 theorem CapAt.eq_capOf {rd : Reader} {p : E} {ws : List E} {S : KeccakState} (h : CapAt rd p ws)
     (hp : PtrOf rd p S) : ws = capOf S :=
   hp.loads h.1 fun j hj ↦ by
-    have := h.2 j hj
+    have := (h.2 j hj).1
     rwa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [h.1]; exact hj),
       Option.getD_some] at this
 
+/-- A state's cells are `KECCAK` cells: their top limbs are zero. -/
+theorem cellsOfState_limb2 (S : KeccakState) (odd : Bool) (c : Fin 13) :
+    (cellsOfState S odd c).limb 2 = 0 := rfl
+
 theorem PtrAt.capAt {rd : Reader} {p : E} {S : KeccakState} (h : PtrAt rd p S) :
     CapAt rd p (capOf S) :=
-  ⟨rfl, h⟩
+  ⟨rfl, fun j hj ↦ ⟨h j hj, by interval_cases j <;> rfl⟩⟩
 
 /-- **The run a frame's `addr` names**: the address of a thirteen-value run whose words are a
 state's cells is a run of that state. -/
@@ -212,20 +216,9 @@ def CarriesGround (S : KeccakState) (c : E) (sp : Sponge) : Prop :=
 `dsPowNonce`, a full queue permuted first, then the permutation. -/
 def nonceState (s : Fs) (n : E) : KeccakState := (s.absorb n dsPowNonce).perm
 
-/-- **A grind of `bits` then a challenge** (`fs_grind_squeeze`): no grind at zero bits, a plain
-squeeze; otherwise the nonce's permutation, its challenge and its state. -/
-def grindSqueeze (s : Fs) (bits : ℕ) (n : E) : E × Fs :=
-  if bits = 0 then s.squeeze
-  else (challengeOf (s.nonceState n), ⟨s.nonceState n, []⟩)
-
-/-- The grind's proof of work passes: lane `2` of the nonce's permutation has its low `bits` bits
-zero (`powOk`), or there is no grind. -/
-def GrindOk (s : Fs) (bits : ℕ) (n : E) : Prop :=
-  bits = 0 ∨ powOk bits (Keccak.lane (s.nonceState n) 2) = true
-
-theorem grindSqueeze_pos (s : Fs) {bits : ℕ} (h : bits ≠ 0) (n : E) :
-    s.grindSqueeze bits n = (challengeOf (s.nonceState n), ⟨s.nonceState n, []⟩) := by
-  simp [grindSqueeze, h]
+/-- The grind's proof of work passes: lane `3` of the nonce's permutation has its low `bits` bits
+zero (`powOk`). -/
+def GrindOk (s : Fs) (bits : ℕ) (n : E) : Prop := powOk bits (Keccak.lane (s.nonceState n) 3) = true
 
 end Fs
 
