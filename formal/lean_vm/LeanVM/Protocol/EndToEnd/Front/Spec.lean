@@ -3,7 +3,7 @@
 
   The front phases composed: the bus, the table sumcheck, the public input and the Keccak
   reduction, from the commitment's doom on a candidate set of at most `L ≤ 2^12` stacks to
-  `FrontPost`, every group within `2^-128`.
+  `FrontPost`, every group within `2^-128`; the root's OOD sample's error within `2^-128`.
 -/
 
 module
@@ -21,10 +21,11 @@ public import LeanVM.Protocol.Compile.SpecRules.Grind
 
 The program after the stack's root and before ring switching is `frontProg`: the bus phase with its
 bytecode check, the table sumcheck, the public input and the Keccak reduction, returning the column
-claims left and `q_keccak`'s point and slices. No out-of-domain sample follows the root, so every
-group of challenges faces every candidate of the root's list: a candidate set `S` of at most `L`
-stacks, `L ≤ 2^12` (level 0's list bound). `frontSpecAt` composes the phases' specifications on
-`S`, each group charged per candidate:
+claims left and `q_keccak`'s point and slices. The root's out-of-domain sample before it leaves at
+most one candidate of the root's list (`OodBind`, its error within `2^-128` by `oodError_le`);
+`frontSpecAt` holds for any candidate set `S` of at most `L ≤ 2^12` stacks (level 0's list bound),
+so for that one. It composes the phases' specifications on `S`, each group charged per
+candidate:
 
 1. the bus phase and the table sumcheck (`busTableSpec_leanIsa`), from the commitment's doom read
    on the candidates `toI '' S` to the table seam (`TablePost`); the lead is the fingerprint
@@ -93,6 +94,20 @@ theorem div_card_le_εmsg {N : ℕ} (hN : N ≤ 2 ^ 64) : (N : ℝ≥0∞) / Fin
 theorem εmsg_lt_one : εmsg < 1 := by
   rw [εmsg]
   exact pow_lt_one₀ (by positivity) (ENNReal.inv_lt_one.mpr (by norm_num)) (by decide)
+
+/-- **The root's OOD error is within `2^-128`** on a list of at most `2^12` stacks:
+`C(L, 2)·μ ≤ 2^24·30 ≤ 2^64`. -/
+theorem oodError_le {L μ : ℕ} (hL : L ≤ 2 ^ 12) (hμ : μ ≤ Whir.maxLogStack) :
+    oodError L μ ≤ εmsg := by
+  rw [oodError]
+  refine div_card_le_εmsg ?_
+  calc L.choose 2 * μ ≤ L ^ 2 * Whir.maxLogStack := Nat.mul_le_mul (Nat.choose_le_pow L 2) hμ
+    _ ≤ (2 ^ 12) ^ 2 * Whir.maxLogStack := by gcongr
+    _ ≤ 2 ^ 64 := by simp only [Whir.maxLogStack]; norm_num
+
+theorem oodError_lt_one {L μ : ℕ} (hL : L ≤ 2 ^ 12) (hμ : μ ≤ Whir.maxLogStack) :
+    oodError L μ < 1 :=
+  (oodError_le hL hμ).trans_lt εmsg_lt_one
 
 /-- `c/|E|` in `ℝ≥0∞`, from `ℝ≥0` over `Nat.card`. -/
 theorem coe_div_natCard_E (c : ℕ) :
