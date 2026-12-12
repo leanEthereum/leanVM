@@ -159,7 +159,7 @@ theorem knowledgeSoundnessExperiment_eq (A : RandomPermutationAdversary) :
 
 theorem knowledgeSoundnessBound_eq (Q : ℕ) :
     knowledgeSoundnessBoundVcv Q = ENNReal.ofReal (knowledgeSoundnessBound Q : ℝ) :=
-  (Rpm.ofReal_bound_five Q 14 14 125 256).symm
+  (Rpm.ofReal_bound_five Q 14 14 128 256).symm
 
 theorem knowledgeSoundnessBound_nonneg (Q : ℕ) : 0 ≤ knowledgeSoundnessBound Q := by
   unfold knowledgeSoundnessBound
