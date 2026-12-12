@@ -98,8 +98,8 @@ def retIdx (k j : ℕ) : ℕ := ((vkCalls.getD k default).2.2.2.getD j (.n 0)).i
 /-- Call `k`'s return `j` is apart from the oracle's other values and names its call and position
 in `vkRetTab`. -/
 def retOkB (k j : ℕ) : Bool :=
-  !(decide (15 ≤ retIdx k j) && decide (retIdx k j < 20)) && retIdx k j != 54 && retIdx k j != 84 &&
-    retIdx k j != 88 && retIdx k j != step0I && retIdx k j != 668 && retIdx k j != 3410 &&
+  !(decide (14 ≤ retIdx k j) && decide (retIdx k j < 19)) && retIdx k j != 53 && retIdx k j != 92 &&
+    retIdx k j != 96 && retIdx k j != step0I && retIdx k j != 679 && retIdx k j != 3808 &&
     VkData.vkRetTab.find? (fun r ↦ r.1 == retIdx k j) == some (retIdx k j, k, j)
 
 theorem retTab_ok : ∀ k < 15, ∀ j < ((vkCalls.getD k default).2.2.2).length, retOkB k j = true := by
@@ -116,16 +116,16 @@ theorem w_retAt {k : ℕ} (hk : k < 15) {j : ℕ} (hj : j < ((vkCalls.getD k def
   simp only [retOkB, Bool.and_eq_true, Bool.not_eq_true', bne_iff_ne, ne_eq, beq_iff_eq,
     Bool.and_eq_false_iff, decide_eq_false_iff_not] at hb
   obtain ⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩ := hb
-  rw [show (3410 : ℕ) = vkE + 6 by rw [vkE_eq]] at h7
+  rw [show (3808 : ℕ) = vkE + 6 by rw [vkE_eq]] at h7
   unfold retIdx at h1 h2 h3 h4 h5 h6 h7 h8
-  have h1' : ¬(15 ≤ ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx ∧
-      ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx < 20) := by omega
+  have h1' : ¬(14 ≤ ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx ∧
+      ((vkCalls.getD k default).2.2.2.getD j (.n 0)).idx < 19) := by omega
   unfold w
   simp only [h1', h2, h3, h4, h5, h6, h7, h8, ↓reduceIte]
 
-theorem w_bits {j : ℕ} (hj : j < 5) : D.w fs cert fp outs (15 + j) = bitE (D.ny.testBit j) := by
+theorem w_bits {j : ℕ} (hj : j < 5) : D.w fs cert fp outs (14 + j) = bitE (D.ny.testBit j) := by
   unfold w
-  simp only [show 15 ≤ 15 + j by omega, show 15 + j < 20 by omega, and_self, ↓reduceIte,
+  simp only [show 14 ≤ 14 + j by omega, show 14 + j < 19 by omega, and_self, ↓reduceIte,
     Nat.add_sub_cancel_left]
 
 /-! ## The honest valuation -/
@@ -139,15 +139,14 @@ theorem σA_good {s : Stmt} (hs : s ∈ vkT) (hp : pinB s = false) :
   vk_good argsA_length hs hp
 
 /-- The arguments: the sponge's run, the cursor, `g^τ`, `rho`, the weights, `in_value`,
-`out_value`, `z_vals`, `slices`, the window tables, the stream. -/
+`out_value`, `z_vals`, `slices`, the stream. -/
 theorem σA_params :
     D.σA fs cert rd A fp outs (.n 0) = ptr A.fsE ∧ D.σA fs cert rd A fp outs (.n 1) = ptr A.curE ∧
     D.σA fs cert rd A fp outs (.n 2) = gen ^ D.τ ∧ D.σA fs cert rd A fp outs (.n 3) = ptr A.rhoE ∧
     D.σA fs cert rd A fp outs (.n 4) = ptr A.wtsE ∧ D.σA fs cert rd A fp outs (.n 5) = D.inv ∧
     D.σA fs cert rd A fp outs (.n 6) = D.outv ∧ D.σA fs cert rd A fp outs (.n 7) = ptr A.zvE ∧
-    D.σA fs cert rd A fp outs (.n 8) = ptr A.slE ∧ D.σA fs cert rd A fp outs (.n 9) = ptr A.tbE ∧
-    D.σA fs cert rd A fp outs (.n 10) = A.stream := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    D.σA fs cert rd A fp outs (.n 8) = ptr A.slE ∧ D.σA fs cert rd A fp outs (.n 9) = A.stream := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
     (rw [σA_param (by decide)]; rfl)
 
 /-- **A call's returns are its callee's results.** -/

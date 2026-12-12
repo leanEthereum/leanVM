@@ -38,12 +38,12 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-- The atoms the body's own facts come from. -/
 theorem vk_mems :
-    Stmt.atom (.hint (.allocDyn (.n 54) (.n 53))) ∈ vkT ∧ Stmt.atom (.hint (.alloc (.n 84) 286)) ∈ vkT ∧
-    Stmt.atom (.hint (.alloc (.n 88) 30)) ∈ vkT ∧ addrT step0I (vRun 68 13) ∈ vkT ∧
-    addrT 668 (vRun 650 13) ∈ vkT ∧ addrT (vkE + 6) (vRun (slP 715 15) 13) ∈ vkT := by
-  have h : [Stmt.atom (.hint (.allocDyn (.n 54) (.n 53))), .atom (.hint (.alloc (.n 84) 286)),
-      .atom (.hint (.alloc (.n 88) 30)), addrT step0I (vRun 68 13), addrT 668 (vRun 650 13),
-      addrT (vkE + 6) (vRun (slP 715 15) 13)].all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
+    Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))) ∈ vkT ∧ Stmt.atom (.hint (.alloc (.n 92) 286)) ∈ vkT ∧
+    Stmt.atom (.hint (.alloc (.n 96) 30)) ∈ vkT ∧ addrT step0I (vRun 67 13) ∈ vkT ∧
+    addrT 679 (vRun 658 13) ∈ vkT ∧ addrT (vkE + 6) (vRun (slP 726 15) 13) ∈ vkT := by
+  have h : [Stmt.atom (.hint (.allocDyn (.n 53) (.n 52))), .atom (.hint (.alloc (.n 92) 286)),
+      .atom (.hint (.alloc (.n 96) 30)), addrT step0I (vRun 67 13), addrT 679 (vRun 658 13),
+      addrT (vkE + 6) (vRun (slP 726 15) 13)].all (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by
     decide +kernel
   simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
   exact ⟨mem_of_any h.1, mem_of_any h.2.1, mem_of_any h.2.2.1, mem_of_any h.2.2.2.1,
@@ -60,11 +60,11 @@ theorem kidsOBound_kids (A : VkAt) (KP KR fp : ℕ) :
   simp [kidsA, kids, kidsOBound, layKid, kid4, kidL, kid6, Bs, List.range_succ, Nat.add_assoc]
 
 theorem w_eq {fp : ℕ} {outs : List (List E × Main.Layout)} :
-    D.w fs cert fp outs 54 = ptr (vkB54 fs fp) ∧ D.w fs cert fp outs 84 = ptr (D.b84 fs fp) ∧
-    D.w fs cert fp outs 88 = ptr (D.b88 fs fp) ∧
-    D.w fs cert fp outs step0I = ptr (fp + cert fn_idx% «verify_keccak» (.n 68)) ∧
-    D.w fs cert fp outs 668 = ptr (fp + cert fn_idx% «verify_keccak» (.n 650)) ∧
-    D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 715 15))) := by
+    D.w fs cert fp outs 53 = ptr (vkB53 fs fp) ∧ D.w fs cert fp outs 92 = ptr (D.b92 fs fp) ∧
+    D.w fs cert fp outs 96 = ptr (D.b96 fs fp) ∧
+    D.w fs cert fp outs step0I = ptr (fp + cert fn_idx% «verify_keccak» (.n 67)) ∧
+    D.w fs cert fp outs 679 = ptr (fp + cert fn_idx% «verify_keccak» (.n 658)) ∧
+    D.w fs cert fp outs (vkE + 6) = ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 726 15))) := by
   simp (config := { decide := true }) [w]
 
 /-- **`verify_keccak` on the honest data**, complete with no demand, by the node at the honest
@@ -75,7 +75,7 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
       Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
       ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
-    {κ : ℕ} (hκ : 11 ≤ κ) {KP KR : ℕ} (hKP : ∀ first < 2, fs (packLoopName first) ≤ KP)
+    {κ : ℕ} {KP KR : ℕ} (hKP : ∀ first < 2, fs (packLoopName first) ≤ KP)
     (hKR : ∀ first < 2, fs (remLoopName first) ≤ KR) (htk : ∀ f, fs (tailKey f) ≤ fs f) (A : VkAt) :
     CompleteAtDem fs cert κ fn_idx% «verify_keccak» (fun _ ↦ D.linA A) (D.argsA A)
       (fun fp r L Ld ↦ (∃ L₂, L = D.Lret cert fp ++ L₂) ∧ r = D.rets cert A.curE fp ∧ Ld = [])
@@ -87,7 +87,7 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
     (by rw [vk_body, vkT_pre]) vkPre_kernel.1 vkPre_kernel.2.1 D.vkSizes
     (fun fp _ ↦ D.Lret cert fp) (fun fp _ ↦ D.Lfr cert fp) (fun fp _ ↦ hruns.1 fp) (fun fp _ ↦ hruns.2.1 fp)
     (D.kidsA fs cert A) (D.Bs fs KP KR) _ exT
-    (fun fp ↦ kids_dem h hfit hri hκ hKP hKR htk _ _ _ _ _ _ fp)
+    (fun fp ↦ kids_dem h hfit hri hKP hKR htk _ _ _ _ _ fp)
     (fun fp ↦ (kidsOBound_kids A KP KR fp).le) (fun _ ↦ D.ownA fs A)
     (fun _ _ _ _ ↦ by
       simp only [ownA, own, vkSizes]
@@ -96,7 +96,7 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
     (fun fp _ _ _ ↦ D.rets cert A.curE fp) (fun _ _ _ _ ↦ []) _ (fun _ _ _ _ ↦ True) ?_
   intro fp fps outs dems hl hol hdl hge ho _
   refine ⟨⟨⟨_, rfl⟩, rfl, rfl⟩, fun rd hlow hR hB hLin _ hT ↦ ?_⟩
-  have hk := kids_length (D := D) (fs := fs) (cert := cert) A.curE A.rhoE A.wtsE A.zvE A.tbE A.stream fp
+  have hk := kids_length (D := D) (fs := fs) (cert := cert) A.curE A.rhoE A.wtsE A.zvE A.stream fp
   have hc : D.Ctx fs cert κ rd A fp fps outs dems :=
     ⟨by rw [hl]; exact hk, by rw [hol]; exact hk, by rw [hdl]; exact hk, hge, ho, hlow, hR, hB, hLin, hT⟩
   obtain ⟨hlins, hreg⟩ := kids_lins h hc
@@ -117,15 +117,15 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
   · rw [vkPre_kernel.2.2.2.1]
     simp [vkAllocs, vkSizes, h53, logG_gen_pow hy]
   · rw [vkPre_kernel.2.2.2.1]
-    have e54 : D.σA fs cert rd A fp outs (.n 54) = _ := gd m54 rfl
-    have e84 : D.σA fs cert rd A fp outs (.n 84) = _ := gd m84 rfl
-    have e88 : D.σA fs cert rd A fp outs (.n 88) = _ := gd m88 rfl
+    have e54 : D.σA fs cert rd A fp outs (.n 53) = _ := gd m54 rfl
+    have e84 : D.σA fs cert rd A fp outs (.n 92) = _ := gd m84 rfl
+    have e88 : D.σA fs cert rd A fp outs (.n 96) = _ := gd m88 rfl
     simp only [vkAllocs, List.map_cons, List.map_nil, vkSizes, bases]
     rw [e54, e84, e88]
-    simp only [w54, w84, w88, vkB54, b84, b88, ptr, Nat.add_assoc]
+    simp only [w54, w84, w88, vkB53, b92, b96, ptr, Nat.add_assoc]
   · rw [vkPre_kernel.2.2.1]
     have e68 : D.σA fs cert rd A fp outs (.n step0I) = _ := gd m68 rfl
-    have e650 : D.σA fs cert rd A fp outs (.n 668) = _ := gd m650 rfl
+    have e650 : D.σA fs cert rd A fp outs (.n 679) = _ := gd m650 rfl
     have eL : D.σA fs cert rd A fp outs (.n (vkE + 6)) = _ := gd mL rfl
     simp only [vkAddrs, List.mem_cons, List.not_mem_nil, or_false]
     rintro q (rfl | rfl | rfl)

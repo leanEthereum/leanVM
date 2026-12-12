@@ -19,7 +19,7 @@ import Mathlib.Tactic.IntervalCases
 `verify_keccak_completeAtBE_fs`: `VkCompleteAtBKE` at `B2C.fs`, `B2C.cert` and `vkBound`. An
 accepting run is a `VkData`'s (`vkData_of_run`); `vk_completeAtDem` places `verify_keccak` on it,
 returning the slices' last run (`D.Lret`) and its callees' layouts, which it keeps as its own words;
-its node is exact (`vk_node_exT`: its paths are, `vk_pathExact`, and its callees' trees are); its
+its node is exact (`vk_node_exT`: its paths are, `vk_pathExact`, given `committed`'s top limb, and its callees' trees are); its
 words are within `vkBound` (`vkWords_le`).
 -/
 
@@ -47,10 +47,10 @@ theorem relAtInT_conv {rd : Reader} {R R' D D' : ℕ → Prop} {fp n : ℕ} {f :
 theorem vk_node_exT {rd : Reader} {args rets : List E} {D : VkData} {A : VkAt} {t : Tree}
     (hv : t.Valid coreProgram rd args rets)
     (hT : ∃ (fp : ℕ) (_ : List ℕ) (σ : Val) (ks : List Tree),
-      t = .node fn_idx% «verify_keccak» σ D.vkSizes ks ∧ True ∧
+      t = .node fn_idx% «verify_keccak» σ D.vkSizes ks ∧ vkTopA.Exact rd σ ∧
         KidsT (flatCalls vkPre σ) ((D.kidsA fs cert A fp).map fun _ => exT rd) ks) :
     exT rd t := by
-  obtain ⟨fp, -, σ, ks, rfl, -, hK⟩ := hT
+  obtain ⟨fp, -, σ, ks, rfl, htop, hK⟩ := hT
   have hw : walk σ (fn% «verify_keccak»).body = .ret (vkPre.flatMap (flEvs σ)) vkVs := by
     rw [vk_body, vkT_pre]; exact walk_flat σ vkVs vkPre vkPre_flat.1 (vkPre_disp σ)
   have hc : calls (vkPre.flatMap (flEvs σ)) = flatCalls vkPre σ := (flat_parts σ vkPre vkPre_flat.1).2.2.2.1
@@ -60,7 +60,7 @@ theorem vk_node_exT {rd : Reader} {args rets : List E} {D : VkData} {A : VkAt} {
   rw [hw, Out.ret.injEq] at hw'
   obtain ⟨rfl, rfl⟩ := hw'
   refine every_node_of_exact (Ts := (D.kidsA fs cert A fp).map fun _ => exT rd) find_vk hw
-    (vk_pathExact rd σ _ _ hw hes) hv ?_ (fun T hT t hTt => ?_) (hc ▸ hK)
+    (vk_pathExact rd σ _ _ hw hes htop) hv ?_ (fun T hT t hTt => ?_) (hc ▸ hK)
   · rw [hc, List.length_map, flatCalls, List.length_map, vkPre_callSF, VkData.kidsA, VkData.kids_length]
     decide
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
@@ -78,7 +78,7 @@ theorem plain_fs : LeanVM.Guest.B2C.fs (plainName 4) ≤ 139 ∧ LeanVM.Guest.B2
 every node**, given the deployed certificates' facts: the frame runs fit their frames
 (`B2C.runsFit`), hold one value per cell (`B2C.runsInj`), and a tail's frame is at most its
 function's (`B2C.fs_tailKey_le`). -/
-theorem verify_keccak_completeAtBE_fs {κ : ℕ} (hκ : 11 ≤ κ)
+theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     (hfit : Lift.RunsFit LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
       Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
@@ -87,7 +87,7 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ} (hκ : 11 ≤ κ)
         LeanVM.Guest.B2C.cert f r + k = LeanVM.Guest.B2C.cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (htk : ∀ f, LeanVM.Guest.B2C.fs (tailKey f) ≤ LeanVM.Guest.B2C.fs f) :
     VkCompleteAtBKE LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert κ vkBound := by
-  intro τ S chis cs es xs pt slices outv inv stream s' fsE curE rhoE wtsE zvE slE tbE hτ1 hτ2 hch hcs hes _
+  intro τ S chis cs es xs pt slices outv inv stream s' fsE curE rhoE wtsE zvE slE hτ1 hτ2 hch hcs hes _
     hrun
   obtain ⟨D, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, h, rfl, rfl, hsim⟩ :=
     vkData_of_run hτ1 hτ2 hch hcs hes hrun
@@ -99,8 +99,8 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ} (hκ : 11 ≤ κ)
     interval_cases first
     · exact (remLoop_totalLeOn_fs _ (by simp [remLoopName])).2
     · exact (remLoop_totalLeOn_fs _ (by simp [remLoopName])).2
-  let A : VkAt := ⟨fsE, curE, rhoE, wtsE, zvE, slE, tbE, stream⟩
-  have H := VkData.vk_completeAtDem h hfit hri hκ hKP hKR htk A
+  let A : VkAt := ⟨fsE, curE, rhoE, wtsE, zvE, slE, stream⟩
+  have H := VkData.vk_completeAtDem h hfit hri hKP hKR htk A
   have hB : LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» + D.vkSizes.sum +
       (D.Bs LeanVM.Guest.B2C.fs 287 67).sum ≤ vkBound := by
     have hw := vkWords_le hτ1 hτ2
