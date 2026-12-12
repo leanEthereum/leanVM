@@ -192,5 +192,110 @@ theorem fsKec_holds {z : ℕ} {a : Atom} (h : fsKecB z a = true) (hg : Good rd S
     exact keccakA_complete (by simp [hl]) ho hg hz hk'
   | _ => simp [fsKecB] at h
 
+/-! ## Chains of permutations -/
+
+/-- The values an atom adds to the known `KECCAK` cells `base`: a `KECCAK`'s outputs, a copy or a sum
+of known cells, a constant with a zero top limb, the limbs a hint writes. -/
+def chainAdd (base : List ℕ) : Atom → List ℕ
+  | .keccak _ outs _ => outs.map (·.idx)
+  | .copy d s => if base.contains s.idx then [d.idx] else []
+  | .add d x y => if base.contains x.idx && base.contains y.idx then [d.idx] else []
+  | .const d e => if decide (e.limb 2 = 0) then [d.idx] else []
+  | .hint (.limbs _ ds) => ds.map (·.idx)
+  | _ => []
+
+/-- Every `KECCAK` of `as` is an `fs_perm` (value slots at `z`) reading its thirteen words from the
+known cells: `base`, then what each earlier atom adds (`chainAdd`). -/
+def kecChainB (z : ℕ) : List ℕ → List Atom → Bool
+  | _, [] => true
+  | base, a :: as => (match a with
+      | .keccak ins _ _ => fsKecB z a && (ins.take 13).all fun v ↦ base.contains v.idx
+      | _ => true) && kecChainB z (base ++ chainAdd base a) as
+
+/-- **An `fs_perm` `KECCAK` that holds writes `KECCAK` cells.** -/
+theorem fsKec_outs_limb2 {ins outs : List V} (hi : ins.length = 17) (ho : outs.length = 13)
+    (h : (Atom.keccak ins outs fsFlags).Holds rd σ) : ∀ v ∈ outs, (σ v).limb 2 = 0 := by
+  intro v hv
+  obtain ⟨c, hc, rfl⟩ := List.getElem_of_mem hv
+  rw [((holds_keccak_fs hi ho).mp h).2.2 ⟨c, by omega⟩]
+  exact cellsOfState_limb2 _ _ _
+
+/-- **A chain of permutations holds** on an evaluated valuation whose value slots are zero, once its
+`base` words are `KECCAK` cells: each permutation reads cells, so the evaluator computes its outputs,
+which are cells in turn. -/
+theorem kecChain_holds (hσ : ∀ v, σ v = σ (.n v.idx)) {z : ℕ}
+    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) :
+    ∀ (as : List Atom) (base : List ℕ), kecChainB z base as = true →
+      (∀ v ∈ base, (σ (.n v)).limb 2 = 0) → (∀ a ∈ as, Good rd S w σ a) →
+      ∀ ins outs f, Atom.keccak ins outs f ∈ as → (Atom.keccak ins outs f).Holds rd σ
+  | [], _, _, _, _, _, _, _, h => absurd h (List.not_mem_nil)
+  | a :: as, base, hc, hb, hg, ins, outs, f, hm => by
+    simp only [kecChainB, Bool.and_eq_true] at hc
+    obtain ⟨ha, hc⟩ := hc
+    have hgA := hg a List.mem_cons_self
+    have hbv : ∀ v : V, v.idx ∈ base → (σ v).limb 2 = 0 := fun v hv ↦ by rw [hσ v]; exact hb _ hv
+    have hHolds : ∀ ins' outs' f', a = .keccak ins' outs' f' → a.Holds rd σ := by
+      rintro ins' outs' f' rfl
+      simp only [Bool.and_eq_true, List.all_eq_true, List.contains_iff_mem] at ha
+      obtain ⟨hfs, hin⟩ := ha
+      refine fsKec_holds hfs hgA hz fun i o g he v hv ↦ ?_
+      cases he
+      exact hbv v (hin v hv)
+    have hb' : ∀ v ∈ base ++ chainAdd base a, (σ (.n v)).limb 2 = 0 := by
+      intro v hv
+      rcases List.mem_append.mp hv with hv | hv
+      · exact hb v hv
+      · cases a with
+        | keccak ins' outs' f' =>
+          have hfs : fsKecB z (.keccak ins' outs' f') = true := by
+            simp only [Bool.and_eq_true] at ha; exact ha.1
+          simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hfs
+          obtain ⟨⟨⟨rfl, hi⟩, ho⟩, -⟩ := hfs
+          simp only [chainAdd, List.mem_map] at hv
+          obtain ⟨o, ho', rfl⟩ := hv
+          rw [← hσ o]
+          exact fsKec_outs_limb2 hi ho (hHolds _ _ _ rfl) o ho'
+        | copy d s' =>
+          simp only [chainAdd] at hv
+          split at hv
+          · rename_i hs
+            simp only [List.mem_singleton] at hv
+            subst hv
+            rw [← hσ d, show σ d = σ s' from hgA]
+            exact hbv s' (by simpa using hs)
+          · simp at hv
+        | add d x y =>
+          simp only [chainAdd] at hv
+          split at hv
+          · rename_i hs
+            simp only [Bool.and_eq_true, List.contains_iff_mem] at hs
+            simp only [List.mem_singleton] at hv
+            subst hv
+            rw [← hσ d, show σ d = σ x + σ y from hgA, limb_add, hbv x hs.1, hbv y hs.2, add_zero]
+          · simp at hv
+        | const d e =>
+          simp only [chainAdd] at hv
+          split at hv
+          · rename_i he
+            simp only [List.mem_singleton] at hv
+            subst hv
+            rw [← hσ d, show σ d = e from hgA]
+            simpa using he
+          · simp at hv
+        | hint h =>
+          cases h with
+          | limbs x ds =>
+            simp only [chainAdd, List.mem_map] at hv
+            obtain ⟨d, hd, rfl⟩ := hv
+            obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hd
+            rw [← hσ, show σ ds[j] = limbAt (σ x) j from hgA j hj]
+            unfold limbAt
+            split <;> rfl
+          | _ => simp [chainAdd] at hv
+        | _ => simp [chainAdd] at hv
+    rcases List.mem_cons.mp hm with he | hm
+    · exact he ▸ hHolds _ _ _ he.symm
+    · exact kecChain_holds hσ hz as _ hc hb' (fun a' h ↦ hg a' (List.mem_cons_of_mem _ h)) ins outs f hm
+
 end
 end LeanVM.Guest.B1.VerifySub
