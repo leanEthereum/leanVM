@@ -1,7 +1,8 @@
 #!/bin/sh
 # Test check-proved-objects.sh on ARCH (x86_64 or aarch64): an archive of the reference objects
 # passes; one whose assembly object has an extra allocatable section named `.debug_planted`, which
-# `--strip-debug` would remove from the comparison, fails; one with a flipped byte in its code fails.
+# `--strip-debug` would remove from the comparison, fails; one with a flipped byte in its code fails,
+# and so does one with a flipped byte in the leanVM verifier's code.
 set -eu
 
 if [ "$#" -ne 1 ]; then
@@ -18,7 +19,7 @@ trap 'rm -rf "$tmp"' EXIT
 sh "$check" --reference "$tmp/ref" "$arch"
 archive() {
     rm -f "$tmp/$1.a"
-    (cd "$tmp/$1" && "$llvm_bin/llvm-ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o)
+    (cd "$tmp/$1" && "$llvm_bin/llvm-ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_vm_asm.o)
 }
 archive ref
 sh "$check" "$tmp/ref.a" "$arch" > /dev/null
@@ -45,4 +46,11 @@ printf '\377' | dd of="$tmp/text.bin" bs=1 seek=0 conv=notrunc 2> /dev/null
 "$llvm_bin/llvm-objcopy" --update-section .text.memcpy="$tmp/text.bin" "$tmp/flip/proved_sphincs_asm.o"
 archive flip
 expect_fail flip "a changed byte in .text.memcpy" "differ"
+
+cp -r "$tmp/ref" "$tmp/vmflip"
+"$llvm_bin/llvm-objcopy" -O binary --only-section=.text.leanvm_verify "$tmp/vmflip/proved_vm_asm.o" "$tmp/vmtext.bin"
+printf '\377' | dd of="$tmp/vmtext.bin" bs=1 seek=0 conv=notrunc 2> /dev/null
+"$llvm_bin/llvm-objcopy" --update-section .text.leanvm_verify="$tmp/vmtext.bin" "$tmp/vmflip/proved_vm_asm.o"
+archive vmflip
+expect_fail vmflip "a changed byte in the leanVM verifier's .text.leanvm_verify" "differ"
 echo "check-proved-objects.sh tests passed ($arch)"

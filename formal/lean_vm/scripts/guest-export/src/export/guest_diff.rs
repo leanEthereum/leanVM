@@ -264,21 +264,27 @@ fn export(
     std::fs::write(dir.join(format!("{name}.txt")), out.0).unwrap();
     if let Some(exec_dir) = std::env::var_os("LEANVM_GUEST_EXEC") {
         let public_input = statement_digest(&claims, &node.defer);
-        export_execution(&std::path::Path::new(&exec_dir).join(name), &streams, public_input);
+        export_execution(&std::path::Path::new(&exec_dir).join(name), &streams, public_input, &node.proof);
     }
     (claims, node)
 }
 
 /// The node's run as `scripts/export-prover-traces-rust.sh` writes a case, for `lake exe leanvm-execute`:
 /// the guest's bytecode, the public input, the advice (the installed streams) and the Rust interpreter's
-/// execution.
-fn export_execution(dir: &std::path::Path, streams: &[(String, Vec<Vec<F128>>)], public_input: [F128; 2]) {
+/// execution; and the node's proof, which makes the case a verifier fixture too.
+fn export_execution(
+    dir: &std::path::Path,
+    streams: &[(String, Vec<Vec<F128>>)],
+    public_input: [F128; 2],
+    proof: &[u8],
+) {
     let program = unified_guest();
     let exec = lean_vm_core::cpu::execute(program, streams, public_input).expect("the node executes");
     std::fs::create_dir_all(dir).unwrap();
     let table: Vec<u8> = program.stacked_bytecode().iter().flat_map(|w| w.to_le_bytes()).collect();
     std::fs::write(dir.join("bytecode.bin"), table).unwrap();
     std::fs::write(dir.join("public_input.bin"), public_input_bytes(&public_input)).unwrap();
+    std::fs::write(dir.join("proof.bin"), proof).unwrap();
     let scalar_streams: Vec<(String, Vec<Vec<E>>)> = (streams.iter())
         .map(|(name, entries)| (name.clone(), entries.iter().map(|e| e.iter().map(to_scalar).collect()).collect()))
         .collect();

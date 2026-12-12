@@ -17,6 +17,7 @@ on:
       - scripts/tier-rustc
       - scripts/check-tiers
       - formal/lean_sig_asm/rustc/**
+      - formal/lean_vm_asm/**
       - formal/elf/lakefile.toml
       - formal/elf/lake-manifest.json
       - formal/elf/lean-toolchain
@@ -35,6 +36,7 @@ on:
       - formal/lean_sig_asm/run/capture_live_snapshot.py
       - formal/lean_sig_asm/run/linked_layout.py
       - .github/actions/proved-assembly/**
+      - .github/actions/download-linked-elf-checkers/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
   pull_request:
@@ -47,6 +49,7 @@ on:
       - scripts/tier-rustc
       - scripts/check-tiers
       - formal/lean_sig_asm/rustc/**
+      - formal/lean_vm_asm/**
       - formal/elf/lakefile.toml
       - formal/elf/lake-manifest.json
       - formal/elf/lean-toolchain
@@ -65,6 +68,7 @@ on:
       - formal/lean_sig_asm/run/capture_live_snapshot.py
       - formal/lean_sig_asm/run/linked_layout.py
       - .github/actions/proved-assembly/**
+      - .github/actions/download-linked-elf-checkers/**
       - .github/workflows/bindings-ci.yml
       - .github/workflows/linked-elf-checkers-aarch64.yml
   schedule:
@@ -83,6 +87,7 @@ permissions:
 # which fails unless the run enters the proved code. Both read the checkers from CHECKERS, built
 # for the runner's architecture: `check-linked-elf-bins` on x86-64 (elf-verifier) and
 # `check-linked-elf-bins-aarch64` on AArch64 (elf-verifier-aarch64).
+# The same jobs check leanVM's verifier and confirm its entry on an aggregate proof.
 env:
   CHECKERS: ${{ github.workspace }}/formal/lean_sig_asm/.lake/build/bin
   ASSERT_PROVED_ENTRY: ${{ github.workspace }}/formal/lean_sig_asm/run/assert-proved-entry.sh
@@ -108,7 +113,7 @@ jobs:
         run: echo "LEAN_NUM_THREADS=12" >> "$GITHUB_ENV"
       - name: Forbid proof escapes and enforce statement/layering boundaries
         run: |
-          python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm
+          python3 -I formal/tools/escape-scan.py formal/elf formal/lean_sig_asm formal/lean_vm_asm
           python3 -I formal/tools/lakefile-scan.py formal
           python3 -I formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal
       # The Lake build that `sig-asm-proofs.yml` saves from main, which builds these checkers among the rest. A restore
@@ -133,12 +138,20 @@ jobs:
         run: |
           (cd formal/elf && lake build Elf.Binary.Elf64 Elf.Binary.DecodeX64 Elf.Binary.DecodeArm Elf.X64.BinaryBridge Elf.Arm.BinaryBridge)
           (cd formal/lean_sig_asm && lake build check-linked-elf-x64 check-linked-elf-arm)
+          (cd formal/lean_vm_asm && lake build check-linked-elf-vm-x64 check-linked-elf-vm-arm)
       - uses: actions/upload-artifact@v4
         with:
           name: check-linked-elf-bins
           path: |
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-x64
             formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: check-linked-elf-vm-bins
+          path: |
+            formal/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-x64
+            formal/lean_vm_asm/.lake/build/bin/check-linked-elf-vm-arm
           if-no-files-found: error
 
   # A pull request runs the Linux x86-64 platform of each binding; main runs every platform but macOS (each matrix's
@@ -169,7 +182,8 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - name: Check formatting
-        run: cargo fmt --all --check
+        # Without --all: the workspace's members, not their path dependencies (crates/ has its own check, and formal/lean_vm_asm/rustc/vm is pinned source).
+        run: cargo fmt --check
         working-directory: bindings
 
       - name: Check the header copies match
@@ -189,19 +203,18 @@ jobs:
         run: cargo test --release -p lean-pq
         working-directory: bindings
 
-      - uses: actions/download-artifact@v4
+      - uses: ./.github/actions/download-linked-elf-checkers
         with:
-          name: check-linked-elf-bins
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
-      - name: Check verified leanSPHINCS ELF (native .so, pure Lean)
+      - name: Check proved leanSPHINCS and leanVM ELFs (native .so, pure Lean)
         run: |
           cargo build --release -p lean-pq-native
-          chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" target/release/liblean_pq_native.so
+          "$CHECKERS/check-linked-elf-vm-x64" target/release/liblean_pq_native.so
         working-directory: bindings
 
       # Signs and verifies through the library's C ABI, which calls sphincs_verify_checked.
@@ -222,6 +235,8 @@ jobs:
           EOF
           so="$PWD/target/release/liblean_pq_native.so"
           "$ASSERT_PROVED_ENTRY" "$so" -- python3 "$RUNNER_TEMP/native-smoke.py" "$so"
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-x64" "$so" -- \
+            python3 native/scripts/aggregate-smoke.py "$so"
         working-directory: bindings
 
       - name: Lint Rust bindings
@@ -294,22 +309,22 @@ jobs:
         working-directory: bindings/python
 
       - if: runner.os == 'Linux'
-        uses: actions/download-artifact@v4
+        uses: ./.github/actions/download-linked-elf-checkers
         with:
-          name: check-linked-elf-bins
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
         if: runner.os == 'Linux'
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
-      - name: Check verified leanSPHINCS ELF (Python .so, pure Lean)
+      - name: Check proved leanSPHINCS and leanVM ELFs (Python .so, pure Lean)
         if: runner.os == 'Linux'
         run: |
           so=$(.venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
-          chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" --wrappers bool "$so"
           "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- .venv/bin/python -c 'import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(36); l.sphincs_verify(k.public_key, m, k.sign(m))'
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-x64" "$so" -- \
+            .venv/bin/python scripts/aggregate-smoke.py
         working-directory: bindings/python
 
       - name: Check type stubs match runtime
@@ -353,16 +368,15 @@ jobs:
       - name: Run a Maven consumer of the Java bindings
         run: sh bindings/java/scripts/consumer-smoke.sh
 
-      - uses: actions/download-artifact@v4
+      - uses: ./.github/actions/download-linked-elf-checkers
         with:
-          name: check-linked-elf-bins
           path: ${{ env.CHECKERS }}
 
       # The jar bundles bindings/target/release/liblean_pq_native.so as it is (build.gradle.kts).
-      - name: Check verified leanSPHINCS ELF (bundled .so, pure Lean)
+      - name: Check proved leanSPHINCS and leanVM ELFs (bundled .so, pure Lean)
         run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" bindings/target/release/liblean_pq_native.so
+          "$CHECKERS/check-linked-elf-vm-x64" bindings/target/release/liblean_pq_native.so
 
   # The release's Windows build: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships,
   # then loaded from the jar through the per-user cache by a fresh modular consumer.
@@ -431,16 +445,15 @@ jobs:
       - name: Run a NuGet consumer of the .NET bindings
         run: sh bindings/dotnet/scripts/consumer-smoke.sh
 
-      - uses: actions/download-artifact@v4
+      - uses: ./.github/actions/download-linked-elf-checkers
         with:
-          name: check-linked-elf-bins
           path: ${{ env.CHECKERS }}
 
       # The package bundles bindings/target/release/liblean_pq_native.so as it is (Ethereum.LeanPq.csproj).
-      - name: Check verified leanSPHINCS ELF (bundled .so, pure Lean)
+      - name: Check proved leanSPHINCS and leanVM ELFs (bundled .so, pure Lean)
         run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" bindings/target/release/liblean_pq_native.so
+          "$CHECKERS/check-linked-elf-vm-x64" bindings/target/release/liblean_pq_native.so
 
   # The tests against the host (MSVC) build, then a fresh consumer loading the release's Windows
   # build from the package: x86_64-pc-windows-gnu, checked to import only DLLs Windows ships.
@@ -507,17 +520,15 @@ jobs:
           npm test
         working-directory: bindings/node
 
-      - uses: actions/download-artifact@v4
+      - uses: ./.github/actions/download-linked-elf-checkers
         with:
-          name: check-linked-elf-bins
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
         run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
 
-      - name: Check verified leanSPHINCS ELF (Node .node, pure Lean)
+      - name: Check proved leanSPHINCS and leanVM ELFs (Node .node, pure Lean)
         run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-x64" --wrappers bool lean_pq_node.linux-x64-gnu.node
           "$ASSERT_PROVED_ENTRY" --wrappers bool lean_pq_node.linux-x64-gnu.node -- node -e '
             const lpq = require("./index.js")
@@ -526,6 +537,9 @@ jobs:
               const message = Buffer.alloc(36)
               lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
             })().catch((error) => { console.error(error); process.exit(1) })'
+          addon=lean_pq_node.linux-x64-gnu.node
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-x64" "$addon" -- \
+            node scripts/aggregate-smoke.js "$addon"
         working-directory: bindings/node
 
       # napi generates index.js, index.d.ts and the per-platform npm/ packages; they must be committed.
@@ -688,9 +702,8 @@ jobs:
         working-directory: bindings/zig
 
       - if: runner.os == 'Linux'
-        uses: actions/download-artifact@v4
+        uses: ./.github/actions/download-linked-elf-checkers
         with:
-          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
@@ -708,9 +721,9 @@ jobs:
           find "$cache/o" -type f -name test -perm -u+x > "$RUNNER_TEMP/zig-tests"
           test "$(wc -l < "$RUNNER_TEMP/zig-tests")" -eq 1
           test_binary=$(cat "$RUNNER_TEMP/zig-tests")
-          chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$test_binary"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$test_binary" -- "$test_binary"
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$test_binary" -- "$test_binary"
         env:
           BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
           CHECKER: ${{ matrix.platform.checker }}
@@ -726,6 +739,7 @@ jobs:
         run: |
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/zig-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$RUNNER_TEMP/zig-consumer" -- "$RUNNER_TEMP/zig-consumer"
         env:
           CHECKER: ${{ matrix.platform.checker }}
 
@@ -795,9 +809,8 @@ jobs:
         working-directory: bindings/nim
 
       - if: runner.os == 'Linux'
-        uses: actions/download-artifact@v4
+        uses: ./.github/actions/download-linked-elf-checkers
         with:
-          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
@@ -808,9 +821,9 @@ jobs:
       - name: Check the test binary holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked nimcache/test_lean_pq
           "$ASSERT_PROVED_ENTRY" --wrappers checked nimcache/test_lean_pq -- nimcache/test_lean_pq
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" nimcache/test_lean_pq -- nimcache/test_lean_pq
         env:
           CHECKER: ${{ matrix.platform.checker }}
         working-directory: bindings/nim
@@ -830,6 +843,7 @@ jobs:
         run: |
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
         env:
           CHECKER: ${{ matrix.platform.checker }}
 
@@ -918,9 +932,8 @@ jobs:
         working-directory: bindings/go
 
       - if: runner.os == 'Linux'
-        uses: actions/download-artifact@v4
+        uses: ./.github/actions/download-linked-elf-checkers
         with:
-          name: check-linked-elf-bins${{ runner.arch == 'ARM64' && '-aarch64' || '' }}
           path: ${{ env.CHECKERS }}
 
       - name: Install gdb
@@ -930,9 +943,9 @@ jobs:
       - name: Check the test binary holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
-          chmod +x "$CHECKERS"/check-linked-elf-*
           "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$TEST_BINARY"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$TEST_BINARY" -- "$TEST_BINARY" -test.run Sphincs
+          "$ASSERT_PROVED_ENTRY" --vm --checker "$CHECKERS/check-linked-elf-vm-$CHECKER" "$TEST_BINARY" -- "$TEST_BINARY" -test.run '^TestAggregateRecursively$'
         env:
           CHECKER: ${{ matrix.platform.checker }}
           TEST_BINARY: ${{ matrix.platform.test_binary }}

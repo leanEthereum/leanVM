@@ -65,8 +65,13 @@ requires "nim >= 2.2.12"
 requires "$requirement"
 EOF
 
-# The README's example is the program: it asserts its own results.
-sed -n '/^## Example$/,/^## /p' "$readme" | sed -n '/^```nim$/,/^```$/p' | sed '1d;$d' > src/consumer.nim
+# Insert the README's aggregate example into main, after the signature checks.
+example() { sed -n "/^## $1\$/,/^## /p" "$readme" | sed -n '/^```nim$/,/^```$/p' | sed '1d;$d'; }
+{
+    example Example | sed '$d'
+    example Aggregate | sed 's/^./  &/'
+    printf '\nmain()\n'
+} > src/consumer.nim
 test -s src/consumer.nim
 
 nimble --nimbleDir:"$project/nimbledir" -y build -d:release --mm:refc --threads:on -d:leanPqNativeUrl="$native_url"

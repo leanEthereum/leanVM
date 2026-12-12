@@ -12,7 +12,7 @@ from affected import ALL, LEAN, NONE, RUST, SCANS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DEPENDENTS = affected.dependents(ROOT)
-READERS = RUST | {"statement", "lean_vm"}
+READERS = RUST | {"statement", "lean_vm", "vm_asm"}
 
 
 def select(*paths):
@@ -24,13 +24,17 @@ class LeanTests(unittest.TestCase):
     def test_a_project_selects_the_projects_that_require_it(self):
         cases = {
             "formal/Statement/Theorems.lean": LEAN,
-            "formal/common/Common.lean": {"common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm"},
-            "formal/lean_xmss/XmssSecurity.lean": {"lean_xmss", "lean_vm"},
-            "formal/lean_sphincs/Sphincs.lean": {"lean_sphincs", "lean_vm"},
-            "formal/lean_da/LeanDa.lean": {"lean_da", "lean_vm"},
-            "formal/lean_vm/LeanVM/Cli/GuestCase.lean": {"lean_vm"},
-            "formal/elf/Elf.lean": {"sig_asm"},
-            "formal/lean_sig_asm/rustc/build.sh": {"sig_asm"},
+            "formal/common/Common.lean": {"common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "vm_asm"},
+            "formal/lean_xmss/XmssSecurity.lean": {"lean_xmss", "lean_vm", "vm_asm"},
+            "formal/lean_sphincs/Sphincs.lean": {"lean_sphincs", "lean_vm", "vm_asm"},
+            "formal/lean_da/LeanDa.lean": {"lean_da", "lean_vm", "vm_asm"},
+            "formal/lean_vm/LeanVM/Cli/GuestCase.lean": {"lean_vm", "vm_asm"},
+            "formal/elf/Elf.lean": {"sig_asm", "vm_asm"},
+            "formal/lean_sig_asm/NativeRustcX64/Mem/Memcpy.lean": {"sig_asm", "vm_asm"},
+            "formal/lean_sig_asm/rustc/build.sh": {"sig_asm", "vm_asm"},
+            "formal/lean_vm_asm/rustc/build.sh": {"vm_asm"},
+            "formal/lean_vm/scripts/export-verifier-fixtures-rust.sh": {"lean_vm", "vm_asm"},
+            "formal/Statement/Verifier/Transcript.lean": LEAN,
         }
         for path, groups in cases.items():
             self.assertEqual(select(path), groups, path)
@@ -48,7 +52,7 @@ class LeanTests(unittest.TestCase):
 
     def test_the_rust_reads_these_lean_files(self):
         self.assertEqual(select("formal/Statement/LeanVmVerifier.lean"), LEAN | RUST)
-        self.assertEqual(select("formal/lean_vm/scripts/guest-export/src/main.rs"), {"lean_vm", "statement"})
+        self.assertEqual(select("formal/lean_vm/scripts/guest-export/src/main.rs"), {"lean_vm", "statement", "vm_asm"})
 
     def test_every_lean_file_that_the_rust_names_selects_rust(self):
         lean = re.compile(r'"((?:formal/)?[\w./-]+\.lean)"')
@@ -96,6 +100,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_what_a_job_calls_selects_that_job(self):
         self.assertEqual(select(".github/workflows/sig-asm-proofs.yml"), {"sig_asm"})
+        self.assertEqual(select(".github/workflows/vm-asm-proofs.yml"), {"vm_asm"})
         self.assertEqual(select(".github/actions/proved-assembly/action.yml"), {"sig_asm"})
         self.assertEqual(select(".github/scripts/sde-host.py"), {"rust"})
 
@@ -177,11 +182,17 @@ class OtherTests(unittest.TestCase):
                                 ".agents/skills/review-pr/SKILL.md", ".github/workflows/doc.yml"), NONE)
 
     def test_what_the_sig_asm_job_reads_selects_it(self):
-        for path in ("formal/lean_sig_asm/TCB.md", "bindings/README.md", "bindings/Cargo.lock",
-                     "bindings/.cargo/config.toml", "bindings/native/src/lib.rs", "bindings/proved_sphincs/build.rs",
-                     "bindings/go/sphincs.go", "bindings/zig/include/lean_pq_native.h"):
+        for path in ("formal/lean_sig_asm/TCB.md", "bindings/go/sphincs.go", "bindings/zig/include/lean_pq_native.h"):
             self.assertEqual(select(path), {"sig_asm"}, path)
         self.assertEqual(select("bindings/python/src/lib.rs"), NONE)
+
+    def test_what_the_vm_asm_job_reads_selects_it(self):
+        self.assertEqual(select("formal/lean_vm_asm/TCB.md"), {"vm_asm"})
+        for path in ("bindings/README.md", "bindings/Cargo.lock", "bindings/.cargo/config.toml",
+                     "bindings/native/src/lib.rs", "bindings/rust/src/aggregate.rs",
+                     "bindings/proved_sphincs/build.rs", "bindings/proved_vm/build.rs",
+                     "bindings/proved_build/src/lib.rs"):
+            self.assertEqual(select(path), {"sig_asm", "vm_asm"}, path)
 
     def test_an_empty_diff_selects_nothing(self):
         self.assertEqual(select(), NONE)

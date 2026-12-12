@@ -93,7 +93,7 @@ STATEMENT_KEYS = {"name", "version", "defaultTargets", "leanOptions", "lean_lib"
 STATEMENT_LIB_KEYS = {"name", "srcDir", "globs"}
 STATEMENT_OPTIONS = {"warningAsError": True, "autoImplicit": False, "relaxedAutoImplicit": False,
                      "pp": {"unicode": {"fun": True}}}
-PROOF_PROJECTS = ("common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "lean_sig_asm")
+PROOF_PROJECTS = ("common", "lean_xmss", "lean_sphincs", "lean_da", "lean_vm", "lean_sig_asm", "lean_vm_asm")
 # Each project's own module prefixes: its libraries' roots and globs stay under them.
 PREFIXES = {
     "common": ("Common",),
@@ -105,6 +105,8 @@ PREFIXES = {
     "elf": ("Elf", "RustcIngest"),
     "lean_sig_asm": ("Native", "NativeRustc", "NativeRustcArm", "NativeRustcX64", "SphincsAsm",
                      "SphincsAsmStatement", "SphincsAsmWitness"),
+    "lean_vm_asm": ("NativeVm", "NativeRustcVm", "NativeRustcVmArm", "NativeRustcVmX64", "VmAsm",
+                    "VmAsmStatement", "VmAsmWitness"),
 }
 GLOB = re.compile(r"Statement(\.\w+)+(\.\+)?", re.ASCII)
 MODULE = re.compile(r"[A-Za-z_][A-Za-z0-9_']*(\.[A-Za-z_][A-Za-z0-9_']*)*")

@@ -198,6 +198,10 @@ fn rejects_tampered_and_truncated_bytes() {
     // Mutation 1: flip the last bit, inside the proof.
     let mut tampered = bytes.clone();
     *tampered.last_mut().unwrap() ^= 1;
+    assert_eq!(
+        Aggregate::from_bytes(&tampered, &claims, &[]).unwrap_err(),
+        Error::AggregateRejected
+    );
 
     // Mutation 2: drop the last byte.
     let truncated = &bytes[..bytes.len() - 1];
@@ -207,7 +211,7 @@ fn rejects_tampered_and_truncated_bytes() {
     moved[8] ^= 1;
 
     // Each fails against the proof's own claims.
-    for mutated in [&tampered[..], truncated, &moved[..]] {
+    for mutated in [truncated, &moved[..]] {
         let error = Aggregate::from_bytes(mutated, &claims, &[]).unwrap_err();
         assert!(
             matches!(error, Error::MalformedAggregate | Error::AggregateRejected),
@@ -237,4 +241,20 @@ fn rejects_more_threads_than_the_machine_runs() {
             ..
         })
     ));
+}
+
+#[test]
+fn linux_uses_proved_vm_assembly() {
+    #[cfg(all(
+        target_os = "linux",
+        target_pointer_width = "64",
+        target_endian = "little",
+        any(target_arch = "x86_64", target_arch = "aarch64")
+    ))]
+    const {
+        assert!(
+            proved_vm::USING_PROVED_ASM,
+            "Linux x86_64/aarch64 bindings must execute the proved leanVM verifier assembly"
+        );
+    }
 }

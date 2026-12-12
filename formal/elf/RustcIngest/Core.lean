@@ -12,8 +12,9 @@ are separate because Kraken's AArch64 and x86-64 declare the same root names.
 
 For each scheme, the core functions are those reachable from its entry (`<scheme>_verify`) by
 calls, jumps and references to other functions, without entering the two panic entries of `core`
-(`isPanic`). Each has a Lean name: the one the caller's table of names gives it, else its
-`shortName`. A
+(`isPanic`). Each has a Lean name: the one the caller's table of names gives it (`readNames`: a line
+`<symbol> <Name>` each), else its `shortName`. A scheme's modules are under `Code/<dir>/`, `dirOf` its
+name. A
 function of rustc's assembly starts at `name:` followed by `.Lfunc_begin<n>:` and ends at
 `.Lfunc_end<n>:`. Its text keeps instructions and labels, and the directives inside it the
 architecture keeps (`Arch.bodyDirective`: x86-64's loop alignment, but for an alignment directive that pads
@@ -158,6 +159,25 @@ def functions (ls : Array String) : Except String (Array AsmFn) := do
       else i := i + 1
     | _, _ => i := i + 1
   return fns
+
+/-- Read assembly, omitting only `.p2align 4` sites recorded as empty by the assembler pass.
+Use one-based line numbers so each omission points to its directive in the pinned input. -/
+def readAssembly (asm : System.FilePath) (emptyAligns : Option System.FilePath) : IO String := do
+  let text ← IO.FS.readFile asm
+  let some file := emptyAligns | return text
+  let mut lines := (text.splitOn "\n").toArray
+  let mut prev := 0
+  for row in (← IO.FS.readFile file).splitOn "\n" do
+    if row.isEmpty then continue
+    let some n := row.toNat? | throw <| IO.userError s!"{file}: invalid line number {row}"
+    unless prev < n && n ≤ lines.size do
+      throw <| IO.userError s!"{file}: duplicate or out-of-range line number {n}"
+    let words := ((trimStr lines[n - 1]!).replace "\t" " ").splitOn " " |>.filter (!·.isEmpty)
+    unless words == [".p2align", "4"] do
+      throw <| IO.userError s!"{asm}:{n}: expected an empty .p2align 4"
+    lines := lines.set! (n - 1) ""
+    prev := n
+  return "\n".intercalate lines.toList
 
 /-- The data items of the assembly: each label of a data section, with its line and the directives
 after it up to its `.size`. -/
@@ -393,6 +413,14 @@ def capitalize (s : String) : String :=
   | c :: cs => String.ofList (c.toUpper :: cs)
   | [] => s
 
+/-- The directory and namespace of a scheme's modules: `Vm` for `leanvm`, else its capitalized name. -/
+def dirOf (scheme : String) : String :=
+  if scheme == "leanvm" then "Vm" else capitalize scheme
+
+/-- Whether to emit `Labels` for `schemes`: not for `leanvm`, whose program is too long for a kernel
+search of it per label; its proofs place labels by their distinct-label lemmas. -/
+def labelsFor (schemes : Array String) : Bool := !schemes.contains "leanvm"
+
 variable {I C : Type} [ToExpr I] [ToExpr C] [BEq I] [BEq C]
 
 /-! ## Functions -/
@@ -516,6 +544,8 @@ def blockStarts (arch : Arch I C) (prog : Array (Kraken.Directive I C)) : Array 
 /-- A scheme's ingested program. -/
 structure Scheme (I C : Type) where
   name : String
+  /-- The directory of its modules under `Code/`, and its namespace. -/
+  dir : String
   /-- Its core functions, in the assembly's order. -/
   fns : Array (Fn I C)
   /-- The panic entries it calls, in `panicSuffixes`' order. -/
@@ -589,7 +619,7 @@ def ingestScheme (arch : Arch I C) (env : Environment) (names : Std.HashMap Stri
     throw <| IO.userError s!"{scheme}: two core functions with one Lean name"
   let alignments ← rodata'.mapM fun (l, _) => do
     return (l, ← IO.ofExcept (dataAlignment ls (pos l)))
-  return { name := scheme, fns := core, traps, rodata := rodata', alignments }
+  return { name := scheme, dir := dirOf scheme, fns := core, traps, rodata := rodata', alignments }
 
 /-! ## Emission -/
 
@@ -837,7 +867,7 @@ def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : 
       s!"def code : Program := List.flatten [{", ".intercalate pieces}]\n\n" ++
       s!"end\n\nend {cns}\n")
   for s in schemes do
-    let S := capitalize s.name
+    let S := s.dir
     let ns := s!"{arch.ns}.{S}"
     let mut fnNs : Array (Fn I C × String) := #[]
     for f in s.fns do
@@ -938,11 +968,22 @@ def emit (arch : Arch I C) (env : Environment) (schemes : Array (Scheme I C)) : 
         header doc [schemeMod] ++ s!"namespace {ns}\n\n" ++ sequential ++ labLemmas ++ s!"end {ns}\n")
   -- The root.
   let mods := (if commonFns.isEmpty then [] else [programMod]) ++ schemes.toList.flatMap fun s =>
-    [s!"{arch.ns}.Code.{capitalize s.name}.Offsets"] ++
-      (if arch.labels then [s!"{arch.ns}.Code.{capitalize s.name}.Labels"] else [])
-  let doc := s!"# rustc's code for the signature verifiers, ingested\n\nThe programs, their blocks' indices and their labels' indices, derived during elaboration."
+    [s!"{arch.ns}.Code.{s.dir}.Offsets"] ++
+      (if arch.labels then [s!"{arch.ns}.Code.{s.dir}.Labels"] else [])
+  let what := if schemes.all (·.name == "leanvm") then "the leanVM verifier" else "the signature verifiers"
+  let doc := s!"# rustc's code for {what}, ingested\n\nThe programs, their blocks' indices and their labels' indices, derived during elaboration."
   files := files.push (modPath s!"{arch.ns}.Code", header doc mods)
   return files
+
+/-- The table of Lean names: a line `<symbol> <Name>` each. -/
+def readNames (path : System.FilePath) : IO (Std.HashMap String String) := do
+  let mut m := {}
+  for line in (← IO.FS.readFile path).splitOn "\n" do
+    match (trimStr line).splitOn " " with
+    | [""] => pure ()
+    | [sym, name] => m := m.insert sym name
+    | _ => throw <| IO.userError s!"{path}: bad line {line}"
+  return m
 
 end
 

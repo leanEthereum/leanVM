@@ -150,6 +150,16 @@ theorem decodeX64_rejects_f6_slash1 :
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0xF6, 0xC8, 0x01]) 0 0x1000).isOk = false := by
   decide +kernel
 
+example :
+    NativeRustc.Binary.X64.decodeX64Instr ⟨#[0x6A, 0x80]⟩ 0 0x1000 =
+      .ok (.regular .W64 .W64 (.push (.imm (.int64 (-128)))), 2) := by
+  rfl
+
+example :
+    NativeRustc.Binary.X64.decodeX64Instr ⟨#[0x68, 0, 0, 0, 0x80]⟩ 0 0x1000 =
+      .ok (.regular .W64 .W64 (.push (.imm (.int64 (-2147483648)))), 5) := by
+  rfl
+
 /-- The decoder's instruction and length for the bytes at `0x1000`. -/
 private def decodesTo (bs : List UInt8) (i : Instr) (n : Nat) : Bool :=
   match NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk bs.toArray) 0 0x1000 with
@@ -183,6 +193,13 @@ theorem decodeX64_mov16_store_imm_negative :
     decodesTo [0x66, 0xc7, 0x44, 0x24, 0x08, 0x00, 0x80] ⸨instr| movw $-32768, 8(%rsp) ⸩ 7 = true := by
   decide +kernel
 
+/-- The 16-bit compares read and compare the degree and indices of packed terms. -/
+theorem decodeX64_cmp16 :
+    decodesTo [0x66, 0x41, 0x83, 0xF9, 0x03] ⸨instr| cmpw $3, %r9w ⸩ 5 = true ∧
+    decodesTo [0x66, 0x45, 0x39, 0x0A] ⸨instr| cmpw %r9w, (%r10) ⸩ 4 = true ∧
+    decodesTo [0x66, 0x43, 0x3B, 0x2C, 0x63] ⸨instr| cmpw (%r11,%r12,2), %bp ⸩ 5 = true := by
+  decide +kernel
+
 /-- `rep movsq`, `rep movsl` and `rep movsb` decode to the instructions Kraken parses from their
 text; every other `0xF3` form stays rejected. -/
 theorem decodeX64_rep_movs :
@@ -194,8 +211,8 @@ theorem decodeX64_rep_movs :
   decide +kernel
 
 /-- Negative kernel regression: every other `0x66`-prefixed form stays rejected: with `REX.W`, the
-load `mov r16, r/m16`, a repeated prefix, `add r/m16, r16`, and a register destination (the
-third-last test shows the memory `mov m16, imm16` accepted). -/
+load `mov r16, r/m16`, a repeated prefix, `add r/m16, r16`, and a register destination for MOV.
+Group `0x83` accepts only the 16-bit compare. -/
 theorem decodeX64_rejects_other_0x66 :
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x48, 0x89, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x8B, 0x44, 0x24, 0x32]) 0 0x1000).isOk = false ∧
@@ -203,7 +220,8 @@ theorem decodeX64_rejects_other_0x66 :
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x01, 0xC0]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x89, 0xC8]) 0 0x1000).isOk = false ∧
     (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xC7, 0x44, 0x24, 0x08, 0x34, 0x12]) 0 0x1000).isOk = true ∧
-    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xC7, 0xC0, 0x34, 0x12]) 0 0x1000).isOk = false := by
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0xC7, 0xC0, 0x34, 0x12]) 0 0x1000).isOk = false ∧
+    (NativeRustc.Binary.X64.decodeX64Instr (ByteArray.mk #[0x66, 0x41, 0x83, 0xC1, 0x03]) 0 0x1000).isOk = false := by
   decide +kernel
 
 /-- Negative kernel regression (Attack B): two `PT_LOAD` segments sharing a 4 KiB virtual page

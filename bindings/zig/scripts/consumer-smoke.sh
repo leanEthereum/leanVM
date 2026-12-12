@@ -43,8 +43,13 @@ pub fn build(b: *std.Build) void {
 }
 EOF
 
-# The README's example is the program: it asserts its own results.
-sed -n '/^## Example$/,/^## /p' "$readme" | sed -n '/^```zig$/,/^```$/p' | sed '1d;$d' > src/main.zig
+# Insert the README's aggregate example into main, before its closing brace.
+example() { sed -n "/^## $1\$/,/^## /p" "$readme" | sed -n '/^```zig$/,/^```$/p' | sed '1d;$d'; }
+{
+    example Example | sed '$d'
+    example Aggregate | sed 's/^./    &/'
+    printf '}\n'
+} > src/main.zig
 test -s src/main.zig
 
 zig build -Doptimize=ReleaseSafe

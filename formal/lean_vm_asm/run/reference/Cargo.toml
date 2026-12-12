@@ -1,0 +1,18 @@
+[package]
+name = "native-vm-reference"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Its own workspace, outside the repository's: built only by `run/check.sh`.
+[workspace]
+
+[[bin]]
+name = "reference"
+path = "src/main.rs"
+
+[dependencies]
+# leanVM's deployed verifier, the cases' reference.
+verifier = { path = "../../../../crates/verifier" }
+# The verifier under test, for `prepare` and `WORK_WORDS`.
+leanvm-native-vm = { path = "../../rustc/vm" }

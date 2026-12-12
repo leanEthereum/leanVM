@@ -10,6 +10,13 @@ license = "MIT OR Apache-2.0"
 [dependencies]
 lean_sphincs = { workspace = true }
 
+[build-dependencies]
+proved-build = { workspace = true }
+
+# `cargo machete` misses the build script's use of proved-build.
+[package.metadata.cargo-machete]
+ignored = ["proved-build"]
+
 [lints.rust]
 missing_docs = "warn"
 unreachable_pub = "warn"

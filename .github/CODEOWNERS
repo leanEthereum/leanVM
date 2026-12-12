@@ -1,10 +1,11 @@
-# Owners of the machine-code proofs of the signature verifiers (`formal/elf`, `formal/lean_sig_asm`) and their CI.
-# `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that every file of those two
-# projects in the import closure of their statements, every root witness and every pinned assembly hash matches a
-# rule with owners below.
+# Owners of the machine-code proofs (`formal/elf`, `formal/lean_sig_asm`, `formal/lean_vm_asm`) and their CI.
+# `formal/tools/statement-scan.py --codeowners .github/CODEOWNERS formal` checks that every file of those
+# projects in the import closure of their statements, every root witness and every pinned assembly hash matches
+# a rule with owners below.
 
 # CI
 /.github/workflows/sig-asm-proofs.yml @codygunton @dhsorens
+/.github/workflows/vm-asm-proofs.yml @codygunton @dhsorens
 /.github/workflows/linked-elf-checkers-aarch64.yml @codygunton @dhsorens
 /.github/actions/proved-assembly/ @codygunton @dhsorens
 
@@ -22,10 +23,24 @@
 /formal/lean_sig_asm/NativeRustcX64/Rodata/Names.lean @codygunton @dhsorens
 /formal/lean_sig_asm/NativeRustcX64/Wrapper/Code/ @codygunton @dhsorens
 /formal/lean_sig_asm/rustc/ @codygunton @dhsorens
+/formal/lean_vm_asm/VmAsm/ @codygunton @dhsorens
+/formal/lean_vm_asm/NativeVm/Entry.lean @codygunton @dhsorens
+/formal/lean_vm_asm/NativeVm/Entry/Data.lean @codygunton @dhsorens
+/formal/lean_vm_asm/NativeVm/Model/Program/Prepare.lean @codygunton @dhsorens
+/formal/lean_vm_asm/NativeVm/Model/Field/ScaledParams.lean @codygunton @dhsorens
+/formal/lean_vm_asm/NativeVm/Transcript/Layout.lean @codygunton @dhsorens
+/formal/lean_vm_asm/NativeRustcVm/Mem/Basic.lean @codygunton @dhsorens
+/formal/lean_vm_asm/NativeRustcVmArm/Code/ @codygunton @dhsorens
+/formal/lean_vm_asm/NativeRustcVmArm/Rodata/Names.lean @codygunton @dhsorens
+/formal/lean_vm_asm/NativeRustcVmX64/Code/ @codygunton @dhsorens
+/formal/lean_vm_asm/NativeRustcVmX64/Rodata/Names.lean @codygunton @dhsorens
+/formal/lean_vm_asm/rustc/ @codygunton @dhsorens
 
 # The linked-ELF checkers, whose defaults are the release gate, and the empirical checks
 /formal/lean_sig_asm/cli/ @codygunton @dhsorens
 /formal/lean_sig_asm/run/ @codygunton @dhsorens
+/formal/lean_vm_asm/cli/ @codygunton @dhsorens
+/formal/lean_vm_asm/run/ @codygunton @dhsorens
 
 # Build configuration of the assembly-route proofs: the dependencies they are checked against
 /formal/elf/lakefile.toml @codygunton @dhsorens
@@ -34,6 +49,9 @@
 /formal/lean_sig_asm/lakefile.toml @codygunton @dhsorens
 /formal/lean_sig_asm/lake-manifest.json @codygunton @dhsorens
 /formal/lean_sig_asm/lean-toolchain @codygunton @dhsorens
+/formal/lean_vm_asm/lakefile.toml @codygunton @dhsorens
+/formal/lean_vm_asm/lake-manifest.json @codygunton @dhsorens
+/formal/lean_vm_asm/lean-toolchain @codygunton @dhsorens
 
 # Reusable ELF host, binary decoder, bridge, and assembly ingestion dependencies of statements
 /formal/elf/Elf/ElfWitness.lean @codygunton @dhsorens

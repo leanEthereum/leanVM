@@ -62,6 +62,8 @@ On Linux `x86_64`, the build script of `python`, and that of `node` for glibc ta
 
 The proved wrapper uses `wrapperStackSize` bytes of stack below its entry stack pointer: 17168 on `x86_64` and 17232 on `aarch64` (`formal/lean_sig_asm/SphincsAsm/Statement/{X64,Arm}.lean`). A caller on a custom stack must reserve that much, plus the 8-byte return address slot on `x86_64`, plus room for its own frames and the library's Rust frames between the call and the wrapper.
 
+The leanVM verifier's stack budget is 18,768 bytes on `x86_64` and 19,344 bytes on `aarch64`, plus the 8-byte x86-64 return address and caller frames. The verifier uses 100,196 64-bit words of working area (801,568 bytes).
+
 Where your build does the final link, it must keep the instructions:
 
 - Go: set `CGO_LDFLAGS=-Wl,--no-relax`, or pass `-ldflags='-linkmode=external -extldflags=-Wl,--no-relax'`, to `go build`, `go test` and `go install` ([Go](go/README.md#linking-on-linux)). A plain `go build` on `amd64` with GNU `ld` works but does not hold the proved code.

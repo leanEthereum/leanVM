@@ -7,6 +7,7 @@ The Lean values are `sphincsStackSize` and `wrapperStackSize` of `SphincsAsm.Sta
 `bindings/proved_sphincs/src/lib.rs` and `formal/lean_sig_asm/TCB.md`. A copy passes when every
 five-digit number in it (`22320` or `22,320`) other than a size (`10002-byte`) is one of the four
 Lean values, and both `wrapperStackSize` values appear in it.
+In the bindings README, only the signature `wrapperStackSize` paragraph is checked.
 
 Before the check, a self-test plants a stale budget and a missing one in a temporary copy and
 expects both rejected.
@@ -54,6 +55,22 @@ def problems(text: str, allowed: set[int], wrappers: tuple[int, int]) -> list[st
     return out
 
 
+def signature_budget_paragraph(text: str) -> str:
+    paragraphs = [p for p in text.split("\n\n") if "`wrapperStackSize` bytes of stack" in p]
+    if len(paragraphs) != 1:
+        raise ValueError(f"expected one signature wrapperStackSize paragraph, found {len(paragraphs)}")
+    return paragraphs[0]
+
+
+def copy_problems(rel: str, text: str, allowed: set[int], wrappers: tuple[int, int]) -> list[str]:
+    if rel == "bindings/README.md":
+        try:
+            text = signature_budget_paragraph(text)
+        except ValueError as exc:
+            return [str(exc)]
+    return problems(text, allowed, wrappers)
+
+
 def self_test(allowed: set[int], wrappers: tuple[int, int]) -> None:
     good = f"{wrappers[0]:,} on x86-64 and {wrappers[1]} on AArch64"
     assert problems(good, allowed, wrappers) == [], good
@@ -63,6 +80,14 @@ def self_test(allowed: set[int], wrappers: tuple[int, int]) -> None:
     assert problems(stale, allowed, wrappers), stale
     missing = f"{wrappers[0]} on x86-64"
     assert problems(missing, allowed, wrappers), missing
+    readme = "bindings/README.md"
+    signature = "The proved wrapper uses `wrapperStackSize` bytes of stack: "
+    vm = "\n\nThe VM uses 18,768 bytes of stack and 100,196 working words."
+    assert copy_problems(readme, signature + good + vm, allowed, wrappers) == []
+    assert copy_problems(readme, signature + stale + vm, allowed, wrappers)
+    assert copy_problems(readme, signature + missing + vm, allowed, wrappers)
+    assert copy_problems(readme, vm, allowed, wrappers)
+    assert copy_problems(readme, signature + good + "\n\n" + signature + good, allowed, wrappers)
 
 
 def main() -> int:
@@ -72,7 +97,7 @@ def main() -> int:
     self_test(allowed, wrappers)
     failed = False
     for rel in COPIES:
-        for p in problems((REPO / rel).read_text(), allowed, wrappers):
+        for p in copy_problems(rel, (REPO / rel).read_text(), allowed, wrappers):
             print(f"error: {rel}: {p}", file=sys.stderr)
             failed = True
     if failed:

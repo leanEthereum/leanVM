@@ -40,8 +40,13 @@ cd "$project"
 go mod init example.com/consumer
 go get "$module@v$version"
 
-# The README's example section, up to the next heading, is the program; it exits non-zero on any error.
-sed -n '/^## Example$/,/^## /p' "$readme" | sed -n '/^```go$/,/^```$/p' | sed '1d;$d' > main.go
+# Insert the README's aggregate example into main, before its closing brace.
+example() { sed -n "/^## $1\$/,/^## /p" "$readme" | sed -n '/^```go$/,/^```$/p' | sed '1d;$d'; }
+{
+    example Example | sed '$d'
+    example Aggregate | sed 's/^./    &/'
+    printf '}\n'
+} > main.go
 test -s main.go
 
 # -ldflags=-v logs the external link command, which shows the platform's link line.

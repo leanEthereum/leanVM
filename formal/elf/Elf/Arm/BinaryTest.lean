@@ -131,6 +131,40 @@ theorem miniElf_rejects_missing_gnu_stack :
     (verifyArmElf miniSpec (mkMiniArmElf miniCodeWords miniRoBytes (stackType := 0)) miniLay).isOk = false := by
   decide +kernel
 
+/-- The VM's `umull x8, w9, w8` decodes to `UMADDL` with `XZR` as the accumulator. -/
+theorem decodeArm_umull :
+    ((NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9ba87d28).toOption ==
+      some (⟨.W64, .UMADDL (.low (.reg .X8) .W64) (.low (.reg .X9) .W32)
+        (.low (.reg .X8) .W32) (.low .XZR .W64)⟩ : Instr)) = true := by
+  decide +kernel
+
+/-- The VM's `umaddl x9, w8, w9, x19` keeps the nonzero accumulator. -/
+theorem decodeArm_umaddl :
+    ((NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9ba94d09).toOption ==
+      some (⟨.W64, .UMADDL (.low (.reg .X9) .W64) (.low (.reg .X8) .W32)
+        (.low (.reg .X9) .W32) (.low (.reg .X19) .W64)⟩ : Instr)) = true := by
+  decide +kernel
+
+/-- The unallocated `sf=0` variant and the distinct `UMSUBL` opcode are not `UMADDL`. -/
+theorem decodeArm_rejects_umaddl_neighbors :
+    (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x1ba94d09).isOk = false ∧
+    (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9ba9cd09).isOk = false := by
+  decide +kernel
+
+/-- The VM's `umulh x8, x22, x26` has three 64-bit operands and no accumulator. -/
+theorem decodeArm_umulh :
+    ((NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9bda7ec8).toOption ==
+      some (⟨.W64, .UMULH (.low (.reg .X8) .W64) (.low (.reg .X22) .W64)
+        (.low (.reg .X26) .W64)⟩ : Instr)) = true := by
+  decide +kernel
+
+/-- Reject unallocated `UMULH` variants with `sf=0`, `bit15=1`, or `Ra != 31`. -/
+theorem decodeArm_rejects_umulh_neighbors :
+    (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x1bda7ec8).isOk = false ∧
+    (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9bdafec8).isOk = false ∧
+    (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9bda7ac8).isOk = false := by
+  decide +kernel
+
 /-- Negative kernel regression: unallocated `ADD` immediate with `bit 23 = 1` (`0x9191f646`) is rejected. -/
 theorem decodeArm_rejects_add_imm_bit23 :
     (NativeRustc.Binary.Arm.decodeArmWord 0x1000 0x9191f646).isOk = false := by
