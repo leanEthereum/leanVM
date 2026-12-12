@@ -359,20 +359,20 @@ def memoryIfAny (f : FlushesC) (flags : List ℕ) (address : FormC) (count : ℕ
 /-- `Flushes.memory_cols`. -/
 def memoryCols (f : FlushesC) (address : FormC) (count : ℕ) (columns : List ℕ) : FlushesC :=
   f.memory address count
-    (columns.map (FormC.col ·) ++ List.replicate (2 - columns.length) (FormC.const .zero))
+    (columns.map (FormC.col ·) ++ List.replicate (3 - columns.length) (FormC.const .zero))
 
 end FlushesC
 
 /-- `flushes_arith(opcode, multiply)`, symbolically. -/
 def flushesArithC (opcode : ℕ) (multiply : Bool) : FlushesC :=
   let c := columnIndexByName arithColumns
-  let va := [c "va_0", c "va_1"]
-  let vb := [c "vb_0", c "vb_1"]
+  let va := [c "va_0", c "va_1", c "va_2"]
+  let vb := [c "vb_0", c "vb_1", c "vb_2"]
   let result : List FormC :=
     if multiply then
       towerLanes.map fun lane ↦
-        FormC.sum (lane.map fun (j, k, e) ↦ FormC.prod (va.getD j 0) (vb.getD k 0) e)
-    else (List.range 2).map fun i ↦ (FormC.col (va.getD i 0)).add (FormC.col (vb.getD i 0))
+        FormC.sum (lane.map fun (j, k) ↦ FormC.prod (va.getD j 0) (vb.getD k 0))
+    else (List.range 3).map fun i ↦ (FormC.col (va.getD i 0)).add (FormC.col (vb.getD i 0))
   let f : FlushesC := {}
   let f := f.stateStep (c "pc") (c "fp")
   let f := f.bytecode (c "pc") (c "cnt_bc") opcode
@@ -385,11 +385,11 @@ def flushesArithC (opcode : ℕ) (multiply : Bool) : FlushesC :=
 /-- `flushes_set()`, symbolically. -/
 def flushesSetC : FlushesC :=
   let c := columnIndexByName setColumns
-  let k := [c "k_0", c "k_1"]
+  let k := [c "k_0", c "k_1", c "k_2"]
   let f : FlushesC := {}
   let f := f.stateStep (c "pc") (c "fp")
   let f := f.bytecode (c "pc") (c "cnt_bc") opSet
-    (FormC.col (c "o") :: k.map (FormC.col ·) ++ [FormC.const .zero, FormC.const .zero])
+    (FormC.col (c "o") :: k.map (FormC.col ·) ++ [FormC.const .zero])
   f.memoryCols (FormC.prod (c "fp") (c "o")) (c "cnt") k
 
 /-- `flushes_deref()`, symbolically. -/
@@ -399,11 +399,11 @@ def flushesDerefC : FlushesC :=
   let fp := c "fp"
   let fPc := c "f_pc"
   let fFp := c "f_fp"
-  let v3 := [c "v3_0", c "v3_1"]
+  let v3 := [c "v3_0", c "v3_1", c "v3_2"]
   let gated := fun lane ↦ [FormC.col lane, FormC.prod fPc lane, FormC.prod fFp lane]
   let store : List FormC :=
     [FormC.sum (gated (v3.getD 0 0) ++ [FormC.prod fPc pc 2, FormC.prod fFp fp]),
-      FormC.sum (gated (v3.getD 1 0))]
+      FormC.sum (gated (v3.getD 1 0)), FormC.sum (gated (v3.getD 2 0))]
   let f : FlushesC := {}
   let f := f.stateStep pc fp
   let f := f.bytecode pc (c "cnt_bc") opDeref
@@ -474,12 +474,12 @@ def flushesKeccakC : FlushesC :=
           (lane (pick h (LeanVM.Semantics.cellLanes true cell))) (flag keccakFlagOdd)
           (some (c "fill")) ::
         (keccakLimbTerms cell (h = 1)).toList.map (FormC.prod val ·))
-    f.memory (address cell) (keccakCnt + cell) values) f
+    f.memory (address cell) (keccakCnt + cell) (values ++ [FormC.const .zero])) f
   let f := (List.range keccakSlotCells).foldl (fun f k ↦
     let (lo, hi) := keccakSlotLimbs k
     let values := [FormC.prod val lo, match hi with
       | some hi => FormC.prod val hi
-      | none => FormC.const .zero]
+      | none => FormC.const .zero, FormC.const .zero]
     f.memory (FormC.prod fp (oX.getD (k / 2) 0) (k % 2)) (keccakCnt + keccakStateCells + k)
       values) f
   let placed := fun (base : FormC) (k : ℕ) ↦
@@ -494,11 +494,11 @@ def flushesKeccakC : FlushesC :=
     let hi := layoutLimbC (lane (LeanVM.Semantics.cellLanes false cell).2)
       (lane (LeanVM.Semantics.cellLanes true cell).2) (flag keccakFlagOutOdd) none
     let address := FormC.prod fp (c "o_out") cell
-    if cell = 0 then f.memory address (base + cell) [placed lo 0, placed hi 1]
+    if cell = 0 then f.memory address (base + cell) [placed lo 0, placed hi 1, FormC.const .zero]
     else if cell = 1 then
       f.memoryIfAny [flag keccakFlagOutTwo, flag keccakFlagOutAll] address (base + cell)
-        [placed lo 2, placed hi 3]
-    else f.memoryIfAny [flag keccakFlagOutAll] address (base + cell) [lo, hi]) f
+        [placed lo 2, placed hi 3, FormC.const .zero]
+    else f.memoryIfAny [flag keccakFlagOutAll] address (base + cell) [lo, hi, FormC.const .zero]) f
 
 /-- The tables' flushes, symbolically, in opcode order. -/
 def flushesC : Fin 6 → FlushesC

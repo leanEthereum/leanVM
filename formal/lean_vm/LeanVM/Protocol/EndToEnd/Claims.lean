@@ -8,7 +8,7 @@
 
 module
 
-public import LeanVM.Protocol.Verifier.Claims
+public import Statement.Verifier.Layout
 public import LeanVM.Protocol.Field
 
 /-!
@@ -30,6 +30,18 @@ terminal check evaluates it at a random point.
 The front phases' bridges end on "no candidate of the commitment satisfies the claims", in these
 terms; the opening's bridge starts from it.
 -/
+
+namespace LeanVM.Protocol.Verifier
+
+@[expose] public section
+
+/-- A column claim as a claim on the stack, at its column's placement. -/
+def ColumnClaim.stackClaim (c : ColumnClaim) (layout : Layout) : StackClaim :=
+  let point := (layout.placement c.column).stackPoint c.point layout.stackLog
+  (fun x ↦ eqEval point x, c.value)
+
+end
+end LeanVM.Protocol.Verifier
 
 namespace LeanVM.Protocol.EndToEnd
 

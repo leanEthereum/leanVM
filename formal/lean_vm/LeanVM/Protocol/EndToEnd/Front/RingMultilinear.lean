@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Protocol.EndToEnd.Claims
 import LeanVM.Protocol.RingVerifier
+public import Statement.Verifier.Lib
 
 /-!
 # The ring claim's weight is multilinear

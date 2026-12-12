@@ -121,11 +121,9 @@ theorem simulateQ_run :
   | .commit ht w row k, s => by
     simp only [runWithHash]
     split
-    · split
-      · simp only [simulateQ_bind, simulateQ_absorb]
-        congr 1; funext sp0; congr 1; funext sp1
-        exact simulateQ_run _ _
-      · simp
+    · simp only [simulateQ_bind, simulateQ_absorb]
+      congr 1; funext sp0; congr 1; funext sp1
+      exact simulateQ_run _ _
     · simp
   | .query i ps k, s => by
     simp only [runWithHash]

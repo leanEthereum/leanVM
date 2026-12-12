@@ -70,9 +70,9 @@ theorem listLoop_eq {α : Type} [Encode α] (L : List α → List ℕ → List �
 
 /-! ## Numbers and words -/
 
-/-- A word of `E`: its two limbs. -/
+/-- A word of `E`: its three limbs. -/
 def flatE (x : E) (tail : List ℕ) : List ℕ :=
-  (x.limb 0).lane.toNat :: (x.limb 1).lane.toNat :: tail
+  (x.limb 0).lane.toNat :: (x.limb 1).lane.toNat :: (x.limb 2).lane.toNat :: tail
 
 theorem flatE_eq (x : E) (tail : List ℕ) : flatE x tail = encode x ++ tail := rfl
 
@@ -127,14 +127,30 @@ theorem flatEPairs_eq (l : List (E × E)) (tail : List ℕ) :
   listLoop_eq flatEPairs (fun p t ↦ flatE p.1 (flatE p.2 t)) (fun _ _ ↦ rfl)
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
-/-- Rows of words, then `tail`. -/
-def flatRows : List (List E) → List ℕ → List ℕ
-  | [], tail => tail
-  | r :: rs, tail => r.length :: flatEs r (flatRows rs tail)
+/-- A LeanDA symbol: its two limbs. -/
+def flatSymbol (x : LeanDa.Symbol) (tail : List ℕ) : List ℕ :=
+  x.lo.lane.toNat :: x.hi.lane.toNat :: tail
 
-theorem flatRows_eq (l : List (List E)) (tail : List ℕ) :
+theorem flatSymbol_eq (x : LeanDa.Symbol) (tail : List ℕ) : flatSymbol x tail = encode x ++ tail :=
+  rfl
+
+/-- LeanDA symbols, then `tail`. -/
+def flatSymbols : List LeanDa.Symbol → List ℕ → List ℕ
+  | [], tail => tail
+  | x :: xs, tail => flatSymbol x (flatSymbols xs tail)
+
+theorem flatSymbols_eq (l : List LeanDa.Symbol) (tail : List ℕ) :
+    l.length :: flatSymbols l tail = encode l ++ tail :=
+  listLoop_eq flatSymbols flatSymbol flatSymbol_eq (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
+
+/-- Rows of symbols, then `tail`. -/
+def flatRows : List (List LeanDa.Symbol) → List ℕ → List ℕ
+  | [], tail => tail
+  | r :: rs, tail => r.length :: flatSymbols r (flatRows rs tail)
+
+theorem flatRows_eq (l : List (List LeanDa.Symbol)) (tail : List ℕ) :
     l.length :: flatRows l tail = encode l ++ tail :=
-  listLoop_eq flatRows (fun r t ↦ r.length :: flatEs r t) flatEs_eq
+  listLoop_eq flatRows (fun r t ↦ r.length :: flatSymbols r t) flatSymbols_eq
     (fun _ ↦ rfl) (fun _ _ _ ↦ rfl) l tail
 
 /-! ## Bytes -/
@@ -286,17 +302,13 @@ theorem flatDaMatrix_eq (o : Option (DaClaim × Da.MatrixWitness)) (tail : List 
     rw [encode_some, encode_prod, encode_daClaim, encode_matrixWitness]
     simp only [List.append_assoc, List.cons_append]
 
-/-- The batching's hints: the nonce, the rounds' messages, the final value. -/
+/-- The batching's hints: the rounds' messages, the final value. -/
 def flatHints (h : BatchingHints) (tail : List ℕ) : List ℕ :=
-  flatE h.lambdaGrindNonce (h.sumcheckMessages.length :: flatEPairs h.sumcheckMessages
-    (flatE h.finalBytecodeValue tail))
+  h.sumcheckMessages.length :: flatEPairs h.sumcheckMessages (flatE h.finalBytecodeValue tail)
 
 theorem flatHints_eq (h : BatchingHints) (tail : List ℕ) :
     flatHints h tail = encode h ++ tail := by
-  rw [flatHints, flatE_eq, flatEPairs_eq, flatE_eq]
-  show _ = (encode h.lambdaGrindNonce ++ encode h.sumcheckMessages ++
-    encode h.finalBytecodeValue) ++ tail
-  simp only [List.append_assoc]
+  rw [flatHints, flatE_eq, flatEPairs_eq, encode_batchingHints, List.append_assoc]
 
 /-- A node's witness: its children, its raw signatures, its DA matrix, its hints. -/
 def flatWitness (w : NodeWitness) (tail : List ℕ) : List ℕ :=
