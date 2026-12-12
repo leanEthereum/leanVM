@@ -12,8 +12,8 @@ import LeanVM.Parameters.Generator
 * **the pc table**: at most one function at a pc (`pcTable_getD_length_le_one`: the guest's entry
   pcs increase, `pcFold_getD_le` as filled so far), so a pc's word is at most `nFns`
   (`le_of_unpackFns`);
-* **an entry's key**, plus one, has at most `224` limbs (`limbs_entryAddrR_le`), read and
-  written at `691` and `697` (`dict_entry_le`).
+* **an entry's key**, plus one, has at most `104` limbs (`limbs_entryAddrR_le`), read and
+  written at `331` and `337` (`dict_entry_le`).
 
 The compiled replay is bounded in `LinkReplay.lean`.
 -/
@@ -93,9 +93,9 @@ theorem le_of_unpackFns {v N : ℕ} (h1 : (unpackFns v).length ≤ 1)
 
 /-! ## The entry map's key -/
 
-/-- The entry map's key of function `j < nFns`, plus one: at most `224` limbs (`219` digits). -/
+/-- The entry map's key of function `j < nFns`, plus one: at most `104` limbs (`99` digits). -/
 theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) {j : ℕ}
-    (hj : j < nFns) : limbs (entryAddrR d L fp j + 1) ≤ 224 := by
+    (hj : j < nFns) : limbs (entryAddrR d L fp j + 1) ≤ 104 := by
   have ha := Guest.DecoderTables.argCount_le j
   have hr := Guest.DecoderTables.retCount_le j
   have hj' := nFns_lt
@@ -120,7 +120,7 @@ theorem limbs_entryAddrR_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) 
   exact Nat.lt_of_le_of_lt (by unfold tagEntries; omega) this
 
 theorem dict_entry_le (d : Dict) {κ : ℕ} (L : MemoryImage κ) (fp : K) {j : ℕ} (hj : j < nFns) :
-    Price.dictGet (entryAddrR d L fp j) ≤ 691 ∧ Price.dictSet (entryAddrR d L fp j) ≤ 697 := by
+    Price.dictGet (entryAddrR d L fp j) ≤ 331 ∧ Price.dictSet (entryAddrR d L fp j) ≤ 337 := by
   have := limbs_entryAddrR_le d L fp hj
   simp only [Price.dictGet, Price.dictSet, Price.dictCell, Glue.values, A]
   omega
