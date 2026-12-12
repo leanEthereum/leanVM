@@ -8,6 +8,7 @@ module
 
 public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.Count.Words
+public import LeanVM.Guest.B1.KeccakGkr.WinTab
 public import LeanVM.Guest.B1.Common.Sponge
 public import LeanVM.Guest.B1.Fs.Templates
 public import LeanVM.Guest.Budget.Bounded
