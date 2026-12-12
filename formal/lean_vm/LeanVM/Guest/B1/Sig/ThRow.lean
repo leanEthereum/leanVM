@@ -233,10 +233,10 @@ theorem th_iff {c : Fin 8} {c0 t a t0 t1 t2 t3 s0 s1 u0 u1 o0 o1 : E} :
   rw [hR]
   refine and_congr_right fun ⟨_, _, h9, hs, hu⟩ ↦ and_congr_right fun _ ↦ and_congr_right fun _ ↦ ?_
   let blk : List E :=
-    [c0, t, E.ofLimbs (a.limb 0) (K.ofLane (s0.limb 0).lane),
-      E.ofLimbs (K.ofLane (s0.limb 1).lane) (K.ofLane ((s1.limb 0).lane ||| (u0.limb 0).lane <<< 16)),
+    [c0, t, E.ofLimbs (a.limb 0) (K.ofLane (s0.limb 0).lane) 0,
+      E.ofLimbs (K.ofLane (s0.limb 1).lane) (K.ofLane ((s1.limb 0).lane ||| (u0.limb 0).lane <<< 16)) 0,
       E.ofLimbs (K.ofLane ((u0.limb 0).lane >>> 48 ||| (u0.limb 1).lane <<< 16))
-        (K.ofLane ((t0.limb 1).lane ||| (u0.limb 1).lane >>> 48 ||| (u1.limb 0).lane <<< 16)),
+        (K.ofLane ((t0.limb 1).lane ||| (u0.limb 1).lane >>> 48 ||| (u1.limb 0).lane <<< 16)) 0,
       t1, t2, t3, word (2 ^ 63) 0]
   have hI : ∀ k : Fin 13, valCells (cellsOf ws) k =
       cellsOfState zeroState false k + if k.val < 9 then blk.getD k 0 else 0 := by
@@ -249,7 +249,6 @@ theorem th_iff {c : Fin 8} {c0 t a t0 t1 t2 t3 s0 s1 u0 u1 o0 o1 : E} :
       slotValue_eq, K.toBytes, lane_ofLane, List.append_assoc]
     rw [wordBytes_valLanes_append hs.1 hu.1 h9]
   rw [stateOfCells_xor hI, hB]
-  exact Iff.rfl
 
 /-! ## The padding -/
 
@@ -432,26 +431,35 @@ theorem th_enc_sat {cb : List UInt8} (hcb : cb.length = 4)
 /-- A one-value row's command holds (`th_one_holds`). -/
 theorem th_one_sat_of (ha : (a.eval ρ).limb 1 = 0) (hx : SlotTail (x1.eval ρ))
     (hp : placedBytes c (o0.eval ρ) (o1.eval ρ) =
-      kstep (thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ)) (slotValue (x0.eval ρ) (x1.eval ρ))) :
+      kstep (thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ)) (slotValue (x0.eval ρ) (x1.eval ρ)))
+    (ht : TopsZero (cellsOf (thWords (c0.eval ρ) (t.eval ρ) (a.eval ρ) (word 0 0) (word 0 0) (word 0 0)
+      (word 0 0) (x0.eval ρ) (x1.eval ρ) (word 1 0) (word 0 0))))
+    (ho0 : (o0.eval ρ).limb 2 = 0) (ho1 : (o1.eval ρ).limb 2 = 0) :
     (Cmd.keccak (thIns c0 t a zeroRun [x0, x1] pad1) [o0, o1] (thFlags c)).Sat rd ρ :=
-  ⟨rfl, by fin_cases c <;> rfl, th_one_holds ha hx hp⟩
+  ⟨rfl, by fin_cases c <;> rfl, th_one_holds ha hx ht ho0 ho1 hp⟩
 
 /-- A node's command holds (`th_two_holds`). -/
 theorem th_two_sat_of (ha : (a.eval ρ).limb 1 = 0) (hx : SlotTail (x1.eval ρ))
     (hy : SlotTail (y1.eval ρ))
     (hp : placedBytes c (o0.eval ρ) (o1.eval ρ) = kstep (thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ))
-      (slotValue (x0.eval ρ) (x1.eval ρ) ++ slotValue (y0.eval ρ) (y1.eval ρ))) :
+      (slotValue (x0.eval ρ) (x1.eval ρ) ++ slotValue (y0.eval ρ) (y1.eval ρ)))
+    (ht : TopsZero (cellsOf (thWords (c0.eval ρ) (t.eval ρ) (a.eval ρ) (word 0 (2 ^ 32)) (word 0 0) (word 0 0)
+      (word 0 0) (x0.eval ρ) (x1.eval ρ) (y0.eval ρ) (y1.eval ρ))))
+    (ho0 : (o0.eval ρ).limb 2 = 0) (ho1 : (o1.eval ρ).limb 2 = 0) :
     (Cmd.keccak (thIns c0 t a ntTail [x0, x1] [y0, y1]) [o0, o1] (thFlags c)).Sat rd ρ :=
-  ⟨rfl, by fin_cases c <;> rfl, th_two_holds ha hx hy hp⟩
+  ⟨rfl, by fin_cases c <;> rfl, th_two_holds ha hx hy ht ho0 ho1 hp⟩
 
 /-- The encoding's command holds (`th_enc_holds`). -/
 theorem th_enc_sat_of {cb : List UInt8} (hcb : cb.length = 4)
     (hyv : slotValue (y0.eval ρ) (y1.eval ρ) = cb ++ 1 :: List.replicate 13 0)
     (hx : SlotTail (x1.eval ρ)) (hy : SlotTail (y1.eval ρ))
     (hp : placedBytes c (o0.eval ρ) (o1.eval ρ) =
-      kstep (thPre (c0.eval ρ) (t.eval ρ) (word 0 0)) (slotValue (x0.eval ρ) (x1.eval ρ) ++ cb)) :
+      kstep (thPre (c0.eval ρ) (t.eval ρ) (word 0 0)) (slotValue (x0.eval ρ) (x1.eval ρ) ++ cb))
+    (ht : TopsZero (cellsOf (thWords (c0.eval ρ) (t.eval ρ) (word 0 0) (word 0 0) (word 0 0) (word 0 0)
+      (word 0 0) (x0.eval ρ) (x1.eval ρ) (y0.eval ρ) (y1.eval ρ))))
+    (ho0 : (o0.eval ρ).limb 2 = 0) (ho1 : (o1.eval ρ).limb 2 = 0) :
     (Cmd.keccak (thIns c0 t (kn 0) zeroRun [x0, x1] [y0, y1]) [o0, o1] (thFlags c)).Sat rd ρ :=
-  ⟨rfl, by fin_cases c <;> rfl, th_enc_holds hcb hyv hx hy hp⟩
+  ⟨rfl, by fin_cases c <;> rfl, th_enc_holds hcb hyv hx hy ht ho0 ho1 hp⟩
 
 end Cmds
 

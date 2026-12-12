@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.Ref.Link
 public import LeanVM.Guest.Ref.Keccak
 public import LeanVM.Guest.B1.Digest.Interface
+import LeanVM.Guest.Value.Tower
 import Mathlib.Data.List.GetD
 import Mathlib.Logic.Equiv.PartialEquiv
 
@@ -60,8 +61,11 @@ instance : Coded SdName where
     | .state j => 6 * j + 4
     | .out j => 6 * j + 5
 
-/-- `STMT_PAIRS`: the deferred words' pairs. -/
-abbrev stmtPairs : ℕ := deferStmtCells / 2
+/-- `STMT_PAIRS`: the deferred words' pairs, `DEFER_STMT_CELLS / 2`. -/
+abbrev stmtPairs : ℕ := 12
+
+private theorem stmtPairs_eq : stmtPairs = 12 := rfl
+private theorem deferStmtCells_eq : deferStmtCells = 24 := rfl
 
 /-- **`pack_pair(cells, at, s, t)`**'s three cells, `s = defer[2p]`, `t = defer[2p + 1]`:
 `s + Y_SQ·s₂`, `pack64x2(s₂, t₀) = s₂ + Y_TOWER·t₀` and `(t + t₀)·Y_INV`. -/
@@ -93,7 +97,7 @@ theorem pairCells_eq (s t : E) :
       ofK (s.limb 2) + LeanVM.Guest.word 0 1 * ofK (t.limb 0) = E.ofLimbs (s.limb 2) (t.limb 0) 0 ∧
       (t + ofK (t.limb 0)) * LeanVM.Guest.word 1 0 1 = E.ofLimbs (t.limb 1) (t.limb 2) 0 := by
   refine ⟨by rw [word_ySq, top_pin_eq], by rw [word_y, ofK_add_y_mul_ofK], ?_⟩
-  rw [word_y_inv, add_ofK_mul_y_inv, k_add_self, zero_add, k_add_self]
+  rw [word_y_inv, add_ofK_mul_y_inv, k_add_self, zero_add]
 
 /-- **`pack_pair` binds its hints**: hints in `K` whose first and last cells have zero top limbs
 (`KECCAK` cells) are `s`'s top limb and `t`'s low limb. -/
@@ -124,10 +128,11 @@ def pairVals (ρ : SdName → E) (p : ℕ) : List E :=
 private theorem sdMsg_eval (ρ : SdName → E) : sdMsg.map (Tm.eval ρ) =
     [ρ (.arg 0), ρ (.arg 1), ρ (.arg 2), ρ (.arg 3), ρ (.arg 4), ρ (.arg 5), ρ (.arg 6),
       ρ (.arg 7)] ++ (List.range stmtPairs).flatMap (pairVals ρ) := by
-  simp [sdMsg, pairMsg, pairVals, List.range_succ, Tm.eval, List.map_flatMap]
+  simp [sdMsg, pairMsg, List.range_succ, Tm.eval]
+  rfl
 
 private theorem sdMsg_length : sdMsg.length = 44 := by
-  simp [sdMsg, pairMsg, deferStmtCells, List.length_flatMap, List.range_succ]
+  simp [sdMsg, pairMsg, List.range_succ]
 
 /-- A list's words two at a time. -/
 private theorem flatMap_range_pairs {α : Type} (f : ℕ → List α) : ∀ n,
@@ -144,7 +149,7 @@ private theorem deferredBytes_24 {cells : List E} (hl : cells.length = 24) :
     Node.deferredBytes cells = cells.flatMap E.toBytes := by
   have h : (cells.flatMap E.toBytes).length = 576 := by
     rw [List.length_flatMap]
-    simp [E.toBytes, K.toBytes, wordBytes_length, hl]
+    simp [E.toBytes, K.toBytes, hl]
   simp [Node.deferredBytes, h]
 
 /-- At the honest hints, the pairs' bytes are the deferred words'. -/
@@ -153,17 +158,20 @@ private theorem pairs_bytes {ρ : SdName → E} {cells : List E} (hl : cells.len
     (hh : ∀ p < stmtPairs, ρ (.top p) = ofK ((ρ (.cell (2 * p))).limb 2) ∧
       ρ (.lo p) = ofK ((ρ (.cell (2 * p + 1))).limb 0)) :
     cellsBytes ((List.range stmtPairs).flatMap (pairVals ρ)) = Node.deferredBytes cells := by
-  rw [deferredBytes_24 hl, cellsBytes, List.flatMap_flatMap]
+  rw [deferredBytes_24 hl, cellsBytes, List.flatMap_assoc]
   have e : ∀ p ∈ List.range stmtPairs, (pairVals ρ p).flatMap cellBytes =
       E.toBytes (cells.getD (2 * p) 0) ++ E.toBytes (cells.getD (2 * p + 1) 0) := fun p hp => by
     have hp : p < stmtPairs := List.mem_range.mp hp
     obtain ⟨h1, h2⟩ := hh p hp
     obtain ⟨e1, e2, e3⟩ := pairCells_eq (ρ (.cell (2 * p))) (ρ (.cell (2 * p + 1)))
+    rw [stmtPairs_eq] at hp
     rw [pairVals, h1, h2, e1, e2, e3, ← cellsBytes, cellsBytes_pair, hc _ (by omega),
       hc _ (by omega)]
   rw [List.flatMap_congr e, flatMap_range_pairs (fun i => E.toBytes (cells.getD i 0)) stmtPairs]
-  conv_rhs => rw [← List.map_getD_range (l := cells) (d := 0), hl]
-  rw [List.flatMap_map]
+  have hm : (List.range (2 * stmtPairs)).map (fun i => cells.getD i 0) = cells :=
+    List.ext_getElem (by simp [hl, stmtPairs_eq]) fun i _ h2 => by simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2]
+  conv_rhs => rw [← hm]
+  simp [List.flatMap_map]
 
 /-- The names' words, from the arguments, the deferred words, the returned words and the states'
 words `f`: the hints the words' limbs. -/
@@ -194,7 +202,7 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
     refine ⟨(List.range deferStmtCells).map (ρ <| .cell ·), by simp, fun k hk => ?_,
       fun c hc => ht c (List.mem_append_left _ hc), ?_⟩
     · simp only [List.length_map, List.length_range] at hk
-      have h := hl (k / 2) (Nat.zero_le _) (by omega)
+      have h := hl (k / 2) (Nat.zero_le _) (by rw [stmtPairs_eq]; rw [deferStmtCells_eq] at hk; omega)
       simp only [Cmd.SatList, Cmd.Sat, Tm.eval] at h
       simp only [List.getElem_map, List.getElem_range]
       rcases Nat.mod_two_eq_zero_or_one k with h2 | h2
@@ -213,8 +221,6 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
         exact ⟨s0, s1, x0, x1, y0, y1, a0, a1, dp, d0, d1, rfl, rfl⟩
     obtain ⟨cells, hlen, hr, htop, hd⟩ := hm
     let ρ0 : SdName → E := sdVal [s0, s1, x0, x1, y0, y1, a0, a1, dp] cells d0 d1 fun _ => 0
-    have hpv : ∀ (f : ℕ → E) p, pairVals (sdVal [s0, s1, x0, x1, y0, y1, a0, a1, dp] cells d0 d1 f) p =
-        pairVals ρ0 p := fun _ _ => rfl
     have hhp : ∀ p < stmtPairs, ρ0 (.top p) = ofK ((ρ0 (.cell (2 * p))).limb 2) ∧
         ρ0 (.lo p) = ofK ((ρ0 (.cell (2 * p + 1))).limb 0) := fun _ _ => ⟨rfl, rfl⟩
     have hc : ∀ i < 24, ρ0 (.cell i) = cells.getD i 0 := fun _ _ => rfl
@@ -236,17 +242,19 @@ theorem sdRef_sem (rd : Reader) (args rets : List E) :
       (out := [.v (.out 0), .v (.out 1)]) hh
     have hmsg : sdMsg.map (Tm.eval (sdVal [s0, s1, x0, x1, y0, y1, a0, a1, dp] cells d0 d1 f)) = msg := by
       rw [sdMsg_eval]
-      simp only [hpv]
       rfl
     refine ⟨sdVal [s0, s1, x0, x1, y0, y1, a0, a1, dp] cells d0 d1 f, rfl, ?_, ?_⟩
     · rw [sdRef, Cmd.satList_append, Cmd.satList_unroll]
       refine ⟨fun p _ hp => ?_, hf _ hmsg (by simp [Tm.eval, sdVal]) fun _ => rfl⟩
       simp only [Cmd.SatList, Cmd.Sat, Tm.eval, sdVal, List.getD_cons_succ, List.getD_cons_zero]
       refine ⟨?_, ?_, ⟨ofK_isInK _, ofK_isInK _⟩, trivial⟩
-      · rw [List.getD_eq_getElem _ _ (by rw [hlen]; omega)]
-        exact hr _ (by rw [hlen]; omega)
-      · rw [List.getD_eq_getElem _ _ (by rw [hlen]; omega)]
-        exact hr _ (by rw [hlen]; omega)
+      · have hp' : 2 * p < cells.length := by rw [hlen, deferStmtCells_eq]; rw [stmtPairs_eq] at hp; omega
+        rw [List.getD_eq_getElem _ _ hp']
+        exact hr _ hp'
+      · have hp' : 2 * p + 1 < cells.length := by
+          rw [hlen, deferStmtCells_eq]; rw [stmtPairs_eq] at hp; omega
+        rw [List.getD_eq_getElem _ _ hp']
+        exact hr _ hp'
     · simp [sdRef, Tm.eval, sdVal]
 
 end
