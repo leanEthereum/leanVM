@@ -59,7 +59,7 @@ frame, the cell check's, the symbols. -/
 theorem dvCellSyms_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {sc : List ℕ} (hsc : ∀ c ∈ sc, c < 2 ^ 14) (hl : sc.length = 128)
     (a3 b1 x : E) : dvCellSymsR.c0.price T d L sc a3 b1 x ≤ 360000 := by
-  have hfw : ∀ fo, fwList.c0.price d L fo sc ≤ 128 * (1074 + 1400) + 60 := fun fo ↦ by
+  have hfw : ∀ fo, fwList.c0.price d L fo sc ≤ 128 * (1086 + 1400) + 60 := fun fo ↦ by
     simpa [hl] using fwList_le (h L) fo sc hsc
   rw [dvCellSymsR.c0.price_eq]
   bound_by [hfw]
@@ -68,7 +68,7 @@ theorem dvCellSyms_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : Tabs
     [fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 8),
       fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 9),
       fwR d L (frR d (fn_idx% da_verify_blob_loop0) [x, a3, b1] []) (siteAt T.daWords 10)] (w := 4) rfl (by omega)
-  have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.daWords k) ≤ 1074 + 1000 := fun fo k ↦
+  have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.daWords k) ≤ 1086 + 1000 := fun fo k ↦
     fwR_le (h L) fo (siteAt_lt14 hT.daWords k)
   have hs : ∀ k, k < 2 ^ 64 → siteAt.c0.price T.daWords k ≤ 176 := fun k hk ↦
     siteAt_le hT.daWords hk
@@ -106,7 +106,7 @@ theorem dvRowR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
 theorem dvBlobRow_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {sc : List ℕ} (hsc : ∀ c ∈ sc, c < 2 ^ 14) (hl : sc.length = 128)
     (a : Array E) (x : E) : dvBlobRowR.c0.price T d L sc a x ≤ 49400000 := by
-  have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.daWords k) ≤ 1074 + 1000 := fun fo k ↦
+  have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.daWords k) ≤ 1086 + 1000 := fun fo k ↦
     fwR_le (h L) fo (siteAt_lt14 hT.daWords k)
   have hs : ∀ k, k < 2 ^ 64 → siteAt.c0.price T.daWords k ≤ 176 := fun k hk ↦
     siteAt_le hT.daWords hk
@@ -272,7 +272,7 @@ theorem rawSphincsR_cells (T : CellTabs) {κ : ℕ} (L : MemoryImage κ) (la : L
 
 /-- `main`'s window table (`tabsR`): a word of `main`'s frame times a constant. -/
 theorem tabsR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T) (L : MemoryImage κ) :
-    tabsR.c0.price T d L ≤ 1074 + 4400 := by
+    tabsR.c0.price T d L ≤ 1086 + 4400 := by
   have := mw_le (h L) hT.main (k := val% «main» "g_squares") (by norm_num)
   rw [tabsR.c0.price_eq]
   bound_ops
@@ -283,7 +283,7 @@ theorem tabsR_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall
 frame. -/
 theorem daOpt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) : daOptRC.price T d L dl₀ pdl₀ ≤ 1591000000 + 2 * Dl := by
-  have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
+  have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have := tabsR_le h hT L
   have := gLogR_le (h L) (mw T d L 7)
   have := gLogR_lt d dl₀ (mw T d L 7)
@@ -324,7 +324,7 @@ theorem aggRounds_le (ws : Array E) : aggRoundsR.c0.price ws ≤ 23668 := by
 /-- **The batching's hints off `aggregate_claims`' frame**: `47` words, the rounds. -/
 theorem aggHints_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) (fo : Option K) : aggHintsRC.price T d L fo ≤ 126706 := by
-  have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.aggWords k) ≤ 1074 + 1000 := fun fo k ↦
+  have hfr : ∀ fo k, fwRC.price d L fo (siteAt T.aggWords k) ≤ 1086 + 1000 := fun fo k ↦
     fwR_le (h L) fo (siteAt_lt14 hT.aggWords k)
   have hs : ∀ k, k < 2 ^ 64 → siteAt.c0.price T.aggWords k ≤ 176 := fun k hk ↦
     siteAt_le hT.aggWords hk
@@ -394,7 +394,7 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
         outs.length * (903000 + 2 * Dl) + gLogR d dl₀ (mw T d L 2) * 2850000 +
         gLogR d dl₀ (mw T d L 5) * 7000000 + 1592200000 + 5 * Dl := by
   obtain ⟨hrx, hrs⟩ := regionsR_region (d := d) (dl₀ := dl₀) T L
-  have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
+  have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)
   have h2 := gLogR_lt d dl₀ (mw T d L 2)
   have h5 := gLogR_lt d dl₀ (mw T d L 5)

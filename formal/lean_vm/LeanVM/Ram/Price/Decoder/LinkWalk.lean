@@ -29,11 +29,26 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Guest.DecodeR
 
 /-! ## The walk's parts -/
 
-/-- A word's sixteen bytes before a tail. -/
-theorem eBytesOnto_price (x : E) (tl : Bytes) : eBytesOntoC.price x tl = 1849 := by
+/-- A word's twenty-four bytes before a tail. -/
+theorem eBytesOnto_price (x : E) (tl : Bytes) : eBytesOntoC.price x tl ≤ 2800 := by
   rw [eBytesOntoC.price_eq]
   simp only [wordBytesOnto_price]
   link_norm
+  omega
+
+/-- A root's thirty-two bytes, from its halves, before a tail. -/
+theorem rootBytesOnto_price (x0 x1 : E) (tl : Bytes) : rootBytesOntoC.price x0 x1 tl ≤ 3800 := by
+  rw [rootBytesOntoC.price_eq]
+  simp only [wordBytesOnto_price]
+  link_norm
+  omega
+
+/-- A digest of its two halves (`digestFromHalves`). -/
+theorem digestFromHalves_le (p : E × E) :
+    Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price p ≤ 500 := by
+  rw [Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price_eq]
+  link_norm
+  omega
 
 /-- The openings read, over the phases. -/
 def openCount (os : List (List Opening)) : ℕ := (os.map List.length).sum
@@ -128,10 +143,8 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
             · rw [List.mem_singleton.1 hx]
               exact hfit)
           hos hN
-        have e1 := eBytesOnto_price x1 (skelBytesK sk
+        have e1 := rootBytesOnto_price x0 x1 (skelBytesK sk
           (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os acc)
-        have e2 := eBytesOnto_price x0 (eBytesOnto x1 (skelBytesK sk
-          (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os acc))
         have e4 := digestFromHalves_le (x0, x1)
         have e5 := append_c0_le roots [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]
         simp only []

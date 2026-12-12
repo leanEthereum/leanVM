@@ -64,13 +64,13 @@ theorem flatIte_load : ∀ {pre : List Stmt}, pre.all noLoadIte = true → ∀ {
       · rw [ht]; exact List.mem_cons_self
       · exact List.mem_cons_of_mem _ (flatIte_load hn.2 (List.mem_map_of_mem ht))
 
-set_option maxRecDepth 20000 in
 theorem vtEvA_load {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ vtEvA) :
     Stmt.atom (.load d p off) ∈ (vtPre.drop 0).take (743 + 957) := by
   have hn : vtPreA.all noLoadIte = true := by
     rw [vtPreA]
     exact List.all_eq_true.mpr fun s hs ↦ List.all_eq_true.mp vt_noLoadIte s (List.mem_of_mem_take hs)
-  simpa [vtPreA] using flatIte_load hn h
+  rw [List.drop_zero, show 743 + 957 = 1700 from rfl]
+  exact flatIte_load hn h
 
 set_option maxRecDepth 20000 in
 theorem vtP_loads_checkB : ((vtPre.drop 743).take 957).all (fun s ↦ match s with

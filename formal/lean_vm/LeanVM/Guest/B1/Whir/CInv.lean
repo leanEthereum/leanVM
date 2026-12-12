@@ -54,10 +54,12 @@ def runTc {α : Type} : VerifierProgram α → TSt → Option (α × TSt)
     | _, _ => none
   | .commit height width rr k, s => match s.stream, s.ground with
     | x0 :: x1 :: xs, none =>
-      runTc k { s with
-        sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
-        stream := xs
-        roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, rr)] }
+      if x0.limb 2 = 0 ∧ x1.limb 2 = 0 then
+        runTc k { s with
+          sponge := (s.sponge.absorb x0 dsObserve).absorb x1 dsObserve
+          stream := xs
+          roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, rr)] }
+      else none
     | _, _ => none
   | .query i ps k, s => match s.roots[i]?, s.openings with
     | some (root, height, width, row), phase :: rest =>
@@ -104,7 +106,11 @@ theorem runTc_eq_runT (p : VerifierProgram α) : ∀ st, runTc p st = runT p st 
     | [], _ => rfl
     | [_], _ => rfl
     | _ :: _ :: _, some _ => rfl
-    | x0 :: x1 :: xs, none => exact ih _
+    | x0 :: x1 :: xs, none =>
+      simp only [runTc, runT]
+      split_ifs
+      · exact ih _
+      · rfl
   | query i ps k ih =>
     intro st
     obtain ⟨s, g, stream, os, R⟩ := st
@@ -159,7 +165,11 @@ theorem runTc_runT (p : VerifierProgram α) : ∀ st r, runTc p st = some r → 
     | [], _, h => simp [runTc] at h
     | [_], _, h => simp [runTc] at h
     | _ :: _ :: _, some _, h => simp [runTc] at h
-    | x0 :: x1 :: xs, none, h => exact ih _ r h
+    | x0 :: x1 :: xs, none, h =>
+      simp only [runTc] at h
+      split_ifs at h with ht
+      simp only [runT, ht, and_self, ↓reduceIte]
+      exact ih _ r h
   | query i ps k ih =>
     intro st r h
     obtain ⟨s, g, stream, os, R⟩ := st
@@ -212,7 +222,11 @@ theorem runTc_bind (p : VerifierProgram α) (f : α → VerifierProgram β) (st 
     | [], _ => rfl
     | [_], _ => rfl
     | _ :: _ :: _, some _ => rfl
-    | x0 :: x1 :: xs, none => exact ih _
+    | x0 :: x1 :: xs, none =>
+      show (if _ then _ else none) = (if _ then _ else none).bind _
+      split_ifs
+      · exact ih _
+      · rfl
   | query i ps k ih =>
     obtain ⟨s, g, stream, os, R⟩ := st
     cases hR : R[i]? with
@@ -276,13 +290,14 @@ theorem runTc_grind {b : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt
 
 theorem runTc_commit {hh ww rr : ℕ} {k : VerifierProgram α} {st : TSt} {r : α × TSt}
     (h : runTc (.commit hh ww rr k) st = some r) :
-    ∃ x0 x1 xs, st.stream = x0 :: x1 :: xs ∧ st.ground = none ∧
+    ∃ x0 x1 xs, st.stream = x0 :: x1 :: xs ∧ st.ground = none ∧ (x0.limb 2 = 0 ∧ x1.limb 2 = 0) ∧
       runTc k ⟨(st.sponge.absorb x0 dsObserve).absorb x1 dsObserve, none, xs, st.openings,
         st.roots ++ [(digestFromHalves (x0, x1), hh, ww, rr)]⟩ = some r := by
   obtain ⟨s, g, stream, os, R⟩ := st
   rcases stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;> rcases g with _ | c <;>
     simp only [runTc, reduceCtorEq] at h
-  exact ⟨x0, x1, xs, rfl, rfl, h⟩
+  split_ifs at h with ht
+  exact ⟨x0, x1, xs, rfl, rfl, ht, h⟩
 
 theorem runTc_query {i : ℕ} {ps : List ℕ} {k : List (List K) → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runTc (.query i ps k) st = some r) :
