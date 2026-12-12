@@ -40,7 +40,7 @@ theorem stepEnd_11 : stepEnd 11 617 = 653 := by decide +kernel
 the next one `KC_SIZE = 22` words on, from the segment's run `67` holding `S` with the committed
 outputs' value `83` waiting; the last returns the pointer `651` and the cursor `652`. -/
 theorem vkStepsT_holds {S : KeccakState}
-    (ht : RunOf σ (vRun 68 13) S) {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
+    (ht : RunOf σ (vRun 67 13) S) {τ : ℕ} (hτ1 : 9 ≤ τ) (hτ2 : τ ≤ 28)
     (h12 : σ (.n 11) = gen ^ (τ - 4))
     (h28 : σ (.n 27) = gen ^ ((τ - 3) / krStep)) (h42 : σ (.n 41) = gen ^ ((τ - 3) % krStep))
     {c : KeccakClaim} {cs : List E}

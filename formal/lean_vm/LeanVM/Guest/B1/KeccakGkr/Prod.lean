@@ -140,7 +140,7 @@ theorem reader_val {muB rb : ℕ} {idx : List ℕ}
 theorem allAtoms_fsPackT (x : V) (b t : ℕ) : AllAtoms (fsPackT x b t) := by
   intro s hs
   simp only [fsPackT, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
+  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
 
 /-- The facts of position `k`. -/
 theorem prodPos_facts {fs cur : V} {muB z k : ℕ} {p : PPos}

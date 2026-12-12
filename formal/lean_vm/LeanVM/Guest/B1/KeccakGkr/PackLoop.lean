@@ -118,7 +118,7 @@ def packRoundT (pp cu pt : V) (q b c : ℕ) (pre : List Stmt) (cap : List V) (z 
 theorem fsNextT_atoms (cu : V) (off b : ℕ) : AllAtoms (fsNextT cu off b) := by
   intro s hs
   simp only [fsNextT, fsPackT, List.mem_cons, List.not_mem_nil, or_false] at hs
-  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
+  rcases hs with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
 
 theorem challengeT_atoms (s0 s1 : V) (b : ℕ) : AllAtoms (challengeT s0 s1 b) := by
   intro s hs

@@ -361,7 +361,7 @@ theorem stepT_holds0 {S : KeccakState} (hrun : RunOf σ (vRun 67 13) S) {τ : �
     (hg1 : σ (.n 170) = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
     (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n 4)) cs)
     (hw0 : ∀ i < 7, c.weights.getD (2 ^ i - 1) 0 = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1))
-    (hpk : FsPackOk σ (.n 83) 82 dsObserve)
+    (hpk : FsPackOk σ (.n 83) 84 dsObserve)
     (hK : keccak_layer_Spec rd)
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ stepT0 next kret) :
