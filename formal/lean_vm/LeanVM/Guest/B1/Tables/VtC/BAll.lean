@@ -19,10 +19,10 @@ public import LeanVM.Guest.B1.Tables.VtC.BGlue
 # The bus sides
 
 `VtBIn`: the honest data: the bus point, the memory's log-size, the tables' row counts (heights
-`vtHt rows`), the sixteen slot weights at `fp_w`, the four framework words and the bytecode share's
+`vtHt rows`), the sixteen slot weights at `fp_w`, the five framework words and the bytecode share's
 ten at the cursor, the three GKR leaf values. `VtBHyp`: what the range needs of the memory, the
 oracle and the earlier statements (`vtS_complete` gives the latter), the slot sumcheck's point (the
-challenges, `vtBcSlots`) at `bc_point`, the tail rounds' returns their meaning and the last
+challenges, `vtBcSlots`) at `bc_point`, the rounds' returns their meaning and the last
 claim accepted.
 
 `vtB_complete`: every statement of `block_index_mle ..< g_zc_n` holds; the block selectors, the framework
@@ -53,11 +53,11 @@ structure VtBIn where
   rows : List ℕ
   /-- The sixteen slot weights at `fp_w`. -/
   weights : List E
-  /-- The four framework words at the cursor: the memory's two values, the final memory and
+  /-- The five framework words at the cursor: the memory's three values, the final memory and
   bytecode counts. -/
   xs : List E
-  /-- The bytecode share's ten words after them: the share, the slot sumcheck's six words, the
-  value. -/
+  /-- The bytecode share's ten words after them: the share, the slot sumcheck's first two words,
+  its three rounds' six, the value. -/
   w : List E
   /-- The three GKR leaf values at `gkr_leaves`. -/
   leaves : List E
@@ -65,9 +65,9 @@ structure VtBIn where
   bc : List K
 
 /-- The buffers the bus sides read and write: the cursor (the framework's and the share's
-fourteen words), `fp_w`, `claim_pool`, `block_index_mle`, `gkr_leaves`, `bc_point`. -/
+fifteen words), `fp_w`, `claim_pool`, `block_index_mle`, `gkr_leaves`, `bc_point`. -/
 def vtBufsBIdx : List (ℕ × ℕ) :=
-  [(0, 13), (val% «verify_tables» "cursor@1", 14), (val% «verify_tables» "fp_w", 16), (val% «verify_tables» "claim_pool", 4),
+  [(0, 13), (val% «verify_tables» "cursor@1", 15), (val% «verify_tables» "fp_w", 16), (val% «verify_tables» "claim_pool", 5),
     (val% «verify_tables» "block_index_mle", 165), (val% «verify_tables» "gkr_leaves", 3), (val% «verify_tables» "bc_point", 4)]
 
 /-- The buffers, as pointers and lengths. -/
@@ -75,7 +75,7 @@ def vtBufsB (σ : Val) : List (E × ℕ) := vtBufsBIdx.map fun q ↦ (σ (.n q.1
 
 /-- **What the bus sides need.** -/
 structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Prop where
-  hl : args.length = 18
+  hl : args.length = 17
   hlow : LowDefB 14 rd
   hml : D.point.length < 33
   hlmμ : D.lm ≤ D.point.length
@@ -86,20 +86,20 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
   hz : ReadsAt rd (args.getD 4 0) D.point
   hwl : D.weights.length = 16
   hW : ReadsAt rd (args.getD 9 0) D.weights
-  hxl : D.xs.length = 4
+  hxl : D.xs.length = 5
   hbl : D.w.length = 10
   hcur : ReadsAt rd (args.getD 1 0) (D.xs ++ D.w)
-  hpool : ∀ i < 4, LoadHolds rd (args.getD 11 0) i (D.xs.getD i 0)
+  hpool : ∀ i < 5, LoadHolds rd (args.getD 11 0) i (D.xs.getD i 0)
   hll : D.leaves.length = 3
   hleaves : ReadsAt rd (args.getD 14 0) D.leaves
   /-- `idxc_tab` holds the index MLE's factors. -/
   hidxc : ReadsAt rd (args.getD 13 0) vtIdxcW
-  /-- `fs0`'s capacity cells. -/
-  hcap : ∀ i < 5, ∃ v, LoadHolds rd (args.getD 0 0) (8 + i) v
-  /-- The first permutation's run at its `frameAddr` pointer. -/
-  hfa : ∀ k < 13, LoadHolds rd (vtσ rd wo args (.n 1595)) k (vtσ rd wo args (.n (1576 + k)))
-  /-- `bc_point` holds the slot point the share's permutation and tail rounds return. -/
-  hpt : ReadsAt rd (args.getD 16 0) (vtBcPt (vtσ rd wo args))
+  /-- `fs0`'s capacity cells, `KECCAK` cells. -/
+  hcap : ∀ i < 5, ∃ v, LoadHolds rd (args.getD 0 0) (8 + i) v ∧ v.limb 2 = 0
+  /-- The second permutation's run at its `frameAddr` pointer. -/
+  hfa : ∀ k < 13, LoadHolds rd (vtσ rd wo args (.n 1647)) k (vtσ rd wo args (.n (1625 + k)))
+  /-- `bc_point` holds the slot point the share's permutation and rounds return. -/
+  hpt : ReadsAt rd (args.getD 15 0) (vtBcPt (vtσ rd wo args))
   /-- The earlier statements' values (`vtS_complete`). -/
   ekb : ∀ i < 8, vtσ rd wo args (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, D.lm] ++ vtTauList (vtHt D.rows)).getD i 0
   eoP : ∀ x < 58, vtσ rd wo args (.n (vtBoffV x)) =
@@ -145,17 +145,17 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
     wo (vtSelE (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).2.2.2.1 + 1) =
       gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD i 0
   hwI : wo (val% «verify_tables» "coord_val@1") = indexMle (D.point.take D.lm) ∧ wo (val% «verify_tables» "coord_val@2") = indexMle (D.point.take 19)
-  /-- The tail rounds' returns: each round's next pointer, cursor, claim and challenge. -/
-  hT1 : B1.MeaningOpeningTailRound rd [vtσ rd wo args (.n 1595), vtσ rd wo args (.n 1597), vtσ rd wo args (.n 1594), vtσ rd wo args (.n 15)]
-    [vtσ rd wo args (.n 1598), vtσ rd wo args (.n 1599), vtσ rd wo args (.n 1600), vtσ rd wo args (.n 1601)]
-  hT2 : B1.MeaningOpeningTailRound rd [vtσ rd wo args (.n 1598), vtσ rd wo args (.n 1599), vtσ rd wo args (.n 1600), vtσ rd wo args (.n 15)]
-    [vtσ rd wo args (.n 1602), vtσ rd wo args (.n 1603), vtσ rd wo args (.n 1604), vtσ rd wo args (.n 1605)]
-  hT3 : B1.MeaningOpeningTailRound rd [vtσ rd wo args (.n 1602), vtσ rd wo args (.n 1603), vtσ rd wo args (.n 1604), vtσ rd wo args (.n 15)]
-    [vtσ rd wo args (.n 1606), vtσ rd wo args (.n 1607), vtσ rd wo args (.n 1608), vtσ rd wo args (.n 1609)]
+  /-- The rounds' returns: each round's next pointer, cursor, claim and challenge. -/
+  hT1 : B1.MeaningPlainRound rd [vtσ rd wo args (.n 1647), vtσ rd wo args (.n 1649), vtσ rd wo args (.n 1646)]
+    [vtσ rd wo args (.n 1650), vtσ rd wo args (.n 1651), vtσ rd wo args (.n 1652), vtσ rd wo args (.n 1653)]
+  hT2 : B1.MeaningPlainRound rd [vtσ rd wo args (.n 1650), vtσ rd wo args (.n 1651), vtσ rd wo args (.n 1652)]
+    [vtσ rd wo args (.n 1654), vtσ rd wo args (.n 1655), vtσ rd wo args (.n 1656), vtσ rd wo args (.n 1657)]
+  hT3 : B1.MeaningPlainRound rd [vtσ rd wo args (.n 1654), vtσ rd wo args (.n 1655), vtσ rd wo args (.n 1656)]
+    [vtσ rd wo args (.n 1658), vtσ rd wo args (.n 1659), vtσ rd wo args (.n 1660), vtσ rd wo args (.n 1661)]
   /-- The slot sumcheck's last claim is accepted (`bytecodeShare`'s check). -/
-  hacc : vtσ rd wo args (.n 1608) = dot (eqKernel (vtBcPt (vtσ rd wo args))) D.weights * vtσ rd wo args (.n 1610)
-  /-- The cursor after the tail rounds, the value's (`13` words on). -/
-  hc4 : vtσ rd wo args (.n 1607) = args.getD 1 0 * gen ^ 13
+  hacc : vtσ rd wo args (.n 1660) = dot (eqKernel (vtBcPt (vtσ rd wo args))) D.weights * vtσ rd wo args (.n (val% «verify_tables» "x@9"))
+  /-- The cursor after the rounds, the value's (`14` words on). -/
+  hc4 : vtσ rd wo args (.n (val% «verify_tables» "cursor@4")) = args.getD 1 0 * gen ^ 14
   /-- The bytecode's size. -/
   hbc : D.bc.length = 2 ^ 23
 
@@ -174,8 +174,8 @@ theorem vtB_load1897 : ∀ d off, Stmt.atom (.load d (.n (val% «verify_tables»
   simpa using this
 
 /-- **Every load of the bus sides reads inside `vtBufsB`**, the value's read through the cursor
-after the tail rounds (`g^13` words on) included. -/
-theorem vtB_loadsInBuf (σ : Val) (h1897 : σ (.n (val% «verify_tables» "cursor@4")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 13) :
+after the rounds (`g^14` words on) included. -/
+theorem vtB_loadsInBuf (σ : Val) (h1897 : σ (.n (val% «verify_tables» "cursor@4")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 14) :
     LoadsInBuf σ (vtBufsB σ) ((vtPre.drop (pos% «verify_tables» "block_index_mle")).take (span% «verify_tables» "block_index_mle" "g_zc_n")) := by
   intro d p off hm
   have := List.all_eq_true.mp vtB_loads_check _ hm
@@ -183,15 +183,15 @@ theorem vtB_loadsInBuf (σ : Val) (h1897 : σ (.n (val% «verify_tables» "curso
   rcases this with rfl | ⟨q, hq, rfl, hoff⟩
   · have h0 := vtB_load1897 d off hm
     subst h0
-    exact ⟨(σ (.n (val% «verify_tables» "cursor@1")), 14), by simp [vtBufsB, vtBufsBIdx], 13, h1897, by norm_num⟩
+    exact ⟨(σ (.n (val% «verify_tables» "cursor@1")), 15), by simp [vtBufsB, vtBufsBIdx], 14, h1897, by norm_num⟩
   · exact vt_inBuf_direct (List.mem_map.mpr ⟨q, hq, rfl⟩) hoff
 
-theorem vtB_loads_checkA : ((vtPre.drop 743).take 855).all (fun s ↦ match s with
+theorem vtB_loads_checkA : ((vtPre.drop 743).take 908).all (fun s ↦ match s with
     | .atom (.load _ p off) => vtBufsBIdx.any fun q ↦ decide (p = .n q.1) && decide (off < q.2)
     | _ => true) = true := by simp only [vtPre_drop]; decide +kernel
 
-/-- **Every load of the bus sides before the tail rounds reads inside `vtBufsB`.** -/
-theorem vtB_loadsInBufA (σ : Val) : LoadsInBuf σ (vtBufsB σ) ((vtPre.drop 743).take 855) := by
+/-- **Every load of the bus sides before the bytecode share's words reads inside `vtBufsB`.** -/
+theorem vtB_loadsInBufA (σ : Val) : LoadsInBuf σ (vtBufsB σ) ((vtPre.drop 743).take 908) := by
   intro d p off hm
   have := List.all_eq_true.mp vtB_loads_checkA _ hm
   simp only [List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this

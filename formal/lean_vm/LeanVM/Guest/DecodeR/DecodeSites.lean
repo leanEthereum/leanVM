@@ -34,7 +34,7 @@ def skelBytesF :
   | .grind _ :: sk, roots, n :: xs, os =>
     (n.toBytes ++ (skelBytesF sk roots xs os).1, (skelBytesF sk roots xs os).2)
   | .commit h w r :: sk, roots, x0 :: x1 :: xs, os =>
-    (x0.toBytes ++ x1.toBytes ++
+    (digestBytes (digestFromHalves (x0, x1)) ++
         (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).1,
       (skelBytesF sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os).2)
   | .query i _ _ :: sk, roots, xs, phase :: os => match roots[i]? with

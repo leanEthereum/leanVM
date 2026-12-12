@@ -36,7 +36,6 @@ variable (lv : OsLv)
 @[simp] theorem rf_foldsOff : lv.rf.foldsOff = lv.foldsOff := rfl
 @[simp] theorem rf_leafCells : lv.rf.leafCells = lv.leafCells := rfl
 @[simp] theorem rf_logCols : lv.rf.logCols = lv.logCols := rfl
-@[simp] theorem rf_highBits : lv.rf.highBits = lv.highBits := rfl
 @[simp] theorem rf_prefixLen : lv.rf.prefixLen = lv.prefixLen := rfl
 @[simp] theorem rf_resFoldOff : lv.rf.resFoldOff = lv.resFoldOff := rfl
 @[simp] theorem rf_vanish : lv.rf.vanish = lv.vanish := rfl
@@ -52,7 +51,7 @@ theorem osB_wl : osB (c.withLevels L) = osB c := rfl
 theorem osSpread_wl : osSpread (c.withLevels L) = osSpread c := rfl
 
 theorem osRound_wl (i : ℕ) (s : OsSt) : osRound (c.withLevels L) i s = osRound c i s := by
-  dsimp only [osRound, osRoundCore, osFch, osCoefs, osB_wl]
+  dsimp only [osRound, osFch, osB_wl]
 
 theorem osRounds_wl : ∀ (i n : ℕ) (s : OsSt), osRounds (c.withLevels L) i n s = osRounds c i n s
   | _, 0, _ => rfl
@@ -68,13 +67,12 @@ theorem osOodFacs_wl : ∀ (fs : List (ℕ × ℕ × ℕ)) (sc k : ℕ),
   | (zo, src) :: rest, sc, k => by
     simp only [osOodFacs, osOodFacs_wl rest, osOodz, osB_wl]
 
-theorem osFinalMsg_wl (lv : OsLv) (s : OsSt) :
-    osFinalMsg (c.withLevels L) lv s = osFinalMsg c lv.rf s := by
-  dsimp only [osFinalMsg, OsCfg.withLevels, OsLv.rf_folds, osFmsg, osB_wl]
+theorem osFinalMsg_wl (s : OsSt) : osFinalMsg (c.withLevels L) s = osFinalMsg c s := by
+  dsimp only [osFinalMsg, OsCfg.withLevels, osFmsg, osB_wl]
 
 theorem osCommit_wl (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     osCommit (c.withLevels L) lvl lv s = osCommit c lvl lv.rf s := by
-  dsimp only [osCommit, OsCfg.withLevels, OsLv.rf_folds, OsLv.rf_logCols, osOodz, osRoots, osB_wl]
+  dsimp only [osCommit, OsCfg.withLevels, OsLv.rf_logCols, osOodz, osRoots, osB_wl]
 
 theorem osPositions_wl (lvl : ℕ) (s : OsSt) :
     osPositions (c.withLevels L) lvl s = osPositions c lvl s := by
@@ -85,23 +83,19 @@ theorem osRates_wl (lvl : ℕ) (s : OsSt) : osRates (c.withLevels L) lvl s = osR
 
 theorem osHsFinal_wl (lv : OsLv) (s : OsSt) :
     osHsFinal (c.withLevels L) lv s = osHsFinal c lv.rf s := by
-  dsimp only [osHsFinal, OsCfg.withLevels, OsLv.rf_folds, OsLv.rf_vanish, osFmsg, osB_wl]
-
-theorem osHsMid_rf (lvl : ℕ) (lv : OsLv) (s : OsSt) :
-    osHsMid (c.withLevels L) lvl lv s = osHsMid c lvl lv.rf s := by
-  dsimp only [osHsMid, OsLv.rf_folds, OsLv.rf_vanish, OsLv.rf_highBits, OsLv.rf_logCols, osHs, osB_wl]
+  dsimp only [osHsFinal, OsCfg.withLevels, OsLv.rf_vanish, osFmsg, osB_wl]
 
 theorem osQueriesName_wl : osQueriesName { c with levels := L } = osQueriesName c := rfl
 
 theorem osQueries_wl (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     osQueries (c.withLevels L) lvl lv s = osQueries c lvl lv.rf s := by
-  dsimp only [osQueries, OsCfg.withLevels, OsLv.rf_foldsOff, OsCfg.lvAt, osQueriesName_wl, osCoefs, osHs,
+  dsimp only [osQueries, OsCfg.withLevels, OsLv.rf_foldsOff, OsCfg.lvAt, osQueriesName_wl, osFch,
     osRoots, osZeros, osSpread_wl, osB_wl]
 
 theorem osLevel_wl (lvl : ℕ) (lv : OsLv) (s : OsSt) :
     osLevel (c.withLevels L) lvl lv s = osLevel c lvl lv.rf s := by
   simp only [osLevel, osRates_wl, osFinalMsg_wl, osCommit_wl, osPositions_wl, osHsFinal_wl, osQueries_wl,
-    OsLv.rf_folds, OsLv.rf_foldsOff, osHsMid_rf, osRounds_wl, osGlue_wl]
+    OsLv.rf_folds, OsLv.rf_foldsOff, osRounds_wl, osGlue_wl]
 
 theorem osLevels_wl :
     ∀ (lvl : ℕ) (L' : List OsLv) (s : OsSt),
@@ -166,7 +160,7 @@ theorem osBody_wl : osBody (c.withLevels L) = osBody (c.withLevels (L.map OsLv.r
     intro tch i
     simp only [osPtSrc, headD_rf, OsLv.rf_folds, osFch, osB_wl]
   simp only [osBody, osHead, osLanes, osLanesChk, osTail, osFinish, osLevels_wl, osBases_wl, osResiduals_wl,
-    osOodWeights_wl, osPtBlks_congr _ (hpt _), List.length_map, getD_rf, headD_rf, OsLv.rf_folds,
+    osOodWeights_wl, osPtBlks_congr _ (hpt _), List.length_map, headD_rf, OsLv.rf_folds,
     OsLv.rf_logCols, ← List.map_take, ← List.map_tail, List.map_map, osFmsg, osRoots, osPosTab, osQpos,
     osOver, osHeadK, osRest, osZeros, osSpread_wl, osB_wl]
   simp only [Function.comp_def, OsLv.rf_rf]

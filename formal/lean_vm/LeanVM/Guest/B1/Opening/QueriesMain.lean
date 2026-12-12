@@ -113,8 +113,8 @@ theorem oqLoop0A_flat (s : Oq) : Flat (oqLoop0A s) := by
   · exact Or.inl (oqRowT_atoms _ _ x h)
   · exact Or.inl (oqPadT_atoms _ x h)
   · exact Or.inl (oqLeafT_atoms _ _ _ _ x h)
-  · exact Or.inl (allAtoms_atoms [_] x h)
-  · exact Or.inl (oqFoldT_atoms _ _ _ _ _ x h)
+  · exact Or.inl (oqSplitsT_atoms _ _ _ x h)
+  · exact Or.inl (dotT_atoms _ _ _ _ x h)
   · exact Or.inl (allAtoms_atoms [_] x h)
   · exact oqWalkT_flat _ _ _ _ _ _ _ _ _ _ _ _ _ _ x h
   · exact Or.inl (oqGuardA_atoms _ x h)
@@ -137,7 +137,7 @@ theorem oqLoop1A_flatC (s : Oq) (rows : List FnId) : FlatC (oqLoop1A s rows) := 
 /-- `opening_first`'s body but its return. -/
 def oqFirstA (s : Oq) (row : List FnId) : List Stmt :=
   oqSlotT (.n oqFQueries) (.n oqFNLast) 8 ⧺
-    [.dispatch (.n oqFZeros) row [.n oqFCoefs, .n 13] [.n 15, .n 16]] ⧺
+    [.dispatch (.n oqFZeros) row [.n oqFEqw, .n 13] [.n 15, .n 16]] ⧺
     oqWalkT s (.n 13) (.n oqFLinks) (oqPv s oqAf) (.n 9) (.n oqFTabs) (.n oqFCap) (.n oqFFlags)
       true 0 15 (oqBd s oqAf + 4) oqAf true
 

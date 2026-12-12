@@ -33,7 +33,7 @@ open LeanVM.Ram.Price
 
 /-- `pendingLanes`: at most `rateScalars = 4` scalars, four lanes each, the lists appended. -/
 def pendingLanesM : ℕ :=
-  call 1 + loop 4 (2 * field + 3 * word + 4 * ctor 2 + loop 4 0) + loop 4 0 + body
+  call 1 + loop 4 (3 * field + 3 * word + 4 * ctor 2 + loop 4 0) + loop 4 0 + body
 
 /-- `duplexInputD sp`: the waiting scalars' lanes once, as an array, then per lane the test, an
 entry or the state's lane. -/
@@ -41,8 +41,8 @@ def duplexInputM : ℕ :=
   call 1 + 2 * field + call 1 + pendingLanesM + arrOfList 16 + letIn +
     ofFn 25 (word + case + get + laneM) + body
 
-/-- `challengeOf`: two lanes, two conversions, the pair. -/
-def challengeOfM : ℕ := call 1 + 2 * laneM + 2 * word + ctor 2 + body
+/-- `challengeOf`: three lanes, two `xor`s, the three limbs. -/
+def challengeOfM : ℕ := call 1 + 3 * laneM + 2 * word + ctor 3 + body
 
 /-- `duplexD d sp`: the input, the lookup, the sponge. -/
 def duplexM : ℕ := call 2 + duplexInputM + call 2 + gFwd + opt + ctor 3 + ctor 1 + body
@@ -121,8 +121,14 @@ def bytecodeWordsM (ℓ : ℕ) : ℕ :=
 
 /-! ## The skeleton's replay -/
 
-/-- A scalar off the proof's bytes: two words of eight bytes, each walked and folded. -/
-def takeScalarM : ℕ := 18600
+/-- A scalar off the proof's bytes: three words of eight bytes, each walked and folded. -/
+def takeScalarM : ℕ := 30000
+
+/-- A digest off the proof's bytes: thirty-two bytes walked, four words folded. -/
+def takeDigestM : ℕ := 50000
+
+/-- A digest's two halves: four lanes, two scalars. -/
+def digestHalvesM : ℕ := 1000
 
 /-- A read: a scalar taken, the ground matched, an absorption, the state, the history's entry. -/
 def readOpM : ℕ := takeScalarM + 3 * opt + call 4 + absorbM + opt + ctor 4 + 3 * ctor 2 + ctor 1
@@ -135,9 +141,10 @@ def sampleOpM : ℕ := call 2 + squeezeM + opt + ctor 4 + 3 * ctor 2 + ctor 1 + 
 def grindOpM : ℕ :=
   takeScalarM + 3 * opt + call 3 + absorbNonceM + opt + ctor 4 + 3 * ctor 2 + ctor 1
 
-/-- A commitment, `r` roots before it: two scalars taken, two absorptions, the root appended. -/
+/-- A commitment, `r` roots before it: a digest taken, its halves, two absorptions, the root
+appended. -/
 def commitOpM (r : ℕ) : ℕ :=
-  2 * takeScalarM + 4 * opt + 2 * (call 4 + absorbM + opt) + nth r + 4 * field + 4 * word +
+  takeDigestM + 2 * digestHalvesM + 4 * opt + 2 * (call 4 + absorbM + opt) + nth r + 4 * field + 4 * word +
     arrOfList 4 + 2 * ctor 3 + ctor 1 + ctor 4 + 3 * ctor 2 + ctor 1
 
 /-- An opening but its bytes: at most `256` positions of at most `64` bits drawn, made distinct
@@ -204,9 +211,9 @@ theorem bytecodeWordsM_le (ℓ : ℕ) : bytecodeWordsM ℓ ≤ 2 ^ ℓ * bcPerM 
 
 /-- The models at `A = 3`: a duplex about `2^16`, a block `2^17.5`, the seed `2^19` per
 instruction, a replay operation `2^17.3`, a commitment `2^17.7` more. -/
-theorem sponge_eq : duplexM = 64729 ∧ absorbBlockM = 188679 ∧ seedPerM = 516416 ∧
-    seedBaseM = 670787 ∧ bcPerM = 33677 ∧ bcBaseM = 30152 ∧ skelOpM = 154969 ∧
-    commitOpM 64 = 207142 := by
+theorem sponge_eq : duplexM = 64801 ∧ absorbBlockM = 188679 ∧ seedPerM = 516416 ∧
+    seedBaseM = 670787 ∧ bcPerM = 33677 ∧ bcBaseM = 30152 ∧ skelOpM = 166658 ∧
+    commitOpM 64 = 222086 := by
   refine ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 end

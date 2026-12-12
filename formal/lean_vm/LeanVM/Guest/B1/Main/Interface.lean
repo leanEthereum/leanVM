@@ -28,12 +28,11 @@ import LeanVM.Guest.Value.Bits
 # `main` and `aggregate_claims`: meanings
 
 **`aggregate_claims`**: from the batching iv (`AGG_SEED_*`), the duplex sponge
-absorbs the children's count and every child's words, checks the proof of work on the hinted
-nonce, squeezes the challenge `λ`, and one sumcheck (`batch_sumcheck`) reduces the children's
-claims on the bytecode to the claim written at `defer_stmt`: `batch` of the children whose
-words the memory holds (`ChildWordsAt`) returns that claim, for the hints `bc_sumcheck_msgs` (the
-nonce first) and `bc_star_hint` (`Aggregate.lean`'s `MeaningAggregateClaimsW`), given the grind's window tables at
-its last argument (`WinTabs`).
+absorbs the children's count and every child's words, squeezes the challenge `λ`, and one
+sumcheck (`batch_sumcheck`) reduces the children's claims on the bytecode to the claim written at
+`defer_stmt`: `batch` of the children whose words the memory holds (`ChildWordsAt`) returns that
+claim, for the hints `bc_sumcheck_msgs` and `bc_star_hint` (`Aggregate.lean`'s
+`MeaningAggregateClaimsW`).
 
 **`main`**. Its callees with a witness, each through a witness function of the call's words
 (`CalleesWC`, `LoopsC.lean`): the cells and the signature of a raw leanXMSS check (`main_loop2`)

@@ -77,8 +77,8 @@ columns the memory's (`1`), the bytecode's final counts the constant's (`0`) plu
 `q_keccak` the `KECCAK` table's plus its slot bits, a table's columns their table's (`2 + t`). -/
 def colKappaKey (c : ℕ) : ℕ :=
   let c' := (committedCols nGlobalCols).getD c 0
-  if c' < 3 then 1 else if c' = 3 then 64 * guestLogBytecode
-  else if c' = 4 then 2 + opKeccak + 64 * qkeccakSlotBits
+  if c' < 4 then 1 else if c' = 4 then 64 * guestLogBytecode
+  else if c' = 5 then 2 + opKeccak + 64 * qkeccakSlotBits
   else 1 + (globalColumnBases.filter (· ≤ c')).length
 
 /-- `COL_KAPPA_SRC[c]`: the `kappa_base` entry of committed column `c` (`0` the constant, `1` the

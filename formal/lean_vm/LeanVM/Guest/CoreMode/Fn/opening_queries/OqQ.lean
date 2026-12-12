@@ -57,7 +57,7 @@ open LeanVM.Protocol.Verifier (gen)
 
 /-- `opening_first`'s arguments in `opening_queries`' frame. -/
 def oqFirstArgsV : List V :=
-  [.n oqMCap, .n oqMFlags, .n oqMCoefs, .n oqMQueries, .n 14, .n oqMTabs, .n oqMNLast, .n oqMZeros]
+  [.n oqMCap, .n oqMFlags, .n oqMEqw, .n oqMQueries, .n 14, .n oqMTabs, .n oqMNLast, .n oqMZeros]
 
 end
 

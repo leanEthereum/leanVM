@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.CoreMode.Core
 public import LeanVM.Guest.CoreMode.Fam.OpenSemDefs
 import LeanVM.Guest.B1.Opening.Level0Fns
+import LeanVM.Guest.B1.Opening.Level0
 public import LeanVM.Guest.Memory.Straight
 public import LeanVM.Guest.B1.Opening.Level0T
 public import LeanVM.Guest.B1.Opening.QueriesLoops
@@ -21,7 +22,7 @@ import Mathlib.Data.List.GetD
 
 The bodies are atoms then `ret` (`B1.l0RowT z`, `B1.l0RowsT z`), so they have no calls. Their contracts
 (`l0RowSem`, `l0RowsSem`) have no entry set, and a return set the folds' cells, each written by its store atom, a
-`load` of the query's cell `qFold` (`Writes`).
+`load` of the query's cell `qFold` (`Writes`), among the atoms before the copies of the return.
 
 * `l0Row_semF`, `l0Rows_semF`: the obligations of core data whose body is the template.
 * `l0Row_semAt`, `l0Rows_semAt`: at the deployed functions, from the registry's contracts.
@@ -32,7 +33,7 @@ namespace LeanVM.Guest.CoreMode.Own.opening_queries
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Memory
 open LeanVM.Guest.B1 (qFold l0RowT l0RowsT l0RowA l0RowE l0RowsA l0RowsE l0RowParams l0RowsParams l0Val l0F1 l0F2
-  l0RK l0Dig l0K1 l0B1 l0RowA_atoms l0RowsA_atoms level0RowFns level0RowsFns AllAtoms allAtoms_append)
+  l0F3 l0DEnd l0Dig l0K1 l0B1 l0RowA_atoms l0RowsA_atoms level0RowFns level0RowsFns AllAtoms allAtoms_append)
 
 public section
 
@@ -51,12 +52,12 @@ theorem walk_atoms_ret (σ : Val) {ss : List Stmt} (h : AllAtoms ss) (vs : List 
 
 /-- The body's split: its atoms, then its return. -/
 theorem l0RowT_split (z : ℕ) : l0RowT z = (l0RowA z ++ (l0RowE z).dropLast) ++ [.ret
-    [.n (l0RK z 1 (l0F1 z) 6), .n (l0RK z 1 (l0F1 z) 6 + 1)]] := by
+    [.n (l0DEnd z (l0F1 z)), .n (l0DEnd z (l0F1 z) + 1)]] := by
   simp [l0RowT, l0RowE, List.append_assoc]
 
 theorem l0RowsT_split (z : ℕ) : l0RowsT z = (l0RowsA z ++ (l0RowsE z).dropLast) ++ [.ret
-    [.n (l0RK z 2 (l0F2 z) 6), .n (l0RK z 2 (l0F2 z) 6 + 1), .n (l0RK z 2 (l0F2 z) 6 + 2),
-      .n (l0RK z 2 (l0F2 z) 6 + 3)]] := by
+    [.n (l0DEnd z (l0F3 z)), .n (l0DEnd z (l0F3 z) + 1), .n (l0DEnd z (l0F3 z) + 2),
+      .n (l0DEnd z (l0F3 z) + 3)]] := by
   simp [l0RowsT, l0RowsE, List.append_assoc]
 
 /-! ## The obligations -/
@@ -69,12 +70,12 @@ theorem l0Row_semF {rd : Reader} {Cf : CFun} {σ : Val} {z : ℕ} (hbody : Cf.fn
   have hat : AllAtoms (l0RowA z ++ (l0RowE z).dropLast) :=
     allAtoms_append (l0RowA_atoms z) fun s hs ↦ by
       simp only [l0RowE, List.dropLast, List.mem_cons, List.not_mem_nil, or_false] at hs
-      rcases hs with rfl | rfl | rfl <;> exact ⟨_, rfl⟩
-  have hw := walk_atoms_ret σ hat [.n (l0RK z 1 (l0F1 z) 6), .n (l0RK z 1 (l0F1 z) 6 + 1)]
+      rcases hs with rfl | rfl <;> exact ⟨_, rfl⟩
+  have hw := walk_atoms_ret σ hat [.n (l0DEnd z (l0F1 z)), .n (l0DEnd z (l0F1 z) + 1)]
   rw [← l0RowT_split, ← hbody] at hw
   have hev : ∀ {es vs}, walk σ Cf.fn.body = .ret es vs →
       es = (l0RowA z ++ (l0RowE z).dropLast).flatMap (slEvs σ) ∧
-        vs = [.n (l0RK z 1 (l0F1 z) 6), .n (l0RK z 1 (l0F1 z) 6 + 1)] := fun h ↦ by
+        vs = [.n (l0DEnd z (l0F1 z)), .n (l0DEnd z (l0F1 z) + 1)] := fun h ↦ by
     rw [hw, Out.ret.injEq] at h
     exact ⟨h.1.symm, h.2.symm⟩
   have hcall : ∀ {es vs g args rets} {pre : List Ev} {es' : List Ev}, walk σ Cf.fn.body = .ret es vs →
@@ -96,8 +97,8 @@ theorem l0Row_semF {rd : Reader} {Cf : CFun} {σ : Val} {z : ℕ} (hbody : Cf.fn
     subst hS
     obtain ⟨rfl, rfl⟩ := hev hwk
     rw [hpar] at hy
-    refine .inl (.inr ⟨.atom (.load (.n (l0Val z 1 (l0F1 z) 0)) (.n 1) qFold),
-      atom_mem_slEvs (List.mem_append_right _ (by simp [l0RowE])), ?_⟩)
+    refine .inl (.inr ⟨.atom (.load (.n (l0Val z (l0F1 z))) (.n 1) qFold),
+      atom_mem_slEvs (List.mem_append_left _ (B1.mem_l0RowA_store z)), ?_⟩)
     exact hy
 
 /-- **`level0_rows`' obligations** at core data whose body is the template at `z`, whose contract is `l0RowsSem`: its
@@ -108,14 +109,14 @@ theorem l0Rows_semF {rd : Reader} {Cf : CFun} {σ : Val} {z : ℕ} (hbody : Cf.f
   have hat : AllAtoms (l0RowsA z ++ (l0RowsE z).dropLast) :=
     allAtoms_append (l0RowsA_atoms z) fun s hs ↦ by
       simp only [l0RowsE, List.dropLast, List.mem_cons, List.not_mem_nil, or_false] at hs
-      rcases hs with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
-  have hw := walk_atoms_ret σ hat [.n (l0RK z 2 (l0F2 z) 6), .n (l0RK z 2 (l0F2 z) 6 + 1),
-    .n (l0RK z 2 (l0F2 z) 6 + 2), .n (l0RK z 2 (l0F2 z) 6 + 3)]
+      rcases hs with rfl | rfl | rfl | rfl <;> exact ⟨_, rfl⟩
+  have hw := walk_atoms_ret σ hat [.n (l0DEnd z (l0F3 z)), .n (l0DEnd z (l0F3 z) + 1),
+    .n (l0DEnd z (l0F3 z) + 2), .n (l0DEnd z (l0F3 z) + 3)]
   rw [← l0RowsT_split, ← hbody] at hw
   have hev : ∀ {es vs}, walk σ Cf.fn.body = .ret es vs →
       es = (l0RowsA z ++ (l0RowsE z).dropLast).flatMap (slEvs σ) ∧
-        vs = [.n (l0RK z 2 (l0F2 z) 6), .n (l0RK z 2 (l0F2 z) 6 + 1), .n (l0RK z 2 (l0F2 z) 6 + 2),
-          .n (l0RK z 2 (l0F2 z) 6 + 3)] := fun h ↦ by
+        vs = [.n (l0DEnd z (l0F3 z)), .n (l0DEnd z (l0F3 z) + 1), .n (l0DEnd z (l0F3 z) + 2),
+          .n (l0DEnd z (l0F3 z) + 3)] := fun h ↦ by
     rw [hw, Out.ret.injEq] at h
     exact ⟨h.1.symm, h.2.symm⟩
   have hcall : ∀ {es vs g args rets} {pre : List Ev} {es' : List Ev}, walk σ Cf.fn.body = .ret es vs →
@@ -138,10 +139,10 @@ theorem l0Rows_semF {rd : Reader} {Cf : CFun} {σ : Val} {z : ℕ} (hbody : Cf.f
     obtain ⟨rfl, rfl⟩ := hev hwk
     rw [hpar] at hy
     rcases hy with hy | hy
-    · exact .inl (.inr ⟨.atom (.load (.n (l0Val z 2 (l0F2 z) 0)) (.n 1) qFold),
-        atom_mem_slEvs (List.mem_append_right _ (by simp [l0RowsE])), hy⟩)
-    · exact .inl (.inr ⟨.atom (.load (.n (l0Val z 2 (l0F2 z) 1)) (.n 2) qFold),
-        atom_mem_slEvs (List.mem_append_right _ (by simp [l0RowsE])), hy⟩)
+    · exact .inl (.inr ⟨.atom (.load (.n (l0Val z (l0F2 z))) (.n 1) qFold),
+        atom_mem_slEvs (List.mem_append_left _ (B1.mem_l0RowsA_store0 z)), hy⟩)
+    · exact .inl (.inr ⟨.atom (.load (.n (l0Val z (l0F3 z))) (.n 2) qFold),
+        atom_mem_slEvs (List.mem_append_left _ (B1.mem_l0RowsA_store1 z)), hy⟩)
 
 /-! ## The deployed functions -/
 

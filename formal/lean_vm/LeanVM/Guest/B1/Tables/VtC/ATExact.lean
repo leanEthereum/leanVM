@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.Tables.VtC.AObl
 public import LeanVM.Guest.Exact.Atoms
 import LeanVM.Guest.Exact.Ok
 public import LeanVM.Guest.Exact.Free
+public import LeanVM.Guest.Exact.Pins
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.«verify_tables»
@@ -87,7 +88,7 @@ end
 
 /-! ## The honest valuation's facts -/
 
-theorem vtAllocVars_range : ∀ j < 129, vtAllocVars.getD j 0 < 1598 ∨ 1610 ≤ vtAllocVars.getD j 0 := by
+theorem vtAllocVars_range : ∀ j < 129, vtAllocVars.getD j 0 < 1650 ∨ 1662 ≤ vtAllocVars.getD j 0 := by
   decide
 
 theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = val% «verify_tables» "group_key" ∧
@@ -95,7 +96,7 @@ theorem vtAllocVars_head4 : vtAllocVars.getD 0 0 = val% «verify_tables» "group
     vtAllocVars.getD 3 0 = val% «verify_tables» "group_order" := by decide
 
 /-- The allocations hold the oracle's words. -/
-theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) :
+theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
     ∀ x ∈ vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz, vtσ rd w args x.1 = w x.1.idx := by
   intro x hx
   obtain ⟨s, hs, hsx⟩ := List.mem_filterMap.mp hx
@@ -115,7 +116,7 @@ theorem vt_alloc_valsT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.
     | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
   | _ => simp [LeanVM.Guest.Memory.Stmt.allocSz] at hsx
 
-theorem vt_alloc_varT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) {v : ℕ}
+theorem vt_alloc_varT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) {v : ℕ}
     (hv : v ∈ vtAllocVars) : vtσ rd w args (.n v) = w v := by
   have : V.n v ∈ (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by
     rw [vt_allocs]; exact List.mem_map.mpr ⟨v, hv, rfl⟩
@@ -131,7 +132,7 @@ section
 variable {H : VtHonest} {B : VtBases} {cert : FnId → V → ℕ} {fs : FnId → ℕ} {S₀ : KeccakState} {fp : ℕ}
   {fps : List ℕ} {rd : Reader} {σ : Val}
 
-theorem vtQ_param (hq : H.vtQ B cert fs S₀ fp fps rd σ) {i : ℕ} (hi : i < 18) : σ (.n i) = (H.args B).getD i 0 := by
+theorem vtQ_param (hq : H.vtQ B cert fs S₀ fp fps rd σ) {i : ℕ} (hi : i < 17) : σ (.n i) = (H.args B).getD i 0 := by
   rw [hq.1]; exact vt_param rfl hi
 
 /-- **An allocation is the allocator's pointer.** -/
@@ -169,8 +170,8 @@ theorem vtQ_sort (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
       (∀ x < 49, σ (.n (vtBoffV (116 + x))) = gen ^ H.offC.getD x 0) := by
   have hq' := hq
   obtain ⟨rfl, hlow, -, -, -, -⟩ := hq'
-  have hl : (H.args B).length = 18 := rfl
-  have p : ∀ i < 18, (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) (.n i) = (H.args B).getD i 0 :=
+  have hl : (H.args B).length = 17 := rfl
+  have p : ∀ i < 17, (vtσ rd (vtWo H B cert fs fp fps) (H.args B)) (.n i) = (H.args B).getD i 0 :=
     fun i hi ↦ vt_param hl hi
   have mDims : ReadsAt rd (ptr B.dims) H.dimsW := vtQ_lin hq (q := (B.dims, H.dimsW)) (by simp [VtHonest.linL])
   have mSq : ReadsAt rd (ptr B.sq) expTableWordsW := vtQ_lin hq (q := (B.sq, expTableWordsW)) (by simp [VtHonest.linL])
@@ -203,9 +204,9 @@ def vtTDigA (b w t : ℕ) : Atom :=
 def vtTBitA (b : ℕ) : Atom := .hint (.bitsExp (.n (vtBoffV b)) 34 (.heap (.n (vtFwW b + 6)) 0 34))
 
 /-- The two limbs hints. -/
-def vtTLimbA : List Atom := [.hint (.limbs (.n 2) [.n 6274]), .hint (.limbs (.n 3) [.n 6278])]
+def vtTLimbA : List Atom := [.hint (.limbs (.n 2) [.n 7743]), .hint (.limbs (.n 3) [.n 7747])]
 
-/-- **`verify_tables`' computed hints not pinned by the next atom.** -/
+/-- **`verify_tables`' computed hints `pinsAll` does not pin.** -/
 def vtTSites : List Atom :=
   (List.range 3).map vtTBitA ++
     (List.range 55).map (fun i ↦ vtTDigA (vtPushSel.getD i default).1 (vtPushSel.getD i default).2.2.1
@@ -213,7 +214,7 @@ def vtTSites : List Atom :=
     (List.range 49).map (fun i ↦ vtTDigA (vtCountSel.getD i default).1 (vtCountSel.getD i default).2.2.1
       (vtCountSel.getD i default).2.2.2.1) ++ vtTLimbA
 
-theorem vt_sites_okT : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ vtTSites)) pinsInverse
+theorem vt_sites_okT : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ vtTSites)) pinsAll []
     (core% «verify_tables» body) = true := by
   decide +kernel
 
@@ -268,11 +269,12 @@ theorem bitsExp_exactT {rd : Reader} {σ : Val} {v p : V} {off : ℕ} {P : E} (h
   rw [e, offBits]
   exact List.map_congr_left fun j _ ↦ bitE_eq_bitWord _
 
+set_option maxRecDepth 20000 in
 /-- **The limbs hints are exact** on the honest valuation: it evaluates them. -/
-theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) :
+theorem vt_limbs_exactT {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) :
     ∀ a ∈ vtTLimbA, a.Exact rd (vtσ rd w args) := by
-  have g1 := vt_goodAt (rd := rd) (w := w) hl 5715 (.atom (.hint (.limbs (.n 2) [.n 6274]))) (by decide +kernel)
-  have g2 := vt_goodAt (rd := rd) (w := w) hl 5720 (.atom (.hint (.limbs (.n 3) [.n 6278]))) (by decide +kernel)
+  have g1 := vt_goodAt (rd := rd) (w := w) hl 7378 (.atom (.hint (.limbs (.n 2) [.n 7743]))) (by decide +kernel)
+  have g2 := vt_goodAt (rd := rd) (w := w) hl 7383 (.atom (.hint (.limbs (.n 3) [.n 7747]))) (by decide +kernel)
   generalize vtσ rd w args = σ at g1 g2 ⊢
   simp only [GoodS, fixNe, Good] at g1 g2
   intro a ha
@@ -335,9 +337,9 @@ theorem vtT_root_exact {H : VtHonest} (hs : VtShape H) {B : VtBases} {cert : FnI
   obtain ⟨fn', hf', -, hb⟩ := vtFound
   have e : fn = fn' := Option.some.inj (hf.symm.trans hf')
   subst e
-  have hpin : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ vtTSites)) pinsInverse fn.body = true := by
+  have hpin : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ vtTSites)) pinsAll [] fn.body = true := by
     rw [hb, ← verify_tables_body]; exact vt_sites_okT
-  exact exactAt_of_walk hf hw (exact_of_sites hpin hw hes fun a ha _ ↦ vt_sites_exactT hs hq a ha)
+  exact exactAt_of_walk hf hw (exact_of_pins_sites hpin hw hes fun a ha _ ↦ vt_sites_exactT hs hq a ha)
 
 end
 end LeanVM.Guest.B1.Tables

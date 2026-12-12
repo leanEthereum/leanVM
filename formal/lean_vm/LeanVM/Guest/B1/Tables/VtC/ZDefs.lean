@@ -136,7 +136,7 @@ theorem zc_run (S0 : KeccakState) (cl0 : E) {xs : List E} {n : ℕ} (hxl : xs.le
     | succ k ih =>
       intro j hj
       have h1 := runsTo_roundPolyNone ⟨(zcRec S0 cl0 xs j).1, []⟩ (zcRec S0 cl0 xs j).2
-        (xs.getD (3 * j) 0) [xs.getD (3 * j + 1) 0, xs.getD (3 * j + 2) 0] 4 rfl (by decide)
+        (xs.getD (3 * j) 0) [xs.getD (3 * j + 1) 0, xs.getD (3 * j + 2) 0] 4 rfl
       have h2 := ih (j + 1) (by omega)
       have e : ((⟨(zcRec S0 cl0 xs j).1, []⟩ : Fs).absorb (xs.getD (3 * j) 0) dsObserve).absorbAll
           [xs.getD (3 * j + 1) 0, xs.getD (3 * j + 2) 0] dsObserve =

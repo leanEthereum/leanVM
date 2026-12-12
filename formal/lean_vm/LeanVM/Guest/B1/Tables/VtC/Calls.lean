@@ -60,7 +60,7 @@ def vtCallKindB : Stmt → Bool
   | .dispatch _ fs' _ _ => fs'.all fun g ↦ g != fn_idx% «verify_tables_loop0» &&
       g != fn_idx% «shared_selector_tables_loop0» && g != fn_idx% «shared_selector_tables»
   | .callIf c f a => f == fn_idx% «verify_tables_loop0» && c == .n (val% «verify_tables» "s66#1") &&
-      a == [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
+      a == [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
   | _ => true
 
 theorem vt_callKinds : vtPre.all vtCallKindB = true := by decide +kernel

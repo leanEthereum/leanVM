@@ -146,8 +146,8 @@ theorem sq_ptrAt_of_reads {rd : Reader} {q : E} {S : KeccakState} (hq : ReadsAt 
 
 theorem sqLoopPre_run_mem (lv : OsLv) (name : FnId) (σ : Val) :
     ((.n 17 : V), 13) ∈ runs ((sqLoopPre lv name).flatMap (Main.slEvs σ)) := by
-  refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n 30) (osRun 17 13)), List.mem_flatMap.mpr
-    ⟨.atom (.frameAddr (.n 30) (osRun 17 13)), ?_, List.mem_singleton_self _⟩, rfl⟩
+  refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n 33) (osRun 17 13)), List.mem_flatMap.mpr
+    ⟨.atom (.frameAddr (.n 33) (osRun 17 13)), ?_, List.mem_singleton_self _⟩, rfl⟩
   simp [sqLoopPre, sqLoopA, addrT]
 
 /-- **One iteration of a squeeze loop, placed at `(fp, c)`, its nodes satisfying `Q`**: its decoder at `c`, its
@@ -164,7 +164,7 @@ theorem sqLoop_iterE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {lv : OsLv}
     (hrow : LoadHolds rd (sqz * X) 0 t) (hptr : PtrAt rd t S) (hnext : LoadHolds rd (sqz * X) 1 t')
     (hst : StateAt rd t' (⟨S, []⟩ : Fs).perm) (ht' : t' = ofK (addressOfIndex (sqRunAt cert name fp)))
     (hdec : RelAtInPE coreProgram fs cert rd Q Rd Dd c (fs (sqDecName lv))
-      (sqDecName lv) [ch, queries * X ^ (128 / lv.depth), tabs] [] [])
+      (sqDecName lv) [ch, queries * X ^ (192 / lv.depth), tabs] [] [])
     (hRd : ∀ i, Rd i → R i) (hK : IsInK (X * gen + N))
     (hRt : ∀ i, Rt i → R i ∨ (sqRunAt cert name fp ≤ i ∧ i < sqRunAt cert name fp + 13))
     (htail : if X * gen + N ≠ 0 then
@@ -320,10 +320,10 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     (hmem : ∀ rd, LowDef k rd → MemL rd Lin → PtrAt rd p0 S0 ∧ ∀ t < n - e,
       LoadHolds rd (sqz * gen ^ (e + t)) 0 (sqPtr fs cert name fp p0 t) ∧
         LoadHolds rd (sqz * gen ^ (e + t)) 1 (sqPtr fs cert name fp p0 (t + 1)))
-    (hdmem : ∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ t < n - e, ∀ i < 128 / lv.depth,
-      LoadHolds rd (queries * (gen ^ (e + t)) ^ (128 / lv.depth)) i
+    (hdmem : ∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ t < n - e, ∀ i < 192 / lv.depth,
+      LoadHolds rd (queries * (gen ^ (e + t)) ^ (192 / lv.depth)) i
           (eOfNat (qwPosOf lv.depth (w t) i)) ∧
-        LoadHolds rd (queries * (gen ^ (e + t)) ^ (128 / lv.depth)) (qWins + i)
+        LoadHolds rd (queries * (gen ^ (e + t)) ^ (192 / lv.depth)) (qWins + i)
           (qwPtrAt cert (sqDecName lv) (sqDecAt fs lv name (n - e) fp t) lv.depth lv.capDepth i))
     (hreg : ∀ j, e ≤ j → j < n → ∀ o < 2, ∃ i,
       (sqz * gen ^ j).limb 0 * Parameters.addressOfIndex o =
@@ -331,7 +331,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
     (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, p0.limb 0 * Parameters.addressOfIndex o =
         Parameters.addressOfIndex i ∧ RegionL Lin i)
     (hregd : ∀ t < n - e, QwRegs lv.depth [w t,
-        queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] Rd) :
+        queries * (gen ^ (e + t)) ^ (192 / lv.depth), tabs] Rd) :
     ∃ Lown : Layout,
       Within (sqStRuns fs cert name fp S0 (n - e) 0 ++ sqRuns fs cert lv name (n - e) fp w 0 ++ Lown)
         fp (sqTot fs lv name (n - e) 0) ∧
@@ -354,7 +354,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
         RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) Rd
           (RegionL (qwRunL cert (sqDecName lv) (sqDecAt fs lv name m fp t) lv.depth lv.capDepth (w t)))
           (sqDecAt fs lv name m fp t) (fs (sqDecName lv)) (sqDecName lv)
-          [w t, queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] [] [] := fun t ht =>
+          [w t, queries * (gen ^ (e + t)) ^ (192 / lv.depth), tabs] [] [] := fun t ht =>
     hdec _ _ _ Lin Rd _ (hregd t ht) fun rd hl hmm =>
       ⟨(hdmem rd hl hmm).1, fun i hi => (hdmem rd hl hmm).2 t ht i hi⟩
   classical
@@ -476,7 +476,7 @@ theorem sqLoop_relAtInE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ
   have hrel : ∀ t (ht : t < m), RelAtInPE coreProgram fs cert rd (Q rd) Rd
       (RegionL (qwRunL cert (sqDecName lv) (sqDecAt fs lv name m fp t) lv.depth lv.capDepth (w t)))
       (sqDecAt fs lv name m fp t) (fs (sqDecName lv)) (sqDecName lv)
-      [w t, queries * (gen ^ (e + t)) ^ (128 / lv.depth), tabs] [] [] := fun t ht => by
+      [w t, queries * (gen ^ (e + t)) ^ (192 / lv.depth), tabs] [] [] := fun t ht => by
     refine RelAtInPE.qmonoIn ((Classical.choose_spec (hdecj t ht)).2.2 rd hlow
       (Main.memL_append.mpr ⟨Main.memL_append.mpr ⟨?_, ?_⟩, hLin⟩))
       fun t hn hv hP hE => hQd rd t _ _ hn hv hP hE

@@ -29,11 +29,6 @@ Its callees:
 | `keccak_layer__L{first}` | `verifyKeccakLayer` on a claim record |
 | `verify_keccak` | `verifyKeccak`, then the full queue permuted |
 
-Its grinds are of `0` bits at the deployed parameters (`grindingBits` of `2` and of
-`keccakSegmentBits`), plain permutations, but for the one before a layer's `s`, of
-`grindingBits (productBits - 1) = 3` bits: its nonce is the stream word at the cursor and
-`grind_check` reads the window table `tabs`.
-
 A sponge travels as one word, a pointer to its last permutation's state (`PtrOf`). The meaning of
 `keccak_plain_rounds` is its relation, its first permutation continuing the sponge of the five
 words it loads (`CapAt`, `Fs.ofWords`), and `MeaningPlainRounds.sound` gives the specification's
@@ -249,49 +244,49 @@ def layerName : ℕ → FnId
 /-- `KR_STEP`: the pack rounds' first loop runs eight rounds an iteration. -/
 abbrev krStep : ℕ := guest_const% KR_STEP
 
-/-- **`keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, tabs, stream,
-first)`**: on the window table `tabs` (`WinTabs`, which `s`'s grind reads),
+/-- **`keccak_layer(fs0, p0, p1, cursor, y_g, step_g, rem_g, claim, out, iota, stream, first)`**:
 for every reading of its arguments as the claim `c` on points of `y = 8·⌊y/8⌋ + y % 8` coordinates
 (`y_g = g^y`, `step_g = g^⌊y/8⌋`, `rem_g = g^(y % 8)`) whose record is at `claim`, the step
 `step`'s `ι` term (`keccakIota`), and with `first = 1` the committed outputs' word `w` waiting in
-the sponge (rate cells `p0`, `p1`): from any sponge `S` the pointer `fs0` names, the stream words
+the sponge (its `fs_pack` cells `p0`, `p1` on a top limb `l` in `K`, which the layer's first
+permutation pins to `w`'s): from any sponge `S` the pointer `fs0` names, the stream words
 `xs` at the cursor run `verifyKeccakLayer (y + 3) step c` to the claim `c'`, whose record the
 function writes at `out`, ending at a sponge `S'` with nothing waiting; it returns a pointer
 naming `S'` and the cursor past `xs`. -/
 def MeaningKeccakLayer (first : ℕ) (rd : Reader) : List E → List E → Prop
-  | [fs0, p0, p1, cur, yg, sg, rg, claim, out, iota, tabs, _], rets =>
+  | [fs0, p0, p1, cur, yg, sg, rg, claim, out, iota, _], rets =>
       ∀ S : KeccakState, PtrOf rd fs0 S →
-      WinTabs rd tabs → ∀ (y step : ℕ) (c : KeccakClaim) (w : E), 1 ≤ y → y < 32 → yg = gen ^ y →
+      ∀ (y step : ℕ) (c : KeccakClaim) (w : E), 1 ≤ y → y < 32 → yg = gen ^ y →
         sg = gen ^ (y / krStep) → rg = gen ^ (y % krStep) → ClaimRec rd (first = 1) claim c y →
-        (first = 1 → (p0, p1) = Keccak.scalarCells w dsObserve) →
+        (first = 1 → ∃ l, IsInK l ∧ p0 = w + Parameters.y * Parameters.y * l ∧
+          p1 = l + word 0 dsObserve) →
         iota = keccakIota (y + 3) step c →
         ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState) (t' : E), ReadsAt rd cur xs ∧
           RunsTo (verifyKeccakLayer (y + 3) step c) (plainStart first S w) xs c' ⟨S', []⟩ ∧
           PtrOf rd t' S' ∧ ClaimRec rd false out c' y ∧ rets = [t', cur * gen ^ xs.length]
   | _, _ => False
 
-/-- `keccak_layer`'s two specializations are sound on the reader `rd` (proved on a memory image,
-where `grind_check` has its meaning). -/
+/-- `keccak_layer`'s two specializations are sound on the reader `rd`. -/
 def keccak_layer_SpecP (P : Program) (rd : Reader) : Prop :=
   ∀ first < 2, ∀ (args rets : List E),
     P.Rel rd (layerName first) args rets → MeaningKeccakLayer first rd args rets
 
 /-! ## `verify_keccak` -/
 
-/-- **`verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, tabs,
-stream)`**: on the window table `tabs` (`WinTabs`, which the layers' grinds read), for the `KECCAK`
-table's log-height `τ` (`tau_g = g^τ`, `9 ≤ τ ≤ 28`, which `verify_tables` certifies), the table's
-point `chis` at `rho` (at least `τ` coordinates), the output words' weights `cs` at `weights` and the
-input words' `es` after them (`keccak_claims`): from any sponge `S` the pointer `fs0` names, nothing
-waiting, the stream words `xs` at the cursor run `verifyKeccak τ (chis.take τ) (keccakOutputWeights
-cs, out_value) (es, in_value)` to the opening's point and slices, leaving the sponge `s'` with a full
-queue, the last four slices; the point is at `z_vals`, the slices at `slices`; the function returns
-a pointer naming the state of that queue's permutation (which the next absorb makes) and the
-cursor past `xs`. -/
+/-- **`verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices,
+stream)`**: for the `KECCAK` table's log-height `τ` (`tau_g = g^τ`, `9 ≤ τ ≤ 28`, which
+`verify_tables` certifies), the table's point `chis` at `rho` (at least `τ` coordinates), the output
+words' weights `cs` at `weights` and the input words' `es` after them (`keccak_claims`): from any
+sponge `S` the pointer `fs0` names, nothing waiting, the stream words `xs` at the cursor run
+`verifyKeccak τ (chis.take τ) (keccakOutputWeights cs, out_value) (es, in_value)` to the opening's
+point and slices, leaving the sponge `s'` with a full queue, the last four slices; the point is at
+`z_vals`, the slices at `slices`; the function squeezes `s'` (the ring switch's first challenge,
+`s'.squeeze`) and returns a pointer naming the state of that permutation, the cursor past `xs` and
+the challenge. -/
 def MeaningVerifyKeccak (rd : Reader) : List E → List E → Prop
-  | [fs0, cur, tg, rho, wts, inv, outv, zv, sl, tabs, _], rets =>
+  | [fs0, cur, tg, rho, wts, inv, outv, zv, sl, _], rets =>
       ∀ S : KeccakState, PtrOf rd fs0 S →
-      WinTabs rd tabs → ∀ (τ : ℕ) (chis cs es : List E), 9 ≤ τ → τ ≤ 28 → tg = gen ^ τ →
+      ∀ (τ : ℕ) (chis cs es : List E), 9 ≤ τ → τ ≤ 28 → tg = gen ^ τ →
         τ ≤ chis.length → ReadsAt rd rho chis → cs.length = keccakOutputWords →
         ReadsAt rd wts cs → es.length = keccakInputWords →
         ReadsAt rd (wts * gen ^ keccakOutputWords) es →
@@ -299,7 +294,8 @@ def MeaningVerifyKeccak (rd : Reader) : List E → List E → Prop
           RunsTo (verifyKeccak τ (chis.take τ) (keccakOutputWeights cs, outv) (es, inv))
             ⟨S, []⟩ xs (point, slices) s' ∧ s'.pend.length = rateScalars ∧
           ReadsAt rd zv point ∧ ReadsAt rd sl slices ∧ point.length = τ + qkeccakSlotBits ∧
-          slices.length = 64 ∧ PtrOf rd t' s'.perm ∧ rets = [t', cur * gen ^ xs.length]
+          slices.length = 64 ∧ PtrOf rd t' s'.squeeze.2.state ∧
+          rets = [t', cur * gen ^ xs.length, s'.squeeze.1]
   | _, _ => False
 
 /-- `verify_keccak` is sound on the reader `rd` (proved on a memory image). -/

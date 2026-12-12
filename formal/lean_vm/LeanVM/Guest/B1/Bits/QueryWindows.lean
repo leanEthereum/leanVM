@@ -254,11 +254,11 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Verifier
 /-- Position `j` of depth `d` of a word: its bits `j·d ..< (j + 1)·d`. -/
 def qwPosOf (d : ℕ) (w : E) (j : ℕ) : ℕ := (eToNat w >>> (j * d)) % 2 ^ d
 
-/-- **`decode_query_windows(word, queries, tabs, d, cd)`**: for each position `j < 128 / d`,
+/-- **`decode_query_windows(word, queries, tabs, d, cd)`**: for each position `j < 192 / d`,
 `queries[j]` is position `j` of the word and `queries[qWins + j]` names a frame run holding the
 position's windows `g^(qwVal)`. -/
 def MeaningDecodeQueryWindows (d cd : ℕ) (rd : K → Option E) : List E → List E → Prop
-  | [w, queries, _], rets => rets = [] ∧ ∀ j < 128 / d,
+  | [w, queries, _], rets => rets = [] ∧ ∀ j < 192 / d,
       LoadHolds rd queries j (eOfNat (qwPosOf d w j)) ∧
       ∃ p : E, LoadHolds rd queries (qWins + j) p ∧
         FrameRun rd p (qwN d cd) fun i ↦ gen ^ qwVal d cd (qwPosOf d w j) i
@@ -279,21 +279,21 @@ def decode_query_windows_all_SpecP (P : Program) : Prop :=
 /-- Window `i`'s start, `d` past the last. -/
 def qwOff (d cd i : ℕ) : ℕ := if i < qwN d cd then (qwWin d cd i).1 else d
 
-/-- The tiles of the reconstruction: the positions, then the rest windows, `128` past them. -/
-def qwTop (d t : ℕ) : ℕ := if t < 128 / d then t * d else min 128 (128 / d * d + 7 * (t - 128 / d))
+/-- The tiles of the reconstruction: the positions, then the rest windows, `192` past them. -/
+def qwTop (d t : ℕ) : ℕ := if t < 192 / d then t * d else min 192 (192 / d * d + 7 * (t - 192 / d))
 
 /-- What the proof needs of a shape, decided for the deployed ones. -/
 def QwShape (d cd : ℕ) : Prop :=
-  12 ≤ d ∧ d ≤ 28 ∧ 128 / d * qwN d cd ≤ lit% qwCap ∧ qwOff d cd 0 = 0 ∧ qwN d cd ≤ 8 ∧
+  12 ≤ d ∧ d ≤ 28 ∧ 192 / d * qwN d cd ≤ lit% qwCap ∧ qwOff d cd 0 = 0 ∧ qwN d cd ≤ 8 ∧
     (∀ i < qwN d cd, 1 ≤ (qwWin d cd i).2 ∧ (qwWin d cd i).2 ≤ 8 ∧
       qwOff d cd i + (qwWin d cd i).2 = qwOff d cd (i + 1) ∧
       (qwWin d cd i).1 + (qwWin d cd i).2 ≤ d) ∧
-    (∀ r < qwRestN d, (qwRestWin d r).1 = qwTop d (128 / d + r) ∧
-      (qwRestWin d r).1 + (qwRestWin d r).2 = qwTop d (128 / d + r + 1) ∧
+    (∀ r < qwRestN d, (qwRestWin d r).1 = qwTop d (192 / d + r) ∧
+      (qwRestWin d r).1 + (qwRestWin d r).2 = qwTop d (192 / d + r + 1) ∧
       1 ≤ (qwRestWin d r).2 ∧ (qwRestWin d r).2 ≤ 7 ∧
-      (qwRestWin d r).1 + (qwRestWin d r).2 ≤ 128 ∧
+      (qwRestWin d r).1 + (qwRestWin d r).2 ≤ 192 ∧
       (qwRestWin d r).1 % 64 + (qwRestWin d r).2 ≤ 64) ∧
-    qwTop d (128 / d + qwRestN d) = 128
+    qwTop d (192 / d + qwRestN d) = 192
 
 instance (d cd : ℕ) : Decidable (QwShape d cd) := by unfold QwShape; infer_instance
 
@@ -561,7 +561,7 @@ theorem qwSums {d cd cut : ℕ} (hs : QwShape d cd) (hc : cut ≤ 64) {ns : ℕ 
 
 theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {recon : Option V}
     (h : qwAH rd σ (qwPr j base cut d k lo hi recon).1) (hrec : recon = none → base = 0)
-    {P : ℕ} (hP : P < 2 ^ d) (hd : 1 ≤ d) (hd26 : d ≤ 28) (hbase : base + d ≤ 128)
+    {P : ℕ} (hP : P < 2 ^ d) (hd : 1 ≤ d) (hd26 : d ≤ 28) (hbase : base + d ≤ 192)
     (hcut : cut = 64 - base % 64) (hlo : σ lo = eOfNat (P % 2 ^ cut))
     (hhi : cut < d → σ hi = eOfNat (P / 2 ^ cut)) :
     LoadHolds rd (σ (.n (valf% «decode_query_windows» "queries"))) j (eOfNat P) ∧
@@ -585,8 +585,8 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
       | none => exact absurd (hrec rfl) hbase0
       | some rc => exact ⟨rc, rfl⟩
     refine ⟨hpos ▸ l2, ?_⟩
-    have hb1 : base < 128 := by omega
-    have hbc : base + cut < 128 := by omega
+    have hb1 : base < 192 := by omega
+    have hbc : base + cut < 192 := by omega
     have hbc64 : (base + cut) % 64 = 0 := by omega
     have t1 : σ (.n (k + 4)) = eOfNat192 (2 ^ base * (P % 2 ^ cut)) := by
       rw [e4, e3, hlo, cbWord_eq', coordBasis_mul_eOfNat hb1]
@@ -606,7 +606,7 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
   · rw [ite_neg' hc] at h ⊢
     have hPc : P < 2 ^ cut := lt_of_lt_of_le hP (Nat.pow_le_pow_right (by decide) (by omega))
     rw [Nat.mod_eq_of_lt hPc] at hlo
-    have hb1 : base < 128 := by omega
+    have hb1 : base < 192 := by omega
     have hm : 2 ^ (base % 64) * P < 2 ^ 64 :=
       calc 2 ^ (base % 64) * P < 2 ^ (base % 64) * 2 ^ cut :=
             Nat.mul_lt_mul_of_pos_left hPc (by positivity)
@@ -627,7 +627,7 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
       simp only [qwOpt]
       rw [e2, e1, e0, hlo, cbWord_eq', coordBasis_mul_eOfNat hb1 hm]
 
-theorem gw_eq {n : ℕ} (h : n < 2 ^ 64) : E.ofLimbs (gpowK n) 0 = gen ^ n := by
+theorem gw_eq {n : ℕ} (h : n < 2 ^ 64) : E.ofLimbs (gpowK n) 0 0 = gen ^ n := by
   rw [gpowK_eq (by unfold u128Bound; omega), ← ofK_eq_ofLimbs, gen_pow_eq_ofK]
 
 theorem qwPtr_sound {rd : Reader} {σ : Val} {j k n : ℕ} {run : List V} (hn : n ≤ run.length)
@@ -715,7 +715,7 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Read
     (hrd : rd = L.read) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs"))))
     {d cd : ℕ} (hs : QwShape d cd) {w0 : Option ℕ} {j k : ℕ}
-    {recon : Option V} (hj : j < 128 / d) (hrec : recon = none → j = 0)
+    {recon : Option V} (hj : j < 192 / d) (hrec : recon = none → j = 0)
     (h : qwAH rd σ (qwPos d cd w0 j k recon).1) :
     ∃ P < 2 ^ d, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) j (eOfNat P) ∧
       qwOpt σ (qwPos d cd w0 j k recon).2.2 = qwOpt σ recon + eOfNat192 (2 ^ (j * d) * P) ∧
@@ -727,9 +727,9 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Read
   have hwin := hs.2.2.2.2.2.1
   have hN8 := hs.2.2.2.2.1
   have hdpos : 0 < d := by omega
-  have hbase : j * d + d ≤ 128 := by
-    have := Nat.div_mul_le_self 128 d
-    have : (j + 1) * d ≤ 128 / d * d := Nat.mul_le_mul_right _ hj
+  have hbase : j * d + d ≤ 192 := by
+    have := Nat.div_mul_le_self 192 d
+    have : (j + 1) * d ≤ 192 / d * d := Nat.mul_le_mul_right _ hj
     nlinarith
   simp only [qwPos, qwPosPr, qwPosRun, qwAH_append] at h ⊢
   obtain ⟨⟨hw, hpr⟩, hpt⟩ := h
@@ -778,7 +778,7 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Read
 theorem qwPositions_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
     (hrd : rd = L.read) {σ : Val}
     (hT : WinTabs L.read (σ (.n (valf% «decode_query_windows» "tabs"))))
-    {d cd : ℕ} (hs : QwShape d cd) {w0 : Option ℕ} : ∀ (j m k : ℕ) (recon : Option V), j + m ≤ 128 / d →
+    {d cd : ℕ} (hs : QwShape d cd) {w0 : Option ℕ} : ∀ (j m k : ℕ) (recon : Option V), j + m ≤ 192 / d →
       (recon = none → j = 0) → qwAH rd σ (qwPositions d cd w0 j m k recon).1 →
       ∃ Ps : ℕ → ℕ, (∀ t < m, Ps t < 2 ^ d ∧ LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) (j + t) (eOfNat (Ps t)) ∧
           ∃ p : E, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) (qWins + (j + t)) p ∧ FrameRun L.read p (qwN d cd)
@@ -829,7 +829,7 @@ theorem qwRest_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Rea
       · simp only [Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel]
         rw [show i + (t + 1) = i + 1 + t by omega]
         exact hrs t (by omega)
-    · have hst : (qwRestWin d i).1 < 128 := by omega
+    · have hst : (qwRestWin d i).1 < 192 := by omega
       have hm : 2 ^ ((qwRestWin d i).1 % 64) * n < 2 ^ 64 :=
         calc 2 ^ ((qwRestWin d i).1 % 64) * n < 2 ^ ((qwRestWin d i).1 % 64) * 2 ^ (qwRestWin d i).2 :=
               Nat.mul_lt_mul_of_pos_left hn (by positivity)
@@ -858,9 +858,9 @@ theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
   subst hp
   simp only [List.map_cons, List.map_nil, List.getD_cons_succ, List.getD_cons_zero] at hT
   have hd14 := hs.1
-  have hper : 128 / d * d ≤ 128 := Nat.div_mul_le_self 128 d
-  have hper1 : 1 ≤ 128 / d := (Nat.le_div_iff_mul_le (by omega)).mpr (by have := hs.2.1; omega)
-  set N := 128 / d
+  have hper : 192 / d * d ≤ 192 := Nat.div_mul_le_self 192 d
+  have hper1 : 1 ≤ 192 / d := (Nat.le_div_iff_mul_le (by omega)).mpr (by have := hs.2.1; omega)
+  set N := 192 / d
   set p0 := qwPos d cd none 0 lit% qwK0 none
   set pp := qwPositions d cd (some (qwBase p0.2.1)) 1 (N - 1) p0.2.1 p0.2.2
   set rr := qwRest d 0 (qwRestN d) pp.2.1 pp.2.2
