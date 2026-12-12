@@ -228,17 +228,11 @@ pub trait Table: Sync {
     fn padding(&self) -> Vec<F64> {
         vec![F64::ZERO; self.n_committed_columns()]
     }
-    /// How many identities [`constraint`](Table::constraint) folds.
-    /// Sizes this table's slice of the batch's disjoint `xi`-range (§constraints).
-    /// Defaults to none, which is every table but `JUMP`: a relation whose value
-    /// rides the bus as a coordinate needs no identity to tie it (§sec:m3).
-    fn n_constraints(&self) -> usize {
-        0
-    }
     /// The table's identities as one degree-2 form over its columns, in local order
     /// (e.g. `jump::V_COND`), identity `i` weighted by `pows[i]`, this table's slice of
     /// the batch's `xi`-powers. The form vanishes on every valid row (§sec:air). The
-    /// slice is exactly [`n_constraints`](Table::n_constraints) long: an identity
+    /// slice is as long as the verifier's table has constraints, none but for `JUMP`, as a
+    /// relation whose value rides the bus as a coordinate needs no identity (§sec:m3): an identity
     /// indexed past its end panics rather than reaching into the next table's range.
     /// The default is the constraint-free case; a table that declares constraints and
     /// forgets to state them trips the assert instead of dropping them.
@@ -267,8 +261,8 @@ pub fn tables() -> [&'static dyn Table; N_TABLES] {
     ]
 }
 
-/// Each table's least log height: 0, but the Keccak reduction's block of steps for `KECCAK`.
-pub const TABLE_LOG_FLOORS: [usize; N_TABLES] = [0, 0, 0, 0, 0, crate::keccak::MIN_STEPS.ilog2() as usize];
+// The KECCAK table's least height is the Keccak reduction's block of steps.
+const _: () = assert!(crate::keccak::MIN_STEPS == 1 << verifier::layout::TABLE_LOG_FLOORS[verifier::layout::OP_KECCAK]);
 
 // ---- XOR / MUL ---------------------------------------------------------------
 
@@ -451,9 +445,6 @@ impl Table for JumpTable {
         use jump::*;
         &[RC, RD, RF, RBC]
     }
-    fn n_constraints(&self) -> usize {
-        2 // the two indicator identities; the selections ride the state push
-    }
     /// `b = cond·w` and `cond·(b+1) = 0` (§sec:tab-jump), weighted `pows[0]` and `pows[1]`.
     ///
     /// The two relations together force `b = [cond ≠ 0]`: when `cond ≠ 0` the second
@@ -537,7 +528,7 @@ impl Table for JumpTable {
 /// and `b8` addressed independently, the four `tail` cells consecutive, in the layout the flag `in_odd` names, and
 /// whose capacity lanes the four cells from `cap` give; under `val` input bytes 40..76 are the two value slots' `x`.
 /// The input lanes are `q_keccak`'s slots, and the output and input words' claims go to the Keccak reduction
-/// ([`crate::cpu::keccak_value`]). The table has no identity.
+/// ([`verifier::layout::keccak_column`]). The table has no identity.
 struct KeccakTable;
 
 pub(crate) mod keccakt {
@@ -558,6 +549,13 @@ pub(crate) mod keccakt {
     pub const RBC: usize = R0 + crate::keccak::ROW_CELLS;
     pub const N: usize = RBC + 1;
 }
+// Each table's columns as many as the verifier's, so its global columns start at `GLOBAL_COLUMN_BASES`.
+const _: () = {
+    use verifier::layout::{OP_DEREF, OP_JUMP, OP_MUL, OP_SET, OP_XOR, TABLE_WIDTHS};
+    assert!(arith::N == TABLE_WIDTHS[OP_XOR] && arith::N == TABLE_WIDTHS[OP_MUL]);
+    assert!(set::N == TABLE_WIDTHS[OP_SET] && deref::N == TABLE_WIDTHS[OP_DEREF] && jump::N == TABLE_WIDTHS[OP_JUMP]);
+    assert!(keccakt::N == TABLE_WIDTHS[verifier::layout::OP_KECCAK]);
+};
 // The KECCAK columns where the verifier expects them.
 const _: () = {
     use verifier::layout::{
@@ -752,12 +750,7 @@ mod tests {
             assert_eq!(theirs.opcode, t, "the verifier lists table {t} in opcode order");
             let padding: Vec<E> = ours.padding().into_iter().map(|v| E::new(v.0, 0)).collect();
             assert_eq!(padding, theirs.padding, "table {t}: padding row");
-            assert_eq!(
-                ours.n_constraints(),
-                theirs.n_constraints(),
-                "table {t}: identity count"
-            );
-            let pows: Vec<F128> = (0..ours.n_constraints()).map(|_| rng.random()).collect();
+            let pows: Vec<F128> = (0..theirs.n_constraints()).map(|_| rng.random()).collect();
             for _ in 0..ROWS {
                 let row: Vec<F128> = (0..ours.n_committed_columns()).map(|_| rng.random()).collect();
                 let lifted: Vec<E> = row.iter().map(|&v| to_e(v)).collect();

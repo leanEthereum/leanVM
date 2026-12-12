@@ -499,7 +499,7 @@ def refOffset (prog : LeanIsaProgram) (s : Sizes) (column : ℕ) : ℕ :=
     (keccakSlot c).isNone ∧ c ∉ keccakVirtualColumns
   (stackOffsets (blockCols.map ((refKappas prog s).getD · 0))).1.getD (blockCols.idxOf column) 0
 
-/-- `placements_of`, unfolded: each column's placement from its log-size and the offsets. -/
+/-- `placementsOf`, unfolded: each column's placement from its log-size and the offsets. -/
 theorem placementsOf_pyKappas (prog : LeanIsaProgram) (s : Sizes) :
     placementsOf (refKappas prog s) =
       ((refKappas prog s).zipIdx.map fun (kappa, column) ↦

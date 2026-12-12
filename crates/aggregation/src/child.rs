@@ -4,9 +4,10 @@ use super::cells::count;
 use super::error::AggregateError;
 use super::hints::SubHints;
 use fiat_shamir_prover::merkle::{hash_pair, hash_to_scalars, hash_words};
-use lean_vm_core::cpu::{block_kappa_sources, col_kappa_sources, from_scalar, layout_of};
+use lean_vm_core::cpu::{from_scalar, layout_of};
 use lean_vm_core::leaf::{self, Block};
 use primitives::field::F128;
+use verifier::layout::{block_kappa_sources, column_kappa_sources};
 
 /// The stacked WHIR opening of a `2^mu` stack at a rate: the verifier's config, then each level's message columns
 /// after its folds and its Merkle tree's depth. The hint builder needs it for the real opening and the placeholder map
@@ -87,7 +88,9 @@ pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubH
     if !fits {
         return Err(AggregateError::InvalidChild);
     }
-    let column_offsets: Vec<usize> = layout.placements.iter().map(|p| p.offset).collect();
+    let column_offsets: Vec<usize> = (layout.placements.iter())
+        .map(|p| p.map_or(0, |p| p.index as usize))
+        .collect();
     let mu = layout.shape.mu;
     let mut stream: Vec<F128> = summary.read.scalars.iter().copied().map(from_scalar).collect();
     stream.resize(STREAM_CAP, F128::ZERO);
@@ -110,11 +113,11 @@ pub(super) fn gen_verify(kbc: usize, summary: &verifier::Summary) -> Result<SubH
     Ok(hints)
 }
 
-/// The committed columns in their stacking order (`column_offsets`, from `placements_of`: descending kappa, then
-/// index), each run of a column group ([`col_groups`]) named once. The guest certifies the order before it reads
-/// claims by it.
+/// The committed columns in their stacking order (`column_offsets`, from `verifier::layout::stacked_placements`:
+/// descending kappa, then index), each run of a column group ([`col_groups`]) named once. The guest certifies the order
+/// before it reads claims by it.
 fn col_group_order(kbc: usize, column_offsets: &[usize]) -> Vec<F128> {
-    let sources = col_kappa_sources(kbc);
+    let sources = column_kappa_sources(kbc);
     // Compact index to global column.
     let committed: Vec<usize> = (0..sources.len()).filter(|&c| sources[c].is_some()).collect();
     let groups = col_groups(&sources.iter().flatten().copied().collect::<Vec<_>>());

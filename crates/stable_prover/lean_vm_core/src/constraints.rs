@@ -99,17 +99,6 @@ pub(crate) struct Air<'a> {
     pub form: Form,
 }
 
-/// Where each table's range of `ξ`-powers starts, given each one's identity count.
-pub fn xi_offsets(n_constraints: impl Iterator<Item = usize>) -> Vec<usize> {
-    n_constraints
-        .scan(0usize, |off, n| {
-            let start = *off;
-            *off += n;
-            Some(start)
-        })
-        .collect()
-}
-
 /// Prove what every table's summand sums to against `eq(ζ_{<τ}, ·)`, as one sumcheck over `τ_max` variables, the `eq`
 /// point `zeta` (the bus GKR's `ζ`). Returns each table's column claims, in input order.
 pub(crate) fn prove(airs: &[Air<'_>], zeta: &[F128], ps: &mut ProverState) -> Vec<Claims> {

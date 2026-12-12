@@ -31,8 +31,9 @@ pub const SLOT_LOG: usize = MIN_SHAPE.slot_log();
 const _: () = assert!(1 << SLOT_LOG == verifier::layout::QKECCAK_SLOTS + verifier::layout::QKECCAK_SPARE);
 /// Slots of a step the committed states occupy, one per lane of each: the ones from here to
 /// `2^SLOT_LOG` carry no state, and the KECCAK table's own columns ride them
-/// (`cpu::keccak_value`).
+/// (`verifier::layout::keccak_column`).
 pub const SLOTS: usize = MIN_SHAPE.slots();
+const _: () = assert!(SLOTS == verifier::layout::QKECCAK_SLOTS);
 /// The fewest steps the reduction is sized for, one of its blocks.
 pub const MIN_STEPS: usize = MIN_SHAPE.n();
 

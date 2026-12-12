@@ -20,9 +20,18 @@ pub fn bus_grinding_bits(mu: usize) -> u32 {
 /// The trees the bus GKR batches, in its order: push, pull, then the count tree, weighing the count alone at `beta = 0`.
 pub const N_TREES: usize = 3;
 
-/// A GKR round is `eq` times a product of four lines, degree five, and grinds for it. In the last layer its challenge
-/// is also a coordinate of zeta, which the table sumcheck's zerocheck reads, one more: six, as many bits.
-const _: () = assert!(grinding_bits(4 + 1 + 1) == grinding_bits(4 + 1));
+/// The grind of a GKR round: its polynomial is `eq` times a product of four lines, degree five. In the last layer its
+/// challenge is also a coordinate of zeta, which the table sumcheck's zerocheck reads, one more: six, as many bits.
+/// For the provers and the guest: the walk's rounds take theirs from the round's degree (`sumcheck`).
+pub const GKR_ROUND_GRINDING_BITS: u32 = grinding_bits(4 + 1);
+const _: () = assert!(grinding_bits(4 + 1 + 1) == GKR_ROUND_GRINDING_BITS);
+
+/// The grind before a GKR layer's `y`, its `step` coordinates: each child's multilinear is degree `step` in them. The
+/// last layer's are zeta's first coordinates, which the table sumcheck's zerocheck also reads, `step` more.
+pub fn gkr_y_grinding_bits(step: usize, last: bool) -> u32 {
+    grinding_bits((step << usize::from(last)) as u128)
+}
+
 /// The zerocheck reads at least zeta's first two coordinates, the last layer's `y`.
 const _: () = assert!(KECCAK_MIN_STEPS_LOG >= 2);
 
@@ -55,10 +64,7 @@ fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Resul
             require(claim == poly_eval(&products, combiner), VerifierError::GkrLayer(layer))?;
         }
 
-        // `y`: each child's multilinear is degree `step` in it. The last layer's are zeta's first coordinates, which
-        // the table sumcheck's zerocheck also reads, `step` more.
-        let last = layer == step;
-        transcript.grind_check(grinding_bits((step << usize::from(last)) as u128))?;
+        transcript.grind_check(gkr_y_grinding_bits(step, layer == step))?;
         let y = transcript.samples(step);
         values = children
             .iter()
@@ -253,6 +259,32 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         forms,
         totals,
     })
+}
+
+/// Where the bus forms' xi-powers start in the table sumcheck's batch: after every table's constraints, one power each,
+/// then one power per bus tree, shared by every table. Shared, the batch's target is `sum_s xi^(base + s) * total_s`,
+/// which the verifier derives from the trees' leaf claims: a power per table would not factor through the trees'
+/// totals, and nothing would pin the tables' share of the bus.
+pub fn xi_form_base(tables: &[Table]) -> usize {
+    tables.iter().map(Table::n_constraints).sum()
+}
+
+/// The batch's xi-powers: one per constraint, then one per bus tree. The batch is degree their count less one in xi.
+pub fn n_xi_powers(tables: &[Table]) -> usize {
+    xi_form_base(tables) + N_TREES
+}
+
+/// Where each table's range of xi-powers starts: the tables' constraints in table order, from power 0. For the provers
+/// and the guest: `table_sumcheck` walks the same ranges with a cursor.
+pub fn xi_offsets(tables: &[Table]) -> Vec<usize> {
+    let mut start = 0;
+    tables
+        .iter()
+        .map(|table| {
+            start += table.n_constraints();
+            start - table.n_constraints()
+        })
+        .collect()
 }
 
 /// A table's point, and its columns' evaluations there.
