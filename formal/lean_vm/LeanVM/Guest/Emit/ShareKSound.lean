@@ -124,8 +124,8 @@ theorem Inv.ext {p p' : St × SC} (hI : Inv q cl rd σ p Ψ Cl) (x : Ext Ψ Cl �
     obtain ⟨h1, h3⟩ := hI.vn i (hvn i hi) h2
     exact ⟨x.1 _ h1, by rw [x.2 _ h1]; exact h3⟩
   pend := hpend
-  stat c a b h := by
-    obtain ⟨h1, h2⟩ := hI.stat c a b h
+  stat c a b d h := by
+    obtain ⟨h1, h2⟩ := hI.stat c a b d h
     exact ⟨x.1 _ h1, by rw [x.2 _ h1]; exact h2⟩
   av := hav.ext x
   lk := by rw [hlk]; exact hI.lk.ext x
@@ -227,7 +227,7 @@ theorem nm_spec {u : V} {j : ℕ → Bool} {st : St} {c : SC} {Ψ : ℕ → E} {
   have x : Ext Ψ Cl Ψ' Cl' := ⟨fun _ h ↦ .inl h, fun y hy ↦ by
     have : y ≠ cl u := fun e ↦ hnc (e ▸ hy)
     simp only [Ψ', this, ↓reduceIte]⟩
-  refine ⟨Ψ', Cl', x, ⟨fun i hi h2 ↦ ?_, fun y hy ↦ ?_, fun y a b hy ↦ ?_, hI.av.ext x, hI.lk.ext x⟩, hok.2,
+  refine ⟨Ψ', Cl', x, ⟨fun i hi h2 ↦ ?_, fun y hy ↦ ?_, fun y a b d hy ↦ ?_, hI.av.ext x, hI.lk.ext x⟩, hok.2,
     fun u' hu' ↦ by rw [List.mem_singleton.mp hu']; exact ⟨hself, hu⟩, hmono, rfl⟩
   · rw [bitT_setT, Bool.or_eq_true] at hi
     rcases hi with hi | hi
@@ -240,7 +240,7 @@ theorem nm_spec {u : V} {j : ℕ → Bool} {st : St} {c : SC} {Ψ : ℕ → E} {
     rcases hy with hy | rfl
     · exact .inl (hI.pend _ hy)
     · exact .inr (decide_eq_true rfl)
-  · obtain ⟨h3, h4⟩ := hI.stat y a b hy
+  · obtain ⟨h3, h4⟩ := hI.stat y a b d hy
     exact ⟨.inl h3, by rw [x.2 _ h3]; exact h4⟩
 
 end Name
@@ -533,7 +533,7 @@ theorem astep_emitAtomK (X : Ctx) (s : Site) {a : Core.Atom} (hS : Seen cl σ Ψ
       (astep_fileUnless _ (i := .set (cl d) (.lit (limbNat x 0) (limbNat x 1) (limbNat x 2)))
         (fun _ h2 ↦ ?_) _))
     obtain ⟨h1, h3⟩ := w d List.mem_cons_self h2
-    exact ⟨h1, h3.trans ((ha : σ d = x).trans (eq_imm_of_limbs rfl rfl))⟩
+    exact ⟨h1, h3.trans ((ha : σ d = x).trans (eq_imm_of_limbs rfl rfl rfl))⟩
   | add d x y =>
     show AStep Ψ Cl st (atAdd X cl s d x y st)
     refine astep_cond _ (astep_need _ _ _) ?_
@@ -566,7 +566,7 @@ theorem astep_emitAtomK (X : Ctx) (s : Site) {a : Core.Atom} (hS : Seen cl σ Ψ
     exact (astep_need _ _ _).trans (astep_put _ _)
   | assertNe x i p =>
     show AStep Ψ Cl st (atAssertNe X cl s x i p st)
-    refine AStep.trans ?_ (astep_setAvail (i := .set (cl p) (.lit 1 0)) (fun _ h2 ↦ ?_) _)
+    refine AStep.trans ?_ (astep_setAvail (i := .set (cl p) (.lit 1 0 0)) (fun _ h2 ↦ ?_) _)
     · exact astep_cond _ ((astep_put _ _).trans (astep_put _ _)) ((astep_put _ _).trans (astep_push _ _))
     · obtain ⟨h1, h3⟩ := w p (by simp [atomUses]) h2
       exact ⟨h1, h3.trans (ha.2.trans imm_one.symm)⟩
@@ -671,12 +671,13 @@ theorem NameOk.andOk {st : St} {c c1 : SC} {Ψ : ℕ → E} {Cl : ℕ → Prop} 
   obtain ⟨Ψ1, Cl1, x1, I1, ok1, n1, m1, l1⟩ := h1
   exact ⟨Ψ1, Cl1, x1, ⟨I1.vn, I1.pend, I1.stat, I1.av, I1.lk⟩, ok1, n1, m1, l1⟩
 
-theorem statC_spec {c k0 k1 : ℕ} (h : statC q c k0 k1 = true) : getF q.stat c = some (k0, k1) := by
+theorem statC_spec {c k0 k1 k2 : ℕ} (h : statC q c k0 k1 k2 = true) :
+    getF q.stat c = some (k0, k1, k2) := by
   unfold statC at h
   split at h
-  · rename_i a b he
+  · rename_i a b d he
     simp only [Bool.and_eq_true, Nat.beq_eq] at h
-    rw [he, h.1, h.2]
+    rw [he, h.1.1, h.1.2, h.2]
   · cases h
 
 theorem availSet_spec {sc : Scope} {o a b d : ℕ} (h : availSet sc o (.lit a b d) = true) :
@@ -790,10 +791,10 @@ theorem atomS_spec (X : Ctx) {s : Site} {st1 : St} {a : Core.Atom} {c : SC} {Ψ 
     simp only [atomS] at hok ⊢
     refine fin (nm_spec hI hok fun h2 _ hj ↦ ?_) (by simp [atomUses])
     have hx : σ d = OffsetInstruction.immediateWord (limbNat x 0) (limbNat x 1) (limbNat x 2) :=
-      (ha : σ d = x).trans (eq_imm_of_limbs rfl rfl)
+      (ha : σ d = x).trans (eq_imm_of_limbs rfl rfl rfl)
     simp only [Bool.or_eq_true, Bool.and_eq_true] at hj
     rcases hj with hj | ⟨hf, hj⟩
-    · obtain ⟨h1, h3⟩ := hI.stat _ _ _ (statC_spec hj)
+    · obtain ⟨h1, h3⟩ := hI.stat _ _ _ _ (statC_spec hj)
       exact ⟨h1, hx.trans h3.symm⟩
     · have e : (emitAtomK X cl s (.const d x) st1).sc = st1.sc := by
         show (atConst X cl s d x st1).sc = _
@@ -1679,8 +1680,8 @@ theorem pathOk_match (hnf : NoFail fin) (x : V) (arms : List (List Core.Stmt))
     obtain ⟨Ψ', Cl', x2, S, R, F⟩ :=
       (harms s.tbl jn one fp nx _ st2 _ x 0 st2 _ Ψ1 Cl1 hok (gE.trans hg) hh).2 he
     have I0 := hh _ rfl
-    refine ⟨Ψ', Cl', x1.trans x2, S, R, fun es hf ↦ ⟨(F es hf).1, (F es hf).2, fun c a b h ↦ ?_, ?_, ?_⟩⟩
-    · obtain ⟨h1, h2⟩ := I0.stat c a b h
+    refine ⟨Ψ', Cl', x1.trans x2, S, R, fun es hf ↦ ⟨(F es hf).1, (F es hf).2, fun c a b d h ↦ ?_, ?_, ?_⟩⟩
+    · obtain ⟨h1, h2⟩ := I0.stat c a b d h
       exact ⟨x2.1 _ h1, (x2.2 _ h1).trans h2⟩
     · show AOk Ψ' Cl' o.sc
       rw [hsc]; exact I0.av.ext x2

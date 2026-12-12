@@ -114,7 +114,7 @@ theorem op_pro {adv : Advice} {C : Ctx} (hC : Ctx.of guestProgram adv = .ok C) {
   rw [f0_entry', Nat.zero_add, hins, show addressOfIndex i =
     addressOfIndex ((⟨i, hpc⟩ : Fin (2 ^ guestProgram.logSize)) : ℕ) from rfl,
     guestProgram.fetch_gpow, Option.some.injEq] at hfe
-  have hs : offSmall (.set (Data.mainCells + i) k0 0) = true := by
+  have hs : offSmall (.set (Data.mainCells + i) k0 0 0) = true := by
     rw [proLen_eq] at hi
     have := jt_lt
     simp only [offSmall, decide_eq_true_eq]
