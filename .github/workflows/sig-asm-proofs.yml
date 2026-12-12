@@ -187,7 +187,10 @@ jobs:
       # `xmss_verify` has alignment directives that pad zero bytes (the script says so).
       - name: Check leanXMSS on a linked ELF
         working-directory: formal/lean_sig_asm
-        run: ./run/xmss-check.sh
+        run: |
+          # The toolchain's LLVM tools first on `PATH`, as for the empirical suite below.
+          export PATH="$(rustc --print sysroot)/lib/rustlib/$(rustc -vV | awk '/^host:/{print $2}')/bin:$PATH"
+          ./run/xmss-check.sh
       # Every module that the two projects build, and those of their Kraken closure, added again through the kernel:
       # a declaration that the build added without the kernel fails here, though `#print axioms` lists no axiom
       # for it. After every build above, so that the replay covers the witnesses and the executables' modules.
