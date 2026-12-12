@@ -45,6 +45,39 @@ def count_walk(C, k, n):
 # a pointer to the sponge at entry (parameter 1) (`sigc.SPONGE`)
 SPONGE = {k: (1, None) for k in fnrules.names('open_stacked')}
 
+
+def _stream_words(m):
+    """The stream words arm `m` reads: each level's rounds (two words each), each non-final level's root halves, OOD
+    value and nonce, the final level's polynomial and nonce, the closing rounds."""
+    row = m * fnrules.guest_const('LIG_MAX_LEVELS')
+    n = fnrules.guest_arr('LIG_N_LEVELS')[m]
+    folds = fnrules.guest_arr('LIG_FOLDS')[row:row + n]
+    return 2 * sum(folds) + 4 * (n - 1) + fnrules.guest_arr('LIG_YR_LEN')[m] + 1 + \
+        2 * fnrules.guest_arr('LIG_YR_LOG_LEN')[m]
+
+
+def _contract(m):
+    """`open_stacked__L{m}(rate_sel, fs0, target, commit_root_0, commit_root_1, g_total, cursor, tabs, g_squares)`: its
+    stream words from the cursor read (`_stream_words`); the tables at `tabs` and the exponent table's rows at
+    `g_squares` read; the stream words and the tables held, the point and `1 + point` (returns 1 and 2) written at
+    return."""
+    from sigseed import sig, cell, num, ex, run
+    n = _stream_words(m)
+    tabs = cell(0, [(9, 1)])
+    held = [run(tabs, num(0), ex(2, c), 1, 0) for c in (1, 5, 29, 61, 125, 2045)] + \
+        [run(tabs, num(0), num(h), 1, 0) for h in (2, 4, 8, 32, 64, 128, 2816)]
+    return sig(
+        range(11), None, [11, 12, 13, 14, 15],
+        pre=[cell(k, [(8, 1)]) for k in range(n)],
+        preR=[run(tabs, num(0), num(4), 1, 0), run(tabs, num(0), num(2816), 1, 0)] +
+        [run(cell(0, [(10, 1)]), num(0), num(16), 1, 34 + 16 * j) for j in range(11)],
+        postR=[run(cell(0, [(8, 1)]), num(0), num(n), 1, 0)] + held +
+        [run(cell(0, [(c, 1)]), num(0), num(40), 1, 0) for c in (12, 13)])
+
+
+CONTRACTS = {k: _contract(int(m.group(1))) for k in fnrules.names('open_stacked')
+             for m in [re.fullmatch(r'open_stacked__L(\d+)', k)] if m}
+
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand
 OWN = []

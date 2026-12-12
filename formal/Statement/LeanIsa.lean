@@ -297,8 +297,8 @@ def derefSource : DerefMode → Registers K → E → E
 return the next registers; `none` if a read or a check fails. A taken `JUMP` moves to any elements
 `(d, f)` of `K`, as in the specification and the verifier. The deployed executor also requires
 both to be powers `g^k`, the target's `k` inside the bytecode and the frame's below `2^28`, its own
-address space, and stops after `min(2^30 / 7, (2^32 - 2) / 30)` steps (`2^30` committed words over
-the narrowest table's `7` columns, and every access count below `2^32 - 1` at `30` cells a step);
+address space, and stops after `min(2^30 / 8, (2^32 - 2) / 30)` steps (`2^30` committed words over
+the narrowest table's `8` columns, and every access count below `2^32 - 1` at `30` cells a step);
 nothing here bounds either: those are the executor's limits, not the statement's. -/
 def executeWith (read : K → Option E) (registers : Registers K) :
     LeanIsaInstruction → Option (Registers K)

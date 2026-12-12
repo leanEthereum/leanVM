@@ -24,8 +24,8 @@ owners are two tables (`SpTabs`), entry `j` owning the name `spWordName j`, `slW
   adds to `c 2`;
 * `layer`, `sp_layer`'s: the digits `dig 0..35` (`0` to `35`), the counter's bytes `ctr 0..3`
   (`36` to `39`), the grid's edge `lane` (`40`) and hinted cells `st 1..40` (`41` to `80`), the
-  grid's terms read through them (`slSt`, `slNameA`), and the hinted start's two cells
-  `cv i v 0`, `cv i v 1` of chain `i` in arm `v < 15` of its digit's dispatch (`81 + 32 i + 2 v + u`).
+  grid's terms read through them (`slSt`, `slNameA`), and the chains' hinted starts
+  `start 0..71` (`81` to `152`, chain `i`'s at `2 i` and `2 i + 1`).
 
 `spSigOfA T σ τ` is `spSigOf` of the maps' names (`spSigOfA_eq`); the reader reads layer `l`'s
 frame at its call's words off `σ` (`spLayerArgsA`, `spLayerRetsA`: the call's terms evaluated at the
@@ -71,18 +71,16 @@ def spWordName (j : ℕ) : Option SphName :=
   else if j = 440 then some (.c 15)
   else none
 
-/-- The entry of chain `i`'s start cell `u` in arm `v`. -/
-def slCvIdx (i v u : ℕ) : ℕ := 81 + 32 * i + 2 * v + u
+/-- The entry of the chains' start cell `k`. -/
+def slStartIdx (k : ℕ) : ℕ := 81 + k
 /-- The number of `layer`'s entries. -/
-def slWordsSize : ℕ := slCvIdx 36 0 0
+def slWordsSize : ℕ := slStartIdx 72
 
-/-- The name of `layer`'s entry `j`; a chain's start in its top arm is none. -/
+/-- The name of `layer`'s entry `j`. -/
 def slWordName (j : ℕ) : Option LName :=
   if j < 36 then some (.dig j) else if j < 40 then some (.ctr (j - 36))
   else if j = 40 then some .lane else if j < 81 then some (.st (j - 40))
-  else if j < slWordsSize then
-    if (j - 81) % 32 / 2 = 15 then none
-    else some (.cv ((j - 81) / 32) ((j - 81) % 32 / 2) ((j - 81) % 2))
+  else if j < slWordsSize then some (.start (j - 81))
   else none
 
 /-- The entry of a name layer `l`'s call's words read, if the table holds it. -/
@@ -190,7 +188,7 @@ def slNameA (T : SpTabs) (τ : Val) (x : LName) : E :=
 /-- In a layer's call, chain `i`'s value. -/
 def slChainValueA (T : SpTabs) (τ : Val) (i : ℕ) : List UInt8 :=
   if slDigitA T τ i = 15 then gridValue (fun k ↦ (slSt k).eval (slNameA T τ)) i
-  else slotValue (slWordA T τ (slCvIdx i (slDigitA T τ i) 0)) (slWordA T τ (slCvIdx i (slDigitA T τ i) 1))
+  else slotValue (slWordA T τ (slStartIdx (2 * i))) (slWordA T τ (slStartIdx (2 * i + 1)))
 
 /-- In a layer's call, the counter's four bytes. -/
 def slCounterBytesA (T : SpTabs) (τ : Val) : List UInt8 :=
@@ -234,7 +232,7 @@ theorem slNameIdx_spec {x : LName} {j : ℕ} (h : slNameIdx x = some j) :
     reduceCtorEq] at h
   case st k =>
     obtain ⟨⟨h1, h40⟩, rfl⟩ := h
-    exact ⟨by unfold slWordsSize slCvIdx; omega, by
+    exact ⟨by unfold slWordsSize slStartIdx; omega, by
       simp [slWordName, show ¬ 40 + k < 36 by omega, show ¬ 40 + k < 40 by omega,
         show k ≠ 0 by omega, show 40 + k < 81 by omega]⟩
   case lane => subst h; exact ⟨by decide, by decide⟩
@@ -347,7 +345,7 @@ theorem slLogA_eq {j : ℕ} (hj : j < slWordsSize) {x : LName} (hx : slWordName 
 omit hd in
 include hdl in
 theorem slDigitA_eq {i : ℕ} (hi : i < 36) : slDigitA T τ i = spDigit (ml.rho τ) i :=
-  slLogA_eq hdl hT τ (by unfold slWordsSize slCvIdx; omega) (by simp [slWordName, hi]) (by decide)
+  slLogA_eq hdl hT τ (by unfold slWordsSize slStartIdx; omega) (by simp [slWordName, hi]) (by decide)
 
 omit hd in
 include hdl in
@@ -355,7 +353,7 @@ theorem slCounterBytesA_eq : slCounterBytesA T τ = spCounterBytes (ml.rho τ) :
   unfold slCounterBytesA spCounterBytes
   refine List.map_congr_left fun j hj ↦ ?_
   have hj : j < 4 := List.mem_range.mp hj
-  rw [slLogA_eq hdl hT τ (x := .ctr j) (by unfold slWordsSize slCvIdx; omega)
+  rw [slLogA_eq hdl hT τ (x := .ctr j) (by unfold slWordsSize slStartIdx; omega)
     (by simp [slWordName, show ¬ 36 + j < 36 by omega, show 36 + j < 40 by omega]) le_rfl]
 
 omit hd in
@@ -373,22 +371,12 @@ theorem slChainValueA_eq {i : ℕ} (hi : i < 36) : slChainValueA T τ i = spChai
       tmEval_congr _ fun x hx ↦ hn x (slSt_names k hk x hx)
     dsimp only
     rw [hst _ (by omega), hst _ (by omega)]
-  · rename_i h15
-    have hv : spDigit (ml.rho τ) i < 16 := B1.Sig.logG_lt _ (by decide)
-    have hcv : ∀ u < 2, slWordA T τ (slCvIdx i (spDigit (ml.rho τ) i) u) =
-        ml.rho τ (.cv i (spDigit (ml.rho τ) i) u) := fun u hu ↦ by
-      refine slWordA_eq hdl hT τ (by unfold slWordsSize slCvIdx; omega) ?_
-      have h1 : (slCvIdx i (spDigit (ml.rho τ) i) u - 81) / 32 = i := by unfold slCvIdx; omega
-      have h2 : (slCvIdx i (spDigit (ml.rho τ) i) u - 81) % 32 / 2 = spDigit (ml.rho τ) i := by
-        unfold slCvIdx; omega
-      have h3 : (slCvIdx i (spDigit (ml.rho τ) i) u - 81) % 2 = u := by unfold slCvIdx; omega
-      have hlt : slCvIdx i (spDigit (ml.rho τ) i) u < slWordsSize := by unfold slWordsSize slCvIdx; omega
-      simp only [slWordName, show ¬ slCvIdx i (spDigit (ml.rho τ) i) u < 36 by unfold slCvIdx; omega,
-        show ¬ slCvIdx i (spDigit (ml.rho τ) i) u < 40 by unfold slCvIdx; omega,
-        show ¬ slCvIdx i (spDigit (ml.rho τ) i) u < 81 by unfold slCvIdx; omega,
-        show slCvIdx i (spDigit (ml.rho τ) i) u ≠ 40 by unfold slCvIdx; omega, hlt, ite_false, ite_true,
-        h1, h2, h3, h15]
-    rw [hcv 0 (by omega), hcv 1 (by omega)]
+  · have hs : ∀ k < 72, slWordA T τ (slStartIdx k) = ml.rho τ (.start k) := fun k hk ↦
+      slWordA_eq hdl hT τ (by unfold slWordsSize slStartIdx; omega)
+        (by simp [slWordName, slWordsSize, slStartIdx, show ¬ 81 + k < 36 by omega,
+          show ¬ 81 + k < 40 by omega, show 81 + k ≠ 40 by omega, show ¬ 81 + k < 81 by omega,
+          show 81 + k < 81 + 72 by omega])
+    rw [hs _ (by omega), hs _ (by omega)]
 
 include hdl in
 /-- **The signature reader is `spSigOf` of the maps' names.** -/

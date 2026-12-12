@@ -328,9 +328,8 @@ theorem mulNibbles_eq (a b : UInt64) (p : UInt64 × UInt64)
       and_eq_zero_iff n 4 (by omega) (by decide)
     have c3 : n &&& 8 = 0 ↔ n.toBitVec.getLsbD 3 = false :=
       and_eq_zero_iff n 8 (by omega) (by decide)
-    simp only [c0, c1, c2, c3, clmulWide, BitVec.getLsbD_ushiftRight, ← BitVec.shiftLeft_add]
-    cases n.toBitVec.getLsbD 0 <;> cases n.toBitVec.getLsbD 1 <;> cases n.toBitVec.getLsbD 2 <;>
-      cases n.toBitVec.getLsbD 3 <;> simp
+    simp only [c0, c1, c2, c3, Bool.eq_false_iff, ne_eq, ite_not,
+      clmulWide, BitVec.getLsbD_ushiftRight, ← BitVec.shiftLeft_add]
 
 /-- `K.mulFrom a b` is the reduced product `p` of `a` and `b`. -/
 theorem mulFrom_eq (a b : UInt64) (p : UInt64 × UInt64)

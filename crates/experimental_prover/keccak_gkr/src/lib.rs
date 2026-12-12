@@ -107,6 +107,8 @@ use verifier::keccak::BITS;
 mod basis;
 #[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "pclmulqdq"))]
 mod clmul;
+#[cfg(all(target_arch = "x86_64", target_feature = "avx2", target_feature = "gfni"))]
+mod gf2p8;
 pub mod kernels;
 mod open;
 mod power;

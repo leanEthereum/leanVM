@@ -40,7 +40,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Gu
 meta section
 
 /-- The body's cuts (`slCuts`). -/
-def slCutsM : List Nat := 132 :: List.replicate 7 4 ++ [5]
+def slCutsM : List Nat := 133 :: List.replicate 7 4 ++ [5]
 
 /-- The commands' cuts (`slRefCuts`). -/
 def slRefCutsM : List Nat := 50 :: List.replicate 7 4 ++ [4]
@@ -87,7 +87,7 @@ noncomputable def slMap : Map LName := sp_layer_map%
 /-- The body's pieces: the counter, the encoding, the grid's lane and the digits' range checks with
 the first four digits; four digits a piece; the last four with the constant before them; the rest,
 the encoding's cells, the target and the key's blocks. -/
-def slCuts : List ℕ := 132 :: List.replicate 7 4 ++ [5]
+def slCuts : List ℕ := 133 :: List.replicate 7 4 ++ [5]
 
 /-- The commands' pieces, cut as the body. -/
 def slRefCuts : List ℕ := 50 :: List.replicate 7 4 ++ [4]

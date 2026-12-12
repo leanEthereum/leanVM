@@ -11,6 +11,7 @@ workspace = true
 keccak256.workspace = true
 parallel = { package = "experimental_parallel", path = "../parallel" }
 fiat_shamir_prover.workspace = true
+verifier.workspace = true
 rand = { workspace = true, optional = true }
 
 [features]

@@ -93,7 +93,7 @@ abbrev glName : ℕ → ℕ → FnId := glLayerName
 def glParams : List V := glcPar7
 
 /-- Its loop's parameters. -/
-def glLoopParams : List V := (List.range 6).map V.n
+def glLoopParams : List V := (List.range 5).map V.n
 
 /-- `gkr_layer__L{p}_L{o}`'s body. -/
 noncomputable def glBody (p o : ℕ) : List Stmt := (glFn p o).body
@@ -283,8 +283,8 @@ theorem gl_loopsB :
 
 /-- **The calls of `gkr_layers__L{o}`, its loop and `gkr_last_layers__L{r}_L{o}`.** -/
 theorem gl_sites : ∀ o < 2,
-    Res.sitesB (fun f args _ ↦ (f != glcLsLN o || args == [11, 3, 0, 1, 2, 5, 6, 7, 8].map .n) &&
-      (List.range 4).all fun rr ↦ f != glcLastN rr o || args == [0, 1, 2, 3, 13, 5, 6, 7, 8].map .n)
+    Res.sitesB (fun f args _ ↦ (f != glcLsLN o || args == [.n (valf% «gkr_layers» "s0#2"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "stream")]) &&
+      (List.range 4).all fun rr ↦ f != glcLastN rr o || args == [.n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "m4"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "stream")])
       (glcLsBody o) = true ∧
     Res.sitesB (fun f args _ ↦ (List.range 4).all fun p ↦ f != glName p o || args == glLsLArgs p)
       (glcLsLBody o) = true ∧
@@ -382,7 +382,7 @@ theorem holds_flatMap {f : ℕ → List Stmt} (hf : ∀ i, Stmt.noRetList (f i) 
 theorem glcChain_sound {o : ℕ} {hd : List V} {x0 c0 : ℕ} :
     ∀ r, Stmt.HoldsList C rd σ (glcChain o hd x0 c0 r) True kret →
       (∀ p < r, σ (.n (glcXj x0 c0 p)) = σ (.n x0) * gen ^ p) ∧
-        ∀ p < r, C (glLayerName p o) (hd.map σ ++ [σ (.n x0) * gen ^ p, σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8)]) []
+        ∀ p < r, C (glLayerName p o) (hd.map σ ++ [σ (.n x0) * gen ^ p, σ (.n 5), σ (.n 6)]) []
   | 0, _ => ⟨fun _ h ↦ absurd h (Nat.not_lt_zero _), fun _ h ↦ absurd h (Nat.not_lt_zero _)⟩
   | r + 1, h => by
     have e : glcChain o hd x0 c0 (r + 1) = glcChain o hd x0 c0 r ++ glcStep o hd x0 c0 r := by
@@ -403,7 +403,7 @@ theorem glcChain_sound {o : ℕ} {hd : List V} {x0 c0 : ℕ} :
         rw [B1.word_gen] at hc
         simp only [glcXj, hr0, ↓reduceIte]
         rw [hm, hc, hp, mul_assoc, ← pow_succ, Nat.sub_add_cancel hr]
-    have hcall : C (glLayerName r o) (hd.map σ ++ [σ (.n x0) * gen ^ r, σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8)]) [] := by
+    have hcall : C (glLayerName r o) (hd.map σ ++ [σ (.n x0) * gen ^ r, σ (.n 5), σ (.n 6)]) [] := by
       rw [holdsList_append, holdsList_noRet _ (by split <;> rfl)] at h2
       simpa [Stmt.HoldsList, Stmt.Holds, hx] using h2.2
     refine ⟨fun p hp ↦ ?_, fun p hp ↦ ?_⟩
