@@ -306,7 +306,7 @@ sumcheck family when, for each `acc`, `x ↦ F q (acc ++ [x])` is a polynomial o
 * `sumcheckSpec` (plain rounds, `crates/verifier/src/transcript.rs`): from doom of
   `claim = F q acc`, to doom
   of `final = F q (acc ++ point)`; each challenge escapes at `L₀ · d/|E|`.
-* `packSpec` (`keccakPackRounds`, `crates/verifier/src/keccak.rs`): the normalized equality-mode rounds, from doom of `value = F q acc` to doom of `value' = F q (acc ++ point)`. Each challenge uses the conservative bound `L₀ · (d + 1)/|E|`, matching the deployed grinding schedule.
+* `packSpec` (`keccakPackRounds`, `crates/verifier/src/keccak.rs`): the normalized equality-mode rounds, from doom of `value = F q acc` to doom of `value' = F q (acc ++ point)`. Each challenge uses the bound `L₀ · (d + 1)/|E|`, the equality factor's degree included.
 -/
 
 section
