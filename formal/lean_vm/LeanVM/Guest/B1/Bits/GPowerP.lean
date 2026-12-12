@@ -67,12 +67,12 @@ theorem g_power_of_word_holdsP (P : Program) [Finds P fn_idx% «g_power_of_word�
     have hpr := prod_bitE_gen_pow n.testBit 6
     rw [bitsVal_testBit hn] at hpr
     have hsum := reconstruct_bits 0 hn
-    simp only [Nat.pow_zero, Nat.one_mul, eOfNat128_of_lt (show n < 2 ^ 64 by omega)] at hsum
+    simp only [Nat.pow_zero, Nat.one_mul, eOfNat192_of_lt (show n < 2 ^ 64 by omega)] at hsum
     refine ⟨_, (bitE_mul_self (n.testBit 0)).symm, _, (bitE_mul_self (n.testBit 1)).symm,
       _, (bitE_mul_self (n.testBit 2)).symm, _, (bitE_mul_self (n.testBit 3)).symm,
       _, (bitE_mul_self (n.testBit 4)).symm, _, (bitE_mul_self (n.testBit 5)).symm, ?_, ?_⟩
     · rw [e_add_eq_zero_iff, ← hw (fun j => bitE (n.testBit j)), ← hsum]
-      simp [Finset.sum_range_succ, coordBasis, eOfNat128_of_lt]
+      simp [Finset.sum_range_succ, coordBasis, eOfNat192_of_lt]
     · rw [← hpr]
       simp [Finset.prod_range_succ]
 

@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Whir.Level
 
-  A non-final level of `open_stacked` runs the Spec's: its fold rounds, then `levelNext`.
+  A level of `open_stacked`: its start against the Spec's state, its records, its facts and
+  callees, and its `level_queries` call opened.
 -/
 
 module
@@ -17,6 +18,7 @@ public import LeanVM.Guest.B1.Whir.IsZeroDef
 public import LeanVM.Guest.B1.Whir.Commit
 public import LeanVM.Guest.B1.Whir.LevelSpec
 public import LeanVM.Guest.B1.Whir.Witness
+public import LeanVM.Guest.B1.Fs.PlainRoundP
 public import LeanVM.Guest.B1.Merkle.Meaning
 public import LeanVM.Protocol.OpenDecode
 import LeanVM.Guest.B1.Whir.QOpen
@@ -28,18 +30,19 @@ import Mathlib.Tactic.Positivity
 import Mathlib.Algebra.BigOperators.Ring.List
 
 /-!
-# A non-final level
+# A level
 
-`LvIn` is the guest's state at a level's start against the Spec's (the sponge, a pointer the
-level's theorems relate to the Spec's state, apart): the padding run once set, the claim the guest's plus the deficit `recsDeficit` of the levels so far (each level's high-part
-share of its queries, `λ² Σ_k λ^k novelEval(high, Ŵ(x_k))·Ŵ_μ(x_k)`, scaled by the `α`s drawn
-after it), the `α`s stored in `fold_challenges`, the commitments so far and the level's root in
+`LvIn` is the guest's state at a level's start against the Spec's: the padding run once set, the
+claim the guest's plus the deficit `recsDeficit` of the levels so far (each level's query batch
+`λ² Σ_k λ^k foldRow(row_k, α)`, which the residual pass adds, scaled by the `α`s drawn after it),
+the `α`s stored in `fold_challenges`, the commitments so far and the level's root in
 `level_roots`, the glued claims those of the records (`recGlued`).
 
-`osLevelMid_sound`: a non-final level's template runs `foldRounds` then `levelNext` from `LvIn`,
-reading `lvWords` words at the cursor and one phase of openings, the witness's (`osLevelW` at
-the level's `level_queries` call, `osQCallOf`), and leaves the next level's `LvIn` with the
-level's record appended, whose values the finish rereads (`RecStored`).
+`osLvQueries_sound`: a level's `level_queries` dispatch, from the positions its decodes wrote and
+the level's `α`s at `fold_challenges·g^foldsOff`: the witness's openings (`osLevelW`), one a
+sampled query, are at the positions, pass `openOneWithHash` against the level's root and agree
+where they meet; query `s`'s fold cell holds its row's fold at the `α`s; at level 0 every row
+leads with the zeros `zeros` names; at the final level `final_folds` is called; `λ^n` returned.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -52,80 +55,20 @@ open LeanVM.Protocol.Verifier
 
 variable {C : CallRel} {rd : Reader} {σ : Val} {c : OsCfg}
 
-/-! ## The level's `level_queries` call -/
-
-/-- **The level's queries, unfolded**: the `level_queries` call's frame `Vq` holds the cap and its
-flags (cells `lqCap`, `9`), checked to the root it returns, which is that in `level_roots`; its
-`opening_queries` call on the cap's leaves and their flags, the hinted counts and `g^(n - 1)`
-(`osOqArgs`); its `level_repeats` call on the queries' cells, `g^n / g^D` and `g^(n - 1)`, `g^D`
-the hinted counts' product; at the final level its `final_folds` call on the queries' cells, the
-high part and `g^n`; `λ^n` is `λ`'s power. -/
-theorem osLq_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl : ℕ} {lv : OsLv}
-    {st : OsSt} (hr : LvRate σ c lvl lv)
-    (hlq : FnIs (osQueriesName c lvl lv) (osParams 6) (osLqBody c lvl lv))
-    (hqu : lv.queries < u128Bound) (hcd8 : lv.capDepth ≤ 8)
-    (hpwQ : digitsVal (osPowDigits lv.queries) 1 = lv.queries)
-    (hm : MatsOk σ st.mats) (hf : 2 * lv.foldsOff < u128Bound)
-    (hh : lvl * hsStride < u128Bound) (hlp : σ (.n st.lp) = σ (.n (osQpos c)) * gen ^ lv.posOff)
-    (hok : AllOk C rd σ (osQueries c lvl lv st).1) :
-    let A := osQArgs σ c lvl lv st
-    let Vq := V (osQueriesName c lvl lv) A ((osQCallOf c lvl lv st).2.map σ)
-    let base := lvBase lvl
-    (osQCallOf c lvl lv st).1.map σ = A ∧
-      C (merkleCapName lv.capDepth) [Vq (.n lqCap), Vq (.n 9)]
-        [Vq (.n (lqRoot base)), Vq (.n (lqRoot base + 1))] ∧
-      Vq (.n (lqCapL base)) = Vq (.n lqCap) * gen ^ 2 ^ (lv.capDepth + 1) ∧
-      Vq (.n (lqFlagsL base)) = Vq (.n 9) * gen ^ 2 ^ lv.capDepth ∧
-      Vq (.n (lqLast base)) = gen ^ (lv.queries - 1) ∧
-      Vq (.n (lqDistinct base)) =
-        (if base = 1 then Vq (.n lqItersG) * Vq (.n lqItersG) * Vq (.n (lqOddG base))
-          else Vq (.n lqItersG)) ∧
-      (base ≠ 1 → Vq (.n (lqOddG base)) = 1) ∧
-      C (osOqName lvl lv) (osOqArgs Vq A base) [] ∧
-      gen ^ lv.queries = Vq (.n (lqAll base + 1)) * Vq (.n (lqDistinct base)) ∧
-      C levelRepeatsName [A.getD 3 0, Vq (.n (lqAll base + 1)), gen ^ (lv.queries - 1)] [] ∧
-      (lvl = c.yrLevel → C (finalFoldsName lv.logCols (c.yrLen + lv.folds) (c.yrLog + 1))
-        [A.getD 3 0, A.getD 2 0, gen ^ lv.queries] []) ∧
-      σ (.n (osQueries c lvl lv st).2.lamPow) = A.getD 0 0 ^ lv.queries ∧
-      LoadHolds rd (σ (.n (osRoots c))) (2 * lvl) (Vq (.n (lqRoot base))) ∧
-      LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 1) (Vq (.n (lqRoot base + 1))) ∧
-      MatsOk σ (osQueries c lvl lv st).2.mats ∧
-      (osQueries c lvl lv st).2 = { st with
-        k := (osQueries c lvl lv st).2.k
-        mats := (osQueries c lvl lv st).2.mats
-        lamPow := (osQueries c lvl lv st).2.lamPow } := by
-  intro A Vq base
-  obtain ⟨ha, hC, ⟨r0, r1, hR, l0, l1⟩, hm', hst⟩ := osQueries_sound hr hm hf hh hlp hok
-  simp only [osLqBody] at hlq
-  have hc1 : 2 ^ (lv.capDepth + 1) < u128Bound :=
-    lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) (by omega : lv.capDepth + 1 ≤ 9)) (by decide)
-  obtain ⟨-, hcap, hcl, hfl, hlast, hdist, hodd, hoq, hall, hrep, hff, hret⟩ :=
-    lq_unfold hU hlq hqu hc1 hpwQ hC
-  have hret' := hR.symm.trans hret
-  simp only [List.cons.injEq, and_true] at hret'
-  obtain ⟨e0, e1, e2⟩ := hret'
-  rw [e0] at l0
-  rw [e1] at l1
-  refine ⟨ha, hcap, hcl, hfl, hlast, hdist, hodd, hoq, hall, hrep, fun hfin ↦ ?_, e2, l0, l1, hm', hst⟩
-  subst hfin
-  have h := hff (by simp)
-  simp only [↓reduceIte] at h
-  exact h
-
 /-! ## The positions -/
 
 /-- **The decoded positions**: query `k` of the squeezes' samples, its word in the queries' cells
 and its windows behind its pointer, `qWins` past it. -/
-theorem sq_positions {d cd po S Q : ℕ} {w : ℕ → E} {queries tabs : E} (hP : 1 ≤ 128 / d)
-    (hS : S = sqCount (128 / d) Q)
+theorem sq_positions {d cd po S Q : ℕ} {w : ℕ → E} {queries tabs : E} (hP : 1 ≤ 192 / d)
+    (hS : S = sqCount (192 / d) Q)
     (hdec : ∀ j < S, MeaningDecodeQueryWindows d cd rd
-      [w j, queries * gen ^ (po + j * (128 / d)), tabs] []) :
+      [w j, queries * gen ^ (po + j * (192 / d)), tabs] []) :
     ∀ k < Q, LoadHolds rd (queries * gen ^ po) k (eOfNat ((sqPositions d w Q).getD k 0)) ∧
       (sqPositions d w Q).getD k 0 < 2 ^ d ∧
       ∃ bp, LoadHolds rd (queries * gen ^ po) (qWins + k) bp ∧
         FrameRun rd bp (qwN d cd) fun i ↦ gen ^ qwVal d cd ((sqPositions d w Q).getD k 0) i := by
   intro k hk
-  set P := 128 / d with hPd
+  set P := 192 / d with hPd
   have hj : k / P < S := by
     rw [hS, sqCount]
     have h1 : (k + P) / P = k / P + 1 := Nat.add_div_right k (by omega)
@@ -151,7 +94,7 @@ theorem sq_positions {d cd po S Q : ℕ} {w : ℕ → E} {queries tabs : E} (hP 
 /-! ## Records and the deficit -/
 
 /-- What a non-final level glues, for the finish: its `λ`, the folds before its claims, its
-message log, its out-of-domain point, its positions, its queries' rows' folds and its high part. -/
+message log, its out-of-domain point, its positions and its queries' rows' folds. -/
 structure OsRec where
   lam : E
   F : ℕ
@@ -159,22 +102,15 @@ structure OsRec where
   z0 : List E
   qs : List ℕ
   folds : List E
-  high : List E
 
 /-- The claims a non-final level glues (`glueLevel`). -/
 def recGlued (r : OsRec) : List GluedClaim :=
   [⟨r.lam, r.F, fun x ↦ eqEval r.z0 x⟩,
     ⟨r.lam * r.lam, r.F, inducedWeight r.mu r.qs (powers r.lam r.qs.length)⟩]
 
-/-- A query's share of the high part: `novelEval(high, Ŵ(x))·Ŵ_μ(x)`. -/
-def highTerm (mu : ℕ) (high : List E) (q : ℕ) : E :=
-  novelEval high (subspaceAt mu (K.ofBits q)) * ofK ((subspaceAt mu (K.ofBits q)).getD mu 0)
-
-/-- A level's batch, `Σ_k λ^k (fold_k + highTerm(q_k))`: each query's value, its row's fold and
-its share of the high part. -/
+/-- A level's batch, `Σ_k λ^k fold_k`, each query's row's fold. -/
 def recH (r : OsRec) : E :=
-  ∑ k ∈ Finset.range r.qs.length,
-    r.lam ^ k * (r.folds.getD k 0 + highTerm r.mu r.high (r.qs.getD k 0))
+  ∑ k ∈ Finset.range r.qs.length, r.lam ^ k * r.folds.getD k 0
 
 /-- **The deficit**: the Spec's claim less the guest's, each level's batch `λ²·recH` times the
 `α`s drawn after it, which the residual pass adds. -/
@@ -230,24 +166,15 @@ theorem sumE_zipWith_powers {α : Type} [Inhabited α] (f : α → E) (lam : E) 
       Finset.sum_congr rfl e, Finset.sum_range_succ' _ l.length, List.getD_cons_zero, pow_zero, mul_one,
       add_comm]
 
-/-- **The Spec's batch splits**: the folds' share and the high part's. -/
-theorem levelBatched_eq (mu index : ℕ) (rounds : List FoldRound) (high : List E) (qs : List ℕ)
-    (words : List (List K)) (hl : words.length = qs.length) (lam : E) :
-    levelBatched mu index rounds high qs words lam =
-      ∑ k ∈ Finset.range qs.length, lam ^ k *
-        foldRow (specLanes index (words.getD k [])) (K.ofBits (qs.getD k 0)) rounds +
-      ∑ k ∈ Finset.range qs.length, lam ^ k * highTerm mu high (qs.getD k 0) := by
+/-- **The Spec's batch** as `Σ_k λ^k foldRow(row_k, α)`. -/
+theorem levelBatched_eq (index : ℕ) (alphas : List E) (words : List (List K)) (lam : E) (n : ℕ)
+    (hl : words.length = n) :
+    levelBatched index alphas words lam n =
+      ∑ k ∈ Finset.range n, lam ^ k * foldRow (specLanes index (words.getD k [])) alphas := by
+  subst hl
   unfold levelBatched powers
-  have hz : (List.zip qs words).length = qs.length := by simp [hl]
-  rw [← hz, sumE_zipWith_powers (fun (p : ℕ × List K) ↦
-    foldRow (specLanes index p.2) (K.ofBits p.1) rounds +
-      novelEval high (subspaceAt mu (K.ofBits p.1)) * ofK ((subspaceAt mu (K.ofBits p.1)).getD mu 0)),
-    hz, ← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl fun k hk ↦ ?_
-  have hk' : k < qs.length := Finset.mem_range.mp hk
-  rw [List.getD_eq_getElem (List.zip qs words) default (by rw [hz]; exact hk'), List.getElem_zip,
-    List.getD_eq_getElem qs 0 hk', List.getD_eq_getElem words [] (by omega), highTerm]
-  ring
+  rw [sumE_zipWith_powers (fun row ↦ foldRow (specLanes index row) alphas) lam words 1]
+  exact Finset.sum_congr rfl fun k _ ↦ by rw [one_mul]; rfl
 
 /-! ## A level's start -/
 
@@ -258,7 +185,7 @@ def lvWidth (lvl : ℕ) (lv : OsLv) : ℕ := rowLen (if lvl = 0 then 1 else 0) l
 `row` words a leaf: level 0's leaves lead with the zeros `zeros` names, the others are whole. -/
 structure LvIn (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st : OsSt) (ws : WhirState)
     (recs : List OsRec) (R : List (Digest256 × ℕ × ℕ × ℕ)) (root : Digest256) (row : ℕ) : Prop where
-  co : st.co ≤ 2
+  co : st.co ≤ 4
   pad : PadOk σ st.pad
   mats : MatsOk σ st.mats
   claim : ws.claim = σ (.n st.claim) + recsDeficit recs ws.alphas
@@ -305,14 +232,11 @@ structure RecStored (rd : Reader) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv)
   F : r.F = lv.foldsOff + lv.folds
   mu : r.mu = lv.logCols
   qlen : r.qs.length = lv.queries
-  hlen : r.high.length = lv.folds
   lam1 : LoadHolds rd (σ (.n (osOodSc c))) (lvl + 1) r.lam
   z0len : r.z0.length = lv.logCols
   z0 : ReadsAt rd (σ (.n (osOodz c)) * gen ^ ((lvl + 1) * ligColsCap)) r.z0
   beta : LoadHolds rd (σ (.n (osBetas c))) lvl (r.lam ^ 2 * r.lam ^ lv.queries)
   mus : ∃ li, LoadHolds rd (σ (.n (osMus c))) lvl li ∧ (r.lam ≠ 0 → r.lam * li = 1)
-  hs : ∀ i < lv.folds, LoadHolds rd (σ (.n (osHs c))) (lvl * hsStride + i)
-    (r.high.getD i 0 * word (hsScale lv.vanish lv.highBits i (vanishInv (lv.vanish + lv.logCols))) 0)
   pos : ∀ k < lv.queries, LoadHolds rd (σ (.n (osQpos c))) (lv.posOff + k) (eOfNat (r.qs.getD k 0))
   flen : r.folds.length = lv.queries
   fold : ∀ k < lv.queries, LoadHolds rd (σ (.n (osQpos c))) (qFold + lv.posOff + k) (r.folds.getD k 0)
@@ -338,36 +262,37 @@ structure MidFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.L
   queries : level.queries = lv.queries
   q0 : 0 < lv.queries
   qu : lv.queries < u128Bound
-  P1 : 1 ≤ 128 / lv.depth
-  sq : lv.squeezes = sqCount (128 / lv.depth) lv.queries
-  pw : digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth
+  P1 : 1 ≤ 192 / lv.depth
+  sq : lv.squeezes = sqCount (192 / lv.depth) lv.queries
+  pw : digitsVal (osPowDigits (192 / lv.depth)) 1 = 192 / lv.depth
   pwQ : digitsVal (osPowDigits lv.queries) 1 = lv.queries
   posOff : lv.posOff < u128Bound
   sq1 : 1 ≤ lv.squeezes
   sqo : lv.squeezes < ordG
   sq5 : lv.squeezes * 5 < u128Bound
   r3 : 2 * (lv.foldsOff + lv.folds) < u128Bound
-  f5 : 5 * lv.folds + 2 < u128Bound
+  f5 : 2 * lv.folds + 4 < u128Bound
   ood : (lvl + 1) * ligColsCap < u128Bound
-  hs8 : lvl * hsStride < u128Bound
-  shape : (levelHeight lv.logCols next, 2 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv')
+  shape : (levelHeight lv.logCols next, 3 * 2 ^ next.fold) = (lv'.depth, lvWidth (lvl + 1) lv')
   off' : lv'.foldsOff = lv.foldsOff + lv.folds
   qsh : ∃ loop first sh, QShapeOk lvl lv loop first sh
   q11 : lv.queries ≤ 2 ^ 11
   it : lv.queries / (1 + lvBase lvl) < 128
   d64 : lv.depth ≤ 64
+  folds1 : 1 ≤ lv.folds
 
 /-- A level's queries' callees, by their meanings: the cap's check, the opened positions
-(`opening_queries`, its paths those its frames name, under any frame map the calls unfold at)
-and the repeats (`level_repeats`). -/
+(`opening_queries` at the level's `α`s, its paths those its frames name, under any frame map the
+calls unfold at) and the repeats (`level_repeats`). -/
 structure QCalls (rd : Reader) (C : CallRel) (lvl : ℕ) (lv : OsLv) : Prop where
   cap : ∀ a r, C (merkleCapName lv.capDepth) a r →
     MeaningVerifyMerkleCap lv.capDepth rd a r
   oq : ∀ (V : FrameMap), UnfoldsV rd C V → ∀ loop first sh, QShapeOk lvl lv loop first sh →
     ∀ args, C (osOqName lvl lv) args [] → args.getD 7 0 = gen ^ (lv.queries - 1) →
       QueryRecsOk rd (args.getD 3 0) lv.queries lv.depth lv.capDepth →
-      SplitTabs rd (args.getD 4 0) →
-      ∃ N odd, MeaningOpeningQueries sh lv.capDepth lv.queries N odd rd
+      SplitTabs rd (args.getD 4 0) → ∀ alphas, EqwAt rd (args.getD 2 0) alphas →
+      alphas.length = lv.folds →
+      ∃ N odd, MeaningOpeningQueries sh lv.capDepth lv.queries N odd rd alphas
         (oqsOf sh.oq odd level0RowFns level0RowsFns first loop N rd
           (V (osOqName lvl lv) args []) V) args []
   lrp : ∀ a r, C levelRepeatsName a r → MeaningLevelRepeats lv.queries rd a r
@@ -376,8 +301,6 @@ structure QCalls (rd : Reader) (C : CallRel) (lvl : ℕ) (lv : OsLv) : Prop wher
 structure MidCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) :
     Prop where
   gc : GcOk C rd σ
-  msg : ∀ a r, C (omName (2 + lv.folds, 1)) a r →
-    MeaningOpeningMessage (2 + lv.folds) 1 rd a r
   spf : ∀ a r, C (spfName lv.logCols) a r →
     MeaningSqueezePointFrom lv.logCols rd a r
   rate : LvRate σ c lvl lv
@@ -386,6 +309,7 @@ structure MidCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ
   lq : FnIs (osQueriesName c lvl lv) (osParams 6) (osLqBody c lvl lv)
   q : QCalls rd C lvl lv
   iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
+  pr : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r
 
 theorem lanesOf_base (lvl : ℕ) : lanesOf (if lvl = 0 then 1 else 0) = specLanes lvl := by
   funext row
@@ -407,92 +331,110 @@ theorem open_at {os : List Opening} {qs : List ℕ} (hidx : os.map (·.leafIndex
   rw [e]
   exact h _ (List.getElem_mem _)
 
-/-- **A level's queries, opened.** From what `level_queries`' frame `Vq` holds (`osLq_sound`): the
-cap checked to the level's root, the `opening_queries` call on the cap's leaves and the hinted
-counts, the `level_repeats` call on `g^n / g^D`; over the split tables and the positions `qs`
-the decodes wrote in the queries' cells. The witness's openings (`osLevelW`), one a sampled
-query, are at `qs`, pass `openOneWithHash` against the root and agree where they meet; for some
-rounds read at the coefficients, query `s`'s fold cell holds its row's fold; at level 0 every row
-leads with the zeros `zeros` names. -/
-theorem osLvQueries_open {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl : ℕ} {lv : OsLv}
-    {loop first : FnId} {sh : OqShape} (hsh : QShapeOk lvl lv loop first sh)
+/-! ## The level's queries -/
+
+/-- **A level's queries, opened.** The dispatch into `level_queries` on `osQArgs`, over the split
+tables, the positions `qs` the decodes wrote in the queries' cells and the level's `α`s at
+`fold_challenges·g^foldsOff`, its root in `level_roots`: the witness's openings (`osLevelW`), one
+a sampled query, are at `qs`, pass `openOneWithHash` against the root and agree where they meet;
+query `s`'s fold cell holds its row's fold at the `α`s; at level 0 every row leads with the zeros
+`zeros` names; at the final level `final_folds` is called on the queries and the polynomial;
+`λ^n` is `λ`'s power. -/
+theorem osLvQueries_sound {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl : ℕ} {lv : OsLv}
+    {st : OsSt} (hr : LvRate σ c lvl lv)
+    (hlq : FnIs (osQueriesName c lvl lv) (osParams 6) (osLqBody c lvl lv))
+    {loop first : FnId} {sh : OqShape} (hsh : QShapeOk lvl lv loop first sh) (hcal : QCalls rd C lvl lv)
+    (hqu : lv.queries < u128Bound) (hpwQ : digitsVal (osPowDigits lv.queries) 1 = lv.queries)
     (hq0 : 0 < lv.queries) (hq11 : lv.queries ≤ 2 ^ 11)
     (hit : lv.queries / (1 + lvBase lvl) < 128) (hd64 : lv.depth ≤ 64)
-    (hcal : QCalls rd C lvl lv) {A R : List E} {root : Digest256}
-    (hcapC : C (merkleCapName lv.capDepth)
-      [V (osQueriesName c lvl lv) A R (.n lqCap), V (osQueriesName c lvl lv) A R (.n 9)]
-      [V (osQueriesName c lvl lv) A R (.n (lqRoot (lvBase lvl))),
-        V (osQueriesName c lvl lv) A R (.n (lqRoot (lvBase lvl) + 1))])
-    (hcl : V (osQueriesName c lvl lv) A R (.n (lqCapL (lvBase lvl))) =
-      V (osQueriesName c lvl lv) A R (.n lqCap) * gen ^ 2 ^ (lv.capDepth + 1))
-    (hfl : V (osQueriesName c lvl lv) A R (.n (lqFlagsL (lvBase lvl))) =
-      V (osQueriesName c lvl lv) A R (.n 9) * gen ^ 2 ^ lv.capDepth)
-    (hlast : V (osQueriesName c lvl lv) A R (.n (lqLast (lvBase lvl))) = gen ^ (lv.queries - 1))
-    (hdist : V (osQueriesName c lvl lv) A R (.n (lqDistinct (lvBase lvl))) =
-      (if lvBase lvl = 1 then
-        V (osQueriesName c lvl lv) A R (.n lqItersG) * V (osQueriesName c lvl lv) A R (.n lqItersG) *
-          V (osQueriesName c lvl lv) A R (.n (lqOddG (lvBase lvl)))
-      else V (osQueriesName c lvl lv) A R (.n lqItersG)))
-    (hoq : C (osOqName lvl lv) (osOqArgs (V (osQueriesName c lvl lv) A R) A (lvBase lvl)) [])
-    (hall : gen ^ lv.queries = V (osQueriesName c lvl lv) A R (.n (lqAll (lvBase lvl) + 1)) *
-      V (osQueriesName c lvl lv) A R (.n (lqDistinct (lvBase lvl))))
-    (hrep : C levelRepeatsName
-      [A.getD 3 0, V (osQueriesName c lvl lv) A R (.n (lqAll (lvBase lvl) + 1)),
-        gen ^ (lv.queries - 1)] [])
-    (hroot : (V (osQueriesName c lvl lv) A R (.n (lqRoot (lvBase lvl))),
-      V (osQueriesName c lvl lv) A R (.n (lqRoot (lvBase lvl) + 1))) = digestHalves root)
-    (hst : SplitTabs rd (A.getD 5 0)) (qs : List ℕ) (hqs : qs.length = lv.queries)
-    (hpos : ∀ k < lv.queries, LoadHolds rd (A.getD 3 0) k (eOfNat (qs.getD k 0)) ∧
+    (hm : MatsOk σ st.mats) (hf : lv.foldsOff < u128Bound)
+    (hlp : σ (.n st.lp) = σ (.n (osQpos c)) * gen ^ lv.posOff)
+    {alphas : List E} (hal : alphas.length = lv.folds)
+    (hA : ReadsAt rd (σ (.n (osFch c)) * gen ^ lv.foldsOff) alphas) {root : Digest256}
+    (hr0 : LoadHolds rd (σ (.n (osRoots c))) (2 * lvl) (digestHalves root).1)
+    (hr1 : LoadHolds rd (σ (.n (osRoots c))) (2 * lvl + 1) (digestHalves root).2)
+    (hst : SplitTabs rd (σ (.n osTabs))) (qs : List ℕ) (hqs : qs.length = lv.queries)
+    (hpos : ∀ k < lv.queries,
+      LoadHolds rd (σ (.n (osQpos c)) * gen ^ lv.posOff) k (eOfNat (qs.getD k 0)) ∧
       qs.getD k 0 < 2 ^ lv.depth ∧
-      ∃ bp, LoadHolds rd (A.getD 3 0) (qWins + k) bp ∧
+      ∃ bp, LoadHolds rd (σ (.n (osQpos c)) * gen ^ lv.posOff) (qWins + k) bp ∧
         FrameRun rd bp (qwN lv.depth lv.capDepth) fun i ↦
-          gen ^ qwVal lv.depth lv.capDepth (qs.getD k 0) i) :
-    ∃ rounds : List FoldRound, rounds.length = lv.folds ∧ RoundsAt rd (A.getD 1 0) rounds ∧
-      (osLevelW rd V c lvl lv A R).map (·.leafIndex) = qs ∧
-      (∀ o ∈ osLevelW rd V c lvl lv A R,
-        Id.run (Compile.openOneWithHash (m := Id) keccak256 root lv.depth (lvWidth lvl lv)
-          o.leafIndex o) = true) ∧
-      PhaseAgrees keccak256 (osLevelW rd V c lvl lv A R) ∧
-      (∀ s < lv.queries, LoadHolds rd (A.getD 3 0) (qFold + s)
-        (foldRow (specLanes lvl (((osLevelW rd V c lvl lv A R).map (·.leaf)).getD s []))
-          (K.ofBits (qs.getD s 0)) rounds)) ∧
-      (lvBase lvl = 1 → ∀ o ∈ osLevelW rd V c lvl lv A R, ∃ z < l0Zeros, A.getD 4 0 = gen ^ z ∧
-        o.leaf.take z = List.replicate z 0) := by
+          gen ^ qwVal lv.depth lv.capDepth (qs.getD k 0) i)
+    (hok : AllOk C rd σ (osQueries c lvl lv st).1) :
+    let A := osQArgs σ c lvl lv st
+    let os := osLevelW rd V c lvl lv A ((osQCallOf c lvl lv st).2.map σ)
+    (osQCallOf c lvl lv st).1.map σ = A ∧
+      os.map (·.leafIndex) = qs ∧
+      (∀ o ∈ os, Id.run (Compile.openOneWithHash (m := Id) keccak256 root lv.depth (lvWidth lvl lv)
+        o.leafIndex o) = true) ∧
+      PhaseAgrees keccak256 os ∧
+      (∀ s < lv.queries, LoadHolds rd (σ (.n (osQpos c)) * gen ^ lv.posOff) (qFold + s)
+        (foldRow (specLanes lvl ((os.map (·.leaf)).getD s [])) alphas)) ∧
+      (lvBase lvl = 1 → ∀ o ∈ os, ∃ z < l0Zeros, σ (.n (osZeros c)) = gen ^ z ∧
+        o.leaf.take z = List.replicate z 0) ∧
+      (lvl = c.yrLevel → C (finalFoldsName lv.logCols)
+        [σ (.n (osQpos c)) * gen ^ lv.posOff, A.getD 2 0, gen ^ lv.queries] []) ∧
+      σ (.n (osQueries c lvl lv st).2.lamPow) = A.getD 0 0 ^ lv.queries ∧
+      MatsOk σ (osQueries c lvl lv st).2.mats ∧
+      (osQueries c lvl lv st).2 = { st with
+        k := (osQueries c lvl lv st).2.k
+        mats := (osQueries c lvl lv st).2.mats
+        lamPow := (osQueries c lvl lv st).2.lamPow } := by
+  intro A os
   obtain ⟨-, hent, hbase, hsf, hspd, hcd2, hcd8, hcdd⟩ := id hsh
   have hpdd : sh.pd + lv.capDepth = lv.depth := by rw [hspd]; omega
   obtain ⟨hshape, hloop, hfirst⟩ := oqEntry_shape hent
+  obtain ⟨ha, hC, ⟨r0, r1, hR, l0, l1⟩, hm', hst'⟩ := osQueries_sound hr hm hf hlp hok
+  have hA3 : A.getD 3 0 = σ (.n (osQpos c)) * gen ^ lv.posOff := rfl
+  have hA4 : A.getD 4 0 = σ (.n (osZeros c)) := rfl
+  have hA5 : A.getD 5 0 = σ (.n osTabs) := rfl
+  have hA1 : ReadsAt rd (A.getD 1 0) alphas := hA
+  have hc1 : 2 ^ (lv.capDepth + 1) < u128Bound :=
+    lt_of_le_of_lt (Nat.pow_le_pow_right (by norm_num) (by omega : lv.capDepth + 1 ≤ 9)) (by decide)
+  simp only [osLqBody] at hlq
+  set R := (osQCallOf c lvl lv st).2.map σ with hRd
   set Vq := V (osQueriesName c lvl lv) A R with hVq
+  obtain ⟨cap, flags, capL, flagsL, eqw, nG, oddG, nLast, dist, rep, r0', r1', hcapv, hargs, hcapC,
+    hcl, hfl, heqw, hlast, hdist, hodd, hoq, hall, hrep, hff, hret⟩ :=
+    lq_unfold hU hlq hqu hc1 hpwQ hal hC hA1
+  have hret' := hR.symm.trans hret
+  simp only [List.cons.injEq, and_true] at hret'
+  obtain ⟨e0, e1, e2⟩ := hret'
+  have hroot : (r0', r1') = digestHalves root := by
+    rw [← e0, ← e1, loadHolds_unique l0 hr0, loadHolds_unique l1 hr1]
+  -- the opened positions
   have hb1 : lvBase lvl ≤ 1 := by unfold lvBase; split_ifs <;> omega
   have hq64 : ∀ q ∈ qs, q < 2 ^ 64 := fun q hq ↦ by
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hq
     have := (hpos k (by omega)).2.1
     rw [List.getD_eq_getElem _ _ hk] at this
     exact lt_of_lt_of_le this (Nat.pow_le_pow_right (by norm_num) hd64)
-  -- the opened positions
-  obtain ⟨N, odd, hm⟩ := hcal.oq V hU loop first sh hsh _ hoq hlast
+  set A' := osOqArgs Vq lv (lvBase lvl) with hA'
+  have hA'e : A' = [capL, flagsL, eqw, A.getD 3 0, A.getD 5 0, nG, oddG, nLast, A.getD 4 0] := hargs
+  obtain ⟨N, odd, hmq⟩ := hcal.oq V hU loop first sh hsh A' hoq (by rw [hA'e]; exact hlast)
     (fun j hj x bp hx hbp ↦ by
+      rw [hA'e] at hx hbp
       obtain ⟨h1, hlt, bp', hbp', hfr⟩ := hpos j hj
       refine ⟨_, hlt, loadHolds_unique hx h1, ?_⟩
       rw [loadHolds_unique hbp hbp']
-      exact hfr) hst
+      exact hfr) (by rw [hA'e, hA5]; exact hst) alphas (by rw [hA'e]; exact heqw) hal
   set ws := oqsOf sh.oq odd level0RowFns level0RowsFns first loop N rd
-    (V (osOqName lvl lv) (osOqArgs Vq A (lvBase lvl)) []) V with hws
-  have hm' : MeaningOpeningQueries sh lv.capDepth lv.queries N odd rd ws
-      [Vq (.n (lqCapL (lvBase lvl))), Vq (.n (lqFlagsL (lvBase lvl))), A.getD 1 0, A.getD 3 0,
-        A.getD 5 0, Vq (.n lqItersG), Vq (.n (lqOddG (lvBase lvl))),
-        Vq (.n (lqLast (lvBase lvl))), A.getD 4 0] [] := hm
+    (V (osOqName lvl lv) A' []) V with hws
+  have hm2 : MeaningOpeningQueries sh lv.capDepth lv.queries N odd rd alphas ws
+      [capL, flagsL, eqw, A.getD 3 0, A.getD 5 0, nG, oddG, nLast, A.getD 4 0] [] := by
+    rw [← hA'e]; exact hmq
   have hcapM := hcal.cap _ _ hcapC
-  obtain ⟨-, hnG, -, hoddG, hoddle, hwl, -⟩ := id hm'
+  obtain ⟨-, hnG, -, hoddG, hoddle, hwl, -⟩ := id hm2
   rw [hbase] at hoddG hoddle hwl
-  have hle := opened_le hm' hcl hfl hcapM hroot hcd2 (by omega)
+  have hle := opened_le hm2 hcl hfl hcapM hroot hcd2 (by omega)
   -- the witness's counts are the opened positions'
-  have hodd' : min (gLog7 (Vq (.n (lqOddG (lvBase lvl))))) (lvBase lvl) = odd := by
+  have hodd' : min (gLog7 oddG) (lvBase lvl) = odd := by
     by_cases h1 : lvBase lvl = 1
     · rw [hoddG h1, gLog7_gen_pow (by omega), Nat.min_eq_left hoddle]
     · have h0 : lvBase lvl = 0 := by omega
       rw [h0] at hoddle ⊢
       omega
-  have hN' : min (gLog7 (Vq (.n lqItersG))) ((lv.queries - odd) / (1 + lvBase lvl)) = N := by
+  have hN' : min (gLog7 nG) ((lv.queries - odd) / (1 + lvBase lvl)) = N := by
     have hNle : N ≤ (lv.queries - odd) / (1 + lvBase lvl) := by
       rw [Nat.le_div_iff_mul_le (by omega)]
       unfold oqCount at hwl
@@ -503,11 +445,12 @@ theorem osLvQueries_open {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl 
     have hN128 : N < 128 :=
       lt_of_le_of_lt (le_trans hNle (Nat.div_le_div_right (Nat.sub_le _ _))) hit
     rw [hnG, gLog7_gen_pow hN128, Nat.min_eq_left hNle]
-  have hW : osOpenedW rd V lvl lv Vq A = ws := by
+  have hW : osOpenedW rd V lvl lv Vq = ws := by
     unfold osOpenedW
-    simp only [hshape, hloop, hfirst, hodd', hN', hws]
+    simp only [← hA', hA'e, List.getD_cons_succ, List.getD_cons_zero, hshape, hloop, hfirst, hodd',
+      hN', hws]
   -- the distinct positions' count
-  have hD : Vq (.n (lqDistinct (lvBase lvl))) = gen ^ ws.length := by
+  have hD : dist = gen ^ ws.length := by
     rw [hdist, hwl, hnG]
     unfold oqCount
     split_ifs with h1
@@ -516,24 +459,32 @@ theorem osLvQueries_open {V : FrameMap} (hU : UnfoldsV rd C V) {c : OsCfg} {lvl 
       omega
     · rfl
   rw [hD] at hall
-  obtain ⟨rounds, hrl, hRA, hidx, hop, hag, hfold, hz⟩ :=
-    queries_open hm' hcl hfl hcapM hroot hcd2 (by omega) hq0
+  obtain ⟨hidx, hop, hag, hfold, hz⟩ :=
+    queries_open hm2 hcl hfl hcapM hroot hcd2 (by omega) hq0
       (lt_of_le_of_lt hq11 (by decide)) hall (hcal.lrp _ _ hrep) qs hqs hq64
       (fun s hs ↦ (hpos s hs).1)
-  have hLW : osLevelW rd V c lvl lv A R = (List.range lv.queries).map fun s ↦
-      toOpening rd (Vq (.n lqCap)) lv.capDepth (sh.pd + lv.capDepth)
+  have hLW : os = (List.range lv.queries).map fun s ↦
+      toOpening rd cap lv.capDepth (sh.pd + lv.capDepth)
         (osOpenedAt ws (osQPos rd (A.getD 3 0) s)) := by
+    show osLevelW rd V c lvl lv A R = _
     unfold osLevelW
-    simp only [← hVq, hW, hpdd]
+    simp only [← hVq, hW, hpdd, ← hcapv]
+    rfl
   rw [hLW]
-  refine ⟨rounds, by rw [hrl, hsf], hRA, hidx, fun o ho ↦ ?_, hag, fun s hs ↦ ?_,
-    fun hb ↦ hz (by rw [hbase]; exact hb)⟩
+  refine ⟨ha, hidx, fun o ho ↦ ?_, hag, fun s hs ↦ ?_, fun hb ↦ ?_, fun hfin ↦ ?_, ?_, hm', hst'⟩
   · have := (hop o ho).2
     rw [hbase, hsf, hpdd] at this
     exact this
   · have := hfold s hs
     rw [hbase, lanesOf_base] at this
     exact this
+  · have := hz (by rw [hbase]; exact hb)
+    rw [hA4] at this
+    exact this
+  · have h := hff (ite_eq_left hfin)
+    rw [ite_eq_left hfin] at h
+    exact h
+  · rw [← e2]
 
 end
 end LeanVM.Guest.B1.Whir

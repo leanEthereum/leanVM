@@ -39,9 +39,9 @@ open LeanVM.Protocol.Verifier LeanVM.Guest.Value LeanVM.Guest.Value.Keccak
 /-- A cell's 128-bit value: limb `0` the low 64 bits, limb `1` the high. -/
 def cellVal (c : E) : BitVec 128 := (c.limb 1).toBitVec ++ (c.limb 0).toBitVec
 
-/-- The cell of a 128-bit value. -/
+/-- The cell of a 128-bit value: its top limb zero. -/
 def cellOf128 (v : BitVec 128) : E :=
-  E.ofLimbs (K.ofBitVec (v.extractLsb' 0 64)) (K.ofBitVec (v.extractLsb' 64 64))
+  E.ofLimbs (K.ofBitVec (v.extractLsb' 0 64)) (K.ofBitVec (v.extractLsb' 64 64)) 0
 
 /-- The 256-bit value of two cells, the first low. -/
 def cellPairVal (lo hi : E) : BitVec 256 := cellVal hi ++ cellVal lo
@@ -166,12 +166,12 @@ theorem cellVal_cellOf128 (v : BitVec 128) : cellVal (cellOf128 v) = v := by
 theorem limb_eq_of_kToNat {a b : K} (h : kToNat a = kToNat b) : a = b := by
   rw [← ofBits_kToNat a, ← ofBits_kToNat b, h]
 
-theorem cellOf128_cellVal (x : E) : cellOf128 (cellVal x) = x := by
+theorem cellOf128_cellVal {x : E} (hx : x.limb 2 = 0) : cellOf128 (cellVal x) = x := by
   rw [eq_ofLimbs x, cellOf128, ofLimbs_inj]
   have h0 := kToNat_lt (x.limb 0)
   have h1 := kToNat_lt (x.limb 1)
   have ht := toNat_cellVal x
-  refine ⟨limb_eq_of_kToNat ?_, limb_eq_of_kToNat ?_⟩
+  refine ⟨limb_eq_of_kToNat ?_, limb_eq_of_kToNat ?_, hx.symm⟩
   · show ((cellVal x).extractLsb' 0 64).toNat = _
     rw [BitVec.extractLsb'_toNat, Nat.shiftRight_zero, ht, cellNat,
       Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt h0]
@@ -179,9 +179,10 @@ theorem cellOf128_cellVal (x : E) : cellOf128 (cellVal x) = x := by
     rw [BitVec.extractLsb'_toNat, Nat.shiftRight_eq_div_pow, ht, cellNat,
       Nat.add_mul_div_left _ _ (by norm_num), Nat.div_eq_of_lt h0, zero_add, Nat.mod_eq_of_lt h1]
 
-/-- Two cells are equal when their values are. -/
-theorem cellVal_inj {x y : E} (h : cellVal x = cellVal y) : x = y := by
-  rw [← cellOf128_cellVal x, ← cellOf128_cellVal y, h]
+/-- Two cells (top limbs zero) are equal when their values are. -/
+theorem cellVal_inj {x y : E} (hx : x.limb 2 = 0) (hy : y.limb 2 = 0) (h : cellVal x = cellVal y) :
+    x = y := by
+  rw [← cellOf128_cellVal hx, ← cellOf128_cellVal hy, h]
 
 theorem kToNat_zero : kToNat (0 : K) = 0 := rfl
 
@@ -251,8 +252,8 @@ theorem keccakBits_toNat (I : List UInt8) :
 /-! ## 128-bit cells -/
 
 /-- A cell's bytes from its 128-bit number. -/
-theorem cellNat_eOfNat128 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat128 n) = n := by
-  simp only [cellNat, eOfNat128, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits]
+theorem cellNat_eOfNat192 {n : Nat} (h : n < 2 ^ 128) : cellNat (eOfNat192 n) = n := by
+  simp only [cellNat, eOfNat192, ofLimbs_limb0, ofLimbs_limb1, kToNat_ofBits]
   have h2 : n / 2 ^ 64 < 2 ^ 64 := by
     rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos _)]
     calc n < 2 ^ 128 := h

@@ -210,7 +210,7 @@ theorem claim_list_digest_completeAtTB (fs : FnId → ℕ) (cert : FnId → V �
         (sponge (fun j => .v (.run j)) [] 0 [.v .d0, .v .d1])) := by
     by_cases h0 : n = 0
     · obtain ⟨f, hf'⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CdName.run j)) (msg := [])
-        (out := [.v .d0, .v .d1]) rfl (HashR.honest [] (m := 2) (.inr rfl))
+        (out := [.v .d0, .v .d1]) rfl (HashR.honest [] (by simp) (m := 2) (.inr rfl))
       have hc0 : cells = [] := List.eq_nil_of_length_eq_zero (by rw [hl, h0, Nat.mul_zero])
       exact ⟨f, 0, 0, 0, fun _ => ⟨rfl, rfl, rfl⟩, fun h => absurd h0 h, fun _ => hf' _ rfl
         (by rw [hc0] at hd; simp only [List.map_cons, List.map_nil, Tm.eval, cdRho]; rw [hd]; rfl) fun _ => rfl⟩

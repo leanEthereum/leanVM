@@ -9,7 +9,7 @@ module
 
 public import LeanVM.Guest.Lift.OsCallees
 public import LeanVM.Guest.B1.Fs.Message
-public import LeanVM.Guest.B1.Fs.TailRoundP
+public import LeanVM.Guest.B1.Fs.PlainRoundP
 public import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Bits.GrindPlaced
 public import LeanVM.Guest.Data.NameStrings
@@ -18,16 +18,16 @@ public import LeanVM.Guest.Data.NameStrings
 # The callees' meanings, by name
 
 `osKindOf f`: the kind of callee `f` names, read from `osKindTable` (the named callees of
-`open_stacked__L{m}`: `opening_tail_round`, `opening_message`,
+`open_stacked__L{m}`: `plain_round`, `opening_message`,
 `squeeze_point_from`, `verify_merkle_cap`, `fold_final_msg`, `is_zero`; each
 with its meaning `OsKind.Pre` and its loads `OsKind.spec`). `decode_query_windows`, the
 `opening_queries` specializations and the loop helpers are the other callees, placed apart.
 `osKindTable_ok`: every entry names a deployed specialization of its kind (a kernel check), so
 `kindD`: a named leaf callee (`OsKind.leaf`: `verify_merkle_cap`, `fold_final_msg`, `is_zero`) is
 complete placed on its meaning, its loads in the caller's words. The Fiat-Shamir callees
-(`opening_tail_round`, `opening_message`, `squeeze_point_from`) each return a pointer to their own
+(`plain_round`, `opening_message`, `squeeze_point_from`) each return a pointer to their own
 state run, so they are no leaves: their placed completeness hands back that run
-(`Fs/TailRoundC`, `Fs/SqueezePointC`). Their loads (`OsKind.spec`) read the sponge's run at the
+(`Fs/PlainRoundC`, `Fs/SqueezePointC`). Their loads (`OsKind.spec`) read the sponge's run at the
 argument pointer, its thirteen cells.
 
 `FixedReads`, `fixedReads_region`: loads whose words every memory holding the caller's words
@@ -49,7 +49,7 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ}
 
 /-- The kinds of `open_stacked`'s named callees. -/
 inductive OsKind where
-  | tail
+  | plain
   | msg (n nonce : ℕ)
   | spf (n : ℕ)
   | cap (d : ℕ)
@@ -59,7 +59,7 @@ inductive OsKind where
 
 /-- A kind's meaning. -/
 def OsKind.Pre : OsKind → Reader → List E → List E → Prop
-  | .tail => MeaningOpeningTailRound
+  | .plain => MeaningPlainRound
   | .msg n nonce => MeaningOpeningMessage n nonce
   | .spf n => MeaningSqueezePointFrom n
   | .cap d => MeaningVerifyMerkleCap d
@@ -68,7 +68,7 @@ def OsKind.Pre : OsKind → Reader → List E → List E → Prop
 
 /-- A kind's loads: the argument index and the words read from it. -/
 def OsKind.spec : OsKind → List (ℕ × ℕ)
-  | .tail => [(0, 13), (1, 2)]
+  | .plain => [(0, 13), (1, 2)]
   | .msg n nonce => [(0, 13), (1, n + nonce), (2, n)]
   | .spf n => [(0, 13), (2, n)]
   | .cap d => merkleCapSpec d
@@ -82,9 +82,9 @@ def OsKind.leaf : OsKind → Bool
 
 /-- The named callees and their kinds. -/
 def osKindTable : List (FnId × OsKind) :=
-  [(fn_idx% «is_zero», OsKind.iz), (fn_idx% «opening_tail_round», .tail),
-    (fn_idx% «opening_message__L6_L1», .msg 6 1), (fn_idx% «opening_message__L8_L1», .msg 8 1), (fn_idx% «opening_message__L12_L1», .msg 12 1),
-    (fn_idx% «opening_message__L20_L1», .msg 20 1), (fn_idx% «opening_message__L36_L1», .msg 36 1),
+  [(fn_idx% «is_zero», OsKind.iz), (fn_idx% «plain_round», .plain),
+    (fn_idx% «opening_message__L4_L1», .msg 4 1), (fn_idx% «opening_message__L8_L1», .msg 8 1),
+    (fn_idx% «opening_message__L16_L1», .msg 16 1), (fn_idx% «opening_message__L32_L1», .msg 32 1),
     (fn_idx% «squeeze_point_from__L6», .spf 6), (fn_idx% «squeeze_point_from__L7», .spf 7),
     (fn_idx% «squeeze_point_from__L8», .spf 8), (fn_idx% «squeeze_point_from__L9», .spf 9),
     (fn_idx% «squeeze_point_from__L10», .spf 10), (fn_idx% «squeeze_point_from__L11», .spf 11),
@@ -117,7 +117,7 @@ theorem os_mem_of_lookup {f : FnId} {K : OsKind} :
 
 /-- An entry names a deployed specialization of its kind. -/
 def osKindEntryOk : FnId × OsKind → Bool
-  | (f, .tail) => f == fn_idx% «opening_tail_round»
+  | (f, .plain) => f == fn_idx% «plain_round»
   | (f, .msg n nonce) => decide ((n, nonce) ∈ omDeployed) && f == omName (n, nonce)
   | (f, .spf n) => decide (n ∈ spfDeployed) && f == spfName n
   | (f, .cap d) => decide ((f, d) ∈ merkleCapNames)
@@ -137,7 +137,7 @@ theorem kindD (h : OsCalleesRegD fs cert κ) {f : FnId} {K : OsKind}
     (hK : osKindOf f = some K) (hl : K.leaf = true) : CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) := by
   have he := osKindEntry_ok hK
   cases K with
-  | tail | msg _ _ | spf _ => simp [OsKind.leaf] at hl
+  | plain | msg _ _ | spf _ => simp [OsKind.leaf] at hl
   | cap d =>
     simp only [osKindEntryOk, decide_eq_true_eq] at he
     exact h.merkleCap _ he

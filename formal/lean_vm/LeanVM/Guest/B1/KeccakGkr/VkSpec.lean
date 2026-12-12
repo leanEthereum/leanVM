@@ -6,7 +6,6 @@
 
 module
 
-import LeanVM.Guest.B1.KeccakGkr.LayerSpec
 public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 import LeanVM.Guest.B1.Gkr.Spec
 import LeanVM.Guest.B1.Common.Run
@@ -28,14 +27,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 @[expose] public section
 
-/-- A plain round of degree two grinds nothing. -/
+/-- A plain round of degree two reads its constant term and its top coefficient. -/
 theorem sumcheckRoundPoly_three (claim : E) :
     sumcheckRoundPoly 3 claim none = VerifierProgram.readScalar >>= fun constant ↦
       VerifierProgram.readScalars 1 >>= fun tail ↦
-        pure (constant :: (claim + sumE tail) :: tail) := by
-  simp (disch := omega) only [sumcheckRoundPoly, Tables.grindingBits_le_eight,
-    VerifierProgram.grindProofOfWork, ↓reduceIte]
-  rfl
+        pure (constant :: (claim + sumE tail) :: tail) := rfl
 
 /-- **Plain rounds of degree two** are `plainRun`. -/
 theorem runsTo_sumcheck3 :
@@ -121,7 +117,7 @@ def vkWeights (τ : ℕ) (inst : List E) (inputs : List E × E) (first claim : K
   (List.range kBits).map fun z ↦ onInputs * inputsRow.getD z 0 +
     onInstance * gamma * (committedRow.getD z 0 + gamma * wordsRow.getD z 0)
 
-/-- `verifyKeccak` with its `0`-bit grinds and its one-coordinate segment. -/
+/-- `verifyKeccak` with its one-coordinate segment. -/
 theorem verifyKeccak_eq (τ : ℕ) (inst : List E) (output inputs : List E × E) :
     verifyKeccak τ inst output inputs =
       (VerifierProgram.sampleChallenges 1 >>= fun segment ↦
@@ -135,9 +131,7 @@ theorem verifyKeccak_eq (τ : ℕ) (inst : List E) (output inputs : List E × E)
         VerifierProgram.require (dot (vkWeights τ inst inputs
           (keccakFirstClaim inst segment output committed) claim gamma x.1) slices = x.2) >>=
           fun _ ↦ (pure (x.1, slices) : VerifierProgram (List E × List E))) := by
-  simp only [verifyKeccak, keccakSegmentBits_eq, vkWeights,
-    show grindingBits 1 = 0 by decide, show grindingBits 2 = 0 by decide,
-    VerifierProgram.grindProofOfWork, ↓reduceIte]
+  simp only [verifyKeccak, keccakSegmentBits_eq, vkWeights]
   rfl
 
 /-- **`verifyKeccak` on the carried sponge**: it ends with the 64 slices absorbed. -/

@@ -11,13 +11,14 @@ public import LeanVM.Guest.Data.NameStrings
 public import LeanVM.Guest.B1.Digest.StatementRef
 meta import LeanVM.Guest.Ref.Elab
 meta import LeanVM.Guest.B1.Digest.StatementRef
+meta import LeanVM.Guest.B1.Digest.RefSeed
 
 /-!
 # `statement_digest`
 
-`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)` hashes 32 cells: the
-eight header cells, then the 24 deferred cells read at `defer`, and returns the first two cells of
-the digest. Its core function is its reference function (`sd_linked`), whose meaning is the
+`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)` hashes 44 cells: the
+eight header cells, then the 24 deferred words read at `defer`, packed two to three cells by
+`pack_pair`, and returns the first two cells of the digest. Its core function is its reference function (`sd_linked`), whose meaning is the
 statement's (`sdRef_sem`).
 -/
 
@@ -26,7 +27,8 @@ statement's (`sdRef_sem`).
 
 `sd_linked` is one kernel evaluation of the link check (`LeanVM.Guest.Ref.Link`) of
 `statement_digest` against `sdRef`, given the map `sdMap`, which this module computes when it is
-elaborated (`sd_map%`, the inference `infer`'s walk). Unverified: a wrong entry can only make the
+elaborated (`sd_map%`, the inference `inferSparse`'s walk: a pair's hints are read by products
+before the `assert_in_k` that names them). Unverified: a wrong entry can only make the
 check fail.
 -/
 
@@ -43,7 +45,7 @@ syntax (name := sdMapStx) "sd_map%" : term
 
 open Lean Elab Term in
 def elabSdMap : TermElab := fun _ _ => do
-  return Ref.Elab.mapE (infer (← Ref.Elab.decFn ``Fn.«statement_digest».core) sdRef)
+  return Ref.Elab.mapE (inferSparse (← Ref.Elab.decFn ``Fn.«statement_digest».core) sdRef)
 
 end
 

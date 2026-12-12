@@ -29,7 +29,7 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 
 @[expose] public section
 
-theorem bs_ok : RunLeafOk fn_idx% «batch_sumcheck__L23» [(0, 13), (1, 46), (3, 23)] 613 593 614 0 13 :=
+theorem bs_ok : RunLeafOk fn_idx% «batch_sumcheck__L23» [(0, 13), (1, 46), (3, 23)] 957 934 958 0 13 :=
   runLeafOk_of (coreProgram_find?_at (j := idx% «batch_sumcheck__L23») (f := Fn.«batch_sumcheck__L23».core)
     (by kernel_rfl) (by decide +kernel)) (by decide +kernel)
 
@@ -47,11 +47,11 @@ private theorem pairs_length : ∀ gs : List (E × E), (gs.flatMap fun g ↦ [g.
 `S`'s cells at `g^fsE`, the rounds' words at `g^mE` and their challenges from `⟨S, []⟩` at `g^ptE`,
 it returns a pointer to the run of the final state and the final claim of `bsRun`. -/
 theorem batch_sumcheck_completeAt (fs : FnId → ℕ) (cert : FnId → V → ℕ) (hfit : Lift.RunsFit fs cert)
-    (κ : ℕ) (S : KeccakState) (rounds : List (E × E)) (hl : rounds.length = 23) (running tabs : E)
+    (κ : ℕ) (S : KeccakState) (rounds : List (E × E)) (hl : rounds.length = 23) (running : E)
     (fsE mE ptE : ℕ) :
     CompleteAtDTB fs cert κ fn_idx% «batch_sumcheck__L23»
       [(fsE, cellsList S), (mE, rounds.flatMap fun g ↦ [g.1, g.2]), (ptE, (bsRun rounds running ⟨S, []⟩).1.1)]
-      [ofK (addressOfIndex fsE), ofK (addressOfIndex mE), running, ofK (addressOfIndex ptE), tabs]
+      [ofK (addressOfIndex fsE), ofK (addressOfIndex mE), running, ofK (addressOfIndex ptE)]
       (RunOut (bsRun rounds running ⟨S, []⟩).2.state [] [(bsRun rounds running ⟨S, []⟩).1.2])
       (fun _ => True) (fs fn_idx% «batch_sumcheck__L23») := by
   obtain ⟨g, rest, rfl⟩ : ∃ g rest, rounds = g :: rest :=

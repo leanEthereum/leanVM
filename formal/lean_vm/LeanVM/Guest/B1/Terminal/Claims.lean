@@ -39,10 +39,10 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier Finset
 
 @[expose] public section
 
-/-- The claims' global columns: the bus's `0 .. 3`, the tables' `5 .. 193` (past `q_keccak`), the
-public input's `0, 1`. -/
+/-- The claims' global columns: the bus's `0 .. 4`, the tables' `6 .. 200` (past `q_keccak`), the
+public input's `0, 1, 2`. -/
 def claimColOf (j : ℕ) : ℕ :=
-  if j < 4 then j else if j < Tables.nPooled then j + 1 else j - Tables.nPooled
+  if j < Tables.nBusClaims then j else if j < Tables.nPooled then j + 1 else j - Tables.nPooled
 
 theorem claimColumns_eq : Tables.claimColumns = (List.range Tables.nClaims).map claimColOf := by
   decide +kernel
@@ -51,8 +51,8 @@ theorem claimColumns_getD {j : ℕ} (hj : j < Tables.nClaims) : Tables.claimColu
   rw [claimColumns_eq, List.getD_eq_getElem _ _ (by simpa using hj), List.getElem_map,
     List.getElem_range]
 
-/-- The pool's sizes: the bus's claims, then the tables', then the public input's two. -/
-theorem claims_sizes : Tables.nBusClaims < Tables.nPooled ∧ Tables.nPooled + 2 = Tables.nClaims := by
+/-- The pool's sizes: the bus's claims, then the tables', then the public input's three. -/
+theorem claims_sizes : Tables.nBusClaims < Tables.nPooled ∧ Tables.nPooled + 3 = Tables.nClaims := by
   decide
 
 theorem gen_pow_inj_le {a b : ℕ} (ha : a ≤ 64) (hb : b ≤ 64) (h : gen ^ a = gen ^ b) : a = b :=
@@ -70,15 +70,15 @@ abbrev ChainFact (j : ℕ) : Prop :=
 
 /-- **What claim `j`'s kind says of it**, the source's arrays against the specification's claims:
 its sources are `Tables`', a `KECCAK` virtual column's kind is `4`, the bus's claims are the first
-`N_BUS_CLAIMS`, the tables' the rest of the pool, the public input's the last two on the memory's
+`N_BUS_CLAIMS`, the tables' the rest of the pool, the public input's the last three on the memory's
 columns, and a lane's slot is its column's. -/
 abbrev ClaimFact (j : ℕ) : Prop :=
-  termKind j < 5 ∧ (claimColOf j ∈ (List.range 56).map (107 + ·) ↔ termKind j = 4) ∧
+  termKind j < 5 ∧ (claimColOf j ∈ (List.range 56).map (114 + ·) ↔ termKind j = 4) ∧
     Tables.claimKappaSrc.getD j 0 = claimKappaSrc j ∧ Tables.claimKappaAdj j = claimKappaAdj j ∧
     (termKind j = 0 → j < Tables.nBusClaims ∧ ChainFact j) ∧
     (termKind j = 1 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ ChainFact j) ∧
     (termKind j = 2 → Tables.nPooled ≤ j ∧ termCol j < 3 ∧ ChainFact j) ∧
-    (termKind j = 3 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ 66 ≤ claimColOf j ∧ claimColOf j < 107 ∧
+    (termKind j = 3 → Tables.nBusClaims ≤ j ∧ j < Tables.nPooled ∧ 73 ≤ claimColOf j ∧ claimColOf j < 114 ∧
       slotOfCol (claimColOf j) = some (termSlot j) ∧ termSlot j < 64 ∧ claimKappaSrc j = 7 ∧
       claimKappaAdj j = 0)
 
@@ -110,10 +110,10 @@ structure ClaimsCtx (rd : Reader) (σ : Val) (layout : Layout) (kappas : List �
   hx : x.length = layout.stackLog
   hL : layout.stackLog ≤ 32
   hK : ∀ c < Tables.nCommittedCols, (Tables.committedKappas kappas).getD c 0 ≤ layout.stackLog
-  hq : 2 ^ (Tables.committedKappas kappas).getD 4 0 ∣
-    (stackOffsets (Tables.committedKappas kappas)).1.getD 4 0
-  hK4 : (Tables.committedKappas kappas).getD 4 0 = layout.tableLogHeights.getD opKeccak 0 + 6
-  hlane : ∀ g, 66 ≤ g → g < 107 → kappas.getD g 0 = layout.tableLogHeights.getD opKeccak 0
+  hq : 2 ^ (Tables.committedKappas kappas).getD 5 0 ∣
+    (stackOffsets (Tables.committedKappas kappas)).1.getD 5 0
+  hK4 : (Tables.committedKappas kappas).getD 5 0 = layout.tableLogHeights.getD opKeccak 0 + 6
+  hlane : ∀ g, 73 ≤ g → g < 114 → kappas.getD g 0 = layout.tableLogHeights.getD opKeccak 0
   hmem : ∀ c < 3, (Tables.committedKappas kappas).getD c 0 = layout.logMemory
   hlm : 1 ≤ layout.logMemory
   hmem0 : (layout.placement memory0).variableCount = layout.logMemory
@@ -256,20 +256,20 @@ theorem claimTerm_eq {rd : Reader} {σ : Val} {layout : Layout} {kappas : List �
     have hp := T.hpc j hj4 hj157
     have hpl : (claims.getD j default).point.length ≤ chis.length := by
       have := congrArg List.length hp; rw [List.length_take] at this; omega
-    have hK4 := T.hK 4 (by decide)
+    have hK4 := T.hK 5 (by decide)
     rw [T.hK4] at hK4
     have hκ : (claims.getD j default).point.length = layout.tableLogHeights.getD opKeccak 0 := by
       rw [T.hlen j hj157, ← cLow_kbExp layout hj, cLow, hsrc, hadj]
       rfl
     have hpl' : layout.placement (claims.getD j default).column =
         Placement.mk (layout.tableLogHeights.getD opKeccak 0)
-          ((stackOffsets (Tables.committedKappas kappas)).1.getD 4 0 +
+          ((stackOffsets (Tables.committedKappas kappas)).1.getD 5 0 +
             termSlot j * 2 ^ layout.tableLogHeights.getD opKeccak 0) := by
       rw [hcolj, placement_slot T.hkap T.hP (by rw [Tables.nGlobalCols_eq]; omega) es,
         T.hlane _ hg66 hg158]
     have hq := T.hq
     rw [T.hK4] at hq
-    rw [wOf_lane hpl' hκ T.hx hK4 hq hslot, T.hsel 4 (by decide), T.hK4,
+    rw [wOf_lane hpl' hκ T.hx hK4 hq hslot, T.hsel 5 (by decide), T.hK4,
       slotProd_eq (τ := layout.tableLogHeights.getD opKeccak 0) (fun k hk ↦ T.hs1 k hk)
         (fun k hk ↦ T.hs0 k hk),
       cLow_kbExp layout hj, ← T.hlen j hj157, T.hrc _ hpl (by omega), ← hp, hκ]
