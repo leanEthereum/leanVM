@@ -28,7 +28,7 @@ that the two words are equal (`LeanVM.Prover.Enc.stackWordFast_eq`).
 * `stackWord μ R q`: the stack's level-0 word (`verify_execution` step 2, `commitStack`): the
   lanes are the stack's `64` blocks (`blockOf`, `LeanVM.Protocol.EndToEnd.Candidates`), the
   leaf stores their `K`-valued codeword entries in reverse lane order.
-* `levelWord κ k R g`: a deeper level's word, each `E` entry written as its two limbs, the layout
+* `levelWord κ k R g`: a deeper level's word, each `E` entry written as its three limbs, the layout
   `ext_row` regroups (`crates/verifier/src/whir.rs`).
 * `stackTable μ q`: the stack as a table in the WHIR variable order: the six lane variables
   first, then the block offset (`f(u, x) = q(x, u)`), i.e. the stack's index rotated by six
@@ -94,10 +94,10 @@ def laneCodes (κ k : ℕ) (t : List E) (p : ℕ) : List E :=
 
 /-! ## The level words -/
 
-/-- The two limbs of an entry, the order `ext_row` reads them. -/
-def limbsOf (e : E) : List K := [e.limb 0, e.limb 1]
+/-- The three limbs of an entry, the order `ext_row` reads them. -/
+def limbsOf (e : E) : List K := [e.limb 0, e.limb 1, e.limb 2]
 
-/-- **A deeper level's word**: leaf `p` holds the `2^k` lanes' entries at `x_p`, two limbs
+/-- **A deeper level's word**: leaf `p` holds the `2^k` lanes' entries at `x_p`, three limbs
 each, on the domain `p < 2^(κ+R)`; zero entries off it, as the executable prover's arrays read
 past their end (the run reads the leaves below the committed height only). -/
 def levelWord (κ k R : ℕ) (g : List E) : Word :=
@@ -111,16 +111,16 @@ theorem extRow_flatMap_limbsOf : ∀ l : List E, extRow (l.flatMap limbsOf) = l
     simp only [List.flatMap_cons, limbsOf, List.cons_append, List.nil_append, extRow,
       ofLimbs_limb, extRow_flatMap_limbsOf l]
 
-/-- Two limbs per entry. -/
-theorem length_flatMap_limbsOf : ∀ l : List E, (l.flatMap limbsOf).length = 2 * l.length
+/-- Three limbs per entry. -/
+theorem length_flatMap_limbsOf : ∀ l : List E, (l.flatMap limbsOf).length = 3 * l.length
   | [] => rfl
   | e :: l => by
     rw [List.flatMap_cons, List.length_append, length_flatMap_limbsOf l]
     simp [limbsOf]; ring
 
-/-- A level word has `2·2^k` words per leaf, the width the verifier announces. -/
+/-- A level word has `3·2^k` words per leaf, the width the verifier announces. -/
 theorem wellShaped_levelWord (κ k R : ℕ) (g : List E) :
-    WellShaped (2 * 2 ^ k) (levelWord κ k R g) := by
+    WellShaped (3 * 2 ^ k) (levelWord κ k R g) := by
   intro p
   rw [levelWord, length_flatMap_limbsOf]
   simp
