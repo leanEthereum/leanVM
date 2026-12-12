@@ -12,7 +12,6 @@ public import LeanVM.Guest.B1.Main.MainGoalsL5TBR
 public import LeanVM.Guest.B1.Main.MainHonestE
 import LeanVM.Guest.Exact.Kids
 import LeanVM.Guest.Exact.FreeMain
-import LeanVM.Guest.B1.Digest.StatementExact
 public import LeanVM.Guest.Data.NameStrings
 import Clean.Circuit.Explicit
 
@@ -20,7 +19,7 @@ import Clean.Circuit.Explicit
 # The children loop, every node exact
 
 `main_loop4`'s body has no computed hint (`l5_pinned`); its claim lists' digests are exact for free
-(`child_claim_list_digest_exactFree`), the statement's digest on every valid tree (`statement_digest_exactOk`). So a valid tree of `L5From` whose `verify_sub` trees are exact is exact
+(`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of `L5From` whose `verify_sub` trees are exact is exact
 (`l5From_every`), and `mainGoalsRR_l5E` gives `MainGoalsRR.l5` with every node of the loop's tree exact, `q` popping
 `l5PopsH`, given `verify_sub`'s trees exact.
 -/
@@ -79,7 +78,7 @@ theorem l5From_every {rd : Reader} {ex es : ℕ → ℕ} {Pxs Pss Pvs : ℕ → 
     rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
     · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
     · exact every_exact_of_free child_claim_list_digest_exactFree htv hn rd
-    · exact every_exact_of_ok Digest.statement_digest_exactOk htv hn
+    · exact every_exact_of_free statement_digest_exactFree htv hn rd
     · exact hPv c t hT
     · exact ih (c + 1) t _ _ htv hT
 
