@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.B1.Place.ArmCalls
+public import LeanVM.Guest.B1.Place.OsMean
 public import LeanVM.Guest.B1.Place.OsPlace
 public import LeanVM.Guest.B1.Whir.HelperTables
 public import LeanVM.Guest.B1.Whir.OqKey
@@ -81,10 +82,11 @@ def frAt : List Stmt → List (V × List V)
   | .atom (.frameAddr p run) :: ss => (p, run) :: frAt ss
   | _ :: ss => frAt ss
 
-/-- **The body's frame runs**: `2 · yrLevel + 1` of them, each non-final level's message and positions, then the
-final level's message, each `13` long, no value in two of them or twice in one. -/
+/-- **The body's frame runs**: `3 · yrLevel` of them (level `0`'s commitment and positions, each later
+non-final level's first round, commitment and positions, the final level's first round), each `13`
+long, no value in two of them or twice in one. -/
 def FrOk (c : OsCfg) : Prop :=
-  (frAt (osBodyA c)).length = 2 * c.yrLevel + 1 ∧ (∀ q ∈ frAt (osBodyA c), q.2.length = 13) ∧
+  (frAt (osBodyA c)).length = 3 * c.yrLevel ∧ (∀ q ∈ frAt (osBodyA c), q.2.length = 13) ∧
     ((frAt (osBodyA c)).map Prod.snd).flatten.Nodup
 
 /-- No two equal numbers, by raw comparisons. -/
@@ -102,7 +104,7 @@ theorem nodup_of_natNodupB : ∀ {l : List ℕ}, natNodupB l = true → l.Nodup
 
 /-- `FrOk`'s facts of the frame runs `fa`, by raw comparisons of the values' indices. -/
 def frOkB (y : ℕ) (fa : List (V × List V)) : Bool :=
-  Nat.beq fa.length (2 * y + 1) && fa.all (fun q ↦ Nat.beq q.2.length 13) &&
+  Nat.beq fa.length (3 * y) && fa.all (fun q ↦ Nat.beq q.2.length 13) &&
     natNodupB (((fa.map Prod.snd).flatten).map V.idx)
 
 theorem frOk_of {c : OsCfg} (h : frOkB c.yrLevel (frAt (osBodyA c)) = true) : FrOk c := by
@@ -165,29 +167,24 @@ def lpLoopA (c : OsCfg) (l : ℕ) : FnId :=
   let lv := osLvA c l
   ((lpTable.find? fun e ↦ e.2.2.1 == lv.depth && e.2.2.2 == lv.capDepth).map (·.2.1)).getD 0
 
-/-- Level `l`'s `level_residual` loops, from `lrTable`'s entry of its columns and high part. -/
+/-- Level `l`'s `level_residual` loops, from `lrTable`'s entry of its columns. -/
 def lrLoopsA (c : OsCfg) (l : ℕ) : FnId × FnId :=
-  let lv := osLvA c l
-  ((lrTable.find? fun e ↦ e.2.1 == lv.logCols && e.2.2.1 == lv.folds && e.2.2.2.1 == lv.highBits).map
-    (·.2.2.2.2)).getD (0, 0)
+  ((lrTable.find? fun e ↦ e.2.1 == (osLvA c l).logCols).map (·.2.2)).getD (0, 0)
 
 /-- **Level `l`'s decided facts.** -/
 def LvFacts (c : OsCfg) (l : ℕ) : Prop :=
   (osPositionsName (osLvA c l), lpLoopA c l, (osLvA c l).depth, (osLvA c l).capDepth) ∈ lpTable ∧
   (osQueriesName c l (osLvA c l), (osLvA c l).queries, lvBase l, (osLvA c l).folds,
     (osLvA c l).leafCells, (osLvA c l).depth, (osLvA c l).capDepth,
-    (if l = c.yrLevel then (osLvA c l).logCols else 0),
-    (if l = c.yrLevel then c.yrLen + (osLvA c l).folds else 0),
-    (if l = c.yrLevel then c.yrLog + 1 else 0), (if l = c.yrLevel then 1 else 0)) ∈ lqTable ∧
-  (l < c.yrLevel → (osResidualName (osLvA c l), (osLvA c l).logCols, (osLvA c l).folds,
-    (osLvA c l).highBits, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈ lrTable ∧
+    (if l = c.yrLevel then (osLvA c l).logCols else 0), (if l = c.yrLevel then 1 else 0)) ∈ lqTable ∧
+  (l < c.yrLevel → (osResidualName (osLvA c l), (osLvA c l).logCols, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈ lrTable ∧
     resBatch ≤ (osLvA c l).queries ∧ (osLvA c l).queries ≤ 2 ^ 20) ∧
   (osLvA c l).posOff = ((c.levels.take l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum ∧
   (osLvA c l).queries ≤ (osLvA c l).squeezes * (192 / (osLvA c l).depth) ∧
   0 < 192 / (osLvA c l).depth ∧ 1 ≤ (osLvA c l).squeezes ∧ (osLvA c l).squeezes ≤ 64 ∧
-  (oqSA c l).pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
-  2 * (osLvA c l).foldsOff + 2 * (oqSA c l).folds ≤ 2 * c.nFolds ∧
-  (osLvA c l).logCols ≤ ligColsCap ∧ (osLvA c l).folds ≤ hsStride
+  (oqShapeOf (osOqName l (osLvA c l))).oq.pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
+  (osLvA c l).foldsOff + (oqShapeOf (osOqName l (osLvA c l))).oq.folds ≤ c.nFolds ∧
+  (osLvA c l).logCols ≤ ligColsCap
 
 /-- `LvFacts` by numbers, at the `opening_queries` shape `S`: `LvFacts c l` is it at the shape of
 level `l`'s name (`lvFacts_iff`: the tables' names are their numbers, `Whir/TableKeys`), which
@@ -196,17 +193,15 @@ def LvFactsS (S : OqShape) (c : OsCfg) (l : ℕ) : Prop :=
   (lpLoopA c l, (osLvA c l).depth, (osLvA c l).capDepth) ∈ lpTable.map (·.2) ∧
   ((osLvA c l).queries, lvBase l, (osLvA c l).folds, (osLvA c l).leafCells, (osLvA c l).depth,
     (osLvA c l).capDepth, (if l = c.yrLevel then (osLvA c l).logCols else 0),
-    (if l = c.yrLevel then c.yrLen + (osLvA c l).folds else 0),
-    (if l = c.yrLevel then c.yrLog + 1 else 0), (if l = c.yrLevel then 1 else 0)) ∈ lqTable.map (·.2) ∧
-  (l < c.yrLevel → ((osLvA c l).logCols, (osLvA c l).folds, (osLvA c l).highBits, (lrLoopsA c l).1,
-    (lrLoopsA c l).2) ∈ lrTable.map (·.2) ∧
+    (if l = c.yrLevel then 1 else 0)) ∈ lqTable.map (·.2) ∧
+  (l < c.yrLevel → ((osLvA c l).logCols, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈ lrTable.map (·.2) ∧
     resBatch ≤ (osLvA c l).queries ∧ (osLvA c l).queries ≤ 2 ^ 20) ∧
   (osLvA c l).posOff = ((c.levels.take l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum ∧
   (osLvA c l).queries ≤ (osLvA c l).squeezes * (192 / (osLvA c l).depth) ∧
   0 < 192 / (osLvA c l).depth ∧ 1 ≤ (osLvA c l).squeezes ∧ (osLvA c l).squeezes ≤ 64 ∧
   S.pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
-  2 * (osLvA c l).foldsOff + 2 * S.folds ≤ 2 * c.nFolds ∧
-  (osLvA c l).logCols ≤ ligColsCap ∧ (osLvA c l).folds ≤ hsStride
+  (osLvA c l).foldsOff + S.folds ≤ c.nFolds ∧
+  (osLvA c l).logCols ≤ ligColsCap
 
 theorem lvFacts_iff (c : OsCfg) (l : ℕ) :
     LvFacts c l ↔ LvFactsS (oqShapeOf (osOqName l (osLvA c l))) c l := by
