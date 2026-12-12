@@ -66,6 +66,7 @@ jobs:
           formal/stack_offsets_x64/replay/replay-admission.sh --encoding
           formal/stack_offsets_x64/replay/replay-body.sh
           formal/stack_offsets_x64/replay/replay-div.sh
+          formal/stack_offsets_x64/replay/replay-panic.sh
           formal/stack_offsets_x64/replay/replay-stack-table.sh
       # Every declaration of the project (`StackOffsetsX64.*`) depends on Lean's three standard axioms at most, and
       # each result that its README presents exists, as `check-all.sh` checks it.
@@ -84,7 +85,11 @@ jobs:
             StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero \
             StackOffsetsX64.DivSteps.divlEsiStep StackOffsetsX64.DivSteps.divlEsiFault StackOffsetsX64.DivSteps.divqRsiStep \
             StackOffsetsX64.DivSteps.divqRsiFault StackOffsetsX64.DivSteps.allocatorDivlCursor \
-            StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62
+            StackOffsetsX64.DivSteps.allocatorDivqZeroHigh StackOffsetsX64.DivSteps.sortDivqPow62 \
+            StackOffsetsX64.PanicPaths.panicTextAt StackOffsetsX64.PanicPaths.panicCallTargets \
+            StackOffsetsX64.PanicPaths.panicNounwindFmtReachesUd2 StackOffsetsX64.PanicPaths.panicBoundsCheckReachesUd2 \
+            StackOffsetsX64.PanicPaths.capacityOverflowReachesUd2 StackOffsetsX64.PanicPaths.bodyBoundsCheckCallReachesUd2 \
+            StackOffsetsX64.PanicPaths.bodyNounwindFmtCallReachesUd2 StackOffsetsX64.PanicPaths.bodyPanicTextAt
       - name: Replay every module through the kernel
         run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/stack_offsets_x64
       - name: Save the Lake build

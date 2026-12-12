@@ -54,11 +54,12 @@ Two rows differ from the printed disassembly:
 paths into the loops at `0x400190` and `0x4001f0`. Kraken's `nop` steps to the next row, as a multi-byte NOP
 does. The encoding replay renders these rows as GNU as `.nops n`.
 
-These rows and lemmas do not cover the six callees, the panic paths behind `panic_bounds_check` and
-`panic_nounwind_fmt`, the GOT slots or other data of the image. They do not prove the function's behavior or
-its stack use. No Lean theorem derives these rows from file bytes, as `StockAdmissionPlacement` does for the
-admission rows: the correspondence rests on the encoding replay (`replay/replay-body.sh`, which runs
-`cli/BodyEncodingReplay.lean`) and on the digest of the linked slice (`replay/README.md`).
+These rows and lemmas do not cover the other four callees, the GOT slots or other data of the image:
+`PanicPaths.lean` lays out `panic_bounds_check` and `panic_nounwind_fmt` and the panic paths behind them. They do
+not prove the function's behavior or its stack use. No Lean theorem derives these rows from file bytes, as
+`StockAdmissionPlacement` does for the admission rows: the correspondence rests on the encoding replay
+(`replay/replay-body.sh`, which runs `cli/BodyEncodingReplay.lean`) and on the digest of the linked slice
+(`replay/README.md`).
 -/
 
 @[expose] public section

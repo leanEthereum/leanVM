@@ -38,3 +38,9 @@ name = "div-encoding"
 root = "DivEncodingReplay"
 srcDir = "cli"
 supportInterpreter = true
+
+[[lean_exe]]
+name = "panic-encoding"
+root = "PanicEncodingReplay"
+srcDir = "cli"
+supportInterpreter = true
