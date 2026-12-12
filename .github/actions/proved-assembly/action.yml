@@ -12,11 +12,15 @@ runs:
   steps:
     - name: Install the pinned compiler
       shell: bash
+      env:
+        RUSTC_DIR: ${{ inputs.rustc-dir }}
       run: |
-        toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "${{ inputs.rustc-dir }}/rust-toolchain.toml")
+        toolchain=$(sed -n 's/^channel = "\(.*\)"$/\1/p' "$RUSTC_DIR/rust-toolchain.toml")
         rustup toolchain install "$toolchain" --profile minimal \
           --target x86_64-unknown-linux-musl --target aarch64-unknown-linux-musl
     - name: Verify assembly matches SHA256SUMS (two-tree check)
       shell: bash
+      env:
+        RUSTC_DIR: ${{ inputs.rustc-dir }}
       run: |
-        "${{ inputs.rustc-dir }}/build.sh" --check
+        "$RUSTC_DIR/build.sh" --check

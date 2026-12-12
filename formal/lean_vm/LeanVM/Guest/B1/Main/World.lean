@@ -134,7 +134,7 @@ theorem raw_slots (MF : MainFacts C rd σ) :
   have hs : ∀ j, j < lg σ 5 → ∃ s, s < LSS σ ∧
       LoadHolds rd (σ (.n (val% «main» "cover"))) (LXS σ + s) (gen ^ (lg σ 2 + j)) := by
     intro j hj
-    obtain ⟨s, hbl, hl, -⟩ := MF.raws j hj
+    obtain ⟨-, s, hbl, hl⟩ := MF.raws j hj
     refine ⟨s, belowLog_lt (by omega) h41 hbl, ?_⟩
     rw [h40, hc2, ← pow_add, ← pow_add, loadHolds_gen_pow_iff, Nat.add_zero] at hl
     exact hl

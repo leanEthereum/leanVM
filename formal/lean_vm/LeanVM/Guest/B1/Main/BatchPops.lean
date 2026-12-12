@@ -1,7 +1,8 @@
 /-
   LeanVM.Guest.B1.Main.BatchPops
 
-  The witness-stream entries the batching of the deferred claims pops (`aggregate_claims`, `lean_ethereum.py:4855-4862`) are the honest hint generator's (`Hints.batchPushes`).
+  The witness-stream entries the batching of the deferred claims pops (`aggregate_claims`) are the honest hint
+  generator's (`Hints.batchPushes`).
 -/
 
 module
@@ -21,7 +22,8 @@ public import LeanVM.Guest.B1.Main.AggComplete
 
 * `agg_shape_ok`: past its head, its body has no witness hint, nor its callees' subtrees (`noWitBlock`, kernel evaluation);
 * `aggHead_pops`: its first three statements pop the buffer's words and the value;
-* `aggregate_claims_complete_pops`: on its completing valuation (`agg_core`), every valid call instance pops exactly `batchPushes h`.
+* `aggregate_claims_pops`: a valid call instance at a valuation that points at the batching's hints and holds its
+  value pops exactly `batchPushes h`.
 -/
 
 namespace LeanVM.Guest.B1.Main
@@ -67,30 +69,23 @@ theorem words_of_reads {rd : Reader} {p : E} {L : List E} (h : ReadsAt rd p L) (
   rw [(h k h2).2]
   rfl
 
-/-- **`aggregate_claims` is complete, popping its hints**: on `agg_core`'s valuation, which holds the bytecode's value (`AggVals.v7`) and points at the messages' buffer (`AggVals.v6`), every valid call instance pops exactly `batchPushes h`. -/
-theorem aggregate_claims_complete_pops {rd : Reader} {m : ℕ} {cpi cfresh ccarried dst tabs : E}
-    {cs : List ChildClaims} (hcl : cs.length = m)
-    (hcw : ∀ c (hc : c < cs.length), ChildWordsAt rd cpi cfresh ccarried c cs[c])
-    {h : BatchingHints} {out : BytecodeClaim} (hrl : h.sumcheckMessages.length = 23)
-    (hb : Batch.batchCore cs h = some out) {P : AggPtrs} (hmem : AggMem rd cfresh ccarried dst cs h P)
-    (hrc : ∀ v ≤ 11, ∀ e < 2 ^ v, ∃ y t1 t2 : E, LoadHolds rd (gen ^ e) 0 t1 ∧
-      wBound v = gen ^ e * y ∧ LoadHolds rd y 0 t2)
-    (ht : WinTabs rd tabs) :
-    AggVals rd (aggσ rd m cpi cfresh ccarried dst tabs P cs h) m cpi cfresh ccarried dst tabs P cs h ∧
-      ∀ (bufs : List ℕ) (kids : List Memory.Tree) (args rets : List E),
-        (Memory.Tree.node fn_idx% «aggregate_claims» (aggσ rd m cpi cfresh ccarried dst tabs P cs h) bufs kids).Valid
-          coreProgram rd args rets →
-        (Memory.Tree.node fn_idx% «aggregate_claims» (aggσ rd m cpi cfresh ccarried dst tabs P cs h) bufs kids).pops
-          coreProgram rd = Hints.batchPushes h := by
-  have hV := agg_core (tabs := tabs) hcl hcw hrl hb hmem hrc ht
-  refine ⟨hV, fun bufs kids args rets hv => ?_⟩
+/-- **`aggregate_claims` pops the batching's hints**: a valid call instance at a valuation holding the
+batching's value and pointing at its hints pops exactly `batchPushes h`. -/
+theorem aggregate_claims_pops {rd : Reader} {h : BatchingHints} (hrl : h.sumcheckMessages.length = 23)
+    {σ : Val} (h7 : σ (pv 1) = h.finalBytecodeValue)
+    (h6 : ReadsAt rd (σ (pv 0)) (h.lambdaGrindNonce :: h.sumcheckMessages.flatMap fun g => [g.1, g.2]))
+    (bufs : List ℕ) (kids : List Memory.Tree) (args rets : List E)
+    (hv : (Memory.Tree.node fn_idx% «aggregate_claims» σ bufs kids).Valid coreProgram rd args rets) :
+    (Memory.Tree.node fn_idx% «aggregate_claims» σ bufs kids).pops coreProgram rd = Hints.batchPushes h := by
   have hs := agg_shape_ok
   simp only [aggShapeOk, Bool.and_eq_true] at hs
   have hbody : Fn.body fn% «aggregate_claims» = aggHead ++ (Fn.body fn% «aggregate_claims»).drop (pos% «aggregate_claims» "fresh_row") := by
     rw [← stmtsEqb_sound hs.1, List.take_append_drop]
   rw [Tree.pops_of_prefix_mute noWitS_mute hv find_aggregate_claims hbody (aggHead_pops rd _) (noWitBlock_mute hs.2),
-    aggPops, hV.v6,
-    hV.v7, words_of_reads hmem.msgs (by rw [List.length_cons, length_msgs, hrl]), Hints.batchPushes]
+    aggPops]
+  change [("bc_sumcheck_msgs", (List.range 47).map fun k => (rd ((σ (pv 0)).limb 0 * addressOfIndex (0 + k))).getD 0),
+    ("bc_star_hint", [σ (pv 1)])] = _
+  rw [h7, words_of_reads h6 (by rw [List.length_cons, length_msgs, hrl]), Hints.batchPushes]
 
 end
 end LeanVM.Guest.B1.Main

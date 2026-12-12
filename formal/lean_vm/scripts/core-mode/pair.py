@@ -1,7 +1,8 @@
 """The order-aware pairing of the core route (`formal/notes/core-mode.md`): inference and checks.
 
 The pass mirrors `CoreMode.pairOk` (`LeanVM/Guest/CoreMode/PairDefs.lean`), the alignment's pass with the heap events
-consumed in order: the normalization stops at every `load` atom besides the flow hints; a `DEREF` of mode `cell`
+consumed in order: the normalization stops at every `load` and `KECCAK` atom besides the flow hints; a `KECCAK`
+consumes its atom at the head (its flags, its outputs at the cells from its `out`); a `DEREF` of mode `cell`
 consumes the head `load` at its cells (pointer cell, offset, word cell), skipping reads before it (a read's cell is
 written, so a read the compiler shares with an earlier `load`'s `DEREF` needs none of its own), and records its offset
 as a read (the oracle `O`) or a store (`S`) by the heap certificate (`heapOk`'s reads, from `heap.py`); flow hints and
@@ -36,7 +37,8 @@ def view(body):
     for s in body:
         if s[0] == 'a':
             a = s[1]
-            out.append(('hint', a[1]) if a[0] == 'hint' else ('load',) + a[1:] if a[0] == 'load' else ('atom', a[0]))
+            out.append(('hint', a[1]) if a[0] == 'hint' else ('load',) + a[1:] if a[0] == 'load' else
+                       ('keccak', a[2], a[3]) if a[0] == 'keccak' else ('atom', a[0]))
         elif s[0] == 'ite':
             out.append(('ite', s[1], view(s[2]), view(s[3])))
         elif s[0] == 'match':
@@ -69,7 +71,7 @@ class Fail(Exception):
     pass
 
 
-def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
+def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=(), far=()):
     """The pass: the reads' and stores' `DEREF` offsets and the pass's state at each offset of `cuts`, or `Fail`."""
     entry, code, stat = F['entry'], F['code'], F['stat']
     main = F['name'] == 'main'
@@ -77,7 +79,9 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
     loc = lambda v: ex[v] if v in ex else (locs[v] if v < len(locs) else 0)
     is_read = lambda s: s[0] == 'load' and (s[1], s[2], s[3]) in reads
     stopL = lambda s: True
-    stopS = lambda s: not is_read(s)
+    # a read at frame run cells (`HCert.far`) is never passed (`CoreMode.isFarRead`)
+    passR = lambda s: is_read(s) and s[1] not in far
+    stopS = lambda s: not passR(s)
     nL = lambda z: norm(z, stopL)
     nS = lambda z: norm(z, stopS)
     st = lambda o: stat.get(o)
@@ -168,7 +172,7 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
                 return z, None
             if (loc(s[2]), s[3], loc(s[1])) == (o1, o2, o3):
                 return nL(AL.nxt(zz)), is_read(s)
-            if not is_read(s):
+            if not passR(s):
                 return z, None
             zz = nL(AL.nxt(zz))
 
@@ -223,6 +227,15 @@ def pair(F, body, A, locs, extra, pows, jt, ents, reads, cuts=()):
                 O.append(i)  # a read of the jump table (`CoreMode.jtd`), consuming nothing
             elif F['arms'].get(a[2]) is None and a[2] != 0 and any(s[4] == a[2] for s in F['sites'].values()):
                 O.append(i)  # a dispatch's read of the jump table (`CoreMode.jtd`, checked at its `JUMP`: `jtdGo`)
+        elif op == '.keccak':
+            # its atom at the head past the reads, consumed (`CoreMode.keccakStep`): its flags, its outputs at the cells
+            # from `out`
+            z = nS(z)
+            f, s = data.keccak_flags(a[10]), AL.zhead(z)
+            if s is None or s[0] != 'keccak' or s[2] != f or len(s[1]) != f.out_count() or \
+                    any(loc(v) != a[7] + j for j, v in enumerate(s[1])):
+                raise Fail(f'keccak at {i} without its atom')
+            cur, tg = nL(AL.nxt(z)), []
         else:
             cur, tg = z, []
         pend = AL.merge_p(tg, pend)
@@ -261,16 +274,19 @@ def _collect():
     res = dict(zip(scope, pmap(lambda k: heap.Fn(k).run(), scope)))
     ok = sorted(k for k, f in res.items() if f.fail is None)
     reads = {k: set(res[k].wit) for k in ok}
+    fars = {}
     # bodies with calls, by the check with calls (`callc.py`)
     import callc
     CR, _ = callc.results()
     for k, r in CR.items():
         reads[k] = set(r['cert'].reads)
+        fars[k] = {q[0] for q in getattr(r['cert'], 'far', ())}
     # loop helpers, by the check's loop rules at their callees' signatures (`loopcc.py`)
     import loopcc
     LCR, _ = loopcc.results()
     for k, r in LCR.items():
         reads[k] = set(r['cert'].reads)
+        fars[k] = {q[0] for q in getattr(r['cert'], 'far', ())}
     ok = sorted(set(ok) | set(CR) | set(LCR))
     only = sys.argv[sys.argv.index('--fn') + 1] if '--fn' in sys.argv else None
     if only:
@@ -297,7 +313,7 @@ def _collect():
         cuts = list(range(0, n, win)) + [n] if n > win else []
         try:
             extra, _ = AL.align(F, AL.body_of(texts[k]), A, B['locs'], B['plumb'], pows, jt, ents)
-            O, S, states = pair(F, body, A, B['locs'], extra, pows, jt, ents, reads[k], cuts)
+            O, S, states = pair(F, body, A, B['locs'], extra, pows, jt, ents, reads[k], cuts, fars.get(k, ()))
         except (Fail, AL.Fail) as e:
             return None, str(e)
         return dict(key=k, entry=F['entry'], O=O, S=S, states=[states[c] for c in cuts], n=n, j=A['j'], jt0=jt0_of(F),
@@ -505,7 +521,7 @@ end
             base, k, 'Lit', 'pairing', [f'{base}.Ctx', f'{base}.ALit'],
             [('litReads', 'Exec.Trie (List (ℕ × ℕ × CoreMode.Wit))', 'hcert.readT'), ('litO', 'ℕ', 'CoreMode.bitsT pairO 0 1'),
              ('litS', 'ℕ', 'CoreMode.bitsT pairS 0 1')],
-            'pairL : CoreMode.PairCtx := ⟨alignL, litReads, litO, litS⟩',
+            'pairL : CoreMode.PairCtx := ⟨alignL, litReads, hcert.farK, litO, litS⟩',
             f'pairL_eq : CoreMode.PairCtx.ofH {wctx} hcert pairO pairS = pairL :=\n'
             '  CoreMode.PairCtx.ofH_eq alignL_eq litReads_eq litO_eq litS_eq')
     rw = '  rw [CoreMode.winOkHS, %s← CoreMode.pairGoK.kc_eq]\n' % ('pairL_eq, ' if lit else '')

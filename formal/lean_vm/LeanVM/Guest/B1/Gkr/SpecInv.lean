@@ -15,7 +15,8 @@ import LeanVM.Guest.B1.Common.Run
 /-!
 # The GKR walk, read back
 
-An accepting run from a carried sponge is the carried run (`RunsTo.toT`), which is deterministic:
+An accepting run from a carried sponge is the carried run (`RunsTo.toT`, to a sponge of the same
+capacity and queue), which is deterministic:
 the reads, samples, `require`s, the equality-mode sumcheck (`gkrRun`) and a step of the walk read
 back from it (`runT_readN_some`, `runT_sumcheck5_some`, `gkrStep_invT`).
 
@@ -35,13 +36,15 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## Runs as carried runs -/
 
-/-- **An accepting run is the carried run**, on any rest of the stream. -/
+/-- **An accepting run is the carried run**, on any rest of the stream, to a sponge of the same
+capacity and queue. -/
 theorem RunsTo.toT {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List E} {a : α}
-    (h : RunsTo p s xs a s') {sp : Sponge} (hc : s.Carries sp) (rest : List E) :
-    runT p ⟨s, none, xs ++ rest, [], []⟩ = some (a, ⟨s', none, rest, [], []⟩) := by
-  obtain ⟨sp', hc', he⟩ := h sp hc rest [] []
-  obtain ⟨e1, e2⟩ := eq_fsOfT (g := none) hc'
-  rw [runT_of_runId p ⟨s, none, xs ++ rest, [], []⟩ sp hc a _ he, ← e1, ← e2]
+    (h : RunsTo p s xs a s') (rest : List E) :
+    ∃ s'', s''.Sim s' ∧ runT p ⟨s, none, xs ++ rest, [], []⟩ = some (a, ⟨s'', none, rest, [], []⟩) := by
+  obtain ⟨sp', hc', he⟩ := h ⟨s.state, s.pend, none⟩ ⟨rfl, rfl, rfl⟩ rest [] []
+  obtain ⟨s'', hr, hT⟩ := runT_of_runId p ⟨s, none, xs ++ rest, [], []⟩ _ ⟨rfl, rfl, rfl⟩ a _ he
+  rw [hc'.2.2] at hr hT
+  exact ⟨s'', ⟨hT.1.symm.trans hc'.1, hT.2.1.symm.trans hc'.2.1⟩, hr⟩
 
 /-! ## The carried run, read back -/
 

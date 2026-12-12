@@ -80,7 +80,7 @@ def count_parts(g, OPS):
     import vscount
     C, lst, opdef, opdefl = vscount.cnt(g, 'V'), vscount.lst, vscount.opdef, vscount.opdefl
     rows, LP, DL = da_rows(), _lp(), da_levels()
-    for k in range(6):
+    for k in range(len(OPS)):
         A, R, P = dv_aff(C, k)
         assert all(dvW(C, k, r) <= A + R * r + P * rows for r in range(1, rows + 1))
     return [

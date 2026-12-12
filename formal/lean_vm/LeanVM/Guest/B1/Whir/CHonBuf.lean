@@ -105,10 +105,10 @@ def G : List E := h.Lf.s1.alphas
 def gclAt (i : ℕ) : E := (h.L i).gcl (lvsRecs h.logN h.Ls i)
 
 /-- The guest's claim after the final level's folds. -/
-def cl1F : E := (roundsTr (h.lv h.c.yrLevel).folds h.Lf.cap (h.gclAt h.c.yrLevel) h.Lf.rw).2
+def cl1F : E := (roundsTr (h.lv h.c.yrLevel).folds h.Lf.S (h.gclAt h.c.yrLevel) h.Lf.rw).2
 
-/-- The closing rounds, the guest's: challenges, final claim, capacity. -/
-def tr : List E × E × List E := tailRun h.Lf.fw.pairs (h.Lf.F3 h.logN).cap h.cl1F
+/-- The closing rounds, the guest's: challenges, final claim, state. -/
+def tr : List E × E × KeccakState := tailRun h.Lf.fw.pairs (h.Lf.F3 h.logN).state h.cl1F
 
 /-- The tail challenges. -/
 def T : List E := h.tr.1

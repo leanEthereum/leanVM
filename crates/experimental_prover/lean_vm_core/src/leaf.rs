@@ -26,19 +26,18 @@ pub enum Coord {
     Const(F64),
     /// A committed column, value `col[z]`.
     Col(usize),
-    /// `g^k · col[z]`, a virtual column (§sec:vm): a count's increment or the fall-through pc, `k = 1`.
-    GCol(usize, u32),
-    /// The product `g^k · col_a[z] · col_b[z]` of two committed columns. An address
+    /// `c · col[z]` for a constant `c`: a virtual column (§sec:vm), such as a count's increment `g·count`.
+    Scaled(usize, F64),
+    /// The product `c · col_a[z] · col_b[z]` of two committed columns. An address
     /// is `fp·g^o`, so this carries one on the bus without committing it: the
-    /// coordinate IS the product, so no column can disagree with it and the binding
-    /// constraint that used to say so is unnecessary (§sec:m3).
-    Prod(usize, usize, u32),
+    /// coordinate IS the product, so no column can disagree with it (§sec:m3).
+    Prod(usize, usize, F64),
     /// The index column `g^z` (§sec:idxcol), free via the factored MLE.
     Index,
     /// Column `s` of the stacked bytecode (§sec:e2e-bc, [`isa::Program::stacked_bytecode`]): public, not committed,
     /// both parties form its MLE.
     Public(usize),
-    /// A sum of `Const`/`Col`/`GCol`/`Prod` terms: any degree-2 form over the
+    /// A sum of `Const`/`Col`/`Scaled`/`Prod` terms: any degree-2 form over the
     /// table's columns, which is all §sec:m3 asks of a coordinate. This is what
     /// carries a value a row DERIVES from its columns (an `XOR`/`MUL` result, a
     /// `DEREF` store, a `JUMP` successor) without committing a column for it, and
@@ -129,7 +128,7 @@ enum Source {
 
 /// A non-constant coordinate as `(source, coefficient)`: its leaf contribution is
 /// the mixed product `coeff · source(z)` with `coeff ∈ E`.
-/// `GCol` folds the `g^k` factor into the coefficient.
+/// `Scaled` and `Prod` fold their constant into the coefficient.
 type Term = (Source, F128);
 
 /// Add a term to a formula's, summed into the one of the same source, which a zero sum drops.
@@ -149,12 +148,11 @@ fn add_term(terms: &mut Vec<Term>, (source, coeff): Term) {
 /// columns numbered from `public`. A [`Coord::Sum`] spreads its children over the
 /// SAME `w`: they are one coordinate, so they share its `α`-power.
 fn push_terms(c: &Coord, w: F128, public: usize, terms: &mut Vec<Term>, constant: &mut F128) {
-    let g = |k: u32| w.mul_base(g_pow(k as usize));
     match *c {
         Coord::Const(v) => *constant += w.mul_base(v),
         Coord::Col(i) => add_term(terms, (Source::Col(i), w)),
-        Coord::GCol(i, k) => add_term(terms, (Source::Col(i), g(k))),
-        Coord::Prod(i, j, k) => add_term(terms, (Source::Prod(i, j), g(k))),
+        Coord::Scaled(i, k) => add_term(terms, (Source::Col(i), w.mul_base(k))),
+        Coord::Prod(i, j, k) => add_term(terms, (Source::Prod(i, j), w.mul_base(k))),
         Coord::Index => add_term(terms, (Source::Index, w)),
         Coord::Public(s) => add_term(terms, (Source::Col(public + s), w)),
         Coord::Sum(ref cs) => {
@@ -502,7 +500,7 @@ pub(crate) fn build_leaves(
 /// One table's bus contribution on one side, as a form over that table's committed
 /// columns: `Σ_c coeffs[c]·col_c(z) + Σ (a,b,c) c·col_a(z)·col_b(z) + constant`.
 /// Every coefficient is a public function of `α`, `β` and the block selectors at
-/// `ζ`, because a table's bus blocks carry only `Const`/`Col`/`GCol`/`Prod`
+/// `ζ`, because a table's bus blocks carry only `Const`/`Col`/`Scaled`/`Prod`
 /// coordinates. The table sumcheck sums this against `eq(ζ[..τ], ·)` instead of
 /// opening each column at `ζ`, which is why those per-column claims no longer reach
 /// the PCS.
@@ -581,8 +579,8 @@ fn accumulate_form(c: &Coord, w: F128, base: usize, form: &mut BusForm) {
     match c {
         Coord::Const(v) => form.constant += w.mul_base(*v),
         Coord::Col(i) => form.coeffs[*i - base] += w,
-        Coord::GCol(i, k) => form.coeffs[*i - base] += w.mul_base(g_pow(*k as usize)),
-        Coord::Prod(i, j, k) => form.prods.push((*i - base, *j - base, w.mul_base(g_pow(*k as usize)))),
+        Coord::Scaled(i, k) => form.coeffs[*i - base] += w.mul_base(*k),
+        Coord::Prod(i, j, k) => form.prods.push((*i - base, *j - base, w.mul_base(*k))),
         Coord::Sum(cs) => {
             for c in cs {
                 accumulate_form(c, w, base, form);
@@ -635,7 +633,7 @@ fn decompose_prove(
             continue;
         }
         for c in &blk.coords {
-            if let Coord::Col(i) | Coord::GCol(i, _) = c
+            if let Coord::Col(i) | Coord::Scaled(i, _) = c
                 && !known_claim(claims, *i, &zeta[..kappa])
                 && !jobs.contains(&(*i, kappa))
             {
@@ -816,8 +814,8 @@ mod tests {
         match c {
             Coord::Const(v) => *v,
             Coord::Col(i) => cols[*i][z],
-            Coord::GCol(i, k) => g_pow(*k as usize) * cols[*i][z],
-            Coord::Prod(i, j, k) => g_pow(*k as usize) * cols[*i][z] * cols[*j][z],
+            Coord::Scaled(i, k) => *k * cols[*i][z],
+            Coord::Prod(i, j, k) => *k * cols[*i][z] * cols[*j][z],
             Coord::Index => g_pow(z),
             Coord::Public(s) => public[*s][z],
             Coord::Sum(cs) => cs.iter().map(|c| coord_value(c, cols, public, z)).sum(),
@@ -863,20 +861,20 @@ mod tests {
                 Const(F64(5)),
                 Index,
                 count,
-                Prod(0, 2, 1),
-                Sum(vec![Col(4), GCol(5, 3)]),
+                Prod(0, 2, g_pow(1)),
+                Sum(vec![Col(4), Scaled(5, g_pow(3))]),
             ]
         };
         let narrow = |count: Coord| vec![Const(F64(7)), Col(3), count, Public(0)];
         let push = vec![
-            block(12, 3001, wide(GCol(1, 1))),
+            block(12, 3001, wide(Scaled(1, F64::G))),
             block(11, 1 << 11, narrow(Col(2))),
             block(2, 3, vec![Const(F64(1)), Col(4)]),
             block(0, 1, vec![Const(F64(2))]),
         ];
         let pull = vec![
             block(12, 3001, wide(Col(1))),
-            block(11, 1 << 11, narrow(GCol(2, 1))),
+            block(11, 1 << 11, narrow(Scaled(2, F64::G))),
             block(1, 2, vec![Const(F64(3)), Col(0)]),
         ];
         let count = vec![block(12, 3001, vec![Col(1)]), block(11, 1 << 11, vec![Col(2)])];

@@ -266,10 +266,17 @@ lean_xmss() {
 lean_sphincs() {
   no_escapes lean_sphincs
   cache_get lean_sphincs
-  # The kernel-checked tables (`decide +kernel`) are the heavy modules, each within about 3 GB.
-  build lean_sphincs '(Sphincs|FORS)/'
-  axioms lean_sphincs "Sphincs FORS" Sphincs.leanSphincsStronglyUnforgeable \
-    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv FORS.Lifetimes.h26_layered_adversary FORS.h26_layered
+  # The kernel-checked certificates (`decide +kernel`) are the heavy modules.
+  build lean_sphincs '(Sphincs|LeanSphincs)/'
+  axioms lean_sphincs "Sphincs LeanSphincs" Sphincs.leanSphincsStronglyUnforgeable \
+    Sphincs.leanSphincsStronglyUnforgeable_iff_vcv leanSphincs.Rpm.standardUsers
+  # `together` builds it in lean_vm's workspace; on its own, the stage builds it here.
+  if [ -z "$axioms_in" ]; then
+    step "lean_sphincs: signature-kat, built"
+    python3 -I lake-build.py lean_sphincs signature-kat || fail "lean_sphincs: signature-kat does not build"
+  fi
+  bg "lean_sphincs: the crates' known answers on the statement's leanSPHINCS key generation, signer and verifier, and leanXMSS's one-time signer (signature-kat)" \
+    capped lean_sphincs/.lake/build/bin/signature-kat ../crates ../crates/lean_sphincs/tests/lean_sphincs/known_answer.hex
 }
 
 # LeanDA's security, on Benedikt Wagner's framework for erasure code commitments (b-wagn/fv-pq-da),
@@ -302,6 +309,7 @@ elf_checks() {
 # loads them all: Kraken's x86-64 and AArch64 modules cannot be loaded together, so each architecture has its own run.
 modules_in() { (cd "$1" && local skip=$2 && shift 2 && find "$@" -name '*.lean' | sed 's/\.lean$//; s,/,.,g' | grep -v "$skip" | sort | paste -sd ' ' -); }
 elf() {
+  local axioms_in=""
   no_escapes elf
   lakefiles
   build elf '(Elf|RustcIngest)'
@@ -337,8 +345,8 @@ lean_sig_asm() {
   cache_get lean_sig_asm
   if wants elf; then build elf '(Elf|RustcIngest)'; fi
   build lean_sig_asm '(SphincsAsm|Native)'
-  step "lean_sig_asm: the axioms module and the linked-ELF witnesses"
-  python3 -I lake-build.py lean_sig_asm +NativeRustcArm.SphincsVerify.Axioms SphincsAsmWitness
+  step "lean_sig_asm: the linked-ELF witnesses"
+  python3 -I lake-build.py lean_sig_asm SphincsAsmWitness
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
@@ -351,6 +359,7 @@ lean_sig_asm() {
     NativeRustcX64.callees NativeRustcX64.Common.rc_data NativeRustcX64.RcAt.of_table NativeRustcX64.rcTable_eq \
     NativeRustcX64.Mem.Memcpy.memcpy_spec NativeRustcX64.Mem.Memset.memset_spec NativeRustcX64.keccakF_spec \
     NativeRustcX64.Hasher.Update.update_spec NativeRustcX64.Hasher.Finalize.finalize_spec \
+    NativeRustcX64.Hasher.Hash.hash_spec NativeRustcX64.Common.Hash.code_noZmmsDf \
     NativeRustcX64.Common.Memcpy.code_noZmmsDf NativeRustcX64.Common.Memset.code_noZmmsDf \
     NativeRustcX64.Common.KeccakF.code_noZmmsDf NativeRustcX64.Common.Update.code_noZmmsDf \
     NativeRustcX64.Common.Finalize.code_noZmmsDf NativeRustcX64.Eventually.lift_stripZmmsDf \
@@ -360,7 +369,8 @@ lean_sig_asm() {
     'Native.*' 'NativeRustc.*' 'NativeRustcArm.*' \
     NativeRustcArm.callees NativeRustcArm.Common.rc_data NativeRustcArm.RcAt.of_table NativeRustcArm.rcTable_eq \
     NativeRustcArm.Mem.Memcpy.memcpy_spec NativeRustcArm.Mem.Memset.memset_spec NativeRustcArm.keccakF_spec \
-    NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec
+    NativeRustcArm.Hasher.Update.update_spec NativeRustcArm.Hasher.Finalize.finalize_spec \
+    NativeRustcArm.Hasher.Hash.hash_spec
   axioms lean_sig_asm SphincsAsm.X64 SphincsAsm.X64.theorems_hold SphincsAsm.X64.linkedElfVerifyConfined \
     SphincsAsm.X64.verifyConfined_iff_verifyCorrect NativeRustcX64.SphincsVerifier.verify_correct \
     NativeRustcX64.SphincsVerifier.verify_confined
@@ -434,7 +444,8 @@ RUNS=(node-vectors scheme-vectors guest-diff leanvm-verify leanvm-prove leanvm-e
 # builds on its own.
 TOGETHER=(LeanVM LeanVMTests "${EXES[@]}" @statement/Statement @common/Common
   @lean-xmss-security/LeanXmss @lean-xmss-security/XmssSecurity @lean-xmss-security/+XmssSecurity.Tests.QueryBudget
-  @lean-sphincs-security/Sphincs @lean-sphincs-security/FORS @lean-da-security/LeanDa)
+  @lean-sphincs-security/Sphincs @lean-sphincs-security/LeanSphincs @lean-sphincs-security/signature-kat
+  @lean-da-security/LeanDa)
 together() {
   local p
   lakefiles
@@ -453,7 +464,7 @@ together() {
   step "all six projects: one build, its modules admitted by memory"
   python3 -I lake-build.py lean_vm "${TOGETHER[@]}" 2>&1 | tee "$log/build.txt"
   # Its last step replays every module's warnings: the projects' own builds would only repeat them.
-  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|FORS|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
+  if grep -E "^warning: (Common|LeanXmss|XmssSecurity|Sphincs|LeanSphincs|LeanDa|PqDas).*has been deprecated" "$log/build.txt"; then
     fail "deprecated API"
   fi
   # Not `Statement`: it builds on its own, in a workspace with no package (`statement`), where nothing
@@ -536,8 +547,7 @@ vectors() {
   bg "leanvm: the WHIR tables and the fold rounds' certificate are the search's (verifier's whir_table)" \
     cargo test --release -p verifier --test whir_table
   bg "leanvm: the honest hints are the Rust's, the guest runs on them, the statement's executor runs it as the Rust does, and the guest prover's proof is accepted (guest-diff, leanvm-execute, guest-run)" guest_diff
-  # leanSPHINCS's key generation and signing are run by hand (lean_sphincs' `lake exe signature-kat`)
-  bg "leanvm: EthLib's vectors, the known answers and leanXMSS's rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
+  bg "leanvm: the known answers and both schemes' rejected signatures on the statement's schemes, compiled (scheme-vectors)" \
     after exes in_lean_vm .lake/build/bin/scheme-vectors
   bg "leanvm: Rust-vs-Lean differential" fuzz_verifier
   bg "leanvm: the statement's honest prover's proofs, Lean-made, against both verifiers (prover-diff)" prover_diff

@@ -5,6 +5,7 @@ import LeanVM.Guest.DecodeR.BytesLength
 import LeanVM.Ram.Price.Decoder.LinkWalkOpen
 import LeanVM.Ram.Price.Decoder.LinkConst
 import LeanVM.Ram.Price.Decoder.LinkKit
+public import LeanVM.Ram.Decoder.CompiledSigs
 
 /-!
 # The decoder compiled: a child's walk
@@ -28,12 +29,11 @@ open LeanVM.Protocol.EndToEnd.Sound LeanVM.Guest.DecodeR
 
 /-! ## The walk's parts -/
 
-theorem eToBytes_price (x : E) : Auto.LeanVM.Parameters.E.toBytes.c0.price x ≤ 3400 := by
-  have := append_c0_le (K.toBytes (x.limb 0)) (K.toBytes (x.limb 1))
-  rw [Auto.LeanVM.Parameters.E.toBytes.c0.price_eq]
-  simp only [wordBytesOnto_price, show (K.toBytes (x.limb 0)).length = 8 from rfl] at *
+/-- A word's sixteen bytes before a tail. -/
+theorem eBytesOnto_price (x : E) (tl : Bytes) : eBytesOntoC.price x tl = 1849 := by
+  rw [eBytesOntoC.price_eq]
+  simp only [wordBytesOnto_price]
   link_norm
-  omega
 
 /-- The openings read, over the phases. -/
 def openCount (os : List (List Opening)) : ℕ := (os.map List.length).sum
@@ -90,9 +90,7 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
         link_norm
         omega
       · have ih := skelBytesK_price_le sk roots xs os acc hop' hc hr hos hN
-        have e1 := eToBytes_price x
-        have e2 := append_c0_le x.toBytes (skelBytesK sk roots xs os acc)
-        rw [length_toBytes] at e2
+        have e1 := eBytesOnto_price x (skelBytesK sk roots xs os acc)
         simp only []
         link_norm
         omega
@@ -108,9 +106,7 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
         link_norm
         omega
       · have ih := skelBytesK_price_le sk roots xs os acc hop' hc hr hos hN
-        have e1 := eToBytes_price x
-        have e2 := append_c0_le x.toBytes (skelBytesK sk roots xs os acc)
-        rw [length_toBytes] at e2
+        have e1 := eBytesOnto_price x (skelBytesK sk roots xs os acc)
         simp only []
         link_norm
         omega
@@ -132,15 +128,12 @@ theorem skelBytesK_price_le : ∀ (sk : List Op) (roots : List (Digest256 × ℕ
             · rw [List.mem_singleton.1 hx]
               exact hfit)
           hos hN
-        have e1 := eToBytes_price x0
-        have e2 := eToBytes_price x1
-        have e3 := append_c0_le x0.toBytes x1.toBytes
+        have e1 := eBytesOnto_price x1 (skelBytesK sk
+          (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os acc)
+        have e2 := eBytesOnto_price x0 (eBytesOnto x1 (skelBytesK sk
+          (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os acc))
         have e4 := digestFromHalves_le (x0, x1)
         have e5 := append_c0_le roots [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]
-        have e6 := append_c0_le (x0.toBytes ++ x1.toBytes) (skelBytesK sk
-          (roots ++ [(KeccakHash.digestFromHalves (x0, x1), ht, w, r)]) xs os acc)
-        rw [List.length_append, length_toBytes, length_toBytes] at e6
-        rw [length_toBytes] at e3
         simp only []
         link_norm
         omega
@@ -183,7 +176,7 @@ theorem readOutK_price_le {n : ℕ} (hn : n < 2 ^ 64) (r : Read) (hos : Openings
     (hN : openCount r.openings ≤ 512) :
     decoderSkelNC.price n r.scalars +
         skelBytesKC.price (decoderSkelN n r.scalars) [] r.scalars r.openings [] ≤
-      940800000 + openCount r.openings * 926000 +
+      1031800000 + openCount r.openings * 926000 +
         openCount r.openings * openCount r.openings * 1300 := by
   have hf := decoderSkelN_fit n r.scalars
   have e1 := decoderSkelN_price_le hn r.scalars

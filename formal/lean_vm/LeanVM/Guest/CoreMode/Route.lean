@@ -12,6 +12,7 @@ public import LeanVM.Guest.CoreMode.CoreResG
 public import LeanVM.Guest.CoreMode.LoopBC
 public import LeanVM.Guest.Bridge.ProgAlDefs
 public import LeanVM.Guest.B2C.Cells
+public import LeanVM.Guest.CoreMode.Gen.FrameTab
 import LeanVM.Guest.Bridge.JumpCellsPack
 import LeanVM.Guest.Bridge.ProgAlKeys
 public meta import LeanVM.Guest.KernelLit
@@ -89,7 +90,7 @@ noncomputable def cellPRK (c : V → ℕ) (D : FnV) (s : Stmt) : Bool :=
   Stmt.casesOn (motive_1 := fun _ ↦ Bool) s
     (fun a ↦ Atom.casesOn (motive := fun _ ↦ Bool) a (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true)
       (fun _ _ ↦ true) (fun _ p _ ↦ valCellK c D p) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ _ ↦ true)
-      (fun _ _ ↦ true) (fun _ _ _ _ ↦ true) (fun _ _ ↦ true)
+      (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true)
       (fun h ↦ Option.rec (motive := fun _ ↦ Bool) true (fun q ↦ valCellK c D q.1) (hintHeap h)) (fun _ _ ↦ true))
     (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ _ _ ↦ true)
     (fun vs ↦ vs.all (valCellK c D))
@@ -127,10 +128,9 @@ noncomputable def faCellB (j : ℕ) : Stmt → Bool
   | .atom (.frameAddr _ (r :: _)) => ((Bridge.extraOf j).lookup r.idx).isNone && decide (r.idx < 2 ^ 30)
   | _ => true
 
-/-- Where frame run cells are guaranteed (`faNeed`) or a semantic contract may name them (`faTail`), the frame runs'
-first values at their cells (`HonB.fa`). -/
+/-- Where frame run pointers are read (`faPtr`), the frame runs' first values at their cells (`HonB.fa`). -/
 noncomputable def faOkB (j : ℕ) (Cf : CFun) : Bool :=
-  !(faNeedK Cf || faTail Cf) || stmtsAll (faCellB j) Cf.fn.body
+  !faPtrK Cf || stmtsAll (faCellB j) Cf.fn.body
 
 /-- Not a `match`. -/
 def notMatch : Stmt → Bool
@@ -162,6 +162,15 @@ def onceAfter (B ss : List Stmt) : Bool :=
     | .atom b => onceB B b
     | _ => false
 
+/-- A dispatch on a parameter of `ps` at its cell (`ok`). -/
+def dspP (ok : V → Bool) (ps : List V) : Stmt → Bool
+  | .dispatch x .. => ok x && ps.contains x
+  | _ => true
+
+/-- **The dispatches nested in a top-level `ite`'s branches**: each on a parameter of `ps` at its cell (`ok`). -/
+def nestSel (ok : V → Bool) (ps : List V) (z n : List Stmt) : Bool :=
+  (Bridge.stmtsOf z ++ Bridge.stmtsOf n).all (dspP ok ps)
+
 /-- **The `match`es of a branch of a top-level `ite`**, `B` the body: at the branch's top level, each on a
 selector at its cell used by a top-level atom before it (`seen`, the body's then the branch's, each atom remembered
 by `up`), no `match` in its arms, and a top-level atom after it in the branch once in `B` (a path through the other
@@ -179,16 +188,17 @@ def selBrK (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom → List A
   | seen, .dispatch .. :: ss => selBrK ok B up seen ss
 
 /-- **Each `match` and `dispatch` of a body at its top level, or a `match` at the top level of a top-level
-`ite`'s branch** (`selBrK`), `B` the body: its selector used by a top-level atom before it (`seen`, each atom
-remembered by `up`; a dispatch's, or a parameter of `ps`) and at its cell (`ok`); no other `match` nested, none
-past a `ret`. -/
+`ite`'s branch** (`selBrK`), `B` the body: its selector a parameter of `ps` or used by a top-level atom before it
+(`seen`, each atom remembered by `up`; a branch's `match`, the latter) and at its cell (`ok`); no other `match`
+nested, none past a `ret`; a dispatch nested in a branch on a parameter at its cell (`nestSel`). -/
 def selGoK (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom) :
     List Atom → List Stmt → Bool
   | _, [] => true
   | seen, .atom a :: ss => selGoK ok ps B up (up a seen) ss
-  | seen, .match_ x arms :: ss => ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+  | seen, .match_ x arms :: ss => ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
       noMatch (Bridge.stmtsArms arms) && selGoK ok ps B up seen ss
-  | seen, .ite _ z n :: ss => selBrK ok B up seen z && selBrK ok B up seen n && selGoK ok ps B up seen ss
+  | seen, .ite _ z n :: ss => selBrK ok B up seen z && (selBrK ok B up seen n && nestSel ok ps z n) &&
+      selGoK ok ps B up seen ss
   | _, .ret _ :: ss => noMatch (Bridge.stmtsOf ss) && noDsp (Bridge.stmtsOf ss)
   | seen, .call .. :: ss => selGoK ok ps B up seen ss
   | seen, .callIf .. :: ss => selGoK ok ps B up seen ss
@@ -220,13 +230,27 @@ noncomputable def selBrF (ok : V → Bool) (B : List Stmt) (up : Atom → List A
         onceAfter B ss && r seen)
       (fun _ _ _ ↦ r seen) (fun _ _ _ ↦ r seen) (fun _ _ _ _ ↦ r seen) (fun _ ↦ r seen)) l seen
 
+/-- A dispatch on a parameter of `ps` at its cell (`ok`), by the recursor. -/
+noncomputable def dspPK (ok : V → Bool) (ps : List V) (s : Stmt) : Bool :=
+  Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun _ ↦ true) (fun _ _ _ ↦ true) (fun _ _ ↦ true) (fun _ _ _ ↦ true)
+    (fun _ _ _ ↦ true) (fun x _ _ _ ↦ ok x && ps.contains x) (fun _ ↦ true)
+
+/-- **`nestSel` for the kernel** (`nestSelF_eq`). -/
+noncomputable def nestSelF (ok : V → Bool) (ps : List V) (z n : List Stmt) : Bool :=
+  stmtsAll (dspPK ok ps) z && stmtsAll (dspPK ok ps) n
+
+theorem nestSelF_eq (ok : V → Bool) (ps : List V) (z n : List Stmt) : nestSelF ok ps z n = nestSel ok ps z n := by
+  have h : dspPK ok ps = dspP ok ps := funext fun s ↦ by cases s <;> rfl
+  rw [nestSelF, nestSel, h, stmtsAll_eq, stmtsAll_eq, List.all_append]
+
 /-- **`selGoK` for the kernel** (`selGoK_eq_F`), as `selBrF`. -/
 noncomputable def selGoF (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom)
     (seen : List Atom) (l : List Stmt) : Bool :=
   List.rec (motive := fun _ ↦ List Atom → Bool) (fun _ ↦ true) (fun s ss r seen ↦
     Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun a ↦ r (up a seen))
-      (fun _ z n ↦ selBrF ok B up seen z && selBrF ok B up seen n && r seen)
-      (fun x arms ↦ ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) && armsAll notMatchK arms && r seen)
+      (fun _ z n ↦ selBrF ok B up seen z && (selBrF ok B up seen n && nestSelF ok ps z n) && r seen)
+      (fun x arms ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+        armsAll notMatchK arms && r seen)
       (fun _ _ _ ↦ r seen) (fun _ _ _ ↦ r seen)
       (fun x _ _ _ ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) && r seen)
       (fun _ ↦ stmtsAll notMatchK ss && stmtsAll notDspK ss)) l seen
@@ -243,9 +267,10 @@ theorem selBrF_cons (ok : V → Bool) (B : List Stmt) (up : Atom → List Atom �
 theorem selGoF_cons (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom → List Atom → List Atom)
     (seen : List Atom) (s : Stmt) (ss : List Stmt) : selGoF ok ps B up seen (s :: ss) =
       Stmt.casesOn (motive_1 := fun _ ↦ Bool) s (fun a ↦ selGoF ok ps B up (up a seen) ss)
-      (fun _ z n ↦ selBrF ok B up seen z && selBrF ok B up seen n && selGoF ok ps B up seen ss)
-      (fun x arms ↦ ok x && seen.any (fun a ↦ decide (x ∈ Memory.atomUses a)) && armsAll notMatchK arms &&
+      (fun _ z n ↦ selBrF ok B up seen z && (selBrF ok B up seen n && nestSelF ok ps z n) &&
         selGoF ok ps B up seen ss)
+      (fun x arms ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
+        armsAll notMatchK arms && selGoF ok ps B up seen ss)
       (fun _ _ _ ↦ selGoF ok ps B up seen ss) (fun _ _ _ ↦ selGoF ok ps B up seen ss)
       (fun x _ _ _ ↦ ok x && (ps.contains x || seen.any fun a ↦ decide (x ∈ Memory.atomUses a)) &&
         selGoF ok ps B up seen ss)
@@ -266,7 +291,7 @@ theorem selGoK_eq_F (ok : V → Bool) (ps : List V) (B : List Stmt) (up : Atom �
     have ih := fun seen' ↦ selGoK_eq_F ok ps B up seen' ss
     rw [selGoF_cons]
     cases s <;> simp only [selGoK, armsAll_eq, stmtsAll_eq, noMatch, noDsp, notMatchK_eq, notDspK_eq, selBrK_eq_F,
-      ih]
+      nestSelF_eq, ih]
 
 /-- `selBrK` remembering every top-level atom. -/
 noncomputable abbrev selBr (j : ℕ) (B : List Stmt) : List Atom → List Stmt → Bool := selBrK (cellB j) B List.cons
@@ -370,11 +395,11 @@ theorem selGo_of_up {ok : V → Bool} {ps : List V} {B : List Stmt} {up : Atom �
     cases st with
     | atom a => simp only [selGoK] at h ⊢; exact selGo_of_up hu ss _ _ (up_mono hu hs) h
     | match_ x arms =>
-      simp only [selGoK, Bool.and_eq_true] at h ⊢
-      exact ⟨⟨⟨h.1.1.1, any_mono hs h.1.1.2⟩, h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
+      simp only [selGoK, Bool.and_eq_true, Bool.or_eq_true] at h ⊢
+      exact ⟨⟨⟨h.1.1.1, h.1.1.2.imp id (any_mono hs)⟩, h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
     | ite c z n =>
       simp only [selGoK, Bool.and_eq_true] at h ⊢
-      exact ⟨⟨selBr_of_up hu z _ _ hs h.1.1, selBr_of_up hu n _ _ hs h.1.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
+      exact ⟨⟨selBr_of_up hu z _ _ hs h.1.1, selBr_of_up hu n _ _ hs h.1.2.1, h.1.2.2⟩, selGo_of_up hu ss _ _ hs h.2⟩
     | ret _ => simp only [selGoK] at h ⊢; exact h
     | call f a r => simp only [selGoK] at h ⊢; exact selGo_of_up hu ss _ _ hs h
     | callIf c f a => simp only [selGoK] at h ⊢; exact selGo_of_up hu ss _ _ hs h
@@ -435,11 +460,12 @@ theorem selGo_cell {j : ℕ} {c : V → ℕ} {D : FnV} (h : valCell (B2C.cellJ j
 
 /-- **A function's part in the semantic contracts**, its callees `en`: `main` has none; and it is one whose
 obligations are proved by hand (`FnReg.semFns`), its runs exempt from the static checks among those its entry allows,
-the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no run of it is exempt. -/
+the runs those proofs take as written at entry (`FnReg.semReqOf`) among its heap signature's, the frame run cells a contract may name guaranteed at return but in a loop (`faNeedK`), or neither it nor a callee has one and no run of it is exempt. -/
 noncomputable def semB (en : List (FnId × ℕ)) (Cf : CFun) : Bool :=
   (!Cf.X.main || (FnReg.semOf Cf.fn.id).isNone) &&
     match FnReg.semFns.lookup Cf.fn.id with
-    | some x => Cf.xpre.all x.1 && Cf.xpost.all x.2 && (Cf.fn.loop || !faTail Cf || faNeedK Cf)
+    | some x => Cf.xpre.all x.1 && Cf.xpost.all x.2 && (Cf.fn.loop || !faTail Cf || faNeedK Cf) &&
+        ((FnReg.semReqOf Cf.fn.id).all fun q ↦ Cf.H.sig.preR.any q.eqK)
     | none => Cf.xpre.isEmpty && Cf.xpost.isEmpty && (FnReg.semOf Cf.fn.id).isNone &&
         en.all fun p ↦ (FnReg.semOf p.1).isNone
 
@@ -493,9 +519,13 @@ theorem semBK_eq (en : List (FnId × ℕ)) (Cf : CFun) : semBK en Cf = semB en C
     simp only [semB, hn, semOf_isNone]
   · rfl
 
-/-- **Core data of the deployed guest's function `j`.** -/
+/-- The frame walk's function the core route checks for compiled function `j` (`frameTab`), `none` off the route. -/
+noncomputable def frameOf (j : ℕ) : Option FFun := frameTab.getD j none
+
+/-- **Core data of the deployed guest's function `j`**, its frame walk's function the checked one. -/
 def CfOk (Cf : CFun) : Prop :=
-  ∃ j, j < nFns ∧ (fnOf j).entryPc = Cf.frame.entry ∧ coreOf j = Cf.fn ∧ Bridge.ctxOf j = Cf.X ∧
+  ∃ j, j < nFns ∧ (fnOf j).entryPc = Cf.frame.entry ∧ coreOf j = Cf.fn ∧ frameOf j = some Cf.frame ∧
+    Bridge.ctxOf j = Cf.X ∧
     (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true ∧ Cf.sm = FnReg.semOf ∧
     semB (Bridge.entsOf j) Cf = true
 
@@ -507,13 +537,14 @@ theorem cfOk_of {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} {P :
     (hfn : cf = Cf.fn)
     (hX : Bridge.AlignCtx.ofData C.locs ex f.entryPc (j == 1) P Data.powTree Data.jtTrie en Bridge.alignHalt
       f.instructionCount = Cf.X)
+    (hfr : frameOf j = some Cf.frame)
     (hb : (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true)
     (hsm : Cf.sm = FnReg.semOf := by rfl)
     (hsb : semB en Cf = true := by rw [← LeanVM.Guest.CoreMode.semBK_eq]; decide +kernel) : CfOk Cf := by
   simp only [Prod.mk.injEq] at ht
   obtain ⟨hex, hen, -⟩ := ht
   have hl : (certOf j).locs = C.locs := by rw [hC]; cases C; rfl
-  refine ⟨j, hj, by rw [hf, he], by rw [hcf, hfn], ?_, hb, hsm, hen ▸ hsb⟩
+  refine ⟨j, hj, by rw [hf, he], by rw [hcf, hfn], hfr, ?_, hb, hsm, hen ▸ hsb⟩
   rw [← hX, Bridge.ctxOf, hl, hex, hen, hf, hP]
 
 /-- **A callee the context of function `j` names by entry** is a compiled function entered there, one of `j`'s
@@ -534,7 +565,7 @@ theorem ctxOf_callee {j t : ℕ} {g : FnId} (h : Check.getF (Bridge.ctxOf j).ent
 names, and no run of it is exempt from the static checks. -/
 theorem CfOk.semNone {Cf : CFun} (h : CfOk Cf) (hn : FnReg.semFns.lookup Cf.fn.id = none) :
     Cf.sm Cf.fn.id = none ∧ (∀ t g, Check.getF Cf.X.ents t = some g → Cf.sm g = none) ∧ Cf.xpre = [] ∧ Cf.xpost = [] := by
-  obtain ⟨j, -, -, -, hx, -, hsm, hsb⟩ := h
+  obtain ⟨j, -, -, -, -, hx, -, hsm, hsb⟩ := h
   simp only [semB, hn, Bool.and_eq_true, List.isEmpty_iff, Option.isNone_iff_eq_none, List.all_eq_true] at hsb
   obtain ⟨-, ⟨⟨h1, h2⟩, h3⟩, h4⟩ := hsb
   refine ⟨by rw [hsm]; exact h3, fun t g hg ↦ ?_, h1, h2⟩
@@ -542,19 +573,22 @@ theorem CfOk.semNone {Cf : CFun} (h : CfOk Cf) (hn : FnReg.semFns.lookup Cf.fn.i
   rw [hsm]
   exact h4 _ (ctxOf_callee hg).1
 
-/-- **The exempt runs of a function on the hand-proved list** are among those its entry allows, and, but in a loop,
-frame run cells its semantic contract may name are guaranteed at return (`faNeed`). -/
+/-- **The exempt runs of a function on the hand-proved list** are among those its entry allows, but in a loop
+frame run cells its semantic contract may name are guaranteed at return (`faNeed`), and the runs its proofs take as
+written at entry are its heap signature's. -/
 theorem CfOk.semX {Cf : CFun} (h : CfOk Cf) {x : (CRun → Bool) × (CRun → Bool)}
     (hx : FnReg.semFns.lookup Cf.fn.id = some x) :
     (∀ q ∈ Cf.xpre, x.1 q = true) ∧ (∀ q ∈ Cf.xpost, x.2 q = true) ∧
-      (Cf.fn.loop || !faTail Cf || faNeed Cf) = true := by
-  obtain ⟨j, -, -, -, -, -, -, hsb⟩ := h
+      (Cf.fn.loop || !faTail Cf || faNeed Cf) = true ∧ (∀ q ∈ FnReg.semReqOf Cf.fn.id, q ∈ Cf.H.sig.preR) := by
+  obtain ⟨j, -, -, -, -, -, -, -, hsb⟩ := h
   simp only [semB, hx, Bool.and_eq_true, List.all_eq_true, faNeedK_eq] at hsb
-  exact ⟨hsb.2.1.1, hsb.2.1.2, hsb.2.2⟩
+  refine ⟨hsb.2.1.1.1, hsb.2.1.1.2, hsb.2.1.2, fun q hq ↦ ?_⟩
+  obtain ⟨q', hq', he⟩ := List.any_eq_true.mp (hsb.2.2 q hq)
+  rwa [CRun.eqK_iff.mp he]
 
 /-- `main` has no semantic contract. -/
 theorem CfOk.semMain {Cf : CFun} (h : CfOk Cf) (hm : Cf.X.main = true) : Cf.sm Cf.fn.id = none := by
-  obtain ⟨j, -, -, -, -, -, hsm, hsb⟩ := h
+  obtain ⟨j, -, -, -, -, -, -, hsm, hsb⟩ := h
   simp only [semB, Bool.and_eq_true, Bool.or_eq_true, Bool.not_eq_true', Option.isNone_iff_eq_none] at hsb
   rw [hsm]
   exact hsb.1.resolve_left (by simp [hm])
@@ -580,10 +614,11 @@ theorem cfOk_of_tie {j : ℕ} {f : CompiledFunction} {cf : Fn} {C : Check.Cert} 
     (hfn : cf = Cf.fn)
     (hX : Bridge.AlignCtx.ofData C.locs ex f.entryPc (j == 1) P Data.powTree Data.jtTrie en Bridge.alignHalt
       f.instructionCount = Cf.X)
+    (hfr : frameOf j = some Cf.frame)
     (hb : (honB j Cf.fn && resOk Cf && glOk Cf && faOkB j Cf) = true)
     (hsm : Cf.sm = FnReg.semOf := by rfl)
     (hsb : semB en Cf = true := by rw [← LeanVM.Guest.CoreMode.semBK_eq]; decide +kernel) : CfOk Cf :=
-  cfOk_of hj ht.1 ht.2.1 ht.2.2.1 ht.2.2.2.1 ht.2.2.2.2 he hfn hX hb hsm hsb
+  cfOk_of hj ht.1 ht.2.1 ht.2.2.1 ht.2.2.2.1 ht.2.2.2.2 he hfn hX hfr hb hsm hsb
 
 end
 

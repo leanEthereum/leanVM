@@ -111,7 +111,8 @@ def ESem (E : Env) (pc : ℕ) : EInstr → Prop
   | .deref o1 o2 o3 m => Guest.Holds E.L pc E.fp (.deref o1 o2 o3 m)
   | .slot x first d => Guest.Holds E.L pc E.fp (.deref x (E.X.tblBase + first) d .cell)
   | .jump oc od of => (Exec.Atom.jump oc od of).Holds E.L E.fp
-  | .keccak m0 m1 m2 m3 t b8 cap out iO oO oC => Guest.Holds E.L pc E.fp (.keccak m0 m1 m2 m3 t b8 cap out iO oO oC)
+  | .keccak m0 m1 m2 m3 t b8 cap out x0 x1 f =>
+    Guest.Holds E.L pc E.fp (.keccak m0 m1 m2 m3 t b8 cap out x0 x1 f)
   | .fail _ => False
 
 /-! ## The scope -/
@@ -518,13 +519,11 @@ theorem grows_retCopies (one : ℕ) : ∀ (o : ℕ) (cs : List ℕ) (st : Emit.S
     · exact ((grows_need _ _ st).trans (grows_put _ _)).trans (grows_retCopies one (o + 1) cs _)
     · exact grows_retCopies one (o + 1) cs _
 
-theorem grows_emitKeccak (ins outs : List ℕ) (iO oO : Bool) (st : Emit.St) :
-    Grows st (emitKeccak ins outs iO oO st) := by
+theorem grows_emitKeccak (ins outs : List ℕ) (f : LeanVM.Semantics.KeccakFlags) (st : Emit.St) :
+    Grows st (emitKeccak ins outs f st) := by
   unfold emitKeccak
   split
-  · split
-    · exact grows_cond (grows_put _ _) (grows_push _ _)
-    · exact grows_cond (grows_push _ _) (grows_push _ _)
+  · exact grows_cond (grows_put _ _) (grows_push _ _)
   · exact grows_push _ _
 
 theorem keeps_destW (loc : Trie ℕ) (d : Core.Dest) (st : Emit.St) : Keeps st (destW loc d st) := by
@@ -565,7 +564,8 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | copy d s' =>
     simp only [emitAtom]
     cases Nat.beq (cellOf loc d) (cellOf loc s')
-    · exact ((grows_need _ _ _).trans (grows_put _ _)).trans (keeps_copyBnd _ _ _).grows
+    · cases Nat.beq s.form 2 <;>
+        exact ((grows_need _ _ _).trans (grows_put _ _)).trans (keeps_copyBnd _ _ _).grows
     · exact Grows.refl _
   | load d p off =>
     simp only [emitAtom]
@@ -585,7 +585,7 @@ theorem grows_emitAtom (X : Emit.Ctx) (loc : Trie ℕ) (s : Site) (a : Core.Atom
   | rangeCheck => exact ((((grows_put _ _).trans (grows_put _ _)).trans (grows_put _ _)).trans
       (keeps_setAvail _ _ _).grows).trans (keeps_fileRange _ _ _ _).grows
   | assertInK => exact (grows_need _ _ _).trans (grows_put _ _)
-  | keccak => exact grows_emitKeccak _ _ _ _ _
+  | keccak => exact grows_emitKeccak _ _ _ _
   | frameAddr p run =>
     simp only [emitAtom]
     split

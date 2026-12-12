@@ -19,7 +19,7 @@ The tree track reads a function's alignment only through `AlignSpec X body code 
 * an instruction other than a jump: the next offset at the position past them;
 * a jump (`JumpAtA`): never taken, the next offset at the position; a forward jump in the frame, its target at the position; or by the head statement (`HeadAt`), a statement of the body (`HeadIn`), each successor at the side it enters.
 
-Each successor is at its side past atoms that are no flow hints (`Lands flowAtom`), which pop nothing, so a frame at the side is at the successor's pc. `Aligned X body code d`: the checks on the context and the advice (`alignPre`) and positions meeting the interface.
+Each successor is at its side past atoms that are no flow hints (`Lands flowAtom`), which pop nothing, so a frame at the side is at the successor's pc. `Aligned X body code d`: the checks on the context and the advice (`alignPre`) and positions meeting the interface, the position at each `KECCAK` holding its atom among its leading atoms (`KeccakAt`).
 
 `Skips`, `Lands` and `HeadAt` take the atoms a normalization skips (`stop a = false`): the pairing's interface (`CoreMode.PairSpec`) states its jumps with the same `HeadAt` past the atoms that are no heap events, and its positions meet this interface (`CoreMode.PairSpec.align`), so the bridge reads the pairing's positions and needs no pass of its own.
 -/
@@ -91,11 +91,20 @@ structure AlignSpec (X : AlignCtx) (body : List Stmt) (code : List OffsetInstruc
   zero : al 0 = some body
   step : ∀ {i : ℕ} {pos : List Stmt}, al i = some pos → StepAtA X body code d al i pos
 
+/-- **Each `KECCAK` has its atom ahead**: at an offset with a position whose instruction is a `KECCAK`
+writing its output run from `out` under the flags `f`, the position's leading atoms hold a `KECCAK` atom
+with the flags `f` whose `f.written` outputs sit at the cells from `out`. -/
+def KeccakAt (X : AlignCtx) (code : List OffsetInstruction) (al : ℕ → Option (List Stmt)) : Prop :=
+  ∀ {i : ℕ} {pos : List Stmt} {m0 m1 m2 m3 tail b8 cap out x0 x1 : ℕ} {f : KeccakFlags}, al i = some pos →
+    code[i]? = some (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 f) →
+    ∃ (as : List Atom) (ins outs : List V) (p : List Stmt), pos = (as ++ [Atom.keccak ins outs f]).map Stmt.atom ++ p ∧
+      outs.length = f.written ∧ ∀ (j : ℕ) (hj : j < outs.length), X.locAt outs[j].idx = out + j
+
 /-- **A function aligns with its body**: its context and advice pass `alignPre`, and positions at its
-offsets meet the interface. -/
+offsets meet the interface, each `KECCAK` with its atom ahead (`KeccakAt`). -/
 def Aligned (X : AlignCtx) (body : List Stmt) (code : List OffsetInstruction)
     (d : ℕ × ℕ × List (ℕ × List Prover.Exec.Hint)) : Prop :=
-  alignPre X d = true ∧ ∃ al, AlignSpec X body code d al
+  alignPre X d = true ∧ ∃ al, AlignSpec X body code d al ∧ KeccakAt X code al
 
 end
 

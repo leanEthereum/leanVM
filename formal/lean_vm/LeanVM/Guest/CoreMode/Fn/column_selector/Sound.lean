@@ -46,11 +46,11 @@ theorem cs_holds {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts corePr
   rw [hps] at hH
   obtain ⟨o, ho, hal, h0, hG⟩ := hH
   -- the body at the instance's valuation
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
   have hfs : ∀ f', 1 ≤ B2C.fs f' := Res.fs_pos
   obtain ⟨-, hb⟩ := Res.holds_of_valid hfs hv hf
   rw [hbody, holdsList_append, holdsList_noRet _ (B1.Tables.csPre_noRet κ)] at hb
-  obtain ⟨u, hu, hd, hdv⟩ := cs_digit hκ (by omega) r.img hb.1 hG ho hal h0
+  obtain ⟨u, hu, hd, hdv⟩ := cs_digit hκ (by omega) r.img rfl hb.1 hG ho hal h0
   rw [csW_sub] at hdv
   -- the run
   set w := B1.Tables.csW κ 0 with hw'

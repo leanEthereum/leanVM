@@ -1,17 +1,16 @@
 /-
   LeanVM.Guest.B1.Tables.VtC.ZInBuf
 
-  Where `verify_tables`' statements `g_zc_n ..< x@9` and `nxt[0]@42 ..< ret` load: the rounds'
-  records, the running products, `claim_pool`.
+  Where `verify_tables`' statements `2312 ..< 2386` and `5714 ..< 5742` load: the run `1606` names,
+  the rounds' records, the running products, `claim_pool`.
 -/
 
 module
 
 import LeanVM.Guest.B1.Tables.VtC.InBuf
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_tables
 public import LeanVM.Guest.B1.Tables.VtC.Hon
-import LeanVM.Guest.B1.Tables.VtC.ZBase
+public import LeanVM.Guest.B1.Tables.VtC.ZSetup
+public import LeanVM.Guest.B1.Tables.VtC.ZTail
 import Mathlib.Logic.Equiv.PartialEquiv
 import Mathlib.Tactic.Ring
 import Mathlib.Tactic.NormNum
@@ -19,9 +18,10 @@ import Mathlib.Tactic.NormNum
 /-!
 # The loads, inside buffers
 
-`vtZ_inBuf`: the loads of `g_zc_n ..< x@9`, `n ≤ 34`, read the records (`7(n + 1)` of the `245` words at `w 2316`,
-the last one `7n` on) and the running products (of the `35` at `w 2317`).
-`vtZt_inBuf`: those of `nxt[0]@42 ..< ret` read `claim_pool` (`159` words).
+`vtZ_inBuf`: the loads of `2312 ..< 2386`, `n ≤ 34`, read the capacity cells of the run `1606`
+names (`13` words), the records (`3(n + 1)` of the `105` words of `zc_rounds`, the last one `3n`
+on) and the first running product (of the `35` of `zc_cprod`). `vtZt_inBuf`: those of
+`5714 ..< 5742` read `claim_pool` at `193`, `194`.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -32,58 +32,59 @@ open LeanVM.Guest.B1.Fwd
 
 @[expose] public section
 
-/-- **The loads of `g_zc_n ..< x@9`** read the records and the running products. -/
-theorem vtZ_inBuf {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 21) {n : ℕ}
-    (hwn : w 2240 = gen ^ n) (hn34 : n ≤ 34) {bufs : List (E × ℕ)}
-    (bR : (w 2316, 245) ∈ bufs) (bC : (w 2317, 35) ∈ bufs) :
-    LoadsInBuf (vtσ rd w args) bufs ((vtPre.drop (pos% «verify_tables» "g_zc_n")).take (span% «verify_tables» "g_zc_n" "x@9")) := by
-  have g0 := vt_goodL (rd := rd) (w := w) hl 2286
-    [.atom (.hint (.witness "zc_tau_max" (.stack [.n (val% «verify_tables» "g_zc_n")])))] (by decide +kernel)
-  have g1 := vt_goodL (rd := rd) (w := w) hl 2337 [.atom (.hint (.alloc (.n (val% «verify_tables» "zc_rounds")) 245))]
-    (by decide +kernel)
-  have g2 := vt_goodL (rd := rd) (w := w) hl 2338 [.atom (.hint (.alloc (.n (val% «verify_tables» "zc_cprod")) 35))]
-    (by decide +kernel)
-  have g3 := vt_goodL (rd := rd) (w := w) hl 2355 [.atom (.mul (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n")) (.n (val% «verify_tables» "g_zc_n"))),
-    .atom (.mul (.n (val% «verify_tables» "zc_last~1")) (.n (val% «verify_tables» "zc_last~0")) (.n (val% «verify_tables» "g_zc_n"))), .atom (.mul (.n (val% «verify_tables» "zc_last~2")) (.n (val% «verify_tables» "zc_last~1")) (.n (val% «verify_tables» "zc_last~1"))),
-    .atom (.mul (.n (val% «verify_tables» "zc_last~3")) (.n (val% «verify_tables» "zc_last~2")) (.n (val% «verify_tables» "g_zc_n"))), .atom (.mul (.n (val% «verify_tables» "zc_last")) (.n (val% «verify_tables» "zc_rounds")) (.n (val% «verify_tables» "zc_last~3")))]
-    (by decide +kernel)
-  have e := stmtsEqb_sound zBlk_at
-  have hlen : zBlk.length = 83 := rfl
-  rw [← hlen, ← e]
-  generalize vtσ rd w args = σ at *
-  simp only [GoodL, GoodS, Good, fixNe, List.forall_mem_cons, Nat.reduceLT, and_true,
-    ↓reduceIte] at g0 g1 g2 g3
-  obtain ⟨m22, m23, m24, m25, m26⟩ := g3
-  have v2589 : σ (.n (val% «verify_tables» "zc_rounds")) = w 2316 := g1
-  have v2603 : σ (.n (val% «verify_tables» "zc_last")) = w 2316 * gen ^ (7 * n) := by
-    rw [m26, m25, m24, m23, m22, g0.1, hwn, v2589]; ring
-  intro d p off hm
-  simp only [zBlk, List.mem_cons, Stmt.atom.injEq, Atom.load.injEq, reduceCtorEq, false_or,
-    or_false, List.not_mem_nil] at hm
-  have hR : ∀ k < 7, InBuf σ bufs (.n (val% «verify_tables» "zc_rounds")) k := fun k hk => ⟨_, bR, 0, by rw [v2589]; simp,
-    by omega⟩
-  have hN : ∀ k < 7, InBuf σ bufs (.n (val% «verify_tables» "zc_last")) k := fun k hk => ⟨_, bR, 7 * n, v2603, by omega⟩
-  rcases hm with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-    ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-    ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-    ⟨rfl, rfl, rfl⟩
-  all_goals first
-    | exact hR _ (by norm_num)
-    | exact hN _ (by norm_num)
-    | exact ⟨_, bC, 0, by rw [g2]; simp, by omega⟩
+section
+variable {rd : Reader} {w : ℕ → E} {args : List E}
 
-/-- **The loads of `nxt[0]@42 ..< ret`** read `claim_pool`. -/
-theorem vtZt_inBuf {rd : Reader} {w : ℕ → E} {args : List E} {bufs : List (E × ℕ)}
-    (b15 : (vtσ rd w args (.n (val% «verify_tables» "claim_pool")), 159) ∈ bufs) :
-    LoadsInBuf (vtσ rd w args) bufs ((vtPre.drop (pos% «verify_tables» "nxt[0]@42")).take (span% «verify_tables» "nxt[0]@42" "ret")) := by
-  have e := stmtsEqb_sound zTail_at
-  have hlen : zTail.length = 31 := rfl
-  rw [← hlen, ← e]
+local notation "σv" => vtσ rd w args
+
+/-- A load of a slice is one of the slice's statements evaluation does not settle. -/
+theorem vt_load_rest {a len : ℕ} {rest : List Stmt}
+    (hrest : stmtsEqb (((vtAt a).take len).filter (fun s ↦ !autoB s)) rest = true) {d p : V} {off : ℕ}
+    (hm : Stmt.atom (.load d p off) ∈ (vtPre.drop a).take len) : Stmt.atom (.load d p off) ∈ rest := by
+  rw [← stmtsEqb_sound hrest, ← vtPre_drop]
+  exact List.mem_filter.mpr ⟨hm, rfl⟩
+
+/-- **The loads of `2312 ..< 2386`** read the run `1606` names, the records and the running
+products. -/
+theorem vtZ_inBuf (hl : args.length = 18) {n : ℕ} (hn : σv (.n 2277) = gen ^ n) (hn34 : n ≤ 34)
+    {bufs : List (E × ℕ)} (bR : (σv (.n 2353), 105) ∈ bufs) (bC : (σv (.n 2354), 35) ∈ bufs)
+    (bS : (σv (.n 1606), 13) ∈ bufs) :
+    LoadsInBuf σv bufs ((vtPre.drop 2312).take 74) := by
+  have vL : σv (.n 2365) = σv (.n 2353) * gen ^ (3 * n) := by
+    rw [zM hl 2380 2365 2353 2364 (by omega) (by omega) (by decide +kernel),
+      zM hl 2379 2364 2363 2277 (by omega) (by omega) (by decide +kernel),
+      zM hl 2378 2363 2277 2277 (by omega) (by omega) (by decide +kernel), hn]
+    ring
   intro d p off hm
-  simp only [zTail, List.mem_cons, Stmt.atom.injEq, Atom.load.injEq, reduceCtorEq, false_or,
-    or_false, List.not_mem_nil] at hm
-  rcases hm with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ <;>
-    exact vt_inBuf_direct b15 (by norm_num)
+  have hr := vt_load_rest zRest_eq hm
+  simp only [zRest, List.mem_cons, Stmt.atom.injEq, Atom.load.injEq, reduceCtorEq, false_or,
+    or_false, List.not_mem_nil] at hr
+  rcases hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ |
+    ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ |
+    ⟨-, rfl, rfl⟩
+  · exact vt_inBuf_direct bS (by norm_num)
+  · exact vt_inBuf_direct bS (by norm_num)
+  · exact vt_inBuf_direct bS (by norm_num)
+  · exact vt_inBuf_direct bS (by norm_num)
+  · exact vt_inBuf_direct bS (by norm_num)
+  · exact vt_inBuf_direct bR (by norm_num)
+  · exact vt_inBuf_direct bR (by norm_num)
+  · exact vt_inBuf_direct bR (by norm_num)
+  · exact vt_inBuf_direct bC (by norm_num)
+  · exact ⟨(σv (.n 2353), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
+  · exact ⟨(σv (.n 2353), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
+  · exact ⟨(σv (.n 2353), 105), bR, 3 * n, by simpa using vL, by simp; omega⟩
+
+/-- **The loads of `5714 ..< 5742`** read `claim_pool`. -/
+theorem vtZt_inBuf {bufs : List (E × ℕ)} {N : ℕ} (b11 : (σv (.n 11), N) ∈ bufs) (hN : 195 ≤ N) :
+    LoadsInBuf σv bufs ((vtPre.drop 5714).take 28) := by
+  intro d p off hm
+  have hr := vt_load_rest zTail_rest hm
+  simp only [zTRest, List.mem_cons, Stmt.atom.injEq, Atom.load.injEq, reduceCtorEq, false_or,
+    or_false, List.not_mem_nil] at hr
+  rcases hr with ⟨-, rfl, rfl⟩ | ⟨-, rfl, rfl⟩ <;> exact vt_inBuf_direct b11 (by omega)
+
+end
 
 end
 end LeanVM.Guest.B1.Tables

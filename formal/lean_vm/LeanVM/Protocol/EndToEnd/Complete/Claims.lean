@@ -24,7 +24,7 @@ column `c`, the point is a point `z` of the column's own variables, and the valu
 extension of the column read off the stack at `z` (`colEval`).
 
 For the stack `q` of the leanISA instance (`inst`), a true claim on a committed column or a
-`KECCAK` input lane, i.e. on no `KECCAK` output lane (`keccakOutputColumns`, which the verifier
+`KECCAK` input lane, i.e. on no `KECCAK` derived column (`keccakVirtualColumns`, which the verifier
 hands the Keccak reduction instead of the opening), is what the opening needs of it
 (`Whir.Complete.follows_verifyStackedOpening`):
 
@@ -34,7 +34,7 @@ hands the Keccak reduction instead of the opening), is what the opening needs of
   the placed point being the instance's lift of `z`, of the stack's length
   (`Front.stackPoint_eq_extend`).
 
-An output lane's true value is that of the instance's derived column (`LeanIsa.derived`).
+A derived column's true value is that of the instance's derived column (`LeanIsa.derived`).
 -/
 
 namespace LeanVM.Protocol.EndToEnd.Complete
@@ -72,33 +72,33 @@ theorem trueClaims_append {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanI
   rcases List.mem_append.mp hcl with h | h
   exacts [ha cl h, hb cl h]
 
-/-- A true claim on no output lane, placed on the stack by the verifier's layout, holds of the
+/-- A true claim on no derived column, placed on the stack by the verifier's layout, holds of the
 stack. -/
 theorem TrueClaim.holds {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
     {cl : Verifier.ColumnClaim} (h : TrueClaim prog s q cl)
-    (hout : cl.column ∉ keccakOutputColumns) :
+    (hout : cl.column ∉ keccakVirtualColumns) :
     StackClaim.Holds (leanIsaμ prog s) (cl.stackClaim (verifierLayout prog s)) q := by
   obtain ⟨c, z, rfl⟩ := h
-  exact (onStack_holds_iff prog s c ((mem_keccakOutputColumns_pyCol c).not.mp hout) z _ q).mpr
+  exact (onStack_holds_iff prog s c ((mem_keccakVirtualColumns_pyCol c).not.mp hout) z _ q).mpr
     rfl
 
-/-- The point a claim on a column that is not an output lane is placed at has the stack's
+/-- The point a claim on a column that is not derived is placed at has the stack's
 length. -/
-theorem length_stackPoint (prog : LeanIsaProgram) (s : Sizes) (c : Col) (hc : ¬ IsOut c)
+theorem length_stackPoint (prog : LeanIsaProgram) (s : Sizes) (c : Col) (hc : ¬ IsDerived c)
     (z : Vector E (kappa prog s c)) :
     (((verifierLayout prog s).placement (refCol c)).stackPoint z.toList
       (verifierLayout prog s).stackLog).length = leanIsaμ prog s := by
   rw [stackPoint_eq_extend prog s c hc z, Vector.length_toList]
 
-/-- A true claim's weight on no output lane is multilinear on the stack's cube. -/
+/-- A true claim's weight on no derived column is multilinear on the stack's cube. -/
 theorem TrueClaim.multilinear {prog : LeanIsaProgram} {s : Sizes} {q : Column (leanIsaμ prog s)}
     {cl : Verifier.ColumnClaim} (h : TrueClaim prog s q cl)
-    (hout : cl.column ∉ keccakOutputColumns) :
+    (hout : cl.column ∉ keccakVirtualColumns) :
     IsMultilinearFn (leanIsaμ prog s) (cl.stackClaim (verifierLayout prog s)).1 := by
   obtain ⟨c, z, rfl⟩ := h
   have hm := isMultilinearFn_eqEval (((verifierLayout prog s).placement (refCol c)).stackPoint
     z.toList (verifierLayout prog s).stackLog)
-  rw [length_stackPoint prog s c ((mem_keccakOutputColumns_pyCol c).not.mp hout)] at hm
+  rw [length_stackPoint prog s c ((mem_keccakVirtualColumns_pyCol c).not.mp hout)] at hm
   exact hm
 
 end

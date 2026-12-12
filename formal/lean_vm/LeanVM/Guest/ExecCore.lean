@@ -68,8 +68,11 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest
 @[expose] public section
 
 -- The statement derives no `Repr`; the guest's derived ones need these.
-deriving instance Repr for LeanVM.Semantics.DerefMode, LeanVM.Semantics.KeccakOutputCells,
-  LeanVM.Guest.OffsetInstruction
+deriving instance Repr for LeanVM.Semantics.DerefMode
+
+instance : Repr LeanVM.Semantics.KeccakFlags := ⟨fun f _ ↦ .text (keccakFlagsTerm f)⟩
+
+deriving instance Repr for LeanVM.Guest.OffsetInstruction
 
 /-! ## Evaluation order
 
@@ -418,7 +421,7 @@ def isZero : Option Sym → Bool
 inductive Atom where
   /-- A non-`JUMP` instruction at pc `g^pc` holds (`Holds`): `fp[c] = fp[a] + fp[b]`,
   `fp[c] = fp[a]·fp[b]`, `fp[o] = k`, `L[fp[o1]·g^o2] = fp[o3]` (or `g²·pc`, or `fp`),
-  `KeccakCellsRelation` over the operand cells. -/
+  a `KECCAK`'s relation over its cells. -/
   | instr (pc : ℕ) (ins : OffsetInstruction)
   /-- The cells a `JUMP` reads are words of `K`. -/
   | jump (oc od of : ℕ)

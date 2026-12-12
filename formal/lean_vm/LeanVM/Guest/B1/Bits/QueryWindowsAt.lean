@@ -25,7 +25,7 @@ import LeanVM.Guest.Source
 /-!
 # `decode_query_windows`, placed (`guests/lean_ethereum.py`)
 
-**The form**: at every frame pointer `fp`, for arguments whose loads lie in the caller's words
+**The form**: at every frame pointer `fp`, for arguments whose loads lie in a region `R`
 (`QwRegs`: `queries` at the positions below `128 / d` and at their pointers from `qWins`, the
 window table `tabs` below `256`), on every memory defined below `2^k` where the caller's words
 hold the window table, and in the records the word's positions and the pointers
@@ -71,18 +71,19 @@ def QwRegs (d : ℕ) (args : List E) (R : ℕ → Prop) : Prop :=
     ∃ i, (args.getD p.1 0).limb 0 * Parameters.addressOfIndex (p.2.1 + t) =
       Parameters.addressOfIndex i ∧ R i
 
-/-- **`decode_query_windows` complete, placed, by a tree popping nothing, every node exact on the memory.** -/
+/-- **`decode_query_windows` complete, placed, by a tree popping nothing, every node exact on the memory**, its loads
+in any region `R` holding its arguments' words. -/
 def QwDecodeAtDE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (k : ℕ) (d cd : ℕ) (name : FnId) :
     Prop :=
-  ∀ (w queries tabs : E) (Lin : Layout) (fp : ℕ),
-    QwRegs d [w, queries, tabs] (RegionL Lin) →
+  ∀ (w queries tabs : E) (Lin : Layout) (R : ℕ → Prop) (fp : ℕ),
+    QwRegs d [w, queries, tabs] R →
     (∀ rd, LowDef k rd → MemL rd Lin → WinTabs rd tabs ∧ ∀ j < 128 / d,
       LoadHolds rd queries j (eOfNat (qwPosOf d w j)) ∧
       LoadHolds rd queries (qWins + j) (qwPtrAt cert name fp d cd j)) →
     ∃ Lown : Layout, Within (qwRunL cert name fp d cd w ++ Lown) fp (fs name) ∧
       DisjL (qwRunL cert name fp d cd w ++ Lown) ∧
       ∀ rd, LowDef k rd → MemL rd (qwRunL cert name fp d cd w ++ Lown ++ Lin) →
-        RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) (RegionL Lin)
+        RelAtInPE coreProgram fs cert rd (ExactAt coreProgram rd) R
           (RegionL (qwRunL cert name fp d cd w)) fp (fs name) name [w, queries, tabs] [] []
 
 /-- **Every frame run's cells are consecutive**: value `k` of a `frameAddr` run of a function's
@@ -105,18 +106,22 @@ theorem qw_mem_blockAtoms {a : Atom} : ∀ {ss : List Stmt}, Stmt.atom a ∈ ss 
 
 /-- The body's statements before its `ret`. -/
 def qwPre (d cd : ℕ) : List Stmt :=
-  [.atom (.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun)] ⧺ (qwPositions d cd 0 (128 / d) lit% qwK0 none).1 ⧺
-    (qwRest d 0 (qwRestN d) (qwPositions d cd 0 (128 / d) lit% qwK0 none).2.1
-      (qwPositions d cd 0 (128 / d) lit% qwK0 none).2.2).1 ⧺
-    [.atom (.assertEq ((qwRest d 0 (qwRestN d) (qwPositions d cd 0 (128 / d) lit% qwK0 none).2.1
-      (qwPositions d cd 0 (128 / d) lit% qwK0 none).2.2).2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) (.n (valf% «decode_query_windows» "squeezed_word")))]
+  let p0 := qwPos d cd none 0 lit% qwK0 none
+  let p := qwPositions d cd (some (qwBase p0.2.1)) 1 (128 / d - 1) p0.2.1 p0.2.2
+  let r := qwRest d 0 (qwRestN d) p.2.1 p.2.2
+  p0.1 ⧺ p.1 ⧺ r.1 ⧺
+    [.atom (.assertEq (r.2.2.getD (.n (valf% «decode_query_windows» "squeezed_word"))) (.n (valf% «decode_query_windows» "squeezed_word")))]
 
 theorem qwBody_eq (d cd : ℕ) : qwBody d cd = qwPre d cd ⧺ [.ret []] := by
   simp [qwBody, qwPre]
 
 theorem qwPre_atoms (d cd : ℕ) : AllAtoms (qwPre d cd) := by
-  refine allAtoms_append (allAtoms_of_all (qwBody_atoms d cd)) ?_
+  refine allAtoms_append (allAtoms_of_all (qwBody_atoms d cd _ _ _ _ _ _ _ _)) ?_
   exact allAtoms_cons allAtoms_nil
+
+private theorem qwRun0_memPre (d cd : ℕ) :
+    Stmt.atom (.frameAddr (.n (qwKp0 d cd)) (qwRun0 d cd)) ∈ qwPre d cd :=
+  List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (qwRun0_mem d cd)))
 
 theorem qwPre_straight (d cd : ℕ) : (qwPre d cd).all Stmt.straight = true :=
   List.all_eq_true.mpr fun s hs ↦ by
@@ -140,29 +145,19 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
     (hcons : RunsConsec cert) (hs : QwShape d cd) (hq : QwIsP coreProgram name (qwBody d cd)) {k : ℕ}
     (hk : 8 ≤ k) : QwDecodeAtDE fs cert k d cd name := by
   obtain ⟨fn, hfind, hps, hbody⟩ := hq
-  intro w queries tabs Lin fp hreg hpre
+  intro w queries tabs Lin R fp hreg hpre
   have hM : 128 / d * qwN d cd ≤ lit% qwCap := hs.2.2.1
-  have hrunA : Atom.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun ∈ Lift.blockAtoms fn.body := by
-    rw [hbody]; exact qw_mem_blockAtoms (by simp [qwBody])
+  obtain ⟨rs0, hrs0, hlen0⟩ := qwRun0_cons hs
+  have hrunA : Atom.frameAddr (.n (qwKp0 d cd)) (.n (valf% «decode_query_windows» "wins[0]") :: rs0) ∈
+      Lift.blockAtoms fn.body := by
+    rw [hbody, ← hrs0]; exact qw_mem_blockAtoms (by rw [qwBody_eq]; exact List.mem_append_left _ (qwRun0_memPre d cd))
   have hc5 : cert name (.n (valf% «decode_query_windows» "wins[0]")) + lit% qwCap ≤ fs name := by
-    have h := hfit name fn hfind (.n (valf% «decode_query_windows» "s4#0")) (.n (valf% «decode_query_windows» "wins[0]"))
-      ((List.range (lit% qwCap - 1)).map fun i ↦ V.n ((valf% «decode_query_windows» "wins[0]") + (i + 1)))
-      (by rw [← qwRun_eq]; exact hrunA)
-    simpa using h
-  have hcell : ∀ x < lit% qwCap, cert name (.n ((valf% «decode_query_windows» "wins[0]") + x)) = cert name (.n (valf% «decode_query_windows» "wins[0]")) + x := fun x hx ↦ by
-    have hx' : x < (V.n (valf% «decode_query_windows» "wins[0]") ::
-        (List.range (lit% qwCap - 1)).map fun i ↦ V.n ((valf% «decode_query_windows» "wins[0]") + (i + 1))).length := by
-      simpa using hx
-    have h := hcons name fn hfind (.n (valf% «decode_query_windows» "s4#0")) (.n (valf% «decode_query_windows» "wins[0]"))
-      ((List.range (lit% qwCap - 1)).map fun i ↦ V.n ((valf% «decode_query_windows» "wins[0]") + (i + 1)))
-      (by rw [← qwRun_eq]; exact hrunA) x hx'
-    have e : (V.n (valf% «decode_query_windows» "wins[0]") ::
-        (List.range (lit% qwCap - 1)).map fun i ↦ V.n ((valf% «decode_query_windows» "wins[0]") + (i + 1)))[x] = V.n ((valf% «decode_query_windows» "wins[0]") + x) := by
-      rcases x with _ | x
-      · rfl
-      · simp [Nat.add_comm]
-    rw [e] at h
-    exact h
+    have h := hfit name fn hfind _ _ _ hrunA
+    rwa [hlen0] at h
+  have hcell : ∀ x (hx : x < (V.n (valf% «decode_query_windows» "wins[0]") :: rs0).length),
+      cert name (V.n (valf% «decode_query_windows» "wins[0]") :: rs0)[x] =
+        cert name (.n (valf% «decode_query_windows» "wins[0]")) + x :=
+    fun x hx ↦ hcons name fn hfind _ _ _ hrunA x hx
   refine ⟨[], fun q hq ↦ ?_, ?_, fun rd hlow hL ↦ ?_⟩
   · simp only [qwRunL, List.append_nil, List.mem_singleton] at hq
     subst hq
@@ -212,8 +207,10 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
   simp only [List.map_cons, List.map_nil, List.cons.injEq] at hp
   obtain ⟨h0, h1, h2, -⟩ := hp
   have hrunEs : (V.n (valf% «decode_query_windows» "wins[0]"), lit% qwCap) ∈ runs es := by
-    refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun), ?_, by rw [qwRun_eq]; rfl⟩
-    exact List.mem_flatMap.mpr ⟨.atom (.frameAddr (.n (valf% «decode_query_windows» "s4#0")) qwRun), by simp [qwPre], by simp [slEvs]⟩
+    refine List.mem_filterMap.mpr ⟨.atom (.frameAddr (.n (qwKp0 d cd)) (qwRun0 d cd)), ?_,
+      by rw [hrs0]; simp [Ev.run?, hlen0]⟩
+    exact List.mem_flatMap.mpr ⟨.atom (.frameAddr (.n (qwKp0 d cd)) (qwRun0 d cd)), qwRun0_memPre d cd,
+      by simp [slEvs]⟩
   have hnw : ∀ e ∈ es, e.noWit := fun e he ↦ by
     obtain ⟨a, ha, rfl⟩ := qw_ev_mem he
     have hok := (hAK a ha).2
@@ -237,7 +234,7 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
       | _ => exact hok.elim
     | _ => trivial
   have h := relAtInPE_of_walk (P := coreProgram) (fs := fs) (cert := cert) (Q := ExactAt coreProgram rd)
-    (R := RegionL Lin) (D := RegionL (qwRunL cert name fp d cd w)) (Dk := fun _ => False) (N := 0) (fp := fp)
+    (R := R) (D := RegionL (qwRunL cert name fp d cd w)) (Dk := fun _ => False) (N := 0) (fp := fp)
     (pss := []) (ps := [])
     coreProgram_wf hfind (Or.inr hcalls) hp' hw rfl hes (by rw [hald, hal]; rfl)
     (fun q hq ↦ ?_) (by rw [hcalls]; exact ⟨rfl, fun _ h => h⟩) (fun A hA ↦ ?_) (fun i hi ↦ ?_)
@@ -250,16 +247,18 @@ theorem qwDecodeAtDE_of {name : FnId} {d cd : ℕ} (hfit : Lift.RunsFit fs cert)
     cases a with
     | frameAddr p run' =>
       cases run' with
-      | nil => exact hok.elim
+      | nil => simp [Ev.addr?] at hq
       | cons r rs =>
         simp only [Ev.addr?, Option.some.injEq] at hq
         subst hq
-        obtain ⟨hr, hr5, hr61, hσ⟩ := hok
-        obtain ⟨y, hy⟩ : ∃ y, r.idx = (valf% «decode_query_windows» "wins[0]") + y := ⟨r.idx - (valf% «decode_query_windows» "wins[0]"), by omega⟩
-        rw [hy] at hr hσ hr61
-        rw [hr]
-        show σ p = ofK (Parameters.addressOfIndex (fp + cert name (.n ((valf% «decode_query_windows» "wins[0]") + y))))
-        rw [hσ, show (valf% «decode_query_windows» "wins[0]") + y - (valf% «decode_query_windows» "wins[0]") = y by omega, hcell y (by omega), gen_pow_eq_ofK, ← ofK_mul,
+        obtain ⟨y, hy, hhd, hσ⟩ := hok
+        have hy' : y < (V.n (valf% «decode_query_windows» "wins[0]") :: rs0).length := by simp; omega
+        have hr : r = (V.n (valf% «decode_query_windows» "wins[0]") :: rs0)[y] := by
+          have h1 : (qwRun0 d cd)[y]? = some r := hhd.symm
+          rw [hrs0, List.getElem?_eq_getElem hy'] at h1
+          exact (Option.some.inj h1).symm
+        show σ p = ofK (Parameters.addressOfIndex (fp + cert name r))
+        rw [hσ, hr, hcell y hy', gen_pow_eq_ofK, ← ofK_mul,
           Parameters.addressOfIndex, Parameters.addressOfIndex, Parameters.addressOfIndex, ← pow_add,
           Nat.add_assoc]
     | _ => simp [Ev.addr?] at hq
