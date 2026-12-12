@@ -48,10 +48,11 @@ theorem vk_valOk {q : SQ} {u : V} {c : ℕ} (hb : q.bad = Nat.lor q.F.fpg q.F.tc
     cases bitN q.F.tc c <;> cases listedT q.F.tt u c <;> decide
 
 /-- An entry of `statCst`: a fixed cell with that constant. -/
-theorem statCst_mem {P : B2C.Plumb} {c a b : ℕ} (h : getF (statCst P) c = some (a, b)) : (c, PC.k a b) ∈ P.stat := by
+theorem statCst_mem {P : B2C.Plumb} {c a b d : ℕ} (h : getF (statCst P) c = some (a, b, d)) :
+    (c, PC.k a b d) ∈ P.stat := by
   have key : ∀ (l : List (ℕ × PC)) (t : Trie (ℕ × ℕ)), getF (l.foldl (fun t q ↦ match q.2 with
-      | .k a b => setF (a, b) envDepth t q.1
-      | .fpg _ => t) t) c = some (a, b) → (c, PC.k a b) ∈ l ∨ getF t c = some (a, b) := fun l ↦ by
+      | .k a b d => setF (a, b, d) envDepth t q.1
+      | .fpg _ => t) t) c = some (a, b, d) → (c, PC.k a b d) ∈ l ∨ getF t c = some (a, b, d) := fun l ↦ by
     induction l with
     | nil => exact fun _ h ↦ Or.inr h
     | cons p l ih =>
@@ -80,18 +81,18 @@ theorem allK_eq (f : ℕ → Bool) : ∀ l : List ℕ, allK f l = l.all f
 theorem inv_base {cf : Core.Fn} {A : Choices} {P : B2C.Plumb} {cl' : ℕ → ℕ} {lkc : ℕ} {cl : Core.V → ℕ}
     {rd : Reader} {σ : Val} {st : St} (hav : st.sc.avail = .nil) :
     Inv (sqOf cf A P cl' lkc) cl rd σ (st, base (sqOf cf A P cl' lkc)) (ShareW.psi0 P)
-      (fun c ↦ ∃ a b, (c, PC.k a b) ∈ P.stat) where
+      (fun c ↦ ∃ a b d, (c, PC.k a b d) ∈ P.stat) where
   vn i hi := by
     rw [show (base (sqOf cf A P cl' lkc)).vn = 0 from rfl, ShareW.bitT_zero] at hi; cases hi
   pend c := fun ⟨a, b, hm⟩ ↦ by
     show bitN (Nat.shiftLeft (statKOf P) 64) (Nat.add c 64) = true
     rw [bitN_eq, show Nat.shiftLeft (statKOf P) 64 = statKOf P <<< 64 from rfl, Nat.testBit_shiftLeft]
     simp only [ge_iff_le, Nat.add_eq, Nat.le_add_left, decide_true, Nat.add_sub_cancel, Bool.true_and]
-    exact mem_bitsOf (List.mem_filterMap.mpr ⟨(c, PC.k a b), hm, rfl⟩)
-  stat c a b h := ⟨⟨a, b, statCst_mem h⟩, by
+    exact mem_bitsOf (List.mem_filterMap.mpr ⟨(c, PC.k a b d), hm, rfl⟩)
+  stat c a b d h := ⟨⟨a, b, d, statCst_mem h⟩, by
     show ShareW.psi0 P c = _
     unfold ShareW.psi0
-    rw [show getF (statCst P) c = some (a, b) from h]⟩
+    rw [show getF (statCst P) c = some (a, b, d) from h]⟩
   av c e he := by rw [hav] at he; simp [getF_eq, Trie.get] at he
   lk d l hl' := by simp [base, getF_eq, Trie.get] at hl'
 

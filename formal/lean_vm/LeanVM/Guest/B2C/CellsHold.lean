@@ -26,7 +26,7 @@ open LeanVM.Guest.Check LeanVM.Guest.Memory
 
 theorem isInK_ofK (a : K) : IsInK (ofK a) := (isInK_iff _).mpr ⟨a, rfl⟩
 
-theorem imm_one : OffsetInstruction.immediateWord 1 0 = 1 := (imm_of_ofBits rfl).trans ofK_one
+theorem imm_one : OffsetInstruction.immediateWord 1 0 0 = 1 := (imm_of_ofBits rfl).trans ofK_one
 
 /-! ## A window's cells -/
 

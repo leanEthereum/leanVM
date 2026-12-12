@@ -518,7 +518,7 @@ theorem jumpF_of {κ : ℕ} {L : MemoryImage κ} {j fp : ℕ} {σ : Val} {es : L
   obtain ⟨⟨⟨⟨⟨⟨⟨⟨hstat, harms⟩, -⟩, -⟩, hextra⟩, hblock⟩, -⟩, -⟩, -⟩ := hd
   have hcont := (End.staticOk_of (by omega) hj2).cont
   have hstatB : ∀ {o : ℕ} {w : PC}, (o, w) ∈ (plumbOf j).stat →
-      cellAt L fp o = some (w.word fp) ∧ (∀ a b, w = .k a b → a < 2 ^ 64 ∧ b < 2 ^ 64) := by
+      cellAt L fp o = some (w.word fp) ∧ (∀ a b d, w = .k a b d → a < 2 ^ 64 ∧ b < 2 ^ 64 ∧ d < 2 ^ 64) := by
     intro o w hm
     have hb := List.all_eq_true.mp hstat _ hm
     simp only [cellIn, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hb

@@ -105,7 +105,7 @@ noncomputable def fs (f : FnId) : ℕ :=
 
 /-- A fixed cell's word in the frame at `fp`. -/
 def PC.word (fp : ℕ) : PC → E
-  | .k k0 k1 => OffsetInstruction.immediateWord k0 k1
+  | .k k0 k1 k2 => OffsetInstruction.immediateWord k0 k1 k2
   | .fpg e => ofK (addressOfIndex (fp + e))
 
 /-- The cells of values. -/

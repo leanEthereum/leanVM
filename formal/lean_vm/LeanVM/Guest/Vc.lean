@@ -567,7 +567,8 @@ theorem keccakWrites_all (hp : f.place = none) (hw : f.written = 13)
 
 /-- **A placed write**: the output's value at byte `2c` of the two cells. -/
 theorem keccakWrites_placed {c : Fin 8} (hp : f.place = some c) :
-    KeccakWrites f O outs ↔ placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue O := by
+    KeccakWrites f O outs ↔ (outs.getD 0 0).limb 2 = 0 ∧ (outs.getD 1 0).limb 2 = 0 ∧
+      placedBytes c (outs.getD 0 0) (outs.getD 1 0) = outputValue O := by
   rw [KeccakWrites, hp]
 
 end Keccak

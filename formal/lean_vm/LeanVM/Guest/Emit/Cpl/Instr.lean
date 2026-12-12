@@ -42,7 +42,7 @@ open LeanVM.Guest.B2C LeanVM.Guest.Emit.CplK
 
 /-- The word of a symbolic immediate in context `X`. -/
 noncomputable def immVal (X : Ctx) : Imm → E
-  | .lit a b => OffsetInstruction.immediateWord a b
+  | .lit a b c => OffsetInstruction.immediateWord a b c
   | .gp e => ofK (addressOfIndex e)
   | .pc t => ofK (addressOfIndex (X.entry + t))
   | .entry f => match entryOf X f with
@@ -50,12 +50,12 @@ noncomputable def immVal (X : Ctx) : Imm → E
     | none => 0
   | .halt => ofK (addressOfIndex X.halt)
 
-theorem imm_ofBits {k : ℕ} {a : K} (h : K.ofBits k = a) : OffsetInstruction.immediateWord k 0 = ofK a := by
+theorem imm_ofBits {k : ℕ} {a : K} (h : K.ofBits k = a) : OffsetInstruction.immediateWord k 0 0 = ofK a := by
   rw [OffsetInstruction.immediateWord, h, ofK_eq_ofLimbs]
   rfl
 
 theorem gpOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = true) :
-    OffsetInstruction.immediateWord k0 0 = ofK (addressOfIndex e) := by
+    OffsetInstruction.immediateWord k0 0 0 = ofK (addressOfIndex e) := by
   unfold gpOk at h
   cases hk : Nat.beq k0 1
   · rw [hk, Bool.cond_false] at h
@@ -70,29 +70,29 @@ theorem gpOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e = tr
     exact imm_ofBits (by simp [K.ofBits_one, Parameters.addressOfIndex])
 
 /-- **An accepted immediate is its symbolic form's word.** -/
-theorem immOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 k1 : ℕ} {k : Imm} (h : immOk X k0 k1 k = true) :
-    OffsetInstruction.immediateWord k0 k1 = immVal X k := by
+theorem immOk_sound {X : Ctx} (hP : X.pows.Ok) {k0 k1 k2 : ℕ} {k : Imm} (h : immOk X k0 k1 k2 k = true) :
+    OffsetInstruction.immediateWord k0 k1 k2 = immVal X k := by
   cases k with
-  | lit a b =>
+  | lit a b c =>
       simp only [immOk, Bool.and_eq_true] at h
-      rw [Nat.eq_of_beq_eq_true h.1, Nat.eq_of_beq_eq_true h.2]; rfl
+      rw [Nat.eq_of_beq_eq_true h.1.1, Nat.eq_of_beq_eq_true h.1.2, Nat.eq_of_beq_eq_true h.2]; rfl
   | gp e =>
       simp only [immOk, Bool.and_eq_true] at h
-      rw [Nat.eq_of_beq_eq_true h.1]; exact gpOk_sound hP h.2
+      rw [Nat.eq_of_beq_eq_true h.1.1, Nat.eq_of_beq_eq_true h.1.2]; exact gpOk_sound hP h.2
   | pc t =>
       simp only [immOk, Bool.and_eq_true] at h
-      rw [Nat.eq_of_beq_eq_true h.1]; exact gpOk_sound hP h.2
+      rw [Nat.eq_of_beq_eq_true h.1.1, Nat.eq_of_beq_eq_true h.1.2]; exact gpOk_sound hP h.2
   | entry f =>
       simp only [immOk, Bool.and_eq_true] at h
-      obtain ⟨h1, h2⟩ := h
-      rw [Nat.eq_of_beq_eq_true h1]
+      obtain ⟨⟨h1, h1'⟩, h2⟩ := h
+      rw [Nat.eq_of_beq_eq_true h1, Nat.eq_of_beq_eq_true h1']
       simp only [immVal]
       split at h2
       · rename_i e he; rw [he]; exact gpOk_sound hP h2
       · exact absurd h2 Bool.false_ne_true
   | halt =>
       simp only [immOk, Bool.and_eq_true] at h
-      rw [Nat.eq_of_beq_eq_true h.1]; exact gpOk_sound hP h.2
+      rw [Nat.eq_of_beq_eq_true h.1.1, Nat.eq_of_beq_eq_true h.1.2]; exact gpOk_sound hP h.2
 
 /-! ## What an emitted instruction checks -/
 

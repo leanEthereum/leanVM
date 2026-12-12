@@ -133,29 +133,29 @@ theorem spanPK_eq (i : ℕ) (l : List (ℕ × Zip)) : spanPK i l = spanP i l := 
 
 theorem zeroAtK_eq (X : AlignCtx) (o : ℕ) : zeroAtK X o = X.zeroAt o := by
   unfold zeroAtK statK AlignCtx.zeroAt AlignCtx.statOf
-  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e) <;> rfl
+  rcases getF X.stat o with _ | (⟨k0, k1, k2⟩ | e) <;> rfl
 
 theorem nzAtK_eq (X : AlignCtx) (o : ℕ) : nzAtK X o = X.nzAt o := by
   unfold nzAtK statK AlignCtx.nzAt AlignCtx.statOf
-  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e) <;> rfl
+  rcases getF X.stat o with _ | (⟨k0, k1, k2⟩ | e) <;> rfl
 
 theorem selfAtK_eq (X : AlignCtx) (o : ℕ) : selfAtK X o = X.selfAt o := by
   unfold selfAtK statK AlignCtx.selfAt AlignCtx.statOf
-  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e)
+  rcases getF X.stat o with _ | (⟨k0, k1, k2⟩ | e)
   · rfl
-  · rcases k0 with _ | _ | k0 <;> rcases k1 with _ | k1 <;> simp [Nat.beq]
+  · rcases k0 with _ | _ | k0 <;> rcases k1 with _ | k1 <;> rcases k2 with _ | k2 <;> simp [Nat.beq]
   · cases e <;> rfl
 
 theorem pcAtK_eq (X : AlignCtx) (o : ℕ) : pcAtK X o = X.pcAt o := by
   unfold pcAtK statK AlignCtx.pcAt AlignCtx.statOf
-  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e)
+  rcases getF X.stat o with _ | (⟨k0, k1, k2⟩ | e)
   · rfl
-  · cases k1 <;> rfl
+  · cases k1 <;> cases k2 <;> rfl
   · rfl
 
 theorem nextAtK_eq (X : AlignCtx) (o : ℕ) : nextAtK X o = X.nextAt o := by
   unfold nextAtK statK AlignCtx.nextAt AlignCtx.statOf
-  rcases getF X.stat o with _ | (⟨k0, k1⟩ | e) <;> rfl
+  rcases getF X.stat o with _ | (⟨k0, k1, k2⟩ | e) <;> rfl
 
 theorem entOkK_eq (X : AlignCtx) (t : ℕ) (f : FnId) : entOkK X t f = X.entOk t f := by
   unfold entOkK AlignCtx.entOk

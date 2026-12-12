@@ -67,7 +67,7 @@ theorem jumpCells_of (hT : T.name = fn_idx% «main») (hH : HonestAt coreProgram
   have hes : ∀ es' vs', walk e.σ e.fn.body = .ret es' vs' → es' = e.pre ++ e.es := fun es' vs' h' ↦ by
     rw [hw] at h'; exact (Out.ret.inj h').1.symm
   have hstatB : ∀ {o : ℕ} {w : PC}, (o, w) ∈ (plumbOf (i0 + 1)).stat →
-      cellAt L e.I.fp o = some (w.word e.I.fp) ∧ (∀ a b, w = .k a b → a < 2 ^ 64 ∧ b < 2 ^ 64) := by
+      cellAt L e.I.fp o = some (w.word e.I.fp) ∧ (∀ a b d, w = .k a b d → a < 2 ^ 64 ∧ b < 2 ^ 64 ∧ d < 2 ^ 64) := by
     intro o w hm
     have hb := List.all_eq_true.mp hstat _ hm
     simp only [cellIn, Bool.and_eq_true, Nat.ble_eq, Nat.blt_eq] at hb

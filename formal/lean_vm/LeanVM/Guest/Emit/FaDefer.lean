@@ -184,7 +184,7 @@ theorem keepFa_cond {st a b : Emit.St} {c : Bool} (ha : KeepFa st a) (hb : KeepF
 theorem faInv_plumb1 (X : Emit.Ctx) (p : Plumb) {cp fpc r0 : ℕ} {st : Emit.St} (hi : FaInv cp fpc r0 st) :
     FaInv cp fpc r0 (plumb1 X p st) := by
   cases p with
-  | const c k0 k1 => exact ((keepFa_put _ _).trans (keepFa_setAvail _ _ _)).inv hi
+  | const c k0 k1 k2 => exact ((keepFa_put _ _).trans (keepFa_setAvail _ _ _)).inv hi
   | gp c e => exact ((keepFa_put _ _).trans (keepFa_setAvail _ _ _)).inv hi
   | selfFp q o =>
     exact (((keepFa_freshW q st).trans (keepFa_put (.deref q 0 0 .fp) _)).trans

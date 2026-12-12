@@ -120,7 +120,7 @@ theorem cutAt_mem {C : Cert} {i : ℕ} (hi : i ≤ C.cuts.length) (h0 : 0 < i) :
 word is `l`'s. -/
 theorem semRel_impK {t : ℕ} (ht : t < 2 ^ 32) {k : ℕ} (hk : k < 8) (l : ℕ) (rd : Reader) (ws : List E) :
     SemRel glob (impTag t k l) rd ws ↔
-      (ws.getD k 0 = OffsetInstruction.immediateWord l 0 → SemRel0 glob t rd ws) := by
+      (ws.getD k 0 = OffsetInstruction.immediateWord l 0 0 → SemRel0 glob t rd ws) := by
   have e0 : impTag t k l / 2 ^ 32 = 1 + k + 8 * l := by
     unfold impTag
     rw [Nat.add_mul_div_left _ _ (by positivity), Nat.div_eq_of_lt ht, Nat.zero_add]
@@ -133,7 +133,7 @@ theorem semRel_impK {t : ℕ} (ht : t < 2 ^ 32) {k : ℕ} (hk : k < 8) (l : ℕ)
   rw [ite_eq_left_of_eq_true _ _ (eq_true (by unfold impTag; omega)), e1, e2, e3]
 
 /-- The immediate of the word `g^e`. -/
-theorem imm_gpow {l e : ℕ} (h : isGPow l e = true) : OffsetInstruction.immediateWord l 0 = gen ^ e := by
+theorem imm_gpow {l e : ℕ} (h : isGPow l e = true) : OffsetInstruction.immediateWord l 0 0 = gen ^ e := by
   have he : e < 1048576 := by
     simp only [isGPow, Bool.and_eq_true, Nat.blt_eq] at h
     exact h.1

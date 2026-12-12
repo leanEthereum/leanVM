@@ -377,7 +377,7 @@ theorem skelWitness_memBlockRows (prog : LeanIsaProgram) (input : PublicInput) {
   skelWitness_tableAt_table prog input img S hκ hrows 6
 
 /-- A memory row's first two cells are its limbs. -/
-theorem rowPrefix_two_rawRow {prog : LeanIsaProgram} {κ : ℕ}
+theorem rowPrefix_three_rawRow {prog : LeanIsaProgram} {κ : ℕ}
     (w : EnsembleWitness (leanIsaEnsemble prog κ)) (r : MemRow K) :
     Air.Flat.rowPrefix 3 (rawRow r) = r.m :=
   (memRowAt_m w (rawRow r)).symm.trans (congrArg MemRow.m (memRowAt_toElements w r))
@@ -392,7 +392,7 @@ theorem memRows_skelWitness (prog : LeanIsaProgram) (input : PublicInput) {κ : 
     List.toArray_ofFn]
   congr 1
   funext i
-  exact rowPrefix_two_rawRow (skelWitness prog input img S hκ hrows) _
+  exact rowPrefix_three_rawRow (skelWitness prog input img S hκ hrows) _
 
 /-- **The image the witness names is `img`.** -/
 theorem imageOf_skelWitness (prog : LeanIsaProgram) (input : PublicInput) {κ : ℕ}

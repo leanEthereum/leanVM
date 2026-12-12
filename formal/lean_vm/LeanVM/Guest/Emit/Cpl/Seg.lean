@@ -39,25 +39,25 @@ theorem gmul (fp o : ℕ) : addressOfIndex fp * addressOfIndex o = addressOfInde
 
 theorem inK_ofK (a : K) : IsInK (ofK a) := (isInK_iff _).mpr ⟨a, rfl⟩
 
-theorem imm_one : OffsetInstruction.immediateWord 1 0 = 1 :=
+theorem imm_one : OffsetInstruction.immediateWord 1 0 0 = 1 :=
   (imm_ofBits (by simp [K.ofBits_one])).trans ofK_one
 
-theorem imm_zero : OffsetInstruction.immediateWord 0 0 = 0 :=
+theorem imm_zero : OffsetInstruction.immediateWord 0 0 0 = 0 :=
   (imm_ofBits ((K.ofBits_eq_zero_iff (by norm_num)).mpr rfl)).trans ofK_zero
 
 theorem Imm.beq_eq : ∀ {a b : Imm}, Imm.beq a b = true → a = b
-  | .lit _ _, .lit _ _, h => by
+  | .lit _ _ _, .lit _ _ _, h => by
       simp only [Imm.beq, Bool.and_eq_true] at h
-      rw [Nat.eq_of_beq_eq_true h.1, Nat.eq_of_beq_eq_true h.2]
+      rw [Nat.eq_of_beq_eq_true h.1.1, Nat.eq_of_beq_eq_true h.1.2, Nat.eq_of_beq_eq_true h.2]
   | .gp _, .gp _, h => by rw [Nat.eq_of_beq_eq_true h]
   | .pc _, .pc _, h => by rw [Nat.eq_of_beq_eq_true h]
   | .entry _, .entry _, h => by rw [eq_of_beq h]
   | .halt, .halt, _ => rfl
-  | .lit _ _, .gp _, h | .lit _ _, .pc _, h | .lit _ _, .entry _, h | .lit _ _, .halt, h
-  | .gp _, .lit _ _, h | .gp _, .pc _, h | .gp _, .entry _, h | .gp _, .halt, h
-  | .pc _, .lit _ _, h | .pc _, .gp _, h | .pc _, .entry _, h | .pc _, .halt, h
-  | .entry _, .lit _ _, h | .entry _, .gp _, h | .entry _, .pc _, h | .entry _, .halt, h
-  | .halt, .lit _ _, h | .halt, .gp _, h | .halt, .pc _, h | .halt, .entry _, h => by simp [Imm.beq] at h
+  | .lit _ _ _, .gp _, h | .lit _ _ _, .pc _, h | .lit _ _ _, .entry _, h | .lit _ _ _, .halt, h
+  | .gp _, .lit _ _ _, h | .gp _, .pc _, h | .gp _, .entry _, h | .gp _, .halt, h
+  | .pc _, .lit _ _ _, h | .pc _, .gp _, h | .pc _, .entry _, h | .pc _, .halt, h
+  | .entry _, .lit _ _ _, h | .entry _, .gp _, h | .entry _, .pc _, h | .entry _, .halt, h
+  | .halt, .lit _ _ _, h | .halt, .gp _, h | .halt, .pc _, h | .halt, .entry _, h => by simp [Imm.beq] at h
 
 section
 
@@ -94,7 +94,7 @@ theorem availSet_sound {sc : Scope} (hs : ScOk X L fp sc) {o : ℕ} {k : Imm} (h
 
 /-- **A cell the scope names as holding `k0`** holds it. -/
 theorem holds_sound {sc : Scope} (hs : ScOk X L fp sc) {c k0 : ℕ} (h : holds sc c k0 = true) :
-    L.read (addressOfIndex (fp + c)) = some (OffsetInstruction.immediateWord k0 0) := by
+    L.read (addressOfIndex (fp + c)) = some (OffsetInstruction.immediateWord k0 0 0) := by
   simp only [holds, Bool.and_eq_true, Bool.or_eq_true] at h
   rcases h.2 with h | ⟨h1, h⟩
   · exact availSet_sound hs h
@@ -109,12 +109,12 @@ theorem holdsGp_sound (hP : X.pows.Ok) {sc : Scope} (hs : ScOk X L fp sc) {c e :
   · rename_i o e' he
     simp only [Bool.and_eq_true] at h
     rw [← Nat.eq_of_beq_eq_true h.1, hs.av c o _ he, Nat.eq_of_beq_eq_true h.2]; rfl
-  · rename_i o k0 k1 he
+  · rename_i o k0 k1 k2 he
     simp only [Bool.and_eq_true] at h
-    obtain ⟨⟨h1, h2⟩, h3⟩ := h
+    obtain ⟨⟨⟨h1, h2⟩, h2'⟩, h3⟩ := h
     rw [← Nat.eq_of_beq_eq_true h1, hs.av c o _ he]
     simp only [immVal]
-    rw [Nat.eq_of_beq_eq_true h2, gpOk_sound hP h3]
+    rw [Nat.eq_of_beq_eq_true h2, Nat.eq_of_beq_eq_true h2', gpOk_sound hP h3]
   · exact absurd h Bool.false_ne_true
 
 /-- **The frame pointer cell** holds `fp` (`main`'s, `fp = 0`, a cell holding `1`). -/

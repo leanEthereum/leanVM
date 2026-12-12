@@ -55,31 +55,31 @@ theorem gpOk_spec {X : Emit.Ctx} (hp : X.pows.Ok) {k0 e : ℕ} (h : gpOk X k0 e 
     subst h h1
     exact ofBits_one
 
-theorem immOk_spec {X : Emit.Ctx} (hp : X.pows.Ok) {k0 k1 : ℕ} {k : Imm} (h : immOk X k0 k1 k = true) :
-    ImmIs X (OffsetInstruction.immediateWord k0 k1) k := by
+theorem immOk_spec {X : Emit.Ctx} (hp : X.pows.Ok) {k0 k1 k2 : ℕ} {k : Imm}
+    (h : immOk X k0 k1 k2 k = true) : ImmIs X (OffsetInstruction.immediateWord k0 k1 k2) k := by
   cases k with
-  | lit a b =>
+  | lit a b c =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, rfl⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := h
     rfl
   | gp e =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, h⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     exact imm_of_ofBits (gpOk_spec hp h)
   | pc t =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, h⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     exact imm_of_ofBits (gpOk_spec hp h)
   | entry f =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, h⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     split at h
     · rename_i e he
       exact ⟨e, he, imm_of_ofBits (gpOk_spec hp h)⟩
     · exact absurd h Bool.false_ne_true
   | halt =>
     simp only [immOk, Bool.and_eq_true, Nat.beq_eq] at h
-    obtain ⟨rfl, h⟩ := h
+    obtain ⟨⟨rfl, rfl⟩, h⟩ := h
     exact imm_of_ofBits (gpOk_spec hp h)
 
 /-! ## An emitted instruction's meaning -/
@@ -332,9 +332,9 @@ theorem ScopeHolds.holdsGp {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val]
-  · rename_i o k0 k1 he
+  · rename_i o k0 k1 k2 he
     simp only [Bool.and_eq_true, Nat.beq_eq] at hc
-    obtain ⟨⟨rfl, rfl⟩, hg⟩ := hc
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, hg⟩ := hc
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val, imm_of_ofBits (gpOk_spec hE.pows hg)]
@@ -352,10 +352,11 @@ theorem ScopeHolds.gpOf {E : Env} (hp : E.X.pows.Ok) {sc : Scope} (h : ScopeHold
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val]
-  · rename_i o k0 k1 he
-    cases ho : (Nat.beq o c && Nat.beq k1 0) <;> simp only [ho, Bool.cond_true, Bool.cond_false, reduceCtorEq] at hc
+  · rename_i o k0 k1 k2 he
+    cases ho : (Nat.beq o c && Nat.beq k1 0 && Nat.beq k2 0) <;>
+      simp only [ho, Bool.cond_true, Bool.cond_false, reduceCtorEq] at hc
     simp only [Bool.and_eq_true, Nat.beq_eq] at ho
-    obtain ⟨rfl, rfl⟩ := ho
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := ho
     have hg : gpOk E.X k0 e = true := by
       unfold gpOk
       cases h1 : Nat.beq k0 1 <;> simp only [h1, Bool.cond_true, Bool.cond_false, Option.some.injEq] at hc ⊢
@@ -457,7 +458,7 @@ theorem sim_plumb1 {E : Env} (hE : EnvOk E) (p : Plumb) {st fin : Emit.St} {k : 
     (hc : st.chain = []) (hag : Agrees E fin) (hg : Grows (plumb1 E.X p st) fin) :
     ∃ k' ≤ k, Sim E (plumb1 E.X p st) k' ∧ (plumb1 E.X p st).chain = [] := by
   cases p with
-  | const c k0 k1 =>
+  | const c k0 k1 k2 =>
     have hg' := (keeps_setAvail c _ _).grows.trans hg
     obtain ⟨k', rfl, he, hs'⟩ := sim_put hE rfl hag hg' hs hc
     exact ⟨k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩), by
@@ -614,7 +615,7 @@ theorem holds_touch {t p : Core.V} (h : ESem E pc (.deref (cellOf E.loc p) 0 (ce
 
 theorem holds_assertNe {x i p : Core.V} {pc' : ℕ} {u v : ℕ}
     (hp : (u = cellOf E.loc x ∧ v = cellOf E.loc i) ∨ (u = cellOf E.loc i ∧ v = cellOf E.loc x))
-    (hm : ESem E pc (.mul u v (cellOf E.loc p))) (hs : ESem E pc' (.set (cellOf E.loc p) (.lit 1 0))) :
+    (hm : ESem E pc (.mul u v (cellOf E.loc p))) (hs : ESem E pc' (.set (cellOf E.loc p) (.lit 1 0 0))) :
     (Core.Atom.assertNe x i p).Holds E.L.read E.σ := by
   obtain ⟨w, hr, hw⟩ := hs
   have hw' : w = 1 := hw.trans imm_one
@@ -846,7 +847,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       obtain ⟨w, hr, hw⟩ := he'
       have hx : wd E.L E.fp (cellOf E.loc d) = x := by
         rw [wd_of hr, show w = _ from hw]
-        exact (eq_imm_of_limbs rfl rfl).symm
+        exact (eq_imm_of_limbs rfl rfl rfl).symm
       unfold setConst fileUnless
       cases Nat.beq s.form 4
       · exact ⟨hx, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩), (put_chain _ st).trans hc⟩
@@ -857,7 +858,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       refine ⟨?_, k, le_rfl, hs, hc⟩
       show wd E.L E.fp (cellOf E.loc d) = x
       rw [wd_of hr, show w = _ from hw]
-      exact (eq_imm_of_limbs rfl rfl).symm
+      exact (eq_imm_of_limbs rfl rfl rfl).symm
   | add d a b =>
     simp only [emitAtom] at hg ⊢
     cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢

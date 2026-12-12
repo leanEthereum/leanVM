@@ -105,17 +105,18 @@ theorem jump_vals {C : Ctx} {s s' : St} {c d f : ℕ} (hs : s.Good)
 
 /-! ## Conditions -/
 
-theorem imm_zero : OffsetInstruction.immediateWord 0 0 = 0 :=
-  eq_zero_of_limbs (by simp [OffsetInstruction.immediateWord, K.ofBits_zero])
-    (by simp [OffsetInstruction.immediateWord, K.ofBits_zero])
+theorem imm_zero : OffsetInstruction.immediateWord 0 0 0 = 0 := by
+  rw [OffsetInstruction.immediateWord]
+  exact (ofLimbs_eq_zero_iff _).mpr rfl
 
-theorem imm_ne_zero {a b : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (h : ¬(a = 0 ∧ b = 0)) :
-    OffsetInstruction.immediateWord a b ≠ 0 := by
+theorem imm_ne_zero {a b c : ℕ} (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hc : c < 2 ^ 64)
+    (h : ¬(a = 0 ∧ b = 0 ∧ c = 0)) : OffsetInstruction.immediateWord a b c ≠ 0 := by
   intro h0
   have h1 := congrArg (·.limb 0) h0
   have h2 := congrArg (·.limb 1) h0
-  simp only [OffsetInstruction.immediateWord, limb_ofLimbs, limb_zero] at h1 h2
-  exact h ⟨(K.ofBits_eq_zero_iff ha).mp h1, (K.ofBits_eq_zero_iff hb).mp h2⟩
+  have h3 := congrArg (·.limb 2) h0
+  simp only [OffsetInstruction.immediateWord, limb_ofLimbs, limb_zero] at h1 h2 h3
+  exact h ⟨(K.ofBits_eq_zero_iff ha).mp h1, (K.ofBits_eq_zero_iff hb).mp h2, (K.ofBits_eq_zero_iff hc).mp h3⟩
 
 /-! ## Residuals -/
 

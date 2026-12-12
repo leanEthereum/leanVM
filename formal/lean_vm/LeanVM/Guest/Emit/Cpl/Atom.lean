@@ -172,8 +172,8 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
         have hd := env.hv d (by simp [atomUses]) hpk
         have hx : σ d = x := env.rel
         have hval : L.read (addressOfIndex fp * addressOfIndex (cl d)) =
-            some (immVal X (.lit (limbNat x 0) (limbNat x 1))) := by
-          rw [hd, hx]; exact congrArg some (eq_imm_of_limbs rfl rfl)
+            some (immVal X (.lit (limbNat x 0) (limbNat x 1) (limbNat x 2))) := by
+          rw [hd, hx]; exact congrArg some (eq_imm_of_limbs rfl rfl rfl)
         refine seg_fileUnless _ (seg_put hc (sfx_of (keeps_fileUnless _ _ _ _).grows hg hfin) noJump_set fun _ ↦ hval) ?_
         intro _ o k hi
         cases hi
@@ -266,7 +266,7 @@ theorem seg_atom (hc : CodeOk X E code) {fin : St} (hfin : Sfx E fin) (hnf : NoF
       have hi := env.hv i (by simp [atomUses]) (vsOk_mem hpk (by simp))
       have hp := env.hv p (by simp [atomUses]) (vsOk_mem hpk (by simp))
       have hr : σ p = σ x * σ i ∧ σ p = 1 := env.rel
-      have hset : L.read (addressOfIndex fp * addressOfIndex (cl p)) = some (immVal X (.lit 1 0)) := by
+      have hset : L.read (addressOfIndex fp * addressOfIndex (cl p)) = some (immVal X (.lit 1 0 0)) := by
         rw [hp, hr.2]; exact congrArg some imm_one.symm
       have hmul : EHolds X L 0 (addressOfIndex fp) (.mul (cl x) (cl i) (cl p)) :=
         ⟨_, _, hx, hi, by rw [hp, hr.1]⟩
