@@ -33,7 +33,8 @@ blocks' flags.
   existential; `HashR`: Keccak-256 of message cells, `keccak_cells(cells, out)`.
 * From the state `InitR` names: `ChainR.digest`, the last block's words are the digest of the
   bytes absorbed before and the message's; `ChainR.state`, a chain of whole blocks without padding
-  writes the state after them; `HashR.sound`.
+  writes the state after them; `HashR.sound`. `ChainR.tops`, `ChainR.cells_tops`,
+  `ChainR.pad_tops`, `HashR.tops`: the message words a chain reads have zero top limbs.
 * `ChainR.of_writes`, `ChainR.honest_digest`, `ChainR.honest_state`, `HashR.honest`: the honest
   words hold the chain.
 * `ChainSpec.check`: a Boolean the kernel evaluates (`decide +kernel`) that a list of atoms holds a
@@ -485,41 +486,60 @@ theorem HashR.sound2 {cs : List E} {d0 d1 : E} (h : HashR cs [d0, d1]) :
     [d0, d1] = digestCells (keccak256 (cellsBytes cs)) :=
   (HashR.sound h (.inr rfl)).trans (List.take_of_length_le (by simp [digestCells]))
 
-/-- **The hashed cells' top limbs are zero**: each is read, plus a state's cell, by a block, whose
-`KECCAK` asks it of every cell it reads. -/
-theorem HashR.tops {cs out : List E} (h : HashR cs out) : ∀ c ∈ cs, c.limb 2 = 0 := by
+/-- **A chain's message words have zero top limbs**: block `k` reads word `17k/2 + c`, `c < 9`, of
+`P` added to a state's cell, and its `KECCAK` asks a zero top limb of every cell it reads. -/
+theorem ChainR.tops {init P : List E} {B : ℕ} {final : Bool} {out : List E} {S0 : KeccakState}
+    (h0 : InitR init S0) (h : ChainR init P B final out) {i : ℕ} (hi : 2 * i < 17 * B) :
+    (P.getD i 0).limb 2 = 0 := by
   obtain ⟨ws, hw⟩ := h
-  have hW := ChainR.writes InitR.nil hw
-  -- The words of `P` a block reads have zero top limbs.
-  have hblk : ∀ k < 16 * cs.length / rate + 1, ∀ c < 9, ((padCells cs (16 * cs.length)).getD (17 * k / 2 + c) 0).limb 2 = 0 := by
+  have hW := ChainR.writes h0 hw
+  have hblk : ∀ k < B, ∀ c < 9, (P.getD (17 * k / 2 + c) 0).limb 2 = 0 := by
     intro k hk c hc
     obtain ⟨-, -, hK⟩ := hw k hk
     have ht := ((keccakHolds_noVal (chainFlags_val ..)).mp hK).1 ⟨c, by omega⟩
-    have hprev : (prevCell [] ws k c).limb 2 = 0 := by
+    have hprev : (prevCell init ws k c).limb 2 = 0 := by
       unfold prevCell
       split
-      · simp [limb_zero]
+      · exact (congrArg (fun x : E => x.limb 2) (h0 ⟨c, by omega⟩)).trans rfl
       · have hp := hW (k - 1) (by omega)
         rw [ite_eq_right (by omega)] at hp
-        have hall : (chainFlags true out.length (16 * cs.length / rate + 1) (k - 1)).outAll = true := by
-          simp [chainFlags]; omega
+        have hne : k - 1 + 1 ≠ B := by omega
+        have hall : (chainFlags final out.length B (k - 1)).outAll = true := by simp [chainFlags, hne]
         exact (congrArg (fun x : E => x.limb 2) (hp.cell_all rfl hall ⟨c, by omega⟩)).trans rfl
-    change ((blockIns [] (padCells cs (16 * cs.length)) ws k).getD c 0).limb 2 = 0 at ht
+    change ((blockIns init P ws k).getD c 0).limb 2 = 0 at ht
     rw [getD_blockIns _ _ _ _ (by omega), limb_add, hprev, zero_add, ite_pos' hc] at ht
     exact ht
+  by_cases hr : i % 17 < 9
+  · have := hblk (2 * (i / 17)) (by omega) (i % 17) hr
+    rwa [show 17 * (2 * (i / 17)) / 2 + i % 17 = i by omega] at this
+  · have := hblk (2 * (i / 17) + 1) (by omega) (i % 17 - 8) (by omega)
+    rwa [show 17 * (2 * (i / 17) + 1) / 2 + (i % 17 - 8) = i by omega] at this
+
+/-- **A chain of whole blocks reads cells with zero top limbs** (`ChainR.tops`). -/
+theorem ChainR.cells_tops {init cs : List E} {B : ℕ} {final : Bool} {out : List E} {S0 : KeccakState}
+    (h0 : InitR init S0) (hB : 16 * cs.length = rate * B) (h : ChainR init cs B final out) :
+    ∀ c ∈ cs, c.limb 2 = 0 := by
   intro x hx
   obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
-  have hpad : (padCells cs (16 * cs.length)).getD i 0 = cs.getD i 0 + _ :=
-    padCells_getD cs (16 * cs.length) (i := i) (by unfold padRead rate; omega)
+  have hp := h.tops h0 (i := i) (by unfold rate at hB; omega)
+  rwa [List.getD_eq_getElem _ _ hi] at hp
+
+/-- **A padded chain over all of its cells' bytes reads cells with zero top limbs**
+(`ChainR.tops`; the padding adds words with zero top limbs). -/
+theorem ChainR.pad_tops {init cs : List E} {len : ℕ} {out : List E} {S0 : KeccakState}
+    (h0 : InitR init S0) (hlen : 16 * cs.length = len)
+    (h : ChainR init (padCells cs len) (len / rate + 1) true out) : ∀ c ∈ cs, c.limb 2 = 0 := by
+  subst hlen
+  intro x hx
+  obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hx
+  have hp := h.tops h0 (i := i) (by unfold rate; omega)
   have hw0 : (word (padNat (16 * cs.length) i).1 (padNat (16 * cs.length) i).2).limb 2 = 0 := rfl
-  have hp : ((padCells cs (16 * cs.length)).getD i 0).limb 2 = 0 := by
-    by_cases hr : i % 17 < 9
-    · have := hblk (2 * (i / 17)) (by unfold rate; omega) (i % 17) hr
-      rwa [show 17 * (2 * (i / 17)) / 2 + i % 17 = i by omega] at this
-    · have := hblk (2 * (i / 17) + 1) (by unfold rate; omega) (i % 17 - 8) (by omega)
-      rwa [show 17 * (2 * (i / 17) + 1) / 2 + (i % 17 - 8) = i by omega] at this
-  rw [hpad, limb_add, hw0, add_zero, List.getD_eq_getElem _ _ hi] at hp
-  exact hp
+  rwa [padCells_getD cs (16 * cs.length) (i := i) (by unfold padRead rate; omega), limb_add, hw0, add_zero,
+    List.getD_eq_getElem _ _ hi] at hp
+
+/-- **The hashed cells' top limbs are zero** (`ChainR.pad_tops`). -/
+theorem HashR.tops {cs out : List E} (h : HashR cs out) : ∀ c ∈ cs, c.limb 2 = 0 :=
+  ChainR.pad_tops InitR.nil rfl h
 
 /-! ## The honest words -/
 

@@ -169,7 +169,7 @@ def MidOk (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv
   -- the finish's
   lv.prefixLen + c.yrLog = lv.logCols ∧ lv.resFoldOff = lv.foldsOff + lv.folds ∧
   lv.foldsOff + lv.folds ≤ c.nFolds ∧ c.nFolds - (lv.foldsOff + lv.folds) + c.yrLog = lv.logCols ∧
-  lv.logCols < 64 ∧ 1 ≤ lv.folds ∧ lv.vanish = lv.logCols * (lv.logCols + 1) / 2
+  lv.logCols < 64 ∧ 1 ≤ lv.folds ∧ lv.folds < 7 ∧ lv.vanish = lv.logCols * (lv.logCols + 1) / 2
 
 instance (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level next : Whir.Level) (lv' : OsLv) :
     Decidable (MidOk c logN lvl lv level next lv') := by
@@ -192,7 +192,7 @@ def FinOkF (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level) : Prop 
   -- the callees' names
   (c.yrLen, 1) ∈ omDeployed ∧
   LpOk lv ∧ LqOk c lvl lv ∧
-  (merkleCapName lv.capDepth, lv.capDepth) ∈ merkleCapNames
+  (merkleCapName lv.capDepth, lv.capDepth) ∈ merkleCapNames ∧ 1 ≤ lv.folds ∧ lv.folds < 7
 
 instance (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level) :
     Decidable (FinOkF c logN lvl lv level) := by

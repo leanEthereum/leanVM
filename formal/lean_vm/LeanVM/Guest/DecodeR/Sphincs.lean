@@ -44,14 +44,14 @@ def windowDigR (c : ℕ) (a b : E) : BitVec (8 * 18) :=
 /-- A value's bytes are its two cells' number's from byte `2c`. -/
 theorem placedBytes_leBytes (c : ℕ) (hc : c < 8) (a b : E) :
     placedBytes ⟨c, hc⟩ a b = leBytes ((cellNat a + 2 ^ 128 * cellNat b) / 2 ^ (16 * c)) 18 := by
-  have hN : a.toBytes ++ b.toBytes = leBytes (cellNat a + 256 ^ 16 * cellNat b) (16 + 16) := by
+  have hN : Value.Keccak.cellBytes a ++ Value.Keccak.cellBytes b =
+      leBytes (cellNat a + 256 ^ 16 * cellNat b) (16 + 16) := by
     rw [leBytes_add_mul _ _ _ _ (by have := cellNat_lt a; norm_num; omega),
       ← cellBytes_eq_leBytes, ← cellBytes_eq_leBytes]
-    rfl
   have h2 : (2 : ℕ) ^ (16 * c) = 256 ^ (2 * c) := by
     rw [show (256 : ℕ) = 2 ^ 8 by norm_num, ← pow_mul]
     ring_nf
-  show ((a.toBytes ++ b.toBytes).drop (2 * c)).take 18 = _
+  show ((Value.Keccak.cellBytes a ++ Value.Keccak.cellBytes b).drop (2 * c)).take 18 = _
   rw [hN, show 16 + 16 = 2 * c + (18 + (14 - 2 * c)) by omega, ← leBytes_append,
     List.drop_left' (length_leBytes _ _), ← leBytes_append, List.take_left' (length_leBytes _ _), h2,
     show (2 : ℕ) ^ 128 = 256 ^ 16 by norm_num]
@@ -484,7 +484,6 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
   · have hb : sphincsBytesR cellTabs d L fo = spSigBytesA spTabs σ τ := by
       unfold sphincsBytesR spSigBytesA spRandBytesA
       rw [forsOnto_eq, layersOnto_eq, List.append_nil, Ram.Decoder.bytesOnto_cell,
-        show ∀ x : E, Value.Keccak.cellBytes x = x.toBytes from fun _ ↦ rfl,
         ← List.range_eq_range', ← List.range_eq_range', ← List.range_eq_range', hw 8 (by decide),
         hlg 9 (by decide), hlg 10 (by decide)]
       simp only [List.append_assoc, List.cons_append, List.nil_append]

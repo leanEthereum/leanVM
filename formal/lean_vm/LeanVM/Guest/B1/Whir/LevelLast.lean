@@ -71,6 +71,8 @@ structure FinFacts (c : OsCfg) (logN lvl : ℕ) (lv : OsLv) (level : Whir.Level)
     (osVals (lrVo c.yrLog) c.yrLog).getD i 0 = ofK ((subspaceRoots c.yrLog).getD i 0)
   mu64 : c.yrLog < 64
   hsn : ∀ i < c.yrLen, K.ofBits (hsScale lv.vanish c.yrLog i 1) = hsNorm c.yrLog c.yrLog i
+  folds1 : 1 ≤ lv.folds
+  folds7 : lv.folds < 7
 
 /-- The final level's callees and the closing rounds', by their meanings. -/
 structure FinCalls (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) :
@@ -193,7 +195,8 @@ theorem osLevelLast_sound {V : FrameMap}
     (S := lv.squeezes) (Q := lv.queries) (w := sqSample (challengeOf S') S')
     (queries := σ (.n (osQpos c))) (tabs := σ (.n osTabs)) hF.P1 hF.sq hSq.dec
   obtain ⟨hargs, hidx, hopen, hag, hfoldc, hzq, hffC, -, hmq, hqe⟩ :=
-    osLvQueries_sound hU hcal.rate hcal.lq hsh hcal.q hF.qu hF.pwQ hF.q0 hF.q11 hF.it hF.d64 hmh
+    osLvQueries_sound hU hcal.rate hcal.lq hsh hcal.q hF.qu hF.pwQ hF.q11 hF.it hF.d64
+      hF.folds1 hF.folds7 hmh
       (lt_of_le_of_lt (by omega) hF.r3)
       (show σ (.n gr.2.lp) = _ by rw [show gr.2.lp = f.2.lp from emf.2.1]; exact hFo.lp)
       hFo.glen hAl hin.r0 hin.r1 hst qs hqsl hpos hoQ

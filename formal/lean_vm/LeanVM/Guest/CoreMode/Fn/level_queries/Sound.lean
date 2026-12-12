@@ -25,7 +25,7 @@ public section
 of its final level's check; its `opening_queries` callee a specialization's. -/
 theorem lq_rows : ∀ e ∈ lqTable, semsBits.testBit e.1 = false ∧
     semsBits.testBit (merkleCapName e.2.2.2.2.2.2.1) = false ∧
-    semsBits.testBit (finalFoldsName e.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.1 e.2.2.2.2.2.2.2.2.2.1) = false ∧
+    semsBits.testBit (finalFoldsName e.2.2.2.2.2.2.2.1) = false ∧
     oqName e.2.2.1 e.2.2.2.1 e.2.2.2.2.1 (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) ∈ B1.openingQueriesLoops.map (·.1) := by
   decide +kernel
 
