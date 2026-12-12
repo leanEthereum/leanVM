@@ -249,8 +249,9 @@ theorem layerA_holds {first : ℕ}
     (hfirst : first < 2) {y : ℕ} {c : KeccakClaim} {w : E} {S : KeccakState}
     (htok : PtrOf rd (σ (.n (valf% «keccak_layer» "sp@1"))) S)
     (hcr : ClaimRec rd (first = 1) (σ (.n (valf% «keccak_layer» "claim"))) c y)
-    (hw : first = 1 → (σ (.n (valf% «keccak_layer» "p0")), σ (.n (valf% «keccak_layer» "p1"))) =
-      Keccak.scalarCells w dsObserve)
+    (hw : first = 1 → ∃ l, IsInK l ∧
+      σ (.n (valf% «keccak_layer» "p0")) = w + Parameters.y * Parameters.y * l ∧
+      σ (.n (valf% «keccak_layer» "p1")) = l + word 0 dsObserve)
     {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (headT first ++
       prodT (.n (valf% «keccak_layer» "sp@1")) (.n (valf% «keccak_layer» "cursor@1")) (muB first)
@@ -279,7 +280,12 @@ theorem layerA_holds {first : ℕ}
     · simp [plainStart, pend0, PendOk]
     · simp only [plainStart, pend0, ↓reduceIte, PendOk, and_true]
       rw [hcp 0 (by omega), hcp 1 (by omega)]
-      exact fun _ ↦ hw rfl
+      intro hz
+      obtain ⟨l, hl, h0, h1⟩ := hw rfl
+      rw [h0] at hz ⊢
+      rw [h1]
+      have hp := fsPack_pin hl hz dsObserve
+      exact Prod.ext_iff.mpr hp
   obtain ⟨p, hp, hpe⟩ := List.any_eq_true.1 hld
   obtain ⟨hrd, hsp, hacc', hpad, h⟩ := prodT_sound hch hacc hall
     (by interval_cases first <;> decide) ⟨p, hp, _, by simpa using hpe⟩ hs h
