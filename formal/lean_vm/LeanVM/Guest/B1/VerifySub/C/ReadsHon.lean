@@ -73,7 +73,7 @@ theorem ownW_lengths (hbl : bytecode.length = 2 ^ 23) :
   · show 7 ≤ (vsDimsW S.logMem S.hs).length; simp [vsDimsW, S.hs_length]
   · show 8 ≤ (vsKbW S.logMem S.hs).length; simp [vsKbW, S.hs_length]
   · show 19 ≤ S.rG.2.1.length; rw [F.hzl]; have := H.hd.1; omega
-  · show 16 ≤ S.wb.1.length; rw [S.wb_length hbl]
+  · show 16 ≤ S.wb.1.length; rw [S.wb_length]
   · show 34 ≤ Tables.vtIdxcW.length; simp [Tables.vtIdxcW]
   · show 64 ≤ (ringCoefficients (S.rchs.take ringMapWidth) (S.rchs.drop ringMapWidth)).length
     rw [ringCoefficients_eq (by simp [hr, ringMapWidth])]
