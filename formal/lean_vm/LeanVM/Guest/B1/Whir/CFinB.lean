@@ -261,10 +261,10 @@ theorem coordSrc_lt {c : OsCfg} {tch : ℕ} {lv : OsLv} {t k : ℕ} (hf : (osFch
   unfold coordSrc; split_ifs <;> assumption
 
 theorem basisIn_agree {rd : Reader} {σ σ' : Val} {c : OsCfg} {tch L k : ℕ} {lv : OsLv} {β : E}
-    {X : ℕ → E} (hk : osB c + 44 ≤ k) (htch : tch < k) (ha : AgreeBelow k σ σ')
+    {X : ℕ → E} (hk : osB c + 36 ≤ k) (htch : tch < k) (ha : AgreeBelow k σ σ')
     (h : BasisIn rd σ c tch L lv β X) : BasisIn rd σ' c tch L lv β X := by
   obtain ⟨h1, h2⟩ := h
-  refine ⟨by rwa [ha _ (by show osB c + 20 < k; omega)], fun t ht ↦ ⟨(h2 t ht).1, ?_⟩⟩
+  refine ⟨by rwa [ha _ (by show osB c + 18 < k; omega)], fun t ht ↦ ⟨(h2 t ht).1, ?_⟩⟩
   rw [ha _ (coordSrc_lt (by show osB c + 16 < k; omega) htch)]
   exact (h2 t ht).2
 
@@ -299,7 +299,7 @@ def basesCV (c : OsCfg) (X : ℕ → ℕ → E) : List OsLv → ℕ → List (Li
 what it stores (`BasisOut`). -/
 theorem osBasisLv_complete {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k : ℕ} {σ : Val}
     {β : E} {X : ℕ → E} (hiz : IsZeroC (HM M H)) (hpos : 1 ≤ lv.prefixLen + c.yrLog)
-    (hbd : bd < k) (hls : ls < k) (hla : la < k) (htch : tch < k) (hk : osB c + 44 ≤ k)
+    (hbd : bd < k) (hls : ls < k) (hla : la < k) (htch : tch < k) (hk : osB c + 36 ≤ k)
     (hm : ∀ C rd, HM M H C rd → BasisIn rd σ c tch lvl lv β X ∧ BasisOut rd σ c bd ls la lvl lv β X) :
     BlkA M H σ k (osBasisLv c tch bd ls la lvl lv k).2 (osBasisLv c tch bd ls la lvl lv k).1
       (fun σ' ↦ cvOf (osBasisLv c tch bd ls la lvl lv k).1 σ' =
@@ -335,7 +335,7 @@ theorem osBasisLv_complete {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k :
       have v0 := hv 0 (by simp)
       simp only [List.getD_cons_zero, Nat.add_zero] at v0
       simp only [osLd, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load]
-      rw [v0, ha _ (by show osB c + 20 < k; omega)]
+      rw [v0, ha _ (by show osB c + 18 < k; omega)]
       exact ⟨(hm C rd hH).1.1, rfl⟩
   -- the product
   have hA := BlkA.seq (M := M) (H := H) (by omega) haf1 hL.agree fun σ1 ha1 _ ↦
@@ -419,7 +419,7 @@ theorem osBasisLv_complete {c : OsCfg} {tch bd ls la lvl : ℕ} {lv : OsLv} {k :
 (`BasisIn`) and what it stores (`BasisOut`). -/
 theorem osBases_complete {c : OsCfg} {tch bd ls la : ℕ} (β : ℕ → E) (X : ℕ → ℕ → E)
     (hiz : IsZeroC (HM M H)) (hpos : ∀ lv : OsLv, 1 ≤ lv.prefixLen + c.yrLog) :
-    ∀ (levels : List OsLv) (lvl k : ℕ) (σ : Val), bd < k → ls < k → la < k → tch < k → osB c + 44 ≤ k →
+    ∀ (levels : List OsLv) (lvl k : ℕ) (σ : Val), bd < k → ls < k → la < k → tch < k → osB c + 36 ≤ k →
       (∀ i (hi : i < levels.length), ∀ C rd, HM M H C rd →
         BasisIn rd σ c tch (lvl + i) levels[i] (β (lvl + i)) (X (lvl + i)) ∧
           BasisOut rd σ c bd ls la (lvl + i) levels[i] (β (lvl + i)) (X (lvl + i))) →
