@@ -1,52 +1,50 @@
 /-
   LeanVM.Guest.B1.KeccakGkr.VkCR
 
-  Where `verify_keccak` loads, on its layout.
+  `verify_keccak`'s loads and frame runs, on the layout.
 -/
 
 module
 
-import LeanVM.Guest.B1.KeccakGkr.VkCQ
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_keccak
-public import LeanVM.Guest.B1.KeccakGkr.VkCL
-import LeanVM.Guest.B1.KeccakGkr.VkCM
+public import LeanVM.Guest.B1.KeccakGkr.VkCM
+public import LeanVM.Guest.B1.KeccakGkr.VkCR1
+public import LeanVM.Guest.B1.KeccakGkr.VkCCK
+import LeanVM.Guest.B1.KeccakGkr.VkCRV
 import LeanVM.Guest.B1.KeccakGkr.VkCA
 import LeanVM.Guest.B1.KeccakGkr.LayerW
-import LeanVM.Protocol.Verifier.EqKernel
-import Mathlib.Data.List.GetD
-import Mathlib.Logic.Equiv.PartialEquiv
+import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
+import LeanVM.Guest.B1.KeccakGkr.VkBody
+import LeanVM.Guest.B1.KeccakGkr.VkHoldsOf
+import LeanVM.Guest.B1.KeccakGkr.VkCE
 
 /-!
-# The loads, on the layout
+# The loads and the frame runs
 
-`vk_loads`: every load of the body is through one of the pointers `vkGroups` lists, at an offset in
-its range (a kernel check). `loads_in`: on the layout, each lands in the caller's words, the
-buffers or a layer's buffers.
+`vk_loads`: every load of the body is through one of the pointers `vkGroups` lists, at an offset
+in its range (a kernel check). `loads_in`: on the layout (`Ctx`), each lands in the caller's
+words, the buffers or a callee's returned layout (the pointers the body computes from
+`VkCRV`). `vk_runs`: the three frame runs lie in the frame, apart, each covered by its
+`frameAddr` run of the body.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
-open LeanVM.Guest.Memory LeanVM.Guest.B1.Fwd
+open LeanVM.Guest.Memory
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Protocol.KeccakGkr Finset
-open LeanVM.Guest.B1.Main (MemL RegionL)
 
 @[expose] public section
 
-/-- Step `s`'s pointers: its claim's point's segment coordinate, its flips. -/
+/-- Step `s ≥ 1`'s pointers: its point's, its flips'. -/
 def stepGroups (s : ℕ) : List (V × ℕ × ℕ) :=
-  [(.n (stepB s + 1), 0, 1)] ++
-    if s = 0 then [] else (List.range (iotaUsed s).length).map fun j ↦ (.n (stepB s + 6 + 2 * j), 0, 7)
+  (.n (stepB s + 1), 0, 1) :: (List.range (iotaUsed s).length).map fun j ↦ (.n (stepB s + 6 + 2 * j), 0, 7)
 
 /-- The pointers the body loads through, with their offsets' ranges. -/
 def vkGroups : List (V × ℕ × ℕ) :=
-  [(V.n (val% «verify_keccak» "cursor@1"), 0, 1), (.n (val% «verify_keccak» "chi"), 0, 4), (.n (val% «verify_keccak» "output_lanes"), 0, 25), (.n (val% «verify_keccak» "z_vals"), 0, 4), (.n (val% «verify_keccak» "z_vals"), 39, 43), (.n (val% «verify_keccak» "slices"), 0, 64),
-    (.n (val% «verify_keccak» "segment"), 0, 1), (.n (val% «verify_keccak» "r_lane"), 0, 5), (.n (val% «verify_keccak» "claims"), 0, 286), (.n (val% «verify_keccak» "mu_tree"), 0, 30), (.n (val% «verify_keccak» "lane_tree"), 0, 62),
-    (.n (val% «verify_keccak» "segment_tree"), 0, 2), (.n (val% «verify_keccak» "out_slot"), 0, 6), (.n (val% «verify_keccak» "cursor@14"), 0, 1), (.n (val% «verify_keccak» "s52#0"), 0, 1), (.n (val% «verify_keccak» "low_tree"), 0, 30),
-    (.n (val% «verify_keccak» "cursor@16"), 0, 64), (.n (val% «verify_keccak» "in_slot"), 0, 6), (.n (val% «verify_keccak» "s72#0"), 0, 1), (.n (val% «verify_keccak» "last_local"), 0, 6), (.n (val% «verify_keccak» "last_lanes"), 0, 25)] ++
-    (List.range 12).flatMap stepGroups
+  [(.n 0, 8, 13), (.n 1, 0, 1), (.n 3, 0, 4), (.n 4, 0, 56), (.n 7, 0, 4), (.n 8, 0, 64),
+    (.n 54, 0, 5), (.n 84, 0, 286), (.n 88, 0, 30), (.n 57, 0, 1), (.n 707, 0, 5), (.n 708, 0, 6),
+    (.n 643, 8, 13), (.n 712, 8, 13), (.n 713, 0, 64), (.n 1253, 0, 1), (.n 1358, 0, 6),
+    (.n 2611, 0, 25)] ++ (List.range 11).flatMap fun k ↦ stepGroups (k + 1)
 
 /-- A load through one of `vkGroups`. -/
 def inGroups (q : V × ℕ) : Bool :=
@@ -55,72 +53,108 @@ def inGroups (q : V × ℕ) : Bool :=
 theorem vk_loads : (vkPre.filterMap Stmt.loadS).all inGroups = true := by decide +kernel
 
 /-- A load at `ptr a` and `off`, inside an entry of a layout. -/
-theorem reg_at {L : Main.Layout} {b : ℕ} {ws : List E} (hq : (b, ws) ∈ L) {T : ℕ → Prop}
-    (hT : ∀ i, RegionL L i → T i) {p : E} {a off : ℕ} (hp : p = ptr a) (h1 : b ≤ a + off)
+theorem ld_at {L : Main.Layout} {b : ℕ} {ws : List E} (hq : (b, ws) ∈ L) {T : ℕ → Prop}
+    (hT : ∀ i, Main.RegionL L i → T i) {p : E} {a off : ℕ} (hp : p = ptr a) (h1 : b ≤ a + off)
     (h2 : a + off < b + ws.length) :
-    ∃ i, p.limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex i ∧ T i :=
+    ∃ i, p.limb 0 * addressOfIndex off = addressOfIndex i ∧ T i :=
   ⟨a + off, by rw [hp]; exact Main.addr_ofK a off, hT _ ⟨(b, ws), hq, h1, h2⟩⟩
 
 namespace VkData
 
-variable {D : VkData} {rd : Reader} {B curE chiE olE zvE slE tbE stE : ℕ} {ls : ℕ → ℕ}
+variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {rd : Reader} {A : VkAt} {fp : ℕ}
+  {fps : List ℕ} {outs : List (List E × Main.Layout)} {dems : List Main.Layout}
 
-theorem claims_length (h : D.Ok) : (D.claims B ls).length = 286 := by
-  rw [claims, List.length_append, cw0_length h, List.length_flatMap]
-  simp [outWs_length]
+/-- Where a load may land: the caller's words, the frame runs, the buffers, a callee's returned
+layout. -/
+def LdIn (D : VkData) (fs : FnId → ℕ) (cert : FnId → V → ℕ) (A : VkAt) (fp : ℕ) (fps : List ℕ)
+    (outs : List (List E × Main.Layout)) (dems : List Main.Layout) (i : ℕ) : Prop :=
+  Main.RegionL (D.linA A) i ∨ Main.RegionL ([] : Main.Layout) i ∨
+    Main.RegionL (D.Lret cert fp ++ D.Lfr cert fp) i ∨ Main.RegionL (D.bufA fs A fp fps outs dems) i ∨
+    outRegion (D.kidsAt fs cert A fp fps outs dems) outs i
 
-/-- **Every load lands in the layout.** -/
-theorem loads_in (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ : Val}
-    (hσd : σ = D.val rd B curE chiE olE zvE slE tbE stE) {T : ℕ → Prop}
-    (hLin : ∀ i, RegionL (D.lin curE chiE olE zvE slE tbE) i → T i)
-    (hOwn : ∀ i, RegionL (bufL B D.sizes (D.own B ls)) i → T i)
-    (hLay : ∀ s < 12, ∀ i,
-      RegionL (layerBufs (D.layer s) (firstOf s) (ptr (curE + D.lcur s)) (ls s)) i → T i) :
-    ∀ q ∈ vkPre.filterMap Stmt.loadS,
-      ∃ i, (σ q.1).limb 0 * Parameters.addressOfIndex q.2 = Parameters.addressOfIndex i ∧ T i := by
+/-- **The loads land in the layout.** -/
+theorem loads_in (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
+    ∀ q ∈ vkPre.filterMap Stmt.loadS, ∃ i,
+      (D.σA fs cert rd A fp outs q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
+      (Main.RegionL (D.linA A) i ∨ Main.RegionL ([] : Main.Layout) i ∨
+        Main.RegionL (D.Lret cert fp ++ D.Lfr cert fp) i ∨ Main.RegionL (D.bufA fs A fp fps outs dems) i ∨
+        outRegion (D.kidsAt fs cert A fp fps outs dems) outs i) := by
   have hτ1 := h.1
   have hτ2 := h.2.1
   have hchis := h.2.2.1
-  have houts : D.outs.length = 25 := h.2.2.2.1
-  have hslL : D.slices.length = 64 := h.2.2.2.2.2.2.2.2.2.1
-  obtain ⟨-, p5, p6, p7, p8, p9, p10, h17, -, -, a58, -, -, -, e64, -, a90, -, -, -, a201, a203,
-    a274, a382, -⟩ := head_first h hm hσd
-  obtain ⟨-, -, e3691, -, -, eO, -⟩ := out_on h hm hσd p6 p9 h17 a58 a274
-  have e3699 : σ (.n (val% «verify_keccak» "cursor@14")) = ptr (curE + D.lcur 12 + 12) := by
-    have := eO 5 (by norm_num)
-    rw [this, oRets, List.getD_append_right _ _ _ _ (by rw [(O_ok h).2]), (O_ok h).2]
-    simp [cL, ptr_mul_gen]
-  obtain ⟨-, -, -, -, -, e4107, -, -, e4110, -⟩ := in_on h hm hσd p6 p9 p10 a201 e3699
-  have e4115 : σ (.n (val% «verify_keccak» "cursor@16")) = ptr (curE + D.lcur 12 + 33) := by
-    rw [show (1333 : ℕ) = 1328 + 5 from rfl, e4110 5 (by norm_num), sRets,
-      List.getD_append_right _ _ _ _ (by rw [(S_ok h).2]), (S_ok h).2]
-    simp only [Nat.sub_self, List.getD_cons_zero, cL, ptr_mul_gen, ptr_mul_gen1]
-  obtain ⟨e4978, e5212, e6363⟩ := fin_ptrs h hm hσd h17 a201
-  have e3711 : σ (.n (val% «verify_keccak» "s52#0")) = ptr B * gen ^ (D.τ - 4) := by
-    have g : Good rd vkSt (D.w B curE) σ (.mul (.n (val% «verify_keccak» "s52#0")) (.n (val% «verify_keccak» "point")) (.n (val% «verify_keccak» "pack_g"))) := by
-      subst hσd
-      exact val_good' h (s := .atom (.mul (.n (val% «verify_keccak» "s52#0")) (.n (val% «verify_keccak» "point")) (.n (val% «verify_keccak» "pack_g"))))
-        (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ (by simp [vkOutT]))))
-    rw [mulG (by norm_num) (by norm_num) g, a58, h17]
-  have a3987 : σ (.n (val% «verify_keccak» "low_tree")) = ptr (B + D.τ + 382) := by
-    subst hσd; exact val_alloc h (.n (val% «verify_keccak» "low_tree"), .inl 30) (by simp [vkAllocs])
-  -- the entries
-  have mLin : ∀ {b ws}, (b, ws) ∈ [(curE, D.xs), (chiE, D.chis), (olE, D.outs), (zvE, D.op),
-      (zvE + qkeccakVarsCap, D.point), (slE, D.slices), (tbE, winTabWords)] →
-      ∀ {p : E} {a off : ℕ}, p = ptr a →
+  have hcsL := h.2.2.2.1
+  have hesL := h.2.2.2.2.1
+  have hslL : D.slices.length = 64 := h.2.2.2.2.2.2.2.1
+  have hxL := xs_len h
+  have hpL := point_len h
+  have hwL : 56 ≤ keccakOutputWords + keccakInputWords := by decide +kernel
+  have hrL : D.rounds.length = D.nm := by simp [rounds, nm, ms_len h]; omega
+  have hny : D.ny = D.τ - 3 := rfl
+  have hnm : D.nm = D.τ - 4 := rfl
+  have hrhoL : (D.chis.take D.τ ++ ((⟨D.S, []⟩ : Fs).squeezeN 1).1).length = D.τ + 1 := by
+    simp [Fs.squeezeN]; omega
+  -- where the loads land
+  have mLin : ∀ {b ws}, (b, ws) ∈ D.linA A → ∀ {p : E} {a off : ℕ}, p = ptr a → b ≤ a + off →
+      a + off < b + ws.length →
+      ∃ i, p.limb 0 * addressOfIndex off = addressOfIndex i ∧ D.LdIn fs cert A fp fps outs dems i :=
+    fun hq _ _ _ hp h1 h2 ↦ ld_at hq (fun _ hi ↦ Or.inl hi) hp h1 h2
+  have mBuf : ∀ {b ws}, (b, ws) ∈ D.bufA fs A fp fps outs dems → ∀ {p : E} {a off : ℕ}, p = ptr a →
       b ≤ a + off → a + off < b + ws.length →
-      ∃ i, p.limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex i ∧ T i :=
-    fun hq _ _ _ hp h1 h2 ↦ reg_at hq hLin hp h1 h2
-  have mOwn : ∀ {b ws}, (b, ws) ∈ bufL B D.sizes (D.own B ls) → ∀ {p : E} {a off : ℕ}, p = ptr a →
+      ∃ i, p.limb 0 * addressOfIndex off = addressOfIndex i ∧ D.LdIn fs cert A fp fps outs dems i :=
+    fun hq _ _ _ hp h1 h2 ↦ ld_at hq (fun _ hi ↦ Or.inr (Or.inr (Or.inr (Or.inl hi)))) hp h1 h2
+  have mOut : ∀ k < 15, ∀ {b ws}, (b, ws) ∈ (outs.getD k ([], [])).2 → ∀ {p : E} {a off : ℕ}, p = ptr a →
       b ≤ a + off → a + off < b + ws.length →
-      ∃ i, p.limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex i ∧ T i :=
-    fun hq _ _ _ hp h1 h2 ↦ reg_at hq hOwn hp h1 h2
-  have hO := bufL_eq (D := D) (by omega) B ls
-  have mLay : ∀ s < 12, ∀ {b ws},
-      (b, ws) ∈ layerBufs (D.layer s) (firstOf s) (ptr (curE + D.lcur s)) (ls s) →
-      ∀ {p : E} {a off : ℕ}, p = ptr a → b ≤ a + off → a + off < b + ws.length →
-      ∃ i, p.limb 0 * Parameters.addressOfIndex off = Parameters.addressOfIndex i ∧ T i :=
-    fun s hs _ _ hq _ _ _ hp h1 h2 ↦ reg_at hq (hLay s hs) hp h1 h2
+      ∃ i, p.limb 0 * addressOfIndex off = addressOfIndex i ∧ D.LdIn fs cert A fp fps outs dems i :=
+    fun k hk _ _ hq _ _ _ hp h1 h2 ↦
+      ld_at hq (fun _ hi ↦ Or.inr (Or.inr (Or.inr (Or.inr (ctx_outRegion hc hk hi))))) hp h1 h2
+  -- the values
+  have e0 : D.σA fs cert rd A fp outs (.n 0) = ptr A.fsE := by rw [σA_param (by decide)]; rfl
+  have e1 : D.σA fs cert rd A fp outs (.n 1) = ptr A.curE := by rw [σA_param (by decide)]; rfl
+  have e2 : D.σA fs cert rd A fp outs (.n 2) = gen ^ D.τ := by rw [σA_param (by decide)]; rfl
+  have e3 : D.σA fs cert rd A fp outs (.n 3) = ptr A.rhoE := by rw [σA_param (by decide)]; rfl
+  have e4 : D.σA fs cert rd A fp outs (.n 4) = ptr A.wtsE := by rw [σA_param (by decide)]; rfl
+  have e7 : D.σA fs cert rd A fp outs (.n 7) = ptr A.zvE := by rw [σA_param (by decide)]; rfl
+  have e8 : D.σA fs cert rd A fp outs (.n 8) = ptr A.slE := by rw [σA_param (by decide)]; rfl
+  have hm : [Stmt.atom (.hint (.allocDyn (.n 54) (.n 53))), .atom (.hint (.alloc (.n 84) 286)),
+      .atom (.hint (.alloc (.n 88) 30)), .atom (.mul (.n 708) (.n 7) (.n 2))].all
+        (fun t ↦ vkT.any fun s ↦ stmtEqb s t) = true := by decide +kernel
+  simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at hm
+  have e54 : D.σA fs cert rd A fp outs (.n 54) = ptr (vkB54 fs fp) := by
+    rw [σA_allocDyn (mem_of_any hm.1)]; simp (config := { decide := true }) [w]
+  have e84 : D.σA fs cert rd A fp outs (.n 84) = ptr (D.b84 fs fp) := by
+    rw [σA_alloc (mem_of_any hm.2.1)]; simp (config := { decide := true }) [w]
+  have e88 : D.σA fs cert rd A fp outs (.n 88) = ptr (D.b88 fs fp) := by
+    rw [σA_alloc (mem_of_any hm.2.2.1)]; simp (config := { decide := true }) [w]
+  have e708 : D.σA fs cert rd A fp outs (.n 708) = ptr (A.zvE + D.τ) := by
+    have g := vk_good (rd := rd) (w := D.w fs cert fp outs) (args := D.argsA A) rfl (mem_of_any hm.2.2.2) rfl
+    have e : D.σA fs cert rd A fp outs (.n 708) =
+        D.σA fs cert rd A fp outs (.n 7) * D.σA fs cert rd A fp outs (.n 2) :=
+      mulG (rd := rd) (S := vkSt) (w := D.w fs cert fp outs) (σ := D.σA fs cert rd A fp outs)
+        (by norm_num) (by norm_num) g
+    rw [e, e7, e2, ptr_mul_gen_pow]
+  have e643 : D.σA fs cert rd A fp outs (.n 643) = ptr (layRunAt cert (firstOf 11) (fps.getD 11 0)) := by
+    rw [σA_oracle_ret (i := 643) (by decide +kernel),
+      w_ret (i := 643) (k := 11) (j := 0) (by decide +kernel) (by decide +kernel),
+      (ctx_layer hc (k := 11) (by norm_num)).1]
+    rfl
+  obtain ⟨q6, hr6, hl6⟩ := ctx_kid6 hc
+  have e712 : D.σA fs cert rd A fp outs (.n 712) = ptr q6 := by
+    rw [σA_oracle_ret (i := 712) (by decide +kernel),
+      w_ret (i := 712) (k := 14) (j := 0) (by decide +kernel) (by decide +kernel), hr6]
+    rfl
+  have e713 : D.σA fs cert rd A fp outs (.n 713) = ptr (A.curE + D.lcur 12 + 8 + 2 * D.nm + 2 * 6) := by
+    rw [σA_oracle_ret (i := 713) (by decide +kernel),
+      w_ret (i := 713) (k := 14) (j := 1) (by decide +kernel) (by decide +kernel), hr6]
+    exact ptr_mul_gen_pow _ _
+  obtain ⟨ws13, hd13, hws13⟩ := ctx_kidL hc
+  -- the layers' buffers
+  have lay : ∀ k < 12, ∃ rp : ℕ → E, (outs.getD k ([], [])).2 =
+      layerBufs (D.layer k) (firstOf k) (ptr (A.curE + D.lcur k)) rp (layBase fs fps k) ++
+        [(layRunAt cert (firstOf k) (fps.getD k 0), cellsList ((D.layer k).betaSt (firstOf k)))] :=
+    fun k hk ↦ (ctx_layer hc hk).2
+  have hy : ∀ k < 12, (D.layer k).y = D.τ - 3 := fun k hk ↦ D.layer_y h (by omega)
+  have hchs : ∀ k < 12, ((D.layer k).chs (firstOf k)).length = D.τ - 3 := fun k hk ↦ by
+    rw [LayerData.chs_length (D.layer_ok h hk).pack_len, hy k hk]
   intro q hq
   have hg := List.all_eq_true.mp vk_loads q hq
   simp only [inGroups, List.any_eq_true, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hg
@@ -128,82 +162,158 @@ theorem loads_in (h : D.Ok) (hm : D.Mem rd B curE chiE olE zvE slE tbE ls) {σ :
   obtain ⟨p, off⟩ := q
   simp only at hp hlo hhi ⊢
   subst hp
+  change ∃ i, _ ∧ D.LdIn fs cert A fp fps outs dems i
   simp only [vkGroups, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
     List.mem_flatMap, List.mem_range, Prod.mk.injEq] at hgm
-  have hy : ∀ k < 12, (D.layer k).y = D.τ - 3 := fun k hk ↦ D.layer_y h hk.le
-  have hchs : ∀ k < 12, ((D.layer k).chs (firstOf k)).length = D.τ - 3 := fun k hk ↦ by
-    obtain ⟨-, -, hpm, -⟩ := D.layer_facts h hk
-    rw [LayerData.chs_length hpm, hy k hk]
-  have hlocL : ∀ k < 12, ((D.layer k).locPt (firstOf k)).length = 11 := fun k hk ↦ locPt_length h hk
-  have hpL := point_length h
-  have hoL := op_length h
-  have hxL := xs_length h
-  have hc0 := LeanVM.Guest.B1.VerifySub.VkData.c0_point h
   rcases hgm with (⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
     ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
     ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-    ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ |
-    ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩) | ⟨s, hs, hsg⟩
-  · exact mLin (b := curE) (ws := D.xs) (by simp) p5 (by omega) (by omega)
-  · exact mLin (b := chiE) (ws := D.chis) (by simp) p7 (by omega) (by omega)
-  · exact mLin (b := olE) (ws := D.outs) (by simp) p8 (by omega) (by omega)
-  · exact mLin (b := zvE) (ws := D.op) (by simp) p9 (by omega) (by omega)
-  · exact mLin (b := zvE + qkeccakVarsCap) (ws := D.point) (by simp) p9 (by unfold qkeccakVarsCap; omega)
-      (by unfold qkeccakVarsCap; omega)
-  · exact mLin (b := slE) (ws := D.slices) (by simp) p10 (by omega) (by omega)
-  · exact mOwn (b := B) (ws := D.c0.point) (by rw [hO]; simp) (by rw [e64, ptr_mul_gen])
+    ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩) | ⟨k, hk, hsg⟩
+  · exact mLin (b := A.fsE) (ws := cellsList D.S) (by simp [linA, vkLin]) e0 (by omega)
+      (by rw [cellsList_length]; omega)
+  · exact mLin (b := A.curE) (ws := D.xs) (by simp [linA, vkLin]) e1 (by omega) (by omega)
+  · exact mLin (b := A.rhoE) (ws := D.chis.take D.τ ++ ((⟨D.S, []⟩ : Fs).squeezeN 1).1)
+      (by simp [linA, vkLin]) e3 (by omega) (by omega)
+  · exact mLin (b := A.wtsE) (ws := D.cs ++ D.es) (by simp [linA, vkLin]) e4 (by omega)
+      (by rw [List.length_append]; omega)
+  · exact mLin (b := A.zvE) (ws := D.point) (by simp [linA, vkLin]) e7 (by omega) (by omega)
+  · exact mLin (b := A.slE) (ws := D.slices) (by simp [linA, vkLin]) e8 (by omega) (by omega)
+  · exact mBuf (b := vkB54 fs fp) (ws := (D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny))
+      (by rw [bufA_eq]; simp) e54 (by omega) (by simp [rec0]; omega)
+  · exact mBuf (b := D.b84 fs fp) (ws := (D.claims fs A.rhoE A.wtsE fps).take 286) (by rw [bufA_eq]; simp)
+      e84 (by omega) (by simp [claims_len h]; omega)
+  · exact mBuf (b := D.b88 fs fp) (ws := (vkEqTab (D.inst.take 4) 4).take 30) (by rw [bufA_eq]; simp)
+      e88 (by omega) (by simp [vkEqTab_len h]; omega)
+  · exact mLin (b := A.rhoE) (ws := D.chis.take D.τ ++ ((⟨D.S, []⟩ : Fs).squeezeN 1).1)
+      (by simp [linA, vkLin]) (val57 h hc) (by omega) (by omega)
+  · exact mBuf (b := vkB54 fs fp) (ws := (D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny))
+      (by rw [bufA_eq]; simp) (val707 h hc) (by omega)
+      (by rw [hd13]; simp [rec0, hws13, hrL]; omega)
+  · exact mLin (b := A.zvE) (ws := D.point) (by simp [linA, vkLin]) e708 (by omega) (by omega)
+  · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
+    exact mOut 11 (by norm_num) (b := layRunAt cert (firstOf 11) (fps.getD 11 0))
+      (ws := cellsList ((D.layer 11).betaSt (firstOf 11))) (by rw [hL]; simp) e643 (by omega)
+      (by rw [cellsList_length]; omega)
+  · exact mOut 14 (by norm_num) (b := q6) (ws := cellsList D.P6.2.2.state) (by rw [hl6]; simp) e712 (by omega) (by rw [cellsList_length]; omega)
+  · exact mLin (b := A.curE) (ws := D.xs) (by simp [linA, vkLin]) e713 (by omega) (by omega)
+  · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
+    have := hchs 11 (by norm_num)
+    exact mOut 11 (by norm_num) (b := layBase fs fps 11) (ws := (D.layer 11).chs (firstOf 11))
+      (by rw [hL]; simp [layerBufs_eq]) (val1253 h hc) (by omega) (by omega)
+  · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
+    have := hy 11 (by norm_num)
+    have := locPt_length h (k := 11) (by norm_num)
+    exact mOut 11 (by norm_num) (b := layBase fs fps 11 + (D.layer 11).y + 33)
+      (ws := (D.layer 11).locPt (firstOf 11)) (by rw [hL]; simp [layerBufs_eq]) (val1358 h hc)
       (by omega) (by omega)
-  · exact mOwn (b := B + (D.τ - 3)) (ws := D.rl) (by rw [hO]; simp) a90 (by omega)
-      (by rw [rl_length]; omega)
-  · exact mOwn (b := B + D.o201) (ws := D.claims B ls) (by rw [hO]; simp) a201 (by omega)
-      (by rw [claims_length h]; omega)
-  · exact mOwn (b := B + D.τ + 288) (ws := eqLevels (D.chis.take 4) 4) (by rw [hO]; simp) a203
-      (by omega) (by rw [eqLevels_length (by simp; omega)]; norm_num; omega)
-  · exact mOwn (b := B + D.o274) (ws := eqLevels D.rl 5) (by rw [hO]; simp) a274 (by omega)
-      (by rw [eqLevels_length (by rw [rl_length])]; norm_num; omega)
-  · exact mOwn (b := B + D.τ + 380) (ws := eqKernel D.seg) (by rw [hO]; simp) a382 (by omega)
-      (by rw [eqKernel_length, seg_length]; norm_num; omega)
-  · exact mLin (b := zvE) (ws := D.op) (by simp) (by rw [e3691, ptr_mul_gen]) (by omega)
-      (by omega)
-  · exact mLin (b := curE) (ws := D.xs) (by simp) e3699 (by omega) (by omega)
-  · exact mOwn (b := B) (ws := D.c0.point) (by rw [hO]; simp) (by rw [e3711, ptr_mul_gen])
-      (by omega) (by omega)
-  · exact mOwn (b := B + D.τ + 382) (ws := eqLevels D.I.1 4) (by rw [hO]; simp) a3987 (by omega)
-      (by rw [eqLevels_length (by rw [I1_length h])]; norm_num; omega)
-  · exact mLin (b := curE) (ws := D.xs) (by simp) e4115 (by omega) (by omega)
-  · exact mLin (b := zvE + qkeccakVarsCap) (ws := D.point) (by simp)
-      (by rw [e4107, ptr_mul_gen, ptr_mul_gen]) (by unfold qkeccakVarsCap; omega)
-      (by unfold qkeccakVarsCap; omega)
-  · exact mLay 11 (by norm_num) (b := ls 11) (ws := (D.layer 11).chs (firstOf 11))
-      (by simp [layerBufs_eq]) (by rw [e4978, ptr_mul_gen]) (by omega)
-      (by rw [hchs 11 (by norm_num)]; omega)
-  · exact mLay 11 (by norm_num) (b := ls 11 + (D.layer 11).y + 77)
-      (ws := (D.layer 11).locPt (firstOf 11)) (by simp [layerBufs_eq]) e5212 (by omega)
-      (by rw [hlocL 11 (by norm_num)]; omega)
-  · exact mLay 11 (by norm_num) (b := ls 11 + (D.layer 11).y + 88)
+  · obtain ⟨rp, hL⟩ := lay 11 (by norm_num)
+    have := hy 11 (by norm_num)
+    exact mOut 11 (by norm_num) (b := layBase fs fps 11 + (D.layer 11).y + 44)
       (ws := lanesOut ((D.layer 11).locPt (firstOf 11)) ((D.layer 11).beta (firstOf 11)).1)
-      (by simp [layerBufs_eq]) e6363 (by omega) (by rw [lanesOut_length]; omega)
+      (by rw [hL]; simp [layerBufs_eq]) (val2611 h hc) (by omega) (by rw [lanesOut_length]; omega)
   · -- a step's
-    obtain ⟨hpp, hfl⟩ := step_ptrs h hm hσd hs h17 a201
-    simp only [stepGroups, List.mem_append, List.mem_cons, List.not_mem_nil, or_false,
-      Prod.mk.injEq] at hsg
-    rcases hsg with ⟨rfl, rfl, rfl⟩ | hsg
-    · rcases s with _ | k
-      · exact mOwn (b := B) (ws := D.c0.point) (by rw [hO]; simp) (a := B + (D.τ - 4))
-          (by rw [hpp, ptr_mul_gen]; rfl) (by omega) (by omega)
-      · exact mLay k (by omega) (b := ls k) (ws := (D.layer k).chs (firstOf k))
-          (by simp [layerBufs_eq]) (a := ls k + (D.τ - 4)) (by rw [hpp, ptr_mul_gen]; rfl)
-          (by omega) (by rw [hchs k (by omega)]; omega)
-    · rcases s with _ | k
-      · simp at hsg
-      · simp only [show k + 1 ≠ 0 by omega, ↓reduceIte, List.mem_map, List.mem_range,
-          Prod.mk.injEq] at hsg
-        obtain ⟨j, hj, rfl, rfl, rfl⟩ := hsg
-        exact mLay k (by omega) (b := ls k + (D.layer k).y + 113)
-          (ws := flipsOf (laterWeights (lanesOut ((D.layer k).locPt (firstOf k))
-            ((D.layer k).beta (firstOf k)).1) (eqKernel (((D.layer k).locPt (firstOf k)).take 6))))
-          (by simp [layerBufs_eq]) (a := ls k + (D.layer k).y + 113)
-          (by rw [hfl (by omega) j hj]; rfl) (by omega) (by simp [flipsOf]; omega)
+    have hk12 : k < 12 := by omega
+    obtain ⟨rp, hL⟩ := lay k hk12
+    have := hy k hk12
+    simp only [stepGroups, List.mem_cons, List.mem_map, List.mem_range, Prod.mk.injEq] at hsg
+    rcases hsg with ⟨rfl, rfl, rfl⟩ | ⟨j, hj, rfl, rfl, rfl⟩
+    · have := hchs k hk12
+      have e := valStepPt h hc (s := k + 1) (by omega) (by omega)
+      rw [Nat.add_sub_cancel] at e
+      rw [e]
+      exact mOut k (by omega) (b := layBase fs fps k) (ws := (D.layer k).chs (firstOf k))
+        (by rw [hL]; simp [layerBufs_eq]) rfl (by omega) (by omega)
+    · have e := valStepFl h hc (s := k + 1) (by omega) (by omega) hj
+      rw [Nat.add_sub_cancel] at e
+      rw [e]
+      exact mOut k (by omega) (b := layBase fs fps k + (D.layer k).y + 69)
+        (ws := flipsOf (laterWeights (lanesOut ((D.layer k).locPt (firstOf k)) ((D.layer k).beta (firstOf k)).1)
+          (eqKernel (((D.layer k).locPt (firstOf k)).take 6))))
+        (by rw [hL]; simp [layerBufs_eq]) rfl (by omega) (by simp [flipsOf]; omega)
+
+/-- The three frame runs' atoms are the body's. -/
+theorem vk_addr_mem :
+    Stmt.atom (.frameAddr (.n step0I) (vRun 68 13)) ∈ (fn% «verify_keccak»).body ∧
+    Stmt.atom (.frameAddr (.n 668) (vRun 650 13)) ∈ (fn% «verify_keccak»).body ∧
+    Stmt.atom (.frameAddr (.n (vkE + 6)) (vRun 1107 13)) ∈ (fn% «verify_keccak»).body := by
+  have h : [Stmt.atom (.frameAddr (.n step0I) (vRun 68 13)), .atom (.frameAddr (.n 668) (vRun 650 13)),
+      .atom (.frameAddr (.n (vkE + 6)) (vRun 1107 13))].all (fun t ↦ vkPre.any fun s ↦ stmtEqb s t) = true := by
+    decide +kernel
+  simp only [List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true] at h
+  rw [vk_body, vkT_pre]
+  exact ⟨List.mem_append_left _ (mem_of_any h.1), List.mem_append_left _ (mem_of_any h.2.1),
+    List.mem_append_left _ (mem_of_any h.2.2)⟩
+
+theorem slP_715_15 : slP 715 15 = 1107 := by decide
+
+/-- Two of the body's frame runs of disjoint values lie apart in the frame. -/
+theorem vk_runs_apart
+    (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
+      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
+        cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
+    {p p' r r' : ℕ} (hm : Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ (fn% «verify_keccak»).body)
+    (hm' : Stmt.atom (.frameAddr (.n p') (vRun r' 13)) ∈ (fn% «verify_keccak»).body)
+    (hne : r + 13 ≤ r' ∨ r' + 13 ≤ r) :
+    cert fn_idx% «verify_keccak» (.n r) + 13 ≤ cert fn_idx% «verify_keccak» (.n r') ∨
+      cert fn_idx% «verify_keccak» (.n r') + 13 ≤ cert fn_idx% «verify_keccak» (.n r) := by
+  rw [vRun_13] at hm hm'
+  by_contra hc
+  rcases le_total (cert fn_idx% «verify_keccak» (.n r)) (cert fn_idx% «verify_keccak» (.n r')) with h | h
+  · have e := hri _ _ find_vk _ _ _ _ _ _ (mem_blockAtoms hm) (mem_blockAtoms hm')
+      (cert fn_idx% «verify_keccak» (.n r') - cert fn_idx% «verify_keccak» (.n r)) (by simp; omega) 0
+      (by simp) (by omega)
+    rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
+    have := congrArg V.idx e
+    simp only at this
+    omega
+  · have e := hri _ _ find_vk _ _ _ _ _ _ (mem_blockAtoms hm') (mem_blockAtoms hm)
+      (cert fn_idx% «verify_keccak» (.n r) - cert fn_idx% «verify_keccak» (.n r')) (by simp; omega) 0
+      (by simp) (by omega)
+    rw [vRun13_get _ _ (by omega), vRun13_get _ _ (by omega)] at e
+    have := congrArg V.idx e
+    simp only at this
+    omega
+
+/-- **The frame runs**: in the frame, apart, each covered by a `frameAddr` run of the body. -/
+theorem vk_runs (hfit : Lift.RunsFit fs cert)
+    (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
+      Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
+      Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
+      ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
+        cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k']) :
+    (∀ fp, Within (D.Lret cert fp ++ D.Lfr cert fp) fp (fs fn_idx% «verify_keccak»)) ∧
+    (∀ fp, DisjL (D.Lret cert fp ++ D.Lfr cert fp)) ∧
+    ∀ (σ : Val) fp i, Main.RegionL (D.Lret cert fp ++ D.Lfr cert fp) i →
+      ∃ q ∈ runs (vkPre.flatMap (flEvs σ)), fp + cert fn_idx% «verify_keccak» q.1 ≤ i ∧
+        i < fp + cert fn_idx% «verify_keccak» q.1 + q.2 := by
+  obtain ⟨m68, m650, mL⟩ := vk_addr_mem
+  have f68 := runFit hfit find_vk m68
+  have f650 := runFit hfit find_vk m650
+  have fL := runFit hfit find_vk mL
+  have a1 := vk_runs_apart hri m68 m650 (by omega)
+  have a2 := vk_runs_apart hri m68 mL (by omega)
+  have a3 := vk_runs_apart hri m650 mL (by omega)
+  have hb : ∀ {p r : ℕ}, Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ (fn% «verify_keccak»).body →
+      Stmt.atom (.frameAddr (.n p) (vRun r 13)) ∈ vkPre := fun {p r} h ↦ by
+    rw [vk_body, vkT_pre] at h
+    rcases List.mem_append.mp h with h | h
+    · exact h
+    · simp at h
+  simp only [Lret, Lfr, slP_715_15]
+  refine ⟨fun fp q hq ↦ ?_, fun fp ↦ ?_, fun σ fp i ⟨q, hq, h1, h2⟩ ↦ ?_⟩
+  · simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;> simp only [cellsList_length] <;> omega
+  · simp only [List.cons_append, List.nil_append, DisjL, List.pairwise_cons, List.mem_cons,
+      List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq, List.Pairwise.nil, cellsList_length,
+      IsEmpty.forall_iff, implies_true, and_true]
+    omega
+  · simp only [List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hq
+    rcases hq with rfl | rfl | rfl <;> simp only [cellsList_length] at h2
+    · exact ⟨_, runs_mem (hb mL), h1, h2⟩
+    · exact ⟨_, runs_mem (hb m68), h1, h2⟩
+    · exact ⟨_, runs_mem (hb m650), h1, h2⟩
 
 end VkData
 

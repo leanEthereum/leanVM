@@ -5,7 +5,7 @@ public import NativeRustcX64.Hasher.FinalizeA
 /-!
 # `Hasher::finalize` (x86-64): the padding
 
-From `Stage2`, `b5a` (`xorb $1, 8(%rsp,%r14)`) XORs `PAD_FIRST` into the byte after the buffered
+From `Stage2`, `b5a` (`xorb $1, 8(%rsp,%r15)`) XORs `PAD_FIRST` into the byte after the buffered
 ones (`Stage3`, `stage3_spec`); the byte of the state after `b5b`'s `PAD_LAST` and lane XORs
 (`b5b_byte`).
 -/
@@ -68,10 +68,10 @@ theorem stage3_spec (hp : Placed code k) {m0 m1 m : MachineData} (hpre : Finaliz
       unfold reg at hrsp
       rw [hrsp]
       apply BitVec.eq_of_toNat_eq
-      have h14 := hs2.r14
-      unfold reg at h14
+      have h15 := hs2.r15
+      unfold reg at h15
       rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-      simp only [BitVec.toNat_add, BitVec.toNat_ofNat, h14,
+      simp only [BitVec.toNat_add, BitVec.toNat_ofNat, h15,
         show (2 : Nat) ^ Width.W64.bits = 2 ^ 64 from rfl]
       omega, trivial⟩
   refine exec_then (hb5a hp) run_b5a hwf (fun _ h => nomatch h) hma fun st hm' hpc => ?_

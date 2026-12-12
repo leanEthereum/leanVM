@@ -43,7 +43,8 @@ def opcodeComponent : Fin 6 → Component K
   | 5 => Arithmetization.opcodeComponent keccakTable
 
 /-- The channels whose coordinate `1` is a read count: the memory and bytecode pulls (§6.2). -/
-def counted (c : RawChannel K) : Bool := c.name = MemPull.name || c.name = BytecodePull.name
+def counted (c : RawChannel K) : Bool :=
+  c.name = MemPull.name || c.name = BytecodePull.name
 
 /-- Opcode table `j` as an M3 table. -/
 def opcodeTable (j : Fin 6) : M3Table K Arithmetization.Direction :=
@@ -91,7 +92,7 @@ def countCols : Fin 6 → List ℕ
   | 2 => [5, 6]
   | 3 => [10, 11, 12, 13]
   | 4 => [8, 9, 10, 11]
-  | 5 => (List.range 27).map (65 + ·)
+  | 5 => (List.range 31).map (97 + ·)
 
 /-- What the kernel decides of opcode table `t`: its constraints and its messages have degree at
 most two, its messages read within its width, it has no more count columns than push flushes and

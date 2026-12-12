@@ -7,6 +7,7 @@
 module
 
 public import LeanVM.Guest.DecodeR.DecodeSites
+public import LeanVM.Guest.EndFinal
 import LeanVM.Guest.DecodeBounds
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.main
@@ -33,7 +34,8 @@ open LeanVM.Extraction.Fast
 /-- A child's read off the sites, at a dictionary whose lane table holds the powers and whose
 frame map is the replayed one. -/
 theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀)
-    {input : PublicInput} {t : Execution guestProgram} (hv : ValidExecution guestProgram input t)
+    (hD : End.DecoderObligations) {input : PublicInput}
+    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t)
     (hd : PowsOK d' tagLanes (2 ^ max t.logMemorySize guestProgram.logSize))
     (hframes : framesR d' t.memory =
       frameVFastN (preTest (readTable (powTable t.logMemorySize) t.memory))
@@ -67,21 +69,24 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
   have hV : framesR d' t.memory = fun k ↦ replayFrameV t.memory (canonIndex k) := by
     rw [hframes, readTable_powTable hκ64, statesTable_eq hκ64]
     funext k
-    rw [frameVFastN_eq, replayFrameV, readIn_powIndex hκ64, frameVWith_eq_frameVFast]
+    rw [frameVFastN_eq, replayFrameV, readIn_powIndex hκ64]
+    exact congrFun (frameVWith_eq_frameVFast _ t.memory.read).symm _
   have hrN : r = vsPiOfN t.memory.read (framesR d' t.memory (fn_idx% verify_sub)
-      (subArgs t.memory.read (End.mainValWith t.memory.read) c) []) (framesR d' t.memory)
-      (cursorLenWith (dlR d' dl₀)) := by
+      (subArgs t.memory.read (End.mainValWith t.memory.read) c) [])
+      (framesR d' t.memory) (cursorLenWith (dlR d' dl₀)) := by
     rw [hr, subArgsR_eq, vsPiR_eq d' hls, hrd]
   have hcK : c < nKids (Check.valG t.memory 1 (certOf 1)) := by
-    rw [mw_eq, gLogR_eq hdl', hrd, hσ] at hc
+    rw [mw_eq d' t.memory, gLogR_eq hdl', hrd, hσ] at hc
     exact hc
-  have h1 := End.kid_scalars_le hv hcK
+  have h1 := End.kid_scalars_le hD hv hcK
   unfold kidFrame at h1
-  have h2 := End.vsPiOfN_openings_count t.memory.read (framesR d' t.memory (fn_idx% verify_sub)
-    (subArgs t.memory.read (End.mainValWith t.memory.read) c) []) (framesR d' t.memory)
+  have h2 := End.vsPiOfN_openings_count t.memory.read (framesR d' t.memory
+    (fn_idx% verify_sub) (subArgs t.memory.read
+      (End.mainValWith t.memory.read) c) []) (framesR d' t.memory)
     (cursorLenWith (dlR d' dl₀))
-  have h3 := (End.vsPiOfN_openings t.memory.read (framesR d' t.memory (fn_idx% verify_sub)
-    (subArgs t.memory.read (End.mainValWith t.memory.read) c) []) (framesR d' t.memory)
+  have h3 := (End.vsPiOfN_openings t.memory.read (framesR d' t.memory
+    (fn_idx% verify_sub) (subArgs t.memory.read
+      (End.mainValWith t.memory.read) c) []) (framesR d' t.memory)
     (cursorLenWith (dlR d' dl₀))).2
   rw [← hrN] at h2 h3
   refine ⟨?_, h2.1, fun phase hp o ho ↦ ⟨h3 phase hp o ho, h2.2 phase hp o ho⟩⟩
@@ -94,8 +99,9 @@ theorem kidRead_valid_of {d' : Dict} {dl₀ : K → Option ℕ} (hdl : DiscreteL
 the replay's dictionary: at most `8192` scalars and `362` openings, each leaf of at most `128`
 words at a position below `2^64`. -/
 theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntries)
-    {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀) {input : PublicInput}
-    {t : Execution guestProgram} (hv : ValidExecution guestProgram input t) {c : ℕ} :
+    {dl₀ : K → Option ℕ} (hdl : DiscreteLogSpec dl₀)
+    (hD : End.DecoderObligations) {input : PublicInput} {t : Execution guestProgram}
+    (hv : ValidExecution guestProgram input t) {c : ℕ} :
     let d' := replayR dl₀ guestProgram t.memory genPows t.stepCount
       (tablesR d t.logMemorySize guestProgram) Registers.initial
     c < gLogR d' dl₀ (mw cellTabs d' t.memory (val% «main» "meta[6]")) →
@@ -105,7 +111,7 @@ theorem kidRead_valid {d : Dict} (hl : Fresh d tagLanes) (he : Fresh d tagEntrie
       ∀ phase ∈ r.openings, ∀ o ∈ phase, o.leaf.length ≤ 128 ∧ o.leafIndex < 2 ^ 64 := by
   intro d' hc r
   obtain ⟨hd, hframes⟩ := framesR_replay hl he hdl hv
-  exact kidRead_valid_of hdl hv hd hframes hc rfl
+  exact kidRead_valid_of hdl hD hv hd hframes hc rfl
 
 end
 

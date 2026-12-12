@@ -1,4 +1,5 @@
 import LeanVM.Arithmetization.Soundness.Theorem
+import LeanVM.Arithmetization.Completeness.Theorem
 import LeanVMTests.Arithmetization.Completeness.Fixture
 
 /-!

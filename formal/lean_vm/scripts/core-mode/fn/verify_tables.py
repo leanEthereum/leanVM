@@ -13,14 +13,14 @@ it needs nonnegative are on the whole box: `lt a b` (`F_b - F_a - 1`), `subR q r
 product `m`: `r`'s bounds hold `F_m + q.off - r.off + q`'s), under branch conditions (the arms used, the others
 dropped)."""
 import fnrules
-from fnrules import I, val, lean_def
+from fnrules import I, val, lean_def, guest_const
 
 
 # its arms' growing blocks, its buffers through its hinted order (`perm`), a run up to a bound over values before one up
 # to a constant (`vthi`), the bounds its exponent family proves stated (`lastres`)
 FEATURES = {'verify_tables': [{'armblock', 'perm', 'vthi', 'lastres'}]}
 
-# `g_bus_mu`'s exponent below `33`, `dims_g[0]`'s too and `dims_g[1..6]`'s below `31` (`Res.expFacts`, `EndExec.VtPQ`), as
+# `g_bus_mu`'s exponent below `33`, `dims_g[0]`'s too and `dims_g[1..N_TABLES]`'s below `31` (`Res.expFacts`, `EndExec.VtPQ`), as
 # its Lean data says
 EXP_FACTS = lean_def('verify_tables', 'Data', 'expFacts')
 
@@ -36,9 +36,9 @@ VT_ST, VT_STREAM = val('verify_tables', 'cursor@5'), val('verify_tables', 'strea
 
 
 def vt_st_sub(k, c):
-    """`CoreMode.vtStC`: a read `c` words past its table sumcheck's last cursor, `c < 153`, one of its stream's
-    `[stream]·[0, 8192)`."""
-    if k == 'verify_tables' and c[0] == ((VT_ST, 1),) and c[1] < 153:
+    """`CoreMode.vtStC`: a read `c` words past its table sumcheck's last cursor, `c < N_COL_EVALS`, one of its
+    stream's `[stream]·[0, 8192)`."""
+    if k == 'verify_tables' and c[0] == ((VT_ST, 1),) and c[1] < guest_const('N_COL_EVALS'):
         return ('sub', c, ((((VT_STREAM, 1),), 0), 1, ('num', 0), ('num', 8192)))
     return None
 
@@ -58,9 +58,20 @@ def ghost(k, r):
 
 
 def res_filter(k, r):
-    """With `lastres`, the residuals the solver states are of its families."""
+    """With `lastres`, the residuals the solver states are of its families, or a top-level range check's bound (the
+    grind's windows, `Res.rcBound`)."""
     return k != 'verify_tables' or 'lastres' not in I.F or vt_exp(k, r) or vt_perm(k, r) or \
-        (r[0] == 'sub' and vt_st_sub(k, r[1]) == r)
+        (r[0] == 'sub' and vt_st_sub(k, r[1]) == r) or rc_lt(k, r)
+
+
+def rc_lt(k, r):
+    """`e(x) < n`, `x` range checked at the top level below `g^N`, `64 < N <= n` (a smaller bound's index reads go by
+    `pts_idx`'s points, whose `evs` witness the heap items do not take)."""
+    import callcres
+    if r[0] != 'lt' or r[1][0] != 'val' or r[2][0] != 'num':
+        return False
+    N = callcres.rc_bound_top(I.CORE[k][1], r[1][1])
+    return N is not None and 64 < N <= r[2][1]
 
 
 def fact(EM, base):
@@ -77,8 +88,9 @@ def fact(EM, base):
         return [self.use(('vtexp', a, b, g), wr)]
     return f
 
-NS = 9                       # slacks: a, b, c0..c5, d
-UB = (13, 32) + (32,) * 6 + (32,)
+NT = guest_const('N_TABLES')
+NS = NT + 3                  # slacks: a, b, c0..c{NT-1}, d
+UB = (13, 32) + (32,) * NT + (32,)
 CAPE = 2 ** 62
 FUEL = 4
 
@@ -86,7 +98,7 @@ FUEL = 4
 def lin(c, **kw):
     v = [0] * NS
     for k, x in kw.items():
-        v[{'a': 0, 'b': 1, 'd': 8}[k] if k in ('a', 'b', 'd') else 2 + int(k[1:])] = x
+        v[{'a': 0, 'b': 1, 'd': NS - 1}[k] if k in ('a', 'b', 'd') else 2 + int(k[1:])] = x
     return (c, tuple(v))
 
 
@@ -105,7 +117,7 @@ def maxv(f):
     return f[0] + sum(max(0, x * u) for x, u in zip(f[1], UB))
 
 
-# `g_bus_mu`, and `dims_g`'s words' copies `kb[1 + j]`, `j < 7` (consecutive values)
+# `g_bus_mu`, and `dims_g`'s words' copies `kb[1 + j]`, `j < NT + 1` (consecutive values)
 VT_MU, VT_KB = val('verify_tables', 'g_bus_mu'), val('verify_tables', 'kb[1]')
 
 
@@ -113,7 +125,7 @@ def base(x):
     """`CoreMode.vtBaseN`: the words of the slacks."""
     GB = I.GB
     if x >= GB:
-        x = x - GB + VT_KB if x - GB < 7 else None
+        x = x - GB + VT_KB if x - GB < NT + 1 else None
         if x is None:
             return None
     if x == VT_MU:
@@ -122,7 +134,7 @@ def base(x):
         return lin(19, a=1, b=-1)
     if x == VT_KB:
         return lin(19, a=1, d=-1)
-    if VT_KB + 1 <= x < VT_KB + 7:
+    if VT_KB + 1 <= x < VT_KB + NT + 1:
         return lin(19, a=1, b=-1, **{'c%d' % (x - VT_KB - 1): -1})
     return None
 
@@ -263,7 +275,7 @@ ATOMS = lean_def('verify_tables', 'ExpDefs', 'vtAtoms')
 def own_gen():
     """`CoreMode.vtForms`: the form of each value of its slacks' words, their ghosts and its atoms that has one, by
     value, which the kernel checks once against `vtF` (`vtForms_ok`)."""
-    xs = {VT_MU, VT_ZC} | {VT_KB + j for j in range(7)} | {I.GB + j for j in range(7)} | \
+    xs = {VT_MU, VT_ZC} | {VT_KB + j for j in range(NT + 1)} | {I.GB + j for j in range(NT + 1)} | \
         {v for a in ATOMS for v in a[1:] if isinstance(v, int)}
     rows = ['(%d, (%d, [%s]))' % (x, f[0], ', '.join(map(str, f[1])))
             for x in sorted(xs) for f in [form(ATOMS, FUEL, x)] if f is not None]
@@ -302,8 +314,12 @@ def rv(v0, r):
     return v0 if r == 0 else v0 + 13 + 20 * (r - 1)
 
 
-SIDES = [([rv(val('verify_tables', 'gi@1'), r) for r in range(9)], 0, 9),
-         ([rv(val('verify_tables', 'gi@10'), r) for r in range(6)], 18, 24)]
+# each side's ranks' values, from its first rank's read of the hinted order (`gi`): push, then count, by its groups
+# (`SIDE_GROUP_START`)
+_SGS = fnrules.guest_arr('SIDE_GROUP_START')
+_NP, _NC = _SGS[1] - _SGS[0], _SGS[3] - _SGS[2]
+SIDES = [([rv(val('verify_tables', 'gi@1'), r) for r in range(_NP)], _SGS[0], _SGS[1]),
+         ([rv(val('verify_tables', 'gi@%d' % (_NP + 1)), r) for r in range(_NC)], _SGS[2], _SGS[3])]
 
 
 def vt_perm(k, r):
@@ -365,6 +381,29 @@ def count_parts(g, OPS):
     return [dict(mod='VsCountData', key=3, tables=[vscount.opdef(
         OPS, 'kcVtW', '`verify_tables`\' instructions (`B1.VerifySub.vtWB Count.vsWords`).',
         lambda k: C.weight(k, vscount.L('verify_tables')))])]
+
+# a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0) (`sigc.SPONGE`)
+SPONGE = {k: (0, 0) for k in fnrules.names('verify_tables')}
+
+import sigseed as S  # noqa: E402
+
+# a round record's words (`ROUND_SLOTS`: the sponge's pointer, the cursor, the claim), the sponge's cells a permutation
+# keeps past its pointer (`sigc.SPONGE_CELLS`)
+_RS = guest_const('ROUND_SLOTS')
+_SP = range(8, guest_const('KECCAK_STATE'))
+_ROW = S.run(S.cell(0, [(2, _RS), (4, 1)]), S.num(0), S.num(1), 1, 0)
+_NXT = S.run(S.cell(0, [(4, 1)]), S.ex(2), S.ex(3), _RS, _RS)
+
+# its rounds loop (`xk, g_zc_n, zc_rounds, tabs, zc_rk, zc_cprod`): record `xk` of `zc_rounds` read, its sponge's cells
+# past its pointer, the stream past its cursor (its caller's, `ST_LOOPS`) and `zc_cprod[xk]`; the next records written,
+# each with its sponge's cells, the challenges `zc_rk` and the products `zc_cprod` past `xk`
+CONTRACTS = {'verify_tables_loop0': S.sig(
+    range(8), 8, [], pre=[S.cell(0, [(2, 1), (7, 1)])] + [S.cell(k, [(2, _RS), (4, 1)]) for k in range(_RS)],
+    preR=[_ROW, '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + VT_STREAM)],
+    term=[S.lt(S.ex(2), S.ex(3))], preP=[S.prun(_ROW, _SP)],
+    postL=[S.run(S.cell(0, [(4, 1)]), S.ex(2), S.ex(3), _RS, _RS + f) for f in range(_RS)] +
+    [S.run(S.cell(0, [(6, 1)]), S.ex(2), S.ex(3), 1, 0), S.run(S.cell(0, [(7, 1)]), S.ex(2), S.ex(3), 1, 1)],
+    postLP=[S.prun(_NXT, _SP)])}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to
 # it alone may change, by hand

@@ -7,6 +7,7 @@ import LeanVM.Ram.Price.Extractor.LinkKit
 import LeanVM.Ram.Price.Decoder.LinkBytes
 public import LeanVM.Ram.Price.Decoder.LinkKit
 public import LeanVM.Ram.Decoder.CompiledEntry
+public import LeanVM.Ram.Price.Decoder.LinkSplit
 
 /-!
 # Compiled prices: the coverage table's searches
@@ -171,9 +172,10 @@ end LeanVM.Ram.Price.Dec
 /-!
 # Compiled prices: a child's statement and claims
 
-A table's claim (`xmssAtR`, `sphincsAtR`, `Guest/DecodeR/Main.lean`) is `4` words read and their
-bytes written; a child's statement (`kidStmtR`) its slots found by search (`kidSlotsIn`) and a
-claim per slot, its DA digest, its deferred claim: **`kidStmt_le`**, linear in its claims.
+A table's claim (`claimAtR`, `Guest/DecodeR/Main.lean`) is `5` words read (`claimFromR_le`); a
+child's statement (`kidStmtR`) its slots found by search (`kidSlotsIn`) and a claim per slot read
+as a key and a message (`claimParse`), its DA digest, its deferred claim: **`kidStmt_le`**,
+`kidClaim` a claim.
 -/
 
 namespace LeanVM.Ram.Price.Dec
@@ -189,52 +191,38 @@ variable {d : Dict} {κ : ℕ} {dl₀ : K → Option ℕ} {pdl₀ : K → ℕ} {
 
 /-! ## A table's claims -/
 
-/-- **A leanXMSS claim**, `4` words, their bytes. -/
-theorem xmssAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (x : K) :
-    xmssAtR.c0.price d L x ≤ 34500 := by
-  have := wordsFromR_le (h L) 4 x (by omega)
-  rw [xmssAtR.c0.price_eq]
-  bound_by [Closed.getD_le, cellPairBytes_le]
+/-- **A claim's five cells from the cell at `x`**, read. -/
+theorem claimFromR_le {L : MemoryImage κ} {cW cL : ℕ} (h : ReadOK d L dl₀ pdl₀ cW cL) (x : K) :
+    claimFromR.c0.price d L x ≤ 5 * cW + 2000 := by
+  have := h.word x
+  have := h.word (x * Parameters.g)
+  have := h.word (x * Parameters.g * Parameters.g)
+  have := h.word (x * Parameters.g * Parameters.g * Parameters.g)
+  have := h.word (x * Parameters.g * Parameters.g * Parameters.g * Parameters.g)
+  rw [claimFromR.c0.price_eq]
+  bound_ops
   link_norm
   omega
 
-/-- **A leanSPHINCS claim**, `4` words, their bytes. -/
-theorem sphincsAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (x : K) :
-    sphincsAtR.c0.price d L x ≤ 34500 := by
-  have := wordsFromR_le (h L) 4 x (by omega)
-  rw [sphincsAtR.c0.price_eq]
-  bound_by [Closed.getD_le, cellPairBytes_le]
+/-- **A table's claim**: its five cells, at slot `s < 2^40`, read. -/
+theorem claimAt_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) {s : ℕ} (hs : s < 2 ^ 40) :
+    claimAtR.c0.price d L a s ≤ 60000 := by
+  have := cellPow_le (c := 5 * s) (k := 43) (by omega) (by omega)
+  have := claimFromR_le (h L) (a * addressOfIndex (5 * s))
+  rw [claimAtR.c0.price_eq]
+  bound_ops
   link_norm
   omega
 
 /-- The claims of the slots `ss`, each below `2^40`. -/
-theorem xmssSlots_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) :
-    ∀ ss : List ℕ, (∀ s ∈ ss, s < 2 ^ 40) → xmssSlotsR.c0.price d L a ss ≤ ss.length * 63200 + 54
-  | [], _ => by rw [xmssSlotsR.c0.price_eq]; link_norm; omega
+theorem claims_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) :
+    ∀ ss : List ℕ, (∀ s ∈ ss, s < 2 ^ 40) → claimsR.c0.price d L a ss ≤ ss.length * 63200 + 54
+  | [], _ => by rw [claimsR.c0.price_eq]; link_norm; omega
   | s :: ss, hs => by
-    have ih := xmssSlots_le h L a ss fun x hx ↦ hs x (List.mem_cons_of_mem _ hx)
-    have h0 := hs s List.mem_cons_self
-    have := cellPow_le (c := 4 * s) (k := 42) (by omega) (by omega)
-    have := xmssAt_le h L (a * addressOfIndex (4 * s))
-    rw [xmssSlotsR.c0.price_eq]
+    have ih := claims_le h L a ss fun x hx ↦ hs x (List.mem_cons_of_mem _ hx)
+    have := claimAt_le h L a (hs s List.mem_cons_self)
+    rw [claimsR.c0.price_eq]
     simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    bound_ops
-    link_norm
-    rw [Nat.mul_succ]
-    omega
-
-theorem sphincsSlots_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) :
-    ∀ ss : List ℕ, (∀ s ∈ ss, s < 2 ^ 40) →
-      sphincsSlotsR.c0.price d L a ss ≤ ss.length * 63200 + 54
-  | [], _ => by rw [sphincsSlotsR.c0.price_eq]; link_norm; omega
-  | s :: ss, hs => by
-    have ih := sphincsSlots_le h L a ss fun x hx ↦ hs x (List.mem_cons_of_mem _ hx)
-    have h0 := hs s List.mem_cons_self
-    have := cellPow_le (c := 4 * s) (k := 42) (by omega) (by omega)
-    have := sphincsAt_le h L (a * addressOfIndex (4 * s))
-    rw [sphincsSlotsR.c0.price_eq]
-    simp only [List.length_cons, Nat.lt_add_one, ↓reduceIte]
-    bound_ops
     link_norm
     rw [Nat.mul_succ]
     omega
@@ -243,17 +231,17 @@ theorem sphincsSlots_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a
 
 /-- `x ^ n` in `E` by squaring, `n < 2^k`: at most `k` rounds. -/
 theorem powSqE_le (a : E) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
-    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c1.price a n ≤ k * 2846 + 113
+    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price a n ≤ k * 2846 + 113
   | 0, n, hn, _ => by
     obtain rfl : n = 0 := by omega
-    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c1.price_eq]
+    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price_eq]
     simp only [↓reduceIte]
     bound_ops
     link_norm
     omega
   | k + 1, n, hn, hk => by
     have hn64 : n < 2 ^ 64 := lt_of_lt_of_le hn (Nat.pow_le_pow_right (by omega) hk)
-    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c1.price_eq]
+    rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price_eq]
     rcases Nat.eq_zero_or_pos n with rfl | hpos
     · simp only [↓reduceIte]
       bound_ops
@@ -291,17 +279,15 @@ theorem daDigest_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (p : E
   link_norm
   omega
 
-@[simp] theorem length_xmssSlotsR {κ : ℕ} (L : MemoryImage κ) (a : K) :
-    ∀ ss : List ℕ, (xmssSlotsR d L a ss).length = ss.length
+@[simp] theorem length_claimsR {κ : ℕ} (L : MemoryImage κ) (a : K) :
+    ∀ ss : List ℕ, (claimsR d L a ss).length = ss.length
   | [] => rfl
-  | _ :: ss => congrArg (· + 1) (length_xmssSlotsR L a ss)
-
-@[simp] theorem length_sphincsSlotsR {κ : ℕ} (L : MemoryImage κ) (a : K) :
-    ∀ ss : List ℕ, (sphincsSlotsR d L a ss).length = ss.length
-  | [] => rfl
-  | _ :: ss => congrArg (· + 1) (length_sphincsSlotsR L a ss)
+  | _ :: ss => congrArg (· + 1) (length_claimsR L a ss)
 
 /-! ## A child -/
+
+/-- **A child's claim**: its slot found, its five cells read, read as a key and a message. -/
+abbrev kidClaim : ℕ := 78300 + claimParse + 1000
 
 /-- A region's tables: its marks (`Marks`), its slots below `2^40`. -/
 structure Region (r : Array ℕ × Array ℕ) : Prop where
@@ -331,8 +317,8 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
     (L : MemoryImage κ) {tx ts : Array ℕ × Array ℕ} (hx : Region tx) (hs : Region ts) {c : ℕ}
     (hc : c < 2 ^ 34) :
     kidStmtR.c0.price T d L dl₀ pdl₀ tx ts c ≤
-      (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * 78300 +
-        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * 78300 + 453317 + 2 * Dl := by
+      (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * kidClaim +
+        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * kidClaim + 453317 + 2 * Dl := by
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1074 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have hgl : ∀ x, gLogRC.price d dl₀ pdl₀ x ≤ 306 + Dl + 250 := gLogR_le (h L)
   have := cellPow_le (c := c) (k := 34) (by omega) (by omega)
@@ -347,7 +333,7 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   have hb := gLogR_lt d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1)))
   rw [kidStmtR.c0.price_eq]
   bound_by [hmw, hgl]
-  simp only [kidStmtR, length_xmssSlotsR, length_sphincsSlotsR]
+  simp only [kidStmtR, List.length_map, length_claimsR]
   generalize gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex c)) = a at *
   generalize gLogR d dl₀ (wordR d L ((mw T d L (val% «main» "written")).limb 0 * addressOfIndex (c + 1))) = b at *
   have hn := countIn_lt hx.marks.size a b
@@ -355,11 +341,28 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
   have := kidSlotsIn_le hx.marks tx.2 (a := a) (b := b) (by omega) (by omega)
   have := kidSlotsIn_le hs.marks ts.2 (a := a + LeanVM.Guest.Fast.countIn tx.1 a b) (b := b)
     (by omega) (by omega)
-  have := xmssSlots_le h L ((mw T d L 47).limb 0) (LeanVM.Guest.Fast.kidSlotsIn tx.1 tx.2 a b)
-    fun s hs' ↦ mem_kidSlotsIn_lt hx hs'
-  have := sphincsSlots_le h L ((mw T d L 48).limb 0)
+  have := claims_le h L ((mw T d L (val% «main» "lx_table")).limb 0)
+    (LeanVM.Guest.Fast.kidSlotsIn tx.1 tx.2 a b) fun s hs' ↦ mem_kidSlotsIn_lt hx hs'
+  have := claims_le h L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
     (LeanVM.Guest.Fast.kidSlotsIn ts.1 ts.2 (a + LeanVM.Guest.Fast.countIn tx.1 a b) b)
     fun s hs' ↦ mem_kidSlotsIn_lt hs hs'
+  have := map_le Node.LeanXmssClaim.ofClaim (fun x ↦ decStmtRC.lam0.price x + capture 0)
+    (c := claimParse + 100) (claimsR d L ((mw T d L (val% «main» "lx_table")).limb 0)
+      (LeanVM.Guest.Fast.kidSlotsIn tx.1 tx.2 a b)) fun x _ ↦ by
+    have := xmssOfClaimR_le x
+    rw [decStmtRC.lam0.price_eq]
+    link_norm
+    omega
+  have := map_le Node.LeanSphincsClaim.ofClaim (fun x ↦ decStmtRC.lam1.price x + capture 0)
+    (c := claimParse + 100) (claimsR d L ((mw T d L (val% «main» "lean_sphincs_table")).limb 0)
+      (LeanVM.Guest.Fast.kidSlotsIn ts.1 ts.2 (a + LeanVM.Guest.Fast.countIn tx.1 a b) b))
+    fun x _ ↦ by
+    have := sphincsOfClaimR_le x
+    rw [decStmtRC.lam1.price_eq]
+    link_norm
+    omega
+  simp only [length_claimsR, loop_eq] at *
+  unfold kidClaim claimParse at *
   bound_ops
   link_norm
   omega
@@ -384,8 +387,8 @@ theorem decKid_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
     (L : MemoryImage κ) {tx ts : Array ℕ × Array ℕ} (hx : Region tx) (hs : Region ts) (o : List UInt8)
     {c : ℕ} (hc : c < 2 ^ 34) :
     decKidRC.price T d L dl₀ pdl₀ tx ts o c ≤
-      (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * 78300 +
-        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * 78300 + 902500 + 2 * Dl := by
+      (kidStmtR T d L dl₀ tx ts c).claims.xmss.length * kidClaim +
+        (kidStmtR T d L dl₀ tx ts c).claims.sphincs.length * kidClaim + 902500 + 2 * Dl := by
   have := kidStmt_le h hT L hx hs (pdl₀ := pdl₀) hc
   have := mw_le (h L) hT.main (k := (val% «main» "child_fresh")) (by omega)
   have := cellPow_le (c := 24 * c) (k := 39) (by omega) (by omega)
@@ -400,13 +403,13 @@ theorem decKid_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
 def kidClaims (ks : List Node.Child) : ℕ :=
   (ks.map fun k ↦ k.statement.claims.xmss.length + k.statement.claims.sphincs.length).sum
 
-/-- **The children of the walks `outs`, the first one child `c`**: `78300` a claim, and each
+/-- **The children of the walks `outs`, the first one child `c`**: `kidClaim` a claim, and each
 child's own. -/
 theorem kids_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
     (L : MemoryImage κ) {tx ts : Array ℕ × Array ℕ} (hx : Region tx) (hs : Region ts) :
     ∀ (outs : List (List UInt8)) (c : ℕ), c + outs.length ≤ 2 ^ 34 →
       kidsR.c0.price T d L dl₀ pdl₀ tx ts outs c ≤
-        kidClaims (kidsR T d L dl₀ tx ts outs c) * 78300 + outs.length * (903000 + 2 * Dl) + 76
+        kidClaims (kidsR T d L dl₀ tx ts outs c) * kidClaim + outs.length * (903000 + 2 * Dl) + 76
   | [], c, _ => by
     rw [kidsR.c0.price_eq]
     simp only [List.length_nil]
@@ -421,6 +424,7 @@ theorem kids_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall 
     simp only [kidsR, kidClaims, List.map_cons, List.sum_cons, decKidR] at *
     rw [Nat.succ_mul]
     generalize outs.length * (903000 + 2 * Dl) = Y at *
+    unfold kidClaim claimParse at *
     bound_ops
     link_norm
     omega

@@ -1,13 +1,13 @@
 name = "lean-sphincs-security"
 version = "0.1.0"
-defaultTargets = ["Sphincs", "FORS"]
+defaultTargets = ["Sphincs", "LeanSphincs"]
 
 [leanOptions]
 warningAsError = true
 autoImplicit = false
 relaxedAutoImplicit = false
-# Every module of `FORS` carries the `[Params]` instance (the height, the layers, the FORS shape),
-# which some of its declarations do not use.
+# Every module of `LeanSphincs` carries the `[Params]` instance (the heights, the layers, the FORS
+# shape), which some of its declarations do not use.
 weak.linter.unusedSectionVars = false
 # `[Params]` has no free variables, which `linter.concreteInstances` would reject.
 weak.linter.concreteInstances = false
@@ -55,16 +55,17 @@ rev = "7f64d8b21a0e52d5f84b1a9477e9e65e44edf429"
 [[lean_lib]]
 name = "Sphincs"
 
+# The security proof: the scheme over its two hashes, the random-oracle bound, the random-permutation
+# model's transfer and the bridge to the scheme on bytes. `LeanSphincs.lean` imports every module;
+# `LeanSphincs/Axioms.lean` checks their axioms.
 [[lean_lib]]
-name = "FORS"
-# `FORS.lean` imports every module; `FORS/Axioms.lean` checks their axioms.
-roots = ["FORS", "FORS.Axioms"]
+name = "LeanSphincs"
+roots = ["LeanSphincs", "LeanSphincs.Axioms"]
 
 # The crates' known answers on the statement's schemes, compiled (cli/SignatureKat.lean):
-# leanSPHINCS's EthLib `key_gen`, `sign` and `verify` cases and its known answer on its key
-# generation, signer and verifier, and leanXMSS's known answer on its verifier, public parameter and
-# one-time signer. Not a default target, and no gate runs it: the gate's `scheme-vectors`
-# (`lean_vm`) checks both schemes' verifiers and leanXMSS's signer's side.
+# leanSPHINCS's known answer on its key generation, signer and verifier, and leanXMSS's known answer
+# on its verifier, public parameter and one-time signer. Not a default target: the gate's `lean_sphincs` stage and the
+# `lean-sphincs-formalization` job build and run it.
 [[lean_exe]]
 name = "signature-kat"
 root = "SignatureKat"

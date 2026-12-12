@@ -62,9 +62,9 @@ theorem levelsB_at {c : OsCfg} {logN : ℕ} :
   | _, _ :: _ :: _, [_], hb => by simp [levelsB] at hb
 
 /-- **Each level's words end the stream.** -/
-theorem lvsAt_suffix {logN lane index : ℕ} {levels : List Whir.Level} {s : WhirState} {cap : List E}
+theorem lvsAt_suffix {logN lane index : ℕ} {levels : List Whir.Level} {s : WhirState} {S : KeccakState}
     {R : List (Digest256 × ℕ × ℕ × ℕ)} {xs : List E} {os : List (List Opening)} {w : WhirEnd}
-    {L : List LvAt} (h : LvsAtRun logN lane index levels s cap R xs os w L) :
+    {L : List LvAt} (h : LvsAtRun logN lane index levels s S R xs os w L) :
     ∀ i < L.length, ∃ p, xs = p ++ (L.getD i default).xs
   | 0, hi => ⟨[], by rw [(h.start hi).2.2.2.1]; rfl⟩
   | i + 1, hi => by

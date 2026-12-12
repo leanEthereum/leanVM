@@ -306,7 +306,7 @@ theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicIn
   obtain ⟨_, hb, h⟩ := VerifierProgram.returns_bind h
   iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨_, _, _⟩, -, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨⟨_, _⟩, -, h⟩ := VerifierProgram.returns_bind h
+  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, -, hv⟩ := VerifierProgram.returns_bind h
   obtain ⟨hlog, hpow⟩ := readSizes_shape hl
   rw [← returns_claimed_bytecode hv, verifyBusBalance_bytecodePoint hb, hlog]

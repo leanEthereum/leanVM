@@ -53,6 +53,9 @@ jobs:
     name: leanSPHINCS proofs and ELF verifiers
     needs: proved-assembly
     uses: ./.github/workflows/sig-asm-proofs.yml
+    with:
+      hosted: true
+      cold: true
 
   elf-verifier-aarch64:
     name: ELF verifiers for AArch64 hosts
@@ -131,8 +134,10 @@ jobs:
           path: ${{ runner.temp }}/elf-verifiers
       - name: Check proved leanSPHINCS ELF in Linux wheels (pure Lean)
         if: runner.os == 'Linux'
+        env:
+          CHECKER: ${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}
         run: |
-          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}"
+          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-$CHECKER"
           chmod +x "$bin"
           tmp=$(mktemp -d)
           for whl in dist/*.whl; do
@@ -189,8 +194,10 @@ jobs:
           name: check-linked-elf-bins
           path: ${{ runner.temp }}/elf-verifiers
       - name: Check proved leanSPHINCS ELF in musllinux wheels (pure Lean)
+        env:
+          CHECKER: ${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}
         run: |
-          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ matrix.platform.target == 'aarch64' && 'arm' || 'x64' }}"
+          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-$CHECKER"
           chmod +x "$bin"
           tmp=$(mktemp -d)
           for whl in dist/*.whl; do
@@ -290,11 +297,13 @@ jobs:
           python-version: ${{ matrix.python }}
           architecture: ${{ matrix.platform.python_arch }}
       - name: Check the extensions load without the Visual C++ runtime
+        env:
+          JOB_TOTAL: ${{ strategy.job-total }}
         run: |
           # One matrix row per wheel, so a wheel for an interpreter missing from the matrix fails here.
           set -- dist/*.whl
           printf '%s\n' "$@"
-          test "$#" -eq "${{ strategy.job-total }}"
+          test "$#" -eq "$JOB_TOTAL"
           python -m pip install pefile
           python bindings/python/scripts/check-windows-imports.py dist/*.whl
       - name: Install the wheel into a fresh virtualenv
@@ -305,9 +314,11 @@ jobs:
           "$venv/Scripts/python" -m pip install --only-binary :all: pytest
       - name: Sign, verify and aggregate through the installed wheel
         working-directory: ${{ runner.temp }}
+        env:
+          PYTHON_PLATFORM: ${{ matrix.platform.python_platform }}
         run: |
           python="$(cygpath -u "$RUNNER_TEMP")/venv/Scripts/python"
-          "$python" -c "import pathlib, sys, sysconfig, py_lean_pq; print(py_lean_pq.__file__, sysconfig.get_platform()); assert pathlib.Path(py_lean_pq.__file__).is_relative_to(sys.prefix); assert sysconfig.get_platform() == '${{ matrix.platform.python_platform }}'"
+          "$python" -c "import os, pathlib, sys, sysconfig, py_lean_pq; print(py_lean_pq.__file__, sysconfig.get_platform()); assert pathlib.Path(py_lean_pq.__file__).is_relative_to(sys.prefix); assert sysconfig.get_platform() == os.environ['PYTHON_PLATFORM']"
           "$python" -m pytest "$GITHUB_WORKSPACE/bindings/python/tests/test_lean_pq.py" -v
 
   # Installs each Linux wheel into a fresh virtualenv straight from the build artifacts (no index,
@@ -342,7 +353,7 @@ jobs:
             artifact: wheels-musllinux-aarch64
             container: python-alpine
     env:
-      SMOKE: import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(32); l.sphincs_verify(k.public_key, m, k.sign(m))
+      SMOKE: import py_lean_pq as l; k = l.SphincsSecretKey.from_seed(bytes(32)); m = bytes(36); l.sphincs_verify(k.public_key, m, k.sign(m))
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -360,7 +371,7 @@ jobs:
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: matrix.container == ''
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Sign, verify and aggregate through the installed wheel
         if: matrix.container == ''
         working-directory: ${{ runner.temp }}
@@ -373,15 +384,19 @@ jobs:
       - name: Check the installed extension holds and enters the proved code
         if: matrix.container == ''
         working-directory: ${{ runner.temp }}
+        env:
+          CHECKER: ${{ matrix.checker }}
         run: |
           so=$(venv/bin/python -c "import py_lean_pq.py_lean_pq as m; print(m.__file__)")
           chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-${{ matrix.checker }}" --wrappers bool "$so"
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers bool "$so"
           "$ASSERT_PROVED_ENTRY" --wrappers bool "$so" -- venv/bin/python -c "$SMOKE"
       - name: Sign, verify and aggregate through the installed wheel (Alpine)
         if: matrix.container != ''
+        env:
+          PYTHON_VERSION: ${{ matrix.python }}
         run: |
-          docker run --rm -v "$PWD:/w:ro" -e SMOKE "python:${{ matrix.python }}-alpine" sh -euc '
+          docker run --rm -v "$PWD:/w:ro" -e SMOKE "python:$PYTHON_VERSION-alpine" sh -euc '
             cd /tmp
             python -m venv venv
             venv/bin/python -m pip install --only-binary :all: --no-index --find-links /w/dist py-lean-pq
@@ -454,18 +469,25 @@ jobs:
       - name: Install cargo-zigbuild
         run: cargo install cargo-zigbuild --version 0.24.1 --locked
       - name: Add Rust target support
-        run: rustup target add ${{ matrix.platform.rust_targets }}
+        run: rustup target add $RUST_TARGETS
+        env:
+          RUST_TARGETS: ${{ matrix.platform.rust_targets }}
       - name: Stage static native bridge
-        run: sh bindings/native/scripts/stage-static.sh ${{ matrix.platform.target }} native/${{ matrix.platform.bundle_dir }}
+        run: sh bindings/native/scripts/stage-static.sh "$PLATFORM_TARGET" "native/$BUNDLE_DIR"
+        env:
+          PLATFORM_TARGET: ${{ matrix.platform.target }}
+          BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
       - name: Check the CPU tiers are built in
         if: startsWith(matrix.platform.target, 'x86_64') && runner.os == 'Linux'
-        run: sh scripts/check-tiers native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a
+        run: sh scripts/check-tiers "native/$BUNDLE_DIR/liblean_pq_native.a"
+        env:
+          BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
       - name: Check proved leanSPHINCS object in Linux static archive
         if: contains(matrix.platform.target, '-linux-')
-        run: >-
-          sh bindings/native/scripts/check-proved-objects.sh
-          native/${{ matrix.platform.bundle_dir }}/liblean_pq_native.a
-          ${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
+        run: sh bindings/native/scripts/check-proved-objects.sh "native/$BUNDLE_DIR/liblean_pq_native.a" "$ARCH"
+        env:
+          ARCH: ${{ startsWith(matrix.platform.target, 'aarch64') && 'aarch64' || 'x86_64' }}
+          BUNDLE_DIR: ${{ matrix.platform.bundle_dir }}
       - uses: actions/upload-artifact@v4
         with:
           name: zig-native-${{ matrix.platform.bundle_dir }}
@@ -501,7 +523,7 @@ jobs:
           name: check-linked-elf-bins
           path: ${{ env.CHECKERS }}
       - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the consumer holds and enters the proved code
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
@@ -534,7 +556,7 @@ jobs:
           name: check-linked-elf-bins-aarch64
           path: ${{ env.CHECKERS }}
       - name: Install gdb
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the consumer holds and enters the proved code
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
@@ -660,13 +682,15 @@ jobs:
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the consumer holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}" --wrappers checked "$RUNNER_TEMP/go-consumer"
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/go-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/go-consumer" -- "$RUNNER_TEMP/go-consumer"
+        env:
+          CHECKER: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}
 
   # Attaches the module's proxy files to the release, then has the Website workflow serve them.
   go-publish:
@@ -797,13 +821,15 @@ jobs:
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the consumer holds and enters the proved code
         if: runner.os == 'Linux'
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
-          "$CHECKERS/check-linked-elf-${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}" --wrappers checked "$RUNNER_TEMP/nim-consumer"
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers checked "$RUNNER_TEMP/nim-consumer"
           "$ASSERT_PROVED_ENTRY" --wrappers checked "$RUNNER_TEMP/nim-consumer" -- "$RUNNER_TEMP/nim-consumer"
+        env:
+          CHECKER: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'arm' || 'x64' }}
 
   nim-publish:
     name: Attach the Nim archives
@@ -942,8 +968,10 @@ jobs:
           path: ${{ runner.temp }}/elf-verifiers
       - name: Check proved leanSPHINCS ELF in Linux addon (pure Lean)
         if: contains(matrix.platform.target, '-linux-')
+        env:
+          CHECKER: ${{ startsWith(matrix.platform.target, 'aarch64') && 'arm' || 'x64' }}
         run: |
-          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-${{ startsWith(matrix.platform.target, 'aarch64') && 'arm' || 'x64' }}"
+          bin="$RUNNER_TEMP/elf-verifiers/check-linked-elf-$CHECKER"
           chmod +x "$bin"
           "$bin" --wrappers bool bindings/node/lean_pq_node.*.node
       - uses: actions/upload-artifact@v4
@@ -1089,23 +1117,24 @@ jobs:
           path: ${{ env.CHECKERS }}
       - name: Install gdb
         if: runner.os == 'Linux' && matrix.platform.container == ''
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends gdb
+        run: '"$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends gdb'
       - name: Check the packed addon holds and enters the proved code
         if: runner.os == 'Linux'
         env:
           PACKAGE: ${{ matrix.platform.package }}
           CONTAINER: ${{ matrix.platform.container }}
+          CHECKER: ${{ matrix.platform.checker }}
         run: |
           chmod +x "$CHECKERS"/check-linked-elf-*
           tar -xzf "dist/kevaundray-lean-pq-$PACKAGE-${RELEASE_TAG#bindings-v}.tgz" -C "$RUNNER_TEMP"
           addon="$RUNNER_TEMP/package/lean_pq_node.$PACKAGE.node"
-          "$CHECKERS/check-linked-elf-${{ matrix.platform.checker }}" --wrappers bool "$addon"
+          "$CHECKERS/check-linked-elf-$CHECKER" --wrappers bool "$addon"
           if [ -z "$CONTAINER" ]; then
             "$ASSERT_PROVED_ENTRY" --wrappers bool "$addon" -- node -e '
               const lpq = require(process.argv[1])
               ;(async () => {
                 const key = await lpq.sphincsSecretKeyFromSeed(Buffer.alloc(32))
-                const message = Buffer.alloc(32)
+                const message = Buffer.alloc(36)
                 lpq.sphincsVerify(key.publicKey, message, await key.sign(message))
               })().catch((error) => { console.error(error); process.exit(1) })' "$addon"
           fi
@@ -1200,7 +1229,9 @@ jobs:
         with:
           components: llvm-tools
       - name: Add Rust target support
-        run: rustup target add ${{ matrix.platform.rust_targets }}
+        run: rustup target add $RUST_TARGETS
+        env:
+          RUST_TARGETS: ${{ matrix.platform.rust_targets }}
       - if: runner.os == 'Linux'
         uses: mlugg/setup-zig@d1434d08867e3ee9daa34448df10607b98908d29 # v2.2.1
         with:
@@ -1212,14 +1243,18 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           if ! command -v clang >/dev/null 2>&1; then
-            sudo apt-get update && sudo apt-get install -y --no-install-recommends clang
+            "$GITHUB_WORKSPACE/.github/scripts/apt-install.sh" --no-install-recommends clang
           fi
       - name: Build the native library
-        run: sh bindings/java/scripts/build-native.sh ${{ matrix.platform.name }} native
+        run: sh bindings/java/scripts/build-native.sh "$PLATFORM_NAME" native
+        env:
+          PLATFORM_NAME: ${{ matrix.platform.name }}
       # On its own runner, whose objdump reads it.
       - name: Check the CPU tiers are built in
         if: runner.os == 'Linux'
-        run: sh scripts/check-tiers native/${{ matrix.platform.name }}/liblean_pq_native.so
+        run: sh scripts/check-tiers "native/$PLATFORM_NAME/liblean_pq_native.so"
+        env:
+          PLATFORM_NAME: ${{ matrix.platform.name }}
       - uses: actions/setup-java@v5
         with:
           distribution: temurin

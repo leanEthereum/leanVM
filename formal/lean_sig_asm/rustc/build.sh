@@ -22,7 +22,7 @@
 #
 # No SIMD or floating-point registers: the signature crates use `-neon` on AArch64 and `-sse,-sse2` on x86-64.
 # Kraken models general-purpose registers only. rustc warns that musl's ABI wants those features: no floating-point
-# value crosses any function boundary here, so the ABI is not affected. The entry crate defines `memcpy` and `memset`
+# value crosses any function boundary here, so the ABI is not affected. The entry crate defines `memcpy`, `memset` and `bcmp`
 # itself (`mem.rs`), so the assembly holds every instruction a verification runs. The raw assembly is the artifact
 # (`bindings/proved_sphincs/build.rs` and `rustc/ingest/faithful.sh` assemble it): rustc's own object is not emitted,
 # as rustc 1.99.1's object and assembly code generation differ under fat LTO.
@@ -127,7 +127,7 @@ case ${1:-} in
         status=1
       fi
       if [ -d "$here/asm" ]; then
-        if ! diff -r "$here/asm" "$tree.artifacts/asm"; then
+        if ! diff -r -x '*.aligns' "$here/asm" "$tree.artifacts/asm"; then
           echo "$tree/asm: DIFFERS from committed assembly" >&2
           status=1
         fi
