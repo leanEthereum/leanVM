@@ -22,7 +22,6 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Protocol LeanVM.Protocol.Compile
   LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier LeanVM.Protocol.Whir LeanVM.Protocol.Whir.Sound
   LeanVM.Protocol.Whir.Params LeanVM.Protocol.KeccakHash
-open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open Polynomial
 
 @[expose] public section

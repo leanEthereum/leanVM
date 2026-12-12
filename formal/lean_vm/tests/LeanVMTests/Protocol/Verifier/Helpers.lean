@@ -26,7 +26,7 @@ Regression and negative tests for `LeanVM.Protocol.Compile.Cost` and
   the cost the accounting gives, and the conditions doing the work are load-bearing: a
   commitment taller than the height bound, an opening charged per position and level, and a
   budget one short are refuted.
-* The leanVM constants: the bound is `12737`; the height bound is attained by an admissible
+* The leanVM constants: the bound is `12767`; the height bound is attained by an admissible
   ladder (`μ = 30` at rate `4`), and the WHIR bound by the ladder at `μ = 30`, rate `1`.
 * The seed: the leanVM seeding has three hash steps.
 * An executed run: the compiled leanVM verifier, its hash and permutation counting their calls,
@@ -78,7 +78,7 @@ example : ¬ (VerifierProgram.queryOpenings 0 [0, 1]).CostLE 3 31 := fun h ↦ a
 
 /-! ### The leanVM constants -/
 
-example : leanVmQueryBound = 12737 := leanVmQueryBound_eq
+example : leanVmQueryBound = 12767 := leanVmQueryBound_eq
 
 /-- The WHIR bound is attained, by the ladder at `μ = 30`, rate `1`. -/
 example : whirCost costHeight 30 ((Whir.ladder 30 1).getD []) = whirBound := by
@@ -135,9 +135,10 @@ def countedRun (n : ℕ) : Bool × ℕ :=
 
 -- Rejected at the bus's first GKR check (the children's products miss the combined claim), after
 -- the IV's hash and the seed's permutation, then the sponge's permutations: the fifth of the eight
--- sizes, the root's first half (four scalars waiting), the sixteen slot weights and `β`, the GKR
--- step's combiner, and the fifth of its six children's scalars.
-#guard countedRun 100 = (false, 1 + 1 + 1 + 1 + 16 + 1 + 1 + 1)
+-- sizes, the root's first half (four scalars waiting), the OOD point's nineteen coordinates (the
+-- sample layout's `stackLog`), the sixteen slot weights and `β`, the GKR step's combiner, and one
+-- among its children's scalars.
+#guard countedRun 100 = (false, 1 + 1 + 1 + 1 + 19 + 16 + 1 + 1 + 1)
 #guard (countedRun 100).2 ≤ leanVmQueryBound
 
 end LeanVMTests.Protocol.Verifier.Cost

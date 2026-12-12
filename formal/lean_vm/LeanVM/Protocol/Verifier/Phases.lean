@@ -24,7 +24,8 @@ message, or a check between two messages where the phase had no pure steps, chan
 statement.
 
 * step 1, `readAnnouncedSizes`: `readScalars`, then `sizesOf` (`readAnnouncedSizes_eq`, `SizesSpec`);
-* step 2, `commitStack`: `commitShapeOf`, then the root (`commitStack_eq`);
+* step 2, `commitStack`: `commitShapeOf`, then the root (`commitStack_eq`); `readOod`: the point,
+  the value, then `oodOf` (`readOod_eq`);
 * step 5, `publicInputPhase`: the challenge, then `publicClaimsOf` (`publicInputPhase_eq`);
 * step 7, `ringSwitch`: the challenges, then `ringOf` (`ringSwitch_eq`);
   `verifyStackedOpening`: its checks as one `require (StackedOk claims)`, the challenge, then WHIR
@@ -135,6 +136,19 @@ theorem commitStack_eq (logN logInvRate lanes : ℕ) :
   cases Whir.ladder logN logInvRate with
   | none => rfl
   | some config => cases config <;> rfl
+
+/-- The out-of-domain claim at the point `z`, its value read. -/
+def oodStackClaim (z : List E) (value : E) : StackClaim := (fun x ↦ eqEval z x, value)
+
+/-- What `readOod` makes of its point and value. -/
+def oodOf (z : List E) (value : E) : Option StackClaim := some (oodStackClaim z value)
+
+/-- **`readOod`, normal form**: the point, the value, then `oodOf`. -/
+theorem readOod_eq (stackLog : ℕ) :
+    readOod stackLog = VerifierProgram.sampleChallenges stackLog >>= fun z ↦
+      VerifierProgram.readScalar >>= fun value ↦ liftOption (oodOf z value) := by
+  unfold readOod
+  phase_nf
 
 /-! ## Step 5: the public input -/
 

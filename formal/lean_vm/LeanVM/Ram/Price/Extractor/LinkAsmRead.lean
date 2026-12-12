@@ -149,15 +149,20 @@ theorem readK_price {i : ℕ} {x : K} (h : At A i (CostMachine.encode x))
   kit_omega [read_atoms]
 
 theorem readE_price {i : ℕ} {x : E} (h : At A i (CostMachine.encode x))
-    (hA : A.size < 2 ^ 190) : readE.c0.price A i ≤ 1100 := by
-  change At A i (CostMachine.encode (x.limb 0) ++ CostMachine.encode (x.limb 1)) at h
-  rw [At.append, len_k] at h
-  rw [readE.c0.price_eq, readK_at h.1, len_k]
+    (hA : A.size < 2 ^ 190) : readE.c0.price A i ≤ 1600 := by
+  change At A i (CostMachine.encode (x.limb 0) ++ CostMachine.encode (x.limb 1) ++
+    CostMachine.encode (x.limb 2)) at h
+  rw [At.append, At.append, List.length_append, len_k, len_k] at h
+  rw [readE.c0.price_eq, readK_at h.1.1, len_k]
+  dsimp only
+  rw [readK_at h.1.2, len_k]
   dsimp only
   rw [readK_at h.2]
   dsimp only
-  have h1 := readK_price h.1 hA
-  have h2 := readK_price h.2 hA
+  have h1 := readK_price h.1.1 hA
+  have h2 := readK_price h.1.2 hA
+  have h3 := readK_price h.2 hA
+  rw [show i + (1 + 1) = i + 1 + 1 by omega] at h3
   kit_omega [read_atoms]
 
 /-! ## Values in a row -/
@@ -305,8 +310,8 @@ theorem ite_le_add {c : Prop} [Decidable c] (a b : ℕ) : (if c then a else b) �
 theorem op_shl_fin {c : ℕ} (hc : c ≤ 2 ^ 22) (s : Fin 8) : op .shiftLeft c s.val ≤ word :=
   op_shl_le_word (by omega) (by omega) (shl_lt (a := 23) (by omega) (by omega))
 
-theorem finOfNat_price_le (a : ℕ) (ha : a < 2 ^ 64) : Fin.ofNat.c3.price a ≤ 100 := by
-  rw [Fin.ofNat.c3.price_eq]
+theorem finOfNat_price_le (a : ℕ) (ha : a < 2 ^ 64) : Fin.ofNat.c4.price a ≤ 100 := by
+  rw [Fin.ofNat.c4.price_eq]
   bound_ops
   kit_omega [flag_atoms]
 

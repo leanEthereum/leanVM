@@ -26,29 +26,30 @@ open LeanVM.Protocol.EndToEnd.Sound
 
 /-! ## The words' rows -/
 
-/-- The roots' rows fit their levels: width `w ≤ 2^ℓ_i` at level `0`, `w ≤ 2·2^ℓ_i` deeper. -/
+/-- The roots' rows fit their levels: width `w ≤ 2^ℓ_i` at level `0`, `w ≤ 3·2^ℓ_i` deeper. -/
 def rowsOK (μ R : ℕ) : ℕ → List (ℕ × ℕ) → Bool
   | _, [] => true
   | i, (_, w) :: ss =>
-    decide ((if i = 0 then w else w / 2) ≤ 2 ^ (Whir.Sound.lvC μ R i).2.2.1) &&
+    decide ((if i = 0 then w else w / 3) ≤ 2 ^ (Whir.Sound.lvC μ R i).2.2.1) &&
       rowsOK μ R (i + 1) ss
 
-theorem extRow_length_half : ∀ l : List K, (Verifier.extRow l).length ≤ l.length / 2
+theorem extRow_length_third : ∀ l : List K, (Verifier.extRow l).length ≤ l.length / 3
   | [] => by simp [Verifier.extRow]
   | [_] => by simp [Verifier.extRow]
-  | a :: b :: l => by
-    have := extRow_length_half l
+  | [_, _] => by simp [Verifier.extRow]
+  | a :: b :: c :: l => by
+    have := extRow_length_third l
     simp only [Verifier.extRow, List.length_cons]
     omega
 
 /-- A row of word `i` of a root of width `w`. -/
 theorem laneRow_size_le (d : LeanVM.Ram.Dict) (i : ℕ) (x : Digest256 × ℕ × ℕ × ℕ) (v : ℕ) :
-    (AS.laneRow i (leavesD d x) x.2.1 x.2.2.1 v).size ≤ if i = 0 then x.2.2.1 else x.2.2.1 / 2 := by
+    (AS.laneRow i (leavesD d x) x.2.1 x.2.2.1 v).size ≤ if i = 0 then x.2.2.1 else x.2.2.1 / 3 := by
   have hl := leafAt_leavesD_length d x v
   unfold AS.laneRow Whir.Sound.lanesOf
   split
   · simp [hl]
-  · simpa [hl] using extRow_length_half (leafAt (leavesD d x) x.2.1 x.2.2.1 v)
+  · simpa [hl] using extRow_length_third (leafAt (leavesD d x) x.2.1 x.2.2.1 v)
 
 /-- **The words' rows**, from root `i` on. -/
 theorem wordsGoD_rows_le (d : LeanVM.Ram.Dict) (μ R : ℕ) : ∀ (i : ℕ)
@@ -76,24 +77,24 @@ theorem wordsGoD_rows_le (d : LeanVM.Ram.Dict) (μ R : ℕ) : ∀ (i : ℕ)
 /-! ## The body's trace -/
 
 /-- The ladder fits the levels from level `i`, `A` rounds folded before: each level within
-`lvC`'s rounds, the high parts and the final polynomial at most `64` coefficients. -/
+`lvC`'s rounds, the final polynomial at most `64` coefficients. -/
 def ladderOK (μ R : ℕ) : ℕ → ℕ → List Whir.Level → Bool
   | _, _, [] => true
-  | i, A, [l] => decide (i < (Whir.Params.levelsOf μ R).length) &&
+  | i, A, [l] => decide (i < (Whir.Params.certsOf μ R).length) &&
       decide (l.fold ≤ (Whir.Sound.lvC μ R i).2.2.1) &&
-      decide (2 ^ (μ - (A + l.fold)) + l.fold ≤ 64)
-  | i, A, l :: n :: r => decide (i < (Whir.Params.levelsOf μ R).length) &&
-      decide (l.fold ≤ (Whir.Sound.lvC μ R i).2.2.1) && decide (l.fold ≤ 64) &&
+      decide (2 ^ (μ - (A + l.fold)) ≤ 64)
+  | i, A, l :: n :: r => decide (i < (Whir.Params.certsOf μ R).length) &&
+      decide (l.fold ≤ (Whir.Sound.lvC μ R i).2.2.1) &&
       ladderOK μ R (i + 1) (A + l.fold) (n :: r)
 
-private theorem decRoundsP_length' : ∀ (n : ℕ) (h : List EvP) {rs : List Verifier.FoldRound},
-    decRoundsP n h = some rs → rs.length = n
-  | 0, h, rs, hr => by simp only [decRoundsP, Option.some.injEq] at hr; subst hr; rfl
+private theorem decFoldsP_length : ∀ (n : ℕ) (h : List EvP) {rs : List E},
+    decFoldsP n h = some rs → rs.length = n
+  | 0, h, rs, hr => by simp only [decFoldsP, Option.some.injEq] at hr; subst hr; rfl
   | n + 1, h, rs, hr => by
-    simp only [decRoundsP] at hr
+    simp only [decFoldsP] at hr
     obtain ⟨r, -, hr⟩ := Option.bind_eq_some_iff.mp hr
     obtain ⟨rs', h', rfl⟩ := Option.map_eq_some_iff.mp hr
-    rw [List.length_cons, decRoundsP_length' n _ h']
+    rw [List.length_cons, decFoldsP_length n _ h']
 
 private theorem mapM_length {α β : Type} (f : α → Option β) :
     ∀ (l : List α) {r : List β}, l.mapM f = some r → r.length = l.length
@@ -115,21 +116,17 @@ theorem decLevelsP_shaped (μ R : ℕ) : ∀ (i A : ℕ) (cfg : List Whir.Level)
     simp only [decLevelsP] at hb
     obtain ⟨rounds, hr, hb⟩ := Option.bind_eq_some_iff.mp hb
     obtain ⟨folded, hm, rfl⟩ := Option.map_eq_some_iff.mp hb
-    refine ⟨hi, by rw [decRoundsP_length' _ _ hr]; exact hf, ?_⟩
+    refine ⟨hi, by rw [decFoldsP_length _ _ hr]; exact hf, ?_⟩
     rw [mapM_length _ _ hm]
     exact (List.length_take_le _ _).trans hfin
   | i, A, l :: n :: r, h, tr, hok, hb => by
     simp only [ladderOK, Bool.and_eq_true, decide_eq_true_eq] at hok
-    obtain ⟨⟨⟨hi, hf⟩, h64⟩, hok⟩ := hok
+    obtain ⟨⟨hi, hf⟩, hok⟩ := hok
     simp only [decLevelsP] at hb
     obtain ⟨rounds, hr, hb⟩ := Option.bind_eq_some_iff.mp hb
-    obtain ⟨high, hh, hb⟩ := Option.bind_eq_some_iff.mp hb
     obtain ⟨tr', ht, rfl⟩ := Option.map_eq_some_iff.mp hb
-    refine ⟨hi, by rw [decRoundsP_length' _ _ hr]; exact hf, ?_,
+    exact ⟨hi, by rw [decFoldsP_length _ _ hr]; exact hf,
       decLevelsP_shaped μ R (i + 1) (A + l.fold) (n :: r) _ hok ht⟩
-    unfold decHighP at hh
-    rw [mapM_length _ _ hh]
-    exact (List.length_take_le _ _).trans h64
 
 end
 

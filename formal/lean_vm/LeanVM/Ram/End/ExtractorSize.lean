@@ -21,19 +21,19 @@ namespace LeanVM.Ram.End
 
 /-- **The evaluation.** -/
 theorem extractorProgram_eval :
-    ramSizeOf (densify 0 extractorBodies) = 306293 ∧
-      ramLengthOf (densify 0 extractorBodies) = 127561 ∧
+    ramSizeOf (densify 0 extractorBodies) = 202434 ∧
+      ramLengthOf (densify 0 extractorBodies) = 84635 ∧
       termsMax badLiteral (densify 0 extractorBodies) = 0 ∧
       (layoutOf ⟨densify 0 extractorBodies⟩).heapBase +
-        (layoutOf ⟨densify 0 extractorBodies⟩).maxFrame = 721 := by
+        (layoutOf ⟨densify 0 extractorBodies⟩).maxFrame = 2302 := by
   have h : Eval.evalK (densify 0 extractorBodies) =
-      (306293, 127561, 0, 721) := by
+      (202434, 84635, 0, 2302) := by
     decide +kernel
   rw [Eval.evalK_eq] at h
   simpa only [Prod.mk.injEq] using h
 
 theorem extractorProgram_supported_size :
-    RamSupported extractorProgram = true ∧ (compile extractorProgram).size = 306293 :=
+    RamSupported extractorProgram = true ∧ (compile extractorProgram).size = 202434 :=
   eval_ofList extractorBodies_incr extractorBodies_ne extractorProgram_eval.1
     extractorProgram_eval.2.1 (by decide) extractorProgram_eval.2.2.1
 
@@ -42,12 +42,12 @@ theorem extractorProgram_supported : RamSupported extractorProgram = true :=
   extractorProgram_supported_size.1
 
 /-- **The size of the extractor's compilation.** -/
-theorem extractorProgram_size : (compile extractorProgram).size = 306293 :=
+theorem extractorProgram_size : (compile extractorProgram).size = 202434 :=
   extractorProgram_supported_size.2
 
 /-- The heap's base and the largest frame. -/
 theorem extractorProgram_layout :
-    (layoutOf extractorProgram).heapBase + (layoutOf extractorProgram).maxFrame = 721 := by
+    (layoutOf extractorProgram).heapBase + (layoutOf extractorProgram).maxFrame = 2302 := by
   rw [extractorProgram, layoutOf_ofList (IncrFrom.of_incrFromB extractorBodies_incr)
     extractorBodies_ne]
   exact extractorProgram_eval.2.2.2

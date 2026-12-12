@@ -35,6 +35,15 @@ def readAnnouncedSizes (bytecode : List K) : VerifierProgram (Layout × Nat) := 
   VerifierProgram.require (Whir.minLogStack ≤ layout.stackLog ∧ layout.stackLog ≤ Whir.maxLogStack)
   return (layout, logInverseRate)
 
+/-- Step 2's out-of-domain sample, read right after the stack's root, which makes the opening
+binding (Annex B, `lem:ood`): a point `z` of the stack's variables, then the stack's multilinear at
+`z`; its claim `eq(z, ·)` is the last of the stacked opening's. Two candidates of the list agree at
+a random `z` with probability at most `stackLog / |E|`, so it takes no grind. -/
+def readOod (stackLog : Nat) : VerifierProgram StackClaim := do
+  let z ← VerifierProgram.sampleChallenges stackLog
+  let value ← VerifierProgram.readScalar
+  return (fun x ↦ eqEval z x, value)
+
 /-- Step 4, the table sumcheck at the bus point: `xi`, whose `nConstraints + nTrees` powers batch
 the constraints and the bus trees; each table's point and evaluations. -/
 def tablePhase (layout : Layout) (bus : BusResult) : VerifierProgram (List (List E × List E)) := do
@@ -99,14 +108,15 @@ def ringSwitchClaim (layout : Layout) (target : E) (weight : List E → E) : Sta
 
 /-- The verifier's steps, without the check that the proof is consumed (`runProof`), the fixed
 polynomial's claimed value checked last by `bytecodeValue`. The stacked opening's claims are the
-ring-switched one, then every column claim with a placement. The stack's commitment has no
-out-of-domain sample: the opening is list binding. -/
+ring-switched one, every column claim with a placement, then the stack commitment's out-of-domain
+claim. -/
 def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram Unit)
     (bytecode : List K) (publicInput : Digest256) : VerifierProgram Unit := do
   -- 1] memory log-size, table row counts, and the WHIR rate
   let (layout, logInverseRate) ← readAnnouncedSizes bytecode
-  -- 2] the stack's commitment
+  -- 2] the stack's commitment, and its out-of-domain sample
   commitStack layout.stackLog logInverseRate layout.stackLanes
+  let ood ← readOod layout.stackLog
   -- 3] the bus
   let bus ← verifyBusBalance layout
   -- 4] the table sumcheck, and the tables' column claims
@@ -120,7 +130,7 @@ def verifyExecution (bytecodeValue : List K → List E → E → VerifierProgram
   -- 7] ring switching, then one opening of the stack for every claim with a placement
   let (target, weight) ← ringSwitch opening slices
   verifyStackedOpening layout.stackLog logInverseRate
-    (ringSwitchClaim layout target weight :: claims.filterMap (·.onStack layout))
+    (ringSwitchClaim layout target weight :: claims.filterMap (·.onStack layout) ++ [ood])
   -- 8] the bus's bytecode claim
   bytecodeValue layout.bytecode bus.bytecodePoint bus.bytecodeValue
 
