@@ -384,8 +384,9 @@ lean_sig_asm() {
 
 # The proofs of the x86-64 `stack_offsets` fixture over upstream Kraken (`stack_offsets_x64`): its own workspace,
 # with its own Kraken pin, so built, asked for its axioms (every declaration's, and by name those of the results its
-# README presents, so that a deleted or renamed result fails) and replayed through the kernel there. Its encoding
-# replay, which builds its executable, runs before those checks: the body's instruction encodings against GNU binutils.
+# README presents, so that a deleted or renamed result fails) and replayed through the kernel there. Its replays, which
+# build their executables, run before those checks: the Lean stub bytes against the linked stub's digest, and the
+# instruction encodings against GNU binutils.
 stack_offsets_x64() {
   no_escapes stack_offsets_x64
   lakefiles
@@ -393,10 +394,18 @@ stack_offsets_x64() {
   step "lakefiles: again, with the packages the build fetched"
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
-  step "stack_offsets_x64: the encodings and the stack table (replay-body.sh, replay-stack-table.sh)"
+  step "stack_offsets_x64: the stub bytes, the encodings and the stack table (replay-admission.sh, replay-body.sh," \
+    "replay-stack-table.sh)"
+  stack_offsets_x64/replay/replay-admission.sh --encoding || fail "stack_offsets_x64: replay-admission.sh"
   stack_offsets_x64/replay/replay-body.sh || fail "stack_offsets_x64: replay-body.sh"
   stack_offsets_x64/replay/replay-stack-table.sh || fail "stack_offsets_x64: replay-stack-table.sh"
   axioms stack_offsets_x64 "StackOffsetsX64 $(modules_in stack_offsets_x64 '^$' StackOffsetsX64)" 'StackOffsetsX64.*' \
+    StackOffsetsX64.Admission.stockStubFileEntryOutcome StackOffsetsX64.Admission.stockEntryOutcome \
+    StackOffsetsX64.Admission.stockStubFileAdmissionOutcome StackOffsetsX64.Admission.stockAdmissionRunOutcome \
+    StackOffsetsX64.Admission.stockStubFilePlacements StackOffsetsX64.Admission.stockStubTextAdmissionAvoidsFixture \
+    StackOffsetsX64.Admission.stockFixtureEntryAbi StackOffsetsX64.Admission.stockEntrySatisfiable \
+    StackOffsetsX64.Admission.stockEntryFileSatisfiable StackOffsetsX64.Admission.stockEntrySucceeds \
+    StackOffsetsX64.Admission.stockHostAtSatisfiable StackOffsetsX64.Admission.hostSetupCallSatisfiable \
     StackOffsetsX64.Body.bodyTextAt StackOffsetsX64.Body.bodyStep StackOffsetsX64.Body.bodyBranchTargets \
     StackOffsetsX64.Body.bodyCallTargets StackOffsetsX64.Body.bodyBsrNonzero StackOffsetsX64.Body.bodyBsrZero
   replay stack_offsets_x64

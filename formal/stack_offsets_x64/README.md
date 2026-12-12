@@ -1,31 +1,51 @@
 # stack_offsets_x64
 
-Proofs, over Kraken's x86-64 semantics, about one linked x86-64 test program: a static non-PIE image that calls leanVM's `verifier::multilinear::stack_offsets` (`crates/verifier/src/multilinear.rs`) as rustc compiles it for `x86_64-unknown-none`. The image links the entry object `bare/entry.o`, which `replay/build.sh` builds from leanVM at `2f791a48b7c28a40bd72ae62c634f26eda3ae192` and checks by its SHA-256, with a hand-written entry stub (`replay/start-stack-table.S`), by the linker script `replay/strict.ld`. GNU ld 2.42 and LLD 18.1.3 give the same bytes in the stub, its case records, the stack table and the body.
+Proofs, over Kraken's x86-64 semantics, about one linked x86-64 test program: a static non-PIE image that calls leanVM's `verifier::multilinear::stack_offsets` (`crates/verifier/src/multilinear.rs`) as rustc compiles it for `x86_64-unknown-none`. The image links the entry object `bare/entry.o`, which `replay/build.sh` builds from leanVM at `2f791a48b7c28a40bd72ae62c634f26eda3ae192` and checks by its SHA-256, with a hand-written entry stub (`replay/start-stack-table.S`), by the linker script `replay/strict.ld`. GNU ld 2.42 and LLD 18.1.3 give the same bytes in every range that the proofs model: the stub, its case records, the stack table and the body.
 
-The proofs cover the layout of the linked `stack_offsets` body as Kraken directives. They state nothing about what `stack_offsets` computes. The project requires Kraken alone, not `Statement`, and states no end theorem of `Statement/Theorems.lean`. Its library is `StackOffsetsX64`, the body in namespace `StackOffsetsX64.Body`. Each module's docstring says what it proves and how.
+The proofs cover the stub from `_start` to the call of `stack_offsets`, and the layout of the linked `stack_offsets` body as Kraken directives. They state nothing about what `stack_offsets` computes. The project requires Kraken alone, not `Statement`, and states no end theorem of `Statement/Theorems.lean`. Its library is `StackOffsetsX64`: the stub in namespace `StackOffsetsX64.Admission`, the body in `StackOffsetsX64.Body`. Each module's docstring says what it proves and how.
 
 ## What is proved
 
+The entry theorems (`stockStubFileEntryOutcome`, `stockEntryOutcome`) are about the runs of `hostSetupStep`, Kraken's `step1` with a host transition at the stub's `syscall` rows, and hold under the premises that [What the proofs assume](#what-the-proofs-assume) lists: the host-call premise, the entry loads of `argc`, `argv[1]` and the selector byte (the hypotheses `argcRead`, `argvRead` and `byteRead`), `StockEntryImage` on the entry memory (`image`), and the placements of the stub's rows in the executable (for `stockStubFileEntryOutcome`, the slice that `stockStubOfSlice` accepts, `accepted`). The admission theorems are about the runs of `step1` from `0x400393` under `StockHostAt`.
+
+Under them, from `_start` at `0x4002f0`, every run of the stub reaches its failure label `fail` (`0x40050f`), or reads `argc = 2` and a selector byte `0` to `:`, sets up its arena and stack, and then, for the selected case's length `n`:
+
+- `n ≤ 96`: the run reaches `stack_offsets` at `0x400120` in the state `stockFixtureEntry`, in which (`stockFixtureEntryAbi`) RDI is `0x405008`, RSI is the case's input pointer, RDX is `n`, RSP is `0x10010ff8`, which is 8 modulo 16, and the eight bytes at RSP hold the return address `0x400449`. That `stack_offsets` takes the address of its result in RDI and its input in RSI and RDX is read from the pinned build's disassembly ([`replay/README.md`](replay/README.md), "The entry ABI of `stack_offsets`"), not proved. Nothing is stated about the direction flag, which keeps its value from the entry state (`StockSetupDone`), or about the bytes at `0x405008`: their number and whether they are writable.
+- `n = 97`: the run reaches the budget rejection at `0x4004fa`.
+- `n ≥ 98`: the run reaches the range rejection at `0x400501`.
+
 | theorem | module | states |
 | --- | --- | --- |
+| `stockStubFileEntryOutcome` | `EntrySetup` | the outcome above, from `0x4002f0`, for the executable that `stockStubOfSlice` accepts from the 555 bytes at file offset `0x2f0` |
+| `stockEntryOutcome` | `EntrySetup` | the same outcome for any executable with the typed placements of the stub's rows |
+| `stockStubFileAdmissionOutcome`, `stockAdmissionRunOutcome` | `StubFileBinding`, `AdmissionRun` | the three-way outcome from the stack-window check at `0x400393`, under `StockHostAt` |
+| `stockStubFilePlacements` | `StubFileBinding` | an accepted file slice gives every placement that the admission run needs, and `StockAdmissionPlacement`'s reader `readStockAdmissionFile file` returns each admission row's bytes from the same file; no run theorem reads those bytes, and the run theorems take the placement for any reader |
+| `stockStubTextAdmissionAvoidsFixture` | `AdmissionRun` | under `StockHostAt`, a run of `stockStubText` from `0x400393` that is rejected never executes `0x400120`, and one that is admitted reaches it only as its last state |
 | `bodyTextAt`, `bodyStep` | `Body` | the 116 rows of the linked body, `0x400120` to `0x4002e4`, are where `bodyText` places them, and a step at a row's address is that row's step |
 | `bodyBranchTargets`, `bodyCallTargets` | `Body` | the body's 15 jumps and 6 calls go to the linked targets |
 | `bodyBsrNonzero`, `bodyBsrZero` | `Body` | the step of the body's `bsr %rdx,%rcx`, for a nonzero and for a zero source |
 
+The premises are consistent, and the success branch is satisfiable: `stockEntrySatisfiable` and `stockEntryFileSatisfiable` give an entry state and a file that satisfy every premise of the entry theorems; `stockEntrySucceeds` gives, for that entry state and the selector `0`, a state `d` with `StockSetupDone stockEntryState 0x30 d` (the state in which a run reaches `0x400393` once its three host calls succeed) from which the admission run of `stockStubText` at `0x400393` reaches `stockFixtureEntry` for case 0; and `hostSetupCallSatisfiable` and `stockHostAtSatisfiable` show that no branch holds vacuously. The witnesses are synthetic: they are not the image that Linux loads.
+
 ## What the proofs assume
 
-- **Kraken.** The proofs trust Kraken's `step1` and its instruction models: a theorem about the body is a theorem about Kraken's model of its instructions. Kraken checks no page permissions. The module writes the directives in AT&T syntax (`⸨dir| ...⸩`), read by Kraken's parser: a reader who trusts that text trusts the parser, while the encoding replay checks the parsed directives, not the text.
-- **The bytes of each row.** The body's rows, `bodyCode`, are bound to no bytes in Lean. That the bytes encode the directives rests on the encoding replay (Checks, below), which prints each directive with Kraken's AT&T printer, assembles it with GNU as and compares the result with the linked bytes: the printer and the assembler are trusted for that link. The replay does not assemble the printed text verbatim in two places: a `call` is written relative to the label after it (`call .Lafter_N+(d)`), and the body's two multi-byte NOPs are written `.nops n`.
+- **Kraken.** The proofs trust Kraken's `step1` and its instruction models: a theorem about the stub is a theorem about Kraken's model of its instructions. Kraken checks no page permissions. The stub's `syscall` rows are raw bytes, which Kraken's semantics do not execute (`Directive.interp` sends a nonempty byte array to `.unimplemented`). The modules write most directives in AT&T syntax (`⸨dir| ...⸩`), read by Kraken's parser: a reader who trusts that text trusts the parser, while the encoding replays check the parsed directives, not the text.
+- **The bytes of each row.** `stockStubOfSlice` compares a file slice with `stockStubBytes` and returns the hand-written executable `stockStubText`: it does not decode the bytes. The body's rows, `bodyCode`, are bound to no bytes in Lean. That the bytes encode the directives rests on the encoding replays (Checks, below), which print each directive with Kraken's AT&T printer, assemble it with GNU as and compare the result with the linked bytes: the printer and the assembler are trusted for that link. The replays do not assemble the printed text verbatim in three places: the two `cmpq` immediates of the admission guards go through `.set` names, so that GNU as keeps their 32-bit width; a `call` is written relative to the label after it (`call .Lafter_N+(d)`); and the body's two multi-byte NOPs are written `.nops n`.
+- **The host calls.** `hostSetupStep` extends `step1` with one transition at each `syscall` row, for `mmap` and `mprotect` in the forms that the stub makes them (`HostSetupArgs`), and lets the call change memory and registers only as `HostSetupCall` allows. It is a premise, not a model of Linux. It leaves RCX, R11 and the status flags arbitrary after a call, and does not model `EEXIST`. Both make it weaker than Linux.
+- **The entry state.** The entry theorems take the process entry stack (`argc` at RSP, `argv[1]` at RSP + 16, the selector byte) and `StockEntryImage`: the file holds the 11 case records and the 98-entry stack table and memory returns their bytes, and memory holds some 8 bytes, of any value, at the `selected_case` slot `0x405028`.
 - **The linkers and the loader.** `replay/check-image.py` checks the linked images' segments and permissions outside Lean, and the digests of the stub, the body, the case selector, the admission bytes and the case records' words in both images. The proofs do not model the ELF loader.
 
 ## What is not proved
 
 - What `stack_offsets` computes, its stack use, the ownership of the buffer it returns, and the code it calls: the allocator, the sort and the panic paths.
+- That the exec loader builds a state that meets the entry premises: the entry stack, the mapped stub, `StockEntryImage`, and `mmap` request ranges free of other mappings.
 - Read, write and execute access to any byte.
+- The `fail` and `exit` paths, and the checks after `stack_offsets` returns.
+- A stack bound. The table entries are test values, `4096 + 128 n` (`stackRequired`, `StackTable.lean`), not bounds derived from the code: the stub admits lengths up to 96 because of these values alone.
 
 ## Kraken
 
-`lakefile.toml` and `lake-manifest.json` pin Kraken (Lake builds the manifest's revision) at upstream `AeneasVerif/kraken` commit [`a5c26c42d5f6e08c8f99493544e09736f1017c5d`](https://github.com/AeneasVerif/kraken/tree/a5c26c42d5f6e08c8f99493544e09736f1017c5d), the merge of upstream pull request 309. The proofs use its x86-64 semantics (`Kraken.X64.OmniSemantics`) and parser (`Kraken.X64.Parser`), and the encoding replay its AT&T printer (`Kraken.X64.PrintATT`). This pin is independent of `../elf`'s. The project builds Kraken `a5c26c42`, whose own `lean-toolchain` is `nightly-2026-09-21`, with leanVM's Lean `v4.36.0` (`lean-toolchain`).
+`lakefile.toml` and `lake-manifest.json` pin Kraken (Lake builds the manifest's revision) at upstream `AeneasVerif/kraken` commit [`a5c26c42d5f6e08c8f99493544e09736f1017c5d`](https://github.com/AeneasVerif/kraken/tree/a5c26c42d5f6e08c8f99493544e09736f1017c5d), the merge of upstream pull request 309. The proofs use its x86-64 semantics (`Kraken.X64.OmniSemantics`) and parser (`Kraken.X64.Parser`), and the encoding replays its AT&T printer (`Kraken.X64.PrintATT`). This pin is independent of `../elf`'s. The project builds Kraken `a5c26c42`, whose own `lean-toolchain` is `nightly-2026-09-21`, with leanVM's Lean `v4.36.0` (`lean-toolchain`).
 
 ## Checks
 
@@ -34,13 +54,15 @@ From the repository's root:
 ```sh
 (cd formal && ./check-all.sh stack_offsets_x64)          # all of the below, the axiom footprint and the kernel replay
 (cd formal/stack_offsets_x64 && lake build)
+formal/stack_offsets_x64/replay/replay-admission.sh --encoding
 formal/stack_offsets_x64/replay/replay-body.sh
 formal/stack_offsets_x64/replay/replay-stack-table.sh
 ```
 
-- `replay-body.sh` runs `lake exe body-encoding` (`cli/BodyEncodingReplay.lean`), which assembles the printed body rows with GNU as and compares their bytes, boundaries and labels with the linked ones, with mutation controls, and compares the digest of the 452 reassembled bytes with that of the linked body, `45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061`, which `check-image.py` also checks in both linked images.
-- It needs GNU binutils for x86-64. GNU as 2.42 passes it.
-- `replay-stack-table.sh` runs `lake exe stack-table` (`cli/StackTable.lean`) and compares the SHA-256 of the 784 bytes it writes with the pinned digest of the stack table, `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037`, which `check-image.py` checks in both linked images (`replay/README.md`, "Linked byte ranges"). A change to `stackRequired` fails here, and a change to the table in both the writer's output and the linked image fails `check-image.py`. As a control, the entry for `n = 95` set to zero in a copy of the output must fail the comparison.
+- `replay-admission.sh` writes `stockStubBytes` to a file and compares its SHA-256 with the digest of the linked stub, `a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e`, which `check-image.py` also checks in both linked images. With `--encoding` it runs `lake exe admission-encoding` (`cli/AdmissionEncodingReplay.lean`), which assembles the printed stub, selector and admission directives with GNU as and compares their bytes, boundaries and labels with the linked ones, with mutation controls.
+- `replay-body.sh` runs `lake exe body-encoding` (`cli/BodyEncodingReplay.lean`), which does the same for the 116 body rows and compares the digest of the 452 reassembled bytes with that of the linked body, `45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061`, which `check-image.py` also checks in both linked images.
+- Both need GNU binutils for x86-64. GNU as 2.42 passes them.
+- `replay-stack-table.sh` runs `lake exe stack-table` (`cli/StackTable.lean`) and compares the SHA-256 of the 784 bytes it writes with the pinned digest of the stack table, `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037`, which `check-image.py` checks in both linked images (`replay/README.md`, "Linked byte ranges"). `lake exe stack-table` writes `stockTableBytes`, the table that the admission theorems take in the file (`tableFile`), so a change to `stackRequired` or to `stockTableBytes` fails here, and a change to the table in both the writer's output and the linked image fails `check-image.py`. As a control, the entry for `n = 95` set to zero in a copy of the output must fail the comparison.
 
 `check-all.sh` also checks that every `StackOffsetsX64` declaration depends on no axiom beyond Lean's three standard ones, names in that check each result that this README presents (whose axioms the root module `StackOffsetsX64.lean` also pins), so that a deleted or renamed result fails the gate, and replays every module of the project and of its Kraken closure through the kernel (`tools/kernel-replay.sh`).
 

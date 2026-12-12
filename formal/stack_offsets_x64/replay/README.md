@@ -1,6 +1,6 @@
 # The native replay
 
-The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the Lean replays, `replay-body.sh` and `replay-stack-table.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
+The scripts here build the entry object of `stack_offsets_x64`, link it with the entry stubs, run the images and check their bytes against the Lean. The gate (`check-all.sh stack_offsets_x64`) runs only the three Lean replays, `replay-admission.sh`, `replay-body.sh` and `replay-stack-table.sh` (`../README.md`, Checks). The rest needs the pinned Rust toolchain and both linkers, and records evidence that the Lean proofs do not establish.
 
 ## Build and replay
 
@@ -59,9 +59,9 @@ In every image it checks:
 In the stock image only, it checks:
 
 - the load segments: no `PT_DYNAMIC` or `PT_INTERP` header, and no two load segments share a page.
-- the stub: the ELF entry and `_start` are `0x4002f0`, one readable, executable, non-writable `PT_LOAD` maps `[0x4002f0, 0x40051b)` from file offset `0x2f0`, and those 555 bytes have the digest of the table in "Linked byte ranges", below.
-- the admission instructions: the 16 instructions in `[0x4003d1, 0x400449)` have the bytes that `check-image.py` lists, their relative branches, data references and call reach the checked addresses, and they lie in a file-backed read-execute segment. The guard's table reference is the checked table, and `selected_case` lies in the writable zero-fill range.
-- the case records: the pointer and length of each of the 11 records at `0x403000` are those that `check-image.py` lists. The other two words of a record give the expected offsets and depth, which the stub compares after the call.
+- the stub: the ELF entry and `_start` are `0x4002f0`, one readable, executable, non-writable `PT_LOAD` maps `[0x4002f0, 0x40051b)` from file offset `0x2f0`, and those 555 bytes have the digest that `replay-admission.sh` checks for `stockStubBytes`.
+- the admission instructions: the 16 instructions in `[0x4003d1, 0x400449)` have the bytes of `stockAdmissionRows`, their relative branches, data references and call reach the checked addresses, and they lie in a file-backed read-execute segment. The guard's table reference is the checked table, and `selected_case` lies in the writable zero-fill range.
+- the case records: the pointer and length of each of the 11 records at `0x403000` are those of `stockCaseArguments`. The other two words of a record give the expected offsets and depth, which the stub compares after the call.
 - the other ranges: the body `[0x400120, 0x4002e4)`, the case selector `[0x4003be, 0x4003d1)`, the admission bytes `[0x4003d1, 0x400449)`, `memcpy` `[0x4005e0, 0x400632)`, `drift::sort` `[0x4007d0, 0x400f75)` and `stable::quicksort` `[0x400f80, 0x401b27)` lie in a file-backed read-execute segment, and the stack table `[0x4049f8, 0x404d08)` in a file-backed read-only one, at file offset `address - 0x400000`, and they and the case records' pointer and length words have the digests of the table in "Linked byte ranges", below. With the check of every image above, this pins the file that `replay.sh` writes, and `replay-stack-table.sh` checks in the gate that `lake exe stack-table` writes the pinned bytes. A change to the table in both the file and the image fails here.
 - the calls of `memcpy`: `drift::sort` and `stable::quicksort` are at `0x4007d0` and `0x400f80` by their symbols, and the six bytes at each of their four calls of `memcpy`, at `0x400c10`, `0x400dd3`, `0x40140e` and `0x40179e`, are `call *disp(%rip)` (`ff 15`). Each call's end plus its displacement is `0x404d08`, and the eight-byte little-endian word that the read-only load segment maps there is `0x4005e0`, the start of the pinned `memcpy` range and the address of `memcpy`'s symbol. This check reads the slot at its decoded address, not at the symbol addresses from `nm`.
 - the executable sections and the instruction starts: the only executable sections, and the only sections in the read-execute segment, are `.fixture` `[0x400120, 0x4002e4)` and `.text` `[0x4002f0, 0x40208c)`, at file offsets `0x120` and `0x2f0`, where `strict.ld` places them. The functions that hold the four calls, `drift::sort` `[0x4007d0, 0x400f75)` and `stable::quicksort` `[0x400f80, 0x401b27)`, are pinned by digest. With those bytes, three linear sweeps of the two sections in a copy of the image without symbols (`objcopy --strip-all`) decode the same instruction starts, and the four calls of `memcpy` above are among them: GNU objdump in its default (AMD64) mode, GNU objdump with `-M intel64`, and the pinned toolchain's `llvm-objdump`, each with `-z` so that runs of zero bytes are decoded too. This is not a claim about every control-flow path, and the bytes of the sort are neither proved nor replayed in Lean. Only the starts are compared, not the operands.
@@ -202,18 +202,18 @@ Not proved: a contract of the sort, and any proof about its linked code.
 
 ## Linked byte ranges
 
-`bodyCode` (`StackOffsetsX64.Body`) models the first of these ranges of the stock images. `memcpy`, `drift::sort` and `stable::quicksort` are checked by their digests only: no Lean module models them and no Lean replay compares them. Each has the same bytes in the GNU ld and LLD images: `check-image.py` checks each digest below in both, in every run of `replay.sh`.
+The Lean modules model these ranges of the stock images, all but `memcpy`, whose digest pins the callee of the sort's calls through the GOT, and the whole of `drift::sort` and `stable::quicksort`, which hold those calls. These three are checked by their digests only: no Lean module models them and no Lean replay compares them. Each has the same bytes in the GNU ld and LLD images: `check-image.py` checks each digest below in both, in every run of `replay.sh`.
 
 | range (virtual address) | file offset | bytes | SHA-256 | Lean |
 | --- | --- | --- | --- | --- |
 | `[0x400120, 0x4002e4)`, the body of `stack_offsets` | `0x120` | 452 | `45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061` | `bodyCode` |
-| `[0x4002f0, 0x40051b)`, the stub | `0x2f0` | 555 | `a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e` |  |
-| `[0x4003be, 0x4003d1)`, the case selector | `0x3be` | 19 | `e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b` |  |
-| `[0x4003d1, 0x400449)`, the admission guards and call setup | `0x3d1` | 120 | `91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4` |  |
+| `[0x4002f0, 0x40051b)`, the stub | `0x2f0` | 555 | `a383fe100af5c52ec26dbe1efefa26aaef55111e026c76caad752aba6e43324e` | `stockStubBytes` |
+| `[0x4003be, 0x4003d1)`, the case selector | `0x3be` | 19 | `e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b` | `selectCaseLea` to `selectCaseLength` |
+| `[0x4003d1, 0x400449)`, the admission guards and call setup | `0x3d1` | 120 | `91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4` | `stockAdmissionBytes` |
 | `[0x4005e0, 0x400632)`, `memcpy`, which the sort calls through the GOT | `0x5e0` | 82 | `9ef211901226fb82c3fc38513cc6f5a8c19233b5dc42c1cd6bd66d094c50e708` |  |
 | `[0x4007d0, 0x400f75)`, `drift::sort`, which holds two of the calls of `memcpy` | `0x7d0` | 1957 | `4c6e1def672a75555200bd0757487aba8e294cf92ea1fd0b3583eb4c1c79b844` |  |
 | `[0x400f80, 0x401b27)`, `stable::quicksort`, which holds the other two | `0xf80` | 2983 | `520822c63d789afbc7b02949622108a7bf889b3a20136c81e4072c35619286a8` |  |
-| `[0x4049f8, 0x404d08)`, the stack table | `0x49f8` | 784 | `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037` | `stackRequired`, through `lake exe stack-table` |
+| `[0x4049f8, 0x404d08)`, the stack table | `0x49f8` | 784 | `84962f5710553c748f91612a0835d22b9f446ad95d435efab22cd4eb6cc73037` | `stockTableBytes` |
 
 To compute a digest by hand, give its offset and length:
 
@@ -223,7 +223,7 @@ for linker in ld.bfd ld.lld; do
 done
 ```
 
-The first 16 bytes of each of the 11 case records, at file offset `0x3000 + 32 i`, hold the pointer and length of each case's input. Their 176 bytes, concatenated, have the SHA-256 `4a6d830b92de6037d8444e1a16c094ab907a77d487df90aa63c975edf874e49b`:
+The first 16 bytes of each of the 11 case records, at file offset `0x3000 + 32 i`, hold the pointer and length of `stockCaseArguments`. Their 176 bytes, concatenated, have the SHA-256 `4a6d830b92de6037d8444e1a16c094ab907a77d487df90aa63c975edf874e49b`:
 
 ```sh
 for linker in ld.bfd ld.lld; do
