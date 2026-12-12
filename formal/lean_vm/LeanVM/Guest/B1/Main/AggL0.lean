@@ -17,6 +17,7 @@ import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.Vc
 import LeanVM.KernelRfl
 import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Memory.Restrict
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.FieldBits
@@ -31,8 +32,8 @@ loop framed from `p`, its iterations' frames follow one another, so the table's 
 `p + c · fs` (`rowRun`), each then its waiting scalars' rate cells (`rowWords`).
 
 `l0FnW` is the loop with the values its placement names pinned (`l0PinVs`), and `l0W_iff` its
-condition (`L0W`, `vc`, then the kernel compares): the loads, then the run of the chain of blocks
-(`l0Chain`) and the next row. `l0W_complete`: on a memory holding rows `c` and `c + 1`, their runs,
+condition (`L0W`, `vc`, then the kernel compares): the row's permutation, the first block
+(`L0Head`), the packed blocks (`L25Blocks`), the last state's run and the next row (`L0Tail`). `l0W_complete`: on a memory holding rows `c` and `c + 1`, their runs,
 the pointer tables' cells and child `c`'s words, the honest pins (`l0PinsAt`) satisfy it.
 
 `l0_step`: iteration `c` on the rest (`Common.Demands.loop_stepDem`), its valuation the pinned body's
@@ -122,60 +123,48 @@ structure L0Pins where
 def L0Pins.vals (p : L0Pins) : List E :=
   [p.row, p.q, p.fr, p.lfx, p.cr, p.lcx, p.pi0, p.pi1, p.run, p.grd, p.nxt]
 
-/-- `n` words loaded at `p` from offset `k`, in order, given to `K`. -/
-def L0Loads (rd : Reader) (p : E) (K : List E → Prop) : ℕ → ℕ → Prop
-  | _, 0 => K []
-  | k, n + 1 => ∃ v, LoadHolds rd p k v ∧ L0Loads rd p (fun vs ↦ K (v :: vs)) (k + 1) n
+/-- The first block, its pointers pinned: the public input's two cells (`fs_pack_cell`), the
+fresh claim's first two words with their hinted top limbs (`fs_pack`), permuted over the cells
+`8..12` of `S`, then `K`. -/
+def L0Head (rd : Reader) (cpi x : E) (p : L0Pins) (K : KeccakState → Prop) (S : KeccakState) : Prop :=
+  p.pi0 = cpi * (x * x) ∧ ∃ a, LoadHolds rd p.pi0 0 a ∧ p.pi1 = cpi * (x * x) ∧ ∃ b, LoadHolds rd p.pi1 1 b ∧
+  ∃ c, LoadHolds rd p.fr 0 c ∧ ∃ lc, IsInK lc ∧ IsInK lc ∧ ∃ e, LoadHolds rd p.fr 1 e ∧ ∃ le, IsInK le ∧ IsInK le ∧
+    PermFrom rd 0 ([a, word 0 1, b, word 0 1] ++ scalarRate [c, e] [lc, le] 1) (some S) K
 
-/-- Block `j` of the words `ws`: four scalars of the tag `dsObserve`. -/
-def l0Blk (ws : List E) (j : ℕ) : List (E × ℕ) :=
-  [(ws.getD (4 * j) 0, dsObserve), (ws.getD (4 * j + 1) 0, dsObserve), (ws.getD (4 * j + 2) 0, dsObserve),
-    (ws.getD (4 * j + 3) 0, dsObserve)]
-
-/-- `n` blocks of `ws` from block `k`, each permuted over the cells `8..12` of the state before it,
-from `S`, as `vc` writes them. -/
-def l0Chain (ws : List E) : ℕ → ℕ → KeccakState → KeccakState
-  | _, 0, S => S
-  | k, n + 1, S => l0Chain ws (k + 1) n (keccakF1600 (stateOfCells (cells13 (tagRate (l0Blk ws k) ++ capOf S)) false))
-
-/-- The last state's run at the pinned address, the next row (the run's address, the last two
-words `a`, `b` and two zeros waiting), the loop's next call. -/
-def L0Tail (C : CallRel) (x N ab cf lf cc lc cpi : E) (p : L0Pins) (rd : Reader) (S : KeccakState) (a b : E)
-    (rets : List E) : Prop :=
-  IsInK p.run ∧
+/-- The last block's two words with their hinted top limbs, the last state's run at the pinned
+address, the next row (the run's address, then the four waiting scalars' cells), the loop's next
+call. -/
+def L0Tail (C : CallRel) (x N ab cf lf cc lc cpi : E) (p : L0Pins) (rd : Reader) (rets : List E)
+    (S : KeccakState) : Prop :=
+  ∃ a, LoadHolds rd p.cr 22 a ∧ ∃ la, IsInK la ∧ IsInK la ∧
+  ∃ b, LoadHolds rd p.cr 23 b ∧ ∃ lb, IsInK lb ∧ IsInK lb ∧ IsInK p.run ∧
     (∀ k < 13, ∀ w : E, rd (p.run.limb 0 * addressOfIndex k) = some w → w = (cellsList S).getD k 0) ∧
-    LoadHolds rd p.row 9 p.run ∧ LoadHolds rd p.row 10 a ∧ LoadHolds rd p.row 11 (word 0 1) ∧
-    LoadHolds rd p.row 12 b ∧ LoadHolds rd p.row 13 (word 0 1) ∧ LoadHolds rd p.row 14 0 ∧
+    LoadHolds rd p.row 9 p.run ∧ LoadHolds rd p.row 10 (a + y * y * la) ∧
+    LoadHolds rd p.row 11 (la + word 0 1) ∧ LoadHolds rd p.row 12 (b + y * y * lb) ∧
+    LoadHolds rd p.row 13 (lb + word 0 1) ∧ LoadHolds rd p.row 14 0 ∧
     LoadHolds rd p.row 15 (word 0 1) ∧ LoadHolds rd p.row 16 0 ∧ LoadHolds rd p.row 17 (word 0 1) ∧
     p.grd = x * gen + N ∧ p.nxt = x * gen ∧ IsInK p.grd ∧
     (p.grd ≠ 0 → C fn_idx% «aggregate_claims_loop0» [p.nxt, N, ab, cf, lf, cc, lc, cpi] []) ∧ [] = rets
 
 /-- **`aggregate_claims_loop0`'s condition, its values pinned**, its calls in `C`: row `c`'s
-pointer and rate cells, the capacity loaded through the pointer, the pointers stored, the child's
-`50` words loaded, then the run of the chain's last state and the next row. -/
+pointer and cells, their permutation over the capacity loaded through the pointer, the pointers
+stored, the first block, eleven packed blocks (`L25Blocks`), the tail. -/
 def L0W (C : CallRel) (rd : Reader) (x N ab cf lf cc lc cpi : E) (p : L0Pins) (rets : List E) : Prop :=
   p.row = ab * p9 x ∧ LoadHolds rd p.row 0 p.q ∧
   ∃ r0, LoadHolds rd p.row 1 r0 ∧ ∃ r1, LoadHolds rd p.row 2 r1 ∧ ∃ r2, LoadHolds rd p.row 3 r2 ∧
   ∃ r3, LoadHolds rd p.row 4 r3 ∧ ∃ r4, LoadHolds rd p.row 5 r4 ∧ ∃ r5, LoadHolds rd p.row 6 r5 ∧
   ∃ r6, LoadHolds rd p.row 7 r6 ∧ ∃ r7, LoadHolds rd p.row 8 r7 ∧
-  ∃ w0, LoadHolds rd p.q 8 w0 ∧ ∃ w1, LoadHolds rd p.q 9 w1 ∧ ∃ w2, LoadHolds rd p.q 10 w2 ∧
-  ∃ w3, LoadHolds rd p.q 11 w3 ∧ ∃ w4, LoadHolds rd p.q 12 w4 ∧
+  PermFrom rd p.q [r0, r1, r2, r3, r4, r5, r6, r7] none fun S ↦
   p.fr = cf * p24 x ∧ p.lfx = lf * x ∧ LoadHolds rd p.lfx 0 p.fr ∧
   p.cr = cc * p24 x ∧ p.lcx = lc * x ∧ LoadHolds rd p.lcx 0 p.cr ∧
-  p.pi0 = cpi * (x * x) ∧ ∃ v0, LoadHolds rd p.pi0 0 v0 ∧
-  p.pi1 = cpi * (x * x) ∧ ∃ v1, LoadHolds rd p.pi1 1 v1 ∧
-  L0Loads rd p.fr (fun fw ↦ L0Loads rd p.cr (fun cw ↦
-    L0Tail C x N ab cf lf cc lc cpi p rd
-      (l0Chain (v0 :: v1 :: (fw ++ cw)) 0 12
-        (keccakF1600 (stateOfCells (cells13 [r0, r1, r2, r3, r4, r5, r6, r7, w0, w1, w2, w3, w4]) false)))
-      ((v0 :: v1 :: (fw ++ cw)).getD 48 0) ((v0 :: v1 :: (fw ++ cw)).getD 49 0) rets) 0 24) 0 24
+  L0Head rd cpi x p (L25Blocks rd (srcOf p.pi0 p.fr p.cr) (L0Tail C x N ab cf lf cc lc cpi p rd rets) 1 11) S
 
 /-- **`aggregate_claims_loop0`'s body, its values pinned, is its condition.** -/
 theorem l0W_iff (C : CallRel) (rd : Reader) (x N ab cf lf cc lc cpi : E) (p : L0Pins) (rets : List E) :
     l0FnW.Sem C rd ([x, N, ab, cf, lf, cc, lc, cpi] ++ p.vals) rets ↔ L0W C rd x N ab cf lf cc lc cpi p rets := by
   simp only [L0Pins.vals, List.cons_append, List.nil_append]
   unfold l0FnW l0PinVs
-  vc [B1.word_gen, word_zero, word_one]
+  vc [B1.word_gen, word_zero, word_one, word_y_sq]
   kernel_rfl
 
 /-- **A valuation of the pinned body**: the parameters, the body, the pins. -/
@@ -210,55 +199,15 @@ def l0PinsAt (cpi cf cc : E) (m ab lfB lcB qc qn c : ℕ) : L0Pins where
   grd := gen ^ (c + 1) + gen ^ m
   nxt := gen ^ (c + 1)
 
-theorem l0Loads_list {rd : Reader} {p : E} : ∀ (xs : List E) (k : ℕ) {K : List E → Prop},
-    (∀ i (hi : i < xs.length), LoadHolds rd p (k + i) xs[i]) → K xs → L0Loads rd p K k xs.length
-  | [], _, _, _, hK => hK
-  | x :: xs, k, K, h, hK => by
-    rw [List.length_cons, L0Loads]
-    refine ⟨x, h 0 (by simp), l0Loads_list xs (k + 1) (fun i hi => ?_) hK⟩
-    have := h (i + 1) (by simp; omega)
-    rwa [show k + (i + 1) = k + 1 + i by omega] at this
-
-/-- **Words loaded, completely**: the words `xs` the memory holds from `p`. -/
-theorem l0Loads_of {rd : Reader} {p : E} {n : ℕ} {xs : List E} (hn : xs.length = n) {K : List E → Prop}
-    (h : ReadsAt rd p xs) (hK : K xs) : L0Loads rd p K 0 n := by
-  subst hn
-  exact l0Loads_list xs 0 (fun i hi => by simpa using h i hi) hK
-
-/-- `vc`'s chain of blocks is the sponge's (`blkChain`). -/
-theorem l0Chain_eq (ws : List E) : ∀ (k n : ℕ) (S : KeccakState),
-    l0Chain ws k n S = blkChain dsObserve ((List.range' k n).map fun j ↦ (l0Blk ws j).map Prod.fst) S
-  | _, 0, _ => rfl
-  | k, n + 1, S => by
-    rw [l0Chain, l0Chain_eq ws (k + 1) n, List.range'_succ, List.map_cons]
-    unfold blkChain
-    rw [List.foldl_cons]
-    refine congrArg (fun S' ↦ List.foldl _ S' _) ?_
-    exact perm_block S (ws.getD (4 * k) 0) (ws.getD (4 * k + 1) 0) (ws.getD (4 * k + 2) 0) (ws.getD (4 * k + 3) 0)
-      dsObserve
-
-/-- A child's fifty words, in twelve blocks of four and a last block of the two left and two zeros. -/
-theorem l0_blocks : ∀ l : List E, l.length = 50 →
-    ((List.range' 0 12).map fun j ↦ (l0Blk l j).map Prod.fst).flatten ++ [l.getD 48 0, l.getD 49 0, 0, 0] =
-      l ++ [0, 0]
-  | _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _
-      :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _
-      :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: _ :: [], _ => rfl
-
-/-- **The next row's sponge**: row `c`'s permuted, then the child's words in blocks, its last two
-words waiting. -/
-theorem aggRow_next {cs : List ChildClaims} {c : ℕ} (hc : c < cs.length)
-    (h1 : cs[c].freshClaim.bytecodePoint.length = 23) (h2 : cs[c].carriedClaim.bytecodePoint.length = 23)
-    (hp4 : (aggRow cs c).pend.length = 4) :
-    aggRow cs (c + 1) = ⟨blkChain dsObserve ((List.range' 0 12).map fun j ↦ (l0Blk cs[c].toWords j).map Prod.fst)
-      (aggRow cs c).perm, [cs[c].toWords.getD 48 0, cs[c].toWords.getD 49 0, 0, 0].map (·, dsObserve)⟩ := by
-  have hl : cs[c].toWords.length = 50 := by
-    simp [ChildClaims.toWords, digestCells, BytecodeClaim.toWords, h1, h2]
-  rw [aggRow, aggRow, List.take_succ_eq_append_getElem hc, List.flatMap_append, List.flatMap_singleton,
-    ← List.append_assoc, absorbAll_append, childCells_eq _ h1 h2, ← l0_blocks _ hl]
-  exact absorb_blocks rfl dsObserve hp4 fun b hb ↦ by
-    obtain ⟨j, -, rfl⟩ := List.mem_map.mp hb
-    rfl
+/-- **The pinned first block from the unpinned one**, on pins equal to the pointers. -/
+theorem l0Head_of {rd : Reader} {cpi cf cc x : E} {p : L0Pins} {K : KeccakState → Prop} {S : KeccakState}
+    (h0 : p.pi0 = cpi * (x * x)) (h1 : p.pi1 = cpi * (x * x)) (hf : p.fr = cf * p24 x)
+    (hc : p.cr = cc * p24 x) (h : L25Head rd cpi cf x (L25Blocks rd (l25Src cpi cf cc x) K 1 11) S) :
+    L0Head rd cpi x p (L25Blocks rd (srcOf p.pi0 p.fr p.cr) K 1 11) S := by
+  unfold L0Head
+  rw [h0, h1, hf, hc]
+  obtain ⟨a, ha, b, hb, rest⟩ := h
+  exact ⟨rfl, a, ha, rfl, b, hb, rest⟩
 
 /-- **An iteration's honest words satisfy its pinned condition**: on a memory holding row `c` and
 row `c + 1` of the absorbing table (their runs at `qc`, `qn`), the runs' cells, the pointer tables'
@@ -279,53 +228,100 @@ theorem l0W_complete {rd : Reader} {cs : List ChildClaims} {c m : ℕ} (hc : c <
   rw [b23] at h1 h2
   have hfl : (BytecodeClaim.toWords cs[c].freshClaim).length = 24 := by simp [BytecodeClaim.toWords, h1]
   have hcl : cs[c].carriedClaim.toWords.length = 24 := by simp [BytecodeClaim.toWords, h2]
-  have hnext := aggRow_next hc h1 h2 hp4
+  have hx24 : p24 (gen ^ c) = gen ^ (24 * c) := by rw [p24_eq, ← pow_mul, Nat.mul_comm]
+  have hx2 : gen ^ c * gen ^ c = gen ^ (2 * c) := by rw [← pow_add, ← two_mul]
+  have hx9 : gen ^ (ab + 9 * c) = gen ^ ab * p9 (gen ^ c) := by
+    rw [p9_eq, ← pow_mul, ← pow_add, Nat.mul_comm c 9]
+  -- the child's words at their sources
+  have hs : ∀ w, w < 48 → ∃ v, LoadHolds rd (l25Src cpi cf cc (gen ^ c) w).1
+      (l25Src cpi cf cc (gen ^ c) w).2 v := by
+    intro w hw48
+    unfold l25Src srcOf
+    split_ifs with ha hb
+    · rw [hx2]
+      rcases (show w = 0 ∨ w = 1 by omega) with rfl | rfl
+      · exact ⟨_, (loadHolds_mul_gen_pow rd cpi (2 * c) 0 _).mpr hp0⟩
+      · exact ⟨_, (loadHolds_mul_gen_pow rd cpi (2 * c) 1 _).mpr hp1⟩
+    · rw [hx24]; exact ⟨_, hf (w - 2) (by rw [hfl]; omega)⟩
+    · rw [hx24]; exact ⟨_, hcr (w - 26) (by rw [hcl]; omega)⟩
+  have hpi : ∀ w < 2, ∀ v, LoadHolds rd (cpi * (gen ^ c * gen ^ c)) w v → v.limb 2 = 0 := by
+    intro w hw2 v hv
+    rw [hx2, loadHolds_mul_gen_pow] at hv
+    rcases (show w = 0 ∨ w = 1 by omega) with rfl | rfl
+    · rw [loadHolds_unique hv hp0]; rfl
+    · rw [loadHolds_unique hv hp1]; rfl
+  obtain ⟨a, ha⟩ : ∃ a, LoadHolds rd (cc * p24 (gen ^ c)) 22 a := by
+    rw [hx24]; exact ⟨_, hcr 22 (by rw [hcl]; omega)⟩
+  obtain ⟨b, hb⟩ : ∃ b, LoadHolds rd (cc * p24 (gen ^ c)) 23 b := by
+    rw [hx24]; exact ⟨_, hcr 23 (by rw [hcl]; omega)⟩
+  -- row `c` and its permutation
   set st := aggRow cs c with hst
   obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, hr⟩ : ∃ r0 r1 r2 r3 r4 r5 r6 r7,
       rateOf st.pend = [r0, r1, r2, r3, r4, r5, r6, r7] := by
     have hrl : (rateOf st.pend).length = 8 := by simp [rateOf]
     match rateOf st.pend, hrl with
     | [r0, r1, r2, r3, r4, r5, r6, r7], _ => exact ⟨_, _, _, _, _, _, _, _, rfl⟩
+  have hz := rateOf_limb2 (pend := st.pend) (by rw [hp4])
+  rw [hr] at hz
   have R0 : ReadsAt rd (gen ^ (ab + 9 * c)) (ofK (addressOfIndex qc) :: [r0, r1, r2, r3, r4, r5, r6, r7]) := by
     rw [← hr]; exact hr0
-  set a := cs[c].toWords.getD 48 0
-  set b := cs[c].toWords.getD 49 0
-  have R1 : ReadsAt rd (gen ^ (ab + 9 * c) * gen ^ 9) (ofK (addressOfIndex qn) ::
-      [a, word 0 1, b, word 0 1, 0, word 0 1, 0, word 0 1]) := by
-    have e : rateOf (aggRow cs (c + 1)).pend = [a, word 0 1, b, word 0 1, 0, word 0 1, 0, word 0 1] := by
-      rw [hnext]; dsimp only; rw [rateOf_four _ _ rfl]; rfl
-    rw [← e]; exact hr1
-  have L1 : ∀ k (hk : k < 9), LoadHolds rd (gen ^ (ab + 9 * c)) (9 + k)
-      ((ofK (addressOfIndex qn) :: [a, word 0 1, b, word 0 1, 0, word 0 1, 0, word 0 1])[k]'(by simpa using hk)) :=
-    fun k hk => (loadHolds_mul_gen_pow rd _ 9 k _).mp (R1 k (by simpa using hk))
   have hperm : keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++ capOf st.state)) false) =
       st.perm := by
     rw [← hr]; exact permOf_carried st.state st.pend
-  have hchain : l0Chain cs[c].toWords 0 12
-      (keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++ capOf st.state)) false)) =
-      (aggRow cs (c + 1)).state := by
-    rw [hperm, l0Chain_eq, hnext]
-  have hx9 : gen ^ (ab + 9 * c) = gen ^ ab * p9 (gen ^ c) := by
-    rw [p9_eq, ← pow_mul, ← pow_add, Nat.mul_comm c 9]
-  have hx24 : ∀ e : E, e * gen ^ (24 * c) = e * p24 (gen ^ c) := fun e => by
-    rw [p24_eq, ← pow_mul, Nat.mul_comm c 24]
+  -- row `c + 1`: the chain of the child's blocks, its last two words and two zeros waiting
+  have hnext : aggRow cs (c + 1) = ⟨blkChain dsObserve ((List.range' 0 12).map
+      (l25Blk rd cpi cf cc (gen ^ c))) st.perm, [a, b, 0, 0].map (·, dsObserve)⟩ := by
+    have hlast : [l25Word rd cpi cf cc (gen ^ c) 48, l25Word rd cpi cf cc (gen ^ c) 49, 0, 0] = [a, b, 0, 0] := by
+      rw [show l25Word rd cpi cf cc (gen ^ c) 48 = memAt rd (cc * p24 (gen ^ c)) 22 from rfl,
+        show l25Word rd cpi cf cc (gen ^ c) 49 = memAt rd (cc * p24 (gen ^ c)) 23 from rfl,
+        memAt_of_load ha, memAt_of_load hb]
+    rw [aggRow_succ hc ⟨h1, h2, hp0, hp1, hf, hcr⟩, l25Words_eq, hlast,
+      absorb_blocks rfl dsObserve hp4 (fun bl hbl ↦ by
+        obtain ⟨i, -, rfl⟩ := List.mem_map.mp hbl
+        simp [l25Blk])]
+  have hrr : rateOf ([a, b, 0, 0].map (·, dsObserve)) =
+      [a + y * y * ofK (a.limb 2), ofK (a.limb 2) + word 0 1, b + y * y * ofK (b.limb 2),
+        ofK (b.limb 2) + word 0 1, 0, word 0 1, 0, word 0 1] := by
+    obtain ⟨-, za, za'⟩ := fsPack_honest a 1
+    obtain ⟨-, zb, zb'⟩ := fsPack_honest b 1
+    refine (tail_cells (ofK_isInK _) (ofK_isInK _) ?_).symm
+    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro w (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+    exacts [za, za', zb, zb', limb_zero 2, rfl, limb_zero 2, rfl]
+  have R1 : ReadsAt rd (gen ^ (ab + 9 * c) * gen ^ 9) (ofK (addressOfIndex qn) ::
+      [a + y * y * ofK (a.limb 2), ofK (a.limb 2) + word 0 1, b + y * y * ofK (b.limb 2),
+        ofK (b.limb 2) + word 0 1, 0, word 0 1, 0, word 0 1]) := by
+    rw [← hrr]
+    have e : (aggRow cs (c + 1)).pend = [a, b, 0, 0].map (·, dsObserve) := by rw [hnext]
+    rw [← e]; exact hr1
+  have L1 : ∀ k (hk : k < 9), LoadHolds rd (gen ^ (ab + 9 * c)) (9 + k)
+      ((ofK (addressOfIndex qn) :: [a + y * y * ofK (a.limb 2), ofK (a.limb 2) + word 0 1,
+        b + y * y * ofK (b.limb 2), ofK (b.limb 2) + word 0 1, 0, word 0 1, 0, word 0 1])[k]'(by simpa using hk)) :=
+    fun k hk => (loadHolds_mul_gen_pow rd _ 9 k _).mp (R1 k (by simpa using hk))
+  have hS : (aggRow cs (c + 1)).state =
+      blkChain dsObserve ((List.range' 0 12).map (l25Blk rd cpi cf cc (gen ^ c))) st.perm := by rw [hnext]
+  rw [hS] at hqn
+  -- the tail
+  have hK : L0Tail (fun _ _ _ ↦ True) (gen ^ c) (gen ^ m) (gen ^ ab) cf (gen ^ lfB) cc (gen ^ lcB) cpi
+      (l0PinsAt cpi cf cc m ab lfB lcB qc qn c) rd []
+      (blkChain dsObserve ((List.range' 0 12).map (l25Blk rd cpi cf cc (gen ^ c))) st.perm) := by
+    dsimp only [L0Tail, l0PinsAt]
+    rw [hx24] at ha hb
+    refine ⟨a, ha, ofK (a.limb 2), ofK_isInK _, ofK_isInK _, b, hb, ofK (b.limb 2), ofK_isInK _,
+      ofK_isInK _, gen_pow_isInK _, cells_of_reads hqn, ?_, L1 1 (by omega), L1 2 (by omega),
+      L1 3 (by omega), L1 4 (by omega), L1 5 (by omega), L1 6 (by omega), L1 7 (by omega),
+      L1 8 (by omega), by rw [pow_succ], by rw [pow_succ], by rw [pow_succ]; exact isInK_step c m,
+      fun _ => trivial, rfl⟩
+    rw [gen_pow_eq_ofK qn]
+    exact L1 0 (by omega)
+  have hH := l25Head_complete (cc := cc) hs hpi hK
   dsimp only [L0W, l0PinsAt]
   refine ⟨hx9, by rw [gen_pow_eq_ofK qc]; exact R0 0 (by simp), r0, R0 1 (by simp), r1, R0 2 (by simp),
     r2, R0 3 (by simp), r3, R0 4 (by simp), r4, R0 5 (by simp), r5, R0 6 (by simp), r6, R0 7 (by simp),
-    r7, R0 8 (by simp), _, hqc 8 (by simp [cellsList]), _, hqc 9 (by simp [cellsList]),
-    _, hqc 10 (by simp [cellsList]), _, hqc 11 (by simp [cellsList]), _, hqc 12 (by simp [cellsList]),
-    hx24 cf, pow_add _ _ _, hlf, hx24 cc, pow_add _ _ _, hlc, by rw [← pow_add, ← two_mul], _,
-    (loadHolds_mul_gen_pow rd cpi (2 * c) 0 _).mpr hp0, by rw [← pow_add, ← two_mul], _,
-    (loadHolds_mul_gen_pow rd cpi (2 * c) 1 _).mpr hp1, ?_⟩
-  refine l0Loads_of hfl hf (l0Loads_of hcl hcr ?_)
-  show L0Tail _ _ _ _ _ _ _ _ _ _ rd (l0Chain cs[c].toWords 0 12
-    (keccakF1600 (stateOfCells (cells13 ([r0, r1, r2, r3, r4, r5, r6, r7] ++ capOf st.state)) false))) a b []
-  rw [hchain]
-  refine ⟨gen_pow_isInK _, cells_of_reads hqn, ?_, L1 1 (by omega), L1 2 (by omega), L1 3 (by omega),
-    L1 4 (by omega), L1 5 (by omega), L1 6 (by omega), L1 7 (by omega), L1 8 (by omega), by rw [pow_succ],
-    by rw [pow_succ], by rw [pow_succ]; exact isInK_step c m, fun _ => trivial, rfl⟩
-  rw [gen_pow_eq_ofK qn]
-  exact L1 0 (by omega)
+    r7, R0 8 (by simp), permFrom_of_reads hqc hz ?_⟩
+  rw [hperm]
+  refine ⟨by rw [hx24], pow_add _ _ _, hlf, by rw [hx24], pow_add _ _ _, hlc, ?_⟩
+  exact l0Head_of (by rw [hx2]) (by rw [hx2]) (by rw [hx24]) (by rw [hx24]) hH
 
 /-! ## The body's shape -/
 
@@ -344,7 +340,7 @@ noncomputable def l0P : List Stmt := (fn% «aggregate_claims_loop0»).body.dropL
 /-- The thirteen values of the last permutation's run. -/
 def l0Cells : List V :=
   .n (val% «aggregate_claims_loop0» "s8.u48.s0.t.s0.t.s0.i0:fs_perm.s0#0") ::
-    (List.range 12).map fun k ↦ .n (354 + k)
+    (List.range 12).map fun k ↦ .n (630 + k)
 
 theorem l0_last : (fn% «aggregate_claims_loop0»).body.getLast? = some (.ret []) := by kernel_rfl
 
@@ -381,7 +377,7 @@ theorem l0_run :
     Atom.frameAddr (l0V 8) l0Cells ∈ LeanVM.Guest.Lift.blockAtoms (fn% «aggregate_claims_loop0»).body := by
   decide +kernel
 
-theorem l0P_run : l0P[214]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl
+theorem l0P_run : l0P[550]? = some (.atom (.frameAddr (l0V 8) l0Cells)) := by kernel_rfl
 
 /-- The loads `aggregate_claims_loop0` may make (pointer, first offset, bound): rows `c` and `c + 1`,
 row `c`'s run's capacity, the child's fresh claim and its pointer's cell, its carried claim and its

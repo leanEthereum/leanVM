@@ -99,7 +99,7 @@ theorem l25Word_gen (rd : Reader) (cpi cf cc : E) (c w : ℕ) : l25Word rd cpi c
     else if w < 50 then memAt rd (cc * gen ^ (24 * c)) (w - 26) else 0 := by
   have e2 : gen ^ c * gen ^ c = gen ^ (2 * c) := by rw [← pow_add, two_mul]
   have e24 : p24 (gen ^ c) = gen ^ (24 * c) := by rw [p24_eq, ← pow_mul, mul_comm]
-  unfold l25Word l25Src
+  unfold l25Word l25Src srcOf
   rw [e2, e24]
   split_ifs <;> first | rfl | (exfalso; omega)
 

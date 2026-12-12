@@ -62,11 +62,15 @@ theorem p9_eq (x : E) : p9 x = x ^ 9 := by unfold p9; ring
 
 theorem p24_eq (x : E) : p24 x = x ^ 24 := by unfold p24; ring
 
+/-- Where word `w < 50` of a child is read: its public input's two cells at `pa`, its fresh
+claim's `24` at `pf`, its carried claim's `24` at `pc`. -/
+def srcOf (pa pf pc : E) (w : ℕ) : E × ℕ :=
+  if w < 2 then (pa, w) else if w < 26 then (pf, w - 2) else (pc, w - 26)
+
 /-- Where word `w < 50` of the child at `x` is read: its public input's two cells at
 `child_pi·x^2`, its fresh claim's `24` at `child_fresh·x^24`, its carried claim's `24` at
 `child_carried·x^24`. -/
-def l25Src (cpi cf cc x : E) (w : ℕ) : E × ℕ :=
-  if w < 2 then (cpi * (x * x), w) else if w < 26 then (cf * p24 x, w - 2) else (cc * p24 x, w - 26)
+def l25Src (cpi cf cc x : E) : ℕ → E × ℕ := srcOf (cpi * (x * x)) (cf * p24 x) (cc * p24 x)
 
 /-- `n` blocks of four words from block `k`, each read at `src` with its hinted top limbs (`fs_pack`)
 and permuted over the cells `8..12` of the state `S` before it, then `K` of the last state, as `vc`

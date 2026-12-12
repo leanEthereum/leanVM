@@ -259,7 +259,7 @@ theorem l25_complete {m : ℕ} (hm0 : 0 < m) {ab cf lf cc lc cpi : E} {st : ℕ 
   have hsrc : ∀ w, w < 48 → ∃ v, LoadHolds rd
       (l25Src cpi cf cc (gen ^ c) w).1 (l25Src cpi cf cc (gen ^ c) w).2 v := by
     intro w hw
-    unfold l25Src
+    unfold l25Src srcOf
     split_ifs with h1 h2
     · obtain ⟨v, hv, -⟩ := hpi c hc w h1
       exact ⟨v, by rw [← pow_add, ← two_mul, loadHolds_mul_gen_pow]; exact hv⟩
