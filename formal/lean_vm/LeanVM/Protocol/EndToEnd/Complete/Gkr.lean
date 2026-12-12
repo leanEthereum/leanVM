@@ -372,8 +372,7 @@ structure GkrInv (L₀ L₁ L₂ : List E) (D n : ℕ) (s : GkrState) : Prop whe
 /-- **The honest prover of one step** of `step` levels, down to the layers `k` levels above the
 leaves: the combiner, the sumcheck's round polynomials, the three trees' children, then the fresh
 coordinates. Returns the verifier's next state. -/
-noncomputable def hStep (L₀ L₁ L₂ : List E) (k step : ℕ) (s : GkrState) :
-    Script GkrState :=
+noncomputable def hStep (L₀ L₁ L₂ : List E) (k step : ℕ) (s : GkrState) : Script GkrState :=
   Script.sampleE.bind fun c ↦
   (hSumcheck (2 ^ step + 1) (stepClaim (up k L₀) (up k L₁) (up k L₂) step s.point c)
       (s.point.map some) []).bind fun r ↦

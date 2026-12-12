@@ -39,7 +39,6 @@ namespace LeanVM.Protocol.EndToEnd.Sound
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Arithmetization LeanVM.Protocol
 open LeanVM.Protocol.Compile LeanVM.Protocol.Compile.Rom LeanVM.Protocol.Verifier
 open LeanVM.Protocol.LeanIsa LeanVM.Protocol.EndToEnd.Front
-open LeanVM.Protocol.EndToEnd.Complete (publicInputDigest)
 open LeanVM.Protocol.KeccakHash LeanVM.Protocol.Rom
 open OracleComp OracleSpec
 open scoped ENNReal
@@ -87,14 +86,12 @@ theorem xrun_bind {α β : Type} (f : α → VerifierProgram β) :
   | .commit height width row k, s, h => by
     simp only [VerifierProgram.bind, xrun]
     split
-    · split
-      · rcases Compile.absorb (m := Option) F s.sponge _ _ with _ | sp0
-        · rfl
-        · simp only [Option.bind_some]
-          rcases Compile.absorb (m := Option) F sp0 _ _ with _ | sp1
-          · rfl
-          · exact xrun_bind f _ _ _
+    · rcases Compile.absorb (m := Option) F s.sponge _ _ with _ | sp0
       · rfl
+      · simp only [Option.bind_some]
+        rcases Compile.absorb (m := Option) F sp0 _ _ with _ | sp1
+        · rfl
+        · exact xrun_bind f _ _ _
     · rfl
   | .query i ps k, s, h => by
     simp only [VerifierProgram.bind, xrun]
@@ -146,14 +143,12 @@ theorem xrun_rootsInv {α : Type} :
   | .commit height width row k, s, h, _, _, _, hfit, hR, hr => by
     simp only [xrun] at hr
     split at hr
-    · split at hr
-      · simp only [Option.bind_eq_some_iff] at hr
-        obtain ⟨sp0, -, sp1, -, hr⟩ := hr
-        refine xrun_rootsInv k _ _ ?_ ?_ hr
-        · exact RowsFit.of_after hfit (h := [Ev.commit height width fun _ ↦ []])
-            (by simp [VerifierProgram.after])
-        · exact rootsInv_append_commit hR _ height (hfit [] height width row k rfl)
-      · simp at hr
+    · simp only [Option.bind_eq_some_iff] at hr
+      obtain ⟨sp0, -, sp1, -, hr⟩ := hr
+      refine xrun_rootsInv k _ _ ?_ ?_ hr
+      · exact RowsFit.of_after hfit (h := [Ev.commit height width fun _ ↦ []])
+          (by simp [VerifierProgram.after])
+      · exact rootsInv_append_commit hR _ height (hfit [] height width row k rfl)
     · simp at hr
   | .query i ps k, s, h, _, _, _, hfit, hR, hr => by
     simp only [xrun] at hr
@@ -190,7 +185,7 @@ theorem getD_eq {n : ℕ} (v : Vector K n) {i j : ℕ} (hij : i = j) (h : i < n)
   simp [Vector.getD, h]
 
 /-- A cell of a memory column is the stack's cell at the column's placement. -/
-theorem cell_memCol (s : Sizes) (q : Column (leanIsaμ prog s)) (j : Fin 3)
+theorem cell_memCol (s : Sizes) (q : Column (leanIsaμ prog s)) (j : Fin 4)
     (x : Fin (2 ^ s.logMem)) :
     cell prog s q (memCol j) x =
       q.values.getD (((verifierLayout prog s).placement j).index + x) 0 := by
@@ -218,7 +213,10 @@ theorem haltingRun_imageOf (s : Sizes) (hs : s.logMem ≤ maxLogMem)
     rw [LeanIsa.imageRows, Array.size_ofFn]; exact lt_of_lt_of_eq i.isLt (by rw [hκ])
   rw [Array.getElem?_eq_getElem hi, Option.map_some, Option.getD_some]
   simp only [LeanIsa.imageRows, Array.getElem_ofFn, Extraction.memoryImage]
-  exact congrArg₂ E.ofLimbs (cell_memCol s q 0 _) (cell_memCol s q 1 _)
+  congr 1
+  · exact cell_memCol s q 0 _
+  · exact cell_memCol s q 1 _
+  · exact cell_memCol s q 2 _
 
 /-- A witness representing a valid execution has its image's halting run, valid. -/
 theorem haltingRun_valid {κw : ℕ} {w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog κw)}
