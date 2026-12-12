@@ -146,7 +146,7 @@ private theorem flatMap_replicate {α β : Type} (f : α → List β) (a : α) (
 theorem paddingCell_eq : LeanDa.paddingCellWithHash Da.keccak256Bytes = LeanVM.Protocol.Digest256.toBytes daPadCellDigest := by
   rw [LeanDa.paddingCellWithHash, Da.keccak256Bytes]
   refine congrArg LeanVM.Protocol.Digest256.toBytes ?_
-  have hcell : ((List.replicate LeanDa.cellSymbols (0 : E)).flatMap E.toBytes).map UInt8.toNat =
+  have hcell : ((List.replicate LeanDa.cellSymbols (0 : LeanDa.Symbol)).flatMap LeanDa.Symbol.toBytes).map UInt8.toNat =
       List.replicate (rate * 15 + 8) 0 := by
     rw [flatMap_replicate _ _ 0 16 (by decide +kernel), List.map_replicate]
     rfl

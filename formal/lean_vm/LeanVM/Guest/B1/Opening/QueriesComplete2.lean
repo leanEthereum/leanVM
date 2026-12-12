@@ -10,6 +10,7 @@ module
 public import LeanVM.Guest.B1.Opening.QueriesHonest
 public import LeanVM.Guest.B1.Opening.WalkMatch
 import LeanVM.Guest.B1.Common.Basic
+import LeanVM.Guest.B1.Opening.QueriesComplete1
 
 /-!
 # A deeper row's leaf hash, completeness
@@ -34,7 +35,7 @@ theorem fin13_ofNat {c : ℕ} (hc : c < 13) : Fin.ofNat 13 c = ⟨c, hc⟩ :=
 /-- The row shapes' numbers. -/
 theorem shape_nums {s : Oq} (hs : s.RowShape) :
     (s.base = 1 ∧ s.I = 64 ∧ s.ncells = 32 ∧ s.B = 4 ∧ s.chainLen = 69 ∧ s.lc = 33) ∨
-    (s.base = 0 ∧ s.I = 16 ∧ s.ncells = 16 ∧ s.B = 2 ∧ s.chainLen = 25 ∧ s.lc = 16) := by
+    (s.base = 0 ∧ s.I = 16 ∧ s.ncells = 24 ∧ s.B = 3 ∧ s.chainLen = 47 ∧ s.lc = 25) := by
   rcases hs with ⟨hb, hI⟩ | ⟨hb, hI⟩
   · left; simp [Oq.ncells, Oq.B, Oq.chainLen, Oq.lc, Oq.I, rate, hb, hI]
   · right; simp [Oq.ncells, Oq.B, Oq.chainLen, Oq.lc, Oq.I, rate, hb, hI]
@@ -50,11 +51,10 @@ namespace QD
 
 variable (d : QD) {rd : Reader} {σ : Val}
 
-/-- The point lies before the fold's end. -/
+/-- The lanes' start lies before the fold's end. -/
 theorem ch_lt_e : d.ch < d.e := by
-  have hv : d.fo ≤ oqVal d.s d.fo := by simp only [oqVal, oqAcc, oqRO, d.oqRK_eq]; omega
-  have hfo : d.ch ≤ d.fo := by rw [fo_eq]; omega
-  show d.ch < oqVal d.s d.fo + 1
+  have := d.ch_le_v
+  show d.ch < d.v + 1
   omega
 
 /-- The leaf hash's values lie in the query. -/
@@ -67,7 +67,7 @@ theorem leaf_lt_e {i : ℕ} (hi : i < d.s.chainLen) : d.b ≤ d.kL + i ∧ d.kL 
   omega
 
 /-- The leaf's cells: `σ` at `b + m` is the row's cell `m`. -/
-theorem pk_val (hs : d.s.RowShape) (hv : d.Hv σ) {m : ℕ} (hm : m < d.s.ncells) :
+theorem pk_val (hv : d.Hv σ) {m : ℕ} (hm : m < d.s.ncells) :
     σ (.n (d.b + m)) = d.cell m := by
   have h1 := d.ch_lt_e
   have h2 := d.ch_eq
@@ -75,9 +75,7 @@ theorem pk_val (hs : d.s.RowShape) (hv : d.Hv σ) {m : ℕ} (hm : m < d.s.ncells
   have h4 := d.k1_eq
   rw [leafVals_length] at h2
   rw [rowVals_length] at h4
-  have hI : d.s.ncells ≤ d.s.I := by
-    rcases shape_nums hs with ⟨-, hI, hn, -⟩ | ⟨-, hI, hn, -⟩ <;> omega
-  rw [hv _ (by omega) (by omega), val_row d (by omega)]
+  rw [hv _ (by omega) (by omega), val_row d hm]
 
 /-- The leaf's blocks, decoded. -/
 theorem leafV_block (hs : d.s.RowShape) {k r : ℕ} (hk1 : 1 ≤ k) (hk : k < d.s.B)
@@ -89,7 +87,7 @@ theorem leafV_block (hs : d.s.RowShape) {k r : ℕ} (hk1 : 1 ≤ k) (hk : k < d.
           else if r = 9 then d.leafI k 8
           else d.leafO (k + 1) (Fin.ofNat 13 (r - 10)))
       else (if r < 9 then d.leafI k (Fin.ofNat 13 r) else d.leafO (k + 1) (Fin.ofNat 13 (r - 9))) := by
-  have hB : d.s.B = 4 ∨ d.s.B = 2 := by
+  have hB : d.s.B = 4 ∨ d.s.B = 3 := by
     rcases shape_nums hs with h | h
     · exact Or.inl h.2.2.2.1
     · exact Or.inr h.2.2.2.1
@@ -99,20 +97,41 @@ theorem leafV_block (hs : d.s.RowShape) {k r : ℕ} (hk1 : 1 ≤ k) (hk : k < d.
   simp only [show ¬ 13 + (k - 1) * 22 + r < 13 by omega, ↓reduceIte, hm,
     show 13 + (k - 1) * 22 + r - (13 + (k - 1) * 22) = r by omega]
 
+theorem P_limb2 (m : ℕ) : (d.P m).limb 2 = 0 := by
+  unfold P oqW80 oqW81; split_ifs <;> rfl
+
+theorem leafO_limb2 : ∀ k c, (d.leafO k c).limb 2 = 0
+  | 0, _ => limb_zero 2
+  | _ + 1, _ => rfl
+
+theorem leafI_limb2 (k : ℕ) (c : Fin 13) : (d.leafI k c).limb 2 = 0 := by
+  unfold leafI
+  split_ifs <;> simp only [limb_add, d.P_limb2, d.leafO_limb2, limb_zero, add_zero]
+
+/-- A `KECCAK`'s read cells' top limbs are zero when its state cells' are and its slots read
+zero. -/
+theorem tops13 {ws : List E} (h13 : ∀ c : Fin 13, (cells13 ws c).limb 2 = 0)
+    (hz : ∀ k : Fin 4, ws.getD (13 + k) 0 = 0) : Value.Keccak.TopsZero (cellsOf ws) := fun c ↦ by
+  by_cases h : c.val < 13
+  · exact h13 ⟨c.val, h⟩
+  · have e := hz ⟨c.val - 13, by omega⟩
+    simp only [cellsOf]
+    rw [show c.val = 13 + (c.val - 13) by omega, e, limb_zero]
+
 /-- **The leaf hash holds at the honest values.** -/
 theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
     (hpad : σ (.n d.prV) = word 1 0) (hz : ∀ i < 4, σ (.n (d.prV + 1 + i)) = word 0 0) :
     ∀ a, Stmt.atom a ∈ oqLeafT d.s (d.b + ·) d.prV d.kL → a.Holds rd σ := by
   have hL := leafShape_of d.s hs
   have hnums : (d.s.ncells = 32 ∧ d.s.B = 4 ∧ d.s.chainLen = 69 ∧ d.s.lc = 33) ∨
-      (d.s.ncells = 16 ∧ d.s.B = 2 ∧ d.s.chainLen = 25 ∧ d.s.lc = 16) := by
+      (d.s.ncells = 24 ∧ d.s.B = 3 ∧ d.s.chainLen = 47 ∧ d.s.lc = 25) := by
     rcases shape_nums hs with h | h
     · exact Or.inl ⟨h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
     · exact Or.inr ⟨h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2⟩
   have hlc : d.s.lc = 17 * (d.s.B - 1) / 2 + 8 := rfl
   -- σ on the leaf cells, on the outputs, on the inputs
   have sP : ∀ m < d.s.ncells, σ (.n (d.b + m)) = d.P m := fun m hm => by
-    rw [d.pk_val hs hv hm, P]; simp [hm]
+    rw [d.pk_val hv hm, P]; simp [hm]
   have sleaf : ∀ i < d.s.chainLen, σ (.n (d.kL + i)) = d.leafV i := fun i hi => by
     obtain ⟨h1, h2⟩ := d.leaf_lt_e hi
     rw [hv _ h1 h2, val_leaf d hi]
@@ -200,7 +219,8 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
         rw [sP _ (by rcases hnums with h | h <;> omega)]
       · simp only [hc, ↓reduceIte, leafI]; rw [hz' _ (by omega)]
     refine keccak_holds_plain (by simp [plainB, oqBlockFlags_val, oqBlockFlags_place])
-      (by simp [oqZeroSlots]) (slots_zero hz') (by simp [keccakOutCount_oqBlockFlags]) fun c hc => ?_
+      (by simp [oqZeroSlots]) (tops13 (fun c ↦ by rw [eI]; exact d.leafI_limb2 0 c) (slots_zero hz'))
+      (slots_zero hz') (by simp [keccakOutCount_oqBlockFlags]) fun c hc => ?_
     simp only [List.length_map, List.length_range] at hc
     rw [eI, oqBlockFlags_odd]
     simp only [List.getElem_map, List.getElem_range]
@@ -282,7 +302,9 @@ theorem oqLeaf_complete (hs : d.s.RowShape) (hv : d.Hv σ)
           simp only [hk0, hc, ↓reduceIte]
           congr 1; ext; simp; omega
       refine keccak_holds_plain (by simp [plainB, oqBlockFlags_val, oqBlockFlags_place])
-        (by simp [oqZeroSlots]) (slots_zero hz') (by simp [keccakOutCount_oqBlockFlags]) fun c hc => ?_
+        (by simp [oqZeroSlots])
+        (tops13 (fun c ↦ by rw [eI]; exact d.leafI_limb2 k c) (slots_zero hz'))
+        (slots_zero hz') (by simp [keccakOutCount_oqBlockFlags]) fun c hc => ?_
       simp only [List.length_map, List.length_range] at hc
       rw [eI, oqBlockFlags_odd]
       simp only [List.getElem_map, List.getElem_range]
@@ -321,7 +343,7 @@ theorem oqLeaf_digest (hs : d.s.RowShape) (hrow : d.row.length = 2 * d.s.ncells)
       digestHalves d.leaf :=
   oqLeaf_sound (rd := fun _ ↦ none) hs (d.oqLeaf_complete (rd := fun _ ↦ none) hs hv hpad hz) hpad
     (fun i hi ↦ by rw [hz i hi, word_zero]) (by simp)
-    (fun j hj ↦ by rw [d.pk_val hs hv hj]; simp [List.getD_eq_getElem?_getD, hj])
+    (fun j hj ↦ by rw [d.pk_val hv hj]; simp [List.getD_eq_getElem?_getD, hj])
     (d.leaf_bytes hrow)
 
 end QD

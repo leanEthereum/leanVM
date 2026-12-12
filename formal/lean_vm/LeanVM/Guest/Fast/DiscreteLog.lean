@@ -105,8 +105,8 @@ theorem cursorLenWith_eq {dl : K → Option ℕ} (hdl : DiscreteLogSpec dl) :
   | some n =>
     have hx := hsound h
     rw [Option.filter_some]
-    by_cases hc : n ≤ 2 ^ 32 ∧
-        q = E.ofLimbs (p.limb 0 * limbQuot p q) (p.limb 1 * limbQuot p q) (p.limb 2 * limbQuot p q)
+    by_cases hc : n ≤ 2 ^ 32 ∧ q = E.ofLimbs (p.limb 0 * limbQuot p q) (p.limb 1 * limbQuot p q)
+        (p.limb 2 * limbQuot p q)
     · simp only [decide_eq_true hc, ↓reduceIte, Option.getD_some]
       obtain ⟨hn32, hq⟩ := hc
       rw [← hx, ← mul_gen_pow_eq] at hq
