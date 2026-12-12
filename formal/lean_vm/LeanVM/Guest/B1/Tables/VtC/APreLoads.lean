@@ -64,19 +64,21 @@ theorem flatIte_load : ∀ {pre : List Stmt}, pre.all noLoadIte = true → ∀ {
       · rw [ht]; exact List.mem_cons_self
       · exact List.mem_cons_of_mem _ (flatIte_load hn.2 (List.mem_map_of_mem ht))
 
+set_option maxRecDepth 20000 in
 theorem vtEvA_load {d p : V} {off : ℕ} (h : Stmt.atom (.load d p off) ∈ vtEvA) :
-    Stmt.atom (.load d p off) ∈ (vtPre.drop 0).take (743 + 895) := by
+    Stmt.atom (.load d p off) ∈ (vtPre.drop 0).take (743 + 957) := by
   have hn : vtPreA.all noLoadIte = true := by
     rw [vtPreA]
     exact List.all_eq_true.mpr fun s hs ↦ List.all_eq_true.mp vt_noLoadIte s (List.mem_of_mem_take hs)
   simpa [vtPreA] using flatIte_load hn h
 
-theorem vtP_loads_checkB : ((vtPre.drop 743).take 895).all (fun s ↦ match s with
+set_option maxRecDepth 20000 in
+theorem vtP_loads_checkB : ((vtPre.drop 743).take 957).all (fun s ↦ match s with
     | .atom (.load _ p off) => vtBufsBIdx.any fun q ↦ decide (p = .n q.1) && decide (off < q.2)
     | _ => true) = true := by simp only [vtPre_drop]; decide +kernel
 
-/-- **The loads of statements `743 ..< 1638` go through `vtBufsBIdx`.** -/
-theorem vtP_loadsB (σ : Val) : LoadsInBuf σ (vtBufsB σ) ((vtPre.drop 743).take 895) := by
+/-- **The loads of statements `743 ..< 1700` go through `vtBufsBIdx`.** -/
+theorem vtP_loadsB (σ : Val) : LoadsInBuf σ (vtBufsB σ) ((vtPre.drop 743).take 957) := by
   intro d p off hm
   have := List.all_eq_true.mp vtP_loads_checkB _ hm
   simp only [List.any_eq_true, Bool.and_eq_true, decide_eq_true_eq] at this
@@ -116,17 +118,17 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     rw [← hv, hw _ (vtAllocVars_lt j hj), vtWo_alloc H cert fs fp (by omega)]
     exact mem _ (vt_linP_ownMem (by omega) (by omega)) n hn
   obtain ⟨a03, -, -, a17, -, -, -⟩ := vtAllocVars_at
-  have aσ : ∀ j < 4, vtσ rd w (H.args B) (.n (26 + j)) = w (26 + j) := by
+  have aσ : ∀ j < 4, vtσ rd w (H.args B) (.n ((val% «verify_tables» "group_key") + j)) = w ((val% «verify_tables» "group_key") + j) := by
     intro j hj
     interval_cases j
     · exact vt_allocAt hl 8 (k := 24) (by decide +kernel)
     · exact vt_allocAt hl 9 (k := 24) (by decide +kernel)
     · exact vt_allocAt hl 10 (k := 24) (by decide +kernel)
     · exact vt_allocAt hl 11 (k := 24) (by decide +kernel)
-  have a26 : vtσ rd w (H.args B) (.n 25) = w (26 + 0) := aσ 0 (by norm_num)
-  have a27 : vtσ rd w (H.args B) (.n 26) = w (26 + 1) := aσ 1 (by norm_num)
-  have a28 : vtσ rd w (H.args B) (.n 27) = w (26 + 2) := aσ 2 (by norm_num)
-  have a29 : vtσ rd w (H.args B) (.n 28) = w (26 + 3) := aσ 3 (by norm_num)
+  have a26 : vtσ rd w (H.args B) (.n 25) = w ((val% «verify_tables» "group_key") + 0) := aσ 0 (by norm_num)
+  have a27 : vtσ rd w (H.args B) (.n 26) = w ((val% «verify_tables» "group_key") + 1) := aσ 1 (by norm_num)
+  have a28 : vtσ rd w (H.args B) (.n 27) = w ((val% «verify_tables» "group_key") + 2) := aσ 2 (by norm_num)
+  have a29 : vtσ rd w (H.args B) (.n 28) = w ((val% «verify_tables» "group_key") + 3) := aσ 3 (by norm_num)
   have ownG : ∀ j < 4, (H.ownW0 B j).length = 24 := by
     intro j hj
     rw [VtHonest.ownW0_head H B hj]
@@ -139,7 +141,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     rw [p 6 (by norm_num)]
     exact hm _ (lin (B.dims, H.dimsW) (by simp [VtHonest.linL]))
   have hord : ReadsAt rd (vtσ rd w (H.args B) (.n (val% «verify_tables» "group_order"))) (vtGOrdW H.lm H.τ) := by
-    rw [show val% «verify_tables» "group_order" = 26 + 3 from rfl, aσ 3 (by norm_num)]
+    rw [show val% «verify_tables» "group_order" = (val% «verify_tables» "group_key") + 3 from rfl, aσ 3 (by norm_num)]
     have := vt_ownRead H B cert fs S₀ fp (rd := rd) hm hw (j := 3) (by norm_num) (a03 3 (by norm_num))
     rwa [VtHonest.ownW0_head H B (j := 3) (by norm_num)] at this
   have LS := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
@@ -165,7 +167,7 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
          exact ⟨q', h1, by rw [h2, a28], h3⟩)
       | (obtain ⟨q', h1, h2, h3⟩ := own (j := 3) (n := 24) (by norm_num) (a03 3 (by norm_num)) (ownG 3 (by norm_num)).ge
          exact ⟨q', h1, by rw [h2, a29], h3⟩)
-  -- statements `743 ..< 1638`
+  -- statements `743 ..< 1700`
   have e787 : vtσ rd w (H.args B) (.n (val% «verify_tables» "block_index_mle")) = w (val% «verify_tables» "block_index_mle") :=
     vt_allocAt hl 743 (k := 165) (by decide +kernel)
   have LB := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_) (vtP_loadsB (vtσ rd w (H.args B)))
@@ -175,12 +177,12 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (List.mem_append_left _ (List.mem_cons_self (a := (B.fsE, cellsList S₀))))
         13 (by simp [cellsList])
       exact ⟨q', h1, by rw [h2, p 0 (by norm_num)]; rfl, h3⟩
-    · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.cur, H.curW) (by simp [VtHonest.linL])) 14
+    · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.cur, H.curW) (by simp [VtHonest.linL])) 15
         (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx5, hbcW]; omega)
       exact ⟨q', h1, by rw [h2, p 1 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.fpw, H.weights) (by simp [VtHonest.linL])) 16 (by simp only; omega)
       exact ⟨q', h1, by rw [h2, p 9 (by norm_num)]; rfl, h3⟩
-    · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.pool, H.poolW) (by simp [VtHonest.linL])) 4
+    · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.pool, H.poolW) (by simp [VtHonest.linL])) 5
         (by simp [VtHonest.poolW, hx5])
       exact ⟨q', h1, by rw [h2, p 11 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := own (j := 17) (n := 165) (by norm_num) a17
@@ -190,9 +192,9 @@ theorem vt_prefix_loads (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ)
       exact ⟨q', h1, by rw [h2, p 14 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (lin (B.bcp, H.slots) (by simp [VtHonest.linL])) 4
         (by simp [VtHonest.slots, bcSlots, busBits])
-      exact ⟨q', h1, by rw [h2, p 16 (by norm_num)]; rfl, h3⟩
+      exact ⟨q', h1, by rw [h2, p 15 (by norm_num)]; rfl, h3⟩
   intro d p' off hld
-  have hall := forall_slice_join (a := 0) (l1 := 743) (l2 := 895)
+  have hall := forall_slice_join (a := 0) (l1 := 743) (l2 := 957)
     (P := fun s ↦ ∀ d p' off, s = .atom (.load d p' off) → InBuf (vtσ rd w (H.args B)) bufs p' off)
     (fun s hs d p' off e ↦ LS d p' off (e ▸ hs)) (fun s hs d p' off e ↦ LB d p' off (e ▸ hs))
   exact inBuf_regionL (hall _ (vtEvA_load hld) d p' off rfl)

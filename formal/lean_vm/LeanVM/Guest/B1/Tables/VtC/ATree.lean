@@ -152,7 +152,7 @@ theorem vtQ_loopVals (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
   simp only [GoodS, fixNe, Good, List.mem_cons, List.not_mem_nil, or_false, forall_eq] at g0 g2
   have e0 : vtσ rd w (H.args B) (.n 2341) = gen ^ H.n := by
     rw [g0]
-    show vtWo H B cert fs fp fps 2277 = _
+    show vtWo H B cert fs fp fps 2341 = _
     rw [vtWo_ge H B cert fs fp fps (by norm_num)]
     exact (vtWo_misc H cert fs fp).2.1
   exact ⟨e0, by rw [g2, g1, e0, word_one], by rw [g3, word_one]⟩
