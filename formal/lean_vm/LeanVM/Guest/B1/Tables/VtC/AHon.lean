@@ -129,7 +129,7 @@ theorem bc_run (s : Fs) (cl : E) {ws : List E} {n : ℕ} (hl : ws.length = 2 * n
     | succ k ih =>
       intro j hj
       have h1 := runsTo_roundPolyNone (bcRec s cl ws j).1 (bcRec s cl ws j).2
-        (ws.getD (2 * j) 0) [ws.getD (2 * j + 1) 0] 3 rfl (by decide)
+        (ws.getD (2 * j) 0) [ws.getD (2 * j + 1) 0] 3 rfl
       have h2 := ih (j + 1) (by omega)
       have e : ((bcRec s cl ws j).1.absorb (ws.getD (2 * j) 0) dsObserve).absorbAll
           [ws.getD (2 * j + 1) 0] dsObserve =

@@ -104,8 +104,8 @@ theorem l10_chain {rd : Reader} {rounds rkb cprod : E} {n : ℕ} (hn : n < 2 ^ 3
       ih (by omega) (j + 1) (by omega) _ _ _ _ htok.ptrOf l0' l1' l2'
     refine ⟨[c0, c2, c3] ++ xs, ((⟨S, []⟩ : Fs).absorbAll [c0, c2, c3] dsObserve).squeeze.1 :: pts,
       claimN, SN, tN, ?_, ?_, by simp [hxl]; ring, by simp [hpl], htN, hl0, ?_, hclN, fun i hi => ?_⟩
-    · have hr := runsTo_sumcheck_cons (runsTo_roundPolyNone ⟨S, []⟩ claim' c0 [c2, c3] 4 rfl
-        (by decide)) (hrun.of_eq rfl rfl rfl rfl)
+    · have hr := runsTo_sumcheck_cons (runsTo_roundPolyNone ⟨S, []⟩ claim' c0 [c2, c3] 4 rfl)
+        (hrun.of_eq rfl rfl rfl rfl)
       rw [List.replicate_succ]
       exact hr.of_eq rfl rfl rfl rfl
     · intro i hi

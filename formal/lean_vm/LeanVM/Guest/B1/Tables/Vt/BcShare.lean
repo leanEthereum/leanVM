@@ -48,7 +48,7 @@ theorem vt_tail_cons (S : KeccakState) (c0 c2 claim : E) {rest : List (Option E)
     RunsTo (sumcheck claim 3 (none :: rest)) ⟨S, []⟩ ([c0, c2] ++ ys)
       (((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1 :: pt, fin) s2 := by
   rw [tail_eval] at h2
-  exact runsTo_sumcheck_cons (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2] 3 rfl (by decide)) h2
+  exact runsTo_sumcheck_cons (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2] 3 rfl) h2
 
 /-- A list of length `16` is its sixteen entries. -/
 theorem vt_list16 (w : List E) (hw : w.length = 16) :
@@ -211,7 +211,7 @@ theorem vt_bc {rd : Reader} {σ : Val} (h : VtH rd σ) {weights : List E} (hwl :
     simp only [hF0, vtFreshFs, vtFreshWords, Fs.absorbAll, List.foldl_cons, List.foldl_nil]
   have hR0 := runsTo_sumcheck_cons
     (runsTo_roundPolyNone (F0.absorb (σ (.n (val% «verify_tables» "x@5"))) dsObserve) (σ (.n (val% «verify_tables» "x@5"))) (σ (.n (val% «verify_tables» "x@6")))
-      [σ (.n (val% «verify_tables» "x@7"))] 3 rfl (by decide))
+      [σ (.n (val% «verify_tables» "x@7"))] 3 rfl)
     (by rw [hF, ← tail_eval, ← hr0, ← hc1]; exact hR1)
   rw [hF, ← hr0] at hR0
   have hS := runsTo_readE F0 (σ (.n (val% «verify_tables» "x@5")))
