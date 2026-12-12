@@ -108,6 +108,13 @@ class RustTests(unittest.TestCase):
         for path in ("crates/aggregation/src/lib.rs", "crates/zkdsl_compiler/zkDSL.md", "guests/lean_ethereum.py"):
             self.assertEqual(select(path), READERS, path)
         self.assertEqual(select("crates/keccak256/src/lib.rs"), READERS | {"sig_asm"})
+        self.assertEqual(
+            select("crates/lean_sphincs/tests/lean_sphincs/known_answer.hex"), READERS | {"sig_asm", "lean_sphincs"}
+        )
+        self.assertEqual(
+            select("crates/lean_sphincs/tests/lean_sphincs/known_answer_rejects.hex"), READERS | {"sig_asm"}
+        )
+        self.assertEqual(select("crates/lean_xmss/tests/lean_xmss/known_answer.hex"), READERS | {"lean_sphincs"})
         self.assertEqual(select("bench/src/main.rs"), RUST)
         self.assertEqual(select("scripts/tier-rustc"), RUST)
 

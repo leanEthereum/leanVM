@@ -204,7 +204,7 @@ def helpers(idx):
         elif name.startswith("level_positions__L"):
             d, cd = nums(name, "level_positions__L")
             (loop,) = loops(name)
-            thms.append((name, thm(name, 9, f'lpBody {d} {cd} {fid(loop)}')))
+            thms.append((name, thm(name, 5, f'lpBody {d} {cd} {fid(loop)}')))
             thms.append((loop, thm(loop, 5, f'lpLoopBody {d} {cd} {fid(loop)}')))
             lp.append((name, loop, d, cd, inst(name), inst(loop)))
         elif name.startswith("level_queries__L"):
@@ -334,7 +334,7 @@ def lrLoopsOf (name : FnId) : FnId × FnId :=
 -/
 
 set_option maxRecDepth 100000 in
-theorem lpTable_ok : ∀ e ∈ lpTable, FnIs e.1 (osParams 9) (lpBody e.2.2.1 e.2.2.2 e.2.1) ∧
+theorem lpTable_ok : ∀ e ∈ lpTable, FnIs e.1 (osParams 5) (lpBody e.2.2.1 e.2.2.2 e.2.1) ∧
     FnIs e.2.1 (osParams 5) (lpLoopBody e.2.2.1 e.2.2.2 e.2.1) :={lpOk}
 
 set_option maxRecDepth 100000 in
@@ -358,8 +358,7 @@ theorem ffTable_ok : ∀ e ∈ ffTable, FnIs e.1 (osParams 3) (ffBody e.2.2.2.2)
 
 
 def main():
-    arms = int(re.search(r"def const_LIG_N_LOG_SIZES : Nat := (\d+)",
-                         Path("LeanVM/Guest/Data/Consts.lean").read_text()).group(1))
+    arms = coredata.const("LIG_N_LOG_SIZES")
     global IDX, KEY
     idx = core_indices()
     IDX = idx

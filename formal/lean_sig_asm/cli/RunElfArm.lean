@@ -11,22 +11,26 @@ import NativeRustcArm.Code.Common.Memset
 import NativeRustcArm.Code.Common.KeccakF
 import NativeRustcArm.Code.Common.Update
 import NativeRustcArm.Code.Common.Finalize
+import NativeRustcArm.Code.Common.Hash
 import NativeRustcArm.Code.Sphincs.SphincsVerify
-import NativeRustcArm.Sphincs
+import NativeRustcArm.Code.Sphincs.WotsLeaf
+import NativeRustcArm.Code.Sphincs.TreeFold
+import SphincsAsm.Statement.Arm
 
 /-!
 # Concrete AArch64 Kraken `Host` Executor
 
-Executes `NativeRustcArm.Sphincs` using Kraken's exact AArch64 `Directives.interp` on the
-address-sorted `Host` layout exported from a real linked Linux AArch64 ELF binary across all
-fixed-size EthLib `lean_sphincs` verification vectors and `known_answer.hex`, dynamically checking
-memory confinement, stack alignment, callee-saved register preservation, and return value in `X0`.
+Executes the nine proved functions (`SphincsAsm.Statement.Arm.verifyCodes`) using Kraken's exact
+AArch64 `Directives.interp` on the address-sorted `Host` layout exported from a real linked Linux
+AArch64 ELF binary, across `lean_sphincs`'s `known_answer.hex` and `known_answer_rejects.hex`,
+dynamically checking memory confinement, stack alignment, callee-saved register preservation, and
+return value in `X0`.
 `--shard K/N` runs only the vectors whose index is `K` modulo `N`, so that `N` processes share them.
 -/
 
 namespace RunElfArm
 
-open Lean NativeRustc.ElfWitness NativeRustcArm NativeRustcArm.SphincsVerifier
+open Lean NativeRustc.ElfWitness NativeRustcArm SphincsAsm.Statement SphincsAsm.Statement.Arm
 
 def hexDigit (c : Char) : Option Nat :=
   if '0' ≤ c ∧ c ≤ '9' then some (c.toNat - '0'.toNat)
@@ -44,13 +48,6 @@ partial def hexBytes (s : String) : Option (Array UInt8) := do
     let lo ← hexDigit cs[2 * i + 1]!
     out := out.push (UInt8.ofNat (16 * hi + lo))
   return out
-
-def field (lines : List String) (key : String) : Option String :=
-  lines.findSome? fun line =>
-    let line := line.trimAsciiStart.toString
-    if line.startsWith (key ++ ":") then
-      some ((((line.drop (key.length + 1)).trimAscii.toString).replace "'" "").replace "\"" "")
-    else none
 
 def storeArr (d : DataMem) (base : BitVec 64) (bs : Array UInt8) : DataMem := Id.run do
   let mut m := d
@@ -142,7 +139,7 @@ where
 
 def runOne (exe : Executable)
     (pcMap : Std.HashMap Int64 (List (Kraken.Sized Directive)))
-    (labels : Labels) (rcVaddr lhVaddr : UInt64)
+    (labels : Labels) (rcVaddr frameVaddr : UInt64)
     (pkBytes msgBytes sigBytes : Array UInt8) (expected : Bool)
     (verifiedPcs : Std.HashSet Int64) (seenOps : Std.HashSet String) :
     IO (Except String (Nat × Std.HashSet Int64 × Std.HashSet String)) := do
@@ -156,8 +153,8 @@ def runOne (exe : Executable)
 
   let mut dmem : DataMem := ∅
   dmem := storeZeroRange dmem stkLowU64.toBitVec sphincsStackSize
-  dmem := storeArr dmem rcVaddr.toBitVec rcBytes.toArray
-  dmem := storeArr dmem lhVaddr.toBitVec SphincsVerifier.layerHeightsBytes.toArray
+  dmem := storeArr dmem rcVaddr.toBitVec roundConstsBytes.toArray
+  dmem := storeArr dmem frameVaddr.toBitVec frameBytes.toArray
   dmem := storeArr dmem pkAddr.toBitVec pkBytes
   dmem := storeArr dmem msgAddr.toBitVec msgBytes
   dmem := storeArr dmem sigAddr.toBitVec sigBytes
@@ -165,8 +162,8 @@ def runOne (exe : Executable)
   let initDmem := dmem
   let allowedRead : List (UInt64 × Nat) := [
     (stkLowU64, sphincsStackSize),
-    (pkAddr, 32), (msgAddr, 32), (sigAddr, 7740),
-    (rcVaddr, 192), (lhVaddr, 24)
+    (pkAddr, pkSize), (msgAddr, msgSize), (sigAddr, sigSize),
+    (rcVaddr, roundConstsSize), (frameVaddr, frameSize)
   ]
   let allowedWrite : List (UInt64 × Nat) := [(stkLowU64, sphincsStackSize)]
 
@@ -177,12 +174,12 @@ def runOne (exe : Executable)
     X25 := 0x2525252525252525, X26 := 0x2626262626262626, X27 := 0x2727272727272727,
     X28 := 0x2828282828282828, X29 := 0x2929292929292929
   }
-  let entryPc := labels.label NativeRustcArm.Sphincs.SphincsVerify.entryLabel
+  let entryPc := labels.label Sphincs.SphincsVerify.entryLabel
   let mut state : MachineState := ⟨{ regs := entryRegs, dmem := dmem }, entryPc⟩
   let mut vPcs := verifiedPcs
   let mut sOps := seenOps
   let mut steps : Nat := 0
-  let maxSteps : Nat := 5000000
+  let maxSteps : Nat := 20000000
 
   while state.pc != retAddr do
     if steps ≥ maxSteps then
@@ -218,9 +215,11 @@ def runOne (exe : Executable)
         return .error s!"read-only byte modified at {fmtHex (UInt64.ofBitVec addr)}"
   return .ok (steps, vPcs, sOps)
 
-/-- The fixed-size vectors: the 22 of the vendored EthLib set (`ethlib/COMMIT`, pinned by
-`ethlib/SHA256SUMS`) and `known_answer.hex`, as in `check-sphincs-bytes-kat`. -/
-def expectedVectors : Nat := 23
+/-- The vectors: the known answer and the cases of `known_answer_rejects.hex`. A change to either
+file changes these counts. -/
+def expectedValid : Nat := 1
+
+def expectedRejects : Nat := 21
 
 def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) (shard : Nat × Nat) : IO UInt32 := do
   let layoutJson ← IO.ofExcept (Json.parse (← IO.FS.readFile layoutPath))
@@ -228,12 +227,15 @@ def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) (shard : Nat 
   let rodataJson ← IO.ofExcept (layoutJson.getObjVal? "rodata")
 
   let fnSpecs : List (String × Program) := [
-    ("memcpy", Common.Memcpy.code),
-    ("memset", Common.Memset.code),
-    ("sphincs_verify", Sphincs.SphincsVerify.code),
-    ("_RNvCsndc0WgnAaH_9keccak2568keccak_f", Common.KeccakF.code),
-    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher6update", Common.Update.code),
-    ("_RNvMCsndc0WgnAaH_9keccak256NtB2_6Hasher8finalize", Common.Finalize.code)
+    (Common.Memcpy.entryLabel, Common.Memcpy.code),
+    (Common.Memset.entryLabel, Common.Memset.code),
+    (Sphincs.SphincsVerify.entryLabel, Sphincs.SphincsVerify.code),
+    (Common.KeccakF.entryLabel, Common.KeccakF.code),
+    (Common.Update.entryLabel, Common.Update.code),
+    (Common.Finalize.entryLabel, Common.Finalize.code),
+    (Common.Hash.entryLabel, Common.Hash.code),
+    (Sphincs.WotsLeaf.entryLabel, Sphincs.WotsLeaf.code),
+    (Sphincs.TreeFold.entryLabel, Sphincs.TreeFold.code)
   ]
   let mut rawSecs : List (FlatSec Instr ConstExpr) := []
   for (sym, prog) in fnSpecs do
@@ -241,10 +243,10 @@ def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) (shard : Nat 
     let vaddr ← IO.ofExcept (parseU64Field fobj "vaddr")
     rawSecs := rawSecs ++ [{ vaddr := vaddr.toNat, prog := prog, dirSizes := [], byteLen := countArmInstrs prog * 4 }]
   let rcVaddr ← IO.ofExcept (parseU64Field rodataJson "rc")
-  let lhVaddr ← IO.ofExcept (parseU64Field rodataJson "lh")
+  let frameVaddr ← IO.ofExcept (parseU64Field rodataJson "frame")
   rawSecs := rawSecs ++ [
-    { vaddr := rcVaddr.toNat, prog := [.label roundConstantsLabel, .byteArray ⟨rcBytes.toArray⟩], dirSizes := [], byteLen := rcBytes.length },
-    { vaddr := lhVaddr.toNat, prog := [.label layerHeightsLabel, .byteArray ⟨SphincsVerifier.layerHeightsBytes.toArray⟩], dirSizes := [], byteLen := SphincsVerifier.layerHeightsBytes.length }
+    { vaddr := rcVaddr.toNat, prog := [.label roundConstantsLabel, .byteArray ⟨roundConstsBytes.toArray⟩], dirSizes := [], byteLen := roundConstsBytes.length },
+    { vaddr := frameVaddr.toNat, prog := [.label frameLabel, .byteArray ⟨frameBytes.toArray⟩], dirSizes := [], byteLen := frameBytes.length }
   ]
   let sorted := sortByVaddr rawSecs
   let flatProg := flattenProg (.int64 0) sorted
@@ -252,48 +254,34 @@ def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) (shard : Nat 
   let (pcMap, labelMap, staticOps) := buildPcTable exe
   let labels : Labels := { label := fun l => labelMap.getD l (-1) }
   let slowLabels := Executable.labels exe
-  for l in [NativeRustcArm.Sphincs.SphincsVerify.entryLabel, "memcpy", "memset",
-      roundConstantsLabel, layerHeightsLabel] do
+  for l in [Sphincs.SphincsVerify.entryLabel, Common.Memcpy.entryLabel, Common.Memset.entryLabel,
+      Common.Hash.entryLabel, Sphincs.WotsLeaf.entryLabel, Sphincs.TreeFold.entryLabel,
+      roundConstantsLabel, frameLabel] do
     if labels.label l != slowLabels.label l then
       IO.eprintln s!"label mismatch for {l}"
       return 1
 
-  let crates : System.FilePath := cratesDir
-  let verifyDir := crates / "lean_sphincs" / "tests" / "lean_sphincs" / "ethlib" / "verify"
-  let knownAnswerFile := crates / "lean_sphincs" / "tests" / "lean_sphincs" / "known_answer.hex"
+  let vectorDir : System.FilePath := cratesDir / "lean_sphincs" / "tests" / "lean_sphincs"
+  let knownAnswerFile := vectorDir / "known_answer.hex"
+  let rejectsFile := vectorDir / "known_answer_rejects.hex"
 
   let fail {α} (msg : String) : IO α := throw (IO.userError msg)
   let mut vectors : Array (String × Array UInt8 × Array UInt8 × Array UInt8 × Bool) := #[]
-  unless ← knownAnswerFile.pathExists do fail s!"missing known_answer.hex: {knownAnswerFile}"
+  for f in [knownAnswerFile, rejectsFile] do
+    unless ← f.pathExists do fail s!"missing vector file: {f}"
   let kaLines := (← IO.FS.readFile knownAnswerFile).splitOn "\n" |>.filter (· ≠ "")
   let (some pk, some sig) := (kaLines[0]?.bind hexBytes, kaLines[1]?.bind hexBytes)
     | fail s!"malformed known_answer.hex: {knownAnswerFile}"
-  let msg : Array UInt8 := (List.range 32).toArray.map fun i => UInt8.ofNat (7 * i + 3)
+  let msg : Array UInt8 := (List.range msgSize).toArray.map fun i => UInt8.ofNat (7 * i + 3)
   vectors := vectors.push ("known_answer.hex", pk, msg, sig, true)
-  unless ← verifyDir.isDir do fail s!"missing EthLib verify dir: {verifyDir}"
-  let entries := ((← verifyDir.readDir).map (·.path)).qsort (·.toString < ·.toString)
-  for entry in entries do
-    unless ← entry.isDir do continue
-    let file := entry / "data.yaml"
-    let name := entry.fileName.getD entry.toString
-    unless ← file.pathExists do fail s!"missing data.yaml in EthLib vector dir: {entry}"
-    let lines := (← IO.FS.readFile file).splitOn "\n"
-    let (some pk, some msg, some sig, some outStr) :=
-        ((field lines "public_key").bind hexBytes, (field lines "message").bind hexBytes,
-          (field lines "signature").bind hexBytes, field lines "output")
-      | fail s!"malformed EthLib vector: {file}"
-    -- `sphincs_verify` takes fixed-size buffers: a vector of another length is an invalid one that
-    -- the byte wrappers reject before the call, as `check-sphincs-bytes-kat` counts it.
-    if pk.size != 32 || msg.size != 32 || sig.size != 7740 then
-      if outStr == "true" then fail s!"non-canonical-length vector marked valid: {name}"
-      continue
-    let expected ← match outStr with
-      | "true" => pure true
-      | "false" => pure false
-      | other => fail s!"unexpected output value '{other}' in {file}"
-    vectors := vectors.push (name, pk, msg, sig, expected)
-  if maxCases.isNone && vectors.size != expectedVectors then
-    fail s!"expected {expectedVectors} fixed-size vectors, found {vectors.size}"
+  for line in (← IO.FS.readFile rejectsFile).splitOn "\n" |>.filter (· ≠ "") do
+    let [name, pkHex, msgHex, sigHex] := line.splitOn " "
+      | fail s!"malformed line in {rejectsFile}"
+    let (some pk, some msg, some sig) := (hexBytes pkHex, hexBytes msgHex, hexBytes sigHex)
+      | fail s!"malformed hex in {name}"
+    vectors := vectors.push (name, pk, msg, sig, false)
+  if maxCases.isNone && (vectors.size != expectedValid + expectedRejects) then
+    fail s!"expected {expectedValid + expectedRejects} vectors, found {vectors.size}"
 
   let limit := maxCases.getD vectors.size
   let (shardIndex, shards) := shard
@@ -306,7 +294,7 @@ def runAll (layoutPath cratesDir : String) (maxCases : Option Nat) (shard : Nat 
 
   for idx in picked do
     let (name, pk, msg, sig, exp) := vectors[idx]!
-    match ← runOne exe pcMap labels rcVaddr lhVaddr pk msg sig exp verifiedPcs seenOps with
+    match ← runOne exe pcMap labels rcVaddr frameVaddr pk msg sig exp verifiedPcs seenOps with
     | .ok (st, vp, so) =>
       verifiedPcs := vp
       seenOps := so

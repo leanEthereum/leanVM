@@ -14,8 +14,9 @@ import LeanVM.Semantics.Lemmas
 maps the lane of `g^i` to `i + 1` for the memory's `2^κ` indices, table `tagCode` likewise for the
 bytecode's (`powTableD`), so a lookup is one read (`gLogD`, the statement's `addressIndex?`:
 `gLogD_powTableD`). The step is written first-order, the dictionary read and never captured
-(`readD`, `readCellsD`, `execD`, `stepD`), a `KECCAK` step computing Keccak-f once, without
-array updates (`keccakCellsOK`, `Keccak.lean`); the halting loop is `haltLoopD`.
+(`readD`, `readCellsD`, `execD`, `stepD`), a `KECCAK` step computing its input and Keccak-f once,
+without array updates (`keccakInputD`, `keccakFD`, `Keccak.lean`), then checking its output's
+cells (`keccakOutD`); the halting loop is `haltLoopD`.
 
 **`candidateD_eq`**: from a dictionary whose two tables are empty, the run is `candidateRunner`'s;
 the other tables are kept.
@@ -105,11 +106,13 @@ structure KConsts where
   pi : Array ℕ
   /-- Each lane's rotation (`rhoTable`). -/
   rho : Array ℕ
-  /-- The thirteen cells (`List.finRange 13`). -/
-  cells : List (Fin 13)
+  /-- The seventeen cells a step reads (`List.finRange 17`). -/
+  cells : List (Fin 17)
+  /-- The thirteen output cells (`List.finRange 13`). -/
+  outs : List (Fin 13)
 
 /-- The tables. -/
-def KConsts.std : KConsts := ⟨keccakRC, piTable, rhoTable, List.finRange 13⟩
+def KConsts.std : KConsts := ⟨keccakRC, piTable, rhoTable, List.finRange 17, List.finRange 13⟩
 
 /-- The memory word at address `a`: its index from table `tagMem`, then the vector. -/
 def readD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (a : K) : Option E :=
@@ -117,68 +120,64 @@ def readD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (a : K) : Option E :=
   | some i => some (mem.get i)
   | none => none
 
-/-- `readFirstCells`, from `readD`, over the cells `cs`. -/
-def readCellsD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K) (offset : Fin 13 → K)
-    (count : ℕ) : List (Fin 13) → Option (Fin 13 → E)
+/-- `readCells`, from `readD`, over the cells `cs`. -/
+def readCellsD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K) (offset : Fin 17 → K) :
+    List (Fin 17) → Option (Fin 17 → E)
   | [] => some fun _ ↦ 0
   | c :: cs =>
-    if c.val < count then
-      match readD d κ mem (fp * offset c), readCellsD d κ mem fp offset count cs with
-      | some v, some rest => some fun c' ↦ if c' = c then v else rest c'
-      | _, _ => none
-    else readCellsD d κ mem fp offset count cs
+    match readD d κ mem (fp * offset c), readCellsD d κ mem fp offset cs with
+    | some v, some rest => some fun c' ↦ if c' = c then v else rest c'
+    | _, _ => none
 
 theorem readCellsD_foldr (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K)
-    (offset : Fin 13 → K) (count : ℕ) : ∀ cs : List (Fin 13),
-    readCellsD d κ mem fp offset count cs =
-      cs.foldr (fun c (acc : Option (Fin 13 → E)) ↦ if c.val < count then do
+    (offset : Fin 17 → K) : ∀ cs : List (Fin 17),
+    readCellsD d κ mem fp offset cs =
+      cs.foldr (fun c (acc : Option (Fin 17 → E)) ↦ do
         let v ← readD d κ mem (fp * offset c)
         let rest ← acc
-        pure fun c' ↦ if c' = c then v else rest c' else acc) (some fun _ ↦ 0)
+        pure fun c' ↦ if c' = c then v else rest c') (some fun _ ↦ 0)
   | [] => rfl
   | c :: cs => by
-    rw [readCellsD, List.foldr_cons, ← readCellsD_foldr d κ mem fp offset count cs]
-    split
-    · cases readD d κ mem (fp * offset c) <;> cases readCellsD d κ mem fp offset count cs <;> rfl
-    · rfl
+    rw [readCellsD, List.foldr_cons, ← readCellsD_foldr d κ mem fp offset cs]
+    cases readD d κ mem (fp * offset c) <;> cases readCellsD d κ mem fp offset cs <;> rfl
 
 theorem readCellsD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp : K)
-    (offset : Fin 13 → K) (count : ℕ) :
-    readCellsD d κ mem fp offset count KConsts.std.cells =
-      readFirstCells (readD d κ mem) fp offset count :=
-  readCellsD_foldr d κ mem fp offset count _
+    (offset : Fin 17 → K) :
+    readCellsD d κ mem fp offset KConsts.std.cells = readCells (readD d κ mem) fp offset :=
+  readCellsD_foldr d κ mem fp offset _
 
-/-- The output cells of a `KECCAK` step agree with Keccak-f of its input on cells `cs`. -/
-def cellsAgree (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ) :
-    List (Fin 13) → Bool
+/-- The first `count` of the thirteen cells at `[g^c · o_out]` hold the state `s` in the layout
+`outOdd`, on the cells `cs`. -/
+def stateAgreeD (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K) (s : KeccakState)
+    (outOdd : Bool) (count : ℕ) : List (Fin 13) → Bool
   | [] => true
   | c :: cs =>
-    (!decide (c.val < count) || decide (output c = cellsOfState s outOdd c)) &&
-      cellsAgree s outOdd output count cs
+    (!decide (c.val < count) ||
+      decide (readD d κ mem (fp * (g ^ c.val * oout)) = some (cellsOfState s outOdd c))) &&
+      stateAgreeD d κ mem fp oout s outOdd count cs
 
-/-- `KeccakCellsRelation`, Keccak-f computed once. -/
-def keccakCellsOK (kc : KConsts) (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E)
-    (outOdd : Bool) (outCells : KeccakOutputCells) : Bool :=
-  let s := keccakFD kc.pi kc.rho kc.rc (stateOfCellsD input inOdd)
-  cellsAgree s outOdd output outCells.cellCount kc.cells
-
-theorem cellsAgree_iff (s : KeccakState) (outOdd : Bool) (output : Fin 13 → E) (count : ℕ) :
-    ∀ cs : List (Fin 13), cellsAgree s outOdd output count cs = true ↔
-      ∀ c ∈ cs, c.val < count → output c = cellsOfState s outOdd c
-  | [] => by simp [cellsAgree]
+theorem stateAgreeD_iff (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
+    (s : KeccakState) (outOdd : Bool) (count : ℕ) : ∀ cs : List (Fin 13),
+    stateAgreeD d κ mem fp oout s outOdd count cs = true ↔
+      ∀ c ∈ cs, c.val < count →
+        readD d κ mem (fp * (g ^ c.val * oout)) = some (cellsOfState s outOdd c)
+  | [] => by simp [stateAgreeD]
   | c :: cs => by
-    rw [cellsAgree, Bool.and_eq_true, cellsAgree_iff s outOdd output count cs, List.forall_mem_cons]
+    rw [stateAgreeD, Bool.and_eq_true, stateAgreeD_iff d κ mem fp oout s outOdd count cs,
+      List.forall_mem_cons]
     by_cases hc : c.val < count <;> simp [hc]
 
-theorem keccakCellsOK_iff (input : Fin 13 → E) (inOdd : Bool) (output : Fin 13 → E)
-    (outOdd : Bool) (outCells : KeccakOutputCells) :
-    keccakCellsOK KConsts.std input inOdd output outOdd outCells = true ↔
-      KeccakCellsRelation input inOdd output outOdd outCells := by
-  rw [keccakCellsOK, show KConsts.std.pi = piTable from rfl,
-    show KConsts.std.rho = rhoTable from rfl, show KConsts.std.rc = keccakRC from rfl,
-    show KConsts.std.cells = List.finRange 13 from rfl, keccakFD_eq, stateOfCellsD_eq,
-    cellsAgree_iff, KeccakCellsRelation]
-  simp
+/-- **A `KECCAK` step's output check**, its output `s`: under a placed write at byte `2c` its
+value is bytes `2c` to `2c + 17` of the two cells at `o_out`; otherwise the first `written` cells
+from `o_out` hold it. -/
+def keccakOutD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (fp oout : K)
+    (f : KeccakFlags) (s : KeccakState) : Bool :=
+  match f.place with
+  | some c =>
+    match readD d κ mem (fp * oout), readD d κ mem (fp * (g * oout)) with
+    | some a, some b => decide (placedBytes c a b = outputValue s)
+    | _, _ => false
+  | none => stateAgreeD d κ mem fp oout s f.outOdd f.written kc.outs
 
 /-- The address a `DEREF` reads through the pointer `p`. -/
 def derefAddr (p : E) (o : K) : K := p.limb 0 * o
@@ -217,16 +216,15 @@ def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Re
         some (if c = 0 then r.next else ⟨e.limb 0, f.limb 0⟩)
       else none
     | _, _, _ => none
-  | .keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-    match readCellsD d κ mem r.fp (keccakInputCellOffset om otail ob8 ocap) 13 kc.cells,
-      readCellsD d κ mem r.fp (fun c ↦ g ^ c.val * oout) outCells.cellCount kc.cells with
-    | some input, some output =>
-      if keccakCellsOK kc input inOdd output outOdd outCells then some r.next else none
-    | _, _ => none
-
-private theorem guard_bind {p : Prop} [Decidable p] {α : Type} (a : α) :
-    ((guard p : Option Unit).bind fun _ ↦ some a) = if p then some a else none := by
-  by_cases h : p <;> simp [h]
+  | .keccak om otail ob8 ocap oout ox f =>
+    match readCellsD d κ mem r.fp (keccakInputCellOffset om otail ob8 ocap ox) kc.cells with
+    | some cells =>
+      match keccakInputD f cells with
+      | some input =>
+        if keccakOutD d kc κ mem r.fp oout f (keccakFD kc.pi kc.rho kc.rc input) then some r.next
+        else none
+      | none => none
+    | none => none
 
 theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers K)
     (i : LeanIsaInstruction) : execD d KConsts.std κ mem r i = executeWith (readD d κ mem) r i := by
@@ -257,13 +255,26 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     simp only [execD, executeWith]
     cases readD d κ mem (r.fp * oc) <;> cases readD d κ mem (r.fp * od) <;>
       cases readD d κ mem (r.fp * of) <;> simp [guard_bind]
-  | keccak om otail ob8 ocap oout inOdd outOdd outCells =>
-    simp only [execD, executeWith, ← readCellsD_eq]
-    cases readCellsD d κ mem r.fp (keccakInputCellOffset om otail ob8 ocap) 13
-        KConsts.std.cells <;>
-      cases readCellsD d κ mem r.fp (fun c ↦ g ^ c.val * oout) outCells.cellCount
-        KConsts.std.cells <;>
-      simp [guard_bind, ← keccakCellsOK_iff]
+  | keccak om otail ob8 ocap oout ox f =>
+    simp only [execD, executeWith, readCellsD_eq, ← keccakInputD_eq, Option.bind_eq_bind]
+    cases readCells (readD d κ mem) r.fp (keccakInputCellOffset om otail ob8 ocap ox) with
+    | none => rfl
+    | some cells =>
+      simp only [Option.bind_some]
+      cases keccakInputD f cells with
+      | none => rfl
+      | some input =>
+        simp only [Option.bind_some, KConsts.std, keccakFD_eq, keccakOutD]
+        generalize keccakF1600 input = s
+        rcases f.place with _ | c
+        · have h := stateAgreeD_iff d κ mem r.fp oout s f.outOdd f.written (List.finRange 13)
+          simp only [List.mem_finRange, true_implies] at h
+          by_cases hc : ∀ c : Fin 13, c.val < f.written →
+              readD d κ mem (r.fp * (g ^ c.val * oout)) = some (cellsOfState s f.outOdd c)
+          · simpa [h.mpr hc, guard_bind] using hc
+          · simp [hc, mt h.mp hc]
+        · cases readD d κ mem (r.fp * oout) <;> cases readD d κ mem (r.fp * (g * oout)) <;>
+            simp [guard_bind]
 
 /-- `stepVec` on the tables `tagMem`, `tagCode`. -/
 def stepD (d : Dict) (kc : KConsts) (prog : LeanIsaProgram) (κ : ℕ) (mem : Vector E (2 ^ κ))

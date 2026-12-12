@@ -13,7 +13,7 @@ The parts, in order:
 * The query cost of verifier programs
 * The deferring verifier, its claims true
 * Verifier helper tests: differential against the verifier at its pin
-* The compiled verifier: the Fiat-Shamir sponge against the pinned one's, and garbage rejected
+* The compiled verifier: the Fiat-Shamir sponge pinned, and garbage rejected
 -/
 
 /-!
@@ -26,12 +26,12 @@ Regression and negative tests for `LeanVM.Protocol.Compile.Cost` and
   the cost the accounting gives, and the conditions doing the work are load-bearing: a
   commitment taller than the height bound, an opening charged per position and level, and a
   budget one short are refuted.
-* The leanVM constants: the bound is `13708`; the height bound is attained by an admissible
+* The leanVM constants: the bound is `13780`; the height bound is attained by an admissible
   ladder (`μ = 30` at rate `4`), and the WHIR bound by the ladder at `μ = 28`, rate `1`.
 * The seed: the leanVM seeding has three hash steps.
 * An executed run: the compiled leanVM verifier, its hash and permutation counting their calls,
-  rejects a garbage proof at the first GKR layer after exactly the queries the sponge makes,
-  within the bound.
+  rejects a garbage proof at the stack's out-of-domain grind after exactly the queries the sponge
+  makes, within the bound.
 -/
 
 namespace LeanVMTests.Protocol.Verifier.Cost
@@ -78,7 +78,7 @@ example : ¬ (VerifierProgram.queryOpenings 0 [0, 1]).CostLE 3 31 := fun h ↦ a
 
 /-! ### The leanVM constants -/
 
-example : leanVmQueryBound = 13708 := leanVmQueryBound_eq
+example : leanVmQueryBound = 13776 := leanVmQueryBound_eq
 
 /-- The WHIR bound is attained, by the ladder at `μ = 28`, rate `1`. -/
 example : whirCost costHeight 28 ((Whir.ladder 28 1).getD []) = whirBound := by
@@ -113,7 +113,7 @@ def samplePublicInput : Digest256 := Vector.ofFn fun j : Fin 4 ↦ (fw j 10).toU
 
 /-- The sizes (memory `2^16`, small tables, rate `4`), two root halves, then `n` scalars. -/
 def stream (n : ℕ) : List E :=
-  [eOfNat 16] ++ [2, 1, 1, 2, 2, 3].map eOfNat ++ [eOfNat 4] ++
+  [eOfNat 16] ++ [2, 1, 1, 2, 2, 3, 3].map eOfNat ++ [eOfNat 4] ++
     [e (fw 8 0) (fw 8 1), e (fw 9 0) (fw 9 1)] ++
     (List.range n).map fun k ↦ e (fw (10 + k) 0) (fw (10 + k) 1)
 
@@ -134,8 +134,7 @@ def countedRun (n : ℕ) : Bool × ℕ :=
 
 -- Rejected at the stack commitment's out-of-domain proof of work (the garbage nonce fails its
 -- `15` bits), after the IV's hash and the seed's permutation, then the sponge's permutations: the
--- fifth of the `8` sizes, the first half of the root (four scalars waiting each time), and the
--- nonce's own.
+-- fifth and the ninth of the `9` sizes (four scalars waiting each time), and the nonce's own.
 #guard countedRun 100 = (false, 1 + 1 + 1 + 1 + 1)
 #guard (countedRun 100).2 ≤ leanVmQueryBound
 
@@ -189,14 +188,14 @@ end LeanVMTests.Protocol.Verifier.Deferred
 /-!
 ## Verifier helper tests: differential against the verifier at its pin
 
-Every expected value below is the Rust verifier's (`crates/verifier`), on inputs drawn from the word generator `fw`, which the driver mirrors exactly; the
-driver is the verifier crate's sources with their items made crate-visible and a module printing
-each probe, kept in the port's scratch, not in the repository. Values that no change of the
-protocol touched (the RMFE, the carry-less arithmetic, Keccak-f, Keccak-256, the IV and the seed)
-are those of the earlier pins (`4af2cdddd`, `990b93526`), the others the driver's at `afe891a73`
-but `fold_row` (at `71205cca4`) and `derive_config`'s query counts: nothing else they
-read changed since. The line citations are to
-`crates/verifier/src/`. Compiled checks (`#guard`): `E` multiplication does not reduce
+The inputs are drawn from the word generator `fw`. The expected values of the field, multilinear,
+WHIR, ring-map, RMFE, carry-less and Keccak helpers, the IV and the seed are the Rust verifier's
+(`crates/verifier`), printed by a driver that mirrors `fw` exactly (the verifier crate's sources
+with their items made crate-visible and a module printing each probe, kept outside the
+repository). Those of the tables, the sample layout and its bus, the sponge's `duplex` and
+`absorb_nonce` are the Lean verifier's own, pinned as regressions: the differential tests on the
+fixtures (`scripts/fuzz-verifier.py`) run the Lean verifier on the Rust prover's proofs, which
+exercise them. The line citations are to `crates/verifier/src/`. Compiled checks (`#guard`): `E` multiplication does not reduce
 in the kernel from module files.
 
 Covered: `powers`, `eq_kernel`, `multilinear_eval` (on `E` and on lifted `K` tables), `eq_eval`,
@@ -209,7 +208,7 @@ padding rows, `jump_constraints`, `keccak_cell_lanes`, `layout_limb`, the `q_kec
 (`qkeccak_slot`) and output columns; `build_layout` on a sample bytecode and sizes (log-heights,
 stack log-size, every placement, every bus block's shape and flushed tuple at a sample row),
 `bus_layout` of the three sides; `derive_config` on all 56 admissible pairs; `along`,
-`linear_transpose`, `instance_weights`, the slot weights of `open`,
+`linear_transpose`, `instance_weights`, `slot_row`, `input_slice_weights`,
 `RMFE_EMBED`, `RMFE_PROJECT`, the carry-less product and the Keccak reduction's
 constants; `KECCAK_RC`, `KECCAK_RHO`, `KECCAK_PI`, `keccak_f`, `keccak_hash` across the block
 boundary, the sponge's `duplex`, `sample` and `absorb_nonce`; `TAG` (`versionTag`), the IV
@@ -309,13 +308,18 @@ def transposeProbe : ℕ × List E × E :=
 /-- A Keccak claim at `log_steps = 9`: a five-coordinate pack index and a segment index. -/
 def sampleClaim : KeccakClaim := ⟨fe 609, fes 640 16, fes 610 6, fes 1000 1600⟩
 
-/-- The slot weights at `log_steps = 9` of `sampleClaim` on `count` segments from `first`: the
-number of rows, whether each is 64 wide, and all of them batched by powers of `fe 620`. In the Rust
-they are no function of their own: `open` (`keccak.rs`) sums them against the slot
-challenges' eq weights; the driver computes them by its loop with the slot weight left out. -/
-def slotProbe (first count : ℕ) : ℕ × Bool × E :=
-  let w := keccakSlotWeights 9 sampleClaim first count
-  (w.length, w.all (·.length == 64), dot (powers (fe 620) 4096) w.flatten)
+/-- `slot_row` at `log_steps = 9` of `sampleClaim` on `count` segments from `first`, at the slots'
+equality weights of the point `fes 620 6`: its length and all of it batched by powers of
+`fe 630`. -/
+def slotProbe (first count : ℕ) : ℕ × E :=
+  let w := keccakSlotRow 9 sampleClaim first count (eqKernel (fes 620 6))
+  (w.length, dot (powers (fe 630) 64) w)
+
+/-- `input_slice_weights` of the words' weights `fes 660 41` at the slots' equality weights of
+the point `fes 620 6`: its length and all of it batched by powers of `fe 630`. -/
+def inputSliceProbe : ℕ × E :=
+  let w := keccakInputSliceWeights (fes 660 41) (eqKernel (fes 620 6))
+  (w.length, dot (powers (fe 630) 64) w)
 
 /-- The pairs the carry-less product is probed at: a 20-bit and a 12-bit polynomial. -/
 def carrylessInputs : List (ℕ × ℕ) :=
@@ -324,7 +328,7 @@ def carrylessInputs : List (ℕ × ℕ) :=
 /-- The Keccak reduction's and the layout's constants, in the driver's order. -/
 def keccakConstants : List ℕ :=
   [keccakDepth, keccakSegments, keccakSegmentBits, qkeccakSlotBits, keccakMinStepsLog, keccakBits,
-    keccakLocalBits, keccakLaneBits, kBits, pack, embedBits, productBits, globalColumnCount,
+    keccakLocalBits, kBits, pack, embedBits, productBits, globalColumnCount,
     busBits, Whir.minLogStack, Whir.maxLogStack]
 
 /-! ### Constants and conventions -/
@@ -359,6 +363,7 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 #guard (buildLayout sampleBytecode 16 [2 ^ 30 + 1, 2, 2, 4, 3, 5]).isNone
 #guard (buildLayout sampleBytecode 16 [2 ^ 30, 2, 2, 4, 3, 5]).isSome
 #guard (buildLayout sampleBytecode 16 [3, 2, 2, 4, 3, 2 ^ 30]).isSome
+#guard (buildLayout sampleBytecode 16 [3, 2, 2, 4, 3, 2 ^ 30 + 1]).isNone
 /- No `KECCAK` row is no rejection: the table's height is its floor. Past the floor it grows. -/
 #guard ((buildLayout sampleBytecode 16 [3, 2, 2, 4, 3, 0]).map (·.tableLogHeights)) =
   some [2, 1, 1, 2, 2, 9]
@@ -530,26 +535,27 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 
 #guard (tables.map Table.columns) =
     [["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "vb_0", "vb_1", "cnt_a", "cnt_b", "cnt_c",
-      "cnt_bc"],
-     ["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "vb_0", "vb_1", "cnt_a", "cnt_b", "cnt_c",
-      "cnt_bc"], ["pc", "fp", "o", "k_0", "k_1", "cnt", "cnt_bc"],
-     ["pc", "fp", "o1", "o2", "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "cnt_ptr", "cnt_target",
-      "cnt_local", "cnt_bc"],
+     "cnt_bc"], ["pc", "fp", "o_a", "o_b", "o_c", "va_0", "va_1", "vb_0", "vb_1", "cnt_a", "cnt_b",
+     "cnt_c", "cnt_bc"], ["pc", "fp", "o", "k_0", "k_1", "cnt", "cnt_bc"], ["pc", "fp", "o1", "o2",
+     "o3", "f_pc", "f_fp", "ptr", "v3_0", "v3_1", "cnt_ptr", "cnt_target", "cnt_local", "cnt_bc"],
      ["pc", "fp", "o_c", "o_d", "o_f", "v_cond", "v_pc", "v_fp", "cnt_c", "cnt_d", "cnt_f",
-      "cnt_bc", "w", "b"],
-     ["pc", "fp", "o_m0", "o_m1", "o_m2", "o_m3", "o_tail", "o_b8", "o_cap", "o_out", "odd_in",
-      "odd_out", "out_two", "out_all", "free", "in_0", "in_1", "in_2", "in_3", "in_4", "in_5",
-      "in_6", "in_7", "in_8", "in_9", "in_10", "in_11", "in_12", "in_13", "in_14", "in_15", "in_16",
-      "in_17", "in_18", "in_19", "in_20", "in_21", "in_22", "in_23", "in_24", "out_0", "out_1",
-      "out_2", "out_3", "out_4", "out_5", "out_6", "out_7", "out_8", "out_9", "out_10", "out_11",
-      "out_12", "out_13", "out_14", "out_15", "out_16", "out_17", "out_18", "out_19", "out_20",
-      "out_21", "out_22", "out_23", "out_24", "cnt_0", "cnt_1", "cnt_2", "cnt_3", "cnt_4", "cnt_5",
-      "cnt_6", "cnt_7", "cnt_8", "cnt_9", "cnt_10", "cnt_11", "cnt_12", "cnt_13", "cnt_14",
-      "cnt_15", "cnt_16", "cnt_17", "cnt_18", "cnt_19", "cnt_20", "cnt_21", "cnt_22", "cnt_23",
-      "cnt_24", "cnt_25", "cnt_bc"]]
+     "cnt_bc", "w", "b"], ["pc", "fp", "F", "fill1", "o_m0", "o_m1", "o_m2", "o_m3", "o_tail",
+     "o_b8", "o_cap", "o_out", "o_x0", "o_x1", "fill", "fill0", "in_0", "in_1", "in_2", "in_3",
+     "in_4", "in_5", "in_6", "in_7", "in_8", "in_9", "in_10", "in_11", "in_12", "in_13", "in_14",
+     "in_15", "in_16", "in_17", "in_18", "in_19", "in_20", "in_21", "in_22", "in_23", "in_24",
+     "out_0", "out_1", "out_2", "out_3", "out_4", "out_5", "out_6", "out_7", "out_8", "out_9",
+     "out_10", "out_11", "out_12", "out_13", "out_14", "out_15", "out_16", "out_17", "out_18",
+     "out_19", "out_20", "out_21", "out_22", "out_23", "out_24", "out_25", "out_26", "out_27",
+     "out_28", "out_29", "out_30", "out_31", "out_32", "out_33", "out_34", "inw_0", "inw_1",
+     "inw_2", "inw_3", "inw_4", "inw_5", "inw_6", "inw_7", "inw_8", "inw_9", "inw_10", "inw_11",
+     "inw_12", "inw_13", "inw_14", "inw_15", "inw_16", "inw_17", "inw_18", "inw_19", "inw_20",
+     "cnt_0", "cnt_1", "cnt_2", "cnt_3", "cnt_4", "cnt_5", "cnt_6", "cnt_7", "cnt_8", "cnt_9",
+     "cnt_10", "cnt_11", "cnt_12", "cnt_13", "cnt_14", "cnt_15", "cnt_16", "cnt_17", "cnt_18",
+     "cnt_19", "cnt_20", "cnt_21", "cnt_22", "cnt_23", "cnt_24", "cnt_25", "cnt_26", "cnt_27",
+     "cnt_28", "cnt_29", "cnt_bc"]]
 
 #guard (tableWidths) =
-    [13, 13, 7, 14, 14, 92]
+    [13, 13, 7, 14, 14, 128]
 
 #guard (globalColumnBases) =
     [5, 18, 31, 38, 52, 66]
@@ -561,34 +567,34 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
     [0, 0, 0, 0, 2, 0]
 
 #guard (tables.map Table.countColumns) =
-    [[9, 10, 11, 12], [9, 10, 11, 12], [5, 6], [10, 11, 12, 13], [8, 9, 10, 11],
-     [65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87,
-      88, 89, 90, 91]]
+    [[9, 10, 11, 12], [9, 10, 11, 12], [5, 6], [10, 11, 12, 13], [8, 9, 10, 11], [97, 98, 99, 100,
+     101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119,
+     120, 121, 122, 123, 124, 125, 126, 127]]
 
 #guard (tables.map fun t ↦ t.padding.map eToNat) =
-    [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-     [0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-     [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0, 0, 0xf1258f7940e1dde7, 0x84d5ccf933c0478a, 0xd598261ea65aa9ee,
-      0xbd1547306f80494d, 0x8b284e056253d057, 0xff97a42d7f8e6fd4, 0x90fee5a0a44647c4,
-      0x8c5bda0cd6192e76, 0xad30a6f71b19059c, 0x30935ab7d08ffc64, 0xeb5aa93f2317d635,
-      0xa9a6e6260d712103, 0x81a57c16dbcf555f, 0x43b831cd0347c826, 0x1f22f1a11a5569f,
-      0x5e5635a21d9ae61, 0x64befef28cc970f2, 0x613670957bc46611, 0xb87c5a554fd00ecb,
-      0x8c3ee88a1ccf32c8, 0x940c7922ae3a2614, 0x1841f924a2c509e4, 0x16f53526e70465c2,
-      0x75f644e97f30a13b, 0xeaf1ff7b5ceca249, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-      0, 0, 0, 0, 0, 0, 0, 0, 0]]
+    [[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0,
+     0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+     0], [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17376452488221285863, 9571781953733019530,
+     15391093639620504046, 13624874521033984333, 10027350355371872343, 18417369716475457492,
+     10448040663659726788, 10113917136857017974, 12479658147685402012, 3500241080921619556,
+     16959053435453822517, 12224711289652453635, 9342009439668884831, 4879704952849025062,
+     140226327413610143, 424854978622500449, 7259519967065370866, 7004910057750291985,
+     13293599522548616907, 10105770293752443592, 10668034807192757780, 1747952066141424100,
+     1654286879329379778, 8500057116360352059, 16929593379567477321, 43502, 15989749002002235392,
+     4675261872394469376, 10338365758440407040, 5155197867102126305, 3729059153539600249,
+     14769893353865277733, 12244870490668741568, 186841895914745, 2850981077, 0, 0, 0, 0, 0, 0, 0,
+     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+     0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]]
 
 #guard (jumpConstraints (fes 400 14)) =
     [(e 0x81ab9cd5332cf16a 0xc9caef27e887674d), (e 0x7344c6060c9320ca 0x987a8c1955c70dee)]
 
-#guard ([false, true].map fun odd ↦ (List.range 13).map (LeanVM.Semantics.cellLanes odd)) =
+#guard ([false, true].map fun odd ↦ (List.range 9).map (LeanVM.Semantics.cellLanes odd)) =
     [[(some 0, some 1), (some 2, some 3), (some 4, some 5), (some 6, some 7), (some 8, some 9),
-      (some 10, some 11), (some 12, some 13), (some 14, some 15), (some 16, none),
-      (some 17, some 18), (some 19, some 20), (some 21, some 22), (some 23, some 24)],
-     [(none, some 0), (some 1, some 2), (some 3, some 4), (some 5, some 6), (some 7, some 8),
-      (some 9, some 10), (some 11, some 12), (some 13, some 14), (some 15, some 16),
-      (some 17, some 18), (some 19, some 20), (some 21, some 22), (some 23, some 24)]]
+     (some 10, some 11), (some 12, some 13), (some 14, some 15), (some 16, none)], [(none, some 0),
+     (some 1, some 2), (some 3, some 4), (some 5, some 6), (some 7, some 8), (some 9, some 10),
+     (some 11, some 12), (some 13, some 14), (some 15, some 16)]]
 
 #guard ((layoutLimb (some 3) (some 5) 7 (some 9)).evaluate fun i ↦ fe (150 + i)) =
     (e 0xd51b5df9c3a2114e 0xaed8f199a2d42f42)
@@ -611,17 +617,18 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
 #guard ((layoutLimb none (some 9) 7 (some 9)).evaluate fun i ↦ fe (150 + i)) =
     (e 0x45d7f98b68426d39 0x178d43be39d55a3c)
 
-/- `build_layout`'s `q_keccak` slots (`qkeccak_slot`), and the output lanes' columns (`outputs`) -/
-#guard ((List.range 200).filterMap fun c ↦ (keccakSlot c).map (c, ·)) =
-    [(66, 50), (67, 51), (68, 52), (69, 53), (70, 54), (71, 55), (72, 56), (73, 57), (74, 58),
-     (75, 59), (76, 60), (77, 61), (78, 62), (79, 63), (81, 0), (82, 1), (83, 2), (84, 3), (85, 4),
-     (86, 5), (87, 6), (88, 7), (89, 8), (90, 9), (91, 10), (92, 11), (93, 12), (94, 13), (95, 14),
-     (96, 15), (97, 16), (98, 17), (99, 18), (100, 19), (101, 20), (102, 21), (103, 22), (104, 23),
-     (105, 24)]
+/- `build_layout`'s `q_keccak` slots (`qkeccak_slot`), and the virtual columns (`outputs`) -/
+#guard ((List.range 250).filterMap fun c ↦ (keccakSlot c).map (c, ·)) =
+    [(66, 50), (67, 51), (68, 52), (69, 53), (70, 54), (71, 55), (72, 56), (73, 57), (74, 58), (75,
+     59), (76, 60), (77, 61), (78, 62), (79, 63), (82, 0), (83, 1), (84, 2), (85, 3), (86, 4), (87,
+     5), (88, 6), (89, 7), (90, 8), (91, 9), (92, 10), (93, 11), (94, 12), (95, 13), (96, 14), (97,
+     15), (98, 16), (99, 17), (100, 18), (101, 19), (102, 20), (103, 21), (104, 22), (105, 23),
+     (106, 24)]
 
-#guard (keccakOutputColumns) =
-    [106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124,
-     125, 126, 127, 128, 129, 130]
+#guard (keccakVirtualColumns) =
+    [107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125,
+     126, 127, 128, 129, 130, 131, 132, 133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144,
+     145, 146, 147, 148, 149, 150, 151, 152, 153, 154, 155, 156, 157, 158, 159, 160, 161, 162]
 
 /-! ### `build_layout` on the sample (`bus.rs`, `layout.rs`) -/
 
@@ -635,219 +642,230 @@ On each input the driver ran `build_layout` and recorded whether it rejected. -/
     1
 
 #guard (sampleLayout.placements.map (·.map fun p ↦ (p.variableCount, p.index))) =
-    [some (16, 0), some (16, 65536), some (16, 131072), some (1, 243876), some (15, 196608),
-     some (2, 243712), some (2, 243716), some (2, 243720), some (2, 243724), some (2, 243728),
-     some (2, 243732), some (2, 243736), some (2, 243740), some (2, 243744), some (2, 243748),
-     some (2, 243752), some (2, 243756), some (2, 243760), some (1, 243878), some (1, 243880),
-     some (1, 243882), some (1, 243884), some (1, 243886), some (1, 243888), some (1, 243890),
-     some (1, 243892), some (1, 243894), some (1, 243896), some (1, 243898), some (1, 243900),
-     some (1, 243902), some (1, 243904), some (1, 243906), some (1, 243908), some (1, 243910),
-     some (1, 243912), some (1, 243914), some (1, 243916), some (2, 243764), some (2, 243768),
-     some (2, 243772), some (2, 243776), some (2, 243780), some (2, 243784), some (2, 243788),
-     some (2, 243792), some (2, 243796), some (2, 243800), some (2, 243804), some (2, 243808),
-     some (2, 243812), some (2, 243816), some (2, 243820), some (2, 243824), some (2, 243828),
-     some (2, 243832), some (2, 243836), some (2, 243840), some (2, 243844), some (2, 243848),
-     some (2, 243852), some (2, 243856), some (2, 243860), some (2, 243864), some (2, 243868),
-     some (2, 243872), some (9, 222208), some (9, 222720), some (9, 223232), some (9, 223744),
-     some (9, 224256), some (9, 224768), some (9, 225280), some (9, 225792), some (9, 226304),
-     some (9, 226816), some (9, 227328), some (9, 227840), some (9, 228352), some (9, 228864),
-     some (9, 229376), some (9, 196608), some (9, 197120), some (9, 197632), some (9, 198144),
-     some (9, 198656), some (9, 199168), some (9, 199680), some (9, 200192), some (9, 200704),
-     some (9, 201216), some (9, 201728), some (9, 202240), some (9, 202752), some (9, 203264),
-     some (9, 203776), some (9, 204288), some (9, 204800), some (9, 205312), some (9, 205824),
-     some (9, 206336), some (9, 206848), some (9, 207360), some (9, 207872), some (9, 208384),
-     some (9, 208896), none, none, none, none, none, none, none, none, none, none, none, none, none,
-     none, none, none, none, none, none, none, none, none, none, none, none, some (9, 229888),
-     some (9, 230400), some (9, 230912), some (9, 231424), some (9, 231936), some (9, 232448),
-     some (9, 232960), some (9, 233472), some (9, 233984), some (9, 234496), some (9, 235008),
-     some (9, 235520), some (9, 236032), some (9, 236544), some (9, 237056), some (9, 237568),
-     some (9, 238080), some (9, 238592), some (9, 239104), some (9, 239616), some (9, 240128),
-     some (9, 240640), some (9, 241152), some (9, 241664), some (9, 242176), some (9, 242688),
-     some (9, 243200)]
+    [some (16, 0), some (16, 65536), some (16, 131072), some (1, 246436), some (15, 196608), some
+     (2, 246272), some (2, 246276), some (2, 246280), some (2, 246284), some (2, 246288), some (2,
+     246292), some (2, 246296), some (2, 246300), some (2, 246304), some (2, 246308), some (2,
+     246312), some (2, 246316), some (2, 246320), some (1, 246438), some (1, 246440), some (1,
+     246442), some (1, 246444), some (1, 246446), some (1, 246448), some (1, 246450), some (1,
+     246452), some (1, 246454), some (1, 246456), some (1, 246458), some (1, 246460), some (1,
+     246462), some (1, 246464), some (1, 246466), some (1, 246468), some (1, 246470), some (1,
+     246472), some (1, 246474), some (1, 246476), some (2, 246324), some (2, 246328), some (2,
+     246332), some (2, 246336), some (2, 246340), some (2, 246344), some (2, 246348), some (2,
+     246352), some (2, 246356), some (2, 246360), some (2, 246364), some (2, 246368), some (2,
+     246372), some (2, 246376), some (2, 246380), some (2, 246384), some (2, 246388), some (2,
+     246392), some (2, 246396), some (2, 246400), some (2, 246404), some (2, 246408), some (2,
+     246412), some (2, 246416), some (2, 246420), some (2, 246424), some (2, 246428), some (2,
+     246432), some (9, 222208), some (9, 222720), some (9, 223232), some (9, 223744), some (9,
+     224256), some (9, 224768), some (9, 225280), some (9, 225792), some (9, 226304), some (9,
+     226816), some (9, 227328), some (9, 227840), some (9, 228352), some (9, 228864), some (9,
+     229376), some (9, 229888), some (9, 196608), some (9, 197120), some (9, 197632), some (9,
+     198144), some (9, 198656), some (9, 199168), some (9, 199680), some (9, 200192), some (9,
+     200704), some (9, 201216), some (9, 201728), some (9, 202240), some (9, 202752), some (9,
+     203264), some (9, 203776), some (9, 204288), some (9, 204800), some (9, 205312), some (9,
+     205824), some (9, 206336), some (9, 206848), some (9, 207360), some (9, 207872), some (9,
+     208384), some (9, 208896), none, none, none, none, none, none, none, none, none, none, none,
+     none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none,
+     none, none, none, none, none, none, none, none, none, none, none, none, none, none, none, none,
+     none, none, none, none, none, none, none, none, none, none, none, none, none, some (9, 230400),
+     some (9, 230912), some (9, 231424), some (9, 231936), some (9, 232448), some (9, 232960), some
+     (9, 233472), some (9, 233984), some (9, 234496), some (9, 235008), some (9, 235520), some (9,
+     236032), some (9, 236544), some (9, 237056), some (9, 237568), some (9, 238080), some (9,
+     238592), some (9, 239104), some (9, 239616), some (9, 240128), some (9, 240640), some (9,
+     241152), some (9, 241664), some (9, 242176), some (9, 242688), some (9, 243200), some (9,
+     243712), some (9, 244224), some (9, 244736), some (9, 245248), some (9, 245760)]
 
 #guard (blockProbe sampleLayout.push) =
-    [(2, 0, 3, (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)),
-     (2, 0, 9, (e 0x5477aa853dfdf47f 0xda20611594aca9aa)),
-     (2, 0, 5, (e 0x14787529efbe2405 0x8a32441475ba3804)),
-     (2, 0, 5, (e 0x30bf17c5c69d8f19 0x7203d24986d6705)),
-     (2, 0, 5, (e 0x82f66e6c811d1319 0xe6685e0342accb44)),
-     (1, 1, 3, (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)),
-     (1, 1, 9, (e 0x48b8b39d507e266e 0x5946a5b3d81f5847)),
-     (1, 1, 5, (e 0x14787529efbe2405 0x8a32441475ba3804)),
-     (1, 1, 5, (e 0x30bf17c5c69d8f19 0x7203d24986d6705)),
-     (1, 1, 5, (e 0xdee72ec8999b27f2 0xe6083333e99f7fe4)),
-     (1, 2, 3, (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)),
-     (1, 2, 9, (e 0xfcffafbd8028aa77 0x2445999093296cc2)),
-     (1, 2, 5, (e 0x3d6d8e988a2b26ae 0x4429d17ccb80f1ed)),
-     (2, 3, 3, (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)),
-     (2, 3, 9, (e 0xcf687a2e5165cb37 0xcafce0693b18d671)),
-     (2, 3, 5, (e 0xf373c23aeb590ca9 0x226ac29cac305ae3)),
-     (2, 3, 5, (e 0x999a50d4e8ff6a30 0xc9bdb27b2921d093)),
-     (2, 3, 5, (e 0x30f51b189cf98456 0xfec3a2fa2f62e170)),
-     (2, 4, 3, (e 0xf0b42a7910c706ef 0x145db5d09a7db01c)),
-     (2, 4, 9, (e 0x20dbcd4330881f33 0x8ff272ed83641a2c)),
-     (2, 4, 5, (e 0xfde1a663790b2da6 0x9d459073bc457344)),
-     (2, 4, 5, (e 0x466fea2f5d4b4377 0xf4b61427e33572e6)),
-     (2, 4, 5, (e 0xcee82f496bdc6693 0xd47cfb53f5060b)),
-     (9, 5, 3, (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)),
-     (9, 5, 16, (e 0x8b7ecbb5b7e0df54 0x58e67b7dcb7b363e)),
-     (9, 5, 5, (e 0x4b8f3afa5d0f5f5a 0xe3376dd52b7435fe)),
-     (9, 5, 5, (e 0xec9ded693c405084 0x94c15383ba388d9e)),
-     (9, 5, 5, (e 0x47e5b36a6a952ad9 0x11125929fe7924fd)),
-     (9, 5, 5, (e 0xeae33bb7ea10b28b 0x4414dfd140e07108)),
-     (9, 5, 5, (e 0xba640eae40267b8 0xd759cb9d63f099be)),
-     (9, 5, 5, (e 0xcdc4d475e4161a01 0xbe6d046238316bcd)),
-     (9, 5, 5, (e 0x2269c9dc24ca537e 0x8aa212aad3f42f)),
-     (9, 5, 5, (e 0x5d5717bc77ba0d20 0xe99851f94416ad62)),
-     (9, 5, 5, (e 0x1bb05d0af5184fca 0xe465371aa362e3dc)),
-     (9, 5, 5, (e 0xc6ca2d7de6807043 0x4a7e831a59676f8e)),
-     (9, 5, 5, (e 0xf58a0beb0989ea1d 0x816de8916ebfab49)),
-     (9, 5, 5, (e 0x631e8896fd395b06 0x9e12f4f01e82fc05)),
-     (9, 5, 5, (e 0x8359db553322439d 0xc6383a97501bc813)),
-     (9, 5, 5, (e 0xdda35c52de7b266b 0x68f4af1669046a7d)),
-     (9, 5, 5, (e 0x16f3eeccc0e7a23b 0x55c79af15490c3c8)),
-     (9, 5, 5, (e 0xb978a31d5a087c22 0x5ae46655ed3d44d0)),
-     (9, 5, 5, (e 0xb8d6616935975033 0x12fb4022241c3816)),
-     (9, 5, 5, (e 0x505dd217454a67b 0x9439915de0dc9bed)),
-     (9, 5, 5, (e 0xef76ba727ac304e4 0x6b2fc445e40dfef6)),
-     (9, 5, 5, (e 0x5ee69819afad3059 0x637fa006e9a32bf5)),
-     (9, 5, 5, (e 0x8a2320cc84d693a 0x2ad4ad5856efe34a)),
-     (9, 5, 5, (e 0x38b9d4197f9f2439 0x15c17fdf69573439)),
-     (9, 5, 5, (e 0x8ca3641aeacc282f 0xbcca9f3ef2d2a62e)),
-     (9, 5, 5, (e 0xec6a916d0ecd35bf 0x77ad755680cc0b0d)),
-     (9, 5, 5, (e 0xf425a1f22f635b30 0x21ee7e413179c02a)),
-     (9, 5, 5, (e 0xcf1d50c367c4e54c 0x3d1b72babc6ce5e3))]
+    [(2, 0, 3, (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)), (2, 0, 9,
+     (e 0x5477aa853dfdf47f 0xda20611594aca9aa)), (2, 0, 5,
+     (e 0x14787529efbe2405 0x8a32441475ba3804)), (2, 0, 5,
+     (e 0x30bf17c5c69d8f19 0x7203d24986d6705)), (2, 0, 5,
+     (e 0x82f66e6c811d1319 0xe6685e0342accb44)), (1, 1, 3,
+     (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)), (1, 1, 9,
+     (e 0x48b8b39d507e266e 0x5946a5b3d81f5847)), (1, 1, 5,
+     (e 0x14787529efbe2405 0x8a32441475ba3804)), (1, 1, 5,
+     (e 0x30bf17c5c69d8f19 0x7203d24986d6705)), (1, 1, 5,
+     (e 0xdee72ec8999b27f2 0xe6083333e99f7fe4)), (1, 2, 3,
+     (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)), (1, 2, 9,
+     (e 0xfcffafbd8028aa77 0x2445999093296cc2)), (1, 2, 5,
+     (e 0x3d6d8e988a2b26ae 0x4429d17ccb80f1ed)), (2, 3, 3,
+     (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)), (2, 3, 9,
+     (e 0xcf687a2e5165cb37 0xcafce0693b18d671)), (2, 3, 5,
+     (e 0xf373c23aeb590ca9 0x226ac29cac305ae3)), (2, 3, 5,
+     (e 0x999a50d4e8ff6a30 0xc9bdb27b2921d093)), (2, 3, 5,
+     (e 0x30f51b189cf98456 0xfec3a2fa2f62e170)), (2, 4, 3,
+     (e 0xf0b42a7910c706ef 0x145db5d09a7db01c)), (2, 4, 9,
+     (e 0x20dbcd4330881f33 0x8ff272ed83641a2c)), (2, 4, 5,
+     (e 0xfde1a663790b2da6 0x9d459073bc457344)), (2, 4, 5,
+     (e 0x466fea2f5d4b4377 0xf4b61427e33572e6)), (2, 4, 5, (e 0xcee82f496bdc6693 0xd47cfb53f5060b)),
+     (9, 5, 3, (e 0xc77f4d63a694c8bc 0x49db39674d2a61ac)), (9, 5, 15,
+     (e 0x236b51032e8a2851 0xe7646b3faef6520c)), (9, 5, 5,
+     (e 0xbb358b994a87e09d 0x76c8bbb032362f90)), (9, 5, 5,
+     (e 0xc4e12c25a5fcd1fa 0x88e77a0ce62aae11)), (9, 5, 5,
+     (e 0x4d4e248a801300ba 0x4fb3e505f1923189)), (9, 5, 5,
+     (e 0xb3b8d5591679e7ba 0x71a6e9b864867a57)), (9, 5, 5,
+     (e 0x7b3b448c42607dc2 0x8bbf8c75b93e41da)), (9, 5, 5,
+     (e 0x337f8776adf89265 0x20851842b1c65b45)), (9, 5, 5,
+     (e 0x7e64acfa44308e30 0x819c14d84f988079)), (9, 5, 5,
+     (e 0x3a3cc6c31b84484a 0x413c18a0958505c5)), (9, 5, 5, (e 0x27b78bebff627984 0x8373fdd49c236e)),
+     (9, 5, 5, (e 0xa9e1453e19318248 0xb3debd8b9c42116)), (9, 5, 5,
+     (e 0x7bde8cd401e8f06e 0x4669d1ee0371c480)), (9, 5, 5,
+     (e 0x206a6a8e4ff1e85f 0xfd502f3d0552a8d5)), (9, 5, 5,
+     (e 0x6ba474de4369be78 0x7317a308566234ba)), (9, 5, 5,
+     (e 0xa38b8b4f89720fc4 0x3422427efe0f4d7e)), (9, 5, 5,
+     (e 0x64a17f90fc3b54a7 0xc95d917df227d9b2)), (9, 5, 5,
+     (e 0xace98d5d040fa10d 0x327faf5ef397c80d)), (9, 5, 5,
+     (e 0xf4955cb3804f8a0e 0xea7130510af017ed)), (9, 5, 5,
+     (e 0x2bb80fe8aa6fd28b 0x916075f818bebee9)), (9, 5, 5,
+     (e 0xd6972d4ba02ba236 0x9c5393be2448dbe1)), (9, 5, 5,
+     (e 0x34e995b1ca4f8c52 0xbb1ea0ee6b36c1e3)), (9, 5, 5,
+     (e 0xe3fba126c47185d0 0x4d7a952cc378f976)), (9, 5, 5,
+     (e 0x4211854e9b32f6df 0xb4a768e0490a4919)), (9, 5, 5,
+     (e 0xb490c448716edf85 0xf7e48c1575a07af8)), (9, 5, 5,
+     (e 0xabef71c0d9145fc8 0x68f5fdd70730f1c0)), (9, 5, 5,
+     (e 0x7d8f5f9145fd3728 0x1e616cfea2dfcca2)), (9, 5, 5,
+     (e 0x38fd1f307e48bea 0x5ed135e28712b009)), (9, 5, 5,
+     (e 0xf0f4d9061ce1870d 0x505315b160125f16)), (9, 5, 5,
+     (e 0x10c8017458bf8a01 0x7f437705135ef67f)), (9, 5, 5, (e 0xc89360647ced340 0xcdb7c11d29720af)),
+     (9, 5, 5, (e 0xee94690798230b4b 0x6b3a7251af7fd2d7))]
 
 #guard (blockProbe sampleLayout.pull) =
-    [(2, 0, 3, (e 0x480baa0adf35c21e 0x2b89c30f85e10827)),
-     (2, 0, 9, (e 0x8b4db1992bd45ffb 0x93b6b34d9809e2b)),
-     (2, 0, 5, (e 0x7446233a1ce2fd65 0xe4b76e41aa5f1ae8)),
-     (2, 0, 5, (e 0x34e116e043806f3d 0x55c576ca9492b3e6)),
-     (2, 0, 5, (e 0x7b29651ac624dffa 0x90cd0947506a617f)),
-     (1, 1, 3, (e 0x480baa0adf35c21e 0x2b89c30f85e10827)),
-     (1, 1, 9, (e 0x9782a88146578dea 0x8a5daf9295336fc6)),
-     (1, 1, 5, (e 0x7446233a1ce2fd65 0xe4b76e41aa5f1ae8)),
-     (1, 1, 5, (e 0x34e116e043806f3d 0x55c576ca9492b3e6)),
-     (1, 1, 5, (e 0x273825bedea2eb11 0x90ad6477fb59d5df)),
-     (1, 2, 3, (e 0x480baa0adf35c21e 0x2b89c30f85e10827)),
-     (1, 2, 9, (e 0x68f00db998f8bdd8 0xb1777c69e57c67a5)),
-     (1, 2, 5, (e 0xb2fcad3840a4ebc1 0x686f8833c6ea25d6)),
-     (2, 3, 3, (e 0x480baa0adf35c21e 0x2b89c30f85e10827)),
-     (2, 3, 9, (e 0x164e7aa31a4f6484 0x80e63fd47251d312)),
-     (2, 3, 5, (e 0xf72dc31f6e44ec8d 0x708f8972a0cf8e00)),
-     (2, 3, 5, (e 0x60455ba2afc6a6d3 0xbf18e53f3be77aa8)),
-     (2, 3, 5, (e 0xefcf00048ad02fd2 0x2dd8a8db624ed6f1)),
-     (2, 4, 3, (e 0x480baa0adf35c21e 0x2b89c30f85e10827)),
-     (2, 4, 9, (e 0xd904c63577b1d3d0 0xf95725a991a2b017)),
-     (2, 4, 5, (e 0x8bf0a9d5ec04167 0xa1776b229380be6e)),
-     (2, 4, 5, (e 0x2651bc3cae179a17 0x9a333e723cd0500a)),
-     (2, 4, 5, (e 0xcab62e6ceec186b7 0x523137155f0ad2e8)),
-     (9, 5, 3, (e 0x480baa0adf35c21e 0x2b89c30f85e10827)),
-     (9, 5, 16, (e 0x95603ba76a57962b 0xaefb703326110973)),
-     (9, 5, 5, (e 0x84f42ad3e3701b77 0xe34e785742d3b20b)),
-     (9, 5, 5, (e 0x70432dba32f88bac 0x1c0775bc7117bbd6)),
-     (9, 5, 5, (e 0x9028c56cae10fe75 0x1625760f76a71e91)),
-     (9, 5, 5, (e 0xc0ca243858b41815 0x965e06d1558b28d8)),
-     (9, 5, 5, (e 0x5a58d56ee3bbe07c 0x752b89239df60784)),
-     (9, 5, 5, (e 0xfded56235bea7461 0xc925b264ec79cb26)),
-     (9, 5, 5, (e 0x5eb343e0b7d0e683 0x37aeb3c520818161)),
-     (9, 5, 5, (e 0x52a604101484a04c 0x7214332bbc537eb8)),
-     (9, 5, 5, (e 0x1c5d3ce7a2521666 0x8fba7127482ab9fd)),
-     (9, 5, 5, (e 0x6220362bd2ea9e6c 0x29011d1690b5162f)),
-     (9, 5, 5, (e 0x60a34c5b7d3ebb73 0x2982048bbed83fca)),
-     (9, 5, 5, (e 0x8f0ebe28795380ca 0x8249a6e42d296019)),
-     (9, 5, 5, (e 0x9af7cd7681baf4e7 0x2945c5797ebf5932)),
-     (9, 5, 5, (e 0x5a984f5b0026acac 0xf67365ad5d0c506)),
-     (9, 5, 5, (e 0x871d1c6959402272 0x6cf245307f514ed8)),
-     (9, 5, 5, (e 0xcad157ac9b62617 0x2d184d30e65a4f77)),
-     (9, 5, 5, (e 0xe3c9ed6a88f8616a 0x79db456300aa0dc8)),
-     (9, 5, 5, (e 0x7b7451ceac3780d6 0x9bef6f164bd9fec4)),
-     (9, 5, 5, (e 0x54b25295922f2516 0x1a09fa51da772613)),
-     (9, 5, 5, (e 0x1897fc5a7cadbada 0x13575886e90d2743)),
-     (9, 5, 5, (e 0x86379b9e3b2da2e5 0xa98381c7bbddd474)),
-     (9, 5, 5, (e 0x4eb467f13ad61547 0x71470ffa9fa259d3)),
-     (9, 5, 5, (e 0xeaf1687882da352c 0x6a48a6289df21f82)),
-     (9, 5, 5, (e 0x3d3f094a710445da 0x96154d6190f8a62f)),
-     (9, 5, 5, (e 0x2d53279831b846af 0xbca652d799d3df79)),
-     (9, 5, 5, (e 0x41c4bb77a7df8d4b 0x7b1b671fefe4f6ed))]
+    [(2, 0, 3, (e 0x480baa0adf35c21e 0x2b89c30f85e10827)), (2, 0, 9,
+     (e 0x8b4db1992bd45ffb 0x93b6b34d9809e2b)), (2, 0, 5,
+     (e 0x7446233a1ce2fd65 0xe4b76e41aa5f1ae8)), (2, 0, 5,
+     (e 0x34e116e043806f3d 0x55c576ca9492b3e6)), (2, 0, 5,
+     (e 0x7b29651ac624dffa 0x90cd0947506a617f)), (1, 1, 3,
+     (e 0x480baa0adf35c21e 0x2b89c30f85e10827)), (1, 1, 9,
+     (e 0x9782a88146578dea 0x8a5daf9295336fc6)), (1, 1, 5,
+     (e 0x7446233a1ce2fd65 0xe4b76e41aa5f1ae8)), (1, 1, 5,
+     (e 0x34e116e043806f3d 0x55c576ca9492b3e6)), (1, 1, 5,
+     (e 0x273825bedea2eb11 0x90ad6477fb59d5df)), (1, 2, 3,
+     (e 0x480baa0adf35c21e 0x2b89c30f85e10827)), (1, 2, 9,
+     (e 0x68f00db998f8bdd8 0xb1777c69e57c67a5)), (1, 2, 5,
+     (e 0xb2fcad3840a4ebc1 0x686f8833c6ea25d6)), (2, 3, 3,
+     (e 0x480baa0adf35c21e 0x2b89c30f85e10827)), (2, 3, 9,
+     (e 0x164e7aa31a4f6484 0x80e63fd47251d312)), (2, 3, 5,
+     (e 0xf72dc31f6e44ec8d 0x708f8972a0cf8e00)), (2, 3, 5,
+     (e 0x60455ba2afc6a6d3 0xbf18e53f3be77aa8)), (2, 3, 5,
+     (e 0xefcf00048ad02fd2 0x2dd8a8db624ed6f1)), (2, 4, 3,
+     (e 0x480baa0adf35c21e 0x2b89c30f85e10827)), (2, 4, 9,
+     (e 0xd904c63577b1d3d0 0xf95725a991a2b017)), (2, 4, 5,
+     (e 0x8bf0a9d5ec04167 0xa1776b229380be6e)), (2, 4, 5,
+     (e 0x2651bc3cae179a17 0x9a333e723cd0500a)), (2, 4, 5,
+     (e 0xcab62e6ceec186b7 0x523137155f0ad2e8)), (9, 5, 3,
+     (e 0x480baa0adf35c21e 0x2b89c30f85e10827)), (9, 5, 15,
+     (e 0x1949e3fc43ce2d77 0x8e9d4c04138fa57d)), (9, 5, 5,
+     (e 0x7ef0828923c59a4c 0x743705e64486d42)), (9, 5, 5,
+     (e 0x7383e3df4860540d 0x1b674fc24a67cf29)), (9, 5, 5,
+     (e 0xc87930904e033239 0xf94c49b58020dae7)), (9, 5, 5,
+     (e 0xaf77cc417bfa35ab 0xf2c02d1e28358bba)), (9, 5, 5,
+     (e 0x37440069580920bd 0xb3e0ba6c885db089)), (9, 5, 5,
+     (e 0x1167456d54b21019 0x3a9f02a34736c7a1)), (9, 5, 5,
+     (e 0xe9cb889d87e7bf48 0xb1e146071718a806)), (9, 5, 5,
+     (e 0xfbc914cce0ea2e4e 0xb0470785aaf8576c)), (9, 5, 5,
+     (e 0x895db33bad5e9db5 0xd4cc60855555ef4)), (9, 5, 5,
+     (e 0x8dad6bff33e036b1 0xe1d3a30d4c0a317c)), (9, 5, 5,
+     (e 0x462b38207fa69265 0x764bfa6d97956a64)), (9, 5, 5,
+     (e 0xf6b3403ebcb28674 0x7190d0e12f2fb08c)), (9, 5, 5,
+     (e 0xf5a76b8e440d84ce 0x930799956369e2a9)), (9, 5, 5,
+     (e 0x55292c6836d74f83 0xfe9141941c8fc353)), (9, 5, 5,
+     (e 0x807caf9df8ced713 0xbde347058f59c712)), (9, 5, 5,
+     (e 0x878288aad46fb653 0xe8f9f0d791a9da6c)), (9, 5, 5,
+     (e 0x13a0d5607666bd87 0x7ef62124ca38b9ed)), (9, 5, 5,
+     (e 0xaef021a1d562eac 0x713496815351db3e)), (9, 5, 5,
+     (e 0x366959a33eecd36b 0x3685754f26a7bfcb)), (9, 5, 5,
+     (e 0x9755057759ae8287 0xf758ac05e426e9dc)), (9, 5, 5,
+     (e 0x5c7619f4d23d77ba 0xd8a33017919ca802)), (9, 5, 5,
+     (e 0x8303e1ccd8e7b464 0xff501d1094037833)), (9, 5, 5,
+     (e 0x241be11f943a0b56 0x882592e32f094d4)), (9, 5, 5,
+     (e 0x4c40c35cbb872d70 0x73fd0bbdf8e1dffc)), (9, 5, 5,
+     (e 0xaeeed84cb5764d01 0xa70aed3b1c4e3f6)), (9, 5, 5,
+     (e 0xe31be79606135922 0xd6db4ff74034937b)), (9, 5, 5,
+     (e 0xb9c58d4a1668af58 0xee0b444043cf28e7)), (9, 5, 5,
+     (e 0x137d7d6fa5b735f5 0x9d3f3f15f2727dde)), (9, 5, 5,
+     (e 0xcd39c03923801356 0xb232433694a3309e)), (9, 5, 5,
+     (e 0xde43960cdd2e24d 0x441fda1185a8bc9c))]
 
 #guard (blockProbe sampleLayout.count) =
-    [(2, 0, 1, (e 0x2cadbfc644cea953 0xfe6309f916619656)),
-     (2, 0, 1, (e 0xcae5397fc4192568 0x9c9a83b295ac126b)),
-     (2, 0, 1, (e 0x691cb3394363a17d 0x3ad1fd6c14f68e80)),
-     (2, 0, 1, (e 0x7542cf2c2ae1d92 0xd909772594410a95)),
-     (1, 1, 1, (e 0x2cadbfc644cea953 0xfe6309f916619656)),
-     (1, 1, 1, (e 0xcae5397fc4192568 0x9c9a83b295ac126b)),
-     (1, 1, 1, (e 0x691cb3394363a17d 0x3ad1fd6c14f68e80)),
-     (1, 1, 1, (e 0x7542cf2c2ae1d92 0xd909772594410a95)),
-     (1, 2, 1, (e 0xb3cfd8e047a4b8ff 0x858523131937a602)),
-     (1, 2, 1, (e 0x52075299c6ef3514 0x23bc9ccc98822217)),
-     (2, 3, 1, (e 0xcae5397fc4192568 0x9c9a83b295ac126b)),
-     (2, 3, 1, (e 0x691cb3394363a17d 0x3ad1fd6c14f68e80)),
-     (2, 3, 1, (e 0x7542cf2c2ae1d92 0xd909772594410a95)),
-     (2, 3, 1, (e 0xa58ba6ac41f899a7 0x7740f0df138b86aa)),
-     (2, 4, 1, (e 0x8e76460cc5842d3e 0x602b903f97171a41)),
-     (2, 4, 1, (e 0x2cadbfc644cea953 0xfe6309f916619656)),
-     (2, 4, 1, (e 0xcae5397fc4192568 0x9c9a83b295ac126b)),
-     (2, 4, 1, (e 0x691cb3394363a17d 0x3ad1fd6c14f68e80)),
-     (9, 5, 1, (e 0xc8d0605a1d19cdeb 0x9a85aa8ceeacbaee)),
-     (9, 5, 1, (e 0x6707da139c644a00 0x38bd24466df73703)),
-     (9, 5, 1, (e 0x53f53cd1baec615 0xd6f49dffed41b318)),
-     (9, 5, 1, (e 0xa376cd869af9422a 0x752c17b96c8c2f2d)),
-     (9, 5, 1, (e 0x41ae47401a43be3f 0x13639172ebd6ab42)),
-     (9, 5, 1, (e 0xdfe5c0f9998e3a54 0xb19b0b2c6b212757)),
-     (9, 5, 1, (e 0x7e1d3ab318d8b669 0x4fd284e5ea6ba36c)),
-     (9, 5, 1, (e 0x1c54b46c9823327e 0xee09fe9f69b61f81)),
-     (9, 5, 1, (e 0xba8c2e26176dae93 0x8c417858e9009b96)),
-     (9, 5, 1, (e 0x58c3a7df96b82aa8 0x2a78f212684b17ab)),
-     (9, 5, 1, (e 0xf6fb21991602a6bd 0xc8b06bcbe79593c0)),
-     (9, 5, 1, (e 0x95329b52954d22d2 0x66e7e58566e00fd5)),
-     (9, 5, 1, (e 0x336a150c14979ee7 0x51f5f3ee62a8bea)),
-     (9, 5, 1, (e 0xd1a18ec593e21afc 0xa356d8f8657507ff)),
-     (9, 5, 1, (e 0x6fd9087f132c9711 0x418e52b1e4bf8414)),
-     (9, 5, 1, (e 0xe10823892771326 0xdfc5cc6b640a0029)),
-     (9, 5, 1, (e 0xac47fbf211c18f3b 0x7dfd4624e3547c3e)),
-     (9, 5, 1, (e 0x4a7f75ab910c0b50 0x1c34bfde629ef853)),
-     (9, 5, 1, (e 0xe8b6ef6510568765 0xba6c3997e1e97468)),
-     (9, 5, 1, (e 0x86ee691e8fa1037a 0x58a3b3516133f07d)),
-     (9, 5, 1, (e 0x2525e2d80eeb7f8f 0xf6db2d0ae07e6c92)),
-     (9, 5, 1, (e 0xc35d5c918e35fba4 0x9512a6c45fc8e8a7)),
-     (9, 5, 1, (e 0x6194d64b0d8077b9 0x334a207ddf1364bc)),
-     (9, 5, 1, (e 0xffcc50048ccaf3ce 0xd1819a375e5de0d1)),
-     (9, 5, 1, (e 0x9e03c9be0c156fe3 0x6fb913f0dda85ce6)),
-     (9, 5, 1, (e 0x3c3b43778b5febf8 0xdf08daa5cf2d8fb)),
-     (9, 5, 1, (e 0xda72bd310aaa680d 0xac280763dc3d5510))]
+    [(2, 0, 1, (e 0x2cadbfc644cea953 0xfe6309f916619656)), (2, 0, 1,
+     (e 0xcae5397fc4192568 0x9c9a83b295ac126b)), (2, 0, 1,
+     (e 0x691cb3394363a17d 0x3ad1fd6c14f68e80)), (2, 0, 1,
+     (e 0x7542cf2c2ae1d92 0xd909772594410a95)), (1, 1, 1,
+     (e 0x2cadbfc644cea953 0xfe6309f916619656)), (1, 1, 1,
+     (e 0xcae5397fc4192568 0x9c9a83b295ac126b)), (1, 1, 1,
+     (e 0x691cb3394363a17d 0x3ad1fd6c14f68e80)), (1, 1, 1,
+     (e 0x7542cf2c2ae1d92 0xd909772594410a95)), (1, 2, 1,
+     (e 0xb3cfd8e047a4b8ff 0x858523131937a602)), (1, 2, 1,
+     (e 0x52075299c6ef3514 0x23bc9ccc98822217)), (2, 3, 1,
+     (e 0xcae5397fc4192568 0x9c9a83b295ac126b)), (2, 3, 1,
+     (e 0x691cb3394363a17d 0x3ad1fd6c14f68e80)), (2, 3, 1,
+     (e 0x7542cf2c2ae1d92 0xd909772594410a95)), (2, 3, 1,
+     (e 0xa58ba6ac41f899a7 0x7740f0df138b86aa)), (2, 4, 1,
+     (e 0x8e76460cc5842d3e 0x602b903f97171a41)), (2, 4, 1,
+     (e 0x2cadbfc644cea953 0xfe6309f916619656)), (2, 4, 1,
+     (e 0xcae5397fc4192568 0x9c9a83b295ac126b)), (2, 4, 1,
+     (e 0x691cb3394363a17d 0x3ad1fd6c14f68e80)), (9, 5, 1,
+     (e 0x8fbf978a0669508b 0x6174e1bcd7fc3d8e)), (9, 5, 1,
+     (e 0x2df7114385b3cca0 0xffac5b765746b9a3)), (9, 5, 1,
+     (e 0xcc2e8afd04fe48b5 0x9de3d52fd69135b8)), (9, 5, 1,
+     (e 0x6a6604b68448c4ca 0x3c1b4ee955dbb1cd)), (9, 5, 1,
+     (e 0x89d7e70039340df 0xda52c8a2d5262de2)), (9, 5, 1,
+     (e 0xa6d4f82982ddbcf4 0x788a425c5470a9f7)), (9, 5, 1,
+     (e 0x450c71e302283909 0x16c1bc15d3bb260c)), (9, 5, 1,
+     (e 0xe343eb9c8172b51e 0xb4f935cf5305a221)), (9, 5, 1,
+     (e 0x817b655600bd3133 0x5330af88d2501e36)), (9, 5, 1,
+     (e 0x1fb2df0f8007ad48 0xf1682942519a9a4b)), (9, 5, 1,
+     (e 0xbdea58c8ff52295d 0x8f9fa2fbd0e51660)), (9, 5, 1,
+     (e 0x5c21d2827e9ca572 0x2dd71cb5502f9275)), (9, 5, 1,
+     (e 0xfa594c3bfde72187 0xcc0e966ecf7a0e8a)), (9, 5, 1,
+     (e 0x9890c5f57d319d9c 0x6a4610284ec48a9f)), (9, 5, 1,
+     (e 0x36c83faefc7c19b1 0x87d89e1ce0f06b4)), (9, 5, 1,
+     (e 0xd4ffb9687bc695c6 0xa6b5039b4d5982c9)), (9, 5, 1,
+     (e 0x73373321fb1111db 0x44ec7d54cca3fede)), (9, 5, 1,
+     (e 0x116eacdb7a5b8df0 0xe323f70e4bee7af3)), (9, 5, 1,
+     (e 0xafa62694f9a60a05 0x815b70c7cb38f708)), (9, 5, 1,
+     (e 0x4ddda04e78f0861a 0x1f92ea814a83731d)), (9, 5, 1,
+     (e 0xec151a07f83b022f 0xbdca643ac9cdef32)), (9, 5, 1,
+     (e 0x8a4c93c177857e44 0x5c01ddf449186b47)), (9, 5, 1,
+     (e 0x28840d7af6cffa59 0xfa3957adc862e75c)), (9, 5, 1,
+     (e 0xc6bb8734761a766e 0x9870d16747ad6371)), (9, 5, 1,
+     (e 0x64f300edf564f283 0x36a84b20c6f7df86)), (9, 5, 1,
+     (e 0x32a7aa774af6e98 0xd4dfc4da46425b9b)), (9, 5, 1,
+     (e 0xa161f460f3f9eaad 0x73173e93c58cd7b0)), (9, 5, 1,
+     (e 0x3f996e1a734466c2 0x114eb84d44d753c5)), (9, 5, 1,
+     (e 0xddd0e7d3f28ee2d7 0xaf863206c421cfda)), (9, 5, 1,
+     (e 0x7c08618d71d95eec 0x4dbdabc0436c4bef)), (9, 5, 1,
+     (e 0x1a3fdb46f123db01 0xebf52579c2b6c804))]
 
-#guard (busProbe [0, 16, 1] sampleLayout.push) =
-    (17,
-     [(0, 79950), (16, 0), (1, 79932), (2, 79872), (2, 79876), (2, 79880), (2, 79884), (2, 79888),
-      (1, 79934), (1, 79936), (1, 79938), (1, 79940), (1, 79942), (1, 79944), (1, 79946),
-      (1, 79948), (2, 79892), (2, 79896), (2, 79900), (2, 79904), (2, 79908), (2, 79912),
-      (2, 79916), (2, 79920), (2, 79924), (2, 79928), (9, 65536), (9, 66048), (9, 66560),
-      (9, 67072), (9, 67584), (9, 68096), (9, 68608), (9, 69120), (9, 69632), (9, 70144),
-      (9, 70656), (9, 71168), (9, 71680), (9, 72192), (9, 72704), (9, 73216), (9, 73728),
-      (9, 74240), (9, 74752), (9, 75264), (9, 75776), (9, 76288), (9, 76800), (9, 77312),
-      (9, 77824), (9, 78336), (9, 78848), (9, 79360)])
+#guard (busProbe [0, 16, 1, 16] sampleLayout.push) =
+    (18, [(0, 147534), (16, 0), (1, 147516), (16, 65536), (2, 147456), (2, 147460), (2, 147464), (2,
+     147468), (2, 147472), (1, 147518), (1, 147520), (1, 147522), (1, 147524), (1, 147526), (1,
+     147528), (1, 147530), (1, 147532), (2, 147476), (2, 147480), (2, 147484), (2, 147488), (2,
+     147492), (2, 147496), (2, 147500), (2, 147504), (2, 147508), (2, 147512), (9, 131072), (9,
+     131584), (9, 132096), (9, 132608), (9, 133120), (9, 133632), (9, 134144), (9, 134656), (9,
+     135168), (9, 135680), (9, 136192), (9, 136704), (9, 137216), (9, 137728), (9, 138240), (9,
+     138752), (9, 139264), (9, 139776), (9, 140288), (9, 140800), (9, 141312), (9, 141824), (9,
+     142336), (9, 142848), (9, 143360), (9, 143872), (9, 144384), (9, 144896), (9, 145408), (9,
+     145920), (9, 146432), (9, 146944)])
 
-#guard (busProbe [0, 16, 1] sampleLayout.pull) =
-    (17,
-     [(0, 79950), (16, 0), (1, 79932), (2, 79872), (2, 79876), (2, 79880), (2, 79884), (2, 79888),
-      (1, 79934), (1, 79936), (1, 79938), (1, 79940), (1, 79942), (1, 79944), (1, 79946),
-      (1, 79948), (2, 79892), (2, 79896), (2, 79900), (2, 79904), (2, 79908), (2, 79912),
-      (2, 79916), (2, 79920), (2, 79924), (2, 79928), (9, 65536), (9, 66048), (9, 66560),
-      (9, 67072), (9, 67584), (9, 68096), (9, 68608), (9, 69120), (9, 69632), (9, 70144),
-      (9, 70656), (9, 71168), (9, 71680), (9, 72192), (9, 72704), (9, 73216), (9, 73728),
-      (9, 74240), (9, 74752), (9, 75264), (9, 75776), (9, 76288), (9, 76800), (9, 77312),
-      (9, 77824), (9, 78336), (9, 78848), (9, 79360)])
+#guard (busProbe [0, 16, 1, 16] sampleLayout.pull) =
+    (18, [(0, 147534), (16, 0), (1, 147516), (16, 65536), (2, 147456), (2, 147460), (2, 147464), (2,
+     147468), (2, 147472), (1, 147518), (1, 147520), (1, 147522), (1, 147524), (1, 147526), (1,
+     147528), (1, 147530), (1, 147532), (2, 147476), (2, 147480), (2, 147484), (2, 147488), (2,
+     147492), (2, 147496), (2, 147500), (2, 147504), (2, 147508), (2, 147512), (9, 131072), (9,
+     131584), (9, 132096), (9, 132608), (9, 133120), (9, 133632), (9, 134144), (9, 134656), (9,
+     135168), (9, 135680), (9, 136192), (9, 136704), (9, 137216), (9, 137728), (9, 138240), (9,
+     138752), (9, 139264), (9, 139776), (9, 140288), (9, 140800), (9, 141312), (9, 141824), (9,
+     142336), (9, 142848), (9, 143360), (9, 143872), (9, 144384), (9, 144896), (9, 145408), (9,
+     145920), (9, 146432), (9, 146944)])
 
 #guard (busProbe [] sampleLayout.count) =
-    (14,
-     [(2, 13824), (2, 13828), (2, 13832), (2, 13836), (1, 13872), (1, 13874), (1, 13876),
-      (1, 13878), (1, 13880), (1, 13882), (2, 13840), (2, 13844), (2, 13848), (2, 13852),
-      (2, 13856), (2, 13860), (2, 13864), (2, 13868), (9, 0), (9, 512), (9, 1024), (9, 1536),
-      (9, 2048), (9, 2560), (9, 3072), (9, 3584), (9, 4096), (9, 4608), (9, 5120), (9, 5632),
-      (9, 6144), (9, 6656), (9, 7168), (9, 7680), (9, 8192), (9, 8704), (9, 9216), (9, 9728),
-      (9, 10240), (9, 10752), (9, 11264), (9, 11776), (9, 12288), (9, 12800), (9, 13312)])
+    (14, [(2, 15872), (2, 15876), (2, 15880), (2, 15884), (1, 15920), (1, 15922), (1, 15924), (1,
+     15926), (1, 15928), (1, 15930), (2, 15888), (2, 15892), (2, 15896), (2, 15900), (2, 15904), (2,
+     15908), (2, 15912), (2, 15916), (9, 0), (9, 512), (9, 1024), (9, 1536), (9, 2048), (9, 2560),
+     (9, 3072), (9, 3584), (9, 4096), (9, 4608), (9, 5120), (9, 5632), (9, 6144), (9, 6656), (9,
+     7168), (9, 7680), (9, 8192), (9, 8704), (9, 9216), (9, 9728), (9, 10240), (9, 10752), (9,
+     11264), (9, 11776), (9, 12288), (9, 12800), (9, 13312), (9, 13824), (9, 14336), (9, 14848), (9,
+     15360)])
 
 /-! ### `derive_config` (`whir.rs`) -/
 
@@ -940,8 +958,11 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
 
 -- Two probes in one evaluation, which computes the powers of `fe 620` once.
 #guard [slotProbe 0 2, slotProbe 1 1] =
-    [(64, true, (e 0xee64d4d570e2c99e 0x44df39a864249bb5)),
-      (64, true, (e 0xcc1c5bf753aae3d9 0x9b117bda43b57d11))]
+    [(64, (e 0x3139c5d0ba382a96 0xe92439149be3cbcd)), (64,
+     (e 0x2119d9c6e2505591 0xa148bf897b940a3b))]
+
+#guard (inputSliceProbe) =
+    (64, (e 0x82f31582bb44016b 0x50e19b1592892793))
 
 #guard (rmfeEmbed) =
     [0x40c50b, 0x7f79f2, 0x4b4e0a, 0x72740c, 0x5357da, 0x1d1c9e, 0x4be6e, 0x785246, 0x97cdc,
@@ -956,7 +977,7 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
     [0xbee80b8, 0x5d073452, 0x436b037e, 0x18ea27ac]
 
 #guard (keccakConstants) =
-    [12, 2, 1, 6, 9, 1600, 11, 5, 64, 16, 24, 47, 5, 4, 16, 30]
+    [12, 2, 1, 6, 9, 1600, 11, 64, 16, 24, 47, 5, 4, 16, 30]
 
 #guard (ringMapWidth) = 8
 
@@ -1013,52 +1034,50 @@ def refConfigs : List (ℕ × ℕ × List ℕ × List ℕ × List ℕ) :=
 /- `Sponge::duplex` from `sampleState`, and `sample`'s challenge -/
 #guard (duplexProbe []) =
     ([0xd85b3e2fd2e1eb4f, 0xd3d1d5831bc8efcd, 0xa4056d0625b721fd, 0xddd7a11d7b68e7fe,
-      0x9c33be148cdcabe2, 0x6c3a5f7fef476758, 0x1ab2897d42fb581f, 0xeb832fbbd7f4b214,
-      0x141607deb5d4b3fa, 0x8844798c929486fe, 0x39555ca203fd1aa6, 0x5de5afd0072b7e9c,
-      0x35e50f807d9e647b, 0x1f806ab5f98c1db7, 0x9d3e256d10db6635, 0x3f030c8a70795ae6,
-      0xb236683aae5f33ca, 0xe3b607cb1d995ac1, 0xfd8ef7d66bf2cef9, 0x337a8960ca3f21fa,
-      0xeef74e55ee09f48d, 0x87c2c8cfa1a748a9, 0x8184d72c67c99ec0, 0x39e027c8d413076,
-      0x163dcd923875c144], (e 0xd85b3e2fd2e1eb4f 0xd3d1d5831bc8efcd))
+     0x9c33be148cdcabe2, 0x6c3a5f7fef476758, 0x1ab2897d42fb581f, 0xeb832fbbd7f4b214,
+     0x141607deb5d4b3fa, 0x8844798c929486fe, 0x39555ca203fd1aa6, 0x5de5afd0072b7e9c,
+     0x35e50f807d9e647b, 0x1f806ab5f98c1db7, 0x9d3e256d10db6635, 0x3f030c8a70795ae6,
+     0xb236683aae5f33ca, 0xe3b607cb1d995ac1, 0xfd8ef7d66bf2cef9, 0x337a8960ca3f21fa,
+     0xeef74e55ee09f48d, 0x87c2c8cfa1a748a9, 0x8184d72c67c99ec0, 0x39e027c8d413076,
+     0x163dcd923875c144], (e 0xd85b3e2fd2e1eb4f 0xd3d1d5831bc8efcd))
 
 #guard (duplexProbe [(fe 800, 1), (fe 801, 4), (fe 802, 1)]) =
     ([0xf0717f39d6afa2cc, 0x9cecec659afe4d18, 0xbfd3c7ad7e7bfe0f, 0x9a10c4a913fff9fa,
-      0x61da3ae809ee3543, 0x802f2580b48b90a5, 0xf5df65913686d948, 0x8f33a0dc707c8189,
-      0x904235e575cf25d3, 0x55a7cacf41897802, 0x7e027766f7a7c70b, 0xc955060de4248bd4,
-      0x3a354b2564540357, 0x6e86585b19ea95c7, 0x827d6359de30c158, 0x235777594084262c,
-      0x11b945aab9196735, 0xef21aeb8dfa01499, 0xfb54ef2b21e2d600, 0xa356dd21cd02c0fe,
-      0x74059c856f05cecd, 0xc9357a096f17c098, 0x49765849639dd2c2, 0xabba0d79f75283f2,
-      0xc05eee3800036462], (e 0xf0717f39d6afa2cc 0x9cecec659afe4d18))
+     0x61da3ae809ee3543, 0x802f2580b48b90a5, 0xf5df65913686d948, 0x8f33a0dc707c8189,
+     0x904235e575cf25d3, 0x55a7cacf41897802, 0x7e027766f7a7c70b, 0xc955060de4248bd4,
+     0x3a354b2564540357, 0x6e86585b19ea95c7, 0x827d6359de30c158, 0x235777594084262c,
+     0x11b945aab9196735, 0xef21aeb8dfa01499, 0xfb54ef2b21e2d600, 0xa356dd21cd02c0fe,
+     0x74059c856f05cecd, 0xc9357a096f17c098, 0x49765849639dd2c2, 0xabba0d79f75283f2,
+     0xc05eee3800036462], (e 0xf0717f39d6afa2cc 0x9cecec659afe4d18))
 
 #guard (duplexProbe [(fe 803, 1), (fe 804, 1), (fe 805, 4), (fe 806, 1)]) =
     ([0xebeedba924c61115, 0x8cef96123e1e8fc3, 0xebdb8ec315092f44, 0x647a3a0fd5194aed,
-      0xc07a703d5877f22e, 0x69c9e1e1c31e1603, 0xc47d361e8e9439a4, 0x6b49f9ff062fb999,
-      0x3cfca783247dde82, 0x66e191543392af8e, 0xae8eb3980bd2a81a, 0x3d4539159a206168,
-      0xa63b1163d3fb8b76, 0x81deb06e326f0747, 0xbb6dd3aca9d675e6, 0xc8e113c0ee5ae16,
-      0x8c810e5cb255fb21, 0xf961b8d5430035e4, 0xb0f63460d37e3300, 0x7420bc4681ec058b,
-      0x22641ca1b086370e, 0xcc1ea014cc013c50, 0x9f9607c115a452af, 0x3524e4d53dd759d3,
-      0x4c018208d2a28b5c], (e 0xebeedba924c61115 0x8cef96123e1e8fc3))
+     0xc07a703d5877f22e, 0x69c9e1e1c31e1603, 0xc47d361e8e9439a4, 0x6b49f9ff062fb999,
+     0x3cfca783247dde82, 0x66e191543392af8e, 0xae8eb3980bd2a81a, 0x3d4539159a206168,
+     0xa63b1163d3fb8b76, 0x81deb06e326f0747, 0xbb6dd3aca9d675e6, 0xc8e113c0ee5ae16,
+     0x8c810e5cb255fb21, 0xf961b8d5430035e4, 0xb0f63460d37e3300, 0x7420bc4681ec058b,
+     0x22641ca1b086370e, 0xcc1ea014cc013c50, 0x9f9607c115a452af, 0x3524e4d53dd759d3,
+     0x4c018208d2a28b5c], (e 0xebeedba924c61115 0x8cef96123e1e8fc3))
 
 /- `Sponge::absorb_nonce` after one waiting scalar, and after four (the nonce's absorb permutes
 them first) -/
 #guard (nonceProbe [(fe 808, 1)] (fe 809)) =
-    (0x9c5d2e33fcd86254,
-     [0xec443f4173e43f31, 0xaf4f713894ff670a, 0x9c5d2e33fcd86254, 0x795249884078a412,
-      0x9edc32a503c1e727, 0xe49dfa22c35f016a, 0x993f66ce8008b63e, 0x10900e1cf0a00d3f,
-      0x6a0bdf664bc2ffb3, 0xeca1d084da04273b, 0x4e8354571163e60c, 0x3f0be7f5005cf7c5,
-      0x11c65905c6043e49, 0x3f577fcf0e4ba908, 0xbde80a5fcf417d36, 0x6c4833d43ed1b03e,
-      0x4bf94068f683554, 0x1ef3ded7f55f5788, 0x4022bc21004c55a4, 0x7162a415c46111a1,
-      0xc2abd0b1b85088ce, 0xb8c4faaf94944e89, 0x21fdc980fdc3c695, 0xb313e520d5f653fd,
-      0x348e1631cac8b971], some (e 0xec443f4173e43f31 0xaf4f713894ff670a))
+    (11267212643571098196, [0xec443f4173e43f31, 0xaf4f713894ff670a, 0x9c5d2e33fcd86254,
+     0x795249884078a412, 0x9edc32a503c1e727, 0xe49dfa22c35f016a, 0x993f66ce8008b63e,
+     0x10900e1cf0a00d3f, 0x6a0bdf664bc2ffb3, 0xeca1d084da04273b, 0x4e8354571163e60c,
+     0x3f0be7f5005cf7c5, 0x11c65905c6043e49, 0x3f577fcf0e4ba908, 0xbde80a5fcf417d36,
+     0x6c4833d43ed1b03e, 0x4bf94068f683554, 0x1ef3ded7f55f5788, 0x4022bc21004c55a4,
+     0x7162a415c46111a1, 0xc2abd0b1b85088ce, 0xb8c4faaf94944e89, 0x21fdc980fdc3c695,
+     0xb313e520d5f653fd, 0x348e1631cac8b971], some (e 0xec443f4173e43f31 0xaf4f713894ff670a))
 
 #guard (nonceProbe [(fe 810, 1), (fe 811, 1), (fe 812, 1), (fe 813, 1)] (fe 814)) =
-    (0xbfab84464e4d4ec9,
-     [0x12c2014d119c4383, 0xd30e6b61a8acbea6, 0xbfab84464e4d4ec9, 0xde53fd3050428bea,
-      0x24cd3c07ea6c879, 0x22df8b7a3d14a47f, 0x11e565a0d9904513, 0xd5bd00d7165a4b3b,
-      0xac25ea648b2bb85d, 0x7bd4bb1675d189d6, 0x189f284ecc1cb5a9, 0x960571e8adf5b966,
-      0x2813dc00fafdee8, 0xd7c7913f4fe07f99, 0xcb67407e583cc273, 0x7ee0262f734d2241,
-      0x57ff37dda9bc7a33, 0xccb8fb6dc40e9827, 0x48d91e433375b538, 0x3894a1e093b47fa9,
-      0x3c6a117f5daa1975, 0x31c4a9d7468387bd, 0x1b1c4426ba8af87d, 0x2fbc9cb1d64538c,
-      0xbfc7c9b13da31fc0], some (e 0x12c2014d119c4383 0xd30e6b61a8acbea6))
+    (13811278119758024393, [0x12c2014d119c4383, 0xd30e6b61a8acbea6, 0xbfab84464e4d4ec9,
+     0xde53fd3050428bea, 0x24cd3c07ea6c879, 0x22df8b7a3d14a47f, 0x11e565a0d9904513,
+     0xd5bd00d7165a4b3b, 0xac25ea648b2bb85d, 0x7bd4bb1675d189d6, 0x189f284ecc1cb5a9,
+     0x960571e8adf5b966, 0x2813dc00fafdee8, 0xd7c7913f4fe07f99, 0xcb67407e583cc273,
+     0x7ee0262f734d2241, 0x57ff37dda9bc7a33, 0xccb8fb6dc40e9827, 0x48d91e433375b538,
+     0x3894a1e093b47fa9, 0x3c6a117f5daa1975, 0x31c4a9d7468387bd, 0x1b1c4426ba8af87d,
+     0x2fbc9cb1d64538c, 0xbfc7c9b13da31fc0], some (e 0x12c2014d119c4383 0xd30e6b61a8acbea6))
 
 /-! ### The tag, the IV and the seed (`layout.rs`, `bytecode.rs`, `transcript.rs`) -/
 
@@ -1089,22 +1108,22 @@ them first) -/
 end LeanVMTests.Protocol.Verifier.Helpers
 
 /-!
-## The compiled verifier: the Fiat-Shamir sponge against the pinned one's, and garbage rejected
+## The compiled verifier: the Fiat-Shamir sponge pinned, and garbage rejected
 
 `verify` is the compiled reading of `leanVmVerifierProgram` with Keccak-256 and Keccak-f[1600]. The
 honest proofs are the fixtures `tests/fixtures/verifier/*` (accepted by the compiled verifier
-`leanvm-verify`, `scripts/fuzz-verifier.py`); this file checks the compiled reading where the
-pinned verifier can be run without a proof, on the scalar stream `stream rate n`: the eight announced
-sizes (memory `2^16`, the row counts `4, 2, 2, 4, 4, 8`, the rate exponent), two root halves, then
-`n` scalars `fe(10 + k)`.
+`leanvm-verify`, `scripts/fuzz-verifier.py`); this file checks the compiled reading where it runs
+without a proof, on the scalar stream `stream rate n`: the eight announced sizes (memory `2^16`,
+the row counts `4, 2, 2, 4, 4, 8`, the rate exponent), two root halves, then `n` scalars
+`fe(10 + k)`.
 
 * The seed and the sponge: the first two steps of the program (`readAnnouncedSizes`, `commitStack`)
-  and five challenges, in the compiled reading, give the challenges and the sponge state the
-  verifier's `Transcript` gives on the same stream after `next_scalars(8)`, `Digest::from_halves`
-  of `next_scalars(2)` and `samples(5)` (the verifier; a
-  driver of the port's scratch ran it at `afe891a73`, and nothing these steps read changed since). This binds the IV's preimage (the version tag, then the
-  bytecode), the seed permutation of the IV and the public input, the duplex absorbs with their
-  domain tags, the squeezes, the order of the reads, and the stack root's shape.
+  and five challenges, in the compiled reading, give the challenges and the sponge state pinned
+  here, the Lean verifier's own (a regression pin, as the sponge's probes above), the reading of
+  the verifier's `Transcript` after `next_scalars(8)`, `Digest::from_halves` of `next_scalars(2)`
+  and `samples(5)`. This binds the IV's preimage (the version tag, then the bytecode), the seed
+  permutation of the IV and the public input, the duplex absorbs, the squeezes, the order of the
+  reads, and the stack root's shape.
 * Garbage proofs run to a rejection: the empty proof and the stream cut after the root (the
   verifier: `proof stream exhausted`), a hundred scalars after it (the verifier: `invalid grinding
   nonce`, the stack's out-of-domain grind), and a rate exponent of `5` (`invalid PCS inverse
@@ -1152,7 +1171,7 @@ def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
   Id.run (Compile.run (m := Id) keccakF1600 prefixProgram
     ⟨⟨seed sampleBytecode samplePublicInput, [], none⟩, s.flatMap E.toBytes, [], {}⟩)
 
-/-! ### The sponge agrees with the pinned verifier's -/
+/-! ### The sponge's pinned state -/
 
 #guard ((prefixRun (stream 4 0)).map (·.1)) =
     some [(e 0x76cab5c46908a6e3 0x9f181ecbe76275b1), (e 0xf9194a2a1e2d0d6c 0x7bbc1deff5f4dc6d),
@@ -1161,18 +1180,17 @@ def prefixRun (s : List E) : Option (List E × VerifierProgramState) :=
 
 #guard ((prefixRun (stream 4 0)).map fun r ↦ (r.2.sponge.state.toList, r.2.sponge.pending.length)) =
     some ([0x9b3200d078d47019, 0x62b965389bbb4e49, 0xf57085b9e4651c61, 0xb1484e8bde27e39d,
-      0x44efeab650789cde, 0x4e27247d2d610549, 0xd92c47fef3c79ed, 0xc9d261e57715fe8b,
-      0x42ee445bb8e2f3a6, 0xf3fa10fa300924da, 0xb0b97f2d3e92fdb4, 0xf7639b34004e4baf,
-      0xf3859d8e9a8fe3db, 0x34f02e7a301daeee, 0x80ee193a1c62fd5, 0x515009f201dd757c,
-      0xe622fa19cca68986, 0xf79fd1193220fca4, 0x7e46e300dc243e6c, 0x8acc56faa906dbee,
-      0xb7008d591670d327, 0x6130e0da364e4521, 0x31b93326d2b0ddcc, 0x8d2b0d0b07870a40,
-      0xbfc73c4740cd253e], 0)
+     0x44efeab650789cde, 0x4e27247d2d610549, 0xd92c47fef3c79ed, 0xc9d261e57715fe8b,
+     0x42ee445bb8e2f3a6, 0xf3fa10fa300924da, 0xb0b97f2d3e92fdb4, 0xf7639b34004e4baf,
+     0xf3859d8e9a8fe3db, 0x34f02e7a301daeee, 0x80ee193a1c62fd5, 0x515009f201dd757c,
+     0xe622fa19cca68986, 0xf79fd1193220fca4, 0x7e46e300dc243e6c, 0x8acc56faa906dbee,
+     0xb7008d591670d327, 0x6130e0da364e4521, 0x31b93326d2b0ddcc, 0x8d2b0d0b07870a40,
+     0xbfc73c4740cd253e], 0)
 
 /- The stack root is commitment `0`, of `2^(18 - 6 + 4)` leaves of `2^6` words, the proof carrying
-the `60` lanes of `2^12` words that hold the `243918` placed words
-(`3·2^16 + 2 + 2^15 + 13·4 + 13·2 + 7·2 + 14·4 + 14·4 + 28·2^9`). -/
+the `61` lanes of `2^12` words up to the last placed one, the bytecode's two words at `246436`. -/
 #guard ((prefixRun (stream 4 0)).map fun r ↦ r.2.roots.map fun c ↦ (c.2.1, c.2.2.1, c.2.2.2)) =
-    some [(16, 64, 60)]
+    some [(16, 64, 61)]
 
 /-! ### Garbage is rejected -/
 

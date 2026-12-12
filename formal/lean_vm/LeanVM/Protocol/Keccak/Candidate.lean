@@ -9,6 +9,7 @@
 module
 
 public import LeanVM.Protocol.Keccak.LayerSum
+public import LeanVM.Protocol.Keccak.Words
 import LeanVM.ToMathlib.Finset
 
 /-!
@@ -22,11 +23,15 @@ lane `ℓ` of the committed state after twelve rounds (`doc/leanvm` §`keccak:se
   `statesAt col d`: the states `12 - d` rounds into each segment, as bits (depth `d`);
   `statesAt_round`: depth `d` is the round `12(m + 1) - d - 1` of depth `d + 1`
   (`afterRound`), so a layer's specification applies (`claimTrue_round`).
-* The statements: `outClaimsTrue` (the table's `25` output-lane claims at `inst`, against
+* The words: `outWord` (a state's `35` output words, `outputWords`: the lanes, the piece, the
+  value windows), `inWord` (a row's `21` input words, `inputWords`, over the slots of `q_keccak`);
+  `sum_outputWeights`: the first claim's bit weights read the output words.
+* The statements: `outClaimsTrue` (the table's output-word claims at `inst`, against
   `keccakF1600` of the inputs), `outClaimsTrueMid` (against the second segment from the committed
   middle state), `midAgree` (the first segment's output and the committed middle state agree at
-  `inst`, lane by lane), `RegionValid` (they agree at every step); `colTrue`, `slicesTrue`: the
-  claims the reduction leaves on `q_keccak`.
+  `inst`, word by word), `inClaimsTrue` (the input-word claims at `inst`), `RegionValid` (the
+  committed middle state is twelve rounds of the input at every step); `colTrue`, `slicesTrue`:
+  claims on `q_keccak`.
 * `ZeroOn δ acc n`: the multilinear extension of the table `δ` on `n` bits, with its first
   `|acc|` coordinates bound to `acc`, is identically zero; `zeroOn_escape`: a coordinate drawn
   uniformly makes a nonzero partial extension zero with probability at most `1/|E|`. This is the
@@ -78,19 +83,39 @@ def stepMle (pt : List E) (f : ℕ → K) : E := ∑ x ∈ range (2 ^ h), eqAt p
 /-- Lane `l` of a state as a word. -/
 def laneWord (a : KeccakState) (l : ℕ) : K := K.ofLane (Keccak.lane a l)
 
-/-- **The table's output-lane claims** at `inst`: lane `l` of `keccakF1600` of each step's input. -/
+/-- A state's output word `w` (`outputWords`): lane `w` for `w < 25`, the piece, then the value
+windows. -/
+def outWord (a : KeccakState) (w : ℕ) : K := K.ofLane (wordOf (outputWordWindows w) (Keccak.lane a))
+
+theorem outWord_eq (a : KeccakState) {w : ℕ} (hw : w < keccakOutputWords) :
+    outWord a w = K.ofLane ((outputWords a).getD w 0) := by
+  rw [outputWords, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hw]
+  rfl
+
+/-- Row `x`'s input word `v` (`inputWords`), over the slots of `q_keccak`: the input lanes, `F`
+(slot `flagSlot`) and `fill1` (slot `fillSlot`). -/
+def inWord (col : ℕ → K) (x v : ℕ) : K :=
+  K.ofLane (wordOf (inputWordWindows v) fun s ↦ K.lane (col (x + 2 ^ h * s)))
+
+/-- **The table's output-word claims** at `inst`: word `w` of `keccakF1600` of each step's
+input. -/
 def outClaimsTrue (col : ℕ → K) (inst output : List E) : Prop :=
-  ∀ l < 25, stepMle h inst (fun x ↦ laneWord (keccakF1600 (inState h col 0 x)) l) = output.getD l 0
+  ∀ w < keccakOutputWords,
+    stepMle h inst (fun x ↦ outWord (keccakF1600 (inState h col 0 x)) w) = output.getD w 0
 
-/-- The output-lane claims against the second segment, from the committed middle state. -/
+/-- The output-word claims against the second segment, from the committed middle state. -/
 def outClaimsTrueMid (col : ℕ → K) (inst output : List E) : Prop :=
-  ∀ l < 25, stepMle h inst (fun x ↦ laneWord (roundsFrom 12 12 (inState h col 1 x)) l) =
-    output.getD l 0
+  ∀ w < keccakOutputWords, stepMle h inst (fun x ↦ outWord (roundsFrom 12 12 (inState h col 1 x)) w) =
+    output.getD w 0
 
-/-- The first segment's output and the committed middle state agree at `inst`, lane by lane. -/
+/-- The first segment's output and the committed middle state agree at `inst`, word by word. -/
 def midAgree (col : ℕ → K) (inst : List E) : Prop :=
-  ∀ l < 25, stepMle h inst (fun x ↦ laneWord (roundsFrom 0 12 (inState h col 0 x)) l) =
-    stepMle h inst (fun x ↦ col (x + 2 ^ h * (25 + l)))
+  ∀ w < keccakOutputWords, stepMle h inst (fun x ↦ outWord (roundsFrom 0 12 (inState h col 0 x)) w) =
+    stepMle h inst (fun x ↦ outWord (inState h col 1 x) w)
+
+/-- **The table's input-word claims** at `inst`. -/
+def inClaimsTrue (col : ℕ → K) (inst input : List E) : Prop :=
+  ∀ v < keccakInputWords, stepMle h inst (fun x ↦ inWord h col x v) = input.getD v 0
 
 /-- **The committed middle state is twelve rounds of the input**, at every step. -/
 def RegionValid (col : ℕ → K) : Prop :=
@@ -196,6 +221,56 @@ theorem zeroOn_escape (δ : ℕ → E) {n : ℕ} {acc : List E} (hacc : acc.leng
     Polynomial.eval_zero]
   rw [← this]
   ring
+
+/-! ## The first claim's weights -/
+
+theorem outputWindows_fit : ∀ w < keccakOutputWords, ∀ win ∈ outputWordWindows w,
+    WinFits win ∧ win.slot < 25 := by
+  decide +kernel
+
+/-- `keccakOutputWeights` as its fold, stated of the function: the kernel then compares the two
+bodies as terms, where an equation at an argument would evaluate the fold. -/
+theorem keccakOutputWeights_eq : keccakOutputWeights = fun words ↦
+    ((List.range keccakOutputWords).foldl (fun (acc : Array E) w ↦
+      (outputWordWindows w).foldl (fun acc win ↦
+        (List.range win.len).foldl (fun acc z ↦
+          acc.modify (64 * win.slot + win.fromBit + z)
+            (· + words.getD w 0 * eOfNat (2 ^ (win.toBit + z)))) acc) acc)
+      (Array.replicate keccakBits 0)).toList := rfl
+
+/-- **The first claim's bit weights read a state's output words.** -/
+theorem sum_outputWeights (words : List E) (a : KeccakState) :
+    ∑ j ∈ range keccakBits, (keccakOutputWeights words).getD j 0 * bitE (sbit a j) =
+      ∑ w ∈ range keccakOutputWords, words.getD w 0 * ofK (outWord a w) := by
+  rw [keccakOutputWeights_eq, sum_toList_getD]
+  refine (foldl_sum keccakBits (fun j ↦ bitE (sbit a j)) _
+    (fun w ↦ words.getD w 0 * ofK (outWord a w)) _ _ (by simp) ?_).2.trans ?_
+  · intro w hw acc hs
+    have hfit := outputWindows_fit w (List.mem_range.1 hw)
+    refine (foldl_sum keccakBits (fun j ↦ bitE (sbit a j)) _ (fun win ↦ ∑ z ∈ range win.len,
+      words.getD w 0 * eOfNat (2 ^ (win.toBit + z)) * bitE (sbit a (64 * win.slot + win.fromBit + z)))
+        _ _ hs ?_).imp id fun h ↦ ?_
+    · intro win hwin acc hs
+      obtain ⟨⟨-, -, hfl, -⟩, hsl⟩ := hfit win hwin
+      exact sum_run_fold _ acc hs _ _ (by rw [show keccakBits = 1600 from rfl]; omega) _
+    · rw [h, outWord, ofK_wordOf _ _ fun win hwin ↦ (hfit win hwin).1, ← List.sum_map_mul_left]
+      refine congrArg (_ + ·) (congrArg List.sum (List.map_congr_left fun win hwin ↦ ?_))
+      obtain ⟨⟨-, -, hfl, -⟩, -⟩ := hfit win hwin
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun z hz ↦ ?_
+      rw [add_assoc, sbit_lane a win.slot (by have := Finset.mem_range.1 hz; omega)]
+      ring
+  · rw [Finset.sum_eq_zero fun j hj ↦ by simp [Array.getD_eq_getD_getElem?, Finset.mem_range.1 hj],
+      zero_add, sum_map_range]
+
+/-- The first claim's weights are `1600` long. -/
+theorem keccakOutputWeights_length (words : List E) : (keccakOutputWeights words).length = 1600 := by
+  rw [keccakOutputWeights_eq, Array.length_toList]
+  exact (foldl_sum keccakBits (fun _ ↦ 0) _ (fun _ ↦ 0) _ _ (by simp) fun w _ acc hs ↦
+    (foldl_sum keccakBits (fun _ ↦ 0) _ (fun _ ↦ 0) _ _ hs fun win _ acc hs ↦
+      (foldl_sum keccakBits (fun _ ↦ 0) _ (fun _ ↦ 0) _ _ hs fun z _ acc hs ↦
+        ⟨by rw [Array.size_modify, hs], by simp⟩).imp id fun _ ↦ by simp).imp id
+      fun _ ↦ by simp).1
 
 end
 end LeanVM.Protocol.KeccakGkr

@@ -2,16 +2,23 @@
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
 //! blobs, with enough signatures of each that experimental runs both signature loops as parallel segments), a recursion
 //! node over them, at the four rates, and a second-level node over that node, a leaf and a raw signature; the same
-//! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; and a
-//! hand-assembled `DEREF` past the cells its run used.
+//! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; a
+//! hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of hand-assembled `KECCAK`
+//! rows, every valid flag word's among them.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
 use aggregation::{AggregateClaims, AggregateError, AggregateProof, OutputClaims, signers_cache};
 use experimental_dispatch::{__tiers_here, __with_tier, ExperimentalProver};
-use isa::{CompiledProgram, DerefMode, Op, Program, Prover};
+use isa::{CompiledProgram, DerefMode, KeccakFlags, Op, Program, Prover, RHint};
 use stable_lean_vm_core::StableProver;
 use verifier::E;
+
+// The verifier's layout tests read the flags this file does not.
+#[allow(dead_code)]
+#[path = "../../crates/verifier/tests/support/keccak_model.rs"]
+mod keccak_model;
+use keccak_model::{Flags, Rng, cell_lanes, message_limb, slot_cells, writes};
 
 /// The proofs `P` gives, the three leaves', the node's and the second-level node's, then why it refuses a
 /// forged signature.
@@ -80,6 +87,59 @@ fn prove<P: Prover>(
     P::prove(program, witness, public_input, log_inv_rate).map(|(proof, _)| proof)
 }
 
+/// `program`'s proof by stable, or why there is none, experimental's being the same in every tier.
+fn prove_identically(
+    program: &Program,
+    public_input: [E; 2],
+    witness: &[(String, Vec<Vec<E>>)],
+    rate: usize,
+    what: &str,
+) -> Result<Vec<u8>, String> {
+    let stable = prove::<StableProver>(program, public_input, witness, rate);
+    for tier in __tiers_here() {
+        let experimental = __with_tier(tier, || {
+            prove::<ExperimentalProver>(program, public_input, witness, rate)
+        });
+        assert!(experimental == stable, "{tier:?}: {what}: the provers disagree");
+    }
+    stable
+}
+
+/// Stable proves `program` at each rate, the verifier accepts, and experimental gives the same bytes in every tier.
+fn assert_proves_identically(program: &Program, witness: &[(String, Vec<Vec<E>>)], rates: &[usize], what: &str) {
+    let public_input = [E::new(3, 0), E::new(5, 0)];
+    let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
+    for &rate in rates {
+        let stable = prove_identically(program, public_input, witness, rate, &format!("{what}, rate {rate}"));
+        let proof = stable.unwrap_or_else(|e| panic!("{what}, rate {rate}: {e}"));
+        verifier::verify_execution(program.bytecode(), &statement, &proof).unwrap();
+    }
+}
+
+/// A program of `prog`, its hints `hints`, padded to a power of two with `SET`s of cell `main_frame - 2`, at least
+/// one: the last slot is where the run halts, so every instruction of `prog` runs.
+fn program(
+    mut prog: Vec<Op>,
+    hints: impl IntoIterator<Item = (u32, Vec<RHint>)>,
+    main_frame: u32,
+) -> Result<Program, verifier::VerifierError> {
+    let pad = Op::Set {
+        o: main_frame - 2,
+        k: E::new(1, 0),
+    };
+    prog.push(pad);
+    while !prog.len().is_power_of_two() {
+        prog.push(pad);
+    }
+    Program::new(CompiledProgram {
+        prog,
+        hints: hints.into_iter().collect(),
+        main_frame,
+        fn_ranges: Vec::new(),
+        src_lines: Vec::new(),
+    })
+}
+
 /// The compiler suite runs on stable alone; this runs its programs, with their annotated inputs (`# public_input:`,
 /// `# witness name:`) and with a wrong public input, through experimental's interpreter and hints too, at every rate.
 #[test]
@@ -117,22 +177,15 @@ fn compiler_programs_prove_identically() {
         let runs = (1..=4).map(|rate| (public_input, rate)).chain([(wrong, 1)]);
         for (input, rate) in runs {
             let annotated = input == public_input;
-            let stable = prove::<StableProver>(&program, input, &witness, rate);
-            for tier in __tiers_here() {
-                let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, input, &witness, rate));
-                let path = path.display();
-                assert!(
-                    experimental == stable,
-                    "{tier:?}: {path} at rate {rate}: the provers disagree"
-                );
-            }
-            assert!(!annotated || stable.is_ok(), "{}: {:?}", path.display(), stable.err());
+            let what = format!("{} at rate {rate}", path.display());
+            let stable = prove_identically(&program, input, &witness, rate, &what);
+            assert!(!annotated || stable.is_ok(), "{what}: {:?}", stable.err());
         }
     }
 }
 
 /// A `DEREF` whose `o2` exceeds every cell the run used: its pointer `g^-o2` is no address, so it reads the cell at the
-/// product, `g^0`. Both provers prove it, and the proof verifies.
+/// product, `g^0`. Both provers prove it alike, and the proof verifies.
 #[test]
 fn deref_offset_past_the_used_cells_proves_identically() {
     let o2 = 100_000;
@@ -146,19 +199,185 @@ fn deref_offset_past_the_used_cells_proves_identically() {
         o3: 3,
         mode: DerefMode::Cell,
     };
-    let program = Program::from(CompiledProgram {
-        prog: vec![set, deref, set, set],
-        hints: Default::default(),
-        main_frame: 4,
-        fn_ranges: Vec::new(),
-        src_lines: Vec::new(),
+    let program = program(vec![set, deref, set], [], 4).unwrap();
+    assert_proves_identically(&program, &[], &[1], "DEREF");
+}
+
+// ---- KECCAK rows against the row model ----
+//
+// Rows built from the row model (`keccak_model`), independently of both executors: their expected output cells are set
+// before the row runs, so an executor computing anything else faults on a written cell.
+
+/// One `KECCAK` row and the cells around it, as the row model gives them.
+struct Case {
+    flags: KeccakFlags,
+    /// The message cells.
+    cells: [(u64, u64); 9],
+    /// The capacity cells.
+    cap: [(u64, u64); 4],
+    /// The value slots' four cells.
+    slots: [(u64, u64); 4],
+    /// The cells from `out` after the row, `None` for one it does not write.
+    out: [Option<(u64, u64)>; 13],
+}
+
+/// A random row of `fl` from the row model. A placed write's cells hold random bytes around the value.
+fn case(rng: &mut Rng, fl: KeccakFlags) -> Case {
+    let model = Flags::of(fl.word().expect("a valid flag word"));
+    let a: [u64; 25] = std::array::from_fn(|_| rng.next());
+    let fill = rng.next();
+    let cells = std::array::from_fn(|c| {
+        let limb = |lane| message_limb(model, &a, lane, fill);
+        let (lo, hi) = cell_lanes(fl.in_odd, c);
+        (limb(lo), limb(hi))
     });
-    let public_input = [E::new(7, 0), E::new(9, 0)];
-    let stable = prove::<StableProver>(&program, public_input, &[], 1);
-    let statement = verifier::Digest::from_halves(public_input[0], public_input[1]).0;
-    verifier::verify_execution(program.bytecode(), &statement, stable.as_ref().unwrap()).unwrap();
-    for tier in __tiers_here() {
-        let experimental = __with_tier(tier, || prove::<ExperimentalProver>(&program, public_input, &[], 1));
-        assert!(experimental == stable, "{tier:?}: the provers disagree");
+    let cap = std::array::from_fn(|k| (a[17 + 2 * k], a[18 + 2 * k]));
+    let slots = slot_cells(model, &a).map(|[lo, hi]| (lo, hi));
+    let mut h = a;
+    keccak256::keccak_f(&mut h);
+    let prior = std::array::from_fn(|_| rng.next());
+    let mut out = [None; 13];
+    for (k, [lo, hi]) in writes(model, &h, prior) {
+        out[k as usize] = Some((lo, hi));
+    }
+    Case {
+        flags: fl,
+        cells,
+        cap,
+        slots,
+        out,
+    }
+}
+
+/// Every `KECCAK` flag combination a bytecode word encodes.
+fn valid_flags() -> Vec<KeccakFlags> {
+    let words = (0..1u64 << verifier::layout::KECCAK_FLAGS).filter(|&w| verifier::keccak_flags_are_valid(w));
+    words
+        .map(|word| {
+            let f = Flags::of(word);
+            let flags = KeccakFlags {
+                in_odd: f.odd,
+                out_odd: f.out_odd,
+                out_two: f.out_two,
+                out_all: f.out_all,
+                val: f.val,
+                place: f.place.map(|o| o as u8),
+            };
+            assert_eq!(flags.word(), Some(word), "{f:?}");
+            flags
+        })
+        .collect()
+}
+
+/// A program running `cases`, case `i`'s cells from `64 + 32 i`: its nine message cells, four capacity cells, the
+/// value slots' four cells and thirteen output cells.
+fn model_program(cases: &[Case]) -> Program {
+    let mut prog = Vec::new();
+    let base = |i: usize| 64 + 32 * i as u32;
+    let set = |o: u32, (lo, hi): (u64, u64)| Op::Set { o, k: E::new(lo, hi) };
+    for (i, c) in cases.iter().enumerate() {
+        let b = base(i);
+        let read = c.cells.iter().chain(&c.cap).chain(&c.slots).map(|&v| Some(v));
+        let cells = read.chain(c.out.iter().copied()).enumerate();
+        prog.extend(cells.filter_map(|(k, v)| Some(set(b + k as u32, v?))));
+    }
+    for (i, c) in cases.iter().enumerate() {
+        let b = base(i);
+        prog.push(Op::Keccak {
+            m: std::array::from_fn(|k| b + k as u32),
+            tail: b + 4,
+            b8: b + 8,
+            cap: b + 9,
+            out: b + 17,
+            x: [b + 13, b + 15],
+            flags: c.flags,
+        });
+    }
+    program(prog, [], base(cases.len()) + 64).unwrap()
+}
+
+/// A row of every valid flag word, after random cells, computes what the row model says: both provers prove it, and
+/// the proof verifies.
+#[test]
+fn keccak_rows_of_every_flag_word_follow_the_model() {
+    let flags = valid_flags();
+    assert_eq!(flags.len(), 42, "the valid flag words");
+    let mut rng = Rng(0x1234_5678_9abc_def1);
+    let cases: Vec<Case> = flags.iter().map(|&f| case(&mut rng, f)).collect();
+    assert_proves_identically(&model_program(&cases), &[], &[1], "every flag word");
+}
+
+/// A row whose cells hold bits their reads pin otherwise is refused by both provers alike: under `val` a message cell
+/// with a value byte set (lane 5, lane 9's low half) or a slot with a byte from 18 on set, without `val` a slot set. A
+/// flag word no verifier accepts, `val` on an odd row, is no program.
+#[test]
+fn keccak_rows_breaking_a_read_are_refused_identically() {
+    /// A message cell's limb, or a slot cell's.
+    enum At {
+        Cell(usize, bool),
+        Slot(usize, bool),
+    }
+    let flags = valid_flags();
+    let val = *flags.iter().find(|f| f.val).unwrap();
+    let none = *flags.iter().find(|f| !f.val).unwrap();
+    let forgeries = [
+        (val, At::Cell(2, true), 0),
+        (val, At::Cell(4, true), 31),
+        (val, At::Slot(1, false), 16),
+        (val, At::Slot(3, true), 63),
+        (none, At::Slot(0, false), 0),
+        (none, At::Slot(3, true), 63),
+    ];
+    let mut rng = Rng(0x0f0f_1234_5678_9abc);
+    for (f, at, bit) in forgeries {
+        let mut row = case(&mut rng, f);
+        let limb = |(lo, hi): &mut (u64, u64), high: bool| if high { *hi ^= 1 << bit } else { *lo ^= 1 << bit };
+        match at {
+            At::Cell(c, high) => limb(&mut row.cells[c], high),
+            At::Slot(k, high) => limb(&mut row.slots[k], high),
+        }
+        let public_input = [E::new(3, 0), E::new(5, 0)];
+        let refused = prove_identically(&model_program(&[row]), public_input, &[], 1, &format!("{f:?}"));
+        assert!(
+            refused
+                .as_ref()
+                .is_err_and(|e| e.contains("holds bits its form pins otherwise")),
+            "{f:?}: {:?}",
+            refused.map(drop)
+        );
+    }
+    let val_odd = KeccakFlags {
+        in_odd: true,
+        val: true,
+        ..Default::default()
+    };
+    assert_eq!(val_odd.word(), None);
+    let keccak = Op::Keccak {
+        m: [3, 4, 5, 6],
+        tail: 7,
+        b8: 11,
+        cap: 12,
+        out: 20,
+        x: [16, 18],
+        flags: val_odd,
+    };
+    assert!(program(vec![keccak], [], 32).is_err());
+}
+
+/// Tables of `KECCAK` rows below, at and past the reduction's least block, and past twice it, at every rate, prove
+/// identically.
+#[test]
+fn keccak_tables_at_height_boundaries_prove_identically() {
+    let flags = valid_flags();
+    let mut rng = Rng(0x0123_4567_89ab_cdef);
+    let heights = [1, 511, 512, 513, 1025];
+    for (i, rows) in heights.into_iter().enumerate() {
+        let cases: Vec<Case> = (0..rows)
+            .map(|_| {
+                let f = flags[(rng.next() % flags.len() as u64) as usize];
+                case(&mut rng, f)
+            })
+            .collect();
+        assert_proves_identically(&model_program(&cases), &[], &[1 + i % 4], &format!("{rows} rows"));
     }
 }

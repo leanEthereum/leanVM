@@ -66,7 +66,7 @@ def verifyKeccakLayer.fast (logSteps step : ℕ) (claim : KeccakClaim) :
       if constant.toNat.testBit z then some (claim.weights.getD z 0) else none))
   VerifierProgram.require (projected + iota * sumE claim.mu = claim.value)
   -- 2] At a random point a pack is one field element, and the polynomial's value a sumcheck
-  -- claim. The polynomial has degree `PRODUCT_BITS - 1`.
+  -- claim. The polynomial has degree `productBits - 1`.
   VerifierProgram.grindProofOfWork (grindingBits (productBits - 1))
   let s ← VerifierProgram.sampleChallenge
   let mu := keccakInstanceWeights s

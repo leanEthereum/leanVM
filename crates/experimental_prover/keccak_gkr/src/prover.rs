@@ -965,7 +965,7 @@ mod gfni_tests {
                     shape,
                     &(0..4).map(|_| rng.random()).collect::<Vec<_>>(),
                     (0..shape.y_vars()).map(|_| rng.random()).collect(),
-                    &(0..5).map(|_| rng.random()).collect::<Vec<_>>(),
+                    vec![F128::ZERO; BITS],
                 );
                 claim.weights = (0..BITS)
                     .map(|j| {

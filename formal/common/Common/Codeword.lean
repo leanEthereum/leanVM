@@ -13,7 +13,7 @@ import Mathlib.Tactic.Ring
 
 `codeCount k n s`, the number of words of `n` digits below `k` whose digits sum to `s`, is the
 coefficient of `z^s` in `(1 + z + ⋯ + z^(k-1))^n`, the count of the target-sum codewords. Packing
-the polynomial into one natural number in base `2^129`, above every coefficient when `k^n < 2^129`,
+the polynomial into one natural number in base `2^145`, above every coefficient when `k^n < 2^145`,
 turns the product of the `n` factors into a `Nat` power and the coefficient into one of its digits
 (`codeCount_eq_digit`), so the kernel evaluates the count as arithmetic on one numeral. The base-`B`
 digits of a number (`digit_of_sum`, `sum_digits_eq`, `sum_digits_lt`) also pack a codeword into its
@@ -25,7 +25,7 @@ open Finset
 namespace Common.Codeword
 
 /-- A base above every coefficient, so the coefficients are the digits. -/
-def base : Nat := 2 ^ 129
+def base : Nat := 2 ^ 145
 
 /-- Digit `k` of a number written with base-`B` digits `c`. -/
 theorem digit_of_sum (B : Nat) (hB : 0 < B) (c : Nat → Nat) (hc : ∀ s, c s < B) :
@@ -117,7 +117,7 @@ theorem sum_word_pow (k n B : Nat) :
   rw [Finset.sum_congr rfl (fun x hx => by rw [(Finset.mem_filter.mp hx).2]),
     Finset.sum_const, codeCount, smul_eq_mul]
 
-/-- **The count is a digit of a power**: with `k^n < 2^129`, `codeCount k n s` is digit `s` of
+/-- **The count is a digit of a power**: with `k^n < 2^145`, `codeCount k n s` is digit `s` of
 `(∑_d base^d)^n` in base `base`. -/
 theorem codeCount_eq_digit {k n : Nat} (hkn : k ^ n < base) (s : Nat) (hs : s ≤ (k - 1) * n) :
     codeCount k n s = (∑ d : Fin k, base ^ d.val) ^ n / base ^ s % base := by

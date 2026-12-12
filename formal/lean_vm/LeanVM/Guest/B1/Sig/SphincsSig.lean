@@ -1,37 +1,30 @@
 /-
   LeanVM.Guest.B1.Sig.SphincsSig
 
-  The leanSPHINCS signature `verify_sig_lean_sphincs` checks, read off its valuation and the frames
-  of its three `sp_wots` calls.
+  What `verify_lean_sphincs`'s soundness reads off its names and its three `sp_layer` calls' names:
+  the claim's cells and the signature.
 -/
 
 module
 
-public import LeanVM.Guest.B1.Sig.SphincsT
-public import LeanVM.Guest.B1.Sig.SphincsAdrs
-public import LeanVM.Guest.B1.Sig.SpWotsLayout
+public import LeanVM.Guest.B1.Sig.Names
 public import LeanVM.Guest.B1.Sig.Codeword
-public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.Data.NameStrings
+public import LeanVM.Guest.B1.Sig.InterfaceP
+public import LeanVM.Guest.B1.Sig.SpLayerRef
 
 /-!
-# The signature `verify_sig_lean_sphincs` checks
+# The signature of `verify_lean_sphincs`
 
-`sphincsSigOf σ V` reads the signature off `verify_sig_lean_sphincs`'s valuation `σ` and the
-frame map `V`; it mentions no hash.
+The check's claim cells (`spCs`) are the hinted cells `0` to `7`, the third plus the hinted
+`c[15]`; it stores their raw claim (`spRaw`) at the pointer. Its rows pin them to a claim's cells
+(`Node.LeanSphincsClaim.cells`), which carry the key and the message.
 
-* the randomizer `R`, `n6` (`sRand`, `sp_rand`);
-* FORS tree `c`'s opening (`sForsOpeningOf`): its secret at the tree's base (`sForsBase c`), and
-  at each height `z` the hinted child that is not the node climbed (`siblingOf`, at
-  `sForsKid c z`; `SphincsForsT`'s): `is_child`'s bit names the climbed one;
-* layer `l`'s signature (`sLayerOf`): its counter, its four bytes (`sCtrOf l`, hinted most
-  significant first and read lowest first, `sp_from_bytes`) reversed, `beWordAt 0`; its
-  chain values, the chain starts of the frame `V fn_idx% «sp_wots» [PK.seed, a0, a1, enc] [leaf]` of the
-  layer's call (`sChainValuesOf`); its path, the sibling of each level of `sp_path` (at
-  `sPathKid l j`).
-
-The positions are the template's (`sBody`, `SphincsT`, `SphincsForsT`).
+Every byte of the signature is a hinted word's (`spSigBytes`), in the statement's layout
+(`Sphincs.verifyBytes`): `R` (`rand[0]`'s sixteen bytes, then `rand[1]` and `rand[2]` in the
+exponent); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter
+(`ctr[j]` in the exponent), its chains' values and its siblings. A layer's counter and chains are
+names of its `sp_layer` call (`ρl l`): a chain's value is its hinted start in the arm its digit's
+dispatch takes, or, at its top digit, its end in the key's grid.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -40,50 +33,78 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
 
 @[expose] public section
 
-/-! ## Positions -/
+/-! ## The layers' calls
 
-/-- **The hinted pair of FORS tree `c`'s level `z`** (`z < 10`, the children of the node at
-height `z + 1`): after the tree's secret, its leaf's address and the leaf's hash (9 values), the
-levels below, level `j` taking `forsLevelW c j` values (its parent's address `forsAtW c (j + 1)`,
-which depends on the tree's place). -/
-def sForsKid (c z : Nat) : Nat := sForsBase c + 9 + ((List.range z).map (forsLevelW c)).sum
+Layer `l`'s call `sp_layer(c[0], ep_l, key_l, signed_l[0], signed_l[1], tabs)`: its arguments
+are terms of the check's names (`spLayerArgs`, `SpLayerRef`), its returns names. -/
 
-/-- **The hinted pair of layer `l`'s path level `j`**, after the counter (37 values), `enc_at` (2),
-the encoding (8) and the leaf: a level takes 13 values, the top layer's level `0` 16 (its parent's
-index two bytes), the root's level 10; the top layer's `A0` takes one more before its encoding,
-its call and each level's hash. -/
-def sPathKid (l j : Nat) : Nat :=
-  sLayerBase l + 48 + 13 * j + (if l = 2 then 2 + j + (if 0 < j then 3 else 0) else 0)
+/-- Layer `l`'s call's return names, its key's slot `leaf_l`. -/
+def spLayerRetNames (l : ℕ) : List SphName := [.leaf l 0, .leaf l 1]
 
-/-! ## Reading the values -/
+/-! ## Read off the names -/
 
-/-- **The chain values `sp_wots`'s frame `σ` holds**: chain `i`'s start, hinted in the arm its
-group's dispatch takes, the group's digit word the exponent of its selector (`spState`, `spN`,
-`spStartAt`), in the guest's numbering (`spRen`). -/
-noncomputable def sChainValuesOf (σ : Val) : Sphincs.ChainIndex → HashSig.Digest :=
-  fun i => cellVal (σ (spRen (spStartAt (fun p => logG (σ (spRen (.n (spState p).2.2))) (4 ^ spN p))
-    i.val)))
+/-- The claim's cells: the hinted cells `0` to `7`, the third plus `c[15]` (`canonical_claim`'s
+return). -/
+def spCs (ρ : SphName → E) : List E :=
+  (List.range 8).map fun i => if i = 2 then ρ (.c 2) + ρ (.c 15) else ρ (.c i)
 
-/-- **FORS tree `c`'s opening**: its secret, and the sibling at each height. -/
-def sForsOpeningOf (σ : Val) (c : Nat) : Sphincs.ForsTreeOpening where
-  secret := cellVal (σ (.n (sForsBase c)))
-  path z := cellVal (siblingOf σ (sForsBit (10 * c + z.val)) (sForsKid c z.val))
+theorem spCs_eq (ρ : SphName → E) : spCs ρ =
+    [ρ (.c 0), ρ (.c 1), ρ (.c 2) + ρ (.c 15), ρ (.c 3), ρ (.c 4), ρ (.c 5), ρ (.c 6), ρ (.c 7)] := rfl
 
-/-- **Layer `l`'s one-time signature and path**, its chain values off the frame of its call. -/
-noncomputable def sLayerOf (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
-    Sphincs.LayerSignature l where
-  counter := BitVec.ofNat 32 (beWordAt 0 (cellNat (σ (sCtrOf l.val))))
-  chainValues := sChainValuesOf
-    (V fn_idx% «sp_wots» [σ sPP, σ (sA0Of l.val), σ (sA1Of l.val), σ (sEncOf l.val)] [σ (sLeafOf l.val)])
-  authenticationPath j :=
-    cellVal (siblingOf σ (sLeafBit (sOffOf l.val + j.val)) (sPathKid l.val j.val))
+/-- In a layer's call, chain `i`'s digit: the arm its dispatch takes. -/
+noncomputable def spDigit (ρl : LName → E) (i : ℕ) : ℕ := logG (ρl (.dig i)) 16
 
-/-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, read off its valuation `σ` and
-the frame map `V`. -/
-noncomputable def sphincsSigOf (σ : Val) (V : FrameMap) : Sphincs.SignatureFields where
-  randomizer := cellVal (σ sRand)
-  forsOpening c := sForsOpeningOf σ c.val
-  layers l := sLayerOf σ V l
+/-- In a layer's call, chain `i`'s value: its end in the key's grid at its top digit (the grid's
+cells as the call computes them, `slSt`: the first `y·lane`), else its hinted start in its digit's
+arm. -/
+noncomputable def spChainValue (ρl : LName → E) (i : ℕ) : List UInt8 :=
+  if spDigit ρl i = 15 then gridValue (fun k => (slSt k).eval ρl) i
+  else slotValue (ρl (.cv i (spDigit ρl i) 0)) (ρl (.cv i (spDigit ρl i) 1))
+
+/-- In a layer's call, the counter's four bytes, hinted in the exponent. -/
+noncomputable def spCounterBytes (ρl : LName → E) : List UInt8 :=
+  (List.range 4).map fun j => (logG (ρl (.ctr j)) 256).toUInt8
+
+/-- `R`'s bytes: `rand[0]`'s sixteen, then the bytes `rand[1]` and `rand[2]` spell in the exponent. -/
+noncomputable def spRandBytes (ρ : SphName → E) : List UInt8 :=
+  (ρ (.rand 0)).toBytes ++ [(logG (ρ (.rand 1)) 256).toUInt8, (logG (ρ (.rand 2)) 256).toUInt8]
+
+/-- **The signature's bytes**, in the statement's layout: `R`; per FORS tree its secret and its
+siblings; per layer its counter, its chains and its siblings. -/
+noncomputable def spSigBytes (ρ : SphName → E) (ρl : ℕ → LName → E) : List UInt8 :=
+  spRandBytes ρ ++
+    (List.range Sphincs.forsTreeCount).flatMap (fun ch => slotValue (ρ (.fsec ch 0)) (ρ (.fsec ch 1)) ++
+      (List.range Sphincs.forsTreeHeight).flatMap fun z =>
+        slotValue (ρ (.fsib ch (2 * z))) (ρ (.fsib ch (2 * z + 1)))) ++
+    (List.range 3).flatMap fun l => spCounterBytes (ρl l) ++
+      (List.range Sphincs.chainCount).flatMap (fun i => spChainValue (ρl l) i) ++
+      (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z =>
+        slotValue (ρ (.sib l (2 * z))) (ρ (.sib l (2 * z + 1)))
+
+/-- **The signature the check reads**, from its names and its layer calls' names. -/
+noncomputable def spSigOf (ρ : SphName → E) (ρl : ℕ → LName → E) : Sphincs.Signature :=
+  .ofBytes (spSigBytes ρ ρl)
+
+/-! ## What the check establishes -/
+
+/-- **`verify_lean_sphincs(signer)` is sound, inline in its loop as the statements `seg`**: with its
+calls of `sp_layer` (the function `layerFn`) in the relation `layerR`, whenever `seg` holds of `σ`
+before `rest`, `rest` holds, the five words at the pointer `σ signer` are the raw claim (`spRaw`) of
+the eight cells `csOf σ`, those cells are a claim's, and when they are a key's and a message's (`Node.LeanSphincsClaim.cells`),
+the reader is a memory image's (`ImageReader`) and the window table at `σ bb` is `main`'s
+(`ByteBits`), the signature `sigOf σ ρl` verifies the message under the key for every valuation `ρl` of the three calls that
+`Layers` accepts. -/
+def verify_lean_sphincs_sound_Spec (seg : List Stmt) (signer bb : V) (csOf : Val → List E)
+    (layerFn : FnId) (layerR : Reader → List E → List E → Prop)
+    (Layers : Reader → Val → (ℕ → LName → E) → Prop)
+    (sigOf : Val → (ℕ → LName → E) → Sphincs.Signature) : Prop :=
+  ∀ (C : CallRel) (rd : Reader), (∀ args rets, C layerFn args rets → layerR rd args rets) →
+    ∀ (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
+      Stmt.HoldsList C rd σ (seg ++ rest) next kret →
+      Stmt.HoldsList C rd σ rest next kret ∧ ClaimAt rd (σ signer) (spRaw (csOf σ)) ∧
+        (∃ c : Node.LeanSphincsClaim, c.cells = csOf σ) ∧
+        ∀ (pk : Sphincs.PublicKey) (m : HashSig.Message), csOf σ = Node.LeanSphincsClaim.cells (pk, m) →
+          ImageReader rd → ByteBits rd (σ bb) → ∀ ρl, Layers rd σ ρl → Sphincs.verifyWithKeccak pk m (sigOf σ ρl) = true
 
 end
 end LeanVM.Guest.B1.Sig

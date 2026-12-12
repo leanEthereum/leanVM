@@ -17,7 +17,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 * `fsNext_complete`: `fs_next`'s word read from memory (not a store), so the word is the
   memory's, its packed cells the scalar's rate cells (`Keccak.scalarCells`), and the template
   holds.
-* `keccakA_complete`: a `KECCAK` atom holds.
+* `permA_complete`: `fs_perm`'s `KECCAK` atom holds once the oracle gives its thirteen outputs the
+  cells of `permOf` of the thirteen words it reads, the honest permutation's.
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -60,10 +61,28 @@ theorem fsNext_complete {cur : V} {off b : ℕ} (hg : ∀ s ∈ fsNextT cur off 
   · rw [← eb]; exact fsPackT_cells hok
   · exact (holds_fsNextT cur off b next kret).2 ⟨⟨by rw [eb]; exact hv, hok⟩, hn⟩
 
-/-- **A `KECCAK` atom on an evaluated valuation** holds. -/
-theorem keccakA_complete {ins outs : List V} (hg : Good rd S w σ (.keccak ins outs false false)) :
-    (Atom.keccak ins outs false false).Holds rd σ :=
-  holds_of_good hg trivial
+/-- **`fs_perm`'s `KECCAK` atom on an evaluated valuation** holds once its value slots are zero:
+the evaluator computes its outputs from the cells it reads. -/
+theorem keccakA_complete {ins outs : List V} {z : ℕ} (hi : ins.length = 13) (ho : outs.length = 13)
+    (hg : Good rd S w σ (.keccak (ins ++ zeroSlots z) outs fsFlags))
+    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) :
+    (Atom.keccak (ins ++ zeroSlots z) outs fsFlags).Holds rd σ := by
+  have hl : ((ins ++ zeroSlots z).map σ).length = 17 := by simp [hi, zeroSlots]
+  have hz' : ∀ k : Fin 4, ((ins ++ zeroSlots z).map σ).getD (13 + k.val) 0 = 0 := by
+    intro k
+    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [hl]; omega), Option.getD_some,
+      List.getElem_map, List.getElem_append_right (by omega)]
+    match k with
+    | 0 => simpa [hi, zeroSlots] using hz.1
+    | 1 => simpa [hi, zeroSlots] using hz.2
+    | 2 => simpa [hi, zeroSlots] using hz.1
+    | 3 => simpa [hi, zeroSlots] using hz.2
+  obtain ⟨input, hin, -⟩ := (keccakHolds_fs (ins := (ins ++ zeroSlots z).map σ)
+    (outs := (List.finRange 13).map (cellsOfState (permOf ((ins ++ zeroSlots z).map σ)) false))).mpr
+    ⟨hz', fun c ↦ by simp [List.getD_eq_getElem?_getD]⟩
+  refine holds_of_good hg ?_
+  simp only [Side, hin]
+  simp [ho, keccakOutCount, KeccakFlagBits.written]
 
 end
 end LeanVM.Guest.B1.VerifySub

@@ -12,8 +12,8 @@ module
 
 The deployed verifier is `Verifier.verify` (`Verifier.lean`), the compiled reading at Keccak-256 and
 Keccak-f[1600] of `leanVmVerifierProgram` (`Statement/Verifier/Lib.lean`), a transcription of
-the Rust verifier `crates/verifier` at leanVM `40f877dc`. The statements here are those of
-`EndToEnd.Complete`, which carry no hypothesis.
+the Rust verifier `crates/verifier`. The statements here are those of `EndToEnd.Complete`, which
+carry no hypothesis.
 
 * `leanVm_complete`: from a witness satisfying leanISA's constraint system at
   admissible sizes, for a valid rate, an honest strategy makes the verifier program accept

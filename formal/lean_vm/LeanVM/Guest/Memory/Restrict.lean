@@ -57,11 +57,10 @@ theorem loads_of_supp (hR : ∀ A v, rd A = some v → ∃ i, A = addressOfIndex
     (hes : ∀ e ∈ es, e.Holds rd σ) : ∀ A ∈ loadAddrs σ es, ∃ i, A = addressOfIndex i ∧ R i := by
   intro A hA
   obtain ⟨e, he, hea⟩ := List.mem_filterMap.mp hA
-  match e, he, hea with
-  | .atom (.load d p off), he, hea =>
-    simp only [Ev.loadAddr?, Option.some.injEq] at hea
-    subst hea
-    exact hR _ _ (hes _ he).2
+  rcases e with ⟨_ | _ | _ | _ | ⟨d, p, off⟩⟩ | _ | _ | _ <;>
+    simp only [Ev.loadAddr?, Option.some.injEq, reduceCtorEq] at hea
+  subst hea
+  exact hR _ _ (hes _ he).2
 
 mutual
 /-- **A tree valid on a reader that reads nothing outside `R` loads from `R`.** -/

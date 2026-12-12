@@ -67,7 +67,7 @@ theorem first_prev_load {p : FnId × FnId × FnId × OqShape} (hp : p ∈ openin
 theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   intro c hc r hr I hI σ bufs kids ht fn hf x hx
   have hκ : r.κ ≤ 32 := le_trans (logMemorySize_le_28 (e := r.exec) hr.size) (by norm_num)
-  obtain ⟨args, rets, hv⟩ := inst_valid' hr hI ht
+  obtain ⟨args, rets, hv⟩ := hr.instValid hI ht
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hf
   obtain ⟨fn', hfn', -, es, vs, hw, -, hh, -⟩ := hv
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hfn')
@@ -77,7 +77,7 @@ theorem fams_ok : ∀ c ∈ fams, OwnOk c := by
   obtain ⟨n, cd, ⟨hn1, hn11, -, -, hnl, -, hwin, -⟩, hl0⟩ :=
     (oqQ_all hr I hI _ σ bufs kids ht p hp).2.2 rfl hb1
   have h0 := loadHolds_unique (first_prev_load hp hb1 hf hb) hl0
-  exact winFam_holds hκ r.img hw hh hnl (by omega) hwin (by rw [h0]; exact runWins_zero r.img _) hx
+  exact winFam_holds hκ r.img rfl hw hh hnl (by omega) hwin (by rw [h0]; exact runWins_zero (L := r.img) rfl _) hx
 
 /-! ## The semantic contract -/
 
@@ -92,7 +92,7 @@ theorem semFns_ok : ∀ c ∈ semFns, SemFnOk c := by
   obtain ⟨p, hp', rfl⟩ := List.mem_map.mp hc
   obtain ⟨hp, hb⟩ := List.mem_filter.mp hp'
   have hb1 : p.2.2.2.base = 1 := by simpa using hb
-  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost hfa σ' hag hvg hB
+  intro r hr I hI σ bufs kids hIt Cf hfind hsm hxpre hxpost hfa _ σ' hag hvg hB
   exact oqFirst_semAt hr (oqM_all hr I hI) hp hb1 hIt hfind
     (by rw [hsm]; exact CoreMode.Own.opening_queries.sems_first hp hb1)
     (fun f hf ↦ by rw [hsm]; exact CoreMode.Own.opening_queries.sems_rows.1 f hf)
