@@ -266,12 +266,18 @@ theorem widthsLE_commitStack (logN logInvRate lanes : ℕ) :
     | cons level rest =>
       exact WidthsLE.commitP (pow_le (ladder_folds _ _ _ hc level (by simp)))
 
+/-- The commitment's out-of-domain sample commits nothing. -/
+theorem widthsLE_readOod (n : ℕ) : WidthsLE maxWidth (readOod n) :=
+  WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
+    (Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
+      Moves.pure (Q := fun _ ↦ True) trivial)
+
 theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (verifyExecution computedBytecodeValue bytecode publicInput) := by
   refine WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_readSizes bytecode)) fun p ↦ ?_
   obtain ⟨layout, logInverseRate⟩ := p
   refine WidthsLE.seq (widthsLE_commitStack _ _ _) fun _ ↦
-    WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_readOod _)) fun _ ↦
+    WidthsLE.seq (widthsLE_readOod _) fun _ ↦
     WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_verifyBusBalance layout))
       fun bus ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (moves_tablePhase layout bus)) fun _ ↦

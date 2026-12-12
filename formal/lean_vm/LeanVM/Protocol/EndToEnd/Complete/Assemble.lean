@@ -144,9 +144,9 @@ theorem follows_commitStack_leanIsa (prog : LeanIsaProgram) {s : Sizes} (hs : s.
 noncomputable def oodValue {μ : ℕ} (q : Column μ) (z : List E) : E :=
   ∑ x : Fin (2 ^ μ), eqEval z (boolPoint μ x) * ofK (q.values.getD x 0)
 
-/-- **The honest prover of the commitment's out-of-domain sample** (`readOod`; `read_ood`,
-`crates/verifier/src/lib.rs`): receive the point `z` of the stack's variables, send the stack's
-extension there; return the program's claim. -/
+/-- **The honest prover of the commitment's out-of-domain sample** (`readOod`; `ood_sample`,
+`crates/pcs/src/ood.rs`): receive the point `z` of the stack's variables,
+send the stack's extension there; return the program's claim. -/
 noncomputable def hOod {μ : ℕ} (q : Column μ) : Script StackClaim :=
   (Script.sampleN μ).bind fun z ↦
   (Script.sendE (oodValue q z)).bind fun _ ↦
@@ -159,7 +159,7 @@ theorem follows_readOod {μ : ℕ} (q : Column μ) (cs : Commits) :
       (hOod q) (readOod μ) cs := by
   unfold hOod readOod
   simp only [VerifierProgram.bind_eq]
-  refine Follows.bind (fun cs₁ z z' h ↦ ?_) _ _ _ (Follows.sampleN_sampleN _ μ)
+  refine Follows.bind (fun cs₁ z z' h ↦ ?_) _ _ _ (Follows.sampleN_sampleN cs μ)
   obtain ⟨rfl, rfl, hl⟩ := h
   refine Follows.bind (fun cs₂ _ v h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs₁)
   obtain ⟨rfl, rfl⟩ := h
