@@ -619,9 +619,7 @@ theorem stmtSim_ret (hE : EnvOk E) (hmain : E.X.main = false) {Kn : Prop} {vs : 
 theorem addr_shift (fp : K) (a b : ℕ) : fp * addressOfIndex (a + b) = fp * addressOfIndex a * addressOfIndex b := by
   rw [mul_assoc, addressOfIndex, addressOfIndex, addressOfIndex, ← pow_add]
 
-theorem isInK_ofK (a : K) : IsInK (ofK a) := by
-  show (ofK a).limb 1 = 0
-  simp
+theorem isInK_ofK (a : K) : IsInK (ofK a) := ⟨by simp, by simp⟩
 
 /-- **A tail call's jump**: the frame `fp[nfp] = w` holding this frame's return registers, the
 `JUMP` on `oc` to the entry `en` of a callee at `e`: on a zero condition the run is at the state
@@ -1019,10 +1017,10 @@ theorem ScopeHolds.onePowOf {sc : Scope} (h : ScopeHolds E sc) {q k : ℕ} (hq :
     wd E.L E.fp q = ofK (1 + addressOfIndex k) := by
   unfold Emit.onePowOf at hq
   split at hq
-  · rename_i o k0 k1 ho
+  · rename_i o k0 k1 k2 ho
     simp only [Bool.cond_eq_ite, Bool.and_eq_true, Nat.beq_eq] at hq
     split_ifs at hq with hb
-    obtain ⟨rfl, rfl⟩ := hb
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := hb
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ ho
     rw [wd_of hr, show w = _ from hw, imm_of_ofBits (onePlusPow_spec hq)]
   · cases hq
@@ -1246,7 +1244,7 @@ theorem ScopeHolds.sel (hE : EnvOk E) {sc : Scope} (h : ScopeHolds E sc) (hpre :
   · obtain ⟨pc, hh⟩ := h.avail c _ hc
     exact wd_mul (pc := pc) hh
   · obtain ⟨pc, w, hw, hi⟩ := h.avail c _ hc
-    refine ⟨fun e he ↦ ?_, fun k0 k1 hk ↦ ?_⟩
+    refine ⟨fun e he ↦ ?_, fun k0 k1 k2 hk ↦ ?_⟩
     · subst he; rw [wd_of hw]; exact hi
     · subst hk; rw [wd_of hw]; exact hi
 

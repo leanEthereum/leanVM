@@ -2,6 +2,7 @@ module
 
 public import LeanVM.Protocol.Compile.Rom.Potential
 public import LeanVM.Protocol.Compile.Rom.History
+import LeanVM.Protocol.KeccakHash
 
 /-!
 # The final inequality
@@ -601,7 +602,7 @@ theorem absorbNonce_option (F : KeccakState → Option KeccakState) (sp : Sponge
     absorbNonce (m := Option) F sp n = some r ↔
       ∃ sp1, Compile.absorb (m := Option) F sp n dsPowNonce = some sp1 ∧
         ∃ u, F (duplexInput sp1) = some u ∧
-          r = (Keccak.lane u 2, ⟨u, [], some (challengeOf u)⟩) := by
+          r = (Keccak.lane u 3, ⟨u, [], some (challengeOf u)⟩) := by
   unfold absorbNonce duplex
   simp only [bind, pure, Option.bind_eq_some_iff, Option.some.injEq]
   constructor
@@ -1185,27 +1186,25 @@ theorem move (hf : ¬ Fail σ ℓ) (hfit : RowsFit P) {p : VerifierProgram Bool}
         simp only [term, powF, stGv, ind_of hpow, one_mul, le_refl]
       · simp at hx
   | commit ht w row k =>
-    rcases hs : takeScalar s.proof with _ | ⟨x0, rest0⟩
+    rcases hs : takeDigest s.proof with _ | ⟨root, rest⟩
     · simp [xrun, hs] at hx
-    rcases hs1 : takeScalar rest0 with _ | ⟨x1, rest⟩
-    · simp [xrun, hs, hg0, hs1] at hx
-    · simp only [xrun, hs, hg0, hs1, Option.bind_eq_some_iff] at hx
+    · simp only [xrun, hs, hg0, Option.bind_eq_some_iff] at hx
       obtain ⟨sp0, h0, sp1, h1, hx⟩ := hx
       obtain ⟨hv0, -, hg0', h₀', pos₀', hk0, hc0⟩ := absorb_step hf hk hv hc
         (fun p₁' he ↦ by cases he; exact ⟨h, _, hset, trivial⟩) (Or.inl rfl) h0
       have hc0' : consume (extract (lookH ℓ)) h₀' pos₀' sp0.pending =
-          .done h (.half ht w row k x0) := by
+          .done h (.half ht w row k (digestHalves root).1) := by
         rw [hc0]
         simp [consume, hset]
       obtain ⟨hv1, hne1, hg1, h₀'', pos₀'', hk1, hc1⟩ := absorb_step hf hk0 hv0 hc0'
         (fun p₁' he ↦ by cases he) (Or.inl rfl) h1
-      set root := digestFromHalves (x0, x1)
       have hr' := VerifierProgram.Reachable.commit (extract (lookH ℓ) root ht w) hr ha
         (wellShaped_extract _ _ _ _)
       have ha' := after_commit_step ha (extract (lookH ℓ) root ht w)
       refine ⟨{ s with sponge := sp1, proof := rest, roots := s.roots ++ [(root, ht, w, row)],
-                       read := { s.read with scalars := s.read.scalars ++ [x0, x1] } },
-        _, k, (length_lt_of_takeScalar hs1).trans (length_lt_of_takeScalar hs),
+                       read := { s.read with scalars := s.read.scalars ++
+                         [(digestHalves root).1, (digestHalves root).2] } },
+        _, k, length_lt_of_takeDigest hs,
         rootsInv_append_commit hR root ht (hfit h ht w row k ha), hr',
         boundary_append_commit _ _ _ _, ha',
         Or.inl ⟨hg1.trans (hg0'.trans hg0), hv1, ⟨h₀'', pos₀'', hk1, ?_⟩,
@@ -1213,7 +1212,7 @@ theorem move (hf : ¬ Fail σ ℓ) (hfit : RowsFit P) {p : VerifierProgram Bool}
         fun hD ↦ C.commit _ hr ha (wellShaped_extract _ _ _ _) hD,
         List.prefix_append _ _, by simp⟩
       rw [hc1]
-      simp [consume, root]
+      simp [consume, digestOfScalars_digestScalars]
 
 end Move
 

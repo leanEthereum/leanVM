@@ -104,7 +104,7 @@ theorem derived_mem_tableOut (st : SumcheckRound.Stmt (Data (leanIsaInstance pro
       (leanIsaInstance prog s).τmax)
     (v : Vector E (leanIsaInstance prog s).tableColumns) (k : Fin 56) :
     ∃ c ∈ (tableOut (leanIsaInstance prog s) st v).2.columns.toList,
-      refCol c.col = 107 + k.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
+      refCol c.col = 114 + k.val ∧ c.point.toList = st.2.1.reverse.toList.take (s.τ 5) := by
   let j : (leanIsaInstance prog s).SumcheckTables := ⟨opIdx 5, keccak_sumcheckTable prog s⟩
   let i : Fin ((leanIsaInstance prog s).width j.1) := (derivedCol k).2
   let m := TableSumcheck.columnPos (leanIsaInstance prog s) ⟨j, i⟩
@@ -238,12 +238,11 @@ theorem retOK_keccakPhase_columns (layout : Verifier.Layout) (claims : List Veri
 open Classical in
 /-- **The Keccak phase's specification** on the instance's reading: from `KeccakPre` to
 `KeccakOut`, by `KeccakGkr.keccakPhaseSpec` (lead `L₀·8/|E|`: the batch's seven
-challenges and the segment challenge; the evaluation points `L₀·46/|E|` after their grinds
-(`h46`), every other group at most `L₀·3/|E|`). -/
+challenges and the segment challenge; the evaluation points `L₀·46/|E|` (`h46`), every other
+group at most `L₀·3/|E|`). -/
 noncomputable def keccakPhaseSpec (hst : Stable C) {L₀ : ℕ} (hcard : ∀ h, (C h).ncard ≤ L₀)
     {εmax T : ℝ≥0∞} (hT : T ≤ εmax)
-    (h46 : (2 : ℝ≥0∞)⁻¹ ^ grindingBits (productBits - 1) * ((L₀ : ℝ≥0∞) * KeccakGkr.errE 46) ≤
-      εmax)
+    (h46 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 46 ≤ εmax)
     (h3 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 3 ≤ εmax)
     (h2 : (L₀ : ℝ≥0∞) * KeccakGkr.errE 2 + (L₀ : ℝ≥0∞) * KeccakGkr.errE 2 ≤ εmax)
     (claims : List Verifier.ColumnClaim) :

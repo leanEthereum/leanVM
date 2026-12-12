@@ -132,9 +132,10 @@ theorem runOp_next {C : Ctx} {s s' : St} {op : Op} (hs : s.Good) (hfp : s.fp < m
       (by simp [OpOf]) e).le
     simp only [runOp, bind_ok] at e
     obtain ⟨a1, -, p, -, e⟩ := e
-    split_ifs at e
-    · simp [bind_ok] at e
-    simp only [bind_ok] at e
+    by_cases hpK : IsInK p
+    swap
+    · simp [hpK, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at e
+    simp only [hpK, not_true_eq_false, ↓reduceIte, bind_ok] at e
     obtain ⟨⟨a2, s2⟩, hlog, a3, -, s3, hs3, e⟩ := e
     simp only [pure_ok] at e; subst e
     obtain ⟨f2, -, -⟩ := St.derefCell_ok hs hlog

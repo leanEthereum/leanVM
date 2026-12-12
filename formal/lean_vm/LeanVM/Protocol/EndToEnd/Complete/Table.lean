@@ -146,9 +146,9 @@ def pairsAt (bus : BusResult) (r : List E) : List ((Table × ℕ × List Form ×
   [tableRow prog s q bus r 0, tableRow prog s q bus r 1, tableRow prog s q bus r 2,
     tableRow prog s q bus r 3, tableRow prog s q bus r 4, tableRow prog s q bus r 5]
 
-/-- The tables' claims are one per column, `189` of them. -/
+/-- The tables' claims are one per column, `195` of them. -/
 theorem length_termsPure_pairsAt (bus : BusResult) (cp fp r : List E) :
-    (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).2.length = 189 := by
+    (termsPure cp fp r (pairsAt prog s q bus r) 0 0 []).2.length = 195 := by
   rw [termsPure_snd]
   simp only [pairsAt, tableRow, evalsAt, List.flatMap_cons, List.flatMap_nil, List.length_append,
     List.length_map, List.length_zipIdx, List.length_finRange, List.nil_append, List.append_nil]
@@ -431,12 +431,10 @@ def claimOf (cp fp : List E) (bus : BusResult) (pre : List E) : E :=
   ∑ x ∈ range (2 ^ (nRounds s - pre.length)),
     summand prog s q cp fp bus (boolPoint (nRounds s - pre.length) x ++ pre.reverse)
 
-/-- **The honest prover of the table phase**: pass the grind for the batch's degree in `ξ`,
-receive `ξ`, run the honest sumcheck rounds of the running claims, send every table's evaluations
-at the point, and return the verifier's claims. -/
+/-- **The honest prover of the table phase**: receive `ξ`, run the honest sumcheck rounds of the
+running claims, send every table's evaluations at the point, and return the verifier's claims. -/
 noncomputable def hTable (bus : BusResult) : Script (List Verifier.ColumnClaim) :=
-  (Script.grindBits (grindingBits ((tables.map Table.nConstraints).sum + nTrees - 1))).bind
-    fun _ ↦ Script.sampleE.bind fun xi ↦
+  Script.sampleE.bind fun xi ↦
     (hSumcheck 4 (claimOf prog s q (cpOf xi) (fpOf xi) bus) (List.replicate (nRounds s) none)
       []).bind fun r ↦
       (Script.sendList ((pairsAt prog s q bus r.1.reverse).flatMap (·.2))).bind fun _ ↦
@@ -704,14 +702,12 @@ bus result, every check of `tablePhase` passes and every claim it returns is tru
 theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) input q)
     (bus : BusResult) (hb : BusGood prog s q bus) (cs : Commits) :
     Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ TrueClaims prog s q b ∧
-        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 189 ∧ ∃ z : Vector E (s.τ 5),
+        ∃ tc, b = bus.claims ++ tc ∧ tc.length = 195 ∧ ∃ z : Vector E (s.τ 5),
           tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z)
       (hTable prog s q bus) (tablePhaseClaims (verifierLayout prog s) bus) cs := by
   unfold tablePhaseClaims tableSumcheckClaims hTable
   simp only [VerifierProgram.bind_eq]
-  refine Follows.bind (fun cs₀ _ _ h ↦ ?_) _ _ _ (Follows.grindBits_grindP _ cs)
-  subst h
-  refine Follows.bind (fun cs₁ xi xi' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE _)
+  refine Follows.bind (fun cs₁ xi xi' h ↦ ?_) _ _ _ (Follows.sampleE_sampleE cs)
   obtain ⟨rfl, rfl⟩ := h
   have hh : (verifierLayout prog s).tableLogHeights = tableLogs s := rfl
   have hfp : (fpOf xi).length = 3 := by
@@ -741,7 +737,7 @@ theorem follows_tablePhase {input : PublicInput} (hq : M3Holds (inst prog s) inp
         (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2) ∧
         ∃ tc, bus.claims ++
           (termsPure (cpOf xi) (fpOf xi) r.1.reverse (pairsAt prog s q bus r.1.reverse) 0 0 []).2 =
-            bus.claims ++ tc ∧ tc.length = 189 ∧ ∃ z : Vector E (s.τ 5),
+            bus.claims ++ tc ∧ tc.length = 195 ∧ ∃ z : Vector E (s.τ 5),
               tc.filter (fun c ↦ c.column ∈ keccakVirtualColumns) = honestVirt prog s q z :=
       ⟨trueClaims_append hb.claims
         (trueClaims_termsPure prog s q bus (cpOf xi) (fpOf xi) r.1.reverse

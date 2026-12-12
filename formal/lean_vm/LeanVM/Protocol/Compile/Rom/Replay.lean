@@ -50,13 +50,12 @@ def replayU {α : Type} : VerifierProgram α → VerifierProgramState → Option
     | some (n, rest), none => (absorbNonce (m := Option) F s.sponge n).bind fun r ↦
       if powOk bits r.1 then replayU k { s with sponge := r.2, proof := rest } else none
     | _, _ => none
-  | .commit height width row k, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest0), none => match takeScalar rest0 with
-      | some (x1, rest) => (absorb (m := Option) F s.sponge x0 dsObserve).bind fun sp0 ↦
-        (absorb (m := Option) F sp0 x1 dsObserve).bind fun sp1 ↦
+  | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
+    | some (root, rest), none =>
+      (absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve).bind fun sp0 ↦
+        (absorb (m := Option) F sp0 (digestHalves root).2 dsObserve).bind fun sp1 ↦
         replayU k { s with sponge := sp1, proof := rest,
-                           roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)] }
-      | none => none
+                           roots := s.roots ++ [(root, height, width, row)] }
     | _, _ => none
   | .query i ps k, s => match s.roots[i]? with
     | some (_, height, width, row) => match skipOpening height width row ps s.proof with
@@ -97,16 +96,14 @@ def replayIn {α : Type} : VerifierProgram α → VerifierProgramState → List 
         | none => []
       | none => []
     | _, _ => []
-  | .commit height width row k, s => match takeScalar s.proof, s.sponge.ground with
-    | some (x0, rest0), none => match takeScalar rest0 with
-      | some (x1, rest) => absorbIn s.sponge ++
-        match absorb (m := Option) F s.sponge x0 dsObserve with
-        | some sp0 => absorbIn sp0 ++
-          match absorb (m := Option) F sp0 x1 dsObserve with
-          | some sp1 =>
-            replayIn k { s with sponge := sp1, proof := rest,
-                                roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)] }
-          | none => []
+  | .commit height width row k, s => match takeDigest s.proof, s.sponge.ground with
+    | some (root, rest), none => absorbIn s.sponge ++
+      match absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve with
+      | some sp0 => absorbIn sp0 ++
+        match absorb (m := Option) F sp0 (digestHalves root).2 dsObserve with
+        | some sp1 =>
+          replayIn k { s with sponge := sp1, proof := rest,
+                              roots := s.roots ++ [(root, height, width, row)] }
         | none => []
       | none => []
     | _, _ => []
@@ -193,16 +190,12 @@ private theorem replayU_of_xrun_read (H : Bytes → Option Digest256)
     simp only [xrun] at hx
     simp only [replayU]
     split at hx
-    · rename_i x0 rest0 hs hg
+    · rename_i root rest hs hg
       simp only [hs, hg]
-      split at hx
-      · rename_i x1 rest hs1
-        simp only [hs1]
-        obtain ⟨sp0, hsp0, hx⟩ := Option.bind_eq_some_iff.mp hx
-        obtain ⟨sp1, hsp1, hx⟩ := Option.bind_eq_some_iff.mp hx
-        rw [hsp0, Option.bind_some, hsp1, Option.bind_some]
-        exact replayU_of_xrun_read H F k _ _ read hx
-      · simp at hx
+      obtain ⟨sp0, hsp0, hx⟩ := Option.bind_eq_some_iff.mp hx
+      obtain ⟨sp1, hsp1, hx⟩ := Option.bind_eq_some_iff.mp hx
+      rw [hsp0, Option.bind_some, hsp1, Option.bind_some]
+      exact replayU_of_xrun_read H F k _ _ read hx
     · simp at hx
   | .query i ps k, s, h, read, _, _, _, hx => by
     simp only [xrun] at hx
@@ -282,25 +275,21 @@ theorem replayU_congr {F F' : KeccakState → Option KeccakState} {α : Type} :
   | .commit height width row k, s, h => by
     simp only [replayU, replayIn] at h ⊢
     split
-    · rename_i x0 rest0 hs hg
+    · rename_i root rest hs hg
       simp only [hs, hg] at h
-      split
-      · rename_i x1 rest hs1
-        simp only [hs1] at h
-        rw [absorb_congr x0 dsObserve fun y hy ↦ h y (List.mem_append_left _ hy)]
-        rcases hsp0 : absorb (m := Option) F s.sponge x0 dsObserve with _ | sp0
+      rw [absorb_congr _ dsObserve fun y hy ↦ h y (List.mem_append_left _ hy)]
+      rcases hsp0 : absorb (m := Option) F s.sponge (digestHalves root).1 dsObserve with _ | sp0
+      · rfl
+      · simp only [Option.bind_some]
+        simp only [hsp0] at h
+        rw [absorb_congr _ dsObserve fun y hy ↦
+          h y (List.mem_append_right _ (List.mem_append_left _ hy))]
+        rcases hsp1 : absorb (m := Option) F sp0 (digestHalves root).2 dsObserve with _ | sp1
         · rfl
         · simp only [Option.bind_some]
-          simp only [hsp0] at h
-          rw [absorb_congr x1 dsObserve fun y hy ↦
-            h y (List.mem_append_right _ (List.mem_append_left _ hy))]
-          rcases hsp1 : absorb (m := Option) F sp0 x1 dsObserve with _ | sp1
-          · rfl
-          · simp only [Option.bind_some]
-            simp only [hsp1] at h
-            exact replayU_congr k _ fun y hy ↦
-              h y (List.mem_append_right _ (List.mem_append_right _ hy))
-      · rfl
+          simp only [hsp1] at h
+          exact replayU_congr k _ fun y hy ↦
+            h y (List.mem_append_right _ (List.mem_append_right _ hy))
     · rfl
   | .query i ps k, s, h => by
     simp only [replayU, replayIn] at h ⊢
