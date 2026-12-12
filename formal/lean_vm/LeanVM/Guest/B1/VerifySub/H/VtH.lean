@@ -89,10 +89,10 @@ noncomputable def H0 : Tables.VtHonest where
   rows := S.rowsN
   S := S.s4.state
   ev := claimedBytecodeValue c.freshClaim
-  xs4 := S.xsT.take 4
-  bcW := (S.xsT.drop 4).take 10
-  xsR := (S.xsT.drop 14).take (3 * S.nT)
-  evsT := Tables.chunks (tables.map (·.width)) (S.xsT.drop (14 + 3 * S.nT))
+  xs5 := S.xsT.take 5
+  bcW := (S.xsT.drop 5).take 10
+  xsR := (S.xsT.drop 15).take (3 * S.nT)
+  evsT := Tables.chunks (tables.map (·.width)) (S.xsT.drop (15 + 3 * S.nT))
   bus := S.bus
   claims := S.claims
   S' := S.s4.state
