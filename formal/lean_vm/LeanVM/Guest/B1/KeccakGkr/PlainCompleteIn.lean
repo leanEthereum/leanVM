@@ -30,9 +30,9 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL)
 @[expose] public section
 
 /-- Both specializations are straight leaves loading the cursor below `2n`, the input run and the
-point below `n`, returning the run of their last permutation from `.n (24n - 3)` first. -/
-theorem plain_ok : ∀ n ∈ [4, 6], RunLeafOk (plainName n) [(1, 2 * n), (0, 13), (3, n)] (24 * n + 15)
-    (24 * n - 3) (24 * n + 16) 0 13 := by
+point below `n`, returning the run of their last permutation from `.n (39n - 7)` first. -/
+theorem plain_ok : ∀ n ∈ [4, 6], RunLeafOk (plainName n) [(1, 2 * n), (0, 13), (3, n)] (39 * n + 14)
+    (39 * n - 7) (39 * n + 15) 0 13 := by
   intro n hn
   simp only [List.mem_cons, List.not_mem_nil, or_false] at hn
   rcases hn with rfl | rfl
