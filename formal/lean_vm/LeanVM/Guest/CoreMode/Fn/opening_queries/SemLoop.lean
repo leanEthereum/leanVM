@@ -272,7 +272,7 @@ theorem oqLoop0_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
 theorem oqLoop1A_split (s : Oq) (rows : List FnId) :
     oqLoop1A s rows = ([.atom (.mul (.n 10) (.n oqLinks) (.n oqX)), .atom (.mul (.n 11) (.n 10) (.n oqX))] ++
       oqSlotT (.n oqQueries) (.n oqNLast) 12 ++ oqSlotT (.n oqQueries) (.n oqNLast) 19) ++
-      [.dispatch (.n oqZeros) rows [.n oqCoefs, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] ++
+      [.dispatch (.n oqZeros) rows [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29]] ++
       (oqWalkT s (.n 17) (.n 11) (oqPv s oqAa) (.n 13) (.n oqTabs) (.n oqCap) (.n oqFlags) true 0 26
         (oqBd s oqAa + 4) oqAa true ++
       oqWalkT s (.n 24) (.n 11) (.n oqAa) (.n 20) (.n oqTabs) (.n oqCap) (.n oqFlags) false 1 28
@@ -296,7 +296,7 @@ theorem oqLoop1A_post_flat (s : Oq) :
 /-- **A level-0 iteration's calls**: none but its rows' dispatch. -/
 theorem oqLoop1A_calls {s : Oq} {rows : List FnId} {args rets : List V} :
     (∀ f, Stmt.call f args rets ∉ oqLoop1A s rows) ∧ ∀ x fs, Stmt.dispatch x fs args rets ∈ oqLoop1A s rows →
-      fs = rows ∧ args = [.n oqCoefs, .n 17, .n 24] ∧ rets = [.n 26, .n 27, .n 28, .n 29] := by
+      fs = rows ∧ args = [.n oqEqw, .n 17, .n 24] ∧ rets = [.n 26, .n 27, .n 28, .n 29] := by
   rw [oqLoop1A_split]
   refine ⟨fun f h ↦ ?_, fun x fs h ↦ ?_⟩
   · rcases List.mem_append.mp h with h | h
@@ -362,7 +362,7 @@ theorem oqLoop1_semF {κ : ℕ} (L : MemoryImage κ) {rd : Reader} (hrd : rd = L
   have hprev : LoadHolds rd (σ (.n 11)) 0 (σ (oqPv s oqAa)) := hWa.atom oqWalkT_mem_prev
   obtain ⟨hguard, hnext⟩ := oqGuard_hc (rd := rd) hpar hps hAC (g := g)
     fun a h ↦ by unfold oqLoop1A; exact List.mem_append_right _ h
-  have hdisp : Stmt.dispatch (.n oqZeros) rows [.n oqCoefs, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29] ∈
+  have hdisp : Stmt.dispatch (.n oqZeros) rows [.n oqEqw, .n 17, .n 24] [.n 26, .n 27, .n 28, .n 29] ∈
       oqLoop1A s rows := by unfold oqLoop1A; simp
   refine
     { own := fun S hS ↦ ?_

@@ -168,7 +168,7 @@ theorem wordBytes_valLanes_append {p q r s c : UInt64} (hp : p >>> 16 = 0) (hs :
 /-- A slot's value: its first cell's sixteen bytes, then its second cell's first two. -/
 theorem slotValue_eq (a b : E) :
     slotValue a b = K.toBytes (a.limb 0) ++ K.toBytes (a.limb 1) ++ (K.toBytes (b.limb 0)).take 2 := by
-  simp [slotValue, placedBytes, E.toBytes, K.toBytes, List.take_append, List.take_of_length_le]
+  simp [slotValue, placedBytes, K.toBytes, List.take_append, List.take_of_length_le]
 
 /-! ## The row -/
 
@@ -215,11 +215,14 @@ tail cell's low limb and its high limb's low `32` bits are zero, both slots are 
 two output cells hold, at byte `2c`, the value one permutation of `thBlock` gives. -/
 theorem th_iff {c : Fin 8} {c0 t a t0 t1 t2 t3 s0 s1 u0 u1 o0 o1 : E} :
     KeccakHolds (thFlags c) (thWords c0 t a t0 t1 t2 t3 s0 s1 u0 u1) [o0, o1] ↔
-      (a.limb 1 = 0 ∧ t0.limb 0 = 0 ∧ (t0.limb 1).lane &&& 0xFFFFFFFF = 0 ∧ SlotTail s1 ∧
-          SlotTail u1) ∧
+      TopsZero (cellsOf (thWords c0 t a t0 t1 t2 t3 s0 s1 u0 u1)) ∧
+        (a.limb 1 = 0 ∧ t0.limb 0 = 0 ∧ (t0.limb 1).lane &&& 0xFFFFFFFF = 0 ∧ SlotTail s1 ∧
+          SlotTail u1) ∧ o0.limb 2 = 0 ∧ o1.limb 2 = 0 ∧
         placedBytes c o0 o1 = outputValue (keccakF1600 (xorRate zeroState
           (thBlock c0 t a t0 s0 s1 u0 u1 [t1, t2, t3, word (2 ^ 63) 0]))) := by
   rw [keccakHolds_val (thFlags_val c), keccakWrites_placed (thFlags_place c)]
+  simp only [List.getD_cons_zero, List.getD_cons_succ]
+  refine and_congr_right fun _ ↦ ?_
   set ws := thWords c0 t a t0 t1 t2 t3 s0 s1 u0 u1
   have hR : ValReads (cellsOf ws) ↔
       a.limb 1 = 0 ∧ t0.limb 0 = 0 ∧ (t0.limb 1).lane &&& 0xFFFFFFFF = 0 ∧ SlotTail s1 ∧
@@ -228,12 +231,12 @@ theorem th_iff {c : Fin 8} {c0 t a t0 t1 t2 t3 s0 s1 u0 u1 o0 o1 : E} :
       SlotTail s1 ∧ SlotTail u1 ↔ _
     simp only [word_zero, true_and]
   rw [hR]
-  refine and_congr_right fun ⟨_, _, h9, hs, hu⟩ ↦ ?_
+  refine and_congr_right fun ⟨_, _, h9, hs, hu⟩ ↦ and_congr_right fun _ ↦ and_congr_right fun _ ↦ ?_
   let blk : List E :=
-    [c0, t, E.ofLimbs (a.limb 0) (K.ofLane (s0.limb 0).lane),
-      E.ofLimbs (K.ofLane (s0.limb 1).lane) (K.ofLane ((s1.limb 0).lane ||| (u0.limb 0).lane <<< 16)),
+    [c0, t, E.ofLimbs (a.limb 0) (K.ofLane (s0.limb 0).lane) 0,
+      E.ofLimbs (K.ofLane (s0.limb 1).lane) (K.ofLane ((s1.limb 0).lane ||| (u0.limb 0).lane <<< 16)) 0,
       E.ofLimbs (K.ofLane ((u0.limb 0).lane >>> 48 ||| (u0.limb 1).lane <<< 16))
-        (K.ofLane ((t0.limb 1).lane ||| (u0.limb 1).lane >>> 48 ||| (u1.limb 0).lane <<< 16)),
+        (K.ofLane ((t0.limb 1).lane ||| (u0.limb 1).lane >>> 48 ||| (u1.limb 0).lane <<< 16)) 0,
       t1, t2, t3, word (2 ^ 63) 0]
   have hI : ∀ k : Fin 13, valCells (cellsOf ws) k =
       cellsOfState zeroState false k + if k.val < 9 then blk.getD k 0 else 0 := by
@@ -246,7 +249,6 @@ theorem th_iff {c : Fin 8} {c0 t a t0 t1 t2 t3 s0 s1 u0 u1 o0 o1 : E} :
       slotValue_eq, K.toBytes, lane_ofLane, List.append_assoc]
     rw [wordBytes_valLanes_append hs.1 hu.1 h9]
   rw [stateOfCells_xor hI, hB]
-  exact Iff.rfl
 
 /-! ## The padding -/
 
@@ -342,14 +344,14 @@ the step over the prefix of the slot's value. -/
 theorem th_one (h : KeccakHolds (thFlags c)
       (thWords c0 t a (word 0 0) (word 0 0) (word 0 0) (word 0 0) x0 x1 (word 1 0) (word 0 0)) [o0, o1]) :
     placedBytes c o0 o1 = kstep (thPre c0 t a) (slotValue x0 x1) := by
-  rw [(th_iff.mp h).2, thBlock_one]
+  rw [(th_iff.mp h).2.2.2.2, thBlock_one]
   rfl
 
 /-- **A two-value row** (a Merkle node): the step over the prefix of the two slots' values. -/
 theorem th_two (h : KeccakHolds (thFlags c)
       (thWords c0 t a (word 0 (2 ^ 32)) (word 0 0) (word 0 0) (word 0 0) x0 x1 y0 y1) [o0, o1]) :
     placedBytes c o0 o1 = kstep (thPre c0 t a) (slotValue x0 x1 ++ slotValue y0 y1) := by
-  rw [(th_iff.mp h).2, thBlock_two]
+  rw [(th_iff.mp h).2.2.2.2, thBlock_two]
   rfl
 
 /-- **The encoding row**: the step over the prefix of the slot's value and the counter's four bytes
@@ -359,32 +361,38 @@ theorem th_enc {cb : List UInt8} (hcb : cb.length = 4)
     (h : KeccakHolds (thFlags c)
       (thWords c0 t (word 0 0) (word 0 0) (word 0 0) (word 0 0) (word 0 0) x0 x1 y0 y1) [o0, o1]) :
     placedBytes c o0 o1 = kstep (thPre c0 t (word 0 0)) (slotValue x0 x1 ++ cb) := by
-  rw [(th_iff.mp h).2, thBlock_enc hcb hy]
+  rw [(th_iff.mp h).2.2.2.2, thBlock_enc hcb hy]
   rfl
 
 /-- **A one-value row holds** when the address word is in `K`, the slot is canonical and the output
 cells hold the step's value at byte `2c`. -/
 theorem th_one_holds (ha : a.limb 1 = 0) (hx : SlotTail x1)
+    (ht : TopsZero (cellsOf (thWords c0 t a (word 0 0) (word 0 0) (word 0 0) (word 0 0) x0 x1 (word 1 0)
+      (word 0 0)))) (ho0 : o0.limb 2 = 0) (ho1 : o1.limb 2 = 0)
     (hp : placedBytes c o0 o1 = kstep (thPre c0 t a) (slotValue x0 x1)) :
     KeccakHolds (thFlags c)
       (thWords c0 t a (word 0 0) (word 0 0) (word 0 0) (word 0 0) x0 x1 (word 1 0) (word 0 0)) [o0, o1] :=
-  th_iff.mpr ⟨⟨ha, rfl, by decide, hx, slotTail_zero⟩, by rw [hp, thBlock_one]; rfl⟩
+  th_iff.mpr ⟨ht, ⟨ha, rfl, by decide, hx, slotTail_zero⟩, ho0, ho1, by rw [hp, thBlock_one]; rfl⟩
 
 /-- **A two-value row holds** when both slots are canonical. -/
 theorem th_two_holds (ha : a.limb 1 = 0) (hx : SlotTail x1) (hy : SlotTail y1)
+    (ht : TopsZero (cellsOf (thWords c0 t a (word 0 (2 ^ 32)) (word 0 0) (word 0 0) (word 0 0) x0 x1 y0 y1)))
+    (ho0 : o0.limb 2 = 0) (ho1 : o1.limb 2 = 0)
     (hp : placedBytes c o0 o1 = kstep (thPre c0 t a) (slotValue x0 x1 ++ slotValue y0 y1)) :
     KeccakHolds (thFlags c)
       (thWords c0 t a (word 0 (2 ^ 32)) (word 0 0) (word 0 0) (word 0 0) x0 x1 y0 y1) [o0, o1] :=
-  th_iff.mpr ⟨⟨ha, rfl, by decide, hx, hy⟩, by rw [hp, thBlock_two]; rfl⟩
+  th_iff.mpr ⟨ht, ⟨ha, rfl, by decide, hx, hy⟩, ho0, ho1, by rw [hp, thBlock_two]; rfl⟩
 
 /-- **The encoding row holds** when both slots are canonical and the counter slot holds the
 counter's bytes and the padding. -/
 theorem th_enc_holds {cb : List UInt8} (hcb : cb.length = 4)
     (hyv : slotValue y0 y1 = cb ++ 1 :: List.replicate 13 0) (hx : SlotTail x1) (hy : SlotTail y1)
+    (ht : TopsZero (cellsOf (thWords c0 t (word 0 0) (word 0 0) (word 0 0) (word 0 0) (word 0 0) x0 x1 y0 y1)))
+    (ho0 : o0.limb 2 = 0) (ho1 : o1.limb 2 = 0)
     (hp : placedBytes c o0 o1 = kstep (thPre c0 t (word 0 0)) (slotValue x0 x1 ++ cb)) :
     KeccakHolds (thFlags c)
       (thWords c0 t (word 0 0) (word 0 0) (word 0 0) (word 0 0) (word 0 0) x0 x1 y0 y1) [o0, o1] :=
-  th_iff.mpr ⟨⟨rfl, rfl, by decide, hx, hy⟩, by rw [hp, thBlock_enc hcb hyv]; rfl⟩
+  th_iff.mpr ⟨ht, ⟨rfl, rfl, by decide, hx, hy⟩, ho0, ho1, by rw [hp, thBlock_enc hcb hyv]; rfl⟩
 
 end Rows
 
@@ -423,26 +431,35 @@ theorem th_enc_sat {cb : List UInt8} (hcb : cb.length = 4)
 /-- A one-value row's command holds (`th_one_holds`). -/
 theorem th_one_sat_of (ha : (a.eval ρ).limb 1 = 0) (hx : SlotTail (x1.eval ρ))
     (hp : placedBytes c (o0.eval ρ) (o1.eval ρ) =
-      kstep (thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ)) (slotValue (x0.eval ρ) (x1.eval ρ))) :
+      kstep (thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ)) (slotValue (x0.eval ρ) (x1.eval ρ)))
+    (ht : TopsZero (cellsOf (thWords (c0.eval ρ) (t.eval ρ) (a.eval ρ) (word 0 0) (word 0 0) (word 0 0)
+      (word 0 0) (x0.eval ρ) (x1.eval ρ) (word 1 0) (word 0 0))))
+    (ho0 : (o0.eval ρ).limb 2 = 0) (ho1 : (o1.eval ρ).limb 2 = 0) :
     (Cmd.keccak (thIns c0 t a zeroRun [x0, x1] pad1) [o0, o1] (thFlags c)).Sat rd ρ :=
-  ⟨rfl, by fin_cases c <;> rfl, th_one_holds ha hx hp⟩
+  ⟨rfl, by fin_cases c <;> rfl, th_one_holds ha hx ht ho0 ho1 hp⟩
 
 /-- A node's command holds (`th_two_holds`). -/
 theorem th_two_sat_of (ha : (a.eval ρ).limb 1 = 0) (hx : SlotTail (x1.eval ρ))
     (hy : SlotTail (y1.eval ρ))
     (hp : placedBytes c (o0.eval ρ) (o1.eval ρ) = kstep (thPre (c0.eval ρ) (t.eval ρ) (a.eval ρ))
-      (slotValue (x0.eval ρ) (x1.eval ρ) ++ slotValue (y0.eval ρ) (y1.eval ρ))) :
+      (slotValue (x0.eval ρ) (x1.eval ρ) ++ slotValue (y0.eval ρ) (y1.eval ρ)))
+    (ht : TopsZero (cellsOf (thWords (c0.eval ρ) (t.eval ρ) (a.eval ρ) (word 0 (2 ^ 32)) (word 0 0) (word 0 0)
+      (word 0 0) (x0.eval ρ) (x1.eval ρ) (y0.eval ρ) (y1.eval ρ))))
+    (ho0 : (o0.eval ρ).limb 2 = 0) (ho1 : (o1.eval ρ).limb 2 = 0) :
     (Cmd.keccak (thIns c0 t a ntTail [x0, x1] [y0, y1]) [o0, o1] (thFlags c)).Sat rd ρ :=
-  ⟨rfl, by fin_cases c <;> rfl, th_two_holds ha hx hy hp⟩
+  ⟨rfl, by fin_cases c <;> rfl, th_two_holds ha hx hy ht ho0 ho1 hp⟩
 
 /-- The encoding's command holds (`th_enc_holds`). -/
 theorem th_enc_sat_of {cb : List UInt8} (hcb : cb.length = 4)
     (hyv : slotValue (y0.eval ρ) (y1.eval ρ) = cb ++ 1 :: List.replicate 13 0)
     (hx : SlotTail (x1.eval ρ)) (hy : SlotTail (y1.eval ρ))
     (hp : placedBytes c (o0.eval ρ) (o1.eval ρ) =
-      kstep (thPre (c0.eval ρ) (t.eval ρ) (word 0 0)) (slotValue (x0.eval ρ) (x1.eval ρ) ++ cb)) :
+      kstep (thPre (c0.eval ρ) (t.eval ρ) (word 0 0)) (slotValue (x0.eval ρ) (x1.eval ρ) ++ cb))
+    (ht : TopsZero (cellsOf (thWords (c0.eval ρ) (t.eval ρ) (word 0 0) (word 0 0) (word 0 0) (word 0 0)
+      (word 0 0) (x0.eval ρ) (x1.eval ρ) (y0.eval ρ) (y1.eval ρ))))
+    (ho0 : (o0.eval ρ).limb 2 = 0) (ho1 : (o1.eval ρ).limb 2 = 0) :
     (Cmd.keccak (thIns c0 t (kn 0) zeroRun [x0, x1] [y0, y1]) [o0, o1] (thFlags c)).Sat rd ρ :=
-  ⟨rfl, by fin_cases c <;> rfl, th_enc_holds hcb hyv hx hy hp⟩
+  ⟨rfl, by fin_cases c <;> rfl, th_enc_holds hcb hyv hx hy ht ho0 ho1 hp⟩
 
 end Cmds
 

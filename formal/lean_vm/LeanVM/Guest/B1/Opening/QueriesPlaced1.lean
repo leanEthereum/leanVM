@@ -15,7 +15,6 @@ import LeanVM.Guest.B1.Opening.QueriesComplete2
 import LeanVM.Guest.B1.Opening.QueriesComplete1
 import LeanVM.Guest.B1.Opening.WalkPath
 import LeanVM.Guest.B1.Bits.QueryWindowsHonest
-import LeanVM.Guest.B1.Opening.FoldAlg
 import LeanVM.Guest.Value.Bits
 import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.IntervalCases
@@ -31,8 +30,7 @@ import Mathlib.Tactic.IntervalCases
   values;
 * `oqSlot_block`: the slot's statements hold; `PosOk.walk`: the walk's run's address and block
   hold, loading from the region and the frame's own run;
-* `oqGuard_block`: a loop's guard at its honest values;
-* `QD.foldVal_eq`: the guest's fold of a deeper row is the specification's.
+* `oqGuard_block`: a loop's guard at its honest values.
 -/
 
 namespace LeanVM.Guest.B1
@@ -82,7 +80,7 @@ class `tie`, and where (the region `R`): its record at `queries` (`slot`), its w
 its link's cells (`link[lo]` the previous run's pointer `prev`, `link[lo + 1]` its own `ra`), its
 run at `ra`; the first path's cap leaf and flag, or the previous path's run; the split tables. -/
 structure PosOk (rd : Reader) (R : ℕ → Prop) (s : Oq) (cd n : ℕ) (queries tabs cap flags link : E)
-    (lo : ℕ) (rounds : List FoldRound) (slot tie : ℕ) (w pw : QW) (ra prev bp : E) : Prop where
+    (lo : ℕ) (alphas : List E) (slot tie : ℕ) (w pw : QW) (ra prev bp : E) : Prop where
   slot_lt : slot < n
   q_lt : w.1 < 2 ^ (s.pd + cd)
   sibs_len : w.2.2.length = s.pd
@@ -90,7 +88,7 @@ structure PosOk (rd : Reader) (R : ℕ → Prop) (s : Oq) (cd n : ℕ) (queries 
   wptr : LoadHolds rd queries (qWins + slot) bp
   wins : ∀ i ≤ oqNpw s, LoadHolds rd bp i (gen ^ qwVal (s.pd + cd) cd w.1 i)
   mark : LoadHolds rd queries (qMark + slot) 1
-  fold : LoadHolds rd queries (qFold + slot) (qwFold s.base rounds w)
+  fold : LoadHolds rd queries (qFold + slot) (qwFold s.base alphas w)
   lprev : LoadHolds rd link lo prev
   lra : LoadHolds rd link (lo + 1) ra
   run : RunAt rd ra s.pd cd w
@@ -161,9 +159,9 @@ theorem oqSlot_pops (queriesV nLastV : V) (k : ℕ) :
 section Walk
 
 variable {R : ℕ → Prop} {s : Oq} {cd n : ℕ} {queries tabs cap flags link : E} {lo : ℕ}
-  {rounds : List FoldRound} {slot tie : ℕ} {w pw : QW} {ra prev bp : E}
+  {alphas : List E} {slot tie : ℕ} {w pw : QW} {ra prev bp : E}
 
-theorem PosOk.tie_lt (H : PosOk rd R s cd n queries tabs cap flags link lo rounds slot tie w pw
+theorem PosOk.tie_lt (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie w pw
     ra prev bp) : tie < s.pd + 2 := by
   rcases H.tied with ⟨h, -⟩ | ⟨h, -⟩ | ⟨t, ht, h, -⟩ <;> omega
 
@@ -181,7 +179,7 @@ theorem RunAt.idx {p : E} {pd cd : ℕ} {w : QW} (h : RunAt rd p pd cd w) (hq : 
   rwa [qwNp_add] at this
 
 /-- **The tie's class has what it needs.** -/
-theorem PosOk.tieOk (H : PosOk rd R s cd n queries tabs cap flags link lo rounds slot tie w pw
+theorem PosOk.tieOk (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie w pw
     ra prev bp) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) (hcd : cd ≤ 8) :
     WV.TieOk rd (posWV rd s cd tabs cap flags tie w pw ra prev bp) := by
   have h8 : (2 : ℕ) ^ 8 ≤ 2 ^ κ := Nat.pow_le_pow_right (by norm_num) hκ
@@ -195,7 +193,7 @@ theorem PosOk.tieOk (H : PosOk rd R s cd n queries tabs cap flags link lo rounds
   · exact Or.inr (Or.inr ⟨t, ht, h2, hrun, htd, H.split, hpq⟩)
 
 /-- **Where the walk loads**: in the region and the frame's own run. -/
-theorem PosOk.walkQ (H : PosOk rd R s cd n queries tabs cap flags link lo rounds slot tie w pw
+theorem PosOk.walkQ (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie w pw
     ra prev bp) (Own : ℕ → Prop) (hown : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own ra off) :
     WV.WalkQ (InR fun i ↦ R i ∨ Own i) (posWV rd s cd tabs cap flags tie w pw ra prev bp) link
       (queries * gen ^ slot) lo := by
@@ -226,7 +224,7 @@ theorem PosOk.walkQ (H : PosOk rd R s cd n queries tabs cap flags link lo rounds
 
 /-- **A position's walk holds**: its run's address and its block, loading from the region and the
 frame's own run. -/
-theorem PosOk.walk (H : PosOk rd R s cd n queries tabs cap flags link lo rounds slot tie w pw
+theorem PosOk.walk (H : PosOk rd R s cd n queries tabs cap flags link lo alphas slot tie w pw
     ra prev bp) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) (hcd : cd ≤ 8) (hpd : s.pd = 6 * oqNpw s)
     (hpd24 : s.pd ≤ 24) (Own : ℕ → Prop) (hown : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own ra off)
     {pad ld : Bool} {A d0 pr : ℕ} {prevV : V}
@@ -278,43 +276,9 @@ theorem oqGuard_block {g : ℕ} {x N : E} (h0 : σ (.n oqX) = x) (h1 : σ (.n oq
   · show σ (.n (g + 4)) = σ (.n oqX) * σ (.n (g + 3))
     rw [g4, h0, g3]
 
-/-! ## A deeper row's fold -/
-
-theorem getD_extRow : ∀ (l : List K) (i : ℕ), 2 * i + 1 < l.length →
-    (extRow l).getD i 0 = E.ofLimbs (l.getD (2 * i) 0) (l.getD (2 * i + 1) 0)
-  | c0 :: c1 :: rest, 0, _ => by simp [extRow]
-  | c0 :: c1 :: rest, i + 1, h => by
-    rw [extRow, List.getD_cons_succ, getD_extRow rest i (by simp at h; omega)]
-    simp only [show 2 * (i + 1) = 2 * i + 1 + 1 by omega, List.getD_cons_succ]
-  | [_], _, h => by simp at h
-  | [], _, h => by simp at h
-
-theorem length_extRow' : ∀ l : List K, (extRow l).length = l.length / 2
-  | _ :: _ :: rest => by simp only [extRow, List.length_cons, length_extRow' rest]; omega
-  | [_] => by simp [extRow]
-  | [] => rfl
-
 namespace QD
 
 variable (d : QD)
-
-/-- **The guest's fold of the honest values is the specification's.** -/
-theorem foldVal_eq (hs : d.s.RowShape) (hb : d.s.base ≠ 1)
-    (hrow : d.row.length = rowLen d.s.base d.s.folds) (hrl : d.rounds.length = d.s.folds) :
-    d.foldVal = foldRow (lanesOf d.s.base d.row) (K.ofBits d.q) d.rounds := by
-  have hf1 : 1 ≤ d.s.folds := by rcases hs with ⟨-, h⟩ | ⟨-, h⟩ <;> omega
-  have hI : d.s.I = 2 ^ d.s.folds := rfl
-  have h2 : 2 ^ d.s.folds = 2 * 2 ^ (d.s.folds - 1) := by rw [← pow_succ']; congr 1; omega
-  rw [foldRow_eq, foldVal]
-  refine guestFold_value hrl hf1 ?_ (acc := d.acc) (ts := d.t) (fun j _ ↦ rfl) (fun m hm ↦ ?_)
-    (fun j _ m _ ↦ rfl)
-  · unfold lanesOf; unfold rowLen at hrow
-    simp only [hb, ↓reduceIte] at hrow ⊢
-    rw [length_extRow', hrow]; omega
-  · unfold acc lane0 lanesOf cell
-    unfold rowLen at hrow
-    simp only [hb, ↓reduceIte] at hrow ⊢
-    rw [getD_extRow _ _ (by omega), getD_extRow _ _ (by omega)]
 
 /-- The padding run a row emits. -/
 theorem pad_of_emit {σ : Val} (he : d.emit = true) (hv : d.Hv σ) :
@@ -335,8 +299,8 @@ theorem pad_of_emit {σ : Val} (he : d.emit = true) (hv : d.Hv σ) :
     interval_cases i <;> rfl
 
 theorem rowLen_eq (hs : d.s.RowShape) : rowLen d.s.base d.s.folds = 2 * d.s.ncells := by
-  rcases shape_nums hs with ⟨hb, hI, hn, -⟩ | ⟨hb, hI, hn, -⟩ <;>
-    simp [rowLen, hb, ← hI, Oq.I, hn]
+  have e : 2 ^ d.s.folds = d.s.I := rfl
+  rcases shape_nums hs with ⟨hb, hI, hn, -⟩ | ⟨hb, hI, hn, -⟩ <;> simp [rowLen, hb, e, hI, hn]
 
 end QD
 

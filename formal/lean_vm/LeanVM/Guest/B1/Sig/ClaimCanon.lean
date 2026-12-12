@@ -15,8 +15,9 @@ import LeanVM.Guest.Value.KeccakLayout
 public import LeanVM.Guest.Value.KeccakSponge
 import LeanVM.Guest.Value.KeccakInj
 import LeanVM.Guest.Value.FieldBits
+import LeanVM.Guest.Value.Tower
 public import LeanVM.Semantics.KeccakBytes
-import LeanVM.Parameters.Field
+public import LeanVM.Parameters.Field
 import Common.Codec
 import Common.Lanes
 import Mathlib.Tactic.IntervalCases
@@ -60,9 +61,9 @@ theorem cellByte_eq (x : E) {r : ℕ} (hr : r < 16) :
     cellByte x r = if r < 8 then byteOf x.c0.lane r else byteOf x.c1.lane (r - 8) := by
   unfold cellByte
   split_ifs with h
-  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 2) = 0 from Fin.ext (by simp; omega), Nat.mod_eq_of_lt h]
+  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 3) = 0 from Fin.ext (by simp; omega), Nat.mod_eq_of_lt h]
     exact LeanVM.RpmVcv.wordBytes_getD _ _ h
-  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 2) = 1 from Fin.ext (by simp; omega),
+  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 3) = 1 from Fin.ext (by simp; omega),
       show r % 8 = r - 8 by omega]
     exact LeanVM.RpmVcv.wordBytes_getD _ _ (by omega)
 
@@ -73,15 +74,16 @@ theorem cellByte_hi (x : E) {r : ℕ} (h8 : 8 ≤ r) (hr : r < 16) :
     cellByte x r = byteOf x.c1.lane (r - 8) := by
   rw [cellByte_eq x hr]; simp [show ¬r < 8 by omega]
 
-theorem eq_of_cellByte {x y : E} (h : ∀ r < 16, cellByte x r = cellByte y r) : x = y := by
+theorem eq_of_cellByte {x y : E} (hx : x.limb 2 = 0) (hy : y.limb 2 = 0)
+    (h : ∀ r < 16, cellByte x r = cellByte y r) : x = y := by
   have h0 : x.c0.lane = y.c0.lane := eq_of_bytes fun k hk ↦ by
     rw [← cellByte_lo x hk, ← cellByte_lo y hk]; exact h k (by omega)
   have h1 : x.c1.lane = y.c1.lane := eq_of_bytes fun k hk ↦ by
     have := h (k + 8) (by omega)
     rwa [cellByte_hi x (by omega) (by omega), cellByte_hi y (by omega) (by omega), Nat.add_sub_cancel]
       at this
-  obtain ⟨⟨a⟩, ⟨b⟩⟩ := x
-  obtain ⟨⟨a'⟩, ⟨b'⟩⟩ := y
+  obtain ⟨⟨a⟩, ⟨b⟩, c⟩ := x
+  obtain ⟨⟨a'⟩, ⟨b'⟩, c'⟩ := y
   simp_all
 
 theorem byteOf_shl16 (w : UInt64) {k : ℕ} (hk : k < 8) :
@@ -135,12 +137,13 @@ section Products
 private theorem ofBits_toNat (w : UInt64) : K.ofBits w.toNat = K.ofLane w := by
   simp [K.ofBits]
 
-/-- `x^s` times a word below `2^(64 - s)`. -/
-theorem mul_x_pow {a : E} {s : ℕ} (hs : s < 64) (h1 : a.c1 = 0) (h0 : a.c0.lane.toNat < 2 ^ (64 - s)) :
-    a * word (2 ^ s) 0 = E.ofLimbs (K.ofLane (a.c0.lane <<< s.toUInt64)) 0 := by
-  obtain ⟨⟨w⟩, a1⟩ := a
-  simp only at h0 h1 ⊢
-  subst h1
+/-- `x^s` times a word of `K` below `2^(64 - s)`. -/
+theorem mul_x_pow {a : E} {s : ℕ} (hs : s < 64) (h1 : a.c1 = 0) (h2 : a.c2 = 0)
+    (h0 : a.c0.lane.toNat < 2 ^ (64 - s)) :
+    a * word (2 ^ s) 0 = E.ofLimbs (K.ofLane (a.c0.lane <<< s.toUInt64)) 0 0 := by
+  obtain ⟨⟨w⟩, a1, a2⟩ := a
+  simp only at h0 h1 h2 ⊢
+  subst h1 h2
   have hm : 2 ^ s * w.toNat < 2 ^ 64 := by
     calc 2 ^ s * w.toNat < 2 ^ s * 2 ^ (64 - s) := Nat.mul_lt_mul_of_pos_left h0 (by positivity)
       _ = 2 ^ 64 := by rw [← pow_add]; congr 1; omega
@@ -149,40 +152,37 @@ theorem mul_x_pow {a : E} {s : ℕ} (hs : s < 64) (h1 : a.c1 = 0) (h0 : a.c0.lan
     congr 1
     rw [UInt64.toNat_shiftLeft, Nat.toUInt64_eq, UInt64.toNat_ofNat_of_lt' (by unfold UInt64.size; omega),
       Nat.mod_eq_of_lt hs, Nat.shiftLeft_eq, mul_comm, Nat.mod_eq_of_lt (by rwa [mul_comm])]
-  change E.mul _ _ = _
-  simp only [E.mul, word, K.ofBits_zero, mul_zero, zero_mul, add_zero, hk]
+  rw [show (⟨⟨w⟩, 0, 0⟩ : E) = ofK (K.ofLane w) from rfl, show word (2 ^ s) 0 = ofK (K.ofBits (2 ^ s)) from rfl,
+    ← ofK_mul, hk, ofK_eq_ofLimbs]
 
-/-- `y⁻¹ = x + y`. -/
-theorem yInvW_eq : yInvW = E.ofLimbs g 1 := by decide
+/-- `y⁻¹ = y² + 1`. -/
+theorem yInvW_eq : yInvW = y⁻¹ := by rw [Value.y_inv]; decide
 
 /-- `y`. -/
-theorem yTowerW_eq : yTowerW = E.ofLimbs 0 1 := by decide
+theorem yTowerW_eq : yTowerW = y := by rw [Value.y_eq]; decide
 
-/-- `(0, a) · y⁻¹ = a`. -/
-theorem mul_yInvW {a : E} (h0 : a.c0 = 0) : a * yInvW = E.ofLimbs a.c1 0 := by
-  obtain ⟨a0, a1⟩ := a
-  simp only at h0
-  subst h0
-  rw [yInvW_eq]
-  change E.mul _ _ = _
-  simp only [E.mul, mul_one, zero_mul, zero_add, kAddSelf]
+/-- `(0, a, 0) · y⁻¹ = a`. -/
+theorem mul_yInvW {a : E} (h0 : a.c0 = 0) (h2 : a.c2 = 0) : a * yInvW = E.ofLimbs a.c1 0 0 := by
+  obtain ⟨a0, a1, a2⟩ := a
+  simp only at h0 h2
+  subst h0 h2
+  rw [yInvW_eq, show (⟨0, a1, 0⟩ : E) = E.ofLimbs 0 a1 0 from rfl, Value.ofLimbs_mul_y_inv, zero_add]
 
-/-- `a · y = (0, a)` for `a` in `K`. -/
-theorem mul_yTowerW {a : E} (h1 : a.c1 = 0) : a * yTowerW = E.ofLimbs 0 a.c0 := by
-  obtain ⟨a0, a1⟩ := a
-  simp only at h1
-  subst h1
-  rw [yTowerW_eq]
-  change E.mul _ _ = _
-  simp only [E.mul, mul_one, mul_zero, zero_mul, add_zero]
+/-- `a · y = (0, a, 0)` for `a` in `K`. -/
+theorem mul_yTowerW {a : E} (h1 : a.c1 = 0) (h2 : a.c2 = 0) : a * yTowerW = E.ofLimbs 0 a.c0 0 := by
+  obtain ⟨a0, a1, a2⟩ := a
+  simp only at h1 h2
+  subst h1 h2
+  rw [yTowerW_eq, show (⟨a0, 0, 0⟩ : E) = E.ofLimbs a0 0 0 from rfl, Value.ofLimbs_mul_y, add_zero]
 
-/-- `HI32_X16`'s limbs: `x^-15`, `x^-16`. -/
-private theorem hi32x16W_eq : hi32x16W = E.ofLimbs (g * (hi32x16W.c1)) hi32x16W.c1 := by decide
-private theorem hi32x16W_inv : K.ofBits (2 ^ 16) * hi32x16W.c1 = 1 := by decide
+/-- `HI32_X16`'s limbs: `x^-16 · y⁻¹`. -/
+private theorem hi32x16W_eq : hi32x16W = y⁻¹ * ofK hi32x16W.c0 := by
+  rw [Value.y_inv, ofK_eq_ofLimbs, mul_limbs]; decide
+private theorem hi32x16W_inv : K.ofBits (2 ^ 16) * hi32x16W.c0 = 1 := by decide
 
-/-- `(0, x^16 t) · HI32_X16 = t`: a value read's cell 4 brought down to bit 16. -/
-theorem mul_hi32x16W {a : E} (h0 : a.c0 = 0) (h16 : a.c1.lane.toNat % 2 ^ 16 = 0) :
-    a * hi32x16W = E.ofLimbs (K.ofLane (a.c1.lane >>> 16)) 0 := by
+/-- `(0, x^16 t, 0) · HI32_X16 = t`: a value read's cell 4 brought down to bit 16. -/
+theorem mul_hi32x16W {a : E} (h0 : a.c0 = 0) (h2 : a.c2 = 0) (h16 : a.c1.lane.toNat % 2 ^ 16 = 0) :
+    a * hi32x16W = E.ofLimbs (K.ofLane (a.c1.lane >>> 16)) 0 0 := by
   set t := a.c1.lane.toNat / 2 ^ 16
   have ht : a.c1.lane.toNat = 2 ^ 16 * t := by omega
   have hlt : 2 ^ 16 * t < 2 ^ 64 := ht ▸ a.c1.lane.toNat_lt
@@ -193,17 +193,10 @@ theorem mul_hi32x16W {a : E} (h0 : a.c0 = 0) (h16 : a.c1.lane.toNat % 2 ^ 16 = 0
     congr 1
     rw [UInt64.toNat_shiftRight, Nat.shiftRight_eq_div_pow]
     rfl
-  have hp : a.c1 * hi32x16W.c1 = K.ofLane (a.c1.lane >>> 16) := by
-    calc a.c1 * hi32x16W.c1 = K.ofBits t * (K.ofBits (2 ^ 16) * hi32x16W.c1) := by rw [ha]; ring
+  have hp : a.c1 * hi32x16W.c0 = K.ofLane (a.c1.lane >>> 16) := by
+    calc a.c1 * hi32x16W.c0 = K.ofBits t * (K.ofBits (2 ^ 16) * hi32x16W.c0) := by rw [ha]; ring
       _ = _ := by rw [hi32x16W_inv, mul_one, hs]
-  obtain ⟨a0, a1⟩ := a
-  simp only at h0 hp
-  subst h0
-  rw [hi32x16W_eq]
-  change E.mul _ _ = _
-  simp only [E.mul, zero_mul, zero_add, hp]
-  congr 1
-  rw [← hp, show a1 * (g * hi32x16W.c1) = a1 * hi32x16W.c1 * g by ring, kAddSelf]
+  rw [hi32x16W_eq, ← mul_assoc, ← yInvW_eq, mul_yInvW h0 h2, Value.ofLimbs_mul_ofK, hp, zero_mul]
 
 end Products
 
@@ -227,7 +220,7 @@ theorem byteOf_leLane (B : List UInt8) (l : ℕ) {k : ℕ} (hk : k < 8) :
 
 /-- Byte `r` of two lanes of bytes as a cell. -/
 theorem cellByte_lanes (B : List UInt8) (l l' : ℕ) {r : ℕ} (hr : r < 16) :
-    cellByte (E.ofLimbs (K.ofLane (littleEndianLane B l)) (K.ofLane (littleEndianLane B l'))) r =
+    cellByte (E.ofLimbs (K.ofLane (littleEndianLane B l)) (K.ofLane (littleEndianLane B l')) 0) r =
       if r < 8 then B.getD (8 * l + r) 0 else B.getD (8 * l' + (r - 8)) 0 := by
   rw [cellByte_eq _ hr]
   split_ifs with h
@@ -252,7 +245,9 @@ theorem packed_cellByte (p x : List UInt8) (m : ℕ) (hp : p.length = 18) (hx : 
     simp only [Node.packedClaimCells, hb, List.getD_cons_zero, List.getD_cons_succ] <;>
     first
     | (rw [cellByte_lanes _ _ _ hr]; split_ifs <;> first | omega | rfl | (congr 1; omega))
-    | (rw [h3, cellByte_lanes _ _ _ hr]; split_ifs <;> first | omega | rfl | (congr 1; omega))
+    | (rw [show E.ofLimbs (K.ofLane (littleEndianLane p 2)) 0 0 =
+          E.ofLimbs (K.ofLane (littleEndianLane p 2)) (K.ofLane (littleEndianLane p 3)) 0 by rw [← h3],
+        cellByte_lanes _ _ _ hr]; split_ifs <;> first | omega | rfl | (congr 1; omega))
 
 /-- leanXMSS's framing before the message: `0`, `len(ctx)`, `ctx`. -/
 def lxFrame : List UInt8 := [0, UInt8.ofNat LeanXmss.context.length] ++ LeanXmss.context
@@ -443,8 +438,9 @@ theorem cellsBytesRange_getD (H : List E) {a b k : ℕ} (hk : k < b - a) :
 
 private theorem length_cellsBytesRange {H : List E} (hl : H.length = 8) {a b : ℕ} (hb : b ≤ 128) :
     (Node.cellsBytesRange H a b).length = b - a := by
-  have : (H.flatMap E.toBytes).length = 128 := by
-    rw [show H.flatMap E.toBytes = cellsBytes H from rfl, length_cellsBytes, hl]
+  have : (H.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).length = 128 := by
+    rw [show (H.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)) = cellsBytes H from rfl,
+      length_cellsBytes, hl]
   simp only [Node.cellsBytesRange, List.length_take, List.length_drop, this]
   omega
 
@@ -479,17 +475,28 @@ theorem sp_ofCells_data {H : List E} (hl : H.length = 8) :
 private theorem getElem_eq_getD (L : List E) {n : ℕ} (h : n < L.length) : L[n] = L.getD n 0 := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
 
+/-- A word of a list whose words have zero top limbs has a zero top limb. -/
+theorem limb2_getD {L : List E} (h : ∀ c ∈ L, c.limb 2 = 0) (a : ℕ) : (L.getD a 0).limb 2 = 0 := by
+  rw [List.getD_eq_getElem?_getD]
+  cases hx : L[a]? with
+  | none => exact limb_zero 2
+  | some c => exact h c (List.mem_of_getElem? hx)
+
+/-- A claim's cells have zero top limbs. -/
+theorem packedClaimCells_limb2 (p x : List UInt8) (m : ℕ) : ∀ c ∈ Node.packedClaimCells p x m, c.limb 2 = 0 := by
+  simp [Node.packedClaimCells]
+
 /-- **Cells of a leanXMSS claim's shape are a claim's**: the claim read from them has them as its
 cells. -/
-theorem lx_of_shape {h0 h1 h2 h3 h4 h5 h6 h7 : E} (hs : LxShape h0 h1 h2 h3 h4 h5 h7) :
+theorem lx_of_shape {h0 h1 h2 h3 h4 h5 h6 h7 : E} (hs : LxShape h0 h1 h2 h3 h4 h5 h7)
+    (ht : ∀ c ∈ [h0, h1, h2, h3, h4, h5, h6, h7], c.limb 2 = 0) :
     (Node.LeanXmssClaim.ofCells [h0, h1, h2, h3, h4, h5, h6, h7]).cells = [h0, h1, h2, h3, h4, h5, h6, h7] := by
   obtain ⟨⟨s1, s2, s3⟩, s4, s5, s7⟩ := hs
   obtain ⟨dP, dR, dM⟩ := lx_ofCells_data (H := [h0, h1, h2, h3, h4, h5, h6, h7]) rfl
   apply List.ext_getElem (by simp [Node.LeanXmssClaim.cells, Node.packedClaimCells])
   intro a h1' h2'
   rw [getElem_eq_getD _ h1', getElem_eq_getD _ h2']
-  apply eq_of_cellByte
-  intro r hr
+  refine eq_of_cellByte (limb2_getD (packedClaimCells_limb2 _ _ _) a) (limb2_getD ht a) fun r hr => ?_
   have ha : a < 8 := by simpa using h2'
   rw [lx_cellByte _ ha hr, dP, dR, dM]
   have eP : ∀ k < 18, (Node.cellsBytesRange [h0, h1, h2, h3, h4, h5, h6, h7] 0 18).getD k 0 =
@@ -502,15 +509,15 @@ theorem lx_of_shape {h0 h1 h2 h3 h4 h5 h6 h7 : E} (hs : LxShape h0 h1 h2 h3 h4 h
     simp [-List.getD_eq_getElem?_getD, List.getD_cons_succ, List.getD_cons_zero, lxTpl, lxBlk, lxBlk0, eP, eR, eM, s1, s2, s3, s4, s5, s7]
 
 /-- **Cells of a leanSPHINCS claim's shape are a claim's.** -/
-theorem sp_of_shape {h0 h1 h2 h3 h4 h5 h6 h7 : E} (hs : SpShape h0 h1 h2 h3 h4 h7) :
+theorem sp_of_shape {h0 h1 h2 h3 h4 h5 h6 h7 : E} (hs : SpShape h0 h1 h2 h3 h4 h7)
+    (ht : ∀ c ∈ [h0, h1, h2, h3, h4, h5, h6, h7], c.limb 2 = 0) :
     (Node.LeanSphincsClaim.ofCells [h0, h1, h2, h3, h4, h5, h6, h7]).cells = [h0, h1, h2, h3, h4, h5, h6, h7] := by
   obtain ⟨⟨s1, s2, s3⟩, s4, s7⟩ := hs
   obtain ⟨dP, dR, dM⟩ := sp_ofCells_data (H := [h0, h1, h2, h3, h4, h5, h6, h7]) rfl
   apply List.ext_getElem (by simp [Node.LeanSphincsClaim.cells, Node.packedClaimCells])
   intro a h1' h2'
   rw [getElem_eq_getD _ h1', getElem_eq_getD _ h2']
-  apply eq_of_cellByte
-  intro r hr
+  refine eq_of_cellByte (limb2_getD (packedClaimCells_limb2 _ _ _) a) (limb2_getD ht a) fun r hr => ?_
   have ha : a < 8 := by simpa using h2'
   rw [sp_cellByte _ ha hr, dP, dR, dM]
   have eP : ∀ k < 18, (Node.cellsBytesRange [h0, h1, h2, h3, h4, h5, h6, h7] 0 18).getD k 0 =
@@ -584,14 +591,14 @@ theorem toNat_mod_of_lo32 {w : UInt64} (h : w &&& 0xFFFFFFFF = 0) : w.toNat % 2 
   rw [← Nat.mod_mod_of_dvd w.toNat (show 2 ^ 16 ∣ 2 ^ 32 by decide), this, Nat.zero_mod]
 
 /-- A slot's second cell, `(u, 0)` with `u` of 16 bits, times `x^16`. -/
-theorem mul_x16W {a : E} (h1 : a.c1 = 0) (h0 : a.c0.lane >>> 16 = 0) :
-    a * x16W = E.ofLimbs (K.ofLane (a.c0.lane <<< 16)) 0 :=
-  mul_x_pow (s := 16) (by omega) h1 (lt_of_lt_of_le (toNat_lt_of_shr16 h0) (by decide))
+theorem mul_x16W {a : E} (h1 : a.c1 = 0) (h2 : a.c2 = 0) (h0 : a.c0.lane >>> 16 = 0) :
+    a * x16W = E.ofLimbs (K.ofLane (a.c0.lane <<< 16)) 0 0 :=
+  mul_x_pow (s := 16) (by omega) h1 h2 (lt_of_lt_of_le (toNat_lt_of_shr16 h0) (by decide))
 
 /-- A slot's second cell times `x^32`. -/
-theorem mul_x32W {a : E} (h1 : a.c1 = 0) (h0 : a.c0.lane >>> 16 = 0) :
-    a * x32W = E.ofLimbs (K.ofLane (a.c0.lane <<< 32)) 0 :=
-  mul_x_pow (s := 32) (by omega) h1 (lt_of_lt_of_le (toNat_lt_of_shr16 h0) (by decide))
+theorem mul_x32W {a : E} (h1 : a.c1 = 0) (h2 : a.c2 = 0) (h0 : a.c0.lane >>> 16 = 0) :
+    a * x32W = E.ofLimbs (K.ofLane (a.c0.lane <<< 32)) 0 0 :=
+  mul_x_pow (s := 32) (by omega) h1 h2 (lt_of_lt_of_le (toNat_lt_of_shr16 h0) (by decide))
 
 private theorem val_of_odd {f : KeccakFlags} (h : f.odd = true) : f.val = false := by
   have := f.valid
@@ -608,8 +615,8 @@ theorem canon_rows {c : ℕ → E} {fV fQ : KeccakFlags} {s : KeccakState} (hfV 
       (c 2).c0.lane = (c 15).c0.lane ||| (c 0).c0.lane <<< 16 ∧
       (c 2).c1.lane = (c 0).c0.lane >>> 48 ||| (c 0).c1.lane <<< 16 ∧
       (c 3).c0.lane = (c 8).c1.lane ||| (c 0).c1.lane >>> 48 ||| (c 1).c0.lane <<< 16 := by
-  obtain ⟨⟨-, -, -, r9, ⟨t1, t1'⟩, ⟨t3, t3'⟩⟩, rfl⟩ := (keccakInput_val hfV _ _).mp hV
-  obtain ⟨-, hs⟩ := (keccakInput_noVal (val_of_odd hfQ) _ _).mp hQ
+  obtain ⟨-, ⟨-, -, -, r9, ⟨t1, t1'⟩, ⟨t3, t3'⟩⟩, rfl⟩ := (keccakInput_val hfV _ _).mp hV
+  obtain ⟨-, -, hs⟩ := (keccakInput_noVal (val_of_odd hfQ) _ _).mp hQ
   rw [hfQ] at hs
   have hl : ∀ l (hl : l < 25),
       ((valCells (cellsOf (canonV1 c)) ⟨laneCellIdx false l, laneCellIdx_lt false hl⟩).limb (laneLimb false l)).lane =
@@ -627,9 +634,9 @@ theorem check_row {f : KeccakFlags} {s : KeccakState} {c2 c3 c4 c5 c6 c7 x0 x1 x
     (h : keccakInput f (cellsOf [word 0 0, word 0 0, c2, c3, c4, c5, c6, c7, word 0 0, word 0 0, word 0 0,
       word 0 0, word 0 0, x0, x1, x2, x3]) = some s) :
     c2.c1 = 0 ∧ c4.c0 = 0 ∧ c4.c1.lane &&& 0xFFFFFFFF = 0 ∧ x1.c0.lane >>> 16 = 0 ∧ x1.c1 = 0 ∧
-      x3.c0.lane >>> 16 = 0 ∧ x3.c1 = 0 := by
-  obtain ⟨⟨r2, -, r4, r9, ⟨t1, t1'⟩, ⟨t3, t3'⟩⟩, -⟩ := (keccakInput_val hf _ _).mp h
-  exact ⟨r2, r4, r9, t1, t1', t3, t3'⟩
+      x3.c0.lane >>> 16 = 0 ∧ x3.c1 = 0 ∧ c2.c2 = 0 ∧ c4.c2 = 0 ∧ x1.c2 = 0 ∧ x3.c2 = 0 := by
+  obtain ⟨ht, ⟨r2, -, r4, r9, ⟨t1, t1'⟩, ⟨t3, t3'⟩⟩, -⟩ := (keccakInput_val hf _ _).mp h
+  exact ⟨r2, r4, r9, t1, t1', t3, t3', ht 2, ht 4, ht 14, ht 16⟩
 
 private theorem byte_tail {w : UInt64} (h : w >>> 16 = 0) : ∀ k, 2 ≤ k → k < 8 → byteOf w k = 0 :=
   fun _ h2 hk ↦ byteOf_tail h h2 hk
@@ -657,11 +664,11 @@ theorem canon_pshape {c : ℕ → E} {fV fQ : KeccakFlags} {s : KeccakState} (hf
 /-- **Cell 4's constant bytes**: its rebuild from `c[15]`, `c[12]` (a value read's cell 4) and FRAME. -/
 theorem canon_cell4 {c : ℕ → E} {d : E} {B : ℕ → UInt8} (hd : ∀ r < 16, cellByte d r = if r < 6 then 0 else B r)
     (t15 : (c 15).c0.lane >>> 16 = 0) (t15' : (c 15).c1 = 0) (r12 : (c 12).c0 = 0)
-    (r12' : (c 12).c1.lane &&& 0xFFFFFFFF = 0) (h4 : c 4 = c 15 + c 12 * hi32x16W + d) :
+    (r12' : (c 12).c1.lane &&& 0xFFFFFFFF = 0) (u12 : (c 12).c2 = 0) (h4 : c 4 = c 15 + c 12 * hi32x16W + d) :
     ∀ r, 6 ≤ r → r < 16 → cellByte (c 4) r = B r := by
   have b15 := byte_tail t15
   intro r h6 hr
-  rw [h4, cellByte_add, cellByte_add, mul_hi32x16W r12 (toNat_mod_of_lo32 r12'), hd r hr]
+  rw [h4, cellByte_add, cellByte_add, mul_hi32x16W r12 u12 (toNat_mod_of_lo32 r12'), hd r hr]
   interval_cases r <;> simp [cellByte_lo, cellByte_hi, t15', b15, byteOf_shr16]
 
 theorem lx_shape_rows {c : ℕ → E} {fV fQ fA fB : KeccakFlags} {s sA sB : KeccakState}
@@ -673,19 +680,21 @@ theorem lx_shape_rows {c : ℕ → E} {fV fQ fA fB : KeccakFlags} {s sA sB : Kec
     (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
     LxShape (c 0) (c 1) (c 2 + c 15) (c 3) (c 4) (c 5) (c 7) := by
   obtain ⟨t15, t15', -, -, -, -, -, -⟩ := canon_rows hfV hfQ hV hQ
-  obtain ⟨r20, r12, r12', t16, t16', t17, t17'⟩ := check_row hfA hA
-  obtain ⟨-, r13, r13', t18, t18', t19, t19'⟩ := check_row hfB hB
+  obtain ⟨r20, r12, r12', t16, t16', t17, t17', u20, u12, u16, -⟩ := check_row hfA hA
+  obtain ⟨-, r13, r13', t18, t18', t19, t19', -, u13, u18, u19⟩ := check_row hfB hB
   have b17 := byte_tail t17
   have b18 := byte_tail t18
   have b19 := byte_tail t19
   have b13 := byte_lo32 r13'
-  refine ⟨canon_pshape hfV hfQ hV hQ, canon_cell4 lxD3Frame_byte t15 t15' r12 r12' h4, ?_, ?_⟩
+  refine ⟨canon_pshape hfV hfQ hV hQ, canon_cell4 lxD3Frame_byte t15 t15' r12 r12' u12 h4, ?_, ?_⟩
   · intro r hr
-    rw [h5, cellByte_add, cellByte_add, cellByte_add, mul_x16W t16' t16, mul_yInvW r13, mul_yTowerW r20,
+    rw [h5, cellByte_add, cellByte_add, cellByte_add, mul_x16W t16' u16 t16, mul_yInvW r13 u13,
+      mul_yTowerW r20 u20,
       lxM0Frame_byte r (by omega)]
     interval_cases r <;> simp [cellByte_lo, byteOf_shl16, b13]
   · intro r h6 hr
-    rw [h7, cellByte_add, cellByte_add, cellByte_add, mul_x16W t18' t18, mul_x32W t19' t19, lxPad7_byte r hr]
+    rw [h7, cellByte_add, cellByte_add, cellByte_add, mul_x16W t18' u18 t18, mul_x32W t19' u19 t19,
+      lxPad7_byte r hr]
     interval_cases r <;> simp [cellByte_lo, cellByte_hi, byteOf_shl16, byteOf_shl32, t17', b17, b18, b19]
 
 theorem sp_shape_rows {c : ℕ → E} {fV fQ fA : KeccakFlags} {s sA : KeccakState}
@@ -695,12 +704,12 @@ theorem sp_shape_rows {c : ℕ → E} {fV fQ fA : KeccakFlags} {s sA : KeccakSta
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame) (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
     SpShape (c 0) (c 1) (c 2 + c 15) (c 3) (c 4) (c 7) := by
   obtain ⟨t15, t15', -, -, -, -, -, -⟩ := canon_rows hfV hfQ hV hQ
-  obtain ⟨-, r12, r12', t16, t16', t17, t17'⟩ := check_row hfA hA
+  obtain ⟨-, r12, r12', t16, t16', t17, t17', -, u12, -, u17⟩ := check_row hfA hA
   have b16 := byte_tail t16
   have b17 := byte_tail t17
-  refine ⟨canon_pshape hfV hfQ hV hQ, canon_cell4 spD3Frame_byte t15 t15' r12 r12' h4, ?_⟩
+  refine ⟨canon_pshape hfV hfQ hV hQ, canon_cell4 spD3Frame_byte t15 t15' r12 r12' u12 h4, ?_⟩
   intro r h4' hr
-  rw [h7, cellByte_add, cellByte_add, mul_x16W t17' t17, spPad7_byte r hr]
+  rw [h7, cellByte_add, cellByte_add, mul_x16W t17' u17 t17, spPad7_byte r hr]
   interval_cases r <;> simp [cellByte_lo, cellByte_hi, byteOf_shl16, t16', b16, b17]
 
 /-- **The canonical rows make the claim cells a leanXMSS claim's** (`verify_lean_xmss`): the claim
@@ -712,7 +721,7 @@ theorem lx_canon_sound {c : ℕ → E} {outs oA oB : List E}
     (hB : KeccakHolds (.mk {val := true}) (lxCanonB c) oB)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
     (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
-    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
+    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) (ht : ∀ x ∈ canonCells c, x.limb 2 = 0) :
     (Node.LeanXmssClaim.ofCells (canonCells c)).cells = canonCells c := by
   obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
     (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
@@ -720,7 +729,7 @@ theorem lx_canon_sound {c : ℕ → E} {outs oA oB : List E}
   obtain ⟨sB, hB', -⟩ := hB
   exact lx_of_shape (h6 := c 6) (lx_shape_rows (fV := .mk {val := true, outAll := true})
     (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) (fB := .mk {val := true})
-    rfl rfl rfl rfl hV' hQ' hA' hB' h4 h5 h7)
+    rfl rfl rfl rfl hV' hQ' hA' hB' h4 h5 h7) ht
 
 theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
     (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
@@ -729,9 +738,9 @@ theorem lx_canon_claim {c : ℕ → E} {outs oA oB : List E}
     (hB : KeccakHolds (.mk {val := true}) (lxCanonB c) oB)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + lxD3Frame)
     (h5 : c 5 = lxM0Frame + c 16 * x16W + c 13 * yInvW + c 20 * yTowerW)
-    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) :
+    (h7 : c 7 = c 17 + c 18 * x16W + c 19 * x32W + lxPad7) (ht : ∀ x ∈ canonCells c, x.limb 2 = 0) :
     ∃ cl : Node.LeanXmssClaim, cl.cells = canonCells c :=
-  ⟨_, lx_canon_sound hV hQ hA hB h4 h5 h7⟩
+  ⟨_, lx_canon_sound hV hQ hA hB h4 h5 h7 ht⟩
 
 /-- **The canonical rows make the claim cells a leanSPHINCS claim's** (`verify_lean_sphincs`). -/
 theorem sp_canon_sound {c : ℕ → E} {outs oA : List E}
@@ -739,22 +748,22 @@ theorem sp_canon_sound {c : ℕ → E} {outs oA : List E}
     (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
     (hA : KeccakHolds (.mk {val := true}) (spCanonA c) oA)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
-    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
+    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) (ht : ∀ x ∈ canonCells c, x.limb 2 = 0) :
     (Node.LeanSphincsClaim.ofCells (canonCells c)).cells = canonCells c := by
   obtain ⟨s, hV', hQ'⟩ := keccakHolds_outAll_input_eq (f := .mk {val := true, outAll := true})
     (f' := .mk {odd := true, outAll := true}) rfl rfl rfl rfl rfl hV hQ
   obtain ⟨sA, hA', -⟩ := hA
   exact sp_of_shape (h5 := c 5) (h6 := c 6) (sp_shape_rows (fV := .mk {val := true, outAll := true})
-    (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) rfl rfl rfl hV' hQ' hA' h4 h7)
+    (fQ := .mk {odd := true, outAll := true}) (fA := .mk {val := true}) rfl rfl rfl hV' hQ' hA' h4 h7) ht
 
 theorem sp_canon_claim {c : ℕ → E} {outs oA : List E}
     (hV : KeccakHolds (.mk {val := true, outAll := true}) (canonV1 c) outs)
     (hQ : KeccakHolds (.mk {odd := true, outAll := true}) (canonQ1 c) outs)
     (hA : KeccakHolds (.mk {val := true}) (spCanonA c) oA)
     (h4 : c 4 = c 15 + c 12 * hi32x16W + spD3Frame)
-    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) :
+    (h7 : c 7 = c 16 + c 17 * x16W + spPad7) (ht : ∀ x ∈ canonCells c, x.limb 2 = 0) :
     ∃ cl : Node.LeanSphincsClaim, cl.cells = canonCells c :=
-  ⟨_, sp_canon_sound hV hQ hA h4 h7⟩
+  ⟨_, sp_canon_sound hV hQ hA h4 h7 ht⟩
 
 end Sound
 

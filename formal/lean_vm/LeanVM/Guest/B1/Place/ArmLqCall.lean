@@ -124,7 +124,7 @@ theorem arm_lq_recs {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Read
     (hR : σ (.n osRate) = ofK (addressOfIndex ri)) (hwt : WinTabs rd (σ (.n osTabs)))
     (hh : Stmt.HoldsList C rd σ fn.body False (· = rets)) {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) {c' : Call} (hc : c' ∈ calls es)
-    {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) (hcf : c'.f = e.1) :
+    {e : FnId × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ × ℕ} (he : e ∈ lqTable) (hcf : c'.f = e.1) :
     QueryRecsOk rd ((c'.args.map σ).getD 3 0) e.2.1 e.2.2.2.2.2.1 e.2.2.2.2.2.2.1 ∧
       QWins rd (e.2.2.2.2.2.1 - e.2.2.2.2.2.2.1) ((c'.args.map σ).getD 3 0) (gen ^ (e.2.1 - 1)) ∧
       (c'.args.map σ).getD 5 0 = σ (.n osTabs) := by

@@ -197,7 +197,7 @@ def osSlowCalls (c : OsCfg) : List (List V × List V) :=
 def oqSA (c : OsCfg) (l : ℕ) : Oq := (oqShapeOf (osOqName l (osLvA c l))).oq
 
 /-- The positions a level's squeezes decode per squeeze. -/
-abbrev osPerA (c : OsCfg) (l : ℕ) : ℕ := 128 / (osLvA c l).depth
+abbrev osPerA (c : OsCfg) (l : ℕ) : ℕ := 192 / (osLvA c l).depth
 
 /-- Level `l`'s root, its two cells in `level_roots`. -/
 def osRootA (own : List (List E)) (l : ℕ) : E × E :=

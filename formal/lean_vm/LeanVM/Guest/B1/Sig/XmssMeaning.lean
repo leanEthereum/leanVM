@@ -120,9 +120,9 @@ theorem xCells_P {pk : LeanXmss.PublicKey} {m : HashSig.Message}
 
 /-- Two lanes of bytes as a cell: the bytes from `8 a`, sixteen of them. -/
 theorem toBytes_lanes (B : List UInt8) {a : ℕ} (ha : a = 4 ∨ a = 6) (h : 8 * a + 16 ≤ B.length) :
-    (E.ofLimbs (K.ofLane (littleEndianLane B a)) (K.ofLane (littleEndianLane B (a + 1)))).toBytes =
+    (cellBytes (E.ofLimbs (K.ofLane (littleEndianLane B a)) (K.ofLane (littleEndianLane B (a + 1))))) =
       (B.drop (8 * a)).take 16 := by
-  rw [E.toBytes, ofLimbs_limb0, ofLimbs_limb1, toBytes_ofLane_leLane, toBytes_ofLane_leLane]
+  rw [cellBytes, ofLimbs_limb0, ofLimbs_limb1, toBytes_ofLane_leLane, toBytes_ofLane_leLane]
   apply ext_getD (by simp; omega)
   intro j hj
   simp only [List.length_append, List.length_map, List.length_range] at hj

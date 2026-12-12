@@ -39,11 +39,12 @@ open LeanVM.Guest.Value.Keccak LeanVM.Guest.Core
 
 /-! ## A fresh even row -/
 
-/-- **A fresh even row**: without `val`, in the even layout, its capacity cells and slots zero, its
-output is one permutation of its nine message cells' bytes. -/
+/-- **A fresh even row**: without `val`, in the even layout, its capacity cells and slots zero, it
+holds when its cells' top limbs and its slots are zero and its output is one permutation of its nine
+message cells' bytes. -/
 theorem freshRow {f : KeccakFlags} {ws outs : List E} (hv : f.val = false) (hodd : f.odd = false)
     (hz : ∀ c : Fin 13, 9 ≤ c.val → ws.getD c 0 = 0) :
-    KeccakHolds f ws outs ↔ (∀ k : Fin 4, ws.getD (13 + k) 0 = 0) ∧
+    KeccakHolds f ws outs ↔ TopsZero (cellsOf ws) ∧ (∀ k : Fin 4, ws.getD (13 + k) 0 = 0) ∧
       KeccakWrites f (keccakF1600 (xorRate zeroState (cellsBytes (ws.take 9)))) outs := by
   have hI : ∀ c : Fin 13, cells13 ws c =
       cellsOfState zeroState false c + if c.val < 9 then (ws.take 9).getD c 0 else 0 := by
@@ -57,11 +58,21 @@ theorem freshRow {f : KeccakFlags} {ws outs : List E} (hv : f.val = false) (hodd
   rw [keccakHolds_noVal hv, hodd, stateOfCells_xor hI]
   rfl
 
+/-- **A row's cells have zero top limbs** when every word of its list does. -/
+theorem tops_row {cs : List E} (h : ∀ c ∈ cs, c.limb 2 = 0) : TopsZero (cellsOf cs) := fun c => by
+  show (cs.getD c.val 0).limb 2 = 0
+  rw [List.getD_eq_getElem?_getD]
+  cases hx : cs[c.val]? with
+  | none => exact limb_zero 2
+  | some a => exact h a (List.mem_of_getElem? hx)
+
 /-! ## Cells of a block's lanes, plus bytes -/
 
 /-- Lanes `2 a` and `2 a + 1` of `B` as a cell. -/
 def lanePair (B : List UInt8) (a : ℕ) : E :=
-  E.ofLimbs (K.ofLane (littleEndianLane B (2 * a))) (K.ofLane (littleEndianLane B (2 * a + 1)))
+  E.ofLimbs (K.ofLane (littleEndianLane B (2 * a))) (K.ofLane (littleEndianLane B (2 * a + 1))) 0
+
+@[simp] theorem lanePair_limb2 (B : List UInt8) (a : ℕ) : (lanePair B a).limb 2 = 0 := rfl
 
 theorem cellByte_lanePair (B : List UInt8) (a : ℕ) {r : ℕ} (hr : r < 16) :
     cellByte (lanePair B a) r = B.getD (16 * a + r) 0 := by
@@ -69,10 +80,10 @@ theorem cellByte_lanePair (B : List UInt8) (a : ℕ) {r : ℕ} (hr : r < 16) :
     fun l i hi ↦ by rw [getD_wordBytes _ hi, ← byteOf_lane B l hi]; rfl
   unfold cellByte lanePair
   by_cases h8 : r < 8
-  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 2) = 0 from Fin.ext (by simp; omega)]
+  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 3) = 0 from Fin.ext (by simp; omega)]
     simp only [LeanVM.Guest.Value.ofLimbs_limb0, K.toBytes, lane_ofLane]
     rw [hw _ _ (by omega)]; congr 1; omega
-  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 2) = 1 from Fin.ext (by simp; omega)]
+  · rw [show (⟨r / 8 % 2, by omega⟩ : Fin 3) = 1 from Fin.ext (by simp; omega)]
     simp only [LeanVM.Guest.Value.ofLimbs_limb1, K.toBytes, lane_ofLane]
     rw [hw _ _ (by omega)]; congr 1; omega
 
@@ -360,8 +371,8 @@ theorem xmssDigest_row (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message)
         ⟨idxOf B0 B1 B2 B3, idxOf_lt hB0 hB1 hB2 hB3⟩ M
         (rOf (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1])))) := by
   have hw := ((freshRow (f := .mk { outTwo := true, place := some 0 }) (by decide) (by decide)
-    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2
-  have hp := (keccakWrites_placed (c := 0) (by decide)).mp hw
+    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2.2
+  have hp := ((keccakWrites_placed (c := 0) (by decide)).mp hw).2.2
   set R := rOf (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1])
   have hR : HashSig.littleEndianBytes 18 R = cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1] :=
     le18_rOf _ (by simp)
@@ -440,7 +451,7 @@ theorem sphincsDigest_row {P root M : List UInt8} (hP : P.length = 18) (hroot : 
     (o0, o1) = digestHalves (keccak256
       (Sphincs.messageDigestInput (cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]) P root M)) := by
   have hw := ((freshRow (f := .mk { outTwo := true }) (by decide) (by decide)
-    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2
+    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mp h).2.2
   set R := cellBytes r0 ++ [UInt8.ofNat b0, UInt8.ofNat b1]
   have hRl : R.length = 18 := by simp [R]
   have hz : lanePair (spBlock P root M) 0 = 0 := by
@@ -524,16 +535,14 @@ word of the two bytes. -/
 theorem rand_bytes_word {b0 b1 : ℕ} (hb0 : b0 < 256) (hb1 : b1 < 256) (c : E) :
     c + word b0 0 + word b1 0 * word (2 ^ 8) 0 = c + word (b0 + 256 * b1) 0 := by
   have hm : word b1 0 * word (2 ^ 8) 0 = word (2 ^ 8 * b1) 0 := by
-    show E.ofLimbs (K.ofBits b1 * K.ofBits (2 ^ 8) + K.ofBits 0 * K.ofBits 0)
-      (K.ofBits b1 * K.ofBits 0 + K.ofBits 0 * K.ofBits (2 ^ 8) + K.ofBits 0 * K.ofBits 0 * g) = _
-    rw [show K.ofBits 0 = 0 from rfl, mul_comm, LeanVM.Guest.Value.ofBits_two_pow_mul (by omega)]
-    simp
+    rw [show word b1 0 = ofK (K.ofBits b1) from rfl, show word (2 ^ 8) 0 = ofK (K.ofBits (2 ^ 8)) from rfl,
+      ← ofK_mul, mul_comm, LeanVM.Guest.Value.ofBits_two_pow_mul (by omega)]
     rfl
   rw [add_assoc, hm]
   congr 1
-  show E.ofLimbs (K.ofBits b0 + K.ofBits (2 ^ 8 * b1)) (K.ofBits 0 + K.ofBits 0) = _
-  rw [← K.ofBits_xor, Nat.xor_comm, LeanVM.Guest.Value.two_pow_mul_xor (by omega),
-    show K.ofBits 0 + K.ofBits 0 = K.ofBits 0 from by rw [show K.ofBits 0 = 0 from rfl, add_zero]]
+  rw [show word b0 0 = ofK (K.ofBits b0) from rfl, show word (2 ^ 8 * b1) 0 = ofK (K.ofBits (2 ^ 8 * b1)) from rfl,
+    ← ofK_add, ← K.ofBits_xor, Nat.xor_comm, LeanVM.Guest.Value.two_pow_mul_xor (by omega)]
+  show ofK _ = ofK _
   congr 2
   omega
 

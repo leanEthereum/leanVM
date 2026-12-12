@@ -249,9 +249,10 @@ theorem blockIns_pair (ws : ℕ → List E) (l0 l1 r0 r1 : E) :
 two cells. -/
 theorem pair_holds {σ : Val} {ins outs : List V} {fl : KeccakFlags} (hl : ins.length = 17)
     (hfl : fl = Ref.hash2Flags) {l0 l1 r0 r1 o0 o1 : E} (hins : ins.map σ = Ref.hash2Ins l0 l1 r0 r1)
-    (hout : outs.map σ = [o0, o1]) (h : HashesPair l0 l1 r0 r1 o0 o1) :
+    (hout : outs.map σ = [o0, o1]) (ht : l0.limb 2 = 0 ∧ l1.limb 2 = 0 ∧ r0.limb 2 = 0 ∧ r1.limb 2 = 0)
+    (h : HashesPair l0 l1 r0 r1 o0 o1) :
     (Atom.keccak ins outs fl).Holds rd σ := by
-  obtain ⟨-, h2, v, hK⟩ := Ref.hash2_iff.mpr h
+  obtain ⟨-, h2, v, hK⟩ := (Ref.hash2_iff ht.1 ht.2.1 ht.2.2.1 ht.2.2.2).mpr h
   subst hfl
   show _ ∧ _ ∧ _
   refine ⟨hl, ?_, v, ?_⟩
@@ -266,12 +267,13 @@ theorem pair_holds {σ : Val} {ins outs : List V} {fl : KeccakFlags} (hl : ins.l
 the pair. -/
 theorem pair_good {S : List Atom} {w : ℕ → E} {σ : Val} {ins : List V} {x0 x1 : V} {fl : KeccakFlags}
     (hfl : fl = Ref.hash2Flags) {l0 l1 r0 r1 : E} (hins : ins.map σ = Ref.hash2Ins l0 l1 r0 r1)
-    (hg : Good rd S w σ (.keccak ins [x0, x1] fl)) :
+    (hg : Good rd S w σ (.keccak ins [x0, x1] fl))
+    (ht : l0.limb 2 = 0 ∧ l1.limb 2 = 0 ∧ r0.limb 2 = 0 ∧ r1.limb 2 = 0) :
     (Atom.keccak ins [x0, x1] fl).Holds rd σ ∧ HashesPair l0 l1 r0 r1 (σ x0) (σ x1) := by
   subst hfl
   have hd : HashesPair l0 l1 r0 r1 (digestHalves (keccak256 (cellsBytes [l0, l1, r0, r1]))).1
       (digestHalves (keccak256 (cellsBytes [l0, l1, r0, r1]))).2 := rfl
-  obtain ⟨-, -, input, hk, -⟩ := Ref.hash2_iff.mpr hd
+  obtain ⟨-, -, input, hk, -⟩ := (Ref.hash2_iff ht.1 ht.2.1 ht.2.2.1 ht.2.2.2).mpr hd
   have hh := holds_of_good hg (by rw [Side, hins, hk]; exact rfl)
   refine ⟨hh, Ref.hash2_pair ⟨rfl, rfl, ?_⟩⟩
   obtain ⟨-, -, hK⟩ := hh

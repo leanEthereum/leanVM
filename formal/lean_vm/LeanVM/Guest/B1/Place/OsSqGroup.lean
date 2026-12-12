@@ -98,7 +98,7 @@ def sqDecPos (fs : FnId → ℕ) (lv : OsLv) (L : FnId) (n b s : ℕ) : ℕ :=
   if s = 0 then b else sqDecAt fs lv L (n - 1) (b + fs (sqDecName lv)) (s - 1)
 
 /-- The positions a squeeze decodes. -/
-abbrev sqPer (lv : OsLv) : ℕ := 128 / lv.depth
+abbrev sqPer (lv : OsLv) : ℕ := 192 / lv.depth
 
 /-- The runs the loop of `n - 1` iterations at `fp` claims: its output runs from `S0`, its decoders'
 `wins` runs, decoder `t` decoding `w (1 + t)`. -/
