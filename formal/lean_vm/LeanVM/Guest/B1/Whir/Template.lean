@@ -444,10 +444,11 @@ def osFinalMsg (c : OsCfg) (s : OsSt) : List Stmt × OsSt :=
    { cu.2.2 with k := r + 4, sp := r + 2, cb := r + 3, co := 0, word0 := r, pow0 := r + 1 })
 
 /-- A word `x` absorbed with its top limb (`fs_pack`, `top_limb`), from `y`, `x` loaded from `cb·g^co`:
-the limbs hinted, the top one in `K`, the rate cells `x + y^2·top` at `y + 6` and `top + y·tag` at
-`y + 8`. -/
+the low limb of `x·y` (the top limb) hinted in `K`, the rate cells `x + y^2·top` at `y + 6` and
+`top + y·tag` at `y + 8`. -/
 def osPackTop (cb co tag y : ℕ) : List Stmt :=
-  [osLd y cb co, .atom (.hint (.limbs (.n y) [.n (y + 1), .n (y + 2), .n (y + 3)])),
+  [osLd y cb co, osCst (y + 1) (word 0 1), osMul (y + 2) y (y + 1),
+    .atom (.hint (.limbs (.n (y + 2)) [.n (y + 3)])),
     .atom (.assertInK (.n (y + 3)) (.n (y + 3))), osCst (y + 4) ySqW, osMul (y + 5) (y + 4) (y + 3),
     osAdd (y + 6) y (y + 5), osCst (y + 7) (word 0 tag), osAdd (y + 8) (y + 3) (y + 7)]
 

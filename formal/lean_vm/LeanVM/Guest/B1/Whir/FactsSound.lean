@@ -97,11 +97,10 @@ structure FinStaticS (rd : Reader) (C : CallRel) (c : OsCfg) : Prop where
   ylen : 2 ^ c.yrLog = c.yrLen
   lv : ∀ i < c.yrLevel, LvFin c (c.levels.getD i default) (c.levels.getD (i + 1) default)
   res : ∀ i < c.yrLevel, ∀ a r,
-    a.getD 4 0 = gen ^ ((c.levels.getD i default).queries / resBatch) →
-    a.getD 5 0 = gen ^ ((c.levels.getD i default).queries % resBatch) →
+    a.getD 3 0 = gen ^ ((c.levels.getD i default).queries / resBatch) →
+    a.getD 4 0 = gen ^ ((c.levels.getD i default).queries % resBatch) →
     C (osResidualName (c.levels.getD i default)) a r →
-    MeaningLevelResidual (c.levels.getD i default).queries (c.levels.getD i default).logCols
-      (c.levels.getD i default).folds (c.levels.getD i default).highBits rd a r
+    MeaningLevelResidual (c.levels.getD i default).queries (c.levels.getD i default).logCols rd a r
   nlen : c.levels.length ≤ 64
   nF : lvsFolds c.levels = c.nFolds
   lane : (c.levels.headD default).folds ≤ c.nFolds
@@ -185,7 +184,7 @@ theorem open_generic {V : FrameMap}
       recs' := by
     refine ⟨hFS.n2, hFS.yr, hFS.ylog, hFS.ylen, by rw [hrl, hy], fun i hi ↦ ?_, hFS.lv,
       hFS.res, hFS.nlen,
-      by rw [hgl, ← hFS.nF, hlv], hfch, hTl, hTr, hfm, by rw [hfl]; omega, hFS.lane,
+      by rw [hgl, ← hFS.nF, hlv], hfch, hTl, hTr, hfm, by rw [hfl], hFS.lane,
       hFS.mu40, hFS.ffm, hFS.iz, hFS.slow⟩
     have hi' : i < recs'.length := by rw [hrl, ← hy]; exact hi
     have := hrecs i hi'
@@ -201,6 +200,7 @@ theorem open_generic {V : FrameMap}
     rw [hlv]
     exact hesr i (by rw [hesl, ← hy]; omega)
   obtain ⟨pt, pt1, hrv, hpt, hpt1⟩ := osFinish_sound hFI hrts hmT hFin
+  rw [List.take_of_length_le (by rw [hfl])] at hrv
   rw [hhead, hmu] at hpt hpt1
   -- the words and the openings
   have hcur : (osHead c).2.cur σ = cur := by
@@ -215,7 +215,7 @@ theorem open_generic {V : FrameMap}
       (osLevelsW rd V σ c 0 (lv0 :: rest) (osHead c).2) [(root, stackRow μ r lanes)]
       ⟨rotPt gs T lv0.folds,
         (recs'.flatMap recGlued).foldl (fun w g ↦ w + g.scalar * g.weightAt ((gs ++ T).drop g.foldStart)) 0,
-        multilinearEval (fold.take c.yrLen) T,
+        multilinearEval fold T,
         σ (.n (osTail c (osLevels c 0 (lv0 :: rest) (osHead c).2).2).2.1.claim) +
           T.prod * recsDeficit recs' gs⟩
       ⟨S', []⟩ R' := by
@@ -257,14 +257,14 @@ structure Callees (rd : Reader) (C : CallRel) (σ : Val) : Prop where
   oq : ∀ p ∈ openingQueriesLoops, ∀ (V : FrameMap), UnfoldsV rd C V → ∀ cd n, 2 ≤ cd → cd ≤ 8 →
     1 ≤ n → n < 2 ^ 32 → ∀ args, C p.1 args [] → args.getD 7 0 = gen ^ (n - 1) →
       QueryRecsOk rd (args.getD 3 0) n (p.2.2.2.pd + cd) cd → SplitTabs rd (args.getD 4 0) →
-      ∃ N odd, MeaningOpeningQueries p.2.2.2 cd n N odd rd
+      ∀ alphas, EqwAt rd (args.getD 2 0) alphas → alphas.length = p.2.2.2.folds →
+      ∃ N odd, MeaningOpeningQueries p.2.2.2 cd n N odd rd alphas
         (oqsOf p.2.2.2.oq odd level0RowFns level0RowsFns p.2.2.1 p.2.1 N rd (V p.1 args []) V)
         args []
   lrp : ∀ n, 1 ≤ n → n ≤ 2 ^ 11 → ∀ a r, C levelRepeatsName a r →
     MeaningLevelRepeats n rd a r
-  ff : ∀ e ∈ ffTable, 1 ≤ e.2.2.1 → e.2.2.2.1 ≤ e.2.1 + 1 → ∀ a r, C e.1 a r →
-    MeaningFinalFolds e.2.1 e.2.2.1 e.2.2.2.1 rd a r
-  tail : ∀ a r, C fn_idx% «opening_tail_round» a r → MeaningOpeningTailRound rd a r
+  ff : ∀ e ∈ ffTable, ∀ a r, C e.1 a r → MeaningFinalFolds e.2.1 rd a r
+  pr : ∀ a r, C fn_idx% «plain_round» a r → MeaningPlainRound rd a r
   ffm : ∀ p ∈ foldFinalMsgNames, ∀ a r, C p.1 a r → MeaningFoldFinalMsg p.2 rd a r
   iz : ∀ a r, C fn_idx% «is_zero» a r → MeaningIsZero a r
   slow : ∀ e ∈ lrsTable, ∀ a r, C e.1 a r → ∀ Q, resBatch ≤ Q → Q < ordG → SlowRet Q e.2.1 e.2.2.1 e.2.2.2.1 rd a r
@@ -273,25 +273,20 @@ structure Callees (rd : Reader) (C : CallRel) (σ : Val) : Prop where
 structure SemOk (c : OsCfg) : Prop where
   van : ∀ l < c.levels.length,
     vanishOk (c.levels.getD l default).vanish ((c.levels.getD l default).logCols + 1) = true
-  hsm : ∀ l < c.yrLevel, ∀ c' < (c.levels.getD l default).folds,
-    K.ofBits (hsScale (c.levels.getD l default).vanish (c.levels.getD l default).highBits c'
-      (vanishInv ((c.levels.getD l default).vanish + (c.levels.getD l default).logCols))) =
-      ((subspaceRoots (c.levels.getD l default).logCols).getD (c.levels.getD l default).logCols 0)⁻¹ *
-        hsNorm (c.levels.getD l default).logCols (c.levels.getD l default).highBits c'
-  hsn : ∀ i < c.yrLen + (c.levels.getD c.yrLevel default).folds,
-    K.ofBits (hsScale (c.levels.getD c.yrLevel default).vanish (c.yrLog + 1) i 1) =
-      hsNorm c.yrLog (c.yrLog + 1) i
+  hsn : ∀ i < c.yrLen,
+    K.ofBits (hsScale (c.levels.getD c.yrLevel default).vanish c.yrLog i 1) = hsNorm c.yrLog c.yrLog i
 
 /-- A level's queries' callees, from the deployed callees' meanings. -/
 theorem qCalls_of {rd : Reader} {C : CallRel} {σ : Val} (hcal : Callees rd C σ) {lvl : ℕ}
     {lv : OsLv} (hcap : (merkleCapName lv.capDepth, lv.capDepth) ∈ merkleCapNames)
     (hq0 : 0 < lv.queries) (hq11 : lv.queries ≤ 2 ^ 11) : QCalls rd C lvl lv := by
-  refine ⟨fun a r hc ↦ hcal.cap _ hcap a r hc, fun V hU loop first sh hsh args hc h7 hrec hst ↦ ?_,
+  refine ⟨fun a r hc ↦ hcal.cap _ hcap a r hc,
+    fun V hU loop first sh hsh args hc h7 hrec hst alphas heq hal ↦ ?_,
     fun a r hc ↦ hcal.lrp lv.queries hq0 hq11 a r hc⟩
-  obtain ⟨hmem, -, -, -, hspd, hcd2, hcd8, hcdd⟩ := id hsh
+  obtain ⟨hmem, -, -, hsf, hspd, hcd2, hcd8, hcdd⟩ := id hsh
   have hpdd : sh.pd + lv.capDepth = lv.depth := by rw [hspd]; omega
   exact hcal.oq _ hmem V hU lv.capDepth lv.queries hcd2 hcd8 hq0 (lt_of_le_of_lt hq11 (by decide)) args
-    hc h7 (by rw [hpdd]; exact hrec) hst
+    hc h7 (by rw [hpdd]; exact hrec) hst alphas heq (by rw [hal, hsf])
 
 theorem drop_cons_getD {l : List OsLv} {k : ℕ} {lv : OsLv} {rest : List OsLv}
     (h : l.drop k = lv :: rest) : l.getD k default = lv ∧ k < l.length ∧ l.drop (k + 1) = rest := by
@@ -307,13 +302,11 @@ theorem drop_cons_getD {l : List OsLv} {k : ℕ} {lv : OsLv} {rest : List OsLv}
   · rw [← List.drop_drop, h]; rfl
 
 theorem lvFin_of {c : OsCfg} {logN lvl : ℕ} {lv lv' : OsLv} {level next : Whir.Level}
-    (h : MidOk c logN lvl lv level next lv') (hv : vanishOk lv.vanish (lv.logCols + 1) = true)
-    (hs : ∀ c' < lv.folds, K.ofBits (hsScale lv.vanish lv.highBits c' (vanishInv (lv.vanish + lv.logCols))) =
-      ((subspaceRoots lv.logCols).getD lv.logCols 0)⁻¹ * hsNorm lv.logCols lv.highBits c') :
+    (h : MidOk c logN lvl lv level next lv') (hv : vanishOk lv.vanish (lv.logCols + 1) = true) :
     LvFin c lv lv' := by
-  have ⟨_, _, _, h1, _, _, _, hqu, _, _, _, _, h2, _, _, _, _, _, _, _, _, h3, _, _, _, _, _, _, _,
-    _, _, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
-  exact ⟨h4, h5, h6, h7, h3, le_trans (by decide) h1, h8, h9, h10, h11, h12, h2, hqu, h13, vanish_val hv, vanish_inv hv, hs⟩
+  have ⟨_, _, _, h1, _, _, _, hqu, _, _, _, _, h2, _, _, _, _, _, _, _, h3, _, _, _, _, _, _, _, _,
+    h4, h5, h6, h7, h8, _, h9⟩ := h
+  exact ⟨h4, h5, h6, h7, h3, le_trans (by decide) h1, h8, h2, hqu, h9, vanish_val hv, vanish_inv hv⟩
 
 /-- **The levels' facts and callees** from the checked facts and the rows at the rate's
 selector. -/
@@ -325,25 +318,24 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
   | lvl, [lv], [level], hd, hb => by
     simp only [levelsB, decide_eq_true_eq] at hb
     obtain ⟨hlv, hk, -⟩ := drop_cons_getD hd
-    have ⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hpwQ,
-      hq, hq128, hd64, hvan0, hff, hnhs1, h64, hn2, hlc, hom, hlp, hlq, hcap⟩ := hb
+    have ⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, hpwQ,
+      hq, hq128, hd64, hvan0, hff, h64, hlc, hom, hlp, hlq, hcap⟩ := hb
     have hvan := hsem.van lvl hk
     rw [hlv] at hvan
     have hr := hrate lvl hk
     rw [hlv] at hr
-    refine ⟨⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, hpwQ,
-      ⟨_, _, _, qshOk_sound hq⟩, hq128.1, hq128.2, hd64, hlc, fun i hi ↦ ?_, h64, hn2,
+    refine ⟨⟨hfin, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, hpwQ,
+      ⟨_, _, _, qshOk_sound hq⟩, hq128.1, hq128.2, hd64, hlc, fun i hi ↦ ?_, h64,
       fun i hi ↦ ?_⟩, ?_⟩
     · rw [hlc] at hvan
       rw [osVals_getD hi, word_eOfNat, eOfNat, ← vanish_val hvan i (by omega), hvan0]
-    · have := hsem.hsn i (by rw [← hfin, hlv]; exact hi)
+    · have := hsem.hsn i hi
       rwa [← hfin, hlv] at this
     · refine ⟨hcal.gc, fun a r hc ↦ ?_, hr,
         fun a r hw hS hc ↦ lp_sound (lpOk_fn hlp).1 (lpOk_fn hlp).2 h10 h12 h13
           (fun a r ha hc ↦ hcal.dec _ hlp.2 a r ha hc) hw hS (hle _ _ _ hc),
         lqOk_fn hlq, qCalls_of hcal hcap h6 hq128.1,
-        fun a r hc ↦ hcal.ff _ ((ff_mem _ _ _ _).mpr hff) hnhs1
-          (by show c.yrLog + 1 ≤ lv.logCols + 1; omega) a r hc, hcal.tail⟩
+        fun a r hc ↦ hcal.ff _ ((ff_mem _ _).mpr hff) a r hc, hcal.pr⟩
       exact hcal.msg _ hom a r hc
   | lvl, lv :: lv' :: lvs, level :: next :: cfg, hd, hb => by
     simp only [levelsB, Bool.and_eq_true, decide_eq_true_eq] at hb
@@ -352,16 +344,14 @@ theorem levelsOk_of {rd : Reader} {C : CallRel} {σ : Val} {c : OsCfg} {logN : �
     have hr := hrate lvl hk
     rw [hlv] at hr
     have ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
-      h20, h21, h22, hq, h23, h24, hom, hspf, hlp, hlq, hcap, _⟩ := hm
+      h20, h21, hq, h23, h24, hspf, hlp, hlq, hcap, _, _, _, _, _, _, hf1, _⟩ := hm
     refine ⟨⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19,
-        h20, h21, h22, ⟨_, _, _, qshOk_sound hq⟩, h23.1, h23.2, h24⟩, ?_,
+        h20, h21, ⟨_, _, _, qshOk_sound hq⟩, h23.1, h23.2, h24, hf1⟩, ?_,
       levelsOk_of hcal hsem hle hrate (lvl + 1) (lv' :: lvs) (next :: cfg) hd' hrest⟩
-    refine ⟨hcal.gc, fun a r hc ↦ ?_, fun a r hc ↦ ?_, hr,
+    exact ⟨hcal.gc, fun a r hc ↦ hcal.spf _ hspf a r hc, hr,
       fun a r hw hS hc ↦ lp_sound (lpOk_fn hlp).1 (lpOk_fn hlp).2 h11 h14 h15
         (fun a r ha hc ↦ hcal.dec _ hlp.2 a r ha hc) hw hS (hle _ _ _ hc),
-      lqOk_fn hlq, qCalls_of hcal hcap h7 h23.1, hcal.iz⟩
-    · exact hcal.msg _ hom a r hc
-    · exact hcal.spf _ hspf a r hc
+      lqOk_fn hlq, qCalls_of hcal hcap h7 h23.1, hcal.iz, hcal.pr⟩
   | _, [], _, _, hb => by simp [levelsB] at hb
   | _, [_], [], _, hb => by simp [levelsB] at hb
   | _, [_], _ :: _ :: _, _, hb => by simp [levelsB] at hb
@@ -397,17 +387,16 @@ theorem finStatic_of {rd : Reader} {C : CallRel} {σ : Val} {m ri μ r : ℕ} {c
     fun a r hc ↦ hcal.ffm _ hffm a r hc, hcal.iz, fun i hi a r hc ↦ ?_⟩
   · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
     rw [Nat.zero_add] at hm
-    exact lvFin_of hm (hsem.van i (by omega)) (hsem.hsm i hi)
+    exact lvFin_of hm (hsem.van i (by omega))
   · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
     rw [Nat.zero_add] at hm
-    have ⟨_, _, _, h1, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
-      hlr, _, _, _, _, _, h2, h3, h4, _, _⟩ := hm
+    have ⟨_, _, _, h1, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+      hlr, _⟩ := hm
     exact lr_sound (lrOk_fn hlr).1 (lrOk_fn hlr).2.1 (lrOk_fn hlr).2.2 hlr.2.1 hlr.2.2
-      (le_trans (by decide) h1) h2 h3 h4
-      hB hR (hle _ _ _ hc)
+      (le_trans (by decide) h1) hB hR (hle _ _ _ hc)
   · obtain ⟨level, next, hm⟩ := midOk_of 0 _ cfg hlv i (by omega)
     rw [Nat.zero_add] at hm
-    have ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
+    have ⟨_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _,
       hlr, _⟩ := hm
     obtain ⟨e, he, h1, h2, h3, h4⟩ := lsIn_of hsl hi
     rw [← h1] at hc

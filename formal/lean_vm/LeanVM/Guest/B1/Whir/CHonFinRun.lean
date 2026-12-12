@@ -11,7 +11,7 @@ public import LeanVM.Guest.B1.Whir.CHonStatic
 public import LeanVM.Guest.B1.Place.OsMean
 import LeanVM.Guest.B1.Whir.CHonStaticAll
 import LeanVM.Guest.B1.Whir.Vanish
-import LeanVM.Guest.B1.Whir.HsScale
+import LeanVM.Guest.B1.Whir.Vanish
 import LeanVM.Guest.B1.Whir.CHonFields0
 import LeanVM.Guest.B1.Whir.CHonMemLv
 import LeanVM.Guest.B1.Whir.CHonLvP
