@@ -42,9 +42,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 @[expose] public section
 
 /-- **`verify_sub`'s values at an honest instance**: the tables' log-heights `hs` in `dims_g`, the memory's log `lm`,
-the stack's log `sl`, the bus depth `d`, the table sumcheck's depth `n`, the cursors `cursor@2..4` (`verify_tables`',
-`verify_keccak`'s, past `verify_keccak`) at `gG ≤ gT ≤ gK` words into the stream, with room past `cursor@2` for
-`verify_tables`, past `cursor@3` for `verify_keccak` and past `cursor@4` for `208` words, and `verify_tables`'
+the stack's log `sl`, the bus depth `d`, the table sumcheck's depth `n`, the cursors `cursor@1..3` (`verify_tables`',
+`verify_keccak`'s, past `verify_keccak`) at `gG ≤ gT ≤ gK` words into the stream, with room past `cursor@1` for
+`verify_tables`, past `cursor@2` for `verify_keccak` and past `cursor@3` for `208` words, and `verify_tables`'
 precondition at its call. -/
 structure VsVals (r : Ref) (σ : Core.Val) : Type where
   hs : List ℕ
@@ -73,9 +73,9 @@ structure VsVals (r : Ref) (σ : Core.Val) : Type where
   hτn : hs.getD 5 0 ≤ n
   hnd : n ≤ d
   hzc : σ (.n (val% «verify_sub» "g_zc_n")) = gen ^ n
-  hc2 : σ (.n (val% «verify_sub» "cursor@2")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gG
-  hc3 : σ (.n (val% «verify_sub» "cursor@3")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gT
-  hc4 : σ (.n (val% «verify_sub» "cursor@4")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gK
+  hc2 : σ (.n (val% «verify_sub» "cursor@1")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gG
+  hc3 : σ (.n (val% «verify_sub» "cursor@2")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gT
+  hc4 : σ (.n (val% «verify_sub» "cursor@3")) = σ (.n (val% «verify_sub» "stream")) * gen ^ gK
   hGT : gG ≤ gT
   hTK : gT ≤ gK
   hroomT : gG + 114 + Tables.nColEvals ≤ 8192
