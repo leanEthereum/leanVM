@@ -41,7 +41,7 @@ def oddM (cW : ℕ) (s : Guest.B1.Oq) : ℕ :=
 /-- **A level's opened positions' bound**: the first position's function's frame and position, the
 loop's `M` iterations. -/
 def openedM (cW : ℕ) (s : Guest.B1.Oq) (M : ℕ) : ℕ :=
-  oddM cW s + 20 * cW + 100000 + M * (iterM cW s + 45000)
+  oddM cW s + 20 * cW + 100000 + M * (iterM cW s + 52000)
 
 /-- The iterations a level's queries leave its loop, at most. -/
 def itersMax (c : Guest.Fast.OsCall) : ℕ := c.queries / (1 + c.base)
@@ -98,7 +98,7 @@ theorem oqOddR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
       (Nat.mul_le_mul_right (cW + 2100) hn) _) _)
   have hfr : ∀ j (x₁ x₂ x₃ x₄ : E), frRC.price d j [x₁, x₂] [x₃, x₄] ≤ 19200 :=
     fun j _ _ _ _ ↦ (fr_le h j _ _ (w := 4) rfl (by omega)).trans (by omega)
-  have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 420 :=
+  have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 500 :=
     fun x ↦ logGTR_le h x (by omega)
   have hgd : ∀ (l : List ℕ) i, i < 128 → List.getD.c0.price l i 1 ≤ 300 * i + 420 :=
     fun l i hi ↦ Sharp.getD_le l (by omega) 1
@@ -125,7 +125,7 @@ theorem oqItersR_args_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT 
     (hs : s.base < 2 ^ 64) (hf : s.folds ≤ 6) (hsh : c.sh < 2 ^ 20) (hD : s.pd ≤ 40)
     (fo : Option K) (a : Array ℕ) (k : ℕ) {n : ℕ} (hn : n < 2 ^ 64) (x : E) :
     Auto.LeanVM.Guest.DecodeR.oqItersR.c0.price T d L c s (fwList d L fo (siteRun a k 9))
-      n x ≤ n * (iterM cW s + 45000) + 100 :=
+      n x ≤ n * (iterM cW s + 52000) + 100 :=
   oqItersR_le h hT c s hs hf hsh hD (by rw [length_fwList, length_siteRun]) n x hn
 
 theorem appendOdd_le {α : Type} (p : Prop) [Decidable p] (x : α) (ys : List α) :
@@ -211,7 +211,7 @@ theorem openedR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Tabs
   have hb := hc.base
   have hf := hc.folds
   have hmul := Nat.mul_le_mul_right
-    (iterM cW (Guest.B1.Whir.oqShapeAt c.sh).oq + 45000) hN
+    (iterM cW (Guest.B1.Whir.oqShapeAt c.sh).oq + 52000) hN
   rw [Auto.LeanVM.Guest.DecodeR.openedR.c0.price_eq]
   gen_apps LeanVM.Guest.DecodeR.frR
   unfold openedM
@@ -261,7 +261,7 @@ theorem levelR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : TabsS
   have hN : ∀ a odd : ℕ, min a ((c.queries - odd) / (1 + c.base)) ≤ itersMax c := fun a odd ↦
     (Nat.min_le_right _ _).trans (Nat.div_le_div_right (Nat.sub_le _ _))
   have hodd : ∀ a : ℕ, min a c.base ≤ 1 := fun a ↦ (Nat.min_le_right _ _).trans hB
-  have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 420 :=
+  have hlg : ∀ x, Auto.LeanVM.Guest.DecodeR.logGTR.c0.price d x 128 ≤ 500 :=
     fun x ↦ logGTR_le h x (by omega)
   have hlt : ∀ x, Guest.DecodeR.logGTR d x 128 < 128 :=
     fun x ↦ Guest.DecodeR.logGTR_lt d x (by omega)

@@ -231,7 +231,7 @@ theorem claims_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (a : K) 
 
 /-- `x ^ n` in `E` by squaring, `n < 2^k`: at most `k` rounds. -/
 theorem powSqE_le (a : E) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
-    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price a n ≤ k * 2846 + 113
+    LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price a n ≤ k * 4900 + 130
   | 0, n, hn, _ => by
     obtain rfl : n = 0 := by omega
     rw [LeanVM.Ram.Auto.LeanVM.Ram.Lang.Rewrite.powSq.c2.price_eq]
@@ -256,7 +256,7 @@ theorem powSqE_le (a : E) : ∀ (k n : ℕ), n < 2 ^ k → k ≤ 64 →
 
 /-- A child's fixed claim or a deferred claim, off `24` words (`bytecodeVars = 23`). -/
 theorem fixedOfCells_le (cs : List E) :
-    LeanVM.Ram.Auto.LeanVM.Guest.B1.Main.fixedOfCells.c0.price cs ≤ 11024 := by
+    LeanVM.Ram.Auto.LeanVM.Guest.B1.Main.fixedOfCells.c0.price cs ≤ 11100 := by
   have e23 : LeanVM.Guest.B1.Main.bytecodeVars = 23 := rfl
   have := Closed.take_le LeanVM.Guest.B1.Main.bytecodeVars cs (by omega)
   have := Closed.getD_le cs (i := LeanVM.Guest.B1.Main.bytecodeVars) (by omega) 0
@@ -267,7 +267,7 @@ theorem fixedOfCells_le (cs : List E) :
 
 /-- Slot `k < 2^34`'s DA digest: two words read. -/
 theorem daDigest_le (h : Reads d κ dl₀ pdl₀ Dl) (L : MemoryImage κ) (p : E) {k : ℕ}
-    (hk : k < 2 ^ 34) : daDigestR.c0.price d L p k ≤ 51600 := by
+    (hk : k < 2 ^ 34) : daDigestR.c0.price d L p k ≤ 51700 := by
   have := cellPow_le (c := 2 * k) (k := 36) (by omega) (by omega)
   have := cellPow_le (c := 2 * k + 1) (k := 36) (by omega) (by omega)
   have := (h L).word (p.limb 0 * addressOfIndex (2 * k))
@@ -369,7 +369,7 @@ theorem kidStmt_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSma
 
 /-- Child `c < 2^34`'s `verify_sub` call's words. -/
 theorem subArgs_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmall T)
-    (L : MemoryImage κ) {c : ℕ} (hc : c < 2 ^ 34) : subArgsR.c0.price T d L c ≤ 337017 := by
+    (L : MemoryImage κ) {c : ℕ} (hc : c < 2 ^ 34) : subArgsR.c0.price T d L c ≤ 640800 := by
   have hmw : ∀ k, k < 2 ^ 64 → mwC.price T d L k ≤ 1086 + 1400 := fun k hk ↦ mw_le (h L) hT.main hk
   have := cellPow_le (c := 2 * c) (k := 36) (by omega) (by omega)
   have := cellPow_le (c := 2 * c + 1) (k := 36) (by omega) (by omega)

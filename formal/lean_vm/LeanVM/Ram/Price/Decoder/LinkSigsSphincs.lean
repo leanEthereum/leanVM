@@ -110,11 +110,18 @@ theorem spTree0LoR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : S
   bound_ops
   kit_omega [sp_atoms]
 
+theorem spTree0MidR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
+    (fo : Option K) : spTree0MidR.c0.price T d L fo ≤ 2 * cW + 25000 := by
+  have e1 := snR_le h hT fo (x := .hx 2) (by simp [SpRead])
+  have e2 := snR_le h hT fo (x := .hx 3) (by simp [SpRead])
+  rw [spTree0MidR.c0.price_eq]
+  bound_ops
+  kit_omega [sp_atoms]
+
 theorem spTree0HiR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.sphincsFrame)
     (fo : Option K) : spTree0HiR.c0.price T d L fo ≤ 3 * cW + 55000 := by
   have e0 := snR_le h hT fo (x := .hx 1) (by simp [SpRead])
-  have e1 := snR_le h hT fo (x := .hx 2) (by simp [SpRead])
-  have e2 := snR_le h hT fo (x := .hx 3) (by simp [SpRead])
+  have e1 := spTree0MidR_le h hT fo
   rw [spTree0HiR.c0.price_eq]
   bound_ops
   kit_omega [sp_atoms]

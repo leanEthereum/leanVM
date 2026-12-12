@@ -5,6 +5,7 @@ import LeanVM.Guest.DecodeR.BytesLength
 import LeanVM.Ram.Price.Decoder.LinkWalkOpen
 import LeanVM.Ram.Price.Decoder.LinkConst
 import LeanVM.Ram.Price.Decoder.LinkKit
+import LeanVM.Ram.Price.Decoder.LinkWhirQuery
 public import LeanVM.Ram.Decoder.CompiledSigs
 
 /-!
@@ -40,13 +41,6 @@ theorem eBytesOnto_price (x : E) (tl : Bytes) : eBytesOntoC.price x tl ≤ 2800 
 theorem rootBytesOnto_price (x0 x1 : E) (tl : Bytes) : rootBytesOntoC.price x0 x1 tl ≤ 3800 := by
   rw [rootBytesOntoC.price_eq]
   simp only [wordBytesOnto_price]
-  link_norm
-  omega
-
-/-- A digest of its two halves (`digestFromHalves`). -/
-theorem digestFromHalves_le (p : E × E) :
-    Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price p ≤ 500 := by
-  rw [Auto.LeanVM.Protocol.KeccakHash.digestFromHalves.c0.price_eq]
   link_norm
   omega
 
