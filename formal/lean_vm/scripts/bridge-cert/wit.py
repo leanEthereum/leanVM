@@ -37,18 +37,25 @@ def gen():
         if not pair.windowed(cm):
             continue
         mod = check_module(cm)
-        # the witness and computed hints' checks and the jump cells' in one walk, over the context with its cells
-        # packed ahead (`Bridge.witPairJc_of_eq`); `pair.py`'s and `jumpcells.py`'s links read `pairOk`, `jcOk` here
-        prf = ('rw [alignCtxEq]\nexact Bridge.witPairJc_of_eq (fn := core) (code := code.code) alignCtxEq rfl '
-               '(by decide +kernel)')
         jc = lambda k: (f'Bridge.jcDataD plumb fs (cert.withPows Data.powTree) {ctxs[k][0]} core code.code '
                         f'(Fn.«{k}».idx == 1) = true')
-        body = data.fn_thms([t for k in ks for t in (
-            (k, 'witPairOk', f'Bridge.witChk alignCtx fs core.body = true ∧ '
-                             f'Bridge.pairChk {ctxs[k][0]} cert.locs fs core.body = true ∧ {jc(k)}', prf),
-            (k, 'witOk', 'Bridge.witChk alignCtx fs core.body = true', f':= Fn.«{k}».witPairOk.1'),
-            (k, 'pairOk', f'Bridge.pairChk {ctxs[k][0]} cert.locs fs core.body = true', f':= Fn.«{k}».witPairOk.2.1'),
-            (k, 'jcOk', jc(k), f':= Fn.«{k}».witPairOk.2.2'))])
+        wp = lambda k: f'Bridge.witChk alignCtx fs core.body = true ∧ Bridge.pairChk {ctxs[k][0]} cert.locs fs core.body = true'
+        if pair.sliced(cm):
+            # the witness and computed hints' checks and the jump cells' in one walk, over the context with its cells
+            # packed ahead (`Bridge.witPairJc_of_eq`); `pair.py`'s and `jumpcells.py`'s links read `pairOk`, `jcOk`
+            # here
+            body = data.fn_thms([t for k in ks for t in (
+                (k, 'witPairOk', f'{wp(k)} ∧ {jc(k)}', 'rw [alignCtxEq]\nexact Bridge.witPairJc_of_eq (fn := core) '
+                 '(code := code.code) alignCtxEq rfl (by decide +kernel)'),
+                (k, 'witOk', 'Bridge.witChk alignCtx fs core.body = true', f':= Fn.«{k}».witPairOk.1'),
+                (k, 'pairOk', f'Bridge.pairChk {ctxs[k][0]} cert.locs fs core.body = true', f':= Fn.«{k}».witPairOk.2.1'),
+                (k, 'jcOk', jc(k), f':= Fn.«{k}».witPairOk.2.2'))])
+        else:
+            # the witness hints' check and the computed hints' each by its own walk, the jump cells' apart (`alloc.py`)
+            body = data.fn_thms([t for k in ks for t in (
+                (k, 'witOk', 'Bridge.witChk alignCtx fs core.body = true', 'rw [Bridge.witChk_eq_K]\ndecide +kernel'),
+                (k, 'pairOk', f'Bridge.pairChk {ctxs[k][0]} cert.locs fs core.body = true',
+                 'apply Bridge.pairChk_of_fast\ndecide +kernel'))])
         files[os.path.join(OUT, mod.split('WitChk.')[1].strip('«»') + '.lean')] = (
             HEAD(mod=mod, what="The kernel's checks that compiled functions' witness and computed hints pass the data checks.")
             + 'public import LeanVM.Guest.Bridge.FnChk\n' + f'public import {cm}\n'
