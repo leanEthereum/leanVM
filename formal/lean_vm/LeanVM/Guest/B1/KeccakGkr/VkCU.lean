@@ -108,8 +108,13 @@ theorem layer0_args (h : D.Ok) (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
   rw [show (vkCalls.getD 0 default).2.2.1 = [.n step0I, .n 89, .n 91, .n (step0I + 2), .n (step0I + 4),
       .n 27, .n 41, .n 92, .n (step0I + 6), .n (step0I - 1), .n 9] from rfl]
   rw [scalarCells_eq] at hcl
-  simp only [layKid, layerSp, cells, CL, List.map_cons, List.map_nil, ↓reduceIte, scalarCells_eq,
-    List.cons.injEq, and_true]
+  simp only [layKid]
+  simp only [layerSp]
+  simp only [cells, ↓reduceIte]
+  simp only [CL]
+  simp only [List.map_cons, List.map_nil]
+  simp only [scalarCells_eq]
+  simp only [List.cons.injEq, and_true]
   refine ⟨bS, congrArg Prod.fst hcl, congrArg Prod.snd hcl, ?_, ?_, ?_, ?_, b92, ?_, hio, p9⟩
   · rw [e2, p1, ← pow_one gen, ptr_mul_gen_pow]; simp [lcur]
   · rw [e4, hy]
