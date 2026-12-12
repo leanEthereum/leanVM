@@ -1072,6 +1072,36 @@ theorem replayUpToS_cut (hF : ∀ x v, F₀ x = some v → F x = some v) {byteco
   obtain ⟨t, ht, hag⟩ := decBody_blankFrom (k := k) hd
   exact ⟨_, t, hu, rfl, rfl, ht, hag⟩
 
+/-- **The blind replay is the true one with its challenges dropped**: where the replay of the
+sizes' and the body's skeletons from a state of the proof `π` with no root returns, the blind
+replay gives the sizes, the body's history blank from its start, and the roots. -/
+theorem blindReplay_spec {bytecode : List K} {π : Proof} {s : VerifierProgramState}
+    (hpr : s.proof = π) (hro : s.roots = []) {hs : List Ev} {s₁ : VerifierProgramState}
+    {a : Verifier.Layout × ℕ} {hb : List Ev} {s' : VerifierProgramState}
+    (h₁ : skelReplay F skSizes [] s = some (hs, s₁)) (ha : decSizes bytecode hs = some a)
+    (h₂ : skelReplay F (skBody a.1 a.2) [] s₁ = some (hb, s')) :
+    blindReplay bytecode π = some ⟨a, blankFrom 0 hb, 0, s'.roots⟩ := by
+  obtain ⟨e₁, hb₁⟩ := skelBlind_true h₁ []
+  rw [List.append_nil, hpr, hro] at hb₁
+  obtain ⟨e₂, hb₂⟩ := skelBlind_true h₂ e₁
+  have hsz : decSizes bytecode (hs.map Ev.blank) = some a := by
+    rw [← ha]
+    simp only [decSizes, mapM_readVal_map_blank]
+  simp only [blindReplay, hb₁, Option.bind_some, hsz, hb₂, Option.map_some, blankFrom_zero]
+
+/-- **The blind replay of the cut verifier gives the true trace but in its rounds**, where the
+replay of the cut verifier from a state of the proof `π` with no root returns: the sizes, the
+roots, and a trace of the true one's shape and final polynomial, no round known. -/
+theorem blindReplay_cut {bytecode : List K} {pd : Digest256} {π : Proof}
+    {s : VerifierProgramState} (hpr : s.proof = π) (hro : s.roots = [])
+    {a : Verifier.Layout × ℕ} {tr : WhirTrace} {s' : VerifierProgramState}
+    (hrep : replayU F (leanVmProgramCut bytecode pd) s = some ((true, (a, tr)), s')) :
+    ∃ u t, blindReplay bytecode π = some u ∧ u.sizes = a ∧ u.roots = s'.roots ∧
+      decBody a.1 a.2 u.body = some t ∧ TraceAgree u.knownRounds t tr := by
+  obtain ⟨hs, s₁, hb, h₁, ha, h₂, hd⟩ := replayU_cut_split hrep
+  obtain ⟨t, ht, hag⟩ := decBody_blankFrom (k := 0) hd
+  exact ⟨_, t, blindReplay_spec hpr hro h₁ ha h₂, rfl, rfl, ht, hag⟩
+
 end Cut
 
 end

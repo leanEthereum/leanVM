@@ -107,6 +107,34 @@ theorem seed_run_append {bc : List K} {pd : Digest256} {ℓ' : Log} {seed : Kecc
   obtain ⟨d, hd, ht⟩ := Option.bind_eq_some_iff.mp h
   rw [lookH_append_of_some hd, Option.bind_some, lookF_append_of_some ht]
 
+/-- **The extractor's replay gives the true trace but in its unknown rounds**: where the replay of
+the cut verifier on the log `ℓ`'s answers returns from the seed, the extractor's replay on a prefix
+`ℓ₀`'s answers gives the sizes, the roots, and a trace agreeing with the true one in its known
+rounds: up to its stuck point where `ℓ₀` gives the seed (`replayUpToS_cut`), none where it does not
+(`blindReplay_cut`). -/
+theorem extractorReplay_cut {bc : List K} {pd : Digest256} {π : Proof} {ℓ₀ ℓ : Log}
+    (hpre : ℓ₀ <+: ℓ) {seed : KeccakState}
+    (hseed : (leanVmSeed bc pd).run (lookH ℓ) (lookF ℓ) = some seed)
+    {a : Verifier.Layout × ℕ} {tr : WhirTrace} {s' : VerifierProgramState}
+    (hrep : replayU (lookF ℓ) (leanVmProgramCut bc pd) (startState π seed) =
+      some ((true, (a, tr)), s')) :
+    ∃ u t, extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀) = some u ∧ u.sizes = a ∧
+      u.roots = s'.roots ∧ decBody a.1 a.2 u.body = some t ∧ TraceAgree u.knownRounds t tr := by
+  unfold extractorReplay
+  rcases hs₀ : (leanVmSeed bc pd).run (lookH ℓ₀) (lookF ℓ₀) with _ | seed₀
+  · exact blindReplay_cut rfl rfl hrep
+  · have hseq : seed₀ = seed := by
+      obtain ⟨rest, hrest⟩ := hpre
+      have := seed_run_append hs₀ rest
+      rw [hrest, hseed] at this
+      exact (Option.some.inj this).symm
+    subst hseq
+    have hF : ∀ x v, lookF ℓ₀ x = some v → lookF ℓ x = some v := fun x v hx ↦ by
+      obtain ⟨rest, hrest⟩ := hpre
+      rw [← hrest]
+      exact lookF_append_of_some hx rest
+    exact replayUpToS_cut hF hrep
+
 end
 
 /-!
@@ -382,8 +410,8 @@ def NoBadOK (D : ExactDecoder) (bc : List K) (pd : Digest256) (π : Proof) (ℓ�
 variable {X : Type} {σs : Seeds X}
 
 /-- **The extractor returns a valid execution**: without failure, on an accepted proof whose
-extracted history is a good run, when the adversary's answers give the seed, no lifted round is
-bad and no hash entry past its log answers a root the replay reads. -/
+extracted history is a good run, when no lifted round is bad and no hash entry past its log
+answers a root the replay reads. -/
 theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaProgram}
     {input : PublicInput} {π : Proof} (hf : ¬ Fail σs ℓ) (hpre : ℓ₀ <+: ℓ)
     (hv : Rom.verify (lookH ℓ) (lookF ℓ)
@@ -392,8 +420,6 @@ theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaPro
     (hG : stmtG openingIface prog input (extractedHistory (lookH ℓ) (lookF ℓ)
       (leanVmSeed (bytecodeWords prog) (publicInputDigest input))
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)) π))
-    (hs₀ : ((leanVmSeed (bytecodeWords prog) (publicInputDigest input)).run (lookH ℓ₀)
-      (lookF ℓ₀)).isSome)
     (hnb : NoBadOK D (bytecodeWords prog) (publicInputDigest input) π ℓ₀ ℓ)
     (hroots : ¬ RootsAnswered (bytecodeWords prog) (publicInputDigest input) π ℓ₀ ℓ)
     {keys : List Bytes} (hkeys : Extraction.MerkleProofs.KeysCover (lookH ℓ₀) keys) :
@@ -408,23 +434,8 @@ theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaPro
   obtain ⟨d, hxg⟩ := xrun_leanVmProgramG hx
   obtain ⟨s₁, h₁, -, hrep, hroot⟩ :=
     replayU_cut (F' := lookF ℓ) hxg ⟨rfl, fun _ h ↦ by simp at h⟩ fun _ _ ↦ rfl
-  -- The seed on `ℓ₀` is the run's.
-  obtain ⟨seed₀, hseed₀⟩ := Option.isSome_iff_exists.mp hs₀
-  have hseq : seed₀ = seed := by
-    obtain ⟨rest, hrest⟩ := hpre
-    have := seed_run_append hseed₀ rest
-    rw [hrest, hseed] at this
-    exact (Option.some.inj this).symm
-  subst hseq
-  -- The extractor's replay agrees with the run's up to its stuck point.
-  have hF : ∀ x v, lookF ℓ₀ x = some v → lookF ℓ x = some v := fun x v hx ↦ by
-    obtain ⟨rest, hrest⟩ := hpre
-    rw [← hrest]
-    exact lookF_append_of_some hx rest
-  obtain ⟨u, t, hu, hua, hur, ht, hagree⟩ := replayUpToS_cut hF hrep
-  have hext : extractorReplay bc pd π (lookH ℓ₀) (lookF ℓ₀) = some u := by
-    simp only [extractorReplay, hseed₀]
-    exact hu
+  -- The extractor's replay agrees with the run's in its known rounds.
+  obtain ⟨u, t, hext, hua, hur, ht, hagree⟩ := extractorReplay_cut hpre hseed hrep
   have hcomm := hroot.commits_eq
   -- The good run's data.
   obtain ⟨l, hl, hafter, -⟩ := xrun_after _ _ _ _ _ hxg
@@ -460,7 +471,7 @@ theorem extractAS_valid (D : ExactDecoder) {ℓ ℓ₀ : Log} {prog : LeanIsaPro
       d.2 (rootWords (lookH ℓ₀) keys u) := hT
   obtain ⟨m, T, hdesc, hm, hμ, hnb'⟩ := descend_good hwadm' D _ d.2 _ hT'
   -- The lifted descent is that descent.
-  have hNB := hnb u seed₀ d.1 d.2 _ hext hseed hrep
+  have hNB := hnb u seed d.1 d.2 _ hext hseed hrep
   rw [← hwords _ (Extraction.ExtractProofs.keysCover_supportKeys
       (Extraction.ExtractProofs.finite_of_keysCover hkeys)), hwords keys hkeys] at hNB
   simp only [μs] at hdesc hμ hwadm' hT'
