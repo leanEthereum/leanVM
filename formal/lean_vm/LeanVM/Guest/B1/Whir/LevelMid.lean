@@ -227,7 +227,8 @@ theorem osLevelMid_sound {V : FrameMap}
     have := hFo.fch k (by rw [← hFo.glen]; exact hk)
     rwa [List.getD_eq_getElem _ _ hk] at this
   obtain ⟨hargs, hidx, hopen, hag, hfoldc, hzq, -, epow, hmq, hqe⟩ :=
-    osLvQueries_sound hU hcal.rate hcal.lq hsh hcal.q hF.qu hF.pwQ hF.q0 hF.q11 hF.it hF.d64 hmh
+    osLvQueries_sound hU hcal.rate hcal.lq hsh hcal.q hF.qu hF.pwQ hF.q11 hF.it hF.d64
+      hF.folds1 hF.folds7 hmh
       (lt_of_le_of_lt (by omega) hF.r3)
       (show σ (.n gr.2.lp) = _ by rw [show gr.2.lp = f.2.lp from emf.2.1]; exact hFo.lp)
       hFo.glen hAl hin.r0 hin.r1 hst qs hqsl hpos hoQ
