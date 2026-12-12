@@ -69,7 +69,7 @@ theorem mStoresIn :
     (atomsIn (mPre ++ mMid ++ mPost)).filter (fun a => decide (a ∈ mStoresL)) =
       [.load (.n (val% «main» "s52#0")) (.n (val% «main» "written")) 0] ∧
     (atomsIn mDa).filter (fun a => decide (a ∈ mStoresL)) =
-      [.load (.n (val% «main» "s47.t.s1#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s47.t.s1#0[1]")) (.n (val% «main» "own_da")) 1] ∧
+      [.load (.n (val% «main» "s47.t.s3#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s47.t.s3#0[1]")) (.n (val% «main» "own_da")) 1] ∧
     (atomsIn mDaZ).filter (fun a => decide (a ∈ mStoresL)) =
       [.load (.n (val% «main» "s47.e.s0#0")) (.n (val% «main» "own_da")) 0, .load (.n (val% «main» "s47.e.s1#0")) (.n (val% «main» "own_da")) 1] ∧
     (atomsIn mLeaf).filter (fun a => decide (a ∈ mStoresL)) =
@@ -90,10 +90,10 @@ theorem mDaZC_ok : (atomsIn mDaZ).any (atomEqb (.const (.n (val% «main» "s47.e
     (atomsIn mDaZ).any (atomEqb (.const (.n (val% «main» "s47.e.s1#0")) (word 0 0))) = true := by decide +kernel
 
 /-- The own DA claim's digest, its chain on `mDa`'s atoms but the stores. -/
-noncomputable def daSpec : ChainSpec := pairSpec (.n (val% «main» "root_0")) (.n (val% «main» "root_1")) (.n (val% «main» "z")) (.n (val% «main» "s47.t.s1#1[1]")) (noStores mDa)
+noncomputable def daSpec : ChainSpec := pairSpec (.n (val% «main» "root_0")) (.n (val% «main» "root_1")) (.n (val% «main» "z_low")) (.n (val% «main» "top[0]")) (noStores mDa)
 
 theorem daSpec_ok : daSpec.check (noStores mDa) = true ∧
-    daSpec.lastOuts = [.n (val% «main» "s47.t.s1#0"), .n (val% «main» "s47.t.s1#0[1]")] := by
+    daSpec.lastOuts = [.n (val% «main» "s47.t.s3#0"), .n (val% «main» "s47.t.s3#0[1]")] := by
   decide +kernel
 
 end

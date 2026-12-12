@@ -424,15 +424,14 @@ theorem decWit_le (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} (hT : TabsSmal
       val% «main» "sp_cover", val% «main» "meta[2]", val% «main» "lean_sphincs_table"]).length = 5 := by
     simp [mwList, length_fwList]
   have := mwList_le (h L) hT.main [6, (val% «main» "child_pi"), (val% «main» "child_fresh"),
-    (val% «main» "child_carried"), (val% «main» "defer_stmt"), (val% «main» "s60.e.s0#1")]
+    (val% «main» "child_carried"), (val% «main» "defer_stmt")]
     (by simp)
   have := fr_le (h L) (fn_idx% aggregate_claims) (mwList T d L [6, (val% «main» "child_pi"),
-    (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"),
-    (val% «main» "s60.e.s0#1")]) [] (w := 6) (by simp [mwList, length_fwList]) (by omega)
+    (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt")]) [] (w := 5)
+    (by simp [mwList, length_fwList]) (by omega)
   have := aggHints_le h hT L
     (frR d (fn_idx% aggregate_claims) (mwList T d L [6, (val% «main» "child_pi"),
-      (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt"),
-      (val% «main» "s60.e.s0#1")]) [])
+      (val% «main» "child_fresh"), (val% «main» "child_carried"), (val% «main» "defer_stmt")]) [])
   rw [decWitRC.price_eq, l2ArgsR.c0.price_eq, l3ArgsR.c0.price_eq]
   bound_by [hmw, hgl]
   simp only [decWitR, length_rawXmssR, length_rawSphincsR, List.length_cons,
