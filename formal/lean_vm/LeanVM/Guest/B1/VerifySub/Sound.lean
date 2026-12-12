@@ -51,7 +51,7 @@ theorem vsCallees_of {bytecode : List K} (hbl : bytecode.length = 2 ^ bytecodeVa
     VsCallees bytecode rd :=
   ⟨Tables.certify_placement_holds hκ L rd hrd, Tables.verify_bus_gkr_holds hκ L rd hrd,
     Tables.verify_tables_holds hκ L hrd bytecode hbl, keccak_claims_holds rd,
-    verify_keccak_holds hκ hκw L hrd, ring_switch_target_holds,
+    verify_keccak_holds rd, ring_switch_target_holds,
     check_opening_terminal_holds Tables.column_selector_holds Tables.selector_tables_holds hκ L rd hrd⟩
 
 theorem winTab_of_pre {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}

@@ -73,10 +73,10 @@ theorem tbReadsAt_take {rd : Reader} {p : E} {l : List E} (h : ReadsAt rd p l) (
 
 theorem vt_shared_raw {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reader}
     (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {t : ℕ} (ht : t < 6) :
-    σ (.n (val% «verify_tables» "g_bus_mu")) = σ (.n (vtShLen t)) * σ (.n (20 + t)) ∧ (∃ d < 34, σ (.n (vtShLen t)) = gen ^ d) ∧
+    σ (.n (val% «verify_tables» "g_bus_mu")) = σ (.n (vtShLen t)) * σ (.n ((val% «verify_tables» "kb[2]") + t)) ∧ (∃ d < 34, σ (.n (vtShLen t)) = gen ^ d) ∧
       coreProgram.Rel rd fn_idx% «shared_selector_tables»
-        [σ (.n (vtEqV t)), σ (.n (vtGV t)), σ (.n (val% «verify_tables» "zeta")) * σ (.n (20 + t)),
-          σ (.n (val% «verify_tables» "zeta1")) * σ (.n (20 + t)), σ (.n (val% «verify_tables» "g_squares")) * σ (.n (20 + t)), σ (.n (vtShLen t))] [] := by
+        [σ (.n (vtEqV t)), σ (.n (vtGV t)), σ (.n (val% «verify_tables» "zeta")) * σ (.n ((val% «verify_tables» "kb[2]") + t)),
+          σ (.n (val% «verify_tables» "zeta1")) * σ (.n ((val% «verify_tables» "kb[2]") + t)), σ (.n (val% «verify_tables» "g_squares")) * σ (.n ((val% «verify_tables» "kb[2]") + t)), σ (.n (vtShLen t))] [] := by
   have rc : ∀ {x y t1 t2 k : V}, σ k = vtW33 → (Atom.rangeCheck x y t1 t2 k).Holds rd σ →
       ∃ d < 34, σ x = gen ^ d := fun hk hr =>
     vt_rc hμ Lm hrd (K := 34) (by omega) (by norm_num) (by rw [hk]; exact vt_word_g33) hr
@@ -95,7 +95,7 @@ theorem vt_shared {μ : ℕ} (hμ : μ ≤ 32) (Lm : MemoryImage μ) {rd : Reade
     (hmu : σ (.n (val% «verify_tables» "g_bus_mu")) = gen ^ point.length) (hml : point.length < 33)
     (hz1 : ReadsAt rd (σ (.n (val% «verify_tables» "zeta1"))) (point.map (1 + ·)))
     (hsq : ReadsAt rd (σ (.n (val% «verify_tables» "g_squares"))) gSquaresList)
-    {t τ : ℕ} (ht : t < 6) (hτ : τ < 33) (hkbt : σ (.n (20 + t)) = gen ^ τ) :
+    {t τ : ℕ} (ht : t < 6) (hτ : τ < 33) (hkbt : σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ) :
     ∃ d, σ (.n (vtShLen t)) = gen ^ d ∧ point.length = d + τ ∧
       RunTables rd (σ (.n (vtEqV t))) (σ (.n (vtGV t))) d
         (point.drop τ) ((point.map (1 + ·)).drop τ) ((gSquaresList.drop τ).take d) := by

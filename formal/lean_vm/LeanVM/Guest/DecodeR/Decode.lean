@@ -98,7 +98,8 @@ end Pre
 
 /-- `acc` with the codes of the word `w` pushed (`codeDigits`). -/
 def pushWord (acc : ℕ) (w : E) : ℕ :=
-  (acc * keyBase + laneCode (w.limb 0)) * keyBase + laneCode (w.limb 1)
+  ((acc * keyBase + laneCode (w.limb 0)) * keyBase + laneCode (w.limb 1)) * keyBase +
+    laneCode (w.limb 2)
 
 /-- The codes of the `n` words from `a` on (each address the last's times `g`) pushed onto
 `acc`, with the address after. -/
@@ -254,7 +255,7 @@ theorem packWordsR_eq (d : Dict) {κ : ℕ} (L : MemoryImage κ) : ∀ (n : ℕ)
     rw [packWordsR, pow_zero, mul_one]
     rfl
   | n + 1, a, acc => by
-    rw [packWordsR, packWordsR_eq d L n, wordsFrom, List.map_cons, codeDigits, packF, packF,
+    rw [packWordsR, packWordsR_eq d L n, wordsFrom, List.map_cons, codeDigits, packF, packF, packF,
       pow_succ', mul_assoc]
     rfl
 

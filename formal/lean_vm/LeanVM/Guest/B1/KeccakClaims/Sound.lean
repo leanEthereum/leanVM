@@ -9,6 +9,7 @@ module
 public import LeanVM.Guest.B1.KeccakClaims.InterfaceP
 public import LeanVM.Guest.B1.KeccakClaims.Body
 import LeanVM.Guest.B1.Common.Run
+import LeanVM.Guest.Value.KeccakDuplex
 import LeanVM.Protocol.Verifier.EqKernel
 import LeanVM.Guest.B1.Common.Vc
 import LeanVM.Guest.B1.Common.Find
@@ -25,17 +26,15 @@ keccakWordBits` (`kcSq_sound`), read back (`kcLd_sound`); its weights and sums a
 
 namespace LeanVM.Guest.B1.VerifySub
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.B1
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
 
 @[expose] public section
 
-/-- A squeeze from a sponge with nothing waiting: the permutation over the zero rate, its cell
-`0`, and the sponge it leaves. -/
-theorem squeeze_fst (S : KeccakState) :
-    (⟨S, []⟩ : Fs).squeeze.1 = cellsOfState (⟨S, []⟩ : Fs).perm false 0 := by
-  rw [cellsOfState_zero]
-  rfl
+/-- A squeeze from a sponge with nothing waiting: the permutation over the zero rate, its
+challenge, and the sponge it leaves. -/
+theorem squeeze_fst (S : KeccakState) : (⟨S, []⟩ : Fs).squeeze.1 = kcCh (⟨S, []⟩ : Fs).perm :=
+  Keccak.challengeOf_cells _
 
 theorem squeeze_snd (S : KeccakState) : (⟨S, []⟩ : Fs).squeeze.2 = ⟨(⟨S, []⟩ : Fs).perm, []⟩ := rfl
 

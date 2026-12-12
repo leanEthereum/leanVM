@@ -48,7 +48,7 @@ def LpAtOE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name loop
     (Bd : Option ℕ) : Prop :=
   ∀ (w : ℕ → E) (t0 : E) (S0 : KeccakState) (eq : ℕ) (tabs : E) (Lin : ℕ → Layout),
     (∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1))) →
-    (∀ fp, ∀ k < S * (128 / d), RegionL (Lin fp) (eq + k) ∧ RegionL (Lin fp) (eq + (qWins + k))) →
+    (∀ fp, ∀ k < S * (192 / d), RegionL (Lin fp) (eq + k) ∧ RegionL (Lin fp) (eq + (qWins + k))) →
     (∀ fp, ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧
       RegionL (Lin fp) i) →
     (∀ fp, ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧

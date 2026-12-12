@@ -365,7 +365,7 @@ theorem levels_getElem_eq {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) :
     c.levels[l] = osLvA c l := (List.getD_eq_getElem _ _ hl).symm
 
 /-- Level `l`'s positions, its squeezes times the positions a squeezed word carries. -/
-abbrev osPosN (c : OsCfg) (l : ℕ) : ℕ := (osLvA c l).squeezes * (128 / (osLvA c l).depth)
+abbrev osPosN (c : OsCfg) (l : ℕ) : ℕ := (osLvA c l).squeezes * (192 / (osLvA c l).depth)
 
 /-- The windows' pointers' words: level `l`'s `ws l`, `osPosN c l` of them, the levels in
 order. -/
@@ -374,7 +374,7 @@ def qbpA (c : OsCfg) (ws : ℕ → List E) : List E :=
 
 theorem osPosN_map (c : OsCfg) (n : ℕ) (hn : n ≤ c.levels.length) :
     (List.range n).map (osPosN c) =
-      (c.levels.take n).map fun lv ↦ lv.squeezes * (128 / lv.depth) := by
+      (c.levels.take n).map fun lv ↦ lv.squeezes * (192 / lv.depth) := by
   refine List.ext_getElem (by simp [Nat.min_eq_left hn]) fun i h1 h2 ↦ ?_
   simp only [List.getElem_map, List.getElem_range, List.getElem_take]
   simp only [List.length_map, List.length_range] at h1
@@ -389,17 +389,17 @@ theorem qbpA_length (c : OsCfg) (ws : ℕ → List E) : (qbpA c ws).length = osP
 
 /-- The levels before `l`, then `l`'s positions, within the total. -/
 theorem osPos_take_add_le {c : OsCfg} {l : ℕ} (hl : l < c.levels.length) :
-    ((c.levels.take l).map fun lv ↦ lv.squeezes * (128 / lv.depth)).sum + osPosN c l ≤ osPosTotal c := by
+    ((c.levels.take l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum + osPosN c l ≤ osPosTotal c := by
   rw [osPosTotal, ← List.take_append_drop l c.levels, List.map_append, List.sum_append,
     List.take_append_drop]
-  have hd : osPosN c l ≤ ((c.levels.drop l).map fun lv ↦ lv.squeezes * (128 / lv.depth)).sum := by
+  have hd : osPosN c l ≤ ((c.levels.drop l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum := by
     rw [List.drop_eq_getElem_cons hl, List.map_cons, List.sum_cons, levels_getElem_eq hl]
     exact Nat.le_add_right _ _
   omega
 
 /-- **A position of level `l` within `queries`**, its offset the levels' before it. -/
 theorem posOff_add_lt {c : OsCfg} {l : ℕ} (hl : l < c.levels.length)
-    (hpo : (osLvA c l).posOff = ((c.levels.take l).map fun lv ↦ lv.squeezes * (128 / lv.depth)).sum)
+    (hpo : (osLvA c l).posOff = ((c.levels.take l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum)
     {k : ℕ} (hk : k < osPosN c l) : (osLvA c l).posOff + k < osPosTotal c := by
   have := osPos_take_add_le hl
   omega
@@ -422,7 +422,7 @@ theorem flatten_getElem_off {α : Type} : ∀ (L : List (List α)) (l k : ℕ) (
 theorem memL_qbp_slice {rd : Reader} {c : OsCfg} {ws : ℕ → List E} {e : ℕ}
     (hm : ReadsAt rd (ofK (addressOfIndex e)) (qbpA c ws)) {l : ℕ} (hl : l < c.levels.length)
     (hlen : (ws l).length ≤ osPosN c l) :
-    MemL rd [(e + ((c.levels.take l).map fun lv ↦ lv.squeezes * (128 / lv.depth)).sum, ws l)] := by
+    MemL rd [(e + ((c.levels.take l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum, ws l)] := by
   intro q hq
   rw [List.mem_singleton] at hq
   subst hq
@@ -432,7 +432,7 @@ theorem memL_qbp_slice {rd : Reader} {c : OsCfg} {ws : ℕ → List E} {e : ℕ}
     (List.range c.levels.length).map fun l ↦ (List.range (osPosN c l)).map ((ws l).getD · 0) with hL
   have hLl : L.length = c.levels.length := by simp [hL]
   have hoff : ((L.take l).map List.length).sum =
-      ((c.levels.take l).map fun lv ↦ lv.squeezes * (128 / lv.depth)).sum := by
+      ((c.levels.take l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum := by
     rw [← osPosN_map c l hl.le, hL, ← List.map_take, List.map_map, List.take_range,
       Nat.min_eq_left hl.le]
     congr 1

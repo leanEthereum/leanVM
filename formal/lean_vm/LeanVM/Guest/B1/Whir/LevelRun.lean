@@ -17,10 +17,9 @@ import LeanVM.Guest.B1.Common.Run
 /-!
 # A non-final level's run (V: `whirLevels`, the `next :: _` arm)
 
-`levelNext_run`: from a sponge with nothing waiting, the next root's two cells `x0, x1` and the
-high part read and absorbed (the commitment appended), the OOD nonce read and its grind passing,
-the OOD point drawn from its challenge (`oodPt`), its value and the query nonce read, the query
-grind passing, the positions sampled from its challenge (`sampleQueries_runG`), `λ` the next
+`levelNext_run`: from a sponge, the next root's halves `x0, x1` read and absorbed (the
+commitment appended), the OOD point squeezed (`oodPt`), its value and the query nonce read, the
+query grind passing, the positions sampled from its challenge (`sampleQueries_runG`), `λ` the next
 squeeze, and one phase of openings at the positions passing `openOneWithHash`: `levelNext` returns
 the glued state.
 -/
@@ -86,100 +85,61 @@ theorem RunsW.toWith {α : Type} {p : VerifierProgram α} {s s' : Fs} {xs : List
 
 /-! ## The level -/
 
-theorem levelOodGrind_eq : levelOodGrind = Whir.oodGrindingBits := rfl
-
-/-- The OOD point, from the OOD grind's ground challenge. -/
-theorem oodPt_eq (F : Fs) (xs : List E) (n1 : E) (mu : ℕ) :
-    oodPt F xs n1 mu =
-      (challengeOf ((F.absorbAll xs dsObserve).nonceState n1) ::
-          ((⟨(F.absorbAll xs dsObserve).nonceState n1, []⟩ : Fs).squeezeN (mu - 1)).1,
-        ((⟨(F.absorbAll xs dsObserve).nonceState n1, []⟩ : Fs).squeezeN (mu - 1)).2) := by
-  simp only [oodPt, oodG, Fs.grindSqueeze_pos _ (show levelOodGrind ≠ 0 by decide)]
-
-/-- `n + 1` challenges from a ground challenge `c`: `c`, then `n` squeezes. -/
-theorem runsFromG_sampleN (n : ℕ) (S : KeccakState) (c : E) :
-    RunsFromG (VerifierProgram.sampleChallenges (n + 1)) S c [] (c :: ((⟨S, []⟩ : Fs).squeezeN n).1)
-      ((⟨S, []⟩ : Fs).squeezeN n).2 :=
-  (runsFromG_sample S c).bind (f := fun x ↦ do
-      let xs ← VerifierProgram.sampleChallenges n
-      return x :: xs)
-    ((runsTo_sampleN n _).bind (f := fun xs ↦ (pure (c :: xs) : VerifierProgram (List E)))
-      (runsTo_ret _ _))
-
 /-- **A non-final level after its folds runs** (`levelNext`): the words `x0, x1` (the next root's
-cells), the high part, the OOD nonce `n1`, the OOD value `y0` and the query nonce `nn`; the two
-grinds passing; the positions sampled from the query grind's challenge and `λ` the next squeeze;
-one phase of openings at the positions, each leading with the commitment's zeros and passing
-`openOneWithHash` against commitment `index`'s root. It returns the glued state. -/
-theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirState)
-    (rounds : List FoldRound) (F : Fs) (R : List (Digest256 × ℕ × ℕ × ℕ)) {root : Digest256}
-    {height width row : ℕ} (hi : R[index]? = some (root, height, width, row))
-    (x0 x1 : E) (high : List E) (hhl : high.length = level.fold) (n1 y0 nn : E)
-    (hmu : 1 ≤ logN - s.alphas.length)
-    (hP : 1 ≤ 128 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
-    (hok0 : (F.absorbAll (x0 :: x1 :: high) dsObserve).GrindOk levelOodGrind n1)
-    (hok1 : powOk Whir.queryGrindingBits
-      (Keccak.lane (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn) 2) = true)
+halves), the OOD value `y0` and the query nonce `nn`; the OOD point the root's squeezes
+(`oodPt`); the query grind passing; the positions sampled from its challenge and `λ` the next
+squeeze; one phase of openings at the positions, each leading with the commitment's zeros and
+passing `openOneWithHash` against commitment `index`'s root. It returns the glued state. -/
+theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alphas : List E)
+    (F : Fs) (R : List (Digest256 × ℕ × ℕ × ℕ)) {root : Digest256}
+    {height width row : ℕ} (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E)
+    (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
+    (hok : ((oodPt F x0 x1 (logN - s.alphas.length)).2.absorb y0 dsObserve).GrindOk
+      Whir.queryGrindingBits nn)
     (qs : List ℕ) (hqs : qs = sqPositions (logN - s.alphas.length + level.logInvRate)
-      (sqSample (challengeOf (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn))
-        (oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn)) level.queries)
-    (F3 : Fs) (hF3 : F3 = ((⟨oodQ F (x0 :: x1 :: high) n1 (logN - s.alphas.length) y0 nn,
-        []⟩ : Fs).squeezeN (sqCount (128 / (logN - s.alphas.length + level.logInvRate))
-          level.queries - 1)).2)
+      (sqSample (challengeOf (oodQ F x0 x1 (logN - s.alphas.length) y0 nn))
+        (oodQ F x0 x1 (logN - s.alphas.length) y0 nn)) level.queries)
+    (F3 : Fs) (hF3 : F3 = ((⟨oodQ F x0 x1 (logN - s.alphas.length) y0 nn, []⟩ : Fs).squeezeN
+        (sqCount (192 / (logN - s.alphas.length + level.logInvRate)) level.queries - 1)).2)
     (os : List Opening) (hl : os.length = qs.length) (hrow : row ≤ width)
     (hz : ∀ o ∈ os, o.leaf.take (width - row) = List.replicate (width - row) 0)
     (hopen : ∀ k (hk : k < qs.length) (ho : k < os.length),
       Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width qs[k] os[k]) = true)
     (hidx : os.map Opening.leafIndex = qs) :
-    RunsWith (levelNext logN index level next s rounds) F
-      (x0 :: x1 :: high ++ [n1, y0, nn]) [os] R
-      (glueLevel s F3.squeeze.1 (logN - s.alphas.length)
-        (oodPt F (x0 :: x1 :: high) n1 (logN - s.alphas.length)).1 y0 qs
-        (powers F3.squeeze.1 qs.length)
-        (levelBatched (logN - s.alphas.length) index rounds high qs (os.map (·.leaf)) F3.squeeze.1))
+    RunsWith (levelNext logN index level next s alphas) F [x0, x1, y0, nn] [os] R
+      (glueLevel s F3.squeeze.1 (logN - s.alphas.length) (oodPt F x0 x1 (logN - s.alphas.length)).1
+        y0 qs (powers F3.squeeze.1 qs.length)
+        (levelBatched index alphas (os.map (·.leaf)) F3.squeeze.1 qs.length))
       F3.squeeze.2
       (R ++ [(digestFromHalves (x0, x1),
-        (levelHeight (logN - s.alphas.length) next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))]) := by
+        (levelHeight (logN - s.alphas.length) next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))]) := by
   set mu := logN - s.alphas.length with hmud
   set R' := R ++ [(digestFromHalves (x0, x1),
-    (levelHeight mu next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))] with hR'
+    (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))] with hR'
   have hi' : R'[index]? = some (root, height, width, row) := by
     rw [hR', List.getElem?_append_left (List.getElem?_eq_some_iff.mp hi).1]; exact hi
-  have h1 := RunsWith.toW (runsWith_commitP F x0 x1 (levelHeight mu next) (2 * 2 ^ next.fold)
-    (2 * 2 ^ next.fold) R)
-  have h2 := RunsTo.toW (runsTo_readN ((F.absorb x0 dsObserve).absorb x1 dsObserve) high) R'
-  rw [hhl] at h2
-  set F1 := F.absorbAll (x0 :: x1 :: high) dsObserve with hF1
-  have hF1' : ((F.absorb x0 dsObserve).absorb x1 dsObserve).absorbAll high dsObserve = F1 := rfl
-  rw [hF1'] at h2
-  have hb0 : Whir.oodGrindingBits ≠ 0 := by decide
+  have h1 := RunsWith.toW (runsWith_commitP F x0 x1 (levelHeight mu next) (3 * 2 ^ next.fold)
+    (3 * 2 ^ next.fold) R)
+  have h2 := RunsTo.toW (runsTo_sampleN mu (F.absorbAll [x0, x1] dsObserve)) R'
+  set G := (oodPt F x0 x1 mu).2 with hG
+  have h3 := RunsTo.toW (runsTo_readE G y0) R'
   have hb1 : Whir.queryGrindingBits ≠ 0 := by decide
-  have h3 := RunsToG.toW (runsToG_grind hb0 F1 n1 (hok0.resolve_left hb0)) R'
-  set S1 := F1.nonceState n1 with hS1
-  obtain ⟨m, hm⟩ : ∃ m, mu = m + 1 := ⟨mu - 1, by omega⟩
-  have h4 : RunsW (Fs.CarriesGround S1 (challengeOf S1))
-      (VerifierProgram.sampleChallenges mu) [] [] R'
-      (oodPt F (x0 :: x1 :: high) n1 mu).1 (oodPt F (x0 :: x1 :: high) n1 mu).2.Carries R' := by
-    rw [oodPt_eq, hm, Nat.add_sub_cancel]
-    exact RunsFromG.toW (runsFromG_sampleN m S1 (challengeOf S1)) R'
-  set G := (oodPt F (x0 :: x1 :: high) n1 mu).2 with hG
-  have h5 := RunsTo.toW (runsTo_readE G y0) R'
-  have h6 := RunsToG.toW (runsToG_grind hb1 (G.absorb y0 dsObserve) nn hok1) R'
-  set S := oodQ F (x0 :: x1 :: high) n1 mu y0 nn with hS
+  have h4 := RunsToG.toW (runsToG_grind hb1 (G.absorb y0 dsObserve) nn hok) R'
+  set S := oodQ F x0 x1 mu y0 nn with hS
   have hSe : (G.absorb y0 dsObserve).nonceState nn = S := rfl
-  rw [hSe] at h6
-  have h7 : RunsW (Fs.CarriesGround S (challengeOf S))
+  rw [hSe] at h4
+  have h5 : RunsW (Fs.CarriesGround S (challengeOf S))
       (sampleQueries (mu + level.logInvRate) level.queries) [] [] R' qs F3.Carries R' := by
     rw [hqs, hF3]
     exact RunsFromG.toW (sampleQueries_runG (mu + level.logInvRate) level.queries hP hQ
       S (challengeOf S)) R'
-  have h8 := RunsTo.toW (runsTo_sampleE F3) R'
-  have h9 := RunsWith.toW (runsWith_queryP F3.squeeze.2 R' hi' hrow qs os hl hz hopen hidx)
-  have h10 := RunsWith.toW (runsWith_ret (glueLevel s F3.squeeze.1 mu
-    (oodPt F (x0 :: x1 :: high) n1 mu).1 y0 qs (powers F3.squeeze.1 qs.length)
-    (levelBatched mu index rounds high qs (os.map (·.leaf)) F3.squeeze.1)) F3.squeeze.2 R')
+  have h6 := RunsTo.toW (runsTo_sampleE F3) R'
+  have h7 := RunsWith.toW (runsWith_queryP F3.squeeze.2 R' hi' hrow qs os hl hz hopen hidx)
+  have h8 := RunsWith.toW (runsWith_ret (glueLevel s F3.squeeze.1 mu (oodPt F x0 x1 mu).1 y0 qs
+    (powers F3.squeeze.1 qs.length)
+    (levelBatched index alphas (os.map (·.leaf)) F3.squeeze.1 qs.length)) F3.squeeze.2 R')
   refine RunsW.toWith (RunsW.of_eq (h1.bind (h2.bind (h3.bind (h4.bind (h5.bind (h6.bind
-    (h7.bind (h8.bind (h9.bind h10))))))))) ?_ ?_ rfl rfl rfl)
+    (h7.bind h8))))))) ?_ ?_ rfl rfl rfl)
   · simp
   · simp
 

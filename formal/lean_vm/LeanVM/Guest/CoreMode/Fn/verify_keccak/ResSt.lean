@@ -33,7 +33,7 @@ import LeanVM.Guest.Data.ValNames.«verify_sub»
 
 `VkQ J`: at an instance of `verify_keccak`, its cursor is `stream·g^p`, its table's log-height `τ` (`tau_g = g^τ`,
 `9 ≤ τ ≤ vkTauMax`), and `p + vkWords τ ≤ 8192`: room for the word before its first layer, its twelve layers, each
-reading `84 + 2(τ - 3)` words, the pack rounds' `8`, its loop's two a round over `τ - 4` rounds, and the slot rounds'
+reading `83 + 2(τ - 3)` words, the pack rounds' `8`, its loop's two a round over `τ - 4` rounds, and the slot rounds'
 and slices' `vkTail`. `VkQAll`, `VkQ` at every honest instance, is its caller `verify_sub`'s to give.
 
 `VkLQ r J`: at an instance of its loop, its header names `verify_keccak`'s frame `a`, whose cell `2 + stream` holds
@@ -54,9 +54,9 @@ open LeanVM.Prover.Exec
 
 @[expose] public section
 
-/-- The words `verify_keccak` reads at a table of log-height `τ`: one, twelve layers of `84 + 2(τ - 3)`, the pack
+/-- The words `verify_keccak` reads at a table of log-height `τ`: one, twelve layers of `83 + 2(τ - 3)`, the pack
 rounds' `8`, its loop's two a round over `τ - 4` rounds, the slot rounds' and slices' `vkTail`. -/
-def vkWords (τ : ℕ) : ℕ := 1 + 12 * (84 + 2 * (τ - 3)) + 8 + 2 * (τ - 4) + CoreMode.vkTail
+def vkWords (τ : ℕ) : ℕ := 1 + 12 * (83 + 2 * (τ - 3)) + 8 + 2 * (τ - 4) + CoreMode.vkTail
 
 /-- **`verify_keccak`'s cursor in its stream**: `cursor = stream·g^p`, `tau_g = g^τ`, `9 ≤ τ ≤ vkTauMax`, and room
 for its reads. -/
@@ -74,9 +74,9 @@ def VkQAll : Prop :=
 abbrev vkD : ℕ := 2 + val% «verify_keccak» "stream"
 
 /-- `verify_keccak`'s call of its loop's arguments. -/
-def vkLArgs : List V := [.n (val% «verify_keccak» "s46#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "rounds"),
-  .n (val% «verify_keccak» "tabs"), .n (val% «verify_keccak» "s46#4"), .n (val% «verify_keccak» "last_point"),
-  .n (val% «verify_keccak» "s46#6")]
+def vkLArgs : List V := [.n (val% «verify_keccak» "s45#2"), .n (val% «verify_keccak» "pack_g"), .n (val% «verify_keccak» "rounds"),
+  .n (val% «verify_keccak» "s45#4"), .n (val% «verify_keccak» "last_point"),
+  .n (val% «verify_keccak» "s45#6")]
 
 /-- **Its loop's record's cursor in `verify_keccak`'s stream.** -/
 def VkLQ (r : Ref) (J : Inst) : Prop :=
@@ -106,7 +106,7 @@ theorem vk_site {c : Call} (ha : c.args = vkLArgs) (hr : c.rets = []) :
   rw [ha, hr]
   exact Option.isSome_iff_exists.mp (by decide +kernel)
 
-theorem vkL_facts : (Fn.«verify_keccak_loop0».core).params = .n (val% «verify_keccak_loop0» "xt") :: .n (val% «verify_keccak_loop0» "bound") :: [.n (val% «verify_keccak_loop0» "rounds"), .n (val% «verify_keccak_loop0» "tabs"), .n (val% «verify_keccak_loop0» "z_pack"), .n (val% «verify_keccak_loop0» "last_point"), .n (val% «verify_keccak_loop0» "point")] ∧
+theorem vkL_facts : (Fn.«verify_keccak_loop0».core).params = .n (val% «verify_keccak_loop0» "xt") :: .n (val% «verify_keccak_loop0» "bound") :: [.n (val% «verify_keccak_loop0» "rounds"), .n (val% «verify_keccak_loop0» "z_pack"), .n (val% «verify_keccak_loop0» "last_point"), .n (val% «verify_keccak_loop0» "point")] ∧
     (Fn.«verify_keccak_loop0».core).loop = true ∧ Res.endOfFn Fn.«verify_keccak_loop0».core = some none ∧
     Stmt.blockCallees (loopBody Fn.«verify_keccak_loop0».core) = [] := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> decide +kernel
@@ -180,14 +180,14 @@ theorem vkLQ_step (hr : r.Ok) (hQ : VkQAll) (hL : LayRet r.img.read) :
     obtain ⟨-, h12, -⟩ := vk_exps hA hτ9 hτ28' e2
     have hlay := vk_layers (fun _ _ _ h ↦ Res.KidRel.rel h) hL hA hτ9 hτ28' e2 11 (by decide)
     obtain ⟨hrec, -⟩ := vk_open (fun _ _ _ h ↦ Res.KidRel.rel h) hA hτ9 hτ28' e2
-    have h674 : σI (.n (val% «verify_keccak» "s46#2")) = word 1 0 :=
-      stmtOk_at hA (pos% «verify_keccak» "s46#2") (.atom (.const (.n (val% «verify_keccak» "s46#2")) (word 1 0)))
+    have h674 : σI (.n (val% «verify_keccak» "s45#2")) = word 1 0 :=
+      stmtOk_at hA (pos% «verify_keccak» "s45#2") (.atom (.const (.n (val% «verify_keccak» "s45#2")) (word 1 0)))
         (by decide +kernel)
     have hhd : J.hdr.2 = ofK (addressOfIndex I.fp) := by rw [hhdr, hH]
     rw [hargs] at hpar
     simp only [vkLArgs, List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, p1, p2, -⟩ := hpar
-    refine ⟨I.fp, 0, τ - 4, p + 1 + 12 * (84 + 2 * (τ - 3)) + 8, hhd, hltD, by rw [p0, h674, word_one, pow_zero],
+    refine ⟨I.fp, 0, τ - 4, p + 1 + 12 * (83 + 2 * (τ - 3)) + 8, hhd, hltD, by rw [p0, h674, word_one, pow_zero],
       by rw [p1, h12], Nat.zero_le _, by omega, ?_, ?_⟩
     · have h0 := hrec 0 (Nat.zero_le _)
       rw [show (vkLayer.getD 11 (0, 0, 0, 0)).2.2.2 = val% «verify_keccak» "cursor@13" by decide] at hlay

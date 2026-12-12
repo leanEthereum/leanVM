@@ -137,9 +137,9 @@ theorem lp_notLoop {d cd : ℕ} {name loop : FnId} {fn : Fn} (hf : coreProgram.f
 /-! ## Placed -/
 
 /-- **The words `level_positions`' decoders read**, of its records at `qv` and its window table at `tabs`: squeeze
-`j`'s positions at `j·(128/d) + i` and their window pointers `qWins` past them, the table's `256` words. -/
+`j`'s positions at `j·(192/d) + i` and their window pointers `qWins` past them, the table's `256` words. -/
 def lpCellsV (qv tabs : E) (S d i : ℕ) : Prop :=
-  (∃ k < S * (128 / d), qv.limb 0 * addressOfIndex k = addressOfIndex i ∨
+  (∃ k < S * (192 / d), qv.limb 0 * addressOfIndex k = addressOfIndex i ∨
       qv.limb 0 * addressOfIndex (qWins + k) = addressOfIndex i) ∨
     ∃ j < 256, tabs.limb 0 * addressOfIndex j = addressOfIndex i
 
@@ -170,11 +170,11 @@ decoders' exact trees placed loading from the caller's words they read (`hQd`). 
 theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {name loop : FnId}
     {S d cd : ℕ} (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
-    (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
+    (hpw : digitsVal (osPowDigits (192 / d)) 1 = 192 / d)
     (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
     {w : ℕ → E} {t0 : E} {S0 : KeccakState} (hw : ∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
     {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
-    (hreg : ∀ k < S * (128 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
+    (hreg : ∀ k < S * (192 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
     (hregt : ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ RegionL Lin i)
     (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → PtrAt rd t0 S0 ∧
@@ -205,7 +205,7 @@ theorem lp_placedQ (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
     let ⟨σ, hpar, hA, h5, hd, hg, hta, h6, h30⟩ := sqIterC'_holds lv hpw rd X N sqz queries tabs t t' S h1 h2 h3 h4
     ⟨σ, hA, hpar, h5, hd, hg, hta, h6, h30⟩
   have hdec' : QwDecodeAtDE fs cert κ lv.depth lv.capDepth (sqDecName lv) := hdec
-  set P := 128 / d with hP
+  set P := 192 / d with hP
   set b := lpKidsAt fs name S fp with hbdef
   set sqzE := fp + fs name with hsqzE
   set sqz : E := ofK (addressOfIndex sqzE) with hsqz
@@ -419,11 +419,11 @@ every node is exact on the memory (`lp_placedQ` at `ExactAt`). -/
 theorem lp_placedE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {name loop : FnId}
     {S d cd : ℕ} (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
-    (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
+    (hpw : digitsVal (osPowDigits (192 / d)) 1 = 192 / d)
     (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
     {w : ℕ → E} {t0 : E} {S0 : KeccakState} (hw : ∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
     {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
-    (hreg : ∀ k < S * (128 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
+    (hreg : ∀ k < S * (192 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
     (hregt : ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ RegionL Lin i)
     (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → PtrAt rd t0 S0 ∧
@@ -442,11 +442,11 @@ theorem lp_placedE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {n
 theorem lp_placed (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {name loop : FnId}
     {S d cd : ℕ} (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
-    (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
+    (hpw : digitsVal (osPowDigits (192 / d)) 1 = 192 / d)
     (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
     {w : ℕ → E} {t0 : E} {S0 : KeccakState} (hw : ∀ t < S - 1, w (1 + t) = challengeOf (sqStates S0 (t + 1)))
     {eq : ℕ} {tabs : E} {Lin : Layout} (fp : ℕ)
-    (hreg : ∀ k < S * (128 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
+    (hreg : ∀ k < S * (192 / d), RegionL Lin (eq + k) ∧ RegionL Lin (eq + (qWins + k)))
     (hregt : ∀ t < 256, ∃ i, tabs.limb 0 * addressOfIndex t = addressOfIndex i ∧ RegionL Lin i)
     (hreg0 : ∀ o, 8 ≤ o → o < 13 → ∃ i, t0.limb 0 * addressOfIndex o = addressOfIndex i ∧ RegionL Lin i)
     (hmem : ∀ rd, LowDef κ rd → MemL rd Lin → PtrAt rd t0 S0 ∧
@@ -465,7 +465,7 @@ theorem lp_placed (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) {na
 
 /-- The constants of `lpTable`'s entries the proof uses. -/
 theorem lpTable_facts : ∀ e ∈ lpTable,
-    digitsVal (osPowDigits (128 / e.2.2.1)) 1 = 128 / e.2.2.1 ∧
+    digitsVal (osPowDigits (192 / e.2.2.1)) 1 = 192 / e.2.2.1 ∧
     (dqwName e.2.2.1 e.2.2.2, e.2.2.1, e.2.2.2) ∈ queryWindowsShapes := by
   decide +kernel
 

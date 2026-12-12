@@ -36,11 +36,12 @@ open LeanVM.Protocol.Verifier (gen eOfNat)
 def vkFinPre : List Stmt := vkFinT.dropLast
 
 /-- The returned values. -/
-def vkVs : List V := [.n (vkE + 7), .n (vkE + 10)]
+def vkVs : List V := [.n (vkE + 7), .n (vkE + 10), .n (vkE + 11)]
 
 /-- The body but its return. -/
 def vkPre : List Stmt :=
-  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n 713) (.n 8) (.n 712) 715 ⧺ vkFinPre
+  vkHeadT ⧺ vkFirstT ⧺ vkStepsT ⧺ vkOpenT ⧺ slicesT (.n 724) (.n 8) (.n 723) 726 ⧺
+    challengeT (.n (slP 726 15)) (.n (slP 726 15 + 1)) (slP 726 15 + 13) ⧺ vkFinPre
 
 open LeanVM.Guest.KernelLit in
 kernel_rfl vkFinT_pre : vkFinT = vkFinPre ⧺ [.ret vkVs]
@@ -76,7 +77,7 @@ theorem word17 : word 17 0 = gen ^ 2 ^ 2 + 1 := by
     ← word_eOfNat, word_two_pow (by decide)]; norm_num
 
 /-- `verify_keccak`'s one computed hint: the bits of `y = τ - 3`. -/
-def vkBitsA : Atom := .hint (.bitsExp (.n 14) 5 (.stack [.n 15, .n 16, .n 17, .n 18, .n 19]))
+def vkBitsA : Atom := .hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18]))
 
 theorem vk_pinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [vkBitsA])) pinsInverse
     (fn% «verify_keccak»).body = true := by
@@ -85,7 +86,7 @@ theorem vk_pinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [v
 theorem vkBits_mem {s : Stmt} (h : s ∈ vkBitsT) : s ∈ vkPre := by
   unfold vkPre vkHeadT
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
-    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ h))))))
+    (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ h)))))))
 
 /-- The rebuilt word of `vkBitsT`: the low bits' factors times the eighth power of the high bits'. -/
 theorem vkBits_prod {b : ℕ → E} (h3 : b 3 * b 3 = b 3) (h4 : b 4 * b 4 = b 4) {x34 x48 : E}
@@ -120,7 +121,7 @@ theorem vk_pathExact : PathExactFn (fn% «verify_keccak») := by
     forall_eq, Atom.Holds] at H
   obtain ⟨-, m12, c13, m14, -, s0, s1, s2, s3, s4, c20, c21, m22, a23, c24, c25, m26, a27, m28, c29, c30, m31, a32,
     c33, c34, m35, a36, m37, c38, c39, m40, a41, m42, m43, m44, m45, m46, c47, m48, q⟩ := H
-  have hb : ∀ j < 5, σ (.n (15 + j)) * σ (.n (15 + j)) = σ (.n (15 + j)) := by
+  have hb : ∀ j < 5, σ (.n (14 + j)) * σ (.n (14 + j)) = σ (.n (14 + j)) := by
     intro j hj
     interval_cases j
     · exact s0.symm
@@ -128,11 +129,11 @@ theorem vk_pathExact : PathExactFn (fn% «verify_keccak») := by
     · exact s2.symm
     · exact s3.symm
     · exact s4.symm
-  refine bitsExp_exact_of_prod (fun j => σ (.n (15 + j))) rfl hb ?_
-  have h14 : σ (.n 14) = σ (.n 46) := by
+  refine bitsExp_exact_of_prod (fun j => σ (.n (14 + j))) rfl hb ?_
+  have h14 : σ (.n 13) = σ (.n 45) := by
     rw [m14, e_add_eq_zero_iff.mp q, m48, c13, c47]
   rw [h14, m46, m45, m44, m43]
-  exact vkBits_prod (b := fun j => σ (.n (15 + j))) s3.symm s4.symm
+  exact vkBits_prod (b := fun j => σ (.n (14 + j))) s3.symm s4.symm
     (by rw [m28, a23, a27, m22, m26, c20, c21, c24, c25, word_one, word3, word5])
     (by rw [m42, a41, m40, c39, c38, m37, a36, m35, c34, c33, a32, m31, c30, c29, word_one, word3, word5, word17])
 

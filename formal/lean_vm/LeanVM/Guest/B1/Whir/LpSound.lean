@@ -24,7 +24,7 @@ import Mathlib.Tactic.Ring
 
 `MeaningLevelPositions S d cd`: on `[w0, t0, queries, tabs, g^S]`, the `S - 1` squeezes through
 the pointer `t0` (`SqRun`), sample `j < S` (`w0`, then the squeezes) decoded into the records at
-`queries·g^(j·(128/d))`, the return the last squeeze's pointer. `lp_sound`: a call of a
+`queries·g^(j·(192/d))`, the return the last squeeze's pointer. `lp_sound`: a call of a
 specialization whose body and loop are the templates establishes it (`sqLoop_sound`, `sqChain`);
 `MeaningLevelPositions.sound`: from a pointer naming `S0`, the samples are `sqSample w0 S0` and the
 pointer returned names the state after the squeezes.
@@ -44,7 +44,7 @@ variable {P : Program} {rd : Reader}
 def MeaningLevelPositions (S d cd : ℕ) (rd : Reader) (args rets : List E) : Prop :=
   ∃ (rs : List E) (t' : E), SqRun rd (S - 1) (args.getD 1 0) rs t' ∧
     (∀ j < S, MeaningDecodeQueryWindows d cd rd
-      [(args.getD 0 0 :: rs).getD j 0, args.getD 2 0 * gen ^ (j * (128 / d)), args.getD 3 0] []) ∧
+      [(args.getD 0 0 :: rs).getD j 0, args.getD 2 0 * gen ^ (j * (192 / d)), args.getD 3 0] []) ∧
     rets = [t']
 
 theorem squeezeN_getD (S : KeccakState) : ∀ (n j : ℕ), j < n →
@@ -61,7 +61,7 @@ theorem MeaningLevelPositions.sound {S d cd : ℕ} {w0 t0 queries tabs gS : E} {
     {S0 : KeccakState} (h : MeaningLevelPositions S d cd rd [w0, t0, queries, tabs, gS] rets)
     (ht : PtrOf rd t0 S0) :
     (∀ j < S, MeaningDecodeQueryWindows d cd rd
-      [sqSample w0 S0 j, queries * gen ^ (j * (128 / d)), tabs] []) ∧
+      [sqSample w0 S0 j, queries * gen ^ (j * (192 / d)), tabs] []) ∧
     ∃ t', PtrOf rd t' ((⟨S0, []⟩ : Fs).squeezeN (S - 1)).2.state ∧ rets = [t'] := by
   obtain ⟨rs, t', hs, hdec, rfl⟩ := h
   obtain ⟨hrs, ht'⟩ := SqRun.sound _ hs ht
@@ -93,7 +93,7 @@ window tables are at the argument `tabs`, establishes `MeaningLevelPositions`. -
 theorem lp_sound {name loop : FnId} {S d cd : ℕ}
     (hf : FnIsP P name (osParams 5) (lpBody d cd loop))
     (hl : FnIsP P loop (osParams 5) (lpLoopBody d cd loop))
-    (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
+    (hpw : digitsVal (osPowDigits (192 / d)) 1 = 192 / d)
     (hS : 1 ≤ S) (hSo : S < ordG)
     (hdec : ∀ a r, WinTabs rd (a.getD 2 0) → P.Rel rd (dqwName d cd) a r →
       MeaningDecodeQueryWindows d cd rd a r)

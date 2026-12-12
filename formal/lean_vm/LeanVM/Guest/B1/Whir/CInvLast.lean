@@ -14,7 +14,7 @@ public import LeanVM.Guest.B1.Whir.TailRun
 public import LeanVM.Guest.B1.Whir.Squeezes
 public import LeanVM.Guest.B1.Whir.LevelSpec
 import LeanVM.Guest.B1.Whir.CInvRound
-import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.B1.Sumcheck.Run
 
 /-!
@@ -84,7 +84,7 @@ theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {S : KeccakState} {F : Fs} {xs 
     have hc1 : ∃ sp, (⟨s.squeeze.2.state, []⟩ : Fs).Carries sp := ⟨⟨s.perm, [], none⟩, rfl, rfl, rfl⟩
     have h4' : runTc (sumcheck (polyEval [c0, claim + sumE [c2], c2] s.squeeze.1) 3
         (List.replicate n none)) ⟨⟨s.squeeze.2.state, []⟩, none, xs2, os, R⟩ = some (p, st3) := h4
-    rw [← tail_eval] at h4'
+    rw [← plain_eval] at h4'
     obtain ⟨pairs, xs', hl, hx, ea, hsim, est⟩ := sumcheck_inv n (Fs.Sim.refl _) hc1 h4'
     subst ea
     have e := runTc_ret_inv h5

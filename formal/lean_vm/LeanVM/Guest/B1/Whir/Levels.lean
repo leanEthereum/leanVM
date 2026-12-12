@@ -10,6 +10,7 @@ public import LeanVM.Guest.B1.Whir.LevelLast
 import LeanVM.Guest.B1.Whir.LevelMid
 import LeanVM.Guest.B1.Whir.Run
 import LeanVM.Protocol.Compile.Prog
+import Mathlib.Data.List.GetD
 
 /-!
 # The levels
@@ -18,8 +19,9 @@ import LeanVM.Protocol.Compile.Prog
 level's (`FinFacts`, `FinCalls`). `osLevels_sound`: from a level's `LvIn`, the template's levels
 from it and the closing rounds run `whirLevelsOpen`, reading `lvsWords` words at the cursor and
 the openings `osLevelsW` (one phase a level, the witness's); the returned terminal is the
-guest's tail claim plus the deficit of every level's record times the closing challenges, and
-the records' values are in memory (`RecStored`) for the finish.
+guest's tail claim plus the deficit of every level's record times the closing challenges, the
+final polynomial at the closing challenges, and the records' values are in memory (`RecStored`)
+for the finish.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -50,9 +52,6 @@ def lvsFolds : List OsLv → ℕ
   | [] => 0
   | lv :: rest => lv.folds + lvsFolds rest
 
-/-- The last level's row. -/
-def lvsLast (lvs : List OsLv) : OsLv := lvs.getLastD default
-
 theorem osLevels_cons (c : OsCfg) (lvl : ℕ) (lv : OsLv) (rest : List OsLv) (s : OsSt) :
     (osLevels c lvl (lv :: rest) s).1 =
       (osLevel c lvl lv s).1 ++ (osLevels c (lvl + 1) rest (osLevel c lvl lv s).2).1 := rfl
@@ -80,7 +79,7 @@ theorem osLevels_sound {V : FrameMap}
           ⟨((ws.alphas ++ gs) ++ T).drop lane ++ ((ws.alphas ++ gs) ++ T).take lane,
             ((recs ++ recs').flatMap recGlued).foldl
               (fun w g ↦ w + g.scalar * g.weightAt (((ws.alphas ++ gs) ++ T).drop g.foldStart)) 0,
-            multilinearEval (fold.take c.yrLen) T,
+            multilinearEval fold T,
             σ (.n (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.claim) +
               T.prod * recsDeficit (recs ++ recs') (ws.alphas ++ gs)⟩
           ⟨S', []⟩ R' ∧
@@ -91,7 +90,7 @@ theorem osLevels_sound {V : FrameMap}
         (∀ r ∈ recs, r.F ≤ ws.alphas.length) ∧
         gs.length = lvsFolds (lv :: lvs) ∧
         (∀ j (h : j < (ws.alphas ++ gs).length), LoadHolds rd (σ (.n (osFch c))) j (ws.alphas ++ gs)[j]) ∧
-        ReadsAt rd (σ (.n (osFmsg c))) fold ∧ fold.length = c.yrLen + (lvsLast (lv :: lvs)).folds ∧
+        ReadsAt rd (σ (.n (osFmsg c))) fold ∧ fold.length = c.yrLen ∧
         ReadsAt rd (σ (.n (osTail c (osLevels c lvl (lv :: lvs) st).2).2.2)) T ∧
         T.length = c.yrLog ∧ MatsOk σ (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.mats ∧
         ∃ es, (osTail c (osLevels c lvl (lv :: lvs) st).2).2.1.rts = st.rts ++ es ∧
@@ -117,9 +116,10 @@ theorem osLevels_sound {V : FrameMap}
       by_cases h0 : j < ws.alphas.length
       · rw [List.getElem_append_left h0]; exact hin.fch j h0
       · rw [List.getElem_append_right (by omega)]
-        have := lg (j - ws.alphas.length) (by simp at hj; omega)
-        rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem (by simp at hj; omega),
-          Option.getD_some, ← hin.glen, Nat.add_sub_cancel' (by omega)] at this
+        have hj' : j - ws.alphas.length < lv.folds := by simp [hgl] at hj; omega
+        have := lg (j - ws.alphas.length) hj'
+        rw [List.getD_eq_getElem _ _ (by rw [hgl]; exact hj'), ← hin.glen,
+          Nat.add_sub_cancel' (by omega)] at this
         exact this
     · have : i = 0 := by simpa using hi
       subst this; simpa using hrt
@@ -157,7 +157,7 @@ theorem osLevels_sound {V : FrameMap}
       · have := hrecs i (by simp at hi; omega)
         rw [show lvl + 1 + i = lvl + (i + 1) by ring] at this
         simpa using this
-    · rw [hfl]; rfl
+    · exact hfl
     · rw [hes, hre1]; simp
     · simp [hesl]
     · intro i hi

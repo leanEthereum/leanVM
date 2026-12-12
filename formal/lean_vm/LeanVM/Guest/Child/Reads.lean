@@ -18,11 +18,11 @@ import LeanVM.ToMathlib.List
 # The scalars a run reads
 
 `Reads p n Q` is `VerifierProgram.Costs`' calculus with other weights: a scalar read costs `1`, a
-proof of work `1` (its nonce), a commitment `2` (its root's two scalars), and a challenge or an
+proof of work `1` (its nonce), a commitment `2` (its root's two halves), and a challenge or an
 opening `0`. A run of a program of `n` reads records at most `n` scalars (`run_reads`). The
 verifier's phases are read as `Verifier/Cost.lean` costs them, with the same crude bounds (the
 bus's GKR walk over at most `36` levels, at most `30` table rounds, the Keccak reduction at a point
-of at most `27` coordinates, the WHIR levels over the 60 admissible ladders, every proof of work
+of at most `27` coordinates, the WHIR levels over the admissible ladders, every proof of work
 charged a nonce). In total `childReads ≤ 8192` (`childReads_le`), for every check of the fixed
 polynomial's value that reads nothing (the deployed and the claimed ones), so the deferring
 verifier reads at most `8192` scalars of a child's proof (`childStream_le`).
@@ -184,7 +184,7 @@ theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakSta
     omega
   | commit ht w row k ih =>
     intro n Q hp s r h
-    obtain ⟨x0, x1, b0, b1, -, -, -, h⟩ :=
+    obtain ⟨root, rest, -, -, h⟩ :=
       (Compile.runWithHash_commit_eq_some_iff H F ht w row k s r).mp h
     have := ih hp.2 h
     have hn := hp.1
@@ -199,12 +199,11 @@ theorem run_reads (H : Bytes → Id Digest256) (F : KeccakState → Id KeccakSta
 
 /-! ## The reads of the verifier's phases -/
 
-/-- One sumcheck round of `count` coefficients: the polynomial's reads (at least one) and its proof
-of work. -/
-def roundReads (count : ℕ) : ℕ := max count 2 - 1 + 1
+/-- One sumcheck round of `count` coefficients: the polynomial's reads, at least one. -/
+def roundReads (count : ℕ) : ℕ := max count 2 - 1
 
 /-- One GKR step of `step` levels at a point of `L` coordinates. -/
-def gkrStepReads (step L : ℕ) : ℕ := 1 + L * roundReads (2 ^ step + 1) + 3 * 2 ^ step + 1
+def gkrStepReads (step L : ℕ) : ℕ := L * roundReads (2 ^ step + 1) + 3 * 2 ^ step
 
 /-- The GKR walk over `n` remaining levels from a point of `L` coordinates, as `gkrCost`. -/
 def gkrReads : ℕ → ℕ → ℕ
@@ -221,42 +220,39 @@ def gkrReadsBound : ℕ := gkrReads 36 0
 theorem gkrReads_le : ∀ D ≤ 36, gkrReads D 0 ≤ gkrReadsBound := by decide
 
 /-- The bus phase. -/
-def busReads : ℕ := 1 + 0 + 0 + (2 + gkrReadsBound) + 4 + (1 + busBits * roundReads 3 + 1)
+def busReads : ℕ := 0 + 0 + (2 + gkrReadsBound) + 5 + (1 + busBits * roundReads 3 + 1)
 
 /-- The table phase. -/
-def tableReads : ℕ := 1 + 0 + (30 * roundReads 4 + tableWidthSum)
+def tableReads : ℕ := 0 + (30 * roundReads 4 + tableWidthSum)
 
-/-- One fold round: four reads and a proof of work. -/
-def foldRoundReads : ℕ := 4 + 1 + 0
-
-/-- The WHIR levels from a message of `μ` variables, as `whirCost`. -/
+/-- The WHIR levels from a message of `μ` variables, as `whirCost`: a level's fold rounds, a
+sumcheck of degree two; a non-final level's root, out-of-domain value and query proof of work;
+the final level's polynomial, its query proof of work and its tail sumcheck. -/
 def whirReads : ℕ → List Whir.Level → ℕ
   | _, [] => 0
   | μ, [level] =>
-    foldRoundReads * level.fold + (2 ^ (μ - level.fold) + level.fold) + 1 +
-      (μ - level.fold) * roundReads 3
+    level.fold * roundReads 3 + 2 ^ (μ - level.fold) + 1 + (μ - level.fold) * roundReads 3
   | μ, level :: next :: rest =>
-    foldRoundReads * level.fold + 2 + level.fold + 1 + 1 + 1 +
-      whirReads (μ - level.fold) (next :: rest)
+    level.fold * roundReads 3 + 2 + 1 + 1 + whirReads (μ - level.fold) (next :: rest)
 
 /-- The bound on the WHIR levels' reads over every admissible ladder (`ladder_reads`). -/
 def whirReadsBound : ℕ := 249
 
 /-- One layer of the Keccak reduction at a point of `L` coordinates. -/
 def keccakLayerReads (L : ℕ) : ℕ :=
-  productBits + 1 + 0 + L * roundReads 3 + keccakLocalBits * roundReads 4 + 3 + 1 + 0
+  productBits + 0 + L * roundReads 3 + keccakLocalBits * roundReads 4 + 3 + 0
 
 /-- The Keccak reduction at a point of `L` coordinates after the instances, on a table of at most
-`2^N` rows: a proof of work, the committed value, the layers, a proof of work, the opening's rounds
-over the step and the slot, and the slices. -/
+`2^N` rows: the committed value, the layers, the opening's rounds over the step and the slot, and
+the slices. -/
 def keccakReads (L N : ℕ) : ℕ :=
-  1 + 0 + 1 + keccakDepth * keccakLayerReads L + 1 + 0 + (N + qkeccakSlotBits) * roundReads 3 + kBits
+  0 + 1 + keccakDepth * keccakLayerReads L + 0 + (N + qkeccakSlotBits) * roundReads 3 + kBits
 
-/-- The stack's out-of-domain sample: a proof of work and a read. -/
-def oodReads : ℕ := 1 + 0 + 1
+/-- The stack's out-of-domain sample: its value. -/
+def oodReads : ℕ := 0 + 1
 
-/-- Ring switching: a proof of work. -/
-def ringReads : ℕ := 1 + 0
+/-- Ring switching reads nothing. -/
+def ringReads : ℕ := 0
 
 /-- **The reads of the leanVM verifier program**, phase by phase. -/
 def childReads : ℕ :=
@@ -265,21 +261,16 @@ def childReads : ℕ :=
 
 section Phases
 
-/-- A round polynomial of `count` coefficients reads `count - 1` of them (at least one), then
-grinds. -/
+/-- A round polynomial of `count` coefficients reads `count - 1` of them (at least one). -/
 theorem reads_sumcheckRoundPoly (count : ℕ) (claim : E) (eq : Option E) :
-    Reads (sumcheckRoundPoly count claim eq) (max count 2 - 1 + 1)
+    Reads (sumcheckRoundPoly count claim eq) (max count 2 - 1)
       fun _ ↦ True := by
   cases eq with
   | none =>
     refine Reads.seq Reads.readE (fun _ _ ↦
-        Reads.seq (Reads.readN _)
-      (fun _ _ ↦ Reads.seq (Reads.grindP _)
-        (fun _ _ ↦ trivial) ?_) ?_) ?_ <;> omega
+        Reads.seq (Reads.readN _) (fun _ _ ↦ trivial) ?_) ?_ <;> omega
   | some r =>
-    exact Reads.seq (Reads.readN _) (fun _ _ ↦
-      Reads.seq (Reads.grindP _) (fun _ _ ↦ trivial) (by omega))
-      (by omega)
+    exact Reads.seq (Reads.readN _) (fun _ _ ↦ trivial) (by omega)
 
 /-- A sumcheck of `k` rounds costs `k · roundReads count`, and returns `k` challenges. -/
 theorem reads_sumcheck (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
@@ -297,19 +288,17 @@ theorem reads_sumcheck (count : ℕ) : ∀ (claim : E) (eqs : List (Option E)),
 
 /-! ## The bus -/
 
-theorem reads_gkrStep (step : ℕ) (last : Bool) (s : GkrState) :
-    Reads (gkrStep step last s) (gkrStepReads step s.point.length)
+theorem reads_gkrStep (step : ℕ) (s : GkrState) :
+    Reads (gkrStep step s) (gkrStepReads step s.point.length)
       fun t ↦ t.point.length = step + s.point.length := by
-  refine Reads.seq (Reads.grindP _) (fun _ _ ↦
-    Reads.seq Reads.sampleE (fun _ _ ↦
-    Reads.seq (reads_sumcheck _ _ (s.point.map some)) (fun r hr ↦ ?_) ?_) ?_) ?_
+  refine Reads.seq Reads.sampleE (fun _ _ ↦
+    Reads.seq (reads_sumcheck _ _ (s.point.map some)) (fun r hr ↦ ?_) ?_) ?_
   · obtain ⟨x, claim⟩ := r
     refine Reads.seq (Reads.readN _) (fun c0 _ ↦
         Reads.seq (Reads.readN _)
       (fun c1 _ ↦ Reads.seq (Reads.readN _) (fun c2 _ ↦
         Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
-          Reads.seq (Reads.grindP _) (fun _ _ ↦
-          Reads.seq (Reads.sampleN step) (fun y hy ↦ ?_) ?_) ?_)
+          Reads.seq (Reads.sampleN step) (fun y hy ↦ ?_) ?_)
             ?_) ?_) ?_) ?_
     · show (y ++ x).length = step + s.point.length
       simp only [List.length_map] at hr
@@ -322,15 +311,15 @@ theorem reads_gkrLayers : ∀ (n : ℕ) (s : GkrState),
     Reads (gkrLayers n s) (gkrReads n s.point.length) fun _ ↦ True
   | 0, _ => trivial
   | 1, s => by
-    refine Reads.seq (reads_gkrStep 1 true s) (fun t ht ↦
+    refine Reads.seq (reads_gkrStep 1 s) (fun t ht ↦
       (reads_gkrLayers 0 t).mono (by simp [gkrReads]) fun _ h ↦ h) ?_
     simp only [gkrReads]; omega
   | n + 2, s => by
     simp only [gkrLayers, gkrReads]
     split
-    · refine Reads.seq (reads_gkrStep 1 false s) (fun t ht ↦
+    · refine Reads.seq (reads_gkrStep 1 s) (fun t ht ↦
         (reads_gkrLayers (n + 1) t).mono (by rw [ht]; omega) fun _ h ↦ h) (by omega)
-    · refine Reads.seq (reads_gkrStep 2 _ s) (fun t ht ↦
+    · refine Reads.seq (reads_gkrStep 2 s) (fun t ht ↦
         (reads_gkrLayers n t).mono (by rw [ht]; omega) fun _ h ↦ h) (by omega)
 
 /-- The GKR grand products: the two roots and the walk. -/
@@ -358,18 +347,17 @@ theorem reads_bytecodeShare (weights bytecodeLow : List E) :
 theorem reads_verifyBusBalance (layout : Layout)
     (hm : layout.logMemory ≤ 30) (hb : layout.logBytecode ≤ 30) :
     Reads (verifyBusBalance layout)
-      (1 + 0 + 0 + (2 + gkrReads (busLayout [0, layout.logMemory, layout.logBytecode]
-        layout.push).depth 0) + 4 + (1 + busBits * roundReads 3 + 1))
+      (0 + 0 + (2 + gkrReads (busLayout [0, layout.logMemory, layout.logBytecode]
+        layout.push).depth 0) + 5 + (1 + busBits * roundReads 3 + 1))
       fun r ↦ ClaimsShort r.claims := by
   refine Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
-    Reads.seq (Reads.grindP _) (fun _ _ ↦
     Reads.seq (Reads.sampleN _) (fun _ _ ↦
       Reads.seq Reads.sampleE
     (fun _ _ ↦ Reads.seq (reads_verifyGkrGrandProducts _) (fun r _ ↦ ?_) ?_) ?_)
-      ?_) ?_) (Nat.zero_le _)
+      ?_) (Nat.zero_le _)
   · obtain ⟨countRoot, point, treeValues⟩ := r
     refine Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
-        Reads.seq (Reads.readN 2)
+        Reads.seq (Reads.readN 3)
       (fun memory hmem ↦ Reads.seq Reads.readE (fun _ _ ↦
           Reads.seq Reads.readE (fun _ _ ↦
             Reads.seq (reads_bytecodeShare _ _) (fun r _ ↦ ?_) ?_) ?_) ?_) ?_)
@@ -434,7 +422,7 @@ theorem reads_tableSumcheck (heights : List ℕ) (busForms : List (List Form))
       (tableSumcheckClaims heights busForms constraintPowers formPowers equalityPoint target)
       (30 * roundReads 4 + tableWidthSum) fun cl ↦ ClaimsShort cl := by
   have hmax := List.foldl_max_le 30 heights 0 (Nat.zero_le _) hh
-  have hr4 : roundReads 4 = 4 := rfl
+  have hr4 : roundReads 4 = 3 := rfl
   refine Reads.seq (reads_sumcheck _ _ _) (fun r _ ↦ ?_) ?_
   · obtain ⟨challenges, claim⟩ := r
     have hrows : ∀ r ∈ List.zip tables (List.zip heights (List.zip busForms
@@ -460,14 +448,12 @@ theorem reads_tablePhase {layout : Layout} (hl : LayoutBounds layout) (bus : Bus
     (hbus : ClaimsShort bus.claims) :
     Reads (tablePhaseClaims layout bus) tableReads
       fun cl ↦ ClaimsShort cl :=
-  Reads.seq (Reads.grindP _) (fun _ _ ↦
   Reads.seq Reads.sampleE (fun _ _ ↦ Reads.seq
     (reads_tableSumcheck _ _ _ _ _ _ hl.heights_le) (fun cl hcl ↦ by
       intro c hc hcol
       rcases List.mem_append.mp hc with hc | hc
       · exact hbus c hc hcol
-      · exact hcl c hc hcol) (by unfold tableReads; omega)) (by unfold tableReads; omega))
-    (by unfold tableReads; omega)
+      · exact hcl c hc hcol) (by unfold tableReads; omega)) (by unfold tableReads; omega)
 
 /-- **The public-input phase**: one challenge; its claims are on the memory's columns. -/
 theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest256) :
@@ -487,9 +473,9 @@ theorem reads_publicInputPhase (layout : Layout) (publicInput : Digest256) :
     omega
   obtain ⟨i, hi, rfl⟩ := List.mem_iff_getElem.mp hc
   simp only [List.getElem_zipWith] at hcol
-  have hi' : i < 2 := by simp at hi; omega
-  have hle : [memory0, memory1][i] < 2 := by
-    interval_cases i <;> simp [memory0, memory1]
+  have hi' : i < 3 := by simp at hi; omega
+  have hle : [memory0, memory1, memory2][i] < 3 := by
+    interval_cases i <;> simp [memory0, memory1, memory2]
   have := hbase _ hcol
   omega
 
@@ -514,20 +500,18 @@ theorem reads_verifyKeccakLayer (logSteps step : ℕ) (claim : KeccakClaim) :
     Reads (verifyKeccakLayer logSteps step claim)
       (keccakLayerReads claim.point.length) fun c ↦ c.point.length = claim.point.length := by
   rw [verifyKeccakLayer_packed]
-  have hr4 : roundReads 4 = 4 := rfl
-  have hr3 : roundReads 3 = 3 := rfl
+  have hr4 : roundReads 4 = 3 := rfl
+  have hr3 : roundReads 3 = 2 := rfl
   refine Reads.seq (Reads.readN _) (fun _ _ ↦
       Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
-    Reads.seq (Reads.grindP _) (fun _ _ ↦
       Reads.seq Reads.sampleE (fun _ _ ↦
-      Reads.seq (reads_keccakPackRounds _ _) (fun r hr ↦ ?_) ?_) ?_) ?_) ?_) ?_
+      Reads.seq (reads_keccakPackRounds _ _) (fun r hr ↦ ?_) ?_) ?_) ?_) ?_
   · obtain ⟨value, point⟩ := r
     refine Reads.seq (reads_sumcheck 4 _ _) (fun r _ ↦ ?_) ?_
     · obtain ⟨localPoint, value⟩ := r
       refine Reads.seq (Reads.readN 3) (fun _ _ ↦
           Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦
-            Reads.seq (Reads.grindP _) (fun _ _ ↦
-            Reads.seq Reads.sampleE (fun _ _ ↦ hr) ?_) ?_) ?_) ?_
+            Reads.seq Reads.sampleE (fun _ _ ↦ hr) ?_) ?_) ?_
       all_goals simp only [keccakLayerReads, List.length_replicate, hr4, hr3]
       all_goals omega
     · simp only [keccakLayerReads, List.length_replicate, hr4, hr3]
@@ -555,12 +539,11 @@ theorem reads_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : Lis
     simp only [List.length_drop, keccakSegmentBits]
     have : log2Ceil keccakSegments = 1 := by decide
     omega
-  have hr3 : roundReads 3 = 3 := rfl
+  have hr3 : roundReads 3 = 2 := rfl
   have hs : qkeccakSlotBits = 6 := by decide
   unfold verifyKeccak
-  refine Reads.seq (Reads.grindP _) (fun _ _ ↦
-    Reads.seq (Reads.sampleN _) (fun segment hseg ↦
-      Reads.seq Reads.readE (fun committed _ ↦ ?_) ?_) ?_) ?_
+  refine Reads.seq (Reads.sampleN _) (fun segment hseg ↦
+      Reads.seq Reads.readE (fun committed _ ↦ ?_) ?_) ?_
   · have hpl : (inst.drop 4 ++ segment).length ≤ 27 := by
       rw [List.length_append, hseg]; exact hL
     have hlay : keccakDepth * keccakLayerReads (inst.drop 4 ++ segment).length ≤
@@ -572,12 +555,11 @@ theorem reads_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : Lis
     have hround : (logSteps + qkeccakSlotBits) * roundReads 3 ≤ (30 + qkeccakSlotBits) * roundReads 3 :=
       Nat.mul_le_mul_right _ (by omega)
     refine Reads.seq (reads_keccakLayers logSteps (List.range keccakDepth) _)
-      (fun claim _ ↦ Reads.seq (Reads.grindP _) (fun _ _ ↦
-        Reads.seq Reads.sampleE (fun _ _ ↦
+      (fun claim _ ↦ Reads.seq Reads.sampleE (fun _ _ ↦
           Reads.seq (reads_sumcheck 3 _ _) (fun r _ ↦
             Reads.seq (Reads.readN kBits) (fun slices _ ↦
               Reads.seq (Reads.require (n := 0) _) (fun _ _ ↦ trivial)
-                (Nat.zero_le _)) ?_) ?_) ?_) ?_) ?_
+                (Nat.zero_le _)) ?_) ?_) ?_) ?_
     all_goals simp only [keccakReads, keccakFirstClaim, List.length_range, List.length_replicate,
       hr3, hs] at hlay hround ⊢
     all_goals clear * - hlay hround hl
@@ -603,54 +585,20 @@ theorem reads_keccakPhase (layout : Layout) (claims : List ColumnClaim)
         exact Reads.seq (reads_verifyKeccak _ _ _ _ (headD_filter_short claims hc) hτ)
           (fun _ _ ↦ trivial) (by omega)) (by omega)) (by omega)
 
-/-- **Ring switching**: a proof of work and sixteen challenges. -/
+/-- **Ring switching**: sixteen challenges. -/
 theorem reads_ringSwitch (point s : List E) :
     Reads (ringSwitch point s) ringReads fun _ ↦ True := by
   rw [ringSwitch_eq]
-  exact Reads.seq (Reads.grindP _) (fun _ _ ↦
-    Reads.seq (Reads.sampleN _) (fun _ _ ↦ (Reads.liftOption _ _).mono le_rfl fun _ _ ↦ trivial)
-      (by simp [ringReads])) (by simp [ringReads])
+  exact Reads.seq (Reads.sampleN _) (fun _ _ ↦ (Reads.liftOption _ _).mono le_rfl fun _ _ ↦ trivial)
+    (by simp [ringReads])
 
-/-- **The stack's out-of-domain sample**, on a stack of at most `28` variables. -/
+/-- **The stack's out-of-domain sample**: its point's challenges and its value. -/
 theorem reads_readOod (stackLog : ℕ) :
     Reads (readOod stackLog) oodReads fun _ ↦ True := by
-  rw [readOod_eq]
-  exact Reads.seq (Reads.grindP _) (fun _ _ ↦
-    Reads.seq (Reads.sampleN _) (fun _ _ ↦
-      Reads.seq Reads.readE (fun _ _ ↦ (Reads.liftOption _ _).mono le_rfl fun _ _ ↦ trivial) (by
-        unfold oodReads; omega)) (by unfold oodReads; omega)) (by unfold oodReads; omega)
+  unfold readOod
+  exact Reads.seq (Reads.sampleN _) (fun _ _ ↦
+    Reads.seq Reads.readE (fun _ _ ↦ trivial) (by unfold oodReads; omega)) (by unfold oodReads; omega)
 
-
-theorem reads_foldRound (s : WhirState) :
-    Reads (foldRound s) foldRoundReads
-      fun r ↦ r.1.alphas.length = s.alphas.length + 1 := by
-  refine Reads.seq Reads.readE (fun _ _ ↦
-    Reads.seq Reads.readE (fun _ _ ↦
-    Reads.seq Reads.readE (fun _ _ ↦
-    Reads.seq Reads.readE (fun _ _ ↦
-    Reads.seq (Reads.grindP _) (fun _ _ ↦
-    Reads.seq Reads.sampleE (fun _ _ ↦
-    Reads.seq Reads.sampleE (fun _ _ ↦ ?_)
-      ?_) ?_) ?_) ?_) ?_) ?_) ?_
-  · show (s.alphas ++ [_]).length = s.alphas.length + 1
-    simp
-  all_goals simp only [foldRoundReads]; omega
-
-/-- A level's fold rounds; they append one `α` each. -/
-theorem reads_foldRounds : ∀ (n : ℕ) (s : WhirState),
-    Reads (foldRounds n s) (foldRoundReads * n)
-      fun r ↦ r.1.alphas.length = s.alphas.length + n
-  | 0, _ => rfl
-  | n + 1, s => by
-    refine Reads.seq (reads_foldRound s) (fun r hr ↦ ?_) ?_
-    · obtain ⟨s', round⟩ := r
-      refine Reads.seq (reads_foldRounds n s') (fun r' hr' ↦ ?_) ?_
-      · obtain ⟨s'', rounds⟩ := r'
-        show s''.alphas.length = s.alphas.length + (n + 1)
-        simp only at hr hr'
-        omega
-      · rw [Nat.mul_succ]; omega
-    · rw [Nat.mul_succ]; omega
 
 theorem reads_sampleQueriesAux (depth : ℕ) :
     ∀ (fuel remaining : ℕ), Reads (sampleQueriesAux depth fuel remaining) 0 fun _ ↦ True
@@ -668,13 +616,14 @@ theorem reads_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
         (whirReads μ levels) fun _ ↦ True
   | [], _, _, _, _ => trivial
   | [level], index, s, μ, hμ => by
-    have hr3 : roundReads 3 = 3 := rfl
+    have hr3 : roundReads 3 = 2 := rfl
     simp only [whirReads]
     generalize hP : 2 ^ (μ - level.fold) = P
-    refine Reads.seq (reads_foldRounds level.fold s) (fun r hr ↦ ?_) (by omega)
-    obtain ⟨s', rounds⟩ := r
-    simp only at hr
-    have hm : logN - s'.alphas.length = μ - level.fold := by rw [hr]; omega
+    refine Reads.seq (reads_sumcheck 3 s.claim (List.replicate level.fold none))
+      (fun r hr ↦ ?_) (by simp only [List.length_replicate]; omega)
+    obtain ⟨alphas, claim⟩ := r
+    simp only [List.length_replicate] at hr
+    have hm : logN - (s.alphas.length + level.fold) = μ - level.fold := by omega
     refine Reads.seq (Reads.readN _) (fun _ _ ↦
       Reads.seq (Reads.grindP _) (fun _ _ ↦ Reads.seq
         (reads_sampleQueriesAux _ level.queries level.queries) (fun queries _ ↦ ?_)
@@ -684,30 +633,32 @@ theorem reads_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
           Reads.seq (reads_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_
       · obtain ⟨tail, claim⟩ := r
         exact (Reads.require (n := 0) _).mono (Nat.zero_le _) fun _ _ ↦ trivial
-      all_goals simp only [hm, hP, hr3, List.length_replicate]
+      all_goals simp only [List.length_replicate, List.length_append, hr, hm, hP, hr3] at *
       all_goals omega
-    all_goals simp only [hm, hP, hr3]
+    all_goals simp only [List.length_replicate, List.length_append, hr, hm, hP, hr3] at *
     all_goals omega
   | level :: next :: rest, index, s, μ, hμ => by
+    have hr3 : roundReads 3 = 2 := rfl
     simp only [whirReads]
-    refine Reads.seq (reads_foldRounds level.fold s) (fun r hr ↦ ?_) (by omega)
-    obtain ⟨s', rounds⟩ := r
-    simp only at hr
-    have hm : logN - s'.alphas.length = μ - level.fold := by rw [hr]; omega
+    refine Reads.seq (reads_sumcheck 3 s.claim (List.replicate level.fold none))
+      (fun r hr ↦ ?_) (by simp only [List.length_replicate]; omega)
+    obtain ⟨alphas, claim⟩ := r
+    simp only [List.length_replicate] at hr
+    have hm : logN - (s.alphas.length + level.fold) = μ - level.fold := by omega
     refine Reads.seq (Reads.commitP _ _ _) (fun _ _ ↦
-      Reads.seq (Reads.readN _) (fun _ _ ↦
-      Reads.seq (Reads.grindP _) (fun _ _ ↦
       Reads.seq (Reads.sampleN _) (fun _ _ ↦
       Reads.seq Reads.readE (fun _ _ ↦
       Reads.seq (Reads.grindP _) (fun _ _ ↦
       Reads.seq (reads_sampleQueriesAux _ level.queries level.queries) (fun queries _ ↦ ?_)
-          ?_) ?_) ?_) ?_) ?_) ?_) ?_
+          ?_) ?_) ?_) ?_) ?_
     · refine Reads.seq Reads.sampleE (fun lam _ ↦
         Reads.seq (Reads.queryP index queries) (fun words _ ↦
           (reads_whirLevels logN laneFolds evaluateBasis (next :: rest) (index + 1) _
-            (μ - level.fold) (by rw [glueLevel_alphas]; exact hm)).mono ?_
+            (μ - level.fold) (by rw [glueLevel_alphas, List.length_append, hr]; exact hm)).mono ?_
             fun _ h ↦ h) ?_) ?_
+      all_goals simp only [List.length_replicate, List.length_append, hr, hm, hr3] at *
       all_goals omega
+    all_goals simp only [List.length_replicate, List.length_append, hr, hm, hr3] at *
     all_goals omega
 
 /-- **WHIR** on a stack whose every ladder reads at most `W`. -/
@@ -739,7 +690,7 @@ theorem reads_verifyStackedOpening (stackLog logInvRate : ℕ) (claims : List St
 /-! ## Every admissible ladder -/
 
 /-- Over every admissible ladder the WHIR levels read at most `whirReadsBound` scalars;
-decided over the 56 admissible pairs. -/
+decided over the admissible pairs. -/
 theorem ladder_reads (μ logInvRate : ℕ) (levels : List Whir.Level)
     (h : Whir.ladder μ logInvRate = some levels) : whirReads μ levels ≤ whirReadsBound := by
   by_cases hadm : Whir.Admissible μ logInvRate

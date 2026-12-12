@@ -16,7 +16,7 @@ public import LeanVM.Guest.Child.Reads
   stream (`Child.run_reads`, for the typed run).
 * **`typed_scalars_le`**: the deferring verifier's typed run takes at most
   `childStreamCap = 8192` scalars.
-* **`length_childBytes_le`**: the proof's bytes of an accepted child are at most `16 * 8192` and
+* **`length_childBytes_le`**: the proof's bytes of an accepted child are at most `24 * 8192` and
   its openings' bytes (`phasesBytes`).
 -/
 
@@ -77,6 +77,7 @@ theorem runTyped_reads (H : Bytes → Digest256) (F : KeccakState → KeccakStat
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
       rcases hg : st.sponge.ground with _ | g <;> simp only [hs, hg] at h
     any_goals cases h
+    split_ifs at h
     have := ih hp.2 h
     have hn := hp.1
     simp only [List.length_cons] at this ⊢
@@ -105,14 +106,14 @@ theorem typed_scalars_le
   have := childReads_le
   omega
 
-/-- **An accepted child's proof is short**: at most `16` bytes each of `8192` scalars, and its
+/-- **An accepted child's proof is short**: at most `24` bytes each of `8192` scalars, and its
 openings' bytes. -/
 theorem length_childBytes_le
     (h : runTyped (m := Id) keccak256 keccakF1600
         (deferringVerifierProgram claim bytecode publicInput)
         ⟨⟨keccakF1600 (seedInput iv publicInput), [], none⟩, xs, os, []⟩ = some (true, st')) :
     (decoderBytes bytecode xs os).length ≤
-      16 * LeanVM.Guest.Coverage.childStreamCap + phasesBytes os := by
+      24 * LeanVM.Guest.Coverage.childStreamCap + phasesBytes os := by
   have h1 := length_decoderBytes_le h
   have h2 := typed_scalars_le h
   omega

@@ -9,8 +9,12 @@ module
 
 public import LeanVM.Guest.B1.Whir.Loops
 public import LeanVM.Guest.B1.Whir.ResQuery
+public import LeanVM.Guest.B1.Whir.HelperT
+public import LeanVM.Guest.B1.Whir.DataSpecP
 public import LeanVM.Guest.QueryRecord
+import LeanVM.Guest.StmtsAppend
 import Mathlib.Data.List.GetD
+import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.LinearCombination
 import Mathlib.Tactic.Ring
 import Mathlib.Algebra.BigOperators.Ring.Finset
@@ -19,13 +23,16 @@ import Mathlib.Algebra.BigOperators.Ring.Finset
 # The residual loop
 
 A residual step (`osResStep`) reads a query's position `p` and its row's fold `f` and runs
-`h ← (h + P(p))·μ`, `hh ← (hh + H(p) + f)·μ`, `P` the level's `residual_query` product and `H` its
-high part's share: `osResSteps_val`, the chains `resFold` over the queries read. A loop reads a
-query through a `QRead` (`posRead`: its position; `foldRead`: its position and its fold). At
+`h ← (h + P(p))·μ`, `hh ← (hh + f)·μ`, `P` the level's `residual_query` product: `osResSteps_val`,
+the chains `resFold` over the queries read. A loop reads a query through a `QRead` (`posRead`: its position; `foldRead`: its position and its fold). At
 `x = g^j` a batches' loop's iteration reads the queries `bj .. bj + b - 1` at `qpos·g^po·x^b`
 (`b = resBatch`), `h, hh = chain[2j], chain[2j + 1]`, and stores `chain[2j + 2], chain[2j + 3]`
 (`ResIterG`). `resChainG`: from `chain[0], chain[1]`, `chain[2j], chain[2j + 1]` are the chains over
 the first `bj` queries. `chain_mul_pow`: `λ^n` times a chain from `0` is `Σ_k λ^k d_k`.
+
+The loops' frames, at `np` parameters, are `level_residual`'s and `level_residual_sum`'s
+(`resLoop1Body`, `resLoop2Body`, `resBodyA`): `res1_stepG` and `res2_stepG` read an iteration off
+its steps or block, `resBodyG_sound` the body off its loops.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -70,13 +77,13 @@ theorem QRead.eq_map {α : Type} (R : QRead α) {p : E} {g : ℕ → α} {n : �
   exact R.unique h2 (hg i hi)
 
 /-- A step of the two chains at a query's position `q.1` and fold `q.2`: `h ← (h + P(p))·μ`,
-`hh ← (hh + H(p) + f)·μ`. -/
-def resStep (P H : E → E) (mu : E) (a : E × E) (q : E × E) : E × E :=
-  ((a.1 + P q.1) * mu, (a.2 + H q.1 + q.2) * mu)
+`hh ← (hh + f)·μ`. -/
+def resStep (P : E → E) (mu : E) (a : E × E) (q : E × E) : E × E :=
+  ((a.1 + P q.1) * mu, (a.2 + q.2) * mu)
 
 /-- The two chains over the queries `qs` (`resStep`). -/
-def resFold (P H : E → E) (mu : E) (a : E × E) (qs : List (E × E)) : E × E :=
-  qs.foldl (resStep P H mu) a
+def resFold (P : E → E) (mu : E) (a : E × E) (qs : List (E × E)) : E × E :=
+  qs.foldl (resStep P mu) a
 
 /-- **A chain times `λ^n`**, `λ·μ = 1`, from `a`: `a + Σ_k λ^k d_k`. -/
 theorem chain_mul_pow {lam mu : E} (hlm : lam * mu = 1) (d : E → E) :
@@ -106,38 +113,30 @@ theorem chain_range_mul_pow {lam mu : E} (hlm : lam * mu = 1) (v : ℕ → E) (n
   rw [List.getD_eq_getElem _ _ (by simpa using Finset.mem_range.mp hk), List.getElem_map,
     List.getElem_range]
 
-theorem resFold_fst (P H : E → E) (mu : E) :
+theorem resFold_fst (P : E → E) (mu : E) :
     ∀ (qs : List (E × E)) (a : E × E),
-      (resFold P H mu a qs).1 = (qs.map Prod.fst).foldl (fun x p ↦ (x + P p) * mu) a.1
+      (resFold P mu a qs).1 = (qs.map Prod.fst).foldl (fun x p ↦ (x + P p) * mu) a.1
   | [], _ => rfl
   | q :: qs, a => by
     simp only [resFold, resStep, List.foldl_cons, List.map_cons] at *
-    exact resFold_fst P H mu qs _
+    exact resFold_fst P mu qs _
 
-theorem resFold_snd (P H : E → E) (mu : E) :
+theorem resFold_snd (P : E → E) (mu : E) :
     ∀ (qs : List (E × E)) (a : E × E),
-      (resFold P H mu a qs).2 =
-        (qs.map fun q ↦ H q.1 + q.2).foldl (fun x v ↦ (x + v) * mu) a.2
+      (resFold P mu a qs).2 = (qs.map Prod.snd).foldl (fun x v ↦ (x + v) * mu) a.2
   | [], _ => rfl
   | q :: qs, a => by
-    simp only [resFold, resStep, List.foldl_cons, List.map_cons, add_assoc] at *
-    exact resFold_snd P H mu qs _
+    simp only [resFold, resStep, List.foldl_cons, List.map_cons] at *
+    exact resFold_snd P mu qs _
 
 /-- **The residual steps**: each reads its query at `pp·g^j` and advances the chains. -/
-theorem osResSteps_val {C : CallRel} {σ : Val} {pp bd ro hp ho vo ncols nhs hbits mu : ℕ}
-    (hn : 1 ≤ ncols) (hh1 : 1 ≤ nhs) (hb3 : hbits ≤ 3) (hbn : hbits ≤ ncols + 1)
-    {D : ℕ → E} {hsv : List E}
-    (hD : ∀ s < ncols, LoadHolds rd (σ (.n bd)) (ro + s) (D s)) (hlen : hsv.length = nhs)
-    (hload : ∀ c < nhs, LoadHolds rd (σ (.n hp)) (ho + c) (hsv.getD c 0)) :
-    ∀ (js : List ℕ) (h hh k : ℕ),
-      AllOk C rd σ (osResSteps pp bd ro hp ho vo ncols nhs hbits mu js h hh k).1 →
+theorem osResSteps_val {C : CallRel} {σ : Val} {pp bd ro vo ncols mu : ℕ} (hn : 1 ≤ ncols) {D : ℕ → E}
+    (hD : ∀ s < ncols, LoadHolds rd (σ (.n bd)) (ro + s) (D s)) :
+    ∀ (js : List ℕ) (h hh k : ℕ), AllOk C rd σ (osResSteps pp bd ro vo ncols mu js h hh k).1 →
       ∃ qs : List (E × E), List.Forall₂ (fun j q ↦ (foldRead rd).holds (σ (.n pp)) j q) js qs ∧
-        (σ (.n (osResSteps pp bd ro hp ho vo ncols nhs hbits mu js h hh k).2.1),
-          σ (.n (osResSteps pp bd ro hp ho vo ncols nhs hbits mu js h hh k).2.2.1)) =
-          resFold (fun x ↦ residualProd (osVals vo ncols) x D ncols)
-            (fun x ↦ residualChain (osVals vo ncols) x ncols *
-              novelSum hsv (residualChain (osVals vo ncols) x) nhs hbits)
-            (σ (.n mu)) (σ (.n h), σ (.n hh)) qs
+        (σ (.n (osResSteps pp bd ro vo ncols mu js h hh k).2.1),
+          σ (.n (osResSteps pp bd ro vo ncols mu js h hh k).2.2.1)) =
+          resFold (fun x ↦ residualProd (osVals vo ncols) x D ncols) (σ (.n mu)) (σ (.n h), σ (.n hh)) qs
   | [], h, hh, k, _ => ⟨[], .nil, by simp [osResSteps, resFold]⟩
   | j :: js, h, hh, k, hok => by
     simp only [osResSteps, osResStep] at hok ⊢
@@ -145,22 +144,20 @@ theorem osResSteps_val {C : CallRel} {σ : Val} {pp bd ro hp ho vo ncols nhs hbi
     obtain ⟨⟨⟨hl, hq⟩, hc⟩, hr⟩ := hok
     simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_add, holds_mul,
       osLd, osAdd, osMul] at hl hc
-    obtain ⟨p1, p2⟩ := osResQuery_val hn hh1 hb3 hbn hD hlen hload hq
-    obtain ⟨qs, hF, hqs⟩ := osResSteps_val hn hh1 hb3 hbn hD hlen hload js _ _ _ hr
-    obtain ⟨a1, m1, a2, lf, a3, m2⟩ := hc
-    refine ⟨(σ (.n k), σ (.n ((osResQuery k bd ro hp ho vo ncols nhs hbits (k + 1)).2.2.2 + 3))) :: qs,
-      .cons ⟨hl, lf⟩ hF, ?_⟩
-    rw [hqs, resFold, resFold, List.foldl_cons, resStep]
-    rw [m1, a1, m2, a3, a2, p1, p2]
+    have p1 := osResQuery_val hn hD hq
+    obtain ⟨qs, hF, hqs⟩ := osResSteps_val hn hD js _ _ _ hr
+    obtain ⟨a1, m1, lf, a2, m2⟩ := hc
+    refine ⟨(σ (.n k), σ (.n ((osResQuery k bd ro vo ncols (k + 1)).2.2 + 2))) :: qs, .cons ⟨hl, lf⟩ hF, ?_⟩
+    rw [hqs, resFold, resFold, List.foldl_cons, resStep, m1, a1, m2, a2, p1]
 
 /-! ## Flatness -/
 
-theorem osResChain_flat (bd ro vo ncols : ℕ) : ∀ (f t ch pe : ℕ) (ws : List ℕ) (k : ℕ),
-    (osResChain bd ro vo ncols f t ch pe ws k).1.all Stmt.flat = true
-  | 0, _, _, _, _, _ => rfl
-  | f + 1, t, ch, pe, ws, k => by
+theorem osResChain_flat (bd ro vo : ℕ) : ∀ (f t ch pe k : ℕ),
+    (osResChain bd ro vo f t ch pe k).1.all Stmt.flat = true
+  | 0, _, _, _, _ => rfl
+  | f + 1, t, ch, pe, k => by
     unfold osResChain
-    split_ifs <;> simp [Stmt.flat, osResChain_flat bd ro vo ncols f]
+    simp [Stmt.flat, osResChain_flat bd ro vo f]
 
 theorem osNovelLevel_flat (hp ho : ℕ) (ins : Option (List ℕ)) (nIn w : ℕ) :
     ∀ (f k : ℕ), (osNovelLevel hp ho ins nIn w f k).1.all Stmt.flat = true
@@ -179,18 +176,15 @@ theorem osNovelLevels_flat (hp ho n nbits : ℕ) (ws : List ℕ) :
     simp only [List.all_append, osNovelLevel_flat, osNovelLevels_flat hp ho n nbits ws f,
       Bool.and_self]
 
-theorem osResQuery_flat (pos bd ro hp ho vo ncols nhs hbits k : ℕ) :
-    (osResQuery pos bd ro hp ho vo ncols nhs hbits k).1.all Stmt.flat = true := by
-  unfold osResQuery osNovelEval
-  split_ifs <;> simp [Stmt.flat, osResChain_flat, osNovelLevels_flat]
+theorem osResQuery_flat (pos bd ro vo ncols k : ℕ) :
+    (osResQuery pos bd ro vo ncols k).1.all Stmt.flat = true := by
+  simp [osResQuery, Stmt.flat, osResChain_flat]
 
-theorem osResSteps_flat (pp bd ro hp ho vo ncols nhs hbits mu : ℕ) :
-    ∀ (js : List ℕ) (h hh k : ℕ),
-      (osResSteps pp bd ro hp ho vo ncols nhs hbits mu js h hh k).1.all Stmt.flat = true
+theorem osResSteps_flat (pp bd ro vo ncols mu : ℕ) :
+    ∀ (js : List ℕ) (h hh k : ℕ), (osResSteps pp bd ro vo ncols mu js h hh k).1.all Stmt.flat = true
   | [], _, _, _ => rfl
   | j :: js, h, hh, k => by
-    simp [osResSteps, osResStep, Stmt.flat, osResQuery_flat,
-      osResSteps_flat pp bd ro hp ho vo ncols nhs hbits mu js]
+    simp [osResSteps, osResStep, Stmt.flat, osResQuery_flat, osResSteps_flat pp bd ro vo ncols mu js]
 
 /-! ## The loop -/
 
@@ -209,8 +203,8 @@ abbrev ResIterF (rd : Reader) (F : E × E → E → E × E) (po : ℕ) (qpos cha
 
 /-- **One iteration of the residual loop at `x`**: `ResIterG` over the queries' positions and
 folds, at the chains' step. -/
-abbrev ResIter (rd : Reader) (P H : E → E) (po : ℕ) (qpos chain mu x : E) : Prop :=
-  ResIterG (foldRead rd) rd (resStep P H mu) po qpos chain x
+abbrev ResIter (rd : Reader) (P : E → E) (po : ℕ) (qpos chain mu x : E) : Prop :=
+  ResIterG (foldRead rd) rd (resStep P mu) po qpos chain x
 
 /-- `osBatchPow`'s digits spell `resBatch`. -/
 theorem batch_digits : digitsVal (osPowDigits resBatch) 1 = resBatch := by decide +kernel
@@ -221,25 +215,14 @@ theorem osBatchPow_val {C : CallRel} {σ : Val} (k : ℕ) (h : AllOk C rd σ (os
   rw [← batch_digits]
   exact osPowSteps_val 0 (osPowDigits resBatch) 0 k 1 (pow_one _).symm h
 
-/-- What a level's `residual_query` reads: its basis row `D` at `bd`, its high part at `hs`. -/
-structure ResRead (rd : Reader) (lvl : ℕ) (lv : OsLv) (bd hs : E) (D : ℕ → E) (hsv : List E) :
-    Prop where
+/-- What a level's `residual_query` reads: its basis row `D` at `bd`. -/
+structure ResRead (rd : Reader) (lvl : ℕ) (lv : OsLv) (bd : E) (D : ℕ → E) : Prop where
   cols : 1 ≤ lv.logCols
-  nhs : 1 ≤ lv.folds
-  b3 : lv.highBits ≤ 3
-  bn : lv.highBits ≤ lv.logCols + 1
   D : ∀ s < lv.logCols, LoadHolds rd bd (lvl * ligColsCap + s) (D s)
-  len : hsv.length = lv.folds
-  hs : ∀ c < lv.folds, LoadHolds rd hs (lvl * hsStride + c) (hsv.getD c 0)
 
-/-- A level's residual product, `residual_query`'s first value. -/
+/-- A level's residual product, `residual_query`'s value. -/
 def resP (lv : OsLv) (D : ℕ → E) (x : E) : E :=
   residualProd (osVals lv.vanish lv.logCols) x D lv.logCols
-
-/-- A level's high share, `residual_query`'s second value. -/
-def resH (lv : OsLv) (hsv : List E) (x : E) : E :=
-  residualChain (osVals lv.vanish lv.logCols) x lv.logCols *
-    novelSum hsv (residualChain (osVals lv.vanish lv.logCols) x) lv.folds lv.highBits
 
 /-- **A batches' loop's state**: from `chain[0], chain[1] = a0`, after `j ≤ n` iterations
 `chain[2j]`, `chain[2j + 1]` are `F` over the first `resBatch·j` queries `It` in memory. -/
@@ -273,6 +256,260 @@ theorem resChainG {α : Type} {R : QRead α} {F : E × E → α → E × E} {po 
     refine ⟨?_, ?_⟩
     · rw [show 2 * (j + 1) = 2 * j + 2 by ring]; exact lc
     · rw [show 2 * (j + 1) + 1 = 2 * j + 3 by ring]; exact ld
+
+/-! ## The loops' frames -/
+
+theorem params_getD {σ : Val} {np : ℕ} {l : List E} (hp : (osParams np).map σ = l) {i : ℕ}
+    (hi : i < np) : σ (.n i) = l.getD i 0 := by
+  rw [← hp]
+  simp [osParams, List.getD_eq_getElem?_getD, hi]
+
+theorem params_tail {σ : Val} {np : ℕ} {a : E} {l : List E} (hp : (osParams np).map σ = a :: l) :
+    ((List.range (np - 1)).map fun i ↦ V.n (i + 1)).map σ = l := by
+  cases np with
+  | zero => simp [osParams] at hp
+  | succ m =>
+    simp only [osParams, List.range_succ_eq_map, List.map_cons, List.map_map, List.cons.injEq] at hp
+    rw [Nat.add_sub_cancel, List.map_map, ← hp.2]
+    rfl
+
+/-- A batches' loop's body before its tail, at `np` parameters, its steps `st` (`resLoop1Body`). -/
+def res1A (np : ℕ) (st : List Stmt × ℕ × ℕ × ℕ) : List Stmt :=
+  (osBatchPow np).1 ⧺ [osMul (np + batchLen) 2 (osBatchPow np).2, osMul (np + batchLen + 1) 3 0,
+    osMul (np + batchLen + 2) (np + batchLen + 1) 0, osLd (np + batchLen + 3) (np + batchLen + 2) 0,
+    osLd (np + batchLen + 4) (np + batchLen + 2) 1] ⧺ st.1 ⧺
+    [osLd st.2.1 (np + batchLen + 2) 2, osLd st.2.2.1 (np + batchLen + 2) 3]
+
+theorem resLoop1Body_split (np : ℕ) (st : List Stmt × ℕ × ℕ × ℕ) (name : FnId) :
+    resLoop1Body np st name =
+      (res1A np st ++ osLoopTailA st.2.2.2) ⧺
+        [.callIf (.n (st.2.2.2 + 2)) name (.n (st.2.2.2 + 4) :: (List.range (np - 1)).map fun i ↦ .n (i + 1)),
+          .ret []] := by
+  simp only [resLoop1Body, res1A, osLoopTail_split, List.append_assoc]
+
+/-- **An iteration of a batches' loop at `x`**: its steps advance the state `chain[x]` over the
+batch's queries by `F` (`hst`), so the iteration is `ResIterG`, the loop continuing at `x·g`. -/
+theorem res1_stepG {α : Type} {R : QRead α} {C : CallRel} {F : E × E → α → E × E} {np : ℕ}
+    {st : List Stmt × ℕ × ℕ × ℕ} (σ : Val) (x N pos chain : E) (rest : List E)
+    (hp : (osParams np).map σ = x :: N :: pos :: chain :: rest)
+    (hst : AllOk C rd σ st.1 → ∃ ps, List.Forall₂ (fun j p ↦ R.holds (σ (.n (np + batchLen))) j p)
+      (List.range resBatch) ps ∧
+      (σ (.n st.2.1), σ (.n st.2.2.1)) = ps.foldl F (σ (.n (np + batchLen + 3)), σ (.n (np + batchLen + 4))))
+    (hA : AllOk C rd σ (res1A np st ++ osLoopTailA st.2.2.2)) :
+    ResIterG R rd F 0 pos chain x ∧ σ (.n (st.2.2.2 + 2)) = x * gen + N ∧
+      (.n (st.2.2.2 + 4) :: (List.range (np - 1)).map fun i ↦ V.n (i + 1)).map σ =
+        x * gen :: N :: pos :: chain :: rest := by
+  have hnp : 4 ≤ np := by
+    have := congrArg List.length hp
+    simp only [osParams, List.length_map, List.length_range, List.length_cons] at this
+    omega
+  have h0 := params_getD hp (i := 0) (by omega)
+  have h1 := params_getD hp (i := 1) (by omega)
+  have h2 := params_getD hp (i := 2) (by omega)
+  have h3 := params_getD hp (i := 3) (by omega)
+  simp only [List.getD_cons_zero, List.getD_cons_succ] at h0 h1 h2 h3
+  rw [allOk_append] at hA
+  obtain ⟨hA, hT⟩ := hA
+  obtain ⟨t2, t4⟩ := osLoopTailA_val hT
+  refine ⟨?_, by rw [t2, h0, h1], ?_⟩
+  · unfold res1A at hA
+    simp only [allOk_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_mul, holds_load,
+      osMul, osLd] at hA
+    obtain ⟨⟨⟨hpw, m3, m4, m5, l6, l7⟩, hst'⟩, s1, s2⟩ := hA
+    have hP : σ (.n (np + batchLen)) = pos * gen ^ 0 * x ^ resBatch := by
+      rw [m3, osBatchPow_val _ hpw, h0, h2, pow_zero, mul_one]
+    have hC : σ (.n (np + batchLen + 2)) = chain * x ^ 2 := by rw [m5, m4, h3, h0]; ring
+    obtain ⟨ps, hF, hv⟩ := hst hst'
+    rw [hP] at hF
+    rw [hC] at l6 l7 s1 s2
+    refine ⟨(σ (.n (np + batchLen + 3)), σ (.n (np + batchLen + 4))), ps, hF, l6, l7, ?_, ?_⟩
+    · rw [← hv]; exact s1
+    · rw [← hv]; exact s2
+  · rw [List.map_cons, t4, h0, params_tail hp]
+
+/-- A rest's loop's body before its tail, at `np` parameters, its block `blk` (`resLoop2Body`). -/
+def res2A (np : ℕ) (blk : List Stmt) : List Stmt :=
+  [osMul np 2 0, osMul (np + 1) np 0, osMul (np + 2) 3 0, osLd (np + 3) (np + 2) 0] ⧺ blk
+
+theorem resLoop2Body_split (np : ℕ) (blk : List Stmt) (e : ℕ) (name : FnId) :
+    resLoop2Body np blk e name =
+      (res2A np blk ++ osLoopTailA e) ⧺
+        [.callIf (.n (e + 2)) name (.n (e + 4) :: (List.range (np - 1)).map fun i ↦ .n (i + 1)), .ret []] := by
+  simp only [resLoop2Body, res2A, osLoopTail_split, List.append_assoc]
+
+/-- **One iteration of a rest's loop at `x`**: the query at `tail·x`, the state at `rest·x^2`
+(cells `0, 1`) advanced over it by `F` into cells `2, 3`. -/
+def RestIterG {α : Type} (R : QRead α) (rd : Reader) (F : E × E → α → E × E) (tail rest x : E) : Prop :=
+  ∃ (a : E × E) (p : α), R.holds (tail * x) 0 p ∧
+    LoadHolds rd (rest * x ^ 2) 0 a.1 ∧ LoadHolds rd (rest * x ^ 2) 1 a.2 ∧
+    LoadHolds rd (rest * x ^ 2) 2 (F a p).1 ∧ LoadHolds rd (rest * x ^ 2) 3 (F a p).2
+
+/-- `RestIterG` over the queries' positions. -/
+abbrev RestIterF (rd : Reader) (F : E × E → E → E × E) (tail rest x : E) : Prop :=
+  RestIterG (posRead rd) rd F tail rest x
+
+/-- **One iteration of the rest's loop at `x`**: `RestIterG` over the queries' positions and folds,
+at the chains' step. -/
+abbrev RestIter (rd : Reader) (P : E → E) (tail rest mu x : E) : Prop :=
+  RestIterG (foldRead rd) rd (resStep P mu) tail rest x
+
+/-- **An iteration of a rest's loop at `x`**: its block reads the query at value `np + 2`, whose
+position is value `np + 3`, and advances the state at `rest·x^2` (value `np + 1`) over it by `F`
+(`hblk`), so the iteration is `RestIterG`, the loop continuing at `x·g`. -/
+theorem res2_stepG {α : Type} {R : QRead α} {C : CallRel} {F : E × E → α → E × E} {np : ℕ}
+    {blk : List Stmt} {e : ℕ} (σ : Val) (x N rest tail : E) (more : List E)
+    (hp : (osParams np).map σ = x :: N :: rest :: tail :: more)
+    (hblk : LoadHolds rd (σ (.n (np + 2))) 0 (σ (.n (np + 3))) → AllOk C rd σ blk →
+      ∃ (s : E × E) (p : α), R.holds (σ (.n (np + 2))) 0 p ∧
+        LoadHolds rd (σ (.n (np + 1))) 0 s.1 ∧ LoadHolds rd (σ (.n (np + 1))) 1 s.2 ∧
+        LoadHolds rd (σ (.n (np + 1))) 2 (F s p).1 ∧ LoadHolds rd (σ (.n (np + 1))) 3 (F s p).2)
+    (hA : AllOk C rd σ (res2A np blk ++ osLoopTailA e)) :
+    RestIterG R rd F tail rest x ∧ σ (.n (e + 2)) = x * gen + N ∧
+      (.n (e + 4) :: (List.range (np - 1)).map fun i ↦ V.n (i + 1)).map σ =
+        x * gen :: N :: rest :: tail :: more := by
+  have hnp : 4 ≤ np := by
+    have := congrArg List.length hp
+    simp only [osParams, List.length_map, List.length_range, List.length_cons] at this
+    omega
+  have h0 := params_getD hp (i := 0) (by omega)
+  have h1 := params_getD hp (i := 1) (by omega)
+  have h2 := params_getD hp (i := 2) (by omega)
+  have h3 := params_getD hp (i := 3) (by omega)
+  simp only [List.getD_cons_zero, List.getD_cons_succ] at h0 h1 h2 h3
+  rw [allOk_append] at hA
+  obtain ⟨hA, hT⟩ := hA
+  obtain ⟨t2, t4⟩ := osLoopTailA_val hT
+  refine ⟨?_, by rw [t2, h0, h1], ?_⟩
+  · unfold res2A at hA
+    simp only [allOk_append, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_mul, holds_load,
+      osMul, osLd] at hA
+    obtain ⟨⟨m0, m1, m2, l3⟩, hb⟩ := hA
+    have hT' : σ (.n (np + 2)) = tail * x := by rw [m2, h3, h0]
+    have hRx : σ (.n (np + 1)) = rest * x ^ 2 := by rw [m1, m0, h2, h0]; ring
+    obtain ⟨s', p, lp, la, lb, lc, ld⟩ := hblk l3 hb
+    rw [hT'] at lp
+    rw [hRx] at la lb lc ld
+    exact ⟨s', p, lp, la, lb, lc, ld⟩
+  · rw [List.map_cons, t4, h0, params_tail hp]
+
+/-- **A rest's loop's state**: from `rest[0], rest[1] = a`, after `j ≤ n` iterations `rest[2j]`,
+`rest[2j + 1]` are `F` from `a` over the queries `Pos 0 .. Pos (j - 1)` at `tail`. -/
+theorem restChainG {α : Type} {R : QRead α} {F : E × E → α → E × E} {tail rest : E} {n : ℕ}
+    {Pos : ℕ → α} {a : E × E} (hP : ∀ i < n, R.holds tail i (Pos i))
+    (h0 : LoadHolds rd rest 0 a.1) (h1 : LoadHolds rd rest 1 a.2)
+    (hit : ∀ j < n, RestIterG R rd F tail rest (gen ^ j)) :
+    ∀ j ≤ n, LoadHolds rd rest (2 * j) (((List.range j).map Pos).foldl F a).1 ∧
+      LoadHolds rd rest (2 * j + 1) (((List.range j).map Pos).foldl F a).2 := by
+  intro j
+  induction j with
+  | zero => intro _; simpa using ⟨h0, h1⟩
+  | succ j ih =>
+    intro hj
+    obtain ⟨b, p, lp, la, lb, lc, ld⟩ := hit j (by omega)
+    obtain ⟨i0, i1⟩ := ih (by omega)
+    have hx2 : (gen ^ j) ^ 2 = gen ^ (2 * j) := by rw [← pow_mul, Nat.mul_comm]
+    rw [hx2, loadHolds_mul_gen_pow] at la lb lc ld
+    rw [R.shift, Nat.add_zero] at lp
+    have eb : b = ((List.range j).map Pos).foldl F a :=
+      Prod.ext (loadHolds_unique la (by simpa using i0)) (loadHolds_unique lb (by simpa using i1))
+    have ep : p = Pos j := R.unique lp (hP j (by omega))
+    rw [eb, ep] at lc ld
+    rw [List.range_succ, List.map_append, List.foldl_append]
+    refine ⟨?_, ?_⟩
+    · rw [show 2 * (j + 1) = 2 * j + 2 by ring]; simpa using lc
+    · rw [show 2 * (j + 1) + 1 = 2 * j + 3 by ring]; simpa using ld
+
+theorem resBodyA_flat (np : ℕ) (z : Stmt) (hz : Stmt.flat z = true) (l1 l2 : FnId) :
+    (resBodyA np z l1 l2).all Stmt.flat = true := by
+  simp only [resBodyA, List.all_append, List.all_cons, hz, Bool.true_and]
+  simp [osLoopCallR, Stmt.flat, osPowSteps_flat]
+
+/-- The loop entry `osLoopCallR name 0 nv args k` holds at `σ nv = g^n`: the loop's relation at
+`[1, g^n] ++ args`, behind its guard. -/
+theorem osLoopCallR0_val {C : CallRel} {σ : Val} {name : FnId} {nv : ℕ} {n : ℕ} {args : List ℕ} {k : ℕ}
+    (hn : σ (.n nv) = gen ^ n) (h : AllOk C rd σ (osLoopCallR name 0 nv args k)) :
+    1 + gen ^ n ≠ 0 → C name (1 :: gen ^ n :: args.map (σ ∘ V.n)) [] := by
+  simp only [osLoopCallR, allOk_cons, allOk_nil, and_true, osCst, osAdd, StmtOk, List.map_cons,
+    Atom.Holds] at h
+  obtain ⟨g0, gsum, g3, -, hcall⟩ := h
+  have hg0 : gw 0 = 1 := by rw [gw_eq (by decide), pow_zero]
+  intro hne
+  have := hcall (by rw [gsum, g0, hn, hg0]; exact hne)
+  rw [g3, hn, hg0] at this
+  simpa [List.map_map] using this
+
+/-- The loops' scalar arguments of `resBodyA np`: the body's values `1 .. np - 3`. -/
+def resArgs (σ : Val) (np : ℕ) : List E := (List.range (np - 3)).map fun i ↦ σ (.n (i + 1))
+
+/-- **`resBodyA np`, soundly**: at `g^(q / resBatch)`, `g^(q % resBatch)` (values `np - 2`,
+`np - 1`), its loops advancing the state by `F` (`hl1`, `hl2`) over the `q` queries at value `0`,
+from `0` and value `np + 6`: the first value returned at `resEnd np`, and the second at cell `1`
+of the value before. -/
+theorem resBodyG_sound {α : Type} {R : QRead α} {np : ℕ} {z : Stmt} {l1 l2 : FnId}
+    {F : E × E → α → E × E} {σ : Val} {q : ℕ} {Pos : ℕ → α} (hnp : 3 ≤ np)
+    (hq8 : resBatch ≤ q) (hqo : q < ordG)
+    (h4 : σ (.n (np - 2)) = gen ^ (q / resBatch)) (h5 : σ (.n (np - 1)) = gen ^ (q % resBatch))
+    (hPos : ∀ i < q, R.holds (σ (.n 0)) i (Pos i))
+    (hl1 : ∀ n, 0 < n → n < ordG →
+      (1 + gen ^ n ≠ 0 → P.Rel rd l1 (1 :: gen ^ n :: σ (.n 0) :: σ (.n (np + 4)) :: resArgs σ np) []) →
+      ∀ j < n, ResIterG R rd F 0 (σ (.n 0)) (σ (.n (np + 4))) (gen ^ j))
+    (hl2 : ∀ n (rest tail : E), 0 < n → n < ordG →
+      (1 + gen ^ n ≠ 0 → P.Rel rd l2 (1 :: gen ^ n :: rest :: tail :: resArgs σ np) []) →
+      ∀ j < n, RestIterG R rd F tail rest (gen ^ j))
+    (hok : AllOk (P.Rel rd) rd σ (resBodyA np z l1 l2)) :
+    σ (.n (resEnd np)) = (((List.range q).map Pos).foldl F (0, σ (.n (np + 6)))).1 ∧
+      LoadHolds rd (σ (.n (resEnd np - 1))) 1 (((List.range q).map Pos).foldl F (0, σ (.n (np + 6)))).2 := by
+  set nb := q / resBatch with hnb
+  set r := q % resBatch with hr
+  have hnb0 : 0 < nb := Nat.div_pos hq8 (by decide)
+  have hnbo : nb < ordG := lt_of_le_of_lt (Nat.div_le_self _ _) hqo
+  have hr8 : r < resBatch := Nat.mod_lt _ (by decide)
+  have hro : r < ordG := lt_of_lt_of_le hr8 (by unfold ordG; norm_num)
+  have hPos' : ∀ i < resBatch * nb, R.holds (σ (.n 0)) (0 + i) (Pos i) := by
+    intro i hi; rw [Nat.zero_add]; exact hPos i (lt_of_lt_of_le hi (Nat.mul_div_le q resBatch))
+  have hargs : ∀ a b : ℕ, (a :: b :: (List.range (np - 3)).map (· + 1)).map (σ ∘ V.n) =
+      σ (.n a) :: σ (.n b) :: resArgs σ np := fun a b ↦ by
+    simp [resArgs, List.map_map, Function.comp_def]
+  simp only [resBodyA, allOk_append] at hok
+  obtain ⟨⟨⟨⟨⟨⟨hA, hL1⟩, hM⟩, hpwo⟩, hT⟩, hL2⟩, hE⟩ := hok
+  simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, holds_load, holds_mul,
+    osCst, osLd, osMul] at hA hM hT hE
+  obtain ⟨-, -, -, -, -, c11, z0, -, z1⟩ := hA
+  rw [c11, word_zero] at z0
+  -- the batches
+  have hit := hl1 nb hnb0 hnbo (fun hne ↦ by rw [← hargs]; exact osLoopCallR0_val h4 hL1 hne)
+  obtain ⟨e0, e1⟩ := resChainG (a0 := (0, σ (.n (np + 6)))) hPos' z0 z1 hit nb le_rfl
+  -- the rest
+  obtain ⟨m16, m17⟩ := hM
+  have h17 : σ (.n (np + 11)) = σ (.n (np + 4)) * gen ^ (2 * nb) := by
+    rw [m17, m16, h4, ← pow_add]; ring_nf
+  have hpow := osPowSteps_val (rd := rd) (np - 2) (osPowDigits resBatch) (np - 2) (np + 12) 1
+    (by rw [pow_one]) hpwo
+  rw [batch_digits] at hpow
+  have htail : σ (.n (np + 12 + osPowLen resBatch)) = σ (.n 0) * gen ^ (resBatch * nb) := by
+    rw [hT, hpow, h4, ← pow_mul, Nat.mul_comm nb]
+  have hq : resBatch * nb + r = q := by rw [hnb, hr]; exact Nat.div_add_mod q resBatch
+  have hPt : ∀ i < r, R.holds (σ (.n (np + 12 + osPowLen resBatch))) i (Pos (resBatch * nb + i)) := by
+    intro i hi
+    rw [htail, R.shift]
+    exact hPos _ (by omega)
+  set a8 := ((List.range (resBatch * nb)).map Pos).foldl F (0, σ (.n (np + 6))) with ha8
+  have s0 : LoadHolds rd (σ (.n (np + 11))) 0 a8.1 := by rw [h17, loadHolds_mul_gen_pow]; simpa using e0
+  have s1 : LoadHolds rd (σ (.n (np + 11))) 1 a8.2 := by rw [h17, loadHolds_mul_gen_pow]; simpa using e1
+  have hit2 : ∀ j < r, RestIterG R rd F (σ (.n (np + 12 + osPowLen resBatch))) (σ (.n (np + 11))) (gen ^ j) :=
+    fun j hj ↦ hl2 r _ _ (by omega) hro (fun hne ↦ by rw [← hargs]; exact osLoopCallR0_val h5 hL2 hne) j hj
+  obtain ⟨f0, f1⟩ := restChainG (Pos := fun i ↦ Pos (resBatch * nb + i)) hPt s0 s1 hit2 r le_rfl
+  obtain ⟨m25, m26, r27⟩ := hE
+  have h26 : σ (.n (np + 12 + osPowLen resBatch + 5)) = σ (.n (np + 11)) * gen ^ (2 * r) := by
+    rw [m26, m25, h5, ← pow_add]; ring_nf
+  have hfold : ((List.range q).map Pos).foldl F (0, σ (.n (np + 6))) =
+      ((List.range r).map fun i ↦ Pos (resBatch * nb + i)).foldl F a8 := by
+    rw [ha8, ← List.foldl_append, ← hq, List.range_add, List.map_append, List.map_map]
+    rfl
+  rw [h26, loadHolds_mul_gen_pow] at r27
+  rw [show resEnd np - 1 = np + 12 + osPowLen resBatch + 5 by simp only [resEnd]; omega, hfold, h26,
+    loadHolds_mul_gen_pow]
+  exact ⟨loadHolds_unique r27 (by simpa using f0), by simpa using f1⟩
 
 end
 end LeanVM.Guest.B1.Whir

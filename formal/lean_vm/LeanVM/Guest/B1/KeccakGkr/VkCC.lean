@@ -43,8 +43,8 @@ theorem load_mem_resid {B : List Stmt} {d p : V} {off : ℕ} (h : Stmt.atom (.lo
 /-- **A later step's core, completely**, given its flips. -/
 theorem stepCore_of_flips {s b : ℕ} (hs : s < 12) (hb : 13 ≤ b) (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ st ∈ stepCore s b, GoodS rd vkSt w σ st) (hk : stepKer s b)
-    {τ : ℕ} (hτ1 : 9 ≤ τ) (h12 : σ (.n 12) = gen ^ (τ - 4)) {c : KeccakClaim} {pp : E}
-    (hpp : LoadHolds rd (σ (.n 84)) (22 * s + 2) pp) (hpt : ReadsAt rd pp c.point)
+    {τ : ℕ} (hτ1 : 9 ≤ τ) (h11 : σ (.n 11) = gen ^ (τ - 4)) {c : KeccakClaim} {pp : E}
+    (hpp : LoadHolds rd (σ (.n 92)) (22 * s + 2) pp) (hpt : ReadsAt rd pp c.point)
     (hptL : c.point.length = τ - 3)
     (hF : ∀ i ∈ iotaUsed s, σ (.n (flipOf s (b + 6) i)) = c.weights.getD (2 ^ i - 1) 0)
     (HF : ∀ {next : Prop} {kret : List E → Prop}, next →
@@ -53,15 +53,15 @@ theorem stepCore_of_flips {s b : ℕ} (hs : s < 12) (hb : 13 ≤ b) (hσ : ∀ v
       ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ (stepCore s b) next kret := by
   obtain ⟨k1, -, -, -, k7, k9⟩ := hk
   have gA : ∀ a, Stmt.atom a ∈ stepCore s b → Good rd vkSt w σ a := fun a h ↦ hg (.atom a) h
-  have mA : ∀ st ∈ [Stmt.atom (.load (.n b) (.n 84) (22 * s + 2)),
-      .atom (.mul (.n (b + 1)) (.n b) (.n 12))] ++ eqfLevel0T (.n (b + 1)) 0 (b + 2),
+  have mA : ∀ st ∈ [Stmt.atom (.load (.n b) (.n 92) (22 * s + 2)),
+      .atom (.mul (.n (b + 1)) (.n b) (.n 11))] ++ eqfLevel0T (.n (b + 1)) 0 (b + 2),
       st ∈ stepCore s b := fun st h ↦
     List.mem_append_left _ (List.mem_append_left _ h)
   have e0 : σ (.n b) = pp :=
     load_val (gA _ (mA _ (by simp))) (not_mem_of_noneIn k1 _ (by simp)) hpp
-  have m1 := mulG (by omega) (by omega) (gA (.mul (.n (b + 1)) (.n b) (.n 12)) (mA _ (by simp)))
+  have m1 := mulG (by omega) (by omega) (gA (.mul (.n (b + 1)) (.n b) (.n 11)) (mA _ (by simp)))
   have hr : LoadHolds rd (σ (.n (b + 1))) 0 (c.point.getD (τ - 4) 0) := by
-    rw [m1, e0, h12, loadHolds_mul_gen_pow, List.getD_eq_getElem _ _ (by omega)]
+    rw [m1, e0, h11, loadHolds_mul_gen_pow, List.getD_eq_getElem _ _ (by omega)]
     exact hpt _ (by omega)
   have e2 : σ (.n (b + 2)) = c.point.getD (τ - 4) 0 :=
     load_val (gA _ (mA _ (by simp [eqfLevel0T]))) (not_mem_of_noneIn k1 _ (by simp)) hr
@@ -72,13 +72,13 @@ theorem stepCore_of_flips {s b : ℕ} (hs : s < 12) (hb : 13 ≤ b) (hσ : ∀ v
   have p5 : σ (.n (b + 5)) = σ (.n (b + 2)) :=
     gA (.copy (.n (b + 5)) (.n (b + 2))) (mA _ (by simp [eqfLevel0T]))
   have HA : ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ
-      ([Stmt.atom (.load (.n b) (.n 84) (22 * s + 2)), .atom (.mul (.n (b + 1)) (.n b) (.n 12))] ⧺
+      ([Stmt.atom (.load (.n b) (.n 92) (22 * s + 2)), .atom (.mul (.n (b + 1)) (.n b) (.n 11))] ⧺
         eqfLevel0T (.n (b + 1)) 0 (b + 2)) next kret := by
     intro next kret hn
     simp only [eqfLevel0T, List.cons_append, List.nil_append, Stmt.HoldsList, Stmt.Holds,
       Atom.Holds]
     exact ⟨by rw [e0]; exact hpp, m1, by rw [e2]; exact hr, c3, a4, p5, hn⟩
-  obtain ⟨⟨g0, g1⟩, -⟩ := stepSeg_holds (C := C) (by omega) hptL hpt h12 hpp
+  obtain ⟨⟨g0, g1⟩, -⟩ := stepSeg_holds (C := C) (by omega) hptL hpt h11 hpp
     (HA (next := True) (kret := fun _ ↦ True) trivial)
   have HI : ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ
       (iotaSegT s (b + 6) (flipsEnd s (b + 6)) (b + 4) (b + 5)) next kret :=
@@ -92,20 +92,20 @@ theorem stepCore_of_flips {s b : ℕ} (hs : s < 12) (hb : 13 ≤ b) (hσ : ∀ v
   exact HA (HF (HI hn))
 
 /-- **The first step's core, completely**, given its flips: the `ι` term on the first claim's
-segment weights `161`, `162`. -/
+segment weights `169`, `170`. -/
 theorem stepCore0_of_flips (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ st ∈ stepCore0, GoodS rd vkSt w σ st) {τ : ℕ} (hτ1 : 9 ≤ τ) {c : KeccakClaim}
     (hptL : c.point.length = τ - 3)
-    (hg0 : σ (.n 161) = (eqKernel [c.point.getD (τ - 4) 0]).getD 0 0)
-    (hg1 : σ (.n 162) = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
-    (hF : ∀ i ∈ iotaUsed 0, σ (.n (flipOf 0 165 i)) = c.weights.getD (2 ^ i - 1) 0)
+    (hg0 : σ (.n 169) = (eqKernel [c.point.getD (τ - 4) 0]).getD 0 0)
+    (hg1 : σ (.n 170) = (eqKernel [c.point.getD (τ - 4) 0]).getD 1 0)
+    (hF : ∀ i ∈ iotaUsed 0, σ (.n (flipOf 0 173 i)) = c.weights.getD (2 ^ i - 1) 0)
     (HF : ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList C rd σ (flipsT 0 165) next kret) :
+      Stmt.HoldsList C rd σ (flipsT 0 173) next kret) :
     σ (.n (step0I - 1)) = keccakIota τ 0 c ∧
       ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ stepCore0 next kret := by
   obtain ⟨-, -, -, k7, k9⟩ := step_ker0
   have HI : ∀ {next : Prop} {kret : List E → Prop}, next → Stmt.HoldsList C rd σ
-      (iotaSegT 0 165 (flipsEnd 0 165) 161 162) next kret :=
+      (iotaSegT 0 173 (flipsEnd 0 173) 169 170) next kret :=
     fun hn ↦ block_holds k7 hσ (fun st h ↦ hg st (List.mem_append_right _ h))
       (fun a ha ↦ by rw [k9] at ha; simp at ha) hn
   obtain ⟨hio, -⟩ := iotaSegT_holds (F := fun i ↦ c.weights.getD (2 ^ i - 1) 0) (by norm_num)
@@ -118,12 +118,12 @@ theorem flips0_complete (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ st ∈ stepCore0, GoodS rd vkSt w σ st) {cs : List E}
     (hcsL : cs.length = keccakOutputWords) (hcs : ReadsAt rd (σ (.n 4)) cs) {c : KeccakClaim}
     (hw0 : ∀ i < 7, c.weights.getD (2 ^ i - 1) 0 = flip0W cs (2 ^ i - 1) * gen ^ (2 ^ i - 1)) :
-    (∀ i ∈ iotaUsed 0, σ (.n (flipOf 0 165 i)) = c.weights.getD (2 ^ i - 1) 0) ∧
+    (∀ i ∈ iotaUsed 0, σ (.n (flipOf 0 173 i)) = c.weights.getD (2 ^ i - 1) 0) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
-        Stmt.HoldsList C rd σ (flipsT 0 165) next kret := by
+        Stmt.HoldsList C rd σ (flipsT 0 173) next kret := by
   obtain ⟨k3, k5, k6, -, -⟩ := step_ker0
   have HF : ∀ {next : Prop} {kret : List E → Prop}, next →
-      Stmt.HoldsList C rd σ (flipsT 0 165) next kret :=
+      Stmt.HoldsList C rd σ (flipsT 0 173) next kret :=
     fun hn ↦ loads_complete k3 hσ (fun st h ↦ hg st (List.mem_append_left _ h)) k5 k6
       (fun q hq off h1 h2 ↦ by
         simp only [flipPs, ↓reduceIte, List.mem_singleton] at hq
@@ -136,7 +136,7 @@ theorem flips0_complete (hσ : ∀ v, σ v = σ (.n v.idx))
 /-- **A later claim's flips, completely**: read from the claim's record (`KC_FLIPS`). -/
 theorem flipsL_complete {s b : ℕ} (hs1 : 1 ≤ s) (hσ : ∀ v, σ v = σ (.n v.idx))
     (hg : ∀ st ∈ stepCore s b, GoodS rd vkSt w σ st) (hk : stepKer s b) {fl : E}
-    {c : KeccakClaim} (hfl : LoadHolds rd (σ (.n 84)) (22 * s + 5) fl)
+    {c : KeccakClaim} (hfl : LoadHolds rd (σ (.n 92)) (22 * s + 5) fl)
     (hws : ReadsAt rd fl (flipsOf c.weights)) :
     (∀ i ∈ iotaUsed s, σ (.n (flipOf s (b + 6) i)) = c.weights.getD (2 ^ i - 1) 0) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
@@ -145,7 +145,7 @@ theorem flipsL_complete {s b : ℕ} (hs1 : 1 ≤ s) (hσ : ∀ v, σ v = σ (.n 
   have hs0 : s ≠ 0 := by omega
   have hptr : ∀ j < (iotaUsed s).length, σ (.n (b + 6 + 2 * j)) = fl := by
     intro j hj
-    have m0 : Stmt.atom (.load (.n (b + 6 + 2 * j)) (.n 84) (22 * s + 5)) ∈ flipsT s (b + 6) := by
+    have m0 : Stmt.atom (.load (.n (b + 6 + 2 * j)) (.n 92) (22 * s + 5)) ∈ flipsT s (b + 6) := by
       simp only [flipsT, List.mem_flatten, List.mem_map, List.mem_range]
       refine ⟨_, ⟨j, hj, rfl⟩, ?_⟩
       have hB : flipB s (b + 6) j = b + 6 + 2 * j := by
@@ -173,11 +173,11 @@ theorem flipsL_complete {s b : ℕ} (hs1 : 1 ≤ s) (hσ : ∀ v, σ v = σ (.n 
 
 /-- **The first step's call, completely**, but the call: the cursor `cursor·g`, `y_g` and the next
 claim's record `claims·g^22`. -/
-theorem tail0_complete {T : ℕ} (hT : 85 ≤ T) {tok cur cb pn io : ℕ}
+theorem tail0_complete {T : ℕ} (hT : 93 ≤ T) {tok cur cb pn io : ℕ}
     (hg : ∀ st ∈ stepTailT 0 T tok cur cb pn io, GoodS rd vkSt w σ st) {τ : ℕ}
-    (h12 : σ (.n 12) = gen ^ (τ - 4)) (hτ : 4 ≤ τ) :
+    (h11 : σ (.n 11) = gen ^ (τ - 4)) (hτ : 4 ≤ τ) :
     σ (.n (T + 1)) = σ (.n 1) * gen ∧ σ (.n (T + 3)) = gen ^ (τ - 3) ∧
-      σ (.n (T + 5)) = σ (.n 84) * gen ^ (22 * 1) ∧
+      σ (.n (T + 5)) = σ (.n 92) * gen ^ (22 * 1) ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
         Stmt.HoldsList (fun _ _ _ ↦ True) rd σ (stepTailT 0 T tok cur cb pn io) next kret := by
   have gA : ∀ a, Stmt.atom a ∈ stepTailT 0 T tok cur cb pn io → Good rd vkSt w σ a :=
@@ -186,13 +186,13 @@ theorem tail0_complete {T : ℕ} (hT : 85 ≤ T) {tok cur cb pn io : ℕ}
   have m1 := mulG (by omega) (by omega) (gA (.mul (.n (T + 1)) (.n 1) (.n T)) (by simp [stepTailT]))
   have c2 : σ (.n (T + 2)) = word 2 0 := gA (.const (.n (T + 2)) (word 2 0)) (by simp [stepTailT])
   have m3 := mulG (by omega) (by omega)
-    (gA (.mul (.n (T + 3)) (.n 12) (.n (T + 2))) (by simp [stepTailT]))
+    (gA (.mul (.n (T + 3)) (.n 11) (.n (T + 2))) (by simp [stepTailT]))
   have c4 : σ (.n (T + 4)) = word 4194304 0 :=
     gA (.const (.n (T + 4)) (word 4194304 0)) (by simp [stepTailT])
   have m5 := mulG (by omega) (by omega)
-    (gA (.mul (.n (T + 5)) (.n 84) (.n (T + 4))) (by simp [stepTailT]))
+    (gA (.mul (.n (T + 5)) (.n 92) (.n (T + 4))) (by simp [stepTailT]))
   have e3 : σ (.n (T + 3)) = gen ^ (τ - 3) := by
-    rw [m3, h12, c2, word_gen, ← pow_succ]; congr 1; omega
+    rw [m3, h11, c2, word_gen, ← pow_succ]; congr 1; omega
   refine ⟨by rw [m1, c0, word_gen], e3, by rw [m5, c4, word_g22], fun {next kret} hn ↦ ?_⟩
   simp only [stepTailT, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds]
   exact ⟨c0, m1, c2, m3, c4, m5, trivial, hn⟩
@@ -200,7 +200,7 @@ theorem tail0_complete {T : ℕ} (hT : 85 ≤ T) {tok cur cb pn io : ℕ}
 /-- **A later step's call, completely**, but the call. -/
 theorem tailL_complete {s T : ℕ} (hs1 : 1 ≤ s) (hT : 13 ≤ T) {tok cur cb pn io : ℕ} (hcb : cb < T)
     (hpn : pn < T) (hg : ∀ st ∈ stepTailT s T tok cur cb pn io, GoodS rd vkSt w σ st) {τ : ℕ}
-    (h12 : σ (.n 12) = gen ^ (τ - 4)) (hτ : 4 ≤ τ) :
+    (h11 : σ (.n 11) = gen ^ (τ - 4)) (hτ : 4 ≤ τ) :
     σ (.n T) = 0 ∧ σ (.n (T + 1)) = 0 ∧ σ (.n (T + 3)) = gen ^ (τ - 3) ∧
       σ (.n (T + 5)) = σ (.n cb) * gen ^ 22 ∧ σ (.n (T + 7)) = σ (.n pn) * gen ^ 22 ∧
       ∀ {next : Prop} {kret : List E → Prop}, next →
@@ -214,7 +214,7 @@ theorem tailL_complete {s T : ℕ} (hs1 : 1 ≤ s) (hT : 13 ≤ T) {tok cur cb p
   have c2 : σ (.n (T + 2)) = word 2 0 :=
     gA (.const (.n (T + 2)) (word 2 0)) (by simp [stepTailT, hs0])
   have m3 := mulG (by omega) (by omega)
-    (gA (.mul (.n (T + 3)) (.n 12) (.n (T + 2))) (by simp [stepTailT, hs0]))
+    (gA (.mul (.n (T + 3)) (.n 11) (.n (T + 2))) (by simp [stepTailT, hs0]))
   have c4 : σ (.n (T + 4)) = word 4194304 0 :=
     gA (.const (.n (T + 4)) (word 4194304 0)) (by simp [stepTailT, hs0])
   have m5 := mulG (by omega) (by omega)
@@ -224,7 +224,7 @@ theorem tailL_complete {s T : ℕ} (hs1 : 1 ≤ s) (hT : 13 ≤ T) {tok cur cb p
   have m7 := mulG (by omega) (by omega)
     (gA (.mul (.n (T + 7)) (.n pn) (.n (T + 6))) (by simp [stepTailT, hs0]))
   have e3 : σ (.n (T + 3)) = gen ^ (τ - 3) := by
-    rw [m3, h12, c2, word_gen, ← pow_succ]; congr 1; omega
+    rw [m3, h11, c2, word_gen, ← pow_succ]; congr 1; omega
   refine ⟨by rw [c0, word_zero], by rw [c1, word_zero], e3, by rw [m5, c4, word_g22],
     by rw [m7, c6, word_g22], fun {next kret} hn ↦ ?_⟩
   simp only [stepTailT, hs0, ↓reduceIte, Stmt.HoldsList, Stmt.Holds, Atom.Holds]

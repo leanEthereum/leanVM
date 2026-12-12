@@ -2,7 +2,7 @@
 # verify_tables' bus sides outside the selectors (statements 809 ..< 2288 of the guest): one
 # lemma per slice, the statements beyond evaluation by kind (reads of the cursor, fp_w, claim_pool,
 # block_index_mle, bc_point and gkr_leaves; the KECCAKs), the others (stores, dispatches, calls, the
-# bytecode share's value and its closing check) taken as hypotheses.
+# bytecode share's value and its closing check) and the KECCAKs' cells' top limbs taken as hypotheses.
 import re, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vtflat
@@ -75,7 +75,7 @@ def auto(s):
     return False
 out = []
 for a, b in SLICES:
-    rest = []; proofs = []; specials = []; used = set()
+    rest = []; proofs = []; specials = []; khyps = []; used = set()
     for k in range(a, b):
         s = top[k]
         if auto(s): continue
@@ -101,12 +101,16 @@ for a, b in SLICES:
             assert len(zc) == 2, (k, zc)
             i13 = ', '.join(f'.n {x}' for x in ins[:13])
             proofs.append(f'vtB_keccakAt (ins := [{i13}]) (z := {z}) hl {k} (by decide +kernel) rfl rfl '
-                          f'⟨(vt_constAt hl {zc[0]} (by decide +kernel)).trans word_zero, (vt_constAt hl {zc[1]} (by decide +kernel)).trans word_zero⟩')
+                          f'⟨(vt_constAt hl {zc[0]} (by decide +kernel)).trans word_zero, (vt_constAt hl {zc[1]} (by decide +kernel)).trans word_zero⟩ '
+                          f'hk{k}')
+            khyps.append((k, i13))
             continue
         specials.append(k)
         proofs.append(f'h{k}')
     name = f'vtB_glue_{a}'
     hyps = ''.join(f'\n    (h{k} : VSH (coreProgram.Rel rd) rd (vtσ rd wo args) ({top[k]}))' for k in specials)
+    # a permutation's cells are `KECCAK` cells, their top limbs zero (`vtB_keccakAt`)
+    hyps += ''.join(f'\n    (hk{k} : ∀ v ∈ [{i13}], (vtσ rd wo args v).limb 2 = 0)' for k, i13 in khyps)
     restl = ',\n    '.join(rest)
     if rest:
         # each statement's proof in turn (`List.forall_mem_cons`), not a case split on the list's

@@ -214,9 +214,9 @@ def helpers(idx):
         elif name.startswith("level_residual__L"):
             (cols,) = nums(name, "level_residual__L")
             l1, l2 = loops(name)
-            thms.append((name, thm(name, 6, f'lrBody {fid(l1)} {fid(l2)}')))
-            thms.append((l1, thm(l1, 7, f'lrLoop1Body {cols} {fid(l1)}')))
-            thms.append((l2, thm(l2, 7, f'lrLoop2Body {cols} {fid(l2)}')))
+            thms.append((name, thm(name, 5, f'lrBody {fid(l1)} {fid(l2)}')))
+            thms.append((l1, thm(l1, 6, f'lrLoop1Body {cols} {fid(l1)}')))
+            thms.append((l2, thm(l2, 6, f'lrLoop2Body {cols} {fid(l2)}')))
             lr.append((name, cols, l1, l2, inst(name), inst(l1), inst(l2)))
         elif name == "level_repeats":
             (loop,) = loops(name)
@@ -342,9 +342,9 @@ theorem lqTable_ok : ∀ e ∈ lqTable, FnIs e.1 (osParams 6)
       e.2.2.2.2.2.2.2.2) :={lqOk}
 
 set_option maxRecDepth 100000 in
-theorem lrTable_ok : ∀ e ∈ lrTable, FnIs e.1 (osParams 6) (lrBody e.2.2.1 e.2.2.2) ∧
-    FnIs e.2.2.1 (osParams 7) (lrLoop1Body e.2.1 e.2.2.1) ∧
-    FnIs e.2.2.2 (osParams 7) (lrLoop2Body e.2.1 e.2.2.2) :={lrOk}
+theorem lrTable_ok : ∀ e ∈ lrTable, FnIs e.1 (osParams 5) (lrBody e.2.2.1 e.2.2.2) ∧
+    FnIs e.2.2.1 (osParams 6) (lrLoop1Body e.2.1 e.2.2.1) ∧
+    FnIs e.2.2.2 (osParams 6) (lrLoop2Body e.2.1 e.2.2.2) :={lrOk}
 
 theorem lrpTable_ok : ∀ e ∈ lrpTable, FnIs e.1 (osParams 3) (lrpBody e.2) ∧
     FnIs e.2 (osParams 4) (lrpLoopBody e.2) :={lrpOk}

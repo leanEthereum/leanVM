@@ -16,7 +16,7 @@ import LeanVM.Protocol.KeccakHash
 
 * `phasesBytes`: `8` bytes a leaf's word and `32` a sibling, over the phases' openings.
 * **`length_skelBytes_le`**: the walk's bytes, front and back, along a typed run that returns are
-  at most `16` a scalar the run read and `phasesBytes` of the phases it opened.
+  at most `24` a scalar the run read and `phasesBytes` of the phases it opened.
 * **`length_decoderBytes_le`**: the same of `decoderBytes`.
 -/
 
@@ -39,9 +39,11 @@ theorem phasesBytes_cons (phase : List Opening) (os : List (List Opening)) :
     phasesBytes (phase :: os) = phaseBytes phase + phasesBytes os := by
   simp [phasesBytes]
 
-theorem length_toBytes (x : E) : x.toBytes.length = 16 := by
-  rw [E.toBytes, List.length_append, show (K.toBytes (x.limb 0)).length = 8 from wordBytes_length _,
-    show (K.toBytes (x.limb 1)).length = 8 from wordBytes_length _]
+theorem length_toBytes (x : E) : x.toBytes.length = 24 := by
+  rw [E.toBytes, List.length_append, List.length_append,
+    show (K.toBytes (x.limb 0)).length = 8 from wordBytes_length _,
+    show (K.toBytes (x.limb 1)).length = 8 from wordBytes_length _,
+    show (K.toBytes (x.limb 2)).length = 8 from wordBytes_length _]
 
 /-- A phase of openings of one shape is at least `8 * row + 32 * height` bytes an opening. -/
 theorem le_phaseBytes {width row height : ℕ} : ∀ {phase : List Opening},
@@ -61,14 +63,14 @@ section Run
 
 variable (H : Bytes → Digest256) (F : KeccakState → KeccakState)
 
-/-- **The walk's bytes along a typed run**: `16` a scalar the run read, and at most `phasesBytes`
+/-- **The walk's bytes along a typed run**: `24` a scalar the run read, and at most `phasesBytes`
 of the phases it opened. -/
 theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : TypedState)
     (sk : List Op) (cs : List E) (a : α) (st' : TypedState),
     runTyped (m := Id) H F p st = some (a, st') → Fits cs p (typedHist F p st) sk →
     (skelBytes H sk st.roots st.stream st.openings).1.length +
-        (skelBytes H sk st.roots st.stream st.openings).2.length + 16 * st'.stream.length +
-        phasesBytes st'.openings ≤ 16 * st.stream.length + phasesBytes st.openings := by
+        (skelBytes H sk st.roots st.stream st.openings).2.length + 24 * st'.stream.length +
+        phasesBytes st'.openings ≤ 24 * st.stream.length + phasesBytes st.openings := by
   induction p with
   | ret b0 =>
     intro st sk cs a st' h hf
@@ -94,8 +96,8 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
         simp only [VerifierProgram.after, Option.some.injEq] at hp'
         subst hp'
         have ih' : (skelBytes H sk st.roots xs st.openings).1.length +
-            (skelBytes H sk st.roots xs st.openings).2.length + 16 * st'.stream.length +
-            phasesBytes st'.openings ≤ 16 * xs.length + phasesBytes st.openings :=
+            (skelBytes H sk st.roots xs st.openings).2.length + 24 * st'.stream.length +
+            phasesBytes st'.openings ≤ 24 * xs.length + phasesBytes st.openings :=
           ih x _ sk _ a st' h hf
         rw [skelBytes]
         dsimp only
@@ -134,8 +136,8 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
           subst hp'
           have ih' : (skelBytes H sk st.roots xs st.openings).1.length +
               (skelBytes H sk st.roots xs st.openings).2.length +
-              16 * st'.stream.length + phasesBytes st'.openings ≤
-              16 * xs.length + phasesBytes st.openings := ih _ sk _ a st' h hf
+              24 * st'.stream.length + phasesBytes st'.openings ≤
+              24 * xs.length + phasesBytes st.openings := ih _ sk _ a st' h hf
           rw [skelBytes]
           dsimp only
           rw [List.length_append, length_toBytes, List.length_cons]
@@ -148,6 +150,7 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
     rcases hs : st.stream with _ | ⟨x0, _ | ⟨x1, xs⟩⟩ <;>
       rcases hg : st.sponge.ground with _ | g <;> simp only [hs, hg] at h
     any_goals cases h
+    split_ifs at h
     simp only [typedHist, hs] at hf
     rcases sk with _ | ⟨op, sk⟩
     · rw [Fits] at hf; exact hf.elim
@@ -160,12 +163,11 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
       have ih' : (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) xs
           st.openings).1.length +
           (skelBytes H sk (st.roots ++ [(digestFromHalves (x0, x1), ht, w, r)]) xs
-            st.openings).2.length + 16 * st'.stream.length + phasesBytes st'.openings ≤
-          16 * xs.length + phasesBytes st.openings := ih _ sk _ a st' h hf
+            st.openings).2.length + 24 * st'.stream.length + phasesBytes st'.openings ≤
+          24 * xs.length + phasesBytes st.openings := ih _ sk _ a st' h hf
       rw [skelBytes]
       dsimp only
-      rw [List.length_append, List.length_append, length_toBytes, length_toBytes,
-        List.length_cons, List.length_cons]
+      rw [List.length_append, digestBytes_length, List.length_cons, List.length_cons]
       omega
   | query i ps k ih =>
     intro st sk cs a st' h hf
@@ -190,8 +192,8 @@ theorem length_skelBytes_le {α : Type} (p : VerifierProgram α) : ∀ (st : Typ
       simp only [VerifierProgram.after, Option.some.injEq] at hp'
       subst hp'
       have ih' : (skelBytes H sk st.roots st.stream restO).1.length +
-          (skelBytes H sk st.roots st.stream restO).2.length + 16 * st'.stream.length +
-          phasesBytes st'.openings ≤ 16 * st.stream.length + phasesBytes restO :=
+          (skelBytes H sk st.roots st.stream restO).2.length + 24 * st'.stream.length +
+          phasesBytes st'.openings ≤ 24 * st.stream.length + phasesBytes restO :=
         ih _ _ sk _ a st' hrun hf
       have h1 := length_prunedOfOpenings_le H root height row phase
       have h2 := le_phaseBytes hshape
@@ -205,14 +207,14 @@ end Run
 /-! ## The deferring verifier -/
 
 /-- **A child's proof is short**: where the deferring verifier's typed run on the scalars and the
-openings accepts, the proof's bytes are at most `16` a scalar it read and the openings' bytes. -/
+openings accepts, the proof's bytes are at most `24` a scalar it read and the openings' bytes. -/
 theorem length_decoderBytes_le {bytecode : List K} {iv publicInput : Digest256}
     {claim : BytecodeClaim} {xs : List E} {os : List (List Opening)} {st' : TypedState}
     (h : runTyped (m := Id) keccak256 keccakF1600
         (deferringVerifierProgram claim bytecode publicInput)
         ⟨⟨keccakF1600 (seedInput iv publicInput), [], none⟩, xs, os, []⟩ = some (true, st')) :
     (decoderBytes bytecode xs os).length ≤
-      16 * (xs.length - st'.stream.length) + phasesBytes os := by
+      24 * (xs.length - st'.stream.length) + phasesBytes os := by
   have hafter := after_typedHist keccak256 keccakF1600 _ _ _ _ h
   obtain ⟨a, hdec, hfits⟩ := fits_deferringVerifierProgram claim bytecode publicInput hafter
   have htake := typedHist_take_reads keccakF1600 skSizes.length _ _ _ _

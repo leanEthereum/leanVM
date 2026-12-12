@@ -3,7 +3,7 @@
 # vt_ir.txt (dump.py). The completeness twin of gensort.py's `vt_grp{gi}`.
 import os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from symev import IR, parse_atom
+from symev import IR, parse_atom, wtxt
 from gensort import GSTART, GIS, GK, GS, SQ, RKAT, layout, ranks
 from vtconst import KB, P, arr, const
 
@@ -21,8 +21,8 @@ def atom(p): return parse_atom(IR[p])
 def eq_of(p, a):
     op, args = a
     if op == 'const':
-        d, (x, y) = args
-        return f'σv (.n {d}) = word {x} {y}'
+        d, c = args
+        return f'σv (.n {d}) = {wtxt(c)}'
     if op == 'mul':
         d, x, y = args
         assert x < d and y < d, (p, a)

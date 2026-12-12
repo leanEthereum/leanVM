@@ -39,7 +39,7 @@ def vsLes : List (ℕ × ℕ × ℕ) :=
 
 /-- `verify_sub`'s cursors in its stream `[stream]·[0, 8192)`, each with room for `208` words. -/
 def vsCurs : List ℕ :=
-  [val% «verify_sub» "cursor@2", val% «verify_sub» "cursor@3", val% «verify_sub» "cursor@4"]
+  [val% «verify_sub» "cursor@1", val% «verify_sub» "cursor@2", val% «verify_sub» "cursor@3"]
 
 /-- **An index as `verify_sub`'s value times `g^c`**: the value (a product of `vsMuls` naming it) and `c`. -/
 def vsBase : CIdx → Option (ℕ × ℕ)

@@ -77,7 +77,7 @@ def VbgQ (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_bus_gkr» σ bufs kids → σ (.n (val% «verify_bus_gkr» "cursor@1")) = σ (.n (val% «verify_bus_gkr» "stream")) * gen ^ vbgCurOff
 
 /-- `verify_bus_gkr`'s call arguments in `verify_sub`. -/
-def vbgArgsV : List V := [val% «verify_sub» "fs0@2~4", val% «verify_sub» "cursor@1", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "fs0@2~6", val% «verify_sub» "stream"].map .n
+def vbgArgsV : List V := [val% «verify_sub» "fs0@1~4", val% «verify_sub» "fs0@1~6", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "stream"].map .n
 
 /-- **`gkr_layers__L{o}`'s depth and root slot**: `n_four = g^n`, `rem_g = g^r`, `start_g = g^(2 - o)`,
 the root-most slot's cursor `q ≤ 28` words into the stream. -/
@@ -227,7 +227,7 @@ theorem glsQ_step (hr : r.Ok) :
     -- the arguments
     have hs := Res.calls_sites vbg_ls_sites hw c hc
     simp only [hcf, hmem, Bool.not_true, Bool.false_or, beq_iff_eq] at hs
-    rw [hs, hp', glcPar9_eq] at hpar
+    rw [hs, hp', glcPar7_eq] at hpar
     simp only [vbgLsArgs, List.map_cons, List.map_nil, List.cons.injEq] at hpar
     obtain ⟨p0, -, -, p3, p4, p5, -, -, p8, -⟩ := hpar
     -- the dispatch's arm
@@ -282,12 +282,12 @@ theorem glsLQ_step (hr : r.Ok) :
       LoadHolds r.img.read (σ (.n (valf% «gkr_layers» «_loop0» "layers"))) (6 * (2 * (4 * m) + 2 - o) + 1) (σ (.n (valf% «gkr_layers» «_loop0» "stream")) * gen ^ q) ∧
       q ≤ 28 + 560 * m by
     obtain ⟨m, n, q, h0, h1, hmn, hn, h5, hsl, hq⟩ := H
-    obtain ⟨m', hm', h0'⟩ := loop_ctr_lt hr hJS hJt hfn hlp hend (hp'.trans glcPar9_eq) h1 (by omega)
+    obtain ⟨m', hm', h0'⟩ := loop_ctr_lt hr hJS hJt hfn hlp hend (hp'.trans glcPar7_eq) h1 (by omega)
     obtain rfl : m = m' := gen_pow_inj (by omega) (by omega) (h0.symm.trans h0')
     exact ⟨m, n, q, h0, h1, hm', hn, h5, hsl, hq⟩
   obtain ⟨args, rets, hv⟩ := inst_valid' hr hI hIt
   obtain ⟨-, hb⟩ := Res.holds_of_valid Res.fs_pos hv hfI
-  rw [hp', glcPar9_eq] at hpar
+  rw [hp', glcPar7_eq] at hpar
   rcases gl_caller hfI hw hc (gl_callers_mem.1 o ho).2.1 hcf with h | ⟨h, hl⟩
   · -- `gkr_layers__L{o}`'s call
     simp only [List.mem_singleton] at h
@@ -309,7 +309,7 @@ theorem glsLQ_step (hr : r.Ok) :
     subst h
     obtain rfl := Option.some.inj (hfI.symm.trans hf')
     obtain ⟨p0, prest, i0, hps, hargs, hi0, -⟩ := loop_tail hfI hlp hnc hw hh hci hcf
-    rw [hp', glcPar9_eq] at hps
+    rw [hp', glcPar7_eq] at hps
     obtain ⟨rfl, rfl⟩ := List.cons.inj hps
     rw [hargs] at hpar
     simp only [List.map_cons, List.map_nil, List.cons.injEq] at hpar
@@ -318,7 +318,7 @@ theorem glsLQ_step (hr : r.Ok) :
     rw [hb'] at hb
     obtain ⟨m10, -, hcalls⟩ := glsl_holds hb
     have hR : ∀ p < 4, coreProgram.Rel r.img.read (glName p o) [σI (.n (valf% «gkr_layers» «_loop0» "layers")), σI (.n (valf% «gkr_layers» «_loop0» "rounds")), σI (.n (valf% «gkr_layers» «_loop0» "gkr_pts")), gen ^ m,
-        gen ^ (4 * m + p), gen ^ (2 - o), σI (.n (valf% «gkr_layers» «_loop0» "g_bus_mu")), σI (.n (valf% «gkr_layers» «_loop0» "tabs")), σI (.n (valf% «gkr_layers» «_loop0» "stream"))] [] := fun p hp ↦ by
+        gen ^ (4 * m + p), gen ^ (2 - o), σI (.n (valf% «gkr_layers» «_loop0» "stream"))] [] := fun p hp ↦ by
       have := Res.KidRel.rel (hcalls p hp)
       rwa [m10, h0I, h5I, gl_pow4] at this
     obtain ⟨q1, h1, hq1⟩ := gl_slots ho (by omega) 4 le_rfl hR hslI 4 le_rfl
@@ -344,7 +344,7 @@ theorem glastQ_step (hr : r.Ok) :
   have hc : c ∈ calls es := List.mem_of_getElem? hci
   obtain ⟨fn', hf', hp', -⟩ := glcFnCheck_sound ((glc_layers_check o ho).2.2 rr hrr)
   obtain rfl : fn = fn' := Option.some.inj (hfn.symm.trans hf')
-  rw [hp', glcPar9_eq] at hpar
+  rw [hp', glcPar7_eq] at hpar
   rcases gl_caller hfI hw hc ((gl_callers_mem.1 o ho).2.2 rr hrr) hcf with h | ⟨h, hl⟩
   · simp only [List.mem_singleton] at h
     subst h

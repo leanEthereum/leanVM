@@ -38,14 +38,14 @@ public section
 /-! ## `keccak_layer`'s cursor -/
 
 /-- **`keccak_layer__L{first}` at an honest instance** (`LayQ`, `layer_cur`): its pack rounds' words, its last record's
-cursor `p + 48 + 2y` words into its stream, with room for `84 + 2y` words. -/
+cursor `p + 47 + 2y` words into its stream, with room for `83 + 2y` words. -/
 theorem layCur_inst (hL : LayQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
     (hf : coreProgram.find? f = some fn) {v : ℕ} (hv : CoreMode.layCur fn = some v) :
     ∃ p y, σ (.n (valf% «keccak_layer» "step_g")) = Protocol.Verifier.gen ^ (y / B1.VerifySub.krStep) ∧
       σ (.n (valf% «keccak_layer» "rem_g")) = Protocol.Verifier.gen ^ (y % B1.VerifySub.krStep) ∧ y < 32 ∧
-      σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Protocol.Verifier.gen ^ (p + 48 + 2 * y) ∧ p + 84 + 2 * y ≤ 8192 := by
-  have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 806 := by
+      σ (.n v) = σ (.n (valf% «keccak_layer» "stream")) * Protocol.Verifier.gen ^ (p + 47 + 2 * y) ∧ p + 83 + 2 * y ≤ 8192 := by
+  have hn : ∃ first < 2, fn.id = B1.VerifySub.layerName first ∧ v = B1.VerifySub.layOff first + 1025 := by
     simp only [CoreMode.layCur, Bool.cond_eq_ite, beq_iff_eq] at hv
     split_ifs at hv with h0 h1
     · exact ⟨0, by decide, h0, (Option.some.inj hv).symm⟩
@@ -65,7 +65,7 @@ theorem layCur_inst (hL : LayQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ 
   ring_nf
 
 /-- **`keccak_layer`'s family holds** at an honest instance (`layQC`): `LayQ` puts its cursor `p` words into its stream
-with room for `84 + 2y` words and its pack rounds' words below `32`, its last record's cursor `48 + 2y` words past it
+with room for `83 + 2y` words and its pack rounds' words below `32`, its last record's cursor `47 + 2y` words past it
 (`layer_cur`). -/
 theorem layQC_inst (hL : LayQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
@@ -76,7 +76,7 @@ theorem layQC_inst (hL : LayQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ h
     obtain ⟨⟨⟨v, hv, hcb⟩, hco⟩, rfl⟩ := h
     obtain ⟨p, y, -, -, -, hcur, hroom⟩ := layCur_inst hL hr hI ht hf hv
     have hcap : (8192 : ℕ) < CoreMode.capE := by rw [CoreMode.capE_eq]; norm_num
-    refine ⟨0, 8192, p + 48 + 2 * y + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
+    refine ⟨0, 8192, p + 47 + 2 * y + c.off, CoreMode.rep_const (by rw [CoreMode.capE_eq]; norm_num),
       CoreMode.rep_const hcap, Nat.zero_le _, by omega, ?_⟩
     obtain ⟨cb, co⟩ := c
     simp only at hcb
@@ -128,10 +128,10 @@ theorem st_keccak (hL : LayQAll) {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ ho
   obtain rfl : fn = fn' := Option.some.inj (hf.symm.trans hf')
   rw [hn] at hf
   obtain ⟨tm, tl⟩ := loop_atoms_top hfi rem hf
-  have e6 : σ (.n 6) = σ (.n 2) * σ (.n 0) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp tm))
-  have hl : LoadHolds r.img.read (σ (.n 6)) B1.VerifySub.krCap (σ (loopCur rem)) :=
+  have e5 : σ (.n 5) = σ (.n 2) * σ (.n 0) := hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp tm))
+  have hl : LoadHolds r.img.read (σ (.n 5)) B1.VerifySub.krCap (σ (loopCur rem)) :=
     hh _ (topAtoms_on_path hw (List.contains_iff_mem.mp tl))
-  rw [e6] at hl
+  rw [e5] at hl
   exact ⟨a, q, hhd, ha13, loadHolds_unique hl hld, room_of hjn hroom⟩
 
 end

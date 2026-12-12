@@ -38,8 +38,8 @@ structure LvPos (rd : Reader) (C : CallRel) (σ : Val) (c : OsCfg) (lvl : ℕ) (
   rate : LvRate σ c lvl lv
   lp : ∀ a r, WinTabs rd (a.getD 3 0) → a.getD 4 0 = gen ^ lv.squeezes → C (osPositionsName lv) a r →
     MeaningLevelPositions lv.squeezes lv.depth lv.capDepth rd a r
-  P1 : 1 ≤ 128 / lv.depth
-  sq : lv.squeezes = sqCount (128 / lv.depth) lv.queries
+  P1 : 1 ≤ 192 / lv.depth
+  sq : lv.squeezes = sqCount (192 / lv.depth) lv.queries
   sq5 : lv.squeezes * 5 < u128Bound
   q0 : 0 < lv.queries
 
@@ -116,7 +116,7 @@ theorem osLevel_recs (hwt : WinTabs rd (σ (.n osTabs))) {lvl : ℕ} {lv : OsLv}
       List.mem_append_right _ (List.mem_singleton.mpr rfl)))
   have hM := hF.lp _ _ (by simpa using hwt) (by simpa using hS) hc
   obtain ⟨rs, -, -, hm, -⟩ := id hM
-  have hcov : lv.queries - 1 + 1 ≤ lv.squeezes * (128 / lv.depth) := by
+  have hcov : lv.queries - 1 + 1 ≤ lv.squeezes * (192 / lv.depth) := by
     have := le_sqCount_mul hF.P1 lv.queries
     have := hF.q0
     rw [hF.sq]
@@ -129,10 +129,10 @@ theorem osLevel_recs (hwt : WinTabs rd (σ (.n osTabs))) {lvl : ℕ} {lv : OsLv}
     (fun j hj ↦ by simpa using hm j hj)
   rw [osPreQ_lp, ← hlp]
   refine ⟨?_, by simpa using hW⟩
-  intro j hj x bp hx hbp
+  intro j hj bp hbp
   obtain ⟨h1, hlt, bp', hbp', hfr⟩ := hpos j hj
   rw [pow_zero, mul_one] at h1 hbp'
-  refine ⟨_, hlt, loadHolds_unique hx h1, ?_⟩
+  refine ⟨_, hlt, h1, ?_⟩
   rw [loadHolds_unique hbp hbp']
   exact hfr
 
