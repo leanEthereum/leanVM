@@ -312,14 +312,14 @@ theorem firstWeight_eq (loc words : List E) (hl : loc.length = 11) :
     have hk' := hok k (Finset.mem_range.1 hk)
     simp only [owinOk, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hk'
     generalize outWinsHi.getD k (0, default) = p at hk'
-    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hw, hs⟩, hf⟩, he⟩, hf16⟩, he16⟩, hfe⟩, he64⟩, hl25⟩, hto⟩, hs2⟩, hK⟩ := hk'
+    obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hw, hs⟩, hf⟩, he⟩, hf16⟩, he16⟩, hfe⟩, he64⟩, hl25⟩, hto⟩, hs2⟩, hs3⟩, hK⟩ := hk'
     obtain ⟨w, win⟩ := p
     obtain ⟨slot, fromBit, len, toBit⟩ := win
     simp only [layWinSum] at hw hs hf he hto ⊢
     subst hw hs hf
     have hlen : len = 16 * (owEnd k / 16) - owFrom k := by omega
     have hsc : gen ^ toBit = owScale k * gen ^ owFrom k := by
-      rw [owScale, hs2, word_eOfNat, gen_pow_eq_eOfNat (by omega), gen_pow_eq_eOfNat (by omega),
+      rw [owScale, hs2, hs3, word_eOfNat, gen_pow_eq_eOfNat (by omega), gen_pow_eq_eOfNat (by omega),
         eOfNat, eOfNat, eOfNat, ← ofK_mul, hK]
     have hwin := sum_eqAt_window (loc.take 6) h6 (f := owFrom k / 16) (e := owEnd k / 16)
       (by omega)
