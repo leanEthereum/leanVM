@@ -146,15 +146,15 @@ def tablesSeg (ev : List K → List E → E → VerifierProgram Unit) (layout : 
 /-- `N_CLAIMS`: the column claims the pool holds. -/
 abbrev nClaims : ℕ := guest_const% N_CLAIMS
 
-/-- The claims before the public input's: `N_CLAIMS - 2`. -/
-abbrev nPooled : ℕ := nClaims - 2
+/-- The claims before the public input's: `N_CLAIMS - 3`. -/
+abbrev nPooled : ℕ := nClaims - 3
 
 /-- The claims' global columns, in `tablesSeg`'s order: the bus's, each table's columns, the
 public input's. -/
 def claimColumns : List ℕ :=
-  [memory0, memory1, memoryFinalCounters, bytecodeFinalCounters] ++
+  [memory0, memory1, memory2, memoryFinalCounters, bytecodeFinalCounters] ++
     tables.flatMap (fun t ↦ (List.range t.width).map (globalColumnBases.getD t.opcode 0 + ·)) ++
-    [memory0, memory1]
+    [memory0, memory1, memory2]
 
 /-- `N_BUS_CLAIMS`: the bus's pooled claims, the pool's first slots. -/
 abbrev nBusClaims : ℕ := guest_const% N_BUS_CLAIMS

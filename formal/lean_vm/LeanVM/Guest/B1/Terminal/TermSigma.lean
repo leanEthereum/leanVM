@@ -237,18 +237,18 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       kbExp layout (Tables.colKappaSrc c) + Tables.colKappaAdj c := fun c hc ↦ by
     rw [hKC, List.getD_eq_getElem _ _ (by simpa using hc), List.getElem_map, List.getElem_range]
     rfl
-  have hk5 : kappas.take 5 = [layout.logMemory, layout.logMemory, layout.logMemory,
+  have hk6 : kappas.take 6 = [layout.logMemory, layout.logMemory, layout.logMemory, layout.logMemory,
       Tables.guestLogBytecode, τ + 6] := kappas_small hHL
-  have hksmall : ∀ c < 5, kappas.getD c 0 =
-      [layout.logMemory, layout.logMemory, layout.logMemory, Tables.guestLogBytecode,
+  have hksmall : ∀ c < 6, kappas.getD c 0 =
+      [layout.logMemory, layout.logMemory, layout.logMemory, layout.logMemory, Tables.guestLogBytecode,
         τ + 6].getD c 0 := fun c hc ↦ by
-    rw [← hk5, getD_take_nat hc]
-  have hK4 : KC.getD 4 0 = τ + 6 := by
-    rw [committedKappas_small hkap (by decide), hksmall 4 (by decide)]; rfl
+    rw [← hk6, getD_take_nat hc]
+  have hK4 : KC.getD 5 0 = τ + 6 := by
+    rw [committedKappas_small hkap (by decide), hksmall 5 (by decide)]; rfl
   have hmem : ∀ c < 3, KC.getD c 0 = layout.logMemory := fun c hc ↦ by
     rw [committedKappas_small hkap (by omega), hksmall c (by omega)]
     interval_cases c <;> rfl
-  have hK4L := hK 4 (by decide)
+  have hK4L := hK 5 (by decide)
   rw [hK4] at hK4L
   have hxl40 : x.length ≤ termPointCap := by simp only [termPointCap]; omega
   have hpl40 : (p1Of x).length = 40 := p1Of_length hxl40
@@ -501,8 +501,8 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
       hpp := fun j h1 h2 ↦ (hpts j _ (hptj j h2)).2.2.2 h1,
       hlen := hlow, hsel := hselv, hzc := hzc, hrc := hrc, hs1 := hs1, hs0 := hs0, hpi := h34 }
   -- the terminal check
-  have hq4 := placement_committed hkap hP (cc := 4) (by decide)
-  rw [committedCols_getD (by decide), show colOfCommitted 4 = 4 from rfl] at hq4
+  have hq4 := placement_committed hkap hP (cc := 5) (by decide)
+  rw [committedCols_getD (by decide), show colOfCommitted 5 = 5 from rfl] at hq4
   have hret : σ (.n (val% «check_opening_terminal» "s23#0")) = ringWeight ringPoint (x.take (τ + 6)) coeffs := by
     have ht : (kidAt (termKids Lin D b0) [] outs (Tables.nCommittedCols + 4)).taken = true := by
       unfold kidAt; rw [List.nil_append, termKids_getD_rsw]
@@ -527,7 +527,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [e17, ← hfin, ← e15, ← e16, stackWeight_eq layout ringPoint coeffs oodPoint lam x hcols,
       eFin, hsum, hret, eV', hV']
     rw [sum_congr rfl fun j hj ↦ claimTerm_eq T (mem_range.mp hj),
-      ringClaim_eq (show layout.placement qkeccak = _ from hq4) hxl, hselv 4 (by decide), hK4]
+      ringClaim_eq (show layout.placement qkeccak = _ from hq4) hxl, hselv 5 (by decide), hK4]
     ring)
   -- the body
   have hall : ∀ s ∈ termPre, Fwd.SHolds TrivC rd σ s := by
