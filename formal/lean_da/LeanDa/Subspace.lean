@@ -202,10 +202,11 @@ theorem dualCodewordAt_eq_prod (z : E) (b : Fin (2 ^ logM)) :
   rw [dualCodewordAt, List.prod_ofFn]
   rfl
 
-/-- The inner product as a `Finset` sum. -/
+/-- The inner product as a `Finset` sum, the row's symbols as words of `E`. -/
 theorem innerProduct_eq_sum (L : Fin (2 ^ logM) → E) (row : Row) :
-    innerProduct L row = ∑ b, L b * row b := by
+    innerProduct L row = ∑ b, L b * rowE row b := by
   rw [innerProduct, List.sum_ofFn]
+  rfl
 
 /-- A product over `List.range` is one over `Finset.range`. -/
 theorem prod_map_range {M : Type*} [CommMonoid M] (f : ℕ → M) :
