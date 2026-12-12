@@ -25,7 +25,7 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Gu
 @[expose] public section
 
 /-- The positions one squeeze decodes at a level. -/
-abbrev sqPer (lv : OsLv) : ℕ := 128 / lv.depth
+abbrev sqPer (lv : OsLv) : ℕ := 192 / lv.depth
 
 /-- **The honest buffers' configuration facts.** -/
 def HonStatic (c : OsCfg) : Prop :=
@@ -35,15 +35,14 @@ def HonStatic (c : OsCfg) : Prop :=
   (∀ l < n, (lv l).posOff + (lv l).squeezes * sqPer (lv l) ≤
     (if l + 1 < n then (lv (l + 1)).posOff else osPosTotal c)) ∧
   (∀ l < n, 1 ≤ sqPer (lv l)) ∧
-  (∀ l < c.yrLevel, (lv l).logCols ≤ ligColsCap ∧ (lv l).folds ≤ hsStride) ∧
+  (∀ l < c.yrLevel, (lv l).logCols ≤ ligColsCap) ∧
   (lv 0).foldsOff = 0 ∧ (∀ l < c.yrLevel, (lv (l + 1)).foldsOff = (lv l).foldsOff + (lv l).folds) ∧
   (lv c.yrLevel).foldsOff + (lv c.yrLevel).folds = c.nFolds ∧
   osPosTotal c ≤ qWins ∧
-  (osSizesL c).length = 19 + c.yrLevel ∧
-  (∀ j < 11, (osSizesL c).getD j 0 = (headSizes c (osPosTotal c)).getD j 0) ∧
-  (∀ l < c.yrLevel, (osSizesL c).getD (11 + l) 0 = 2 + (lv l).folds) ∧
-  (osSizesL c).getD (11 + c.yrLevel) 0 = c.yrLen + (lv c.yrLevel).folds ∧
-  (∀ k < 7, (osSizesL c).getD (12 + c.yrLevel + k) 0 =
+  (osSizesL c).length = 17 ∧
+  (∀ j < 9, (osSizesL c).getD j 0 = (headSizes c (osPosTotal c)).getD j 0) ∧
+  (osSizesL c).getD 9 0 = c.yrLen ∧
+  (∀ k < 7, (osSizesL c).getD (10 + k) 0 =
     [yrLogCap, pointCap, pointCap, n * ligColsCap, n, n, 2 * n].getD k 0) ∧
   (∀ ri < ligNRates, c.levelsAt.getD ri [] = c.levels → c.posTotal.getD ri 0 = osPosTotal c) ∧
   c.posTotal.length = ligNRates ∧ (∀ r < ligNRates, c.posTotal.getD r 0 < u128Bound)
