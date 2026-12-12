@@ -494,6 +494,8 @@ theorem xh_cur_top (k : ℕ) : (xHonest rd bb p pk m sig (.cur k)).limb 2 = 0 :=
 
 theorem xh_sib_top (k : ℕ) : (xHonest rd bb p pk m sig (.sib k)).limb 2 = 0 := bytesCells_limb2 _ _
 
+theorem xh_start_top (k : ℕ) : (xHonest rd bb p pk m sig (.start k)).limb 2 = 0 := bytesCells_limb2 _ _
+
 theorem xh_cv_top (i v u : ℕ) : (xHonest rd bb p pk m sig (.cv i v u)).limb 2 = 0 := by
   simp only [xHonest]
   split
@@ -813,7 +815,8 @@ theorem xh_chain
     {i : ℕ} (hi : i < LeanXmss.chainCount) :
     Cmd.SatList rd (xHonest rd bb p pk m sig) (xChain i (xhByte pk m sig (i / 4)) (xhDigit pk m sig i)) := by
   have hd3 : xhDigit pk m sig i < 4 := Nat.mod_lt _ (by norm_num)
-  refine wotsChain_honest (xh_c_top 0) xTc_top (fun u => xh_cv_top _ _ u) (fun k => xh_grid_top k)
+  refine wotsChain_honest (xh_c_top 0) xTc_top
+    (fun u => by unfold xSlot; split <;> [exact xh_start_top _; exact xh_cv_top _ _ u]) (fun k => xh_grid_top k)
     (fun k _ => (xh_cvSlot k).2) fun k hk => ?_
   have hlen : (chainPre ((Tm.v (XName.c 0)).eval (xHonest rd bb p pk m sig)) (xTc.eval (xHonest rd bb p pk m sig)) i
       (xhDigit pk m sig i + k) ++ HashSig.littleEndianBytes 18 (xhChainAt pk m sig i k)).length < 136 := by
