@@ -374,7 +374,7 @@ theorem eQL_le {P P' : LevelCode} {t : ℕ}
             rw [mul_assoc, ← pow_add, Nat.sub_add_cancel hq]
         _ ≤ 2 ^ K * 2 ^ 192 * 2 ^ Whir.queryGrindingBits := Nat.mul_le_mul_right _ h
         _ = 2 ^ (Whir.queryGrindingBits + (K + 192)) := by
-          rw [← pow_add, ← pow_add]; congr 1; omega)
+          rw [Nat.add_comm Whir.queryGrindingBits, pow_add, pow_add])
 
 /-! ### The codes -/
 
@@ -455,8 +455,8 @@ noncomputable def roundBoundsZero (P : LevelCode) (h : P.ℓ = 0) (εmax : ENNRe
 theorem finalOK_of {κprev : ℕ} {c : Cert} {cfg : Whir.Level} (F : LevelFacts κprev c cfg) :
     FinalOK (mkCode c cfg.fold) cfg.queries εmsg := by
   rw [mkCode_eq F.hR]
-  exact { hA := by have := Cert.D_lt_thrHi F.ok; omega, eQ := eQ_le F.hq, eQ1 := eQuery_lt_one F.hq,
-          eT := eTail_le }
+  exact { hA := Nat.one_le_of_lt (Cert.D_lt_thrHi F.ok), eQ := eQ_le F.hq,
+          eQ1 := eQuery_lt_one F.hq, eT := eTail_le }
 
 theorem midOK_of {κprev : ℕ} {c c' : Cert} {cfg cfg' : Whir.Level} (F : LevelFacts κprev c cfg)
     (F' : LevelFacts c.κ c' cfg')
@@ -470,7 +470,7 @@ theorem midOK_of {κprev : ℕ} {c c' : Cert} {cfg cfg' : Whir.Level} (F : Level
       (code_facts F.hR).1, (code_facts F'.hR).2.2.2.2.2]
     exact div_card_le ho
   rw [mkCode_eq F.hR, mkCode_eq F'.hR] at *
-  refine { hκ := ?_, hℓ := F.hfold, hA := by have := Cert.D_lt_thrHi F.ok; omega,
+  refine { hκ := ?_, hℓ := F.hfold, hA := Nat.one_le_of_lt (Cert.D_lt_thrHi F.ok),
            gap := F'.hgap, eO := by simpa using ho', eO1 := lt_of_le_of_lt (by simpa using ho') ?_,
            eQ := eQL_le hl, eQ1 := eQuery_lt_one F.hq }
   · have := F'.hκ; dsimp only; omega
@@ -570,13 +570,19 @@ theorem shapeOK_of_admissible {μ R : ℕ} (h : Whir.Admissible μ R) : shapeOK 
 theorem codesOf_eq {μ R : ℕ} {cfg : List Whir.Level} (hc : Whir.ladder μ R = some cfg) (i : ℕ)
     (hi : i < (certsOf μ R).length) (hi' : i < cfg.length) :
     codesOf μ R i = mkCode (certsOf μ R)[i] cfg[i].fold := by
-  simp [codesOf, certOf, foldOf, hc, List.getD_eq_getElem _ _ hi, List.getElem?_map,
+  simp [codesOf, certOf, foldOf, hc, List.getElem?_eq_getElem hi, List.getElem?_map,
     List.getElem?_eq_getElem hi']
 
 /-- Off the ladder, a level has no fold. -/
 theorem foldOf_eq_zero {μ R : ℕ} {cfg : List Whir.Level} (hc : Whir.ladder μ R = some cfg) {i : ℕ}
     (hi : cfg.length ≤ i) : foldOf μ R i = 0 := by
-  simp [foldOf, hc, List.getD_eq_default _ _ (by simpa using hi)]
+  simp [foldOf, hc, List.getElem?_eq_none hi]
+
+/-- The chain of a passing shape, on its certificates. -/
+theorem shape_chain {μ R : ℕ} (hok : shapeOK μ R = true) :
+    ∃ cfg, Whir.ladder μ R = some cfg ∧ chainChecks μ (certsOf μ R) cfg = true := by
+  obtain ⟨cfg, c, rest, hc, hl, hch, -⟩ := shapeOK_facts hok
+  exact ⟨cfg, hc, by rw [hl]; exact hch⟩
 
 /-- Each code's fold rounds. -/
 noncomputable def deployedBounds {μ R : ℕ} (hok : shapeOK μ R = true) (j : ℕ) :
@@ -586,19 +592,17 @@ noncomputable def deployedBounds {μ R : ℕ} (hok : shapeOK μ R = true) (j : �
     (codesOf_at hj) ▸ roundBoundsMk F.choose_spec
   else roundBoundsZero _ (by
     rw [codesOf_fold]
-    obtain ⟨cfg, c, rest, hc, hl, hch, -⟩ := shapeOK_facts hok
-    have hlen := (chain_levelFacts _ cfg μ (hl ▸ hch)).1
-    rw [hl] at hj
+    obtain ⟨cfg, hc, hch⟩ := shape_chain hok
+    have hlen := (chain_levelFacts _ cfg μ hch).1
     simp only [hc, Option.getD_some, not_and_or, not_lt] at hj
     exact foldOf_eq_zero hc (by rcases hj with hj | hj <;> omega)) εmsg
 where
   facts {j : ℕ} (hj : j < (certsOf μ R).length ∧ j < ((Whir.ladder μ R).getD []).length) :
       ∃ κprev, LevelFacts κprev (certsOf μ R)[j] ((Whir.ladder μ R).getD [])[j] := by
-    obtain ⟨cfg, c, rest, hc, hl, hch, -⟩ := shapeOK_facts hok
-    have := (chain_levelFacts _ cfg μ (hl ▸ hch)).2 j (by rw [← hl]; exact hj.1)
-      (by simpa [hc] using hj.2)
-    simp only [hc, Option.getD_some]
-    simpa [hl] using this
+    obtain ⟨cfg, hc, hch⟩ := shape_chain hok
+    have hj2 : j < cfg.length := by simpa [hc] using hj.2
+    have := (chain_levelFacts _ cfg μ hch).2 j hj.1 hj2
+    simpa [hc] using this
   codesOf_at {j : ℕ} (hj : j < (certsOf μ R).length ∧ j < ((Whir.ladder μ R).getD []).length) :
       mkCode (certsOf μ R)[j] ((Whir.ladder μ R).getD [])[j].fold = codesOf μ R j := by
     obtain ⟨cfg, -, -, hc, -⟩ := shapeOK_facts hok
@@ -610,18 +614,17 @@ where
 round's pre-image tuple is unique on its agreement set. -/
 theorem codesOf_deg_lt {μ R : ℕ} (h : Whir.Admissible μ R) (i : ℕ) (h1 : 1 ≤ (codesOf μ R i).ℓ) :
     (codesOf μ R i).deg < (codesOf μ R i).A := by
-  obtain ⟨cfg, c, rest, hc, hl, hch, -⟩ := shapeOK_facts (shapeOK_of_admissible h)
-  obtain ⟨hlen, hF⟩ := chain_levelFacts _ cfg μ (hl ▸ hch)
+  obtain ⟨cfg, hc, hch⟩ := shape_chain (shapeOK_of_admissible h)
+  obtain ⟨hlen, hF⟩ := chain_levelFacts _ cfg μ hch
   rw [codesOf_fold] at h1
   have hi' : i < cfg.length := by
     by_contra hi
     rw [foldOf_eq_zero hc (by omega)] at h1
     omega
-  have hi : i < (certsOf μ R).length := by rw [hl]; omega
-  obtain ⟨_, F⟩ := hF i (by rw [← hl]; exact hi) hi'
-  rw [codesOf_eq hc i hi hi', (code_facts (by simpa [hl] using F.hR)).2.2.2.2.1,
-    (code_facts (by simpa [hl] using F.hR)).2.2.1]
-  simpa [hl] using Cert.D_lt_thrHi F.ok
+  have hi : i < (certsOf μ R).length := by omega
+  obtain ⟨_, F⟩ := hF i hi hi'
+  rw [codesOf_eq hc i hi hi', (code_facts F.hR).2.2.2.2.1, (code_facts F.hR).2.2.1]
+  exact Cert.D_lt_thrHi F.ok
 
 /-- Level 0 of an admissible shape. -/
 structure Level0Facts (μ R : ℕ) (level : Whir.Level) (rest : List Whir.Level) : Prop where
