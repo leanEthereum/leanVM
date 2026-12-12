@@ -109,7 +109,7 @@ noncomputable def otrL (S : KeccakState) : TLay := [(0, cellsList S), (100, List
 theorem otrL_mem (S : KeccakState) : MemLay (layRd (otrL S)) (otrL S) :=
   memLay_layRd (by simp [DisjLay, otrL, VerifySub.cellsList_length]) (by simp [LowLay, otrL, VerifySub.cellsList_length])
 
-/-- **`opening_tail_round` has a valid tree.** -/
+/-- **`plain_round` has a valid tree.** -/
 theorem otr_tree : ∃ (rd : Reader) (t : Tree) (args rets : List E), t.name = fn_idx% «plain_round» ∧
     t.Valid coreProgram rd args rets ∧ t.BufsOk coreProgram := by
   have hm := otrL_mem otrX.2.state
@@ -118,7 +118,8 @@ theorem otr_tree : ∃ (rd : Reader) (t : Tree) (args rets : List E), t.name = f
   have h2 : ReadsAt (layRd (otrL otrX.2.state)) (ptr 200) [0, 0] := hm _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
   have hcap : CapAt (layRd (otrL otrX.2.state)) (ptr 100) [0, 0, 0, 0, 0] :=
     capAt_iff.mpr ⟨0, 0, 0, 0, 0, rfl, by simpa using h1 8 (by simp), by simpa using h1 9 (by simp),
-      by simpa using h1 10 (by simp), by simpa using h1 11 (by simp), by simpa using h1 12 (by simp)⟩
+      by simpa using h1 10 (by simp), by simpa using h1 11 (by simp), by simpa using h1 12 (by simp),
+      limb_zero 2, limb_zero 2, limb_zero 2, limb_zero 2, limb_zero 2⟩
   have hst : StateAt (layRd (otrL otrX.2.state)) (ptr 0) otrX.2.state := by
     refine stateAt_iff.mpr ⟨tb_isInK_ofK _, fun k hk w hw ↦ ?_⟩
     have := h0 k (by rw [VerifySub.cellsList_length]; exact hk)
@@ -126,13 +127,13 @@ theorem otr_tree : ∃ (rd : Reader) (t : Tree) (args rets : List E), t.name = f
     have e := this.2
     rw [hw] at e
     exact Option.some.inj e
-  have hmean : B1.MeaningPlainRound (layRd (otrL otrX.2.state)) [ptr 100, ptr 200, 0, 0]
+  have hmean : B1.MeaningPlainRound (layRd (otrL otrX.2.state)) [ptr 100, ptr 200, 0]
       [ptr 0, ptr 200 * gen ^ 2, 0 + otrX.1 * (0 + (1 + otrX.1) * 0), otrX.1] :=
     ⟨0, 0, h2, [0, 0, 0, 0, 0], hcap, ptr 0, hst, rfl⟩
   obtain ⟨t, hn, hv, hb⟩ := Program.Rel.tree coreProgram_wf ((plain_round_holds _ _ _).mpr hmean)
   exact ⟨_, t, _, _, hn, hv, hb⟩
 
-/-- **A words bound of `opening_tail_round`'s trees is at least its frame.** -/
+/-- **A words bound of `plain_round`'s trees is at least its frame.** -/
 theorem otr_fs_le (W : VtWords fs) : fs fn_idx% «plain_round» ≤ W.Kf fn_idx% «plain_round» := by
   obtain ⟨rd, t, args, rets, hn, hv, hb⟩ := otr_tree
   exact (fs_le_total hn hv).trans (W.hKf _ (by decide) (by decide) (by decide) (by decide) rd t args rets hn hv hb)

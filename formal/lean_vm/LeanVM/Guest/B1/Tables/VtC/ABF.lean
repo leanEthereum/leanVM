@@ -124,14 +124,14 @@ local notation "σh" => vtσ rd (vtWo H B cert fs fp fps) (H.args B)
 /-- **The table sumcheck's last sponge pointer** names the state after its rounds. -/
 theorem vtAB_spRun (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S₀ = capOf H.S)
     (M : VtMem H B cert fs S₀ fp fps rd) :
-    ReadsAt rd (σh (.n 2366)) (cellsList (zcRec H.Sz H.target H.xsR H.n).1) := by
+    ReadsAt rd (σh (.n 2433)) (cellsList (zcRec H.Sz H.target H.xsR H.n).1) := by
   obtain ⟨-, Z⟩ := vtAB_zsetup h hs hn hS₀ M
   obtain ⟨-, -, -, -, -, -, -, z66, -⟩ := Z
   rw [z66]
   rcases Nat.eq_zero_or_pos H.n with h0 | h0
   · rw [h0]
     simp only [vtTr, l10Ptr, le_refl, ↓reduceIte]
-    exact M.run2330
+    exact M.run2394
   · obtain ⟨m, hm⟩ : ∃ m, H.n = m + 1 := ⟨H.n - 1, by omega⟩
     rw [hm]
     simp only [vtTr, l10Ptr, show ¬(m + 1 ≤ 0) by omega, ↓reduceIte, show m + 1 - 0 - 1 = m by omega]

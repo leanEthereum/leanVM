@@ -18,7 +18,7 @@ import LeanVM.Guest.B1.Tables.Vt.SpecTotals
 /-!
 # The bus sides, complete
 
-`vtB_completeA`: under `VtBHypA`, statements `743 ..< 1598` hold. `vtB_complete`: under `VtBHyp`, every statement of `block_index_mle ..< g_zc_n` holds on the honest valuation,
+`vtB_completeA`: under `VtBHypA`, statements `743 ..< 1651` hold. `vtB_complete`: under `VtBHyp`, every statement of `block_index_mle ..< g_zc_n` holds on the honest valuation,
 every load reads inside `vtBufsB`, the framework words and the bytecode share's are the cursor's,
 the value the honest one, the selectors are the blocks'
 `blockSel`, and the three bus totals are `vtAcc0/1/2`'s at the honest words and GKR leaves (as
@@ -169,16 +169,16 @@ open LeanVM.Protocol.EndToEnd.Complete (blockSel)
 theorem vtB_flatP : stmtsEqb ((List.range 55).flatMap fun i ↦ vtSelT
     (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).1
     (vtPushSel.getD i default).2.2.2.1 (vtPushSel.getD i default).2.2.2.2)
-    ((vtAt 820).take 330) = true := by decide +kernel
+    ((vtAt 846).take 330) = true := by decide +kernel
 
 theorem vtB_flatC : stmtsEqb ((List.range 49).flatMap fun i ↦ vtSelT
     (vtCountSel.getD i default).2.2.1 (vtCountSel.getD i default).1
     (vtCountSel.getD i default).2.2.2.1 (vtCountSel.getD i default).2.2.2.2)
-    ((vtAt 1305).take 293) = true := by decide +kernel
+    ((vtAt 1358).take 293) = true := by decide +kernel
 
 theorem vtB_index_stmts :
-    stmtsEqb [.dispatch (.n 19) vtImNames [.n 4] [.n 819]] ((vtAt 773).take 1) = true ∧
-    stmtsEqb [.dispatch (.n 831) vtImNames [.n 4] [.n 847]] ((vtAt 803).take 1) = true := by
+    stmtsEqb [.dispatch (.n 18) vtImNames [.n 4] [.n 818]] ((vtAt 773).take 1) = true ∧
+    stmtsEqb [.dispatch (.n 852) vtImNames [.n 4] [.n 868]] ((vtAt 829).take 1) = true := by
   decide +kernel
 
 /-- A slice is a checked block's statements. -/
@@ -213,8 +213,8 @@ theorem vtB_cover {P : Stmt → Prop} : ∀ (cuts : List ℕ) (a : ℕ),
     have := h (i + 1) (by simp; omega)
     simpa [List.take_succ_cons, Nat.add_assoc] using this
 
-/-- **What the bus sides need before the tail rounds**: `VtBHyp`'s facts but the tail rounds', the share's
-first permutation's and the totals' words. -/
+/-- **What the bus sides need before the bytecode share's words**: `VtBHyp`'s facts but the share's
+rounds', its second permutation's and the totals' words. -/
 structure VtBHypA (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Prop where
   hl : args.length = 17
   hlow : LowDefB 14 rd
@@ -225,12 +225,14 @@ structure VtBHypA (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : P
   hτμ : ∀ t < 6, vtHt D.rows t ≤ D.point.length
   hmu : args.getD 5 0 = gen ^ D.point.length
   hz : ReadsAt rd (args.getD 4 0) D.point
-  hxl : D.xs.length = 4
+  hxl : D.xs.length = 5
   hbl : D.w.length = 10
   hcur : ReadsAt rd (args.getD 1 0) (D.xs ++ D.w)
-  hpool : ∀ i < 4, LoadHolds rd (args.getD 11 0) i (D.xs.getD i 0)
+  hpool : ∀ i < 5, LoadHolds rd (args.getD 11 0) i (D.xs.getD i 0)
   /-- `idxc_tab` holds the index MLE's factors. -/
   hidxc : ReadsAt rd (args.getD 13 0) vtIdxcW
+  /-- `fs0`'s capacity cells, `KECCAK` cells. -/
+  hcap : ∀ i < 5, ∃ v, LoadHolds rd (args.getD 0 0) (8 + i) v ∧ v.limb 2 = 0
   /-- The earlier statements' values (`vtS_complete`). -/
   ekb : ∀ i < 8, vtσ rd wo args (.n ((val% «verify_tables» "kb[0]") + i)) = gen ^ ([0, D.lm] ++ vtTauList (vtHt D.rows)).getD i 0
   eoP : ∀ x < 58, vtσ rd wo args (.n (vtBoffV x)) =
@@ -296,11 +298,12 @@ theorem vtB_indexArm (hl : args.length = 17) {x r z : V} {point : List E} {κ : 
     ⟨point.take κ, by simp; omega, tbReadsAt_take hz κ, rfl⟩
 
 set_option maxRecDepth 100000 in
-/-- **The bus sides before the tail rounds** (statements `743 ..< 1598`) hold under `VtBHypA`. -/
+/-- **The bus sides before the bytecode share's words** (statements `743 ..< 1651`) hold under
+`VtBHypA`. -/
 theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
-    ∀ s ∈ (vtPre.drop 743).take 855, VSH (coreProgram.Rel rd) rd σv s := by
-  obtain ⟨hl, hlow, hml, hlmμ, h19, hr, hτμ, hmu, hz, hxl, hbl, hcur, hpool, hidxc, ekb, eoP, eoC, eSh, e699, eSp,
-    hz1, hrun, hidxB, hfitP, hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI⟩ := H
+    ∀ s ∈ (vtPre.drop 743).take 908, VSH (coreProgram.Rel rd) rd σv s := by
+  obtain ⟨hl, hlow, hml, hlmμ, h19, hr, hτμ, hmu, hz, hxl, hbl, hcur, hpool, hidxc, hcap, ekb, eoP, eoC, eSh,
+    e699, eSp, hz1, hrun, hidxB, hfitP, hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI⟩ := H
   have p : ∀ i < 17, σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
   -- the selectors
   obtain ⟨vF0, vF1, vF2, vP, vC, s0, s1, s2, b0, b1, b2, hS, hsum, hSC, hsumC⟩ :=
@@ -310,27 +313,39 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
       (fun t ht ↦ by rw [(eSp t ht).1, (eSp t ht).2]; exact hrun t ht) hbitsF hdigP hdigC hwF hwP hwC
   -- the stream's words
   have hcurσ : ReadsAt rd (σv (.n (val% «verify_tables» "cursor@1"))) (D.xs ++ D.w) := by rw [p 1 (by norm_num)]; exact hcur
-  have hlen : (D.xs ++ D.w).length = 14 := by simp [hxl, hbl]
-  have hc7 : ∀ i < 7, LoadHolds rd (σv (.n 1)) i ((D.xs ++ D.w).getD i 0) := fun i hi ↦ by
+  have hlen : (D.xs ++ D.w).length = 15 := by simp [hxl, hbl]
+  have hc8 : ∀ i < 8, LoadHolds rd (σv (.n 1)) i ((D.xs ++ D.w).getD i 0) := fun i hi ↦ by
     rw [List.getD_eq_getElem (D.xs ++ D.w) 0 (by omega)]
     exact hcurσ i (by omega)
-  have hcx : ∀ i < 4, LoadHolds rd (σv (.n 1)) i (D.xs.getD i 0) := fun i hi ↦ by
+  have hcx : ∀ i < 5, LoadHolds rd (σv (.n 1)) i (D.xs.getD i 0) := fun i hi ↦ by
     have := hcurσ i (by omega)
     rwa [List.getElem_append_left (by omega), ← List.getD_eq_getElem _ 0] at this
-  have x0 := (vt_readAt hl 777 (d := .n 822) (by decide +kernel) (by decide +kernel) (hcx 0 (by norm_num))).1
-  have x1 := (vt_readAt hl 782 (d := .n 826) (by decide +kernel) (by decide +kernel) (hcx 1 (by norm_num))).1
-  have x2 := (vt_readAt hl 1160 (d := .n 1148) (by decide +kernel) (by decide +kernel) (hcx 2 (by norm_num))).1
-  have x3 := (vt_readAt hl 1175 (d := .n 1162) (by decide +kernel) (by decide +kernel) (hcx 3 (by norm_num))).1
-  have hxs : [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2")), σv (.n (val% «verify_tables» "x@3")), σv (.n (val% «verify_tables» "x@4"))] = D.xs := by
-    rw [x0, x1, x2, x3]
+  have f1 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 0) (b := 821) (pos := 777)
+    (by decide +kernel) (by decide +kernel) (hcx 0 (by norm_num))
+  have f2 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 1) (b := 831) (pos := 789)
+    (by decide +kernel) (by decide +kernel) (hcx 1 (by norm_num))
+  have f3 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 2) (b := 841) (pos := 801)
+    (by decide +kernel) (by decide +kernel) (hcx 2 (by norm_num))
+  have f4 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 3) (b := 1169) (pos := 1186)
+    (by decide +kernel) (by decide +kernel) (hcx 3 (by norm_num))
+  have f5 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 4) (b := 1214) (pos := 1221)
+    (by decide +kernel) (by decide +kernel) (hcx 4 (by norm_num))
+  have x0 := f1.2.1
+  have x1 := f2.2.1
+  have x2 := f3.2.1
+  have x3 := f4.2.1
+  have x4 := f5.2.1
+  have hxs : [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2")), σv (.n (val% «verify_tables» "x@3")), σv (.n (val% «verify_tables» "x@4")),
+      σv (.n (val% «verify_tables» "x@5"))] = D.xs := by
+    rw [x0, x1, x2, x3, x4]
     match D.xs, hxl with
-    | [a, b, c, d], _ => rfl
+    | [a, b, c, d, e], _ => rfl
   -- the index MLEs
   have k1 : σv (.n (val% «verify_tables» "kb[1]")) = gen ^ D.lm := by simpa using ekb 1 (by norm_num)
-  have k2 : σv (.n 831) = gen ^ 19 := by
+  have k2 : σv (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19 := by
     have e0 : σv (.n (val% «verify_tables» "kb[0]")) = 1 := by simpa using ekb 0 (by norm_num)
-    rw [vt_mulAt hl 788 (d := 831) (x := 18) (y := 830) (by decide) (by decide) (by decide +kernel),
-      vt_constAt hl 787 (d := .n 830) (e := word 524288 0) (by decide +kernel),
+    rw [vt_mulAt hl 814 (d := 852) (x := 17) (y := 851) (by decide) (by decide) (by decide +kernel),
+      vt_constAt hl 813 (d := .n 851) (e := word 524288 0) (by decide +kernel),
       show (524288 : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num), e0, one_mul]
   have hz4 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta"))) D.point := by rw [p 4 (by norm_num)]; exact hz
   obtain ⟨I1, i1⟩ := vtB_indexArm hl (vt_memAt _ _ vtB_index_stmts.1) k1 (by omega)
@@ -344,36 +359,85 @@ theorem vtB_completeA {D : VtBIn} (H : VtBHypA rd wo args D) :
     fun i hi ↦ by
       rw [eB, List.getD_eq_getElem _ _ (by simp [vtIdxBufW]; omega)]
       exact hidxB i (by simp [vtIdxBufW]; omega)
-  have hpoolσ : ∀ i < 4, LoadHolds rd (σv (.n 11)) i (D.xs.getD i 0) := fun i hi ↦ by
+  have hpoolσ : ∀ i < 5, LoadHolds rd (σv (.n 11)) i (D.xs.getD i 0) := fun i hi ↦ by
     rw [p 11 (by norm_num)]; exact hpool i hi
   have q1 : (vtIdxBufW D.point D.lm).getD 1 0 = indexMle (D.point.take D.lm) := by simp [vtIdxBufW]
   have q2 : (vtIdxBufW D.point D.lm).getD 2 0 = indexMle (D.point.take 19) := by simp [vtIdxBufW]
   -- the stores
-  have h775 := vsh_store (d := .n 819) (hidxσ 1 (by norm_num)) (by rw [i1, q1])
-  have h805 := vsh_store (d := .n 847) (hidxσ 2 (by norm_num)) (by rw [i2, q2])
-  have h780 := vsh_store (d := .n 822) (hpoolσ 0 (by norm_num)) x0
-  have h785 := vsh_store (d := .n 826) (hpoolσ 1 (by norm_num)) x1
-  have h1163 := vsh_store (d := .n 1148) (hpoolσ 2 (by norm_num)) x2
-  have h1178 := vsh_store (d := .n 1162) (hpoolσ 3 (by norm_num)) x3
+  have h775 := vsh_store (d := .n 818) (hidxσ 1 (by norm_num)) (by rw [i1, q1])
+  have h831 := vsh_store (d := .n 868) (hidxσ 2 (by norm_num)) (by rw [i2, q2])
+  have h787 := vsh_store (d := .n 821) (hpoolσ 0 (by norm_num)) x0
+  have h799 := vsh_store (d := .n 831) (hpoolσ 1 (by norm_num)) x1
+  have h811 := vsh_store (d := .n 841) (hpoolσ 2 (by norm_num)) x2
+  have h1196 := vsh_store (d := .n 1169) (hpoolσ 3 (by norm_num)) x3
+  have h1231 := vsh_store (d := .n 1214) (hpoolσ 4 (by norm_num)) x4
+  -- the first permutation: `fs0`'s capacity cells and the framework words' cells
+  have rdc : ∀ i < 5, (σv (.n (1191 + i))).limb 2 = 0 ∧
+      VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (1191 + i)) (.n 0) (8 + i))) := by
+    intro i hi
+    obtain ⟨v, hv, hv2⟩ := hcap i hi
+    rw [← p 0 (by norm_num)] at hv
+    have key : ∀ q, stmtsEqb [.atom (.load (.n (1191 + i)) (.n 0) (8 + i))] ((vtAt q).take 1) = true →
+        Atom.load (.n (1191 + i)) (.n 0) (8 + i) ∉ vtSL → (σv (.n (1191 + i))).limb 2 = 0 ∧
+          VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (1191 + i)) (.n 0) (8 + i))) :=
+      fun q h1 h2 ↦ by
+        obtain ⟨e, r⟩ := vt_readAt hl q h1 h2 hv
+        exact ⟨by rw [e]; exact hv2, r⟩
+    interval_cases i
+    · exact key 1210 (by decide +kernel) (by decide +kernel)
+    · exact key 1211 (by decide +kernel) (by decide +kernel)
+    · exact key 1212 (by decide +kernel) (by decide +kernel)
+    · exact key 1213 (by decide +kernel) (by decide +kernel)
+    · exact key 1214 (by decide +kernel) (by decide +kernel)
+  have pk1 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n 821) (b := 822) (t := dsObserve) (pos := 778)
+    (by simp) (by decide +kernel)
+  have pk2 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n 831) (b := 832) (t := dsObserve) (pos := 790)
+    (by simp) (by decide +kernel)
+  have pk3 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n 841) (b := 842) (t := dsObserve) (pos := 802)
+    (by simp) (by decide +kernel)
+  have pk4 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n 1169) (b := 1170) (t := dsObserve) (pos := 1187)
+    (by simp) (by decide +kernel)
+  have hk1220 : ∀ v ∈ [.n 827, .n 829, .n 837, .n 839, .n 847, .n 849, .n 1175, .n 1177, .n 1191, .n 1192,
+      .n 1193, .n 1194, .n 1195], (σv v).limb 2 = 0 := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+    · exact pk1.1
+    · exact pk1.2
+    · exact pk2.1
+    · exact pk2.2
+    · exact pk3.1
+    · exact pk3.2
+    · exact pk4.1
+    · exact pk4.2
+    · exact (rdc 0 (by norm_num)).1
+    · exact (rdc 1 (by norm_num)).1
+    · exact (rdc 2 (by norm_num)).1
+    · exact (rdc 3 (by norm_num)).1
+    · exact (rdc 4 (by norm_num)).1
+  have g772 := vtB_glue_772 hl hc8 I1 h775 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
+    (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
+  have g1176 := vtB_glue_1176 hl hpoolσ hidxσ hc8 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
+    (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
+    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hk1220
   -- every statement
-  refine vtB_cover [1, 12, 3, 13, 17, 13, 18, 330, 155, 293] 743 fun i hi ↦ ?_
+  refine vtB_cover [1, 12, 3, 13, 43, 13, 18, 330, 182, 293] 743 fun i hi ↦ ?_
   simp only [List.length_cons, List.length_nil] at hi
   interval_cases i
   · exact vtB_glue_743 hl
   · exact vtB_tmplAt vtFw0_check vF0
   · exact vtB_glue_756 hl
   · exact vtB_tmplAt vtFw1_check vF1
-  · exact vtB_glue_772 hl hc7 I1 h775 h780 h785
+  · exact g772
   · exact vtB_tmplAt vtFw2_check vF2
-  · exact vtB_glue_802 hl I2 h805
+  · exact vtB_glue_828 hl I2 h831
   · intro s hs
-    change s ∈ (vtPre.drop 820).take 330 at hs
+    change s ∈ (vtPre.drop 846).take 330 at hs
     rw [vtPre_drop, ← stmtsEqb_sound vtB_flatP] at hs
     obtain ⟨j, hj, hs⟩ := List.mem_flatMap.mp hs
     exact vP j (List.mem_range.mp hj) s hs
-  · exact vtB_glue_1150 hl hpoolσ hidxσ hc7 h1163 h1178
+  · exact g1176
   · intro s hs
-    change s ∈ (vtPre.drop 1305).take 293 at hs
+    change s ∈ (vtPre.drop 1358).take 293 at hs
     rw [vtPre_drop, ← stmtsEqb_sound vtB_flatC] at hs
     obtain ⟨j, hj, hs⟩ := List.mem_flatMap.mp hs
     exact vC j (List.mem_range.mp hj) s hs
@@ -383,15 +447,15 @@ set_option maxRecDepth 100000 in
 theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     (∀ s ∈ (vtPre.drop (pos% «verify_tables» "block_index_mle")).take (span% «verify_tables» "block_index_mle" "g_zc_n"), VSH (coreProgram.Rel rd) rd σv s) ∧
       LoadsInBuf σv (vtBufsB σv) ((vtPre.drop (pos% «verify_tables» "block_index_mle")).take (span% «verify_tables» "block_index_mle" "g_zc_n")) ∧
-      [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2")), σv (.n (val% «verify_tables» "x@3")), σv (.n (val% «verify_tables» "x@4"))] = D.xs ∧
-      σv (.n (val% «verify_tables» "x@5")) = D.w.getD 0 0 ∧ σv (.n (val% «verify_tables» "x@8")) = D.w.getD 9 0 ∧
+      [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2")), σv (.n (val% «verify_tables» "x@3")), σv (.n (val% «verify_tables» "x@4")), σv (.n (val% «verify_tables» "x@5"))] = D.xs ∧
+      σv (.n (val% «verify_tables» "x@6")) = D.w.getD 0 0 ∧ σv (.n (val% «verify_tables» "x@9")) = D.w.getD 9 0 ∧
       σv (.n (val% «verify_tables» "bus_table_total[0]")) = (vtAcc0 (layoutOf D.bc D.lm D.rows) D.weights (args.getD 10 0) D.point
-        [D.xs.getD 0 0, D.xs.getD 1 0] (D.w.getD 0 0) (D.leaves.getD 0 0)).2 ∧
+        [D.xs.getD 0 0, D.xs.getD 1 0, D.xs.getD 2 0] (D.w.getD 0 0) (D.leaves.getD 0 0)).2 ∧
       σv (.n (val% «verify_tables» "bus_table_total[1]")) = (vtAcc1 (layoutOf D.bc D.lm D.rows) D.weights (args.getD 10 0) D.point
-        [D.xs.getD 0 0, D.xs.getD 1 0] (D.xs.getD 2 0) (D.xs.getD 3 0) (D.w.getD 0 0)
+        [D.xs.getD 0 0, D.xs.getD 1 0, D.xs.getD 2 0] (D.xs.getD 3 0) (D.xs.getD 4 0) (D.w.getD 0 0)
         (D.leaves.getD 0 0) (D.leaves.getD 1 0)).2 ∧
       σv (.n (val% «verify_tables» "bus_table_total[2]")) = (vtAcc2 (layoutOf D.bc D.lm D.rows) D.weights (args.getD 10 0) D.point
-        [D.xs.getD 0 0, D.xs.getD 1 0] (D.xs.getD 2 0) (D.xs.getD 3 0) (D.w.getD 0 0)
+        [D.xs.getD 0 0, D.xs.getD 1 0, D.xs.getD 2 0] (D.xs.getD 3 0) (D.xs.getD 4 0) (D.w.getD 0 0)
         (D.leaves.getD 0 0) (D.leaves.getD 1 0) (D.leaves.getD 2 0)).2 ∧
       σv (.n (val% «verify_tables» "eq_hi@1")) = blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length 0 D.point ∧
       σv (.n (val% «verify_tables» "eq_hi@2")) = blockSel (vtSizesP D.lm (vtHt D.rows)) D.point.length 1 D.point ∧
@@ -405,15 +469,15 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
   obtain ⟨hl, hlow, hml, hlmμ, h19, hr, hτμ, hmu, hz, hwl, hW, hxl, hbl, hcur, hpool, hll,
     hleaves, hidxc, hcap, hfa, hpt, ekb, eoP, eoC, eSh, e699, eSp, hpw, hz1, hrun, hidxB, hfitP,
     hfitC, hbitsF, hdigP, hdigC, hwF, hwP, hwC, hwI, hT1, hT2, hT3, hacc, hc4, hbc⟩ := H
-  have p : ∀ i < 17, σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
   -- the weights
   set W : ℕ → E := fun i ↦ D.weights.getD i 0 with hWd
-  have hWσ : ReadsAt rd (σv (.n (val% «verify_tables» "fp_w"))) D.weights := by rw [p 9 (by norm_num)]; exact hW
+  have hWσ : ReadsAt rd (σv (.n (val% «verify_tables» "fp_w"))) D.weights := by rw [vt_param hl (i := 9) (by norm_num)]; exact hW
   have hw : ∀ i < 16, LoadHolds rd (σv (.n 9)) i (W i) := fun i hi ↦ by
     rw [hWd]; simp only
     rw [List.getD_eq_getElem D.weights 0 (by omega)]
     exact hWσ i (by omega)
   have hP := vtP_honest hl (by omega) hWσ
+  have p : ∀ i < 17, σv (.n i) = args.getD i 0 := fun i hi ↦ vt_param hl hi
   -- the selectors
   obtain ⟨vF0, vF1, vF2, vP, vC, s0, s1, s2, b0, b1, b2, hS, hsum, hSC, hsumC⟩ :=
     vtc_sels (wo := wo) (lm := D.lm) (τ := vtHt D.rows) hl hlow (point := D.point)
@@ -422,38 +486,39 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
       (fun t ht ↦ by rw [(eSp t ht).1, (eSp t ht).2]; exact hrun t ht) hbitsF hdigP hdigC hwF hwP hwC
   -- the stream's words
   have hcurσ : ReadsAt rd (σv (.n (val% «verify_tables» "cursor@1"))) (D.xs ++ D.w) := by rw [p 1 (by norm_num)]; exact hcur
-  have hlen : (D.xs ++ D.w).length = 14 := by simp [hxl, hbl]
-  have hc7 : ∀ i < 7, LoadHolds rd (σv (.n 1)) i ((D.xs ++ D.w).getD i 0) := fun i hi ↦ by
+  have hlen : (D.xs ++ D.w).length = 15 := by simp [hxl, hbl]
+  have hc8 : ∀ i < 8, LoadHolds rd (σv (.n 1)) i ((D.xs ++ D.w).getD i 0) := fun i hi ↦ by
     rw [List.getD_eq_getElem (D.xs ++ D.w) 0 (by omega)]
     exact hcurσ i (by omega)
-  have hcw : ∀ i < 10, LoadHolds rd (σv (.n 1)) (4 + i) (D.w.getD i 0) := fun i hi ↦ by
-    have := hcurσ (4 + i) (by omega)
-    rwa [List.getElem_append_right (by omega), ← List.getD_eq_getElem _ 0,
-      show 4 + i - D.xs.length = i by omega] at this
-  have hcx : ∀ i < 4, LoadHolds rd (σv (.n 1)) i (D.xs.getD i 0) := fun i hi ↦ by
+  have hcx : ∀ i < 5, LoadHolds rd (σv (.n 1)) i (D.xs.getD i 0) := fun i hi ↦ by
     have := hcurσ i (by omega)
     rwa [List.getElem_append_left (by omega), ← List.getD_eq_getElem _ 0] at this
-  have x0 := (vt_readAt hl 777 (d := .n 822) (by decide +kernel) (by decide +kernel) (hcx 0 (by norm_num))).1
-  have x1 := (vt_readAt hl 782 (d := .n 826) (by decide +kernel) (by decide +kernel) (hcx 1 (by norm_num))).1
-  have x2 := (vt_readAt hl 1160 (d := .n 1148) (by decide +kernel) (by decide +kernel) (hcx 2 (by norm_num))).1
-  have x3 := (vt_readAt hl 1175 (d := .n 1162) (by decide +kernel) (by decide +kernel) (hcx 3 (by norm_num))).1
-  have x4 := (vt_readAt hl 1611 (d := .n 1560) (by decide +kernel) (by decide +kernel) (hcw 0 (by norm_num))).1
-  have hc13 : LoadHolds rd (σv (.n 1607)) 0 (D.w.getD 9 0) := by
-    rw [hc4, ← p 1 (by norm_num), loadHolds_mul_gen_pow]; exact hcw 9 (by norm_num)
-  have x7 := (vt_readAt hl 1644 (d := .n 1610) (by decide +kernel) (by decide +kernel) hc13).1
-  have hxs : [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2")), σv (.n (val% «verify_tables» "x@3")), σv (.n (val% «verify_tables» "x@4"))] = D.xs := by
-    rw [x0, x1, x2, x3]
+  have f1 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 0) (b := 821) (pos := 777)
+    (by decide +kernel) (by decide +kernel) (hcx 0 (by norm_num))
+  have f2 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 1) (b := 831) (pos := 789)
+    (by decide +kernel) (by decide +kernel) (hcx 1 (by norm_num))
+  have f3 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 2) (b := 841) (pos := 801)
+    (by decide +kernel) (by decide +kernel) (hcx 2 (by norm_num))
+  have f4 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 3) (b := 1169) (pos := 1186)
+    (by decide +kernel) (by decide +kernel) (hcx 3 (by norm_num))
+  have f5 := vtc_fsNext (rd := rd) (wo := wo) hl (cur := .n 1) (off := 4) (b := 1214) (pos := 1221)
+    (by decide +kernel) (by decide +kernel) (hcx 4 (by norm_num))
+  have x0 := f1.2.1
+  have x1 := f2.2.1
+  have x2 := f3.2.1
+  have x3 := f4.2.1
+  have x4 := f5.2.1
+  have hxs : [σv (.n (val% «verify_tables» "x@1")), σv (.n (val% «verify_tables» "x@2")), σv (.n (val% «verify_tables» "x@3")), σv (.n (val% «verify_tables» "x@4")),
+      σv (.n (val% «verify_tables» "x@5"))] = D.xs := by
+    rw [x0, x1, x2, x3, x4]
     match D.xs, hxl with
-    | [a, b, c, d], _ => rfl
-  -- the bytecode share
-  have bc := vtB_bc (wo := wo) hl hc7 (fun i hi ↦ by rw [p 0 (by norm_num)]; exact hcap i hi) hfa
-    (by rw [p 16 (by norm_num)]; exact hpt) hwl hWσ hT1 hT2 hT3 ⟨_, hc13⟩ hacc
+    | [a, b, c, d, e], _ => rfl
   -- the index MLEs
   have k1 : σv (.n (val% «verify_tables» "kb[1]")) = gen ^ D.lm := by simpa using ekb 1 (by norm_num)
-  have k2 : σv (.n 831) = gen ^ 19 := by
+  have k2 : σv (.n (val% «verify_tables» "kappa_g@2")) = gen ^ 19 := by
     have e0 : σv (.n (val% «verify_tables» "kb[0]")) = 1 := by simpa using ekb 0 (by norm_num)
-    rw [vt_mulAt hl 788 (d := 831) (x := 18) (y := 830) (by decide) (by decide) (by decide +kernel),
-      vt_constAt hl 787 (d := .n 830) (e := word 524288 0) (by decide +kernel),
+    rw [vt_mulAt hl 814 (d := 852) (x := 17) (y := 851) (by decide) (by decide) (by decide +kernel),
+      vt_constAt hl 813 (d := .n 851) (e := word 524288 0) (by decide +kernel),
       show (524288 : ℕ) = 2 ^ 19 by norm_num, word_two_pow (by norm_num), e0, one_mul]
   have hz4 : ReadsAt rd (σv (.n (val% «verify_tables» "zeta"))) D.point := by rw [p 4 (by norm_num)]; exact hz
   obtain ⟨I1, i1⟩ := vtB_indexArm hl (vt_memAt _ _ vtB_index_stmts.1) k1 (by omega)
@@ -467,57 +532,125 @@ theorem vtB_complete {D : VtBIn} (H : VtBHyp rd wo args D) :
     fun i hi ↦ by
       rw [eB, List.getD_eq_getElem _ _ (by simp [vtIdxBufW]; omega)]
       exact hidxB i (by simp [vtIdxBufW]; omega)
-  have hpoolσ : ∀ i < 4, LoadHolds rd (σv (.n 11)) i (D.xs.getD i 0) := fun i hi ↦ by
+  have hpoolσ : ∀ i < 5, LoadHolds rd (σv (.n 11)) i (D.xs.getD i 0) := fun i hi ↦ by
     rw [p 11 (by norm_num)]; exact hpool i hi
-  have hleavesσ : ∀ i < 3, LoadHolds rd (σv (.n 14)) i (D.leaves.getD i 0) := fun i hi ↦ by
-    rw [p 14 (by norm_num), List.getD_eq_getElem D.leaves 0 (by omega)]
-    exact hleaves i (by omega)
   have q1 : (vtIdxBufW D.point D.lm).getD 1 0 = indexMle (D.point.take D.lm) := by simp [vtIdxBufW]
   have q2 : (vtIdxBufW D.point D.lm).getD 2 0 = indexMle (D.point.take 19) := by simp [vtIdxBufW]
   -- the stores
-  have h775 := vsh_store (d := .n 819) (hidxσ 1 (by norm_num)) (by rw [i1, q1])
-  have h805 := vsh_store (d := .n 847) (hidxσ 2 (by norm_num)) (by rw [i2, q2])
-  have h780 := vsh_store (d := .n 822) (hpoolσ 0 (by norm_num)) x0
-  have h785 := vsh_store (d := .n 826) (hpoolσ 1 (by norm_num)) x1
-  have h1163 := vsh_store (d := .n 1148) (hpoolσ 2 (by norm_num)) x2
-  have h1178 := vsh_store (d := .n 1162) (hpoolσ 3 (by norm_num)) x3
+  have h775 := vsh_store (d := .n 818) (hidxσ 1 (by norm_num)) (by rw [i1, q1])
+  have h831 := vsh_store (d := .n 868) (hidxσ 2 (by norm_num)) (by rw [i2, q2])
+  have h787 := vsh_store (d := .n 821) (hpoolσ 0 (by norm_num)) x0
+  have h799 := vsh_store (d := .n 831) (hpoolσ 1 (by norm_num)) x1
+  have h811 := vsh_store (d := .n 841) (hpoolσ 2 (by norm_num)) x2
+  have h1196 := vsh_store (d := .n 1169) (hpoolσ 3 (by norm_num)) x3
+  have h1231 := vsh_store (d := .n 1214) (hpoolσ 4 (by norm_num)) x4
+  -- the first permutation: `fs0`'s capacity cells and the framework words' cells
+  have rdc : ∀ i < 5, (σv (.n (1191 + i))).limb 2 = 0 ∧
+      VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (1191 + i)) (.n 0) (8 + i))) := by
+    intro i hi
+    obtain ⟨v, hv, hv2⟩ := hcap i hi
+    rw [← p 0 (by norm_num)] at hv
+    have key : ∀ q, stmtsEqb [.atom (.load (.n (1191 + i)) (.n 0) (8 + i))] ((vtAt q).take 1) = true →
+        Atom.load (.n (1191 + i)) (.n 0) (8 + i) ∉ vtSL → (σv (.n (1191 + i))).limb 2 = 0 ∧
+          VSH (coreProgram.Rel rd) rd σv (.atom (.load (.n (1191 + i)) (.n 0) (8 + i))) :=
+      fun q h1 h2 ↦ by
+        obtain ⟨e, r⟩ := vt_readAt hl q h1 h2 hv
+        exact ⟨by rw [e]; exact hv2, r⟩
+    interval_cases i
+    · exact key 1210 (by decide +kernel) (by decide +kernel)
+    · exact key 1211 (by decide +kernel) (by decide +kernel)
+    · exact key 1212 (by decide +kernel) (by decide +kernel)
+    · exact key 1213 (by decide +kernel) (by decide +kernel)
+    · exact key 1214 (by decide +kernel) (by decide +kernel)
+  have pk1 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n 821) (b := 822) (t := dsObserve) (pos := 778)
+    (by simp) (by decide +kernel)
+  have pk2 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n 831) (b := 832) (t := dsObserve) (pos := 790)
+    (by simp) (by decide +kernel)
+  have pk3 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n 841) (b := 842) (t := dsObserve) (pos := 802)
+    (by simp) (by decide +kernel)
+  have pk4 := vtc_packTop (rd := rd) (wo := wo) hl (x := .n 1169) (b := 1170) (t := dsObserve) (pos := 1187)
+    (by simp) (by decide +kernel)
+  have hk1220 : ∀ v ∈ [.n 827, .n 829, .n 837, .n 839, .n 847, .n 849, .n 1175, .n 1177, .n 1191, .n 1192,
+      .n 1193, .n 1194, .n 1195], (σv v).limb 2 = 0 := by
+    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro v (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl)
+    · exact pk1.1
+    · exact pk1.2
+    · exact pk2.1
+    · exact pk2.2
+    · exact pk3.1
+    · exact pk3.2
+    · exact pk4.1
+    · exact pk4.2
+    · exact (rdc 0 (by norm_num)).1
+    · exact (rdc 1 (by norm_num)).1
+    · exact (rdc 2 (by norm_num)).1
+    · exact (rdc 3 (by norm_num)).1
+    · exact (rdc 4 (by norm_num)).1
+  have g772 := vtB_glue_772 hl hc8 I1 h775 (f1.1 _ (by simp [fsNextT, fsPackT])) h787
+    (f2.1 _ (by simp [fsNextT, fsPackT])) h799 (f3.1 _ (by simp [fsNextT, fsPackT])) h811
+  have g1176 := vtB_glue_1176 hl hpoolσ hidxσ hc8 (f4.1 _ (by simp [fsNextT, fsPackT])) h1196
+    (rdc 0 (by norm_num)).2 (rdc 1 (by norm_num)).2 (rdc 2 (by norm_num)).2 (rdc 3 (by norm_num)).2
+    (rdc 4 (by norm_num)).2 (f5.1 _ (by simp [fsNextT, fsPackT])) h1231 hk1220
+  have hcw : ∀ i < 10, LoadHolds rd (σv (.n 1)) (5 + i) (D.w.getD i 0) := fun i hi ↦ by
+    have := hcurσ (5 + i) (by omega)
+    rwa [List.getElem_append_right (by omega), ← List.getD_eq_getElem _ 0,
+      show 5 + i - D.xs.length = i by omega] at this
+  have x5 := (vt_readAt hl 1653 (d := .n 1595) (by decide +kernel) (by decide +kernel) (hcw 0 (by norm_num))).1
+  have hc14 : LoadHolds rd (σv (.n 1659)) 0 (D.w.getD 9 0) := by
+    rw [hc4, ← p 1 (by norm_num), loadHolds_mul_gen_pow]; exact hcw 9 (by norm_num)
+  have x9 := (vt_readAt hl 1706 (d := .n 1662) (by decide +kernel) (by decide +kernel) hc14).1
+  -- the bytecode share, its second permutation's state cells the first's outputs
+  have hst : ∀ k < 5, (σv (.n (1209 + k))).limb 2 = 0 := fun k hk ↦ by
+    refine vtB_keccakOut (rd := rd) (wo := wo) hl (ins := [.n 827, .n 829, .n 837, .n 839, .n 847, .n 849,
+      .n 1175, .n 1177, .n 1191, .n 1192, .n 1193, .n 1194, .n 1195]) (outs := vRun 1201 13) (z := 1197) 1220
+      (by decide +kernel) rfl ⟨(vt_constAt hl 1216 (by decide +kernel)).trans word_zero,
+        (vt_constAt hl 1217 (by decide +kernel)).trans word_zero⟩ hk1220 _ ?_
+    rw [show vRun 1201 13 = (List.range 13).map fun j ↦ V.n (1201 + j) from rfl, List.mem_map]
+    exact ⟨8 + k, List.mem_range.mpr (by omega), by rw [show 1201 + (8 + k) = 1209 + k by omega]⟩
+  have bc := vtB_bc (wo := wo) hl hc8 hst hfa (by rw [p 15 (by norm_num)]; exact hpt) hwl hWσ hT1 hT2 hT3
+    ⟨_, hc14⟩ hacc
+  have hleavesσ : ∀ i < 3, LoadHolds rd (σv (.n 14)) i (D.leaves.getD i 0) := fun i hi ↦ by
+    rw [p 14 (by norm_num), List.getD_eq_getElem D.leaves 0 (by omega)]
+    exact hleaves i (by omega)
   -- every statement
   have hall : ∀ s ∈ (vtPre.drop (pos% «verify_tables» "block_index_mle")).take (span% «verify_tables» "block_index_mle" "g_zc_n"), VSH (coreProgram.Rel rd) rd σv s := by
-    refine vtB_cover [1, 12, 3, 13, 17, 13, 18, 330, 155, 293, 116, 598] 743 fun i hi ↦ ?_
+    refine vtB_cover [1, 12, 3, 13, 43, 13, 18, 330, 182, 293, 132, 604] 743 fun i hi ↦ ?_
     simp only [List.length_cons, List.length_nil] at hi
     interval_cases i
     · exact vtB_glue_743 hl
     · exact vtB_tmplAt vtFw0_check vF0
     · exact vtB_glue_756 hl
     · exact vtB_tmplAt vtFw1_check vF1
-    · exact vtB_glue_772 hl hc7 I1 h775 h780 h785
+    · exact g772
     · exact vtB_tmplAt vtFw2_check vF2
-    · exact vtB_glue_802 hl I2 h805
+    · exact vtB_glue_828 hl I2 h831
     · intro s hs
-      change s ∈ (vtPre.drop 820).take 330 at hs
+      change s ∈ (vtPre.drop 846).take 330 at hs
       rw [vtPre_drop, ← stmtsEqb_sound vtB_flatP] at hs
       obtain ⟨j, hj, hs⟩ := List.mem_flatMap.mp hs
       exact vP j (List.mem_range.mp hj) s hs
-    · exact vtB_glue_1150 hl hpoolσ hidxσ hc7 h1163 h1178
+    · exact g1176
     · intro s hs
-      change s ∈ (vtPre.drop 1305).take 293 at hs
+      change s ∈ (vtPre.drop 1358).take 293 at hs
       rw [vtPre_drop, ← stmtsEqb_sound vtB_flatC] at hs
       obtain ⟨j, hj, hs⟩ := List.mem_flatMap.mp hs
       exact vC j (List.mem_range.mp hj) s hs
     · exact bc
-    · exact vtB_glue_1714 hl hw hleavesσ
+    · exact vtB_glue_1783 hl hw hleavesσ
   -- the totals
-  have i1' := (vt_readAt hl 1159 (d := .n 1147) (by decide +kernel) (by decide +kernel) (hidxσ 1 (by norm_num))).1
-  have i2' := (vt_readAt hl 1174 (d := .n 1161) (by decide +kernel) (by decide +kernel) (hidxσ 2 (by norm_num))).1
-  have m0 := (vt_readAt hl 1165 (d := .n 1152) (by decide +kernel) (by decide +kernel) (hpoolσ 0 (by norm_num))).1
-  have m1 := (vt_readAt hl 1167 (d := .n 1154) (by decide +kernel) (by decide +kernel) (hpoolσ 1 (by norm_num))).1
-  have t0 := (vt_readAt hl 2205 (d := .n 2170) (by decide +kernel) (by decide +kernel) (hleavesσ 0 (by norm_num))).1
-  have t1 := (vt_readAt hl 2251 (d := .n 2216) (by decide +kernel) (by decide +kernel) (hleavesσ 1 (by norm_num))).1
-  have t2 := (vt_readAt hl 2310 (d := .n 2275) (by decide +kernel) (by decide +kernel) (hleavesσ 2 (by norm_num))).1
+  have i1' := (vt_readAt hl 1185 (d := .n 1168) (by decide +kernel) (by decide +kernel) (hidxσ 1 (by norm_num))).1
+  have i2' := (vt_readAt hl 1209 (d := .n 1190) (by decide +kernel) (by decide +kernel) (hidxσ 2 (by norm_num))).1
+  have m0 := (vt_readAt hl 1198 (d := .n 1179) (by decide +kernel) (by decide +kernel) (hpoolσ 0 (by norm_num))).1
+  have m1 := (vt_readAt hl 1200 (d := .n 1181) (by decide +kernel) (by decide +kernel) (hpoolσ 1 (by norm_num))).1
+  have m2 := (vt_readAt hl 1202 (d := .n 1183) (by decide +kernel) (by decide +kernel) (hpoolσ 2 (by norm_num))).1
+  have t0 := (vt_readAt hl 2277 (d := .n 2231) (by decide +kernel) (by decide +kernel) (hleavesσ 0 (by norm_num))).1
+  have t1 := (vt_readAt hl 2326 (d := .n 2280) (by decide +kernel) (by decide +kernel) (hleavesσ 1 (by norm_num))).1
+  have t2 := (vt_readAt hl 2385 (d := .n 2339) (by decide +kernel) (by decide +kernel) (hleavesσ 2 (by norm_num))).1
   obtain ⟨T0, T1, T2⟩ := vt_totals_of hP hbc hr hwl hWσ hpw i1 (by rw [i1', q1, i1]) i2 (by rw [i2', q2, i2])
-    (by rw [m0, x0]) (by rw [m1, x1]) s0 s1 s2 b0 b1 b2 hS hsum hSC hsumC
-  simp only [x0, x1, x2, x3, x4, t0, t1, t2, p 10 (by norm_num)] at T0 T1 T2
-  exact ⟨hall, vtB_loadsInBuf _ (by rw [hc4, p 1 (by norm_num)]), hxs, x4, x7, T0, T1, T2, s0, s1, s2,
+    (by rw [m0, x0]) (by rw [m1, x1]) (by rw [m2, x2]) s0 s1 s2 b0 b1 b2 hS hsum hSC hsumC
+  simp only [x0, x1, x2, x3, x4, x5, t0, t1, t2, p 10 (by norm_num)] at T0 T1 T2
+  exact ⟨hall, vtB_loadsInBuf _ (by rw [hc4, p 1 (by norm_num)]), hxs, x5, x9, T0, T1, T2, s0, s1, s2,
     b0, b1, b2, hS, hSC⟩
 
 end
