@@ -13,6 +13,7 @@ public import LeanVM.Guest.GuestConst
 import LeanVM.Guest.Data.Consts
 import LeanVM.Guest.B1.Tables.Basic
 import LeanVM.Guest.Value.Bits
+import LeanVM.Guest.Value.Tower
 import LeanVM.Guest.Memory.LowDef
 import LeanVM.Guest.Value.FieldBits
 import Mathlib.Tactic.Ring
@@ -133,11 +134,11 @@ def vbgPinsAt (depth eL eR eP eO eB eM eV eS : ℕ) : VbgPins where
 root-most (`hgls`), the last slot of binary layer `depth` (its pointer, cursor and values), the
 point's copy (`hloop`) and the values at `leaves`. -/
 theorem vbgTailW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ depth)
-    {eL eR eP eO eB eM eV eS : ℕ} {zeta tabs stream tok cur' : E} {vals : List E}
+    {eL eR eP eO eB eM eV eS : ℕ} {zeta stream tok cur' : E} {vals : List E}
     (hn : LoadHolds rd (ofK (addressOfIndex eB) * gen ^ depth) 0 (gen ^ ((depth - 1) / 8)))
     (hr : LoadHolds rd (ofK (addressOfIndex eM) * gen ^ depth) 0 (gen ^ ((depth - 1) / 2 % 4)))
     (hgls : Cl (glcLsN (depth % 2)) [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP),
-      gen ^ ((depth - 1) / 8), gen ^ ((depth - 1) / 2 % 4), gen ^ (2 - depth % 2), gen ^ depth, tabs, stream] [0])
+      gen ^ ((depth - 1) / 8), gen ^ ((depth - 1) / 2 % 4), gen ^ (2 - depth % 2), stream] [0])
     (hv : vals.length = 3)
     (hlast : ReadsAt rd (ofK (addressOfIndex eL) * gen ^ (6 * depth)) ([tok, cur'] ++ vals))
     (hloop : Cl vbgLoopName [1, gen ^ depth, zeta, (vbgPinsAt depth eL eR eP eO eB eM eV eS).fpr] [])
@@ -201,19 +202,21 @@ theorem vbgFourW_complete {Cl : CallRel} {rd : Reader} {fs0 cur x89 x94 gmu zeta
   have N := fun k (hk' : k < 6) => readsAt_get hL (k := k) (by simpa using hk')
   have Y := fun k (hk' : k < 2) => readsAt_get hy (k := k) (by simpa using hk')
   simp only [loadHolds_mul_gen_pow] at Y
+  unfold VbgFourW
+  rw [packedFour_iff]
   refine ⟨e0, by simpa using K 0 (by omega), e1, by simpa using K 1 (by omega),
     e2, by simpa using K 2 (by omega), e3, by simpa using K 3 (by omega), ?_⟩
   rw [permFrom_iff (pend := [(e0, dsObserve), (e1, dsObserve), (e2, dsObserve), (e3, dsObserve)])
-    (by simp), startOf_some]
+    (by simp), startOf_some, packedFour_iff]
   refine ⟨e4, by simpa using K 4 (by omega), e5, by simpa using K 5 (by omega),
     e6, by simpa using K 6 (by omega), e7, by simpa using K 7 (by omega), ?_⟩
   rw [permFrom_iff (pend := [(e4, dsObserve), (e5, dsObserve), (e6, dsObserve), (e7, dsObserve)])
-    (by simp), startOf_some]
+    (by simp), startOf_some, packedFourP_iff]
   refine ⟨e8, by simpa using K 8 (by omega), e9, by simpa using K 9 (by omega),
     e10, by simpa using K 10 (by omega), e11, by simpa using K 11 (by omega), ?_, ?_⟩
   · apply e_add_eq_zero_iff.mpr
-    simp only [polyEval, prodE, List.foldr, List.foldl, Fs.squeeze] at hc
-    rw [cellsOfState_zero]
+    simp only [polyEval, prodE, List.foldr, List.foldl, Fs.squeeze, Keccak.challengeOf_cells] at hc
+    simp only [chCells]
     linear_combination hc
   rw [permFrom_iff (pend := [(e8, dsObserve), (e9, dsObserve), (e10, dsObserve), (e11, dsObserve)])
     (by simp), startOf_some, permFrom_iff (pend := []) (by simp), startOf_some]
@@ -232,8 +235,8 @@ then one squeeze. -/
 theorem kids1_eq (S : KeccakState) (e0 e1 e2 e3 e4 e5 : E) :
     ((((⟨S, []⟩ : Fs).absorbAll [e0, e1] dsObserve).absorbAll [e2, e3] dsObserve).absorbAll
         [e4, e5] dsObserve).squeezeN 1 =
-      ([cellsOfState (⟨(⟨S, [(e0, dsObserve), (e1, dsObserve), (e2, dsObserve), (e3, dsObserve)]⟩ :
-          Fs).perm, [(e4, dsObserve), (e5, dsObserve)]⟩ : Fs).perm false 0],
+      ([chCells (⟨(⟨S, [(e0, dsObserve), (e1, dsObserve), (e2, dsObserve), (e3, dsObserve)]⟩ :
+          Fs).perm, [(e4, dsObserve), (e5, dsObserve)]⟩ : Fs).perm],
         ⟨(⟨(⟨S, [(e0, dsObserve), (e1, dsObserve), (e2, dsObserve), (e3, dsObserve)]⟩ : Fs).perm,
           [(e4, dsObserve), (e5, dsObserve)]⟩ : Fs).perm, []⟩) := by
   have hsp : (((⟨S, []⟩ : Fs).absorbAll [e0, e1] dsObserve).absorbAll [e2, e3] dsObserve).absorbAll
@@ -243,7 +246,7 @@ theorem kids1_eq (S : KeccakState) (e0 e1 e2 e3 e4 e5 : E) :
       fs_absorbAll_full _ (by simp) [e4, e5] (by simp) (by simp)]
     rfl
   rw [hsp]
-  simp only [Fs.squeezeN, Fs.squeeze, cellsOfState_zero]
+  simp only [Fs.squeezeN, Fs.squeeze, Keccak.challengeOf_cells]
 
 /-- **The binary root layer, completely** (an odd depth): from the roots waiting (`s`), the six
 children after the roots, the check, the new coordinate and a zero in row `1` and the slot of
@@ -278,16 +281,22 @@ theorem vbgTwoW_complete {Cl : CallRel} {rd : Reader} {fs0 cur x89 x94 gmu zeta 
   have hml : ∀ a b y : E, a + y * (a + b) = multilinearEval [a, b] [y] := fun a b y => by
     simp only [multilinearEval, List.foldl, foldPairs, List.headD]
     ring
+  unfold VbgTwoW
+  rw [packedFour_iff]
   refine ⟨e0, by simpa using K 0 (by omega), e1, by simpa using K 1 (by omega),
     e2, by simpa using K 2 (by omega), e3, by simpa using K 3 (by omega), ?_⟩
   rw [permFrom_iff (pend := [(e0, dsObserve), (e1, dsObserve), (e2, dsObserve), (e3, dsObserve)])
     (by simp), startOf_some]
-  refine ⟨e4, by simpa using K 4 (by omega), e5, by simpa using K 5 (by omega), ?_, ?_⟩
+  refine ⟨e4, by simpa using K 4 (by omega), ofK (e4.limb 2), ofK_isInK _, ofK_isInK _,
+    e5, by simpa using K 5 (by omega), ofK (e5.limb 2), ofK_isInK _, ofK_isInK _, ?_, ?_⟩
   · apply e_add_eq_zero_iff.mpr
-    simp only [polyEval, prodE, List.foldr, List.foldl, Fs.squeeze] at hc
-    rw [cellsOfState_zero]
+    simp only [polyEval, prodE, List.foldr, List.foldl, Fs.squeeze, Keccak.challengeOf_cells] at hc
+    simp only [chCells]
     linear_combination hc
-  rw [permFrom_iff (pend := [(e4, dsObserve), (e5, dsObserve)]) (by simp), startOf_some]
+  refine (permFrom_scalarRate (xs := [e4, e5]) (ls := topsOf [e4, e5]) rfl
+    (by simp [topsOf, ofK_isInK]) _ _).mpr ⟨rfl, ?_⟩
+  rw [List.map_cons, List.map_cons, List.map_nil, permFrom_iff (pend := [(e4, dsObserve), (e5, dsObserve)])
+    (by simp), startOf_some]
   refine ⟨by simpa using Y, hy1, retRun_iff.mpr ⟨tok, hst, by simpa using N 0 (by omega), ?_, ?_, ?_,
     ?_, ?_, ht⟩⟩
   · rw [show (256 : ℕ) = 2 ^ 8 by norm_num, word_two_pow (by norm_num)]
@@ -353,7 +362,7 @@ theorem vbgW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ de
     (hm : MemLay rd (vbgLay depth S xs cur tl eL eP eO eB eM eV eS))
     (hroot : StateAt rd (tl (2 - depth % 2)) (gkSl S xs (depth % 2) (1 - depth % 2)).1.state)
     (hgls : Cl (glcLsN (depth % 2)) [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP),
-      gen ^ ((depth - 1) / 8), gen ^ ((depth - 1) / 2 % 4), gen ^ (2 - depth % 2), gen ^ depth, tabs, stream] [0])
+      gen ^ ((depth - 1) / 8), gen ^ ((depth - 1) / 2 % 4), gen ^ (2 - depth % 2), stream] [0])
     (hloop : Cl vbgLoopName [1, gen ^ depth, zeta, (vbgPinsAt depth eL eR eP eO eB eM eV eS).fpr] [])
     (hr1 : ∃ w, LoadHolds rd (gen ^ depth) 0 w)
     (hr2 : ∃ w, LoadHolds rd (gen ^ (32 - depth)) 0 w) :
@@ -405,8 +414,9 @@ theorem vbgW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ de
   obtain ⟨w1, hw1⟩ := hr1
   obtain ⟨w2, hw2⟩ := hr2
   refine ⟨tb_lsz depth, storesV_iff.mpr ⟨hSz, gen ^ (32 - depth), w1, hw1, ?_, w2, hw2,
-    rfl, ?_, rfl, ?_, xs.getD 0 0, readsAt_get hx (by omega), xs.getD 1 0, readsAt_get hx (by omega),
-    (xs.getD 1 0)⁻¹, by rw [add_zero, mul_inv_cancel₀ hcnt], ?_⟩⟩
+    rfl, ?_, rfl, ?_, xs.getD 0 0, readsAt_get hx (by omega), ofK ((xs.getD 0 0).limb 2), ofK_isInK _,
+    ofK_isInK _, xs.getD 1 0, readsAt_get hx (by omega), ofK ((xs.getD 1 0).limb 2), ofK_isInK _,
+    ofK_isInK _, (xs.getD 1 0)⁻¹, by rw [add_zero, mul_inv_cancel₀ hcnt], ?_⟩⟩
   · rw [word_g32, ← pow_add]
     congr 1
     omega
@@ -417,7 +427,10 @@ theorem vbgW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ de
     rw [loadHolds_mul_gen_pow]
     exact hsz (depth + 33) (by omega)
   -- the combiner, from the five words loaded through `fs0`
-  rw [permFrom_iff (pend := [(xs.getD 0 0, dsObserve), (xs.getD 1 0, dsObserve)]) (by simp)]
+  refine (permFrom_scalarRate (xs := [xs.getD 0 0, xs.getD 1 0]) (ls := topsOf [xs.getD 0 0, xs.getD 1 0])
+    rfl (by simp [topsOf, ofK_isInK]) _ _).mpr ⟨rfl, ?_⟩
+  rw [List.map_cons, List.map_cons, List.map_nil,
+    permFrom_iff (pend := [(xs.getD 0 0, dsObserve), (xs.getD 1 0, dsObserve)]) (by simp)]
   simp only [StartOf]
   refine ⟨capOf S, hfs.capAt, ?_⟩
   rw [perm_congr_capOf (capOf_ofCap_capOf S)]
