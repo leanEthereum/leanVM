@@ -165,7 +165,7 @@ theorem cellNH_pops {syms : List E} (hsl : syms.length = 128) {t : Tree} (ht : c
 
 /-- **The cell check placed on its completing valuation**: its weights `ws` at `g^b`, which `Lin` holds. -/
 theorem cell_placedF {Lin : Layout} {b : ℕ} (syms : List E) (ws : List E) (hsl : syms.length = 128)
-    (hwl : ws.length = 128) (hreads : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ b) ws)
+    (hst : ∀ c ∈ syms, c.limb 2 = 0) (hwl : ws.length = 128) (hreads : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ b) ws)
     (hreg : ∀ e < 128, RegionL Lin (b + e)) :
     PlacedF fs cert 16 fn_idx% «da_verify_cell» Lin [gen ^ b] (cellRets syms ws) (cellNH syms) := by
   have hok := cellp_ok
@@ -175,7 +175,7 @@ theorem cell_placedF {Lin : Layout} {b : ℕ} (syms : List E) (ws : List E) (hsl
   have hb := stmtsEqb_sound hbe
   intro fp
   refine ⟨fs fn_idx% «da_verify_cell», fun rd _ hm => ?_⟩
-  obtain ⟨σ, e0, hsym, hh⟩ := da_verify_cell_complete_vals rd (gen ^ b) syms ws hsl hwl (hreads rd hm)
+  obtain ⟨σ, e0, hsym, hh⟩ := da_verify_cell_complete_vals rd (gen ^ b) syms ws hsl hst hwl (hreads rd hm)
   have hdo : ∀ s ∈ cellPre, B1.DispOk σ s := fun s hs => by
     have := List.all_eq_true.mp hnd s hs
     cases s with
@@ -276,14 +276,14 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
 /-- **One iteration of the cell loop, placed, its cell check holding the cell's symbols**: blob `i`'s cell `k`. -/
 theorem cellL_stepLF {i k bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ → List E} {z : E} {Lin : Layout} (hk : k < 128)
-    (hsl : (syms i k).length = 128) (hBm : (bb, regionCells syms z i) ∈ Lin) (hWm : (bw, wtsCells q) ∈ Lin)
-    (hCm : (q k, colRun z k) ∈ Lin) {Tt : Tree → Prop}
+    (hsl : (syms i k).length = 128) (hst : ∀ c ∈ syms i k, c.limb 2 = 0) (hBm : (bb, regionCells syms z i) ∈ Lin)
+    (hWm : (bw, wtsCells q) ∈ Lin) (hCm : (q k, colRun z k) ∈ Lin) {Tt : Tree → Prop}
     (htail : k + 1 < 128 → PlacedLF fs cert 16 fn_idx% «da_verify_blob_loop0» Lin [gen ^ (k + 1), gen ^ bw, gen ^ bb] Tt) :
     PlacedLF fs cert 16 fn_idx% «da_verify_blob_loop0» Lin [gen ^ k, gen ^ bw, gen ^ bb]
       (cellLNH k (cellNH (syms i k)) Tt) := by
   obtain ⟨Bt', hRest⟩ := placedLF_tail (fs := fs) (cert := cert) (g := fn_idx% «da_verify_blob_loop0»)
     (last := k + 1 = 128) fun h' => htail (by omega)
-  have hcell := cell_placedF (fs := fs) (cert := cert) (Lin := Lin) (b := q k + 128) (syms i k) (colWs z k) hsl
+  have hcell := cell_placedF (fs := fs) (cert := cert) (Lin := Lin) (b := q k + 128) (syms i k) (colWs z k) hsl hst
     (by simp [colWs]) (fun rd hm => colRun_reads hm z k hCm)
     (fun e he => by
       have := regionL_of_mem hCm (k := 128 + e) (by rw [length_colRun]; omega)
@@ -409,7 +409,8 @@ cells' symbols. -/
 theorem cellL_completeAtTB {B : ℕ}
     (hT : TotalLeOn coreProgram fs fn_idx% «da_verify_blob_loop0» (fun a => a.getD 0 0 = 1) (fun _ => B))
     {i bb bw : ℕ} {q : ℕ → ℕ} {syms : ℕ → ℕ → List E} {z : E} {Lin : Layout}
-    (hsl : ∀ k, (syms i k).length = 128) (hBm : (bb, regionCells syms z i) ∈ Lin) (hWm : (bw, wtsCells q) ∈ Lin)
+    (hsl : ∀ k, (syms i k).length = 128) (hst : ∀ k, ∀ c ∈ syms i k, c.limb 2 = 0)
+    (hBm : (bb, regionCells syms z i) ∈ Lin) (hWm : (bw, wtsCells q) ∈ Lin)
     (hCm : ∀ k < 128, (q k, colRun z k) ∈ Lin) :
     CompleteAtDTB fs cert 16 fn_idx% «da_verify_blob_loop0» Lin [1, gen ^ bw, gen ^ bb]
       (Returns []) (cellLFrom (fun k => cellNH (syms i k)) 128 0) B := by
@@ -418,9 +419,9 @@ theorem cellL_completeAtTB {B : ℕ}
     intro t
     induction t with
     | zero =>
-      exact fun k hk => cellL_stepLF (by omega) (hsl k) hBm hWm (hCm k (by omega)) fun h' => absurd h' (by omega)
+      exact fun k hk => cellL_stepLF (by omega) (hsl k) (hst k) hBm hWm (hCm k (by omega)) fun h' => absurd h' (by omega)
     | succ t ih =>
-      exact fun k hk => cellL_stepLF (by omega) (hsl k) hBm hWm (hCm k (by omega)) fun _ => ih (k + 1) (by omega)
+      exact fun k hk => cellL_stepLF (by omega) (hsl k) (hst k) hBm hWm (hCm k (by omega)) fun _ => ih (k + 1) (by omega)
   have h0 := (key 127 0 rfl).toF
   rw [pow_zero] at h0
   exact h0.toDTB fun rd t rets hn hv hb => hT rd t _ rets hn rfl hv hb

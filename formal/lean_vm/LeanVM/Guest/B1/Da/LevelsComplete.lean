@@ -84,7 +84,7 @@ variable {rd : Reader}
 /-- `da_levels`' meaning, for a tree whose levels are in memory, gives its core IR. -/
 def da_levels_complete_Spec : Prop :=
   ∀ k, DlDepth k → ∀ (rd : Reader) (tree : E) (leaves : List (E × E)), leaves.length = 2 ^ k →
-    TreeMem rd tree k leaves →
+    (∀ c ∈ pairCells leaves, c.limb 2 = 0) → TreeMem rd tree k leaves →
       coreProgram.Rel rd (daLevelsName k) [tree] [(cellRoot k leaves).1, (cellRoot k leaves).2]
 
 /-! ## The tree -/
@@ -125,6 +125,34 @@ theorem pairCells_getD' : ∀ (l : List (E × E)) (i : ℕ),
 
 theorem length_pairCells (l : List (E × E)) : (pairCells l).length = 2 * l.length := by
   simp [pairCells, List.length_flatMap, mul_comm]
+
+/-- An entry of a list of cells with zero limbs `2`, the default included, has a zero limb `2`. -/
+theorem getD_limb2 {l : List E} (h : ∀ c ∈ l, c.limb 2 = 0) (i : ℕ) : (l.getD i 0).limb 2 = 0 := by
+  rw [List.getD_eq_getElem?_getD]
+  cases hi : l[i]? with
+  | none => exact limb_zero 2
+  | some c => exact h c (List.mem_of_getElem? hi)
+
+/-- Digests' halves have zero limbs `2`. -/
+theorem pairCells_digestHalves_limb2 (f : ℕ → Digest256) (n : ℕ) :
+    ∀ c ∈ pairCells ((List.range n).map fun i ↦ digestHalves (f i)), c.limb 2 = 0 := by
+  intro c hc
+  simp only [pairCells, List.mem_flatMap, List.mem_map, List.mem_range] at hc
+  obtain ⟨_, ⟨i, -, rfl⟩, hc⟩ := hc
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl <;> rfl
+
+/-- **A level's cells have zero limbs `2`** where the leaves' do: an internal node is a digest's halves. -/
+theorem pairCells_treeLvl_limb2 {leaves : List (E × E)} (h : ∀ c ∈ pairCells leaves, c.limb 2 = 0) :
+    ∀ l, ∀ c ∈ pairCells (treeLvl leaves l), c.limb 2 = 0
+  | 0 => h
+  | l + 1 => by
+    rw [treeLvl_succ]
+    intro c hc
+    simp only [pairCells, cellLevel, List.mem_flatMap, List.mem_map, List.mem_range] at hc
+    obtain ⟨_, ⟨i, -, rfl⟩, hc⟩ := hc
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl <;> rfl
 
 /-- A cell of a level, read from memory. -/
 theorem treeMem_load {tree : E} {k : ℕ} {leaves : List (E × E)} (hlen : leaves.length = 2 ^ k)
@@ -274,7 +302,7 @@ theorem pair_good {S : List Atom} {w : ℕ → E} {σ : Val} {ins : List V} {x0 
   have hd : HashesPair l0 l1 r0 r1 (digestHalves (keccak256 (cellsBytes [l0, l1, r0, r1]))).1
       (digestHalves (keccak256 (cellsBytes [l0, l1, r0, r1]))).2 := rfl
   obtain ⟨-, -, input, hk, -⟩ := (Ref.hash2_iff ht.1 ht.2.1 ht.2.2.1 ht.2.2.2).mpr hd
-  have hh := holds_of_good hg (by rw [Side, hins, hk]; exact rfl)
+  have hh := holds_of_good hg (by rw [Side, KecSide, hins, hk, ite_eq_left ⟨rfl, rfl⟩]; rfl)
   refine ⟨hh, Ref.hash2_pair ⟨rfl, rfl, ?_⟩⟩
   obtain ⟨-, -, hK⟩ := hh
   rwa [hins] at hK
@@ -296,6 +324,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
       true)
     (hsp : (lvlSp fn c0).check (lvlA' fn) = true)
     {tree : E} {leaves : List (E × E)} (hlen : leaves.length = 2 ^ k)
+    (htop : ∀ c ∈ pairCells leaves, c.limb 2 = 0)
     (hmem : TreeMem rd tree k leaves) {p : ℕ} (hp : p < 2 ^ (k - lvl - 1)) :
     LoopBlock rd fn (gen ^ p) (gen ^ 2 ^ (k - lvl - 1)) [tree] := by
   set A := atomsIn (loopPre fn) with hAdef
@@ -404,7 +433,10 @@ theorem lvl_block {f : FnId} {fn : Fn}
   have hfl : chainFlags (lvlSp fn c0).final (lvlSp fn c0).lastOuts.length (lvlSp fn c0).nb 0 =
       Ref.hash2Flags := by
     rw [hlo, hnb, show (lvlSp fn c0).final = true from rfl]; decide
+  have ht : ∀ i < 4, (σ (.n (c0 + i))).limb 2 = 0 := fun i hi ↦ by
+    rw [hv i hi]; exact getD_limb2 (pairCells_treeLvl_limb2 htop lvl) _
   obtain ⟨hKh, hHP⟩ := pair_good hfl hins hkg
+    ⟨ht 0 (by omega), ht 1 (by omega), ht 2 (by omega), ht 3 (by omega)⟩
   rw [HashesPair, hdig] at hHP
   have o0v : σ ((lvlSp fn c0).lastOuts.getD 0 default) = ((treeLvl leaves (lvl + 1)).getD p 0).1 := by
     rw [hlast, ho, ← hHP]; rfl
@@ -451,7 +483,7 @@ theorem lvl_block {f : FnId} {fn : Fn}
 /-- **A checked specialization is complete.** -/
 theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok : dlCEntryOk k = true)
     (rd : Reader) (tree : E) (leaves : List (E × E)) (hlen : leaves.length = 2 ^ k)
-    (hmem : TreeMem rd tree k leaves) :
+    (htop : ∀ c ∈ pairCells leaves, c.limb 2 = 0) (hmem : TreeMem rd tree k leaves) :
     coreProgram.Rel rd (daLevelsName k) [tree] [(cellRoot k leaves).1, (cellRoot k leaves).2] := by
   unfold dlEntryOk at hok
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, List.mem_range] at hok
@@ -539,7 +571,7 @@ theorem dl_complete {k : ℕ} (hk : k ≤ 10) (hok : dlEntryOk k = true) (hcok :
         obtain ⟨⟨⟨⟨⟨⟨⟨⟨c2, hchk2⟩, hatoms⟩, hneeds2⟩, hlo2⟩, hS2⟩, hpa⟩, hpb⟩, hsp⟩ := hclo
         have hgd := guard_complete hfl hshape (rest := [tree]) (m := 2 ^ (k - lvl - 1))
           (fun p hp => lvl_block hl hk (by split <;> decide) hshape hplen hld hatoms hchk2
-            hneeds2 hlo2 hS2 hpa hpb hsp hlen hmem hp)
+            hneeds2 hlo2 hS2 hpa hpb hsp hlen htop hmem hp)
         show IsInK (σ (.n (5 * lvl + 3))) ∧ (σ (.n (5 * lvl + 3)) ≠ 0 →
           coreProgram.Rel rd (e.2.2.2.getD lvl 0) [σ (.n (5 * lvl + 4)), σ (.n (5 * lvl + 5)),
             σ (.n (valf% «da_levels» "tree"))] [])
