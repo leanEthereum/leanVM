@@ -48,7 +48,7 @@ use layout::{
     GLOBAL_COLUMN_BASES, KECCAK_INW, KECCAK_OUT, MEMORY_0, MEMORY_1, MEMORY_2, N_TABLES, OP_KECCAK, QKECCAK,
     build_layout,
 };
-use multilinear::{dot, eq_kernel, multilinear_eval};
+use multilinear::{dot, eq_eval, eq_kernel, multilinear_eval};
 use ring_switch::ring_switch;
 use std::ops::Range;
 use transcript::Transcript;
@@ -162,6 +162,15 @@ fn verify_stacked_opening(
     )
 }
 
+/// The OOD sample read right after the root commitment, which makes the PCS binding: a point `z` of the committed
+/// variables, then the committed multilinear at `z`. Its claim follows every other stacked claim. Two candidates of
+/// the list agree at a random `z` with probability at most `mu / |E|`, so it takes no grind.
+fn read_ood(transcript: &mut Transcript, vars: usize) -> Result<StackClaim<'static>, VerifierError> {
+    let z = transcript.samples(vars);
+    let value = transcript.next_scalar()?;
+    Ok((Box::new(move |x| eq_eval(&z, x)), value))
+}
+
 /// What a walk of the proof leaves behind, for a prover that proves this verification in turn.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Summary {
@@ -192,7 +201,8 @@ pub fn replay_unchecked(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u
 /// Exposed for the Keccak reduction's benchmark and tests: a batch of `2^log_steps` permutations proved alone, a state
 /// committed every `depth` rounds, the committed states the stack's first words and zero past their last lane.
 ///
-/// The proof is the commitment root, a random combination of the output lanes claimed at a challenge point, the reduction, then the ring switch and its opening, as in an execution proof. Its public input is
+/// The proof is the commitment root and its OOD sample, a random combination of the output lanes claimed at a
+/// challenge point, the reduction, then the ring switch and its opening, as in an execution proof. Its public input is
 /// the shape, the words `log_steps`, `depth`, `log_inv_rate` and zero, so a proof of one shape verifies for no other.
 pub fn verify_keccak_batch(
     fiat_shamir_iv: &[u8; 32],
@@ -224,13 +234,14 @@ pub fn verify_keccak_batch(
     }
     let mut transcript = Transcript::new(proof, Digest(*fiat_shamir_iv), Digest(statement), true);
     let root = transcript.next_digest()?;
+    let ood = read_ood(&mut transcript, stack_log)?;
     let instance = transcript.samples(log_steps);
     let lane_weights = eq_kernel(&transcript.samples(LANE_BITS));
     let output = transcript.next_scalar()?;
     let weights = output_weights(&lane_weights[..STATE_LANES]);
     let (point, slices) = verify_keccak(&mut transcript, shape, &instance, (&weights, output), (&[], E::ZERO))?;
     let (target, weight) = ring_switch(point, &slices, &mut transcript);
-    let claims: Vec<StackClaim> = vec![(Box::new(weight), target)];
+    let claims: Vec<StackClaim> = vec![(Box::new(weight), target), ood];
     // The commitment encodes the lanes the states fill, as an execution proof's does.
     let states = (STATE_LANES * shape.segments()) as u64;
     let lanes = layout::committed_lanes(states << log_steps, stack_log);
@@ -279,8 +290,9 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
         VerifierError::CommittedSize,
     )?;
 
-    // 2] parse WHIR commitment: one Merkle root (no OOD: the PCS is only list binding).
+    // 2] parse WHIR commitment: one Merkle root, then its OOD sample, which binds the commitment to one polynomial.
     let root = transcript.next_digest()?;
+    let ood = read_ood(&mut transcript, layout.stack_log)?;
 
     // 3] Bus: one batched GKR over the push, pull and count trees, then the leaf decomposition, which leaves each table
     // a degree-2 claim per tree.
@@ -358,6 +370,7 @@ fn walk(bytecode: &Bytecode, public_input: &[u8; 32], proof: &[u8], checked: boo
         target,
     )];
     stack_claims.extend(claims.iter().filter_map(|claim| claim.on_stack(&layout)));
+    stack_claims.push(ood);
     verify_stacked_opening(
         &mut transcript,
         root,

@@ -125,8 +125,8 @@ cargo leanvm-bench --prover stable sign --xmss <n> --sphincs <n>
 
 Security and Fiat-Shamir:
 
-- Every verifier message has at most `2^-128` round-by-round error (`SECURITY_BITS`). Outside the WHIR queries an error is `N L/|E|`, `L < 2^10` the level-0 list, `N < 2^39` and `|E| = 2^192`, so only the queries grind (`QUERY_GRINDING_BITS`).
-- The PCS is a plain WHIR: each fold round is a degree-2 sumcheck round folding one lane variable, Annex B. It is list binding: no OOD sample follows the root.
+- Every verifier message has at most `2^-128` round-by-round error (`SECURITY_BITS`). Outside the WHIR queries an error is `N/|E|`, `N < 2^39` and `|E| = 2^192`, so only the queries grind (`QUERY_GRINDING_BITS`).
+- The PCS is a plain WHIR: each fold round is a degree-2 sumcheck round folding one lane variable, Annex B. It is binding: one OOD sample follows the root, its claim last among the stacked claims, with no grind.
 - `verifier::TAG` and every Fiat-Shamir label stay at `v1` until leanVM ships on Ethereum.
 - `ProverState::add_scalar` and `Transcript::next_scalar` bind into the transcript. Never re-observe data read from the proof.
 - Grinding takes the smallest valid nonce, in parallel too.

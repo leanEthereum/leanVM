@@ -17,6 +17,7 @@
 //! none is observed here. `W` stays factored (`basis`), and level 0's fold rounds run on its terms (`whir_lanes`).
 
 use primitives::field::{F64, F192, powers};
+use primitives::multilinear::mle_eval_par;
 use primitives::transcript::ProverState;
 
 use crate::ring_switch::{self, RingWeight};
@@ -53,26 +54,31 @@ impl RingSwitchOpen {
     }
 }
 
-/// A committed stack: the codeword and its Merkle tree.
+/// A committed stack: the codeword and its Merkle tree, and the OOD sample's claim, which [`open`] discharges last.
 pub struct Committed {
     prover_data: ProverData,
     log_n: usize,
     log_inv_rate: usize,
+    ood: StackClaim,
 }
 
-/// Commit to the `2^log_n`-word stack whose lane blocks that carry data are `stack` at rate `2^-log_inv_rate`, and
-/// send the root. No OOD sample follows: the commitment is list binding (Annex B).
+/// Commit to the `2^log_n`-word stack whose lane blocks that carry data are `stack` at rate `2^-log_inv_rate`, send
+/// the root, and take the OOD sample that binds it: `z` of the stack's `log_n` variables, then the stack's MLE at `z`.
 pub fn commit(ps: &mut ProverState, stack: &[F64], log_n: usize, log_inv_rate: usize) -> Committed {
     let prover_data = whir::commit(stack, log_n, log_inv_rate);
     ps.add_root(&prover_data.root());
+    let low_point = ps.sample_vec(log_n);
+    ps.add_scalar(tracing::info_span!("OOD").in_scope(|| mle_eval_par(stack, &low_point)));
     Committed {
         prover_data,
         log_n,
         log_inv_rate,
+        ood: StackClaim { offset: 0, low_point },
     }
 }
 
-/// Open the committed stack at every point claim and every ring-switched claim, in one WHIR opening.
+/// Open the committed stack at every point claim, then the OOD sample's, and every ring-switched claim, in one WHIR
+/// opening.
 ///
 /// `stack` is the committed message, as given to [`commit`]; the opening frees it once level 0's rounds no longer read
 /// it.
@@ -87,9 +93,11 @@ pub fn open(
         prover_data,
         log_n,
         log_inv_rate,
+        ood,
     } = committed;
     let config = verifier::derive_config(log_n, log_inv_rate)
         .unwrap_or_else(|e| panic!("whir config for log_n={log_n}, log_inv_rate={log_inv_rate}: {e}"));
+    let point_claims = [point_claims, &[ood]].concat();
     let qkeccak = 1usize << ring.qkeccak_vars();
     assert!(ring.offset.is_multiple_of(qkeccak), "q_keccak is aligned");
     assert!(ring.offset + qkeccak <= 1 << log_n, "q_keccak lies inside the stack");
@@ -97,7 +105,7 @@ pub fn open(
         ring.points.iter().all(|point| point.len() == ring.qkeccak_vars()),
         "every ring claim is on q_keccak"
     );
-    for StackClaim { offset, low_point } in point_claims {
+    for StackClaim { offset, low_point } in &point_claims {
         assert!(
             offset + (1 << low_point.len()) <= 1 << log_n,
             "every claim lies inside the stack"
@@ -119,7 +127,7 @@ pub fn open(
 
     let lane_vars = log_n - INITIAL_FOLDING_FACTOR;
     let (terms, a) = tracing::info_span!("Basis")
-        .in_scope(|| basis::initial_basis(log_n, lane_vars, point_claims, point_lambdas, ring.offset, &rings));
+        .in_scope(|| basis::initial_basis(log_n, lane_vars, &point_claims, point_lambdas, ring.offset, &rings));
     whir::open(ps, &config, LaneRounds::new(stack, terms, a), prover_data);
 }
 
@@ -129,6 +137,33 @@ mod tests {
     use crate::whir::{Dense, FoldRounds};
     use primitives::multilinear::eq_table_serial;
     use rand::{Rng, SeedableRng, rngs::StdRng};
+
+    /// The OOD value sent is the zero-padded stack's MLE at the sampled point, written out one eq weight at a time.
+    #[test]
+    fn ood_value_is_the_padded_stack_evaluation() {
+        let mut rng = StdRng::seed_from_u64(0x919);
+        let (log_n, lane_vars) = (16, 10);
+        let stack: Vec<F64> = (0..13 << lane_vars).map(|_| rng.random()).collect();
+        let mut ps = ProverState::new([1; 4], [2; 4]);
+        let StackClaim { offset, low_point } = commit(&mut ps, &stack, log_n, 1).ood;
+        assert_eq!((offset, low_point.len()), (0, log_n));
+        let naive: F192 = stack
+            .iter()
+            .enumerate()
+            .map(|(j, &word)| {
+                let eq = low_point.iter().enumerate().fold(F192::ONE, |w, (i, &p)| {
+                    w * if (j >> i) & 1 == 1 { p } else { F192::ONE + p }
+                });
+                eq.mul_base(word)
+            })
+            .sum();
+        let proof = ps.into_proof();
+        assert_eq!(
+            proof[proof.len() - 24..],
+            verifier::E::new(naive.c0, naive.c1, naive.c2).to_bytes(),
+            "the value is sent last"
+        );
+    }
 
     /// The level-0 rounds on the factored weight send the messages of the dense rounds on the transposed stack and
     /// dense weight, and leave the same lane and weight, across claims inside one lane and spanning lanes, strides above the

@@ -10,7 +10,8 @@ public import Mathlib.LinearAlgebra.Lagrange
 # The additive Reed-Solomon code at rate one half is self-dual
 
 `doc/leanvm/body/d-novel-basis.tex` §sec:ntt-duality on the crate's domain: the `2^14` points
-`point b` of `K`, the span of `e_0 … e_13`, embedded in `E`, where the symbols live. Lemma
+`point b` of `K`, the span of `e_0 … e_13`, embedded in `E`, where the symbols live as memory words
+(`Symbol.toE`, `rowE`). Lemma
 lem:domain-sum (`sum_eval_eq_zero`): over a finite additive subgroup `D` of a field, the
 coefficient of `X^(|D|-1)` of a polynomial of degree below `|D|` is its sum over `D` divided by
 `∏_(d ∈ D, d ≠ 0) d`, by Lagrange interpolation, so a polynomial of degree at most `|D| - 2` sums
@@ -18,10 +19,10 @@ to zero. Corollary cor:rs-dual (`orthogonal_rsCode`): two codewords of degree be
 orthogonal, and the dimensions add up, so the code is its own dual. The novel basis spans the
 polynomials of `K[X]` of degree below `2^13` over `K`, so their monomials, which span those of
 `E[X]` over `E`: a word orthogonal to every `Xⱼ` on the domain is a codeword
-(`mem_rsCode_of_orthogonal`). The statement's encoding, Lagrange's formula on the payload points,
-is the evaluation of Mathlib's Lagrange interpolant (`encodeRow_eq_interpolate`), a polynomial of
-degree below `2^13`, so a codeword (`encodeRow_mem`), and a codeword is the encoding of its first
-half (`encodeRow_firstHalf`).
+(`mem_rsCode_of_orthogonal`). The statement's encoding, Lagrange's formula on the payload points
+limb by limb, is, on the symbols' words of `E`, the evaluation of Mathlib's Lagrange interpolant
+(`encodeRow_eq_interpolate`), a polynomial of degree below `2^13`, so a codeword (`encodeRow_mem`),
+and a row whose words are a codeword is the encoding of its first half (`encodeRow_firstHalf`).
 
 This module is part of the instantiation of Benedikt Wagner's framework for erasure code
 commitments (`PqDas`, ported from https://github.com/b-wagn/fv-pq-da) with LeanDA.
@@ -87,6 +88,38 @@ theorem basis_linearIndependent : LinearIndependent (ZMod 2) basis := by
 
 instance : Fact (LinearIndependent (ZMod 2) basis) := ⟨basis_linearIndependent⟩
 
+/-! ## Symbols as words of `E` -/
+
+theorem Symbol.toE_injective : Function.Injective Symbol.toE := fun a b h ↦ by
+  have h0 := congrArg LeanVM.Parameters.E.c0 h
+  have h1 := congrArg LeanVM.Parameters.E.c1 h
+  cases a; cases b
+  simp_all [Symbol.toE]
+
+theorem Symbol.toE_zero : (0 : Symbol).toE = 0 := by
+  rw [E.zero_def]; rfl
+
+theorem Symbol.toE_add (a b : Symbol) : (a + b).toE = a.toE + b.toE := by
+  rw [E.add_def]
+  simp only [Symbol.toE, add_zero]
+  rfl
+
+theorem Symbol.toE_smul (w : K) (a : Symbol) : (Symbol.smul w a).toE = ι w * a.toE := by
+  rw [algebraMap_apply_eq_ofK, ofK_def, E.mul_def]
+  simp only [Symbol.smul, Symbol.toE, E.c0_ofLimbs, E.c1_ofLimbs, E.c2_ofLimbs, mul_zero, zero_mul,
+    add_zero]
+
+theorem Symbol.toE_sum (l : List Symbol) : l.sum.toE = (l.map Symbol.toE).sum := by
+  induction l with
+  | nil => exact Symbol.toE_zero
+  | cons a l ih => rw [List.sum_cons, List.map_cons, List.sum_cons, Symbol.toE_add, ih]
+
+/-- A word of the code over `E`: `2^14` values, in domain order. -/
+abbrev ERow := Fin (2 ^ logM) → E
+
+/-- A row's symbols as words of `E`. -/
+def rowE (w : Row) : ERow := fun b ↦ (w b).toE
+
 /-! ## The domain -/
 
 theorem point_add (a b : ℕ) : point a + point b = point (a ^^^ b) := ofBits_add a b
@@ -144,23 +177,23 @@ theorem sum_eval_eq_zero {F : Type*} [Field F] [DecidableEq F] (S : Finset F)
 /-! ## The code -/
 
 /-- Evaluation on the domain, in domain order. -/
-noncomputable def evalDomain : E[X] →ₗ[E] Row where
+noncomputable def evalDomain : E[X] →ₗ[E] ERow where
   toFun P b := P.eval (ι (point b))
   map_add' P Q := by ext b; simp
   map_smul' a P := by ext b; simp
 
 /-- **The Reed-Solomon code** `RS[E, S_14, 2^13]`: the values of the polynomials of degree below
 `2^13` on the domain. -/
-noncomputable def rsCode : Submodule E Row :=
+noncomputable def rsCode : Submodule E ERow :=
   LinearMap.range (evalDomain.domRestrict (degreeLT E (2 ^ 13)))
 
-theorem mem_rsCode {w : Row} : w ∈ rsCode ↔ ∃ P ∈ degreeLT E (2 ^ 13), evalDomain P = w := by
+theorem mem_rsCode {w : ERow} : w ∈ rsCode ↔ ∃ P ∈ degreeLT E (2 ^ 13), evalDomain P = w := by
   simp [rsCode]
 
 /-- The dot product of rows. -/
-noncomputable def dotForm : LinearMap.BilinForm E Row := dotProductBilin E E
+noncomputable def dotForm : LinearMap.BilinForm E ERow := dotProductBilin E E
 
-theorem dotForm_apply (u v : Row) : dotForm u v = ∑ b, u b * v b := by
+theorem dotForm_apply (u v : ERow) : dotForm u v = ∑ b, u b * v b := by
   simp only [dotForm, dotProductBilin_apply_apply, dotProduct]
 
 theorem dotForm_nondegenerate : dotForm.Nondegenerate := by
@@ -228,10 +261,11 @@ noncomputable abbrev novelX (u : Fin (2 ^ 13)) : K[X] :=
   AdditiveNTT.Xⱼ (ZMod 2) basis 13 (by norm_num) u
 
 /-- A word's products with a polynomial of `K[X]` on the domain. -/
-noncomputable def pairingSum (w : Row) (Q : K[X]) : E := ∑ b : Fin (2 ^ 14), ι (Q.eval (point b)) * w b
+noncomputable def pairingSum (w : ERow) (Q : K[X]) : E :=
+  ∑ b : Fin (2 ^ 14), ι (Q.eval (point b)) * w b
 
 /-- `pairingSum`, `K`-linear in the polynomial. -/
-noncomputable def pairing (w : Row) : K[X] →ₗ[K] E where
+noncomputable def pairing (w : ERow) : K[X] →ₗ[K] E where
   toFun := pairingSum w
   map_add' P Q := by simp only [pairingSum, eval_add, map_add, add_mul, Finset.sum_add_distrib]
   map_smul' a P := by
@@ -239,13 +273,13 @@ noncomputable def pairing (w : Row) : K[X] →ₗ[K] E where
     refine Finset.sum_congr rfl fun b _ ↦ ?_
     rw [eval_smul, smul_eq_mul, map_mul, Algebra.smul_def, mul_assoc]
 
-theorem pairing_apply (w : Row) (Q : K[X]) : pairing w Q = pairingSum w Q := by
+theorem pairing_apply (w : ERow) (Q : K[X]) : pairing w Q = pairingSum w Q := by
   simp only [pairing, LinearMap.coe_mk, AddHom.coe_mk]
 
 /-- A word orthogonal on the domain to every novel basis polynomial is a codeword: it is then
 orthogonal to every monomial below `2^13`, and the polynomials of `E[X]` of degree below `2^13`
 are their combinations. -/
-theorem mem_rsCode_of_orthogonal {w : Row}
+theorem mem_rsCode_of_orthogonal {w : ERow}
     (h : ∀ u : Fin (2 ^ 13), ∑ b : Fin (2 ^ 14), ι ((novelX u).eval (point b)) * w b = 0) :
     w ∈ rsCode := by
   rw [← orthogonal_rsCode, LinearMap.BilinForm.mem_orthogonal_iff]
@@ -278,10 +312,10 @@ theorem point_injOn :
   intro a _ b _ h
   exact Fin.ext (ofBits_inj (by omega) (by omega) (ι.injective h))
 
-/-- The polynomial of `E[X]` of degree below `2^13` taking the payload's values on the points
+/-- The polynomial of `E[X]` of degree below `2^13` taking the payload's words on the points
 `0 … 2^13 - 1`: Mathlib's Lagrange interpolant. -/
 noncomputable def interpolate (p : Payload) : E[X] :=
-  Lagrange.interpolate Finset.univ (fun a : Fin (2 ^ logK) ↦ ι (point a)) p
+  Lagrange.interpolate Finset.univ (fun a : Fin (2 ^ logK) ↦ ι (point a)) fun a ↦ (p a).toE
 
 /-- The statement's `ℓ_a` is Mathlib's Lagrange basis polynomial, evaluated. -/
 theorem lagrangeBasis_eq (a : Fin (2 ^ logK)) (x : K) :
@@ -294,33 +328,38 @@ theorem lagrangeBasis_eq (a : Fin (2 ^ logK)) (x : K) :
     eval_X, eval_C, ← map_sub, ← map_sub, CharTwo.sub_eq_add, CharTwo.sub_eq_add, map_mul,
     map_inv₀, mul_comm]
 
-/-- **The statement's encoding is the Lagrange interpolant's values** on the domain. -/
+/-- **The statement's encoding is the Lagrange interpolant's values** on the domain, its symbols
+read as words of `E`. -/
 theorem encodeRow_eq_interpolate (p : Payload) (b : Fin (2 ^ 14)) :
-    encodeRow p b = (interpolate p).eval (ι (point b)) := by
-  rw [encodeRow, List.sum_ofFn, interpolate, Lagrange.interpolate_apply, eval_finsetSum]
+    (encodeRow p b).toE = (interpolate p).eval (ι (point b)) := by
+  rw [encodeRow, Symbol.toE_sum, List.map_ofFn, List.sum_ofFn, interpolate,
+    Lagrange.interpolate_apply, eval_finsetSum]
   refine Finset.sum_congr rfl fun a _ ↦ ?_
-  rw [eval_mul, eval_C, ← lagrangeBasis_eq, mul_comm]
-  rfl
+  rw [Function.comp_apply, Symbol.toE_smul, eval_mul, eval_C, ← lagrangeBasis_eq, mul_comm]
 
 theorem interpolate_mem (p : Payload) : interpolate p ∈ degreeLT E (2 ^ 13) := by
   rw [mem_degreeLT]
-  refine (Lagrange.degree_interpolate_lt (s := Finset.univ) (r := p) point_injOn).trans_eq ?_
+  refine (Lagrange.degree_interpolate_lt (s := Finset.univ) (r := fun a ↦ (p a).toE)
+    point_injOn).trans_eq ?_
   rw [Finset.card_univ, Fintype.card_fin]
 
-theorem encodeRow_mem (p : Payload) : encodeRow p ∈ rsCode :=
+theorem encodeRow_mem (p : Payload) : rowE (encodeRow p) ∈ rsCode :=
   mem_rsCode.mpr
     ⟨interpolate p, interpolate_mem p, funext fun b ↦ (encodeRow_eq_interpolate p b).symm⟩
 
-/-- A codeword is the encoding of its first half. -/
-theorem encodeRow_firstHalf {w : Row} (hw : w ∈ rsCode) :
+/-- A row whose words are a codeword is the encoding of its first half. -/
+theorem encodeRow_firstHalf {w : Row} (hw : rowE w ∈ rsCode) :
     encodeRow (fun a ↦ w (Fin.castLE (by norm_num) a)) = w := by
-  obtain ⟨P, hP, rfl⟩ := mem_rsCode.mp hw
-  have hint : interpolate (fun a ↦ evalDomain P (Fin.castLE (by norm_num) a)) = P := by
-    refine (Lagrange.eq_interpolate_of_eval_eq _ point_injOn ?_ fun a _ ↦ rfl).symm
+  obtain ⟨P, hP, hPw⟩ := mem_rsCode.mp hw
+  have hint : interpolate (fun a ↦ w (Fin.castLE (by norm_num) a)) = P := by
+    refine (Lagrange.eq_interpolate_of_eval_eq _ point_injOn ?_ fun a _ ↦ by
+      have h := congrFun hPw (Fin.castLE (by norm_num) a)
+      exact h).symm
     simpa using mem_degreeLT.mp hP
   funext b
+  refine Symbol.toE_injective ?_
   rw [encodeRow_eq_interpolate, hint]
-  rfl
+  exact congrFun hPw b
 
 end
 

@@ -296,7 +296,7 @@ theorem verifyExecution_shaped {c : BytecodeClaim} {bytecode : List K} {publicIn
       2 ^ c.bytecodePoint.length = bytecode.length := by
   unfold verifyExecutionClaims at h
   obtain ⟨⟨layout, r⟩, hl, h⟩ := VerifierProgram.returns_bind h
-  obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
+  iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨_, hb, h⟩ := VerifierProgram.returns_bind h
   iterate 2 obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h
   obtain ⟨⟨_, _, _⟩, -, h⟩ := VerifierProgram.returns_bind h

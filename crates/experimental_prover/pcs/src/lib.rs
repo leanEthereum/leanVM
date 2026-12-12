@@ -6,6 +6,7 @@
 
 pub mod merkle;
 pub mod ntt;
+pub mod ood;
 pub mod pack;
 pub mod ring_switch;
 pub mod stack_open;
