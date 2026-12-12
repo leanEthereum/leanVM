@@ -161,16 +161,6 @@ theorem jccStep {aw w : Width} {cc : CondCode} {name : Label} {target : Int64}
   rw [@Kraken.Labels.label!_of_label? e.labels _ _ label]
   revert post; cases cc.interp s.status <;> exact id
 
-/-- The step of `jmp` to the label `name`, bound to `target`. -/
-theorem jmpLabelStep {name : Label} {target : Int64}
-    (h : Executes e pc ⟨.instr (.regular .W64 .W64
-      (.jmp (.rel (.sub (.label name) .after_current_instruction)))), n⟩)
-    (label : e.labels.label? name = some target) (s : MachineData) (P : MachineState → Prop)
-    (post : P ⟨s, target⟩) : step1 e ⟨s, pc⟩ P := by
-  rw [h]; interpret
-  rw [@Kraken.Labels.label!_of_label? e.labels _ _ label]
-  simpa [_root_.Int64.add_sub_cancel_left] using post
-
 /-- The step of `sub %r,%d` on 64-bit registers, the flags any value. -/
 theorem sub64RRStep {d r : Reg64}
     (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.sub (.reg (.low d .W64)) (.regOrMem (.reg (.low r .W64))))), n⟩)
