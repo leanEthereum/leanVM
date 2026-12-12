@@ -78,11 +78,11 @@ theorem verify_sub_completeHon {bytecode : List K} (hbl : bytecode.length = 2 ^ 
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»
           (namedP fs (vsNamesA S.μs S.d fn_idx% «certify_placement» fn_idx% «verify_tables» (Whir.openName S.μs)
-            fn_idx% «check_opening_terminal») (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b)
+            fn_idx% «check_opening_terminal») (vsBsE fs S.μs S.τ Krho Bg B14 W b)
             ((vsPsE P).map (· rd))) t ∧
         ∃ σ ks, t = .node fn_idx% «verify_sub» σ vsSizes ks ∧
           vsQnV S fs cert sqE (S.honQAt fs cert sqE) (fun _ ↦ S.ownW) args rd σ) ∧ ExE rd t)
-      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b).sum) := by
+      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.τ Krho Bg B14 W b).sum) := by
   have hd := (S.vsRunFacts hbl).hd.1
   refine verify_sub_completeO (S.vsRunFacts hbl) (S.vsSigFacts hbl) hfit hap hinj hκ sqE (S.honQAt fs cert sqE)
     (fun _ ↦ S.ownW) (fun _ ↦ hown) (fun _ ↦ S.vsOwnShape hbl) (fun _ ↦ rfl) Lin hexp args hl
