@@ -8,6 +8,8 @@
 module
 
 public import LeanVM.Guest.Lift.OsCallees
+public import LeanVM.Guest.B1.Fs.Message
+public import LeanVM.Guest.B1.Fs.TailRoundP
 public import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Bits.GrindPlaced
 public import LeanVM.Guest.Data.NameStrings
@@ -21,7 +23,12 @@ public import LeanVM.Guest.Data.NameStrings
 with its meaning `OsKind.Pre` and its loads `OsKind.spec`). `decode_query_windows`, the
 `opening_queries` specializations and the loop helpers are the other callees, placed apart.
 `osKindTable_ok`: every entry names a deployed specialization of its kind (a kernel check), so
-`kindD`: a named callee is complete placed on its meaning, its loads in the caller's words.
+`kindD`: a named leaf callee (`OsKind.leaf`: `verify_merkle_cap`, `fold_final_msg`, `is_zero`) is
+complete placed on its meaning, its loads in the caller's words. The Fiat-Shamir callees
+(`opening_tail_round`, `opening_message`, `squeeze_point_from`) each return a pointer to their own
+state run, so they are no leaves: their placed completeness hands back that run
+(`Fs/TailRoundC`, `Fs/SqueezePointC`). Their loads (`OsKind.spec`) read the sponge's run at the
+argument pointer, its thirteen cells.
 
 `FixedReads`, `fixedReads_region`: loads whose words every memory holding the caller's words
 holds the same lie in their region. `osCR rd Sp X`: the call relation of the memory `rd`, each
@@ -59,14 +66,19 @@ def OsKind.Pre : OsKind → Reader → List E → List E → Prop
   | .ffm n => MeaningFoldFinalMsg n
   | .iz => fun _ ↦ MeaningIsZero
 
-/-- A kind's loads. -/
+/-- A kind's loads: the argument index and the words read from it. -/
 def OsKind.spec : OsKind → List (ℕ × ℕ)
-  | .tail => tailSpec
-  | .msg n nonce => msgSpec n nonce
-  | .spf n => spfSpec n
+  | .tail => [(0, 13), (1, 2)]
+  | .msg n nonce => [(0, 13), (1, n + nonce), (2, n)]
+  | .spf n => [(0, 13), (2, n)]
   | .cap d => merkleCapSpec d
   | .ffm n => foldFinalSpec n
   | .iz => []
+
+/-- A kind whose callee is a leaf: it returns no pointer into its own frame. -/
+def OsKind.leaf : OsKind → Bool
+  | .cap _ | .ffm _ | .iz => true
+  | _ => false
 
 /-- The named callees and their kinds. -/
 def osKindTable : List (FnId × OsKind) :=
@@ -120,22 +132,12 @@ theorem osKindEntry_ok {f : FnId} {K : OsKind} (hK : osKindOf f = some K) :
     osKindEntryOk (f, K) = true :=
   List.all_eq_true.mp osKindTable_ok _ (os_mem_of_lookup osKindTable hK)
 
-/-- **A named callee is complete placed on its meaning, its loads in the caller's words.** -/
+/-- **A named leaf callee is complete placed on its meaning, its loads in the caller's words.** -/
 theorem kindD (h : OsCalleesRegD fs cert κ) {f : FnId} {K : OsKind}
-    (hK : osKindOf f = some K) : CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) := by
+    (hK : osKindOf f = some K) (hl : K.leaf = true) : CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) := by
   have he := osKindEntry_ok hK
   cases K with
-  | tail =>
-    simp only [osKindEntryOk, beq_iff_eq] at he
-    subst he; exact h.tail
-  | msg n nonce =>
-    simp only [osKindEntryOk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at he
-    obtain ⟨hm, rfl⟩ := he
-    exact h.msg _ hm
-  | spf n =>
-    simp only [osKindEntryOk, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at he
-    obtain ⟨hm, rfl⟩ := he
-    exact h.spf _ hm
+  | tail | msg _ _ | spf _ => simp [OsKind.leaf] at hl
   | cap d =>
     simp only [osKindEntryOk, decide_eq_true_eq] at he
     exact h.merkleCap _ he
@@ -146,11 +148,11 @@ theorem kindD (h : OsCalleesRegD fs cert κ) {f : FnId} {K : OsKind}
     simp only [osKindEntryOk, beq_iff_eq] at he
     subst he; exact h.iz
 
-/-- **Every named callee is complete placed on its meaning, its loads in the caller's words**, on
-memories defined below `2^κ`. -/
-theorem kindD_holds {f : FnId} {K : OsKind} (hK : osKindOf f = some K) :
+/-- **Every named leaf callee is complete placed on its meaning, its loads in the caller's words**,
+on memories defined below `2^κ`. -/
+theorem kindD_holds {f : FnId} {K : OsKind} (hK : osKindOf f = some K) (hl : K.leaf = true) :
     CompleteRelRegD fs cert κ f K.Pre (RegPtrs K.spec) :=
-  kindD (osCalleesRegD_holds κ) hK
+  kindD (osCalleesRegD_holds κ) hK hl
 
 /-! ## Fixed loads -/
 

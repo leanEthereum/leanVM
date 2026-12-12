@@ -15,9 +15,9 @@ public import LeanVM.Guest.B1.Fwd.Eval
 
 The checker (`Fwd.chk`) accepts `vkT` but for the five checks `b·b = b` pinning the bits of `y`
 (`pinB`), which define nothing. `vkEvL`: the body without them; `vkσ rd w args`: it evaluated
-(`Fwd.ev`) from the arguments, the oracle `w` giving the bits, the buffers' bases and the callees'
-returns. Every statement of the body but the pins satisfies its equations with the stores `vkSt`
-(`vk_good`), and the parameters are the arguments (`vk_param`).
+(`Fwd.ev`) from the eleven arguments, the oracle `w` giving the bits, the buffers' bases, the
+`KECCAK` outputs and the callees' returns. Every statement of the body but the pins satisfies its
+equations with the stores `vkSt` (`vk_good`), and the parameters are the arguments (`vk_param`).
 -/
 
 namespace LeanVM.Guest.B1.VerifySub
@@ -35,10 +35,13 @@ def pinB : Stmt → Bool
 /-- The body but its pinned bits. -/
 def vkEvL : List Stmt := vkT.filter fun s ↦ !pinB s
 
-theorem vk_chk : Fwd.chk 13 vkEvL = some 3368 := by decide +kernel
+/-- `verify_keccak`'s number of parameters. -/
+abbrev vkNParams : ℕ := 11
+
+theorem vk_chk : Fwd.chk vkNParams vkEvL = some 3415 := by decide +kernel
 
 /-- The stores of the body. -/
-def vkSt : List Atom := storesOf 13 vkEvL
+def vkSt : List Atom := storesOf vkNParams vkEvL
 
 /-- **The honest valuation of `verify_keccak`.** -/
 noncomputable def vkσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
@@ -47,17 +50,17 @@ noncomputable def vkσ (rd : Reader) (w : ℕ → E) (args : List E) : Val :=
 section
 variable {rd : Reader} {w : ℕ → E} {args : List E}
 
-theorem vk_goodL (hl : args.length = 13) : ∀ s ∈ vkEvL, GoodS rd vkSt w (vkσ rd w args) s := by
+theorem vk_goodL (hl : args.length = vkNParams) : ∀ s ∈ vkEvL, GoodS rd vkSt w (vkσ rd w args) s := by
   have h := (ev_spec rd w vkEvL args (by rw [hl]; exact vk_chk)).2.2
   rw [hl] at h
   exact h
 
 /-- **Every statement of the body but the pins satisfies its equations.** -/
-theorem vk_good (hl : args.length = 13) {s : Stmt} (hs : s ∈ vkT) (hp : pinB s = false) :
+theorem vk_good (hl : args.length = vkNParams) {s : Stmt} (hs : s ∈ vkT) (hp : pinB s = false) :
     GoodS rd vkSt w (vkσ rd w args) s :=
   vk_goodL hl s (List.mem_filter.mpr ⟨hs, by simp [hp]⟩)
 
-theorem vk_param (hl : args.length = 13) {i : ℕ} (hi : i < 13) :
+theorem vk_param (hl : args.length = vkNParams) {i : ℕ} (hi : i < vkNParams) :
     vkσ rd w args (.n i) = args.getD i 0 :=
   ev_params rd w (by rw [hl]; exact vk_chk) (by rw [hl]; exact hi)
 

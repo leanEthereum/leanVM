@@ -35,7 +35,7 @@ theorem climbSteps_fst : ∀ (ss : List Digest256) (idx : ℕ) (node : Digest256
       true_and]
     refine List.map_congr_left fun l _ => ?_
     simp only [Function.comp_apply, List.take_succ_cons, climbD_cons, List.getD_cons_succ,
-      Nat.div_div_eq_div_mul, pow_succ']
+      Nat.div_div_eq_div_mul, pow_succ', hashPair]
 
 /-- **`climbD` reads the position's low bits only.** -/
 theorem climbD_mod : ∀ (ss : List Digest256) (x : Digest256) (q q' : ℕ),

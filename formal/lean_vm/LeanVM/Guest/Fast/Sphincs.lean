@@ -1,286 +1,436 @@
 module
 
-import LeanVM.Guest.Fast.SpWots
-public import LeanVM.Guest.Fast.Common
-public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Sig.SphincsSig
-public import LeanVM.Guest.B1.Sig.Bytes
-public import LeanVM.Ram.Lang.Rewrite
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
-public import LeanVM.Guest.Data.NameStrings
-public import LeanVM.Guest.Fast.Wots
-public import LeanVM.Guest.Fast.SpWotsTables
+public import LeanVM.Guest.B1.Sig.SpLayerRef
+public import LeanVM.Guest.B1.Sig.SpNameToExpr
+public import LeanVM.Guest.Fast.Owns
 
 /-!
-# leanSPHINCS's signature reader, computable
+# leanSPHINCS's cells and signature reader, computable
 
-`verify_sig_lean_sphincs` (its template
-`B1/Sig/SphincsT.lean`, at leanVM main 40f877dc) hints the randomizer, each FORS tree's secret and the
-ordered children on its climb, each layer's counter and the ordered children on its path into its
-own frame, at cells its body fixes, and calls `sp_wots` once a
-layer, whose frame holds the layer's chain starts at cells its digit words select (`spStartAt`,
-`Fast/SpWots.lean`). The reader takes `verify_sig_lean_sphincs`' valuation `σ` and the three
-`sp_wots` frames `w0`, `w1`, `w2`:
+The leanSPHINCS check is inline in `main`'s raw-signature loop `main_loop3` and calls `sp_layer` once
+a layer, so what soundness reads (`B1/Sig/SphincsSig.lean`) is read off an iteration's valuation `σ`
+and the three calls' frames `τ l`: each name of the check's reference (`SphName`) at the value of
+`main_loop3` that owns it in the link's map, each name of `sp_layer`'s (`LName`) at the value of
+`sp_layer` that owns it in its own, a dispatch's arm the exponent of its word (`logGTWith`). The
+owners are two tables (`SpTabs`), entry `j` owning the name `spWordName j`, `slWordName j`:
 
-* `forsOpeningA T σ c`: FORS tree `c`'s opening, its secret at `spForsBase c`, at each height
-  `z` the hinted child the bit does not name (`sibN`), the pair's and the bit's cells off the
-  tables `T.forsKid`, `T.forsBit` (row `c`, entry `z`);
-* `layerA T σ w l layer`: layer `l`'s counter (the cell `sp_from_bytes` folds), its chain
-  starts off `sp_wots`' frame `w` (`cwCellA` over `sp_wots`' tables), its path (the pairs' and
-  bits' cells off `T.pathKid`, `T.pathBit`, row `l`);
-* `sphincsSigOfA T σ w0 w1 w2`, its layers by `depFin3` (the compiler's dependent function of
-  `Fin 3`); `spWotsArgs σ l`, `spWotsRets σ l`: the words of layer `l`'s call of `sp_wots`
-  (`PK.seed`, the key's two address cells, the encoding's first cell; the leaf), by which the
-  frame map finds its frame;
-* **`sphincsSigOfN_eq`**: off the frame map re-keyed by index, the reader is B1's witness
-  `sphincsSigOf` (`B1/Sig/SphincsSig.lean`): the template's positions checked by the kernel
-  (`sForsPositions`, `sPathPositions`, `sLayerPositions`), the chain starts by
-  `spStartAt_eq_cwCell`.
+* `words`, `main_loop3`'s: the claim's cells `c 0..7` (entries `0` to `7`), the randomizer's words
+  `rand 0..2` (`8` to `10`), each FORS tree's secret `fsec ch 0..1` (`11 + 2 ch`) and siblings
+  `fsib ch 0..19` (`43 + 20 ch`), each layer's siblings `sib l k` (`363 + 10 l + k`), and the names
+  layer `l`'s call's words read (`spLayerArgs`, `spLayerRetNames`, `spNameIdx`): the index's pieces
+  `hx 0..4` (`419` to `423`), `g 0..2` (`424` to `426`), `signed l j` (`427 + 2 l + j`), `bb` (`433`),
+  `leaf l j` (`434 + 2 l + j`), then the claim's hinted `c 15` (`440`), which the claim's third cell
+  adds to `c 2`;
+* `layer`, `sp_layer`'s: the digits `dig 0..35` (`0` to `35`), the counter's bytes `ctr 0..3`
+  (`36` to `39`), the grid's edge `lane` (`40`) and hinted cells `st 1..40` (`41` to `80`), the
+  grid's terms read through them (`slSt`, `slNameA`), and the hinted start's two cells
+  `cv i v 0`, `cv i v 1` of chain `i` in arm `v < 15` of its digit's dispatch (`81 + 32 i + 2 v + u`).
 
-`SpTabs`, `spTabs`: the tables as arrays, built once by the caller.
+`spSigOfA T σ τ` is `spSigOf` of the maps' names (`spSigOfA_eq`); the reader reads layer `l`'s
+frame at its call's words off `σ` (`spLayerArgsA`, `spLayerRetsA`: the call's terms evaluated at the
+names read, `spLayerArgsA_eq`).
 -/
 
 namespace LeanVM.Guest.Fast
 
-open LeanVM.Parameters LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.B1 LeanVM.Guest.B1.Sig
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Guest.Ref
+open LeanVM.Guest.B1.Sig
 
 @[expose] public section
 
-/-- FORS tree `c`'s hinted pair at height `z` (`sForsKid c z`): row `c`, entry `z`. -/
-def spForsKids : List (List Nat) := [
-  [1393, 1410, 1424, 1438, 1452, 1466, 1480, 1494, 1508, 1522],
-  [1542, 1559, 1575, 1589, 1603, 1617, 1631, 1645, 1659, 1673],
-  [1695, 1712, 1728, 1744, 1758, 1772, 1786, 1800, 1814, 1828],
-  [1850, 1867, 1883, 1899, 1913, 1927, 1941, 1955, 1969, 1983],
-  [2005, 2022, 2038, 2054, 2070, 2084, 2098, 2112, 2126, 2140],
-  [2162, 2179, 2195, 2211, 2227, 2241, 2255, 2269, 2283, 2297],
-  [2319, 2336, 2352, 2368, 2384, 2398, 2412, 2426, 2440, 2454],
-  [2476, 2493, 2509, 2525, 2541, 2555, 2569, 2583, 2597, 2611],
-  [2633, 2650, 2666, 2682, 2698, 2714, 2728, 2742, 2756, 2770],
-  [2792, 2809, 2825, 2841, 2857, 2873, 2887, 2901, 2915, 2929],
-  [2951, 2968, 2984, 3000, 3016, 3032, 3046, 3060, 3074, 3088],
-  [3110, 3127, 3143, 3159, 3175, 3191, 3205, 3219, 3233, 3247],
-  [3269, 3286, 3302, 3318, 3334, 3350, 3364, 3378, 3392, 3406],
-  [3428, 3445, 3461, 3477, 3493, 3509, 3523, 3537, 3551, 3565],
-  [3587, 3604, 3620, 3636, 3652, 3668, 3682, 3696, 3710, 3724],
-  [3746, 3763, 3779, 3795, 3811, 3827, 3841, 3855, 3869, 3883],
-  [3905, 3922, 3938, 3954, 3970, 3986, 4002, 4016, 4030, 4044],
-  [4066, 4083, 4099, 4115, 4131, 4147, 4163, 4177, 4191, 4205],
-  [4227, 4244, 4260, 4276, 4292, 4308, 4324, 4338, 4352, 4366],
-  [4388, 4405, 4421, 4437, 4453, 4469, 4485, 4499, 4513, 4527],
-  [4549, 4566, 4582, 4598, 4614, 4630, 4646, 4660, 4674, 4688],
-  [4710, 4727, 4743, 4759, 4775, 4791, 4807, 4821, 4835, 4849],
-  [4871, 4888, 4904, 4920, 4936, 4952, 4968, 4982, 4996, 5010],
-  [5032, 5049, 5065, 5081, 5097, 5113, 5129, 5143, 5157, 5171]]
-
-/-- The bit `is_child` reads at FORS tree `c`'s height `z` (`sForsBit (10 c + z)`). -/
-def spForsBits : List (List Nat) := [
-  [42, 43, 28, 29, 30, 31, 32, 33, 34, 35],
-  [48, 49, 50, 51, 36, 37, 38, 39, 40, 41],
-  [54, 55, 56, 57, 58, 59, 44, 45, 46, 47],
-  [60, 61, 62, 63, 64, 65, 66, 67, 52, 53],
-  [82, 83, 68, 69, 70, 71, 72, 73, 74, 75],
-  [88, 89, 90, 91, 76, 77, 78, 79, 80, 81],
-  [94, 95, 96, 97, 98, 99, 84, 85, 86, 87],
-  [100, 101, 102, 103, 104, 105, 106, 107, 92, 93],
-  [122, 123, 108, 109, 110, 111, 112, 113, 114, 115],
-  [128, 129, 130, 131, 116, 117, 118, 119, 120, 121],
-  [134, 135, 136, 137, 138, 139, 124, 125, 126, 127],
-  [140, 141, 142, 143, 144, 145, 146, 147, 132, 133],
-  [162, 163, 148, 149, 150, 151, 152, 153, 154, 155],
-  [168, 169, 170, 171, 156, 157, 158, 159, 160, 161],
-  [174, 175, 176, 177, 178, 179, 164, 165, 166, 167],
-  [180, 181, 182, 183, 184, 185, 186, 187, 172, 173],
-  [202, 203, 188, 189, 190, 191, 192, 193, 194, 195],
-  [208, 209, 210, 211, 196, 197, 198, 199, 200, 201],
-  [214, 215, 216, 217, 218, 219, 204, 205, 206, 207],
-  [220, 221, 222, 223, 224, 225, 226, 227, 212, 213],
-  [242, 243, 228, 229, 230, 231, 232, 233, 234, 235],
-  [248, 249, 250, 251, 236, 237, 238, 239, 240, 241],
-  [254, 255, 256, 257, 258, 259, 244, 245, 246, 247],
-  [260, 261, 262, 263, 264, 265, 266, 267, 252, 253]]
-
-/-- Layer `l`'s hinted pair at path level `j` (`sPathKid l j`). -/
-def spPathKids : List (List Nat) := [
-  [5297, 5310, 5323, 5336, 5349, 5362, 5375, 5388],
-  [5455, 5468, 5481, 5494, 5507, 5520, 5533, 5546],
-  [5611, 5628, 5642, 5656, 5670, 5684, 5698, 5712, 5726, 5740]]
-
-/-- The bit `is_child` reads at layer `l`'s level `j` (`sLeafBit (8 l + j)`). -/
-def spPathBits : List (List Nat) := [
-  [292, 293, 294, 295, 296, 297, 298, 299],
-  [284, 285, 286, 287, 288, 289, 290, 291],
-  [276, 277, 278, 279, 280, 281, 282, 283, 268, 269]]
-
-
-/-- `verify_sig_lean_sphincs`' and `sp_wots`' tables, as arrays: the lanes of `g^k` (`gLanes`),
-`sp_wots`' groups' selector cells and chain starts' tables, the FORS trees' and the layers' pairs
-and bits. -/
+/-- leanSPHINCS's owner tables, as arrays, and the lanes of `g^k`. -/
 structure SpTabs where
   lanes : List ℕ
-  sel : Array ℕ
-  first : Array (Array ℕ)
-  rest : Array (Array ℕ)
-  last : Array (Array ℕ)
-  forsKid : Array (Array ℕ)
-  forsBit : Array (Array ℕ)
-  pathKid : Array (Array ℕ)
-  pathBit : Array (Array ℕ)
+  words : Array ℕ
+  layer : Array ℕ
 
-/-- **The tables**, built from the literals. -/
-def spTabs : SpTabs := ⟨gLanes, spSel.toArray, tabA spFirst, tabA spRest, tabA spLast,
-  tabA spForsKids, tabA spForsBits, tabA spPathKids, tabA spPathBits⟩
+/-! ## The tables' layout -/
 
-/-- FORS tree `c`'s base: its secret's cell (`sForsBase`), 9 values before its first pair. Tree
-`k`'s width is `149 + 2·([k ≠ 0] + bitlen k)` (`sp_fors_at`'s constants, nonzero at the root for
-`k ≠ 0` and at heights `2..9` while `k >>> (z - 2) ≠ 0`), so the bases are linear on each run of
-equal bit lengths; arithmetic, as the decoder computes it cheaply (`sForsPositions` checks it). -/
-def spForsBase (c : ℕ) : ℕ :=
-  if c = 0 then 1384 else if c < 2 then 1533 else if c < 4 then 1686 + 155 * (c - 2)
-  else if c < 8 then 1996 + 157 * (c - 4) else if c < 16 then 2624 + 159 * (c - 8)
-  else 3896 + 161 * (c - 16)
+/-- The entry of FORS tree `ch`'s secret cell `j`. -/
+def spFsecIdx (ch j : ℕ) : ℕ := 11 + 2 * ch + j
+/-- The entry of FORS tree `ch`'s sibling cell `k`. -/
+def spFsibIdx (ch k : ℕ) : ℕ := 43 + 20 * ch + k
+/-- The entry of layer `l`'s sibling cell `k`. -/
+def spSibIdx (l k : ℕ) : ℕ := 363 + 10 * l + k
+/-- The number of `words`' entries. -/
+def spWordsSize : ℕ := 441
 
-/-- **FORS tree `c`'s opening**, off `verify_sig_lean_sphincs`' valuation. -/
-def forsOpeningA (T : SpTabs) (σ : Val) (c : ℕ) : Sphincs.ForsTreeOpening :=
-  ⟨cellVal (σ (.n (spForsBase c))),
-    fun z ↦ cellVal (sibN σ (offAtA T.forsBit c z.val) (offAtA T.forsKid c z.val))⟩
+/-- The name of `words`' entry `j`. -/
+def spWordName (j : ℕ) : Option SphName :=
+  if j < 8 then some (.c j) else if j < 11 then some (.rand (j - 8))
+  else if j < 43 then some (.fsec ((j - 11) / 2) ((j - 11) % 2))
+  else if j < 363 then some (.fsib ((j - 43) / 20) ((j - 43) % 20))
+  else if j < 383 then some (.sib ((j - 363) / 10) ((j - 363) % 10))
+  else if j < 419 then some (.sib 2 (j - 383))
+  else if j < 424 then some (.hx (j - 419))
+  else if j < 427 then some (.g (j - 424))
+  else if j < 433 then some (.signed ((j - 427) / 2) ((j - 427) % 2))
+  else if j < 434 then some .bb
+  else if j < 440 then some (.leaf ((j - 434) / 2) ((j - 434) % 2))
+  else if j = 440 then some (.c 15)
+  else none
 
-/-- Layer `l`'s base (`sLayerBase`): its counter at `+ 36`, its encoding at `+ 46`, its leaf at
-`+ 47`, the top layer's (`l / 2 = 1`) one and two further (its `A0` set before its encoding and
-its call). -/
-def spLayerBase (l : ℕ) : ℕ := if l = 0 then 5249 else if l = 1 then 5407 else 5561
-def spCtr (l : ℕ) : ℕ := spLayerBase l + 36
-def spEnc (l : ℕ) : ℕ := spLayerBase l + 46 + l / 2
-def spLeaf (l : ℕ) : ℕ := spLayerBase l + 47 + l / 2 + l / 2
+/-- The entry of chain `i`'s start cell `u` in arm `v`. -/
+def slCvIdx (i v u : ℕ) : ℕ := 81 + 32 * i + 2 * v + u
+/-- The number of `layer`'s entries. -/
+def slWordsSize : ℕ := slCvIdx 36 0 0
 
-/-- Layer `l`'s key's address cells (`sA0Of`, `sA1Of`). -/
-def spA0 (l : ℕ) : ℕ := if l = 0 then 1379 else if l = 1 then 5404 else 5609
-def spA1 (l : ℕ) : ℕ := if l = 0 then 1381 else if l = 1 then 5406 else 5560
+/-- The name of `layer`'s entry `j`; a chain's start in its top arm is none. -/
+def slWordName (j : ℕ) : Option LName :=
+  if j < 36 then some (.dig j) else if j < 40 then some (.ctr (j - 36))
+  else if j = 40 then some .lane else if j < 81 then some (.st (j - 40))
+  else if j < slWordsSize then
+    if (j - 81) % 32 / 2 = 15 then none
+    else some (.cv ((j - 81) / 32) ((j - 81) % 32 / 2) ((j - 81) % 2))
+  else none
 
-/-- **Layer `l`'s signature**: its counter's cell, its `sp_wots` frame `w`, its path's pairs and
-bits (row `l` of the tables). -/
-def layerA (T : SpTabs) (σ w : Val) (l : ℕ) (layer : Sphincs.Layer) :
-    Sphincs.LayerSignature layer :=
-  ⟨BitVec.ofNat 32 (beWordAt 0 (cellNat (σ (.n (spCtr l))))),
-    fun i ↦ cellVal (w (.n (cwCellA T.lanes 21 T.sel T.first T.rest T.last w i.val))),
-    fun j ↦ cellVal (sibN σ (offAtA T.pathBit l j.val) (offAtA T.pathKid l j.val))⟩
+/-- The entry of a name layer `l`'s call's words read, if the table holds it. -/
+def spNameIdx : SphName → Option ℕ
+  | .c i => if i < 8 then some i else none
+  | .hx j => if j < 5 then some (419 + j) else none
+  | .g j => if j < 3 then some (424 + j) else none
+  | .signed l j => if l < 3 ∧ j < 2 then some (427 + 2 * l + j) else none
+  | .bb => some 433
+  | .leaf l j => if l < 3 ∧ j < 2 then some (434 + 2 * l + j) else none
+  | _ => none
 
-/-- Layer `l`'s call of `sp_wots`: its arguments (`PK.seed`, the key's two address cells, the
-encoding's first cell) and its return (the leaf). -/
-def spWotsArgs (σ : Val) (l : ℕ) : List E :=
-  [σ (.n (val% «verify_sig_lean_sphincs» "pp")), σ (.n (spA0 l)), σ (.n (spA1 l)), σ (.n (spEnc l))]
-def spWotsRets (σ : Val) (l : ℕ) : List E := [σ (.n (spLeaf l))]
+theorem spNameIdx_spec {x : SphName} {j : ℕ} (h : spNameIdx x = some j) :
+    j < spWordsSize ∧ spWordName j = some x := by
+  cases x <;> simp only [spNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
+    reduceCtorEq] at h
+  case c i => obtain ⟨hi, rfl⟩ := h; exact ⟨by unfold spWordsSize; omega, by simp [spWordName, hi]⟩
+  case hx i =>
+    obtain ⟨hi, rfl⟩ := h
+    exact ⟨by unfold spWordsSize; omega, by
+      simp [spWordName, show ¬ 419 + i < 8 by omega, show ¬ 419 + i < 11 by omega,
+        show ¬ 419 + i < 43 by omega, show ¬ 419 + i < 363 by omega, show ¬ 419 + i < 383 by omega,
+        show ¬ 419 + i < 419 by omega, show 419 + i < 424 by omega]⟩
+  case g i =>
+    obtain ⟨hi, rfl⟩ := h
+    exact ⟨by unfold spWordsSize; omega, by
+      simp [spWordName, show ¬ 424 + i < 8 by omega, show ¬ 424 + i < 11 by omega,
+        show ¬ 424 + i < 43 by omega, show ¬ 424 + i < 363 by omega, show ¬ 424 + i < 383 by omega,
+        show ¬ 424 + i < 419 by omega, show ¬ 424 + i < 424 by omega, show 424 + i < 427 by omega]⟩
+  case signed l i =>
+    obtain ⟨⟨hl, hi⟩, rfl⟩ := h
+    exact ⟨by unfold spWordsSize; omega, by
+      simp [spWordName, show ¬ 427 + 2 * l + i < 8 by omega, show ¬ 427 + 2 * l + i < 11 by omega,
+        show ¬ 427 + 2 * l + i < 43 by omega, show ¬ 427 + 2 * l + i < 363 by omega,
+        show ¬ 427 + 2 * l + i < 383 by omega, show ¬ 427 + 2 * l + i < 419 by omega,
+        show ¬ 427 + 2 * l + i < 424 by omega, show ¬ 427 + 2 * l + i < 427 by omega,
+        show 427 + 2 * l + i < 433 by omega, show (427 + 2 * l + i - 427) / 2 = l by omega,
+        show (427 + 2 * l + i - 427) % 2 = i by omega]⟩
+  case bb => subst h; exact ⟨by decide, by decide⟩
+  case leaf l i =>
+    obtain ⟨⟨hl, hi⟩, rfl⟩ := h
+    exact ⟨by unfold spWordsSize; omega, by
+      simp [spWordName, show ¬ 434 + 2 * l + i < 8 by omega, show ¬ 434 + 2 * l + i < 11 by omega,
+        show ¬ 434 + 2 * l + i < 43 by omega, show ¬ 434 + 2 * l + i < 363 by omega,
+        show ¬ 434 + 2 * l + i < 383 by omega, show ¬ 434 + 2 * l + i < 419 by omega,
+        show ¬ 434 + 2 * l + i < 424 by omega, show ¬ 434 + 2 * l + i < 427 by omega,
+        show ¬ 434 + 2 * l + i < 433 by omega, show ¬ 434 + 2 * l + i < 434 by omega,
+        show 434 + 2 * l + i < 440 by omega, show (434 + 2 * l + i - 434) / 2 = l by omega,
+        show (434 + 2 * l + i - 434) % 2 = i by omega]⟩
 
-/-- **The layers as the reader builds them** (`LeanVM.Ram.Lang.depFin3`, a dependent function of
-`Fin 3`), encoded as the statement encodes a signature's layers: the array of their values
-(`depFinEncoding`). Stated here, at `Fin 3`: `depFin3`'s domain is `Fin 3`, which instance search
-does not unify with `Sphincs.Layer = Fin layerCount` (`layerCount` is not reducible), so neither
-`depFinEncoding` nor the statement's encoding of a layer's signature is found for it; and
-`Ram/Lang/Rewrite.lean`, where `depFin3` is, does not see the statement's schemes. -/
-instance layersEncodingFin3 :
-    LeanVM.Ram.Lang.MachineEncoding ((i : Fin 3) → Sphincs.LayerSignature i) :=
-  @LeanVM.Ram.Lang.depFinEncoding 3 (fun i ↦ Sphincs.LayerSignature i)
-    fun i ↦ LeanVM.Ram.Lang.instMachineEncodingLayerSignature i
+/-- Layer `l`'s call's words read only names the table holds. -/
+theorem spLayer_names {l : ℕ} (hl : l < 3) :
+    (∀ t ∈ spLayerArgs l, ∀ x ∈ tmNames t, (spNameIdx x).isSome) ∧
+      ∀ x ∈ spLayerRetNames l, (spNameIdx x).isSome := by
+  have h : ∀ l < 3, ((spLayerArgs l).all fun t ↦ (tmNames t).all fun x ↦ (spNameIdx x).isSome) &&
+      (spLayerRetNames l).all (fun x ↦ (spNameIdx x).isSome) = true := by decide
+  have h' := h l hl
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at h'
+  exact ⟨h'.1, h'.2⟩
 
-/-- **The leanSPHINCS signature `verify_sig_lean_sphincs` checks**, off its valuation `σ` and its
-three `sp_wots` frames. -/
-def sphincsSigOfA (T : SpTabs) (σ w0 w1 w2 : Val) : Sphincs.SignatureFields :=
-  ⟨cellVal (σ (.n (val% «verify_sig_lean_sphincs» "rho"))), fun c ↦ forsOpeningA T σ c.val,
-    LeanVM.Ram.Lang.depFin3 (layerA T σ w0 0 0) (layerA T σ w1 1 1) (layerA T σ w2 2 2)⟩
+/-! ## The readers -/
 
-/-- **The signature off the frame map keyed by index**: `sp_wots` is function `fn_idx% sp_wots`. -/
-def sphincsSigOfN (σ : Val) (Vn : NFrames) : Sphincs.SignatureFields :=
-  sphincsSigOfA spTabs σ (Vn (fn_idx% sp_wots) (spWotsArgs σ 0) (spWotsRets σ 0))
-    (Vn (fn_idx% sp_wots) (spWotsArgs σ 1) (spWotsRets σ 1)) (Vn (fn_idx% sp_wots) (spWotsArgs σ 2) (spWotsRets σ 2))
+/-- The word at the value `T.words[j]`. -/
+def spWordA (T : SpTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
 
-/-! ## The reader is the witness's -/
+/-- The word at the value `T.layer[j]`, off a layer's frame `τ`. -/
+def slWordA (T : SpTabs) (τ : Val) (j : ℕ) : E := τ (.n (T.layer.getD j 0))
 
-/-- The template's positions (`SphincsT.lean`, `SphincsSig.lean`): each FORS tree's secret, and
-at each height its hinted pair and the bit `is_child` reads. -/
-theorem sForsPositions : ∀ c < 24, sForsBase c = spForsBase c ∧ ∀ z < 10,
-    offAt spForsKids c z = sForsKid c z ∧ sForsBit (10 * c + z) = .n (offAt spForsBits c z) := by
-  decide +kernel
+/-- The claim's eight cells, the third `c 2 + c 15`. -/
+def spCsA (T : SpTabs) (σ : Val) : List E :=
+  (List.range 8).map fun i => if i = 2 then spWordA T σ 2 + spWordA T σ 440 else spWordA T σ i
 
-/-- The template's positions: each layer's path's hinted pairs and bits. -/
-theorem sPathPositions : ∀ l < 3, ∀ j < 10, l = 2 ∨ j < 8 →
-    offAt spPathKids l j = sPathKid l j ∧ sLeafBit (sOffOf l + j) = .n (offAt spPathBits l j) := by
-  decide +kernel
+/-- The word of a name of `main_loop3`'s the table holds, off its frame (`0` for another). -/
+def spNameA (T : SpTabs) (σ : Val) (x : SphName) : E :=
+  match spNameIdx x with
+  | some j => spWordA T σ j
+  | none => 0
 
-/-- The template's positions: each layer's call, counter. -/
-theorem sLayerPositions : ∀ l < 3, sA0Of l = .n (spA0 l) ∧ sA1Of l = .n (spA1 l) ∧
-    sEncOf l = .n (spEnc l) ∧ sLeafOf l = .n (spLeaf l) ∧ sCtrOf l = .n (spCtr l) := by
-  decide +kernel
+/-- Layer `l`'s call's arguments, which with its returns name its frame. -/
+def spLayerArgsA (T : SpTabs) (σ : Val) (l : ℕ) : List E := (spLayerArgs l).map (Tm.eval (spNameA T σ))
 
-theorem forsTreeOpening_ext {a b : Sphincs.ForsTreeOpening} (h1 : a.secret = b.secret)
-    (h2 : a.path = b.path) : a = b := by
-  cases a; cases b; cases h1; cases h2; rfl
+/-- Layer `l`'s call's returns. -/
+def spLayerRetsA (T : SpTabs) (σ : Val) (l : ℕ) : List E := (spLayerRetNames l).map (spNameA T σ)
 
-theorem forsOpeningA_eq (σ : Val) {c : ℕ} (hc : c < 24) :
-    forsOpeningA spTabs σ c = sForsOpeningOf σ c := by
-  obtain ⟨hb, hz⟩ := sForsPositions c hc
-  have e1 : spTabs.forsBit = tabA spForsBits := rfl
-  have e2 : spTabs.forsKid = tabA spForsKids := rfl
-  apply forsTreeOpening_ext
-  · show cellVal (σ (.n (spForsBase c))) = cellVal (σ (.n (sForsBase c)))
-    rw [hb]
-  funext z
-  show cellVal (sibN σ (offAtA spTabs.forsBit c z.val) (offAtA spTabs.forsKid c z.val)) =
-    cellVal (siblingOf σ (sForsBit (10 * c + z.val)) (sForsKid c z.val))
-  rw [e1, e2]
-  obtain ⟨hk, hbit⟩ := hz z.val (by have := z.isLt; simpa [Sphincs.forsTreeHeight] using this)
-  rw [offAtA_tabA, offAtA_tabA, hk, hbit]
+/-- `R`'s bytes. -/
+def spRandBytesA (T : SpTabs) (σ : Val) : List UInt8 :=
+  (spWordA T σ 8).toBytes ++
+    [(logGTWith T.lanes (spWordA T σ 9) 256).toUInt8, (logGTWith T.lanes (spWordA T σ 10) 256).toUInt8]
+
+/-- In a layer's call, chain `i`'s digit. -/
+def slDigitA (T : SpTabs) (τ : Val) (i : ℕ) : ℕ := logGTWith T.lanes (slWordA T τ i) 16
+
+/-- The entry of a layer's grid's name: `lane` at `40`, `st k` at `40 + k`. -/
+def slNameIdx : LName → Option ℕ
+  | .lane => some 40
+  | .st k => if 1 ≤ k ∧ k ≤ 40 then some (40 + k) else none
+  | _ => none
+
+/-- The word of a layer's grid's name, off its frame (`0` for another name). -/
+def slNameA (T : SpTabs) (τ : Val) (x : LName) : E :=
+  match slNameIdx x with
+  | some j => slWordA T τ j
+  | none => 0
+
+/-- In a layer's call, chain `i`'s value. -/
+def slChainValueA (T : SpTabs) (τ : Val) (i : ℕ) : List UInt8 :=
+  if slDigitA T τ i = 15 then gridValue (fun k ↦ (slSt k).eval (slNameA T τ)) i
+  else slotValue (slWordA T τ (slCvIdx i (slDigitA T τ i) 0)) (slWordA T τ (slCvIdx i (slDigitA T τ i) 1))
+
+/-- In a layer's call, the counter's four bytes. -/
+def slCounterBytesA (T : SpTabs) (τ : Val) : List UInt8 :=
+  (List.range 4).map fun j ↦ (logGTWith T.lanes (slWordA T τ (36 + j)) 256).toUInt8
+
+/-- **The signature's bytes** (`spSigBytes`), off `main_loop3`'s frame `σ` and the layers' `τ`. -/
+def spSigBytesA (T : SpTabs) (σ : Val) (τ : ℕ → Val) : List UInt8 :=
+  spRandBytesA T σ ++
+    (List.range Sphincs.forsTreeCount).flatMap (fun ch ↦
+      slotValue (spWordA T σ (spFsecIdx ch 0)) (spWordA T σ (spFsecIdx ch 1)) ++
+      (List.range Sphincs.forsTreeHeight).flatMap fun z ↦
+        slotValue (spWordA T σ (spFsibIdx ch (2 * z))) (spWordA T σ (spFsibIdx ch (2 * z + 1)))) ++
+    (List.range 3).flatMap fun l ↦ slCounterBytesA T (τ l) ++
+      (List.range Sphincs.chainCount).flatMap (fun i ↦ slChainValueA T (τ l) i) ++
+      (List.range (Sphincs.layerHeights.getD l 0)).flatMap fun z ↦
+        slotValue (spWordA T σ (spSibIdx l (2 * z))) (spWordA T σ (spSibIdx l (2 * z + 1)))
+
+/-- **The leanSPHINCS signature `main_loop3`'s check reads**, off its frame and its layers'. -/
+def spSigOfA (T : SpTabs) (σ : Val) (τ : ℕ → Val) : Sphincs.Signature := .ofBytes (spSigBytesA T σ τ)
+
+/-! ## The readers are the names' -/
+
+/-- **The tables hold the maps' owners** of the names the readers read: `main_loop3`'s in `m`,
+`sp_layer`'s in `ml`. -/
+structure SphincsOwn (m : Map SphName) (ml : Map LName) (T : SpTabs) : Prop where
+  lanes : T.lanes = gLanes
+  words : ∀ j < spWordsSize, ∀ x, spWordName j = some x → OwnsIn m (T.words.getD j 0) x
+  layer : ∀ j < slWordsSize, ∀ x, slWordName j = some x → OwnsIn ml (T.layer.getD j 0) x
+
+/-- **`spSigOf` reads its layers below `3` only.** -/
+theorem spSigOf_congr (ρ : SphName → E) {ρl ρl' : ℕ → LName → E} (h : ∀ l < 3, ρl l = ρl' l) :
+    spSigOf ρ ρl = spSigOf ρ ρl' := by
+  unfold spSigOf spSigBytes
+  congr 2
+  refine List.flatMap_congr fun l hl ↦ ?_
+  rw [h l (List.mem_range.mp hl)]
+
+theorem slNameIdx_spec {x : LName} {j : ℕ} (h : slNameIdx x = some j) :
+    j < slWordsSize ∧ slWordName j = some x := by
+  cases x <;> simp only [slNameIdx, Option.ite_none_right_eq_some, Option.some.injEq,
+    reduceCtorEq] at h
+  case st k =>
+    obtain ⟨⟨h1, h40⟩, rfl⟩ := h
+    exact ⟨by unfold slWordsSize slCvIdx; omega, by
+      simp [slWordName, show ¬ 40 + k < 36 by omega, show ¬ 40 + k < 40 by omega,
+        show k ≠ 0 by omega, show 40 + k < 81 by omega]⟩
+  case lane => subst h; exact ⟨by decide, by decide⟩
+
+/-- The grid's cells a chain reads hold only names the table holds. -/
+theorem slSt_names : ∀ k < 41, ∀ x ∈ tmNames (slSt k), (slNameIdx x).isSome := by decide
+
+section Eq
+
+variable {m : Map SphName} {ml : Map LName} (hd : distinct m.ent 0 = true)
+  (hdl : distinct ml.ent 0 = true) {T : SpTabs} (hT : SphincsOwn m ml T) (σ : Val) (τ : Val)
+
+include hd hT
+
+theorem spWordA_eq {j : ℕ} (hj : j < spWordsSize) {x : SphName} (hx : spWordName j = some x) :
+    spWordA T σ j = m.rho σ x :=
+  (owns_rho hd σ (hT.words j hj x hx)).symm
+
+theorem spLogA_eq {j : ℕ} (hj : j < spWordsSize) {x : SphName} (hx : spWordName j = some x) :
+    logGTWith T.lanes (spWordA T σ j) 256 = logG (m.rho σ x) 256 := by
+  rw [hT.lanes, spWordA, logGTWith_owns hd σ (hT.words j hj x hx)]
+
+/-- **The cells reader is the names'.** -/
+theorem spCsA_eq : spCsA T σ = spCs (m.rho σ) := by
+  unfold spCsA spCs
+  refine List.map_congr_left fun i hi => ?_
+  have hw : ∀ j < 8, spWordA T σ j = m.rho σ (.c j) := fun j hj =>
+    spWordA_eq hd hT σ (by unfold spWordsSize; omega) (by simp [spWordName, hj])
+  split
+  · rw [hw 2 (by omega), spWordA_eq hd hT σ (j := 440) (x := .c 15) (by decide) (by simp [spWordName])]
+  · exact hw i (List.mem_range.mp hi)
+
+/-- A name the table holds is read at its entry. -/
+theorem spNameA_eq {x : SphName} (hx : (spNameIdx x).isSome) : spNameA T σ x = m.rho σ x := by
+  obtain ⟨j, hj⟩ := Option.isSome_iff_exists.mp hx
+  obtain ⟨hl, hn⟩ := spNameIdx_spec hj
+  rw [spNameA, hj]
+  exact spWordA_eq hd hT σ hl hn
+
+/-- **Layer `l`'s call's words are the names'.** -/
+theorem spLayerArgsA_eq {l : ℕ} (hl : l < 3) :
+    spLayerArgsA T σ l = (spLayerArgs l).map (Tm.eval (m.rho σ)) :=
+  List.map_congr_left fun t ht ↦
+    tmEval_congr t fun x hx ↦ spNameA_eq hd hT σ ((spLayer_names hl).1 t ht x hx)
+
+theorem spLayerRetsA_eq {l : ℕ} (hl : l < 3) :
+    spLayerRetsA T σ l = (spLayerRetNames l).map (m.rho σ) :=
+  List.map_congr_left fun x hx ↦ spNameA_eq hd hT σ ((spLayer_names hl).2 x hx)
+
+theorem spRandBytesA_eq : spRandBytesA T σ = spRandBytes (m.rho σ) := by
+  have hr : ∀ j < 3, spWordName (8 + j) = some (.rand j) := fun j hj ↦ by
+    simp [spWordName, show ¬ 8 + j < 8 by omega, show 8 + j < 11 by omega]
+  unfold spRandBytesA spRandBytes
+  rw [spWordA_eq hd hT σ (j := 8 + 0) (by unfold spWordsSize; omega) (hr 0 (by omega)),
+    spLogA_eq hd hT σ (j := 8 + 1) (by unfold spWordsSize; omega) (hr 1 (by omega)),
+    spLogA_eq hd hT σ (j := 8 + 2) (by unfold spWordsSize; omega) (hr 2 (by omega))]
+
+theorem spFsecA_eq {ch j : ℕ} (hch : ch < 16) (hj : j < 2) :
+    spWordA T σ (spFsecIdx ch j) = m.rho σ (.fsec ch j) := by
+  refine spWordA_eq hd hT σ (by unfold spWordsSize spFsecIdx; omega) ?_
+  have h1 : (spFsecIdx ch j - 11) / 2 = ch := by unfold spFsecIdx; omega
+  have h2 : (spFsecIdx ch j - 11) % 2 = j := by unfold spFsecIdx; omega
+  simp only [spWordName, show ¬ spFsecIdx ch j < 8 by unfold spFsecIdx; omega,
+    show ¬ spFsecIdx ch j < 11 by unfold spFsecIdx; omega, show spFsecIdx ch j < 43 by unfold spFsecIdx; omega,
+    ite_false, ite_true, h1, h2]
+
+theorem spFsibA_eq {ch k : ℕ} (hch : ch < 16) (hk : k < 20) :
+    spWordA T σ (spFsibIdx ch k) = m.rho σ (.fsib ch k) := by
+  refine spWordA_eq hd hT σ (by unfold spWordsSize spFsibIdx; omega) ?_
+  have h1 : (spFsibIdx ch k - 43) / 20 = ch := by unfold spFsibIdx; omega
+  have h2 : (spFsibIdx ch k - 43) % 20 = k := by unfold spFsibIdx; omega
+  simp only [spWordName, show ¬ spFsibIdx ch k < 8 by unfold spFsibIdx; omega,
+    show ¬ spFsibIdx ch k < 11 by unfold spFsibIdx; omega, show ¬ spFsibIdx ch k < 43 by unfold spFsibIdx; omega,
+    show spFsibIdx ch k < 363 by unfold spFsibIdx; omega, ite_false, ite_true, h1, h2]
+
+theorem spSibA_eq {l k : ℕ} (hl : l < 3) (hk : k < 2 * Sphincs.layerHeights.getD l 0) :
+    spWordA T σ (spSibIdx l k) = m.rho σ (.sib l k) := by
+  have hk' : k < 2 * [5, 5, 18].getD l 0 := hk
+  obtain _ | _ | _ | l := l
+  · refine spWordA_eq hd hT σ (by unfold spWordsSize spSibIdx; simp at hk'; omega) ?_
+    simp at hk'
+    simp [spWordName, spSibIdx, show ¬ 363 + k < 8 by omega, show ¬ 363 + k < 11 by omega,
+      show ¬ 363 + k < 43 by omega, show ¬ 363 + k < 363 by omega, show 363 + k < 383 by omega,
+      show k / 10 = 0 by omega, show k % 10 = k by omega]
+  · refine spWordA_eq hd hT σ (by unfold spWordsSize spSibIdx; simp at hk'; omega) ?_
+    simp at hk'
+    simp [spWordName, spSibIdx, show ¬ 373 + k < 8 by omega, show ¬ 373 + k < 11 by omega,
+      show ¬ 373 + k < 43 by omega, show ¬ 373 + k < 363 by omega, show 373 + k < 383 by omega,
+      show (373 + k - 363) / 10 = 1 by omega, show (373 + k - 363) % 10 = k by omega]
+  · refine spWordA_eq hd hT σ (by unfold spWordsSize spSibIdx; simp at hk'; omega) ?_
+    simp at hk'
+    simp [spWordName, spSibIdx, show ¬ 383 + k < 8 by omega, show ¬ 383 + k < 11 by omega,
+      show ¬ 383 + k < 43 by omega, show ¬ 383 + k < 363 by omega, show ¬ 383 + k < 383 by omega,
+      show 383 + k < 419 by omega]
+  · omega
+
+omit hd in
+include hdl in
+theorem slWordA_eq {j : ℕ} (hj : j < slWordsSize) {x : LName} (hx : slWordName j = some x) :
+    slWordA T τ j = ml.rho τ x :=
+  (owns_rho hdl τ (hT.layer j hj x hx)).symm
+
+omit hd in
+include hdl in
+theorem slLogA_eq {j : ℕ} (hj : j < slWordsSize) {x : LName} (hx : slWordName j = some x) {b : ℕ}
+    (hb : b ≤ 256) : logGTWith T.lanes (slWordA T τ j) b = logG (ml.rho τ x) b := by
+  rw [hT.lanes, slWordA, owns_rho hdl τ (hT.layer j hj x hx), logG_eq_logGT _ hb]
   rfl
 
-/-- `sp_wots`' tables off arrays read the chain starts `sChainValuesOf` reads. -/
-theorem layerChains_eq (w : Val) (i : Sphincs.ChainIndex) :
-    cellVal (w (.n (cwCellA spTabs.lanes 21 spTabs.sel spTabs.first spTabs.rest spTabs.last w
-      i.val))) = sChainValuesOf w i := by
-  show _ = cellVal (w (spRen (spStartAt (spK w) i.val)))
-  rw [spStartAt_eq_cwCell w i.isLt]
-  exact congrArg (fun k ↦ cellVal (w (.n k))) (cwCellA_eq 21 spSel spFirst spRest spLast w i.val)
+omit hd in
+include hdl in
+theorem slDigitA_eq {i : ℕ} (hi : i < 36) : slDigitA T τ i = spDigit (ml.rho τ) i :=
+  slLogA_eq hdl hT τ (by unfold slWordsSize slCvIdx; omega) (by simp [slWordName, hi]) (by decide)
 
-theorem layerSignature_ext {l : Sphincs.Layer} {a b : Sphincs.LayerSignature l}
-    (h1 : a.counter = b.counter) (h2 : a.chainValues = b.chainValues)
-    (h3 : a.authenticationPath = b.authenticationPath) : a = b := by
-  cases a; cases b; cases h1; cases h2; cases h3; rfl
+omit hd in
+include hdl in
+theorem slCounterBytesA_eq : slCounterBytesA T τ = spCounterBytes (ml.rho τ) := by
+  unfold slCounterBytesA spCounterBytes
+  refine List.map_congr_left fun j hj ↦ ?_
+  have hj : j < 4 := List.mem_range.mp hj
+  rw [slLogA_eq hdl hT τ (x := .ctr j) (by unfold slWordsSize slCvIdx; omega)
+    (by simp [slWordName, show ¬ 36 + j < 36 by omega, show 36 + j < 40 by omega]) le_rfl]
 
-theorem signature_ext {a b : Sphincs.SignatureFields} (h1 : a.randomizer = b.randomizer)
-    (h2 : a.forsOpening = b.forsOpening) (h3 : a.layers = b.layers) : a = b := by
-  cases a; cases b; cases h1; cases h2; cases h3; rfl
+omit hd in
+include hdl in
+theorem slChainValueA_eq {i : ℕ} (hi : i < 36) : slChainValueA T τ i = spChainValue (ml.rho τ) i := by
+  unfold slChainValueA spChainValue
+  rw [slDigitA_eq hdl hT τ hi]
+  split
+  · unfold gridValue
+    have hn : ∀ x, (slNameIdx x).isSome → slNameA T τ x = ml.rho τ x := fun x hx ↦ by
+      obtain ⟨j, hj⟩ := Option.isSome_iff_exists.mp hx
+      rw [slNameA, hj]
+      exact slWordA_eq hdl hT τ (slNameIdx_spec hj).1 (slNameIdx_spec hj).2
+    have hst : ∀ k < 41, (slSt k).eval (slNameA T τ) = (slSt k).eval (ml.rho τ) := fun k hk ↦
+      tmEval_congr _ fun x hx ↦ hn x (slSt_names k hk x hx)
+    dsimp only
+    rw [hst _ (by omega), hst _ (by omega)]
+  · rename_i h15
+    have hv : spDigit (ml.rho τ) i < 16 := B1.Sig.logG_lt _ (by decide)
+    have hcv : ∀ u < 2, slWordA T τ (slCvIdx i (spDigit (ml.rho τ) i) u) =
+        ml.rho τ (.cv i (spDigit (ml.rho τ) i) u) := fun u hu ↦ by
+      refine slWordA_eq hdl hT τ (by unfold slWordsSize slCvIdx; omega) ?_
+      have h1 : (slCvIdx i (spDigit (ml.rho τ) i) u - 81) / 32 = i := by unfold slCvIdx; omega
+      have h2 : (slCvIdx i (spDigit (ml.rho τ) i) u - 81) % 32 / 2 = spDigit (ml.rho τ) i := by
+        unfold slCvIdx; omega
+      have h3 : (slCvIdx i (spDigit (ml.rho τ) i) u - 81) % 2 = u := by unfold slCvIdx; omega
+      have hlt : slCvIdx i (spDigit (ml.rho τ) i) u < slWordsSize := by unfold slWordsSize slCvIdx; omega
+      simp only [slWordName, show ¬ slCvIdx i (spDigit (ml.rho τ) i) u < 36 by unfold slCvIdx; omega,
+        show ¬ slCvIdx i (spDigit (ml.rho τ) i) u < 40 by unfold slCvIdx; omega,
+        show ¬ slCvIdx i (spDigit (ml.rho τ) i) u < 81 by unfold slCvIdx; omega,
+        show slCvIdx i (spDigit (ml.rho τ) i) u ≠ 40 by unfold slCvIdx; omega, hlt, ite_false, ite_true,
+        h1, h2, h3, h15]
+    rw [hcv 0 (by omega), hcv 1 (by omega)]
 
-theorem layerA_eq (σ : Val) (V : FrameMap) (l : Sphincs.Layer) :
-    layerA spTabs σ (V fn_idx% «sp_wots» (spWotsArgs σ l.val) (spWotsRets σ l.val)) l.val l =
-      sLayerOf σ V l := by
-  obtain ⟨ha, hb, he, hf, hc⟩ := sLayerPositions l.val l.isLt
-  apply layerSignature_ext
-  · simp only [layerA, sLayerOf, hc]
-    rfl
-  · funext i
-    simp only [layerA, sLayerOf, spWotsArgs, spWotsRets, layerChains_eq, ha, hb, he, hf, sPP]
-  · funext j
-    have hj := j.isLt
-    unfold Sphincs.layerHeight at hj
-    obtain ⟨hk, hbit⟩ := sPathPositions l.val l.isLt j.val (by split at hj <;> omega)
-      (by split at hj <;> omega)
-    have e1 : spTabs.pathBit = tabA spPathBits := rfl
-    have e2 : spTabs.pathKid = tabA spPathKids := rfl
-    simp only [layerA, sLayerOf, e1, e2, offAtA_tabA, hk, hbit, siblingOf, sibN]
-    rfl
+include hdl in
+/-- **The signature reader is `spSigOf` of the maps' names.** -/
+theorem spSigOfA_eq (τ : ℕ → Val) : spSigOfA T σ τ = spSigOf (m.rho σ) (fun l ↦ ml.rho (τ l)) := by
+  unfold spSigOfA spSigOf spSigBytesA spSigBytes
+  congr 1
+  rw [spRandBytesA_eq hd hT σ]
+  congr 1
+  · congr 1
+    refine List.flatMap_congr fun ch hch ↦ ?_
+    have hch : ch < 16 := List.mem_range.mp hch
+    rw [spFsecA_eq hd hT σ hch (by omega), spFsecA_eq hd hT σ hch (by omega)]
+    congr 1
+    refine List.flatMap_congr fun z hz ↦ ?_
+    have hz : z < 10 := List.mem_range.mp hz
+    rw [spFsibA_eq hd hT σ hch (by omega), spFsibA_eq hd hT σ hch (by omega)]
+  · refine List.flatMap_congr fun l hl ↦ ?_
+    have hl : l < 3 := List.mem_range.mp hl
+    rw [slCounterBytesA_eq hdl hT (τ l)]
+    congr 1
+    · congr 1
+      refine List.flatMap_congr fun i hi ↦ ?_
+      exact slChainValueA_eq hdl hT (τ l) (List.mem_range.mp hi)
+    · refine List.flatMap_congr fun z hz ↦ ?_
+      have hz := List.mem_range.mp hz
+      rw [spSibA_eq hd hT σ hl (by omega), spSibA_eq hd hT σ hl (by omega)]
 
-/-- **The readers are equal**: off the frame map read through `canonIndex`, the reader is the witness
-`sphincsSigOf` (`B1/Sig/SphincsSig.lean`). -/
-theorem sphincsSigOfN_eq (σ : Val) (V : FrameMap) :
-    sphincsSigOfN σ (fun k ↦ V (canonIndex k)) = sphincsSigOf σ V := by
-  apply signature_ext
-  · rfl
-  · exact funext fun c ↦ forsOpeningA_eq σ c.isLt
-  · funext l
-    simp only [sphincsSigOfN, sphincsSigOfA, sphincsSigOf, canon_sp_wots]
-    match l with
-    | ⟨0, _⟩ => exact layerA_eq σ V 0
-    | ⟨1, _⟩ => exact layerA_eq σ V 1
-    | ⟨2, _⟩ => exact layerA_eq σ V 2
+end Eq
+
+/-! ## The tables, checked -/
+
+/-- **`SphincsOwn`'s tables, decided**: their sizes, and one pass over each. -/
+def sphincsOwnB (m : Map SphName) (ml : Map LName) (T : SpTabs) : Bool :=
+  decide (spWordsSize ≤ T.words.size) && ownsFrom m spWordName 0 T.words.toList &&
+    decide (slWordsSize ≤ T.layer.size) && ownsFrom ml slWordName 0 T.layer.toList
+
+/-- **The tables hold the maps' owners**, from the decided check. -/
+theorem sphincsOwn_of {m : Map SphName} {ml : Map LName} {T : SpTabs} (hl : T.lanes = gLanes)
+    (h : sphincsOwnB m ml T = true) : SphincsOwn m ml T := by
+  simp only [sphincsOwnB, Bool.and_eq_true, decide_eq_true_eq] at h
+  exact ⟨hl, fun j hj x hx ↦ ownsFrom_array h.1.1.2 (by omega) hx,
+    fun j hj x hx ↦ ownsFrom_array h.2 (by omega) hx⟩
 
 end
 end LeanVM.Guest.Fast

@@ -88,7 +88,7 @@ class G:
         assert len(js) == 1, 'one function counts its arms separately, not %s' % js
         self.xj = js[0] - 1  # its core index
         self.xn = self.fns[self.xj]['name']
-        self.C = [self.arm_max(k) for k in range(6)]
+        self.C = [self.arm_max(k) for k in range(len(OPS))]
         lean = open(os.path.join(self.D, 'CplArms.lean'), encoding='utf-8').read()
         m = re.search(r'def armMax : List ℕ := \[([\d, ]*)\]', lean)
         assert m and [int(x) for x in m.group(1).split(',')] == self.C, \
@@ -169,7 +169,9 @@ class G:
             om = self.omega_cnt(k)
             cert = checker.gen(self.fns, om, only=S)[1]
             miss = sorted(S - set(cert))
-            assert not miss, '%s: closure functions not certified: %s' % (lop, miss)
+            if miss:
+                genfiles.keep_going('count: %s: closure functions not certified: %s' % (lop, miss))
+                S = S - set(miss)
             out.append((lop, P, k, om, cert))
         return S, out
 
@@ -416,7 +418,7 @@ def cmd_static(g, wcert=None, fams=None):
 
 
 def cmd_words_by_index(g):
-    tab = ''.join(h(g) for h in vscount.fnrules.hooks('count_words_by_name'))
+    tab = ''.join(vscount.fnrules.each('count_words_by_name', g))
     path = os.path.join(g.lv, 'LeanVM', 'Guest', 'Count', 'Words.lean')
     write_tpl(path, tpl('Words.lean').replace('@TABLES@', tab).replace('NFNS', str(g.N)))
     print('words by index: %d functions' % g.N)

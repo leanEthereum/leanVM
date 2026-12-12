@@ -9,7 +9,7 @@ Every loader takes the data directory, `lean_vm/LeanVM/Guest/Data/`. A function 
 (`coreProgram[j]`, compiled index `j + 1`)."""
 import re, glob, os, sys, pickle, hashlib
 sys.setrecursionlimit(1000000)
-TOK = re.compile(r'\s*(::|\+\+|[()\[\],⟨⟩]|"[^"]*"|\.?[A-Za-z_][A-Za-z_0-9.]*|\d+)')
+TOK = re.compile(r'\s*(::|:=|\+\+|[()\[\],⟨⟩{}]|"[^"]*"|\.?[A-Za-z_][A-Za-z_0-9.]*|\d+)')
 
 
 def tokenize(s):
@@ -40,7 +40,7 @@ class P:
     def app(self):
         h = self.atom()
         args = []
-        while self.peek() is not None and self.peek() not in ('::', '++', ')', ']', ',', '⟩'):
+        while self.peek() is not None and self.peek() not in ('::', '++', ')', ']', ',', '⟩', '}', ':='):
             args.append(self.atom())
         if args:
             return ('app', h, args)
@@ -55,6 +55,13 @@ class P:
             items.append(self.expr())
             while self.peek() == ',': self.take(); items.append(self.expr())
             self.take(']'); return ('list', items)
+        if x == '{':
+            # a structure instance `{ f := e, ... }` (a `KECCAK`'s flags)
+            self.take(); fields = []
+            while self.peek() != '}':
+                f = self.take(); self.take(':='); fields.append((f, self.expr()))
+                if self.peek() == ',': self.take()
+            self.take('}'); return ('struct', fields)
         if x.startswith('"'): self.take(); return ('str', x[1:-1])
         if x.isdigit(): self.take(); return ('num', int(x))
         self.take(); return ('id', x)

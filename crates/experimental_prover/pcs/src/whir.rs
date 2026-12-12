@@ -139,7 +139,7 @@ fn commit_keeping(message: &[F64], log_n: usize, log_inv_rate: usize, max_keep: 
     let row_words = n_lanes.next_multiple_of(8).min(1usize << INITIAL_FOLDING_FACTOR);
 
     // Leaves are hashed as the encode finishes each block of rows.
-    let tree = merkle::MerkleBuilder::new(n_positions, row_words, 1usize << INITIAL_FOLDING_FACTOR);
+    let tree = merkle::MerkleBuilder::new(n_positions, row_words, n_lanes, 1usize << INITIAL_FOLDING_FACTOR);
     let ntt = AdditiveNttF64::standard(k_code);
     let codeword =
         tracing::info_span!("NTT", kind = "base encode", log_domain = k_code, lanes = row_words).in_scope(|| {
@@ -226,7 +226,7 @@ pub(crate) fn ligero_commit_ext(
 
     // One leaf per row, its F128s as K words: hashed as the encode finishes each block.
     let row_words = 2 * num_interleaved;
-    let builder = merkle::MerkleBuilder::new(block_len, row_words, row_words);
+    let builder = merkle::MerkleBuilder::new(block_len, row_words, row_words, row_words);
     let codeword = tracing::info_span!(
         "NTT",
         kind = "extension encode",

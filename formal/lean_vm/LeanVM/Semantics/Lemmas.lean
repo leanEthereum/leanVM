@@ -169,15 +169,14 @@ theorem LeanIsaProgram.fetch_zero (prog : LeanIsaProgram) : prog.fetch 0 = none 
 /-! ### Load-bearing lemmas -/
 
 /-- A counter that fetches nothing steps nowhere. -/
-theorem step_eq_none_of_fetch_eq_none {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {r :
-    Registers K}
-    (h : prog.fetch r.pc = none) : step prog L r = none := by
+theorem step_eq_none_of_fetch_eq_none {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+    {r : Registers K} (h : prog.fetch r.pc = none) : step prog L r = none := by
   rw [step, h]; rfl
 
 /-- A step from a counter that fetches `ins` executes `ins`. -/
-theorem step_of_fetch_eq_some {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ} {r : Registers K}
-    {ins : LeanIsaInstruction} (h : prog.fetch r.pc = some ins) : step prog L r = execute L r
-        ins := by
+theorem step_of_fetch_eq_some {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
+    {r : Registers K} {ins : LeanIsaInstruction} (h : prog.fetch r.pc = some ins) :
+    step prog L r = execute L r ins := by
   rw [step, h]; rfl
 
 /-! ## Execution -/
@@ -201,7 +200,8 @@ variable {κ : ℕ} {prog : LeanIsaProgram} {L : MemoryImage κ}
 
 /-- The loop: test for the final state, then fetch, execute, and continue. -/
 theorem run_succ (n : ℕ) (r : Registers K) :
-    run prog L (n + 1) r = if r = Registers.final prog then none else step prog L r >>= run prog L n :=
+    run prog L (n + 1) r =
+      if r = Registers.final prog then none else step prog L r >>= run prog L n :=
   rfl
 
 /-- Away from the final state, a step is taken. -/
@@ -238,7 +238,8 @@ theorem run_prefix {m n : ℕ} {r r'' : Registers K} (h : run prog L (m + n) r =
   exact Option.bind_eq_some_iff.mp h
 
 /-- A state that is stepped from is not the final state. -/
-theorem ne_final_of_run_succ {n : ℕ} {r r' : Registers K} (h : run prog L (n + 1) r = some r') :
+theorem ne_final_of_run_succ {n : ℕ} {r r' : Registers K}
+    (h : run prog L (n + 1) r = some r') :
     r ≠ Registers.final prog :=
   fun hr ↦ by rw [run_succ_of_eq hr] at h; exact Option.some_ne_none r' h.symm
 
@@ -250,12 +251,30 @@ theorem run_intermediate {n : ℕ} {r r' : Registers K} (h : run prog L n r = so
   obtain ⟨r₁, h₁, h₂⟩ := run_prefix h
   exact ⟨r₁, h₁, ne_final_of_run_succ h₂⟩
 
+/-- **A halting run never repeats a state**: from a repeated state the run would reach the final
+state before its end, where it halts. -/
+theorem run_injective {N : ℕ}
+    (hv : run prog L N Registers.initial = some (Registers.final prog)) {i j : ℕ} (hij : i < j)
+    (hj : j ≤ N) {r : Registers K} (hi : run prog L i Registers.initial = some r)
+    (hj' : run prog L j Registers.initial = some r) : False := by
+  obtain ⟨e, rfl⟩ : ∃ e, N = j + e := ⟨N - j, by omega⟩
+  have hre : run prog L e r = some (Registers.final prog) := by
+    have h := hv
+    rw [run_add, hj'] at h
+    exact h
+  have h1 : run prog L (i + e) Registers.initial = some (Registers.final prog) := by
+    rw [run_add, hi]
+    exact hre
+  obtain ⟨r₁, h₁, hne⟩ := run_intermediate hv (show i + e < j + e by omega)
+  rw [h₁] at h1
+  exact hne (Option.some.inj h1)
+
 end
 
 /-- A trace that runs has `steps + 1` register states. -/
 theorem Execution.regs_length {prog : LeanIsaProgram} {t : Execution prog} {r : Registers K}
-    (h : run prog t.memory t.stepCount Registers.initial = some r) : t.regs.length = t.stepCount +
-        1 := by
+    (h : run prog t.memory t.stepCount Registers.initial = some r) :
+    t.regs.length = t.stepCount + 1 := by
   rw [Execution.regs]
   refine (List.filterMap_length_eq_length.mpr ?_).trans List.length_range
   intro n hn

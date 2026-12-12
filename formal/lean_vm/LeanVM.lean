@@ -7,8 +7,6 @@ public import LeanVM.Guest.Batch.Rpm
 public import LeanVM.Guest.Batch.Transcript
 public import LeanVM.Guest.Batch.End
 public import LeanVM.Protocol.ExperimentRpm
-public import LeanVM.Guest.EndRpm
-public import LeanVM.Guest.Budget.Closed
 public import LeanVM.Prover.EndChild
 public import LeanVM.Protocol.Verifier.Defers
 public import LeanVM.Prover.ExecuteSound
@@ -17,6 +15,7 @@ public import LeanVM.Prover.ExecuteCompleteX
 public import LeanVM.Guest.HonestChildren
 public import LeanVM.Guest.EndExecHonest
 public import LeanVM.Guest.EndExecFinal
+public import LeanVM.Guest.B1.Sig.SphincsObl
 public import XmssSecurity.EndRpm
 public import Sphincs.Security
 public import LeanDa.End
@@ -27,9 +26,11 @@ public import LeanVM.Protocol.WithHash
 public import LeanVM.Guest.WithHash
 public import LeanVM.Ram.End.ExtractorFacts
 public import LeanVM.Ram.End.DecoderFacts
+public import LeanVM.Ram.End.DecoderObligations
 public import LeanVM.Ram.End.Theorems
 public import LeanVM.Guest.CoreMode.HeapLocSound
 public import LeanVM.Guest.CoreMode.HeapLocLoop
+public import LeanVM.Guest.B1.Whir.CHonNamed
 
 public section
 
@@ -46,12 +47,13 @@ checks the `lean_vm` theorems `axiom-pins.txt` lists. -/
 /-- **Every end theorem**, `Statement/Theorems.lean`, at the compiled extractor
 `LeanVM.CostMachine.knowledgeExtractorProgram` and decoder `LeanVM.CostMachine.guestWitnessDecoderProgram`,
 programs of the statement's machine (`Ram.compile`): from their facts
-(`Ram/End/ExtractorFacts.lean`, `Ram/End/DecoderFacts.lean`) by `Ram.End.theorems_hold_of`. -/
+(`Ram/End/ExtractorFacts.lean`, `Ram/End/DecoderFacts.lean`, the decoder's obligations
+`Ram/End/DecoderObligations.lean`) by `Ram.End.theorems_hold_of`. -/
 theorem LeanVM.theorems_hold :
     Statement.Theorems (leanVmKnowledgeExtractor := LeanVM.CostMachine.knowledgeExtractorProgram)
       (guestWitnessDecoder := LeanVM.CostMachine.guestWitnessDecoderProgram) :=
   LeanVM.Ram.End.theorems_hold_of LeanVM.Ram.End.extractorFacts LeanVM.Ram.End.stackFacts
-    LeanVM.Ram.End.decoderFacts
+    (LeanVM.Ram.End.decoderFacts LeanVM.Ram.End.decoderObligations_hold)
 
 /-- info: 'LeanVM.theorems_hold' depends on axioms: [propext, Classical.choice, Quot.sound] -/
 #guard_msgs in

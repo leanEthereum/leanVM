@@ -38,7 +38,7 @@ structure Pro (m0 m1 : MachineData) : Prop where
 its byte 16. -/
 structure Stage2 (m0 m1 m : MachineData) : Prop where
   fr : Fr m0 m1 m
-  r14 : (reg m .r14).toNat = lenOf m0
+  r15 : (reg m .r15).toNat = lenOf m0
   bytes : bytesOf m.dmem (frAt m0 + BitVec.ofNat 64 16) 336 =
     (tailOf m0 ++ List.replicate (136 - lenOf m0) 0) ++ (hbytes m0).take 200
 
@@ -200,7 +200,7 @@ theorem stage2_spec (hp : Placed code k)
   have hrdi1 : reg st1.data .rdi = frAt m0 + BitVec.ofNat 64 152 := by
     rw [hX .rdi _ (by rw [after_eq run_b0]; rfl)]; simp only [Sym.eval, hbF0]; rfl
   have hrsi1 : reg st1.data .rsi = hAt m0 := hX .rsi (.reg .rsi) (by rw [after_eq run_b0]; rfl)
-  have hatom : ∀ r v, (r, v) ∈ [(Reg64.rbx, Reg64.rdi), (.rbp, .rbp), (.r13, .r13), (.r15, .rsi)] →
+  have hatom : ∀ r v, (r, v) ∈ [(Reg64.rbx, Reg64.rdi), (.rbp, .rbp), (.r13, .r13), (.r14, .rsi)] →
       reg st1.data r = reg m0 v := by
     intro r v h
     simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at h
@@ -208,7 +208,7 @@ theorem stage2_spec (hp : Placed code k)
     · exact hX .rbx (.reg .rdi) (by rw [after_eq run_b0]; rfl)
     · exact hX .rbp (.reg .rbp) (by rw [after_eq run_b0]; rfl)
     · exact hX .r13 (.reg .r13) (by rw [after_eq run_b0]; rfl)
-    · exact hX .r15 (.reg .rsi) (by rw [after_eq run_b0]; rfl)
+    · exact hX .r14 (.reg .rsi) (by rw [after_eq run_b0]; rfl)
   have hrdx1 : (reg st1.data .rdx).toNat = 200 := by
     rw [hX .rdx _ (by rw [after_eq run_b0]; rfl)]; rfl
   have hrsp1 : st1.data.regs.get64 .rsp = frAt m0 := by
@@ -260,10 +260,10 @@ theorem stage2_spec (hp : Placed code k)
         rw [chgF_iff g]; rw [hf] at h; have := g.s; omega)
   have hH2 : ∀ i < 344, st2.data.dmem.get? (hAt m0 + BitVec.ofNat 64 i) =
       m0.dmem.get? (hAt m0 + BitVec.ofNat 64 i) := fun i hi => hasher_same g hfr2 h01 hi
-  have hr15 : reg st2.data .r15 = hAt m0 := by
-    show st2.data.regs.get64 .r15 = _
-    rw [hsaved2.1 .r15 rfl]
-    exact hatom .r15 .rsi (by simp)
+  have hr14 : reg st2.data .r14 = hAt m0 := by
+    show st2.data.regs.get64 .r14 = _
+    rw [hsaved2.1 .r14 rfl]
+    exact hatom .r14 .rsi (by simp)
   -- `b1`, `b2`, `b3`.
   obtain ⟨d2, pc2⟩ := st2
   have hpc2' : pc2 = Host.addrOf (k + NativeRustcX64.Common.Finalize.b1Offset) := by rw [show pc2 = _ from hpc2]; rfl
@@ -282,13 +282,13 @@ theorem stage2_spec (hp : Placed code k)
     exact (got_of hpre).byte (l := "memset") (by simp) hi
   have hm2base := match_ofMachine (m := d2) (regions := gotRegions m0 "memset")
     (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b3Offset + b3.length)).toBitVec)
-    (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r15, .ptr 1 0)]) (labels := [])
+    (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r14, .ptr 1 0)]) (labels := [])
     (bounds := []) (aliases := [(.gotSlot "memset", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
     ⟨by simp only [Sym.eval]; exact hfr2.rsp,
       by
         simp only [Sym.eval]
         rw [show BitVec.ofInt 64 0 = 0#64 from rfl, BitVec.add_zero]
-        exact hr15,
+        exact hr14,
       trivial⟩ trivial trivial ⟨(BitVec.add_zero _).symm, trivial⟩
   have hm2 : Match env2 copyS d2 := hm2base.withKnownBytes hknown2
   have hload : env2.load 1 336 8 =
@@ -327,12 +327,12 @@ theorem stage2_spec (hp : Placed code k)
   have hrdx5 : (reg st5.data .rdx).toNat = 136 := by unfold reg; rw [hm5.regs .rdx _ rfl]; rfl
   have hrsp5 : st5.data.regs.get64 .rsp = frAt m0 := by
     rw [hm5.regs .rsp _ rfl]; simp only [Sym.eval, hbF]; simp
-  have hr14 : (reg st5.data .r14).toNat = lenOf m0 := by
-    unfold reg; rw [hm5.regs .r14 _ rfl]; simp only [Sym.eval, hload]; exact hLv
+  have hr15 : (reg st5.data .r15).toNat = lenOf m0 := by
+    unfold reg; rw [hm5.regs .r15 _ rfl]; simp only [Sym.eval, hload]; exact hLv
   have hr12 : reg st5.data .r12 = frAt m0 + BitVec.ofNat 64 16 := by
     unfold reg; rw [hm5.regs .r12 _ rfl]; simp only [Sym.eval, hbF]; rfl
-  have hr15' : reg st5.data .r15 = hAt m0 + BitVec.ofNat 64 200 := by
-    unfold reg; rw [hm5.regs .r15 _ rfl]; simp only [Sym.eval, hbH]; rfl
+  have hr14' : reg st5.data .r14 = hAt m0 + BitVec.ofNat 64 200 := by
+    unfold reg; rw [hm5.regs .r14 _ rfl]; simp only [Sym.eval, hbH]; rfl
   -- `memset`: the block zeroed.
   refine call_then hpc5 hmemset ?pre5 fun st6 hpc6 hrsp6 hpost6 => ?_
   case pre5 =>
@@ -363,10 +363,10 @@ theorem stage2_spec (hp : Placed code k)
       exact chg_of_frame g (o := 16) (n := 136) (by decide) h)
   have hr12' : reg st6.data .r12 = frAt m0 + BitVec.ofNat 64 16 := by
     unfold reg; rw [hsaved6.1 .r12 rfl]; exact hr12
-  have hr15'' : reg st6.data .r15 = hAt m0 + BitVec.ofNat 64 200 := by
-    unfold reg; rw [hsaved6.1 .r15 rfl]; exact hr15'
-  have hr14' : (reg st6.data .r14).toNat = lenOf m0 := by
-    unfold reg; rw [hsaved6.1 .r14 rfl]; exact hr14
+  have hr14'' : reg st6.data .r14 = hAt m0 + BitVec.ofNat 64 200 := by
+    unfold reg; rw [hsaved6.1 .r14 rfl]; exact hr14'
+  have hr15' : (reg st6.data .r15).toNat = lenOf m0 := by
+    unfold reg; rw [hsaved6.1 .r15 rfl]; exact hr15
   -- `b4`, and the second `memcpy`: the buffered bytes.
   obtain ⟨d6, pc6⟩ := st6
   have hpc6' : pc6 = Host.addrOf (k + NativeRustcX64.Common.Finalize.b4Offset) := by rw [show pc6 = _ from hpc6]; rfl
@@ -385,11 +385,11 @@ theorem stage2_spec (hp : Placed code k)
     exact (got_of hpre).byte (l := "memcpy") (by simp) hi
   have hm6base := match_ofMachine (m := d6) (regions := gotRegions m0 "memcpy")
     (vars := fun _ => 0) (ret := (Host.addrOf (k + NativeRustcX64.Common.Finalize.b4Offset + b4.length)).toBitVec)
-    (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r12, .ptr 0 16), (.r15, .ptr 1 200)])
+    (sregions := [392, 344, 8]) (known := [(.rsp, .ptr 0 8), (.r12, .ptr 0 16), (.r14, .ptr 1 200)])
     (labels := []) (bounds := []) (aliases := [(.gotSlot "memcpy", 2, 0)]) ⟨rfl, rfl, rfl, trivial⟩
     ⟨by simp only [Sym.eval]; exact hfr6.rsp,
       by simp only [Sym.eval]; exact hr12',
-      by simp only [Sym.eval]; exact hr15'', trivial⟩ trivial trivial
+      by simp only [Sym.eval]; exact hr14'', trivial⟩ trivial trivial
     ⟨(BitVec.add_zero _).symm, trivial⟩
   have hm6 : Match env6 setS d6 := hm6base.withKnownBytes hknown6
   refine exec_then (hb4 hp) run_b4 hwf6 (fun _ _ => rfl) hm6 fun st7 hm7 hpc7 => ?_
@@ -400,7 +400,7 @@ theorem stage2_spec (hp : Placed code k)
   have hrsi7 : reg st7.data .rsi = hAt m0 + BitVec.ofNat 64 200 := by
     unfold reg; rw [hm7.regs .rsi _ rfl]; simp only [Sym.eval, hbH6]; rfl
   have hrdx7 : (reg st7.data .rdx).toNat = lenOf m0 := by
-    unfold reg; rw [hm7.regs .rdx _ rfl]; exact hr14'
+    unfold reg; rw [hm7.regs .rdx _ rfl]; exact hr15'
   have hrsp7 : st7.data.regs.get64 .rsp = frAt m0 := by
     rw [hm7.regs .rsp _ rfl]; simp only [Sym.eval, hbF6]; simp
   have hmem7 : ∀ p, ¬((frAt m0).toNat ≤ p.toNat ∧ p.toNat < (frAt m0).toNat + 8) →
@@ -446,7 +446,7 @@ theorem stage2_spec (hp : Placed code k)
       rw [inRange_iff (by rw [hFo _ (by omega)]; omega), hFo _ (by omega)] at h
       exact chg_of_frame g (o := 16) (n := lenOf m0) (by omega) h)
   refine Eventually.done _ ⟨by rw [hpc8]; rfl, st1.data, hpro, hfr8, ?_, ?_⟩
-  · unfold reg; rw [hsaved8.1 .r14 rfl, hm7.regs .r14 _ rfl]; exact hr14'
+  · unfold reg; rw [hsaved8.1 .r15 rfl, hm7.regs .r15 _ rfl]; exact hr15'
   · have hTl := length_tailOf hL
     refine ext_getD (by simp [length_bytesOf, hTl, length_hbytes]; omega) fun j hj => ?_
     rw [length_bytesOf] at hj
