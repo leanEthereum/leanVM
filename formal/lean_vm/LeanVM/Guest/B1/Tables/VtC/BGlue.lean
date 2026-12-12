@@ -210,8 +210,6 @@ theorem vtc_fsNext (hl : args.length = 17) {cur : V} {off b pos : ℕ}
   · simp [autoB, pureB, hintB] at ha
   · have e : vtσ rd wo args (.n (b + 1 + 2)) = ofK (x.limb 2) := hv 2 (by omega)
     exact ⟨by rw [e]; exact ofK_isInK _, by rw [e]; exact ofK_isInK _⟩
-  · simp [autoB, pureB] at ha
-  · simp [autoB, pureB] at ha <;> omega
   all_goals simp [autoB, pureB] at ha
 
 end
