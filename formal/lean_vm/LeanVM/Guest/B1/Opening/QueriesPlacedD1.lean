@@ -12,6 +12,7 @@ public import LeanVM.Guest.B1.Opening.QueriesLoops
 public import LeanVM.Guest.B1.Opening.Level0Placed
 public import LeanVM.Guest.B1.Place.HelperAtP
 public import LeanVM.Guest.Memory.LiftPure
+public import LeanVM.Guest.B1.Common.RunsInj
 
 /-!
 # A call's honest data
@@ -35,7 +36,6 @@ the level's challenges), `g^equeries` (the records) and `g^etabs` (the window ta
   before its siblings;
 * `oqBound`, `oqRowsB`: the words of the tree: the frame, the links, the loop's frames; at level 0
   the odd first position's and the rows' frames;
-* `RunsInj`: the certificates' fact that two frame runs of a function share no cell;
 * `OqCompleteDEP`: the statement, `CompleteAtEP` by exactly those words popping `oqPops`.
 -/
 
@@ -141,18 +141,6 @@ def oqRowsB (fs : FnId → ℕ) (first : FnId) (base z odd N : ℕ) : ℕ :=
   if base = 1 then
     odd * (fs first + fs (level0RowFns.getD z 1)) + N * fs (level0RowsFns.getD z 1)
   else 0
-
-/-! ## The frame runs -/
-
-/-- **One value per cell on the frame runs**: two values of a function's `frameAddr` runs in one
-cell, the cells counted from each run's first, are one value. The certificates' fact, as
-`Lift.RunsFit` is: two runs of disjoint values are apart. -/
-def RunsInj (cert : FnId → V → ℕ) : Prop :=
-  ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
-    Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
-    Atom.frameAddr p' (r' :: rs') ∈ Lift.blockAtoms fn.body →
-    ∀ (k : ℕ) (hk : k < (r :: rs).length) (k' : ℕ) (hk' : k' < (r' :: rs').length),
-      cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k']
 
 /-! ## The statement -/
 
