@@ -19,10 +19,11 @@ hash reads its second slot off the padding run `PAD1 = [0x01, 0]` (byte 58's pad
 tail; a node reads its two children and the tail run `NT`, byte 76's padding. Its output's value
 goes to two cells at byte `2 c` (`place = c`).
 
-`wotsChain` is `wots_chain(c0, tc, stream, i, d, steps)` of `guests/lean_ethereum.py`, either
-scheme's chain `i` from its digit `d` to its end, as commands on named words
+`wotsChain` is `wots_chain(c0, tc, stream, starts, i, d, steps)` of `guests/lean_ethereum.py`,
+either scheme's chain `i` from its digit `d` to its end, as commands on named words
 (`LeanVM.Guest.Ref.Lang`), over any names: the cell `c0` (`EP0`), the T cell `tc`, the slot cells
-`slot u` (the hinted start at `u = 0, 1`, then each step's fresh slot) and the key's grid `stream`.
+`slot u` (the hinted start, `starts[2 i..2 i + 2]`, at `u = 0, 1`, then each step's fresh slot)
+and the key's grid `stream`.
 No row at `d = steps`; else step `j` hashes the address word `(i, j)` (`chainAddr`) and the slot
 the step before wrote (the start at the first), the last writing the end into the grid's cells
 `m`, `m + 1` at byte `(8 + 2 i) mod 16`.

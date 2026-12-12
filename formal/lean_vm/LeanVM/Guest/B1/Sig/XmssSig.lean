@@ -23,8 +23,7 @@ The check writes the claim its eight claim cells (`xCs`) hold at its pointer (`l
 
 Every byte of the signature is a hinted word's (`xSigOf`): the leaf index the windows spell, the
 randomizer (`rand[0]`'s sixteen bytes, then `rand[1]` and `rand[2]` in the exponent), each chain's
-value (its hinted start in the arm its group's dispatch takes, or, at its top digit, its end in the
-key's grid), each sibling.
+value (its hinted start, or, at its top digit, its end in the key's grid), each sibling.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -53,10 +52,10 @@ noncomputable def xIdx (ρ : XName → E) : ℕ :=
 noncomputable def xDigit (ρ : XName → E) (i : ℕ) : ℕ := byteDigit (xArm ρ (i / 4)) (i % 4)
 
 /-- Chain `i`'s value: its end in the key's grid as the key's rows read it (`xGrid`: the hinted
-cells, and the edges the check builds) at its top digit, else its hinted start in its group's arm. -/
+cells, and the edges the check builds) at its top digit, else its hinted start. -/
 noncomputable def xChainValue (ρ : XName → E) (i : ℕ) : List UInt8 :=
   if xDigit ρ i = 3 then gridValue (fun k => (xGrid k).eval ρ) i
-  else slotValue (ρ (.cv i (xArm ρ (i / 4)) 0)) (ρ (.cv i (xArm ρ (i / 4)) 1))
+  else slotValue (ρ (.start (2 * i))) (ρ (.start (2 * i + 1)))
 
 /-- The randomizer's bytes: `rand[0]`'s sixteen, then the bytes `rand[1]` and `rand[2]` spell in
 the exponent. -/

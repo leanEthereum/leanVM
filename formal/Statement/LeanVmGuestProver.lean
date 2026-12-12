@@ -277,8 +277,8 @@ shifted by each multiple of `lxWindow` (`lx_index`) and those windows in the exp
 (`lx_windows`), the windows' parts of the nodes' address words (`lx_q`, `lxQ`), the one-time public
 key's grid and edges (`lx_stream`, `lx_stream_edges`, `keyGrid`), the path's siblings from the leaf
 up, one push (`lx_sibs`), the randomizer (`lx_rand`), the codeword's digits (`lx_digits`,
-`digitGroup` at a time, one push), then each walked chain's start, a chain whose digit is below
-`chainLength - 1` (`wots_chain`). -/
+`digitGroup` at a time, one push), then every chain's start, one push (`wots_chain`): the guest does
+not read the start of a chain at digit `chainLength - 1`, which is its end. -/
 def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
     (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
   let index := σ.leafIndex
@@ -300,18 +300,18 @@ def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
     ("lx_sibs", (List.finRange LeanXmss.logLifetime).flatMap fun l ↦
       bytesCells (HashSig.littleEndianBytes 18 (σ.authenticationPath l))),
     ("lx_rand", randomizerHint (HashSig.littleEndianBytes 18 σ.randomizer)),
-    ("lx_digits", digitHints (chains.map fun i ↦ (digit i).val))] ++
-    (chains.filter fun i ↦ (digit i).val < HashSig.chainLength - 1).map fun i ↦
-      ("wots_chain", bytesCells (HashSig.littleEndianBytes 18 (σ.chainValues i)))
+    ("lx_digits", digitHints (chains.map fun i ↦ (digit i).val)),
+    ("wots_chain", chains.flatMap fun i ↦
+      bytesCells (HashSig.littleEndianBytes 18 (σ.chainValues i)))]
 
 /-! ## A leanSPHINCS signature -/
 
 /-- One layer's hints, of the WOTS+C key `position index layer` signing `signed`, from the layer's
 part of the signature `sig`: its counter's 4 bytes, big-endian, in the exponent (`sp_ctr`); its
 key's grid and edge (`sp_stream`, `sp_stream_lane`, `keyGrid`); its encoding's digits in the
-exponent (`sp_digits`); each walked chain's start, a chain whose digit is below `chainLength - 1`
-(`wots_chain`); the path's siblings from the leaf up, one push (`sp_sibs`); and the root the layer
-reaches, which the layer above signs. -/
+exponent (`sp_digits`); every chain's start, one push (`wots_chain`), the start of a chain at
+digit `chainLength - 1` unread; the path's siblings from the leaf up, one push (`sp_sibs`); and the
+root the layer reaches, which the layer above signs. -/
 def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) :
     List (String × Entry) × List UInt8 :=
   let (tree, leaf) := Sphincs.position index layer
@@ -328,10 +328,9 @@ def sphincsLayer (P : List UInt8) (index layer : Nat) (sig signed : List UInt8) 
   ([("sp_ctr", exponentBytes (wots.take 4)),
       ("sp_stream", grid.1),
       ("sp_stream_lane", grid.2),
-      ("sp_digits", digits.map count)] ++
-    ((values.zip digits).filter (·.2 < Sphincs.chainLength - 1)).map
-      (fun (v, _) ↦ ("wots_chain", bytesCells v)) ++
-    [("sp_sibs", path.flatMap bytesCells)],
+      ("sp_digits", digits.map count),
+      ("wots_chain", values.flatMap bytesCells),
+      ("sp_sibs", path.flatMap bytesCells)],
     Id.run (Sphincs.climb (m := Id) (Sphincs.treeNode keccakF1600 P layer tree) key leaf path))
 
 /-- The top layer's leaf windows, as masks of its bits: `0` to `2`, `3` to `10` and `11` to `17`. -/

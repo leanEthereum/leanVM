@@ -47,7 +47,7 @@ def xSegOfM (a b : Nat) : Lean.MetaM (List Stmt) := do
   return (f.body.drop a).take (b - a)
 
 /-- The statements' cuts (`xCuts`). -/
-def xCutsM : List Nat := 175 :: List.replicate 15 1 ++ [2, 1, 145, 4, 4, 4]
+def xCutsM : List Nat := 176 :: List.replicate 15 1 ++ [2, 1, 145, 4, 4, 4]
 
 /-- The values the segment's names start from (`xPre`): the pointer, the window table, the index's
 hints, the windows' `q` cells and the claim's hint `c[12]`. -/
@@ -124,21 +124,21 @@ abbrev xSigner : V := .n (val% «main_loop2» "s3#3")
 abbrev xBb : V := .n (val% «main_loop2» "tabs")
 
 /-- The positions the elaborators below read the statements at. -/
-theorem xPP_eq : xPP = 10 ∧ xEndPos = 364 := ⟨rfl, rfl⟩
+theorem xPP_eq : xPP = 10 ∧ xEndPos = 365 := ⟨rfl, rfl⟩
 
 /-- The map, computed at elaboration. -/
-noncomputable def xMap : Map XName := xmss_map% 10 364
+noncomputable def xMap : Map XName := xmss_map% 10 365
 
 /-- The statements' pieces: the prologue with the first group, each other group (the seventeenth
 with the constant before it), the digest's checks with the leaf and the windows' sums, each
 window. -/
-def xCuts : List ℕ := 175 :: List.replicate 15 1 ++ [2, 1, 145, 4, 4, 4]
+def xCuts : List ℕ := 176 :: List.replicate 15 1 ++ [2, 1, 145, 4, 4, 4]
 
 /-- The commands' pieces, likewise. -/
 def xRefCuts : List ℕ := 37 :: List.replicate 15 1 ++ [1, 1, 13, 2, 2, 2]
 
 /-- The values known before each piece and after the last, computed at elaboration. -/
-def xKs : List ℕ := xmss_ks% 10 364
+def xKs : List ℕ := xmss_ks% 10 365
 
 /-- The values the check starts from: the pointer, the window table, and the hints a definition reads
 before any command names them, the index's (the T cells and the digest's cell `7`), the windows'

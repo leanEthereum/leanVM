@@ -199,7 +199,7 @@ def slChainOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) 
   let v := logGTR d (lwR T d L fol i) 16
   if v = 15 then
     valueOnto ((4 + i) % 8) (slStR T d L fol ((8 + 18 * i) / 16)) (slStR T d L fol ((8 + 18 * i) / 16 + 1)) tl
-  else valueOnto 0 (lwR T d L fol (slCvIdx i v 0)) (lwR T d L fol (slCvIdx i v 1)) tl
+  else valueOnto 0 (lwR T d L fol (slStartIdx (2 * i))) (lwR T d L fol (slStartIdx (2 * i + 1))) tl
 
 /-- In a layer's call, chains `i, i + 1, …`' bytes, `n` of them, before `tl`. -/
 def slChainsOnto (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fol : Option K) :
@@ -440,12 +440,12 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
     · unfold slCounterBytesA
       refine List.map_congr_left fun j hj ↦ ?_
       have hj := List.mem_range.1 hj
-      rw [hτl _ (by unfold slWordsSize slCvIdx; omega), hl.logGTR_eq le_rfl]
+      rw [hτl _ (by unfold slWordsSize slStartIdx; omega), hl.logGTR_eq le_rfl]
       rfl
     · refine flatMap_congr_left fun i hi ↦ ?_
       have hi : i < 36 := List.mem_range.1 hi
       have hdg : logGTR d (lwR cellTabs d L (layerFrR cellTabs d L fo l) i) 16 = slDigitA spTabs (τ l) i := by
-        rw [hτl _ (by unfold slWordsSize slCvIdx; omega), hl.logGTR_eq (by decide)]
+        rw [hτl _ (by unfold slWordsSize slStartIdx; omega), hl.logGTR_eq (by decide)]
         rfl
       have hv : slDigitA spTabs (τ l) i < 16 := logGTWith_lt _ _ (by decide)
       unfold slChainOnto slChainValueA
@@ -461,8 +461,8 @@ theorem sphincsCheckR_eq {d : Dict} (hl : Lanes256 d) (L : MemoryImage κ) (args
           | some j => exact hτl j (slNameIdx_spec hj).1
         unfold gridValue
         rw [slStR_eq, slStR_eq, hsn]
-      · rw [valueOnto_zero, List.append_nil, hτl _ (by unfold slWordsSize slCvIdx; omega),
-          hτl _ (by unfold slWordsSize slCvIdx; omega)]
+      · rw [valueOnto_zero, List.append_nil, hτl _ (by unfold slWordsSize slStartIdx; omega),
+          hτl _ (by unfold slWordsSize slStartIdx; omega)]
     · refine flatMap_congr_left fun z hz ↦ ?_
       have hz : z < Sphincs.layerHeights.getD l 0 := List.mem_range.1 hz
       have hsz : spSibIdx l (2 * z + 1) < spWordsSize := by

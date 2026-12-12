@@ -316,7 +316,7 @@ theorem xnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.
   | none => simp only []; link_norm; omega
   | some j =>
     have hj' := (Guest.Fast.xNameIdx_spec hj).1
-    have e1 := siteAt_le hT (k := j) (by unfold Guest.Fast.xWordsSize Guest.Fast.xCvIdx at hj'; omega)
+    have e1 := siteAt_le hT (k := j) (by unfold Guest.Fast.xWordsSize Guest.Fast.xC15Idx Guest.Fast.xStartIdx at hj'; omega)
     have e2 := fwR_le h fo (siteAt_lt14 hT j)
     simp only []
     link_norm
@@ -354,7 +354,7 @@ theorem xGridR_le_inner (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT :
   omega
 
 /-- **Chain `i`'s digest at its group's arm** (`xChainR`): the digit, then the grid's two cells or
-the arm's two hinted cells, a window's digest. -/
+the chain's two hinted start cells, a window's digest. -/
 theorem xChainR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.xmssFrame) (fo : Option K)
     {a i : ℕ} (ha : a < 256) (hi : i < 72) :
     xChainR.c0.price T d L fo a i ≤
@@ -371,20 +371,16 @@ theorem xChainR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Smal
     by_cases h0 : i = 71
     · exact (xGridR_le h hT fo (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
     · exact (xGridR_le_inner h hT fo (by omega) (by omega)).trans (by simp only [h0, ↓reduceIte]; omega)
-  have hc : Guest.Fast.xCvIdx i a 0 < 2 ^ 64 ∧ Guest.Fast.xCvIdx i a 1 < 2 ^ 64 := by
-    unfold Guest.Fast.xCvIdx; omega
-  have c0 : Auto.LeanVM.Guest.Fast.xCvIdx.c0.price i a 0 ≤ 150 := by
-    rw [Auto.LeanVM.Guest.Fast.xCvIdx.c0.price_eq]; bound_ops; link_norm; omega
-  have c1 : Auto.LeanVM.Guest.Fast.xCvIdx.c0.price i a 1 ≤ 150 := by
-    rw [Auto.LeanVM.Guest.Fast.xCvIdx.c0.price_eq]; bound_ops; link_norm; omega
+  have hc : Guest.Fast.xStartIdx (2 * i) < 2 ^ 64 ∧ Guest.Fast.xStartIdx (2 * i + 1) < 2 ^ 64 := by
+    unfold Guest.Fast.xStartIdx; omega
   have s0 := siteAt_le hT hc.1
   have s1 := siteAt_le hT hc.2
-  have f0 := fwR_le h fo (siteAt_lt14 hT (Guest.Fast.xCvIdx i a 0))
-  have f1 := fwR_le h fo (siteAt_lt14 hT (Guest.Fast.xCvIdx i a 1))
+  have f0 := fwR_le h fo (siteAt_lt14 hT (Guest.Fast.xStartIdx (2 * i)))
+  have f1 := fwR_le h fo (siteAt_lt14 hT (Guest.Fast.xStartIdx (2 * i + 1)))
   have d0 := windowDigR_le (c := (4 + i) % 8) (Nat.mod_lt _ (by omega))
     (xGridR T d L fo ((8 + 18 * i) / 16)) (xGridR T d L fo ((8 + 18 * i) / 16 + 1))
-  have d1 := windowDigR_le (c := 0) (by omega) (xwR T d L fo (Guest.Fast.xCvIdx i a 0))
-    (xwR T d L fo (Guest.Fast.xCvIdx i a 1))
+  have d1 := windowDigR_le (c := 0) (by omega) (xwR T d L fo (Guest.Fast.xStartIdx (2 * i)))
+    (xwR T d L fo (Guest.Fast.xStartIdx (2 * i + 1)))
   rw [xChainR.c0.price_eq]
   bound_ops
   link_norm
@@ -466,8 +462,6 @@ theorem xmssCheck_le {Dl : ℕ} (h : Reads d κ dl₀ pdl₀ Dl) {T : CellTabs} 
   have w0 := siteWordsR_le (h L) hF fo 4 8 (by norm_num)
   have w1 := siteWordsR_le (h L) hF fo 18 12 (by norm_num)
   have w2 := siteWordsR_le (h L) hF fo 8 0 (by norm_num)
-  have w4 : Auto.LeanVM.Guest.Fast.xCvIdx.c0.price 72 0 0 ≤ 150 := by
-    rw [Auto.LeanVM.Guest.Fast.xCvIdx.c0.price_eq]; bound_ops; link_norm; omega
   have w5 := siteAt_le hF (k := Guest.Fast.xC15Idx) (by decide)
   have w6 := fwR_le (h L) fo (siteAt_lt14 hF Guest.Fast.xC15Idx)
   have w7 := addThird_le (siteWordsR d L fo T.xmssFrame 8 0) (xwR T d L fo Guest.Fast.xC15Idx)

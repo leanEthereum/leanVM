@@ -14,10 +14,9 @@ of its word (`logGTWith`). The owners are a table (`XmssTabs.words`, `xWordName`
 cells `c 0..7` (entries `0` to `7`), the windows `win 0..3` (`8` to `11`), the groups `grp 0..17`
 (`12` to `29`), the grid's edges `edge 0` (`30`), `edge 1` (`111`) and hinted cells `st 1..80`
 (`31` to `110`), the grid's terms read through them (`xGrid`, `xNameA`), the randomizer's words
-`rand 0..2` (`112` to `114`), the siblings' cells `sib 0..63` (`115` to `178`), and the hinted start's two
-cells `cv i v 0`, `cv i v 1` of chain `i` in arm `v` of its group's dispatch, for each arm whose
-digit for the chain is not its top (`179 + 512 i + 2 v + u`), then the claim's hinted `c 15`
-(`xC15Idx`), which the claim's third cell adds to `c 2`. `xmssSigOfA T σ` is `xSigOf` of the
+`rand 0..2` (`112` to `114`), the siblings' cells `sib 0..63` (`115` to `178`), the chains' hinted
+starts `start 0..143` (`179` to `322`, chain `i`'s at `2 i` and `2 i + 1`), then the claim's hinted
+`c 15` (`xC15Idx`), which the claim's third cell adds to `c 2`. `xmssSigOfA T σ` is `xSigOf` of the
 map's names (`xmssSigOfA_eq`).
 -/
 
@@ -33,14 +32,14 @@ structure XmssTabs where
   lanes : List ℕ
   words : Array ℕ
 
-/-- The entry of chain `i`'s start cell `u` in arm `v`. -/
-def xCvIdx (i v u : ℕ) : ℕ := 179 + 512 * i + 2 * v + u
+/-- The entry of the chains' start cell `k`. -/
+def xStartIdx (k : ℕ) : ℕ := 179 + k
 
-/-- The entry of the claim's hinted `c 15`, after the chains'. -/
-def xC15Idx : ℕ := xCvIdx 72 0 0
+/-- The entry of the claim's hinted `c 15`, after the chains' starts. -/
+def xC15Idx : ℕ := xStartIdx 144
 
 /-- The number of entries. -/
-def xWordsSize : ℕ := xCvIdx 72 0 0 + 1
+def xWordsSize : ℕ := xC15Idx + 1
 
 /-- The word at the value `T.words[j]`. -/
 def xWordA (T : XmssTabs) (σ : Val) (j : ℕ) : E := σ (.n (T.words.getD j 0))
@@ -74,11 +73,10 @@ def xNameA (T : XmssTabs) (σ : Val) (x : XName) : E :=
   | some j => xWordA T σ j
   | none => 0
 
-/-- Chain `i`'s value: its end in the grid at its top digit, else its hinted start in its arm. -/
+/-- Chain `i`'s value: its end in the grid at its top digit, else its hinted start. -/
 def xChainValueA (T : XmssTabs) (σ : Val) (i : ℕ) : List UInt8 :=
   if xDigitA T σ i = 3 then gridValue (fun k ↦ (xGrid k).eval (xNameA T σ)) i
-  else slotValue (xWordA T σ (xCvIdx i (xArmA T σ (i / 4)) 0))
-    (xWordA T σ (xCvIdx i (xArmA T σ (i / 4)) 1))
+  else slotValue (xWordA T σ (xStartIdx (2 * i))) (xWordA T σ (xStartIdx (2 * i + 1)))
 
 /-- The randomizer's bytes. -/
 def xRandBytesA (T : XmssTabs) (σ : Val) : List UInt8 :=
@@ -102,17 +100,14 @@ theorem xSigFields_congr {a a' : LeanXmss.LeafIndex} {b b' : HashSig.Randomizer}
   subst ha hb hc he
   rfl
 
-/-- The name of `words`' entry `j`; a chain's start in an arm at the chain's top digit is none. -/
+/-- The name of `words`' entry `j`. -/
 def xWordName (j : ℕ) : Option XName :=
   if j < 8 then some (.c j) else if j < 12 then some (.win (j - 8))
   else if j < 30 then some (.grp (j - 12)) else if j = 30 then some (.edge 0)
   else if j < 111 then some (.st (j - 30)) else if j = 111 then some (.edge 1)
   else if j < 115 then some (.rand (j - 112)) else if j < 179 then some (.sib (j - 115))
+  else if j < xC15Idx then some (.start (j - 179))
   else if j = xC15Idx then some (.c 15)
-  else if j < xWordsSize then
-    let i := (j - 179) / 512
-    let v := (j - 179) % 512 / 2
-    if byteDigit v (i % 4) = 3 then none else some (.cv i v ((j - 179) % 2))
   else none
 
 /-- **The tables hold the map's owners** of every name the readers read. -/
@@ -132,7 +127,7 @@ theorem xNameIdx_spec {x : XName} {j : ℕ} (h : xNameIdx x = some j) :
     · omega
   case st k =>
     obtain ⟨⟨h1, h80⟩, rfl⟩ := h
-    exact ⟨by unfold xWordsSize xCvIdx; omega, by
+    exact ⟨by unfold xWordsSize xC15Idx xStartIdx; omega, by
       simp [xWordName, show ¬ 30 + k < 8 by omega, show ¬ 30 + k < 12 by omega,
         show ¬ 30 + k < 30 by omega, show k ≠ 0 by omega, show 30 + k < 111 by omega]⟩
 
@@ -158,7 +153,7 @@ theorem xLogA_eq {j : ℕ} (hj : j < xWordsSize) {x : XName} (hx : xWordName j =
 /-- **The cells reader is the names'.** -/
 theorem xCsA_eq : xCsA T σ = xCs (m.rho σ) := by
   have hw : ∀ j < 8, xWordA T σ j = m.rho σ (.c j) := fun j hj =>
-    xWordA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega) (by simp [xWordName, hj])
+    xWordA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega) (by simp [xWordName, hj])
   have h15 : xWordA T σ xC15Idx = m.rho σ (.c 15) :=
     xWordA_eq hd hT σ (by unfold xWordsSize xC15Idx; omega) (by decide)
   simp only [xCsA, xCs, xClaimCells, xC2, List.range_succ, List.range_zero, List.nil_append, List.map_cons,
@@ -167,11 +162,11 @@ theorem xCsA_eq : xCsA T σ = xCs (m.rho σ) := by
     Nat.reduceEqDiff, ↓reduceIte]
 
 theorem xWinA_eq {w : ℕ} (hw : w < 4) : xWinA T σ w = xWin (m.rho σ) w :=
-  xLogA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega)
+  xLogA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega)
     (by simp [xWordName, show ¬ 8 + w < 8 by omega, show 8 + w < 12 by omega])
 
 theorem xArmA_eq {g : ℕ} (hg : g < 18) : xArmA T σ g = xArm (m.rho σ) g :=
-  xLogA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega)
+  xLogA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega)
     (by simp [xWordName, show ¬ 12 + g < 8 by omega, show ¬ 12 + g < 12 by omega,
       show 12 + g < 30 by omega])
 
@@ -194,37 +189,27 @@ theorem xGridA_eq {k : ℕ} (hk : k < 82) : (xGrid k).eval (xNameA T σ) = (xGri
   tmEval_congr _ fun x hx ↦ xNameA_eq hd hT σ (xGrid_names k hk x hx)
 
 theorem xSibA_eq {k : ℕ} (hk : k < 64) : xWordA T σ (115 + k) = m.rho σ (.sib k) :=
-  xWordA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega)
+  xWordA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega)
     (by simp [xWordName, show ¬ 115 + k < 8 by omega, show ¬ 115 + k < 12 by omega,
       show ¬ 115 + k < 30 by omega, show 115 + k ≠ 30 by omega, show ¬ 115 + k < 111 by omega,
       show 115 + k ≠ 111 by omega, show ¬ 115 + k < 115 by omega, show 115 + k < 179 by omega])
 
-theorem xCvA_eq {i v u : ℕ} (hi : i < 72) (hv : v < 256) (hu : u < 2) (h3 : byteDigit v (i % 4) ≠ 3) :
-    xWordA T σ (xCvIdx i v u) = m.rho σ (.cv i v u) := by
-  have h1 : (xCvIdx i v u - 179) / 512 = i := by unfold xCvIdx; omega
-  have h2 : (xCvIdx i v u - 179) % 512 / 2 = v := by unfold xCvIdx; omega
-  have h4 : (xCvIdx i v u - 179) % 2 = u := by unfold xCvIdx; omega
-  refine xWordA_eq hd hT σ (by unfold xWordsSize xCvIdx; omega) ?_
-  have hlt : xCvIdx i v u < xWordsSize := by unfold xWordsSize xCvIdx; omega
-  have hge : 179 ≤ xCvIdx i v u := by unfold xCvIdx; omega
-  simp only [xWordName, show ¬ xCvIdx i v u < 8 by omega, show ¬ xCvIdx i v u < 12 by omega,
-    show ¬ xCvIdx i v u < 30 by omega, show xCvIdx i v u ≠ 30 by omega,
-    show ¬ xCvIdx i v u < 111 by omega, show xCvIdx i v u ≠ 111 by omega,
-    show ¬ xCvIdx i v u < 115 by omega, show ¬ xCvIdx i v u < 179 by omega,
-    show xCvIdx i v u ≠ xC15Idx by unfold xC15Idx xCvIdx; omega, hlt, ite_false, ite_true,
-    h1, h2, h4, h3]
+theorem xStartA_eq {k : ℕ} (hk : k < 144) : xWordA T σ (xStartIdx k) = m.rho σ (.start k) :=
+  xWordA_eq hd hT σ (by unfold xWordsSize xC15Idx xStartIdx; omega)
+    (by simp [xWordName, xStartIdx, xC15Idx, show ¬ 179 + k < 8 by omega, show ¬ 179 + k < 12 by omega,
+      show ¬ 179 + k < 30 by omega, show 179 + k ≠ 30 by omega, show ¬ 179 + k < 111 by omega,
+      show 179 + k ≠ 111 by omega, show ¬ 179 + k < 115 by omega, show ¬ 179 + k < 179 by omega,
+      show 179 + k < 179 + 144 by omega])
 
 theorem xChainValueA_eq {i : ℕ} (hi : i < 72) : xChainValueA T σ i = xChainValue (m.rho σ) i := by
   unfold xChainValueA xChainValue
-  rw [xDigitA_eq hd hT σ hi, xArmA_eq hd hT σ (by omega)]
+  rw [xDigitA_eq hd hT σ hi]
   split
   · unfold gridValue
     dsimp only
     have hc : (8 + 18 * i) / 16 + 1 < 82 := by omega
     rw [xGridA_eq hd hT σ (by omega), xGridA_eq hd hT σ hc]
-  · rename_i h3
-    have hv : xArm (m.rho σ) (i / 4) < 256 := B1.Sig.logG_lt _ (by decide)
-    rw [xCvA_eq hd hT σ hi hv (by decide) h3, xCvA_eq hd hT σ hi hv (by decide) h3]
+  · rw [xStartA_eq hd hT σ (by omega), xStartA_eq hd hT σ (by omega)]
 
 theorem xRandBytesA_eq : xRandBytesA T σ = xRandBytes (m.rho σ) := by
   have hr : ∀ j < 3, xWordName (112 + j) = some (.rand j) := fun j hj ↦ by
@@ -232,9 +217,9 @@ theorem xRandBytesA_eq : xRandBytesA T σ = xRandBytes (m.rho σ) := by
       show ¬ 112 + j < 30 by omega, show 112 + j ≠ 30 by omega, show ¬ 112 + j < 111 by omega,
       show 112 + j ≠ 111 by omega, show 112 + j < 115 by omega]
   unfold xRandBytesA xRandBytes
-  rw [xWordA_eq hd hT σ (j := 112 + 0) (by unfold xWordsSize xCvIdx; omega) (hr 0 (by omega)),
-    xLogA_eq hd hT σ (j := 112 + 1) (by unfold xWordsSize xCvIdx; omega) (hr 1 (by omega)),
-    xLogA_eq hd hT σ (j := 112 + 2) (by unfold xWordsSize xCvIdx; omega) (hr 2 (by omega))]
+  rw [xWordA_eq hd hT σ (j := 112 + 0) (by unfold xWordsSize xC15Idx xStartIdx; omega) (hr 0 (by omega)),
+    xLogA_eq hd hT σ (j := 112 + 1) (by unfold xWordsSize xC15Idx xStartIdx; omega) (hr 1 (by omega)),
+    xLogA_eq hd hT σ (j := 112 + 2) (by unfold xWordsSize xC15Idx xStartIdx; omega) (hr 2 (by omega))]
 
 /-- **The signature reader is `xSigOf` of the map's names.** -/
 theorem xmssSigOfA_eq : xmssSigOfA T σ = xSigOf (m.rho σ) := by

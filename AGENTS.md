@@ -140,7 +140,7 @@ The Rust verifier:
 
 The guest:
 
-- Hints are untrusted: every hinted value must be pinned by a constraint.
+- Hints are untrusted: every hinted value the guest reads must be pinned by a constraint.
 - It verifies proofs of itself: `unified_guest` compiles it to a fixed point on its own size.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
 - It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
@@ -158,6 +158,7 @@ The guest:
 - **Zen 4**: 512-bit cross-lane moves are half-rate. Keep products within 128-bit lanes.
 - **Zen 5**: the carry-less multiplier is scarce. Reduce with shifts and XORs (`gf2_64::reduce`) and count CLMULs, except in the scalar `F64` product (`gf2_64::x86_64::mul`).
 - **`crates/verifier` is auto-vectorized**: on AVX-512, LLVM turns table lookups into gathers that lose to scalar loads, so check the x86 disassembly after touching a lookup. On `znver4` the SLP vectorizer slows the Keccak permutation, and `-C llvm-args=-slp-max-vf=2` measures the verifier without it.
+- **A guest loop runs as segments only if its iterations are alike**: the experimental executor (`crates/experimental_prover/lean_vm_core/src/cpu/segments.rs`) runs a loop's iterations in parallel only if each iteration pops every witness stream as many times as the others and grows the heap by as much as the others. It predicts each start from iterations 1 and 2 and checks iterations 3 to `FIRST` before it dispatches: a merge that fails runs the whole program again serially, and the first segment starts from the prediction.
 
 ## Writing conventions
 

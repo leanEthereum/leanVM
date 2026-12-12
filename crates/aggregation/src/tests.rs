@@ -233,7 +233,7 @@ fn protocol_version_pins_the_guest() {
         .collect();
     assert_eq!(
         (PROTOCOL_VERSION, iv.as_str()),
-        (6, "822830197f9d8f4c0552376925e2a89c3c5e46bb8f7860cb7effa3842cf1cc56"),
+        (7, "1d8646addbf2baab0d24fb9d57c00f3fa6b7637038b5e52c5902873b6a6cbc9a"),
         "the guest changed: bump PROTOCOL_VERSION"
     );
 }
@@ -245,6 +245,15 @@ fn stream_entries(hints: &[(&str, Vec<F128>)], name: &str) -> Vec<Vec<F128>> {
         .filter(|(n, _)| *n == name)
         .map(|(_, e)| e.clone())
         .collect()
+}
+
+/// The bottom layer's first chain the guest walks, off its digits (`sp_digits` entry 0): a chain at its last digit is its
+/// own end, its start in `wots_chain` entry 0 unread.
+fn first_walked_sp_chain(hints: &mut Hints) -> usize {
+    let digits = hints.entry_mut("sp_digits", 0);
+    (digits.iter())
+        .position(|&d| usize::from(byte(d)) < lean_sphincs::internals::CHAIN_LEN - 1)
+        .expect("a walked chain")
 }
 
 /// The byte a hint holds in the exponent.
@@ -401,7 +410,6 @@ fn forge_grid_byte(grid: &'static str, edges: &'static str, entry: usize, g: usi
 #[test]
 fn forged_lean_sphincs_hints_are_rejected() {
     let signers = get_lean_sphincs_signers::<StableProver>(1);
-    // The first chain of the bottom layer the guest walks: a chain at its last digit is its own end, its value unread.
     let mut forgeries: Vec<Forgery> = vec![
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_index", 0)[2] += F128::new(1 << 9, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_claim", 0)[13] += F128::new(0, 1 << 63)),
@@ -428,8 +436,14 @@ fn forged_lean_sphincs_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors", 13)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_ctr", 1)[0] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::new(1 << 16, 0)),
+        Box::new(|hints: &mut Hints| {
+            let i = first_walked_sp_chain(hints);
+            hints.entry_mut("wots_chain", 0)[2 * i + 1] += F128::ONE
+        }),
+        Box::new(|hints: &mut Hints| {
+            let i = first_walked_sp_chain(hints);
+            hints.entry_mut("wots_chain", 0)[2 * i + 1] += F128::new(1 << 16, 0)
+        }),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_sibs", 5)[4] += F128::new(0, 1 << 60)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_fors_sibs", 5)[3] += F128::new(1 << 16, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("sp_sibs", 1)[5] += F128::new(1 << 16, 0)),
@@ -480,8 +494,9 @@ fn forged_lean_xmss_hints_are_rejected() {
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[0] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[1] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_rand", 0)[1] += F128::new(1 << 15, 0)),
-        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::ONE),
-        Box::new(|hints: &mut Hints| hints.entry_mut("wots_chain", 0)[1] += F128::new(1 << 16, 0)),
+        // The one entry holds every chain's start, two cells each; a walked one's is read.
+        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", 0)[2 * walked + 1] += F128::ONE),
+        Box::new(move |hints: &mut Hints| hints.entry_mut("wots_chain", 0)[2 * walked + 1] += F128::new(1 << 16, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[0] += F128::new(1 << 40, 0)),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[7] += F128::ONE),
         Box::new(|hints: &mut Hints| hints.entry_mut("lx_q", 0)[8] += F128::new(1 << 56, 0)),
@@ -814,7 +829,7 @@ fn forge_opening(key: &CraftedKey, opening: &LeanXmssSignature, x: [u8; lean_xms
         *hints.entry_mut("lx_stream", 0) = grid;
         *hints.entry_mut("lx_stream_edges", 0) = edges;
         *hints.entry_mut("lx_sibs", 0) = siblings;
-        *hints.stream_mut("wots_chain") = chain_starts(&x, &values, (CHAIN_LEN - 1) as u8).collect();
+        *hints.stream_mut("wots_chain") = vec![chain_starts(&values)];
     })
 }
 
@@ -1207,7 +1222,7 @@ fn a_codewords_last_bytes_are_bound() {
         .collect();
     for (x, layer) in opened.iter().zip(sp::sig_layers(&forged)) {
         witness.push(("sp_digits", digit_hints(x, 1, sp::CHAIN_LEN)));
-        witness.extend(chain_starts(x, layer.wots(), top - 1).map(|start| ("wots_chain", start)));
+        witness.push(("wots_chain", chain_starts(layer.wots())));
     }
     let refused = refusal(
         aggregate_forged(replace_streams(witness), &[], vec![], signer, &[]),
