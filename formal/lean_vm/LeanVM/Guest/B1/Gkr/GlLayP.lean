@@ -92,7 +92,7 @@ def glNA (p o : ℕ) : ℕ := 276 + glDB p - 38 * o
 /-- The loop's guard. -/
 def glCI (p : ℕ) : ℕ := if p = 0 then 60 else 62 + 78 * p
 
-/-- The loop's arguments `[1, x_m, head, qrow, nqrow, tabs]`. -/
+/-- The loop's arguments `[1, x_m, head, qrow, nqrow]`. -/
 def glArgsV (p : ℕ) : List V :=
   if p = 0 then [.n 61, .n 3, .n 53, .n 52, .n 63, .n 7]
   else [.n (63 + 78 * p), .n 3, .n 53, .n (65 + 78 * p), .n (67 + 78 * p), .n 7]

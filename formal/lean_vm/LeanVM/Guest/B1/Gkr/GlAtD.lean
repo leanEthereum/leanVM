@@ -268,10 +268,10 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
         cert f r + k = cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k']) (κ : ℕ) {o j : ℕ} (ho : o < 2) (hj : j < 64)
     {s : Fs} {st : GkrState} {D : GkStepD} (hok : D.Ok s st 2) (hpend : s.pend = [])
     (hplen : st.point.length = 2 * j + 2 - o) (hvlen : st.values.length = 3)
-    (P eL eR eP ec et : ℕ) (gmu tabs stream : E) :
+    (P eL eR eP ec et : ℕ) (stream : E) :
     CompleteAtDem fs cert κ (glLayerName (j % 4) o) (fun _ ↦ glLin o j s st D P eL eP ec et)
       [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP), gen ^ (j / 4), gen ^ j,
-        gen ^ (2 - o), gmu, tabs, stream]
+        gen ^ (2 - o), stream]
       (fun _ ↦ GlOutD o j s st D P eL eR ec) (fun _ _ ↦ True)
       (fs (glLayerName (j % 4) o) + (j / 4 * fs (glLoopName (j % 4) o) + fs (tailKey (glLoopName (j % 4) o)))) := by
   obtain ⟨p, m, hp, hpj, hmj⟩ : ∃ p m, p < 4 ∧ j % 4 = p ∧ j / 4 = m :=
@@ -464,7 +464,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
       exact mNext
     · simp only [hne, ↓reduceIte]
       exact gl_stateAt_cells mN
-  have hRel := gl_complete (gmu := gmu) (tabs := tabs) (stream := stream) ho hGM
+  have hRel := gl_complete (stream := stream) ho hGM
   unfold GlLay at hRel
   rw [hpj, hmj, rel_iff_fnSem hfind] at hRel
   obtain ⟨σ, hpar, hH⟩ := hRel
@@ -487,7 +487,7 @@ theorem gkr_layer_completeAtDem (hfit : Lift.RunsFit fs cert)
   have hpar0 := hpar
   rw [glLayer_params hp ho] at hpar
   have hpar' : [σ (.n 0), σ (.n 1), σ (.n 2), σ (.n 3), σ (.n 4), σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8)] =
-      [ptr eL, ptr eR, ptr eP, gen ^ m, gen ^ j, gen ^ (2 - o), gmu, tabs, stream] := hpar
+      [ptr eL, ptr eR, ptr eP, gen ^ m, gen ^ j, gen ^ (2 - o), stream] := hpar
   simp only [List.cons.injEq, and_true] at hpar'
   obtain ⟨a0, a1, a2, a3, a4, a5, -, a7, -⟩ := hpar'
   -- the pointers

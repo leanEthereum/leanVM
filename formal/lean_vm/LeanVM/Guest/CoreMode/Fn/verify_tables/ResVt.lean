@@ -11,8 +11,8 @@ public import LeanVM.Guest.CoreMode.Fam.RefDefs
 public import LeanVM.Guest.B1.Tables.Vt.Base
 public import LeanVM.Guest.B1.Tables.InterfaceP
 import LeanVM.Guest.B1.Tables.Vt.ZcRun
-import LeanVM.Guest.B1.Fs.TailRound
-import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Fs.PlainRound
+import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.B1.Common.Basic
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.FieldBits
@@ -82,14 +82,14 @@ theorem vt_cur4 (h : Tables.VtH rd σ) :
     σ (.n (val% «verify_tables» "cursor@4")) = σ (.n (val% «verify_tables» "cursor@1")) * gen ^ 13 := by
   have c7 := h.atomAt (pos% «verify_tables» "bfs0@1~5") (.const (.n (val% «verify_tables» "bfs0@1~5")) (word 128 0)) (by decide +kernel)
   have c8 := h.atomAt (pos% «verify_tables» "bfs0@1~6") (.mul (.n (val% «verify_tables» "bfs0@1~6")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "bfs0@1~5"))) (by decide +kernel)
-  have k1 := h.callAt (pos% «verify_tables» "bfs0@1") fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@1~4"), .n (val% «verify_tables» "bfs0@1~6"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")] (by decide +kernel)
-  have k2 := h.callAt (pos% «verify_tables» "bfs0@2") fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")] (by decide +kernel)
-  have k3 := h.callAt (pos% «verify_tables» "bfs0@3") fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")] (by decide +kernel)
+  have k1 := h.callAt (pos% «verify_tables» "bfs0@1") fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@1~4"), .n (val% «verify_tables» "bfs0@1~6"), .n (val% «verify_tables» "bc_claim@1")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")] (by decide +kernel)
+  have k2 := h.callAt (pos% «verify_tables» "bfs0@2") fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")] (by decide +kernel)
+  have k3 := h.callAt (pos% «verify_tables» "bfs0@3") fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")] (by decide +kernel)
   simp only [Atom.Holds] at c7 c8
   simp only [List.map_cons, List.map_nil] at k1 k2 k3
-  obtain ⟨_, _, -, _, _, _, -, e1⟩ := (opening_tail_round_holds rd _ _).mp k1
-  obtain ⟨_, _, -, _, _, _, -, e2⟩ := (opening_tail_round_holds rd _ _).mp k2
-  obtain ⟨_, _, -, _, _, _, -, e3⟩ := (opening_tail_round_holds rd _ _).mp k3
+  obtain ⟨_, _, -, _, _, _, -, e1⟩ := (plain_round_holds rd _ _).mp k1
+  obtain ⟨_, _, -, _, _, _, -, e2⟩ := (plain_round_holds rd _ _).mp k2
+  obtain ⟨_, _, -, _, _, _, -, e3⟩ := (plain_round_holds rd _ _).mp k3
   simp only [List.cons.injEq, and_true] at e1 e2 e3
   rw [e3.2.1, e2.2.1, e1.2.1, c8, c7, show (128 : ℕ) = 2 ^ 7 by norm_num, word_two_pow (by norm_num)]
   ring
@@ -110,10 +110,10 @@ theorem vt_cur5 (h : Tables.VtH rd σ) {n : ℕ} (hn : n < 34)
   have a1946 := h.atomAt (pos% «verify_tables» "zc_last") (.mul (.n (val% «verify_tables» "zc_last")) (.n (val% «verify_tables» "zc_rounds")) (.n (val% «verify_tables» "zc_last~1"))) (by decide +kernel)
   have a1948 := h.atomAt (pos% «verify_tables» "cursor@5") (.load (.n (val% «verify_tables» "cursor@5")) (.n (val% «verify_tables» "zc_last")) 1) (by decide +kernel)
   have hloop := h.callIfAt (pos% «verify_tables» "s66#2+1") (.n (val% «verify_tables» "s66#1")) fn_idx% «verify_tables_loop0» [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"),
-      .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")] (by decide +kernel)
+      .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")] (by decide +kernel)
   simp only [Atom.Holds] at a1933 a1934 a1935 a1940 a1941 a1942 a1944 a1945 a1946 a1948
   simp only [List.map_cons, List.map_nil] at hloop
-  have hB : ∀ j < n, Tables.L10B rd (σ (.n (val% «verify_tables» "zc_rounds"))) (σ (.n (val% «verify_tables» "tabs")))
+  have hB : ∀ j < n, Tables.L10B rd (σ (.n (val% «verify_tables» "zc_rounds")))
       (σ (.n (val% «verify_tables» "zc_rk"))) (σ (.n (val% «verify_tables» "zc_cprod"))) (gen ^ j) := by
     rcases Nat.eq_zero_or_pos n with rfl | hn0
     · intro j hj; omega

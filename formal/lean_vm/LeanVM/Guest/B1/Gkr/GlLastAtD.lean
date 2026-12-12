@@ -50,10 +50,10 @@ noncomputable def gllChk (r o : ℕ) : Bool :=
 theorem gll_chk : ∀ o < 2, ∀ r < 4, gllChk r o = true := by decide +kernel
 
 theorem gkKids_rets {S : KeccakState} {xs : List E} {o : ℕ} (ho : o < 2) (eL eR eP ec et0 : ℕ)
-    (gmu tabs stream : E) :
+    (stream : E) :
     ∀ (r j0 : ℕ) (pre : List ℕ) (po : List (List E × Main.Layout)) (pd : List Main.Layout) (fps : List ℕ)
       (outs : List (List E × Main.Layout)) (dems : List Main.Layout),
-      OutsOk (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 gmu tabs stream j0 r) fps outs dems) outs →
+      OutsOk (atAllO pre po pd (gkKids S xs o eL eR eP ec et0 stream j0 r) fps outs dems) outs →
       fps.length = r → dems.length = r → ∀ x ∈ outs, x.1 = []
   | 0, _, _, _, _, _, outs, _, h, _, _ => by
     cases outs with
@@ -63,7 +63,7 @@ theorem gkKids_rets {S : KeccakState} {xs : List E} {o : ℕ} (ho : o < 2) (eL e
     intro x hx
     rcases List.mem_cons.mp hx with rfl | hx
     · exact (gOut_one ho (h.1 rfl)).1
-    · exact gkKids_rets ho eL eR eP ec et0 gmu tabs stream r (j0 + 1) _ _ _ fps outs dems h.2
+    · exact gkKids_rets ho eL eR eP ec et0 stream r (j0 + 1) _ _ _ fps outs dems h.2
         (by simpa using h1) (by simpa using h3) x hx
   | _ + 1, _, _, _, _, [], _, _, _, h1, _ => by simp at h1
   | _ + 1, _, _, _, _, _ :: _, [], _, _, _, _ => by simp
@@ -78,11 +78,11 @@ theorem gll_completeAtDem (hfit : Lift.RunsFit fs cert)
     (κ : ℕ) {depth : ℕ} (hd : depth ≤ 32)
     {S : KeccakState} {xs : List E} {rr : E × List E × List E} {sF : Fs}
     (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) {r n : ℕ} (hr : r < 4)
-    (hJ : 4 * n + r ≤ (depth - 1) / 2) (eL eR eP ec et : ℕ) (gmu tabs stream : E) :
+    (hJ : 4 * n + r ≤ (depth - 1) / 2) (eL eR eP ec et : ℕ) (stream : E) :
     CompleteAtDem fs cert κ (glcLastN r (depth % 2))
       (fun _ => gkLinR S xs (depth % 2) eL eP ec et (4 * n) r)
       [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP), gen ^ n, gen ^ (4 * n),
-        gen ^ (2 - depth % 2), gmu, tabs, stream]
+        gen ^ (2 - depth % 2), stream]
       (fun _ rets Lout Ldem => rets = [0] ∧ GOut S xs (depth % 2) (4 * n) r eL eR ec Lout Ldem)
       (fun _ _ => True) (fs (glcLastN r (depth % 2)) + (glHBs fs (depth % 2) (4 * n) r).sum) := by
   set o := depth % 2 with hodef
@@ -104,7 +104,7 @@ theorem gll_completeAtDem (hfit : Lift.RunsFit fs cert)
       rw [Program.loop_of_find? (coreProgram_find?_at hj hloop.2), hloop.1]
   set X : E := gen ^ (4 * n) with hX
   set args : List E := [ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP), gen ^ n,
-    X, gen ^ (2 - o), gmu, tabs, stream] with hargs
+    X, gen ^ (2 - o), stream] with hargs
   set σ := gllσ args X r with hσdef
   have hpar : fn.params.map σ = args := by rw [hps]; rfl
   have hval : ∀ i < 9, σ (.n i) = args.getD i 0 := fun i hi => by simp [hσdef, gllσ, hi]
@@ -139,16 +139,16 @@ theorem gll_completeAtDem (hfit : Lift.RunsFit fs cert)
   refine (completeAt_flatDemO (fs := fs) (cert := cert) hf hl κ (fun _ => gkLinR S xs o eL eP ec et (4 * n) r)
     args (pre := (glcLastBody r o).dropLast) (vs := [.n (9 + 2 * (r - 1))]) (by rw [hbody]; exact hsplit) hfl hnl
     [] (fun _ _ => []) (fun _ _ => []) (fun _ _ => by simp [Within]) (fun _ _ => disj_nil)
-    (fun _ => gkKids S xs o eL eR eP ec et gmu tabs stream (4 * n) r) (glHBs fs o (4 * n) r)
+    (fun _ => gkKids S xs o eL eR eP ec et stream (4 * n) r) (glHBs fs o (4 * n) r)
     (glHBs fs o (4 * n) r).sum (fun _ _ => True)
-    (fun _ => gkKids_dem hfit hinj κ hd hrun eL eR eP ec et gmu tabs stream r (4 * n) hJ)
-    (fun _ => le_of_eq (kidsOBound_gkKids eL eR eP ec et gmu tabs stream o r (4 * n)))
+    (fun _ => gkKids_dem hfit hinj κ hd hrun eL eR eP ec et stream r (4 * n) hJ)
+    (fun _ => le_of_eq (kidsOBound_gkKids eL eR eP ec et stream o r (4 * n)))
     (fun _ _ _ _ => []) (fun _ _ _ _ => .nil) (fun _ _ _ _ => [0]) (fun _ _ _ dems => dems.flatten)
     (fun _ rets Lout Ldem => rets = [0] ∧ GOut S xs o (4 * n) r eL eR ec Lout Ldem) (fun _ _ _ _ => True)
     ?_).mono (fun _ _ _ => trivial) (by simp)
   intro fp fps outs dems hl1 hl2 hl3 _ hok _
   rw [length_gkKids] at hl1 hl2 hl3
-  obtain ⟨hG, hM, hR⟩ := gkKids_run ho eL eR eP ec et gmu tabs stream r (4 * n) [] [] [] fps outs dems
+  obtain ⟨hG, hM, hR⟩ := gkKids_run ho eL eR eP ec et stream r (4 * n) [] [] [] fps outs dems
     hl1 hl2 hl3 hok
   refine ⟨⟨rfl, by simpa using hG⟩, fun rd _ _ _ hLin hDem hTO => ⟨fun q hq => ?_, hR _ _ fun i hi => ?_, σ, hpar,
     gw_dispOk hnd, by rw [hbody]; exact hholds rd, by rw [hal]; rfl, by rw [hal]; rfl,
@@ -161,8 +161,8 @@ theorem gll_completeAtDem (hfit : Lift.RunsFit fs cert)
   · rw [regionL_append_eq] at hi
     exact Or.inl (hi.elim Or.inl fun h => Or.inr (Or.inl h))
   · rw [hcalls]
-    refine gkKids_calls eL eR eP ec et gmu tabs stream r (4 * n) _ [] [] [] fps outs dems hl1 hl2 hl3
-      (gkKids_rets ho eL eR eP ec et gmu tabs stream r (4 * n) [] [] [] fps outs dems hok hl1 hl3) fun p hp => ?_
+    refine gkKids_calls eL eR eP ec et stream r (4 * n) _ [] [] [] fps outs dems hl1 hl2 hl3
+      (gkKids_rets ho eL eR eP ec et stream r (4 * n) [] [] [] fps outs dems hok hl1 hl3) fun p hp => ?_
     refine ⟨by rw [show (4 * n + p) % 4 = p by omega], rfl, rfl, ?_⟩
     simp only [List.cons_append, List.nil_append, List.map_cons, List.map_nil, hxj p hp,
       hval 0 (by omega), hval 1 (by omega), hval 2 (by omega), hval 3 (by omega), hval 5 (by omega),

@@ -10,7 +10,7 @@ module
 public import LeanVM.Guest.B1.Tables.VtC.AIdent
 public import LeanVM.Guest.B1.Tables.VtC.AObl
 import LeanVM.Guest.B1.Tables.VtC.BGlue
-import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
 

@@ -28,7 +28,7 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The table sumcheck's rounds (`verify_tables_loop0`)
 
-`verify_tables_loop0(x, g^n, rounds, tabs, rk, cprod)` at `x = g^j`: the record `rounds·x^3`
+`verify_tables_loop0(x, g^n, rounds, rk, cprod)` at `x = g^j`: the record `rounds·x^3`
 (sponge pointer `0`, cursor `1`, claim `2`) runs the inlined `sumcheck_round4`
 (`MeaningSumcheckRound4`), whose pointer, cursor and claim go to the next record; its challenge `r_j` is stored at `rk[x]`, and
 `cprod[x·g] = cprod[x]·r_j`. `l10_step`: an iteration's facts (`L10B`) and the next iteration's
@@ -117,7 +117,7 @@ theorem l10Found : ∃ fn : Fn, coreProgram.find? fn_idx% «verify_tables_loop0�
 
 /-- What an iteration at `x` gives: the round on the record `rounds·x^3`, the next record's
 pointer, cursor and claim, the challenge at `rk·x`, the running product. -/
-def L10B (rd : Reader) (rounds tabs rkb cprod x : E) : Prop :=
+def L10B (rd : Reader) (rounds rkb cprod x : E) : Prop :=
   ∃ cur claim ncur nclaim rk : E, LoadHolds rd (rounds * x ^ 3) 1 cur ∧
     LoadHolds rd (rounds * x ^ 3) 2 claim ∧
     MeaningSumcheckRound4 rd [rounds * x ^ 3, cur, claim, tabs] [ncur, nclaim, rk] ∧
@@ -126,12 +126,12 @@ def L10B (rd : Reader) (rounds tabs rkb cprod x : E) : Prop :=
     ∃ cp, LoadHolds rd (cprod * x) 0 cp ∧ LoadHolds rd (cprod * x) 1 (cp * rk)
 
 /-- **An iteration of `verify_tables_loop0`.** -/
-theorem l10_step {rd : Reader} {N rounds tabs rkb cprod : E} (d : ℕ) (x : E)
-    (h : coreProgram.relN rd (d + 1) fn_idx% «verify_tables_loop0» (x :: [N, rounds, tabs, rkb,
+theorem l10_step {rd : Reader} {N rounds rkb cprod : E} (d : ℕ) (x : E)
+    (h : coreProgram.relN rd (d + 1) fn_idx% «verify_tables_loop0» (x :: [N, rounds, rkb,
         cprod]) []) :
-    L10B rd rounds tabs rkb cprod x ∧
+    L10B rd rounds rkb cprod x ∧
       (x * gen + N ≠ 0 →
-        coreProgram.relN rd d fn_idx% «verify_tables_loop0» (x * gen :: [N, rounds, tabs, rkb,
+        coreProgram.relN rd d fn_idx% «verify_tables_loop0» (x * gen :: [N, rounds, rkb,
             cprod]) []) := by
   revert h
   rw [B1.relN_succ_iff_fnSem (coreProgram_find?_at (j := idx% «verify_tables_loop0») rfl)]

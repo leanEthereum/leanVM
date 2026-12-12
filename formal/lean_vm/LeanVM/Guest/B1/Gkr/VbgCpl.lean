@@ -142,7 +142,7 @@ theorem vbgTailW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 �
     (hlast : ReadsAt rd (ofK (addressOfIndex eL) * gen ^ (6 * depth)) ([tok, cur'] ++ vals))
     (hloop : Cl vbgLoopName [1, gen ^ depth, zeta, (vbgPinsAt depth eL eR eP eO eB eM eV eS).fpr] [])
     (hlv : ReadsAt rd (ofK (addressOfIndex eV)) vals) :
-    VbgTailW Cl rd (gen ^ depth) zeta tabs stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
+    VbgTailW Cl rd (gen ^ depth) zeta stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
       [tok, cur', ofK (addressOfIndex eV)] := by
   obtain ⟨v0, v1, v2, rfl⟩ := tb_list3_eq hv
   have T := fun k (hk : k < 5) => readsAt_get hlast (k := k) (by simpa using hk)
@@ -174,7 +174,7 @@ theorem tb_len2_eq {l : List E} (h : l.length = 2) : ∃ a b, l = [a, b] := by
 /-- **The radix-four root layer, completely** (an even depth): from the roots waiting (`s`), the
 twelve children after the roots, the check, the two new coordinates in row `1` and the slot of
 binary layer `2`, its pointer a run of the last state. -/
-theorem vbgFourW_complete {Cl : CallRel} {rd : Reader} {fs0 cur x89 x94 gmu zeta tabs stream tok : E} {s : Fs}
+theorem vbgFourW_complete {Cl : CallRel} {rd : Reader} {fs0 cur x89 x94 gmu zeta stream tok : E} {s : Fs}
     {p : VbgPins} {rets : List E} {ch0 ch1 ch2 : List E} (h0 : ch0.length = 4)
     (h1 : ch1.length = 4) (h2 : ch2.length = 4) (hk : ReadsAt rd (cur * gen ^ 2) (ch0 ++ (ch1 ++ ch2)))
     (hc : polyEval [x89, x89, x94] s.squeeze.1 = polyEval [prodE ch0, prodE ch1, prodE ch2] s.squeeze.1)
@@ -189,8 +189,8 @@ theorem vbgFourW_complete {Cl : CallRel} {rd : Reader} {fs0 cur x89 x94 gmu zeta
         dsObserve).absorbAll ch2 dsObserve).squeezeN 2).1,
       multilinearEval ch2 (((((⟨s.perm, []⟩ : Fs).absorbAll ch0 dsObserve).absorbAll ch1
         dsObserve).absorbAll ch2 dsObserve).squeezeN 2).1, gen ^ 3])
-    (ht : VbgTailW Cl rd gmu zeta tabs stream p rets) :
-    VbgFourW Cl rd fs0 cur x89 x94 s.perm gmu zeta tabs stream p rets := by
+    (ht : VbgTailW Cl rd gmu zeta stream p rets) :
+    VbgFourW Cl rd fs0 cur x89 x94 s.perm gmu zeta stream p rets := by
   rw [kids_eq _ _ _ _ h0 h1 h2] at hy hst hL
   obtain ⟨e0, e1, e2, e3, rfl⟩ := tb_list4_eq h0
   obtain ⟨e4, e5, e6, e7, rfl⟩ := tb_list4_eq h1
@@ -248,7 +248,7 @@ theorem kids1_eq (S : KeccakState) (e0 e1 e2 e3 e4 e5 : E) :
 /-- **The binary root layer, completely** (an odd depth): from the roots waiting (`s`), the six
 children after the roots, the check, the new coordinate and a zero in row `1` and the slot of
 binary layer `1`, its pointer a run of the last state. -/
-theorem vbgTwoW_complete {Cl : CallRel} {rd : Reader} {fs0 cur x89 x94 gmu zeta tabs stream tok : E} {s : Fs}
+theorem vbgTwoW_complete {Cl : CallRel} {rd : Reader} {fs0 cur x89 x94 gmu zeta stream tok : E} {s : Fs}
     {p : VbgPins} {rets : List E} {ch0 ch1 ch2 : List E} (h0 : ch0.length = 2)
     (h1 : ch1.length = 2) (h2 : ch2.length = 2) (hk : ReadsAt rd (cur * gen ^ 2) (ch0 ++ (ch1 ++ ch2)))
     (hc : polyEval [x89, x89, x94] s.squeeze.1 = polyEval [prodE ch0, prodE ch1, prodE ch2] s.squeeze.1)
@@ -264,8 +264,8 @@ theorem vbgTwoW_complete {Cl : CallRel} {rd : Reader} {fs0 cur x89 x94 gmu zeta 
         dsObserve).absorbAll ch2 dsObserve).squeezeN 1).1,
       multilinearEval ch2 (((((⟨s.perm, []⟩ : Fs).absorbAll ch0 dsObserve).absorbAll ch1
         dsObserve).absorbAll ch2 dsObserve).squeezeN 1).1, gen ^ 3])
-    (ht : VbgTailW Cl rd gmu zeta tabs stream p rets) :
-    VbgTwoW Cl rd fs0 cur x89 x94 s.perm gmu zeta tabs stream p rets := by
+    (ht : VbgTailW Cl rd gmu zeta stream p rets) :
+    VbgTwoW Cl rd fs0 cur x89 x94 s.perm gmu zeta stream p rets := by
   obtain ⟨e0, e1, rfl⟩ := tb_len2_eq h0
   obtain ⟨e2, e3, rfl⟩ := tb_len2_eq h1
   obtain ⟨e4, e5, rfl⟩ := tb_len2_eq h2
@@ -348,7 +348,7 @@ at the root-most slot's pointer a run of the state it names; it returns the last
 the cursor past `xs` and the leaves' buffer. -/
 theorem vbgW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ depth)
     (hd : depth ≤ 32) {S : KeccakState} {xs : List E} {r : E × List E × List E} {sF : Fs}
-    (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs r sF) {fs0 cur zeta tabs stream : E}
+    (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs r sF) {fs0 cur zeta stream : E}
     {tl : ℕ → E} {eL eR eP eO eB eM eV eS : ℕ} (hfs : PtrAt rd fs0 S) (hx : ReadsAt rd cur xs)
     (hm : MemLay rd (vbgLay depth S xs cur tl eL eP eO eB eM eV eS))
     (hroot : StateAt rd (tl (2 - depth % 2)) (gkSl S xs (depth % 2) (1 - depth % 2)).1.state)
@@ -357,12 +357,12 @@ theorem vbgW_complete {Cl : CallRel} {rd : Reader} {depth : ℕ} (hd1 : 1 ≤ de
     (hloop : Cl vbgLoopName [1, gen ^ depth, zeta, (vbgPinsAt depth eL eR eP eO eB eM eV eS).fpr] [])
     (hr1 : ∃ w, LoadHolds rd (gen ^ depth) 0 w)
     (hr2 : ∃ w, LoadHolds rd (gen ^ (32 - depth)) 0 w) :
-    VbgW Cl rd fs0 cur (gen ^ depth) zeta tabs stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
+    VbgW Cl rd fs0 cur (gen ^ depth) zeta stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
       [tl depth, cur * gen ^ xs.length, ofK (addressOfIndex eV)] := by
   obtain ⟨hcnt, hx2, hodd, hsteps, -, -, -, -⟩ := gk_walk hrun
   obtain ⟨hO, hB, hM, hV, hS⟩ := vbgLay_tab hm
   -- the rest
-  have htail : VbgTailW Cl rd (gen ^ depth) zeta tabs stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
+  have htail : VbgTailW Cl rd (gen ^ depth) zeta stream (vbgPinsAt depth eL eR eP eO eB eM eV eS)
       [tl depth, cur * gen ^ xs.length, ofK (addressOfIndex eV)] := by
     have hsl := vbgLay_slot hm (k := depth / 2) (by omega) le_rfl
     unfold vbgSlotW at hsl

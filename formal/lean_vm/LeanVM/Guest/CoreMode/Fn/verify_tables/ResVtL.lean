@@ -27,7 +27,7 @@ import LeanVM.Guest.CoreMode.Fam.RefAll
 import LeanVM.Guest.CoreMode.Fam.LoopTree
 import LeanVM.Guest.B2C.FrameAll
 import LeanVM.Guest.B1.Common.Find
-import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Fs.PlainRoundP
 import Clean.Circuit.Explicit
 import LeanVM.Guest.Data.ValNames.«verify_tables_loop0»
 
@@ -64,7 +64,7 @@ def VtLQ (r : Ref) (J : Inst) : Prop :=
         (refMem r.img (a + (2 + val% «verify_tables» "stream")) * gen ^ q) ∧
       q + 3 * (n - j) ≤ 8192
 
-def l10ArgsV : List V := [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
+def l10ArgsV : List V := [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
 
 end
 
@@ -82,8 +82,8 @@ theorem l10_facts : (fn% «verify_tables_loop0»).params = .n (val% «verify_tab
 
 variable {rd : Reader}
 
-theorem l10_next {x N rounds tabs rkb cprod cur : E} {rets : List E} {j : ℕ}
-    (h : coreProgram.Rel rd fn_idx% «verify_tables_loop0» [x, N, rounds, tabs, rkb, cprod] rets)
+theorem l10_next {x N rounds rkb cprod cur : E} {rets : List E} {j : ℕ}
+    (h : coreProgram.Rel rd fn_idx% «verify_tables_loop0» [x, N, rounds, rkb, cprod] rets)
     (hx : x = gen ^ j) (h0 : LoadHolds rd (rounds * x ^ 3) 1 cur) :
     LoadHolds rd (rounds * (gen ^ (j + 1)) ^ 3) 1 (cur * gen ^ 3) := by
   obtain ⟨d, hd⟩ := h

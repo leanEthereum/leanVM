@@ -55,13 +55,13 @@ theorem l10_calls : l10Pre.filterMap Main.Stmt.callS =
 
 /-- **`verify_tables_loop0` loads from `R`**, every iteration `k < K`. -/
 theorem loop10_relIn {rd : Reader} {R : ℕ → Prop} {K : ℕ}
-    {rounds tabs rkb cprod : E} (hr : PtrIn R rounds (3 * (K + 1))) (hc : PtrIn R rkb K)
+    {rounds rkb cprod : E} (hr : PtrIn R rounds (3 * (K + 1))) (hc : PtrIn R rkb K)
     (hp : PtrIn R cprod (K + 1))
     (hst : ∀ k < K, ∀ c, LoadHolds rd (rounds * gen ^ (3 * k)) 0 c → PtrIn R c 13)
     (hcur : ∀ k < K, ∀ c, LoadHolds rd (rounds * gen ^ (3 * k)) 1 c → PtrIn R c 3) :
     ∀ d k, k < K →
-      coreProgram.relN rd d fn_idx% «verify_tables_loop0» [gen ^ k, gen ^ K, rounds, tabs, rkb, cprod] [] →
-      coreProgram.RelIn rd R fn_idx% «verify_tables_loop0» [gen ^ k, gen ^ K, rounds, tabs, rkb, cprod] [] := by
+      coreProgram.relN rd d fn_idx% «verify_tables_loop0» [gen ^ k, gen ^ K, rounds, rkb, cprod] [] →
+      coreProgram.RelIn rd R fn_idx% «verify_tables_loop0» [gen ^ k, gen ^ K, rounds, rkb, cprod] [] := by
   intro d
   induction d with
   | zero => intro k _ h; exact h.elim

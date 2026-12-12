@@ -37,7 +37,7 @@ open LeanVM.Guest.B1.VerifySub (ptr loopOut)
 /-- The runs the tail rounds and the rounds loop return, framed at `fps[122 ..< 126]`. -/
 noncomputable def VtHonest.outsL (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : FnId → ℕ)
     (fps : List ℕ) : Main.Layout :=
-  ((List.range 3).map fun k ↦ (fps.getD (122 + k) 0 + cert fn_idx% «opening_tail_round» (.n 20),
+  ((List.range 3).map fun k ↦ (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 20),
       cellsList ((H.kidsIn0 B fs).tailSq k).2.state)) ++
     loopOut fs cert fn_idx% «verify_tables_loop0» 35 (fun k ↦ (zcRec H.Sz H.target H.xsR k).1) H.n 0
       (fps.getD 125 0)
@@ -157,9 +157,9 @@ theorem VtMem.run6261 (M : VtMem H B cert fs S₀ fp fps rd) :
 
 /-- **Tail round `k`'s returned run.** -/
 theorem VtMem.otr (M : VtMem H B cert fs S₀ fp fps rd) {k : ℕ} (hk : k < 3) :
-    ReadsAt rd (ptr (fps.getD (122 + k) 0 + cert fn_idx% «opening_tail_round» (.n 20)))
+    ReadsAt rd (ptr (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 20)))
       (cellsList ((H.kidsIn0 B fs).tailSq k).2.state) :=
-  M.outs (fps.getD (122 + k) 0 + cert fn_idx% «opening_tail_round» (.n 20),
+  M.outs (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 20),
       cellsList ((H.kidsIn0 B fs).tailSq k).2.state)
     (List.mem_append_left _ (List.mem_map.mpr ⟨k, List.mem_range.mpr hk, rfl⟩))
 

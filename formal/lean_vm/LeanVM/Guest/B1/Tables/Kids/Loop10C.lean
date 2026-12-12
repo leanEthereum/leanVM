@@ -233,7 +233,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     (hxl : xs.length = 3 * n) {k : ℕ} (hk : k < n) (a fp : ℕ) {rd : Reader}
     (hL : MemL rd (l10Lin fs cert S0 cl0 xs n rb bcur bk bp k a fp))
     (hR : ReadsAt rd (ptr (fp + cert fn_idx% «verify_tables_loop0» (.n 35))) (cellsList (zcRec S0 cl0 xs (k + 1)).1)) :
-    ∃ σ : Val, loopParams.map σ = [gen ^ k, gen ^ n, ptr rb, tabs, ptr bk, ptr bp] ∧
+    ∃ σ : Val, loopParams.map σ = [gen ^ k, gen ^ n, ptr rb, ptr bk, ptr bp] ∧
       (∀ x, Stmt.atom x ∈ l10Atoms → x.Holds rd σ) ∧ σ (.n 66) = gen ^ k * gen + gen ^ n ∧
       σ (.n 68) = gen ^ k * gen ∧ σ (.n 48) = ptr (fp + cert fn_idx% «verify_tables_loop0» (.n 35)) ∧
       ∀ q ∈ l10Atoms.filterMap Stmt.loadS, ∃ i, (σ q.1).limb 0 * addressOfIndex q.2 = addressOfIndex i ∧
@@ -276,7 +276,7 @@ theorem l10_it {S0 : KeccakState} {cl0 : E} {xs : List E} {n rb bcur bk bp : ℕ
     have := hcp j (by simp [zcCprodW]; omega)
     simpa [zcCprodW] using this
   -- the honest valuation
-  set l : List E := [gen ^ k, gen ^ n, ptr rb, tabs, ptr bk, ptr bp] with hl
+  set l : List E := [gen ^ k, gen ^ n, ptr rb, ptr bk, ptr bp] with hl
   set w : ℕ → E := fun i ↦ if i = 48 then ptr q else 0 with hw
   have g := (ev_spec rd w l10Atoms l l10_chk).2.2
   have pq : ∀ i (hi : i < 6), Val.ofArgs (ev rd w l l10Atoms) (.n i) = l.getD i 0 :=
@@ -486,7 +486,7 @@ theorem verify_tables_loop0_completeAtFBT (hrf : Lift.RunsFit fs cert) (κ : ℕ
     (rb bcur bk bp a : ℕ) (tabs : E) :
     CompleteAtFBT fs cert κ fn_idx% «verify_tables_loop0»
       (fun fp ↦ l10Lin fs cert S0 cl0 xs n rb bcur bk bp 0 a fp)
-      [1, gen ^ n, ptr rb, tabs, ptr bk, ptr bp]
+      [1, gen ^ n, ptr rb, ptr bk, ptr bp]
       (fun fp rets Lout ↦ rets = [] ∧
         Lout = loopOut fs cert fn_idx% «verify_tables_loop0» 35 (fun k ↦ (zcRec S0 cl0 xs k).1) n 0 fp)
       exT (n * fs fn_idx% «verify_tables_loop0» + fs (tailKey fn_idx% «verify_tables_loop0»)) := by
@@ -494,7 +494,7 @@ theorem verify_tables_loop0_completeAtFBT (hrf : Lift.RunsFit fs cert) (κ : ℕ
   obtain ⟨ha, hal, hnl⟩ := l10_kernel
   have H := loopRuns_completeAtLR (fs := fs) (cert := cert) hf l10_isLoop κ (c0 := 66) (cx := 68)
     (by rw [hb, l10_body]) (by rw [hpar]; rfl) l10_atoms l10_run ha hal hnl (l10_fit hrf) hn
-    (ptr rb) tabs (ptr bk) (ptr bp) (fun k ↦ (zcRec S0 cl0 xs k).1)
+    (ptr rb) (ptr bk) (ptr bp) (fun k ↦ (zcRec S0 cl0 xs k).1)
     (fun k a fp ↦ l10Lin fs cert S0 cl0 xs n rb bcur bk bp k a fp)
     (fun k hk a fp _ hL hR ↦ l10_it hxl hk a fp hL hR)
     (fun k hk a fp _ hL hR ↦ l10Lin_mem hk hL hR)

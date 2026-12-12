@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.Vt.Fresh
-import LeanVM.Guest.B1.Fs.TailRound
+import LeanVM.Guest.B1.Fs.PlainRound
 import LeanVM.Guest.B1.Sumcheck.Run
 import LeanVM.Guest.B1.Gkr.Spec
 import LeanVM.Guest.ValRef
@@ -86,11 +86,11 @@ theorem vt_bc {rd : Reader} {σ : Val} (h : VtH rd σ) {weights : List E} (hwl :
   have c6 := h.atomAt 1680 (.add (.n (val% «verify_tables» "bc_claim@1")) (.n (val% «verify_tables» "bc_msg[1]")) (.n (val% «verify_tables» "bc_claim@1~4"))) (by decide +kernel)
   have c7 := h.atomAt 1636 (.const (.n (val% «verify_tables» "bfs0@1~5")) (word 128 0)) (by decide +kernel)
   have c8 := h.atomAt 1683 (.mul (.n (val% «verify_tables» "bfs0@1~6")) (.n (val% «verify_tables» "cursor@1")) (.n (val% «verify_tables» "bfs0@1~5"))) (by decide +kernel)
-  have k1 := h.callAt 1638 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "s35.u1.s0#4"), .n (val% «verify_tables» "bfs0@1~6"), .n (val% «verify_tables» "bc_claim@1"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")] (by decide +kernel)
+  have k1 := h.callAt 1684 fn_idx% «plain_round» [.n (val% «verify_tables» "s35.u1.s0#4"), .n (val% «verify_tables» "bfs0@1~6"), .n (val% «verify_tables» "bc_claim@1")] [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "bc_r@1")] (by decide +kernel)
   have s1 := h.atomAt 1685 (.load (.n (val% «verify_tables» "bc_r@1")) (.n (val% «verify_tables» "bc_point")) 1) (by decide +kernel)
-  have k2 := h.callAt 1640 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")] (by decide +kernel)
+  have k2 := h.callAt 1686 fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@1"), .n (val% «verify_tables» "cursor@2"), .n (val% «verify_tables» "bc_claim@2")] [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "bc_r@2")] (by decide +kernel)
   have s2 := h.atomAt 1687 (.load (.n (val% «verify_tables» "bc_r@2")) (.n (val% «verify_tables» "bc_point")) 2) (by decide +kernel)
-  have k3 := h.callAt 1642 fn_idx% «opening_tail_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3"), .n (val% «verify_tables» "tabs")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")] (by decide +kernel)
+  have k3 := h.callAt 1688 fn_idx% «plain_round» [.n (val% «verify_tables» "bfs0@2"), .n (val% «verify_tables» "cursor@3"), .n (val% «verify_tables» "bc_claim@3")] [.n (val% «verify_tables» "bfs0@3"), .n (val% «verify_tables» "cursor@4"), .n (val% «verify_tables» "bc_claim@4"), .n (val% «verify_tables» "bc_r@3")] (by decide +kernel)
   have s3 := h.atomAt 1689 (.load (.n (val% «verify_tables» "bc_r@3")) (.n (val% «verify_tables» "bc_point")) 3) (by decide +kernel)
   have a1361 := h.atomAt 1698 (.load (.n (val% «verify_tables» "r0")) (.n (val% «verify_tables» "bc_point")) 0) (by decide +kernel)
   have a1362 := h.atomAt 1699 (.load (.n (val% «verify_tables» "w_lo@1")) (.n (val% «verify_tables» "fp_w")) 0) (by decide +kernel)
@@ -165,13 +165,13 @@ theorem vt_bc {rd : Reader} {σ : Val} (h : VtH rd σ) {weights : List E} (hwl :
   simp only [Atom.Holds] at s0 c1 c2 c3 c4 c5 c6 c7 c8 s1 s2 s3 a1361 a1362 a1363 a1364 a1365 a1366 a1367 a1368 a1369 a1370 a1371 a1372 a1373 a1374 a1375 a1376 a1377 a1378 a1379 a1380 a1381 a1382 a1383 a1384 a1385 a1386 a1387 a1388 a1389 a1390 a1391 a1392 a1393 a1394 a1395 a1396 a1397 a1398 a1399 a1400 a1401 a1402 a1403 a1404 a1405 a1406 a1407 a1408 a1409 a1410 a1411 a1412 a1413 a1414 a1415 a1416 a1417 a1418 a1419 a1420 a1421 a1422 a1423 a1424 a1425 a1426 a1427
   simp only [List.map_cons, List.map_nil] at k1 k2 k3
   -- the three tail rounds
-  obtain ⟨x0, x1, hx01, t1, ht2, -, e1⟩ := ((opening_tail_round_holds rd _ _).mp k1).sound ht1.ptrOf
+  obtain ⟨x0, x1, hx01, t1, ht2, -, e1⟩ := ((plain_round_holds rd _ _).mp k1).sound ht1.ptrOf
   obtain ⟨q1, u1, v1, r1⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [List.cons.injEq, and_true] using e1
   rw [← q1] at ht2
-  obtain ⟨x2, x3, hx23, t2, ht3, -, e2⟩ := ((opening_tail_round_holds rd _ _).mp k2).sound ht2.ptrOf
+  obtain ⟨x2, x3, hx23, t2, ht3, -, e2⟩ := ((plain_round_holds rd _ _).mp k2).sound ht2.ptrOf
   obtain ⟨q2, u2, v2, r2⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [List.cons.injEq, and_true] using e2
   rw [← q2] at ht3
-  obtain ⟨x4, x5, hx45, t3, ht4, -, e3⟩ := ((opening_tail_round_holds rd _ _).mp k3).sound ht3.ptrOf
+  obtain ⟨x4, x5, hx45, t3, ht4, -, e3⟩ := ((plain_round_holds rd _ _).mp k3).sound ht3.ptrOf
   obtain ⟨q3, u3, v3, r3⟩ : _ ∧ _ ∧ _ ∧ _ := by simpa only [List.cons.injEq, and_true] using e3
   rw [← q3] at ht4
   -- the claims
