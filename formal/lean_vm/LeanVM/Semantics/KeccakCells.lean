@@ -280,10 +280,10 @@ def cellExtra (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) : ℕ → �
 /-- Value-slot cell `k`'s limbs (`keccakSlotLimbs`): slot `x0` the input's bytes `40…57` (lanes
 `5`, `6`, `lo16(in_7)`), slot `x1` its bytes `58…75` (`W58`, `W66`, `W74`). -/
 def slotValue (L : KeccakState) (W : ℕ → K) (k : Fin 4) : E :=
-  if k.val = 0 then E.ofLimbs (laneK L 5) (laneK L 6)
-  else if k.val = 1 then E.ofLimbs (W iwLo16In7) 0
-  else if k.val = 2 then E.ofLimbs (W iwW58) (W iwW66)
-  else E.ofLimbs (W iwW74) 0
+  if k.val = 0 then E.ofLimbs (laneK L 5) (laneK L 6) 0
+  else if k.val = 1 then E.ofLimbs (W iwLo16In7) 0 0
+  else if k.val = 2 then E.ofLimbs (W iwW58) (W iwW66) 0
+  else E.ofLimbs (W iwW74) 0 0
 
 /-- **The seventeen cells a row reads** under the flags `f`: of its input lanes `L`, its input
 words `W` and its fill limb `fill` (`flushesKeccak`): the state cells, then the value slots, zero
@@ -291,7 +291,7 @@ without `val`. -/
 def rowCells (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) (fill : K) (c : Fin 17) : E :=
   if c.val < 13 then
     E.ofLimbs (rowLimb L fill (cellLanes f.odd c).1 + cellExtra f L W c 0)
-      (rowLimb L fill (cellLanes f.odd c).2 + cellExtra f L W c 1)
+      (rowLimb L fill (cellLanes f.odd c).2 + cellExtra f L W c 1) 0
   else if f.val then slotValue L W ⟨c.val - 13, by omega⟩ else 0
 
 /-- A state cell of a row. -/
@@ -299,8 +299,14 @@ theorem rowCells_castLE (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) (
     (c : Fin 13) :
     rowCells f L W fill (c.castLE (by decide)) =
       E.ofLimbs (rowLimb L fill (cellLanes f.odd c).1 + cellExtra f L W c 0)
-        (rowLimb L fill (cellLanes f.odd c).2 + cellExtra f L W c 1) := by
+        (rowLimb L fill (cellLanes f.odd c).2 + cellExtra f L W c 1) 0 := by
   simp [rowCells, c.isLt]
+
+/-- A row's cells have a zero limb `2`. -/
+@[simp] theorem rowCells_limb_two (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) (fill : K)
+    (c : Fin 17) : (rowCells f L W fill c).limb 2 = 0 := by
+  unfold rowCells slotValue
+  split_ifs <;> rfl
 
 /-- A value-slot cell of a row. -/
 theorem rowCells_natAdd (f : KeccakFlagBits) (L : KeccakState) (W : ℕ → K) (fill : K)
@@ -369,7 +375,7 @@ theorem keccakInput_rowCells (f : KeccakFlags) (L : KeccakState) (fill fill1 : K
   · obtain rfl := hvo rfl
     have hs := fun {l : ℕ} (hl : l < 25) ↦ hlane hl
     simp only [↓reduceIte, slotValue, Fin.isValue]
-    simp (disch := decide) [guard_bind_eq_some, hs, laneCell, laneLimb, cellExtra, laneK, w7, w9,
+    simp (disch := decide) [guard_bind_eq_some, rowCells_limb_two, hs, laneCell, laneLimb, cellExtra, laneK, w7, w9,
       w58, w66, w74, limb_ofLimbs, CharTwo.add_self_eq_zero]
     repeat' apply And.intro
     all_goals first
@@ -392,8 +398,9 @@ theorem K.ext_lane {a b : K} (h : a.lane = b.lane) : a = b := by
 theorem UInt64.xor_left_comm' (a b c : UInt64) : a ^^^ (b ^^^ c) = b ^^^ (a ^^^ c) := by
   rw [← UInt64.xor_assoc, UInt64.xor_comm a b, UInt64.xor_assoc]
 
-theorem E.ext_limbs {x z : E} (h0 : x.limb 0 = z.limb 0) (h1 : x.limb 1 = z.limb 1) : x = z := by
-  rw [← ofLimbs_limb x, ← ofLimbs_limb z, h0, h1]
+theorem E.ext_limbs {x z : E} (h0 : x.limb 0 = z.limb 0) (h1 : x.limb 1 = z.limb 1)
+    (h2 : x.limb 2 = z.limb 2) : x = z := by
+  rw [← ofLimbs_limb x, ← ofLimbs_limb z, h0, h1, h2]
 
 /-- A word is its eight bytes. -/
 theorem UInt64.eq_iff_bytes (a b : UInt64) :
@@ -434,7 +441,7 @@ theorem rowCells_of_keccakInput (f : KeccakFlags) (cells : Fin 17 → E) (input 
   cases val
   · simp only [Bool.false_eq_true, ↓reduceIte, Option.bind_eq_bind, guard_bind_eq_some,
       Option.pure_def, Option.some.injEq] at hin
-    obtain ⟨hz, rfl⟩ := hin
+    obtain ⟨ht, hz, rfl⟩ := hin
     have h13 := hz 0
     have h14 := hz 1
     have h15 := hz 2
@@ -446,14 +453,14 @@ theorem rowCells_of_keccakInput (f : KeccakFlags) (cells : Fin 17 → E) (input 
     clear hz
     cases odd <;> fin_cases c
     all_goals
-      refine E.ext_limbs ?_ ?_ <;> apply K.ext_lane <;>
+      refine E.ext_limbs ?_ ?_ (by rw [ht, rowCells_limb_two]) <;> apply K.ext_lane <;>
         simp (disch := decide) [rowCells, cellLanes, rowLimb, cellExtra, laneK,
           lane_stateOfCells, laneCell, laneLimb, hfill0, hfill8, h13, h14, h15, h16, limb_zero]
   · obtain rfl := hvo rfl
     simp only [ite_true, Option.bind_eq_bind, guard_bind_eq_some, Option.pure_def,
       Option.some.injEq, e13, e14, e15, e16] at hin
     simp (disch := decide) only [lane_stateOfCells, laneCell, laneLimb] at hin
-    obtain ⟨hl, hg1, hinp⟩ := hin
+    obtain ⟨ht, hl, hg1, hinp⟩ := hin
     have lane_in := fun (l : ℕ) ↦ (congrArg (Keccak.lane · l) hinp).symm
     simp only [lane_set] at lane_in
     have l5 := lane_in 5
@@ -474,7 +481,7 @@ theorem rowCells_of_keccakInput (f : KeccakFlags) (cells : Fin 17 → E) (input 
     simp only [UInt64.eq_iff_bytes] at hg
     fin_cases c
     all_goals
-      refine E.ext_limbs ?_ ?_ <;> apply K.ext_lane <;>
+      refine E.ext_limbs ?_ ?_ (by rw [ht, rowCells_limb_two]) <;> apply K.ext_lane <;>
         simp (disch := first | decide | omega) [rowCells, slotValue, cellLanes, rowLimb, cellExtra,
           laneK, hrest, l5, l6, l7, l8, l9, lane_stateOfCells, laneCell, laneLimb, hfill8,
           limb_ofLimbs, inputWordK_table, h5, h6, h7, h8]
@@ -520,9 +527,9 @@ def writeCell (f : KeccakFlagBits) (O W : ℕ → K) (fill0 fill1 : K) (c : Fin 
   let lo := outLimb O (cellLanes f.outOdd c).1
   let hi := outLimb O (cellLanes f.outOdd c).2
   match f.place, c.val with
-  | some pc, 0 => E.ofLimbs (placeLimbs O W fill0 fill1 pc)[0] (placeLimbs O W fill0 fill1 pc)[1]
-  | some pc, 1 => E.ofLimbs (placeLimbs O W fill0 fill1 pc)[2] (placeLimbs O W fill0 fill1 pc)[3]
-  | _, _ => E.ofLimbs lo hi
+  | some pc, 0 => E.ofLimbs (placeLimbs O W fill0 fill1 pc)[0] (placeLimbs O W fill0 fill1 pc)[1] 0
+  | some pc, 1 => E.ofLimbs (placeLimbs O W fill0 fill1 pc)[2] (placeLimbs O W fill0 fill1 pc)[3] 0
+  | _, _ => E.ofLimbs lo hi 0
 
 /-- **The state's cells, written without a placed write**: the output's cells in the layout
 `outOdd`. -/
@@ -573,7 +580,7 @@ theorem placedBytes_writeCell (f : KeccakFlagBits) (S L : KeccakState) (F fill0 
     rw [← List.getD_eq_getElem _ 0 h1, outputValue_getD S (by simpa using h2)]
     simp
   rw [hval]
-  simp only [placedBytes, E.toBytes, K.toBytes, wordBytes_eq_map]
+  simp only [placedBytes, K.toBytes, wordBytes_eq_map]
   fin_cases pc <;>
     simp [placeLimbs, f0, f1, f2, o0, o1, o25, o26, o27, o28, o29, o30, o31, o32, o33, o34, laneK,
       List.range_succ, byteOf_valueWindow, outputValue_getElem?_getD, UInt8.xor_assoc,

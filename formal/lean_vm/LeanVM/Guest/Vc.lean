@@ -512,7 +512,7 @@ theorem keccakHolds_plain (hv : f.val = false)
     · fin_cases c
       all_goals first
         | assumption
-        | simp [cellsOf, h0, h1, h2, h3, Parameters.limb_zero]
+        | (simp [cellsOf, h0, h1, h2, h3, E.limb]; rfl)
     · fin_cases k <;> assumption
 
 /-- **A `val` block**: its cells' top limbs are zero, its reads are `ValReads`, and the output is

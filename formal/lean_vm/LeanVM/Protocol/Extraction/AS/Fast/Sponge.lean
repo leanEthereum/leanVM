@@ -89,7 +89,7 @@ def absorbNonceD (d : Dict) (sp : Sponge) (nonce : E) : Option (UInt64 × Sponge
   match absorbD d sp nonce dsPowNonce with
   | some sp =>
     match duplexD d sp with
-    | some sp => some (Keccak.lane sp.state 2, { sp with ground := some (challengeOf sp.state) })
+    | some sp => some (Keccak.lane sp.state 3, { sp with ground := some (challengeOf sp.state) })
     | none => none
   | none => none
 

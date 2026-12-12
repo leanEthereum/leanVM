@@ -120,15 +120,18 @@ private theorem lanes_digestBytes (d : Digest256) :
 
 theorem takeDigestBack_digestBytes (d : Digest256) (rest : Bytes) :
     takeDigestBack (rest ++ digestBytes d) = some (d, rest) := by
-  rw [takeDigestBack, takeBytesBack_append rest (digestBytes_length d), Option.map_some,
-    lanes_digestBytes]
+  rw [takeDigestBack, takeBytesBack_append rest (digestBytes_length d), Option.map_some]
+  dsimp only
+  rw [lanes_digestBytes]
 
 /-- A root's 32 bytes, read off the front of the proof as it is sent. -/
 theorem takeDigest_digestBytes_append (d : Digest256) (rest : Bytes) :
     takeDigest (digestBytes d ++ rest) = some (d, rest) := by
   have h := takeBytes_append (pre := digestBytes d) rest
   rw [digestBytes_length] at h
-  rw [takeDigest, h, Option.map_some, lanes_digestBytes]
+  rw [takeDigest, h, Option.map_some]
+  dsimp only
+  rw [lanes_digestBytes]
 
 /-! ## The pruned opening -/
 
