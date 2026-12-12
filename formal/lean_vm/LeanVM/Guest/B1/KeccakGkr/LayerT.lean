@@ -383,8 +383,8 @@ def lanesSumT (lp : V) (f : ℕ → ℕ) (B : ℕ) : List Stmt :=
 `SCALE = 1`), times its blocks `Q_END + Q_FROM`. Returns the statements and the product's value,
 the last. -/
 def owinCore (lp : V) (blk : ℕ → ℕ) (k b : ℕ) : List Stmt × ℕ :=
-  let sv := if owScaleW k = (1, 0) then b else b + 2
-  ((if owScaleW k = (1, 0) then [.atom (.load (.n b) lp (owWord k))] else
+  let sv := if owScaleW k = (1, 0, 0) then b else b + 2
+  ((if owScaleW k = (1, 0, 0) then [.atom (.load (.n b) lp (owWord k))] else
       [.atom (.load (.n b) lp (owWord k)), .atom (.const (.n (b + 1)) (owScale k)),
         .atom (.mul (.n (b + 2)) (.n b) (.n (b + 1)))]) ++
     [.atom (.add (.n (sv + 1)) (.n (blk (owEnd k / 16))) (.n (blk (owFrom k / 16)))),

@@ -92,8 +92,8 @@ theorem stack_dot (R lam : E) (Ws : List E) :
       R + ∑ i ∈ range Ws.length, lam ^ (1 + i) * Ws.getD i 0 := by
   rw [powers, dot_powersFrom, min_self, List.length_cons, sum_range_succ']
   simp only [List.getD_cons_succ, List.getD_cons_zero, pow_zero, one_mul, mul_one]
-  rw [add_comm]
-  exact congrArg (· + R) (sum_congr rfl fun i _ ↦ by rw [add_comm i 1])
+  refine (add_comm _ _).trans (congrArg (R + ·) (sum_congr rfl fun i _ ↦ ?_))
+  rw [add_comm i 1]
 
 /-- A pooled claim's weight on the stack at `x`. -/
 def wOf (layout : Layout) (x : List E) (c : ColumnClaim) : E := (c.stackClaim layout).1 x

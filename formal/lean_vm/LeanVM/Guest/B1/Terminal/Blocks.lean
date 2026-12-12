@@ -62,7 +62,7 @@ noncomputable def claimTerm (rd : Reader) (σ : Val) (e : ℕ → ℕ) (L : E) (
   | 1 => L * valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j) * σ (.n (selV (termCol j)))
   | 2 => L * σ (.n (val% «check_opening_terminal» "pi_eq")) * σ (.n (selV (termCol j)))
   | 3 => L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1")))) (termSlot j) *
-      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j)) * σ (.n (selV 4))
+      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) (cLow e j)) * σ (.n (selV qkCol))
   | _ => 0
 
 /-- **A low length**: `kb[src]·g^adj`. -/
@@ -101,7 +101,7 @@ theorem qT_sound {s kr lr r acc n : ℕ} {L : E} (hkr : σ (.n kr) = gen ^ n)
     (hl : σ (.n lr) = L) {next : Prop} {kret : List E → Prop}
     (h : Stmt.HoldsList C rd σ (qT s kr lr r acc) next kret) :
     σ (.n (r + 16)) = σ (.n acc) + L * (slotProd (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point")))) (valOf rd (σ (.n (val% «check_opening_terminal» "slot_point1")))) s *
-      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n) * σ (.n (selV 4)) ∧ σ (.n (r + 17)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
+      valOf rd (σ (.n (val% «check_opening_terminal» "chi_eq_chain"))) n) * σ (.n (selV qkCol)) ∧ σ (.n (r + 17)) = L * σ (.n (val% «check_opening_terminal» "lam_cl")) ∧ next := by
   simp only [qT, Stmt.HoldsList, Stmt.Holds, Atom.Holds] at h
   obtain ⟨l0, l1, e2, l3, e4, l5, e6, l7, e8, l9, e10, e11, l12, e13, e14, e15, e16, e17, hn⟩ := h
   rw [e11, hkr, loadHolds_mul_gen_pow, Nat.add_zero] at l12
@@ -119,8 +119,8 @@ theorem pT_sound {sel lr r acc : ℕ} {L : E} (hl : σ (.n lr) = L) {next : Prop
   exact ⟨by rw [e2, e1, e0, hl], by rw [e3, hl], hn⟩
 
 /-- An array's entry below a bound every entry is below. -/
-theorem getD_fst_lt {l : List (ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (l.all fun p ↦ decide (p.1 < n)) = true)
-    (j : ℕ) : (l.getD j (0, 0)).1 < n := by
+theorem getD_fst_lt {l : List (ℕ × ℕ × ℕ)} {n : ℕ} (hn : 0 < n) (h : (l.all fun p ↦ decide (p.1 < n)) = true)
+    (j : ℕ) : (l.getD j (0, 0, 0)).1 < n := by
   rw [List.getD_eq_getElem?_getD]
   cases hj : l[j]? with
   | none => exact hn

@@ -47,19 +47,19 @@ open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest.Value Lea
 
 /-- The kind of claim `j`'s low point (`CLAIM_POINT_BUF`): `0` the bus point, `1` the table point,
 `2` the public input's, `3` a `q_keccak` lane, `4` a `KECCAK` virtual column (an output word or a previous lane). -/
-def termKind (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_POINT_BUF j (0, 0)).1
+def termKind (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_POINT_BUF j (0, 0, 0)).1
 
 /-- Claim `j`'s committed column (`CLAIM_COMMITTED_COL`). -/
-def termCol (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_COMMITTED_COL j (0, 0)).1
+def termCol (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_COMMITTED_COL j (0, 0, 0)).1
 
 /-- Claim `j`'s low length's `kappa_base` source (`CLAIM_KAPPA_SRC`). -/
-def claimKappaSrc (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_KAPPA_SRC j (0, 0)).1
+def claimKappaSrc (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_KAPPA_SRC j (0, 0, 0)).1
 
 /-- Claim `j`'s low length's adjustment (`CLAIM_KAPPA_ADJ`). -/
-def claimKappaAdj (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_KAPPA_ADJ j (0, 0)).1
+def claimKappaAdj (j : ℕ) : ℕ := (Bridge.getR Data.arr_CLAIM_KAPPA_ADJ j (0, 0, 0)).1
 
 /-- Bit `k` of claim `j`'s `q_keccak` slot (`CLAIM_QKECCAK_SLOT_BITS[6·j + k]`). -/
-def slotBit (j k : ℕ) : Bool := (Bridge.getR Data.arr_CLAIM_QKECCAK_SLOT_BITS (6 * j + k) (0, 0)).1 == 1
+def slotBit (j k : ℕ) : Bool := (Bridge.getR Data.arr_CLAIM_QKECCAK_SLOT_BITS (6 * j + k) (0, 0, 0)).1 == 1
 
 /-- The `q_keccak` slot of claim `j` of kind `3`. -/
 def termSlot (j : ℕ) : ℕ := ((List.range 6).map fun k ↦ if slotBit j k then 2 ^ k else 0).sum
@@ -87,10 +87,10 @@ def kapT (src adj r : ℕ) : List Stmt × ℕ × ℕ :=
       r + 1, r + 2)
 
 /-- Committed column `c`'s `kappa_base` source (`COL_KAPPA_SRC`; `Tables.colKappaSrc`, `colT_eq`). -/
-def colSrcT (c : ℕ) : ℕ := (Bridge.getR Data.arr_COL_KAPPA_SRC c (0, 0)).1
+def colSrcT (c : ℕ) : ℕ := (Bridge.getR Data.arr_COL_KAPPA_SRC c (0, 0, 0)).1
 
 /-- Committed column `c`'s adjustment (`COL_KAPPA_ADJ`; `Tables.colKappaAdj`, `colT_eq`). -/
-def colAdjT (c : ℕ) : ℕ := (Bridge.getR Data.arr_COL_KAPPA_ADJ c (0, 0)).1
+def colAdjT (c : ℕ) : ℕ := (Bridge.getR Data.arr_COL_KAPPA_ADJ c (0, 0, 0)).1
 
 /-- The committed columns before `c` whose `g^κ` takes two statements (`kapT`, `COL_KAPPA_ADJ`
 nonzero). -/

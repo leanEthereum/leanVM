@@ -331,7 +331,7 @@ theorem owinCore_holds {k b : ℕ} (hk : k < owN) {next : Prop} {kret : List E �
   have hld : ∀ {v}, LoadHolds rd (σ lp) (owWord k) v → v = words.getD (owWord k) 0 :=
     fun hv ↦ lay_load_word hlp (by omega) hv
   unfold owinCore at h ⊢
-  by_cases hS : owScaleW k = (1, 0) <;>
+  by_cases hS : owScaleW k = (1, 0, 0) <;>
     simp only [hS, ↓reduceIte, List.nil_append, List.cons_append, Stmt.HoldsList, Stmt.Holds,
       Atom.Holds] at h ⊢
   · obtain ⟨l0, a1, m2, hn⟩ := h

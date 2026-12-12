@@ -89,12 +89,12 @@ theorem eqKernel11_getD (loc : List E) (hl : loc.length = 11) {j : ℕ} (hj : j 
 
 /-- Output window `k` past the lanes (`KECCAK_OWIN_*`): its word, its lane, its bits `[FROM, END)`
 of the lane, and `SCALE`, bit `z` of the lane weighing `SCALE·x^z`. -/
-def owWord (k : ℕ) : ℕ := (Data.arr_KECCAK_OWIN_WORD.getD k (0, 0)).1
-def owLane (k : ℕ) : ℕ := (Data.arr_KECCAK_OWIN_LANE.getD k (0, 0)).1
-def owFrom (k : ℕ) : ℕ := (Data.arr_KECCAK_OWIN_FROM.getD k (0, 0)).1
-def owEnd (k : ℕ) : ℕ := (Data.arr_KECCAK_OWIN_END.getD k (0, 0)).1
-def owScaleW (k : ℕ) : ℕ × ℕ := Data.arr_KECCAK_OWIN_SCALE.getD k (0, 0)
-def owScale (k : ℕ) : E := word (owScaleW k).1 (owScaleW k).2
+def owWord (k : ℕ) : ℕ := (Data.arr_KECCAK_OWIN_WORD.getD k (0, 0, 0)).1
+def owLane (k : ℕ) : ℕ := (Data.arr_KECCAK_OWIN_LANE.getD k (0, 0, 0)).1
+def owFrom (k : ℕ) : ℕ := (Data.arr_KECCAK_OWIN_FROM.getD k (0, 0, 0)).1
+def owEnd (k : ℕ) : ℕ := (Data.arr_KECCAK_OWIN_END.getD k (0, 0, 0)).1
+def owScaleW (k : ℕ) : ℕ × ℕ × ℕ := Data.arr_KECCAK_OWIN_SCALE.getD k (0, 0, 0)
+def owScale (k : ℕ) : E := word (owScaleW k).1 (owScaleW k).2.1 (owScaleW k).2.2
 
 /-- The number of output windows. -/
 def owN : ℕ := Data.arr_KECCAK_OWIN_WORD.length
@@ -116,7 +116,7 @@ def owinOk (k : ℕ) : Bool :=
   p.1 == owWord k && p.2.slot == owLane k && p.2.fromBit == owFrom k &&
     p.2.fromBit + p.2.len == owEnd k && owFrom k % 16 == 0 && owEnd k % 16 == 0 &&
     decide (owFrom k < owEnd k) && decide (owEnd k ≤ 64) && decide (owLane k < 25) &&
-    decide (p.2.toBit + p.2.len ≤ 64) && (owScaleW k).2 == 0 &&
+    decide (p.2.toBit + p.2.len ≤ 64) && (owScaleW k).2.1 == 0 && (owScaleW k).2.2 == 0 &&
     K.ofBits (owScaleW k).1 * K.ofBits (2 ^ owFrom k) == K.ofBits (2 ^ p.2.toBit)
 
 theorem owins_ok : outWinsHi.length = owN ∧ ∀ k < owN, owinOk k = true := by
