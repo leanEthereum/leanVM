@@ -40,10 +40,11 @@ open LeanVM.Parameters LeanVM.Protocol LeanVM.Protocol.Compile LeanVM.Protocol.V
 def veBodyCut (ev : List K → List E → E → VerifierProgram Unit) (publicInput : Digest256)
     (layout : Verifier.Layout) (ρ : ℕ) : VerifierProgram WhirTrace := do
   commitStack layout.stackLog ρ layout.stackLanes
+  let ood ← readOod layout.stackLog
   let (claims, keccakPoint, keccakSlices) ← EndToEnd.Front.frontProg ev layout publicInput
   let (ringTarget, ringWeight) ← ringSwitch keccakPoint keccakSlices
   verifyStackedOpeningCut layout.stackLog ρ
-    (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout))
+    (ringSwitchClaim layout ringTarget ringWeight :: claims.map (·.stackClaim layout) ++ [ood])
 
 /-- `verifyExecutionClaimsG` cut at the final polynomial. -/
 def verifyExecutionClaimsCut (ev : List K → List E → E → VerifierProgram Unit) (bytecode : List K)
@@ -300,7 +301,7 @@ theorem xcut_veBodyG (ev : List K → List E → E → VerifierProgram Unit) (pu
       (veBodyCut ev publicInput layout ρ) := by
   unfold veBodyG veBodyCut
   simp only [VerifierProgram.bind_eq]
-  refine XCut.bind _ fun _ _ ↦ XCut.bind _ fun r _ ↦ ?_
+  refine XCut.bind _ fun _ _ ↦ XCut.bind _ fun ood _ ↦ XCut.bind _ fun r _ ↦ ?_
   obtain ⟨cl, kp, ks⟩ := r
   refine XCut.bind _ fun y _ ↦ ?_
   obtain ⟨t, w⟩ := y
@@ -353,7 +354,8 @@ theorem rows_veBodyCut (pd : Digest256) {layout : Verifier.Layout} (ρ : ℕ)
     (hl : layout.stackLanes ≤ 2 ^ Whir.initialFold) :
     Rows (fun _ ↦ True) (veBodyCut computedBytecodeValue pd layout ρ) := by
   refine Rows.bind (rows_commitStack _ _ hl) fun _ _ ↦
-    Rows.bind (Moves.rows (moves_frontProg moves_computedBytecodeValue layout pd)) fun r _ ↦ ?_
+    Rows.bind (Moves.rows (moves_readOod (g := G64) _)) fun _ _ ↦
+      Rows.bind (Moves.rows (moves_frontProg moves_computedBytecodeValue layout pd)) fun r _ ↦ ?_
   obtain ⟨cl, kp, ks⟩ := r
   refine Rows.bind (Moves.rows (moves_ringSwitch kp ks)) fun y _ ↦ ?_
   obtain ⟨t, w⟩ := y
