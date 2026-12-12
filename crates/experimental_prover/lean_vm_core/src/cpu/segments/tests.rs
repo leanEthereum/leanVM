@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use super::super::execute::{Execution, Lanes, execute_as};
 use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
-use super::{FIRST, LOOPS, LOW};
+use super::{FIRST, LOOPS, LOW, may_be_loop};
 use isa::{KeccakFlags, RHint};
 use primitives::field::{F128, g_pow};
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -19,6 +19,8 @@ const STRIDE: usize = 64;
 const ITERATIONS: usize = 40;
 /// The loop's first pc, whose hints pop the stream `loop`.
 const MARKER: u32 = 8;
+/// The extra path's first pc, past the loop's body.
+const EXTRA: u32 = 40;
 /// Cells an iteration allocates, in two buffers.
 const HEAP: usize = 16;
 
@@ -49,12 +51,13 @@ fn deref(o1: u32, o3: u32) -> Op {
 }
 
 /// One iteration's witness: the cells its four `DEREF`s equate with frame cells 24..28, the cells three heap hints
-/// write, and their values.
+/// write, their values, and whether it takes the extra path.
 #[derive(Clone)]
 struct Iteration {
     ptrs: [usize; 4],
     wptrs: [usize; 3],
     values: [u64; 3],
+    extra: bool,
 }
 
 /// Main's frame, past every iteration's: the loop's frames are reserved before it starts.
@@ -65,7 +68,8 @@ fn main(frame0: usize) -> usize {
 /// The loop over `iterations`, its first frame at `frame0`, with `prefix` run in main's frame before it. With `heap`,
 /// each iteration allocates two buffers of `HEAP / 2` cells, at its first instruction and after its `DEREF`s. With
 /// `keccak`, each iteration runs a `KECCAK` of its hinted cells after its `DEREF`s, into its frame cell 50, its value
-/// slots at cells 52 and 53.
+/// slots at cells 52 and 53. An iteration that takes the extra path pops one more entry of `pad`, or with `heap` allocates
+/// one more buffer, in its frame and at the same frame cells as the others.
 fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, prefix: [Op; 2]) -> Run {
     let mut code = vec![set(7, F128::ZERO); 64];
     code[0] = set(frame0, word(7));
@@ -100,6 +104,9 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
             flags: KeccakFlags::default(),
         });
     }
+    // To the extra path if cell 34 is nonzero, in this frame, whose address is cell 35.
+    body.extend([set(33, address(EXTRA as usize)), Op::Jump { oc: 34, od: 33, of: 35 }]);
+    let back = MARKER as usize + body.len();
     body.extend([set(6, address(MARKER as usize)), Op::Jump { oc: 3, od: 6, of: 2 }]);
     // The exit path, in the last iteration's frame.
     body.extend([
@@ -109,6 +116,8 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
         Op::Jump { oc: 5, od: 7, of: 5 },
     ]);
     code[MARKER as usize..][..body.len()].copy_from_slice(&body);
+    code[EXTRA as usize] = set(36, address(back));
+    code[EXTRA as usize + 1] = Op::Jump { oc: 5, od: 36, of: 35 };
     let stack = |name: &str, base, len| RHint::WitnessStack {
         name: name.into(),
         base,
@@ -125,9 +134,11 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
         len: 1,
     };
     let marker = [stack("loop", 1, 3)].into_iter().chain(heap.then(|| alloc(20)));
-    let marker = marker.chain([stack("ptrs", 8, 4), stack("wptrs", 16, 3)]).collect();
+    let marker = marker.chain([stack("ptrs", 8, 4), stack("wptrs", 16, 3), stack("extra", 34, 2)]);
+    let extra = if heap { alloc(37) } else { stack("pad", 37, 1) };
     let mut hints = HashMap::from([
-        (MARKER, marker),
+        (MARKER, marker.collect()),
+        (EXTRA, vec![extra]),
         (12, vec![write(0)]),
         (14, vec![write(1)]),
         (15, vec![write(2)]),
@@ -142,7 +153,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
         fn_ranges: Vec::new(),
         src_lines: Vec::new(),
     });
-    let mut streams: Vec<_> = ["loop", "ptrs", "wptrs", "v0", "v1", "v2"]
+    let mut streams: Vec<_> = ["loop", "ptrs", "wptrs", "v0", "v1", "v2", "extra", "pad"]
         .map(|s| (s.to_string(), Vec::new()))
         .into();
     for (i, it) in iterations.iter().enumerate() {
@@ -154,6 +165,11 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, keccak: bool, pr
         streams[2].1.push(it.wptrs.iter().map(|&p| address(p)).collect());
         for q in 0..3 {
             streams[3 + q].1.push(vec![word(it.values[q])]);
+        }
+        let fp = address(frame0 + i * STRIDE);
+        streams[6].1.push(vec![F128::from(u128::from(it.extra)), fp]);
+        if it.extra {
+            streams[7].1.push(vec![word(7)]);
         }
     }
     (program, streams)
@@ -213,7 +229,15 @@ fn benign(i: usize) -> Iteration {
         ptrs: std::array::from_fn(|k| 2000 + 16 * i + k),
         wptrs: std::array::from_fn(|k| 2008 + 16 * i + k),
         values: [7; 3],
+        extra: false,
     }
+}
+
+/// `bench/tests/identical_proofs.rs` gives its mixed leaf 22 signatures of each scheme so that both signature loops
+/// may run as segments, with the fewest signatures that allows.
+#[test]
+fn loops_of_22_iterations_may_run_as_segments() {
+    assert!(may_be_loop(22) && !may_be_loop(21));
 }
 
 /// Positive control: the plain loop runs as segments and matches, with and without allocations, wherever its frames.
@@ -253,7 +277,7 @@ fn unpredicted_start_is_not_dispatched() {
 }
 
 /// A loop whose iteration `k` alone runs in a spare frame, past the others, runs serially without dispatching a
-/// segment, for `k` from 3 to `FIRST`: the serial run checks each of these starts, not only the last. At `k = FIRST`
+/// segment, for `k` from 3 to `FIRST`. At `k = FIRST`
 /// the check is what starts the first segment where the serial run is: without it the segments merge into another run.
 #[test]
 fn detoured_start_is_not_dispatched() {
@@ -262,6 +286,23 @@ fn detoured_start_is_not_dispatched() {
         let mut run = plain(FRAME0, &iterations, false);
         run.1[0].1[k - 1][1] = address(FRAME0 + (ITERATIONS + 1) * STRIDE);
         assert_eq!(divergence(&run), (None, (0, 0)), "iteration {k}");
+    }
+}
+
+/// A loop whose iteration `k - 1` alone pops one more entry of a stream, or allocates one more buffer, runs serially
+/// without dispatching a segment, for `k` from 3 to `FIRST`: iteration `k`'s stream cursors or `next_free` are not the
+/// predicted ones, though its frame and arguments are. From `FIRST + 1`, which a segment runs, it dispatches and falls
+/// back.
+#[test]
+fn unalike_iteration_is_not_dispatched() {
+    for heap in [false, true] {
+        for k in 3..=FIRST + 1 {
+            let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+            iterations[k - 1].extra = true;
+            let dispatched = if k > FIRST { merges() } else { 0 };
+            let run = plain(FRAME0, &iterations, heap);
+            assert_eq!(divergence(&run), (None, (dispatched, 0)), "heap {heap}, iteration {k}");
+        }
     }
 }
 
@@ -373,7 +414,12 @@ fn random_links_and_stores_merge_as_serial() {
                     false => pick(&mut rng, 8 + k),
                 });
                 let values = std::array::from_fn(|_| if rng.random_range(0..400) == 0 { 9 } else { 7 });
-                Iteration { ptrs, wptrs, values }
+                Iteration {
+                    ptrs,
+                    wptrs,
+                    values,
+                    extra: false,
+                }
             })
             .collect();
         let run = plain(frame0, &iterations, heap);

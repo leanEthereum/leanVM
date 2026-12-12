@@ -48,7 +48,7 @@ Check the diff against `AGENTS.md`, "Layout" (its rules), "Three verifiers, one 
 
 - a grind, a Fiat-Shamir label, or data from the proof stream observed again
 - a check in `crates/verifier` outside `Transcript::checked`
-- a hinted value in the guest that no constraint pins
+- a hinted value the guest reads that no constraint pins
 - `unsafe`, `core::arch`, uninitialized memory or per-machine tuning in the stable tree or the verifier
 - a second thread pool, rayon or nested dispatch
 - a crate that lost its `no_std` build

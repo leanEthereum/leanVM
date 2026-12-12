@@ -1,10 +1,10 @@
 //! The stable prover and the experimental one, in every CPU tier this machine runs, give the same proof of the same
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
-//! blobs, with 22 signatures of each, the fewest iterations a loop needs to run as parallel segments), a recursion
-//! node over them, at the four rates, and a second-level node over that node, a leaf and a raw signature; the same
-//! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; a
-//! hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of hand-assembled `KECCAK`
-//! rows, every valid flag word's among them.
+//! blobs, with 22 signatures of each, the fewest iterations a loop needs to run as parallel segments, which
+//! `loops_of_22_iterations_may_run_as_segments` pins), a recursion node over them, at the four rates, and a
+//! second-level node over that node, a leaf and a raw signature; the same refusal of a forged signature the native
+//! pre-check misses; every compiler test program, or the same refusal; a hand-assembled `DEREF` past the cells its run
+//! used; and the same proof or the same fault of hand-assembled `KECCAK` rows, every valid flag word's among them.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 

@@ -277,8 +277,8 @@ shifted by each multiple of `lxWindow` (`lx_index`) and those windows in the exp
 (`lx_windows`), the windows' parts of the nodes' address words (`lx_q`, `lxQ`), the one-time public
 key's grid and edges (`lx_stream`, `lx_stream_edges`, `keyGrid`), the path's siblings from the leaf
 up, one push (`lx_sibs`), the randomizer (`lx_rand`), the codeword's digits (`lx_digits`,
-`digitGroup` at a time, one push), then every chain's start, one push (`wots_chain`): the start of
-a chain at digit `chainLength - 1` is its end, which the guest does not read. -/
+`digitGroup` at a time, one push), then every chain's start, one push (`wots_chain`): the guest does
+not read the start of a chain at digit `chainLength - 1`, which is its end. -/
 def xmssHints (pk : LeanXmss.PublicKeyFields) (message : HashSig.Message)
     (σ : LeanXmss.SignatureFields) : List (String × Entry) :=
   let index := σ.leafIndex
