@@ -35,7 +35,8 @@ open LeanVM.Guest.B1.Main (Layout MemL RegionL ccHonest ccHint)
 /-- **`child_claim_list_digest` complete on the walk by hinted indices.** -/
 def ChildDigestAny (fs : FnId → ℕ) (cert : FnId → V → ℕ) : Prop :=
   ∀ {κ : ℕ} {Lin : Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E} {SB : FnId → ℕ},
-    23 ≤ κ → n < 2 ^ 23 → cells.length = claimCells * n → CellsCanonical cells n → L < 2 ^ 23 →
+    23 ≤ κ → n < 2 ^ 23 → cells.length = claimCells * n → CellsCanonical cells n →
+    (∀ x ∈ cells, x.limb 2 = 0) → L < 2 ^ 23 →
     (∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun j => base * gen ^ j)) →
     (∀ j < n, RegionL Lin (rg + o j)) →
     (∀ j < n, ∀ c < claimCells, RegionL Lin (eP + claimCells * o j + c)) →
@@ -49,7 +50,8 @@ def ChildDigestAny (fs : FnId → ℕ) (cert : FnId → V → ℕ) : Prop :=
 /-- **`child_claim_list_digest` complete on the gap walk.** -/
 def ChildDigestMono (fs : FnId → ℕ) (cert : FnId → V → ℕ) : Prop :=
   ∀ {κ : ℕ} {Lin : Layout} {eP rg L n : ℕ} {base : E} {o : ℕ → ℕ} {cells : List E} {SB : FnId → ℕ},
-    23 ≤ κ → n < 2 ^ 23 → cells.length = claimCells * n → CellsCanonical cells n → L < 2 ^ 23 →
+    23 ≤ κ → n < 2 ^ 23 → cells.length = claimCells * n → CellsCanonical cells n →
+    (∀ x ∈ cells, x.limb 2 = 0) → L < 2 ^ 23 →
     (∀ j < n, mStart o j ≤ o j) → mStart o n ≤ L →
     (∀ rd, MemL rd Lin → ChildMem rd rg eP L n o cells (fun _ => base)) →
     (∀ j < n, RegionL Lin (rg + o j)) →
