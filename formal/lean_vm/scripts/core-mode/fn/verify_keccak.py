@@ -31,29 +31,29 @@ EXP_FACTS = lean_def('verify_keccak', 'Data', 'expFacts')
 # its loop reads the proof stream past its record's cursor (`CoreMode.stLoops`), as its Lean data says
 ST_LOOPS = {e[0]: e[1:] for e in lean_def('verify_keccak', 'Data', 'stLoops')}
 
-# `verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, tabs, stream)`, `tau_g = g^τ`:
+# `verify_keccak(fs0, cursor, tau_g, rho, weights, in_value, out_value, z_vals, slices, stream)`, `tau_g = g^τ`:
 # the cursor's first words, `rho`'s pack coordinates and run `[0, τ)`, the weights; it writes the point `z_vals`, its
-# run `[0, τ + SLOT_LOG)`, the slot coordinates at `z_vals·tau_g`, and the slices; it returns the sponge and the cursor
+# run `[0, τ + SLOT_LOG)`, the slot coordinates at `z_vals·tau_g`, and the slices; it returns the sponge, the cursor
+# and the ring map's first challenge
 CONTRACTS = {
     'verify_keccak': sig(
-        range(13), None, [13, 14],
+        range(12), None, [12, 13, 14],
         pre=[cell(k, [(3, 1)]) for k in range(1 + VK_RD)] + [cell(k, [(5, 1)]) for k in range(PACK_LOG)] +
         [cell(k, [(6, 1)]) for k in range(WEIGHTS)],
-        preR=[run(cell(0, [(5, 1)]), num(0), ex(4), 1, 0), run(cell(0, [(11, 1)]), num(0), num(64), 1, 0),
-              run(cell(0, [(11, 1)]), num(0), num(2048), 1, 0), stream(12)],
+        preR=[run(cell(0, [(5, 1)]), num(0), ex(4), 1, 0), stream(11)],
         post=[cell(k, [(4, 1), (9, 1)]) for k in range(SLOT_LOG)] + [cell(k, [(9, 1)]) for k in range(PACK_LOG)] +
         [cell(k, [(10, 1)]) for k in range(SLICES)],
         postR=[run(cell(0, [(9, 1)]), num(0), ex(4, SLOT_LOG), 1, 0), run(cell(0, [(10, 1)]), num(0), num(SLICES), 1, 0)]),
-    # its loop `(x, N, rounds, tabs, z_pack, last_point, point)` over the pack coordinates past the first `PACK_LOG`: the
+    # its loop `(x, N, rounds, z_pack, last_point, point)` over the pack coordinates past the first `PACK_LOG`: the
     # round at `x` from the record `rounds·x^SLOTS`, up to `N = pack_g`, two words past the record's cursor (its caller's
     # stream, `ST_LOOPS`); it writes `z_pack·x` and the next record; each record's sponge slot has the sponge's cells past it
     'verify_keccak_loop0': sig(
-        range(9), 9, [],
+        range(8), 8, [],
         pre=[cell(k, [(2, SLOTS), (4, 1)]) for k in range(SLOTS)],
-        preR=[run(cell(0, [(7, 1)]), ex(2), ex(3), 1, 0), run(cell(0, [(8, 1)]), ex(2), ex(3), 1, 0),
+        preR=[run(cell(0, [(6, 1)]), ex(2), ex(3), 1, 0), run(cell(0, [(7, 1)]), ex(2), ex(3), 1, 0),
               '⟨⟨0, 0, [((.hp 1 %d), 1)]⟩, (.num 0), (.num 8192), 1, 0⟩' % (2 + VK_STREAM), _FS],
         term=['(%s, %s)' % (ex(2), ex(3))],
-        postL=[run(cell(0, [(6, 1)]), ex(2), ex(3), 1, 0)] +
+        postL=[run(cell(0, [(5, 1)]), ex(2), ex(3), 1, 0)] +
         [run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + f) for f in range(SLOTS)],
         preP=[prun(_FS, _SP)], postLP=[prun(run(cell(0, [(4, 1)]), ex(2), ex(3), SLOTS, SLOTS + RFS), _SP)]),
 }

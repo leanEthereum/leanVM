@@ -25,9 +25,9 @@ import Mathlib.Tactic.IntervalCases
 # The layers' cursors
 
 `layQ_step`: a layer's only caller is `verify_keccak` (`Res.termCallers_all`), which calls a layer only at one of its
-twelve steps' sites (`vk_layer_sites`): step `s` passes the cursor `p + 1 + s·(84 + 2y)` words into its stream, its
+twelve steps' sites (`vk_layer_sites`): step `s` passes the cursor `p + 1 + s·(83 + 2y)` words into its stream, its
 stream and its pack rounds' words `g^(y / 8)`, `g^(y % 8)`, `y = τ - 3 < 32` (`vk_layer_cur`), with room for the layer's
-`84 + 2y` words (`VkQ`). `layQAll_of`: `LayQ` at every honest instance, given `VkQAll`.
+`83 + 2y` words (`VkQ`). `layQAll_of`: `LayQ` at every honest instance, given `VkQAll`.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -46,7 +46,7 @@ theorem vk_layer_sites : Res.sitesB (fun g args _ ↦ (g != fn_idx% «keccak_lay
 /-- Each step's arguments: its cursor, the pack rounds' words, its stream. -/
 theorem vkLayerArgs_facts : (List.range 12).all (fun s ↦
     let a := (vkLayerArgs.getD s ([], 0)).1
-    (a[3]? == some (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.1)) && (a[5]? == some (.n 28)) && (a[6]? == some (.n 42)) &&
+    (a[3]? == some (.n (vkLayer.getD s (0, 0, 0, 0)).2.2.1)) && (a[5]? == some (.n 27)) && (a[6]? == some (.n 41)) &&
       (a[11]? == some (.n (val% «verify_keccak» "stream")))) = true := by decide +kernel
 
 variable {r : Ref}
@@ -114,7 +114,7 @@ theorem layQ_step (hr : r.Ok) (hQ : VkQAll) :
   -- `verify_keccak`'s layers' cursors
   obtain ⟨p, τ, h9, h28, hroom, e28, e42, hcur⟩ := vk_layer_cur hQ hr hI hIt
   have hk8 : krStep = 8 := rfl
-  refine ⟨p + 1 + s * (84 + 2 * (τ - 3)), τ - 3, ?_, by omega, by rw [g5, e28, hk8], by rw [g6, e42, hk8], ?_⟩
+  refine ⟨p + 1 + s * (83 + 2 * (τ - 3)), τ - 3, ?_, by omega, by rw [g5, e28, hk8], by rw [g6, e42, hk8], ?_⟩
   · show σ (.n 3) = σ (.n 11) * _
     rw [g3, g11, hcur s hs12]
   · simp only [vkWords, CoreMode.vkTail] at hroom
