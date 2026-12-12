@@ -42,7 +42,7 @@ theorem vsFront_le_dimsAt : (vsHeadT ++ vsReadsT ++ vsSizesT).length ≤ End.vsD
   decide +kernel
 
 theorem vsT_front : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT) ++ (vsPushT ++ vsRootsT ++
-    vsPlaceT ++ vsOodT ++ vsBusGrindT ++ vsFpwT ++ vsCallsT ++ vsMapsT ++ vsCtabT ++ vsLamT ++
+    vsPlaceT ++ vsOodT ++ vsDepthT ++ vsFpwT ++ vsCallsT ++ vsMapsT ++ vsCtabT ++ vsLamT ++
     vsTailT) := by
   simp only [vsT, List.append_assoc]
 
@@ -70,8 +70,8 @@ theorem vsDimsKnown0_holds {κ : ℕ} (L : MemoryImage κ) (_hmin : minLogMem �
   rw [show Fn.body fn% «verify_sub» = vsT from vs_body, vsT_front, List.take_append,
     List.take_of_length_le vsFront_le_dimsAt, holdsList_append, holdsList_append,
     holdsList_append] at h
-  obtain ⟨-, -, h⟩ := vsHeadT_holds h
-  obtain ⟨-, -, -, h⟩ := vsReadsT_holds h
+  obtain ⟨-, -, -, h⟩ := vsHeadT_holds h
+  obtain ⟨-, -, -, -, h⟩ := vsReadsT_holds h
   obtain ⟨-, logMem, -, -, -, -, -, hm30, -, -, ds, -, hd, -⟩ := vsSizesT_holds hκ L hrd hle h
   refine ⟨logMem, by omega, ?_⟩
   rw [← gen_pow_eq_ofK]
