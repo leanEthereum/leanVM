@@ -18,8 +18,8 @@ data, disasm = Path(sys.argv[1]), Path(sys.argv[2])
 
 
 def offset_form(line):
-    """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1)`,
-    ... in offset syntax: `.xor i j l`, `.set o k0 k1`, ...; a `KECCAK` as `.keccak m0 … m3 tail b8 cap out x0 x1 f`,
+    """The statement's `LeanIsaInstruction.xor (a i) (a j) (a l)`, `LeanIsaInstruction.setConstant (a o) (k k0 k1 k2)`,
+    ... in offset syntax: `.xor i j l`, `.set o k0 k1 k2`, ...; a `KECCAK` as `.keccak m0 … m3 tail b8 cap out x0 x1 f`,
     `f` the flags set, comma-separated, as the exporter names them (`odd`, `place=c`, ...; `-` for none)."""
     m = re.fullmatch(r"LeanIsaInstruction\.keccak \(quad \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\)\) "
                      r"\(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(a (\d+)\) \(pair \(a (\d+)\) \(a (\d+)\)\) "
@@ -66,7 +66,7 @@ for i, name, entry, length, cs in fns:
     assert all(len(chunks[c]) == 2048 for c in cs[:-1]), name
     prog.extend(code)
 assert len(prog) == code_len
-prog.extend([".set 0 0 0"] * ((1 << log_size) - code_len))
+prog.extend([".set 0 0 0 0"] * ((1 << log_size) - code_len))
 
 # g-powers of K, as the disassembler indexes them.
 gmap = {}
@@ -77,10 +77,10 @@ for j in range(len(prog) + 512):
     acc = ((acc << 1) & (2**64 - 1)) ^ (0x1B * carry)
 
 
-def kfmt(c0, c1):
-    if c1 == 0:
+def kfmt(c0, c1, c2):
+    if c1 == 0 and c2 == 0:
         return f"g^{gmap[c0]}" if c0 in gmap else f"0x{c0:016x}"
-    return f"0x{c1:016x}{c0:016x}"
+    return f"0x{c2:016x}{c1:016x}{c0:016x}"
 
 
 def render(op):
@@ -88,7 +88,7 @@ def render(op):
     k = t[0]
     n = lambda s: int(s)
     if k == ".set":
-        return f"SET    fp[{t[1]}] = {kfmt(n(t[2]), n(t[3]))}"
+        return f"SET    fp[{t[1]}] = {kfmt(n(t[2]), n(t[3]), n(t[4]))}"
     if k == ".xor":
         return f"XOR    fp[{t[3]}] = fp[{t[1]}] ^ fp[{t[2]}]"
     if k == ".mul":

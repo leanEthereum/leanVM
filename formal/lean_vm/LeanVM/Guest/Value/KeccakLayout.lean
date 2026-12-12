@@ -20,8 +20,8 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The cells of a Keccak state
 
-A canonical cell holds sixteen message bytes, its limb `0` then its limb `1`, each as eight
-little-endian bytes (`cellBytes`; the Rust's `pack_16_bytes`, the Spec's `E.toBytes`). A Keccak state
+A `KECCAK` cell holds sixteen message bytes, its limb `0` then its limb `1`, each as eight
+little-endian bytes (`cellBytes`; the Rust's `pack_16_bytes`), its limb `2` zero. A Keccak state
 sits in thirteen cells in one of two layouts (`cellLanes`, `Statement/LeanIsa.lean`): lane `l` is
 limb `laneLimbIdx odd l` of cell `laneCellIdx odd l` (`lane_stateOfCells`). The compiler's
 `emit_keccak_message` (`crates/zkdsl_compiler/src/lower/builtins.rs`)
@@ -188,8 +188,8 @@ theorem laneLimbIdx_lt (odd : Bool) (l : ℕ) : laneLimbIdx odd l < 2 := by
 /-- The cell holding lane `l < 25`. -/
 def laneCell (odd : Bool) (l : Fin 25) : Fin 13 := ⟨laneCellIdx odd l, laneCellIdx_lt odd l.isLt⟩
 
-/-- The limb holding lane `l`. -/
-def laneLimb (odd : Bool) (l : ℕ) : Fin 2 := ⟨laneLimbIdx odd l, laneLimbIdx_lt odd l⟩
+/-- The limb holding lane `l`, `0` or `1`. -/
+def laneLimb (odd : Bool) (l : ℕ) : Fin 3 := ⟨laneLimbIdx odd l, by have := laneLimbIdx_lt odd l; omega⟩
 
 /-- `lane_stateOfCells` on a numeral. -/
 theorem lane_stateOfCells_nat (cells : Fin 13 → E) (odd : Bool) (l : ℕ) (hl : l < 25) :
@@ -296,12 +296,12 @@ theorem cellsOfState_zero (odd : Bool) (c : Fin 13) :
 /-- The thirteen state cells among a `KECCAK`'s seventeen read cells. -/
 def stateCells (cells : Fin 17 → E) (c : Fin 13) : E := cells (c.castLE (by decide))
 
-/-- The second cell `b` of a canonical value slot: the slot's bytes `18` to `31` are zero. -/
+/-- The second cell `b` of a value slot: the slot's bytes `18` to `31` are zero. -/
 def SlotTail (b : E) : Prop := (b.limb 0).lane >>> 16 = 0 ∧ b.limb 1 = 0
 
 /-- **The reads of a `val` block** (`keccakInput`): the state cells hold zero where the values go,
 lanes `5` to `8` and lane `9`'s low `32` bits (cell `2`'s limb `1`, cell `3`, cell `4`'s limb `0` and
-the low half of its limb `1`), and both slots, cells `13`, `14` and `15`, `16`, are canonical
+the low half of its limb `1`), and both slots, cells `13`, `14` and `15`, `16`, end in zeros
 (`SlotTail`). -/
 def ValReads (cells : Fin 17 → E) : Prop :=
   (cells 2).limb 1 = 0 ∧ cells 3 = 0 ∧ (cells 4).limb 0 = 0 ∧
@@ -310,37 +310,41 @@ def ValReads (cells : Fin 17 → E) : Prop :=
 /-- **The cells of a `val` block's input**: the state cells with the values' words in place of
 lanes `5` to `8` and in lane `9`'s low `32` bits (`keccakInput`), in the even layout. -/
 def valCells (cells : Fin 17 → E) (c : Fin 13) : E :=
-  let w (k : Fin 4) (i : Fin 2) : UInt64 := ((cells (Fin.natAdd 13 k)).limb i).lane
-  if c = 2 then E.ofLimbs ((cells 2).limb 0) (K.ofLane (w 0 0))
-  else if c = 3 then E.ofLimbs (K.ofLane (w 0 1)) (K.ofLane (w 1 0 ||| w 2 0 <<< 16))
+  let w (k : Fin 4) (i : Fin 3) : UInt64 := ((cells (Fin.natAdd 13 k)).limb i).lane
+  if c = 2 then E.ofLimbs ((cells 2).limb 0) (K.ofLane (w 0 0)) 0
+  else if c = 3 then E.ofLimbs (K.ofLane (w 0 1)) (K.ofLane (w 1 0 ||| w 2 0 <<< 16)) 0
   else if c = 4 then E.ofLimbs (K.ofLane (w 2 0 >>> 48 ||| w 2 1 <<< 16))
-    (K.ofLane (((cells 4).limb 1).lane ||| w 2 1 >>> 48 ||| w 3 0 <<< 16))
+    (K.ofLane (((cells 4).limb 1).lane ||| w 2 1 >>> 48 ||| w 3 0 <<< 16)) 0
   else stateCells cells c
 
 /-- A `K` word is zero exactly when its lane is. -/
 theorem lane_eq_zero_iff (a : K) : a.lane = 0 ↔ a = 0 :=
   ⟨fun h ↦ by rw [← ofLane_lane a, h]; rfl, fun h ↦ h ▸ rfl⟩
 
-/-- **A `KECCAK` without `val`**: its input is the state its thirteen state cells hold, when both
-slots read zero. -/
+/-- Every one of a `KECCAK`'s seventeen read cells has a zero limb `2`. -/
+def TopsZero (cells : Fin 17 → E) : Prop := ∀ c : Fin 17, (cells c).limb 2 = 0
+
+/-- **A `KECCAK` without `val`**: its input is the state its thirteen state cells hold, when its
+cells' top limbs are zero and both slots read zero. -/
 theorem keccakInput_noVal {f : KeccakFlags} (hv : f.val = false) (cells : Fin 17 → E)
     (input : KeccakState) :
-    keccakInput f cells = some input ↔
+    keccakInput f cells = some input ↔ TopsZero cells ∧
       (∀ k : Fin 4, cells (Fin.natAdd 13 k) = 0) ∧ input = stateOfCells (stateCells cells) f.odd := by
   unfold keccakInput
   simp only [hv, Bool.false_eq_true, ↓reduceIte, Option.bind_eq_bind, Option.bind_eq_some_iff,
     Option.pure_def, Option.some.injEq]
   constructor
-  · rintro ⟨u, hu, rfl⟩
-    exact ⟨by simpa [guard, apply_ite] using hu, rfl⟩
-  · rintro ⟨h, rfl⟩
-    exact ⟨(), by simp [guard, h], rfl⟩
+  · rintro ⟨t, ht, u, hu, rfl⟩
+    exact ⟨by simpa [TopsZero, guard, apply_ite] using ht, by simpa [guard, apply_ite] using hu, rfl⟩
+  · rintro ⟨ht, h, rfl⟩
+    exact ⟨(), by simp [guard, show ∀ c : Fin 17, (cells c).limb 2 = 0 from ht], (), by simp [guard, h], rfl⟩
 
 /-- **A `val` block's input** is the state `valCells` hold in the even layout, when its reads
 are `ValReads`. -/
 theorem keccakInput_val {f : KeccakFlags} (hv : f.val = true) (cells : Fin 17 → E)
     (input : KeccakState) :
-    keccakInput f cells = some input ↔ ValReads cells ∧ input = stateOfCells (valCells cells) false := by
+    keccakInput f cells = some input ↔
+      TopsZero cells ∧ ValReads cells ∧ input = stateOfCells (valCells cells) false := by
   have hodd : f.odd = false := by
     have := f.valid
     simp only [KeccakFlagBits.valid, hv, Bool.and_eq_true, Bool.not_true, Bool.false_or,
@@ -348,7 +352,7 @@ theorem keccakInput_val {f : KeccakFlags} (hv : f.val = true) (cells : Fin 17 �
     exact this.2
   have hstate : stateOfCells (valCells cells) false =
       let s := stateOfCells (stateCells cells) false
-      let w (k : Fin 4) (i : Fin 2) : UInt64 := ((cells (Fin.natAdd 13 k)).limb i).lane
+      let w (k : Fin 4) (i : Fin 3) : UInt64 := ((cells (Fin.natAdd 13 k)).limb i).lane
       ((((s.set 5 (w 0 0)).set 6 (w 0 1)).set 7 (w 1 0 ||| w 2 0 <<< 16)).set 8
         (w 2 0 >>> 48 ||| w 2 1 <<< 16)).set 9 (Keccak.lane s 9 ||| w 2 1 >>> 48 ||| w 3 0 <<< 16) := by
     have e : ∀ (cs : Fin 13 → E) (l : ℕ) (hl : l < 25), (stateOfCells cs false)[l] =
@@ -360,7 +364,7 @@ theorem keccakInput_val {f : KeccakFlags} (hv : f.val = true) (cells : Fin 17 �
     intro i hi
     simp only [lane_stateOfCells_nat _ false 9 (by omega), Vector.getElem_set, e _ _ hi]
     interval_cases i <;> simp [valCells, laneCellIdx, laneLimb, laneLimbIdx, stateCells]
-  have hreads : ValReads cells ↔
+  have hreads : TopsZero cells ∧ ValReads cells ↔ TopsZero cells ∧
       (let s := stateOfCells (stateCells cells) false
        Keccak.lane s 5 = 0 ∧ Keccak.lane s 6 = 0 ∧ Keccak.lane s 7 = 0 ∧ Keccak.lane s 8 = 0 ∧
         Keccak.lane s 9 &&& 0xFFFFFFFF = 0) ∧
@@ -371,49 +375,56 @@ theorem keccakInput_val {f : KeccakFlags} (hv : f.val = true) (cells : Fin 17 �
       lane_stateOfCells_nat _ false 8 (by omega), lane_stateOfCells_nat _ false 9 (by omega),
       lane_eq_zero_iff, laneCellIdx, laneLimb, laneLimbIdx]
     constructor
-    · rintro ⟨h2, h3, h4, h9, ⟨s1, s1'⟩, ⟨s3, s3'⟩⟩
-      refine ⟨⟨h2, ?_, ?_, h4, h9⟩, s1, s1', s3, s3'⟩ <;> simp [stateCells, h3, limb_zero]
-    · rintro ⟨⟨h2, h6, h7, h4, h9⟩, s1, s1', s3, s3'⟩
-      refine ⟨h2, E.ext fun i ↦ ?_, h4, h9, ⟨s1, s1'⟩, ⟨s3, s3'⟩⟩
+    · rintro ⟨ht, h2, h3, h4, h9, ⟨s1, s1'⟩, ⟨s3, s3'⟩⟩
+      refine ⟨ht, ⟨h2, ?_, ?_, h4, h9⟩, s1, s1', s3, s3'⟩ <;> simp [stateCells, h3, limb_zero]
+    · rintro ⟨ht, ⟨h2, h6, h7, h4, h9⟩, s1, s1', s3, s3'⟩
+      refine ⟨ht, h2, E.ext fun i ↦ ?_, h4, h9, ⟨s1, s1'⟩, ⟨s3, s3'⟩⟩
       rw [limb_zero]
       fin_cases i
       · exact h6
       · exact h7
+      · exact ht 3
+  rw [← and_assoc, hreads]
   unfold keccakInput
   simp only [hv, hodd, ↓reduceIte, Option.bind_eq_bind, Option.bind_eq_some_iff, Option.pure_def,
     Option.some.injEq]
-  rw [show (fun c : Fin 13 ↦ cells (Fin.castLE (by decide) c)) = stateCells cells from rfl, hreads, hstate]
+  rw [show (fun c : Fin 13 ↦ cells (Fin.castLE (by decide) c)) = stateCells cells from rfl, hstate]
   simp only [guard]
   constructor
-  · rintro ⟨u, hu, v, hv', rfl⟩
-    split at hu <;> split at hv' <;> simp_all
-  · rintro ⟨⟨h1, h2⟩, rfl⟩
-    exact ⟨(), by simp [h1], (), by simp [h2], rfl⟩
+  · rintro ⟨t, ht, u, hu, v, hv', rfl⟩
+    split at ht <;> split at hu <;> split at hv' <;> simp_all [TopsZero]
+  · rintro ⟨⟨ht, h1, h2⟩, rfl⟩
+    exact ⟨(), by simp [show ∀ c : Fin 17, (cells c).limb 2 = 0 from ht], (), by simp [h1], (),
+      by simp [h2], rfl⟩
 
 /-! ## A placed write -/
 
 /-- **The two cells a placed write at byte `2c` leaves**, from their prior words `a`, `b` and the
-value `v`: their bytes with bytes `2c` to `2c + 17` the value's, as the executor writes them (zero
-for a cell not written before). -/
+value `v`: the bytes of their limbs `0` and `1` with bytes `2c` to `2c + 17` the value's, as the
+executor writes them (zero for a cell not written before), limbs `2` zero. -/
 def placedMerge (c : Fin 8) (a b : E) (v : List UInt8) : E × E :=
-  let bytes := (a.toBytes ++ b.toBytes).take (2 * c.val) ++ v ++ (a.toBytes ++ b.toBytes).drop (2 * c.val + 18)
+  let bytes := (cellBytes a ++ cellBytes b).take (2 * c.val) ++ v ++
+    (cellBytes a ++ cellBytes b).drop (2 * c.val + 18)
   let word (i : ℕ) : K := K.ofLane (littleEndianLane bytes i)
-  (E.ofLimbs (word 0) (word 1), E.ofLimbs (word 2) (word 3))
+  (E.ofLimbs (word 0) (word 1) 0, E.ofLimbs (word 2) (word 3) 0)
 
 /-- **A placed write onto cells that already hold its value leaves them.** -/
-theorem placedMerge_self {c : Fin 8} {a b : E} {v : List UInt8} (h : placedBytes c a b = v) :
-    placedMerge c a b v = (a, b) := by
-  have hb : (a.toBytes ++ b.toBytes).take (2 * c.val) ++ v ++ (a.toBytes ++ b.toBytes).drop (2 * c.val + 18) =
+theorem placedMerge_self {c : Fin 8} {a b : E} {v : List UInt8} (ha : a.limb 2 = 0)
+    (hb2 : b.limb 2 = 0) (h : placedBytes c a b = v) : placedMerge c a b v = (a, b) := by
+  have hb : (cellBytes a ++ cellBytes b).take (2 * c.val) ++ v ++
+      (cellBytes a ++ cellBytes b).drop (2 * c.val + 18) =
       wordBytes (a.limb 0).lane ++ (wordBytes (a.limb 1).lane ++ (wordBytes (b.limb 0).lane ++
         (wordBytes (b.limb 1).lane ++ []))) := by
-    rw [← h, placedBytes, List.append_assoc, ← List.drop_drop, List.take_append_drop,
+    rw [← h, placedBytes, show cellBytes a ++ cellBytes b = K.toBytes (a.limb 0) ++ K.toBytes (a.limb 1) ++
+      K.toBytes (b.limb 0) ++ K.toBytes (b.limb 1) by simp [cellBytes], List.append_assoc,
+      ← List.drop_drop, List.take_append_drop,
       List.take_append_drop]
-    simp [E.toBytes, K.toBytes]
+    simp [K.toBytes]
   have hw (w : UInt64) : littleEndianLane (wordBytes w) 0 = w := by
     simpa using leLane_wordBytes_append w []
   simp only [placedMerge, hb, Prod.mk.injEq]
   refine ⟨E.ext fun i ↦ ?_, E.ext fun i ↦ ?_⟩ <;> fin_cases i <;>
-    simp [leLane_succ, List.drop_left' (length_wordBytes _), leLane_wordBytes_append, hw]
+    simp [leLane_succ, List.drop_left' (length_wordBytes _), leLane_wordBytes_append, hw, ha, hb2]
 
 end
 end LeanVM.Guest.Value.Keccak
