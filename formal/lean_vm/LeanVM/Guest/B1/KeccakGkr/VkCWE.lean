@@ -19,7 +19,7 @@ import Mathlib.Tactic.IntervalCases
 `verify_keccak_completeAtBE_fs`: `VkCompleteAtBKE` at `B2C.fs`, `B2C.cert` and `vkBound`. An
 accepting run is a `VkData`'s (`vkData_of_run`); `vk_completeAtDem` places `verify_keccak` on it,
 returning the slices' last run (`D.Lret`) and its callees' layouts, which it keeps as its own words;
-its node is exact (`vk_node_exT`: its paths are, `vk_pathExact`, and its callees' trees are); its
+its node is exact (`vk_node_exT`: its paths are, `vk_pathExact`, given `committed`'s top limb, and its callees' trees are); its
 words are within `vkBound` (`vkWords_le`).
 -/
 
@@ -47,10 +47,10 @@ theorem relAtInT_conv {rd : Reader} {R R' D D' : ℕ → Prop} {fp n : ℕ} {f :
 theorem vk_node_exT {rd : Reader} {args rets : List E} {D : VkData} {A : VkAt} {t : Tree}
     (hv : t.Valid coreProgram rd args rets)
     (hT : ∃ (fp : ℕ) (_ : List ℕ) (σ : Val) (ks : List Tree),
-      t = .node fn_idx% «verify_keccak» σ D.vkSizes ks ∧ True ∧
+      t = .node fn_idx% «verify_keccak» σ D.vkSizes ks ∧ vkTopA.Exact rd σ ∧
         KidsT (flatCalls vkPre σ) ((D.kidsA fs cert A fp).map fun _ => exT rd) ks) :
     exT rd t := by
-  obtain ⟨fp, -, σ, ks, rfl, -, hK⟩ := hT
+  obtain ⟨fp, -, σ, ks, rfl, htop, hK⟩ := hT
   have hw : walk σ (fn% «verify_keccak»).body = .ret (vkPre.flatMap (flEvs σ)) vkVs := by
     rw [vk_body, vkT_pre]; exact walk_flat σ vkVs vkPre vkPre_flat.1 (vkPre_disp σ)
   have hc : calls (vkPre.flatMap (flEvs σ)) = flatCalls vkPre σ := (flat_parts σ vkPre vkPre_flat.1).2.2.2.1
@@ -60,7 +60,7 @@ theorem vk_node_exT {rd : Reader} {args rets : List E} {D : VkData} {A : VkAt} {
   rw [hw, Out.ret.injEq] at hw'
   obtain ⟨rfl, rfl⟩ := hw'
   refine every_node_of_exact (Ts := (D.kidsA fs cert A fp).map fun _ => exT rd) find_vk hw
-    (vk_pathExact rd σ _ _ hw hes) hv ?_ (fun T hT t hTt => ?_) (hc ▸ hK)
+    (vk_pathExact rd σ _ _ hw hes htop) hv ?_ (fun T hT t hTt => ?_) (hc ▸ hK)
   · rw [hc, List.length_map, flatCalls, List.length_map, vkPre_callSF, VkData.kidsA, VkData.kids_length]
     decide
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
