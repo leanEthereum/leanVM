@@ -332,9 +332,9 @@ theorem ScopeHolds.holdsGp {E : Env} (hE : EnvOk E) {sc : Scope} (h : ScopeHolds
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val]
-  · rename_i o k0 k1 he
+  · rename_i o k0 k1 k2 he
     simp only [Bool.and_eq_true, Nat.beq_eq] at hc
-    obtain ⟨⟨rfl, rfl⟩, hg⟩ := hc
+    obtain ⟨⟨⟨rfl, rfl⟩, rfl⟩, hg⟩ := hc
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val, imm_of_ofBits (gpOk_spec hE.pows hg)]
@@ -352,10 +352,11 @@ theorem ScopeHolds.gpOf {E : Env} (hp : E.X.pows.Ok) {sc : Scope} (h : ScopeHold
     obtain ⟨pc, w, hr, hw⟩ := h.avail _ _ he
     show _ = some (Sym.val _ _)
     rw [hr, show w = _ from hw, Sym.val]
-  · rename_i o k0 k1 he
-    cases ho : (Nat.beq o c && Nat.beq k1 0) <;> simp only [ho, Bool.cond_true, Bool.cond_false, reduceCtorEq] at hc
+  · rename_i o k0 k1 k2 he
+    cases ho : (Nat.beq o c && Nat.beq k1 0 && Nat.beq k2 0) <;>
+      simp only [ho, Bool.cond_true, Bool.cond_false, reduceCtorEq] at hc
     simp only [Bool.and_eq_true, Nat.beq_eq] at ho
-    obtain ⟨rfl, rfl⟩ := ho
+    obtain ⟨⟨rfl, rfl⟩, rfl⟩ := ho
     have hg : gpOk E.X k0 e = true := by
       unfold gpOk
       cases h1 : Nat.beq k0 1 <;> simp only [h1, Bool.cond_true, Bool.cond_false, Option.some.injEq] at hc ⊢
@@ -846,7 +847,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       obtain ⟨w, hr, hw⟩ := he'
       have hx : wd E.L E.fp (cellOf E.loc d) = x := by
         rw [wd_of hr, show w = _ from hw]
-        exact (eq_imm_of_limbs rfl rfl).symm
+        exact (eq_imm_of_limbs rfl rfl rfl).symm
       unfold setConst fileUnless
       cases Nat.beq s.form 4
       · exact ⟨hx, k', by omega, hs'.withSc (hs'.scope.file ⟨_, he⟩), (put_chain _ st).trans hc⟩
@@ -857,7 +858,7 @@ theorem sim_emitAtom {E : Env} (hE : EnvOk E) (s : Site) (a : Core.Atom) {st fin
       refine ⟨?_, k, le_rfl, hs, hc⟩
       show wd E.L E.fp (cellOf E.loc d) = x
       rw [wd_of hr, show w = _ from hw]
-      exact (eq_imm_of_limbs rfl rfl).symm
+      exact (eq_imm_of_limbs rfl rfl rfl).symm
   | add d a b =>
     simp only [emitAtom] at hg ⊢
     cases hf : Nat.beq s.form 1 <;> simp only [hf, Bool.cond_true, Bool.cond_false] at hg ⊢
