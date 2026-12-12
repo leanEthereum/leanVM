@@ -14,19 +14,19 @@ public import LeanVM.Guest.StmtsAppend
 /-!
 # `grind_check`'s body
 
-`grind_check(word, tabs, nbits)` (`guests/lean_ethereum.py`, G below), `@inline`,
-hints the lane `word`'s low limb from bit `nbits` on as `n_win` windows in the exponent, `W = n_win
-- 1` of `WIN_TAB_BITS = 11` bits and a top one of `gcTop b` bits, range checks each
-(`assert_window`, a range check against `g^(2^w - 1)`, `wBound w`), reads each window's pattern
-from the table (`tabs[w]`), joins them by Horner's rule in `x^11` from the top window, shifts the
-result by `x^nbits` and asserts it, and the word less it over `y`, in `K`. With the window
-variables `.n 2 .. .n (W + 1)` (window `j` at `.n (2 + j)`) and the top window `.n (W + 2)`, the
-word at `.n 0` and the tables at `.n 1`:
+`grind_check(lane, tabs, nbits)` (`guests/lean_ethereum.py`, G below), `@inline`, hints the
+proof-of-work lane `lane` (a word of `K`, `challenge_lanes`' second value) from bit `nbits` on as
+`n_win` windows in the exponent, `W = n_win - 1` of `WIN_TAB_BITS = 11` bits and a top one of
+`gcTop b` bits, range checks each (`assert_window`, a range check against `g^(2^w - 1)`,
+`wBound w`), reads each window's pattern from the table (`tabs[w]`), joins them by Horner's rule
+in `x^11` from the top window, shifts the result by `x^nbits` and asserts it equal to the lane.
+With the window variables `.n 2 .. .n (W + 1)` (window `j` at `.n (2 + j)`) and the top window
+`.n (W + 2)`, the lane at `.n 0` and the tables at `.n 1`:
 
 * `gcHead b`: the two hints, the top window's range check and read (`acc` at `W + 8`);
 * `gcIterAt W i`, `1 ≤ i ≤ W`, from `c = W + 9 i`: window `W - i`'s range check and read, the
   running value times `x^11` plus it (`acc` at `c + 8`);
-* `gcTailPre b`: the shift by `x^b`, the split's two `K` checks.
+* `gcTailPre b`: the shift by `x^b` and the assertion against the lane.
 
 `gcPre b` is the whole expansion, values `.n 0 ..< .n (gcLen b)`. A caller inlining it renames
 them (`gcRen o w tabs`): the word to its operand `w`, the tables to `tabs`, value `.n k`, `k ≥ 2`,
@@ -46,7 +46,7 @@ def gcW (b : ℕ) : ℕ := (64 - b + 10) / 11 - 1
 def gcTop (b : ℕ) : ℕ := 64 - b - 11 * gcW b
 
 /-- `assert log(w) < 2^width`'s bound, `g^(2^width - 1)` (`assert_window`). -/
-def wBound (width : ℕ) : E := E.ofLimbs (K.ofBits (Pow.gpowM (2 ^ width - 1))) 0
+def wBound (width : ℕ) : E := E.ofLimbs (K.ofBits (Pow.gpowM (2 ^ width - 1))) 0 0
 
 /-- The top window's hints, range check and read: the running value at `W + 8`. -/
 def gcHead (b : ℕ) : List Stmt :=
@@ -71,25 +71,21 @@ def gcIterAt (W i : ℕ) : List Stmt :=
     .atom (.load (.n (W + 9 * i + 7)) (.n (W + 9 * i + 6)) 0),
     .atom (.add (.n (W + 9 * i + 8)) (.n (W + 9 * i + 5)) (.n (W + 9 * i + 7)))]
 
-/-- The shift by `x^b` and the split, from `e = 10 W + 9` (the running value at `e - 1`). -/
+/-- The shift by `x^b` and the assertion against the lane, from `e = 10 W + 9` (the running value
+at `e - 1`). -/
 def gcTailPre (b : ℕ) : List Stmt :=
   [.atom (.const (.n (10 * gcW b + 9)) (word (2 ^ b) 0)),
     .atom (.mul (.n (10 * gcW b + 10)) (.n (10 * gcW b + 8)) (.n (10 * gcW b + 9))),
-    .atom (.add (.n (10 * gcW b + 11)) (.n 0) (.n (10 * gcW b + 10))),
-    .atom (.const (.n (10 * gcW b + 12)) (word 2 1)),
-    .atom (.mul (.n (10 * gcW b + 13)) (.n (10 * gcW b + 11)) (.n (10 * gcW b + 12))),
-    .atom (.const (.n (10 * gcW b + 14)) (word (2 ^ b) 0)),
-    .atom (.mul (.n (10 * gcW b + 15)) (.n (10 * gcW b + 8)) (.n (10 * gcW b + 14))),
-    .atom (.assertInK (.n (10 * gcW b + 13)) (.n (10 * gcW b + 15)))]
+    .atom (.assertEq (.n (10 * gcW b + 10)) (.n 0))]
 
-/-- **`grind_check`'s expansion**, from its word `.n 0` and its tables `.n 1`. -/
+/-- **`grind_check`'s expansion**, from its lane `.n 0` and its tables `.n 1`. -/
 def gcPre (b : ℕ) : List Stmt :=
   gcHead b ⧺ ((List.range (gcW b)).map fun i => gcIterAt (gcW b) (i + 1)).flatten ⧺ gcTailPre b
 
-/-- Its values: the word, the tables and its own, `.n 0 ..< .n (gcLen b)`. -/
-def gcLen (b : ℕ) : ℕ := 10 * gcW b + 16
+/-- Its values: the lane, the tables and its own, `.n 0 ..< .n (gcLen b)`. -/
+def gcLen (b : ℕ) : ℕ := 10 * gcW b + 11
 
-/-- **Inlined into a caller**: the word to `w`, the tables to `tabs`, its own value `.n k` to
+/-- **Inlined into a caller**: the lane to `w`, the tables to `tabs`, its own value `.n k` to
 `.n (o + k - 2)`. -/
 def gcRen (o : ℕ) (w tabs : V) (v : V) : V :=
   if v.idx = 0 then w else if v.idx = 1 then tabs else .n (o + v.idx - 2)

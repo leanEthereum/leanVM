@@ -27,9 +27,8 @@ import LeanVM.KernelRfl
   `runsTo_sampleN`: the Spec's reads and samples as runs on the carried sponge
   (`Fs.absorb … dsObserve`, `Fs.squeeze`).
 * `runsToG_grind`: a proof of work, the nonce absorbed with `dsPowNonce` and permuted, `powOk`
-  of the permutation's lane `2`, its challenge left ground; `runsFromG_sample` returns it.
-* `grindSample bits`, `grindWords bits n`, `runsTo_grindSample`: a grind of `bits` then a
-  challenge (`fs_grind_squeeze`) is `Fs.grindSqueeze`, reading the nonce unless `bits = 0`.
+  of the permutation's lane `3` (`Fs.GrindOk`), its challenge left ground; `runsFromG_sample`
+  returns it.
 -/
 
 namespace LeanVM.Guest.B1
@@ -111,36 +110,43 @@ theorem capOf_ofCap_capOf (S : KeccakState) : capOf (ofCap (capOf S)) = capOf S 
 state written whole, both layouts even, no value slot. -/
 abbrev fsFlags : KeccakFlags := ⟨{ outAll := true }, by decide⟩
 
-/-- **The Fiat-Shamir permutation's relation**: its four slot words are zero and its output run
-holds the thirteen cells, in the even layout, of `permOf` of the first thirteen words it reads. -/
+/-- **The Fiat-Shamir permutation's relation**: the thirteen words it reads have a zero top limb
+(`KECCAK` cells), its four slot words are zero, and its output run holds the thirteen cells, in the
+even layout, of `permOf` of the words. -/
 theorem keccakHolds_fs {ins outs : List E} :
-    KeccakHolds fsFlags ins outs ↔ (∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0) ∧
+    KeccakHolds fsFlags ins outs ↔ (∀ k : Fin 13, (ins.getD k.val 0).limb 2 = 0) ∧
+      (∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0) ∧
       ∀ c : Fin 13, outs.getD c.val 0 = cellsOfState (permOf ins) false c := by
-  unfold KeccakHolds KeccakWrites keccakInput
-  simp only [Bool.false_eq_true, ite_false, KeccakFlagBits.written, ite_true]
-  by_cases h : ∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0
-  · have h' : ∀ k : Fin 4, cellsOf ins (Fin.natAdd 13 k) = 0 := fun k ↦ h k
-    have hs : (fun c : Fin 13 ↦ cellsOf ins (c.castLE (by decide))) = cells13 ins := rfl
-    simp [h', hs, permOf]
-    exact fun _ k ↦ by simpa [List.getD_eq_getElem?_getD] using h k
-  · have h' : ¬∀ k : Fin 4, cellsOf ins (Fin.natAdd 13 k) = 0 := fun h' ↦ h fun k ↦ h' k
-    simp [h']
-    exact fun hk ↦ absurd (fun k ↦ by simpa [List.getD_eq_getElem?_getD] using hk k) h
+  rw [keccakHolds_noVal rfl]
+  have ht : Value.Keccak.TopsZero (cellsOf ins) ∧ (∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0) ↔
+      (∀ k : Fin 13, (ins.getD k.val 0).limb 2 = 0) ∧ (∀ k : Fin 4, ins.getD (13 + k.val) 0 = 0) := by
+    refine ⟨fun ⟨h, hz⟩ ↦ ⟨fun k ↦ h (k.castLE (by omega)), hz⟩, fun ⟨h, hz⟩ ↦ ⟨fun c ↦ ?_, hz⟩⟩
+    by_cases hc : c.val < 13
+    · exact h ⟨c.val, hc⟩
+    · have e : c.val = 13 + (c.val - 13) := by omega
+      have hc' := hz ⟨c.val - 13, by omega⟩
+      simp only [cellsOf]
+      rw [e, hc']
+      rfl
+  rw [← and_assoc, ht, and_assoc]
+  refine and_congr_right fun _ ↦ and_congr_right fun _ ↦ ?_
+  simp only [KeccakWrites, KeccakFlagBits.written, permOf]
+  exact ⟨fun h c ↦ h c c.isLt, fun h c _ ↦ h c⟩
 
-/-- **`fs_perm`'s atom holds** exactly when its four slot values are zero and its thirteen output
-values are the cells of `permOf` of its first thirteen input words. -/
+/-- **`fs_perm`'s atom holds** exactly when its thirteen state values have a zero top limb, its
+four slot values are zero and its thirteen output values are the cells of `permOf` of its first
+thirteen input words. -/
 theorem holds_keccak_fs {rd : Reader} {σ : Val} {ins outs : List V} (hi : ins.length = 17)
     (ho : outs.length = 13) :
     (Atom.keccak ins outs fsFlags).Holds rd σ ↔
+      (∀ k : Fin 13, (σ (ins[k.val]'(by omega))).limb 2 = 0) ∧
       (∀ k : Fin 4, σ (ins[13 + k.val]'(by omega)) = 0) ∧
         ∀ c : Fin 13, σ (outs[c.val]'(by omega)) = cellsOfState (permOf (ins.map σ)) false c := by
   simp only [Atom.Holds, hi, ho, keccakOutCount, KeccakFlagBits.written, ite_true, true_and,
     keccakHolds_fs]
-  refine and_congr (forall_congr' fun k ↦ ?_) (forall_congr' fun c ↦ ?_)
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]
-    rfl
-  · rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]
-    rfl
+  refine and_congr (forall_congr' fun k ↦ ?_) (and_congr (forall_congr' fun k ↦ ?_)
+    (forall_congr' fun c ↦ ?_))
+  all_goals rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem (by omega)]; rfl
 
 /-- **`Fs.absorb` is `absorb`.** -/
 theorem carries_absorb {s : Fs} {sp : Sponge} (h : s.Carries sp) (x : E) (t : ℕ) :
@@ -230,10 +236,6 @@ theorem Fs.Sim.squeezeN {s t : Fs} (h : s.Sim t) (n : ℕ) :
 
 theorem Fs.Sim.nonceState {s t : Fs} (h : s.Sim t) (n : E) : s.nonceState n = t.nonceState n :=
   (h.absorb n dsPowNonce).perm
-
-theorem Fs.Sim.grindSqueeze {s t : Fs} (h : s.Sim t) (bits : ℕ) (n : E) :
-    s.grindSqueeze bits n = t.grindSqueeze bits n := by
-  simp only [Fs.grindSqueeze, h.squeeze, h.nonceState]
 
 theorem Fs.Sim.grindOk {s t : Fs} (h : s.Sim t) (bits : ℕ) (n : E) :
     s.GrindOk bits n ↔ t.GrindOk bits n := by
@@ -370,14 +372,14 @@ theorem RunsFromG.bind {α β : Type} {p : VerifierProgram α} {f : α → Verif
   exact e2
 
 /-- The Spec's grind, at any hash and permutation: the nonce absorbed, the permutation, its lane
-`2` checked and its challenge ground (stated over a variable `F`, so that `rfl` cannot unfold
+`3` checked and its challenge ground (stated over a variable `F`, so that `rfl` cannot unfold
 Keccak-f). -/
 theorem runWithHash_grind (H : List UInt8 → Digest256) (F : KeccakState → KeccakState) (bits : ℕ)
     {α : Type} (k : VerifierProgram α) (st : KeccakState) (p : List (E × ℕ)) (n : E)
     (rest : List E) (os : List (List Opening)) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
     runTyped (m := Id) H F (.grind bits k) ⟨⟨st, p, none⟩, n :: rest, os, roots⟩ =
       if powOk bits (Keccak.lane (F (duplexInput
-          (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 2) = true then
+          (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce)))) 3) = true then
         runTyped (m := Id) H F k ⟨⟨F (duplexInput
           (Id.run (Compile.absorb (m := Id) F ⟨st, p, none⟩ n dsPowNonce))), [],
           some (challengeOf (F (duplexInput
@@ -385,12 +387,12 @@ theorem runWithHash_grind (H : List UInt8 → Digest256) (F : KeccakState → Ke
       else none := rfl
 
 /-- The Spec's grind from a carried sponge (`absorbNonce`): the nonce absorbed, the permutation,
-its lane `2` checked and its challenge ground. -/
+its lane `3` checked (`Fs.GrindOk`) and its challenge ground. -/
 theorem run_grind_carried (bits : ℕ) {α : Type} (k : VerifierProgram α) {s : Fs} {sp : Sponge}
     (hs : s.Carries sp) (n : E) (rest : List E) (os : List (List Opening))
     (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
     runId (.grind bits k) ⟨sp, n :: rest, os, roots⟩ =
-      if powOk bits (Keccak.lane (s.nonceState n) 2) = true then
+      if powOk bits (Keccak.lane (s.nonceState n) 3) = true then
         runId k ⟨⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩, rest, os, roots⟩
       else none := by
   have ha := carries_absorb hs n dsPowNonce
@@ -401,15 +403,14 @@ theorem run_grind_carried (bits : ℕ) {α : Type} (k : VerifierProgram α) {s :
   rw [Fs.nonceState, runId, runWithHash_grind, hp]
 
 /-- **A proof of work** of `bits ≠ 0`: the nonce read, absorbed with `dsPowNonce` and permuted,
-`powOk` of the permutation's lane `2`; the permutation's challenge is ground. -/
-theorem runsToG_grind {bits : ℕ} (hb : bits ≠ 0) (s : Fs) (n : E)
-    (hok : powOk bits (Keccak.lane (s.nonceState n) 2) = true) :
+`powOk` of the permutation's lane `3`; the permutation's challenge is ground. -/
+theorem runsToG_grind {bits : ℕ} (hb : bits ≠ 0) (s : Fs) (n : E) (hok : s.GrindOk bits n) :
     RunsToG (VerifierProgram.grindProofOfWork bits) s [n] () (s.nonceState n)
       (challengeOf (s.nonceState n)) := by
   intro sp hs rest os roots
   refine ⟨⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩, ⟨rfl, rfl, rfl⟩, ?_⟩
   rw [VerifierProgram.grindProofOfWork, ite_eq_right hb, List.cons_append, List.nil_append,
-    run_grind_carried bits _ hs n rest os roots, ite_eq_left hok]
+    run_grind_carried bits _ hs n rest os roots, ite_eq_left (show _ = true from hok)]
   rfl
 
 /-- **A sample returns the ground challenge.** -/
@@ -421,28 +422,6 @@ theorem runsFromG_sample (S : KeccakState) (c : E) :
   simp only at h1 h2 h3
   subst h2 h3
   exact ⟨_, ⟨h1, rfl, rfl⟩, rfl⟩
-
-/-- A grind of `bits` then a challenge (`fs_grind_squeeze`). -/
-def grindSample (bits : ℕ) : VerifierProgram E := do
-  VerifierProgram.grindProofOfWork bits
-  VerifierProgram.sampleChallenge
-
-/-- The stream words `grindSample bits` reads: the nonce, unless `bits = 0`. -/
-def grindWords (bits : ℕ) (n : E) : List E := if bits = 0 then [] else [n]
-
-/-- **A grind then a challenge is `Fs.grindSqueeze`**: at zero bits a plain squeeze, otherwise the
-nonce's permutation, its challenge and state, when its proof of work passes. -/
-theorem runsTo_grindSample (bits : ℕ) (s : Fs) (n : E) (hok : s.GrindOk bits n) :
-    RunsTo (grindSample bits) s (grindWords bits n) (s.grindSqueeze bits n).1
-      (s.grindSqueeze bits n).2 := by
-  by_cases hb : bits = 0
-  · subst hb
-    exact runsTo_sampleE s
-  · have hok' : powOk bits (Keccak.lane (s.nonceState n) 2) = true := hok.resolve_left hb
-    have h := (runsToG_grind hb s n hok').bindFrom
-      (f := fun _ => VerifierProgram.sampleChallenge) (runsFromG_sample _ _)
-    rw [Fs.grindSqueeze_pos s hb n]
-    simpa [grindWords, grindSample, hb] using h
 
 /-! ## Cells of waiting scalars and permutations -/
 
@@ -457,13 +436,13 @@ theorem rateOf_eq_cells (pend : List (E × ℕ)) (h : pend.length ≤ 4) :
   | [], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
       zero_eq_ofLimbs]
   | [a], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
-      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
+      Keccak.scalarCells, zero_eq_ofLimbs]
   | [a, b], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes, pendCells,
-      Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
+      Keccak.scalarCells, zero_eq_ofLimbs]
   | [a, b, c], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
-      pendCells, Keccak.scalarCells, zero_eq_ofLimbs, ofLimbs_limb]
+      pendCells, Keccak.scalarCells, zero_eq_ofLimbs]
   | [a, b, c, d], _ => simp [rateOf, List.range_succ, Keccak.rateCell, Compile.pendingLanes,
-      pendCells, Keccak.scalarCells, ofLimbs_limb]
+      pendCells, Keccak.scalarCells]
 
 /-- Absorbing below a full queue appends. -/
 theorem absorbAll_short (s : Fs) (xs : List E) (t : ℕ) (h : s.pend.length + xs.length ≤ 4) :

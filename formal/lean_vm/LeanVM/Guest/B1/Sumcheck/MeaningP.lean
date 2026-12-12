@@ -24,10 +24,7 @@ return words, the Fiat-Shamir sponge as the guest carries it (`Fs`, `B1/Common/S
 | `sumcheck_round4` | one plain round of `sumcheck _ 4 [none]` (`sumcheckRoundPoly 4 claim none`, a sample), a pointer to the sponge in a round record |
 | `batch_sumcheck__L23` | `batchRounds`, 23 rounds |
 
-Each round's `fs_grind_squeeze` grinds `ROUND3_GRIND_BITS`, `ROUND5_GRIND_BITS`,
-`ROUND2_GRIND_BITS` bits, all zero as deployed (`grindingBits` of a degree at most `8`): its
-challenge is a plain squeeze (`Fs.grindSqueeze`), and the window table `tabs` each takes is
-not read.
+Each round's challenge is a plain squeeze (`Fs.squeeze`).
 
 A round record (`ROUND_FS = 0`, `ROUND_CURSOR = 1`, `ROUND_CLAIM = 2`, `ROUND_SLOTS = 3`) holds a
 pointer to a sponge's state (`fs_load`, `fs_store` at stride `1`), a stream cursor and a claim in
@@ -130,12 +127,12 @@ theorem Fs.Sim.bsRun_cons {s t : Fs} (h : s.Sim t) (g : E × E) (rest : List (E 
   obtain ⟨g1, gInf⟩ := g
   simp only [bsRun, ((h.absorb g1 dsObserve).absorb gInf dsObserve).squeeze]
 
-/-- **`batch_sumcheck(fs0, msgs, running, point, tabs, n)`**, `n ≥ 1`: from the sponge of the five
+/-- **`batch_sumcheck(fs0, msgs, running, point, n)`**, `n ≥ 1`: from the sponge of the five
 words loaded through `fs0`, the `n` rounds' words at `msgs` (`g(1)`, `g(∞)` per round) are
 `batchRounds running rounds` (`bsRun`), its challenges stored at `point`; the function returns a
 pointer to the final state and the final claim. -/
 def MeaningBatchSumcheck (n : ℕ) (rd : Reader) : List E → List E → Prop
-  | [fs0, msgs, running, point, _], rets =>
+  | [fs0, msgs, running, point], rets =>
       ∃ rounds : List (E × E), rounds.length = n ∧
         ReadsAt rd msgs (rounds.flatMap fun g ↦ [g.1, g.2]) ∧ ∃ ws, CapAt rd fs0 ws ∧
           ReadsAt rd point (bsRun rounds running (Fs.ofWords ws)).1.1 ∧ ∃ p,
@@ -144,8 +141,8 @@ def MeaningBatchSumcheck (n : ℕ) (rd : Reader) : List E → List E → Prop
   | _, _ => False
 
 /-- **`batch_sumcheck` through a pointer naming `S`**, `n ≥ 1`: its rounds run on `⟨S, []⟩`. -/
-theorem MeaningBatchSumcheck.sound {n : ℕ} (hn : 1 ≤ n) {rd : Reader} {fs0 msgs running point tabs : E}
-    {rets : List E} {S : KeccakState} (h : MeaningBatchSumcheck n rd [fs0, msgs, running, point, tabs] rets)
+theorem MeaningBatchSumcheck.sound {n : ℕ} (hn : 1 ≤ n) {rd : Reader} {fs0 msgs running point : E}
+    {rets : List E} {S : KeccakState} (h : MeaningBatchSumcheck n rd [fs0, msgs, running, point] rets)
     (ht : PtrOf rd fs0 S) :
     ∃ rounds : List (E × E), rounds.length = n ∧
       ReadsAt rd msgs (rounds.flatMap fun g ↦ [g.1, g.2]) ∧
