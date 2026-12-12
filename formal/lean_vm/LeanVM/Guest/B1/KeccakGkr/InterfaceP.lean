@@ -147,12 +147,12 @@ theorem plainRun_pend (c : E × E) (rest : List (E × E)) (v : E) (s : Fs) :
       ((v + c2) + ((s.absorb c0 dsObserve).absorb c2 dsObserve).squeeze.1 * c2))
       ((s.absorb c0 dsObserve).absorb c2 dsObserve).squeeze.2
 
-/-- **`keccak_plain_rounds(fs0, cursor, value, point, tabs, n)`**, `n ≥ 1`: the `n` rounds'
+/-- **`keccak_plain_rounds(fs0, cursor, value, point, n)`**, `n ≥ 1`: the `n` rounds'
 words `c₀`, `c₂` at the cursor, from the sponge of the five words loaded through `fs0` and the
 claim `value` (`plainRun`), the challenges stored at `point`; it returns a pointer to the final
 state, the cursor `2n` words on and the final claim. -/
 def MeaningPlainRounds (n : ℕ) (rd : Reader) : List E → List E → Prop
-  | [fs0, cur, value, point, _tabs], rets =>
+  | [fs0, cur, value, point], rets =>
       ∃ rounds : List (E × E), rounds.length = n ∧
         ReadsAt rd cur (rounds.flatMap fun c ↦ [c.1, c.2]) ∧ ∃ ws, CapAt rd fs0 ws ∧
           ReadsAt rd point (plainRun rounds value (Fs.ofWords ws)).1 ∧ ∃ p,
@@ -179,8 +179,8 @@ theorem readsAt_gen_pow_iff {rd : K → Option E} {p : E} {a : ℕ} {xs : List E
 the stream words at the cursor from `⟨S, []⟩`; the challenges are at `point`, and the function
 returns a pointer to the final state, nothing waiting, the cursor `2n` words on and the final
 claim. -/
-theorem MeaningPlainRounds.sound {rd : Reader} {n : ℕ} (hn : 0 < n) {fs0 cur value point tabs : E}
-    {rets : List E} {S : KeccakState} (h : MeaningPlainRounds n rd [fs0, cur, value, point, tabs] rets)
+theorem MeaningPlainRounds.sound {rd : Reader} {n : ℕ} (hn : 0 < n) {fs0 cur value point : E}
+    {rets : List E} {S : KeccakState} (h : MeaningPlainRounds n rd [fs0, cur, value, point] rets)
     (ht : PtrOf rd fs0 S) :
     ∃ rounds : List (E × E), rounds.length = n ∧
       ReadsAt rd cur (rounds.flatMap fun c ↦ [c.1, c.2]) ∧

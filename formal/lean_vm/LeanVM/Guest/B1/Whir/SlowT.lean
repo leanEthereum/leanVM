@@ -78,7 +78,7 @@ def lrsSteps (rq : FnId) (y : ℕ) : List ℕ → ℕ → ℕ → ℕ → List S
 /-- **The batches' loop** (`xr, g^b, positions, st, fold_cs, tail_cs, λ`): `resLoop1Body`, `resBatch` steps
 (`lrsSteps`), `rq` the level's `residual_query_slow`. -/
 def lrsLoop1Body (rq name : FnId) : List Stmt :=
-  resLoop1Body (lrsSteps rq (7 + batchLen) (List.range resBatch) (7 + batchLen + 3) (7 + batchLen + 4)
+  resLoop1Body 7 (lrsSteps rq (7 + batchLen) (List.range resBatch) (7 + batchLen + 3) (7 + batchLen + 4)
     (7 + batchLen + 5)) name
 
 /-- The rest's step: the weight `w` of the position at `10` by `rq`, `rest[x·g] = acc + pw·w, pw·λ`. -/
@@ -87,12 +87,12 @@ def lrsBlk2 (rq : FnId) : List Stmt :=
     osLd 16 8 1, osMul 17 16 6, osLd 17 8 3]
 
 /-- **The rest's loop** (`xq, g^r, rest, tail, fold_cs, tail_cs, λ`): `resLoop2Body`, its step `lrsBlk2`. -/
-def lrsLoop2Body (rq name : FnId) : List Stmt := resLoop2Body (lrsBlk2 rq) 18 name
+def lrsLoop2Body (rq name : FnId) : List Stmt := resLoop2Body 7 (lrsBlk2 rq) 18 name
 
 /-- **`level_residual_sum`'s body** (`positions, fold_cs, tail_cs, λ, batches_g, rest_g`), its loops `loop1`,
 `loop2`: `resBodyA` from `0, λ²`, the sum returned. -/
 def lsumBody (loop1 loop2 : FnId) : List Stmt :=
-  resBodyA (osMul 12 3 3) loop1 loop2 ⧺ [.ret [.n (18 + osPowLen resBatch + 6)]]
+  resBodyA 6 (osMul 12 3 3) loop1 loop2 ⧺ [.ret [.n (resEnd 6)]]
 
 /-- **`level_residual_slow`'s body**, its sum `sum`: at a zero flag the flag, else the sum at its query counts. -/
 def lrsBody (sum : FnId) : List Stmt :=

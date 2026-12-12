@@ -25,8 +25,8 @@ Ported from the BLAKE2s-era `B1/Basic.lean` (its hash-chain runs dropped; the du
 
 * `rel_iff_sem`, `relN_succ_iff`: a function's relation is its body's (`Program.Rel` is a fixed
   point, `rel_iff`), and at a finite depth its calls are one level shallower.
-* `word_*`: the constants the data writes as `word c0 c1`, as the Spec's words (`y`, `y⁻¹`,
-  `y·E(t)`, `E(n)`, `g^a`).
+* `word_*`: the constants the data writes as `word c0 c1 c2`, as the Spec's words (`y`, `y²`,
+  `y⁻¹`, `E(n)`, `g^a`).
 * `ReadsAt rd p xs`: the words `xs` lie in memory from the pointer `p`, word `k` at `p·g^k`;
   `loadHolds_mul_gen_pow`: a load through `p·g^j` at offset `k` is the load at offset `j + k`;
   `loadHolds_unique`.
@@ -88,8 +88,11 @@ theorem word_two_pow {a : ℕ} (h : a < 64) : word (2 ^ a) 0 = gen ^ a := by
 
 theorem word_y : word 0 1 = y := by rw [y_eq]; rfl
 
-/-- `Y_INV = x + y`, the data's `word 2 1`. -/
-theorem word_y_inv : word 2 1 = y⁻¹ := by rw [y_inv]; rfl
+/-- `Y_SQ = y²`, the data's `word 0 0 1`. -/
+theorem word_y_sq : word 0 0 1 = y * y := by rw [y_mul_y]; rfl
+
+/-- `Y_INV = 1 + y²`, the data's `word 1 0 1`. -/
+theorem word_y_inv : word 1 0 1 = y⁻¹ := by rw [y_inv]; rfl
 
 /-! ## Words in `K` -/
 
@@ -292,11 +295,12 @@ equal to a function's body by `decide +kernel` on `stmtsEqb`, where `rfl` would 
 sides in the elaborator. -/
 
 /-- Words compared limb by limb. -/
-def eEqb (a b : E) : Bool := decide (a.limb 0 = b.limb 0) && decide (a.limb 1 = b.limb 1)
+def eEqb (a b : E) : Bool :=
+  decide (a.limb 0 = b.limb 0) && decide (a.limb 1 = b.limb 1) && decide (a.limb 2 = b.limb 2)
 
 theorem eEqb_sound {a b : E} (h : eEqb a b = true) : a = b := by
   simp only [eEqb, Bool.and_eq_true, decide_eq_true_eq] at h
-  rw [← ofLimbs_limb a, ← ofLimbs_limb b, h.1, h.2]
+  rw [← ofLimbs_limb a, ← ofLimbs_limb b, h.1.1, h.1.2, h.2]
 
 /-- Values compared, their indices first (`Nat.beq`, which the kernel evaluates on literals). -/
 def vEqb (a b : V) : Bool := a.idx == b.idx && a.tag == b.tag && decide (a.path = b.path)
