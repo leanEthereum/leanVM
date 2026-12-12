@@ -598,24 +598,24 @@ open LeanVM.Guest.Check in
 /-- `verify_keccak`'s three selector bounds in one kernel evaluation, which files its book once,
 by `fileAll`. -/
 private theorem rem_g_bounds :
-    selBound (bookOf verifyKeccak) selFuel 44 = some 4 ∧
-      selBound (bookOf verifyKeccak) selFuel 41 = some 2 ∧
-      selBound (bookOf verifyKeccak) selFuel 40 = none := by
+    selBound (bookOf verifyKeccak) selFuel 39 = some 4 ∧
+      selBound (bookOf verifyKeccak) selFuel 35 = some 2 ∧
+      selBound (bookOf verifyKeccak) selFuel 34 = none := by
   rw [bookOf, ← fileAll_eq]
   decide +kernel
 
 open LeanVM.Guest.Check in
-/-- `rem_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[44]`, the remainder of a
+/-- `rem_g = (1 + b₀(1 + g))(1 + b₁(1 + g²))` in `fp[39]`, the remainder of a
 layer's rounds that `verify_keccak` passes to `keccak_layer`: `g^e` with `e < 4`. -/
-theorem rem_g_bound : selBound (bookOf verifyKeccak) selFuel 44 = some 4 := rem_g_bounds.1
+theorem rem_g_bound : selBound (bookOf verifyKeccak) selFuel 39 = some 4 := rem_g_bounds.1
 
 open LeanVM.Guest.Check in
-/-- Its first factor `1 + b₀(1 + g)` in `fp[41]`: `g^e` with `e < 2`. -/
-theorem rem_g_factor_bound : selBound (bookOf verifyKeccak) selFuel 41 = some 2 := rem_g_bounds.2.1
+/-- Its first factor `1 + b₀(1 + g)` in `fp[35]`: `g^e` with `e < 2`. -/
+theorem rem_g_factor_bound : selBound (bookOf verifyKeccak) selFuel 35 = some 2 := rem_g_bounds.2.1
 
 open LeanVM.Guest.Check in
-/-- A selector bound is only claimed of such a selector: `fp[40] = b₀·(1 + g)` is none. -/
-theorem rem_g_scaled_none : selBound (bookOf verifyKeccak) selFuel 40 = none := rem_g_bounds.2.2
+/-- A selector bound is only claimed of such a selector: `fp[34] = b₀·(1 + g)` is none. -/
+theorem rem_g_scaled_none : selBound (bookOf verifyKeccak) selFuel 34 = none := rem_g_bounds.2.2
 
 end LeanVMTests.Guest.Exec
 

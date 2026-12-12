@@ -66,10 +66,10 @@ theorem vk_node_exT {rd : Reader} {args rets : List E} {D : VkData} {A : VkAt} {
   · obtain ⟨_, -, rfl⟩ := List.mem_map.mp hT
     exact hTt
 
-/-- The plain rounds' frames: over the pack at most `139`, over the slot at most `195`. -/
-theorem plain_fs : LeanVM.Guest.B2C.fs (plainName 4) ≤ 139 ∧ LeanVM.Guest.B2C.fs (plainName 6) ≤ 195 := by
-  show LeanVM.Guest.B2C.fs fn_idx% «keccak_plain_rounds__L4» ≤ 139 ∧
-    LeanVM.Guest.B2C.fs fn_idx% «keccak_plain_rounds__L6» ≤ 195
+/-- The plain rounds' frames: over the pack at most `172`, over the slot at most `244`. -/
+theorem plain_fs : LeanVM.Guest.B2C.fs (plainName 4) ≤ 172 ∧ LeanVM.Guest.B2C.fs (plainName 6) ≤ 244 := by
+  show LeanVM.Guest.B2C.fs fn_idx% «keccak_plain_rounds__L4» ≤ 172 ∧
+    LeanVM.Guest.B2C.fs fn_idx% «keccak_plain_rounds__L6» ≤ 244
   rw [fs_idx (j := idx% «keccak_plain_rounds__L4») (by decide +kernel),
     fs_idx (j := idx% «keccak_plain_rounds__L6») (by decide +kernel)]
   decide +kernel
@@ -91,18 +91,18 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     hrun
   obtain ⟨D, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, h, rfl, rfl, hsim⟩ :=
     vkData_of_run hτ1 hτ2 hch hcs hes hrun
-  have hKP : ∀ first < 2, LeanVM.Guest.B2C.fs (packLoopName first) ≤ 287 := fun first hf ↦ by
+  have hKP : ∀ first < 2, LeanVM.Guest.B2C.fs (packLoopName first) ≤ 352 := fun first hf ↦ by
     interval_cases first
     · exact (packLoop_totalLeOn_fs _ (by simp [packLoopName])).2
     · exact (packLoop_totalLeOn_fs _ (by simp [packLoopName])).2
-  have hKR : ∀ first < 2, LeanVM.Guest.B2C.fs (remLoopName first) ≤ 67 := fun first hf ↦ by
+  have hKR : ∀ first < 2, LeanVM.Guest.B2C.fs (remLoopName first) ≤ 76 := fun first hf ↦ by
     interval_cases first
     · exact (remLoop_totalLeOn_fs _ (by simp [remLoopName])).2
     · exact (remLoop_totalLeOn_fs _ (by simp [remLoopName])).2
   let A : VkAt := ⟨fsE, curE, rhoE, wtsE, zvE, slE, stream⟩
-  have H := VkData.vk_completeAtDem h hfit hri hKP hKR htk A
+  have H := VkData.vk_completeAtDem (κ := κ) h hfit hri hKP hKR htk A
   have hB : LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» + D.vkSizes.sum +
-      (D.Bs LeanVM.Guest.B2C.fs 287 67).sum ≤ vkBound := by
+      (D.Bs LeanVM.Guest.B2C.fs 352 76).sum ≤ vkBound := by
     have hw := vkWords_le hτ1 hτ2
     unfold vkBufW vkKidsW vkLayerW at hw
     have hl0 := Nat.mul_le_mul_left (D.nm + 1) vkLoop_fs
@@ -112,8 +112,8 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     have hP1 := hKP 1 (by norm_num)
     have hR0 := hKR 0 (by norm_num)
     have hR1 := hKR 1 (by norm_num)
-    have hBs : (D.Bs LeanVM.Guest.B2C.fs 287 67).sum = layerWords LeanVM.Guest.B2C.fs 1 D.ny 287 67 +
-        11 * layerWords LeanVM.Guest.B2C.fs 0 D.ny 287 67 + (LeanVM.Guest.B2C.fs (plainName 4) +
+    have hBs : (D.Bs LeanVM.Guest.B2C.fs 352 76).sum = layerWords LeanVM.Guest.B2C.fs 1 D.ny 352 76 +
+        11 * layerWords LeanVM.Guest.B2C.fs 0 D.ny 352 76 + (LeanVM.Guest.B2C.fs (plainName 4) +
         ((D.nm + 1) * LeanVM.Guest.B2C.fs fn_idx% «verify_keccak_loop0» + LeanVM.Guest.B2C.fs (plainName 6))) := by
       simp only [VkData.Bs, List.cons_append, List.sum_cons, List.sum_append, List.sum_replicate,
         List.sum_nil, smul_eq_mul]
@@ -131,11 +131,13 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     omega
   intro fp
   obtain ⟨n, Lown, rets, Lout, Ldem, hn, ⟨⟨L₂, rfl⟩, rfl, rfl⟩, hw, hd, hr⟩ := H fp
-  refine ⟨n, L₂ ++ Lown, _, D.Lret LeanVM.Guest.B2C.cert fp, hn.trans hB, ⟨_, rfl, ?_⟩,
-    by simpa only [List.append_assoc] using hw, by simpa only [List.append_assoc] using hd,
-    fun rd hl hm ↦ relAtInT_conv (hr rd hl (by simpa only [List.append_assoc, List.append_nil, VkData.linA] using hm)) ?_
-      (fun i hi ↦ regionL_left hi) (fun t hv hT ↦ vk_node_exT hv hT)⟩
-  · simp [VkData.Lret, hsim.perm]
+  refine ⟨n, L₂ ++ Lown, _, D.Lret LeanVM.Guest.B2C.cert fp, hn.trans hB, ⟨fp + LeanVM.Guest.B2C.cert fn_idx% «verify_keccak» (.n (slP 726 15)), by rw [← hsim.squeeze], ?_⟩, ?_, ?_, ?_⟩
+  · simp [VkData.Lret, hsim.perm, Fs.squeeze]
+  · simpa only [List.append_assoc] using hw
+  · simpa only [List.append_assoc] using hd
+  refine fun rd hl hm ↦ relAtInT_conv
+    (hr rd hl (by simpa only [List.append_assoc, List.append_nil, VkData.linA] using hm)) ?_
+    (fun i hi ↦ regionL_left hi) (fun t hv hT ↦ vk_node_exT hv hT)
   · funext i
     simp only [Main.RegionL, VkData.linA, List.not_mem_nil, false_and, exists_false, or_false, eq_iff_iff]
     exact Iff.rfl
