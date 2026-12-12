@@ -498,20 +498,20 @@ def daOptR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (dl₀ : K → Option 
 
 /-- The sumcheck's rounds, off the words from `bc_sumcheck_msgs` on (`aggRounds`). -/
 def aggRoundsR (ws : Array E) : List (E × E) :=
-  (List.range 23).map fun k ↦ (ws.getD (1 + 2 * k) 0, ws.getD (2 + 2 * k) 0)
+  (List.range 23).map fun k ↦ (ws.getD (2 * k) 0, ws.getD (2 * k + 1) 0)
 
 /-- **The batching's hints, off `aggregate_claims`' frame `fo`** (`aggHints`). -/
 def aggHintsR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) : BatchingHints :=
-  let ws := (wordsFromR d L ((fwR d L fo (siteAt T.aggWords 0)).limb 0) 47).toArray
-  ⟨ws.getD 0 0, aggRoundsR ws, fwR d L fo (siteAt T.aggWords 1)⟩
+  let ws := (wordsFromR d L ((fwR d L fo (siteAt T.aggWords 0)).limb 0) 46).toArray
+  ⟨aggRoundsR ws, fwR d L fo (siteAt T.aggWords 1)⟩
 
 theorem aggHintsR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
     aggHintsR cellTabs d L (frR d (fn_idx% aggregate_claims) args []) =
       aggHints (rdR d L) (framesR d L (fn_idx% aggregate_claims) args []) := by
   obtain ⟨h0, h1⟩ := aggWords_at
-  have hw : ∀ k < 47, ((wordsFromR d L
+  have hw : ∀ k < 46, ((wordsFromR d L
       ((fwR d L (frR d (fn_idx% aggregate_claims) args []) (siteAt cellTabs.aggWords 0)).limb 0)
-        47).toArray).getD k 0 =
+        46).toArray).getD k 0 =
       Digest.memAt (rdR d L) (framesR d L (fn_idx% aggregate_claims) args []
         (.n (val% «aggregate_claims» "bc_msgs"))) k := fun k hk ↦ by
     rw [wordsFromR_eq, wordsFrom_eq, getD_toArray_map_range _ _ hk, h0,
@@ -519,8 +519,8 @@ theorem aggHintsR_eq (d : Dict) (L : MemoryImage κ) (args : List E) :
     rfl
   unfold aggHintsR aggHints aggRounds aggRoundsR
   dsimp only
-  rw [hw 0 (by omega), h1, ← framesR_canon d L canon_aggregate_claims, BatchingHints.mk.injEq]
-  refine ⟨rfl, List.map_congr_left fun k hk ↦ ?_, rfl⟩
+  rw [h1, ← framesR_canon d L canon_aggregate_claims, BatchingHints.mk.injEq]
+  refine ⟨List.map_congr_left fun k hk ↦ ?_, rfl⟩
   have := List.mem_range.1 hk
   rw [hw _ (by omega), hw _ (by omega)]
 
