@@ -106,7 +106,7 @@ theorem logGTWith_lt (lanes : List ℕ) (x : E) {b : ℕ} (hb : 0 < b) : logGTWi
 /-- **The exponent `k < b` with `x = g^k`, off the lane table** (`0` if none): one lookup where
 `logGTWith` searches the lanes (`logGTR_eq`). -/
 def logGTR (d : Dict) (x : E) (b : ℕ) : ℕ :=
-  if x.limb 1 = 0 then
+  if IsInK x then
     match d.get (tagKey tagLanes (laneCode (x.limb 0))) with
     | 0 => 0
     | c + 1 => if c < b then c else 0
@@ -127,7 +127,7 @@ theorem logGTR_eq {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 
   classical
   rw [logGTWith_gLanes, ← logG_eq_logGT x hb]
   unfold logGTR
-  by_cases h1 : x.limb 1 = 0
+  by_cases h1 : IsInK x
   · simp only [h1, ↓reduceIte]
     have hx : ∀ k, x = ofK (addressOfIndex k) ↔ addressOfIndex k = x.limb 0 := fun k ↦ by
       rw [eq_ofK_iff]

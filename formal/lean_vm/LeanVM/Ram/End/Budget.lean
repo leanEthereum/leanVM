@@ -18,8 +18,8 @@ for the decoder), and its heap stays below `heapCap`.
   most `inputBoundAt μ N` numbers (the program's `2^ℓ` instructions within the stack, `ℓ ≤ μ`) and
   an output of at most `3·2^μ + 2` (the memory within the stack);
 * decoder: the parts' bounds `Dec.*` (`parse·n`, core `coreStep·S + coreWord·2^κ + coreConst`,
-  `flat·o`), on an input of at most `6815747 + 2·2^κ` numbers and an output of at most
-  `outBound` (`11726491 + 12040·2^κ`); the constants are the proved ones
+  `flat·o`), on an input of at most `6815747 + 3·2^κ` numbers and an output of at most
+  `outBound` (`12775067 + 12040·2^κ`); the constants are the proved ones
   (`Ram/Price/Decoder/LinkTotal.lean`), rounded up.
 -/
 
@@ -119,11 +119,11 @@ theorem extractor_heap_le {P : MachineProgram} {μ N n c : ℕ}
 
 /-- **The decoder's RAM price within its budget**: function `0`'s run within the parse's,
 the core's and the flattening's prices, and `Price.io`, on an input of at most
-`6815747 + 2·2^κ` numbers and an output of at most `11726491 + 12040·2^κ` (`outBound`). -/
+`6815747 + 3·2^κ` numbers and an output of at most `12775067 + 12040·2^κ` (`outBound`). -/
 theorem decoder_total_le {P : MachineProgram} {steps κ n o c cp cc cf : ℕ}
     (hL : (layoutOf P).heapBase < 2 ^ 24) (hc : c ≤ cp + cc + cf) (hp : cp ≤ Dec.parse * n)
-    (hcore : cc ≤ Dec.core steps κ) (hf : cf ≤ Dec.flat * o) (hn : n ≤ 6815747 + 2 * 2 ^ κ)
-    (ho : o ≤ 11726491 + 12040 * 2 ^ κ) :
+    (hcore : cc ≤ Dec.core steps κ) (hf : cf ≤ Dec.flat * o) (hn : n ≤ 6815747 + 3 * 2 ^ κ)
+    (ho : o ≤ 12775067 + 12040 * 2 ^ κ) :
     c + Price.io P n o ≤ decoderBudget steps κ := by
   unfold decoderBudget Price.io Dec.core Dec.parse Dec.flat Dec.coreStep Dec.coreWord
     Dec.coreConst at *
@@ -135,7 +135,7 @@ theorem decoder_total_le {P : MachineProgram} {steps κ n o c cp cc cf : ℕ}
 `2^128` steps, a price within its budget. -/
 theorem decoder_heap_le {P : MachineProgram} {steps κ n c : ℕ}
     (hL : (layoutOf P).heapBase + (layoutOf P).maxFrame < 2 ^ 24) (hκ : κ ≤ 30)
-    (hs : steps < 2 ^ 128) (hn : n ≤ 6815747 + 2 * 2 ^ κ) (hc : c ≤ decoderBudget steps κ) :
+    (hs : steps < 2 ^ 128) (hn : n ≤ 6815747 + 3 * 2 ^ κ) (hc : c ≤ decoderBudget steps κ) :
     heapBound P n c ≤ heapCap := by
   have hM : 2 ^ κ ≤ 2 ^ 30 := Nat.pow_le_pow_right (by norm_num) hκ
   have hb : decoderBudget steps κ ≤ 2 ^ 160 := by
