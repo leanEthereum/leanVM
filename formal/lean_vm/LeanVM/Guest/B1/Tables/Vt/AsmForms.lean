@@ -44,12 +44,12 @@ open LeanVM.Protocol.EndToEnd.Complete (accFold_spec accumulateSide_fst blockSel
 
 /-- The tables' widths, the number of evaluations each table's loop reads (the guest's
 `TABLE_WIDTHS`). -/
-def vtWd : List ℕ := [13, 13, 7, 14, 14, 128]
+def vtWd : List ℕ := [15, 15, 8, 15, 14, 128]
 
 theorem vtWd_eq : ∀ t < 6, (tables.getD t default).width = vtWd.getD t 0 := by decide +kernel
 
 /-- Each table's first evaluation read (the guest's `TABLE_COL_BASE`). -/
-def vtB7 : List ℕ := [0, 13, 26, 33, 47, 61]
+def vtB7 : List ℕ := [0, 15, 30, 38, 53, 67]
 
 /-- Table `t`'s column `c`: the evaluation read for it. -/
 def vtEvAt (σ : Val) (t c : ℕ) : E := σ (.n (vtEvB (vtB7.getD t 0 + c)))
@@ -86,7 +86,7 @@ theorem vt_evsT_widths (σ : Val) {α : Type} (X : List α) :
 theorem vt_evsT_flatten (σ : Val) : (vtEvsT σ).flatten = vtEvs σ := by
   have e : ∀ t, vtEvAt σ t = fun c ↦ σ (.n (vtEvB (vtB7.getD t 0 + c))) := fun _ ↦ rfl
   rw [vtEvsT, show List.range 6 = [0, 1, 2, 3, 4, 5] from rfl, vtEvs,
-    show vtNEv = 13 + 13 + 7 + 14 + 14 + 128 from rfl, vt_range_add_map,
+    show vtNEv = 15 + 15 + 8 + 15 + 14 + 128 from rfl, vt_range_add_map,
     vt_range_add_map, vt_range_add_map, vt_range_add_map, vt_range_add_map]
   simp only [vtEvT, e, vtWd, vtB7, List.map_cons, List.map_nil, List.flatten_cons,
     List.flatten_nil, List.append_nil, List.append_assoc, List.getD_cons_zero,
@@ -101,7 +101,7 @@ theorem vt_evsT_read (σ : Val) (X : List (Table × ℕ × List Form × E))
   congr 1
   exact List.map_snd_zip (by simp [vtEvsT, hXl])
 
-theorem vt_hev4 (σ : Val) : ∀ c < 14, σ (.n (vtEvB (47 + c))) = (vtEvT σ 4).getD c 0 :=
+theorem vt_hev4 (σ : Val) : ∀ c < 14, σ (.n (vtEvB (53 + c))) = (vtEvT σ 4).getD c 0 :=
   fun c hc ↦ by
     rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
     simp [vtEvAt, vtB7]
@@ -132,8 +132,8 @@ theorem vt_forms3_shape (bc : List K) (lm : ℕ) {rows : List ℕ} (hr : rows.le
 
 /-- The guest's form values: table `t`'s push, pull and count forms. -/
 def vtFV : List (List ℕ) :=
-  [[2616, 2637, 2646], [2905, 2926, 2935], [3090, 3103, 3108], [3376, 3397, 3406],
-    [3701, 3726, 3735], [6058, 6187, 6250]]
+  [[2794, 2815, 2824], [3217, 3238, 3247], [3458, 3471, 3476], [3867, 3888, 3897],
+    [4275, 4300, 4309], [7520, 7649, 7712]]
 
 /-- **The forms' values.** -/
 theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
@@ -163,42 +163,42 @@ theorem vt_forms_val {rd : Reader} {σ : Val} (hF : VtF rd σ) (bc : List K)
   rw [vt_three _ ((vt_forms3_shape bc lm hr _ _ _ _ _ _ _ _ _ _).2 t ht) {}]
   simp only [List.map_cons, List.map_nil, e0, e1, e2]
   interval_cases t
-  · have hev : ∀ c < 13, σ (.n (vtEvB (0 + c))) = (vtEvT σ 0).getD c 0 :=
+  · have hev : ∀ c < 15, σ (.n (vtEvB (0 + c))) = (vtEvT σ 0).getD c 0 :=
       fun c hc ↦ by
         rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero]; omega)]
         simp [vtEvAt, vtB7]
     simp only [vtFV, List.getD_cons_zero, List.map_cons, List.map_nil]
     rw [vtSide00 hF hw hev, vtSide10 hF q0 hw hev, q0, vtSide20 hF hev]
     rfl
-  · have hev : ∀ c < 13, σ (.n (vtEvB (13 + c))) = (vtEvT σ 1).getD c 0 :=
+  · have hev : ∀ c < 15, σ (.n (vtEvB (15 + c))) = (vtEvT σ 1).getD c 0 :=
       fun c hc ↦ by
         rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
         simp [vtEvAt, vtB7]
     simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
     rw [vtSide01 hF hw hev, vtSide11 hF q1 hw hev, q1, vtSide21 hF hev]
     rfl
-  · have hev : ∀ c < 7, σ (.n (vtEvB (26 + c))) = (vtEvT σ 2).getD c 0 :=
+  · have hev : ∀ c < 8, σ (.n (vtEvB (30 + c))) = (vtEvT σ 2).getD c 0 :=
       fun c hc ↦ by
         rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
         simp [vtEvAt, vtB7]
     simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
     rw [vtSide02 hF hw hev, vtSide12 hF q2 hw hev, q2, vtSide22 hF hev]
     rfl
-  · have hev : ∀ c < 14, σ (.n (vtEvB (33 + c))) = (vtEvT σ 3).getD c 0 :=
+  · have hev : ∀ c < 15, σ (.n (vtEvB (38 + c))) = (vtEvT σ 3).getD c 0 :=
       fun c hc ↦ by
         rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
         simp [vtEvAt, vtB7]
     simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
     rw [vtSide03 hF hw hev, vtSide13 hF q3 hw hev, q3, vtSide23 hF hev]
     rfl
-  · have hev : ∀ c < 14, σ (.n (vtEvB (47 + c))) = (vtEvT σ 4).getD c 0 :=
+  · have hev : ∀ c < 14, σ (.n (vtEvB (53 + c))) = (vtEvT σ 4).getD c 0 :=
       fun c hc ↦ by
         rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
         simp [vtEvAt, vtB7]
     simp only [vtFV, List.getD_cons_zero, List.getD_cons_succ, List.map_cons, List.map_nil]
     rw [vtSide04 hF hw hev, vtSide14 hF q4 hw hev, q4, vtSide24 hF hev]
     rfl
-  · have hev : ∀ c < 128, σ (.n (vtEvB (61 + c))) = (vtEvT σ 5).getD c 0 :=
+  · have hev : ∀ c < 128, σ (.n (vtEvB (67 + c))) = (vtEvT σ 5).getD c 0 :=
       fun c hc ↦ by
         rw [vt_evT_getD σ _ _ (by simp only [vtWd, List.getD_cons_zero, List.getD_cons_succ]; omega)]
         simp [vtEvAt, vtB7]

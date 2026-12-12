@@ -168,7 +168,7 @@ theorem vtc_sels (hl : args.length = 18) (hlow : LowDefB 14 rd) {point : List E}
         σv (.n (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1)) ∧
       σv (.n (vtSelSum (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1
         (vtPushSel.getD i default).2.2.2.2)) =
-        σv (.n (if i = 0 then 844 else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
+        σv (.n (if i = 0 then val% «verify_tables» "selector_sum@2" else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
           (vtPushSel.getD (i - 1) default).2.2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.2)) +
         σv (.n (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1)) := by
     intro i hi
@@ -222,7 +222,7 @@ theorem vtc_sels (hl : args.length = 18) (hlow : LowDefB 14 rd) {point : List E}
   -- the sums
   have hsumP := vt_running_sum (fun i ↦ σv (.n (vtSelSum (vtPushSel.getD i default).2.2.1
       (vtPushSel.getD i default).2.2.2.1 (vtPushSel.getD i default).2.2.2.2)))
-    (fun i ↦ σv (.n (if i = 0 then 844 else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
+    (fun i ↦ σv (.n (if i = 0 then val% «verify_tables» "selector_sum@2" else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
       (vtPushSel.getD (i - 1) default).2.2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.2)))
     (fun i ↦ σv (.n (vtPushPadData.getD i default).2.2.1)) (σv (.n (val% «verify_tables» "selector_sum@2"))) 55
     (fun i hi ↦ by rw [(hP i hi).2.2.2, (hP i hi).2.2.1]) (by simp)

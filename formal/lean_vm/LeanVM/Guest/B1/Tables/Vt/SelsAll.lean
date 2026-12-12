@@ -83,7 +83,7 @@ theorem vt_pushSel_data : ∀ i < 55,
     (vtPushPadData.getD i default).2.1 < 6 ∧
     vtSelCopy (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1
       (vtPushSel.getD i default).2.2.2.2 = (vtPushPadData.getD i default).2.2.1 ∧
-    (vtPushSel.getD i default).2.2.2.2 = some (if i = 0 then 844 else
+    (vtPushSel.getD i default).2.2.2.2 = some (if i = 0 then val% «verify_tables» "selector_sum@2" else
       vtSelSum (vtPushSel.getD (i - 1) default).2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.1
         (vtPushSel.getD (i - 1) default).2.2.2.2) := by decide +kernel
 
@@ -100,10 +100,10 @@ theorem vt_countSel_data : ∀ i < 49,
   decide +kernel
 
 theorem vt_pushSel_last : vtSelSum (vtPushSel.getD 54 default).2.2.1
-    (vtPushSel.getD 54 default).2.2.2.1 (vtPushSel.getD 54 default).2.2.2.2 = 1136 := by decide
+    (vtPushSel.getD 54 default).2.2.2.1 (vtPushSel.getD 54 default).2.2.2.2 = val% «verify_tables» "selector_sum@57" := by decide
 
 theorem vt_countSel_last : vtSelSum (vtCountSel.getD 48 default).2.2.1
-    (vtCountSel.getD 48 default).2.2.2.1 (vtCountSel.getD 48 default).2.2.2.2 = 1533 := by
+    (vtCountSel.getD 48 default).2.2.2.1 (vtCountSel.getD 48 default).2.2.2.2 = val% «verify_tables» "selector_sum@162" := by
   decide
 
 /-- A running sum: each step adds its term to the previous step's sum. -/
@@ -204,7 +204,7 @@ theorem vt_sels {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
         (vtPushSel.getD i default).2.2.2.1)) ∧
       σ (.n (vtSelSum (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1
         (vtPushSel.getD i default).2.2.2.2)) =
-        σ (.n (if i = 0 then 844 else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
+        σ (.n (if i = 0 then val% «verify_tables» "selector_sum@2" else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
           (vtPushSel.getD (i - 1) default).2.2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.2)) +
         σ (.n (vtSelE (vtPushSel.getD i default).2.2.1 (vtPushSel.getD i default).2.2.2.1)) := by
     intro i hi
@@ -249,7 +249,7 @@ theorem vt_sels {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
   -- the sums
   have hsumP := vt_running_sum (fun i ↦ σ (.n (vtSelSum (vtPushSel.getD i default).2.2.1
       (vtPushSel.getD i default).2.2.2.1 (vtPushSel.getD i default).2.2.2.2)))
-    (fun i ↦ σ (.n (if i = 0 then 844 else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
+    (fun i ↦ σ (.n (if i = 0 then val% «verify_tables» "selector_sum@2" else vtSelSum (vtPushSel.getD (i - 1) default).2.2.1
       (vtPushSel.getD (i - 1) default).2.2.2.1 (vtPushSel.getD (i - 1) default).2.2.2.2)))
     (fun i ↦ σ (.n (vtPushPadData.getD i default).2.2.1)) (σ (.n (val% «verify_tables» "selector_sum@2"))) 55
     (fun i hi ↦ by rw [(hP i hi).2.2, (hP i hi).2.1]) (by simp)
