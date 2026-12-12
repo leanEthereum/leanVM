@@ -175,7 +175,7 @@ def keccakOutD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (f
   match f.place with
   | some c =>
     match readD d κ mem (fp * oout), readD d κ mem (fp * (g * oout)) with
-    | some a, some b => decide (placedBytes c a b = outputValue s)
+    | some a, some b => decide (a.limb 2 = 0 ∧ b.limb 2 = 0 ∧ placedBytes c a b = outputValue s)
     | _, _ => false
   | none => stateAgreeD d κ mem fp oout s f.outOdd f.written kc.outs
 
@@ -219,7 +219,7 @@ def execD (d : Dict) (kc : KConsts) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Re
   | .keccak om otail ob8 ocap oout ox f =>
     match readCellsD d κ mem r.fp (keccakInputCellOffset om otail ob8 ocap ox) kc.cells with
     | some cells =>
-      match keccakInputD f cells with
+      match keccakInputD f cells kc.cells with
       | some input =>
         if keccakOutD d kc κ mem r.fp oout f (keccakFD kc.pi kc.rho kc.rc input) then some r.next
         else none
@@ -256,15 +256,16 @@ theorem execD_eq (d : Dict) (κ : ℕ) (mem : Vector E (2 ^ κ)) (r : Registers 
     cases readD d κ mem (r.fp * oc) <;> cases readD d κ mem (r.fp * od) <;>
       cases readD d κ mem (r.fp * of) <;> simp [guard_bind]
   | keccak om otail ob8 ocap oout ox f =>
-    simp only [execD, executeWith, readCellsD_eq, ← keccakInputD_eq, Option.bind_eq_bind]
+    simp only [execD, executeWith, readCellsD_eq, Option.bind_eq_bind]
+    simp only [KConsts.std, ← keccakInputD_eq]
     cases readCells (readD d κ mem) r.fp (keccakInputCellOffset om otail ob8 ocap ox) with
     | none => rfl
     | some cells =>
       simp only [Option.bind_some]
-      cases keccakInputD f cells with
+      cases keccakInputD f cells (List.finRange 17) with
       | none => rfl
       | some input =>
-        simp only [Option.bind_some, KConsts.std, keccakFD_eq, keccakOutD]
+        simp only [Option.bind_some, keccakFD_eq, keccakOutD]
         generalize keccakF1600 input = s
         rcases f.place with _ | c
         · have h := stateAgreeD_iff d κ mem r.fp oout s f.outOdd f.written (List.finRange 13)
