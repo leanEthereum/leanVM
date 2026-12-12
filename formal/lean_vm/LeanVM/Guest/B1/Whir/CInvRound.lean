@@ -1,28 +1,28 @@
 /-
   LeanVM.Guest.B1.Whir.CInvRound
 
-  A fold round and a level's fold rounds, read backwards from an accepting run.
+  Plain sumcheck rounds and a level's fold rounds, read backwards from an accepting run.
 -/
 
 module
 
 public import LeanVM.Guest.B1.Whir.CInv
-public import LeanVM.Guest.B1.Whir.CRounds
+public import LeanVM.Guest.B1.Whir.TailRun
 import LeanVM.Guest.B1.Whir.Run
-import Mathlib.Tactic.Ring
+import LeanVM.Guest.B1.Sumcheck.Run
+import LeanVM.Protocol.Compile.Prog
 
 /-!
 # Fold rounds, backwards
 
-* `runTc_readE`, `runTc_sampleE_none`, `runTc_sampleE_some`, `runTc_grindPoW`: the Spec's reads,
-  samples and grinds in a sequence, backwards.
+* `runTc_readE`, `runTc_sampleE_none`, `runTc_grindPoW`: the Spec's reads, samples and grinds in
+  a sequence, backwards.
 * `runT_of_runsTo`: a forward run reading no opening is the carried run on any rest, to a sponge
   `Sim` to the forward run's.
-* `foldRound_inv`: an accepting run of `foldRound` from a carried sponge `Sim` to `⟨S, []⟩` read its
-  five words `u0, w, c0, c1, n2`, the grind passing (`RoundGrinds`); it returns
-  `opening_round_run`'s, its sponge `Sim` to that run's.
-* `foldRounds_inv`: `n` of them (`roundsSpec`, `RoundsOk`), the carried sponge `Sim` to
-  `roundsCap`'s.
+* `sumcheck_inv`: `n` plain rounds of `sumcheck _ 3` from a carried sponge `Sim` to `⟨S, []⟩` read
+  their words `tailWords pairs` and return `tailRun`'s.
+* `rsSt`, `rsAlphas`, `rsF`: a level's state, alphas and sponge after its fold rounds on the words
+  `pairs`; `levelFolds_inv`: an accepting run of `levelFolds` read them.
 -/
 
 namespace LeanVM.Guest.B1.Whir
@@ -49,15 +49,10 @@ theorem runTc_sampleE_none {f : E → VerifierProgram α} {st : TSt} {r : α × 
         some r :=
   runTc_sample_none (k := f) h hg
 
-theorem runTc_sampleE_some {f : E → VerifierProgram α} {st : TSt} {r : α × TSt} {c : E}
-    (h : runTc (VerifierProgram.sampleChallenge.bind f) st = some r) (hg : st.ground = some c) :
-    runTc (f c) ⟨st.sponge, none, st.stream, st.openings, st.roots⟩ = some r :=
-  runTc_sample_some (k := f) h hg
-
 theorem runTc_grindPoW {b : ℕ} (hb : b ≠ 0) {f : Unit → VerifierProgram α} {st : TSt}
     {r : α × TSt} (h : runTc ((VerifierProgram.grindProofOfWork b).bind f) st = some r) :
     ∃ n xs, st.stream = n :: xs ∧ st.ground = none ∧
-      powOk b (Keccak.lane (st.sponge.nonceState n) 2) = true ∧
+      powOk b (Keccak.lane (st.sponge.nonceState n) 3) = true ∧
       runTc (f ()) ⟨⟨st.sponge.nonceState n, []⟩, some (challengeOf (st.sponge.nonceState n)),
         xs, st.openings, st.roots⟩ = some r := by
   unfold VerifierProgram.grindProofOfWork at h
@@ -81,138 +76,102 @@ theorem runTc_detTo {p : VerifierProgram α} {F F' : Fs} {xs rest : List E} {a b
     (hc : ∃ sp, F.Carries sp) : b = a ∧ st1.sponge.Sim F' ∧ st1 = ⟨st1.sponge, none, rest, os, R⟩ :=
   runTc_det (os := []) (by simpa using h) (RunsTo.withRoots hf R) hc
 
-/-! ## One fold round -/
+/-! ## Plain rounds -/
 
-/-- The sponge `opening_round_run` leaves. -/
-def roundSponge (S : KeccakState) (w : List E) : Fs :=
-  (rdG2 S [w.getD 0 0, w.getD 1 0, w.getD 2 0, w.getD 3 0] (w.getD 4 0)).2.squeeze.2
+theorem tailRun_cons (c0 c2 : E) (rest : List (E × E)) (S : KeccakState) (claim : E) :
+    tailRun ((c0, c2) :: rest) S claim =
+      let s := (⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve
+      let t := tailRun rest s.squeeze.2.state (c0 + s.squeeze.1 * (claim + (1 + s.squeeze.1) * c2))
+      (s.squeeze.1 :: t.1, t.2.1, t.2.2) := rfl
 
-/-- What `opening_round_run` returns. -/
-def roundSpec (s : WhirState) (S : KeccakState) (w : List E) : WhirState × FoldRound :=
-  let m := [w.getD 0 0, w.getD 1 0, w.getD 2 0, w.getD 3 0]
-  let n2 := w.getD 4 0
-  ({ s with
-      claim := roundClaim s.claim (rdG2 S m n2).1 (rdG2 S m n2).2.squeeze.1
-        (w.getD 0 0) (w.getD 1 0) (w.getD 2 0) (w.getD 3 0),
-      alphas := s.alphas ++ [(rdG2 S m n2).1] },
-    ⟨(rdG2 S m n2).1, (rdG2 S m n2).2.squeeze.1⟩)
-
-theorem foldGrind_ne : _root_.LeanVM.Parameters.Whir.foldGrindingBits ≠ 0 := by decide
-
-/-- **A fold round, backwards.** -/
-theorem foldRound_inv {s : WhirState} {S : KeccakState} {F : Fs} {xs : List E}
-    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirState × FoldRound}
-    {st1 : TSt} (hF : F.Sim ⟨S, []⟩) (hc : ∃ sp, F.Carries sp)
-    (h : runTc (foldRound s) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
-    ∃ w xs', w.length = 5 ∧ xs = w ++ xs' ∧ RoundGrinds S w ∧
-      a = roundSpec s S w ∧ st1.sponge.Sim (roundSponge S w) ∧
-        st1 = ⟨st1.sponge, none, xs', os, R⟩ := by
-  have hb := foldGrind_ne
-  have h0 := h
-  unfold foldRound at h
-  obtain ⟨u0, xs2, hs2, -, h⟩ := runTc_readE h
-  obtain ⟨w, xs3, hs3, -, h⟩ := runTc_readE h
-  obtain ⟨c0, xs4, hs4, -, h⟩ := runTc_readE h
-  obtain ⟨c1, xs5, hs5, -, h⟩ := runTc_readE h
-  obtain ⟨n2, xs7, hs7, -, hp2, -⟩ := runTc_grindPoW hb h
-  simp only at hs2 hs3 hs4 hs5 hs7 hp2
-  subst hs7 hs5 hs4 hs3
-  have hxs : xs = [u0, w, c0, c1, n2] ++ xs7 := by rw [hs2]; rfl
-  have es : rdS2 S [u0, w, c0, c1] =
-      ((((⟨S, []⟩ : Fs).absorb u0 dsObserve).absorb w dsObserve).absorb c0 dsObserve).absorb c1
-        dsObserve := rfl
-  have hs4 := (((hF.absorb u0 dsObserve).absorb w dsObserve).absorb c0 dsObserve).absorb c1 dsObserve
-  have g2 : (rdS2 S [u0, w, c0, c1]).GrindOk
-      _root_.LeanVM.Parameters.Whir.foldGrindingBits n2 :=
-    Or.inr (by rw [es, ← hs4.nonceState n2]; exact hp2)
-  have hf := (opening_round_run s S u0 w c0 c1 n2 g2).sim hF (Fs.Sim.refl _)
-  rw [hxs] at h0
-  obtain ⟨ea, hsim, est⟩ := runTc_detTo h0 hf hc
-  exact ⟨[u0, w, c0, c1, n2], xs7, rfl, hxs, g2, ea, hsim, est⟩
-
+/-- **`n` plain closing rounds, backwards.** -/
+theorem sumcheck_inv : ∀ (n : ℕ) {claim : E} {S : KeccakState} {F : Fs} {xs : List E}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : List E × E} {st1 : TSt},
+    F.Sim ⟨S, []⟩ → (∃ sp, F.Carries sp) →
+    runTc (sumcheck claim 3 (List.replicate n none)) ⟨F, none, xs, os, R⟩ = some (a, st1) →
+    ∃ pairs xs', pairs.length = n ∧ xs = tailWords pairs ++ xs' ∧
+      a = ((tailRun pairs S claim).1, (tailRun pairs S claim).2.1) ∧
+      st1.sponge.Sim ⟨(tailRun pairs S claim).2.2, []⟩ ∧ st1 = ⟨st1.sponge, none, xs', os, R⟩
+  | 0, claim, S, F, xs, os, R, a, st1, hF, _, h => by
+    have e := runTc_ret_inv (α := List E × E) h
+    simp only [Prod.mk.injEq] at e
+    obtain ⟨rfl, rfl⟩ := e
+    exact ⟨[], xs, rfl, rfl, rfl, hF, rfl⟩
+  | n + 1, claim, S, F, xs, os, R, a, st1, hF, hc, h => by
+    rw [List.replicate_succ] at h
+    unfold sumcheck at h
+    obtain ⟨msg, st2, h1, h2⟩ := runTc_bind_some h
+    have h1c := h1
+    unfold sumcheckRoundPoly at h1
+    obtain ⟨c0, xs1, hs1, -, h1⟩ := runTc_readE h1
+    obtain ⟨tl, xs2, htl, hs2, -⟩ := runTc_readScalars (3 - 2) _ _ rfl h1
+    obtain ⟨c2, rfl⟩ : ∃ c2, tl = [c2] := by
+      match tl, htl with
+      | [c2], _ => exact ⟨c2, rfl⟩
+    simp only at hs1 hs2
+    have hxs : xs = [c0, c2] ++ xs2 := by rw [hs1, hs2]; rfl
+    rw [hxs] at h1c
+    have hf := (runsTo_roundPolyNone ⟨S, []⟩ claim c0 [c2] 3 rfl).sim hF (Fs.Sim.refl _)
+    obtain ⟨emsg, hsim2, est2⟩ := runTc_detTo h1c hf hc
+    subst emsg
+    rw [est2] at h2
+    set s := (⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve with hs
+    have es : ((⟨S, []⟩ : Fs).absorb c0 dsObserve).absorbAll [c2] dsObserve = s := rfl
+    rw [es] at hsim2
+    have h3 := runTc_sampleE_none h2 rfl
+    rw [hsim2.squeeze] at h3
+    obtain ⟨p, st3, h4, h5⟩ := runTc_bind_some h3
+    have hc1 : ∃ sp, (⟨s.squeeze.2.state, []⟩ : Fs).Carries sp := ⟨⟨s.perm, [], none⟩, rfl, rfl, rfl⟩
+    have h4' : runTc (sumcheck (polyEval [c0, claim + sumE [c2], c2] s.squeeze.1) 3
+        (List.replicate n none)) ⟨⟨s.squeeze.2.state, []⟩, none, xs2, os, R⟩ = some (p, st3) := h4
+    rw [← plain_eval] at h4'
+    obtain ⟨pairs, xs', hl, hx, ea, hsim, est⟩ := sumcheck_inv n (Fs.Sim.refl _) hc1 h4'
+    subst ea
+    have e := runTc_ret_inv h5
+    simp only [Prod.mk.injEq] at e
+    obtain ⟨rfl, rfl⟩ := e
+    refine ⟨(c0, c2) :: pairs, xs', by simp [hl], by rw [hxs, hx]; rfl, ?_, ?_, est⟩
+    · rw [tailRun_cons]
+    · exact hsim
 
 /-! ## A level's fold rounds -/
 
-/-- What `foldRounds n` returns on the words `xs`, from the state `S`. -/
-def roundsSpec : ℕ → WhirState → KeccakState → List E → WhirState × List FoldRound
-  | 0, s, _, _ => (s, [])
-  | n + 1, s, S, xs =>
-    let t := roundsSpec n (roundSpec s S (xs.take 5)).1 (roundSponge S (xs.take 5)).state (xs.drop 5)
-    (t.1, (roundSpec s S (xs.take 5)).2 :: t.2)
+/-- A level's alphas: its fold rounds' challenges on the words `pairs` from the state `S`. -/
+abbrev rsAlphas (s : WhirState) (S : KeccakState) (pairs : List (E × E)) : List E :=
+  (tailRun pairs S s.claim).1
 
-/-- The state after `n` rounds. -/
-def roundsCap : ℕ → KeccakState → List E → KeccakState
-  | 0, S, _ => S
-  | n + 1, S, xs => roundsCap n (roundSponge S (xs.take 5)).state (xs.drop 5)
+/-- The Spec's state after a level's fold rounds on the words `pairs` from the state `S`. -/
+abbrev rsSt (s : WhirState) (S : KeccakState) (pairs : List (E × E)) : WhirState :=
+  { s with claim := (tailRun pairs S s.claim).2.1, alphas := s.alphas ++ (tailRun pairs S s.claim).1 }
 
-/-- Every round's grind passes. -/
-def RoundsOk : ℕ → KeccakState → List E → Prop
-  | 0, _, _ => True
-  | n + 1, S, xs => RoundGrinds S (xs.take 5) ∧
-      RoundsOk n (roundSponge S (xs.take 5)).state (xs.drop 5)
-
-/-- The guest's rounds' state is the Spec's. -/
-theorem roundState_eq (S : KeccakState) (w : List E) : roundState S w = (roundSponge S w).state := rfl
-
-theorem roundsTr_cap : ∀ (n : ℕ) (S : KeccakState) (cl : E) (xs : List E),
-    (roundsTr n S cl xs).1 = roundsCap n S xs
-  | 0, _, _, _ => rfl
-  | n + 1, _, _, _ => roundsTr_cap n _ _ _
+/-- The sponge after a level's fold rounds on the words `pairs` from the state `S`. -/
+abbrev rsF (s : WhirState) (S : KeccakState) (pairs : List (E × E)) : Fs :=
+  ⟨(tailRun pairs S s.claim).2.2, []⟩
 
 /-- **A level's fold rounds, backwards.** -/
-theorem foldRounds_inv : ∀ (n : ℕ) {s : WhirState} {S : KeccakState} {F : Fs} {xs : List E}
-    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirState × List FoldRound}
-    {st1 : TSt}, F.Sim ⟨S, []⟩ → (∃ sp, F.Carries sp) →
-    runTc (foldRounds n s) ⟨F, none, xs, os, R⟩ = some (a, st1) →
-    ∃ ws xs', ws.length = 5 * n ∧ xs = ws ++ xs' ∧ RoundsOk n S ws ∧ a = roundsSpec n s S ws ∧
-      st1.sponge.Sim ⟨roundsCap n S ws, []⟩ ∧ st1 = ⟨st1.sponge, none, xs', os, R⟩
-  | 0, s, S, F, xs, os, R, a, st1, hF, _, h => by
-    have e := runTc_ret_inv (α := WhirState × List FoldRound) h
-    simp only [Prod.mk.injEq] at e
-    obtain ⟨rfl, rfl⟩ := e
-    exact ⟨[], xs, rfl, rfl, trivial, rfl, hF, rfl⟩
-  | n + 1, s, S, F, xs, os, R, a, st1, hF, hc, h => by
-    obtain ⟨a1, st2, h1, h2⟩ := runTc_bind_some (p := foldRound s) h
-    obtain ⟨w, xs1, hwl, hxs, hg, ea, hsim, est⟩ := foldRound_inv hF hc h1
-    subst ea
-    obtain ⟨a2, st3, h3, h4⟩ := runTc_bind_some (p := foldRounds n (roundSpec s S w).1) h2
-    have hc1 : ∃ sp, st2.sponge.Carries sp := by
-      obtain ⟨sp, hsp⟩ := runTc_carries h1 (by obtain ⟨sp, h⟩ := hc; exact ⟨sp, h⟩)
-      rw [est] at hsp
-      exact ⟨sp, hsp⟩
-    rw [est] at h3
-    obtain ⟨ws, xs', hl, hx, hok, ea2, hsim3, est3⟩ :=
-      foldRounds_inv n (S := (roundSponge S w).state) hsim hc1 h3
-    subst ea2
-    have e := runTc_ret_inv h4
-    simp only [Prod.mk.injEq] at e
-    obtain ⟨rfl, rfl⟩ := e
-    have htw : (w ++ ws).take 5 = w := by simp [hwl]
-    have hdw : (w ++ ws).drop 5 = ws := by simp [hwl]
-    refine ⟨w ++ ws, xs', by simp [hwl, hl]; ring, by rw [hxs, hx, List.append_assoc], ?_, ?_, ?_⟩
-    · simp only [RoundsOk, htw, hdw]
-      exact ⟨hg, hok⟩
-    · simp only [roundsSpec, htw, hdw]; rfl
-    · simp only [roundsCap, htw, hdw]
-      exact ⟨hsim3, est3⟩
+theorem levelFolds_inv (n : ℕ) {s : WhirState} {S : KeccakState} {F : Fs} {xs : List E}
+    {os : List (List Opening)} {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirState × List E}
+    {st1 : TSt} (hF : F.Sim ⟨S, []⟩) (hc : ∃ sp, F.Carries sp)
+    (h : runTc (levelFolds n s) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
+    ∃ pairs xs', pairs.length = n ∧ xs = tailWords pairs ++ xs' ∧
+      a = (rsSt s S pairs, rsAlphas s S pairs) ∧ st1.sponge.Sim (rsF s S pairs) ∧
+      st1 = ⟨st1.sponge, none, xs', os, R⟩ := by
+  rw [levelFolds_eq, VerifierProgram.bind_eq] at h
+  obtain ⟨p, st2, h1, h2⟩ := runTc_bind_some h
+  obtain ⟨pairs, xs', hl, hx, rfl, hsim, est⟩ := sumcheck_inv n hF hc h1
+  have e := runTc_ret_inv h2
+  simp only [Prod.mk.injEq] at e
+  obtain ⟨rfl, rfl⟩ := e
+  exact ⟨pairs, xs', hl, hx, rfl, hsim, est⟩
 
-/-- The rounds only append their `α`s. -/
-theorem roundsSpec_alphas : ∀ (n : ℕ) (s : WhirState) (S : KeccakState) (xs : List E),
-    ∃ gs : List E, (roundsSpec n s S xs).1.alphas = s.alphas ++ gs ∧ gs.length = n
-  | 0, s, _, _ => ⟨[], by simp [roundsSpec], rfl⟩
-  | n + 1, s, S, xs => by
-    obtain ⟨gs, h1, h2⟩ := roundsSpec_alphas n (roundSpec s S (xs.take 5)).1
-      (roundSponge S (xs.take 5)).state (xs.drop 5)
-    refine ⟨(roundChs S (xs.take 5)).1 :: gs, ?_, by simp [h2]⟩
-    show (roundsSpec n _ _ _).1.alphas = _
-    rw [h1, show (roundSpec s S (List.take 5 xs)).1.alphas = s.alphas ++ [(roundChs S (List.take 5 xs)).1]
-      from rfl, List.append_assoc]
-    rfl
+theorem tailRun_length : ∀ (pairs : List (E × E)) (S : KeccakState) (claim : E),
+    (tailRun pairs S claim).1.length = pairs.length
+  | [], _, _ => rfl
+  | (_, _) :: rest, _, _ => congrArg (· + 1) (tailRun_length rest _ _)
 
-theorem roundsSpec_alphas_length (n : ℕ) (s : WhirState) (S : KeccakState) (xs : List E) :
-    (roundsSpec n s S xs).1.alphas.length = s.alphas.length + n := by
-  obtain ⟨gs, h1, h2⟩ := roundsSpec_alphas n s S xs
-  rw [h1, List.length_append, h2]
+theorem rsSt_alphas_length (s : WhirState) (S : KeccakState) (pairs : List (E × E)) :
+    (rsSt s S pairs).alphas.length = s.alphas.length + pairs.length := by
+  simp only [List.length_append, tailRun_length]
 
 end
 end LeanVM.Guest.B1.Whir

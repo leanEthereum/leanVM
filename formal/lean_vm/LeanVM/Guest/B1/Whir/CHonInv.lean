@@ -166,16 +166,18 @@ theorem foldsOff0 : (((osCfgR (μ - minOpenLog) (r - 1)).levels.getD 0 default))
 theorem stepS {l : ℕ} (hl : l < (osCfgR (μ - minOpenLog) (r - 1)).yrLevel) :
     (Ls.getD (l + 1) default).s.alphas = (Ls.getD l default).s1.alphas ∧
     (Ls.getD (l + 1) default).s.glued = (Ls.getD l default).s.glued ++ recGlued ((Ls.getD l default).osRec μ) := by
-  obtain ⟨rw, W, hd, -, -, -, -, -, hs, -, -⟩ := hR.step hl
+  obtain ⟨pairs, W, hd, -, -, -, -, hs, -, -⟩ := hR.step hl
   obtain ⟨e1, e2⟩ := NextW.glued_glued W μ l (Ls.getD l default).level (Ls.getD l default).s1
-    (Ls.getD l default).F (Ls.getD l default).rounds
-  have hrw : (Ls.getD l default).rw = rw := by unfold LvAt.rw; rw [hd]
+    (Ls.getD l default).F (Ls.getD l default).alphas
+  have hpr : (Ls.getD l default).pairs = pairs := by unfold LvAt.pairs; rw [hd]
   have hrec : (Ls.getD l default).osRec μ = W.osRec μ l (Ls.getD l default).level (Ls.getD l default).s1
-      (Ls.getD l default).F (Ls.getD l default).rounds := by
+      (Ls.getD l default).F (Ls.getD l default).alphas := by
     unfold LvAt.osRec; rw [hd, hR.ix (by have := hR.yr; omega)]
-  rw [← hrw] at hs
-  rw [hs, hrec]
-  exact ⟨e2, e1.trans (congrArg (· ++ _) (roundsSpec_glued _ _ _ _))⟩
+  have hs' : (Ls.getD (l + 1) default).s = W.glued μ l (Ls.getD l default).level (Ls.getD l default).s1
+      (Ls.getD l default).F (Ls.getD l default).alphas := by
+    rw [hs]; simp only [LvAt.s1, LvAt.F, LvAt.alphas, hpr]
+  rw [hs', hrec]
+  exact ⟨e2, e1⟩
 
 /-- **Level `l` starts after `foldsOff` fold challenges.** -/
 theorem alphas : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
@@ -186,8 +188,11 @@ theorem alphas : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
     have ih := alphas l (by omega)
     obtain ⟨-, hf, -⟩ := hR.mid (l := l) (by omega)
     have hoff := hR.mid (l := l) (by omega)
-    rw [(hR.stepS (by omega)).1, LvAt.s1, roundsSpec_alphas_length, ih, hf]
-    exact hoff.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm
+    obtain ⟨pairs, W, hd, hpl, -⟩ := hR.step (l := l) (by omega)
+    have hpr : (Ls.getD l default).pairs.length = (Ls.getD l default).level.fold := by
+      unfold LvAt.pairs; rw [hd]; exact hpl
+    rw [(hR.stepS (by omega)).1, LvAt.s1, rsSt_alphas_length, ih, hpr, hf]
+    exact hoff.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1.symm
 
 /-- **The records before level `l`**: what its state glued, their `F` within its challenges. -/
 theorem recs : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
@@ -204,7 +209,7 @@ theorem recs : ∀ l < (osCfgR (μ - minOpenLog) (r - 1)).levels.length,
     rw [lvsRecs_succ (by rw [hlen]; omega), e1, e2, ih2, List.flatMap_append, List.flatMap_singleton]
     refine ⟨fun q hq ↦ ?_, rfl⟩
     have hge : (Ls.getD l default).s.alphas.length ≤ (Ls.getD l default).s1.alphas.length := by
-      rw [LvAt.s1, roundsSpec_alphas_length]; omega
+      rw [LvAt.s1, rsSt_alphas_length]; omega
     rcases List.mem_append.mp hq with hq | hq
     · exact le_trans (ih1 q hq) hge
     · rw [List.mem_singleton] at hq

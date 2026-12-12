@@ -247,7 +247,7 @@ pub fn from_scalar(value: verifier::E) -> F192 {
 pub fn public_input_bytes(public_input: &[F192; 2]) -> [u8; 32] {
     assert!(
         public_input.iter().all(|half| half.c2 == 0),
-        "a public input word is 128-bit"
+        "a public input half is 128 bits"
     );
     let mut bytes = [0; 32];
     let limbs = public_input.iter().flat_map(|half| [half.c0, half.c1]);
