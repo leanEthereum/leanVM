@@ -282,21 +282,23 @@ theorem leafAt_le (lv : Array (List K)) {h w v : ℕ} (hh : h < 64) (hw : w < 2 
   rw [leafAt.c0.price_eq]
   words_omega
 
-/-- `extRow l`: a round per pair. -/
+/-- `extRow l`: a round per triple. -/
 theorem extRow_le : ∀ l : List K,
     LeanVM.Protocol.Verifier.extRow.c0.price l ≤ loop l.length 0
   | [] => by rw [LeanVM.Protocol.Verifier.extRow.c0.price_eq]; words_omega
   | [_] => by rw [LeanVM.Protocol.Verifier.extRow.c0.price_eq]; simp only []; words_omega
-  | a :: b :: l => by
+  | [_, _] => by rw [LeanVM.Protocol.Verifier.extRow.c0.price_eq]; simp only []; words_omega
+  | a :: b :: c :: l => by
     have := extRow_le l
     rw [LeanVM.Protocol.Verifier.extRow.c0.price_eq]
-    simp only [List.length_cons, show l.length < l.length + 1 + 1 by omega, ↓reduceIte]
+    simp only [List.length_cons, show l.length < l.length + 1 + 1 + 1 by omega, ↓reduceIte]
     words_omega
 
 theorem extRow_length_le : ∀ l : List K, (Verifier.extRow l).length ≤ l.length
   | [] => le_rfl
   | [_] => by simp [Verifier.extRow]
-  | a :: b :: l => by
+  | [_, _] => by simp [Verifier.extRow]
+  | a :: b :: c :: l => by
     have := extRow_length_le l
     simp only [Verifier.extRow, List.length_cons]
     omega
@@ -472,35 +474,30 @@ theorem commitShapes_skGrind (b : ℕ) : commitShapes (skGrind b) = [] := by
 
 theorem commitShapes_skSum (c : ℕ) (eqs : List Bool) : commitShapes (skSum c eqs) = [] := by
   refine commitShapes_flatMap _ (fun b ↦ ?_) eqs
-  cases b <;> simp [skRound, commitShapes_append, commitShapes_replicate, commitShapes_skGrind,
-    commitShapes]
+  cases b <;> simp [skRound, commitShapes_append, commitShapes_replicate, commitShapes]
 
 /-- The skeletons without a commitment. -/
 theorem commitShapes_skGkrLayers : ∀ n L, commitShapes (skGkrLayers n L) = []
   | 0, _ => rfl
   | 1, L => by
-    simp [skGkrLayers, skGkrStep, commitShapes_append, commitShapes_skGrind,
-      commitShapes_skSum, commitShapes]
+    simp [skGkrLayers, skGkrStep, commitShapes_append, commitShapes_skSum, commitShapes]
   | n + 2, L => by
     have h1 := commitShapes_skGkrLayers (n + 1)
     have h0 := commitShapes_skGkrLayers n
     unfold skGkrLayers
-    split <;> simp [skGkrStep, commitShapes_append, commitShapes_skGrind, commitShapes_skSum,
-      commitShapes, h1, h0]
+    split <;> simp [skGkrStep, commitShapes_append, commitShapes_skSum, commitShapes, h1, h0]
 
 theorem commitShapes_front (lay : Fast.LayoutLite) :
-    commitShapes (skOod lay.stackLog ++
-      (skBus (AS.pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
+    commitShapes ((skBus (AS.pushDepthL lay.logMemory lay.logBytecode lay.tableLogHeights) ++
         AS.skTablePhaseL lay.tableLogHeights ++ [.sample] ++
         skKeccak (kLen lay.tableLogHeights)) ++ skRing ++ [.sample]) = [] := by
   have ht : ∀ k, commitShapes (AS.skTablesL k) = [] := fun k ↦
     commitShapes_flatMap _ (fun _ ↦ commitShapes_replicate (by simp) _) _
   have hl : ∀ P, commitShapes (skLayer P) = [] := fun P ↦ by
-    simp [skLayer, commitShapes_append, commitShapes_replicate, commitShapes_skGrind,
-      commitShapes_skSum, commitShapes]
-  simp [skOod, skBus, skBytecodeShare, AS.skTablePhaseL, skKeccak, skReduction, skRing,
-    commitShapes_append, commitShapes_replicate, commitShapes_skGrind, commitShapes_skSum,
-    commitShapes_skGkrLayers, commitShapes_flatMap _ (fun _ ↦ hl _), ht, commitShapes]
+    simp [skLayer, commitShapes_append, commitShapes_replicate, commitShapes_skSum, commitShapes]
+  simp [skBus, skBytecodeShare, AS.skTablePhaseL, skKeccak, skReduction, skRing,
+    commitShapes_append, commitShapes_replicate, commitShapes_skSum, commitShapes_skGkrLayers,
+    commitShapes_flatMap _ (fun _ ↦ hl _), ht, commitShapes]
 
 /-- The stack's commitment's height and width do not depend on its row. -/
 theorem commitShapes_skCommitStack (μ ρ lanes : ℕ) :
