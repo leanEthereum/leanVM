@@ -11,6 +11,7 @@ public import LeanVM.Guest.B1.VerifySub.CSig
 public import LeanVM.Guest.B1.VerifySub.CLoads
 public import LeanVM.Guest.B1.VerifySub.CompleteA
 public import LeanVM.Guest.B1.VerifySub.C.SlotsHon
+public import LeanVM.Guest.B1.VerifySub.C.ReadsHon
 import Mathlib.Data.List.GetD
 
 /-!
@@ -42,14 +43,6 @@ structure VsSlotsHon {bytecode : List K} {iv : Digest256} {c : Child} (S : Child
   vt1 : (outs.getD 9 ([], [])).1.getD 1 0 = ptr (ChildSegs.cK S bs)
   vt5 : (outs.getD 9 ([], [])).1.getD 5 0 = ptr (ChildSegs.cE S bs)
   out : ReadsAt rd (args.getD 5 0) (S.rG.2.1.take 19 ++ own.getD 11 [] ++ [(outs.getD 9 ([], [])).1.getD 3 0])
-
-/-- An own buffer's words at its base. -/
-theorem vs_own_memV {b : ℕ} {own : List (List E)} (hl : own.length = 18) {i : ℕ} (hi : i < 18) :
-    ((bases b vsSizes).getD i 0, own.getD i []) ∈ bufL b vsSizes own := by
-  have hb : (bases b vsSizes).length = 18 := length_bases
-  rw [bufL, List.mem_iff_getElem]
-  refine ⟨i, by simp [hb, hl, hi], ?_⟩
-  rw [List.getElem_zip, List.getD_eq_getElem _ _ (by omega), List.getD_eq_getElem _ _ (by omega)]
 
 /-- **`verify_sub`'s body's facts on an honest child.** -/
 theorem vsBodyOk_hon {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecode iv c)
