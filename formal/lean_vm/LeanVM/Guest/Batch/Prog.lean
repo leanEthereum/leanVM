@@ -151,7 +151,12 @@ theorem runD_bind {α β : Type} (f : α → VerifierProgram β) :
   | .commit ht w rr k, ⟨sp, [], os, roots⟩ => rfl
   | .commit ht w rr k, ⟨sp, [x0], os, roots⟩ => rfl
   | .commit ht w rr k, ⟨⟨st, pe, some c⟩, x0 :: x1 :: xs, os, roots⟩ => rfl
-  | .commit ht w rr k, ⟨⟨st, pe, none⟩, x0 :: x1 :: xs, os, roots⟩ => runD_bind f k _
+  | .commit ht w rr k, ⟨⟨st, pe, none⟩, x0 :: x1 :: xs, os, roots⟩ => by
+    by_cases hk : x0.limb 2 = 0 ∧ x1.limb 2 = 0
+    · simp only [runD, VerifierProgram.bind, B1.runTyped, hk, and_self, ↓reduceIte]
+      exact runD_bind f k _
+    · simp only [runD, VerifierProgram.bind, B1.runTyped, hk, ↓reduceIte]
+      rfl
   | .query i ps k, s => by
     rcases h : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
       rcases hs : s.openings with _ | ⟨phase, rest⟩

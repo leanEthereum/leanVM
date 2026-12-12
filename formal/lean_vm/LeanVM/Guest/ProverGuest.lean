@@ -21,7 +21,7 @@ writes again agrees function by function (`honestPushes_eq`); `EndExecFinal.lean
 statement's advice to `honestAdvice` (`EndExec.prover_guestAdvice_eq`). The differences are of form:
 the deferring verifier's run as `Coverage.childRead` states it (`childRead_eq`), a level's Merkle
 hints split into their parts, and the coverage plan's own structure (`coveragePlan_eq`).
-`cellOfBytes_eq` reads a cell of 16 bytes or more by `kOfBytes`.
+`cellOfBytes_eq` reads a cell of 16 bytes or more by `kOfBytes`, its top limb zero.
 -/
 
 namespace LeanVM.Guest.ProverGuest
@@ -39,7 +39,7 @@ theorem lane_eq {b : List UInt8} (h : 8 ≤ b.length) : littleEndianLane b 0 = l
   conv_lhs => rw [hb]
   exact littleEndianLane_wordBytes_append _ _
 
-/-- A cell of 16 bytes or more, its limbs read by `kOfBytes`. -/
+/-- A cell of 16 bytes or more, its low limbs read by `kOfBytes`, its top limb zero. -/
 theorem cellOfBytes_eq {b : List UInt8} (h : 16 ≤ b.length) :
     Prover.cellOfBytes b = E.ofLimbs (kOfBytes b) (kOfBytes (b.drop 8)) 0 := by
   rw [Prover.cellOfBytes, kOfBytes, kOfBytes, lane_eq (by omega),
