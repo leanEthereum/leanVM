@@ -59,7 +59,7 @@ theorem Mem.read_ok {m : Mem} {c : ℕ} {v : E} (h : m.read c = .ok v) : m.get c
   · simp at h
 
 theorem inK_ok {what : String} {v : E} {a : K} (h : inK what v = .ok a) :
-    v.limb 1 = 0 ∧ a = v.limb 0 := by
+    IsInK v ∧ a = v.limb 0 := by
   unfold inK at h
   split_ifs at h with hv
   simp only [pure_ok] at h; exact ⟨hv, h.symm⟩

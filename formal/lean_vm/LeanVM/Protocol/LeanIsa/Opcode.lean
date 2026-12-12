@@ -87,10 +87,10 @@ open EndToEnd.Complete
 
 /-- The opcode tables' count columns, by index. -/
 def countCols : Fin 6 → List ℕ
-  | 0 => [9, 10, 11, 12]
-  | 1 => [9, 10, 11, 12]
-  | 2 => [5, 6]
-  | 3 => [10, 11, 12, 13]
+  | 0 => [11, 12, 13, 14]
+  | 1 => [11, 12, 13, 14]
+  | 2 => [6, 7]
+  | 3 => [11, 12, 13, 14]
   | 4 => [8, 9, 10, 11]
   | 5 => (List.range 31).map (97 + ·)
 

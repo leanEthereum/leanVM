@@ -11,7 +11,7 @@ module
 public import LeanVM.Protocol.Compile.SpecRules.Leaves
 public import LeanVM.Protocol.EndToEnd.Candidates
 public import LeanVM.Protocol.EndToEnd.Front.LayoutInstance
-public import LeanVM.Protocol.EndToEnd.Front.OodBind
+public import Mathlib.Data.Set.Card
 
 /-!
 # The commitment's doom
@@ -31,9 +31,8 @@ public input `input`.
   second ends in `CommitDoom`. They compose with `Spec.bind` as the program does:
   `readSizesSpec.bind fun a ↦ (commitStackSpec a).bind fun _ ↦ …`.
 
-Right after the root comes the commitment's OOD sample (`readOod`, `commitOodSpec`): the
-grind, the point `z₀`, the answer `y₀`. Its doom keeps `CommitDoom` and adds that the root's candidates are separated at `z₀` (`OodBind`), so that
-the phases after it face the one candidate `oodCands` leaves.
+No out-of-domain sample follows the root: the opening is list binding, so the phases after it face
+every candidate of the root's list, at most `L₀` (`firstCands_bound`).
 
 The doom quantifies over the candidates; it says nothing about which candidate the prover had
 in mind. Its negation, at the end of a run, is the knowledge statement: some candidate satisfies
@@ -82,7 +81,7 @@ theorem CommitDoom.append {prog : LeanIsaProgram} {input : PublicInput}
   obtain ⟨s, W₀, hs, hW, hq⟩ := hD
   exact ⟨s, W₀, hs, firstWord_append hW l, hq⟩
 
-/-! ## The OOD sample after the root -/
+/-! ## The root's candidates -/
 
 /-- The first word of a list of commitments. -/
 def firstWordC (cs : List (ℕ × ℕ × Word)) : Option Word := cs.head?.map (·.2.2)
@@ -105,18 +104,6 @@ theorem firstCands_bound {μ R A L : ℕ}
     exact ⟨Set.finite_empty, by simp⟩
   · rw [firstCands_eq hW]
     exact hL W
-
-/-- **The commitment's OOD sample**, from any doom `J` on the commitments: `readOod` at the
-stack's variable count `μ`, with the root's candidates at the threshold `A μ R`, of which there
-are at most `L` (`hL`, the level-0 list bound of the shape). Its group is charged
-`C(L, 2)·μ/|E|`, discounted by the `15`-bit grind (`hε`). -/
-noncomputable def commitOodSpec {εmax T : ENNReal} {μ R L : ℕ} (A : ℕ → ℕ → ℕ) (hμ : μ ≠ 0)
-    (hL : ∀ W, (Candidates μ R (A μ R) W).Finite ∧ (Candidates μ R (A μ R) W).ncard ≤ L)
-    (J : List (ℕ × ℕ × Word) → Prop) (he : oodError L μ < 1)
-    (hε : (2 : ENNReal)⁻¹ ^ Whir.oodGrindingBits * (oodError L μ + 0) ≤ εmax) (hT : T ≤ εmax) :
-    Spec (readOod μ) (fun h ↦ J (commits h)) (OodPost (firstCands μ R (A μ R)) J) εmax 0 T :=
-  oodSpec (firstCands μ R (A μ R)) J hμ (fun cs _ ↦ (firstCands_bound hL cs).1)
-    (fun cs _ ↦ (firstCands_bound hL cs).2) he hε hT
 
 variable {εmax T : ENNReal}
 

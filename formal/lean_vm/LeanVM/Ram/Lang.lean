@@ -248,7 +248,7 @@ instance : MachineEncoding Bool := ⟨MachineValue.ofBool⟩
 instance {w : ℕ} : MachineEncoding (BitVec w) := ⟨fun v ↦ .nat v.toNat⟩
 instance : MachineEncoding K := ⟨fun a ↦ .nat a.lane.toNat⟩
 instance : MachineEncoding E :=
-  ⟨fun x ↦ .constructor 0 [encodeValue (x.limb 0), encodeValue (x.limb 1)]⟩
+  ⟨fun x ↦ .constructor 0 [encodeValue (x.limb 0), encodeValue (x.limb 1), encodeValue (x.limb 2)]⟩
 
 instance {α : Type} [MachineEncoding α] : MachineEncoding (List α) :=
   ⟨fun l ↦ .ofList (l.map encodeValue)⟩
@@ -338,6 +338,8 @@ instance : MachineEncoding BytecodeClaim :=
 instance : MachineEncoding DaClaim :=
   ⟨fun c ↦ .constructor 0 [encodeValue c.daRoot, encodeValue c.membershipChallenge]⟩
 
+instance : MachineEncoding LeanDa.Symbol := ⟨fun x ↦ .constructor 0 [encodeValue x.lo, encodeValue x.hi]⟩
+
 instance : MachineEncoding Da.MatrixWitness :=
   ⟨fun m ↦ .constructor 0 [encodeValue m.rows]⟩
 
@@ -351,8 +353,7 @@ instance : MachineEncoding Child :=
   ⟨fun c ↦ .constructor 0 [encodeValue c.statement, encodeValue c.freshClaim, encodeValue c.proof]⟩
 
 instance : MachineEncoding BatchingHints :=
-  ⟨fun h ↦ .constructor 0 [encodeValue h.lambdaGrindNonce, encodeValue h.sumcheckMessages,
-    encodeValue h.finalBytecodeValue]⟩
+  ⟨fun h ↦ .constructor 0 [encodeValue h.sumcheckMessages, encodeValue h.finalBytecodeValue]⟩
 
 instance : MachineEncoding NodeWitness :=
   ⟨fun w ↦ .constructor 0 [encodeValue w.children, encodeValue w.xmssSignatures,

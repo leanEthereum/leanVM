@@ -73,10 +73,11 @@ theorem after_readN_ret : ∀ (n : ℕ) {l : List Ev} {xs : List E},
         | nil => exact absurd rfl h2
         | cons e l₂ => cases e <;> simp [VerifierProgram.after] at h3
 
-/-- A scalar with a zero upper limb is `eOfNat` of its low limb's value. -/
-theorem eq_eOfNat_of_limbs {x : E} (h1 : x.limb 1 = 0) : x = eOfNat (kToNat (x.limb 0)) := by
+/-- A scalar with zero upper limbs is `eOfNat` of its low limb's value. -/
+theorem eq_eOfNat_of_limbs {x : E} (h : x.limb 1 = 0 ∧ x.limb 2 = 0) :
+    x = eOfNat (kToNat (x.limb 0)) := by
   rw [eOfNat, ofBits_kToNat]
-  exact E.ext fun i ↦ by fin_cases i <;> simp [h1]
+  exact E.ext fun i ↦ by fin_cases i <;> simp [h.1, h.2]
 
 /-- The eight scalars that announce the sizes `s` and the rate `ρ`, as the verifier reads them. -/
 def announce (s : Sizes) (ρ : ℕ) : List E := (s.logMem :: List.ofFn s.rows ++ [ρ]).map eOfNat
@@ -107,13 +108,13 @@ theorem IsPure.after_cons {α : Type} {p : VerifierProgram α} (hp : IsPure p) (
 @[simp] theorem fail_bind' {α β : Type} (f : α → VerifierProgram β) :
     (VerifierProgram.fail : VerifierProgram α).bind f = .fail := rfl
 
-/-- **What `readAnnouncedSizes` returns**: after eight reads whose upper limb is zero, the rate in
+/-- **What `readAnnouncedSizes` returns**: after eight reads whose upper limbs are zero, the rate in
 `[1, 4]` from the last, the layout `buildLayout` gives from the first seven, and a stacked size in
 the window. -/
 theorem readSizes_ret {bytecode : List K} {l : List Ev} {a : Verifier.Layout × ℕ}
     (h : (readAnnouncedSizes bytecode).after l = some (.ret a)) :
     ∃ xs : List E, l = xs.map Ev.read ∧ xs.length = 8 ∧
-      (xs.all fun value ↦ value.limb 1 = 0) ∧
+      (xs.all fun value ↦ value.limb 1 = 0 ∧ value.limb 2 = 0) ∧
       1 ≤ a.2 ∧ a.2 ≤ 4 ∧ a.2 = kToNat ((xs.getLastD 0).limb 0) ∧
       buildLayout bytecode (kToNat ((xs.headD 0).limb 0))
         (((xs.drop 1).take 6).map fun value ↦ kToNat (value.limb 0)) = some a.1 ∧
