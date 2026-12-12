@@ -234,7 +234,8 @@ theorem kWalk_chain {pre : ℕ → List UInt8} {P : HashSig.PublicParameter} {ke
     exact congrArg (HashSig.littleEndianBytes 18) hs.symm
 
 /-- **A walked chain's end**: in arm `v`, chain `i` from digit `d < 3` writes the grid's value `i`,
-the scheme's chain recovered from its hinted start, given its steps' prefixes. -/
+the scheme's chain recovered from its hinted start, `starts[2 i..2 i + 2]`, given its steps'
+prefixes. -/
 theorem xChain_end {i v d : ℕ} (hd : d < 3) (h : Cmd.SatList rd ρ (xChain i v d))
     {P : HashSig.PublicParameter} {key : LeanXmss.LeafIndex} {ci : LeanXmss.ChainIndex} (hci : ci.val = i)
     (hpre : ∀ j < 3, chainPre (ρ (.c 0)) (xTc.eval ρ) i j = HashSig.littleEndianBytes 18 P ++
@@ -242,12 +243,12 @@ theorem xChain_end {i v d : ℕ} (hd : d < 3) (h : Cmd.SatList rd ρ (xChain i v
     gridAt xGrid ρ i = HashSig.littleEndianBytes 18
       (Id.run (LeanXmss.Verification.recoverChain (m := Id) keccakF1600 P key ci
         ⟨d, Nat.lt_of_lt_of_le hd (by decide)⟩
-        (HashSig.ofLittleEndianBytes 18 (slotValue (ρ (.cv i v 0)) (ρ (.cv i v 1)))))) := by
+        (HashSig.ofLittleEndianBytes 18 (slotValue (ρ (.start (2 * i))) (ρ (.start (2 * i + 1))))))) := by
   subst hci
   rw [wotsChain_sound hd h]
   simp only [LeanXmss.Verification.recoverChain]
-  have hx : slotAt (fun u => Tm.v (XName.cv ci.val v u)) ρ 0 = HashSig.littleEndianBytes 18
-      (HashSig.ofLittleEndianBytes 18 (slotValue (ρ (.cv ci.val v 0)) (ρ (.cv ci.val v 1)))) :=
+  have hx : slotAt (xSlot ci.val v) ρ 0 = HashSig.littleEndianBytes 18
+      (HashSig.ofLittleEndianBytes 18 (slotValue (ρ (.start (2 * ci.val))) (ρ (.start (2 * ci.val + 1))))) :=
     (HashSig.littleEndianBytes_ofLittleEndianBytes (length_slotValue _ _)).symm
   rw [hx]
   exact kWalk_chain hpre d (3 - d) (by omega) _

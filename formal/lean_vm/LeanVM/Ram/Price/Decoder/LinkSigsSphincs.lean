@@ -199,7 +199,7 @@ theorem slnR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T
   | none => simp only []; link_norm; omega
   | some j =>
     have hj' := (Guest.Fast.slNameIdx_spec hj).1
-    have e1 := siteAt_le hT (k := j) (by unfold Guest.Fast.slWordsSize Guest.Fast.slCvIdx at hj'; omega)
+    have e1 := siteAt_le hT (k := j) (by unfold Guest.Fast.slWordsSize Guest.Fast.slStartIdx at hj'; omega)
     have e2 := fwR_le h fol (siteAt_lt14 hT j)
     simp only []
     link_norm
@@ -214,7 +214,7 @@ theorem slStR_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small 
   bound_ops
   split_ifs <;> (link_norm; omega)
 
-/-- **Chain `i`'s bytes**: its digit, then the grid's two cells or the arm's two words, a value's
+/-- **Chain `i`'s bytes**: its digit, then the grid's two cells or its start's two words, a value's
 bytes. -/
 theorem slChainOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : Small T.layerFrame)
     (fol : Option K) {i : ℕ} (hi : i < 36) (tl : List UInt8) :
@@ -227,20 +227,16 @@ theorem slChainOnto_le (h : ReadOK d L dl₀ pdl₀ cW cL) {T : CellTabs} (hT : 
   generalize logGTR d (lwR T d L fol i) 16 = v at *
   have g1 := slStR_le h hT fol (k := (8 + 18 * i) / 16) (by omega)
   have g2 := slStR_le h hT fol (k := (8 + 18 * i) / 16 + 1) (by omega)
-  have hc : Guest.Fast.slCvIdx i v 0 < 2 ^ 64 ∧ Guest.Fast.slCvIdx i v 1 < 2 ^ 64 := by
-    unfold Guest.Fast.slCvIdx; omega
-  have c0 : Auto.LeanVM.Guest.Fast.slCvIdx.c0.price i v 0 ≤ 150 := by
-    rw [Auto.LeanVM.Guest.Fast.slCvIdx.c0.price_eq]; bound_ops; dl_omega
-  have c1 : Auto.LeanVM.Guest.Fast.slCvIdx.c0.price i v 1 ≤ 150 := by
-    rw [Auto.LeanVM.Guest.Fast.slCvIdx.c0.price_eq]; bound_ops; dl_omega
+  have hc : Guest.Fast.slStartIdx (2 * i) < 2 ^ 64 ∧ Guest.Fast.slStartIdx (2 * i + 1) < 2 ^ 64 := by
+    unfold Guest.Fast.slStartIdx; omega
   have s1 := siteAt_le hT hc.1
   have s2 := siteAt_le hT hc.2
-  have f1 := fwR_le h fol (siteAt_lt14 hT (Guest.Fast.slCvIdx i v 0))
-  have f2 := fwR_le h fol (siteAt_lt14 hT (Guest.Fast.slCvIdx i v 1))
+  have f1 := fwR_le h fol (siteAt_lt14 hT (Guest.Fast.slStartIdx (2 * i)))
+  have f2 := fwR_le h fol (siteAt_lt14 hT (Guest.Fast.slStartIdx (2 * i + 1)))
   have d0 := valueOnto_le (c := (4 + i) % 8) (Nat.mod_lt _ (by omega))
     (slStR T d L fol ((8 + 18 * i) / 16)) (slStR T d L fol ((8 + 18 * i) / 16 + 1)) tl
-  have d1 := valueOnto_le (c := 0) (by omega) (lwR T d L fol (Guest.Fast.slCvIdx i v 0))
-    (lwR T d L fol (Guest.Fast.slCvIdx i v 1)) tl
+  have d1 := valueOnto_le (c := 0) (by omega) (lwR T d L fol (Guest.Fast.slStartIdx (2 * i)))
+    (lwR T d L fol (Guest.Fast.slStartIdx (2 * i + 1))) tl
   bound_ops
   split_ifs <;> (link_norm; omega)
 

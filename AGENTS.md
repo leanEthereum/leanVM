@@ -44,7 +44,7 @@ Everything else exists once, leaves first:
 Rules:
 
 - Shared crates prove only through `isa::Prover` (`lean_vm_core::StableProver`, `experimental_dispatch::ExperimentalProver`).
-- `aggregation` derives the guest's constants and a child's witness from the stable tree (`lean_vm_core::leaf`, whose term order the guest's arrays follow).
+- `aggregation` derives the guest's constants and a child's witness from `crates/verifier` (the layout, the query grind, the xi layout) and the stable tree (`lean_vm_core::leaf`, whose term order the guest's arrays follow).
 - Prover crates contain no verifier, tests included: a verdict goes through `crates/verifier`.
 - A new user-facing item is a re-export in `crates/lean_vm/src/lib.rs`, used in `crates/lean_vm/tests/api.rs`. A `pub` method users should not see is `#[doc(hidden)] pub fn __name`.
 - `formal/`'s Rust helpers build against stable.
@@ -57,7 +57,7 @@ Rules:
 - **Rust that `formal/` specifies** (the verifier, the guest, the schemes' hash inputs and byte layouts, the executor (both trees' `cpu/execute.rs`, in `formal/Statement/Prover/Execute.lean`), the compiler's hint format (`isa::export_hints`), `aggregation`'s witness streams (`node.rs`, `hints.rs`, `child.rs`, `deferred.rs`, in `formal/Statement/LeanVmGuestProver.lean`'s `honestPushes`), the proof's bytes in `formal/Statement/Verifier/Transcript.lean`): its Lean, in the same PR. CI's `lean-vm-formalization` fails until then.
 - **The zkDSL compiler's accepted language or output**: its Lean front end, `formal/lean_vm/LeanVM/Guest/Source.lean` and `Expand.lean`. If the guest's bytecode changes, see "Changing the spec" in `formal/AGENTS.md`.
 - **A new program in `crates/zkdsl_compiler/tests/programs/`**: its digest in `tests/suite/determinism.rs` (`GOLDEN`), the regenerated `formal/lean_vm/tests/LeanVMTests/Guest/Programs.lean` (`formal/lean_vm/scripts/regen-guest.sh`), the count in `tests/LeanVMTests/Guest/Vc.lean`'s `Guest/Expand` section.
-- **The layout** (`placements_of`, the schema): both provers and all three verifiers (`crates/verifier`'s `layout.rs`). `col_kappas` stays derived from `col_kappa_sources`.
+- **The layout** (`crates/verifier`'s `layout.rs`, which both provers and `aggregation` read): both provers' tables and all three verifiers. `column_kappa_sources`, the guest's form of the column sizes, evaluates to `column_kappas` (`column_kappa_sources_are_the_stack`).
 - **A rename in the leanVM document**: both provers, `crates/verifier`, the Lean verifier and the guest.
 - **An experimental crate's manifest, a new one, or `keccak256`'s or `fiat_shamir_prover`'s manifest**: `crates/experimental_tiers/generate.sh`, then run it.
 - **A new `cfg(target_feature)` gate in the experimental tree, `keccak256` or `fiat_shamir_prover`**: the feature in `generate.sh`'s `gated` and in a tier, or, for an architecture's baseline (`sse2`, `neon`), in its exception list; `generate.sh` fails until then.
@@ -140,7 +140,7 @@ The Rust verifier:
 
 The guest:
 
-- Hints are untrusted: every hinted value must be pinned by a constraint.
+- Hints are untrusted: every hinted value the guest reads must be pinned by a constraint.
 - It verifies proofs of itself: `unified_guest` compiles it to a fixed point on its own size.
 - The stacked-bytecode claim is not verified in-circuit. Each node batches its children's, and `AggregateProof::verify` discharges the root's.
 - It accepts a child exactly when the native verifier accepts a proof of it: every stack from `2^min_execution_stacked_log(kbc)` to `2^MAX_STACKED_LOG`, at every rate. It ignores bytes of the proof it does not read, which the native verifier rejects. One opening arm per size, the rate dispatched inside, so a rate's shape goes in a helper specialized on it.
@@ -158,6 +158,7 @@ The guest:
 - **Zen 4**: 512-bit cross-lane moves are half-rate. Keep products within 128-bit lanes.
 - **Zen 5**: the carry-less multiplier is scarce. Reduce with shifts and XORs (`gf2_64::reduce`) and count CLMULs, except in the scalar `F64` product (`gf2_64::x86_64::mul`).
 - **`crates/verifier` is auto-vectorized**: on AVX-512, LLVM turns table lookups into gathers that lose to scalar loads, so check the x86 disassembly after touching a lookup. On `znver4` the SLP vectorizer slows the Keccak permutation, and `-C llvm-args=-slp-max-vf=2` measures the verifier without it.
+- **A guest loop runs as segments only if its iterations are alike**: the experimental executor (`crates/experimental_prover/lean_vm_core/src/cpu/segments.rs`) runs a loop's iterations in parallel only if each iteration pops every witness stream as many times as the others and grows the heap by as much as the others. It predicts each start from iterations 1 and 2 and checks iterations 3 to `FIRST` before it dispatches: a merge that fails runs the whole program again serially, and the first segment starts from the prediction.
 
 ## Writing conventions
 

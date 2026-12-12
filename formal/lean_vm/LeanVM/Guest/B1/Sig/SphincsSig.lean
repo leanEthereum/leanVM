@@ -23,8 +23,8 @@ Every byte of the signature is a hinted word's (`spSigBytes`), in the statement'
 (`Sphincs.verifyBytes`): `R` (`rand[0]`'s sixteen bytes, then `rand[1]` and `rand[2]` in the
 exponent); per FORS tree its hinted secret and siblings; per layer, from the bottom up, its counter
 (`ctr[j]` in the exponent), its chains' values and its siblings. A layer's counter and chains are
-names of its `sp_layer` call (`ρl l`): a chain's value is its hinted start in the arm its digit's
-dispatch takes, or, at its top digit, its end in the key's grid.
+names of its `sp_layer` call (`ρl l`): a chain's value is its hinted start, or, at its top digit,
+its end in the key's grid.
 -/
 
 namespace LeanVM.Guest.B1.Sig
@@ -55,11 +55,10 @@ theorem spCs_eq (ρ : SphName → E) : spCs ρ =
 noncomputable def spDigit (ρl : LName → E) (i : ℕ) : ℕ := logG (ρl (.dig i)) 16
 
 /-- In a layer's call, chain `i`'s value: its end in the key's grid at its top digit (the grid's
-cells as the call computes them, `slSt`: the first `y·lane`), else its hinted start in its digit's
-arm. -/
+cells as the call computes them, `slSt`: the first `y·lane`), else its hinted start. -/
 noncomputable def spChainValue (ρl : LName → E) (i : ℕ) : List UInt8 :=
   if spDigit ρl i = 15 then gridValue (fun k => (slSt k).eval ρl) i
-  else slotValue (ρl (.cv i (spDigit ρl i) 0)) (ρl (.cv i (spDigit ρl i) 1))
+  else slotValue (ρl (.start (2 * i))) (ρl (.start (2 * i + 1)))
 
 /-- In a layer's call, the counter's four bytes, hinted in the exponent. -/
 noncomputable def spCounterBytes (ρl : LName → E) : List UInt8 :=

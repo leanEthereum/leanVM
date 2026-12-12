@@ -10,9 +10,10 @@ use crate::witness;
 use primitives::field::{F64, F192, g_pow};
 use primitives::transcript::ProverState;
 use verifier::layout::{
-    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS,
-    NUM_GLOBAL_COLUMNS, TABLE_WIDTHS,
+    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS,
+    NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, keccak_column,
 };
+use verifier::{n_xi_powers, xi_form_base, xi_offsets};
 
 mod execute;
 mod hints;
@@ -26,8 +27,8 @@ pub use layout::*;
 pub(crate) use trace::{Drow, Jrow, Krow, Srow, Trace, Xrow};
 
 /// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) in the proof, from which the
-/// verifier rebuilds the layout ([`layout::table_logs`]). The statement, the program and the public input, is not
-/// announced: it seeds the transcript.
+/// verifier rebuilds the layout. The statement, the program and the public input, is not announced: it seeds the
+/// transcript.
 fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {
     ps.add_scalar(F192::new(log_mem as u64, 0, 0));
     for n in rows {
@@ -78,22 +79,23 @@ impl std::error::Error for ProveError {}
 
 /// The tables' entries in the table sumcheck, in table order: each table's committed columns and its summand (its
 /// identities weighted by its own range of `ξ`-powers, each tree's bus form by the tree's power at
-/// [`xi_form_base`]).
+/// [`xi_form_base`]), as the verifier's `tables` lay the powers out.
 fn airs<'a>(
     taus: &[usize; tables::N_TABLES],
     bus: &leaf::BusProof,
     cols: &'a [&'a [F64]],
+    verifier_tables: &[verifier::layout::Table],
     xi: F192,
 ) -> Vec<constraints::Air<'a>> {
-    let base = xi_form_base();
-    let pows = primitives::field::powers(xi, n_xi_powers());
-    let offsets = constraints::xi_offsets(tables::tables().iter().map(|t| t.n_constraints()));
+    let base = xi_form_base(verifier_tables);
+    let pows = primitives::field::powers(xi, n_xi_powers(verifier_tables));
+    let offsets = xi_offsets(verifier_tables);
     tables::tables()
         .iter()
         .zip(taus)
         .enumerate()
         .map(|(t, (&table, &tau))| {
-            let identities = table.constraint(&pows[offsets[t]..][..table.n_constraints()]);
+            let identities = table.constraint(&pows[offsets[t]..][..verifier_tables[t].n_constraints()]);
             let bus_forms = (0..verifier::N_BUS_TREES).map(|s| bus.forms[s][t].scaled(pows[base + s]));
             constraints::Air {
                 tau,
@@ -102,18 +104,6 @@ fn airs<'a>(
             }
         })
         .collect()
-}
-
-/// Where the bus forms' `ξ`-powers start: after every table's identities, one power per tree, shared by every table.
-/// Shared, the batch's claim is `Σ_s ξ^{base + s}·rem_s`, which the verifier derives from the leaf claims; a power
-/// per table would not factor through the trees' totals, and nothing would pin the tables' share of the bus.
-pub fn xi_form_base() -> usize {
-    tables::tables().iter().map(|t| t.n_constraints()).sum()
-}
-
-/// The batch's `ξ`-powers: one per identity, then one per bus tree.
-pub fn n_xi_powers() -> usize {
-    xi_form_base() + verifier::N_BUS_TREES
 }
 
 /// Prove the program on `public_input` and `witness` ([`execute`]) at the PCS rate `2^-log_inv_rate`: run it, commit
@@ -183,8 +173,9 @@ fn prove_execution(
             leaf::prove_balance([&l.push, &l.pull, &l.count], &cols, program.stacked_bytecode(), &mut ps)
         });
         let table_claims = crate::stage!("Prove constraints", || {
+            let verifier_tables = verifier::layout::tables();
             let xi = ps.sample();
-            constraints::prove(&airs(&l.taus, &bus, &cols, xi), &bus.point, &mut ps)
+            constraints::prove(&airs(&l.taus, &bus, &cols, &verifier_tables, xi), &bus.point, &mut ps)
         });
         (bus, table_claims)
     };
@@ -197,7 +188,7 @@ fn prove_execution(
     let slots = finish_claims(&w.layout, bus.claims, &table_claims, r_pi);
 
     // The Keccak reduction ends on a ring-switched claim on `q_keccak`, which joins the one opening.
-    let witness::Placement { offset, n_vars } = w.layout.placements[QKECCAK];
+    let (offset, n_vars) = w.layout.window(QKECCAK);
     let opening = crate::stage!("Keccak reduction", || {
         w.keccak_reduction
             .prove(&mut ps, &w.q[offset..][..1 << n_vars], &output)
@@ -223,7 +214,7 @@ fn finish_claims(
     let tables = (0..tables::N_TABLES).flat_map(|t| {
         (GLOBAL_COLUMN_BASES[t]..GLOBAL_COLUMN_BASES[t] + TABLE_WIDTHS[t])
             // the Keccak reduction's (`keccak::claims`)
-            .filter(|&col| !keccak_value(col).is_some_and(KeccakLane::is_virtual))
+            .filter(|&col| !keccak_column(col).is_some_and(KeccakColumn::is_virtual))
             .map(move |col| (col, table_claims[t].chi.clone()))
     });
     let pi = pi_point(r_pi, l);
@@ -238,7 +229,7 @@ fn finish_claims(
 /// The public input is the statement, so the verifier evaluates the lines itself;
 /// the prover sends nothing.
 fn pi_point(r: F192, l: &Layout) -> Vec<F192> {
-    let mut point = vec![F192::ZERO; l.placements[MEMORY_0].n_vars];
+    let mut point = vec![F192::ZERO; l.window(MEMORY_0).1];
     point[0] = r;
     point
 }
@@ -277,16 +268,16 @@ pub fn verify(
     verifier::verify_execution(program.bytecode(), &public_input_bytes(public_input), proof)
 }
 
-/// Locate a claim on column `col` at `point`: it lives in the slot at `placements[col].offset`,
+/// Locate a claim on column `col` at `point`: it lives in the slot at the column's offset,
 /// with the claim's point as the low point.
 ///
 /// The columns `q_keccak` carries are virtual: they have no committed placement. A claim
 /// `col(r) = v` on one, at the instance point `r`, is the claim on its slot's `2^|r|` words of
 /// `q_keccak`, which folds into the one opening like every other point claim.
 fn slot_claim(l: &Layout, col: usize, point: Vec<F192>) -> pcs::StackClaim {
-    let offset = match keccak_value(col) {
-        Some(KeccakLane::Slot(slot)) => l.placements[QKECCAK].offset + (slot << point.len()),
-        _ => l.placements[col].offset,
+    let offset = match keccak_column(col) {
+        Some(KeccakColumn::Slot(slot)) => l.window(QKECCAK).0 + (slot << point.len()),
+        _ => l.window(col).0,
     };
     pcs::StackClaim {
         offset,

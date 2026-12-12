@@ -222,7 +222,7 @@ example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 49)) =
 /-- A chain's last step, its value placed at byte `8` of the key grid's cells `fp[65]`,
 `fp[66]`. -/
 example : guestProgram.fetch (addressOfIndex (spLayer.entryPc + 194)) =
-    some (OffsetInstruction.keccak 2 16 302 61 61 59 61 65 299 60
+    some (OffsetInstruction.keccak 2 16 372 61 61 59 61 65 369 60
         (.mk { outTwo := true, val := true, place := some 4 })).toLeanIsaInstruction :=
   guest_fetch_of spLayer_mem (i := 194) (by decide +kernel) rfl (by decide +kernel)
 

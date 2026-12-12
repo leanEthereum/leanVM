@@ -100,12 +100,11 @@ theorem flatMap_bytesCells {L : List (List UInt8)} {n : ℕ} (hL : L.length = n)
 /-! ## A layer's entries -/
 
 /-- **A layer's entries as `sp_layer` pops them**: its counter's bytes in the exponent, its key's
-grid and edge, its digits in the exponent, then each walked chain's start. -/
+grid and edge, its digits in the exponent, then every chain's start. -/
 def slHints (D : SlData) : List Pop :=
   [("sp_ctr", Prover.exponentBytes D.ctr), ("sp_stream", (Prover.keyGrid D.ends).1),
-    ("sp_stream_lane", (Prover.keyGrid D.ends).2), ("sp_digits", D.digits.map Prover.count)] ++
-    ((D.values.zip D.digits).filter (·.2 < Sphincs.chainLength - 1)).map
-      (fun (v, _) ↦ ("wots_chain", Prover.bytesCells v))
+    ("sp_stream_lane", (Prover.keyGrid D.ends).2), ("sp_digits", D.digits.map Prover.count),
+    ("wots_chain", D.values.flatMap Prover.bytesCells)]
 
 /-- **One layer's hints** are its entries, then its path's siblings; it reaches the climb from its
 key. -/
@@ -351,8 +350,8 @@ theorem eFors_streams : ∀ p ∈ (List.range 16).flatMap (eFors pk m σ), p.1 �
 theorem slHints_streams (D : SlData) :
     ∀ p ∈ slHints D, p.1 ∈ ["sp_ctr", "sp_stream", "sp_stream_lane", "sp_digits", "wots_chain"] := by
   intro p hp
-  simp only [slHints, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_map] at hp
-  rcases hp with (rfl | rfl | rfl | rfl) | ⟨_, -, rfl⟩ <;> simp
+  simp only [slHints, List.mem_cons, List.not_mem_nil, or_false] at hp
+  rcases hp with rfl | rfl | rfl | rfl | rfl <;> simp
 
 /-- **Entries reordered across distinct streams**: the guest's order and the hints', over
 entries named only by their streams. -/
