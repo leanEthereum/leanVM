@@ -66,6 +66,82 @@ impl Bytecode {
         })
     }
 
+    /// The prepared form: the IV and the grouped values, which [`Bytecode::from_prepared`] reads back without
+    /// hashing the bytecode or regrouping its values. Little-endian: `len` (u64), the IV (32 bytes), the block count
+    /// (u32), then per block its value count (u32) and per value the word (u64), its position count (u32) and the
+    /// positions (u16 each).
+    pub fn to_prepared(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend_from_slice(&(self.len as u64).to_le_bytes());
+        out.extend_from_slice(&self.fiat_shamir_iv.0);
+        out.extend_from_slice(&(self.blocks.len() as u32).to_le_bytes());
+        for block in &self.blocks {
+            out.extend_from_slice(&(block.len() as u32).to_le_bytes());
+            for (word, at) in block {
+                out.extend_from_slice(&word.0.to_le_bytes());
+                out.extend_from_slice(&(at.len() as u32).to_le_bytes());
+                at.iter().for_each(|i| out.extend_from_slice(&i.to_le_bytes()));
+            }
+        }
+        out
+    }
+
+    /// A bytecode from its prepared form ([`Bytecode::to_prepared`]), for a verifier that ships its programs: it
+    /// skips hashing the bytecode for the IV and grouping its values, most of a small program's verification cost.
+    ///
+    /// Only the form's shape is checked (sizes, positions in range, no zero value, no bytes left over), NOT that the
+    /// IV is the hash of these values nor that they encode a program. The caller vouches for the form, e.g. by
+    /// pinning a hash of it computed when it was made from [`Bytecode::new`].
+    pub fn from_prepared(bytes: &[u8]) -> Result<Self, VerifierError> {
+        let mut rest = bytes;
+        let mut take = |n: usize| -> Result<&[u8], VerifierError> {
+            require(rest.len() >= n, VerifierError::BytecodeShape)?;
+            let (head, tail) = rest.split_at(n);
+            rest = tail;
+            Ok(head)
+        };
+        let u32_at = |b: &[u8]| u32::from_le_bytes(b.try_into().expect("4 bytes")) as usize;
+        let len = u64::from_le_bytes(take(8)?.try_into().expect("8 bytes"));
+        require(
+            len.is_power_of_two() && len >> BUS_BITS <= 1 << MAX_LOG_BYTECODE && len >> BUS_BITS > 0,
+            VerifierError::BytecodeShape,
+        )?;
+        let len = len as usize;
+        let fiat_shamir_iv = Digest(take(32)?.try_into().expect("32 bytes"));
+        let block_len = len.min(1 << BLOCK_LOG);
+        let n_blocks = u32_at(take(4)?);
+        require(n_blocks == len / block_len, VerifierError::BytecodeShape)?;
+        let mut blocks = Vec::with_capacity(n_blocks);
+        for _ in 0..n_blocks {
+            let n_values = u32_at(take(4)?);
+            require(n_values <= block_len, VerifierError::BytecodeShape)?;
+            let mut members = Vec::with_capacity(n_values);
+            for _ in 0..n_values {
+                let word = u64::from_le_bytes(take(8)?.try_into().expect("8 bytes"));
+                let n_at = u32_at(take(4)?);
+                require(word != 0 && n_at > 0 && n_at <= block_len, VerifierError::BytecodeShape)?;
+                let at: Vec<u16> = take(2 * n_at)?
+                    .as_chunks::<2>()
+                    .0
+                    .iter()
+                    .map(|&b| u16::from_le_bytes(b))
+                    .collect();
+                require(
+                    at.iter().all(|&i| (i as usize) < block_len),
+                    VerifierError::BytecodeShape,
+                )?;
+                members.push((K(word), at));
+            }
+            blocks.push(members);
+        }
+        require(rest.is_empty(), VerifierError::BytecodeShape)?;
+        Ok(Self {
+            len,
+            fiat_shamir_iv,
+            blocks,
+        })
+    }
+
     pub fn len(&self) -> usize {
         self.len
     }
@@ -163,6 +239,16 @@ mod tests {
             let words: Vec<K> = stacked_bytecode.iter().map(|&word| K(word)).collect();
             let bytecode = Bytecode::new(&stacked_bytecode).expect("a program");
             assert_eq!(bytecode.evaluate(&point), multilinear_eval(&words, &point));
+            // The prepared form reads back to the same bytecode, and a cut or extended one is refused.
+            let prepared = bytecode.to_prepared();
+            let back = Bytecode::from_prepared(&prepared).expect("a prepared form");
+            assert_eq!(
+                (back.len(), back.fiat_shamir_iv()),
+                (bytecode.len(), bytecode.fiat_shamir_iv())
+            );
+            assert_eq!(back.evaluate(&point), bytecode.evaluate(&point));
+            assert!(Bytecode::from_prepared(&prepared[..prepared.len() - 1]).is_err());
+            assert!(Bytecode::from_prepared(&[prepared.as_slice(), &[0]].concat()).is_err());
         }
     }
 
