@@ -1,0 +1,486 @@
+module
+
+public import Kraken.X64.OmniSemantics
+public import StackOffsetsX64.TextLookup
+import all Kraken.Mem
+
+/-!
+# Steps of instruction forms and facts about memory
+
+The lemmas that the runs of the allocator, the sort entry, the panic paths and the divides share.
+
+* Register views: `get_low64`, `get_low32`, `get_low8` read a 64-, 32- or 8-bit view of a register, and
+  `set_low64`, `set_low32`, `set_low8` write one, in terms of `Reg64s.get64` and `Reg64s.set64`.
+* Flags: `borrows`, `differenceZero` and `isZero` give the carry and zero flags that Kraken computes as decisions
+  about the operands, and `flagIff` turns such a flag equation into an equivalence.
+* Steps: for one instruction form each, a lemma of the shape `step1 e ⟨s, pc⟩ P` from `P` at the state after the
+  instruction, for any executable that executes that instruction at `pc` (`TextLookup.Executes`). A lemma whose
+  instruction writes the status flags takes `P` for every value of the flags, with the flags that the run reads
+  given as equivalences (`testSelf64Step`, `cmp64RRStep`, `cmp64RIStep`, `or8RRStep`, `shrImm64Step`,
+  `testImm8Step`). A lemma whose instruction reads or writes memory takes the eight bytes it touches as a premise:
+  Kraken requires them present.
+* Runs: `stepThen` continues a run after one step.
+* Memory: `storeKeepsByte`, `storeKeepsLoad` and `storeKeepsPresent` give what an eight-byte store leaves alone,
+  `loadStoreSame` the load of the bytes just stored, `loadInt_isSome` when a load returns a value, and `toIntSmall`
+  the signed value of a word below `2 ^ 63`.
+-/
+
+@[expose] public section
+
+namespace StackOffsetsX64.MachineSteps
+
+open TextLookup (Executes)
+
+/-! ## Register views -/
+
+/-- The 64-bit view of a register is the register. -/
+theorem get_low64 (regs : Reg64s) (r : Reg64) : regs.get (.low r .W64) = regs.get64 r := by
+  simp [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Width.bits]
+
+/-- The 32-bit view of a register is its low 32 bits. -/
+theorem get_low32 (regs : Reg64s) (r : Reg64) :
+    regs.get (.low r .W32) = (regs.get64 r).setWidth 32 := by
+  simp only [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Width.bits]
+  ext i hi
+  simp
+
+/-- The 8-bit view of a register is its low byte. -/
+theorem get_low8 (regs : Reg64s) (r : Reg64) :
+    regs.get (.low r .W8) = (regs.get64 r).setWidth 8 := by
+  simp only [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Width.bits]
+  ext i hi
+  simp
+
+/-- A write to the 64-bit view of a register writes the register. -/
+theorem set_low64 (regs : Reg64s) (r : Reg64) (v : BitVec 64) :
+    regs.set (.low r .W64) v = regs.set64 r v := rfl
+
+/-- A write to the 32-bit view of a register writes the value zero-extended to 64 bits. -/
+theorem set_low32 (regs : Reg64s) (r : Reg64) (v : BitVec 32) :
+    regs.set (.low r .W32) v = regs.set64 r (v.setWidth 64) := rfl
+
+/-- A write to the 8-bit view of a register replaces its low byte. -/
+theorem set_low8 (regs : Reg64s) (r : Reg64) (v : BitVec 8) :
+    regs.set (.low r .W8) v = regs.set64 r ((regs.get64 r).replaceLow v) := rfl
+
+/-! ## Flags -/
+
+/-- The borrow of `a - b`, as Kraken's carry flag computes it, is `a < b` unsigned. -/
+theorem borrows (a b : BitVec 64) :
+    ((a - b).unsigned != a.unsigned - b.unsigned) = decide (a.toNat < b.toNat) := by
+  have aBound := a.isLt
+  have bBound := b.isLt
+  by_cases lt : a.toNat < b.toNat <;> simp [lt, BitVec.unsigned] <;> omega
+
+/-- `a - b` is zero exactly when `a = b`. -/
+theorem differenceZero (a b : BitVec 64) : (a - b == BitVec.zero 64) = decide (a = b) := by
+  by_cases eq : a = b
+  · simp [eq]
+  · have : a - b ≠ 0#64 := by bv_omega
+    simp [eq, this, BitVec.zero_eq]
+
+/-- The zero test of a word, as a decision. -/
+theorem isZero (x : BitVec 64) : (x == 0#64) = decide (x = 0#64) := by
+  by_cases zero : x = 0#64 <;> simp [zero]
+
+/-- A flag that is the decision of `P` is set exactly when `P` holds. -/
+theorem flagIff {b : Bool} {P : Prop} [Decidable P] (h : b = decide P) : b = true ↔ P := by
+  rw [h]
+  exact decide_eq_true_iff
+
+/-! ## Steps of the instruction forms -/
+
+/-- Unfolds one instruction's interpretation down to its effects. -/
+local macro "interpret" : tactic => `(tactic| simp only [Directives.interp, Directive.interp, Instr.interp,
+  Operation.interp, Operand.interp, RegOrMem.interp, RelRegOrMem.interp, AddrExpr.interp, ConstExpr.interp!,
+  MachineData.load, MachineData.store, MachineData.set, MachineData.setReg, get_low64, get_low32, get_low8,
+  set_low64, set_low32, set_low8, Kraken.Effects.All, Kraken.Effects.All_require_read_access,
+  Kraken.Effects.All_require_write_access, Width.bits, Width.bytes])
+
+/-- Reduces a base-plus-index address with scale one and displacement zero to the sum of the registers. -/
+local macro "addressing" : tactic => `(tactic| simp only [BitVec.toAddressSize, BitVec.signed, BitVec.take,
+  AddressSize.address_size, Width.bits, BitVec.extractLsb'_eq_self, Int.cast_ofNat_Int, Int.mul_one,
+  BitVec.ofInt_add, BitVec.ofInt_toInt, show Int64.toInt 0 = 0 by decide, show BitVec.ofInt 64 0 = 0#64 by decide,
+  BitVec.add_zero, BitVec.zeroExtend_eq_setWidth, BitVec.setWidth_eq])
+
+section Forms
+
+variable {e : Executable} {pc : Int64} {n : Nat}
+
+/-- The step of `mov %r,%d` on 64-bit registers. -/
+theorem movRR64Step {d r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.mov (.reg (.low d .W64)) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 r) }, pc + .ofNat n⟩) : step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; exact post
+
+/-- The step of `mov %r,%d` on 32-bit registers: the low 32 bits of `r`, zero-extended, into `d`. -/
+theorem movRR32Step {d r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W32 (.mov (.reg (.low d .W32)) (.regOrMem (.reg (.low r .W32))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d (((s.regs.get64 r).setWidth 32).setWidth 64) }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; exact post
+
+/-- The step of `xor %r,%r` on a 32-bit register: the register zero, the flags any value. -/
+theorem xorSelf32Step {r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W32 (.xor (.reg (.low r .W32)) (.regOrMem (.reg (.low r .W32))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags, P ⟨{ s with regs := s.regs.set64 r 0, status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; intro af; simpa using post _
+
+/-- The step of a 64-bit load `mov disp(%rip),%d` from the address `a` that the displacement gives, when the
+eight bytes at `a` hold `v`. -/
+theorem loadRipStep {d : Reg64} {disp : Int64} {a : BitVec 64} {v : Int}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64
+      (.mov (.reg (.low d .W64)) (.regOrMem (.mem ⟨some .rip, none, .int64 disp⟩)))), n⟩)
+    (address : BitVec.ofInt 64 ((pc + .ofNat n).toInt + 0 + disp.toInt) = a)
+    (s : MachineData) (slot : s.dmem.loadInt a 8 = some v) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d (BitVec.ofInt 64 v) }, pc + .ofNat n⟩) : step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; simp only [BitVec.zeroExtend_eq_setWidth, BitVec.setWidth_eq, address, slot]; exact post
+
+/-- The step of a 64-bit store `mov %r,disp(%rip)` to the address `a` that the displacement gives, when the
+eight bytes at `a` are present. -/
+theorem storeRipStep {r : Reg64} {disp : Int64} {a : BitVec 64} {old : Int}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64
+      (.mov (.mem ⟨some .rip, none, .int64 disp⟩) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (address : BitVec.ofInt 64 ((pc + .ofNat n).toInt + 0 + disp.toInt) = a)
+    (s : MachineData) (slot : s.dmem.loadInt a 8 = some old) (P : MachineState → Prop)
+    (post : P ⟨{ s with dmem := s.dmem.storeInt a 8 (s.regs.get64 r).toInt }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; simp only [BitVec.zeroExtend_eq_setWidth, BitVec.setWidth_eq, address, slot]; exact post
+
+/-- The step of a conditional jump `jcc` to the label `name`, bound to `target`: `target` when the condition
+holds, the next row otherwise. -/
+theorem jccStep {aw w : Width} {cc : CondCode} {name : Label} {target : Int64}
+    (h : Executes e pc ⟨.instr (.regular aw w (.jcc cc name)), n⟩) (label : e.labels.label? name = some target)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨s, bif cc.interp s.status then target else pc + .ofNat n⟩) : step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret
+  rw [@Kraken.Labels.label!_of_label? e.labels _ _ label]
+  revert post; cases cc.interp s.status <;> exact id
+
+/-- The step of `jmp` to the label `name`, bound to `target`. -/
+theorem jmpLabelStep {name : Label} {target : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64
+      (.jmp (.rel (.sub (.label name) .after_current_instruction)))), n⟩)
+    (label : e.labels.label? name = some target) (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨s, target⟩) : step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret
+  rw [@Kraken.Labels.label!_of_label? e.labels _ _ label]
+  simpa [_root_.Int64.add_sub_cancel_left] using post
+
+/-- The step of `sub %r,%d` on 64-bit registers, the flags any value. -/
+theorem sub64RRStep {d r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.sub (.reg (.low d .W64)) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 d - s.regs.get64 r), status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; exact post _
+
+/-- The step of `add %r,%d` on 64-bit registers, the flags any value. -/
+theorem add64RRStep {d r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.add (.reg (.low d .W64)) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 r + s.regs.get64 d), status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; exact post _
+
+/-- The step of `add $k,%d` on a 64-bit register, the flags any value. -/
+theorem addImm64Step {d : Reg64} {k : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.add (.reg (.low d .W64)) (.imm (.int64 k)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      P ⟨{ s with regs := s.regs.set64 d (k.toBitVec + s.regs.get64 d), status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; simpa using post _
+
+/-- The step of `test %r,%r` on a 64-bit register: the zero flag set exactly when the register is zero. -/
+theorem testSelf64Step {r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.test (.reg (.low r .W64)) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags, (status.zf = true ↔ s.regs.get64 r = 0) →
+      P ⟨{ s with status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; intro af
+  exact post _ (flagIff (by simp only [StatusFlags.from_result, BitVec.and_self, BitVec.zero_eq, isZero]; rfl))
+
+/-- The step of `cmovcc %r,%d` on 64-bit registers: `r` into `d` when the condition holds. -/
+theorem cmovStep {cc : CondCode} {d r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.cmovcc cc (.low d .W64) (.reg (.low r .W64)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨{ s with
+      regs := s.regs.set64 d (bif cc.interp s.status then s.regs.get64 r else s.regs.get64 d) }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; revert post; cases cc.interp s.status <;> exact id
+
+/-- The step of `cmp %b,%a` on 64-bit registers: the carry flag set exactly when `a < b` unsigned, the zero flag
+exactly when `a = b`. -/
+theorem cmp64RRStep {a b : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.cmp (.reg (.low a .W64)) (.regOrMem (.reg (.low b .W64))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      (status.cf = true ↔ (s.regs.get64 a).toNat < (s.regs.get64 b).toNat) →
+      (status.zf = true ↔ s.regs.get64 a = s.regs.get64 b) → P ⟨{ s with status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret
+  exact post _ (flagIff (borrows _ _)) (flagIff (by simp only [StatusFlags.from_result, differenceZero]))
+
+/-- The step of `cmp $k,%a` on a 64-bit register: the carry flag set exactly when `a < k` unsigned, the zero flag
+exactly when `a = k`. -/
+theorem cmp64RIStep {a : Reg64} {k : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.cmp (.reg (.low a .W64)) (.imm (.int64 k)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      (status.cf = true ↔ (s.regs.get64 a).toNat < k.toBitVec.toNat) →
+      (status.zf = true ↔ s.regs.get64 a = k.toBitVec) → P ⟨{ s with status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret
+  refine post _ (flagIff ?_) (flagIff ?_)
+  · simp only [StatusFlags.from_result, Int64.toBitVec, BitVec.truncate, BitVec.setWidth_eq]
+    exact borrows _ _
+  · simp only [StatusFlags.from_result, differenceZero, BitVec.truncate_eq_setWidth, BitVec.setWidth_eq]
+
+/-- The step of `setcc %r` on an 8-bit register: the low byte of `r` one when the condition holds, else zero. -/
+theorem setccStep {cc : CondCode} {r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W8 (.setcc cc (.reg (.low r .W8)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨{ s with
+      regs := s.regs.set64 r ((s.regs.get64 r).replaceLow (BitVec.ofNat 8 (cc.interp s.status).toNat)) },
+      pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; exact post
+
+/-- The step of `or %r,%d` on 8-bit registers: the zero flag set exactly when the result is zero. -/
+theorem or8RRStep {d r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W8 (.or (.reg (.low d .W8)) (.regOrMem (.reg (.low r .W8))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      (status.zf = true ↔ (s.regs.get64 d).setWidth 8 ||| (s.regs.get64 r).setWidth 8 = 0) →
+      P ⟨{ s with regs := s.regs.set64 d ((s.regs.get64 d).replaceLow
+        ((s.regs.get64 d).setWidth 8 ||| (s.regs.get64 r).setWidth 8)), status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; intro af
+  exact post _ (flagIff (by simp only [StatusFlags.from_result, Bool.beq_eq_decide_eq]; rfl))
+
+/-- The step of `ret`, when the eight bytes at RSP hold the return address `ra`: RSP eight up, at `ra`. -/
+theorem retStep {ra : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 .ret), n⟩)
+    (s : MachineData) (slot : s.dmem.loadInt s.regs.rsp.toBitVec 8 = some (ra.toBitVec.toNat : Int))
+    (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := { s.regs with rsp := s.regs.rsp + 8 } }, ra⟩) : step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret
+  simp only [Reg64s.get64, slot]
+  simpa [Kraken.Effects.All, Reg64s.set64] using post
+
+/-- The step of `shr $k,%d` on a 64-bit register, for a count of 32: the zero flag set exactly when the result is
+zero. -/
+theorem shrImm64Step {d : Reg64} {k : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.shr (.reg (.low d .W64)) (.imm8 (.int64 k)))), n⟩)
+    (count : (k.toBitVec.take 8).toNat &&& 63 = 32) (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags, (status.zf = true ↔ (s.regs.get64 d).toNat / 2 ^ 32 = 0) →
+      P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 d >>> 32), status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret
+  simp only [ShiftCountExpr.interpMasked, ShiftCountExpr.interp, ConstExpr.interp!, count]
+  intro af of
+  refine post _ (flagIff ?_)
+  simp only [StatusFlags.from_result, Bool.beq_eq_decide_eq, BitVec.zero_eq]
+  rw [decide_eq_decide, show BitVec.ushiftRight (s.regs.get64 d) 32 = s.regs.get64 d >>> 32 from rfl,
+    ← BitVec.toNat_inj, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  simp
+
+/-- The step of `and $k,%d` on a 32-bit register, the flags any value. -/
+theorem andImm32Step {d : Reg64} {k : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W32 (.and (.reg (.low d .W32)) (.imm (.int64 k)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      P ⟨{ s with
+        regs := s.regs.set64 d (((s.regs.get64 d).setWidth 32 &&& k.toBitVec.truncate 32).setWidth 64)
+        status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; intro af; exact post _
+
+/-- The step of `mov $k,%d` on a 32-bit register: the low 32 bits of `k`, zero-extended. -/
+theorem movImm32Step {d : Reg64} {k : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W32 (.mov (.reg (.low d .W32)) (.imm (.int64 k)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d ((k.toBitVec.truncate 32).setWidth 64) }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; exact post
+
+/-- The step of `mov $k,%d` on a 64-bit register. -/
+theorem movImm64Step {d : Reg64} {k : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.mov (.reg (.low d .W64)) (.imm (.int64 k)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d k.toBitVec }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; simpa using post
+
+/-- The step of `lea (%b,%i,1),%d`: the sum of `b` and `i` into `d`. -/
+theorem leaIndexStep {d b i : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64
+      (.lea (.low d .W64) ⟨some (.reg b), some ⟨i, .W8⟩, .int64 0⟩)), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 b + s.regs.get64 i) }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret
+  addressing
+  exact post
+
+/-- The step of `jmp *disp(%rip)` through the slot `a` that the displacement gives, when the eight bytes at `a`
+hold `target`. -/
+theorem jmpRipStep {disp : Int64} {a : BitVec 64} {target : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.jmp (.mem ⟨some .rip, none, .int64 disp⟩))), n⟩)
+    (address : BitVec.ofInt 64 ((pc + .ofNat n).toInt + 0 + disp.toInt) = a)
+    (s : MachineData) (slot : s.dmem.loadInt a 8 = some (target.toBitVec.toNat : Int)) (P : MachineState → Prop)
+    (post : P ⟨s, target⟩) : step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; simp only [BitVec.zeroExtend_eq_setWidth, BitVec.setWidth_eq, address, slot]
+  simpa [Kraken.Effects.All] using post
+
+/-- The step of `or %r,%d` on 32-bit registers, the flags any value. -/
+theorem orRR32Step {d r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W32 (.or (.reg (.low d .W32)) (.regOrMem (.reg (.low r .W32))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      P ⟨{ s with
+        regs := s.regs.set64 d (((s.regs.get64 d).setWidth 32 ||| (s.regs.get64 r).setWidth 32).setWidth 64)
+        status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; intro af; exact post _
+
+/-- The step of `test $k,%r` on an 8-bit register: the zero flag set exactly when the low byte of `r` and `k` have
+no bit in common. -/
+theorem testImm8Step {r : Reg64} {k : Int64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W8 (.test (.reg (.low r .W8)) (.imm (.int64 k)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      (status.zf = true ↔ (s.regs.get64 r).setWidth 8 &&& k.toBitVec.truncate 8 = 0) →
+      P ⟨{ s with status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; intro af
+  exact post _ (flagIff (by simp only [StatusFlags.from_result, Bool.beq_eq_decide_eq]; rfl))
+
+/-- The step of `movzbl %r,%d`: the low byte of `r`, zero-extended, into `d`. -/
+theorem movzx8Step {d r : Reg64}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W32 (.movzx (.reg (.low d .W32)) (.reg (.low r .W8)))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : P ⟨{ s with regs := s.regs.set64 d ((((s.regs.get64 r).setWidth 8).setWidth 32).setWidth 64) },
+      pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; exact post
+
+/-- The step of `imul %r,%d` on 64-bit registers, the flags any value. -/
+theorem imul64RRStep {d r : Reg64}
+    (h : Executes e pc
+      ⟨.instr (.regular .W64 .W64 (.imul none (.reg (.low d .W64)) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (s : MachineData) (P : MachineState → Prop)
+    (post : ∀ status : StatusFlags,
+      P ⟨{ s with regs := s.regs.set64 d (s.regs.get64 d * s.regs.get64 r), status }, pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; intro sf zf af pf; exact post _
+
+/-- The step of `nop`. -/
+theorem nopStep {k : Nat}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64 (.nop k)), n⟩)
+    (s : MachineData) (P : MachineState → Prop) (post : P ⟨s, pc + .ofNat n⟩) : step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; exact post
+
+/-- The step of a 64-bit store `mov %r,(%b,%i,1)`, when the eight bytes at `b + i` are present. -/
+theorem storeIndex64Step {r b i : Reg64} {old : Int}
+    (h : Executes e pc ⟨.instr (.regular .W64 .W64
+      (.mov (.mem ⟨some (.reg b), some ⟨i, .W8⟩, .int64 0⟩) (.regOrMem (.reg (.low r .W64))))), n⟩)
+    (s : MachineData) (slot : s.dmem.loadInt (s.regs.get64 b + s.regs.get64 i) 8 = some old)
+    (P : MachineState → Prop)
+    (post : P ⟨{ s with dmem := s.dmem.storeInt (s.regs.get64 b + s.regs.get64 i) 8 (s.regs.get64 r).toInt },
+      pc + .ofNat n⟩) :
+    step1 e ⟨s, pc⟩ P := by
+  rw [h]; interpret; addressing
+  simp only [slot]
+  exact post
+
+end Forms
+
+/-! ## Runs -/
+
+/-- A run reaches `post` from `s` when every state that one step from `s` can reach runs to `post`. -/
+theorem stepThen {e : Executable} {post : MachineState → Prop} {s : MachineState}
+    (h : step1 e s (Eventually (step1 e) post)) : Eventually (step1 e) post s :=
+  .step s _ h fun _ h => h
+
+/-! ## Memory -/
+
+/-- An eight-byte store at `start` leaves the byte at `address` unchanged when `address` is not among the eight
+bytes from `start`, modulo `2 ^ 64`. -/
+theorem storeKeepsByte (m : DataMem) (start address : BitVec 64) (value : Int)
+    (outside : 8 ≤ (address - start).toNat) : (m.storeInt start 8 value).get? address = m.get? address := by
+  change (m ∪ (Int.toBytes 8 value).At start)[address]? = m[address]?
+  rw [Std.ExtHashMap.getElem?_union, get?_At]
+  · rw [List.getElem?_eq_none (by simpa [Int.toBytes_length] using outside)]
+    rfl
+  · simp [Int.toBytes_length]
+
+/-- An eight-byte store at `start` leaves the eight-byte load at `address` unchanged when the two ranges are
+apart and the higher one ends below `2 ^ 64`. -/
+theorem storeKeepsLoad (m : DataMem) (start address : BitVec 64) (value : Int)
+    (apart : address.toNat + 8 ≤ start.toNat ∧ start.toNat + 8 ≤ 2 ^ 64 ∨
+      start.toNat + 8 ≤ address.toNat ∧ address.toNat + 8 ≤ 2 ^ 64) :
+    (m.storeInt start 8 value).loadInt address 8 = m.loadInt address 8 := by
+  simp only [Mem.loadInt, Mem.loadBytes]
+  congr 2
+  apply List.map_congr_left
+  intro i hi
+  apply storeKeepsByte
+  have below : i < 8 := List.mem_range.mp hi
+  have := address.isLt
+  have := start.isLt
+  simp only [BitVec.toNat_sub, BitVec.toNat_add, BitVec.toNat_ofNat]
+  omega
+
+/-- A store keeps every byte that is present present. -/
+theorem storeKeepsPresent {m : DataMem} {address : BitVec 64} (present : (m.get? address).isSome)
+    (start : BitVec 64) (n : Nat) (value : Int) : ((m.storeInt start n value).get? address).isSome := by
+  simp only [Mem.storeInt, Mem.storeBytes, Std.ExtHashMap.get?_eq_getElem?] at present ⊢
+  change (m ∪ _)[_]?.isSome = true
+  rw [Std.ExtHashMap.getElem?_union]
+  simp [present]
+
+/-- The eight-byte load at `a` after an eight-byte store of `v` at `a` reads the bytes of `v`. -/
+theorem loadStoreSame (m : DataMem) (a : BitVec 64) (v : Int) :
+    (m.storeInt a 8 v).loadInt a 8 =
+      (((List.range 8).map fun i => (Int.toBytes 8 v)[i]?).mapM id).map Int.ofBytes := by
+  simp only [Mem.loadInt, Mem.loadBytes]
+  congr 2
+  apply List.map_congr_left
+  intro i hi
+  have below : i < 8 := List.mem_range.mp hi
+  change (m ∪ (Int.toBytes 8 v).At a)[a + BitVec.ofNat 64 i]? = _
+  rw [Std.ExtHashMap.getElem?_union, get?_At _ _ _ (by simp [Int.toBytes_length])]
+  have offset : (a + BitVec.ofNat 64 i - a).toNat = i := by
+    rw [BitVec.add_comm a, BitVec.add_sub_cancel, BitVec.toNat_ofNat]; omega
+  rw [offset, List.getElem?_eq_getElem (by simp [Int.toBytes_length]; omega)]
+  rfl
+
+/-- `mapM` over a list succeeds exactly when `f` succeeds on every element. -/
+theorem mapM_isSome {α β : Type} (f : α → Option β) : ∀ {l : List α},
+    (l.mapM f).isSome ↔ ∀ x ∈ l, (f x).isSome
+  | [] => by simp
+  | x :: l => by
+    rw [List.mapM_cons]
+    cases h : f x <;> simp [h, ← mapM_isSome f (l := l)]
+    cases l.mapM f <;> simp
+
+/-- A load of `n` bytes at `a` returns a value exactly when each of the bytes from `a` is present. -/
+theorem loadInt_isSome {m : DataMem} {a : BitVec 64} {n : Nat} :
+    (m.loadInt a n).isSome ↔ ∀ i < n, (m.get? (a + BitVec.ofNat 64 i)).isSome := by
+  simp only [Mem.loadInt, Mem.loadBytes, Option.isSome_map, List.mapM_map, Function.comp_def, id, mapM_isSome,
+    List.mem_range]
+
+/-- The signed value of a word below `2 ^ 63` is its unsigned value. -/
+theorem toIntSmall (x : BitVec 64) (small : x.toNat < 2 ^ 63) : x.toInt = x.toNat := by
+  rw [BitVec.toInt_eq_toNat_cond]; simp; omega
+
+end StackOffsetsX64.MachineSteps

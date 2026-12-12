@@ -4,6 +4,7 @@ public import Kraken.X64.OmniSemantics
 public import Kraken.X64.Parser
 public import StackOffsetsX64.Body
 public import StackOffsetsX64.DivSteps
+import StackOffsetsX64.MachineSteps
 import all Kraken.Mem
 public import StackOffsetsX64.TextLookup
 
@@ -71,6 +72,7 @@ its heap branch, or `drift::sort` after the divide.
 namespace StackOffsetsX64.SortEntry
 
 open StackOffsetsX64.DivSteps (divqRsi)
+open MachineSteps
 
 /-- The 26 rows of the linked prefix of `driftsort_main`, from `0x4006e0` through the call at `0x40073f`: each
 row's address and its sized directive. The call's displacement `0x8c` reaches `0x4007d0` from `0x400744`. -/
@@ -153,36 +155,23 @@ theorem sortEntryBranchTargets :
       (sortEntryLabels.lookup name).map (pc, ·)) = [(0x400725, 0x400753)] := by
   decide +kernel
 
-private theorem stepThen {e : Executable} {post : MachineState → Prop} {s : MachineState}
-    (step : step1 e s (Eventually (step1 e) post)) : Eventually (step1 e) post s :=
-  .step s _ step (fun _ next => next)
-
 /-- Every byte of the `size` bytes below `top`, from `top - size` to `top - 1`, is present in `m`. The theorems take
 for `size` the span down to the run's lowest store. -/
 def StackPresent (m : DataMem) (top : BitVec 64) (size : Nat) : Prop :=
   ∀ k, 1 ≤ k → k ≤ size → (m.get? (top - BitVec.ofNat 64 k)).isSome
 
-private theorem mapMSome (l : List (Option UInt8)) (h : ∀ x ∈ l, x.isSome) : ∃ bs, l.mapM id = some bs := by
-  induction l with
-  | nil => exact ⟨[], rfl⟩
-  | cons x xs ih =>
-    obtain ⟨b, hb⟩ := Option.isSome_iff_exists.mp (h x List.mem_cons_self)
-    obtain ⟨bs, hbs⟩ := ih fun y hy => h y (List.mem_cons_of_mem _ hy)
-    exact ⟨b :: bs, by simp [List.mapM_cons, hb, hbs]⟩
-
 private theorem loadPresent (m : DataMem) (top : BitVec 64) (size : Nat) (stack : StackPresent m top size)
     (addr : BitVec 64) (k bytes : Nat) (at_ : addr = top - BitVec.ofNat 64 k) (fits : bytes ≤ k)
     (inside : k ≤ size) : ∃ v, m.loadInt addr bytes = some v := by
-  obtain ⟨bs, hbs⟩ := mapMSome ((List.range bytes).map fun i => m.get? (addr + BitVec.ofNat 64 i)) (by
-    intro x hx
-    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hx
-    have hi := List.mem_range.mp hi
-    have := stack (k - i) (by omega) (by omega)
-    rw [at_]
-    have eq : top - BitVec.ofNat 64 k + BitVec.ofNat 64 i = top - BitVec.ofNat 64 (k - i) := by
-      bv_omega
-    rw [eq]; exact this)
-  exact ⟨Int.ofBytes bs, by simp only [Mem.loadInt, Mem.loadBytes, hbs, Option.map_some]⟩
+  refine Option.isSome_iff_exists.mp (loadInt_isSome.mpr fun i hi => ?_)
+  have eq : top - BitVec.ofNat 64 k + BitVec.ofNat 64 i = top - BitVec.ofNat 64 (k - i) := by
+    bv_omega
+  rw [at_, eq]
+  exact stack (k - i) (by omega) (by omega)
+
+private theorem stackStore {m : DataMem} {top : BitVec 64} {size : Nat} (stack : StackPresent m top size)
+    (a : BitVec 64) (n : Nat) (v : Int) : StackPresent (m.storeInt a n v) top size :=
+  fun k low high => storeKeepsPresent (stack k low high) a n v
 
 private theorem storeBelow (s : MachineData) (top : BitVec 64) (size : Nat)
     (stack : StackPresent s.dmem top size) (addr : BitVec 64) (k : Nat) (at_ : addr = top - BitVec.ofNat 64 k)
@@ -193,42 +182,6 @@ private theorem storeBelow (s : MachineData) (top : BitVec 64) (size : Nat)
   unfold MachineData.store
   rw [Kraken.Effects.All_require_write_access]
   simp only [hold]
-
-private theorem stackStore {m : DataMem} {top : BitVec 64} {size : Nat} (stack : StackPresent m top size)
-    (a : BitVec 64) (n : Nat) (v : Int) : StackPresent (m.storeInt a n v) top size := by
-  intro k low high
-  have := stack k low high
-  simp only [Mem.storeInt, Mem.storeBytes, Std.ExtHashMap.get?_eq_getElem?] at this ⊢
-  change (m ∪ _)[_]?.isSome = true
-  rw [Std.ExtHashMap.getElem?_union]
-  simp [this]
-
-private theorem getLow64 (regs : Reg64s) (r : Reg64) : regs.get (.low r .W64) = regs.get64 r := by
-  simp [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Width.bits]
-
-private theorem getLow32 (regs : Reg64s) (r : Reg64) :
-    regs.get (.low r .W32) = (regs.get64 r).setWidth 32 := by
-  simp [Reg64s.get, Reg.base, Reg.offset, BitVec.take, BitVec.drop, Width.bits, BitVec.setWidth_eq_extractLsb']
-
-private theorem setLow64 (regs : Reg64s) (r : Reg64) (v : BitVec 64) :
-    regs.set (.low r .W64) v = regs.set64 r v := rfl
-
-private theorem setLow32 (regs : Reg64s) (r : Reg64) (v : BitVec 32) :
-    regs.set (.low r .W32) v = regs.set64 r (v.setWidth 64) := rfl
-
-private theorem setLow8 (regs : Reg64s) (r : Reg64) (v : BitVec 8) :
-    regs.set (.low r .W8) v = regs.set64 r ((regs.get64 r).replaceLow v) := rfl
-
-private theorem borrow (a b : BitVec 64) :
-    ((a - b).unsigned != a.unsigned - b.unsigned) = decide (a.toNat < b.toNat) := by
-  simp only [BitVec.unsigned, BitVec.toNat_sub]
-  by_cases h : a.toNat < b.toNat
-  · have := b.isLt
-    simp only [h, decide_true, bne_iff_ne, ne_eq]
-    omega
-  · have := a.isLt
-    simp only [h, decide_false, bne_eq_false_iff_eq]
-    omega
 
 private theorem cmovbeKeeps (x : BitVec 64) :
     (if (decide (x.toNat < (x - x.ushiftRight 1).toNat) || x - (x - x.ushiftRight 1) == BitVec.zero 64) = true
@@ -254,15 +207,15 @@ private theorem forgetStatus {e : Executable} {post : MachineState → Prop} {re
 local macro "sort_step" placed:ident i:num : tactic => `(tactic| (
   refine stepThen ((TextLookup.RowsAt.executes $placed (i := $i) rfl _ _).mpr ?_)
   simp only [Directives.interp, Directive.interp, Instr.interp, Operation.interp, Operand.interp,
-    RegOrMem.interp, MachineData.set, MachineData.setReg, Kraken.Effects.All, getLow64, getLow32, setLow64,
-    setLow32, Reg64s.get64, Reg64s.set64, Width.bytesv, Width.bytes, Width.bits, UInt64.toBitVec_ofBitVec,
+    RegOrMem.interp, MachineData.set, MachineData.setReg, Kraken.Effects.All, get_low64, get_low32, set_low64,
+    set_low32, Reg64s.get64, Reg64s.set64, Width.bytesv, Width.bytes, Width.bits, UInt64.toBitVec_ofBitVec,
     ConstExpr.interp!, Int64.toBitVec_ofNat, BitVec.truncate_eq_setWidth, BitVec.setWidth_eq, BitVec.sub_sub,
     BitVec.reduceAdd, AddrExpr.interp, BitVec.toAddressSize, AddressSize.address_size, BitVec.signed, Int.add_zero,
     BitVec.zeroExtend_eq_setWidth, BitVec.ofInt_add, BitVec.ofInt_toInt, Int64.toInt_ofNat, BitVec.ofInt_ofNat,
     Int64.size, Int.reduceBmod, Int.cast_ofNat_Int, Int.reduceNatCast, BitVec.take, BitVec.extractLsb'_eq_self,
     BitVec.add_zero, ShiftCountExpr.interpMasked, ShiftCountExpr.interp, BitVec.reduceExtractLsb',
     BitVec.reduceToNat, Nat.reduceAnd, Nat.reduceBEq, Nat.reduceLT, ↓reduceIte, Bool.false_eq_true, Nat.reduceSub,
-    beq_self_eq_true, CondCode.interp, StatusFlags.from_result, borrow, setLow8, BitVec.xor_self,
+    beq_self_eq_true, CondCode.interp, StatusFlags.from_result, borrows, set_low8, BitVec.xor_self,
     RelRegOrMem.interp]))
 
 /-- Reduces a store `k` bytes below `top`, inside the stack that `stack` makes present, to `Mem.storeInt`. -/

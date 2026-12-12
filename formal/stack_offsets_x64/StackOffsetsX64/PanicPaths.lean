@@ -3,6 +3,7 @@ module
 public import Kraken.X64.OmniSemantics
 public import Kraken.X64.Parser
 public import StackOffsetsX64.Body
+import StackOffsetsX64.MachineSteps
 public import StackOffsetsX64.TextLookup
 import all Kraken.Mem
 
@@ -76,6 +77,8 @@ the rows from file bytes: the correspondence rests on the encoding replay (`repl
 @[expose] public section
 
 namespace StackOffsetsX64.PanicPaths
+
+open MachineSteps (loadInt_isSome storeKeepsPresent)
 
 /-- The 13 rows of the four linked panic ranges: each row's address and its sized directive. The row at
 `0x400580` is the raw `ud2` bytes `0f 0b`. -/
@@ -179,19 +182,6 @@ private theorem callStep [Kraken.Labels] (s : MachineData) (pc rel : Int64)
 private def Below (m : DataMem) (top : BitVec 64) (n : Nat) : Prop :=
   ∀ i < n, (m.get? (top - BitVec.ofNat 64 (i + 1))).isSome
 
-private theorem mapM_isSome {α β : Type} (f : α → Option β) : ∀ {l : List α},
-    (l.mapM f).isSome ↔ ∀ x ∈ l, (f x).isSome
-  | [] => by simp
-  | x :: l => by
-    rw [List.mapM_cons]
-    cases h : f x <;> simp [h, ← mapM_isSome f (l := l)]
-    cases l.mapM f <;> simp
-
-private theorem loadInt_isSome {m : DataMem} {a : BitVec 64} {n : Nat} :
-    (m.loadInt a n).isSome ↔ ∀ i < n, (m.get? (a + BitVec.ofNat 64 i)).isSome := by
-  simp only [Mem.loadInt, Mem.loadBytes, Option.isSome_map, List.mapM_map, Function.comp_def, id, mapM_isSome,
-    List.mem_range]
-
 private theorem below_of_loadInt {m : DataMem} {top : BitVec 64} {n : Nat}
     (present : (m.loadInt (top - BitVec.ofNat 64 n) n).isSome) : Below m top n := by
   intro i below
@@ -208,13 +198,8 @@ private theorem below_mono {m : DataMem} {top : BitVec 64} {n k : Nat} (present 
   fun i below => present i (by omega)
 
 private theorem below_store {m : DataMem} {top : BitVec 64} {n : Nat} (b : BitVec 64) (k : Nat) (v : Int)
-    (present : Below m top n) : Below (m.storeInt b k v) top n := by
-  intro i below
-  change ((m ∪ (Int.toBytes k v).At b)[top - BitVec.ofNat 64 (i + 1)]?).isSome
-  rw [Std.ExtHashMap.getElem?_union]
-  have byte := present i below
-  simp only [Std.ExtHashMap.get?_eq_getElem?] at byte
-  cases ((Int.toBytes k v).At b)[top - BitVec.ofNat 64 (i + 1)]? <;> simp [byte]
+    (present : Below m top n) : Below (m.storeInt b k v) top n :=
+  fun i below => storeKeepsPresent (present i below) b k v
 
 private theorem below_sub {m : DataMem} {top : BitVec 64} {n : Nat} (present : Below m top (n + 8)) :
     Below m (top - 8) n := by
