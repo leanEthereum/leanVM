@@ -107,7 +107,7 @@ theorem vt_tail_bcR (k : ℕ) :
         (((H.kidsIn0 B fs).tailSq k).2.state, (H.kidsIn0 B fs).c0 k + ((H.kidsIn0 B fs).tailSq k).1 *
           (((H.kidsIn0 B fs).tailSC k).2 + (1 + ((H.kidsIn0 B fs).tailSq k).1) * (H.kidsIn0 B fs).c2 k)) := rfl
     have e2 : (H.kidsIn0 B fs).tailSC (k + 1) = ((H.bcR (k + 1 + 1)).1.state, (H.bcR (k + 1 + 1)).2) := by
-      rw [e1, ih.2, ih.1, (hc k).1, (hc k).2, tail_eval]
+      rw [e1, ih.2, ih.1, (hc k).1, (hc k).2, plain_eval]
       rfl
     refine ⟨e2, ?_⟩
     simp only [VtKidsIn.tailSq, e2, (hc (k + 1)).1, (hc (k + 1)).2]

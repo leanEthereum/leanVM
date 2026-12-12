@@ -24,7 +24,6 @@ import LeanVM.Guest.B1.Tables.Vt.Fresh
 import LeanVM.Guest.B1.Tables.Vt.Shared
 import LeanVM.Guest.B1.Tables.Vt.Pads
 import LeanVM.Guest.B1.Placement.Common
-import LeanVM.Guest.B1.Bits.Grind
 
 /-!
 # `verify_tables_holds`

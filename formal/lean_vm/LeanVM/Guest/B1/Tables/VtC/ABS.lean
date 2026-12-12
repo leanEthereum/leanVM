@@ -187,7 +187,7 @@ theorem vtAB_cw (h : H.Ok) (M : VtMem H B cert fs S₀ fp fps rd) {k : ℕ} (hk 
 theorem bcRec_succ_snd (S : Fs) (cl : E) (ws : List E) (j : ℕ) :
     (bcRec S cl ws (j + 1)).2 = ws.getD (2 * j) 0 + bcCh S cl ws j *
       ((bcRec S cl ws j).2 + (1 + bcCh S cl ws j) * ws.getD (2 * j + 1) 0) := by
-  rw [tail_eval]; rfl
+  rw [plain_eval]; rfl
 
 /-- **The share's values before the tail rounds**: the first round's run, cursor and claim, the slot
 point's first word. -/
