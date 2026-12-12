@@ -106,10 +106,10 @@ theorem vtQ_step (hr : r.Ok) :
   have e1 := params_get hpar (k := 1) (by decide) rfl
   have e17 := params_get hpar (k := 17) (by decide) rfl
   rw [hrt] at hrJ
-  have e2 : σ (.n (val% «verify_tables» "s85#0[2]")) = σI (.n 649) := by
+  have e2 : σ (.n (val% «verify_tables» "s87#0[2]")) = σI (.n 649) := by
     have := congrArg (·[2]?) hrJ
     simpa [Tables.vtRets] using this
-  have hz := hJ.atomAt (pos% «verify_tables» "s85#0[2]") (.copy (.n (val% «verify_tables» "s85#0[2]")) (.n (val% «verify_tables» "g_zc_n")))
+  have hz := hJ.atomAt (pos% «verify_tables» "s87#0[2]") (.copy (.n (val% «verify_tables» "s87#0[2]")) (.n (val% «verify_tables» "g_zc_n")))
     (by decide +kernel)
   simp only [Atom.Holds] at hz
   -- `verify_sub`'s values
