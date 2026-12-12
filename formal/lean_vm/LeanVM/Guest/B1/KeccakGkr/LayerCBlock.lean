@@ -45,10 +45,10 @@ theorem mem_atomsL {B : List Stmt} {a : Atom} : a ∈ atomsL B ↔ Stmt.atom a �
   · intro h
     exact ⟨_, h, rfl⟩
 
-/-- The values known in `K` by their equations: hinted limbs, constants without `y` limbs. -/
+/-- The values known in `K` by their equations: hinted limbs, constants in `K`. -/
 def inKVals (as : List Atom) : List ℕ := as.flatMap fun a ↦ match a with
   | .hint (.limbs _ ds) => ds.map V.idx
-  | .const d e => if e.limb 1 = 0 then [d.idx] else []
+  | .const d e => if IsInK e then [d.idx] else []
   | _ => []
 
 /-- An `assertInK` of two values known in `K`. -/
@@ -176,16 +176,20 @@ def fsKecB (z : ℕ) : Atom → Bool
       ins.drop 13 == zeroSlots z
   | _ => false
 
-/-- **An `fs_perm` `KECCAK` atom on an evaluated valuation** holds once its value slots are zero. -/
+/-- **An `fs_perm` `KECCAK` atom on an evaluated valuation** holds once its value slots are zero
+and the words it reads are `KECCAK` cells. -/
 theorem fsKec_holds {z : ℕ} {a : Atom} (h : fsKecB z a = true) (hg : Good rd S w σ a)
-    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) : a.Holds rd σ := by
+    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0)
+    (hk : ∀ ins outs f, a = .keccak ins outs f → ∀ v ∈ ins.take 13, (σ v).limb 2 = 0) :
+    a.Holds rd σ := by
   cases a with
   | keccak ins outs f =>
     simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
     obtain ⟨⟨⟨rfl, hl⟩, ho⟩, hd⟩ := h
+    have hk' := hk ins outs fsFlags rfl
     have e : ins = ins.take 13 ++ zeroSlots z := by rw [← hd, List.take_append_drop]
     rw [e] at hg ⊢
-    exact keccakA_complete (by simp [hl]) ho hg hz
+    exact keccakA_complete (by simp [hl]) ho hg hz hk'
   | _ => simp [fsKecB] at h
 
 end
