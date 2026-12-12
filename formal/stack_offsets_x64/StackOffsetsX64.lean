@@ -8,6 +8,7 @@ public import StackOffsetsX64.SortEntry
 public import StackOffsetsX64.Allocator
 public import StackOffsetsX64.AllocatorContracts
 public import StackOffsetsX64.BodyCalls
+public import StackOffsetsX64.Singleton
 
 /-!
 # An x86-64 test image of `stack_offsets`, over Kraken
@@ -57,6 +58,13 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   call, from the GOT slot and the block) and, for the zeroed call when the block fits, the GOT slot holds `memset`
   and the block's qwords are present; one state meets all these premises. From either return address with RAX zero
   and the 24 bytes below RSP present, the run reaches the first `ud2` at `0x400580`.
+- The run for one entry (`StackOffsetsX64.Singleton`): from `0x400120` with RSP `0x10010ff8`, RDI `0x405008`, the
+  length 1 and an input word holding an exponent `k` below 64, under explicit premises on the stack, the result
+  buffer, `NEXT`, the arena and the GOT slot, every run either returns to `0x400449` with RSP and the callee-saved
+  registers restored and the vector of the one offset 0 with log size `k` written through RDI, its block aligned, in
+  the free arena and apart from every other byte, which is unchanged, or, when the arena has no room for the two
+  blocks, reaches the first `ud2` at `0x400580` (`singletonOutcome`, `singletonReturns`); one state meets the
+  premises for each `k` (`singletonPremisesSatisfiable`).
 
 ## What is trusted
 
@@ -69,7 +77,9 @@ images `replay/check-image.py` checks outside Lean. The host calls of the stub a
 What `stack_offsets` computes; a safety property of every prefix of a run, since each theorem states what a run
 reaches or what a step gives; page permissions, which Kraken does not check, and the loader; that the body reaches
 its calls of `__rust_alloc` and `__rust_alloc_zeroed` in states that meet the premises of `BodyCalls`, and what it
-does after they return; the composition of its call of `driftsort_main` with the theorems about the sort entry; the
+does after they return, for an input of two or more entries, which the production callers pass and which takes the
+sort; the composition of the entry stub with the run for one entry, whose premises on `NEXT`, the GOT slot, the
+input word and the result buffer no premise on the image gives; the composition of its call of `driftsort_main` with the theorems about the sort entry; the
 `div %rsi` path of `__rust_alloc`; `memset`'s byte path; the insertion sort; and the rest of the sort code after the
 divide of `drift::sort`.
 
@@ -77,7 +87,7 @@ divide of `drift::sort`.
 
 The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
 `replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed directives with GNU as and
-compare them with the linked bytes. The 59 results that `README.md` presents are pinned below, and `check-all.sh`
+compare them with the linked bytes. The 62 results that `README.md` presents are pinned below, and `check-all.sh`
 names each of them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
@@ -349,3 +359,16 @@ on Lean's three standard axioms at most: a deleted or renamed result fails the b
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable
+
+/-- info: 'StackOffsetsX64.Singleton.singletonOutcome' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Singleton.singletonOutcome
+
+/-- info: 'StackOffsetsX64.Singleton.singletonReturns' depends on axioms: [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Singleton.singletonReturns
+
+/-- info: 'StackOffsetsX64.Singleton.singletonPremisesSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.Singleton.singletonPremisesSatisfiable

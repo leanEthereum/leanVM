@@ -425,7 +425,8 @@ stack_offsets_x64() {
     StackOffsetsX64.Allocator.rustAllocZeroedPremisesSatisfiable StackOffsetsX64.BodyCalls.fixtureTextAt \
     StackOffsetsX64.BodyCalls.bodyAllocCallReturns StackOffsetsX64.BodyCalls.bodyZeroedCallReturns \
     StackOffsetsX64.BodyCalls.bodyAllocNullReachesUd2 StackOffsetsX64.BodyCalls.bodyZeroedNullReachesUd2 \
-    StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable
+    StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable StackOffsetsX64.Singleton.singletonOutcome \
+    StackOffsetsX64.Singleton.singletonReturns StackOffsetsX64.Singleton.singletonPremisesSatisfiable
   replay stack_offsets_x64
 }
 
