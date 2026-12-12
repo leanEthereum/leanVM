@@ -173,13 +173,13 @@ def stackOf (μ : ℕ) (cs : List (Array K)) : Vector K (2 ^ μ) :=
 
 /-! ### 5. The execution -/
 
-/-- **The memory image of a stack**: `2^logMemory` words, word `i` the two limbs at cell `i` of
-the memory columns `MEMORY_0`, `MEMORY_1` (`layout.rs`), each at its placement's offset on the
-stack. -/
+/-- **The memory image of a stack**: `2^logMemory` words, word `i` the three limbs at cell `i` of
+the memory columns `MEMORY_0`, `MEMORY_1`, `MEMORY_2` (`layout.rs`), each at its placement's offset
+on the stack. -/
 def memoryImage (layout : Layout) {μ : ℕ} (q : Vector K (2 ^ μ)) : MemoryImage layout.logMemory :=
   fun i ↦
     let limb (column : ℕ) : K := q.getD ((layout.placement column).index + i) 0
-    E.ofLimbs (limb memory0) (limb memory1)
+    E.ofLimbs (limb memory0) (limb memory1) (limb memory2)
 
 /-- One step (`step`, computed) with the memory index `memIdx` and the bytecode index `codeIdx`:
 fetch the instruction at `pc`, then execute it (`executeWith`), reading the memory through
