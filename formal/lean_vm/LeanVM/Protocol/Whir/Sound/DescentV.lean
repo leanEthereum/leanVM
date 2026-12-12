@@ -34,11 +34,11 @@ section
 
 open LeanVM.Parameters LeanVM.Protocol.Whir Polynomial
 
-theorem limb_mul_ofK (a : E) (k : K) (i : Fin 2) : (a * ofK k).limb i = a.limb i * k := by
+theorem limb_mul_ofK (a : E) (k : K) (i : Fin 3) : (a * ofK k).limb i = a.limb i * k := by
   rw [← ofLimbs_limb a, ofK_eq_ofLimbs, mul_limbs]
   fin_cases i <;> simp
 
-theorem limb_sum {ι : Type*} (s : Finset ι) (f : ι → E) (i : Fin 2) :
+theorem limb_sum {ι : Type*} (s : Finset ι) (f : ι → E) (i : Fin 3) :
     (∑ j ∈ s, f j).limb i = ∑ j ∈ s, (f j).limb i := by
   classical
   induction s using Finset.induction_on with
@@ -74,13 +74,14 @@ theorem coeffOf_bitsToNat {κ : ℕ} (g : (Fin κ → Bool) → E) (u : Fin κ �
   rw [h, Equiv.symm_apply_apply]
 
 /-- The limbs of an array over `E`. -/
-def limbArr (i : Fin 2) (y : Array E) : Array K := y.map (·.limb i)
+def limbArr (i : Fin 3) (y : Array E) : Array K := y.map (·.limb i)
 
 /-- **The inverse additive transform over `E`**, limb by limb. -/
 def novelInvE (κ : ℕ) (y : Array E) : Array E :=
   let a := Extraction.novelInv κ (limbArr 0 y)
   let b := Extraction.novelInv κ (limbArr 1 y)
-  Array.ofFn fun j : Fin (2 ^ κ) ↦ E.ofLimbs (a.getD j 0) (b.getD j 0)
+  let c := Extraction.novelInv κ (limbArr 2 y)
+  Array.ofFn fun j : Fin (2 ^ κ) ↦ E.ofLimbs (a.getD j 0) (b.getD j 0) (c.getD j 0)
 
 /-- A polynomial's values on `U_κ`. -/
 noncomputable def valsU (κ : ℕ) (P : E[X]) : Array E :=
@@ -96,7 +97,7 @@ theorem lowMsg_eq_novelInvE {κ : ℕ} (hκ : κ ≤ 64) (P : E[X]) (u : Fin κ 
     rw [← eval_modByMonic_vanE hv, ← msgPoly_lowMsg hκ, eval_msgPoly]
     rw [← sum_cube_eq_range (fun j ↦ coeffOf g j * ofK (novelAt j (K.ofBits v)))]
     exact Finset.sum_congr rfl fun u' _ ↦ by rw [coeffOf_bitsToNat]
-  have hlimb : ∀ i : Fin 2, Extraction.novelInv κ (limbArr i (valsU κ P)) =
+  have hlimb : ∀ i : Fin 3, Extraction.novelInv κ (limbArr i (valsU κ P)) =
       Array.ofFn fun j : Fin (2 ^ κ) ↦ (coeffOf g j).limb i := by
     intro i
     refine Extraction.NovelProofs.novelInv_eval hκ (fun j ↦ (coeffOf g j).limb i) _
@@ -117,10 +118,9 @@ end
 
 The descent (`descendTrace`) carries polynomial tuples, but reads them only through their values
 on the level's domain: the agreement set of a round is where the values agree with the fold
-(`agreeV_valsT`), a round's near tuple is the decoder's, evaluated (`ValsDecoder`), the next
-level up is read through its low part, which is the inverse transform of its values on `U_κ`
-(`lowMsg_eq_novelInvE`), and its high part and the final polynomial are sums over the novel basis
-at the point. So the descent over values (`descendRoundsV`), which is computable, is the descent
+(`agreeV_valsT`), a round's tuple is the decoder's, evaluated (`ValsDecoder`), the next level up
+is read through its message, which is the inverse transform of its values on `U_κ`
+(`lowMsg_eq_novelInvE`), and the final polynomial is a sum over the novel basis at the point. So the descent over values (`descendRoundsV`), which is computable, is the descent
 with the decoder, evaluated (`descendRoundsV_eq`), and the step up a level over values (`upAt`) is
 the step's polynomial, evaluated (`upAt_eq`).
 -/
@@ -148,8 +148,8 @@ theorem agreeV_valsT (dom : Fin n ↪ E) {m : ℕ} (U : (Fin m → Bool) → E[X
 
 /-! ### Decoders over values -/
 
-/-- **A near-tuple decoder over values**: the decoder `D`'s output, evaluated on the domain. -/
-structure ValsDecoder (D : NearDecoder) where
+/-- **A tuple decoder over values**: the decoder `D`'s output, evaluated on the domain. -/
+structure ValsDecoder (D : ExactDecoder) where
   /-- The decoder over values. -/
   decV : ∀ {n m : ℕ}, (Fin n ↪ E) → ℕ → ((Fin (m + 1) → Bool) → Fin n → E) → Finset (Fin n) →
     Option ((Fin (m + 1) → Bool) → Fin n → E)
@@ -159,19 +159,19 @@ structure ValsDecoder (D : NearDecoder) where
 
 /-! ### Within a level -/
 
-variable {D : NearDecoder} (W : ValsDecoder D)
+variable {D : ExactDecoder} (W : ValsDecoder D)
 
 /-- **The descent within a level, over values.** -/
-def descendRoundsV (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (O : ℕ → Fin n → E)
-    (rs : List FoldRound) (m : ℕ) (V : (Fin m → Bool) → Fin n → E) :
+def descendRoundsV (dom : Fin n ↪ E) (d A : ℕ) (O : ℕ → Fin n → E)
+    (rs : List E) (m : ℕ) (V : (Fin m → Bool) → Fin n → E) :
     Option (Σ k, (Fin k → Bool) → Fin n → E) :=
   match _h : rs.getLast? with
   | none => some ⟨m, V⟩
-  | some r =>
-    let Q := rowsOf (m + 1) (foldsA dom rs.dropLast O)
-    let S := agreeV V (foldQ dom r.alpha r.beta Q)
-    if thr (rs.dropLast.length + 1) ≤ S.card then
-      (W.decV dom d Q S).bind fun T ↦ descendRoundsV dom d thr O rs.dropLast (m + 1) T
+  | some α =>
+    let Q := rowsOf (m + 1) (foldsA rs.dropLast O)
+    let S := agreeV V (foldQ α Q)
+    if A ≤ S.card then
+      (W.decV dom d Q S).bind fun T ↦ descendRoundsV dom d A O rs.dropLast (m + 1) T
     else none
 termination_by rs.length
 decreasing_by
@@ -180,18 +180,17 @@ decreasing_by
   have := List.length_pos_of_ne_nil this
   omega
 
-theorem descendRoundsV_nil (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (O : ℕ → Fin n → E) (m : ℕ)
-    (V : (Fin m → Bool) → Fin n → E) : descendRoundsV W dom d thr O [] m V = some ⟨m, V⟩ := by
+theorem descendRoundsV_nil (dom : Fin n ↪ E) (d A : ℕ) (O : ℕ → Fin n → E) (m : ℕ)
+    (V : (Fin m → Bool) → Fin n → E) : descendRoundsV W dom d A O [] m V = some ⟨m, V⟩ := by
   rw [descendRoundsV]; rfl
 
-theorem descendRoundsV_concat (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (O : ℕ → Fin n → E)
-    (rs : List FoldRound) (r : FoldRound) (m : ℕ) (V : (Fin m → Bool) → Fin n → E) :
-    descendRoundsV W dom d thr O (rs ++ [r]) m V =
-      if thr (rs.length + 1) ≤ (agreeV V (foldQ dom r.alpha r.beta
-          (rowsOf (m + 1) (foldsA dom rs O)))).card then
-        (W.decV dom d (rowsOf (m + 1) (foldsA dom rs O))
-          (agreeV V (foldQ dom r.alpha r.beta (rowsOf (m + 1) (foldsA dom rs O))))).bind
-          fun T ↦ descendRoundsV W dom d thr O rs (m + 1) T
+theorem descendRoundsV_concat (dom : Fin n ↪ E) (d A : ℕ) (O : ℕ → Fin n → E)
+    (rs : List E) (α : E) (m : ℕ) (V : (Fin m → Bool) → Fin n → E) :
+    descendRoundsV W dom d A O (rs ++ [α]) m V =
+      if A ≤ (agreeV V (foldQ α (rowsOf (m + 1) (foldsA rs O)))).card then
+        (W.decV dom d (rowsOf (m + 1) (foldsA rs O))
+          (agreeV V (foldQ α (rowsOf (m + 1) (foldsA rs O))))).bind
+          fun T ↦ descendRoundsV W dom d A O rs (m + 1) T
       else none := by
   rw [descendRoundsV]
   split
@@ -207,10 +206,10 @@ noncomputable def valsS (dom : Fin n ↪ E) (T : Σ k, (Fin k → Bool) → E[X]
   ⟨T.1, valsT dom T.2⟩
 
 /-- **The descent within a level over values is the decoder's, evaluated.** -/
-theorem descendRoundsV_eq (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (O : ℕ → Fin n → E) :
-    ∀ (rs : List FoldRound) (m : ℕ) (U : (Fin m → Bool) → E[X]),
-      descendRoundsV W dom d thr O rs m (valsT dom U) =
-        (descendRounds D dom d thr O rs m U).map (valsS dom) := by
+theorem descendRoundsV_eq (dom : Fin n ↪ E) (d A : ℕ) (O : ℕ → Fin n → E) :
+    ∀ (rs : List E) (m : ℕ) (U : (Fin m → Bool) → E[X]),
+      descendRoundsV W dom d A O rs m (valsT dom U) =
+        (descendRounds D dom d A O rs m U).map (valsS dom) := by
   intro rs
   induction rs using List.reverseRecOn with
   | nil =>
@@ -222,8 +221,8 @@ theorem descendRoundsV_eq (dom : Fin n ↪ E) (d : ℕ) (thr : ℕ → ℕ) (O :
     rw [descendRoundsV_concat, descendRounds_concat, agreeV_valsT]
     split_ifs
     · rw [W.eq]
-      rcases D.dec dom d (rowsOf (m + 1) (foldsA dom rs O))
-        (agreeT dom U (foldQ dom r.alpha r.beta (rowsOf (m + 1) (foldsA dom rs O)))) with _ | T
+      rcases D.dec dom d (rowsOf (m + 1) (foldsA rs O))
+        (agreeT dom U (foldQ r (rowsOf (m + 1) (foldsA rs O)))) with _ | T
       · rfl
       · exact ih (m + 1) T
     · rfl
@@ -235,12 +234,11 @@ def polyOfAt (cs : List E) (x : K) : E :=
   ∑ c ∈ Finset.range cs.length, cs.getD c 0 * ofK (novelAt c x)
 
 /-- **The next level up, over values**: at `x`, the message of the next level's tuple, read off its
-values on `U_κ'`, in the level's novel basis, plus `Ŵ_κ(x)` times the high part. -/
+values on `U_κ'`, in the level's novel basis. -/
 def upAt (κ' m : ℕ) {n' : ℕ} (hn' : 2 ^ κ' ≤ n') {κ : ℕ} (hκ : κ = m + κ')
-    (V' : (Fin m → Bool) → Fin n' → E) (high : List E) (x : K) : E :=
-  (∑ p : Fin κ → Bool, joinMsg hκ (fun u w ↦ (novelInvE κ' (Array.ofFn fun v : Fin (2 ^ κ') ↦
-      V' u (Fin.castLE hn' v))).getD (bitsToNat w) 0) p * ofK (novelAt (bitsToNat p) x)) +
-    ofK (normVanishingAt κ x) * polyOfAt high x
+    (V' : (Fin m → Bool) → Fin n' → E) (x : K) : E :=
+  ∑ p : Fin κ → Bool, joinMsg hκ (fun u w ↦ (novelInvE κ' (Array.ofFn fun v : Fin (2 ^ κ') ↦
+      V' u (Fin.castLE hn' v))).getD (bitsToNat w) 0) p * ofK (novelAt (bitsToNat p) x)
 
 /-- `2^κ ≤ 2^(κ+R)`. -/
 theorem two_pow_le_n (P : LevelCode) : 2 ^ P.κ ≤ P.n :=
@@ -251,14 +249,14 @@ theorem polyOfAt_eq (cs : List E) (x : K) : polyOfAt cs x = (polyOf cs).eval (of
 
 /-- **The next level up, evaluated.** -/
 theorem upAt_eq (P' : LevelCode) (m : ℕ) {κ : ℕ} (hκ : κ = m + P'.κ) (hm : m ≤ 64)
-    (hκ64 : κ ≤ 64) (T' : (Fin m → Bool) → E[X]) (high : List E) (x : K) :
-    upAt P'.κ m (two_pow_le_n P') hκ (valsT P'.dom T') high x =
-      (msgPoly κ (joinMsg hκ (msgT P'.κ T')) + hatE κ * polyOf high).eval (ofK x) := by
+    (hκ64 : κ ≤ 64) (T' : (Fin m → Bool) → E[X]) (x : K) :
+    upAt P'.κ m (two_pow_le_n P') hκ (valsT P'.dom T') x =
+      (msgPoly κ (joinMsg hκ (msgT P'.κ T'))).eval (ofK x) := by
   have hv : ∀ u, (Array.ofFn fun v : Fin (2 ^ P'.κ) ↦
       valsT P'.dom T' u (Fin.castLE (two_pow_le_n P') v)) = valsU P'.κ (T' u) := fun u ↦ rfl
-  rw [eval_add, eval_mul, eval_hatE, eval_msgPoly, ← polyOfAt_eq]
+  rw [eval_msgPoly]
   unfold upAt
-  refine congrArg (· + _) (Finset.sum_congr rfl fun p _ ↦ congrArg (· * _) ?_)
+  refine Finset.sum_congr rfl fun p _ ↦ congrArg (· * _) ?_
   simp only [joinMsg, msgT, hv]
   rw [lowMsg_eq_novelInvE (by have := P'.h64; omega)]
 

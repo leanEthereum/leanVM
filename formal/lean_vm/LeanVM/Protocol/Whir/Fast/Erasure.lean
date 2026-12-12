@@ -11,7 +11,7 @@ public import LeanVM.Protocol.Whir.Fast.Derivative
 public import LeanVM.Protocol.Whir.Fast.LocatorWht
 public import Mathlib.LinearAlgebra.Lagrange
 import LeanVM.ToMathlib.Array
-public import LeanVM.Protocol.Whir.Fast.Subsets
+public import LeanVM.Protocol.Whir.Fast.Window
 
 /-!
 # Erasure decoding
@@ -27,8 +27,9 @@ so it is the inverse transform of those values (`scaledVals`); at an erasure `e`
 `x_p ∈ T` is `L(x_p) = 0`. Over `E`, limb by limb (`erasureInterp`, `interp_erasureInterp`).
 
 Every function takes the tables `ht = hatTable` (the twiddles) and `dc = derivConsts` (the
-derivative), built once by the caller. With them, decoding on subsets (`erasureDecWith ht dc`)
-meets the descent's contract (`decSpec_erasureDecWith`): it is one-error decoding.
+derivative), built once by the caller. With them, decoding on the window
+(`erasureDecWith ht dc`) meets the descent's contract (`decSpec_erasureDecWith`): it is decoding
+by interpolation.
 -/
 
 namespace LeanVM.Protocol.Whir.Fast
@@ -206,12 +207,11 @@ def erasureInterp (ht : Array (Array K)) (dc : Array K) (n N m : ℕ) (QA : AV)
   Array.ofFn (n := n) fun x ↦ Array.ofFn (n := 2 ^ (m + 1)) fun k ↦ (lanes.getD k #[]).getD x 0
 
 theorem eval_ofLimbs_poly (f g h : K[X]) (x : K) :
-    (f.map (algebraMap K E) + C y * g.map (algebraMap K E) +
-        C (y ^ 2) * h.map (algebraMap K E)).eval (ofK x) =
-      E.ofLimbs (f.eval x) (g.eval x) (h.eval x) := by
-  rw [eval_add, eval_add, eval_mul, eval_mul, eval_C, eval_C,
-    show ofK x = algebraMap K E x from rfl, eval_map, eval_map, eval_map, eval₂_hom, eval₂_hom,
-    eval₂_hom, ofLimbs_eq, mul_comm y, mul_comm (y ^ 2)]
+    (f.map (algebraMap K E) + C y * g.map (algebraMap K E) + C (y ^ 2) * h.map (algebraMap K E)).eval
+      (ofK x) = E.ofLimbs (f.eval x) (g.eval x) (h.eval x) := by
+  rw [eval_add, eval_add, eval_mul, eval_mul, eval_C, eval_C, show ofK x = algebraMap K E x from rfl,
+    eval_map, eval_map, eval_map, eval₂_hom, eval₂_hom, eval₂_hom, ofLimbs_eq, mul_comm y,
+    mul_comm (y ^ 2)]
   rfl
 
 theorem natDegree_le_of_degree_lt {f : K[X]} {d : ℕ} (h : f.degree < (d + 1 : ℕ)) :
@@ -262,19 +262,19 @@ theorem interp_erasureInterp {κ R : ℕ} (h : κ + R < 64) (d m : ℕ) (QA : AV
 
 /-! ## The decoder -/
 
-/-- **Erasure decoding**: decoding on subsets with erasure interpolation, on `n = 2^N` columns,
-with the tables `ht` and `dc`. -/
+/-- **Erasure decoding**: decoding on the window with erasure interpolation, on `n = 2^N`
+columns, with the tables `ht` and `dc`. -/
 def erasureDecWith (ht : Array (Array K)) (dc : Array K) : Decoder := fun n d m QA cols ↦
-  subsetDec (erasureInterp ht dc n n.log2 m QA) d m QA cols
+  windowDec (erasureInterp ht dc n n.log2 m QA) d m QA cols
 
-/-- **Erasure decoding meets the descent's contract**: it is one-error decoding. -/
+/-- **Erasure decoding meets the descent's contract**: it is decoding by interpolation. -/
 theorem decSpec_erasureDecWith {ht : Array (Array K)} {dc : Array K} (hht : ht = hatTable)
     (hdc : dc = derivConsts) : DecSpec (erasureDecWith ht dc) := by
   subst hht hdc
-  intro κ R d m QA cols h _ hcols
+  intro κ R d m QA cols h hd _ hcols
   rw [erasureDecWith, Nat.log2_two_pow]
-  exact subsetDec_eq_newtonDecC h.le _ d m QA hcols fun T hT hl h3 ↦
-    interp_erasureInterp h d m QA hT hl (by omega)
+  exact windowDec_eq_interpDecC h.le _ d m QA hcols fun T hT hl ↦
+    interp_erasureInterp h d m QA hT hl hd
 
 end
 end LeanVM.Protocol.Whir.Fast
