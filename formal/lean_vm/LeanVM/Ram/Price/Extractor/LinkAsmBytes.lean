@@ -110,6 +110,33 @@ theorem takeWord_le (bytes : Bytes) : takeWord.c0.price bytes ≤ 8100 := by
   rw [takeWord.c0.price_eq]
   price_omega
 
+/-- A digest of thirty-two bytes: walked, then four words folded. -/
+theorem takeDigest_le (bytes : Bytes) : takeDigest.c0.price bytes ≤ 50000 := by
+  have hw := takeBytesWalk_le 32 bytes (by norm_num)
+  have hl : ∀ x : Bytes × Bytes, takeDigest.c0.lam0.price x ≤ 36000 := fun x ↦ by
+    obtain ⟨fst, snd⟩ := x
+    have := leWordGo_price_le 8 (List.drop (8 * 0) fst) 0 0 (by norm_num)
+    have := leWordGo_price_le 8 (List.drop (8 * 1) fst) 0 0 (by norm_num)
+    have := leWordGo_price_le 8 (List.drop (8 * 2) fst) 0 0 (by norm_num)
+    have := leWordGo_price_le 8 (List.drop (8 * 3) fst) 0 0 (by norm_num)
+    have := drop_le (8 * 0) fst (by norm_num)
+    have := drop_le (8 * 1) fst (by norm_num)
+    have := drop_le (8 * 2) fst (by norm_num)
+    have := drop_le (8 * 3) fst (by norm_num)
+    have := op_le_word (o := .multiply) (a := 8) (b := 0) (by norm_num) (by norm_num)
+    have := op_le_word (o := .multiply) (a := 8) (b := 1) (by norm_num) (by norm_num)
+    have := op_le_word (o := .multiply) (a := 8) (b := 2) (by norm_num) (by norm_num)
+    have := op_le_word (o := .multiply) (a := 8) (b := 3) (by norm_num) (by norm_num)
+    rw [takeDigest.c0.lam0.price_eq]
+    simp only [loop] at *
+    price_omega
+  rw [takeDigest.c0.price_eq]
+  generalize takeBytes 32 bytes = o
+  rcases o with _ | x
+  · rw [Option.map.c0.price_eq]; simp only []; price_omega
+  · have := hl x
+    rw [Option.map.c0.price_eq]; simp only []; price_omega
+
 /-- A scalar of twenty-four bytes: three words. -/
 theorem takeScalar_le (bytes : Bytes) : takeScalar.c0.price bytes ≤ 30000 := by
   have hw := takeWord_le bytes
