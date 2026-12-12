@@ -28,9 +28,9 @@ Each family's specializations pass `dloadCheck` with its per-parameter bounds (t
   `b1`'s `n`;
 * `sel_partial_nibble__L{w}` (`w < 4`), `[eq_out, g_out, z, z1, gs]`: the padded tables' `8w` and
   `4w`, and `w` each;
-* `opening_tail_round`, `[fs, cur, claim, tabs]`: the state's `13` cells, the cursor's `2` words.
+* `plain_round`, `[fs, cur, claim]`: the state's `13` cells, the cursor's `2` words.
 
-`opening_tail_round` writes its permutation's output run in its frame (`frameAddr`), so it is no leaf:
+`plain_round` writes its permutation's output run in its frame (`frameAddr`), so it is no leaf:
 `plCheck g n tbl` asks of a flat body with no call that its parameters are `.n 0 ..< .n n` and that it loads
 only through the table's parameters below their bounds; `relIn_of_plCheck` loads from `R` when those runs lie in
 `R`.
@@ -100,7 +100,7 @@ theorem relIn_of_plCheck {g : FnId} {n : ℕ} {tbl : List (ℕ × ℕ)} (hck : p
     · exact absurd hlast (by simp)
   · exact absurd hck (by simp)
 
-theorem otr_plCheck : plCheck fn_idx% «opening_tail_round» 4 [(0, 13), (1, 2)] = true := by
+theorem pr_plCheck : plCheck fn_idx% «plain_round» 3 [(0, 13), (1, 2)] = true := by
   decide +kernel
 
 section
@@ -172,11 +172,11 @@ theorem sel_partial_nibble_relIn {w : ℕ} (hw : w < 4) {eqo go z z1 gs : E} {re
     · exact fun _ ↦ hz1
     · exact fun _ ↦ hgs) h
 
-theorem opening_tail_round_relIn {fs cur claim tabs : E} {rets : List E}
+theorem plain_round_relIn {fs cur claim : E} {rets : List E}
     (hs : PtrIn R fs 13) (hc : PtrIn R cur 2)
-    (h : coreProgram.Rel rd fn_idx% «opening_tail_round» [fs, cur, claim, tabs] rets) :
-    coreProgram.RelIn rd R fn_idx% «opening_tail_round» [fs, cur, claim, tabs] rets :=
-  relIn_of_plCheck otr_plCheck (fun pb hpb ↦ by
+    (h : coreProgram.Rel rd fn_idx% «plain_round» [fs, cur, claim] rets) :
+    coreProgram.RelIn rd R fn_idx% «plain_round» [fs, cur, claim] rets :=
+  relIn_of_plCheck pr_plCheck (fun pb hpb ↦ by
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hpb
     rcases hpb with rfl | rfl
     · exact ⟨by omega, hs⟩

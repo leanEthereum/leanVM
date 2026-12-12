@@ -29,10 +29,15 @@ def parse_atom(s):
     if op=='copy':
         a=re.findall(r'\(\.n (\d+)\)',rest); return (op,[int(x) for x in a])
     if op=='const':
-        m2=re.match(r'\(\.n (\d+)\) \(word (\d+) (\d+)\)',rest); return ('const',[int(m2.group(1)),(int(m2.group(2)),int(m2.group(3)))])
+        m2=re.match(r'\(\.n (\d+)\) \(word (\d+) (\d+)(?: (\d+))?\)',rest)
+        return ('const',[int(m2.group(1)),(int(m2.group(2)),int(m2.group(3))+(int(m2.group(4) or 0)<<64))])
     if op=='load':
         m2=re.match(r'\(\.n (\d+)\) \(\.n (\d+)\) (\d+)',rest); return ('load',[int(m2.group(1)),int(m2.group(2)),int(m2.group(3))])
     return (op,rest)
+def wtxt(c):
+    """A constant `(lo, hi)`, `hi = c1 + 2^64 c2`, as the core IR writes it: `word c0 c1`, the top limb only when nonzero."""
+    lo,hi=c
+    return f'word {lo} {hi}' if hi>>64==0 else f'word {lo} {hi & (2**64-1)} {hi>>64}'
 def slice_text(lo,hi):
     return ',\n      '.join(IR[p] for p in range(lo,hi+1))
 def pattern(lo,hi):
@@ -54,8 +59,7 @@ def expr(v,d,leafmap,used,top=True):
     p,op,args=d[v]
     used.add(p)
     if op=='const':
-        a,b=args
-        return f'word {a} {b}'
+        return wtxt(args)
     if op=='load':
         base,off=args
         return f'L[{base},{off}]'

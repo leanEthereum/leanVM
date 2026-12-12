@@ -53,9 +53,9 @@ structure VtObl (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : 
   hepc : ∀ fp, CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ D.LE fp)
     [ptr (D.peq fp), D.chi, ptr (D.bk fp), ptr (D.z1 fp), gen ^ D.n]
     (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 126 0)
-  hotrB : fs fn_idx% «opening_tail_round» ≤ (vtBsW W H.n).getD 122 0 ∧
-    fs fn_idx% «opening_tail_round» ≤ (vtBsW W H.n).getD 123 0 ∧
-    fs fn_idx% «opening_tail_round» ≤ (vtBsW W H.n).getD 124 0
+  hotrB : fs fn_idx% «plain_round» ≤ (vtBsW W H.n).getD 122 0 ∧
+    fs fn_idx% «plain_round» ≤ (vtBsW W H.n).getD 123 0 ∧
+    fs fn_idx% «plain_round» ≤ (vtBsW W H.n).getD 124 0
   hloopB : 0 < D.n → D.n * fs fn_idx% «verify_tables_loop0» + fs (tailKey fn_idx% «verify_tables_loop0») ≤
     (vtBsW W H.n).getD 125 0
   own : ℕ → List ℕ → List (List E × Main.Layout) → List Main.Layout → List (List E)
@@ -75,7 +75,7 @@ structure VtObl (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : 
         RegionL (vtLret cert H.S' fp ++ vtLfr cert D.S1 (zcRec D.S0 D.cl0 D.xs 0).1 fp) i ∨
         RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (own fp fps outs dems)) i)
       (fun _ => False) (atAllD [] (D.kids fs cert fp) fps dems) outs ∧
-    ∃ σ : Val, ((List.range 18).map V.n).map σ = H.args B ∧ (∀ s ∈ vtPre, DispOk σ s) ∧
+    ∃ σ : Val, ((List.range 17).map V.n).map σ = H.args B ∧ (∀ s ∈ vtPre, DispOk σ s) ∧
       Stmt.HoldsList (fun _ _ _ => True) rd σ (vtPre ⧺ [.ret vtRets]) False
         (fun r => r = rets fp fps outs dems) ∧
       (vtPre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = H.sizes ∧

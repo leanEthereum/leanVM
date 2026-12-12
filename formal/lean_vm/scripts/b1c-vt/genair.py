@@ -33,7 +33,7 @@ for t in range(NT):
         if v in EVS: return f'ev {ev_have(v, t)[1]}'
         if v in stop or v not in D or D[v][0] not in ceat: return f'σ (.n {v})'
         p,op,a=D[v]
-        if op=='const': return f'word {a[0]} {a[1]}'
+        if op=='const': return wtxt(a)
         if op=='copy': return ex(a[0])
         return f'({ex(a[0])} {"+" if op=="add" else "*"} {ex(a[1])})'
     ce=ex(CE)
