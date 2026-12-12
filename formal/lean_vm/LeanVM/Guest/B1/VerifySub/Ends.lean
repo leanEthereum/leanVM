@@ -208,15 +208,15 @@ theorem endsClear_readSizes (bytecode : List K) : EndsClear (readAnnouncedSizes 
 theorem endsAny_readOod (μ : ℕ) : EndsAny (readOod μ) := by
   unfold readOod
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine endsAny_bind_right fun _ ↦ endsAny_bind_right fun _ ↦ ?_
+  refine endsAny_bind_right fun _ ↦ ?_
   exact endsAny_readE.bind fun _ ↦ endsClear_ret _
 
-theorem endsAny_busChallenges (d : ℕ) : EndsAny (busChallenges d) := by
+theorem endsAny_busChallenges : EndsAny busChallenges := by
   unfold busChallenges
-  refine endsAny_bind_right fun _ ↦ endsAny_bind_right fun _ ↦ ?_
+  refine endsAny_bind_right fun _ ↦ ?_
   exact endsAny_sampleE.bind fun _ ↦ endsClear_ret _
 
-theorem endsAny_gkrStep (n : ℕ) (last : Bool) (s : GkrState) : EndsAny (gkrStep (n + 1) last s) := by
+theorem endsAny_gkrStep (n : ℕ) (s : GkrState) : EndsAny (gkrStep (n + 1) s) := by
   unfold gkrStep
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
   repeat (first
@@ -228,14 +228,14 @@ theorem endsClear_gkrLayers : ∀ (n : ℕ) (s : GkrState), EndsClear (gkrLayers
   | 1, s => by
     unfold gkrLayers
     simp only [VerifierProgram.bind_eq]
-    exact ((endsAny_gkrStep 0 _ _).bind fun _ ↦ endsClear_gkrLayers 0 _).clear
+    exact ((endsAny_gkrStep 0 _).bind fun _ ↦ endsClear_gkrLayers 0 _).clear
   | n + 2, s => by
     unfold gkrLayers
     split
     · simp only [VerifierProgram.bind_eq]
-      exact ((endsAny_gkrStep 0 _ _).bind fun _ ↦ endsClear_gkrLayers (n + 1) _).clear
+      exact ((endsAny_gkrStep 0 _).bind fun _ ↦ endsClear_gkrLayers (n + 1) _).clear
     · simp only [VerifierProgram.bind_eq]
-      exact ((endsAny_gkrStep 1 _ _).bind fun _ ↦ endsClear_gkrLayers n _).clear
+      exact ((endsAny_gkrStep 1 _).bind fun _ ↦ endsClear_gkrLayers n _).clear
 
 theorem endsClear_gkrPhase (depth : ℕ) : EndsClear (Tables.gkrPhase depth) := by
   unfold Tables.gkrPhase verifyGkrGrandProducts
@@ -281,7 +281,6 @@ theorem endsAny_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) 
 theorem endsAny_ringSwitch (point s : List E) : EndsAny (ringSwitch point s) := by
   unfold ringSwitch
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine endsAny_bind_right fun _ ↦ ?_
   exact (endsAny_sampleN (by decide)).bind fun _ ↦ endsClear_ret _
 
 /-! ## The stacked opening -/
