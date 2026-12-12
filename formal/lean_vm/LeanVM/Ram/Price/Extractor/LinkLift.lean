@@ -45,8 +45,8 @@ theorem liftsA_le {n u : ℕ} (hn : n < 2 ^ 60) (hu : u < 60) (VA : AV) :
       grw [Sharp.ofFnFrom_le_const (n := 2 ^ u) (c := 200) (by omega) _ _ (fun k ↦ by
         have := k.isLt
         rw [LeanVM.Protocol.Whir.Sound.liftsA.c0.lam0.lam0.price_eq]
-        bound_ops
-        split <;> link_norm <;> link_omega)]
+        link_norm
+        link_omega)]
       bound_ops
       link_norm
       link_omega)]
@@ -82,33 +82,21 @@ theorem foldsRevM_mono (n w : ℕ) {K K' : ℕ} (h : K ≤ K') : foldsRevM n w K
 lanes is above `u = m + 1` lifts. -/
 theorem lifts_le_pdE (N d m : ℕ) :
     2 ^ N * (900 * 2 ^ (m + 1) + 1500) + 1000 ≤ pdE N d m := by
-  have h0 : 2 ^ N * (900 * 2 ^ (m + 1) + 1500) ≤ 4 * (2 ^ N * (3937 + 1185 * 2 ^ (m + 1))) := by
-    rw [← Nat.mul_assoc, Nat.mul_comm 4, Nat.mul_assoc]
-    exact Nat.mul_le_mul_left _ (by omega)
-  have h1 : 2 ^ N * (3937 + 1185 * 2 ^ (m + 1)) ≤ nearB N m (2 ^ N) (d + 1) := by
-    unfold nearB
-    generalize erasureInterpB N m (d + 1) = e
-    generalize 2 ^ N * (3937 + 1185 * 2 ^ (m + 1)) = t
-    omega
-  have h2 : 4 * nearB N m (2 ^ N) (d + 1) + 33500 ≤ pdE N d m := by
-    unfold pdE erasureDecB
-    generalize nearB N m (2 ^ N) (d + 1) = b
-    generalize apply 5 = a
-    generalize capture cap = c
-    omega
+  have := Nat.mul_le_mul_left (2 ^ N)
+    (show 900 * 2 ^ (m + 1) + 1500 ≤ 3000 + 1400 * 2 ^ (m + 1) by omega)
+  unfold pdE erasureDecB
   generalize 2 ^ N * (900 * 2 ^ (m + 1) + 1500) = x at *
-  generalize 2 ^ N * (3937 + 1185 * 2 ^ (m + 1)) = y at *
-  generalize nearB N m (2 ^ N) (d + 1) = b at *
+  generalize 2 ^ N * (3000 + 1400 * 2 ^ (m + 1)) = y at *
   omega
 
 /-- **A level's rounds with the first `k` known**: within the model of all its rounds decoded,
 plus the take, the lengths and the calls. -/
 theorem levelLF_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (i : ℕ) (OA : AV) {w : ℕ}
     (hOA : ∀ x, (OA.getD x #[]).size ≤ w) (hw : w < 2 ^ 61)
-    (rounds : List LeanVM.Protocol.Verifier.FoldRound) (hk : rounds.length ≤ ℓOf μ R i) (kn : ℕ)
+    (rounds : List E) (hk : rounds.length ≤ ℓOf μ R i) (kn : ℕ)
     (VA : AV) :
     levelLF.c0.price (erasureDecWith hatTable dc)
-        (pdecE hatTable dc) (2 ^ NOf μ R i) (dOf μ R i) (lvC μ R i).2.2.2 (ℓOf μ R i) OA rounds
+        (pdecE hatTable dc) (2 ^ NOf μ R i) (dOf μ R i) (lvC μ R i).2.2.2 OA rounds
         (min kn rounds.length) VA ≤
       foldsRevM (2 ^ NOf μ R i) w rounds.length +
         descRevFM (pdE (NOf μ R i) (dOf μ R i)) (2 ^ NOf μ R i) rounds.length 0 +
@@ -131,11 +119,9 @@ theorem levelLF_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (i : �
   have h5 := liftsA_le (n := 2 ^ NOf μ R i) (u := u) (by omega) (by omega) VA
   have h6 := descRevF_le (erasureDecWith hatTable dc) (pdecE hatTable dc)
     (pdE (NOf μ R i) (dOf μ R i)) (n := 2 ^ NOf μ R i) (d := dOf μ R i) (A := (lvC μ R i).2.2.2)
-    (ℓ := ℓOf μ R i) (by omega) (by omega) (by omega)
-    (fun j QA cols hj h1 hthr hlen ↦ pdecE_le h dc i hj QA cols h1 hthr hlen) k
+    (by omega) (by omega) (fun j QA cols hj _ hlen ↦ pdecE_le h dc i hj QA cols hlen) k
     (foldsRev (2 ^ NOf μ R i) OA (rounds.take k).reverse) u
-    (liftsA (2 ^ NOf μ R i) u VA) (by rw [length_foldsRev, List.length_reverse, hlk])
-    (by omega) (by omega)
+    (liftsA (2 ^ NOf μ R i) u VA) (by rw [length_foldsRev, List.length_reverse, hlk]) (by omega)
   have h7 := descRevFM_shift (pdE (NOf μ R i) (dOf μ R i)) (2 ^ NOf μ R i) k u 0
   rw [Nat.zero_add, hku] at h7
   have h8 := foldsRevM_mono (2 ^ NOf μ R i) w hkl
@@ -158,12 +144,12 @@ theorem levelLF_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (i : �
 /-- A trace's levels. -/
 def trDepth : WhirTrace → ℕ
   | .final _ _ => 1
-  | .mid _ _ rest => trDepth rest + 1
+  | .mid _ rest => trDepth rest + 1
 
 theorem trDepth_le {μ R : ℕ} {wd : ℕ → ℕ} : ∀ (tr : WhirTrace) (i : ℕ), Shaped μ R wd tr i →
-    i + trDepth tr ≤ (LeanVM.Protocol.Whir.Params.levelsOf μ R).length
+    i + trDepth tr ≤ (LeanVM.Protocol.Whir.Params.certsOf μ R).length
   | .final _ _, _, ⟨hi, _⟩ => by simp only [trDepth]; omega
-  | .mid _ _ rest, i, ⟨_, _, _, _, hr⟩ => by
+  | .mid _ rest, i, ⟨_, _, _, hr⟩ => by
     have := trDepth_le rest (i + 1) hr
     simp only [trDepth]
     omega
@@ -174,18 +160,18 @@ theorem descTraceFL_fst {μ R : ℕ} (h : Whir.Admissible μ R) (dec : Decoder)
       descTraceFL dec ht μ R OAs kn tr i = some T → T.1 ≤ 41
   | .final rounds folded, kn, i, T, ⟨_, hk, _, _⟩, hT => by
     rw [descTraceFL, levelLF] at hT
-    have := descRevF_fst dec _ _ _ _ _ _ _ T hT
+    have := descRevF_fst dec _ _ _ _ _ _ T hT
     rw [length_foldsRev, List.length_reverse, List.length_take] at this
     have := (lvC_bounds h i).2.1
     simp only [ℓOf] at hk
     omega
-  | .mid rounds high rest, kn, i, T, ⟨_, hk, _, _, _⟩, hT => by
+  | .mid rounds rest, kn, i, T, ⟨_, hk, _, _⟩, hT => by
     rw [descTraceFL] at hT
     obtain ⟨T', -, hT⟩ := Option.bind_eq_some_iff.mp hT
     dsimp only at hT
     split at hT
     · rw [levelLF] at hT
-      have := descRevF_fst dec _ _ _ _ _ _ _ T hT
+      have := descRevF_fst dec _ _ _ _ _ _ T hT
       rw [length_foldsRev, List.length_reverse, List.length_take] at this
       have := (lvC_bounds h i).2.1
       simp only [ℓOf] at hk
@@ -224,14 +210,14 @@ theorem descTraceFL_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (O
     simp only [trDepth]
     have : op .lessThan rounds.length kn ≤ word := op_lt_le_word_left (by omega)
     generalize op .lessThan rounds.length kn = _z at *
-    generalize levelLF.c0.price _ _ _ _ _ _ _ _ _ _ = P at *
+    generalize levelLF.c0.price _ _ _ _ _ _ _ _ _ = P at *
     bound_ops
     simp only [NOf, κOf, ROf, ℓOf, dOf] at *
     link_norm
     split <;> link_omega
-  | .mid rounds high rest, kn, i, hkn, ⟨hi, hk, hL, hwd, hr⟩ => by
+  | .mid rounds rest, kn, i, hkn, ⟨hi, hk, hwd, hr⟩ => by
     have ih := descTraceFL_le h dc OAs wd hw rest (kn - rounds.length) (i + 1) (by omega) hr
-    have hi1 : i + 1 < (LeanVM.Protocol.Whir.Params.levelsOf μ R).length := by
+    have hi1 : i + 1 < (LeanVM.Protocol.Whir.Params.certsOf μ R).length := by
       cases rest <;> exact hr.1
     obtain ⟨hN, hℓ, hA⟩ := lvC_bounds h i
     obtain ⟨hN1, hℓ1, hA1⟩ := lvC_bounds h (i + 1)
@@ -269,15 +255,14 @@ theorem descTraceFL_le {μ R : ℕ} (h : Whir.Admissible μ R) (dc : Array K) (O
       have := Sharp.getD_le OAs (i := i) (by omega) #[]
       have := levelLF_le h dc i (OAs.getD i #[]) (w := wd i) (hw i) (by omega) rounds hk kn
         (upAtF hatTable (lvC μ R i).1 (lvC μ R (i + 1)).1 (lvC μ R (i + 1)).2.2.1 (lvC μ R i).2.1
-          T.2 high)
+          T.2)
       have := upAtF_le hatTable (κ := κOf μ R i) (κ' := κOf μ R (i + 1)) (m := ℓOf μ R (i + 1))
         (R := ROf μ R i) (by unfold κOf ROf; omega) (by unfold κOf; omega) (by unfold ℓOf; omega)
-        T.2 high hL
+        T.2
       have := loop_mono (c := 0) hk le_rfl
       have : op .lessThan rounds.length kn ≤ word := op_lt_le_word_left (by omega)
       generalize op .lessThan rounds.length kn = _w at *
-      generalize levelLF.c0.price _ _ _ _ _ _ _ _ _ _ = P
-        at *
+      generalize levelLF.c0.price _ _ _ _ _ _ _ _ _ = P at *
       bound_ops
       simp only [NOf, κOf, ROf, ℓOf, dOf] at *
       split <;> split <;> link_norm <;> (try split) <;> link_omega
