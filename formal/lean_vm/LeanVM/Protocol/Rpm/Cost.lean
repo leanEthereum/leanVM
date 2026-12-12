@@ -198,11 +198,11 @@ theorem ladder_folds (μ logInvRate : ℕ) (levels : List Whir.Level)
     simpa using hk
   · simp [Whir.ladder, hadm] at h
 
-/-- The width bound of the leanVM verifier program's commitments: `2 · 2^6`, the two limbs of a
+/-- The width bound of the leanVM verifier program's commitments: `3 · 2^6`, the three limbs of a
 level's folded lanes. -/
-def maxWidth : ℕ := 128
+def maxWidth : ℕ := 192
 
-theorem two_pow_le {f : ℕ} (h : f ≤ 6) : 2 * 2 ^ f ≤ maxWidth := by
+theorem three_pow_le {f : ℕ} (h : f ≤ 6) : 3 * 2 ^ f ≤ maxWidth := by
   have : 2 ^ f ≤ 2 ^ 6 := Nat.pow_le_pow_right (by norm_num) h
   unfold maxWidth; omega
 
@@ -219,8 +219,8 @@ theorem widthsLE_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E
       WidthsLE maxWidth (whirLevels logN laneFolds evaluateBasis index levels s)
   | [], _, _, _ => by unfold whirLevels; exact WidthsLE.fail
   | [level], index, s, _ => by
-    refine WidthsLE.seq (WidthsLE.of_moves (moves_foldRounds level.fold s)) fun r ↦ ?_
-    obtain ⟨s', rounds⟩ := r
+    refine WidthsLE.seq (WidthsLE.of_moves (moves_sumcheck _ _ _)) fun r ↦ ?_
+    obtain ⟨alphas, claim⟩ := r
     exact WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True)
       (G := fun _ ↦ False) (Moves.readN _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (Q := fun _ ↦ True) (G := fun _ ↦ True)
@@ -230,19 +230,15 @@ theorem widthsLE_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E
         (G := fun _ ↦ False) (Moves.queryP _ _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
         (Moves.require _)) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (moves_sumcheck (by norm_num) _ _)) fun r ↦ by
+      WidthsLE.seq (WidthsLE.of_moves (moves_sumcheck _ _ _)) fun r ↦ by
         obtain ⟨tail, claim⟩ := r
         exact WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False) (Moves.require _)
   | level :: next :: rest, index, s, hf => by
     have hn : next.fold ≤ 6 := hf next (by simp)
-    refine WidthsLE.seq (WidthsLE.of_moves (moves_foldRounds level.fold s)) fun r ↦ ?_
-    obtain ⟨s', rounds⟩ := r
-    exact WidthsLE.seq (WidthsLE.commitP (two_pow_le hn))
+    refine WidthsLE.seq (WidthsLE.of_moves (moves_sumcheck _ _ _)) fun r ↦ ?_
+    obtain ⟨alphas, claim⟩ := r
+    exact WidthsLE.seq (WidthsLE.commitP (three_pow_le hn))
       fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True)
-        (G := fun _ ↦ False) (Moves.readN _)) fun _ ↦
-      WidthsLE.seq (WidthsLE.of_moves (Q := fun _ ↦ True) (G := fun _ ↦ True)
-        (Moves.grindP (g := fun _ ↦ True) fun _ ↦ trivial)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
         (Moves.sampleN _)) fun _ ↦
       WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
@@ -270,20 +266,11 @@ theorem widthsLE_commitStack (logN logInvRate lanes : ℕ) :
     | cons level rest =>
       exact WidthsLE.commitP (pow_le (ladder_folds _ _ _ hc level (by simp)))
 
-/-- The commitment's out-of-domain sample commits nothing. -/
-theorem widthsLE_readOod (n : ℕ) : WidthsLE maxWidth (readOod n) :=
-  WidthsLE.seq (WidthsLE.of_moves (g := fun _ ↦ True) (Q := fun _ ↦ True) (G := fun _ ↦ True)
-    (Moves.grindP fun _ ↦ trivial)) fun _ ↦
-    WidthsLE.of_moves (g := fun _ ↦ True) (G := fun _ ↦ False)
-      (Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦
-        Moves.pure (Q := fun _ ↦ True) trivial)
-
 theorem widthsLE_verifyExecution (bytecode : List K) (publicInput : Digest256) :
     WidthsLE maxWidth (verifyExecution computedBytecodeValue bytecode publicInput) := by
   refine WidthsLE.seq (WidthsLE.of_moves (moves_readSizes bytecode)) fun p ↦ ?_
   obtain ⟨layout, logInverseRate⟩ := p
   refine WidthsLE.seq (widthsLE_commitStack _ _ _) fun _ ↦
-    WidthsLE.seq (widthsLE_readOod _) fun _ ↦
     WidthsLE.seq (WidthsLE.of_moves (moves_verifyBusBalance layout))
       fun bus ↦
       WidthsLE.seq (WidthsLE.of_moves (moves_tablePhase layout bus)) fun _ ↦
