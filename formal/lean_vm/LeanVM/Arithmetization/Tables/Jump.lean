@@ -326,7 +326,9 @@ theorem jump_exec_complete {data : ProverData K} {pc fp oc od of : K} {next : Re
         (const (jumpRowOf (imageOf data).2 pc fp oc od of rc rd rf rbc))).operations 0) :=
   (jumpTable.completeness 0 (jumpEnv data _) (const _)
     -- `jumpEnv` holds the honest inverse and indicator of the row's condition (`jump_env_iff`).
-    (by rw [jump_env_iff, ProvableType.eval_const_prover]; exact ⟨rfl, rfl⟩) _
+    (by
+      rw [jump_env_iff, ProvableType.eval_const_prover]
+      simp only [jumpEnv, ↓reduceIte, zero_add, one_ne_zero, and_self]) _
     ProvableType.eval_const_prover ⟨_, jumpRowOf_refines hexec rc rd rf rbc⟩).1
 
 end LeanVM.Arithmetization
