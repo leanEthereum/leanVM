@@ -202,23 +202,23 @@ the second tied to the first: along `oqLoop1Ev`, popping the two slots, its rows
 is the rows' arm at `zeros = g^z`. -/
 theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {κ : ℕ}
     (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ} (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Own : ℕ → Prop}
-    {x N links queries coefs tabs cap flags : E} {rounds : List FoldRound} {z : ℕ}
+    {x N links queries eqw tabs cap flags : E} {alphas : List E} {z : ℕ}
     {rows : List FnId} (hz : z < rows.length) (hrows : rows.length ≤ 2 ^ 64 - 1)
     {slotA tieA slotB tieB : ℕ} {wA pwA wB : QW} {raA prevA bpA raB bpB : E}
-    (HA : PosOk rd R s cd n queries tabs cap flags (links * x * x) 0 rounds slotA tieA wA pwA raA
+    (HA : PosOk rd R s cd n queries tabs cap flags (links * x * x) 0 alphas slotA tieA wA pwA raA
       prevA bpA)
-    (HB : PosOk rd (fun i ↦ R i ∨ Own i) s cd n queries tabs cap flags (links * x * x) 1 rounds
+    (HB : PosOk rd (fun i ↦ R i ∨ Own i) s cd n queries tabs cap flags (links * x * x) 1 alphas
       slotB tieB wB wA raB raA bpB)
     (hownA : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own raA off)
     (hownB : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own raB off) (kR : List Pop)
     (hσ : ∀ v : V, σ v = oqIter1F s
-      [x, N, links, queries, gen ^ (n - 1), gen ^ z, coefs, tabs, cap, flags]
+      [x, N, links, queries, gen ^ (n - 1), gen ^ z, eqw, tabs, cap, flags]
       (slotV rd queries n slotA tieA) (slotV rd queries n slotB tieB)
       [(digestHalves (merkleLeafDigest wA.2.1)).1, (digestHalves (merkleLeafDigest wA.2.1)).2,
         (digestHalves (merkleLeafDigest wB.2.1)).1, (digestHalves (merkleLeafDigest wB.2.1)).2]
       (posWV rd s cd tabs cap flags tieA wA pwA raA prevA bpA)
       (posWV rd s cd tabs cap flags tieB wB wA raB raA bpB) v.idx) :
-    oqLoopParams.map σ = [x, N, links, queries, gen ^ (n - 1), gen ^ z, coefs, tabs, cap, flags] ∧
+    oqLoopParams.map σ = [x, N, links, queries, gen ^ (n - 1), gen ^ z, eqw, tabs, cap, flags] ∧
       Run rd σ (InR fun i ↦ R i ∨ Own i) (oqLoop1A s rows) (oqLoop1Ev s rows[z]! σ) [kR]
         ([("merkle_slots", [gen ^ slotA, gen ^ tieA]), ("merkle_slots", [gen ^ slotB, gen ^ tieB])] ++
           kR ++ oqSibsE s.pd wA.2.2 ++ oqSibsE s.pd wB.2.2) ∧
@@ -229,7 +229,7 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
       runs (oqLoop1Ev s rows[z]! σ) =
         [(.n 26, 4 * s.pd + oqNpw s + 3), (.n 28, 4 * s.pd + oqNpw s + 3)] ∧
       σ (.n oqAa) = raA ∧ σ (.n (oqAb s)) = raB ∧
-      [V.n oqEqw, .n 17, .n 24].map σ = [coefs, queries * gen ^ slotA, queries * gen ^ slotB] ∧
+      [V.n oqEqw, .n 17, .n 24].map σ = [eqw, queries * gen ^ slotA, queries * gen ^ slotB] ∧
       [V.n 26, .n 27, .n 28, .n 29].map σ =
         [(digestHalves (merkleLeafDigest wA.2.1)).1, (digestHalves (merkleLeafDigest wA.2.1)).2,
           (digestHalves (merkleLeafDigest wB.2.1)).1, (digestHalves (merkleLeafDigest wB.2.1)).2] ∧
@@ -240,14 +240,14 @@ theorem oqIter1_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
   obtain ⟨hpar, h10, h11, hsA, hsB, hrets, hvA, hvBf, hvBt, hgv⟩ :=
     oqIter1F_facts (s := s) (WA := WA) (WB := WB) rfl rfl hσ
   have p : ∀ i < 10, σ (.n i) =
-      [x, N, links, queries, gen ^ (n - 1), gen ^ z, coefs, tabs, cap, flags].getD i 0 := hpar
+      [x, N, links, queries, gen ^ (n - 1), gen ^ z, eqw, tabs, cap, flags].getD i 0 := hpar
   have p0 : σ (.n oqX) = x := p 0 (by omega)
   have p1 : σ (.n oqN) = N := p 1 (by omega)
   have p2 : σ (.n oqLinks) = links := p 2 (by omega)
   have p3 : σ (.n oqQueries) = queries := p 3 (by omega)
   have p4 : σ (.n oqNLast) = gen ^ (n - 1) := p 4 (by omega)
   have p5 : σ (.n oqZeros) = gen ^ z := p 5 (by omega)
-  have p6 : σ (.n oqEqw) = coefs := p 6 (by omega)
+  have p6 : σ (.n oqEqw) = eqw := p 6 (by omega)
   have p7 : σ (.n oqTabs) = tabs := p 7 (by omega)
   have p8 : σ (.n oqCap) = cap := p 8 (by omega)
   have p9 : σ (.n oqFlags) = flags := p 9 (by omega)
@@ -385,17 +385,17 @@ noncomputable def oqFirstF (args sv rets : List E) (W : WV) (i : ℕ) : E :=
 `oqFirstEv`, popping the slot, its row's call's entries `kR` and the path's siblings. -/
 theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {κ : ℕ}
     (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ} (hn : n ≤ 2 ^ κ) (hcd : cd ≤ 8) {R Own : ℕ → Prop}
-    {links queries coefs tabs cap flags : E} {rounds : List FoldRound} {z : ℕ}
+    {links queries eqw tabs cap flags : E} {alphas : List E} {z : ℕ}
     {row : List FnId} (hz : z < row.length) (hrow : row.length ≤ 2 ^ 64 - 1)
     {slot tie : ℕ} {w pw : QW} {ra prev bp : E}
-    (H : PosOk rd R s cd n queries tabs cap flags links 0 rounds slot tie w pw ra prev bp)
+    (H : PosOk rd R s cd n queries tabs cap flags links 0 alphas slot tie w pw ra prev bp)
     (hown : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own ra off) (kR : List Pop)
     (hσ : ∀ v : V, σ v = oqFirstF
-      [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z]
+      [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z]
       (slotV rd queries n slot tie)
       [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2]
       (posWV rd s cd tabs cap flags tie w pw ra prev bp) v.idx) :
-    oqFirstParams.map σ = [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z] ∧
+    oqFirstParams.map σ = [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z] ∧
       Run rd σ (InR fun i ↦ R i ∨ Own i) (oqFirstA s row) (oqFirstEv s row[z]! σ) [kR]
         ([("merkle_slots", [gen ^ slot, gen ^ tie])] ++ kR ++ oqSibsE s.pd w.2.2) ∧
       calls (oqFirstEv s row[z]! σ) = [⟨row[z]!, [.n oqFEqw, .n 13], [.n 15, .n 16], true⟩] ∧
@@ -403,17 +403,17 @@ theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
       addrs (oqFirstEv s row[z]! σ) = [(.n oqAf, .n 15)] ∧
       runs (oqFirstEv s row[z]! σ) = [(.n 15, 4 * s.pd + oqNpw s + 3)] ∧
       σ (.n oqAf) = ra ∧
-      [V.n oqFEqw, .n 13].map σ = [coefs, queries * gen ^ slot] ∧
+      [V.n oqFEqw, .n 13].map σ = [eqw, queries * gen ^ slot] ∧
       [V.n 15, .n 16].map σ =
         [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2] := by
   set W := posWV rd s cd tabs cap flags tie w pw ra prev bp with hW
   replace hσ : ∀ i, σ (.n i) = oqFirstF
-      [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z]
+      [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z]
       (slotV rd queries n slot tie)
       [(digestHalves (merkleLeafDigest w.2.1)).1, (digestHalves (merkleLeafDigest w.2.1)).2] W i :=
     fun i ↦ hσ (.n i)
   have p : ∀ i < 8, σ (.n i) =
-      [cap, flags, coefs, queries, links, tabs, gen ^ (n - 1), gen ^ z].getD i 0 := fun i hi ↦ by
+      [cap, flags, eqw, queries, links, tabs, gen ^ (n - 1), gen ^ z].getD i 0 := fun i hi ↦ by
     rw [hσ, oqFirstF, ite_pos' hi]
   have hsl : ∀ c < 7, σ (.n (8 + c)) = (slotV rd queries n slot tie).getD c 0 := fun c hc ↦ by
     rw [hσ, oqFirstF, ite_neg' (show ¬ 8 + c < 8 by omega), ite_pos' (show 8 + c < 15 by omega),
@@ -431,7 +431,7 @@ theorem oqFirst_run {s : Oq} (hpd : s.pd = 6 * oqNpw s) (hpd24 : s.pd ≤ 24) {�
       show oqAf + o - 17 = o by omega]
   have p0 : σ (.n oqFCap) = cap := p 0 (by omega)
   have p1 : σ (.n oqFFlags) = flags := p 1 (by omega)
-  have p2 : σ (.n oqFEqw) = coefs := p 2 (by omega)
+  have p2 : σ (.n oqFEqw) = eqw := p 2 (by omega)
   have p3 : σ (.n oqFQueries) = queries := p 3 (by omega)
   have p4 : σ (.n oqFLinks) = links := p 4 (by omega)
   have p5 : σ (.n oqFTabs) = tabs := p 5 (by omega)
