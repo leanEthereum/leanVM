@@ -100,6 +100,7 @@ theorem climbSteps_snd : ∀ (ss : List Digest256) (idx : ℕ) (node : Digest256
   | s :: ss, idx, node => by
     simp only [Hints.climbSteps]
     rw [climbSteps_snd ss, climbD_cons]
+    rfl
 
 theorem index_div {D q l : ℕ} (hl : l ≤ D) : (2 ^ D + q) / 2 ^ l = heapNode D q l := by
   unfold heapNode Guest.Limits.merkleHeapIndex

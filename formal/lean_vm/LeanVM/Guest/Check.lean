@@ -23,7 +23,7 @@ valuation the soundness proof uses reads every value from its cell.
 
 * An atom (`atomOk`) must be implied by atoms in the book: a `SET` of its constant, an `XOR` of
   its three cells in any order (characteristic two), a `MUL`, a `DEREF`, the three instructions of
-  a range check, a `JUMP` reading the two words of an `assert_in_k`, a `KECCAK` (its thirteen
+  a range check, a `JUMP` reading the two words of an `assert_in_k`, a `KECCAK` (its seventeen
   read and thirteen written cells, filed under its first written cell), copies and
   `assert ==` by sharing a cell or by a copy fact, and `addr` by the product of a cell holding the
   frame pointer and a known power of `g`. The walk passes items into the book until the atom is
@@ -294,16 +294,16 @@ noncomputable def inKOk (a b : ℕ) : Bool :=
     | .jump _ od of => od == a && of == b
     | _ => false
 
-/-- A `KECCAK` reading the cells `ins` in the layout `inOdd` and writing the cells `outs` in the
-layout `outOdd`: found under its first written cell, its read cells `keccakIns` and its written
-cells `keccakOuts` of its offsets, as many as its `out_cells`. -/
-noncomputable def keccakOk (ins outs : List ℕ) (inOdd outOdd : Bool) : Bool :=
+/-- A `KECCAK` with the flags `flags` reading the cells `ins` and writing its output run `outs`
+(`Emit.keccakCount flags` cells): found under its first written cell, its read cells `keccakIns` and
+its written cells `keccakOuts` of its offsets. -/
+noncomputable def keccakOk (ins outs : List ℕ) (flags : LeanVM.Semantics.KeccakFlags) : Bool :=
   match outs with
   | [] => false
   | o :: _ => (look B o).any fun x ↦ match x with
-    | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out iO oO oC) =>
-        out == o && iO == inOdd && oO == outOdd && ins == keccakIns m0 m1 m2 m3 tail b8 cap &&
-          outs == keccakOuts out oC.cellCount
+    | .instr _ (.keccak m0 m1 m2 m3 tail b8 cap out x0 x1 fl) =>
+        out == o && fl == flags && ins == keccakIns m0 m1 m2 m3 tail b8 cap x0 x1 &&
+          outs == keccakOuts out (Core.keccakOutCount flags)
     | _ => false
 
 /-- `fp[x]` holds the frame pointer through a hinted cell: `DEREF *(fp[h]) = fp` and
@@ -370,7 +370,7 @@ noncomputable def atomOk (loc : Trie ℕ) : Core.Atom → Bool
   | .rangeCheck x y t1 t2 k =>
       rangeOk B (cellOf loc x) (cellOf loc y) (cellOf loc t1) (cellOf loc t2) (cellOf loc k)
   | .assertInK a b => inKOk B (cellOf loc a) (cellOf loc b)
-  | .keccak ins outs inOdd outOdd => keccakOk B (cellsOf loc ins) (cellsOf loc outs) inOdd outOdd
+  | .keccak ins outs flags => keccakOk B (cellsOf loc ins) (cellsOf loc outs) flags
   | .frameAddr p run => addrOk F B ψ loc (cellOf loc p) run
   | .hint _ => true
   | .touch t p => loadOk B (cellOf loc t) (cellOf loc p) 0
@@ -392,7 +392,7 @@ inductive LAtom where
   | ne (x i p : ℕ)
   | range (x y t1 t2 k : ℕ)
   | inK (a b : ℕ)
-  | keccak (ins outs : List ℕ) (inOdd outOdd : Bool)
+  | keccak (ins outs : List ℕ) (flags : LeanVM.Semantics.KeccakFlags)
   | addr (p : ℕ) (run : List ℕ)
   | none
 
@@ -408,7 +408,7 @@ noncomputable def locate (loc : Trie ℕ) : Core.Atom → LAtom
   | .rangeCheck x y t1 t2 k =>
       .range (cellOf loc x) (cellOf loc y) (cellOf loc t1) (cellOf loc t2) (cellOf loc k)
   | .assertInK a b => .inK (cellOf loc a) (cellOf loc b)
-  | .keccak ins outs inOdd outOdd => .keccak (cellsOf loc ins) (cellsOf loc outs) inOdd outOdd
+  | .keccak ins outs flags => .keccak (cellsOf loc ins) (cellsOf loc outs) flags
   | .frameAddr p run => .addr (cellOf loc p) (cellsOf loc run)
   | .hint _ => .none
   | .touch t p => .load (cellOf loc t) (cellOf loc p) 0
@@ -436,8 +436,8 @@ def LAtom.seq {β : Type} (a : LAtom) (k : LAtom → β) : β :=
       k (.range (listElementOrDefault l 0 0) (listElementOrDefault l 1 0) (listElementOrDefault l 2
           0) (listElementOrDefault l 3 0) (listElementOrDefault l 4 0))
   | .inK a b => natSeq a fun a ↦ natSeq b fun b ↦ k (.inK a b)
-  | .keccak ins outs inOdd outOdd =>
-      natsSeq ins fun ins ↦ natsSeq outs fun outs ↦ k (.keccak ins outs inOdd outOdd)
+  | .keccak ins outs flags =>
+      natsSeq ins fun ins ↦ natsSeq outs fun outs ↦ k (.keccak ins outs flags)
   | .addr p run => natSeq p fun p ↦ natsSeq run fun run ↦ k (.addr p run)
   | .none => k .none
 
@@ -471,7 +471,7 @@ noncomputable def atomOkL : LAtom → Bool
   | .ne x i p => neOk B x i p
   | .range x y t1 t2 k => rangeOk B x y t1 t2 k
   | .inK a b => inKOk B a b
-  | .keccak ins outs inOdd outOdd => keccakOk B ins outs inOdd outOdd
+  | .keccak ins outs flags => keccakOk B ins outs flags
   | .addr p run => addrOkC F B ψ p run
   | .none => true
 
@@ -1389,7 +1389,7 @@ def atomVals : Core.Atom → List Core.V
   | .load d q _ => [d, q]
   | .assertNe x i q => [x, i, q]
   | .rangeCheck x y t1 t2 k => [x, y, t1, t2, k]
-  | .keccak ins outs _ _ => ins ++ outs
+  | .keccak ins outs _ => ins ++ outs
   | .frameAddr q run => q :: run
   | .hint _ => []
   | .touch t q => [t, q]

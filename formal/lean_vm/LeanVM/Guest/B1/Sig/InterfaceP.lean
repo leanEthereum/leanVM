@@ -1,166 +1,79 @@
 /-
   LeanVM.Guest.B1.Sig.InterfaceP
 
-  The interface of B1's signature verifiers for any program: what a call establishes for a
-  signature, and the soundness and completeness statements. No guest data but
-  `verify_sig_lean_sphincs`'s core module.
+  The interface of B1's signature verifiers: what a check establishes for its claim cells and its
+  signature, and the readers it is stated at. No guest data.
 -/
 
 module
 
 public import Statement.LeanVmGuest
+public import Statement.LeanVmGuestProver
 public import Statement.LeanSphincs
 public import Common.MessageValue
 public import LeanVM.Guest.B1.Main.FramesP
-public import LeanVM.Guest.Pack.verify_sig_lean_sphincs.Core
-public import LeanVM.Guest.B1.Sig.XmssSegT
 public import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.main_loop2
+public import LeanVM.Guest.B1.Sig.Bytes
+public import LeanVM.Guest.B1.Sig.ClaimCanonDefs
 
 /-!
 # The signature verifiers' interface
 
-`verify_lean_xmss(signer)` (`lean_ethereum.py`, inline in `main`'s raw-leanXMSS loop
-`main_loop2`, `Fn.«main_loop2».core`, as its statements `xSeg`) and
-`verify_sig_lean_sphincs(signer, byte_bits)` (`lean_ethereum.py`,
-`Fn.«verify_sig_lean_sphincs».core`) check one signature of the claim at `signer`: four cells, the key
-(leanXMSS: its root and parameter; leanSPHINCS: `PK.seed` and `PK.root`), then the message's two
-halves, the low first. `verify_lean_xmss` calls nothing (every helper is `@inline`
-and every `match` arm runs in the frame), so its statements hold under any call relation;
-`verify_sig_lean_sphincs` calls `sp_wots` (`Fn.«sp_wots».core`) once per layer, so its soundness is
-stated under a call relation that unfolds at a frame map (`UnfoldsV`), the signature read off its
-valuation and the frames of its calls.
+`verify_lean_xmss(signer)` and `verify_lean_sphincs(signer)` (`lean_ethereum.py`) are
+inline in `main`'s raw-signature loops (`main_loop2`, `main_loop3`): each is a segment of its
+loop's statements. Each writes the claim its eight hinted claim cells `cs` hold into the five cells
+at `signer` (`lxRaw`, `spRaw`) and checks one signature of that claim.
 
-**The decoding of a claim.** A cell `c` is the 128-bit value of its two limbs, limb `0` the
-low (`cellVal`); the key is the public key of two such fields, the message the one whose value is
-two cells', the first low (`cellPairVal`). `xmssClaimOf a b c d`, `sphincsClaimOf a b c d` are the
-claims of the four cells, as `Node.LeanXmssClaim`, `Node.LeanSphincsClaim`.
-
-**What a call establishes for a signature** (`XmssOut rd p sig`, `SphincsOut rd p sig`): the four
-words at `p` are a claim that `sig` verifies under Keccak-256 (`LeanXmss.verifyWithKeccak`,
-`Sphincs.verifyWithKeccak`).
-
-**The statements** (`…_Spec`, each a `Prop`; the proofs land as `…_holds`):
-
-* `verify_lean_xmss_sound_Spec sigOf`: whenever the check holds of a valuation `σ` before `rest`,
-  `rest` holds, and with the carried chain indices held `sigOf σ`, the signature read off the
-  valuation, verifies the claim at the pointer `σ sSigner`. The decoder of the end theorem reads
-  the signature this way, through the frame of the loop's iteration.
-* `verify_sig_lean_sphincs_sound_SpecP P sigOf`: the same for leanSPHINCS in any program `P`
-  under a call relation that unfolds at a frame map
-  `V`, the signature `sigOf σ V` read off the valuation and the frames of
-  its `sp_wots` calls, on a memory image of at most `2^32` words (the range checks of
-  `sp_from_bytes` are bounded discrete logarithms there, `rangeCheck_iff`), when its `byte_bits`
-  argument holds the table `main` writes (`ByteBits`: `byte_bits[g^v] = v`): the counters are then
-  32-bit integers, so the encodings' bytes are the scheme's.
-* `verify_lean_xmss_complete_Spec`: for a claim held at the pointer in its cells and a
-  signature that verifies it, the carried chain indices held, on a memory of at least `256` words, so
-  that every range check has its witnesses, the check holds of a valuation changing only its own
-  values (`Completes`), under any call relation.
-  leanSPHINCS's completeness statements are in `SphincsCompleteSpec`.
-
-This module holds no guest data but `verify_sig_lean_sphincs`'s core module.
+**What a check establishes** (`XmssOut rd p bb cs sig`, `SphincsOut rd p bb cs sig`): the five words
+at `p` are the claim written from the cells `cs`, `cs` are the cells of a claim
+(`Node.LeanXmssClaim.cells`, `canonical_claim`), and when they are the cells of `(pk, m)`, `sig`
+verifies `m` under `pk` with Keccak-256. The cells and the signature are read off the check's
+valuation, so a decoder names them.
 -/
 
 namespace LeanVM.Guest.B1.Sig
 
-open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core
+open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest LeanVM.Guest.Core LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-/-! ## Cells as the schemes' values -/
+/-! ## What a check establishes -/
 
-/-- A cell's 128-bit value: limb `0` the low 64 bits, limb `1` the high. -/
-def cellVal (c : E) : BitVec 128 := (c.limb 1).toBitVec ++ (c.limb 0).toBitVec
+/-- **The five words at `p` are the claim `c`'s cells**. -/
+def ClaimAt (rd : K → Option E) (p : E) (c : Node.Claim) : Prop :=
+  ∀ i < 5, LoadHolds rd p i (c.toList.getD i 0)
 
-/-- The cell of a 128-bit value. -/
-def cellOf128 (v : BitVec 128) : E :=
-  E.ofLimbs (K.ofBitVec (v.extractLsb' 0 64)) (K.ofBitVec (v.extractLsb' 64 64))
+/-- **The window table's bytes**: the table `tabs` `main` passes (`exponent_tables`,
+`lean_ethereum.py`) holds at `g^v`, for every byte `v`, the word whose bits spell `v`. -/
+def ByteBits (rd : K → Option E) (bb : E) : Prop := ∀ v < 256, LoadHolds rd bb v (word v 0)
 
-/-- The 256-bit value of two cells, the first low. -/
-def cellPairVal (lo hi : E) : BitVec 256 := cellVal hi ++ cellVal lo
+/-- **The reader is a memory image's** of at most `2^32` cells: a range check then pins its word to
+a power of `g` (`rangeCheck_iff`; the window table's `256` byte reads give the image at least `2^8`
+cells). -/
+def ImageReader (rd : K → Option E) : Prop :=
+  ∃ κ, 1 ≤ κ ∧ κ ≤ 32 ∧ ∃ L : MemoryImage κ, rd = L.read
 
-/-- A message's low cell: the low 128 bits of its value. -/
-def msgLo (m : HashSig.Message) : E := cellOf128 (m.value.extractLsb' 0 128)
+/-- **What `verify_lean_xmss(p, bb)` establishes for the cells `cs` and the signature `sig`**: the
+five words at `p` are the claim written from `cs` (`lxRaw`), `cs` are a claim's cells, and, on a
+memory image's reader and the window table `bb`, `sig` verifies that claim. -/
+def XmssOut (rd : K → Option E) (p bb : E) (cs : List E) (sig : LeanXmss.SignatureFields) : Prop :=
+  ClaimAt rd p (lxRaw cs) ∧ (∃ c : Node.LeanXmssClaim, c.cells = cs) ∧
+    ∀ pk m, cs = Node.LeanXmssClaim.cells (pk, m) →
+    ImageReader rd → ByteBits rd bb → LeanXmss.verifyWithKeccak pk m sig.toSignature = true
 
-/-- A message's high cell: the high 128 bits of its value. -/
-def msgHi (m : HashSig.Message) : E := cellOf128 (m.value.extractLsb' 128 128)
-
-/-- The leanXMSS claim of four cells: the key's root and parameter, the message's halves. -/
-def xmssClaimOf (a b c d : E) : Node.LeanXmssClaim :=
-  (LeanXmss.PublicKeyFields.toPublicKey ⟨cellVal a, cellVal b⟩,
-    HashSig.Message.ofValue (cellPairVal c d))
-
-/-- The leanSPHINCS claim of four cells: `PK.seed` and `PK.root`, the message's halves. -/
-def sphincsClaimOf (a b c d : E) : Node.LeanSphincsClaim :=
-  (Sphincs.PublicKeyFields.toPublicKey ⟨cellVal a, cellVal b⟩,
-    HashSig.Message.ofValue (cellPairVal c d))
-
-/-- The four words at `p`: `a`, `b`, `c`, `d` at offsets `0` to `3`. -/
-def ClaimAt (rd : Reader) (p a b c d : E) : Prop :=
-  LoadHolds rd p 0 a ∧ LoadHolds rd p 1 b ∧ LoadHolds rd p 2 c ∧ LoadHolds rd p 3 d
-
-/-! ## What a call establishes -/
-
-/-- **What `verify_lean_xmss(p)` establishes for the signature `sig`**: the four words at `p` are a
-leanXMSS claim that `sig` verifies under Keccak-256. -/
-def XmssOut (rd : Reader) (p : E) (sig : LeanXmss.SignatureFields) : Prop :=
-  ∃ a b c d, ClaimAt rd p a b c d ∧
-    LeanXmss.verifyWithKeccak (xmssClaimOf a b c d).1 (xmssClaimOf a b c d).2 sig.toSignature = true
-
-/-- **What `verify_sig_lean_sphincs(p, _)` establishes for the signature `sig`**: the four words at
-`p` are a leanSPHINCS claim that `sig` verifies under Keccak-256. -/
-def SphincsOut (rd : Reader) (p : E) (sig : Sphincs.SignatureFields) : Prop :=
-  ∃ a b c d, ClaimAt rd p a b c d ∧
-    Sphincs.verifyWithKeccak (sphincsClaimOf a b c d).1 (sphincsClaimOf a b c d).2
-      sig.toSignature = true
+/-- **What `verify_lean_sphincs(p, bb)` establishes for the cells `cs` and the signature `sig`**: as
+`XmssOut`, the claim `spRaw cs`. -/
+def SphincsOut (rd : K → Option E) (p bb : E) (cs : List E) (sig : Sphincs.Signature) : Prop :=
+  ClaimAt rd p (spRaw cs) ∧ (∃ c : Node.LeanSphincsClaim, c.cells = cs) ∧
+    ∀ pk m, cs = Node.LeanSphincsClaim.cells (pk, m) →
+    ImageReader rd → ByteBits rd bb → Sphincs.verifyWithKeccak pk m sig = true
 
 /-! ## Preconditions -/
 
-/-- **The byte table** `main` writes (`lean_ethereum.py`): `byte_bits[g^v] = v` for every
-byte `v`, the word whose bits spell `v`. -/
-def ByteBits (rd : Reader) (bb : E) : Prop := ∀ v < 256, LoadHolds rd bb v (word v 0)
 
 /-- The memory holds a word at each of the first `n` addresses `g^i`: a range check below `n` has
 its witnesses. -/
-def MemOK (rd : Reader) (n : ℕ) : Prop := ∀ i < n, (rd (addressOfIndex i)).isSome
-
-/-! ## The statements -/
-
-/-- **`verify_lean_xmss` is sound, inline in `main_loop2`, for the signature `sigOf` reads off the
-loop's valuation**: whenever the check `xSeg` holds of `σ` before `rest` (under any call relation:
-it calls nothing), `rest` holds, and `sigOf σ` verifies the claim at the pointer `σ sSigner`. -/
-def verify_lean_xmss_sound_Spec (sigOf : Val → LeanXmss.SignatureFields) : Prop :=
-  ∀ (C : CallRel) (rd : Reader) (σ : Val) (rest : List Stmt) (next : Prop) (kret : List E → Prop),
-    Stmt.HoldsList C rd σ (xSeg ++ rest) next kret →
-      Stmt.HoldsList C rd σ rest next kret ∧ XmssOut rd (σ sSigner) (sigOf σ)
-
-/-- **`verify_sig_lean_sphincs` is sound, for the signature `sigOf` reads off its valuation and the
-frame map**, in any program `P`: under a call relation `C` that unfolds at the frame map `V` in `P`,
-on a memory image of at
-most `2^32` words, whenever its body holds of `σ`, it returns no words, and when its second
-argument `σ (.n 1)` holds the byte table, `sigOf σ V` verifies the claim at its first argument
-`σ (.n 0)`. -/
-def verify_sig_lean_sphincs_sound_SpecP (P : Program)
-    (sigOf : Val → FrameMap → Sphincs.SignatureFields) :
-    Prop :=
-  ∀ (C : CallRel) (V : FrameMap) {κ : ℕ} (L : MemoryImage κ), κ ≤ 32 → UnfoldsVP P L.read C V →
-    ∀ (σ : Val) (rets : List E),
-      Stmt.HoldsList C L.read σ (Fn.«verify_sig_lean_sphincs».core).body False (fun rs => rs = rets) →
-        rets = [] ∧ (ByteBits L.read (σ (.n 1)) → SphincsOut L.read (σ (.n 0)) (sigOf σ V))
-
-/-- **`verify_lean_xmss` is complete, inline in `main_loop2`**: for a claim held at the pointer
-`σ sSigner` in its cells and a signature that verifies it, on a memory of at least `256` words
-(the windows and the digit words are range-checked below `g^255`), the check `xSeg` holds of a
-valuation changing `σ` only on its own values, from `pp` to `xEnd`, under any call relation. -/
-def verify_lean_xmss_complete_Spec : Prop :=
-  ∀ (C : CallRel) (rd : Reader) (σ : Val) (pk : LeanXmss.PublicKeyFields) (m : HashSig.Message)
-    (sig : LeanXmss.SignatureFields), MemOK rd 256 →
-    ClaimAt rd (σ sSigner) (cellOf128 pk.root) (cellOf128 pk.parameter)
-      (msgLo m) (msgHi m) →
-    LeanXmss.verifyWithKeccak pk.toPublicKey m sig.toSignature = true →
-      Completes C rd (val% «main_loop2» "pp") (xEnd + 1) xSeg σ (fun _ => True)
+def MemOK (rd : K → Option E) (n : ℕ) : Prop := ∀ i < n, (rd (addressOfIndex i)).isSome
 
 end
 end LeanVM.Guest.B1.Sig

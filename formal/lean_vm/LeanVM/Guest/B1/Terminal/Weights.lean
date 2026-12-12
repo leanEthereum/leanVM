@@ -11,6 +11,7 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.Terminal.EqMath
 public import LeanVM.Guest.B1.Terminal.Sum
 import LeanVM.ToMathlib.List
+import LeanVM.Facts.Verifier
 
 /-!
 # The claims' weights, factored

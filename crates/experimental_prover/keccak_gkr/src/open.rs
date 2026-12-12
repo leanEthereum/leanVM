@@ -1,63 +1,43 @@
-//! From the two claims the layers leave to openings of the commitment.
+//! From the claims the layers leave to one opening of the commitment.
 //!
 //! A claim weighs every bit of the committed states it speaks of. The commitment holds those
 //! bits as lanes, 64 positions to a word, so an opening is the 64 partial evaluations along `z`
-//! at one point of the word index, an instance then a slot. A short sumcheck over the slot (and,
-//! for a claim whose instance weights are not an `eq`, over the instances of a pack) gets there.
-//! The first claim weighs the bits of a word as the word itself does, so its 64 evaluations
-//! are only ever needed as the one they add up to: the committed polynomial at that point.
+//! at one point of the word index, a step then a slot. Three claims meet there: the inputs' the
+//! layers leave, and at the caller's instance point the committed outputs' part of the first
+//! claim and the caller's own claim on the block. Batched, one sumcheck over the step and then
+//! the slot takes them to one point.
+//!
+//! The step sumcheck runs on each step's weighted sum of the block's bits ([`step_sums`]), the
+//! slot sumcheck on the slices at the step point ([`slot_slices`]).
 
-use pcs::stack_open::{RingSwitchClaim, RingSwitchOpen, StackClaim};
+use pcs::stack_open::{RingSwitchClaim, RingSwitchOpen};
 use primitives::bit_fold::{BLOCK as ROWS, BitFold};
 use primitives::field::{F64, F128, F128Unreduced};
 use primitives::hash::STATE_LANES;
-use primitives::hash::positions::iota_bit;
-use primitives::multilinear::{eq_table, interp, mle_eval, poly_eval};
+use primitives::multilinear::{eq_table, interp};
 use primitives::transcript::ProverState;
-use verifier::keccak::{BITS, along};
+use verifier::keccak::BITS;
 
-use crate::protocol::{Claim, dot};
-use crate::witness::{BLOCK_WORDS, Shape, Witness, words};
+use crate::protocol::Claim;
+use crate::witness::{BLOCK_WORDS, Shape};
 
-/// The 64 slices of the committed stack at `point`: bit `z` of every word, as a multilinear.
+/// The 64 slices of the committed block at `point`, sent: bit `z` of every word, as a multilinear.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Opening {
     pub point: Vec<F128>,
     pub slices: Vec<F128>,
 }
 
-/// The committed stack at `point`, its words as field elements.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WordOpening {
-    pub point: Vec<F128>,
-    pub value: F128,
-}
-
-/// What the reduction leaves for the commitment to answer: the committed segment outputs as
-/// words, if a segment's output is committed at all, and the inputs as slices.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Openings {
-    pub outputs: Option<WordOpening>,
-    pub inputs: Opening,
-}
-
-impl Openings {
-    /// The openings as claims on the committed states, placed at `offset` of the stack: the
-    /// inputs' ring-switched, the outputs' a point claim to add to the batch.
-    pub fn into_pcs_claims(self, offset: usize) -> (RingSwitchOpen, Option<StackClaim>) {
-        let ring = RingSwitchOpen {
+impl Opening {
+    /// The opening as a ring-switched claim on the committed block, placed at `offset` of the stack.
+    pub fn into_pcs_claims(self, offset: usize) -> RingSwitchOpen {
+        RingSwitchOpen {
             offset,
             claims: vec![RingSwitchClaim {
-                suffix_point: self.inputs.point,
-                s_hat_v: Some(self.inputs.slices),
+                suffix_point: self.point,
+                s_hat_v: Some(self.slices),
             }],
-        };
-        let outputs = self.outputs.map(|outputs| StackClaim::Point {
-            offset,
-            low_point: outputs.point,
-            value: outputs.value,
-        });
-        (ring, outputs)
+        }
     }
 }
 
@@ -76,202 +56,317 @@ pub fn slot_weights(shape: Shape, claim: &Claim, first: usize, count: usize) -> 
     out
 }
 
-/// The eight words of position `j` in block `g` of the state after `round` rounds: the input for
-/// round 0, else `chi` and `iota` on the layer `round` applies them to.
-#[inline(always)]
-pub(crate) fn state_words(witness: &Witness, round: usize, g: usize, j: usize) -> [u64; BLOCK_WORDS] {
-    let block = witness.layer(round, g);
-    let a = words(block, j);
-    if round == 0 {
-        return *a;
+/// Steps a [`step_sums`] task sums: a fold's tables serve all of them in turn, and their sums stay in the L1 cache.
+const STEP_CHUNK: usize = 512;
+
+/// Weighted slots a [`step_sums`] fold reads at once, a row of each step's words in them: the fold's last stage runs
+/// once for all of them.
+const GROUP: usize = 8;
+
+/// Row `q` of a block's [`byte_columns`] is step `STEP[q]` of the block.
+const STEP: [usize; ROWS] = {
+    let mut step = [0; ROWS];
+    let mut q = 0;
+    while q < ROWS {
+        step[q] = 4 * (q % 16) + 2 * (q / 16 % 2) + q / 32;
+        q += 1;
     }
-    let (b, c) = (words(block, along(j, 1)), words(block, along(j, 2)));
-    let iota = if j < 64 && iota_bit(round, j) { !0 } else { 0 };
-    std::array::from_fn(|w| a[w] ^ (!b[w] & c[w]) ^ iota)
+    step
+};
+
+/// The 64 words of a slot's block of steps as byte columns: `cols[b]` holds byte `b` of every word, step `STEP[q]` at
+/// `q`. One in-lane byte transpose of sixteen registers of four words.
+#[cfg(all(target_arch = "x86_64", target_feature = "avx2"))]
+#[target_feature(enable = "avx2")]
+fn byte_columns(words: &[F64], cols: &mut [[u8; ROWS]; 8]) {
+    use core::arch::x86_64::__m256i;
+    // Register `i` lane `l` holds words `4 i + 2 l` and `4 i + 2 l + 1`, so after the transpose register `8 h + b`
+    // holds byte `b` of word `4 p + 2 l + h` at byte `16 l + p`.
+    let mut regs: [__m256i; 16] = std::array::from_fn(|i| primitives::load_at(words, 4 * i));
+    primitives::bits::transpose_bytes16x16_per_lane256(&mut regs);
+    for (b, col) in cols.iter_mut().enumerate() {
+        primitives::store_at(col, 0, regs[b]);
+        primitives::store_at(col, 32, regs[8 + b]);
+    }
 }
 
-/// Every position of every committed state, at a pack `point`, keeping the sixteen instances
-/// of a pack apart: entry `(i + 16 * slot) * 64 + z`.
-///
-/// The weight of a pack is a product over its index in a run of blocks and the run's own
-/// index. The first factor is a fixed weight per bit of a run, so a run's bits meet it as one
-/// [`BitFold`] row per position and instance, and only a run's sum is multiplied. Every bit of
-/// the padding block is that of its first word, so the blocks it stands for weigh it together.
-fn fold_packs(witness: &Witness, point: &[F128]) -> Vec<F128> {
-    let shape = witness.shape;
-    let written = witness.written();
-    let padding = eq_table(&point[5..])[written..].iter().sum();
-    let run_vars = (point.len() - 5).min(3);
-    let (low, runs) = (eq_table(&point[..5 + run_vars]), eq_table(&point[5 + run_vars..]));
-    // Bit `w` of byte `4 * block + p` of a row is pack `p + 4 * w` of the run's block. A run has
-    // eight blocks but at small batches, and the bytes past it weigh nothing.
-    let weights: Vec<F128> = (0..8 * 32)
-        .map(|b| {
-            let (block, p, w) = (b / 32, b / 8 % 4, b % 8);
-            low.get(32 * block + 4 * w + p).copied().unwrap_or(F128::ZERO)
-        })
-        .collect();
-    let fold = BitFold::new(&weights);
-    // A task per four positions `j ..` of a lane, row `16 * dz + i` being instance `i` of a pack
-    // at `j + dz`.
-    let positions: Vec<[F128; ROWS]> = parallel::map_collect(16 * shape.slots(), |task| {
-        let lane = task / 16;
-        let round = shape.depth * (lane / STATE_LANES);
-        let j = 64 * (lane % STATE_LANES) + 4 * (task % 16);
-        let mut acc = [F128Unreduced::ZERO; ROWS];
-        for (run, &scale) in runs.iter().enumerate().take(written.div_ceil(1 << run_vars)) {
-            let mut cols = [[0u8; ROWS]; 32];
-            for block in 0..(1 << run_vars).min(written - (run << run_vars)) {
-                for dz in 0..4 {
-                    let words = state_words(witness, round, (run << run_vars) + block, j + dz);
-                    // Byte `16 * p + i` gathers instance `i` of pack `p + 4 * w` at bit `w`.
-                    let mut gathered = [0u8; 64];
-                    primitives::bits::bit_transpose_64bytes(&le_bytes(&words), &mut gathered);
-                    for (p, gathered) in gathered.as_chunks::<16>().0.iter().enumerate() {
-                        cols[4 * block + p][16 * dz..][..16].copy_from_slice(gathered);
-                    }
-                }
-            }
-            let mut sums = [F128::ZERO; ROWS];
-            fold.fold_columns(&cols, &mut sums);
-            for (acc, sum) in acc.iter_mut().zip(sums) {
-                *acc ^= scale.mul_unreduced(sum);
-            }
-        }
-        let pad: [bool; 4] = std::array::from_fn(|dz| {
-            written < shape.n_blocks() && state_words(witness, round, written, j + dz)[0] & 1 == 1
-        });
-        std::array::from_fn(|r| acc[r].reduce() + if pad[r / 16] { padding } else { F128::ZERO })
-    });
-    let mut out = vec![F128::ZERO; (16 * 64) << shape.slot_log()];
-    for (task, sums) in positions.iter().enumerate() {
-        let (lane, z) = (task / 16, 4 * (task % 16));
-        for (r, &sum) in sums.iter().enumerate() {
-            out[(r % 16 + 16 * lane) * 64 + z + r / 16] = sum;
+/// The 64 words of a slot's block of steps as byte columns: `cols[b]` holds byte `b` of every word, step `STEP[q]` at
+/// `q`.
+#[cfg(not(all(target_arch = "x86_64", target_feature = "avx2")))]
+fn byte_columns(words: &[F64], cols: &mut [[u8; ROWS]; 8]) {
+    for (b, col) in cols.iter_mut().enumerate() {
+        for (byte, &step) in col.iter_mut().zip(&STEP) {
+            *byte = (words[step].0 >> (8 * b)) as u8;
         }
     }
+}
+
+/// The fold of the slots `slots`, `CHUNKS / 8` of them, over the 64 steps from `start`: entry `q` is step `STEP[q]`.
+fn fold_group<const CHUNKS: usize>(
+    fold: &BitFold,
+    committed: &[F64],
+    n: usize,
+    slots: &[usize],
+    start: usize,
+    out: &mut [F128; ROWS],
+) {
+    let mut cols = [[0u8; ROWS]; CHUNKS];
+    for (cols, &slot) in cols.as_chunks_mut::<8>().0.iter_mut().zip(slots) {
+        let words = &committed[slot * n + start..][..ROWS];
+        #[cfg(all(target_arch = "x86_64", target_feature = "avx2"))]
+        // SAFETY: AVX2 is enabled at compile time.
+        unsafe {
+            byte_columns(words, cols);
+        }
+        #[cfg(not(all(target_arch = "x86_64", target_feature = "avx2")))]
+        byte_columns(words, cols);
+    }
+    fold.fold_columns(&cols, out);
+}
+
+/// Each step's sums of the committed block's bits, one under each of `weights`, which weighs bit `z` of slot `s` at
+/// `64 s + z`. The weighted slots of a table fold in groups, a row per step of their words, and the others are
+/// skipped.
+fn step_sums<const K: usize>(shape: Shape, committed: &[F64], weights: [&[F128]; K]) -> Vec<[F128; K]> {
+    let n = shape.n();
+    // A table's weighted slots, [`GROUP`] at a time, then in groups of the powers of two below.
+    let mut groups: Vec<(usize, &[usize])> = Vec::new();
+    let slots: [Vec<usize>; K] = weights.map(|weights| {
+        (0..weights.len() / 64)
+            .filter(|&slot| weights[64 * slot..][..64].iter().any(|&w| w != F128::ZERO))
+            .collect()
+    });
+    for (k, slots) in slots.iter().enumerate() {
+        let mut rest = &slots[..];
+        while !rest.is_empty() {
+            let (group, tail) = rest.split_at(GROUP.min(1 << rest.len().ilog2()));
+            groups.push((k, group));
+            rest = tail;
+        }
+    }
+    let folds = parallel::map_collect(groups.len(), |i| {
+        let (k, slots) = groups[i];
+        let row: Vec<F128> = slots
+            .iter()
+            .flat_map(|&slot| &weights[k][64 * slot..][..64])
+            .copied()
+            .collect();
+        BitFold::new(&row)
+    });
+    let mut out = vec![[F128::ZERO; K]; n];
+    parallel::chunks_mut(&mut out, STEP_CHUNK.min(n), |chunk, sums| {
+        let mut folded = [F128::ZERO; ROWS];
+        for (&(k, slots), fold) in groups.iter().zip(&folds) {
+            for (block, sums) in sums.as_chunks_mut::<ROWS>().0.iter_mut().enumerate() {
+                let start = chunk * STEP_CHUNK + block * ROWS;
+                match slots.len() {
+                    1 => fold_group::<8>(fold, committed, n, slots, start, &mut folded),
+                    2 => fold_group::<16>(fold, committed, n, slots, start, &mut folded),
+                    4 => fold_group::<32>(fold, committed, n, slots, start, &mut folded),
+                    _ => fold_group::<{ 8 * GROUP }>(fold, committed, n, slots, start, &mut folded),
+                }
+                for (&step, &sum) in STEP.iter().zip(&folded) {
+                    sums[step][k] += sum;
+                }
+            }
+        }
+    });
     out
 }
 
-/// Byte `b` of word `x` at `8 * x + b`.
-fn le_bytes(words: &[u64; BLOCK_WORDS]) -> [u8; 64] {
-    let mut bytes = [0u8; 64];
-    for (bytes, word) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(words) {
-        *bytes = word.to_le_bytes();
-    }
-    bytes
+/// The two claims at the instance point, per step: the committed outputs' part of the first claim and the caller's
+/// claim on the block, each with its weights on the block's bits.
+pub struct AtInstance {
+    sums: Vec<[F128; 2]>,
+    committed_weights: Vec<F128>,
+    block_weights: Vec<F128>,
 }
 
-/// The sum over rows of the two tables' dot product: its round values at `0` and infinity.
-fn round_values(a: &[F128], b: &[F128], width: usize) -> (F128, F128) {
-    let mut zero = F128::ZERO;
-    let mut infinity = F128::ZERO;
-    for (a, b) in a.chunks_exact(2 * width).zip(b.chunks_exact(2 * width)) {
-        for j in 0..width {
-            zero += a[j] * b[j];
-            infinity += (a[j] + a[width + j]) * (b[j] + b[width + j]);
+impl AtInstance {
+    pub fn new(shape: Shape, committed: &[F64], first: &Claim, block_weights: &[F128]) -> Self {
+        let committed_weights = slot_weights(shape, first, 1, shape.segments() - 1);
+        let sums = tracing::info_span!("Step sums")
+            .in_scope(|| step_sums(shape, committed, [&committed_weights, block_weights]));
+        Self {
+            sums,
+            committed_weights,
+            block_weights: block_weights.to_vec(),
         }
     }
-    (zero, infinity)
-}
 
-fn fold(table: &[F128], width: usize, challenge: F128) -> Vec<F128> {
-    table
-        .chunks_exact(2 * width)
-        .flat_map(|pair| (0..width).map(move |j| interp(pair[j], pair[width + j], challenge)))
-        .collect()
-}
-
-/// Bind the leading variable of `scale * sum of a * b` in every round, down to one row of `a`.
-fn prove_rounds(
-    ps: &mut ProverState,
-    mut a: Vec<F128>,
-    mut b: Vec<F128>,
-    width: usize,
-    scale: F128,
-    value: &mut F128,
-) -> (Vec<F128>, Vec<F128>, Vec<F128>) {
-    let mut point = Vec::new();
-    while a.len() > width {
-        let (zero, infinity) = round_values(&a, &b, width);
-        let (zero, infinity) = (scale * zero, scale * infinity);
-        let coeffs = [zero, *value + infinity, infinity];
-        ps.add_round_poly(&coeffs, false);
-        let challenge = ps.sample();
-        *value = poly_eval(&coeffs, challenge);
-        point.push(challenge);
-        a = fold(&a, width, challenge);
-        b = fold(&b, width, challenge);
+    /// The committed outputs' part of the first claim: its step sums at the instance, whose `eq` table is `eq`.
+    pub fn value(&self, eq: &[F128]) -> F128 {
+        let n = self.sums.len();
+        let chunk = STEP_CHUNK.min(n);
+        parallel::fold_reduce(
+            n / chunk,
+            || F128Unreduced::ZERO,
+            |acc, c| {
+                for t in c * chunk..(c + 1) * chunk {
+                    *acc ^= eq[t].mul_unreduced(self.sums[t][0]);
+                }
+            },
+            |a, b| a ^ b,
+        )
+        .reduce()
     }
-    (a, b, point)
 }
 
-/// The weight a word-level claim puts on each slot of the committed segment outputs, every
-/// segment's but the last: what [`slot_weights`] gives its bit 0.
-fn word_weights(shape: Shape, claim: &Claim) -> Vec<F128> {
-    slot_weights(shape, claim, 1, shape.segments() - 1)
-        .into_iter()
-        .step_by(64)
-        .collect()
-}
-
-/// Every slot of the committed block as a word, at an instance point, and the part of the
-/// word-level `claim` on the committed segment outputs among them. An opening is of the whole
-/// block, so the slots the claim puts no weight on are evaluated too: the spare ones past
-/// [`Shape::slots`] carry other columns (§cpu), and the fold that follows must see them.
-pub fn output_claim(shape: Shape, committed: &[F64], instance: &[F128], claim: &Claim) -> (Vec<F128>, F128) {
-    let n = shape.n();
-    let words = parallel::map_collect(1 << shape.slot_log(), |slot| {
-        mle_eval(&committed[slot * n..][..n], instance)
-    });
-    let value = dot(&words, &word_weights(shape, claim));
-    (words, value)
-}
-
-/// Open `value`, the part of the first claim on the committed segment outputs, whose instance
-/// weights are `eq(instance, .)` and whose position weights are those of a word.
-pub fn open_outputs(
+/// Open the claim on the inputs, `claim`, with the two at the instance point, whose `eq` table is `eq`: batched by the
+/// powers of `gamma`, a sumcheck over the step, then over the slot of the slices there.
+pub fn open(
     ps: &mut ProverState,
     shape: Shape,
-    instance: &[F128],
+    committed: &[F64],
     claim: &Claim,
-    mut value: F128,
-    words: Vec<F128>,
-) -> WordOpening {
-    let (word, _, slot) = prove_rounds(ps, words, word_weights(shape, claim), 1, F128::ONE, &mut value);
-    let word = word[0];
-    ps.add_scalar(word);
-    WordOpening {
-        point: [instance, &slot].concat(),
-        value: word,
+    eq: Vec<F128>,
+    at_instance: AtInstance,
+) -> Opening {
+    ps.grind(fiat_shamir::grinding_bits(2));
+    let gamma = ps.sample();
+    let inputs = slot_weights(shape, claim, 0, shape.segments());
+    let input_sums = tracing::info_span!("Step sums").in_scope(|| step_sums(shape, committed, [&inputs]));
+    let AtInstance {
+        sums,
+        committed_weights,
+        block_weights,
+    } = at_instance;
+    // Rows of two per step: the inputs' step weight and the instance's, against each one's sum.
+    let pack = eq_table(&claim.point[..shape.pack_vars()]);
+    let row = |t: usize| {
+        [
+            claim.mu[t % 16] * pack[t / 16],
+            eq[t],
+            input_sums[t][0],
+            gamma * (sums[t][0] + gamma * sums[t][1]),
+        ]
+    };
+    let (at_step, step) = tracing::info_span!("Step sumcheck").in_scope(|| step_sumcheck(ps, shape.n(), row));
+    drop((eq, pack, input_sums, sums));
+    let slices = tracing::info_span!("Slot slices").in_scope(|| slot_slices(shape, committed, &step));
+    let weights = (0..inputs.len())
+        .map(|k| at_step[0] * inputs[k] + at_step[1] * gamma * (committed_weights[k] + gamma * block_weights[k]))
+        .collect();
+    let (slices, slot) = slot_sumcheck(ps, slices, weights);
+    ps.add_scalars(&slices);
+    Opening {
+        point: [step, slot].concat(),
+        slices,
     }
 }
 
-/// Instance variables of a [`spare_slices`] chunk.
+/// Rows a [`rows_and_sums`] task writes, an even count.
+const ROW_CHUNK: usize = 1024;
+
+/// The sumcheck over the step of the `n` rows `[a_0, a_1, b_0, b_1]` that `row` gives, binding `sum a_0 b_0 + a_1 b_1`
+/// from the low variable up. Returns the `a` of the one row left and the point.
+fn step_sumcheck(ps: &mut ProverState, n: usize, row: impl Fn(usize) -> [F128; 4] + Sync) -> ([F128; 2], Vec<F128>) {
+    let mut point = Vec::with_capacity(n.ilog2() as usize);
+    let (mut rows, mut sums) = rows_and_sums(n, row);
+    while rows.len() > 1 {
+        // The linear coefficient follows from the claim and is not sent.
+        ps.add_round_poly(&[sums.0, F128::ZERO, sums.1], false);
+        let c = ps.sample();
+        point.push(c);
+        let pairs = rows;
+        (rows, sums) = rows_and_sums(pairs.len() / 2, |j| {
+            std::array::from_fn(|k| interp(pairs[2 * j][k], pairs[2 * j + 1][k], c))
+        });
+    }
+    ([rows[0][0], rows[0][1]], point)
+}
+
+/// The `n` rows `row` gives, and the next round's values at 0 and infinity over their pairs.
+fn rows_and_sums(n: usize, row: impl Fn(usize) -> [F128; 4] + Sync) -> (Vec<[F128; 4]>, (F128, F128)) {
+    let mut rows = primitives::uninit_vec(n);
+    let (zero, infinity) = parallel::map_reduce_chunks_mut(
+        [&mut rows[..]],
+        [ROW_CHUNK],
+        || (),
+        || (F128Unreduced::ZERO, F128Unreduced::ZERO),
+        |(), (zero, infinity), chunk, [out]| {
+            let first = chunk * ROW_CHUNK;
+            let (pairs, last) = out.as_chunks_mut::<2>();
+            for (p, pair) in pairs.iter_mut().enumerate() {
+                let (a, b) = (row(first + 2 * p), row(first + 2 * p + 1));
+                pair[0].write(a);
+                pair[1].write(b);
+                let d: [F128; 4] = std::array::from_fn(|k| a[k] + b[k]);
+                *zero ^= a[0].mul_unreduced(a[2]) ^ a[1].mul_unreduced(a[3]);
+                *infinity ^= d[0].mul_unreduced(d[2]) ^ d[1].mul_unreduced(d[3]);
+            }
+            // A single row is the last fold's.
+            for (slot, t) in last.iter_mut().zip(first + 2 * pairs.len()..) {
+                slot.write(row(t));
+            }
+        },
+        |x, y| (x.0 ^ y.0, x.1 ^ y.1),
+    );
+    // SAFETY: the tasks write every row.
+    (
+        unsafe { primitives::assume_init_vec(rows) },
+        (zero.reduce(), infinity.reduce()),
+    )
+}
+
+/// The sumcheck over the slot of `sum a b`, `a` and `b` of 64 entries a slot: binds the slot's variables from the low
+/// one up. Returns the 64 entries of `a` left and the point.
+fn slot_sumcheck(ps: &mut ProverState, mut a: Vec<F128>, mut b: Vec<F128>) -> (Vec<F128>, Vec<F128>) {
+    const WIDTH: usize = 64;
+    let fold = |table: &[F128], c: F128| -> Vec<F128> {
+        table
+            .as_chunks::<{ 2 * WIDTH }>()
+            .0
+            .iter()
+            .flat_map(|pair| (0..WIDTH).map(move |z| interp(pair[z], pair[WIDTH + z], c)))
+            .collect()
+    };
+    let mut point = Vec::new();
+    while a.len() > WIDTH {
+        let (mut zero, mut infinity) = (F128Unreduced::ZERO, F128Unreduced::ZERO);
+        for (a, b) in a
+            .as_chunks::<{ 2 * WIDTH }>()
+            .0
+            .iter()
+            .zip(b.as_chunks::<{ 2 * WIDTH }>().0)
+        {
+            for z in 0..WIDTH {
+                zero ^= a[z].mul_unreduced(b[z]);
+                infinity ^= (a[z] + a[WIDTH + z]).mul_unreduced(b[z] + b[WIDTH + z]);
+            }
+        }
+        ps.add_round_poly(&[zero.reduce(), F128::ZERO, infinity.reduce()], false);
+        let c = ps.sample();
+        point.push(c);
+        a = fold(&a, c);
+        b = fold(&b, c);
+    }
+    (a, point)
+}
+
+/// Step variables of a [`slot_slices`] chunk.
 const CHUNK_VARS: usize = 8;
 
-/// The bit slices, at the instance point, of the committed slots the claim weighs nothing on:
-/// the spare ones past [`Shape::slots`], where other columns ride (§cpu). The reduction says
-/// nothing about them, but the claim it leaves is on the whole committed block, so the slot
-/// fold below has to carry their bits.
+/// Every slot of the committed block as its 64 bit slices at a step point: entry `64 * slot + z` is
+/// `sum_step eq(point, step) bit z of committed[slot n + step]`. An opening is of the whole block, so the slots no
+/// claim weighs are evaluated too: the spare ones past [`Shape::slots`] carry other columns (§cpu), and the fold that
+/// follows must see them.
 ///
-/// Slice `z` of slot `s` is `Σ_step eq(instance, step) · bit z of committed[s·n + step]`. The
-/// `eq` table is the product of one on the low [`CHUNK_VARS`] instance variables and one on the
-/// rest, so a chunk of steps is one [`BitFold`] by the low table, row `z` being the chunk's bits
-/// `z` read off their transposed bytes, and only the chunk's 64 sums meet the high table.
-fn spare_slices(shape: Shape, committed: &[F64], instance: &[F128]) -> Vec<[F128; 64]> {
-    let (n, spare) = (shape.n(), (1 << shape.slot_log()) - shape.slots());
-    // An instance point has `Shape::n_log` variables, at least nine.
-    let (low, high) = instance.split_at(CHUNK_VARS);
+/// The `eq` table is the product of one on the low [`CHUNK_VARS`] step variables and one on the rest, so a chunk of
+/// steps is one [`BitFold`] by the low table, row `z` being the chunk's bits `z` read off their transposed bytes, and
+/// only the chunk's 64 sums meet the high table.
+pub fn slot_slices(shape: Shape, committed: &[F64], point: &[F128]) -> Vec<F128> {
+    let (n, slots) = (shape.n(), 1 << shape.slot_log());
+    // A step point has `Shape::n_log` variables, at least nine.
+    let (low, high) = point.split_at(CHUNK_VARS);
     let (fold, high) = (BitFold::new(&eq_table(low)), eq_table(high));
-    let slots = &committed[shape.slots() * n..];
-    // A task per chunk and slot: at small batches there are few of either.
+    // A task per chunk and slot: at small batches there are few chunks.
     let slices = parallel::fold_reduce(
-        (n >> CHUNK_VARS) * spare,
-        || vec![[F128Unreduced::ZERO; 64]; spare],
+        (n >> CHUNK_VARS) * slots,
+        || vec![[F128Unreduced::ZERO; 64]; slots],
         |acc, task| {
-            let (chunk, slot) = (task / spare, task % spare);
-            let steps = &slots[slot * n + (chunk << CHUNK_VARS)..][..1 << CHUNK_VARS];
+            let (chunk, slot) = (task / slots, task % slots);
+            let steps = &committed[slot * n + (chunk << CHUNK_VARS)..][..1 << CHUNK_VARS];
             // Column `g` gathers bit `z` of the eight steps `8 * g ..` at byte `z`.
             let mut cols = [[0u8; ROWS]; (1 << CHUNK_VARS) / 8];
             for (col, steps) in cols.iter_mut().zip(steps.as_chunks::<8>().0) {
@@ -290,45 +385,14 @@ fn spare_slices(shape: Shape, committed: &[F64], instance: &[F128]) -> Vec<[F128
             a
         },
     );
-    slices.iter().map(|slice| slice.map(F128Unreduced::reduce)).collect()
+    slices.iter().flatten().map(|&slice| slice.reduce()).collect()
 }
 
-/// Open the claim on the inputs: the instances of a pack first, then the slot.
-pub fn open_inputs(ps: &mut ProverState, witness: &Witness, committed: &[F64], claim: &Claim) -> Opening {
-    let shape = witness.shape;
-    let pack = &claim.point[..shape.pack_vars()];
-    let folded = fold_packs(witness, pack);
-    let weights = slot_weights(shape, claim, 0, shape.segments());
-    // Per instance of a pack, the weighted sum over slots and positions.
-    let per_instance: Vec<F128> = (0..16)
-        .map(|i| {
-            (0..1usize << shape.slot_log())
-                .map(|slot| dot(&folded[(i + 16 * slot) * 64..][..64], &weights[slot * 64..][..64]))
-                .sum()
-        })
-        .collect();
-    let mut value = claim.value;
-    let (_, mu, low) = prove_rounds(ps, per_instance, claim.mu.to_vec(), 1, F128::ONE, &mut value);
-    // The slots of the stack at that instance: entry `(i + 16 * slot) * 64 + z` folds over `i`.
-    let mut at_instance = vec![F128::ZERO; 64 << shape.slot_log()];
-    let low_eq = eq_table(&low);
-    for (slot, out) in at_instance.as_chunks_mut::<64>().0.iter_mut().enumerate() {
-        for i in 0..16 {
-            for z in 0..64 {
-                out[z] += low_eq[i] * folded[(i + 16 * slot) * 64 + z];
-            }
-        }
+/// Byte `b` of word `x` at `8 * x + b`.
+fn le_bytes(words: &[u64; BLOCK_WORDS]) -> [u8; 64] {
+    let mut bytes = [0u8; 64];
+    for (bytes, word) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(words) {
+        *bytes = word.to_le_bytes();
     }
-    for (slot, slices) in spare_slices(shape, committed, &[&low, pack].concat())
-        .into_iter()
-        .enumerate()
-    {
-        at_instance[(shape.slots() + slot) * 64..][..64].copy_from_slice(&slices);
-    }
-    let (slices, _, slot) = prove_rounds(ps, at_instance, weights, 64, mu[0], &mut value);
-    ps.add_scalars(&slices);
-    Opening {
-        point: [&low, pack, &slot].concat(),
-        slices,
-    }
+    bytes
 }

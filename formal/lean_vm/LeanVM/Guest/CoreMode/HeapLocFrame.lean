@@ -152,15 +152,15 @@ theorem atL_par : ∀ {c : Ctx} {p : ℕ} {ss : List Stmt} {q : ℕ} {s : Stmt} 
 
 theorem atS_par : ∀ {p : ℕ} {s0 : Stmt} {q : ℕ} {s : Stmt} {c' : Ctx},
     AtS p s0 q s c' → c'.t = p ∨ ∃ br ct, AtS p s0 c'.t br ct ∧ AtS c'.t br q s c'
-  | _, .ite .., _, _, _, .zero h => by
+  | _, _, _, _, _, @AtS.zero _ _ _ _ _ _ _ h => by
       rcases atL_par h with h' | ⟨br, ct, h1, h2⟩
       · exact .inl (by rw [h'])
       · exact .inr ⟨br, ct, .zero h1, h2⟩
-  | _, .ite .., _, _, _, .nonzero h => by
+  | _, _, _, _, _, @AtS.nonzero _ _ _ _ _ _ _ h => by
       rcases atL_par h with h' | ⟨br, ct, h1, h2⟩
       · exact .inl (by rw [h'])
       · exact .inr ⟨br, ct, .nonzero h1, h2⟩
-  | _, .match_ .., _, _, _, .arm h => by
+  | _, _, _, _, _, @AtS.arm _ _ _ _ _ _ h => by
       rcases atA_par h with h' | ⟨br, ct, h1, h2⟩
       · exact .inl h'
       · exact .inr ⟨br, ct, .arm h1, h2⟩

@@ -85,7 +85,7 @@ def vsPiOfN (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) : Rea
   let j := logGT (σ (.n (val% «verify_sub» "rate_sel"))) 4 * 11 + m
   let fr := Vn (openStackedIdx m) (vsOsArgs σ) (vsOsRets σ)
   ⟨wordsAt rd (σ (.n (val% «verify_sub» "stream")))
-      (cl (σ (.n (val% «verify_sub» "stream"))) (σ (.n (val% «verify_sub» "sumcheck_target~2")))) ++
+      (cl (σ (.n (val% «verify_sub» "stream"))) (σ (.n (val% «verify_sub» "sumcheck_target~3")))) ++
       readN rd (fr (.n osCur)) (osWordsTab.getD j 0),
     (osCallsTab.getD j []).map (levelOsN rd fr Vn)⟩
 
@@ -183,8 +183,8 @@ theorem vsPiOfN_eq (rd : Reader) (σ : Val) (Fm : FrameMap) :
   have hw : osWordsTab.getD (ri * 11 + m) 0 = osWordsLen (osCfgR m ri) := by
     rw [osWordsTab_eq, List.getD_map_range _ hj, osCfgAt, hjm, hjr]
   dsimp only
-  rw [hname, hw, osLevelsW_eq, Read.mk.injEq]
-  refine ⟨rfl, ?_⟩
+  rw [hname, hw, osLevelsW_eq]
+  refine congrArg (Read.mk _) ?_
   exact map_zip_eq hlen fun p hp ↦ levelOsN_eq rd _ Fm (List.all_eq_true.mp hok p hp)
 
 /-! ## Consecutive cells, incrementally -/
@@ -359,7 +359,7 @@ call given (`vsPiOfN`). -/
 def vsPiOfAt (T : WhirTabs) (rd : Reader) (σ : Val) (Vn : NFrames) (cl : E → E → ℕ) (j : ℕ)
     (fr : Val) : Read :=
   ⟨wordsFrom rd ((σ (.n (val% «verify_sub» "stream"))).limb 0)
-      (cl (σ (.n (val% «verify_sub» "stream"))) (σ (.n (val% «verify_sub» "sumcheck_target~2")))) ++
+      (cl (σ (.n (val% «verify_sub» "stream"))) (σ (.n (val% «verify_sub» "sumcheck_target~3")))) ++
       wordsFrom rd ((fr (.n osCur)).limb 0) (T.words.getD j 0),
     (T.calls.getD j []).map (levelOsA T.lanes rd fr Vn)⟩
 

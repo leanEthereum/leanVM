@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end empirical validation of the native leanSPHINCS verifier proofs and Linux bindings:
-#   1. Compiled Lean KAT evaluation of `Sphincs.verifyWithKeccak (decodePk pk) (decodeMsg msg) (decodeSig sig)`
-#      across all fixed-size EthLib verify vectors and `known_answer.hex`.
+#   1. Compiled Lean KAT evaluation of `Sphincs.verifyWithKeccak` of the bytes (`pk`, `msg`, `sig`)
+#      on `known_answer.hex` and `known_answer_rejects.hex` of `crates/lean_sphincs`.
 #   2. Live GDB runtime snapshot capture (ASLR load bias, post-dlopen GOT slots, real stack/heap pointers,
 #      real valid signature bytes, and live ABI postcondition check) across Linux x86-64 callers
 #      (Rust native `.so`, Go cgo, Python PyO3, Node N-API), plus Lean kernel verification of each snapshot
@@ -10,7 +10,7 @@
 #   4. Full-instruction physical x86-64 CPU vs Kraken `step1` differential verification (valid + tampered +
 #      dual undefined-flag seeds), each held to its committed list of unexecuted sites (`sites/`).
 #   5. AArch64 Kraken `step1` against the Unicorn emulator in lockstep (`lockstep-arm.sh`), and concrete
-#      AArch64 Kraken `step1` execution across all 23 KAT vectors.
+#      AArch64 Kraken `step1` execution across the known answer and the 21 rejected cases.
 #   6. The pure Lean linked-ELF checkers, the decoder fuzzers, the gate mutation tests, and Kraken's own
 #      test modules at the pin (`kraken-tests.sh`).
 #
@@ -85,8 +85,12 @@ PY
       count=$((count + 1))
     fi
   done < "$log_file"
-  if [[ "$count" -lt 4 ]]; then
-    echo "ERROR: expected at least 4 #print axioms lines in $lean_file, got $count" >&2
+  # Every `#print axioms` of the witness (two per case: the primary case, and each edge layout
+  # with `--edge-layouts`) reports the three standard axioms.
+  local expected
+  expected=$(grep -c '^#print axioms' "$lean_file")
+  if [[ "$expected" -lt 2 || "$count" -ne "$expected" ]]; then
+    echo "ERROR: expected $expected (at least 2) #print axioms lines in $lean_file, got $count" >&2
     exit 1
   fi
 }
@@ -129,12 +133,12 @@ int main(int argc, char **argv) {
     if (!vfn) return 4;
     FILE *f = fopen(argv[2], "r");
     if (!f) return 5;
-    uint8_t pk[32], msg[32], sig[7740];
-    read_hex_line(f, pk, 32);
-    read_hex_line(f, sig, 7740);
+    uint8_t pk[36], msg[36], sig[5646];
+    read_hex_line(f, pk, 36);
+    read_hex_line(f, sig, 5646);
     fclose(f);
-    for (int i = 0; i < 32; i++) msg[i] = (uint8_t)((7 * i + 3) & 0xff);
-    return vfn(pk, 32, msg, 32, sig, 7740) == 0 ? 0 : 1;
+    for (int i = 0; i < 36; i++) msg[i] = (uint8_t)((7 * i + 3) & 0xff);
+    return vfn(pk, 36, msg, 36, sig, 5646) == 0 ? 0 : 1;
 }
 EOF
   clang -O2 "$tmp/native_driver.c" -ldl -o "$tmp/native_driver"
@@ -234,7 +238,7 @@ const lpq = require(process.argv[2]);
 const lines = fs.readFileSync(process.argv[3], 'utf8').trim().split(/\s+/);
 const pk = Buffer.from(lines[0], 'hex');
 const sig = Buffer.from(lines[1], 'hex');
-const msg = Buffer.from(Array.from({ length: 32 }, (_, i) => (7 * i + 3) & 0xff));
+const msg = Buffer.from(Array.from({ length: 36 }, (_, i) => (7 * i + 3) & 0xff));
 lpq.sphincsVerify(pk, msg, sig);
 EOF
   # The N-API addon calls `sphincs_verify_bool` only, as `bindings-ci.yml` checks it.
@@ -284,7 +288,7 @@ wait_background() {
 }
 
 echo "=== 5. Full-instruction physical x86-64 CPU vs Kraken step1 differential check ==="
-echo "=== 8. AArch64 Kraken step1 against Unicorn, and across all 23 KAT vectors ==="
+echo "=== 8. AArch64 Kraken step1 against Unicorn, and across the known answer and the 21 rejected cases ==="
 echo "Sections 5 and 8 run concurrently; their logs follow."
 in_background diff-valid-seed0 python3 "$here/diff_kraken_cpu.py" --undef-seed 0 --unexecuted "$here/sites/x64-valid.txt"
 in_background diff-valid-seedmax python3 "$here/diff_kraken_cpu.py" --undef-seed 18446744073709551615 \

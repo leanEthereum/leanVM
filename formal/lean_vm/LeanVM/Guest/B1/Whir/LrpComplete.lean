@@ -55,19 +55,19 @@ noncomputable def lrpVals (rd : Reader) (Q N : E) (n d r o : ℕ) (x f : E) : Li
 and the opener's records are at `Q·g^r` and `Q·g^o`, the opener's mark is `1`, and at `x = g^d` the repeat's is
 `g^(d+1)`. -/
 theorem lrpLoop_slots {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {n : ℕ} (hn1 : 1 ≤ n) (hn : n ≤ 2 ^ κ)
-    {C : CallRel} (σ : Val) (x N Q : E) (hp : (osParams 4).map σ = [x, N, gen ^ (n - 1), Q])
-    (hA : AllOk C L.read σ lrpLoopA) :
+    {C : CallRel} {rd : Reader} (hrd : rd = L.read) (σ : Val) (x N Q : E)
+    (hp : (osParams 4).map σ = [x, N, gen ^ (n - 1), Q]) (hA : AllOk C rd σ lrpLoopA) :
     ∃ r < n, ∃ o < n, σ (.n 4) = gen ^ r ∧ σ (.n 5) = gen ^ o ∧ σ (.n 12) = Q * gen ^ r ∧
-      σ (.n 13) = Q * gen ^ o ∧ LoadHolds L.read Q (qMark + o) 1 ∧
-      ∀ d, x = gen ^ d → LoadHolds L.read Q (qMark + r) (gen ^ (d + 1)) := by
+      σ (.n 13) = Q * gen ^ o ∧ LoadHolds rd Q (qMark + o) 1 ∧
+      ∀ d, x = gen ^ d → LoadHolds rd Q (qMark + r) (gen ^ (d + 1)) := by
   simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
     List.nil_append, List.cons.injEq, and_true, List.cons_append] at hp
   obtain ⟨h0, -, h2, h3⟩ := hp
   simp only [lrpLoopA, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_mul, holds_load,
     holds_const, osMul, osLd, osCst] at hA
   obtain ⟨-, ⟨r1, r2, r3⟩, ⟨s1, s2, s3⟩, m12, m13, c14, l14, c15, m16, l16, -, -, -, -⟩ := hA
-  obtain ⟨r, hr, e4⟩ := rc_lt hκ L hn1 hn r1 (by rw [← h2]; exact r2) r3
-  obtain ⟨o, ho, e5⟩ := rc_lt hκ L hn1 hn s1 (by rw [← h2]; exact s2) s3
+  obtain ⟨r, hr, e4⟩ := rc_lt hκ L hn1 hn (by rw [← hrd]; exact r1) (by rw [← h2]; exact r2) (by rw [← hrd]; exact r3)
+  obtain ⟨o, ho, e5⟩ := rc_lt hκ L hn1 hn (by rw [← hrd]; exact s1) (by rw [← h2]; exact s2) (by rw [← hrd]; exact s3)
   have h12 : σ (.n 12) = Q * gen ^ r := by rw [m12, h3, e4]
   have h13 : σ (.n 13) = Q * gen ^ o := by rw [m13, h3, e5]
   have h14 : σ (.n 14) = 1 := by rw [c14, gw_eq (by decide), pow_zero]

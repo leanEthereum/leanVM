@@ -8,6 +8,8 @@
 #   scripts/regen-guest.sh --jobs N        # the Lean builds' job cap (lake-build.py's --jobs)
 #   scripts/regen-guest.sh --lean-done F   # touch F once no Lean build of this run is left (check-all.sh's `early`)
 #   scripts/regen-guest.sh --early 'T ...' # build the early part of targets T too (`tools/early.py`, with `pre2`)
+#   scripts/regen-guest.sh --keep-going    # a function the core route or the counts cannot take is reported and left
+#                                          # out, the run going on, then failing at its end (`genfiles.keep_going`)
 #
 # Run from anywhere; it works in lean_vm. Each step's generator reads only what the steps before it
 # wrote, so a step that fails names what to fix before the rest can run, and `--from` resumes there.
@@ -22,7 +24,7 @@
 # WHIR's folding).
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
-check=() from=export jobs=() lean_done= early_of=()
+check=() from=export jobs=() lean_done= early_of=() keep_going=
 while [ $# -gt 0 ]; do
   case $1 in
     --check) check=(--check) ;;
@@ -30,7 +32,8 @@ while [ $# -gt 0 ]; do
     --jobs) jobs=(--jobs "$2"); shift ;;
     --lean-done) lean_done=$2; shift ;;
     --early) read -ra early_of <<< "$2"; shift ;;
-    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--lean-done FILE] [--early TARGETS]" >&2; exit 2 ;;
+    --keep-going) keep_going=1 ;;
+    *) echo "usage: scripts/regen-guest.sh [--check] [--from STEP] [--jobs N] [--lean-done FILE] [--early TARGETS] [--keep-going]" >&2; exit 2 ;;
   esac
   shift
 done
@@ -45,6 +48,13 @@ trap 'rm -rf "$tmp"' EXIT
 export CORE_MODE_CACHE=$tmp/core-mode.pkl CORE_MEMO=$tmp/memo
 # The count generators' parse of the core IR, shared (`scripts/count/core.py`).
 export COUNT_CORE_CACHE=$tmp/count-core
+# `--keep-going`: the generators list here what they left out (`scripts/genfiles.py`'s `keep_going`)
+if [ -n "$keep_going" ]; then export REGEN_KEEP_GOING=$tmp/kept-going; : > "$REGEN_KEEP_GOING"; fi
+# What `--keep-going` left out, printed; the run fails if anything was.
+kept_going() {
+  [ -n "${REGEN_KEEP_GOING:-}" ] && [ -s "$REGEN_KEEP_GOING" ] || return 0
+  echo "error: left out (--keep-going):" >&2; sort -u "$REGEN_KEEP_GOING" >&2; return 1
+}
 
 # A Lean build: skipped under `--check`, which builds every target first (`prebuild`). One at a time
 # (`$tmp/lake.lock`): the parts run at once, and a Lean run of built modules (`leanrun`) waits for no
@@ -52,7 +62,7 @@ export COUNT_CORE_CACHE=$tmp/count-core
 built=
 # flock(1) on fd 9, which macOS lacks: the lock is on the shared open file, held until the subshell exits.
 lock9() { python3 -I -c 'import fcntl; fcntl.flock(9, fcntl.LOCK_EX)'; }
-lakebuild() { [ -n "$built" ] || (lock9; python3 -I ../lake-build.py . "$@" ${jobs[@]+"${jobs[@]}"}) 9>"$tmp/lake.lock"; }
+lakebuild() { [ -n "$built" ] || (lock9; python3 -I ../lake-build.py . "$@" ${jobs[@]+"${jobs[@]}"} ${keep_going:+--keep-going}) 9>"$tmp/lake.lock"; }
 leanrun() { (lock9; capped lake env lean "$@") 9>"$tmp/lake.lock"; }
 
 # The Lean generators import the data the export wrote, and no file a later step writes: writing, they are built
@@ -75,8 +85,8 @@ parts_core=(core_ir core_vsat core_valnames) targets_core=(guest-core)
 parts_changes=(changes) targets_changes=()
 parts_vt=(vt) targets_vt=()
 parts_cert=(cert cert_run emit_k) targets_cert=(guest-cert)
-parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue core_mode_callc
-  core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
+parts_core_mode=(core_mode_fnreg core_mode_anylink core_mode_sigc core_mode_pows core_mode_glue
+  core_mode_callc core_mode_loopcc core_mode_heap core_mode_heaploc core_mode)
 targets_core_mode=()
 parts_bridge=(bridge_align bridge_checks) targets_bridge=()
 parts_memory=(memory) targets_memory=(guest-memory)
@@ -174,8 +184,8 @@ part_emit_k() {
 # The first five read only the core IR, the compiled data and certificates, the alignment and the rule files, and
 # write apart: they run at once, after `cert`, the glue after the bridge's alignment links (`Bridge/ProgAl/Link*`),
 # which the pairings and the route data read too. The bodies with calls and the loop helpers then run at once, then
-# the heap certificates two ways at once, then the rest in turn. `res` runs after fnreg, which parses the core IR
-# for every later generator (`coreir.py`'s cache).
+# the heap certificates two ways at once, then the rest in turn. `res` runs after fnreg,
+# which parses the core IR for every later generator (`coreir.py`'s cache).
 part_core_mode_fnreg() {
   step "core-mode: each function's own routing facts and families registered (scripts/core-mode/fnreg.py)"
   python3 -I scripts/core-mode/fnreg.py ${check[@]+"${check[@]}"}
@@ -304,20 +314,59 @@ part_tables() {
 }
 
 part_decoder() {
-  # The tables are written from the guest's entries, and their chunks from the tables just written.
-  step "decoder tables and their chunks"
+  # The tables are written from the guest's entries, the owner tables from the links' maps, and the chunks from the
+  # tables just written.
+  step "decoder tables, the schemes' owner tables and the chunks"
   local d=$tmp/decoder
   mkdir -p "$d"
   lakebuild LeanVM.Guest.Glob
   leanrun scripts/decoder-tables-entries.lean | sed -n "s/^entries: //p" > "$d/entries.txt"
   python3 -I scripts/decoder-tables --entries "$d/entries.txt" ${check[@]+"${check[@]}"}
-  lakebuild LeanVM.Guest.DecoderTables.GuestTables LeanVM.Guest.Sites.Inventory
-  leanrun scripts/decoder-tables-inputs.lean > "$d/in.txt"
+  # The owner tables read the schemes' links (`B1/Sig`); under `--keep-going` a part that fails is reported and the
+  # rest runs, so the regeneration reaches its end while a scheme's links are being redone.
+  decoder_part "the schemes' owner tables (B1/Sig links)" decoder_owners "$d" || return
+  decoder_part "the decoder's tables' inputs" decoder_inputs "$d" || return
+  [ -s "$d/in.txt" ] || return 0
   sed -n "s/^rows: //p" "$d/in.txt" > "$d/rows.txt"
   sed -n "s/^sites: //p" "$d/in.txt" > "$d/sites.txt"
   sed -n "s/^splits: //p" "$d/in.txt" > "$d/splits.txt"
   python3 -I scripts/decoder-table-chunks --row-lengths "$d/rows.txt" --site-cells "$d/sites.txt" \
     --site-splits "$d/splits.txt" ${check[@]+"${check[@]}"}
+}
+
+# Each scheme's owners, printed by its own script once its links are built: `scheme|script|targets`. Under
+# `--keep-going` one scheme's failure is listed and the other's tables are still written.
+owner_schemes=("leanXMSS|decoder-owners.lean|LeanVM.Guest.B1.Sig.XmssLinks LeanVM.Guest.Fast.Xmss"
+  "leanSPHINCS|decoder-owners-sphincs.lean|LeanVM.Guest.B1.Sig.SphincsLinks LeanVM.Guest.B1.Sig.SpLayerLinks LeanVM.Guest.Fast.Sphincs")
+decoder_owners() {
+  local s scheme script targets ok=1
+  : > "$1/owners.txt"
+  for s in "${owner_schemes[@]}"; do
+    IFS='|' read -r scheme script targets <<< "$s"
+    decoder_part "$scheme's owner tables" owner_lines "$1/owners.txt" "$script" $targets || ok=0
+  done
+  [ "$ok" = 1 ] || return 1
+  python3 -I scripts/decoder-owners --owners "$1/owners.txt" ${check[@]+"${check[@]}"}
+}
+
+# One scheme's owner lines, appended to $1: its script $2, after its links $3... are built.
+owner_lines() {
+  local out=$1 script=$2
+  shift 2
+  lakebuild "$@" && leanrun "scripts/$script" >> "$out"
+}
+
+decoder_inputs() {
+  lakebuild LeanVM.Guest.DecoderTables.GuestTables LeanVM.Guest.Sites.Inventory &&
+    leanrun scripts/decoder-tables-inputs.lean > "$1/in.txt"
+}
+
+# One part of the decoder step: its failure ends the step, or under `--keep-going` is listed and the step goes on.
+decoder_part() {
+  local what=$1; shift
+  "$@" && return 0
+  [ -n "$keep_going" ] || return 1
+  echo "decoder: $what failed" >> "$REGEN_KEEP_GOING"
 }
 
 # A generated module git neither tracks nor ignores is no generator's, and the `LeanVM.*` glob would build it: removed
@@ -350,7 +399,7 @@ after_core_mode_callc=(core_mode_fnreg core_mode_anylink core_mode_sigc) after_c
 after_core_mode_heap=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode_heaploc=(core_mode_callc core_mode_loopcc bridge_align)
 after_core_mode=(core_mode_heap core_mode_heaploc core_mode_pows core_mode_glue)
-after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data)
+after_res=(core_mode_fnreg) after_whir_data=(cert) after_whir_mat_plan=(whir_data exes)
 after_walk_known=(whir_mat_plan cert) after_whir_queries=(walk_known) after_count_gen=(whir_queries memory cert)
 after_count_vsos=(count_gen) after_count_loops=(count_vsos) after_tables=(count_vsos)
 # `Sites/Inventory.lean`, which the decoder builds, imports the fast path: the tables and the matrices' plan.
@@ -385,7 +434,8 @@ part_pre2() {
 if [ ${#check[@]} -eq 0 ]; then
   # the generators built early only when they run
   todo=()
-  case " ${selected[*]} " in *" core "*) todo=(pre exes) ;; esac
+  # `core` and `whir` run guest-core (`whir-mat-plan` too), so every `--from` that reaches them builds it first
+  case " ${selected[*]} " in *" core "*|*" whir "*) todo=(pre exes) ;; esac
   case " ${selected[*]} " in *" cert "*|*" memory "*) todo+=(exes2) ;; esac
   case " ${selected[*]} " in *" tables "*|*" decoder "*) todo+=(pre2) ;; esac
   for s in "${selected[@]}"; do eval "todo+=(\"\${parts_${s//-/_}[@]}\")"; done
@@ -426,8 +476,10 @@ if [ ${#check[@]} -eq 0 ]; then
   [ -z "$watcher" ] || wait "$watcher"
   if [ ${#failed[@]} -gt 0 ]; then
     echo "error: failed: ${failed[*]}" >&2
+    kept_going || true
     exit 1
   fi
+  kept_going
   step "done: adapt the proofs guest-changes listed, then python3 -I ../lake-build.py . LeanVM LeanVMTests (formal/AGENTS.md, Changing the spec)"
   exit 0
 fi

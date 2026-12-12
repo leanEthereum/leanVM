@@ -38,12 +38,12 @@ theorem mBlocks_straight : mPre.all Main.Stmt.straight = true ∧ mDa.all Main.S
     mLeaf.all Main.Stmt.straight = true ∧ mAgg.all Main.Stmt.straight = true ∧
     mPost.all Main.Stmt.straight = true := by decide +kernel
 
-theorem mBlocks_kind : mPre.all (mKind [54, 57, (val% «main» "s44#1"), (val% «main» "s45#1")]) = true ∧ mDa.all (mKind []) = true ∧
-    mDaZ.all (mKind []) = true ∧ mMid.all (mKind [(val% «main» "s54#1")]) = true ∧ mLeaf.all (mKind []) = true ∧
+theorem mBlocks_kind : mPre.all (mKind [(val% «main» "s38#1"), (val% «main» "s39#1"), (val% «main» "s43#1"), (val% «main» "s44#1")]) = true ∧ mDa.all (mKind []) = true ∧
+    mDaZ.all (mKind []) = true ∧ mMid.all (mKind [(val% «main» "s53#1")]) = true ∧ mLeaf.all (mKind []) = true ∧
     mAgg.all (mKind []) = true ∧ mPost.all (mKind []) = true := by decide +kernel
 
 theorem mBlocks_allocs : mPre.filterMap Main.Stmt.allocSz = [(.n (val% «main» "lx_table"), .inr (.n (val% «main» "lx_table_size"))),
-      (.n (val% «main» "lean_sphincs_table"), .inr (.n (val% «main» "lean_sphincs_table_size"))), (.n (val% «main» "cover"), .inr (.n (val% «main» "n_total_g"))), (.n (val% «main» "byte_bits"), .inl 256),
+      (.n (val% «main» "lean_sphincs_table"), .inr (.n (val% «main» "lean_sphincs_table_size"))), (.n (val% «main» "cover"), .inr (.n (val% «main» "n_total_g"))),
       (.n (val% «main» "da_digests"), .inr (.n (val% «main» "da_digests_size")))] ∧ mDa.filterMap Main.Stmt.allocSz = [] ∧
     mDaZ.filterMap Main.Stmt.allocSz = [] ∧
     mMid.filterMap Main.Stmt.allocSz = [(.n (val% «main» "child_pi"), .inr (.n (val% «main» "child_pi_size"))), (.n (val% «main» "child_fresh"), .inr (.n (val% «main» "child_fresh_size"))),
@@ -62,39 +62,39 @@ theorem mPre_calls : mPre.filterMap Main.Stmt.callS =
       (none, fn_idx% «claim_list_digest», [.n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], [.n (val% «main» "sd_0"), .n (val% «main» "sd_1")]),
       (some (.n (val% «main» "s38#1")), fn_idx% «main_loop0», [.n (val% «main» "s38#2"), .n (val% «main» "meta[1]"), .n (val% «main» "lx_table"), .n (val% «main» "meta[0]")], []),
       (some (.n (val% «main» "s39#1")), fn_idx% «main_loop1», [.n (val% «main» "s39#2"), .n (val% «main» "meta[4]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "meta[3]")], []),
-      (some (.n (val% «main» "s44#1")), fn_idx% «main_loop2», [.n (val% «main» "s44#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table")], []),
-      (some (.n (val% «main» "s45#1")), fn_idx% «main_loop3», [.n (val% «main» "s45#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "byte_bits")],
+      (some (.n (val% «main» "s43#1")), fn_idx% «main_loop2», [.n (val% «main» "s43#2"), .n (val% «main» "meta[2]"), .n (val% «main» "lx_slots_g"), .n (val% «main» "cover"), .n (val% «main» "lx_table"), .n (val% «main» "s43#4")], []),
+      (some (.n (val% «main» "s44#1")), fn_idx% «main_loop3», [.n (val% «main» "s44#2"), .n (val% «main» "meta[5]"), .n (val% «main» "lean_sphincs_slots_g"), .n (val% «main» "sp_cover"), .n (val% «main» "meta[2]"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "s44#4")],
           [])] := by
   decide +kernel
 
 theorem mDa_calls : mDa.filterMap Main.Stmt.callS =
-    [(none, fn_idx% «da_verify», [.n (val% «main» "byte_bits")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])] := by
+    [(none, fn_idx% «da_verify», [.n (val% «main» "s47.t.s0#4")], [.n (val% «main» "root_0"), .n (val% «main» "root_1"), .n (val% «main» "z")])] := by
   decide +kernel
 
 theorem mDaZ_calls : mDaZ.filterMap Main.Stmt.callS = [] := by decide +kernel
 
 theorem mMid_calls : mMid.filterMap Main.Stmt.callS =
-    [(some (.n (val% «main» "s54#1")), fn_idx% «main_loop4», [.n (val% «main» "s54#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
+    [(some (.n (val% «main» "s53#1")), fn_idx% «main_loop4», [.n (val% «main» "s53#2"), .n (val% «main» "meta[6]"), .n (val% «main» "written"), .n (val% «main» "lx_table"), .n (val% «main» "cover"), .n (val% «main» "lx_slots_g"), .n (val% «main» "lean_sphincs_table"), .n (val% «main» "sp_cover"),
         .n (val% «main» "lean_sphincs_slots_g"),
       .n (val% «main» "child_carried"), .n (val% «main» "da_digests"), .n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "child_pi"), .n (val% «main» "g_squares"), .n (val% «main» "child_fresh")], [])] := by decide +kernel
 
 theorem mLeaf_calls : mLeaf.filterMap Main.Stmt.callS = [] := by decide +kernel
 
 theorem mAgg_calls : mAgg.filterMap Main.Stmt.callS =
-    [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s61.e.s0#1")], [])] := by decide +kernel
+    [(none, fn_idx% «aggregate_claims», [.n (val% «main» "meta[6]"), .n (val% «main» "child_pi"), .n (val% «main» "child_fresh"), .n (val% «main» "child_carried"), .n (val% «main» "defer_stmt"), .n (val% «main» "s60.e.s0#1")], [])] := by decide +kernel
 
 theorem mPost_calls : mPost.filterMap Main.Stmt.callS =
     [(none, fn_idx% «statement_digest», [.n (val% «main» "fiat_shamir_iv[0]"), .n (val% «main» "fiat_shamir_iv[1]"), .n (val% «main» "xd_0"), .n (val% «main» "xd_1"), .n (val% «main» "sd_0"), .n (val% «main» "sd_1"), .n (val% «main» "own_0~2"), .n (val% «main» "own_0~3"), .n (val% «main» "defer_stmt")],
       [.n (val% «main» "own_0"), .n (val% «main» "own_1")])] := by
   decide +kernel
 
-theorem mBlocks_loads : mPre.filterMap B1.Stmt.loadS = (List.range 256).map (fun v => (.n (val% «main» "byte_bits"), v)) ∧
+theorem mBlocks_loads : mPre.filterMap B1.Stmt.loadS = [] ∧
     mDa.filterMap B1.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] ∧
     mDaZ.filterMap B1.Stmt.loadS = [(.n (val% «main» "own_da"), 0), (.n (val% «main» "own_da"), 1)] ∧
-    mMid.filterMap B1.Stmt.loadS = [(.n (val% «main» "written"), 0), (.n (val% «main» "s55#0"), 0)] ∧
+    mMid.filterMap B1.Stmt.loadS = [(.n (val% «main» "written"), 0), (.n (val% «main» "s54#0"), 0)] ∧
     mLeaf.filterMap B1.Stmt.loadS = (List.range 24).map (fun k => (.n (val% «main» "defer_stmt"), k)) ∧
     mAgg.filterMap B1.Stmt.loadS = [] ∧
-    mPost.filterMap B1.Stmt.loadS = [(.n (val% «main» "da"), 0), (.n (val% «main» "da"), 1), (.n (val% «main» "s64#0"), 0), (.n (val% «main» "s65#0"), 0)] := by
+    mPost.filterMap B1.Stmt.loadS = [(.n (val% «main» "da"), 0), (.n (val% «main» "da"), 1), (.n (val% «main» "s63#0"), 0), (.n (val% «main» "s64#0"), 0)] := by
   decide +kernel
 
 theorem main_loop : coreProgram.loop fn_idx% «main» = false := by

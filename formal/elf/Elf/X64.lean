@@ -15,6 +15,7 @@ public import Elf.X64.Spec.Got
 public import Elf.X64.BinaryBridge
 public import Elf.X64.BinaryTest
 public import Elf.X64.Sym
+public import Elf.X64.RepMovs
 public import RustcIngest.X64
 
 /-!

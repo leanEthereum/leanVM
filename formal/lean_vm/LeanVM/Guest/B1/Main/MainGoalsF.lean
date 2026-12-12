@@ -81,12 +81,11 @@ open LeanVM.Guest.B1 (CompleteAtD Returns bufL completeAt_of_rel_pureD)
 /-! ## The loops -/
 
 /-- `main_loop0`'s and `main_loop1`'s valuation at the counter `x`, the end `N`, the table `a` and
-the
-declared count's `b`. -/
+the declared count's `b`. -/
 def mfσ1 (x N a b : E) : Val :=
-  B1.Val.ofArgs [x, N, a, b, b * x, b * x * (b * x), b * x * (b * x) * (b * x * (b * x)),
-    a * (b * x * (b * x) * (b * x * (b * x))), word 2 0, x * word 2 0, x * word 2 0 + N,
-    word 2 0, x * word 2 0]
+  let d := b * x
+  B1.Val.ofArgs [x, N, a, b, d, d * d, d * d * (d * d), d * d * (d * d) * d, a * (d * d * (d * d) * d),
+    word 2 0, x * word 2 0, x * word 2 0 + N, word 2 0, x * word 2 0]
 
 theorem mfL1_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     coreProgram.Rel rd fn_idx% «main_loop0» [1, gen ^ m, a, b] [] := by
@@ -96,11 +95,11 @@ theorem mfL1_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     intro j _
     refine ⟨mfσ1 (gen ^ j) (gen ^ m) a b, rfl, ?_⟩
     rw [show loopPre (coreProgram.getD idx% «main_loop0» default) = (core% «main_loop0» body).take
-        10 from rfl]
+        11 from rfl]
     intro t ht
     simp only [core_eq% «main_loop0» body, List.take_succ_cons, List.take_zero, List.mem_cons,
       List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals first | exact And.intro rfl trivial | exact And.intro trivial trivial
   have h := loopF_complete hf mfL1_shape rfl hblk 0 (by omega)
   rwa [pow_zero] at h
@@ -113,11 +112,11 @@ theorem mfL2_rel (rd : Reader) (a b : E) {m : ℕ} (hm : m ≠ 0) :
     intro j _
     refine ⟨mfσ1 (gen ^ j) (gen ^ m) a b, rfl, ?_⟩
     rw [show loopPre (coreProgram.getD idx% «main_loop1» default) = (core% «main_loop1» body).take
-        10 from rfl]
+        11 from rfl]
     intro t ht
     simp only [core_eq% «main_loop1» body, List.take_succ_cons, List.take_zero, List.mem_cons,
       List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     all_goals first | exact And.intro rfl trivial | exact And.intro trivial trivial
   have h := loopF_complete hf mfL2_shape rfl hblk 0 (by omega)
   rwa [pow_zero] at h
@@ -151,14 +150,14 @@ variable (fs : FnId → ℕ) (cert : FnId → V → ℕ) (fp : ℕ) (iv : Digest
 /-- `main`'s buffer `i`'s first word. -/
 abbrev mfB (i : ℕ) : ℕ := (Memory.bases (fp + fs fn_idx% «main») (mSizes (hData iv s w))).getD i 0
 
-theorem mf_mem {i : ℕ} (hi : i < 10) :
+theorem mf_mem {i : ℕ} (hi : i < 9) :
     (mfB fs fp iv s w i, (hOwn iv s w).getD i []) ∈ bufL (fp + fs fn_idx% «main») (mSizes (hData iv s w))
       (hOwn iv s w) :=
   mf_mem_bufL _ _ _ i (by simp only [mSizes, List.length_cons, List.length_nil]; omega)
     (by simp only [hOwn, List.length_cons, List.length_nil]; omega)
 
 /-- **Buffer `i` holds `main`'s honest words.** -/
-theorem mf_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 10) :
+theorem mf_reads {rd : Reader} (h : MemL rd (hLmain fs fp iv s w)) {i : ℕ} (hi : i < 9) :
     ReadsAt rd (gen ^ mfB fs fp iv s w i) ((hOwn iv s w).getD i []) :=
   Da.reads_of_memL (memL_append.mp h).1 (mf_mem fs fp iv s w hi)
 

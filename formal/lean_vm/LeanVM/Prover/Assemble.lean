@@ -1301,7 +1301,7 @@ theorem evaluate_rowTerms (cp fp : List E) (hcp : 2 ≤ cp.length) (bus : BusRes
   by_cases ht : t = 4
   · subst ht
     rw [ite_eq_left (show ((4 : Fin 6) : ℕ) = 4 from rfl), ite_eq_left (rfl : (4 : Fin 6) = 4),
-      evaluate_jumpTerms cp hcp]
+      evaluate_jumpTerms cp (by omega)]
   · have ht' : (t : ℕ) ≠ 4 := fun h ↦ ht (Fin.ext h)
     rw [ite_eq_right ht', ite_eq_right ht]
     simp [Form.evaluate, sumE_eq]
@@ -1749,9 +1749,9 @@ theorem finalEvals_eq (bus : BusResult) (pre : List E) (st : TableState)
 /-! ### The phase -/
 
 /-- The constraint powers have the two `JUMP` needs. -/
-theorem two_le_cpOf (xi : E) : 2 ≤ (cpOf xi).length := by
+theorem le_length_cpOf (xi : E) : 2 ≤ (cpOf xi).length := by
   simp only [cpOf, List.length_take, powers, length_powersFrom]
-  have : (tables.map Table.nConstraints).sum = 2 := rfl
+  have : (tables.map Table.nConstraints).sum = 2 := by decide +kernel
   omega
 
 /-- The tables' batched polynomials. -/
@@ -1777,7 +1777,7 @@ theorem tableSigmas_getD (cols : Array (Array K))
     omega
   refine sum_congr rfl fun y _ ↦ ?_
   rw [eqTable_getD (bus.point.take (s.τ t)) y (by rw [hlen]; exact y.isLt), hlen, eqEval_comm,
-    rowPart, ← evaluate_rowTerms (cpOf xi) (fpOf xi) (two_le_cpOf xi) bus t]
+    rowPart, ← evaluate_rowTerms (cpOf xi) (fpOf xi) (le_length_cpOf xi) bus t]
   refine congrArg (_ * ·) (congrArg (Form.evaluate _) (funext fun i ↦ ?_))
   by_cases hi : i < width (opIdx t)
   · have hrow : (rowEvals prog s q t y).getD i 0 = ofK (rowCell prog s q t y ⟨i, hi⟩) := by
@@ -1795,13 +1795,13 @@ theorem tableSigmas_getD (cols : Array (Array K))
     rw [hrow]
     simp
 
-/-- The evaluations sent at the end are the specification's. -/
+/-- The evaluations sent at the end are the specification's: every table's. -/
 theorem tableEvals_eq (bus : BusResult) (pre : List E) (st : TableState)
     (hI : TInv prog s q bus pre st) (hlen : pre.length = nRounds s) :
     tableEvals st = (pairsAt prog s q bus pre.reverse).flatMap (·.2) := by
   have hfin : ∀ t (ht : t < 6), finalEvals (st.cols.getD t #[]) =
-      evalsAt prog s q ⟨t, ht⟩ pre.reverse := fun t ht ↦
-    finalEvals_eq bus pre st hI hlen ⟨t, ht⟩
+      (tableRow prog s q bus pre.reverse ⟨t, ht⟩).2 :=
+    fun t ht ↦ finalEvals_eq bus pre st hI hlen ⟨t, ht⟩
   have hr : List.range 6 = [0, 1, 2, 3, 4, 5] := rfl
   rw [tableEvals, hr]
   simp only [List.flatMap_cons, List.flatMap_nil]
@@ -1817,13 +1817,13 @@ theorem corr_tableFast (cols : Array (Array K))
     (hb : BusGood prog s q bus) :
     Corr (fun _ _ ↦ True) (tableFast cols logs bus) (hTable prog s q bus) := by
   subst hlogs
-  show Corr _ (Script.sampleE.bind fun xi ↦
+  show Corr _ ((Script.grindBits (grindingBits (xiCount - 1))).bind fun _ ↦ Script.sampleE.bind fun xi ↦
       (sumcheckBy (tableRound bus.point (tableLogs s) (tableTermsOf xi bus)
           (tableSigmas bus.point (tableLogs s) (tableTermsOf xi bus) (tableInit cols)))
         (tableFold bus.point (tableLogs s)) (List.replicate (nRounds s) none)
         ⟨tableInit cols, Array.replicate 6 1, nRounds s⟩).bind fun r ↦
       Script.sendList (tableEvals r.2))
-    (Script.sampleE.bind fun xi ↦
+    ((Script.grindBits (grindingBits (xiCount - 1))).bind fun _ ↦ Script.sampleE.bind fun xi ↦
       (hSumcheck 4 (claimOf prog s q (cpOf xi) (fpOf xi) bus) (List.replicate (nRounds s) none)
         []).bind fun r ↦
       (Script.sendList ((pairsAt prog s q bus r.1.reverse).flatMap (·.2))).bind fun _ ↦
@@ -1853,7 +1853,7 @@ theorem corr_tableFast (cols : Array (Array K))
       fun pre st hI hk ↦ ⟨length_tableRound _ _ _ _ _ (fun t ht term hterm ↦
         rowTerms_deg (cpOf xi) (fpOf xi) bus.forms t hb.forms_deg term
           (by rwa [tableTermsOf_getD xi bus ⟨t, ht⟩] at hterm)), fun x ↦ tableRound_eq hb (cpOf xi)
-        (fpOf xi) (two_le_cpOf xi) (tableLogs s) rfl _ (tableTermsOf_getD xi bus) _
+        (fpOf xi) (le_length_cpOf xi) (tableLogs s) rfl _ (tableTermsOf_getD xi bus) _
         (tableSigmas_getD cols hcols hb xi) pre st hI hk x⟩
     have hfold : ∀ pre st c, TInv prog s q bus pre st → pre.length < nRounds s →
         TInv prog s q bus (pre ++ [c]) (tableFold bus.point (tableLogs s) st c) :=
@@ -1890,7 +1890,7 @@ theorem corr_tableFast (cols : Array (Array K))
     generalize nRounds s = n at hs hk ⊢
     exact Corr.bind hk _ _ hs
   generalize nRounds s = n at key ⊢
-  exact Corr.bind_same Script.sampleE key
+  exact Corr.bind_same _ fun _ ↦ Corr.bind_same Script.sampleE key
 
 end
 
@@ -2242,13 +2242,12 @@ end
 ## The Keccak phase
 
 `corr_keccakPhase`: given the instance's columns as arrays indexed by the verifier's column
-numbers (`cols`, the witness's), and claims whose output lanes are the `KECCAK` table's
-evaluations' (`evaluations`), at a point of its `τ` coordinates, the executable phase
-`keccakPhaseProve (s.τ 5) cols evaluations` makes the moves of `hKeccakPhase prog s q claims`.
-`q_keccak`'s column of `cols` agrees with the honest stack's `q_keccak` words (`qkH`) on its
-`2^(τ + 6)` words (`colAgree_qk`).
-
-The reduction's prover is `Keccak/Reduction.lean` (`corr_keccak`).
+numbers (`cols`, the witness's), and claims whose virtual claims are the `KECCAK` table's
+evaluations (`evaluations`), at a point of its `τ` coordinates, the executable phase
+`keccakPhaseProve (s.τ 5) cols evaluations` makes the moves of `hKeccakPhase prog s q claims`:
+`keccakClaims` followed is the batch's honest script (`hClaims`), and `q_keccak`'s column of `cols`
+agrees with the honest stack's `q_keccak` words (`qkH`) on its `2^(τ + 6)` words (`colAgree_qk`),
+for the reduction's prover (`Keccak/Reduction.lean`, `corr_keccak`).
 -/
 
 namespace KeccakGkr
@@ -2279,40 +2278,74 @@ theorem colAgree_qk (cols : Array (Array K))
   unfold Vector.getD
   rfl
 
-/-- **The executable Keccak phase makes the moves of `hKeccakPhase`**, on claims whose output
-lanes are the `KECCAK` table's evaluations'. -/
+/-- **The executable Keccak phase makes the moves of `hKeccakPhase`**, on claims whose virtual
+claims are the `KECCAK` table's evaluations' (`Claims.laneClaims`): `keccakClaims` followed is the
+batch's honest script, then the reduction on `q_keccak`. -/
 theorem corr_keccakPhase (cols : Array (Array K))
     (hcols : ∀ c : Col, cols.getD (refCol c) #[] = ((inst prog s).column q c).values.toArray)
     (claims : List ColumnClaim) (evaluations : List (List E × List E))
-    (hl : lanesOf claims = Claims.laneClaims (evaluations.getD opKeccak ([], [])))
+    (hl : EndToEnd.Complete.virtOf claims = Claims.laneClaims (evaluations.getD opKeccak ([], [])))
     (hlen : (evaluations.getD opKeccak ([], [])).1.length = s.τ 5) :
     Corr (fun _ _ ↦ True) (keccakPhaseProve (s.τ 5) cols evaluations)
       (hKeccakPhase prog s q claims) := by
+  have hl' : KeccakGkr.virtOf claims = Claims.laneClaims (evaluations.getD opKeccak ([], [])) := hl
   unfold keccakPhaseProve hKeccakPhase
   dsimp only
-  have hpt : ((Claims.laneClaims (evaluations.getD opKeccak ([], []))).headD default).point =
-      (evaluations.getD opKeccak ([], [])).1 := rfl
-  have hval : (Claims.laneClaims (evaluations.getD opKeccak ([], []))).map (·.value) =
-      (List.range 25).map fun lane ↦ (evaluations.getD opKeccak ([], [])).2.getD (keccakOut + lane) 0 := by
-    simp only [Claims.laneClaims, List.map_map]
-    rfl
-  rw [Script.ret_bind, hl, hpt, hval, ← Script.bind_ret (keccakProve _ _ _ _)]
+  have h35 : keccakOutputWords = 35 := by decide
+  have h21 : keccakInputWords = 21 := by decide
+  have hpt : ((EndToEnd.Complete.virtOf claims).headD default).point =
+      (evaluations.getD opKeccak ([], [])).1 := by
+    rw [hl]; rfl
+  have hout : KeccakGkr.outOf claims = (List.range keccakOutputWords).map fun w ↦
+      (evaluations.getD opKeccak ([], [])).2.getD (keccakOut + w) 0 := by
+    unfold KeccakGkr.outOf
+    rw [hl']
+    exact List.map_congr_left fun w hw ↦ Claims.laneClaims_values _ (by
+      rw [List.mem_range, h35] at hw; omega)
+  have hin : KeccakGkr.inOf claims = (List.range keccakInputWords).map fun v ↦
+      (evaluations.getD opKeccak ([], [])).2.getD (keccakInw + v) 0 := by
+    unfold KeccakGkr.inOf
+    rw [hl']
+    refine List.map_congr_left fun v hv ↦ ?_
+    rw [List.mem_range, h21] at hv
+    rw [Claims.laneClaims_values _ (by rw [KeccakGkr.keccakInw_sub]; omega)]
+    congr 1
+    have := KeccakGkr.keccakInw_sub
+    have : keccakOut ≤ keccakInw := by decide +kernel
+    omega
+  rw [Script.ret_bind, hpt, hout, hin]
+  generalize (evaluations.getD opKeccak ([], [])).1 = tau at hlen ⊢
+  have hc : ∀ o i : List E, Corr (fun r r' ↦ r = r' ∧ r.1.1.length = 1600)
+      (Script.follow (keccakClaims o i)) (hClaims o i) := fun o i ↦ by
+    have e : Script.follow (keccakClaims o i) = hClaims o i := rfl
+    rw [e]
+    unfold hClaims
+    simp only [Script.bind_eq]
+    exact Corr.bind (fun a b h ↦ by
+      obtain ⟨rfl, -⟩ := h
+      refine corr_ret ⟨rfl, ?_⟩
+      dsimp only
+      exact keccakOutputWeights_length _) _ _ (corr_sampleN keccakWordBits)
+  refine Corr.bind (fun r r' h ↦ ?_) _ _ (hc _ _)
+  obtain ⟨rfl, hw⟩ := h
+  rw [← Script.bind_ret (keccakProve _ _ _ _ _)]
   exact Corr.bind (fun _ _ _ ↦ trivial) _ _ (corr_keccak (colAgree_qk prog s q cols hcols)
-    (by rw [hlen, tau_sub_add]) _)
+    (by rw [hlen, tau_sub_add]) _ _ hw)
 
 end KeccakGkr
 
 /-!
 ## The honest prover is the specification at the execution's witness
 
-* `corr_honestScript`: at a valid execution within the cap and a valid rate, the honest script
+* `corr_honestScript`: at a valid execution, its `KECCAK` table exactly its run's, within the cap
+  and a valid rate, the honest script
   (`LeanVM.Prover.honestScript`) of the execution's witness (`witness?`) makes the moves of the
   specification's honest script `honestProver prog s ρ q (leanVmPhases prog s q)` at the
   witness `skelWitness prog input t.image t.runSkels`, its sizes and its stack: the announcement,
   the stack's commitment (`stackWordFast_eq`), its out-of-domain sample (`corr_oodFast`: the
   stack's extension off its array, `mleK_stack`), the bus (`corr_busFast`), the table sumcheck
   (`corr_tableFast`, which needs the bus's result true: `BusGood`), the public input, the Keccak
-  phase (`corr_keccakPhase`, which needs the output lanes' point of the table's height), ring
+  phase (`corr_keccakPhase`, which needs the virtual claims' point of the table's height), ring
   switching (`corr_ringFast`) and the opening (`corr_openingFast`). Each of the first four runs
   beside the verifier's phase (`Script.alongside`), whose result the specification's phase
   returns too, by its simulation (`corr_alongside`: the `Phases.Honest` facts, the bus's and the
@@ -2497,31 +2530,18 @@ theorem noQuery_keccakLayers (P : ℕ) (col : ℕ → K) :
 
 attribute [local irreducible] KeccakGkr.hLayers
 
-theorem noQuery_hOpen (F : List E → E) : Script.NoQuery (hOpen F) := by
-  unfold hOpen
-  repeat' (first | exact noQuery_hSumcheck _ _ _ _ | nqstep)
-
-attribute [local irreducible] hOpen
-
-theorem noQuery_hInput (P : ℕ) (col : ℕ → K) (claim : KeccakClaim) (outs : List ColumnClaim) :
-    Script.NoQuery (hInput P col claim outs) := by
-  unfold hInput
-  repeat' (first | exact noQuery_hSumcheck _ _ _ _ | exact noQuery_hOpen _ | nqstep)
-
-attribute [local irreducible] hInput
-
-theorem noQuery_hKeccak (P : ℕ) (col : ℕ → K) (inst output : List E) :
-    Script.NoQuery (hKeccak P col inst output) := by
+theorem noQuery_hKeccak (P : ℕ) (col : ℕ → K) (inst : List E) (output inputs : List E × E) :
+    Script.NoQuery (hKeccak P col inst output inputs) := by
   unfold hKeccak
-  repeat' (first | exact noQuery_keccakLayers _ _ _ _ | exact noQuery_hOpen _ |
-    exact noQuery_hInput _ _ _ _ | nqstep)
+  repeat' (first | exact noQuery_keccakLayers _ _ _ _ | exact noQuery_hSumcheck _ _ _ _ | nqstep)
 
 attribute [local irreducible] hKeccak
 
 theorem noQuery_hKeccakPhase (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsaμ prog s))
     (claims : List ColumnClaim) : Script.NoQuery (hKeccakPhase prog s q claims) := by
   unfold hKeccakPhase
-  repeat' (first | exact noQuery_hKeccak _ _ _ _ | nqstep)
+  unfold hClaims
+  repeat' (first | exact noQuery_hKeccak _ _ _ _ _ | exact noQuery_sampleN _ | nqstep)
 
 end KeccakNoQuery
 
@@ -2656,15 +2676,6 @@ section Honest
 
 variable {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
 
-/-- The output lanes' point of an honest claim list has the `KECCAK` table's height. -/
-theorem lanes_point_length {s : Sizes} {q : Column (leanIsaμ prog s)}
-    {bc tc pc : List ColumnClaim} (hb : ∀ c ∈ bc, c.column < 6) (hp : ∀ c ∈ pc, c.column < 6)
-    (z : Vector E (s.τ 5))
-    (ht : tc.filter (fun c ↦ c.column ∈ keccakOutputColumns) = honestLanes prog s q z) :
-    ((lanesOf (bc ++ tc ++ pc)).headD default).point.length = s.τ 5 := by
-  rw [lanesOf_honest prog s q hb hp z ht]
-  simp [honestLanes, List.finRange_succ]
-
 theorem getD_tableLogs_keccak (s : Sizes) : (tableLogs s).getD opKeccak 0 = s.τ 5 := by
   simp [tableLogs, opKeccak]
 
@@ -2720,23 +2731,26 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
       (Claims.allRet_publicInputPhase _ _)))
   obtain ⟨_, ⟨⟨-, rfl, hpub, -⟩, hpcol⟩, hpmem⟩ := hp
   -- the Keccak phase, beside `keccakPhase`
-  have hlanes : lanesOf (bus.claims ++ tableColumnClaims rows ++ pub) =
+  have hvirt : virtOf (bus.claims ++ tableColumnClaims rows ++ pub) =
       Claims.laneClaims (rows.getD opKeccak ([], [])) := Claims.lanes_eq hbok.2 hpmem hrows
+  have hhon : virtOf (bus.claims ++ tableColumnClaims rows ++ pub) = honestVirt prog s q z :=
+    virtOf_honest prog s q (fun c hc ↦ (hbcol c hc).trans (by norm_num))
+      (fun c hc ↦ (hpcol c hc).trans (by norm_num)) z hz
+  have hpt : ((virtOf (bus.claims ++ tableColumnClaims rows ++ pub)).headD default).point =
+      (rows.getD opKeccak ([], [])).1 := by rw [hvirt]; rfl
   have hlen : (rows.getD opKeccak ([], [])).1.length = s.τ 5 := by
-    have h := lanes_point_length hbcol hpcol z hz
-    rw [hlanes] at h
-    exact h
-  have hk := hP.keccak _ (trueClaims_append htrue hpub) z
-    (lanesOf_honest prog s q hbcol hpcol z hz) []
+    rw [← hpt, hhon, honestVirt_point]
+    simp
+  have hk := hP.keccak _ (trueClaims_append htrue hpub) z hhon []
   rw [Claims.keccakPhaseClaims_eq hbok.2 hpmem hrows] at hk
   rw [verifierLayout_tableLogHeights, getD_tableLogs_keccak]
   refine Corr.bind (fun kr kr' hk' ↦ ?_) _ _ (corr_alongside _ _ _ []
     (noQuery_hKeccakPhase prog s q _)
-    (KeccakGkr.corr_keccakPhase prog s q W.cols hcols _ rows hlanes hlen)
+    (KeccakGkr.corr_keccakPhase prog s q W.cols hcols _ rows hvirt hlen)
     (follows_of_bind_ret _ _ _ hk))
   obtain ⟨_, -, rfl, -⟩ := hk'
   -- ring switching, then the opening
-  refine Corr.bind (fun r rs hr ↦ ?_) _ _ (corr_ringFast kr.2.1 kr.2.2)
+  refine Corr.bind (fun r rs hr ↦ ?_) _ _ (corr_ringFast kr.1 kr.2)
   obtain ⟨rfl, -, -, -⟩ := hr
   have hcl : ∀ L : List ColumnClaim, (RingOut.claim r (verifierLayout prog s) ::
       L.map (ClaimDesc.column (verifierLayout prog s)) ++ [ClaimDesc.ood ood.1 ood.2]).map

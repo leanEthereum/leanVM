@@ -119,25 +119,24 @@ def bumpBc (x : K × K × Vector K 13) : K × K × Vector K 13 := (x.1, g * x.2.
 /-- The bytecode messages a row of the six tables pulls. -/
 theorem chanOf_rowRec_bcPull (x : RowRec) :
     chanOf BytecodePull.name x.sends = [bcMsgOfTriple x.bcRead] := by
-  rw [RowRec.sends, chanOf, List.filter_append, List.map_append, sendsOf_bcPull,
-    gatedSends_filter_eq_nil _ (by simp [BytecodePull, MemPull]) (by simp [BytecodePull, MemPush]),
-    List.append_nil]
+  rw [RowRec.chanOf_sends_of_ne _ (by simp [BytecodePull, MemPull]) (by simp [BytecodePull, MemPush]),
+    chanOf, sendsOf_bcPull]
   rfl
 
 /-- The bytecode messages a row of the six tables pushes. -/
 theorem chanOf_rowRec_bcPush (x : RowRec) :
     chanOf BytecodePush.name x.sends = [bcMsgOfTriple (bumpBc x.bcRead)] := by
-  rw [RowRec.sends, chanOf, List.filter_append, List.map_append, sendsOf_bcPush,
-    gatedSends_filter_eq_nil _ (by simp [BytecodePush, MemPull]) (by simp [BytecodePush, MemPush]),
-    List.append_nil]
+  rw [RowRec.chanOf_sends_of_ne _ (by simp [BytecodePush, MemPull]) (by simp [BytecodePush, MemPush]),
+    chanOf, sendsOf_bcPush]
   rfl
 
 /-- **The bytecode pair of a satisfying witness, as triples**: the bumped reads and the seeds are a
 permutation of the reads and the finalizes. -/
 theorem bc_triples_perm (h : SatisfiedByB prog input w) {f : Air.Flat.Table K × Array K → RowRec}
     {mfin : Fin (2 ^ (imageOf w.data).1) → K} {bfin : Fin (2 ^ prog.logSize) → K}
-    (hall : allSends w = verifierSends prog ++ (opPairs w).flatMap (fun p ↦ (f p).sends) ++
-      memSeedSends (imageOf w.data).2 mfin ++ bcSeedSends prog bfin) :
+    (hall : ∀ n, chanOf n (allSends w) = chanOf n (verifierSends prog) ++
+      (opPairs w).flatMap (fun p ↦ chanOf n (f p).sends) ++
+      chanOf n (memSeedSends (imageOf w.data).2 mfin) ++ chanOf n (bcSeedSends prog bfin)) :
     (((opPairs w).map fun p ↦ (f p).bcRead).map bumpBc ++
         (List.finRange (2 ^ prog.logSize)).map fun i : Fin _ ↦
           (addressOfIndex i, 1, busEntry (prog.instructions i))).Perm

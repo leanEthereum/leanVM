@@ -16,7 +16,7 @@ import LeanVM.Guest.Data.ValNames.«verify_tables»
 
 `vtCallKindB`: a call is neither loop, the shared tables' calls are of six arguments and no
 return, a dispatch's arms are neither, and the one conditional call is the rounds loop's
-(`vt_callKinds`); there are `119` calls (`vt_ncalls`). `vtBs`: each call's
+(`vt_callKinds`); there are `127` calls (`vt_ncalls`). `vtBs`: each call's
 bound, by its kind (`vtCallBnd`), what `vtWB` sums. Kept apart from the completeness proofs so
 that the budget reads them alone.
 -/
@@ -59,13 +59,13 @@ def vtCallKindB : Stmt → Bool
       (f != fn_idx% «shared_selector_tables» || (a.length == 6 && r.isEmpty))
   | .dispatch _ fs' _ _ => fs'.all fun g ↦ g != fn_idx% «verify_tables_loop0» &&
       g != fn_idx% «shared_selector_tables_loop0» && g != fn_idx% «shared_selector_tables»
-  | .callIf c f a => f == fn_idx% «verify_tables_loop0» && c == .n (val% «verify_tables» "s73#1") &&
-      a == [.n (val% «verify_tables» "s73#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
+  | .callIf c f a => f == fn_idx% «verify_tables_loop0» && c == .n (val% «verify_tables» "s66#1") &&
+      a == [.n (val% «verify_tables» "s66#2"), .n (val% «verify_tables» "g_zc_n"), .n (val% «verify_tables» "zc_rounds"), .n (val% «verify_tables» "tabs"), .n (val% «verify_tables» "zc_rk"), .n (val% «verify_tables» "zc_cprod")]
   | _ => true
 
 theorem vt_callKinds : vtPre.all vtCallKindB = true := by decide +kernel
 
-theorem vt_ncalls : (vtPre.filter callB).length = 119 := by decide +kernel
+theorem vt_ncalls : (vtPre.filter callB).length = 127 := by decide +kernel
 
 end
 end LeanVM.Guest.B1.Tables

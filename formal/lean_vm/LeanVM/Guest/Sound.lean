@@ -30,7 +30,7 @@ on that run (`Check.EnteredAt`).
   function's cut obligations (`CutsKnown`, `cutsKnown_of`): none for a `Plain` function; in
   `verify_sub`, whose second window starts at its call of `verify_tables`, the
   bound of entry `0` of `dims_g` from `VsDimsKnown`, and whose third starts at its call of
-  `check_opening_terminal`, those and the bounds of the `8` entries of `kappa_base` from
+  `check_opening_terminal`, those and the bounds of the `9` entries of `kappa_base` from
   `VsKnown`, over the exponent table its precondition carries; in the windowed Merkle walks,
   `WalkKnown`.
 * `b2_mainL`: `main`'s relation from a halting run from its entry at `fp = 1`, the jump table
@@ -167,7 +167,7 @@ theorem known_vs (hvd : VsDimsKnown) (hvs : VsKnown) {κ : ℕ} {L : MemoryImage
     rcases List.mem_append.mp hm with hm | hm
     · exact hdims vsKbAt (by decide) hl m hm
     obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hm
-    exact hvs.1 L h16 h32 _ ht.1 hl c (List.mem_range.mp hc)
+    exact hvs.1 L h16 h32 _ ht.1 hl c (by have := List.mem_range.mp hc; omega)
 
 /-! ## The walks' obligations -/
 
@@ -220,8 +220,8 @@ theorem known_main (hexp : ExpTablesSound) {κ : ℕ} {L : MemoryImage κ} {fp :
 /-- **B2's step**: each contract for runs shorter than `n + 1`, given all of them for runs
 shorter than `n`. -/
 theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
-    ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → ∀ n,
-      (∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L j)
+    ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem →
+      ∀ n, (∀ j, FunSpecLtReached guestProgram L n (glob.sig j).entry (Check.Pre glob L j)
         (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →
       ∀ i, FunSpecLtReached guestProgram L (n + 1) (glob.sig i).entry (Check.Pre glob L i)
         (Check.Post coreProgram glob L certOf (EnteredAt glob L) i) := by
@@ -248,7 +248,8 @@ theorem b2_step (hcuts : ∀ j, 2 ≤ j → j < nFns → CutsKnown j) :
 written and every contract holding for runs shorter than it, gives `main`'s body under its frame's
 valuation, its calls located. -/
 theorem b2_mainL (hexp : ExpTablesSound) :
-    ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem → JumpTables L → ∀ k,
+    ∀ {κ : ℕ} (L : MemoryImage κ), minLogMem ≤ κ → κ ≤ maxLogMem →
+      JumpTables L → ∀ k,
       (∀ j, FunSpecLtReached guestProgram L k (glob.sig j).entry (Check.Pre glob L j)
         (Check.Post coreProgram glob L certOf (EnteredAt glob L) j)) →
       SafeReached guestProgram L k ⟨addressOfIndex mainEntry, 1⟩ →

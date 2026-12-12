@@ -290,7 +290,11 @@ class Gen(E.Emitter):
                 d, s_ = c(a[1]), c(a[2])
                 if d == s_:
                     return 0, None
-                return 0, lambda i: self.at(i)[0] == 'mul' and self.at(i)[1][2] == d
+                byfp = lambda i: self.at(i)[0] == 'deref' and self.at(i)[1][1:3] == [s_, d]
+                bymul = lambda i: self.at(i)[0] == 'mul' and self.at(i)[1][2] == d
+                # a frame cell read through the frame's own address (`DEREF fpc s d`), or a `MUL` by one: the code says
+                j = self.plumb_run(st.pc, lambda i: byfp(i) or bymul(i), st.sc.copy())[1]
+                return (2, byfp) if byfp(j) else (0, bymul)
             if t == 'load':
                 d, p, off = c(a[1]), c(a[2]), a[3]
                 if self.avail_load(st.sc, d, p, off):
@@ -456,7 +460,7 @@ class Gen(E.Emitter):
             if t == 'assertNe' and at(j)[0] == 'set':
                 s['form'] = 1
             elif t == 'copy':
-                s['cells'] = [other(at(j)[1], self.c(stmt[1][2]))]
+                s['cells'] = [at(j)[1][0]] if at(j)[0] == 'deref' else [other(at(j)[1], self.c(stmt[1][2]))]
             elif t == 'assertEq':
                 s['cells'] = [other(at(j)[1], self.c(stmt[1][1]))]
             elif t == 'assertInK':
