@@ -19,15 +19,14 @@ In parts:
 * Handlers of the oracle world
 * A uniform table entry is a fresh randomizer
 * The randomizer's key
-* Guessing a uniform seed
 * Runs stopped before a bad query
 * Changing the cache outside the bad inputs
-* The trace of hash inputs
-* Guessing a uniform seed adaptively
-* A hash budget for every unguessed seed bounds the plain cache
+* Guessing a sampled seed, in expectation
+* The inputs that name `SK.prf`, and the one-hash adversary's ticks
 * Erasing queries whose answers are known
 * Running a preparation first
-* Deterministic executions, query counts and query domains
+* Counting queries
+* Deterministic executions and query domains
 * The programmed randomizer bases
 * The honest preparation
 * What the prepared cache resolves
@@ -298,73 +297,17 @@ theorem rndInput_not_tweakable (parameter : PublicParameter) (prf : PrfKey)
     (request : SignRequest) : ¬Tweakable (rndInput parameter prf request) :=
   fun h ↦ h.2 (length_rndInput parameter prf request)
 
-/-- The input names `SK.prf`: its first 32 bytes. -/
+/-- The input names `SK.prf`: a randomizer base's length, and `SK.prf` its first 32 bytes. -/
 def PrfHit (input : HashInput) (prf : PrfKey) : Prop :=
-  input.take 32 = prf.toList
+  input.length = 118 ∧ input.take 32 = prf.toList
 
 theorem rndInput_prfHit (parameter : PublicParameter) (prf : PrfKey) (request : SignRequest) :
     PrfHit (rndInput parameter prf request) prf := by
-  rw [PrfHit, rndInput_eq, List.append_assoc, List.append_assoc, List.append_assoc,
+  refine ⟨length_rndInput parameter prf request, ?_⟩
+  rw [rndInput_eq, List.append_assoc, List.append_assoc, List.append_assoc,
     List.take_left' (by simp)]
 
 end XmssSecurity.Bridge
-end
-
-@[expose] public section
-
-/-!
-## Guessing a uniform seed
-
-`GuessBound sample hit` says each input names a seed drawn by `sample` with probability at most
-`2^-256`, as `PrfHit` does of a uniform `SK.prf` (`Bridge.guessBound_prfHit`). A list of inputs
-fixed independently of the seed then names it with probability at most its length over `2^256`
-(`probEvent_seedHitLog_le`).
--/
-
-open OracleComp OracleSpec ENNReal
-
-namespace XmssSecurity
-
-/-- `hit input seed`, an input naming a seed, holds of a seed drawn by `sample` with probability at
-most `2^-256`. -/
-def GuessBound {Seed : Type} (sample : ProbComp Seed) (hit : HashInput → Seed → Prop) : Prop :=
-  ∀ input, Pr{let x ← sample}[(hit input) x] ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞)
-
-theorem Bridge.guessBound_prfHit : GuessBound Bridge.samplePrf Bridge.PrfHit := by
-  intro input
-  refine (HashSig.probEvent_uniformBytes_le 32 _ fun x y hx hy ↦
-    Vector.toList_inj.mp (hx.symm.trans hy)).trans (by norm_num)
-
-def SeedHitLog {Seed : Type} (hit : HashInput → Seed → Prop) (inputs : List HashInput)
-    (seed : Seed) : Prop :=
-  ∃ input ∈ inputs, hit input seed
-
-variable {Seed : Type} {sample : ProbComp Seed}
-
-/-- A list chosen independently of the seed contributes at most one 256-bit guess per input. -/
-theorem probEvent_seedHitLog_le {hit : HashInput → Seed → Prop} (hhit : GuessBound sample hit)
-    (inputs : List HashInput) :
-    Pr{let x ← sample}[(SeedHitLog hit inputs) x] ≤ inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-  induction inputs with
-  | nil =>
-      have hempty : SeedHitLog hit [] = fun _ => False := by
-        funext seed
-        simp [SeedHitLog]
-      simp [hempty]
-  | cons input inputs ih =>
-      have hevent : SeedHitLog hit (input :: inputs) = fun seed =>
-          hit input seed ∨ SeedHitLog hit inputs seed := by
-        funext seed
-        simp [SeedHitLog]
-      rw [hevent]
-      calc
-        _ ≤ Pr{let x ← sample}[(hit input) x] + Pr{let x ← sample}[(SeedHitLog hit inputs) x] :=
-          prEvent_or_le _ _ _
-        _ ≤ 1 / ((2 ^ 256 : Nat) : ℝ≥0∞) + inputs.length / ((2 ^ 256 : Nat) : ℝ≥0∞) :=
-          add_le_add (hhit input) ih
-        _ = _ := by simp [List.length_cons, Nat.cast_add, ENNReal.add_div, add_comm]
-
-end XmssSecurity
 end
 
 @[expose] public section
@@ -549,97 +492,158 @@ end
 @[expose] public section
 
 /-!
-## The trace of hash inputs
+## Guessing a sampled seed, in expectation
 
-`traceHashes` logs a computation's hash inputs. The log's length is the count of
-`countHashQueries` (`traceHashes_length`), hence within a `HashQueryBound`
-(`traceHashes_length_le`), and the run stopped before a bad input stops exactly when the log holds
-one (`probOutput_stopBefore_none`).
+A seed sampled independently of a computation is named by an input of the right shape with
+probability at most `ε`, and by no other input (`ShapedGuessBound`). The computation then names it
+with probability at most `ε` times its expected number of queries of that shape
+(`probOutput_stopBefore_le_expected`), and running it from seed-dependent caches that agree with a
+fixed cache outside the seed's inputs changes an event's probability by at most that much
+(`probEvent_sampled_cache_change_le`). Each tail event of a bounded count changes by as much, so
+the count's expectation changes by at most its bound times that (`tsum_count_le_of_tail`).
 -/
 
-open OracleComp OracleSpec
+open OracleComp OracleSpec ENNReal
 
 namespace XmssSecurity.Seeded
 
-def prependHash (input : OracleWorld.Domain) (inputs : List HashInput) : List HashInput :=
-  match input with
-  | .inl _ => inputs
-  | .inr input => input :: inputs
+/-- An input names a sampled seed with probability at most `ε`, and only an input of shape `shape`
+names one. -/
+structure ShapedGuessBound {σ : Type} (sampler : ProbComp σ) (hit : HashInput → σ → Prop)
+    (shape : HashInput → Prop) (ε : ℝ≥0∞) : Prop where
+  guess : ∀ input, Pr{let s ← sampler}[hit input s] ≤ ε
+  shaped : ∀ input s, hit input s → shape input
 
-noncomputable def traceHashes {α : Type} (computation : OracleComp OracleWorld α) :
-    OracleComp OracleWorld (α × List HashInput) :=
-  OracleComp.construct (fun value => pure (value, []))
-    (fun input _ next => do
-      let answer ← liftM (OracleWorld.query input)
-      let result ← next answer
-      return (result.1, prependHash input result.2)) computation
+open scoped Classical in
+theorem ShapedGuessBound.hashBad_le {σ : Type} {sampler : ProbComp σ} {hit : HashInput → σ → Prop}
+    {shape : HashInput → Prop} {ε : ℝ≥0∞} (hhit : ShapedGuessBound sampler hit shape ε)
+    (input : OracleWorld.Domain) :
+    Pr{let s ← sampler}[hashBad (fun x => hit x s) input] ≤
+      ε * (if hashBad shape input then 1 else 0) := by
+  cases input with
+  | inl _ => simp [hashBad]
+  | inr x =>
+      by_cases hx : shape x
+      · rw [ite_eq_left (show hashBad shape (.inr x) from hx), mul_one]
+        exact hhit.guess x
+      · rw [ite_eq_right (show ¬hashBad shape (.inr x) from hx), mul_zero]
+        exact le_of_eq (prEvent_eq_zero_of_forall_not _ _ fun s h => hx (hhit.shaped x s h))
 
-theorem traceHashes_pure {α : Type} (value : α) :
-    traceHashes (pure value) = pure (value, []) := rfl
-
-theorem traceHashes_query_bind {α : Type} (input : OracleWorld.Domain)
-    (next : OracleWorld.Range input → OracleComp OracleWorld α) :
-    traceHashes (liftM (OracleWorld.query input) >>= next) = (do
-      let answer ← liftM (OracleWorld.query input)
-      let result ← traceHashes (next answer)
-      return (result.1, prependHash input result.2)) := rfl
-
-theorem traceHashes_length {α : Type} (computation : OracleComp OracleWorld α) :
-    (fun result => (result.1, result.2.length)) <$> traceHashes computation =
-      countHashQueries computation := by
-  induction computation using OracleComp.inductionOn with
-  | pure value => rfl
-  | query_bind input next ih =>
-      simp only [traceHashes_query_bind, countHashQueries_query_bind, map_bind, map_pure]
-      congr 1
-      funext answer
-      rw [← ih answer]
-      simp only [bind_pure_comp, Functor.map_map]
-      congr 1
-      funext result
-      cases input <;> simp [prependHash, Nat.add_comm]
-
-theorem traceHashes_length_le {α : Type} (computation : OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) (q : Nat) (hbound : HashQueryBound computation cache q)
-    (result : α × List HashInput)
-    (hresult : result ∈ support ((simulateQ romImpl (traceHashes computation)).run' cache)) :
-    result.2.length ≤ q := by
-  apply hbound (result.1, result.2.length)
-  rw [← traceHashes_length, simulateQ_map, StateT.run'_eq, StateT.run_map,
-    Functor.map_map, support_map]
-  rw [StateT.run'_eq, support_map] at hresult
-  obtain ⟨record, hrecord, rfl⟩ := hresult
-  exact ⟨record, hrecord, rfl⟩
-
-def TraceHits (bad : HashInput → Prop) (inputs : List HashInput) : Prop :=
-  ∃ input ∈ inputs, bad input
-
-theorem traceHits_prepend (bad : HashInput → Prop) (input : OracleWorld.Domain)
-    (inputs : List HashInput) :
-    TraceHits bad (prependHash input inputs) ↔ hashBad bad input ∨ TraceHits bad inputs := by
-  cases input <;> simp [TraceHits, prependHash, hashBad]
-
-theorem probOutput_stopBefore_none {α : Type} (bad : HashInput → Prop) [DecidablePred bad]
-    (computation : OracleComp OracleWorld α) (cache : QueryCache HashSpec) :
-    Pr{let x ← (simulateQ romImpl (stopBefore (hashBad bad) computation)).run' cache}[x = none] =
-      Pr{let result ← (simulateQ romImpl (traceHashes computation)).run' cache}[TraceHits bad result.2] := by
-  classical
+open scoped Classical in
+/-- **A sampled seed is named with probability at most `ε` per expected query of its shape.** -/
+theorem probOutput_stopBefore_le_expected {σ : Type} {sampler : ProbComp σ}
+    {hit : HashInput → σ → Prop} {shape : HashInput → Prop} {ε : ℝ≥0∞}
+    (hhit : ShapedGuessBound sampler hit shape ε) {α : Type} (computation : OracleComp OracleWorld α)
+    (cache : QueryCache HashSpec) :
+    Pr{let x ← sampler >>= fun s =>
+      (simulateQ romImpl (stopBefore (hashBad fun input => hit input s) computation)).run' cache}[x = none] ≤
+        ε * expectedSimulatedQueryCount romImpl (hashBad shape) computation cache := by
   induction computation using OracleComp.inductionOn generalizing cache with
-  | pure value => simp [stopBefore_pure, traceHashes_pure, TraceHits]
+  | pure value => simp [stopBefore_pure]
   | query_bind input next ih =>
-      rw [stopBefore_query_bind, traceHashes_query_bind]
-      by_cases hbad : hashBad bad input
-      · rw [ite_eq_left hbad, run'_query_bind]
-        simp [bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run_map]
-        simp only [traceHits_prepend, hbad, true_or]
-        rw [← map_bind, OracleComp.prEvent_true_eq_one]
-      · rw [ite_eq_right hbad, run'_query_bind, run'_query_bind]
-        simp only [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_bind_eq_tsum]
-        apply tsum_congr
-        intro result
-        rw [ih result.1 result.2]
-        simp only [bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run_map,
-          Functor.map_map, traceHits_prepend, hbad, false_or]
+      set run := (romImpl input).run cache
+      have hstep : ∀ s, Pr{let x ← (simulateQ romImpl (stopBefore (hashBad fun x => hit x s)
+          (liftM (OracleWorld.query input) >>= next))).run' cache}[x = none] ≤
+          (if hashBad (fun x => hit x s) input then 1 else 0) +
+            ∑' r, Pr{let x ← run}[x = r] * Pr{let x ← (simulateQ romImpl
+              (stopBefore (hashBad fun x => hit x s) (next r.1))).run' r.2}[x = none] := by
+        intro s
+        rw [stopBefore_query_bind]
+        split
+        · simp
+        · rw [run'_query_bind, OracleComp.prEvent_bind_eq_tsum, zero_add]
+      rw [expectedSimulatedQueryCount_query_bind_tsum, OracleComp.prEvent_bind_eq_tsum]
+      calc _ ≤ ∑' s, Pr{let x ← sampler}[x = s] * ((if hashBad (fun x => hit x s) input then 1 else 0) +
+              ∑' r, Pr{let x ← run}[x = r] * Pr{let x ← (simulateQ romImpl
+                (stopBefore (hashBad fun x => hit x s) (next r.1))).run' r.2}[x = none]) :=
+            tsum_le_tsum fun s => mul_le_mul' le_rfl (hstep s)
+        _ = Pr{let s ← sampler}[hashBad (fun x => hit x s) input] +
+              ∑' r, Pr{let x ← run}[x = r] * Pr{let x ← sampler >>= fun s => (simulateQ romImpl
+                (stopBefore (hashBad fun x => hit x s) (next r.1))).run' r.2}[x = none] := by
+            simp only [mul_add, tsum_add, OracleComp.prEvent_bind_eq_tsum]
+            congr 1
+            · rw [OracleComp.prEvent_eq_tsum_ite]
+              exact tsum_congr fun s => by split <;> simp
+            · simp only [← ENNReal.tsum_mul_left]
+              rw [tsum_comm]
+              exact tsum_congr fun r => tsum_congr fun s => mul_left_comm _ _ _
+        _ ≤ ε * (if hashBad shape input then 1 else 0) +
+              ∑' r, Pr{let x ← run}[x = r] *
+                (ε * expectedSimulatedQueryCount romImpl (hashBad shape) (next r.1) r.2) :=
+            add_le_add (hhit.hashBad_le input)
+              (tsum_le_tsum fun r => mul_le_mul' le_rfl (ih r.1 r.2))
+        _ = _ := by
+            rw [mul_add, ← ENNReal.tsum_mul_left]
+            exact congrArg _ (tsum_congr fun r => mul_left_comm _ _ _)
+
+open scoped Classical in
+/-- **Dropping a sampled seed's entries from the cache** costs at most `ε` per expected query of
+the seed's shape, from the fixed cache. -/
+theorem probEvent_sampled_cache_change_le {σ : Type} {sampler : ProbComp σ}
+    {hit : HashInput → σ → Prop} {shape : HashInput → Prop} {ε : ℝ≥0∞}
+    (hhit : ShapedGuessBound sampler hit shape ε) {α : Type} (computation : OracleComp OracleWorld α)
+    (initial : σ → QueryCache HashSpec) (cache : QueryCache HashSpec)
+    (hagree : ∀ s, AgreeOutside (fun input => hit input s) (initial s) cache) (event : α → Prop) :
+    Pr{let x ← sampler >>= fun s => (simulateQ romImpl computation).run' (initial s)}[event x] ≤
+      Pr{let x ← (simulateQ romImpl computation).run' cache}[event x] +
+        ε * expectedSimulatedQueryCount romImpl (hashBad shape) computation cache := by
+  calc _ ≤ ∑' s, Pr{let x ← sampler}[x = s] *
+          (Pr{let x ← (simulateQ romImpl computation).run' cache}[event x] +
+            Pr{let x ← (simulateQ romImpl (stopBefore (hashBad fun input => hit input s)
+              computation)).run' cache}[x = none]) := by
+        rw [OracleComp.prEvent_bind_eq_tsum]
+        exact tsum_le_tsum fun s => mul_le_mul' le_rfl
+          (probEvent_cache_change_le (fun input => hit input s) computation (initial s) cache
+            (hagree s) event)
+    _ = Pr{let x ← (simulateQ romImpl computation).run' cache}[event x] +
+          Pr{let x ← sampler >>= fun s => (simulateQ romImpl (stopBefore (hashBad fun input => hit input s)
+            computation)).run' cache}[x = none] := by
+        rw [OracleComp.prEvent_bind_eq_tsum, ← tsum_add.symm.trans (tsum_congr fun s => (mul_add ..).symm)]
+        simp only [ENNReal.tsum_mul_right, OracleComp.tsum_prEvent_eq_one, one_mul]
+    _ ≤ _ := add_le_add le_rfl (probOutput_stopBefore_le_expected hhit computation cache)
+
+/-- Counting the levels below `n` that `m` passes gives `min m n`. -/
+theorem sum_range_lt_eq_min (m n : ℕ) : (∑ k ∈ Finset.range n, if k < m then 1 else 0 : ℕ) = min m n := by
+  induction n with
+  | zero => simp
+  | succ n ih =>
+      rw [Finset.sum_range_succ, ih]
+      split_ifs <;> omega
+
+/-- The tail events below `n` of a count sum to the expectation of the count capped at `n`. -/
+theorem sum_range_prEvent_lt {β : Type} (mx : ProbComp β) (f : β → ℕ) (n : ℕ) :
+    ∑ k ∈ Finset.range n, Pr{let x ← mx}[k < f x] =
+      ∑' x, Pr{let y ← mx}[y = x] * ((min (f x) n : ℕ) : ℝ≥0∞) := by
+  classical
+  calc _ = ∑ k ∈ Finset.range n, ∑' x, if k < f x then Pr{let y ← mx}[y = x] else 0 :=
+        Finset.sum_congr rfl fun k _ => OracleComp.prEvent_eq_tsum_ite mx _
+    _ = ∑' x, ∑ k ∈ Finset.range n, if k < f x then Pr{let y ← mx}[y = x] else 0 :=
+        (Summable.tsum_finsetSum fun _ _ => CompleteLattice.summable).symm
+    _ = _ := tsum_congr fun x => by
+        rw [← sum_range_lt_eq_min, Nat.cast_sum, Finset.mul_sum]
+        exact Finset.sum_congr rfl fun k _ => by split_ifs <;> simp
+
+/-- **A bounded count's expectation** moves by at most its bound times what each tail event moves. -/
+theorem tsum_count_le_of_tail {β : Type} (mx my : ProbComp β) (f : β → ℕ) (n : ℕ) (c : ℝ≥0∞)
+    (hbound : ∀ x ∈ support mx, f x ≤ n)
+    (htail : ∀ k, Pr{let x ← mx}[k < f x] ≤ Pr{let x ← my}[k < f x] + c) :
+    ∑' x, Pr{let y ← mx}[y = x] * (f x : ℝ≥0∞) ≤ ∑' x, Pr{let y ← my}[y = x] * (f x : ℝ≥0∞) + n * c := by
+  have hleft : ∑' x, Pr{let y ← mx}[y = x] * (f x : ℝ≥0∞) =
+      ∑ k ∈ Finset.range n, Pr{let x ← mx}[k < f x] := by
+    rw [sum_range_prEvent_lt]
+    refine tsum_congr fun x => ?_
+    by_cases hx : x ∈ support mx
+    · rw [min_eq_left (hbound x hx)]
+    · rw [(prEvent_eq_zero_of_not_mem_support _) hx, zero_mul, zero_mul]
+  have hright : ∑ k ∈ Finset.range n, Pr{let x ← my}[k < f x] ≤
+      ∑' x, Pr{let y ← my}[y = x] * (f x : ℝ≥0∞) := by
+    rw [sum_range_prEvent_lt]
+    exact tsum_le_tsum fun x => mul_le_mul' le_rfl (by exact_mod_cast min_le_left _ _)
+  calc _ = ∑ k ∈ Finset.range n, Pr{let x ← mx}[k < f x] := hleft
+    _ ≤ ∑ k ∈ Finset.range n, (Pr{let x ← my}[k < f x] + c) := Finset.sum_le_sum fun k _ => htail k
+    _ = ∑ k ∈ Finset.range n, Pr{let x ← my}[k < f x] + n * c := by
+        rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_range, nsmul_eq_mul]
+    _ ≤ _ := add_le_add hright le_rfl
 
 end XmssSecurity.Seeded
 end
@@ -647,245 +651,43 @@ end
 @[expose] public section
 
 /-!
-## Guessing a uniform seed adaptively
+## The inputs that name `SK.prf`, and the one-hash adversary's ticks
 
-A computation with at most `q` hash queries from `cache` hits an input naming a uniform seed with
-probability at most `q / 2^256` (`probOutput_stopBefore_seed_le`): its hashes from `cache` do not
-depend on the seed. So running it from seed-dependent caches that agree with `cache` outside the
-seed's inputs changes an event's probability by at most `q / 2^256`
-(`probEvent_random_cache_change_le`), which the bridge uses to drop entries naming a seed.
+`SK.prf` is named only by an input of 118 bytes (`PrfHit`), with probability `2^-256` for a uniform
+`SK.prf` (`shapedGuessBound_prfHit`). The one-hash adversary marks each of its SHAKE256 calls with a
+Keccak-256 call at the empty input (`Tick`). Neither shape is an input of the model's tweakable
+hash with an honest payload or the digest's input (`ExtraShape`).
 -/
 
 open OracleComp OracleSpec ENNReal
 
-namespace XmssSecurity.Seeded
+namespace XmssSecurity.Bridge
 
-variable {Seed : Type} {sample : ProbComp Seed}
+open Seeded
 
-open scoped Classical in
-theorem probOutput_stopBefore_seed_le {hit : HashInput → Seed → Prop} (hhit : GuessBound sample hit)
-    {α : Type} (computation : OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) (q : Nat) (hbound : HashQueryBound computation cache q) :
-    Pr{let x ← (sample >>= fun seed =>
-      (simulateQ romImpl (stopBefore (hashBad (fun input => hit input seed)) computation)).run' cache)}[x = none] ≤
-        q / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-  classical
-  let trace := (simulateQ romImpl (traceHashes computation)).run' cache
-  calc
-    _ = Pr{let x ← (sample >>= fun seed =>
-        (fun result => decide (SeedHitLog hit result.2 seed)) <$> trace)}[x = true] := by
-      simp only [OracleComp.prEvent_bind_eq_tsum, probOutput_stopBefore_none, prEvent_map,
-        decide_eq_true_eq]
-      rfl
-    _ = Pr{let x ← (trace >>= fun result =>
-        (fun seed => decide (SeedHitLog hit result.2 seed)) <$> sample)}[x = true] := by
-      have hswap := OracleComp.EvalDistEq.bind_bind_swap sample trace
-        (fun seed result => (pure (decide (SeedHitLog hit result.2 seed)) : ProbComp Bool))
-      simp only [bind_pure_comp] at hswap
-      exact hswap.prEvent_eq (· = true)
-    _ ≤ _ := by
-      apply prEvent_bind_le_of_forall_le_of_support
+/-- The input of the one-hash adversary's mark of a SHAKE256 call. -/
+abbrev tickInput : HashInput := []
 
-      intro result hresult
-      simp only [prEvent_map, decide_eq_true_eq]
-      exact (probEvent_seedHitLog_le hhit result.2).trans
-        (ENNReal.div_le_div
-          (by exact_mod_cast traceHashes_length_le computation cache q hbound result hresult) le_rfl)
+/-- A hash query at the empty input. -/
+abbrev Tick : OracleWorld.Domain → Prop := hashBad (· = tickInput)
 
-open scoped Classical in
-theorem probEvent_random_cache_change_le {hit : HashInput → Seed → Prop}
-    (hhit : GuessBound sample hit) {α : Type} (computation : OracleComp OracleWorld α)
-    (initial : Seed → QueryCache HashSpec) (cache : QueryCache HashSpec)
-    (hagree : ∀ seed, AgreeOutside (fun input => hit input seed) (initial seed) cache)
-    (q : Nat) (hbound : HashQueryBound computation cache q) (event : α → Prop) :
-    Pr{let x ← sample >>= fun seed =>
-      (simulateQ romImpl computation).run' (initial seed)}[event x] ≤
-      Pr{let x ← (simulateQ romImpl computation).run' cache}[event x] + q / ((2 ^ 256 : Nat) : ℝ≥0∞) := by
-  classical
-  let stopped := fun seed =>
-    (simulateQ romImpl (stopBefore (hashBad (fun input => hit input seed)) computation)).run' cache
-  calc
-    _ ≤ Pr{let x ← sample >>= fun _ => (simulateQ romImpl computation).run' cache}[event x] +
-        Pr{let x ← sample >>= stopped}[x = none] := by
-      simp only [OracleComp.prEvent_bind_eq_tsum, OracleComp.prEvent_bind_eq_tsum, ← tsum_add]
-      exact tsum_le_tsum fun seed =>
-        (mul_le_mul' le_rfl (probEvent_cache_change_le (fun input => hit input seed)
-          computation (initial seed) cache (hagree seed) event)).trans_eq (mul_add ..)
-    _ ≤ _ := by
-      simpa [stopped] using add_le_add (le_refl (Pr{let x ← (simulateQ romImpl computation).run' cache}[event x]))
-        (probOutput_stopBefore_seed_le hhit computation cache q hbound)
+/-- An input that may name `SK.prf`, or a tick. -/
+def ExtraShape (input : HashInput) : Prop := input.length = 118 ∨ input = tickInput
 
-end XmssSecurity.Seeded
-end
+noncomputable instance : DecidablePred ExtraShape := Classical.decPred _
 
-@[expose] public section
+theorem shapedGuessBound_prfHit :
+    ShapedGuessBound samplePrf PrfHit ExtraShape (1 / ((2 ^ 256 : Nat) : ℝ≥0∞)) where
+  guess input := (HashSig.probEvent_uniformBytes_le 32 _ fun x y hx hy ↦
+    Vector.toList_inj.mp (hx.2.symm.trans hy.2)).trans (by norm_num)
+  shaped _ _ h := .inl h.1
 
-/-!
-## A hash budget for every unguessed seed bounds the plain cache
+theorem tick_extraShape {t : OracleWorld.Domain} (h : Tick t) : hashBad ExtraShape t := by
+  rcases t with _ | x
+  · exact h
+  · exact .inr h
 
-`hashQueryBound_of_seed_caches`: if, for every seed that no listed input hits, a computation makes
-at most `q` hash queries from a seed-dependent cache agreeing with `cache` outside that seed's hit
-inputs, then it makes at most `q` from `cache`. The induction extends the list by each query, and
-`exists_seed_not_hit` supplies an unguessed seed while fewer than `2^256` inputs are listed. The
-bridge uses it to move a budget from the caches with programmed seed entries to the plain one.
--/
-
-open OracleComp OracleSpec ENNReal
-
-namespace XmssSecurity.Seeded
-
-variable {Seed : Type} {sample : ProbComp Seed}
-
-theorem exists_seed_not_hit {hit : HashInput → Seed → Prop} (hhit : GuessBound sample hit)
-    (inputs : List HashInput) (hsize : inputs.length < 2 ^ 256) :
-    ∃ seed, ¬SeedHitLog hit inputs seed := by
-  classical
-  by_contra h
-  have hall : ∀ seed, SeedHitLog hit inputs seed := by simpa using h
-  have hone : Pr{let x ← sample}[(SeedHitLog hit inputs) x] = 1 :=
-    OracleComp.prEvent_eq_one_of_forall_mem_support _ _ fun seed _ => hall seed
-  have hlt : (inputs.length : ℝ≥0∞) / ((2 ^ 256 : Nat) : ℝ≥0∞) < 1 :=
-    ENNReal.div_lt_of_lt_mul (by rw [one_mul]; exact_mod_cast hsize)
-  exact (not_lt_of_ge (hone ▸ probEvent_seedHitLog_le hhit inputs)) hlt
-
-theorem hashQueryBound_query_bind_of {α : Type} (input : OracleWorld.Domain)
-    (next : OracleWorld.Range input → OracleComp OracleWorld α)
-    (cache : QueryCache HashSpec) (q : Nat)
-    (hcost : (if (fun input : OracleWorld.Domain => input matches .inr _) input then 1 else 0) ≤ q)
-    (hnext : ∀ result ∈ support ((romImpl input).run cache),
-      HashQueryBound (next result.1) result.2
-        (q - (if (fun input : OracleWorld.Domain => input matches .inr _) input then 1 else 0))) :
-    HashQueryBound (liftM (OracleWorld.query input) >>= next) cache q := by
-  intro result hresult
-  rw [countHashQueries_query_bind, run'_query_bind, mem_support_bind_iff] at hresult
-  obtain ⟨step, hstep, htail⟩ := hresult
-  simp only [bind_pure_comp, simulateQ_map, StateT.run'_eq, StateT.run_map,
-    Functor.map_map, support_map] at htail
-  obtain ⟨tail, htail, rfl⟩ := htail
-  have h := hnext step hstep (tail.1.1,
-    tail.1.2)
-  have htail' : tail.1 ∈ support ((simulateQ romImpl
-      (countHashQueries (next step.1))).run' step.2) := by
-    rw [StateT.run'_eq, support_map]
-    exact ⟨tail, htail, rfl⟩
-  have := h htail'
-  cases input <;> simp_all
-  omega
-
-noncomputable def cacheAfter (cache : QueryCache HashSpec) (input : OracleWorld.Domain)
-    (answer : OracleWorld.Range input) : QueryCache HashSpec :=
-  match input with
-  | .inl _ => cache
-  | .inr input => match cache input with
-    | none => cache.cacheQuery input answer
-    | some _ => cache
-
-theorem romImpl_support_cacheAfter (input : OracleWorld.Domain) (cache : QueryCache HashSpec)
-    (result : OracleWorld.Range input × QueryCache HashSpec)
-    (hresult : result ∈ support ((romImpl input).run cache)) :
-    result.2 = cacheAfter cache input result.1 := by
-  cases input with
-  | inl input =>
-      change result ∈ support ((fun answer => (answer, cache)) <$>
-        (liftM (unifSpec.query input) : ProbComp _)) at hresult
-      rw [support_map] at hresult
-      obtain ⟨answer, _, rfl⟩ := hresult
-      rfl
-  | inr input =>
-      change result ∈ support ((randomOracle input).run cache) at hresult
-      cases hc : cache input with
-      | none =>
-          rw [QueryImpl.withCaching_run_none _ hc, support_map] at hresult
-          obtain ⟨answer, _, rfl⟩ := hresult
-          simp [cacheAfter, hc]
-      | some answer =>
-          rw [QueryImpl.withCaching_run_some _ hc, support_pure, Set.mem_singleton_iff] at hresult
-          subst result
-          simp [cacheAfter, hc]
-
-theorem romImpl_support_transfer (bad : HashInput → Prop) (left right : QueryCache HashSpec)
-    (h : AgreeOutside bad left right) (input : OracleWorld.Domain) (hinput : ¬hashBad bad input)
-    (answer : OracleWorld.Range input)
-    (hanswer : (answer, cacheAfter right input answer) ∈ support ((romImpl input).run right)) :
-    (answer, cacheAfter left input answer) ∈ support ((romImpl input).run left) ∧
-      AgreeOutside bad (cacheAfter left input answer) (cacheAfter right input answer) := by
-  cases input with
-  | inl input =>
-      dsimp [OracleWorld] at answer hanswer ⊢
-      constructor
-      · change (answer, left) ∈ support ((fun answer => (answer, left)) <$>
-          (liftM (unifSpec.query input) : ProbComp _))
-        rw [support_map]
-        exact ⟨answer, mem_support_query input answer, rfl⟩
-      · exact h
-  | inr input =>
-      have heq := h input hinput
-      dsimp [cacheAfter] at hanswer ⊢
-      change (answer, _) ∈ support ((randomOracle input).run right) at hanswer
-      change (answer, _) ∈ support ((randomOracle input).run left) ∧ _
-      cases hl : left input with
-      | none =>
-          have hr : right input = none := heq.symm.trans hl
-          simp only [hr] at hanswer ⊢
-          constructor
-          · rw [QueryImpl.withCaching_run_none _ hl, support_map]
-            exact ⟨answer, mem_support_uniformSample _, rfl⟩
-          · exact h.cacheQuery input answer
-      | some value =>
-          have hr : right input = some value := heq.symm.trans hl
-          simp only [hr] at hanswer ⊢
-          rw [QueryImpl.withCaching_run_some _ hr, support_pure, Set.mem_singleton_iff] at hanswer
-          have ha : answer = value := congrArg Prod.fst hanswer
-          subst answer
-          exact ⟨by rw [QueryImpl.withCaching_run_some _ hl]; simp, h⟩
-
-/-- A budget valid for every unguessed seed also bounds the ordinary consistent oracle. -/
-theorem hashQueryBound_of_seed_caches {hit : HashInput → Seed → Prop}
-    (hhit : GuessBound sample hit) {α : Type} (computation : OracleComp OracleWorld α)
-    (q : Nat) (inputs : List HashInput) (caches : Seed → QueryCache HashSpec)
-    (cache : QueryCache HashSpec) (hsize : inputs.length + q < 2 ^ 256)
-    (hagree : ∀ seed, ¬SeedHitLog hit inputs seed →
-      AgreeOutside (fun input => hit input seed) (caches seed) cache)
-    (hbound : ∀ seed, ¬SeedHitLog hit inputs seed → HashQueryBound computation (caches seed) q) :
-    HashQueryBound computation cache q := by
-  induction computation using OracleComp.inductionOn generalizing q inputs caches cache with
-  | pure value =>
-      intro result hresult
-      simp only [countHashQueries_pure, simulateQ_pure, StateT.run'_eq, StateT.run_pure,
-        map_pure, support_pure, Set.mem_singleton_iff] at hresult
-      subst result
-      exact Nat.zero_le q
-  | query_bind input next ih =>
-      obtain ⟨seed, hseed⟩ := exists_seed_not_hit hhit inputs (by omega)
-      obtain ⟨step, hstep⟩ := probComp_support_nonempty ((romImpl input).run (caches seed))
-      have hcost := (hashQueryBound_query_bind input next (caches seed) q
-        (hbound seed hseed) step hstep).1
-      apply hashQueryBound_query_bind_of input next cache q hcost
-      intro result hresult
-      have hcache := romImpl_support_cacheAfter input cache result hresult
-      rcases result with ⟨answer, nextCache⟩
-      dsimp at hcache
-      subst nextCache
-      have havoid (seed : Seed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :
-          ¬hashBad (fun input => hit input seed) input ∧ ¬SeedHitLog hit inputs seed := by
-        change ¬TraceHits (fun input => hit input seed) (prependHash input inputs) at hseed
-        rw [traceHits_prepend] at hseed
-        exact not_or.mp hseed
-      have htransfer (seed : Seed) (hseed : ¬SeedHitLog hit (prependHash input inputs) seed) :=
-        romImpl_support_transfer (fun input => hit input seed) (caches seed) cache
-          (hagree seed (havoid seed hseed).2) input (havoid seed hseed).1 answer hresult
-      apply ih answer
-        (q - (if (fun input : OracleWorld.Domain => input matches .inr _) input then 1 else 0))
-        (prependHash input inputs) (fun seed => cacheAfter (caches seed) input answer)
-        (cacheAfter cache input answer)
-      · cases input <;> simp [prependHash] at hcost ⊢ <;> omega
-      · intro seed hseed
-        exact (htransfer seed hseed).2
-      · intro seed hseed
-        exact (hashQueryBound_query_bind input next (caches seed) q
-          (hbound seed (havoid seed hseed).2) _ (htransfer seed hseed).1).2
-
-end XmssSecurity.Seeded
+end XmssSecurity.Bridge
 end
 
 @[expose] public section
@@ -895,9 +697,8 @@ end
 
 `Erases known left right` says `right` is `left` with some queries removed whose answers `known`
 fixes, the rest kept. Under the consistent oracle `romImpl`, from any cache extending `known`, the
-two computations have the same distribution of output and final cache (`Erases.evalDist_run`), and
-a hash budget of `left` bounds `right` (`Erases.hashQueryBound`). `Erases.lift_hash` lifts an
-erasure of hash computations into the oracle world.
+two computations have the same distribution of output and final cache (`Erases.evalDist_run`).
+`Erases.lift_hash` lifts an erasure of hash computations into the oracle world.
 -/
 
 open OracleComp OracleSpec
@@ -1020,47 +821,6 @@ theorem Erases.evalDist_run {α : Type} {known : QueryCache HashSpec}
           exact ih cache hcache
   | trans _ _ first second => exact (first cache hcache).trans (second cache hcache)
 
-theorem Erases.hashQueryBound {α : Type} {known : QueryCache HashSpec}
-    {left right : OracleComp OracleWorld α} (h : Erases (worldKnown known) left right)
-    (cache : QueryCache HashSpec) (hcache : known ≤ cache) (q : Nat)
-    (hbound : HashQueryBound left cache q) : HashQueryBound right cache q := by
-  induction h generalizing cache q with
-  | pure value => exact hbound
-  | query input left right _ ih =>
-      obtain ⟨step, hstep⟩ := probComp_support_nonempty ((romImpl input).run cache)
-      have hcost := (hashQueryBound_query_bind input left cache q hbound step hstep).1
-      apply hashQueryBound_query_bind_of input right cache q hcost
-      intro result hresult
-      exact ih result.1 result.2 (romImpl_preserves_known known cache hcache input result hresult) _
-        (hashQueryBound_query_bind input left cache q hbound result hresult).2
-  | skip input answer hknown next right _ ih =>
-      cases input with
-      | inl input => simp [worldKnown] at hknown
-      | inr input =>
-          have hc : cache input = some answer := hcache hknown
-          have hstep : (answer, cache) ∈ support ((romImpl (.inr input)).run cache) := by
-            change (answer, cache) ∈ support ((randomOracle (spec := HashSpec) input).run cache)
-            rw [QueryImpl.withCaching_run_some _ hc]
-            simp
-          exact (ih cache hcache _ (hashQueryBound_query_bind _ _ _ _ hbound _ hstep).2).mono (Nat.sub_le _ _)
-  | cached input answer hknown left right _ ih =>
-      cases input with
-      | inl input => simp [worldKnown] at hknown
-      | inr input =>
-          have hc : cache input = some answer := hcache hknown
-          have hrun : (romImpl (.inr input)).run cache = Pure.pure (answer, cache) :=
-            QueryImpl.withCaching_run_some _ hc
-          have hstep : (answer, cache) ∈ support ((romImpl (.inr input)).run cache) := by
-            rw [hrun]
-            simp
-          have hb := hashQueryBound_query_bind (.inr input) left cache q hbound _ hstep
-          apply hashQueryBound_query_bind_of (.inr input) right cache q hb.1
-          intro result hresult
-          rw [hrun, mem_support_pure_iff] at hresult
-          subst result
-          exact ih cache hcache _ hb.2
-  | trans _ _ first second => exact second cache hcache q (first cache hcache q hbound)
-
 end XmssSecurity.Seeded
 end
 
@@ -1070,9 +830,7 @@ end
 ## Running a preparation first
 
 Under the consistent oracle `romImpl`, running any preparation first and continuing from its cache
-leaves a computation's output distribution unchanged (`evalDist_presample_computation`). Hence a
-hash budget from a cache still holds from the cache after a preparation
-(`hashQueryBound_after_preparation`).
+leaves a computation's output distribution unchanged (`evalDist_presample_computation`).
 -/
 
 open OracleComp OracleSpec
@@ -1087,17 +845,121 @@ theorem evalDist_presample_computation {α β : Type} (computation : OracleComp 
         (simulateQ romImpl computation).run' result.2) :=
   Common.evalDist_romImpl_prepend computation preparation cache
 
-theorem hashQueryBound_after_preparation {α β : Type} (computation : OracleComp OracleWorld α)
-    (preparation : OracleComp OracleWorld β) (cache : QueryCache HashSpec) (q : Nat)
-    (hbound : HashQueryBound computation cache q) (prepared : β × QueryCache HashSpec)
-    (hprepared : prepared ∈ support ((simulateQ romImpl preparation).run cache)) :
-    HashQueryBound computation prepared.2 q := by
-  intro result hresult
-  apply hbound result
-  rw [OracleComp.support_eq_of_evalDistEq
-    (evalDist_presample_computation (countHashQueries computation) preparation cache),
-    mem_support_bind_iff]
-  exact ⟨prepared, hprepared, hresult⟩
+end XmssSecurity.Seeded
+end
+
+@[expose] public section
+
+/-!
+## Counting queries
+
+`Common.QueryCount.counted P` pairs a computation's result with its number of `P`-queries. Under a
+simulation the count's expectation is the expected number of `P`-queries
+(`expectedSimulatedQueryCount_eq_counted`), a static bound bounds it on every path
+(`counted_snd_le`), counting changes no other expected count (`expectedSimulatedQueryCount_counted`),
+and an erasure of queries none of which is counted erases the counted computations too
+(`Erases.counted`).
+-/
+
+open OracleComp OracleSpec ENNReal Common.QueryCount
+
+namespace XmssSecurity.Seeded
+
+variable {ι σ : Type} {spec : OracleSpec ι}
+
+/-- The expected number of `P`-queries of a simulated run is the expectation of the count. -/
+theorem expectedSimulatedQueryCount_eq_counted (so : QueryImpl spec (StateT σ ProbComp))
+    (P : ι → Prop) [DecidablePred P] {α : Type} (computation : OracleComp spec α) (s : σ) :
+    expectedSimulatedQueryCount so P computation s =
+      ∑' r, Pr{let x ← (simulateQ so (counted P computation)).run s}[x = r] * (r.1.2 : ℝ≥0∞) := by
+  induction computation using OracleComp.inductionOn generalizing s with
+  | pure value =>
+      rw [expectedSimulatedQueryCount_pure, counted_pure, simulateQ_pure, StateT.run_pure,
+        OracleComp.tsum_prEvent_pure_mul]
+      simp
+  | query_bind input next ih =>
+      rw [expectedSimulatedQueryCount_query_bind_tsum, counted_query_bind]
+      simp only [simulateQ_bind, simulateQ_spec_query, simulateQ_pure, StateT.run_bind,
+        StateT.run_pure, OracleComp.tsum_prEvent_bind_mul, OracleComp.tsum_prEvent_pure_mul]
+      simp only [Nat.cast_add, mul_add, tsum_add, ENNReal.tsum_mul_right,
+        OracleComp.tsum_prEvent_eq_one, one_mul, ← ih]
+      congr 1
+      split <;> simp
+
+/-- Under a static bound of `n` counted queries, every run counts at most `n`. -/
+theorem counted_snd_le (so : QueryImpl spec (StateT σ ProbComp)) (P : ι → Prop) [DecidablePred P]
+    {α : Type} (computation : OracleComp spec α) :
+    ∀ (n : ℕ) (s : σ), IsQueryBoundP computation P n →
+      ∀ r ∈ support ((simulateQ so (counted P computation)).run' s), r.2 ≤ n := by
+  induction computation using OracleComp.inductionOn with
+  | pure value => intro n s _ r hr; simp_all [counted_pure]
+  | query_bind input next ih =>
+      intro n s hbound r hr
+      rw [isQueryBoundP_query_bind_iff] at hbound
+      rw [counted_query_bind] at hr
+      simp only [simulateQ_bind, simulateQ_spec_query, simulateQ_pure, StateT.run'_eq, StateT.run_bind,
+        StateT.run_pure, map_bind, map_pure, support_bind, Set.mem_iUnion, support_pure,
+        Set.mem_singleton_iff] at hr
+      obtain ⟨a, -, b, hb, rfl⟩ := hr
+      have hle := ih a.1 (if P input then n - 1 else n) a.2 (by
+        have := hbound.2 a.1
+        split <;> simp_all) b.1 (by
+          rw [StateT.run'_eq, support_map]
+          exact ⟨b, hb, rfl⟩)
+      by_cases hp : P input
+      · have := hbound.1.resolve_left (not_not.2 hp)
+        simp only [hp, ite_true] at hle ⊢
+        omega
+      · simp only [hp, ite_false] at hle ⊢
+        omega
+
+/-- A computation with no counted query counts zero on every path. -/
+theorem counted_of_isQueryBoundP_zero (P : ι → Prop) [DecidablePred P] {α : Type}
+    (computation : OracleComp spec α) (h : IsQueryBoundP computation P 0) :
+    counted P computation = (fun result => (result, 0)) <$> computation := by
+  induction computation using OracleComp.inductionOn with
+  | pure result => rfl
+  | query_bind input next ih =>
+      rw [isQueryBoundP_query_bind_iff] at h
+      have hsel : ¬P input := by simpa using h.1
+      rw [counted_query_bind, map_bind]
+      refine bind_congr fun answer => ?_
+      rw [ih answer (by simpa [hsel] using h.2 answer)]
+      simp [hsel]
+
+/-- Counting queries changes no other expected count. -/
+theorem expectedSimulatedQueryCount_counted (so : QueryImpl spec (StateT σ ProbComp))
+    (P Q : ι → Prop) [DecidablePred P] [DecidablePred Q] {α : Type} (computation : OracleComp spec α)
+    (s : σ) :
+    expectedSimulatedQueryCount so P (counted Q computation) s =
+      expectedSimulatedQueryCount so P computation s := by
+  induction computation using OracleComp.inductionOn generalizing s with
+  | pure value => rw [counted_pure, expectedSimulatedQueryCount_pure, expectedSimulatedQueryCount_pure]
+  | query_bind input next ih =>
+      rw [counted_query_bind, expectedSimulatedQueryCount_query_bind_tsum,
+        expectedSimulatedQueryCount_query_bind_tsum]
+      refine congrArg _ (tsum_congr fun r => ?_)
+      rw [bind_pure_comp, expectedSimulatedQueryCount_map, ih]
+
+/-- An erasure of queries none of which is counted erases the counted computations. -/
+theorem Erases.counted {α : Type} {known : QueryCache spec} {left right : OracleComp spec α}
+    (h : Erases known left right) (P : ι → Prop) [DecidablePred P]
+    (hP : ∀ t, P t → known t = none) :
+    Erases known (Common.QueryCount.counted P left) (Common.QueryCount.counted P right) := by
+  induction h with
+  | pure value => exact .pure _
+  | query input left right _ ih =>
+      rw [counted_query_bind, counted_query_bind]
+      exact .query input _ _ fun a => (ih a).bind _ _ fun _ => .pure _
+  | skip input answer hknown next right _ ih =>
+      have hnot : ¬P input := fun hp => by simp [hP input hp] at hknown
+      rw [counted_query_bind]
+      refine .skip input answer hknown _ _ ?_
+      simpa only [hnot, ite_false, zero_add, Prod.mk.eta, bind_pure] using ih
+  | cached input answer hknown left right _ ih =>
+      rw [counted_query_bind, counted_query_bind]
+      exact .cached input answer hknown _ _ (ih.bind _ _ fun _ => .pure _)
+  | trans _ _ first second => exact .trans first second
 
 end XmssSecurity.Seeded
 end
@@ -1105,11 +967,10 @@ end
 @[expose] public section
 
 /-!
-## Deterministic executions, query counts and query domains
+## Deterministic executions and query domains
 
 Generic facts about oracle computations under a cache: a computation every query of which the cache
-answers (`Resolves`), one that makes the same number of queries on every path (`QueryCount`), and one
-that queries only inputs of a given set (`OnlyQueries`).
+answers (`Resolves`), and one that queries only inputs of a given set (`OnlyQueries`).
 -/
 
 open OracleComp OracleSpec
@@ -1262,67 +1123,6 @@ end XmssSecurity.Seeded
 namespace XmssSecurity.Bridge
 
 open DeterministicSigning
-
-/-! ## Exact query counts -/
-
-section QueryCount
-
-variable {ι : Type} {spec : OracleSpec ι}
-
-/-- Every path of the computation makes exactly `n` queries. -/
-inductive QueryCount {α : Type} : OracleComp spec α → Nat → Prop
-  | pure (a : α) : QueryCount (pure a) 0
-  | query (x : spec.Domain) (next : spec.Range x → OracleComp spec α) (n : Nat)
-      (h : ∀ a, QueryCount (next a) n) : QueryCount (liftM (spec.query x) >>= next) (n + 1)
-
-theorem QueryCount.bind {α β : Type} {c : OracleComp spec α} {n m : Nat}
-    (hc : QueryCount c n) {f : α → OracleComp spec β} (hf : ∀ a, QueryCount (f a) m) :
-    QueryCount (c >>= f) (n + m) := by
-  induction hc with
-  | pure a => simpa only [pure_bind, Nat.zero_add] using hf a
-  | query x next n _ ih =>
-      rw [bind_assoc, show n + 1 + m = n + m + 1 by omega]
-      exact .query x _ _ ih
-
-theorem QueryCount.sequenceFin {α : Type} {k n : Nat} {c : Fin k → OracleComp spec α}
-    (h : ∀ i, QueryCount (c i) n) : QueryCount (Concrete.sequenceFin c) (k * n) := by
-  induction k with
-  | zero =>
-      simp only [Concrete.sequenceFin, Nat.zero_mul]
-      exact .pure _
-  | succ k ih =>
-      simp only [Concrete.sequenceFin]
-      have h' := (h 0).bind fun head => (ih fun i => h i.succ).bind
-        (f := fun tail => (Pure.pure (Fin.cases head tail) : OracleComp spec (Fin (k + 1) → α)))
-        fun tail => QueryCount.pure _
-      have hn : n + (k * n + 0) = (k + 1) * n := by rw [Nat.add_zero, Nat.succ_mul, Nat.add_comm]
-      exact hn ▸ h'
-
-end QueryCount
-
-/-- A resolved computation with an exact count runs, counted and lifted, to its value without
-touching the cache. -/
-theorem run_countHashQueries_lift_of_resolves {α : Type} {c : OracleComp HashSpec α} {n : Nat}
-    (hcount : QueryCount c n) {cache : QueryCache HashSpec} {v : α} (hres : Resolves cache c v) :
-    (simulateQ romImpl (countHashQueries (liftM c : OracleComp OracleWorld α))).run cache =
-      pure ((v, n), cache) := by
-  induction hcount generalizing v with
-  | pure a =>
-      rw [hres.pure_inv]
-      rfl
-  | query x next m _ ih =>
-      obtain ⟨answer, hanswer, htail⟩ := hres.query_inv
-      rw [liftM_bind]
-      change (simulateQ romImpl (countHashQueries
-        (liftM (OracleWorld.query (.inr x)) >>= _))).run cache = _
-      rw [countHashQueries_query_bind]
-      simp only [simulateQ_bind, simulateQ_spec_query, simulateQ_pure, StateT.run_bind]
-      change ((randomOracle (spec := HashSpec) x).run cache >>= _) = _
-      rw [QueryImpl.withCaching_run_some _ hanswer, pure_bind, ih answer htail]
-      simp only [pure_bind, StateT.run_pure]
-      congr 2
-      change (v, 1 + m) = (v, m + 1)
-      rw [Nat.add_comm]
 
 /-! ## Query domains -/
 
@@ -2713,14 +2513,6 @@ noncomputable def cleanGame (adversary : Adversary1) : ProbComp Bool := do
   let p ← (simulateQ randomOracle (honestRun d).withQueryLog).run ∅
   (simulateQ romImpl (Seeded.gameRest (tableScheme d.rnd) (toModelAdversary adversary)
     (modelPublicKey d p.1) (modelSecretKey d p.1))).run' p.2
-
-theorem mem_support_progCache {prf : PrfKey} {d : Derivations}
-    {p : (Digest × QueryLog HashSpec) × QueryCache HashSpec}
-    (hp : p ∈ support ((simulateQ randomOracle (honestRun d).withQueryLog).run ∅)) :
-    (p.1, overlay (progCache prf d) p.2) ∈
-      support ((simulateQ randomOracle (honestRun d).withQueryLog).run (progCache prf d)) := by
-  rw [run_progCache, support_map]
-  exact ⟨p, hp, rfl⟩
 
 end XmssSecurity.Bridge
 end

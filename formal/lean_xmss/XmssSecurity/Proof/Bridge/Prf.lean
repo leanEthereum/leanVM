@@ -190,19 +190,21 @@ theorem game1_update (g : {l : Label // AllLabels l} → ShakeOutput) (v : Shake
   rw [show scheme.verify _ result.1 = LeanXmss.Verification.verifyWithHash _ result.1.message
       result.1.signature from rfl, Tab.verify, Tab.verify]
 
-/-- **The keys label drawn apart**: over a uniform table, the one-hash game is the game whose keys
-`P || SK.prf` are read from a uniform answer drawn apart from the table. -/
-theorem game1_split
+/-- **The keys label drawn apart**: over a uniform table, the one-hash game, post-processed by
+`post`, is the game whose keys `P || SK.prf` are read from a uniform answer drawn apart from the
+table. -/
+theorem game1_split {β : Type} (post : OracleComp OracleWorld Bool → OracleComp OracleWorld β)
     (main1 : PublicKeyFields → OracleComp (OracleWorld + SigningOracleSpecFields) ForgeryFields) :
-    Pr{let b ← ($ᵗ ({l : Label // AllLabels l} → ShakeOutput) : ProbComp _) >>= fun g ↦
-        (simulateQ HashSpec.romImpl (game1 g main1)).run' ∅}[b = true] =
-      Pr{let b ← ($ᵗ ShakeOutput : ProbComp _) >>= fun v ↦
+    (($ᵗ ({l : Label // AllLabels l} → ShakeOutput) : ProbComp _) >>= fun g ↦
+        (simulateQ HashSpec.romImpl (post (game1 g main1))).run' ∅) =ᵈ
+      (($ᵗ ShakeOutput : ProbComp _) >>= fun v ↦
         ($ᵗ ({l : Label // AllLabels l} → ShakeOutput) : ProbComp _) >>= fun g ↦
-          (simulateQ HashSpec.romImpl (game1K g
-            (KeyGenerationAndSigning.keysOfOutput (cut ShakeRead.keys v)) main1)).run' ∅}[b = true] := by
-  refine ((Common.uniform_update_evalDistEq (P := AllLabels) ⟨keysLabel, trivial⟩
-    (fun g ↦ (simulateQ HashSpec.romImpl (game1 g main1)).run' ∅)).symm.prEvent_eq _).trans ?_
-  simp_rw [game1_update]
+          (simulateQ HashSpec.romImpl (post (game1K g
+            (KeyGenerationAndSigning.keysOfOutput (cut ShakeRead.keys v)) main1))).run' ∅) := by
+  have h := (Common.uniform_update_evalDistEq (P := AllLabels) ⟨keysLabel, trivial⟩
+    (fun g ↦ (simulateQ HashSpec.romImpl (post (game1 g main1))).run' ∅)).symm
+  simp_rw [game1_update] at h
+  exact h
 
 end XmssSecurity.ShakeBridge
 
