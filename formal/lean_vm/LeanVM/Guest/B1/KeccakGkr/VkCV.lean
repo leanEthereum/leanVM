@@ -16,6 +16,8 @@ import LeanVM.Guest.B1.KeccakGkr.VkBody
 import LeanVM.Guest.B1.KeccakGkr.VkHoldsOf
 import LeanVM.Guest.Memory.Straight
 import LeanVM.Guest.B1.KeccakGkr.VkCE
+import LeanVM.Guest.B1.KeccakGkr.LayerCPlaced
+import LeanVM.Guest.B1.Exact.VkExact
 import Mathlib.Data.List.GetD
 
 /-!
@@ -49,7 +51,9 @@ theorem vk_mems :
   exact ⟨mem_of_any h.1, mem_of_any h.2.1, mem_of_any h.2.2.1, mem_of_any h.2.2.2.1,
     mem_of_any h.2.2.2.2.1, mem_of_any h.2.2.2.2.2⟩
 
-theorem vk_params : (fn% «verify_keccak»).params = (List.range 11).map V.n := by decide +kernel
+theorem top_mem : Stmt.atom vkTopA ∈ vkT := mem_of_any (by decide +kernel : vkT.any (stmtEqb · (.atom vkTopA)) = true)
+
+theorem vk_params : (fn% «verify_keccak»).params = (List.range 10).map V.n := by decide +kernel
 
 namespace VkData
 
@@ -79,7 +83,7 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
     (hKR : ∀ first < 2, fs (remLoopName first) ≤ KR) (htk : ∀ f, fs (tailKey f) ≤ fs f) (A : VkAt) :
     CompleteAtDem fs cert κ fn_idx% «verify_keccak» (fun _ ↦ D.linA A) (D.argsA A)
       (fun fp r L Ld ↦ (∃ L₂, L = D.Lret cert fp ++ L₂) ∧ r = D.rets cert A.curE fp ∧ Ld = [])
-      (fun rd t ↦ ∃ (fp : ℕ) (_ : List ℕ) (σ : Val) (ks : List Tree), t = .node fn_idx% «verify_keccak» σ D.vkSizes ks ∧ True ∧
+      (fun rd t ↦ ∃ (fp : ℕ) (_ : List ℕ) (σ : Val) (ks : List Tree), t = .node fn_idx% «verify_keccak» σ D.vkSizes ks ∧ vkTopA.Exact rd σ ∧
         KidsT (flatCalls vkPre σ) ((D.kidsA fs cert A fp).map fun _ => exT rd) ks)
       (fs fn_idx% «verify_keccak» + D.vkSizes.sum + (D.Bs fs KP KR).sum) := by
   have hruns := vk_runs (D := D) hfit hri
@@ -93,7 +97,7 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
       simp only [ownA, own, vkSizes]
       exact .cons (List.length_take_le _ _) (.cons (List.length_take_le _ _)
         (.cons (List.length_take_le _ _) .nil)))
-    (fun fp _ _ _ ↦ D.rets cert A.curE fp) (fun _ _ _ _ ↦ []) _ (fun _ _ _ _ ↦ True) ?_
+    (fun fp _ _ _ ↦ D.rets cert A.curE fp) (fun _ _ _ _ ↦ []) _ (fun _ _ rd σ ↦ vkTopA.Exact rd σ) ?_
   intro fp fps outs dems hl hol hdl hge ho _
   refine ⟨⟨⟨_, rfl⟩, rfl, rfl⟩, fun rd hlow hR hB hLin _ hT ↦ ?_⟩
   have hk := kids_length (D := D) (fs := fs) (cert := cert) A.curE A.rhoE A.wtsE A.zvE A.stream fp
@@ -108,7 +112,8 @@ theorem vk_completeAtDem (h : D.Ok) (hfit : Lift.RunsFit fs cert)
   obtain ⟨w54, w84, w88, w68, w650, wL⟩ := w_eq (D := D) (fs := fs) (cert := cert) (fp := fp) (outs := outs)
   have hy : 5 * D.ny < 2 ^ 64 - 1 := by have := h.2.1; simp only [ny]; omega
   refine ⟨hlins, hreg, D.σA fs cert rd A fp outs, ?_, vkPre_disp _, by rw [vk_body]; exact hh, ?_, ?_, ?_,
-    hruns.2.2 _ fp, calls_match h hc hlins, loads_in h hc, trivial⟩
+    hruns.2.2 _ fp, calls_match h hc hlins, loads_in h hc,
+    limbs_exact (S := vkSt) (w := D.w fs cert fp outs) (gd top_mem rfl)⟩
   · rw [vk_params]
     refine List.ext_getElem (by simp [argsA, vkArgs]) fun i h1 _ ↦ ?_
     simp only [List.length_map, List.length_range] at h1
