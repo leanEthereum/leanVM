@@ -33,6 +33,8 @@ LINKED_RANGES = (
     ("capacity_overflow", 0x4006A0, 9, READ_EXECUTE, "7a0d1cdf254f021b81a6392ccfdeac111314abdcacc010589398b642f5955d22"),
     ("slice_index_fail and panic_bounds_check", 0x4006B0, 18, READ_EXECUTE, "24cc60f22e9d1ac85b13d6e6ab1c9db535fbf6cb894bf214664c6e8cbb667e82"),
     ("panic_nounwind_fmt", 0x4006D0, 9, READ_EXECUTE, "18cd367778b8636fc83bf0471b48089a140d23f8e8cf1fc734f1666e15dfa880"),
+    ("driftsort_main prefix", 0x4006E0, 100, READ_EXECUTE, "5b06bdd6d443aeda0bf88336b88bb1cbf319589d81de8ab3210ff66d1e946cfa"),
+    ("drift::sort prefix", 0x4007D0, 53, READ_EXECUTE, "1ec6375c8805ffb84a81baa579606736381096bd52002ca3a057471cebb94c48"),
     ("sort divq", 0x400802, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
     ("drift::sort", 0x4007D0, 1957, READ_EXECUTE, "4c6e1def672a75555200bd0757487aba8e294cf92ea1fd0b3583eb4c1c79b844"),
     ("stable::quicksort", 0x400F80, 2983, READ_EXECUTE,
@@ -442,51 +444,76 @@ def check_stub(data, symbols, layout):
         raise ValueError("linked stub does not match the pinned digest")
 
 
-def check_linked_ranges(data, layout):
+def linked_range_failures(data, layout):
+    """The digest failures of every linked range and of the case records, each as its error message."""
     _, _, loads = layout
+    failures = []
     for name, start, size, flags, digest in LINKED_RANGES:
         offset = load_offset(loads, start, size, flags, f"linked {name}")
         if offset != start - 0x400000:
             raise ValueError(f"linked {name} is not at its stock file offset")
         if hashlib.sha256(data[offset : offset + size]).hexdigest() != digest:
-            raise ValueError(f"linked {name} does not match the pinned digest")
+            failures.append(f"linked {name} does not match the pinned digest")
     offset = load_offset(loads, CASE_RECORDS, 32 * 11, READ_ONLY, "linked case records")
     words = b"".join(data[offset + 32 * index : offset + 32 * index + 16] for index in range(11))
     if hashlib.sha256(words).hexdigest() != CASE_RECORDS_SHA256:
-        raise ValueError("linked case records do not match the pinned digest")
+        failures.append("linked case records do not match the pinned digest")
+    return failures
+
+
+def check_linked_ranges(data, layout):
+    failures = linked_range_failures(data, layout)
+    if failures:
+        raise ValueError(failures[0])
 
 
 def check_linked_range_controls(data, image, layout):
+    # Each control flips one byte inside the range it names. The ranges may overlap ("sort divq" lies inside the
+    # "drift::sort prefix"), so a control must make exactly the ranges that contain its byte fail, whatever the
+    # order of LINKED_RANGES, and the named range must be one of them.
     controls = (
-        (0x120 + 0x10, "linked body does not match the pinned digest"),
-        (0x3BE + 3, "linked case selector does not match the pinned digest"),
-        (0x3D1 + 3, "linked admission does not match the pinned digest"),
-        (0x535 + 2, "linked allocator divq does not match the pinned digest"),
-        (0x53E + 1, "linked allocator divl does not match the pinned digest"),
-        (0x580 + 1, "linked rust_begin_unwind ud2 does not match the pinned digest"),
-        (0x5E0 + 0x20, "linked memcpy does not match the pinned digest"),
-        (0x6A0 + 5, "linked capacity_overflow does not match the pinned digest"),
-        (0x6B9, "linked slice_index_fail and panic_bounds_check does not match the pinned digest"),
-        (0x6D0 + 5, "linked panic_nounwind_fmt does not match the pinned digest"),
-        (0x802, "linked sort divq does not match the pinned digest"),
-        (0x7D0 + 0x100, "linked drift::sort does not match the pinned digest"),
-        (0xF80 + 0x100, "linked stable::quicksort does not match the pinned digest"),
-        (0x49F8 + 8 * 95, "linked stack table does not match the pinned digest"),
-        (0x3000 + 8, "linked case records do not match the pinned digest"),
+        ("body", 0x120 + 0x10),
+        ("case selector", 0x3BE + 3),
+        ("admission", 0x3D1 + 3),
+        ("allocator divq", 0x535 + 2),
+        ("allocator divl", 0x53E + 1),
+        ("rust_begin_unwind ud2", 0x580 + 1),
+        ("memcpy", 0x5E0 + 0x20),
+        ("capacity_overflow", 0x6A0 + 5),
+        ("slice_index_fail and panic_bounds_check", 0x6B9),
+        ("panic_nounwind_fmt", 0x6D0 + 5),
+        ("driftsort_main prefix", 0x6E0 + 0x5F),
+        ("drift::sort prefix", 0x7D0 + 0x11),
+        ("sort divq", 0x802),
+        ("drift::sort", 0x7D0 + 0x100),
+        ("stable::quicksort", 0xF80 + 0x100),
+        ("stack table", 0x49F8 + 8 * 95),
+        ("case records", 0x3000 + 8),
     )
-    for offset, expected_error in controls:
+    ranges = {name: (start - 0x400000, size) for name, start, size, _, _ in LINKED_RANGES}
+    ranges["case records"] = (CASE_RECORDS - 0x400000, 32 * 11)
+    if linked_range_failures(data, layout):
+        raise RuntimeError(f"linked range controls need an image that passes: {image}")
+    for target, offset in controls:
+        start, size = ranges[target]
+        if not start <= offset < start + size:
+            raise RuntimeError(f"linked range control for {target} lies outside it")
+        expected = {
+            "linked case records do not match the pinned digest"
+            if name == "case records"
+            else f"linked {name} does not match the pinned digest"
+            for name, (lo, length) in ranges.items()
+            if lo <= offset < lo + length
+        }
         changed = bytearray(data)
         changed[offset] ^= 1
-        try:
-            check_linked_ranges(changed, layout)
-        except ValueError as error:
-            if str(error) != expected_error:
-                raise RuntimeError(f"unexpected linked range control failure in {image}") from error
-        else:
-            raise RuntimeError(f"linked range check accepted a mutation in {image}: {expected_error}")
+        failures = linked_range_failures(changed, layout)
+        if set(failures) != expected or len(failures) != len(expected):
+            raise RuntimeError(f"unexpected linked range control failures in {image} for {target}: {failures}")
     print(
         f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
-        " divides, the four panic ranges, memcpy, drift::sort, stable::quicksort, the stack table and the case records"
+        " divides, the four panic ranges, memcpy, drift::sort, stable::quicksort, the sort entry prefixes, the"
+        " stack table and the case records"
     )
 
 
@@ -674,7 +701,7 @@ def main():
             check_linked_ranges(data, layout)
             print(
                 f"{name}: body, case selector, admission bytes, divides, panic ranges, memcpy, drift::sort,"
-                " stable::quicksort, stack table and case records match their pinned digests"
+                " stable::quicksort, sort entry prefixes, stack table and case records match their pinned digests"
             )
             check_linked_range_controls(data, name, layout)
             check_table_pin_control(data, symbols, expected, table_offset, name, layout)
