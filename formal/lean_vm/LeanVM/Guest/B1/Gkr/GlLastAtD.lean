@@ -36,9 +36,9 @@ variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 /-- `gkr_last_layers__L{r}_L{o}`'s honest valuation: its arguments, the chain's `g` and
 `x_j·g^p`, its returned `0`. -/
 def gllσ (args : List E) (X : E) (r : ℕ) : Val := fun v =>
-  if v.idx < 9 then args.getD v.idx 0
-  else if v.idx = 9 + 2 * (r - 1) then 0
-  else if (v.idx - 9) % 2 = 0 then gen else X * gen ^ ((v.idx - 9) / 2 + 1)
+  if v.idx < 7 then args.getD v.idx 0
+  else if v.idx = 7 + 2 * (r - 1) then 0
+  else if (v.idx - 7) % 2 = 0 then gen else X * gen ^ ((v.idx - 7) / 2 + 1)
 
 /-- The last layers' kernel facts: not a loop, no load, no frame run, no branch. -/
 noncomputable def gllChk (r o : ℕ) : Bool :=
@@ -107,9 +107,9 @@ theorem gll_completeAtDem (hfit : Lift.RunsFit fs cert)
     X, gen ^ (2 - o), stream] with hargs
   set σ := gllσ args X r with hσdef
   have hpar : fn.params.map σ = args := by rw [hps]; rfl
-  have hval : ∀ i < 9, σ (.n i) = args.getD i 0 := fun i hi => by simp [hσdef, gllσ, hi]
-  have hfin : σ (.n (9 + 2 * (r - 1))) = 0 := by simp [hσdef, gllσ]
-  have hch : ∀ p, 1 ≤ p → p < r → σ (.n (9 + 2 * p - 2)) = gen ∧ σ (.n (9 + 2 * p - 1)) = X * gen ^ p := by
+  have hval : ∀ i < 7, σ (.n i) = args.getD i 0 := fun i hi => by simp [hσdef, gllσ, hi]
+  have hfin : σ (.n (7 + 2 * (r - 1))) = 0 := by simp [hσdef, gllσ]
+  have hch : ∀ p, 1 ≤ p → p < r → σ (.n (7 + 2 * p - 2)) = gen ∧ σ (.n (7 + 2 * p - 1)) = X * gen ^ p := by
     intro p h1 h2
     refine ⟨?_, ?_⟩
     · simp only [hσdef, gllσ]
@@ -120,7 +120,7 @@ theorem gll_completeAtDem (hfit : Lift.RunsFit fs cert)
       omega
   have hcalls : flatCalls (glcLastBody r o).dropLast σ = (List.range r).map fun p =>
       (⟨glLayerName p o, [.n 0, .n 1, .n 2, .n 3] ++
-        [.n (glcXj 4 9 p), .n 5, .n 6, .n 7, .n 8], [], true⟩ : Call) := by
+        [.n (glcXj 4 7 p), .n 5, .n 6], [], true⟩ : Call) := by
     rw [flatCalls, gw_callSF hnd, hcs, glcCalls, List.map_map]
     rfl
   have hholds : ∀ rd, Stmt.HoldsList (fun _ _ _ => True) rd σ (glcLastBody r o) False (fun rs => rs = [0]) := by
@@ -130,14 +130,14 @@ theorem gll_completeAtDem (hfit : Lift.RunsFit fs cert)
     refine holds_glcChain (r := r) (C := fun _ _ _ => True) (hX := hval 4 (by omega)) hch
       (fun _ _ => trivial) ?_
     simp [Stmt.HoldsList, Stmt.Holds, Atom.Holds, hfin, word_zero]
-  have hxj : ∀ p < r, σ (.n (glcXj 4 9 p)) = gen ^ (4 * n + p) := by
+  have hxj : ∀ p < r, σ (.n (glcXj 4 7 p)) = gen ^ (4 * n + p) := by
     intro p hp
     unfold glcXj
     split
     · rename_i h0; subst h0; rw [hval 4 (by omega)]; rfl
     · rw [(hch p (by omega) hp).2, hX, ← pow_add]
   refine (completeAt_flatDemO (fs := fs) (cert := cert) hf hl κ (fun _ => gkLinR S xs o eL eP ec et (4 * n) r)
-    args (pre := (glcLastBody r o).dropLast) (vs := [.n (9 + 2 * (r - 1))]) (by rw [hbody]; exact hsplit) hfl hnl
+    args (pre := (glcLastBody r o).dropLast) (vs := [.n (7 + 2 * (r - 1))]) (by rw [hbody]; exact hsplit) hfl hnl
     [] (fun _ _ => []) (fun _ _ => []) (fun _ _ => by simp [Within]) (fun _ _ => disj_nil)
     (fun _ => gkKids S xs o eL eR eP ec et stream (4 * n) r) (glHBs fs o (4 * n) r)
     (glHBs fs o (4 * n) r).sum (fun _ _ => True)
@@ -166,7 +166,7 @@ theorem gll_completeAtDem (hfit : Lift.RunsFit fs cert)
     refine ⟨by rw [show (4 * n + p) % 4 = p by omega], rfl, rfl, ?_⟩
     simp only [List.cons_append, List.nil_append, List.map_cons, List.map_nil, hxj p hp,
       hval 0 (by omega), hval 1 (by omega), hval 2 (by omega), hval 3 (by omega), hval 5 (by omega),
-      hval 6 (by omega), hval 7 (by omega), hval 8 (by omega), show (4 * n + p) / 4 = n by omega]
+      hval 6 (by omega), show (4 * n + p) / 4 = n by omega]
     rfl
 
 end
