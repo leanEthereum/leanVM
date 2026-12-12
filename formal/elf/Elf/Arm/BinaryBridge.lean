@@ -368,8 +368,35 @@ def checkLinkedElfArm (spec : ArmElfSpec) (elfBytes : ByteArray)
   verifyArmElf spec elfBytes lay allowAdrpRelax
   pure lay
 
+/-- Whether each call that the copy of `prog` at `va` makes to a function of `callees` lands on
+code that matches that function's program (strict or with relaxed `adrp` pairs). With no `callees`
+it holds of every copy. A wrapper is a few instructions around one call, so another wrapper with
+the same instructions and another callee (`xmss_verify_bool` beside `sphincs_verify_bool`) matches
+its program word for word; this tells the two apart, and still counts a second copy of a proved
+wrapper that calls a second copy of its proved callee. A copy whose bytes cannot be read back or
+scanned counts. -/
+def armCopyCallsCopies (elf : File) (prog : Program) (callees : List (String × Program))
+    (va : Nat) : Bool :=
+  match elf.vaddrToSlice va (countArmInstrs prog * 4) with
+  | none => true
+  | some slice =>
+    match scanArmRefs slice va prog (allowAdrpRelax := true) with
+    | .error _ => true
+    | .ok (calls, _) =>
+      calls.all fun (cname, cva) =>
+        match callees.find? (fun p => p.1 == cname) with
+        | none => true
+        | some (_, cprog) =>
+          match elf.vaddrToSlice cva (countArmInstrs cprog * 4) with
+          | none => false
+          | some cslice =>
+            match matchArmProgram cslice cva cprog (fun _ => none) (fun _ => true) true with
+            | .ok () => true
+            | .error _ => false
+
 /-- The functions of `fns` of which `elf` holds more than one copy, each with the addresses of its
-copies. It counts strict copies and relaxed ones (`armFuncCopies` with `allowAdrpRelax`, at every
+copies. A copy counts only if its calls to the functions of `callees` land on copies of them
+(`armCopyCallsCopies`; every copy counts when `callees` is empty). It counts strict copies and relaxed ones (`armFuncCopies` with `allowAdrpRelax`, at every
 4-byte-aligned position of every executable segment, writable ones included): words that decode
 to the instructions of the function, any target for its calls to other functions, or to the same
 with `adrp xN; add xN, xN, :lo12:` pairs rewritten to `nop; adr xN`. Applied to the entry points a
@@ -377,9 +404,11 @@ binding calls: a second copy of one is code that `verifyArmElf` checks against n
 could reach it in place of the checked one. A callee needs no such check, as the checked entry
 points call the checked callee addresses; rustc can also emit a callee such as `keccak_f` again for
 unrelated Rust code. -/
-def armDuplicateCopies (fns : List (String × Program)) (elf : File) : List (String × List Nat) :=
+def armDuplicateCopies (fns : List (String × Program)) (elf : File)
+    (callees : List (String × Program) := []) : List (String × List Nat) :=
   fns.filterMap fun (name, prog) =>
-    match armFuncCopies elf prog [] (allowAdrpRelax := true) (writable := true) with
+    match (armFuncCopies elf prog [] (allowAdrpRelax := true) (writable := true)).filter
+        (armCopyCallsCopies elf prog callees) with
     | copies@(_ :: _ :: _) => some (name, copies)
     | _ => none
 

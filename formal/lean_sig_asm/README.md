@@ -47,6 +47,14 @@ Each function meets its contract (`Spec entry Pre Post`) wherever its code is pl
 
 The root modules `NativeRustcX64.lean` and `NativeRustcArm.lean` pin the axioms of `callees`, `Common.rc_data` and `RcAt.of_table` to Lean's standard ones.
 
+## leanXMSS's verifier
+
+`xmss_verify` (`rustc/xmss.rs`, all of `lean_xmss` inlined) on the 36-byte key, the 36-byte message and the 1894-byte signature returns `LeanXmss.verifyWithKeccak` of the bytes, and does so with every byte unmapped outside its stack, its inputs, the round constants, (on AArch64) the framed context that the digest's input copies from `.rodata`, and (on x86-64) the two GOT slots. The statements are `VerifyCorrect` and `VerifyConfined` in `XmssAsm/Statement/{X64,Arm}.lean`: modules of definitions that import no proof (`tools/statement-scan.py`), and what a reader checks. `XmssAsm/{X64,Arm}.lean` prove them (`theorems_hold`) from `XmssVerifier.verify_correct` and `verify_confined` in `NativeRustc{X64,Arm}/Xmss.lean`. The AArch64 theorems assume a return address in X30 other than the entry.
+
+`xmss_verify_bool` and `xmss_verify_checked` (`rustc/xmss_wrapper.rs`, pinned as `asm/xmss-wrapper-*.s`) have the theorems the leanSPHINCS wrappers have, as fields of the same `Theorems` records: `WrapperBoolConfined`, `WrapperCheckedInvalid` (a rejected pointer or length returns its code of `checkedErrorCode` and reads no input), `WrapperCheckedValidConfined`, and their `Correct` forms. The proofs are `NativeRustc{X64,Arm}/Wrapper/Xmss/Proof.lean`. The wrappers need 16 bytes of stack more than `xmss_verify`.
+
+`XmssAsm.{X64,Arm}.linkedElfVerifyConfined` proves `LinkedElfVerifyConfined mode` for every wrapper mode (`XmssAsm/Statement/Binary{X64,Arm}.lean`): on the `Host` built from a layout that `verify{X64,Arm}Elf` accepts against `xmss{X64,Arm}ElfSpecFor mode`, the conclusions of `VerifyConfined` and of the confined theorems of the wrappers of `mode` hold. `XmssAsm/Witness/Arm.lean` (library `XmssAsmWitness`) shows that the hypotheses of `VerifyCorrect` hold together on the layout of a linked AArch64 ELF without wrappers. `check-linked-elf-xmss-{x64,arm}` (`--wrappers all|bool|checked|none`, `all` without the option) accept linked files of each architecture, without and with the wrappers (`run/xmss-check.sh`); there is no x86-64 witness yet (`TCB.md`).
+
 ## The shared functions: what a caller establishes
 
 A call meets the callee's precondition. Every precondition reads the arguments from the registers at entry. `Mapped` says that the bytes are data memory, `NoWrap` that they do not wrap around the address space, and `Apart` that two ranges are disjoint. The stack budgets are the constants `keccakFStack`, `updateStack`, `finalizeStack` and `hashStack` of `Spec/Keccak.lean`. `RcAt` says that the 192 bytes of the round constants are at their label and apart from the stack. `HasherHolds` says that the 344 bytes at `h` are a hasher that has absorbed some input.
@@ -83,7 +91,7 @@ A theorem here is about the instructions of one exact build. Five things fix it,
 | Input | Value | Where it is fixed |
 | --- | --- | --- |
 | Source | `crates/keccak256/src`, `crates/lean_xmss/src`, `crates/lean_sphincs/src` at the checked-out commit | repository |
-| Entry crate | `rustc/signatures.rs` with `sphincs.rs`, `xmss.rs`, `mem.rs`, `runtime.rs`: both signature verifiers in one LTO module; `rustc/wrapper.rs` for the wrappers | `rustc/` |
+| Entry crate | `rustc/signatures.rs` with `sphincs.rs`, `xmss.rs`, `mem.rs`, `runtime.rs`: both signature verifiers in one LTO module; `rustc/wrapper.rs` and `rustc/xmss_wrapper.rs` for the wrappers | `rustc/` |
 | Compiler | the pinned `rustc` channel | `rustc/rust-toolchain.toml` |
 | Flags | plain `rustc`, edition 2024, `opt-level=3`, `codegen-units=1`, `lto=fat`, `panic=abort`, `-C llvm-args=-align-all-functions=4` (x86-64), no debug assertions or overflow checks, target CPU `x86-64` or `generic`, SSE/SSE2 and NEON disabled, crates without `std` | `rustc/build.sh` |
 | Targets | `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, each proved separately | `rustc/build.sh` |

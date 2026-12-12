@@ -19,7 +19,7 @@ trap 'rm -rf "$generated"' EXIT
 # (`Arch.zeroAligns`): derived by assembling the committed assembly (needs `clang`, `llvm-objdump`
 # and `llvm-readelf`), and read by the ingestion from `rustc/asm/*.aligns`.
 status=0
-for stem in signatures wrapper; do
+for stem in signatures wrapper xmss-wrapper; do
   for target in x86_64 aarch64; do
     file=$native/rustc/asm/$stem-$target.aligns
     python3 "$here/zero_aligns.py" "$native/rustc/asm/$stem-$target.s" "$target" >"$generated/$stem-$target.aligns"

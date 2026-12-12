@@ -18,7 +18,7 @@ trap 'rm -rf "$tmp"' EXIT
 sh "$check" --reference "$tmp/ref" "$arch"
 archive() {
     rm -f "$tmp/$1.a"
-    (cd "$tmp/$1" && "$llvm_bin/llvm-ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o)
+    (cd "$tmp/$1" && "$llvm_bin/llvm-ar" rcs "$tmp/$1.a" proved_sphincs_asm.o proved_sphincs_wrapper.o proved_xmss_wrapper.o)
 }
 archive ref
 sh "$check" "$tmp/ref.a" "$arch" > /dev/null

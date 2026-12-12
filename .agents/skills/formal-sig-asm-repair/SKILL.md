@@ -1,13 +1,13 @@
 ---
 name: formal-sig-asm-repair
-description: Bring leanVM's machine-code proofs of the leanSPHINCS verifier (`formal/elf` and `formal/lean_sig_asm`) back to green after a change to `keccak256`, `lean_sphincs`, `lean_xmss`, `rustc/*.rs`, the pinned compiler, or Kraken. Use when `rustc/build.sh --check`, `wrappers.sh --check`, `faithful.sh`, `kernel-replay.sh`, `empirical-check.sh`, `lean-sig-asm-formalization`, or `check-linked-elf-{x64,arm}` fails.
+description: Bring leanVM's machine-code proofs of the leanSPHINCS and leanXMSS verifiers (`formal/elf` and `formal/lean_sig_asm`) back to green after a change to `keccak256`, `lean_sphincs`, `lean_xmss`, `rustc/*.rs`, the pinned compiler, or Kraken. Use when `rustc/build.sh --check`, `wrappers.sh --check`, `faithful.sh`, `kernel-replay.sh`, `empirical-check.sh`, `lean-sig-asm-formalization`, or `check-linked-elf-{x64,arm}` fails.
 ---
 
-# Repair the machine-code proofs of leanSPHINCS
+# Repair the machine-code proofs of leanSPHINCS and leanXMSS
 
 The theorems in `formal/lean_sig_asm` are about the exact x86-64 and AArch64 assembly that the pinned `rustc` (`formal/lean_sig_asm/rustc/rust-toolchain.toml`) emits from `crates/keccak256`, `crates/lean_xmss`, `crates/lean_sphincs`, `rustc/signatures.rs` and `rustc/wrapper.rs`. `rustc/SHA256SUMS` pins that assembly. A change that alters a pinned file fails `rustc/build.sh --check` until the assembly, `SHA256SUMS`, the generated wrappers and the affected proofs change together.
 
-Never weaken a theorem in `SphincsAsm/Statement/` to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal`, or the kernel replay.
+Never weaken a theorem in `SphincsAsm/Statement/` or `XmssAsm/Statement/` to make a proof pass. Never bypass `SHA256SUMS`, `escape-scan.py`, `lakefile-scan.py`, `statement-scan.py --codeowners .github/CODEOWNERS formal`, or the kernel replay.
 
 **Done means:** every command of step 5 passes, and the axiom checks print only `[propext, Classical.choice, Quot.sound]`.
 
@@ -30,9 +30,9 @@ git diff --stat formal/lean_sig_asm/rustc/asm/
 
 Classify the diff before you touch a proof:
 
-- **No proved function moved** (for example, only `xmss_verify`, a panic location's line number, or an anonymous constant label moved): regenerate the wrappers, run `faithful.sh` and `lake build`, and commit the new assembly and `SHA256SUMS`.
+- **No proved function moved** (for example, only `sphincs_verify`, a panic location's line number, or an anonymous constant label moved): regenerate the wrappers, run `faithful.sh` and `lake build`, and commit the new assembly and `SHA256SUMS`.
 - **A callee moved** (`keccak_f`, `Hasher::update`, `Hasher::finalize`, `memcpy`, `memset`): repair that callee's proof and keep its `Spec` contract, so that the callers need no change.
-- **An entry moved** (`sphincs_verify`, `sphincs_verify_bool`, `sphincs_verify_checked`): re-index the moved stack slots, registers and block offsets in its proof, and check whether the stack bound (`sphincsStackSize`, `wrapperStackSize`) changed.
+- **An entry moved** (`sphincs_verify`, `sphincs_verify_bool`, `sphincs_verify_checked`): re-index the moved stack slots, registers and block offsets in its proof, and check whether the stack bound (`sphincsStackSize`, `wrapperStackSize`) changed. The leanXMSS wrappers `xmss_verify_bool` and `xmss_verify_checked` are in their own unit, `rustc/xmss_wrapper.rs` and `asm/xmss-wrapper-*.s`, so that `wrapper-*.s`, which `bindings/proved_sphincs` assembles, does not change with them; their code modules are `Wrapper/Code/Xmss{Bool,Checked}.lean`, written by hand, and their proofs `NativeRustc{X64,Arm}/Wrapper/Xmss/{Exec,Proof}.lean`. A change of `xmssStackSize` changes their `wrapperStackSize` (`16 + xmssStackSize`).
 - **The ABI or the specification changed**: update the `# Safety` text in `rustc/*.rs` and `bindings/proved_sphincs/src/lib.rs`, `checkedErrorCode` in `Native/Sphincs/Layout.lean`, and the statement files under `SphincsAsm/Statement/`, which need a review by their owners in `.github/CODEOWNERS`.
 
 `signatures.rs` compiles `sphincs_verify` and `xmss_verify` in one fat-LTO module. Do not drop `xmss_verify` from it: that changes the instructions of the shared callees (`Hasher::update`, `Hasher::finalize`).
@@ -54,7 +54,7 @@ A Rust change can make rustc emit a function that the ingestion has not seen, fo
 
 `wrappers.sh` rewrites `NativeRustc{X64,Arm}/Code/` and `Code.lean` from the generated module list: it adds the modules of new functions and deletes the stubs of functions that are gone. Reconcile its output with the project before you build:
 
-- It also writes the XMSS modules (`Code/Xmss.lean`, `Code/Xmss/`, `Code/XmssAlign.lean`) and their imports in `Code.lean`, which this project does not build. Delete those files and those import lines; `wrappers.sh --check` ignores them while `Code/Xmss.lean` is absent.
+- It writes the leanXMSS modules too (`Code/Xmss.lean`, `Code/Xmss/`, `Code/XmssAlign.lean`) with their imports in `Code.lean`. The leanXMSS proof builds on them: keep them, and `wrappers.sh --check` compares them.
 - A new function's module is imported by no proof yet: import it where its caller's proof needs it, and prove its `Spec` as for a callee (step 3).
 - A deleted module's importers fail to build: remove the imports and the proofs about the function that is gone.
 - Run `wrappers.sh --check` until it prints `ingestion wrappers up to date`.
@@ -86,6 +86,32 @@ formal/lean_sig_asm/.lake/build/bin/check-linked-elf-arm --allow-aarch64-adrp-re
 
 Zig rejects the `-Wl,--no-relax` that `bindings/native/build.rs` adds, so `LEAN_PQ_LINK_RELAX=allow` drops it, and Zig's linker may relax `adrp` pairs, which the checker accepts only with `--allow-aarch64-adrp-relax`.
 
+## 3a. leanXMSS: one function, proved by region
+
+`xmss_verify` is one function with all of `lean_xmss` inlined, so its proof has no entry-and-callee split of its own: every change to `crates/lean_xmss`, and any change to `crates/keccak256` that the inliner sees, moves the whole function. Expect a different frame size, different registers and different stack offsets across the function even after a Rust edit that changes no behaviour (removing `th_hasher` from `keccak256` did this), and plan the repair as a re-index of every region, not as a local fix.
+
+First find out how much moved. Compare the function in the new and the old pinned file, ignoring the numbering of local labels:
+
+```bash
+git diff --stat formal/lean_sig_asm/rustc/asm/
+git show HEAD:formal/lean_sig_asm/rustc/asm/signatures-x86_64.s | awk '/^xmss_verify:/,/\.size\txmss_verify/' | sed -E 's/\.LBB[0-9]+_/.LBB_/g' >/tmp/old.s
+awk '/^xmss_verify:/,/\.size\txmss_verify/' formal/lean_sig_asm/rustc/asm/signatures-x86_64.s | sed -E 's/\.LBB[0-9]+_/.LBB_/g' >/tmp/new.s
+diff /tmp/old.s /tmp/new.s | head
+```
+
+If `xmss_verify` is the same and only another function moved, the leanXMSS proof needs the regenerated wrappers and a build, nothing else. If it differs, repair in this order, one architecture at a time (`NativeRustc{X64,Arm}/XmssVerify/`):
+
+1. `Basic.lean`, `Frame.lean`, `Blocks.lean`, `Calls.lean`, `Epilogue.lean`: the map of the function. Read the new prologue for the frame size, the saved registers and their slots, then the block list (`b0`, `b1`, ...) of `Code/Xmss/XmssVerify`, and rewrite the docstring map of `Basic.lean` before any proof: the regions below are stated against it.
+2. The regions, each a directory with `State`, `Env`, `Exec`, `Spec` and its loops: `Parse`, `Digest`, `Codeword`, `Chains`, `Leaf`, `Fold`. Each is independent of the others given the frame, so they can be repaired in parallel. A region's `State.lean` names the stack offsets and registers it uses; fix those first and the `Exec` and `Spec` errors that remain are the real ones.
+3. `Compose.lean` and `End.lean`, which join the regions, then `NativeRustc{X64,Arm}/Xmss.lean`. If the stack bound changed, `xmssStackSize_eq` there states the new number.
+4. `XmssAsm/Statement/{X64,Arm}.lean`: `xmssStackSize` is a literal in the statement, so a changed bound is a statement change that the owners in `.github/CODEOWNERS` review. On AArch64 the statement also names the label of the framed context (`framedContextLabel`) and its size; an anonymous-constant label that moved changes it. Then `XmssAsm/{X64,Arm}.lean`, whose `#guard_msgs` on `#print axioms` must still show the three axioms.
+
+A change of the scheme itself (a hash input, an address layout, a size) starts earlier: `formal/Statement/LeanXmss.lean` is the specification, `Native/Xmss/{Fields,Layout}.lean` decode the wire bytes, and `NativeRustc/Xmss/` is the byte model the regions are proved against (`Spec.lean`, `Codeword.lean`, `Verify.lean`). Repair those and `check-xmss-bytes-kat` before the regions: a region proved against a wrong byte model is wasted.
+
+The callee contracts are shared with leanSPHINCS. On AArch64 `keccak256::hash`'s contract holds for inputs shorter than 135 bytes (`HashPre`); a change that makes `xmss_verify` call it on a longer input needs a new proof of `hash`, not a wider hypothesis.
+
+After the build, `formal/lean_sig_asm/run/xmss-check.sh` links `xmss_verify` into a static ELF for each architecture, checks a generated witness of the two end theorems on its layout, and runs the compiled checker of `LinkedElfVerifyConfined` (`check-linked-elf-xmss-{x64,arm}`) on it. It needs `clang` with the two musl targets, `rust-lld` and `llvm-objcopy`; `check-all.sh lean_sig_asm` and `sig-asm-proofs.yml` run it. It skips an architecture's generated witness when a placed function has a `.p2align` that pads zero bytes, and says which directives; the compiled checkers run on both architectures, on x86-64 on a shared library it links with a read-only GOT. `wrappers.sh` writes `rustc/asm/xmss-wrapper-*.aligns` with the other `.aligns` files. If the layout it prints for AArch64 differs from `lay` in `XmssAsm/Witness/Arm.lean` after a re-pin, copy the new addresses there and rebuild `XmssAsmWitness`.
+
 ## 4. Before you delete a declaration
 
 A declaration that no Lean file names can still be used. `run/elf_witness.py` writes Lean that the empirical check compiles, and that Lean names lemmas of this package (for example `sphincsStackSize_eq`). A reachability analysis of the Lean sources, such as `formal/tools/Unused.lean`, does not see those uses. Before you delete a declaration, search the generators for its name:
@@ -112,4 +138,4 @@ formal/lean_sig_asm/run/empirical-check.sh --callers native,go
 
 If a run fails only because the instruction sites that it does not execute changed, read the new list before you accept it: `diff_kraken_cpu.py`, `diff_callees_cpu.py` and `lockstep-arm.sh` take `--update-sites`, and `fuzz_kraken_x64.py` takes `--update-forms`. They rewrite the lists in `run/sites/`.
 
-If you add a statement file or a module to the local import closure of `SphincsAsm/Statement/`, add its path to `.github/CODEOWNERS` so that `statement-scan.py --codeowners .github/CODEOWNERS formal` passes.
+If you add a statement file or a module to the local import closure of `SphincsAsm/Statement/` or `XmssAsm/Statement/`, add its path to `.github/CODEOWNERS` so that `statement-scan.py --codeowners .github/CODEOWNERS formal` passes.
