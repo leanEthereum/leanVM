@@ -16,7 +16,8 @@ The verifier reads a proof's bytes (`Compile.runWithHash`) and records what it r
 and, per opening, each query's leaf and path (`Read`). The guest is hinted those, not the bytes, so
 its proofs run the verifier's programs on them: `runTyped` on a `TypedState`, the scalars a stream,
 an opening a phase of one `Opening` per query, each checked by its own climb to the root
-(`openPhaseWithHash`), its leaf the commitment's zeros then a row (`LeafShaped`).
+(`openPhaseWithHash`), its leaf the commitment's zeros then a row (`LeafShaped`). A root is read as
+its two halves, whose top limbs are zero (`digestHalves`), as the bytes' run records them.
 
 * `openPhaseWithHash_eq_openAll`: a phase's check, one opening at a time (`Phase.lean`).
 * `runTyped_bind`: a sequence's run splits; `runTyped_query_eq_some_iff`: a query's run.
@@ -107,11 +108,13 @@ def runTyped {α : Type} : VerifierProgram α → TypedState → m (Option (α �
       if powOk bits pow then runTyped k { s with sponge := sp, stream := xs } else pure none
     | _, _ => pure none
   | .commit height width row k, s => match s.stream, s.sponge.ground with
-    | x0 :: x1 :: xs, none => do
-      let sp ← absorb F s.sponge x0 dsObserve
-      let sp ← absorb F sp x1 dsObserve
-      let roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)]
-      runTyped k { s with sponge := sp, stream := xs, roots := roots }
+    | x0 :: x1 :: xs, none =>
+      if x0.limb 2 = 0 ∧ x1.limb 2 = 0 then do
+        let sp ← absorb F s.sponge x0 dsObserve
+        let sp ← absorb F sp x1 dsObserve
+        let roots := s.roots ++ [(digestFromHalves (x0, x1), height, width, row)]
+        runTyped k { s with sponge := sp, stream := xs, roots := roots }
+      else pure none
     | _, _ => pure none
   | .query i ps k, s => match s.roots[i]?, s.openings with
     | some (root, height, width, row), phase :: rest => do
@@ -203,7 +206,9 @@ theorem runTyped_bind {α β : Type} (p : VerifierProgram α) (f : α → Verifi
   | commit h w r k ih =>
     simp only [VerifierProgram.bind, runTyped]
     split
-    · exact ih _
+    · split
+      · exact ih _
+      · rfl
     · rfl
   | query i ps k ih =>
     simp only [VerifierProgram.bind, runTyped]

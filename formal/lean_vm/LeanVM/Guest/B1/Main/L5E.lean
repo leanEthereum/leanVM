@@ -18,8 +18,8 @@ import Clean.Circuit.Explicit
 /-!
 # The children loop, every node exact
 
-`main_loop4`'s body has no computed hint (`l5_pinned`); its claim lists' digests and the statement's digest are exact
-for free (`child_claim_list_digest_exactFree`). So a valid tree of `L5From` whose `verify_sub` trees are exact is exact
+`main_loop4`'s body has no computed hint (`l5_pinned`); its claim lists' digests are exact for free
+(`child_claim_list_digest_exactFree`), and the statement's digest (`statement_digest_exactFree`). So a valid tree of `L5From` whose `verify_sub` trees are exact is exact
 (`l5From_every`), and `mainGoalsRR_l5E` gives `MainGoalsRR.l5` with every node of the loop's tree exact, `q` popping
 `l5PopsH`, given `verify_sub`'s trees exact.
 -/

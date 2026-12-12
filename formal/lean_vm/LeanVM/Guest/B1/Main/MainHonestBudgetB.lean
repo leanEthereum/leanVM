@@ -225,7 +225,7 @@ structure ClStatics (fs : FnId → ℕ) (SB SK : FnId → ℕ) : Prop where
 /-- **`claim_list_digest` on the declared claims of buffer `i` (`0` leanXMSS, `1` leanSPHINCS), by a
 tree of honest shape, within `clB`**: a claim's cells `f c`, whose bytes are the claim's. -/
 theorem mainGoalClTB {i : ℕ} (hi : i < 2) {α : Type} {bytes : α → List UInt8} {f : α → Claim}
-    (hf : ∀ c, Node.cellBytes (f c) = bytes c) {L dups : List α}
+    (hf : ∀ c, Node.cellBytes (f c) = bytes c) (hcn : ∀ c, Canonical (f c)) {L dups : List α}
     (he : (hOwn iv s w).getD i [] = L.flatMap (fun c ↦ (f c).toList) ++ dups.flatMap (fun c ↦ (f c).toList))
     (hn : L.length < 2 ^ 23) {SB SK : FnId → ℕ} (hS : ClStatics fs SB SK) :
     CompleteAtDTB fs cert 23 fn_idx% «claim_list_digest» (hLmain fs fp iv s w)
@@ -234,6 +234,7 @@ theorem mainGoalClTB {i : ℕ} (hi : i < 2) {α : Type} {bytes : α → List UIn
   have hl : (L.flatMap fun c ↦ (f c).toList).length = claimCells * L.length :=
     mf_length_flatMap (fun c ↦ (f c).toList) (fun c ↦ claimCells_length (f c)) L
   exact claim_list_digest_completeAtTB fs cert (Lin := hLmain fs fp iv s w) (eP := mfB fs fp iv s w i) hn hl
+    (claimCells_top hcn L)
     (fun rd h => by
       have h1 := mf_reads fs fp iv s w h (i := i) (by omega)
       rw [he] at h1
@@ -248,6 +249,7 @@ theorem mainGoalClXTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     simp only [Coverage.planSlots] at this
     omega
   exact mainGoalClTB fs cert fp iv s w (i := 0) (by omega) LeanXmssClaim.cellBytes_toClaim
+    LeanXmssClaim.canonical_toClaim
     (dups := (xPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
 
 /-- **`claim_list_digest` on the leanSPHINCS table's declared claims.** -/
@@ -258,6 +260,7 @@ theorem mainGoalClSTB (hL : GuestLimits s w) {SB SK : FnId → ℕ} (hS : ClStat
     simp only [Coverage.planSlots] at this
     omega
   exact mainGoalClTB fs cert fp iv s w (i := 1) (by omega) LeanSphincsClaim.cellBytes_toClaim
+    LeanSphincsClaim.canonical_toClaim
     (dups := (sPlan s w).duplicates) (by rw [← List.flatMap_append]; rfl) hn hS
 
 end

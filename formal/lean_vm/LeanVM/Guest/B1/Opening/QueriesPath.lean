@@ -68,6 +68,14 @@ theorem oqPair_holds_iff {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
   exact ⟨fun ⟨_, h1, h2⟩ ↦ ⟨by simp [Ref.hash2Ins, Ref.hash2Msgs], h1, h2⟩,
     fun ⟨_, h1, h2⟩ ↦ ⟨rfl, h1, h2⟩⟩
 
+/-- A parent's cells hash its children's. -/
+theorem hashesPair_hashPair (dl dr : Digest256) :
+    HashesPair (digestHalves dl).1 (digestHalves dl).2 (digestHalves dr).1 (digestHalves dr).2
+      (digestHalves (hashPair dl dr)).1 (digestHalves (hashPair dl dr)).2 := by
+  show _ = _
+  rw [hashPair, ← cellsBytes_digestScalars, ← cellsBytes_digestScalars, ← cellsBytes_append]
+  rfl
+
 /-- A pair hash's four digest cells have a zero top limb: its `KECCAK` reads them. -/
 theorem oqPair_tops {c0 c1 c2 c3 w o0 o1 : V} {pr : ℕ}
     (hK : (Atom.keccak [c0, c1, c2, c3, .n pr, .n (pr + 1), .n (pr + 2), .n (pr + 3), w,

@@ -180,7 +180,8 @@ theorem load_gpow23 (hlow : LowDef 23 rd) {a : ℕ} (ha : a < 2 ^ 23) : ∃ t, L
 buffer at `g^c0`; the digest is the claims'. -/
 theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn : n < 2 ^ 23)
     (hl : cells.length = claimCells * n)
-    (hz : ReadsAt rd (gen ^ c0) (chainBuf cells (bigsOf n) (frames n))) (hr : ReadsAt rd (gen ^ eP) cells) :
+    (hz : ReadsAt rd (gen ^ c0) (chainBuf cells (bigsOf n) (frames n))) (hr : ReadsAt rd (gen ^ eP) cells)
+    (hcs : ∀ x ∈ cells, x.limb 2 = 0) :
     ClaimChainAt rd (gen ^ c0)
       [gen ^ eP, gen ^ n, gen ^ bigsOf n, gen ^ groupsOf n, gen ^ (n % claimGroup)]
       (digestCells (keccak256 (cellsBytes cells))) := by
@@ -213,7 +214,7 @@ theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn : 
       (fun j _ hj => by
         have := hrec j (by omega)
         rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this)
-      (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hr
+      (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hr hcs
     rwa [Nat.mul_zero, Nat.add_zero, pow_zero] at this
   · rw [← pow_zero gen] at h
     have hb0 : b ≠ 0 := fun e => h ((gen_add_gen_eq_zero (by norm_num) (by omega)).mpr e.symm)
@@ -228,12 +229,12 @@ theorem chainAt_of {c0 eP n : ℕ} {cells : List E} (hlow : LowDef 23 rd) (hn : 
       (by omega) (by omega) (fun j _ hj => by
         have := hrec (a + j) (by omega)
         rwa [recBlocks_add, recClaims_add, Nat.mul_add keccakState a j, ← Nat.add_assoc] at this)
-      (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hr
+      (by rw [hl, hn']; exact Nat.mul_le_mul_left _ (by omega)) hr hcs
     rwa [pow_zero] at this
   · rw [pow3, powE]
     refine tail_honest (S := claimBig * a + claimGroup * b) (B := bigBlocks * a + groupBlocks * b) hc17
       (by simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring) ?_ (by rw [hl, hn'])
-      (by ring) hr
+      (by ring) hr hcs
     have := hrec (a + b) le_rfl
     rwa [recBlocks_add, recClaims_add] at this
   · rw [← pow_mul, ← pow_mul, ← pow_add, ← pow_add]; congr 1
@@ -285,7 +286,7 @@ theorem filterMap_callSF {σ : Val} : ∀ l : List Stmt, l.all notDisp = true �
 cells at `g^eP` among the caller's words; its chain buffer the honest one, the digest the claims'. -/
 theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V → ℕ) {Lin : Layout} {eP n : ℕ}
     {cells : List E} (hn0 : 0 < n) (hn : n < 2 ^ 23) (hl : cells.length = claimCells * n)
-    (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells)
+    (hcs : ∀ x ∈ cells, x.limb 2 = 0) (hLe : ∀ rd, MemL rd Lin → ReadsAt rd (gen ^ eP) cells)
     {SB SK : FnId → ℕ}
     (hL0 : TotalLeOn coreProgram fs fn_idx% «claim_list_chain_loop0» LoopPre (fun a => logG (a.getD 1 0) *
       iterK fs SK fn_idx% «claim_list_chain_loop0» + fs fn_idx% «claim_list_chain_loop0»))
@@ -327,7 +328,7 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
     · simp only [decide_eq_true_eq] at ht
       have := loop_completeAt (fs := fs) (cert := cert) loop0_pure claim_list_chain_loop0_iff (by decide) (by decide)
         (Lin := Lin ++ [(c0, buf)]) (c := c0) (eP := eP) (S0 := 0) (B0 := 0) (k := 0) (m := a) (cells := cells)
-        (by decide) (by omega) (by omega) (le_trans (Nat.mul_le_mul_left _ (by omega)) hcl)
+        (by decide) (by omega) (by omega) (le_trans (Nat.mul_le_mul_left _ (by omega)) hcl) hcs
         (fun rd h => ⟨fun j _ hj => by
           have := hrec c0 rd h j (by omega)
           rwa [recBlocks_le hj, recClaims_le hj, ← Nat.zero_add (bigBlocks * j), ← Nat.zero_add (claimBig * j)] at this,
@@ -337,14 +338,14 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
       exact loop_completeAt (fs := fs) (cert := cert) loop1_pure claim_list_chain_loop1_iff (by decide) (by decide)
         (Lin := Lin ++ [(c0, buf)]) (c := c0 + keccakState * a) (eP := eP) (S0 := claimBig * a) (B0 := bigBlocks * a)
         (k := 0) (m := b) (cells := cells) (by simp only [claimCells, claimBig, rate, bigBlocks]; ring)
-        (by omega) (by omega) hcl
+        (by omega) (by omega) hcl hcs
         (fun rd h => ⟨fun j _ hj => by
           have := hrec c0 rd h (a + j) (by omega)
           rwa [recBlocks_add, recClaims_add, Nat.mul_add keccakState a j, ← Nat.add_assoc] at this,
           (hmemK c0 rd h).2⟩) hL1 23
     · exact tail_completeAt (S := claimBig * a + claimGroup * b) (B := bigBlocks * a + groupBlocks * b) hc17
         (by simp only [claimCells, claimBig, claimGroup, rate, bigBlocks, groupBlocks]; ring) (by rw [hl, ← hn'])
-        (fun rd h => ⟨by
+        hcs (fun rd h => ⟨by
           have := hrec c0 rd h (a + b) le_rfl
           rwa [recBlocks_add, recClaims_add] at this, (hmemK c0 rd h).2⟩) hT 23
   have key := completeAt_selDTBR (fs := fs) (cert := cert) ch_find ch_not_loop 23 Lin
@@ -377,7 +378,7 @@ theorem claim_list_chain_completeAtTB (fs : FnId → ℕ) (cert : FnId → V →
   set c0 := fp + fs fn_idx% «claim_list_chain» with hc0
   have hz : ReadsAt rd (gen ^ c0) buf := by
     rw [hbufL] at hB; exact Da.reads_of_memL hB (List.mem_singleton_self _)
-  have hca := chainAt_of hlow hn hl hz (hLe rd hLin)
+  have hca := chainAt_of hlow hn hl hz (hLe rd hLin) hcs
   obtain ⟨-, -, -, -, ⟨tb, htb⟩, ⟨tg, htg⟩, ⟨tr, htr⟩, -, tn, htn⟩ := id hca
   set dg := digestCells (keccak256 (cellsBytes cells))
   set ρ := chRho (gen ^ eP) (gen ^ n) (gen ^ a) (gen ^ b) (gen ^ (n % claimGroup)) (gen ^ c0) tb tg tr tn

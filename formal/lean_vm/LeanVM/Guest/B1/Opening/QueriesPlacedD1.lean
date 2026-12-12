@@ -21,12 +21,12 @@ The honest data of a call at a level of `n` queries and cap depth `cd`, by opene
 class `tie j` (`walk_link`: `0` the first, `1` a larger cap leaf than the path before it, `2 + t`
 parting from it at level `t`), its position `qs j`, row `rows j`, siblings below the cap `sibs j`
 (`oqQW`), and the address `eb j` of its windows' run. The caller's buffers are at `g^ecap` (the
-cap, offset to its leaves), `g^eflags` (the flags, offset likewise), `g^ecoefs` (the rounds'
-challenges), `g^equeries` (the records) and `g^etabs` (the window tables).
+cap, offset to its leaves), `g^eflags` (the flags, offset likewise), `g^eeqw` (the eq table of
+the level's challenges), `g^equeries` (the records) and `g^etabs` (the window tables).
 
 * `OqStatic`: the opening's facts: each position's slot, range and lengths, and its tie to the
   position before it;
-* `OqLinMem`: what every memory holding the caller's words holds: the challenges, the split
+* `OqLinMem`: what every memory holding the caller's words holds: the eq table, the split
   tables, each opened record (position, windows, mark `1`, fold), and the cap leaf and flag of a
   path that reads them (tie class below `2`);
 * `OqLinReg`: those words lie in the caller's region;
@@ -64,26 +64,26 @@ def OqStatic (s : Oq) (cd n : ℕ) (slot tie qs : ℕ → ℕ) (rows : ℕ → L
     ∃ t < s.pd, tie (j + 1) = 2 + t ∧
       TiedAt s.pd t (oqQW qs rows sibs j) (oqQW qs rows sibs (j + 1))
 
-/-- **What the memory holds of the caller's words**: the rounds' challenges at `coefs`, the split
+/-- **What the memory holds of the caller's words**: the eq table of the challenges at `eqw`, the split
 tables at `tabs`, and for each position `j < D` its record: the position, the windows' pointer
 `g^(eb j)` and the windows there, the mark `1` and the row's fold; its cap leaf and flag (at
 `cap` and `flags`, offset to the cap's leaves) when its tie reads them. -/
-def OqLinMem (rd : Reader) (s : Oq) (cd : ℕ) (cap flags coefs queries tabs : E)
-    (rounds : List FoldRound) (slot tie qs : ℕ → ℕ) (rows : ℕ → List K)
+def OqLinMem (rd : Reader) (s : Oq) (cd : ℕ) (cap flags eqw queries tabs : E)
+    (alphas : List E) (slot tie qs : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256) (eb : ℕ → ℕ) (D : ℕ) : Prop :=
-  RoundsAt rd coefs rounds ∧ SplitTabs rd tabs ∧
+  EqwAt rd eqw alphas ∧ SplitTabs rd tabs ∧
     ∀ j < D, LoadHolds rd queries (slot j) (eOfNat (qs j)) ∧
       LoadHolds rd queries (qWins + slot j) (ofK (Parameters.addressOfIndex (eb j))) ∧
       (∀ i < qwN (s.pd + cd) cd, LoadHolds rd (ofK (Parameters.addressOfIndex (eb j))) i
         (gen ^ qwVal (s.pd + cd) cd (qs j) i)) ∧
       LoadHolds rd queries (qMark + slot j) 1 ∧
-      LoadHolds rd queries (qFold + slot j) (qwFold s.base rounds (oqQW qs rows sibs j)) ∧
+      LoadHolds rd queries (qFold + slot j) (qwFold s.base alphas (oqQW qs rows sibs j)) ∧
       (tie j < 2 → CapPinned rd s.pd cap flags (oqQW qs rows sibs j))
 
 /-- **Where those words lie**: in the region `R`. -/
-def OqLinReg (R : ℕ → Prop) (s : Oq) (cd : ℕ) (ecap eflags ecoefs equeries etabs : ℕ)
+def OqLinReg (R : ℕ → Prop) (s : Oq) (cd : ℕ) (ecap eflags eeqw equeries etabs : ℕ)
     (slot tie qs eb : ℕ → ℕ) (D : ℕ) : Prop :=
-  (∀ l < 2 * s.folds, R (ecoefs + l)) ∧ (∀ e < 2 * splitTabLen, R (etabs + splitTab + e)) ∧
+  (∀ l < 2 ^ s.folds, R (eeqw + l)) ∧ (∀ e < 2 * splitTabLen, R (etabs + splitTab + e)) ∧
     ∀ j < D, R (equeries + slot j) ∧ R (equeries + (qWins + slot j)) ∧
       R (equeries + (qMark + slot j)) ∧ R (equeries + (qFold + slot j)) ∧
       (∀ i < qwN (s.pd + cd) cd, R (eb j + i)) ∧
@@ -99,10 +99,11 @@ def oqSibsE (pd : ℕ) (sibs : List Digest256) : List Pop :=
   (List.range pd).map fun l ↦
     ("merkle_children", [(digestHalves (sibs.getD l default)).1, (digestHalves (sibs.getD l default)).2])
 
-/-- **A deeper row**: its `2^folds` cells, two words of `K` each, one `merkle_leaf_rows` entry. -/
+/-- **A deeper row**: its `3·2^folds / 2` cells, two words of `K` each, one `merkle_leaf_rows`
+entry. -/
 def oqRowE (s : Oq) (row : List K) : Pop :=
-  ("merkle_leaf_rows", (List.range s.I).map fun c ↦
-    E.ofLimbs (row.getD (2 * c) 0) (row.getD (2 * c + 1) 0))
+  ("merkle_leaf_rows", (List.range s.ncells).map fun c ↦
+    E.ofLimbs (row.getD (2 * c) 0) (row.getD (2 * c + 1) 0) 0)
 
 /-- A deeper position's entries: its slot, its row, its siblings. -/
 def oqPosE (s : Oq) (slot tie : ℕ → ℕ) (W : ℕ → QW) (j : ℕ) : List Pop :=
@@ -160,23 +161,23 @@ tree of exactly `oqBound` words and level 0's other frames (`oqRowsB`), popping 
 honest data of a level of `n` queries, at level 0 its rows leading with `z` zeros and
 `zeros = g^z`. -/
 def OqCompleteDEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (name loop first : FnId) (s : Oq) : Prop :=
-  ∀ (κ : ℕ) (Lin : Main.Layout) (N cd n odd z : ℕ) (ecap eflags ecoefs equeries etabs : ℕ)
-    (zeros : E) (rounds : List FoldRound) (slot tie qs eb : ℕ → ℕ) (rows : ℕ → List K)
+  ∀ (κ : ℕ) (Lin : Main.Layout) (N cd n odd z : ℕ) (ecap eflags eeqw equeries etabs : ℕ)
+    (zeros : E) (alphas : List E) (slot tie qs eb : ℕ → ℕ) (rows : ℕ → List K)
     (sibs : ℕ → List Digest256), 8 ≤ κ → 1 ≤ n → n ≤ 2 ^ κ → cd ≤ 8 → odd ≤ s.base →
-    2 * N + 2 < ordG → rounds.length = s.folds →
+    2 * N + 2 < ordG → alphas.length = s.folds →
     (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧
       ∀ k < oqCount odd s.base N, (rows k).take z = List.replicate z 0) →
     OqStatic s cd n slot tie qs rows sibs (oqCount odd s.base N) →
-    OqLinReg (RegionL Lin) s cd ecap eflags ecoefs equeries etabs slot tie qs eb
+    OqLinReg (RegionL Lin) s cd ecap eflags eeqw equeries etabs slot tie qs eb
       (oqCount odd s.base N) →
     (∀ rd, LowDef κ rd → MemL rd Lin →
       OqLinMem rd s cd (ofK (Parameters.addressOfIndex ecap))
-        (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex ecoefs))
-        (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) rounds
+        (ofK (Parameters.addressOfIndex eflags)) (ofK (Parameters.addressOfIndex eeqw))
+        (ofK (Parameters.addressOfIndex equeries)) (ofK (Parameters.addressOfIndex etabs)) alphas
         slot tie qs rows sibs eb (oqCount odd s.base N)) →
     CompleteAtEP fs cert κ name Lin
       [ofK (Parameters.addressOfIndex ecap), ofK (Parameters.addressOfIndex eflags),
-        ofK (Parameters.addressOfIndex ecoefs), ofK (Parameters.addressOfIndex equeries),
+        ofK (Parameters.addressOfIndex eeqw), ofK (Parameters.addressOfIndex equeries),
         ofK (Parameters.addressOfIndex etabs), gen ^ N, gen ^ odd, gen ^ (n - 1), zeros]
       (Returns []) (oqBound fs name loop s.base N + oqRowsB fs first s.base z odd N)
       (fun _ => oqPops s z slot tie (oqQW qs rows sibs) odd N)

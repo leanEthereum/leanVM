@@ -18,7 +18,7 @@ import Mathlib.Logic.Equiv.PartialEquiv
 # A level after its positions, honestly
 
 * `osStep_of`: a block's state moved on, from its fields.
-* `osHsCoefs_complete`, `osHsMid_complete`, `osHsFinal_complete`: a high part's coefficients
+* `osHsCoefs_complete`, `osHsFinal_complete`: the final polynomial's coefficients
   loaded, scaled by their normalizers and stored.
 * `osQueries_complete`: the dispatch into `level_queries` at its honest arguments (`osQArgsV`),
   returning the root's cells and `λ^n`, the root stored in `level_roots`.
@@ -48,13 +48,12 @@ theorem osStep_of {σ σ' : Val} {st st' : OsSt} (hsf : st.Sf c) (hok : st.Ok c 
 theorem osHsCoef_k (src i sc dst o k : ℕ) : k + 1 ≤ (osHsCoef src i sc dst o k).2 := by
   unfold osHsCoef; split_ifs <;> simp
 
-theorem osHsCoefs_k (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) :
-    ∀ n i k, k ≤ (osHsCoefs src dst sc si di n i k).2
+theorem osHsCoefs_k (src dst : ℕ) (sc : ℕ → ℕ) : ∀ n i k, k ≤ (osHsCoefs src dst sc n i k).2
   | 0, _, _ => le_rfl
   | n + 1, i, k => by
-    have := osHsCoef_k src (si + i) (sc i) dst (di + i) k
-    have := osHsCoefs_k src dst sc si di n (i + 1) (osHsCoef src (si + i) (sc i) dst (di + i) k).2
-    show k ≤ (osHsCoefs src dst sc si di n (i + 1) _).2
+    have := osHsCoef_k src i (sc i) dst i k
+    have := osHsCoefs_k src dst sc n (i + 1) (osHsCoef src i (sc i) dst i k).2
+    show k ≤ (osHsCoefs src dst sc n (i + 1) _).2
     omega
 
 /-- **One coefficient, honestly**: the word `x` loaded from `src·g^i`, times `word sc 0`, stored
@@ -81,78 +80,46 @@ theorem osHsCoef_complete (σ : Val) {src i sc dst o k : ℕ} (x : E) (hs : src 
       osCst, osMul, v0, v1, v2, ha _ hs, ha _ hd]
     exact ⟨l1, trivial, trivial, l2⟩
 
-/-- **A high part's coefficients `i .. i + n - 1`, honestly.** -/
-theorem osHsCoefs_complete (src dst : ℕ) (sc : ℕ → ℕ) (si di : ℕ) (xs : ℕ → E) :
+/-- **A final polynomial's coefficients `i .. i + n - 1`, honestly.** -/
+theorem osHsCoefs_complete (src dst : ℕ) (sc : ℕ → ℕ) (xs : ℕ → E) :
     ∀ (n i k : ℕ) (σ : Val), src < k → dst < k →
-      (∀ C rd, HM M H C rd → ∀ j, i ≤ j → j < i + n → LoadHolds rd (σ (.n src)) (si + j) (xs j) ∧
-        LoadHolds rd (σ (.n dst)) (di + j) (xs j * word (sc j) 0)) →
-      BlkA M H σ k (osHsCoefs src dst sc si di n i k).2 (osHsCoefs src dst sc si di n i k).1
-        (fun _ ↦ True)
+      (∀ C rd, HM M H C rd → ∀ j, i ≤ j → j < i + n → LoadHolds rd (σ (.n src)) j (xs j) ∧
+        LoadHolds rd (σ (.n dst)) j (xs j * word (sc j) 0)) →
+      BlkA M H σ k (osHsCoefs src dst sc n i k).2 (osHsCoefs src dst sc n i k).1 (fun _ ↦ True)
   | 0, _, _, _, _, _, _ => BlkA.nil fun _ _ ↦ trivial
   | n + 1, i, k, σ, hs, hd, hmem => by
-    have k1 := osHsCoef_k src (si + i) (sc i) dst (di + i) k
-    have k2 := osHsCoefs_k src dst sc si di n (i + 1) (osHsCoef src (si + i) (sc i) dst (di + i) k).2
+    have k1 := osHsCoef_k src i (sc i) dst i k
+    have k2 := osHsCoefs_k src dst sc n (i + 1) (osHsCoef src i (sc i) dst i k).2
     have h := BlkA.seq (M := M) (H := H) (by omega) k2
       (osHsCoef_complete (M := M) (H := H) σ (xs i) hs hd fun C rd hH ↦ hmem C rd hH i le_rfl (by omega))
-      fun σ1 ha1 _ ↦ osHsCoefs_complete src dst sc si di xs n (i + 1) _ σ1 (by omega) (by omega)
+      fun σ1 ha1 _ ↦ osHsCoefs_complete src dst sc xs n (i + 1) _ σ1 (by omega) (by omega)
         fun C rd hH j h1 h2 ↦ by
           rw [ha1 _ hs, ha1 _ hd]
           exact hmem C rd hH j (by omega) (by omega)
     exact h.mono fun _ _ ↦ trivial
 
-/-- **A non-final level's high part, honestly**: word `2 + j` of `sent`, scaled,
-into `level_hs[lvl·8 + j]`. -/
-theorem osHsMid_complete {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
-    (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (hsent : st.sent < st.k) (high : ℕ → E)
-    (hmem : ∀ C rd, HM M H C rd → ∀ j < lv.folds, LoadHolds rd (σ (.n st.sent)) (2 + j) (high j) ∧
-      LoadHolds rd (σ (.n (osHs c))) (lvl * hsStride + j) (high j *
-        word (hsScale lv.vanish lv.highBits j (vanishInv (lv.vanish + lv.logCols))) 0)) :
-    BlkA M H σ st.k (osHsMid c lvl lv st).2.k (osHsMid c lvl lv st).1
-      (fun σ' ↦ OsStep c σ σ' st (osHsMid c lvl lv st).2) := by
-  have k36 : osB c + 39 ≤ st.k := hsf.kB
-  set K := (osHsCoefs st.sent (osHs c)
-    (fun c ↦ hsScale lv.vanish lv.highBits c (vanishInv (lv.vanish + lv.logCols))) 2 (lvl * hsStride)
-    lv.folds 0 st.k).2 with hK
-  have kk : st.k ≤ K := osHsCoefs_k _ _ _ _ _ _ _ _
-  have h := osHsCoefs_complete (M := M) (H := H) st.sent (osHs c)
-    (fun c ↦ hsScale lv.vanish lv.highBits c (vanishInv (lv.vanish + lv.logCols))) 2 (lvl * hsStride)
-    high lv.folds 0 st.k σ hsent (show osB c + 24 < st.k by omega)
-    fun C rd hH j _ h2 ↦ hmem C rd hH j (by omega)
-  refine BlkA.monoH h.agree fun C rd hH σ' _ ⟨_, hag⟩ ↦ ?_
-  have hok' := hok C rd hH
-  refine osStep_of hsf hok' hag kk ?_ ?_ ?_ ?_ hsf.co rfl
-    (matsOk_agree hok'.mats hsf.below.mats fun i hi ↦ hag i hi) ?_
-  · have := hsf.below.sp; show st.sp < K; omega
-  · intro h; have := hsf.below.run h; show st.sp + 13 ≤ K; omega
-  · have := hsf.below.cb; show st.cb < K; omega
-  · have := hsf.below.claim; show st.claim < K; omega
-  · intro m hm'; obtain ⟨a, b, d⟩ := hsf.below.mats m hm'
-    exact ⟨by show m.out < K; omega,
-      by show m.src < K; omega,
-      by show m.base < K; omega⟩
-
-/-- **The final level's lane, honestly**: a fresh buffer at `pH`, word `j` of
-`final_msg`, scaled, into its word `j`. -/
+/-- **The final level's polynomial, honestly**: a fresh buffer at `pH`, word `j` of `final_msg`,
+scaled, into its word `j`. -/
 theorem osHsFinal_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
     (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (pH : E) (lane : ℕ → E)
-    (hmem : ∀ C rd, HM M H C rd → ∀ j < c.yrLen + lv.folds, LoadHolds rd (σ (.n (osFmsg c))) j (lane j) ∧
-      LoadHolds rd pH j (lane j * word (hsScale lv.vanish (c.yrLog + 1) j 1) 0)) :
+    (hmem : ∀ C rd, HM M H C rd → ∀ j < c.yrLen, LoadHolds rd (σ (.n (osFmsg c))) j (lane j) ∧
+      LoadHolds rd pH j (lane j * word (hsScale lv.vanish c.yrLog j 1) 0)) :
     BlkA M H σ st.k (osHsFinal c lv st).2.k (osHsFinal c lv st).1
-      (fun σ' ↦ OsStep c σ σ' st (osHsFinal c lv st).2 ∧ σ' (.n st.k) = gw (c.yrLen + lv.folds) ∧
+      (fun σ' ↦ OsStep c σ σ' st (osHsFinal c lv st).2 ∧ σ' (.n st.k) = gw c.yrLen ∧
         σ' (.n (osHsFinal c lv st).2.hs) = pH) := by
-  have k36 : osB c + 39 ≤ st.k := hsf.kB
-  set n := c.yrLen + lv.folds with hn
-  set K := (osHsCoefs (osFmsg c) (st.k + 1) (fun i ↦ hsScale lv.vanish (c.yrLog + 1) i 1) 0 0 n 0 (st.k + 2)).2 with hK
-  have kk : st.k + 2 ≤ K := osHsCoefs_k _ _ _ _ _ _ _ _
+  have k36 : osB c + 36 ≤ st.k := hsf.kB
+  set n := c.yrLen with hn
+  set K := (osHsCoefs (osFmsg c) (st.k + 1) (fun i ↦ hsScale lv.vanish c.yrLog i 1) n 0 (st.k + 2)).2 with hK
+  have kk : st.k + 2 ≤ K := osHsCoefs_k _ _ _ _ _ _
   have h := BlkA.seq (M := M) (H := H) (show st.k ≤ st.k + 2 by omega) kk (heap_blk σ n st.k pH)
-    (B := (osHsCoefs (osFmsg c) (st.k + 1) (fun i ↦ hsScale lv.vanish (c.yrLog + 1) i 1) 0 0 n 0 (st.k + 2)).1) (OutB := fun _ ↦ True)
-    fun σ1 ha1 ho1 ↦ osHsCoefs_complete (osFmsg c) (st.k + 1) (fun i ↦ hsScale lv.vanish (c.yrLog + 1) i 1) 0 0 lane n 0 (st.k + 2) σ1
+    (B := (osHsCoefs (osFmsg c) (st.k + 1) (fun i ↦ hsScale lv.vanish c.yrLog i 1) n 0 (st.k + 2)).1) (OutB := fun _ ↦ True)
+    fun σ1 ha1 ho1 ↦ osHsCoefs_complete (osFmsg c) (st.k + 1) (fun i ↦ hsScale lv.vanish c.yrLog i 1) lane n 0 (st.k + 2) σ1
       (show osB c + 12 < st.k + 2 by omega) (by omega) fun C rd hH j _ h2 ↦ by
         obtain ⟨-, e1⟩ := ho1 C rd hH
-        rw [e1, ha1 _ (show osB c + 12 < st.k by omega), Nat.zero_add]
+        rw [e1, ha1 _ (show osB c + 12 < st.k by omega)]
         exact hmem C rd hH j (by omega)
   have ek : (osHsFinal c lv st).2.k = K := rfl
-  have el : (osHsFinal c lv st).1 = osHeap n st.k ++ (osHsCoefs (osFmsg c) (st.k + 1) (fun i ↦ hsScale lv.vanish (c.yrLog + 1) i 1) 0 0 n 0 (st.k + 2)).1 :=
+  have el : (osHsFinal c lv st).1 = osHeap n st.k ++ (osHsCoefs (osFmsg c) (st.k + 1) (fun i ↦ hsScale lv.vanish c.yrLog i 1) n 0 (st.k + 2)).1 :=
     rfl
   have eh : (osHsFinal c lv st).2.hs = st.k + 1 := rfl
   rw [ek, el, eh]
@@ -171,16 +138,14 @@ theorem osHsFinal_complete {c : OsCfg} {lv : OsLv} {st : OsSt} (σ : Val) (hsf :
 
 /-! ## The queries -/
 
-/-- `level_queries`' honest arguments: `λ` (`0` at the final level), the round coefficients, the
-high part, the queries' cells, `zeros`, the window table. -/
+/-- `level_queries`' honest arguments: `λ` (`0` at the final level), the level's alphas, the final
+polynomial normalized (`0` at a non-final level), the queries' cells, `zeros`, the window table. -/
 def osQArgsV (σ : Val) (c : OsCfg) (lvl : ℕ) (lv : OsLv) (st : OsSt) : List E :=
-  [if lvl = c.yrLevel then 0 else σ (.n st.lam),
-    σ (.n (osCoefs c)) * gen ^ (2 * lv.foldsOff),
-    if lvl = c.yrLevel then σ (.n st.hs) else σ (.n (osHs c)) * gen ^ (lvl * hsStride),
-    σ (.n st.lp), σ (.n (osZeros c)), σ (.n osTabs)]
+  [if lvl = c.yrLevel then 0 else σ (.n st.lam), σ (.n (osFch c)) * gen ^ lv.foldsOff,
+    if lvl = c.yrLevel then σ (.n st.hs) else 0, σ (.n st.lp), σ (.n (osZeros c)), σ (.n osTabs)]
 
 /-- `zeros` is one of the head's values, below every later state's next free value. -/
-theorem osZeros_lt {c : OsCfg} {k : ℕ} (h : osB c + 39 ≤ k) : osZeros c < k := by
+theorem osZeros_lt {c : OsCfg} {k : ℕ} (h : osB c + 36 ≤ k) : osZeros c < k := by
   have e : osB c = 10 + c.laneLog := rfl
   show 11 + c.laneLog + 5 < k
   omega
@@ -190,7 +155,7 @@ theorem osZeros_lt {c : OsCfg} {k : ℕ} (h : osB c + 39 ≤ k) : osZeros c < k 
 `level_roots`. -/
 theorem osQueries_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : Val) (hsf : st.Sf c)
     (hok : ∀ C rd, HM M H C rd → st.Ok c σ) (r0 r1 lamPow : E)
-    (h3 : 2 * lv.foldsOff < u128Bound) (hh8 : lvl * hsStride < u128Bound)
+    (h3 : lv.foldsOff < u128Bound)
     (hlp : st.lp < st.k)
     (hli : lvl ≠ c.yrLevel → st.lam < st.k) (hhs : lvl = c.yrLevel → st.hs < st.k)
     (hrate : ∀ C rd, HM M H C rd → LvRate σ c lvl lv)
@@ -206,34 +171,35 @@ theorem osQueries_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ :
   set li : List Stmt × ℕ × OsSt := if lvl = c.yrLevel then
     ([osCst k (word 0 0)], k, { st with k := k + 1 })
     else ([], st.lam, st) with hliD
-  set cf := osMatS c.plan (osCoefs c) (2 * lv.foldsOff) li.2.2 with hcf
+  set cf := osMatS c.plan (osFch c) lv.foldsOff li.2.2 with hcf
   set hp : List Stmt × ℕ × OsSt := if lvl = c.yrLevel then ([], st.hs, cf.2.2)
-    else osMatS c.plan (osHs c) (lvl * hsStride) cf.2.2 with hhpD
+    else ([osCst cf.2.2.k (word 0 0)], cf.2.2.k, { cf.2.2 with k := cf.2.2.k + 1 }) with hhpD
   set g := hp.2.2.k with hg
-  have k33 : osB c + 39 ≤ k := hsf.kB
+  have k33 : osB c + 36 ≤ k := hsf.kB
   have k3 : k ≤ li.2.2.k := by rw [hliD]; split_ifs <;> dsimp only <;> omega
   have k4 : li.2.2.k ≤ cf.2.2.k := osMatS_k _ _ _ _
   have k5 : cf.2.2.k ≤ hp.2.2.k := by
     rw [hhpD]; split_ifs
     · exact le_rfl
-    · exact osMatS_k _ _ _ _
+    · show cf.2.2.k ≤ cf.2.2.k + 1; omega
   have pli : li.2.1 < li.2.2.k := by
     rw [hliD]; split_ifs with hf
     · simp only; omega
     · have := hli hf; simp only; omega
-  have pcf : cf.2.1 < cf.2.2.k := osMatS_ptr_lt _ _ _ _ (show osB c + 18 < li.2.2.k by omega)
+  have pcf : cf.2.1 < cf.2.2.k := osMatS_ptr_lt _ _ _ _ (show osB c + 16 < li.2.2.k by omega)
   have php : hp.2.1 < hp.2.2.k := by
     rw [hhpD]; split_ifs with hf
     · have := hhs hf; simp only; omega
-    · exact osMatS_ptr_lt _ _ _ _ (show osB c + 24 < cf.2.2.k by omega)
+    · show cf.2.2.k < cf.2.2.k + 1; omega
   have mli : li.2.2.mats = st.mats := by rw [hliD]; split_ifs <;> rfl
   have mb3 : MatsBelow li.2.2.k li.2.2.mats := fun m hm ↦ by
     rw [mli] at hm; obtain ⟨a, b, d⟩ := hsf.below.mats m hm; exact ⟨by omega, by omega, by omega⟩
-  have mb4 : MatsBelow cf.2.2.k cf.2.2.mats := osMatS_below mb3 (show osB c + 18 < li.2.2.k by omega)
+  have mb4 : MatsBelow cf.2.2.k cf.2.2.mats := osMatS_below mb3 (show osB c + 16 < li.2.2.k by omega)
   have mb5 : MatsBelow hp.2.2.k hp.2.2.mats := by
     rw [hhpD]; split_ifs
     · exact mb4
-    · exact osMatS_below mb4 (show osB c + 24 < cf.2.2.k by omega)
+    · intro m hm; obtain ⟨a, b, d⟩ := mb4 m hm; exact ⟨by show _ < cf.2.2.k + 1; omega,
+        by show _ < cf.2.2.k + 1; omega, by show _ < cf.2.2.k + 1; omega⟩
   -- `λ`, or `0` at the final level
   have b3 : BlkA M H σ k li.2.2.k li.1 (fun σ' ↦
       σ' (.n li.2.1) = (if lvl = c.yrLevel then 0 else σ (.n st.lam))) := by
@@ -247,20 +213,19 @@ theorem osQueries_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ :
       simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, osCst, v0]
     · dsimp only
       exact BlkA.nil fun σ' ha ↦ ha _ (hli hf)
-  -- the round coefficients
+  -- the alphas
   have b4 := BlkA.seq (M := M) (H := H) k3 k4 b3 (B := cf.1)
-    (OutB := fun σ' ↦ σ' (.n cf.2.1) = σ (.n (osCoefs c)) * gen ^ (2 * lv.foldsOff) ∧
+    (OutB := fun σ' ↦ σ' (.n cf.2.1) = σ (.n (osFch c)) * gen ^ lv.foldsOff ∧
       MatsOk σ' cf.2.2.mats ∧ MatsBelow cf.2.2.k cf.2.2.mats) fun σ1 ha1 _ ↦ by
-      have h := osMatS_blkA (M := M) (H := H) (P := c.plan) (base := (osCoefs c)) (off := 2 * lv.foldsOff)
-        (s := li.2.2) σ1 (show osB c + 18 < li.2.2.k by omega) mb3
+      have h := osMatS_blkA (M := M) (H := H) (P := c.plan) (base := osFch c) (off := lv.foldsOff)
+        (s := li.2.2) σ1 (show osB c + 16 < li.2.2.k by omega) mb3
         (fun C rd hH ↦ by
           rw [mli]; exact matsOk_agree (hok C rd hH).mats hsf.below.mats fun i hi ↦ ha1 i hi) h3
-      rw [ha1 (osCoefs c) (by show osB c + 18 < k; omega)] at h
+      rw [ha1 (osFch c) (by show osB c + 16 < k; omega)] at h
       exact h
-  -- the high part
+  -- the final polynomial, or `0`
   have b5 := BlkA.seq (M := M) (H := H) (le_trans k3 k4) k5 b4 (B := hp.1)
-    (OutB := fun σ' ↦ σ' (.n hp.2.1) =
-      (if lvl = c.yrLevel then σ (.n st.hs) else σ (.n (osHs c)) * gen ^ (lvl * hsStride)) ∧
+    (OutB := fun σ' ↦ σ' (.n hp.2.1) = (if lvl = c.yrLevel then σ (.n st.hs) else 0) ∧
       MatsOk σ' hp.2.2.mats) fun σ1 ha1 ho1 ↦ by
       rw [hhpD]
       split_ifs with hf
@@ -269,16 +234,19 @@ theorem osQueries_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ :
         have := hhs hf
         refine ⟨by rw [ha _ (show st.hs < cf.2.2.k by omega), ha1 _ this], ?_⟩
         exact matsOk_agree (ho1 C rd hH).2.2.1 mb4 fun i hi ↦ ha i hi
-      · have h := osMatS_blkA (M := M) (H := H) (P := c.plan) (base := (osHs c)) (off := lvl * hsStride)
-          (s := cf.2.2) σ1 (show osB c + 24 < cf.2.2.k by omega) mb4 (fun C rd hH ↦ (ho1 C rd hH).2.2.1) hh8
-        rw [ha1 (osHs c) (by show osB c + 24 < k; omega)] at h
-        exact h.mono fun σ' h' ↦ ⟨h'.1, h'.2.1⟩
+      · dsimp only
+        refine BlkA.of_ne fun ⟨C0, rd0, h0⟩ ↦ ?_
+        refine BlkA.ofHM (lstF cf.2.2.k [word 0 0]) fun C rd hH σ' ha hr ↦ ?_
+        have v0 := lstF_at hr (by simp) 0 (by simp)
+        simp only [List.getD_cons_zero, Nat.add_zero] at v0
+        refine ⟨?_, by rw [v0, word_zero], matsOk_agree (ho1 C rd hH).2.2.1 mb4 fun i hi ↦ ha i hi⟩
+        simp only [allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const, osCst, v0]
   -- the dispatch
   have hargsV : ∀ σ1 : Val, AgreeBelow k σ σ1 → (∀ C rd, HM M H C rd →
       ((σ1 (.n li.2.1) = (if lvl = c.yrLevel then 0 else σ (.n st.lam)) ∧
-        σ1 (.n cf.2.1) = σ (.n (osCoefs c)) * gen ^ (2 * lv.foldsOff) ∧ MatsOk σ1 cf.2.2.mats ∧
+        σ1 (.n cf.2.1) = σ (.n (osFch c)) * gen ^ lv.foldsOff ∧ MatsOk σ1 cf.2.2.mats ∧
           MatsBelow cf.2.2.k cf.2.2.mats) ∧
-        σ1 (.n hp.2.1) = (if lvl = c.yrLevel then σ (.n st.hs) else σ (.n (osHs c)) * gen ^ (lvl * hsStride)) ∧
+        σ1 (.n hp.2.1) = (if lvl = c.yrLevel then σ (.n st.hs) else 0) ∧
           MatsOk σ1 hp.2.2.mats)) → ∀ C rd, HM M H C rd →
       [li.2.1, cf.2.1, hp.2.1, st.lp, osZeros c, osTabs].map (fun i ↦ σ1 (.n i)) =
         osQArgsV σ c lvl lv st := fun σ1 ha1 ho1 C rd hH ↦ by
@@ -380,7 +348,7 @@ theorem osGlue_complete {lvl : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf c)
   set Y0 := σ (.n (st.ys.getD 0 0)) with hY0
   set cl := σ (.n st.claim) with hcl
   set LP := σ (.n st.lamPow) with hLP
-  have k33 : osB c + 39 ≤ st.k := hsf.kB
+  have k33 : osB c + 36 ≤ st.k := hsf.kB
   have hclk : st.claim < st.k := hsf.below.claim
   have b1 : BlkA M H σ st.k (st.k + 4) (osGlue c lvl st).1
       (fun σ' ↦ ∀ j < 4, σ' (.n (st.k + j)) = (glueVals cl L Y0 LP).getD j 0) := by
@@ -396,7 +364,7 @@ theorem osGlue_complete {lvl : ℕ} {st : OsSt} (σ : Val) (hsf : st.Sf c)
     obtain ⟨l0, l2, l3⟩ := hmem C rd hH
     simp only [osGlue, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, holds_mul, holds_add,
       osLd, osMul, osAdd, v0, v1, v2, v3, ha _ hlam, ha _ hy0, ha _ hclk, ha _ hli,
-      ha _ hlp, ha _ (show osB c + 28 < st.k by omega), ha _ (show osB c + 20 < st.k by omega), ha _ (show osB c + 22 < st.k by omega)]
+      ha _ hlp, ha _ (show osB c + 24 < st.k by omega), ha _ (show osB c + 18 < st.k by omega), ha _ (show osB c + 20 < st.k by omega)]
     refine ⟨l0, ?_, ?_, ?_, ?_, l2, l3⟩ <;> trivial
   have ek : (osGlue c lvl st).2.k = st.k + 4 := rfl
   have ecl : (osGlue c lvl st).2.claim = st.k + 1 := rfl

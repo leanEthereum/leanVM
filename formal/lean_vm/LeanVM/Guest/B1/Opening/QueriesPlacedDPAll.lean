@@ -63,7 +63,7 @@ theorem opening_queries_completeAtEP (fs : FnId → ℕ) (cert : FnId → V → 
   obtain ⟨hs, hb, hpd6, -, hpd24⟩ := oqSide_all p hp
   have hlm := oqMain_loop hfm hbm (oqLoop_ne p hp)
   have hpd : p.2.2.2.oq.pd = 6 * oqNpw p.2.2.2.oq := hpd6
-  intro κ Lin N cd n odd z ecap eflags ecoefs equeries etabs zeros rounds slot tie qs eb rows sibs
+  intro κ Lin N cd n odd z ecap eflags eeqw equeries etabs zeros alphas slot tie qs eb rows sibs
     hκ _ hn hcd hodd hN hrl hzz hst hreg hmem
   rcases hb with hb0 | hb1
   · have hb0' : p.2.2.2.oq.base = 0 := hb0

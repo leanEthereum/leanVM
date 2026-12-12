@@ -187,7 +187,7 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
       exact hj
     · have := hqR 0 k (by have := hposIn k hk; omega) (Or.inl (by have := hposIn k hk; omega))
       rwa [Nat.zero_add] at this
-    · have hk' : k < (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth) :=
+    · have hk' : k < (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth) :=
         lt_of_lt_of_le hk hqS
       rw [hpdcd] at hi
       exact regionL_sub hRuns (sqGroup_region (lv := lpLvP (osLvA (osCfgR m ri) l).depth
@@ -216,7 +216,7 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
     · have := hqL rd hm 0 k (by have := hposIn k hk; omega) (Or.inl (by have := hposIn k hk; omega))
       rw [Nat.zero_add, Nat.zero_add, osPos_word H hl hqS hper hk] at this
       exact this
-    · have hk' : k < (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth) :=
+    · have hk' : k < (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth) :=
         lt_of_lt_of_le hk hqS
       have hkl : k < (winPtrsA fs cert (osCfgR m ri) l pq).length := by rw [winPtrsA_length]; exact hk'
       have := winW_load hmw hkl
@@ -233,7 +233,7 @@ theorem kidOk_lq (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
         rw [qwPtrAt, ofK_addr_mul_gen_pow]; rfl
       rw [e] at this
       exact this
-    · have hk' : k < (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth) :=
+    · have hk' : k < (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth) :=
         lt_of_lt_of_le hk hqS
       rw [hpdcd] at hi ⊢
       have := sqGroup_wins (fs := fs) (cert := cert)

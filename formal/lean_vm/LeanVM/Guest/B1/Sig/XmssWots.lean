@@ -121,13 +121,13 @@ theorem byteOf_encConst {g v j : ℕ} (hv : v < 256) (hj : j < 8) :
     · simp only [word, E.limb, Fin.isValue, ↓reduceIte, lane_ofBits]
       rw [byte_place hv h hj]
       by_cases e : j = g % 16 <;> simp [e, h]
-    · simp only [word, E.limb, Fin.isValue, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte, lane_ofBits, hz]
+    · simp only [word, E.limb, Fin.isValue, show (1 : Fin 3) ≠ 0 by decide, ↓reduceIte, lane_ofBits, hz]
       rw [ite_eq_right (by omega)]
   · rw [ite_eq_right h]
     refine ⟨?_, ?_⟩
     · simp only [word, E.limb, Fin.isValue, ↓reduceIte, lane_ofBits, hz]
       rw [ite_eq_right (by omega)]
-    · simp only [word, E.limb, Fin.isValue, show (1 : Fin 2) ≠ 0 by decide, ↓reduceIte, lane_ofBits]
+    · simp only [word, E.limb, Fin.isValue, show (1 : Fin 3) ≠ 0 by decide, ↓reduceIte, lane_ofBits]
       rw [byte_place hv (by omega) hj]
       by_cases e : j = g % 16 - 8 <;> simp [e]; omega
 

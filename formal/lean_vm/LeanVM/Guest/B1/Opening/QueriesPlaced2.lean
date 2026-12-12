@@ -19,7 +19,8 @@ import Mathlib.Logic.Equiv.PartialEquiv
 /-!
 # A deeper iteration, at the honest values
 
-`oqLoop0A` is the block `oqLoop0B` (the link, the slot, the row, its leaf hash and its fold), the
+`oqLoop0A` is the block `oqLoop0B` (the link, the slot, the row, its leaf hash, its lanes and its
+fold), the
 walk's run's address, then the walk's block and the guard (`oqLoop0A_eq`).
 
 `oqIter0F`: the iteration's honest values: its arguments, its link, its slot's (`slotV`), its
@@ -59,14 +60,13 @@ theorem oqOut_succ (s : Oq) (kL k : ℕ) : oqOut s kL k 1 = oqOut s kL k 0 + 1 :
 /-! ## The body -/
 
 /-- **A deeper iteration before its walk**: its link, its slot, its row, the padding run, the leaf
-hash, the fold at the record's point, stored in the record. -/
+hash, the lanes and their dot product with the eq table, stored in the record. -/
 def oqLoop0B (s : Oq) : List Stmt :=
   [.atom (.mul (.n 10) (.n oqLinks) (.n oqX))] ⧺
     oqSlotT (.n oqQueries) (.n oqNLast) 11 ⧺
-    oqRowT oqB0 s.I ⧺ oqPadT (oqK1 s oqB0) ⧺
+    oqRowT oqB0 s.ncells ⧺ oqPadT (oqK1 s oqB0) ⧺
     oqLeafT s (oqB0 + ·) (oqK1 s oqB0) (oqKL s oqB0 true) ⧺
-    [.atom (.load (.n (oqX0 s)) (.n 16) 0)] ⧺
-    oqFoldT s (.n oqEqw) (.n (oqX0 s)) oqB0 (oqX0 s + 1) ⧺
+    oqSplitsT s oqB0 (oqS0 s) ⧺ dotT (.n oqEqw) (oqD0 s) (oqLane (oqS0 s)) s.I ⧺
     [.atom (.load (.n (oqV0 s)) (.n 16) qFold)]
 
 /-- A deeper iteration's run's address. -/
@@ -110,27 +110,27 @@ noncomputable def oqIter0F (s : Oq) (args sv : List E) (D : QD) (W : WV) (i : �
   else (oqGuardV (args.getD oqX 0) (args.getD oqN 0)).getD (i - oqEnd s (oqA0 s) false) 0
 
 /-- A deeper row's honest data from `oqB0`. -/
-def oqD0 (s : Oq) (rounds : List FoldRound) (w : QW) : QD := ⟨s, oqB0, true, 0, w.2.1, w.1, rounds⟩
+def oqQD (s : Oq) (alphas : List E) (w : QW) : QD := ⟨s, oqB0, true, 0, w.2.1, alphas⟩
 
 theorem oqB0_le_A0 (s : Oq) : oqB0 ≤ oqA0 s := by
-  have h1 := (oqD0 s [] (0, [], [])).b_le_ch
-  have h2 := (oqD0 s [] (0, [], [])).ch_le_v
-  have h3 : (oqD0 s [] (0, [], [])).v + 1 = oqA0 s := rfl
-  have h4 : (oqD0 s [] (0, [], [])).b = oqB0 := rfl
+  have h1 := (oqQD s [] (0, [], [])).b_le_ch
+  have h2 := (oqQD s [] (0, [], [])).ch_le_v
+  have h3 : (oqQD s [] (0, [], [])).v + 1 = oqA0 s := rfl
+  have h4 : (oqQD s [] (0, [], [])).b = oqB0 := rfl
   omega
 
 /-- **The values, piece by piece.** -/
-theorem oqIter0F_facts {s : Oq} {args sv : List E} {rounds : List FoldRound} {w : QW} {W : WV}
-    (hW : W.s = s) (hσ : ∀ v : V, σ v = oqIter0F s args sv (oqD0 s rounds w) W v.idx) :
+theorem oqIter0F_facts {s : Oq} {args sv : List E} {alphas : List E} {w : QW} {W : WV}
+    (hW : W.s = s) (hσ : ∀ v : V, σ v = oqIter0F s args sv (oqQD s alphas w) W v.idx) :
     (∀ i < 10, σ (.n i) = args.getD i 0) ∧ σ (.n 10) = args.getD oqLinks 0 * args.getD oqX 0 ∧
-      (∀ c < 7, σ (.n (11 + c)) = sv.getD c 0) ∧ (oqD0 s rounds w).Hv σ ∧
+      (∀ c < 7, σ (.n (11 + c)) = sv.getD c 0) ∧ (oqQD s alphas w).Hv σ ∧
       (∀ o < W.len false, σ (.n (oqA0 s + o)) = W.val false o) ∧
       ∀ o < 5, σ (.n (oqEnd s (oqA0 s) false + o)) =
         (oqGuardV (args.getD oqX 0) (args.getD oqN 0)).getD o 0 := by
   have hA := oqB0_le_A0 s
   have hE : oqEnd s (oqA0 s) false = oqA0 s + W.len false := by rw [← hW]; exact W.oqEnd_eq _ _
   have hB : oqB0 = 18 := rfl
-  replace hσ : ∀ i, σ (.n i) = oqIter0F s args sv (oqD0 s rounds w) W i := fun i ↦ hσ (.n i)
+  replace hσ : ∀ i, σ (.n i) = oqIter0F s args sv (oqQD s alphas w) W i := fun i ↦ hσ (.n i)
   refine ⟨fun i hi ↦ ?_, ?_, fun c hc ↦ ?_, fun i h1 h2 ↦ ?_, fun o ho ↦ ?_, fun o ho ↦ ?_⟩
   · rw [hσ, oqIter0F, ite_pos' (show i < 10 from hi)]
   · rw [hσ, oqIter0F, ite_neg' (by simp), ite_pos' (by rfl)]
@@ -158,17 +158,17 @@ theorem oqIter0F_facts {s : Oq} {args sv : List E} {rounds : List FoldRound} {w 
 frame's own run. Its events have no call and no `HeapBuf`, and the walk's run. -/
 theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 6 * oqNpw s)
     (hpd24 : s.pd ≤ 24) {κ : ℕ} (hl : LowDef κ rd) (hκ : 8 ≤ κ) {n cd : ℕ} (hn : n ≤ 2 ^ κ)
-    (hcd : cd ≤ 8) {R : ℕ → Prop} {x N links queries zeros coefs tabs cap flags : E}
-    {rounds : List FoldRound} {slot tie : ℕ} {w pw : QW} {ra prev bp : E}
-    (H : PosOk rd R s cd n queries tabs cap flags (links * x) 0 rounds slot tie w pw ra prev bp)
-    (hrl : rounds.length = s.folds) (hrow : w.2.1.length = rowLen s.base s.folds)
-    (hR : RoundsAt rd coefs rounds) (hRc : ∀ l < 2 * s.folds, InR R coefs l)
+    (hcd : cd ≤ 8) {R : ℕ → Prop} {x N links queries zeros eqw tabs cap flags : E}
+    {alphas : List E} {slot tie : ℕ} {w pw : QW} {ra prev bp : E}
+    (H : PosOk rd R s cd n queries tabs cap flags (links * x) 0 alphas slot tie w pw ra prev bp)
+    (hal : alphas.length = s.folds) (hrow : w.2.1.length = rowLen s.base s.folds)
+    (hE : EqwAt rd eqw alphas) (hEr : ∀ l < 2 ^ s.folds, InR R eqw l)
     (Own : ℕ → Prop) (hown : ∀ off < 4 * s.pd + oqNpw s + 3, InR Own ra off)
     (hσ : ∀ v : V, σ v = oqIter0F s
-      [x, N, links, queries, gen ^ (n - 1), zeros, coefs, tabs, cap, flags]
-      (slotV rd queries n slot tie) (oqD0 s rounds w)
+      [x, N, links, queries, gen ^ (n - 1), zeros, eqw, tabs, cap, flags]
+      (slotV rd queries n slot tie) (oqQD s alphas w)
       (posWV rd s cd tabs cap flags tie w pw ra prev bp) v.idx) :
-    oqLoopParams.map σ = [x, N, links, queries, gen ^ (n - 1), zeros, coefs, tabs, cap, flags] ∧
+    oqLoopParams.map σ = [x, N, links, queries, gen ^ (n - 1), zeros, eqw, tabs, cap, flags] ∧
       Run rd σ (InR fun i ↦ R i ∨ Own i) (oqLoop0A s) (oqLoop0Ev s σ) []
         (("merkle_slots", [gen ^ slot, gen ^ tie]) :: oqRowE s w.2.1 :: oqSibsE s.pd w.2.2) ∧
       calls (oqLoop0Ev s σ) = [] ∧ allocs σ (oqLoop0Ev s σ) = [] ∧
@@ -178,18 +178,18 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
       σ (.n (oqA0 s)) = ra ∧
       σ (.n (oqEnd s (oqA0 s) false + 2)) = x * gen + N ∧
       σ (.n (oqEnd s (oqA0 s) false + 4)) = x * gen := by
-  set D := oqD0 s rounds w with hD
+  set D := oqQD s alphas w with hD
   set W := posWV rd s cd tabs cap flags tie w pw ra prev bp with hWdef
   obtain ⟨hpar, h10, hsl, hv, hwv, hgv⟩ := oqIter0F_facts (s := s) (W := W) rfl hσ
   have p : ∀ i < 10, σ (.n i) =
-      [x, N, links, queries, gen ^ (n - 1), zeros, coefs, tabs, cap, flags].getD i 0 := hpar
+      [x, N, links, queries, gen ^ (n - 1), zeros, eqw, tabs, cap, flags].getD i 0 := hpar
   have p0 : σ (.n oqX) = x := p 0 (by omega)
   have p1 : σ (.n oqN) = N := p 1 (by omega)
   have p2 : σ (.n oqLinks) = links := p 2 (by omega)
   have p3 : σ (.n oqQueries) = queries := p 3 (by omega)
   have p4 : σ (.n oqNLast) = gen ^ (n - 1) := p 4 (by omega)
   have p5 : σ (.n oqZeros) = zeros := p 5 (by omega)
-  have p6 : σ (.n oqEqw) = coefs := p 6 (by omega)
+  have p6 : σ (.n oqEqw) = eqw := p 6 (by omega)
   have p7 : σ (.n oqTabs) = tabs := p 7 (by omega)
   have p8 : σ (.n oqCap) = cap := p 8 (by omega)
   have p9 : σ (.n oqFlags) = flags := p 9 (by omega)
@@ -201,20 +201,12 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
   have hrow2 : D.row.length = 2 * D.s.ncells := hrow.trans (D.rowLen_eq hs)
   obtain ⟨hpad, hz⟩ := D.pad_of_emit rfl hv
   have hdig := D.oqLeaf_digest hs hrow2 hv hpad hz
-  have hx0 : σ (.n (oqX0 s)) = eOfNat w.1 := by
-    have h := D.hv_of hv (i := D.ch) D.b_le_ch D.ch_le_v
-    rw [D.val_x] at h
-    exact h
-  have hv0 : σ (.n (oqV0 s)) = qwFold s.base rounds w := by
-    have h := D.hv_of hv (i := D.v) (le_trans D.b_le_ch D.ch_le_v) le_rfl
-    rw [D.val_v hf1, D.foldVal_eq hs (by show s.base ≠ 1; omega) hrow hrl] at h
-    exact h
-  have hrowv : ∀ j < s.I, σ (.n (oqB0 + j)) = D.cell j := fun j hj ↦ by
-    have hI : D.rowVals.length = s.I := D.rowVals_length
-    have hc := D.ch_off
-    have hcv := D.ch_le_v
-    show σ (.n (D.b + j)) = _
-    rw [D.hv_of hv (i := D.b + j) (by omega) (by omega), D.val_row hj]
+  have hb1 : s.base ≠ 1 := by omega
+  have hE' : EqwAt rd (σ (.n oqEqw)) D.alphas := by rw [p6]; exact hE
+  have hv0 : σ (.n (oqV0 s)) = qwFold s.base alphas w := by
+    rw [qwFold, hb0]
+    exact D.val_v_fold hb1 hf1 hv hrow2 hal hE'
+  have hrowv : ∀ j < s.ncells, σ (.n (oqB0 + j)) = D.cell j := fun j hj ↦ D.sigma_cell hv hj
   -- the walk
   have hat : W.At σ false (oqA0 s) (oqA0 s) (oqDig s oqB0 true) (oqK1 s oqB0)
       (oqPv s (oqA0 s)) :=
@@ -248,12 +240,8 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
         subst ha; trivial
     · exact D.oqPad_block rfl hv
     · exact D.oqLeaf_block hs hv hpad hz
-    · refine blockOkQ_cons.mpr ⟨atomOkQ_load ?_
-        (by rw [s5]; exact inl (inR_mul_gen (H.rq _ (Or.inl rfl)))), blockOkQ_nil⟩
-      rw [s5, hx0, loadHolds_mul_gen_pow]
-      exact H.pos
-    · exact D.oqFold_block hf1 hv (by rw [p6]; exact hR) hrl hx0
-        (fun l hl' ↦ by rw [p6]; exact inl (hRc l hl'))
+    · exact D.oqSplits_block hb1 hv
+    · exact D.oqDot_block hf1 hv hal hE' (fun l hl' ↦ by rw [p6]; exact inl (hEr l hl'))
     · refine blockOkQ_cons.mpr ⟨atomOkQ_load ?_ (by
         rw [s5]
         exact inl (inR_mul_gen (by
@@ -266,9 +254,9 @@ theorem oqIter0_run {s : Oq} (hs : s.RowShape) (hb0 : s.base = 0) (hpd : s.pd = 
       [("merkle_slots", [gen ^ slot, gen ^ tie]), oqRowE s w.2.1] := by
     unfold oqLoop0B
     simp only [blockPops_append, oqSlot_pops, oqRow_pops, blockPops_noWit (oqLeafT_noWit _ _ _ _),
-      blockPops_noWit (oqFoldT_noWit _ _ _ _ _),
+      blockPops_noWit (oqSplitsT_noWit _ _ _), blockPops_noWit (dotT_noWit _ _ _ _),
       blockPops_noWit (show noWit (oqPadT (oqK1 s oqB0)) = true from rfl), s0, s1]
-    have e : rowPop σ oqB0 s.I = oqRowE s w.2.1 := by
+    have e : rowPop σ oqB0 s.ncells = oqRowE s w.2.1 := by
       unfold rowPop oqRowE
       congr 1
       exact List.map_congr_left fun j hj ↦ hrowv j (List.mem_range.mp hj)

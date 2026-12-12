@@ -103,8 +103,9 @@ theorem wotsChain_sound (hd : d < steps) (hs : Cmd.SatList rd ρ (wotsChain c0 t
 
 /-- **An honest chain's commands hold**: each slot a step reads is canonical, and each step's
 output cells hold the step's value, in the next slot or, at the last step, at the grid's value
-`i`. -/
-theorem wotsChain_honest
+`i`; every cell a step reads or writes has a zero top limb. -/
+theorem wotsChain_honest (hc0 : (c0.eval ρ).limb 2 = 0) (htc : (tc.eval ρ).limb 2 = 0)
+    (hslot : ∀ u, ((slot u).eval ρ).limb 2 = 0) (hstream : ∀ m, ((stream m).eval ρ).limb 2 = 0)
     (htail : ∀ k, d + k < steps → SlotTail ((slot (2 * k + 1)).eval ρ))
     (hout : ∀ k, d + k < steps →
       (if d + k + 1 = steps then gridAt stream ρ i else slotAt slot ρ (2 * k + 2)) =
@@ -121,9 +122,11 @@ theorem wotsChain_honest
   rw [show d + k - d = k by omega]
   by_cases hl : d + k + 1 = steps
   · rw [ite_eq_left hl] at ho ⊢
-    exact th_one_sat_of rfl ht ho
+    exact th_one_sat_of rfl ht ho (thWords_tops hc0 htc rfl rfl rfl rfl rfl (hslot _) (hslot _) rfl rfl)
+      (hstream _) (hstream _)
   · rw [ite_eq_right hl] at ho ⊢
-    exact th_one_sat_of rfl ht ho
+    exact th_one_sat_of rfl ht ho (thWords_tops hc0 htc rfl rfl rfl rfl rfl (hslot _) (hslot _) rfl rfl)
+      (hslot _) (hslot _)
 
 end
 end LeanVM.Guest.B1.Sig

@@ -281,7 +281,12 @@ theorem encConst_eq {g v : ℕ} (hv : v < 256) : encConst g v = eOfNat192 (v * 2
     have e : v * 2 ^ (8 * (g % 16)) = 2 ^ 64 * (v * 2 ^ (8 * (g % 16 - 8))) := by
       rw [show 8 * (g % 16) = 64 + 8 * (g % 16 - 8) by omega, pow_add]
       ring
-    rw [e, eOfNat192_two_pow_64_mul]
+    have hX : v * 2 ^ (8 * (g % 16 - 8)) < 2 ^ 64 := by
+      calc v * 2 ^ (8 * (g % 16 - 8)) < 2 ^ 8 * 2 ^ (8 * (g % 16 - 8)) := by
+            exact Nat.mul_lt_mul_of_pos_right (by norm_num; omega) (by positivity)
+        _ = 2 ^ (8 + 8 * (g % 16 - 8)) := by rw [pow_add]
+        _ ≤ 2 ^ 64 := Nat.pow_le_pow_right (by norm_num) (by omega)
+    rw [e, eOfNat192_two_pow_64_mul hX]
     rfl
 
 /-- Adding byte `g` of `n` at its place to `n`'s bytes below it. -/
@@ -478,6 +483,40 @@ section Rows
 variable {rd : Reader} {bb p : E} {pk : LeanXmss.PublicKeyFields} {m : HashSig.Message}
   {sig : LeanXmss.SignatureFields}
 
+/-! ### Top limbs -/
+
+theorem word_limb2 (a b : ℕ) : (word a b).limb 2 = 0 := rfl
+
+theorem xh_c_top (i : ℕ) : (xHonest rd bb p pk m sig (.c i)).limb 2 = 0 := lx_hint_limb2 _ i
+
+theorem xh_cur_top (k : ℕ) : (xHonest rd bb p pk m sig (.cur k)).limb 2 = 0 := bytesCells_limb2 _ _
+
+theorem xh_sib_top (k : ℕ) : (xHonest rd bb p pk m sig (.sib k)).limb 2 = 0 := bytesCells_limb2 _ _
+
+theorem xh_cv_top (i v u : ℕ) : (xHonest rd bb p pk m sig (.cv i v u)).limb 2 = 0 := by
+  simp only [xHonest]
+  split
+  · exact bytesCells_limb2 _ _
+  · exact limb_zero 2
+
+theorem xh_st_top (k : ℕ) : (xHonest rd bb p pk m sig (.st k)).limb 2 = 0 := by
+  simp only [xHonest, xhGrid, Prover.keyGrid]
+  exact map_getD_limb2 (fun _ ↦ rfl) _ _
+
+theorem xTt_top : (xTt.eval (xHonest rd bb p pk m sig)).limb 2 = 0 := by
+  simp only [xTt, Tm.eval, limb_add]
+  rw [xh_c_top, word_limb2, add_zero]
+
+theorem xh_enc_top {g : ℕ} (hg : g < 18) : (xhEnc pk m sig g).limb 2 = 0 := by
+  unfold xhEnc
+  split
+  · rw [eOfNat192, Value.ofLimbs_limb2, Nat.div_eq_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (by positivity))
+      (Nat.pow_le_pow_right (by norm_num) (by omega)))]
+    rfl
+  · rw [eOfNat192, Value.ofLimbs_limb2, Nat.div_eq_of_lt (lt_of_lt_of_le (Nat.mod_lt _ (by positivity))
+      (Nat.pow_le_pow_right (by norm_num) (by omega)))]
+    rfl
+
 /-- The index is its windows. -/
 theorem idx_windows {idx : ℕ} (h : idx < 2 ^ 32) :
     idx / 2 ^ (8 * 0) % 256 + 2 ^ 8 * (idx / 2 ^ (8 * 1) % 256) + 2 ^ 16 * (idx / 2 ^ (8 * 2) % 256) +
@@ -557,6 +596,8 @@ theorem xh_node
   have hah : ((xNodeAddr w (xhWin sig w) s).eval (xHonest rd bb p pk m sig)).limb 1 = 0 := by
     rw [ha]
     simp [word, K.ofBits_zero]
+  have hat : ((xNodeAddr w (xhWin sig w) s).eval (xHonest rd bb p pk m sig)).limb 2 = 0 := by
+    rw [ha, word_limb2]
   have e2 : 2 * z - 2 = 2 * (z - 1) := by omega
   have e1 : 2 * z - 1 = 2 * (z - 1) + 1 := by omega
   -- the node's value, its children in either order
@@ -587,20 +628,23 @@ theorem xh_node
     have hp : ∀ (o0 o1 : Tm XName) (c : Fin 8),
         placedBytes c (o0.eval (xHonest rd bb p pk m sig)) (o1.eval (xHonest rd bb p pk m sig)) =
           HashSig.littleEndianBytes 18 (xhNode pk m sig z) →
+        (o0.eval (xHonest rd bb p pk m sig)).limb 2 = 0 → (o1.eval (xHonest rd bb p pk m sig)).limb 2 = 0 →
         (Cmd.keccak (thIns (.v (.c 0)) xTt (xNodeAddr w (xhWin sig w) s) ntTail
           [.v (.cur (2 * z - 2)), .v (.cur (2 * z - 1))] [.v (.sib (2 * z - 2)), .v (.sib (2 * z - 1))])
           [o0, o1] (thFlags c)).Sat rd (xHonest rd bb p pk m sig) := by
-      intro o0 o1 c ho
+      intro o0 o1 c ho ho0 ho1
       refine th_two_sat_of hah (by simpa [Tm.eval, e1] using htc) (by simpa [Tm.eval, e1] using hts) ?_
+        (thWords_tops (xh_c_top 0) xTt_top hat rfl rfl rfl rfl (xh_cur_top _) (xh_cur_top _) (xh_sib_top _)
+          (xh_sib_top _)) ho0 ho1
       simp only [Tm.eval, e1, e2, hc, hs]
       rw [ho, hval _ hl36, ← hnz false hbit']
       rfl
     simp only [hb, ↓reduceIte]
     split
     · rename_i h32
-      exact hp _ _ 2 (by simpa [Tm.eval, h32] using hw2)
+      exact hp _ _ 2 (by simpa [Tm.eval, h32] using hw2) (xh_c_top 3) (xh_c_top 4)
     · rename_i h32
-      exact hp _ _ 0 (by simpa [Tm.eval, h32, slotValue] using hw2)
+      exact hp _ _ 0 (by simpa [Tm.eval, h32, slotValue] using hw2) (xh_cur_top _) (xh_cur_top _)
   · have hbit' : sig.leafIndex.val.testBit (z - 1) = true := by
       cases h : sig.leafIndex.val.testBit (z - 1)
       · exact absurd (hbit.mpr h) hb
@@ -608,20 +652,23 @@ theorem xh_node
     have hp : ∀ (o0 o1 : Tm XName) (c : Fin 8),
         placedBytes c (o0.eval (xHonest rd bb p pk m sig)) (o1.eval (xHonest rd bb p pk m sig)) =
           HashSig.littleEndianBytes 18 (xhNode pk m sig z) →
+        (o0.eval (xHonest rd bb p pk m sig)).limb 2 = 0 → (o1.eval (xHonest rd bb p pk m sig)).limb 2 = 0 →
         (Cmd.keccak (thIns (.v (.c 0)) xTt (xNodeAddr w (xhWin sig w) s) ntTail
           [.v (.sib (2 * z - 2)), .v (.sib (2 * z - 1))] [.v (.cur (2 * z - 2)), .v (.cur (2 * z - 1))])
           [o0, o1] (thFlags c)).Sat rd (xHonest rd bb p pk m sig) := by
-      intro o0 o1 c ho
+      intro o0 o1 c ho ho0 ho1
       refine th_two_sat_of hah (by simpa [Tm.eval, e1] using hts) (by simpa [Tm.eval, e1] using htc) ?_
+        (thWords_tops (xh_c_top 0) xTt_top hat rfl rfl rfl rfl (xh_sib_top _) (xh_sib_top _) (xh_cur_top _)
+          (xh_cur_top _)) ho0 ho1
       simp only [Tm.eval, e1, e2, hc, hs]
       rw [ho, hval _ hl36', ← hnz true hbit']
       rfl
     simp only [hb, ↓reduceIte]
     split
     · rename_i h32
-      exact hp _ _ 2 (by simpa [Tm.eval, h32] using hw2)
+      exact hp _ _ 2 (by simpa [Tm.eval, h32] using hw2) (xh_c_top 3) (xh_c_top 4)
     · rename_i h32
-      exact hp _ _ 0 (by simpa [Tm.eval, h32, slotValue] using hw2)
+      exact hp _ _ 0 (by simpa [Tm.eval, h32, slotValue] using hw2) (xh_cur_top _) (xh_cur_top _)
 
 /-- The honest chain slot `u` on the arm its group takes: the value `u / 2` steps past the digit. -/
 theorem xh_cvSlot {i : ℕ} (k : ℕ) :
@@ -644,41 +691,6 @@ theorem xh_tip {i : ℕ} (hi : i < LeanXmss.chainCount) :
   simp only [xmssTip, LeanXmss.Verification.recoverChain, xhChainAt, hi, ↓reduceDIte]
   rw [hd]
   rfl
-
-/-- **A chain's rows at the honest words**, in the arm its group takes: given the chain steps'
-prefixes and the grid holding the chains' ends. -/
-theorem xh_chain
-    (hpre : ∀ i j, i < 256 → j < 256 →
-      thPre (xHonest rd bb p pk m sig (.c 0)) (xTc.eval (xHonest rd bb p pk m sig)) (word (chainAddr i j) 0) =
-        HashSig.littleEndianBytes 18 pk.parameter ++
-          HashSig.address 0 0 0 sig.leafIndex.val i j)
-    (hgrid : ∀ i (h : i < LeanXmss.chainCount), gridAt xGrid (xHonest rd bb p pk m sig) i =
-      HashSig.littleEndianBytes 18 (xmssTip pk.parameter sig (xhD pk m sig) ⟨i, h⟩))
-    {i : ℕ} (hi : i < LeanXmss.chainCount) :
-    Cmd.SatList rd (xHonest rd bb p pk m sig) (xChain i (xhByte pk m sig (i / 4)) (xhDigit pk m sig i)) := by
-  have hd3 : xhDigit pk m sig i < 4 := Nat.mod_lt _ (by norm_num)
-  refine wotsChain_honest (fun k _ => (xh_cvSlot k).2) fun k hk => ?_
-  have hlen : (chainPre ((Tm.v (XName.c 0)).eval (xHonest rd bb p pk m sig)) (xTc.eval (xHonest rd bb p pk m sig)) i
-      (xhDigit pk m sig i + k) ++ HashSig.littleEndianBytes 18 (xhChainAt pk m sig i k)).length < 136 := by
-    rw [chainPre, Tm.eval, hpre i _ (by show i < 256; have : i < 72 := hi; omega) (by omega)]
-    simp [HashSig.littleEndianBytes, HashSig.address, HashSig.bigEndian]
-  simp only [slotAt, Tm.eval]
-  simp only [Tm.eval] at hlen
-  rw [(xh_cvSlot k).1, chainPre, kstep_th pk.parameter _ _
-    (hpre i _ (by show i < 256; have : i < 72 := hi; omega) (by omega)) (by simpa [chainPre] using hlen)]
-  have hstep : HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 pk.parameter
-      (HashSig.address 0 0 0 sig.leafIndex.val i (xhDigit pk m sig i + k))
-      (HashSig.littleEndianBytes 18 (xhChainAt pk m sig i k)))) =
-      HashSig.littleEndianBytes 18 (xhChainAt pk m sig i (k + 1)) := by
-    simp only [xhChainAt, hi, ↓reduceDIte]
-    rw [chainWalk_succ _ _ _ _ _ _ (by show xhDigit pk m sig i + k < 3; omega)]
-    rfl
-  rw [hstep]
-  split
-  · rename_i hl
-    rw [hgrid i hi, xh_tip hi, show 3 - xhDigit pk m sig i = k + 1 by omega]
-  · rw [show 2 * k + 2 = 2 * (k + 1) by omega]
-    exact (xh_cvSlot (k + 1)).1
 
 /-! ## The grid -/
 
@@ -725,14 +737,14 @@ theorem xh_grid {k : ℕ} (hk : k < 83) :
   · subst h0
     simp only [↓reduceIte, Tm.eval, wordN_yTower]
     rw [honestGrid_zero (by rw [hl]; norm_num), ← hg, hK 0, ofK_eq_ofLimbs, mul_comm, ofLimbs_mul_y]
-    simp only [mul_zero, add_zero]
+    simp only [add_zero]
     rfl
   by_cases h81 : k = 81
   · subst h81
     simp only [show (81 : ℕ) ≠ 0 by decide, ↓reduceIte, Tm.eval, wordN_yTower]
     rw [honestGrid_edge (by rw [hl]) (by rw [hl]; norm_num [rate]) (by norm_num), ← hg, hK 1, ofK_eq_ofLimbs, y_eq,
-      show ∀ a b c d : K, E.ofLimbs a b + E.ofLimbs c d = E.ofLimbs (a + c) (b + d) from fun _ _ _ _ => rfl,
-      add_zero, zero_add, K.ofBits_one]
+      add_limbs]
+    simp only [add_zero, zero_add, K.ofBits_one]
     rfl
   by_cases h82 : k = 82
   · subst h82
@@ -759,6 +771,66 @@ theorem xh_gridValue {i : ℕ} (hi : i < LeanXmss.chainCount) :
   refine h.trans ?_
   rw [List.getElem_map, List.getElem_finRange]
   rfl
+
+/-- The product of `y` and a word of `K` has a zero top limb. -/
+theorem y_mul_limb2 {a : E} (ha : IsInK a) : (wordN 18446744073709551616 * a).limb 2 = 0 := by
+  rw [eq_ofK_limb ha, ofK_eq_ofLimbs, wordN_yTower, mul_comm, ofLimbs_mul_y]
+  rfl
+
+theorem xh_grid_top (k : ℕ) : ((xGrid k).eval (xHonest rd bb p pk m sig)).limb 2 = 0 := by
+  by_cases hk : k < 83
+  · rw [xh_grid hk]
+    rfl
+  · simp only [xGrid, show k ≠ 0 by omega, show k ≠ 81 by omega, show k ≠ 82 by omega, ↓reduceIte, Tm.eval]
+    exact xh_st_top k
+
+theorem xTc_top : (xTc.eval (xHonest rd bb p pk m sig)).limb 2 = 0 := by
+  have hh : ∀ w < 4, xHonest rd bb p pk m sig (.his w) = eOfNat (sig.leafIndex.val / 2 ^ (8 * w)) :=
+    fun _ _ => rfl
+  simp only [xTc, Tm.eval, limb_add, xKeypair_eval hh sig.leafIndex.isLt]
+  rw [xh_c_top, y_mul_limb2 (a := eOfNat _) ((isInK_iff _).mpr ⟨_, rfl⟩), add_zero]
+
+theorem xTpk_top : (xTpk.eval (xHonest rd bb p pk m sig)).limb 2 = 0 := by
+  have hh : ∀ w < 4, xHonest rd bb p pk m sig (.his w) = eOfNat (sig.leafIndex.val / 2 ^ (8 * w)) :=
+    fun _ _ => rfl
+  simp only [xTpk, Tm.eval, limb_add, xKeypair_eval hh sig.leafIndex.isLt]
+  rw [xh_c_top, y_mul_limb2 (a := eOfNat _ + word _ 0) ((isInK_iff _).mpr ⟨_, (ofK_add _ _).symm⟩), add_zero]
+
+/-- **A chain's rows at the honest words**, in the arm its group takes: given the chain steps'
+prefixes and the grid holding the chains' ends. -/
+theorem xh_chain
+    (hpre : ∀ i j, i < 256 → j < 256 →
+      thPre (xHonest rd bb p pk m sig (.c 0)) (xTc.eval (xHonest rd bb p pk m sig)) (word (chainAddr i j) 0) =
+        HashSig.littleEndianBytes 18 pk.parameter ++
+          HashSig.address 0 0 0 sig.leafIndex.val i j)
+    (hgrid : ∀ i (h : i < LeanXmss.chainCount), gridAt xGrid (xHonest rd bb p pk m sig) i =
+      HashSig.littleEndianBytes 18 (xmssTip pk.parameter sig (xhD pk m sig) ⟨i, h⟩))
+    {i : ℕ} (hi : i < LeanXmss.chainCount) :
+    Cmd.SatList rd (xHonest rd bb p pk m sig) (xChain i (xhByte pk m sig (i / 4)) (xhDigit pk m sig i)) := by
+  have hd3 : xhDigit pk m sig i < 4 := Nat.mod_lt _ (by norm_num)
+  refine wotsChain_honest (xh_c_top 0) xTc_top (fun u => xh_cv_top _ _ u) (fun k => xh_grid_top k)
+    (fun k _ => (xh_cvSlot k).2) fun k hk => ?_
+  have hlen : (chainPre ((Tm.v (XName.c 0)).eval (xHonest rd bb p pk m sig)) (xTc.eval (xHonest rd bb p pk m sig)) i
+      (xhDigit pk m sig i + k) ++ HashSig.littleEndianBytes 18 (xhChainAt pk m sig i k)).length < 136 := by
+    rw [chainPre, Tm.eval, hpre i _ (by show i < 256; have : i < 72 := hi; omega) (by omega)]
+    simp [HashSig.littleEndianBytes, HashSig.address, HashSig.bigEndian]
+  simp only [slotAt, Tm.eval]
+  simp only [Tm.eval] at hlen
+  rw [(xh_cvSlot k).1, chainPre, kstep_th pk.parameter _ _
+    (hpre i _ (by show i < 256; have : i < 72 := hi; omega) (by omega)) (by simpa [chainPre] using hlen)]
+  have hstep : HashSig.littleEndianBytes 18 (Id.run (LeanXmss.th (m := Id) keccakF1600 pk.parameter
+      (HashSig.address 0 0 0 sig.leafIndex.val i (xhDigit pk m sig i + k))
+      (HashSig.littleEndianBytes 18 (xhChainAt pk m sig i k)))) =
+      HashSig.littleEndianBytes 18 (xhChainAt pk m sig i (k + 1)) := by
+    simp only [xhChainAt, hi, ↓reduceDIte]
+    rw [chainWalk_succ _ _ _ _ _ _ (by show xhDigit pk m sig i + k < 3; omega)]
+    rfl
+  rw [hstep]
+  split
+  · rename_i hl
+    rw [hgrid i hi, xh_tip hi, show 3 - xhDigit pk m sig i = k + 1 by omega]
+  · rw [show 2 * k + 2 = 2 * (k + 1) by omega]
+    exact (xh_cvSlot (k + 1)).1
 
 /-- **The one-time key's rows** at the honest words: its ten blocks over the grid, the last writing
 the leaf into the path's first slot, given the key's prefix. -/
@@ -820,14 +892,20 @@ theorem xh_key
     intro k _
     rw [hP]
     rfl
-  obtain ⟨hb, hl⟩ := keyRows_holds (rd := rd) (n := 9)
+  have t0 : ((Tm.v (XName.c 0)).eval ρ).limb 2 = 0 := xh_c_top (rd := rd) (bb := bb) (p := p) (sig := sig) 0
+  have tT : (xTpk.eval ρ).limb 2 = 0 := xTpk_top (rd := rd) (bb := bb) (p := p)
+  have tG : ∀ k, (st k).limb 2 = 0 := fun k => xh_grid_top (rd := rd) (bb := bb) (p := p) k
+  have tc : ∀ k, (ρ (.cur k)).limb 2 = 0 := fun k => xh_cur_top (rd := rd) (bb := bb) (p := p) k
+  obtain ⟨hb, hl⟩ := keyRows_holds (rd := rd) (ρ := ρ) (c0 := .v (.c 0)) (t := xTpk) (grid := xGrid)
+    (state := fun j => .v (.state j)) (n := 9)
     (fl := .mk { odd := true, outTwo := true, place := some 0 })
     (insL := (keyBlockIns (.v (.c 0)) xTpk xGrid (fun j => .v (.state j)) 9).map (Tm.eval ρ))
-    (by norm_num) hG hstates (by rfl) (by rfl) (by rfl) (by
+    (by norm_num) hG t0 tT (map_getD_limb2 tG _) hstates (by rfl) (by rfl)
+    (by rfl) (by
       have h := keyIns_keyBlock (ρ := ρ) (c0 := .v (.c 0)) (t := xTpk) (grid := xGrid)
         (state := fun j => .v (.state j)) (b := 9) hG
       simp only [show (9 : ℕ) ≠ 0 by decide, ↓reduceIte] at h
-      exact h) hlast
+      exact h) (tc 0) (tc 1) hlast
   rw [Cmd.satList_append]
   exact ⟨hb, ⟨by simp [keyBlockIns, zeroRun], by rfl, hl⟩, trivial⟩
 
@@ -844,7 +922,7 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
     (hc2 : c2 = lanePair (xBlock pk M) 1) (hc3 : c3 = lanePair (xBlock pk M) 2)
     (hc4 : c4 = lanePair (xBlock pk M) 3) (hF : F = lanePair (xBlock pk M) 4)
     (hc5 : c5 = lanePair (xBlock pk M) 5) (hc6 : c6 = lanePair (xBlock pk M) 6)
-    (hc7 : c7 = lanePair (xBlock pk M) 7)
+    (hc7 : c7 = lanePair (xBlock pk M) 7) (hr0t : r0.limb 2 = 0) (ho0 : o0.limb 2 = 0) (ho1 : o1.limb 2 = 0)
     (hp : placedBytes 0 o0 o1 = HashSig.littleEndianBytes 18
       (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter pk.root k M R))) :
     KeccakHolds (.mk { outTwo := true, place := some 0 })
@@ -869,8 +947,10 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
       · rw [hc7]; rfl
       · show word (2 ^ 63) 0 = _; rw [xBlock_close]; exact (add_zero _).symm)
   refine (freshRow (f := .mk { outTwo := true, place := some 0 }) (by decide) (by decide)
-    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mpr ⟨fun j => by fin_cases j <;> rfl, ?_⟩
-  refine (keccakWrites_placed (c := 0) (by decide)).mpr ?_
+    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mpr ⟨tops_row (by
+      simp [hc2, hc3, hc4, hF, hc5, hc6, hc7, hr0t, limb_add, limb_zero, LeanVM.Guest.word, K.ofBits_zero]),
+      fun j => by fin_cases j <;> rfl, ?_⟩
+  refine (keccakWrites_placed (c := 0) (by decide)).mpr ⟨ho0, ho1, ?_⟩
   show placedBytes 0 o0 o1 = _
   rw [hp, le18_messageDigest, ← hblk, show (136 : ℕ) = rate from rfl, xorRate_take]
   rfl
@@ -953,7 +1033,9 @@ theorem xh_digest : Cmd.Sat rd (xHonest rd bb p pk m sig) xDigCmd := by
     hb0' hb1' (byteAt_lt256 _ 0) (byteAt_lt256 _ 1) (byteAt_lt256 _ 2) (byteAt_lt256 _ 3) hk hr0 hr1
     (xCells_lanePair 2 (by decide) (by decide)) (xCells_lanePair 3 (by decide) (by decide))
     (xCells_lanePair 4 (by decide) (by decide)) (xmss_frame pk m) (xCells_lanePair 5 (by decide) (by decide))
-    (xCells_lanePair 6 (by decide) (by decide)) (xCells_lanePair 7 (by decide) (by decide)) xh_digCells
+    (xCells_lanePair 6 (by decide) (by decide)) (xCells_lanePair 7 (by decide) (by decide))
+    (show (Prover.cellOfBytes ((xhRand sig).take 16)).limb 2 = 0 from rfl) (xh_enc_top (by decide))
+    (xh_enc_top (by decide)) xh_digCells
   refine ⟨rfl, rfl, ?_⟩
   simp only [List.map_append, List.map_cons, List.map_nil, Tm.eval, hd1, hL, zeroRun, kClose]
   exact hrow

@@ -106,7 +106,7 @@ theorem logGTWith_lt (lanes : List ℕ) (x : E) {b : ℕ} (hb : 0 < b) : logGTWi
 /-- **The exponent `k < b` with `x = g^k`, off the lane table** (`0` if none): one lookup where
 `logGTWith` searches the lanes (`logGTR_eq`). -/
 def logGTR (d : Dict) (x : E) (b : ℕ) : ℕ :=
-  if x.limb 1 = 0 then
+  if IsInK x then
     match d.get (tagKey tagLanes (laneCode (x.limb 0))) with
     | 0 => 0
     | c + 1 => if c < b then c else 0
@@ -127,7 +127,7 @@ theorem logGTR_eq {d : Dict} {N : ℕ} (hd : PowsOK d tagLanes N) (hN : N ≤ 2 
   classical
   rw [logGTWith_gLanes, ← logG_eq_logGT x hb]
   unfold logGTR
-  by_cases h1 : x.limb 1 = 0
+  by_cases h1 : IsInK x
   · simp only [h1, ↓reduceIte]
     have hx : ∀ k, x = ofK (addressOfIndex k) ↔ addressOfIndex k = x.limb 0 := fun k ↦ by
       rw [eq_ofK_iff]
@@ -202,7 +202,7 @@ theorem gLogList_eq (d : Dict) (dl₀ : K → Option ℕ) :
 def cursorLenR (d : Dict) (dl₀ : K → Option ℕ) (p q : E) : ℕ :=
   let a := limbQuot p q
   ((dlR d dl₀ a).filter fun n ↦
-    n ≤ 2 ^ 32 ∧ q = E.ofLimbs (p.limb 0 * a) (p.limb 1 * a)).getD 0
+    n ≤ 2 ^ 32 ∧ q = E.ofLimbs (p.limb 0 * a) (p.limb 1 * a) (p.limb 2 * a)).getD 0
 
 theorem cursorLenR_eq (d : Dict) (dl₀ : K → Option ℕ) (p q : E) :
     cursorLenR d dl₀ p q = cursorLenWith (dlR d dl₀) p q := rfl

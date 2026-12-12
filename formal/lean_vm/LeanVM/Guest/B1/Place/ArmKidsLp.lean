@@ -166,7 +166,7 @@ theorem kidOk_lp (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
   have h10 : osIxQposA < (osSizesL (osCfgR m ri)).length := by simp only [osIxQposA]; omega
   have hlenQ : (osOwnA H.own osIxQposA).length = osPosTotal (osCfgR m ri) + qFold := by
     rw [osOwnA, forall₂_getD_len H.own_len h10]; rfl
-  have hposIn : ∀ k < (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth),
+  have hposIn : ∀ k < (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth),
       (osLvA (osCfgR m ri) l).posOff + k < osPosTotal (osCfgR m ri) := fun k hk ↦ posOff_add_lt hl hpo hk
   have hqw := armPos_ok m A.hm ri A.hri
   have hlt : osLvIx (osCfgR m ri) l < osLpIx (osCfgR m ri) l := by simp only [osLpIx]; split <;> omega
@@ -229,7 +229,7 @@ theorem kidOk_lp (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
         List.getD_cons_zero, List.drop_succ_cons, List.drop_zero, List.cons_append, List.nil_append, osMidWA_tq,
         osPtrsOf, osPkOf, he0, lpT0, fixK_getD_self]
   -- `level_positions`' premises at its words and demand
-  have hreg : ∀ p, ∀ k < (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth),
+  have hreg : ∀ p, ∀ k < (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth),
       RegionL ((Lk ++ X) ++ winW fs cert (osCfgR m ri) b0 l p) (eq + k) ∧
         RegionL ((Lk ++ X) ++ winW fs cert (osCfgR m ri) b0 l p) (eq + (qWins + k)) := by
     intro p k hk
@@ -267,15 +267,15 @@ theorem kidOk_lp (A : ArmKidHyps fs cert κ Bk m ri H Lin sqE etabs) (name : FnI
     have hk := hLkA rd hLk'
     refine ⟨(runHeld_of_memL hLk' hrun).ptrAt, (A.hLin rd hlow (memL_lin_of_lkA hk)).2.1,
       fun j hj i hi ↦ ⟨?_, ?_⟩⟩
-    · have hk' : j * (128 / (osLvA (osCfgR m ri) l).depth) + i <
-          (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth) := by
-        have : (j + 1) * (128 / (osLvA (osCfgR m ri) l).depth) ≤
-            (osLvA (osCfgR m ri) l).squeezes * (128 / (osLvA (osCfgR m ri) l).depth) :=
+    · have hk' : j * (192 / (osLvA (osCfgR m ri) l).depth) + i <
+          (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth) := by
+        have : (j + 1) * (192 / (osLvA (osCfgR m ri) l).depth) ≤
+            (osLvA (osCfgR m ri) l).squeezes * (192 / (osLvA (osCfgR m ri) l).depth) :=
           Nat.mul_le_mul_right _ hj
         rw [Nat.add_mul, one_mul] at this
         omega
       have := osMemA_load_mul_q (osMemA_of_lk hlen hk) h10 (o := (osLvA (osCfgR m ri) l).posOff)
-        (t := j * (128 / (osLvA (osCfgR m ri) l).depth) + i) (by rw [hlenQ]; have := hposIn _ hk'; omega)
+        (t := j * (192 / (osLvA (osCfgR m ri) l).depth) + i) (by rw [hlenQ]; have := hposIn _ hk'; omega)
         (Or.inl (by have := hposIn _ hk'; omega))
       rw [osPtrA_mul, ← Nat.add_assoc, H.posW l hl j hj i hi] at this
       exact this

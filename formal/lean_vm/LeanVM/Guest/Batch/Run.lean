@@ -19,8 +19,7 @@ import LeanVM.Protocol.Whir.Complete.Tables
 `batchCore` is `batch`'s transcript, its checks aside (`batch_eq_some_iff`), a `StateT Sponge Id`
 program. `batch_eq` unfolds it: the sponge after the label's seed absorbs the count and the
 children's words, each padded to a whole rate (`cellsBeforeChallenge`), the lambdas are the powers
-of one squeeze (`sqL`) after the proof of work on the hinted nonce (`powB`), and the sumcheck's
-rounds absorb the round's two values and squeeze its challenge (`rsRun`); the deferred claim is the
+of one squeeze (`sqL`), and the sumcheck's rounds absorb the round's two values and squeeze its challenge (`rsRun`); the deferred claim is the
 challenges and the hinted value, if the final claim is the hinted value times the batched weight at
 the challenges.
 -/
@@ -202,9 +201,6 @@ theorem length_rsRun (rounds : List (E × E)) (claim : E) (sp : Sponge) :
 
 theorem sample_run (sp : Sponge) : (sample (m := Id) keccakF1600).run sp = sq sp := rfl
 
-theorem grind_run (bits : ℕ) (n : E) (sp : Sponge) :
-    (grind (m := Id) keccakF1600 bits n).run sp = (powOk bits (powStep keccakF1600 sp n).1, (powStep keccakF1600 sp n).2) := rfl
-
 theorem batchRounds_run (rounds : List (E × E)) (claim : E) {sp : Sponge} (hg : sp.ground = none) :
     (batchRounds (m := Id) keccakF1600 claim rounds).run sp = rsRun rounds claim sp := by
   induction rounds generalizing claim sp with
@@ -250,34 +246,23 @@ theorem forIn_children_run (cs : List ChildClaims) (sp : Sponge) :
       obsAll_append]
     exact ih _
 
-/-- The proof of work on the hinted nonce at the batching's sponge: its third lane and the sponge
-after it, whose ground challenge is `λ`. -/
-def powB (cs : List ChildClaims) (h : BatchingHints) : UInt64 × Sponge :=
-  powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce
-
 /-- **`batch` on the sponge.** -/
 theorem batch_eq (cs : List ChildClaims) (h : BatchingHints) :
     batchCore cs h =
-      if powOk batchLambdaGrindBits (powB cs h).1 then
-        let L := sqL cs.length (powB cs h).2
-        let R := rsRun h.sumcheckMessages (batchedClaim cs L.1) L.2
-        if R.1.2 = h.finalBytecodeValue * batchedBytecodeWeight cs L.1 R.1.1 then
-          some ⟨R.1.1, h.finalBytecodeValue⟩
-        else none
+      let L := sqL cs.length (batchSponge cs)
+      let R := rsRun h.sumcheckMessages (batchedClaim cs L.1) L.2
+      if R.1.2 = h.finalBytecodeValue * batchedBytecodeWeight cs L.1 R.1.1 then
+        some ⟨R.1.1, h.finalBytecodeValue⟩
       else none := by
   have hs : obsAll (obsAll ⟨batchSeed, [], none⟩ (childCountCells cs.length)) (cs.flatMap childCells) =
       batchSponge cs := (obsAll_append _ _ _).symm
   show (batchWith.go (m := Id) keccakF1600 cs h).run' ⟨batchSeed, [], none⟩ = _
   rw [batchWith.go, StateT.run'_eq, StateT.run_bind, forIn_observe_run, id_bind, StateT.run_bind,
-    forIn_children_run, id_bind, StateT.run_bind, grind_run, id_bind]
-  rw [show padToRate [gpow cs.length] = childCountCells cs.length from rfl, hs,
-    show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl, ite_run]
-  by_cases hp : powOk batchLambdaGrindBits (powB cs h).1 = true
-  · simp only [hp, ↓reduceIte, StateT.run_bind, sample_run, batchRounds_run _ _ (squeezeI_ground _ _),
-      id_bind, id_map, ite_run, StateT.run_pure, apply_ite Prod.fst]
-    rfl
-  · simp only [hp, Bool.false_eq_true, ↓reduceIte, StateT.run_pure, id_map]
-    rfl
+    forIn_children_run, id_bind]
+  rw [show padToRate [gpow cs.length] = childCountCells cs.length from rfl, hs]
+  simp only [StateT.run_bind, sample_run, batchRounds_run _ _ (squeezeI_ground _ _),
+    id_bind, id_map, ite_run, StateT.run_pure, apply_ite Prod.fst]
+  rfl
 
 end
 end LeanVM.Guest.Batch

@@ -13,7 +13,6 @@ import LeanVM.Guest.B1.Whir.CHonLvCM
 import LeanVM.Guest.B1.Whir.CHonMemFin
 import LeanVM.Guest.B1.Whir.CHonMemLv
 import LeanVM.Guest.B1.Whir.CHonLvP
-import LeanVM.Guest.B1.Whir.Folds
 import LeanVM.Guest.B1.Whir.CHonLvs
 
 /-!
