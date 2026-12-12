@@ -766,12 +766,14 @@ theorem da_rel {bytecode : List K} {wX : List E → List E × LeanXmss.Signature
     unfold daClaimDigest
     rw [hdv]
     congr 1
-    rw [show [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")), σ (.n (val% «main» "z")), 0] =
-      [(digestHalves root).1, (digestHalves root).2] ++ [z, 0] by rw [r0, r1, r2]; rfl,
+    rw [show [σ (.n (val% «main» "root_0")), σ (.n (val% «main» "root_1")),
+        E.ofLimbs ((σ (.n (val% «main» "z"))).limb 0) ((σ (.n (val% «main» "z"))).limb 1) 0,
+        ofK ((σ (.n (val% «main» "z"))).limb 2)] =
+      [(digestHalves root).1, (digestHalves root).2] ++ [E.ofLimbs (z.limb 0) (z.limb 1) 0, ofK (z.limb 2)] by
+        rw [r0, r1, r2]; rfl,
       cellsBytes, List.flatMap_append, ← cellsBytes, ← digestBytes_eq_cells]
-    have e0 : cellBytes (0 : E) = List.replicate 16 0 := by decide +kernel
-    simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, e0, List.append_assoc]
-    rfl
+    have e0 : K.toBytes 0 = List.replicate 8 0 := by decide +kernel
+    simp [cellBytes, E.toBytes, e0, List.append_assoc]
   · have hd0 : lg σ 7 = 0 := by omega
     have hdec : (decWit σ rd wX wS wD wV wA).daMatrix = none := by
       unfold decWit; simp only [nDirect_eq, hd, ↓reduceIte]
