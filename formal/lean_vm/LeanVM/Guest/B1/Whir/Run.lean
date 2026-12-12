@@ -69,20 +69,22 @@ theorem RunsWith.of_eq {α : Type} {p : VerifierProgram α} {s s' t t' : Fs} {xs
 
 /-! ## Commitments and queries -/
 
-/-- **A commitment** reads the root's two scalars, absorbs them, and appends the root they encode
-with its shape. -/
-theorem runsWith_commitP (s : Fs) (x0 x1 : E) (height width row : ℕ)
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
+/-- **A commitment** reads the root's two halves, words of zero top limb, absorbs them, and appends
+the root they encode with its shape. -/
+theorem runsWith_commitP (s : Fs) (x0 x1 : E) (h0 : x0.limb 2 = 0) (h1 : x1.limb 2 = 0)
+    (height width row : ℕ) (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
     RunsWith (VerifierProgram.readCommitment height width row) s [x0, x1] [] roots ()
       ((s.absorb x0 dsObserve).absorb x1 dsObserve)
       (roots ++ [(digestFromHalves (x0, x1), height, width, row)]) := by
   intro sp hs rest orest
-  have h1 := carries_absorb hs x0 dsObserve
-  have h2 := carries_absorb h1 x1 dsObserve
-  refine ⟨_, h2, ?_⟩
+  have hc1 := carries_absorb hs x0 dsObserve
+  have hc2 := carries_absorb hc1 x1 dsObserve
+  refine ⟨_, hc2, ?_⟩
   obtain ⟨st, p, g⟩ := sp
   have hg : g = none := hs.2.2
   subst hg
+  simp only [runId, VerifierProgram.readCommitment, runTyped, List.cons_append, List.nil_append, h0, h1,
+    and_self, ↓reduceIte]
   rfl
 
 /-- **A query** consumes one phase: one opening per position, at the position, each leading with
