@@ -94,8 +94,8 @@ impl Sponge {
 }
 
 /// Round-by-round target (bits): every verifier message's error is at most `2^-SECURITY_BITS`. Outside the WHIR
-/// queries, an error is `N / |E|` with `N < 2^42` (the bus fingerprint's `2^mu` under the size caps; the root's OOD
-/// sample binds the commitment to one polynomial) and `|E| = 2^192`, so no other message grinds.
+/// queries, an error is `N / |E|` with `N < 2^39` (the bus fingerprint's `2^mu`, `mu <= 38` under the size caps; the
+/// root's OOD sample binds the commitment to one polynomial) and `|E| = 2^192`, so no other message grinds.
 pub const SECURITY_BITS: u32 = 128;
 
 /// What a walk read of the proof: its scalars, and each Merkle opening as one whole path per query, in the order

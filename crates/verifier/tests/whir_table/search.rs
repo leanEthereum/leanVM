@@ -13,11 +13,13 @@
 //! `L_i = 1 / (2 eta_i sqrt(rho_i))` (Johnson bound) and the MCA error `a_i / q` (\[BCHKS25\] Thm 4.6, parameter
 //! `theta_i = max(ceil(sqrt(rho_i) / eta_i), 3)`). Per verifier message, with `q = |E| = 2^192`:
 //!
-//! - a message outside the PCS, each candidate of level 0's list facing it: `OUTER_ERROR_NUMERATOR L_0 / q`;
-//! - level 0's ring-switching map and batching `lambda` over the stacked claims, one message: `(MAX_STACKED_CLAIMS - 1
-//!   + RING_SWITCH_ERROR_NUMERATOR) L_0 / q`;
+//! - the OOD point entering level `i`, level 0's right after the root: `C(L_i, 2) mu_i / q`, at most `L_i^2 mu_i /
+//!   (2 q)`;
+//! - a message outside the PCS: `2^OUTER_ERROR_LOG / q`, with no list factor, as the root's OOD sample binds the
+//!   commitment to one polynomial;
+//! - level 0's ring-switching map and batching `lambda` over the stacked claims, the OOD claim last, one message:
+//!   `(MAX_STACKED_CLAIMS - 1 + RING_SWITCH_ERROR_NUMERATOR) L_0 / q`;
 //! - each fold round's `alpha` at level `i`: `(2 L_i + a_i) / q`;
-//! - the OOD point entering level `i >= 1`: `C(L_i, 2) mu_i / q`, at most `L_i^2 mu_i / (2 q)`;
 //! - level `i`'s queries, with level `i + 1`'s batching `lambda` in the same message: `(1 - gamma_i)^t_i + (t_i + 1)
 //!   L_(i+1) / q`, after [`QUERY_GRINDING_BITS`]; at the final level, whose rows are checked against the final
 //!   polynomial, `(1 - gamma_i)^t_i`;
@@ -44,9 +46,9 @@ const LOG_Q: f64 = 192.0;
 /// two.
 const RING_SWITCH_ERROR_NUMERATOR: f64 = 2.0;
 
-/// The largest numerator of a verifier message outside the PCS: the bus fingerprint's `2^mu`, `mu <= 38` under the
-/// announced sizes' caps.
-const OUTER_ERROR_NUMERATOR: f64 = (1u64 << 39) as f64;
+/// `log2` of a bound on the numerator of a verifier message outside the PCS: the bus fingerprint's `2^mu`, `mu <= 38`
+/// under the announced sizes' caps.
+const OUTER_ERROR_LOG: f64 = 39.0;
 
 /// The level-0 message of the ring-switching map and the stacked batching `lambda`.
 const LEVEL0_BATCH_NUMERATOR: f64 = (MAX_STACKED_CLAIMS - 1) as f64 + RING_SWITCH_ERROR_NUMERATOR;
@@ -59,6 +61,9 @@ const MAX_THETA: usize = 4096;
 
 // Each tail sumcheck round: a degree-2 polynomial.
 const _: () = assert!(LOG_Q - 1.0 >= SECURITY_BITS);
+
+// Every message outside the PCS.
+const _: () = assert!(LOG_Q - OUTER_ERROR_LOG >= SECURITY_BITS + ROUNDING_BITS);
 
 /// Whether an entry clearing `bits` stays within a budget of `target` bits.
 fn clears(bits: f64, target: f64) -> bool {
@@ -182,8 +187,8 @@ fn eta_for_theta(log_inv_rate: usize, log_msg_cols: usize, m: usize) -> Code {
 }
 
 /// The slack with the fewest queries, ties to the smallest `theta`, among those whose level-local entries (the fold
-/// rounds, and level 0's batching and outer messages or a later level's OOD point) clear the target, with that count
-/// before the next level's batching joins the query message.
+/// rounds, the OOD point and level 0's batching) clear the target, with that count before the next level's batching
+/// joins the query message.
 fn search_level(log_inv_rate: usize, log_msg_cols: usize, k: usize, level0: bool) -> Option<(Code, usize)> {
     let mut best: Option<(Code, usize)> = None;
     for m in 3..=MAX_THETA {
@@ -196,12 +201,8 @@ fn search_level(log_inv_rate: usize, log_msg_cols: usize, k: usize, level0: bool
             break;
         }
         let queries = (QUERY_BITS / -(1.0 - code.gamma()).log2()).ceil() as usize;
-        let local = if level0 {
-            clears(code.list_bits(OUTER_ERROR_NUMERATOR), SECURITY_BITS)
-                && clears(code.list_bits(LEVEL0_BATCH_NUMERATOR), SECURITY_BITS)
-        } else {
-            clears(code.ood_bits(log_msg_cols + k), SECURITY_BITS)
-        };
+        let local = clears(code.ood_bits(log_msg_cols + k), SECURITY_BITS)
+            && (!level0 || clears(code.list_bits(LEVEL0_BATCH_NUMERATOR), SECURITY_BITS));
         if local && queries as f64 <= code.block_len() && best.is_none_or(|(_, q)| queries < q) {
             best = Some((code, queries));
         }
@@ -263,15 +264,10 @@ fn print_whir_query_counts() {
     let levels = levels(num_vars, log_inv_rate);
     for (i, lv) in levels.iter().enumerate() {
         let next_list = levels.get(i + 1).map_or(0.0, |next| next.code.list());
-        let entry = if i == 0 {
-            format!(
-                "outer {:.2}, batching {:.2}",
-                lv.code.list_bits(OUTER_ERROR_NUMERATOR),
-                lv.code.list_bits(LEVEL0_BATCH_NUMERATOR)
-            )
-        } else {
-            format!("ood {:.2}", lv.code.ood_bits(lv.mu))
-        };
+        let mut entry = format!("ood {:.2}", lv.code.ood_bits(lv.mu));
+        if i == 0 {
+            entry += &format!(", batching {:.2}", lv.code.list_bits(LEVEL0_BATCH_NUMERATOR));
+        }
         println!(
             "L{i}: rate=1/{}, queries={}, theta={}, eta={:.6e}, list={:.1}, fold {:.4}, {entry}, queries {:.4} + {QUERY_GRINDING_BITS}",
             1usize << lv.log_inv_rate,
