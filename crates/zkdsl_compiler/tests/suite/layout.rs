@@ -1,7 +1,7 @@
 use crate::common::compile;
 use isa::RHint;
 use lean_vm_core::cpu::execute;
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use zkdsl_compiler::parse;
 
 /// A `HeapBuf` allocated after a call is reserved before the callee's frame, right after the
@@ -21,7 +21,7 @@ def main():
     return
 "#;
     let program = compile(&parse(source).unwrap());
-    let x = F128::from(F64(3));
+    let x = F192::from(F64(3));
     let execution = execute(&program, &[], [x, x * x]).unwrap();
     assert_eq!(execution.mem.word(program.main_frame as usize), x * x);
 }
@@ -43,7 +43,7 @@ fn heap_buf_around_a_call_in_a_branch() {
     ] {
         let program = compile(&parse(&format!("{head}{body}\n{main}")).unwrap());
         for (a, s) in [(1, 1), (3, 2)] {
-            execute(&program, &[], [F128::from(F64(a)), F128::from(F64(s))]).unwrap();
+            execute(&program, &[], [F192::from(F64(a)), F192::from(F64(s))]).unwrap();
         }
     }
 }
@@ -72,7 +72,7 @@ fn heap_bufs_keep_their_order_before_the_callee_frame() {
             "{sizes:?} in\n{body}"
         );
         for a in [1, 3] {
-            execute(&program, &[], [F128::from(F64(a)), F128::ONE]).unwrap();
+            execute(&program, &[], [F192::from(F64(a)), F192::ONE]).unwrap();
         }
     }
 }

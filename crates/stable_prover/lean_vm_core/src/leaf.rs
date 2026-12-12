@@ -12,7 +12,7 @@
 use crate::constraints::Form;
 use crate::gkr::{self, Ones};
 use primitives::cast_slice;
-use primitives::field::{Acc8, F64, F64x8, F128, F128x8, g_pow, mul_by_g};
+use primitives::field::{Acc8, F64, F64x8, F192, F192x8, g_pow, mul_by_g};
 use primitives::multilinear::{eq_eval, product_sumcheck};
 use primitives::transcript::ProverState;
 use verifier::N_BUS_TREES;
@@ -100,15 +100,15 @@ pub fn layout(blocks: &[Block]) -> Layout {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct ColumnClaim {
     pub col: usize,
-    pub point: Vec<F128>,
-    pub value: F128,
+    pub point: Vec<F192>,
+    pub value: F192,
 }
 
 /// What the bus hands on: the boundary blocks' column claims, the GKR's point `ζ` (the table sumcheck's eq point),
 /// and per tree each table's form `B^s_j`. What the forms sum to is never sent: the verifier derives each tree's total.
 pub(crate) struct BusProof {
     pub claims: Vec<ColumnClaim>,
-    pub point: Vec<F128>,
+    pub point: Vec<F192>,
     /// `forms[tree][table]`.
     pub forms: [Vec<Form>; N_BUS_TREES],
 }
@@ -117,13 +117,13 @@ pub(crate) struct BusProof {
 struct Tree<'a> {
     blocks: &'a [Block],
     layout: Layout,
-    alpha: &'a [F128],
-    beta: F128,
+    alpha: &'a [F192],
+    beta: F192,
 }
 
 /// Prove the bus balances (§sec:gp to §sec:leafstack).
 ///
-/// The proof carries: the [`verifier::bus_grinding_bits`] grind and the fingerprint `(α⃗, β)`; the batched GKR
+/// The proof carries: the fingerprint `(α⃗, β)`; the batched GKR
 /// ([`gkr::prove_products`]); the boundary blocks' fresh column values; the bytecode's share
 /// ([`prove_bytecode_share`]).
 pub(crate) fn prove_balance(
@@ -149,15 +149,13 @@ pub(crate) fn prove_balance(
         "a tuple's coordinates index its slots"
     );
 
-    let bits = verifier::bus_grinding_bits(mu);
-    tracing::info_span!("Bus grind", mu, bits).in_scope(|| ps.grind(bits));
     let alpha = ps.sample_vec(1 << BUS_BITS);
     let beta = ps.sample();
     // The count tree's leaf is the count itself: weight one in slot 0, `β = 0`. Its leaves are a prefix of the push
     // tree's depth, at which `ζ` splits.
-    let mut count_alpha = vec![F128::ZERO; 1 << BUS_BITS];
-    count_alpha[0] = F128::ONE;
-    let fingerprints = [(&alpha, beta), (&alpha, beta), (&count_alpha, F128::ZERO)];
+    let mut count_alpha = vec![F192::ZERO; 1 << BUS_BITS];
+    count_alpha[0] = F192::ONE;
+    let fingerprints = [(&alpha, beta), (&alpha, beta), (&count_alpha, F192::ZERO)];
     layouts[2].mu = mu;
     let trees: [Tree; N_BUS_TREES] = std::array::from_fn(|s| Tree {
         blocks: blocks[s],
@@ -201,12 +199,12 @@ struct Formula<'a> {
     offset: usize,
     size: usize,
     rows: usize,
-    constant: F128,
-    terms: Vec<(Term<'a>, F128x8)>,
+    constant: F192,
+    terms: Vec<(Term<'a>, F192x8)>,
 }
 
 impl<'a> Formula<'a> {
-    fn new(block: &'a Block, offset: usize, alpha: &[F128], beta: F128, public: &[&'a [F64]]) -> Self {
+    fn new(block: &'a Block, offset: usize, alpha: &[F192], beta: F192, public: &[&'a [F64]]) -> Self {
         let mut constant = beta;
         let mut terms = Vec::with_capacity(block.coords.len());
         for (c, &w) in block.coords.iter().zip(alpha) {
@@ -217,13 +215,13 @@ impl<'a> Formula<'a> {
             size: 1 << block.kappa,
             rows: block.rows,
             constant,
-            terms: terms.into_iter().map(|(t, w)| (t, F128x8::splat(w))).collect(),
+            terms: terms.into_iter().map(|(t, w)| (t, F192x8::splat(w))).collect(),
         }
     }
 
     /// Add coordinate `c` at weight `w`. A [`Coord::Sum`]'s terms share its weight, and the products of one pair in
     /// a sum (a gated count's) one term.
-    fn add(c: &'a Coord, w: F128, public: &[&'a [F64]], terms: &mut Vec<(Term<'a>, F128)>, constant: &mut F128) {
+    fn add(c: &'a Coord, w: F192, public: &[&'a [F64]], terms: &mut Vec<(Term<'a>, F192)>, constant: &mut F192) {
         match c {
             Coord::Const(v) => *constant += w.mul_base(*v),
             Coord::Col(i) => terms.push((Term::Col(*i), w)),
@@ -247,9 +245,9 @@ impl<'a> Formula<'a> {
 
     /// The leaves of rows `z..z + 8`, each a sum of products reduced once.
     #[inline(always)]
-    fn leaves(&self, cols: &[&[F64]], z: usize) -> [F128; 8] {
+    fn leaves(&self, cols: &[&[F64]], z: usize) -> [F192; 8] {
         if z >= self.rows {
-            return [F128::ONE; 8];
+            return [F192::ONE; 8];
         }
         let n = self.rows - z;
         let load = |values: &[F64]| crate::load_k(values, z, n);
@@ -261,8 +259,8 @@ impl<'a> Formula<'a> {
                 Term::Public(vals) => load(vals),
             })
         });
-        let mut leaves = (sum.reduce() + F128x8::splat(self.constant)).to_array();
-        leaves[n.min(8)..].fill(F128::ONE);
+        let mut leaves = (sum.reduce() + F192x8::splat(self.constant)).to_array();
+        leaves[n.min(8)..].fill(F192::ONE);
         leaves
     }
 }
@@ -280,13 +278,13 @@ const G_POWERS: [F64; 8] = {
 
 /// A tree's leaves, every block's rows at its offset, up to the last block: the identity past them is left out.
 /// Each leaf is written once, eight at a time.
-fn build_leaves(tree: &Tree, cols: &[&[F64]], public: &[&[F64]]) -> Vec<F128> {
+fn build_leaves(tree: &Tree, cols: &[&[F64]], public: &[&[F64]]) -> Vec<F192> {
     let mut formulas: Vec<Formula> = (tree.blocks.iter().zip(&tree.layout.offsets))
         .map(|(block, &offset)| Formula::new(block, offset, tree.alpha, tree.beta, public))
         .collect();
     formulas.sort_unstable_by_key(|f| f.offset);
     if formulas.is_empty() {
-        return vec![F128::ONE];
+        return vec![F192::ONE];
     }
     // The blocks tile the leaves from zero, largest first ([`verifier::stack_offsets`]).
     let len = formulas.iter().map(|f| f.size).sum::<usize>();
@@ -300,7 +298,7 @@ fn build_leaves(tree: &Tree, cols: &[&[F64]], public: &[&[F64]]) -> Vec<F128> {
         // The blocks of fewer than eight rows, which come last: a leaf at a time.
         std::array::from_fn(|i| match 8 * k + i {
             z if z < len => at(z).leaves(cols, z - at(z).offset)[0],
-            _ => F128::ONE,
+            _ => F192::ONE,
         })
     })
     .into_flattened();
@@ -324,7 +322,7 @@ fn padding_runs(tree: &Tree) -> Ones {
 fn decompose(
     tree: &Tree,
     cols: &[&[F64]],
-    zeta: &[F128],
+    zeta: &[F192],
     forms: &mut [Form],
     claims: &mut Vec<ColumnClaim>,
     ps: &mut ProverState,
@@ -335,8 +333,8 @@ fn decompose(
         let (zeta_lo, zeta_hi) = zeta.split_at(block.kappa);
         if let Some(t) = block.owner {
             let sel = offset >> block.kappa;
-            let sel_bits: Vec<F128> = (0..zeta_hi.len())
-                .map(|k| F128::new(((sel >> k) & 1) as u64, 0))
+            let sel_bits: Vec<F192> = (0..zeta_hi.len())
+                .map(|k| F192::new(((sel >> k) & 1) as u64, 0, 0))
                 .collect();
             let eq_sel = eq_eval(&sel_bits, zeta_hi);
             let (form, base) = (&mut forms[t], GLOBAL_COLUMN_BASES[t]);
@@ -368,7 +366,7 @@ fn decompose(
 
 /// Add coordinate `c` of a table's block to that table's form at weight `w`, global column `i` its local `i - base`.
 /// A [`Coord::Sum`]'s terms share its weight.
-fn add_to_form(c: &Coord, w: F128, base: usize, form: &mut Form) {
+fn add_to_form(c: &Coord, w: F192, base: usize, form: &mut Form) {
     match c {
         Coord::Const(v) => form.constant += w.mul_base(*v),
         Coord::Col(i) => form.coeffs[*i - base] += w,
@@ -385,7 +383,7 @@ fn add_to_form(c: &Coord, w: F128, base: usize, form: &mut Form) {
 
 /// Whether `(col, point)` is already claimed: push and pull share their point, so a column read by both, or by two
 /// blocks of one height, is sent and opened once.
-fn known_claim(claims: &[ColumnClaim], col: usize, point: &[F128]) -> bool {
+fn known_claim(claims: &[ColumnClaim], col: usize, point: &[F192]) -> bool {
     claims.iter().any(|c| c.col == col && c.point == point)
 }
 
@@ -401,21 +399,21 @@ fn public_columns<'a>(block: &Block, public: &[&'a [F64]]) -> impl Iterator<Item
 /// (§sec:e2e-bc), reduced to one evaluation of `P`. The proof carries: `S`, a sumcheck of [`BUS_BITS`] degree-two rounds
 /// over `x`, the low bit bound first, ending at `r⃗`, then `P(ζ_lo, r⃗)`, whose product with `α̃(r⃗)` the verifier
 /// checks against the last round.
-fn prove_bytecode_share(push: &[Block], public: &[&[F64]], zeta: &[F128], alpha: &[F128], ps: &mut ProverState) {
+fn prove_bytecode_share(push: &[Block], public: &[&[F64]], zeta: &[F192], alpha: &[F192], ps: &mut ProverState) {
     let block = (push.iter())
         .find(|block| public_columns(block, public).next().is_some())
         .expect("the push side seeds the bytecode");
     let zeta_lo = &zeta[..block.kappa];
     let columns: Vec<(&[F64], Option<&[F64]>)> = public_columns(block, public).map(|c| (c, None)).collect();
     let mut evals = crate::eq::eq_sums(zeta_lo, &columns).into_iter();
-    let slots: Vec<F128> = (0..1 << BUS_BITS)
+    let slots: Vec<F192> = (0..1 << BUS_BITS)
         .map(|x| match block.coords.get(x) {
             Some(Coord::Public(_)) => evals.next().unwrap(),
-            _ => F128::ZERO,
+            _ => F192::ZERO,
         })
         .collect();
     ps.add_scalar(alpha.iter().zip(&slots).map(|(&a, &p)| a * p).sum());
-    let (_, slots, _) = product_sumcheck(ps, alpha.to_vec(), slots, 1, F128::ONE);
+    let (_, slots, _) = product_sumcheck(ps, alpha.to_vec(), slots, 1, F192::ONE);
     ps.add_scalar(slots[0]);
 }
 
@@ -438,9 +436,9 @@ mod tests {
     }
 
     /// The leaves by their definition, every block at its offset.
-    fn naive_leaves(tree: &Tree, cols: &[&[F64]], public: &[&[F64]]) -> Vec<F128> {
+    fn naive_leaves(tree: &Tree, cols: &[&[F64]], public: &[&[F64]]) -> Vec<F192> {
         let len = tree.blocks.iter().map(|blk| 1 << blk.kappa).sum::<usize>().max(1);
-        let mut leaves = vec![F128::ONE; len];
+        let mut leaves = vec![F192::ONE; len];
         for (b, blk) in tree.blocks.iter().enumerate() {
             for z in 0..blk.rows {
                 leaves[tree.layout.offsets[b] + z] = (blk.coords.iter().zip(tree.alpha))
@@ -490,9 +488,9 @@ mod tests {
             block(1, 2, vec![Const(F64(3)), Col(0)]),
         ];
         let count = vec![block(12, 3001, vec![Col(1)]), block(11, 1 << 11, vec![Col(2)])];
-        let alpha: Vec<F128> = (0..1 << BUS_BITS).map(|_| rng.random()).collect();
-        let beta = F128::new(27, 18);
-        for (blocks, beta) in [(&push, beta), (&pull, beta), (&count, F128::ZERO)] {
+        let alpha: Vec<F192> = (0..1 << BUS_BITS).map(|_| rng.random()).collect();
+        let beta = F192::new(27, 18, 9);
+        for (blocks, beta) in [(&push, beta), (&pull, beta), (&count, F192::ZERO)] {
             let tree = Tree {
                 blocks,
                 layout: layout(blocks),

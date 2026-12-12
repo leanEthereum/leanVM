@@ -12,7 +12,7 @@ extern crate stable_keccak_gkr as keccak_gkr;
 use bench_harness::{Plan, env_usize};
 use isa::pretty_integer;
 use keccak_gkr::{OutputClaim, Shape, Witness, commit_states};
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use primitives::hash::STATE_LANES;
 use primitives::transcript::ProverState;
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -88,10 +88,8 @@ fn main() {
 }
 
 /// The true claim on the batch of `inputs`, padded with all-zero inputs, at the instance and the lanes' weights drawn
-/// after their grind: they pin the committed middle states, a polynomial identity of degree `n_log + LANE_BITS` in
-/// them.
-fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> (OutputClaim, F128) {
-    ps.grind(fiat_shamir::grinding_bits((shape.n_log() + LANE_BITS) as u128));
+/// after the commitment.
+fn output_claim(ps: &mut ProverState, shape: Shape, inputs: &[[u64; STATE_LANES]]) -> (OutputClaim, F192) {
     let instance = ps.sample_vec(shape.n_log());
     OutputClaim::of_inputs(shape, inputs, instance, &ps.sample_vec(LANE_BITS))
 }

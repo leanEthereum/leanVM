@@ -14,7 +14,7 @@ pub use crate::hash::STATE_LANES;
 use crate::hash::{KECCAK_PI, KECCAK_RC, KECCAK_RHO, ROUNDS};
 use crate::layout::{K_BITS, KECCAK_FILL1_COL, KECCAK_FLAG_COL, KECCAK_FLAGS, QKECCAK_SLOTS, QKECCAK_SPARE};
 use crate::multilinear::{dot, eq_eval, eq_kernel, log2_ceil, multilinear_eval, poly_eval};
-use crate::transcript::{Transcript, grinding_bits, sumcheck};
+use crate::transcript::{Transcript, sumcheck};
 use crate::{VerifierError, require};
 
 const PACK_BITS: usize = 4;
@@ -357,9 +357,7 @@ fn verify_layer(
         )?;
     }
 
-    // 2] At a random point a pack is one field element, and the polynomial's value a sumcheck claim. The polynomial
-    // has degree PRODUCT_BITS - 1.
-    transcript.grind_check(grinding_bits(PRODUCT_BITS as u128 - 1))?;
+    // 2] At a random point a pack is one field element, and the polynomial's value a sumcheck claim.
     let s = transcript.sample();
     let mu = instance_weights(s);
     let kappa = mu.iter().sum::<E>();
@@ -388,9 +386,7 @@ fn verify_layer(
     }
 
     // 5] `t[k] = sum_j eq[j] T[j + k]`: one claim on the state before chi, then on the round's input through the linear map.
-    // Position `j` is `k` columns along from `along(j, 5 - k)`, which moves the lane and keeps `z`. The next claim is
-    // quadratic in beta.
-    transcript.grind_check(grinding_bits(2))?;
+    // Position `j` is `k` columns along from `along(j, 5 - k)`, which moves the lane and keeps `z`.
     let beta = transcript.sample();
     let lane_weights: [E; STATE_LANES] = std::array::from_fn(|lane| {
         let shifted = |k| eq_lane[along(64 * lane, k) / 64];
@@ -479,10 +475,8 @@ pub(crate) fn verify_keccak(
             && shape.log_steps >= PACK_BITS,
         VerifierError::AnnouncedTableSizes,
     )?;
-    // The first claim, at a random segment, is multilinear in it. In `verify_execution` the segment challenge
-    // closes the verifier message of the word challenges, whose grind `lib.rs`'s const assert bounds.
+    // The first claim, at a random segment, is multilinear in it.
     let segment_bits = log2_ceil(shape.segments() as u64);
-    transcript.grind_check(grinding_bits(segment_bits as u128))?;
     let segment = transcript.samples(segment_bits);
     let point = [&instance[PACK_BITS..], &segment[..]].concat();
     let committed = transcript.next_scalar()?;
@@ -499,7 +493,6 @@ pub(crate) fn verify_keccak(
 
     // Three claims on q_keccak: the inputs' the layers leave, and at `instance` the committed outputs' and the input
     // words'. Batched by the powers of gamma, one sumcheck over the step then the slot, then the 64 slices there.
-    transcript.grind_check(grinding_bits(2))?;
     let gamma = transcript.sample();
     let value = claim.value + gamma * (committed + gamma * input_value);
     let (at, value) = sumcheck(transcript, value, 3, &vec![None; shape.log_steps + shape.slot_bits()])?;

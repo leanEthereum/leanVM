@@ -8,8 +8,8 @@
 //! A row's sum `sum over x of w[x] e[x + 1] e[x + 2]` is taken as
 //! `e[2] (w[0] e[1] + w[1] e[3]) + e[4] (w[2] e[3] + w[3] e[0]) + w[4] (e[0] e[1])`: the two
 //! cofactors are linear in the values, so they are multiplied out on the group's packs and
-//! extended like them, [`WORDS`] words each. A slice then takes nine carry-less products a slot
-//! where the five terms take fifteen, and eight a pack.
+//! extended like them, [`WORDS`] words each. A slice then takes twelve carry-less products a slot
+//! where the five terms take twenty, and twelve a pack.
 
 use primitives::hash::positions::row_positions;
 use verifier::keccak::{BITS, EMBED_BITS};
@@ -21,8 +21,8 @@ use crate::witness::words;
 
 /// Slices to a register, a word each.
 const L: usize = 2 * V::N;
-/// Words of a cofactor, a weight of two words times an embedding.
-const WORDS: usize = 3;
+/// Words of a cofactor, a weight of three words times an embedding.
+const WORDS: usize = 4;
 const _: () = assert!(
     2 * (EMBED_BITS - 1) <= 64,
     "a cofactor's top word times an embedding is more than a word"
@@ -69,9 +69,9 @@ fn extend_group<const F: usize>(v: [&[V; GROUP]; F], mut output: impl FnMut(usiz
 
 /// A cofactor `wa * a + wb * b` on `L` slices' values, a register per word.
 #[inline(always)]
-fn cofactor(a: V, wa: &[V; 2], b: V, wb: &[V; 2]) -> [V; WORDS] {
+fn cofactor(a: V, wa: &[V; 3], b: V, wb: &[V; 3]) -> [V; WORDS] {
     // Per weight word, the even and the odd slices' products.
-    let parts: [[V; 2]; 2] = std::array::from_fn(|k| {
+    let parts: [[V; 2]; 3] = std::array::from_fn(|k| {
         [
             a.clmul::<0x00>(wa[k]).xor(b.clmul::<0x00>(wb[k])),
             a.clmul::<0x11>(wa[k]).xor(b.clmul::<0x11>(wb[k])),
@@ -79,7 +79,7 @@ fn cofactor(a: V, wa: &[V; 2], b: V, wb: &[V; 2]) -> [V; WORDS] {
     });
     let low = |k: usize| parts[k][0].unpacklo(parts[k][1]);
     let high = |k: usize| parts[k][0].high().unpacklo(parts[k][1].high());
-    [low(0), high(0).xor(low(1)), high(1)]
+    [low(0), high(0).xor(low(1)), high(1).xor(low(2)), high(2)]
 }
 
 /// [`skip_row`](crate::kernels::skip_row) over every row and slice of a block, [`L`] slices at a
@@ -94,18 +94,18 @@ pub struct SkipBlock {
     /// Per output of the extension, the cofactors' factors `e[2]` and `e[4]`.
     factors: [[V; 2]; MIXED],
     /// The weights by word: word `k` of position `j` at `weights[k][j]`.
-    weights: [Vec<u64>; 2],
+    weights: [Vec<u64>; 3],
 }
 
 impl SkipBlock {
     /// For blocks summed at the position weights `weights`, as polynomials.
-    pub fn new(weights: &[[u64; 2]]) -> Box<Self> {
+    pub fn new(weights: &[[u64; 3]]) -> Box<Self> {
         Box::new(Self {
             acc: [[V::zero(); WORDS]; 2 * MIXED],
             packs: [[[0; L]; PACKS]; 5],
             cofactors: [[[V::zero(); GROUP]; WORDS]; 2],
             factors: [[V::zero(); 2]; MIXED],
-            weights: [0, 1].map(|k| weights[..BITS].iter().map(|w| w[k]).collect()),
+            weights: [0, 1, 2].map(|k| weights[..BITS].iter().map(|w| w[k]).collect()),
         })
     }
 
@@ -123,7 +123,7 @@ impl SkipBlock {
                         }
                     }
                 }
-                let w = js.map(|j| [0, 1].map(|k| load(self.weights[k][j..].first_chunk().unwrap())));
+                let w = js.map(|j| [0, 1, 2].map(|k| load(self.weights[k][j..].first_chunk().unwrap())));
                 for half in 0..2 {
                     self.run_group(half, &w);
                 }
@@ -133,7 +133,7 @@ impl SkipBlock {
 
     /// Adds group `half` of the packs [`Self::run`] staged, at the row's weights `w`.
     #[inline(always)]
-    fn run_group(&mut self, half: usize, w: &[[V; 2]; 5]) {
+    fn run_group(&mut self, half: usize, w: &[[V; 3]; 5]) {
         let Self {
             acc,
             packs,
@@ -153,7 +153,7 @@ impl SkipBlock {
                 }
             }
         }
-        // The values' walk keeps the cofactors' factors and sums the last term, of two words.
+        // The values' walk keeps the cofactors' factors and sums the last term, of three words.
         extend_group([&e[0], &e[1], &e[2], &e[4]], |i, [e0, e1, e2, e4]| {
             factors[i] = [e2, e4];
             let products = e0.clmul::<0x00>(e1).unpacklo(e0.clmul::<0x11>(e1));
@@ -172,8 +172,8 @@ impl SkipBlock {
         }
     }
 
-    /// The sum at slot `i`. Its sum at the last word offset is under a word, so three words hold it.
-    pub fn get(&self, i: usize) -> [u64; 3] {
+    /// The sum at slot `i`. Its sum at the last word offset is under a word, so four words hold it.
+    pub fn get(&self, i: usize) -> [u64; 4] {
         let [sum @ .., _] = carry::<WORDS, { WORDS + 1 }>(&self.acc[i].map(V::sum));
         sum
     }

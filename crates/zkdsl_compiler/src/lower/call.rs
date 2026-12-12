@@ -467,6 +467,7 @@ impl FnLower<'_> {
         for (_, c) in &substs {
             match c {
                 Expr::Lit(n) => write!(name, "_L{n}"),
+                Expr::WideLit(w) => write!(name, "_L{}", crate::field::decimal(*w)),
                 Expr::GPow(k) => write!(name, "_G{k}"),
                 _ => unreachable!(),
             }
@@ -583,13 +584,14 @@ impl FnLower<'_> {
     }
 
     /// The value a `Const` parameter takes, as the literal that substitutes for
-    /// it: a `GEN ** k` argument stays a g-power, everything else must fold to a
+    /// it: a `GEN ** k` argument stays a g-power, a wide literal stays itself, everything else must fold to a
     /// compile-time integer (a bound name, a const-array element `DEPTH[lvl]`,
     /// `len(...)`, index arithmetic over other `Const` params). `None` when it
     /// does not fold.
     fn const_arg(&self, a: &Expr) -> Option<Expr> {
         Some(match a {
             Expr::Lit(n) => Expr::Lit(*n),
+            Expr::WideLit(w) => Expr::WideLit(*w),
             Expr::Gen => Expr::GPow(1),
             Expr::GPow(k) => Expr::GPow(*k),
             other => Expr::Lit(self.try_const_int(other)?),

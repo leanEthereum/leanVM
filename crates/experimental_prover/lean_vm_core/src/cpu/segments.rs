@@ -27,7 +27,7 @@ use super::hints::{GPow, MAX_CELLS};
 use super::trace::Table;
 use crate::keccak::Steps;
 use parallel::SendPtr;
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 
 /// Cells a range check of a bound up to `2^16` reaches, which no segment owns. It decides how often segments merge,
 /// never what a run computes.
@@ -460,7 +460,7 @@ struct Over {
 /// What a segment did to an overlay cell that the merge replays, in the segment's order.
 enum Event {
     /// A store wrote it.
-    Put(u32, F128),
+    Put(u32, F192),
     /// A `DEREF` equated these two cells, one an overlay cell.
     Link(u32, u32),
     /// A hint or an instruction found it unwritten.
@@ -559,7 +559,7 @@ impl Segment<'_> {
 
     /// `put` on one cell; whether it was linked.
     #[inline(always)]
-    fn store(&mut self, cell: u32, v: F128) -> bool {
+    fn store(&mut self, cell: u32, v: F192) -> bool {
         let own = self.own(cell);
         let c = self.slot(cell);
         let s = c.state;
@@ -577,7 +577,7 @@ impl Segment<'_> {
     }
 
     #[cold]
-    fn spread(&mut self, cell: u32, v: F128) {
+    fn spread(&mut self, cell: u32, v: F192) {
         let mut todo = vec![cell];
         while let Some(c) = todo.pop() {
             for p in self.links.remove(&c).unwrap_or_default() {
@@ -610,11 +610,11 @@ impl Machine for Segment<'_> {
         self.observe(cell).state == State::Written
     }
     #[inline(always)]
-    fn get(&mut self, cell: u32) -> F128 {
+    fn get(&mut self, cell: u32) -> F192 {
         self.observe(cell).word
     }
     #[inline(always)]
-    fn read(&mut self, cell: u32) -> (F128, u32) {
+    fn read(&mut self, cell: u32) -> (F192, u32) {
         self.ensure(cell as usize);
         let c = *self.slot(cell);
         // An unconstrained read, which every proof refuses: the serial rerun reports it.
@@ -622,7 +622,7 @@ impl Machine for Segment<'_> {
         (c.word, self.bump(cell))
     }
     #[inline(always)]
-    fn put(&mut self, cell: u32, v: F128) -> Result<(), ExecError> {
+    fn put(&mut self, cell: u32, v: F192) -> Result<(), ExecError> {
         self.ensure(cell as usize);
         if self.store(cell, v) {
             self.spread(cell, v);

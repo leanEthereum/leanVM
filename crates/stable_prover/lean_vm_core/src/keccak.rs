@@ -10,7 +10,7 @@
 
 use crate::cpu::{from_scalar, to_scalar};
 use keccak_gkr::{Opening, OutputClaim, Shape, Witness};
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use primitives::hash::STATE_LANES;
 use primitives::multilinear::eq_table;
 use primitives::transcript::ProverState;
@@ -45,7 +45,7 @@ pub(crate) fn n_steps_log(n: usize) -> usize {
 /// there (`verifier`'s `keccak_claims`): an `eq` table over [`KECCAK_WORD_BITS`] challenges batches the words, the
 /// output's by bit, the input words' by slot and bit of the committed block. The prover sends nothing: both values
 /// follow from the table's evaluations.
-pub(crate) fn claims(ps: &mut ProverState, tau: &[F128]) -> OutputClaim {
+pub(crate) fn claims(ps: &mut ProverState, tau: &[F192]) -> OutputClaim {
     let weights = eq_table(&ps.sample_vec(KECCAK_WORD_BITS));
     OutputClaim {
         instance: tau.to_vec(),
@@ -55,7 +55,7 @@ pub(crate) fn claims(ps: &mut ProverState, tau: &[F128]) -> OutputClaim {
 }
 
 /// `weights`, a verifier helper, of the word weights `words`, in the prover's field.
-fn scalars(words: &[F128], weights: fn(&[verifier::E]) -> Vec<verifier::E>) -> Vec<F128> {
+fn scalars(words: &[F192], weights: fn(&[verifier::E]) -> Vec<verifier::E>) -> Vec<F192> {
     let words: Vec<_> = words.iter().map(to_scalar).collect();
     weights(&words).into_iter().map(from_scalar).collect()
 }
@@ -109,17 +109,16 @@ mod tests {
             padded.resize(blocks * RATE + 8, 0);
             padded[n] ^= PAD_FIRST;
             padded[blocks * RATE - 1] ^= PAD_LAST;
-            let cells: Vec<F128> = padded
-                .as_chunks::<16>()
-                .0
-                .iter()
-                .map(|c| u128::from_le_bytes(*c).into())
+            let limb = |c: &[u8]| u64::from_le_bytes(c.try_into().unwrap());
+            let cells: Vec<F192> = (padded.as_chunks::<16>().0.iter())
+                .map(|c| F192::new(limb(&c[..8]), limb(&c[8..]), 0))
                 .collect();
             let mut state = [0; STATE_LANES];
             for k in 0..blocks {
                 let block = |c: usize| {
                     if c < 9 {
-                        cells[17 * k / 2 + c].to_limbs()
+                        let cell = cells[17 * k / 2 + c];
+                        [cell.c0, cell.c1]
                     } else {
                         [0; 2]
                     }

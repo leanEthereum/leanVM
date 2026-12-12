@@ -19,7 +19,7 @@ use lean_da::CELLS_PER_ROW;
 use lean_sphincs::{LeanSphincsPublicKey, LeanSphincsSignature};
 use lean_vm_core::cpu::{from_scalar, public_input_bytes, to_scalar};
 use lean_xmss::{LeanXmssPublicKey, LeanXmssSignature};
-use primitives::field::F128;
+use primitives::field::F192;
 use std::sync::{Mutex, PoisonError};
 
 /// Aggregate leanXMSS and leanSPHINCS signatures, blobs and the claims of child proofs, on the prover `P`, also
@@ -109,7 +109,7 @@ pub fn aggregate<P: Prover>(
     // Nothing here verifies a child (see `AGENTS.md`): the replay reads out of its proof the summary `gen_verify`
     // builds the guest's witness from, and fails only on a proof it cannot walk.
     let _span = tracing::info_span!("Replay children").entered();
-    let carried_points: Vec<Vec<F128>> = children
+    let carried_points: Vec<Vec<F192>> = children
         .iter()
         .map(|(_, proof)| proof.defer.bytecode_point.clone())
         .collect();
@@ -119,7 +119,7 @@ pub fn aggregate<P: Prover>(
         .zip(&carried_sums)
         .map(|(point, sums)| DeferredBytecodeClaim::from_sums(point, sums))
         .collect();
-    let public_inputs: Vec<[F128; 2]> = children
+    let public_inputs: Vec<[F192; 2]> = children
         .iter()
         .zip(&carried)
         .map(|((claims, _), defer)| statement_digest(claims, defer))
@@ -152,7 +152,7 @@ pub fn aggregate<P: Prover>(
     );
     hints.push("fiat_shamir_iv", fiat_shamir_iv_scalars().to_vec());
     // Both lists in the guest's order, leanXMSS first: each one's split, its declared claims, then its duplicates.
-    let lists: [Vec<[F128; CLAIM_CELLS]>; 2] = [
+    let lists: [Vec<[F192; CLAIM_CELLS]>; 2] = [
         cover.lean_xmss.signers.iter().map(lean_xmss_claim_cells).collect(),
         cover
             .lean_sphincs
@@ -201,7 +201,7 @@ pub fn aggregate<P: Prover>(
     }
 
     // Each child's fresh claim, the one its verification raises.
-    let fresh_points: Vec<Vec<F128>> = summaries
+    let fresh_points: Vec<Vec<F192>> = summaries
         .iter()
         .map(|summary| summary.bytecode_point.iter().copied().map(from_scalar).collect())
         .collect();
@@ -275,7 +275,10 @@ pub fn aggregate<P: Prover>(
         for i in 0..matrix.n_blobs() {
             for j in 0..CELLS_PER_ROW {
                 let cell = matrix.cell(i, j).expect("a cell of a blob below n_blobs");
-                hints.push("da_symbols", cell.iter().map(|&w| F128::from(w)).collect());
+                hints.push(
+                    "da_symbols",
+                    cell.iter().map(|&w| F192::new(w as u64, (w >> 64) as u64, 0)).collect(),
+                );
             }
         }
     }

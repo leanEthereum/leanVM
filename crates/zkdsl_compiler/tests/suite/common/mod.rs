@@ -1,6 +1,6 @@
 //! Helpers shared by the integration tests, reached as `crate::common::…`.
 
-use primitives::field::F128;
+use primitives::field::F192;
 use zkdsl_compiler::parse;
 
 /// `ast` compiled into the `isa::Program` the provers take.
@@ -8,13 +8,13 @@ pub fn compile(ast: &zkdsl_compiler::Ast) -> isa::Program {
     zkdsl_compiler::compile(ast).into()
 }
 
-/// [`zkdsl_compiler::f128_literal`] of a prover word.
-pub fn f128_literal(x: F128) -> String {
-    zkdsl_compiler::f128_literal(lean_vm_core::cpu::to_scalar(&x))
+/// [`zkdsl_compiler::word_literal`] of a prover word.
+pub fn word_literal(x: F192) -> String {
+    zkdsl_compiler::word_literal(lean_vm_core::cpu::to_scalar(&x))
 }
 
 /// The program's own instruction mix: executed but not proven.
-pub fn mix(src: &str, pi: [F128; 2]) -> [usize; lean_vm_core::cpu::Stats::TABLES.len()] {
+pub fn mix(src: &str, pi: [F192; 2]) -> [usize; lean_vm_core::cpu::Stats::TABLES.len()] {
     lean_vm_core::cpu::execute(&compile(&parse(src).expect("parse")), &[], pi)
         .unwrap()
         .rows()

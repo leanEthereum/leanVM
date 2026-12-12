@@ -2,7 +2,7 @@
 
 //! Proof transport and Fiat-Shamir.
 //!
-//! A proof is bytes read by two cursors until they meet: 16 bytes a scalar, 8 a word. The front cursor reads every
+//! A proof is bytes read by two cursors until they meet: 24 bytes a scalar, 32 a digest, 8 a word. The front cursor reads every
 //! absorbed value, in transcript order. The back cursor reads the Merkle openings from the end, a token at a time: a
 //! row, its words little-endian, or a 32-byte sibling, each the last bytes left. An opening is the rows at the distinct
 //! positions, ascending, then each sibling no path gives, bottom level first, left to right.
@@ -15,7 +15,7 @@ use crate::{VerifierError, require};
 
 const DS_OBSERVE: u64 = 1;
 pub(crate) const DS_POW_NONCE: u64 = 4;
-/// Scalars that wait to be absorbed: four, a scalar taking four rate lanes, its two limbs, a zero lane and a tag.
+/// Scalars that wait to be absorbed: four, a scalar taking four rate lanes, its three limbs and a tag.
 pub const RATE_SCALARS: usize = 4;
 
 /// A duplex sponge over Keccak-f\[1600\], in overwrite mode. The rate is lanes 0..16 and the capacity lanes 16..25. A
@@ -50,7 +50,7 @@ impl Sponge {
     fn duplex(&mut self) {
         self.state[..4 * RATE_SCALARS].fill(0);
         for (i, &(value, tag)) in self.pending[..self.n_pending].iter().enumerate() {
-            self.state[4 * i..4 * i + 4].copy_from_slice(&[value.c0, value.c1, 0, tag]);
+            self.state[4 * i..4 * i + 4].copy_from_slice(&[value.c0, value.c1, value.c2, tag]);
         }
         keccak_f(&mut self.state);
         self.n_pending = 0;
@@ -72,33 +72,31 @@ impl Sponge {
     pub fn sample(&mut self) -> E {
         self.ground.take().unwrap_or_else(|| {
             self.duplex();
-            E::new(self.state[0], self.state[1])
+            self.challenge()
         })
     }
 
-    /// Absorb a grinding nonce and permute: the output's first two lanes are the next challenge, kept for
-    /// [`Self::sample`], and its third lane is returned, the proof of work.
+    /// The challenge a permutation's output gives: its first two cells as words, `cell_0 + y^2 cell_1`, that is
+    /// `sum_(i < 4) lane_i y^i`, whose limbs are `lane_0 + lane_3`, `lane_1 + lane_3` and `lane_2`.
+    fn challenge(&self) -> E {
+        let s = &self.state;
+        E::new(s[0] ^ s[3], s[1] ^ s[3], s[2])
+    }
+
+    /// Absorb a grinding nonce and permute: the output gives the next challenge, kept for [`Self::sample`], and its
+    /// fourth lane is returned, the proof of work. The challenge stays uniform given that lane.
     pub(crate) fn absorb_nonce(&mut self, nonce: E) -> u64 {
         self.absorb(nonce, DS_POW_NONCE);
         self.duplex();
-        self.ground = Some(E::new(self.state[0], self.state[1]));
-        self.state[2]
+        self.ground = Some(self.challenge());
+        self.state[3]
     }
 }
 
-/// Round-by-round target (bits): every verifier message's error, after its grind, is at most `2^-SECURITY_BITS`.
-pub const SECURITY_BITS: u32 = 125;
-
-/// The grind before a verifier message whose round-by-round error is `numerator / |E|`, `|E| = 2^128`: the fewest
-/// bits that bring it to `2^-SECURITY_BITS`. A message of degree `d` in its challenges has numerator `d`.
-pub const fn grinding_bits(numerator: u128) -> u32 {
-    let log = if numerator <= 1 {
-        0
-    } else {
-        u128::BITS - (numerator - 1).leading_zeros()
-    };
-    log.saturating_sub(128 - SECURITY_BITS)
-}
+/// Round-by-round target (bits): every verifier message's error is at most `2^-SECURITY_BITS`. Outside the WHIR
+/// queries, an error is `N L / |E|`, `L < 2^10` the level-0 list (the PCS is list binding), `N < 2^39` (the bus
+/// fingerprint's `2^mu`, `mu <= 38` under the size caps) and `|E| = 2^192`, so no other message grinds.
+pub const SECURITY_BITS: u32 = 128;
 
 /// What a walk read of the proof: its scalars, and each Merkle opening as one whole path per query, in the order
 /// the verifier sampled them.
@@ -164,9 +162,20 @@ impl<'a> Transcript<'a> {
     }
 
     fn next(&mut self) -> Result<E, VerifierError> {
-        let value = E::new(self.word()?.0, self.word()?.0);
+        let value = E::new(self.word()?.0, self.word()?.0, self.word()?.0);
         self.read.scalars.push(value);
         Ok(value)
+    }
+
+    /// A digest, its four words, observed and recorded as its two halves.
+    pub fn next_digest(&mut self) -> Result<Digest, VerifierError> {
+        let digest = Digest(self.bytes()?);
+        let (low, high) = digest.halves();
+        for half in [low, high] {
+            self.read.scalars.push(half);
+            self.sponge.observe(half);
+        }
+        Ok(digest)
     }
 
     pub fn next_scalar(&mut self) -> Result<E, VerifierError> {
@@ -179,7 +188,7 @@ impl<'a> Transcript<'a> {
         (0..count).map(|_| self.next_scalar()).collect()
     }
 
-    /// The nonce is absorbed with its own tag, and the permutation that draws the next challenge must leave its third
+    /// The nonce is absorbed with its own tag, and the permutation that draws the next challenge must leave its fourth
     /// lane with the low `bits` bits zero. A grind of zero bits is nothing: no nonce, no permutation.
     pub fn grind_check(&mut self, bits: u32) -> Result<(), VerifierError> {
         if bits == 0 {
@@ -258,15 +267,14 @@ impl<'a> Transcript<'a> {
         Ok(rows)
     }
 
-    /// returns q(X) := c0 + c1X + c2X^2 + ..., after the round's grind: the round's error is the degree of the whole
-    /// round polynomial, eq factor included, over `|E|`.
+    /// returns q(X) := c0 + c1X + c2X^2 + ...
     pub fn sumcheck_round_poly(
         &mut self,
         count: usize,
         claim: E,
         eq_factor: Option<E>,
     ) -> Result<Vec<E>, VerifierError> {
-        let poly = match eq_factor {
+        Ok(match eq_factor {
             // `q(0) + q(1) == claim`. The transcript contains c0, c2, c3 ...
             None => {
                 let constant = self.next_scalar()?;
@@ -278,9 +286,7 @@ impl<'a> Transcript<'a> {
                 let tail = self.next_scalars(count - 1)?;
                 [vec![claim + eq_factor * tail.iter().sum::<E>()], tail].concat()
             }
-        };
-        self.grind_check(grinding_bits((count - 1 + usize::from(eq_factor.is_some())) as u128))?;
-        Ok(poly)
+        })
     }
 
     /// The cursors meet, nothing of the proof left unread: what the walk read.

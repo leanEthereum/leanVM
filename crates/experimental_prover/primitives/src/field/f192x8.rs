@@ -1,9 +1,10 @@
-//! Eight-element `F128` kernels that never move a word through an integer register.
+//! Eight-element `F192` kernels that never move a word through an integer register.
 //!
-//! On AVX-512 the eight elements live in two plane registers, the [`Weights8`](super::Weights8) layout:
+//! On AVX-512 the eight elements live in three plane registers, the [`Weights8`](super::Weights8) layout:
 //!
 //! ```text
 //!     lo  lane j = [c0, c1] of element 2j        hi  lane j = [c0, c1] of element 2j+1
+//!     c2  qword i = c2 of element i
 //! ```
 //!
 //! With VPCLMULQDQ but no AVX-512 they are two halves of four lanes in the `x4` form, a YMM plane per
@@ -15,7 +16,7 @@
 //! Products accumulate unreduced in [`Acc8`], one reduction per sum rather than per term.
 
 use super::gf2_64::F64;
-use super::gf2_64x2::{F128, F128Unreduced};
+use super::gf2_64x3::{F192, F192Unreduced};
 
 #[cfg(all(
     target_arch = "x86_64",
@@ -23,15 +24,15 @@ use super::gf2_64x2::{F128, F128Unreduced};
     target_feature = "avx2",
     not(target_feature = "avx512f")
 ))]
-pub use avx2::{F64x8, F128x8, Prod8};
+pub use avx2::{F64x8, F192x8, Prod8};
 #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-pub use avx512::{Acc8, F64x8, F128x8};
+pub use avx512::{Acc8, F64x8, F192x8};
 #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
-pub use portable::{F64x8, F128x8, Prod8};
+pub use portable::{F64x8, F192x8, Prod8};
 #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")))]
 pub use sum::Acc8;
 
-/// The unreduced products of eight elements, lane by lane: what [`F128x8::mul_unreduced`] returns.
+/// The unreduced products of eight elements, lane by lane: what [`F192x8::mul_unreduced`] returns.
 /// A sum of them is an XOR, and [`Prod8::reduce_lanes`] reduces each lane on its own.
 #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
 pub type Prod8 = Acc8;
@@ -40,8 +41,8 @@ pub type Prod8 = Acc8;
 #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx2")))]
 mod portable {
     use super::sum::halves;
-    use super::{F64, F128, F128Unreduced};
-    use crate::field::gf2_64x2::{mul_unreduced4, mul4};
+    use super::{F64, F192, F192Unreduced};
+    use crate::field::gf2_64x3::{mul_unreduced4, mul4};
 
     #[inline(always)]
     fn join<T: Copy>(a: [T; 4], b: [T; 4]) -> [T; 8] {
@@ -66,24 +67,24 @@ mod portable {
     /// array of them is still published by the streaming stores where those exist.
     #[derive(Clone, Copy, Debug)]
     #[repr(C, align(64))]
-    pub struct F128x8([F128; 8]);
+    pub struct F192x8([F192; 8]);
 
     // SAFETY: one field, an array of plain elements.
-    unsafe impl crate::Plain for F128x8 {}
+    unsafe impl crate::Plain for F192x8 {}
 
-    impl F128x8 {
+    impl F192x8 {
         #[inline]
-        pub fn splat(r: F128) -> Self {
+        pub fn splat(r: F192) -> Self {
             Self([r; 8])
         }
 
         #[inline]
-        pub fn from_array(e: &[F128; 8]) -> Self {
+        pub fn from_array(e: &[F192; 8]) -> Self {
             Self(*e)
         }
 
         #[inline]
-        pub fn to_array(self) -> [F128; 8] {
+        pub fn to_array(self) -> [F192; 8] {
             self.0
         }
 
@@ -101,7 +102,7 @@ mod portable {
         }
     }
 
-    impl core::ops::Mul for F128x8 {
+    impl core::ops::Mul for F192x8 {
         type Output = Self;
 
         #[inline(always)]
@@ -111,7 +112,7 @@ mod portable {
         }
     }
 
-    impl core::ops::Add for F128x8 {
+    impl core::ops::Add for F192x8 {
         type Output = Self;
 
         #[inline]
@@ -144,7 +145,7 @@ mod portable {
         }
     }
 
-    impl F128x8 {
+    impl F192x8 {
         /// The eight mixed products `self_i * k_i`, unreduced.
         #[inline]
         pub fn mul_base_unreduced(self, k: F64x8) -> Prod8 {
@@ -153,33 +154,33 @@ mod portable {
     }
 
     /// The embedding of the base field.
-    impl From<F64x8> for F128x8 {
+    impl From<F64x8> for F192x8 {
         #[inline]
         fn from(k: F64x8) -> Self {
-            Self(k.0.map(F128::from))
+            Self(k.0.map(F192::from))
         }
     }
 
     /// The unreduced products of eight elements, lane by lane, on a target without the wide multiplier.
     #[derive(Clone, Copy, Debug)]
-    pub struct Prod8([F128Unreduced; 8]);
+    pub struct Prod8([F192Unreduced; 8]);
 
     impl Prod8 {
-        pub const ZERO: Self = Self([F128Unreduced::ZERO; 8]);
+        pub const ZERO: Self = Self([F192Unreduced::ZERO; 8]);
 
         /// The sum of the eight lanes, reduced.
         #[inline]
-        pub fn reduce(self) -> F128 {
+        pub fn reduce(self) -> F192 {
             self.0
                 .into_iter()
-                .fold(F128Unreduced::ZERO, |sum, lane| sum ^ lane)
+                .fold(F192Unreduced::ZERO, |sum, lane| sum ^ lane)
                 .reduce()
         }
 
         /// Every lane reduced on its own.
         #[inline]
-        pub fn reduce_lanes(self) -> F128x8 {
-            F128x8(self.0.map(F128Unreduced::reduce))
+        pub fn reduce_lanes(self) -> F192x8 {
+            F192x8(self.0.map(F192Unreduced::reduce))
         }
     }
 
@@ -206,8 +207,8 @@ mod portable {
 /// The dot-product accumulator on a target without the AVX-512 multiplier.
 #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")))]
 mod sum {
-    use super::{F128, F128Unreduced};
-    use crate::field::gf2_64x2::mul_unreduced4;
+    use super::{F192, F192Unreduced};
+    use crate::field::gf2_64x3::mul_unreduced4;
 
     /// The two quads of eight lanes. Straight-line, so a product's halves stay in registers:
     /// an `array::map` over the halves is not inlined and passes both through memory.
@@ -217,24 +218,24 @@ mod sum {
     }
 
     /// The unreduced sum of eight-element products: one sum, where [`Prod8`](super::Prod8) keeps
-    /// eight. Eight unreduced lanes crowd the NEON register file, and on
+    /// eight. A NEON register file cannot hold eight lanes of three 128-bit coefficients, and on
     /// AVX2 the dot products it sums take their operands straight from memory, with no plane
     /// transpose, so a sum read only whole is kept as one.
     #[derive(Clone, Copy, Debug)]
-    pub struct Acc8(F128Unreduced);
+    pub struct Acc8(F192Unreduced);
 
     impl Acc8 {
-        pub const ZERO: Self = Self(F128Unreduced::ZERO);
+        pub const ZERO: Self = Self(F192Unreduced::ZERO);
 
         #[inline]
-        pub fn reduce(self) -> F128 {
+        pub fn reduce(self) -> F192 {
             self.0.reduce()
         }
     }
 
-    impl From<F128Unreduced> for Acc8 {
+    impl From<F192Unreduced> for Acc8 {
         #[inline]
-        fn from(u: F128Unreduced) -> Self {
+        fn from(u: F192Unreduced) -> Self {
             Self(u)
         }
     }
@@ -247,67 +248,67 @@ mod sum {
     }
 
     #[inline(always)]
-    pub(super) fn dot_ext(x: &[F128; 8], y: &[F128; 8]) -> Acc8 {
+    pub(super) fn dot_ext(x: &[F192; 8], y: &[F192; 8]) -> Acc8 {
         let ((x0, x1), (y0, y1)) = (halves(x), halves(y));
         let sum = mul_unreduced4(x0, y0)
             .into_iter()
             .chain(mul_unreduced4(x1, y1))
-            .fold(F128Unreduced::ZERO, |sum, p| sum ^ p);
+            .fold(F192Unreduced::ZERO, |sum, p| sum ^ p);
         Acc8(sum)
     }
 }
 
 /// `x0 + r * (x0 + x1)`, elementwise.
 #[inline(always)]
-pub fn fold_pairs8_ext(x0: &[F128; 8], x1: &[F128; 8], r: F128) -> [F128; 8] {
-    let a = F128x8::from_array(x0);
-    (a + F128x8::splat(r) * (a + F128x8::from_array(x1))).to_array()
+pub fn fold_pairs8_ext(x0: &[F192; 8], x1: &[F192; 8], r: F192) -> [F192; 8] {
+    let a = F192x8::from_array(x0);
+    (a + F192x8::splat(r) * (a + F192x8::from_array(x1))).to_array()
 }
 
 /// `x0 + r * x0`, elementwise.
 #[inline(always)]
-pub fn fold_lones8_ext(x0: &[F128; 8], r: F128) -> [F128; 8] {
-    let a = F128x8::from_array(x0);
-    (a + F128x8::splat(r) * a).to_array()
+pub fn fold_lones8_ext(x0: &[F192; 8], r: F192) -> [F192; 8] {
+    let a = F192x8::from_array(x0);
+    (a + F192x8::splat(r) * a).to_array()
 }
 
 /// `(sum x0*y0, sum (x0+x1)*(y0+y1))` over eight terms.
 #[inline(always)]
-pub fn msg_terms8_ext(x0: &[F128; 8], x1: &[F128; 8], y0: &[F128; 8], y1: &[F128; 8]) -> (Acc8, Acc8) {
+pub fn msg_terms8_ext(x0: &[F192; 8], x1: &[F192; 8], y0: &[F192; 8], y1: &[F192; 8]) -> (Acc8, Acc8) {
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
     {
-        let (a0, a1) = (F128x8::from_array(x0), F128x8::from_array(x1));
-        let (b0, b1) = (F128x8::from_array(y0), F128x8::from_array(y1));
+        let (a0, a1) = (F192x8::from_array(x0), F192x8::from_array(x1));
+        let (b0, b1) = (F192x8::from_array(y0), F192x8::from_array(y1));
         (a0.mul_unreduced(b0), (a0 + a1).mul_unreduced(b0 + b1))
     }
     #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")))]
     {
-        let xs: [F128; 8] = core::array::from_fn(|j| x0[j] + x1[j]);
-        let ys: [F128; 8] = core::array::from_fn(|j| y0[j] + y1[j]);
+        let xs: [F192; 8] = core::array::from_fn(|j| x0[j] + x1[j]);
+        let ys: [F192; 8] = core::array::from_fn(|j| y0[j] + y1[j]);
         (sum::dot_ext(x0, y0), sum::dot_ext(&xs, &ys))
     }
 }
 
 /// `sum x0*y0` over eight terms.
 #[inline(always)]
-pub fn msg_lone8_ext(x0: &[F128; 8], y0: &[F128; 8]) -> Acc8 {
+pub fn msg_lone8_ext(x0: &[F192; 8], y0: &[F192; 8]) -> Acc8 {
     #[cfg(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f"))]
-    return F128x8::from_array(x0).mul_unreduced(F128x8::from_array(y0));
+    return F192x8::from_array(x0).mul_unreduced(F192x8::from_array(y0));
     #[cfg(not(all(target_arch = "x86_64", target_feature = "vpclmulqdq", target_feature = "avx512f")))]
     sum::dot_ext(x0, y0)
 }
 
 /// The eight mixed products `c * k_i`, unreduced.
 #[inline]
-pub fn mul_base_splat8(c: F128, k: &[F64; 8]) -> Prod8 {
-    F128x8::splat(c).mul_base_unreduced(F64x8::from_array(k))
+pub fn mul_base_splat8(c: F192, k: &[F64; 8]) -> Prod8 {
+    F192x8::splat(c).mul_base_unreduced(F64x8::from_array(k))
 }
 
 /// `out[i] += add[i]` over eight elements.
 #[inline]
-pub fn xor_into8(out: &mut [F128; 8], add: &[F128; 8]) {
+pub fn xor_into8(out: &mut [F192; 8], add: &[F192; 8]) {
     #[cfg(all(target_arch = "x86_64", target_feature = "avx512f"))]
-    for i in 0..2 {
+    for i in 0..3 {
         use crate::simd::{load, store, xor};
         let sum = xor(load(out, i), load(add, i));
         store(out, i, sum);
@@ -329,16 +330,16 @@ pub fn xor_into8(out: &mut [F128; 8], add: &[F128; 8]) {
 mod avx2 {
     use core::arch::x86_64::*;
 
-    use super::{F64, F128};
-    use crate::field::x4::{F64x4, F128x4, Mixed4};
+    use super::{F64, F192};
+    use crate::field::x4::{F64x4, F192x4, Mixed4};
 
     /// Lanes `4h ..= 4h + 3` in half `h`. Line-aligned, as the portable form is.
     #[derive(Clone, Copy, Debug)]
     #[repr(C, align(64))]
-    pub struct F128x8([F128x4; 2]);
+    pub struct F192x8([F192x4; 2]);
 
     // SAFETY: `repr(C)` over vectors that fill the alignment, so no padding and no invalid bit pattern.
-    unsafe impl crate::Plain for F128x8 {}
+    unsafe impl crate::Plain for F192x8 {}
 
     /// Lanes `4h ..= 4h + 3` in half `h`.
     #[derive(Clone, Copy, Debug)]
@@ -352,21 +353,21 @@ mod avx2 {
     #[derive(Clone, Copy, Debug)]
     pub struct Prod8([Mixed4; 2]);
 
-    impl F128x8 {
+    impl F192x8 {
         #[inline(always)]
-        pub fn splat(r: F128) -> Self {
-            Self([F128x4::splat(r); 2])
+        pub fn splat(r: F192) -> Self {
+            Self([F192x4::splat(r); 2])
         }
 
         #[inline(always)]
-        pub fn from_array(e: &[F128; 8]) -> Self {
+        pub fn from_array(e: &[F192; 8]) -> Self {
             let (halves, _) = e.as_chunks::<4>();
-            Self([F128x4::load(&halves[0]), F128x4::load(&halves[1])])
+            Self([F192x4::load(&halves[0]), F192x4::load(&halves[1])])
         }
 
         #[inline(always)]
-        pub fn to_array(self) -> [F128; 8] {
-            let mut out = [F128::ZERO; 8];
+        pub fn to_array(self) -> [F192; 8] {
+            let mut out = [F192::ZERO; 8];
             let (halves, _) = out.as_chunks_mut::<4>();
             self.0[0].store(&mut halves[0]);
             self.0[1].store(&mut halves[1]);
@@ -392,15 +393,15 @@ mod avx2 {
         #[inline(always)]
         pub fn even_odd(a: Self, b: Self) -> (Self, Self) {
             // Per plane, `[x0, x4, x2, x6]` reordered to `[x0, x2, x4, x6]`, and the same for the odd lanes.
-            let split = |x: Self| -> (F128x4, F128x4) {
+            let split = |x: Self| -> (F192x4, F192x4) {
                 let [lo, hi] = x.0.map(|h| h.0);
                 // SAFETY: the module's cfg enables avx2.
                 unsafe {
                     (
-                        F128x4(std::array::from_fn(|k| {
+                        F192x4(std::array::from_fn(|k| {
                             _mm256_permute4x64_epi64::<0xD8>(_mm256_unpacklo_epi64(lo[k], hi[k]))
                         })),
-                        F128x4(std::array::from_fn(|k| {
+                        F192x4(std::array::from_fn(|k| {
                             _mm256_permute4x64_epi64::<0xD8>(_mm256_unpackhi_epi64(lo[k], hi[k]))
                         })),
                     )
@@ -412,47 +413,31 @@ mod avx2 {
 
         /// Eight runs of eight consecutive elements, transposed: `out[j]` lane `p` is `src[8p + j]`.
         #[inline(always)]
-        pub fn load_runs(src: &[F128; 64]) -> [Self; 8] {
-            let at = |p: usize, j: usize| src[8 * p + j..].as_ptr().cast::<__m128i>();
+        pub fn load_runs(src: &[F192; 64]) -> [Self; 8] {
             std::array::from_fn(|j| {
                 Self(std::array::from_fn(|h| {
-                    // Runs `4h + i` and `4h + i + 2` in one register; the unpacks then put lane `i` in qword `i`.
-                    // SAFETY: the module's cfg enables avx2; each address is one element, 16 readable bytes.
-                    let pair = |i: usize| unsafe { _mm256_loadu2_m128i(at(4 * h + i + 2, j), at(4 * h + i, j)) };
-                    let (a, b) = (pair(0), pair(1));
-                    // SAFETY: the module's cfg enables avx2.
-                    F128x4(unsafe { [_mm256_unpacklo_epi64(a, b), _mm256_unpackhi_epi64(a, b)] })
+                    F192x4::load(&std::array::from_fn(|i| src[8 * (4 * h + i) + j]))
                 }))
             })
         }
 
         /// Stores the lanes `a0 b0 a1 b1 … a7 b7`.
         #[inline(always)]
-        pub fn store_interleaved(a: Self, b: Self, dst: &mut [core::mem::MaybeUninit<F128>; 16]) {
-            let q = dst.as_mut_ptr().cast::<__m256i>();
-            for h in 0..2 {
-                let ([a0, a1], [b0, b1]) = (a.0[h].0, b.0[h].0);
-                // SAFETY: the module's cfg enables avx2; `dst` is eight writable 32-byte pairs of elements.
-                unsafe {
-                    // Elements `[x0, x2]` and `[x1, x3]` of each.
-                    let (al, ah) = (_mm256_unpacklo_epi64(a0, a1), _mm256_unpackhi_epi64(a0, a1));
-                    let (bl, bh) = (_mm256_unpacklo_epi64(b0, b1), _mm256_unpackhi_epi64(b0, b1));
-                    _mm256_storeu_si256(q.add(4 * h), _mm256_permute2x128_si256::<0x20>(al, bl));
-                    _mm256_storeu_si256(q.add(4 * h + 1), _mm256_permute2x128_si256::<0x20>(ah, bh));
-                    _mm256_storeu_si256(q.add(4 * h + 2), _mm256_permute2x128_si256::<0x31>(al, bl));
-                    _mm256_storeu_si256(q.add(4 * h + 3), _mm256_permute2x128_si256::<0x31>(ah, bh));
-                }
+        pub fn store_interleaved(a: Self, b: Self, dst: &mut [core::mem::MaybeUninit<F192>; 16]) {
+            let (a, b) = (a.to_array(), b.to_array());
+            for (i, slot) in dst.iter_mut().enumerate() {
+                slot.write(if i % 2 == 0 { a[i / 2] } else { b[i / 2] });
             }
         }
 
         /// Lanes `0..4` and `4..8`.
         #[inline(always)]
-        pub fn halves(self) -> [F128x4; 2] {
+        pub fn halves(self) -> [F192x4; 2] {
             self.0
         }
     }
 
-    impl core::ops::Add for F128x8 {
+    impl core::ops::Add for F192x8 {
         type Output = Self;
 
         #[inline(always)]
@@ -461,7 +446,7 @@ mod avx2 {
         }
     }
 
-    impl core::ops::Mul for F128x8 {
+    impl core::ops::Mul for F192x8 {
         type Output = Self;
 
         #[inline(always)]
@@ -471,10 +456,10 @@ mod avx2 {
     }
 
     /// The embedding of the base field.
-    impl From<F64x8> for F128x8 {
+    impl From<F64x8> for F192x8 {
         #[inline(always)]
         fn from(k: F64x8) -> Self {
-            Self(k.0.map(F128x4::from))
+            Self(k.0.map(F192x4::from))
         }
     }
 
@@ -500,7 +485,7 @@ mod avx2 {
 
         /// The sum of the eight lanes, reduced once.
         #[inline]
-        pub fn reduce(self) -> F128 {
+        pub fn reduce(self) -> F192 {
             let [mut sum, other] = self.0;
             sum ^= other;
             sum.sum()
@@ -508,8 +493,8 @@ mod avx2 {
 
         /// Every lane reduced on its own.
         #[inline(always)]
-        pub fn reduce_lanes(self) -> F128x8 {
-            F128x8(self.0.map(Mixed4::reduce))
+        pub fn reduce_lanes(self) -> F192x8 {
+            F192x8(self.0.map(Mixed4::reduce))
         }
     }
 
@@ -536,31 +521,32 @@ mod avx2 {
 mod avx512 {
     use core::arch::x86_64::*;
 
-    use super::{F64, F128, F128Unreduced};
-    use crate::field::gf2_64x2::x86_64::{fold, mul_by_pairs, pair, reduce_lanes512, times_x512};
+    use super::{F64, F192, F192Unreduced};
+    use crate::field::gf2_64x3::x86_64::{fold, mul_by_pairs, pair, reduce_lanes512};
     use crate::simd::{from_words, load, store, xor};
 
     // The kernels enable avx512bw for `reduce_lanes512`, so the build must have it.
     #[cfg(not(target_feature = "avx512bw"))]
-    compile_error!("the F128x8 kernels need avx512bw, which every CPU with avx512f and vpclmulqdq has");
+    compile_error!("the F192x8 kernels need avx512bw, which every CPU with avx512f and vpclmulqdq has");
 
-    /// Eight elements in their two planes.
+    /// Eight elements in their three planes.
     #[derive(Clone, Copy, Debug)]
     #[repr(C)]
-    pub struct F128x8 {
+    pub struct F192x8 {
         lo: __m512i,
         hi: __m512i,
+        c2: __m512i,
     }
 
-    // SAFETY: `repr(C)` over two vectors, which have no padding and no invalid bit pattern.
-    unsafe impl crate::Plain for F128x8 {}
+    // SAFETY: `repr(C)` over three vectors, which have no padding and no invalid bit pattern.
+    unsafe impl crate::Plain for F192x8 {}
 
     /// The unreduced products of eight elements: the 128-bit coefficients of the even elements, lane
     /// by lane, then those of the odd ones.
     #[derive(Clone, Copy, Debug)]
     pub struct Acc8 {
-        even: [__m512i; 2],
-        odd: [__m512i; 2],
+        even: [__m512i; 3],
+        odd: [__m512i; 3],
     }
 
     /// Eight base-field elements, one per qword.
@@ -587,21 +573,17 @@ mod avx512 {
         }
     }
 
-    impl F128x8 {
-        /// The eight mixed products `self_i * k_i`, unreduced: four carry-less multiplications.
+    impl F192x8 {
+        /// The eight mixed products `self_i * k_i`, unreduced: six carry-less multiplications.
         #[inline(always)]
         pub fn mul_base_unreduced(self, k: F64x8) -> Acc8 {
             // SAFETY: the module is compiled only with the features enabled.
-            let [e0, e1, o0, o1] = unsafe { mul_by_pairs(self.lo, self.hi, k.0) };
-            Acc8 {
-                even: [e0, e1],
-                odd: [o0, o1],
-            }
+            unsafe { mul_base(self, k.0) }
         }
     }
 
     /// The embedding of the base field.
-    impl From<F64x8> for F128x8 {
+    impl From<F64x8> for F192x8 {
         #[inline(always)]
         fn from(k: F64x8) -> Self {
             // SAFETY: the module is compiled only with avx512f enabled.
@@ -611,6 +593,7 @@ mod avx512 {
                 Self {
                     lo: _mm512_unpacklo_epi64(k.0, zero),
                     hi: _mm512_unpackhi_epi64(k.0, zero),
+                    c2: zero,
                 }
             }
         }
@@ -618,33 +601,33 @@ mod avx512 {
 
     impl Acc8 {
         pub const ZERO: Self = Self {
-            even: [from_words([0; 8]); 2],
-            odd: [from_words([0; 8]); 2],
+            even: [from_words([0; 8]); 3],
+            odd: [from_words([0; 8]); 3],
         };
 
         /// The sum of the eight products, reduced.
         #[inline]
-        pub fn reduce(self) -> F128 {
+        pub fn reduce(self) -> F192 {
             // SAFETY: the module is compiled only with the features enabled.
             unsafe { reduce_sum(self) }
         }
 
         /// Every lane reduced on its own.
         #[inline(always)]
-        pub fn reduce_lanes(self) -> F128x8 {
+        pub fn reduce_lanes(self) -> F192x8 {
             // SAFETY: the module is compiled only with the features enabled.
             unsafe { reduce_planes(self) }
         }
     }
 
-    impl From<F128Unreduced> for Acc8 {
+    impl From<F192Unreduced> for Acc8 {
         /// One scalar product, in the first even lane.
         #[inline]
-        fn from(u: F128Unreduced) -> Self {
-            let [c0, c1] = u.coeffs();
+        fn from(u: F192Unreduced) -> Self {
+            let [c0, c1, c2] = u.coeffs();
             let lane = |[lo, hi]: [u64; 2]| from_words([lo, hi, 0, 0, 0, 0, 0, 0]);
             Self {
-                even: [lane(c0), lane(c1)],
+                even: [lane(c0), lane(c1), lane(c2)],
                 odd: Self::ZERO.odd,
             }
         }
@@ -653,7 +636,7 @@ mod avx512 {
     impl core::ops::BitXorAssign for Acc8 {
         #[inline(always)]
         fn bitxor_assign(&mut self, rhs: Self) {
-            for i in 0..2 {
+            for i in 0..3 {
                 self.even[i] = xor(self.even[i], rhs.even[i]);
                 self.odd[i] = xor(self.odd[i], rhs.odd[i]);
             }
@@ -672,63 +655,75 @@ mod avx512 {
 
     #[inline]
     #[target_feature(enable = "avx512f")]
-    fn reduce_sum(acc: Acc8) -> F128 {
+    fn reduce_sum(acc: Acc8) -> F192 {
         let coeffs = core::array::from_fn(|i| {
             let a = _mm512_xor_si512(acc.even[i], acc.odd[i]);
             let half = _mm256_xor_si256(_mm512_castsi512_si256(a), _mm512_extracti64x4_epi64::<1>(a));
             let q = _mm_xor_si128(_mm256_castsi256_si128(half), _mm256_extracti128_si256::<1>(half));
             [_mm_cvtsi128_si64(q) as u64, _mm_extract_epi64::<1>(q) as u64]
         });
-        F128Unreduced::from_coeffs(coeffs).reduce()
+        F192Unreduced::from_coeffs(coeffs).reduce()
     }
 
-    /// Eight consecutive elements, 16 qwords, into their planes: two loads, two 128-bit lane shuffles.
+    /// Eight consecutive elements, 24 qwords, into their planes: three loads, six permutes.
     #[inline]
     #[target_feature(enable = "avx512f")]
-    fn load_planes(e: &[F128; 8]) -> F128x8 {
-        let [z0, z1] = [0, 1].map(|i| load(e, i));
-        // Register `i` holds elements `4i..4i+4`, one per 128-bit lane.
-        F128x8 {
-            lo: _mm512_shuffle_i64x2::<0x88>(z0, z1),
-            hi: _mm512_shuffle_i64x2::<0xDD>(z0, z1),
-        }
+    fn load_planes(e: &[F192; 8]) -> F192x8 {
+        let [z0, z1, z2] = [0, 1, 2].map(|i| load(e, i));
+        // Element i is qwords 3i..3i+3; a permute index 8 + j names qword 8 + j, the third register fills the rest.
+        let lo = _mm512_permutex2var_epi64(z0, _mm512_setr_epi64(0, 1, 6, 7, 12, 13, 0, 0), z1);
+        let lo = _mm512_mask_permutexvar_epi64(lo, 0b1100_0000, _mm512_setr_epi64(0, 0, 0, 0, 0, 0, 2, 3), z2);
+        let hi = _mm512_permutex2var_epi64(z0, _mm512_setr_epi64(3, 4, 9, 10, 15, 0, 0, 0), z1);
+        let hi = _mm512_mask_permutexvar_epi64(hi, 0b1110_0000, _mm512_setr_epi64(0, 0, 0, 0, 0, 0, 5, 6), z2);
+        let c2 = _mm512_permutex2var_epi64(z0, _mm512_setr_epi64(2, 5, 8, 11, 14, 0, 0, 0), z1);
+        let c2 = _mm512_mask_permutexvar_epi64(c2, 0b1110_0000, _mm512_setr_epi64(0, 0, 0, 0, 0, 1, 4, 7), z2);
+        F192x8 { lo, hi, c2 }
     }
 
-    /// The inverse of [`load_planes`]: two permutes, two stores.
+    /// The inverse of [`load_planes`]: six permutes, three stores.
     #[inline]
     #[target_feature(enable = "avx512f")]
-    fn store_planes(p: F128x8, out: &mut [F128; 8]) {
-        let F128x8 { lo, hi } = p;
-        let v0 = _mm512_permutex2var_epi64(lo, _mm512_setr_epi64(0, 1, 8, 9, 2, 3, 10, 11), hi);
-        let v1 = _mm512_permutex2var_epi64(lo, _mm512_setr_epi64(4, 5, 12, 13, 6, 7, 14, 15), hi);
-        store(out, 0, v0);
-        store(out, 1, v1);
+    fn store_planes(p: F192x8, out: &mut [F192; 8]) {
+        let F192x8 { lo, hi, c2 } = p;
+        let v0 = _mm512_permutex2var_epi64(lo, _mm512_setr_epi64(0, 1, 0, 8, 9, 0, 2, 3), hi);
+        let v0 = _mm512_mask_permutexvar_epi64(v0, 0b0010_0100, _mm512_setr_epi64(0, 0, 0, 0, 0, 1, 0, 0), c2);
+        let v1 = _mm512_permutex2var_epi64(lo, _mm512_setr_epi64(0, 10, 11, 0, 4, 5, 0, 12), hi);
+        let v1 = _mm512_mask_permutexvar_epi64(v1, 0b0100_1001, _mm512_setr_epi64(2, 0, 0, 3, 0, 0, 4, 0), c2);
+        let v2 = _mm512_permutex2var_epi64(lo, _mm512_setr_epi64(13, 0, 6, 7, 0, 14, 15, 0), hi);
+        let v2 = _mm512_mask_permutexvar_epi64(v2, 0b1001_0010, _mm512_setr_epi64(0, 5, 0, 0, 6, 0, 0, 7), c2);
+        [v0, v1, v2].into_iter().enumerate().for_each(|(i, v)| store(out, i, v));
     }
 
-    impl F128x8 {
+    impl F192x8 {
         /// One scalar in every element.
         #[inline(always)]
-        pub fn splat(r: F128) -> Self {
+        pub fn splat(r: F192) -> Self {
             // SAFETY: the module is compiled only with avx512f enabled.
-            let lo = unsafe { _mm512_broadcast_i32x4(pair(r.c0, r.c1)) };
-            Self { lo, hi: lo }
+            unsafe {
+                let lo = _mm512_broadcast_i32x4(pair(r.c0, r.c1));
+                Self {
+                    lo,
+                    hi: lo,
+                    c2: _mm512_set1_epi64(r.c2 as i64),
+                }
+            }
         }
 
         #[inline(always)]
-        pub fn from_array(e: &[F128; 8]) -> Self {
+        pub fn from_array(e: &[F192; 8]) -> Self {
             // SAFETY: the module is compiled only with the features enabled.
             unsafe { load_planes(e) }
         }
 
         #[inline(always)]
-        pub fn to_array(self) -> [F128; 8] {
-            let mut out = [F128::ZERO; 8];
+        pub fn to_array(self) -> [F192; 8] {
+            let mut out = [F192::ZERO; 8];
             // SAFETY: the module is compiled only with the features enabled.
             unsafe { store_planes(self, &mut out) };
             out
         }
 
-        /// The eight lane-wise products, unreduced: six carry-less multiplications.
+        /// The eight lane-wise products, unreduced: twelve carry-less multiplications.
         #[inline(always)]
         pub fn mul_unreduced(self, rhs: Self) -> Acc8 {
             // SAFETY: the module is compiled only with the features enabled.
@@ -738,20 +733,24 @@ mod avx512 {
         /// `([a0, a2, a4, a6, b0, b2, b4, b6], [a1, a3, a5, a7, b1, b3, b5, b7])`.
         ///
         /// Even elements are the `lo` plane and odd ones the `hi` plane, so each output plane is one
-        /// 128-bit lane shuffle of two inputs.
+        /// 128-bit lane shuffle of two inputs, and `c2` is one two-source qword permute.
         #[inline(always)]
         pub fn even_odd(a: Self, b: Self) -> (Self, Self) {
             #[inline]
             #[target_feature(enable = "avx512f")]
-            fn kernel(a: F128x8, b: F128x8) -> (F128x8, F128x8) {
+            fn kernel(a: F192x8, b: F192x8) -> (F192x8, F192x8) {
+                let evens = _mm512_setr_epi64(0, 2, 4, 6, 8, 10, 12, 14);
+                let odds = _mm512_setr_epi64(1, 3, 5, 7, 9, 11, 13, 15);
                 (
-                    F128x8 {
+                    F192x8 {
                         lo: _mm512_shuffle_i64x2::<0x88>(a.lo, b.lo),
                         hi: _mm512_shuffle_i64x2::<0xDD>(a.lo, b.lo),
+                        c2: _mm512_permutex2var_epi64(a.c2, evens, b.c2),
                     },
-                    F128x8 {
+                    F192x8 {
                         lo: _mm512_shuffle_i64x2::<0x88>(a.hi, b.hi),
                         hi: _mm512_shuffle_i64x2::<0xDD>(a.hi, b.hi),
+                        c2: _mm512_permutex2var_epi64(a.c2, odds, b.c2),
                     },
                 )
             }
@@ -760,7 +759,7 @@ mod avx512 {
         }
     }
 
-    impl core::ops::Add for F128x8 {
+    impl core::ops::Add for F192x8 {
         type Output = Self;
 
         #[inline(always)]
@@ -768,12 +767,13 @@ mod avx512 {
             Self {
                 lo: xor(self.lo, rhs.lo),
                 hi: xor(self.hi, rhs.hi),
+                c2: xor(self.c2, rhs.c2),
             }
         }
     }
 
     /// The eight lane-wise products.
-    impl core::ops::Mul for F128x8 {
+    impl core::ops::Mul for F192x8 {
         type Output = Self;
 
         #[inline(always)]
@@ -783,39 +783,68 @@ mod avx512 {
         }
     }
 
-    /// The three Karatsuba products of one parity's pair plane, y-folded: `c0 + c1` sits in both
-    /// qwords of the swapped sum, so all three products read one qword per 128-bit lane.
+    /// The Karatsuba operands of one parity: the pair plane, `c0 + c1` in both qwords, and the pair
+    /// plane with that parity's `c2` added to both qwords.
     #[inline]
-    #[target_feature(enable = "avx512f,avx512bw,vpclmulqdq")]
-    fn karatsuba_lanes(a: __m512i, b: __m512i) -> [__m512i; 2] {
-        let a_s = _mm512_xor_si512(a, _mm512_shuffle_epi32::<0x4E>(a));
-        let b_s = _mm512_xor_si512(b, _mm512_shuffle_epi32::<0x4E>(b));
-        let p0 = _mm512_clmulepi64_epi128::<0x00>(a, b);
-        let p1 = _mm512_clmulepi64_epi128::<0x11>(a, b);
-        let p01 = _mm512_clmulepi64_epi128::<0x00>(a_s, b_s);
-        fold(p0, p1, p01, |x, y| _mm512_xor_si512(x, y), |p| times_x512(p))
+    #[target_feature(enable = "avx512f")]
+    fn karatsuba_operands(pairs: __m512i, c2_dup: __m512i) -> (__m512i, __m512i, __m512i) {
+        let swapped = _mm512_shuffle_epi32::<0x4E>(pairs);
+        (pairs, _mm512_xor_si512(pairs, swapped), _mm512_xor_si512(pairs, c2_dup))
     }
 
-    /// The eight lane-wise products, unreduced: six carry-less multiplications.
+    /// The six Karatsuba products of one parity, y-folded.
     #[inline]
-    #[target_feature(enable = "avx512f,avx512bw,vpclmulqdq")]
-    fn mul(a: F128x8, b: F128x8) -> Acc8 {
+    #[target_feature(enable = "avx512f,vpclmulqdq")]
+    fn karatsuba_lanes(
+        (ap, a_s, a_t): (__m512i, __m512i, __m512i),
+        a2: __m512i,
+        (bp, b_s, b_t): (__m512i, __m512i, __m512i),
+        b2: __m512i,
+    ) -> [__m512i; 3] {
+        let p0 = _mm512_clmulepi64_epi128::<0x00>(ap, bp);
+        let p1 = _mm512_clmulepi64_epi128::<0x11>(ap, bp);
+        let p2 = _mm512_clmulepi64_epi128::<0x00>(a2, b2);
+        let p01 = _mm512_clmulepi64_epi128::<0x00>(a_s, b_s);
+        let p02 = _mm512_clmulepi64_epi128::<0x00>(a_t, b_t);
+        let p12 = _mm512_clmulepi64_epi128::<0x11>(a_t, b_t);
+        fold(p0, p1, p2, p01, p02, p12, |x, y| _mm512_xor_si512(x, y))
+    }
+
+    /// The eight lane-wise products, unreduced: twelve carry-less multiplications.
+    #[inline]
+    #[target_feature(enable = "avx512f,vpclmulqdq")]
+    fn mul(a: F192x8, b: F192x8) -> Acc8 {
+        // Each parity's c2 in both qwords of its lane.
+        let (a2e, a2o) = (_mm512_shuffle_epi32::<0x44>(a.c2), _mm512_shuffle_epi32::<0xEE>(a.c2));
+        let (b2e, b2o) = (_mm512_shuffle_epi32::<0x44>(b.c2), _mm512_shuffle_epi32::<0xEE>(b.c2));
         Acc8 {
-            even: karatsuba_lanes(a.lo, b.lo),
-            odd: karatsuba_lanes(a.hi, b.hi),
+            even: karatsuba_lanes(karatsuba_operands(a.lo, a2e), a2e, karatsuba_operands(b.lo, b2e), b2e),
+            odd: karatsuba_lanes(karatsuba_operands(a.hi, a2o), a2o, karatsuba_operands(b.hi, b2o), b2o),
+        }
+    }
+
+    /// The eight mixed products by the words of `k`, unreduced: six carry-less multiplications.
+    #[inline]
+    #[target_feature(enable = "avx512f,vpclmulqdq")]
+    fn mul_base(a: F192x8, k: __m512i) -> Acc8 {
+        let [e0, e1, o0, o1, e2, o2] = mul_by_pairs(a.lo, a.hi, a.c2, k);
+        Acc8 {
+            even: [e0, e1, e2],
+            odd: [o0, o1, o2],
         }
     }
 
     /// Reduce every lane back to planes.
     #[inline]
     #[target_feature(enable = "avx512f,avx512bw")]
-    fn reduce_planes(acc: Acc8) -> F128x8 {
-        let [d0e, d1e] = acc.even;
-        let [d0o, d1o] = acc.odd;
+    fn reduce_planes(acc: Acc8) -> F192x8 {
+        let [d0e, d1e, d2e] = acc.even;
+        let [d0o, d1o, d2o] = acc.odd;
         let red = |x, y| reduce_lanes512(_mm512_unpacklo_epi64(x, y), _mm512_unpackhi_epi64(x, y));
-        F128x8 {
+        F192x8 {
             lo: red(d0e, d1e),
             hi: red(d0o, d1o),
+            c2: red(d2e, d2o),
         }
     }
 }
@@ -827,12 +856,12 @@ mod tests {
 
     #[test]
     fn kernels_match_the_scalar_forms() {
-        let mut rng = StdRng::seed_from_u64(0xF128_0008);
+        let mut rng = StdRng::seed_from_u64(0xF192_0008);
         for _ in 0..200 {
-            let x0: [F128; 8] = rng.random();
-            let x1: [F128; 8] = rng.random();
-            let y0: [F128; 8] = rng.random();
-            let y1: [F128; 8] = rng.random();
+            let x0: [F192; 8] = rng.random();
+            let x1: [F192; 8] = rng.random();
+            let y0: [F192; 8] = rng.random();
+            let y1: [F192; 8] = rng.random();
             let k0: [F64; 8] = rng.random();
             let k1: [F64; 8] = rng.random();
             let r = rng.random();
@@ -843,11 +872,11 @@ mod tests {
             );
             assert_eq!(fold_lones8_ext(&x0, r), core::array::from_fn(|j| x0[j] + r * x0[j]));
 
-            let dot = |x: &[F128; 8], y: &[F128; 8]| (0..8).map(|j| x[j] * y[j]).sum();
+            let dot = |x: &[F192; 8], y: &[F192; 8]| (0..8).map(|j| x[j] * y[j]).sum();
             let (u0, u2) = msg_terms8_ext(&x0, &x1, &y0, &y1);
             assert_eq!(u0.reduce(), dot(&x0, &y0));
-            let xs: [F128; 8] = core::array::from_fn(|j| x0[j] + x1[j]);
-            let ys: [F128; 8] = core::array::from_fn(|j| y0[j] + y1[j]);
+            let xs: [F192; 8] = core::array::from_fn(|j| x0[j] + x1[j]);
+            let ys: [F192; 8] = core::array::from_fn(|j| y0[j] + y1[j]);
             assert_eq!(u2.reduce(), dot(&xs, &ys));
             assert_eq!(msg_lone8_ext(&x0, &y0).reduce(), dot(&x0, &y0));
 
@@ -862,18 +891,18 @@ mod tests {
             assert_eq!(sum, core::array::from_fn(|j| x0[j] + x1[j]));
 
             let (xa, xb, xc) = (
-                F128x8::from_array(&x0),
-                F128x8::from_array(&x1),
-                F128x8::from_array(&y0),
+                F192x8::from_array(&x0),
+                F192x8::from_array(&x1),
+                F192x8::from_array(&y0),
             );
             assert_eq!(xa.to_array(), x0);
-            assert_eq!(F128x8::splat(r).to_array(), [r; 8]);
+            assert_eq!(F192x8::splat(r).to_array(), [r; 8]);
             assert_eq!((xa + xb).to_array(), core::array::from_fn(|j| x0[j] + x1[j]));
             assert_eq!((xa * xb).to_array(), core::array::from_fn(|j| x0[j] * x1[j]));
             let sum = (xa.mul_unreduced(xb) ^ xc.mul_unreduced(xa)).reduce_lanes();
             assert_eq!(sum.to_array(), core::array::from_fn(|j| x0[j] * x1[j] + y0[j] * x0[j]));
             assert_eq!(xa.mul_unreduced(xb).reduce(), dot(&x0, &x1));
-            let (even, odd) = F128x8::even_odd(xa, xb);
+            let (even, odd) = F192x8::even_odd(xa, xb);
             assert_eq!(
                 even.to_array(),
                 core::array::from_fn(|j| if j < 4 { x0[2 * j] } else { x1[2 * (j - 4)] })
@@ -890,7 +919,7 @@ mod tests {
             ))]
             {
                 let mut stored = [core::mem::MaybeUninit::uninit(); 16];
-                F128x8::store_interleaved(even, odd, &mut stored);
+                F192x8::store_interleaved(even, odd, &mut stored);
                 // SAFETY: `store_interleaved` writes all sixteen.
                 let stored = unsafe { stored.assume_init_ref() };
                 assert_eq!(
@@ -899,18 +928,18 @@ mod tests {
                 );
                 let [lo, hi] = xa.halves();
                 assert_eq!([lo.to_array(), hi.to_array()].concat(), x0);
-                let runs: [F128; 64] = rng.random();
-                for (j, run) in F128x8::load_runs(&runs).iter().enumerate() {
+                let runs: [F192; 64] = rng.random();
+                for (j, run) in F192x8::load_runs(&runs).iter().enumerate() {
                     assert_eq!(run.to_array(), core::array::from_fn(|p| runs[8 * p + j]));
                 }
             }
 
             let (ka, kb) = (F64x8::from_array(&k0), F64x8::from_array(&k1));
             assert_eq!(
-                F128x8::from(ka + kb).to_array(),
-                core::array::from_fn(|j| F128::from(k0[j] + k1[j]))
+                F192x8::from(ka + kb).to_array(),
+                core::array::from_fn(|j| F192::from(k0[j] + k1[j]))
             );
-            assert_eq!(F128x8::from(ka).to_array(), k0.map(F128::from));
+            assert_eq!(F192x8::from(ka).to_array(), k0.map(F192::from));
             assert_eq!(
                 xa.mul_base_unreduced(ka).reduce_lanes().to_array(),
                 core::array::from_fn(|j| x0[j].mul_base(k0[j]))

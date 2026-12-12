@@ -5,13 +5,13 @@
 // Modifications copyright 2026 Succinct Labs, Benedikt Bunz, William Wang
 // SPDX-License-Identifier: Apache-2.0 OR MIT
 //
-// The module is the rectangular (f = 64, e = 128) generalization of binius64's
+// The module is the rectangular (f = 64, e = 192) generalization of binius64's
 // DP24 ring switch described in the ring-switching-generalized note.
 
 //! Ring-switching reduction for the 64-bit transition: F_2 to K = GF(2^64)
-//! packing, opened over E = GF(2^128) = K\[y\]/(y^2 + x*y + 1) ([`F128`]).
+//! packing, opened over E = GF(2^192) = K\[y\]/(y^3 + y + 1) ([`F192`]).
 //!
-//! With f = 64 (packing degree over F_2) and e = 128 (opening degree), this
+//! With f = 64 (packing degree over F_2) and e = 192 (opening degree), this
 //! converts one evaluation claim on
 //! the bit-witness MLE at an E-point into a WHIR sumcheck claim on the
 //! packed multilinear (a `Vec<F64>`, one word per 64 bits, see
@@ -21,7 +21,7 @@
 //! ## Rectangular shape
 //!
 //! - `s_hat_v` has 64 entries (one per packing bit), each an E element; its
-//!   tensor-algebra transpose `s_hat_u = (t_i)` has 128 K-entries. A random
+//!   tensor-algebra transpose `s_hat_u = (t_i)` has 192 K-entries. A random
 //!   `F_2`-linear map batches all coordinates directly.
 //! - **No "7 = 6 + 1" prefix split**: with 64-bit packing the packed prefix
 //!   is exactly the 6-bit skip domain, so every coordinate outside it is an
@@ -63,7 +63,7 @@
 
 use primitives::bit_fold::{BLOCK, BitFold};
 use primitives::field::xor_into8;
-use primitives::field::{F64, F128, mul4};
+use primitives::field::{F64, F192, mul4};
 use primitives::transcript::ProverState;
 
 use super::pack::PACKING_WIDTH;
@@ -85,7 +85,7 @@ pub(crate) const MAP_CHALLENGES: usize = 16;
 /// `sum_w weights[w]·t_w = sum_j x^j·Phi(y_j)` for the row
 /// view `y` and the column view `t` of the same tensor-algebra element. That
 /// identity is what lets a verifier evaluate the batched claim from `Phi`'s
-/// sixteen challenges instead of the 128 weights; the recursion guest does exactly
+/// sixteen challenges instead of the 192 weights; the recursion guest does exactly
 /// that. Expanding puts one term at every Frobenius exponent `0..64`:
 /// `Phi(v) = sum_{k<64} C_k·v^(2^k)` with `C_{8p+b} = f_p·g_b^(2^(8p))`.
 ///
@@ -97,12 +97,11 @@ pub(crate) const MAP_CHALLENGES: usize = 16;
 /// `V_k = sum_w b_w^(2^k)·delta_w`. Writing `w = 64j + i` and `b_w = x^i·Y^j`,
 ///
 /// ```text
-/// V_k = R_{0,k} + Y^(2^k)·R_{1,k},   R_{j,k} = sum_{i<64} x^(i·2^k)·delta_{64j+i} in K.
+/// V_k = R_{0,k} + Y^(2^k)·R_{1,k} + Y^(2^(k+1))·R_{2,k},   R_{j,k} = sum_{i<64} x^(i·2^k)·delta_{64j+i} in K.
 /// ```
 ///
-/// `Y^(2^k)` is not in `K` (squaring is a bijection of `K`, so `Y^(2^k) in K`
-/// would force `Y in K`), and `[E:K] = 2`, so `{1, Y^(2^k)}` is a `K`-basis:
-/// `V_k = 0` forces both `R_{j,k} = 0`. At fixed `j` those 64 equations say that the polynomial
+/// Squaring is a field automorphism fixing `K`, and `{1, Y, Y^2}` is a `K`-basis (`[E:K] = 3`), so
+/// `{1, Y^(2^k), Y^(2^(k+1))}` is one too: `V_k = 0` forces every `R_{j,k} = 0`. At fixed `j` those 64 equations say that the polynomial
 /// `D_j(U) = sum_{i<64} delta_{64j+i}·U^i`, of degree at most 63, vanishes at
 /// `x, x^2, x^4, ..., x^(2^63)`. Those are 64 distinct points, since `x` has
 /// degree 64 over `F_2`, so `D_j = 0` and `delta = 0`. Hence some `V_k != 0`.
@@ -114,24 +113,24 @@ pub(crate) const MAP_CHALLENGES: usize = 16;
 /// `crates/verifier/tests/whir_table`).
 ///
 /// The 64 terms are also the floor: the weights must separate any nonzero
-/// error on the 128 transposed `K`-columns, which is `|S|` `E`-equations, i.e.
-/// `2·|S|` `K`-equations, in `128` `K`-unknowns, and with `2·|S| < 128` a
+/// error on the 192 transposed `K`-columns, which is `|S|` `E`-equations, i.e.
+/// `3·|S|` `K`-equations, in `192` `K`-unknowns, and with `3·|S| < 192` a
 /// nonzero error lies in the kernel for EVERY coefficient choice and passes
 /// with probability one.
-pub(crate) fn build_coordinate_weights(challenges: &[F128; MAP_CHALLENGES]) -> [F128; DEGREE_E] {
+pub(crate) fn build_coordinate_weights(challenges: &[F192; MAP_CHALLENGES]) -> [F192; DEGREE_E] {
     std::array::from_fn(|w| apply_map(coordinate_basis(w), challenges))
 }
 
 /// `Phi(value)` of [`build_coordinate_weights`], stage by stage.
-fn apply_map(value: F128, challenges: &[F128; MAP_CHALLENGES]) -> F128 {
+fn apply_map(value: F192, challenges: &[F192; MAP_CHALLENGES]) -> F192 {
     let (f, g) = challenges.split_at(MAP_CHALLENGES / 2);
     let mut frobenius = value;
-    let mut psi = F128::ZERO;
+    let mut psi = F192::ZERO;
     for &g_b in g {
         psi += g_b * frobenius;
         frobenius = frobenius.square();
     }
-    let mut phi = F128::ZERO;
+    let mut phi = F192::ZERO;
     for &f_p in f {
         phi += f_p * psi;
         for _ in 0..8 {
@@ -143,7 +142,7 @@ fn apply_map(value: F128, challenges: &[F128; MAP_CHALLENGES]) -> F128 {
 
 /// Sample the map's challenges, `f_0..f_7` then `g_0..g_7`, after every ring-switch message has
 /// been bound.
-pub(crate) fn sample_map_challenges(ch: &mut ProverState) -> [F128; MAP_CHALLENGES] {
+pub(crate) fn sample_map_challenges(ch: &mut ProverState) -> [F192; MAP_CHALLENGES] {
     std::array::from_fn(|_| ch.sample())
 }
 
@@ -162,11 +161,11 @@ pub(crate) fn sample_map_challenges(ch: &mut ProverState) -> [F128; MAP_CHALLENG
 /// for `i in 0..64` (bit i = polynomial-basis coordinate of the u64).
 ///
 /// A caller whose reduction already produced these passes them in, so this is the reference for tests and the unprepared fallback.
-pub fn fold_1b_rows(packed_witness: &[F64], suffix_tensor: &[F128]) -> [F128; PACKING_WIDTH] {
+pub fn fold_1b_rows(packed_witness: &[F64], suffix_tensor: &[F192]) -> [F192; PACKING_WIDTH] {
     assert_eq!(packed_witness.len(), suffix_tensor.len());
     parallel::fold_reduce(
         packed_witness.len(),
-        || [F128::ZERO; PACKING_WIDTH],
+        || [F192::ZERO; PACKING_WIDTH],
         |acc, i| {
             let w = suffix_tensor[i];
             let mut bits = packed_witness[i].0;
@@ -181,7 +180,7 @@ pub fn fold_1b_rows(packed_witness: &[F64], suffix_tensor: &[F128]) -> [F128; PA
 
 /// XOR-reduce two per-worker partial accumulators of the bit-slice folds
 /// (E addition is XOR, so the reduction order does not matter).
-fn xor_accs(mut a: [F128; PACKING_WIDTH], b: [F128; PACKING_WIDTH]) -> [F128; PACKING_WIDTH] {
+fn xor_accs(mut a: [F192; PACKING_WIDTH], b: [F192; PACKING_WIDTH]) -> [F192; PACKING_WIDTH] {
     for (av, bv) in a.iter_mut().zip(b.iter()) {
         *av += *bv;
     }
@@ -196,13 +195,14 @@ fn xor_accs(mut a: [F128; PACKING_WIDTH], b: [F128; PACKING_WIDTH]) -> [F128; PA
 ///
 /// Naive reference: a per-position bit-scan.
 #[cfg(test)]
-pub fn fold_ext_elems_naive(suffix_tensor: &[F128], coordinate_weights: &[F128; DEGREE_E]) -> Vec<F128> {
+pub fn fold_ext_elems_naive(suffix_tensor: &[F192], coordinate_weights: &[F192; DEGREE_E]) -> Vec<F192> {
     parallel::map_collect(suffix_tensor.len(), |i| {
-        let mut bits = u128::from(suffix_tensor[i]);
-        let mut acc = F128::ZERO;
-        while bits != 0 {
-            acc += coordinate_weights[bits.trailing_zeros() as usize];
-            bits &= bits - 1;
+        let mut acc = F192::ZERO;
+        for (limb, mut bits) in suffix_tensor[i].to_limbs().into_iter().enumerate() {
+            while bits != 0 {
+                acc += coordinate_weights[64 * limb + bits.trailing_zeros() as usize];
+                bits &= bits - 1;
+            }
         }
         acc
     })
@@ -214,7 +214,7 @@ pub fn fold_ext_elems_naive(suffix_tensor: &[F128], coordinate_weights: &[F128; 
 /// `rs_eq_ind` vector per claim. The map already contains the claim's batching
 /// scalar, so combining several claims needs only additions.
 pub(crate) struct DeferredRingSwitchOutput {
-    pub(crate) batched_sumcheck_claim: F128,
+    pub(crate) batched_sumcheck_claim: F192,
     pub(crate) weight: RingWeight,
 }
 
@@ -222,26 +222,28 @@ pub(crate) struct DeferredRingSwitchOutput {
 /// value on every coordinate basis element of `E`.
 #[derive(Clone)]
 pub(crate) struct RingWeight {
-    weights: [F128; DEGREE_E],
-    point: Vec<F128>,
+    weights: [F192; DEGREE_E],
+    point: Vec<F192>,
 }
 
 /// A [`RingWeight`] ready to fill its values: the factored `eq(point, ·)` and `Phi` as bit folds.
 pub(crate) struct RingFold {
-    eq_lo: Vec<F128>,
-    eq_hi: Vec<F128>,
-    /// The weights of a product's 128 bits, to fold 64 products at a time.
-    fold: BitFold,
+    eq_lo: Vec<F192>,
+    eq_hi: Vec<F192>,
+    /// The weights of a product's 192 bits, its first 128 then its last 64, to fold 64 products at a time.
+    fold: (BitFold, BitFold),
 }
 
 /// The `w`-th `F_2`-coordinate basis element of `E`: bits 0..64 are K's power
-/// basis, and bits 64..128 shift it by Y.
-pub(crate) fn coordinate_basis(w: usize) -> F128 {
-    F128::from(1u128 << w)
+/// basis, bits 64..128 shift it by Y, and bits 128..192 by Y^2.
+pub(crate) fn coordinate_basis(w: usize) -> F192 {
+    let mut limbs = [0; 3];
+    limbs[w / 64] = 1 << (w % 64);
+    F192::from_limbs(limbs)
 }
 
 impl RingWeight {
-    pub(crate) fn new(weights: [F128; DEGREE_E], point: Vec<F128>) -> Self {
+    pub(crate) fn new(weights: [F192; DEGREE_E], point: Vec<F192>) -> Self {
         Self { weights, point }
     }
 
@@ -251,17 +253,17 @@ impl RingWeight {
         RingFold {
             eq_lo,
             eq_hi,
-            fold: BitFold::new(&self.weights),
+            fold: (BitFold::new(&self.weights[..128]), BitFold::new(&self.weights[128..])),
         }
     }
 
-    pub(crate) fn point(&self) -> &[F128] {
+    pub(crate) fn point(&self) -> &[F192] {
         &self.point
     }
 
     /// `Phi(value)`.
-    pub(crate) fn apply(&self, value: F128) -> F128 {
-        let mut acc = F128::ZERO;
+    pub(crate) fn apply(&self, value: F192) -> F192 {
+        let mut acc = F192::ZERO;
         for (limb, word) in value.to_limbs().into_iter().enumerate() {
             let mut bits = word;
             while bits != 0 {
@@ -275,7 +277,7 @@ impl RingWeight {
 
 impl RingFold {
     /// `out[j] += Phi(eq(point, start + j))`.
-    pub(crate) fn add_chunk(&self, start: usize, out: &mut [F128]) {
+    pub(crate) fn add_chunk(&self, start: usize, out: &mut [F192]) {
         let block_len = self.eq_lo.len();
         assert!(start + out.len() <= block_len * self.eq_hi.len());
         let mut done = 0;
@@ -291,10 +293,10 @@ impl RingFold {
 
     /// `out[j] += Phi(e_lo[j] * e_hi)`, 64 products at a time through the bit fold.
     #[inline]
-    fn fold_products(&self, e_lo: &[F128], e_hi: F128, out: &mut [F128]) {
+    fn fold_products(&self, e_lo: &[F192], e_hi: F192, out: &mut [F192]) {
         debug_assert_eq!(e_lo.len(), out.len());
-        let mut rows = [[0u64; 2]; BLOCK];
-        let mut folded = [F128::ZERO; BLOCK];
+        let mut rows = [[0u64; 3]; BLOCK];
+        let mut folded = [F192::ZERO; BLOCK];
         for (e_lo, out) in e_lo.chunks(BLOCK).zip(out.chunks_mut(BLOCK)) {
             let n = e_lo.len();
             let (lo4, lo_r) = e_lo.as_chunks::<4>();
@@ -306,8 +308,11 @@ impl RingFold {
             for (j, &e_lo) in lo_r.iter().enumerate() {
                 rows[4 * lo4.len() + j] = (e_lo * e_hi).to_limbs();
             }
-            let rows = primitives::cast_slice::<[u64; 2], [u8; 16]>(&rows);
-            self.fold.fold_block(&rows[..n], &mut folded);
+            let bytes = primitives::cast_slice::<[u64; 3], [u8; 24]>(&rows[..n]);
+            let head: Vec<[u8; 16]> = bytes.iter().map(|row| *row.first_chunk().expect("24 bytes")).collect();
+            let tail: Vec<[u8; 8]> = bytes.iter().map(|row| *row.last_chunk().expect("24 bytes")).collect();
+            let (head_fold, tail_fold) = &self.fold;
+            head_fold.fold_block_pair(tail_fold, &head, &tail, &mut folded);
             let (out8, out_r) = out.as_chunks_mut::<8>();
             for (o, f) in out8.iter_mut().zip(folded.as_chunks::<8>().0) {
                 xor_into8(o, f);
@@ -323,8 +328,8 @@ impl RingFold {
 /// The batching scalar is baked into both the target and the map.
 pub(crate) fn prove_finish_deferred(
     state: RingSwitchProveState,
-    coordinate_weights: &[F128; DEGREE_E],
-    lambda: F128,
+    coordinate_weights: &[F192; DEGREE_E],
+    lambda: F192,
 ) -> DeferredRingSwitchOutput {
     let s_hat_u = transpose_s_hat(&state.s_hat_v);
     let sumcheck_claim = inner_product_base_ext(&s_hat_u, coordinate_weights);
@@ -337,7 +342,7 @@ pub(crate) fn prove_finish_deferred(
 
 /// The dense weight of several deferred claims, accumulated into `out`: the reference for tests.
 #[cfg(test)]
-pub(crate) fn combine_deferred_chunk(outputs: &[DeferredRingSwitchOutput], out: &mut [F128]) {
+pub(crate) fn combine_deferred_chunk(outputs: &[DeferredRingSwitchOutput], out: &mut [F192]) {
     for claim in outputs {
         claim.weight.fold().add_chunk(0, out);
     }
@@ -353,7 +358,7 @@ fn split_n_lo(n: usize) -> usize {
 /// (LSB-first indexing, matching `eq_table_serial`). Materializes
 /// `2^n_lo + 2^(n - n_lo)` entries instead of `2^n`; field multiplication is
 /// exact, so the reconstructed entries are bit-identical to the full build.
-fn build_eq_split_ext(point: &[F128]) -> (Vec<F128>, Vec<F128>) {
+fn build_eq_split_ext(point: &[F192]) -> (Vec<F192>, Vec<F192>) {
     let n_lo = split_n_lo(point.len());
     (eq_table_serial(&point[..n_lo]), eq_table_serial(&point[n_lo..]))
 }
@@ -370,8 +375,8 @@ fn build_eq_split_ext(point: &[F128]) -> (Vec<F128>, Vec<F128>) {
 /// that barrier.
 #[derive(Clone)]
 pub struct RingSwitchProveState {
-    s_hat_v: [F128; PACKING_WIDTH],
-    point: Vec<F128>,
+    s_hat_v: [F192; PACKING_WIDTH],
+    point: Vec<F192>,
 }
 
 /// Phase 1 of the ring-switch prover: get `s_hat_v`, the 64 bit-slice values at
@@ -385,8 +390,8 @@ pub struct RingSwitchProveState {
 /// stop short of `2^|suffix_point|` words, zero past it.
 pub fn prove_prepare(
     packed_witness: &[F64],
-    suffix_point: &[F128],
-    precomputed_s_hat_v: Option<&[F128]>,
+    suffix_point: &[F192],
+    precomputed_s_hat_v: Option<&[F192]>,
 ) -> RingSwitchProveState {
     assert!(
         packed_witness.len() <= 1usize << suffix_point.len(),
@@ -398,7 +403,7 @@ pub fn prove_prepare(
             let (eq_lo, eq_hi) = build_eq_split_ext(suffix_point);
             let mask = eq_lo.len() - 1;
             let shift = eq_lo.len().trailing_zeros();
-            let full: Vec<F128> = parallel::map_collect(packed_witness.len(), |y| eq_lo[y & mask] * eq_hi[y >> shift]);
+            let full: Vec<F192> = parallel::map_collect(packed_witness.len(), |y| eq_lo[y & mask] * eq_hi[y >> shift]);
             fold_1b_rows(packed_witness, &full)
         }
     };
@@ -423,7 +428,7 @@ mod tests {
     #[test]
     fn deferred_batch_matches_materialized_weights() {
         let mut rng = StdRng::seed_from_u64(0xdec0_de01_2345_6789);
-        let point: Vec<F128> = (0..10).map(|_| rng.random()).collect();
+        let point: Vec<F192> = (0..10).map(|_| rng.random()).collect();
         let coordinate_weights = rng.random();
         let lambdas = [rng.random(), rng.random()];
         let states = (0..2)
@@ -435,7 +440,7 @@ mod tests {
 
         // Reference: one dense weight vector per claim, combined afterwards.
         let dense_basis = fold_ext_elems_naive(&eq_table_serial(&point), &coordinate_weights);
-        let expected_target: F128 = states
+        let expected_target: F192 = states
             .iter()
             .zip(lambdas)
             .map(|(state, lambda)| {
@@ -452,8 +457,8 @@ mod tests {
             .zip(lambdas)
             .map(|(state, lambda)| prove_finish_deferred(state, &coordinate_weights, lambda))
             .collect::<Vec<_>>();
-        let deferred_target = deferred.iter().map(|out| out.batched_sumcheck_claim).sum::<F128>();
-        let mut deferred_basis = vec![F128::ZERO; expected_basis.len()];
+        let deferred_target = deferred.iter().map(|out| out.batched_sumcheck_claim).sum::<F192>();
+        let mut deferred_basis = vec![F192::ZERO; expected_basis.len()];
         combine_deferred_chunk(&deferred, &mut deferred_basis);
 
         assert_eq!(deferred_target, expected_target);
@@ -470,16 +475,16 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0xF00D_BEEF_1234_5678);
         for _ in 0..4 {
             let challenges = rng.random();
-            let s_hat_v: [F128; PACKING_WIDTH] = rng.random();
+            let s_hat_v: [F192; PACKING_WIDTH] = rng.random();
 
             // Column side: sum_w weights[w] * t_w over the transposed K columns.
             let columns = transpose_s_hat(&s_hat_v);
             let lhs = inner_product_base_ext(&columns, &build_coordinate_weights(&challenges));
 
             // Row side: sum_j x^j * Phi(y_j), the guest's loop.
-            let x = F128::new(2, 0);
-            let mut rhs = F128::ZERO;
-            let mut x_pow = F128::ONE;
+            let x = F192::new(2, 0, 0);
+            let mut rhs = F192::ZERO;
+            let mut x_pow = F192::ONE;
             for y in &s_hat_v {
                 let phi = apply_map(*y, &challenges);
                 rhs += x_pow * phi;
@@ -495,9 +500,9 @@ mod tests {
     fn map_expands_to_its_coefficients() {
         let mut rng = StdRng::seed_from_u64(0x1234_5678_9abc_def0);
         for _ in 0..4 {
-            let challenges: [F128; MAP_CHALLENGES] = rng.random();
+            let challenges: [F192; MAP_CHALLENGES] = rng.random();
             let (f, g) = challenges.split_at(MAP_CHALLENGES / 2);
-            let coefficients: [F128; PACKING_WIDTH] = std::array::from_fn(|k| {
+            let coefficients: [F192; PACKING_WIDTH] = std::array::from_fn(|k| {
                 let mut g_b = g[k % 8];
                 for _ in 0..8 * (k / 8) {
                     g_b = g_b.square();
@@ -505,7 +510,7 @@ mod tests {
                 f[k / 8] * g_b
             });
             let value = rng.random();
-            let mut expanded = F128::ZERO;
+            let mut expanded = F192::ZERO;
             let mut frobenius = value;
             for coefficient in coefficients {
                 expanded += coefficient * frobenius;
@@ -517,10 +522,10 @@ mod tests {
 
     /// Reference s_hat_v: brute-force partial evaluation of each bit-column
     /// MLE at the suffix point (direct bit-extract loop, no fold kernel).
-    fn s_hat_v_reference(packed: &[F64], suffix_point: &[F128]) -> [F128; PACKING_WIDTH] {
+    fn s_hat_v_reference(packed: &[F64], suffix_point: &[F192]) -> [F192; PACKING_WIDTH] {
         let eq_suffix = eq_table_serial(suffix_point);
         std::array::from_fn(|i| {
-            let mut acc = F128::ZERO;
+            let mut acc = F192::ZERO;
             for (word, &w) in packed.iter().zip(eq_suffix.iter()) {
                 if (word.0 >> i) & 1 == 1 {
                     acc += w;
@@ -539,14 +544,14 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(1);
         let bits: Vec<bool> = (0..1usize << m).map(|_| rng.random()).collect();
         let packed = pack_witness(&bits);
-        let suffix_point: Vec<F128> = (0..m - LOG_PACKING).map(|_| rng.random()).collect();
+        let suffix_point: Vec<F192> = (0..m - LOG_PACKING).map(|_| rng.random()).collect();
         let eq_suffix = eq_table_serial(&suffix_point);
 
         let s_hat_v = fold_1b_rows(&packed, &eq_suffix);
 
         // From the flat bit layout: column i is z[y * 64 + i].
         for i in 0..PACKING_WIDTH {
-            let mut expected = F128::ZERO;
+            let mut expected = F192::ZERO;
             for (y, &w) in eq_suffix.iter().enumerate() {
                 if bits[(y << LOG_PACKING) | i] {
                     expected += w;
@@ -565,20 +570,20 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(2);
         let bits: Vec<bool> = (0..1usize << m).map(|_| rng.random()).collect();
         let packed = pack_witness(&bits);
-        let point: Vec<F128> = (0..m).map(|_| rng.random()).collect();
+        let point: Vec<F192> = (0..m).map(|_| rng.random()).collect();
         let prefix_weights = eq_table_serial(&point[..LOG_PACKING]);
         let suffix_point = &point[LOG_PACKING..];
 
         let s_ref = s_hat_v_reference(&packed, suffix_point);
         let eq_full = eq_table_serial(&point);
-        let mut direct = F128::ZERO;
+        let mut direct = F192::ZERO;
         for (x, &w) in eq_full.iter().enumerate() {
             if bits[x] {
                 direct += w;
             }
         }
         assert_eq!(
-            prefix_weights.iter().zip(&s_ref).map(|(&w, &s)| w * s).sum::<F128>(),
+            prefix_weights.iter().zip(&s_ref).map(|(&w, &s)| w * s).sum::<F192>(),
             direct,
             "prefix x suffix split must factor the MLE"
         );

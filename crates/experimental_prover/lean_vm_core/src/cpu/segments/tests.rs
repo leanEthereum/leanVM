@@ -7,7 +7,7 @@ use super::super::execute::{Execution, Lanes, execute_as};
 use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
 use super::{LOOPS, LOW};
 use isa::RHint;
-use primitives::field::{F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use rand::{Rng, SeedableRng, rngs::StdRng};
 
 /// The first iteration's frame, above `LOW` so that the segments own their frames.
@@ -22,17 +22,17 @@ const MARKER: u32 = 8;
 /// Cells an iteration allocates, in two buffers.
 const HEAP: usize = 16;
 
-type Run = (Program, Vec<(String, Vec<Vec<F128>>)>);
+type Run = (Program, Vec<(String, Vec<Vec<F192>>)>);
 
-fn address(i: usize) -> F128 {
-    F128::from(g_pow(i))
+fn address(i: usize) -> F192 {
+    F192::from(g_pow(i))
 }
 
-fn word(v: u64) -> F128 {
-    F128::new(v, 0)
+fn word(v: u64) -> F192 {
+    F192::new(v, 0, 0)
 }
 
-fn set(o: usize, k: F128) -> Op {
+fn set(o: usize, k: F192) -> Op {
     Op::Set {
         o: o as u32,
         k: to_scalar(&k),
@@ -65,16 +65,16 @@ fn main(frame0: usize) -> usize {
 /// The loop over `iterations`, its first frame at `frame0`, with `prefix` run in main's frame before it. With `heap`,
 /// each iteration allocates two buffers of `HEAP / 2` cells, at its first instruction and after its `DEREF`s.
 fn program(frame0: usize, iterations: &[Iteration], heap: bool, prefix: [Op; 2]) -> Run {
-    let mut code = vec![set(7, F128::ZERO); 64];
+    let mut code = vec![set(7, F192::ZERO); 64];
     code[0] = set(frame0, word(7));
-    code[1] = set(2, F128::ONE);
+    code[1] = set(2, F192::ONE);
     code[2] = set(3, address(MARKER as usize));
     code[3] = set(4, address(frame0));
     code[4] = set(310, word(7));
     code[5..7].copy_from_slice(&prefix);
     code[7] = Op::Jump { oc: 2, od: 3, of: 4 };
     code[8] = set(4, word(7));
-    code[9] = set(5, F128::ONE);
+    code[9] = set(5, F192::ONE);
     // Back-solve the next frame's first cell: the loop's one argument.
     code[10] = Op::Mul {
         a: STRIDE as u32,
@@ -129,7 +129,7 @@ fn program(frame0: usize, iterations: &[Iteration], heap: bool, prefix: [Op; 2])
         .map(|s| (s.to_string(), Vec::new()))
         .into();
     for (i, it) in iterations.iter().enumerate() {
-        let more = F128::from(u128::from(i + 1 < iterations.len()));
+        let more = F192::from(F64(u64::from(i + 1 < iterations.len())));
         streams[0]
             .1
             .push(vec![address(1000 + i), address(frame0 + (i + 1) * STRIDE), more]);
@@ -147,7 +147,7 @@ fn plain(frame0: usize, iterations: &[Iteration], heap: bool) -> Run {
 }
 
 fn execute((program, witness): &Run, segments: bool) -> Result<Execution, ExecError> {
-    execute_as(program, witness, [F128::ZERO; 2], &mut |_: &Lanes| {}, segments)
+    execute_as(program, witness, [F192::ZERO; 2], &mut |_: &Lanes| {}, segments)
 }
 
 /// How the run with segments differs from the serial one (memory image, counts, write states, rows, or error), if it

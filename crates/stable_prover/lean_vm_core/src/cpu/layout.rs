@@ -136,6 +136,7 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
     let mut k = vec![Some((0usize, 0usize)); N_COLUMNS];
     k[MEMORY_0] = Some((1, 0));
     k[MEMORY_1] = Some((1, 0));
+    k[MEMORY_2] = Some((1, 0));
     k[MEMORY_FINAL_COUNTERS] = Some((1, 0));
     k[BYTECODE_FINAL_COUNTERS] = Some((0, log_bytecode));
     // `q_keccak` is `2^(SLOT_LOG + n_steps_log)` words, and the KECCAK table is `2^n_steps_log` rows.
@@ -211,20 +212,15 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
         vec![Const(SEP_STATE), Const(g_pow(final_pc as usize)), Const(one)],
     ));
     // memory seed + finalize (every address real, no padding). The value is the
-    // full two-limb 128-bit word.
+    // full three-limb 192-bit word.
+    let memory = [Col(MEMORY_0), Col(MEMORY_1), Col(MEMORY_2)];
     push.push(Block::full(
         log_mem,
-        vec![Const(SEP_MEM), Index, Const(one), Col(MEMORY_0), Col(MEMORY_1)],
+        [vec![Const(SEP_MEM), Index, Const(one)], memory.to_vec()].concat(),
     ));
     pull.push(Block::full(
         log_mem,
-        vec![
-            Const(SEP_MEM),
-            Index,
-            Col(MEMORY_FINAL_COUNTERS),
-            Col(MEMORY_0),
-            Col(MEMORY_1),
-        ],
+        [vec![Const(SEP_MEM), Index, Col(MEMORY_FINAL_COUNTERS)], memory.to_vec()].concat(),
     ));
     // bytecode seed + finalize (program columns are public; padding entries
     // self-cancel at count 1, so the whole 2^log_bytecode is "real").
@@ -311,25 +307,27 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
             let ctx = FillCtx::new(tr, &exec.mem, &gpow, &program.prog, 1 << l.taus[t], table.padding());
             table.fill(&ctx, &mut windows[base..base + n]);
         }
-        // The shared columns, from one pass over the image: each cell's two limbs and final count `g^{A[i]}`, then each
-        // pc's final count.
-        const _: () = assert!(NUM_GLOBAL_COLUMNS == 5, "a new shared column needs a fill here");
+        // The shared columns, from one pass over the image: each cell's three limbs and final count `g^{A[i]}`, then
+        // each pc's final count.
+        const _: () = assert!(NUM_GLOBAL_COLUMNS == 6, "a new shared column needs a fill here");
         const CHUNK: usize = 1 << 12;
-        let [lo, hi, count] = windows
-            .get_disjoint_mut([MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS])
-            .unwrap();
+        let columns = windows
+            .get_disjoint_mut([MEMORY_0, MEMORY_1, MEMORY_2, MEMORY_FINAL_COUNTERS])
+            .unwrap()
+            .map(|w| &mut **w);
         assert!(
-            [&lo, &hi, &count].iter().all(|w| w.len() == cells),
+            columns.iter().all(|w| w.len() == cells),
             "a memory column spans the image"
         );
         parallel::map_reduce_chunks_mut(
-            [&mut **lo, &mut **hi, &mut **count],
-            [CHUNK; 3],
+            columns,
+            [CHUNK; 4],
             || (),
-            |_, task, [lo, hi, count]| {
-                for (j, ((lo, hi), count)) in lo.iter_mut().zip(hi.iter_mut()).zip(count.iter_mut()).enumerate() {
+            |_, task, [c0, c1, c2, count]| {
+                for j in 0..count.len() {
                     let cell = exec.mem.cell(task * CHUNK + j);
-                    (*lo, *hi, *count) = (F64(cell.word.c0), F64(cell.word.c1), gpow[cell.count as usize]);
+                    [c0[j], c1[j], c2[j]] = cell.word.to_limbs().map(F64);
+                    count[j] = gpow[cell.count as usize];
                 }
             },
             |_, _| (),

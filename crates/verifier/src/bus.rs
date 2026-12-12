@@ -2,33 +2,24 @@
 
 use crate::field::E;
 use crate::layout::{
-    BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1,
+    BUS_BITS, BYTECODE_FINAL_COUNTERS, BusBlock, Form, KECCAK_MIN_STEPS_LOG, Layout, MEMORY_0, MEMORY_1, MEMORY_2,
     MEMORY_FINAL_COUNTERS, SEP_BYTECODE, SEP_MEM, SEP_STATE, Table, constant, gpow,
 };
 use crate::multilinear::{
     Placement, dot, eq_eval, eq_kernel, index_mle, multilinear_eval, padding_weight, poly_eval, stack_offsets,
 };
-use crate::transcript::{Transcript, grinding_bits, sumcheck};
+use crate::transcript::{Transcript, sumcheck};
 use crate::{StackClaim, VerifierError, require};
-
-/// The grind before the fingerprint `(weights, beta)`: unequal push and pull multisets pass the product check with
-/// probability at most `2^mu / |E|`, `mu` the push depth.
-pub fn bus_grinding_bits(mu: usize) -> u32 {
-    grinding_bits(1 << mu)
-}
 
 /// The trees the bus GKR batches, in its order: push, pull, then the count tree, weighing the count alone at `beta = 0`.
 pub const N_TREES: usize = 3;
 
-/// A GKR round is `eq` times a product of four lines, degree five, and grinds for it. In the last layer its challenge
-/// is also a coordinate of zeta, which the table sumcheck's zerocheck reads, one more: six, as many bits.
-const _: () = assert!(grinding_bits(4 + 1 + 1) == grinding_bits(4 + 1));
 /// The zerocheck reads at least zeta's first two coordinates, the last layer's `y`.
 const _: () = assert!(KECCAK_MIN_STEPS_LOG >= 2);
 
 /// The batched GKR over the [`N_TREES`] trees. It reads the push and pull trees' one root, then the count root;
-/// then each layer from the root down: a grind and the combiner, the sumcheck rounds (each its coefficients, its grind
-/// and its challenge), every tree's children, a grind and `y`. Returns the count root, the point zeta and the trees'
+/// then each layer from the root down: the combiner, the sumcheck rounds (each its coefficients and its challenge),
+/// every tree's children, and `y`. Returns the count root, the point zeta and the trees'
 /// leaf values there.
 fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Result<(E, Vec<E>, Vec<E>), VerifierError> {
     let (shared, count) = (transcript.next_scalar()?, transcript.next_scalar()?);
@@ -39,8 +30,7 @@ fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Resul
     while layer > 0 {
         // Two levels a step. An odd depth starts with one.
         let step = if layer % 2 == 1 { 1 } else { 2 };
-        // The combiner batches the trees' claims, degree N_TREES - 1 in it.
-        transcript.grind_check(grinding_bits(N_TREES as u128 - 1))?;
+        // The combiner batches the trees' claims.
         let combiner = transcript.sample();
         let claim = poly_eval(&values, combiner);
         // The product is degree 2^step, so one more coefficient than that per round.
@@ -55,10 +45,7 @@ fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Resul
             require(claim == poly_eval(&products, combiner), VerifierError::GkrLayer(layer))?;
         }
 
-        // `y`: each child's multilinear is degree `step` in it. The last layer's are zeta's first coordinates, which
-        // the table sumcheck's zerocheck also reads, `step` more.
-        let last = layer == step;
-        transcript.grind_check(grinding_bits((step << usize::from(last)) as u128))?;
+        // `y`: the last layer's are zeta's first coordinates, which the table sumcheck's zerocheck also reads.
         let y = transcript.samples(step);
         values = children
             .iter()
@@ -133,7 +120,7 @@ pub struct BusResult {
     pub totals: Vec<E>,         // what the tables owe each tree, derived
 }
 
-/// The bus, in the proof's order: the grind and the fingerprint `(weights, beta)`, a weight per tuple slot; the batched GKR;
+/// The bus, in the proof's order: the fingerprint `(weights, beta)`, a weight per tuple slot; the batched GKR;
 /// the framework blocks' committed columns at zeta; the bytecode's share and its sumcheck.
 pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Result<BusResult, VerifierError> {
     let framework_log_rows = framework_log_rows(layout.log_memory, layout.log_bytecode);
@@ -143,7 +130,6 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     // The announced sizes' caps keep the depth far below this.
     require(push_layout.depth < 64, VerifierError::AnnouncedTableSizes)?;
 
-    transcript.grind_check(bus_grinding_bits(push_layout.depth))?;
     let weights = transcript.samples(1 << BUS_BITS);
     let beta = transcript.sample();
     let (count_root, point, tree_values) = verify_gkr_grand_products(push_layout.depth, transcript)?;
@@ -155,7 +141,7 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
     // name them: the memory image on push, then each array's final count on pull.
     let memory_low = &point[..layout.log_memory];
     let bytecode_low = &point[..layout.log_bytecode];
-    let memory = transcript.next_scalars(2)?;
+    let memory = transcript.next_scalars(3)?;
     let memory_final = transcript.next_scalar()?;
     let bytecode_final = transcript.next_scalar()?;
     let claim = |column: usize, point: &[E], value: E| ColumnClaim {
@@ -163,7 +149,7 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         point: point.to_vec(),
         value,
     };
-    let mut claims: Vec<ColumnClaim> = [MEMORY_0, MEMORY_1]
+    let mut claims: Vec<ColumnClaim> = [MEMORY_0, MEMORY_1, MEMORY_2]
         .map(|column| claim(column, memory_low, memory[column]))
         .into();
     claims.push(claim(MEMORY_FINAL_COUNTERS, memory_low, memory_final));
@@ -192,8 +178,8 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
         vec![
             dot(&weights[..3], &[SEP_STATE, pc, gpow(0)]),
             dot(
-                &weights[..5],
-                &[SEP_MEM, memory_index, memory_count, memory[0], memory[1]],
+                &weights[..6],
+                &[SEP_MEM, memory_index, memory_count, memory[0], memory[1], memory[2]],
             ),
             dot(&weights[..3], &[SEP_BYTECODE, bytecode_index, bytecode_count]) + bytecode_share,
         ]
@@ -257,9 +243,6 @@ pub fn verify_bus_balance(layout: &Layout, transcript: &mut Transcript) -> Resul
 
 /// A table's point, and its columns' evaluations there.
 pub type TableEvaluations = (Vec<E>, Vec<E>);
-
-// A round whose challenge is a KECCAK point coordinate adds one degree, the middle states' pin: it grinds as a round.
-const _: () = assert!(grinding_bits(3 + 1) == grinding_bits(3));
 
 pub fn table_sumcheck(
     tables: &[Table],

@@ -15,7 +15,7 @@ pub fn run_fibonacci<P: Prover>(n: usize, log_inv_rate: usize, plan: Plan) {
 
     let (src, pi) = fibonacci_program(n);
     let program = isa::Program::from(compile(&parse(&src).unwrap()));
-    let public_input = verifier::Digest::from_halves(pi[0], pi[1]).0;
+    let public_input = statement_bytes(pi);
 
     // Only the final measured pass of each stage is traced (see `run_aggregation`).
     let ((proof, stats), prove_time) = plan.warm_then_measure(|last| {
@@ -71,7 +71,7 @@ fn fibonacci_program(fib_n: usize) -> (String, [E; 2]) {
         previous = current;
         current = next;
     }
-    let public_input = [E::from(previous), E::new(0, 0)];
+    let public_input = [E::from(previous), E::ZERO];
 
     // `K` blocks: each reads its boundary pair into locals, runs `UNROLL`
     // Fibonacci `MUL`s in registers, and writes the next pair (4 DEREFs per
@@ -102,6 +102,19 @@ fn fibonacci_program(fib_n: usize) -> (String, [E; 2]) {
         size = 2 * blocks + 2,
     );
     (src, public_input)
+}
+
+/// The 32-byte public input whose two halves are `pi`, words whose top limb is zero.
+fn statement_bytes(pi: [E; 2]) -> [u8; 32] {
+    let words = pi.map(|half| {
+        assert_eq!(half.c2, 0, "a public input half's top limb is zero");
+        [half.c0, half.c1]
+    });
+    let mut bytes = [0; 32];
+    for (chunk, word) in bytes.as_chunks_mut::<8>().0.iter_mut().zip(words.as_flattened()) {
+        *chunk = word.to_le_bytes();
+    }
+    bytes
 }
 
 #[cfg(test)]

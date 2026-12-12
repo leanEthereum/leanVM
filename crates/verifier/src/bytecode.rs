@@ -111,6 +111,7 @@ fn is_valid_encoding_of_a_leanisa_program(stacked_bytecode: &[u64]) -> bool {
                 Some(OP_KECCAK) => {
                     keccak_flags_are_valid(slot(KECCAK_BYTECODE_FLAG_SLOT)) && zero_from(KECCAK_BYTECODE_FLAG_SLOT + 1)
                 }
+                Some(OP_SET) => zero_from(8),
                 Some(_) => zero_from(7),
                 None => false,
             }
@@ -159,7 +160,7 @@ mod tests {
             let mut stacked_bytecode = vec![0u64; 1 << variables];
             stacked_bytecode[3 * n..4 * n].fill(1 << OP_XOR);
             stacked_bytecode[4 * n..7 * n].fill_with(&mut next);
-            let point: Vec<E> = (0..variables).map(|_| E::new(next(), next())).collect();
+            let point: Vec<E> = (0..variables).map(|_| E::new(next(), next(), next())).collect();
             let words: Vec<K> = stacked_bytecode.iter().map(|&word| K(word)).collect();
             let bytecode = Bytecode::new(&stacked_bytecode).expect("a program");
             assert_eq!(bytecode.evaluate(&point), multilinear_eval(&words, &point));

@@ -13,12 +13,12 @@
 //! sum of the two others. At a binary point, a pack, that is the pack's part of `U` at `s`, which the product pass
 //! kept. At a mixed point only `weights[j] * S[j + 1] * S[j + 2]` is left, the rest being of degree one in a
 //! coordinate at infinity, and its two extended embeddings multiply in one carry-less product. Written as a
-//! polynomial in `s` ([`AtS`]), the weight multiplies it in two more, so a block's sums are binary polynomials,
+//! polynomial in `s` ([`AtS`]), the weight multiplies it in three more, so a block's sums are binary polynomials,
 //! evaluated at `s` once per point.
 
 use primitives::bit_fold::BitFold;
 use primitives::field::lanes::Wide8;
-use primitives::field::{F128, F128Unreduced, clmul8_low, powers};
+use primitives::field::{F192, F192Unreduced, clmul8_low, powers};
 use primitives::hash::positions::row_positions;
 use primitives::multilinear::{eq_table, poly_eval};
 use primitives::transcript::ProverState;
@@ -65,19 +65,19 @@ const MIXED_POINTS: [[usize; 3]; MIXED] = {
 
 /// The summand at every point of `{0, 1, infinity}^SKIP`, by its ternary digits. `per_pack` are the packs' parts of
 /// `U` from the product pass.
-pub(crate) fn sums(layer: &Layer, claim: &Claim, s: F128, per_pack: &[[F128; PRODUCT_BITS]]) -> Vec<F128> {
+pub(crate) fn sums(layer: &Layer, claim: &Claim, s: F192, per_pack: &[[F192; PRODUCT_BITS]]) -> Vec<F192> {
     let at = AtS::new(s);
     // Word `k` of each position's weight as a polynomial in `s`, at `words[k][j]`.
-    let polys: Vec<[u64; 2]> = claim.weights.iter().map(|&w| at.poly(w).to_limbs()).collect();
-    let words = [0, 1].map(|k| polys.iter().map(|p| p[k]).collect::<Vec<u64>>());
+    let polys: Vec<[u64; 3]> = claim.weights.iter().map(|&w| at.poly(w).to_limbs()).collect();
+    let words = [0, 1, 2].map(|k| polys.iter().map(|p| p[k]).collect::<Vec<u64>>());
     // Each task's weight, for each half: the groups of a block alternate.
     let eq = eq_table(&claim.point[SKIP..]);
     let groups = [0, 1].map(|half| layer.task_weights(&eq.iter().skip(half).step_by(2).copied().collect::<Vec<_>>()));
     // Each worker's scratch rides beside its sums.
-    let scratch = || (vec![[[0; 8]; SLOTS]; 5], vec![[Wide8::ZERO; 2]; SLOTS]);
+    let scratch = || (vec![[[0; 8]; SLOTS]; 5], vec![[Wide8::ZERO; 3]; SLOTS]);
     let (_, mixed) = parallel::fold_reduce(
         layer.n_tasks(),
-        || (scratch(), [F128Unreduced::ZERO; TERNARY]),
+        || (scratch(), [F192Unreduced::ZERO; TERNARY]),
         |((extended, block), sums), task| {
             block_sums(layer.task(task), &words, extended, block);
             for (half, groups) in groups.iter().enumerate() {
@@ -94,36 +94,38 @@ pub(crate) fn sums(layer: &Layer, claim: &Claim, s: F128, per_pack: &[[F128; PRO
             (kept, a)
         },
     );
-    let mut sums: Vec<F128> = mixed.iter().map(|s| s.reduce()).collect();
+    let mut sums: Vec<F192> = mixed.iter().map(|s| s.reduce()).collect();
     let half = claim.point[SKIP];
     for q in 0..GROUP {
-        sums[ternary(q)] = (F128::ONE + half) * poly_eval(&per_pack[q], s) + half * poly_eval(&per_pack[GROUP + q], s);
+        sums[ternary(q)] = (F192::ONE + half) * poly_eval(&per_pack[q], s) + half * poly_eval(&per_pack[GROUP + q], s);
     }
     sums
 }
 
 /// A block's sums at the mixed points of each group: slot `MIXED * half + i` holds `sum over positions j of
-/// weights[j] * S[j + 1] * S[j + 2]` at mixed point `i` of group `half`, as its two partial products with the words
+/// weights[j] * S[j + 1] * S[j + 2]` at mixed point `i` of group `half`, as its three partial products with the words
 /// of the weights. Lane `i` of a slot holds the positions `z + i` of every run: a row of five runs, which `chi`
 /// mixes, has eight consecutive positions' weights per run.
-fn block_sums(block: &[u64], words: &[Vec<u64>; 2], extended: &mut [[Run; SLOTS]], out: &mut [[Wide8; 2]]) {
-    out.fill([Wide8::ZERO; 2]);
+fn block_sums(block: &[u64], words: &[Vec<u64>; 3], extended: &mut [[Run; SLOTS]], out: &mut [[Wide8; 3]]) {
+    out.fill([Wide8::ZERO; 3]);
     for r in 0..5 {
         for z in (0..64).step_by(8) {
             let js = row_positions(r, z);
             for (extended, &j) in extended.iter_mut().zip(&js) {
                 extend(&embed_run(block, j), extended);
             }
-            let w: [[Run; 2]; 5] = js.map(|j| words.each_ref().map(|w| w[j..][..8].try_into().expect("a run")));
+            let w: [[Run; 3]; 5] = js.map(|j| words.each_ref().map(|w| w[j..][..8].try_into().expect("a run")));
             for (p, out) in out.iter_mut().enumerate() {
-                let mut sum = [Wide8::ZERO; 2];
+                let mut sum = [Wide8::ZERO; 3];
                 for (x, w) in w.iter().enumerate() {
                     let product = clmul8_low(extended[(x + 1) % 5][p], extended[(x + 2) % 5][p]);
-                    sum[0] += Wide8::mul(product, w[0]);
-                    sum[1] += Wide8::mul(product, w[1]);
+                    for (sum, &w) in sum.iter_mut().zip(w) {
+                        *sum += Wide8::mul(product, w);
+                    }
                 }
-                out[0] += sum[0];
-                out[1] += sum[1];
+                for (out, sum) in out.iter_mut().zip(sum) {
+                    *out += sum;
+                }
             }
         }
     }
@@ -148,11 +150,11 @@ fn extend(packs: &[Run; PACKS], out: &mut [Run; SLOTS]) {
 }
 
 /// Send the skip's rounds from the summand at every point they read.
-pub(crate) fn prove_rounds(ps: &mut ProverState, claim: &Claim, mut sums: Vec<F128>, sumcheck: &mut Sumcheck) {
+pub(crate) fn prove_rounds(ps: &mut ProverState, claim: &Claim, mut sums: Vec<F192>, sumcheck: &mut Sumcheck) {
     for i in 0..SKIP {
         // The round's values at `0`, `1` and infinity, summed over the later variables' binary points.
         let later = eq_table(&claim.point[i + 1..SKIP]);
-        let at = |d: usize| -> F128 {
+        let at = |d: usize| -> F192 {
             later
                 .iter()
                 .enumerate()
@@ -170,50 +172,51 @@ pub(crate) fn prove_rounds(ps: &mut ProverState, claim: &Claim, mut sums: Vec<F1
     }
 }
 
-/// Coefficients a polynomial [`AtS::eval`] reads may have: a weight's 128 and a product's 47.
-const COEFFS: usize = 192;
+/// Coefficients a polynomial [`AtS::eval`] reads may have: a weight's 192 and a product's 47, in whole words.
+const COEFFS: usize = 256;
 
 /// Field elements as binary polynomials at `s`.
 struct AtS {
-    /// An element's coordinates to the polynomial of degree below 128 whose value at `s` is the element.
+    /// An element's coordinates to the polynomial of degree below 192 whose value at `s` is the element.
     unit: BitFold,
     /// A polynomial's coefficients, [`COEFFS`] of them, to its value at `s`.
     powers: BitFold,
 }
 
 impl AtS {
-    fn new(s: F128) -> Self {
-        // Gauss-Jordan on the powers of `s` below 128, each tagged with its exponent: the reduced rows are the unit
+    fn new(s: F192) -> Self {
+        // Gauss-Jordan on the powers of `s` below 192, each tagged with its exponent: the reduced rows are the unit
         // vectors, tagged with their polynomials.
         let powers = powers(s, COEFFS);
-        let mut rows: Vec<(u128, u128)> = (0..128).map(|i| (u128::from(powers[i]), 1u128 << i)).collect();
-        for k in 0..128 {
-            let pivot = (k..128)
-                .find(|&r| rows[r].0 >> k & 1 == 1)
+        let mut rows: Vec<(F192, F192)> = (0..192).map(|i| (powers[i], F192::unit(i))).collect();
+        for k in 0..192 {
+            let pivot = (k..192)
+                .find(|&r| rows[r].0.bit(k) == 1)
                 .expect("the challenge lies in no proper subfield");
             rows.swap(k, pivot);
             let (value, tag) = rows[k];
             for (r, row) in rows.iter_mut().enumerate() {
-                if r != k && row.0 >> k & 1 == 1 {
-                    *row = (row.0 ^ value, row.1 ^ tag);
+                if r != k && row.0.bit(k) == 1 {
+                    *row = (row.0 + value, row.1 + tag);
                 }
             }
         }
-        let unit: Vec<F128> = rows.iter().map(|row| F128::from(row.1)).collect();
+        let unit: Vec<F192> = rows.iter().map(|row| row.1).collect();
         Self {
             unit: BitFold::new(&unit),
             powers: BitFold::new(&powers),
         }
     }
 
-    /// The polynomial of degree below 128 whose value at `s` is `w`, its two words as an element's limbs.
-    fn poly(&self, w: F128) -> F128 {
-        self.unit.fold_row(&u128::from(w).to_le_bytes())
+    /// The polynomial of degree below 192 whose value at `s` is `w`, its three words as an element's limbs.
+    fn poly(&self, w: F192) -> F192 {
+        self.unit.fold_row(&w.to_le_bytes())
     }
 
-    /// `low + x^64 high` at `s`, for the two partial products of a weight's words.
-    fn eval(&self, [low, high]: [u128; 2]) -> F128 {
-        let words = [low as u64, (low >> 64) as u64 ^ high as u64, (high >> 64) as u64];
+    /// `p_0 + x^64 p_1 + x^128 p_2` at `s`, for the three partial products of a weight's words.
+    fn eval(&self, [p0, p1, p2]: [u128; 3]) -> F192 {
+        let (lo, hi) = (|p: u128| p as u64, |p: u128| (p >> 64) as u64);
+        let words = [lo(p0), hi(p0) ^ lo(p1), hi(p1) ^ lo(p2), hi(p2)];
         self.powers.fold_row(words.map(u64::to_le_bytes).as_flattened())
     }
 }
@@ -229,7 +232,7 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(41);
         let s = rng.random();
         let at = AtS::new(s);
-        let eval = |words: &[u64]| -> F128 {
+        let eval = |words: &[u64]| -> F192 {
             let powers = powers(s, 64 * words.len());
             (0..64 * words.len())
                 .filter(|&i| words[i / 64] >> (i % 64) & 1 == 1)
@@ -241,7 +244,7 @@ mod tests {
             let p = at.poly(w).to_limbs();
             assert_eq!(eval(&p), w);
             let product = rng.random::<u64>() >> 17;
-            let partial = [mul_wide(product, p[0]), mul_wide(product, p[1])];
+            let partial = p.map(|p| mul_wide(product, p));
             assert_eq!(at.eval(partial), w * eval(&[product]));
         }
     }

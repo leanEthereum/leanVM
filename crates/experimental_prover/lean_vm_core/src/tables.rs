@@ -5,7 +5,7 @@
 //!
 //! Columns are `K`-valued (`F64`). The pc/fp, operands, counts, opcodes and
 //! separators are single `K`-columns; a **machine word** (memory value) is
-//! 128-bit (`E = F128`), committed as TWO `K`-lane columns. Nothing a row
+//! 192-bit (`E = F192`), committed as THREE `K`-lane columns. Nothing a row
 //! DERIVES is a column at all: an operand address `fp·o`, an `XOR`/`MUL` result,
 //! the `DEREF` store, the `JUMP` successors are each written out as the degree-2
 //! bus coordinate that carries them (§sec:m3), which leaves `JUMP`'s is-nonzero
@@ -16,7 +16,7 @@
 use crate::cpu::{Jrow, Memory, Op, Rows, Trace};
 use crate::leaf::BusForm;
 use crate::leaf::Coord::{self, Col, Const, Prod, Scaled};
-use primitives::field::{F64, F128};
+use primitives::field::{F64, F192};
 use primitives::hash::STATE_LANES;
 use std::mem::MaybeUninit;
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
@@ -57,7 +57,7 @@ fn coord(form: &verifier::layout::Form) -> Coord {
     let mut terms: Vec<Coord> = (form.terms())
         .filter(|&(_, c)| c != verifier::E::ZERO)
         .map(|(monomial, c)| {
-            assert_eq!(c.c1, 0, "a flush's coefficients lie in K");
+            assert!(c.c1 == 0 && c.c2 == 0, "a flush's coefficients lie in K");
             let c = F64(c.c0);
             match *monomial {
                 [] => Const(c),
@@ -195,8 +195,8 @@ impl<'a> FillCtx<'a> {
         });
     }
 
-    /// The two `K`-lanes of the 128-bit word in memory cell `addr`.
-    fn limbs(&self, addr: u32) -> [F64; 2] {
+    /// The three `K`-lanes of the 192-bit word in memory cell `addr`.
+    fn limbs(&self, addr: u32) -> [F64; 3] {
         self.mem.word(addr as usize).to_limbs().map(F64)
     }
 }
@@ -242,7 +242,7 @@ pub trait Table: Sync {
     /// indexed past its end panics rather than reaching into the next table's range.
     /// The default is the constraint-free case; a table that declares constraints and
     /// forgets to state them trips the assert instead of dropping them.
-    fn constraint(&self, pows: &[F128]) -> BusForm {
+    fn constraint(&self, pows: &[F192]) -> BusForm {
         assert!(pows.is_empty(), "a table with constraints must state them");
         BusForm::new(self.n_committed_columns())
     }
@@ -274,7 +274,7 @@ pub const TABLE_LOG_FLOORS: [usize; N_TABLES] = [0, 0, 0, 0, 0, crate::keccak::M
 
 /// `XOR` and `MUL_NATIVE` share their column layout, flushes, and fill; they
 /// differ only in the opcode tag and in how the destination cell's value rides
-/// the bus (`v_A + v_B` for `XOR`, `v_A·v_B` in `E = K[y]/(y²+x·y+1)` for `MUL`).
+/// the bus (`v_A + v_B` for `XOR`, `v_A·v_B` in `E = K[y]/(y³+y+1)` for `MUL`).
 /// Neither commits that value and neither has an identity: the destination's
 /// memory flush carries the result as a degree-≤2 coordinate over the operand
 /// lanes, so bus balance IS the assertion (§sec:m3).
@@ -283,13 +283,13 @@ struct Arith {
 }
 
 /// The read counts' columns, the rest being the verifier's `ARITH_COLUMNS` in order: `pc`, `fp`, the three
-/// offsets, then the two read words, two K-limbs each. The third word, the result, is derived (§sec:m3).
+/// offsets, then the two read words, three K-limbs each. The third word, the result, is derived (§sec:m3).
 mod arith {
-    pub const RA: usize = 9;
-    pub const RB: usize = 10;
-    pub const RC: usize = 11;
-    pub const RBC: usize = 12;
-    pub const N: usize = 13;
+    pub const RA: usize = 11;
+    pub const RB: usize = 12;
+    pub const RC: usize = 13;
+    pub const RBC: usize = 14;
+    pub const N: usize = 15;
 }
 
 impl Table for Arith {
@@ -313,8 +313,10 @@ impl Table for Arith {
                 ctx.g_at(c),
                 va[0],
                 va[1],
+                va[2],
                 vb[0],
                 vb[1],
+                vb[2],
                 ctx.g_at(r.ra),
                 ctx.g_at(r.rb),
                 ctx.g_at(r.rc),
@@ -328,12 +330,12 @@ impl Table for Arith {
 
 struct SetTable;
 
-/// The read counts' columns, after `pc`, `fp`, the offset and the stored immediate's two K-limbs, which ride the
+/// The read counts' columns, after `pc`, `fp`, the offset and the stored immediate's three K-limbs, which ride the
 /// bytecode's spare slots.
 mod set {
-    pub const R: usize = 5;
-    pub const RBC: usize = 6;
-    pub const N: usize = 7;
+    pub const R: usize = 6;
+    pub const RBC: usize = 7;
+    pub const N: usize = 8;
 }
 
 impl Table for SetTable {
@@ -352,13 +354,14 @@ impl Table for SetTable {
                 Op::Set { o, k } => (o, crate::cpu::from_scalar(k)),
                 op => unreachable!("a SET row's pc {} holds {op:?}", r.pc),
             };
-            let [k_lo, k_hi] = k.to_limbs().map(F64);
+            let [k0, k1, k2] = k.to_limbs().map(F64);
             [
                 ctx.g_at(r.pc),
                 ctx.g_at(r.fp),
                 ctx.g_at(o),
-                k_lo,
-                k_hi,
+                k0,
+                k1,
+                k2,
                 ctx.g_at(r.r),
                 ctx.g_at(r.bytecode_read),
             ]
@@ -374,11 +377,11 @@ struct DerefTable;
 /// pointer word is a single K-lane, so its extension limbs are not committed and its read carries literal zeros there;
 /// the store target is derived from the local cell, the flags, `pc` and `fp`.
 mod deref {
-    pub const R1: usize = 10;
-    pub const R2: usize = 11;
-    pub const R3: usize = 12;
-    pub const RBC: usize = 13;
-    pub const N: usize = 14;
+    pub const R1: usize = 11;
+    pub const R2: usize = 12;
+    pub const R3: usize = 13;
+    pub const RBC: usize = 14;
+    pub const N: usize = 15;
 }
 
 impl Table for DerefTable {
@@ -412,6 +415,7 @@ impl Table for DerefTable {
                 F64(p.c0),
                 v3[0],
                 v3[1],
+                v3[2],
                 ctx.g_at(r.r1),
                 ctx.g_at(r.r2),
                 ctx.g_at(r.r3),
@@ -464,7 +468,7 @@ impl Table for JumpTable {
     /// The condition is `K`-valued, so both identities are single-lane. Its memory
     /// flush carries literal zeros above the low limb (`memory_k`), so a word outside
     /// `K` cannot balance the bus; the interpreter rejects one outright.
-    fn constraint(&self, pows: &[F128]) -> BusForm {
+    fn constraint(&self, pows: &[F192]) -> BusForm {
         use jump::*;
         let mut form = BusForm::new(N);
         form.coeffs[B] = pows[0];
@@ -646,9 +650,9 @@ mod tests {
     const ROWS: usize = 4;
 
     /// The verifier's copy of an `E` element.
-    fn to_e(v: F128) -> E {
-        let [c0, c1] = v.to_limbs();
-        E::new(c0, c1)
+    fn to_e(v: F192) -> E {
+        let [c0, c1, c2] = v.to_limbs();
+        E::new(c0, c1, c2)
     }
 
     /// A table coordinate's value on one row of its local columns.
@@ -678,7 +682,10 @@ mod tests {
     /// `JUMP`'s two identities vanish on an honest row, taken or not.
     #[test]
     fn jump_identities_vanish_on_an_honest_row() {
-        let pows = powers(F128::new(0x9e37_79b9_7f4a_7c15, 0x1234_5678_9abc_def0), 2);
+        let pows = powers(
+            F192::new(0x9e37_79b9_7f4a_7c15, 0x1234_5678_9abc_def0, 0x0f1e_2d3c_4b5a_6978),
+            2,
+        );
         // The condition is K-valued (`memory_k` on its read, §sec:tab-jump), so the
         // pair is single-lane: `w = c⁻¹` in K too.
         for cond in [F64::ZERO, F64(0x9e37_79b9_7f4a_7c15)] {
@@ -687,10 +694,10 @@ mod tests {
             row[jump::V_COND] = cond;
             row[jump::W] = w;
             row[jump::B] = if cond.is_zero() { F64::ZERO } else { F64::ONE };
-            let row: Vec<F128> = row.into_iter().map(F128::from).collect();
+            let row: Vec<F192> = row.into_iter().map(F192::from).collect();
             assert_eq!(
                 JumpTable.constraint(&pows).eval(&row, false),
-                F128::ZERO,
+                F192::ZERO,
                 "cond = {cond:?}"
             );
         }
@@ -725,10 +732,10 @@ mod tests {
                 for (b, (ours, theirs)) in ours.iter().zip(theirs).enumerate() {
                     assert_eq!(ours.len(), theirs.len(), "table {t}: {side} block {b}'s arity");
                     for row in &rows {
-                        let lifted: Vec<E> = row.iter().map(|&v| E::new(v.0, 0)).collect();
+                        let lifted: Vec<E> = row.iter().map(|&v| E::from(verifier::K(v.0))).collect();
                         for (i, (coord, form)) in ours.iter().zip(theirs).enumerate() {
                             assert_eq!(
-                                E::new(coord_at(coord, row).0, 0),
+                                E::from(verifier::K(coord_at(coord, row).0)),
                                 form.evaluate(&lifted),
                                 "table {t}: {side} block {b}, coordinate {i}"
                             );
@@ -750,21 +757,21 @@ mod tests {
         let mut rng = StdRng::seed_from_u64(0x1de7_7171_e5a7_0000);
         for (t, (ours, theirs)) in tables().iter().zip(&theirs).enumerate() {
             assert_eq!(theirs.opcode, t, "the verifier lists table {t} in opcode order");
-            let padding: Vec<E> = ours.padding().into_iter().map(|v| E::new(v.0, 0)).collect();
+            let padding: Vec<E> = ours.padding().into_iter().map(|v| E::from(verifier::K(v.0))).collect();
             assert_eq!(padding, theirs.padding, "table {t}: padding row");
             assert_eq!(
                 ours.n_constraints(),
                 theirs.n_constraints(),
                 "table {t}: identity count"
             );
-            let pows: Vec<F128> = (0..ours.n_constraints()).map(|_| rng.random()).collect();
+            let pows: Vec<F192> = (0..ours.n_constraints()).map(|_| rng.random()).collect();
             for _ in 0..ROWS {
-                let row: Vec<F128> = (0..ours.n_committed_columns()).map(|_| rng.random()).collect();
+                let row: Vec<F192> = (0..ours.n_committed_columns()).map(|_| rng.random()).collect();
                 let lifted: Vec<E> = row.iter().map(|&v| to_e(v)).collect();
                 let folded = (theirs.constraints)(&lifted)
                     .into_iter()
                     .zip(&pows)
-                    .fold(E::new(0, 0), |acc, (c, &w)| acc + to_e(w) * c);
+                    .fold(E::ZERO, |acc, (c, &w)| acc + to_e(w) * c);
                 assert_eq!(
                     to_e(ours.constraint(&pows).eval(&row, false)),
                     folded,

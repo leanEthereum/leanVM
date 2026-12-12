@@ -4,7 +4,6 @@
 
 use crate::fixture::fixture;
 use lean_vm_core::cpu::prove;
-use verifier::grinding_bits;
 use verifier::{VerifierError, replay_unchecked, verify_execution};
 
 /// The replay reads out of an honest proof what verifying it leaves.
@@ -39,29 +38,21 @@ fn verifies_at_every_rate() {
     }
 }
 
-/// A tampered scalar fails the check that reads it: a high limb on an announced size, an OOD sample value at the first
-/// grind after it, the bus's bytecode share and the evaluation its sumcheck ends on at that sumcheck's terminal check,
-/// each check of the Keccak reduction tripped by the scalar it reads last, and in the WHIR opening a fold-table scalar,
-/// a high-part scalar and a grinding nonce, each caught by the grind that follows it, and the last tail scalar by the
-/// terminal check.
+/// A tampered scalar fails the check that reads it: a high limb on an announced size, the bus's bytecode share and the
+/// evaluation its sumcheck ends on at that sumcheck's terminal check, each check of the Keccak reduction tripped by the
+/// scalar it reads last, and in the WHIR opening the last level's OOD value, a coefficient of the folded polynomial and
+/// a query nonce, each caught by the grind that follows it, and the last tail scalar by the terminal check.
 #[test]
 fn tampers_fail_their_check() {
     let fixture = fixture();
-    // A grind sends its nonce after the scalars it follows, none at zero bits; a sumcheck round of degree `d` grinds
-    // for it, a degree-3 one sending two scalars.
-    let nonce = |numerator: u128| usize::from(grinding_bits(numerator) > 0);
-    let round = 2 + nonce(2);
-    // The reduction's stream: a grind and the committed outputs' claim, then each layer opening on its product
-    // polynomial and ending on three evaluations and the grind before beta. The opening follows: a grind, a sumcheck
-    // over the step and the slot, then the slices.
-    const SEGMENT_BITS: u128 = 1; // two segments
+    // A sumcheck round of degree 2 or 3 sends two scalars.
+    let round = 2;
+    // The reduction's stream: the committed outputs' claim, then each layer opening on its product polynomial and
+    // ending on three evaluations. The opening follows: a sumcheck over the step and the slot, then the slices.
     const PRODUCT_COEFFICIENTS: usize = 47; // a product of two degree-23 embeddings
     const SLOT_BITS: usize = 6; // 25 lanes of the 2 segments' states
     const SLICES: usize = 64;
     let keccak = fixture.summary.keccak_scalars.clone();
-    // The WHIR opening ends the stream. Its final level, after its `k` rounds of four scalars and a nonce: the
-    // `2^mu + k` coefficients of the folded lane, the query nonce, then the tail rounds. The level before ends on its
-    // high part, the OOD nonce, the OOD value and the query nonce.
     let summary = &fixture.summary;
     let layout = verifier::layout::build_layout(
         fixture.program.bytecode(),
@@ -69,22 +60,26 @@ fn tampers_fail_their_check() {
         &summary.table_rows,
     )
     .unwrap();
-    let stack_log = layout.stack_log;
-    let opening = nonce(2) + round * (layout.keccak.log_steps + SLOT_BITS) + SLICES;
-    let last_layer = keccak.end - opening - nonce(2);
-    let (mut mu, mut k) = (stack_log - 6, 6); // the ladder: 6 lane variables, then 4 a level while over 5 remain
-    while mu > 5 {
-        k = mu.min(4);
-        mu -= k;
-    }
+    let opening = round * (layout.keccak.log_steps + SLOT_BITS) + SLICES;
+    let last_layer = keccak.end - opening;
+    // The WHIR opening ends the stream. A level is its `k` rounds; below the last, the next root's two halves, the
+    // OOD value and the query nonce; the last, the `2^mu` coefficients of the folded polynomial, the query nonce,
+    // then the tail rounds.
+    let folds = verifier::derive_config(layout.stack_log, 1).unwrap().folds;
+    let mu = layout.stack_log - folds.iter().sum::<usize>();
     let stream = &summary.read.scalars;
     let end = stream.len();
     let tail = round * mu;
-    let final_coefficients = (1 << mu) + k;
-    let final_level = 5 * k + final_coefficients + 1 + tail;
-    // After the announced sizes (the memory, every table and the rate), the root and the OOD sample's nonce: its value,
-    // which the transcript binds, so the first grind after it, the bus's, already fails.
-    let ood_value = 1 + verifier::layout::N_TABLES + 1 + 2 + 1;
+    let final_level = round * folds[folds.len() - 1] + (1 << mu) + 1 + tail;
+    // The roots' first halves in the stream, each 32 bytes of the proof rather than two scalars: the commitment's, after
+    // the announced sizes (the memory, every table and the rate), then each level's but the last.
+    let mut roots = vec![verifier::layout::N_TABLES + 2];
+    let mut level_end = end - final_level;
+    for &k in folds[..folds.len() - 1].iter().rev() {
+        roots.push(level_end - 4);
+        level_end -= 4 + round * k;
+    }
+    let byte = |position: usize| 24 * position - 16 * roots.iter().filter(|&&r| r + 2 <= position).count();
     // The bytecode sumcheck ends on the stacked bytecode at the summary's point, the scalar the stream holds; its
     // degree-two rounds over the four slot bits follow the share.
     let bytecode_value = fixture
@@ -96,30 +91,26 @@ fn tampers_fail_their_check() {
     let bytecode_share = bytecode_value - 4 * round - 1;
     let cases = [
         (0, VerifierError::AnnouncedHighLimb),
-        (ood_value, VerifierError::GrindingNonce),
         (bytecode_share, VerifierError::BytecodeShare),
         (bytecode_value, VerifierError::BytecodeShare),
-        (end - tail - final_coefficients - 3, VerifierError::GrindingNonce),
-        (end - final_level - 4, VerifierError::GrindingNonce),
+        (end - final_level - 2, VerifierError::GrindingNonce),
+        (end - tail - 2, VerifierError::GrindingNonce),
         (end - tail - 1, VerifierError::GrindingNonce),
-        (end - nonce(2) - 1, VerifierError::WhirTerminal),
-        (
-            keccak.start + nonce(SEGMENT_BITS) + PRODUCT_COEFFICIENTS,
-            VerifierError::KeccakProduct,
-        ),
+        (end - 1, VerifierError::WhirTerminal),
+        (keccak.start + PRODUCT_COEFFICIENTS, VerifierError::KeccakProduct),
         (last_layer - 1, VerifierError::KeccakLayer),
         (keccak.end - SLICES, VerifierError::KeccakOpening),
         (keccak.end - 1, VerifierError::KeccakOpening),
     ];
-    // The scalars come first, 16 bytes each, the openings after them.
+    // The scalars come first, 24 bytes each and a root 32, the openings after them.
     for (position, error) in cases {
-        let at = 16 * position + 8;
-        // A tamper that a few-bit grind after it lets through moves every later challenge and fails elsewhere: each
-        // case takes the first tamper that reaches its check: one of the high limb's low bits.
+        let at = byte(position) + 16;
+        // A tamper that the query grind after it lets through moves every later challenge and fails elsewhere: each
+        // case takes the first tamper that reaches its check: one of the top limb's low bits.
         let found = (1..=64u64).any(|delta| {
             let mut proof = fixture.proof.clone();
-            let high = u64::from_le_bytes(proof[at..at + 8].try_into().unwrap()) ^ delta;
-            proof[at..at + 8].copy_from_slice(&high.to_le_bytes());
+            let top = u64::from_le_bytes(proof[at..at + 8].try_into().unwrap()) ^ delta;
+            proof[at..at + 8].copy_from_slice(&top.to_le_bytes());
             verify_execution(fixture.program.bytecode(), &fixture.public_input_bytes, &proof) == Err(error)
         });
         assert!(found, "no tamper of scalar {position} fails with {error}");

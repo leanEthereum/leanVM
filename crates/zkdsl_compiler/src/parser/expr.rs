@@ -69,6 +69,14 @@ pub(super) fn parse_expr(s: &str) -> Result<Expr, String> {
     if let Ok(n) = s.parse::<u128>() {
         return Ok(Expr::Lit(n));
     }
+    if let Some(w) = crate::field::parse_word(s) {
+        return Ok(Expr::WideLit(w));
+    }
+    if s.bytes().all(|c| c.is_ascii_digit()) && !s.is_empty() {
+        return Err(format!(
+            "the integer literal `{s}` is past `2^192 - 1`, so it spells no word"
+        ));
+    }
     // List literal `[a, b, …]`: an initialized StackBuf (only meaningful as
     // the RHS of an assignment; top-level constant arrays are parsed earlier).
     if s.starts_with('[') && s.ends_with(']') {

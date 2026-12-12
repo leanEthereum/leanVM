@@ -1,5 +1,5 @@
-//! PCS throughput: commits a random witness of `2^PCS_LOG_N` `K` words at inverse rate `2^PCS_LOG_INV_RATE`, with its
-//! OOD sample, opens it, times each phase, and reports GiB/s over the committed data. The passes follow
+//! PCS throughput: commits a random witness of `2^PCS_LOG_N` `K` words at inverse rate `2^PCS_LOG_INV_RATE`,
+//! opens it, times each phase, and reports GiB/s over the committed data. The passes follow
 //! [`bench_harness::Plan::from_env`] (`BENCH_REPEAT`, `BENCH_COOLDOWN`).
 //!
 //! ```text

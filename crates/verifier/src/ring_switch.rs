@@ -1,11 +1,9 @@
 //! Ring switching: the 64 slice claims a reduction leaves become one claim on the committed column.
 
-use crate::VerifierError;
 use crate::field::E;
 use crate::layout::K_BITS;
 use crate::multilinear::poly_eval;
 use crate::transcript::Transcript;
-use crate::whir::BATCH_GRINDING_BITS;
 
 /// Phi's challenges come in two rows of this many: `f_p` then `g_b`.
 const RING_MAP_WIDTH: usize = 8;
@@ -71,19 +69,12 @@ fn ring_weight(r: &[E], r_prime: &[E], coefficients: &[E]) -> E {
 ///
 /// Draw Phi once they are fixed, then take the target `T = sum_i x^i Phi(s_i)` against the
 /// MLE-friendly weight `W(u) = Phi(eq(point, u))`. Returns the target and W as a closure.
-///
-/// One grind covers the map's challenges and the stacked opening's batching challenge, drawn next.
-pub fn ring_switch(
-    point: Vec<E>,
-    s: &[E],
-    transcript: &mut Transcript,
-) -> Result<(E, impl Fn(&[E]) -> E + use<>), VerifierError> {
-    transcript.grind_check(BATCH_GRINDING_BITS)?;
+pub fn ring_switch(point: Vec<E>, s: &[E], transcript: &mut Transcript) -> (E, impl Fn(&[E]) -> E + use<>) {
     let challenges = transcript.samples(2 * RING_MAP_WIDTH);
     let (f, g) = challenges.split_at(RING_MAP_WIDTH);
     let coefficients = ring_coefficients(f, g);
     let target = ring_target(s, f, g);
-    Ok((target, move |r_prime: &[E]| ring_weight(&point, r_prime, &coefficients)))
+    (target, move |r_prime: &[E]| ring_weight(&point, r_prime, &coefficients))
 }
 
 #[cfg(test)]
@@ -99,7 +90,7 @@ mod tests {
             state ^= state << 13;
             state ^= state >> 7;
             state ^= state << 17;
-            E::new(state, state.rotate_left(29))
+            E::new(state, state.rotate_left(29), state.rotate_left(51))
         };
         let challenges: Vec<E> = (0..2 * RING_MAP_WIDTH).map(|_| next()).collect();
         let (f, g) = challenges.split_at(RING_MAP_WIDTH);

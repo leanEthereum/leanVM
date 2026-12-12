@@ -1,27 +1,27 @@
 //! `StackBuf`: a run of consecutive frame (stack) cells in the zkDSL. Indexed
 //! reads/writes go straight to `base+k` (no heap deref), and a size-2 `StackBuf`
-//! is a `keccak` operand: its two canonical 128-bit cells hold the 256-bit value, so
+//! is a `keccak` operand: its two cells hold the 256-bit value, two lanes each, so
 //! `keccak(a, b, out)` reads them in place with no copies (a self-hash
 //! `keccak(h, h, out)` aliases one pair into both input operands) and writes
 //! the digest into `out`.
 //!
-//! Since these DSL scalars are K-embedded F128 cells, a `StackBuf(2)` written
+//! Since these DSL scalars are K-embedded F192 cells, a `StackBuf(2)` written
 //! cell-by-cell holds the lanes `[v0, 0, v1, 0]`.
 
 use crate::common::compile;
-use crate::common::f128_literal;
+use crate::common::word_literal;
 use lean_vm_core::cpu::{execute, prove, verify};
-use primitives::field::{F64, F128, g_pow};
+use primitives::field::{F64, F192, g_pow};
 use zkdsl_compiler::parse;
 
 use crate::common::mix;
 
 /// The digest cells of the hash of `bytes`: what a `keccak(...)` output `StackBuf(2)` holds
 /// cell-by-cell (lo = word 0/2, hi = word 1/3).
-fn hash_cells(bytes: &[u8]) -> [F128; 2] {
+fn hash_cells(bytes: &[u8]) -> [F192; 2] {
     let d = primitives::hash::hash(bytes);
     let word = |o: usize| u64::from_le_bytes(d[o..o + 8].try_into().unwrap());
-    [F128::new(word(0), word(8)), F128::new(word(16), word(24))]
+    [F192::new(word(0), word(8), 0), F192::new(word(16), word(24), 0)]
 }
 
 /// The bytes of cells each holding one small scalar in its low lane.
@@ -33,14 +33,14 @@ fn scalar_cells(values: impl IntoIterator<Item = u64>) -> Vec<u8> {
 }
 
 /// Prove and verify `src` against the public input `want`.
-fn proves(src: &str, want: [F128; 2]) {
+fn proves(src: &str, want: [F192; 2]) {
     let program = compile(&parse(src).expect("parse"));
     let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     verify(&program, &want, &proof).expect("verifies");
 }
 
 /// A size-2 `StackBuf` fed to `keccak` as a self-hash `keccak(h, h)`, then the
-/// digest's two 128-bit cells published to `m[0], m[1]`. Proves and verifies, and
+/// digest's two cells published to `m[0], m[1]`. Proves and verifies, and
 /// a wrong published digest is rejected: so the whole path (StackBuf load →
 /// aliased keccak → stack read → publish) is exercised end-to-end.
 #[test]
@@ -116,8 +116,8 @@ def main():
     let two = hash_cells(&bytes[..136]);
     bytes.truncate(135);
     let src = src
-        .replace("TWO_0", &f128_literal(two[0]))
-        .replace("TWO_1", &f128_literal(two[1]));
+        .replace("TWO_0", &word_literal(two[0]))
+        .replace("TWO_1", &word_literal(two[1]));
     proves(&src, hash_cells(&bytes));
 }
 
@@ -165,8 +165,8 @@ def main():
 ";
     let heap = hash_cells(&scalar_cells(1..=16));
     let src = src
-        .replace("HEAP_0", &f128_literal(heap[0]))
-        .replace("HEAP_1", &f128_literal(heap[1]));
+        .replace("HEAP_0", &word_literal(heap[0]))
+        .replace("HEAP_1", &word_literal(heap[1]));
     proves(&src, hash_cells(&scalar_cells(1..=20)));
 }
 
@@ -244,7 +244,7 @@ def main():
         h[2 * k - 1] ^= k as u64 + 10;
     }
     primitives::hash::keccak_f(&mut h);
-    let want = [F128::new(h[0], h[1]), F128::new(h[2], h[3])];
+    let want = [F192::new(h[0], h[1], 0), F192::new(h[2], h[3], 0)];
     assert_eq!(mix(src, want)[5], 2);
     proves(src, want);
 }
@@ -254,17 +254,17 @@ def main():
 /// the second written before: its placed bytes checked, its last bytes kept.
 #[test]
 fn keccak_row_value_slots_and_place() {
-    let bytes_of = |cells: &[F128]| -> Vec<u8> {
+    let bytes_of = |cells: &[F192]| -> Vec<u8> {
         (cells.iter())
             .flat_map(|c| c.c0.to_le_bytes().into_iter().chain(c.c1.to_le_bytes()))
             .collect()
     };
-    let cells_of = |b: &[u8]| -> [F128; 2] {
+    let cells_of = |b: &[u8]| -> [F192; 2] {
         let limb = |k: usize| u64::from_le_bytes(b[8 * k..8 * k + 8].try_into().unwrap());
-        [F128::new(limb(0), limb(1)), F128::new(limb(2), limb(3))]
+        [F192::new(limb(0), limb(1), 0), F192::new(limb(2), limb(3), 0)]
     };
     // An even row under `val`: the message cells' bytes, input bytes 40..58 and 58..76 the slots' first 18.
-    let row = |cells: &[F128; 9], x0: &[u8], x1: &[u8]| -> Vec<u8> {
+    let row = |cells: &[F192; 9], x0: &[u8], x1: &[u8]| -> Vec<u8> {
         let mut input = bytes_of(cells);
         input.resize(200, 0);
         input[136..144].fill(0);
@@ -274,24 +274,24 @@ fn keccak_row_value_slots_and_place() {
         primitives::hash::keccak_f(&mut h);
         h.iter().flat_map(|l| l.to_le_bytes()).collect()
     };
-    let close = F128::new(1 << 63, 0);
-    let mut step = [F128::ZERO; 9];
-    step[0] = F128::new(0x1111_2222_3333_4444, 0x5555_6666_7777_8888);
-    step[1] = F128::new(0x0102_0304_0506_0708, 0x090a_0b0c_0d0e_0f10);
-    step[2] = F128::new((7 << 24) | (9 << 56), 0);
+    let close = F192::new(1 << 63, 0, 0);
+    let mut step = [F192::ZERO; 9];
+    step[0] = F192::new(0x1111_2222_3333_4444, 0x5555_6666_7777_8888, 0);
+    step[1] = F192::new(0x0102_0304_0506_0708, 0x090a_0b0c_0d0e_0f10, 0);
+    step[2] = F192::new((7 << 24) | (9 << 56), 0, 0);
     step[8] = close;
     let mut node = step;
-    node[2] = F128::new(3 << 24, 0);
-    node[4] = F128::new(0, 1 << 32);
+    node[2] = F192::new(3 << 24, 0, 0);
+    node[4] = F192::new(0, 1 << 32, 0);
     let start = [
-        F128::new(0xaaaa_bbbb_cccc_dddd, 0xeeee_ffff_1234_5678),
-        F128::new(0x9abc, 0),
+        F192::new(0xaaaa_bbbb_cccc_dddd, 0xeeee_ffff_1234_5678, 0),
+        F192::new(0x9abc, 0, 0),
     ];
     let sib = [
-        F128::new(0x0f0e_0d0c_0b0a_0908, 0x0706_0504_0302_0100),
-        F128::new(0x4321, 0),
+        F192::new(0x0f0e_0d0c_0b0a_0908, 0x0706_0504_0302_0100, 0),
+        F192::new(0x4321, 0, 0),
     ];
-    let pad = [F128::new(1, 0), F128::ZERO];
+    let pad = [F192::new(1, 0, 0), F192::ZERO];
     let mut slot = [0u8; 32];
     slot[..18].copy_from_slice(&row(&step, &bytes_of(&start), &bytes_of(&pad))[..18]);
     let digest = row(&node, &slot, &bytes_of(&sib));
@@ -299,13 +299,13 @@ fn keccak_row_value_slots_and_place() {
     out[24..].copy_from_slice(&0xabcd_u64.to_le_bytes());
     out[4..22].copy_from_slice(&digest[..18]);
     let want = cells_of(&out);
-    let list = |cells: &[F128; 9]| {
+    let list = |cells: &[F192; 9]| {
         (cells.iter())
             .map(|&c| {
-                if c == F128::ZERO {
+                if c == F192::ZERO {
                     "0".to_string()
                 } else {
-                    f128_literal(c)
+                    word_literal(c)
                 }
             })
             .collect::<Vec<_>>()
@@ -330,12 +330,12 @@ def main():
     p[GEN] = out[1]
     return
 ",
-        f128_literal(start[0]),
-        f128_literal(start[1]),
+        word_literal(start[0]),
+        word_literal(start[1]),
         list(&step),
-        f128_literal(sib[0]),
-        f128_literal(sib[1]),
-        f128_literal(want[1]),
+        word_literal(sib[0]),
+        word_literal(sib[1]),
+        word_literal(want[1]),
         list(&node),
     );
     assert_eq!(mix(&src, want)[5], 2);
@@ -365,7 +365,7 @@ def main():
     let want = hash_cells(&scalar_cells(1..=4));
     for flag in [0, 1] {
         let program = compile(&parse(src).expect("parse"));
-        let witness = [("flag".to_string(), vec![vec![F128::new(flag, 0)]])];
+        let witness = [("flag".to_string(), vec![vec![F192::new(flag, 0, 0)]])];
         let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &want, &proof).expect("post-join padding run is initialized on both paths");
     }
@@ -393,7 +393,7 @@ def main():
     let want = hash_cells(&scalar_cells(1..=4));
     for flag in [0, 1] {
         let program = compile(&parse(src).expect("parse"));
-        let witness = [("flag".to_string(), vec![vec![F128::new(flag, 0)]])];
+        let witness = [("flag".to_string(), vec![vec![F192::new(flag, 0, 0)]])];
         let (proof, _) = prove(&program, &witness, want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
         verify(&program, &want, &proof).expect("each branch initializes its padding run");
     }
@@ -492,7 +492,7 @@ def main():
 ";
     let program = compile(&parse(src).expect("parse"));
     // `+` is XOR: 3 ^ 4 = 7. Published: (sa[2], sa[1]) = (7, 4).
-    let want = [F128::from(F64(7)), F128::from(F64(4))];
+    let want = [F192::from(F64(7)), F192::from(F64(4))];
     let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     assert_eq!(mix(src, want)[5], 0, "no KECCAK here");
     verify(&program, &want, &proof).expect("StackBuf indexing verifies");
@@ -524,7 +524,7 @@ def make(v):
 ";
     let program = compile(&parse(src).expect("parse"));
     // Field addition is XOR: 5 ^ (5 ^ 3) == 3.
-    execute(&program, &[], [F128::from(F64(3)), F128::from(F64(11))]).unwrap();
+    execute(&program, &[], [F192::from(F64(3)), F192::from(F64(11))]).unwrap();
 }
 
 /// Tuple returns retain their source-level arity even though a StackBuf member
@@ -544,7 +544,7 @@ def make(v):
     return out, v + 1
 ";
     let program = compile(&parse(src).expect("parse"));
-    execute(&program, &[], [F128::from(F64(15)), F128::from(F64(8))]).unwrap();
+    execute(&program, &[], [F192::from(F64(15)), F192::from(F64(8))]).unwrap();
 }
 
 /// HeapBuf already crosses a normal call as its one-cell pointer. Allocation
@@ -567,7 +567,7 @@ def make():
     return out
 ";
     let program = compile(&parse(src).expect("parse"));
-    execute(&program, &[], [F128::from(F64(17)), F128::from(F64(23))]).unwrap();
+    execute(&program, &[], [F192::from(F64(17)), F192::from(F64(23))]).unwrap();
 }
 
 /// A StackBuf index literal that does not fit `u32` is rejected at compile time,
@@ -586,7 +586,7 @@ fn stack_buf_index_overflow_rejected() {
 fn stack_buf_rebind_to_scalar() {
     let src = "def main():\n    x = StackBuf(2)\n    x = 5\n    p = 1\n    p[1] = x\n    p[GEN] = x\n    return\n";
     let program = compile(&parse(src).expect("parse"));
-    let want = [F128::from(F64(5)), F128::from(F64(5))];
+    let want = [F192::from(F64(5)), F192::from(F64(5))];
     let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     verify(&program, &want, &proof).expect("rebound-scalar program verifies");
 }
@@ -597,8 +597,8 @@ fn stack_buf_rebind_to_scalar() {
 fn stack_buf_loop_capture() {
     let src = "def main():\n    h = StackBuf(2)\n    h[0] = 5\n    h[1] = 7\n    for i in mul_range(1, GEN ** 4):\n        p = 1\n        p[1] = h[0]\n        p[GEN] = h[1]\n    return\n";
     let program = compile(&parse(src).expect("parse"));
-    execute(&program, &[], [F128::from(F64(5)), F128::from(F64(7))]).unwrap();
-    assert!(execute(&program, &[], [F128::from(F64(5)), F128::from(F64(8))]).is_err());
+    execute(&program, &[], [F192::from(F64(5)), F192::from(F64(7))]).unwrap();
+    assert!(execute(&program, &[], [F192::from(F64(5)), F192::from(F64(8))]).is_err());
 }
 
 /// An `@inline` may return a `StackBuf` *and* a scalar together (a tuple bind):
@@ -678,7 +678,7 @@ def select_pair(flag, a, b):
     return first, second
 ";
     let program = compile(&parse(src).expect("parse"));
-    execute(&program, &[], [F128::ONE, F128::ZERO]).unwrap();
+    execute(&program, &[], [F192::ONE, F192::ZERO]).unwrap();
 }
 
 /// An `@inline` may also alias-return a folded **g-address** among its values:
@@ -719,7 +719,7 @@ def step(state, cursor):
     let program = compile(&parse(src).expect("parse"));
     // a = hb[0] = 10, b = hb[1] = 20, v = hb[2] = 30 read through the cursor
     // returned twice-advanced. a + b is XOR: 10 ^ 20 = 30.
-    let want = [F128::from(F64(30)), F128::from(F64(30))];
+    let want = [F192::from(F64(30)), F192::from(F64(30))];
     let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     verify(&program, &want, &proof).expect("inline advanced-cursor return verifies");
 }
@@ -787,7 +787,7 @@ fn heap_hint_slice_oob_rejected() {
 }
 
 /// A keccak heap slice straddling the buffer end is rejected. The 256-bit
-/// operand `hb[7:9]` is two 128-bit cells, so the bound check trips at
+/// operand `hb[7:9]` is two cells, so the bound check trips at
 /// `7 + 2 = 9 > 8`.
 #[test]
 #[should_panic(expected = "heap slice 7:9 out of bounds for `hb` (HeapBuf size 8)")]
@@ -851,7 +851,7 @@ def main():
 fn heap_index_boundary_ok() {
     let src = "def main():\n    hb = HeapBuf(8)\n    hb[GEN ** 7] = 5\n    row = hb * GEN ** 4\n    y = row[GEN ** 3]\n    assert y == 5\n    return\n";
     let program = compile(&parse(src).expect("parse"));
-    let pi = [F128::from(F64(3)), F128::from(F64(4))];
+    let pi = [F192::from(F64(3)), F192::from(F64(4))];
     let (proof, _) = prove(&program, &[], pi, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     verify(&program, &pi, &proof).expect("boundary access verifies");
 }
@@ -957,7 +957,7 @@ def main():
     return
 ";
     let program = compile(&parse(src).expect("parse"));
-    let want = [F128::from(g_pow(5)); 2];
+    let want = [F192::from(g_pow(5)); 2];
     let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     verify(&program, &want, &proof).expect("three spellings of cell 2 agree");
 }
@@ -990,7 +990,7 @@ def main():
     return
 ";
     let program = compile(&parse(src).expect("parses"));
-    execute(&program, &[], [F128::ZERO; 2]).expect("a g-power from a constant array indexes its cell");
+    execute(&program, &[], [F192::ZERO; 2]).expect("a g-power from a constant array indexes its cell");
 }
 
 /// A `HeapBuf` sized at run time is bounded by the address space alone, not by
@@ -1008,7 +1008,7 @@ def main():
 ";
     let program = compile(&parse(src).expect("parse"));
     let size = (1 << 20) + 1;
-    let exec = execute(&program, &[], [F128::from(g_pow(size)), F128::from(g_pow(size - 1))]).unwrap();
+    let exec = execute(&program, &[], [F192::from(g_pow(size)), F192::from(g_pow(size - 1))]).unwrap();
     assert!(exec.unconstrained_reads.is_empty());
     assert!(exec.mem_used > size);
 }

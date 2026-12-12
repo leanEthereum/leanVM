@@ -129,7 +129,6 @@ dependencies = [
  "experimental_parallel",
  "experimental_pcs",
  "experimental_primitives",
- "fiat_shamir_prover",
  "tracing",
  "verifier",
 ]
@@ -141,7 +140,6 @@ dependencies = [
  "experimental_parallel",
  "experimental_pcs_armaes",
  "experimental_primitives_armaes",
- "fiat_shamir_prover_armaes",
  "tracing",
  "verifier",
 ]
@@ -153,7 +151,6 @@ dependencies = [
  "experimental_parallel",
  "experimental_pcs_armsha3",
  "experimental_primitives_armsha3",
- "fiat_shamir_prover_armsha3",
  "tracing",
  "verifier",
 ]
@@ -165,7 +162,6 @@ dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86avx2",
  "experimental_primitives_x86avx2",
- "fiat_shamir_prover_x86avx2",
  "tracing",
  "verifier",
 ]
@@ -177,7 +173,6 @@ dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86v3clmul",
  "experimental_primitives_x86v3clmul",
- "fiat_shamir_prover_x86v3clmul",
  "tracing",
  "verifier",
 ]
@@ -189,7 +184,6 @@ dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86v3gfni",
  "experimental_primitives_x86v3gfni",
- "fiat_shamir_prover_x86v3gfni",
  "tracing",
  "verifier",
 ]
@@ -201,7 +195,6 @@ dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86v4",
  "experimental_primitives_x86v4",
- "fiat_shamir_prover_x86v4",
  "tracing",
  "verifier",
 ]
@@ -213,7 +206,6 @@ dependencies = [
  "experimental_parallel",
  "experimental_pcs_x86v4gfni",
  "experimental_primitives_x86v4gfni",
- "fiat_shamir_prover_x86v4gfni",
  "tracing",
  "verifier",
 ]
@@ -1088,7 +1080,6 @@ checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 name = "stable_keccak_gkr"
 version = "0.1.0"
 dependencies = [
- "fiat_shamir_prover",
  "stable_parallel",
  "stable_pcs",
  "stable_primitives",

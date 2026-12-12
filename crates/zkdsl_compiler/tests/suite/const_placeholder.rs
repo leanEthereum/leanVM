@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 
 use crate::common::compile;
 use lean_vm_core::cpu::{prove, verify};
-use primitives::field::{F128, g_pow};
+use primitives::field::{F192, g_pow};
 use zkdsl_compiler::{parse, parse_with_replacements};
 
 /// A global constant substitutes exactly like writing its value inline: even
@@ -115,7 +115,7 @@ def main():
     return
 ";
     let program = compile(&parse(source).unwrap());
-    let want = [F128::new(1, 1), F128::ZERO];
+    let want = [F192::new(1, 1, 0), F192::ZERO];
     let (proof, _) = prove(&program, &[], want, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
     verify(&program, &want, &proof).unwrap();
 }
