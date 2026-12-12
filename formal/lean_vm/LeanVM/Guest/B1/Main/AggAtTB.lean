@@ -77,7 +77,7 @@ def aggQ0 (cert : FnId → V → ℕ) (fp : ℕ) : ℕ :=
 
 /-- The nonce's permutation's run's first cell, `aggregate_claims` framed at `fp`. -/
 def aggQN (cert : FnId → V → ℕ) (fp : ℕ) : ℕ :=
-  fp + cert fn_idx% «aggregate_claims» (.n (val% «aggregate_claims» "fs_perm.nxt[0]"))
+  fp + cert fn_idx% «aggregate_claims» (.n (val% «aggregate_claims» "s15.i0:fs_perm_pending.s1#0"))
 
 /-- The records of `bc_chain`: `[λ^(2c), bcClaimAt c]` for `c ≤ m`. -/
 def chainWords (m : ℕ) (cs : List ChildClaims) (h : BatchingHints) : List E :=

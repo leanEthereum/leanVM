@@ -22,7 +22,9 @@ import LeanVM.Guest.Memory.Restrict
 import LeanVM.Guest.B1.Common.Find
 import LeanVM.Guest.Value.FieldBits
 public import LeanVM.Guest.Exact.Every
+public import LeanVM.Guest.Exact.Pins
 import LeanVM.Guest.Exact.Kids
+import LeanVM.Guest.Exact.Free
 
 /-!
 # `aggregate_claims_loop0`, placed
@@ -474,12 +476,13 @@ def l0Q (σ : Val) : Prop :=
 
 /-- **A valid node of `aggregate_claims_loop0` is exact at every node** at a valuation holding `l0Sites`
 exact (`l0Q`), its tail call's tree exact at every node. -/
-theorem l0_every {rd : Reader} {σ : Val} {ks : List Tree} {args rets : List E} {Ts : List (Tree → Prop)}
-    (hv : (Tree.node fn_idx% «aggregate_claims_loop0» σ [] ks).Valid coreProgram rd args rets) (hQ : l0Q σ)
+theorem l0_every {rd : Reader} {σ : Val} {ks : List Memory.Tree} {args rets : List E}
+    {Ts : List (Memory.Tree → Prop)}
+    (hv : (Memory.Tree.node fn_idx% «aggregate_claims_loop0» σ [] ks).Valid coreProgram rd args rets) (hQ : l0Q σ)
     (hT : ∀ T ∈ Ts, ∀ t, T t → t.Every (ExactAt coreProgram rd))
     (hk : ∀ es vs', walk σ (fn% «aggregate_claims_loop0»).body = .ret es vs' → KidsT (calls es) Ts ks ∧
       (calls es).length ≤ Ts.length) :
-    (Tree.node fn_idx% «aggregate_claims_loop0» σ [] ks).Every (ExactAt coreProgram rd) := by
+    (Memory.Tree.node fn_idx% «aggregate_claims_loop0» σ [] ks).Every (ExactAt coreProgram rd) := by
   obtain ⟨fn, hf, -, es, vs, hw, -, hes, hkv⟩ := hv
   rw [find_l0, Option.some.injEq] at hf
   subst hf
@@ -562,9 +565,9 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
     (fun h fp _ _ _ ↦ htail (of_decide_eq_true h) _ fun fp' j hj ↦ by
       simp only [l0RN, show ¬ j ≤ c + 1 by omega, ↓reduceIte])
     (· ≤ l0B fs m c) ?_ (fun _ _ _ _ _ ↦ []) (fun _ _ _ _ _ ↦ []) (l0Out fs cert m cs c)
-    (fun _ _ _ σ ↦ l0Q σ) ?_).monoV fun _ _ _ hv ⟨_, _, _, _, hQ, ht, hk⟩ ↦ by
+    (fun _ _ _ σ ↦ l0Q σ) ?_).monoV fun rd _ _ hv ⟨_, _, _, _, hQ, ht, hk⟩ ↦ by
       subst ht
-      exact l0_every hv hQ (by simp) hk) hB
+      exact l0_every (rd := rd) hv hQ (fun T hT t h ↦ by simp at hT; subst hT; exact h) hk) hB
   · -- the frame
     intro fp _ q hq
     rw [hRL fp, List.mem_singleton] at hq
@@ -639,7 +642,7 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
     have hw := hcw rd hLc c (by omega)
     have hp4 := aggRow_pend (hcw rd hLc) c (by omega)
     have hcw24 : (cs[c]'(by omega)).carriedClaim.toWords.length = 24 := by
-      simp [BytecodeClaim.toWords, hw.2.1]; rfl
+      simp [BytecodeClaim.toWords, hw.2.1]
     have ha := hw.2.2.2.2.2 22 (by rw [hcw24]; omega)
     have hb := hw.2.2.2.2.2 23 (by rw [hcw24]; omega)
     have hW := l0W_complete (m := m) (by omega : c < cs.length) hw hp4 hr0 hr1' hQc hqn (hptr hF) (hptr hC) ha hb
@@ -766,10 +769,10 @@ theorem l0_step (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m : ℕ} (
     · -- the last block's top limbs
       refine ⟨?_, ?_⟩
       · rw [v 12 (by omega), v 11 (by omega)]
-        show ofK (_ : E).limb 2 = ofK ((_ * word 0 1).limb 0)
+        show ofK ((_ : E).limb 2) = ofK ((_ * word 0 1).limb 0)
         rw [LeanVM.Guest.B1.mul_y_limb0]
       · rw [v 14 (by omega), v 13 (by omega)]
-        show ofK (_ : E).limb 2 = ofK ((_ * word 0 1).limb 0)
+        show ofK ((_ : E).limb 2) = ofK ((_ * word 0 1).limb 0)
         rw [LeanVM.Guest.B1.mul_y_limb0]
 
 /-- The iterations from `c` on, `d + 1` of them. -/
@@ -792,7 +795,7 @@ theorem l25_completeAt (hrf : LeanVM.Guest.Lift.RunsFit fs cert) (κ : ℕ) {m :
       [1, gen ^ m, gen ^ ab, cf, gen ^ lfB, cc, gen ^ lcB, cpi]
       (fun p rets Lout Ldem ↦ rets = [] ∧ Ldem = [] ∧
         Lout = [(rowRun fs cert q0 p m, cellsList (aggRow cs m).state)])
-      (fun _ _ ↦ True)
+      (fun rd t ↦ t.Every (ExactAt coreProgram rd))
       (m * fs fn_idx% «aggregate_claims_loop0» + fs (tailKey fn_idx% «aggregate_claims_loop0»)) := by
   have H := l0_from hrf κ hm hcl hcw ab lfB lcB (m - 1) 0 (by omega) (fun fp j ↦ rowRun fs cert q0 fp j)
     fun fp j hj ↦ by simp [rowRun, show j ≠ 0 by omega]
