@@ -23,6 +23,8 @@ the callees:
   call passes `0x40021b`: the fall-through from `0x400215` for one entry, and the jumps at `0x4002bd` and `0x4002d2`
   after either sort. The theorem starts from any state there, so it applies after a sort as well, given the state
   that the sort leaves.
+* `bodyCallPremisesSatisfiable`: one state with `fixtureText` meets every premise of both call theorems, with a
+  block that fits.
 * `bodyAllocNullReachesUd2` and `bodyZeroedNullReachesUd2`: from `0x400150` or `0x400223` with RAX zero, the run
   takes the branch to `0x4002df` and reaches `0x400580`, the first `ud2`, in the state that
   `PanicPaths.bodyNounwindFmtCallReachesUd2` gives.
@@ -233,32 +235,55 @@ theorem bodyZeroedCallReturns {e : Executable} (body : Body.BodyAt e) (zeroed : 
     simp only [callPush, below]
     omega
 
+/-- The premises of `bodyAllocCallReturns` and `bodyZeroedCallReturns` hold together, with `FixtureAt`: for
+`fixtureText`, the state with R12 8 (one entry), RSI 8, RSP `0x10011000` and `Allocator.witnessMemory`, the cursor
+`0x20000000` (the runtime's `HEAP_START`) and one qword meet every premise of both theorems, with a block that
+fits. -/
+theorem bodyCallPremisesSatisfiable :
+    ∃ (e : Executable) (s : MachineData) (cursor count : Nat),
+      FixtureAt e ∧ s.regs.r12.toNat = 8 * count ∧ s.regs.rsi = 8 ∧
+      s.dmem.loadInt 0x405000#64 8 = some (cursor : Int) ∧ (0x20000000 ≤ cursor ∧ cursor ≤ 0x78000000) ∧
+      alignUp8 cursor + 8 * count < 2 ^ 64 ∧ (s.dmem.loadInt (s.regs.rsp.toBitVec - 8) 8).isSome ∧
+      (8 ≤ s.regs.rsp.toNat ∧ (s.regs.rsp.toNat ≤ 0x404d10 ∨ 0x405010 ≤ s.regs.rsp.toNat)) ∧
+      s.dmem.loadInt 0x404d10#64 8 = some ((0x400640 : Int64).toBitVec.toNat : Int) ∧
+      (∀ j < count, ∃ v, s.dmem.loadInt (BitVec.ofNat 64 (alignUp8 cursor + 8 * j)) 8 = some v) ∧
+      (s.regs.rsp.toNat ≤ alignUp8 cursor ∨ alignUp8 cursor + 8 * count + 8 ≤ s.regs.rsp.toNat) ∧
+      alignUp8 cursor + 8 * count ≤ 0x78000000 := by
+  obtain ⟨next, stack, got, qword⟩ := witnessMemoryLoads
+  refine ⟨fixtureText, { regs := { r12 := 8, rsi := 8, rsp := 0x10011000 }, dmem := witnessMemory },
+    0x20000000, 1, fixtureTextAt, by decide, rfl, next, by decide, by decide, ?_, by decide, got,
+    fun j hj => ?_, by decide, by decide⟩
+  · have slot : (0x10011000 : UInt64).toBitVec - 8 = 0x10010ff8#64 := by decide
+    simp only [slot, stack, Option.isSome_some]
+  · obtain rfl : j = 0 := by omega
+    exact ⟨0, qword⟩
+
 /-! ## Null results -/
 
-/-- From a body row `test %rax,%rax` followed by `je so_4002df`, with RAX zero, the run takes the branch and reaches
-the first `ud2` through `panic_nounwind_fmt`. -/
+/-- From a body row `test %rax,%rax` followed by `je so_4002df`, with RAX zero, the run takes the branch, with ZF
+set, and reaches the first `ud2` through `panic_nounwind_fmt`. -/
 private theorem nullCheckReachesUd2 {e : Executable} (body : Body.BodyAt e) (panic : PanicAt e) {test : Int64}
     {i : Nat} (testRow : Body.bodyCode[i]? = some (test, ⟨⸨dir| test %rax,%rax⸩, 3⟩))
     (jeRow : Body.bodyCode[i + 1]? = some (test + .ofNat 3, ⟨⸨dir| je so_4002df⸩, 6⟩))
     (t : MachineData) (null : t.regs.rax = 0)
     (stack : (t.dmem.loadInt (t.regs.rsp.toBitVec - 24) 24).isSome) :
-    Eventually (step1 e) (fun u => ∃ status : StatusFlags,
+    Eventually (step1 e) (fun u => ∃ status : StatusFlags, status.zf = true ∧
       u = ⟨callPush (framePush (callPush { t with status } 0x4002e4)) 0x4006d9, 0x400580⟩) ⟨t, test⟩ := by
   refine stepThen (testSelf64Step (body.executes testRow) t _ fun status zf => ?_)
   refine stepThen (jccStep (body.executes jeRow) (body.labelAt "so_4002df" 0x4002df (by decide)) _ _ ?_)
   have taken : status.zf = true := zf.mpr (by simp [Reg64s.get64, null])
   simp only [CondCode.interp, taken, Bool.cond_true]
-  exact eventually_weaken _ _ _ _ (fun u reached => ⟨status, reached⟩)
+  exact eventually_weaken _ _ _ _ (fun u reached => ⟨status, taken, reached⟩)
     (PanicPaths.bodyNounwindFmtCallReachesUd2 body panic { t with status } stack)
 
 /-- A null result of `__rust_alloc` panics. For an executable that places the body and the panic rows, from a state
 `t` at `0x400150`, where the call of `__rust_alloc` returns, with RAX zero and the 24 bytes below RSP present: the
 `je` at `0x400153` branches to the call of `panic_nounwind_fmt` at `0x4002df`, and the run reaches the first `ud2` at
-`0x400580` in the state that `PanicPaths.bodyNounwindFmtCallReachesUd2` gives from `t` with the flags that
-`test %rax,%rax` sets. -/
+`0x400580` in the state that `PanicPaths.bodyNounwindFmtCallReachesUd2` gives from `t` with flags that
+`test %rax,%rax` leaves, ZF set; Kraken leaves some of the others unconstrained. -/
 theorem bodyAllocNullReachesUd2 {e : Executable} (body : Body.BodyAt e) (panic : PanicAt e) (t : MachineData)
     (null : t.regs.rax = 0) (stack : (t.dmem.loadInt (t.regs.rsp.toBitVec - 24) 24).isSome) :
-    Eventually (step1 e) (fun u => ∃ status : StatusFlags,
+    Eventually (step1 e) (fun u => ∃ status : StatusFlags, status.zf = true ∧
       u = ⟨callPush (framePush (callPush { t with status } 0x4002e4)) 0x4006d9, 0x400580⟩) ⟨t, 0x400150⟩ :=
   nullCheckReachesUd2 body panic (i := 15) rfl rfl t null stack
 
@@ -266,7 +291,7 @@ theorem bodyAllocNullReachesUd2 {e : Executable} (body : Body.BodyAt e) (panic :
 `__rust_alloc_zeroed` returns, through the `je` at `0x400226`. -/
 theorem bodyZeroedNullReachesUd2 {e : Executable} (body : Body.BodyAt e) (panic : PanicAt e) (t : MachineData)
     (null : t.regs.rax = 0) (stack : (t.dmem.loadInt (t.regs.rsp.toBitVec - 24) 24).isSome) :
-    Eventually (step1 e) (fun u => ∃ status : StatusFlags,
+    Eventually (step1 e) (fun u => ∃ status : StatusFlags, status.zf = true ∧
       u = ⟨callPush (framePush (callPush { t with status } 0x4002e4)) 0x4006d9, 0x400580⟩) ⟨t, 0x400223⟩ :=
   nullCheckReachesUd2 body panic (i := 64) rfl rfl t null stack
 
