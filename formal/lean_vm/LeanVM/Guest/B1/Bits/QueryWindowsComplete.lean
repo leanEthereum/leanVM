@@ -531,7 +531,7 @@ theorem qwPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {j base cut d :
       σ (.n (valf% «decode_query_windows» "queries")) = Q.queries ∧ qwOpt σ recon = R) :
     QwExt l (qwPr j base cut d k lo hi recon).2.1 fun σ ↦
       qwAK rd Q σ (qwPr j base cut d k lo hi recon).1 ∧
-      qwOpt σ (qwPr j base cut d k lo hi recon).2.2 = R + eOfNat128 (2 ^ base * P) := by
+      qwOpt σ (qwPr j base cut d k lo hi recon).2.2 = R + eOfNat192 (2 ^ base * P) := by
   suffices h : QwExt l (qwPr j base cut d k lo hi recon).2.1 fun σ ↦
       qwAK rd Q σ (qwPr j base cut d k lo hi recon).1 by
     refine (h.and_stab hpre).mono fun σ ⟨hA, hlo, hhi, _, hR⟩ ↦ ⟨hA, ?_⟩
@@ -691,7 +691,7 @@ theorem qwPosPr_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ}
         σ (qwCell w0 (j * qwN d cd) i k') = gen ^ qwVal d cd P i) ∧
       QwBase Q σ ∧ qwOpt σ recon = R) :
     QwExt l (qwPosPr d cd w0 j k recon).2.1 fun σ ↦ qwAK rd Q σ (qwPosPr d cd w0 j k recon).1 ∧
-      qwOpt σ (qwPosPr d cd w0 j k recon).2.2 = R + eOfNat128 (2 ^ (j * d) * P) ∧
+      qwOpt σ (qwPosPr d cd w0 j k recon).2.2 = R + eOfNat192 (2 ^ (j * d) * P) ∧
       (qwPosPr d cd w0 j k recon).2.2.isSome = true ∧
       ∀ i < qwN d cd, σ ((qwCells d cd (j * d) (64 - j * d % 64) (j * qwN d cd) w0 0 (qwN d cd) k none
         none).getD i (.n 0)) = gen ^ qwVal d cd P i := by
@@ -792,7 +792,7 @@ theorem qwPosS_complete {l : List E} {k : ℕ} (hl : l.length = k) {d cd : ℕ} 
         rd (Q.run.limb 0 * Parameters.addressOfIndex x) = some v → v = σ (.n (b + x))) ∧
       qwOpt σ recon = R) :
     QwExt l (qwPos d cd (some b) j k recon).2.1 fun σ ↦ qwAK rd Q σ (qwPos d cd (some b) j k recon).1 ∧
-      qwOpt σ (qwPos d cd (some b) j k recon).2.2 = R + eOfNat128 (2 ^ (j * d) * P) ∧
+      qwOpt σ (qwPos d cd (some b) j k recon).2.2 = R + eOfNat192 (2 ^ (j * d) * P) ∧
       (qwPos d cd (some b) j k recon).2.2.isSome = true := by
   have hjn : j * qwN d cd + qwN d cd ≤ lit% qwCap := by
     have := hs.2.2.1
@@ -825,7 +825,7 @@ theorem qwPositions_complete {d cd : ℕ} (hs : QwShape d cd) {b : ℕ} {Ps : �
     QwExt l (qwPositions d cd (some b) j m k recon).2.1 fun σ ↦
       qwAK rd Q σ (qwPositions d cd (some b) j m k recon).1 ∧
       qwOpt σ (qwPositions d cd (some b) j m k recon).2.2 =
-        R + ∑ t ∈ Finset.range m, eOfNat128 (2 ^ ((j + t) * d) * Ps (j + t)) ∧
+        R + ∑ t ∈ Finset.range m, eOfNat192 (2 ^ ((j + t) * d) * Ps (j + t)) ∧
       (qwPositions d cd (some b) j m k recon).2.2.isSome = true
   | _, 0, l, k, hl, recon, R, _, _, hrec, h => QwExt.nil (by simp [qwPositions, hl]) (h.mono fun σ h ↦
       ⟨by simp [qwPositions, qwAK_nil], by simp [qwPositions, h.2.2.2.2], by simpa [qwPositions] using hrec⟩)
@@ -851,7 +851,7 @@ theorem qwRest_complete {d cd : ℕ} (hs : QwShape d cd) {rs : ℕ → ℕ}
     i + m ≤ qwRestN d → QwStab l (fun σ ↦ σ (.n (valf% «decode_query_windows» "tabs")) = Q.tabs ∧ qwOpt σ recon = R) →
     QwExt l (qwRest d i m k recon).2.1 fun σ ↦ qwAK rd Q σ (qwRest d i m k recon).1 ∧
       qwOpt σ (qwRest d i m k recon).2.2 =
-        R + ∑ t ∈ Finset.range m, eOfNat128 (2 ^ (qwRestWin d (i + t)).1 * rs (i + t)) ∧
+        R + ∑ t ∈ Finset.range m, eOfNat192 (2 ^ (qwRestWin d (i + t)).1 * rs (i + t)) ∧
       (recon.isSome = true → (qwRest d i m k recon).2.2.isSome = true)
   | _, 0, l, k, hl, recon, R, _, h => QwExt.nil (by simp [qwRest, hl]) (h.mono fun σ h ↦
       ⟨by simp [qwRest, qwAK_nil], by simp [qwRest, h.2], fun h' ↦ h'⟩)
@@ -1041,7 +1041,7 @@ theorem qw_holds {d cd : ℕ} (hs : QwShape d cd) {rd : Reader} {w queries tabs 
   have hall := (h0.bind fun m2 hm2 hs2 ↦
     (qwPositions_complete (Q := Q) hT' hlow hs (b := b) (Ps := qwPosOf d w)
       (fun j _ ↦ qwPosOf_lt d w j) rfl (fun _ _ ↦ rfl) hrd hQc 1 (N - 1) hm2
-      (recon := (qwPos d cd none 0 lit% qwK0 none).2.2) (R := 0 + eOfNat128 (2 ^ (0 * d) * qwPosOf d w 0))
+      (recon := (qwPos d cd none 0 lit% qwK0 none).2.2) (R := 0 + eOfNat192 (2 ^ (0 * d) * qwPosOf d w 0))
       le_rfl (by omega) (hs2 []).1.2.2.1
       ((((hbase.ext m2)).and hs2).mono fun σ ⟨hb, ⟨_, hv, _⟩, _, htl⟩ ↦
         ⟨fun j' hj' hj1 i hi ↦ by
@@ -1089,21 +1089,21 @@ theorem qw_holds {d cd : ℕ} (hs : QwShape d cd) {rd : Reader} {w queries tabs 
       exact qwRestOf_lt d w _
   set pp := qwPositions d cd (some b) 1 (N - 1) k1 (qwPos d cd none 0 lit% qwK0 none).2.2
   set rr := qwRest d 0 (qwRestN d) pp.2.1 pp.2.2
-  have hsum : 0 + eOfNat128 (2 ^ (0 * d) * qwPosOf d w 0) + ∑ t ∈ Finset.range (N - 1),
-      eOfNat128 (2 ^ ((1 + t) * d) * qwPosOf d w (1 + t)) =
-        ∑ t ∈ Finset.range N, eOfNat128 (2 ^ (t * d) * qwPosOf d w t) := by
+  have hsum : 0 + eOfNat192 (2 ^ (0 * d) * qwPosOf d w 0) + ∑ t ∈ Finset.range (N - 1),
+      eOfNat192 (2 ^ ((1 + t) * d) * qwPosOf d w (1 + t)) =
+        ∑ t ∈ Finset.range N, eOfNat192 (2 ^ (t * d) * qwPosOf d w t) := by
     obtain ⟨N', hN'⟩ : ∃ N', N = N' + 1 := ⟨N - 1, by omega⟩
     rw [hN', Nat.add_sub_cancel, Finset.sum_range_succ', zero_add, add_comm]
     congr 1
     exact Finset.sum_congr rfl fun t _ ↦ by rw [show 1 + t = t + 1 by omega]
   have htot : qwOpt σ rr.2.2 = w := by
-    have hrec : eOfNat128 (tS (qwTop d) Vd (N + qwRestN d)) = w := by
-      rw [qw_recon hs w, eOfNat128_eToNat]
+    have hrec : eOfNat192 (tS (qwTop d) Vd (N + qwRestN d)) = w := by
+      rw [qw_recon hs w, eOfNat192_eToNat]
     have e := hrv
     rw [hsum] at e
     refine e.trans ?_
     conv_rhs => rw [← hrec]
-    rw [← eOfNat128_tS ht _ le_rfl, Finset.sum_range_add]
+    rw [← eOfNat192_tS ht _ le_rfl, Finset.sum_range_add]
     simp only [Nat.zero_add]
     congr 1
     · exact Finset.sum_congr rfl fun t htt ↦ by

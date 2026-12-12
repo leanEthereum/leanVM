@@ -15,7 +15,7 @@ import Common.Lanes
 # Claims from their cells
 
 A claim's eight cells (`packedClaimCells p x m`, either scheme) hold, in their bytes
-(`E.toBytes`, sixteen a cell): the public parameter `p` at bytes `0` to `18`, the digest input's
+(sixteen a cell, its two low limbs'): the public parameter `p` at bytes `0` to `18`, the digest input's
 bytes `16` to `64` at bytes `32` to `80` (so the root, input bytes `36` to `54`, at `52` to `70`),
 and its bytes `8m` to `8m + 48` at bytes `80` to `128`. The message follows the framing's context:
 leanXMSS's input bytes `82` to `118` (`m = 10`) at bytes `82` to `118`, leanSPHINCS's input bytes
@@ -34,9 +34,9 @@ open LeanVM.Parameters LeanVM.Protocol.KeccakHash
 
 @[expose] public section
 
-/-- The bytes `[a, b)` of cells. -/
+/-- The bytes `[a, b)` of cells, sixteen a cell: its two low limbs'. -/
 def cellsBytesRange (cells : List E) (a b : Nat) : List UInt8 :=
-  ((cells.flatMap E.toBytes).drop a).take (b - a)
+  ((cells.flatMap fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)).drop a).take (b - a)
 
 /-- `n` bytes as a vector, zero past the list's end. -/
 def bytesVector (n : Nat) (bytes : List UInt8) : Vector UInt8 n :=
@@ -82,12 +82,12 @@ private def claimBlock (x : List UInt8) : List UInt8 := if x.length < rate then 
 /-- The bytes of a claim's cells: `p`'s first `24` bytes, eight zeros, the block's bytes `16` to
 `64` and `8m` to `8m + 48` (by lanes). -/
 private theorem packedClaimCells_bytes (p x : List UInt8) (m : Nat) :
-    (packedClaimCells p x m).flatMap E.toBytes =
+    (packedClaimCells p x m).flatMap (fun c ↦ K.toBytes (c.limb 0) ++ K.toBytes (c.limb 1)) =
       (wordBytes (littleEndianLane p 0) ++ wordBytes (littleEndianLane p 1)) ++
         (wordBytes (littleEndianLane p 2) ++ wordBytes 0) ++ wordBytes (littleEndianLane (claimBlock x) 2) ++
         ((List.range 5).flatMap fun l ↦ wordBytes (littleEndianLane (claimBlock x) (3 + l))) ++
         ((List.range 6).flatMap fun l ↦ wordBytes (littleEndianLane (claimBlock x) (m + l))) := by
-  simp [packedClaimCells, claimBlock, E.toBytes, E.limb, K.toBytes, List.range_succ]
+  simp [packedClaimCells, claimBlock, E.limb, K.toBytes, List.range_succ]
   rfl
 
 private theorem bytes_0_18 (p x : List UInt8) (m : Nat) :

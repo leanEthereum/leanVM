@@ -224,7 +224,7 @@ def gridValue (st : ℕ → E) (i : ℕ) : List UInt8 :=
 
 /-- A placed value has `18` bytes. -/
 theorem length_placedBytes (c : Fin 8) (a b : E) : (placedBytes c a b).length = 18 := by
-  simp only [placedBytes, E.toBytes, K.toBytes, List.length_take, List.length_drop, List.length_append,
+  simp only [placedBytes, K.toBytes, List.length_take, List.length_drop, List.length_append,
     LeanVM.Protocol.KeccakHash.wordBytes_length]
   omega
 

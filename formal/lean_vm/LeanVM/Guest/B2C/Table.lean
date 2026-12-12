@@ -280,10 +280,10 @@ theorem tbl_jt_mem {s t : ℕ} (h : glob.jt.get s = some t) : ∃ w, (s, w) ∈ 
   rw [Bool.and_eq_true] at he
   obtain ⟨hlt, he⟩ := he
   have hlen : s - Data.mainCells < Data.f0.instructionCount := by simpa using hlt
-  obtain ⟨o, k0, k1, hins, hmem⟩ := End.f0_instr hlen
+  obtain ⟨o, k0, k1, k2, hins, hmem⟩ := End.f0_instr hlen
   rw [hins] at he
   simp only [Bool.and_eq_true, beq_iff_eq] at he
-  obtain ⟨⟨rfl, -⟩, -⟩ := he
+  obtain ⟨⟨⟨rfl, -⟩, -⟩, -⟩ := he
   exact ⟨_, hmem⟩
 
 /-- **Slot `s` of the jump table**, holding `g^e`: the table cell found there. -/

@@ -129,7 +129,7 @@ noncomputable def rdAt (rd : Reader) (p : E) (k : Nat) : E := (rd (p.limb 0 * ad
     k)).getD 0
 
 /-- Limb `j` of a word, in `K`. -/
-def limbAt (x : E) (j : Nat) : E := if h : j < 2 then ofK (x.limb ⟨j, h⟩) else 0
+def limbAt (x : E) (j : Nat) : E := if h : j < 3 then ofK (x.limb ⟨j, h⟩) else 0
 
 /-- The oracle's words of `n` values from `.n c`. -/
 def orc (w : Nat → E) (c n : Nat) : List E := (List.range n).map fun j => w (c + j)

@@ -25,7 +25,7 @@ import Mathlib.Tactic.Linarith
 
 * `tS s v n = Σ_{t<n} 2^(s t)·v t`, the digits `v t < 2^(s (t+1) - s t)` on the tiles `[s t, s (t+1))`
   of a monotone `s`: `tS_lt` (below `2^(s n)`), `tS_mod` (a prefix is the sum modulo its tile's
-  start), `tS_get` (each digit read back), `eOfNat128_tS` (the sum of the digits' words, shifted).
+  start), `tS_get` (each digit read back), `eOfNat192_tS` (the sum of the digits' words, shifted).
 * `qwAH rd σ ss`: every atom of the block holds. Every block of `qwBody` is atoms only
   (`qwBody_atoms`), so its relation is that (`holdsList_atoms`).
 -/
@@ -87,15 +87,15 @@ theorem tS_get {s v : ℕ → ℕ} {m : ℕ} (h : Tiled s v m) {i : ℕ} (hi : i
     Nat.div_eq_of_lt (tS_lt h i (by omega)), Nat.zero_add]
 
 /-- Two words of disjoint bits add as their integers: `a < 2^s`. -/
-theorem eOfNat128_add_shift {a s b : ℕ} (ha : a < 2 ^ s) :
-    eOfNat128 a + eOfNat128 (2 ^ s * b) = eOfNat128 (a + 2 ^ s * b) := by
-  rw [← eOfNat128_xor, Nat.xor_comm, two_pow_mul_xor ha, Nat.add_comm]
+theorem eOfNat192_add_shift {a s b : ℕ} (ha : a < 2 ^ s) :
+    eOfNat192 a + eOfNat192 (2 ^ s * b) = eOfNat192 (a + 2 ^ s * b) := by
+  rw [← eOfNat192_xor, Nat.xor_comm, two_pow_mul_xor ha, Nat.add_comm]
 
-theorem eOfNat128_tS {s v : ℕ → ℕ} {m : ℕ} (h : Tiled s v m) : ∀ n ≤ m,
-    ∑ t ∈ Finset.range n, eOfNat128 (2 ^ s t * v t) = eOfNat128 (tS s v n)
-  | 0, _ => by simp [tS, eOfNat128_zero]
+theorem eOfNat192_tS {s v : ℕ → ℕ} {m : ℕ} (h : Tiled s v m) : ∀ n ≤ m,
+    ∑ t ∈ Finset.range n, eOfNat192 (2 ^ s t * v t) = eOfNat192 (tS s v n)
+  | 0, _ => by simp [tS, eOfNat192_zero]
   | n + 1, hn => by
-    rw [Finset.sum_range_succ, eOfNat128_tS h n (by omega), eOfNat128_add_shift
+    rw [Finset.sum_range_succ, eOfNat192_tS h n (by omega), eOfNat192_add_shift
       (tS_lt h n (by omega)), tS_succ]
 
 /-! ## Values of optional sums -/
@@ -565,7 +565,7 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
     (hcut : cut = 64 - base % 64) (hlo : σ lo = eOfNat (P % 2 ^ cut))
     (hhi : cut < d → σ hi = eOfNat (P / 2 ^ cut)) :
     LoadHolds rd (σ (.n (valf% «decode_query_windows» "queries"))) j (eOfNat P) ∧
-      qwOpt σ (qwPr j base cut d k lo hi recon).2.2 = qwOpt σ recon + eOfNat128 (2 ^ base * P) := by
+      qwOpt σ (qwPr j base cut d k lo hi recon).2.2 = qwOpt σ recon + eOfNat192 (2 ^ base * P) := by
   have hb64 : base % 64 < 64 := Nat.mod_lt _ (by decide)
   unfold qwPr at h ⊢
   by_cases hc : cut < d
@@ -588,19 +588,19 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
     have hb1 : base < 128 := by omega
     have hbc : base + cut < 128 := by omega
     have hbc64 : (base + cut) % 64 = 0 := by omega
-    have t1 : σ (.n (k + 4)) = eOfNat128 (2 ^ base * (P % 2 ^ cut)) := by
+    have t1 : σ (.n (k + 4)) = eOfNat192 (2 ^ base * (P % 2 ^ cut)) := by
       rw [e4, e3, hlo, cbWord_eq', coordBasis_mul_eOfNat hb1]
       calc 2 ^ (base % 64) * (P % 2 ^ cut) < 2 ^ (base % 64) * 2 ^ cut :=
             Nat.mul_lt_mul_of_pos_left hX (by positivity)
         _ = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; omega
-    have t2 : σ (.n (k + 6)) = eOfNat128 (2 ^ (base + cut) * (P / 2 ^ cut)) := by
+    have t2 : σ (.n (k + 6)) = eOfNat192 (2 ^ (base + cut) * (P / 2 ^ cut)) := by
       rw [e6, e5, hhi hc, cbWord_eq', coordBasis_mul_eOfNat hbc]
       rw [hbc64, pow_zero, one_mul]
       exact lt_of_lt_of_le hY (Nat.pow_le_pow_right (by decide) (by omega))
     have hlt : 2 ^ base * (P % 2 ^ cut) < 2 ^ (base + cut) := by
       rw [Nat.pow_add]; exact Nat.mul_lt_mul_of_pos_left hX (by positivity)
     simp only [qwOpt]
-    rw [e8, e7, t1, t2, eOfNat128_add_shift hlt, Nat.pow_add, Nat.mul_assoc, ← Nat.mul_add,
+    rw [e8, e7, t1, t2, eOfNat192_add_shift hlt, Nat.pow_add, Nat.mul_assoc, ← Nat.mul_add,
       Nat.mod_add_div]
     rfl
   · rw [ite_neg' hc] at h ⊢
@@ -619,7 +619,7 @@ theorem qwPr_sound {rd : Reader} {σ : Val} {j base cut d k : ℕ} {lo hi : V} {
       refine ⟨hlo ▸ l, ?_⟩
       simp only [qwOpt]
       rw [hlo, hb0, pow_zero, one_mul, zero_add,
-        eOfNat128_of_lt (lt_of_lt_of_le hPc (Nat.pow_le_pow_right (by decide) (by omega)))]
+        eOfNat192_of_lt (lt_of_lt_of_le hPc (Nat.pow_le_pow_right (by decide) (by omega)))]
     | some rc =>
       simp only [qwAH_cons, qwAH_nil, Atom.Holds] at h
       obtain ⟨l, e0, e1, e2, -⟩ := h
@@ -718,7 +718,7 @@ theorem qwPos_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Read
     {recon : Option V} (hj : j < 128 / d) (hrec : recon = none → j = 0)
     (h : qwAH rd σ (qwPos d cd w0 j k recon).1) :
     ∃ P < 2 ^ d, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) j (eOfNat P) ∧
-      qwOpt σ (qwPos d cd w0 j k recon).2.2 = qwOpt σ recon + eOfNat128 (2 ^ (j * d) * P) ∧
+      qwOpt σ (qwPos d cd w0 j k recon).2.2 = qwOpt σ recon + eOfNat192 (2 ^ (j * d) * P) ∧
       (qwPos d cd w0 j k recon).2.2.isSome = true ∧
       ∃ p : E, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) (qWins + j) p ∧
         FrameRun L.read p (qwN d cd) fun i ↦ gen ^ ((P >>> (qwWin d cd i).1) % 2 ^ (qwWin d cd i).2) := by
@@ -784,7 +784,7 @@ theorem qwPositions_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd 
           ∃ p : E, LoadHolds L.read (σ (.n (valf% «decode_query_windows» "queries"))) (qWins + (j + t)) p ∧ FrameRun L.read p (qwN d cd)
             fun i ↦ gen ^ ((Ps t >>> (qwWin d cd i).1) % 2 ^ (qwWin d cd i).2)) ∧
         qwOpt σ (qwPositions d cd w0 j m k recon).2.2 = qwOpt σ recon +
-          ∑ t ∈ Finset.range m, eOfNat128 (2 ^ ((j + t) * d) * Ps t) ∧
+          ∑ t ∈ Finset.range m, eOfNat192 (2 ^ ((j + t) * d) * Ps t) ∧
         (recon.isSome = true ∨ 1 ≤ m → (qwPositions d cd w0 j m k recon).2.2.isSome = true)
   | _, 0, _, recon, _, _, _ => ⟨fun _ ↦ 0, fun _ h ↦ absurd h (by omega), by simp [qwPositions],
       fun h ↦ h.elim id (fun h ↦ absurd h (by omega))⟩
@@ -813,7 +813,7 @@ theorem qwRest_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Rea
     ∀ (i m k : ℕ) (recon : Option V), i + m ≤ qwRestN d → qwAH rd σ (qwRest d i m k recon).1 →
       ∃ rs : ℕ → ℕ, (∀ t < m, rs t < 2 ^ (qwRestWin d (i + t)).2) ∧
         qwOpt σ (qwRest d i m k recon).2.2 = qwOpt σ recon +
-          ∑ t ∈ Finset.range m, eOfNat128 (2 ^ (qwRestWin d (i + t)).1 * rs t) ∧
+          ∑ t ∈ Finset.range m, eOfNat192 (2 ^ (qwRestWin d (i + t)).1 * rs t) ∧
         (recon.isSome = true → (qwRest d i m k recon).2.2.isSome = true)
   | _, 0, _, recon, _, _ => ⟨fun _ ↦ 0, fun _ h ↦ absurd h (by omega), by simp [qwRest], id⟩
   | i, m + 1, k, recon, him, h => by
@@ -889,7 +889,7 @@ theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
         obtain ⟨a, b, c⟩ := hPs' t (by omega)
         rw [show 1 + t = t + 1 by omega] at b c
         exact ⟨a, b, c⟩
-  have hpv : qwOpt σ pp.2.2 = ∑ t ∈ Finset.range N, eOfNat128 (2 ^ (t * d) * Ps t) := by
+  have hpv : qwOpt σ pp.2.2 = ∑ t ∈ Finset.range N, eOfNat192 (2 ^ (t * d) * Ps t) := by
     rw [hpv', hv0, show N = N - 1 + 1 by omega, Finset.sum_range_succ']
     simp only [Ps, Nat.add_one_ne_zero, ↓reduceIte, Nat.add_sub_cancel]
     rw [add_comm]
@@ -921,8 +921,8 @@ theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
       rw [Nat.add_sub_cancel_left]
       have := hrs (t - N) (by omega)
       rwa [Nat.zero_add] at this
-  have htot : qwOpt σ rr.2.2 = eOfNat128 (tS (qwTop d) V (N + qwRestN d)) := by
-    rw [hrv, hpv, ← eOfNat128_tS ht _ le_rfl, Finset.sum_range_add]
+  have htot : qwOpt σ rr.2.2 = eOfNat192 (tS (qwTop d) V (N + qwRestN d)) := by
+    rw [hrv, hpv, ← eOfNat192_tS ht _ le_rfl, Finset.sum_range_add]
     simp only [zero_add]
     congr 1
     · exact Finset.sum_congr rfl fun t htt ↦ by
@@ -936,7 +936,7 @@ theorem qw_sound {P : Program} {name : FnId} {d cd : ℕ} (hs : QwShape d cd)
   have hsome := hrsome hpsome
   rw [← qwOpt_getD hsome (.n (valf% «decode_query_windows» "squeezed_word")), e_add_eq_zero_iff.mp hassert] at htot
   have hW : eToNat (σ (.n (valf% «decode_query_windows» "squeezed_word"))) = tS (qwTop d) V (N + qwRestN d) := by
-    rw [htot, eToNat_eOfNat128, Nat.mod_eq_of_lt]
+    rw [htot, eToNat_eOfNat192, Nat.mod_eq_of_lt]
     have := tS_lt ht _ le_rfl
     rwa [hs.2.2.2.2.2.2.2] at this
   refine ⟨hret.symm, fun j hj ↦ ?_⟩

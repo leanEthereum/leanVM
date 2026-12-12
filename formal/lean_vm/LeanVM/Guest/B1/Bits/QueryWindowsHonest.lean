@@ -46,8 +46,8 @@ theorem tS_digits {s v : ℕ → ℕ} {X m : ℕ} (h0 : s 0 = 0) (hs : ∀ t < m
     rw [this, Nat.mod_mul]
 
 theorem qw_eToNat_lt (x : E) : eToNat x < 2 ^ 128 := by
-  have h := eToNat_eOfNat128 (eToNat x)
-  rw [eOfNat128_eToNat] at h
+  have h := eToNat_eOfNat192 (eToNat x)
+  rw [eOfNat192_eToNat] at h
   rw [h]; exact Nat.mod_lt _ (by positivity)
 
 /-! ## A position's windows -/

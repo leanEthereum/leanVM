@@ -88,8 +88,8 @@ theorem word_two_pow {a : ℕ} (h : a < 64) : word (2 ^ a) 0 = gen ^ a := by
 
 theorem word_y : word 0 1 = y := by rw [y_eq]; rfl
 
-/-- `Y_INV = x + y`, the data's `word 2 1`. -/
-theorem word_y_inv : word 2 1 = y⁻¹ := by rw [y_inv]; rfl
+/-- `Y_INV = y^2 + 1`, the data's `word 1 0 1`. -/
+theorem word_y_inv : word 1 0 1 = y⁻¹ := by rw [y_inv]; rfl
 
 /-! ## Words in `K` -/
 
@@ -292,11 +292,12 @@ equal to a function's body by `decide +kernel` on `stmtsEqb`, where `rfl` would 
 sides in the elaborator. -/
 
 /-- Words compared limb by limb. -/
-def eEqb (a b : E) : Bool := decide (a.limb 0 = b.limb 0) && decide (a.limb 1 = b.limb 1)
+def eEqb (a b : E) : Bool :=
+  decide (a.limb 0 = b.limb 0) && decide (a.limb 1 = b.limb 1) && decide (a.limb 2 = b.limb 2)
 
 theorem eEqb_sound {a b : E} (h : eEqb a b = true) : a = b := by
   simp only [eEqb, Bool.and_eq_true, decide_eq_true_eq] at h
-  rw [← ofLimbs_limb a, ← ofLimbs_limb b, h.1, h.2]
+  rw [← ofLimbs_limb a, ← ofLimbs_limb b, h.1.1, h.1.2, h.2]
 
 /-- Values compared, their indices first (`Nat.beq`, which the kernel evaluates on literals). -/
 def vEqb (a b : V) : Bool := a.idx == b.idx && a.tag == b.tag && decide (a.path = b.path)

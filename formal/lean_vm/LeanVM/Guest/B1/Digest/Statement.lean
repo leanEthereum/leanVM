@@ -15,9 +15,9 @@ meta import LeanVM.Guest.B1.Digest.StatementRef
 /-!
 # `statement_digest`
 
-`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)` hashes 32 cells: the
-eight header cells, then the 24 deferred cells read at `defer`, and returns the first two cells of
-the digest. Its core function is its reference function (`sd_linked`), whose meaning is the
+`statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer)` hashes 44 cells: the
+eight header cells, then the 24 deferred words read at `defer`, packed two to three cells by
+`pack_pair`, and returns the first two cells of the digest. Its core function is its reference function (`sd_linked`), whose meaning is the
 statement's (`sdRef_sem`).
 -/
 

@@ -61,7 +61,7 @@ def Hint.Exact (rd : Reader) (σ : Val) : Hint → Prop
     d.words rd σ = (List.range count).map fun i ↦
       ofK (g ^ ((wordNat (σ v) >>> (start + i * width)) % 2 ^ width))
   | .limbs v ds =>
-    ds.map σ = (List.range ds.length).map fun j ↦ ofK (if j = 0 then (σ v).limb 0 else (σ v).limb 1)
+    ds.map σ = (List.range ds.length).map fun j ↦ ofK ([(σ v).limb 0, (σ v).limb 1, (σ v).limb 2].getD j 0)
   | .log2Ceil b nbits floor dst => σ dst = ofK (g ^ max (clog2 (bitsNat (b.words rd σ) nbits)) floor)
   | .inverse x dst => σ dst = if σ x = 0 then 0 else (σ x)⁻¹
   | .witness .. => True
