@@ -369,16 +369,14 @@ theorem skelReplayD_spOK {d : Dict} : ∀ (sk : List Op) (cs : List E) (s : Repl
           exact skelReplayD_spOK sk _ _ r' h' (spOK_of_absorbNonceD hv)
       · simp [skelReplayD, ht, hg] at h
     | commit ht w row =>
-      rcases ht0 : takeScalar proof with _ | ⟨x0, rest0⟩
+      rcases ht0 : takeDigest proof with _ | ⟨root, rest⟩
       · simp [skelReplayD, ht0] at h
       rcases hg : sp.ground with _ | g
-      · rcases ht1 : takeScalar rest0 with _ | ⟨x1, rest⟩
-        · simp [skelReplayD, ht0, hg, ht1] at h
-        rcases hv : absorbD d sp x0 dsObserve with _ | v
-        · simp [skelReplayD, ht0, hg, ht1, hv] at h
-        rcases hu : absorbD d v x1 dsObserve with _ | u
-        · simp [skelReplayD, ht0, hg, ht1, hv, hu] at h
-        simp only [skelReplayD, ht0, hg, ht1, hv, hu, Option.map_eq_some_iff] at h
+      · rcases hv : absorbD d sp (KeccakHash.digestHalves root).1 dsObserve with _ | v
+        · simp [skelReplayD, ht0, hg, hv] at h
+        rcases hu : absorbD d v (KeccakHash.digestHalves root).2 dsObserve with _ | u
+        · simp [skelReplayD, ht0, hg, hv, hu] at h
+        simp only [skelReplayD, ht0, hg, hv, hu, Option.map_eq_some_iff] at h
         obtain ⟨r', h', rfl⟩ := h
         exact skelReplayD_spOK sk _ _ r' h'
           (spOK_of_absorbD (spOK_of_absorbD h0 (by decide) hv) (by decide) hu)
