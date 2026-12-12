@@ -391,7 +391,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [bitsEq_sel _ (by have := hK c hc; omega) hxl40,
       selProd_pad hxl (hO c) (hK c hc) (by omega)]
   -- the claims
-  have hslot : ∀ k < 6, ∀ t, (t = 24 ∨ t = 25) →
+  have hslot : ∀ k < 6, ∀ t, (t = val% «check_opening_terminal» "slot_point" ∨ t = val% «check_opening_terminal» "slot_point1") →
       (∃ v, LoadHolds rd (σ (.n t)) k v) ∧ AddrIn R (σ (.n t)) k := by
     intro k hk t ht
     rcases ht with rfl | rfl
@@ -493,7 +493,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
     rw [x1_getD hxl40 (by have := (mem_Ico.mp hi).2; simp only [termPointCap]; omega)]
   have T : ClaimsCtx rd σ layout kappas claims bus.point chis' x rm :=
     { hkap := hkap, hKC := hKC, hP := hP, hx := hxl, hL := hSL28, hK := hK,
-      hq := stackOffsets_dvd KC 4, hK4 := hK4,
+      hq := stackOffsets_dvd KC 5, hK4 := hK4,
       hlane := fun g h1 h2 ↦ kappas_keccak hHL (by omega) (by rw [Tables.nGlobalCols_eq]; omega), hmem := hmem,
       hlm := hlm1, hmem0 := hmem0, hcols := hcols, hzs := hbus40, hchis := hchL,
       hpz := fun j hj ↦ (hpts j _ (hptj j (by omega))).2.1 hj,

@@ -31,7 +31,8 @@ lane, which the opening skips.
 Every claim's source and adjustment are its column's, so the guest emits no length check
 , nor `q_keccak`'s; a low length `kb[s]·g^a` is `kb[s]` itself at `a = 0`
 (`kapT`). The running power of `λ` starts at `lam_cl` itself and is multiplied by it after each kept
-claim; the tail adds the ring switch's claim, at `q_keccak`'s selector, and checks the terminal.
+claim; the tail adds the ring switch's claim, at `q_keccak`'s selector, then the out-of-domain
+claim's chain seeded with the next power.
 
 `termT` is the body (`termFound`, by kernel evaluation in `Terminal/Body`).
 -/
@@ -202,14 +203,18 @@ def claimsT : List ℕ → ℕ → ℕ → ℕ → List Stmt × ℕ × ℕ × �
       let rest := claimsT js b.2.1 b.2.2.1 b.2.2.2
       (b.1 ++ rest.1, rest.2)
 
-/-- The tail from value `b`, the claims' sum at `acc`: the ring switch's weight at `q_keccak`'s
-selector, the terminal check. -/
-def termTailT (b acc : ℕ) : List Stmt :=
+/-- The tail from value `b`, the claims' sum at `acc`, `lam_out` at `lo`: the ring switch's weight at
+`q_keccak`'s selector, the out-of-domain claim's chain seeded with `lam_out`, the terminal check. -/
+def termTailT (b acc lo : ℕ) : List Stmt :=
   [.atom (.const (.n b) slotW), .atom (.mul (.n (b + 1)) (.n (val% «check_opening_terminal» "tau_keccak_g")) (.n b)),
     .call fn_idx% «ring_switch_weight» [.n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "c_table"), .n (b + 1)] [.n (b + 2)],
     .atom (.mul (.n (b + 3)) (.n (b + 2)) (.n (selV qkCol))),
     .atom (.add (.n (b + 4)) (.n acc) (.n (b + 3))),
-    .atom (.mul (.n (b + 5)) (.n (b + 4)) (.n (val% «check_opening_terminal» "yr_at_tail"))), .atom (.assertEq (.n (b + 5)) (.n (val% «check_opening_terminal» "sumcheck_target"))),
+    .atom (.hint (.alloc (.n (b + 5)) 31)),
+    .call fn_idx% «eq_prefix_chain» [.n (b + 5), .n lo, .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "gmv")] [],
+    .atom (.mul (.n (b + 6)) (.n (b + 5)) (.n (val% «check_opening_terminal» "gmv"))), .atom (.load (.n (b + 7)) (.n (b + 6)) 0),
+    .atom (.add (.n (b + 8)) (.n (b + 4)) (.n (b + 7))),
+    .atom (.mul (.n (b + 9)) (.n (b + 8)) (.n (val% «check_opening_terminal» "yr_at_tail"))), .atom (.assertEq (.n (b + 9)) (.n (val% «check_opening_terminal» "sumcheck_target"))),
     .ret []]
 
 /-- The claims' blocks, from the first claim value, the sum at `inner_total` and the power at
@@ -220,7 +225,8 @@ def termClaims : List Stmt × ℕ × ℕ × ℕ :=
 
 /-- **`check_opening_terminal`'s body.** -/
 def termT : List Stmt :=
-  termHeadT ⧺ selsT ⧺ termClaims.1 ⧺ termTailT termClaims.2.1 termClaims.2.2.1
+  termHeadT ⧺ selsT ⧺ termClaims.1 ⧺
+    termTailT termClaims.2.1 termClaims.2.2.1 termClaims.2.2.2
 
 end
 end LeanVM.Guest.B1.VerifySub

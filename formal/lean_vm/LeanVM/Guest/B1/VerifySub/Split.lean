@@ -18,11 +18,10 @@ import LeanVM.Guest.B1.Common.Run
 
 `deferredFlat c bytecode pi` is `deferringVerifierProgram c bytecode pi` (`deferred_eq`) with its
 phases grouped as `verify_sub` runs them: the announced sizes (`readAnnouncedSizes`), the stack's
-commitment and its out-of-domain sample (`readOod`: a grind, the point, the value), the bus's
-depth check, grind, slot weights and `β`, the bus's GKR (`gkrPhase`, `verify_bus_gkr`), the bus's
-rest, the table sumcheck and the public input (`tablesSeg`, `verify_tables`), the `KECCAK` table's
-claims and the Keccak reduction (`keccakPhaseClaims`, `keccak_claims` and `verify_keccak`), the ring switch (a grind
-and its sixteen challenges), the stacked opening (the batching challenge, `whirOpen`, i.e.
+commitment, the bus's depth check, slot weights and `β`, the bus's GKR (`gkrPhase`,
+`verify_bus_gkr`), the bus's rest, the table sumcheck and the public input (`tablesSeg`,
+`verify_tables`), the `KECCAK` table's claims and the Keccak reduction (`keccakPhaseClaims`,
+`keccak_claims` and `verify_keccak`), the ring switch (its sixteen challenges), the stacked opening (the batching challenge, `whirOpen`, i.e.
 `open_stacked`, and the terminal's check, `check_opening_terminal`), then the bus's bytecode claim.
 
 The regrouped bus checks nothing (`noCheck`); `runId_tablesSeg_claimed` relates it to
@@ -43,12 +42,11 @@ abbrev busDepth (layout : Layout) : ℕ :=
 /-- The bytecode evaluation that checks nothing. -/
 def noCheck : List K → List E → E → VerifierProgram Unit := fun _ _ _ ↦ VerifierProgram.ret ()
 
-/-- `verifyBusBalance` as the depth's check, the grind, the weights and `β`, `gkrPhase` and
-`busRest` without a check. -/
+/-- `verifyBusBalance` as the depth's check, the weights and `β`, `gkrPhase` and `busRest`
+without a check. -/
 theorem verifyBusBalance_split (layout : Layout) :
     verifyBusBalance layout =
       (VerifierProgram.require (busDepth layout < 64)).bind fun _ ↦
-      (VerifierProgram.grindProofOfWork (busGrindingBits (busDepth layout))).bind fun _ ↦
       (VerifierProgram.sampleChallenges (2 ^ busBits)).bind fun weights ↦
       VerifierProgram.sampleChallenge.bind fun beta ↦
       (Tables.gkrPhase (busDepth layout)).bind fun r ↦
@@ -56,15 +54,14 @@ theorem verifyBusBalance_split (layout : Layout) :
   simp only [verifyBusBalance, Tables.gkrPhase, Tables.busRest, noCheck, VerifierProgram.bind_eq,
     VerifierProgram.pure_eq, VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
 
-/-- The claims the stacked opening batches: the ring switch's, the column claims with a
-placement (the virtual columns' replaced by the Keccak reduction's), the out-of-domain one. -/
+/-- The claims the stacked opening batches: the ring switch's, then the column claims with a
+placement (the virtual columns' replaced by the Keccak reduction's). -/
 def stackClaims (layout : Layout) (claims : List ColumnClaim) (target : E)
-    (weight : List E → E) (ood : StackClaim) : List StackClaim :=
-  ringSwitchClaim layout target weight :: claims.map (·.stackClaim layout) ++ [ood]
+    (weight : List E → E) : List StackClaim :=
+  ringSwitchClaim layout target weight :: claims.map (·.stackClaim layout)
 
-/-- The bus's grind, its slot weights and `β`. -/
-def busChallenges (depth : ℕ) : VerifierProgram (List E × E) :=
-  (VerifierProgram.grindProofOfWork (busGrindingBits depth)).bind fun _ ↦
+/-- The bus's slot weights and `β`. -/
+def busChallenges : VerifierProgram (List E × E) :=
   (VerifierProgram.sampleChallenges (2 ^ busBits)).bind fun weights ↦
   VerifierProgram.sampleChallenge.bind fun beta ↦ VerifierProgram.ret (weights, beta)
 
@@ -72,14 +69,13 @@ def busChallenges (depth : ℕ) : VerifierProgram (List E × E) :=
 def deferredFlat (c : BytecodeClaim) (bytecode : List K) (pi : Digest256) : VerifierProgram Bool :=
   (readAnnouncedSizes bytecode).bind fun ls ↦
   (commitStack ls.1.stackLog ls.2 ls.1.stackLanes).bind fun _ ↦
-  (readOod ls.1.stackLog).bind fun ood ↦
   (VerifierProgram.require (busDepth ls.1 < 64)).bind fun _ ↦
-  (busChallenges (busDepth ls.1)).bind fun wb ↦
+  busChallenges.bind fun wb ↦
   (Tables.gkrPhase (busDepth ls.1)).bind fun r ↦
   (Tables.tablesSeg noCheck ls.1 pi wb.1 wb.2 r.2.1 r.2.2).bind fun bc ↦
   (keccakPhaseClaims ls.1 bc.2).bind fun kc ↦
   (ringSwitch kc.2.1 kc.2.2).bind fun rs ↦
-  (verifyStackedOpening ls.1.stackLog ls.2 (stackClaims ls.1 kc.1 rs.1 rs.2 ood)).bind fun _ ↦
+  (verifyStackedOpening ls.1.stackLog ls.2 (stackClaims ls.1 kc.1 rs.1 rs.2)).bind fun _ ↦
   (claimedBytecodeValue c ls.1.bytecode bc.1.bytecodePoint bc.1.bytecodeValue).bind fun _ ↦
   VerifierProgram.ret true
 

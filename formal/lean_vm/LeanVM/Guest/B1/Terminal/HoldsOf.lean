@@ -42,9 +42,9 @@ open LeanVM.Guest.Core LeanVM.Guest.B1
 /-- The function's parameters. -/
 def termParams : List V :=
   [.n (val% «check_opening_terminal» "g_squares"), .n (val% «check_opening_terminal» "zeta"), .n (val% «check_opening_terminal» "chi"), .n (val% «check_opening_terminal» "rm"), .n (val% «check_opening_terminal» "g_bus_mu"), .n (val% «check_opening_terminal» "g_zc_n"), .n (val% «check_opening_terminal» "g_log_mem"), .n (val% «check_opening_terminal» "tau_keccak_g"), .n (val% «check_opening_terminal» "kappa_base"), .n (val% «check_opening_terminal» "lam_cl"), .n (val% «check_opening_terminal» "col_offsets"), .n (val% «check_opening_terminal» "z_vals"), .n (val% «check_opening_terminal» "c_table"),
-      .n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "inner_total"), .n (val% «check_opening_terminal» "yr_at_tail"), .n (val% «check_opening_terminal» "sumcheck_target")]
+      .n (val% «check_opening_terminal» "point"), .n (val% «check_opening_terminal» "point1"), .n (val% «check_opening_terminal» "inner_total"), .n (val% «check_opening_terminal» "yr_at_tail"), .n (val% «check_opening_terminal» "sumcheck_target"), .n (val% «check_opening_terminal» "ood_z"), .n (val% «check_opening_terminal» "gmv")]
 
-/-- The function, found by index, has the eighteen parameters and the template's body. -/
+/-- The function, found by index, has the twenty parameters and the template's body. -/
 noncomputable def termCheck : Bool :=
   fnIs coreProgram (fn_idx% «check_opening_terminal») termParams
     termT
@@ -55,8 +55,8 @@ theorem termFound : ∃ fn : Fn, coreProgram.find? fn_idx% «check_opening_termi
     fn.params = termParams ∧ fn.body = termT := by
   exact fnIs_sound termCheck_eq
 
-/-- The template's claims end at value `1816`, the sum at `1814`, the next power at `1815`. -/
-theorem termClaims_end : termClaims.2 = (1816, 1814, 1815) := by
+/-- The template's claims end at value `1744`, the sum at `1742`, `lam_out` at `1743`. -/
+theorem termClaims_end : termClaims.2 = (1744, 1742, 1743) := by
   decide +kernel
 
 end
@@ -384,12 +384,12 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   rw [termClaims_end] at hb
   simp only [termTailT, qkCol, Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil,
     Nat.reduceAdd] at hb
-  obtain ⟨e1816, e1817, hrw, e1819, e1820, e1821, afin, hret⟩ := hb
+  obtain ⟨e1574, e1575, hrw, e1577, e1578, -, hood, e1580, l1581, e1582, e1583, afin, hret⟩ := hb
   refine ⟨hret.symm, ?_⟩
-  intro layout bus claims lam ringPoint coeffs x hpre
+  intro layout bus claims lam ringPoint coeffs oodPoint x hpre
   simp only [TermPre] at hpre
   obtain ⟨hT, hPC, -, hP, hSL, hSL30, hlm1, -, hbus40, hHL, -, hglm, hgtau, hkbR, hgt, hlamC,
-    hrpl, hrp, hcfl, hct, hxl, hpt, hpt1⟩ := hpre
+    hrpl, hrp, hcfl, hct, hxl, hpt, hpt1, hodl, hodR, hgm⟩ := hpre
   have hHL6 : layout.tableLogHeights.length = 6 := hHL
   have hSL28 : layout.stackLog ≤ 32 := by omega
   obtain ⟨chis, hzR, hgmu, hchR, hgzc, hchL, -, hcols, hpts⟩ := hT
@@ -506,12 +506,12 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
         List.getD_eq_getElem _ _ (by omega)]
       rfl
   rw [termClaims, List.range_eq_range'] at hcl
-  obtain ⟨hsum, -, -⟩ := claimsT_sound (C := coreProgram.Rel rd) hkb (rk := poolRank)
+  obtain ⟨hsum, hlamO, -⟩ := claimsT_sound (C := coreProgram.Rel rd) hkb (rk := poolRank)
     hlamC Tables.nClaims 0 claimsStart 15 9 (fun j hj ↦ poolRank_succ (by omega))
     (by rw [hlamC]; simp [poolRank]) hcl
-  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart 15 9).2 = (1816, 1814, 1815) by
-    rw [← termClaims_end, termClaims, List.range_eq_range']] at hsum
-  simp only [zero_add] at hsum
+  rw [show (claimsT (List.range' 0 Tables.nClaims) claimsStart 15 9).2 = (1744, 1742, 1743) by
+    rw [← termClaims_end, termClaims, List.range_eq_range']] at hsum hlamO
+  simp only [zero_add] at hsum hlamO
   have hmem0 : (layout.placement memory0).variableCount = layout.logMemory := by
     have := placement_committed hkap hP (cc := 0) (by decide)
     rw [committedCols_getD (by decide)] at this
@@ -537,7 +537,7 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   obtain ⟨n, hn, hng, rs, ps, cs, hrsl, hpsl, hcsl, hrsR, hpsR, hcsR, hret'⟩ :=
     hrsw _ _ _ hrw
   have hn6 : n = τ + 6 := by
-    rw [e1817, e1816, hw64, hgtau, ← pow_add] at hng
+    rw [e1575, e1574, hw64, hgtau, ← pow_add] at hng
     exact gen_pow_inj_le (by omega) (by omega) hng.symm
   subst hn6
   have hrs : rs = ringPoint :=
@@ -548,10 +548,19 @@ theorem check_opening_terminal_holds_of (hep : eq_prefix_chain_Spec)
   have hcs : cs = coeffs := readsAt_unique hcsR hct (by rw [hcsl, hcfl])
   simp only [List.cons.injEq, and_true] at hret'
   rw [hrs, hps, hcs, map_one_take (by omega)] at hret'
+  -- the out-of-domain claim, its chain seeded with the next power of `λ`
+  rw [hlamO, hgm] at hood
+  have hodc := chain_value_seed ((hep _ _ _).mp hood) (A := oodPoint) (by rw [hodl])
+    (by omega) hodR hxl40 hpt1
+  rw [e1580, hgm, loadHolds_mul_gen_pow, Nat.add_zero] at l1581
+  have h1581 : σ (.n 1751) = lam ^ (1 + poolRank Tables.nClaims) * eqEval oodPoint x := by
+    rw [eq_valOf l1581, hodc _ (by rw [hodl]) (by rw [hxl]), List.take_of_length_le hodl.le,
+      List.take_of_length_le hxl.le]
   -- the terminal check
-  have hfin : σ (.n 1821) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) :=
+  have hfin : σ (.n 1753) = σ (.n (val% «check_opening_terminal» "sumcheck_target")) :=
     e_add_eq_zero_iff.mp afin
-  rw [stackWeight_eq layout ringPoint coeffs lam x hcols, ← hfin, e1821, e1820, hsum, e1819, hret']
+  rw [stackWeight_eq layout ringPoint coeffs oodPoint lam x hcols, ← hfin, e1583, e1582, h1581,
+    e1578, hsum, e1577, hret']
   rw [sum_congr rfl fun j hj ↦ claimTerm_eq T (mem_range.mp hj),
     ringClaim_eq (show layout.placement qkeccak = _ from hq4) hxl, hselc 5 (by decide), hK4]
   ring
