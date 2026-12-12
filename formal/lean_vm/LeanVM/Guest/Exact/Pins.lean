@@ -31,8 +31,8 @@ word, each pinned by what the guest does with it:
 * `pinsLane` (`challenge_lanes`): `hint [l] = limbs v`, `w = v + l`, `k = (1, 0, 1)`, `z = w·k`,
   `assert_in_k l, z`: `(v + l)·y⁻¹` is in `K` only when `l` is `v`'s low limb.
 
-`exact_of_pins`, `exact_of_pins_sites`: a path of a body passing the check is exact
-(`exact_of_pinned`, `exact_of_sites` with the context).
+`exact_of_pins`, `exact_of_pins_except`, `exact_of_pins_sites`: a path of a body passing the check is
+exact (`exact_of_pinned`, `exact_of_pinned_except`, `exact_of_sites` with the context).
 -/
 
 namespace LeanVM.Guest.Core
@@ -519,26 +519,34 @@ theorem exact_of_pins {rd : Reader} {body : List Stmt} {es : List Ev} {vs : List
         (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using h2 b hb)) rd'
   | _ => trivial
 
-/-- **A path whose computed hints pass `pinsAll` but the atoms `sites`** is exact where those are. -/
-theorem exact_of_pins_sites {rd : Reader} {body : List Stmt} {es : List Ev} {vs : List V}
-    {sites : List Atom}
-    (hpin : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ sites)) pinsAll [] body = true)
+/-- **A path whose computed hints pass `pinsAll` but those satisfying `p2`** is exact where those are. -/
+theorem exact_of_pins_except {rd : Reader} {body : List Stmt} {es : List Ev} {vs : List V} {p2 : Atom → Bool}
+    (hpin : Stmt.blockPinOk (fun a => isComputed a && !p2 a) pinsAll [] body = true)
     (hw : walk σ body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ)
-    (h : ∀ a ∈ sites, Ev.atom a ∈ es → a.Exact rd σ) : ∀ e ∈ es, e.Exact rd σ := by
+    (h2 : ∀ a, Ev.atom a ∈ es → p2 a = true → a.Exact rd σ) : ∀ e ∈ es, e.Exact rd σ := by
   have hp := walk_pinsIn (σ := σ) [] body hpin
   rw [hw] at hp
   intro e he
   cases e with
   | atom a =>
-    by_cases hs : a ∈ sites
-    · exact h a hs he
-    · cases hc : isComputed a with
+    cases h2a : p2 a with
+    | true => exact h2 a he h2a
+    | false =>
+      cases hc : isComputed a with
       | false => exact exact_of_not_computed hc
       | true =>
-        obtain ⟨pre, post, hq, h1, h2⟩ := hp a he (by simp [hc, hs])
-        exact pinsAll_exact hq (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using h1 b hb))
-          (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using h2 b hb)) rd
+        obtain ⟨pre, post, hq, k1, k2⟩ := hp a he (by simp [hc, h2a])
+        exact pinsAll_exact hq (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using k1 b hb))
+          (fun b hb ↦ hes (.atom b) (by simpa [Out.evs] using k2 b hb)) rd
   | _ => trivial
+
+/-- **A path whose computed hints pass `pinsAll` but the atoms `sites`** is exact where those are. -/
+theorem exact_of_pins_sites {rd : Reader} {body : List Stmt} {es : List Ev} {vs : List V}
+    {sites : List Atom}
+    (hpin : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ sites)) pinsAll [] body = true)
+    (hw : walk σ body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ)
+    (h : ∀ a ∈ sites, Ev.atom a ∈ es → a.Exact rd σ) : ∀ e ∈ es, e.Exact rd σ :=
+  exact_of_pins_except (p2 := fun a => decide (a ∈ sites)) hpin hw hes fun a ha h2 => h a (of_decide_eq_true h2) ha
 
 end
 end LeanVM.Guest.Memory
