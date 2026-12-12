@@ -88,12 +88,12 @@ theorem kapT_complete {src adj r : ℕ} (hsrc : src < kbLen) (hadj : adj < 64) (
   · subst h0
     simp only [↓reduceIte, List.not_mem_nil, false_imp_iff, imp_true_iff, List.filterMap_nil,
       pow_zero, mul_one, true_and, le_refl, and_true] at hg ⊢
-    simp only [kbV, kbLen] at hsrc ⊢; omega
+    simp only [kbV, kbLen] at hsrc hr ⊢; omega
   · simp only [h0, ↓reduceIte, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp,
       forall_eq] at hg ⊢
     obtain ⟨g0, g1⟩ := hg
     have e0 := good_const g0
-    have e1 := goodS_mul g1 (by simp only [kbV, kbLen] at hsrc ⊢; omega) (by omega)
+    have e1 := goodS_mul g1 (by simp only [kbV, kbLen] at hsrc hr ⊢; omega) (by omega)
     refine ⟨⟨e0, e1⟩, rfl, by rw [e1, e0, word_two_pow hadj], by omega, by omega⟩
 
 /-- **A claim on a prefix chain, completely.** -/
@@ -261,8 +261,8 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
       obtain ⟨k1, k2, -, k3, k4⟩ := hkap hgk
       have k5 : r ≤ (claimKap j r).2.2 := k4
       obtain ⟨b1, b2⟩ := zrT_complete (C := C) (R := R) hS (show 20 < (claimKap j r).2.2 by
-          have := claimsStart_gt; omega) k3 (by omega) (by omega) (by
-          have := claimsStart_gt; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1 hij.2
+          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) k3 (by omega) (by omega) (by
+          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1 hij.2
       obtain ⟨c1, c2⟩ := claimsT_complete hS he hslot js _ _ _ (by omega) (by omega) (by omega)
         hjs' hin' hg2
       refine ⟨fun s h => ?_, fun q h => ?_⟩
@@ -279,8 +279,8 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
       obtain ⟨k1, k2, -, k3, k4⟩ := hkap hgk
       have k5 : r ≤ (claimKap j r).2.2 := k4
       obtain ⟨b1, b2⟩ := zrT_complete (C := C) (R := R) hS (show 22 < (claimKap j r).2.2 by
-          have := claimsStart_gt; omega) k3 (by omega) (by omega) (by
-          have := claimsStart_gt; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1 hij.2
+          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) k3 (by omega) (by omega) (by
+          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hij.1 hij.2
       obtain ⟨c1, c2⟩ := claimsT_complete hS he hslot js _ _ _ (by omega) (by omega) (by omega)
         hjs' hin' hg2
       refine ⟨fun s h => ?_, fun q h => ?_⟩
@@ -293,7 +293,7 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
         · exact b2 q h
         · exact c2 q h
     · obtain ⟨b1, b2⟩ := pT_complete (C := C) (R := R) hsel hlr (by
-          have := claimsStart_gt; omega) hg1
+          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) hg1
       obtain ⟨c1, c2⟩ := claimsT_complete hS he hslot js _ _ _ (by omega) (by omega) (by omega)
         hjs' hin' hg2
       exact ⟨fun s h => h.elim (b1 s) (c1 s), fun q h => h.elim (b2 q) (c2 q)⟩
@@ -302,7 +302,7 @@ theorem claimsT_complete (hS : StoresAtPi S) {e : ℕ → ℕ}
       obtain ⟨k1, k2, -, k3, k4⟩ := hkap hgk
       have k5 : r ≤ (claimKap j r).2.2 := k4
       obtain ⟨b1, b2⟩ := qT_complete (C := C) (R := R) hS (by omega) k3 (by omega) (by
-          have := claimsStart_gt; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hslot
+          have := claimsStart_gt; simp only [kbV, kbLen] at this; omega) (fun s h => hg1 s (Or.inr h)) (ekr hgk) hslot
           hij.1 hij.2
       obtain ⟨c1, c2⟩ := claimsT_complete hS he hslot js _ _ _ (by omega) (by omega) (by omega)
         hjs' hin' hg2
