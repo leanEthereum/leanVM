@@ -95,11 +95,12 @@ theorem runTyped_of_run {α : Type} : ∀ (p : VerifierProgram α) (s : Verifier
     exact hrun rest orest
   | commit height width row k ih =>
     intro s r h
-    obtain ⟨x0, x1, b0, b1, -, -, hg, h⟩ :=
+    obtain ⟨root, bytes, -, hg, h⟩ :=
       (runWithHash_commit_eq_some_iff H F height width row k s r).mp h
     obtain ⟨xs, os, h1, h2, hrun⟩ := ih _ r h
-    refine ⟨x0 :: x1 :: xs, os, by simpa using h1, h2, fun rest orest ↦ ?_⟩
-    simp only [runTyped, List.cons_append, hg]
+    refine ⟨(digestHalves root).1 :: (digestHalves root).2 :: xs, os, by simpa using h1, h2,
+      fun rest orest ↦ ?_⟩
+    simp only [runTyped, List.cons_append, hg, Prod.mk.eta, digestOfScalars_digestScalars]
     exact hrun rest orest
   | query i ps k ih =>
     intro s r h
