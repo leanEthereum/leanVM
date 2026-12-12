@@ -10,8 +10,8 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.BGlueGen
-public import LeanVM.Guest.B1.Fs.TailRoundP
-import LeanVM.Guest.B1.Fs.TailRound
+public import LeanVM.Guest.B1.Fs.PlainRoundP
+import LeanVM.Guest.B1.Fs.PlainRound
 import LeanVM.Guest.Value.Bits
 public import LeanVM.Protocol.EndToEnd.Complete.BusShare
 
@@ -170,11 +170,11 @@ theorem vtB_bc (hl : args.length = 18) {C : ℕ → E} (hcur : ∀ i < 7, LoadHo
     (hfa : ∀ k < 13, LoadHolds rd (σv (.n 1595)) k (σv (.n (1576 + k))))
     (hpt : ReadsAt rd (σv (.n 16)) (vtBcPt σv))
     {weights : List E} (hwl : weights.length = 16) (hW : ReadsAt rd (σv (.n 9)) weights)
-    (hT1 : MeaningOpeningTailRound rd [σv (.n 1595), σv (.n 1597), σv (.n 1594), σv (.n 15)]
+    (hT1 : MeaningPlainRound rd [σv (.n 1595), σv (.n 1597), σv (.n 1594), σv (.n 15)]
       [σv (.n 1598), σv (.n 1599), σv (.n 1600), σv (.n 1601)])
-    (hT2 : MeaningOpeningTailRound rd [σv (.n 1598), σv (.n 1599), σv (.n 1600), σv (.n 15)]
+    (hT2 : MeaningPlainRound rd [σv (.n 1598), σv (.n 1599), σv (.n 1600), σv (.n 15)]
       [σv (.n 1602), σv (.n 1603), σv (.n 1604), σv (.n 1605)])
-    (hT3 : MeaningOpeningTailRound rd [σv (.n 1602), σv (.n 1603), σv (.n 1604), σv (.n 15)]
+    (hT3 : MeaningPlainRound rd [σv (.n 1602), σv (.n 1603), σv (.n 1604), σv (.n 15)]
       [σv (.n 1606), σv (.n 1607), σv (.n 1608), σv (.n 1609)])
     (h8 : ∃ v, LoadHolds rd (σv (.n 1607)) 0 v)
     (hacc : σv (.n 1608) = dot (eqKernel (vtBcPt σv)) weights * σv (.n 1610)) :
@@ -207,9 +207,9 @@ theorem vtB_bc (hl : args.length = 18) {C : ℕ → E} (hcur : ∀ i < 7, LoadHo
     (vtB_glue_1598 hl hcur (rd0 0 (by norm_num)) (rd0 1 (by norm_num)) (rd0 2 (by norm_num))
       (rd0 3 (by norm_num)) (rd0 4 (by norm_num)))
     (vtB_glue_1622 hl hW16 hpt4 (vsh_store (d := .n 1576) (hp 0 (by norm_num)) (by simp [vtBcPt])) hfa'
-      ((opening_tail_round_holds rd _ _).mpr hT1) (vsh_store (d := .n 1601) (hp 1 (by norm_num)) (by simp [vtBcPt]))
-      ((opening_tail_round_holds rd _ _).mpr hT2) (vsh_store (d := .n 1605) (hp 2 (by norm_num)) (by simp [vtBcPt]))
-      ((opening_tail_round_holds rd _ _).mpr hT3) (vsh_store (d := .n 1609) (hp 3 (by norm_num)) (by simp [vtBcPt]))
+      ((plain_round_holds rd _ _).mpr hT1) (vsh_store (d := .n 1601) (hp 1 (by norm_num)) (by simp [vtBcPt]))
+      ((plain_round_holds rd _ _).mpr hT2) (vsh_store (d := .n 1605) (hp 2 (by norm_num)) (by simp [vtBcPt]))
+      ((plain_round_holds rd _ _).mpr hT3) (vsh_store (d := .n 1609) (hp 3 (by norm_num)) (by simp [vtBcPt]))
       (vt_readAt hl 1644 (by decide +kernel) (by decide +kernel) h8).2 ?_)
   show σv _ + σv _ = 0
   rw [hacc, hfold]; exact e_add_self _

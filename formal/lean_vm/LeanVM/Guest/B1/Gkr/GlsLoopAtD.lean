@@ -59,9 +59,9 @@ noncomputable def glslLChk (o : ℕ) : Bool :=
 theorem glsl_chk : ∀ o < 2, glslLChk o = true := by decide +kernel
 
 /-- Iteration `c`'s arguments. -/
-noncomputable def glslA (o c n eL eR eP : ℕ) (gmu tabs stream : E) : List E :=
+noncomputable def glslA (o c n eL eR eP : ℕ) (stream : E) : List E :=
   [gen ^ c, gen ^ n, ofK (addressOfIndex eL), ofK (addressOfIndex eR), ofK (addressOfIndex eP),
-    gen ^ (2 - o), gmu, tabs, stream]
+    gen ^ (2 - o), stream]
 
 /-- Iteration `c`'s honest valuation. -/
 def glslσ (args : List E) (c n : ℕ) : Val := fun v =>
@@ -90,14 +90,14 @@ theorem glsl_step (hfit : Lift.RunsFit fs cert)
     (κ : ℕ) {depth : ℕ} (hd : depth ≤ 32)
     {S : KeccakState} {xs : List E} {rr : E × List E × List E} {sF : Fs}
     (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) {n : ℕ} (hJ : 4 * n ≤ (depth - 1) / 2)
-    (eL eR eP ec : ℕ) (gmu tabs stream : E) (k c et : ℕ) (hck : c + (k + 1) = n)
+    (eL eR eP ec : ℕ) (stream : E) (k c et : ℕ) (hck : c + (k + 1) = n)
     (htail : 0 < k → ∀ et', CompleteAtLRDem fs cert κ (glcLsLN (depth % 2))
       (fun _ => gkLinR S xs (depth % 2) eL eP ec et' (4 * (c + 1)) (4 * k))
-      (glslA (depth % 2) (c + 1) n eL eR eP gmu tabs stream)
+      (glslA (depth % 2) (c + 1) n eL eR eP stream)
       (fun _ rets Lout Ldem => rets = [] ∧ GOut S xs (depth % 2) (4 * (c + 1)) (4 * k) eL eR ec Lout Ldem)
       (fun _ _ => True) (glLF fs (depth % 2) k) (· ≤ glLW fs (depth % 2) (c + 1) k)) :
     CompleteAtLRDem fs cert κ (glcLsLN (depth % 2)) (fun _ => gkLinR S xs (depth % 2) eL eP ec et (4 * c) (4 * (k + 1)))
-      (glslA (depth % 2) c n eL eR eP gmu tabs stream)
+      (glslA (depth % 2) c n eL eR eP stream)
       (fun _ rets Lout Ldem => rets = [] ∧ GOut S xs (depth % 2) (4 * c) (4 * (k + 1)) eL eR ec Lout Ldem)
       (fun _ _ => True) (glLF fs (depth % 2) (k + 1)) (· ≤ glLW fs (depth % 2) c (k + 1)) := by
   set o := depth % 2 with hodef
@@ -113,7 +113,7 @@ theorem glsl_step (hfit : Lift.RunsFit fs cert)
       rw [hj] at hloop
       simp only [Option.any_some, Bool.and_eq_true, beq_iff_eq] at hloop
       rw [Program.loop_of_find? (coreProgram_find?_at hj hloop.2), hloop.1]
-  set args := glslA o c n eL eR eP gmu tabs stream with hargs
+  set args := glslA o c n eL eR eP stream with hargs
   set σ := glslσ args c n with hσdef
   set tk := decide (0 < k) with htk
   have hBeq : (fs (glcLsLN o) + if tk then glLF fs o k else fs (tailKey (glcLsLN o))) = glLF fs o (k + 1) := by
@@ -124,11 +124,11 @@ theorem glsl_step (hfit : Lift.RunsFit fs cert)
     (fun _ => gkLinR S xs o eL eP ec et (4 * c) (4 * (k + 1))) args (pre := glslPre o) (c0 := .n 19)
     (args' := glslArgs) (vs := []) (by rw [hbody, glsl_body]) hfl hnl (fun _ _ => []) (fun _ _ => [])
     (fun _ _ => by simp [Within]) (fun _ _ => disj_nil)
-    (fun _ => gkKids S xs o eL eR eP ec et gmu tabs stream (4 * c) 4) (glHBs fs o (4 * c) 4)
+    (fun _ => gkKids S xs o eL eR eP ec et stream (4 * c) 4) (glHBs fs o (4 * c) 4)
     (glHBs fs o (4 * c) 4).sum (fun _ _ => True)
-    (fun _ => gkKids_dem hfit hinj κ hd hrun eL eR eP ec et gmu tabs stream 4 (4 * c) (by omega))
-    (fun _ => le_of_eq (kidsOBound_gkKids eL eR eP ec et gmu tabs stream o 4 (4 * c))) tk
-    (fun _ _ _ _ => glslA o (c + 1) n eL eR eP gmu tabs stream)
+    (fun _ => gkKids_dem hfit hinj κ hd hrun eL eR eP ec et stream 4 (4 * c) (by omega))
+    (fun _ => le_of_eq (kidsOBound_gkKids eL eR eP ec et stream o 4 (4 * c))) tk
+    (fun _ _ _ _ => glslA o (c + 1) n eL eR eP stream)
     (fun _ _ outs _ _ => gkLinR S xs o eL eP ec (prevT et outs) (4 * (c + 1)) (4 * k))
     (fun _ rets Lout Ldem => rets = [] ∧ GOut S xs o (4 * (c + 1)) (4 * k) eL eR ec Lout Ldem)
     (fun _ _ _ _ h => h.1) (glLF fs o k) (· ≤ glLW fs o (c + 1) k)
@@ -191,11 +191,11 @@ theorem glsl_step (hfit : Lift.RunsFit fs cert)
     omega
   intro fp fps outs dems rest hl1 hl2 hl3 hok _ hrest
   rw [length_gkKids] at hl1 hl2 hl3
-  obtain ⟨hG, hM, hR⟩ := gkKids_run ho eL eR eP ec et gmu tabs stream 4 (4 * c) [] [] [] fps outs dems
+  obtain ⟨hG, hM, hR⟩ := gkKids_run ho eL eR eP ec et stream 4 (4 * c) [] [] [] fps outs dems
     hl1 hl2 hl3 hok
-  obtain ⟨hTO1, hSlot⟩ := gkKids_last ho eL eR eP ec et gmu tabs stream et 3 (4 * c) [] [] [] fps outs dems
+  obtain ⟨hTO1, hSlot⟩ := gkKids_last ho eL eR eP ec et stream et 3 (4 * c) [] [] [] fps outs dems
     hok hl1 hl2 hl3
-  set TO := takenOuts (atAllO [] [] [] (gkKids S xs o eL eR eP ec et gmu tabs stream (4 * c) 4) fps outs dems) outs
+  set TO := takenOuts (atAllO [] [] [] (gkKids S xs o eL eR eP ec et stream (4 * c) 4) fps outs dems) outs
     with hTO
   have hLsplit : gkLinR S xs o eL eP ec et (4 * c) (4 * (k + 1)) =
       gkLinR S xs o eL eP ec et (4 * c) 4 ++ gkLinS S xs o eL eP ec (4 * c + 4) (4 * k) := by
@@ -264,8 +264,8 @@ theorem glsl_step (hfit : Lift.RunsFit fs cert)
         (by simp only [htk', ↓reduceIte]; exact hq)) hi))
   · -- the calls
     rw [hcalls]
-    refine gkKids_calls eL eR eP ec et gmu tabs stream 4 (4 * c) _ [] [] [] fps outs dems hl1 hl2 hl3
-      (gkKids_rets ho eL eR eP ec et gmu tabs stream 4 (4 * c) [] [] [] fps outs dems hok hl1 hl3) fun p hp => ?_
+    refine gkKids_calls eL eR eP ec et stream 4 (4 * c) _ [] [] [] fps outs dems hl1 hl2 hl3
+      (gkKids_rets ho eL eR eP ec et stream 4 (4 * c) [] [] [] fps outs dems hok hl1 hl3) fun p hp => ?_
     refine ⟨by rw [show (4 * c + p) % 4 = p by omega], rfl, rfl, ?_⟩
     simp only [List.cons_append, List.nil_append, List.map_cons, List.map_nil, hxj p hp,
       hval 2 (by omega), hval 3 (by omega), hval 4 (by omega), s0, hval 5 (by omega),
@@ -279,19 +279,19 @@ theorem glsl_LR (hfit : Lift.RunsFit fs cert)
     (κ : ℕ) {depth : ℕ} (hd : depth ≤ 32)
     {S : KeccakState} {xs : List E} {rr : E × List E × List E} {sF : Fs}
     (hrun : RunsTo (gkrPhase depth) ⟨S, []⟩ xs rr sF) {n : ℕ} (hJ : 4 * n ≤ (depth - 1) / 2)
-    (eL eR eP ec : ℕ) (gmu tabs stream : E) :
+    (eL eR eP ec : ℕ) (stream : E) :
     ∀ k c et, c + (k + 1) = n →
       CompleteAtLRDem fs cert κ (glcLsLN (depth % 2)) (fun _ => gkLinR S xs (depth % 2) eL eP ec et (4 * c) (4 * (k + 1)))
-        (glslA (depth % 2) c n eL eR eP gmu tabs stream)
+        (glslA (depth % 2) c n eL eR eP stream)
         (fun _ rets Lout Ldem => rets = [] ∧ GOut S xs (depth % 2) (4 * c) (4 * (k + 1)) eL eR ec Lout Ldem)
         (fun _ _ => True) (glLF fs (depth % 2) (k + 1)) (· ≤ glLW fs (depth % 2) c (k + 1)) := by
   intro k
   induction k with
   | zero =>
-    exact fun c et hck => glsl_step hfit hinj κ hd hrun hJ eL eR eP ec gmu tabs stream 0 c et hck
+    exact fun c et hck => glsl_step hfit hinj κ hd hrun hJ eL eR eP ec stream 0 c et hck
       (fun h => absurd h (Nat.lt_irrefl 0))
   | succ k ih =>
-    exact fun c et hck => glsl_step hfit hinj κ hd hrun hJ eL eR eP ec gmu tabs stream (k + 1) c et hck
+    exact fun c et hck => glsl_step hfit hinj κ hd hrun hJ eL eR eP ec stream (k + 1) c et hck
       (fun _ et' => ih (c + 1) et' (by omega))
 
 end

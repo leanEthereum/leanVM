@@ -84,7 +84,7 @@ noncomputable def kidsIn0 (fs : FnId → ℕ) : VtKidsIn := H.kidsIn B fs (fun _
 /-- Tail round `k`'s returns, framed at `p`. -/
 noncomputable def otrRets (fs : FnId → ℕ) (cert : FnId → V → ℕ) (p k : ℕ) : List E :=
   let T := H.kidsIn0 B fs
-  [ptr (p + cert fn_idx% «opening_tail_round» (.n 20)), ptr (T.cur1 + 2 * k) * gen ^ 2,
+  [ptr (p + cert fn_idx% «plain_round» (.n 20)), ptr (T.cur1 + 2 * k) * gen ^ 2,
     T.c0 k + (T.tailSq k).1 * ((T.tailSC k).2 + (1 + (T.tailSq k).1) * T.c2 k), (T.tailSq k).1]
 
 end VtHonest

@@ -15,7 +15,7 @@ public import LeanVM.Guest.Budget.Bounded
 /-!
 # `verify_tables`, placed and bounded
 
-`vt_tailDem`: the three tail rounds (`opening_tail_round_completeAtDem`), the rounds loop when entered
+`vt_tailDem`: the three tail rounds (`plain_round_completeAtDem`), the rounds loop when entered
 (`verify_tables_loop0_completeAtFBT`) and `eq_prefix_chain_rev` complete with an empty demand within their
 bounds; `vt_kidsDem`: all `127` callees, the prefix's from `VtObl.hpure`. `vt_kidsBound`: they take at most
 `vtBsW`'s sum and the loop's skipped frame (`ifFrames`). `verify_tables_completeAtP`: `completeAt_flatDem` on the
@@ -65,10 +65,10 @@ theorem vt_tailDem {κ : ℕ} (hfit : Lift.RunsFit fs cert) {H : VtHonest} {B : 
     induction l generalizing m with
     | nil => simp
     | cons a t ih => cases m <;> simp_all
-  have otr : ∀ k, ∀ ps, CompleteAtDem fs cert κ fn_idx% «opening_tail_round»
+  have otr : ∀ k, ∀ ps, CompleteAtDem fs cert κ fn_idx% «plain_round»
       (fun p ↦ (O.D.otrK cert fp k).Lin (ps ++ [p])) ((O.D.otrK cert fp k).args ps)
-      (fun p ↦ (O.D.otrK cert fp k).Out (ps ++ [p])) exT (fs fn_idx% «opening_tail_round») := fun k ps ↦
-    opening_tail_round_completeAtDem hfit κ (O.D.tailSC k).1 (O.D.c0 k) (O.D.c2 k) (O.D.tailSC k).2 O.D.tabs
+      (fun p ↦ (O.D.otrK cert fp k).Out (ps ++ [p])) exT (fs fn_idx% «plain_round») := fun k ps ↦
+    plain_round_completeAtDem hfit κ (O.D.tailSC k).1 (O.D.c0 k) (O.D.c2 k) (O.D.tailSC k).2 O.D.tabs
       (VtKidsIn.tailFs cert fp k ps) (O.D.cur1 + 2 * k) (fun p ↦ by simp [VtKidsIn.otrK])
       (fun p rets L h ↦ ⟨by simpa [VtKidsIn.otrK, VtKidsIn.tailSq] using h, rfl⟩)
   obtain ⟨b2, b3, b4⟩ := O.hotrB

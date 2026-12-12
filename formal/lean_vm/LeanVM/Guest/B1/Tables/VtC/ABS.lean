@@ -8,7 +8,7 @@
 module
 
 public import LeanVM.Guest.B1.Tables.VtC.ABDefs
-import LeanVM.Guest.B1.Fs.TailRoundP
+import LeanVM.Guest.B1.Fs.PlainRoundP
 import LeanVM.Guest.B1.KeccakGkr.LoopRuns
 import LeanVM.Guest.ValRef
 import LeanVM.Guest.Data.ValNames.verify_tables
@@ -54,7 +54,7 @@ theorem vt_otr_meaning {rd : Reader} {pfs cur claim tabs p cur' claim' r c0 c2 :
     (hp : ReadsAt rd p (cellsList (((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.2.state)))
     (h1 : cur' = cur * gen ^ 2) (hr : r = ((⟨S, []⟩ : Fs).absorbAll [c0, c2] dsObserve).squeeze.1)
     (h2 : claim' = c0 + r * (claim + (1 + r) * c2)) :
-    MeaningOpeningTailRound rd [pfs, cur, claim, tabs] [p, cur', claim', r] := by
+    MeaningPlainRound rd [pfs, cur, claim, tabs] [p, cur', claim', r] := by
   have e := ((sim_ofWords S).absorbAll [c0, c2] dsObserve).squeeze
   refine ⟨c0, c2, hc, capOf S, vt_capAt_cells hS, ?_⟩
   dsimp only
@@ -115,13 +115,13 @@ theorem vtAB_otrRet {k c : ℕ} (hk : k < 3) (hc : c < 4) :
     σh (.n (1598 + 4 * k + c)) = (H.otrRets B fs cert (fps.getD (122 + k) 0) k).getD c 0 := by
   have hl : (H.args B).length = 18 := rfl
   have g1 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 1638
-    (.call fn_idx% «opening_tail_round» [.n 1595, .n 1597, .n 1594, .n 15] [.n 1598, .n 1599, .n 1600, .n 1601])
+    (.call fn_idx% «plain_round» [.n 1595, .n 1597, .n 1594, .n 15] [.n 1598, .n 1599, .n 1600, .n 1601])
     (by decide +kernel)
   have g2 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 1640
-    (.call fn_idx% «opening_tail_round» [.n 1598, .n 1599, .n 1600, .n 15] [.n 1602, .n 1603, .n 1604, .n 1605])
+    (.call fn_idx% «plain_round» [.n 1598, .n 1599, .n 1600, .n 15] [.n 1602, .n 1603, .n 1604, .n 1605])
     (by decide +kernel)
   have g3 := vt_goodAt (rd := rd) (w := vtWo H B cert fs fp fps) hl 1642
-    (.call fn_idx% «opening_tail_round» [.n 1602, .n 1603, .n 1604, .n 15] [.n 1606, .n 1607, .n 1608, .n 1609])
+    (.call fn_idx% «plain_round» [.n 1602, .n 1603, .n 1604, .n 15] [.n 1606, .n 1607, .n 1608, .n 1609])
     (by decide +kernel)
   simp only [GoodS, fixNe] at g1 g2 g3
   have e : σh (.n (1598 + 4 * k + c)) = vtWo H B cert fs fp fps (1598 + 4 * k + c) := by
@@ -134,7 +134,7 @@ theorem vtAB_otrRet {k c : ℕ} (hk : k < 3) (hc : c < 4) :
 
 /-- The tail rounds' returns, by kind. -/
 theorem vtAB_otrVals {k : ℕ} (hk : k < 3) :
-    σh (.n (1598 + 4 * k)) = ptr (fps.getD (122 + k) 0 + cert fn_idx% «opening_tail_round» (.n 20)) ∧
+    σh (.n (1598 + 4 * k)) = ptr (fps.getD (122 + k) 0 + cert fn_idx% «plain_round» (.n 20)) ∧
       σh (.n (1599 + 4 * k)) = ptr (B.cur + 7 + 2 * (k + 1)) ∧
       σh (.n (1600 + 4 * k)) = ((H.kidsIn0 B fs).tailSC (k + 1)).2 ∧
       σh (.n (1601 + 4 * k)) = ((H.kidsIn0 B fs).tailSq k).1 := by
@@ -248,7 +248,7 @@ theorem vtAB_shareVals (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H
 theorem vtAB_round (h : H.Ok) (M : VtMem H B cert fs S₀ fp fps rd) {k : ℕ} (hk : k < 3) {pf cur cl : E}
     (hpf : ReadsAt rd pf (cellsList ((H.kidsIn0 B fs).tailSC k).1)) (hcur : cur = ptr (B.cur + 7 + 2 * k))
     (hcl : cl = ((H.kidsIn0 B fs).tailSC k).2) :
-    MeaningOpeningTailRound rd [pf, cur, cl, σh (.n 15)]
+    MeaningPlainRound rd [pf, cur, cl, σh (.n 15)]
       [σh (.n (1598 + 4 * k)), σh (.n (1599 + 4 * k)), σh (.n (1600 + 4 * k)), σh (.n (1601 + 4 * k))] := by
   obtain ⟨t0, t1, t2, t3⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) hk

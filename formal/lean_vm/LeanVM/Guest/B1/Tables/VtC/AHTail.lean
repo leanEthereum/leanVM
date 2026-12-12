@@ -274,9 +274,9 @@ def notDispB : Stmt → Bool
 
 /-- **The five last calls**, none a dispatch. -/
 theorem vtPreB_callS : vtPreB.filterMap Main.Stmt.callS = [
-      (none, fn_idx% «opening_tail_round», [.n 1595, .n 1597, .n 1594, .n 15], [.n 1598, .n 1599, .n 1600, .n 1601]),
-      (none, fn_idx% «opening_tail_round», [.n 1598, .n 1599, .n 1600, .n 15], [.n 1602, .n 1603, .n 1604, .n 1605]),
-      (none, fn_idx% «opening_tail_round», [.n 1602, .n 1603, .n 1604, .n 15], [.n 1606, .n 1607, .n 1608, .n 1609]),
+      (none, fn_idx% «plain_round», [.n 1595, .n 1597, .n 1594, .n 15], [.n 1598, .n 1599, .n 1600, .n 1601]),
+      (none, fn_idx% «plain_round», [.n 1598, .n 1599, .n 1600, .n 15], [.n 1602, .n 1603, .n 1604, .n 1605]),
+      (none, fn_idx% «plain_round», [.n 1602, .n 1603, .n 1604, .n 15], [.n 1606, .n 1607, .n 1608, .n 1609]),
       (some (.n 2361), fn_idx% «verify_tables_loop0», [.n 2362, .n 2277, .n 2353, .n 15, .n 2359, .n 2354], []),
       (none, fn_idx% «eq_prefix_chain_rev», [.n 2369, .n 12, .n 2359, .n 767, .n 2277], [])] ∧
     vtPreB.all notDispB = true := by
@@ -294,9 +294,9 @@ theorem filterMap_callSF_notDisp {σ : Val} : ∀ {l : List Stmt}, l.all notDisp
 
 /-- **The five last frames.** -/
 theorem vtPreB_calls (σ : Val) : flatCalls vtPreB σ = [
-      ⟨fn_idx% «opening_tail_round», [.n 1595, .n 1597, .n 1594, .n 15], [.n 1598, .n 1599, .n 1600, .n 1601], true⟩,
-      ⟨fn_idx% «opening_tail_round», [.n 1598, .n 1599, .n 1600, .n 15], [.n 1602, .n 1603, .n 1604, .n 1605], true⟩,
-      ⟨fn_idx% «opening_tail_round», [.n 1602, .n 1603, .n 1604, .n 15], [.n 1606, .n 1607, .n 1608, .n 1609], true⟩,
+      ⟨fn_idx% «plain_round», [.n 1595, .n 1597, .n 1594, .n 15], [.n 1598, .n 1599, .n 1600, .n 1601], true⟩,
+      ⟨fn_idx% «plain_round», [.n 1598, .n 1599, .n 1600, .n 15], [.n 1602, .n 1603, .n 1604, .n 1605], true⟩,
+      ⟨fn_idx% «plain_round», [.n 1602, .n 1603, .n 1604, .n 15], [.n 1606, .n 1607, .n 1608, .n 1609], true⟩,
       ⟨fn_idx% «verify_tables_loop0», [.n 2362, .n 2277, .n 2353, .n 15, .n 2359, .n 2354], [],
         decide (σ (.n 2361) ≠ 0)⟩,
       ⟨fn_idx% «eq_prefix_chain_rev», [.n 2369, .n 12, .n 2359, .n 767, .n 2277], [], true⟩] := by
@@ -318,13 +318,13 @@ theorem vtPreB_mem {f : FnId} {a r : List V} (h : (none, f, a, r) ∈ vtPreB.fil
 /-- **The tail rounds' returns are the oracle's.** -/
 theorem vt_tail_rets {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) {c : ℕ} (hc : c < 12) :
     vtσ rd w args (.n (1598 + c)) = w (1598 + c) := by
-  have g0 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «opening_tail_round»)
+  have g0 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «plain_round»)
     (a := [.n 1595, .n 1597, .n 1594, .n 15]) (r := [.n 1598, .n 1599, .n 1600, .n 1601])
     (by rw [vtPreB_callS.1]; simp))
-  have g1 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «opening_tail_round»)
+  have g1 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «plain_round»)
     (a := [.n 1598, .n 1599, .n 1600, .n 15]) (r := [.n 1602, .n 1603, .n 1604, .n 1605])
     (by rw [vtPreB_callS.1]; simp))
-  have g2 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «opening_tail_round»)
+  have g2 := vt_goodS (rd := rd) (w := w) hl (vtPreB_mem (f := fn_idx% «plain_round»)
     (a := [.n 1602, .n 1603, .n 1604, .n 15]) (r := [.n 1606, .n 1607, .n 1608, .n 1609])
     (by rw [vtPreB_callS.1]; simp))
   rcases (show c < 4 ∨ (4 ≤ c ∧ c < 8) ∨ 8 ≤ c by omega) with hk | hk | hk

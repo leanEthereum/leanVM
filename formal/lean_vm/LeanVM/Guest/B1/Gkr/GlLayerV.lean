@@ -18,7 +18,7 @@ import LeanVM.KernelRfl
 /-!
 # A radix-four layer's condition
 
-`gkr_layer(layers, rounds, gkr_pts, x_m, x_j, start_g, g_bus_mu, tabs, stream)` at `par = p`,
+`gkr_layer(layers, rounds, gkr_pts, x_m, x_j, start_g, stream)` at `par = p`,
 `odd = o` (`guests/lean_ethereum.py`): the layer's slot `layers·(x_j^2·start_g)^6` (a pointer to
 the sponge's state, cursor, three values, round position), the combiner squeezed from the five
 words loaded through the pointer (`PermFrom` over zeros), the claim `v0 + λ (v1 + λ v2)`; `2p`
@@ -89,8 +89,7 @@ def GlKidsV (rd : Reader) (o : ℕ) (L row pos xm lam tt tcur : E) (c : E) (ST :
   LoadHolds rd L 17 (pos * (sqE (xm * gen) * (xm * gen))) ∧ True
 
 /-- **`gkr_layer__L{p}_L{o}`'s condition**, its loop `nm`, as `vc` computes it. -/
-def GlLayerV (rd : Reader) (p o : ℕ) (nm : FnId) (layers rounds pts xm xj start : E)
-    (tabs : E) : Prop :=
+def GlLayerV (rd : Reader) (p o : ℕ) (nm : FnId) (layers rounds pts xm xj start : E) : Prop :=
   let L := layers * sqE (sqE (xj * xj * start) * (xj * xj * start))
   let row := pts * pow40 (xj * gen)
   ∃ t, LoadHolds rd L 0 t ∧ ∃ cur, LoadHolds rd L 1 cur ∧
@@ -101,7 +100,7 @@ def GlLayerV (rd : Reader) (p o : ℕ) (nm : FnId) (layers rounds pts xm xj star
     LoadHolds rd (rounds * pos) 0 htok ∧ LoadHolds rd (rounds * pos) 1 (mulG (8 * p) cur) ∧
     LoadHolds rd (rounds * pos) 2 hclaim ∧ IsInK (1 + xm) ∧
     (1 + xm ≠ 0 → coreProgram.Rel rd nm [1, xm, rounds * pos, mulG (2 * p) row,
-      row * word (2 ^ (42 + 2 * p)) 0, tabs] []) ∧
+      row * word (2 ^ (42 + 2 * p)) 0] []) ∧
     ∃ tt, LoadHolds rd (rounds * pos * (sqE xm * xm)) 0 tt ∧
     ∃ tcur, LoadHolds rd (rounds * pos * (sqE xm * xm)) 1 tcur ∧
     ∃ tclaim, LoadHolds rd (rounds * pos * (sqE xm * xm)) 2 tclaim ∧
@@ -111,65 +110,65 @@ def GlLayerV (rd : Reader) (p o : ℕ) (nm : FnId) (layers rounds pts xm xj star
         (GlKidsV rd o L row pos xm (cellsOfState S0 false 0) tt tcur c ST)) 0 (2 - o) tclaim none)
     0 (2 * p) (v0 + cellsOfState S0 false 0 * (v1 + cellsOfState S0 false 0 * v2)) (some S0)
 
-theorem glLayer_iff00 (rd : Reader) (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd fn_idx% «gkr_layer__L0_L0» [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd 0 0 fn_idx% «gkr_layer__L0_L0_loop0» layers rounds pts xm xj start tabs := by
+theorem glLayer_iff00 (rd : Reader) (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd fn_idx% «gkr_layer__L0_L0» [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd 0 0 fn_idx% «gkr_layer__L0_L0_loop0» layers rounds pts xm xj start := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L0_L0») (f := fn% «gkr_layer__L0_L0»)
     (by kernel_rfl) (by kernel_rfl))]
   vc [word_gen, word_zero, word_one]
   kernel_rfl
 
-theorem glLayer_iff10 (rd : Reader) (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd fn_idx% «gkr_layer__L1_L0» [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd 1 0 fn_idx% «gkr_layer__L1_L0_loop0» layers rounds pts xm xj start tabs := by
+theorem glLayer_iff10 (rd : Reader) (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd fn_idx% «gkr_layer__L1_L0» [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd 1 0 fn_idx% «gkr_layer__L1_L0_loop0» layers rounds pts xm xj start := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L1_L0») (f := fn% «gkr_layer__L1_L0»)
     (by kernel_rfl) (by kernel_rfl))]
   vc [word_gen, word_zero, word_one]
   kernel_rfl
 
-theorem glLayer_iff20 (rd : Reader) (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd fn_idx% «gkr_layer__L2_L0» [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd 2 0 fn_idx% «gkr_layer__L2_L0_loop0» layers rounds pts xm xj start tabs := by
+theorem glLayer_iff20 (rd : Reader) (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd fn_idx% «gkr_layer__L2_L0» [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd 2 0 fn_idx% «gkr_layer__L2_L0_loop0» layers rounds pts xm xj start := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L2_L0») (f := fn% «gkr_layer__L2_L0»)
     (by kernel_rfl) (by kernel_rfl))]
   vc [word_gen, word_zero, word_one]
   kernel_rfl
 
-theorem glLayer_iff30 (rd : Reader) (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd fn_idx% «gkr_layer__L3_L0» [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd 3 0 fn_idx% «gkr_layer__L3_L0_loop0» layers rounds pts xm xj start tabs := by
+theorem glLayer_iff30 (rd : Reader) (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd fn_idx% «gkr_layer__L3_L0» [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd 3 0 fn_idx% «gkr_layer__L3_L0_loop0» layers rounds pts xm xj start := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L3_L0») (f := fn% «gkr_layer__L3_L0»)
     (by kernel_rfl) (by kernel_rfl))]
   vc [word_gen, word_zero, word_one]
   kernel_rfl
 
-theorem glLayer_iff01 (rd : Reader) (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd fn_idx% «gkr_layer__L0_L1» [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd 0 1 fn_idx% «gkr_layer__L0_L1_loop0» layers rounds pts xm xj start tabs := by
+theorem glLayer_iff01 (rd : Reader) (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd fn_idx% «gkr_layer__L0_L1» [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd 0 1 fn_idx% «gkr_layer__L0_L1_loop0» layers rounds pts xm xj start := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L0_L1») (f := fn% «gkr_layer__L0_L1»)
     (by kernel_rfl) (by kernel_rfl))]
   vc [word_gen, word_zero, word_one]
   kernel_rfl
 
-theorem glLayer_iff11 (rd : Reader) (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd fn_idx% «gkr_layer__L1_L1» [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd 1 1 fn_idx% «gkr_layer__L1_L1_loop0» layers rounds pts xm xj start tabs := by
+theorem glLayer_iff11 (rd : Reader) (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd fn_idx% «gkr_layer__L1_L1» [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd 1 1 fn_idx% «gkr_layer__L1_L1_loop0» layers rounds pts xm xj start := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L1_L1») (f := fn% «gkr_layer__L1_L1»)
     (by kernel_rfl) (by kernel_rfl))]
   vc [word_gen, word_zero, word_one]
   kernel_rfl
 
-theorem glLayer_iff21 (rd : Reader) (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd fn_idx% «gkr_layer__L2_L1» [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd 2 1 fn_idx% «gkr_layer__L2_L1_loop0» layers rounds pts xm xj start tabs := by
+theorem glLayer_iff21 (rd : Reader) (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd fn_idx% «gkr_layer__L2_L1» [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd 2 1 fn_idx% «gkr_layer__L2_L1_loop0» layers rounds pts xm xj start := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L2_L1») (f := fn% «gkr_layer__L2_L1»)
     (by kernel_rfl) (by kernel_rfl))]
   vc [word_gen, word_zero, word_one]
   kernel_rfl
 
-theorem glLayer_iff31 (rd : Reader) (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd fn_idx% «gkr_layer__L3_L1» [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd 3 1 fn_idx% «gkr_layer__L3_L1_loop0» layers rounds pts xm xj start tabs := by
+theorem glLayer_iff31 (rd : Reader) (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd fn_idx% «gkr_layer__L3_L1» [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd 3 1 fn_idx% «gkr_layer__L3_L1_loop0» layers rounds pts xm xj start := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «gkr_layer__L3_L1») (f := fn% «gkr_layer__L3_L1»)
     (by kernel_rfl) (by kernel_rfl))]
   vc [word_gen, word_zero, word_one]

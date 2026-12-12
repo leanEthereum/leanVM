@@ -37,7 +37,7 @@ theorem vt_loopRelN {rd : Reader} {S0 : KeccakState} {cl0 : E} {xs : List E} {n 
     ∀ (d k : ℕ), k + d + 1 = n → ∀ (a fp : ℕ), MemL rd (l10Lin fs cert S0 cl0 xs n rb bcur bk bp k a fp) →
       (∀ j, k ≤ j → j < n → ReadsAt rd (ptr (fp + (j - k) * fs fn_idx% «verify_tables_loop0» +
         cert fn_idx% «verify_tables_loop0» (.n 35))) (cellsList (zcRec S0 cl0 xs (j + 1)).1)) →
-      coreProgram.relN rd (d + 1) fn_idx% «verify_tables_loop0» [gen ^ k, gen ^ n, ptr rb, tabs, ptr bk, ptr bp] [] := by
+      coreProgram.relN rd (d + 1) fn_idx% «verify_tables_loop0» [gen ^ k, gen ^ n, ptr rb, ptr bk, ptr bp] [] := by
   intro d
   induction d with
   | zero => ?_
@@ -77,7 +77,7 @@ theorem vt_loopRel {rd : Reader} {S0 : KeccakState} {cl0 : E} {xs : List E} {n :
     (hL : MemL rd (l10Lin fs cert S0 cl0 xs n rb bcur bk bp 0 a fpL))
     (hR : ∀ j < n, ReadsAt rd (ptr (fpL + j * fs fn_idx% «verify_tables_loop0» +
       cert fn_idx% «verify_tables_loop0» (.n 35))) (cellsList (zcRec S0 cl0 xs (j + 1)).1)) :
-    coreProgram.Rel rd fn_idx% «verify_tables_loop0» [1, gen ^ n, ptr rb, tabs, ptr bk, ptr bp] [] := by
+    coreProgram.Rel rd fn_idx% «verify_tables_loop0» [1, gen ^ n, ptr rb, ptr bk, ptr bp] [] := by
   have h := vt_loopRelN (fs := fs) (cert := cert) (rd := rd) hxl rb bcur bk bp tabs (n - 1) 0 (by omega) a fpL hL
     fun j _ hj ↦ by simpa using hR j hj
   rw [pow_zero] at h

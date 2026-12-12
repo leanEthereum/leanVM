@@ -146,11 +146,11 @@ structure VtBHyp (rd : Reader) (wo : ℕ → E) (args : List E) (D : VtBIn) : Pr
       gen ^ (stackOffsets (vtSizesC (vtHt D.rows))).1.getD i 0
   hwI : wo (val% «verify_tables» "coord_val@1") = indexMle (D.point.take D.lm) ∧ wo (val% «verify_tables» "coord_val@2") = indexMle (D.point.take 19)
   /-- The tail rounds' returns: each round's next pointer, cursor, claim and challenge. -/
-  hT1 : B1.MeaningOpeningTailRound rd [vtσ rd wo args (.n 1595), vtσ rd wo args (.n 1597), vtσ rd wo args (.n 1594), vtσ rd wo args (.n 15)]
+  hT1 : B1.MeaningPlainRound rd [vtσ rd wo args (.n 1595), vtσ rd wo args (.n 1597), vtσ rd wo args (.n 1594), vtσ rd wo args (.n 15)]
     [vtσ rd wo args (.n 1598), vtσ rd wo args (.n 1599), vtσ rd wo args (.n 1600), vtσ rd wo args (.n 1601)]
-  hT2 : B1.MeaningOpeningTailRound rd [vtσ rd wo args (.n 1598), vtσ rd wo args (.n 1599), vtσ rd wo args (.n 1600), vtσ rd wo args (.n 15)]
+  hT2 : B1.MeaningPlainRound rd [vtσ rd wo args (.n 1598), vtσ rd wo args (.n 1599), vtσ rd wo args (.n 1600), vtσ rd wo args (.n 15)]
     [vtσ rd wo args (.n 1602), vtσ rd wo args (.n 1603), vtσ rd wo args (.n 1604), vtσ rd wo args (.n 1605)]
-  hT3 : B1.MeaningOpeningTailRound rd [vtσ rd wo args (.n 1602), vtσ rd wo args (.n 1603), vtσ rd wo args (.n 1604), vtσ rd wo args (.n 15)]
+  hT3 : B1.MeaningPlainRound rd [vtσ rd wo args (.n 1602), vtσ rd wo args (.n 1603), vtσ rd wo args (.n 1604), vtσ rd wo args (.n 15)]
     [vtσ rd wo args (.n 1606), vtσ rd wo args (.n 1607), vtσ rd wo args (.n 1608), vtσ rd wo args (.n 1609)]
   /-- The slot sumcheck's last claim is accepted (`bytecodeShare`'s check). -/
   hacc : vtσ rd wo args (.n 1608) = dot (eqKernel (vtBcPt (vtσ rd wo args))) D.weights * vtσ rd wo args (.n 1610)

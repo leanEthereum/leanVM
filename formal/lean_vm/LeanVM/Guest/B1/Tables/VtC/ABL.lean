@@ -270,8 +270,8 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
     exact List.mem_map_of_mem (mO _ (vt_ownF_mem (by omega)))
   obtain ⟨t0, -, -, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) (k := 2) (by norm_num)
-  have e1606 : σh (.n 1606) = ptr (fps.getD (122 + 2) 0 + cert fn_idx% «opening_tail_round» (.n 20)) := t0
-  have mOut2 : (fps.getD (122 + 2) 0 + cert fn_idx% «opening_tail_round» (.n 20),
+  have e1606 : σh (.n 1606) = ptr (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n 20)) := t0
+  have mOut2 : (fps.getD (122 + 2) 0 + cert fn_idx% «plain_round» (.n 20),
       cellsList ((H.kidsIn0 B fs).tailSq 2).2.state) ∈ H.outsL B cert fs fps :=
     List.mem_append_left _ (List.mem_map.mpr ⟨2, List.mem_range.mpr (by norm_num), rfl⟩)
   have LZ := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)

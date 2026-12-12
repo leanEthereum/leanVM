@@ -12,7 +12,7 @@ public import LeanVM.Guest.B1.Common.Demands
 public import LeanVM.Guest.B1.Tables.VtC.ADefs
 public import LeanVM.Guest.B1.Tables.VtC.Calls
 public import LeanVM.Guest.B1.Tables.VtC.Flat
-public import LeanVM.Guest.B1.Tables.Kids.TailRoundAt
+public import LeanVM.Guest.B1.Tables.Kids.PlainRoundAt
 public import LeanVM.Guest.B1.Tables.Kids.Loop10C
 public import LeanVM.Guest.Memory.LiftPure
 import LeanVM.Guest.B1.Common.Find
@@ -252,14 +252,14 @@ noncomputable def tailSq (k : ℕ) : E × Fs :=
 the previous frame pointer the last of `pre`. -/
 def tailFs (cert : FnId → V → ℕ) (fp : ℕ) : ℕ → List ℕ → ℕ
   | 0, _ => vtRunAt cert 1576 fp
-  | _ + 1, pre => pre.getLastD 0 + cert fn_idx% «opening_tail_round» (.n 20)
+  | _ + 1, pre => pre.getLastD 0 + cert fn_idx% «plain_round» (.n 20)
 
 /-- **Tail round `k`.** -/
 noncomputable def otrK (cert : FnId → V → ℕ) (fp k : ℕ) : KidDem :=
-  ⟨fn_idx% «opening_tail_round», true,
+  ⟨fn_idx% «plain_round», true,
     fun pre ↦ [ptr (tailFs cert fp k pre), ptr (D.cur1 + 2 * k), (D.tailSC k).2, D.tabs],
     fun ps ↦ [(tailFs cert fp k ps.dropLast, cellsList (D.tailSC k).1), (D.cur1 + 2 * k, [D.c0 k, D.c2 k])],
-    fun ps rets L Ld ↦ OtrOutAt cert (D.tailSq k) (ptr (D.cur1 + 2 * k)) (D.tailSC k).2 (D.c0 k) (D.c2 k)
+    fun ps rets L Ld ↦ PlainRoundOutAt cert (D.tailSq k) (ptr (D.cur1 + 2 * k)) (D.tailSC k).2 (D.c0 k) (D.c2 k)
       (ps.getLastD 0) rets L ∧ Ld = []⟩
 
 /-- **The rounds loop**, entered iff `0 < n`, its first record's state the run of `.n 2355`. -/

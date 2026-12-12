@@ -105,12 +105,12 @@ noncomputable def vbgFnW : Fn :=
 
 /-- The rest, its values pinned: `n_four`, `rem_g`, the radix-four layers, the last slot, the
 point's copy and the values' buffer. -/
-def VbgTailW (Cl : CallRel) (rd : Reader) (gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) : Prop :=
+def VbgTailW (Cl : CallRel) (rd : Reader) (gmu zeta stream : E) (p : VbgPins) (rets : List E) : Prop :=
   p.np = p.bnd * gmu ∧ LoadHolds rd p.np 0 p.nfour ∧ p.rp2 = p.rem * gmu ∧
   LoadHolds rd p.rp2 0 p.remg ∧
   (∃ j, p.oddg = ofK (addressOfIndex j) ∧ ∃ (_ : j < 2),
     Cl [glsName 0, glsName 1][j]
-      [p.layers, p.rounds, p.pts, p.nfour, p.remg, p.start, gmu, tabs, stream] [p.done]) ∧
+      [p.layers, p.rounds, p.pts, p.nfour, p.remg, p.start, stream] [p.done]) ∧
   p.last = p.layers * vbgLast p.nfour p.remg p.start ∧
   ∃ x397, LoadHolds rd p.last 1 x397 ∧
   p.fpr = p.pts * pow40 (sqE (sqE p.nfour) * p.remg * gen) ∧
@@ -123,7 +123,7 @@ def VbgTailW (Cl : CallRel) (rd : Reader) (gmu zeta tabs stream : E) (p : VbgPin
 
 /-- The radix-four root layer (an even depth), from the combiner's state `C`, its values pinned,
 then the rest. -/
-def VbgFourW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tabs stream : E)
+def VbgFourW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta stream : E)
     (p : VbgPins) (rets : List E) : Prop :=
   ∃ x224, LoadHolds rd cur 2 x224 ∧ ∃ x228, LoadHolds rd cur 3 x228 ∧
   ∃ x232, LoadHolds rd cur 4 x232 ∧ ∃ x236, LoadHolds rd cur 5 x236 ∧
@@ -147,11 +147,11 @@ def VbgFourW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState
   LoadHolds rd p.nxt 3 (glVal x243 x247 x251 x255 (cellsOfState Y0 false 0) (cellsOfState Y1 false 0)) ∧
   LoadHolds rd p.nxt 4 (glVal x262 x266 x270 x274 (cellsOfState Y0 false 0) (cellsOfState Y1 false 0)) ∧
   LoadHolds rd p.nxt 5 (word 8 0) ∧
-  VbgTailW Cl rd gmu zeta tabs stream p rets
+  VbgTailW Cl rd gmu zeta stream p rets
 
 /-- The binary root layer (an odd depth), from the combiner's state `C`, its values pinned, then
 the rest. -/
-def VbgTwoW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta tabs stream : E)
+def VbgTwoW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState) (gmu zeta stream : E)
     (p : VbgPins) (rets : List E) : Prop :=
   ∃ x330, LoadHolds rd cur 2 x330 ∧ ∃ x334, LoadHolds rd cur 3 x334 ∧
   ∃ x338, LoadHolds rd cur 4 x338 ∧ ∃ x342, LoadHolds rd cur 5 x342 ∧
@@ -168,10 +168,10 @@ def VbgTwoW (Cl : CallRel) (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState)
   LoadHolds rd p.nxt 3 (x338 + cellsOfState Y0 false 0 * (x338 + x342)) ∧
   LoadHolds rd p.nxt 4 (x349 + cellsOfState Y0 false 0 * (x349 + x353)) ∧
   LoadHolds rd p.nxt 5 (word 8 0) ∧
-  VbgTailW Cl rd gmu zeta tabs stream p rets
+  VbgTailW Cl rd gmu zeta stream p rets
 
 /-- **`verify_bus_gkr`'s condition, its values pinned.** -/
-def VbgW (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) : Prop :=
+def VbgW (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta stream : E) (p : VbgPins) (rets : List E) : Prop :=
   p.lsz = sqE (sqE (gmu * word 4 0) * (gmu * word 4 0)) ∧ StoresV rd (vbgSizeStores p.sizes) (
   ∃ x80 x81, LoadHolds rd gmu 0 x81 ∧ word 4294967296 0 = gmu * x80 ∧
   ∃ x82, LoadHolds rd x80 0 x82 ∧
@@ -184,13 +184,13 @@ def VbgW (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : Vb
   StoresV rd (vbgTabs p.odd p.bnd p.rem) (
   p.op = p.odd * gmu ∧ LoadHolds rd p.op 0 p.oddg ∧ word 4 0 = p.start * p.oddg ∧
   p.nxt = p.layers * sqE (sqE p.start * p.start) ∧ p.c223 = p.oddg + 1 ∧ IsInK p.c223 ∧
-  (p.c223 = 0 → VbgFourW Cl rd fs0 cur x89 x94 C gmu zeta tabs stream p rets) ∧
-  (p.c223 ≠ 0 → VbgTwoW Cl rd fs0 cur x89 x94 C gmu zeta tabs stream p rets)))
+  (p.c223 = 0 → VbgFourW Cl rd fs0 cur x89 x94 C gmu zeta stream p rets) ∧
+  (p.c223 ≠ 0 → VbgTwoW Cl rd fs0 cur x89 x94 C gmu zeta stream p rets)))
 
 /-- **`verify_bus_gkr`'s body, its values pinned, is its condition.** -/
-theorem vbgW_iff (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (p : VbgPins) (rets : List E) :
-    vbgFnW.Sem Cl rd ([fs0, cur, gmu, zeta, tabs, stream] ++ p.vals) rets ↔
-      VbgW Cl rd fs0 cur gmu zeta tabs stream p rets := by
+theorem vbgW_iff (Cl : CallRel) (rd : Reader) (fs0 cur gmu zeta stream : E) (p : VbgPins) (rets : List E) :
+    vbgFnW.Sem Cl rd ([fs0, cur, gmu, zeta, stream] ++ p.vals) rets ↔
+      VbgW Cl rd fs0 cur gmu zeta stream p rets := by
   simp only [VbgPins.vals, List.cons_append, List.nil_append]
   unfold vbgFnW vbgPinVs
   vc [word_gen, word_zero, word_one]

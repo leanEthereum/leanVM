@@ -48,8 +48,8 @@ theorem vt_word_finalPc : word 12261764870545049476 0 = Verifier.gpow (2 ^ 19 - 
     show K.ofBits 12261764870545049476 = Parameters.addressOfIndex (2 ^ 19 - 1) by decide +kernel]
 
 theorem vt_beta1 {rd : Reader} {σ : Val} (h : VtP rd σ) : σ (.n (val% «verify_tables» "beta_1")) = σ (.n (val% «verify_tables» "beta")) + 1 := by
-  have a1 := h.atomAt 1714 (.const (.n (val% «verify_tables» "beta_1~0")) (word 1 0)) (by decide +kernel)
-  have a2 := h.atomAt 1715 (.add (.n (val% «verify_tables» "beta_1")) (.n (val% «verify_tables» "beta")) (.n (val% «verify_tables» "beta_1~0"))) (by decide +kernel)
+  have a1 := h.atomAt 1765 (.const (.n (val% «verify_tables» "beta_1~0")) (word 1 0)) (by decide +kernel)
+  have a2 := h.atomAt 1766 (.add (.n (val% «verify_tables» "beta_1")) (.n (val% «verify_tables» "beta")) (.n (val% «verify_tables» "beta_1~0"))) (by decide +kernel)
   simp only [Atom.Holds] at a1 a2
   rw [a2, a1, word_one]
 
@@ -72,15 +72,15 @@ theorem vt_fw_copies {rd : Reader} {σ : Val} (h : VtP rd σ) :
       σ (.n (val% «verify_tables» "coord_vals[327]")) = σ (.n (val% «verify_tables» "x@4")) ∧
       σ (.n (val% «verify_tables» "bc_msg[0]")) = σ (.n (val% «verify_tables» "x@5")) := by
   have a738 := h.atomAt 774 (.copy (.n (val% «verify_tables» "coord_vals[4]")) (.n (val% «verify_tables» "coord_val@1"))) (by decide +kernel)
-  have a745 := h.atomAt 781 (.copy (.n (val% «verify_tables» "coord_vals[6]")) (.n (val% «verify_tables» "x@1"))) (by decide +kernel)
-  have a750 := h.atomAt 786 (.copy (.n (val% «verify_tables» "coord_vals[7]")) (.n (val% «verify_tables» "x@2"))) (by decide +kernel)
+  have a745 := h.atomAt 786 (.copy (.n (val% «verify_tables» "coord_vals[6]")) (.n (val% «verify_tables» "x@1"))) (by decide +kernel)
+  have a750 := h.atomAt 796 (.copy (.n (val% «verify_tables» "coord_vals[7]")) (.n (val% «verify_tables» "x@2"))) (by decide +kernel)
   have a768 := h.atomAt 804 (.copy (.n (val% «verify_tables» "coord_vals[9]")) (.n (val% «verify_tables» "coord_val@2"))) (by decide +kernel)
-  have a765 := h.atomAt 801 (.copy (.n (val% «verify_tables» "block_eq_hi[2]")) (.n (val% «verify_tables» "eq_hi@3"))) (by decide +kernel)
-  have a1013 := h.atomAt 1151 (.copy (.n (val% «verify_tables» "public_eqs[0]")) (.n (val% «verify_tables» "eq_hi@3"))) (by decide +kernel)
-  have a1014 := h.atomAt 1152 (.copy (.n (val% «verify_tables» "block_eq_hi[58]")) (.n (val% «verify_tables» "block_eq_hi[0]"))) (by decide +kernel)
-  have a1019 := h.atomAt 1157 (.copy (.n (val% «verify_tables» "block_eq_hi[59]")) (.n (val% «verify_tables» "block_eq_hi[1]"))) (by decide +kernel)
-  have a1034 := h.atomAt 1172 (.copy (.n (val% «verify_tables» "block_eq_hi[60]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
-  have a1132 := h.atomAt 1304 (.copy (.n (val% «verify_tables» "public_eqs[1]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
+  have a765 := h.atomAt 821 (.copy (.n (val% «verify_tables» "block_eq_hi[2]")) (.n (val% «verify_tables» "eq_hi@3"))) (by decide +kernel)
+  have a1013 := h.atomAt 1171 (.copy (.n (val% «verify_tables» "public_eqs[0]")) (.n (val% «verify_tables» "eq_hi@3"))) (by decide +kernel)
+  have a1014 := h.atomAt 1172 (.copy (.n (val% «verify_tables» "block_eq_hi[58]")) (.n (val% «verify_tables» "block_eq_hi[0]"))) (by decide +kernel)
+  have a1019 := h.atomAt 1177 (.copy (.n (val% «verify_tables» "block_eq_hi[59]")) (.n (val% «verify_tables» "block_eq_hi[1]"))) (by decide +kernel)
+  have a1034 := h.atomAt 1199 (.copy (.n (val% «verify_tables» "block_eq_hi[60]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
+  have a1132 := h.atomAt 1347 (.copy (.n (val% «verify_tables» "public_eqs[1]")) (.n (val% «verify_tables» "block_eq_hi[2]"))) (by decide +kernel)
   have a1026 := h.atomAt 1164 (.copy (.n (val% «verify_tables» "coord_vals[322]")) (.n (val% «verify_tables» "x@3"))) (by decide +kernel)
   have a1028 := h.atomAt 1166 (.copy (.n (val% «verify_tables» "coord_vals[323]")) (.n (val% «verify_tables» "coord_val@3"))) (by decide +kernel)
   have a1030 := h.atomAt 1168 (.copy (.n (val% «verify_tables» "coord_vals[324]")) (.n (val% «verify_tables» "coord_val@4"))) (by decide +kernel)

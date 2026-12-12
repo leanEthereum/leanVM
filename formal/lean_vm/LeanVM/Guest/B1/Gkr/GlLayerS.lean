@@ -48,18 +48,18 @@ def glLayerName : ℕ → ℕ → FnId
 
 /-- **A layer's call is its condition.** -/
 theorem glLayer_iff (p o : ℕ) (hp : p < 4) (ho : o < 2) (rd : Reader)
-    (layers rounds pts xm xj start gmu tabs stream : E) :
-    coreProgram.Rel rd (glLayerName p o) [layers, rounds, pts, xm, xj, start, gmu, tabs, stream] [] ↔
-      GlLayerV rd p o (glLoopName p o) layers rounds pts xm xj start tabs :=
+    (layers rounds pts xm xj start stream : E) :
+    coreProgram.Rel rd (glLayerName p o) [layers, rounds, pts, xm, xj, start, stream] [] ↔
+      GlLayerV rd p o (glLoopName p o) layers rounds pts xm xj start :=
   match p, o, hp, ho with
-  | 0, 0, _, _ => glLayer_iff00 rd layers rounds pts xm xj start gmu tabs stream
-  | 1, 0, _, _ => glLayer_iff10 rd layers rounds pts xm xj start gmu tabs stream
-  | 2, 0, _, _ => glLayer_iff20 rd layers rounds pts xm xj start gmu tabs stream
-  | 3, 0, _, _ => glLayer_iff30 rd layers rounds pts xm xj start gmu tabs stream
-  | 0, 1, _, _ => glLayer_iff01 rd layers rounds pts xm xj start gmu tabs stream
-  | 1, 1, _, _ => glLayer_iff11 rd layers rounds pts xm xj start gmu tabs stream
-  | 2, 1, _, _ => glLayer_iff21 rd layers rounds pts xm xj start gmu tabs stream
-  | 3, 1, _, _ => glLayer_iff31 rd layers rounds pts xm xj start gmu tabs stream
+  | 0, 0, _, _ => glLayer_iff00 rd layers rounds pts xm xj start stream
+  | 1, 0, _, _ => glLayer_iff10 rd layers rounds pts xm xj start stream
+  | 2, 0, _, _ => glLayer_iff20 rd layers rounds pts xm xj start stream
+  | 3, 0, _, _ => glLayer_iff30 rd layers rounds pts xm xj start stream
+  | 0, 1, _, _ => glLayer_iff01 rd layers rounds pts xm xj start stream
+  | 1, 1, _, _ => glLayer_iff11 rd layers rounds pts xm xj start stream
+  | 2, 1, _, _ => glLayer_iff21 rd layers rounds pts xm xj start stream
+  | 3, 1, _, _ => glLayer_iff31 rd layers rounds pts xm xj start stream
 
 /-! ## Words and sponges -/
 
@@ -169,9 +169,9 @@ theorem oddPad_imp {rd : Reader} {o : ℕ} {n : E} {P : Prop} (h : oddPad rd o n
 `x_j = g^(4m + p)`, `start_g = g^(2 - o)` is a step of two levels from the slot of `2j + 2 - o` to
 the next. -/
 theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
-    {layers rounds pts gmu tabs stream : E} {m : ℕ} (hj : 4 * m + p < 2 ^ 30)
+    {layers rounds pts stream : E} {m : ℕ} (hj : 4 * m + p < 2 ^ 30)
     (hrel : coreProgram.Rel rd (glLayerName p o)
-      [layers, rounds, pts, gen ^ m, gen ^ (4 * m + p), gen ^ (2 - o), gmu, tabs, stream] []) :
+      [layers, rounds, pts, gen ^ m, gen ^ (4 * m + p), gen ^ (2 - o), stream] []) :
     LyB rd o layers pts (4 * m + p) := by
   intro S cur st pos hslot
   rw [glLayer_iff p o hp ho] at hrel
@@ -305,7 +305,7 @@ theorem gl_layer {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
     rw [e_add_eq_zero_iff.mp hchk]
     simp only [polyEval, prodE, List.foldr, List.foldl]
     ring
-  have hstep := gkrStep_run (step := 2) le_rfl false (st := st) (s := s) hsc
+  have hstep := gkrStep_run (step := 2) (st := st) (s := s) hsc
     (ch0 := [e0, e1, e2, e3]) (ch1 := [e4, e5, e6, e7]) (ch2 := [e8, e9, e10, e11]) rfl rfl rfl
     hcheck
   rw [hpT, kids_eq _ _ _ _ rfl rfl rfl] at hstep

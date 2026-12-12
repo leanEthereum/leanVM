@@ -77,7 +77,7 @@ def VbgQ (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_bus_gkr» σ bufs kids → σ (.n (val% «verify_bus_gkr» "cursor@1")) = σ (.n (val% «verify_bus_gkr» "stream")) * gen ^ vbgCurOff
 
 /-- `verify_bus_gkr`'s call arguments in `verify_sub`. -/
-def vbgArgsV : List V := [val% «verify_sub» "fs0@2~4", val% «verify_sub» "cursor@1", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "fs0@2~6", val% «verify_sub» "stream"].map .n
+def vbgArgsV : List V := [val% «verify_sub» "fs0@2~4", val% «verify_sub» "cursor@1", val% «verify_sub» "g_bus_mu", val% «verify_sub» "zeta", val% «verify_sub» "stream"].map .n
 
 /-- **`gkr_layers__L{o}`'s depth and root slot**: `n_four = g^n`, `rem_g = g^r`, `start_g = g^(2 - o)`,
 the root-most slot's cursor `q ≤ 28` words into the stream. -/
@@ -318,7 +318,7 @@ theorem glsLQ_step (hr : r.Ok) :
     rw [hb'] at hb
     obtain ⟨m10, -, hcalls⟩ := glsl_holds hb
     have hR : ∀ p < 4, coreProgram.Rel r.img.read (glName p o) [σI (.n (valf% «gkr_layers» «_loop0» "layers")), σI (.n (valf% «gkr_layers» «_loop0» "rounds")), σI (.n (valf% «gkr_layers» «_loop0» "gkr_pts")), gen ^ m,
-        gen ^ (4 * m + p), gen ^ (2 - o), σI (.n (valf% «gkr_layers» «_loop0» "g_bus_mu")), σI (.n (valf% «gkr_layers» «_loop0» "tabs")), σI (.n (valf% «gkr_layers» «_loop0» "stream"))] [] := fun p hp ↦ by
+        gen ^ (4 * m + p), gen ^ (2 - o), σI (.n (valf% «gkr_layers» «_loop0» "stream"))] [] := fun p hp ↦ by
       have := Res.KidRel.rel (hcalls p hp)
       rwa [m10, h0I, h5I, gl_pow4] at this
     obtain ⟨q1, h1, hq1⟩ := gl_slots ho (by omega) 4 le_rfl hR hslI 4 le_rfl

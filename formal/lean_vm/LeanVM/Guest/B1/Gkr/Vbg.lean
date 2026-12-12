@@ -115,11 +115,11 @@ def vbgLast (n4 rem start : E) : E :=
 def vbgLoopName : FnId := fn_idx% «verify_bus_gkr_loop0»
 
 /-- The radix-four layers, the final slot, the point's copy and the values' buffer. -/
-def VbgTail (rd : Reader) (x11 x88 x114 x115 x215 x217 gmu zeta tabs stream : E) (rets : List E) :
+def VbgTail (rd : Reader) (x11 x88 x114 x115 x215 x217 gmu zeta stream : E) (rets : List E) :
     Prop :=
   ∃ x384, LoadHolds rd (x114 * gmu) 0 x384 ∧ ∃ x386, LoadHolds rd (x115 * gmu) 0 x386 ∧
   ∃ x85 x390, (∃ j, x215 = ofK (addressOfIndex j) ∧ ∃ (_ : j < 2),
-    coreProgram.Rel rd [glsName 0, glsName 1][j] [x11, x85, x88, x384, x386, x217, gmu, tabs, stream]
+    coreProgram.Rel rd [glsName 0, glsName 1][j] [x11, x85, x88, x384, x386, x217, stream]
       [x390]) ∧
   ∃ x397, LoadHolds rd (x11 * vbgLast x384 x386 x217) 1 x397 ∧ IsInK (1 + gmu) ∧
   (1 + gmu ≠ 0 → coreProgram.Rel rd vbgLoopName
@@ -132,7 +132,7 @@ def VbgTail (rd : Reader) (x11 x88 x114 x115 x215 x217 gmu zeta tabs stream : E)
 
 /-- The radix-four root layer (an even depth), from the combiner's state `C`, then the rest. -/
 def VbgFour (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState)
-    (x11 x114 x115 x215 x217 gmu zeta tabs stream : E) (rets : List E) : Prop :=
+    (x11 x114 x115 x215 x217 gmu zeta stream : E) (rets : List E) : Prop :=
   ∃ x224, LoadHolds rd cur 2 x224 ∧ ∃ x228, LoadHolds rd cur 3 x228 ∧
   ∃ x232, LoadHolds rd cur 4 x232 ∧ ∃ x236, LoadHolds rd cur 5 x236 ∧
   PermFrom rd fs0 (tagRate [(x224, dsObserve), (x228, dsObserve), (x232, dsObserve),
@@ -160,11 +160,11 @@ def VbgFour (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState)
   LoadHolds rd (x11 * sqE (sqE x217 * x217)) 4
     (glVal x262 x266 x270 x274 (cellsOfState Y0 false 0) (cellsOfState Y1 false 0)) ∧
   LoadHolds rd (x11 * sqE (sqE x217 * x217)) 5 (word 8 0) ∧
-  VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta tabs stream rets
+  VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta stream rets
 
 /-- The binary root layer (an odd depth), from the combiner's state `C`, then the rest. -/
 def VbgTwo (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState)
-    (x11 x114 x115 x215 x217 gmu zeta tabs stream : E) (rets : List E) : Prop :=
+    (x11 x114 x115 x215 x217 gmu zeta stream : E) (rets : List E) : Prop :=
   ∃ x330, LoadHolds rd cur 2 x330 ∧ ∃ x334, LoadHolds rd cur 3 x334 ∧
   ∃ x338, LoadHolds rd cur 4 x338 ∧ ∃ x342, LoadHolds rd cur 5 x342 ∧
   PermFrom rd fs0 (tagRate [(x330, dsObserve), (x334, dsObserve), (x338, dsObserve),
@@ -181,10 +181,10 @@ def VbgTwo (rd : Reader) (fs0 cur x89 x94 : E) (C : KeccakState)
   LoadHolds rd (x11 * sqE (sqE x217 * x217)) 3 (x338 + cellsOfState Y0 false 0 * (x338 + x342)) ∧
   LoadHolds rd (x11 * sqE (sqE x217 * x217)) 4 (x349 + cellsOfState Y0 false 0 * (x349 + x353)) ∧
   LoadHolds rd (x11 * sqE (sqE x217 * x217)) 5 (word 8 0) ∧
-  VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta tabs stream rets
+  VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta stream rets
 
 /-- **`verify_bus_gkr`'s condition**, as `vc` computes it. -/
-def VbgV (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (rets : List E) : Prop :=
+def VbgV (rd : Reader) (fs0 cur gmu zeta stream : E) (rets : List E) : Prop :=
   ∃ x12, StoresV rd (vbgSizeStores x12) (
   ∃ x80 x81, LoadHolds rd gmu 0 x81 ∧ word 4294967296 0 = gmu * x80 ∧
   ∃ x82, LoadHolds rd x80 0 x82 ∧
@@ -196,12 +196,12 @@ def VbgV (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (rets : List E) : Prop
   ∃ x115, LoadHolds rd x115 0 1 ∧ StoresV rd (vbgTabs x112 x114 x115) (
   ∃ x215, LoadHolds rd (x112 * gmu) 0 x215 ∧ ∃ x217, word 4 0 = x217 * x215 ∧
   ∃ x11, IsInK (x215 + 1) ∧
-  (x215 + 1 = 0 → VbgFour rd fs0 cur x89 x94 C x11 x114 x115 x215 x217 gmu zeta tabs stream rets) ∧
-  (x215 + 1 ≠ 0 → VbgTwo rd fs0 cur x89 x94 C x11 x114 x115 x215 x217 gmu zeta tabs stream rets)))
+  (x215 + 1 = 0 → VbgFour rd fs0 cur x89 x94 C x11 x114 x115 x215 x217 gmu zeta stream rets) ∧
+  (x215 + 1 ≠ 0 → VbgTwo rd fs0 cur x89 x94 C x11 x114 x115 x215 x217 gmu zeta stream rets)))
 
-theorem vbg_iff (rd : Reader) (fs0 cur gmu zeta tabs stream : E) (rets : List E) :
-    coreProgram.Rel rd fn_idx% «verify_bus_gkr» [fs0, cur, gmu, zeta, tabs, stream] rets ↔
-      VbgV rd fs0 cur gmu zeta tabs stream rets := by
+theorem vbg_iff (rd : Reader) (fs0 cur gmu zeta stream : E) (rets : List E) :
+    coreProgram.Rel rd fn_idx% «verify_bus_gkr» [fs0, cur, gmu, zeta, stream] rets ↔
+      VbgV rd fs0 cur gmu zeta stream rets := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «verify_bus_gkr») (f := fn% «verify_bus_gkr»)
     (by kernel_rfl) (by kernel_rfl))]
   vc [word_gen, word_zero, word_one]
@@ -212,7 +212,7 @@ theorem vbg_params_length : (fn% «verify_bus_gkr»).params.length = 6 := by ker
 /-- `verify_bus_gkr` takes six words. -/
 theorem vbg_args {rd : Reader} {args rets : List E}
     (h : coreProgram.Rel rd fn_idx% «verify_bus_gkr» args rets) :
-    ∃ fs0 cur gmu zeta tabs stream, args = [fs0, cur, gmu, zeta, tabs, stream] := by
+    ∃ fs0 cur gmu zeta stream, args = [fs0, cur, gmu, zeta, stream] := by
   rw [rel_iff_fnSem (coreProgram_find?_nth (j := idx% «verify_bus_gkr») (f := fn% «verify_bus_gkr»)
     (by kernel_rfl) (by kernel_rfl))] at h
   obtain ⟨σ, hp, -⟩ := h
@@ -290,14 +290,14 @@ theorem vbg_comb_eq (S : KeccakState) (x89 x94 : E) :
 /-- **The radix-four root layer** (an even depth): from the roots waiting (`s`), `gkrStep 2` to
 the slot of `L = 2`. -/
 theorem vbg_four {rd : Reader} {s : Fs}
-    {fs0 cur x89 x94 x11 x114 x115 x215 x217 gmu zeta tabs stream : E} {rets : List E}
+    {fs0 cur x89 x94 x11 x114 x115 x215 x217 gmu zeta stream : E} {rets : List E}
     (h217 : x217 = gen ^ 2)
-    (h : VbgFour rd fs0 cur x89 x94 s.perm x11 x114 x115 x215 x217 gmu zeta tabs stream rets) :
+    (h : VbgFour rd fs0 cur x89 x94 s.perm x11 x114 x115 x215 x217 gmu zeta stream rets) :
     ∃ (xs : List E) (st : GkrState) (S1 : KeccakState) (x88 : E),
-      RunsTo (gkrStep 2 false ⟨[x89, x89, x94], []⟩) s xs st ⟨S1, []⟩ ∧
+      RunsTo (gkrStep 2 ⟨[x89, x89, x94], []⟩) s xs st ⟨S1, []⟩ ∧
       ReadsAt rd (cur * gen ^ 2) xs ∧
       GkSlot rd x11 2 S1 (cur * gen ^ 2 * gen ^ xs.length) st (x88 * gen ^ 40) (word 8 0) ∧
-      VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta tabs stream rets := by
+      VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta stream rets := by
   obtain ⟨e0, he0, e1, he1, e2, he2, e3, he3, hk⟩ := h
   rw [permFrom_iff (pend := [(e0, dsObserve), (e1, dsObserve), (e2, dsObserve), (e3, dsObserve)])
     (by simp), startOf_some] at hk
@@ -316,7 +316,7 @@ theorem vbg_four {rd : Reader} {s : Fs}
     have := e_add_eq_zero_iff.mp hchk
     simp only [polyEval, prodE, List.foldr, List.foldl, Fs.squeeze, cellsOfState_zero] at this ⊢
     linear_combination this
-  have hstep := gkrStep_run (step := 2) le_rfl false (st := ⟨[x89, x89, x94], []⟩) (s := s) hsc
+  have hstep := gkrStep_run (step := 2) (st := ⟨[x89, x89, x94], []⟩) (s := s) hsc
     (ch0 := [e0, e1, e2, e3]) (ch1 := [e4, e5, e6, e7]) (ch2 := [e8, e9, e10, e11]) rfl rfl rfl
     hcheck
   rw [show s.squeeze.2 = ⟨s.perm, []⟩ from rfl, kids_eq _ _ _ _ rfl rfl rfl] at hstep
@@ -343,14 +343,14 @@ theorem vbg_four {rd : Reader} {s : Fs}
 /-- **The binary root layer** (an odd depth): from the roots waiting (`s`), `gkrStep 1` to the
 slot of `L = 1`. -/
 theorem vbg_two {rd : Reader} {s : Fs}
-    {fs0 cur x89 x94 x11 x114 x115 x215 x217 gmu zeta tabs stream : E} {rets : List E}
+    {fs0 cur x89 x94 x11 x114 x115 x215 x217 gmu zeta stream : E} {rets : List E}
     (h217 : x217 = gen ^ 1)
-    (h : VbgTwo rd fs0 cur x89 x94 s.perm x11 x114 x115 x215 x217 gmu zeta tabs stream rets) :
+    (h : VbgTwo rd fs0 cur x89 x94 s.perm x11 x114 x115 x215 x217 gmu zeta stream rets) :
     ∃ (xs : List E) (st : GkrState) (S1 : KeccakState) (x88 : E),
-      RunsTo (gkrStep 1 false ⟨[x89, x89, x94], []⟩) s xs st ⟨S1, []⟩ ∧
+      RunsTo (gkrStep 1 ⟨[x89, x89, x94], []⟩) s xs st ⟨S1, []⟩ ∧
       ReadsAt rd (cur * gen ^ 2) xs ∧
       GkSlot rd x11 1 S1 (cur * gen ^ 2 * gen ^ xs.length) st (x88 * gen ^ 40) (word 8 0) ∧
-      VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta tabs stream rets := by
+      VbgTail rd x11 x88 x114 x115 x215 x217 gmu zeta stream rets := by
   obtain ⟨e0, he0, e1, he1, e2, he2, e3, he3, hk⟩ := h
   rw [permFrom_iff (pend := [(e0, dsObserve), (e1, dsObserve), (e2, dsObserve), (e3, dsObserve)])
     (by simp), startOf_some] at hk
@@ -365,7 +365,7 @@ theorem vbg_two {rd : Reader} {s : Fs}
     have := e_add_eq_zero_iff.mp hchk
     simp only [polyEval, prodE, List.foldr, List.foldl, Fs.squeeze, cellsOfState_zero] at this ⊢
     linear_combination this
-  have hstep := gkrStep_run (step := 1) (by norm_num) false (st := ⟨[x89, x89, x94], []⟩) (s := s)
+  have hstep := gkrStep_run (step := 1) (st := ⟨[x89, x89, x94], []⟩) (s := s)
     hsc (ch0 := [e0, e1]) (ch1 := [e2, e3]) (ch2 := [e4, e5]) rfl rfl rfl hcheck
   -- the children's sponge
   have hsp : (((s.squeeze.2.absorbAll [e0, e1] dsObserve).absorbAll [e2, e3] dsObserve).absorbAll
@@ -410,7 +410,7 @@ values (`GkrOut`). -/
 theorem verify_bus_gkr_holds {μ : ℕ} (hμ : μ ≤ 32) (L : MemoryImage μ) (rd : Reader)
     (hrd : rd = L.read) : verify_bus_gkr_SpecP coreProgram rd := by
   intro args rets hne hrel
-  obtain ⟨fs0, cur, gmu, zeta, tabs, stream, rfl⟩ := vbg_args hrel
+  obtain ⟨fs0, cur, gmu, zeta, stream, rfl⟩ := vbg_args hrel
   intro S hS
   simp only [List.getD_cons_succ, List.getD_cons_zero] at hne
   rw [vbg_iff] at hrel
@@ -454,7 +454,7 @@ theorem verify_bus_gkr_holds {μ : ℕ} (hμ : μ ≤ 32) (L : MemoryImage μ) (
       ReadsAt rd (cur * gen ^ 2) xs1 ∧
       GkSlot rd x11 (2 - depth % 2) S1 (cur * gen ^ 2 * gen ^ xs1.length) st1 (x88 * gen ^ 40)
         (word 8 0) ∧
-      VbgTail rd x11 x88 x114 x115 (gen ^ (depth % 2)) x217 (gen ^ depth) zeta tabs stream rets := by
+      VbgTail rd x11 x88 x114 x115 (gen ^ (depth % 2)) x217 (gen ^ depth) zeta stream rets := by
     rcases Nat.mod_two_eq_zero_or_one depth with h2 | h2
     · rw [h2] at e217 hfour ⊢
       exact vbg_four e217 (hfour (by rw [pow_zero]; exact e_add_self 1))

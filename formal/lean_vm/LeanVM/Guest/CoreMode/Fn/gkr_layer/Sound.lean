@@ -34,7 +34,7 @@ open LeanVM.Guest.CoreMode (CFun CRes CIdx ResF LtF rep_of capE resFam idxC base
 public section
 
 /-- **`gkr_layer`'s family holds** at an honest instance (`glQC`): `GlQ` puts its slot's cursor `q` words into its
-stream with room for the layer's `4L + 12`; the head rounds read past the slot's cursor (value `s4#0`), the tail past
+stream with room for the layer's `4L + 12`; the head rounds read past the slot's cursor (value `layer_cur`), the tail past
 `8p + 32m` words on (`gl_cursS`). -/
 theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T)
     {f : FnId} {σ : Val} {bufs : List ℕ} {kids : List Tree} (ht : I.t = .node f σ bufs kids) {fn : Fn}
@@ -50,7 +50,7 @@ theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
     simp only [Option.any_some] at hcs
     -- the layer
     obtain ⟨p, hp, o, ho, hn, rfl⟩ : ∃ p < 4, ∃ o < 2, fn.id = glName p o ∧
-        cs = (if p = 0 then [] else [(valf% «gkr_layer» "s4#0", 8 * p)]) ++ [((glTail p o).2.2.2, 20 - 4 * o)] := by
+        cs = (if p = 0 then [] else [(valf% «gkr_layer» "layer_cur", 8 * p)]) ++ [((glTail p o).2.2.2, 20 - 4 * o)] := by
       have hm := CoreMode.lookup_memL hl
       simp only [CoreMode.glCurs, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
       rcases hm with ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩ | ⟨h1, rfl⟩
@@ -94,7 +94,7 @@ theorem glQC_inst {r : Ref} (hr : r.Ok) {I : Inst} (hI : I ∈ honestInsts coreP
         · simp only [List.mem_singleton] at he
           subst he
           have hco' : co < 8 * p := hco
-          exact key (valf% «gkr_layer» "s4#0") 0 (by rw [e21, pow_zero, mul_one]) (by omega) rfl
+          exact key (valf% «gkr_layer» "layer_cur") 0 (by rw [e21, pow_zero, mul_one]) (by omega) rfl
       · have hco' : co < 20 - 4 * o := hco
         exact key (glTail p o).2.2.2 (8 * p + 32 * m) e77 (by omega) rfl
     · cases hcs

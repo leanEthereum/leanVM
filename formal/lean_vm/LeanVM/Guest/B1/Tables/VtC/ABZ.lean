@@ -212,7 +212,7 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
   obtain ⟨-, -, -, -, -, e1610⟩ := vtAB_shareVals h hs hS₀ M
   obtain ⟨t0, -, -, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
     (rd := rd) (k := 2) (by norm_num)
-  have e1606 : σh (.n 1606) = ptr (fps.getD 124 0 + cert fn_idx% «opening_tail_round» (.n 20)) := t0
+  have e1606 : σh (.n 1606) = ptr (fps.getD 124 0 + cert fn_idx% «plain_round» (.n 20)) := t0
   have m := M.otr (k := 2) (by norm_num)
   have hz : σh (.n 1543) = 0 ∧ σh (.n (1543 + 1)) = 0 :=
     ⟨(vt_constAt hl 1606 (by decide +kernel)).trans word_zero, (vt_constAt hl 1607 (by decide +kernel)).trans word_zero⟩

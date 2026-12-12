@@ -63,8 +63,8 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
   intro pi lm weights point values args rets hpre hrel
   obtain ⟨σ, hargs, h, hrets⟩ := vt_unfold hrel
   subst hargs hrets
-  rw [show (List.range 18).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "sp@1")), σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")), σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "idxc_tab")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "tabs")), σ (.n (val% «verify_tables» "bc_point")), σ (.n (val% «verify_tables» "stream"))] from rfl] at hpre ⊢
-  rw [show vtRets.map σ = [σ (.n (val% «verify_tables» "s85#0")), σ (.n (val% «verify_tables» "s85#0[1]")), σ (.n (val% «verify_tables» "s85#0[2]")), σ (.n (val% «verify_tables» "s85#0[3]")), σ (.n (val% «verify_tables» "s85#0[4]")), σ (.n (val% «verify_tables» "s85#0[5]"))] from rfl]
+  rw [show (List.range 17).map (fun k ↦ σ (.n k)) = [σ (.n (val% «verify_tables» "sp@1")), σ (.n (val% «verify_tables» "cursor@1")), σ (.n (val% «verify_tables» "pi_0")), σ (.n (val% «verify_tables» "pi_1")), σ (.n (val% «verify_tables» "zeta")), σ (.n (val% «verify_tables» "g_bus_mu")), σ (.n (val% «verify_tables» "dims_g")), σ (.n (val% «verify_tables» "table_rows")), σ (.n (val% «verify_tables» "g_squares")), σ (.n (val% «verify_tables» "fp_w")), σ (.n (val% «verify_tables» "beta")), σ (.n (val% «verify_tables» "claim_pool")), σ (.n (val% «verify_tables» "chi")), σ (.n (val% «verify_tables» "idxc_tab")), σ (.n (val% «verify_tables» "gkr_leaves")), σ (.n (val% «verify_tables» "bc_point")), σ (.n (val% «verify_tables» "stream"))] from rfl] at hpre ⊢
+  rw [show vtRets.map σ = [σ (.n (val% «verify_tables» "s87#0")), σ (.n (val% «verify_tables» "s87#0[1]")), σ (.n (val% «verify_tables» "s87#0[2]")), σ (.n (val% «verify_tables» "s87#0[3]")), σ (.n (val% «verify_tables» "s87#0[4]")), σ (.n (val% «verify_tables» "s87#0[5]"))] from rfl]
   obtain ⟨hpi, hz, hmu, hml, hlm1, hlm, ⟨ds, hdsl, hdims⟩, hE, htabs, hwl, hW, hidxc, hvl, hvals⟩ :=
     hpre
   intro S0 hS0
@@ -136,9 +136,9 @@ theorem verify_tables_holds {rd : Reader} (hrd : rd = Lm.read) (bc : List K)
   obtain ⟨hrm, hSF, hcur', hgz, hbvr, hrmr, hcew, h193, h194⟩ := vt_pi h (vt_cap_capOf h.toF hSN)
   -- the GKR leaves
   have hv3 : values = [σ (.n (val% «verify_tables» "s46.u0.s5#0")), σ (.n (val% «verify_tables» "s46.u1.s5#0")), σ (.n (val% «verify_tables» "s46.u2.s5#0"))] := by
-    have l0 := h.atomAt 2205 (.load (.n (val% «verify_tables» "s46.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
-    have l1 := h.atomAt 2251 (.load (.n (val% «verify_tables» "s46.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by decide +kernel)
-    have l2 := h.atomAt 2310 (.load (.n (val% «verify_tables» "s46.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by decide +kernel)
+    have l0 := h.atomAt 2259 (.load (.n (val% «verify_tables» "s46.u0.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 0) (by decide +kernel)
+    have l1 := h.atomAt 2308 (.load (.n (val% «verify_tables» "s46.u1.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 1) (by decide +kernel)
+    have l2 := h.atomAt 2367 (.load (.n (val% «verify_tables» "s46.u2.s5#0")) (.n (val% «verify_tables» "gkr_leaves")) 2) (by decide +kernel)
     simp only [Atom.Holds] at l0 l1 l2
     refine tbReadsAt_unique hvals (fun k hk ↦ ?_) (by simp [hvl, nTrees])
     simp only [List.length_cons, List.length_nil] at hk

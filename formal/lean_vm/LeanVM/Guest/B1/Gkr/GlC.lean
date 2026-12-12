@@ -100,9 +100,9 @@ theorem tb_isInK_y (i : ℕ) (xm : E) (hx : IsInK xm) : IsInK (gen ^ i * gen + x
 /-- **An iteration, completely**, at `y = g^i`, given the next call under `C` when the guard
 passes. -/
 theorem glIter_complete {C : CallRel} {rd : Reader} {nm : FnId} {i : ℕ}
-    {xm head qrow nqrow tabs : E} (hx : IsInK xm) (hI : GlItM rd head qrow nqrow i)
-    (hnext : gen ^ i * gen + xm ≠ 0 → C nm [gen ^ i * gen, xm, head, qrow, nqrow, tabs] []) :
-    GlIterV C rd nm (gen ^ i) xm head qrow nqrow tabs := by
+    {xm head qrow nqrow : E} (hx : IsInK xm) (hI : GlItM rd head qrow nqrow i)
+    (hnext : gen ^ i * gen + xm ≠ 0 → C nm [gen ^ i * gen, xm, head, qrow, nqrow] []) :
+    GlIterV C rd nm (gen ^ i) xm head qrow nqrow := by
   obtain ⟨t, cur, claim, t', cs, es, S, hl, hel, h4, ht, hS, hcur, hcl, hcs, hes, hrs, ht', hst',
     hc', hf'⟩ := hI
   have e3 : gen ^ i * gen ^ i * gen ^ i = gen ^ (3 * i) := by ring
@@ -117,11 +117,11 @@ theorem glIter_complete {C : CallRel} {rd : Reader} {nm : FnId} {i : ℕ}
 /-- **The loop, completely**: from `g^k` below `x_m = g^m`, every iteration's memory gives
 `gkr_layer__L{p}_L{o}_loop0`. -/
 theorem glLoop_complete {p o : ℕ} (hp : p < 4) (ho : o < 2) {rd : Reader}
-    {k m : ℕ} (hkm : k < m) {head qrow nqrow tabs : E}
+    {k m : ℕ} (hkm : k < m) {head qrow nqrow : E}
     (hI : ∀ i, k ≤ i → i < m → GlItM rd head qrow nqrow i) :
-    coreProgram.Rel rd (glLoopName p o) [gen ^ k, gen ^ m, head, qrow, nqrow, tabs] [] := by
+    coreProgram.Rel rd (glLoopName p o) [gen ^ k, gen ^ m, head, qrow, nqrow] [] := by
   have key : ∀ t, t < m - k → coreProgram.relN rd (t + 1) (glLoopName p o)
-      [gen ^ (m - 1 - t), gen ^ m, head, qrow, nqrow, tabs] [] := by
+      [gen ^ (m - 1 - t), gen ^ m, head, qrow, nqrow] [] := by
     intro t
     induction t with
     | zero =>
@@ -354,9 +354,9 @@ theorem gkSeg_eq (s : Fs) (st : GkrState) (D : GkStepD) (a n : ℕ) :
 /-- **A radix-four layer, completely**: layer `j`'s memory gives `gkr_layer__L{j % 4}_L{o}` at
 `x_m = g^(j / 4)`, `x_j = g^j`, `start_g = g^(2 - o)`. -/
 theorem gl_complete {rd : Reader} {o j : ℕ} (ho : o < 2)
-    {layers rounds pts cur gmu tabs stream : E} {s : Fs} {st : GkrState} {D : GkStepD} {P : ℕ}
+    {layers rounds pts cur stream : E} {s : Fs} {st : GkrState} {D : GkStepD} {P : ℕ}
     {tl tr : ℕ → E} (h : GlM rd o j layers rounds pts cur s st D P tl tr) :
-    GlLay rd o layers rounds pts (gen ^ (2 - o)) gmu tabs stream j := by
+    GlLay rd o layers rounds pts (gen ^ (2 - o)) stream j := by
   obtain ⟨hok, hpend, hplen, hvlen, hslot, hsptr, hrow, hnrow, hpad, hwords, hrecs, hrptr, hrst,
     hnext, hnst⟩ := h
   obtain ⟨hcl, h4, hc0l, hc1l, hc2l, hchk⟩ := hok

@@ -53,9 +53,9 @@ structure VtObl (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : 
   hepc : ∀ fp, CompleteAtDem fs cert κ fn_idx% «eq_prefix_chain_rev» (fun _ ↦ D.LE fp)
     [ptr (D.peq fp), D.chi, ptr (D.bk fp), ptr (D.z1 fp), gen ^ D.n]
     (fun _ rets L Ld ↦ (rets = [] ∧ L = []) ∧ Ld = []) exT ((vtBsW W H.n).getD 126 0)
-  hotrB : fs fn_idx% «opening_tail_round» ≤ (vtBsW W H.n).getD 122 0 ∧
-    fs fn_idx% «opening_tail_round» ≤ (vtBsW W H.n).getD 123 0 ∧
-    fs fn_idx% «opening_tail_round» ≤ (vtBsW W H.n).getD 124 0
+  hotrB : fs fn_idx% «plain_round» ≤ (vtBsW W H.n).getD 122 0 ∧
+    fs fn_idx% «plain_round» ≤ (vtBsW W H.n).getD 123 0 ∧
+    fs fn_idx% «plain_round» ≤ (vtBsW W H.n).getD 124 0
   hloopB : 0 < D.n → D.n * fs fn_idx% «verify_tables_loop0» + fs (tailKey fn_idx% «verify_tables_loop0») ≤
     (vtBsW W H.n).getD 125 0
   own : ℕ → List ℕ → List (List E × Main.Layout) → List Main.Layout → List (List E)
