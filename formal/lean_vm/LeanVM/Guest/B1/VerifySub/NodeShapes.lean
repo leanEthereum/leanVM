@@ -29,9 +29,9 @@ public import LeanVM.Guest.B1.Tables.InterfaceP
 passes `Arm.noWitBlockG j G`, `G` the bit set `Arm.nwBits` of the body's callees (but `verify_sub`'s three whose pops
 are read), each subtree's function checked once. `stmtAt l a s`: statement `a` of `l` is `s`.
 
-* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `55`, `certify_placement` at `255`, `verify_tables` at `440`, the `open_stacked` dispatch at `1698`;
+* `verify_sub` (`vsShape_ok`): the stream's hint at `8`, the table logs' at `111`, `certify_placement` at `311`, `verify_tables` at `503`, the `open_stacked` dispatch at `1790`;
 * `certify_placement` (`cpShape_ok`): the group order's hint at `137`;
-* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2369`.
+* `verify_tables` (`vtShape_ok`): the block group order's hint at `12`, `zc_tau_max`'s at `2387`.
 -/
 
 /-!
@@ -111,12 +111,12 @@ def vsCpS : Stmt := .call fn_idx% «certify_placement» [.n (val% «verify_sub»
 
 /-- `verify_sub`'s call of `verify_tables`. -/
 def vsVtS : Stmt :=
-  .call fn_idx% «verify_tables» ([605, 606, 0, 1, 266, 265, 71, 26, 4, 388, 589, 6, 608, 609, 607, 646, 644, 25].map .n)
-    ((List.range 6).map fun k => .n (647 + k))
+  .call fn_idx% «verify_tables» ([658, 659, 0, 1, 314, 313, 119, 26, 4, 398, 654, 6, 661, 662, 660, 697, 25].map .n)
+    ((List.range 6).map fun k => .n (698 + k))
 
 /-- `verify_sub`'s dispatch to `open_stacked`. -/
 def vsOsS : Stmt :=
-  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([66, 2043, 2042, 280, 283, 286, 2045, 2047, 4].map .n)
+  .dispatch (.n (val% «verify_sub» "size_sel")) vsOpen ([114, 2102, 2101, 328, 331, 334, 718, 2104, 4].map .n)
     ((List.range 5).map fun k => .n ((val% «verify_sub» "sumcheck_target") + k))
 
 /-- The callees whose pops `verify_sub`'s proof reads: `certify_placement`, `verify_tables`, the arms. -/
@@ -127,9 +127,9 @@ noncomputable def vsShapeOk : Bool :=
   let l := (fn% «verify_sub»).body
   let j := idx% «verify_sub»
   let G := Arm.nwBits ((Data.calleesJ j).filter fun k => !vsKids.contains k)
-  segOk j G l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j G l 9 46 && stmtAt l 55 (.atom vsLogsA) &&
-    segOk j G l 56 199 && stmtAt l 255 vsCpS && segOk j G l 256 184 && stmtAt l 440 vsVtS && segOk j G l 441 1257 &&
-    stmtAt l 1698 vsOsS && Arm.noWitBlockG j G (l.drop 1699)
+  segOk j G l 0 8 && stmtAt l 8 (.atom vsStreamA) && segOk j G l 9 102 && stmtAt l 111 (.atom vsLogsA) &&
+    segOk j G l 112 199 && stmtAt l 311 vsCpS && segOk j G l 312 191 && stmtAt l 503 vsVtS && segOk j G l 504 1286 &&
+    stmtAt l 1790 vsOsS && Arm.noWitBlockG j G (l.drop 1791)
 
 theorem vsShape_ok : vsShapeOk = true := by decide +kernel
 
@@ -156,8 +156,8 @@ noncomputable def vtShapeOk : Bool :=
   let l := (fn% «verify_tables»).body
   let j := idx% «verify_tables»
   let G := Arm.nwBits (Data.calleesJ j)
-  segOk j G l 0 12 && stmtAt l 12 (.atom vtOrdA) && segOk j G l 13 2356 && stmtAt l 2369 (.atom vtZcA) &&
-    Arm.noWitBlockG j G (l.drop 2370)
+  segOk j G l 0 12 && stmtAt l 12 (.atom vtOrdA) && segOk j G l 13 2374 && stmtAt l 2387 (.atom vtZcA) &&
+    Arm.noWitBlockG j G (l.drop 2388)
 
 theorem vtShape_ok : vtShapeOk = true := by decide +kernel
 

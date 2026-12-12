@@ -621,7 +621,7 @@ theorem term_sigma (B : TermBases) (Lin : Main.Layout) {layout : Layout} {bus : 
           rw [eRs, (hOK ht).1]; rfl
       · rw [termKids_getD_ood] at hOK ⊢
         refine ⟨rfl, rfl, fun ht => ⟨?_, (hOK ht).1.symm⟩⟩
-        show [σ (.n (val% «check_opening_terminal» "ood_chain")), σ (.n (val% «check_opening_terminal» "lam_pow@139")), σ (.n (val% «check_opening_terminal» "ood_z")), σ (.n (val% «check_opening_terminal» "point1")), σ (.n (val% «check_opening_terminal» "gmv"))] =
+        show [σ (.n (val% «check_opening_terminal» "ood_chain")), σ (.n (val% «check_opening_terminal» "lam_pow@147")), σ (.n (val% «check_opening_terminal» "ood_z")), σ (.n (val% «check_opening_terminal» "point1")), σ (.n (val% «check_opening_terminal» "gmv"))] =
           [ofK (addressOfIndex (b0 + 105)), lamCl ^ (1 + poolRank Tables.nClaims),
             ofK (addressOfIndex B.oz), ofK (addressOfIndex B.pt1), gm]
         rw [eOod, hlamO, e18, e14, e19, hlamC]
