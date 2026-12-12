@@ -7,14 +7,14 @@ ROUNDS = {'keccak_plain_rounds__L4': 4, 'keccak_plain_rounds__L6': 6}
 
 
 def _rounds(n):
-    """`keccak_plain_rounds(fs0, cursor, value, point, tabs)`, `n` rounds: two stream words a round from the cursor,
+    """`keccak_plain_rounds(fs0, cursor, value, point)`, `n` rounds: two stream words a round from the cursor,
     the point's first `n` cells written; it returns the sponge, the cursor `2n` words on and the value."""
     return sig(
-        range(7), None, [7, 8, 9],
+        range(6), None, [6, 7, 8],
         pre=[cell(k, [(3, 1)]) for k in range(2 * n)],
         post=[cell(k, [(5, 1)]) for k in range(n)],
         postR=[run(cell(0, [(3, 1)]), num(0), num(2 * n), 1, 0)],
-        retV=['(8, %s)' % cell(2 * n, [(3, 1)])])
+        retV=['(7, %s)' % cell(2 * n, [(3, 1)])])
 
 
 CONTRACTS = {k: _rounds(n) for k, n in ROUNDS.items()}
