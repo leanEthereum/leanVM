@@ -171,6 +171,13 @@ theorem perm_packed4 {a b c e la lb lc le : E} (hk : IsInK la ∧ IsInK lb ∧ I
   rw [show 8 - 2 * [a, b, c, e].length = 0 from rfl, List.replicate_zero, List.append_nil] at hE
   exact (permFrom_iff (by simp) (some S) K).mp (hE.mp h).2
 
+/-- The first block's rate: two cells with zero top limbs and two words packed on their top limbs
+are the rate of the four scalars. -/
+theorem head_rate {a b c e : E} (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) :
+    [a, word 0 1, b, word 0 1] ++ scalarRate [c, e] (topsOf [c, e]) 1 = tagRate ([a, b, c, e].map (·, 1)) := by
+  rw [scalarRate_topsOf]
+  simp [tagRate, pendCells, scalarCells_eq, ha, hb, ofK_zero]
+
 /-- **The first block permuted**: two cells whose top limbs the permutation checks zero and two
 packed words on hinted top limbs in `K`; the permutation is the sponge's, the four words waiting
 over `S`. -/
@@ -179,16 +186,35 @@ theorem perm_head {a b c e lc le : E} (hc : IsInK lc) (he : IsInK le) {S : Kecca
     (h : PermFrom rd 0 ([a, word 0 1, b, word 0 1] ++ scalarRate [c, e] [lc, le] 1) (some S) K) :
     K (⟨S, [a, b, c, e].map (·, dsObserve)⟩ : Fs).perm := by
   have ht := h.tops
-  have ha : a.limb 2 = 0 := ht a (by simp)
-  have hb : b.limb 2 = 0 := ht b (by simp)
   have hl := scalarRate_pin (xs := [c, e]) (ls := [lc, le]) rfl (by simp [hc, he]) 1
     fun w hw ↦ ht w (List.mem_append_right _ hw)
-  have hr : [a, word 0 1, b, word 0 1] ++ scalarRate [c, e] [lc, le] 1 =
-      tagRate ([a, b, c, e].map (·, 1)) := by
-    rw [hl, scalarRate_topsOf]
-    simp [tagRate, pendCells, scalarCells_eq, ha, hb, ofK_zero]
-  rw [hr] at h
+  rw [hl, head_rate (ht a (by simp)) (ht b (by simp))] at h
   exact (permFrom_iff (by simp) (some S) K).mp h
+
+/-- **The first block, completely**: on cells with zero top limbs and the honest top limbs. -/
+theorem perm_head_complete {a b c e : E} (ha : a.limb 2 = 0) (hb : b.limb 2 = 0) {S : KeccakState}
+    {K : KeccakState → Prop} (hK : K (⟨S, [a, b, c, e].map (·, dsObserve)⟩ : Fs).perm) :
+    PermFrom rd 0 ([a, word 0 1, b, word 0 1] ++ scalarRate [c, e] (topsOf [c, e]) 1) (some S) K := by
+  rw [head_rate ha hb]
+  exact (permFrom_iff (by simp) (some S) K).mpr hK
+
+/-- **Four packed words, completely**: on the honest top limbs. -/
+theorem perm_packed4_complete {a b c e : E} {S : KeccakState} {K : KeccakState → Prop}
+    (hK : K (⟨S, [a, b, c, e].map (·, dsObserve)⟩ : Fs).perm) :
+    PermFrom rd 0 (scalarRate [a, b, c, e] (topsOf [a, b, c, e]) 1) (some S) K := by
+  rw [scalarRate_topsOf]
+  exact (permFrom_iff (pend := [a, b, c, e].map (·, 1)) (by simp) (some S) K).mpr hK
+
+/-- The rate cells of at most four scalars are `KECCAK` cells. -/
+theorem rateOf_limb2 {pend : List (E × ℕ)} (hl : pend.length ≤ 4) : ∀ w ∈ rateOf pend, w.limb 2 = 0 := by
+  intro w hw
+  rw [← tagRate_eq pend hl] at hw
+  simp only [tagRate, pendCells, List.mem_append, List.mem_flatMap, List.mem_cons,
+    List.not_mem_nil, or_false, List.mem_replicate] at hw
+  rcases hw with ⟨p, -, rfl | rfl⟩ | ⟨-, rfl⟩
+  · rfl
+  · rfl
+  · exact limb_zero 2
 
 /-- **The next row's cells**: two packed words on hinted top limbs in `K` and two zeros' cells,
 once their top limbs are zero, are the rate cells of the four waiting. -/
