@@ -152,6 +152,8 @@ structure KidOkC (Lin : Layout) (W D Pi Cr : ℕ) (lxt cover lxs lst spc lss s0 
     [lst, spc, k.base * gen ^ k.ex, lss, gen ^ k.es] (Returns [k.cs.1, k.cs.2])
   hV : CompleteAtD fs cert 20 fn_idx% «verify_sub» Lin
     [(k.pi s0 s1).1, (k.pi s0 s1).2, s0, s1, gsq, cfresh * gen ^ (24 * c)] (Returns [])
+  /-- The statement header's cells are `KECCAK` cells (digest halves). -/
+  tops : ∀ x ∈ [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2], x.limb 2 = 0
 
 theorem gen_sq' (j : ℕ) : gen ^ j * gen ^ j = gen ^ (2 * j) := by rw [← pow_add, two_mul]
 

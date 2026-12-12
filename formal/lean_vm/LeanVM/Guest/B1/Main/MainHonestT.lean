@@ -231,7 +231,7 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
   have hW1 : hW s w (c + 1) = hW s w c + (hEx w c + hEs w c) := by
     simp only [hW]
   refine ⟨?_, ?_, by rw [hKid_defer hc]; exact hdl, fun rd hM => ?_, ?_, hX, hS,
-    by rw [hpi]; exact hV c hc⟩
+    by rw [hpi]; exact hV c hc, ?_⟩
   · rw [hKid_ex hc]; have := (hl.childClaimListsBelow2Pow23 _ hmem).1; omega
   · rw [hKid_es hc]; have := (hl.childClaimListsBelow2Pow23 _ hmem).2; omega
   · -- the memory
@@ -275,6 +275,12 @@ theorem kidOk (cert : FnId → V → ℕ) {bytecode : List K}
     · rw [Nat.add_assoc]; exact region_buf fs fp iv s w (by omega) (by rw [hlenW]; omega)
     · rw [Nat.add_assoc]; exact region_buf fs fp iv s w (by omega) (by rw [hlenD]; omega)
     · rw [Nat.add_assoc]; exact region_buf fs fp iv s w (by omega) (by rw [hlenPi]; omega)
+  · -- the header's cells: digest halves
+    have hd : ∀ d : Digest256, (digestHalves d).1.limb 2 = 0 ∧ (digestHalves d).2.limb 2 = 0 := fun d => by
+      simp [digestHalves, limb_ofLimbs]
+    rw [hKid_cx hc, hKid_cs hc, hKid_da hc]
+    simp only [List.mem_cons, List.not_mem_nil, or_false]
+    rintro x (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) <;> first | exact (hd _).1 | exact (hd _).2
 
 end
 end LeanVM.Guest.B1.Main
