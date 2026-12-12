@@ -541,6 +541,11 @@ theorem list_sum_range (f : ℕ → ℕ) : ∀ n, ((List.range n).map f).sum = �
 theorem y_mul_ofK (a : K) : yW * ofK a = E.ofLimbs 0 a 0 := by
   rw [ofK_eq_ofLimbs, show yW = word 0 1 from rfl, y_mul_ofLimbs]
 
+/-- `y` times a word of `K` has a zero top limb. -/
+theorem yW_mul_limb2 {a : E} (ha : IsInK a) : (yW * a).limb 2 = 0 := by
+  rw [eq_ofK_limb ha, y_mul_ofK]
+  rfl
+
 theorem SlData.lane_eq (D : SlData) :
     D.lane = ofK (K.ofLane (littleEndianLane D.ends 0)) := by
   simp [SlData.lane, Prover.keyGrid]
