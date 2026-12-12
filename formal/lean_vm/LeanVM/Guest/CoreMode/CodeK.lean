@@ -297,9 +297,11 @@ theorem walkJ_spec (Cf : CFun) : ∀ (l : List OffsetInstruction) (a b : Option 
         (∀ ins ∈ pre, callJ Cf ins = true) ∧ tailJ2 Cf oc od of oc' od' of' = true
   | [], a, b, _, h => by
     change finJ Cf a b = true at h
-    match a, b, h with
-    | some (.jump oc od of), some (.jump oc' od' of'), h =>
-      exact ⟨[], oc, od, of, oc', od', of', rfl, fun _ h ↦ absurd h List.not_mem_nil, h⟩
+    -- `cases`, not a term `match`: the latter's missing-case analysis splits the `KECCAK` flags.
+    rcases a with _ | ⟨_ | _ | _ | _ | ⟨oc, od, of⟩ | _⟩ <;> rcases b with _ | ⟨_ | _ | _ | _ | ⟨oc', od', of'⟩ | _⟩ <;>
+      first
+      | exact ⟨[], oc, od, of, oc', od', of', rfl, fun _ h ↦ absurd h List.not_mem_nil, h⟩
+      | exact absurd h Bool.false_ne_true
   | x :: l, a, b, hab, h => by
     change FK.andK (Option.rec (motive := fun _ ↦ Bool) true (callJK Cf) a) (walkJ Cf l (finJ Cf) b (some x)) = true
       at h

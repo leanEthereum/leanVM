@@ -31,7 +31,7 @@ use std::sync::Arc;
 
 use field::{Base, F64, F128, as_base, g_pow};
 use isa::pretty_integer;
-use isa::{BitsDest, CompiledProgram, DerefMode, Op, OutCells, RHint};
+use isa::{BitsDest, CompiledProgram, DerefMode, KeccakFlags, Op, RHint};
 
 mod ast;
 mod field;
@@ -279,22 +279,18 @@ pub fn disassemble(prog: &[Op]) -> String {
                 b8,
                 cap,
                 out,
-                in_odd,
-                out_odd,
-                out_cells,
-            } => {
-                let layout = |odd: bool| if odd { "odd" } else { "even" };
-                format!(
-                    "KECCAK fp[{out}..+{}] {} = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4]) {}",
-                    out_cells.cells(),
-                    layout(*out_odd),
-                    m[0],
-                    m[1],
-                    m[2],
-                    m[3],
-                    layout(*in_odd)
-                )
-            }
+                x,
+                flags,
+            } => format!(
+                "KECCAK fp[{out}..+{}] = keccak_f(fp[{}],fp[{}],fp[{}],fp[{}], tail=fp[{tail}..+4], b8=fp[{b8}], cap=fp[{cap}..+4], x=fp[{}..+2],fp[{}..+2]) {flags:?}",
+                flags.written(),
+                m[0],
+                m[1],
+                m[2],
+                m[3],
+                x[0],
+                x[1],
+            ),
         };
         writeln!(out, "{:>6}  {line}", pretty_integer(pc)).unwrap();
     }
@@ -346,18 +342,16 @@ fn resolve(op: &LOp, entry: &HashMap<String, u32>, sentinel: u32, pc0: u32, fram
             b8,
             cap,
             c,
-            in_odd,
-            out_odd,
-            out_cells,
+            x,
+            flags,
         } => Op::Keccak {
             m: *m,
             tail: *tail,
             b8: *b8,
             cap: *cap,
             out: *c,
-            in_odd: *in_odd,
-            out_odd: *out_odd,
-            out_cells: *out_cells,
+            x: *x,
+            flags: *flags,
         },
     }
 }

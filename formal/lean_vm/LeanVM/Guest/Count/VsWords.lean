@@ -2,7 +2,7 @@
   LeanVM.Guest.Count.VsWords
 
   `verify_sub`'s callees' words at the deployed frame sizes (`VsWords B2C.fs`), from the words
-  certificates (`wSB`, `wSK`), B1-d's terminal words (`TermWordsFs`) and `verify_bus_gkr`'s and
+  certificates (`wSB`, `wSK`), B1-d's terminal words (`TermWordsFs`), `verify_bus_gkr`'s and
   `verify_tables`' words interfaces (`Count/Fn/verify_bus_gkr`, `Count/Fn/verify_tables`), and the terminal's
   callees' weights (`Count/Fn/check_opening_terminal`).
 -/
@@ -31,6 +31,14 @@ theorem st_ok : (B1.VerifySub.vsStaticS.all fun g => wOkB (wIdx g) g) = true := 
 theorem st_totalLe : ∀ g ∈ B1.VerifySub.vsStaticS, TotalLe coreProgram B2C.fs g (fun _ => wSB g) :=
   fun g hg => wSB_totalLe (List.all_eq_true.mp st_ok g hg)
 
+/-- `verify_sub`'s point-copy loop within `15` words per iteration (its certificate's) and its run's
+phantom frame. -/
+theorem rho_totalLeOn_fs :
+    TotalLeOn coreProgram B2C.fs fn_idx% «verify_sub_loop0» LoopPre
+      fun a => logG (a.getD 1 0) * 15 + B2C.fs fn_idx% «verify_sub_loop0» :=
+  B1.VerifySub.loopTotalLeOn_fs (by
+    rw [wcertOf_of_idx (j := idx% «verify_sub_loop0») (by decide +kernel)]; rfl)
+
 /-- **`verify_sub`'s callees' words at `B2C.fs`.** -/
 noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
   Bg := wSB fn_idx% «g_power_of_word»
@@ -39,6 +47,8 @@ noncomputable def vsWords : B1.VerifySub.VsWords B2C.fs where
   hst := st_totalLe
   vbg := vbgWords
   vt := vtWords
+  Krho := 15
+  hrho := rho_totalLeOn_fs
   B14 := 3204
   hl14 := B1.VerifySub.l14_totalLeOn_fs
   Beqc := 184

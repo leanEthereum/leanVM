@@ -157,7 +157,7 @@ pub struct ExecError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fault {
     /// A second value for a written cell: a failed `assert`, two writes that disagree,
-    /// or a write to a cell an instruction already read, unwritten, as ZERO. `hint`
+    /// or a write to a cell an instruction already read, unwritten, as zero. `hint`
     /// names the hint that wrote it, if one did.
     Conflict {
         cell: u32,
@@ -183,13 +183,17 @@ pub enum Fault {
     HaltOutsideMain { fp: u32 },
     /// Too many instructions: runaway recursion, or a loop that never ends.
     StepLimit,
+    /// A `KECCAK` cell holds bits its read form pins otherwise.
+    KeccakInput { cell: u32 },
 }
 
-/// The longest run the interpreter executes, the longest a stack can commit: every step is a row
-/// of at least `MIN_COMMITTED_COLUMNS` committed columns.
-pub(super) const MAX_STEPS: usize = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
-// A row touches at most a `KECCAK` row's cells, so every access count fits the `u32` exponent.
-const _: () = assert!(crate::keccak::ROW_CELLS * MAX_STEPS < u32::MAX as usize);
+/// The longest run the interpreter executes: at most the longest a stack can commit, every step a row of at least
+/// `MIN_COMMITTED_COLUMNS` committed columns, and short enough for every access count to fit the `u32` exponent.
+pub(super) const MAX_STEPS: usize = {
+    let commit = (1 << verifier::MAX_STACKED_LOG) / crate::tables::MIN_COMMITTED_COLUMNS;
+    let counts = (u32::MAX as usize - 1) / crate::keccak::ROW_CELLS;
+    if commit < counts { commit } else { counts }
+};
 
 impl ExecError {
     #[cold]
@@ -247,6 +251,7 @@ impl std::fmt::Display for Fault {
             ),
             Self::HaltOutsideMain { fp } => write!(f, "the halt pc reached in frame {fp}, not main's"),
             Self::StepLimit => write!(f, "step limit of {MAX_STEPS} exceeded (runaway recursion?)"),
+            Self::KeccakInput { cell } => write!(f, "KECCAK: cell {cell} holds bits its form pins otherwise"),
         }
     }
 }
@@ -815,6 +820,7 @@ fn execute_once(
     // and g^j, covering the pcs and return targets and the main frame, then grown by each
     // reservation and each lookup past it, with its reverse index g^j ↦ j.
     let n0 = program.main_frame.max(2) as usize;
+    let (plan, streams) = Plan::new(program, witness);
     let mut m = Mem {
         pages: Vec::new(),
         used: 0,
@@ -831,7 +837,6 @@ fn execute_once(
     m.put(0, public_input[0])?;
     m.put(1, public_input[1])?;
 
-    let (plan, streams) = Plan::new(program, witness);
     let mut run = Run::new(0, 0, program.main_frame, streams, program.prog.len());
     // `DBG_PROF=1`: per-pc step counts, printed as a per-function cycle
     // profile after the run (needs `fn_ranges`, i.e. a compiled program).
@@ -1351,12 +1356,13 @@ pub(super) fn walk<M: Machine>(
                 // otherwise not balance. A guest branches on g-powers; the one
                 // idiom that once branched on a word, `assert a != b`, takes an
                 // inverse hint instead (§sec:prog-div-ne).
-                let (c, rc) = m.read(ac);
-                let c = in_k("JUMP condition", c).map_err(fail)?;
-                let (d, rd) = m.read(ad);
-                let d = in_k("JUMP target", d).map_err(fail)?;
-                let (f, rf) = m.read(af);
-                let f = in_k("JUMP fp", f).map_err(fail)?;
+                let mut read = |what, cell| {
+                    let (v, count) = m.read(cell);
+                    Ok::<_, Fault>((in_k(what, v)?, count))
+                };
+                let (c, rc) = read("JUMP condition", ac).map_err(fail)?;
+                let (d, rd) = read("JUMP target", ad).map_err(fail)?;
+                let (f, rf) = read("JUMP fp", af).map_err(fail)?;
                 // The is-nonzero witness `w = c⁻¹` is never used for control
                 // flow, only recorded as a witness column, so it is not
                 // computed here at all: `JumpTable::fill` batch-inverts every
@@ -1389,31 +1395,41 @@ pub(super) fn walk<M: Machine>(
                 }
             }
             Op::Keccak { .. } => {
-                use crate::keccak::{ROW_CELLS, STATE_CELLS};
-                let k = crate::tables::KeccakOp::of(&op);
-                // Only the cells accessed need an address: the input and those `out` holds.
-                let written = STATE_CELLS + k.out_cells.cells();
-                let mut cells = [0; ROW_CELLS];
-                for (c, cell) in cells[..written].iter_mut().enumerate() {
-                    let (offset, step) = k.cell_parts(c);
-                    *cell = at(at(fp, offset)?, step)?;
-                }
-                // The counts in flush order, so a cell two operands alias still pairs each
-                // access with its own count. A cell not written keeps count 0.
+                use crate::keccak::ROW_CELLS;
+                use verifier::layout::KECCAK_READ_CELLS;
+                let k = isa::KeccakOp::of(&op);
+                let fl = k.flags;
+                // The counts in flush order, so a cell two operands alias still pairs each access with its own count.
+                // A cell not written keeps count 0.
                 let mut r = [0; ROW_CELLS];
-                let mut input = [F128::ZERO; STATE_CELLS];
-                for c in 0..STATE_CELLS {
-                    (input[c], r[c]) = m.read(cells[c]);
+                // The message cells, then the capacity cells, then the value slots' cells.
+                let mut reads = [[0; 2]; KECCAK_READ_CELLS];
+                let mut cells = [0u32; KECCAK_READ_CELLS];
+                for (c, read) in reads.iter_mut().enumerate() {
+                    let (offset, step) = k.cell_parts(c);
+                    cells[c] = at(at(fp, offset)?, step)?;
+                    let (word, count) = m.read(cells[c]);
+                    (*read, r[c]) = (word.to_limbs(), count);
                 }
-                // No table constraint covers the output (the relation is proven
-                // by the Keccak reduction, §keccak); the interpreter still computes it so
-                // the output cells are consistent for any later read.
-                let mut lanes = crate::keccak::state_of_cells(k.in_odd, |c| input[c]);
+                let (mut lanes, fill) =
+                    isa::keccak_input(fl, &reads).map_err(|c| fail(Fault::KeccakInput { cell: cells[c] }))?;
                 keccak_step.step(&lanes);
                 primitives::hash::keccak_f(&mut lanes);
-                let output = crate::keccak::cells_of_state(&lanes, k.out_odd);
-                for c in STATE_CELLS..written {
-                    r[c] = m.put_counted(cells[c], output[c - STATE_CELLS])?;
+                // The written cells' counts follow the reads'.
+                let writes = KECCAK_READ_CELLS;
+                let base = at(fp, k.out())?;
+                let mut placed = [0u64; 2];
+                if let Some(o) = fl.place {
+                    let (a, b) = (base, at(base, 1)?);
+                    let (words, fills) = isa::place_value([m.get(a).to_limbs(), m.get(b).to_limbs()], &lanes, o.into());
+                    placed = fills;
+                    r[writes] = m.put_counted(a, F128::from_limbs(words[0]))?;
+                    r[writes + 1] = m.put_counted(b, F128::from_limbs(words[1]))?;
+                } else {
+                    let state = isa::cells_of_state(fl.out_odd, &lanes);
+                    for (j, word) in state.into_iter().take(fl.written()).enumerate() {
+                        r[writes + j] = m.put_counted(at(base, j as u32)?, F128::from_limbs(word))?;
+                    }
                 }
                 m.row(Table::Keccak, keccak.len());
                 keccak.push(Krow {
@@ -1421,6 +1437,7 @@ pub(super) fn walk<M: Machine>(
                     fp,
                     r,
                     bytecode_read,
+                    fill: [fill, placed[0], placed[1]],
                 });
                 pc += 1;
             }

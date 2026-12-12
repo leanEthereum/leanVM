@@ -3,6 +3,7 @@ module
 import LeanVM.Guest.Mode.SoundOp
 public import LeanVM.Guest.Mode.Sem
 public import LeanVM.Prover.ExecuteHint
+public import LeanVM.Prover.ExecuteCompleteHint
 import LeanVM.Guest.Mode.SoundStep
 import LeanVM.Prover.ExecuteOp
 import LeanVM.Parameters.Field

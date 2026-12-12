@@ -3,17 +3,17 @@ module
 public import LeanVM.Guest.Sites.Check
 public import LeanVM.Guest.Data.NameStrings
 import LeanVM.Guest.ValRef
-import LeanVM.Guest.Data.ValNames.verify_sig_lean_sphincs
 import LeanVM.Guest.Data.ValNames.verify_sub
 import LeanVM.Guest.Data.ValNames.da_verify
 import LeanVM.Guest.Data.ValNames.aggregate_claims
-import LeanVM.Guest.Data.ValNames.main_loop2
 public import LeanVM.Guest.Fast.WhirTables
-public import LeanVM.Guest.Fast.Sphincs
-public import LeanVM.Guest.Fast.Xmss
+public import LeanVM.Guest.Fast.XmssTables
+public import LeanVM.Guest.Fast.SphincsTables
+public import LeanVM.Guest.Fast.FunctionNames
 public import LeanVM.Guest.B1.Opening.Level0T
 public import LeanVM.Guest.B1.Whir.Calls
 import Clean.Circuit.Explicit
+import Mathlib.Data.List.GetD
 
 /-!
 # The decoder's frame reads
@@ -25,12 +25,8 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
 (`Site.Ok`).
 
 * `main`: its whole row (its cells are few, its readers many);
-* `main_loop2` (leanXMSS): the windows' and digits' words, the randomizer, each chain's start
-  at each arm of its group's dispatch (`lxChainCell`; its cells by class, `xmssStartsSplit`),
-  each level's sibling (the same cell at every arm of its window);
-* `verify_sig_lean_sphincs` and `sp_wots` (leanSPHINCS): the randomizer, `PK.seed`, each layer's
-  words, the FORS trees' and the paths' bits and pairs (`sibN`), the codeword's selectors and
-  chain starts at each arm (`cwCell`);
+* `main_loop2` (leanXMSS), `main_loop3` and `sp_layer` (leanSPHINCS): the words of their owner
+  tables (`Fast.xmssTabs`, `Fast.spTabs`); the signatures' hinted values are in the `KECCAK` rows;
 * `da_verify` and its callees, `aggregate_claims`, `verify_sub`: their words;
 * WHIR (`vsPiOfN`): `open_stacked`'s cursor word and its dispatches' arguments and returns
   (`osCallsTab`), `level_queries`' words, and per `opening_queries` shape its words, its first
@@ -39,8 +35,8 @@ tables. `Sites/Cells.lean` (generated) holds their cells and proves them the cer
   of its row's call (`level0_row`, `level0_rows`), per count of zero lanes.
 
 The kernel evaluates every row (`Sites/Cells.lean`), so the rows read tables by `getN` and force
-the part of a key the row depends on (`natSeq`); `xmssStartRow_val`, `xmssSibRow_val`,
-`spStartRow_val`, `osWord_eq`, `getN_eq`, `natSeq_eq`: the readers' forms. `all` lists the sites
+the part of a key the row depends on (`natSeq`); `osWord_eq`, `getN_eq`, `natSeq_eq`: the readers'
+forms. `all` lists the sites
 in order and `splits` those whose cells are a two-level table: `scripts/decoder-table-chunks`
 names their cells by them.
 -/
@@ -60,155 +56,21 @@ def pts (n : ℕ) (f : ℕ → ℕ × ℕ) : Site := .rows n 1 fun d ↦ ⟨(f d
 /-- The reads of a list, one a key. -/
 def ofList (l : List (ℕ × ℕ)) : Site := pts l.length (getN l · (0, 0))
 
-/-- Entry `k` of row `r` (`offAt`). -/
-def offR (t : List (List ℕ)) (r k : ℕ) : ℕ := getN (getN t r []) k 0
-
-theorem offR_eq (t : List (List ℕ)) (r k : ℕ) : offR t r k = offAt t r k := by
-  rw [offR, getN_eq, getN_eq, offAt]
-
 /-! ## `main` -/
 
 /-- `main`'s cells. -/
 def mainRow : Site := .whole (fn_idx% «main»)
 
-/-! ## leanXMSS (`Fast/Xmss.lean`) -/
+/-! ## leanXMSS (`Fast/Xmss.lean`) and leanSPHINCS (`Fast/Sphincs.lean`) -/
 
-/-- The windows' words, `windows[w]`. -/
-def xmssWins : Site := line 4 (fn_idx% main_loop2) fun w ↦ (val% «main_loop2» "windows[0]") + w
+/-- `main_loop2`'s words leanXMSS's reader reads (`xmssWordsList`). -/
+def xmssFrame : Site := line xmssWordsList.length (fn_idx% main_loop2) (getN xmssWordsList · 0)
 
-/-- The randomizer. -/
-def xmssRhos : Site := line 1 (fn_idx% main_loop2) fun _ ↦ lxRhoCell
+/-- `main_loop3`'s words leanSPHINCS's reader reads (`spWordsList`). -/
+def sphincsFrame : Site := line spWordsList.length (fn_idx% main_loop3) (getN spWordsList · 0)
 
-/-- Digit word `d`. -/
-def xmssDigits : Site := line 16 (fn_idx% main_loop2) fun d ↦ lxDigitBase + d
-
-/-- Group `p`'s table: `0` the first group's, `1` the others'. -/
-def lxTabIdx (p : ℕ) : ℕ := Bool.rec 1 0 (Nat.beq p 0)
-
-/-- The chain starts' tables: the first group's, the others'. -/
-def lxTabs : List (List (List ℕ)) := [lxFold, lxRest]
-
-theorem lxTabs_get {p : ℕ} (hp : p < 16) : getN lxTabs (lxTabIdx p) [] = lxTabOf p := by
-  interval_cases p <;> rfl
-
-/-- **The chain starts by class** (`Split`): row `i` is chain `i`'s starts, at each arm of its
-group's dispatch (`lxChainCell`); its group `i / 4` takes `9` cells at most, alike in the groups of
-a table; its member, row `i % 4` of its group's table, is member `4 t + i % 4` of table `t`. -/
-def xmssStartsSplit : Split where
-  rows := 64
-  K := 256
-  width := 9
-  grp q := Nat.div q 4
-  mem q := Nat.add (Nat.mul 4 (lxTabIdx (Nat.div q 4))) (Nat.mod q 4)
-  groups := 16
-  gfn _ := fn_idx% main_loop2
-  gbase g := lxGroupBase (lxDigitBase + 75) g
-  gtab g := lxTabIdx g
-  members := 8
-  mtab m := Nat.div m 4
-  moffs m := getN (getN lxTabs (Nat.div m 4) []) (Nat.mod m 4) []
-
-theorem xmssStartRow_val (i k : ℕ) (hi : i < 64) :
-    (xmssStartsSplit.row i).val k =
-      lxGroupBase (lxDigitBase + 75) (i / 4) + offAt (lxTabOf (i / 4)) (i % 4) k := by
-  show lxGroupBase (lxDigitBase + 75) (i / 4) +
-    (getN (getN lxTabs ((4 * lxTabIdx (i / 4) + i % 4) / 4) [])
-      ((4 * lxTabIdx (i / 4) + i % 4) % 4) []).getD k 0 = _
-  rw [show (4 * lxTabIdx (i / 4) + i % 4) / 4 = lxTabIdx (i / 4) by omega,
-    show (4 * lxTabIdx (i / 4) + i % 4) % 4 = i % 4 by omega, lxTabs_get (by omega), getN_eq, offAt]
-
-/-- Row `i`, `i < 64`, read `k < 256`: chain `i`'s start at arm `k`. -/
-def xmssStarts : Site := xmssStartsSplit.site
-
-/-- Window `w`'s arms' offsets from arm `0`'s base: arm `0` takes `47` values (`32` in the top
-window), the others `48` (`31`) (`lxArmBase`). -/
-def lxArmOffs (w : ℕ) : List ℕ :=
-  natSeq (if w = 3 then 32 else 47) fun f ↦ natSeq (if w = 3 then 31 else 48) fun s ↦
-    0 :: (List.range 255).map fun k ↦ Nat.add f (Nat.mul s k)
-
-/-- Level `r`'s sibling in an arm of window `w`, from the arm's base (`lxSibAt`). -/
-def lxSibOff (w r : ℕ) : ℕ := if w = 3 then 4 * r else if r = 7 then 6 * r + 2 else 6 * r + 3
-
-/-- Row `8w + r`: window `w`'s level `r` sibling, at each arm. -/
-def xmssSibRow (d : ℕ) : Row :=
-  natSeq (d / 8) fun w ↦ ⟨fn_idx% main_loop2, lxWinBase w + 5 + lxSibOff w (d % 8), lxArmOffs w⟩
-
-theorem xmssSibRow_val (w r k : ℕ) (hr : r < 8) (hk : k < 256) :
-    (xmssSibRow (8 * w + r)).val k = lxSibAt w k r := by
-  rw [xmssSibRow, natSeq_eq, Row.val, show (8 * w + r) / 8 = w by omega,
-    show (8 * w + r) % 8 = r by omega, lxArmOffs, natSeq_eq, natSeq_eq]
-  rcases k with _ | k
-  · simp only [List.getD_cons_zero, lxSibAt, lxArmBase, lxSibOff, ↓reduceIte]
-    split_ifs <;> omega
-  · rw [List.getD_cons_succ, List.getD_eq_getElem?_getD, List.getElem?_map,
-      List.getElem?_range (by omega), Option.map_some, Option.getD_some]
-    simp only [lxSibAt, lxArmBase, lxSibOff, Nat.add_eq, Nat.mul_eq, Nat.add_one_ne_zero,
-      ↓reduceIte, Nat.add_sub_cancel]
-    split_ifs <;> omega
-
-/-- Row `8w + r`, `r < 8`, at every arm `k < 256`: window `w`'s level `r` sibling, one cell at
-every arm (`lxSibAt`). -/
-def xmssSibs : Site := .arms 32 256 xmssSibRow
-
-/-! ## leanSPHINCS (`Fast/Sphincs.lean`, `Fast/Wots.lean`) -/
-
-/-- `verify_sig_lean_sphincs`' words: `rho`, `pp`, then each layer's counter, key addresses,
-encoding and leaf (`5 l + 2 …`). -/
-def spWords : List ℕ :=
-  [val% «verify_sig_lean_sphincs» "rho", val% «verify_sig_lean_sphincs» "pp"] ++
-    (List.range 3).flatMap fun l ↦ [spCtr l, spA0 l, spA1 l, spEnc l, spLeaf l]
-
-/-- `verify_sig_lean_sphincs`' words (`spWords`). -/
-def sphincsWords : Site := line spWords.length (fn_idx% verify_sig_lean_sphincs) (getN spWords · 0)
-
-/-- FORS tree `c`'s secret. -/
-def forsSecrets : Site := line 24 (fn_idx% verify_sig_lean_sphincs) spForsBase
-
-/-- Row `c`, read `z < 10`: FORS tree `c`'s bit at height `z`, its pair's first and second
-(`sibN`). -/
-def forsBits : Site :=
-  .rows 24 10 fun c ↦ ⟨fn_idx% verify_sig_lean_sphincs, 0, getN spForsBits c []⟩
-def forsKids : Site :=
-  .rows 24 10 fun c ↦ ⟨fn_idx% verify_sig_lean_sphincs, 0, getN spForsKids c []⟩
-def forsKids1 : Site :=
-  .rows 24 10 fun c ↦ ⟨fn_idx% verify_sig_lean_sphincs, 1, getN spForsKids c []⟩
-
-/-- Row `l`, read `j < 10`: layer `l`'s path bit at level `j`, its pair's first and second. -/
-def pathBits : Site :=
-  .rows 3 10 fun l ↦ ⟨fn_idx% verify_sig_lean_sphincs, 0, getN spPathBits l []⟩
-def pathKids : Site :=
-  .rows 3 10 fun l ↦ ⟨fn_idx% verify_sig_lean_sphincs, 0, getN spPathKids l []⟩
-def pathKids1 : Site :=
-  .rows 3 10 fun l ↦ ⟨fn_idx% verify_sig_lean_sphincs, 1, getN spPathKids l []⟩
-
-/-- `sp_wots`' group `p`'s selector. -/
-def wotsSels : Site := line 22 (fn_idx% sp_wots) (getN spSel · 0)
-
-/-- Chain `i`'s start at arm `k` of its group's selector (`cwCell 21 spSel …`). -/
-def spStart (i k : ℕ) : ℕ :=
-  if i / 3 < 21 then getN spSel (i / 3) 0 + offR (if i / 3 = 0 then spFirst else spRest) (i % 3) k
-  else getN spSel (i / 3) 0 + offR spLast (i % 3) k
-
-/-- At the arm its selector's word names, it is the codeword reader's cell. -/
-theorem spStart_eq (σ : Val) (i : ℕ) : cwCell 21 spSel spFirst spRest spLast σ i =
-    spStart i (logGT (σ (.n (spSel.getD (i / 3) 0))) (if i / 3 < 21 then 64 else 4)) := by
-  unfold cwCell spStart
-  simp only [getN_eq, offR_eq]
-  split_ifs <;> rfl
-
-/-- Row `i`: chain `i`'s starts, at each arm of its group's selector: the selector and its
-table's row. -/
-def spStartRow (i : ℕ) : Row :=
-  natSeq (i / 3) fun p ↦ ⟨fn_idx% sp_wots, getN spSel p 0,
-    getN (if p < 21 then if p = 0 then spFirst else spRest else spLast) (i % 3) []⟩
-
-theorem spStartRow_val (i k : ℕ) : (spStartRow i).val k = spStart i k := by
-  rw [spStartRow, natSeq_eq, Row.val, spStart]
-  simp only [getN_eq, offR_eq, offAt]
-  split_ifs <;> rfl
-
-/-- Row `i`, read `k < 64`: `sp_wots`' chain `i`'s start at arm `k` (`spStart`). -/
-def wotsStarts : Site := .rows 64 64 spStartRow
+/-- `sp_layer`'s words leanSPHINCS's reader reads in each layer's frame (`spLayerWordsList`). -/
+def layerFrame : Site := line spLayerWordsList.length (fn_idx% sp_layer) (getN spLayerWordsList · 0)
 
 /-! ## DA, the batching's hints, `verify_sub` -/
 
@@ -230,12 +92,11 @@ def aggWords : Site := line 2 (fn_idx% aggregate_claims)
 arguments and returns (`vsOsArgs`, `vsOsRets`). -/
 def vsWords : List ℕ :=
   [val% «verify_sub» "size_sel", val% «verify_sub» "rate_sel", val% «verify_sub» "stream",
-    val% «verify_sub» "sumcheck_target~2",
-    val% «verify_sub» "rate_sel", val% «verify_sub» "nxt[8]@36", val% «verify_sub» "nxt[9]@36",
-    val% «verify_sub» "nxt[10]@36", val% «verify_sub» "nxt[11]@36", val% «verify_sub» "nxt[12]@36",
-    val% «verify_sub» "target@136", val% «verify_sub» "x@9", val% «verify_sub» "x@10",
-    val% «verify_sub» "g_total", val% «verify_sub» "sumcheck_target~2",
-    val% «verify_sub» "sumcheck_target~4", val% «verify_sub» "g_squares",
+    val% «verify_sub» "sumcheck_target~3",
+    val% «verify_sub» "rate_sel", val% «verify_sub» "sumcheck_target~1", val% «verify_sub» "target@141",
+    val% «verify_sub» "x@9", val% «verify_sub» "x@10", val% «verify_sub» "g_total",
+    val% «verify_sub» "sumcheck_target~3", val% «verify_sub» "sumcheck_target~5",
+    val% «verify_sub» "g_squares",
     val% «verify_sub» "sumcheck_target", val% «verify_sub» "point", val% «verify_sub» "point1",
     val% «verify_sub» "inner_total", val% «verify_sub» "yr_at_tail"]
 
@@ -394,14 +255,12 @@ theorem osCalls_first :
 /-! ## The inventory -/
 
 /-- The sites whose cells are a two-level table, by their index in `all`. -/
-def splits : List (ℕ × Split) := [(4, xmssStartsSplit)]
+def splits : List (ℕ × Split) := []
 
 /-- **Every site**, in order. -/
 def all : List Site := [
   mainRow,
-  xmssWins, xmssRhos, xmssDigits, xmssStarts, xmssSibs,
-  sphincsWords, forsSecrets, forsBits, forsKids, forsKids1, pathBits, pathKids, pathKids1,
-  wotsSels, wotsStarts,
+  xmssFrame, sphincsFrame, layerFrame,
   daWords, aggWords, verifySubWords,
   osWord9, osCallWords, lqWords,
   oqFnOdd, oqFnSibs, oqFnArgs, oqLoopL0, oqLoopHeads, oqLoopRows, oqLoopSibs,

@@ -18,12 +18,13 @@ import Mathlib.Tactic.IntervalCases
 /-!
 # The squeeze loop's iteration, honestly
 
-`SqIterC' lv`: at `x = X`, on a memory holding the capacity `cap` at the row `sqz·X^5` and its
-squeeze's next capacity after it, some valuation of the iteration's parameters
+`SqIterC' lv`: at `x = X`, on a memory holding the pointer `t` at the row `sqz·X`, the sponge `S`
+at `t` (`PtrAt`) and, after the row's pointer, a pointer `t'` to a run of the squeeze's state (the
+permutation of `S` with nothing waiting, `StateAt`), some valuation of the iteration's parameters
 `X, N, sqz, queries, tabs` makes the body before its tail's `callIf` hold (every call
-unconstrained), the row at `sqz·X^5`, the decoder called on the squeeze's challenge and the
-records' pointer `queries·X^(128/d)`, and the tail on `X·g`, its guard `X·g + N`.
-`sqIterC'_holds`: it holds at every level row whose power digits read `128/d`.
+unconstrained), the row at `sqz·X`, the decoder called on the squeeze's challenge and the records'
+pointer `queries·X^(128/d)`, and the tail on `X·g`, its guard `X·g + N`. `sqIterC'_holds`: it
+holds at every level row whose power digits read `128/d`.
 
 * `powVals`, `powRes`, `powSteps_ok`: the square-and-multiply steps at their values.
 * `sqTab`: the iteration's values, segment by segment.
@@ -104,177 +105,173 @@ theorem powSteps_ok (x : ℕ) : ∀ (ds : List Bool) (acc k : ℕ) (a : E) (σ :
 
 /-! ## The iteration's values -/
 
-/-- The permutation an iteration squeezes. -/
-abbrev sqPerm (cap : List E) : KeccakState := (⟨cap, []⟩ : Fs).perm
+theorem sqLoopE_eq (lv : OsLv) : sqLoopE lv = 31 + powLen (osPowDigits (128 / lv.depth)) := rfl
 
-/-- The iteration's values from `row~0`: the row's power and pointer, the capacity cells, the
-padding, the permutation's cells (the challenge its cell `0`). -/
-def sqHead (X sqz : E) (cap : List E) : List E :=
-  [X * X, X * X * (X * X), X * X * (X * X) * X, sqz * (X * X * (X * X) * X),
-    cap.getD 0 0, cap.getD 1 0, cap.getD 2 0, cap.getD 3 0, cap.getD 4 0,
-    word 1 0, word 0 0, word 0 0, word 0 0, word 0 0,
-    cellsOfState (sqPerm cap) false 0, cellsOfState (sqPerm cap) false 1,
-    cellsOfState (sqPerm cap) false 2, cellsOfState (sqPerm cap) false 3,
-    cellsOfState (sqPerm cap) false 4, cellsOfState (sqPerm cap) false 5,
-    cellsOfState (sqPerm cap) false 6, cellsOfState (sqPerm cap) false 7,
-    cellsOfState (sqPerm cap) false 8, cellsOfState (sqPerm cap) false 9,
-    cellsOfState (sqPerm cap) false 10, cellsOfState (sqPerm cap) false 11,
-    cellsOfState (sqPerm cap) false 12]
+theorem sqLoopE_ge (lv : OsLv) : 31 ≤ sqLoopE lv := by unfold sqLoopE; omega
 
-theorem sqLoopE_eq (lv : OsLv) : sqLoopE lv = 32 + powLen (osPowDigits (128 / lv.depth)) := rfl
+/-- The squeeze's state: the permutation of `S`, nothing waiting. -/
+def sqState (S : KeccakState) : KeccakState := (⟨S, []⟩ : Fs).perm
+
+/-- The iteration's head from the row: the row `sqz·X`, its pointer `t`, the five words loaded
+through it (`S`'s), the padding run, the squeeze's output run (`P`'s cells) and the pointer `t'`
+to it. -/
+def sqHead (X sqz t t' : E) (S P : KeccakState) : List E :=
+  [sqz * X, t] ++ capOf S ++ [keccakPadValue, 0, 0, 0, 0] ++ cellsList P ++ [t']
 
 /-- **The iteration's values**, segment by segment: the parameters, the head, the powers, the
 records' pointer, the tail. -/
-def sqTab (lv : OsLv) (X N sqz queries tabs : E) (cap : List E) (i : ℕ) : E :=
+def sqTab (lv : OsLv) (X N sqz queries tabs t t' : E) (S P : KeccakState) (i : ℕ) : E :=
   if i < 5 then [X, N, sqz, queries, tabs].getD i 0
-  else if i < 32 then (sqHead X sqz cap).getD (i - 5) 0
-  else if i < sqLoopE lv then powVals X (osPowDigits (128 / lv.depth)) X 32 i
+  else if i < 31 then (sqHead X sqz t t' S P).getD (i - 5) 0
+  else if i < sqLoopE lv then powVals X (osPowDigits (128 / lv.depth)) X 31 i
   else if i = sqLoopE lv then queries * powRes X (osPowDigits (128 / lv.depth)) X
   else [gw 1, X * gw 1, X * gw 1 + N, gw 1, X * gw 1].getD (i - (sqLoopE lv + 1)) 0
 
 /-- The iteration's valuation. -/
-def sqVal (lv : OsLv) (X N sqz queries tabs : E) (cap : List E) : Val :=
-  fun v ↦ sqTab lv X N sqz queries tabs cap v.idx
+def sqVal (lv : OsLv) (X N sqz queries tabs t t' : E) (S P : KeccakState) : Val :=
+  fun v ↦ sqTab lv X N sqz queries tabs t t' S P v.idx
 
-/-- **One iteration of the squeeze loop, honestly** (`SqIterC`, `Place/SqAt`, with its
-`sqDecArgs`, `sqTailArgs` written out). -/
+/-- **One iteration of the squeeze loop, honestly** (`Place/SqAt`): on a memory holding the
+pointer `t` at the row `sqz·X`, the sponge `S` at it, and after it the pointer `t'` to a run of the
+squeeze's state; the decoder called on the squeeze's challenge. -/
 def SqIterC' (lv : OsLv) : Prop :=
-  ∀ (rd : Reader) (X N sqz queries tabs : E) (cap : List E), cap.length = 5 →
-    (∀ i < 5, LoadHolds rd (sqz * X ^ 5) i (cap.getD i 0)) →
-    (∀ i < 5, LoadHolds rd (sqz * X ^ 5) (5 + i) ((⟨cap, []⟩ : Fs).squeeze.2.cap.getD i 0)) →
+  ∀ (rd : Reader) (X N sqz queries tabs t t' : E) (S : KeccakState),
+    LoadHolds rd (sqz * X) 0 t → PtrAt rd t S → LoadHolds rd (sqz * X) 1 t' →
+    StateAt rd t' (sqState S) →
     ∃ σ : Val, (osParams 5).map σ = [X, N, sqz, queries, tabs] ∧
       AllOk (fun _ _ _ ↦ True) rd σ (sqLoopA lv ++ osLoopTailA (sqLoopE lv + 1)) ∧
-      σ (.n (valf% «level_positions» «_loop0» "row")) = sqz * X ^ 5 ∧
-      ([.n (valf% «level_positions» «_loop0» "nxt[0]"), .n (sqLoopE lv), .n (valf% «level_positions» «_loop0» "tabs")] : List V).map σ =
-        [(⟨cap, []⟩ : Fs).squeeze.1, queries * X ^ (128 / lv.depth), tabs] ∧
+      σ (.n (valf% «level_positions» «_loop0» "row")) = sqz * X ∧
+      ([.n (valf% «level_positions» «_loop0» "nxt[0]"), .n (sqLoopE lv),
+          .n (valf% «level_positions» «_loop0» "tabs")] : List V).map σ =
+        [challengeOf (sqState S), queries * X ^ (128 / lv.depth), tabs] ∧
       σ (.n (sqLoopE lv + 1 + 2)) = X * gen + N ∧
       (.n (sqLoopE lv + 1 + 4) :: (List.range (5 - 1)).map fun i ↦ V.n (i + 1)).map σ =
-        [X * gen, N, sqz, queries, tabs]
+        [X * gen, N, sqz, queries, tabs] ∧ σ (.n 6) = t ∧ σ (.n 30) = t'
 
-theorem sqLoopE_ge (lv : OsLv) : 32 ≤ sqLoopE lv := by unfold sqLoopE; omega
+theorem cellsList_getD (S : KeccakState) {k : ℕ} (hk : k < 13) :
+    (cellsList S).getD k 0 = cellsOfState S false ⟨k, hk⟩ := by
+  interval_cases k <;> rfl
+
+theorem capOf_getD (S : KeccakState) {j : ℕ} (hj : j < 5) :
+    (capOf S).getD j 0 = cellsOfState S false ⟨8 + j, by omega⟩ := by
+  interval_cases j <;> rfl
 
 /-- **The squeeze loop's iteration holds at its values**, at a row whose power digits read
 `128/d`. -/
 theorem sqIterC'_holds (lv : OsLv) (hpw : digitsVal (osPowDigits (128 / lv.depth)) 1 = 128 / lv.depth) :
     SqIterC' lv := by
-  intro rd X N sqz queries tabs cap hcl hrow hnext
-  obtain ⟨c0, c1, c2, c3, c4, rfl⟩ : ∃ c0 c1 c2 c3 c4, cap = [c0, c1, c2, c3, c4] := by
-    match cap, hcl with
-    | [a, b, c, d, e], _ => exact ⟨a, b, c, d, e, rfl⟩
-  set σ := sqVal lv X N sqz queries tabs [c0, c1, c2, c3, c4] with hσ
+  intro rd X N sqz queries tabs t t' S hrow hS hnext ht'
+  obtain ⟨P, hP⟩ : ∃ P, P = sqState S := ⟨_, rfl⟩
+  rw [← hP] at ht'
+  have hPe : (⟨S, []⟩ : Fs).perm = P := hP.symm
+  set σ := sqVal lv X N sqz queries tabs t t' S P with hσ
   have hK := sqLoopE_ge lv
   have hK1 := sqLoopE_eq lv
   -- reading the segments
-  have vp : ∀ i < (valf% «level_positions» «_loop0» "row~0"), σ (.n i) = [X, N, sqz, queries, tabs].getD i 0 := fun i hi ↦ by
+  have vp : ∀ i < 5, σ (.n i) = [X, N, sqz, queries, tabs].getD i 0 := fun i hi ↦ by
     simp [σ, sqVal, sqTab, hi]
-  have h0 : σ (.n (valf% «level_positions» «_loop0» "xs")) = X := by simpa using vp 0 (by omega)
-  have h1 : σ (.n (valf% «level_positions» «_loop0» "bound")) = N := by simpa using vp 1 (by omega)
-  have h2 : σ (.n (valf% «level_positions» «_loop0» "sqz")) = sqz := by simpa using vp 2 (by omega)
-  have h3 : σ (.n (valf% «level_positions» «_loop0» "queries")) = queries := by simpa using vp 3 (by omega)
-  have h4 : σ (.n (valf% «level_positions» «_loop0» "tabs")) = tabs := by simpa using vp 4 (by omega)
-  have vh : ∀ i, 5 ≤ i → i < 32 → σ (.n i) =
-      (sqHead X sqz [c0, c1, c2, c3, c4]).getD (i - 5) 0 := fun i h1 h2 ↦ by
-    simp [σ, sqVal, sqTab, show ¬ i < 5 by omega, h2]
-  have vw : ∀ i, 32 ≤ i → i < sqLoopE lv → σ (.n i) = powVals X (osPowDigits (128 / lv.depth)) X 32 i :=
+  have h0 : σ (.n 0) = X := by simpa using vp 0 (by omega)
+  have h1 : σ (.n 1) = N := by simpa using vp 1 (by omega)
+  have h2 : σ (.n 2) = sqz := by simpa using vp 2 (by omega)
+  have h3 : σ (.n 3) = queries := by simpa using vp 3 (by omega)
+  have h4 : σ (.n 4) = tabs := by simpa using vp 4 (by omega)
+  have vh : ∀ i, 5 ≤ i → i < 31 → σ (.n i) = (sqHead X sqz t t' S P).getD (i - 5) 0 :=
+    fun i h1 h2 ↦ by simp [σ, sqVal, sqTab, show ¬ i < 5 by omega, h2]
+  have vw : ∀ i, 31 ≤ i → i < sqLoopE lv → σ (.n i) = powVals X (osPowDigits (128 / lv.depth)) X 31 i :=
     fun i h1 h2 ↦ by
-      simp [σ, sqVal, sqTab, show ¬ i < 5 by omega, show ¬ i < 32 by omega, h2]
+      simp [σ, sqVal, sqTab, show ¬ i < 5 by omega, show ¬ i < 31 by omega, h2]
   have vm : σ (.n (sqLoopE lv)) = queries * powRes X (osPowDigits (128 / lv.depth)) X := by
-    simp [σ, sqVal, sqTab, show ¬ sqLoopE lv < 5 by omega, show ¬ sqLoopE lv < 32 by omega]
+    simp [σ, sqVal, sqTab, show ¬ sqLoopE lv < 5 by omega, show ¬ sqLoopE lv < 31 by omega]
   have vt : ∀ j, σ (.n (sqLoopE lv + 1 + j)) = [gw 1, X * gw 1, X * gw 1 + N, gw 1, X * gw 1].getD j 0 :=
     fun j ↦ by
       simp [σ, sqVal, sqTab, show ¬ sqLoopE lv + 1 + j < 5 by omega,
-        show ¬ sqLoopE lv + 1 + j < 32 by omega, show ¬ sqLoopE lv + 1 + j < sqLoopE lv by omega,
+        show ¬ sqLoopE lv + 1 + j < 31 by omega, show ¬ sqLoopE lv + 1 + j < sqLoopE lv by omega,
         show sqLoopE lv + 1 + j ≠ sqLoopE lv by omega]
   have t0 : σ (.n (sqLoopE lv + 1)) = gw 1 := by simpa using vt 0
   have t1 : σ (.n (sqLoopE lv + 1 + 1)) = X * gw 1 := by simpa using vt 1
   have t2 : σ (.n (sqLoopE lv + 1 + 2)) = X * gw 1 + N := by simpa using vt 2
   have t3 : σ (.n (sqLoopE lv + 1 + 3)) = gw 1 := by simpa using vt 3
   have t4 : σ (.n (sqLoopE lv + 1 + 4)) = X * gw 1 := by simpa using vt 4
-  have h9 : σ (.n (valf% «level_positions» «_loop0» "row")) = sqz * X ^ 5 := by
-    rw [vh 8 (by omega) (by omega)]; show sqz * (X * X * (X * X) * X) = sqz * X ^ 5; ring
-  have hcell : ∀ c : Fin 13, σ (.n (19 + c.val)) = cellsOfState (sqPerm [c0, c1, c2, c3, c4]) false c :=
-    fun c ↦ by
-      have := c.isLt
-      rw [vh _ (by omega) (by omega)]
-      fin_cases c <;> simp [sqHead]
+  have h5 : σ (.n 5) = sqz * X := by rw [vh 5 (by omega) (by omega)]; rfl
+  have h6 : σ (.n 6) = t := by rw [vh 6 (by omega) (by omega)]; rfl
+  have h30 : σ (.n 30) = t' := by rw [vh 30 (by omega) (by omega)]; rfl
+  have hcap : ∀ j < 5, σ (.n (7 + j)) = (capOf S).getD j 0 := fun j hj ↦ by
+    rw [vh (7 + j) (by omega) (by omega)]
+    interval_cases j <;> rfl
+  have hpad : PadRunOk σ 12 := by
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · rw [vh 12 (by omega) (by omega)]; rfl
+    · rw [vh 13 (by omega) (by omega)]; rfl
+    · rw [vh 14 (by omega) (by omega)]; rfl
+    · rw [vh 15 (by omega) (by omega)]; rfl
+    · rw [vh 16 (by omega) (by omega)]; rfl
+  have hout : ∀ k (hk : k < 13), σ (.n (17 + k)) = cellsOfState P false ⟨k, hk⟩ :=
+    fun k hk ↦ by
+      rw [vh (17 + k) (by omega) (by omega), ← cellsList_getD _ hk]
+      interval_cases k <;> rfl
+  -- the permutation
+  have hcapm : (osRun 7 5).map σ = capOf S := by
+    refine List.ext_getElem (by simp [osRun, capOf]) fun j hj _ ↦ ?_
+    simp only [osRun, List.length_map, List.length_range] at hj
+    simp only [osRun, List.getElem_map, List.getElem_range]
+    rw [hcap j hj, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [capOf]; omega),
+      Option.getD_some]
+  have hrate : (rateIns 0 (([] : List ℕ).map V.n) 13).map σ = rateOf [] :=
+    rateIns_words (ps := []) (rate := ([] : List ℕ).map V.n) (z := 13) (by simp) (by simp)
+      (by simpa using hpad) (by omega) (by simp)
+  have hperm : StmtOk (fun _ _ _ ↦ True) rd σ (osPerm 0 [] 13 7 17) := by
+    rw [osPerm, permA, stmtOk_atom,
+      holds_keccak_permA (by simp [rateIns, osRun]) (by simp [osRun]) (padRunOk_zeros (by simpa using hpad) (by omega))]
+    intro c
+    rw [List.map_append, hrate, hcapm, permOf_carried, hPe]
+    simp only [osRun, List.getElem_map, List.getElem_range]
+    exact hout c.val c.isLt
+  have haddr : StmtOk (fun _ _ _ ↦ True) rd σ (addrT 30 (osRun 17 13)) := by
+    rw [addrT, stmtOk_atom]
+    refine ⟨by rw [h30]; exact ht'.1, fun k hk w hw ↦ ?_⟩
+    have hk' : k < 13 := by simpa [osRun] using hk
+    rw [h30] at hw
+    simp only [osRun, List.getElem_map, List.getElem_range]
+    rw [hout k hk']
+    exact ht'.2 k hk' w ⟨ht'.1, hw⟩
   -- the powers
-  have hpow := powSteps_ok (C := fun _ _ _ ↦ True) (rd := rd) 0 (osPowDigits (128 / lv.depth)) 0 32
+  have hpow := powSteps_ok (C := fun _ _ _ ↦ True) (rd := rd) 0 (osPowDigits (128 / lv.depth)) 0 31
     X σ (by omega) (by omega) h0 (fun i h1 h2 ↦ by rw [h0]; exact vw i h1 (by omega))
   rw [h0] at hpow
   have hprv : powRes X (osPowDigits (128 / lv.depth)) X = X ^ (128 / lv.depth) := by
     rw [show powRes X (osPowDigits (128 / lv.depth)) X = powRes X (osPowDigits (128 / lv.depth)) (X ^ 1)
       by rw [pow_one], powRes_eq, hpw]
   have hg1 : gw 1 = gen := by rw [gw_eq (by decide), pow_one]
-  have hn : ∀ i < 5, LoadHolds rd (sqz * X ^ 5) (5 + i) (σ (.n ((valf% «level_positions» «_loop0» "nxt[8]") + i))) := fun i hi ↦ by
-    have hx := hnext i hi
-    have hc := hcell ⟨8 + i, by omega⟩
-    rw [show 19 + (8 + i) = 27 + i by omega] at hc
-    rw [hc]
-    interval_cases i <;> simpa [Fs.squeeze, capOf] using hx
-  refine ⟨σ, ?_, ?_, h9, ?_, ?_, ?_⟩
+  refine ⟨σ, ?_, ?_, h5, ?_, ?_, ?_, h6, h30⟩
   · simp [osParams, List.range_succ, h0, h1, h2, h3, h4]
   · rw [allOk_append]
     refine ⟨?_, ?_⟩
     · unfold sqLoopA
-      dsimp only
       simp only [allOk_append]
       refine ⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, hpow.1⟩, ?_⟩, ?_⟩
-      · simp only [osMul, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_mul]
-        refine ⟨?_, ?_, ?_, ?_⟩
-        · rw [vh 5 (by omega) (by omega), h0]; simp [sqHead]
-        · rw [vh 6 (by omega) (by omega), vh 5 (by omega) (by omega)]; simp [sqHead]
-        · rw [vh 7 (by omega) (by omega), vh 6 (by omega) (by omega), h0]; simp [sqHead]
-        · rw [vh 8 (by omega) (by omega), vh 7 (by omega) (by omega), h2]; simp [sqHead]
-      · simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
-          List.cons_append, osLd, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, h9]
-        refine ⟨?_, ?_, ?_, ?_, ?_⟩
-        · rw [vh _ (by omega) (by omega)]; simpa [sqHead] using hrow 0 (by omega)
-        · rw [vh _ (by omega) (by omega)]; simpa [sqHead] using hrow 1 (by omega)
-        · rw [vh _ (by omega) (by omega)]; simpa [sqHead] using hrow 2 (by omega)
-        · rw [vh _ (by omega) (by omega)]; simpa [sqHead] using hrow 3 (by omega)
-        · rw [vh _ (by omega) (by omega)]; simpa [sqHead] using hrow 4 (by omega)
-      · simp only [osCst, osKeccak, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const]
-        refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-        · rw [vh _ (by omega) (by omega)]; simp [sqHead]
-        · rw [vh _ (by omega) (by omega)]; simp [sqHead]
-        · rw [vh _ (by omega) (by omega)]; simp [sqHead]
-        · rw [vh _ (by omega) (by omega)]; simp [sqHead]
-        · rw [vh _ (by omega) (by omega)]; simp [sqHead]
-        · refine keccakA_of (by simp) (by simp [osRun]) ?_
-          have hins : ([15, 15, 15, 15, 15, 16, 17, 18, 9, 10, 11, 12, 13].map V.n).map σ =
-              pendCells (⟨[c0, c1, c2, c3, c4], []⟩ : Fs).pend ++
-                List.replicate (8 - 2 * (⟨[c0, c1, c2, c3, c4], []⟩ : Fs).pend.length) 0 ++
-                (⟨[c0, c1, c2, c3, c4], []⟩ : Fs).cap := by
-            simp [vh 15 (by omega) (by omega), vh 16 (by omega) (by omega),
-              vh 17 (by omega) (by omega), vh 18 (by omega) (by omega),
-              vh 9 (by omega) (by omega), vh 10 (by omega) (by omega),
-              vh 11 (by omega) (by omega), vh 12 (by omega) (by omega),
-              vh 13 (by omega) (by omega), sqHead, pendCells, word_zero]
-          rw [hins, ← perm_eq_cells _ (by simp)]
-          funext c
-          have := hcell c
-          simp only [cells13, osRun, List.map_map, Function.comp_def]
-          rw [List.getD_eq_getElem _ _ (by simp)]
-          simpa using this
-      · simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
-          List.cons_append, osLd, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, h9]
-        exact ⟨hn 0 (by omega), hn 1 (by omega), hn 2 (by omega), hn 3 (by omega), hn 4 (by omega)⟩
-      · simp only [osMul, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_mul]
+      · simp only [allOk_cons, allOk_nil, and_true, osMul, osLd, stmtOk_atom, holds_mul, holds_load]
+        refine ⟨by rw [h5, h0, h2, mul_comm], by rw [h5, h6]; exact hrow⟩
+      · simp only [stLoadT, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_load, h6]
+        have hl : ∀ j < 5, LoadHolds rd t (8 + j) (σ (.n (7 + j))) := fun j hj ↦ by
+          rw [hcap j hj]; exact hS j hj
+        exact ⟨hl 0 (by omega), hl 1 (by omega), hl 2 (by omega), hl 3 (by omega), hl 4 (by omega)⟩
+      · simp only [padRunT, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_const]
+        exact hpad
+      · simp only [allOk_cons, allOk_nil, and_true, osLd, stmtOk_atom, holds_load]
+        exact ⟨hperm, haddr, by rw [h5, h30]; exact hnext⟩
+      · simp only [allOk_cons, allOk_nil, and_true, osMul, stmtOk_atom, holds_mul]
         rw [vm, h3, hpow.2]
       · simp only [allOk_cons, allOk_nil, and_true, stmtOk_call]
     · simp only [osLoopTailA, allOk_cons, allOk_nil, and_true]
       refine ⟨?_, ?_, ?_, ?_, ?_⟩
       · show σ (.n (sqLoopE lv + 1)) = gw 1; exact t0
-      · show σ (.n (sqLoopE lv + 1 + 1)) = σ (.n (valf% «level_positions» «_loop0» "xs")) * σ (.n (sqLoopE lv + 1)); rw [t1, t0, h0]
-      · show σ (.n (sqLoopE lv + 1 + 2)) = σ (.n (sqLoopE lv + 1 + 1)) + σ (.n (valf% «level_positions» «_loop0» "bound")); rw [t2, t1, h1]
+      · show σ (.n (sqLoopE lv + 1 + 1)) = σ (.n 0) * σ (.n (sqLoopE lv + 1)); rw [t1, t0, h0]
+      · show σ (.n (sqLoopE lv + 1 + 2)) = σ (.n (sqLoopE lv + 1 + 1)) + σ (.n 1); rw [t2, t1, h1]
       · show σ (.n (sqLoopE lv + 1 + 3)) = gw 1; exact t3
-      · show σ (.n (sqLoopE lv + 1 + 4)) = σ (.n (valf% «level_positions» «_loop0» "xs")) * σ (.n (sqLoopE lv + 1 + 3)); rw [t4, t3, h0]
+      · show σ (.n (sqLoopE lv + 1 + 4)) = σ (.n 0) * σ (.n (sqLoopE lv + 1 + 3)); rw [t4, t3, h0]
   · simp only [List.map_cons, List.map_nil, List.cons.injEq, and_true]
-    refine ⟨?_, by rw [vm, hprv], h4⟩
-    have hc := hcell 0
-    simp only [Fin.val_zero, Nat.add_zero] at hc
-    rw [Fs.squeeze, Keccak.challengeOf_cells]
-    exact hc
+    exact ⟨by rw [hout 0 (by omega)]; exact (cellsOfState_zero P).trans (by rw [hP]),
+      by rw [vm, hprv], h4⟩
   · rw [t2, hg1]
   · simp only [List.range_succ, List.range_zero, List.map_cons, List.map_nil, List.nil_append,
       List.cons_append, List.cons.injEq, and_true]

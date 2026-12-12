@@ -356,7 +356,7 @@ theorem oqRuns_apart (hinj : RunsInj cert) {loop : FnId} {fl : Fn}
   have hmemA := oqLoop1_runA hbl
   have hmemB := oqLoop1_runB hbl
   have hAb : oqAa + oqL s < oqAb s := by
-    simp only [oqAb, oqEnd, oqTi, oqWk, oqHo, oqBd, oqWp, oqIdx, oqW, oqL, oqWinLen]
+    simp only [oqAb, oqEnd, oqTi, oqHo, oqBd, oqWp, oqIdx, oqW, oqL, oqWinLen]
     split <;> omega
   have hL : oqL s = 4 * s.pd + oqNpw s + 3 := rfl
   by_contra hno

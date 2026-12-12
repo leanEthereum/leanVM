@@ -5,7 +5,8 @@ case, so that `gen.py` can write the choices and `conform.py` can report a funct
 the Lean check (`conform.py --lean`) is the authority.
 
 Instructions are tuples: `('xor', a, b, c)`, `('mul', a, b, c)`, `('set', o, imm)`, `('deref', o1, o2, o3, mode)`,
-`('slot', x, first, dst)`, `('jump', oc, od, of)`, `('keccak', m0, m1, m2, m3, tail, b8, cap, out, iO, oO, n)`,
+`('slot', x, first, dst)`, `('jump', oc, od, of)`, `('keccak', m0, m1, m2, m3, tail, b8, cap, out, x0, x1, flags)` (flags as
+`bridge-cert/data.keccak_flags` reads them),
 `('fail', why)`. Immediates: `('lit', k0, k1)`, `('gp', e)`, `('pc', t)`, `('entry', f)`, `('halt',)`. Plumbing:
 `('const', c, k0, k1)`, `('gp', c, e)`, `('selfFp', q, o)`. A site is a dict with the fields of `Emit.Site`."""
 
@@ -156,8 +157,9 @@ def perm3(x, y, z, p, q, r):
         (x, y, z) in ((p, q, r), (q, p, r), (p, r, q), (r, p, q), (q, r, p), (r, q, p)))
 
 
-def keccak_ins(m0, m1, m2, m3, t, b8, cap):
-    return [m0, m1, m2, m3, t, t + 1, t + 2, t + 3, b8, cap, cap + 1, cap + 2, cap + 3]
+def keccak_ins(m0, m1, m2, m3, t, b8, c, x0, x1):
+    """The seventeen cells a `KECCAK` reads (`kIns`)."""
+    return [m0, m1, m2, m3, t, t + 1, t + 2, t + 3, b8, c, c + 1, c + 2, c + 3, x0, x0 + 1, x1, x1 + 1]
 
 
 class Emitter:
@@ -256,10 +258,10 @@ class Emitter:
         elif k == 'jump':
             self.rd(i[1], st), self.rd(i[2], st), self.rd(i[3], st)
         elif k == 'keccak':
-            for c in keccak_ins(*i[1:8]):
+            for c in keccak_ins(*i[1:8], i[9], i[10]):
                 self.rd(c, st)
-            for j in range(i[11]):
-                self.w_deref(i[8] + j, st)
+            for k in range(i[11].out_count()):
+                self.w_deref(i[8] + k, st)
 
     def put(self, i, st):
         self.eff(i, st)
@@ -497,15 +499,13 @@ class Emitter:
         return st.sites.pop() if st.sites else DEFAULT_SITE
 
     # atoms
-    def emit_keccak(self, ins, outs, iO, oO, st):
-        if len(ins) == 13 and outs:
-            m0, m1, m2, m3, t, b8, cap = ins[0], ins[1], ins[2], ins[3], ins[4], ins[8], ins[9]
+    def emit_keccak(self, ins, outs, f, st):
+        if len(ins) == 17 and outs:
+            m0, m1, m2, m3, t, b8, c, x0, x1 = ins[0], ins[1], ins[2], ins[3], ins[4], ins[8], ins[9], ins[13], ins[15]
             o = outs[0]
-            if ins == keccak_ins(m0, m1, m2, m3, t, b8, cap) and outs == [o + j for j in range(len(outs))]:
-                if len(outs) in (1, 2, 13):
-                    self.put(('keccak', m0, m1, m2, m3, t, b8, cap, o, iO, oO, len(outs)), st)
-                else:
-                    self.push(('fail', 21), st)
+            if (ins == keccak_ins(m0, m1, m2, m3, t, b8, c, x0, x1) and outs == [o + j for j in range(len(outs))]
+                    and len(outs) == f.out_count()):
+                self.put(('keccak', m0, m1, m2, m3, t, b8, c, o, x0, x1, f), st)
                 return
         self.push(('fail', 20), st)
 
@@ -562,8 +562,12 @@ class Emitter:
             d, s_ = c(a[1]), c(a[2])
             if d != s_:
                 one = (s['cells'] or [0])[0]
-                self.need(self.holds(sc, one, 1), 13, st)
-                self.put(('mul', s_, one, d), st)
+                if s['form'] == 2:
+                    self.need(self.fp_ok(sc, one), 55, st)
+                    self.put(('deref', one, s_, d, 'cell'), st)
+                else:
+                    self.need(self.holds(sc, one, 1), 13, st)
+                    self.put(('mul', s_, one, d), st)
                 # `copyBnd`: the copy's bound
                 if s_ in st.sc.bnd:
                     st.sc.bnd[d] = st.sc.bnd[s_]
@@ -610,7 +614,7 @@ class Emitter:
             self.need(self.holds(sc, zero, 0), 15, st)
             self.put(('jump', zero, c(a[1]), c(a[2])), st)
         elif k == 'keccak':
-            self.emit_keccak(self.cs(a[1]), self.cs(a[2]), a[3], a[4], st)
+            self.emit_keccak(self.cs(a[1]), self.cs(a[2]), a[3], st)
         elif k == 'frameAddr':
             run, p = self.cs(a[2]), c(a[1])
             fpc = (s['cells'] or [0])[0]
@@ -1010,7 +1014,13 @@ def imm_ok(X, k0, k1, imm):
 
 
 MODES = {'.cell': 'cell', '.fp': 'fp', '.pc': 'pc'}
-OUTN = {'.one': 1, '.two': 2, '.all': 13}
+
+
+def keccak_flags(toks):
+    """A compiled `KECCAK`'s flags, its words `(.mk { odd := true, ... })` split at spaces, as the
+    emitter writes them: a `bridge-cert/data.KF`."""
+    import data as BD  # `bridge-cert/data.py`, on the path of every caller (`gen.py`)
+    return BD.keccak_flags(BD.parse(' '.join(map(str, toks))))
 
 
 def instr_ok(X, ins, e):
@@ -1030,8 +1040,8 @@ def instr_ok(X, ins, e):
     if op == 'jump' and k == 'jump':
         return tuple(a) == tuple(e[1:4])
     if op == 'keccak' and k == 'keccak':
-        return (tuple(a[:8]) == tuple(e[1:9]) and (a[8] == 'true') == e[9] and (a[9] == 'true') == e[10]
-                and OUTN[a[10]] == e[11])
+        f = keccak_flags(a[10:])
+        return tuple(a[:10]) == tuple(e[1:11]) and f == e[11]
     return False
 
 

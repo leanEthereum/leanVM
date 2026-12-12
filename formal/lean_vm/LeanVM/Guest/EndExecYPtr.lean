@@ -24,8 +24,9 @@ reference), and a word of the memory by a load through it at offset `0` or a hea
 (`Ref.Ok.hintWords`).
 
 Left open, `WitPtrRes`: the heap witness pointers no atom of the spine pins, a power below
-`maxCells`. The deployed guest has three: `dup_claims` in `main_loop0` and `main_loop1`, and
-`child_defer` in `main_loop4`, each a pointer into `main`'s buffers computed from parameters.
+`maxCells`. In the deployed guest: `dup_claims` in `main_loop0` and `main_loop1`, `child_defer` in
+`main_loop4` and the claims of `claim_list_chain`'s first frame, each a pointer into `main`'s buffers
+computed from or passed as parameters.
 -/
 
 namespace LeanVM.Guest.EndExec
@@ -41,7 +42,8 @@ def WitPtrRes : Prop :=
   ∀ r : Ref, r.Ok → ∀ I ∈ honestInsts coreProgram B2C.fs B2C.H r.hdr r.T, ∀ f σ bufs kids,
     I.t = .node f σ bufs kids → ∀ fn, coreProgram.find? f = some fn → ∀ S p off len,
       Ev.atom (.hint (.witness S (.heap p off len))) ∈ I.t.events coreProgram →
-        Bridge.ptrOk (Bridge.spine fn.body) p = false → ∃ b < maxCells, σ p = ofK (Parameters.g ^ b)
+        Bridge.ptrOk (Bridge.spine fn.body) (Bridge.armSpines fn.body) p = false →
+          ∃ b < maxCells, σ p = ofK (Parameters.g ^ b)
 
 end
 

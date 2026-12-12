@@ -19,7 +19,7 @@ meta import LeanVM.Guest.KernelCopy
 `main`'s claim tables' duplicate slots and its children's carried claims, into `main`'s buffers.
 `chkH j fn`: unless `fn` is one of them, it has no heap hint (`quickR`) or its heap hints rest on
 its path (`hintsOkL`); it does not call `main`, and unless it is `main`, none of them but itself
-(`calleeOk`). The parts decide it on its copy (`kernel_copy`), `chkH.kc`, equal to it (`chkH.kc_eq`), which reads the kernel forms of
+(`calleeOk`); no `log2Ceil` of it reads heap bits (`calleesR`, `quickR`). The parts decide it on its copy (`kernel_copy`), `chkH.kc`, equal to it (`chkH.kc_eq`), which reads the kernel forms of
 `HintsCheck.lean` and `calleeOkK`.
 -/
 

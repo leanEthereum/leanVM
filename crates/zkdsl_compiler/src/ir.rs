@@ -85,19 +85,23 @@ pub(crate) enum LOp {
         first: u32,
         dst: Off,
     },
-    /// `KECCAK`: one permutation. The four `m` cells and `b8` are addressed
-    /// independently, `tail` (4 cells), `cap` (4 cells) and the output `c` (its first
-    /// `out_cells` cells) are consecutive runs; the flags name the layouts read and written.
+    /// `KECCAK`: one permutation. The four `m` cells and `b8` are addressed independently; `tail` (4 cells), the
+    /// capacity `cap` (4 cells), the value slots `x` (2 cells each) and the output `c` (the `KeccakFlags::written` cells its
+    /// flags write) are consecutive runs.
     Keccak {
         m: [Off; 4],
         tail: Off,
         b8: Off,
         cap: Off,
         c: Off,
-        in_odd: bool,
-        out_odd: bool,
-        out_cells: OutCells,
+        x: [Off; 2],
+        flags: KeccakFlags,
     },
+}
+
+/// The cells a `KECCAK` of `flags` writes from its `out` `c`.
+pub(crate) fn keccak_written(c: Off, flags: &KeccakFlags) -> Vec<Off> {
+    (c..c + flags.written() as u32).collect()
 }
 
 /// A prover hint attached to an instruction. Most are already the runtime's own

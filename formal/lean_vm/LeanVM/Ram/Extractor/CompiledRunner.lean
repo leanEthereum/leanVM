@@ -25,12 +25,6 @@ open LeanVM.Extraction LeanVM.Extraction.Fast LeanVM.Extraction.AS LeanVM.Extrac
 
 ram_compile powTableDC measure fun _ _ n _ _ ↦ n := powTableD
 
-ram_compile readCellsDC measure fun _ _ _ _ _ _ cs ↦ cs.length := readCellsD
-
-ram_compile cellsAgreeC measure fun _ _ _ _ cs ↦ cs.length := cellsAgree
-
-ram_compile keccakCellsOKC := keccakCellsOK
-
 ram_compile execDC := execD
 
 ram_compile haltLoopDC measure fun _ _ _ _ _ _ fuel _ _ ↦ fuel := haltLoopD

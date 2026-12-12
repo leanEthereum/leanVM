@@ -133,6 +133,11 @@ def X64ElfLayout.structuralOk (spec : X64ElfSpec) (lay : X64ElfLayout) : Bool :=
   flatSecsOk l secs 0 &&
   allDistinct ((progLabels prog).map labelKey)
 
+/-- The alignment of every function's entry: rustc's assembly aligns each function's section to it,
+and the ingestion (`RustcIngest.Arch.zeroAligns`) drops an alignment directive inside a function that
+pads zero bytes from there. -/
+abbrev functionAlign : Nat := 16
+
 /-- Check ELF bytes, segment permissions, decoded x86-64 instructions, `.rodata` bytes, and GOT slots. -/
 def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLayout) :
     Except String Unit := do
@@ -151,6 +156,8 @@ def verifyX64ElfBytes (spec : X64ElfSpec) (elfBytes : ByteArray) (lay : X64ElfLa
   let lookupGot := lay.lookupGot
   for (((name, prog), vaddr), expectedSzs) in (spec.codeFns.zip lay.codeAddrs).zip lay.instrSizes do
     let totalSize := expectedSzs.foldl (· + ·) 0
+    if vaddr % functionAlign != 0 then
+      throw s!"code section `{name}` at {hexNat vaddr} is not {functionAlign}-byte aligned"
     if !elf.isExecNonWritable vaddr totalSize then
       throw s!"code section `{name}` at {hexNat vaddr} ({totalSize} B) is not PF_X && !PF_W"
     if !elf.noRelasInRange vaddr totalSize then
@@ -475,11 +482,11 @@ def x64DuplicateCopies (fns : List (String × Program)) (elf : File) : List (Str
 address of each `call` or `jmp` with a 32-bit displacement (`E8`, `E9`) to `target`, and of each
 `call` or `jmp` through a RIP-relative slot (`FF 15`, `FF 25`) whose value, as the loader leaves it,
 is `target` (`File.resolveGotSlot`: the `R_X86_64_RELATIVE` addend, or the file content of a slot
-without a relocation in `ET_EXEC`), on a page that is read-only at run time (a segment without
-`PF_W`, or RELRO outside the words that lazy binding writes in a file that only a dynamic loader
-runs, `File.runsWithoutLoader`). A byte scan of every executable `PT_LOAD` segment finds them, so a match
-can also lie inside the bytes of another instruction. This is an accident gate, not a proof: it
-shows that the binary holds such an edge, not that the edge ever runs. -/
+without a relocation in `ET_EXEC`), outside `PT_DYNAMIC`, on a page that is read-only at run time (a
+segment without `PF_W`, or RELRO outside the words that lazy binding writes in a file that only a
+dynamic loader runs, `File.runsWithoutLoader`). A byte scan of every executable `PT_LOAD` segment
+finds them, so a match can also lie inside the bytes of another instruction. This is an accident
+gate, not a proof: it shows that the binary holds such an edge, not that the edge ever runs. -/
 def x64CallersOf (elf : File) (target : Nat) (excluded : List (Nat × Nat)) : List Nat := Id.run do
   let relSlots := elf.relas.filterMap fun r =>
     if r.rType == R_X86_64_RELATIVE && r.addend.toInt == (target : Int) then some r.offset else none

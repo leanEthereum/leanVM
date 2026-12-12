@@ -23,12 +23,12 @@ The parts, in order:
 ## Completeness within the budget, locked
 
 Statement locks of `LeanVM/Protocol/EndToEnd/Complete/Small.lean`, with their axioms. The budget
-`Execution.committedSize ≤ 2^28` holds whenever the former caps do (at most `2^19` steps, `2^23` words
+`Execution.committedSize ≤ 2^30` holds whenever the former caps do (at most `2^19` steps, `2^23` words
 of memory and `2^23` instructions: `committedSize_le_of_caps`), in particular for the one-step
 trace of `Completeness.Fixture`. It also holds for a run of `2^20` steps, all `JUMP`s, which the
 former caps excluded, so completeness (`Complete.completeness_le`, which `LeanVM.completeness`
 restates) applies to it (`longTrace_complete`). The negative case: a `KECCAK` table of more than
-`2^21` rows has no admissible sizes, whatever the rest.
+`2^25` rows has no admissible sizes, whatever the rest.
 -/
 
 namespace LeanVMTests.Protocol.EndToEnd.Complete.Small
@@ -45,23 +45,26 @@ section Locks
 open LeanVM.Protocol.Verifier
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ maxMu) :
+    (hv : ValidExecution prog input t)
+    (hbudget : t.committedSize ≤ 2 ^ maxMu) :
     ∃ (w : Air.Flat.EnsembleWitness (leanIsaEnsemble prog t.logMemorySize))
       (s : Sizes), SatisfiedBy prog input w ∧ AssignmentRepresents w t ∧
       Sizes.ofWitness w = some s ∧
       s.Admissible prog :=
   exists_admissible_witness hv hbudget
 
-example (H : Bytes → Digest256) (F : KeccakState → KeccakState) {prog : LeanIsaProgram} {input :
-    PublicInput}
+example (H : Bytes → Digest256)
+    (F : KeccakState → KeccakState) {prog : LeanIsaProgram} {input : PublicInput}
     {t : Execution prog} {ρ fuel : ℕ} {proof : Proof}
     (h : honestProofOf H F prog input t ρ fuel = some proof) :
     verifyWithHash (m := Id) H F (bytecodeWords prog) (publicInputDigest input) proof = true :=
   verify_honestProofOf H F h
 
 example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ : ℕ}
-    (hv : ValidExecution prog input t) (hbudget : t.committedSize ≤ 2 ^ maxMu)
-    (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState) (fuel : ℕ)
+    (hv : ValidExecution prog input t)
+    (hbudget : t.committedSize ≤ 2 ^ maxMu)
+    (hρ : validRate ρ) (H : Bytes → Digest256) (F : KeccakState → KeccakState)
+    (fuel : ℕ)
     (hpow : ∀ hist bits k sp o,
       (leanVmVerifierProgram (bytecodeWords prog) (publicInputDigest input)).after hist =
           some (.grind bits k) → findNonce F bits o sp fuel ≠ none) :
@@ -70,7 +73,7 @@ example {prog : LeanIsaProgram} {input : PublicInput} {t : Execution prog} {ρ :
 
 example (prog : LeanIsaProgram) (s : Sizes) : (LeanVM.Protocol.LeanIsa.blocks prog s).total =
     3 * 2 ^ s.logMem + 2 ^ prog.logSize + 2 ^ (s.τ 5 + 6) + 13 * 2 ^ s.τ 0 + 13 * 2 ^ s.τ 1 +
-      7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 28 * 2 ^ s.τ 5 :=
+      7 * 2 ^ s.τ 2 + 14 * 2 ^ s.τ 3 + 14 * 2 ^ s.τ 4 + 33 * 2 ^ s.τ 5 :=
   blocks_total_eq prog s
 
 /--
@@ -94,7 +97,8 @@ end Locks
 
 /-- A table's height is at most `2^n` when the run has at most `2^n` steps. -/
 theorem height_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K} {n : ℕ}
-    (h : run prog t.memory t.stepCount Registers.initial = some rf) (hn : t.stepCount ≤ 2 ^ n) (op : Opcode) :
+    (h : run prog t.memory t.stepCount Registers.initial = some rf)
+    (hn : t.stepCount ≤ 2 ^ n) (op : Opcode) :
     2 ^ Nat.clog 2 (t.opcodeCount op) ≤ 2 ^ n := by
   refine Nat.pow_le_pow_right (by norm_num) (Nat.clog_le_of_le_pow ?_)
   rw [Execution.count_eq_runRows h]
@@ -111,17 +115,17 @@ theorem keccakHeight_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Regis
   · rw [max_eq_left hle]; omega
 
 /-- With at most `2^n` steps, the committed size is at most
-`4·2^κ + 2^logSize + 159·2^n + 47104`. -/
+`3·2^κ + 2^logSize + 158·2^n + 49664`. -/
 theorem committedSize_le {prog : LeanIsaProgram} {t : Execution prog} {rf : Registers K} {n : ℕ}
     (h : run prog t.memory t.stepCount Registers.initial = some rf) (hn : t.stepCount ≤ 2 ^ n) :
-    t.committedSize ≤ 4 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 159 * 2 ^ n + 47104 := by
+    t.committedSize ≤ 3 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 158 * 2 ^ n + 49664 := by
   have h0 := height_le h hn .xor
   have h1 := height_le h hn .mulNative
   have h2 := height_le h hn .setConstant
   have h3 := height_le h hn .deref
   have h4 := height_le h hn .jump
   have h5 := keccakHeight_le h hn
-  simp only [Execution.committedSize_eq_clog]
+  simp only [Execution.committedSize_eq_clog, Nat.reducePow]
   omega
 
 /-- **The former caps imply the budget**: at most `2^19` steps, `2^23` words of memory and `2^23`
@@ -203,8 +207,8 @@ theorem read_frame (j : ℕ) (hj : j < J) :
 
 /-- The `JUMP` of a frame before the last goes to slot `0` in the next frame. -/
 theorem step_loop {j : ℕ} (hj : j + 1 < J) :
-    run loopProg loopImage 1 ⟨1, addressOfIndex (2 * j)⟩ = some ⟨1, addressOfIndex (2 * (j +
-        1))⟩ := by
+    run loopProg loopImage 1 ⟨1, addressOfIndex (2 * j)⟩ =
+      some ⟨1, addressOfIndex (2 * (j + 1))⟩ := by
   obtain ⟨hc, hf⟩ := read_frame j (by omega)
   have hne : j ≠ J - 1 := by omega
   simp only [hne, ↓reduceIte] at hc hf
@@ -232,13 +236,18 @@ theorem run_frames : ∀ m, m < J →
   | zero => intro _; simp [Registers.initial, addressOfIndex]
   | succ m ih => intro hm; exact run_trans (ih (by omega)) (step_loop hm)
 
+/-- The run reaches the final state. -/
+theorem longTrace_run :
+    run loopProg longTrace.memory longTrace.stepCount Registers.initial =
+      some (Registers.final loopProg) := by
+  have h := run_trans (run_frames (J - 1) (by unfold J; omega)) step_last
+  rwa [show J - 1 + 1 = J by unfold J; omega] at h
+
 /-- **The long run is a valid execution.** -/
 theorem longTrace_valid : ValidExecution loopProg loopInput longTrace := by
-  refine ⟨⟨by decide, by decide, ?_, ?_⟩, ?_⟩
+  refine ⟨⟨by decide, by decide, ?_, ?_⟩, longTrace_run⟩
   · exact (MemoryImage.read_gpow (by decide) loopImage ⟨0, by decide⟩).trans (by simp [loopImage])
   · exact (MemoryImage.read_gpow (by decide) loopImage ⟨1, by decide⟩).trans (by simp [loopImage])
-  · have h := run_trans (run_frames (J - 1) (by unfold J; omega)) step_last
-    rwa [show J - 1 + 1 = J by unfold J; omega] at h
 
 /-- No instruction of `loopProg` but `JUMP` executes. -/
 theorem count_eq_zero {op : Opcode} (hop : op ≠ .jump) : longTrace.opcodeCount op = 0 := by
@@ -261,16 +270,16 @@ kernel would evaluate its counts, a run of `2^20` steps, when comparing the sums
 theorem committedSize_le_of_jumps {prog : LeanIsaProgram} (t : Execution prog)
     (h0 : ∀ op, op ≠ .jump → t.opcodeCount op = 0) {a : ℕ} (hj : 2 ^ Nat.clog 2 (t.opcodeCount
         .jump) ≤ a) :
-    t.committedSize ≤ 4 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 47157 := by
+    t.committedSize ≤ 3 * 2 ^ t.logMemorySize + 2 ^ prog.logSize + 14 * a + 49711 := by
   simp only [Execution.committedSize_eq_clog, h0 .xor (by decide), h0 .mulNative (by decide),
     h0 .setConstant (by decide), h0 .deref (by decide), h0 .keccak (by decide),
-    Nat.clog_zero_right, pow_zero, show max 0 9 = 9 from rfl]
+    Nat.clog_zero_right, pow_zero, show max 0 9 = 9 from rfl, Nat.reducePow]
   omega
 
 /-- **The long run is within the budget**, -/
 theorem longTrace_budget : longTrace.committedSize ≤ 2 ^ 30 := by
   refine (committedSize_le_of_jumps longTrace (fun _ ↦ count_eq_zero)
-    (height_le longTrace_valid.2 (le_rfl : longTrace.stepCount ≤ 2 ^ 20) .jump)).trans ?_
+    (height_le longTrace_run (le_rfl : longTrace.stepCount ≤ 2 ^ 20) .jump)).trans ?_
   rw [show longTrace.logMemorySize = 22 from rfl, show loopProg.logSize = 1 from rfl]
   norm_num
 
@@ -278,9 +287,10 @@ theorem longTrace_budget : longTrace.committedSize ≤ 2 ^ 30 := by
 example : 2 ^ 19 < longTrace.stepCount := by decide
 
 /-- so completeness covers it. -/
-theorem longTrace_complete {ρ fuel : ℕ} (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hfuel : fuel ≤ 2 ^ 64) :
+theorem longTrace_complete {ρ fuel : ℕ}
+    (hρ : 1 ≤ ρ ∧ ρ ≤ 4) (hfuel : fuel ≤ 2 ^ 64) :
     Pr{let z ← LeanVM.experiment (honestProverRom loopProg loopInput longTrace ρ fuel)}[
-      z.1.2 = false] ≤ LeanVM.completenessError fuel :=
+      z.rejected] ≤ LeanVM.completenessError fuel :=
   completeness_le longTrace_valid longTrace_budget hρ hfuel
 
 /-! ### The negative case -/

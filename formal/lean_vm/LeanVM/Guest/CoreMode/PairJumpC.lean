@@ -40,7 +40,7 @@ theorem writtenC_skips {p p' : List Stmt} (hn : Skips stopL p p') {es : List Ev}
   rcases writtenC_append hx with h | ⟨e, he, hw⟩
   · exact h
   · obtain ⟨b, hb, rfl⟩ := List.mem_map.mp he
-    exact absurd hw (no_writes_of_stopL (has b hb))
+    exact absurd hw (no_atW_of_stopL (has b hb))
 
 /-- An event that is no atom and no call adds nothing to `WrittenC`. -/
 theorem writtenC_noAtom {e : Ev} (he : ∀ a, e ≠ .atom a) (hc : ∀ f a r, e ≠ .call f a r) {pre : List Ev} {x : K}

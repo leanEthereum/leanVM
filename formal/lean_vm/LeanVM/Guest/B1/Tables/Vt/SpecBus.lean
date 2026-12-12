@@ -1,7 +1,7 @@
 /-
   LeanVM.Guest.B1.Tables.Vt.SpecBus
 
-  The specification's bus after the GKR walk (`busRest`) as a run: it reads the five framework
+  The specification's bus after the GKR walk (`busRest`) as a run: it reads the four framework
   words and returns the bus result `vtBus`.
 -/
 
@@ -16,8 +16,8 @@ import LeanVM.Guest.B1.Common.Run
 
 * `vt_runsTo_const`: a program that leaves every state as it is and returns `a` runs to `a`,
   reading nothing (the check of the bytecode's value, `BytecodeAt`);
-* `vt_runsTo_tableTerms`: `tableTerms` over tables with their evaluations reads the evaluations
-  in turn and returns `termsPure`'s terminal value and claims.
+* `vt_runsTo_tableTerms`: `tableTerms` over tables with their evaluations reads them in turn and
+  returns `termsPure`'s terminal value and claims.
 -/
 
 namespace LeanVM.Guest.B1.Tables
@@ -38,7 +38,7 @@ theorem vt_absorbAll_append (s : Fs) (a b : List E) (t : ℕ) :
     s.absorbAll (a ++ b) t = (s.absorbAll a t).absorbAll b t := by
   simp [Fs.absorbAll, List.foldl_append]
 
-/-- **The table loop as a run.** -/
+/-- **The table loop as a run**: each table's evaluations read in turn. -/
 theorem vt_runsTo_tableTerms (cp fp point : List E) :
     ∀ (pairs : List ((Table × ℕ × List Form × E) × List E)) (cursor : ℕ) (final : E)
       (claims : List ColumnClaim) (s : Fs), (∀ p ∈ pairs, p.2.length = p.1.1.width) →
@@ -95,13 +95,13 @@ def vtBusClaims (layout : Layout) (point memory : List E) (mf bf : E) : List Col
 
 /-- The push side's fingerprints. -/
 def vtFpPush (layout : Layout) (weights point memory : List E) (share : E) : List E :=
-  fingerprints weights memory (point.take layout.logMemory) (point.take layout.logBytecode) share
-    (Verifier.gpow 0) 1 1
+  fingerprints weights memory (point.take layout.logMemory) (point.take layout.logBytecode)
+    share (Verifier.gpow 0) 1 1
 
 /-- The pull side's fingerprints. -/
 def vtFpPull (layout : Layout) (weights point memory : List E) (mf bf share : E) : List E :=
-  fingerprints weights memory (point.take layout.logMemory) (point.take layout.logBytecode) share
-    (Verifier.gpow (2 ^ layout.logBytecode - 1)) mf bf
+  fingerprints weights memory (point.take layout.logMemory) (point.take layout.logBytecode)
+    share (Verifier.gpow (2 ^ layout.logBytecode - 1)) mf bf
 
 /-- The forms and total after the push side. -/
 def vtAcc0 (layout : Layout) (weights : List E) (beta : E) (point memory : List E) (share tv : E) :
@@ -136,8 +136,8 @@ def vtBus (layout : Layout) (weights : List E) (beta : E) (point treeValues memo
       (vtAcc2 layout weights beta point memory mf bf share (treeValues.getD 0 0)
         (treeValues.getD 1 0) (treeValues.getD 2 0)).2]⟩
 
-/-- **`busRest` as a run**: the four framework words, then the bytecode share's run (`bcWords`, to
-the share, the point and the value `bv`, which `ev` accepts). -/
+/-- **`busRest` as a run**: the four framework words, then the bytecode share's run (`bcWords`,
+to the share, the point and the value `bv`, which `ev` accepts). -/
 theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (layout : Layout)
     (weights : List E) (beta : E) (point treeValues : List E) (memory : List E)
     (hm : memory.length = 2) (mf bf share bv : E) (slots bcWords : List E) (s s' : Fs)
@@ -158,8 +158,8 @@ theorem vt_busRest_run (ev : List K → List E → E → VerifierProgram Unit) (
   have h5 := vt_runsTo_const (p := ev layout.bytecode (point.take layout.logBytecode ++ slots) bv)
     hbv s'
   have h6 := runsTo_ret (vtBus layout weights beta point treeValues memory mf bf share slots bv) s'
-  have hx : memory ++ [mf, bf] ++ bcWords =
-      memory ++ ([mf] ++ ([bf] ++ (bcWords ++ ([] ++ [])))) := by simp
+  have hx : memory ++ [mf, bf] ++ bcWords = memory ++ ([mf] ++ ([bf] ++ (bcWords ++ ([] ++ [])))) := by
+    simp
   rw [hx]
   unfold busRest
   exact h1.bind (h2.bind (h3.bind (hsh.bind (h5.bind h6))))

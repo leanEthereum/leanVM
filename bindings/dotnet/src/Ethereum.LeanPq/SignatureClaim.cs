@@ -1,13 +1,13 @@
 namespace Ethereum.PostQuantum;
 
-/// <summary>A claim proven by an <see cref="Aggregate"/>: the 32-byte public key signed the 32-byte message.</summary>
+/// <summary>A claim proven by an <see cref="Aggregate"/>: the 36-byte public key signed the 36-byte message.</summary>
 public sealed class SignatureClaim : IEquatable<SignatureClaim>
 {
     private readonly byte[] _publicKey;
     private readonly byte[] _message;
 
     /// <summary>Creates a claim from a copy of the public key and message.</summary>
-    /// <exception cref="ArgumentException">The public key or message is not 32 bytes.</exception>
+    /// <exception cref="ArgumentException">The public key is not 36 bytes or the message is not 36 bytes.</exception>
     public SignatureClaim(ReadOnlySpan<byte> publicKey, ReadOnlySpan<byte> message)
     {
         Native.RequireLength(publicKey, LeanPq.PublicKeyLength, nameof(publicKey));
@@ -16,13 +16,13 @@ public sealed class SignatureClaim : IEquatable<SignatureClaim>
         _message = message.ToArray();
     }
 
-    /// <summary>The 32-byte public key.</summary>
+    /// <summary>The 36-byte public key.</summary>
     public ReadOnlySpan<byte> PublicKey => _publicKey;
 
-    /// <summary>The 32-byte message.</summary>
+    /// <summary>The 36-byte message.</summary>
     public ReadOnlySpan<byte> Message => _message;
 
-    /// <summary>Writes this claim's 64-byte <c>pk|msg</c> record.</summary>
+    /// <summary>Writes this claim's 72-byte <c>pk|msg</c> record.</summary>
     internal void WriteRecord(Span<byte> record)
     {
         _publicKey.CopyTo(record);

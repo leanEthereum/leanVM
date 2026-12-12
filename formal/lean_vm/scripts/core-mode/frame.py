@@ -6,15 +6,17 @@ import collections
 
 ENV_DEPTH = 14          # `Exec.envDepth`: frame offsets below 2^13 kept
 HQ_SHIFT = 2 ** 14      # `hqKey q o = q * 2^14 + o`
-KECCAK_N = {'.one': 1, '.two': 2, '.all': 13}
 
 
 class Fail(Exception):
     pass
 
 
-def keccakIns(m0, m1, m2, m3, tail, b8, cap):
-    return [m0, m1, m2, m3, tail, tail + 1, tail + 2, tail + 3, b8, cap, cap + 1, cap + 2, cap + 3]
+def keccakReads(m0, m1, m2, m3, tail, b8, cap, x0, x1):
+    """The seventeen cells a `KECCAK` reads (`Guest.keccakIns`, `CoreMode.keccakMask`)."""
+    return [m0, m1, m2, m3] + [tail + k for k in range(4)] + [b8] + [cap + k for k in range(4)] + [x0, x0 + 1, x1, x1 + 1]
+
+
 
 
 # ------------------------------------------------------------------ ExecCore's step (a mirror)
@@ -182,6 +184,8 @@ class Walk:
         self.loads = collections.Counter()
         self.used = set()
         self.cutAt = set(); self.cutSt = {}; self.probe = None
+        # a placed `KECCAK`'s out cells the joined state, before the offset's hints, does not know written (`freshF`)
+        self.fresh = set()
 
     def fail(self, *why):
         raise Fail(why)
@@ -312,6 +316,7 @@ class Walk:
         elif op == 'deref':
             p, o, c, mode = a
             self.reqW(A, p, i)
+            A0w = set(A.w)
             ps = env0.get(p)
             # (`ownW`: through a cell holding `fp·g^e`, the frame's own cell `e + o` written)
             own = ps is not None and ps[0] == 'fpg' and ps[1] + o < 2 ** 30 and ps[1] + o in A.w
@@ -330,13 +335,15 @@ class Walk:
             if mode == '.cell' and ps is not None and ps[0] == 'fpg' and ps[1] + o < 2 ** 30:
                 # through a cell holding `fp·g^e`: own cell `e + o` holds `[c]`, written once `c` is, and `c` once it
                 # is (`nextF`)
-                if okKey(ps[1] + o): A.cp[ps[1] + o] = c
-                if c in A.w: self.addW(A, ps[1] + o)
-                elif own: self.addW(A, c)
+                e = ps[1] + o
+                ew = e in A0w
+                if okKey(e): A.cp[e] = c
+                if c in A.w: self.addW(A, e)
+                elif ew: self.addW(A, c)
         elif op == 'keccak':
-            m0, m1, m2, m3, tail, b8, cap, out = a[:8]
-            for o in keccakIns(m0, m1, m2, m3, tail, b8, cap): self.reqW(A, o, i)
-            for j in range(KECCAK_N[a[10]]): self.addW(A, out + j)
+            m0, m1, m2, m3, tail, b8, cap, out, x0, x1, f = a
+            for o in keccakReads(m0, m1, m2, m3, tail, b8, cap, x0, x1): self.reqW(A, o, i)
+            for k in range(f.out_count()): self.addW(A, out + k)
         else:
             self.fail('op', i, op)
         facts, env, mem = nonJump(F, self.entry + i, A.st, op, a)
@@ -366,7 +373,7 @@ class Walk:
             for pc in pcs:
                 G = self.sigs.get(pc)
                 if G is None: self.fail('sig', i, pc)
-                for o in G[0]: self.req((q, o) in A.hq, 'entry', i, (q, o))
+                for o in G[0]: self.req((q, o) in A.hq, 'entry', i, (q, o), pc)
                 if G[1] is not None: self.req((q, G[1]) in A.hs and (q, G[1]) in A.hq, 'self', i, (q, G[1]))
                 rets = set(G[2]) if rets is None else rets & set(G[2])
             if not succ: self.fail('callret', i)
@@ -401,8 +408,8 @@ class Walk:
 
     def run(self, code):
         F = self.F
-        cur = FS(XSt(dict(F.env)), set(self.sig[0]) | ({self.sig[1]} if self.sig[1] is not None else set()),
-                 set(), set(), set(), {}, {})
+        ent = set(self.sig[0]) | ({self.sig[1]} if self.sig[1] is not None else set())
+        cur = FS(XSt(dict(F.env)), ent, set(), set(), set(), {}, {})
         if F.fpOne: pass
         pend = []   # groups [ts, state]
         for i, (op, a) in enumerate(code):
@@ -434,6 +441,8 @@ class Walk:
                 cur.st = XSt(cur.st.env)
             if cur is None: continue
             A = cur
+            if op == 'keccak' and a[10].place is not None:
+                self.fresh.update(o for o in (a[7], a[7] + 1) if o not in A.w)
             self.stepHints(i, A, self.hints.get(i, []))
             for o in self.nzr.get(i, []): self.addNz(A, o)
             if op != 'jump':

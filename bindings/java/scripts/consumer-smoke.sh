@@ -72,10 +72,10 @@ public final class Main {
         Module module = LeanPq.class.getModule();
         check(module.isNamed() && module.isNativeAccessEnabled(), "org.ethereum.leanpq must be a named module with native access");
 
-        byte[] message = filled(0x42);
-        byte[] other = filled(0x43);
-        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(filled(1), 0, 15);
-             SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(filled(2))) {
+        byte[] message = filled(36, 0x42);
+        byte[] other = filled(36, 0x43);
+        try (XmssSecretKey xmss = XmssSecretKey.fromSeedPruned(filled(32, 1), 0, 15);
+             SphincsSecretKey sphincs = SphincsSecretKey.fromSeed(filled(32, 2))) {
             byte[] xmssSignature = xmss.sign(message, 0);
             check(LeanPq.xmssVerify(xmss.publicKey(), message, xmssSignature), "leanXMSS signature must verify");
             check(!LeanPq.xmssVerify(xmss.publicKey(), other, xmssSignature), "leanXMSS signature must not verify another message");
@@ -108,8 +108,8 @@ public final class Main {
         System.out.println("signed and verified with leanXMSS and leanSPHINCS, aggregated both");
     }
 
-    private static byte[] filled(int value) {
-        byte[] bytes = new byte[32];
+    private static byte[] filled(int length, int value) {
+        byte[] bytes = new byte[length];
         Arrays.fill(bytes, (byte) value);
         return bytes;
     }

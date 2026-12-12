@@ -472,7 +472,8 @@ instance : Parse BatchingHints where
 /-- A node's witness: the children, the signatures, the DA matrix, the batching's hints. -/
 def parseNodeWitness : Array ℕ → ℕ → Option (NodeWitness × ℕ) :=
   via (fun w : NodeWitness ↦ ((((w.children, w.xmssSignatures), w.sphincsSignatures),
-      w.daMatrix), w.batchingHints)) fun y ↦ ⟨y.1.1.1.1, y.1.1.1.2, y.1.1.2, y.1.2, y.2⟩
+      w.daMatrix), w.batchingHints)) fun y ↦
+    ⟨y.1.1.1.1, y.1.1.1.2, y.1.1.2, y.1.2, y.2⟩
 
 instance : Parse NodeWitness where
   parse := parseNodeWitness

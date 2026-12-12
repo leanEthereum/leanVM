@@ -1,6 +1,6 @@
 module
 
-public import Common.Indiff.Main
+public import Common.Indiff
 public import Common.Defs
 
 @[expose] public section
