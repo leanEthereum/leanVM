@@ -5,7 +5,6 @@ import LeanVM.Guest.B1.Fs.Message
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.HelperTables
-import LeanVM.Guest.B1.Whir.Round
 import LeanVM.Guest.B1.Whir.RoundComplete
 import LeanVM.Guest.B1.Whir.Loops
 import LeanVM.Guest.B1.Whir.SqLoop
@@ -110,7 +109,6 @@ import LeanVM.Guest.B1.Whir.Config
 import LeanVM.Guest.B1.Whir.FinishSplit
 import LeanVM.Guest.B1.Whir.Flat
 import LeanVM.Guest.B1.Whir.Flatness
-import LeanVM.Guest.B1.Whir.Folds
 import LeanVM.Guest.B1.Whir.HelperT
 import LeanVM.Guest.B1.Whir.Interface
 import LeanVM.Guest.B1.Whir.InterfaceW
@@ -314,7 +312,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Whir.FinishSplit, []),
     (`LeanVM.Guest.B1.Whir.Flat, []),
     (`LeanVM.Guest.B1.Whir.Flatness, []),
-    (`LeanVM.Guest.B1.Whir.Folds, []),
     (`LeanVM.Guest.B1.Whir.HelperT, []),
     (`LeanVM.Guest.B1.Whir.Interface, []),
     (`LeanVM.Guest.B1.Whir.InterfaceW, []),
