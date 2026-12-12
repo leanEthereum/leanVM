@@ -16,7 +16,7 @@ public import LeanVM.Guest.B1.Main.Interface
 public import LeanVM.Guest.Exact.Free
 public import LeanVM.Guest.B1.Main.BatchPops
 public import LeanVM.Guest.B1.Fs.LeafPlaced
-public import LeanVM.Guest.B1.Opening.QueriesPlacedD1
+public import LeanVM.Guest.B1.Common.RunsInj
 import LeanVM.Guest.B1.Bits.GrindWin
 import LeanVM.Guest.Memory.SizeTotal
 import LeanVM.Guest.ValRef
