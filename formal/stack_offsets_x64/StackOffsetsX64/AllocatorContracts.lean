@@ -50,7 +50,7 @@ theorem ScratchFrame.trans {s t u : MachineData} (first : ScratchFrame s t) (sec
 
 /-- The bytes after `count` eight-byte stores of zero from `dst` (`fillWords`): zero in `[dst, dst + 8 * count)`,
 when that range ends at or below `2 ^ 64`, and as before elsewhere. -/
-theorem fillWordsZeroGet (m : DataMem) (dst : BitVec 64) (count : Nat) (inRange : dst.toNat + 8 * count ≤ 2 ^ 64)
+private theorem fillWordsZeroGet (m : DataMem) (dst : BitVec 64) (count : Nat) (inRange : dst.toNat + 8 * count ≤ 2 ^ 64)
     (address : BitVec 64) :
     (fillWords m dst 0#64 count).get? address =
       if dst.toNat ≤ address.toNat ∧ address.toNat < dst.toNat + 8 * count then some 0 else m.get? address := by
