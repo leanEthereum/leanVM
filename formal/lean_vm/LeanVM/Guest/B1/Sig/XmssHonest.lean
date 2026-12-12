@@ -37,7 +37,7 @@ import Mathlib.Tactic.Ring
 `xHonest` gives each name the word an honest run holds for a key `pk`, a message `m` and a
 signature `sig`, over a memory `rd`, the byte table at `bb` and the claim at `p`: the hints'
 words (the claim's hint, the index's shifts and windows, the grid and its edges, the
-randomizer, the digit groups, the siblings, the Q cells, the walked chains' starts), the range
+randomizer, the digit groups, the siblings, the Q cells, the chains' starts), the range
 checks' words from memory, the codeword's products and encodings, and each `KECCAK`'s
 written words, the cells of the value its hash is: a chain's steps on the arm its group takes
 (`xhChainAt`), the path's nodes (`xhNode`), `canonical_claim`'s rows and the value reads (the
@@ -159,6 +159,7 @@ noncomputable def xHonest (rd : Reader) (bb p : E) (pk : LeanXmss.PublicKeyField
   | .dig j => if j = 0 then xhEnc pk m sig 15 else xhEnc pk m sig 17
   | .grp g => gen ^ xhByte pk m sig g
   | .rc g j => rangeW rd (xhByte pk m sig g) j
+  | .start k => (valueCells (xhChainAt pk m sig (k / 2) 0)).getD (k % 2) 0
   | .cv i v u => if v = xhByte pk m sig (i / 4) then
       (valueCells (xhChainAt pk m sig i (u / 2))).getD (u % 2) 0 else 0
   | .prod g => gen ^ ∑ j ∈ Finset.range (g + 1), digitSum4 (xhByte pk m sig j)
@@ -623,18 +624,22 @@ theorem xh_node
     · rename_i h32
       exact hp _ _ 0 (by simpa [Tm.eval, h32, slotValue] using hw2)
 
-/-- The honest chain slot `u` on the arm its group takes: the value `u / 2` steps past the digit. -/
+/-- The honest chain slot pair `k` on the arm its group takes: the value `k` steps past the digit,
+the start at `k = 0`. -/
 theorem xh_cvSlot {i : ℕ} (k : ℕ) :
-    slotValue (xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) (2 * k)))
-        (xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) (2 * k + 1))) =
+    slotValue ((xSlot i (xhByte pk m sig (i / 4)) (2 * k)).eval (xHonest rd bb p pk m sig))
+        ((xSlot i (xhByte pk m sig (i / 4)) (2 * k + 1)).eval (xHonest rd bb p pk m sig)) =
       HashSig.littleEndianBytes 18 (xhChainAt pk m sig i k) ∧
-      SlotTail (xHonest rd bb p pk m sig (.cv i (xhByte pk m sig (i / 4)) (2 * k + 1))) := by
-  have e0 : 2 * k / 2 = k := by omega
-  have e1 : (2 * k + 1) / 2 = k := by omega
-  have f0 : 2 * k % 2 = 0 := by omega
-  have f1 : (2 * k + 1) % 2 = 1 := by omega
-  simp only [xHonest, e0, e1, f0, f1, ↓reduceIte]
-  exact valueCells_slot _
+      SlotTail ((xSlot i (xhByte pk m sig (i / 4)) (2 * k + 1)).eval (xHonest rd bb p pk m sig)) := by
+  rcases Nat.eq_zero_or_pos k with rfl | hk
+  · simp only [xSlot, Nat.mul_zero, Nat.zero_add, Nat.add_zero, show (0 : ℕ) < 2 by omega,
+      show (1 : ℕ) < 2 by omega, ↓reduceIte, Tm.eval, xHonest, show 2 * i / 2 = i by omega,
+      show (2 * i + 1) / 2 = i by omega, show 2 * i % 2 = 0 by omega, show (2 * i + 1) % 2 = 1 by omega]
+    exact valueCells_slot _
+  · simp only [xSlot, show ¬ 2 * k < 2 by omega, show ¬ 2 * k + 1 < 2 by omega, ↓reduceIte, Tm.eval, xHonest,
+      show 2 * k / 2 = k by omega, show (2 * k + 1) / 2 = k by omega, show 2 * k % 2 = 0 by omega,
+      show (2 * k + 1) % 2 = 1 by omega]
+    exact valueCells_slot _
 
 /-- Chain `i`'s end is its value walked from its digit to the top. -/
 theorem xh_tip {i : ℕ} (hi : i < LeanXmss.chainCount) :

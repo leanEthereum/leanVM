@@ -15,7 +15,7 @@ import LeanVM.Protocol.KeccakHash
 
 A reference function (`XmssRef`, `SphincsRef`, `SpLayerRef`) names the words of a guest function's
 variables. The hinted ones carry the signature (`XmssSig`, `SphincsSig`): its randomizer, its
-chain starts (`cv i v 0`, `cv i v 1`, the hinted run of chain `i` in arm `v` of its dispatch), its
+chain starts (`start k`, chain `i`'s at `k = 2 i, 2 i + 1`, hinted in one run), its
 siblings, its FORS secrets, its counters, and the key grids whose cells hold the chain ends a
 digit at its top leaves unwalked.
 
@@ -79,8 +79,10 @@ inductive XName where
   | rc (g j : ℕ)
   /-- `powers[s]`. -/
   | pow (s : ℕ)
-  /-- Slot cell `u` of chain `i` in arm `v` of its group's dispatch: `u = 0, 1` the hinted start
-  (`wots_chain`'s `run`), then each step's fresh slot. -/
+  /-- `starts[k]`, every chain's hinted start (`wots_chain`): chain `i`'s at `k = 2 i, 2 i + 1`. -/
+  | start (k : ℕ)
+  /-- Slot cell `u` of chain `i` in arm `v` of its group's dispatch, `u ≥ 2`: each step's fresh
+  slot. -/
   | cv (i v u : ℕ)
   /-- `digit_product` and the encoding's cell after group `g`. -/
   | prod (g : ℕ)
@@ -197,7 +199,10 @@ inductive LName where
   /-- `digits[i]`, digit `i` in the exponent (`sp_digits`), and its range check. -/
   | dig (i : ℕ)
   | rc (i k : ℕ)
-  /-- Slot cell `u` of chain `i` in arm `v` of its digit's dispatch: `u = 0, 1` the hinted start. -/
+  /-- `starts[k]`, every chain's hinted start (`wots_chain`): chain `i`'s at `k = 2 i, 2 i + 1`. -/
+  | start (k : ℕ)
+  /-- Slot cell `u` of chain `i` in arm `v` of its digit's dispatch, `u ≥ 2`: each step's fresh
+  slot. -/
   | cv (i v u : ℕ)
   /-- `digit_product` and the encoding's cell after digit `i`. -/
   | prod (i : ℕ)

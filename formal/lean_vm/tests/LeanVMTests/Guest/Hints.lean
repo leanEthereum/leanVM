@@ -9,7 +9,7 @@ of each, the node's own entries in full, and the signature's entries as `lean_xm
 them out (its claim's hint, 21 cells, its leaf index shifted by each multiple of 8 and
 those windows, the windows' parts of the nodes' address words, the one-time public key's grid and
 edges, the path's 32 siblings in one push, the randomizer, its 18 digit groups in one push, then
-the starts of the chains it walks, a push each). The signature is not a valid one: the generator
+every chain's start in one push). The signature is not a valid one: the generator
 computes what an honest run pops, whatever it is given. The address and tree words and the key
 grids' shapes, against the values `lean_xmss_q`, `tree_word` and `key_grid` give. And the
 coverage planner on claims held twice: by a raw signature and two children, and by both children.
@@ -50,8 +50,7 @@ test_runs runs := [
       [("meta", 1), ("fiat_shamir_iv", 1), ("signers_split", 1), ("claims", 1), ("raw_index", 1),
         ("lx_claim", 1), ("lx_index", 1), ("lx_windows", 1), ("lx_q", 1), ("lx_stream", 1),
         ("lx_stream_edges", 1), ("lx_sibs", 1), ("lx_rand", 1), ("lx_digits", 1),
-        ("wots_chain", (get "wots_chain").length), ("leaf_defer", 1), ("da_pick", 1)] &&
-    0 < (get "wots_chain").length),
+        ("wots_chain", 1), ("leaf_defer", 1), ("da_pick", 1)]),
   ("the node's own entries", fun _ ↦
     get "meta" == [[count 1, count 0, count 1, count 0, count 0, count 0, count 0, count 0]] &&
     get "fiat_shamir_iv" == [digestCells iv] &&
@@ -75,12 +74,12 @@ test_runs runs := [
   ("an address word and a tree word", fun _ ↦
     indexWord 0x8000 == ofK (K.ofLane 0x0080000000000000) && indexWord 0 == 0 &&
     treeWord 0x123456 == ofK (K.ofLane 0x563412)),
-  -- The randomizer `7`: its first 16 bytes, then bytes 16 and 17 in the exponent. Each walked
-  -- chain's start is a chain's value, in chain order.
+  -- The randomizer `7`: its first 16 bytes, then bytes 16 and 17 in the exponent. The chains'
+  -- starts, chain `i`'s value `i`, in chain order, one push.
   ("the randomizer and the chain starts", fun _ ↦
     get "lx_rand" == [[cellOfBytes [7], count 0, count 0]] &&
-    (get "wots_chain").isSublist ((List.range 72).map fun i ↦
-      bytesCells (HashSig.littleEndianBytes 18 (BitVec.ofNat 144 i)))),
+    get "wots_chain" == [(List.range 72).flatMap fun i ↦
+      bytesCells (HashSig.littleEndianBytes 18 (BitVec.ofNat 144 i))]),
   -- The sibling of every node on the path, from the leaf up, `100 + l` at level `l`, one push.
   ("the path", fun _ ↦
     get "lx_sibs" == [(List.range 32).flatMap fun l ↦

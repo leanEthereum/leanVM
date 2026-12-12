@@ -13,19 +13,29 @@ use super::{MAX_LOG_INV_RATE, MIN_LOG_INV_RATE};
 use fiat_shamir_prover::RATE_SCALARS;
 use fiat_shamir_prover::merkle::hash_to_scalars;
 use lean_da::{CELLS_PER_ROW, DA_MAX_ROWS, LOG_BLOB_SYMBOLS, LOG_CELL_SYMBOLS, LOG_CODEWORD_SYMBOLS};
-use lean_vm_core::constraints::xi_offsets;
-use lean_vm_core::cpu::{
-    KeccakLane, QKECCAK, block_kappa_sources, col_kappa_sources, keccak_value, layout_of, n_xi_powers, to_scalar,
-    xi_form_base,
-};
+use lean_vm_core::cpu::{layout_of, to_scalar};
 use lean_vm_core::keccak::{MIN_SHAPE as KECCAK_MIN_SHAPE, SLOT_LOG};
 use lean_vm_core::leaf::{self, Block, Coord};
 use pcs::ntt::AdditiveNttF64;
 use primitives::field::{F64, F192, g_pow};
 use std::collections::BTreeMap;
-use verifier::QUERY_GRINDING_BITS;
 use verifier::layout::{self, BUS_BITS};
-use verifier::layout::{GLOBAL_COLUMN_BASES, N_TABLES, TABLE_LOG_FLOORS, TABLE_WIDTHS, tables};
+use verifier::layout::{
+    GLOBAL_COLUMN_BASES, KeccakColumn, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS,
+    block_kappa_sources, column_kappa_sources, keccak_column, tables,
+};
+use verifier::{QUERY_GRINDING_BITS, n_xi_powers, xi_form_base, xi_offsets};
+
+/// Where each range starts when ranges of these lengths are laid end to end from 0.
+fn range_starts(lengths: impl IntoIterator<Item = usize>) -> Vec<usize> {
+    let mut end = 0;
+    (lengths.into_iter())
+        .map(|length| {
+            end += length;
+            end - length
+        })
+        .collect()
+}
 
 /// A value as the guest's literal for it: an integer in decimal, a field element as the integer its limbs spell, a
 /// list as `[a, b, ...]`.
@@ -237,12 +247,15 @@ fn constants(ph: &mut Placeholders) {
         ("N_TABLES", &N_TABLES),
         ("NO_TABLE", &N_TABLES),
         ("FLOORS", &TABLE_LOG_FLOORS),
-        ("ETA_OFFSET", &xi_offsets(tables().iter().map(|t| t.n_constraints()))),
-        ("ETA_FORM_BASE", &xi_form_base()),
-        ("N_ETA_POWS", &n_xi_powers()),
+        ("ETA_OFFSET", &xi_offsets(&tables())),
+        ("ETA_FORM_BASE", &xi_form_base(&tables())),
+        ("N_ETA_POWS", &n_xi_powers(&tables())),
         // The column evaluations the prover sends: every column of every table.
         ("TABLE_WIDTHS", &TABLE_WIDTHS),
-        ("TABLE_COL_BASE", &xi_offsets(TABLE_WIDTHS.iter().copied())),
+        (
+            "TABLE_COL_BASE",
+            &GLOBAL_COLUMN_BASES.map(|base| base - NUM_GLOBAL_COLUMNS),
+        ),
         ("N_COL_EVALS", &TABLE_WIDTHS.iter().sum::<usize>()),
         ("TABLE_COLS_CAP", &(TABLE_WIDTHS.iter().max().unwrap() + 1)),
         // The one grind, before each WHIR level's queries.
@@ -311,7 +324,7 @@ fn constants(ph: &mut Placeholders) {
 fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, coord_claims: &[(usize, usize)]) {
     let bks = block_kappa_sources(kbc);
     // Each side's first block, then the end.
-    let sblk = xi_offsets(sides.iter().map(Vec::len).chain([0]));
+    let sblk = range_starts(sides.iter().map(Vec::len).chain([0]));
     assert_eq!(bks.len(), sblk[3], "a kappa source per block");
     // A TABLE block's coordinates, flattened into terms: the guest rebuilds each as
     // `Σ_terms`, so a derived value (an XOR/MUL result, a DEREF store, a JUMP
@@ -379,7 +392,7 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
     ph.list("COORD_FRESH", fresh.clone());
     // A fresh coordinate's place in the run of words the decomposition absorbs, which
     // decides where it waits in the Fiat-Shamir sponge.
-    ph.list("COORD_FRESH_POS", xi_offsets(fresh.clone()));
+    ph.list("COORD_FRESH_POS", range_starts(fresh.clone()));
     ph.set("N_FRESH", fresh.clone().sum::<usize>());
     ph.set("N_BUS_CLAIMS", fresh.sum::<usize>());
     ph.list("COORD_CLAIM_SLOT", coord_claims.iter().map(|c| c.1));
@@ -422,7 +435,7 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
 fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
     // Each column's index among the committed ones.
     let mut committed = 0..;
-    let compact: Vec<Option<usize>> = (col_kappa_sources(kbc).iter())
+    let compact: Vec<Option<usize>> = (column_kappa_sources(kbc).iter())
         .map(|source| source.map(|_| committed.next().unwrap()))
         .collect();
     let compact_col = |column: usize| compact[column].expect("a claim targets a committed column");
@@ -431,11 +444,11 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
         .map(|site| match *site {
             ClaimSite::Framework { column, source } => (POINT_BUF_ZETA, compact_col(column), 0, source),
             // A table column's claim is at its table's chi[..tau].
-            ClaimSite::TableColumn { column, table } => match keccak_value(column) {
+            ClaimSite::TableColumn { column, table } => match keccak_column(column) {
                 None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
-                Some(KeccakLane::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
+                Some(KeccakColumn::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
                 // An output or input word: the Keccak reduction takes its claim.
-                Some(KeccakLane::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
+                Some(KeccakColumn::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
             },
             ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
         })
@@ -490,7 +503,7 @@ fn keccak_placeholders(ph: &mut Placeholders) {
     // `starts[i]..starts[i + 1]` indexes row `i`'s entries of the flat list: each row's
     // offset, then the end.
     let mut lists = |starts: &str, entries: &str, rows: Vec<Vec<usize>>| {
-        ph.set(starts, xi_offsets(rows.iter().map(Vec::len).chain([0])));
+        ph.set(starts, range_starts(rows.iter().map(Vec::len).chain([0])));
         ph.set(entries, rows.concat());
     };
     let bits = |word: u64, n: usize| (0..n).filter(|b| word >> b & 1 == 1).collect::<Vec<_>>();
@@ -606,7 +619,7 @@ fn keccak_window_placeholders(ph: &mut Placeholders, segments: usize) {
     }
     ph.set(
         "KECCAK_IWIN_START",
-        xi_offsets(groups.values().map(Vec::len).chain([0])),
+        range_starts(groups.values().map(Vec::len).chain([0])),
     );
     ph.list("KECCAK_IWIN_FROM", groups.keys().map(|k| k.0));
     ph.list("KECCAK_IWIN_END", groups.keys().map(|k| k.0 + k.1));
@@ -848,7 +861,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
     ph.set("LIG_MIN_LOG_SIZE", minm);
     ph.set("LIG_N_LOG_SIZES", n_log_sizes);
     ph.set("LIG_MIN_SHIFT_INV", F192::from(g_pow(minm).inv()));
-    let cks: Vec<(usize, usize)> = col_kappa_sources(kbc).into_iter().flatten().collect();
+    let cks: Vec<(usize, usize)> = column_kappa_sources(kbc).into_iter().flatten().collect();
     ph.set("N_COMMITTED_COLS", cks.len());
     ph.list("COL_KAPPA_SRC", cks.iter().map(|&(s, _)| s));
     ph.list("COL_KAPPA_ADJ", cks.iter().map(|&(_, a)| a));

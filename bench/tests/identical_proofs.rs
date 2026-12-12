@@ -1,10 +1,10 @@
 //! The stable prover and the experimental one, in every CPU tier this machine runs, give the same proof of the same
 //! statement, byte for byte: three leaves (leanXMSS signatures and blobs, leanSPHINCS signatures, both schemes and
-//! blobs, with enough signatures of each that experimental runs both signature loops as parallel segments), a recursion
-//! node over them, at the four rates, and a second-level node over that node, a leaf and a raw signature; the same
-//! refusal of a forged signature the native pre-check misses; every compiler test program, or the same refusal; a
-//! hand-assembled `DEREF` past the cells its run used; and the same proof or the same fault of hand-assembled `KECCAK`
-//! rows, every valid flag word's among them.
+//! blobs, with 22 signatures of each, the fewest iterations a loop needs to run as parallel segments, which
+//! `loops_of_22_iterations_may_run_as_segments` pins), a recursion node over them, at the four rates, and a
+//! second-level node over that node, a leaf and a raw signature; the same refusal of a forged signature the native
+//! pre-check misses; every compiler test program, or the same refusal; a hand-assembled `DEREF` past the cells its run
+//! used; and the same proof or the same fault of hand-assembled `KECCAK` rows, every valid flag word's among them.
 //! Both trees' thread pools live in this one process, and libtest may run the tests at once: both pools can then be
 //! busy together, and either can take dispatches from several tests, which its dispatch lock serializes.
 
@@ -32,17 +32,17 @@ fn proofs<P: Prover>() -> ([Vec<u8>; 5], Option<AggregateError>) {
         .collect();
     let blobs = lean_da::BlobMatrix::build(symbols.as_chunks().0).unwrap();
     let (xmss, sphincs) = (
-        signers_cache::get_signers::<P>(23),
-        signers_cache::get_lean_sphincs_signers::<P>(20),
+        signers_cache::get_signers::<P>(26),
+        signers_cache::get_lean_sphincs_signers::<P>(23),
     );
     let left = aggregate(&[], xmss[..3].to_vec(), vec![], Some(&blobs), 1).unwrap();
     let right = aggregate(&[], vec![], sphincs[..1].to_vec(), None, 2).unwrap();
-    let mixed = aggregate(&[], xmss[3..22].to_vec(), sphincs[1..].to_vec(), Some(&blobs), 3).unwrap();
+    let mixed = aggregate(&[], xmss[3..25].to_vec(), sphincs[1..].to_vec(), Some(&blobs), 3).unwrap();
     let children = [left.clone(), right.clone(), mixed.clone()];
     let node = aggregate(&children, vec![], vec![], None, 4).unwrap();
     // The node's carried deferred claim is at a non-zero point, unlike a leaf's.
     let children = [node.clone(), right.clone()];
-    let top = aggregate(&children, xmss[22..].to_vec(), vec![], None, 1).unwrap();
+    let top = aggregate(&children, xmss[25..].to_vec(), vec![], None, 1).unwrap();
     // A leanXMSS signature with its last path node changed: the native pre-check passes, the guest fails.
     let (pk, message, signature) = &xmss[0];
     let mut bytes = signature.to_bytes();

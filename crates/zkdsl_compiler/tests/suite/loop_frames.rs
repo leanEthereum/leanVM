@@ -1,5 +1,5 @@
-use crate::common::compile;
-use lean_vm_core::cpu::{execute, prove, verify};
+use crate::common::{compile, prove_and_verify};
+use lean_vm_core::cpu::execute;
 use primitives::field::{F64, F192, g_pow};
 use verifier::layout::{OP_DEREF, OP_MUL};
 use zkdsl_compiler::parse;
@@ -53,8 +53,7 @@ def main():
         let public = [F192::from(sum), F192::from(g_pow(end))];
         assert!(execute(&program, &[], public).unwrap().unconstrained_reads.is_empty());
         if end == 9 {
-            let (proof, _) = prove(&program, &[], public, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-            verify(&program, &public, &proof).unwrap();
+            prove_and_verify(source, &[], public);
         }
     }
 }
@@ -123,10 +122,10 @@ def main():
 "#;
     let public = [F192::ZERO, g_pow(2).into()];
     for bound in ["GEN ** 2", "public[GEN]"] {
-        let program = compile(&parse(&source.replace("STOP", bound)).unwrap());
+        let source = source.replace("STOP", bound);
+        let program = compile(&parse(&source).unwrap());
         assert!(execute(&program, &[], public).unwrap().unconstrained_reads.is_empty());
-        let (proof, _) = prove(&program, &[], public, lean_vm_core::pcs::TEST_LOG_INV_RATE).unwrap();
-        verify(&program, &public, &proof).unwrap();
+        prove_and_verify(&source, &[], public);
     }
 }
 
