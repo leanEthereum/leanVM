@@ -20,8 +20,8 @@ A level's compiled descent (`descRevC`) without its repeated work, the decoder a
   `P_j` folded by round `j`, `foldsAC_concat`), round `j` decodes `P_j` and its agreement set
   reads `P_{j+1}` (`agreeF_foldStep`).
 * `Ŵ` on the domain by additivity, from `hatTable` built once (`Fast.Additive`).
-* The decoder `dec` is any function with one-error decoding's answers on the descent's calls
-  (`DecSpec`), `newtonDecC` among them.
+* The decoder `dec` is any function with decoding by interpolation's answers on the descent's
+  calls (`DecSpec`), `interpDecC` among them.
 
 `descRevF_eq`: a level's fast descent is `descRevC`'s for such a decoder. The levels are chained
 in `Extraction/AS/Lift.lean` (`descTraceFL`).
@@ -34,22 +34,22 @@ open LeanVM.Parameters LeanVM.Prover LeanVM.Protocol.Verifier LeanVM.Protocol.Wh
 @[expose] public section
 
 /-- A decoder `dec n d m QA cols`: the word `QA` of `2^(m+1)` lanes on `n` columns decoded at
-degree `d` on the agreement set `cols`, as `newtonDecC`. -/
+degree `d` on the agreement set `cols`, as `interpDecC`. -/
 abbrev Decoder := (n d m : ℕ) → AV → List (Fin n) → Option AV
 
-/-- **The decoder's contract**: `newtonDecC`'s answer where the descent calls it, on
+/-- **The decoder's contract**: `interpDecC`'s answer where the descent calls it, on
 `2^(κ+R) < 2^64` columns, a word of `2^(κ+R)` columns and increasing columns. -/
 def DecSpec (dec : Decoder) : Prop :=
   ∀ κ R d m (QA : AV) (cols : List (Fin (2 ^ (κ + R)))), κ + R < 64 → QA.size = 2 ^ (κ + R) →
-    cols.Pairwise (· < ·) → dec (2 ^ (κ + R)) d m QA cols = newtonDecC (2 ^ (κ + R)) d m QA cols
+    cols.Pairwise (· < ·) → dec (2 ^ (κ + R)) d m QA cols = interpDecC (2 ^ (κ + R)) d m QA cols
 
 /-! ## Within a level -/
 
 /-- One fold of every column. -/
-def foldStep (n : ℕ) (r : FoldRound) (QA : AV) : AV :=
-  Array.ofFn fun x : Fin n ↦ foldCA (ptE x) r (QA.getD x #[])
+def foldStep (n : ℕ) (r : E) (QA : AV) : AV :=
+  Array.ofFn fun x : Fin n ↦ foldCA r (QA.getD x #[])
 
-theorem foldsAC_concat (n : ℕ) (rs : List FoldRound) (r : FoldRound) (OA : AV) :
+theorem foldsAC_concat (n : ℕ) (rs : List E) (r : E) (OA : AV) :
     foldsAC n (rs ++ [r]) OA = foldStep n r (foldsAC n rs OA) := by
   unfold foldsAC foldStep
   refine congrArg Array.ofFn (funext fun x ↦ ?_)
@@ -58,13 +58,13 @@ theorem foldsAC_concat (n : ℕ) (rs : List FoldRound) (r : FoldRound) (OA : AV)
 
 /-- The prefix folds, last first: `[P_k, …, P_0]` for the rounds `[r_{k-1}, …, r_0]`, `P_0` the
 word's `n` columns. -/
-def foldsRev (n : ℕ) (OA : AV) : List FoldRound → List AV
+def foldsRev (n : ℕ) (OA : AV) : List E → List AV
   | [] => [Array.ofFn fun x : Fin n ↦ OA.getD x #[]]
   | r :: rrev =>
     let Ps := foldsRev n OA rrev
     foldStep n r (Ps.headD #[]) :: Ps
 
-theorem foldsRev_eq (n : ℕ) (OA : AV) : ∀ rrev : List FoldRound,
+theorem foldsRev_eq (n : ℕ) (OA : AV) : ∀ rrev : List E,
     ∃ Ps : List AV, foldsRev n OA rrev = foldsAC n rrev.reverse OA :: Ps ∧
       Ps.length = rrev.length
   | [] => ⟨[], rfl, rfl⟩
@@ -83,33 +83,33 @@ def agreeF (n m : ℕ) (VA P : AV) : List (Fin n) :=
       let b := px.getD k 0
       decide (a = b)
 
-theorem agreeF_foldStep (n m : ℕ) (r : FoldRound) (VA QA : AV) :
+theorem agreeF_foldStep (n m : ℕ) (r : E) (VA QA : AV) :
     agreeF n m VA (foldStep n r QA) = agreeC n m r VA QA := by
   unfold agreeF agreeC foldStep
   refine congrArg (List.filter · _) (funext fun x ↦ ?_)
   rw [Array.getD_ofFn _ x.isLt]
 
-theorem size_foldsAC (n : ℕ) (rs : List FoldRound) (OA : AV) : (foldsAC n rs OA).size = n :=
+theorem size_foldsAC (n : ℕ) (rs : List E) (OA : AV) : (foldsAC n rs OA).size = n :=
   Array.size_ofFn
 
-theorem pairwise_agreeC (n m : ℕ) (r : FoldRound) (VA QA : AV) :
+theorem pairwise_agreeC (n m : ℕ) (r : E) (VA QA : AV) :
     (agreeC n m r VA QA).Pairwise (· < ·) :=
   (List.pairwise_lt_finRange n).filter _
 
 /-- **The descent within a level, fast form** (`descRevC`), on the prefix folds
 `[P_{j+1}, P_j, …, P_0]`. -/
-def descRevF (dec : Decoder) (n d A ℓ : ℕ) : List AV → ℕ → AV → Option (ℕ × AV)
+def descRevF (dec : Decoder) (n d A : ℕ) : List AV → ℕ → AV → Option (ℕ × AV)
   | P :: QA :: Ps, m, VA =>
     let cols := agreeF n m VA P
-    if A - (ℓ - (Ps.length + 1)) ≤ cols.length then
-      (dec n d m QA cols).bind fun TA ↦ descRevF dec n d A ℓ (QA :: Ps) (m + 1) TA
+    if A ≤ cols.length then
+      (dec n d m QA cols).bind fun TA ↦ descRevF dec n d A (QA :: Ps) (m + 1) TA
     else none
   | _, m, VA => some (m, VA)
 
 theorem descRevF_eq {dec : Decoder} (hdec : DecSpec dec) {κ R : ℕ} (h : κ + R < 64)
-    (d A ℓ : ℕ) (OA : AV) : ∀ (rrev : List FoldRound) (m : ℕ) (VA : AV),
-      descRevF dec (2 ^ (κ + R)) d A ℓ (foldsRev (2 ^ (κ + R)) OA rrev) m VA =
-        descRevC (2 ^ (κ + R)) d A ℓ OA rrev m VA
+    (d A : ℕ) (OA : AV) : ∀ (rrev : List E) (m : ℕ) (VA : AV),
+      descRevF dec (2 ^ (κ + R)) d A (foldsRev (2 ^ (κ + R)) OA rrev) m VA =
+        descRevC (2 ^ (κ + R)) d A OA rrev m VA
   | [], m, VA => rfl
   | r :: rrev, m, VA => by
     obtain ⟨Ps, hP, hl⟩ := foldsRev_eq (2 ^ (κ + R)) OA rrev
@@ -117,21 +117,17 @@ theorem descRevF_eq {dec : Decoder} (hdec : DecSpec dec) {κ R : ℕ} (h : κ + 
         foldStep (2 ^ (κ + R)) r (foldsAC (2 ^ (κ + R)) rrev.reverse OA) ::
           foldsAC (2 ^ (κ + R)) rrev.reverse OA :: Ps := by
       rw [foldsRev, hP, List.headD_cons]
-    rw [hr, descRevF, descRevC, agreeF_foldStep, hl,
+    rw [hr, descRevF, descRevC, agreeF_foldStep,
       hdec κ R d m _ _ h (size_foldsAC _ _ _) (pairwise_agreeC _ _ _ _ _)]
     refine ite_congr rfl (fun _ ↦ ?_) fun _ ↦ rfl
     refine congrArg (Option.bind _) (funext fun TA ↦ ?_)
     rw [← hP]
-    exact descRevF_eq hdec h d A ℓ OA rrev (m + 1) TA
+    exact descRevF_eq hdec h d A OA rrev (m + 1) TA
 
 /-! ## The levels' shapes -/
 
-theorem lvC_le (μ R i : ℕ) : (lvC μ R i).1 + (lvC μ R i).2.1 ≤ 64 := by
-  unfold lvC
-  dsimp only
-  split_ifs with h
-  · exact h.1
-  · decide
+theorem lvC_le (μ R i : ℕ) : (lvC μ R i).1 + (lvC μ R i).2.1 ≤ 64 :=
+  (LeanVM.Protocol.Whir.Params.codesOf μ R i).h64
 
 end
 
