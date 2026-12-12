@@ -623,8 +623,7 @@ theorem reads_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
       (fun r hr ↦ ?_) (by simp only [List.length_replicate]; omega)
     obtain ⟨alphas, claim⟩ := r
     simp only [List.length_replicate] at hr
-    have hm : logN - (s.alphas ++ alphas).length = μ - level.fold := by
-      rw [List.length_append, hr]; omega
+    have hm : logN - (s.alphas.length + level.fold) = μ - level.fold := by omega
     refine Reads.seq (Reads.readN _) (fun _ _ ↦
       Reads.seq (Reads.grindP _) (fun _ _ ↦ Reads.seq
         (reads_sampleQueriesAux _ level.queries level.queries) (fun queries _ ↦ ?_)
@@ -634,18 +633,18 @@ theorem reads_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
           Reads.seq (reads_sumcheck 3 _ _) (fun r _ ↦ ?_) ?_) (Nat.zero_le _)) ?_
       · obtain ⟨tail, claim⟩ := r
         exact (Reads.require (n := 0) _).mono (Nat.zero_le _) fun _ _ ↦ trivial
-      all_goals simp only [hm, hP, hr3, List.length_replicate]
+      all_goals simp only [List.length_replicate, List.length_append, hr, hm, hP, hr3] at *
       all_goals omega
-    all_goals simp only [hm, hP, hr3]
+    all_goals simp only [List.length_replicate, List.length_append, hr, hm, hP, hr3] at *
     all_goals omega
   | level :: next :: rest, index, s, μ, hμ => by
+    have hr3 : roundReads 3 = 2 := rfl
     simp only [whirReads]
     refine Reads.seq (reads_sumcheck 3 s.claim (List.replicate level.fold none))
       (fun r hr ↦ ?_) (by simp only [List.length_replicate]; omega)
     obtain ⟨alphas, claim⟩ := r
     simp only [List.length_replicate] at hr
-    have hm : logN - (s.alphas ++ alphas).length = μ - level.fold := by
-      rw [List.length_append, hr]; omega
+    have hm : logN - (s.alphas.length + level.fold) = μ - level.fold := by omega
     refine Reads.seq (Reads.commitP _ _ _) (fun _ _ ↦
       Reads.seq (Reads.sampleN _) (fun _ _ ↦
       Reads.seq Reads.readE (fun _ _ ↦
@@ -655,9 +654,11 @@ theorem reads_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E) :
     · refine Reads.seq Reads.sampleE (fun lam _ ↦
         Reads.seq (Reads.queryP index queries) (fun words _ ↦
           (reads_whirLevels logN laneFolds evaluateBasis (next :: rest) (index + 1) _
-            (μ - level.fold) (by rw [glueLevel_alphas]; exact hm)).mono ?_
+            (μ - level.fold) (by rw [glueLevel_alphas, List.length_append, hr]; exact hm)).mono ?_
             fun _ h ↦ h) ?_) ?_
+      all_goals simp only [List.length_replicate, List.length_append, hr, hm, hr3] at *
       all_goals omega
+    all_goals simp only [List.length_replicate, List.length_append, hr, hm, hr3] at *
     all_goals omega
 
 /-- **WHIR** on a stack whose every ladder reads at most `W`. -/
