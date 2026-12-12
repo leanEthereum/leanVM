@@ -60,7 +60,7 @@ pub struct Committed {
 }
 
 /// Commit a `K`-valued witness of `2^μ` words (`μ ≥ MIN_STACKED_LOG`, from
-/// `placements_of`), bind its root into the transcript
+/// `verifier::layout::stacked_placements`), bind its root into the transcript
 /// before any challenge is sampled, and take its OOD sample ([`::pcs::ood`]).
 ///
 /// `witness` is the stack truncated to the lane blocks that carry data
@@ -71,7 +71,7 @@ pub fn commit(ps: &mut ProverState, witness: &[F64], shape: crate::cpu::StackSha
     let mu = shape.mu;
     assert!(
         mu >= MIN_STACKED_LOG,
-        "witness must be ≥ 2^{MIN_STACKED_LOG} elements (padded by placements_of)"
+        "witness must be ≥ 2^{MIN_STACKED_LOG} elements (padded by the stack layout)"
     );
     assert_eq!(
         witness.len(),

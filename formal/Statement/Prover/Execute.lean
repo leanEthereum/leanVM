@@ -64,10 +64,10 @@ open LeanVM.Parameters LeanVM.Semantics
 /-- The cells a run addresses, the most a committed stack holds. -/
 def maxCells : Nat := 2 ^ 28
 
-/-- The most steps a run takes: at most `2^30` committed words over the narrowest table's `7`
+/-- The most steps a run takes: at most `2^30` committed words over the narrowest table's `8`
 columns, and few enough that every cell's access count, a step touching at most `30` cells (a
 `KECCAK`'s seventeen reads and thirteen writes), stays below `2^32 - 1`. -/
-def maxSteps : Nat := min (2 ^ 30 / 7) ((2 ^ 32 - 2) / 30)
+def maxSteps : Nat := min (2 ^ 30 / 8) ((2 ^ 32 - 2) / 30)
 
 /-! ## Discrete logarithms -/
 
