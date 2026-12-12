@@ -179,18 +179,13 @@ def wire : Option E → List E → List E
   | none, c => c.headD 0 :: c.drop 2
   | some _, c => c.drop 1
 
-/-- The grind after a round of `count` coefficients in the mode `mode`: for the degree of the
-whole round polynomial, the equality factor included. -/
-def roundBits (count : ℕ) (mode : Option E) : ℕ :=
-  grindingBits (count - 1 + if mode.isSome then 1 else 0)
-
-/-- **One round.** A coefficient list whose values at `0` and `1` pass the mode's check, then the
-round's grind, meets the verifier's `sumcheckRoundPoly`, which rebuilds the list from the wire. -/
+/-- **One round.** A coefficient list whose values at `0` and `1` pass the mode's check meets the
+verifier's `sumcheckRoundPoly`, which rebuilds the list from the wire. -/
 theorem follows_sumcheckRoundPoly (count : ℕ) (claim : E) (mode : Option E) (coeffs : List E)
     (hlen : coeffs.length = count) (hcount : 2 ≤ count)
     (hsplit : RoundSplit mode claim (polyEval coeffs 0) (polyEval coeffs 1)) (cs : Commits) :
     Follows (fun cs' _ b ↦ cs' = cs ∧ b = coeffs)
-      ((Script.sendList (wire mode coeffs)).bind fun _ ↦ Script.grindBits (roundBits count mode))
+      (Script.sendList (wire mode coeffs))
       (sumcheckRoundPoly count claim mode) cs := by
   obtain ⟨c0, c1, rest, rfl⟩ : ∃ c0 c1 rest, coeffs = c0 :: c1 :: rest := by
     match coeffs, hlen with
@@ -202,18 +197,12 @@ theorem follows_sumcheckRoundPoly (count : ℕ) (claim : E) (mode : Option E) (c
   cases mode with
   | none =>
     simp only [RoundSplit, List.sum_cons] at hsplit
-    have hrb : roundBits count none = grindingBits (count - 1) := by simp [roundBits]
     simp only [wire, List.headD_cons, List.drop_succ_cons, List.drop_zero, Script.sendList,
-      sumcheckRoundPoly, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind,
-      hrb]
-    rw [← hrest]
+      sumcheckRoundPoly, VerifierProgram.readScalar, VerifierProgram.bind_eq, VerifierProgram.bind]
+    rw [← hrest, ← Script.bind_ret (Script.sendList rest)]
     refine Follows.bind (fun cs' _ b h ↦ ?_) _ _ _ (Follows.sendList_readN cs rest)
     obtain ⟨rfl, hb⟩ := h
     subst hb
-    rw [← Script.bind_ret (Script.grindBits _)]
-    refine Follows.bind (fun cs'' _ _ h ↦ ?_) _ _ _
-      (Follows.grindBits_grindP (grindingBits (count - 1)) cs')
-    subst h
     refine ⟨rfl, ?_⟩
     simp only [List.cons.injEq, true_and, and_true]
     rw [sumE_eq, ← hsplit]
@@ -221,18 +210,12 @@ theorem follows_sumcheckRoundPoly (count : ℕ) (claim : E) (mode : Option E) (c
   | some r =>
     simp only [RoundSplit, List.sum_cons] at hsplit
     have hl : (c1 :: rest).length = count - 1 := by simp; omega
-    have hrb : roundBits count (some r) = grindingBits ((c1 :: rest).length + 1) := by
-      simp [roundBits, hl]
     simp only [wire, List.drop_succ_cons, List.drop_zero, sumcheckRoundPoly,
-        VerifierProgram.bind_eq, hrb]
-    rw [← hl]
+        VerifierProgram.bind_eq]
+    rw [← hl, ← Script.bind_ret (Script.sendList (c1 :: rest))]
     refine Follows.bind (fun cs' _ b h ↦ ?_) _ _ _ (Follows.sendList_readN cs (c1 :: rest))
     obtain ⟨rfl, hb⟩ := h
     subst hb
-    rw [← Script.bind_ret (Script.grindBits _)]
-    refine Follows.bind (fun cs'' _ _ h ↦ ?_) _ _ _
-      (Follows.grindBits_grindP (grindingBits ((c1 :: rest).length + 1)) cs')
-    subst h
     refine ⟨rfl, ?_⟩
     simp only [List.cons.injEq, and_true]
     rw [sumE_eq, List.sum_cons, ← hsplit]
@@ -241,14 +224,14 @@ theorem follows_sumcheckRoundPoly (count : ℕ) (claim : E) (mode : Option E) (c
 /-! ## The rounds -/
 
 /-- **The honest sumcheck prover** for the rounds `modes`, after the challenges `pre`: per round,
-the coefficients of the next claim as a polynomial of degree below `count`, on the wire, and the
-round's grind; then the challenge. Returns the challenges drawn and the final claim. -/
+the coefficients of the next claim as a polynomial of degree below `count`, on the wire; then the
+challenge. Returns the challenges drawn and the final claim. -/
 noncomputable def hSumcheck (count : ℕ) (claimOf : List E → E) :
     List (Option E) → List E → Script (List E × E)
   | [], pre => .ret ([], claimOf pre)
   | mode :: modes, pre =>
-    ((Script.sendList (wire mode (coeffsOf (count - 1) fun x ↦ claimOf (pre ++ [x])))).bind
-      fun _ ↦ Script.grindBits (roundBits count mode)).bind fun _ ↦ Script.sampleE.bind fun c ↦
+    (Script.sendList (wire mode (coeffsOf (count - 1) fun x ↦ claimOf (pre ++ [x])))).bind
+      fun _ ↦ Script.sampleE.bind fun c ↦
         (hSumcheck count claimOf modes (pre ++ [c])).bind fun r ↦ .ret (c :: r.1, r.2)
 
 /-- **The honest rounds follow the program's.** If every next claim is a polynomial of degree

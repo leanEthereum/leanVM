@@ -118,7 +118,7 @@ theorem skFront_built {bytecode : List K} {lm : ℕ} {rows : List ℕ} {layout :
 
 /-- `sizesOfL`, from the bytecode's length. -/
 def sizesOfN (length : ℕ) (announced : List E) : Option (LayoutLite × ℕ) :=
-  if (announced.all fun value ↦ value.limb 1 = 0) then
+  if (announced.all fun value ↦ value.limb 1 = 0 ∧ value.limb 2 = 0) then
     let logMemory := kToNat ((announced.headD 0).limb 0)
     let tableRows := ((announced.drop 1).take tables.length).map fun value ↦ kToNat (value.limb 0)
     let logInverseRate := kToNat ((announced.getLastD 0).limb 0)
