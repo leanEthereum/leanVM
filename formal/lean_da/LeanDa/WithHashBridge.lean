@@ -120,68 +120,25 @@ theorem openCell_eq_withHash {r : ℕ} (c : Fin (r * 128) → Cell) (p : Fin (r 
 
 end Pure
 
-/-! ## The challenge's sponge
+/-! ## The challenge's sponge -/
 
-The statement's sponge (`Verifier/Transcript.lean`, tags in `ℕ`) runs as the proofs' (`Sponge`, tags in `K`):
-`toCompile` maps the one to the other, and every step commutes with it. -/
-
-open LeanVM.Protocol.Compile (pendingLanes challengeOf seedInput)
-
-/-- The statement's sponge of a proofs' sponge: the tags as the numbers of their lanes, no ground
-challenge. -/
-def Sponge.toCompile (s : Sponge) : LeanVM.Protocol.Compile.Sponge :=
-  ⟨s.state, s.pending.map fun x ↦ (x.1, x.2.lane.toNat), none⟩
-
-theorem pendingLanes_toCompile (pending : List (E × K)) :
-    pendingLanes (pending.map fun x ↦ (x.1, x.2.lane.toNat)) = (rateWords pending).map K.lane := by
-  induction pending with
-  | nil => rfl
-  | cons x xs ih =>
-    simp only [List.map_cons, pendingLanes, List.flatMap_cons, rateWords, List.map_append] at ih ⊢
-    rw [ih]
-    simp only [List.map_nil, UInt64.ofNat_toNat, Nat.toUInt64_eq]
-    rfl
-
-theorem duplexInput_toCompile (s : Sponge) :
-    LeanVM.Protocol.Compile.duplexInput s.toCompile = duplexInput s := by
-  apply Vector.ext
-  intro i hi
-  simp only [LeanVM.Protocol.Compile.duplexInput, duplexInput, Vector.getElem_ofFn]
-  by_cases h : i < 16
-  · simp only [h, ↓reduceIte, show i < rateLanes from h, Sponge.toCompile, pendingLanes_toCompile]
-    rw [show (0 : UInt64) = K.lane 0 from rfl, List.getD_map]
-  · simp only [h, ↓reduceIte, show ¬ i < rateLanes from h, Sponge.toCompile]
-    simp [LeanVM.Semantics.Keccak.lane, hi]
+open LeanVM.Protocol.Compile (challengeOf seedInput)
 
 theorem challengeOf_eq (state : KeccakState) : challengeOf state = chalOfState state := by
   simp [challengeOf, chalOfState, LeanVM.Semantics.Keccak.lane]
 
-/-- The state a nonce is permuted from, in the statement's sponge. -/
-theorem duplexInput_nonce (y : KeccakState) (nonce : ℕ) :
-    LeanVM.Protocol.Compile.duplexInput
-        ⟨y, [(LeanVM.Protocol.Verifier.eOfNat nonce, LeanVM.Protocol.Compile.dsPowNonce)], none⟩ =
-      nonceInput y nonce := by
-  rw [nonceInput, ← duplexInput_toCompile]
-  rfl
+/-- A squeeze with nothing absorbed permutes `squeezeInput`. -/
+theorem duplexInput_squeeze (y : KeccakState) :
+    LeanVM.Protocol.Compile.duplexInput ⟨y, [], none⟩ = squeezeInput y := by
+  apply Vector.ext
+  intro i hi
+  by_cases h : i < 16 <;>
+    simp [LeanVM.Protocol.Compile.duplexInput, squeezeInput, rateLanes,
+      LeanVM.Protocol.Compile.pendingLanes, LeanVM.Semantics.Keccak.lane, h]
 
 section Monadic
 
 variable {m : Type → Type} [Monad m] (P : KeccakState → m KeccakState)
-
-/-- **The statement's nonce search is the proofs'.** -/
-theorem grindWith_eq [LawfulMonad m] (y : KeccakState) : ∀ (fuel nonce : ℕ),
-    grindWith P ⟨y, [], none⟩ nonce fuel = grindMWithHash P y nonce fuel
-  | 0, _ => rfl
-  | fuel + 1, nonce => by
-    simp only [grindWith, grindMWithHash, LeanVM.Protocol.Compile.absorbNonce,
-      LeanVM.Protocol.Compile.absorb, LeanVM.Protocol.Compile.duplex,
-      LeanVM.Protocol.Compile.squeeze, LeanVM.Protocol.Compile.rateScalars, List.length_nil,
-      show (0 = 4) = False from by decide, ite_false, pure_bind, bind_assoc, List.nil_append,
-      duplexInput_nonce]
-    refine bind_congr fun o ↦ ?_
-    have h2 : LeanVM.Semantics.Keccak.lane o 2 = o[2] := by
-      simp [LeanVM.Semantics.Keccak.lane]
-    simp only [h2, challengeOf_eq, grindWith_eq y fuel (nonce + 1)]
 
 /-- The IV's words are the words of its bytes, the root's those of `digestOfBytes`. -/
 theorem freshSpongeInput_toBytes (iv : LeanVM.Protocol.Digest256) (root : DigestBytes) :
@@ -200,11 +157,10 @@ theorem membershipChallengeM_eq_withHash [LawfulMonad m] (root : Digest256) :
     membershipChallengeWith P root =
       membershipChallengeMWithHash (keccakDigestBytes P) P root.toBytes := by
   simp only [membershipChallengeWith, membershipChallengeMWithHash, keccakDigestBytes,
-    Sponge.newWith, map_eq_bind_pure_comp, bind_assoc, pure_bind, Function.comp_apply]
+    LeanVM.Protocol.Compile.squeeze, LeanVM.Protocol.Compile.duplex, map_eq_bind_pure_comp,
+    bind_assoc, pure_bind, Function.comp_apply, duplexInput_squeeze, challengeOf_eq]
   refine bind_congr fun iv ↦ ?_
   rw [freshSpongeInput_toBytes, digestOfBytes_toBytes]
-  refine bind_congr fun state ↦ ?_
-  exact grindWith_eq P state _ _
 
 theorem walkM_eq_withHash [LawfulMonad m] : ∀ (idx : ℕ) (node : Digest256) (path : List Digest256),
     Digest256.toBytes <$> climb P node idx path =
