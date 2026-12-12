@@ -28,11 +28,11 @@ def idxBelow (w : ℕ) : List ℕ → ℕ → ℕ → ℕ
 
 /-- **The exponent `k < bound` with `x = g^k`** (`0` if none), off the lanes `gLanes`. -/
 def logGT (x : E) (bound : ℕ) : ℕ :=
-  if x.limb 1 = 0 ∧ x.limb 2 = 0 then idxBelow (x.limb 0).lane.toNat gLanes 0 bound else 0
+  if IsInK x then idxBelow (x.limb 0).lane.toNat gLanes 0 bound else 0
 
 /-- **`logGT` off lanes given**: `gLanes`, built once by the caller (`logGTWith_gLanes`). -/
 def logGTWith (lanes : List ℕ) (x : E) (bound : ℕ) : ℕ :=
-  if x.limb 1 = 0 ∧ x.limb 2 = 0 then idxBelow (x.limb 0).lane.toNat lanes 0 bound else 0
+  if IsInK x then idxBelow (x.limb 0).lane.toNat lanes 0 bound else 0
 
 theorem logGTWith_gLanes : logGTWith gLanes = logGT := rfl
 
@@ -65,11 +65,11 @@ theorem lane_toNat_inj {a b : K} : a.lane.toNat = b.lane.toNat ↔ a = b := by
   · rintro rfl; rfl
 
 theorem eq_ofK_iff (x : E) (a : K) :
-    x = ofK a ↔ x.limb 1 = 0 ∧ x.limb 2 = 0 ∧ (x.limb 0).lane.toNat = a.lane.toNat := by
+    x = ofK a ↔ IsInK x ∧ (x.limb 0).lane.toNat = a.lane.toNat := by
   rw [lane_toNat_inj]
   constructor
-  · rintro rfl; simp
-  · rintro ⟨h1, h2, h0⟩
+  · rintro rfl; simp [IsInK]
+  · rintro ⟨⟨h1, h2⟩, h0⟩
     apply E.ext; intro i
     fin_cases i <;> simp [h0, h1, h2]
 
@@ -104,18 +104,18 @@ theorem logG_eq_logGT (x : E) {bound : ℕ} (hb : bound ≤ 256) : logG x bound 
     rw [List.mem_range'_1] at hk
     rw [gpowK_eq (by unfold u128Bound; omega)]
   unfold logG logGT
-  by_cases hx : x.limb 1 = 0 ∧ x.limb 2 = 0
-  · simp only [hx, and_self, ↓reduceIte]
+  by_cases hx : IsInK x
+  · simp only [hx, ↓reduceIte]
     rw [idxBelow_take, htab, idxBelow_range', List.range_eq_range']
     congr 2
     funext k
-    simp only [eq_ofK_iff, hx.1, hx.2, true_and]
+    simp only [eq_ofK_iff, hx, true_and]
   · simp only [hx, ↓reduceIte]
     have : (List.range bound).find? (fun k ↦ decide (x = ofK (addressOfIndex k))) = none := by
       rw [List.find?_eq_none]
       intro k _
       simp only [decide_eq_true_eq, eq_ofK_iff]
-      exact fun h ↦ hx ⟨h.1, h.2.1⟩
+      exact fun h ↦ hx h.1
     rw [this]; rfl
 
 theorem logG_lt (x : E) {bound : ℕ} (hb : 0 < bound) : logG x bound < bound := by

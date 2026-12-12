@@ -36,30 +36,32 @@ def extractorOutput {prog : LeanIsaProgram} : Option (Execution prog) → List �
   | some t => CostMachine.encode t
   | none => []
 
-theorem getElem_flatMap_encode_two (l : List E) (i : ℕ) (hi : i < l.length) :
-    (l.flatMap CostMachine.encode)[2 * i]? = some (l[i].limb 0).lane.toNat ∧
-      (l.flatMap CostMachine.encode)[2 * i + 1]? = some (l[i].limb 1).lane.toNat := by
+theorem getElem_flatMap_encode_three (l : List E) (i : ℕ) (hi : i < l.length) :
+    (l.flatMap CostMachine.encode)[3 * i]? = some (l[i].limb 0).lane.toNat ∧
+      (l.flatMap CostMachine.encode)[3 * i + 1]? = some (l[i].limb 1).lane.toNat ∧
+      (l.flatMap CostMachine.encode)[3 * i + 2]? = some (l[i].limb 2).lane.toNat := by
   induction l generalizing i with
   | nil => simp at hi
   | cons x l ih =>
     cases i with
-    | zero => exact ⟨rfl, rfl⟩
+    | zero => exact ⟨rfl, rfl, rfl⟩
     | succ i =>
       have := ih i (by simpa using hi)
-      have h2 : (CostMachine.encode x).length = 2 := rfl
+      have h3 : (CostMachine.encode x).length = 3 := rfl
       simp only [List.flatMap_cons, List.getElem_cons_succ]
-      rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by omega), h2,
-        show 2 * (i + 1) - 2 = 2 * i by omega, show 2 * (i + 1) + 1 - 2 = 2 * i + 1 by omega]
+      rw [List.getElem?_append_right (by omega), List.getElem?_append_right (by omega),
+        List.getElem?_append_right (by omega), h3, show 3 * (i + 1) - 3 = 3 * i by omega,
+        show 3 * (i + 1) + 1 - 3 = 3 * i + 1 by omega, show 3 * (i + 1) + 2 - 3 = 3 * i + 2 by omega]
       exact this
 
 theorem length_flatMap_encode {n : ℕ} (mem : Fin n → E) :
-    ((List.ofFn mem).flatMap CostMachine.encode).length = 2 * n := by
+    ((List.ofFn mem).flatMap CostMachine.encode).length = 3 * n := by
   simp [List.length_flatMap, CostMachine.encode, Function.comp_def, List.ofFn_const,
     List.sum_replicate, Nat.mul_comm]
 
-/-- An execution's encoding: `κ`, the `2^κ` words' two limbs, the steps. -/
+/-- An execution's encoding: `κ`, the `2^κ` words' three limbs, the steps. -/
 theorem length_encode_execution {prog : LeanIsaProgram} (t : Execution prog) :
-    (CostMachine.encode t).length = 2 * 2 ^ t.logMemorySize + 2 := by
+    (CostMachine.encode t).length = 3 * 2 ^ t.logMemorySize + 2 := by
   change ((t.logMemorySize :: (List.ofFn t.memory).flatMap CostMachine.encode) ++
     [t.stepCount]).length = _
   simp only [List.length_append, List.length_cons, List.length_nil,
@@ -79,11 +81,13 @@ theorem decodeExecution_encode (prog : LeanIsaProgram) (t : Execution prog) :
   · next h => exact absurd (by simp [hl]) h
   simp only [Option.some.injEq, Execution.mk.injEq, heq_eq_eq, true_and]
   refine ⟨funext fun i ↦ ?_, ?_⟩
-  · obtain ⟨h0, h1⟩ := getElem_flatMap_encode_two (List.ofFn mem) i (by simp)
-    rw [List.getElem_append_left (by omega), List.getElem_append_left (by omega)]
+  · obtain ⟨h0, h1, h2⟩ := getElem_flatMap_encode_three (List.ofFn mem) i (by simp)
+    rw [List.getElem_append_left (by omega), List.getElem_append_left (by omega),
+      List.getElem_append_left (by omega)]
     obtain ⟨_, e0⟩ := List.getElem?_eq_some_iff.1 h0
     obtain ⟨_, e1⟩ := List.getElem?_eq_some_iff.1 h1
-    simp only [e0, e1, List.getElem_ofFn]
+    obtain ⟨_, e2⟩ := List.getElem?_eq_some_iff.1 h2
+    simp only [e0, e1, e2, List.getElem_ofFn]
     simp [ofLimbs_limb]
   · rw [List.getElem_append_right (by omega)]
     simp [hl]
@@ -150,7 +154,7 @@ theorem output_extractor (F : ExtractorFacts P) (hS : StackFacts) {prog : LeanIs
     unfold inputBoundAt at *
     omega
   have ho : (extractorOutput (transcriptExtractor prog input T π)).length ≤
-      2 * 2 ^ CostMachine.announcedStackLog prog π + 2 := by
+      3 * 2 ^ CostMachine.announcedStackLog prog π + 2 := by
     cases ht : transcriptExtractor prog input T π with
     | none => simp [extractorOutput]
     | some t =>

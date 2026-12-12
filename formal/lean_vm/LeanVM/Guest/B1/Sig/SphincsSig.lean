@@ -67,7 +67,7 @@ noncomputable def spCounterBytes (ρl : LName → E) : List UInt8 :=
 
 /-- `R`'s bytes: `rand[0]`'s sixteen, then the bytes `rand[1]` and `rand[2]` spell in the exponent. -/
 noncomputable def spRandBytes (ρ : SphName → E) : List UInt8 :=
-  (ρ (.rand 0)).toBytes ++ [(logG (ρ (.rand 1)) 256).toUInt8, (logG (ρ (.rand 2)) 256).toUInt8]
+  (Value.Keccak.cellBytes (ρ (.rand 0))) ++ [(logG (ρ (.rand 1)) 256).toUInt8, (logG (ρ (.rand 2)) 256).toUInt8]
 
 /-- **The signature's bytes**, in the statement's layout: `R`; per FORS tree its secret and its
 siblings; per layer its counter, its chains and its siblings. -/

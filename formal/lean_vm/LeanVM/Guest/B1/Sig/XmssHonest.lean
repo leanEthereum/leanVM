@@ -844,7 +844,7 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
     (hc2 : c2 = lanePair (xBlock pk M) 1) (hc3 : c3 = lanePair (xBlock pk M) 2)
     (hc4 : c4 = lanePair (xBlock pk M) 3) (hF : F = lanePair (xBlock pk M) 4)
     (hc5 : c5 = lanePair (xBlock pk M) 5) (hc6 : c6 = lanePair (xBlock pk M) 6)
-    (hc7 : c7 = lanePair (xBlock pk M) 7)
+    (hc7 : c7 = lanePair (xBlock pk M) 7) (hr0t : r0.limb 2 = 0) (ho0 : o0.limb 2 = 0) (ho1 : o1.limb 2 = 0)
     (hp : placedBytes 0 o0 o1 = HashSig.littleEndianBytes 18
       (Id.run (LeanXmss.Verification.messageDigest (m := Id) keccakF1600 pk.parameter pk.root k M R))) :
     KeccakHolds (.mk { outTwo := true, place := some 0 })
@@ -869,8 +869,10 @@ theorem xmssDigest_holds (pk : LeanXmss.PublicKeyFields) (M : HashSig.Message) (
       · rw [hc7]; rfl
       · show word (2 ^ 63) 0 = _; rw [xBlock_close]; exact (add_zero _).symm)
   refine (freshRow (f := .mk { outTwo := true, place := some 0 }) (by decide) (by decide)
-    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mpr ⟨fun j => by fin_cases j <;> rfl, ?_⟩
-  refine (keccakWrites_placed (c := 0) (by decide)).mpr ?_
+    (by intro c hc; fin_cases c <;> first | rfl | (simp at hc))).mpr ⟨tops_row (by
+      simp [hc2, hc3, hc4, hF, hc5, hc6, hc7, hr0t, limb_add, limb_zero, LeanVM.Guest.word, K.ofBits_zero]),
+      fun j => by fin_cases j <;> rfl, ?_⟩
+  refine (keccakWrites_placed (c := 0) (by decide)).mpr ⟨ho0, ho1, ?_⟩
   show placedBytes 0 o0 o1 = _
   rw [hp, le18_messageDigest, ← hblk, show (136 : ℕ) = rate from rfl, xorRate_take]
   rfl

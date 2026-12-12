@@ -169,7 +169,7 @@ def spLayerRetsA (T : SpTabs) (σ : Val) (l : ℕ) : List E := (spLayerRetNames 
 
 /-- `R`'s bytes. -/
 def spRandBytesA (T : SpTabs) (σ : Val) : List UInt8 :=
-  (spWordA T σ 8).toBytes ++
+  Value.Keccak.cellBytes (spWordA T σ 8) ++
     [(logGTWith T.lanes (spWordA T σ 9) 256).toUInt8, (logGTWith T.lanes (spWordA T σ 10) 256).toUInt8]
 
 /-- In a layer's call, chain `i`'s digit. -/

@@ -134,7 +134,7 @@ theorem sl_digit_sum {d : ℕ → ℕ} (hk : ∀ i < spV, d i < 16)
 /-- Byte `t < 16` of a word: its limb `t / 8`'s byte `t mod 8`. -/
 def eB (w : E) (t : ℕ) : UInt8 := byteOf (w.limb (if t < 8 then 0 else 1)).lane (t % 8)
 
-theorem toBytes_eB (w : E) : w.toBytes = (List.range 16).map (eB w) := rfl
+theorem toBytes_eB (w : E) : (cellBytes w) = (List.range 16).map (eB w) := rfl
 
 theorem eB_add (a b : E) (t : ℕ) : eB (a + b) t = eB a t ^^^ eB b t := by
   unfold eB

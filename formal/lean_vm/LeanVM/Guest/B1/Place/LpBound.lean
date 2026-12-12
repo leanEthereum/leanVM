@@ -113,16 +113,16 @@ theorem lpN_lt {name loop : FnId} {S d cd : ℕ} (hfs : ∀ f, fs f < 2 ^ 32) (h
 theorem lp_bound (κ : ℕ) {name loop : FnId} {S d cd : ℕ}
     (hlp : FnIs name (osParams 5) (lpBody d cd loop))
     (hl : FnIs loop (osParams 5) (lpLoopBody d cd loop)) (hS : 0 < S) (hSo : S < ordG) (hSB : S ≤ 64)
-    (hSQ : S * (128 / d) ≤ qWins)
-    (hpw : digitsVal (osPowDigits (128 / d)) 1 = 128 / d)
+    (hSQ : S * (192 / d) ≤ qWins)
+    (hpw : digitsVal (osPowDigits (192 / d)) 1 = 192 / d)
     (hdec : QwDecodeAtDE fs cert κ d cd (dqwName d cd)) (hfit : cert loop (.n 17) + 13 ≤ fs loop)
     (hfs : ∀ f, fs f < 2 ^ 32) {B : ℕ}
     (hT : TotalLeOn coreProgram fs name (fun a ↦ a.getD 4 0 = ofK (addressOfIndex S)) (fun _ ↦ B)) :
     lpN fs name loop S d cd ≤ B := by
-  set Q := 128 / d with hQ
+  set Q := 192 / d with hQ
   set M := S * Q with hM
-  have hQle : Q ≤ 128 := Nat.div_le_self _ _
-  have hMle : M ≤ 64 * 128 := Nat.mul_le_mul hSB hQle
+  have hQle : Q ≤ 192 := Nat.div_le_self _ _
+  have hMle : M ≤ 64 * 192 := Nat.mul_le_mul hSB hQle
   set S0 : KeccakState := Vector.replicate 25 0 with hS0
   set w : ℕ → E := fun j ↦ if j = 0 then 0 else challengeOf (sqStates S0 j) with hwd
   set pE := 2048 + qWins + M with hpE
