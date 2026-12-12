@@ -49,11 +49,14 @@ Kraken's x86-64 semantics. `README.md` gives each result with its premises.
   the block and `NEXT` unchanged, or, when the block would end above `0x78000000`, null with memory unchanged; and
   one state meets every premise.
 - The body's calls of the allocators (`StackOffsetsX64.BodyCalls`): one executable places the body, the three
-  allocator functions and the panic rows together; from the call of `__rust_alloc` at `0x40014b`, and from
-  `0x40021b`, the row before the call of `__rust_alloc_zeroed`, for any state there, the run reaches the return
-  address with the callee's result, the return address kept at RSP - 8, under explicit premises on `NEXT`, the stack
-  bytes of the call and, for the zeroed call, the size in R12, the GOT slot and the block; and from either return
-  address with RAX zero, the run reaches the first `ud2` at `0x400580`.
+  allocator functions and the panic rows together. From the call of `__rust_alloc` at `0x40014b`, with a cursor at
+  most `0x78000000` in `NEXT` and RSI 8, and from `0x40021b`, the row before the call of `__rust_alloc_zeroed`, for
+  any state there with the size `8 * count` in R12, a cursor from `0x20000000` to `0x78000000` in `NEXT` and the
+  block's end below `2 ^ 64` (`noWrap`), the run reaches the return address with the callee's result and the return
+  address kept at RSP - 8, when the eight bytes below RSP are present and apart from `NEXT` (and, for the zeroed
+  call, from the GOT slot and the block) and, for the zeroed call when the block fits, the GOT slot holds `memset`
+  and the block's qwords are present; one state meets all these premises. From either return address with RAX zero
+  and the 24 bytes below RSP present, the run reaches the first `ud2` at `0x400580`.
 
 ## What is trusted
 
@@ -74,7 +77,7 @@ divide of `drift::sort`.
 
 The six encoding replays (`replay-body.sh`, `replay-admission.sh`, `replay-div.sh`, `replay-panic.sh`,
 `replay-sort-entry.sh` and `replay-allocator-encoding.sh` in `replay/`, through `cli/`) assemble the printed directives with GNU as and
-compare them with the linked bytes. The 58 results that `README.md` presents are pinned below, and `check-all.sh`
+compare them with the linked bytes. The 59 results that `README.md` presents are pinned below, and `check-all.sh`
 names each of them in its axiom footprint check, which also checks that every `StackOffsetsX64` declaration depends
 on Lean's three standard axioms at most: a deleted or renamed result fails the build and that check.
 -/
@@ -341,3 +344,8 @@ on Lean's three standard axioms at most: a deleted or renamed result fails the b
   [propext, Classical.choice, Quot.sound] -/
 #guard_msgs (whitespace := lax) in
 #print axioms StackOffsetsX64.BodyCalls.bodyZeroedNullReachesUd2
+
+/-- info: 'StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable' depends on axioms:
+  [propext, Classical.choice, Quot.sound] -/
+#guard_msgs (whitespace := lax) in
+#print axioms StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable

@@ -107,7 +107,8 @@ jobs:
             StackOffsetsX64.Allocator.alignUp8Bounds StackOffsetsX64.Allocator.rustAllocZeroedReturns \
             StackOffsetsX64.Allocator.rustAllocZeroedPremisesSatisfiable StackOffsetsX64.BodyCalls.fixtureTextAt \
             StackOffsetsX64.BodyCalls.bodyAllocCallReturns StackOffsetsX64.BodyCalls.bodyZeroedCallReturns \
-            StackOffsetsX64.BodyCalls.bodyAllocNullReachesUd2 StackOffsetsX64.BodyCalls.bodyZeroedNullReachesUd2
+            StackOffsetsX64.BodyCalls.bodyAllocNullReachesUd2 StackOffsetsX64.BodyCalls.bodyZeroedNullReachesUd2 \
+            StackOffsetsX64.BodyCalls.bodyCallPremisesSatisfiable
       - name: Replay every module through the kernel
         run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/stack_offsets_x64
       - name: Save the Lake build
