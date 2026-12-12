@@ -78,7 +78,7 @@ theorem plain_fs : LeanVM.Guest.B2C.fs (plainName 4) ≤ 139 ∧ LeanVM.Guest.B2
 every node**, given the deployed certificates' facts: the frame runs fit their frames
 (`B2C.runsFit`), hold one value per cell (`B2C.runsInj`), and a tail's frame is at most its
 function's (`B2C.fs_tailKey_le`). -/
-theorem verify_keccak_completeAtBE_fs {κ : ℕ} (hκ : 11 ≤ κ)
+theorem verify_keccak_completeAtBE_fs {κ : ℕ}
     (hfit : Lift.RunsFit LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert)
     (hri : ∀ f fn, coreProgram.find? f = some fn → ∀ p r rs p' r' rs',
       Atom.frameAddr p (r :: rs) ∈ Lift.blockAtoms fn.body →
@@ -87,7 +87,7 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ} (hκ : 11 ≤ κ)
         LeanVM.Guest.B2C.cert f r + k = LeanVM.Guest.B2C.cert f r' + k' → (r :: rs)[k] = (r' :: rs')[k'])
     (htk : ∀ f, LeanVM.Guest.B2C.fs (tailKey f) ≤ LeanVM.Guest.B2C.fs f) :
     VkCompleteAtBKE LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert κ vkBound := by
-  intro τ S chis cs es xs pt slices outv inv stream s' fsE curE rhoE wtsE zvE slE tbE hτ1 hτ2 hch hcs hes _
+  intro τ S chis cs es xs pt slices outv inv stream s' fsE curE rhoE wtsE zvE slE hτ1 hτ2 hch hcs hes _
     hrun
   obtain ⟨D, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, h, rfl, rfl, hsim⟩ :=
     vkData_of_run hτ1 hτ2 hch hcs hes hrun
@@ -99,8 +99,8 @@ theorem verify_keccak_completeAtBE_fs {κ : ℕ} (hκ : 11 ≤ κ)
     interval_cases first
     · exact (remLoop_totalLeOn_fs _ (by simp [remLoopName])).2
     · exact (remLoop_totalLeOn_fs _ (by simp [remLoopName])).2
-  let A : VkAt := ⟨fsE, curE, rhoE, wtsE, zvE, slE, tbE, stream⟩
-  have H := VkData.vk_completeAtDem h hfit hri hκ hKP hKR htk A
+  let A : VkAt := ⟨fsE, curE, rhoE, wtsE, zvE, slE, stream⟩
+  have H := VkData.vk_completeAtDem h hfit hri hKP hKR htk A
   have hB : LeanVM.Guest.B2C.fs fn_idx% «verify_keccak» + D.vkSizes.sum +
       (D.Bs LeanVM.Guest.B2C.fs 287 67).sum ≤ vkBound := by
     have hw := vkWords_le hτ1 hτ2
