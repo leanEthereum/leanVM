@@ -150,8 +150,7 @@ theorem mainGoalAgTBRE (cert : FnId → V → ℕ) (SB SK : FnId → ℕ) (hrf :
     (hl : GuestLimits s w) : (hm fs fp iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
-          (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-          (hm fs fp iv s w).tabsW] (Returns [])
+          (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns [])
         (fun rd t => (aggHonest (hm fs fp iv s w).nc w.batchingHints t ∧
           t.pops coreProgram rd = Hints.batchPushes w.batchingHints) ∧ t.Every (ExactAt coreProgram rd))
         (aggB fs SB SK (hm fs fp iv s w).nc) := by
