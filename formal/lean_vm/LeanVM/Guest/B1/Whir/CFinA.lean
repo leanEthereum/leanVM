@@ -67,8 +67,7 @@ def finFold (recs : List OsRec) (i : ℕ) : ℕ → E := fun k ↦ (recs.getD i 
 
 /-- Non-final level `i`'s chains. -/
 def finRes (c : OsCfg) (G T : List E) (recs : List OsRec) (li : ℕ → E) (i : ℕ) : E × E :=
-  resAll (finLv c i) (finD c G T recs i) (hsvOf (finLv c i) (recs.getD i default))
-    (finPos recs i) (finFold recs i) (li i)
+  resAll (finLv c i) (finD c G T recs i) (finPos recs i) (finFold recs i) (li i)
 
 /-- `point`: the rotated point, zero-padded. -/
 def finPtC (c : OsCfg) (G T : List E) : List E :=
@@ -143,9 +142,9 @@ structure FinMem (C : CallRel) (rd : Reader) (σ : Val) (c : OsCfg) (tch : ℕ) 
   ich : ReadsAt rd ICH (finIchC c G T recs li cl)
   ffm : C (foldFinalMsgName c.yrLog) [σ (.n (osFmsg c)), σ (.n tch)] [Y]
   res : ∀ i < c.yrLevel, C (osResidualName (finLv c i))
-    [σ (.n (osQpos c)) * gen ^ (finLv c i).posOff, BD * gen ^ (i * ligColsCap),
-      σ (.n (osHs c)) * gen ^ (i * hsStride), li i, gen ^ ((finLv c i).queries / resBatch),
-      gen ^ ((finLv c i).queries % resBatch)] [(finRes c G T recs li i).1, (finRes c G T recs li i).2]
+    [σ (.n (osQpos c)) * gen ^ (finLv c i).posOff, BD * gen ^ (i * ligColsCap), li i,
+      gen ^ ((finLv c i).queries / resBatch), gen ^ ((finLv c i).queries % resBatch)]
+    [(finRes c G T recs li i).1, (finRes c G T recs li i).2]
   slow : ∀ i < c.yrLevel, C (osSlowName c (finLv c i))
     [σ (.n (osQpos c)) * gen ^ (finLv c i).posOff, σ (.n (osFch c)) * gen ^ (finLv c i).resFoldOff,
       σ (.n tch), (recs.getD i default).lam, finZ c G T recs i, gen ^ ((finLv c i).queries / resBatch),

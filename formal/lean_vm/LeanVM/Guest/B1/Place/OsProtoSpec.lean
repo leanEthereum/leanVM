@@ -115,12 +115,6 @@ def osHsPtrA (c : OsCfg) (b l : ℕ) : E :=
 
 /-! ## The helpers' dispatches -/
 
-/-- Level `l`'s row. -/
-abbrev osLvA (c : OsCfg) (l : ℕ) : OsLv := c.levels.getD l default
-
-/-- The state entering level `l`. -/
-def osLvSt (c : OsCfg) (l : ℕ) : OsSt := (osLevels c 0 (c.levels.take l) (osHead c).2).2
-
 /-- The state before level `l`'s positions. -/
 def osPosSt (c : OsCfg) (l : ℕ) : OsSt :=
   let lv := osLvA c l
@@ -142,23 +136,9 @@ def osResCallsL (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) : �
   | lvl, lv :: rest, mats, k =>
     let rt := rts.getD lvl []
     let bp := osMatP c.plan mats bd (lvl * ligColsCap) (k + 1)
-    let m2 := osMatsAfter c.plan mats bd (lvl * ligColsCap) (k + 1)
-    let hp := osMatP c.plan m2 (osHs c) (lvl * hsStride) bp.2.2
-    ([.n k, .n bp.2.1, .n hp.2.1, .n hp.2.2, .n (rt.getD 2 0), .n (rt.getD 3 0)], osRun (hp.2.2 + 1) 2) ::
+    ([.n k, .n bp.2.1, .n bp.2.2, .n (rt.getD 2 0), .n (rt.getD 3 0)], osRun (bp.2.2 + 1) 2) ::
       osResCallsL c rts tch ich bd ls la (lvl + 1) rest
         (osResidual c rts tch ich bd ls la lvl lv mats k).2.1 (osResidual c rts tch ich bd ls la lvl lv mats k).2.2
-
-/-- A non-final level's call of `level_residual_slow`: its arguments and returns. -/
-def osSlowCall1 (c : OsCfg) (rts : List (List ℕ)) (tch bd lvl : ℕ) (lv : OsLv) (mats : List OsMat) (k : ℕ) :
-    List V × List V :=
-  let rt := rts.getD lvl []
-  let bp := osMatP c.plan mats bd (lvl * ligColsCap) (k + 1)
-  let m2 := osMatsAfter c.plan mats bd (lvl * ligColsCap) (k + 1)
-  let hp := osMatP c.plan m2 (osHs c) (lvl * hsStride) bp.2.2
-  let m3 := osMatsAfter c.plan m2 (osHs c) (lvl * hsStride) bp.2.2
-  let j := hp.2.2
-  let fp := osMatP c.plan m3 (osFch c) lv.resFoldOff (j + 5)
-  ([.n k, .n fp.2.1, .n tch, .n fp.2.2, .n (j + 4), .n (rt.getD 2 0), .n (rt.getD 3 0)], osRun (fp.2.2 + 1) 1)
 
 /-- The non-final levels' calls of `level_residual_slow` from level `lvl`, in order. -/
 def osSlowCallsL (c : OsCfg) (rts : List (List ℕ)) (tch ich bd ls la : ℕ) : ℕ → List OsLv → List OsMat →

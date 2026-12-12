@@ -173,7 +173,7 @@ theorem osRates_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : V
         rw [List.getD_eq_getElem _ _ hn]
         simpa [haddrD] using hal
       have hst : σ' (.n (osQpos c)) = σ (.n (osQpos c)) := by
-        rw [ha _ (by show osB c + 38 < j; omega), ha1 _ (by show osB c + 38 < st.k; omega)]
+        rw [ha _ (by show osB c + 34 < j; omega), ha1 _ (by show osB c + 34 < st.k; omega)]
       have h0 := hodd 0 (by omega)
       simp only [Nat.mul_zero, Nat.add_zero] at h0
       have hq : σ' (.n m) = q := by
@@ -216,14 +216,6 @@ theorem osRates_complete {c : OsCfg} {lvl : ℕ} {lv : OsLv} {st : OsSt} (σ : V
 
 /-- The state after `n` squeezes from `S`. -/
 def sqStateD (S : KeccakState) (n : ℕ) : KeccakState := ((⟨S, []⟩ : Fs).squeezeN n).2.state
-
-/-- The cell of `g^squeezes`, the last level's second `level_rate` value. -/
-def osSqCell (s : OsSt) : ℕ := (s.rts.getLast?.getD []).getD 1 0
-
-/-- The arguments and returns of `osPositions c lvl s`'s dispatch into `level_positions`: the
-sponge's pointer, materialized (`osPtr`). -/
-def osPosCall (s : OsSt) : List V × List V :=
-  ([s.word0, (osPtr s).2.sp, s.lp, osTabs, osSqCell s].map V.n, [.n (osPtr s).2.k])
 
 /-- **The positions, honestly**: the sponge's pointer `a0` materialized, the dispatch into
 `level_positions` at its return `tq`, its last squeeze's output run; the sponge then a pointer to
