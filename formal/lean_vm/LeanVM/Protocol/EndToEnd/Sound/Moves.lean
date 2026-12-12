@@ -582,6 +582,12 @@ theorem moves_commitStack (logN logInvRate lanes : ℕ) :
   rw [commitStack_eq]
   exact Moves.seq' (Moves.liftOption _) fun _ _ ↦ Moves.commitP trivial _ _ _
 
+/-- The commitment's out-of-domain sample: its point and its value. -/
+theorem moves_readOod (stackLog : ℕ) :
+    Moves g False (fun _ ↦ True) (fun _ ↦ False) (readOod stackLog) := by
+  rw [readOod_eq]
+  exact Moves.seq' (Moves.sampleN _) fun _ _ ↦ Moves.seq' Moves.readE fun _ _ ↦ Moves.liftAny _
+
 theorem moves_verifyStackedOpening_le (hB : grindCap ≤ B) (stackLog logInvRate : ℕ)
     (claims : List StackClaim) :
     Moves (· ≤ B) True (fun _ ↦ True) (fun _ ↦ False)
@@ -603,6 +609,7 @@ theorem moves_verifyExecution_le (hB : grindCap ≤ B)
   refine Moves.seq' (Moves.liftTrue (moves_readSizes bytecode)) fun p _ ↦ ?_
   obtain ⟨layout, logInverseRate⟩ := p
   refine Moves.seq' (moves_commitStack _ _ _) fun _ _ ↦
+    Moves.seq' (Moves.liftTrue (moves_readOod _)) fun _ _ ↦
     Moves.seq' (Moves.liftTrue (moves_verifyBusBalance layout)) fun bus _ ↦
       Moves.seq' (Moves.liftTrue (moves_tablePhase layout bus)) fun _ _ ↦
         Moves.seq' (Moves.liftTrue (moves_publicInputPhase layout publicInput)) fun _ _ ↦
@@ -810,6 +817,7 @@ theorem rows_verifyExecution {bytecodeValue : List K → List E → E → Verifi
   obtain ⟨layout, logInverseRate⟩ := p
   obtain ⟨-, -, logMemory, tableRows, hbuild⟩ := hp
   refine Rows.bind (rows_commitStack _ _ (buildLayout_stackLanes_le hbuild)) fun _ _ ↦
+    Rows.bind (Moves.rows (moves_readOod (g := G64) _)) fun _ _ ↦
     Rows.bind (Moves.rows (moves_verifyBusBalance layout)) fun bus _ ↦
       Rows.bind (Moves.rows (moves_tablePhase layout bus)) fun _ _ ↦
         Rows.bind (Moves.rows (moves_publicInputPhase layout publicInput)) fun _ _ ↦

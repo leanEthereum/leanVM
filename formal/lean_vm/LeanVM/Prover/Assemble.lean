@@ -2133,6 +2133,19 @@ theorem addClaim_spec {μ : ℕ} (s : E) (d : ClaimDesc) (acc : Array E) (hs : a
       · rfl
     · obtain ⟨h1, h2⟩ := addFull_spec μ (ClaimDesc.ring layout target point f g).denote.1 s acc
       exact ⟨by rw [h1, hs], fun y hy ↦ h2 y (by rw [hs]; exact hy)⟩
+  | ood z value =>
+    simp only [addClaim]
+    split
+    · rename_i hz
+      obtain ⟨h1, h2⟩ := addSlice_spec 0 (eqTable z) s (eqTable z).size acc
+      refine ⟨by rw [h1, hs], fun y hy ↦ ?_⟩
+      have hy' : y < (eqTable z).size := by rw [size_eqTable, hz]; exact hy
+      rw [h2 y (by rw [hs]; exact hy), ite_T ⟨Nat.zero_le _, by omega⟩, Nat.sub_zero,
+        getD_eqTable_eqKernel, Complete.getD_eqKernel _ _ (by rw [hz]; exact hy), hz]
+      simp only [ClaimDesc.denote]
+      rw [eqEval_comm]
+    · obtain ⟨h1, h2⟩ := addFull_spec μ (ClaimDesc.ood z value).denote.1 s acc
+      exact ⟨by rw [h1, hs], fun y hy ↦ h2 y (by rw [hs]; exact hy)⟩
 
 theorem basisNat_aux (μ : ℕ) : ∀ (L : List (E × ClaimDesc)) (acc : Array E), acc.size = 2 ^ μ →
     (L.foldl (fun acc sd ↦ addClaim μ acc sd.1 sd.2) acc).size = 2 ^ μ ∧
@@ -2330,7 +2343,8 @@ end KeccakGkr
   (`LeanVM.Prover.honestScript`) of the execution's witness (`witness?`) makes the moves of the
   specification's honest script `honestProver prog s ρ q (leanVmPhases prog s q)` at the
   witness `skelWitness prog input t.image t.runSkels`, its sizes and its stack: the announcement,
-  the stack's commitment (`stackWordFast_eq`), the bus (`corr_busFast`), the table sumcheck
+  the stack's commitment (`stackWordFast_eq`), its out-of-domain sample (`corr_oodFast`: the
+  stack's extension off its array, `mleK_stack`), the bus (`corr_busFast`), the table sumcheck
   (`corr_tableFast`, which needs the bus's result true: `BusGood`), the public input, the Keccak
   phase (`corr_keccakPhase`, which needs the virtual claims' point of the table's height), ring
   switching (`corr_ringFast`) and the opening (`corr_openingFast`). Each of the first four runs
@@ -2627,6 +2641,30 @@ theorem layoutOk_verifierLayout {prog : LeanIsaProgram} {s : Sizes} (h : LayoutO
   simp only [h, ↓reduceIte] at e
   exact Claims.buildLayout_ok e
 
+/-! ### The commitment's out-of-domain sample -/
+
+/-- The stack's extension off its array is the out-of-domain claim's value. -/
+theorem mleK_stack {μ : ℕ} (q : Column μ) (z : List E) (hz : z.length = μ) :
+    mleK q.values.toArray z = oodValue q z := by
+  rw [mleK_eq, Whir.Complete.multilinearEval_eq_sum μ _ z (by simp) hz, Finset.sum_range, oodValue]
+  refine Finset.sum_congr rfl fun x _ ↦ ?_
+  have hs : (x : ℕ) < q.values.toArray.size := by simp
+  rw [mul_comm, Whir.Complete.eqEval_comm, List.getD_eq_getElem _ _ (by simp), List.getElem_map,
+    Array.getElem_toList]
+  simp only [Vector.getD, Array.getD, hs, ↓reduceDIte]
+  rfl
+
+/-- **The executable out-of-domain sample makes the specification's moves**, and the
+specification's claim is the executable's point and value. -/
+theorem corr_oodFast {μ : ℕ} (q : Column μ) :
+    Corr (fun a b ↦ b = (fun x ↦ eqEval a.1 x, a.2)) (oodFast μ q.values.toArray) (hOod q) := by
+  unfold oodFast hOod
+  refine Corr.bind (fun a b h ↦ ?_) _ _ (corr_sampleN μ)
+  obtain ⟨rfl, hl⟩ := h
+  dsimp only
+  rw [mleK_stack q a hl]
+  exact Corr.bind_same _ fun _ ↦ Corr.ret_ret rfl
+
 /-! ### The honest script makes the specification's moves -/
 
 section Honest
@@ -2638,7 +2676,7 @@ theorem getD_tableLogs_keccak (s : Sizes) : (tableLogs s).getD opKeccak 0 = s.τ
 
 attribute [local irreducible] Corr Script.bind Script.NoQuery Script.alongside hBus hTable hPub
   hKeccakPhase hRing honestOpening busFast tableFast KeccakGkr.keccakPhaseProve ringFast
-  openingFast in
+  openingFast hOod oodFast in
 /-- **The honest script makes the specification's moves** at the execution's witness, its
 sizes and its stack. -/
 theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committedSize ≤ 2 ^ 30)
@@ -2665,6 +2703,9 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
   simp only [Script.bind_eq, Script.bind_assoc, hWann, stackLog_verifierLayout, hWstack,
     Enc.stackWordFast_eq hμ]
   refine Corr.bind_same _ fun _ ↦ Corr.bind_same _ fun _ ↦ ?_
+  -- the commitment's out-of-domain sample
+  refine Corr.bind (fun ood ood' hood ↦ ?_) _ _ (corr_oodFast q)
+  subst hood
   -- the bus, beside `verifyBusBalance`
   refine Corr.bind (fun _ bus hb ↦ ?_) _ _ (corr_alongside _ _ _ [] (noQuery_hBus prog s q)
     (corr_busFast hcols) (follows_and_allRet _ _ _
@@ -2707,12 +2748,14 @@ theorem corr_honestScript (hv : ValidExecution prog input t) (hcap : t.committed
   refine Corr.bind (fun r rs hr ↦ ?_) _ _ (corr_ringFast kr.1 kr.2)
   obtain ⟨rfl, -, -, -⟩ := hr
   have hcl : ∀ L : List ColumnClaim, (RingOut.claim r (verifierLayout prog s) ::
-      L.map (ClaimDesc.column (verifierLayout prog s))).map ClaimDesc.denote =
+      L.map (ClaimDesc.column (verifierLayout prog s)) ++ [ClaimDesc.ood ood.1 ood.2]).map
+        ClaimDesc.denote =
       openingClaims prog s (r.target, fun rPrime ↦ ringWeight r.point rPrime
-        (Protocol.Ring.ringCoefficients r.f r.g)) L := by
+        (Protocol.Ring.ringCoefficients r.f r.g)) L (fun x ↦ eqEval ood.1 x, ood.2) := by
     intro L
-    simp only [openingClaims, RingOut.claim, ClaimDesc.denote, List.map_cons, List.map_map,
-      Function.comp_def, Protocol.Ring.verifier_ringCoefficients]
+    simp only [openingClaims, RingOut.claim, ClaimDesc.denote, List.map_cons, List.map_append,
+      List.map_map, Function.comp_def, Protocol.Ring.verifier_ringCoefficients, List.map_nil,
+      List.cons_append]
     rfl
   rw [← hcl, ← Script.bind_ret (openingFast _ _ _ _)]
   exact Corr.bind (fun _ _ _ ↦ by unfold Corr; trivial) _ _ (corr_openingFast ρ q _)
