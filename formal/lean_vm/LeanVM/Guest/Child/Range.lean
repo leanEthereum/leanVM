@@ -10,6 +10,7 @@ public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.VerifySub.AcceptRun
 public import LeanVM.Protocol.Verifier.Deferred
 import LeanVM.Protocol.Verifier.Cost
+import LeanVM.Protocol.Verifier.DeferredShape
 
 /-!
 # Query positions in range
@@ -104,44 +105,6 @@ end InRange
 
 /-! ## WHIR -/
 
-/-- A fold round adds one `α`. -/
-theorem foldRound_returns {s : WhirState} {p : WhirState × FoldRound}
-    (h : VerifierProgram.Returns (foldRound s) p) : p.1.alphas.length = s.alphas.length + 1 := by
-  unfold foldRound at h
-  repeat (obtain ⟨_, -, h⟩ := VerifierProgram.returns_bind h)
-  rw [VerifierProgram.returns_ret h]
-  simp
-
-/-- A level's fold rounds add one `α` each. -/
-theorem foldRounds_returns : ∀ {n : ℕ} {s : WhirState} {p : WhirState × List FoldRound},
-    VerifierProgram.Returns (foldRounds n s) p → p.1.alphas.length = s.alphas.length + n
-  | 0, s, p, h => by
-    rw [foldRounds] at h
-    rw [VerifierProgram.returns_ret h]
-    rfl
-  | n + 1, s, p, h => by
-    rw [foldRounds] at h
-    obtain ⟨⟨s', r⟩, h1, h⟩ := VerifierProgram.returns_bind h
-    obtain ⟨⟨s'', rs⟩, h2, h⟩ := VerifierProgram.returns_bind h
-    rw [VerifierProgram.returns_ret h]
-    rw [foldRounds_returns h2, foldRound_returns h1]
-    omega
-
-theorem noCommit_foldRound (s : WhirState) : NoCommit (foldRound s) := by
-  unfold foldRound
-  nc
-
-theorem noCommit_foldRounds : ∀ (n : ℕ) (s : WhirState), NoCommit (foldRounds n s)
-  | 0, _ => noCommit_ret _
-  | n + 1, s => by
-    unfold foldRounds
-    simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-    refine NoCommit.bind (noCommit_foldRound s) fun p ↦ ?_
-    obtain ⟨s', r⟩ := p
-    refine NoCommit.bind (noCommit_foldRounds n s') fun q ↦ ?_
-    obtain ⟨s'', rs⟩ := q
-    exact noCommit_ret _
-
 theorem noCommit_sampleQueriesAux (depth : ℕ) : ∀ (fuel remaining : ℕ),
     NoCommit (sampleQueriesAux depth fuel remaining)
   | 0, _ => noCommit_ret _
@@ -189,12 +152,13 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
     have hh' := hh level rfl
     unfold whirLevels
     simp only [VerifierProgram.bind_eq]
-    refine InRange.nc_bind (noCommit_foldRounds _ _) fun r hr ↦ ?_
-    obtain ⟨s', rounds⟩ := r
-    have hf := foldRounds_returns hr
+    refine InRange.nc_bind (noCommit_sumcheck _ _ _) fun r hr ↦ ?_
+    obtain ⟨alphas, claim⟩ := r
+    have hf : alphas.length = level.fold := by
+      rw [returns_sumcheck hr, List.length_replicate]
     dsimp only at hf ⊢
-    have hdepth : logN - s'.alphas.length + level.logInvRate = hs.getD index 0 := by
-      rw [hh', hf]; omega
+    have hdepth : logN - (s.alphas ++ alphas).length + level.logInvRate = hs.getD index 0 := by
+      rw [hh', List.length_append, hf]; omega
     cases rest with
     | nil =>
       dsimp only
@@ -212,19 +176,19 @@ theorem inRange_whirLevels (logN laneFolds : ℕ) (evaluateBasis : List E → E)
     | cons next rest' =>
       dsimp only
       simp only [levelHeight]
-      have hc : InRange (VerifierProgram.readCommitment (logN - s'.alphas.length - next.fold +
-          next.logInvRate) (2 * 2 ^ next.fold) (2 * 2 ^ next.fold)) hs
-          (fun _ hs' ↦ hs' = hs ++ [logN - s'.alphas.length - next.fold + next.logInvRate]) :=
+      have hc : InRange (VerifierProgram.readCommitment (logN - (s.alphas ++ alphas).length -
+          next.fold + next.logInvRate) (3 * 2 ^ next.fold) (3 * 2 ^ next.fold)) hs
+          (fun _ hs' ↦ hs' = hs ++ [logN - (s.alphas ++ alphas).length - next.fold +
+            next.logInvRate]) :=
         rfl
       refine InRange.bind (Q := fun (_ : Unit) hs' ↦
-        hs' = hs ++ [logN - s'.alphas.length - next.fold + next.logInvRate]) hc fun _ _ e ↦ ?_
+        hs' = hs ++ [logN - (s.alphas ++ alphas).length - next.fold + next.logInvRate]) hc
+        fun _ _ e ↦ ?_
       subst e
-      have hgi : (hs ++ [logN - s'.alphas.length - next.fold + next.logInvRate]).getD index 0 =
-          hs.getD index 0 := by
+      have hgi : (hs ++ [logN - (s.alphas ++ alphas).length - next.fold +
+          next.logInvRate]).getD index 0 = hs.getD index 0 := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_append_left (by omega),
           ← List.getD_eq_getElem?_getD]
-      refine InRange.nc_bind (noCommit_readN _) fun _ _ ↦ ?_
-      refine InRange.nc_bind (noCommit_grind _) fun _ _ ↦ ?_
       refine InRange.nc_bind (noCommit_sampleN _) fun _ _ ↦ ?_
       refine InRange.nc_bind noCommit_readE fun _ _ ↦ ?_
       refine InRange.nc_bind (noCommit_grind _) fun _ _ ↦ ?_
