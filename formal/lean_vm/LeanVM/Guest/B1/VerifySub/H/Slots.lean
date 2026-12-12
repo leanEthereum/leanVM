@@ -45,7 +45,7 @@ variable {bytecode : List K} {iv : Digest256} {c : Child} (S : ChildSegs bytecod
 def cpRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD 3 ([], [])
 
 /-- `open_stacked`'s result among the results before. -/
-def osRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD 14 ([], [])
+def osRes (pv : List (List E × Main.Layout)) : List E × Main.Layout := pv.getD 12 ([], [])
 
 open Classical in
 /-- Where `verify_bus_gkr` returned the GKR leaves (`VbgOut`). -/
@@ -56,8 +56,8 @@ noncomputable def leavesB (pv : List (List E × Main.Layout)) : ℕ :=
 /-- `verify_tables`' bases: the state run `verify_bus_gkr` returned, the stream's cursor past the GKR,
 the own buffers, the exponent tables, the GKR's leaves. -/
 noncomputable def vtB (sqE : ℕ) (pv : List (List E × Main.Layout)) : Tables.VtBases :=
-  ⟨(S.gkRun pv).1, S.cT bs, vb bs 5, vb bs 3, vb bs 2, sqE, vb bs 8, vb bs 0, vb bs 9,
-    vb bs 10, S.leavesB pv, vb bs 11, vb bs 1, 0⟩
+  ⟨(S.gkRun pv).1, S.cT bs, vb bs 5, vb bs 3, vb bs 2, sqE, vb bs 7, vb bs 0, vb bs 8,
+    vb bs 9, S.leavesB pv, vb bs 10, vb bs 1, 0⟩
 
 /-- The terminal is entered on what `certify_placement` and `open_stacked` return. -/
 def termOk (pv : List (List E × Main.Layout)) : Prop :=
@@ -71,14 +71,14 @@ def termBs (pv : List (List E × Main.Layout)) : ℕ × ℕ × ℕ :=
 
 /-- The terminal's bases. -/
 def termB (sqE : ℕ) (pv : List (List E × Main.Layout)) : TermBases :=
-  ⟨sqE, vb bs 5, vb bs 9, vb bs 4, (termBs pv).1, vb bs 12, vb bs 17, (termBs pv).2.1,
+  ⟨sqE, vb bs 5, vb bs 8, vb bs 4, (termBs pv).1, vb bs 11, vb bs 16, (termBs pv).2.1,
     (termBs pv).2.2, vb bs 6⟩
 
 /-- The terminal's own words: `zeta`, `chi`, `kappa_base`, the exponent tables, `z_vals`,
 `c_table`, `ood_z`. -/
 noncomputable def termLin (sqE : ℕ) : Main.Layout :=
-  [(vb bs 5, S.rG.2.1), (vb bs 9, S.H.chiW), (vb bs 4, 1 :: gen ^ S.logMem :: S.hs.map (gen ^ ·)),
-    (sqE, expTabAllWords), (vb bs 12, S.kc.2.1), (vb bs 17, S.ctab), (vb bs 6, S.oodZ)]
+  [(vb bs 5, S.rG.2.1), (vb bs 8, S.H.chiW), (vb bs 4, 1 :: gen ^ S.logMem :: S.hs.map (gen ^ ·)),
+    (sqE, expTabAllWords), (vb bs 11, S.kc.2.1), (vb bs 16, S.ctab), (vb bs 6, S.oodZ)]
 
 /-- **The slots on an honest child.** -/
 noncomputable def honQ (sqE : ℕ) (a : ℕ × ℕ × ℕ) : VsKidSlots where

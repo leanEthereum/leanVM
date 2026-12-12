@@ -67,7 +67,7 @@ theorem ownW_le (hbl : bytecode.length = 2 ^ 23)
       (by simp [S.rchs_length, ringMapWidth])]
   simp only [ChildSegs.ownW, vsSizes]
   refine .cons O.pool.le <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <| .cons ?_ <|
-    .cons le_rfl <| .cons (S.wb_length hbl).le <| .cons ?_ <| .cons ?_ <| .cons O.slots.le <| .cons ?_ <|
+    .cons le_rfl <| .cons S.wb_length.le <| .cons ?_ <| .cons ?_ <| .cons O.slots.le <| .cons ?_ <|
     .cons S.kcS_length.le <| .cons ?_ <| .cons ?_ <| .cons S.rchs_length.le <| .cons hct.le .nil
   · simp only [vsStreamW, List.length_append, List.length_replicate]; omega
   · rw [List.length_map, S.hrowsL]
@@ -170,7 +170,7 @@ theorem vs_slotsKidOk {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
     ∀ fp, ∀ j ∈ vsSlotKids, KidOk LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
       ((vsKidsAt T LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert sqE
         (T.honQAt LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert sqE) fp).getD j noKid) (vsSlotB T.μs j) (vsSlotP T j) := by
-  have hvk := verify_keccak_completeAtBE_fs (κ := 16) (by norm_num) LeanVM.Guest.B2C.runsFit
+  have hvk := verify_keccak_completeAtBE_fs (κ := 16) LeanVM.Guest.B2C.runsFit
     LeanVM.Guest.B2C.runsInj LeanVM.Guest.B2C.fs_tailKey_le
   intro fp j hj
   simp only [vsSlotKids, List.mem_cons, List.not_mem_nil, or_false] at hj

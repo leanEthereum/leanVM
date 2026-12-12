@@ -97,7 +97,7 @@ def xmssCheckR (T : CellTabs) (d : Dict) (L : MemoryImage κ) (fo : Option K) :
   (addThird (siteWordsR d L fo T.xmssFrame 8 0) (xwR T d L fo xC15Idx),
     ⟨⟨(wins.getD 0 0 + 2 ^ 8 * wins.getD 1 0 + 2 ^ 16 * wins.getD 2 0 + 2 ^ 24 * wins.getD 3 0) %
         LeanXmss.lifetime, Nat.mod_lt _ (by decide)⟩,
-      HashSig.ofLittleEndianBytes 18 ((xwR T d L fo 112).toBytes ++
+      HashSig.ofLittleEndianBytes 18 (Value.Keccak.cellBytes (xwR T d L fo 112) ++
         [(logGTR d (xwR T d L fo 113) 256).toUInt8, (logGTR d (xwR T d L fo 114) 256).toUInt8]),
       fun i ↦ chains.getD i.val 0,
       fun z ↦ sibs.getD z.val 0⟩)

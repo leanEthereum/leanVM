@@ -21,7 +21,7 @@ import Mathlib.Tactic.IntervalCases
 
 `verify_keccak`'s one computed hint, the bits of `y` (`vkBitsA`), is pinned by squaring each bit and rebuilding
 `g^y` from them (`vkBitsT`): on a path that holds, the bits are Boolean and their factors' product is the hint's word,
-so it is exact (`bitsExp_exact_of_prod`); its other computed hints are pinned by the next atom (`vk_pinned`). The body
+so it is exact (`bitsExp_exact_of_prod`); its other computed hints are pinned by their context (`vk_pinned`, `pinsAll`) but `committed`'s top limb (`vkTopA`), whose cells only the first layer's permutation reads: `vk_pathExact` takes it exact. The body
 is flat but its return (`vkT_pre`), so a path walks every statement of `vkPre`.
 -/
 
@@ -79,7 +79,11 @@ theorem word17 : word 17 0 = gen ^ 2 ^ 2 + 1 := by
 /-- `verify_keccak`'s one computed hint: the bits of `y = τ - 3`. -/
 def vkBitsA : Atom := .hint (.bitsExp (.n 13) 5 (.stack [.n 14, .n 15, .n 16, .n 17, .n 18]))
 
-theorem vk_pinned : Stmt.blockNextOk (fun a => isComputed a && !decide (a ∈ [vkBitsA])) pinsInverse
+/-- The top limb of `committed`'s `fs_pack`: its cells go to the first layer, whose permutation reads them, so
+no atom of the body pins it. -/
+def vkTopA : Atom := .hint (.limbs (.n 85) [.n 86])
+
+theorem vk_pinned : Stmt.blockPinOk (fun a => isComputed a && !decide (a ∈ [vkBitsA, vkTopA])) pinsAll []
     (fn% «verify_keccak»).body = true := by
   decide +kernel
 
@@ -111,11 +115,15 @@ theorem vkBits_pathHolds {rd : Reader} {σ : Val} {es : List Ev} {vs : List V}
   rintro s hs a rfl
   exact hes (.atom a) (List.mem_flatMap.mpr ⟨_, vkBits_mem hs, by simp [flEvs, Main.slEvs]⟩)
 
-/-- **`verify_keccak`'s paths are exact.** -/
-theorem vk_pathExact : PathExactFn (fn% «verify_keccak») := by
-  refine pathExact_of_sites vk_pinned fun rd σ es vs hw hes a ha _ => ?_
-  rw [List.mem_singleton] at ha
-  subst ha
+/-- **`verify_keccak`'s paths are exact** where `committed`'s top limb is. -/
+theorem vk_pathExact (rd : Reader) (σ : Val) (es : List Ev) (vs : List V)
+    (hw : walk σ (fn% «verify_keccak»).body = .ret es vs) (hes : ∀ e ∈ es, e.Holds rd σ)
+    (htop : vkTopA.Exact rd σ) : ∀ e ∈ es, e.Exact rd σ := by
+  refine exact_of_pins_sites vk_pinned hw hes fun a ha _ => ?_
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ha
+  rcases ha with rfl | rfl
+  swap
+  · exact htop
   have H := vkBits_pathHolds hw hes
   simp only [vkBitsT, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, Stmt.atom.injEq, forall_eq',
     forall_eq, Atom.Holds] at H

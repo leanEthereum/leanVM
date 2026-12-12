@@ -48,10 +48,10 @@ abbrev groupBlocks : ℕ := 16 * (claimCells * claimGroup) / rate
 /-! ## `claim_list_digest` -/
 
 /-- `rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells of `n` claims at
-`entries` (an empty list: the empty string's). -/
+`entries` (an empty list: the empty string's), each cell's top limb zero (a `KECCAK` reads it). -/
 def ClaimListOut (rd : Reader) (entries : E) (n : ℕ) (rets : List E) : Prop :=
   ∃ cells : List E, cells.length = claimCells * n ∧ ReadsAt rd entries cells ∧
-    rets = digestCells (keccak256 (cellsBytes cells))
+    rets = digestCells (keccak256 (cellsBytes cells)) ∧ ∀ x ∈ cells, x.limb 2 = 0
 
 /-- **`claim_list_digest(entries, n_g)`**: `n_g = g^n` for a count `n < 136 · 2^32`, and the
 function returns the digest of the `n` claims at `entries` (`ClaimListOut`). -/
@@ -79,15 +79,16 @@ the table at `entries` (its `claimCells` cells at `entries · g^(claimCells · o
 `limit` and marked in the region's coverage slot `region · g^(o j)`. The walk by hinted indices
 (`child_claim_list_any`) marks claim `j` with `base · g^j`; the walk by hinted gaps
 (`child_claim_list_mono`, `mono`) marks every claim with `base`, its slots strictly increasing.
-`rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells, and every claim is
-canonical (`claims_canonical`). -/
+`rets` is the two cells of the Keccak-256 digest of the `claimCells · n` cells, every claim is
+canonical (`claims_canonical`), and every cell's top limb is zero (a `KECCAK` reads it). -/
 def ChildListOut (rd : Reader) (entries region base limit : E) (n : ℕ) (rets : List E) : Prop :=
   ∃ (mono : Bool) (o : ℕ → ℕ) (cells : List E), cells.length = claimCells * n ∧
     (mono = true → ∀ i j, i < j → j < n → o i < o j) ∧
     (∀ j < n, SlotBelow limit (o j) ∧
       LoadHolds rd region (o j) (base * gen ^ (if mono then 0 else j)) ∧
       ∀ c < claimCells, LoadHolds rd entries (claimCells * o j + c) (cells.getD (claimCells * j + c) 0)) ∧
-    rets = digestCells (keccak256 (cellsBytes cells)) ∧ CellsCanonical cells n
+    rets = digestCells (keccak256 (cellsBytes cells)) ∧ CellsCanonical cells n ∧
+    ∀ x ∈ cells, x.limb 2 = 0
 
 /-- **`child_claim_list_digest(entries, region, base, limit_g, n_g)`**: at `n_g = g^n`,
 `n < 2^32` (the caller's `assert_gpow`), the function returns the digest of the claims rebuilt at

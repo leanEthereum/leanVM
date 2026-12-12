@@ -186,12 +186,6 @@ theorem getD_mem_or {α : Type} (l : List α) (i : ℕ) (d : α) : l.getD i d = 
     obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.1 h
     exact .inr (List.getElem_mem hi)
 
-theorem slotFree_bus (d : ℕ) : slotFree (busGrindName d) = true := by
-  unfold busGrindName
-  rcases getD_mem_or _ d 0 with h | h
-  · rw [h]; decide +kernel
-  · exact List.all_eq_true.1 (by decide +kernel) _ h
-
 theorem openName_ne (μ : ℕ) :
     Whir.openName μ ≠ fn_idx% «certify_placement» ∧ Whir.openName μ ≠ fn_idx% «verify_tables» := by
   have hS : ∀ e ∈ openStackedS, e.2 ≠ fn_idx% «certify_placement» ∧ e.2 ≠ fn_idx% «verify_tables» := by
@@ -206,14 +200,14 @@ theorem slotFree_spec {n : FnId} (h : slotFree n = true) :
   exact ⟨h.1.1, h.1.2, fun hm ↦ by rw [List.contains_iff_mem.2 hm] at h; exact Bool.noConfusion h.2⟩
 
 /-- `verify_sub`'s callees' names at the honest slots. -/
-def vsSlotNames (μ d : ℕ) : List FnId :=
-  vsNamesA μ d fn_idx% «certify_placement» fn_idx% «verify_tables» (Whir.openName μ) fn_idx% «check_opening_terminal»
+def vsSlotNames (μ : ℕ) : List FnId :=
+  vsNamesA μ fn_idx% «certify_placement» fn_idx% «verify_tables» (Whir.openName μ) fn_idx% «check_opening_terminal»
 
-/-- **The slots' names are at `3`, `9` and `14` alone.** -/
-theorem vsSlotNames_slot (μ d : ℕ) {i : ℕ} (hi : i < 16) :
-    ((vsSlotNames μ d).getD i 0 = fn_idx% «certify_placement» → i = 3) ∧
-      ((vsSlotNames μ d).getD i 0 = fn_idx% «verify_tables» → i = 9) ∧
-      ((vsSlotNames μ d).getD i 0 ∈ vsOpen → i = 14) := by
+/-- **The slots' names are at `3`, `7` and `12` alone.** -/
+theorem vsSlotNames_slot (μ : ℕ) {i : ℕ} (hi : i < 14) :
+    ((vsSlotNames μ).getD i 0 = fn_idx% «certify_placement» → i = 3) ∧
+      ((vsSlotNames μ).getD i 0 = fn_idx% «verify_tables» → i = 7) ∧
+      ((vsSlotNames μ).getD i 0 ∈ vsOpen → i = 12) := by
   have ho := openName_ne μ
   have hcv : fn_idx% «certify_placement» ≠ fn_idx% «verify_tables» ∧ fn_idx% «certify_placement» ∉ vsOpen ∧
       fn_idx% «verify_tables» ∉ vsOpen := by decide +kernel
@@ -224,7 +218,7 @@ theorem vsSlotNames_slot (μ d : ℕ) {i : ℕ} (hi : i < 16) :
     | exact ⟨fun h ↦ absurd h ho.1, fun h ↦ absurd h ho.2, fun _ ↦ rfl⟩
     | (refine ⟨fun h ↦ ((slotFree_spec ?_).1 h).elim, fun h ↦ ((slotFree_spec ?_).2.1 h).elim,
           fun h ↦ ((slotFree_spec ?_).2.2 h).elim⟩ <;>
-        first | exact rfl | exact slotFree_spf μ | exact slotFree_bus _)
+        first | exact rfl | exact slotFree_spf μ)
 
 /-- **A valid callee named `ns[j]` alone at `j`** of a node of `FlatShape` on `namedP` satisfies `Ps[j]`. -/
 theorem flatShape_named {fs : FnId → ℕ} {f : FnId} {ns : List FnId} {Bs : List ℕ} {Ps : List (Memory.Tree → Prop)}
@@ -273,26 +267,26 @@ end ChildSegs
 
 /-- **`verify_sub`'s node on an honest child pops `childHints`**, stream by stream: a valid node of `FlatShape` on the
 slots' predicates `P` whose valuation is the oracle's (`vsQnV`), its own buffers of the honest shape, given `P 3`,
-`P 9` and `P 14` give `certify_placement`'s, `verify_tables`' and `open_stacked`'s entries. -/
+`P 7` and `P 12` give `certify_placement`'s, `verify_tables`' and `open_stacked`'s entries. -/
 theorem vs_childPops {bytecode : List K} {iv : Digest256} {c : Child} {S : ChildSegs bytecode iv c}
     (hst : (Coverage.childStream bytecode iv c).length ≤ Coverage.childStreamCap) {fs : FnId → ℕ}
     {cert : FnId → V → ℕ} {sqE : ℕ} {Q : ℕ → VsKidSlots} {own : ℕ → List (List E)}
     (hOw : ∀ fp, VsOwnShape S (own fp)) {args : List E} (hl : args.length = 6) {Bs : List ℕ}
     {P : ℕ → Reader → Memory.Tree → Prop} {rd : Reader}
     (hcp : ∀ t, P 3 rd t → t.pops coreProgram rd = [("col_group_order", Hints.colGroupOrder S.layout)])
-    (hvt : ∀ t, P 9 rd t → t.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder S.layout),
+    (hvt : ∀ t, P 7 rd t → t.pops coreProgram rd = [("block_group_order", Hints.blockGroupOrder S.layout),
       ("zc_tau_max", [Hints.count (S.layout.tableLogHeights.foldl max 0)])])
-    (hos : ∀ t, P 14 rd t → SameStreams (t.pops coreProgram rd)
+    (hos : ∀ t, P 12 rd t → SameStreams (t.pops coreProgram rd)
       (Hints.merkleHints true (2 ^ Whir.initialFold - S.layout.stackLanes) (Coverage.childOpenings bytecode iv c)))
     {t : Memory.Tree} {rets : List E} (hv : t.Valid coreProgram rd args rets)
     (hT : Budget.FlatShape coreProgram fn_idx% «verify_sub»
-        (namedP fs (vsSlotNames S.μs S.d) Bs ((vsPsE P).map (· rd))) t ∧
+        (namedP fs (vsSlotNames S.μs) Bs ((vsPsE P).map (· rd))) t ∧
       ∃ σ ks, t = .node fn_idx% «verify_sub» σ vsSizes ks ∧ vsQnV S fs cert sqE Q own args rd σ) :
     SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c) := by
   obtain ⟨hF, σ, ks, rfl, fp, kw, outs, -, rfl, hB, -⟩ := hT
   set bs := vsBases fs fp
   have hst' := (vs_oracle_static kw bs (vsRunsAt cert fp) outs (rd := rd) hl (vsBases_length fs fp)).2.1
-  have hptr : ∀ i < 18, ∀ n, vsAllocVars[i]? = some n →
+  have hptr : ∀ i < 17, ∀ n, vsAllocVars[i]? = some n →
       vsσAt fs cert args rd fp kw outs (.n n) = ofK (addressOfIndex (bs.getD i 0)) := by
     intro i hi n hn
     have e := congrArg (·[i]?) hst'
@@ -300,7 +294,7 @@ theorem vs_childPops {bytecode : List K} {iv : Digest256} {c : Child} {S : Child
       rw [vsBases_length]; exact hi), Option.map_some, Option.some.injEq] at e
     rw [List.getD_eq_getElem _ _ (by rw [vsBases_length]; exact hi)]
     exact e
-  have hmem : ∀ i < 18, (own fp).getD i [] ≠ [] → ReadsAt rd (ofK (addressOfIndex (bs.getD i 0))) ((own fp).getD i []) :=
+  have hmem : ∀ i < 17, (own fp).getD i [] ≠ [] → ReadsAt rd (ofK (addressOfIndex (bs.getD i 0))) ((own fp).getD i []) :=
     fun i hi hne ↦ hB _ (List.mem_append_right _ (mem_bufL_of (hi.trans_eq rfl) hne))
   have hh : S.layout.tableLogHeights = S.hs := by rw [S.hlayout]; rfl
   have hm1 : ReadsAt rd (vsσAt fs cert args rd fp kw outs (.n (val% «verify_sub» "stream")))
@@ -315,13 +309,13 @@ theorem vs_childPops {bytecode : List K} {iv : Digest256} {c : Child} {S : Child
     rw [hh, ChildSegs.hs]
     simp [Tables.tableHeightsOf, S.hrowsL, tableLogFloors]
   obtain ⟨tcp, tvt, tos, i, hi, -, ncp, vcp, nvt, vvt, nos, vos, icp, ivt, ios, e⟩ := vs_pops hv
-  have hlen : ((vsPsE P).map (· rd)).length = 16 := by simp [vsPsE]
+  have hlen : ((vsPsE P).map (· rd)).length = 14 := by simp [vsPsE]
   have hcp' := flatShape_named hF hv icp ⟨_, _, vcp⟩ (j := 3) (P := P 3 rd) (by simp [vsPsE])
-    fun m hm hn ↦ (vsSlotNames_slot S.μs S.d (hlen ▸ hm)).1 (hn.symm.trans ncp)
-  have hvt' := flatShape_named hF hv ivt ⟨_, _, vvt⟩ (j := 9) (P := P 9 rd) (by simp [vsPsE])
-    fun m hm hn ↦ (vsSlotNames_slot S.μs S.d (hlen ▸ hm)).2.1 (hn.symm.trans nvt)
-  have hos' := flatShape_named hF hv ios ⟨_, _, vos⟩ (j := 14) (P := P 14 rd) (by simp [vsPsE])
-    fun m hm hn ↦ (vsSlotNames_slot S.μs S.d (hlen ▸ hm)).2.2 (by rw [← hn, nos]; exact List.getElem_mem hi)
+    fun m hm hn ↦ (vsSlotNames_slot S.μs (hlen ▸ hm)).1 (hn.symm.trans ncp)
+  have hvt' := flatShape_named hF hv ivt ⟨_, _, vvt⟩ (j := 7) (P := P 7 rd) (by simp [vsPsE])
+    fun m hm hn ↦ (vsSlotNames_slot S.μs (hlen ▸ hm)).2.1 (hn.symm.trans nvt)
+  have hos' := flatShape_named hF hv ios ⟨_, _, vos⟩ (j := 12) (P := P 12 rd) (by simp [vsPsE])
+    fun m hm hn ↦ (vsSlotNames_slot S.μs (hlen ▸ hm)).2.2 (by rw [← hn, nos]; exact List.getElem_mem hi)
   rw [e, vsPops_honest hm1 hm3 hst hl6, hcp _ hcp', hvt _ hvt', List.append_assoc]
   exact childPops_sameStreams S.hann S.hread (hos _ hos')
 
@@ -334,13 +328,13 @@ theorem vs_childPops_hon {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {i
     {rets : List E} {σ : Val} {ks : List Memory.Tree} (e : t = .node fn_idx% «verify_sub» σ vsSizes ks)
     (hq : vsQnV S fs cert sqE (fun fp ↦ S.honQ (vsBases fs fp) sqE (vsRunsAt cert fp)) (fun _ ↦ S.ownW) args rd σ)
     (hF : Budget.FlatShape coreProgram fn_idx% «verify_sub»
-      (namedP fs (vsSlotNames S.μs S.d) Bs ((vsPsE P).map (· rd))) t)
+      (namedP fs (vsSlotNames S.μs) Bs ((vsPsE P).map (· rd))) t)
     (hv : t.Valid coreProgram rd args rets) (h3 : ∀ t, P 3 rd t → vsPcp S.logMem S.hs rd t)
-    (h9 : ∀ t, P 9 rd t → Tables.VtPops S.H rd t)
-    (h14 : ∀ t, P 14 rd t → SameStreams (t.pops coreProgram rd)
+    (h7 : ∀ t, P 7 rd t → Tables.VtPops S.H rd t)
+    (h12 : ∀ t, P 12 rd t → SameStreams (t.pops coreProgram rd)
       (Hints.merkleHints true (2 ^ Whir.initialFold - S.layout.stackLanes) (Coverage.childOpenings bytecode iv c))) :
     SameStreams (t.pops coreProgram rd) (Hints.childHints bytecode iv c) :=
-  vs_childPops hst (fun _ ↦ hOw) hl (fun _ h ↦ S.cp_hint hbl (h3 _ h)) (fun _ h ↦ S.vt_hint hbl (h9 _ h)) h14 hv
+  vs_childPops hst (fun _ ↦ hOw) hl (fun _ h ↦ S.cp_hint hbl (h3 _ h)) (fun _ h ↦ S.vt_hint hbl (h7 _ h)) h12 hv
     ⟨hF, σ, ks, e, hq⟩
 
 end

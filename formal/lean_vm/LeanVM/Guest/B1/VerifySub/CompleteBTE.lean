@@ -16,8 +16,8 @@ import LeanVM.Guest.B1.VerifySub.Body
 /-!
 # `verify_sub`, every node exact
 
-`C/Obl`'s `vsGrindHints`, the four window hints of `verify_sub`'s two inlined grinds, are its only computed
-hints not pinned by their next atom (`vs_pinnedSites`).
+`C/Obl`'s `vsLimbHints`, the nine limb hints of the packed words, are `verify_sub`'s only computed hints
+not pinned by their next atom (`vs_pinnedSites`).
 `verify_sub_completeE`: on an honest child (`VsRunFacts`), from the slots' and `verify_keccak`'s `KidOk`
 by exact trees, the lift obligations `VsObl` and a property `Qn` of the valuation dispatching its body and
 making those hints exact, `verify_sub` is complete within its frame, its buffers `vsSizes` and its
@@ -35,9 +35,9 @@ open LeanVM.Node LeanVM.Guest.Memory
 
 variable {fs : FnId → ℕ} {cert : FnId → V → ℕ}
 
-/-- `verify_sub`'s computed hints not pinned by their next atom are its inlined grinds' window hints. -/
+/-- `verify_sub`'s computed hints not pinned by their next atom are its limb hints. -/
 theorem vs_pinnedSites :
-    Stmt.blockNextOk (fun a ↦ isComputed a && !decide (a ∈ vsGrindHints)) pinsInverse
+    Stmt.blockNextOk (fun a ↦ isComputed a && !decide (a ∈ vsLimbHints)) pinsInverse
       (fn% «verify_sub»).body = true := by
   decide +kernel
 
@@ -87,7 +87,7 @@ theorem vsPsE_every {P : ℕ → Reader → Tree → Prop} (hPE : ∀ j ∈ vsSl
 
 /-- **`verify_sub` is complete on an honest child, exact at every node**: on its facts `VsRunFacts`, from the
 slots' and `verify_keccak`'s `KidOk` (`hk`) by exact trees (`hPE`), the lift obligations `VsObl` and a
-property `Qn` of the valuation dispatching its body (`hQd`) and making its inlined grinds' window hints
+property `Qn` of the valuation dispatching its body (`hQd`) and making its limb hints
 exact (`hQx`): within its frame, `vsSizes` and `vsBsE`, by a node of flat shape on `vsPsE P` with the
 buffers `vsSizes`, whose valuation satisfies `Qn`, exact at every node. -/
 theorem verify_sub_completeE {bytecode : List K} {iv : Digest256} {c : Child} {S : ChildSegs bytecode iv c}
@@ -109,13 +109,13 @@ theorem verify_sub_completeE {bytecode : List K} {iv : Digest256} {c : Child} {S
     (hPE : ∀ j ∈ vsSlotKids, ∀ rd t, P j rd t → ExE rd t)
     (hob : VsObl S fs cert κ sqE Q own Lin args Qn)
     (hQd : ∀ rd σ, Qn rd σ → ∀ s ∈ vsCPre, DispOk σ s)
-    (hQx : ∀ rd σ, Qn rd σ → ∀ a ∈ vsGrindHints, a.Exact rd σ) :
+    (hQx : ∀ rd σ, Qn rd σ → ∀ a ∈ vsLimbHints, a.Exact rd σ) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»
-          (namedP fs (vsNamesA S.μs S.d ncp nvt nos nterm) (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b)
+          (namedP fs (vsNamesA S.μs ncp nvt nos nterm) (vsBsE fs S.μs S.τ Krho Bg B14 W b)
             ((vsPsE P).map (· rd))) t ∧
         ∃ σ ks, t = .node fn_idx% «verify_sub» σ vsSizes ks ∧ Qn rd σ) ∧ ExE rd t)
-      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b).sum) := by
+      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.τ Krho Bg B14 W b).sum) := by
   have h := verify_sub_completeA S hfit hap κ sqE Q own hown Lin args _ _ _ Qn
     (fun fp ↦ vs_namesA S _ sqE _ (Q fp) (hQ fp))
     (fun fp ↦ vs_kidsDepBPRE H hfit hinj hκ _ sqE _ (Q fp) W hg hl14 hT htk hτ hτ64 b P (hk fp)) hob
