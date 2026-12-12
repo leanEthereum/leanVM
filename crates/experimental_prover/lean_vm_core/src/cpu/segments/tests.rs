@@ -5,7 +5,7 @@ use std::collections::HashMap;
 
 use super::super::execute::{Execution, Lanes, execute_as};
 use super::super::{DerefMode, ExecError, Op, Program, to_scalar};
-use super::{LOOPS, LOW};
+use super::{FIRST, LOOPS, LOW};
 use isa::RHint;
 use primitives::field::{F128, g_pow};
 use rand::{Rng, SeedableRng, rngs::StdRng};
@@ -194,6 +194,43 @@ fn plain_loop_runs_as_segments() {
                 (None, (merges(), merges())),
                 "frame0 {frame0}, heap {heap}"
             );
+        }
+    }
+}
+
+/// A loop whose frames lie a frame further from iteration `k` on runs serially, without dispatching a segment, when the
+/// serial run checks iteration `k`'s start: for `k` from 3 to `FIRST`. From `FIRST + 1`, which a segment runs, it
+/// dispatches and falls back.
+#[test]
+fn unpredicted_start_is_not_dispatched() {
+    let iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+    for k in 3..=FIRST + 1 {
+        let (program, mut streams) = plain(FRAME0, &iterations, false);
+        // Iteration i's entry gives iteration i + 1's frame.
+        for (i, entry) in streams[0].1.iter_mut().enumerate().skip(k - 1) {
+            entry[1] = address(FRAME0 + (i + 2) * STRIDE);
+        }
+        let dispatched = if k > FIRST { merges() } else { 0 };
+        assert_eq!(
+            divergence(&(program, streams)),
+            (None, (dispatched, 0)),
+            "from iteration {k}"
+        );
+    }
+}
+
+/// An iteration the serial run checks links a cell of the first segment's own frame, which that segment writes: the
+/// segments see memory as they find it, so the run is the serial one, wherever the frames lie.
+#[test]
+fn checked_iteration_linking_a_segment_cell_is_serial() {
+    for frame0 in [FRAME0, LOWER[0], LOWER[1]] {
+        for i in 2..FIRST {
+            let mut iterations: Vec<_> = (0..ITERATIONS).map(benign).collect();
+            let cell = frame0 + FIRST * STRIDE + 30;
+            iterations[i].ptrs[0] = cell;
+            iterations[FIRST].wptrs[0] = cell;
+            let run = plain(frame0, &iterations, false);
+            assert_eq!(divergence(&run).0, None, "frame0 {frame0}, iteration {i}");
         }
     }
 }
