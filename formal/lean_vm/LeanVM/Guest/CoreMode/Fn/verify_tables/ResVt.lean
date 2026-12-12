@@ -40,11 +40,11 @@ open LeanVM.Protocol LeanVM.Protocol.Verifier
 @[expose] public section
 
 /-- **`verify_tables`' cursor in its stream**: `cursor = stream·g^p` with room for its table sumcheck's `3n` words
-and its `N_COL_EVALS` evaluations past its first `14`, and `g_zc_n = g^n`, `n < 34`. -/
+and its `N_COL_EVALS` evaluations past its first `15`, and `g_zc_n = g^n`, `n < 34`. -/
 def VtQ (J : Inst) : Prop :=
   ∀ σ bufs kids, J.t = .node fn_idx% «verify_tables» σ bufs kids →
     ∃ p n, σ (.n (val% «verify_tables» "cursor@1")) = σ (.n (val% «verify_tables» "stream")) * gen ^ p ∧
-      σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n ∧ n < 34 ∧ p + 114 + Tables.nColEvals ≤ 8192
+      σ (.n (val% «verify_tables» "g_zc_n")) = gen ^ n ∧ n < 34 ∧ p + 115 + Tables.nColEvals ≤ 8192
 
 /-- **`VtQ` at every honest instance**, of every reference that holds. -/
 def VtQAll : Prop :=
