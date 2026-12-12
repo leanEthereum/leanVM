@@ -145,12 +145,24 @@ theorem prunedK_eq (height row : ℕ) (ops : List Opening) (acc : Bytes) :
 
 /-! ## The walk -/
 
-/-- A word's sixteen bytes before `tl`, through `wordBytesOnto` (`eBytesOnto_eq`): the extractor
-compiles `E.toBytes` through `wordBytes`, at a higher price. -/
+/-- A word's twenty-four bytes before `tl`, through `wordBytesOnto` (`eBytesOnto_eq`): the
+extractor compiles `E.toBytes` through `wordBytes`, at a higher price. -/
 def eBytesOnto (x : E) (tl : Bytes) : Bytes :=
-  wordBytesOnto (x.limb 0).lane (wordBytesOnto (x.limb 1).lane tl)
+  wordBytesOnto (x.limb 0).lane (wordBytesOnto (x.limb 1).lane (wordBytesOnto (x.limb 2).lane tl))
 
-theorem eBytesOnto_eq (x : E) (tl : Bytes) : eBytesOnto x tl = x.toBytes ++ tl := rfl
+theorem eBytesOnto_eq (x : E) (tl : Bytes) : eBytesOnto x tl = x.toBytes ++ tl := by
+  simp only [eBytesOnto, E.toBytes, List.append_assoc]
+  rfl
+
+/-- A root's thirty-two bytes before `tl`, from its halves' low limbs (`rootBytesOnto_eq`). -/
+def rootBytesOnto (x0 x1 : E) (tl : Bytes) : Bytes :=
+  wordBytesOnto (x0.limb 0).lane (wordBytesOnto (x0.limb 1).lane
+    (wordBytesOnto (x1.limb 0).lane (wordBytesOnto (x1.limb 1).lane tl)))
+
+theorem rootBytesOnto_eq (x0 x1 : E) (tl : Bytes) :
+    rootBytesOnto x0 x1 tl = digestBytes (digestFromHalves (x0, x1)) ++ tl := by
+  simp only [rootBytesOnto, digestBytes, digestFromHalves]
+  rfl
 
 /-- `skelBytesF`, its front before its back and `acc`, the back accumulated: a phase's bytes by
 `prunedK`. -/
@@ -161,8 +173,8 @@ def skelBytesK :
   | .sample :: sk, roots, xs, os, acc => skelBytesK sk roots xs os acc
   | .grind _ :: sk, roots, n :: xs, os, acc => eBytesOnto n (skelBytesK sk roots xs os acc)
   | .commit h w r :: sk, roots, x0 :: x1 :: xs, os, acc =>
-    eBytesOnto x0 (eBytesOnto x1
-      (skelBytesK sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os acc))
+    rootBytesOnto x0 x1
+      (skelBytesK sk (roots ++ [(digestFromHalves (x0, x1), h, w, r)]) xs os acc)
   | .query i _ _ :: sk, roots, xs, phase :: os, acc => match roots[i]? with
     | some (_, h, _, r) => skelBytesK sk roots xs os (prunedK h r phase acc)
     | none => acc
@@ -191,7 +203,7 @@ theorem skelBytesK_eq : ∀ (sk : List Op) (roots : List (Digest256 × ℕ × �
       rcases xs with _ | ⟨x0, _ | ⟨x1, xs⟩⟩
       · simp [skelBytesK, skelBytesF]
       · simp [skelBytesK, skelBytesF]
-      · rw [skelBytesK, skelBytesF, eBytesOnto_eq, eBytesOnto_eq, ih]
+      · rw [skelBytesK, skelBytesF, rootBytesOnto_eq, ih]
         simp only [List.append_assoc]
     | query i depth count =>
       rcases os with _ | ⟨phase, os⟩

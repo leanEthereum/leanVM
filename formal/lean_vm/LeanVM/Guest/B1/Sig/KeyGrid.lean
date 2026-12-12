@@ -51,6 +51,22 @@ structure KeyIns (P : List E) (prev : ℕ → E) (k : ℕ) (ins : List E) : Prop
   cap : ∀ c : Fin 13, 9 ≤ c.val → cells13 ins c = prev c
   slots : ∀ j : Fin 4, ins.getD (13 + j) 0 = 0
 
+/-- A block's reads have zero top limbs when `P`'s cells and the state cells do. -/
+theorem KeyIns.tops {P : List E} {prev : ℕ → E} {k : ℕ} {ins : List E} (h : KeyIns P prev k ins)
+    (hP : ∀ i, (P.getD i 0).limb 2 = 0) (hprev : ∀ c < 13, (prev c).limb 2 = 0) : TopsZero (cellsOf ins) :=
+  fun c ↦ by
+  show (ins.getD c.val 0).limb 2 = 0
+  by_cases hc : c.val < 13
+  · change (cells13 ins ⟨c.val, hc⟩).limb 2 = 0
+    by_cases h9 : c.val < 9
+    · rw [h.rate _ h9, limb_add, hP, hprev _ hc, add_zero]
+    · rw [h.cap _ (by simp only; omega)]
+      exact hprev _ hc
+  · have hs := h.slots ⟨c.val - 13, by omega⟩
+    simp only [show 13 + (c.val - 13) = c.val by omega] at hs
+    rw [hs]
+    exact limb_zero 2
+
 /-- **The blocks' flags**: no value read, block `k` in the layout of `k`'s parity; each but the
 last writes its thirteen state cells in the next block's layout, the last its value at byte `0`. -/
 structure KeyFlags (B : ℕ) (f : ℕ → KeccakFlags) : Prop where
@@ -97,10 +113,13 @@ theorem keyChain_sound (hB : 0 < B) (hf : KeyFlags B f) (hin : ∀ k < B, KeyIns
   rw [hp, hl]
 
 /-- **A key's rows hold** when each block but the last writes the state of the blocks so far, in
-the next block's layout, and the last writes the value of all `B`. -/
-theorem keyChain_holds (hf : KeyFlags B f) (hin : ∀ k < B, KeyIns P (prevCells outs k) k (ins k))
+the next block's layout, and the last writes the value of all `B`, the key's cells and the last
+block's output cells with zero top limbs. -/
+theorem keyChain_holds (hf : KeyFlags B f) (hP : ∀ i, (P.getD i 0).limb 2 = 0)
+    (hin : ∀ k < B, KeyIns P (prevCells outs k) k (ins k))
     (hst : ∀ k, k + 1 < B → ∀ c : Fin 13,
       (outs k).getD c 0 = cellsOfState (absorbChunks (k + 1) zeroState (cellsBytes P)) (inLayout (k + 1)) c)
+    (hl0 : ((outs (B - 1)).getD 0 0).limb 2 = 0) (hl1 : ((outs (B - 1)).getD 1 0).limb 2 = 0)
     (hlast : placedBytes 0 ((outs (B - 1)).getD 0 0) ((outs (B - 1)).getD 1 0) =
       outputValue (absorbChunks B zeroState (cellsBytes P))) :
     ∀ k < B, KeccakHolds (f k) (ins k) (outs k) := by
@@ -108,7 +127,12 @@ theorem keyChain_holds (hf : KeyFlags B f) (hin : ∀ k < B, KeyIns P (prevCells
   have habs : absorbBlock (absorbChunks k zeroState (cellsBytes P))
       (blockBytes (inLayout k) (P.drop (17 * k / 2))) = absorbChunks (k + 1) zeroState (cellsBytes P) := by
     rw [blockBytes_drop, ← absorbBlock_take, ← absorbChunks_succ]
-  refine KeccakHolds.of_block (hf.val k hk) (hin k hk).slots
+  have hprev : ∀ c < 13, (prevCells outs k c).limb 2 = 0 := fun c hc ↦ by
+    unfold prevCells
+    split
+    · exact limb_zero 2
+    · exact (congrArg (E.limb · 2) (hst (k - 1) (by omega) ⟨c, hc⟩)).trans rfl
+  refine KeccakHolds.of_block (hf.val k hk) ((hin k hk).tops hP hprev) (hin k hk).slots
     (S := absorbChunks k zeroState (cellsBytes P)) (blk := P.drop (17 * k / 2)) ?_ ?_
   · rw [hf.odd k hk]
     refine keyIns_cells (hin k hk) fun c ↦ ?_
@@ -122,7 +146,7 @@ theorem keyChain_holds (hf : KeyFlags B f) (hin : ∀ k < B, KeyIns P (prevCells
       exact fun c _ ↦ hst k hkl c
     · obtain rfl : k = B - 1 := by omega
       rw [hf.last, show B - 1 + 1 = B by omega]
-      exact hlast
+      exact ⟨hl0, hl1, hlast⟩
 
 /-- **The truncated hash of a key's input**: `B` blocks of its padded input. -/
 theorem keyHash {input : List UInt8} (hP : (cellsBytes P).take (rate * B) = padBytes input)
@@ -254,6 +278,24 @@ def otsKeyCells (st : ℕ → E) : List E := (List.range 41).map st ++ otsPad
 
 /-- The FORS key's cells: its grid's `19`, then `forsPad`. -/
 def forsKeyCells (st : ℕ → E) : List E := (List.range 19).map st ++ forsPad
+
+/-- A key's cells have zero top limbs when its grid's and its padding's do. -/
+theorem cellsPad_limb2 {st : ℕ → E} {L : List E} (hst : ∀ k, (st k).limb 2 = 0)
+    (hL : ∀ j, (L.getD j 0).limb 2 = 0) (N k : ℕ) : (((List.range N).map st ++ L).getD k 0).limb 2 = 0 := by
+  by_cases hk : k < N
+  · rw [List.getD_append _ _ _ _ (by simpa using hk), List.getD_eq_getElem _ _ (by simpa using hk),
+      List.getElem_map, List.getElem_range]
+    exact hst k
+  · rw [List.getD_append_right _ _ _ _ (by simp; omega)]
+    exact hL _
+
+theorem otsPad_limb2 (j : ℕ) : (otsPad.getD j 0).limb 2 = 0 := by
+  unfold otsPad
+  rcases j with _ | _ | _ | _ | _ | _ | _ | _ | j <;> rfl
+
+theorem forsPad_limb2 (j : ℕ) : (forsPad.getD j 0).limb 2 = 0 := by
+  unfold forsPad
+  rcases j with _ | _ | _ | _ | _ | j <;> rfl
 
 theorem getD_map_range (st : ℕ → E) {N k : ℕ} (hk : k < N) : ((List.range N).map st).getD k 0 = st k := by
   rw [List.getD_eq_getElem _ _ (by simpa using hk)]
@@ -478,24 +520,28 @@ def keyStates (P : List E) (k : ℕ) : E :=
     ⟨k % 13, Nat.mod_lt _ (by decide)⟩
 
 /-- **A key's honest rows hold**: when the state cells are the honest states (`keyStates`) and the
-last row places the value of all `n + 1` blocks, `key_blocks`'s commands and the last row hold. -/
+last row places the value of all `n + 1` blocks, the key's cells and the output cells with zero top
+limbs, `key_blocks`'s commands and the last row hold. -/
 theorem keyRows_holds {G : List E} {n : ℕ} (hn : 0 < n)
-    (hG : ∀ k < 17 * n / 2 + 7, G.getD k 0 = (grid k).eval ρ)
+    (hG : ∀ k < 17 * n / 2 + 7, G.getD k 0 = (grid k).eval ρ) (hc0 : (c0.eval ρ).limb 2 = 0)
+    (ht : (t.eval ρ).limb 2 = 0) (hGt : ∀ k, (G.getD k 0).limb 2 = 0)
     (hst : ∀ k < 13 * n, (state k).eval ρ = keyStates (c0.eval ρ :: t.eval ρ :: G) k)
     {fl : KeccakFlags} {insL : List E} {o0 o1 : E}
     (hv : fl.val = false) (hodd : fl.odd = inLayout n) (hp : fl.place = some 0)
     (hLin : KeyIns (c0.eval ρ :: t.eval ρ :: G) (fun c ↦ (state (13 * (n - 1) + c)).eval ρ) n insL)
-    (hlast : placedBytes 0 o0 o1 =
+    (ho0 : o0.limb 2 = 0) (ho1 : o1.limb 2 = 0) (hlast : placedBytes 0 o0 o1 =
       outputValue (absorbChunks (n + 1) zeroState (cellsBytes (c0.eval ρ :: t.eval ρ :: G)))) :
     Cmd.SatList rd ρ (keyBlocks c0 t grid state n) ∧ KeccakHolds fl insL [o0, o1] := by
-  have h := keyChain_holds (B := n + 1) (f := rowsF n fl) (ins := rowsIns c0 t grid state ρ n insL)
-    (outs := rowsOuts state ρ n [o0, o1]) (keyFlags_rows hv hodd hp) (keyIns_rows hn hG hLin)
+  have h := keyChain_holds (B := n + 1) (P := c0.eval ρ :: t.eval ρ :: G) (f := rowsF n fl)
+    (ins := rowsIns c0 t grid state ρ n insL)
+    (outs := rowsOuts state ρ n [o0, o1]) (keyFlags_rows hv hodd hp)
+    (fun | 0 => hc0 | 1 => ht | k + 2 => hGt k) (keyIns_rows hn hG hLin)
     (fun k hk c ↦ by
       rw [rowsOuts, ite_eq_left (by omega), getD_stateRun c.isLt, hst _ (by omega), keyStates,
         show (13 * k + c.val) / 13 = k by omega]
       congr 1
       exact Fin.ext (by simp only; omega))
-    (by simpa [rowsOuts] using hlast)
+    (by simpa [rowsOuts] using ho0) (by simpa [rowsOuts] using ho1) (by simpa [rowsOuts] using hlast)
   refine ⟨?_, ?_⟩
   · rw [keyBlocks, satList_map]
     intro k hk

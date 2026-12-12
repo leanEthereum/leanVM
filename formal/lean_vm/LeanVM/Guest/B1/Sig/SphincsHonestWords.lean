@@ -14,6 +14,7 @@ import LeanVM.Guest.B1.Sig.SpValues
 import LeanVM.Guest.B1.Sig.SphincsVerify
 import LeanVM.Protocol.KeccakHash
 import LeanVM.Guest.Value.Tower
+import LeanVM.Guest.B1.Common.Basic
 import Mathlib.Tactic.IntervalCases
 
 /-!
@@ -258,18 +259,16 @@ theorem sph_tmpA : sphHonest rd bb p pk m σ (.tmp 13) = cellsOfState (keccakF16
 /-- `ep + y (x + t)`'s limbs, with `ep`'s high limb zero and `x` in `K`. -/
 theorem sph_tcell_limbs {ep x : E} (hep : ep.limb 1 = 0) (hx : IsInK x) (t : ℕ) :
     (ep + yW * (x + word t 0)).limb 0 = ep.limb 0 ∧ (ep + yW * (x + word t 0)).limb 1 = x.limb 0 + K.ofBits t := by
-  have hX : x + word t 0 = E.ofLimbs (x.limb 0 + K.ofBits t) 0 := by
+  have hX : x + word t 0 = E.ofLimbs (x.limb 0 + K.ofBits t) 0 0 := by
     conv_lhs => rw [eq_ofK_limb hx]
     rw [ofK_eq_ofLimbs]
-    show E.ofLimbs (x.limb 0 + K.ofBits t) (0 + K.ofBits 0) = _
+    show E.ofLimbs (x.limb 0 + K.ofBits t) (0 + K.ofBits 0) (0 + K.ofBits 0) = _
     rw [show K.ofBits 0 = 0 from rfl, add_zero]
   rw [hX, show yW = word 0 1 from rfl, sp_y_mul_low, limb_add, limb_add]
   simp [hep]
 
-theorem sph_inK_tree_index (a b : ℕ) : IsInK (Prover.treeWord a + Prover.indexWord b) := by
-  unfold IsInK
-  rw [limb_add, Prover.treeWord, Prover.indexWord, ofK_eq_ofLimbs, ofK_eq_ofLimbs]
-  simp
+theorem sph_inK_tree_index (a b : ℕ) : IsInK (Prover.treeWord a + Prover.indexWord b) :=
+  (isInK_iff _).mpr ⟨_, (ofK_add _ _).symm⟩
 
 theorem shTree_lt : shTree pk m σ < 2 ^ 24 := by
   have := shIndex_lt (pk := pk) (m := m) (σ := σ)
@@ -381,8 +380,9 @@ theorem sph_root_grid {k : ℕ} (hk : k < 19) :
         exact Value.ofK_isInK _
       conv_lhs => rw [eq_ofK_limb hx]
       rw [ofK_eq_ofLimbs]
-      show E.ofLimbs (_ + K.ofBits 0) (0 + K.ofBits 1) = _
-      rw [show K.ofBits 0 = 0 from rfl, add_zero, zero_add]
+      show E.ofLimbs (_ + K.ofBits 0) (0 + K.ofBits 1) (0 + K.ofBits 0) = _
+      rw [show K.ofBits 0 = 0 from rfl]
+      simp only [add_zero, zero_add]
     · rw [ite_eq_right h18]
       exact honestGrid_hint _ (by omega) (by rw [hl]; omega)
 
@@ -391,6 +391,48 @@ theorem sph_tr : (spT0 spRootsType).eval (sphHonest rd bb p pk m σ) = shTr pk m
   show _ + yW * ((spKeyTm 0).eval _ + word spRootsType 0) = _
   rw [sph_key (by omega)]
   rfl
+
+/-! ### Top limbs -/
+
+theorem slotCell_limb2 (v : List UInt8) (j : ℕ) : (slotCell v j).limb 2 = 0 := bytesCells_limb2 _ _
+
+theorem word_isInK (n : ℕ) : IsInK (word n 0) := (isInK_iff _).mpr ⟨K.ofBits n, by rw [ofK_eq_ofLimbs]; rfl⟩
+
+theorem sph_c_top (i : ℕ) : (sphHonest rd bb p pk m σ (.c i)).limb 2 = 0 := sp_hint_limb2 _ i
+
+theorem sph_root_top (k : ℕ) : ((spRoot k).eval (sphHonest rd bb p pk m σ)).limb 2 = 0 := by
+  by_cases hk : k < 19
+  · rw [sph_root_grid hk]
+    rfl
+  · simp only [spRoot, show k ≠ 0 by omega, show k ≠ spRootCells - 1 by (show k ≠ 18; omega), ↓reduceIte, Tm.eval]
+    show ((Prover.keyGrid (shRoots pk m σ)).1.getD (k - 1) 0).limb 2 = 0
+    simp only [Prover.keyGrid]
+    exact map_getD_limb2 (fun _ ↦ rfl) _ _
+
+theorem sph_ep_top (l : ℕ) : ((spEpTm l).eval (sphHonest rd bb p pk m σ)).limb 2 = 0 := by
+  unfold spEpTm
+  split
+  · exact sph_c_top 1
+  · simp only [Tm.eval]
+    rw [limb_add, sph_c_top, show (word (l * 2 ^ 16) 0).limb 2 = 0 from rfl, add_zero]
+
+theorem sph_T0_top (t : ℕ) : ((spT0 t).eval (sphHonest rd bb p pk m σ)).limb 2 = 0 := by
+  show (sphHonest rd bb p pk m σ (.c 1) + yW * ((spKeyTm 0).eval _ + word t 0)).limb 2 = 0
+  rw [limb_add, sph_c_top, sph_key (by omega),
+    yW_mul_limb2 (isInK_add (sph_inK_tree_index _ _) (word_isInK _)), add_zero]
+
+theorem sph_Tl_top {l : ℕ} (hl : l < 3) : ((spTl l).eval (sphHonest rd bb p pk m σ)).limb 2 = 0 := by
+  have hz : Prover.indexWord 0 = 0 := by simp [indexWord_eq, word_zero]
+  have hK : ∀ a, IsInK (Prover.treeWord a) := fun a ↦ by
+    have := sph_inK_tree_index a 0
+    rwa [hz, add_zero] at this
+  interval_cases l
+  · show ((spEpTm 0).eval _ + yW * (spTree0.eval _ + word spTreeType 0)).limb 2 = 0
+    rw [limb_add, sph_ep_top, sph_tree0, yW_mul_limb2 (isInK_add (hK _) (word_isInK _)), add_zero]
+  · show ((spEpTm 1).eval _ + yW * (spTop.eval _ + word spTreeType 0)).limb 2 = 0
+    rw [limb_add, sph_ep_top, sph_top, yW_mul_limb2 (isInK_add (hK _) (word_isInK _)), add_zero]
+  · show ((spEpTm 2).eval _ + word 0 spTreeType).limb 2 = 0
+    rw [limb_add, sph_ep_top, show (word 0 spTreeType).limb 2 = 0 from rfl, add_zero]
 
 /-- **The FORS key's rows hold at the honest words.** -/
 theorem sph_fors_key : Cmd.SatList rd (sphHonest rd bb p pk m σ) spForsKey := by
@@ -419,7 +461,8 @@ theorem sph_fors_key : Cmd.SatList rd (sphHonest rd bb p pk m σ) spForsKey := b
     simp [shForsKey, kHash, digestBytes_length]
   have hpre := (sph_tcell_fors (rd := rd) (bb := bb) (p := p) (pk := pk) (m := m) (σ := σ)
     (T := spRootsType) (t := 4) rfl (by norm_num)).zero
-  refine sph_fors_key_holds (hre 0) (hre 1) (fun k _ => by rw [sph_tr, hcells]; rfl) ?_
+  refine sph_fors_key_holds (hre 0) (hre 1) (fun k _ => by rw [sph_tr, hcells]; rfl) ?_ (sph_c_top 0)
+    (sph_T0_top _) sph_root_top (slotCell_limb2 _ _) (slotCell_limb2 _ _)
   refine ((bytesCells_slot hlen).1).trans ?_
   rw [hpre, hflat]
   rfl

@@ -5,7 +5,6 @@ import LeanVM.Guest.B1.Fs.Message
 import LeanVM.Guest.B1.Whir.DataAll
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.B1.Whir.HelperTables
-import LeanVM.Guest.B1.Whir.RoundComplete
 import LeanVM.Guest.B1.Whir.Loops
 import LeanVM.Guest.B1.Whir.SqLoop
 import LeanVM.Guest.B1.Whir.ResLoop
@@ -422,8 +421,6 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Opening.Level0Body, none, []),
     (Q ++ `QueryWindowsBody, none, []),
     (W ++ `HelperTables, some [], []),
-    (W ++ `Round, some [], []), (W ++ `RoundSound, some [], []),
-    (W ++ `RoundComplete, some [], []),
     (W ++ `Loops, some [], []), (W ++ `SqLoop, some [], []), (W ++ `ResLoop, some [], []),
     (W ++ `LpSound, some [], []), (W ++ `LqSound, some [], []), (W ++ `LrSound, some [], [])] ++
     single.map fun (m, ks) ↦ (m, some ks, [])

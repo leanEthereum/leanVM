@@ -52,7 +52,9 @@ theorem kToBytes_lit (a : K) : K.toBytes a = wordBytesOnto a.lane [] :=
 
 /-- An `E` word's bytes, written out: the extractor compiles `E.toBytes` through `wordBytes`, the
 decoder's readers and walks through `wordBytesOnto`. -/
-theorem eToBytes_lit (x : E) : E.toBytes x = wordBytesOnto (x.limb 0).lane (wordBytesOnto (x.limb 1).lane []) :=
+theorem eToBytes_lit (x : E) : E.toBytes x =
+    wordBytesOnto (x.limb 0).lane (wordBytesOnto (x.limb 1).lane (wordBytesOnto (x.limb 2).lane [])) := by
+  simp only [E.toBytes, List.append_assoc]
   rfl
 
 ram_rewrite wordBytes_lit

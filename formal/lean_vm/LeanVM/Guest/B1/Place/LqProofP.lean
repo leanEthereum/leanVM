@@ -174,7 +174,7 @@ theorem lqHead_splice (q base cd : ℕ) (kc : List Pop) :
           osMul 20 9 19, osCst 21 (gw 0), osCst 22 (gw (q - 1))]) (fallPops_noWit σ rfl))) (by simp)) (by simp [Atom.pops, Hint.pops, Dest.words])
 
 /-- `level_queries`' calls after its head pop their callees' entries, the final level's last. -/
-theorem lqCalls_splice (q base folds leaf d cd mu nhs hbits fin : ℕ) (ko kr : List Pop)
+theorem lqCalls_splice (q base folds leaf d cd mu fin : ℕ) (ko kr : List Pop)
     (kfs : List (List Pop)) (hk : kfs.length = if fin = 1 then 1 else 0) :
     SplicePops rd σ (lqCalls q base folds leaf d cd mu nhs hbits fin) (ko :: kr :: kfs)
       (ko ++ kr ++ kfs.flatten) := by
@@ -208,7 +208,7 @@ def capPops (rd : Reader) (σ : Val) (cd : ℕ) : List Pop :=
     ("merkle_cap_active", Dest.words rd σ (.heap (.n 9) 0 (2 ^ (cd + 1))))]
 
 /-- **`level_queries`' events pop the cap, its flags and the count, then its callees' entries.** -/
-theorem lq_splice {q base folds leaf d cd mu nhs hbits fin : ℕ} {fn : Fn}
+theorem lq_splice {q base folds leaf d cd mu fin : ℕ} {fn : Fn}
     (hb : fn.body = lqBody q base folds leaf d cd mu nhs hbits fin) {es : List Ev} {vs : List V}
     (hw : walk σ fn.body = .ret es vs) (kc ko kr : List Pop) (kfs : List (List Pop))
     (hk : kfs.length = if fin = 1 then 1 else 0) :
@@ -243,53 +243,53 @@ end
 
 /-- **`level_queries` at an entry of `lqTable`, placed, popping `lqPopsE`, by a tree of exactly `lqN` words.** -/
 def LqAtEP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
-    (q base folds leaf d cd mu nhs hbits fin : ℕ) : Prop :=
+    (q base folds leaf d cd mu fin : ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd
-  ∀ (Lin : Layout) (lam : E) (ecoefs ehs equeries etabs : ℕ) (rounds : List FoldRound)
+  ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
     (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ)
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ)
     (capW flW : List E) (r0 r1 : E) (z : ℕ) (zeros : E),
-    rounds.length = s.folds →
+    alphas.length = s.folds →
     (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < D, (rows j).take z = List.replicate z 0) →
-    LqStatic s cd q mu nhs hbits fin rounds hsv pq mk fd D slot tie qs rows sibs other opener →
+    LqStatic s cd q mu fin alphas hsv pq mk fd D slot tie qs rows sibs other opener →
     LqCaps s cd D capW flW r0 r1 qs rows sibs →
-    LqReg (RegionL Lin) s cd q nhs fin ecoefs ehs equeries etabs eb →
+    LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
     (∀ rd, LowDef κ rd → MemL rd Lin →
-      LqMem rd s cd q fin ecoefs ehs equeries etabs rounds hsv eb pq mk fd) →
+      LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
     CompleteAtEP fs cert κ name Lin
-      [lam, ofK (addressOfIndex ecoefs), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
+      [lam, ofK (addressOfIndex ealphas), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
-      (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu nhs hbits fin z D)
+      (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu fin z D)
       (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener)
 
 /-- **`LqAtEP` by a tree every node of which satisfies `Qn`.** -/
 def LqAtEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
-    (q base folds leaf d cd mu nhs hbits fin : ℕ) (Qn : FnId → Val → Prop) : Prop :=
+    (q base folds leaf d cd mu fin : ℕ) (Qn : FnId → Val → Prop) : Prop :=
   let s := lqOqS base folds leaf d cd
-  ∀ (Lin : Layout) (lam : E) (ecoefs ehs equeries etabs : ℕ) (rounds : List FoldRound)
+  ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
     (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ)
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ)
     (capW flW : List E) (r0 r1 : E) (z : ℕ) (zeros : E),
-    rounds.length = s.folds →
+    alphas.length = s.folds →
     (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < D, (rows j).take z = List.replicate z 0) →
-    LqStatic s cd q mu nhs hbits fin rounds hsv pq mk fd D slot tie qs rows sibs other opener →
+    LqStatic s cd q mu fin alphas hsv pq mk fd D slot tie qs rows sibs other opener →
     LqCaps s cd D capW flW r0 r1 qs rows sibs →
-    LqReg (RegionL Lin) s cd q nhs fin ecoefs ehs equeries etabs eb →
+    LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
     (∀ rd, LowDef κ rd → MemL rd Lin →
-      LqMem rd s cd q fin ecoefs ehs equeries etabs rounds hsv eb pq mk fd) →
+      LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
     CompleteAtEPE fs cert κ name Lin
-      [lam, ofK (addressOfIndex ecoefs), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
+      [lam, ofK (addressOfIndex ealphas), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
-      (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu nhs hbits fin z D)
+      (Returns [r0, r1, lam ^ q]) (lqN fs name q base folds leaf d cd mu fin z D)
       (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener) Qn
 
 theorem LqAtEPE.toEP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
-    {q base folds leaf d cd mu nhs hbits fin : ℕ} {Qn : FnId → Val → Prop}
-    (h : LqAtEPE fs cert κ name q base folds leaf d cd mu nhs hbits fin Qn) :
-    LqAtEP fs cert κ name q base folds leaf d cd mu nhs hbits fin :=
-  fun Lin lam ecoefs ehs equeries etabs rounds hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1
+    {q base folds leaf d cd mu fin : ℕ} {Qn : FnId → Val → Prop}
+    (h : LqAtEPE fs cert κ name q base folds leaf d cd mu fin Qn) :
+    LqAtEP fs cert κ name q base folds leaf d cd mu fin :=
+  fun Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1
     z zeros h1 h2 h3 h4 h5 h6 ↦
-  (h Lin lam ecoefs ehs equeries etabs rounds hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1 z
+  (h Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1 z
     zeros h1 h2 h3 h4 h5 h6).toEP
 
 /-! ## The honest values -/
@@ -368,7 +368,7 @@ theorem lq_prefix_ok {base fin : ℕ} (hb : base ≤ 1) (hf : fin ≤ 1) {rd : R
 `Qn`**, from its callees' placed statements: `Qn` at its node, and at every node of a valid tree of
 `verify_merkle_cap` on its meaning, of `level_repeats` and of `final_folds`. -/
 theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} (hκ : 11 ≤ κ) {name : FnId}
-    {q base folds leaf d cd mu nhs hbits fin : ℕ} {Qn : FnId → Val → Prop}
+    {q base folds leaf d cd mu fin : ℕ} {Qn : FnId → Val → Prop}
     (hlq : FnIs name (osParams 6) (lqBody q base folds leaf d cd mu nhs hbits fin))
     (hoq : OqCompleteDEPE fs cert (lqOqN base folds leaf d cd) (oqLoopOf (lqOqN base folds leaf d cd))
       (oqFirstOf (lqOqN base folds leaf d cd)) (lqOqS base folds leaf d cd) Qn)
@@ -384,7 +384,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     (hbase : (lqOqS base folds leaf d cd).base = base) (hb01 : base ≤ 1)
     (hcd8 : cd ≤ 8) (hK : osKindOf (merkleCapName cd) = some (.cap cd))
     (hpw : digitsVal (osPowDigits q) 1 = q) (hq1 : 1 ≤ q) (hqc : q < ligPosCap) (hfin01 : fin ≤ 1) :
-    LqAtEPE fs cert κ name q base folds leaf d cd mu nhs hbits fin Qn := by
+    LqAtEPE fs cert κ name q base folds leaf d cd mu fin Qn := by
   unfold LqAtEPE
   simp only [lqOqS, lqOqN] at hoq hbase ⊢
   generalize hsh : (oqShapeOf (oqName base folds leaf (d - cd))).oq = s at hoq hbase ⊢
@@ -602,7 +602,7 @@ theorem lq_placedEPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) {κ : ℕ} 
     · rw [hkfs, ite_eq_right hfin]
       simp only [kidsN, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, en3]
       simp [hnsK, hkv, hko, hkr, lqFfN, hfin]
-  have hn : lqN fs name q base folds leaf d cd mu nhs hbits fin z D =
+  have hn : lqN fs name q base folds leaf d cd mu fin z D =
       fs name + (4 * 2 ^ cd + 2 * 2 ^ cd) + NK := by
     rw [hNK, hvmcN]
     unfold lqN

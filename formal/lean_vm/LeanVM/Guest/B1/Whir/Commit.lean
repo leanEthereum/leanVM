@@ -223,6 +223,22 @@ theorem osPerm_two_limb2 {a b c d z cap out : ℕ} (hz : σ (.n z) = 0 ∧ σ (.
     (xs := [a, b, c, d]) rfl z cap) (by simp [osRun]) hz).mp h
   exact ⟨by simpa [rateIns] using ho.1 ⟨0, by decide⟩, by simpa [rateIns] using ho.1 ⟨2, by decide⟩⟩
 
+/-- **A permutation's read words have zero top limbs** when the words they hold do. -/
+theorem tops_of_map {ins : List V} {ws : List E} (hl : ins.length = 13) (hm : ins.map σ = ws)
+    (hz : ∀ w ∈ ws, w.limb 2 = 0) : ∀ k : Fin 13, (σ (ins[k.val]'(by omega))).limb 2 = 0 :=
+  fun _ ↦ hz _ (hm ▸ List.mem_map_of_mem (List.getElem_mem _))
+
+/-- A state's five words are `KECCAK` cells. -/
+theorem capOf_limb2 (S : KeccakState) : ∀ w ∈ capOf S, w.limb 2 = 0 := by
+  simp only [capOf, List.mem_cons, List.not_mem_nil, or_false]
+  rintro w (rfl | rfl | rfl | rfl | rfl) <;> exact cellsOfState_limb2 _ _ _
+
+/-- The rate cells of scalars waiting are `KECCAK` cells. -/
+theorem rateOf_limb2 (ps : List (E × ℕ)) : ∀ w ∈ rateOf ps, w.limb 2 = 0 := by
+  intro w hw
+  obtain ⟨i, -, rfl⟩ := List.mem_map.mp hw
+  rfl
+
 /-- **`fs_ptr` of a permutation's output run** names its state. -/
 theorem addrT_ptrOf {d out : ℕ} {S : KeccakState} (h : StmtOk C rd σ (addrT d (osRun out 13)))
     (hr : RunOf σ (osRun out 13) S) : PtrOf rd (σ (.n d)) S :=

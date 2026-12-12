@@ -39,7 +39,7 @@ def BatchingSoundVcv : Prop :=
     Pr{let (children, deferred) ← Common.runWithRandomPermutation (batchingGameVcv adversary)}[
       (∃ claim ∈ deferred, claim.Holds bytecode) ∧
         ¬ ChildBytecodeClaimsHold bytecode children] ≤
-      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 125 +
+      (Q + 2 ^ 9 : ℝ≥0∞) * (2 : ℝ≥0∞)⁻¹ ^ 187 +
         5 * (Q + 2 ^ 9 : ℝ≥0∞) ^ 2 * (2 : ℝ≥0∞)⁻¹ ^ 256
 
 end

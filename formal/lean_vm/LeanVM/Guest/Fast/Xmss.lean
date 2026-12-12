@@ -82,7 +82,7 @@ def xChainValueA (T : XmssTabs) (σ : Val) (i : ℕ) : List UInt8 :=
 
 /-- The randomizer's bytes. -/
 def xRandBytesA (T : XmssTabs) (σ : Val) : List UInt8 :=
-  (xWordA T σ 112).toBytes ++
+  Value.Keccak.cellBytes (xWordA T σ 112) ++
     [(logGTWith T.lanes (xWordA T σ 113) 256).toUInt8, (logGTWith T.lanes (xWordA T σ 114) 256).toUInt8]
 
 /-- **The leanXMSS signature `main_loop2`'s check reads**, off its valuation `σ`. -/

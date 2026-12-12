@@ -175,7 +175,10 @@ theorem spThNode_holds {t a : Tm SphName} {cur sib : ℕ → Tm SphName} {z bit 
     (hx : SlotTail ((cur (2 * z - 1)).eval ρ)) (hy : SlotTail ((sib (2 * z - 1)).eval ρ))
     (hp : placedBytes c (o0.eval ρ) (o1.eval ρ) = kstep (thPre (ρ (.c 0)) (t.eval ρ) (a.eval ρ))
       (nodeOrder bit (slotValue ((cur (2 * z - 2)).eval ρ) ((cur (2 * z - 1)).eval ρ))
-        (slotValue ((sib (2 * z - 2)).eval ρ) ((sib (2 * z - 1)).eval ρ)))) :
+        (slotValue ((sib (2 * z - 2)).eval ρ) ((sib (2 * z - 1)).eval ρ))))
+    (hc0 : (ρ (.c 0)).limb 2 = 0) (htt : (t.eval ρ).limb 2 = 0) (hat : (a.eval ρ).limb 2 = 0)
+    (hcur : ∀ k, ((cur k).eval ρ).limb 2 = 0) (hsib : ∀ k, ((sib k).eval ρ).limb 2 = 0)
+    (ho0 : (o0.eval ρ).limb 2 = 0) (ho1 : (o1.eval ρ).limb 2 = 0) :
     (spThNode t a cur sib z bit out).Sat rd ρ := by
   have e : spThNode t a cur sib z bit out = .keccak
       (if bit = 0 then thIns (sv (.c 0)) t a ntTail [cur (2 * z - 2), cur (2 * z - 1)]
@@ -196,8 +199,10 @@ theorem spThNode_holds {t a : Tm SphName} {cur sib : ℕ → Tm SphName} {z bit 
   by_cases hb : bit = 0
   · rw [ite_eq_left hb] at hp ⊢
     exact th_two_sat_of ha hx hy hp
+      (thWords_tops hc0 htt hat rfl rfl rfl rfl (hcur _) (hcur _) (hsib _) (hsib _)) ho0 ho1
   · rw [ite_eq_right hb] at hp ⊢
     exact th_two_sat_of ha hy hx hp
+      (thWords_tops hc0 htt hat rfl rfl rfl rfl (hsib _) (hsib _) (hcur _) (hcur _)) ho0 ho1
 
 end Words
 
@@ -249,6 +254,15 @@ theorem spLayerCells_honest {rd : Reader} {D : SlData} {c0 ep m0 m1 bb : E} {P :
   treeLt := htr
   keyT := fun t ht => keyLane_bytes tree ht leaf
 
+/-- A layer's call's first five words have zero top limbs when its cells', its `ep`'s and its signed
+slot's do. -/
+theorem layerArgs_tops {c0 ep m0 m1 bb : E} {tree leaf : ℕ} (hc0 : c0.limb 2 = 0) (hep : ep.limb 2 = 0)
+    (hm0 : m0.limb 2 = 0) (hm1 : m1.limb 2 = 0) :
+    ∀ j < 5, ([c0, ep, Prover.treeWord tree + Prover.indexWord leaf, m0, m1, bb].getD j 0).limb 2 = 0 := by
+  intro j hj
+  interval_cases j
+  exacts [hc0, hep, ((isInK_iff _).mpr ⟨_, (ofK_add _ _).symm⟩ : IsInK _).2, hm0, hm1]
+
 /-- **Layer `l`'s callee's commands hold** at an honest call, the callee's words `slHonest` of the
 call's arguments: those of `sph_call_holds`. -/
 theorem sph_call_body {rd : Reader} {ρ : SphName → E} {l : ℕ} (D : SlData) (hl : D.layer = l)
@@ -258,7 +272,9 @@ theorem sph_call_body {rd : Reader} {ρ : SphName → E} {l : ℕ} (D : SlData) 
     (hepHi : ((spEpTm l).eval ρ).limb 1 = 0)
     (hkey : (spKeyTm l).eval ρ = Prover.treeWord D.tree + Prover.indexWord D.leaf) (htr : D.tree < 2 ^ 24)
     (hM : slotValue (ρ (.signed l 0)) (ρ (.signed l 1)) = D.signed) (hMt : SlotTail (ρ (.signed l 1)))
-    (hsum : D.digits.sum = Sphincs.targetSum) :
+    (hsum : D.digits.sum = Sphincs.targetSum) (hc0t : (ρ (.c 0)).limb 2 = 0)
+    (hept : ((spEpTm l).eval ρ).limb 2 = 0) (hMt0 : (ρ (.signed l 0)).limb 2 = 0)
+    (hMt1 : (ρ (.signed l 1)).limb 2 = 0) :
     Cmd.SatList rd (slHonest rd D ((spLayerArgs l).map (Tm.eval ρ))) spLayerRef.body := by
   subst hl
   have hargs : (spLayerArgs D.layer).map (Tm.eval ρ) = [ρ (.c 0), (spEpTm D.layer).eval ρ,
@@ -267,6 +283,7 @@ theorem sph_call_body {rd : Reader} {ρ : SphName → E} {l : ℕ} (D : SlData) 
     rfl
   rw [hargs]
   exact sl_honest hm hbb hP hsig hsl (spLayerCells_honest hc0 hep hepHi htr) hM hMt hsum
+    (layerArgs_tops hc0t hept hMt0 hMt1)
 
 /-- **Layer `l`'s call holds** at an honest call: its arguments' words layer `l`'s cells at the
 layer's `(tree, leaf)`, the signed slot canonical, the layer's signature whole with its digits
@@ -278,7 +295,9 @@ theorem sph_call_holds {rd : Reader} {ρ : SphName → E} {l : ℕ} (D : SlData)
     (hepHi : ((spEpTm l).eval ρ).limb 1 = 0)
     (hkey : (spKeyTm l).eval ρ = Prover.treeWord D.tree + Prover.indexWord D.leaf) (htr : D.tree < 2 ^ 24)
     (hM : slotValue (ρ (.signed l 0)) (ρ (.signed l 1)) = D.signed) (hMt : SlotTail (ρ (.signed l 1)))
-    (hsum : D.digits.sum = Sphincs.targetSum)
+    (hsum : D.digits.sum = Sphincs.targetSum) (hc0t : (ρ (.c 0)).limb 2 = 0)
+    (hept : ((spEpTm l).eval ρ).limb 2 = 0) (hMt0 : (ρ (.signed l 0)).limb 2 = 0)
+    (hMt1 : (ρ (.signed l 1)).limb 2 = 0)
     (hleaf : ∀ j < 2, ρ (.leaf l j) = (Prover.bytesCells D.key).getD j 0) :
     Cmd.Sat rd ρ (spLayerCall l) := by
   subst hl
@@ -290,7 +309,7 @@ theorem sph_call_holds {rd : Reader} {ρ : SphName → E} {l : ℕ} (D : SlData)
   rw [hargs]
   refine ⟨slHonest rd D _, rfl, sl_honest (args := [ρ (.c 0), (spEpTm D.layer).eval ρ,
       Prover.treeWord D.tree + Prover.indexWord D.leaf, ρ (.signed D.layer 0), ρ (.signed D.layer 1), ρ .bb])
-    hm hbb hP hsig hsl (spLayerCells_honest hc0 hep hepHi htr) hM hMt hsum, ?_⟩
+    hm hbb hP hsig hsl (spLayerCells_honest hc0 hep hepHi htr) hM hMt hsum (layerArgs_tops hc0t hept hMt0 hMt1), ?_⟩
   show [(Prover.bytesCells D.key).getD 0 0, (Prover.bytesCells D.key).getD 1 0] =
     [ρ (.leaf D.layer 0), ρ (.leaf D.layer 1)]
   rw [hleaf 0 (by decide), hleaf 1 (by decide)]
