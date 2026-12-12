@@ -138,6 +138,35 @@ theorem follows_commitStack_leanIsa (prog : LeanIsaProgram) {s : Sizes} (hs : s.
   follows_commitStack (whirAdmissible prog hs hρ) q (stackLanes_le prog s)
     (fun x hx ↦ hz x ((total_le_stackLanes_mul prog s).trans hx)) cs
 
+/-! ## The commitment's out-of-domain sample -/
+
+/-- The stack's multilinear extension at `z`: the value the out-of-domain claim holds. -/
+noncomputable def oodValue {μ : ℕ} (q : Column μ) (z : List E) : E :=
+  ∑ x : Fin (2 ^ μ), eqEval z (boolPoint μ x) * ofK (q.values.getD x 0)
+
+/-- **The honest prover of the commitment's out-of-domain sample** (`readOod`; `read_ood`,
+`crates/verifier/src/lib.rs`): receive the point `z` of the stack's variables, send the stack's
+extension there; return the program's claim. -/
+noncomputable def hOod {μ : ℕ} (q : Column μ) : Script StackClaim :=
+  (Script.sampleN μ).bind fun z ↦
+  (Script.sendE (oodValue q z)).bind fun _ ↦
+  .ret (fun x ↦ eqEval z x, oodValue q z)
+
+/-- **Completeness of the out-of-domain sample.** The honest prover follows `readOod`, and the
+claim the program returns holds of the stack with a multilinear weight. -/
+theorem follows_readOod {μ : ℕ} (q : Column μ) (cs : Commits) :
+    Follows (fun cs' a b ↦ cs' = cs ∧ a = b ∧ StackClaim.Holds μ b q ∧ IsMultilinearFn μ b.1)
+      (hOod q) (readOod μ) cs := by
+  unfold hOod readOod
+  simp only [VerifierProgram.bind_eq]
+  refine Follows.bind (fun cs₁ z z' h ↦ ?_) _ _ _ (Follows.sampleN_sampleN _ μ)
+  obtain ⟨rfl, rfl, hl⟩ := h
+  refine Follows.bind (fun cs₂ _ v h ↦ ?_) _ _ _ (Follows.sendE_readE _ cs₁)
+  obtain ⟨rfl, rfl⟩ := h
+  refine ⟨rfl, rfl, rfl, ?_⟩
+  have := isMultilinearFn_eqEval z
+  rwa [hl] at this
+
 end
 end LeanVM.Protocol.EndToEnd.Complete
 
@@ -152,6 +181,7 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 | --- | --- | --- |
 | `readAnnouncedSizes` | `announce s ρ` | the layout is `verifierLayout prog s`, the rate `ρ` |
 | `commitStack` | the stack's word, zero past the blocks | the commitments are `[stackCommit μ ρ q]` |
+| `readOod` | `hOod` | the out-of-domain claim holds and is multilinear |
 | `verifyBusBalance` | `Phases.bus` | `BusGood`; its claims are on the framework's columns |
 | `tablePhase` | `Phases.table` | the claims are true, the virtual columns' the honest ones |
 | `publicInputPhase` | `hPub` | the claims are true, on the memory columns |
@@ -162,8 +192,8 @@ sequence of the phases' honest scripts (`honestRun`), and the simulation compose
 
 `Phases` packages the four phase scripts whose proofs live in their own modules, and
 `Phases.Honest` their simulation statements; `follows_verifyExecution` composes them with the
-proved steps (`follows_readSizes`, `follows_commitStack_leanIsa`, `follows_publicInputPhase`,
-`follows_verifyStackedOpening`). The stacked opening's completeness is
+proved steps (`follows_readSizes`, `follows_commitStack_leanIsa`, `follows_readOod`,
+`follows_publicInputPhase`, `follows_verifyStackedOpening`). The stacked opening's completeness is
 `Whir.Complete.openingComplete` (`Whir.Complete.OpeningProof`); the opening receives
 at most `maxStackedClaims` claims (counted in `follows_verifyExecution`). The bus's and the public
 input's claims are on the framework's columns whatever the run (`retOK_busColumns`,
@@ -223,26 +253,28 @@ structure Phases.Honest (prog : LeanIsaProgram) (s : Sizes) (q : Column (leanIsa
         IsMultilinearFn (leanIsaμ prog s) (ringSwitchClaim (verifierLayout prog s) b.1 b.2).1)
       (P.ring r.1 r.2) (ringSwitch r.1 r.2) cs
 
-/-- The claims the opening receives from the honest run: the ring-switching claim, then the column
-claims. -/
+/-- The claims the opening receives from the honest run: the ring-switching claim, the column
+claims, then the commitment's out-of-domain claim. -/
 def openingClaims (prog : LeanIsaProgram) (s : Sizes) (rs : E × (List E → E))
-    (claims : List Verifier.ColumnClaim) : List StackClaim :=
+    (claims : List Verifier.ColumnClaim) (ood : StackClaim) : List StackClaim :=
   ringSwitchClaim (verifierLayout prog s) rs.1 rs.2 ::
-    claims.map (·.stackClaim (verifierLayout prog s))
+    claims.map (·.stackClaim (verifierLayout prog s)) ++ [ood]
 
-/-- **The honest run of `verify_execution`**: announce, commit, then the phases in order, then the stacked opening of every claim the run
+/-- **The honest run of `verify_execution`**: announce, commit, take the commitment's
+out-of-domain sample, then the phases in order, then the stacked opening of every claim the run
 accumulated. The bytecode's check, last, takes no move. -/
 noncomputable def honestRun (prog : LeanIsaProgram) (s : Sizes) (ρ : ℕ) (q : Column (leanIsaμ
     prog s))
     (P : Phases) : Script Unit :=
   (Script.sendList (announce s ρ)).bind fun _ ↦
   (Script.commitS (stackWord (leanIsaμ prog s) ρ q)).bind fun _ ↦
+  (hOod q).bind fun ood ↦
   P.bus.bind fun bus ↦
   (P.table bus).bind fun claims ↦
   (hPub prog s q).bind fun pub ↦
   (P.keccak (claims ++ pub)).bind fun kr ↦
   (P.ring kr.2.1 kr.2.2).bind fun rs ↦
-  honestOpening (leanIsaμ prog s) ρ q (openingClaims prog s rs kr.1)
+  honestOpening (leanIsaμ prog s) ρ q (openingClaims prog s rs kr.1 ood)
 
 /-- **The honest run follows `verify_execution`.** For sizes admissible for the program, a valid
 rate, a stack satisfying `M3Holds` of the leanISA instance and zero past its blocks, honest phases
@@ -263,6 +295,8 @@ theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
   simp only [stackLog_verifierLayout]
   refine Follows.bind (fun cs₂ _ _ hc ↦ ?_) _ _ _ (follows_commitStack_leanIsa prog hs hρ hz [])
   subst hc
+  refine Follows.bind (fun cs₂' ood ood' hc ↦ ?_) _ _ _ (follows_readOod q _)
+  obtain ⟨rfl, rfl, hoh, hom⟩ := hc
   refine Follows.bind (fun cs₃ bus bus' hb ↦ ?_) _ _ _
     (follows_retOK _ _ _ (hP.bus _) (retOK_busColumns _))
   obtain ⟨⟨rfl, rfl, hbus⟩, hbcol⟩ := hb
@@ -281,22 +315,28 @@ theorem follows_verifyExecution {prog : LeanIsaProgram} {s : Sizes}
   rw [← Script.bind_ret (honestOpening _ _ _ _)]
   refine Follows.bind (fun _ _ _ _ ↦ Follows.ret_require hbus.bytecodeValue.symm trivial) _ _ _
     (follows_verifyStackedOpening Whir.Complete.openingComplete hadm q _ ?_ ?_ ?_)
-  · have hl : (openingClaims prog s rs kr.1).length = kr.1.length + 1 := by
+  · have hl : (openingClaims prog s rs kr.1 ood).length = kr.1.length + 2 := by
       simp [openingClaims]
     rw [hl]
     simp only [List.length_append, hbus.claims_length, htc, hpl] at hkl
     simp only [maxStackedClaims]
     omega
   · intro c hc
-    rcases List.mem_cons.mp hc with rfl | hc
-    · exact hrh
-    · obtain ⟨cl, hcl, rfl⟩ := List.mem_map.mp hc
-      exact (hkc cl hcl).1.holds (hkc cl hcl).2
+    rcases List.mem_append.mp hc with hc | hc
+    · rcases List.mem_cons.mp hc with rfl | hc
+      · exact hrh
+      · obtain ⟨cl, hcl, rfl⟩ := List.mem_map.mp hc
+        exact (hkc cl hcl).1.holds (hkc cl hcl).2
+    · rw [List.mem_singleton.mp hc]
+      exact hoh
   · intro c hc
-    rcases List.mem_cons.mp hc with rfl | hc
-    · exact hrm
-    · obtain ⟨cl, hcl, rfl⟩ := List.mem_map.mp hc
-      exact (hkc cl hcl).1.multilinear (hkc cl hcl).2
+    rcases List.mem_append.mp hc with hc | hc
+    · rcases List.mem_cons.mp hc with rfl | hc
+      · exact hrm
+      · obtain ⟨cl, hcl, rfl⟩ := List.mem_map.mp hc
+        exact (hkc cl hcl).1.multilinear (hkc cl hcl).2
+    · rw [List.mem_singleton.mp hc]
+      exact hom
 
 /-! ## The whole program -/
 
