@@ -99,7 +99,7 @@ theorem vtc_sels (hl : args.length = 18) (hlow : LowDefB 14 rd) {point : List E}
   have hkbt : ∀ t < 6, σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t := fun t ht => by
     have := hkb (2 + t) (by omega)
     rwa [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by
-      show 18 + (2 + t) = 20 + t; omega, Nat.add_comm 2 t, vt_tau_getD lm τ ht] at this
+      show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t; omega, Nat.add_comm 2 t, vt_tau_getD lm τ ht] at this
   have hlenP := vtSizesP_length lm τ
   have hlenC := vtSizesC_length τ
   have halP : ∀ b < 58, 2 ^ (vtSizesP lm τ).getD b 0 ∣ (stackOffsets (vtSizesP lm τ)).1.getD b 0 :=

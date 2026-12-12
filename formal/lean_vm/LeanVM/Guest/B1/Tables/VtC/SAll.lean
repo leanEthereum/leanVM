@@ -84,7 +84,7 @@ theorem vtS_complete (hl : args.length = 18) (hlow : LowDefB 14 rd) {lm : ℕ} (
     intro t ht
     have := hkb (2 + t) (by omega)
     rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by
-      show 18 + (2 + t) = 20 + t; omega] at this
+      show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t; omega] at this
     rw [this]
     rw [show 2 + t = t + 1 + 1 by omega]
     simp only [List.cons_append, List.nil_append, List.getD_cons_succ]

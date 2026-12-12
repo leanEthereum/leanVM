@@ -286,10 +286,10 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
       exact ⟨q', h1, by rw [h2, e1606], h3⟩
   -- statements `2386 ..< 5714`
   obtain ⟨-, skb, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
-  have hkbt : ∀ t < 6, σh (.n (20 + t)) = gen ^ H.τ t := by
+  have hkbt : ∀ t < 6, σh (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
     intro t ht
     have := skb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = 20 + t by omega] at this
+    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega] at this
     rw [this, show 2 + t = t + 1 + 1 by omega]
     simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
     rw [vtTauList_getD ht]

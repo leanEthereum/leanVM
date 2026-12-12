@@ -156,7 +156,7 @@ theorem vt_sels {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ)
     fun t ht => by simpa [idxcList] using hidxc t (by simp [idxcList]; exact ht)
   have hkbt : ∀ t < 6, σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t := fun t ht => by
     have := hkb (2 + t) (by omega)
-    rwa [show 18 + (2 + t) = 20 + t by omega, Nat.add_comm 2 t, vt_tau_getD lm τ ht] at this
+    rwa [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega, Nat.add_comm 2 t, vt_tau_getD lm τ ht] at this
   -- the framework blocks
   have k0 : σ (.n (val% «verify_tables» "kb[0]")) = gen ^ (vtSizesP lm τ).getD 0 0 := hkb 0 (by norm_num)
   have k1 : σ (.n (val% «verify_tables» "kb[1]")) = gen ^ (vtSizesP lm τ).getD 1 0 := hkb 1 (by norm_num)

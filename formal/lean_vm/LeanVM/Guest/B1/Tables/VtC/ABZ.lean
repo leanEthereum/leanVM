@@ -339,7 +339,7 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (by simpa using vtAB_n_le hs) ?_ ?_
   · intro t ht
     have := skb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = 20 + t by omega] at this
+    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega] at this
     rw [this, show 2 + t = t + 1 + 1 by omega]
     simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
     rw [vtTauList_getD ht]

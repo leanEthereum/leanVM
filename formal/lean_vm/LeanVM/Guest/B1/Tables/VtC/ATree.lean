@@ -128,9 +128,9 @@ variable {H : VtHonest} {B : VtBases} {S₀ : KeccakState} {fp : ℕ} {fps : Lis
 theorem vtQ_shLen (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) {t : ℕ} (ht : t < 6) :
     σ (.n (vtShLen t)) = gen ^ (H.μ - H.τ t) := by
   obtain ⟨hkb, -, -⟩ := vtQ_sort hs hq
-  have hkbt : σ (.n (20 + t)) = gen ^ H.τ t := by
+  have hkbt : σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
     have := hkb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = 20 + t by omega, Nat.add_comm 2 t,
+    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega, Nat.add_comm 2 t,
       vt_tau_getD H.lm H.τ ht] at this
     exact this
   have hq' := hq

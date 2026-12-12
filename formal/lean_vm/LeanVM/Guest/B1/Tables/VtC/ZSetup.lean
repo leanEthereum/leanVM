@@ -196,7 +196,7 @@ theorem vt_store {p d : V} {off : ℕ} {v : E} (hp : LoadHolds rd (σv p) off v)
 /-- **Statements `2312 ..< 2386`, completely.** -/
 theorem vtZ_complete (hl : args.length = 18) {m n : ℕ} {τ : ℕ → ℕ} (hτ : ∀ t < 6, τ t ≤ n)
     (hτn : ∃ t < 6, τ t = n) (hnm : n ≤ m) (hm : m ≤ 32) (h5 : σv (.n 5) = gen ^ m)
-    (hkb : ∀ t < 6, σv (.n (20 + t)) = gen ^ τ t)
+    (hkb : ∀ t < 6, σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t)
     (hlow : ∀ i < 64, (rd (Parameters.addressOfIndex i)).isSome) (hwn : w 2277 = gen ^ n)
     (hcap : ∀ i < 5, ∃ v, LoadHolds rd (σv (.n 1606)) (8 + i) v)
     (hfa : ∀ k < 13, LoadHolds rd (σv (.n 2355)) k (σv (.n (2330 + k))))
@@ -219,8 +219,8 @@ theorem vtZ_complete (hl : args.length = 18) {m n : ℕ} {τ : ℕ → ℕ} (hτ
       (.atom (.hint (.witness "zc_tau_max" (.stack [.n 2277])))) (by decide +kernel)
     simp only [GoodS, fixNe, Good] at h
     exact (h _ List.mem_cons_self).trans hwn
-  have hx : ∀ {t d : ℕ}, t < 6 → σv (.n d) = σv (.n 2277) * (σv (.n (20 + t)))⁻¹ →
-      σv (.n d) = gen ^ (n - τ t) ∧ σv (.n (20 + t)) ≠ 0 := fun {t d} ht hg ↦ by
+  have hx : ∀ {t d : ℕ}, t < 6 → σv (.n d) = σv (.n 2277) * (σv (.n ((val% «verify_tables» "kb[2]") + t)))⁻¹ →
+      σv (.n d) = gen ^ (n - τ t) ∧ σv (.n ((val% «verify_tables» "kb[2]") + t)) ≠ 0 := fun {t d} ht hg ↦ by
     rw [hkb t ht] at hg ⊢
     exact ⟨by rw [hg, vn, ← pow_sub₀ _ gen_ne_zero (hτ t ht)], pow_ne_zero _ gen_ne_zero⟩
   have g0 := vt_divAt (rd := rd) (w := w) hl 2314 (d := 2277) (x := 2279) (y := 20) (by omega) (by decide +kernel)

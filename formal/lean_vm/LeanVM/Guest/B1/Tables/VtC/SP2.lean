@@ -59,11 +59,11 @@ theorem pad_dispatch {x r a b c τ n : ℕ} {zs : List E} (hτ : τ < 31) (hv : 
   simp only [vtPadNames, List.getElem_map, List.getElem_range, List.map_cons, List.map_nil]
   exact padding_weight_complete_holds τ hτ rd _ _ ⟨n, zs, hn, hrow, hzl, hz, h6, h7, h8⟩
 
-/-- **Table `t < 5`'s height**: its `τ` at `kappa_base[2 + t]` (frame variable `20 + t`). -/
+/-- **Table `t < 5`'s height**: its `τ` at `kappa_base[2 + t]` (frame variable `kb[2] + t`). -/
 theorem pad_ok {v t τ n : ℕ} {zs : List E} (hlow : LowDefB 14 rd)
     (hg : GoodL rd w σ (vtPadT v t))
     (s4 : Atom.load (.n (v + 4)) (.n (val% «verify_tables» "table_rows")) t ∉ vtSL)
-    (hkb : σ (.n (20 + t)) = gen ^ τ)
+    (hkb : σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ)
     (hrow : LoadHolds rd (σ (.n (val% «verify_tables» "table_rows"))) t (eOfNat n))
     (hz : ReadsAt rd (σ (.n (val% «verify_tables» "zeta"))) zs) (hzl : zs.length = τ) (hτ : τ < 31) (hlog : log2Ceil n = τ)
     (hw5 : w (v + 5) = paddingWeight zs n) (hw6 : w (v + 6) = PadLead τ n)

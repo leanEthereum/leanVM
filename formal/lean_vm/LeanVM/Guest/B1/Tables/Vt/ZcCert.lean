@@ -84,7 +84,7 @@ theorem vt_zc_n {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {�
   have rc := fun {x y t1 t2 k : V} (hk : σ k = vtW32)
       (hh : (Atom.rangeCheck x y t1 t2 k).Holds rd σ) =>
     vt_rc hμ Lm hrd (K := 33) (by omega) (by norm_num) (by rw [hk, vtW32_eq]) hh
-  have hv : ∀ t < 6, σ (.n (20 + t)) = gen ^ τ t := fun t ht => hkbt t ht
+  have hv : ∀ t < 6, σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τ t := fun t ht => hkbt t ht
   obtain ⟨d0, hd0, e0⟩ := rc c0 r0
   obtain ⟨d1, hd1, e1⟩ := rc c1 r1
   obtain ⟨d2, hd2, e2⟩ := rc c2 r2
@@ -113,7 +113,7 @@ theorem vt_zc_n {rd : Reader} (hrd : rd = Lm.read) {σ : Val} (h : VtH rd σ) {�
     have hz : σ (.n (val% «verify_tables» "zc_is_a_tau@6")) = 0 := by
       rw [← z0]; exact e_add_eq_zero_iff.mp z1
     rw [p5, p4, p3, p2, p1, a0, a1, a2, a3, a4, a5] at hz
-    have key : ∀ t < 6, σ (.n (val% «verify_tables» "g_zc_n")) + σ (.n (20 + t)) = 0 →
+    have key : ∀ t < 6, σ (.n (val% «verify_tables» "g_zc_n")) + σ (.n ((val% «verify_tables» "kb[2]") + t)) = 0 →
         τ t = d0 + τ 0 := fun t ht h0 => by
       rw [m0, hv t ht] at h0
       exact (gen_pow_inj (by omega) (by have := hτ t ht; omega) (e_add_eq_zero_iff.mp h0)).symm

@@ -175,10 +175,10 @@ theorem vtAB_window (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
   obtain ⟨-, hcur⟩ := vtAB_cur5 h hs hn hS₀ M
   have hsl := vtAB_sentW_length h hr
   have hnp := vtAB_n_le hs
-  have hkb : ∀ t < 6, σh (.n (20 + t)) = gen ^ H.τ t := by
+  have hkb : ∀ t < 6, σh (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
     intro t ht
     have := skb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = 20 + t by omega] at this
+    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega] at this
     rw [this, show 2 + t = t + 1 + 1 by omega]
     simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
     rw [vtTauList_getD ht]
