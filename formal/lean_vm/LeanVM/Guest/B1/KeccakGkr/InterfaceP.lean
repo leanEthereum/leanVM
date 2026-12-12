@@ -248,7 +248,8 @@ abbrev krStep : ℕ := guest_const% KR_STEP
 for every reading of its arguments as the claim `c` on points of `y = 8·⌊y/8⌋ + y % 8` coordinates
 (`y_g = g^y`, `step_g = g^⌊y/8⌋`, `rem_g = g^(y % 8)`) whose record is at `claim`, the step
 `step`'s `ι` term (`keccakIota`), and with `first = 1` the committed outputs' word `w` waiting in
-the sponge (rate cells `p0`, `p1`, packed by `fs_pack` on a hinted top limb `l` in `K`): from any sponge `S` the pointer `fs0` names, the stream words
+the sponge (its `fs_pack` cells `p0`, `p1` on a top limb `l` in `K`, which the layer's first
+permutation pins to `w`'s): from any sponge `S` the pointer `fs0` names, the stream words
 `xs` at the cursor run `verifyKeccakLayer (y + 3) step c` to the claim `c'`, whose record the
 function writes at `out`, ending at a sponge `S'` with nothing waiting; it returns a pointer
 naming `S'` and the cursor past `xs`. -/
@@ -257,7 +258,8 @@ def MeaningKeccakLayer (first : ℕ) (rd : Reader) : List E → List E → Prop
       ∀ S : KeccakState, PtrOf rd fs0 S →
       ∀ (y step : ℕ) (c : KeccakClaim) (w : E), 1 ≤ y → y < 32 → yg = gen ^ y →
         sg = gen ^ (y / krStep) → rg = gen ^ (y % krStep) → ClaimRec rd (first = 1) claim c y →
-        (first = 1 → ∃ l, IsInK l ∧ p0 = w + y * y * l ∧ p1 = l + word 0 dsObserve) →
+        (first = 1 → ∃ l, IsInK l ∧ p0 = w + Parameters.y * Parameters.y * l ∧
+          p1 = l + word 0 dsObserve) →
         iota = keccakIota (y + 3) step c →
         ∃ (xs : List E) (c' : KeccakClaim) (S' : KeccakState) (t' : E), ReadsAt rd cur xs ∧
           RunsTo (verifyKeccakLayer (y + 3) step c) (plainStart first S w) xs c' ⟨S', []⟩ ∧
