@@ -587,12 +587,13 @@ def split_limbs(word):
 
 @inline
 def top_limb(word):
-    # A word's top limb, hinted in K. The caller binds it by a KECCAK cell it clears the
+    # A word's top limb, hinted in K as the low limb of word * Y = c2 + (c0 + c2) Y + c1 Y^2,
+    # so no hinted cell goes unread. The caller binds it by a KECCAK cell it clears the
     # word's top limb of: `word + Y_SQ * top`.
-    limbs = StackBuf(3)
-    hint_limbs(limbs, word)
-    assert_in_k(limbs[2], limbs[2])
-    return limbs[2]
+    top = StackBuf(1)
+    hint_limbs(top, word * Y_TOWER)
+    assert_in_k(top[0], top[0])
+    return top[0]
 
 
 def is_zero(word):
@@ -4668,14 +4669,14 @@ def statement_digest(iv_0, iv_1, xd_0, xd_1, sd_0, sd_1, da_0, da_1, defer):
 @inline
 def pack_pair(out, at: Const, s, t):
     # Two words as the three cells their 48 bytes fill, (s0, s1) (s2, t0) (t1, t2). s's top
-    # limb and t's low one are hinted in K; the first cell is s less its top limb, the last
+    # limb (as `top_limb` hints it) and t's low one are hinted in K; the first cell is s less its top limb, the last
     # t less its low limb over Y, each a KECCAK cell, whose zero top limb binds the hint.
-    s_limbs = StackBuf(3)
-    hint_limbs(s_limbs, s)
+    s_top = StackBuf(1)
+    hint_limbs(s_top, s * Y_TOWER)
     t_lo = StackBuf(1)
     hint_limbs(t_lo, t)
-    out[at] = s + Y_SQ * s_limbs[2]
-    out[at + 1] = pack64x2(s_limbs[2], t_lo[0])
+    out[at] = s + Y_SQ * s_top[0]
+    out[at + 1] = pack64x2(s_top[0], t_lo[0])
     out[at + 2] = (t + t_lo[0]) * Y_INV
     return
 
