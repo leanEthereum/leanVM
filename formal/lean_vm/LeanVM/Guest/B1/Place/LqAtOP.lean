@@ -47,53 +47,53 @@ noncomputable def lqPopsE (s : Oq) (q z : ℕ) (capW flW : List E) (D : ℕ) (sl
 
 /-- **`level_queries` at an entry of `lqTable`, placed at an optional words bound, with its pops.** -/
 def LqAtOP (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
-    (q base folds leaf d cd mu nhs hbits fin : ℕ) (Bd : Option ℕ) : Prop :=
+    (q base folds leaf d cd mu fin : ℕ) (Bd : Option ℕ) : Prop :=
   let s := lqOqS base folds leaf d cd
-  ∀ (Lin : Layout) (lam : E) (ecoefs ehs equeries etabs : ℕ) (rounds : List FoldRound)
+  ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
     (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ)
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ)
     (capW flW : List E) (r0 r1 : E) (z : ℕ) (zeros : E),
-    rounds.length = s.folds →
+    alphas.length = s.folds →
     (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < D, (rows j).take z = List.replicate z 0) →
-    LqStatic s cd q mu nhs hbits fin rounds hsv pq mk fd D slot tie qs rows sibs other opener →
+    LqStatic s cd q mu fin alphas hsv pq mk fd D slot tie qs rows sibs other opener →
     LqCaps s cd D capW flW r0 r1 qs rows sibs →
-    LqReg (RegionL Lin) s cd q nhs fin ecoefs ehs equeries etabs eb →
+    LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
     (∀ rd, LowDef κ rd → MemL rd Lin →
-      LqMem rd s cd q fin ecoefs ehs equeries etabs rounds hsv eb pq mk fd) →
+      LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
     CompleteAtOP fs cert κ name Lin
-      [lam, ofK (addressOfIndex ecoefs), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
+      [lam, ofK (addressOfIndex ealphas), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
       (Returns [r0, r1, lam ^ q]) Bd
       (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener)
 
 /-- **`LqAtOP` by a tree every node of which satisfies `Qn`.** -/
 def LqAtOPE (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (name : FnId)
-    (q base folds leaf d cd mu nhs hbits fin : ℕ) (Bd : Option ℕ) (Qn : FnId → Val → Prop) : Prop :=
+    (q base folds leaf d cd mu fin : ℕ) (Bd : Option ℕ) (Qn : FnId → Val → Prop) : Prop :=
   let s := lqOqS base folds leaf d cd
-  ∀ (Lin : Layout) (lam : E) (ecoefs ehs equeries etabs : ℕ) (rounds : List FoldRound)
+  ∀ (Lin : Layout) (lam : E) (ealphas ehs equeries etabs : ℕ) (alphas : List E)
     (hsv : List E) (eb pq : ℕ → ℕ) (mk fd : ℕ → E) (D : ℕ) (slot tie qs : ℕ → ℕ)
     (rows : ℕ → List K) (sibs : ℕ → List Digest256) (other opener : ℕ → ℕ)
     (capW flW : List E) (r0 r1 : E) (z : ℕ) (zeros : E),
-    rounds.length = s.folds →
+    alphas.length = s.folds →
     (s.base = 1 → z < l0Zeros ∧ zeros = gen ^ z ∧ ∀ j < D, (rows j).take z = List.replicate z 0) →
-    LqStatic s cd q mu nhs hbits fin rounds hsv pq mk fd D slot tie qs rows sibs other opener →
+    LqStatic s cd q mu fin alphas hsv pq mk fd D slot tie qs rows sibs other opener →
     LqCaps s cd D capW flW r0 r1 qs rows sibs →
-    LqReg (RegionL Lin) s cd q nhs fin ecoefs ehs equeries etabs eb →
+    LqReg (RegionL Lin) s cd q mu fin ealphas ehs equeries etabs eb →
     (∀ rd, LowDef κ rd → MemL rd Lin →
-      LqMem rd s cd q fin ecoefs ehs equeries etabs rounds hsv eb pq mk fd) →
+      LqMem rd s cd q fin ealphas ehs equeries etabs alphas hsv eb pq mk fd) →
     CompleteAtOPE fs cert κ name Lin
-      [lam, ofK (addressOfIndex ecoefs), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
+      [lam, ofK (addressOfIndex ealphas), ofK (addressOfIndex ehs), ofK (addressOfIndex equeries),
         zeros, ofK (addressOfIndex etabs)]
       (Returns [r0, r1, lam ^ q]) Bd
       (fun _ => lqPopsE s q z capW flW D slot tie qs rows sibs other opener) Qn
 
 theorem LqAtOPE.toOP {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {name : FnId}
-    {q base folds leaf d cd mu nhs hbits fin : ℕ} {Bd : Option ℕ} {Qn : FnId → Val → Prop}
-    (h : LqAtOPE fs cert κ name q base folds leaf d cd mu nhs hbits fin Bd Qn) :
-    LqAtOP fs cert κ name q base folds leaf d cd mu nhs hbits fin Bd :=
-  fun Lin lam ecoefs ehs equeries etabs rounds hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1
+    {q base folds leaf d cd mu fin : ℕ} {Bd : Option ℕ} {Qn : FnId → Val → Prop}
+    (h : LqAtOPE fs cert κ name q base folds leaf d cd mu fin Bd Qn) :
+    LqAtOP fs cert κ name q base folds leaf d cd mu fin Bd :=
+  fun Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1
     z zeros h1 h2 h3 h4 h5 h6 ↦
-  (h Lin lam ecoefs ehs equeries etabs rounds hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1 z
+  (h Lin lam ealphas ehs equeries etabs alphas hsv eb pq mk fd D slot tie qs rows sibs other opener capW flW r0 r1 z
     zeros h1 h2 h3 h4 h5 h6).toOP
 
 /-- **Within a bound, by a tree popping the entries, every node satisfying `Q`.** -/

@@ -6,22 +6,22 @@
 
 module
 
+public import LeanVM.Guest.B1.Place.Lq
 public import LeanVM.Guest.B1.Place.OsMean
-public import LeanVM.Guest.B1.Place.SqAt
-public import LeanVM.Guest.B1.Whir.FfSound
+import LeanVM.Guest.B1.Place.SqAt
 public import LeanVM.Guest.B1.Whir.OqKey
 public import LeanVM.Guest.B1.Whir.TableKeys
 public import LeanVM.Guest.B1.Whir.DataSpec
 import LeanVM.Guest.B1.Whir.HelperAll
 import LeanVM.Guest.StmtsAppend
+public import LeanVM.Guest.B1.Whir.Witness
 
 /-!
 # `level_queries`, placed
 
-At every frame pointer, the specialization's walk is straight-line (the eq table of the alphas, its
-`HeapBuf` and its levels, the cap's and the flags' `HeapBuf`s, their hints, the distinct positions' count and its
-range check, `verify_merkle_cap`, `opening_queries`, `level_repeats`, the final level's `final_folds`, `λ^q` by
-square and multiply); it loads the alphas and the eq table only (`lqPreB_loads`). `LqFacts`: the facts an entry of
+At every frame pointer, the specialization's walk is straight-line (the cap's and the flags' `HeapBuf`s, their
+hints, the distinct positions' count and its range check, `verify_merkle_cap`, `opening_queries`,
+`level_repeats`, the final level's `final_folds`, `λ^q` by square and multiply). `LqFacts`: the facts an entry of
 `lqTable` gives the placed proof (`LqProofP.lean`'s `lq_placedEP`).
 -/
 
@@ -35,99 +35,17 @@ open LeanVM.Protocol.Verifier hiding Layout
 
 @[expose] public section
 
-/-! ## The `opening_queries` it calls -/
-
-/-- The `opening_queries` specialization of `level_queries` at the entry's numbers. -/
-abbrev lqOqN (base folds leaf d cd : ℕ) : FnId := oqName base folds leaf (d - cd)
-
-/-- Its shape. -/
-abbrev lqOqS (base folds leaf d cd : ℕ) : Oq := (oqShapeOf (lqOqN base folds leaf d cd)).oq
-
-/-! ## The eq table -/
-
-/-- A statement of the eq table: a load, a constant, a sum or a product. -/
-def EqAtom (s : Stmt) : Prop :=
-  (∃ d p o, s = osLd d p o) ∨ (∃ d c, s = osCst d c) ∨ (∃ d a b, s = osAdd d a b) ∨ ∃ d a b, s = osMul d a b
-
-theorem eqLevel_mem (t k : ℕ) : ∀ s ∈ eqLevel t k, EqAtom s ∧
-    ∀ p o, Stmt.loadS s = some (p, o) → (p = .n 1 ∧ o = t) ∨ p = .n 7 := by
-  intro s hs
-  simp only [eqLevel, List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_flatten,
-    List.mem_map, List.mem_range] at hs
-  rcases hs with (rfl | rfl | rfl) | ⟨_, ⟨i, -, rfl⟩, hs⟩
-  · exact ⟨Or.inl ⟨_, _, _, rfl⟩, fun p o h ↦ by simp [Stmt.loadS] at h; exact Or.inl ⟨h.1.symm, h.2.symm⟩⟩
-  · exact ⟨Or.inr (Or.inl ⟨_, _, rfl⟩), fun p o h ↦ by simp [Stmt.loadS] at h⟩
-  · exact ⟨Or.inr (Or.inr (Or.inl ⟨_, _, _, rfl⟩)), fun p o h ↦ by simp [Stmt.loadS] at h⟩
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
-    rcases hs with rfl | rfl | rfl | rfl | rfl
-    · exact ⟨Or.inl ⟨_, _, _, rfl⟩, fun p o h ↦ by simp [Stmt.loadS] at h; exact Or.inr h.1.symm⟩
-    · exact ⟨Or.inr (Or.inr (Or.inr ⟨_, _, _, rfl⟩)), fun p o h ↦ by simp [Stmt.loadS] at h⟩
-    · exact ⟨Or.inl ⟨_, _, _, rfl⟩, fun p o h ↦ by simp [Stmt.loadS] at h; exact Or.inr h.1.symm⟩
-    · exact ⟨Or.inr (Or.inr (Or.inr ⟨_, _, _, rfl⟩)), fun p o h ↦ by simp [Stmt.loadS] at h⟩
-    · exact ⟨Or.inl ⟨_, _, _, rfl⟩, fun p o h ↦ by simp [Stmt.loadS] at h; exact Or.inr h.1.symm⟩
-
-theorem eqLevels_mem : ∀ (t f k : ℕ), ∀ s ∈ eqLevels t f k, EqAtom s ∧
-    ∀ p o, Stmt.loadS s = some (p, o) → (p = .n 1 ∧ t ≤ o ∧ o < t + f) ∨ p = .n 7
-  | _, 0, _, s, hs => by simp [eqLevels] at hs
-  | t, f + 1, k, s, hs => by
-    simp only [eqLevels, List.mem_append] at hs
-    rcases hs with hs | hs
-    · obtain ⟨h1, h2⟩ := eqLevel_mem t k s hs
-      refine ⟨h1, fun p o h ↦ ?_⟩
-      rcases h2 p o h with ⟨hp, ho⟩ | hp
-      · exact Or.inl ⟨hp, by omega, by omega⟩
-      · exact Or.inr hp
-    · obtain ⟨h1, h2⟩ := eqLevels_mem (t + 1) f _ s hs
-      refine ⟨h1, fun p o h ↦ ?_⟩
-      rcases h2 p o h with ⟨hp, ho1, ho2⟩ | hp
-      · exact Or.inl ⟨hp, by omega, by omega⟩
-      · exact Or.inr hp
-
-theorem eqLevels_filterMap {β : Type} (F : Stmt → Option β) (hl : ∀ d p o, F (osLd d p o) = none)
-    (hc : ∀ d c, F (osCst d c) = none) (ha : ∀ d a b, F (osAdd d a b) = none)
-    (hm : ∀ d a b, F (osMul d a b) = none) (t f k : ℕ) : (eqLevels t f k).filterMap F = [] :=
-  List.filterMap_eq_nil_iff.mpr fun s hs ↦ by
-    rcases (eqLevels_mem t f k s hs).1 with ⟨d, p, o, rfl⟩ | ⟨d, c, rfl⟩ | ⟨d, a, b, rfl⟩ | ⟨d, a, b, rfl⟩
-    exacts [hl d p o, hc d c, ha d a b, hm d a b]
-
-theorem eqLevels_straight (t f k : ℕ) : (eqLevels t f k).all Main.Stmt.straight = true :=
-  List.all_eq_true.mpr fun s hs ↦ by
-    rcases (eqLevels_mem t f k s hs).1 with ⟨d, p, o, rfl⟩ | ⟨d, c, rfl⟩ | ⟨d, a, b, rfl⟩ | ⟨d, a, b, rfl⟩ <;> rfl
-
 /-! ## The body -/
-
-/-- The first value past the head. -/
-def lqE (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.2.2
-
-/-- The first returned value. -/
-def lqF (q base folds cd fin : ℕ) : ℕ := lqE q base folds cd + 3 + fin
-
-/-- The `opening_queries` call's arguments, read off the head (`Whir.lqOqArgsV`). -/
-def lqOqArgsL (q base folds cd : ℕ) : List V :=
-  let o := eqEnd folds
-  let h := lqHead q base folds cd o
-  [.n h.2.2.2.2.1, .n h.2.2.2.2.2.1, .n h.2.2.2.2.2.2.1, .n 3, .n 5, .n (lqItersG o), .n h.2.1,
-    .n h.2.2.2.1, .n 4]
-
-/-- The body's calls and products after the head: `opening_queries`, the repeats' count, `level_repeats`,
-the final level's `final_folds`, the root copied. -/
-def lqRestB (q base folds leaf d cd mu fin : ℕ) : List Stmt :=
-  let o := eqEnd folds
-  let h := lqHead q base folds cd o
-  let e := lqE q base folds cd
-  let f := lqF q base folds cd fin
-  [.call (oqName base folds leaf (d - cd)) (lqOqArgsL q base folds cd) [],
-      osCst e (gw q), osMul e (e + 1) h.2.2.1, osCst (e + 2) (gw (q - 1)),
-      .call levelRepeatsName [.n 3, .n (e + 1), .n (e + 2)] []] ++
-    ((if fin = 1 then [osCst (e + 3) (gw q), .call (finalFoldsName mu) [.n 3, .n 2, .n (e + 3)] []] else []) ++
-    [osCp f (lqRoot base o), osCp (f + 1) (lqRoot base o + 1)])
 
 /-- The body before its `ret`. -/
 abbrev lqPreB (q base folds leaf d cd mu fin : ℕ) : List Stmt := (lqBodyR q base folds leaf d cd mu fin).1
 
+/-- The values it returns. -/
+abbrev lqRetsB (q base folds leaf d cd mu fin : ℕ) : List ℕ := (lqBodyR q base folds leaf d cd mu fin).2
+
 theorem lqBody_pre (q base folds leaf d cd mu fin : ℕ) :
     lqBody q base folds leaf d cd mu fin =
-      lqPreB q base folds leaf d cd mu fin ⧺ [.ret ((lqBodyR q base folds leaf d cd mu fin).2.map V.n)] :=
+      lqPreB q base folds leaf d cd mu fin ⧺ [.ret ((lqRetsB q base folds leaf d cd mu fin).map V.n)] :=
   rfl
 
 theorem lq_pow_filterMap {β : Type} (f : Stmt → Option β) (hf : ∀ d a b, f (osMul d a b) = none)
@@ -137,93 +55,192 @@ theorem lq_pow_filterMap {β : Type} (f : Stmt → Option β) (hf : ∀ d a b, f
   obtain ⟨d, a, b, rfl⟩ := osPowSteps_mem_mul 0 ds acc k s hs
   exact hf d a b
 
-/-- The body's statements: the eq table's levels, the rest, its powers. -/
+/-- A statement of the eq table's levels below level `n`: a challenge's load (offset below `n`),
+a load of the table (offset below `2^(n+1) - 2`), a constant, a sum or a product. -/
+def EqStmt (n : ℕ) (s : Stmt) : Prop :=
+  (∃ d o, s = osLd d 1 o ∧ o < n) ∨ (∃ d o, s = osLd d 7 o ∧ o < 2 ^ (n + 1) - 2) ∨
+    (∃ k c, s = osCst k c) ∨ (∃ d a b, s = osAdd d a b) ∨ (∃ d a b, s = osMul d a b)
+
+theorem EqStmt.mono {n m : ℕ} (h : n ≤ m) {s : Stmt} (hs : EqStmt n s) : EqStmt m s := by
+  have : 2 ^ (n + 1) ≤ 2 ^ (m + 1) := Nat.pow_le_pow_right (by omega) (by omega)
+  rcases hs with ⟨d, o, rfl, ho⟩ | ⟨d, o, rfl, ho⟩ | h3 | h4 | h5
+  · exact .inl ⟨d, o, rfl, by omega⟩
+  · exact .inr (.inl ⟨d, o, rfl, by omega⟩)
+  · exact .inr (.inr (.inl h3))
+  · exact .inr (.inr (.inr (.inl h4)))
+  · exact .inr (.inr (.inr (.inr h5)))
+
+theorem eqLevel_stmts {t k : ℕ} (ht : 1 ≤ t) : ∀ s ∈ eqLevel t k, EqStmt (t + 1) s := by
+  intro s hs
+  have h2 : 2 ≤ 2 ^ t := by
+    calc 2 = 2 ^ 1 := rfl
+      _ ≤ 2 ^ t := Nat.pow_le_pow_right (by omega) ht
+  have e1 : 2 ^ (t + 1) = 2 * 2 ^ t := by rw [pow_succ]; ring
+  have e2 : 2 ^ (t + 1 + 1) = 4 * 2 ^ t := by rw [pow_succ, pow_succ]; ring
+  unfold eqLevel at hs
+  rcases List.mem_append.mp hs with hs | hs
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with rfl | rfl | rfl
+    · exact .inl ⟨k, t, rfl, by omega⟩
+    · exact .inr (.inr (.inl ⟨_, _, rfl⟩))
+    · exact .inr (.inr (.inr (.inl ⟨_, _, _, rfl⟩)))
+  · obtain ⟨l, hl, hsl⟩ := List.mem_flatten.mp hs
+    obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hl
+    rw [List.mem_range] at hi
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hsl
+    rcases hsl with rfl | rfl | rfl | rfl | rfl
+    · exact .inr (.inl ⟨_, _, rfl, by omega⟩)
+    · exact .inr (.inr (.inr (.inr ⟨_, _, _, rfl⟩)))
+    · exact .inr (.inl ⟨_, _, rfl, by omega⟩)
+    · exact .inr (.inr (.inr (.inr ⟨_, _, _, rfl⟩)))
+    · exact .inr (.inl ⟨_, _, rfl, by omega⟩)
+
+theorem eqLevels_stmts : ∀ (f t k : ℕ), 1 ≤ t → ∀ s ∈ eqLevels t f k, EqStmt (t + f) s
+  | 0, _, _, _, s, hs => by simp [eqLevels] at hs
+  | f + 1, t, k, ht, s, hs => by
+    rw [eqLevels, List.mem_append] at hs
+    rcases hs with hs | hs
+    · exact (eqLevel_stmts ht s hs).mono (by omega)
+    · have := eqLevels_stmts f (t + 1) _ (by omega) s hs
+      exact this.mono (by omega)
+
+/-- **Every statement of the eq table but its buffer**, below `n ≥ 1` levels. -/
+theorem eqTree_stmts {n : ℕ} (hn : 1 ≤ n) :
+    ∀ s ∈ [osLd 8 1 0, osCst 9 (word 1 0), osAdd 10 9 8, osLd 10 7 0, osLd 8 7 1] ++ eqLevels 1 (n - 1) 11,
+      EqStmt n s := by
+  have h2 : 2 ≤ 2 ^ (n + 1) - 2 := by
+    have : 4 ≤ 2 ^ (n + 1) := by
+      calc 4 = 2 ^ 2 := rfl
+        _ ≤ 2 ^ (n + 1) := Nat.pow_le_pow_right (by omega) (by omega)
+    omega
+  intro s hs
+  rcases List.mem_append.mp hs with hs | hs
+  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hs
+    rcases hs with rfl | rfl | rfl | rfl | rfl
+    · exact .inl ⟨_, _, rfl, by omega⟩
+    · exact .inr (.inr (.inl ⟨_, _, rfl⟩))
+    · exact .inr (.inr (.inr (.inl ⟨_, _, _, rfl⟩)))
+    · exact .inr (.inl ⟨_, _, rfl, by omega⟩)
+    · exact .inr (.inl ⟨_, _, rfl, by omega⟩)
+  · have := eqLevels_stmts (n - 1) 1 11 le_rfl s hs
+    rwa [show 1 + (n - 1) = n by omega] at this
+
+theorem EqStmt.straight {n : ℕ} {s : Stmt} (h : EqStmt n s) : Main.Stmt.straight s = true := by
+  rcases h with ⟨_, _, rfl, _⟩ | ⟨_, _, rfl, _⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩ <;> rfl
+
+theorem EqStmt.none {n : ℕ} {β : Type} (f : Stmt → Option β) (hl : ∀ d p o, f (osLd d p o) = none)
+    (hc : ∀ k c, f (osCst k c) = none) (ha : ∀ d a b, f (osAdd d a b) = none)
+    (hm : ∀ d a b, f (osMul d a b) = none) {s : Stmt} (h : EqStmt n s) : f s = none := by
+  rcases h with ⟨_, _, rfl, _⟩ | ⟨_, _, rfl, _⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ | ⟨_, _, _, rfl⟩
+  exacts [hl _ _ _, hl _ _ _, hc _ _, ha _ _ _, hm _ _ _]
+
+/-- The eq table's statements, but its buffer. -/
+abbrev eqTreeA (n : ℕ) : List Stmt :=
+  [osLd 8 1 0, osCst 9 (word 1 0), osAdd 10 9 8, osLd 10 7 0, osLd 8 7 1] ++ eqLevels 1 (n - 1) 11
+
+theorem eqTreeT_eq (n : ℕ) : eqTreeT n = osHeap (2 ^ (n + 1) - 2) 6 ++ eqTreeA n := rfl
+
+theorem eqTreeA_filterMap {n : ℕ} (hn : 1 ≤ n) {β : Type} (f : Stmt → Option β)
+    (hl : ∀ d p o, f (osLd d p o) = none) (hc : ∀ k c, f (osCst k c) = none)
+    (ha : ∀ d a b, f (osAdd d a b) = none) (hm : ∀ d a b, f (osMul d a b) = none) :
+    (eqTreeA n).filterMap f = [] :=
+  List.filterMap_eq_nil_iff.mpr fun s hs ↦ (eqTree_stmts hn s hs).none f hl hc ha hm
+
+theorem eqTreeA_straight {n : ℕ} (hn : 1 ≤ n) : (eqTreeA n).all Main.Stmt.straight = true :=
+  List.all_eq_true.mpr fun s hs ↦ (eqTree_stmts hn s hs).straight
+
+/-- **The eq table's loads**: the challenges below `n` and the table below `2^(n+1) - 2`. -/
+theorem eqTreeA_loads {n : ℕ} (hn : 1 ≤ n) :
+    ∀ x ∈ (eqTreeA n).filterMap Stmt.loadS, (x.1 = .n 1 ∧ x.2 < n) ∨ (x.1 = .n 7 ∧ x.2 < 2 ^ (n + 1) - 2) := by
+  intro x hx
+  obtain ⟨s, hs, hsx⟩ := List.mem_filterMap.mp hx
+  rcases eqTree_stmts hn s hs with ⟨d, o, rfl, ho⟩ | ⟨d, o, rfl, ho⟩ | ⟨_, _, rfl⟩ | ⟨_, _, _, rfl⟩ |
+      ⟨_, _, _, rfl⟩
+  · simp only [Stmt.loadS, Option.some.injEq] at hsx; subst hsx; exact .inl ⟨rfl, ho⟩
+  · simp only [Stmt.loadS, Option.some.injEq] at hsx; subst hsx; exact .inr ⟨rfl, ho⟩
+  all_goals simp [Stmt.loadS] at hsx
+
+/-- The eq table's last row's statements fall through, with no buffer, frame run, call or load. -/
+theorem eqwT_filterMap {β : Type} (f : Stmt → Option β) (hc : ∀ k c, f (osCst k c) = none)
+    (hm : ∀ d a b, f (osMul d a b) = none) (n k : ℕ) : (eqwT n k).1.filterMap f = [] := by
+  unfold eqwT; split <;> simp [hc, hm]
+
+theorem eqwT_straight (n k : ℕ) : (eqwT n k).1.all Main.Stmt.straight = true := by
+  unfold eqwT; split <;> rfl
+
+/-- `level_queries`' statements past the eq table: its head and its calls, the root, `λ^q`. -/
 theorem lqPreB_eq (q base folds leaf d cd mu fin : ℕ) :
-    lqPreB q base folds leaf d cd mu fin = osHeap (2 ^ (folds + 1) - 2) 6 ++
-      ([osLd 8 1 0, osCst 9 (word 1 0), osAdd 10 9 8, osLd 10 7 0, osLd 8 7 1] ++ eqLevels 1 (folds - 1) 11) ++
-      ((lqHead q base folds cd (eqEnd folds)).1 ++ (lqRestB q base folds leaf d cd mu fin ++
-        (osPowSteps 0 (osPowDigits q) 0 (lqF q base folds cd fin + 2)).1 ++
-        [osCp (lqF q base folds cd fin + 2 + osPowLen q)
-          (osPowSteps 0 (osPowDigits q) 0 (lqF q base folds cd fin + 2)).2])) := by
-  simp only [lqPreB, lqBodyR, eqTreeT, lqRestB, lqF, lqE, lqOqArgsL, List.append_assoc, List.cons_append,
-    List.nil_append]
+    lqPreB q base folds leaf d cd mu fin = osHeap (2 ^ (folds + 1) - 2) 6 ++ eqTreeA folds ++
+      (lqBodyR q base folds leaf d cd mu fin).1.drop (eqTreeT folds).length := by
+  rw [lqPreB, lqBodyR, eqTreeT_eq]
+  simp [List.drop_left']
 
-theorem lqPreB_straight (q base folds leaf d cd mu fin : ℕ) :
+theorem lqPreB_straight {q base folds leaf d cd mu fin : ℕ} (hn : 1 ≤ folds) :
     (lqPreB q base folds leaf d cd mu fin).all Main.Stmt.straight = true := by
-  rw [lqPreB_eq]
+  rw [lqPreB, lqBodyR]
+  simp only [List.all_append, eqTreeT_eq, eqTreeA_straight hn, Bool.and_true]
   by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;>
-    simp [lqHead, lqRestB, eqwT, hb, hfin, osHeap, os_powSteps_straight, eqLevels_straight, Main.Stmt.straight] <;>
-    split_ifs <;> simp
+    simp [lqHead, eqwT_straight, hb, hfin, osHeap, os_powSteps_straight, Main.Stmt.straight]
 
-theorem lqPreB_allocs (q base folds leaf d cd mu fin : ℕ) :
+theorem lqPreB_allocs {q base folds leaf d cd mu fin : ℕ} (hn : 1 ≤ folds) :
     (lqPreB q base folds leaf d cd mu fin).filterMap Main.Stmt.allocSz =
       [(.n 7, .inr (.n 6)), (.n (lqCap (eqEnd folds)), .inr (.n (eqEnd folds))),
         (.n (lqFlags (eqEnd folds)), .inr (.n (eqEnd folds + 2)))] := by
-  rw [lqPreB_eq]
-  simp only [List.filterMap_append, lq_pow_filterMap Main.Stmt.allocSz (fun _ _ _ ↦ rfl),
-    eqLevels_filterMap Main.Stmt.allocSz (fun _ _ _ ↦ rfl) (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl)]
+  rw [lqPreB, lqBodyR]
+  simp only [List.filterMap_append, eqTreeT_eq, eqTreeA_filterMap hn Main.Stmt.allocSz (fun _ _ _ ↦ rfl)
+    (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl), lq_pow_filterMap Main.Stmt.allocSz (fun _ _ _ ↦ rfl)]
   by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;>
-    simp only [lqHead, lqRestB, eqwT, hb, hfin, ↓reduceIte] <;> split_ifs <;> rfl
+    simp [-List.filterMap_eq_nil_iff, List.filterMap_cons, lqHead,
+      eqwT_filterMap Main.Stmt.allocSz (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl), osHeap, hb, hfin,
+      Main.Stmt.allocSz]
 
-theorem lqPreB_addrs (q base folds leaf d cd mu fin : ℕ) :
+theorem lqPreB_addrs {q base folds leaf d cd mu fin : ℕ} (hn : 1 ≤ folds) :
     (lqPreB q base folds leaf d cd mu fin).filterMap Main.Stmt.addrS = [] := by
-  rw [lqPreB_eq]
-  simp only [List.filterMap_append, lq_pow_filterMap Main.Stmt.addrS (fun _ _ _ ↦ rfl),
-    eqLevels_filterMap Main.Stmt.addrS (fun _ _ _ ↦ rfl) (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl)]
+  rw [lqPreB, lqBodyR]
+  simp only [List.filterMap_append, eqTreeT_eq, eqTreeA_filterMap hn Main.Stmt.addrS (fun _ _ _ ↦ rfl)
+    (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl), lq_pow_filterMap Main.Stmt.addrS (fun _ _ _ ↦ rfl)]
   by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;>
-    simp only [lqHead, lqRestB, eqwT, hb, hfin, ↓reduceIte] <;> split_ifs <;> rfl
+    simp [-List.filterMap_eq_nil_iff, List.filterMap_cons, lqHead,
+      eqwT_filterMap Main.Stmt.addrS (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl), osHeap, hb, hfin,
+      Main.Stmt.addrS]
 
-/-- The final level's call of `final_folds`. -/
-def lqFfCall (q base folds cd mu fin : ℕ) : List (Option V × FnId × List V × List V) :=
-  if fin = 1 then [(none, finalFoldsName mu, [.n 3, .n 2, .n (lqE q base folds cd + 3)], [])] else []
+/-- The final level's call of `final_folds`, at its value `k` of `g^q`. -/
+def lqFfCall (mu fin k : ℕ) : List (Option V × FnId × List V × List V) :=
+  if fin = 1 then [(none, finalFoldsName mu, [.n 3, .n 2, .n k], [])] else []
 
-theorem lqPreB_calls (q base folds leaf d cd mu fin : ℕ) :
+/-- `level_queries`' value `g^q` before its repeats' quotient (`osCst e (gw q)`). -/
+abbrev lqE (q base folds cd : ℕ) : ℕ := (lqHead q base folds cd (eqEnd folds)).2.2.2.2.2.2.2
+
+theorem lqPreB_calls {q base folds leaf d cd mu fin : ℕ} (hn : 1 ≤ folds) :
     (lqPreB q base folds leaf d cd mu fin).filterMap Main.Stmt.callS =
       [(none, merkleCapName cd, [.n (lqCap (eqEnd folds)), .n (lqFlags (eqEnd folds))],
           [.n (lqRoot base (eqEnd folds)), .n (lqRoot base (eqEnd folds) + 1)]),
-        (none, oqName base folds leaf (d - cd), lqOqArgsL q base folds cd, []),
+        (none, oqName base folds leaf (d - cd), lqOqArgsV q base folds cd, []),
         (none, levelRepeatsName, [.n 3, .n (lqE q base folds cd + 1), .n (lqE q base folds cd + 2)], [])] ++
-        lqFfCall q base folds cd mu fin := by
-  rw [lqPreB_eq]
-  simp only [List.filterMap_append, lq_pow_filterMap Main.Stmt.callS (fun _ _ _ ↦ rfl),
-    eqLevels_filterMap Main.Stmt.callS (fun _ _ _ ↦ rfl) (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl)]
+        lqFfCall mu fin (lqE q base folds cd + 3) := by
+  rw [lqPreB, lqBodyR]
+  simp only [List.filterMap_append, eqTreeT_eq, eqTreeA_filterMap hn Main.Stmt.callS (fun _ _ _ ↦ rfl)
+    (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl) (fun _ _ _ ↦ rfl), lq_pow_filterMap Main.Stmt.callS (fun _ _ _ ↦ rfl)]
   by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;>
-    simp only [lqHead, lqRestB, lqFfCall, lqOqArgsL, lqE, eqwT, hb, hfin, ↓reduceIte] <;> split_ifs <;> rfl
+    simp [-List.filterMap_eq_nil_iff, List.filterMap_cons, lqHead,
+      eqwT_filterMap Main.Stmt.callS (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl), osHeap, hb, hfin,
+      Main.Stmt.callS, lqFfCall, lqOqArgsV, lqE]
 
-/-- **The body's loads**: the alphas at `1` (offsets below `folds`, or `0`), the eq table at `7`. -/
 theorem lqPreB_loads (q base folds leaf d cd mu fin : ℕ) :
-    ∀ x ∈ (lqPreB q base folds leaf d cd mu fin).filterMap Stmt.loadS,
-      (x.1 = .n 1 ∧ (x.2 = 0 ∨ x.2 < folds)) ∨ x.1 = .n 7 := by
-  intro x hx
-  rw [lqPreB_eq] at hx
-  have hh : ((lqHead q base folds cd (eqEnd folds)).1 ++ (lqRestB q base folds leaf d cd mu fin ++
-      (osPowSteps 0 (osPowDigits q) 0 (lqF q base folds cd fin + 2)).1 ++
-      [osCp (lqF q base folds cd fin + 2 + osPowLen q)
-        (osPowSteps 0 (osPowDigits q) 0 (lqF q base folds cd fin + 2)).2])).filterMap Stmt.loadS = [] := by
-    simp only [List.filterMap_append, lq_pow_filterMap Stmt.loadS (fun _ _ _ ↦ rfl)]
-    by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;>
-      simp only [lqHead, lqRestB, eqwT, hb, hfin, ↓reduceIte] <;> split_ifs <;> rfl
-  simp only [List.filterMap_append, hh, List.append_nil, List.mem_append] at hx
-  rcases hx with hx | hx | hx
-  · simp [osHeap, Stmt.loadS] at hx
-  · simp only [List.filterMap_cons, Stmt.loadS, osLd, osCst, osAdd, List.filterMap_nil,
-      List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl | rfl
-    · exact Or.inl ⟨rfl, Or.inl rfl⟩
-    · exact Or.inr rfl
-    · exact Or.inr rfl
-  · obtain ⟨s, hs, he⟩ := List.mem_filterMap.mp hx
-    rcases (eqLevels_mem 1 (folds - 1) 11 s hs).2 x.1 x.2 he with ⟨h1, h2, h3⟩ | h
-    · exact Or.inl ⟨h1, Or.inr (by omega)⟩
-    · exact Or.inr h
+    (lqPreB q base folds leaf d cd mu fin).filterMap Stmt.loadS = (eqTreeA folds).filterMap Stmt.loadS := by
+  rw [lqPreB, lqBodyR]
+  simp only [List.filterMap_append, eqTreeT_eq, lq_pow_filterMap Stmt.loadS (fun _ _ _ ↦ rfl)]
+  by_cases hb : base = 1 <;> by_cases hfin : fin = 1 <;>
+    simp [-List.filterMap_eq_nil_iff, List.filterMap_cons, lqHead,
+      eqwT_filterMap Stmt.loadS (fun _ _ ↦ rfl) (fun _ _ _ ↦ rfl), osHeap, hb, hfin, Stmt.loadS]
 
 /-- **`level_queries` ends with its returns**: it is no loop helper. -/
 theorem lq_notLoop {q base folds leaf d cd mu fin : ℕ} {name : FnId} {fn : Fn}
-    (hf : coreProgram.find? name = some fn) (hb : fn.body = lqBody q base folds leaf d cd mu fin) :
+    (hf : coreProgram.find? name = some fn)
+    (hb : fn.body = lqBody q base folds leaf d cd mu fin) :
     coreProgram.loop name = false := by
   rw [Program.loop_of_find? hf, Fn.loop, hb, lqBody_pre]
-  simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append, List.cons_append]
-  rfl
+  simp [lqRetsB, lqBodyR]
 
 /-! ## Placed -/
 
@@ -242,26 +259,26 @@ theorem lq_flag_lt {pd cd x : ℕ} (hx : x < 2 ^ (pd + cd)) : 2 ^ cd + x / 2 ^ p
 
 /-- The facts an entry of `lqTable` gives `lq_placedEP`: its `opening_queries` deployed, of its
 base; the cap's depth, its check named; `λ^q`'s digits; the queries within a level's cells; the
-final level's `final_folds` deployed. -/
+eq table's levels; the final level's `final_folds` deployed. -/
 def LqFacts (q base folds leaf d cd mu fin : ℕ) : Prop :=
   (oqEntry (lqOqN base folds leaf d cd)).map (·.1) = some (lqOqN base folds leaf d cd) ∧
     (lqOqS base folds leaf d cd).base = base ∧ base ≤ 1 ∧
     1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
-    digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧
+    digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧ 1 ≤ folds ∧ folds < 7 ∧
     (fin = 1 → (mu, ffLoopK mu) ∈ ffTable.map (·.2) ∧ 1 ≤ mu ∧ finalFoldsName mu ≠ levelRepeatsName)
 
 /-- `LqFacts` by numbers: the entry and shape of the numbers `k` (`Whir/OqKey`). -/
-def LqFactsK (k : List ℕ) (q base cd mu fin : ℕ) : Prop :=
+def LqFactsK (k : List ℕ) (q base folds cd mu fin : ℕ) : Prop :=
   (oqEntryK k).isSome ∧ (oqShapeK k).base = base ∧ base ≤ 1 ∧
     1 ≤ cd ∧ cd ≤ 8 ∧ osKindOf (merkleCapName cd) = some (.cap cd) ∧
-    digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧
+    digitsVal (osPowDigits q) 1 = q ∧ 1 ≤ q ∧ q < ligPosCap ∧ fin ≤ 1 ∧ 1 ≤ folds ∧ folds < 7 ∧
     (fin = 1 → (mu, ffLoopK mu) ∈ ffTable.map (·.2) ∧ 1 ≤ mu ∧ finalFoldsName mu ≠ levelRepeatsName)
 
-instance (k : List ℕ) (q base cd mu fin : ℕ) : Decidable (LqFactsK k q base cd mu fin) := by
+instance (k : List ℕ) (q base folds cd mu fin : ℕ) : Decidable (LqFactsK k q base folds cd mu fin) := by
   unfold LqFactsK; infer_instance
 
 instance (q base folds leaf d cd mu fin : ℕ) : Decidable (LqFacts q base folds leaf d cd mu fin) :=
-  decidable_of_iff (LqFactsK (oqKey base folds leaf (d - cd)) q base cd mu fin) <| by
+  decidable_of_iff (LqFactsK (oqKey base folds leaf (d - cd)) q base folds cd mu fin) <| by
     unfold LqFacts LqFactsK lqOqS lqOqN
     rw [oqEntry_name_iff', oqShapeOf_oqName]
     exact Iff.rfl
