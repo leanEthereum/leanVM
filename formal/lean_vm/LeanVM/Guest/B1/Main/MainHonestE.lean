@@ -121,8 +121,7 @@ theorem MainGoalsRR.withExact {SK : FnId → ℕ} {p : MainPredsR} {b : MainBs}
     (hag : (hm fs fp iv s w).nc ≠ 0 →
       CompleteAtDTBR fs cert 20 fn_idx% «aggregate_claims» (hLmain fs fp iv s w)
         [gen ^ (hm fs fp iv s w).nc, (hm fs fp iv s w).a394, (hm fs fp iv s w).a400,
-          (hm fs fp iv s w).a406, (hm fs fp iv s w).a417,
-            (hm fs fp iv s w).et * word 133823759239872512 0] (Returns []) p.withExact.Pa b.Ba) :
+          (hm fs fp iv s w).a406, (hm fs fp iv s w).a417] (Returns []) p.withExact.Pa b.Ba) :
     MainGoalsRR fs cert fp iv s w SK p.withExact b where
   clx := h.clx.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn
   cls := h.cls.andEvery (everyAll_exact claim_list_digest_exactFree).everyOn

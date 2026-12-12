@@ -22,7 +22,7 @@ records and the last query's word, the same constant at both calls.
 
 * `callsIn p ss`: a block of atoms and calls, each call meeting `p`; such a block is straight-line, and an event of
   it is an atom of it or a call meeting `p` (`callsIn_evs`);
-* `lqBodyA_split`: the body around its two calls;
+* `lqBodyR_split`: the body around its two calls;
 * `lq_semF`: the obligations, for every specialization: `level_repeats`' entry set at its call is `opening_queries`'
   return set, whose call is among the events before.
 -/
@@ -44,32 +44,39 @@ def callsIn (p : FnId → List V → List V → Bool) (ss : List Stmt) : Bool :=
     | .call f a r => p f a r
     | _ => false
 
-/-- `level_queries`' body before its `opening_queries` call. -/
-def lqPre (q base cd : ℕ) : List Stmt :=
-  osHeap (4 * 2 ^ cd) 6 ⧺ [.atom (.hint (.witness "merkle_caps" (.heap (.n lqCap) 0 (4 * 2 ^ cd))))] ⧺
-    osHeap (2 ^ (cd + 1)) 8 ⧺ [.atom (.hint (.witness "merkle_cap_active" (.heap (.n 9) 0 (2 ^ (cd + 1)))))] ⧺
-    lqHead q base cd
+/-- `level_queries`' head (`lqHead`) from the end of its eq table. -/
+abbrev lqH (q base folds cd : ℕ) := lqHead q base folds cd (eqEnd folds)
+
+/-- The first value past the head. -/
+abbrev lqE (q base folds cd : ℕ) : ℕ := (lqH q base folds cd).2.2.2.2.2.2.2
+
+/-- `level_queries`' body before its `opening_queries` call: the eq table, then the head. -/
+def lqPre (q base folds cd : ℕ) : List Stmt := eqTreeT folds ⧺ (lqH q base folds cd).1
 
 /-- Its `opening_queries` call's arguments. -/
-def lqOqArgs (base : ℕ) : List V :=
-  [.n (lqCapL base), .n (lqFlagsL base), .n 1, .n 3, .n 5, .n lqItersG, .n (lqOddG base), .n (lqLast base), .n 4]
+def lqOqArgs (q base folds cd : ℕ) : List V :=
+  [.n (lqH q base folds cd).2.2.2.2.1, .n (lqH q base folds cd).2.2.2.2.2.1,
+    .n (lqH q base folds cd).2.2.2.2.2.2.1, .n 3, .n 5, .n (lqItersG (eqEnd folds)), .n (lqH q base folds cd).2.1,
+    .n (lqH q base folds cd).2.2.2.1, .n 4]
 
 /-- Its body between its `opening_queries` and `level_repeats` calls. -/
-def lqMid (q base : ℕ) : List Stmt :=
-  [osCst (lqAll base) (gw q), osMul (lqAll base) (lqAll base + 1) (lqDistinct base),
-    osCst (lqAll base + 2) (gw (q - 1))]
+def lqMid (q base folds cd : ℕ) : List Stmt :=
+  [osCst (lqE q base folds cd) (gw q),
+    osMul (lqE q base folds cd) (lqE q base folds cd + 1) (lqH q base folds cd).2.2.1,
+    osCst (lqE q base folds cd + 2) (gw (q - 1))]
 
 /-- Its `level_repeats` call's arguments. -/
-def lqLrpArgs (base : ℕ) : List V := [.n 3, .n (lqAll base + 1), .n (lqAll base + 2)]
+def lqLrpArgs (q base folds cd : ℕ) : List V :=
+  [.n 3, .n (lqE q base folds cd + 1), .n (lqE q base folds cd + 2)]
 
 /-- Its body after its `level_repeats` call, but its return. -/
-def lqPost (q base mu nhs hbits fin : ℕ) : List Stmt :=
-  (if fin = 1 then
-      [osCst (lqAll base + 3) (gw q), .call (finalFoldsName mu nhs hbits) [.n 3, .n 2, .n (lqAll base + 3)] []]
-    else []) ⧺
-    [osCp (lqAll base + 3 + fin) (lqRoot base), osCp (lqAll base + 3 + fin + 1) (lqRoot base + 1)] ⧺
-    (osPowSteps 0 (osPowDigits q) 0 (lqAll base + 3 + fin + 2)).1 ⧺
-    [osCp (lqAll base + 3 + fin + 2 + osPowLen q) (osPowSteps 0 (osPowDigits q) 0 (lqAll base + 3 + fin + 2)).2]
+def lqPost (q base folds cd mu fin : ℕ) : List Stmt :=
+  let e := lqE q base folds cd
+  let f := e + 3 + fin
+  let pw := osPowSteps 0 (osPowDigits q) 0 (f + 2)
+  (if fin = 1 then [osCst (e + 3) (gw q), .call (finalFoldsName mu) [.n 3, .n 2, .n (e + 3)] []] else []) ⧺
+    ([osCp f (lqRoot base (eqEnd folds)), osCp (f + 1) (lqRoot base (eqEnd folds) + 1)] ⧺
+    (pw.1 ⧺ [osCp (f + 2 + osPowLen q) pw.2]))
 
 end
 
@@ -109,70 +116,87 @@ theorem callsIn_powSteps (p : FnId → List V → List V → Bool) (x : ℕ) :
     · simpa [osPowSteps, callsIn] using ih (k + 1) (k + 2)
 
 /-- **`level_queries`' body around its two calls.** -/
-theorem lqBodyA_split (q base folds leaf d cd mu nhs hbits fin : ℕ) :
-    lqBodyA q base folds leaf d cd mu nhs hbits fin =
-      lqPre q base cd ++ .call (oqName base folds leaf (d - cd)) (lqOqArgs base) [] ::
-        (lqMid q base ++ .call levelRepeatsName (lqLrpArgs base) [] :: lqPost q base mu nhs hbits fin) := by
-  simp only [lqBodyA, lqCalls, lqPre, lqMid, lqPost, lqOqArgs, lqLrpArgs, List.append_assoc, List.cons_append,
-    List.nil_append]
+theorem lqBodyR_split (q base folds leaf d cd mu fin : ℕ) :
+    (lqBodyR q base folds leaf d cd mu fin).1 =
+      lqPre q base folds cd ++ .call (oqName base folds leaf (d - cd)) (lqOqArgs q base folds cd) [] ::
+        (lqMid q base folds cd ++ .call levelRepeatsName (lqLrpArgs q base folds cd) [] ::
+          lqPost q base folds cd mu fin) := by
+  simp only [lqBodyR, lqPre, lqMid, lqPost, lqOqArgs, lqLrpArgs, lqH, lqE, List.append_assoc,
+    List.cons_append, List.nil_append]
 
-theorem lqPre_calls (q base cd : ℕ) :
-    callsIn (fun f a _ ↦ f == merkleCapName cd && a.length == 2) (lqPre q base cd) = true := by
-  by_cases hb : base = 1 <;> simp [lqPre, lqHead, hb, osHeap, callsIn]
+theorem eqLevels_calls (p : FnId → List V → List V → Bool) :
+    ∀ (f t k : ℕ), callsIn p (eqLevels t f k) = true
+  | 0, _, _ => rfl
+  | f + 1, t, k => by
+    rw [eqLevels, callsIn_append, eqLevels_calls p f]
+    simp [eqLevel, callsIn]
 
-theorem lqMid_calls (q base : ℕ) : callsIn (fun _ _ _ ↦ false) (lqMid q base) = true := rfl
+theorem eqwT_calls (p : FnId → List V → List V → Bool) (n k : ℕ) : callsIn p (eqwT n k).1 = true := by
+  unfold eqwT; split_ifs <;> rfl
 
-theorem lqPost_calls (q base mu nhs hbits fin : ℕ) :
-    callsIn (fun f _ _ ↦ f == finalFoldsName mu nhs hbits) (lqPost q base mu nhs hbits fin) = true := by
+theorem lqPre_calls (q base folds cd : ℕ) :
+    callsIn (fun f a _ ↦ f == merkleCapName cd && a.length == 2) (lqPre q base folds cd) = true := by
+  simp only [lqPre, eqTreeT, callsIn_append, eqLevels_calls, Bool.and_true]
+  by_cases hb : base = 1 <;>
+    simp only [lqH, lqHead, hb, ↓reduceIte, callsIn_append, eqwT_calls, Bool.and_true] <;>
+    simp [osHeap, callsIn]
+
+theorem lqMid_calls (q base folds cd : ℕ) : callsIn (fun _ _ _ ↦ false) (lqMid q base folds cd) = true := rfl
+
+theorem lqPost_calls (q base folds cd mu fin : ℕ) :
+    callsIn (fun f _ _ ↦ f == finalFoldsName mu) (lqPost q base folds cd mu fin) = true := by
   unfold lqPost
   rw [callsIn_append, callsIn_append, callsIn_append, callsIn_powSteps]
   by_cases hf : fin = 1 <;> simp [hf, callsIn]
 
 /-- The last query's word, a constant of the body before the `opening_queries` call. -/
-theorem lqLast_mem (q base cd : ℕ) : Stmt.atom (.const (.n (lqLast base)) (gw (q - 1))) ∈ lqPre q base cd := by
-  by_cases hb : base = 1 <;> simp [lqPre, lqHead, lqLast, hb]
+theorem lqLast_mem (q base folds cd : ℕ) :
+    Stmt.atom (.const (.n (lqH q base folds cd).2.2.2.1) (gw (q - 1))) ∈ lqPre q base folds cd := by
+  unfold lqPre
+  refine List.mem_append_right _ ?_
+  by_cases hb : base = 1 <;> simp [lqH, lqHead, hb]
 
 /-- **`level_queries`' obligations**: for core data whose body is a specialization's template, with no contract of
 its own nor of its cap check and its final level's check, `opening_queries`' and `level_repeats`' contracts, and no run
 exempt from the static checks. -/
-theorem lq_semF {rd : Reader} {Cf : CFun} {σ : Val} {q base folds leaf d cd mu nhs hbits fin : ℕ}
-    (hbody : Cf.fn.body = lqBody q base folds leaf d cd mu nhs hbits fin) (hsm : Cf.sm Cf.fn.id = none)
+theorem lq_semF {rd : Reader} {Cf : CFun} {σ : Val} {q base folds leaf d cd mu fin : ℕ}
+    (hbody : Cf.fn.body = lqBody q base folds leaf d cd mu fin) (hsm : Cf.sm Cf.fn.id = none)
     (hoq : Cf.sm (oqName base folds leaf (d - cd)) = some oqSem) (hlrp : Cf.sm levelRepeatsName = some lrpSem)
-    (hcap : Cf.sm (merkleCapName cd) = none) (hff : Cf.sm (finalFoldsName mu nhs hbits) = none)
+    (hcap : Cf.sm (merkleCapName cd) = none) (hff : Cf.sm (finalFoldsName mu) = none)
     (hxpre : Cf.xpre = []) (hxpost : Cf.xpost = [])
     (hholds : ∀ es vs, walk σ Cf.fn.body = .ret es vs → ∀ e ∈ es, e.Holds rd σ) : SemF Cf rd σ := by
-  have hst : (lqBodyA q base folds leaf d cd mu nhs hbits fin).all Stmt.straight = true := by
-    rw [lqBodyA_split]
-    simp only [List.all_append, List.all_cons, callsIn_straight (lqPre_calls q base cd),
-      callsIn_straight (lqMid_calls q base), callsIn_straight (lqPost_calls q base mu nhs hbits fin),
+  have hst : (lqBodyR q base folds leaf d cd mu fin).1.all Stmt.straight = true := by
+    rw [lqBodyR_split]
+    simp only [List.all_append, List.all_cons, callsIn_straight (lqPre_calls q base folds cd),
+      callsIn_straight (lqMid_calls q base folds cd), callsIn_straight (lqPost_calls q base folds cd mu fin),
       Stmt.straight, Bool.and_self]
-  have hw : walk σ Cf.fn.body = .ret ((lqPre q base cd).flatMap (slEvs σ) ++
-      Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs base) [] :: ((lqMid q base).flatMap (slEvs σ) ++
-        Ev.call levelRepeatsName (lqLrpArgs base) [] ::
-          (lqPost q base mu nhs hbits fin).flatMap (slEvs σ)))
-      [.n (lqAll base + 3 + fin), .n (lqAll base + 4 + fin), .n (lqAll base + 5 + fin + osPowLen q)] := by
-    rw [hbody, lqBody, walk_straight σ _ _ hst, lqBodyA_split]
+  have hw : walk σ Cf.fn.body = .ret ((lqPre q base folds cd).flatMap (slEvs σ) ++
+      Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs q base folds cd) [] :: ((lqMid q base folds cd).flatMap (slEvs σ) ++
+        Ev.call levelRepeatsName (lqLrpArgs q base folds cd) [] ::
+          (lqPost q base folds cd mu fin).flatMap (slEvs σ)))
+      ((lqBodyR q base folds leaf d cd mu fin).2.map V.n) := by
+    rw [hbody, lqBody, walk_straight σ _ _ hst, lqBodyR_split]
     simp only [List.flatMap_append, List.flatMap_cons, slEvs, List.cons_append, List.nil_append]
   -- the last query's word at both calls
-  have hlast : σ (.n (lqLast base)) = gw (q - 1) :=
-    hholds _ _ hw (.atom (.const (.n (lqLast base)) (gw (q - 1))))
-      (List.mem_append_left _ (atom_mem_slEvs (lqLast_mem q base cd)))
-  have hmid : σ (.n (lqAll base + 2)) = gw (q - 1) :=
-    hholds _ _ hw (.atom (.const (.n (lqAll base + 2)) (gw (q - 1)))) (List.mem_append_right _
+  have hlast : σ (.n (lqH q base folds cd).2.2.2.1) = gw (q - 1) :=
+    hholds _ _ hw (.atom (.const (.n (lqH q base folds cd).2.2.2.1) (gw (q - 1))))
+      (List.mem_append_left _ (atom_mem_slEvs (lqLast_mem q base folds cd)))
+  have hmid : σ (.n (lqE q base folds cd + 2)) = gw (q - 1) :=
+    hholds _ _ hw (.atom (.const (.n (lqE q base folds cd + 2)) (gw (q - 1)))) (List.mem_append_right _
       (List.mem_cons_of_mem _ (List.mem_append_left _ (atom_mem_slEvs (by simp [lqMid])))))
   -- the `level_repeats` call is not among the events before it
-  have hnot : Ev.call levelRepeatsName (lqLrpArgs base) [] ∉ (lqPre q base cd).flatMap (slEvs σ) ++
-      Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs base) [] :: (lqMid q base).flatMap (slEvs σ) := by
+  have hnot : Ev.call levelRepeatsName (lqLrpArgs q base folds cd) [] ∉ (lqPre q base folds cd).flatMap (slEvs σ) ++
+      Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs q base folds cd) [] :: (lqMid q base folds cd).flatMap (slEvs σ) := by
     intro h
     rcases List.mem_append.mp h with h | h
-    · rcases callsIn_evs (lqPre_calls q base cd) h with ⟨a, ha, -⟩ | ⟨f, a, r, he, hp⟩
+    · rcases callsIn_evs (lqPre_calls q base folds cd) h with ⟨a, ha, -⟩ | ⟨f, a, r, he, hp⟩
       · cases ha
       · obtain ⟨-, rfl, -⟩ := Ev.call.inj he
         simp [lqLrpArgs] at hp
     · rcases List.mem_cons.mp h with h | h
       · have := congrArg List.length (Ev.call.inj h).2.1
         simp [lqLrpArgs, lqOqArgs] at this
-      · rcases callsIn_evs (lqMid_calls q base) h with ⟨a, ha, -⟩ | ⟨f, a, r, -, hp⟩
+      · rcases callsIn_evs (lqMid_calls q base folds cd) h with ⟨a, ha, -⟩ | ⟨f, a, r, -, hp⟩
         · cases ha
         · cases hp
   refine
@@ -184,14 +208,14 @@ theorem lq_semF {rd : Reader} {Cf : CFun} {σ : Val} {q base folds leaf d cd mu 
       xpost := fun es vs _ q hq ↦ (by rw [hxpost] at hq; cases hq) }
   rw [hw, Out.ret.injEq] at hwk
   obtain ⟨hes, -⟩ := hwk
-  have hmem : Ev.call g args rets ∈ (lqPre q base cd).flatMap (slEvs σ) ++
-      Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs base) [] :: ((lqMid q base).flatMap (slEvs σ) ++
-        Ev.call levelRepeatsName (lqLrpArgs base) [] :: (lqPost q base mu nhs hbits fin).flatMap (slEvs σ)) := by
+  have hmem : Ev.call g args rets ∈ (lqPre q base folds cd).flatMap (slEvs σ) ++
+      Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs q base folds cd) [] :: ((lqMid q base folds cd).flatMap (slEvs σ) ++
+        Ev.call levelRepeatsName (lqLrpArgs q base folds cd) [] :: (lqPost q base folds cd mu fin).flatMap (slEvs σ)) := by
     rw [hes]
     exact List.mem_append_right _ List.mem_cons_self
   rcases List.mem_append.mp hmem with h | h
   · -- the cap's check: no contract
-    rcases callsIn_evs (lqPre_calls q base cd) h with ⟨a, ha, -⟩ | ⟨f, a, r, he, hp⟩
+    rcases callsIn_evs (lqPre_calls q base folds cd) h with ⟨a, ha, -⟩ | ⟨f, a, r, he, hp⟩
     · cases ha
     · obtain ⟨rfl, -, -⟩ := Ev.call.inj he
       rw [Bool.and_eq_true, beq_iff_eq] at hp
@@ -204,7 +228,7 @@ theorem lq_semF {rd : Reader} {Cf : CFun} {σ : Val} {q base folds leaf d cd mu 
     subst hS
     exact ⟨rfl, rfl, fun y hy ↦ hy.elim⟩
   rcases List.mem_append.mp h with h | h
-  · rcases callsIn_evs (lqMid_calls q base) h with ⟨a, ha, -⟩ | ⟨f, a, r, -, hp⟩
+  · rcases callsIn_evs (lqMid_calls q base folds cd) h with ⟨a, ha, -⟩ | ⟨f, a, r, -, hp⟩
     · cases ha
     · cases hp
   rcases List.mem_cons.mp h with h | h
@@ -212,16 +236,16 @@ theorem lq_semF {rd : Reader} {Cf : CFun} {σ : Val} {q base folds leaf d cd mu 
     obtain ⟨rfl, rfl, rfl⟩ := Ev.call.inj h
     rw [hlrp, Option.some.injEq] at hS
     subst hS
-    refine ⟨rfl, rfl, fun y hy ↦ .inr (.inr ⟨_, lqOqArgs base, [], oqSem, ?_, hoq, ?_⟩)⟩
-    · refine (prefix_of_mem (la := (lqPre q base cd).flatMap (slEvs σ) ++
-        Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs base) [] :: (lqMid q base).flatMap (slEvs σ))
+    refine ⟨rfl, rfl, fun y hy ↦ .inr (.inr ⟨_, lqOqArgs q base folds cd, [], oqSem, ?_, hoq, ?_⟩)⟩
+    · refine (prefix_of_mem (la := (lqPre q base folds cd).flatMap (slEvs σ) ++
+        Ev.call (oqName base folds leaf (d - cd)) (lqOqArgs q base folds cd) [] :: (lqMid q base folds cd).flatMap (slEvs σ))
         (by rw [← hes, List.append_assoc, List.cons_append]) hnot).1 _ (List.mem_append_right _ List.mem_cons_self)
     · obtain ⟨m, hm, e, ho⟩ := hy
-      have e : σ (.n (lqAll base + 2)) = Protocol.Verifier.gen ^ m := e
+      have e : σ (.n (lqE q base folds cd + 2)) = Protocol.Verifier.gen ^ m := e
       have ho : Opened rd (σ (.n 3)) (m + 1) y := ho
       exact ⟨m, hm, (hlast.trans hmid.symm).trans e, ho⟩
   · -- the final level's check: no contract
-    rcases callsIn_evs (lqPost_calls q base mu nhs hbits fin) h with ⟨a, ha, -⟩ | ⟨f, a, r, he, hp⟩
+    rcases callsIn_evs (lqPost_calls q base folds cd mu fin) h with ⟨a, ha, -⟩ | ⟨f, a, r, he, hp⟩
     · cases ha
     · obtain ⟨rfl, -, -⟩ := Ev.call.inj he
       rw [beq_iff_eq] at hp

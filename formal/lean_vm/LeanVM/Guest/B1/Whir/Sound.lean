@@ -71,10 +71,10 @@ theorem callees_of {κ : ℕ} (hκ : κ ≤ 32) (hw : winTabBits ≤ κ) (L : Me
       have := decode_query_windows_all_holds p hp hκ L rd hrd a r (by rw [← hrd]; exact ha) hc
       rwa [← hrd] at this,
     fun p hp a r hc ↦ (verify_merkle_cap_holds p hp rd a r).mp (hle _ _ _ hc),
-    fun p hp V hU cd n h2 h8 h1 hn args hc h7 hrec hst alphas heq hal ↦ by
+    fun p hp V hU cd n h2 h8 h1 hn args hc h7 hrec hst ↦ by
       obtain ⟨fm, hfind, hpar, hhold⟩ := hU _ _ _ hc
       exact opening_queries_all_sound p hp cd n h2 h8 h1 hn hκ L rd hrd C V hU hle fm _ args []
-        hfind hpar hhold h7 hrec hst alphas heq hal,
+        hfind hpar hhold h7 hrec hst,
     fun n h1 hn a r hc ↦ lrp_sound hκ L hrd lrp_fn.1 lrp_fn.2 h1
       (le_trans hn (Nat.pow_le_pow_right (by norm_num) (le_trans (by decide) hw))) (hle _ _ _ hc),
     fun e he a r hc ↦ ff_sound (ffTable_ok e he).1 (ffTable_ok e he).2 (ffTable_mu1 e he)
