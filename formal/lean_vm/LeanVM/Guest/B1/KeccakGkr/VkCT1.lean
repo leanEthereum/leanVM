@@ -61,27 +61,27 @@ theorem ct_sl (hc : D.Ctx fs cert κ rd A fp fps outs dems) : ReadsAt rd (ptr A.
 /-! ## The buffers and the frame runs -/
 
 theorem ct_b54 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (vkB54 fs fp)) ((D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny)) :=
+    ReadsAt rd (ptr (vkB53 fs fp)) ((D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny)) :=
   memL_entry hc.bufs (by rw [bufA_eq]; simp)
 
 theorem ct_b84 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (D.b84 fs fp)) ((D.claims fs A.rhoE A.wtsE fps).take 286) :=
+    ReadsAt rd (ptr (D.b92 fs fp)) ((D.claims fs A.rhoE A.wtsE fps).take 286) :=
   memL_entry hc.bufs (by rw [bufA_eq]; simp)
 
 theorem ct_b88 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (D.b88 fs fp)) ((vkEqTab (D.inst.take 4) 4).take 30) :=
+    ReadsAt rd (ptr (D.b96 fs fp)) ((vkEqTab (D.inst.take 4) 4).take 30) :=
   memL_entry hc.bufs (by rw [bufA_eq]; simp)
 
 theorem ct_r68 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 68))) (cellsList (D.layer 0).S) :=
+    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 67))) (cellsList (D.layer 0).S) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
 theorem ct_r650 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 650))) (cellsList D.S4) :=
+    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n 658))) (cellsList D.S4) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
 theorem ct_rL (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 715 15)))) (cellsList D.sF.perm) :=
+    ReadsAt rd (ptr (fp + cert fn_idx% «verify_keccak» (.n (slP 726 15)))) (cellsList D.sF.perm) :=
   memL_entry hc.runs (by simp [Lret, Lfr])
 
 /-! ## The callees -/
@@ -103,27 +103,27 @@ theorem take_succ_split {l : List ℕ} {k : ℕ} (hk : k < l.length) :
 theorem ct_layLin (hc : D.Ctx fs cert κ rd A fp fps outs dems)
     (hl : Main.MemL rd (Kid.lins (D.kidsAt fs cert A fp fps outs dems))) {k : ℕ} (hk : k < 12) :
     Main.MemL rd (layerLin (D.layer k) (firstOf k) (D.CL fs fp A.rhoE A.wtsE (fps.take k) k)
-      (layerSp cert fp (fps.take k) k) (A.curE + D.lcur k) (D.b84 fs fp + 22 * (k + 1)) A.tbE
+      (layerSp cert fp (fps.take k) k) (A.curE + D.lcur k) (D.b92 fs fp + 22 * (k + 1))
       (fps.getD k 0 + fs (layerName (firstOf k)))) := by
   have hkf : k < fps.length := by rw [hc.fps_len]; omega
   intro q hq
   refine hl q (lins_atAllO_get (D.kidsA fs cert A fp) [] [] [] fps outs dems k
     (by rw [kidsA_length]; omega) hkf (by rw [hc.outs_len]; omega) (by rw [hc.dems_len]; omega) q ?_)
-  simp only [kidsA, kids_layer _ _ _ _ _ _ _ hk, layKid, List.nil_append, take_succ_split hkf,
+  simp only [kidsA, kids_layer _ _ _ _ _ _ hk, layKid, List.nil_append, take_succ_split hkf,
     List.dropLast_concat, lastFp_concat]
   exact hq
 
 /-! ## The bases and the runs' addresses -/
 
-theorem ct_σ54 : D.σA fs cert rd A fp outs (.n 54) = ptr (vkB54 fs fp) := by
-  rw [σA_allocDyn (n := 53) (by simp [vkT, vkHeadT, vkRoundsT])]
+theorem ct_σ54 : D.σA fs cert rd A fp outs (.n 53) = ptr (vkB53 fs fp) := by
+  rw [σA_allocDyn (n := 52) (by simp [vkT, vkHeadT, vkRoundsT])]
   simp [w]
 
-theorem ct_σ84 : D.σA fs cert rd A fp outs (.n 84) = ptr (D.b84 fs fp) := by
+theorem ct_σ84 : D.σA fs cert rd A fp outs (.n 92) = ptr (D.b92 fs fp) := by
   rw [σA_alloc (n := 286) (by simp [vkT, vkFirstT])]
   simp [w]
 
-theorem ct_σ88 : D.σA fs cert rd A fp outs (.n 88) = ptr (D.b88 fs fp) := by
+theorem ct_σ88 : D.σA fs cert rd A fp outs (.n 96) = ptr (D.b96 fs fp) := by
   rw [σA_alloc (n := 30) (by simp [vkT, vkFirstT])]
   simp [w]
 

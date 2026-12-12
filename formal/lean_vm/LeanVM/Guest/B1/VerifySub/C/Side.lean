@@ -35,7 +35,7 @@ theorem vs_side_of_not_needs {rd : Reader} {S : List Atom} {σ : Val} {a : Atom}
     simp only [Side]
     rw [ite_pos' h]
     trivial
-  | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr => simp [needsSide] at h
+  | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr | touch | keccak => simp [needsSide] at h
   | _ => trivial
 
 variable {rd : Reader} {w : ℕ → E} {args : List E}

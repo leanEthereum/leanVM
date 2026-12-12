@@ -38,7 +38,6 @@ structure VkAt where
   wtsE : ℕ
   zvE : ℕ
   slE : ℕ
-  tbE : ℕ
   stream : E
 
 namespace VkData
@@ -46,17 +45,17 @@ namespace VkData
 variable (D : VkData) (fs : FnId → ℕ) (cert : FnId → V → ℕ)
 
 def kidsA (A : VkAt) (fp : ℕ) : List KidO :=
-  D.kids fs cert A.curE A.rhoE A.wtsE A.zvE A.tbE A.stream fp
+  D.kids fs cert A.curE A.rhoE A.wtsE A.zvE A.stream fp
 
 def ownA (A : VkAt) (fps : List ℕ) (outs : List (List E × Main.Layout)) (dems : List Main.Layout) :
     List (List E) :=
   D.own fs A.curE A.rhoE A.wtsE fps outs dems
 
 def linA (A : VkAt) : Main.Layout :=
-  vkLin D.τ D.S D.chis D.cs D.es D.xs D.point D.slices A.fsE A.curE A.rhoE A.wtsE A.zvE A.slE A.tbE
+  vkLin D.τ D.S D.chis D.cs D.es D.xs D.point D.slices A.fsE A.curE A.rhoE A.wtsE A.zvE A.slE
 
 def argsA (A : VkAt) : List E :=
-  vkArgs D.τ D.outv D.inv A.stream A.fsE A.curE A.rhoE A.wtsE A.zvE A.slE A.tbE
+  vkArgs D.τ D.outv D.inv A.stream A.fsE A.curE A.rhoE A.wtsE A.zvE A.slE
 
 /-- The callees placed. -/
 def kidsAt (A : VkAt) (fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
@@ -70,7 +69,7 @@ def σA (rd : Reader) (A : VkAt) (fp : ℕ) (outs : List (List E × Main.Layout)
 /-- The buffers placed. -/
 def bufA (A : VkAt) (fp : ℕ) (fps : List ℕ) (outs : List (List E × Main.Layout))
     (dems : List Main.Layout) : Main.Layout :=
-  bufL (vkB54 fs fp) D.vkSizes (D.ownA fs A fps outs dems)
+  bufL (vkB53 fs fp) D.vkSizes (D.ownA fs A fps outs dems)
 
 /-- **The context**: the callees placed at `fps` after `verify_keccak`'s frame and buffers, their
 results `outs` and demands `dems` what they give, on a memory holding the frame runs, the buffers,
@@ -80,7 +79,7 @@ structure Ctx (κ : ℕ) (rd : Reader) (A : VkAt) (fp : ℕ) (fps : List ℕ)
   fps_len : fps.length = 15
   outs_len : outs.length = 15
   dems_len : dems.length = 15
-  fps_ge : ∀ p ∈ fps, vkB54 fs fp + D.vkSizes.sum ≤ p
+  fps_ge : ∀ p ∈ fps, vkB53 fs fp + D.vkSizes.sum ≤ p
   outs_ok : OutsOk (D.kidsAt fs cert A fp fps outs dems) outs
   low : LowDef κ rd
   runs : Main.MemL rd (D.Lret cert fp ++ D.Lfr cert fp)

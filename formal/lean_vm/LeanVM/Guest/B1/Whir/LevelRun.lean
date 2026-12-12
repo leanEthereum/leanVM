@@ -93,6 +93,7 @@ passing `openOneWithHash` against commitment `index`'s root. It returns the glue
 theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirState) (alphas : List E)
     (F : Fs) (R : List (Digest256 × ℕ × ℕ × ℕ)) {root : Digest256}
     {height width row : ℕ} (hi : R[index]? = some (root, height, width, row)) (x0 x1 y0 nn : E)
+    (hx0 : x0.limb 2 = 0) (hx1 : x1.limb 2 = 0)
     (hP : 1 ≤ 192 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (hok : ((oodPt F x0 x1 (logN - s.alphas.length)).2.absorb y0 dsObserve).GrindOk
       Whir.queryGrindingBits nn)
@@ -118,7 +119,7 @@ theorem levelNext_run (logN index : ℕ) (level next : Whir.Level) (s : WhirStat
     (levelHeight mu next, 3 * 2 ^ next.fold, 3 * 2 ^ next.fold))] with hR'
   have hi' : R'[index]? = some (root, height, width, row) := by
     rw [hR', List.getElem?_append_left (List.getElem?_eq_some_iff.mp hi).1]; exact hi
-  have h1 := RunsWith.toW (runsWith_commitP F x0 x1 (levelHeight mu next) (3 * 2 ^ next.fold)
+  have h1 := RunsWith.toW (runsWith_commitP F x0 x1 hx0 hx1 (levelHeight mu next) (3 * 2 ^ next.fold)
     (3 * 2 ^ next.fold) R)
   have h2 := RunsTo.toW (runsTo_sampleN mu (F.absorbAll [x0, x1] dsObserve)) R'
   set G := (oodPt F x0 x1 mu).2 with hG

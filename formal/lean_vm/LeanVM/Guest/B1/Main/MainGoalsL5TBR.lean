@@ -132,14 +132,14 @@ theorem l5_stepAtTBRD (SB : FnId → ℕ)
       (args := [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2, gen ^ Cr * gen ^ (24 * c)])
       (rets := [(k.pi s0 s1).1, (k.pi s0 s1).2]) SB hSD fun rd hm => by
     obtain ⟨-, -, -, -, -, -, hdef⟩ := hk.mem rd hm
-    exact ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, rfl⟩
+    exact ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, hk.tops, rfl⟩
   have ksdD : CompleteAtDTBR fs cert 23 fn_idx% «statement_digest» Lin
       [s0, s1, k.cx.1, k.cx.2, k.cs.1, k.cs.2, k.da.1, k.da.2, gen ^ Cr * gen ^ (24 * c)]
       (Returns [(k.pi s0 s1).1, (k.pi s0 s1).2]) Pd (SB fn_idx% «statement_digest») :=
     ksd.toRQ fun rd rets Lout ho hm t hn hv => by
       obtain ⟨rfl, -⟩ := ho
       obtain ⟨-, -, -, -, -, -, hdef⟩ := hk.mem rd hm
-      exact hPd rd t _ _ hn hv ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, rfl⟩
+      exact hPd rd t _ _ hn hv ⟨k.defer, hk.defer_len, by rw [← pow_add]; exact hdef, hk.tops, rfl⟩
   have hokB : KidsDTBR fs cert 23 ks (fun rd => l5Ts4D (Px rd) (Ps rd) (Pd rd) (Pv rd))
       [Bx, Bs, SB fn_idx% «statement_digest», Bv] :=
     ⟨fun _ => hXT, fun _ => hST, fun _ => ksdD, fun _ => hVT.lowMono (by norm_num), trivial⟩

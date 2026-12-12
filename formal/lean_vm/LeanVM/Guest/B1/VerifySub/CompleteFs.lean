@@ -170,7 +170,7 @@ theorem vs_slotsKidOk {bytecode : List K} (hbl : bytecode.length = 2 ^ 23) {iv :
     ∀ fp, ∀ j ∈ vsSlotKids, KidOk LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert 16
       ((vsKidsAt T LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert sqE
         (T.honQAt LeanVM.Guest.B2C.fs LeanVM.Guest.B2C.cert sqE) fp).getD j noKid) (vsSlotB T.μs j) (vsSlotP T j) := by
-  have hvk := verify_keccak_completeAtBE_fs (κ := 16) (by norm_num) LeanVM.Guest.B2C.runsFit
+  have hvk := verify_keccak_completeAtBE_fs (κ := 16) LeanVM.Guest.B2C.runsFit
     LeanVM.Guest.B2C.runsInj LeanVM.Guest.B2C.fs_tailKey_le
   intro fp j hj
   simp only [vsSlotKids, List.mem_cons, List.not_mem_nil, or_false] at hj

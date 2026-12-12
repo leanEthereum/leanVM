@@ -166,29 +166,26 @@ def lpLoopA (c : OsCfg) (l : ℕ) : FnId :=
   let lv := osLvA c l
   ((lpTable.find? fun e ↦ e.2.2.1 == lv.depth && e.2.2.2 == lv.capDepth).map (·.2.1)).getD 0
 
-/-- Level `l`'s `level_residual` loops, from `lrTable`'s entry of its columns and high part. -/
+/-- Level `l`'s `level_residual` loops, from `lrTable`'s entry of its columns. -/
 def lrLoopsA (c : OsCfg) (l : ℕ) : FnId × FnId :=
   let lv := osLvA c l
-  ((lrTable.find? fun e ↦ e.2.1 == lv.logCols && e.2.2.1 == lv.folds && e.2.2.2.1 == lv.highBits).map
-    (·.2.2.2.2)).getD (0, 0)
+  ((lrTable.find? fun e ↦ e.2.1 == lv.logCols).map (·.2.2)).getD (0, 0)
 
 /-- **Level `l`'s decided facts.** -/
 def LvFacts (c : OsCfg) (l : ℕ) : Prop :=
   (osPositionsName (osLvA c l), lpLoopA c l, (osLvA c l).depth, (osLvA c l).capDepth) ∈ lpTable ∧
   (osQueriesName c l (osLvA c l), (osLvA c l).queries, lvBase l, (osLvA c l).folds,
     (osLvA c l).leafCells, (osLvA c l).depth, (osLvA c l).capDepth,
-    (if l = c.yrLevel then (osLvA c l).logCols else 0),
-    (if l = c.yrLevel then c.yrLen + (osLvA c l).folds else 0),
-    (if l = c.yrLevel then c.yrLog + 1 else 0), (if l = c.yrLevel then 1 else 0)) ∈ lqTable ∧
-  (l < c.yrLevel → (osResidualName (osLvA c l), (osLvA c l).logCols, (osLvA c l).folds,
-    (osLvA c l).highBits, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈ lrTable ∧
+    (if l = c.yrLevel then (osLvA c l).logCols else 0), (if l = c.yrLevel then 1 else 0)) ∈ lqTable ∧
+  (l < c.yrLevel → (osResidualName (osLvA c l), (osLvA c l).logCols, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈
+    lrTable ∧
     resBatch ≤ (osLvA c l).queries ∧ (osLvA c l).queries ≤ 2 ^ 20) ∧
   (osLvA c l).posOff = ((c.levels.take l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum ∧
   (osLvA c l).queries ≤ (osLvA c l).squeezes * (192 / (osLvA c l).depth) ∧
   0 < 192 / (osLvA c l).depth ∧ 1 ≤ (osLvA c l).squeezes ∧ (osLvA c l).squeezes ≤ 64 ∧
-  (oqSA c l).pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
-  2 * (osLvA c l).foldsOff + 2 * (oqSA c l).folds ≤ 2 * c.nFolds ∧
-  (osLvA c l).logCols ≤ ligColsCap ∧ (osLvA c l).folds ≤ hsStride
+  (oqShapeOf (osOqName l (osLvA c l))).oq.pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
+  (osLvA c l).foldsOff + (oqShapeOf (osOqName l (osLvA c l))).oq.folds ≤ c.nFolds ∧
+  (osLvA c l).logCols ≤ ligColsCap
 
 /-- `LvFacts` by numbers, at the `opening_queries` shape `S`: `LvFacts c l` is it at the shape of
 level `l`'s name (`lvFacts_iff`: the tables' names are their numbers, `Whir/TableKeys`), which
@@ -197,17 +194,15 @@ def LvFactsS (S : OqShape) (c : OsCfg) (l : ℕ) : Prop :=
   (lpLoopA c l, (osLvA c l).depth, (osLvA c l).capDepth) ∈ lpTable.map (·.2) ∧
   ((osLvA c l).queries, lvBase l, (osLvA c l).folds, (osLvA c l).leafCells, (osLvA c l).depth,
     (osLvA c l).capDepth, (if l = c.yrLevel then (osLvA c l).logCols else 0),
-    (if l = c.yrLevel then c.yrLen + (osLvA c l).folds else 0),
-    (if l = c.yrLevel then c.yrLog + 1 else 0), (if l = c.yrLevel then 1 else 0)) ∈ lqTable.map (·.2) ∧
-  (l < c.yrLevel → ((osLvA c l).logCols, (osLvA c l).folds, (osLvA c l).highBits, (lrLoopsA c l).1,
-    (lrLoopsA c l).2) ∈ lrTable.map (·.2) ∧
+    (if l = c.yrLevel then 1 else 0)) ∈ lqTable.map (·.2) ∧
+  (l < c.yrLevel → ((osLvA c l).logCols, (lrLoopsA c l).1, (lrLoopsA c l).2) ∈ lrTable.map (·.2) ∧
     resBatch ≤ (osLvA c l).queries ∧ (osLvA c l).queries ≤ 2 ^ 20) ∧
   (osLvA c l).posOff = ((c.levels.take l).map fun lv ↦ lv.squeezes * (192 / lv.depth)).sum ∧
   (osLvA c l).queries ≤ (osLvA c l).squeezes * (192 / (osLvA c l).depth) ∧
   0 < 192 / (osLvA c l).depth ∧ 1 ≤ (osLvA c l).squeezes ∧ (osLvA c l).squeezes ≤ 64 ∧
   S.pd + (osLvA c l).capDepth = (osLvA c l).depth ∧
-  2 * (osLvA c l).foldsOff + 2 * S.folds ≤ 2 * c.nFolds ∧
-  (osLvA c l).logCols ≤ ligColsCap ∧ (osLvA c l).folds ≤ hsStride
+  (osLvA c l).foldsOff + S.folds ≤ c.nFolds ∧
+  (osLvA c l).logCols ≤ ligColsCap
 
 theorem lvFacts_iff (c : OsCfg) (l : ℕ) :
     LvFacts c l ↔ LvFactsS (oqShapeOf (osOqName l (osLvA c l))) c l := by
@@ -226,7 +221,7 @@ instance (c : OsCfg) (l : ℕ) : Decidable (LvFacts c l) :=
 
 theorem osBodyPre_wl (c : OsCfg) (L : List OsLv) :
     osBodyPre (c.withLevels L) = osBodyPre (c.withLevels (L.map OsLv.rf)) := by
-  simp only [osBodyPre, osTlA, osHead, osTail, osLevels_wl, List.length_map, getD_rf, OsLv.rf_folds,
+  simp only [osBodyPre, osTlA, osHead, osTail, osLevels_wl, List.length_map,
     List.map_map, osHeadK, osB_wl]
   simp only [Function.comp_def, OsLv.rf_rf]
 

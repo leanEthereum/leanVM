@@ -112,10 +112,10 @@ theorem verify_sub_completeE {bytecode : List K} {iv : Digest256} {c : Child} {S
     (hQx : ∀ rd σ, Qn rd σ → ∀ a ∈ vsGrindHints, a.Exact rd σ) :
     CompleteAtDTBR fs cert κ fn_idx% «verify_sub» Lin args (Returns [])
       (fun rd t => (Budget.FlatShape coreProgram fn_idx% «verify_sub»
-          (namedP fs (vsNamesA S.μs S.d ncp nvt nos nterm) (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b)
+          (namedP fs (vsNamesA S.μs ncp nvt nos nterm) (vsBsE fs S.μs S.τ Krho Bg B14 W b)
             ((vsPsE P).map (· rd))) t ∧
         ∃ σ ks, t = .node fn_idx% «verify_sub» σ vsSizes ks ∧ Qn rd σ) ∧ ExE rd t)
-      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.d S.τ Krho Bg B14 W b).sum) := by
+      (fs fn_idx% «verify_sub» + vsSizes.sum + (vsBsE fs S.μs S.τ Krho Bg B14 W b).sum) := by
   have h := verify_sub_completeA S hfit hap κ sqE Q own hown Lin args _ _ _ Qn
     (fun fp ↦ vs_namesA S _ sqE _ (Q fp) (hQ fp))
     (fun fp ↦ vs_kidsDepBPRE H hfit hinj hκ _ sqE _ (Q fp) W hg hl14 hT htk hτ hτ64 b P (hk fp)) hob

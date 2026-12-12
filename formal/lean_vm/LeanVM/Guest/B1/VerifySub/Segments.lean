@@ -313,11 +313,17 @@ theorem commitStack_runId {μ r lanes : ℕ} {st : TypedState} {u : Unit}
       | [_], _, h => exact absurd h (by rintro ⟨⟩)
       | _ :: _ :: _, some _, h => exact absurd h (by rintro ⟨⟩)
       | x0 :: x1 :: xs, none, h =>
+        by_cases hz : x0.limb 2 = 0 ∧ x1.limb 2 = 0
+        swap
+        · simp only [VerifierProgram.readCommitment, runId, runTyped, hz, ↓reduceIte] at h
+          exact absurd h (by rintro ⟨⟩)
         have e : runId (VerifierProgram.readCommitment (Whir.stackShape μ r).1
             (Whir.stackShape μ r).2 lanes) ⟨⟨S, P, none⟩, x0 :: x1 :: xs, os, R⟩ =
             some ((), ⟨Id.run (Compile.absorb keccakF1600 (Id.run (Compile.absorb keccakF1600
               ⟨S, P, none⟩ x0 dsObserve)) x1 dsObserve), xs, os,
-              R ++ [(digestFromHalves (x0, x1), Whir.stackRow μ r lanes)]⟩) := rfl
+              R ++ [(digestFromHalves (x0, x1), Whir.stackRow μ r lanes)]⟩) := by
+          simp only [VerifierProgram.readCommitment, runId, runTyped, hz, and_self, ↓reduceIte]
+          rfl
         rw [e, Option.some.injEq, Prod.mk.injEq] at h
         obtain ⟨-, rfl⟩ := h
         exact ⟨x0, x1, rfl, rfl, rfl, rfl, rfl⟩

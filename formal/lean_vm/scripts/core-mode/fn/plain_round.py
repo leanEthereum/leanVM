@@ -1,8 +1,16 @@
-"""`plain_round`'s rules: the sponge it carries (`sigc.SPONGE`)."""
+"""`plain_round`'s rules: its contract (`CONTRACTS`) and the sponge it carries (`sigc.SPONGE`)."""
 import fnrules
+from sigseed import sig, cell
 
-# `plain_round(fs0, cursor, claim)`: a pointer to the sponge at entry (parameter 0), one to the next sponge returned
-# (return 0)
+# `plain_round(fs0, cursor, claim)`: the round's two stream words from the cursor read; it returns the sponge, the
+# cursor two words on, the claim and the challenge
+CONTRACTS = {k: sig(range(5), None, [5, 6, 7, 8],
+                    pre=[cell(0, [(3, 1)]), cell(1, [(3, 1)])],
+                    post=[cell(0, [(3, 1)]), cell(1, [(3, 1)])],
+                    retV=['(6, %s)' % cell(2, [(3, 1)])])
+             for k in fnrules.names('plain_round')}
+
+# a pointer to the sponge at entry (parameter 0), one to the next sponge returned (return 0)
 SPONGE = {k: (0, 0) for k in fnrules.names('plain_round')}
 
 # its own Lean files beside its B1 proofs' `B1/` modules and its `CoreMode/Fn/<f>/` (`fnreg.own_files`): what a change to

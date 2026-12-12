@@ -8,7 +8,7 @@ module
 
 public import LeanVM.Guest.B1.Place.ArmMuteDef
 public import LeanVM.Guest.B1.Place.ArmExactDef
-public import LeanVM.Guest.B1.Place.OsProtoSpec
+public import LeanVM.Guest.B1.Whir.Calls
 
 /-!
 # The slow residuals' facts

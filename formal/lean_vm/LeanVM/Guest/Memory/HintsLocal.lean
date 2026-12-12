@@ -202,7 +202,7 @@ theorem out_pre_evs (es : List Ev) : ∀ {o : Out}, o ≠ .stuck → (o.pre es).
 theorem out_seq_fall {es : List Ev} {k : Out} : (Out.fall es).seq k = k.pre es := rfl
 
 /-- **The run after a statement is on the path** when the block's path goes on. -/
-theorem runAtoms_mem : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → AtomsIn (runAtoms ss) (walk σ ss).evs
+private theorem runAtoms_mem : ∀ (ss : List Stmt), walk σ ss ≠ .stuck → AtomsIn (runAtoms ss) (walk σ ss).evs
   | [], _ => fun _ h => (List.not_mem_nil h).elim
   | .atom a :: ss, hs => by
       have hs' : walk σ ss ≠ .stuck := fun h => hs (by rw [walk, walk1, out_seq_fall, h]; rfl)

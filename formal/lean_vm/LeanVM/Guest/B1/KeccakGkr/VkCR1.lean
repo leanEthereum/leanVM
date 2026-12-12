@@ -88,13 +88,13 @@ namespace VkData
 variable {D : VkData} {fs : FnId → ℕ} {cert : FnId → V → ℕ} {κ : ℕ} {rd : Reader} {A : VkAt} {fp : ℕ}
   {fps : List ℕ} {outs : List (List E × Main.Layout)} {dems : List Main.Layout}
 
-theorem kidsA_length : (D.kidsA fs cert A fp).length = 15 := kids_length _ _ _ _ _ _ _
+theorem kidsA_length : (D.kidsA fs cert A fp).length = 15 := kids_length _ _ _ _ _ _
 
 theorem kidsA_taken {k : ℕ} (hk : k < (D.kidsA fs cert A fp).length) : (D.kidsA fs cert A fp)[k].taken = true := by
   simp only [kidsA] at hk ⊢
   rw [kids_length] at hk
   by_cases h12 : k < 12
-  · rw [kids_layer _ _ _ _ _ _ _ h12]; rfl
+  · rw [kids_layer _ _ _ _ _ _ h12]; rfl
   · obtain rfl | rfl | rfl : k = 12 ∨ k = 13 ∨ k = 14 := by omega
     · rw [kids_12]; rfl
     · rw [kids_13]; rfl
@@ -125,7 +125,7 @@ theorem ctx_layer (hc : D.Ctx fs cert κ rd A fp fps outs dems) {k : ℕ} (hk : 
       (layBase fs fps k) ++ [(layRunAt cert (firstOf k) (fps.getD k 0), cellsList ((D.layer k).betaSt (firstOf k)))] := by
   have ho := ctx_out hc (k := k) (by omega)
   have hl : k < fps.length := by rw [hc.fps_len]; omega
-  simp only [kidsA, kids_layer _ _ _ _ _ _ _ hk, layKid, lastFp_take hl] at ho
+  simp only [kidsA, kids_layer _ _ _ _ _ _ hk, layKid, lastFp_take hl] at ho
   exact ⟨ho.1.1, ho.1.2⟩
 
 /-- **The plain rounds over the slot's results**: the address of their run, the cursor. -/
@@ -139,7 +139,7 @@ theorem ctx_kid6 (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
 
 /-- **The opening loop's demand**: `5m` words after the first record. -/
 theorem ctx_kidL (hc : D.Ctx fs cert κ rd A fp fps outs dems) :
-    ∃ ws : List E, dems.getD 13 [] = [(vkB54 fs fp + 5, ws)] ∧ ws.length = 5 * D.rounds.length := by
+    ∃ ws : List E, dems.getD 13 [] = [(vkB53 fs fp + 5, ws)] ∧ ws.length = 5 * D.rounds.length := by
   have ho := ctx_out hc (k := 13) (by omega)
   simp only [kidsA, kids_13, kidL, OlOut] at ho
   obtain ⟨-, _, ws, -, -, h3, h4, -⟩ := ho
@@ -155,7 +155,7 @@ theorem ms_len (h : D.Ok) : D.ms.length = D.τ + 6 := by
 theorem point_len (h : D.Ok) : D.point.length = D.τ + 6 := by
   rw [point, P, plainRun_length, ms_len h]
 
-theorem ltXs_layer (h : D.Ok) {T : LT} (hT : T ∈ D.Ts) : (ltXs T).length = 84 + 2 * D.ny := by
+theorem ltXs_layer (h : D.Ok) {T : LT} (hT : T ∈ D.Ts) : (ltXs T).length = 83 + 2 * D.ny := by
   obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hT
   have hk12 : k < 12 := by rw [ok_Ts h] at hk; exact hk
   have e : ltXs D.Ts[k] = (D.layer k).xs := by
@@ -166,7 +166,7 @@ theorem ltXs_layer (h : D.Ok) {T : LT} (hT : T ∈ D.Ts) : (ltXs T).length = 84 
 
 /-- **The words the run reads**: the twelve layers', the opening's messages, the slices. -/
 theorem xs_len (h : D.Ok) : D.xs.length = D.lcur 12 + 2 * (D.τ + 6) + 64 := by
-  have hT : (D.Ts.flatMap ltXs).length = 12 * (84 + 2 * D.ny) := by
+  have hT : (D.Ts.flatMap ltXs).length = 12 * (83 + 2 * D.ny) := by
     rw [List.length_flatMap, List.map_congr_left (fun T hT ↦ ltXs_layer h hT), List.map_const',
       List.sum_replicate, ok_Ts h, smul_eq_mul]
   have hs : D.slices.length = 64 := h.2.2.2.2.2.2.2.1
@@ -186,10 +186,10 @@ theorem vkEqTab_len (h : D.Ok) : (vkEqTab (D.inst.take 4) 4).length = 30 := by
   simp [vkEqTab, List.range_succ, eqKernel_length, List.length_take, h4]
 
 theorem bufA_eq : D.bufA fs A fp fps outs dems =
-    [(vkB54 fs fp, (D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny)),
-      (D.b84 fs fp, (D.claims fs A.rhoE A.wtsE fps).take 286),
-      (D.b88 fs fp, (vkEqTab (D.inst.take 4) 4).take 30)] := by
-  simp [bufA, bufL, bases, vkSizes, ownA, own, b84, b88, Nat.add_assoc]
+    [(vkB53 fs fp, (D.rec0 A.curE outs ++ ((dems.getD 13 []).headD (0, [])).2).take (5 * D.ny)),
+      (D.b92 fs fp, (D.claims fs A.rhoE A.wtsE fps).take 286),
+      (D.b96 fs fp, (vkEqTab (D.inst.take 4) 4).take 30)] := by
+  simp [bufA, bufL, bases, vkSizes, ownA, own, b92, b96, Nat.add_assoc]
 
 /-! ## Values -/
 
@@ -224,7 +224,7 @@ theorem σA_alloc {d n : ℕ} (h : Stmt.atom (.hint (.alloc (.n d) n)) ∈ vkT) 
 
 /-- A callee's return as the oracle names it. -/
 theorem w_ret {i k j : ℕ}
-    (hs : ¬(15 ≤ i ∧ i < 20) ∧ ¬i = 54 ∧ ¬i = 84 ∧ ¬i = 88 ∧ ¬i = step0I ∧ ¬i = 668 ∧ ¬i = vkE + 6)
+    (hs : ¬(14 ≤ i ∧ i < 19) ∧ ¬i = 53 ∧ ¬i = 92 ∧ ¬i = 96 ∧ ¬i = step0I ∧ ¬i = 679 ∧ ¬i = vkE + 6)
     (hf : vkRetTab.find? (fun r ↦ r.1 == i) = some (i, k, j)) :
     D.w fs cert fp outs i = (outs.getD k ([], [])).1.getD j 0 := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hs
