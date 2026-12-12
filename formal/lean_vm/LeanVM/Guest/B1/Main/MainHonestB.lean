@@ -163,8 +163,10 @@ theorem mainGoalStB {bytecode : List K} (hR : NodeRelation bytecode iv s w)
     simp [BytecodeClaim.toWords, h1, bytecodeVars]
   refine statement_completeAtB fs cert _ hT fun rd h => ?_
   have h9 := mf_reads fs fp iv s w h (i := 8) (by omega)
-  exact ⟨s.deferredClaim.toWords, hlen, h9, congrArg digestCells (statementDigest_of_parts
+  refine ⟨s.deferredClaim.toWords, hlen, h9, fun c hc => ?_, congrArg digestCells (statementDigest_of_parts
     (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) (digestBytes_eq_cells _) rfl)⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+  rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- **`main_loop2` on an honest run.** -/
 theorem mainGoalL3B (hn : NodeRelation bytecode iv s w) (hl : GuestLimits s w) {SK : FnId → ℕ}
