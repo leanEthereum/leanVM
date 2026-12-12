@@ -50,11 +50,12 @@ theorem da_verify_cell_val {C : CallRel} {rd : Reader} {σ : Val} {args rets : L
     (hb : Stmt.HoldsList C rd σ (Fn.body fn% «da_verify_cell») False (fun rs => rs = rets)) :
     ∃ lv, args = [lv] ∧ (cellSymsOf σ).length = LeanDa.cellSymbols ∧
       ReadsAt rd lv (memRun rd lv 128) ∧ (memRun rd lv 128).length = LeanDa.cellSymbols ∧
-      rets = digestCells (keccak256 ((cellSymsOf σ).flatMap E.toBytes)) ++
+      (∀ c ∈ cellSymsOf σ, c.limb 2 = 0) ∧
+      rets = digestCells (keccak256 (Value.Keccak.cellsBytes (cellSymsOf σ))) ++
         [((List.range LeanDa.cellSymbols).map fun e ↦
           (memRun rd lv 128).getD e 0 * (cellSymsOf σ).getD e 0).sum] := by
   obtain ⟨ep, hpos, hsat, hret⟩ := check_fwd_at cell_linked cell_owners hb
-  obtain ⟨hr, hd⟩ := cellRef_sat hsat
+  obtain ⟨hr, ht, hd⟩ := cellRef_sat hsat
   have hlv : σ (.n 0) = cellMap.rho σ .lvals := List.head_eq_of_cons_eq ep
   have hsyms : cellSymsOf σ = symsOf (cellMap.rho σ) :=
     List.map_congr_left fun j hj => (hpos (j + 1, .sym j) (List.mem_map_of_mem hj)).symm
@@ -62,7 +63,7 @@ theorem da_verify_cell_val {C : CallRel} {rd : Reader} {σ : Val} {args rets : L
     rw [hlv, readsAt_memRun hr]
     simp [wsOf]
   refine ⟨σ (.n 0), hpar.symm, by simp [cellSymsOf, LeanDa.cellSymbols], hws ▸ hlv ▸ hr,
-    by simp [LeanDa.cellSymbols], ?_⟩
+    by simp [LeanDa.cellSymbols], hsyms ▸ ht, ?_⟩
   rw [hsyms, hws, ← hd]
   exact hret.symm
 

@@ -101,17 +101,17 @@ private theorem dot_eval (ρ : CellName → E) :
 /-- **What the commands give**, on the names: the weights read at `lvals`, and the returned words
 are the symbols' digest and their dot product with the weights. -/
 theorem cellRef_sat {rd : Reader} {ρ : CellName → E} (h : Cmd.SatList rd ρ cellRef.body) :
-    ReadsAt rd (ρ .lvals) (wsOf ρ) ∧ cellRef.rets.map (Tm.eval ρ) =
-      digestCells (keccak256 ((symsOf ρ).flatMap E.toBytes)) ++
+    ReadsAt rd (ρ .lvals) (wsOf ρ) ∧ (∀ c ∈ symsOf ρ, c.limb 2 = 0) ∧ cellRef.rets.map (Tm.eval ρ) =
+      digestCells (keccak256 (cellsBytes (symsOf ρ))) ++
         [((List.range LeanDa.cellSymbols).map fun e ↦
           (wsOf ρ).getD e 0 * (symsOf ρ).getD e 0).sum] := by
   rw [cellRef, Cmd.satList_append, Cmd.satList_unroll] at h
-  refine ⟨fun k hk => ?_, ?_⟩
+  have hh : HashR (symsOf ρ) [ρ (.out 0), ρ (.out 1)] := by
+    simpa [symsOf, Tm.eval, List.map_map, Function.comp_def] using sponge_hashR syms_length h.2
+  refine ⟨fun k hk => ?_, HashR.tops hh, ?_⟩
   · simpa [Cmd.SatList, Cmd.Sat, Tm.eval, wsOf] using
       h.1 k (Nat.zero_le _) (by simpa [wsOf] using hk)
-  · have hh : HashR (symsOf ρ) [ρ (.out 0), ρ (.out 1)] := by
-      simpa [symsOf, Tm.eval, List.map_map, Function.comp_def] using sponge_hashR syms_length h.2
-    rw [show (symsOf ρ).flatMap E.toBytes = cellsBytes (symsOf ρ) from rfl, ← HashR.sound2 hh]
+  · rw [← HashR.sound2 hh]
     simp only [cellRef, List.map_cons, List.map_nil, Tm.eval, dot_eval, List.cons_append, List.nil_append]
 
 /-- The names' words, from the argument, the symbols, the weights and the hash's state words `f`. -/
@@ -126,14 +126,14 @@ private def cellVal (lv : E) (syms ws : List E) (f : ℕ → E) : CellName → E
 weights read at `lv`, a valuation of the names satisfies the commands with the argument `lv`,
 returning the symbols' digest and their dot product with the weights, each symbol at its name. -/
 theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
-    (hsl : syms.length = LeanDa.cellSymbols) (hr : ReadsAt rd lv ws)
+    (hsl : syms.length = LeanDa.cellSymbols) (hst : ∀ c ∈ syms, c.limb 2 = 0) (hr : ReadsAt rd lv ws)
     (hwl : ws.length = LeanDa.cellSymbols) :
     ∃ ρ : CellName → E, cellRef.params.map ρ = [lv] ∧ Cmd.SatList rd ρ cellRef.body ∧
-      cellRef.rets.map (Tm.eval ρ) = digestCells (keccak256 (syms.flatMap E.toBytes)) ++
+      cellRef.rets.map (Tm.eval ρ) = digestCells (keccak256 (cellsBytes syms)) ++
         [((List.range LeanDa.cellSymbols).map fun e ↦ ws.getD e 0 * syms.getD e 0).sum] ∧
       ∀ j, ρ (.sym j) = syms.getD j 0 := by
   simp only [LeanDa.cellSymbols] at hsl hwl
-  have hH := HashR.honest syms (m := 2) (.inr rfl)
+  have hH := HashR.honest syms hst (m := 2) (.inr rfl)
   rw [List.take_of_length_le (by simp [digestCells])] at hH
   obtain ⟨f, hf⟩ := sponge_of_hashR (rd := rd) (tk := fun j => .v (CellName.state j))
     (msg := (List.range (guest_const% DA_CELL)).map (Tm.v <| CellName.sym ·))
@@ -148,8 +148,7 @@ theorem cellRef_honest {rd : Reader} {lv : E} {syms ws : List E}
     · simpa [Cmd.Sat, Tm.eval, cellVal, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem
         (show i < ws.length by omega)] using hr i (by omega)
     · simp [Tm.eval, cellVal, digestCells]
-  · rw [show syms.flatMap E.toBytes = cellsBytes syms from rfl]
-    simp [cellRef, Tm.eval, eval_dotTm, cellVal, digestCells, LeanDa.cellSymbols]
+  · simp [cellRef, Tm.eval, eval_dotTm, cellVal, digestCells, LeanDa.cellSymbols]
 
 end
 end LeanVM.Guest.B1.Da
