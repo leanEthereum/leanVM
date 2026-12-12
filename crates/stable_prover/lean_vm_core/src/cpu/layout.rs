@@ -5,13 +5,13 @@ use super::*;
 pub use crate::witness::StackShape;
 use verifier::Placement;
 use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KeccakLane, N_COLUMNS, OP_KECCAK, TABLE_WIDTHS, column_placements, keccak_value,
+    GLOBAL_COLUMN_BASES, KeccakColumn, N_COLUMNS, OP_KECCAK, TABLE_WIDTHS, keccak_column, stacked_placements,
     table_log_heights,
 };
 
 // The program is public: it rides the bytecode blocks as `Coord::Public`, and only its execution counts are committed.
 /// The Keccak reduction's committed states `q_keccak`, `2^(SLOT_LOG + τ)` words for `2^τ` steps: the one copy of the
-/// `KECCAK` input lanes, whose columns are virtual ([`keccak_value`]).
+/// `KECCAK` input lanes, whose columns are virtual ([`keccak_column`]).
 pub use verifier::layout::QKECCAK;
 
 // `q_keccak`'s slots as the verifier counts them: the committed states', then a spare one per riding column.
@@ -43,7 +43,7 @@ pub struct Layout {
     /// Count channel: read-count columns whose product must be nonzero (§sec:memchan).
     pub count: Vec<Block>,
     /// Each column's placement in the stacked witness, `None` for a column with no block of its own
-    /// ([`keccak_value`]); from the columns' log sizes alone, so reconstructable by the verifier.
+    /// ([`keccak_column`]); from the columns' log sizes alone, so reconstructable by the verifier.
     pub placements: Vec<Option<Placement>>,
     /// The stacked witness's shape: its announced `2^mu` size, plus how many lane
     /// blocks of it the prover actually commits (see [`StackShape`]).
@@ -72,7 +72,7 @@ impl Layout {
 /// announce it).
 pub(crate) struct Witness {
     pub(crate) q: Vec<F64>,
-    /// The virtual KECCAK columns' values ([`KeccakLane::is_virtual`]) as `(global column index, values)`. They carry
+    /// The virtual KECCAK columns' values ([`KeccakColumn::is_virtual`]) as `(global column index, values)`. They carry
     /// data for the bus but are not committed, so they are not in `q`.
     pub(crate) virt: Vec<(usize, Vec<F64>)>,
     pub(crate) layout: Layout,
@@ -92,8 +92,8 @@ impl Witness {
             .placements
             .iter()
             .enumerate()
-            .map(|(i, p)| match (keccak_value(i), p) {
-                (Some(KeccakLane::Slot(slot)), _) => &self.q[q_keccak + slot * steps..][..steps],
+            .map(|(i, p)| match (keccak_column(i), p) {
+                (Some(KeccakColumn::Slot(slot)), _) => &self.q[q_keccak + slot * steps..][..steps],
                 (_, None) => &[][..],
                 (_, Some(p)) => &self.q[p.index as usize..][..1 << p.variables],
             })
@@ -185,7 +185,7 @@ pub fn layout_of(log_bytecode: usize, log_mem: usize, rows: [usize; tables::N_TA
         count_blocks.extend(table.count_columns().map(|c| table_block(vec![Col(c)])));
     }
 
-    let (placements, mu, n_lanes) = column_placements(log_mem, log_bytecode, &taus);
+    let (placements, mu, n_lanes) = stacked_placements(log_mem, log_bytecode, &taus);
     let shape = StackShape { mu, n_lanes };
     Layout {
         push,
@@ -210,7 +210,7 @@ pub(crate) fn build(program: &Program, exec: &Execution, l: Layout) -> Witness {
     // A virtual column is in neither the stack nor `q_keccak`, but the bus reads it: it has a buffer of its own.
     let steps = 1 << l.taus[OP_KECCAK];
     let mut virt: Vec<(usize, Vec<F64>)> = (0..N_COLUMNS)
-        .filter(|&i| keccak_value(i).is_some_and(KeccakLane::is_virtual))
+        .filter(|&i| keccak_column(i).is_some_and(KeccakColumn::is_virtual))
         .map(|i| (i, vec![F64::ZERO; steps]))
         .collect();
     for (i, buf) in virt.iter_mut() {

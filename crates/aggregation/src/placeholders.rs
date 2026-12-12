@@ -23,11 +23,13 @@ use primitives::field::{F64, F128, g_pow};
 use std::collections::BTreeMap;
 use verifier::layout::{self, BUS_BITS};
 use verifier::layout::{
-    GLOBAL_COLUMN_BASES, KeccakLane, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS,
-    block_kappa_sources, col_kappa_sources, keccak_value, tables,
+    GLOBAL_COLUMN_BASES, KeccakColumn, N_TABLES, NUM_GLOBAL_COLUMNS, QKECCAK, TABLE_LOG_FLOORS, TABLE_WIDTHS,
+    block_kappa_sources, column_kappa_sources, keccak_column, tables,
 };
 use verifier::{BATCH_GRINDING_BITS, FOLD_GRINDING_BITS, OOD_GRINDING_BITS, QUERY_GRINDING_BITS};
-use verifier::{GKR_ROUND_GRIND, bus_grinding_bits, gkr_y_grind, n_xi_powers, xi_form_base, xi_offsets};
+use verifier::{
+    GKR_ROUND_GRINDING_BITS, bus_grinding_bits, gkr_y_grinding_bits, n_xi_powers, xi_form_base, xi_offsets,
+};
 
 /// Where each range starts when ranges of these lengths are laid end to end from 0.
 fn range_starts(lengths: impl IntoIterator<Item = usize>) -> Vec<usize> {
@@ -270,12 +272,12 @@ fn constants(ph: &mut Placeholders) {
         ("BUS_GRIND_BITS", &(0..64).map(bus_grinding_bits).collect::<Vec<_>>()),
         ("ROUND2_GRIND_BITS", &grinding_bits(2)),
         ("ROUND3_GRIND_BITS", &grinding_bits(3)),
-        ("ROUND5_GRIND_BITS", &GKR_ROUND_GRIND),
+        ("ROUND5_GRIND_BITS", &GKR_ROUND_GRINDING_BITS),
         ("GKR_COMBINER_GRIND_BITS", &grinding_bits(N_BUS_TREES as u128 - 1)),
         // y: a binary layer's (only ever the root-most, never the last), a radix-four one's, the last layer's doubled.
-        ("GKR_Y1_GRIND_BITS", &gkr_y_grind(1, false)),
-        ("GKR_Y_GRIND_BITS", &gkr_y_grind(2, false)),
-        ("GKR_Y_LAST_GRIND_BITS", &gkr_y_grind(2, true)),
+        ("GKR_Y1_GRIND_BITS", &gkr_y_grinding_bits(1, false)),
+        ("GKR_Y_GRIND_BITS", &gkr_y_grinding_bits(2, false)),
+        ("GKR_Y_LAST_GRIND_BITS", &gkr_y_grinding_bits(2, true)),
         ("XI_GRIND_BITS", &grinding_bits(n_xi_powers(&tables()) as u128 - 1)),
         // The Keccak segment; a layer's s and beta, then the opening's gamma, which grinds as beta does.
         ("KECCAK_SEG_GRIND_BITS", &grinding_bits(shape.seg_log() as u128)),
@@ -464,7 +466,7 @@ fn bus_placeholders(ph: &mut Placeholders, sides: &[Vec<Block>; 3], kbc: usize, 
 fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
     // Each column's index among the committed ones.
     let mut committed = 0..;
-    let compact: Vec<Option<usize>> = (col_kappa_sources(kbc).iter())
+    let compact: Vec<Option<usize>> = (column_kappa_sources(kbc).iter())
         .map(|source| source.map(|_| committed.next().unwrap()))
         .collect();
     let compact_col = |column: usize| compact[column].expect("a claim targets a committed column");
@@ -473,11 +475,11 @@ fn claim_placeholders(ph: &mut Placeholders, pool: &[ClaimSite], kbc: usize) {
         .map(|site| match *site {
             ClaimSite::Framework { column, source } => (POINT_BUF_ZETA, compact_col(column), 0, source),
             // A table column's claim is at its table's chi[..tau].
-            ClaimSite::TableColumn { column, table } => match keccak_value(column) {
+            ClaimSite::TableColumn { column, table } => match keccak_column(column) {
                 None => (POINT_BUF_RHO, compact_col(column), 0, (2 + table, 0)),
-                Some(KeccakLane::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
+                Some(KeccakColumn::Slot(slot)) => (POINT_BUF_QKECCAK_RHO, qkeccak, slot, (2 + table, 0)),
                 // An output or input word: the Keccak reduction takes its claim.
-                Some(KeccakLane::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
+                Some(KeccakColumn::Virtual) => (POINT_BUF_KECCAK_OUT, qkeccak, 0, (2 + table, 0)),
             },
             ClaimSite::MemoryLimb { column } => (POINT_BUF_PI, compact_col(column), 0, (1, 0)),
         })
@@ -893,7 +895,7 @@ fn opening_placeholders(ph: &mut Placeholders, kbc: usize) {
     ph.set("LIG_MIN_LOG_SIZE", minm);
     ph.set("LIG_N_LOG_SIZES", n_log_sizes);
     ph.set("LIG_MIN_SHIFT_INV", F128::from(g_pow(minm).inv()));
-    let cks: Vec<(usize, usize)> = col_kappa_sources(kbc).into_iter().flatten().collect();
+    let cks: Vec<(usize, usize)> = column_kappa_sources(kbc).into_iter().flatten().collect();
     ph.set("N_COMMITTED_COLS", cks.len());
     ph.list("COL_KAPPA_SRC", cks.iter().map(|&(s, _)| s));
     ph.list("COL_KAPPA_ADJ", cks.iter().map(|&(_, a)| a));

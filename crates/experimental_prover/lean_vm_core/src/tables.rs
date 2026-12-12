@@ -261,8 +261,8 @@ pub fn tables() -> [&'static dyn Table; N_TABLES] {
     ]
 }
 
-/// Each table's least log height: 0, but the Keccak reduction's block of steps for `KECCAK`.
-pub const TABLE_LOG_FLOORS: [usize; N_TABLES] = [0, 0, 0, 0, 0, crate::keccak::MIN_STEPS.ilog2() as usize];
+// The KECCAK table's least height is the Keccak reduction's block of steps.
+const _: () = assert!(crate::keccak::MIN_STEPS == 1 << verifier::layout::TABLE_LOG_FLOORS[verifier::layout::OP_KECCAK]);
 
 // ---- XOR / MUL ---------------------------------------------------------------
 
@@ -528,7 +528,7 @@ impl Table for JumpTable {
 /// and `b8` addressed independently, the four `tail` cells consecutive, in the layout the flag `in_odd` names, and
 /// whose capacity lanes the four cells from `cap` give; under `val` input bytes 40..76 are the two value slots' `x`.
 /// The input lanes are `q_keccak`'s slots, and the output and input words' claims go to the Keccak reduction
-/// ([`verifier::layout::keccak_value`]). The table has no identity.
+/// ([`verifier::layout::keccak_column`]). The table has no identity.
 struct KeccakTable;
 
 pub(crate) mod keccakt {

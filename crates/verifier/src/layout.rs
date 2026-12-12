@@ -597,7 +597,7 @@ pub const KECCAK_CNT: usize = KECCAK_INW + INPUT_WORDS;
 pub const KECCAK_COUNTS: usize = KECCAK_READ_CELLS + KECCAK_STATE_CELLS;
 const KECCAK_CNT_BC: usize = KECCAK_CNT + KECCAK_COUNTS;
 
-/// The local KECCAK column riding spare slot `k` ([`keccak_value`]): its committed columns in
+/// The local KECCAK column riding spare slot `k` ([`keccak_column`]): its committed columns in
 /// local order, the head's then the read counts.
 pub const fn spare_local(k: usize) -> usize {
     if k < KECCAK_IN { k } else { KECCAK_CNT + (k - KECCAK_IN) }
@@ -633,7 +633,7 @@ pub fn qkeccak_slot(column: usize) -> Option<usize> {
 
 /// A KECCAK column with no block of its own in the stack.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum KeccakLane {
+pub enum KeccakColumn {
     /// A column whose words are `q_keccak`'s slot `s`, so a claim on it is a claim on that slot: an input lane
     /// (slot = lane), or one of the columns riding the spare slots ([`qkeccak_slot`]).
     Slot(usize),
@@ -642,7 +642,7 @@ pub enum KeccakLane {
     Virtual,
 }
 
-impl KeccakLane {
+impl KeccakColumn {
     pub fn is_virtual(self) -> bool {
         self == Self::Virtual
     }
@@ -650,12 +650,14 @@ impl KeccakLane {
 
 /// The global column `column` as a KECCAK column with no block of its own in the stack, if it is one: the columns
 /// `stacked_blocks` leaves out.
-pub fn keccak_value(column: usize) -> Option<KeccakLane> {
+pub fn keccak_column(column: usize) -> Option<KeccakColumn> {
     if let Some(slot) = qkeccak_slot(column) {
-        return Some(KeccakLane::Slot(slot));
+        return Some(KeccakColumn::Slot(slot));
     }
     let local = column.checked_sub(GLOBAL_COLUMN_BASES[OP_KECCAK])?;
-    (KECCAK_OUT..KECCAK_CNT).contains(&local).then_some(KeccakLane::Virtual)
+    (KECCAK_OUT..KECCAK_CNT)
+        .contains(&local)
+        .then_some(KeccakColumn::Virtual)
 }
 
 fn keccak_columns() -> Vec<String> {
@@ -806,8 +808,8 @@ pub fn committed_lanes(placed: u64, stack_log: usize) -> usize {
 }
 
 /// Each column's place in the stack at the announced sizes, `None` for a column with no block of its own
-/// ([`keccak_value`]), with the stack's log size and the lanes its commitment encodes: `build_layout`'s stack.
-pub fn column_placements(
+/// ([`keccak_column`]), with the stack's log size and the lanes its commitment encodes: `build_layout`'s stack.
+pub fn stacked_placements(
     log_memory: usize,
     log_bytecode: usize,
     table_log_heights: &[usize],
@@ -823,9 +825,9 @@ pub fn column_placements(
 /// Each column's log size as a source and an offset, for the recursion guest's in-circuit certification of the
 /// stack's size: `Some((source, adj))` is `kappa = value(source) + adj`, where source 0 is the constant 0 (the
 /// bytecode's count column takes `adj = log_bytecode`), source 1 is `log_memory`, and source `2 + t` is table `t`'s
-/// log height. `None` marks a column with no block of its own ([`keccak_value`]). It evaluates to `column_kappas` on
-/// the stacked columns (`col_kappa_sources_are_the_stack`).
-pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
+/// log height. `None` marks a column with no block of its own ([`keccak_column`]). It evaluates to `column_kappas` on
+/// the stacked columns (`column_kappa_sources_are_the_stack`).
+pub fn column_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
     let mut sources = vec![Some((0, 0)); N_COLUMNS];
     sources[MEMORY_0] = Some((1, 0));
     sources[MEMORY_1] = Some((1, 0));
@@ -838,16 +840,16 @@ pub fn col_kappa_sources(log_bytecode: usize) -> Vec<Option<(usize, usize)>> {
         sources[base..base + TABLE_WIDTHS[table]].fill(Some((2 + table, 0)));
     }
     for (column, source) in sources.iter_mut().enumerate() {
-        if keccak_value(column).is_some() {
+        if keccak_column(column).is_some() {
             *source = None;
         }
     }
     sources
 }
 
-/// The bus blocks' kappa sources, as [`col_kappa_sources`] numbers them, flattened in side order (push, pull, count),
-/// the framework's blocks (state, memory, bytecode) then each table's: for the recursion guest's in-circuit pin of
-/// every hinted block kappa.
+/// The bus blocks' kappa sources, as [`column_kappa_sources`] numbers them, flattened in side order (push, pull,
+/// count), the framework's blocks (state, memory, bytecode) then each table's: for the recursion guest's in-circuit pin
+/// of every hinted block kappa.
 pub fn block_kappa_sources(log_bytecode: usize) -> Vec<(usize, usize)> {
     let mut push = vec![(0, 0), (1, 0), (0, log_bytecode)];
     let mut pull = push.clone();
@@ -930,14 +932,15 @@ mod keccak_model;
 mod tests {
     use super::*;
     use crate::bus::{bus_block_sizes, framework_log_rows};
+    use crate::field::K;
 
     #[test]
-    fn col_kappa_sources_are_the_stack() {
+    fn column_kappa_sources_are_the_stack() {
         // The guest's sources evaluate to the stack's log sizes on the stacked columns, and to `None` on the others.
-        // The placements tile the stack from 0, in as few lanes as hold them.
+        // The placements tile the stack from 0, the stack is the least power of two holding them, at least the PCS
+        // minimum, and its commitment the fewest lanes that hold them.
         //
-        // Fixture state: every table at its floor (a stack under the PCS minimum), a mixed run, and every size at
-        // its limit.
+        // Fixture state: every table at its floor (the smallest stack), a mixed run, and every size at its limit.
         let mixed = table_log_heights(&[1 << 20, 3, 40, 1 << 12, 700, 1 << 11]);
         let limits = table_log_heights(&[1 << MAX_TABLE_LOG; N_TABLES]);
         let shapes = [
@@ -947,14 +950,14 @@ mod tests {
         ];
         for (log_memory, log_bytecode, heights) in shapes {
             let values = [&[0, log_memory], &heights[..]].concat();
-            let (placements, stack_log, lanes) = column_placements(log_memory, log_bytecode, &heights);
-            let sources = col_kappa_sources(log_bytecode);
+            let (placements, stack_log, lanes) = stacked_placements(log_memory, log_bytecode, &heights);
+            let sources = column_kappa_sources(log_bytecode);
             assert_eq!(placements.len(), N_COLUMNS);
             assert_eq!(sources.len(), N_COLUMNS);
             for (column, (placement, source)) in placements.iter().zip(&sources).enumerate() {
                 let kappa = source.map(|(source, adj)| values[source] + adj);
                 assert_eq!(placement.map(|p| p.variables), kappa, "column {column}");
-                assert_eq!(placement.is_none(), keccak_value(column).is_some(), "column {column}");
+                assert_eq!(placement.is_none(), keccak_column(column).is_some(), "column {column}");
             }
             let mut stacked: Vec<Placement> = placements.into_iter().flatten().collect();
             stacked.sort_by_key(|p| p.index);
@@ -962,8 +965,32 @@ mod tests {
                 assert_eq!(p.index, end, "the stacked columns tile from 0");
                 end + (1 << p.variables)
             });
+            assert_eq!(stack_log, MIN_STACKED_LOG.max(log2_ceil(placed)));
+            assert_eq!(lanes, committed_lanes(placed, stack_log));
+        }
+    }
+
+    #[test]
+    fn committed_lanes_are_the_fewest_holding_the_placed_words() {
+        // A commitment encodes whole lanes: too few leaves a placed word outside it, one more is a lane of zeros.
+        //
+        // Fixture state: a power-of-two total, one word over and one under it, a stack at the PCS minimum far from
+        // full, and one word.
+        let cases = [
+            (1 << 21, 21),
+            ((1 << 21) + 1, 22),
+            ((1 << 21) - 1, 21),
+            (12, MIN_STACKED_LOG),
+            (1, MIN_STACKED_LOG),
+        ];
+        for (placed, stack_log) in cases {
+            let lanes = committed_lanes(placed, stack_log);
             let lane = 1u64 << (stack_log - INITIAL_FOLDING_FACTOR);
-            assert!(placed <= lanes as u64 * lane && (lanes as u64 - 1) * lane < placed);
+            assert!((1..=1 << INITIAL_FOLDING_FACTOR).contains(&lanes), "{placed} words");
+            assert!(
+                lanes as u64 * lane >= placed && (lanes as u64 - 1) * lane < placed,
+                "{placed} words"
+            );
         }
     }
 
@@ -973,7 +1000,7 @@ mod tests {
         // boundary block is one row), each table's at its log height.
         //
         // Fixture state: memory 2^21, bytecode 2^9, and distinct table heights, so a block attributed to the wrong
-        // table or side changes its value.
+        // table changes its value.
         let (log_memory, log_bytecode) = (21, 9);
         let table_rows = [1 << 20, 3, 40, 1 << 12, 700, 1 << 11];
         let heights = table_log_heights(&table_rows);
@@ -990,7 +1017,6 @@ mod tests {
         let actual: Vec<usize> = sources.iter().map(|&(source, adj)| values[source] + adj).collect();
         assert_eq!(actual, expected);
     }
-    use crate::field::K;
 
     /// Block sizes only grow with the size limits, so the limits are the worst case for `stack_offsets`.
     #[test]

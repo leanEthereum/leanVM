@@ -22,12 +22,13 @@ pub const N_TREES: usize = 3;
 
 /// The grind of a GKR round: its polynomial is `eq` times a product of four lines, degree five. In the last layer its
 /// challenge is also a coordinate of zeta, which the table sumcheck's zerocheck reads, one more: six, as many bits.
-pub const GKR_ROUND_GRIND: u32 = grinding_bits(4 + 1);
-const _: () = assert!(grinding_bits(4 + 1 + 1) == GKR_ROUND_GRIND);
+/// For the provers and the guest: the walk's rounds take theirs from the round's degree (`sumcheck`).
+pub const GKR_ROUND_GRINDING_BITS: u32 = grinding_bits(4 + 1);
+const _: () = assert!(grinding_bits(4 + 1 + 1) == GKR_ROUND_GRINDING_BITS);
 
 /// The grind before a GKR layer's `y`, its `step` coordinates: each child's multilinear is degree `step` in them. The
 /// last layer's are zeta's first coordinates, which the table sumcheck's zerocheck also reads, `step` more.
-pub fn gkr_y_grind(step: usize, last: bool) -> u32 {
+pub fn gkr_y_grinding_bits(step: usize, last: bool) -> u32 {
     grinding_bits((step << usize::from(last)) as u128)
 }
 
@@ -63,7 +64,7 @@ fn verify_gkr_grand_products(depth: usize, transcript: &mut Transcript) -> Resul
             require(claim == poly_eval(&products, combiner), VerifierError::GkrLayer(layer))?;
         }
 
-        transcript.grind_check(gkr_y_grind(step, layer == step))?;
+        transcript.grind_check(gkr_y_grinding_bits(step, layer == step))?;
         let y = transcript.samples(step);
         values = children
             .iter()
@@ -273,7 +274,8 @@ pub fn n_xi_powers(tables: &[Table]) -> usize {
     xi_form_base(tables) + N_TREES
 }
 
-/// Where each table's range of xi-powers starts: the tables' constraints in table order, from power 0.
+/// Where each table's range of xi-powers starts: the tables' constraints in table order, from power 0. For the provers
+/// and the guest: `table_sumcheck` walks the same ranges with a cursor.
 pub fn xi_offsets(tables: &[Table]) -> Vec<usize> {
     let mut start = 0;
     tables

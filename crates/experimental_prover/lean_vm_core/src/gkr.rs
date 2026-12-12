@@ -17,7 +17,7 @@ use crate::transcript::ProverState;
 use primitives::field::{F128, F128Unreduced, mul_unreduced4, mul2, mul4};
 use primitives::multilinear::{eq_table, interp};
 use primitives::stream::Stream;
-use verifier::{GKR_ROUND_GRIND, N_BUS_TREES, gkr_y_grind};
+use verifier::{GKR_ROUND_GRINDING_BITS, N_BUS_TREES, gkr_y_grinding_bits};
 
 /// Rows per parallel window: enough tasks to keep every thread fed, but not so few
 /// rows per task that dispatch dominates.
@@ -854,7 +854,7 @@ pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState
             for tail in &tails {
                 ps.add_scalars(tail);
             }
-            ps.grind(gkr_y_grind(1, layer == 1));
+            ps.grind(gkr_y_grinding_bits(1, layer == 1));
             let challenge = ps.sample();
             for (value, [left, right]) in values.iter_mut().zip(tails) {
                 *value = interp(left, right, challenge);
@@ -893,7 +893,7 @@ pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState
             // claim fixes and the prover therefore never forms.
             coeffs[0] = coeffs[0] + coeffs[1] + coeffs[2] + coeffs[3];
             ps.add_scalars(&coeffs);
-            ps.grind(GKR_ROUND_GRIND);
+            ps.grind(GKR_ROUND_GRINDING_BITS);
             let challenge = ps.sample();
             round_point.push(challenge);
             if round + 1 < round_count {
@@ -911,7 +911,7 @@ pub(crate) fn prove_products(leaves: [Leaves; N_BUS_TREES], ps: &mut ProverState
         for tree in &trees {
             ps.add_scalars(&tree.children());
         }
-        ps.grind(gkr_y_grind(2, layer == 2));
+        ps.grind(gkr_y_grinding_bits(2, layer == 2));
         let low_challenge = ps.sample();
         let high_challenge = ps.sample();
         for (value, tree) in values.iter_mut().zip(&trees) {

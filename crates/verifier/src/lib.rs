@@ -37,7 +37,8 @@ pub use whir::{
 
 // What the provers and the aggregation's guest constants and witness read of the protocol.
 pub use bus::{
-    GKR_ROUND_GRIND, N_TREES as N_BUS_TREES, bus_grinding_bits, gkr_y_grind, n_xi_powers, xi_form_base, xi_offsets,
+    GKR_ROUND_GRINDING_BITS, N_TREES as N_BUS_TREES, bus_grinding_bits, gkr_y_grinding_bits, n_xi_powers, xi_form_base,
+    xi_offsets,
 };
 pub use hash::Digest;
 pub use multilinear::{Placement, stack_offsets};

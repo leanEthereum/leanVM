@@ -16,8 +16,8 @@ use crate::transcript::ProverState;
 use crate::witness;
 use primitives::field::{F64, F128, g_pow};
 use verifier::layout::{
-    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakLane, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, N_COLUMNS,
-    NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_value,
+    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS, N_COLUMNS,
+    NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, block_kappa_sources, keccak_column,
 };
 use verifier::{n_xi_powers, xi_form_base, xi_offsets};
 
@@ -35,9 +35,10 @@ pub(crate) use trace::{Drow, Jrow, Krow, Rows, Srow, Trace, Xrow};
 
 /// Announce the prover's sizes (`log_mem`, every table's row count, the PCS rate) by
 /// writing them onto the scalar stream, which binds them into the state and lets the
-/// verifier reconstruct the layout, every table's height following from its rows. The public statement (program + input) is not announced
-/// here; it seeds the transcript at construction (the program's Fiat-Shamir IV). The boundary
-/// states are derived from the program, so they need no binding.
+/// verifier reconstruct the layout, every table's height following from its rows. The
+/// public statement (program + input) is not announced here; it seeds the transcript at
+/// construction (the program's Fiat-Shamir IV). The boundary states are derived from the
+/// program, so they need no binding.
 fn announce_public(ps: &mut ProverState, log_mem: usize, rows: [usize; tables::N_TABLES], log_inv_rate: usize) {
     ps.add_scalar(F128::new(log_mem as u64, 0));
     for n in rows {
@@ -324,7 +325,7 @@ fn finish_claims(
     for (t, table) in tables::tables().iter().enumerate() {
         for c in 0..table.n_committed_columns() {
             let col = GLOBAL_COLUMN_BASES[t] + c;
-            if keccak_value(col).is_some_and(KeccakLane::is_virtual) {
+            if keccak_column(col).is_some_and(KeccakColumn::is_virtual) {
                 continue; // the Keccak reduction's (`keccak_output_claim`)
             }
             claims.push(ColumnClaim {
@@ -397,7 +398,7 @@ fn slot_claims(l: &Layout, claims: Vec<ColumnClaim>) -> Vec<pcs::StackClaim> {
         .map(|c| {
             // A KECCAK value column (always virtual): its bus claim at instance point
             // `c.point` is a claim on the slot's `2^n_log` words of QKECCAK.
-            if let Some(KeccakLane::Slot(slot)) = keccak_value(c.col) {
+            if let Some(KeccakColumn::Slot(slot)) = keccak_column(c.col) {
                 return pcs::StackClaim::Point {
                     offset: l.window(QKECCAK).0 + (slot << c.point.len()),
                     low_point: c.point,

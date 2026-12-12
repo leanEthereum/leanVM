@@ -19,7 +19,7 @@ use crate::eq::SplitEq;
 use primitives::field::{Acc8, F128, F128x8};
 use primitives::multilinear::interp;
 use primitives::transcript::ProverState;
-use verifier::{GKR_ROUND_GRIND, N_BUS_TREES, gkr_y_grind};
+use verifier::{GKR_ROUND_GRINDING_BITS, N_BUS_TREES, gkr_y_grinding_bits};
 
 /// Runs of rows known to be the identity, sorted and disjoint.
 pub(crate) type Ones = Vec<Range<usize>>;
@@ -74,7 +74,7 @@ pub(crate) fn prove_products(
         for top in &tops {
             ps.add_scalars(top);
         }
-        ps.grind(gkr_y_grind(1, mu == 1));
+        ps.grind(gkr_y_grinding_bits(1, mu == 1));
         let u = ps.sample();
         values = tops.each_ref().map(|top| interp(top[0], top[1], u));
         point = vec![u];
@@ -88,7 +88,7 @@ pub(crate) fn prove_products(
             children.resize(4, F128::ONE);
             ps.add_scalars(children);
         }
-        ps.grind(gkr_y_grind(2, levels[0].is_empty()));
+        ps.grind(gkr_y_grinding_bits(2, levels[0].is_empty()));
         let (u0, u1) = (ps.sample(), ps.sample());
         values = children
             .each_ref()
@@ -204,7 +204,7 @@ impl Layer {
             // `c1 = (q(0) + q(1)) + c2 + c3 + c4`: the claim fixes `c0`, so only `c1..c4` travel.
             coeffs[0] = coeffs.iter().copied().sum();
             ps.add_scalars(&coeffs);
-            ps.grind(GKR_ROUND_GRIND);
+            ps.grind(GKR_ROUND_GRINDING_BITS);
             let r = ps.sample();
             chi.push(r);
             let next = (j + 1 < rounds).then(|| SplitEq::new(&point[j + 2..]));

@@ -10,8 +10,8 @@ use crate::witness;
 use primitives::field::{F64, F128, g_pow};
 use primitives::transcript::ProverState;
 use verifier::layout::{
-    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakLane, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS,
-    NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, keccak_value,
+    BYTECODE_FINAL_COUNTERS, GLOBAL_COLUMN_BASES, KeccakColumn, MEMORY_0, MEMORY_1, MEMORY_FINAL_COUNTERS,
+    NUM_GLOBAL_COLUMNS, TABLE_WIDTHS, keccak_column,
 };
 use verifier::{n_xi_powers, xi_form_base, xi_offsets};
 
@@ -215,7 +215,7 @@ fn finish_claims(
     let tables = (0..tables::N_TABLES).flat_map(|t| {
         (GLOBAL_COLUMN_BASES[t]..GLOBAL_COLUMN_BASES[t] + TABLE_WIDTHS[t])
             // the Keccak reduction's (`keccak::claims`)
-            .filter(|&col| !keccak_value(col).is_some_and(KeccakLane::is_virtual))
+            .filter(|&col| !keccak_column(col).is_some_and(KeccakColumn::is_virtual))
             .map(move |col| (col, table_claims[t].chi.clone()))
     });
     let pi = pi_point(r_pi, l);
@@ -267,8 +267,8 @@ pub fn verify(
 /// `col(r) = v` on one, at the instance point `r`, is the claim on its slot's `2^|r|` words of
 /// `q_keccak`, which folds into the one opening like every other point claim.
 fn slot_claim(l: &Layout, col: usize, point: Vec<F128>) -> pcs::StackClaim {
-    let offset = match keccak_value(col) {
-        Some(KeccakLane::Slot(slot)) => l.window(QKECCAK).0 + (slot << point.len()),
+    let offset = match keccak_column(col) {
+        Some(KeccakColumn::Slot(slot)) => l.window(QKECCAK).0 + (slot << point.len()),
         _ => l.window(col).0,
     };
     pcs::StackClaim {

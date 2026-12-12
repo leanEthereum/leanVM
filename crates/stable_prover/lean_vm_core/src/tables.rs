@@ -679,8 +679,8 @@ impl Table for JumpTable {
 /// whose capacity lanes the four cells from `cap` give; under `val` input bytes 40..76 are the two value slots' `x`.
 /// It writes the output state's first cell from `out`, its first two under `out_two`, all thirteen under `out_all`, or
 /// under a placed write the output's 18 bytes into two cells. The input lanes are `q_keccak`'s slots, and the output
-/// and input words' claims go to the Keccak reduction ([`verifier::layout::keccak_value`]). No identity: a row reads only
-/// memory and the bytecode.
+/// and input words' claims go to the Keccak reduction ([`verifier::layout::keccak_column`]). No identity: a row reads
+/// only memory and the bytecode.
 struct KeccakTable;
 
 pub(crate) mod keccakt {

@@ -117,7 +117,7 @@ impl Witness {
     /// Reduce "the committed states follow Keccak-f, to an output satisfying `output`" to one opening of the
     /// commitment, as `crates/verifier`'s `verify_keccak` reads it. `committed` is the whole committed block, its
     /// state slots the ones this witness was built from or wrote: the opening is a claim on all of it, so it folds
-    /// whatever rides the spare slots (`verifier::layout::keccak_value`).
+    /// whatever rides the spare slots (`verifier::layout::keccak_column`).
     pub fn prove(&self, ps: &mut ProverState, committed: &[F64], output: &OutputClaim) -> Opening {
         let shape = self.shape;
         assert_eq!(output.instance.len(), shape.n_log);

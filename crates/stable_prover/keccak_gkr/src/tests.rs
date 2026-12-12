@@ -105,7 +105,7 @@ fn end_to_end(n_instances: usize, depth: usize) {
     let mut committed = vec![F64(0); 1 << shape.stack_log()];
     let states = shape.slots() * shape.n();
     commit_states(shape, &inputs, &mut committed[..states]);
-    // Other columns ride the slots the states leave free (`verifier::layout::keccak_value`). The reduction weighs
+    // Other columns ride the slots the states leave free (`verifier::layout::keccak_column`). The reduction weighs
     // nothing there, but its opening is a claim on the whole committed block, so they have to fold whatever sits in
     // them: junk here, and the checks against the commitment below are what say the fold did. The lanes past the
     // states' last one are not committed, so they stay zero.
