@@ -63,7 +63,8 @@ theorem kn_columnKappas_le {logMem : ℕ} {hs : List ℕ} (hh : ∀ x ∈ hs, x 
   have hq : qkeccakSlotBits = 6 := by decide
   rcases hx with hx | hx
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl | rfl | rfl | rfl
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl
+    · omega
     · omega
     · omega
     · omega
@@ -101,25 +102,25 @@ below `25` (dispatched as `kb[7]·g^6`). -/
 def kbBound (i : ℕ) : ℕ := [1, 31, 31, 31, 31, 31, 31, 25].getD i 0
 
 /-- What the placement and the size check give of the base: the table logs `hs`, the memory's log
-at most `30`, every table's below `31` and the Keccak table's at most `24`; `g_total` (`286`),
-`col_offsets` (`287`) and `g^m` (`288`). -/
+at most `30`, every table's below `31` and the Keccak table's at most `24`; `g_total` (`334`),
+`col_offsets` (`335`) and `g^m` (`336`). -/
 def PlaceKnown (rd : Reader) (σ : Val) (logMem : ℕ) (ds : List E) : Prop :=
   ∃ hs : List ℕ, hs.length = Tables.nTables ∧ ds = hs.map (gen ^ ·) ∧ logMem ≤ 30 ∧ (∀ x ∈ hs, x < 31) ∧
     hs.getD 5 0 ≤ 24 ∧
-    ∃ off, σ (.n 286) = gen ^ Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs) ∧
-      σ (.n 287) = off ∧ Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
-      σ (.n 288) = gen ^ max 16 (log2Ceil
+    ∃ off, σ (.n 334) = gen ^ Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs) ∧
+      σ (.n 335) = off ∧ Tables.PCtx rd (columnKappas logMem Tables.guestLogBytecode hs) off ∧
+      σ (.n 336) = gen ^ max 16 (log2Ceil
         (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs))) ∧
       max 16 (log2Ceil (Tables.stackTotal (columnKappas logMem Tables.guestLogBytecode hs))) ≤ 30
 
 /-- The committed columns whose logs bound the memory's, each table's and `q_keccak`'s. -/
 theorem colKappa_probe :
-    Tables.colKappaSrc 0 = 1 ∧ Tables.colKappaAdj 0 = 0 ∧ Tables.colKappaSrc 4 = 7 ∧
-      Tables.colKappaAdj 4 = 6 ∧ Tables.colKappaSrc 5 = 2 ∧ Tables.colKappaAdj 5 = 0 ∧
-      Tables.colKappaSrc 18 = 3 ∧ Tables.colKappaAdj 18 = 0 ∧ Tables.colKappaSrc 31 = 4 ∧
-      Tables.colKappaAdj 31 = 0 ∧ Tables.colKappaSrc 38 = 5 ∧ Tables.colKappaAdj 38 = 0 ∧
-      Tables.colKappaSrc 52 = 6 ∧ Tables.colKappaAdj 52 = 0 ∧ Tables.colKappaSrc 66 = 7 ∧
-      Tables.colKappaAdj 66 = 0 := by
+    Tables.colKappaSrc 0 = 1 ∧ Tables.colKappaAdj 0 = 0 ∧ Tables.colKappaSrc 5 = 7 ∧
+      Tables.colKappaAdj 5 = 6 ∧ Tables.colKappaSrc 6 = 2 ∧ Tables.colKappaAdj 6 = 0 ∧
+      Tables.colKappaSrc 21 = 3 ∧ Tables.colKappaAdj 21 = 0 ∧ Tables.colKappaSrc 36 = 4 ∧
+      Tables.colKappaAdj 36 = 0 ∧ Tables.colKappaSrc 44 = 5 ∧ Tables.colKappaAdj 44 = 0 ∧
+      Tables.colKappaSrc 59 = 6 ∧ Tables.colKappaAdj 59 = 0 ∧ Tables.colKappaSrc 73 = 7 ∧
+      Tables.colKappaAdj 73 = 0 := by
   decide +kernel
 
 /-- **The placement and the stack's log**: the base's table entries are powers
@@ -128,7 +129,7 @@ theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memor
     (hC : CallRel.Le C (coreProgram.Rel rd)) (hcp : Tables.certify_placement_Spec rd)
     (hexp : ExpTables rd (σ (.n 4)))
     {logMem : ℕ} {ds : List E} (hm : logMem ≤ 32) (hl : ds.length = Tables.nTables)
-    (hkb : ReadsAt rd (σ (.n 83)) (1 :: gen ^ logMem :: ds))
+    (hkb : ReadsAt rd (σ (.n 131)) (1 :: gen ^ logMem :: ds))
     (h : Stmt.HoldsList C rd σ vsPlaceT next kret) :
     PlaceKnown rd σ logMem ds ∧ next := by
   simp only [vsPlaceT, Stmt.HoldsList, Stmt.Holds, vsCall, vsConst, vsMul, vsRange,
@@ -174,13 +175,13 @@ theorem vsPlaceT_known {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (L : Memor
     match hs, (hsl : hs.length = 6) with
     | [h0, h1, h2, h3, h4, h5], _ => exact ⟨_, _, _, _, _, _, rfl⟩
   have k0 := kc 0 (by decide)
-  have k4 := kc 4 (by decide)
-  have k5 := kc 5 (by decide)
-  have k18 := kc 18 (by decide)
-  have k31 := kc 31 (by decide)
-  have k38 := kc 38 (by decide)
-  have k52 := kc 52 (by decide)
-  have k66 := kc 66 (by decide)
+  have k4 := kc 5 (by decide)
+  have k5 := kc 6 (by decide)
+  have k18 := kc 21 (by decide)
+  have k31 := kc 36 (by decide)
+  have k38 := kc 44 (by decide)
+  have k52 := kc 59 (by decide)
+  have k66 := kc 73 (by decide)
   obtain ⟨s0, a0, s4, a4, s5, a5, s18, a18, s31, a31, s38, a38, s52, a52, s66, a66⟩ := colKappa_probe
   simp only [s0, a0, s4, a4, s5, a5, s18, a18, s31, a31, s38, a38, s52, a52, s66, a66,
     List.getD_cons_succ, List.getD_cons_zero, Nat.add_zero] at k0 k4 k5 k18 k31 k38 k52 k66
@@ -225,7 +226,7 @@ theorem vsPre_length : (vsHeadT ++ vsReadsT ++ vsSizesT ++ vsPushT ++ vsRootsT +
     End.vsKbAt := by decide +kernel
 
 theorem vsT_pre : vsT = (vsHeadT ++ vsReadsT ++ vsSizesT ++ vsPushT ++ vsRootsT ++ vsPlaceT) ++
-    (vsOodT ++ vsBusGrindT ++ vsFpwT ++ vsCallsT ++ vsMapsT ++ vsCtabT ++ vsLamT ++ vsTailT) := by
+    (vsOodT ++ vsDepthT ++ vsFpwT ++ vsCallsT ++ vsMapsT ++ vsCtabT ++ vsLamT ++ vsTailT) := by
   simp only [vsT, List.append_assoc]
 
 /-- **`VsKnown`** from `certify_placement`'s specification, on a reader of the memory:
@@ -235,7 +236,7 @@ theorem vsKnown_of {κ : ℕ} (L : MemoryImage κ) (_hmin : minLogMem ≤ κ) (h
     (σ : Val) (hexp : ExpTables rd (σ (.n 4)))
     (h : Stmt.HoldsList (coreProgram.Rel rd) rd σ ((Fn.body fn% «verify_sub»).take End.vsKbAt)
         True (fun _ ↦ True)) :
-    ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds rd (σ (.n 83)) i (ofK (addressOfIndex e)) := by
+    ∀ i < Tables.nTables + 2, ∃ e < kbBound i, LoadHolds rd (σ (.n 131)) i (ofK (addressOfIndex e)) := by
   have hκ : κ ≤ 32 := h32.trans (by decide)
   have hκ6 : 6 ≤ κ := by
     have hm := mem_size hκ L (n := 34) (by norm_num) fun j hj ↦ ⟨_, hrd ▸ hexp.1 j hj⟩
