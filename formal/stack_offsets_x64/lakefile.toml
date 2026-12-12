@@ -50,3 +50,9 @@ name = "sort-entry-encoding"
 root = "SortEntryEncodingReplay"
 srcDir = "cli"
 supportInterpreter = true
+
+[[lean_exe]]
+name = "allocator-encoding"
+root = "AllocatorEncodingReplay"
+srcDir = "cli"
+supportInterpreter = true

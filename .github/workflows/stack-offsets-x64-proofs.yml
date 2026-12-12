@@ -68,6 +68,7 @@ jobs:
           formal/stack_offsets_x64/replay/replay-div.sh
           formal/stack_offsets_x64/replay/replay-panic.sh
           formal/stack_offsets_x64/replay/replay-sort-entry.sh
+          formal/stack_offsets_x64/replay/replay-allocator-encoding.sh
           formal/stack_offsets_x64/replay/replay-stack-table.sh
       # Every declaration of the project (`StackOffsetsX64.*`) depends on Lean's three standard axioms at most, and
       # each result that its README presents exists, as `check-all.sh` checks it.
@@ -93,7 +94,13 @@ jobs:
             StackOffsetsX64.PanicPaths.bodyNounwindFmtCallReachesUd2 StackOffsetsX64.PanicPaths.bodyPanicTextAt \
             StackOffsetsX64.SortEntry.sortEntryTextAt StackOffsetsX64.SortEntry.sortEntryCallTargets \
             StackOffsetsX64.SortEntry.sortEntryBranchTargets StackOffsetsX64.SortEntry.driftsortMainEntersDriftSort \
-            StackOffsetsX64.SortEntry.driftSortRunsDivide StackOffsetsX64.SortEntry.sortEntryRunsDivide
+            StackOffsetsX64.SortEntry.driftSortRunsDivide StackOffsetsX64.SortEntry.sortEntryRunsDivide \
+            StackOffsetsX64.Allocator.rustAllocTextAt StackOffsetsX64.Allocator.rustAllocZeroedTextAt \
+            StackOffsetsX64.Allocator.memsetTextAt StackOffsetsX64.Allocator.allocatorBranchTargets \
+            StackOffsetsX64.Allocator.allocatorRipTargets StackOffsetsX64.Allocator.rustAllocReturns \
+            StackOffsetsX64.Allocator.rustAllocZeroedReachesMemsetOrReturnsNull \
+            StackOffsetsX64.Allocator.memsetQwordIteration StackOffsetsX64.Allocator.memsetFills \
+            StackOffsetsX64.Allocator.allocatorTextAt StackOffsetsX64.Allocator.allocatorPremisesSatisfiable
       - name: Replay every module through the kernel
         run: formal/tools/kernel-replay.sh --jobs "$(nproc)" formal/stack_offsets_x64
       - name: Save the Lake build

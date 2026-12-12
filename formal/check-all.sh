@@ -395,12 +395,13 @@ stack_offsets_x64() {
   python3 -I tools/lakefile-scan.py . \
     || fail "a lakefile is Lean, skips the kernel, loads code into Lean or requires an unpinned package, the statement requires a package, or a proof project can build against another statement"
   step "stack_offsets_x64: the stub bytes, the encodings and the stack table (replay-admission.sh, replay-body.sh," \
-    "replay-div.sh, replay-panic.sh, replay-sort-entry.sh, replay-stack-table.sh)"
+    "replay-div.sh, replay-panic.sh, replay-sort-entry.sh, replay-allocator-encoding.sh, replay-stack-table.sh)"
   stack_offsets_x64/replay/replay-admission.sh --encoding || fail "stack_offsets_x64: replay-admission.sh"
   stack_offsets_x64/replay/replay-body.sh || fail "stack_offsets_x64: replay-body.sh"
   stack_offsets_x64/replay/replay-div.sh || fail "stack_offsets_x64: replay-div.sh"
   stack_offsets_x64/replay/replay-panic.sh || fail "stack_offsets_x64: replay-panic.sh"
   stack_offsets_x64/replay/replay-sort-entry.sh || fail "stack_offsets_x64: replay-sort-entry.sh"
+  stack_offsets_x64/replay/replay-allocator-encoding.sh || fail "stack_offsets_x64: replay-allocator-encoding.sh"
   stack_offsets_x64/replay/replay-stack-table.sh || fail "stack_offsets_x64: replay-stack-table.sh"
   axioms stack_offsets_x64 "StackOffsetsX64 $(modules_in stack_offsets_x64 '^$' StackOffsetsX64)" 'StackOffsetsX64.*' \
     StackOffsetsX64.Admission.stockStubFileEntryOutcome StackOffsetsX64.Admission.stockEntryOutcome \
@@ -420,7 +421,13 @@ stack_offsets_x64() {
     StackOffsetsX64.PanicPaths.bodyNounwindFmtCallReachesUd2 StackOffsetsX64.PanicPaths.bodyPanicTextAt \
     StackOffsetsX64.SortEntry.sortEntryTextAt StackOffsetsX64.SortEntry.sortEntryCallTargets \
     StackOffsetsX64.SortEntry.sortEntryBranchTargets StackOffsetsX64.SortEntry.driftsortMainEntersDriftSort \
-    StackOffsetsX64.SortEntry.driftSortRunsDivide StackOffsetsX64.SortEntry.sortEntryRunsDivide
+    StackOffsetsX64.SortEntry.driftSortRunsDivide StackOffsetsX64.SortEntry.sortEntryRunsDivide \
+    StackOffsetsX64.Allocator.rustAllocTextAt StackOffsetsX64.Allocator.rustAllocZeroedTextAt \
+    StackOffsetsX64.Allocator.memsetTextAt StackOffsetsX64.Allocator.allocatorBranchTargets \
+    StackOffsetsX64.Allocator.allocatorRipTargets StackOffsetsX64.Allocator.rustAllocReturns \
+    StackOffsetsX64.Allocator.rustAllocZeroedReachesMemsetOrReturnsNull \
+    StackOffsetsX64.Allocator.memsetQwordIteration StackOffsetsX64.Allocator.memsetFills \
+    StackOffsetsX64.Allocator.allocatorTextAt StackOffsetsX64.Allocator.allocatorPremisesSatisfiable
   replay stack_offsets_x64
 }
 

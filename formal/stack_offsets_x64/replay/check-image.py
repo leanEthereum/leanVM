@@ -26,10 +26,14 @@ LINKED_RANGES = (
     ("body", 0x400120, 452, READ_EXECUTE, "45a6bf85a0084f53d2fbbab4f8696a84677c9c92221ba0ebef0a576751271061"),
     ("case selector", 0x4003BE, 19, READ_EXECUTE, "e647c4082719d228a96739153347a36eef9327362d9622b06e087e55be91418b"),
     ("admission", 0x4003D1, 120, READ_EXECUTE, "91a8347d0d94e2faa16fd54d31962bdb0df82e5932c31883793e4005b113dea4"),
+    ("__rust_alloc", 0x400520, 85, READ_EXECUTE, "dc309fbd3373068c31eb9a30a2bebeab4abfa86a03c261c77b4fb642aa9a0fe8"),
     ("allocator divq", 0x400535, 3, READ_EXECUTE, "e302eb3009bf66c7e4c4d1f8a7b84b827ffb281381a44f8e87cacd6f8a2f67a3"),
     ("allocator divl", 0x40053E, 2, READ_EXECUTE, "f58d65f32161f59fadd3b2d2b8e93b22c4b45fe740be54047754ec134a449d5a"),
     ("rust_begin_unwind ud2", 0x400580, 2, READ_EXECUTE, "54468dbf4fa476a33fda462613e3906e78c91c71147953fd83a2a92b2fcc2e32"),
+    ("__rust_alloc_zeroed", 0x400590, 72, READ_EXECUTE,
+     "fffa51b996e64b84f50506b28cdf1249c5690f6509e5cbb4c6b501f32892f39e"),
     ("memcpy", 0x4005E0, 82, READ_EXECUTE, "9ef211901226fb82c3fc38513cc6f5a8c19233b5dc42c1cd6bd66d094c50e708"),
+    ("memset", 0x400640, 94, READ_EXECUTE, "703be714605af6c304f59d9124ceaf62968ccffbc6432ecb0aed07ae2cb812b7"),
     ("capacity_overflow", 0x4006A0, 9, READ_EXECUTE, "7a0d1cdf254f021b81a6392ccfdeac111314abdcacc010589398b642f5955d22"),
     ("slice_index_fail and panic_bounds_check", 0x4006B0, 18, READ_EXECUTE, "24cc60f22e9d1ac85b13d6e6ab1c9db535fbf6cb894bf214664c6e8cbb667e82"),
     ("panic_nounwind_fmt", 0x4006D0, 9, READ_EXECUTE, "18cd367778b8636fc83bf0471b48089a140d23f8e8cf1fc734f1666e15dfa880"),
@@ -67,6 +71,19 @@ MEMCPY_CALLS = tuple(
 MEMCPY_SLOT = 0x404D08
 MEMCPY_ENTRY = next(start for name, start, *_ in LINKED_RANGES if name == "memcpy")
 RIP_RELATIVE_FORMS = {b"\xff\x15": "call *disp(%rip)", b"\xff\x25": "jmp *disp(%rip)"}
+# Two facts of the stock image about the allocator (`StackOffsetsX64.Allocator`). The tail jump of
+# `__rust_alloc_zeroed`, `jmp *disp(%rip)` at its fixed address, reads the GOT slot `0x404d10`, which holds `memset`'s
+# entry `0x400640`, the start of the pinned `memset` range: `rustAllocZeroedReachesMemsetOrReturnsNull` takes that
+# word as a premise when the block fits. And the file-backed initial word of the bump cursor `NEXT` is `HEAP_START`
+# (`src/runtime.rs`): the loaded image's initial cursor, the one that `allocatorPremisesSatisfiable`'s witness uses.
+# It meets the run theorems' cursor bounds; those theorems hold for any cursor within them.
+ALLOC_ZEROED_ENTRY = 0x400590
+MEMSET_JUMP = ALLOC_ZEROED_ENTRY + next(relative for source, relative, *_ in GOT_SITES if source == ALLOC_ZEROED)
+MEMSET_SLOT = 0x404D10
+MEMSET_ENTRY = next(start for name, start, *_ in LINKED_RANGES if name == "memset")
+NEXT = 0x405000
+NEXT_SYMBOL = "_ZN7x1entry7runtime4NEXT17h6b462ab609bd49c9E.0"
+HEAP_START = 0x20000000
 # The sections of the read-execute load segment, which `strict.ld` places, the same in both linkers' images: name,
 # type, flags, address, file offset and size. Both are `PROGBITS` and allocated and executable (`AX`).
 CODE_SECTIONS = ((".fixture", 1, 6, 0x400120, 0x120, 0x1C4), (".text", 1, 6, 0x4002F0, 0x2F0, 0x1D9C))
@@ -468,17 +485,20 @@ def check_linked_ranges(data, layout):
 
 
 def check_linked_range_controls(data, image, layout):
-    # Each control flips one byte inside the range it names. The ranges may overlap ("sort divq" lies inside the
-    # "drift::sort prefix"), so a control must make exactly the ranges that contain its byte fail, whatever the
-    # order of LINKED_RANGES, and the named range must be one of them.
+    # Each control flips one byte inside the range it names. The ranges may overlap (the allocator divides lie inside
+    # "__rust_alloc", "sort divq" inside the "drift::sort prefix"), so a control must make exactly the ranges that
+    # contain its byte fail, whatever the order of LINKED_RANGES, and the named range must be one of them.
     controls = (
         ("body", 0x120 + 0x10),
         ("case selector", 0x3BE + 3),
         ("admission", 0x3D1 + 3),
+        ("__rust_alloc", 0x520 + 3),
         ("allocator divq", 0x535 + 2),
         ("allocator divl", 0x53E + 1),
         ("rust_begin_unwind ud2", 0x580 + 1),
+        ("__rust_alloc_zeroed", 0x590 + 3),
         ("memcpy", 0x5E0 + 0x20),
+        ("memset", 0x690),
         ("capacity_overflow", 0x6A0 + 5),
         ("slice_index_fail and panic_bounds_check", 0x6B9),
         ("panic_nounwind_fmt", 0x6D0 + 5),
@@ -512,8 +532,8 @@ def check_linked_range_controls(data, image, layout):
             raise RuntimeError(f"unexpected linked range control failures in {image} for {target}: {failures}")
     print(
         f"{image}: rejected a changed byte in the body, the case selector, the admission bytes, each of the three"
-        " divides, the four panic ranges, memcpy, drift::sort, stable::quicksort, the sort entry prefixes, the"
-        " stack table and the case records"
+        " divides, __rust_alloc, __rust_alloc_zeroed, memcpy, memset, the four panic ranges, the sort entry"
+        " prefixes, drift::sort, stable::quicksort, the stack table and the case records"
     )
 
 
@@ -534,6 +554,60 @@ def check_table_pin_control(data, symbols, expected_table, table_offset, image, 
     else:
         raise RuntimeError(f"linked range check accepted a stack table changed in both copies in {image}")
     print(f"{image}: rejected the table entry for n=95 set to zero in both the expected table and the image")
+
+
+def check_allocator_got_and_cursor(data, symbols, layout):
+    """Check, from the bytes, the GOT word that `rustAllocZeroedReachesMemsetOrReturnsNull` takes as a premise and the
+    file-backed initial word of `NEXT`."""
+    _, _, loads = layout
+    if symbol_address(symbols, ALLOC_ZEROED) != ALLOC_ZEROED_ENTRY:
+        raise ValueError("__rust_alloc_zeroed is not at its fixed address")
+    check_got_transfer(data, loads, MEMSET_JUMP, b"\xff\x25", "GOT jump of __rust_alloc_zeroed", MEMSET_SLOT, "memset",
+                       MEMSET_ENTRY)
+    if symbol_address(symbols, "memset") != MEMSET_ENTRY:
+        raise ValueError("memset's symbol is not at 0x400640")
+    if symbol_address(symbols, NEXT_SYMBOL) != NEXT:
+        raise ValueError("NEXT is not at 0x405000")
+    cursor = load_offset(loads, NEXT, 8, READ_WRITE, "initial NEXT word")
+    if struct.unpack_from("<Q", data, cursor)[0] != HEAP_START:
+        raise ValueError("the initial NEXT word is not 0x20000000")
+
+
+def check_allocator_got_and_cursor_controls(data, symbols, image, layout):
+    # Each control changes one value and must fail at its own condition: one bit of the GOT word, one bit of the jump
+    # displacement, which moves the decoded slot to 0x404d0f, one bit of the initial NEXT word, and the writable
+    # segment's file size, cut so that NEXT lies in its zero-fill part.
+    phoff, headers, loads = layout
+    rw = next(i for i, (kind, flags, _, va, _, _, memsz, _) in enumerate(headers)
+              if kind == 1 and flags == READ_WRITE and va <= NEXT < va + memsz)
+    controls = (
+        ("GOT word", load_offset(loads, MEMSET_SLOT, 8, READ_ONLY, "memset GOT slot"), None,
+         "the GOT slot 0x404d10 does not hold 0x400640"),
+        ("jump displacement", load_offset(loads, MEMSET_JUMP, 6, READ_EXECUTE, "GOT jump of __rust_alloc_zeroed") + 2,
+         None, "the GOT jump of __rust_alloc_zeroed does not read 0x404d10"),
+        ("NEXT initializer", load_offset(loads, NEXT, 8, READ_WRITE, "initial NEXT word") + 3, None,
+         "the initial NEXT word is not 0x20000000"),
+        ("writable segment's file size", phoff + rw * PROGRAM_HEADER.size + 32,
+         struct.pack("<Q", NEXT - headers[rw][3]),
+         "initial NEXT word is outside its expected file-backed load region"),
+    )
+    check_allocator_got_and_cursor(data, symbols, layout)
+    for description, offset, replacement, expected_error in controls:
+        changed = bytearray(data)
+        if replacement is None:
+            changed[offset] ^= 1
+        else:
+            changed[offset : offset + len(replacement)] = replacement
+        try:
+            check_allocator_got_and_cursor(changed, symbols, image_layout(bytes(changed), STACK_SIZE))
+        except ValueError as error:
+            if str(error) != expected_error:
+                raise RuntimeError(
+                    f"unexpected allocator GOT or cursor control failure in {image} for the {description}"
+                ) from error
+        else:
+            raise RuntimeError(f"allocator GOT and cursor check accepted a changed {description} in {image}")
+        print(f"{image}: rejected the changed {description}: {expected_error}")
 
 
 def check_stock_admission(data, table_offset, layout):
@@ -700,8 +774,9 @@ def main():
             check_stub_controls(data, symbols, name, layout)
             check_linked_ranges(data, layout)
             print(
-                f"{name}: body, case selector, admission bytes, divides, panic ranges, memcpy, drift::sort,"
-                " stable::quicksort, sort entry prefixes, stack table and case records match their pinned digests"
+                f"{name}: body, case selector, admission bytes, divides, allocator functions, memcpy, panic ranges,"
+                " sort entry prefixes, drift::sort, stable::quicksort, stack table and case records match their pinned"
+                " digests"
             )
             check_linked_range_controls(data, name, layout)
             check_table_pin_control(data, symbols, expected, table_offset, name, layout)
@@ -711,6 +786,12 @@ def main():
                 " 0x4005e0"
             )
             check_memcpy_call_controls(data, symbols, name, layout)
+            check_allocator_got_and_cursor(data, symbols, layout)
+            print(
+                f"{name}: the jmp *disp(%rip) at 0x4005cf reads the GOT slot 0x404d10, which holds memset's entry"
+                " 0x400640, and the file-backed initial NEXT word at 0x405000 is 0x20000000"
+            )
+            check_allocator_got_and_cursor_controls(data, symbols, name, layout)
             starts = check_call_starts(name, layout, arguments.llvm_objdump)
             print(f"{name}: the only executable sections are the pinned .fixture and .text")
             print(
