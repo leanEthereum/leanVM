@@ -43,12 +43,12 @@ open LeanVM.Guest.B1.Arm (frAt FrOk)
 
 @[expose] public section
 
-/-- **The callees' returned pointers**: per non-final level `opening_message`'s, `squeeze_point_from`'s and
-`level_positions`' (`t1`, `t2`, `tq`), the final level's `opening_message`'s and `level_positions`' (`t`, `tq`), the
-closing rounds'. -/
+/-- **The callees' returned pointers**: per non-final level its sponge pointer at its first round, its rounds'
+returns, `squeeze_point_from`'s and `level_positions`' (`aR`, `ts`, `t2`, `tq`); the final level's sponge pointer,
+rounds' returns, `opening_message`'s and `level_positions`' (`aR`, `ts`, `t`, `tq`); the closing rounds'. -/
 structure OsKidPtrs where
-  mid : ℕ → E × E × E
-  fin : E × E
+  mid : ℕ → E × List E × E × E
+  fin : E × List E × E × E
   ts : List E
 
 /-- The body's `frameAddr`s, their pointers and runs' first values, in body order. -/
@@ -60,16 +60,17 @@ def osFrI (cert : FnId → V → ℕ) (c : OsCfg) (f : FnId) (fp j : ℕ) : ℕ 
 
 /-- **The sponge's pointers of an arm placed at `fp`**: its frame addresses, then the callees' returns `Pk`. -/
 def osPtrsOf (cert : FnId → V → ℕ) (c : OsCfg) (f : FnId) (fp : ℕ) (Pk : OsKidPtrs) : OsPtrs where
-  mid l := (ofK (addressOfIndex (osFrI cert c f fp (2 * l))), (Pk.mid l).1, (Pk.mid l).2.1,
-    ofK (addressOfIndex (osFrI cert c f fp (2 * l + 1))), (Pk.mid l).2.2)
-  fin := (ofK (addressOfIndex (osFrI cert c f fp (2 * c.yrLevel))), Pk.fin.1, Pk.fin.2)
+  mid l := ((Pk.mid l).1, (Pk.mid l).2.1, ofK (addressOfIndex (osFrI cert c f fp (2 * l))), (Pk.mid l).2.2.1,
+    ofK (addressOfIndex (osFrI cert c f fp (2 * l + 1))), (Pk.mid l).2.2.2)
+  fin := (Pk.fin.1, Pk.fin.2.1, ofK (addressOfIndex (osFrI cert c f fp (2 * c.yrLevel))), Pk.fin.2.2.1,
+    Pk.fin.2.2.2)
   ts := Pk.ts
 
-/-- Frame run `j`'s state: each non-final level's message run (the state after its rounds) and positions' run (after its
-query nonce), then the final level's message run. -/
+/-- Frame run `j`'s state: each non-final level's root halves' output run and positions' run (after its query
+nonce), then the final level's message run. -/
 def osFrW (c : OsCfg) (Sp : OsSpD) (j : ℕ) : KeccakState :=
   if j = 2 * c.yrLevel then osMsgInA c Sp c.yrLevel
-  else if j % 2 = 0 then osMsgInA c Sp (j / 2)
+  else if j % 2 = 0 then (Sp.mid (j / 2)).P1 (osLvStA c Sp (j / 2)) 0
   else (Sp.mid (j / 2)).S2 (osLvA c (j / 2)) (osLvStA c Sp (j / 2)) 0
 
 /-- **The frame runs**, each holding its state. -/
@@ -79,12 +80,14 @@ def osFrL (cert : FnId → V → ℕ) (c : OsCfg) (f : FnId) (Sp : OsSpD) (fp : 
 /-- **The callees' returned runs held**: `OsSpMemA` but the parameter pointer and the frame runs. -/
 def OsKidRunsA (rd : Reader) (c : OsCfg) (Sp : OsSpD) : Prop :=
   (∀ l < c.yrLevel,
-    RunHeld rd (Sp.mid l).t1 (osMsgOutA c Sp l) ∧
-      RunHeld rd (Sp.mid l).t2 (spfState (osMsgInA c Sp l) (Sp.mid l).msg (Sp.mid l).n1
-        (osLvA c l).logCols) ∧
-      RunHeld rd (Sp.mid l).tq ((Sp.mid l).S3 (osLvA c l) (osLvStA c Sp l) 0)) ∧
-  RunHeld rd Sp.fin.t (osMsgOutA c Sp c.yrLevel) ∧
-  RunHeld rd Sp.fin.tq (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) ∧
+    (∀ j < (Sp.mid l).pairs.length,
+      PtrAt rd ((Sp.mid l).ts.getD j 0) (osRndStA (Sp.mid l).pairs (osLvStA c Sp l) (j + 1))) ∧
+      PtrAt rd (Sp.mid l).t2 ((Sp.mid l).S2s (osLvA c l) (osLvStA c Sp l) 0) ∧
+      PtrAt rd (Sp.mid l).tq ((Sp.mid l).S3 (osLvA c l) (osLvStA c Sp l) 0)) ∧
+  (∀ j < Sp.fin.pairs.length,
+    PtrAt rd (Sp.fin.ts.getD j 0) (osRndStA Sp.fin.pairs (osLvStA c Sp c.yrLevel) (j + 1))) ∧
+  RunHeld rd Sp.fin.t (osMsgOutA c Sp) ∧
+  PtrAt rd Sp.fin.tq (Sp.fin.S3 (osLvA c c.yrLevel) (osLvStA c Sp c.yrLevel) 0) ∧
   ∀ j < c.yrLog, RunHeld rd (Sp.ts.getD j 0) (osTailStA c Sp (j + 1))
 
 /-! ## The states do not read the pointers -/
@@ -120,14 +123,15 @@ theorem osSpMemA_of {rd : Reader} {cert : FnId → V → ℕ} {c : OsCfg} {f : F
     {Pk : OsKidPtrs} (h0 : PtrAt rd Sp.fs0 Sp.S0) (hfr : MemL rd (osFrL cert c f Sp fp))
     (hk : OsKidRunsA rd c (Sp.withP (osPtrsOf cert c f fp Pk))) :
     OsSpMemA rd c (Sp.withP (osPtrsOf cert c f fp Pk)) := by
-  obtain ⟨hmid, hft, hftq, hts⟩ := hk
+  obtain ⟨hmid, hfr', hft, hftq, hts⟩ := hk
   have hmem : ∀ j < 2 * c.yrLevel + 1, (osFrI cert c f fp j, cellsList (osFrW c Sp j)) ∈ osFrL cert c f Sp fp :=
     fun j hj ↦ List.mem_map.mpr ⟨j, List.mem_range.mpr hj, rfl⟩
-  refine ⟨h0, fun l hl ↦ ⟨?_, (hmid l hl).1, (hmid l hl).2.1, ?_, (hmid l hl).2.2⟩, ?_, hft, hftq, hts⟩
+  refine ⟨h0, fun l hl ↦ ⟨(hmid l hl).1, ?_, (hmid l hl).2.1, ?_, (hmid l hl).2.2⟩, hfr', ?_, hft, hftq, hts⟩
   · have h := runHeld_of_memL hfr (hmem (2 * l) (by omega))
     rw [osFrW, ite_eq_right (by omega), ite_eq_left (by omega), show 2 * l / 2 = l by omega] at h
-    rw [osMsgInA_withP]
-    exact h
+    show StateAt rd _ ((Sp.mid l).P1 (osLvStA c (Sp.withP _) l) 0)
+    rw [osLvStA_withP]
+    exact h.stateAt
   · have h := runHeld_of_memL hfr (hmem (2 * l + 1) (by omega))
     rw [osFrW, ite_eq_right (by omega), ite_eq_right (by omega), show (2 * l + 1) / 2 = l by omega] at h
     show RunHeld rd _ ((Sp.mid l).S2 (osLvA c l) (osLvStA c (Sp.withP _) l) 0)
