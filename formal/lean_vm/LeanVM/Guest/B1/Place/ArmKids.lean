@@ -30,7 +30,7 @@ public import LeanVM.Guest.B1.Place.OsKidsB
 public import LeanVM.Guest.B1.Place.ArmDataDefs
 public import LeanVM.Guest.B1.Fs.LeafPlaced
 public import LeanVM.Guest.B1.Fs.SqueezePointC
-public import LeanVM.Guest.B1.Fs.TailRoundC
+public import LeanVM.Guest.B1.Fs.PlainRoundC
 public import LeanVM.Guest.B1.Common.Demands
 public import LeanVM.Guest.B1.Place.KidsDemT
 import Mathlib.Data.List.GetD

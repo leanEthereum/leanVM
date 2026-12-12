@@ -137,7 +137,7 @@ theorem da_verify_completeAtTBP (hrf : Lift.RunsFit fs cert) {w : LeanVM.Da.Matr
   have hL : 2 ^ wLog w = LeanDa.maxRows := rfl
   have hsl := wSyms_len hw
   rw [opens_eq hw]
-  refine (dv_completeAtB_z fs cert hrf hS hr1 hw.2.1 hL hsl (wDot hw) hbt hbr).mono le_rfl
+  refine (dv_completeAtB_z fs cert hrf hS hr1 hw.2.1 hL hsl (wSyms_top w) (wDot hw) hbt hbr).mono le_rfl
     fun t ht => ⟨dvNH_of_zC ht, fun rd args rets hv => ?_⟩
   obtain ⟨k3, args3, v3, t3, e⟩ := dv_pops hr1 hr ht hv
   rw [e, blobL_pops (fun j tc args' rets' _ htc hv' => blob_pops (hsl j) htc hv') _ 0 k3 args3 [] (by omega) t3 v3,

@@ -2,7 +2,8 @@
   LeanVM.Guest.Exact.Pins
 
   A computed hint pinned by the atoms around it in its block: the next atom (`pinsInverse`), or the
-  `limbs` hints of `fs_pack` and `challenge_lanes`, which the atoms after them and a `KECCAK` pin.
+  `limbs` hints of `fs_pack`, `challenge_lanes` and `pack_pair`, which the atoms around them and a
+  `KECCAK` pin.
 -/
 
 module
@@ -10,6 +11,7 @@ module
 public import LeanVM.Guest.Exact.Atoms
 public import LeanVM.Guest.Word
 import LeanVM.Guest.Value.Tower
+public import LeanVM.Parameters.Field
 public import LeanVM.Guest.Value.KeccakLayout
 
 /-!
@@ -21,15 +23,18 @@ are the atoms before it in its block, nearest first, and `post` the statements a
 has every atom of `pre` and of `Stmt.runAtoms post` (the atoms the block runs after it, past calls,
 up to its first branch or return) on the path too.
 
-`pinsAll` is the check: an `inverse` followed by its `assertNe`, or one of two `limbs` hints of one
-word, each pinned by what the guest does with it:
+`pinsAll` is the check: an `inverse` followed by its `assertNe`, or a `limbs` hint pinned by what
+the guest does with it:
 
 * `pinsTop` (`fs_pack`): `c = (0, 1, 0)`, `m = x·c`, `hint [l] = limbs m`, `assert_in_k l, l`,
   `s = (0, 0, 1)`, `t = s·l`, `u = x + t`, and a `KECCAK` of the run reading `u` (or a copy of
   it), which rejects a nonzero limb `2`: `x + y²·l` has a zero top limb, so `l` is `x`'s top limb,
   the low limb of `m = x·y`;
 * `pinsLane` (`challenge_lanes`): `hint [l] = limbs v`, `w = v + l`, `k = (1, 0, 1)`, `z = w·k`,
-  `assert_in_k l, z`: `(v + l)·y⁻¹` is in `K` only when `l` is `v`'s low limb.
+  `assert_in_k l, z`: `(v + l)·y⁻¹` is in `K` only when `l` is `v`'s low limb;
+* `pinsPairTop`, `pinsPairLow` (`pack_pair`): the same two pins with the atoms found anywhere in the
+  context, the cell's zero top limb from a `KECCAK` of the run reading it or `o + u`, `o` an output
+  of a `KECCAK` without a placed write (`topZero`: an absorb).
 
 `exact_of_pins`, `exact_of_pins_except`, `exact_of_pins_sites`: a path of a body passing the check is
 exact (`exact_of_pinned`, `exact_of_pinned_except`, `exact_of_sites` with the context).
@@ -150,12 +155,63 @@ def pinsLane : Atom → List Stmt → Bool
       decide (l'' = l) && decide (z' = z)
   | _, _ => false
 
+/-- A `KECCAK` without a placed write whose output run holds `o`. -/
+def outCell (o : V) : Atom → Bool
+  | .keccak _ outs f => f.place.isNone && outs.any fun w ↦ decide (w = o)
+  | _ => false
+
+/-- **`u` has a zero top limb by the run**: a `KECCAK` of it reads `u` (or a copy), or reads `o + u`
+for `o` an output of a `KECCAK` of it (an absorb). -/
+def topZero (run : List Atom) (u : V) : Bool :=
+  keccakReads run u || run.any fun b ↦ match b with
+    | .add d o u' => decide (u' = u) && run.any (outCell o) && keccakReads run d
+    | _ => false
+
+/-- An atom of `run` sets `c = w`. -/
+def hasConst (run : List Atom) (c : V) (w : E) : Bool :=
+  run.any fun b ↦ match b with
+    | .const c' w' => decide (c' = c) && decide (w' = w)
+    | _ => false
+
+/-- An `assert_in_k` of `run` names `l`. -/
+def inKOf (run : List Atom) (l : V) : Bool :=
+  run.any fun b ↦ match b with
+    | .assertInK a b' => decide (a = l) || decide (b' = l)
+    | _ => false
+
+/-- **`pack_pair`'s top limb**, the atoms found in the context: `m = x·c` with `c = (0, 1, 0)`
+before the hint `hint [l] = limbs m`; after it `l` asserted in `K`, `t = s·l` with `s = (0, 0, 1)`,
+and `u = x + t` with a zero top limb (`topZero`). -/
+def pinsPairTop (pre : List Atom) : Atom → List Stmt → Bool
+  | .hint (.limbs m [l]), post =>
+    let run := Stmt.runAtoms post
+    inKOf run l && pre.any fun b ↦ match b with
+      | .mul m' x c => decide (m' = m) && hasConst pre c (word 0 1) && run.any fun b ↦ match b with
+        | .add u x' t => decide (x' = x) && topZero run u && run.any fun b ↦ match b with
+          | .mul t' s l' => decide (t' = t) && decide (l' = l) && hasConst run s (word 0 0 1)
+          | _ => false
+        | _ => false
+      | _ => false
+  | _, _ => false
+
+/-- **`pack_pair`'s low limb**, the atoms found in the run after the hint `hint [l] = limbs v`: `l`
+asserted in `K`, `w = v + l`, and `z = w·k` with `k = (1, 0, 1)` and a zero top limb. -/
+def pinsPairLow : Atom → List Stmt → Bool
+  | .hint (.limbs v [l]), post =>
+    let run := Stmt.runAtoms post
+    inKOf run l && run.any fun b ↦ match b with
+      | .add w v' l' => decide (v' = v) && decide (l' = l) && run.any fun b ↦ match b with
+        | .mul z w' k => decide (w' = w) && hasConst run k (word 1 0 1) && topZero run z
+        | _ => false
+      | _ => false
+  | _, _ => false
+
 /-- **The pinned-hint check**: the next atom pins an `inverse` (`pinsInverse`), or a `limbs` hint is
-`fs_pack`'s or `challenge_lanes`'. -/
+`fs_pack`'s, `challenge_lanes`' or `pack_pair`'s. -/
 def pinsAll (pre : List Atom) (a : Atom) (post : List Stmt) : Bool :=
   (match post with
     | .atom b :: _ => pinsInverse a b
-    | _ => false) || pinsTop pre a post || pinsLane a post
+    | _ => false) || pinsTop pre a post || pinsLane a post || pinsPairTop pre a post || pinsPairLow a post
 
 end
 end LeanVM.Guest.Core
@@ -174,32 +230,24 @@ theorem exact_of_not_computed {rd : Reader} {σ : Val} : ∀ {a : Atom}, isCompu
   | .const .., _ | .add .., _ | .mul .., _ | .copy .., _ | .load .., _ | .assertEq .., _ | .assertNe .., _
   | .rangeCheck .., _ | .assertInK .., _ | .keccak .., _ | .touch .., _ | .frameAddr .., _ => trivial
 
-/-! ## The algebra of the two `limbs` pins -/
+/-! ## The algebra of the `limbs` pins -/
+
+private theorem word_y : word 0 1 = y := rfl
+
+private theorem word_y_sq : word 0 0 1 = y * y := by rw [y_mul_y]; rfl
+
+private theorem word_y_inv : word 1 0 1 = y⁻¹ := by rw [y_inv]; rfl
 
 /-- `x·y`'s low limb is `x`'s top limb. -/
-theorem mul_y_limb0' (x : E) : (x * word 0 1).limb 0 = x.limb 2 := by
-  rw [eq_ofLimbs x, word, mul_limbs]
-  simp [K.ofBits_zero, K.ofBits_one]
+theorem mul_y_limb0 (x : E) : (x * y).limb 0 = x.limb 2 := by
+  conv_lhs => rw [eq_ofLimbs x, ofLimbs_mul_y]
+  rfl
 
-/-- A word of `K` added at `y²` makes the top limb zero only as `x`'s top limb. -/
-theorem top_pin {x l : E} (hl : IsInK l) (hz : (x + word 0 0 1 * l).limb 2 = 0) :
-    l = ofK (x.limb 2) := by
-  obtain ⟨h1, h2⟩ := hl
-  rw [eq_ofLimbs l, h1, h2, word, mul_limbs, eq_ofLimbs x, add_limbs] at hz
-  simp only [ofLimbs_limb2, K.ofBits_zero, K.ofBits_one] at hz
-  have hz' : x.limb 2 + l.limb 0 = 0 := by simpa using hz
-  rw [eq_ofLimbs l, h1, h2, ofK_eq_ofLimbs, k_add_eq_zero_iff.mp hz']
-
-/-- `(v + l)·(1 + y²)` in `K`, `l` in `K`, makes `l` the low limb of `v`. -/
-theorem lane_pin {v l : E} (hl : IsInK l) (hz : IsInK ((v + l) * word 1 0 1)) :
-    l = ofK (v.limb 0) := by
-  obtain ⟨h1, h2⟩ := hl
-  have h := hz.2
-  rw [eq_ofLimbs v, eq_ofLimbs l, h1, h2, add_limbs, word, mul_limbs] at h
-  simp only [ofLimbs_limb2, K.ofBits_zero, K.ofBits_one] at h
-  have hc : v.limb 2 + v.limb 2 = 0 := k_add_eq_zero_iff.mpr rfl
-  have h' : v.limb 0 + l.limb 0 = 0 := by simpa [add_assoc, hc] using h
-  rw [eq_ofLimbs l, h1, h2, ofK_eq_ofLimbs, k_add_eq_zero_iff.mp h']
+/-- `(v + l)·y⁻¹`, `l` in `K`, has a zero top limb only when `l` is `v`'s low limb. -/
+theorem lane_pin {v l : E} (hl : IsInK l) (hz : ((v + l) * word 1 0 1).limb 2 = 0) : l = ofK (v.limb 0) := by
+  obtain ⟨c, rfl⟩ := (isInK_iff l).mp hl
+  rw [word_y_inv, add_ofK_mul_y_inv, ofLimbs_limb2] at hz
+  rw [k_add_eq_zero_iff.mp hz]
 
 /-- A `KECCAK` that holds reads cells with zero top limbs. -/
 theorem keccakHolds_tops {f : KeccakFlags} {ins outs : List E} (h : KeccakHolds f ins outs) :
@@ -237,21 +285,126 @@ theorem keccakReads_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr :
       exact readsCell_top hr' (hh b' hb')
     | _ => simp at hr
 
-/-- `fs_pack`'s top-limb hint is exact when the atoms around it hold and its packed cell's top
-limb is zero. -/
+/-- An output cell of a holding `KECCAK` without a placed write has a zero top limb. -/
+theorem outCell_top {rd : Reader} {σ : Val} {o : V} {b : Atom} (hr : outCell o b = true) (hb : b.Holds rd σ) :
+    (σ o).limb 2 = 0 := by
+  cases b with
+  | keccak ins outs f =>
+    obtain ⟨-, hlen, input, -, hw⟩ := hb
+    simp only [outCell, Bool.and_eq_true, Option.isNone_iff_eq_none, List.any_eq_true, decide_eq_true_eq] at hr
+    obtain ⟨hp, w, hw', rfl⟩ := hr
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hw'
+    have h13 : f.written ≤ 13 := by unfold KeccakFlagBits.written; split_ifs <;> omega
+    have hi' : i < f.written := by rw [hlen] at hi; exact hi
+    simp only [KeccakWrites, hp] at hw
+    have e := hw ⟨i, by omega⟩ hi'
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi, Option.map_some,
+      Option.getD_some] at e
+    rw [e]
+    simp [cellsOfState]
+  | _ => simp [outCell] at hr
+
+/-- A word `topZero` names has a zero top limb, the atoms of the run holding. -/
+theorem topZero_top {rd : Reader} {σ : Val} {run : List Atom} {u : V} (hr : topZero run u = true)
+    (hh : ∀ b ∈ run, b.Holds rd σ) : (σ u).limb 2 = 0 := by
+  simp only [topZero, Bool.or_eq_true, List.any_eq_true] at hr
+  rcases hr with hr | ⟨b, hb, hr⟩
+  · exact keccakReads_top hr hh
+  · cases b with
+    | add d o u' =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at hr
+      obtain ⟨⟨rfl, b', hb', ho⟩, hd⟩ := hr
+      have e : σ d = σ o + σ u' := hh _ hb
+      have h1 := keccakReads_top hd hh
+      rw [e, limb_add, outCell_top ho (hh b' hb'), zero_add] at h1
+      exact h1
+    | _ => simp at hr
+
+theorem hasConst_eq {rd : Reader} {σ : Val} {run : List Atom} {c : V} {w : E} (h : hasConst run c w = true)
+    (hh : ∀ b ∈ run, b.Holds rd σ) : σ c = w := by
+  simp only [hasConst, List.any_eq_true] at h
+  obtain ⟨b, hb, h⟩ := h
+  cases b with
+  | const c' w' =>
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+    obtain ⟨rfl, rfl⟩ := h
+    exact hh _ hb
+  | _ => simp at h
+
+theorem inKOf_isInK {rd : Reader} {σ : Val} {run : List Atom} {l : V} (h : inKOf run l = true)
+    (hh : ∀ b ∈ run, b.Holds rd σ) : IsInK (σ l) := by
+  simp only [inKOf, List.any_eq_true] at h
+  obtain ⟨b, hb, h⟩ := h
+  cases b with
+  | assertInK a b' =>
+    have hk : IsInK (σ a) ∧ IsInK (σ b') := hh _ hb
+    simp only [Bool.or_eq_true, decide_eq_true_eq] at h
+    rcases h with rfl | rfl
+    · exact hk.1
+    · exact hk.2
+  | _ => simp at h
+
+/-- **A top-limb hint is exact**: `m = x·y`, `l` in `K` and `x + y²·l` with a zero top limb. -/
 theorem top_exact {rd : Reader} {σ : Val} {m x c l s t u : V} (hm : σ m = σ x * σ c) (hc : σ c = word 0 1)
     (hl : IsInK (σ l)) (hs : σ s = word 0 0 1) (ht : σ t = σ s * σ l) (hu : σ u = σ x + σ t)
     (hz : (σ u).limb 2 = 0) : (Atom.hint (.limbs m [l])).Exact rd σ := by
-  rw [hu, ht, hs] at hz
+  rw [hu, ht, hs, word_y_sq] at hz
   show [σ l] = [ofK ([(σ m).limb 0, (σ m).limb 1, (σ m).limb 2].getD 0 0)]
-  rw [List.getD_cons_zero, hm, hc, mul_y_limb0', top_pin hl hz]
+  rw [List.getD_cons_zero, hm, hc, word_y, mul_y_limb0, (top_pin_iff _ _).mp ⟨hl, hz⟩]
 
-/-- `challenge_lanes`' low-limb hint is exact when the atoms after it hold. -/
+/-- **A low-limb hint is exact**: `l` in `K` and `(v + l)·y⁻¹` with a zero top limb. -/
 theorem lane_exact {rd : Reader} {σ : Val} {v l w k z : V} (hw : σ w = σ v + σ l) (hk : σ k = word 1 0 1)
-    (hz : σ z = σ w * σ k) (hin : IsInK (σ l) ∧ IsInK (σ z)) : (Atom.hint (.limbs v [l])).Exact rd σ := by
-  rw [hz, hw, hk] at hin
+    (hz : σ z = σ w * σ k) (hl : IsInK (σ l)) (h2 : (σ z).limb 2 = 0) : (Atom.hint (.limbs v [l])).Exact rd σ := by
+  rw [hz, hw, hk] at h2
   show [σ l] = [ofK ([(σ v).limb 0, (σ v).limb 1, (σ v).limb 2].getD 0 0)]
-  rw [List.getD_cons_zero, lane_pin hin.1 hin.2]
+  rw [List.getD_cons_zero, lane_pin hl h2]
+
+/-- `pinsPairTop` pins its hint. -/
+theorem pinsPairTop_exact {rd : Reader} {σ : Val} {pre : List Atom} {a : Atom} {post : List Stmt}
+    (h : pinsPairTop pre a post = true) (hpre : ∀ b ∈ pre, b.Holds rd σ)
+    (hrun : ∀ b ∈ Stmt.runAtoms post, b.Holds rd σ) (rd' : Reader) : a.Exact rd' σ := by
+  unfold pinsPairTop at h
+  split at h
+  · simp only [Bool.and_eq_true, List.any_eq_true] at h
+    obtain ⟨hl, b, hb, h⟩ := h
+    cases b with
+    | mul m' x c =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+      obtain ⟨⟨rfl, hc⟩, b, hb2, h⟩ := h
+      cases b with
+      | add u x' t =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+        obtain ⟨⟨rfl, hz⟩, b, hb3, h⟩ := h
+        cases b with
+        | mul t' s l' =>
+          simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+          obtain ⟨⟨rfl, rfl⟩, hs⟩ := h
+          exact top_exact (hpre _ hb) (hasConst_eq hc hpre) (inKOf_isInK hl hrun) (hasConst_eq hs hrun) (hrun _ hb3)
+            (hrun _ hb2) (topZero_top hz hrun)
+        | _ => simp at h
+      | _ => simp at h
+    | _ => simp at h
+  · simp at h
+
+/-- `pinsPairLow` pins its hint. -/
+theorem pinsPairLow_exact {rd : Reader} {σ : Val} {a : Atom} {post : List Stmt} (h : pinsPairLow a post = true)
+    (hrun : ∀ b ∈ Stmt.runAtoms post, b.Holds rd σ) (rd' : Reader) : a.Exact rd' σ := by
+  unfold pinsPairLow at h
+  split at h
+  · simp only [Bool.and_eq_true, List.any_eq_true] at h
+    obtain ⟨hl, b, hb, h⟩ := h
+    cases b with
+    | add w v' l' =>
+      simp only [Bool.and_eq_true, decide_eq_true_eq, List.any_eq_true] at h
+      obtain ⟨⟨rfl, rfl⟩, b, hb2, h⟩ := h
+      cases b with
+      | mul z w' k =>
+        simp only [Bool.and_eq_true, decide_eq_true_eq] at h
+        obtain ⟨⟨rfl, hk⟩, hz⟩ := h
+        exact lane_exact (hrun _ hb) (hasConst_eq hk hrun) (hrun _ hb2) (inKOf_isInK hl hrun) (topZero_top hz hrun)
+      | _ => simp at h
+    | _ => simp at h
+  · simp at h
 
 /-- **A hint passing `pinsAll` is exact**, on any reader, when the atoms before it and those its
 block runs after it hold. -/
@@ -259,7 +412,7 @@ theorem pinsAll_exact {rd : Reader} {σ : Val} {pre : List Atom} {a : Atom} {pos
     (h : pinsAll pre a post = true) (hpre : ∀ b ∈ pre, b.Holds rd σ)
     (hpost : ∀ b ∈ Stmt.runAtoms post, b.Holds rd σ) (rd' : Reader) : a.Exact rd' σ := by
   simp only [pinsAll, Bool.or_eq_true] at h
-  rcases h with (h | h) | h
+  rcases h with (((h | h) | h) | h) | h
   · split at h
     · rename_i b rest
       cases a with
@@ -282,7 +435,8 @@ theorem pinsAll_exact {rd : Reader} {σ : Val} {pre : List Atom} {a : Atom} {pos
       obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨e1, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩, e8⟩, e9⟩, e10⟩, hk⟩ := h
       subst e1 e2 e3 e4 e5 e6 e7 e8 e9 e10
       have hz := keccakReads_top hk fun b hb ↦ hpost b (by simp [Stmt.runAtoms, hb])
-      exact top_exact (hpre _ List.mem_cons_self) (hpre _ (List.mem_cons_of_mem _ List.mem_cons_self)) (hpost _ List.mem_cons_self).1 (hpost _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      exact top_exact (hpre _ List.mem_cons_self) (hpre _ (List.mem_cons_of_mem _ List.mem_cons_self))
+        (hpost _ List.mem_cons_self).1 (hpost _ (List.mem_cons_of_mem _ List.mem_cons_self))
         (hpost _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
         (hpost _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))) hz
     · simp at h
@@ -291,9 +445,12 @@ theorem pinsAll_exact {rd : Reader} {σ : Val} {pre : List Atom} {a : Atom} {pos
     · simp only [Bool.and_eq_true, decide_eq_true_eq] at h
       obtain ⟨⟨⟨⟨⟨⟨e1, e2⟩, e3⟩, e4⟩, e5⟩, e6⟩, e7⟩ := h
       subst e1 e2 e3 e4 e5 e6 e7
-      exact lane_exact (hpost _ List.mem_cons_self) (hpost _ (List.mem_cons_of_mem _ List.mem_cons_self)) (hpost _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-        (hpost _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
+      have hin := hpost _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+      exact lane_exact (hpost _ List.mem_cons_self) (hpost _ (List.mem_cons_of_mem _ List.mem_cons_self))
+        (hpost _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))) hin.1 hin.2.2
     · simp at h
+  · exact pinsPairTop_exact h hpre hpost rd'
+  · exact pinsPairLow_exact h hpost rd'
 
 /-! ## On a path -/
 

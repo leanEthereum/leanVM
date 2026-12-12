@@ -27,9 +27,9 @@ import Clean.Circuit.Basic
 
 Each callee's only caller is `verify_sub` (`Res.termCallers_all`), at one site (`vs_vt_sites`,
 `vs_vk_sites`), and `verify_sub`'s values at its honest instance (`vs_valsI`) give
-what the callee's instance needs of its arguments: `verify_tables`' cursor `cursor@2` with room for
+what the callee's instance needs of its arguments: `verify_tables`' cursor `cursor@1` with room for
 its reads and its table sumcheck's depth, returned by it (`VtQ`), and its precondition (`VtPQ`);
-`verify_keccak`'s `tau_keccak_g` and its cursor `cursor@3` with room for its reads (`VkQ`).
+`verify_keccak`'s `tau_keccak_g` and its cursor `cursor@2` with room for its reads (`VkQ`).
 -/
 
 namespace LeanVM.Guest.EndExec

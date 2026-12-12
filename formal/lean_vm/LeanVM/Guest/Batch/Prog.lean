@@ -151,7 +151,12 @@ theorem runD_bind {α β : Type} (f : α → VerifierProgram β) :
   | .commit ht w rr k, ⟨sp, [], os, roots⟩ => rfl
   | .commit ht w rr k, ⟨sp, [x0], os, roots⟩ => rfl
   | .commit ht w rr k, ⟨⟨st, pe, some c⟩, x0 :: x1 :: xs, os, roots⟩ => rfl
-  | .commit ht w rr k, ⟨⟨st, pe, none⟩, x0 :: x1 :: xs, os, roots⟩ => runD_bind f k _
+  | .commit ht w rr k, ⟨⟨st, pe, none⟩, x0 :: x1 :: xs, os, roots⟩ => by
+    by_cases hk : x0.limb 2 = 0 ∧ x1.limb 2 = 0
+    · simp only [runD, VerifierProgram.bind, B1.runTyped, hk, and_self, ↓reduceIte]
+      exact runD_bind f k _
+    · simp only [runD, VerifierProgram.bind, B1.runTyped, hk, ↓reduceIte]
+      rfl
   | .query i ps k, s => by
     rcases h : s.roots[i]? with _ | ⟨root, height, width, row⟩ <;>
       rcases hs : s.openings with _ | ⟨phase, rest⟩
@@ -228,21 +233,6 @@ theorem rsRun_ground : ∀ (rounds : List (E × E)) (claim : E) {sp : Sponge}, s
     (rsRun rounds claim sp).2.ground = none
   | [], _, _, hg => hg
   | _ :: rest, _, _, _ => rsRun_ground rest _ (sq_ground _)
-
-/-- The proof of work on a nonce: the nonce absorbed and permuted, its third lane checked. -/
-theorem runD_grind_bind {β : Type} {bits : ℕ} (hb : bits ≠ 0) (f : Unit → VerifierProgram β)
-    {sp : Sponge} (hg : sp.ground = none) (n : E) (rest : List E) (os : List (List Opening))
-    (roots : List (Digest256 × ℕ × ℕ × ℕ)) :
-    runD (VerifierProgram.grindProofOfWork bits >>= f) ⟨sp, n :: rest, os, roots⟩ =
-      if powOk bits (powStep keccakF1600 sp n).1 then
-        runD (f ()) ⟨(powStep keccakF1600 sp n).2, rest, os, roots⟩
-      else none := by
-  obtain ⟨st, pe, g⟩ := sp
-  cases hg
-  unfold VerifierProgram.grindProofOfWork
-  simp only [hb, ↓reduceIte]
-  rw [show (VerifierProgram.grind bits (VerifierProgram.ret ()) >>= f) = .grind bits (f ()) from rfl,
-    runD_grind]
 
 theorem runsTo_sampleE (sp : Sponge) : RunsTo VerifierProgram.sampleChallenge sp [] (sq sp).1 (sq
     sp).2 :=
@@ -374,7 +364,6 @@ theorem noCommitA_sumcheckRounds : ∀ (roundCount : ℕ) (claim : E),
     simp only [sumcheckRoundsProgram, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
     exact B1.NoCommitA.bind B1.noCommitA_readE fun _ ↦
       B1.NoCommitA.bind B1.noCommitA_readE fun _ ↦
-      B1.NoCommitA.bind (B1.noCommitA_grind _) fun _ ↦
       B1.NoCommitA.bind B1.noCommitA_sampleE fun _ ↦
       B1.NoCommitA.bind (noCommitA_sumcheckRounds n _) fun _ ↦ trivial
 
@@ -382,8 +371,7 @@ theorem noCommitA_batchingAfterChildren (check : BytecodeClaim → Prop) (byteco
     (children : List ChildClaims) :
     B1.NoCommitA (batchingAfterChildren check bytecode children) := by
   simp only [batchingAfterChildren, VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  exact B1.NoCommitA.bind (B1.noCommitA_grind _) fun _ ↦
-    B1.NoCommitA.bind B1.noCommitA_sampleE fun _ ↦
+  exact B1.NoCommitA.bind B1.noCommitA_sampleE fun _ ↦
     B1.NoCommitA.bind (noCommitA_sumcheckRounds _ _) fun _ ↦
     B1.NoCommitA.bind B1.noCommitA_readE fun _ ↦
     B1.NoCommitA.bind (by unfold VerifierProgram.require; split <;> trivial) fun _ ↦ trivial
@@ -420,10 +408,8 @@ theorem runProof_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
         (B1.streamBytes (batchingStream cs h))) = true ↔
       ∃ d, batchCore cs h = some d ∧ d.Holds bytecode := by
   have hstream : batchingStream cs h = childCountCells cs.length ++ (cs.flatMap childCells ++
-      (h.lambdaGrindNonce :: (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++
-        [h.finalBytecodeValue]))) := by
-    simp only [batchingStream, cellsBeforeChallenge, lambdaGrindNonceCells_eq, sumcheckRoundCells_eq,
-      List.append_assoc, List.cons_append, List.nil_append]
+      (h.sumcheckMessages.flatMap (fun g ↦ [g.1, g.2]) ++ [h.finalBytecodeValue])) := by
+    simp only [batchingStream, cellsBeforeChallenge, sumcheckRoundCells_eq, List.append_assoc]
   rw [(noCommitA_boundedBatching M bytecode).runProof_streamBytes]
   show (match runD (boundedBatchingProgram M bytecode) ⟨⟨batchSeed, [], none⟩, batchingStream cs h, [], []⟩ with
       | some (true, s) => s.stream.isEmpty && s.openings.isEmpty
@@ -432,18 +418,14 @@ theorem runProof_batchAny {M : ℕ} (hM : M ≤ 2 ^ 64 - 1) {bytecode : List K}
       (cs.flatMap childCells) := obsAll_append _ _ _
   rw [hstream, boundedBatchingProgram, runD_bind_of_runsTo (runsTo_readCount hM hn rfl), batchingProgram,
     runD_bind_of_runsTo (runsTo_readChildren hs ((obsAll_ground _ _).trans rfl)), ← hsp,
-    batchingAfterChildren, runD_grind_bind (by decide) _ (batchSponge_ground cs), batch_eq']
-  rw [show powStep keccakF1600 (batchSponge cs) h.lambdaGrindNonce = powB cs h from rfl]
-  by_cases hp : powOk batchLambdaGrindBits (powB cs h).1
-  · simp only [hp, ↓reduceIte]
-    rw [← List.nil_append (List.flatMap _ _ ++ _),
-      runD_bind_of_runsTo (runsTo_sampleE _),
-      runD_bind_of_runsTo (runsTo_roundsProg h.sumcheckMessages _ (sq_ground _) hr),
-      ← List.append_nil [h.finalBytecodeValue],
-      runD_bind_of_runsTo (runsTo_readE (rsRun_ground _ _ (sq_ground _)) _), runD_require_true]
-    simp only [lambdasB, claimB, spB, sqL]
-    split_ifs <;> simp_all
-  · simp only [hp, Bool.false_eq_true, ↓reduceIte, reduceCtorEq, false_and, exists_false]
+    batchingAfterChildren, batch_eq']
+  rw [← List.nil_append (List.flatMap _ _ ++ _),
+    runD_bind_of_runsTo (runsTo_sampleE _),
+    runD_bind_of_runsTo (runsTo_roundsProg h.sumcheckMessages _ (sq_ground _) hr),
+    ← List.append_nil [h.finalBytecodeValue],
+    runD_bind_of_runsTo (runsTo_readE (rsRun_ground _ _ (sq_ground _)) _), runD_require_true]
+  simp only [lambdasB, claimB, spB, sqL]
+  split_ifs <;> simp_all
 
 end
 end LeanVM.Guest.Batch

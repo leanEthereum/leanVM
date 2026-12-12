@@ -73,7 +73,7 @@ theorem paddedKeyInput_eq (values : List UInt8) :
 `0^40 ‖ values`. -/
 def honestGrid (values : List UInt8) (k : ℕ) : E :=
   E.ofLimbs (K.ofLane (littleEndianLane (paddedKeyInput values) (2 * k + 4)))
-    (K.ofLane (littleEndianLane (paddedKeyInput values) (2 * k + 5)))
+    (K.ofLane (littleEndianLane (paddedKeyInput values) (2 * k + 5))) 0
 
 /-- Byte `r` of the honest grid's cell `k`: byte `32 + 16 k + r` of the padded input. -/
 theorem honestGrid_byte (values : List UInt8) (k : ℕ) {r : ℕ} (hr : r < 16) :
@@ -93,8 +93,8 @@ theorem gridValue_honest {values : List UInt8} {n i : ℕ} (hn : values.length =
     gridValue (honestGrid values) i = (values.drop (18 * i)).take 18 := by
   set m := (8 + 18 * i) / 16
   have hc : 2 * ((4 + i) % 8) + 16 * m = 8 + 18 * i := by omega
-  refine ext_getD (by simp [gridValue, placedBytes, cellBytes, K.toBytes, hn]; omega) fun j hj ↦ ?_
-  have hj18 : j < 18 := by simp [gridValue, placedBytes, cellBytes, K.toBytes] at hj; omega
+  refine ext_getD (by simp [gridValue, placedBytes, K.toBytes, hn]; omega) fun j hj ↦ ?_
+  have hj18 : j < 18 := by simp [gridValue, placedBytes, K.toBytes] at hj; omega
   have hpk : (paddedKeyInput values).getD (40 + 18 * i + j) 0 = values.getD (18 * i + j) 0 := by
     rw [paddedKeyInput_eq, getD_padBytes _ (by simp [rate, hn]; omega)]
     simp only [List.length_append, List.length_replicate, hn]
@@ -107,7 +107,7 @@ theorem gridValue_honest {values : List UInt8} {n i : ℕ} (hn : values.length =
   have hL : (gridValue (honestGrid values) i).getD j 0 =
       (cellBytes (honestGrid values m) ++ cellBytes (honestGrid values (m + 1))).getD
         (2 * ((4 + i) % 8) + j) 0 := by
-    simp [gridValue, placedBytes, List.getD_eq_getElem?_getD, hj18, List.getElem?_drop, m]
+    simp [gridValue, placedBytes, cellBytes, List.getD_eq_getElem?_getD, hj18, List.getElem?_drop, m]
   rw [hL, hR, ← hpk]
   by_cases h16 : 2 * ((4 + i) % 8) + j < 16
   · rw [getD_append_left' (by simp [cellBytes, K.toBytes]; omega), honestGrid_byte _ _ h16]
@@ -161,7 +161,7 @@ theorem honestGrid_hint (values : List UInt8) {k : ℕ} (hk : 1 ≤ k)
 
 /-- **The grid's first cell**: the address word zero, then the first edge. -/
 theorem honestGrid_zero {values : List UInt8} (hv : 8 ≤ values.length) :
-    honestGrid values 0 = E.ofLimbs 0 (((Prover.keyGrid values).2.getD 0 0).limb 0) := by
+    honestGrid values 0 = E.ofLimbs 0 (((Prover.keyGrid values).2.getD 0 0).limb 0) 0 := by
   have h5 : littleEndianLane (paddedKeyInput values) 5 = littleEndianLane values 0 :=
     lane_paddedKeyInput values (l := 0) (by omega)
   have h4 : littleEndianLane (paddedKeyInput values) 4 = 0 := by
@@ -176,7 +176,7 @@ theorem honestGrid_zero {values : List UInt8} (hv : 8 ≤ values.length) :
 /-- **The edge cell where the values end halfway**: the second edge, then the padding's `0x01`. -/
 theorem honestGrid_edge {values : List UInt8} {k : ℕ} (hk : 16 * k = values.length)
     (hroom : 40 + values.length + 8 < rate * ((40 + values.length) / rate + 1)) (hk0 : 0 < k) :
-    honestGrid values k = E.ofLimbs (((Prover.keyGrid values).2.getD 1 0).limb 0) (K.ofBits 1) := by
+    honestGrid values k = E.ofLimbs (((Prover.keyGrid values).2.getD 1 0).limb 0) (K.ofBits 1) 0 := by
   have h4 : littleEndianLane (paddedKeyInput values) (2 * k + 4) = littleEndianLane values (2 * k - 1) := by
     rw [show 2 * k + 4 = 2 * k - 1 + 5 by omega]
     exact lane_paddedKeyInput values (by omega)
