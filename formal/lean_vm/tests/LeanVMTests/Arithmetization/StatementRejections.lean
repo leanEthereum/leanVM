@@ -192,7 +192,7 @@ theorem wrong_lane_witness :
 
 /-- The memory block with its index column shifted by one row. -/
 def memRowArrShift (i : Fin (2 ^ 16)) : Array K :=
-  rawRow (⟨#v[(walkImage kOut i).limb 0, (walkImage kOut i).limb 1],
+  rawRow (⟨#v[(walkImage kOut i).limb 0, (walkImage kOut i).limb 1, (walkImage kOut i).limb 2],
     addressOfIndex (i + 1), memCnt i⟩ : MemRow K)
 
 /-- The index column is fixed (§6.5): rows whose row `0` carries `g^1` disagree with the memory
