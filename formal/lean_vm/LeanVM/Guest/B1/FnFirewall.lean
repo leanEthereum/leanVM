@@ -15,105 +15,27 @@ import LeanVM.Guest.B1.Whir.LqSound
 import LeanVM.Guest.B1.Whir.LrSound
 import LeanVM.Guest.B1.Sig.Bytes
 import LeanVM.Guest.B1.Sig.Codeword
-import LeanVM.Guest.B1.Sig.CodewordComplete
-import LeanVM.Guest.B1.Sig.CompleteBasic
-import LeanVM.Guest.B1.Sig.CompleteKit
-import LeanVM.Guest.B1.Sig.CwComplete
-import LeanVM.Guest.B1.Sig.CwKeep
 import LeanVM.Guest.B1.Sig.Decide
-import LeanVM.Guest.B1.Sig.Digest80
 import LeanVM.Guest.B1.Sig.Frame
-import LeanVM.Guest.B1.Sig.FwdComplete
 import LeanVM.Guest.B1.Sig.InterfaceP
-import LeanVM.Guest.B1.Sig.KMsgComplete
-import LeanVM.Guest.B1.Sig.KeccakMsg
-import LeanVM.Guest.B1.Sig.Merkle
-import LeanVM.Guest.B1.Sig.MerkleComplete
-import LeanVM.Guest.B1.Sig.SeqComplete
 import LeanVM.Guest.B1.Sig.Shapes
-import LeanVM.Guest.B1.Sig.Shifts
-import LeanVM.Guest.B1.Sig.SpWotsCompleteStmt
-import LeanVM.Guest.B1.Sig.SpWotsGroups
-import LeanVM.Guest.B1.Sig.SpWotsLayout
-import LeanVM.Guest.B1.Sig.SpWotsLinks
-import LeanVM.Guest.B1.Sig.SpWotsLinks0
-import LeanVM.Guest.B1.Sig.SpWotsLinks1
-import LeanVM.Guest.B1.Sig.SpWotsLinks2
-import LeanVM.Guest.B1.Sig.SpWotsLinks3
-import LeanVM.Guest.B1.Sig.SpWotsLinks4
-import LeanVM.Guest.B1.Sig.SpWotsLinks5
-import LeanVM.Guest.B1.Sig.SpWotsLinksAll
-import LeanVM.Guest.B1.Sig.SpWotsRef
-import LeanVM.Guest.B1.Sig.SpWotsSound
-import LeanVM.Guest.B1.Sig.SpWotsT
-import LeanVM.Guest.B1.Sig.SphincsAdrs
-import LeanVM.Guest.B1.Sig.SphincsBottomComplete
-import LeanVM.Guest.B1.Sig.SphincsBridge
-import LeanVM.Guest.B1.Sig.SphincsBridgeCells
-import LeanVM.Guest.B1.Sig.SphincsBytes
-import LeanVM.Guest.B1.Sig.SphincsBytesComplete
-import LeanVM.Guest.B1.Sig.SphincsComplete
-import LeanVM.Guest.B1.Sig.SphincsCompleteBlocks
-import LeanVM.Guest.B1.Sig.SphincsCompleteConv
-import LeanVM.Guest.B1.Sig.SphincsCompleteHolds
-import LeanVM.Guest.B1.Sig.SphincsCompleteSpec
-import LeanVM.Guest.B1.Sig.SphincsData
-import LeanVM.Guest.B1.Sig.SphincsDigestComplete
-import LeanVM.Guest.B1.Sig.SphincsDigestT
-import LeanVM.Guest.B1.Sig.SphincsFields
-import LeanVM.Guest.B1.Sig.SphincsFieldsComplete
-import LeanVM.Guest.B1.Sig.SphincsForsComplete
-import LeanVM.Guest.B1.Sig.SphincsForsT
-import LeanVM.Guest.B1.Sig.SphincsGlue
-import LeanVM.Guest.B1.Sig.SphincsHash
-import LeanVM.Guest.B1.Sig.SphincsHtComplete
-import LeanVM.Guest.B1.Sig.SphincsLayersComplete
-import LeanVM.Guest.B1.Sig.SphincsLoads
-import LeanVM.Guest.B1.Sig.SphincsPathComplete
-import LeanVM.Guest.B1.Sig.SphincsSig
-import LeanVM.Guest.B1.Sig.SphincsSound
-import LeanVM.Guest.B1.Sig.SphincsSoundAddrs
-import LeanVM.Guest.B1.Sig.SphincsSoundBlocks
-import LeanVM.Guest.B1.Sig.SphincsSoundDigest
-import LeanVM.Guest.B1.Sig.SphincsSoundFors
-import LeanVM.Guest.B1.Sig.SphincsSoundHt
-import LeanVM.Guest.B1.Sig.SphincsSoundKey
-import LeanVM.Guest.B1.Sig.SphincsSoundLayer
-import LeanVM.Guest.B1.Sig.SphincsSoundPath
-import LeanVM.Guest.B1.Sig.SphincsSoundWots
-import LeanVM.Guest.B1.Sig.SphincsStagesComplete
-import LeanVM.Guest.B1.Sig.SphincsT
-import LeanVM.Guest.B1.Sig.SphincsTopComplete
-import LeanVM.Guest.B1.Sig.WotsArm
-import LeanVM.Guest.B1.Sig.WotsComplete
-import LeanVM.Guest.B1.Sig.WotsCongr
-import LeanVM.Guest.B1.Sig.WotsGroup
-import LeanVM.Guest.B1.Sig.WotsGroupComplete
-import LeanVM.Guest.B1.Sig.WotsSound
-import LeanVM.Guest.B1.Sig.WotsT
-import LeanVM.Guest.B1.Sig.XmssAddr
-import LeanVM.Guest.B1.Sig.XmssBound
-import LeanVM.Guest.B1.Sig.XmssCore
-import LeanVM.Guest.B1.Sig.XmssGroups
-import LeanVM.Guest.B1.Sig.XmssScheme
-import LeanVM.Guest.B1.Sig.XmssSegArms
-import LeanVM.Guest.B1.Sig.XmssSegCodeC
-import LeanVM.Guest.B1.Sig.XmssSegComplete
-import LeanVM.Guest.B1.Sig.XmssSegCoreC
-import LeanVM.Guest.B1.Sig.XmssSegCwC
-import LeanVM.Guest.B1.Sig.XmssSegData
-import LeanVM.Guest.B1.Sig.XmssSegDigestC
-import LeanVM.Guest.B1.Sig.XmssSegEnds
-import LeanVM.Guest.B1.Sig.XmssSegLeafC
-import LeanVM.Guest.B1.Sig.XmssSegPath
-import LeanVM.Guest.B1.Sig.XmssSegPathC
-import LeanVM.Guest.B1.Sig.XmssSegSound
-import LeanVM.Guest.B1.Sig.XmssSegStepC
-import LeanVM.Guest.B1.Sig.XmssSegT
-import LeanVM.Guest.B1.Sig.XmssSegWinSpec
-import LeanVM.Guest.B1.Sig.XmssStep
-import LeanVM.Guest.B1.Sig.XmssT
-import LeanVM.Guest.B1.Sig.XmssWindows
+import LeanVM.Guest.B1.Sig.SpLayerRef
+import LeanVM.Guest.B1.Sig.SpLayerLinks
+import LeanVM.Guest.B1.Sig.SpLayerLinks0
+import LeanVM.Guest.B1.Sig.SpLayerLinks1
+import LeanVM.Guest.B1.Sig.SpLayerLinks2
+import LeanVM.Guest.B1.Sig.SpLayerLinks3
+import LeanVM.Guest.B1.Sig.SpLayerLinksAll
+import LeanVM.Guest.B1.Sig.SpLayerMeaning
+import LeanVM.Guest.B1.Sig.SphincsRef
+import LeanVM.Guest.B1.Sig.SphincsLinks
+import LeanVM.Guest.B1.Sig.SphincsLinksAll
+import LeanVM.Guest.B1.Sig.SphincsMdBits
+import LeanVM.Guest.B1.Sig.SphincsDigest
+import LeanVM.Guest.B1.Sig.SphincsVerify
+import LeanVM.Guest.B1.Sig.XmssRef
+import LeanVM.Guest.B1.Sig.XmssLinks
+import LeanVM.Guest.B1.Sig.XmssLinksAll
 
 import LeanVM.Guest.B1.Merkle.CapLinks
 import LeanVM.Guest.B1.Merkle.CapRef
@@ -246,10 +168,7 @@ import LeanVM.Guest.B1.Tables.VtC.BStack
 import LeanVM.Guest.B1.Selectors.IndexMle
 import LeanVM.Guest.B1.Selectors.InterfaceP
 import LeanVM.Guest.B1.Selectors.LayoutBasic
-import LeanVM.Guest.B1.Gkr.EvalC
-import LeanVM.Guest.B1.Gkr.Fs
 import LeanVM.Guest.B1.Gkr.InterfaceP
-import LeanVM.Guest.B1.Gkr.Round
 import LeanVM.Guest.B1.Gkr.Spec
 import LeanVM.Guest.B1.Gkr.SpecInv
 import LeanVM.Guest.B1.KeccakGkr.Algebra
@@ -442,10 +361,7 @@ open Lean Elab Command in
     (`LeanVM.Guest.B1.Selectors.IndexMle, []),
     (`LeanVM.Guest.B1.Selectors.InterfaceP, []),
     (`LeanVM.Guest.B1.Selectors.LayoutBasic, []),
-    (`LeanVM.Guest.B1.Gkr.EvalC, []),
-    (`LeanVM.Guest.B1.Gkr.Fs, []),
     (`LeanVM.Guest.B1.Gkr.InterfaceP, []),
-    (`LeanVM.Guest.B1.Gkr.Round, []),
     (`LeanVM.Guest.B1.Gkr.Spec, []),
     (`LeanVM.Guest.B1.Gkr.SpecInv, []),
     (`LeanVM.Guest.B1.KeccakGkr.Algebra, []),
@@ -505,8 +421,7 @@ open Lean Elab Command in
     (Q ++ `QueryWindows, some [], []), (Q ++ `QueryWindowsHonest, some [], []),
     (Q ++ `QueryWindowsComplete, some [], []),
     (`LeanVM.Guest.B1.Fs.Message, some [], []),
-    (`LeanVM.Guest.B1.Sig, some [`main_loop2, `sp_wots, `verify_sig_lean_sphincs],
-      [`LeanVM.Guest.B1.Sig.Interface]),
+    (`LeanVM.Guest.B1.Sig, some [`main_loop2, `main_loop3, `sp_layer], []),
     (W ++ `DataSpecP, some [], []), (W ++ `Data, none, []), (W ++ `HelperData, none, []),
     (`LeanVM.Guest.B1.Opening.QueriesBody, none, []),
     (`LeanVM.Guest.B1.Opening.Level0Body, none, []),

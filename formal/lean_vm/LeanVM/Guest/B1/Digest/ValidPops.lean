@@ -44,7 +44,7 @@ theorem valid_holds {f : FnId} {σ : Val} {bufs : List ℕ} {ks : List Tree} {ar
 
 /-! ## Atoms -/
 
-/-- An atom's witness hint, its stream and destination. -/
+/-- An atom's witness hint, its stream and destination (a `KECCAK` hinted value's none). -/
 def atomWit : Atom → List (String × Dest)
   | .hint (.witness s d) => [(s, d)]
   | _ => []

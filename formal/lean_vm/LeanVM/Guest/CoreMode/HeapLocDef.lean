@@ -171,7 +171,7 @@ theorem load_row {q : ℕ} (hS : S.Ok) (hG : GoodAt g.T S q) {d ptr : V} {off : 
   rw [hc, hv]
   refine ⟨?_, fun k hk ↦ ?_⟩
   · rw [hl.1, ← vIs_eq hptr, hoff]
-    exact .inl (wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl rfl)
+    exact .inl (wAt_after hat hr hS.ns (e := .atom (.load d ptr off)) rfl (Or.inl rfl))
   · rcases hY with hY | hY
     · omega
     · rw [hk, Nat.add_sub_cancel] at hY
@@ -325,7 +325,7 @@ theorem atom_def (W : Wk g S.ss) (hS : S.Ok) (hgw : GwOk g.own S.rd S.σ) (hp : 
       obtain rfl : fld x 89 1048576 = r := h25.trans e1
       refine (defR_hint h0 hG (item_k hIx hk (by omega))).2.2 _ fun k hk' ↦ ?_
       rw [← vIs_eq hptr, hoff]
-      exact .inl (wAt_after hat hr hS.ns (e := .atom (.hint h)) rfl ⟨ptr, off, len, hh, k, hlen ▸ hk', rfl⟩)
+      exact .inl (wAt_after hat hr hS.ns (e := .atom (.hint h)) rfl (Or.inl ⟨ptr, off, len, hh, k, hlen ▸ hk', rfl⟩))
     | call hs => cases hs
     | callIf hs => cases hs
     | ret hs => cases hs

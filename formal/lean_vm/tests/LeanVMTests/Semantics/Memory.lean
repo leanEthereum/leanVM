@@ -60,26 +60,33 @@ example : prog.fetch 0 = none := prog.fetch_zero
 #guard i2.opcode = .deref
 #guard i3.opcode = .jump
 #guard (LeanIsaInstruction.mulNative 1 g (addressOfIndex 2)).opcode = .mulNative
-#guard (LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all).opcode = .keccak
 
 /-! ### Equality -/
 
-#guard LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
-    (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all =
-  LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
-      (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all
-#guard LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
-    (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all ≠
-  LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 5] (addressOfIndex 4)
-      (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all
-#guard LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
-    (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false true .all ≠
-  LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
-      (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) true true .all
-#guard LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
-    (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false false .one ≠
-  LeanIsaInstruction.keccak ![1, g, addressOfIndex 2, addressOfIndex 3] (addressOfIndex 4)
-      (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13) false false .two
+/-- The four message cells `o_m` of a `KECCAK`. -/
+def msg : Fin 4 → K := quad 1 g (addressOfIndex 2) (addressOfIndex 3)
+
+/-- A block in the even layout, writing two output cells. -/
+def flagsA : KeccakFlags := { outTwo := true }
+
+/-- A `KECCAK` with fixed tail, byte, capacity, output and slot cells. -/
+def kc (om : Fin 4 → K) (flags : KeccakFlags) : LeanIsaInstruction :=
+  .keccak om (addressOfIndex 4) (addressOfIndex 8) (addressOfIndex 9) (addressOfIndex 13)
+    (pair (addressOfIndex 17) (addressOfIndex 19)) flags
+
+#guard (kc msg flagsA).opcode = .keccak
+#guard kc msg flagsA = kc msg flagsA
+#guard kc msg flagsA ≠ kc (quad 1 g (addressOfIndex 2) (addressOfIndex 7)) flagsA
+#guard kc msg flagsA ≠ kc msg { odd := true, outTwo := true }
+#guard kc msg flagsA ≠ kc msg {}
+#guard kc msg flagsA ≠ kc msg { outAll := true }
+#guard kc msg flagsA ≠ kc msg { val := true, outTwo := true }
+#guard kc msg flagsA ≠ kc msg { outTwo := true, place := some 0 }
+#guard kc msg { outTwo := true, place := some 0 } ≠ kc msg { outTwo := true, place := some 1 }
+#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
+  (addressOfIndex 10) (addressOfIndex 13) (pair (addressOfIndex 17) (addressOfIndex 19)) flagsA
+#guard kc msg flagsA ≠ LeanIsaInstruction.keccak msg (addressOfIndex 4) (addressOfIndex 8)
+  (addressOfIndex 9) (addressOfIndex 13) (pair (addressOfIndex 19) (addressOfIndex 17)) flagsA
 #guard LeanIsaInstruction.deref 1 g (addressOfIndex 2) .pc ≠ LeanIsaInstruction.deref 1 g
     (addressOfIndex 2) .fp
 #guard LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 3)) ≠ LeanIsaInstruction.setConstant 1 (E.ofLimbs 1 (K.ofBits 4))

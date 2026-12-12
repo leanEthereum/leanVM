@@ -1,23 +1,50 @@
 """`child_claim_list_mono`'s rules: its frame loops (`CoreMode.cmK`), their claims a frame."""
-from fnrules import I, lean_def
+from fnrules import I, lean_def, guest_const
+from sigseed import cell, num, ex, run, sig
+
+# its reads of the last record, in a run made up from the frames' records (`der`)
+FEATURES = {'child_claim_list_mono': [{'der'}]}
+
+# a claim's cells in the table, the reads' stride (`CoreMode.claimStride`)
+_CC = guest_const('CLAIM_CELLS')
 
 # its frame loops (`CoreMode.cmK`), as its Lean data says: their claims a frame, entry, first gap, the gaps' stride and
 # the caller's cells linked (`CoreMode.cmGl`)
 CM_LOOPS = {e[0]: e[1:] for e in lean_def('child_claim_list_mono', 'Data', 'cmLoops')}
 
 
+_ST, _MR = guest_const('KECCAK_STATE'), guest_const('MONO_REC')
+_HT, _HL = '⟨0, 0, [((.hp 1 2), 1)]⟩', '(.ex (.hp 1 5) 0)'
+# the caller's table (its cell `2`), read below its `limit` (its cell `5`)
+_TABLE = [run(_HT, num(0), _HL, _CC, d) for d in range(_CC)]
+# a walk record's cells read and written: the sponge's state, the coverage slot, the table entry
+_REC = tuple(range(_ST + 2))
+
+
+def _loop():
+    """A frame loop `(x, n, chain, base)`: record `x` at entry, the caller's table read, the next record written."""
+    return sig(range(6), 6, [], pre=[cell(d, [(2, _MR), (4, 1)]) for d in _REC], preR=_TABLE,
+               term=['(%s, %s)' % (ex(2), ex(3))], postL=[run(cell(0, [(4, 1)]), ex(2), ex(3), _MR, _MR + d) for d in _REC])
+
+
+_OWN = [run(cell(0, [(2, 1)]), num(0), ex(5), _CC, d) for d in range(_CC)]
+# its walk and its loops (by their numbers, `claim_list_digest.LOOPS`)
+CONTRACTS = {'child_claim_list_mono': sig(range(9), None, [9, 10], preR=_OWN, postR=_OWN)}
+CONTRACTS.update({'child_claim_list_mono_loop%d' % i: _loop() for i in range(2)})
+
+
 def sub(k, c):
     """`CoreMode.cmSub`: a frame loop's read of claim `jj`'s entry `c`, the run of its caller's table (ghost `0`,
-    stride 4, below the exponent of ghost `1`, its caller's `limit`), or None."""
+    stride `CLAIM_CELLS`, below the exponent of ghost `1`, its caller's `limit`), or None."""
     e = CM_LOOPS.get(I.callee(k))
     if e is None:
         return None
     m, ent, gap, stride, _ = e
     bs, off = c
-    jj = off // 4
-    if jj >= m or tuple(bs) != ((ent, 1),) + tuple((gap + stride * i, 4) for i in range(jj + 1)):
+    jj = off // _CC
+    if jj >= m or tuple(bs) != ((ent, 1),) + tuple((gap + stride * i, _CC) for i in range(jj + 1)):
         return None
-    return ('sub', c, ((((I.GB, 1),), off % 4), 4, ('num', 0), ('val', I.GB + 1)))
+    return ('sub', c, ((((I.GB, 1),), off % _CC), _CC, ('num', 0), ('val', I.GB + 1)))
 
 
 def ghost(k, r):

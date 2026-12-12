@@ -211,6 +211,10 @@ inductive Wit where
   `⟨q·g^(a·j), stride, 0, hi·g^(b·j)⟩` (its witnesses follow the arm's `ab` runs'), so after the dispatch the run
   `⟨q·x^a, stride, g^0, hi·x^b⟩` is written, `x` the selector: a block whose base moves with the arm. -/
   | abx (q : CCell) (a stride : ℕ) (hi : CCell) (b : ℕ)
+  /-- Leading a dispatch's witnesses (after its `ab`s and `abx`s): every kept arm `j` makes the run
+  `⟨q·g^(a·j), stride, 0, hi·g^(b·j)⟩` a pointer run with the offsets `offs` (its witnesses follow the arm's blocks'), so
+  after the dispatch the run `⟨q·x^a, stride, g^0, hi·x^b⟩` is one, `x` the selector: a pointer block. -/
+  | abp (q : CCell) (a stride : ℕ) (hi : CCell) (b : ℕ) (offs : List ℕ)
   /-- A cell of a run in scope of lower bound `g^0` extended by the point after it (`base·hi^stride`, witnessed
   by `q`): the cell's index below the upper bound's next by a fact of these residuals. -/
   | app (r : ℕ) (q : Wit) (res : List ℕ)
@@ -240,6 +244,13 @@ inductive Wit where
   /-- Leading the witnesses of a run needed (`runOkD`): it lies in the run `⟨b, S, lo, hi⟩` (by these residuals'
   facts, or a residual `subR`), whose witnesses follow. -/
   | drv (b : CCell) (S : ℕ) (lo hi : CCell) (res : List ℕ)
+  /-- A pointer fact needed at a cell of the pointer run `r` in scope of lower bound `g^0` extended by the point
+  before it (`base·g^-stride`): the cell's index at most the upper bound's, which has an exponent by a fact of these
+  residuals, the offsets among the run's; the point's pointer fact is witnessed by the witnesses that follow. -/
+  | pfp (r : ℕ) (res : List ℕ)
+  /-- A read past the word loaded from the cell its pointer was loaded from (`srcOf`): that word's pointer fact at the
+  read's offset, witnessed by the chain `ws` (`ptrOk`). -/
+  | rdp (ws : Wit)
   deriving DecidableEq, Repr, Inhabited
 
 /-- **The heap calling convention**: cells over parameter numbers a caller guarantees written
@@ -346,6 +357,14 @@ structure HCert where
   /-- Frame run cells guaranteed at return, `(kp, i)`: cell `i` of a `frameAddr (V.n kp) run` among the
   top-level atoms before the body's first `ret`, `run[i]` defined by one of them (`HeapC.lean`, `faOk`). -/
   fas : List (ℕ × ℕ) := []
+  /-- Frame run cells at calls, `(ks, kp, k)`: at a call on the values numbered `ks` (a `call`, `callIf` or
+  `dispatch`), cell `k` of a `frameAddr (V.n kp) run`, written by then (`HeapC.lean`, `facCells`; the frame walk's
+  state at the call's `JUMP` has it, `faCallOk`). -/
+  fac : List (List ℕ × ℕ × ℕ) := []
+  /-- Frame run cells at reads, `(d, kp, k)`: a `load (V.n d) p off` may read cell `k` of a `frameAddr (V.n kp) run`,
+  written by then (`HeapC.lean`, `farCells`; the read is consumed at its own `DEREF`, `stopS`, where the frame walk's
+  state has it, `faCallOk`). -/
+  far : List (ℕ × ℕ × ℕ) := []
   /-- Words at cells (`HeapC.lean`, `DB`): value `DB + k` is the word at the cell `ders[k]`, over this
   function's values; callees' ghost monomials (`gargs`) may name it. -/
   ders : List CCell := []
@@ -362,7 +381,7 @@ structure HCert where
 /-- **The certificate of arm `a`** of a split: its per-arm parts, the shared ones `H`'s, no split. -/
 def HCert.arm (H : HCert) (a : HArm) : HCert :=
   { sig := H.sig, reads := a.reads, res := H.res, calls := a.calls, rets := a.rets, divs := a.divs, hvs := a.hvs,
-    gargs := H.gargs, eqs := a.eqs, fas := H.fas, ders := H.ders, dups := a.dups }
+    gargs := H.gargs, eqs := a.eqs, fas := H.fas, fac := H.fac, far := H.far, ders := H.ders, dups := a.dups }
 
 /-- A value's number, `n` for `V.n n`. -/
 def vnum (v : V) : Option ℕ := bif v.path.isEmpty && Nat.beq v.tag 0 then some v.idx else none
@@ -374,6 +393,9 @@ def findRead (p off : ℕ) : List (ℕ × ℕ × Wit) → Option Wit
 
 /-- The reads by word, as a trie. -/
 noncomputable def HCert.readT (H : HCert) : Exec.Trie (List (ℕ × ℕ × Wit)) := Check.trieGo H.reads .nil
+
+/-- The values read at frame run cells (`HCert.far`), by number. -/
+def HCert.farK (H : HCert) : List ℕ := H.far.map (·.1)
 
 /-- **The witness of a read**, `none` for a `load` that is a store. -/
 noncomputable def readWitT (T : Exec.Trie (List (ℕ × ℕ × Wit))) (d p : V) (off : ℕ) : Option Wit :=

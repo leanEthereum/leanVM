@@ -256,8 +256,8 @@ theorem endsAny_tablesSeg (ev : List K → List E → E → VerifierProgram Unit
     VerifierProgram.ret_bind]
   exact endsAny_sampleE.bind fun _ ↦ endsClear_ret _
 
-theorem endsAny_verifyKeccak (logSteps : ℕ) (inst output : List E) :
-    EndsAny (verifyKeccak logSteps inst output) := by
+theorem endsAny_verifyKeccak (logSteps : ℕ) (inst : List E) (output inputs : List E × E) :
+    EndsAny (verifyKeccak logSteps inst output inputs) := by
   unfold verifyKeccak
   generalize List.range keccakDepth = steps
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
@@ -266,12 +266,17 @@ theorem endsAny_verifyKeccak (logSteps : ℕ) (inst output : List E) :
     | with_reducible (refine endsAny_bind_right fun _ ↦ ?_))
   ends
 
+theorem endsAny_keccakClaims (out input : List E) : EndsAny (keccakClaims out input) := by
+  unfold keccakClaims
+  simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
+  exact (endsAny_sampleN (by decide)).bind fun _ ↦ endsClear_ret _
+
 theorem endsAny_keccakPhaseClaims (layout : Layout) (claims : List ColumnClaim) :
     EndsAny (keccakPhaseClaims layout claims) := by
   unfold keccakPhaseClaims
   simp only [VerifierProgram.bind_eq, VerifierProgram.pure_eq]
-  refine endsAny_bind_right fun _ ↦ ?_
-  exact (endsAny_verifyKeccak _ _ _).bind fun _ ↦ by ends
+  refine endsAny_bind_right fun _ ↦ endsAny_bind_right fun _ ↦ ?_
+  exact (endsAny_verifyKeccak _ _ _ _).bind fun _ ↦ by ends
 
 theorem endsAny_ringSwitch (point s : List E) : EndsAny (ringSwitch point s) := by
   unfold ringSwitch

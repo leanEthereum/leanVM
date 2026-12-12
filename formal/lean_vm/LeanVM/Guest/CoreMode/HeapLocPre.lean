@@ -199,14 +199,15 @@ def ngAtom (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun d _ => okV d) (fun d a b => okV d && (okV a && okV b))
     (fun d a b => okV d && (okV a && okV b)) (fun d s => okV d && okV s) (fun d p _ => okV d && okV p)
     (fun a b => okV a && okV b) (fun x i p => okV x && (okV i && okV p)) (fun x y _ _ k => okV x && (okV y && okV k))
-    (fun a b => okV a && okV b) (fun ins outs _ _ => allV ins && allV outs) (fun p run => okV p && allV run)
+    (fun a b => okV a && okV b) (fun ins outs _ => allV ins && allV outs)
+    (fun p run => okV p && allV run)
     ngHint (fun _ p => okV p) a
 
 /-- An atom's temporaries below `DB` (`atomTmps`), by the recursor. -/
 def ngAtomT (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
     (fun _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ t1 t2 _ => okV t1 && okV t2) (fun _ _ => true)
-    (fun _ _ _ _ => true) (fun _ _ => true) (fun _ => true) (fun t _ => okV t) a
+    (fun _ _ _ => true) (fun _ _ => true) (fun _ => true) (fun t _ => okV t) a
 
 theorem allV_append (a b : List V) : allV (a ++ b) = (allV a && allV b) := by
   rw [allV_eq, allV_eq, allV_eq, List.all_append]
@@ -223,7 +224,7 @@ theorem ngHint_eq (h : Hint) : ngHint h = allV (hintUses h) := by
 
 theorem ngAtom_eq (a : Atom) : ngAtom a = allV (atomUses a) := by
   cases a with
-  | keccak ins outs _ _ => show (allV ins && allV outs) = _; rw [← allV_append]; rfl
+  | keccak ins outs _ => show (allV ins && allV outs) = _; rw [← allV_append]; rfl
   | hint h => exact ngHint_eq h
   | _ => simp [ngAtom, atomUses, allV, okV]
 
@@ -370,8 +371,8 @@ theorem atomsAllL_eq {P : Atom → Bool} {c : Stmt → Bool} (hA : ∀ a, P a = 
 def ldChk (R Ra : Trie (List (ℕ × ℕ × Wit))) (a : Atom) : Bool :=
   Atom.rec (motive := fun _ => Bool) (fun _ _ => true) (fun _ _ _ => true) (fun _ _ _ => true) (fun _ _ => true)
     (fun d p off => !(readWitT R d p off).isSome || (readWitT Ra d p off).isSome) (fun _ _ => true)
-    (fun _ _ _ => true) (fun _ _ _ _ _ => true) (fun _ _ => true) (fun _ _ _ _ => true) (fun _ _ => true)
-    (fun _ => true) (fun _ _ => true) a
+    (fun _ _ _ => true) (fun _ _ _ _ _ => true) (fun _ _ => true) (fun _ _ _ => true)
+    (fun _ _ => true) (fun _ => true) (fun _ _ => true) a
 
 theorem readsIn_eq (R Ra : Trie (List (ℕ × ℕ × Wit))) (ss : List Stmt) :
     atomsAllL (ldChk R Ra) ss = readsIn R Ra ss := by

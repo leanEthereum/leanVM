@@ -68,11 +68,12 @@ def RepeatAt (rd : Reader) (Q : E) (n : ℕ) (x : E) : Prop :=
 
 /-- **An iteration of the loop at `x`**: at `x = g^d` it is repeat `d`, the loop continuing at
 `x·g`. -/
-theorem lrpLoop_step {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {n : ℕ} (hn1 : 1 ≤ n)
+theorem lrpLoop_step {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd = L.read) {n : ℕ} (hn1 : 1 ≤ n)
     (hn : n ≤ 2 ^ κ) {C : CallRel} (σ : Val) (x N Q : E)
     (hp : (osParams 4).map σ = [x, N, gen ^ (n - 1), Q])
-    (hA : AllOk C L.read σ (lrpLoopA ++ osLoopTailA 19)) :
-    RepeatAt L.read Q n x ∧ σ (.n (19 + 2)) = x * gen + N ∧
+    (hA : AllOk C rd σ (lrpLoopA ++ osLoopTailA 19)) :
+    RepeatAt rd Q n x ∧ σ (.n (19 + 2)) = x * gen + N ∧
       (.n (19 + 4) :: (List.range (4 - 1)).map fun i ↦ V.n (i + 1)).map σ =
         x * gen :: [N, gen ^ (n - 1), Q] := by
   simp only [osParams, List.range_succ, List.range_zero, List.map_cons, List.map_nil,
@@ -85,8 +86,8 @@ theorem lrpLoop_step {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {n : ℕ}
   · simp only [lrpLoopA, allOk_cons, allOk_nil, and_true, stmtOk_atom, holds_mul, holds_load,
       holds_const, osMul, osLd, osCst] at hA
     obtain ⟨-, ⟨r1, r2, r3⟩, ⟨s1, s2, s3⟩, m12, m13, c14, l14, c15, m16, l16, pa, pb, fa, fb⟩ := hA
-    obtain ⟨r, hr, e4⟩ := rc_lt hκ L hn1 hn r1 (by rw [← h2]; exact r2) r3
-    obtain ⟨o, ho, e5⟩ := rc_lt hκ L hn1 hn s1 (by rw [← h2]; exact s2) s3
+    obtain ⟨r, hr, e4⟩ := rc_lt hκ L hn1 hn (hrd ▸ r1) (by rw [← h2]; exact r2) (hrd ▸ r3)
+    obtain ⟨o, ho, e5⟩ := rc_lt hκ L hn1 hn (hrd ▸ s1) (by rw [← h2]; exact s2) (hrd ▸ s3)
     have h12 : σ (.n 12) = Q * gen ^ r := by rw [m12, h3, e4]
     have h13 : σ (.n 13) = Q * gen ^ o := by rw [m13, h3, e5]
     have h14 : σ (.n 14) = 1 := by rw [c14, gw_eq (by decide), pow_zero]
@@ -104,29 +105,31 @@ theorem lrpLoop_step {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {n : ℕ}
 
 /-- **The loop, soundly**: entered from `1` with the bound `g^R`, `0 < R < ord g`, at a level of
 `n` queries. -/
-theorem lrpLoop_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {name : FnId}
+theorem lrpLoop_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd = L.read) {name : FnId}
     (hl : FnIsP P name (osParams 4) (lrpLoopBody name)) {n : ℕ} (hn1 : 1 ≤ n) (hn : n ≤ 2 ^ κ)
     {R : ℕ} (hR0 : 0 < R) (hR : R < ordG) (Q : E)
-    (hg : 1 + gen ^ R ≠ 0 → P.Rel L.read name [1, gen ^ R, gen ^ (n - 1), Q] []) :
-    ∀ d < R, RepeatHolds L.read Q n d := by
+    (hg : 1 + gen ^ R ≠ 0 → P.Rel rd name [1, gen ^ R, gen ^ (n - 1), Q] []) :
+    ∀ d < R, RepeatHolds rd Q n d := by
   obtain ⟨fn, hf, hps, hb⟩ := hl
   rw [lrpLoopBody_split] at hb
   intro d hd
-  refine loop_guarded (B := RepeatAt L.read Q n) (rest := [gen ^ (n - 1), Q]) hR0 hR rfl
+  refine loop_guarded (B := RepeatAt rd Q n) (rest := [gen ^ (n - 1), Q]) hR0 hR rfl
     (loop_sound_flat hf lrpLoopA_flat hb ?_) hg d hd d rfl
   intro σ x hp hA
   rw [hps] at hp
-  exact lrpLoop_step hκ L hn1 hn σ x (gen ^ R) Q hp hA
+  exact lrpLoop_step hκ L hrd hn1 hn σ x (gen ^ R) Q hp hA
 
 /-! ## `level_repeats` -/
 
 /-- **`level_repeats`, soundly**: a call of a function whose body is `lrpBody loop` and whose loop
 is the template, on a memory image of `2^κ ≥ n` words, establishes `MeaningLevelRepeats n`. -/
-theorem lrp_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {name loop : FnId}
+theorem lrp_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {rd : Reader}
+    (hrd : rd = L.read) {name loop : FnId}
     (hf : FnIsP P name (osParams 3) (lrpBody loop))
     (hl : FnIsP P loop (osParams 4) (lrpLoopBody loop)) {n : ℕ} (hn1 : 1 ≤ n) (hn : n ≤ 2 ^ κ)
-    {args rets : List E} (hrel : P.Rel L.read name args rets) :
-    MeaningLevelRepeats n L.read args rets := by
+    {args rets : List E} (hrel : P.Rel rd name args rets) :
+    MeaningLevelRepeats n rd args rets := by
   intro hlast R hR hRg d hd
   obtain ⟨fn, hfind, hps, hb⟩ := hf
   obtain ⟨fn', hf', σ, hp, hh⟩ := (rel_iff P _ _ _).mp hrel
@@ -139,7 +142,7 @@ theorem lrp_sound {κ : ℕ} (hκ : κ ≤ 32) (L : MemoryImage κ) {name loop :
     simp [osParams, List.getD_eq_getElem?_getD, hi]
   rw [hb, lrpBody, holdsList_flat_ret _ (by simp [osLoopCallR, Stmt.flat])] at hh
   have hcall := osLoopCallR0_val (by rw [ha 1 (by decide)]; exact hRg) hh.1
-  refine lrpLoop_sound hκ L hl hn1 hn (by omega) hR (args.getD 0 0) (fun hne ↦ ?_) d hd
+  refine lrpLoop_sound hκ L hrd hl hn1 hn (by omega) hR (args.getD 0 0) (fun hne ↦ ?_) d hd
   have h := hcall hne
   rw [List.map_cons, List.map_cons, List.map_nil, Function.comp_apply, Function.comp_apply,
     ha 2 (by decide), ha 0 (by decide), hlast] at h

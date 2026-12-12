@@ -14,7 +14,7 @@ public final class VrfKey implements AutoCloseable {
     }
 
     /**
-     * Builds the {@code pq} specification's key, over the whole tree. It hashes all 2^31 slots, which is slow:
+     * Builds the key over the full tree. It hashes all 2^32 slots, which is slow:
      * keep its cache ({@link #cacheToBytes()}) to rebuild it with {@link #fromCacheBytes}.
      */
     public static VrfKey fromSeed(byte[] seed) {
@@ -22,13 +22,13 @@ public final class VrfKey implements AutoCloseable {
     }
 
     /**
-     * Builds a key over the slots {@code [start, end)} only, for testnets: its root is not the {@code pq}
-     * specification's, so keep the range with the seed. Hashes every slot of the range, which must be
-     * nonempty and end by 2^31. Endpoints that do not fit an unsigned 32-bit integer throw
+     * Builds a key over the slots {@code first} to {@code last} only, both included, for testnets: its
+     * root is not the full tree's, so keep the range with the seed. Hashes every slot of the range,
+     * which must be nonempty. Endpoints that do not fit an unsigned 32-bit integer throw
      * {@link IllegalArgumentException}.
      */
-    public static VrfKey fromSeedPruned(byte[] seed, long start, long end) {
-        return new VrfKey(Native.vrfKeyFromSeedPruned(Native.requireLength(seed, Native.SEED_LENGTH, "seed"), start, end));
+    public static VrfKey fromSeedPruned(byte[] seed, long first, long last) {
+        return new VrfKey(Native.vrfKeyFromSeedPruned(Native.requireLength(seed, Native.SEED_LENGTH, "seed"), first, last));
     }
 
     /**
@@ -49,14 +49,17 @@ public final class VrfKey implements AutoCloseable {
         }
     }
 
-    /** Returns the 32-byte root, which the validator registers. */
+    /** Returns the 36-byte root of the key's tree. */
     public byte[] root() {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.vrfRoot(borrowed.pointer());
         }
     }
 
-    /** Returns the 1024-byte proof of a slot of the range: its secret, then its leaf's 31 siblings. */
+    /**
+     * Returns the 1188-byte proof of a slot of the range: its 36-byte secret, then its leaf's 32 36-byte
+     * siblings.
+     */
     public byte[] proof(long slot) {
         try (NativeHandle.Borrow borrowed = handle.borrow()) {
             return Native.vrfProof(borrowed.pointer(), slot);

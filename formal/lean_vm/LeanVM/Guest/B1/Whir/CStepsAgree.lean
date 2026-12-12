@@ -24,7 +24,7 @@ namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none
+open LeanVM.Guest.B1.Tables (TSt runT TCar runT_of_runId runId_of_runT tcar_none
   runT_bind)
 
 @[expose] public section
@@ -48,7 +48,7 @@ def qstT : VerifierProgram α → TSt → List (ℕ × List (ℕ × Opening))
     | n :: xs, none =>
       if powOk bits (Keccak.lane (s.sponge.nonceState n) 2) then
         qstT k { s with
-          sponge := Fs.mk (capOf (s.sponge.nonceState n)) []
+          sponge := Fs.mk (s.sponge.nonceState n) []
           ground := some (challengeOf (s.sponge.nonceState n))
           stream := xs }
       else []
@@ -134,7 +134,7 @@ theorem qstT_eq (p : VerifierProgram α) : ∀ (st : TSt) (sp : Sponge),
       rw [qs_grind_carried b k (s := s) (sp := ⟨S, P, none⟩) ⟨h1, h2, rfl⟩ n xs os R]
       show _ = if powOk b (Keccak.lane (s.nonceState n) 2) = true then _ else _
       split
-      · exact ih ⟨⟨capOf (s.nonceState n), []⟩, some (challengeOf (s.nonceState n)), xs, os, R⟩
+      · exact ih ⟨⟨s.nonceState n, []⟩, some (challengeOf (s.nonceState n)), xs, os, R⟩
           ⟨s.nonceState n, [], some (challengeOf (s.nonceState n))⟩ ⟨rfl, rfl, rfl⟩
       · rfl
   | commit hh ww rr k ih =>
@@ -224,15 +224,18 @@ theorem qstT_bind {β : Type} (f : α → VerifierProgram β) : ∀ (p : Verifie
           simp only [VerifierProgram.bind, qstT, hR, hop, List.cons_append]
           exact congrArg _ (qstT_bind f (k rows) _ a st' h)
 
-/-- The fold rounds of a level of the honest run, carried. -/
-theorem rounds_plain {n : ℕ} {s : WhirState} {cap rw rest : List E} {os : List (List Opening)}
+/-- The fold rounds of a level of the honest run, carried, to a sponge `Sim` to theirs. -/
+theorem rounds_plain {n : ℕ} {s : WhirState} {S : KeccakState} {rw rest : List E} {os : List (List Opening)}
     {R : List (Digest256 × ℕ × ℕ × ℕ)} {p : WhirState × List FoldRound} {st1 : TSt}
-    (hc : ∃ sp, (⟨cap, []⟩ : Fs).Carries sp) (hrl : rw.length = 5 * n) (hok : RoundsOk n cap rw)
-    (h : runT (foldRounds n s) ⟨⟨cap, []⟩, none, rw ++ rest, os, R⟩ = some (p, st1)) :
-    p = roundsSpec n s cap rw ∧ st1 = ⟨⟨roundsCap n cap rw, []⟩, none, rest, os, R⟩ := by
-  rw [runT_of_runsTo (foldRounds_run n s cap rw hrl hok) hc rest os R] at h
+    (hc : ∃ sp, (⟨S, []⟩ : Fs).Carries sp) (hrl : rw.length = 5 * n) (hok : RoundsOk n S rw)
+    (h : runT (foldRounds n s) ⟨⟨S, []⟩, none, rw ++ rest, os, R⟩ = some (p, st1)) :
+    p = roundsSpec n s S rw ∧ st1.sponge.Sim ⟨roundsCap n S rw, []⟩ ∧
+      st1 = ⟨st1.sponge, none, rest, os, R⟩ := by
+  obtain ⟨F'', hs, e⟩ := runT_of_runsTo (foldRounds_run n s S rw hrl hok) hc rest os R
+  rw [e] at h
   simp only [Option.some.injEq, Prod.mk.injEq] at h
-  exact ⟨h.1.symm, h.2.symm⟩
+  obtain ⟨rfl, rfl⟩ := h
+  exact ⟨rfl, hs, rfl⟩
 
 
 end

@@ -136,8 +136,8 @@ def ints(x):
 
 
 def sel_ok(body, params=()):
-    """Each `match` and `dispatch` at the top level, its selector used by a top-level atom before it (a dispatch's, or a
-    parameter), no `match` nested, none past a `ret` (`CoreMode.selGo`)."""
+    """Each `match` and `dispatch` at the top level, its selector a parameter or used by a top-level atom before it, no
+    `match` nested, none past a `ret` (`CoreMode.selGo`)."""
     def has_match(ss):
         for s in ss:
             if s[0] == 'match': return True
@@ -148,7 +148,7 @@ def sel_ok(body, params=()):
         if s[0] == 'a':
             seen.update(ints(s[1][1:]))
         elif s[0] == 'match':
-            if s[1] not in seen or any(has_match(a) for a in s[2]): return False
+            if (s[1] not in seen and s[1] not in params) or any(has_match(a) for a in s[2]): return False
         elif s[0] == 'dispatch':
             if s[1] not in seen and s[1] not in params: return False
         elif s[0] == 'ite':

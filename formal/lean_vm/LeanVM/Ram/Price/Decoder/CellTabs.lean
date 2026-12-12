@@ -40,22 +40,9 @@ theorem small_of_all {l : List ℕ} (h : l.all smallCells = true) : Small l.toAr
 /-- **The sites' packed cells are below `2^64`**, every table's. -/
 structure TabsSmall (T : CellTabs) : Prop where
   main : Small T.main
-  xmssWins : Small T.xmssWins
-  xmssRhos : Small T.xmssRhos
-  xmssDigits : Small T.xmssDigits
-  xmssStartsIds : Small T.xmssStartsIds
-  xmssStartsCls : Small T.xmssStartsCls
-  xmssSibs : Small T.xmssSibs
-  sphincsWords : Small T.sphincsWords
-  forsSecrets : Small T.forsSecrets
-  forsBits : Small T.forsBits
-  forsKids : Small T.forsKids
-  forsKids1 : Small T.forsKids1
-  pathBits : Small T.pathBits
-  pathKids : Small T.pathKids
-  pathKids1 : Small T.pathKids1
-  wotsSels : Small T.wotsSels
-  wotsStarts : Small T.wotsStarts
+  xmssFrame : Small T.xmssFrame
+  sphincsFrame : Small T.sphincsFrame
+  layerFrame : Small T.layerFrame
   daWords : Small T.daWords
   aggWords : Small T.aggWords
   verifySubWords : Small T.verifySubWords
@@ -75,22 +62,9 @@ structure TabsSmall (T : CellTabs) : Prop where
 
 theorem cellTabs_small : TabsSmall cellTabs where
   main := small_of_all (l := Guest.Sites.mainRowCells) (by decide +kernel)
-  xmssWins := small_of_all (l := Guest.Sites.xmssWinsCells) (by decide +kernel)
-  xmssRhos := small_of_all (l := Guest.Sites.xmssRhosCells) (by decide +kernel)
-  xmssDigits := small_of_all (l := Guest.Sites.xmssDigitsCells) (by decide +kernel)
-  xmssStartsIds := small_of_all (l := Guest.Sites.xmssStartsIds) (by decide +kernel)
-  xmssStartsCls := small_of_all (l := Guest.Sites.xmssStartsCls) (by decide +kernel)
-  xmssSibs := small_of_all (l := Guest.Sites.xmssSibsCells) (by decide +kernel)
-  sphincsWords := small_of_all (l := Guest.Sites.sphincsWordsCells) (by decide +kernel)
-  forsSecrets := small_of_all (l := Guest.Sites.forsSecretsCells) (by decide +kernel)
-  forsBits := small_of_all (l := Guest.Sites.forsBitsCells) (by decide +kernel)
-  forsKids := small_of_all (l := Guest.Sites.forsKidsCells) (by decide +kernel)
-  forsKids1 := small_of_all (l := Guest.Sites.forsKids1Cells) (by decide +kernel)
-  pathBits := small_of_all (l := Guest.Sites.pathBitsCells) (by decide +kernel)
-  pathKids := small_of_all (l := Guest.Sites.pathKidsCells) (by decide +kernel)
-  pathKids1 := small_of_all (l := Guest.Sites.pathKids1Cells) (by decide +kernel)
-  wotsSels := small_of_all (l := Guest.Sites.wotsSelsCells) (by decide +kernel)
-  wotsStarts := small_of_all (l := Guest.Sites.wotsStartsCells) (by decide +kernel)
+  xmssFrame := small_of_all (l := Guest.Sites.xmssFrameCells) (by decide +kernel)
+  sphincsFrame := small_of_all (l := Guest.Sites.sphincsFrameCells) (by decide +kernel)
+  layerFrame := small_of_all (l := Guest.Sites.layerFrameCells) (by decide +kernel)
   daWords := small_of_all (l := Guest.Sites.daWordsCells) (by decide +kernel)
   aggWords := small_of_all (l := Guest.Sites.aggWordsCells) (by decide +kernel)
   verifySubWords := small_of_all (l := Guest.Sites.verifySubWordsCells) (by decide +kernel)

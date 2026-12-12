@@ -83,14 +83,14 @@ pub mod lean_xmss {
 /// The leanSPHINCS signature scheme.
 pub mod lean_sphincs {
     pub use lean_sphincs::{
-        LOG_LIFETIME, LeanSphincsPublicKey, LeanSphincsSignature, MESSAGE_LEN, Message, PUB_KEY_SIZE, SECRET_KEY_LEN,
-        SIG_SIZE, SecretKey, key_gen, sign, verify,
+        LeanSphincsPublicKey, LeanSphincsSignature, MESSAGE_LEN, Message, PUB_KEY_SIZE, SECRET_KEY_LEN, SIG_SIZE,
+        SIGNATURE_LIMIT, SecretKey, key_gen, sign, verify,
     };
 }
 
-/// The VRF tree of the consensus `pq` feature.
+/// leanVRF, a Merkle tree over SHAKE256 with one leaf per slot.
 pub mod lean_vrf {
-    pub use lean_vrf::{VRF_TREE_DEPTH, VrfKey, VrfProof, verify_vrf_proof};
+    pub use lean_vrf::{VRF_TREE_DEPTH, VRF_VALUE_LEN, VrfKey, VrfProof, VrfValue, verify_vrf_proof};
 }
 
 /// LeanDA blobs: their encoding, their commitment, and the check of one cell against it.

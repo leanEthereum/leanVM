@@ -10,8 +10,9 @@ module
 public import LeanVM.Protocol.Verifier.Claims
 public import LeanVM.Guest.B1.Tables.InterfaceP
 public import LeanVM.Guest.B1.Placement.InterfaceP
-public import LeanVM.Guest.B1.KeccakGkr.InterfaceP
 public import LeanVM.Guest.Data.NameStrings
+import LeanVM.Guest.GuestConst
+import LeanVM.Guest.Data.Consts
 
 /-!
 # `check_opening_terminal`: the interface
@@ -22,10 +23,9 @@ sumcheck_target, ood_z, gmv)` evaluates the stacked opening's transparent weight
 terminal point and checks the terminal (`whirLevels`' last `require`):
 `(inner + basis(point)) · residual = target`, `basis` the weight `verifyStackedOpening` hands WHIR
 for the claims `verifyExecution` opens: the ring switch's, then every column claim but the `KECCAK`
-output lanes' (which the Keccak reduction consumed, `keccakPhase`), then the reduction's claim on
-its committed outputs, then the stack commitment's out-of-domain claim `eq(z, ·)` (`readOod`),
-batched by the powers of one challenge `λ` (`lam_cl`, the guest multiplying its running power by
-it after each claim).
+virtual columns' (which the Keccak reduction consumed, `keccakPhase`), then the stack commitment's
+out-of-domain claim `eq(z, ·)` (`readOod`), batched by the powers of one challenge `λ` (`lam_cl`,
+the guest multiplying its running power by it after each claim).
 
 Every low dimension is a `kappa_base` entry times a baked power of `g`: a committed column's `κ`
 at `COL_KAPPA_SRC`, `COL_KAPPA_ADJ` (`Tables.colKappaSrc`, `Tables.colKappaAdj`), a claim's low
@@ -37,9 +37,9 @@ point's length at `CLAIM_KAPPA_SRC`, `CLAIM_KAPPA_ADJ` (`Tables.claimKappaSrc`,
 * `TermCtx`: what `verify_tables` hands the terminal (`Tables.TCtx`);
 * `TermPre`: what `verify_sub` establishes before the call: `TermCtx`, `certify_placement`'s
   context (`PCtx`, `KappasBelow`), the layout's placement being `placementsOf`'s, the base
-  `kappa_base`, the selector's nibble shares at `g_squares·g^34`, `lam_cl = λ`, the outputs'
-  claim's point at `z_vals` and the ring switch's point at `z_vals·g^39`, the ring map's
-  coefficients at `c_table`, the terminal point at `point` (zero-padded to
+  `kappa_base`, the selector's nibble shares at `g_squares·g^SIZE_BITS`, `lam_cl = λ`, the ring
+  switch's point at `z_vals`, the ring map's coefficients at `c_table`, the terminal point at
+  `point` (zero-padded to
   `SIZE_BITS + QKECCAK_SLOT_LOG = 40` words) and `1 + point` at `point1`, the out-of-domain point
   at `ood_z` and `gmv = g^m` for the stack's `m` variables; the memory nonempty and the bus point
   at most `40` long (`eq_prefix_chain`'s range);
@@ -56,9 +56,9 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 /-! ## The opening's weight -/
 
 /-- The column claims the stacked opening batches after the Keccak phase: every claim but the
-output lanes', then the Keccak reduction's. -/
-def openedClaims (claims outs : List ColumnClaim) : List ColumnClaim :=
-  claims.filter (fun c ↦ c.column ∉ keccakOutputColumns) ++ outs
+`KECCAK` virtual columns'. -/
+def openedClaims (claims : List ColumnClaim) : List ColumnClaim :=
+  claims.filter fun c ↦ c.column ∉ keccakVirtualColumns
 
 /-- The stacked opening's transparent weight at `x`: the ring switch's claim (`ringSwitchClaim`,
 its weight `ringWeight ringPoint · coeffs`), every column claim on the stack, then the
@@ -74,10 +74,10 @@ def stackWeight (layout : Layout) (claims : List ColumnClaim) (ringPoint coeffs 
 /-- `SIZE_BITS + QKECCAK_SLOT_LOG`: the terminal point's buffers' length. -/
 abbrev termPointCap : ℕ := 40
 
-/-- The number of pooled claims before claim `j` that the opening batches (not an output
-lane's): claim `j`'s power of `λ` is `λ^(1 + poolRank j)`. -/
+/-- The number of pooled claims before claim `j` that the opening batches (not a `KECCAK`
+virtual column's): claim `j`'s power of `λ` is `λ^(1 + poolRank j)`. -/
 def poolRank (j : ℕ) : ℕ :=
-  ((List.range j).filter fun i ↦ Tables.claimColumns.getD i 0 ∉ keccakOutputColumns).length
+  ((List.range j).filter fun i ↦ Tables.claimColumns.getD i 0 ∉ keccakVirtualColumns).length
 
 /-- The terminal point, zero-padded to `40` words. -/
 def padPoint (x : List E) : List E := x ++ List.replicate (termPointCap - x.length) 0
@@ -93,13 +93,12 @@ abbrev TermCtx (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List 
   Tables.TCtx rd layout bus claims
 
 /-- **What `verify_sub` establishes before `check_opening_terminal`**, for the layout, the bus
-result and the pooled claims of `verify_tables`, the Keccak reduction's claim on its outputs
-`out`, the batching challenge `lam`, the ring switch's point and coefficients, the out-of-domain
-point and the WHIR terminal point `x`. The columns' sizes are `columnKappas` over the guest's
+result and the pooled claims of `verify_tables`, the batching challenge `lam`, the ring switch's
+point and coefficients, the out-of-domain point and the WHIR terminal point `x`. The columns' sizes are `columnKappas` over the guest's
 bytecode log size (`Tables.guestLogBytecode`), as `certify_placement` certifies them and the guest
 bakes them (`COL_KAPPA_ADJ`). -/
 def TermPre (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List ColumnClaim)
-    (out : ColumnClaim) (lam : E) (ringPoint coeffs oodPoint x : List E) : List E → Prop
+    (lam : E) (ringPoint coeffs oodPoint x : List E) : List E → Prop
   | [gsq, zeta, chi, rm, gmu, gzcn, glm, gtau, kb, lamCl, off, zv, ct, pt, pt1, _, _, _, oz, gm] =>
       let kappas := columnKappas layout.logMemory Tables.guestLogBytecode layout.tableLogHeights
       let τ := layout.tableLogHeights.getD opKeccak 0
@@ -107,13 +106,12 @@ def TermPre (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List Col
       Tables.PCtx rd kappas off ∧ Tables.KappasBelow kappas ∧
       layout.placements = (placementsOf kappas).1 ∧ layout.stackLog = (placementsOf kappas).2.1 ∧
       layout.stackLog ≤ 30 ∧ 1 ≤ layout.logMemory ∧ layout.logMemory ≤ 32 ∧
-      bus.point.length ≤ 40 ∧ layout.tableLogHeights.length = 6 ∧
+      bus.point.length ≤ 40 ∧ layout.tableLogHeights.length = Tables.nPlaceTables ∧
       (∀ h ∈ layout.tableLogHeights, h < 33) ∧
       glm = gen ^ layout.logMemory ∧ gtau = gen ^ τ ∧
       LeanVM.Guest.B1.ReadsAt rd kb (1 :: gen ^ layout.logMemory :: layout.tableLogHeights.map (gen ^ ·)) ∧
-      Tables.GTabsAt rd (gsq * gen ^ 34) ∧ lamCl = lam ∧
-      out.column = qkeccak ∧ out.point.length = τ + qkeccakSlotBits ∧ ReadsAt rd zv out.point ∧
-      ringPoint.length = τ + qkeccakSlotBits ∧ ReadsAt rd (zv * gen ^ qkeccakVarsCap) ringPoint ∧
+      Tables.GTabsAt rd (gsq * gen ^ guest_const% SIZE_BITS) ∧ lamCl = lam ∧
+      ringPoint.length = τ + qkeccakSlotBits ∧ ReadsAt rd zv ringPoint ∧
       coeffs.length = kBits ∧ ReadsAt rd ct coeffs ∧
       x.length = layout.stackLog ∧ ReadsAt rd pt (padPoint x) ∧
       ReadsAt rd pt1 ((padPoint x).map (1 + ·)) ∧
@@ -124,11 +122,11 @@ def TermPre (rd : Reader) (layout : Layout) (bus : BusResult) (claims : List Col
 arguments that `TermPre` allows, the WHIR terminal holds: `(inner + basis(x))·residual = target`,
 the arguments `15`, `16`, `17` being `inner`, `residual` and `target`. -/
 def MeaningTerminal (rd : Reader) (args rets : List E) : Prop :=
-  rets = [] ∧ ∀ (layout : Layout) (bus : BusResult) (claims : List ColumnClaim) (out : ColumnClaim)
+  rets = [] ∧ ∀ (layout : Layout) (bus : BusResult) (claims : List ColumnClaim)
     (lam : E) (ringPoint coeffs oodPoint x : List E),
-    TermPre rd layout bus claims out lam ringPoint coeffs oodPoint x args →
+    TermPre rd layout bus claims lam ringPoint coeffs oodPoint x args →
       (args.getD 15 0 +
-          stackWeight layout (openedClaims claims [out]) ringPoint coeffs oodPoint lam x) *
+          stackWeight layout (openedClaims claims) ringPoint coeffs oodPoint lam x) *
         args.getD 16 0 = args.getD 17 0
 
 /-- **`check_opening_terminal` is sound**. -/
