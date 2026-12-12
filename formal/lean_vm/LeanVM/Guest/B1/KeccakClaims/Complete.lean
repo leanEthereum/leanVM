@@ -79,15 +79,15 @@ theorem keccak_claims_complete {rd : Reader} {fs0 words weights rw p : E} {S : K
           keccakInputWords) ins,
         dot ((eqKernel ((⟨S, []⟩ : Fs).squeezeN keccakWordBits).1).take keccakOutputWords) outs] := by
   have hsq : (⟨S, []⟩ : Fs).squeezeN keccakWordBits =
-      (cellsOfState (⟨S, []⟩ : Fs).perm false 0 :: ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).1,
+      (kcCh (⟨S, []⟩ : Fs).perm :: ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).1,
         ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).2) := by
     rw [show keccakWordBits = 6 + 1 from rfl, Fs.squeezeN_succ, squeeze_fst, squeeze_snd]
-  have hrsl : (cellsOfState (⟨S, []⟩ : Fs).perm false 0 :: ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).1).length =
+  have hrsl : (kcCh (⟨S, []⟩ : Fs).perm :: ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).1).length =
       keccakWordBits := by
     rw [List.length_cons, squeezeN_length]; rfl
   rw [hsq] at hrw hwt hp ⊢
   dsimp only at hrw hwt hp ⊢
-  set rs := cellsOfState (⟨S, []⟩ : Fs).perm false 0 :: ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).1 with hrsDef
+  set rs := kcCh (⟨S, []⟩ : Fs).perm :: ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).1 with hrsDef
   -- the word places
   have hW : KcW rd words weights rs (fun xs ↦ RetRun rd ((⟨(⟨S, []⟩ : Fs).perm, []⟩ : Fs).squeezeN 6).2.state
       fun x ↦ [x, kcIn rs xs, kcOut rs xs] = [p, dot (((eqKernel rs).drop keccakInputBase).take keccakInputWords) ins,
