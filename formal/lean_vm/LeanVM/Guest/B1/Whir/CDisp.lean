@@ -9,6 +9,7 @@ module
 
 public import LeanVM.Guest.B1.Whir.RateCfg
 import LeanVM.Guest.B1.Whir.CLvCommit
+public import LeanVM.Guest.B1.Whir.Calls
 import LeanVM.Guest.B1.Whir.CAtoms
 public import LeanVM.Guest.B1.Whir.CLvMsg
 import Mathlib.Data.List.GetD
