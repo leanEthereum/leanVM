@@ -51,22 +51,13 @@ jobs:
       # Only the base's copy of the selection decides, and it runs before any code of the pull request, so that a
       # pull request cannot skip its own jobs; the base's rules select every job for a change to `affected.py`, its
       # test or `changes.yml`. On any other event, or without a base copy, no output is set, and every job runs.
-      # `-I` keeps the pull request's files in `.github/scripts` off the module path. The release pull request, which
-      # `release-gate.yml` holds until its CI passes, runs every job but the benchmarks.
+      # `-I` keeps the pull request's files in `.github/scripts` off the module path.
       - id: affected
         name: Select the jobs
         shell: bash
-        env:
-          HEAD_REF: ${{ github.head_ref }}
         run: |
           if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
             echo "not a pull request: every job" >&2
-            exit 0
-          fi
-          if [[ $HEAD_REF == release-please--* ]]; then
-            echo "the release pull request: every job but the benchmarks" >&2
-            printf '%s=true\n' statement common lean_xmss lean_sphincs lean_da lean_vm sig_asm rust >> "$GITHUB_OUTPUT"
-            echo bench=false >> "$GITHUB_OUTPUT"
             exit 0
           fi
           base=.github/scripts/affected-base.py

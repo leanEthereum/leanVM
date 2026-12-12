@@ -1,14 +1,16 @@
 name: Release gate
 
 # Merging the release pull request tags the bindings and publishes them (`bindings/RELEASING.md`), so it merges only once
-# its head commit passes Rust and Lean with every job (`changes.yml` selects them all on release-please's branch) and
-# the full Bindings CI that `bindings-release-please.yml` dispatches. `rules-main` requires this check; on any other pull
-# request it passes at once. After a failed run is fixed by a re-run, re-run this check too.
+# Rust and Lean passed on the commit of `main` that it is based on, its own Rust and Lean jobs passed, and the Bindings CI
+# that `bindings-release-please.yml` dispatches on its head passed on every platform. A push to `main` runs every Rust and
+# Lean job but `isa-macos`, and no kernel replay. `rules-main` requires this check; on any other pull request it passes
+# at once. A failed or cancelled run fails it: re-run that run, then this check.
 on:
   pull_request:
 
 permissions:
   actions: read
+  contents: read
 
 concurrency:
   group: release-gate-${{ github.ref }}
@@ -20,25 +22,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
-      - name: Wait for Rust, Lean and the full Bindings CI
+      - name: Wait for Rust and Lean on main and on the pull request, and for the full Bindings CI
         if: startsWith(github.head_ref, 'release-please--') && github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
           SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          # The latest run of a workflow on the head commit, for one event; it may not exist yet.
+          # The latest run of a workflow on a commit, for one event. It may not exist yet, and a failed query polls again.
           wait_for() {
             while :; do
-              run=$(gh run list --commit "$SHA" --workflow "$1" --event "$2" --limit 1 \
-                --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"')
+              run=$(gh run list --commit "$1" --workflow "$2" --event "$3" --limit 1 \
+                --json status,conclusion,url --jq '.[] | "\(.status) \(.conclusion) \(.url)"') || run=
               case $run in
-                "completed success "*) echo "$1: $run"; return 0 ;;
-                completed*) echo "::error::$1 did not pass: $run"; return 1 ;;
+                "completed success "*) echo "$2 ($3): $run"; return 0 ;;
+                completed*) echo "::error::$2 ($3) did not pass: $run"; return 1 ;;
               esac
               sleep 60
             done
           }
-          wait_for rust.yml pull_request
-          wait_for lean.yml pull_request
-          wait_for bindings-ci.yml workflow_dispatch
+          # The commit of `main` that release-please built the branch on.
+          base=$(gh api "repos/$GH_REPO/compare/main...$SHA" --jq .merge_base_commit.sha)
+          wait_for "$base" rust.yml push
+          wait_for "$base" lean.yml push
+          wait_for "$SHA" rust.yml pull_request
+          wait_for "$SHA" lean.yml pull_request
+          wait_for "$SHA" bindings-ci.yml workflow_dispatch
