@@ -95,6 +95,7 @@ theorem whirLevelsOpen_last (logN laneFolds index : ℕ) (level : Whir.Level) (s
   rw [whirLevelsOpen]
   simp only [levelFolds, levelLast, specLanes, VerifierProgram.bind_eq, VerifierProgram.pure_eq,
     VerifierProgram.bind_assoc, VerifierProgram.ret_bind]
+  rfl
 
 end
 end LeanVM.Guest.B1.Whir
