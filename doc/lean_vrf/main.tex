@@ -1,0 +1,81 @@
+% Build with: latexmk -pdf main.tex
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.1cm]{geometry}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{array}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\cat}{\,\|\,}
+\newcommand{\step}[1]{\medskip\noindent\textbf{#1}\par\nobreak\noindent\ignorespaces}
+\newcommand{\SHAKE}{\mathsf{SHAKE}}
+\newcommand{\LE}{\mathsf{LE}}
+\newcommand{\rt}{\mathit{root}}
+
+\emergencystretch=3em
+
+\begin{document}
+\begin{center}{\LARGE leanVRF}\end{center}
+
+\section{Overview}
+leanVRF is a Merkle tree of depth 32 with one leaf per slot $i<2^{32}$, each leaf committing to a secret of its slot. To open slot $i$, the key's holder reveals secret $i$ and the leaf's 32 siblings, which reveal no other secret. Every value is 36 bytes and every hash is SHAKE256.
+
+\begin{table}[H]
+\centering\small
+\caption{The parameters. Costs count permutations of Keccak-f[1600].}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Value & 36 bytes: secrets, leaves, nodes, the root\\
+Seed & 32 bytes, $S$\\
+Tree & depth 32: $2^{32}$ slots\\
+Proof & 1188 bytes: the secret, then 32 siblings\\
+Hash & SHAKE256\\
+Verification & 33 permutations\\
+Key generation, full tree & $272\cdot2^{22}+2^{33}-1=9\,730\,785\,279\approx2^{33.2}$ permutations\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Details}
+\paragraph{Notation.} $\SHAKE_r(x)$ is the first $r$ bytes of SHAKE256 of $x$ (FIPS~202, padding byte $\mathtt{0x1F}$), $\cat$ concatenation and $\LE_r(z)$ the $r$-bit little-endian encoding of $z$. The tags are ASCII strings.
+
+\step{1. Secrets}
+Secrets are drawn 1024 at a time, one SHAKE256 call per batch, so that batches are independent. Batch $b<2^{22}$ covers slots $1024b$ to $1024b+1023$, an aligned subtree of height 10:
+\[
+  s_{1024b}\cat s_{1024b+1}\cat\cdots\cat s_{1024b+1023}=\SHAKE_{1024\cdot36}\bigl(\texttt{VRF\_SECRET}\cat S\cat\LE_{64}(b)\bigr).
+\]
+
+\step{2. Leaves}
+Leaf $i$ commits to its secret and its slot:
+\[
+  X_{0,i}=\SHAKE_{36}\bigl(\texttt{VRF\_LEAF}\cat s_i\cat\LE_{64}(i)\bigr).
+\]
+
+\step{3. Tree}
+For $1\le\lambda\le32$ and $j<2^{32-\lambda}$,
+\[
+  X_{\lambda,j}=\SHAKE_{36}\bigl(X_{\lambda-1,2j}\cat X_{\lambda-1,2j+1}\bigr),\qquad\rt=X_{32,0}.
+\]
+
+\step{4. Pruning}
+A key may cover a range of slots only, for testnets. A node $X_{\lambda,j}$ above no slot of the range is a surrogate, which nobody can open:
+\[
+  X_{\lambda,j}=\SHAKE_{36}\bigl(\texttt{VRF\_SURROGATE}\cat S\cat\LE_{64}(j)\cat\LE_{8}(\lambda)\bigr).
+\]
+The root of a pruned key depends on its range and is not the full tree's.
+
+\step{5. Proof and verification}
+The proof of slot $i$ is $s_i\cat\pi_0\cat\cdots\cat\pi_{31}$ with $\pi_\lambda=X_{\lambda,\lfloor i/2^\lambda\rfloor\oplus1}$. The verifier computes $V_0=X_{0,i}$ from $s_i$ (step~2), folds $V_{\lambda+1}=\SHAKE_{36}(V_\lambda\cat\pi_\lambda)$, the two swapped when bit $\lambda$ of $i$ is one, and accepts exactly when $V_{32}=\rt$. The leaf binds all 64 bits of $i$, and its 32 low bits choose the path.
+
+\paragraph{Costs.} A SHAKE256 call on $r\le135$ input bytes that reads $L$ bytes costs $\lceil L/136\rceil$ permutations. Verification costs 1 for the leaf and 32 for the path: 33. A batch of secrets costs $\lceil 1024\cdot36/136\rceil=272$. The full tree costs $272\cdot2^{22}$ for the secrets, $2^{32}$ for the leaves and $2^{32}-1$ for the nodes, about $2^{33.2}$, paid once. A key over a range of $R$ slots keeps one layer of about $\sqrt R$ nodes and every level above it. A proof rebuilds the slot's subtree below that layer, of about $\sqrt R$ slots: about $2\sqrt R$ permutations, plus at most 272 for each batch of secrets in that subtree.
+
+\paragraph{Domain separation.} The four kinds of input have different lengths: 50 bytes for a batch of secrets, 52 for a leaf, 54 for a surrogate and 72 for a node. So no two calls of different kinds share an input. The seed $S$ enters only the secrets and the surrogates, which differ by their tags and lengths.
+
+\section{Security}
+The secrets are SHAKE256 of the secret seed: before slot $i$ is opened, its secret is unpredictable to anyone without $S$, and opening other slots reveals nothing of it, since a proof holds only its own secret and nodes. The root binds every secret: opening slot $i$ to a second value means a SHAKE256 collision or second preimage at 36 bytes, about $2^{144}$ classical work. These properties are argued here, not proved in Lean.
+\end{document}

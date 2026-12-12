@@ -18,7 +18,8 @@ four scalars `u0, w, c0, c1`, a grind and `α`, then `β`; `α` stored for the p
 `β`, for the queries' row folds, and the claim folded at `α`.
 
 * `MeaningOpeningRound`: what a round establishes, over the carried sponge (`rdS2`, `rdG2`,
-  `Fs.squeeze`), on its words as the guest's function took them before it was inlined;
+  `Fs.squeeze`) from its state, on its words as the guest's function took them before it was
+  inlined, the sponge after it held as a predicate says;
 * `osRoundCore_mean` (`RoundSound.lean`): the round inline in `open_stacked` gives the meaning,
   on a memory image whose `tabs` holds the bit windows;
 * `opening_round_run`: the meaning runs `foldRound st` for every `st` with that claim.
@@ -33,32 +34,32 @@ open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.P
 
 /-! ## The meaning -/
 
-/-- The sponge before the grind: the four scalars waiting. -/
-def rdS2 (fs : List E) (m : List E) : Fs := (⟨fs, []⟩ : Fs).absorbAll m dsObserve
+/-- The sponge before the grind: the four scalars waiting on the state `S`. -/
+def rdS2 (S : KeccakState) (m : List E) : Fs := (⟨S, []⟩ : Fs).absorbAll m dsObserve
 
 /-- `α` and the sponge after it. -/
-def rdG2 (fs : List E) (m : List E) (n2 : E) : E × Fs :=
-  (rdS2 fs m).grindSqueeze _root_.LeanVM.Parameters.Whir.foldGrindingBits n2
+def rdG2 (S : KeccakState) (m : List E) (n2 : E) : E × Fs :=
+  (rdS2 S m).grindSqueeze _root_.LeanVM.Parameters.Whir.foldGrindingBits n2
 
 /-- The fold round's claim: `u0 + β c0 + α (u0 + claim + α w + β (c0 + c1))`. -/
 def roundClaim (claim alpha beta u0 w c0 c1 : E) : E :=
   u0 + beta * c0 + alpha * (u0 + claim + alpha * w + beta * (c0 + c1))
 
-/-- **`opening_round(fs0..fs4, cursor, claim, tabs, alphas, coefs)`**: the five
-stream words at the cursor `u0, w, c0, c1, n2`; from the carried capacity with nothing waiting,
-the four scalars are absorbed, the grind passes and draws `α`, then `β` is squeezed; `α` is stored
-at `alphas`, `α, β` at `coefs`; the function returns the capacity after `β`, the cursor five words
-on and the folded claim. -/
-def MeaningOpeningRound (rd : Reader) : List E → List E → Prop
-  | [f0, f1, f2, f3, f4, cur, claim, _, gp, cp], rets =>
+/-- **`opening_round(sp, cursor, claim, tabs, alphas, coefs)`** inline, from the sponge's state
+`S`: the five stream words at the cursor `u0, w, c0, c1, n2`; with nothing waiting, the four
+scalars are absorbed, the grind passes and draws `α`, then `β` is squeezed; `α` is stored at
+`alphas`, `α, β` at `coefs`; the sponge after `β` is `Out`'s (where it is held), and the round
+leaves the cursor five words on and the folded claim. -/
+def MeaningOpeningRound (rd : Reader) (S : KeccakState) (Out : KeccakState → Prop) :
+    List E → List E → Prop
+  | [cur, claim, _, gp, cp], rets =>
     ∃ u0 w c0 c1 n2 : E, ReadsAt rd cur [u0, w, c0, c1, n2] ∧
-      let fs := [f0, f1, f2, f3, f4]
       let m := [u0, w, c0, c1]
-      let ga := rdG2 fs m n2
+      let ga := rdG2 S m n2
       let gb := ga.2.squeeze
-      (rdS2 fs m).GrindOk _root_.LeanVM.Parameters.Whir.foldGrindingBits n2 ∧
+      (rdS2 S m).GrindOk _root_.LeanVM.Parameters.Whir.foldGrindingBits n2 ∧
         LoadHolds rd gp 0 ga.1 ∧ LoadHolds rd cp 0 ga.1 ∧ LoadHolds rd cp 1 gb.1 ∧
-        rets = gb.2.cap ++ [cur * gen ^ 5, roundClaim claim ga.1 gb.1 u0 w c0 c1]
+        Out gb.2.state ∧ rets = [cur * gen ^ 5, roundClaim claim ga.1 gb.1 u0 w c0 c1]
   | _, _ => False
 
 /-! ## Soundness -/
@@ -66,32 +67,32 @@ def MeaningOpeningRound (rd : Reader) : List E → List E → Prop
 variable {rd : Reader} {σ : Val}
 
 /-- Four scalars absorbed from an empty queue: all four waiting. -/
-theorem absorbAll_four (cap : List E) (a b c d : E) (t : ℕ) :
-    (⟨cap, []⟩ : Fs).absorbAll [a, b, c, d] t = ⟨cap, [(a, t), (b, t), (c, t), (d, t)]⟩ := by
+theorem absorbAll_four (S : KeccakState) (a b c d : E) (t : ℕ) :
+    (⟨S, []⟩ : Fs).absorbAll [a, b, c, d] t = ⟨S, [(a, t), (b, t), (c, t), (d, t)]⟩ := by
   simp [Fs.absorbAll, Fs.absorb, rateScalars]
 
 /-! ## The run -/
 
-/-- **`opening_round`'s meaning runs the Spec's `foldRound`**: from the carried capacity `fs` with
+/-- **`opening_round`'s meaning runs the Spec's `foldRound`**: from the carried state `S` with
 nothing waiting, the five words read, the grind passing, `foldRound st` returns the state with the
 claim folded at `α` and `α` appended, and the round's `α, β`; the sponge left is the one after
 `β`. -/
-theorem opening_round_run (st : WhirState) (fs : List E) (u0 w c0 c1 n2 : E)
-    (h2 : (rdS2 fs [u0, w, c0, c1]).GrindOk _root_.LeanVM.Parameters.Whir.foldGrindingBits n2) :
-    RunsTo (foldRound st) ⟨fs, []⟩ [u0, w, c0, c1, n2]
+theorem opening_round_run (st : WhirState) (S : KeccakState) (u0 w c0 c1 n2 : E)
+    (h2 : (rdS2 S [u0, w, c0, c1]).GrindOk _root_.LeanVM.Parameters.Whir.foldGrindingBits n2) :
+    RunsTo (foldRound st) ⟨S, []⟩ [u0, w, c0, c1, n2]
       ({ st with
-          claim := roundClaim st.claim (rdG2 fs [u0, w, c0, c1] n2).1
-            (rdG2 fs [u0, w, c0, c1] n2).2.squeeze.1 u0 w c0 c1,
-          alphas := st.alphas ++ [(rdG2 fs [u0, w, c0, c1] n2).1] },
-        ⟨(rdG2 fs [u0, w, c0, c1] n2).1, (rdG2 fs [u0, w, c0, c1] n2).2.squeeze.1⟩)
-      (rdG2 fs [u0, w, c0, c1] n2).2.squeeze.2 := by
+          claim := roundClaim st.claim (rdG2 S [u0, w, c0, c1] n2).1
+            (rdG2 S [u0, w, c0, c1] n2).2.squeeze.1 u0 w c0 c1,
+          alphas := st.alphas ++ [(rdG2 S [u0, w, c0, c1] n2).1] },
+        ⟨(rdG2 S [u0, w, c0, c1] n2).1, (rdG2 S [u0, w, c0, c1] n2).2.squeeze.1⟩)
+      (rdG2 S [u0, w, c0, c1] n2).2.squeeze.2 := by
   have hb : _root_.LeanVM.Parameters.Whir.foldGrindingBits ≠ 0 := by decide
-  have g2 := runsToG_grind hb (rdS2 fs [u0, w, c0, c1]) n2 (h2.resolve_left hb)
-  have e2 : rdG2 fs [u0, w, c0, c1] n2 =
-      (challengeOf ((rdS2 fs [u0, w, c0, c1]).nonceState n2),
-        ⟨capOf ((rdS2 fs [u0, w, c0, c1]).nonceState n2), []⟩) := Fs.grindSqueeze_pos _ hb _
-  have es : rdS2 fs [u0, w, c0, c1] =
-      ((((⟨fs, []⟩ : Fs).absorb u0 dsObserve).absorb w dsObserve).absorb c0 dsObserve).absorb
+  have g2 := runsToG_grind hb (rdS2 S [u0, w, c0, c1]) n2 (h2.resolve_left hb)
+  have e2 : rdG2 S [u0, w, c0, c1] n2 =
+      (challengeOf ((rdS2 S [u0, w, c0, c1]).nonceState n2),
+        ⟨(rdS2 S [u0, w, c0, c1]).nonceState n2, []⟩) := Fs.grindSqueeze_pos _ hb _
+  have es : rdS2 S [u0, w, c0, c1] =
+      ((((⟨S, []⟩ : Fs).absorb u0 dsObserve).absorb w dsObserve).absorb c0 dsObserve).absorb
         c1 dsObserve := rfl
   rw [e2]
   rw [es] at g2 ⊢

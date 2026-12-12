@@ -28,7 +28,7 @@ fn main() {
         guest.fn_ranges.len(),
         t.elapsed()
     );
-    let files = lean_export::all_files();
+    let files = lean_export::all_files(root);
 
     // The chunk modules of an earlier export that this one does not write (it has fewer chunks).
     let (offsets_dir, offsets) = lean_export::bytecode::OFFSETS.rsplit_once('/').unwrap();

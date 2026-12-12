@@ -54,13 +54,13 @@ pub enum Error {
     #[error("leanSPHINCS signature does not verify")]
     SphincsVerify,
 
-    /// A VRF range is empty or ends past `2^31`.
-    #[error("VRF range {start}..{end} is empty or ends past 2^31")]
+    /// A pruned VRF key was asked for over an empty range of slots.
+    #[error("VRF slot range from {first} to {last} is empty")]
     InvalidVrfRange {
         /// The range's first slot.
-        start: Slot,
-        /// One past the range's last slot.
-        end: Slot,
+        first: Slot,
+        /// The range's last slot.
+        last: Slot,
     },
 
     /// Bytes handed to [`Key::from_cache_bytes`](crate::vrf::Key::from_cache_bytes) are not this
@@ -160,17 +160,17 @@ pub enum Error {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum Encoding {
-    /// A 32-byte leanXMSS public key.
+    /// A 36-byte leanXMSS public key.
     XmssPublicKey,
     /// A 32-byte leanXMSS secret key, its seed.
     XmssSecretKey,
-    /// A 1556-byte leanXMSS signature.
+    /// A 1894-byte leanXMSS signature.
     XmssSignature,
-    /// A 32-byte leanSPHINCS public key.
+    /// A 36-byte leanSPHINCS public key.
     SphincsPublicKey,
     /// A 32-byte leanSPHINCS secret key, its seed.
     SphincsSecretKey,
-    /// A 7740-byte leanSPHINCS signature.
+    /// A 5646-byte leanSPHINCS signature.
     SphincsSignature,
 }
 

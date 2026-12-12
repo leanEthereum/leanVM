@@ -134,7 +134,8 @@ theorem sumcheckB_leanIsa : (leanIsaWith prog s fl).B = 2 := by
   rw [← (stEquiv prog s fl).sum_comp]
   simp only [stEquiv_apply_val]
   change ∑ t : Fin 6, (LeanIsa.constraints (opIdx t)).length = 2
-  simp [constraints_opIdx_length]
+  simp only [constraints_opIdx_length, Fin.sum_univ_succ, Fin.sum_univ_zero]
+  decide
 
 /-- **The boundary columns**: the memory columns, then `BYTECODE_FINAL_COUNTERS`. -/
 theorem boundaryColumns_leanIsa : (leanIsaWith prog s fl).boundaryColumns =

@@ -60,6 +60,11 @@ def inkB (K : List ℕ) : Atom → Bool
 def resid (as : List Atom) : List Atom :=
   as.filter fun a ↦ needsSide a && !inkB (inKVals as) a
 
+/-- A load. -/
+def isLoadB : Atom → Bool
+  | .load .. => true
+  | _ => false
+
 theorem inK_of_inKVals (hσ : ∀ v, σ v = σ (.n v.idx)) {as : List Atom}
     (hg : ∀ a ∈ as, Good rd S w σ a) {i : ℕ} (hi : i ∈ inKVals as) : IsInK (σ (.n i)) := by
   simp only [inKVals, List.mem_flatMap] at hi
@@ -105,7 +110,8 @@ theorem block_holds {B : List Stmt} (hall : B.all isAtom = true)
         simp only [Side]
         rw [ite_pos' hns]
         trivial
-      | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr | touch => simp [needsSide] at hns
+      | load | assertEq | assertInK | assertNe | rangeCheck | frameAddr | touch | keccak =>
+        simp [needsSide] at hns
       | _ => trivial
     · cases hik : inkB (inKVals (atomsL B)) a
       · rcases hR a (List.mem_filter.mpr ⟨ha, by simp [hns, hik]⟩) with h | h
@@ -162,6 +168,25 @@ theorem holds_read {d p : V} {off : ℕ} (hS : Atom.load d p off ∉ S)
   holds_of_good hg (side_load hS h)
 
 theorem idx_lt {a b : ℕ} (h : a < b) : (V.n a).idx < (V.n b).idx := h
+
+/-- An `fs_perm` `KECCAK` atom (`permA`): the flags `fsFlags`, thirteen values then the value slots at
+`z`, thirteen outputs. -/
+def fsKecB (z : ℕ) : Atom → Bool
+  | .keccak ins outs f => decide (f = fsFlags) && ins.length == 17 && outs.length == 13 &&
+      ins.drop 13 == zeroSlots z
+  | _ => false
+
+/-- **An `fs_perm` `KECCAK` atom on an evaluated valuation** holds once its value slots are zero. -/
+theorem fsKec_holds {z : ℕ} {a : Atom} (h : fsKecB z a = true) (hg : Good rd S w σ a)
+    (hz : σ (.n z) = 0 ∧ σ (.n (z + 1)) = 0) : a.Holds rd σ := by
+  cases a with
+  | keccak ins outs f =>
+    simp only [fsKecB, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at h
+    obtain ⟨⟨⟨rfl, hl⟩, ho⟩, hd⟩ := h
+    have e : ins = ins.take 13 ++ zeroSlots z := by rw [← hd, List.take_append_drop]
+    rw [e] at hg ⊢
+    exact keccakA_complete (by simp [hl]) ho hg hz
+  | _ => simp [fsKecB] at h
 
 end
 end LeanVM.Guest.B1.VerifySub

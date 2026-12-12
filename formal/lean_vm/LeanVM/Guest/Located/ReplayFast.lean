@@ -9,7 +9,6 @@
 module
 
 public import LeanVM.Guest.Located.Replay
-import LeanVM.Guest.B1.Main.Facts
 public import LeanVM.Protocol.Extraction.Fast.Lookup
 public import LeanVM.Protocol.Extraction.Fast.Address
 public import LeanVM.Guest.Fast.LogReaders
@@ -80,7 +79,8 @@ def statesTable (memT codeT : Array (ℕ × ℕ)) (prog : Semantics.LeanIsaProgr
       | none => []
 
 /-- Through the tables, on at most `2^63` words, the replay is `statesIn`'s. -/
-theorem statesTable_eq {prog : Semantics.LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ) :
+theorem statesTable_eq {prog : Semantics.LeanIsaProgram} {κ : ℕ} (hκ : κ < 64) (L : MemoryImage κ)
+    :
     ∀ fuel r, statesTable (powTable κ) (powTable prog.logSize) prog L fuel r =
       statesIn (powIndex κ) (powIndex prog.logSize) prog L fuel r
   | 0, r => rfl
@@ -157,13 +157,13 @@ theorem any_range_pow_iff (hdl : DiscreteLogSpec dl) (o : Option E) (n : ℕ) :
     simp only [List.mem_range, decide_eq_true_eq, Option.some.injEq]
 
 /-- The bounds hold (`bndTest`), by the logarithm. -/
-def bndTestWith (dl : K → Option ℕ) (rd : Reader) (fp : K) (bnd : List (ℕ × ℕ)) : Bool :=
+def bndTestWith (dl : K → Option ℕ) (rd : K → Option E) (fp : K) (bnd : List (ℕ × ℕ)) : Bool :=
   bnd.all fun p ↦ match rd (fp * addressOfIndex p.1) with
     | some w => isPowBelow dl w p.2
     | none => false
 
 /-- The memory bounds hold (`memTest`), by the logarithm. -/
-def memTestWith (dl : K → Option ℕ) (rd : Reader) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Bool :=
+def memTestWith (dl : K → Option ℕ) (rd : K → Option E) (fp : K) (mem : List (ℕ × ℕ × ℕ)) : Bool :=
   mem.all fun m ↦ match rd (fp * addressOfIndex m.1) with
     | some p => decide (IsInK p) && match rd (p.limb 0 * addressOfIndex m.2.1) with
       | some w => isPowBelow dl w m.2.2
@@ -171,7 +171,7 @@ def memTestWith (dl : K → Option ℕ) (rd : Reader) (fp : K) (mem : List (ℕ 
     | none => false
 
 /-- **Function `j`'s precondition, decided by the logarithm** (`preTest`). -/
-noncomputable def preTestWith (dl : K → Option ℕ) (rd : Reader) (j : ℕ) (fp : K) : Bool :=
+noncomputable def preTestWith (dl : K → Option ℕ) (rd : K → Option E) (j : ℕ) (fp : K) : Bool :=
   glob.good j && envTest rd fp (glob.sig j).env && bndTestWith dl rd fp (glob.sig j).pre &&
     memTestWith dl rd fp (glob.sig j).mem
 

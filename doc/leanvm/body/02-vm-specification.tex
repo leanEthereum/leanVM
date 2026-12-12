@@ -47,12 +47,13 @@ One way to construct this memory witness $\mem$ is to run the program with a mem
 
 \paragraph{Non determinism}
 
-For a given pair of bytecode and public input, there is in general more than one valid execution: the memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (except its first two words) are freely chosen. A program may use this freedom to receive non-deterministic advice: \emph{hints}.
+For a given pair of bytecode and public input, there is in general more than one valid execution: the memory log-size $\kmem$ (with $1\le\kmem\le 30$) and the memory witness (except its first two words) are freely chosen. A program may use this freedom to receive non-deterministic advice: \emph{hints}. A \texttt{KECCAK} input is a function of the memory and of the bytecode (below): it holds no advice of its own.
 
 \paragraph{Operands.} An instruction is an opcode followed by a list of $\K$-valued operands. An operand is either:
 \begin{itemize}
   \item an \emph{fp-relative reference} $o=\gen^{\,j}$, which names the word $\mem[\fp\cdot o]$, at offset $j$ in the current frame;
-  \item one $\K$-limb of an \emph{immediate} ($k_0,k_1$ in \texttt{SET\_CONSTANT}).
+  \item one $\K$-limb of an \emph{immediate} ($k_0,k_1$ in \texttt{SET\_CONSTANT});
+  \item \emph{flags}, bits that select a variant (\texttt{DEREF}'s mode, \texttt{KECCAK}'s $F$).
 \end{itemize}
 
 \paragraph{Instruction set.} The machine implements six instructions.
@@ -66,7 +67,7 @@ Instruction & Operands & Semantics\\
 \texttt{SET\_CONSTANT} & $[o,k_0,k_1]$ & $\loc{o}=k_0+k_1y$\\
 \texttt{DEREF}         & $[o_1,o_2,o_3;\,\dmode]$ & $\mem[\loc{o_1}\cdot o_2]=\srcsel{\dmode}$ (see below)\\
 \texttt{JUMP}          & $[o_c,o_d,o_f]$ & conditional jump (see below)\\
-\texttt{KECCAK}           & $\begin{array}[t]{@{}l@{}}[o_{m_0},o_{m_1},o_{m_2},o_{m_3},\\ \;\:o_{\mathit{tail}},o_{\mathit{b8}},o_{\mathit{cap}},o_{\mathit{out}},\\ \;\:\mathit{odd}_{\mathit{in}},\mathit{odd}_{\mathit{out}},\\ \;\:\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}}]\end{array}$ & one Keccak permutation (see below)\\
+\texttt{KECCAK}        & $\begin{array}[t]{@{}l@{}}[o_{m_0},\dots,o_{m_3},o_{\mathit{tail}},o_{\mathit{b8}},\\ \;\:o_{\mathit{cap}},o_{\mathit{out}},o_{x_0},o_{x_1};\,F]\end{array}$ & one Keccak permutation (see below)\\
 \hline
 \end{tabularx}
 \end{center}
@@ -91,12 +92,41 @@ Additionally, it asserts $\loc{o_1} \in \K$. It reads $\loc{o_3}$ in every mode,
 
 \vspace{5mm}
 
-\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits held in thirteen cells, two lanes per cell, one per limb. It reads the cells $\loc{o_{m_0}},\dots,\loc{o_{m_3}}$, $\loc{\gen^k\cdot o_{\mathit{tail}}}$ ($k<4$), $\loc{o_{\mathit{b8}}}$ and $\loc{\gen^k\cdot o_{\mathit{cap}}}$ ($k<4$), in this order, and writes the result to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$ selected by $(\mathit{out}_{\mathit{two}},\mathit{out}_{\mathit{all}})\in\{(0,0),(1,0),(1,1)\}$ (the pair $(0,1)$ is invalid): $k=0$ always, $k=1$ when $\mathit{out}_{\mathit{two}}=1$, and $2\le k<13$ when $\mathit{out}_{\mathit{all}}=1$, leaving the others untouched. Cells are read in the layout $\mathit{odd}_{\mathit{in}}\in\{0,1\}$ and written in the layout $\mathit{odd}_{\mathit{out}}\in\{0,1\}$:
-\begin{itemize}
-\item even ($0$): cell $c<8$ holds lanes $(2c,2c+1)$, cell $8$ holds $(16,\cdot)$;
-\item odd ($1$): cell $0$ holds $(\cdot,0)$, cell $1\le c\le8$ holds $(2c-1,2c)$;
-\item both: cell $9\le c<13$ holds $(2c-1,2c)$.
-\end{itemize}
-The \emph{free} limb, marked $\cdot$ above (cell $8$ even, cell $0$ odd), is ignored on input and set to zero on output.
+\texttt{KECCAK} applies the Keccak-$f[1600]$ permutation~\cite{keccak} to a state of $25$ lanes of $64$ bits. It reads the input state from thirteen cells and writes the output state, or its first one or two cells, to the cells $\loc{\gen^k\cdot o_{\mathit{out}}}$. A cell holds two lanes, one per limb. Bytes are little endian: the state's $200$ bytes are its lanes' in order, and a cell's $16$ bytes are its low limb's then its high limb's.
 
+Cell $k$ of a state is read at the address below and holds the lanes below, in one of two layouts. The \emph{fill} limb, marked $\cdot$, is ignored on input and zero on output.
+\begin{center}
+\begin{tabular}{@{}llll@{}}
+\hline
+cell $k$ & read at & lanes, even layout & lanes, odd layout\\
+\hline
+$0$ & $\loc{o_{m_0}}$ & $(0,1)$ & $(\cdot,0)$\\
+$1\le k\le3$ & $\loc{o_{m_k}}$ & $(2k,2k+1)$ & $(2k-1,2k)$\\
+$4\le k\le7$ & $\loc{\gen^{k-4}\cdot o_{\mathit{tail}}}$ & $(2k,2k+1)$ & $(2k-1,2k)$\\
+$8$ & $\loc{o_{\mathit{b8}}}$ & $(16,\cdot)$ & $(15,16)$\\
+$9\le k\le12$ & $\loc{\gen^{k-9}\cdot o_{\mathit{cap}}}$ & $(2k-1,2k)$ & $(2k-1,2k)$\\
+\hline
+\end{tabular}
+\end{center}
+Cells $0$ to $8$ are the \emph{message cells}, cells $9$ to $12$ the capacity. The flags, the bits of $F$, choose the rest:
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}llX@{}}
+\hline
+flag & bit & effect\\
+\hline
+$\kflag{odd}$ & $0$ & read the message cells in the odd layout (else even)\\
+$\kflag{odd}_{\mathrm{out}}$ & $1$ & write the output in the odd layout (else even)\\
+$\kflag{out}_{\mathrm{two}}$ & $2$ & write cells $0$ and $1$ (else cell $0$ only)\\
+$\kflag{out}_{\mathrm{all}}$ & $3$ & write all thirteen cells\\
+$\kflag{val}$ & $4$ & read input bytes $40$ to $75$ from two value slots (value read, below)\\
+$\kflag{place}_{2c}$ & $5+c$, $c<8$ & write the output's first $18$ bytes at byte $2c$ of cells $0$ and $1$ (placed write, below)\\
+\hline
+\end{tabularx}
+\end{center}
+A valid program (\S\ref{sec:e2e-bc}) sets no bit from $13$ on, not both $\kflag{out}_{\mathrm{two}}$ and $\kflag{out}_{\mathrm{all}}$, at most one $\kflag{place}_o$ and only with $\kflag{out}_{\mathrm{two}}$ and $\kflag{odd}_{\mathrm{out}}=0$, and $\kflag{val}$ only with $\kflag{odd}=0$.
 
+A \emph{value slot} is two consecutive cells holding an $18$-byte value at their bytes $0$ to $17$ and zero at their bytes $18$ to $31$.
+
+\emph{Value read.} Under $\kflag{val}$, the input's bytes $40$ to $57$ are the value of the slot at $o_{x_0}$ and its bytes $58$ to $75$ the value of the slot at $o_{x_1}$; the message cells hold zero at these bytes. Without $\kflag{val}$, both slots are zero.
+
+\emph{Placed write.} Under $\kflag{place}_o$, the two written cells hold the output's first $18$ bytes at their bytes $o$ to $o+17$; nothing is asserted about their other $14$ bytes.

@@ -25,14 +25,15 @@ permutation, the positions, the sponge after the positions' squeezes, `λ` (`lev
 vocabulary).
 
 `levelNext_inv`: an accepting run of `levelNext` from a carried sponge with nothing waiting read a
-`NextW`, every hypothesis of `levelNext_run` holding at it; it returns `levelNext_run`'s glued state, sponge and roots.
+`NextW`, every hypothesis of `levelNext_run` holding at it; it returns `levelNext_run`'s glued state
+and roots, its sponge `Sim` to that run's.
 -/
 
 namespace LeanVM.Guest.B1.Whir
 
 open LeanVM.Parameters LeanVM.Semantics LeanVM.Guest.Core LeanVM.Guest LeanVM.Guest.B1
 open LeanVM.Protocol LeanVM.Protocol.KeccakHash LeanVM.Protocol.Compile LeanVM.Protocol.Verifier
-open LeanVM.Guest.B1.Tables (TSt runT TCar fsOfT eq_fsOfT runT_of_runId runId_of_runT tcar_none)
+open LeanVM.Guest.B1.Tables (TSt runT TCar runT_of_runId runId_of_runT tcar_none)
 
 @[expose] public section
 
@@ -55,16 +56,19 @@ theorem runTc_queryB {i : ℕ} {ps : List ℕ} {f : List (List K) → VerifierPr
       runTc (f rows) ⟨st.sponge, st.ground, st.stream, rest, st.roots⟩ = some r :=
   runTc_query (k := f) h
 
-/-- **A forward run from a grind's ground challenge is the carried run** on any rest. -/
-theorem runT_of_runsFromG {p : VerifierProgram α} {cap : List E} {c : E} {F' : Fs} {xs : List E}
-    {a : α} (h : RunsFromG p cap c xs a F') (hc : ∃ sp, Fs.CarriesGround cap c sp)
+/-- **A forward run from a grind's ground challenge is the carried run** on any rest, to a
+sponge `Sim` to the forward run's. -/
+theorem runT_of_runsFromG {p : VerifierProgram α} {S : KeccakState} {c : E} {F' : Fs} {xs : List E}
+    {a : α} (h : RunsFromG p S c xs a F') (hc : ∃ sp, Fs.CarriesGround S c sp)
     (rest : List E) (os : List (List Opening)) (R : List (Digest256 × ℕ × ℕ × ℕ)) :
-    runT p ⟨⟨cap, []⟩, some c, xs ++ rest, os, R⟩ = some (a, ⟨F', none, rest, os, R⟩) := by
+    ∃ F'', F''.Sim F' ∧
+      runT p ⟨⟨S, []⟩, some c, xs ++ rest, os, R⟩ = some (a, ⟨F'', none, rest, os, R⟩) := by
   obtain ⟨sp, hsp⟩ := hc
   obtain ⟨sp', hc', e⟩ := h sp hsp rest os R
-  have := runT_of_runId p ⟨⟨cap, []⟩, some c, xs ++ rest, os, R⟩ sp hsp a _ e
-  obtain ⟨e1, e2⟩ := eq_fsOfT (tcar_none.mpr hc')
-  rw [this, ← e1, ← e2]
+  obtain ⟨F'', e1, e2⟩ := runT_of_runId p ⟨⟨S, []⟩, some c, xs ++ rest, os, R⟩ sp hsp a _ e
+  have hg : sp'.ground = none := hc'.2.2
+  simp only [hg] at e1
+  exact ⟨F'', ⟨e2.1.symm.trans hc'.1, e2.2.1.symm.trans hc'.2.1⟩, e1⟩
 
 /-- An accepted phase: one opening per position, each leading with the commitment's zeros and
 accepted at its position, at the positions, its leaves the rows. -/
@@ -129,11 +133,11 @@ def ood : List E := (oodPt F (W.x0 :: W.x1 :: W.high) W.n1 mu).1
 def qS : KeccakState := oodQ F (W.x0 :: W.x1 :: W.high) W.n1 mu W.y0 W.nn
 
 /-- The positions, at the depth `d`, `Q` of them. -/
-def qs : List ℕ := sqPositions d (sqSample (challengeOf (W.qS F mu)) (capOf (W.qS F mu))) Q
+def qs : List ℕ := sqPositions d (sqSample (challengeOf (W.qS F mu)) (W.qS F mu)) Q
 
 /-- The sponge after the positions' squeezes. -/
 def F3 : Fs :=
-  ((⟨capOf (W.qS F mu), []⟩ : Fs).squeezeN (sqCount (128 / d) Q - 1)).2
+  ((⟨W.qS F mu, []⟩ : Fs).squeezeN (sqCount (128 / d) Q - 1)).2
 
 /-- `λ`. -/
 def lam : E := (W.F3 F mu d Q).squeeze.1
@@ -178,18 +182,19 @@ def NextW.roots (W : NextW) (mu : ℕ) (next : Whir.Level) (R : List (Digest256 
 
 /-- **A non-final level after its folds, backwards.** -/
 theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirState}
-    {rounds : List FoldRound} {F : Fs} {xs : List E} {os : List (List Opening)}
+    {rounds : List FoldRound} {F G : Fs} {xs : List E} {os : List (List Opening)}
     {R : List (Digest256 × ℕ × ℕ × ℕ)} {a : WhirState} {st1 : TSt}
-    (hc : ∃ sp, F.Carries sp) (hR : index < R.length)
+    (hF : F.Sim G) (hc : ∃ sp, F.Carries sp) (hR : index < R.length)
     (hrow : ∀ root height width row, R[index]? = some (root, height, width, row) → row ≤ width)
     (hmu : 1 ≤ logN - s.alphas.length)
     (hP : 1 ≤ 128 / (logN - s.alphas.length + level.logInvRate)) (hQ : 0 < level.queries)
     (h : runTc (levelNext logN index level next s rounds) ⟨F, none, xs, os, R⟩ = some (a, st1)) :
     ∃ (W : NextW) (xs' : List E) (orest : List (List Opening)),
-      xs = W.words ++ xs' ∧ os = W.phase :: orest ∧ NextOk logN index level s F R W ∧
-      a = W.glued logN index level s F rounds ∧
-      st1 = ⟨(W.F3 F (logN - s.alphas.length) (logN - s.alphas.length + level.logInvRate)
-        level.queries).squeeze.2, none, xs', orest, W.roots (logN - s.alphas.length) next R⟩ := by
+      xs = W.words ++ xs' ∧ os = W.phase :: orest ∧ NextOk logN index level s G R W ∧
+      a = W.glued logN index level s G rounds ∧
+      st1.sponge.Sim (W.F3 G (logN - s.alphas.length) (logN - s.alphas.length + level.logInvRate)
+        level.queries).squeeze.2 ∧
+      st1 = ⟨st1.sponge, none, xs', orest, W.roots (logN - s.alphas.length) next R⟩ := by
   have h0 := h
   set mu := logN - s.alphas.length with hmud
   set d := mu + level.logInvRate with hd
@@ -198,6 +203,8 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   obtain ⟨x0, x1, xs1, hs1, -, h⟩ := runTc_commitB h
   obtain ⟨high, xs2, hhl, hs2, h⟩ := runTc_readScalars level.fold _ _ rfl h
   obtain ⟨n1, xs3, hs3, -, hp0, h⟩ := runTc_grindPoW (by decide) h
+  have hFa := ((hF.absorb x0 dsObserve).absorb x1 dsObserve).absorbAll high dsObserve
+  rw [hFa.nonceState n1] at hp0 h
   rw [← hmud, hm] at h
   have h := runTc_sampleChallengesG m rfl h
   rw [← hm] at h
@@ -206,22 +213,22 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   obtain ⟨qs', st2, hq1, h⟩ := runTc_bind_some h
   simp only at hs1 hs2 hs3 hs4 hs5
   set W0 : NextW := ⟨x0, x1, high, n1, y0, nn, []⟩ with hW0
-  have hF1 : ((F.absorb x0 dsObserve).absorb x1 dsObserve).absorbAll high dsObserve =
-      F.absorbAll (x0 :: x1 :: high) dsObserve := rfl
-  have hPt := oodPt_eq F (x0 :: x1 :: high) n1 mu
+  have hF1 : ((G.absorb x0 dsObserve).absorb x1 dsObserve).absorbAll high dsObserve =
+      G.absorbAll (x0 :: x1 :: high) dsObserve := rfl
+  have hPt := oodPt_eq G (x0 :: x1 :: high) n1 mu
   rw [hm, Nat.add_sub_cancel] at hPt
-  have eS2 : (((⟨capOf ((((F.absorb x0 dsObserve).absorb x1 dsObserve).absorbAll high
-      dsObserve).nonceState n1), []⟩ : Fs).squeezeN m).2.absorb y0 dsObserve).nonceState nn =
-        W0.qS F mu := by
-    show _ = ((oodPt F (x0 :: x1 :: high) n1 mu).2.absorbAll [y0] dsObserve).nonceState nn
+  have eS2 : (((⟨(((G.absorb x0 dsObserve).absorb x1 dsObserve).absorbAll high
+      dsObserve).nonceState n1, []⟩ : Fs).squeezeN m).2.absorb y0 dsObserve).nonceState nn =
+        W0.qS G mu := by
+    show _ = ((oodPt G (x0 :: x1 :: high) n1 mu).2.absorbAll [y0] dsObserve).nonceState nn
     rw [hm, hPt]
     rfl
-  have hp1' : powOk Whir.queryGrindingBits (Keccak.lane (W0.qS F mu) 2) = true := by
+  have hp1' : powOk Whir.queryGrindingBits (Keccak.lane (W0.qS G mu) 2) = true := by
     rw [← eS2]; exact hp1
   have hq2 := runTc_runT _ _ _ hq1
   rw [show xs5 = [] ++ xs5 from rfl] at hq2
-  have hfq := runT_of_runsFromG (sampleQueries_runG d level.queries hP hQ (capOf (W0.qS F mu))
-    (challengeOf (W0.qS F mu))) ⟨⟨W0.qS F mu, [], some (challengeOf (W0.qS F mu))⟩, rfl, rfl, rfl⟩
+  obtain ⟨F2, -, hfq⟩ := runT_of_runsFromG (sampleQueries_runG d level.queries hP hQ (W0.qS G mu)
+    (challengeOf (W0.qS G mu))) ⟨⟨W0.qS G mu, [], some (challengeOf (W0.qS G mu))⟩, rfl, rfl, rfl⟩
     xs5 os (R ++ [(digestFromHalves (x0, x1),
       (levelHeight mu next, 2 * 2 ^ next.fold, 2 * 2 ^ next.fold))])
   rw [eS2] at hq2
@@ -233,9 +240,9 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
   obtain ⟨root, height, width, row, phase, orest, rows, hroot, hos, hop, -⟩ := runTc_queryB h
   simp only at hos hroot
   set W : NextW := ⟨x0, x1, high, n1, y0, nn, phase⟩ with hW
-  have hqs : sqPositions d (fun j ↦ if j = 0 then challengeOf (W0.qS F mu) else
-      ((⟨capOf (W0.qS F mu), []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1) level.queries =
-      W.qs F mu d level.queries := rfl
+  have hqs : sqPositions d (fun j ↦ if j = 0 then challengeOf (W0.qS G mu) else
+      ((⟨W0.qS G mu, []⟩ : Fs).squeezeN (j - 1)).2.squeeze.1) level.queries =
+      W.qs G mu d level.queries := rfl
   rw [hqs] at hop
   obtain ⟨hl, hshape, hopen, hidx, -⟩ := phase_of_some hop
   have hroot' : R[index]? = some (root, height, width, row) := by
@@ -244,23 +251,23 @@ theorem levelNext_inv {logN index : ℕ} {level next : Whir.Level} {s : WhirStat
     rw [hs1, hs2, hs3, hs4, hs5]
     show _ = (x0 :: x1 :: high ++ [n1, y0, nn]) ++ xs5
     simp only [List.cons_append, List.append_assoc, List.nil_append]
-  have hok0 : (W.F1 F).GrindOk levelOodGrind n1 := Or.inr (by
+  have hok0 : (W.F1 G).GrindOk levelOodGrind n1 := Or.inr (by
     rw [levelOodGrind_eq]; simpa [NextW.F1, hW, hF1] using hp0)
   have hrw : row ≤ width := hrow _ _ _ _ hroot'
   have hz : ∀ o ∈ phase, o.leaf.take (width - row) = List.replicate (width - row) 0 :=
     fun o ho ↦ (hshape o ho).2
-  have hopen' : ∀ k (hk : k < (W.qs F mu d level.queries).length) (ho : k < phase.length),
+  have hopen' : ∀ k (hk : k < (W.qs G mu d level.queries).length) (ho : k < phase.length),
       Id.run (Compile.openOneWithHash (m := Id) keccak256 root height width
-        (W.qs F mu d level.queries)[k] phase[k]) = true := fun k hk ho ↦ by
+        (W.qs G mu d level.queries)[k] phase[k]) = true := fun k hk ho ↦ by
     have := hopen k hk ho
     rwa [Nat.sub_add_cancel hrw] at this
-  have hfw := levelNext_run logN index level next s rounds F R hroot' x0 x1 high hhl n1 y0 nn
-    hmu hP hQ hok0 hp1' (W.qs F mu d level.queries) rfl (W.F3 F mu d level.queries) rfl
+  have hfw := levelNext_run logN index level next s rounds G R hroot' x0 x1 high hhl n1 y0 nn
+    hmu hP hQ hok0 hp1' (W.qs G mu d level.queries) rfl (W.F3 G mu d level.queries) rfl
     phase hl hrw hz hopen' hidx
   rw [hxs, hos, show phase :: orest = [phase] ++ orest from rfl] at h0
-  obtain ⟨ea, est⟩ := runTc_det h0 hfw hc
+  obtain ⟨ea, hsim, est⟩ := runTc_det h0 (hfw.sim hF (Fs.Sim.refl _)) hc
   exact ⟨W, xs5, orest, hxs, hos, ⟨⟨root, height, width, row, hroot', hrw, hz, hopen'⟩, hhl, hok0,
-    hp1', hl, hidx, hmu⟩, ea, est⟩
+    hp1', hl, hidx, hmu⟩, ea, hsim, est⟩
 
 end
 end LeanVM.Guest.B1.Whir

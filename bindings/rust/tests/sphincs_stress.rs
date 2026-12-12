@@ -59,7 +59,7 @@ fn unaligned_buffers_match_reference() {
         assert!(proved_sphincs::verify_bytes(pk, msg, sig));
 
         let mut bad_sig = *sig;
-        bad_sig[offset * 400] ^= 1;
+        bad_sig[offset * 350] ^= 1;
         assert!(!proved_sphincs::verify_bytes(pk, msg, &bad_sig));
     }
 }
@@ -84,7 +84,7 @@ fn aliased_input_buffers_match_reference() {
     assert!(!reference_verify(&pk_bytes, &pk_bytes, &bad_self_sig));
 
     // `pk` and `msg` aliased directly to sub-slices inside `sig`.
-    for (pk_off, msg_off) in [(0usize, 0usize), (16, 48), (4240, 6552)] {
+    for (pk_off, msg_off) in [(0usize, 0usize), (16, 48), (3186, 4670)] {
         let pk_alias: &[u8; PUBLIC_KEY_LEN] = (&self_sig[pk_off..pk_off + PUBLIC_KEY_LEN])
             .try_into()
             .unwrap();
@@ -103,7 +103,7 @@ fn single_bit_flips_across_all_regions_rejected() {
     let pk_bytes = KEY.public_key().to_bytes();
     let sig_bytes = VALID_SIG.to_bytes();
 
-    // Every single-bit flip of message (256 bits) and public key (256 bits).
+    // Every single-bit flip of message (288 bits) and public key (288 bits).
     for bit in 0..(MESSAGE_LEN * 8) {
         let mut msg = MESSAGE;
         msg[bit / 8] ^= 1 << (bit % 8);
@@ -125,8 +125,8 @@ fn single_bit_flips_across_all_regions_rejected() {
         assert!(!reference_verify(&pk, &MESSAGE, &sig_bytes));
     }
 
-    // Sampled single-bit flips covering every byte of the 7740-byte signature
-    // (randomizer, all 24 FORS trees, and all 3 hypertree layers: counters, WOTS chains, auth paths).
+    // Sampled single-bit flips across the 5646-byte signature
+    // (randomizer, all 16 FORS trees, and all 3 hypertree layers: counters, WOTS chains, auth paths).
     for byte_idx in (0..SIGNATURE_LEN).step_by(7) {
         for bit_in_byte in [0usize, 7] {
             let mut mutated = sig_bytes;
@@ -218,7 +218,7 @@ proptest! {
         msg in any::<[u8; MESSAGE_LEN]>(),
         seed in any::<u64>(),
     ) {
-        // Fill a pseudo-random 7740-byte signature deterministically from `seed`.
+        // Fill a pseudo-random 5646-byte signature deterministically from `seed`.
         let mut sig = [0u8; SIGNATURE_LEN];
         let mut x = seed ^ 0x9e37_79b9_7f4a_7c15;
         for chunk in sig.chunks_mut(8) {
@@ -272,10 +272,13 @@ fn canonical_byte_encoding_extremes_identity() {
         );
     }
 
-    // Single-bit flips at every field boundary of a 7740-byte signature round-trip unchanged.
+    // Single-bit flips at every field boundary of a 5646-byte signature round-trip unchanged:
+    // randomizer 0..18, FORS 18..3186, then each layer's counter, chain values and path, the
+    // layers starting at 3186, 3928 and 4670.
     let mut sig = [0u8; SIGNATURE_LEN];
     for boundary in [
-        0usize, 15, 16, 31, 32, 4239, 4240, 4243, 4244, 5267, 5268, 5395, 5396, 6551, 6552, 7739,
+        0usize, 17, 18, 3185, 3186, 3189, 3190, 3837, 3838, 3927, 3928, 4669, 4670, 4673, 4674,
+        5321, 5322, 5645,
     ] {
         sig[boundary] ^= 0x80;
         assert_eq!(

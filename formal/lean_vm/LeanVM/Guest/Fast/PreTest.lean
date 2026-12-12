@@ -97,28 +97,28 @@ def symValAt (Pw : Array E) (fp : K) : Sym → E
   | .fpg e => ofK (fp * gpowAt Pw e)
 
 /-- The word in cell `o` of the frame `fp` (`wordWith`), the power read off `Pw`. -/
-def wordAt (Pw : Array E) (rd : Reader) (fp : K) (o : ℕ) : E := (rd (fp * gpowAt Pw o)).getD 0
+def wordAt (Pw : Array E) (rd : K → Option E) (fp : K) (o : ℕ) : E := (rd (fp * gpowAt Pw o)).getD 0
 
 /-- The entry environment's check `(o, v)`: cell `o` of the frame holds `v`. -/
-def envOne (Pw : Array E) (rd : Reader) (fp : K) (p : ℕ × Sym) : Bool :=
+def envOne (Pw : Array E) (rd : K → Option E) (fp : K) (p : ℕ × Sym) : Bool :=
   readIs (rd (fp * gpowAt Pw p.1)) (symValAt Pw fp p.2)
 
 /-- The bound `(o, n)`: cell `o` of the frame holds `g^e`, `e < n`. -/
-def bndOne (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (p : ℕ × ℕ) : Bool :=
+def bndOne (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (fp : K) (p : ℕ × ℕ) : Bool :=
   readPowBelow D (rd (fp * gpowAt Pw p.1)) p.2
 
 /-- The memory bound at the address `p`'s cell `c`: it holds `g^e`, `e < n`. -/
-def memAt (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (n c : ℕ) (p : E) : Bool :=
+def memAt (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (n c : ℕ) (p : E) : Bool :=
   decide (IsInK p) && readPowBelow D (rd (p.limb 0 * gpowAt Pw c)) n
 
 /-- The memory bound at cell `c` of the address in the frame's cell `o`. -/
-def memCell (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (o n c : ℕ) : Bool :=
+def memCell (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (fp : K) (o n c : ℕ) : Bool :=
   match rd (fp * gpowAt Pw o) with
   | some p => memAt D Pw rd n c p
   | none => false
 
 /-- The memory bound `(o, c, n)`: the word at cell `c` of the address in cell `o`. -/
-def memOne (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (m : ℕ × ℕ × ℕ) : Bool :=
+def memOne (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (fp : K) (m : ℕ × ℕ × ℕ) : Bool :=
   memCell D Pw rd fp m.1 m.2.2 m.2.1
 
 /-! ## The powers table, built once -/
@@ -140,7 +140,7 @@ def genPows : Array E :=
   (squaresFrom Protocol.Verifier.gen B1.sizeBits ++ powsFrom 1 smallPowBound).toArray
 
 /-- **A function's precondition at the frame `fp`**, from its entry of the table. -/
-def fnPreTest (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (t : Option FnPre) :
+def fnPreTest (D : DiscreteLogTables) (Pw : Array E) (rd : K → Option E) (fp : K) (t : Option FnPre) :
     Bool :=
   match t with
   | none => true
@@ -150,7 +150,7 @@ def fnPreTest (D : DiscreteLogTables) (Pw : Array E) (rd : Reader) (fp : K) (t :
 /-- **Function `j`'s precondition at the frame `fp`**, from the table `T` of the functions'
 preconditions, the logarithm's baby-step tables `D` and the powers `Pw` (`genPows`) given (but
 for the jump table, `preTest`). -/
-def preTestAt (D : DiscreteLogTables) (T : Array (Option FnPre)) (Pw : Array E) (rd : Reader)
+def preTestAt (D : DiscreteLogTables) (T : Array (Option FnPre)) (Pw : Array E) (rd : K → Option E)
     (j : ℕ) (fp : K) : Bool :=
   decide (2 ≤ j) && decide (j < nFns) && fnPreTest D Pw rd fp (T.getD j none)
 
@@ -189,12 +189,12 @@ theorem gpowAt_genPows (o : ℕ) : gpowAt genPows o = addressOfIndex o := by
 theorem symValAt_genPows (fp : K) (v : Sym) : symValAt genPows fp v = v.val fp := by
   cases v <;> simp [symValAt, Sym.val, gpowAt_genPows]
 
-theorem envOne_eq (rd : Reader) (fp : K) (p : ℕ × Sym) :
+theorem envOne_eq (rd : K → Option E) (fp : K) (p : ℕ × Sym) :
     envOne genPows rd fp p = decide (rd (fp * addressOfIndex p.1) = some (p.2.val fp)) := by
   rw [envOne, gpowAt_genPows, symValAt_genPows]
   exact readIs_eq _ _
 
-theorem envTest_eq (rd : Reader) (fp : K) (env : List (ℕ × Sym)) :
+theorem envTest_eq (rd : K → Option E) (fp : K) (env : List (ℕ × Sym)) :
     envTest rd fp env = (envChecks env).all (envOne genPows rd fp) := by
   unfold envTest envChecks
   rw [List.all_filterMap]
@@ -256,14 +256,14 @@ theorem powBelow_eq : isPowBelow discreteLog = powBelow discreteLogTables := by
   funext w n
   rw [powBelow_eq_isPowBelow]
 
-theorem bndTestWith_eq_all (rd : Reader) (fp : K) (bnd : List (ℕ × ℕ)) :
+theorem bndTestWith_eq_all (rd : K → Option E) (fp : K) (bnd : List (ℕ × ℕ)) :
     bndTestWith discreteLog rd fp bnd = bnd.all (bndOne discreteLogTables genPows rd fp) := by
   unfold bndTestWith bndOne readPowBelow
   simp only [gpowAt_genPows]
   rw [powBelow_eq]
   rfl
 
-theorem memTestWith_eq_all (rd : Reader) (fp : K) (mem : List (ℕ × ℕ × ℕ)) :
+theorem memTestWith_eq_all (rd : K → Option E) (fp : K) (mem : List (ℕ × ℕ × ℕ)) :
     memTestWith discreteLog rd fp mem = mem.all (memOne discreteLogTables genPows rd fp) := by
   unfold memTestWith memOne memCell memAt readPowBelow
   simp only [gpowAt_genPows]
@@ -271,7 +271,7 @@ theorem memTestWith_eq_all (rd : Reader) (fp : K) (mem : List (ℕ × ℕ × ℕ
   rfl
 
 /-- **The test of an entry `fnPreOf s` is the three tests of `s`.** -/
-theorem fnPreTest_fnPreOf (rd : Reader) (fp : K) (s : Sig) :
+theorem fnPreTest_fnPreOf (rd : K → Option E) (fp : K) (s : Sig) :
     fnPreTest discreteLogTables genPows rd fp (fnPreOf s) =
       (envTest rd fp s.env && bndTestWith discreteLog rd fp s.pre &&
         memTestWith discreteLog rd fp s.mem) := by

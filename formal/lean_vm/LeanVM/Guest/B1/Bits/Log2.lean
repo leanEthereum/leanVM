@@ -128,14 +128,14 @@ theorem asg_holds_iff (C : CallRel) (rd : Reader) (σ : Val) (kret : List E → 
 /-! ## The digits -/
 
 /-- On the exponent table at `q`, `q·g^n` at `34 + 16 j` holds digit `j`'s share `g^(n·16^j)`. -/
-theorem asg_load {rd : Reader} {q : E} (ht : ExpTables rd q) {j n : ℕ} (hj : j < 9) (hn : n < 16) :
+theorem asg_load {rd : K → Option E} {q : E} (ht : ExpTables rd q) {j n : ℕ} (hj : j < 9) (hn : n < 16) :
     LoadHolds rd (q * gen ^ n) (34 + 16 * j) (gen ^ (n * 16 ^ j)) := by
   rw [loadHolds_mul_gen_pow]
   have := ht.2.1 j hj n hn
   rwa [show sizeBits + 16 * j + n = n + (34 + 16 * j) by simp only [sizeBits]; omega] at this
 
 /-- The share of digit `j` read through `q·g^n` at `34 + 16 j`: `g^(n·16^j)`. -/
-theorem asg_share {rd : Reader} {q s : E} (ht : ExpTables rd q) {j n : ℕ} (hj : j < 9)
+theorem asg_share {rd : K → Option E} {q s : E} (ht : ExpTables rd q) {j n : ℕ} (hj : j < 9)
     (hn : n < 16) (h : LoadHolds rd (q * gen ^ n) (34 + 16 * j) s) : s = gen ^ (n * 16 ^ j) :=
   loadHolds_unique h (asg_load ht hj hn)
 
@@ -287,9 +287,10 @@ theorem asg_holds_ofD {C : CallRel} {rd : Reader} {q : E} {e : ℕ} (he : e < 16
 
 /-- **`assert_small_g_power`'s core IR is its meaning.** -/
 theorem assert_small_g_power_holds : assert_small_g_power_Spec := by
-  intro κ hκ hκ6 Lm x q ht rets
+  intro κ hκ hκ6 Lm x q ht rd hrd rets
   rw [rel_iff_fnSem find_assert_small_g_power]
   vc []
+  rw [hrd]
   have d := @asg_digit κ hκ hκ6 Lm q ht
   simp only [MeaningAssertSmallGPower, @d 0 (by decide) 34 rfl, @d 1 (by decide) 50 rfl,
     @d 2 (by decide) 66 rfl, @d 3 (by decide) 82 rfl, @d 4 (by decide) 98 rfl,
@@ -430,15 +431,17 @@ theorem rangeCheck34_iff {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (Lm : Me
     (le_trans (by decide) (Nat.pow_le_pow_right (by decide) hκ6)) (by decide)
 
 /-- The square `g^(2^L)` read at `q·g^L`, `L < 34`. -/
-theorem lc_square {rd : Reader} {q s : E} (ht : ExpTables rd q) {L : ℕ} (hL : L < 34)
+theorem lc_square {rd : K → Option E} {q s : E} (ht : ExpTables rd q) {L : ℕ} (hL : L < 34)
     (h : LoadHolds rd (q * gen ^ L) 0 s) : s = gen ^ 2 ^ L := by
   rw [loadHolds_mul_gen_pow, Nat.add_zero] at h
   exact loadHolds_unique h (ht.1 L hL)
 
 theorem lc_iff (fl : ℕ) (hfl : fl < 34) {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6 ≤ κ) (Lm : MemoryImage κ)
-    {gN q : E} (ht : ExpTables Lm.read q) (rets : List E) :
-    LcCond fl Lm.read gN q rets ↔ MeaningLog2CeilExp fl [gN, q] rets := by
-  have hsmall := fun x ↦ assert_small_g_power_holds hκ hκ6 Lm x q ht []
+    {gN q : E} (ht : ExpTables Lm.read q) (rd : Reader) (hrd : rd = Lm.read) (rets : List E) :
+    LcCond fl rd gN q rets ↔ MeaningLog2CeilExp fl [gN, q] rets := by
+  subst hrd
+  have hsmall := fun x ↦ assert_small_g_power_holds hκ hκ6 Lm x q ht _ rfl []
+  unfold LcCond
   have wfl : word (2 ^ fl) 0 = gen ^ fl := word_two_pow (by omega)
   constructor
   · rintro ⟨gL, y1, t1, l1, r1, t2, l2, gc, m4, y2, u1, l3, r2, u2, l4, s, ls, e, ms, ce, -, h0,
@@ -501,9 +504,10 @@ theorem lc_iff (fl : ℕ) (hfl : fl < 34) {κ : ℕ} (hκ : κ ≤ 32) (hκ6 : 6
 
 /-- **`log2_ceil_in_the_exponent`'s core IR is its meaning**, at both floors. -/
 theorem log2_holds : log2_Spec :=
-  ⟨fun hκ hκ6 Lm _ _ ht rets => (lc_L0_iff _ _ _ rets).trans (lc_iff 0 (by decide) hκ hκ6 Lm ht rets),
-    fun hκ hκ6 Lm _ _ ht rets =>
-      (lc_L16_iff _ _ _ rets).trans (lc_iff 16 (by decide) hκ hκ6 Lm ht rets)⟩
+  ⟨fun hκ hκ6 Lm _ _ ht rd hrd rets =>
+      (lc_L0_iff _ _ _ rets).trans (lc_iff 0 (by decide) hκ hκ6 Lm ht rd hrd rets),
+    fun hκ hκ6 Lm _ _ ht rd hrd rets =>
+      (lc_L16_iff _ _ _ rets).trans (lc_iff 16 (by decide) hκ hκ6 Lm ht rd hrd rets)⟩
 
 end
 end LeanVM.Guest.B1

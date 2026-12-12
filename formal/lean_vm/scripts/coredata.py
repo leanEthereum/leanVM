@@ -14,6 +14,17 @@ The core IR names a function by its index (`FnId`): core function `j` (from `0`)
 import re
 from pathlib import Path
 
+# the guest's data, `guest-export`'s and `guest-core`'s
+GUEST_DATA = Path(__file__).resolve().parent.parent / 'LeanVM' / 'Guest' / 'Data'
+
+
+def const(name):
+    """The guest's constant `name` (`Data/Consts.lean`'s `const_NAME`)."""
+    m = re.search(rf'^def const_{name} : Nat := (\d+)$', (GUEST_DATA / 'Consts.lean').read_text(encoding='utf-8'), re.M)
+    if m is None:
+        raise SystemExit(f'the guest has no constant {name}')
+    return int(m.group(1))
+
 
 def keys(data):
     """The functions' stable names, in the compiler's order, from the glue `Core.lean` in `data`."""

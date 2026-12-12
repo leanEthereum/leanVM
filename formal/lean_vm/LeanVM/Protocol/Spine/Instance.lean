@@ -371,10 +371,16 @@ def CountsNonzero (q : Column I.μ) : Prop :=
   ∀ j, ∀ i ∈ I.counts j, ∀ x : Fin (2 ^ I.τ j), x.val < I.rows j →
     (I.column q ⟨j, i⟩).values.get x ≠ 0
 
-/-- Every padding row holds its table's public padding row: what an honest prover commits
-(§8.3), and what completeness, not soundness, needs. -/
+/-- Every padding row agrees with its table's public padding row where the bus reads it: its
+committed cells and its count cells are the padding row's, and each of its flushes' tuples is the
+padding row's (§8.3). A derived cell need not be (the `KECCAK` index is `g^x` there); what an
+honest prover commits, and what completeness, not soundness, needs. -/
 def PaddingHonest (q : Column I.μ) : Prop :=
-  ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val → I.row q j x = I.padRow j
+  ∀ j, ∀ x : Fin (2 ^ I.τ j), I.rows j ≤ x.val →
+    (∀ i, (I.derived ⟨j, i⟩).isNone = true → I.row q j x i = I.padRow j i) ∧
+    (∀ c ∈ I.counts j, I.row q j x c = I.padRow j c) ∧
+    ∀ f : Fin (I.flushes j).length,
+      (I.flushes j)[f].2.map (·.eval (I.row q j x)) = (I.flushes j)[f].2.map (·.eval (I.padRow j))
 
 /-- Cells 0 and 1 of every column the statement fixes hold their values (§8.2). -/
 def PublicLinesHold (input : I.Stmt) (q : Column I.μ) : Prop :=
