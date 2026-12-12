@@ -39,14 +39,15 @@ open LeanVM.Parameters
 /-- `q / p` on the first nonzero limb of `p` (`0` when `p = 0`): `g^n` when `q = p · gen^n`. -/
 def limbQuot (p q : E) : K :=
   if p.limb 0 ≠ 0 then q.limb 0 * (p.limb 0)⁻¹
-  else q.limb 1 * (p.limb 1)⁻¹
+  else if p.limb 1 ≠ 0 then q.limb 1 * (p.limb 1)⁻¹
+  else q.limb 2 * (p.limb 2)⁻¹
 
 /-- **`cursorLen` by a logarithm `dl`**: the logarithm `n` of `a = q / p` (`limbQuot`), kept when
 `n ≤ 2^32` and `q = p · a` limb by limb; `0` otherwise. -/
 def cursorLenWith (dl : K → Option ℕ) (p q : E) : ℕ :=
   let a := limbQuot p q
   ((dl a).filter fun n ↦
-    n ≤ 2 ^ 32 ∧ q = E.ofLimbs (p.limb 0 * a) (p.limb 1 * a)).getD 0
+    n ≤ 2 ^ 32 ∧ q = E.ofLimbs (p.limb 0 * a) (p.limb 1 * a) (p.limb 2 * a)).getD 0
 
 end LeanVM.Guest.Fast
 

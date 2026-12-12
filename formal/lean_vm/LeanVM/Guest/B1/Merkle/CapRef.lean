@@ -106,6 +106,20 @@ theorem tops4_iff (c : ℕ → E) (k : ℕ) :
       | 2, _ => h2
       | 3, _ => h3⟩
 
+/-- A node `k`'s hash, in the reference's indices (its children's cells from `2 (2k - 1) + 2`, its
+own from `2 (k - 1) + 2`) and in the meaning's (`4k`, `2k`). -/
+theorem capHash_shift (c : ℕ → E) {k : ℕ} (hk : 1 ≤ k) :
+    ((c (2 * (2 * k - 1) + 2)).limb 2 = 0 ∧ (c (2 * (2 * k - 1) + 1 + 2)).limb 2 = 0 ∧
+        (c (2 * (2 * k - 1) + 2 + 2)).limb 2 = 0 ∧ (c (2 * (2 * k - 1) + 2 + 1 + 2)).limb 2 = 0) ∧
+      HashesPair (c (2 * (2 * k - 1) + 2)) (c (2 * (2 * k - 1) + 1 + 2)) (c (2 * (2 * k - 1) + 2 + 2))
+        (c (2 * (2 * k - 1) + 2 + 1 + 2)) (c (2 * (k - 1) + 2)) (c (2 * (k - 1) + 1 + 2)) ↔
+    (∀ j < 4, (c (4 * k + j)).limb 2 = 0) ∧
+      HashesPair (c (4 * k)) (c (4 * k + 1)) (c (4 * k + 2)) (c (4 * k + 3)) (c (2 * k)) (c (2 * k + 1)) := by
+  rw [tops4_iff, show 2 * (2 * k - 1) + 2 + 1 + 2 = 4 * k + 3 by omega,
+    show 2 * (2 * k - 1) + 2 + 2 = 4 * k + 2 by omega, show 2 * (2 * k - 1) + 1 + 2 = 4 * k + 1 by omega,
+    show 2 * (2 * k - 1) + 2 = 4 * k by omega, show 2 * (k - 1) + 1 + 2 = 2 * k + 1 by omega,
+    show 2 * (k - 1) + 2 = 2 * k by omega]
+
 /-- The names' words, from the cap's cells and the flags. -/
 def capVal (cap flags : E) (cell fl : ℕ → E) : CapName → E
   | .cap => cap
@@ -143,11 +157,9 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
       · have := hB k h1 hk
         by_cases e : k = 1
         · rw [ite_pos' e] at this
-          rw [tops4_iff]
-          convert this <;> omega
+          exact (capHash_shift (fun i ↦ ρ (.runs (i - 2))) h1).mp this
         · rw [ite_neg' e] at this
-          rw [tops4_iff]
-          convert this.2.2.2 (hf.resolve_left e) <;> omega
+          exact (capHash_shift (fun i ↦ ρ (.runs (i - 2))) h1).mp (this.2.2.2 (hf.resolve_left e))
       · have := hB k (by omega) hk
         rw [ite_neg' (by omega), word_zero] at this
         exact this.2.2.1 hf
@@ -171,15 +183,11 @@ theorem capRef_sem (D : ℕ) (rd : Reader) (args rets : List E) :
         exact hcell _ (by omega) (by omega)
       · by_cases e : n = 1
         · rw [ite_pos' e]
-          have hh := hhash n h1 h2 (.inl e)
-          rw [tops4_iff] at hh
-          convert hh using 2 <;> omega
+          exact (capHash_shift cell h1).mpr (hhash n h1 h2 (.inl e))
         · rw [ite_neg' e]
           refine ⟨(hfl n (by omega) h2).1, (hfl n (by omega) h2).2, fun h0 ↦ ?_, fun hne ↦ ?_⟩
           · simpa only [word_zero] using hpin n (by omega) h2 h0
-          · have hh := hhash n h1 h2 (.inr hne)
-            rw [tops4_iff] at hh
-            convert hh using 2 <;> omega
+          · exact (capHash_shift cell h1).mpr (hhash n h1 h2 (.inr hne))
 
 /-- `verify_merkle_cap`, verified at every cap depth. -/
 def capVerified : Verified ℕ CapName := ⟨capRef, MeaningVerifyMerkleCap, capRef_sem⟩
