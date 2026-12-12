@@ -46,7 +46,7 @@ theorem vt_load_rest {a len : ℕ} {rest : List Stmt}
 
 /-- **The loads of `2312 ..< 2386`** read the run `1606` names, the records and the running
 products. -/
-theorem vtZ_inBuf (hl : args.length = 18) {n : ℕ} (hn : σv (.n 2277) = gen ^ n) (hn34 : n ≤ 34)
+theorem vtZ_inBuf (hl : args.length = 17) {n : ℕ} (hn : σv (.n 2277) = gen ^ n) (hn34 : n ≤ 34)
     {bufs : List (E × ℕ)} (bR : (σv (.n 2353), 105) ∈ bufs) (bC : (σv (.n 2354), 35) ∈ bufs)
     (bS : (σv (.n 1606), 13) ∈ bufs) :
     LoadsInBuf σv bufs ((vtPre.drop 2312).take 74) := by

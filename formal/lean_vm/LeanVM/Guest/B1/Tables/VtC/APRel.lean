@@ -44,7 +44,7 @@ open LeanVM.Guest.B1.VerifySub (ptr)
 
 /-- Table `t`'s `padding_weight` dispatch. -/
 def pwCall (t : ℕ) : Stmt :=
-  .dispatch (.n (20 + t)) vtPadNames [.n (vtPadV t - 1), .n 4] [.n (vtPadV t), .n (vtPadV t + 1), .n (vtPadV t + 2)]
+  .dispatch (.n ((val% «verify_tables» "kb[2]") + t)) vtPadNames [.n (vtPadV t - 1), .n 4] [.n (vtPadV t), .n (vtPadV t + 1), .n (vtPadV t + 2)]
 
 /-- The `plus_one_run` dispatch. -/
 def porCall : Stmt := .dispatch (.n 5) plusOneRunNames [.n 767, .n 4] [.n 768]
@@ -182,7 +182,7 @@ structure VtInP (H : VtHonest) (B : VtBases) (cert : FnId → V → ℕ) (fs : F
     gen ^ ([0, H.lm] ++ vtTauList H.τ).getD i 0
   sh : ∀ t < 6, vtσ rd w (H.args B) (.n (vtShLen t)) = gen ^ (H.point.length - H.τ t)
 
-theorem vt_p {i : ℕ} (hi : i < 18) : σv (.n i) = (H.args B).getD i 0 := vt_param rfl hi
+theorem vt_p {i : ℕ} (hi : i < 17) : σv (.n i) = (H.args B).getD i 0 := vt_param rfl hi
 
 theorem vt_alloc_varR {v : ℕ} (hv : v ∈ vtAllocVars) : σv (.n v) = w v := by
   have : V.n v ∈ (vtPre.filterMap LeanVM.Guest.Memory.Stmt.allocSz).map (fun x ↦ x.1) := by
@@ -215,9 +215,9 @@ theorem vt_alloc_varR {v : ℕ} (hv : v ∈ vtAllocVars) : σv (.n v) = w v := b
 theorem vt_allocJ {j : ℕ} (hj : j < 129) : σv (.n (vtAllocVars.getD j 0)) = w (vtAllocVars.getD j 0) :=
   vt_alloc_varR (by rw [List.getD_eq_getElem _ _ (by rw [vtAllocVars_length]; exact hj)]; exact List.getElem_mem _)
 
-theorem vt_kbt (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6) : σv (.n (20 + t)) = gen ^ H.τ t := by
+theorem vt_kbt (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6) : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
   have := I.kb (2 + t) (by omega)
-  rw [show val% «verify_tables» "kb[0]" = 18 from rfl, show 18 + (2 + t) = 20 + t by omega,
+  rw [show val% «verify_tables» "kb[0]" = 18 from rfl, show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega,
     show 2 + t = t + 1 + 1 by omega] at this
   rw [this]
   simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
@@ -295,12 +295,12 @@ theorem vt_sh_up (I : VtInP H B cert fs fp w rd) {t : ℕ} (ht : t < 6)
   have mem : ∀ s ∈ vtShCT t, s ∈ vtPre := fun s hs ↦
     vt_mem_slice (n := vtShC t) (by rw [vtPre_drop]; exact vtShCT_check t ht) hs
   have ez := vt_mulF (H := H) (B := B) (w := w) (rd := rd)
-    (mem (.atom (.mul (.n (vtShZ t)) (.n 4) (.n (20 + t)))) (by simp [vtShCT])) (by omega) (by omega)
+    (mem (.atom (.mul (.n (vtShZ t)) (.n 4) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT])) (by omega) (by omega)
   have ez1 := vt_mulF (H := H) (B := B) (w := w) (rd := rd)
-    (mem (.atom (.mul (.n (vtShZ t + 1)) (.n 767) (.n (20 + t)))) (by simp [vtShCT])) (by omega) (by omega)
+    (mem (.atom (.mul (.n (vtShZ t + 1)) (.n 767) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT])) (by omega) (by omega)
   have egs := vt_mulF (H := H) (B := B) (w := w) (rd := rd)
-    (mem (.atom (.mul (.n (vtShZ t + 2)) (.n 8) (.n (20 + t)))) (by simp [vtShCT])) (by omega) (by omega)
-  have kb : σv (.n (20 + t)) = gen ^ H.τ t := vt_kbt I ht
+    (mem (.atom (.mul (.n (vtShZ t + 2)) (.n 8) (.n ((val% «verify_tables» "kb[2]") + t)))) (by simp [vtShCT])) (by omega) (by omega)
+  have kb : σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := vt_kbt I ht
   obtain ⟨sE, sG⟩ := sizes_sh H B ht
   obtain ⟨-, aSh, -⟩ := vtAllocVars_at
   simp only [shCall, vsh_call, List.map_cons, List.map_nil] at h ⊢

@@ -130,7 +130,7 @@ noncomputable def vbgC : List Stmt := (vbgBody.drop (pos% «verify_bus_gkr» "do
 
 /-- The dispatch's arguments. -/
 noncomputable def vbgDArgs : List V :=
-  [vpv 1, vpv 5, vpv 8, vpv 18, vpv 20, vpv 14, vprm 2, vprm 4, vprm 5]
+  [vpv 1, vpv 5, vpv 8, vpv 18, vpv 20, vpv 14, vprm 4]
 
 /-- The returned values. -/
 def vbgRets : List V :=
@@ -161,7 +161,7 @@ def vbgAddrZ : V × V :=
 /-- The binary root layer's state run, its pointer and first cell. -/
 def vbgAddrN : V × V :=
   (.n (val% «verify_bus_gkr» "s27.t.s6.i0:fs_store.s1#0"),
-    .n (val% «verify_bus_gkr» "s27.t.s3.i0:fs_grind_squeeze.s0.t.s0.i0:fs_perm.s0#0"))
+    .n (val% «verify_bus_gkr» "s27.t.s3.i0:squeeze.s0.i0:fs_perm.s0#0"))
 
 theorem vbg_addrs : vbgA.filterMap Stmt.addrS = [] ∧ vbgZ.filterMap Stmt.addrS = [vbgAddrZ] ∧
     vbgN.filterMap Stmt.addrS = [vbgAddrN] ∧ vbgB.filterMap Stmt.addrS = [] ∧

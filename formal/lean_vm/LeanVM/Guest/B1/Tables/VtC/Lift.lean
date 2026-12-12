@@ -58,7 +58,7 @@ theorem vt_body : (fn% «verify_tables»).body = vtPre ⧺ [.ret vtRets] := by
   rw [Option.some.inj hf]
   exact hb
 
-theorem vt_paramsL : (fn% «verify_tables»).params = (List.range 18).map V.n := by
+theorem vt_paramsL : (fn% «verify_tables»).params = (List.range 17).map V.n := by
   obtain ⟨fn, hf, hp, -⟩ := vtFound
   rw [vt_find] at hf
   rw [Option.some.inj hf]

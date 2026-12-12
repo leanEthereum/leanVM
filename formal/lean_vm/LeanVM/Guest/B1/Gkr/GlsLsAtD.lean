@@ -86,8 +86,8 @@ noncomputable def glsLastKid (S : KeccakState) (xs : List E) (o n r eL eR eP ec 
 
 /-- `gkr_layers__L{o}`'s honest valuation at `n_four = g^n`. -/
 def glsσ (args : List E) (n : ℕ) : Val := fun v =>
-  if v.idx < 9 then args.getD v.idx 0
-  else [1, 1 + gen ^ n, 1, gen ^ n * gen ^ n, gen ^ n * gen ^ n * (gen ^ n * gen ^ n), 0, 0].getD (v.idx - 9) 0
+  if v.idx < 7 then args.getD v.idx 0
+  else [1, 1 + gen ^ n, 1, gen ^ n * gen ^ n, gen ^ n * gen ^ n * (gen ^ n * gen ^ n), 0, 0].getD (v.idx - 7) 0
 
 theorem one_add_gen_pow_ne_zero {n : ℕ} (hn : n < 2 ^ 64 - 1) : (1 : E) + gen ^ n ≠ 0 ↔ 0 < n := by
   rw [← pow_zero gen, gen_pow_add_ne_zero (by omega) hn]

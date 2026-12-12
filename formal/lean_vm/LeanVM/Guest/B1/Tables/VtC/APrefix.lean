@@ -178,7 +178,7 @@ theorem vtRestL_chk : chk 1598 vtEvRestL = some 6297 := by
   exact this
 
 /-- **The valuation below `1598` is the prefix's evaluation.** -/
-theorem vtσ_prefix {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 18) {v : V}
+theorem vtσ_prefix {rd : Reader} {w : ℕ → E} {args : List E} (hl : args.length = 17) {v : V}
     (hv : v.idx < 1598) : vtσ rd w args v = B1.Val.ofArgs (ev rd w args vtEvA) v := by
   obtain ⟨hA, -, -⟩ := ev_spec rd w vtEvA args (by rw [hl]; exact vtA_chk)
   obtain ⟨-, ⟨m, hm⟩, -⟩ := ev_spec rd w vtEvRestL (ev rd w args vtEvA) (by rw [hA]; exact vtRestL_chk)
@@ -194,7 +194,7 @@ theorem vtA_auxs : ∀ i ∈ auxIdx vtEvA, vtAux i = true := fun i hi ↦ by
 
 /-- **The prefix's valuations agree** on two memories agreeing where its loads read and two oracles
 agreeing below `1598`: at every value below `1598` but the range checks' reads. -/
-theorem vt_prefix_agree {rd1 rd2 : Reader} {w1 w2 : ℕ → E} {args : List E} (hl : args.length = 18)
+theorem vt_prefix_agree {rd1 rd2 : Reader} {w1 w2 : ℕ → E} {args : List E} (hl : args.length = 17)
     (hw : ∀ i < 1598, w1 i = w2 i)
     (hrd : ∀ d p off, Stmt.atom (.load d p off) ∈ vtEvA →
       rd1 ((vtσ rd1 w1 args p).limb 0 * addressOfIndex off) = rd2 ((vtσ rd1 w1 args p).limb 0 * addressOfIndex off))

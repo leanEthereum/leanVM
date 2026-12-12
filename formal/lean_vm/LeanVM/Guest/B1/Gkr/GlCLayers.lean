@@ -75,7 +75,7 @@ def glcXj (x0 c0 p : ℕ) : ℕ := if p = 0 then x0 else c0 + 2 * p - 1
 def glcStep (o : ℕ) (hd : List V) (x0 c0 p : ℕ) : List Stmt :=
   (if p = 0 then [] else [.atom (.const (.n (c0 + 2 * p - 2)) (word 2 0)),
       .atom (.mul (.n (c0 + 2 * p - 1)) (.n (glcXj x0 c0 (p - 1))) (.n (c0 + 2 * p - 2)))]) ⧺
-  [.call (glLayerName p o) (hd ++ [.n (glcXj x0 c0 p), .n 5, .n 6, .n 7, .n 8]) []]
+  [.call (glLayerName p o) (hd ++ [.n (glcXj x0 c0 p), .n 5, .n 6]) []]
 
 /-- Calls `0 .. r - 1`. -/
 def glcChain (o : ℕ) (hd : List V) (x0 c0 r : ℕ) : List Stmt :=
@@ -84,7 +84,7 @@ def glcChain (o : ℕ) (hd : List V) (x0 c0 r : ℕ) : List Stmt :=
 /-- `gkr_layers__L{o}`'s loop's body. -/
 def glcLsLBody (o : ℕ) : List Stmt :=
   [.atom (.mul (.n (valf% «gkr_layers» «_loop0» "x4~0")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "x_m"))), .atom (.mul (.n (valf% «gkr_layers» «_loop0» "x4")) (.n (valf% «gkr_layers» «_loop0» "x4~0")) (.n (valf% «gkr_layers» «_loop0» "x4~0")))] ⧺
-  glcChain o [.n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "x_m")] 10 11 4 ⧺
+  glcChain o [.n (valf% «gkr_layers» «_loop0» "layers"), .n (valf% «gkr_layers» «_loop0» "rounds"), .n (valf% «gkr_layers» «_loop0» "gkr_pts"), .n (valf% «gkr_layers» «_loop0» "x_m")] 8 9 4 ⧺
   [.atom (.const (.n (valf% «gkr_layers» «_loop0» "s6#0")) (word 2 0)), .atom (.mul (.n (valf% «gkr_layers» «_loop0» "s6#1")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "s6#0"))),
     .atom (.add (.n (valf% «gkr_layers» «_loop0» "s6#2")) (.n (valf% «gkr_layers» «_loop0» "s6#1")) (.n (valf% «gkr_layers» «_loop0» "bound"))), .atom (.const (.n (valf% «gkr_layers» «_loop0» "s6#3")) (word 2 0)),
     .atom (.mul (.n (valf% «gkr_layers» «_loop0» "s6#4")) (.n (valf% «gkr_layers» «_loop0» "x_m")) (.n (valf% «gkr_layers» «_loop0» "s6#3"))),
@@ -93,8 +93,8 @@ def glcLsLBody (o : ℕ) : List Stmt :=
 
 /-- `gkr_last_layers__L{r}_L{o}`'s body. -/
 def glcLastBody (r o : ℕ) : List Stmt :=
-  glcChain o [.n (valf% «gkr_last_layers» "layers"), .n (valf% «gkr_last_layers» "rounds"), .n (valf% «gkr_last_layers» "gkr_pts"), .n (valf% «gkr_last_layers» "n_four")] 4 9 r ⧺
-  [.atom (.const (.n (9 + 2 * (r - 1))) (word 0 0)), .ret [.n (9 + 2 * (r - 1))]]
+  glcChain o [.n (valf% «gkr_last_layers» "layers"), .n (valf% «gkr_last_layers» "rounds"), .n (valf% «gkr_last_layers» "gkr_pts"), .n (valf% «gkr_last_layers» "n_four")] 4 7 r ⧺
+  [.atom (.const (.n (7 + 2 * (r - 1))) (word 0 0)), .ret [.n (7 + 2 * (r - 1))]]
 
 /-- `gkr_layers__L{o}`'s body. -/
 def glcLsBody (o : ℕ) : List Stmt :=
@@ -106,12 +106,12 @@ def glcLsBody (o : ℕ) : List Stmt :=
       [.n (valf% «gkr_layers» "layers"), .n (valf% «gkr_layers» "rounds"), .n (valf% «gkr_layers» "gkr_pts"), .n (valf% «gkr_layers» "n_four"), .n (valf% «gkr_layers» "m4"), .n (valf% «gkr_layers» "start_g"), .n (valf% «gkr_layers» "stream")] [.n (valf% «gkr_layers» "done")],
     .atom (.const (.n (valf% «gkr_layers» "s3#0")) (word 0 0)), .ret [.n (valf% «gkr_layers» "s3#0")]]
 
-def glcPar9 : List V := (List.range 9).map V.n
+def glcPar7 : List V := (List.range 7).map V.n
 
-noncomputable def glcFnCheck (f : FnId) (b : List Stmt) : Bool := fnIs coreProgram f glcPar9 b
+noncomputable def glcFnCheck (f : FnId) (b : List Stmt) : Bool := fnIs coreProgram f glcPar7 b
 
 theorem glcFnCheck_sound {f : FnId} {b : List Stmt} (h : glcFnCheck f b = true) :
-    ∃ fn : Fn, coreProgram.find? f = some fn ∧ fn.params = glcPar9 ∧ fn.body = b := fnIs_sound h
+    ∃ fn : Fn, coreProgram.find? f = some fn ∧ fn.params = glcPar7 ∧ fn.body = b := fnIs_sound h
 
 /-- `glcLsN`'s index. -/
 def glcLsIdx : ℕ → ℕ
@@ -137,7 +137,7 @@ def glcLastIdx : ℕ → ℕ → ℕ
 /-- `glcFnCheck` at function `j`, read at its position (`coreProgram.find?` scans the ids before it). -/
 noncomputable def glcFnCheckAt (j : ℕ) (f : FnId) (b : List Stmt) : Bool :=
   match coreProgram[j]? with
-  | some fn => fn.id == f && decide (fn.params = glcPar9) && stmtsEqb fn.body b
+  | some fn => fn.id == f && decide (fn.params = glcPar7) && stmtsEqb fn.body b
   | none => false
 
 theorem glcFnCheck_of_at {j : ℕ} {f : FnId} {b : List Stmt} (h : glcFnCheckAt j f b = true) :
@@ -170,7 +170,7 @@ theorem holds_glcChain {o : ℕ} {hd : List V} {x0 : ℕ} {X : E} (hX : σ (.n x
     {c0 : ℕ} :
     ∀ (r : ℕ) {next : Prop},
       (∀ p, 1 ≤ p → p < r → σ (.n (c0 + 2 * p - 2)) = gen ∧ σ (.n (c0 + 2 * p - 1)) = X * gen ^ p) →
-      (∀ p < r, C (glLayerName p o) (hd.map σ ++ [X * gen ^ p, σ (.n 5), σ (.n 6), σ (.n 7), σ (.n 8)])
+      (∀ p < r, C (glLayerName p o) (hd.map σ ++ [X * gen ^ p, σ (.n 5), σ (.n 6)])
         []) → next → Stmt.HoldsList C rd σ (glcChain o hd x0 c0 r) next kret
   | 0, _, _, _, hn => hn
   | r + 1, next, hc, hcall, hn => by
@@ -185,8 +185,8 @@ theorem holds_glcChain {o : ℕ} {hd : List V} {x0 : ℕ} {X : E} (hX : σ (.n x
     simp only [List.map_cons, List.map_nil, List.flatten_cons, List.flatten_nil, List.append_nil,
       glcStep]
     rw [holdsList_append]
-    have hcl : Stmt.HoldsList C rd σ [.call (glLayerName r o) (hd ++ [.n (glcXj x0 c0 r), .n 5, .n 6,
-        .n 7, .n 8]) []] next kret := by
+    have hcl : Stmt.HoldsList C rd σ [.call (glLayerName r o) (hd ++ [.n (glcXj x0 c0 r), .n 5, .n 6])
+        []] next kret := by
       simp only [Stmt.HoldsList, Stmt.Holds, List.map_append, List.map_cons, List.map_nil, hxj r (by omega)]
       exact ⟨hcall r (by omega), hn⟩
     split
@@ -233,28 +233,27 @@ theorem glcLast_completeQ {rd : Reader} (hQ : GlcQ Q) {o r n : ℕ} (ho : o < 2)
   obtain ⟨fn, hf, hp, hb⟩ := glcFnCheck_sound ((glc_layers_check o ho).2.2 r hr)
   set X := gen ^ n * gen ^ n * (gen ^ n * gen ^ n) with hXd
   let args : List E := [layers, rounds, pts, gen ^ n, X, start, stream]
-  let σ : Val := fun v ↦ if v.idx < 9 then args.getD v.idx 0
-    else if v.idx = 9 + 2 * (r - 1) then 0
-    else if v.idx % 2 = 1 then gen else X * gen ^ ((v.idx - 8) / 2)
+  let σ : Val := fun v ↦ if v.idx < 7 then args.getD v.idx 0
+    else if v.idx = 7 + 2 * (r - 1) then 0
+    else if v.idx % 2 = 1 then gen else X * gen ^ ((v.idx - 6) / 2)
   refine (relQ_iff_sem hf _ _).mpr ⟨σ, ?_, ?_, hQ _ σ ((glc_not_layer o ho).2.2 r hr)⟩
-  · rw [hp]; simp [glcPar9, σ, List.range_succ, args]
+  · rw [hp]; simp [glcPar7, σ, List.range_succ, args]
   · rw [hb, glcLastBody, holdsList_append]
     refine holds_glcChain (X := X) (by simp [σ, args]) r (fun p hp1 hpr ↦ ?_) (fun p hp ↦ ?_) ?_
-    · have i1 : ¬ 9 + 2 * p - 2 < 9 := by omega
-      have i2 : 9 + 2 * p - 2 ≠ 9 + 2 * (r - 1) := by omega
-      have i3 : (9 + 2 * p - 2) % 2 = 1 := by omega
-      have j1 : ¬ 9 + 2 * p - 1 < 9 := by omega
-      have j2 : 9 + 2 * p - 1 ≠ 9 + 2 * (r - 1) := by omega
-      have j3 : ¬ (9 + 2 * p - 1) % 2 = 1 := by omega
-      have j4 : (9 + 2 * p - 1 - 8) / 2 = p := by omega
+    · have i1 : ¬ 7 + 2 * p - 2 < 7 := by omega
+      have i2 : 7 + 2 * p - 2 ≠ 7 + 2 * (r - 1) := by omega
+      have i3 : (7 + 2 * p - 2) % 2 = 1 := by omega
+      have j1 : ¬ 7 + 2 * p - 1 < 7 := by omega
+      have j2 : 7 + 2 * p - 1 ≠ 7 + 2 * (r - 1) := by omega
+      have j3 : ¬ (7 + 2 * p - 1) % 2 = 1 := by omega
+      have j4 : (7 + 2 * p - 1 - 6) / 2 = p := by omega
       simp only [σ, i1, i2, i3, j1, j2, j3, j4, ↓reduceIte, and_self]
     · have h := hL p hp
       unfold GlLayQ at h
       rw [show (4 * n + p) % 4 = p by omega, show (4 * n + p) / 4 = n by omega, pow_add, ← hXd.trans (glc_pow4 n)] at h
       simpa [σ, args] using h
     · simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
-      have h9 : ¬ 9 + 2 * (r - 1) < 9 := by omega
-      exact ⟨by simp [σ, h9, word_zero], by simp [σ, h9]⟩
+      exact ⟨by simp [σ, word_zero], by simp [σ]⟩
 
 theorem glc_isInK_one : IsInK (1 : E) := by simpa using gen_pow_isInK 0
 
@@ -269,28 +268,28 @@ theorem glsl_iterQ {rd : Reader} (hQ : GlcQ Q) {o m : ℕ} (ho : o < 2)
   obtain ⟨fn, hf, hp, hb⟩ := glcFnCheck_sound (glc_layers_check o ho).2.1
   set x := gen ^ m with hx
   set X := x * x * (x * x) with hXd
-  let σ : Val := fun v ↦ if v.idx < 9 then
+  let σ : Val := fun v ↦ if v.idx < 7 then
       [x, N, layers, rounds, pts, start, stream].getD v.idx 0
-    else if v.idx = 9 then x * x else if v.idx = 10 then X
-    else if v.idx < 17 then (if v.idx % 2 = 1 then gen else X * gen ^ ((v.idx - 10) / 2))
-    else [gen, x * gen, x * gen + N, gen, x * gen].getD (v.idx - 17) 0
+    else if v.idx = 7 then x * x else if v.idx = 8 then X
+    else if v.idx < 15 then (if v.idx % 2 = 1 then gen else X * gen ^ ((v.idx - 8) / 2))
+    else [gen, x * gen, x * gen + N, gen, x * gen].getD (v.idx - 15) 0
   refine (relQ_iff_sem hf _ _).mpr ⟨σ, ?_, ?_, hQ _ σ ((glc_not_layer o ho).2.1)⟩
-  · rw [hp]; simp [glcPar9, σ, List.range_succ]
+  · rw [hp]; simp [glcPar7, σ, List.range_succ]
   · rw [hb, glcLsLBody, holdsList_append, holdsList_append]
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds]
     refine ⟨by simp [σ], by simp [σ, X], ?_⟩
     refine holds_glcChain (X := X) (by simp [σ]) 4 (fun p hp1 hpr ↦ ?_) (fun p hp ↦ ?_) ?_
-    · have i1 : ¬ 11 + 2 * p - 2 < 9 := by omega
-      have i2 : 11 + 2 * p - 2 ≠ 9 := by omega
-      have i3 : 11 + 2 * p - 2 ≠ 10 := by omega
-      have i4 : 11 + 2 * p - 2 < 17 := by omega
-      have i5 : (11 + 2 * p - 2) % 2 = 1 := by omega
-      have j1 : ¬ 11 + 2 * p - 1 < 9 := by omega
-      have j2 : 11 + 2 * p - 1 ≠ 9 := by omega
-      have j3 : 11 + 2 * p - 1 ≠ 10 := by omega
-      have j4 : 11 + 2 * p - 1 < 17 := by omega
-      have j5 : ¬ (11 + 2 * p - 1) % 2 = 1 := by omega
-      have j6 : (11 + 2 * p - 1 - 10) / 2 = p := by omega
+    · have i1 : ¬ 9 + 2 * p - 2 < 7 := by omega
+      have i2 : 9 + 2 * p - 2 ≠ 7 := by omega
+      have i3 : 9 + 2 * p - 2 ≠ 8 := by omega
+      have i4 : 9 + 2 * p - 2 < 15 := by omega
+      have i5 : (9 + 2 * p - 2) % 2 = 1 := by omega
+      have j1 : ¬ 9 + 2 * p - 1 < 7 := by omega
+      have j2 : 9 + 2 * p - 1 ≠ 7 := by omega
+      have j3 : 9 + 2 * p - 1 ≠ 8 := by omega
+      have j4 : 9 + 2 * p - 1 < 15 := by omega
+      have j5 : ¬ (9 + 2 * p - 1) % 2 = 1 := by omega
+      have j6 : (9 + 2 * p - 1 - 8) / 2 = p := by omega
       simp only [σ, i1, i2, i3, i4, i5, j1, j2, j3, j4, j5, j6, ↓reduceIte, and_self]
     · have h := hL p hp
       unfold GlLayQ at h
@@ -339,11 +338,11 @@ theorem gls_completeQ {rd : Reader} (hQ : GlcQ Q) {o n r : ℕ} (ho : o < 2) (hr
       [0] := by
   obtain ⟨fn, hf, hp, hb⟩ := glcFnCheck_sound (glc_layers_check o ho).1
   set X := gen ^ n * gen ^ n * (gen ^ n * gen ^ n) with hXd
-  let σ : Val := fun v ↦ if v.idx < 9 then
+  let σ : Val := fun v ↦ if v.idx < 7 then
       [layers, rounds, pts, gen ^ n, gen ^ r, start, stream].getD v.idx 0
-    else [1, 1 + gen ^ n, 1, gen ^ n * gen ^ n, X, 0, 0].getD (v.idx - 9) 0
+    else [1, 1 + gen ^ n, 1, gen ^ n * gen ^ n, X, 0, 0].getD (v.idx - 7) 0
   refine (relQ_iff_sem hf _ _).mpr ⟨σ, ?_, ?_, hQ _ σ (glc_not_layer o ho).1⟩
-  · rw [hp]; simp [glcPar9, σ, List.range_succ]
+  · rw [hp]; simp [glcPar7, σ, List.range_succ]
   · rw [hb, glcLsBody]
     simp only [Stmt.HoldsList, Stmt.Holds, Atom.Holds, List.map_cons, List.map_nil]
     refine ⟨by simp [σ, word_one], by simp [σ], by simp [σ, word_one], ?_, fun hne ↦ ?_,

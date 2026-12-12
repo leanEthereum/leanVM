@@ -24,7 +24,7 @@ def main():
         m = re.match(r'\.atom \(\.load \(\.n (\d+)\) \(\.n %d\) (\d+)\)' % CUR, s)
         if m and int(m.group(2)) == len(ev) and p > EQP:
             b = int(m.group(1)); ev.append((p, b))
-            assert IR[p + 8].startswith(f'.atom (.copy (.n {b + 9}) (.n {b}))'), (p, IR[p + 8])
+            assert IR[p + 10].startswith(f'.atom (.copy (.n {b + 9}) (.n {b}))'), (p, IR[p + 10])
         m = KECCAK.match(s)
         if not m:
             continue

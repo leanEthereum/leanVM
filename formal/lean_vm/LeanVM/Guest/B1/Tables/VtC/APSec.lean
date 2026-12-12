@@ -187,8 +187,8 @@ theorem vtP_secS (hκ : 14 ≤ κ) (hs : VtShape H) (hlow : LowDef κ rd) (hm : 
       (∀ t < 6, σv (.n (vtShV t + 10)) = gen ^ (8 * (H.point.length - H.τ t + 1)) ∧
         σv (.n (vtShV t + 14)) = gen ^ (4 * (H.point.length - H.τ t + 1))) := by
   obtain ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩ := hs
-  have hl : (H.args B).length = 18 := rfl
-  have p : ∀ i < 18, σv (.n i) = (H.args B).getD i 0 := fun i hi ↦ vt_param hl hi
+  have hl : (H.args B).length = 17 := rfl
+  have p : ∀ i < 17, σv (.n i) = (H.args B).getD i 0 := fun i hi ↦ vt_param hl hi
   have lin : ∀ q ∈ (H.linL B).tail, ReadsAt rd (ptr q.1) q.2 := fun q hq ↦ vt_linP_lin hm (vt_linL_mem hq)
   have mZeta : ReadsAt rd (ptr B.zeta) H.point := lin (B.zeta, H.point) (by simp [VtHonest.linL])
   have mDims : ReadsAt rd (ptr B.dims) H.dimsW := lin (B.dims, H.dimsW) (by simp [VtHonest.linL])
@@ -247,34 +247,34 @@ set_option maxRecDepth 20000 in
 /-- **The bus sides' hypotheses before the tail rounds** on a memory holding `linP`. -/
 theorem vtP_hypA (hκ : 14 ≤ κ) (h : H.Ok) (hs : VtShape H) (hlow : LowDef κ rd)
     (hm : MemL rd (H.linP B fs S₀ fp)) (hw : ∀ i < 1598, w i = vtWb H cert fs fp i) :
-    VtBHypA rd w (H.args B) ⟨H.point, H.lm, H.rows, H.weights, H.xs4, H.bcW, H.values, H.bc⟩ := by
+    VtBHypA rd w (H.args B) ⟨H.point, H.lm, H.rows, H.weights, H.xs5, H.bcW, H.values, H.bc⟩ := by
   obtain ⟨sV, skb, sP, sC, sSh, s699, sSp, -⟩ := vtP_secS H B cert fs S₀ fp hκ hs hlow hm hw
   obtain ⟨hlm, hlmμ, h19, hμ33, hr, hτ31, hτμ, hwl, hll, hfitP, hfitC, hbc⟩ := hs
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   have lin : ∀ q ∈ (H.linL B).tail, ReadsAt rd (ptr q.1) q.2 := fun q hq ↦ vt_linP_lin hm (vt_linL_mem hq)
   obtain ⟨-, aSh, a16, a17, aF, aP, aC⟩ := vtAllocVars_at
   have own := fun {j v : ℕ} (hj : j < 125) (hv : vtAllocVars.getD j 0 = v) ↦
     vt_ownRead H B cert fs S₀ fp (rd := rd) hm hw hj hv
-  have hx4 := h.hx4
+  have hx5 := h.hx5
   have hbcW := h.hbcW
   have mCur : ReadsAt rd (ptr B.cur) H.curW := lin (B.cur, H.curW) (by simp [VtHonest.linL])
   have mPool : ReadsAt rd (ptr B.pool) H.poolW := lin (B.pool, H.poolW) (by simp [VtHonest.linL])
   have mIdxc : ReadsAt rd (ptr B.idxc) vtIdxcW := lin (B.idxc, vtIdxcW) (by simp [VtHonest.linL])
   have mZeta : ReadsAt rd (ptr B.zeta) H.point := lin (B.zeta, H.point) (by simp [VtHonest.linL])
-  have hcur : ReadsAt rd ((H.args B).getD 1 0) (H.xs4 ++ H.bcW) := by
-    have m : ReadsAt rd (ptr B.cur) (H.xs4 ++ H.bcW ++ H.xsR ++ H.sentW) := mCur
+  have hcur : ReadsAt rd ((H.args B).getD 1 0) (H.xs5 ++ H.bcW) := by
+    have m : ReadsAt rd (ptr B.cur) (H.xs5 ++ H.bcW ++ H.xsR ++ H.sentW) := mCur
     exact (tbReadsAt_append.mp (tbReadsAt_append.mp m).1).1
-  have hpool : ∀ i < 4, LoadHolds rd ((H.args B).getD 11 0) i (H.xs4.getD i 0) := by
+  have hpool : ∀ i < 4, LoadHolds rd ((H.args B).getD 11 0) i (H.xs5.getD i 0) := by
     intro i hi
-    have m : ReadsAt rd (ptr B.pool) (H.xs4 ++ List.replicate nColEvals 0 ++ H.pcW) := mPool
+    have m : ReadsAt rd (ptr B.pool) (H.xs5 ++ List.replicate nColEvals 0 ++ H.pcW) := mPool
     have m4 := (tbReadsAt_append.mp (tbReadsAt_append.mp m).1).1
     show LoadHolds rd (ptr B.pool) i _
-    rw [List.getD_eq_getElem H.xs4 0 (by omega)]
+    rw [List.getD_eq_getElem H.xs5 0 (by omega)]
     exact m4 i (by omega)
   have hwB := fun {i : ℕ} (hi : i < 1598) ↦ hw i hi
   exact
     { hl := hl, hlow := hlow.mono hκ, hml := hμ33, hlmμ := hlmμ, h19 := h19, hr := hr, hτμ := hτμ,
-      hmu := rfl, hz := mZeta, hxl := hx4, hbl := hbcW, hcur := hcur, hpool := hpool, hidxc := mIdxc,
+      hmu := rfl, hz := mZeta, hxl := hx5, hbl := hbcW, hcur := hcur, hpool := hpool, hidxc := mIdxc,
       ekb := skb, eoP := sP, eoC := sC, eSh := sSh, e699 := s699, eSp := sSp,
       hz1 := by simpa [VtHonest.ownW0_mid H B (k := 0) (by norm_num)] using own (j := 16) (by norm_num) a16,
       hrun := fun t ht ↦ by

@@ -75,7 +75,7 @@ structure VtObl (fs : FnId → ℕ) (cert : FnId → V → ℕ) (κ : ℕ) (H : 
         RegionL (vtLret cert H.S' fp ++ vtLfr cert D.S1 (zcRec D.S0 D.cl0 D.xs 0).1 fp) i ∨
         RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (own fp fps outs dems)) i)
       (fun _ => False) (atAllD [] (D.kids fs cert fp) fps dems) outs ∧
-    ∃ σ : Val, ((List.range 18).map V.n).map σ = H.args B ∧ (∀ s ∈ vtPre, DispOk σ s) ∧
+    ∃ σ : Val, ((List.range 17).map V.n).map σ = H.args B ∧ (∀ s ∈ vtPre, DispOk σ s) ∧
       Stmt.HoldsList (fun _ _ _ => True) rd σ (vtPre ⧺ [.ret vtRets]) False
         (fun r => r = rets fp fps outs dems) ∧
       (vtPre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = H.sizes ∧

@@ -128,9 +128,9 @@ variable {H : VtHonest} {B : VtBases} {S₀ : KeccakState} {fp : ℕ} {fps : Lis
 theorem vtQ_shLen (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) {t : ℕ} (ht : t < 6) :
     σ (.n (vtShLen t)) = gen ^ (H.μ - H.τ t) := by
   obtain ⟨hkb, -, -⟩ := vtQ_sort hs hq
-  have hkbt : σ (.n (20 + t)) = gen ^ H.τ t := by
+  have hkbt : σ (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
     have := hkb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = 20 + t by omega, Nat.add_comm 2 t,
+    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega, Nat.add_comm 2 t,
       vt_tau_getD H.lm H.τ ht] at this
     exact this
   have hq' := hq
@@ -142,7 +142,7 @@ theorem vtQ_shLen (hs : VtShape H) (hq : H.vtQ B cert fs S₀ fp fps rd σ) {t :
 theorem vtQ_loopVals (hq : H.vtQ B cert fs S₀ fp fps rd σ) :
     σ (.n 2277) = gen ^ H.n ∧ σ (.n 2361) = 1 + gen ^ H.n ∧ σ (.n 2362) = 1 := by
   rw [hq.1]
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   set w := vtWo H B cert fs fp fps
   have g0 := vt_goodAt (rd := rd) (w := w) hl 2312 (.atom (.hint (.witness "zc_tau_max" (.stack [.n 2277]))))
     (by decide +kernel)

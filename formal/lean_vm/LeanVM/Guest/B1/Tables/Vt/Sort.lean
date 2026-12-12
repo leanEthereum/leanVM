@@ -132,7 +132,7 @@ theorem vt_rank {rd : Reader} (hrd : rd = Lm.read) {σ : Val} {v0 R0 s r : ℕ} 
   refine ⟨vt_rc hμ Lm hrd (K := 24) (by omega) (by norm_num) (by rw [c1, vtWGrp_eq]) rc2,
     by rw [← m6, ← c5]; exact l5, by rw [← m7]; exact l8, by rw [← m16]; exact lgin,
     by rw [← m17]; exact l18, m19, fun h => absurd h hr0, fun _ => ?_⟩
-  obtain ⟨d, hd, hdv⟩ := vt_rc hμ Lm hrd (K := rankKeyBound) (by omega) (by norm_num)
+  obtain ⟨d, hd, hdv⟩ := vt_rc hμ Lm hrd (K := rankKeyBound) (by simp only [rankKeyBound]; omega) (by norm_num)
     (by rw [c9, vtWRank_eq]) rc12
   refine ⟨d, hd, ?_⟩
   have h10 : σ (.n (vtRv v0 r + 10)) = gen ^ (d + 1) := by
@@ -202,19 +202,20 @@ theorem vt_side_cert {rd : Reader} {σ : Val} {n m G0 base v0 s : ℕ} (κs : Li
     beta_reduce
     omega
   have hkN : ∀ j < m, keyN j < 2 ^ 62 := fun j hj => by
-    have := hkg j hj; simp only [hkeyN]; omega
+    have := hkg j hj; simp only [hkeyN, rankStride]; omega
   have hdec : ∀ r, r + 1 < m → keyN (o (r + 1)) < keyN (o r) := fun r hr => by
     obtain ⟨d, hd, hdv⟩ := (hfacts (r + 1) hr).2.2.2.2.2.2.2 (by omega)
     rw [Nat.add_sub_cancel] at hdv
     have e1 : gen ^ keyN (o r) = gen ^ (d + 1) * gen ^ keyN (o (r + 1)) := by
       rw [← hkv r (by omega), ← hkv (r + 1) hr, hdv, mul_assoc]
-    have := tb_gen_pow_eq_mul (hkN _ (ho r (by omega))) (hkN _ (ho (r + 1) hr)) (by omega) e1
+    have := tb_gen_pow_eq_mul (hkN _ (ho r (by omega))) (hkN _ (ho (r + 1) hr))
+      (by simp only [rankKeyBound] at hd; omega) e1
     omega
   have hkeyO : ∀ a < m, ∀ b < m, keyN b < keyN a ↔
       (kg b < kg a ∨ (kg a = kg b ∧ st a < st b)) := by
     intro a ha b hb
     have := hstn a ha; have := hstn b hb
-    simp only [hkeyN]
+    simp only [hkeyN, rankStride]
     omega
   -- the groups' bases
   have hgin : ∀ r < m, σ (.n (vtGin v0 r)) =

@@ -24,7 +24,7 @@ import Mathlib.Data.List.GetD
 # The loads
 
 `BufWin`: a pointer starting a run of words inside a buffer. `vtF_loadsInBuf`: the window's loads
-(`x@9 ..< nxt[0]@51`) read `fp_w`, the evaluations at the cursor, the table sumcheck's sponge pointer's
+(`x@10 ..< vtLastAt - 4`) read `fp_w`, the evaluations at the cursor, the table sumcheck's sponge pointer's
 cells `8 .. 12`, and the running products and the equality prefix at each table's height.
 
 `vtAB_loads`: on a memory holding `verify_tables`' words (`VtMem`), at the oracle's valuation, every load
@@ -65,7 +65,7 @@ variable {rd : Reader} {w : ℕ → E} {args : List E}
 local notation "σv" => vtσ rd w args
 
 /-- **The window's loads land in buffers.** -/
-theorem vtF_loadsInBuf (hl : args.length = 18) {bufs : List (E × ℕ)}
+theorem vtF_loadsInBuf (hl : args.length = 17) {bufs : List (E × ℕ)}
     (hW : BufWin σv bufs (.n (val% «verify_tables» "fp_w")) 16)
     (hcur : BufWin σv bufs (.n (val% «verify_tables» "cursor@5")) vtNEv)
     {τs : ℕ → ℕ} (hkbt : ∀ t < 6, σv (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ τs t)
@@ -73,7 +73,7 @@ theorem vtF_loadsInBuf (hl : args.length = 18) {bufs : List (E × ℕ)}
     (hcp : BufWin σv bufs (.n (val% «verify_tables» "zc_cprod")) (n + 1))
     (hpe : BufWin σv bufs (.n (val% «verify_tables» "zc_peq")) (n + 1))
     (hsp : BufWin σv bufs (.n vtSp) 13) :
-    LoadsInBuf σv bufs ((vtPre.drop vtFLo).take (pos% «verify_tables» "nxt[0]@51" - vtFLo)) := by
+    LoadsInBuf σv bufs ((vtPre.drop vtFLo).take ((vtLastAt - 4) - vtFLo)) := by
   intro d p off hs
   rw [stmtsEqb_sound vtF_split] at hs
   rcases List.mem_append.mp hs with hs | hs
@@ -163,10 +163,10 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
         (RegionL (H.linLAt B S₀) i ∨ RegionL (vtLret cert H.S' fp ++ vtLfr cert (H.bcR 1).1.state H.Sz fp) i ∨
           RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) i ∨
           RegionL (H.outsL B cert fs fps) i) := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
-  have p : ∀ i < 18, σh (.n i) = (H.args B).getD i 0 := fun i hi ↦ vtAB_param hi
-  have hx4 := h.hx4
+  have p : ∀ i < 17, σh (.n i) = (H.args B).getD i 0 := fun i hi ↦ vtAB_param hi
+  have hx5 := h.hx5
   have hbcW := h.hbcW
   have hwl := hs.hwl
   have hll := hs.hll
@@ -241,12 +241,12 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
         13 (by simp [cellsList])
       exact ⟨q', h1, by rw [h2, p 0 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (mL (B.cur, H.curW) (by simp [VtHonest.linL])) 14
-        (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx4, hbcW]; omega)
+        (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx5, hbcW]; omega)
       exact ⟨q', h1, by rw [h2, p 1 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (mL (B.fpw, H.weights) (by simp [VtHonest.linL])) 16 (by simp only; omega)
       exact ⟨q', h1, by rw [h2, p 9 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := mem _ (mL (B.pool, H.poolW) (by simp [VtHonest.linL])) 4
-        (by simp [VtHonest.poolW, hx4])
+        (by simp [VtHonest.poolW, hx5])
       exact ⟨q', h1, by rw [h2, p 11 (by norm_num)]; rfl, h3⟩
     · obtain ⟨q', h1, h2, h3⟩ := own (j := 17) (n := 165) (by norm_num) a17
         (by rw [VtHonest.ownW0_mid H B (k := 1) (by norm_num)]; simp [vtIdxBufW])
@@ -286,10 +286,10 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
       exact ⟨q', h1, by rw [h2, e1606], h3⟩
   -- statements `2386 ..< 5714`
   obtain ⟨-, skb, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
-  have hkbt : ∀ t < 6, σh (.n (20 + t)) = gen ^ H.τ t := by
+  have hkbt : ∀ t < 6, σh (.n ((val% «verify_tables» "kb[2]") + t)) = gen ^ H.τ t := by
     intro t ht
     have := skb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = 20 + t by omega] at this
+    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega] at this
     rw [this, show 2 + t = t + 1 + 1 by omega]
     simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
     rw [vtTauList_getD ht]
@@ -299,7 +299,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   have hcur : BufWin σh bufs (.n 2367) vtNEv :=
     win (B.cur, H.curW) (mL _ (by simp [VtHonest.linL])) _ (14 + 3 * H.n) vtNEv
       (by rw [z67, e1607]; dsimp only; ring)
-      (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx4, hbcW, h.hxR,
+      (by simp only [VtHonest.curW, VtHonest.words, List.length_append, hx5, hbcW, h.hxR,
             vtAB_sentW_length h hs.hr]; omega)
   have hcp : BufWin σh bufs (.n 2354) (H.n + 1) :=
     ⟨_, ownBuf 1 (by norm_num), 0, by rw [e54, pow_zero, mul_one], by simp; omega⟩
@@ -323,7 +323,7 @@ theorem vtAB_loads (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S�
   -- statements `5714 ..< 5742`
   have LT := loadsInBuf_mono (b2 := bufs) (fun q hq ↦ ?_)
     (vtZt_inBuf (rd := rd) (w := vtWo H B cert fs fp fps) (args := H.args B)
-      (bufs := [(σh (.n 11), H.poolW.length)]) (N := H.poolW.length) (by simp) (by simp [VtHonest.poolW, VtHonest.pcW, hx4]; decide))
+      (bufs := [(σh (.n 11), H.poolW.length)]) (N := H.poolW.length) (by simp) (by simp [VtHonest.poolW, VtHonest.pcW, hx5]; decide))
   rotate_left
   · simp only [List.mem_cons, List.not_mem_nil, or_false] at hq
     subst hq

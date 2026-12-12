@@ -57,7 +57,7 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
         RegionL (vtLret cert H.S' fp ++ vtLfr cert (H.vtD B cert fs κ S₀).S1 (zcRec (H.vtD B cert fs κ S₀).S0 (H.vtD B cert fs κ S₀).cl0 (H.vtD B cert fs κ S₀).xs 0).1 fp) i ∨
         RegionL (bufL (fp + fs fn_idx% «verify_tables») H.sizes (H.ownF B cert fs fp fps)) i)
       (fun _ => False) (atAllD [] ((H.vtD B cert fs κ S₀).kids fs cert fp) fps dems) outs ∧
-    ∃ σ : Val, ((List.range 18).map V.n).map σ = H.args B ∧ (∀ s ∈ vtPre, DispOk σ s) ∧
+    ∃ σ : Val, ((List.range 17).map V.n).map σ = H.args B ∧ (∀ s ∈ vtPre, DispOk σ s) ∧
       Stmt.HoldsList (fun _ _ _ => True) rd σ (vtPre ⧺ [.ret vtRets]) False
         (fun r => r = H.retsF B cert fp) ∧
       (vtPre.filterMap Main.Stmt.allocSz).map (fun x => x.2.elim id fun s => logG (σ s)) = H.sizes ∧
@@ -173,7 +173,7 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
   refine ⟨⟨⟨vtRunAt cert 6261 fp, rfl, rfl⟩, rfl⟩, ?_⟩
   intro rd hlow hfr hown hlin _ hto
   have hfr' : MemL rd (vtLret cert H.S' fp ++ vtLfr cert (H.bcR 1).1.state H.Sz fp) := hfr
-  have hl18 : (H.args B).length = 18 := rfl
+  have hl17 : (H.args B).length = 17 := rfl
   have hlinP : MemL rd (H.linP B fs S₀ fp) := fun q hq ↦
     (H.linP_sub B (cert := cert) (fps := fA ++ [p0, p1, p2, p3, p4]) hq).elim (hlin q) (hown q)
   have M : VtMem H B cert fs S₀ fp (fA ++ [p0, p1, p2, p3, p4]) rd :=
@@ -285,11 +285,11 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
         · exact Or.inl (Or.inl ⟨q, hq, hi1, hi2⟩)
         · exact Or.inl (Or.inr (Or.inr (Or.inr ⟨q, hq, hi1, hi2⟩)))
   -- the parameters
-  · apply List.ext_getElem (by rw [List.length_map, List.length_map, List.length_range, hl18])
+  · apply List.ext_getElem (by rw [List.length_map, List.length_map, List.length_range, hl17])
     intro i hi1 _
     simp only [List.length_map, List.length_range] at hi1
     rw [List.getElem_map, List.getElem_map, List.getElem_range, vtQ_param hQ hi1,
-      List.getD_eq_getElem _ _ (by rw [hl18]; exact hi1)]
+      List.getD_eq_getElem _ _ (by rw [hl17]; exact hi1)]
   -- the body holds
   · rw [holdsList_append]
     exact holdsList_of_vsh vtPre vt_iteOk (fun s hs ↦ vsh_mono (fun _ _ _ _ ↦ trivial) (hV s hs)) hR
@@ -304,13 +304,13 @@ theorem vt_hσ {κ : ℕ} (hκ : 14 ≤ κ) (_hfit : Lift.RunsFit fs cert) {H : 
       VtHonest.ownJ, VtHonest.ownAt, List.getD_eq_getElem _ _ (by rw [length_bases, H.sizes_length]; exact hj1)]
   -- the frame runs
   · have a1 : σ (.n 1595) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 1595 :=
-      vt_goodAt hl18 1635 (.atom (.frameAddr (.n 1595) (.n 1576 :: (List.range 12).map fun i ↦ .n (1577 + i))))
+      vt_goodAt hl17 1635 (.atom (.frameAddr (.n 1595) (.n 1576 :: (List.range 12).map fun i ↦ .n (1577 + i))))
         (by decide +kernel)
     have a2 : σ (.n 2355) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 2355 :=
-      vt_goodAt hl18 2365 (.atom (.frameAddr (.n 2355) (.n 2330 :: (List.range 12).map fun i ↦ .n (2331 + i))))
+      vt_goodAt hl17 2365 (.atom (.frameAddr (.n 2355) (.n 2330 :: (List.range 12).map fun i ↦ .n (2331 + i))))
         (by decide +kernel)
     have a3 : σ (.n 6288) = vtWo H B cert fs fp (fA ++ [p0, p1, p2, p3, p4]) 6288 :=
-      vt_goodAt hl18 5733 (.atom (.frameAddr (.n 6288) (.n 6261 :: (List.range 12).map fun i ↦ .n (6262 + i))))
+      vt_goodAt hl17 5733 (.atom (.frameAddr (.n 6288) (.n 6261 :: (List.range 12).map fun i ↦ .n (6262 + i))))
         (by decide +kernel)
     exact vt_addrs_of ⟨a1.trans ((vtWo_lt H B cert fs fp _ (by norm_num)).trans (vtWb_frames H cert fs fp).1),
       a2.trans ((vtWo_ge H B cert fs fp _ (by norm_num)).trans (vtWb_frames H cert fs fp).2.1),

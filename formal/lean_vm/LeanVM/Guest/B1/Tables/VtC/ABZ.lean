@@ -82,9 +82,10 @@ theorem ownW_getD_Z (tr : ℕ → E) {k : ℕ} (_hk : k < 4) : (H.ownW B tr).get
 
 end VtHonest
 
-theorem vtAB_take2 {xs : List E} (h : xs.length = 4) : xs.take 2 = [xs.getD 0 0, xs.getD 1 0] := by
+theorem vtAB_take3 {xs : List E} (h : xs.length = 5) :
+    xs.take 3 = [xs.getD 0 0, xs.getD 1 0, xs.getD 2 0] := by
   match xs, h with
-  | [a, b, c, d], _ => rfl
+  | [a, b, c, d, e], _ => rfl
 
 theorem tailSC_succ_fst (D : VtKidsIn) (k : ℕ) : (D.tailSC (k + 1)).1 = (D.tailSq k).2.state := rfl
 
@@ -115,15 +116,15 @@ theorem vt_target_eq (H : VtHonest) (T0 T1 T2 : E) (h0 : T0 = H.busH.totals.getD
   ring
 
 /-- The bus totals, by the sides' accumulations. -/
-theorem vtAB_busH_totals {H : VtHonest} (hx4 : H.xs4.length = 4) : H.busH.totals =
-    [(vtAcc0 (layoutOf H.bc H.lm H.rows) H.weights H.beta H.point [H.xs4.getD 0 0, H.xs4.getD 1 0]
+theorem vtAB_busH_totals {H : VtHonest} (hx5 : H.xs5.length = 5) : H.busH.totals =
+    [(vtAcc0 (layoutOf H.bc H.lm H.rows) H.weights H.beta H.point [H.xs5.getD 0 0, H.xs5.getD 1 0, H.xs5.getD 2 0]
         (H.bcW.getD 0 0) (H.values.getD 0 0)).2,
-      (vtAcc1 (layoutOf H.bc H.lm H.rows) H.weights H.beta H.point [H.xs4.getD 0 0, H.xs4.getD 1 0]
-        (H.xs4.getD 2 0) (H.xs4.getD 3 0) (H.bcW.getD 0 0) (H.values.getD 0 0) (H.values.getD 1 0)).2,
-      (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights H.beta H.point [H.xs4.getD 0 0, H.xs4.getD 1 0]
-        (H.xs4.getD 2 0) (H.xs4.getD 3 0) (H.bcW.getD 0 0) (H.values.getD 0 0) (H.values.getD 1 0)
+      (vtAcc1 (layoutOf H.bc H.lm H.rows) H.weights H.beta H.point [H.xs5.getD 0 0, H.xs5.getD 1 0, H.xs5.getD 2 0]
+        (H.xs5.getD 3 0) (H.xs5.getD 4 0) (H.bcW.getD 0 0) (H.values.getD 0 0) (H.values.getD 1 0)).2,
+      (vtAcc2 (layoutOf H.bc H.lm H.rows) H.weights H.beta H.point [H.xs5.getD 0 0, H.xs5.getD 1 0, H.xs5.getD 2 0]
+        (H.xs5.getD 3 0) (H.xs5.getD 4 0) (H.bcW.getD 0 0) (H.values.getD 0 0) (H.values.getD 1 0)
         (H.values.getD 2 0)).2] := by
-  simp only [VtHonest.busH, vtBus, vtAB_take2 hx4]
+  simp only [VtHonest.busH, vtBus, vtAB_take3 hx5]
   rfl
 
 /-- Honest words padded to their allocation read their own prefix. -/
@@ -182,7 +183,7 @@ theorem vtAllocVars_Z : vtAllocVars.getD 125 0 = 2353 ∧ vtAllocVars.getD 126 0
 theorem vtAB_zPtrs :
     σh (.n 2353) = ptr (H.ownJ fs fp 125) ∧ σh (.n 2354) = ptr (H.ownJ fs fp 126) ∧
       σh (.n 2359) = ptr (H.ownJ fs fp 127) ∧ σh (.n 2369) = ptr (H.ownJ fs fp 128) := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   obtain ⟨a5, a6, a7, a8, -⟩ := vtAllocVars_Z
   have e : ∀ (p d j k : ℕ), stmtsEqb [.atom (.hint (.alloc (.n d) k))] ((vtAt p).take 1) = true →
       1610 ≤ d → vtAllocVars.getD j 0 = d → j < 129 → σh (.n d) = ptr (H.ownJ fs fp j) := by
@@ -207,7 +208,7 @@ theorem vtXiRest_eq : stmtsEqb (((vtAt 2347).take 6).filter (fun s ↦ !autoB s)
 /-- **The batching challenge**: its permutation's run is the state the rounds start from. -/
 theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
     σh (.n 2330) = H.ξ ∧ RunOf σh (vRun 2330 13) H.Sz := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   obtain ⟨-, hS, -, -⟩ := vtAB_share h hs hS₀ M
   obtain ⟨-, -, -, -, -, e1610⟩ := vtAB_shareVals h hs hS₀ M
   obtain ⟨t0, -, -, -⟩ := vtAB_otrVals (H := H) (B := B) (cert := cert) (fs := fs) (fp := fp) (fps := fps)
@@ -246,8 +247,8 @@ theorem vtAB_xi (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M 
 /-- **The target**: the bus totals weighted by `ξ`'s last three powers. -/
 theorem vtAB_target (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S) (M : VtMem H B cert fs S₀ fp fps rd) :
     σh (.n 2352) = H.target := by
-  have hl : (H.args B).length = 18 := rfl
-  have hx4 := h.hx4
+  have hl : (H.args B).length = 17 := rfl
+  have hx5 := h.hx5
   obtain ⟨ex, -⟩ := vtAB_xi h hs hS₀ M
   obtain ⟨-, -, -, -, -, T0, T1, T2, -⟩ := vtB_complete (vtAB_hyp h hs hS₀ M)
   dsimp only at T0 T1 T2
@@ -265,13 +266,13 @@ theorem vtAB_target (h : H.Ok) (hs : VtShape H) (hS₀ : capOf S₀ = capOf H.S)
     zM hl 2359 2349 2346 2217 (by omega) (by omega) (by decide +kernel),
     zM hl 2361 2351 2347 2276 (by omega) (by omega) (by decide +kernel), p2, p3, p4, ex]
   refine vt_target_eq H _ _ _ ?_ ?_ ?_
-  · rw [show (2171 : ℕ) = val% «verify_tables» "bus_table_total[0]" from rfl, T0, vtAB_busH_totals hx4]
+  · rw [show (2171 : ℕ) = val% «verify_tables» "bus_table_total[0]" from rfl, T0, vtAB_busH_totals hx5]
     simp only [List.getD_cons_zero]
     rw [show (H.args B).getD 10 0 = H.beta from rfl]
-  · rw [show (2217 : ℕ) = val% «verify_tables» "bus_table_total[1]" from rfl, T1, vtAB_busH_totals hx4]
+  · rw [show (2217 : ℕ) = val% «verify_tables» "bus_table_total[1]" from rfl, T1, vtAB_busH_totals hx5]
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [show (H.args B).getD 10 0 = H.beta from rfl]
-  · rw [show (2276 : ℕ) = val% «verify_tables» "bus_table_total[2]" from rfl, T2, vtAB_busH_totals hx4]
+  · rw [show (2276 : ℕ) = val% «verify_tables» "bus_table_total[2]" from rfl, T2, vtAB_busH_totals hx5]
     simp only [List.getD_cons_zero, List.getD_cons_succ]
     rw [show (H.args B).getD 10 0 = H.beta from rfl]
 
@@ -303,7 +304,7 @@ theorem vtAB_loop (h : H.Ok) (hn : H.n < 31) (M : VtMem H B cert fs S₀ fp fps 
     exact M.zR hn
   · exact M.run2330
   · have m := (tbReadsAt_append.mp (tbReadsAt_append.mp M.cur).1).2
-    rwa [List.length_append, h.hx4, h.hbcW, ← ptr_add] at m
+    rwa [List.length_append, h.hx5, h.hbcW, ← ptr_add] at m
   · exact M.zK hn
   · exact M.zC hn
 
@@ -313,7 +314,7 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (M : VtMem H B cert fs S₀ fp fps rd) :
     (∀ s ∈ (vtPre.drop 2312).take 74, VSH (coreProgram.Rel rd) rd σh s) ∧
       ZOut σh (vtWo H B cert fs fp fps) H.Sz (vtTr fs cert fp (fps.getD 125 0)) H.xsR H.n := by
-  have hl : (H.args B).length = 18 := rfl
+  have hl : (H.args B).length = 17 := rfl
   have hw : ∀ i < 1598, vtWo H B cert fs fp fps i = vtWb H cert fs fp i := fun i hi ↦ vtWo_lt H B cert fs fp fps hi
   obtain ⟨-, skb, -, -, -, s699, -⟩ := vtP_secS H B cert fs S₀ fp le_rfl hs M.low M.linP hw
   obtain ⟨-, -, -, -, e1607, -⟩ := vtAB_shareVals h hs hS₀ M
@@ -339,7 +340,7 @@ theorem vtAB_zsetup (h : H.Ok) (hs : VtShape H) (hn : H.n < 31) (hS₀ : capOf S
     (by simpa using vtAB_n_le hs) ?_ ?_
   · intro t ht
     have := skb (2 + t) (by omega)
-    rw [show val% «verify_tables» "kb[0]" + (2 + t) = 20 + t by omega] at this
+    rw [show val% «verify_tables» "kb[0]" + (2 + t) = val% «verify_tables» "kb[2]" + t by omega] at this
     rw [this, show 2 + t = t + 1 + 1 by omega]
     simp only [List.cons_append, List.nil_append, List.getD_cons_succ]
     rw [vtTauList_getD ht]
